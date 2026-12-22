@@ -10,6 +10,7 @@
 // so a newborn has the same markings as the adult it becomes. The skin shader draws a clean edge where it is zero.
 
 import * as THREE from "three";
+import { setScales } from "../snake-model/scales.js";
 
 // Body, markings, and the thin edge around each marking.
 const PALETTES = {
@@ -198,7 +199,24 @@ export function paintSnakeSkin(animal, look) {
     const nrm = geometry.getAttribute("iNrm") || geometry.getAttribute("normal");
     paintPart({ tint, pat, coat, surf, pos, nrm, bone: geometry.getAttribute("skinIndex") || geometry.getAttribute("iSkinIndex") }, look, rig, animal.render.skeleton.bones.indexOf(rig.bJaw));
   }
+  setRows(animal);
   paintEyes(animal, look);
+}
+
+/** Lays the rows of scales along this snake's own width. */
+function setRows(animal) {
+  let skin;
+  animal.object.traverse(child => { if (child.isMesh && child.name === "base") skin = child; });
+  const pos = skin.geometry.getAttribute("position"), tint = skin.geometry.getAttribute("aTint"), rig = animal.motion;
+  const neck = rig.v0b.z, long = rig.noseB.z - neck, first = -long, half = new Float32Array(321);
+  let end = Infinity;
+  for (let i = 0; i < pos.count; i++) if (tint.getW(i) === 6) end = Math.min(end, pos.getZ(i));
+  const last = neck - end, slot = z => Math.round((neck - z - first) / (last - first) * 320);
+  for (let i = 0; i < pos.count; i++) if (tint.getW(i) === 6) { const at = slot(pos.getZ(i)); half[at] = Math.max(half[at], Math.abs(pos.getX(i))); }
+  // Even out the steps, so the rows run smoothly.
+  for (let i = 1; i < 321; i++) if (!half[i]) half[i] = half[i - 1];
+  for (let turn = 0; turn < 4; turn++) for (let i = 1; i < 320; i++) half[i] = (half[i - 1] + 2 * half[i] + half[i + 1]) / 4;
+  setScales(skin.material, { neck, long, half, first, last });
 }
 
 const RINGS = 400;
@@ -229,6 +247,11 @@ function paintPart({ tint, pat, coat, surf, pos, nrm, bone }, look, rig, jawBone
       // A split rattle is dark down one side.
       const shade = look.rare === "splitRattle" && x > 0 ? .1 : 1;
       tint.setXYZ(i, colors.rattle.r * shade, colors.rattle.g * shade, colors.rattle.b * shade);
+    }
+    if (material === 4) {
+      // The tongue: dark red in the mouth, black at the tips.
+      const c = mix(linear(0x5a1210), linear(0x0d0709), smooth(.3, .66, -s / long));
+      tint.setXYZ(i, c.r, c.g, c.b); surf.setX(i, .55);
     }
     // The front of the roof of the mouth is lip.
     if (material === 3 && -s / long > .84 && nrm.getY(i) < 0) { tint.setW(i, 6); surf.setXYZW(i, .3, .0016, 0, -.5); }
@@ -302,6 +325,7 @@ function paintEyes(animal, look) {
 /** Lifts the tongue off the floor of the mouth, so it comes out between the
  * lips, and lets it dip only from there on. */
 export function raiseTongue(animal) {
+  animal.motion.cfg.tongue.length = .74;
   const rig = animal.motion, high = rig.noseB.y / .56, long = rig.noseB.z - rig.v0b.z, lift = .15 * high;
   const raise = matrix => new THREE.Matrix4().makeTranslation(0, lift, 0).multiply(matrix);
   rig.bindTongue = raise(rig.bindTongue);

@@ -8,6 +8,7 @@ import {createServer} from "node:http";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
 import {fileURLToPath} from "node:url";
+import {ourSnake} from "../../build.mjs";
 import {build} from "esbuild";
 
 export const STAGES=["newborn","juvenile","adult"], SIZE=1536;
@@ -19,7 +20,7 @@ export async function studio() {
   const chrome=process.env.CHROME || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
   if (!existsSync(chrome)) throw new Error("install Google Chrome, or set CHROME to its path");
   const {outputFiles:[script]}=await build({entryPoints:[join(root,"tools/snakes/studio.js")],bundle:true,
-    format:"iife",write:false,logLevel:"warning"});
+    format:"iife",write:false,logLevel:"warning",plugins:[ourSnake]});
   const drawn=new Map();
   const server=createServer((request,response)=>{
     const path=request.url;
@@ -40,14 +41,15 @@ export async function studio() {
   const browser=spawn(chrome,["--headless=new","--remote-debugging-port=0","--user-data-dir="+profile,"--no-first-run",
     ...(process.platform==="darwin" ? ["--use-angle=metal"] : []),"about:blank"],{stdio:["ignore","ignore","pipe"]});
   // Even if this program stops early, take Chrome with it.
-  process.on("exit",()=>{ browser.kill("SIGKILL"); rmSync(profile,{recursive:true,force:true,maxRetries:5}); });
+  process.on("exit",()=>{ browser.kill("SIGKILL"); try { rmSync(profile,{recursive:true,force:true,maxRetries:5}); } catch {} });
   const close=async()=>{
     const gone=browser.exitCode===null && new Promise(resolve=>browser.on("exit",resolve));
     browser.kill();
     await gone;
     server.closeAllConnections();
     server.close();
-    rmSync(profile,{recursive:true,force:true,maxRetries:5,retryDelay:200});
+    // Chrome's helpers may still be writing. What is left goes when we exit.
+    try { rmSync(profile,{recursive:true,force:true,maxRetries:5,retryDelay:200}); } catch {}
   };
   try {
     const port=await new Promise((resolve,reject)=>{

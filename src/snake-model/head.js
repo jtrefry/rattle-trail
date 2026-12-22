@@ -109,3 +109,19 @@ export function sculptHead(model, base, long, neck) {
     jaw() { loft(lower, { ...jaw, tag: "mandible", k: 0 }); },
   };
 }
+
+/** Adds the tongue: a thin flat ribbon that splits into two fine tips, which
+ * curl up and away from each other. */
+export function sculptTongue(model, root, fork, tip, long) {
+  // One even ribbon, not a chain of parts.
+  const ribbon = model.ell({ bone: "tongue", group: "tongue", part: "tongue", tag: "tongue", c: [0, root[1], (root[2] + fork[2]) / 2], r: [long, long, long], k: 0 });
+  ribbon.measure = (x, y, z) => {
+    const across = Math.max(Math.abs(x) - .013 * long, 0), up = y - root[1] + .10 * across, end = Math.max(root[2] - z, z - fork[2] - .012 * long, 0);
+    return Math.hypot(across, up, end) - .0075 * long;
+  };
+  const tine = (s, t) => [s * long * (.009 + .012 * t + .062 * t ** 2.4), fork[1] + long * .030 * t ** 2.6, fork[2] - .03 * long + (tip[2] + .03 * long - fork[2]) * t];
+  for (const s of [1, -1]) for (let i = 0; i < 9; i++) {
+    const t = i / 9, size = 1 - .72 * t;
+    model.cone({ bone: "tongueTip", group: "tongue", part: "fork", tag: "fork", a: tine(s, t), b: tine(s, t + 1 / 9), ra: .0100 * long * size, rb: .0100 * long * (size - .08), k: .002 * long });
+  }
+}

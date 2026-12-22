@@ -11,7 +11,7 @@
 // +Z forward), a separately meshed lower jaw, a forked tongue in two rigid pieces, hinged fangs
 // (rattlesnake) and a rattle.
 import { PROFILES, SPINE, bodyPlan } from 'animal:species/snake/rig.js';
-import { EYE, sculptHead } from './head.js';
+import { EYE, sculptHead, sculptTongue } from './head.js';
 import { add, sub, mul, norm, lerp } from 'animal:core/math/vec.js';
 import { sculptEyeSocket } from 'animal:core/sdf/eyeSocket.js';
 
@@ -89,9 +89,12 @@ export function sculptSnake(m, rig, params) {
   // ---------------------------------------------------------------- TONGUE (two rigid pieces)
   const tb = J.tongueBase, tf = J.tongueFork, tt = J.tongueTip;
   const tr = 0.0007 * B.kH * (viper ? 1.25 : 1);
-  m.cone({ bone: 'tongue', group: 'tongue', part: 'tongue', tag: 'tongue', a: tb, b: add(tf, [0, 0, tr]), ra: tr * 1.1, rb: tr * 0.85, k: 0 });
-  const forkLen = Math.hypot(...sub(tt, tf));
-  sym((s) => m.cone({ bone: 'tongueTip', group: 'tongue', part: 'fork', tag: 'fork', a: add(tf, [0, 0, -tr * 0.5]), b: add(tt, [s * forkLen * 0.28, 0, 0]), ra: tr * 0.8, rb: tr * 0.32, k: tr * 0.6 }));
+  if (viper) sculptTongue(m, tb, tf, tt, hL);
+  else {
+    m.cone({ bone: 'tongue', group: 'tongue', part: 'tongue', tag: 'tongue', a: tb, b: add(tf, [0, 0, tr]), ra: tr * 1.1, rb: tr * 0.85, k: 0 });
+    const forkLen = Math.hypot(...sub(tt, tf));
+    sym((s) => m.cone({ bone: 'tongueTip', group: 'tongue', part: 'fork', tag: 'fork', a: add(tf, [0, 0, -tr * 0.5]), b: add(tt, [s * forkLen * 0.28, 0, 0]), ra: tr * 0.8, rb: tr * 0.32, k: tr * 0.6 }));
+  }
 
   // ---------------------------------------------------------------- FANGS (rattlesnake)
   if (viper) {
