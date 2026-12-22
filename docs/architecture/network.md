@@ -14,9 +14,9 @@ flowchart TB
     subgraph linode["Linode"]
         fw["Firewall<br/>web traffic from Cloudflare only"]
         caddy["Caddy, port 443<br/>TLS and compression"]
-        trail["Trail server, local port 8080<br/>Rattle, on rattle-web"]
-        api["Game API, local port 8082<br/>Rattle, private"]
-        out["Caddy outbound proxies<br/>local ports 9101 and 9102"]
+        trail["Trail server, 127.0.0.1:8080<br/>Rattle, on rattle-web"]
+        api["Game API, 127.0.0.1:8082<br/>Rattle, private"]
+        out["Caddy outbound proxies<br/>127.0.0.1:9101 and 9102"]
         trailrec[("Trail records")]
         apirec[("Game records")]
         backup["Nightly backup<br/>kept two weeks"]
@@ -73,11 +73,11 @@ Both live hostnames go through Cloudflare.
 | 443 | Caddy | Cloudflare only |
 | 80 | Caddy, redirects to HTTPS | Cloudflare only |
 | 22 | SSH, keys only | The admin address only |
-| 8080, local only | Trail server | This server only |
-| 8082, local only | Game API | This server only |
-| 9101, local only | Caddy to Base Sepolia | This server only |
-| 9102, local only | Caddy to Arweave uploads | This server only |
-| 9103, local only | Caddy to the Arweave gateway, not used yet | This server only |
+| `127.0.0.1:8080` | Trail server | This server only |
+| `127.0.0.1:8082` | Game API | This server only |
+| `127.0.0.1:9101` | Caddy to Base Sepolia | This server only |
+| `127.0.0.1:9102` | Caddy to Arweave uploads | This server only |
+| `127.0.0.1:9103` | Caddy to the Arweave gateway, not used yet | This server only |
 
 [`cloudflare-firewall.sh`](../../deploy/cloudflare-firewall.sh) sets the firewall rules from Cloudflare's published address list.
 
