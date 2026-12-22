@@ -53,7 +53,7 @@ contents() {
 play() {
   packages
   npm run build
-  node_modules/.bin/esbuild src/client/main.js --bundle --format=iife --outfile=public/game.js --watch=forever --log-level=warning &
+  node build.mjs --watch &
   export RATTLE_ENV=local TRAIL_FAST=1 BIND_ADDRESS=0.0.0.0 PORT=8787 PUBLIC_DIR="$repo/public" DATA_DIR=/cache/data
   mkdir -p "$DATA_DIR"
   server=

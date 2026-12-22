@@ -3,7 +3,7 @@
 
 // Builds the browser code. The snake's shape comes from src/snake-model.
 import {fileURLToPath} from "node:url";
-import {build} from "esbuild";
+import {build,context} from "esbuild";
 
 const here=path=>fileURLToPath(new URL(path,import.meta.url));
 
@@ -19,7 +19,12 @@ export const ourSnake={name:"our-snake",setup(task) {
     contents:`export * from "./src/snake-model/${path.split("/").at(-1)}";`,resolveDir:here(".")});
 }};
 
+// "node build.mjs --watch" builds again whenever a source file changes.
 if (process.argv[1]===here("build.mjs")) await Promise.all([
-  build({entryPoints:[here("src/client/main.js")],outfile:here("public/game.js"),bundle:true,format:"iife",plugins:[ourSnake]}),
-  build({entryPoints:[here("node_modules/procedural-animals/src/worker.js")],outfile:here("public/animal-worker.js"),bundle:true,format:"iife",minify:true,plugins:[ourSnake]}),
-]);
+  {entryPoints:[here("src/client/main.js")],outfile:here("public/game.js")},
+  {entryPoints:[here("node_modules/procedural-animals/src/worker.js")],outfile:here("public/animal-worker.js"),minify:true},
+].map(async one=>{
+  const task={...one,bundle:true,format:"iife",logLevel:"warning",plugins:[ourSnake]};
+  if (process.argv.includes("--watch")) await (await context(task)).watch();
+  else await build(task);
+}));

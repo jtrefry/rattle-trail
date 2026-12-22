@@ -10,13 +10,13 @@ import { createTrailSnake } from "../../src/client/snake.js";
 // How each age is lit, how much of the picture it fills, and its rattle.
 const AGES = {
   newborn: { sky:0xdfeccb, fog:0xc4d8a8, sun:0xfff0c4, power:3.3, height:1.6, rim:0xe9ffd0, above:0xe8f7ff, fill:1.5,
-    floor:0xffffff, plants:0xdfe8c4, haze:"rgba(255,250,215,.3)", size:.56, rattles:1 },
+    floor:0xffffff, plants:0xdfe8c4, haze:"rgba(255,250,215,.3)", size:.74, rattles:1 },
   juvenile: { sky:0xbcd9d6, fog:0x9fbfa6, sun:0xfff3d8, power:3.8, height:1.6, rim:0xffe2ae, above:0xdff0ff, fill:1.4,
-    floor:0xffffff, plants:0xc4d0b8, haze:"rgba(255,250,215,.3)", size:.74, rattles:4 },
+    floor:0xffffff, plants:0xc4d0b8, haze:"rgba(255,250,215,.3)", size:.84, rattles:4 },
   adult: { sky:0xf3c08a, fog:0xb9a582, sun:0xffdcb0, power:4, height:1, rim:0xffa860, above:0xe9e4ff, fill:1.15,
-    floor:0xc4d0cc, plants:0xe6cdac, haze:"rgba(255,190,120,.24)", size:.88, rattles:8 },
+    floor:0xc4d0cc, plants:0xe6cdac, haze:"rgba(255,190,120,.24)", size:.92, rattles:8 },
 };
-const VIEW = 30, TILT = .2;
+const VIEW = 30, TILT = .16;
 const up = height => new THREE.Vector3(0, height, 0);
 
 function sheet(width, height = width) {
@@ -110,11 +110,32 @@ function contactPicture(spine, center, reach, width) {
   return canvas;
 }
 
+/** Twists the raised tail, so the camera sees the broad side of the rattle, or
+ * both rattles of a snake that has two. */
+function twistTail(snake, camera, tail, split) {
+  const bones = snake.motion.spine, { bones:all, bind } = snake.render.skeleton, last = bones.length - 1, from = last - 14;
+  const place = bone => new THREE.Vector3().setFromMatrixPosition(bone.matrixWorld);
+  const turned = bones[last].matrixWorld.clone().multiply(bind[all.indexOf(bones[last])].clone().invert());
+  const axis = new THREE.Vector3(0, 0, -1).transformDirection(turned);
+  const broad = new THREE.Vector3(split ? 0 : 1, split ? 1 : 0, 0).transformDirection(turned);
+  const to = camera.position.clone().sub(tail).projectOnPlane(axis).normalize();
+  if (to.dot(broad) < 0) to.negate();
+  const angle = Math.atan2(new THREE.Vector3().crossVectors(broad, to).dot(axis), broad.dot(to)) * .88;
+  for (let i = from; i <= last; i++) {
+    const at = place(bones[i]), along = i < last ? place(bones[i + 1]).sub(at).normalize() : axis;
+    bones[i].matrixWorld.premultiply(new THREE.Matrix4().makeTranslation(at)
+      .multiply(new THREE.Matrix4().makeRotationAxis(along, angle * THREE.MathUtils.smoothstep(i, from, last)))
+      .multiply(new THREE.Matrix4().makeTranslation(at.clone().negate())));
+  }
+  snake.render.dqs.update();
+}
+
 /** A camera that shows all of `outline`, filling `share` of the picture. */
 function framed(outline, center, front, side, share) {
   const camera = new THREE.PerspectiveCamera(VIEW, 1, .01, 60), aim = center.clone(), point = new THREE.Vector3();
   let distance = 1;
-  for (let turn = 0; turn < 14; turn++) {
+  // Small steps: the snout is close to the camera, and large ones overshoot.
+  for (let turn = 0; turn < 90; turn++) {
     camera.position.copy(aim).addScaledVector(front, Math.cos(TILT) * distance).add(up(Math.sin(TILT) * distance));
     camera.lookAt(aim);
     camera.updateMatrixWorld();
@@ -124,9 +145,9 @@ function framed(outline, center, front, side, share) {
       box.expandByPoint(at.set(point.x, point.y));
     }
     const half = Math.tan(VIEW * Math.PI / 360) * distance;
-    aim.addScaledVector(side, (box.min.x + box.max.x) / 2 * half);
-    aim.y += ((box.min.y + box.max.y) / 2 + .1) * half;
-    distance *= Math.max(box.max.x - box.min.x, box.max.y - box.min.y) / 2 / share;
+    aim.addScaledVector(side, (box.min.x + box.max.x) / 2 * half * .3);
+    aim.y += ((box.min.y + box.max.y) / 2 + .1) * half * .3;
+    distance *= (Math.max(box.max.x - box.min.x, box.max.y - box.min.y) / 2 / share) ** .3;
   }
   return camera;
 }
@@ -149,6 +170,11 @@ async function picture(traits, stage, size) {
   for (let i = 0; i < 180; i++) snake.update(1 / 30);
   snake.play("sit");
   for (let i = 0; i < 60; i++) snake.update(1 / 30);
+  // Only the head turns: a little to the side, and down.
+  const { hYaw, hPitch } = snake.motion, yaw = hYaw.step, nod = hPitch.step;
+  hYaw.step = (to, ...rest) => yaw.call(hYaw, to + .12, ...rest);
+  hPitch.step = (to, ...rest) => nod.call(hPitch, to - .1, ...rest);
+  for (let i = 0; i < 40; i++) snake.update(1 / 30);
   // The skin is posed on the GPU, and its own shadow pass does not finish.
   // An unseen tube along the spine casts the shadow instead.
   snake.object.traverse(part => { part.castShadow = false; });
@@ -162,14 +188,17 @@ async function picture(traits, stage, size) {
   caster.castShadow = true;
   scene.add(caster);
 
-  // Always from the front quarter, so the face shows.
+  // Almost from the side, which shows the shape of the head.
   const head = spine.reduce((high, point) => point.y > high.y ? point : high);
-  const angle = Math.atan2(head.x - center.x, head.z - center.z) + (seed % 2 ? .62 : -.62);
+  const angle = Math.atan2(head.x - center.x, head.z - center.z) + .15;
   const front = new THREE.Vector3(Math.sin(angle), 0, Math.cos(angle)), side = new THREE.Vector3(front.z, 0, -front.x);
-  // The spine, plus the body's thickness and the snout past its end.
+  // A close view: the raised neck, the coils near it, the tongue and the rattle.
   const jaw = head === spine[0] ? spine[0] : spine.at(-1), ahead = jaw.clone().sub(center).setY(0).normalize();
-  const outline = [jaw.clone().addScaledVector(ahead, reach * .42), jaw.clone().add(up(reach * .25))];
-  for (const point of spine) for (const [x, y, z] of [[0, .12, 0], [0, -.1, 0], [.2, 0, 0], [-.2, 0, 0], [0, 0, .2], [0, 0, -.2]])
+  const tail = jaw === spine[0] ? spine.at(-1) : spine[0], { headPose, headLen } = snake.motion;
+  const tongue = new THREE.Vector3(0, -.1, 1.62).multiplyScalar(headLen).applyQuaternion(headPose.quaternion).add(headPose.position);
+  const outline = [jaw.clone().addScaledVector(ahead, reach * .42), jaw.clone().add(up(reach * .25)), tongue,
+    tail.clone().addScaledVector(side, reach * .08), tail.clone().addScaledVector(side, -reach * .08)];
+  for (const point of spine) if (point.distanceTo(head) < reach) for (const [x, y, z] of [[0, .12, 0], [0, -.1, 0], [.2, 0, 0], [-.2, 0, 0], [0, 0, .2], [0, 0, -.2]])
     outline.push(new THREE.Vector3(x, y, z).multiplyScalar(reach).add(point));
 
   const light = (color, power, across, near, height) => {
@@ -220,7 +249,9 @@ async function picture(traits, stage, size) {
   for (let row = 2; row >= 0; row--) for (let i = -5; i <= 5; i++)
     stand(random() < .25 ? berries : fern, .42 + random() * .24, (i + random() * .7) * .36, 1.25 + row * .55, .06);
 
-  renderer.render(scene, framed(outline, center, front, side, age.size));
+  const camera = framed(outline, center, front, side, age.size);
+  twistTail(snake, camera, tail, traits.rare === "splitRattle");
+  renderer.render(scene, camera);
 
   // Light haze from the sun's corner, and darker edges.
   const [finished, finish] = sheet(size);

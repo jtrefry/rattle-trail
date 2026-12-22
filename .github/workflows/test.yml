@@ -31,10 +31,10 @@ jobs:
 
       - run: npm ci --ignore-scripts
 
-      - name: Check that public/game.js matches its source
+      - name: Check that the built files match their source
         run: |
           npm run build
-          git diff --exit-code --stat public/game.js
+          git diff --exit-code --stat public/game.js public/animal-worker.js
 
       - name: Test
         run: TZ=UTC npm test
