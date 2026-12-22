@@ -6,19 +6,18 @@
 // scene, so a picture can be made again.
 import * as THREE from "three";
 import { createTrailSnake } from "../../src/client/snake.js";
+import { PLACES, firePicture, growGems, mistPicture, snowPicture, waterPicture } from "./places.js";
 
 // How far the mouth opens and the fangs swing out, in radians.
 const OPEN = .65, FANGS = 1.5;
-// How each age is lit, how much of the picture it fills, and its rattle.
+// How much of the picture each age fills, its rattle, and how late in the day
+// it is: a snake grows up from morning to evening.
 const AGES = {
-  newborn: { sky:0xdfeccb, fog:0xc4d8a8, sun:0xfff0c4, power:3.3, height:1.6, rim:0xe9ffd0, above:0xe8f7ff, fill:1.5,
-    floor:0xffffff, plants:0xdfe8c4, haze:"rgba(255,250,215,.3)", size:.74, rattles:1 },
-  juvenile: { sky:0xbcd9d6, fog:0x9fbfa6, sun:0xfff3d8, power:3.8, height:1.6, rim:0xffe2ae, above:0xdff0ff, fill:1.4,
-    floor:0xffffff, plants:0xc4d0b8, haze:"rgba(255,250,215,.3)", size:.84, rattles:4 },
-  adult: { sky:0xf3c08a, fog:0xb9a582, sun:0xffdcb0, power:4, height:1, rim:0xffa860, above:0xe9e4ff, fill:1.15,
-    floor:0xc4d0cc, plants:0xe6cdac, haze:"rgba(255,190,120,.24)", size:.92, rattles:8 },
+  newborn: { size:.74, rattles:1, late:0 },
+  juvenile: { size:.84, rattles:4, late:.35 },
+  adult: { size:.92, rattles:8, late:1 },
 };
-const VIEW = 30, TILT = .16;
+const VIEW = 30;
 const up = height => new THREE.Vector3(0, height, 0);
 
 function sheet(width, height = width) {
@@ -64,21 +63,22 @@ function plant(strip, index, blur) {
   return canvas;
 }
 
-function tiled(picture, size, count) {
+function tiled(picture, size, count, light = 1) {
   const [canvas, draw] = sheet(size);
+  if (light !== 1) draw.filter = `brightness(${light})`;
   for (let x = 0; x < count; x++) for (let y = 0; y < count; y++)
     draw.drawImage(picture, x * size / count, y * size / count, size / count, size / count);
   return canvas;
 }
 
-/** Moss, worn to bare earth in the middle. */
-function floorPicture(moss, dirt) {
-  const size = 4096, [canvas, draw] = sheet(size), [worn, wear] = sheet(size);
-  draw.filter = "brightness(1.35)";
-  draw.drawImage(tiled(moss, size, 3), 0, 0);
+/** The ground, worn in the middle. */
+function floorPicture(ground, worn, snowy) {
+  const size = 4096, [canvas, draw] = sheet(size), [middle, wear] = sheet(size);
+  draw.filter = snowy ? "none" : "brightness(1.35)";
+  draw.drawImage(tiled(ground, size, 3), 0, 0);
   draw.filter = "none";
   wear.filter = "saturate(.5) brightness(.82)";
-  wear.drawImage(tiled(dirt, size, 3), 0, 0);
+  wear.drawImage(tiled(worn, size, 3), 0, 0);
   wear.filter = "none";
   wear.globalCompositeOperation = "destination-in";
   const patch = wear.createRadialGradient(size / 2, size / 2, 300, size / 2, size / 2, 1150);
@@ -87,7 +87,16 @@ function floorPicture(moss, dirt) {
   patch.addColorStop(1, "rgba(0,0,0,0)");
   wear.fillStyle = patch;
   wear.fillRect(0, 0, size, size);
-  draw.drawImage(worn, 0, 0);
+  draw.globalAlpha = snowy ? .45 : 1;
+  draw.drawImage(middle, 0, 0);
+  // It fades into the ground beyond.
+  draw.globalAlpha = 1;
+  draw.globalCompositeOperation = "destination-in";
+  const rim = draw.createRadialGradient(size / 2, size / 2, size * .3, size / 2, size / 2, size * .5);
+  rim.addColorStop(0, "#000");
+  rim.addColorStop(1, "rgba(0,0,0,0)");
+  draw.fillStyle = rim;
+  draw.fillRect(0, 0, size, size);
   return canvas;
 }
 
@@ -133,12 +142,12 @@ function twistTail(snake, camera, tail, split) {
 }
 
 /** A camera that shows all of `outline`, filling `share` of the picture. */
-function framed(outline, center, front, side, share) {
+function framed(outline, center, front, side, share, tilt) {
   const camera = new THREE.PerspectiveCamera(VIEW, 1, .01, 60), aim = center.clone(), point = new THREE.Vector3();
   let distance = 1;
   // Small steps: the snout is close to the camera, and large ones overshoot.
   for (let turn = 0; turn < 90; turn++) {
-    camera.position.copy(aim).addScaledVector(front, Math.cos(TILT) * distance).add(up(Math.sin(TILT) * distance));
+    camera.position.copy(aim).addScaledVector(front, Math.cos(tilt) * distance).add(up(Math.sin(tilt) * distance));
     camera.lookAt(aim);
     camera.updateMatrixWorld();
     const box = new THREE.Box2(), at = new THREE.Vector2();
@@ -155,7 +164,7 @@ function framed(outline, center, front, side, share) {
 }
 
 async function picture(traits, stage, size) {
-  const age = AGES[stage], seed = Math.max(1, Number(traits.markSeed) || 1);
+  const age = AGES[stage], place = PLACES[traits.birthplace] || PLACES.fernForest, seed = Math.max(1, Number(traits.markSeed) || 1);
   const canvas = document.createElement("canvas");
   const renderer = new THREE.WebGLRenderer({ canvas, antialias:true, preserveDrawingBuffer:true });
   renderer.setPixelRatio(1);
@@ -164,8 +173,14 @@ async function picture(traits, stage, size) {
   renderer.toneMappingExposure = 1.02;
   renderer.shadowMap.enabled = true;
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(age.sky);
-  scene.fog = new THREE.Fog(age.fog, 2.2, 13);
+  scene.fog = new THREE.Fog(place.fog, 2.2, place.fogTo);
+  // The same seed gives the same place at every age.
+  let state = seed;
+  const random = () => (state = state * 16807 % 2147483647) / 2147483647;
+  for (let i = 0; i < 9; i++) random();
+  // The eyes glance about at random. Seed that too, apart from the scene.
+  let glance = seed;
+  Math.random = () => (glance = glance * 16807 % 2147483647) / 2147483647;
 
   const snake = await createTrailSnake({ ...traits, stage, stance:"coil", rattleCount:age.rattles },
     { quality:"hero", ground:()=>0, water:()=>null, position:new THREE.Vector3(), heading:0 });
@@ -214,62 +229,147 @@ async function picture(traits, stage, size) {
     scene.add(lamp, lamp.target);
     return lamp;
   };
-  const { shadow } = Object.assign(light(age.sun, age.power, -1.1, .55, age.height), { castShadow:true });
+  const evening = place.warm ? age.late : 0, sun = new THREE.Color(place.sun[0]).lerp(new THREE.Color(0xffc083), evening * .7);
+  const [across, toward, height] = place.from;
+  const { shadow } = Object.assign(light(sun, place.sun[1], across, toward, height - .5 * evening), { castShadow:true });
   shadow.mapSize.set(4096, 4096);
   Object.assign(shadow.camera, { left:-.6, right:.6, top:.6, bottom:-.6, near:.1, far:5 });
   Object.assign(shadow, { radius:6, normalBias:.002, intensity:.9 });
-  light(age.rim, 3.6, 1.1, -1.6, .9);
-  scene.add(new THREE.HemisphereLight(age.above, 0x6a5233, age.fill));
+  light(new THREE.Color(place.rim[0]).lerp(new THREE.Color(0xffa860), evening * .8), place.rim[1], 1.1, -1.6, .9);
+  scene.add(new THREE.HemisphereLight(place.above, place.below, place.fill));
 
-  const [moss, dirt, trees, bushes] = await Promise.all(
-    ["moss", "dirt", "trees", "understory"].map(name => image(`/${name}.webp`)));
-  const lay = (width, height, material) => {
-    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(width, width), material);
-    mesh.rotation.x = -Math.PI / 2;
-    mesh.position.set(center.x, height, center.z);
+  const pictures = Object.fromEntries(await Promise.all(["moss", "dirt", "rock", "trees", "understory"].map(async name => [name, await image(`/${name}.webp`)])));
+  pictures.snow = place.ground === "snow" ? snowPicture(random) : null;
+  const ground = pictures[place.ground];
+  const lay = (width, depth, height, material, back = 0) => {
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(width, depth), material);
+    mesh.rotation.set(-Math.PI / 2, 0, back ? angle : 0);
+    mesh.position.copy(center).addScaledVector(front, -back).setY(height);
     scene.add(mesh);
     return mesh;
   };
-  const near = texture(floorPicture(moss, dirt));
-  lay(1.9, 0, new THREE.MeshStandardMaterial({ map:near, bumpMap:near, bumpScale:2.5, color:age.floor })).receiveShadow = true;
-  lay(40, -.002, new THREE.MeshStandardMaterial({ map:texture(tiled(moss, 1024, 1), 60), color:age.floor }));
-  lay(reach * 4, .0006, new THREE.MeshBasicMaterial({ map:texture(contactPicture(spine, center, reach, reach * 4)),
+  const near = texture(floorPicture(ground, pictures[place.worn], place.snowy));
+  const wet = place.wet ? { roughness:.32, metalness:.1 } : {};
+  lay(1.9, 1.9, 0, new THREE.MeshStandardMaterial({ map:near, bumpMap:near, bumpScale:2.5, color:place.floor, transparent:true, ...wet })).receiveShadow = true;
+  lay(40, 40, -.002, new THREE.MeshStandardMaterial({ map:texture(tiled(ground, 1024, 1, place.snowy ? 1 : 1.35), 60), color:place.floor, ...wet }));
+  lay(reach * 4, reach * 4, .0006, new THREE.MeshBasicMaterial({ map:texture(contactPicture(spine, center, reach, reach * 4)),
     transparent:true, depthWrite:false }));
+  if (place.water) lay(16, 9, .004, new THREE.MeshBasicMaterial({ map:texture(waterPicture(random)), fog:false }), 5.45);
 
-  let state = seed;
-  const random = () => (state = state * 16807 % 2147483647) / 2147483647;
-  const stand = (map, height, across, back, sink) => {
-    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(height * map.image.width / map.image.height, height),
-      new THREE.MeshBasicMaterial({ map, transparent:true, depthWrite:false, color:age.plants }));
-    mesh.position.copy(center).addScaledVector(side, across).addScaledVector(front, -back);
+  // Things that stand behind the snake.
+  const put = (thing, across, back) => {
+    thing.position.copy(center).addScaledVector(side, across).addScaledVector(front, -back);
+    thing.position.y = 0;
+    scene.add(thing);
+    return thing;
+  };
+  const stand = (map, height, across, back, sink, color = 0xffffff, more = {}) => {
+    const mesh = put(new THREE.Mesh(new THREE.PlaneGeometry(height * map.image.width / map.image.height, height),
+      new THREE.MeshBasicMaterial({ map, transparent:true, depthWrite:false, color, ...more })), across, back);
     mesh.position.y = height / 2 - sink;
     mesh.rotation.y = angle;
-    scene.add(mesh);
+    return mesh;
   };
-  const woods = [0, 1, 2].map(index => texture(plant(trees, index, 14)));
-  const [fern, berries] = [0, 2].map(index => texture(plant(bushes, index, 9)));
-  for (let row = 4; row >= 0; row--) for (let i = -6; i <= 6; i++) {
-    const tree = woods[random() < .12 ? 2 : random() < .5 ? 0 : 1];
-    stand(tree, 3.4 + random() * 1.3, (i + random() * .8) * (.62 + row * .16), 3.2 + row * 1.3, .05);
+  if (place.wall) {
+    const [wall, draw] = sheet(2048, 1024);
+    draw.filter = "blur(4px) brightness(1.15) saturate(.7)";
+    for (let i = 0; i < 2; i++) draw.drawImage(pictures.rock, i * 1024, 0, 1024, 1024);
+    draw.filter = "none";
+    const foot = draw.createLinearGradient(0, 640, 0, 1010);
+    foot.addColorStop(0, "rgba(26,18,40,0)");
+    foot.addColorStop(1, "rgba(26,18,40,1)");
+    draw.fillStyle = foot;
+    draw.fillRect(0, 0, 2048, 1024);
+    const face = texture(wall);
+    for (const across of [-5.2, 0, 5.2]) stand(face, 2.6, across, 2.1, .05, 0x8f7fc0, { fog:false, transparent:false });
   }
-  for (let row = 2; row >= 0; row--) for (let i = -5; i <= 5; i++)
-    stand(random() < .25 ? berries : fern, .42 + random() * .24, (i + random() * .7) * .36, 1.25 + row * .55, .06);
+  if (place.gems) {
+    growGems(put, random);
+    for (const [color, across] of [[0x35e4ff, -.7], [0xc04dff, .2], [0xff4d9a, .9]]) {
+      const lamp = put(new THREE.PointLight(color, 1.1, 3), across, .95);
+      lamp.position.y = .3;
+    }
+  }
+  if (place.trees.length) {
+    const woods = [0, 1, 2].map(index => texture(plant(pictures.trees, index, 14)));
+    for (let row = 4; row >= 0; row--) for (let i = -6; i <= 6; i++) {
+      const tree = woods[place.trees[Math.floor(random() * place.trees.length)]], tall = place.tall * (.75 + random() * .5) * (1 + row * .12), across = (i + random() * .8) * place.far * (.14 + row * .02);
+      if (Math.abs(across - .1) > place.open) stand(tree, tall, across, place.far + row * .6, tall * .17, place.wood);
+      if (place.mist && i % 3 === 0) stand(texture(mistPicture(random)), .5, across, place.far - .1 + row * .6, .12, 0xffffff, { fog:false });
+    }
+  }
+  if (place.bushes.length) {
+    const bushes = [0, 1, 2].map(index => texture(plant(pictures.understory, index, 9)));
+    for (let row = 2; row >= 0; row--) for (let i = -5; i <= 5; i++) {
+      const bush = bushes[place.bushes[Math.floor(random() * place.bushes.length)]];
+      stand(bush, .42 + random() * .24, (i + random() * .7) * .36, 1.25 + row * .55, .06, place.leaf);
+    }
+  }
+  if (place.berries) {
+    const bush = texture(plant(pictures.understory, 2, 7));
+    for (const across of [-.95, -.62, .5, .82, 1.1]) stand(bush, .26 + random() * .1, across, 1.5 + random() * .5, .04, 0xe4ecfa);
+  }
+  if (place.mist) for (let i = 0; i < 9; i++) stand(texture(mistPicture(random)), .34, (i - 4) * .4, .75 + random() * .9, .12, 0xffffff, { fog:false, opacity:.8 });
+  if (place.leaves) for (let i = 0; i < 260; i++) {
+    const far = reach * 1.2 + random() * 1.7, around = random() * Math.PI * 2, long = .006 + random() * .008;
+    const leaf = new THREE.Mesh(new THREE.CircleGeometry(long, 7), new THREE.MeshStandardMaterial({ color:[0xf4b41c, 0xe08a12, 0xffd34d, 0xc96a10][i % 4], side:THREE.DoubleSide }));
+    put(leaf, Math.cos(around) * far, Math.sin(around) * far);
+    leaf.position.y = .003 + random() * .003;
+    leaf.rotation.set(-Math.PI / 2 + (random() - .5) * .7, (random() - .5) * .7, random() * 6);
+  }
+  if (place.stones) {
+    const skin = texture(tiled(pictures.rock, 512, 1));
+    for (let i = 0; i < place.stones; i++) {
+      const wide = .018 + random() ** 3 * .10, shape = new THREE.IcosahedronGeometry(wide, 4), at = shape.attributes.position;
+      const bend = [random() * 6, random() * 6, random() * 6];
+      for (let k = 0; k < at.count; k++) {
+        const x = at.getX(k) / wide, y = at.getY(k) / wide, z = at.getZ(k) / wide;
+        const grow = 1 + .16 * Math.sin(x * 2.6 + bend[0]) + .13 * Math.sin(y * 3.4 + bend[1]) + .13 * Math.sin(z * 3 + bend[2]);
+        at.setXYZ(k, at.getX(k) * grow * 1.2, at.getY(k) * grow * .7, at.getZ(k) * grow);
+      }
+      shape.computeVertexNormals();
+      const stone = put(new THREE.Mesh(shape, new THREE.MeshStandardMaterial({ map:skin, color:place.floor, roughness:place.wet ? .3 : .85 })), (random() - .5) * 2.4, place.fire ? 1.3 + random() * .5 : .72 + random() * .8);
+      stone.position.y = wide * .22;
+      stone.rotation.y = random() * 6;
+      stone.receiveShadow = true;
+    }
+  }
+  if (place.fire) {
+    stand(texture(firePicture(random)), .46, .28, .95, .05, 0xffffff, { fog:false });
+    const lamp = put(new THREE.PointLight(0xff7a22, 1.1, 5), .28, .8);
+    lamp.position.y = .22;
+  }
 
-  const camera = framed(outline, center, front, side, age.size);
+  const camera = framed(outline, center, front, side, age.size, place.tilt);
+  // The sky is painted down to where the ground ends.
+  const [backdrop, paint] = sheet(size), end = center.clone().addScaledVector(front, -20).setY(0).project(camera);
+  const line = (1 - end.y) / 2 * size;
+  place.sky(paint, size, line, random);
+  if (evening) {
+    paint.globalCompositeOperation = "multiply";
+    paint.fillStyle = `rgba(255,186,118,${evening * .62})`;
+    paint.fillRect(0, 0, size, size);
+  }
+  scene.background = texture(backdrop);
   twistTail(snake, camera, tail, traits.rare === "splitRattle");
   renderer.render(scene, camera);
 
-  // Light haze from the sun's corner, and darker edges.
+  // What is in the air, light haze from the sun's corner, and darker edges.
   const [finished, finish] = sheet(size);
   finish.drawImage(canvas, 0, 0);
+  if (place.front) {
+    finish.save();
+    place.front(finish, size, line, random);
+    finish.restore();
+  }
   const shade = (mode, glow, ...stops) => {
     finish.globalCompositeOperation = mode;
     stops.forEach((color, i) => glow.addColorStop(i, color));
     finish.fillStyle = glow;
     finish.fillRect(0, 0, size, size);
   };
-  shade("screen", finish.createRadialGradient(size * .12, 0, 0, size * .12, 0, size * .9), age.haze, "rgba(0,0,0,0)");
-  shade("multiply", finish.createRadialGradient(size / 2, size * .52, size * .35, size / 2, size * .52, size * .78), "#fff", "#8d8478");
+  shade("screen", finish.createRadialGradient(size * .12, 0, 0, size * .12, 0, size * .9), place.haze, "rgba(0,0,0,0)");
+  shade("multiply", finish.createRadialGradient(size / 2, size * .52, size * .35, size / 2, size * .52, size * .78), "#fff", place.edge);
   const file = await new Promise(resolve => finished.toBlob(resolve, "image/webp", .8));
   snake.dispose();
   renderer.dispose();

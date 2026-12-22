@@ -33,6 +33,19 @@ const RARES: [&str; 12] = [
     "slashMark", "ivoryGhost", "proofSeal", "skyEyes", "oliveCrest",
 ];
 
+/// Each pupil, and how many newborns in 1,000 have it. A slit is the natural one.
+const PUPILS: [(&str, u32); 6] = [
+    ("slit", 800), ("wide", 120), ("round", 50), ("star", 15), ("ember", 10), ("galaxy", 5),
+];
+/// Where a snake was born, which is the scene in its pictures, and how many
+/// newborns in 1,000 come from there.
+const BIRTHPLACES: [(&str, u32); 11] = [
+    ("fernForest", 280), ("riverFord", 240), ("pineRidge", 220),
+    ("campfire", 70), ("goldenAspens", 70), ("mistyDawn", 60),
+    ("gemMine", 17), ("thunderstorm", 17), ("firstSnow", 16),
+    ("northernLights", 5), ("meteorShower", 5),
+];
+
 /// One drawn newborn.
 pub struct Draw {
     /// The traits a player sees at a glance. No two snakes share them.
@@ -64,6 +77,8 @@ pub fn draw() -> Result<Draw, Fault> {
             text("tailBand", pick(&TAIL_BANDS)?),
             text("temperament", pick(&TEMPERS)?),
             text("homage", pick(&HOMAGES)?),
+            text("pupil", weighed(&PUPILS)?),
+            text("birthplace", weighed(&BIRTHPLACES)?),
             number("markSeed", mark_seed),
             number("rattleCount", 1),
         ],
@@ -77,6 +92,10 @@ pub fn chain_number(record: &Value) -> Option<String> {
     let named = |name: &str, list: &[&str]| -> Option<u8> {
         let value = record.get(name).and_then(Value::as_str)?;
         u8::try_from(list.iter().position(|other| *other == value)?).ok()
+    };
+    let shared = |name: &str, list: &[(&str, u32)]| -> Option<u8> {
+        let value = record.get(name).and_then(Value::as_str)?;
+        u8::try_from(list.iter().position(|(other, _)| *other == value)?).ok()
     };
     let counted = |name: &str| match record.get(name) {
         Some(Value::Number(number)) => number.as_i64().and_then(|value| u64::try_from(value).ok()),
@@ -100,6 +119,8 @@ pub fn chain_number(record: &Value) -> Option<String> {
         named("temperament", &TEMPERS)?,
         named("homage", &HOMAGES)?,
         rare,
+        shared("pupil", &PUPILS)?,
+        shared("birthplace", &BIRTHPLACES)?,
     ];
     bytes.extend(low_bytes(counted("markSeed")?, 3)?);
     bytes.extend(low_bytes(counted("bornAt")?, 5)?);
@@ -143,6 +164,18 @@ fn pick(items: &[&'static str]) -> Result<&'static str, Fault> {
     items.get(index_below(items.len())?).copied().ok_or(Fault::Store)
 }
 
+/// One of the names, as often as its share of 1,000 says.
+fn weighed(items: &[(&'static str, u32)]) -> Result<&'static str, Fault> {
+    let mut left = random(1_000)?;
+    for (name, share) in items {
+        match left.checked_sub(*share) {
+            Some(rest) => left = rest,
+            None => return Ok(*name),
+        }
+    }
+    Err(Fault::Store)
+}
+
 /// A number below `limit`, which must not be zero. The bias from the
 /// remainder is under one part in 4,000 for every limit used here.
 fn random(limit: u32) -> Result<u32, Fault> {
@@ -161,16 +194,22 @@ mod tests {
     fn traits_become_the_number_the_contract_stores() {
         let snake = "{\"palette\":\"olive\",\"hue\":7,\"pattern\":\"chevron\",\"contrast\":\"high\",\
 \"build\":\"stout\",\"headMark\":\"band\",\"belly\":\"gray\",\"eye\":\"green\",\"tailBand\":\"double\",\
-\"temperament\":\"bold\",\"homage\":\"skyPit\",\"rare\":\"crown\",\"markSeed\":654321,\"bornAt\":1800000000}";
+\"temperament\":\"bold\",\"homage\":\"skyPit\",\"rare\":\"crown\",\"pupil\":\"galaxy\",\"birthplace\":\"northernLights\",\"markSeed\":654321,\"bornAt\":1800000000}";
         let number = |text: &str| chain_number(&json::from_str(text).unwrap());
         assert_eq!(
             number(snake).unwrap(),
-            "0x000000000000000000000000006b49d20009fbf1010803020202040302060702"
+            "0x00000000000000000000006b49d20009fbf10905010803020202040302060702"
         );
-        assert!(number(&snake.replace("crown", "")).unwrap().contains("fbf10008"));
+        assert!(number(&snake.replace("crown", "")).unwrap().contains("fbf109050008"));
         assert_eq!(number(&snake.replace("crown", "wings")), None);
         assert_eq!(number(&snake.replace("654321", "16777216")), None);
         assert_eq!(number("{}"), None);
+    }
+
+    #[test]
+    fn shares_add_up() {
+        assert_eq!(PUPILS.iter().map(|(_, share)| *share).sum::<u32>(), 1_000);
+        assert_eq!(BIRTHPLACES.iter().map(|(_, share)| *share).sum::<u32>(), 1_000);
     }
 
     #[test]

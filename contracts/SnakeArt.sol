@@ -27,6 +27,9 @@ contract SnakeArt is ISnakeArt {
     // 0 is no rare trait.
     string private constant RARES =
         "none,crown,albino,melanistic,goldenRattle,splitRattle,heterochromia,clayCrown,slashMark,ivoryGhost,proofSeal,skyEyes,oliveCrest";
+    string private constant PUPILS = "slit,wide,round,star,ember,galaxy";
+    string private constant BIRTHPLACES =
+        "fernForest,riverFord,pineRidge,campfire,goldenAspens,mistyDawn,gemMine,thunderstorm,firstSnow,northernLights,meteorShower";
 
     /// Where pictures are read from, ending in a slash. A picture's name is its
     /// 32-byte address in unpadded base64url, which is how Arweave writes one.
@@ -51,7 +54,7 @@ contract SnakeArt is ISnakeArt {
     // ---- Traits ----
 
     function _attributes(uint256 tokenId, uint256 traits, uint256 badges) private view returns (string memory out) {
-        out = string.concat(_looks(traits), _nature(traits), _life(traits));
+        out = string.concat(_looks(traits), _nature(traits), _scene(traits), _life(traits));
         out = string.concat(
             out, _word("Badge", tokenId <= 100 ? "First 100" : tokenId <= 1000 ? "First 1000" : "First 10000")
         );
@@ -84,12 +87,19 @@ contract SnakeArt is ISnakeArt {
         );
     }
 
+    function _scene(uint256 traits) private pure returns (string memory) {
+        return string.concat(
+            _word("Pupil", _pick(PUPILS, _byte(traits, 12))),
+            _word("Birthplace", _pick(BIRTHPLACES, _byte(traits, 13)))
+        );
+    }
+
     function _life(uint256 traits) private view returns (string memory) {
         return string.concat(
             _word("Stage", _stageName(_stage(traits))),
             _count("Age in days", _days(traits)),
-            _date("Born", _time(traits, 120)),
-            _date("Claimed", _time(traits, 160))
+            _date("Born", _time(traits, 136)),
+            _date("Claimed", _time(traits, 176))
         );
     }
 
@@ -114,7 +124,7 @@ contract SnakeArt is ISnakeArt {
     }
 
     function _days(uint256 traits) private view returns (uint256) {
-        uint256 born = _time(traits, 120);
+        uint256 born = _time(traits, 136);
         return block.timestamp > born ? (block.timestamp - born) / 1 days : 0;
     }
 

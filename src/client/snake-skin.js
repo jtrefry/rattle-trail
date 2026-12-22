@@ -11,6 +11,7 @@
 
 import * as THREE from "three";
 import { setScales } from "../snake-model/scales.js";
+import { paintEyes } from "./snake-eyes.js";
 import { FANG, mouthAt } from "../snake-model/mouth.js";
 import { APART, LEAN, ringCount, ringsOf } from "../snake-model/rattle.js";
 
@@ -28,7 +29,6 @@ const PALETTES = {
   iron: [0x687a8c, 0x80301a, 0xe0eaf2], sage: [0x9cba80, 0x335638, 0xf2fbd4],
 };
 const BELLY = { cream: 0xf1dfbf, yellow: 0xeec04a, gray: 0xa4adb8, rose: 0xdf8f94 };
-const EYE = { gold: 0xf2b01e, copper: 0xd8661c, green: 0x55b53a, red: 0xd8261c, silver: 0xc4d2dc };
 const IVORY = 0xf7f0e0, CLAY = 0xd97757, SKY = 0x4f9be0, OLIVE = 0x8fae3c, GOLD = 0xf0b428;
 const linear = hex => new THREE.Color(hex);
 const mix = (a, b, k) => a.clone().lerp(b, k);
@@ -322,28 +322,6 @@ function paintPart({ tint, pat, coat, surf, pos, nrm, bone }, look, rig, jawBone
     coat.setXY(i, distance / grow, 1);
   }
   tint.needsUpdate = pat.needsUpdate = coat.needsUpdate = surf.needsUpdate = true;
-}
-
-function paintEyes(animal, look) {
-  const eyes = [];
-  animal.object.traverse(child => { if (child.isMesh && /^eye/.test(child.name)) eyes.push(child); });
-  const irisOf = hex => {
-    const { r, g, b } = linear(hex), rgb = [r, g, b];
-    return { inner: rgb.map(c => c * .45), mid: rgb, hi: rgb.map(c => Math.min(1, c * 1.3 + .05)), outer: rgb.map(c => c * .3) };
-  };
-  const color = look.rare === "albino" ? 0xf0607c : look.rare === "skyEyes" ? 0x46b4ff : EYE[look.eye] || EYE.gold;
-  animal.render.setEyeLook({ pupil: "slit", lids: "none", iris: irisOf(color), cornea: .5, envSpecular: .3 });
-  if (look.rare !== "heterochromia") return;
-  const shared = animal.render.eyeUniforms;
-  // Both eyes share one set of colors, so each sets its own just before it is drawn.
-  const pair = [irisOf(color), irisOf(0x46b4ff)];
-  eyes.forEach((eye, i) => {
-    eye.onBeforeRender = () => {
-      const iris = pair[i % 2];
-      shared.uIrisIn.value.setRGB(...iris.inner); shared.uIrisMid.value.setRGB(...iris.mid);
-      shared.uIrisHi.value.setRGB(...iris.hi); shared.uIrisOut.value.setRGB(...iris.outer);
-    };
-  });
 }
 
 /** Lifts the tongue off the floor of the mouth, so it comes out between the

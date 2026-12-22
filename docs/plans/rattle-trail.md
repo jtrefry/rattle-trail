@@ -214,8 +214,19 @@ Close traits, readable when a snake is selected:
 
 - `belly`: cream, yellow, gray, rose
 - `eye`: gold, copper, green, red, silver
+- `pupil`: slit (80%), wide (12%), round (5%), star (1.5%), ember (1%), galaxy (0.5%). A slit is the natural one. A galaxy takes the snake's eye color.
 - `tailBand`: none, single, double
 - `markSeed`: unique blotch, band, and speckle placement
+
+Birth trait, shown only in the pictures:
+
+- `birthplace`: the scene behind the snake, the same at every age. It does not say where on the trail the snake was found.
+  - Common: fernForest (28%), riverFord (24%), pineRidge (22%)
+  - Uncommon: campfire (7%), goldenAspens (7%), mistyDawn (6%)
+  - Rare: gemMine (1.7%), thunderstorm (1.7%), firstSnow (1.6%)
+  - Very rare: northernLights (0.5%), meteorShower (0.5%)
+
+`pupil` and `birthplace` are drawn apart from the rare traits below, so one snake can have all three. The shares are chances, not caps.
 
 Behavior and age traits stay separate:
 

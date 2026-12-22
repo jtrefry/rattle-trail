@@ -33,7 +33,7 @@ export function snakeLookKey(person) {
   return [
     look.palette, look.hue, look.pattern, look.contrast, look.build, look.headMark,
     look.belly, look.eye, look.tailBand, look.markSeed, look.rare, look.homage,
-    look.rattleCount, look.stage,
+    look.rattleCount, look.stage, look.pupil,
   ].join(":");
 }
 

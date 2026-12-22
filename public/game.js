@@ -20499,9 +20499,9 @@
           const pattern = /^([\w-]*?)([\d]+)$/;
           for (let i = 0, il = morphTargets.length; i < il; i++) {
             const morphTarget = morphTargets[i];
-            const parts = morphTarget.name.match(pattern);
-            if (parts && parts.length > 1) {
-              const name = parts[1];
+            const parts2 = morphTarget.name.match(pattern);
+            if (parts2 && parts2.length > 1) {
+              const name = parts2[1];
               let animationMorphTargets = animationToMorphTargets[name];
               if (!animationMorphTargets) {
                 animationToMorphTargets[name] = animationMorphTargets = [];
@@ -36234,12 +36234,12 @@ void main() {
     const patches = R.patches || [];
     const baseClip = R.clip || null;
     const clip = patches.length ? (x, y, z) => (!baseClip || baseClip(x, y, z)) && patches.every((p) => d2(x, y, z, p.c) > Math.max(0, p.R - p.B - R.h) ** 2) : baseClip;
-    const parts = [meshSDF(prims, R.bmin, R.bmax, R.h, R.F || 6, null, clip)];
+    const parts2 = [meshSDF(prims, R.bmin, R.bmax, R.h, R.F || 6, null, clip)];
     for (const p of patches) {
       const rOut = p.R + p.B, pad = rOut + 3 * p.h;
-      parts.push(meshSDF(prims, [p.c[0] - pad, p.c[1] - pad, p.c[2] - pad], [p.c[0] + pad, p.c[1] + pad, p.c[2] + pad], p.h, 4, null, (x, y, z) => d2(x, y, z, p.c) < rOut * rOut && (!baseClip || baseClip(x, y, z))));
+      parts2.push(meshSDF(prims, [p.c[0] - pad, p.c[1] - pad, p.c[2] - pad], [p.c[0] + pad, p.c[1] + pad, p.c[2] + pad], p.h, 4, null, (x, y, z) => d2(x, y, z, p.c) < rOut * rOut && (!baseClip || baseClip(x, y, z))));
     }
-    const m = parts.length > 1 ? mergeMeshes(parts) : { ...parts[0], patch: null };
+    const m = parts2.length > 1 ? mergeMeshes(parts2) : { ...parts2[0], patch: null };
     return serialiseLists({ name: R.name, ...m });
   }
   function mergeMeshes(meshes) {
@@ -37325,9 +37325,9 @@ void main() {
     const { rig, model: model3, reg, params, o, Q: Q2 } = prep;
     const order = reg.jobs.flat().map((r) => r.name);
     const regDef = Object.fromEntries(reg.jobs.flat().map((r) => [r.name, r]));
-    const parts = meshedJobs.flat().sort((a, b) => order.indexOf(a.name) - order.indexOf(b.name));
+    const parts2 = meshedJobs.flat().sort((a, b) => order.indexOf(a.name) - order.indexOf(b.name));
     let nV = 0, nI = 0;
-    for (const p of parts) {
+    for (const p of parts2) {
       p.v0 = nV;
       nV += p.count;
       nI += p.indices.length;
@@ -37339,7 +37339,7 @@ void main() {
     const patchOf = new Uint8Array(nV);
     const rigidBone = new Int16Array(nV).fill(-1);
     let io = 0;
-    parts.forEach((p, pi) => {
+    parts2.forEach((p, pi) => {
       pos.set(p.positions, p.v0 * 3);
       nrm3.set(p.normals, p.v0 * 3);
       if (p.patch) patchOf.set(p.patch, p.v0);
@@ -37352,14 +37352,14 @@ void main() {
         rigidBone[p.v0 + i] = rb;
       }
     });
-    const regionNames = parts.map((p) => p.name);
-    if (model3.prims.some((pr) => pr.sharpen)) sharpenFinEdges({ pos, nrm: nrm3, index, lists, nV, regionOf }, parts.map((p) => regDef[p.name].h));
+    const regionNames = parts2.map((p) => p.name);
+    if (model3.prims.some((pr) => pr.sharpen)) sharpenFinEdges({ pos, nrm: nrm3, index, lists, nV, regionOf }, parts2.map((p) => regDef[p.name].h));
     onProgress("weights");
     const weights = computeWeights({ pos, nrm: nrm3, index, lists, rigidBone, nV }, rig);
     const t1 = now();
     let fade2 = new Float32Array(nV).fill(1);
     if (reg.fade) for (let v = 0; v < nV; v++) fade2[v] = reg.fade(pos[v * 3], pos[v * 3 + 1], pos[v * 3 + 2], regionNames[regionOf[v]], patchOf[v]);
-    const seams = measureSeams({ pos, nrm: nrm3, index, nV, fade: fade2, regionOf, patchOf, hOf: parts.map((p) => regDef[p.name].h) });
+    const seams = measureSeams({ pos, nrm: nrm3, index, nV, fade: fade2, regionOf, patchOf, hOf: parts2.map((p) => regDef[p.name].h) });
     onProgress("coat");
     const coat = species2.coat({ model: model3, rig, params, pos, nrm: nrm3, index, lists, regionOf, regionNames, patchOf, rigidBone, weights, nV, fade: fade2, rng: rng(o.seed * 7919 + 17), quality: o.quality, Q: Q2 });
     const hints = (typeof species2.render === "function" ? species2.render(params) : species2.render) || {};
@@ -72562,12 +72562,12 @@ void main() {
 
   // src/snake-model/regions.js
   function snakeRegions2(rig, params, quality) {
-    const parts = snakeRegions(rig, params, quality);
-    const job = parts.jobs.flat().find((part) => part.name === "rattle");
+    const parts2 = snakeRegions(rig, params, quality);
+    const job = parts2.jobs.flat().find((part) => part.name === "rattle");
     if (job) Object.assign(job, rattleBox(rig.J["v" + SPINE], rig.plan.hw(1), params.rattleSegs, params.rattleSplit));
-    const fangs = parts.jobs.flat().find((part) => part.name === "fang");
+    const fangs = parts2.jobs.flat().find((part) => part.name === "fang");
     if (fangs) Object.assign(fangs, fangBox(rig.J.fangBase, rig.plan.headLen));
-    return parts;
+    return parts2;
   }
   var init_regions23 = __esm({
     "src/snake-model/regions.js"() {
@@ -73264,8 +73264,8 @@ void main() {
         for (let k = 0; k < 7; k++) {
           const [ra, rb] = d.legR[k];
           const a = J8[lj[k]], b = J8[lj[k + 1]];
-          const parts = k <= 2 ? ["body", "leg" + key] : ["leg" + key];
-          for (const part of parts) {
+          const parts2 = k <= 2 ? ["body", "leg" + key] : ["leg" + key];
+          for (const part of parts2) {
             const g = { group: key, part, bone: lb[k] };
             if (k === 0) {
               m.cone({ ...g, tag: "coxa", a: add(a, mul(norm(sub(b, a)), -0.6 * M * F)), b, ra: R(ra * thick), rb: R(rb * thick), k: part === "body" ? 0.55 * M * F : 0.1 * M * F });
@@ -80021,7 +80021,7 @@ void main() {
     for (const cell of mine.cells) {
       const { i, j, x, z, symbol } = cell;
       const slit = fissures.find((f) => f.mine === mine && f.i === i && f.j === j);
-      const parts = /* @__PURE__ */ new Map();
+      const parts2 = /* @__PURE__ */ new Map();
       const add4 = (shape, mat, px2, py2, pz2) => {
         if (mat === boards && shape.type === "BoxGeometry") {
           const { width: w, height: h, depth: d } = shape.parameters;
@@ -80034,8 +80034,8 @@ void main() {
           }
         }
         shape.translate(px2, py2, pz2);
-        if (!parts.has(mat)) parts.set(mat, []);
-        parts.get(mat).push(shape.index ? shape.toNonIndexed() : shape);
+        if (!parts2.has(mat)) parts2.set(mat, []);
+        parts2.get(mat).push(shape.index ? shape.toNonIndexed() : shape);
       };
       const bar = (w, h, d, mat, px2, py2, pz2, angle = 0) => add4(new BoxGeometry(w, h, d).rotateZ(angle), mat, px2, py2, pz2);
       const opening = (a, b) => tunnelOpen(mine, i + a, j + b);
@@ -80212,7 +80212,7 @@ void main() {
         }
         bar(7, 0.4, 0.47, wood, 0, 5.9, -3);
       }
-      for (const [material, geometries] of parts) {
+      for (const [material, geometries] of parts2) {
         const geometry = mergeGeometries(geometries, false);
         if (cell.cave) {
           const pos = geometry.attributes.position;
@@ -80776,7 +80776,7 @@ void main() {
   var up2 = new V2(0, 1, 0);
   var surface = new MeshStandardMaterial({ vertexColors: true, roughness: 0.82, side: DoubleSide });
   function model(build) {
-    const parts = [];
+    const parts2 = [];
     function add4(geometry, color, x, y, z) {
       const g = geometry.index ? geometry.toNonIndexed() : geometry;
       g.translate(x, y, z);
@@ -80785,7 +80785,7 @@ void main() {
       const colors2 = new Float32Array(g.attributes.position.count * 3);
       for (let i = 0; i < colors2.length; i += 3) tint.toArray(colors2, i);
       g.setAttribute("color", new BufferAttribute(colors2, 3));
-      parts.push(g);
+      parts2.push(g);
     }
     function stick(from, to, r, R, color) {
       const a = new V2(...from), b = new V2(...to), d = b.clone().sub(a);
@@ -80794,7 +80794,7 @@ void main() {
       add4(shape, color, ...a.lerp(b, 0.5).toArray());
     }
     build(add4, stick);
-    const mesh = new Mesh(mergeGeometries(parts), surface);
+    const mesh = new Mesh(mergeGeometries(parts2), surface);
     mesh.castShadow = mesh.receiveShadow = true;
     return mesh;
   }
@@ -97127,10 +97127,10 @@ void RE_Direct_Eye(const in IncidentLight directLight, const in vec3 geometryPos
   function logWalls(group, seed) {
     surfaces ||= [lumber(false), lumber(true)];
     const rand = mulberry322(seed);
-    const parts = {};
+    const parts2 = {};
     const sections2 = {};
     for (const name of ["west", "east", "back", "front", "roof", "deck"]) {
-      parts[name] = { logs: [], ends: [] };
+      parts2[name] = { logs: [], ends: [] };
       sections2[name] = new Group();
       sections2[name].name = name;
       group.add(sections2[name]);
@@ -97145,7 +97145,7 @@ void RE_Direct_Eye(const in IncidentLight directLight, const in vec3 geometryPos
     }
     function log2(length, x, y, z, alongZ = false, lintel = false) {
       const wall = alongZ ? x < 0 ? "west" : "east" : z < 0 ? "back" : "front";
-      const { logs, ends } = parts[lintel ? "roof" : wall];
+      const { logs, ends } = parts2[lintel ? "roof" : wall];
       const r = 0.142 + rand() * 9e-3;
       const taper = 0.01 * (rand() - 0.5);
       const phase = rand() * 6.28, bend = rand() * 0.018 - 9e-3;
@@ -97203,7 +97203,7 @@ void RE_Direct_Eye(const in IncidentLight directLight, const in vec3 geometryPos
           return tone * (h === 0 ? 0.83 : 0.63);
         });
         plank.computeVertexNormals();
-        parts.roof.logs.push(plank.translate(x, 2.05, side * (1.71 + rand() * 8e-3)));
+        parts2.roof.logs.push(plank.translate(x, 2.05, side * (1.71 + rand() * 8e-3)));
       }
       for (const edge of [-1, 1]) {
         const trim = new BoxGeometry(2.5, 0.12, 0.105);
@@ -97212,7 +97212,7 @@ void RE_Direct_Eye(const in IncidentLight directLight, const in vec3 geometryPos
         for (let i = 0; i < uv.count; i++) uv.setXY(i, 0.11 + 0.61 * uv.getX(i), v + 0.045 * uv.getY(i));
         color(trim, 12229500, () => 0.75);
         trim.rotateZ(-edge * Math.atan2(1.27, 2.1)).translate(edge * 1.05, 2.65, side * 1.785);
-        parts.roof.logs.push(trim);
+        parts2.roof.logs.push(trim);
       }
     }
     function board2(w, h, d, x, y, z, angle = 0, yaw2 = 0) {
@@ -97224,7 +97224,7 @@ void RE_Direct_Eye(const in IncidentLight directLight, const in vec3 geometryPos
         return value;
       });
       piece.rotateZ(angle).rotateY(yaw2).translate(x, y, z);
-      parts[y < 0.25 ? "deck" : y > 2 ? "roof" : "front"].logs.push(piece);
+      parts2[y < 0.25 ? "deck" : y > 2 ? "roof" : "front"].logs.push(piece);
     }
     for (let i = 0; i < 7; i++) board2(4.4, 0.11, 0.192, 0, 0.17, 1.66 + i * 0.2);
     board2(4.24, 0.17, 0.19, 0, 2.05, 2.68);
@@ -97239,8 +97239,8 @@ void RE_Direct_Eye(const in IncidentLight directLight, const in vec3 geometryPos
       board2(1.58, 0.18, 0.064, 0.485 - r * Math.cos(yaw), 1.035, 1.83 + r * Math.sin(yaw), Math.PI / 2, yaw);
     }
     for (const y of [0.43, 1.4]) board2(0.92, 0.096, 0.04, 0.5, y, 2.285, 0, yaw);
-    for (const name of Object.keys(parts)) {
-      const { logs, ends } = parts[name];
+    for (const name of Object.keys(parts2)) {
+      const { logs, ends } = parts2[name];
       for (const [i, batch2] of [logs, ends].entries()) {
         if (!batch2.length) continue;
         const mesh = new Mesh(mergeGeometries(batch2), surfaces[i]);
@@ -97527,9 +97527,9 @@ void RE_Direct_Eye(const in IncidentLight directLight, const in vec3 geometryPos
   function oval(color, x, y, z, rx, ry, rz) {
     return painted(new SphereGeometry(1, 8, 5).scale(rx, ry, rz).translate(x, y, z), color);
   }
-  function batch(scene, parts, count) {
+  function batch(scene, parts2, count) {
     const mesh = new InstancedMesh(
-      mergeGeometries(parts.map((part) => part.deleteAttribute("uv"))),
+      mergeGeometries(parts2.map((part) => part.deleteAttribute("uv"))),
       new MeshLambertMaterial({ vertexColors: true, side: DoubleSide }),
       count
     );
@@ -97538,20 +97538,20 @@ void RE_Direct_Eye(const in IncidentLight directLight, const in vec3 geometryPos
   }
   function addWildflowers(scene, blades, groundHeight2) {
     const rand = mulberry322(56);
-    const parts = [];
+    const parts2 = [];
     for (let i = 0; i < 4; i++) {
       const x = rand() * 0.36 - 0.18;
       const z = rand() * 0.36 - 0.18;
       const h = 0.32 + rand() * 0.24;
-      parts.push(painted(new CylinderGeometry(5e-3, 8e-3, h, 3, 1, true).translate(x, h / 2, z), 7574344));
+      parts2.push(painted(new CylinderGeometry(5e-3, 8e-3, h, 3, 1, true).translate(x, h / 2, z), 7574344));
       const blossom = new CircleGeometry(0.062, 10);
       const pos = blossom.attributes.position;
       for (let j = 2; j < pos.count; j += 2) pos.setXYZ(j, pos.getX(j) * 0.52, pos.getY(j) * 0.52, 0.018);
       blossom.rotateX(-1.12).rotateY(i * 2).translate(x, h, z);
-      parts.push(painted(blossom, 16775639));
+      parts2.push(painted(blossom, 16775639));
     }
     const spots = blades.filter((spot) => rand() < 0.046 && Math.sin(spot.x * 0.6) + Math.sin(spot.z) > -0.3);
-    const flowers = batch(scene, parts, spots.length);
+    const flowers = batch(scene, parts2, spots.length);
     const dummy2 = new Object3D();
     const color = new Color();
     spots.forEach(({ x, z, kind }, i) => {
@@ -97723,8 +97723,8 @@ void RE_Direct_Eye(const in IncidentLight directLight, const in vec3 geometryPos
     finishInstances(mesh);
     scene.add(mesh);
   }
-  function mergeParts(parts) {
-    return mergeGeometries(parts.map((geometry) => geometry.index ? geometry.toNonIndexed() : geometry), false);
+  function mergeParts(parts2) {
+    return mergeGeometries(parts2.map((geometry) => geometry.index ? geometry.toNonIndexed() : geometry), false);
   }
   var SPRING_SKY = 16770495;
   function terrainColor(x, z) {
@@ -98097,17 +98097,17 @@ void RE_Direct_Eye(const in IncidentLight directLight, const in vec3 geometryPos
     return geometry;
   }
   function stumpGeometry() {
-    const parts = [];
+    const parts2 = [];
     const body = displaceTrunk(new CylinderGeometry(0.28, 0.4, 0.58, 12, 3), 0.05);
-    parts.push(body);
+    parts2.push(body);
     for (let i = 0; i < 5; i += 1) {
       const root2 = new CylinderGeometry(0.05, 0.09, 0.42, 5);
       root2.rotateZ(1.15);
       root2.rotateY(i * 1.25);
       root2.translate(Math.cos(i * 1.25) * 0.28, -0.18, Math.sin(i * 1.25) * 0.28);
-      parts.push(root2);
+      parts2.push(root2);
     }
-    return mergeParts(parts);
+    return mergeParts(parts2);
   }
   function foliageGeometry(kind) {
     const rand = mulberry322(kind === "grass" ? 804 : kind === "fern" ? 805 : 806);
@@ -99003,6 +99003,103 @@ float plates(vec3 p, out float id, out vec3 from) {
     material.needsUpdate = true;
   }
 
+  // src/client/snake-eyes.js
+  init_three_module();
+  var EYE17 = { gold: 15904798, copper: 14181916, green: 5616954, red: 14165532, silver: 12899036 };
+  var PUPILS = {
+    slit: { pupil: "slit" },
+    wide: { pupil: "slit", pupilSize: [0.4, 0.74] },
+    round: { pupil: "round", pupilSize: [0.36, 0.56] },
+    star: { pupil: "round", pupilSize: [0.74, 0.88] },
+    ember: { pupil: "slit", pupilSize: [0.2, 0.46] },
+    galaxy: { pupil: "round", pupilSize: [0.13, 0.13] }
+  };
+  var NAMES2 = `
+uniform float uEyeTime;
+vec3 gEyeGlow = vec3(0.0);
+// Two arms of stars around a black hole, tinted by the snake's eye color.
+vec3 galaxy(vec2 q) {
+  float r = length(q), a = atan(q.y, q.x), turn = a * 2.0 + log(r + 0.05) * 4.2 + uEyeTime * 0.5;
+  float cloud = evn3(vec3(q * 5.0, 3.0)) * 0.6 + evn3(vec3(q * 11.0, 8.0)) * 0.4;
+  float arm = pow(0.5 + 0.5 * cos(turn + (cloud - 0.5) * 1.6), 2.2) * smoothstep(1.02, 0.45, r) * smoothstep(0.10, 0.26, r);
+  vec3 tint = uIrisMid / max(max(uIrisMid.r, max(uIrisMid.g, uIrisMid.b)), 0.05);
+  vec3 sky = mix(vec3(0.010, 0.008, 0.040), vec3(0.075, 0.020, 0.150), cloud * smoothstep(1.0, 0.3, r));
+  vec3 light = mix(vec3(0.30, 0.16, 0.95), tint, smoothstep(1.00, 0.50, r)) * arm * (0.45 + 0.9 * cloud);
+  light += mix(tint, vec3(1.0), 0.32) * exp(-pow((r - 0.21) / 0.075, 2.0)) * 0.95;
+  // A few large stars, and many small ones.
+  for (int k = 0; k < 2; k++) {
+    float size = k == 0 ? 4.2 : 8.5; vec2 cell = floor(q * size), at = fract(q * size) - 0.5;
+    float pick = eh3(vec3(cell, 5.0 + float(k))), x = eh3(vec3(cell, 21.0)) - 0.5, y = eh3(vec3(cell, 33.0)) - 0.5;
+    float star = smoothstep(k == 0 ? 0.17 : 0.24, 0.0, length(at - vec2(x, y) * 0.6)) * step(k == 0 ? 0.60 : 0.62, pick);
+    light += vec3(0.85, 0.90, 1.0) * star * smoothstep(0.26, 0.36, r) * smoothstep(0.98, 0.86, r) * (0.75 + 0.25 * sin(uEyeTime * 3.0 + pick * 40.0));
+  }
+  float hole = smoothstep(0.155, 0.115, r);
+  gEyeGlow = light * (1.0 - hole) * 0.85;
+  return sky * (1.0 - hole);
+}
+`;
+  var PUPIL2 = "col = mix(col, vec3(0.0025), smoothstep(pw, -pw, pd));";
+  var SHAPES = {
+    star: [["return length(qn) - uPupil;", "vec2 s = abs(qn) * vec2(1.22, 1.0) + 1e-4; return pow(pow(s.x, 0.62) + pow(s.y, 0.62), 1.0 / 0.62) - uPupil;"]],
+    // Hot in the middle, and it lights the iris around it.
+    ember: [[PUPIL2, `float heat = smoothstep(0.02, -uPupil * 0.9, pd), beat = 0.88 + 0.12 * sin(uEyeTime * 2.0);
+  col = mix(col, vec3(0.02, 0.002, 0.0), smoothstep(pw, -pw, pd));
+  gEyeGlow = mix(vec3(0.90, 0.06, 0.002), vec3(1.0, 0.40, 0.05), heat) * smoothstep(pw, -pw, pd) * beat + vec3(0.75, 0.10, 0.01) * exp(-max(pd, 0.0) * 6.5) * 0.45 * beat;`]],
+    galaxy: [[PUPIL2, "col = galaxy(qn);"]]
+  };
+  function reshape(material, name, time) {
+    const compile = material.onBeforeCompile, key = material.customProgramCacheKey;
+    material.onBeforeCompile = (shader, renderer) => {
+      compile(shader, renderer);
+      shader.uniforms.uEyeTime = time;
+      const put = (at, text) => {
+        if (shader.fragmentShader.split(at).length !== 2) throw new Error("the eye shader has changed: " + at);
+        shader.fragmentShader = shader.fragmentShader.replace(at, () => text);
+      };
+      for (const [at, text] of SHAPES[name]) put(at, text);
+      put("vec3 irisColor(vec2 q) {", NAMES2 + "vec3 irisColor(vec2 q) {");
+      put("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n  totalEmissiveRadiance += gEyeGlow * onCornea;");
+    };
+    material.customProgramCacheKey = () => key() + "-" + name;
+    material.needsUpdate = true;
+  }
+  var parts = (hex) => {
+    const { r, g, b } = new Color(hex);
+    return [r, g, b];
+  };
+  var irisOf = (hex) => {
+    const rgb = parts(hex);
+    return { inner: rgb.map((c) => c * 0.45), mid: rgb, hi: rgb.map((c) => Math.min(1, c * 1.3 + 0.05)), outer: rgb.map((c) => c * 0.3) };
+  };
+  function paintEyes(animal, look) {
+    const eyes = [], name = PUPILS[look.pupil] ? look.pupil : "slit";
+    animal.object.traverse((child) => {
+      if (child.isMesh && /^eye/.test(child.name)) eyes.push(child);
+    });
+    const color = look.rare === "albino" ? 15753340 : look.rare === "skyEyes" ? 4633855 : EYE17[look.eye] || EYE17.gold;
+    animal.render.setEyeLook({ ...PUPILS[name], lids: "none", iris: irisOf(color), cornea: 0.5, envSpecular: 0.3 });
+    if (SHAPES[name]) {
+      const time = { value: 0 }, update15 = animal.render.update;
+      animal.render.update = (step) => {
+        time.value += step?.dt || 0;
+        return update15(step);
+      };
+      for (const eye of eyes) reshape(eye.material, name, time);
+    }
+    if (look.rare !== "heterochromia") return;
+    const shared = animal.render.eyeUniforms;
+    const pair = [irisOf(color), irisOf(4633855)];
+    eyes.forEach((eye, i) => {
+      eye.onBeforeRender = () => {
+        const iris = pair[i % 2];
+        shared.uIrisIn.value.setRGB(...iris.inner);
+        shared.uIrisMid.value.setRGB(...iris.mid);
+        shared.uIrisHi.value.setRGB(...iris.hi);
+        shared.uIrisOut.value.setRGB(...iris.outer);
+      };
+    });
+  }
+
   // src/client/snake-skin.js
   init_mouth();
   init_rattle();
@@ -99029,7 +99126,6 @@ float plates(vec3 p, out float id, out vec3 from) {
     sage: [10271360, 3364408, 15924180]
   };
   var BELLY = { cream: 15851455, yellow: 15646794, gray: 10792376, rose: 14651284 };
-  var EYE17 = { gold: 15904798, copper: 14181916, green: 5616954, red: 14165532, silver: 12899036 };
   var IVORY = 16249056;
   var CLAY = 14251863;
   var SKY = 5217248;
@@ -99207,18 +99303,18 @@ float plates(vec3 p, out float id, out vec3 from) {
     if (look.rare === "oliveCrest") edged(Math.abs(v) - hw * (0.2 + 0.16 * Math.abs(Math.sin(s / body * 90))), linear(OLIVE));
   }
   function paintSnakeSkin(animal, look) {
-    const parts = [], copies = /* @__PURE__ */ new Map();
+    const parts2 = [], copies = /* @__PURE__ */ new Map();
     animal.object.traverse((child) => {
-      if (child.isMesh && child.geometry) parts.push(child.geometry);
+      if (child.isMesh && child.geometry) parts2.push(child.geometry);
     });
-    for (const geometry of parts) for (const name of ["aTint", "aPat", "aCoat", "aSurf", "iTint", "iPat", "iCoat", "iSurf"]) {
+    for (const geometry of parts2) for (const name of ["aTint", "aPat", "aCoat", "aSurf", "iTint", "iPat", "iCoat", "iSurf"]) {
       const paint = geometry.getAttribute(name);
       if (!paint) continue;
       if (!copies.has(paint)) copies.set(paint, paint.clone());
       geometry.setAttribute(name, copies.get(paint));
     }
     const painted2 = /* @__PURE__ */ new Set(), rig = animal.motion;
-    for (const geometry of parts) {
+    for (const geometry of parts2) {
       const paint = (name) => geometry.getAttribute("a" + name) || geometry.getAttribute("i" + name);
       const tint = paint("Tint"), pat = paint("Pat"), coat = paint("Coat"), surf = paint("Surf");
       if (!tint || !pat || !coat || painted2.has(tint)) continue;
@@ -99358,30 +99454,6 @@ float plates(vec3 p, out float id, out vec3 from) {
     }
     tint.needsUpdate = pat.needsUpdate = coat.needsUpdate = surf.needsUpdate = true;
   }
-  function paintEyes(animal, look) {
-    const eyes = [];
-    animal.object.traverse((child) => {
-      if (child.isMesh && /^eye/.test(child.name)) eyes.push(child);
-    });
-    const irisOf = (hex) => {
-      const { r, g, b } = linear(hex), rgb = [r, g, b];
-      return { inner: rgb.map((c) => c * 0.45), mid: rgb, hi: rgb.map((c) => Math.min(1, c * 1.3 + 0.05)), outer: rgb.map((c) => c * 0.3) };
-    };
-    const color = look.rare === "albino" ? 15753340 : look.rare === "skyEyes" ? 4633855 : EYE17[look.eye] || EYE17.gold;
-    animal.render.setEyeLook({ pupil: "slit", lids: "none", iris: irisOf(color), cornea: 0.5, envSpecular: 0.3 });
-    if (look.rare !== "heterochromia") return;
-    const shared = animal.render.eyeUniforms;
-    const pair = [irisOf(color), irisOf(4633855)];
-    eyes.forEach((eye, i) => {
-      eye.onBeforeRender = () => {
-        const iris = pair[i % 2];
-        shared.uIrisIn.value.setRGB(...iris.inner);
-        shared.uIrisMid.value.setRGB(...iris.mid);
-        shared.uIrisHi.value.setRGB(...iris.hi);
-        shared.uIrisOut.value.setRGB(...iris.outer);
-      };
-    });
-  }
   function raiseTongue(animal) {
     animal.motion.cfg.tongue.length = 0.74;
     const rig = animal.motion, high = rig.noseB.y / 0.56, long = rig.noseB.z - rig.v0b.z, lift = 0.15 * high;
@@ -99421,7 +99493,8 @@ float plates(vec3 p, out float id, out vec3 from) {
       look.rare,
       look.homage,
       look.rattleCount,
-      look.stage
+      look.stage,
+      look.pupil
     ].join(":");
   }
   function snakeQuality(person, self2) {
@@ -103480,8 +103553,8 @@ float plates(vec3 p, out float id, out vec3 from) {
     return nearby.unclaimed ? `unclaimed \xB7 ${line}` : line;
   }
   function snakeTraits(traits) {
-    const parts = [traits.palette, traits.pattern, traits.rare, traits.distinction, traits.stage, traits.ageDays != null ? `${traits.ageDays}d` : ""].filter(Boolean);
-    return parts.join(" \xB7 ");
+    const parts2 = [traits.palette, traits.pattern, traits.rare, traits.pupil && traits.pupil !== "slit" ? traits.pupil + " eyes" : "", traits.distinction, traits.stage, traits.ageDays != null ? `${traits.ageDays}d` : ""].filter(Boolean);
+    return parts2.join(" \xB7 ");
   }
   async function claimFind(kind) {
     const item = kind === "gem" ? (view.gems || []).find((gem) => gem.found) : view.newborns.find((n) => n.inReach && (!you.bond || n.id === you.bond.id));
