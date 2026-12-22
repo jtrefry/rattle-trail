@@ -6,7 +6,15 @@ Lasting snake and gem records stay on the private Rattle API in [`api/`](api/), 
 
 ## Play the local build
 
-Build on x86-64 Linux, such as the build VM, with the Rattle libraries cloned beside this repo and Node.js 22 installed. [`server/README.md`](server/README.md) has the details.
+With [Docker](https://www.docker.com/products/docker-desktop/) on a Mac, Windows, or Linux computer:
+
+```sh
+docker compose up
+```
+
+Wait for `play at http://localhost:8787`, then open [the local game](http://localhost:8787). Changes to the game are built as you save them. [`dev/README.md`](dev/README.md) has the details.
+
+Without Docker, build on x86-64 Linux, with the Rattle libraries cloned beside this repo and Node.js 22 installed. [`server/README.md`](server/README.md) has the details.
 
 ```sh
 npm ci --ignore-scripts
@@ -135,7 +143,7 @@ Before enabling live minting, configure the trail server's secrets `SESSION_SECR
 
 ## Status
 
-The test trail is live at [testnet.rattletrail.com](https://testnet.rattletrail.com). Production at `rattletrail.com` is offline until the game is ready. `RATTLE_ENV` selects the environment: `local`, `test`, or `production`. Test uses Base Sepolia and the Arweave testnet. Build and run it on the Linux VM. Local `TRAIL_FAST=1` still allows a typed wallet and a local claim. Public play needs a signed wallet session. This branch gives both roles free entry and offers a loaner snake. Claims need a confirmed Base mint after the contracts are deployed on Base Sepolia. The gem mint fee dollar amount is still open, so gem contracts stay undeployed until that amount is chosen. Lasting records stay on the private API, on the same machine as the trail server.
+The test trail is live at [testnet.rattletrail.com](https://testnet.rattletrail.com). Production at `rattletrail.com` is offline until the game is ready. `RATTLE_ENV` selects the environment: `local`, `test`, or `production`. Test uses Base Sepolia and the Arweave testnet. Local `TRAIL_FAST=1` still allows a typed wallet and a local claim. Public play needs a signed wallet session. This branch gives both roles free entry and offers a loaner snake. Claims need a confirmed Base mint after the contracts are deployed on Base Sepolia. The gem mint fee dollar amount is still open, so gem contracts stay undeployed until that amount is chosen. Lasting records stay on the private API, on the same machine as the trail server.
 
 ## Run with the private API
 

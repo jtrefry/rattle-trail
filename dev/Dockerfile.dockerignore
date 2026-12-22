@@ -1,0 +1,4 @@
+*
+!.github/actions/rattle/action.yml
+!dev/setup.sh
+!dev/run.sh

@@ -1,6 +1,6 @@
 # Agent notes
 
-- Develop on the Linux VM. Build and run there. The game server and its rules are Rattle, in `server/`.
+- Develop in the container: `docker compose up`, then `docker compose exec game game check` before you push. See `dev/README.md`. Build releases and run full proofs on the Linux VM or in CI. The game server and its rules are Rattle, in `server/`.
 - Work on a branch. Commit and push only when asked.
 - One change at a time. Leave a working game.
 - Keep the API private. Players talk to `testnet.rattletrail.com`. Production stays offline until the game is ready.

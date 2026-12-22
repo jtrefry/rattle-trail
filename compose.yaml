@@ -1,0 +1,25 @@
+# Copyright 2026 James Trefry
+# SPDX-License-Identifier: MIT
+#
+# Play and develop the game with only Docker: docker compose up
+# See dev/README.md.
+
+name: rattle-trail
+
+services:
+  game:
+    build:
+      context: .
+      dockerfile: dev/Dockerfile
+    platform: linux/amd64
+    init: false
+    # Reachable from this computer only.
+    ports: ["127.0.0.1:8787:8787"]
+    volumes:
+      - .:/repo
+      - packages:/repo/node_modules
+      - cache:/cache
+
+volumes:
+  packages:
+  cache:
