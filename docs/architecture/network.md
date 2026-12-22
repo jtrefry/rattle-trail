@@ -108,7 +108,7 @@ The game's contracts are not deployed yet, so minting is off. Players will send 
 
 ## Records and backups
 
-Each program keeps its records as files on the server's disk. A timer saves both sets every night and keeps two weeks. Backups are on the same machine, so they protect against a bad change, not against losing the server.
+Each program keeps its records as files on the server's disk. A timer saves both sets every night and keeps two weeks. Testnet backups stay on the same machine, which is enough for test data: they protect against a bad change, not against losing the server. Production will also keep backups off the server, set up before it opens.
 
 ## Monitoring
 

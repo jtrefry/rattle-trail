@@ -64,7 +64,7 @@ The server calls them with the rattle-http `Client`, such as `http://127.0.0.1:9
 
 ## Backups
 
-`trail-backup.timer` saves all records every night to `/var/backups/rattle` and keeps two weeks. This protects against a bad change, not against losing the server. To restore, stop both services, unpack an archive in `/var/lib/private`, and start them again.
+`trail-backup.timer` saves all records every night to `/var/backups/rattle` and keeps two weeks. This is for testnet only: it protects against a bad change, not against losing the server. Production will also keep backups off the server, set up before it opens. To restore, stop both services, unpack an archive in `/var/lib/private`, and start them again.
 
 ## Uptime
 
