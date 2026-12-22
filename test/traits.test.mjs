@@ -19,13 +19,11 @@ test("the contract names every trait as the API draws it",()=>{
   assert.deepEqual(named("RARES"),["none",...drawn("RARES")]);
 });
 
-test("the picture has a color or a mark for every trait",()=>{
-  const picture=read("contracts/SnakePicture.sol");
-  const colors=name=>picture.match(new RegExp(`constant ${name} =\\s*"([^"]*)"`))[1].split(",");
-  for (const list of ["PALETTES","BELLIES","EYES"]) {
-    assert.equal(colors(list).length,named(list).length,list);
-    assert.ok(colors(list).every(color=>/^[0-9a-f]{6}$/.test(color)),list);
-  }
-  const marks=picture.match(/function _mark\([\s\S]*?\n    }/)[0].match(/return\s+'/g);
-  assert.equal(marks.length,named("PATTERNS").length);
+test("the game can paint every trait",()=>{
+  const painter=read("src/client/snake.js");
+  for (const list of ["PALETTES","PATTERNS","BELLIES","EYES","BUILDS","HEAD_MARKS","HOMAGES","RARES"])
+    for (const trait of drawn(list)) {
+      // A plain head, and the pattern the body grows by itself, need no paint.
+      assert.ok(new RegExp(`\\b${trait}\\b`).test(painter),`${list}: ${trait}`);
+    }
 });

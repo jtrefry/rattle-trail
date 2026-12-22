@@ -4,13 +4,9 @@ pragma solidity ^0.8.24;
 
 import {ISnakeArt} from "./RattleSnakes.sol";
 
-interface ISnakePicture {
-    function draw(uint256 traits, uint256 stage) external pure returns (string memory);
-}
-
-/// @notice Names each snake's traits and works out its age. `SnakePicture`
-/// draws it. Nothing is stored anywhere else. `RattleSnakes.setArt` can point
-/// at a newer one.
+/// @notice Names each snake's traits, works out its age, and shows its picture
+/// for that age. No transaction is needed when a snake grows.
+/// `RattleSnakes.setArt` can point at a newer one.
 ///
 /// Each list below is in the order of the numbers the game packs, which is
 /// the order in `api/src/traits.rt`. test/traits.test.mjs compares them. Only
@@ -32,19 +28,21 @@ contract SnakeArt is ISnakeArt {
     string private constant RARES =
         "none,crown,albino,melanistic,goldenRattle,splitRattle,heterochromia,clayCrown,slashMark,ivoryGhost,proofSeal,skyEyes,oliveCrest";
 
-    /// Draws the picture, given a snake's traits and stage.
-    ISnakePicture public immutable picture;
+    /// Where pictures are read from, ending in a slash. A picture's name is its
+    /// 32-byte address in unpadded base64url, which is how Arweave writes one.
+    string public base;
 
-    constructor(address picture_) {
-        require(picture_.code.length != 0, "picture");
-        picture = ISnakePicture(picture_);
+    constructor(string memory base_) {
+        require(bytes(base_).length != 0, "base");
+        base = base_;
     }
 
-    function tokenURI(uint256 tokenId, uint256 traits, uint256 badges) external view returns (string memory) {
+    function tokenURI(uint256 tokenId, uint256 traits, uint256 badges, bytes32[3] calldata pictures)
+        external view returns (string memory) {
         string memory about = string.concat(
             '{"name":"Rattle Trail Snake #', _number(tokenId),
             '","description":"A rattlesnake found on the Rattle Trail. Its birth traits never change, and it grows with age.",'
-            '"image":"data:image/svg+xml;base64,', _base64(bytes(picture.draw(traits, _stage(traits)))),
+            '"image":"', base, _name(pictures[_stage(traits)]),
             '","attributes":[', _attributes(tokenId, traits, badges), "]}"
         );
         return string.concat("data:application/json;base64,", _base64(bytes(about)));
@@ -157,6 +155,15 @@ contract SnakeArt is ISnakeArt {
         for (uint256 n = value; n != 0; n /= 10) digits++;
         bytes memory out = new bytes(digits);
         for (; value != 0; value /= 10) out[--digits] = bytes1(uint8(48 + value % 10));
+        return string(out);
+    }
+
+    /// 32 bytes as 43 letters of unpadded base64url.
+    function _name(bytes32 id) private pure returns (string memory) {
+        bytes memory letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+        bytes memory out = new bytes(43);
+        for (uint256 i = 0; i < 42; i++) out[i] = letters[(uint256(id) >> (250 - 6 * i)) & 63];
+        out[42] = letters[(uint256(id) << 2) & 63];
         return string(out);
     }
 

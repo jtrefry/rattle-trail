@@ -4,14 +4,15 @@ pragma solidity ^0.8.24;
 
 import {TrailTrading, IUsdc} from "./TrailTrading.sol";
 
-/// @notice Draws a snake and lists its traits. Replaceable, so the picture can
-/// improve without touching anyone's snake.
+/// @notice Shows a snake's picture for its age and lists its traits. Replaceable,
+/// so the details can improve without touching anyone's snake.
 interface ISnakeArt {
-    function tokenURI(uint256 tokenId, uint256 traits, uint256 badges) external view returns (string memory);
+    function tokenURI(uint256 tokenId, uint256 traits, uint256 badges, bytes32[3] calldata pictures)
+        external view returns (string memory);
 }
 
-/// @notice Who owns each snake, and the traits it was born with. This part is
-/// permanent: a snake's owner, traits, and number can never be reset, and
+/// @notice Who owns each snake, the traits it was born with, and where its
+/// pictures are. This part is permanent: none of it can ever be reset, and
 /// there are never more than 10,000. One newborn mints once.
 ///
 /// `traitsOf` packs one byte for each trait, lowest first: palette, hue,
@@ -35,6 +36,8 @@ contract RattleSnakes is TrailTrading {
     mapping(bytes32 => bool) public newbornUsed;
     mapping(bytes32 => uint256) public tokenForNewborn;
     mapping(uint256 => uint256) public traitsOf;
+    /// Where each snake's newborn, juvenile, and adult pictures are stored.
+    mapping(uint256 => bytes32[3]) private _pictures;
     /// One bit for each badge. The game can add badges, never remove them.
     mapping(uint256 => uint256) public badgesOf;
 
@@ -54,8 +57,10 @@ contract RattleSnakes is TrailTrading {
     }
 
     /// Mint with ETH. Anything over the fee is sent back.
-    function mint(bytes32 newbornId, uint256 traits, uint256 expiry, bytes calldata signature) external payable {
-        _mint(newbornId, traits, expiry, signature);
+    function mint(bytes32 newbornId, uint256 traits, bytes32[3] calldata pictures, uint256 expiry, bytes calldata signature)
+        external payable
+    {
+        _mint(newbornId, traits, pictures, expiry, signature);
         uint256 fee = ethFee(FEE_USD_CENTS);
         require(msg.value >= fee, "fee");
         _send(treasury, fee);
@@ -63,8 +68,10 @@ contract RattleSnakes is TrailTrading {
     }
 
     /// Mint with USDC, after approving this contract for the fee.
-    function mintWithUsdc(bytes32 newbornId, uint256 traits, uint256 expiry, bytes calldata signature) external {
-        _mint(newbornId, traits, expiry, signature);
+    function mintWithUsdc(bytes32 newbornId, uint256 traits, bytes32[3] calldata pictures, uint256 expiry, bytes calldata signature)
+        external
+    {
+        _mint(newbornId, traits, pictures, expiry, signature);
         require(IUsdc(usdc).transferFrom(msg.sender, treasury, FEE_USD_CENTS * 10_000), "usdc");
     }
 
@@ -81,7 +88,11 @@ contract RattleSnakes is TrailTrading {
 
     function tokenURI(uint256 tokenId) external view returns (string memory) {
         require(ownerOf[tokenId] != address(0), "missing");
-        return art.tokenURI(tokenId, traitsOf[tokenId], badgesOf[tokenId]);
+        return art.tokenURI(tokenId, traitsOf[tokenId], badgesOf[tokenId], _pictures[tokenId]);
+    }
+
+    function picturesOf(uint256 tokenId) external view returns (bytes32[3] memory) {
+        return _pictures[tokenId];
     }
 
     /// Replace the game's key, if it is ever lost or stolen.
@@ -110,27 +121,31 @@ contract RattleSnakes is TrailTrading {
         return (usdCents * 1e16 * scale) / uint256(price);
     }
 
-    /// Who signed a pass to mint. It binds the traits, so nobody can mint a
-    /// rarer snake than the one they found.
-    function recover(bytes32 newbornId, uint256 traits, address wallet, uint256 expiry, bytes calldata signature)
+    /// Who signed a pass to mint. It binds the traits and pictures, so nobody
+    /// can mint a rarer snake than the one they found, or choose its picture.
+    function recover(bytes32 newbornId, uint256 traits, bytes32[3] calldata pictures, address wallet, uint256 expiry, bytes calldata signature)
         public view returns (address)
     {
         return _signerOf(
-            keccak256(abi.encodePacked(block.chainid, address(this), newbornId, traits, wallet, expiry)), signature
+            keccak256(abi.encodePacked(block.chainid, address(this), newbornId, traits, pictures, wallet, expiry)), signature
         );
     }
 
-    function _mint(bytes32 newbornId, uint256 traits, uint256 expiry, bytes calldata signature) private {
+    function _mint(bytes32 newbornId, uint256 traits, bytes32[3] calldata pictures, uint256 expiry, bytes calldata signature)
+        private
+    {
         require(!paused, "paused");
         require(block.timestamp <= expiry, "expired");
         require(totalMinted < MAX_SUPPLY, "cap");
         require(!newbornUsed[newbornId], "claimed");
         require(traits >> MINTED_AT == 0, "traits");
-        require(recover(newbornId, traits, msg.sender, expiry, signature) == signer, "sig");
+        require(pictures[0] != 0 && pictures[1] != 0 && pictures[2] != 0, "pictures");
+        require(recover(newbornId, traits, pictures, msg.sender, expiry, signature) == signer, "sig");
         uint256 tokenId = ++totalMinted;
         newbornUsed[newbornId] = true;
         tokenForNewborn[newbornId] = tokenId;
         traitsOf[tokenId] = traits | (uint256(uint40(block.timestamp)) << MINTED_AT);
+        _pictures[tokenId] = pictures;
         ownerOf[tokenId] = msg.sender;
         balanceOf[msg.sender] += 1;
         emit Transfer(address(0), msg.sender, tokenId);
