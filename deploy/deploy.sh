@@ -6,7 +6,7 @@
 # previous binary for rollback.sh, and rolls back on its own when the new
 # one fails its health check.
 #
-#   deploy/deploy.sh path/to/binary service-name [health-path]
+#   DEPLOY_HOST=user@server deploy/deploy.sh path/to/binary service-name [health-path]
 #
 # PUBLIC=public also replaces the page's files, in the same step. The trail
 # server reads them when it starts, so the page and the server always match.
@@ -17,7 +17,7 @@ set -eu
 binary=$1
 service=$2
 health=${3:-/health}
-host=${DEPLOY_HOST:-root@104.200.16.239}
+host=${DEPLOY_HOST:?set DEPLOY_HOST to user@server}
 key=${DEPLOY_KEY:-$HOME/.ssh/rattle_linode}
 port=${DEPLOY_PORT:-8080}
 

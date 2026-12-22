@@ -5,11 +5,11 @@
 # Put back the binary that deploy.sh replaced, and the page's files with the
 # trail server's, and restart the service.
 #
-#   deploy/rollback.sh service-name
+#   DEPLOY_HOST=user@server deploy/rollback.sh service-name
 set -eu
 
 service=$1
-host=${DEPLOY_HOST:-root@104.200.16.239}
+host=${DEPLOY_HOST:?set DEPLOY_HOST to user@server}
 key=${DEPLOY_KEY:-$HOME/.ssh/rattle_linode}
 
 ssh -i "$key" "$host" sh -s "$service" <<'REMOTE'

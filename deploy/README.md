@@ -1,6 +1,6 @@
 # Deploy to Linode
 
-The game server runs on one Linode behind Cloudflare.
+The game server runs on one Linode behind Cloudflare. [Network](../docs/architecture/network.md) shows every connection.
 
 ```mermaid
 flowchart LR
@@ -26,6 +26,7 @@ flowchart LR
 Build on the build VM from merged `main`, copy the binaries here, then, from the repo root of that same commit:
 
 ```
+export DEPLOY_HOST=user@server
 DEPLOY_PORT=8082 deploy/deploy.sh path/to/trail_api trail-api /ready
 PUBLIC=public deploy/deploy.sh path/to/trail_server trail-server
 node deploy/smoke.mjs https://testnet.rattletrail.com
@@ -45,7 +46,7 @@ When Cloudflare's IP list or the admin address changes:
 ADMIN_IP=203.0.113.7 deploy/cloudflare-firewall.sh
 ```
 
-`DEPLOY_HOST`, `DEPLOY_KEY`, `DEPLOY_PORT`, and `FIREWALL_ID` override the defaults.
+`DEPLOY_HOST` is required. The server's address stays out of this public repo, because Cloudflare hides it. `DEPLOY_KEY`, `DEPLOY_PORT`, and `FIREWALL_ID` override the defaults.
 
 ## Caddy
 
@@ -57,13 +58,13 @@ Rattle has no TLS yet, so Caddy also carries the server's outbound HTTPS. Each o
 |---|---|---|
 | `127.0.0.1:9101` | `https://sepolia.base.org` | Base Sepolia JSON-RPC |
 | `127.0.0.1:9102` | `https://upload.services.ar-io.dev` | Arweave uploads (Turbo) |
-| `127.0.0.1:9103` | `https://ar-io.dev` | Arweave gateway reads |
+| `127.0.0.1:9103` | `https://ar-io.dev` | Arweave gateway reads, not used yet |
 
 The server calls them with the rattle-http `Client`, such as `http://127.0.0.1:9101/`. When Rattle supports TLS, the server calls the upstreams directly and these blocks go away.
 
 ## Backups
 
-`trail-backup.timer` saves all records every night to `/var/backups/rattle` and keeps two weeks. This protects against a bad change, not against losing the server. To restore, stop both services, unpack an archive in `/var/lib/private`, and start them again.
+`trail-backup.timer` saves all records every night to `/var/backups/rattle` and keeps two weeks. This is for testnet only: it protects against a bad change, not against losing the server. Production will also keep backups off the server, set up before it opens. To restore, stop both services, unpack an archive in `/var/lib/private`, and start them again.
 
 ## Uptime
 
