@@ -1,0 +1,102 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+//! Newborn traits, drawn from the system's random source.
+
+use std::fs::File;
+use std::io::Read;
+
+use json::{Number, Value};
+
+use crate::fault::Fault;
+
+const PALETTES: [&str; 20] = [
+    "sand", "rust", "olive", "slate", "cream", "charcoal", "copper", "moss", "clay", "ash",
+    "gold", "pine", "dusk", "bone", "brick", "kelp", "smoke", "honey", "iron", "sage",
+];
+const PATTERNS: [&str; 8] = [
+    "diamond", "banded", "blotched", "speckled", "striped", "hex", "chevron", "chain",
+];
+const CONTRASTS: [&str; 4] = ["low", "medium", "high", "sharp"];
+const BUILDS: [&str; 4] = ["slender", "medium", "heavy", "stout"];
+const HEAD_MARKS: [&str; 5] = ["plain", "mask", "stripe", "blotch", "band"];
+const BELLIES: [&str; 4] = ["cream", "yellow", "gray", "rose"];
+const EYES: [&str; 5] = ["gold", "copper", "green", "red", "silver"];
+const TAIL_BANDS: [&str; 3] = ["none", "single", "double"];
+const TEMPERS: [&str; 4] = ["calm", "curious", "shy", "bold"];
+const HOMAGES: [&str; 12] = [
+    "claySpark", "ivoryInk", "backslash", "antSpeck", "contractPair", "x86Angle", "hhhBands",
+    "proofLine", "skyPit", "oliveScale", "skillStar", "openGoal",
+];
+const RARES: [&str; 12] = [
+    "crown", "albino", "melanistic", "goldenRattle", "splitRattle", "heterochromia", "clayCrown",
+    "slashMark", "ivoryGhost", "proofSeal", "skyEyes", "oliveCrest",
+];
+
+/// One drawn newborn.
+pub struct Draw {
+    /// The traits a player sees at a glance. No two snakes share them.
+    pub glance: String,
+    /// Trait fields for the record.
+    pub fields: Vec<(String, Value)>,
+}
+
+/// Draw a full set of traits.
+pub fn draw() -> Result<Draw, Fault> {
+    let palette = pick(&PALETTES)?;
+    let hue = random(10)?;
+    let pattern = pick(&PATTERNS)?;
+    let contrast = pick(&CONTRASTS)?;
+    let build = pick(&BUILDS)?;
+    let head = pick(&HEAD_MARKS)?;
+    let mark_seed = random(1_000_000)?;
+    Ok(Draw {
+        glance: format!("{palette}-{hue}-{pattern}-{contrast}-{build}-{head}"),
+        fields: vec![
+            text("palette", palette),
+            number("hue", hue),
+            text("pattern", pattern),
+            text("contrast", contrast),
+            text("build", build),
+            text("headMark", head),
+            text("belly", pick(&BELLIES)?),
+            text("eye", pick(&EYES)?),
+            text("tailBand", pick(&TAIL_BANDS)?),
+            text("temperament", pick(&TEMPERS)?),
+            text("homage", pick(&HOMAGES)?),
+            number("markSeed", mark_seed),
+            number("rattleCount", 1),
+        ],
+    })
+}
+
+/// A rare trait for one newborn in twenty.
+pub fn draw_rare() -> Result<Option<&'static str>, Fault> {
+    if random(20)? != 0 {
+        return Ok(None);
+    }
+    pick(&RARES).map(Some)
+}
+
+fn text(name: &str, value: &str) -> (String, Value) {
+    (name.to_string(), Value::String(value.to_string()))
+}
+
+fn number(name: &str, value: u32) -> (String, Value) {
+    (name.to_string(), Value::Number(Number::I64(i64::from(value))))
+}
+
+fn pick(items: &[&'static str]) -> Result<&'static str, Fault> {
+    let count = u32::try_from(items.len()).map_err(|_| Fault::Store)?;
+    let index = usize::try_from(random(count)?).map_err(|_| Fault::Store)?;
+    items.get(index).copied().ok_or(Fault::Store)
+}
+
+/// A number below `limit`, which must not be zero. The bias from the
+/// remainder is under one part in 4,000 for every limit used here.
+fn random(limit: u32) -> Result<u32, Fault> {
+    let mut bytes = [0u8; 4];
+    let mut file = File::open("/dev/urandom").map_err(|_| Fault::Store)?;
+    file.read_exact(&mut bytes).map_err(|_| Fault::Store)?;
+    u32::from_le_bytes(bytes).checked_rem(limit).ok_or(Fault::Store)
+}

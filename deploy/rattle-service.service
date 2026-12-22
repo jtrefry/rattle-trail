@@ -1,0 +1,37 @@
+# Copyright 2026 James Trefry
+# SPDX-License-Identifier: MIT
+#
+# Template for a Rattle server on the Linode. Copy it to
+# /etc/systemd/system/<name>.service, set ExecStart and PORT, then
+# `systemctl enable --now <name>`.
+
+[Unit]
+Description=Rattle server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+ExecStart=/opt/rattle/NAME
+Environment=PORT=8080
+DynamicUser=yes
+Restart=always
+RestartSec=1
+LimitNOFILE=8192
+TasksMax=4096
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6
+RestrictNamespaces=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+CapabilityBoundingSet=
+
+[Install]
+WantedBy=multi-user.target

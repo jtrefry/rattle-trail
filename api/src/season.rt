@@ -1,0 +1,54 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+//! The clock and the season it puts the trail in.
+
+use std::time::{SystemTime, UNIX_EPOCH};
+
+/// Seconds since 1970.
+pub fn unix_now() -> i64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .ok()
+        .and_then(|elapsed| i64::try_from(elapsed.as_secs()).ok())
+        .unwrap_or(0)
+}
+
+/// Season name for a month from 1 to 12.
+pub fn season_name(month: i64) -> &'static str {
+    match month {
+        3 | 4 | 5 => "spring",
+        6 | 7 | 8 => "summer",
+        9 | 10 | 11 => "autumn",
+        _ => "winter",
+    }
+}
+
+/// UTC month, 1 to 12, for `seconds` since 1970. This is the month part of
+/// Howard Hinnant's `civil_from_days`, where years start in March.
+pub fn month_of(seconds: i64) -> i64 {
+    let days = seconds.max(0) / 86_400 + 719_468;
+    let day_of_era = days % 146_097;
+    let year_of_era =
+        (day_of_era - day_of_era / 1_460 + day_of_era / 36_524 - day_of_era / 146_096) / 365;
+    let day_of_year = day_of_era - (365 * year_of_era + year_of_era / 4 - year_of_era / 100);
+    let month = (5 * day_of_year + 2) / 153;
+    if month < 10 { month + 3 } else { month - 9 }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn months_turn_at_utc_midnight() {
+        assert_eq!(month_of(0), 1);
+        assert_eq!(month_of(951_782_399), 2); // 2000-02-28T23:59:59Z
+        assert_eq!(month_of(951_782_400), 2); // 2000-02-29, a leap day
+        assert_eq!(month_of(951_868_800), 3); // 2000-03-01
+        assert_eq!(month_of(1_798_761_599), 12); // 2026-12-31T23:59:59Z
+        assert_eq!(month_of(1_798_761_600), 1); // 2027-01-01
+        assert_eq!(season_name(month_of(951_868_800)), "spring");
+        assert_eq!(season_name(12), "winter");
+    }
+}
