@@ -249,7 +249,8 @@ Hikers use MIT Microsoft Rocketbox avatars. Keep the Microsoft copyright and MIT
 ## Docs
 
 - [docs/plans/rattle-trail.md](docs/plans/rattle-trail.md): locked game plan
-- [docs/architecture/](docs/architecture/README.md): planned system layout
+- [docs/architecture/](docs/architecture/README.md): system layout
+- [docs/architecture/network.md](docs/architecture/network.md): how the live test trail is connected
 - [AGENTS.md](AGENTS.md): notes for AI agents
 
 ## License

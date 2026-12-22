@@ -21,4 +21,4 @@ flowchart LR
 
 The game, its server, and its API all live in `rattle-trail`. The API builds on the `rattle-tiny-api` framework, which holds no game code.
 
-Read [../plans/rattle-trail.md](../plans/rattle-trail.md) for the full rules.
+Read [network.md](network.md) for every connection in the live test trail, and [../plans/rattle-trail.md](../plans/rattle-trail.md) for the full rules.
