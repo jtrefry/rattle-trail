@@ -201,6 +201,10 @@ impl Chain {
 
 #[cfg(test)]
 mod tests {
+    use std::io::BufReader;
+    use std::net::TcpListener;
+    use std::thread;
+
     use super::*;
 
     const KEY: &str = "0x4c0883a69102937d6231471b5dbb6204fe5129617082792ae468d01a3f362318";
@@ -236,5 +240,73 @@ mod tests {
     fn selectors_match_the_contracts() {
         assert_eq!(selector("balanceOf(address)"), "70a08231");
         assert_eq!(selector("ownerOf(uint256)"), "6352211e");
+    }
+
+    /// The JavaScript server that ran before this one signed this pass, and
+    /// the contracts' tests accept its passes.
+    #[test]
+    fn a_claim_pass_matches_the_one_the_contracts_expect() {
+        let key = signing_key(KEY).unwrap();
+        let contract = format!("0x{}", "2A".repeat(20));
+        let owner = format!("0x{}", "1b".repeat(20));
+        let pass = sign_claim(&key, 84532, &contract, "newborn-7", &owner, 4_000_000_000).unwrap();
+        assert_eq!(pass, "0x51db37ad551d9ccd0ee62f475c44705fa58e4705abbf4047dd704437b57da70673352282dc94ead17dcd0bc94d1f82b6e699f599a3e96701bd4f8fb21202f1cc1b");
+        assert!(sign_claim(&key, 84532, "", "newborn-7", &owner, 4_000_000_000).is_none());
+    }
+
+    /// Answer each request in turn with a JSON-RPC result, and return what
+    /// was asked.
+    fn chain(answers: Vec<String>) -> (Chain, thread::JoinHandle<Vec<String>>) {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let peer = thread::spawn(move || {
+            let mut asked = Vec::new();
+            for answer in answers {
+                let (mut stream, _) = listener.accept().unwrap();
+                let mut reader = BufReader::new(stream.try_clone().unwrap());
+                let request = http::read_request(&mut reader, &Limits::new()).unwrap();
+                asked.push(String::from_utf8(request.body().to_vec()).unwrap());
+                let body = format!("{{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":\"{answer}\"}}");
+                http::write_response(&mut stream, &http::Response::new(http::StatusCode::OK, body))
+                    .unwrap();
+            }
+            asked
+        });
+        let snake = format!("0x{}", "2a".repeat(20));
+        (Chain::new(&format!("http://127.0.0.1:{port}"), &snake, ""), peer)
+    }
+
+    #[test]
+    fn a_minted_find_names_its_owner() {
+        let owner = "1b".repeat(20);
+        let (chain, peer) =
+            chain(vec![format!("0x{:064x}", 9), format!("0x{}{owner}", "0".repeat(24))]);
+        assert_eq!(chain.mint_owner("snake", "newborn-7").unwrap(), format!("0x{owner}"));
+        let asked = peer.join().unwrap();
+        assert!(asked.first().unwrap().contains("139cb1c7fa487553e7b760bf096890e4e144ab62ee5bafb6d7c7d1df54bfd434"));
+        assert!(asked.last().unwrap().contains(&format!("0x6352211e{:064x}", 9)));
+    }
+
+    #[test]
+    fn unminted_and_unknown_are_different_answers() {
+        let (chain, peer) = chain(vec![format!("0x{:064x}", 0), "0x".to_string(), "0x12".to_string()]);
+        assert_eq!(chain.mint_owner("snake", "a").unwrap(), "");
+        assert_eq!(chain.mint_owner("snake", "a"), None);
+        assert_eq!(chain.mint_owner("snake", "a"), None);
+        // No contract, and nobody left to answer.
+        assert_eq!(chain.mint_owner("gem", "a"), None);
+        peer.join().unwrap();
+        assert_eq!(chain.mint_owner("snake", "a"), None);
+        assert_eq!(chain.snakes("0x1b"), None);
+    }
+
+    #[test]
+    fn a_balance_is_counted() {
+        let (chain, peer) = chain(vec![format!("0x{:064x}", 3), format!("0x{}", "f".repeat(64))]);
+        let owner = format!("0x{}", "1b".repeat(20));
+        assert_eq!(chain.snakes(&owner), Some(3));
+        assert_eq!(chain.snakes(&owner), None);
+        let asked = peer.join().unwrap();
+        assert!(asked.first().unwrap().contains(&format!("0x70a08231{}{}", "0".repeat(24), "1b".repeat(20))));
     }
 }
