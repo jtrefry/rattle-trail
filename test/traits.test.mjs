@@ -20,10 +20,11 @@ test("the contract names every trait as the API draws it",()=>{
 });
 
 test("the game can paint every trait",()=>{
-  const painter=read("src/client/snake.js");
+  const painter=read("src/client/snake.js")+read("src/client/snake-skin.js");
   for (const list of ["PALETTES","PATTERNS","BELLIES","EYES","BUILDS","HEAD_MARKS","HOMAGES","RARES"])
     for (const trait of drawn(list)) {
-      // A plain head, and the pattern the body grows by itself, need no paint.
+      // A plain head needs no paint.
+      if (trait==="plain") continue;
       assert.ok(new RegExp(`\\b${trait}\\b`).test(painter),`${list}: ${trait}`);
     }
 });
