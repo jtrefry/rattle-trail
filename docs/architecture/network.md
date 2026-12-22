@@ -16,15 +16,13 @@ flowchart TB
         caddy["Caddy, port 443<br/>TLS and compression"]
         trail["Trail server, 127.0.0.1:8080<br/>Rattle, on rattle-web"]
         api["Game API, 127.0.0.1:8082<br/>Rattle, private"]
-        out["Caddy outbound proxies<br/>127.0.0.1:9101 and 9102"]
+        out["Caddy outbound proxy<br/>127.0.0.1:9101"]
         trailrec[("Trail records")]
         apirec[("Game records")]
         backup["Nightly backup<br/>kept two weeks"]
     end
 
     base["Base Sepolia<br/>sepolia.base.org"]
-    upload["Arweave uploads<br/>upload.services.ar-io.dev"]
-    gateway["Arweave gateway<br/>ar-io.dev"]
 
     player -->|"HTTPS and WebSocket"| cf
     cf -->|"HTTPS, Origin CA certificate"| fw
@@ -37,12 +35,10 @@ flowchart TB
     apirec --> backup
     trail -->|"HTTP"| out
     out -->|"HTTPS"| base
-    out -->|"HTTPS"| upload
     player -->|"HTTPS"| base
-    player -->|"HTTPS, images"| gateway
 
     classDef box fill:none,stroke:#64748b,stroke-width:1.5px
-    class player,cf,fw,caddy,trail,api,out,trailrec,apirec,backup,base,upload,gateway box
+    class player,cf,fw,caddy,trail,api,out,trailrec,apirec,backup,base box
     style linode fill:none,stroke:#64748b,stroke-dasharray:4 4
 ```
 
@@ -76,8 +72,6 @@ Both live hostnames go through Cloudflare.
 | `127.0.0.1:8080` | Trail server | This server only |
 | `127.0.0.1:8082` | Game API | This server only |
 | `127.0.0.1:9101` | Caddy to Base Sepolia | This server only |
-| `127.0.0.1:9102` | Caddy to Arweave uploads | This server only |
-| `127.0.0.1:9103` | Caddy to the Arweave gateway, not used yet | This server only |
 
 [`cloudflare-firewall.sh`](../../deploy/cloudflare-firewall.sh) sets the firewall rules from Cloudflare's published address list.
 
@@ -86,17 +80,15 @@ Both live hostnames go through Cloudflare.
 - **Player to Cloudflare:** Cloudflare's public certificate.
 - **Cloudflare to the server:** a Cloudflare Origin CA certificate for each hostname, with SSL mode Full (strict). Only Cloudflare trusts these certificates. Each private key was made on the server and stays there.
 - **On the server:** plain HTTP over localhost.
-- **Server to the outside:** Rattle has no TLS yet, so the trail server calls a local Caddy port, and Caddy makes the HTTPS call. Each port goes to one fixed upstream. When Rattle supports TLS, these ports go away.
+- **Server to the outside:** Rattle has no TLS yet, so the trail server calls a local Caddy port, and Caddy makes the HTTPS call. That port goes to one fixed upstream. When Rattle supports TLS, it goes away.
 
 ## Outside services
 
 | Service | Called by | Use |
 |---|---|---|
 | Base Sepolia | Trail server and browser | Reading the test chain |
-| Arweave uploads (Turbo) | Trail server | Storing snake images and details |
-| Arweave gateway | Browser | Showing stored images |
 
-The game's contracts are not deployed yet, so minting is off. Players will send mints from their own wallets. The server only signs the claim that allows one.
+The game's contracts are not deployed yet, so minting is off. Players will send mints from their own wallets. The server only signs the claim that allows one. The contracts hold each snake's traits and draw its picture, so no other storage is needed.
 
 ## What protects the server
 

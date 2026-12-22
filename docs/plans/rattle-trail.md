@@ -137,7 +137,7 @@ A young snake can move past the birth place, and it still needs time to grow int
 - The live trail keeps a spawn clock. It creates the next batch after a random wait of 1 to 24 hours, even if older unclaimed snakes are still on the trail.
 - The next batch never exceeds the snakes still left under the 10,000 cap, counting claimed snakes and unclaimed snakes together.
 - The live trail decides when and where a newborn appears. The Rattle API creates the newborn record and unique traits. The trail server only makes that call.
-- Before any player can see a newborn, the trail server publishes that snake's image and metadata to Arweave and stores the Arweave ids on the API record. Players do not wait on that upload.
+- A newborn's traits are fixed when the API creates it. The mint pass carries them to the contract, which stores them and draws the picture. Nothing is uploaded anywhere.
 - A hiker who wants a newborn must walk to the birth cover and find it there. The newborn stays off the board until it is inside sight range.
 - Finding is not claiming. Claim needs a Base wallet, a mint, user-paid gas in ETH, and a $1 fee in ETH or USDC to the creator wallet.
 - A player cannot claim unless the Base wallet has enough ETH for gas and enough ETH or USDC for the $1 fee. If the wallet is short, the claim button stays closed and the newborn stays on the board.
@@ -151,11 +151,11 @@ A young snake can move past the birth place, and it still needs time to grow int
 - Newborns spawn once on the shared trail, in the same birth places. A player sees an unclaimed snake only after walking into sight range.
 - One newborn can be claimed by only one wallet. The newborn stays on the board until a mint transaction succeeds, so two hikers may try the same snake.
 - The Base contract stores each newborn id. The first successful mint of that newborn wins. A later mint of the same newborn fails and does not take the fee.
-- The signed claim names the newborn id and the wallet. A signature for one snake cannot mint a different snake.
+- The signed claim names the newborn id, its traits, and the wallet. A signature for one snake cannot mint a different snake.
 - The live trail and the API accept only the first confirmed mint of that newborn. After that claim, the newborn disappears from every player's view. A second claim of the same newborn fails.
 - Early claims keep badges: `first-100`, `first-1000`, `first-10000`.
 
-Each claimed snake stores unique public traits: claim number, palette, hue, pattern, contrast, belly, head mark, eye, build, tail band, mark seed, homage, rare, rattle count, temperament, badge, owner wallet, `bornAt`, `claimedAt`, age, stage, and Arweave metadata ids.
+Each claimed snake stores unique public traits: claim number, palette, hue, pattern, contrast, belly, head mark, eye, build, tail band, mark seed, homage, rare, rattle count, temperament, badge, owner wallet, `bornAt`, `claimedAt`, age, and stage.
 
 ## Mine gems
 
@@ -397,11 +397,11 @@ flowchart LR
 ```
 
 - The trail server, in Rattle on `rattle-web`, serves the game, sets the player cookie, answers `/api/*`, and runs the live trail. Cloudflare proxies it, for DDoS protection and caching.
-- The live trail is one world in that server's memory, behind one lock. The rules never wait for the API, the chain, Arweave, the disk, or a slow browser. Changes are saved to disk every second, and a hold on a find is saved before anybody can pay for it.
+- The live trail is one world in that server's memory, behind one lock. The rules never wait for the API, the chain, the disk, or a slow browser. Changes are saved to disk every second, and a hold on a find is saved before anybody can pay for it.
 - The live trail holds the live locations of players and owner-played claimed snakes, plus height, stance, hiding, strikes, bites, rattles, newborn spawns, mine picks, gems, and the time-weighted snake count used to scale each hike's finish score. Collision, jump, climb, crouch, and water movement are checked there.
 - Uniqueness and the 10,000 claim cap live on the Rattle API, also server-side. The API stores used trait keys, rare-slot counts, and claimed snakes. The browser never assigns traits or claim numbers.
 - Walking, crawling, hiding, jumps, and bites stay on the live trail so the live game does not wait on the API hop.
-- Newborn birth uses both sides. The spawn clock fires after the random 1 to 24 hour wait, then checks that claimed and unclaimed snakes together are still under 10,000. It then picks one or two birth places and asks the private Rattle API to create the records. The API draws unused traits, reserves any rare slot, stores the newborn, and returns the newborns. The trail server publishes each snake's image and metadata to Arweave and stores those ids. The live trail places a newborn on the live trail only after that publish finishes. A player sees an unclaimed snake only after walking into sight range. The trail server never invents traits.
+- Newborn birth uses both sides. The spawn clock fires after the random 1 to 24 hour wait, then checks that claimed and unclaimed snakes together are still under 10,000. It then picks one or two birth places and asks the private Rattle API to create the records. The API draws unused traits, reserves any rare slot, stores the newborn, and returns the newborns. The trail server places each newborn on the live trail at once. A player sees an unclaimed snake only after walking into sight range. The trail server never invents traits.
 - After a batch is published, the live trail schedules the next spawn for a random time 1 to 24 hours later. Unclaimed snakes stay on the trail.
 - If the snake is claimed, the API turns the newborn into a claimed snake. The live trail then removes that unclaimed snake from the live trail and tells every player who currently has it in sight.
 - A claim stays closed unless the wallet has enough ETH for gas and enough ETH or USDC for the $1 fee. A short wallet leaves the newborn on the board.
@@ -421,7 +421,7 @@ flowchart LR
 - The page draws nearby hikers by sliding them toward the latest received positions, so motion looks continuous between updates.
 - Send a small heartbeat so home routers and proxies do not drop a quiet connection.
 - If the WebSocket cannot open, do not start the game. Show that this network cannot play Rattle Trail, and leave the trail unloaded.
-- The Rattle API stores claimed snakes, unclaimed snakes, Arweave metadata ids, ages, season, gem records, run scores, all-time totals, and each wallet's hiker look.
+- The Rattle API stores claimed snakes, unclaimed snakes, ages, season, gem records, run scores, all-time totals, and each wallet's hiker look.
 - `GET /season` returns the current season and time of year.
 - The trail server times each API call and returns `apiMs` beside the browser's total time. The page shows both, so Rattle speed stays visible behind the private hop.
 - A trail-map speed panel calls the API's health, season, and totals through the trail server and shows API milliseconds and total milliseconds.
@@ -507,9 +507,10 @@ Do the API work in `rattle-trail/api/` on the VM, one change at a time, with tes
 - The contract stores each newborn id. One newborn can mint only once. If two wallets race, the first successful mint wins. The later transaction fails and does not take the fee.
 - Payment and mint happen in one transaction. A snake is claimed only after that transaction succeeds. The API records the claim only after the mint is confirmed. A failed or unpaid transaction leaves the newborn unclaimed.
 - A wallet without enough ETH for gas, or without enough ETH or USDC for the $1 fee, cannot start a claim. The newborn stays on the board.
-- Traits are fixed at mint. Age and rattle count can change in metadata. `metadataUri` points at the snake's public traits.
+- Traits are fixed at mint. The contract stores them and returns the traits and picture itself. Age and stage come from the birth time. The game can add badges, never remove them.
 - Gems mint as their own Base NFTs, separate from the snake ERC-721. The signed gem claim names the gem id and the wallet. One gem id mints once. A gem is owned only after that mint succeeds.
-- The game rules stay immutable: 10,000 cap, fees, signed mint, one newborn per token, and one gem per token. Admin can pause, change the treasury wallet, and change the metadata base URI.
+- The game rules stay immutable: 10,000 cap, fees, signed mint, one newborn per token, and one gem per token. Admin can pause, change the treasury wallet, replace the snake signing key, and replace the contract that draws the snakes. Admin cannot change owners, birth traits, or the cap.
+- On the test network, a new version of the contracts starts a new numbered collection and clears the old snakes. On Base mainnet the collection is deployed once and never replaced.
 - Deploy and mint on Base Sepolia before Base mainnet.
 - Live walking, bites, strikes, and mining stay off-chain. Base is for claims, gem ownership, transfers, attestations, and lasting proof.
 
@@ -519,7 +520,6 @@ Do the API work in `rattle-trail/api/` on the VM, one change at a time, with tes
 - Remove a hiker or snake from the live trail when the wallet is disconnected or the player is idle.
 - Require snake ownership to play as a snake.
 - Use the mint timestamp as `claimedAt` for aging.
-- Put snake art and traits in on-chain metadata.
 - Show a Basename such as `name.base.eth` on the trail.
 
 ## Domain
@@ -528,7 +528,7 @@ Do the API work in `rattle-trail/api/` on the VM, one change at a time, with tes
 - `rattle-trail/api/` is the game's API and records service.
 - `rattle-tiny-api` is the generic API framework the game API builds on. It holds no game code.
 - `rattletrail.com` is the production domain. It stays offline until the game is ready.
-- `testnet.rattletrail.com` hosts the test trail. It uses Base Sepolia and the Arweave testnet.
+- `testnet.rattletrail.com` hosts the test trail. It uses Base Sepolia.
 - `rattle-tiny-api.com` hosts framework documentation only. Game documentation stays with `rattle-trail`.
 - Both domains are on the Cloudflare account. Assigned nameservers are `agustin.ns.cloudflare.com` and `sarah.ns.cloudflare.com`.
 - Namecheap now points both domains at those Cloudflare nameservers.

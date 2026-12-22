@@ -28,8 +28,14 @@ contract RattlePlay {
         uint256 fee = ethFee(10);
         require(msg.value >= fee, "fee");
         attested[key] = true;
-        payable(treasury).transfer(fee);
-        if (msg.value > fee) payable(msg.sender).transfer(msg.value - fee);
+        _send(treasury, fee);
+        if (msg.value > fee) _send(msg.sender, msg.value - fee);
+    }
+
+    // `call`, because a smart wallet needs more gas than `transfer` allows.
+    function _send(address to, uint256 amount) private {
+        (bool sent, ) = payable(to).call{value: amount}("");
+        require(sent, "payment");
     }
 
     function attestWithUsdc(bytes32 key) external {

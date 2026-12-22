@@ -139,11 +139,11 @@ This checks the initial draw against a previously observed commitment. It cannot
 
 Live claim passes require an authenticated active player and a two-minute reservation. For a snake claim, hikers need a discovered snake within reach and snake players must complete a bond within reach. Only hikers can claim a gem after four personal strikes at the seam. Completing a live bond enables the mint prompt. It never initiates a payment on its own. A reservation covers one find at a time per wallet. Confirmations check the find ID in the successful mint transaction and verify current token ownership.
 
-Before enabling live minting, configure the trail server's secrets `SESSION_SECRET`, `CLAIM_SIGNER_KEY` for snakes and `GEM_CLAIM_SIGNER_KEY` for gems. Deploy the two contracts with different corresponding signer addresses. Each pass binds the chain, contract address, find, wallet and expiration. The server also requires separate signing keys when both contracts are configured. Use distinct keys per environment. Replace `SESSION_SECRET` to end existing sessions. To rotate a mint key, pause the affected collection, replace its signer through the contract’s deployment process, and update the server's key and contract address together. These changes have only been tested locally with simulated transactions. The trail records a mint by asking the contract who holds the token for that find. It keeps asking until the chain answers, so a player who is bitten, finishes or disconnects while paying keeps the snake. The find is not offered again until the pass has expired and the chain shows no token.
+Before enabling live minting, configure the trail server's secrets `SESSION_SECRET`, `CLAIM_SIGNER_KEY` for snakes and `GEM_CLAIM_SIGNER_KEY` for gems. Deploy the two contracts with different corresponding signer addresses. Each pass binds the chain, contract address, find, wallet and expiration. The server also requires separate signing keys when both contracts are configured. Use distinct keys per environment. Replace `SESSION_SECRET` to end existing sessions. To rotate the snake key, pause the collection, call `setSigner` with the new address, update the server's key, and unpause. The gem collection has no `setSigner` yet. The trail records a mint by asking the contract who holds the token for that find. It keeps asking until the chain answers, so a player who is bitten, finishes or disconnects while paying keeps the snake. The find is not offered again until the pass has expired and the chain shows no token.
 
 ## Status
 
-The test trail is live at [testnet.rattletrail.com](https://testnet.rattletrail.com). Production at `rattletrail.com` is offline until the game is ready. `RATTLE_ENV` selects the environment: `local`, `test`, or `production`. Test uses Base Sepolia and the Arweave testnet. Local `TRAIL_FAST=1` still allows a typed wallet and a local claim. Public play needs a signed wallet session. This branch gives both roles free entry and offers a loaner snake. Claims need a confirmed Base mint after the contracts are deployed on Base Sepolia. The gem mint fee dollar amount is still open, so gem contracts stay undeployed until that amount is chosen. Lasting records stay on the private API, on the same machine as the trail server.
+The test trail is live at [testnet.rattletrail.com](https://testnet.rattletrail.com). Production at `rattletrail.com` is offline until the game is ready. `RATTLE_ENV` selects the environment: `local`, `test`, or `production`. Test uses Base Sepolia. Local `TRAIL_FAST=1` still allows a typed wallet and a local claim. Public play needs a signed wallet session. This branch gives both roles free entry and offers a loaner snake. Claims need a confirmed Base mint after the contracts are deployed on Base Sepolia. The gem mint fee dollar amount is still open, so gem contracts stay undeployed until that amount is chosen. Lasting records stay on the private API, on the same machine as the trail server.
 
 ## Run with the private API
 
@@ -186,7 +186,7 @@ Both roles enter free. A starter adult is available on loan without ownership. G
 
 ## Newborns and claims
 
-At most 10,000 snakes can ever exist, claimed or unclaimed. Newborns appear in small batches after a random wait of 1 to 24 hours. Their Arweave image and metadata are published before any player can see them. A wallet has no claim limit.
+At most 10,000 snakes can ever exist, claimed or unclaimed. Newborns appear in small batches after a random wait of 1 to 24 hours. A wallet has no claim limit.
 
 Finding a newborn is not claiming it. A claim needs a Base wallet, a mint, user-paid gas, and a $1 fee in ETH or USDC. One newborn mints once. The first successful mint wins. Early claims keep badges: `first-100`, `first-1000`, `first-10000`.
 
@@ -235,10 +235,36 @@ Live walking, bites, strikes, and mining stay off-chain. Base is for claims, gem
 - Fees: ETH or native USDC, paid to the creator wallet. ETH amounts convert from the Chainlink ETH/USD feed at transaction time
 - Joining never spends credits or starts a transaction. Historical credit records remain read-only in the updated contract source.
 - Rare achievements, such as a clean crossing, can be written as attestations for 10 cents
-- Game rules stay immutable. Admin can pause, change the treasury wallet, and change the metadata base URI
+- Game rules stay immutable. Admin can pause, change the treasury wallet, replace the game's signing key, and replace the contract that draws the snakes
 - Deploy and mint on Base Sepolia before Base mainnet. Gem mint stays closed until the gem fee dollar amount is chosen
 
 Native USDC on Base is Circle's token `0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913`.
+
+### Snakes on the chain
+
+A snake's picture and traits come from the contracts themselves. No other storage is involved.
+
+| Contract | Part | Can it change? |
+|---|---|---|
+| `RattleSnakes` | Owner, birth traits, birth and mint times, the 10,000 cap, one mint for each newborn | Never |
+| `RattleSnakes` | Badges | The game's key can add them, never remove them |
+| `SnakeArt` | The picture, trait names, age, and stage | Admin can replace the whole contract with `setArt` |
+
+- The signed mint pass includes the snake's traits, so a player cannot mint a rarer snake than the one they found.
+- Age and stage are worked out from the birth time whenever a wallet asks, so growing costs nothing.
+- The contract announces changes with [ERC-4906](https://eips.ethereum.org/EIPS/eip-4906), so marketplaces refresh the picture.
+- The trait lists in `SnakeArt.sol` and `api/src/traits.rt` must stay in the same order. Only add to the end of a list. `npm test` compares them.
+- Live play, scores, and unclaimed snakes stay on the server.
+
+Admin is the wallet that deploys, and it cannot be changed. It can replace the signing key and the art, so on Base mainnet it must be a well-protected wallet, chosen before deployment. The contracts also need an independent security review first.
+
+To test the contracts, with Docker:
+
+```
+npm run test:contracts
+```
+
+To replace the test collection on Base Sepolia, see [`deploy/README.md`](deploy/README.md#test-contracts).
 
 ### Trading and hosting fees
 
@@ -246,7 +272,7 @@ The source contracts for both collections inherit `TrailTrading`. A direct resal
 
 The owner calls `list(tokenId, price, inUsdc)` or `cancel(tokenId)`. The buyer reads `listings(tokenId)` and calls `buy(tokenId, listingId)` with the exact ETH amount or prior USDC approval. Changing the listing invalidates the previous ID. Gifts clear listings and carry no fee. Outside marketplaces can read the same rate via [ERC-2981](https://eips.ethereum.org/EIPS/eip-2981). Payment on those platforms is voluntary.
 
-These changes are contract source only. The practice game has no trading screen or paid transactions. Existing deployments do not change. Before deployment, verify treasury, signer, native USDC and feed addresses, review the mint authorization and test the full flow on Base Sepolia. With Foundry available, run `TZ=UTC forge test --contracts contracts --use 0.8.28` from the project root. These tests use a local VM and simulated balances.
+These changes are contract source only. The practice game has no trading screen or paid transactions. Existing deployments do not change. Before deployment, verify treasury, signer, native USDC and feed addresses, review the mint authorization and test the full flow on Base Sepolia. The contract tests use a local VM and simulated balances.
 
 ## Art
 

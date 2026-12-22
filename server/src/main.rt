@@ -6,7 +6,6 @@
 #![dialect(Rust)]
 
 mod api;
-mod arweave;
 mod chain;
 mod config;
 mod game;

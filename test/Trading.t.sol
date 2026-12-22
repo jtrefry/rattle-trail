@@ -35,7 +35,7 @@ contract Gems is RattleGems {
 
 contract Snakes is RattleSnakes {
     constructor(address host, address token, address seller)
-        RattleSnakes(host, msg.sender, token, msg.sender, "") {
+        RattleSnakes("Test", host, msg.sender, token, msg.sender, msg.sender) {
         ownerOf[1] = seller;
         balanceOf[seller] = 1;
     }

@@ -4,7 +4,7 @@
 //! The one live trail, its players' sockets, and the threads that keep it.
 //!
 //! The rules run under one lock and never wait: calls to the API, the chain,
-//! Arweave, the disk, and slow browsers all happen outside it.
+//! the disk, and slow browsers all happen outside it.
 
 use std::collections::{BTreeMap, VecDeque};
 use std::sync::mpsc::{channel, Receiver, Sender};
@@ -17,7 +17,6 @@ use json::Value;
 use web::Sessions;
 
 use crate::api::Api;
-use crate::arweave::Uploader;
 use crate::chain::Chain;
 use crate::config::Config;
 use crate::game::look::Look;
@@ -109,7 +108,6 @@ pub struct World {
     pub sessions: Sessions,
     pub api: Api,
     pub chain: Chain,
-    uploader: Uploader,
     game: Mutex<Game>,
     sockets: Mutex<BTreeMap<Key, Arc<Outgoing>>>,
     /// Held while writing, so an older record never lands on a newer one.
@@ -119,7 +117,7 @@ pub struct World {
 
 impl World {
     /// Open the trail and start its threads.
-    pub fn open(mut config: Config) -> Result<Arc<World>, String> {
+    pub fn open(config: Config) -> Result<Arc<World>, String> {
         let sessions = Sessions::new(&config.session_key)
             .map_err(|error| format!("SESSION_SECRET: {error}"))?
             .cookie_name("__Host-trail")
@@ -132,11 +130,6 @@ impl World {
             sessions,
             api: Api::new(&config.api_url, &config.api_key),
             chain: Chain::new(&config.rpc_url, &config.snake, &config.gem),
-            uploader: Uploader::new(
-                &config.arweave_url,
-                config.profile.arweave_gateway,
-                config.arweave_key.take(),
-            ),
             game: Mutex::new(game),
             sockets: Mutex::new(BTreeMap::new()),
             disk: Mutex::new(()),
@@ -399,7 +392,6 @@ impl World {
                     self.settle(&hold, "");
                 }
                 self.resend_scores();
-                self.publish_pending();
                 self.hatch();
             }
             thread::sleep(Duration::from_secs(5));
@@ -416,23 +408,6 @@ impl World {
         }
     }
 
-    /// Store each hidden snake's files, then show it.
-    fn publish_pending(&self) {
-        let hidden = self.with(|game| {
-            game.pending.iter().map(|snake| (snake.id.clone(), snake.traits.clone())).collect::<Vec<_>>()
-        });
-        for (id, traits) in hidden {
-            let Some((image, about)) = self.uploader.publish(&id, &traits) else { continue };
-            let mut body = Out::new();
-            body.str("newbornId", &id);
-            body.str("imageId", &image);
-            body.str("metadataId", &about);
-            if let Some(stored) = self.api.post("/newborns/metadata", &body.finish()) {
-                self.with(|game| game.published(&id, &stored));
-            }
-        }
-    }
-
     fn hatch(&self) {
         let Some(places) = self.with(Game::births_due) else { return };
         let names: Vec<String> = places.iter().map(|place| place.to_string()).collect();
@@ -442,7 +417,6 @@ impl World {
         let answer = self.api.post("/newborns", &body.finish());
         if let Some(Value::Array(created)) = answer.and_then(|answer| answer.get("newborns").cloned()) {
             self.with(|game| game.births(&created));
-            self.publish_pending();
         }
     }
 }

@@ -85,7 +85,7 @@ impl Records {
         let _guard = self.lock()?;
         let mut out = Vec::new();
         for id in self.index()?.unclaimed {
-            out.push(self.read(&format!("newborn-{id}"))?.ok_or(Fault::Store)?);
+            out.push(numbered(self.read(&format!("newborn-{id}"))?.ok_or(Fault::Store)?)?);
         }
         Ok(out)
     }
@@ -115,7 +115,7 @@ impl Records {
             index.next = index.next.saturating_add(1);
             index.unclaimed.push(id);
             self.write("index", &index)?;
-            created.push(record);
+            created.push(numbered(record)?);
         }
         if created.is_empty() {
             return Err(Fault::Conflict("claim cap reached"));
@@ -149,23 +149,6 @@ impl Records {
         }
         self.write(&key, &used.saturating_add(1))?;
         Ok(name)
-    }
-
-    /// Attach the published Arweave files to an unclaimed newborn.
-    pub fn publish(&self, id: &str, image: &str, metadata: &str) -> Result<Value, Fault> {
-        if image.is_empty() || metadata.is_empty() {
-            return Err(Fault::Invalid("imageId and metadataId are required"));
-        }
-        let _guard = self.lock()?;
-        let key = record_key("newborn", id)?;
-        if !self.index()?.unclaimed.iter().any(|waiting| waiting == id) {
-            return Err(Fault::Missing("newborn not found"));
-        }
-        let mut record: Value = self.read(&key)?.ok_or(Fault::Store)?;
-        set(&mut record, "imageId", string(image));
-        set(&mut record, "metadataId", string(metadata));
-        self.write(&key, &record)?;
-        Ok(record)
     }
 
     /// Record a confirmed snake mint. Repeating it returns the same snake.
@@ -326,6 +309,13 @@ fn clean_wallet(wallet: &str) -> Result<String, Fault> {
     Ok(wallet.to_ascii_lowercase())
 }
 
+/// A newborn, with the number a pass to mint it must carry.
+fn numbered(mut newborn: Value) -> Result<Value, Fault> {
+    let number = traits::chain_number(&newborn).ok_or(Fault::Store)?;
+    set(&mut newborn, "chainTraits", string(&number));
+    Ok(newborn)
+}
+
 fn aged(mut snake: Value) -> Value {
     let now = unix_now();
     let born = match snake.get("bornAt") {
@@ -393,15 +383,15 @@ mod tests {
     }
 
     #[test]
-    fn a_newborn_is_published_claimed_and_found_by_its_owner() {
+    fn a_newborn_is_listed_claimed_and_found_by_its_owner() {
         let records = records();
         let made = records.create_newborns(2, &["shelf-1".to_string()]).unwrap();
         assert_eq!(made.len(), 2);
         assert_eq!(text(&made[0], "id"), "1");
         assert_eq!(text(&made[0], "place"), "shelf-1");
         assert_eq!(text(&made[1], "place"), "birth-cover");
-        records.publish("1", "image", "meta").unwrap();
-        assert_eq!(text(&records.newborns().unwrap()[0], "metadataId"), "meta");
+        assert_eq!(records.newborns().unwrap(), made);
+        assert_eq!(text(&made[0], "chainTraits").len(), 66);
         assert_eq!(records.owned_snake(ANN), Err(Fault::Missing("no snake for this wallet")));
         let snake = records.claim("1", ANN, "0xmint").unwrap();
         assert_eq!(text(&snake, "stage"), "newborn");
@@ -410,7 +400,6 @@ mod tests {
         let left = records.newborns().unwrap();
         assert_eq!(left.len(), 1);
         assert_eq!(text(&left[0], "id"), "2");
-        assert_eq!(records.publish("1", "a", "b"), Err(Fault::Missing("newborn not found")));
     }
 
     #[test]

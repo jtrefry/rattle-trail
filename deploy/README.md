@@ -38,6 +38,31 @@ The script checks the checksum on the server, keeps the old binary, restarts the
 deploy/rollback.sh service-name
 ```
 
+## Test contracts
+
+While the game is in testing, a new version of the contracts means a new collection. This command replaces the one on Base Sepolia:
+
+```
+npm run contracts:testnet
+```
+
+1. Refuses to go on unless the site, the chain, and the branch are the test trail, Base Sepolia, and an up to date `main`.
+2. Runs the contract tests, then deploys and checks `Rattle Trail Test N`, one number higher than the last.
+3. Backs up the test records, then clears the old snakes. Scores, hiker looks, and gems stay.
+4. Points the trail at the new contracts and checks that it answers. If it does not, the old records and contracts go back.
+
+Deploy the matching server first: the command reads the signing address from it. It needs Docker, `npm ci`, and a file named `.env.testnet` in the repo root, which git ignores:
+
+```
+DEPLOYER_KEY=
+TREASURY=
+DEPLOY_HOST=
+```
+
+`DEPLOYER_KEY` is the key of a wallet made only for this, holding a little test ETH: about 0.0001 for each deploy. That wallet is the test contracts' admin. Never use a wallet that holds anything real. `TREASURY` is the address that receives the test fees.
+
+Base mainnet has no such command, on purpose. That collection is deployed once and never replaced.
+
 ## Firewall
 
 When Cloudflare's IP list or the admin address changes:
@@ -52,15 +77,13 @@ ADMIN_IP=203.0.113.7 deploy/cloudflare-firewall.sh
 
 [`Caddyfile`](Caddyfile) goes in `/etc/caddy/Caddyfile`. Caddy closes idle upstream connections after 20 seconds, before the Rattle server's 30 second timeout.
 
-Rattle has no TLS yet, so Caddy also carries the server's outbound HTTPS. Each of these ports listens on localhost only and forwards to one fixed upstream:
+Rattle has no TLS yet, so Caddy also carries the server's outbound HTTPS. This port listens on localhost only and forwards to one fixed upstream:
 
 | Port | Upstream | Use |
 |---|---|---|
 | `127.0.0.1:9101` | `https://sepolia.base.org` | Base Sepolia JSON-RPC |
-| `127.0.0.1:9102` | `https://upload.services.ar-io.dev` | Arweave uploads (Turbo) |
-| `127.0.0.1:9103` | `https://ar-io.dev` | Arweave gateway reads, not used yet |
 
-The server calls them with the rattle-http `Client`, such as `http://127.0.0.1:9101/`. When Rattle supports TLS, the server calls the upstreams directly and these blocks go away.
+The server calls it with the rattle-http `Client`. When Rattle supports TLS, the server calls the upstream directly and this block goes away.
 
 ## Spending cutoff
 

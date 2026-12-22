@@ -46,6 +46,11 @@ pub fn wallet(text: &str) -> Option<String> {
     if lower.starts_with("0x") && unhex(&lower)?.len() == 20 { Some(lower) } else { None }
 }
 
+/// The address that signs with `key`.
+pub fn key_address(key: &SigningKey) -> String {
+    address_of(&key.public_key())
+}
+
 fn address_of(public: &[u8; 64]) -> String {
     let hash = keccak256(public);
     let tail: Vec<u8> = hash.iter().skip(12).copied().collect();
@@ -97,18 +102,27 @@ fn word(value: u64) -> [u8; 32] {
 }
 
 /// A pass that lets `owner` mint the find `id` until `expiry`. It binds the
-/// chain and the contract, as the contracts check.
+/// chain and the contract, as the contracts check. A snake's pass also binds
+/// `traits`, so nobody can mint a rarer snake than the one they found.
 pub fn sign_claim(
     key: &SigningKey,
     chain_id: u64,
     contract: &str,
     id: &str,
+    traits: Option<&str>,
     owner: &str,
     expiry: u64,
 ) -> Option<String> {
     let mut packed = word(chain_id).to_vec();
     packed.extend(unhex(&wallet(contract)?)?);
     packed.extend_from_slice(&keccak256(id.as_bytes()));
+    if let Some(traits) = traits {
+        let traits = unhex(traits)?;
+        if traits.len() != 32 {
+            return None;
+        }
+        packed.extend(traits);
+    }
     packed.extend(unhex(&wallet(owner)?)?);
     packed.extend_from_slice(&word(expiry));
     Some(format!("0x{}", hex(&sign_personal(key, &keccak256(&packed)))))
@@ -249,9 +263,18 @@ mod tests {
         let key = signing_key(KEY).unwrap();
         let contract = format!("0x{}", "2A".repeat(20));
         let owner = format!("0x{}", "1b".repeat(20));
-        let pass = sign_claim(&key, 84532, &contract, "newborn-7", &owner, 4_000_000_000).unwrap();
+        let sign = |contract: &str, traits| {
+            sign_claim(&key, 84532, contract, "newborn-7", traits, &owner, 4_000_000_000)
+        };
+        let pass = sign(&contract, None).unwrap();
         assert_eq!(pass, "0x51db37ad551d9ccd0ee62f475c44705fa58e4705abbf4047dd704437b57da70673352282dc94ead17dcd0bc94d1f82b6e699f599a3e96701bd4f8fb21202f1cc1b");
-        assert!(sign_claim(&key, 84532, "", "newborn-7", &owner, 4_000_000_000).is_none());
+        // test/Snakes.t.sol accepts this same pass for a snake.
+        let traits = "0x000000000000000000000000006b49d20009fbf1010803020202040302060702";
+        let pass = sign(&contract, Some(traits)).unwrap();
+        assert_eq!(pass, "0xeed9d186d7600c750ebf06af964e3736f73a161711ddc98916292ed90272a9d852ab5fe718a9b6e407f9a83809b5c9d6690a1d21422838324cbcce95d16b32e11b");
+        assert!(sign("", None).is_none());
+        assert!(sign(&contract, Some("0x01")).is_none());
+        assert_eq!(key_address(&key), "0x2c7536e3605d9c16a7a3d7b1898e529396a65c23");
     }
 
     /// Answer each request in turn with a JSON-RPC result, and return what

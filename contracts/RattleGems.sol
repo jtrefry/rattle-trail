@@ -38,8 +38,8 @@ contract RattleGems is TrailTrading {
         require(msg.value >= ethFee(feeUsdCents), "fee");
         _mint(gemId);
         uint256 fee = ethFee(feeUsdCents);
-        payable(treasury).transfer(fee);
-        if (msg.value > fee) payable(msg.sender).transfer(msg.value - fee);
+        _send(treasury, fee);
+        if (msg.value > fee) _send(msg.sender, msg.value - fee);
     }
 
     function mintWithUsdc(bytes32 gemId, uint256 expiry, bytes calldata signature) external {

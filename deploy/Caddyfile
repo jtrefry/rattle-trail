@@ -57,28 +57,12 @@ linode.rattletrail.com {
 # Outbound HTTPS for the Rattle server, which speaks only plain HTTP until
 # Rattle has TLS. Each port is bound to localhost and forwards to one fixed
 # upstream, so the server cannot be used to reach anywhere else. These are
-# the test profile's upstreams (Base Sepolia, ar.io Turbo).
+# the test profile's upstreams.
 
 # Base Sepolia JSON-RPC.
 http://127.0.0.1:9101 {
 	bind 127.0.0.1
 	reverse_proxy https://sepolia.base.org {
-		header_up Host {upstream_hostport}
-	}
-}
-
-# Arweave uploads (Turbo).
-http://127.0.0.1:9102 {
-	bind 127.0.0.1
-	reverse_proxy https://upload.services.ar-io.dev {
-		header_up Host {upstream_hostport}
-	}
-}
-
-# Arweave gateway reads.
-http://127.0.0.1:9103 {
-	bind 127.0.0.1
-	reverse_proxy https://ar-io.dev {
 		header_up Host {upstream_hostport}
 	}
 }

@@ -101596,11 +101596,11 @@ ${shader.vertexShader}`.replace(
     const from = await account();
     if (pay === "usdc") {
       await approveUsdc(pass.usdc, pass.contract, usdcAmount(pass.feeUsdCents || 100), from);
-      const data2 = encodeMintUsdc(pass.id, pass.expiry, pass.signature);
+      const data2 = encodeMint("mintWithUsdc", pass);
       return sendAndWait({ from, to: pass.contract, data: data2 });
     }
     const fee = await ethFee(pass.contract, pass.feeUsdCents || 100);
-    const data = encodeMint(pass.id, pass.expiry, pass.signature);
+    const data = encodeMint("mint", pass);
     return sendAndWait({ from, to: pass.contract, data, value: fee });
   }
   async function sendAttest(contract, runId, pay, usdc) {
@@ -101639,7 +101639,7 @@ ${shader.vertexShader}`.replace(
     const data = "0x" + selector("ethFee(uint256)") + BigInt(usdCents).toString(16).padStart(64, "0");
     const quote = await window.ethereum.request({ method: "eth_call", params: [{ to: contract, data }, "latest"] });
     if (!/^0x[0-9a-f]{64}$/i.test(quote) || !BigInt(quote)) throw new Error("The ETH price is unavailable.");
-    return "0x" + BigInt(quote).toString(16);
+    return "0x" + (BigInt(quote) * 102n / 100n).toString(16);
   }
   async function sendAndWait(tx) {
     const hash = await window.ethereum.request({ method: "eth_sendTransaction", params: [tx] });
@@ -101653,20 +101653,14 @@ ${shader.vertexShader}`.replace(
     }
     throw new Error("Still waiting on Base. The trail records your find when the transaction lands.");
   }
-  function encodeMint(id, expiry, signature) {
-    return encodeCall("mint(bytes32,uint256,bytes)", id, expiry, signature);
-  }
-  function encodeMintUsdc(id, expiry, signature) {
-    return encodeCall("mintWithUsdc(bytes32,uint256,bytes)", id, expiry, signature);
-  }
-  function encodeCall(sig, id, expiry, signature) {
-    const idHex = keccakHex(id);
-    const exp = BigInt(expiry).toString(16).padStart(64, "0");
+  function encodeMint(name, { id, traits, expiry, signature }) {
+    const sig = `${name}(bytes32,${traits ? "uint256," : ""}uint256,bytes)`;
+    const head = keccakHex(id) + (traits ? BigInt(traits).toString(16).padStart(64, "0") : "") + BigInt(expiry).toString(16).padStart(64, "0");
     const sigHex = String(signature || "").replace(/^0x/, "");
-    const offset = (32 * 3).toString(16).padStart(64, "0");
+    const offset = (head.length / 2 + 32).toString(16).padStart(64, "0");
     const len2 = (sigHex.length / 2).toString(16).padStart(64, "0");
     const padded = sigHex.padEnd(Math.ceil(sigHex.length / 64) * 64, "0");
-    return `0x${selector(sig)}${idHex}${exp}${offset}${len2}${padded}`;
+    return `0x${selector(sig)}${head}${offset}${len2}${padded}`;
   }
   function usdcAmount(usdCents) {
     return BigInt(usdCents) * 10000n;

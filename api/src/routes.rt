@@ -29,14 +29,6 @@ struct NewNewborns {
 
 #[derive(FromJson)]
 #[allow(non_snake_case)]
-struct NewMetadata {
-    newbornId: String,
-    imageId: String,
-    metadataId: String,
-}
-
-#[derive(FromJson)]
-#[allow(non_snake_case)]
 struct NewClaim {
     newbornId: String,
     wallet: String,
@@ -81,7 +73,6 @@ pub fn router(config: &Config, store: Arc<dyn Store>) -> Router<Records> {
         .get("/totals", totals)
         .get("/newborns", newborns)
         .post("/newborns", create_newborns)
-        .post("/newborns/metadata", publish)
         .post("/claims", claim)
         .get("/snakes/{id}", snake)
         .get("/owners/{wallet}/snake", owned_snake)
@@ -134,10 +125,6 @@ fn create_newborns(State(records): State<Records>, Json(body): Json<NewNewborns>
             .create_newborns(body.count, &body.places)
             .map(|newborns| Newborns { newborns }),
     )
-}
-
-fn publish(State(records): State<Records>, Json(body): Json<NewMetadata>) -> Response {
-    answer(records.publish(&body.newbornId, &body.imageId, &body.metadataId))
 }
 
 fn claim(State(records): State<Records>, Json(body): Json<NewClaim>) -> Response {
@@ -197,7 +184,6 @@ fn document() -> Response {
         "/newborns",
         item(vec![("get", read("Unclaimed newborns")), ("post", send("Create one or two newborns"))]),
     ));
-    paths.push(("/newborns/metadata", item(vec![("post", send("Attach Arweave files to a newborn"))])));
     paths.push(("/claims", item(vec![("post", send("Record a confirmed snake mint"))])));
     paths.push(("/snakes/{id}", item(vec![("get", one("Read a claimed snake", "id"))])));
     paths.push(("/owners/{wallet}/snake", item(vec![("get", one("Read a wallet's latest snake", "wallet"))])));
@@ -275,14 +261,7 @@ mod tests {
         let router = test_router();
         let (status, _) = call(&router, Method::Post, "/newborns", r#"{"count":1,"places":["shelf-1"]}"#);
         assert_eq!(status, 200);
-        let (status, _) = call(
-            &router,
-            Method::Post,
-            "/newborns/metadata",
-            r#"{"newbornId":"1","imageId":"a","metadataId":"b"}"#,
-        );
-        assert_eq!(status, 200);
-        assert!(call(&router, Method::Get, "/newborns", "").1.contains("\"metadataId\":\"b\""));
+        assert!(call(&router, Method::Get, "/newborns", "").1.contains("\"chainTraits\":\"0x0000"));
         let owner = format!("/owners/{WALLET}/snake");
         assert_eq!(call(&router, Method::Get, &owner, "").0, 404);
         let body = format!(r#"{{"newbornId":"1","wallet":"{WALLET}"}}"#);

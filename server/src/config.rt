@@ -11,8 +11,7 @@ use crypto::SigningKey;
 use crate::chain::{signing_key, wallet};
 
 /// What each kind of trail talks to. Rattle has no TLS yet, so the server
-/// reaches these through a local proxy: see `RPC_URL` and
-/// `ARWEAVE_UPLOAD_URL`.
+/// reaches the chain through a local proxy: see `RPC_URL`.
 pub struct Profile {
     pub name: &'static str,
     pub chain_id: u64,
@@ -20,7 +19,6 @@ pub struct Profile {
     pub eth_usd_feed: &'static str,
     /// The browser's own RPC, for the page's security policy.
     pub rpc: &'static str,
-    pub arweave_gateway: &'static str,
 }
 
 const fn sepolia(name: &'static str) -> Profile {
@@ -30,7 +28,6 @@ const fn sepolia(name: &'static str) -> Profile {
         usdc: "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
         eth_usd_feed: "0x4aDC67696bA383F43DD60A9e78F2C97Fbbfc7cb1",
         rpc: "https://sepolia.base.org",
-        arweave_gateway: "https://ar-io.dev",
     }
 }
 
@@ -42,7 +39,6 @@ static PRODUCTION: Profile = Profile {
     usdc: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
     eth_usd_feed: "0x71041dddad3595F9CEd3DcCFBe3D1F4b0a16Bb70",
     rpc: "https://mainnet.base.org",
-    arweave_gateway: "https://arweave.net",
 };
 
 pub struct Config {
@@ -57,8 +53,6 @@ pub struct Config {
     pub api_key: String,
     pub session_key: Vec<u8>,
     pub rpc_url: String,
-    pub arweave_url: String,
-    pub arweave_key: Option<SigningKey>,
     pub snake_signer: Option<SigningKey>,
     pub gem_signer: Option<SigningKey>,
     pub snake: String,
@@ -132,8 +126,6 @@ impl Config {
             api_key,
             session_key,
             rpc_url: text_or("RPC_URL", "http://127.0.0.1:9101"),
-            arweave_url: text_or("ARWEAVE_UPLOAD_URL", "http://127.0.0.1:9102"),
-            arweave_key: key("ARWEAVE_SIGNER_KEY")?,
             snake_signer,
             gem_signer,
             snake: contract("SNAKE_CONTRACT")?,

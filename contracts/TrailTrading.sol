@@ -65,7 +65,7 @@ abstract contract TrailTrading {
         emit TreasuryChanged(value);
     }
 
-    function supportsInterface(bytes4 id) external pure returns (bool) {
+    function supportsInterface(bytes4 id) public pure virtual returns (bool) {
         return id == 0x2a55205a || id == 0x80ac58cd || id == 0x5b5e139f || id == 0x01ffc9a7;
     }
 
@@ -155,6 +155,13 @@ abstract contract TrailTrading {
     function safeTransferFrom(address from, address to, uint256 tokenId, bytes memory data) public {
         transferFrom(from, to, tokenId);
         _checkReceiver(from, to, tokenId, data);
+    }
+
+    // `call`, because a smart wallet needs more gas than `transfer` allows.
+    // Record everything before sending.
+    function _send(address to, uint256 amount) internal {
+        (bool sent, ) = payable(to).call{value: amount}("");
+        require(sent, "payment");
     }
 
     function _checkReceiver(address from, address to, uint256 tokenId, bytes memory data) private {

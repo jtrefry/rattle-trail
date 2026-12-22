@@ -518,7 +518,6 @@ pub struct Game {
     /// Bonus and help quoted to a wallet on the role screen.
     pub offers: Vec<Offer>,
     pub newborns: Vec<Newborn>,
-    pub pending: Vec<Newborn>,
     pub gems: Vec<String>,
     pub claimed_gems: Vec<String>,
     pub food: Vec<Food>,

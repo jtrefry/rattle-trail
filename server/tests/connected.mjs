@@ -1,13 +1,13 @@
 // Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
-// Runs the trail server with the real API, and stand-ins for the chain and
-// Arweave. It starts from a saved trail with a paid mint to confirm, a score
-// to send, and a birth due, then restarts to see that nothing counts twice.
+// Runs the trail server with the real API, and a stand-in for the chain. It
+// starts from a saved trail with a paid mint to confirm, a score to send, and
+// a birth due, then restarts to see that nothing counts twice. Last, it
+// clears the snakes as a new test collection does.
 //   node tests/connected.mjs path/to/trail_api path/to/trail_server
 import assert from "node:assert/strict";
 import {spawn,spawnSync} from "node:child_process";
-import {createHash} from "node:crypto";
 import {mkdirSync,mkdtempSync,readFileSync,rmSync,writeFileSync} from "node:fs";
 import {createServer} from "node:http";
 import {tmpdir} from "node:os";
@@ -25,14 +25,6 @@ const chain=stand(body=>{
   const {data}=JSON.parse(body).params[0];
   return {jsonrpc:"2.0",id:1,result:"0x"+word(data.startsWith("0x6352211e") ? owner.slice(2) : "1")};
 });
-const uploads=new Map();
-const arweave=stand(item=>{
-  assert.equal(item.readUInt16LE(0),3);
-  const id=createHash("sha256").update(item.subarray(2,67)).digest("base64url");
-  uploads.set(id,item);
-  return {id};
-});
-
 function stand(answer) {
   return new Promise(resolve=>{
     const server=createServer((request,response)=>{
@@ -81,7 +73,6 @@ async function call(url,path,body) {
 try {
   const api=await start(apiBinary,{PORT:"18091",DATA_DIR:join(folder,"api"),API_KEYS:key});
   const {body:{newborns:[minted]}}=await call(api.url,"/newborns",{count:1,places:["North River"]});
-  await call(api.url,"/newborns/metadata",{newbornId:minted.id,imageId:"image",metadataId:"about"});
   mkdirSync(join(folder,"trail"));
   const world=join(folder,"trail","world.json");
   writeFileSync(world,JSON.stringify({newborns:[],pending:[],claimed_gems:[],next_spawn_at:1,claimed:0,reveals:[],
@@ -89,8 +80,7 @@ try {
     unsent_scores:[{id:"score-1",role:"hiker",wallet:owner,points:120}],seeded:false}));
   const env={PORT:"18092",RATTLE_ENV:"test",DATA_DIR:join(folder,"trail"),PUBLIC_DIR:here("../../public"),
     API_URL:api.url,API_KEY:key,SESSION_SECRET:"only for this test ".repeat(3),
-    RPC_URL:await chain,SNAKE_CONTRACT:"0x"+"2a".repeat(20),CLAIM_SIGNER_KEY:"11".repeat(32),
-    ARWEAVE_UPLOAD_URL:await arweave,ARWEAVE_SIGNER_KEY:"22".repeat(32)};
+    RPC_URL:await chain,SNAKE_CONTRACT:"0x"+"2a".repeat(20),CLAIM_SIGNER_KEY:"11".repeat(32)};
   let trail=await start(trailBinary,env);
 
   const claimed=await until("the minted snake",async()=>{
@@ -104,16 +94,16 @@ try {
   console.log("a saved score is sent");
   const born=await until("a birth",async()=>{
     const {body}=await call(api.url,"/newborns");
-    return body.newborns.length && body.newborns.every(snake=>snake.metadataId) && body.newborns;
+    return body.newborns.length && body.newborns;
   });
   for (const snake of born) {
     assert.notEqual(snake.id,minted.id);
-    assert.ok(uploads.get(snake.imageId).includes("<svg"));
-    const item=uploads.get(snake.metadataId);
-    const about=JSON.parse(item.subarray(item.indexOf('{"name"')));
-    assert.ok(about.image.endsWith("/"+snake.imageId));
+    // The birth time and the mark seed, where the contract looks for them.
+    const number=BigInt(snake.chainTraits);
+    assert.equal(number>>120n,BigInt(snake.bornAt));
+    assert.equal((number>>96n)&0xffffffn,BigInt(snake.markSeed));
   }
-  console.log(born.length+" born, with files stored first");
+  console.log(born.length+" born, with traits for the contract");
 
   const before=await points();
   await until("the trail to be saved",()=>{
@@ -127,6 +117,19 @@ try {
   assert.equal(await points(),before);
   assert.equal((await call(api.url,"/newborns")).body.newborns.length,born.length);
   console.log("a restart counts nothing twice");
+
+  await trail.stop();
+  await api.stop();
+  const clear=spawnSync("python3",["-I",here("../../deploy/clear-snakes.py"),join(folder,"api"),join(folder,"trail")],{stdio:"inherit"});
+  assert.equal(clear.status,0);
+  const fresh=await start(apiBinary,{PORT:"18091",DATA_DIR:join(folder,"api"),API_KEYS:key});
+  assert.equal((await call(fresh.url,"/snakes/"+minted.id)).status,404);
+  assert.deepEqual((await call(fresh.url,"/newborns")).body.newborns,[]);
+  trail=await start(trailBinary,env);
+  assert.equal(await points(),before);
+  const next=await until("a birth in the new collection",async()=>(await call(fresh.url,"/newborns")).body.newborns[0]);
+  assert.ok(born.every(snake=>Number(snake.id)<Number(next.id)));
+  console.log("a new collection starts with no snakes and keeps the scores");
 } catch (error) {
   console.error(error);
   process.exitCode=1;

@@ -65,7 +65,6 @@ const FOOD: [(Pt, &str); 3] = [
 #[derive(FromJson, ToJson)]
 struct World {
     newborns: Vec<Newborn>,
-    pending: Vec<Newborn>,
     claimed_gems: Vec<String>,
     next_spawn_at: f64,
     claimed: f64,
@@ -237,7 +236,6 @@ impl Game {
             swaps: Vec::new(),
             offers: Vec::new(),
             newborns: Vec::new(),
-            pending: Vec::new(),
             gems: Vec::new(),
             claimed_gems: Vec::new(),
             food: Vec::new(),
@@ -255,7 +253,6 @@ impl Game {
         };
         if let Some(world) = game.store.get::<World>("world") {
             game.newborns = world.newborns;
-            game.pending = world.pending;
             game.claimed_gems = world.claimed_gems;
             game.next_spawn_at = world.next_spawn_at;
             game.claimed = world.claimed;
@@ -280,7 +277,6 @@ impl Game {
     pub fn save_world(&mut self) {
         let world = World {
             newborns: self.newborns.clone(),
-            pending: self.pending.clone(),
             claimed_gems: self.claimed_gems.clone(),
             next_spawn_at: self.next_spawn_at,
             claimed: self.claimed,
@@ -311,14 +307,12 @@ impl Game {
 
     fn nests(&self) -> Vec<Pt> {
         let placed = |snake: &&Newborn| snake.proof.is_some();
-        self.newborns.iter().chain(self.pending.iter()).filter(placed).map(Newborn::at).collect()
+        self.newborns.iter().filter(placed).map(Newborn::at).collect()
     }
 
     /// Give a fair nest to any snake without a safe one.
     fn place_strays(&mut self) {
         let mut all: Vec<Newborn> = std::mem::take(&mut self.newborns);
-        let split = all.len();
-        all.extend(std::mem::take(&mut self.pending));
         for index in 0..all.len() {
             let fine = all.get(index).map_or(true, |snake| {
                 snake.proof.is_some() && safe_nest(pt(snake.home_x, snake.home_z)) && safe_nest(snake.at())
@@ -342,11 +336,9 @@ impl Game {
                 }
             }
         }
-        self.pending = all.split_off(split.min(all.len()));
         self.newborns = all;
         // A snake with no nest at all waits for the next start.
         self.newborns.retain(|snake| snake.proof.is_some());
-        self.pending.retain(|snake| snake.proof.is_some());
     }
 
     fn reveal(&mut self, proof: Proof) {
@@ -385,22 +377,16 @@ impl Game {
     /// known one is.
     pub fn sync_newborns(&mut self, listed: &[Value]) {
         let mut known: Vec<Newborn> = std::mem::take(&mut self.newborns);
-        known.extend(std::mem::take(&mut self.pending));
         for record in listed.iter().take(MAX_NEWBORNS) {
             let id = id_text(record);
             let born_at = num_in(record, "bornAt") * 1000.0;
-            let published = !str_in(record, "metadataId").is_empty();
             let mut snake = match known.iter().position(|snake| snake.id == id) {
                 Some(index) => known.swap_remove(index),
                 None => Newborn::new(id, born_at, Value::Null),
             };
             snake.born_at = born_at;
             snake.traits = record.clone();
-            if published {
-                self.newborns.push(snake);
-            } else {
-                self.pending.push(snake);
-            }
+            self.newborns.push(snake);
         }
         self.place_strays();
         self.save_world();
@@ -409,7 +395,6 @@ impl Game {
     /// How many snakes to create now, and where to say they hatched.
     pub fn births_due(&mut self) -> Option<Vec<&'static str>> {
         if self.practice
-            || !self.pending.is_empty()
             || self.newborns.len() >= MAX_NEWBORNS
             || self.now < self.next_spawn_at
         {
@@ -428,7 +413,7 @@ impl Game {
         if places.is_empty() { None } else { Some(places) }
     }
 
-    /// Place newly created snakes. They stay hidden until published.
+    /// Place newly created snakes.
     pub fn births(&mut self, created: &[Value]) {
         for record in created {
             let born = num_in(record, "bornAt") * 1000.0;
@@ -436,7 +421,7 @@ impl Game {
             let mut snake = Newborn::new(id_text(record), born, record.clone());
             let taken = self.nests();
             if place_snake(&mut snake, &taken, self.now, &mut self.rng) {
-                self.pending.push(snake);
+                self.newborns.push(snake);
             }
         }
         if !created.is_empty() {
@@ -445,17 +430,9 @@ impl Game {
         }
     }
 
-    /// Show a snake once its files are stored and the API has recorded them.
-    pub fn published(&mut self, id: &str, record: &Value) {
-        let Some(index) = self.pending.iter().position(|snake| snake.id == id) else { return };
-        let mut snake = self.pending.remove(index);
-        if let Value::Object(fields) = record {
-            for (key, value) in fields {
-                set(&mut snake.traits, key, value.clone());
-            }
-        }
-        self.newborns.push(snake);
-        self.save_world();
+    /// The number a pass to mint this snake must carry, or `""`.
+    pub fn chain_traits(&self, id: &str) -> String {
+        self.newborn(id).map_or("", |snake| str_in(&snake.traits, "chainTraits")).to_string()
     }
 
     fn wander_unclaimed(&mut self) {
@@ -2483,19 +2460,18 @@ mod tests {
     const SNAKE: &str = "0x2222222222222222222222222222222222222222";
     const START: f64 = 1_800_000_000_000.0;
 
-    fn listed(id: &str, metadata: &str) -> Value {
+    fn listed(id: &str) -> Value {
         json::from_str(&format!(
             "{{\"id\":\"{id}\",\"bornAt\":1799999000,\"palette\":\"sand\",\"pattern\":\"diamond\",\
-\"metadataId\":\"{metadata}\"}}"
+\"chainTraits\":\"0x{id}\"}}"
         ))
         .unwrap()
     }
 
-    /// A live trail with one published snake, one hidden one, and a hiker
-    /// standing over the first.
+    /// A live trail with one snake, and a hiker standing over it.
     fn live() -> Game {
         let mut game = Game::new(false, START, Rng::replay(5), Store::memory());
-        game.sync_newborns(&[listed("7", "meta"), listed("8", "")]);
+        game.sync_newborns(&[listed("7")]);
         let data = json::from_str("{\"type\":\"join\",\"role\":\"hiker\",\"name\":\"A\"}").unwrap();
         game.join(1, HIKER, &data, Known::default());
         let nest = game.newborns.first().unwrap().at();
@@ -2513,20 +2489,11 @@ mod tests {
     }
 
     #[test]
-    fn only_published_snakes_are_shown() {
+    fn a_listed_snake_is_shown_with_its_number() {
         let game = live();
-        assert_eq!(game.newborns.len(), 1);
-        assert_eq!(game.pending.len(), 1);
         assert_eq!(game.player(1).unwrap().discovered, ["7"]);
-    }
-
-    #[test]
-    fn a_hidden_snake_appears_once_its_files_are_stored() {
-        let mut game = live();
-        game.published("8", &listed("8", "meta-8"));
-        assert!(game.pending.is_empty());
-        assert_eq!(game.newborns.len(), 2);
-        assert_eq!(str_in(&game.newborns.get(1).unwrap().traits, "metadataId"), "meta-8");
+        assert_eq!(game.chain_traits("7"), "0x7");
+        assert_eq!(game.chain_traits("8"), "");
     }
 
     #[test]
@@ -2619,19 +2586,18 @@ mod tests {
         let again = Game::new(false, START + 1000.0, Rng::replay(9), store);
         assert_eq!(again.reservations.len(), 1);
         assert_eq!(again.newborns.first().unwrap().at(), nest);
-        assert_eq!(again.pending.len(), 1);
     }
 
     #[test]
-    fn no_births_while_one_is_hidden() {
+    fn a_birth_is_shown_at_once_and_the_next_waits() {
         let mut game = live();
-        game.next_spawn_at = 0.0;
         assert!(game.births_due().is_none());
-        game.published("8", &listed("8", "m"));
+        game.next_spawn_at = 0.0;
         let places = game.births_due().unwrap();
         assert!(places.len() == 1 || places.len() == 2);
-        game.births(&[listed("9", "")]);
-        assert_eq!(game.pending.len(), 1);
+        game.births(&[listed("9")]);
+        assert_eq!(game.newborns.len(), 2);
         assert!(game.next_spawn_at >= START + 3_600_000.0);
+        assert!(game.births_due().is_none());
     }
 }

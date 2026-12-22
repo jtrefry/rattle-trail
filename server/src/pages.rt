@@ -45,10 +45,10 @@ impl Pages {
         // browser reads the chain. Everything else stays on this origin.
         let policy = format!(
             "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; \
-trusted-types rattle-animal; style-src 'self'; img-src 'self' data: blob: {}; \
+trusted-types rattle-animal; style-src 'self'; img-src 'self' data: blob:; \
 connect-src 'self' blob: {}; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; \
 form-action 'self'; require-trusted-types-for 'script'",
-            config.profile.arweave_gateway, config.profile.rpc
+            config.profile.rpc
         );
         Ok(Pages {
             index: index.into_bytes(),

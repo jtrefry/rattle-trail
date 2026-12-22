@@ -70,6 +70,53 @@ pub fn draw() -> Result<Draw, Fault> {
     })
 }
 
+/// The traits as the one number the snake contract stores, in hex, or `None`
+/// if the record names a trait the contract does not know. `RattleSnakes.sol`
+/// gives the layout, and `SnakeArt.sol` holds these same lists in this order.
+pub fn chain_number(record: &Value) -> Option<String> {
+    let named = |name: &str, list: &[&str]| -> Option<u8> {
+        let value = record.get(name).and_then(Value::as_str)?;
+        u8::try_from(list.iter().position(|other| *other == value)?).ok()
+    };
+    let counted = |name: &str| match record.get(name) {
+        Some(Value::Number(number)) => number.as_i64().and_then(|value| u64::try_from(value).ok()),
+        _ => None,
+    };
+    let rare = match record.get("rare").and_then(Value::as_str)? {
+        "" => 0,
+        _ => named("rare", &RARES)?.checked_add(1)?,
+    };
+    // Lowest byte first.
+    let mut bytes = vec![
+        named("palette", &PALETTES)?,
+        u8::try_from(counted("hue")?).ok()?,
+        named("pattern", &PATTERNS)?,
+        named("contrast", &CONTRASTS)?,
+        named("build", &BUILDS)?,
+        named("headMark", &HEAD_MARKS)?,
+        named("belly", &BELLIES)?,
+        named("eye", &EYES)?,
+        named("tailBand", &TAIL_BANDS)?,
+        named("temperament", &TEMPERS)?,
+        named("homage", &HOMAGES)?,
+        rare,
+    ];
+    bytes.extend(low_bytes(counted("markSeed")?, 3)?);
+    bytes.extend(low_bytes(counted("bornAt")?, 5)?);
+    bytes.resize(32, 0);
+    let digits: Vec<String> = bytes.iter().rev().map(|byte| format!("{byte:02x}")).collect();
+    Some(format!("0x{}", digits.concat()))
+}
+
+/// The lowest `count` bytes of `value`, or `None` if it needs more.
+fn low_bytes(value: u64, count: usize) -> Option<Vec<u8>> {
+    let bytes = value.to_le_bytes();
+    if bytes.iter().skip(count).any(|byte| *byte != 0) {
+        return None;
+    }
+    Some(bytes.iter().take(count).copied().collect())
+}
+
 /// A rare trait for one newborn in twenty.
 pub fn draw_rare() -> Result<Option<&'static str>, Fault> {
     if random(20)? != 0 {
@@ -99,4 +146,36 @@ fn random(limit: u32) -> Result<u32, Fault> {
     let mut file = File::open("/dev/urandom").map_err(|_| Fault::Store)?;
     file.read_exact(&mut bytes).map_err(|_| Fault::Store)?;
     u32::from_le_bytes(bytes).checked_rem(limit).ok_or(Fault::Store)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The contract's tests and the trail server's use this same snake.
+    #[test]
+    fn traits_become_the_number_the_contract_stores() {
+        let snake = "{\"palette\":\"olive\",\"hue\":7,\"pattern\":\"chevron\",\"contrast\":\"high\",\
+\"build\":\"stout\",\"headMark\":\"band\",\"belly\":\"gray\",\"eye\":\"green\",\"tailBand\":\"double\",\
+\"temperament\":\"bold\",\"homage\":\"skyPit\",\"rare\":\"crown\",\"markSeed\":654321,\"bornAt\":1800000000}";
+        let number = |text: &str| chain_number(&json::from_str(text).unwrap());
+        assert_eq!(
+            number(snake).unwrap(),
+            "0x000000000000000000000000006b49d20009fbf1010803020202040302060702"
+        );
+        assert!(number(&snake.replace("crown", "")).unwrap().contains("fbf10008"));
+        assert_eq!(number(&snake.replace("crown", "wings")), None);
+        assert_eq!(number(&snake.replace("654321", "16777216")), None);
+        assert_eq!(number("{}"), None);
+    }
+
+    #[test]
+    fn every_drawn_snake_has_a_number() {
+        for _ in 0..64 {
+            let mut fields = draw().unwrap().fields;
+            fields.push(text("rare", draw_rare().unwrap().unwrap_or("")));
+            fields.push(number("bornAt", 1_800_000_000));
+            assert!(chain_number(&Value::Object(fields)).is_some());
+        }
+    }
 }

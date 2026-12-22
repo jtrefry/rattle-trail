@@ -10,7 +10,7 @@ use axum::ws::WebSocketUpgrade;
 use axum::{Cookies, Json, Path, Router, State};
 use json::Value;
 
-use crate::chain::{sign_claim, signer_of, wallet};
+use crate::chain::{key_address, sign_claim, signer_of, wallet};
 use crate::game::look::Look;
 use crate::game::out::{as_num, quoted, str_in, Out};
 use crate::game::swaps::Request;
@@ -104,6 +104,7 @@ fn config(State(app): State<App>) -> Response {
     out.bool("practice", config.practice);
     out.str("chainId", &config.profile.chain_id.to_string());
     out.str("snake", &config.snake);
+    out.str("snakeSigner", &config.snake_signer.as_ref().map(key_address).unwrap_or_default());
     out.str("gem", &config.gem);
     out.str("play", &config.play);
     out.str("usdc", config.profile.usdc);
@@ -252,12 +253,17 @@ fn claim_pass(State(app): State<App>, cookies: Cookies, Json(body): Json<Value>)
         );
     };
     let chain = config.profile.chain_id;
-    let Some(signature) = sign_claim(signer, chain, contract, id, &wallet, expiry) else {
+    let traits = app.world.with(|game| game.chain_traits(id));
+    let traits = if kind == "snake" { Some(traits.as_str()) } else { None };
+    let Some(signature) = sign_claim(signer, chain, contract, id, traits, &wallet, expiry) else {
         return app.refuse(StatusCode::SERVICE_UNAVAILABLE, "Minting is unavailable.");
     };
     let mut out = Out::new();
     out.str("kind", kind);
     out.str("id", id);
+    if let Some(traits) = traits {
+        out.str("traits", traits);
+    }
     out.str("wallet", &wallet);
     out.num("expiry", expiry as f64);
     out.str("signature", &signature);

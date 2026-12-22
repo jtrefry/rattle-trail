@@ -4,48 +4,101 @@ pragma solidity ^0.8.24;
 
 import {TrailTrading, IUsdc} from "./TrailTrading.sol";
 
-/// @notice Base snake collection. One newborn id mints once. Deploy on Base Sepolia before mainnet.
+/// @notice Draws a snake and lists its traits. Replaceable, so the picture can
+/// improve without touching anyone's snake.
+interface ISnakeArt {
+    function tokenURI(uint256 tokenId, uint256 traits, uint256 badges) external view returns (string memory);
+}
+
+/// @notice Who owns each snake, and the traits it was born with. This part is
+/// permanent: a snake's owner, traits, and number can never be reset, and
+/// there are never more than 10,000. One newborn mints once.
+///
+/// `traitsOf` packs one byte for each trait, lowest first: palette, hue,
+/// pattern, contrast, build, head mark, belly, eye, tail band, temperament,
+/// homage, rare. Then a 24-bit mark seed, and 40-bit Unix times of birth and
+/// mint. `ISnakeArt` gives the numbers their names.
 contract RattleSnakes is TrailTrading {
-    string public name = "Rattle Trail Snakes";
-    string public symbol = "RATTLE";
+    string public name;
+    string public constant symbol = "RATTLE";
     uint256 public constant MAX_SUPPLY = 10_000;
     uint256 public constant FEE_USD_CENTS = 100;
     uint256 public constant MAX_PRICE_AGE = 2 hours;
+    /// Where the mint time sits in `traitsOf`. A pass must leave it empty.
+    uint256 private constant MINTED_AT = 160;
+
+    /// Signs mints and badges for the game.
     address public signer;
-    address public ethUsdFeed;
-    string public metadataUri;
+    address public immutable ethUsdFeed;
+    ISnakeArt public art;
     uint256 public totalMinted;
     mapping(bytes32 => bool) public newbornUsed;
     mapping(bytes32 => uint256) public tokenForNewborn;
+    mapping(uint256 => uint256) public traitsOf;
+    /// One bit for each badge. The game can add badges, never remove them.
+    mapping(uint256 => uint256) public badgesOf;
 
-    constructor(address treasury_, address signer_, address usdc_, address ethUsdFeed_, string memory metadataUri_) TrailTrading(treasury_, usdc_) {
-        require(signer_ != address(0), "signer");
-        signer = signer_;
+    event SignerChanged(address indexed signer);
+    event ArtChanged(address indexed art);
+    // ERC-4906: tells wallets to read a snake's picture and traits again.
+    event MetadataUpdate(uint256 _tokenId);
+    event BatchMetadataUpdate(uint256 _fromTokenId, uint256 _toTokenId);
+
+    constructor(string memory name_, address treasury_, address signer_, address usdc_, address ethUsdFeed_, address art_)
+        TrailTrading(treasury_, usdc_)
+    {
+        name = name_;
         ethUsdFeed = ethUsdFeed_;
-        metadataUri = metadataUri_;
+        _setSigner(signer_);
+        _setArt(art_);
     }
 
-    function mint(bytes32 newbornId, uint256 expiry, bytes calldata signature) external payable {
-        _ready(newbornId, expiry, signature);
-        require(msg.value >= ethFee(FEE_USD_CENTS), "fee");
-        _mint(newbornId);
-        _payEth();
+    /// Mint with ETH. Anything over the fee is sent back.
+    function mint(bytes32 newbornId, uint256 traits, uint256 expiry, bytes calldata signature) external payable {
+        _mint(newbornId, traits, expiry, signature);
+        uint256 fee = ethFee(FEE_USD_CENTS);
+        require(msg.value >= fee, "fee");
+        _send(treasury, fee);
+        if (msg.value > fee) _send(msg.sender, msg.value - fee);
     }
 
-    function mintWithUsdc(bytes32 newbornId, uint256 expiry, bytes calldata signature) external {
-        _ready(newbornId, expiry, signature);
-        _mint(newbornId);
-        _payUsdc(FEE_USD_CENTS);
+    /// Mint with USDC, after approving this contract for the fee.
+    function mintWithUsdc(bytes32 newbornId, uint256 traits, uint256 expiry, bytes calldata signature) external {
+        _mint(newbornId, traits, expiry, signature);
+        require(IUsdc(usdc).transferFrom(msg.sender, treasury, FEE_USD_CENTS * 10_000), "usdc");
+    }
+
+    /// Add badges the game has signed for. Anyone may pay for the update.
+    function award(uint256 tokenId, uint256 badges, uint256 expiry, bytes calldata signature) external {
+        require(!paused, "paused");
+        require(block.timestamp <= expiry, "expired");
+        require(ownerOf[tokenId] != address(0), "missing");
+        bytes32 pass = keccak256(abi.encodePacked("badges", block.chainid, address(this), tokenId, badges, expiry));
+        require(_signerOf(pass, signature) == signer, "sig");
+        badgesOf[tokenId] |= badges;
+        emit MetadataUpdate(tokenId);
     }
 
     function tokenURI(uint256 tokenId) external view returns (string memory) {
         require(ownerOf[tokenId] != address(0), "missing");
-        return string(abi.encodePacked(metadataUri, _toString(tokenId)));
+        return art.tokenURI(tokenId, traitsOf[tokenId], badgesOf[tokenId]);
     }
 
-    function setMetadataUri(string calldata value) external {
+    /// Replace the game's key, if it is ever lost or stolen.
+    function setSigner(address value) external {
         require(msg.sender == admin, "admin");
-        metadataUri = value;
+        _setSigner(value);
+    }
+
+    /// Replace the picture and the trait names.
+    function setArt(address value) external {
+        require(msg.sender == admin, "admin");
+        _setArt(value);
+        emit BatchMetadataUpdate(1, type(uint256).max);
+    }
+
+    function supportsInterface(bytes4 id) public pure override returns (bool) {
+        return id == 0x49064906 || super.supportsInterface(id);
     }
 
     function ethFee(uint256 usdCents) public view returns (uint256) {
@@ -57,66 +110,53 @@ contract RattleSnakes is TrailTrading {
         return (usdCents * 1e16 * scale) / uint256(price);
     }
 
-    function recover(bytes32 newbornId, address wallet, uint256 expiry, bytes calldata signature) public view returns (address) {
-        bytes32 digest = keccak256(abi.encodePacked("\x19Ethereum Signed Message:\n32", keccak256(abi.encodePacked(block.chainid, address(this), newbornId, wallet, expiry))));
-        require(signature.length == 65, "sig");
-        bytes32 r;
-        bytes32 s;
-        uint8 v;
-        assembly {
-            r := calldataload(signature.offset)
-            s := calldataload(add(signature.offset, 32))
-            v := byte(0, calldataload(add(signature.offset, 64)))
-        }
-        if (v < 27) v += 27;
-        address recovered = ecrecover(digest, v, r, s);
-        require(recovered != address(0), "sig");
-        return recovered;
+    /// Who signed a pass to mint. It binds the traits, so nobody can mint a
+    /// rarer snake than the one they found.
+    function recover(bytes32 newbornId, uint256 traits, address wallet, uint256 expiry, bytes calldata signature)
+        public view returns (address)
+    {
+        return _signerOf(
+            keccak256(abi.encodePacked(block.chainid, address(this), newbornId, traits, wallet, expiry)), signature
+        );
     }
 
-    function _ready(bytes32 newbornId, uint256 expiry, bytes calldata signature) private view {
+    function _mint(bytes32 newbornId, uint256 traits, uint256 expiry, bytes calldata signature) private {
         require(!paused, "paused");
         require(block.timestamp <= expiry, "expired");
         require(totalMinted < MAX_SUPPLY, "cap");
         require(!newbornUsed[newbornId], "claimed");
-        require(recover(newbornId, msg.sender, expiry, signature) == signer, "sig");
-    }
-
-    function _mint(bytes32 newbornId) private {
+        require(traits >> MINTED_AT == 0, "traits");
+        require(recover(newbornId, traits, msg.sender, expiry, signature) == signer, "sig");
+        uint256 tokenId = ++totalMinted;
         newbornUsed[newbornId] = true;
-        totalMinted += 1;
-        tokenForNewborn[newbornId] = totalMinted;
-        ownerOf[totalMinted] = msg.sender;
+        tokenForNewborn[newbornId] = tokenId;
+        traitsOf[tokenId] = traits | (uint256(uint40(block.timestamp)) << MINTED_AT);
+        ownerOf[tokenId] = msg.sender;
         balanceOf[msg.sender] += 1;
-        emit Transfer(address(0), msg.sender, totalMinted);
+        emit Transfer(address(0), msg.sender, tokenId);
     }
 
-    function _payEth() private {
-        uint256 fee = ethFee(FEE_USD_CENTS);
-        payable(treasury).transfer(fee);
-        if (msg.value > fee) payable(msg.sender).transfer(msg.value - fee);
+    function _setSigner(address value) private {
+        require(value != address(0), "signer");
+        signer = value;
+        emit SignerChanged(value);
     }
 
-    function _payUsdc(uint256 usdCents) private {
-        uint256 amount = usdCents * 10_000;
-        require(IUsdc(usdc).transferFrom(msg.sender, treasury, amount), "usdc");
+    function _setArt(address value) private {
+        require(value.code.length != 0, "art");
+        art = ISnakeArt(value);
+        emit ArtChanged(value);
     }
 
-    function _toString(uint256 value) private pure returns (string memory) {
-        if (value == 0) return "0";
-        uint256 digits;
-        uint256 n = value;
-        while (n != 0) {
-            digits += 1;
-            n /= 10;
-        }
-        bytes memory buffer = new bytes(digits);
-        while (value != 0) {
-            digits -= 1;
-            buffer[digits] = bytes1(uint8(48 + (value % 10)));
-            value /= 10;
-        }
-        return string(buffer);
+    function _signerOf(bytes32 pass, bytes calldata signature) private pure returns (address) {
+        require(signature.length == 65, "sig");
+        bytes32 r = bytes32(signature[0:32]);
+        bytes32 s = bytes32(signature[32:64]);
+        uint8 v = uint8(signature[64]);
+        if (v < 27) v += 27;
+        address recovered = ecrecover(keccak256(abi.encodePacked("\x19Ethereum Signed Message:\n32", pass)), v, r, s);
+        require(recovered != address(0), "sig");
+        return recovered;
     }
 }
 
