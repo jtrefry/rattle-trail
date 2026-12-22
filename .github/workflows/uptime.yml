@@ -20,17 +20,22 @@ jobs:
     timeout-minutes: 5
     strategy:
       matrix:
-        host: [linode.rattletrail.com]
+        host: [testnet.rattletrail.com, linode.rattletrail.com]
     steps:
       - name: Health check
         run: |
           body=$(curl -fsS --retry 3 --retry-delay 10 --max-time 15 "https://${{ matrix.host }}/health")
           test "$body" = "ok"
-      - name: WebSocket handshake
+      - name: Page
+        run: |
+          curl -fsS --retry 3 --retry-delay 10 --max-time 15 "https://${{ matrix.host }}/" | grep -q '/assets/game'
+      # The live trail answers, and lets nobody in without a wallet.
+      - name: Live trail
         run: |
           status=$(curl -s -o /dev/null -w "%{http_code}" --max-time 15 --http1.1 \
             -H "Connection: Upgrade" -H "Upgrade: websocket" \
+            -H "Origin: https://${{ matrix.host }}" \
             -H "Sec-WebSocket-Version: 13" -H "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==" \
-            "https://${{ matrix.host }}/live" || true)
+            "https://${{ matrix.host }}/ws" || true)
           echo "status $status"
-          test "$status" = "101"
+          test "$status" = "401"

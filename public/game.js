@@ -75085,266 +75085,6 @@ void main() {
     }
   });
 
-  // src/mines.js
-  var CELL = 7;
-  var MINE_HITS = 4;
-  var first = CELL / 2;
-  var RAIL_END = 8.5 * CELL;
-  var ramp = 14;
-  function lateral(mine, z) {
-    if (z <= first || z >= RAIL_END) return 0;
-    const k = Math.min(1, (z - first) / ramp, (RAIL_END - z) / ramp);
-    return k * k * (3 - 2 * k) * (4.6 * Math.sin(z / 6.7 + mine.origin) + 1.25 * Math.cos(z / 2.9));
-  }
-  function longitudinal(x) {
-    return 4.3 * Math.sin(x / 8.6) + 1.6 * Math.cos(x / 3.9);
-  }
-  function cavePoint(mine, x, z) {
-    if (z <= first || z >= RAIL_END) return { x, z };
-    x += lateral(mine, z);
-    z += longitudinal(x) * Math.min(1, (z - first) / ramp, (RAIL_END - z) / ramp);
-    return { x, z };
-  }
-  function surveyPoint(mine, x, z) {
-    if (z <= first || z >= RAIL_END) return { x, z };
-    const shift = longitudinal(x);
-    if (z < first + ramp + shift) z = first + (z - first) / (1 + shift / ramp);
-    else if (z > RAIL_END - ramp + shift) z = RAIL_END - (RAIL_END - z) / (1 - shift / ramp);
-    else z -= shift;
-    return { x: x - lateral(mine, z), z };
-  }
-  var SPAN = 5 * CELL;
-  function deckHeight(offset) {
-    return 5.6 - 1.35 * (1 - (2 * offset / SPAN) ** 2);
-  }
-  function mineFloor(mine, x, z) {
-    if (z >= -1.5 * CELL) return 0;
-    if (Math.abs(z + 6 * CELL) <= CELL / 2 && Math.abs(x - mine.exit.x) < SPAN / 2)
-      return deckHeight(x - mine.exit.x);
-    const rise2 = (start2) => Math.min(5.6, Math.max(0, (-z - start2 * CELL) * 0.4));
-    return rise2(1.5) + rise2(7.5);
-  }
-  function highCountry(rows, west) {
-    const upper = west ? [
-      "   .     .       .",
-      "   S     S       S",
-      "   S     S       S",
-      "  ........F.    ...",
-      "  .....       .....",
-      "  ...A..BBBBB..D...",
-      "    ..         ..",
-      "     S         S",
-      "     S         S",
-      "    .... ... ....",
-      "       ...K..."
-    ] : [
-      "      .        .",
-      "      S        S",
-      "      S        S",
-      "   .......     ...",
-      "   ..  .      ...",
-      "   ..A..BBBBB..D...",
-      "   ..           ..",
-      "   S             S",
-      "   S             S",
-      "  ...    ...    ...",
-      "  ...    .K.    ...",
-      "    ............."
-    ];
-    for (const [i, ch] of [...rows[0]].entries()) {
-      if (!/\d/.test(ch)) continue;
-      const side = i < 10 ? i + 1 : i - 1;
-      rows[0] = rows[0].slice(0, side) + "." + rows[0].slice(side + 1);
-    }
-    for (const [i, row] of upper.entries()) rows[-i - 1] = row;
-  }
-  function survey(name, x, z, origin, rows, names) {
-    const cells = [];
-    const veins = [];
-    const mine = { name, x, z, origin, rows, cells, veins };
-    const west = origin === -500;
-    highCountry(rows, west);
-    Object.assign(names, west ? { A: "West trestle", D: "Bell tower", F: "Blind drift", K: "Survey camp" } : { A: "Calcite falls", D: "Opal shelf", K: "Star grotto" });
-    Object.keys(rows).forEach((key) => {
-      const j = Number(key);
-      [...rows[key]].forEach((symbol, i) => {
-        if (symbol === " ") return;
-        const cell = { i, j, x: origin + i * CELL, z: j * CELL, symbol, name: names[symbol] };
-        cells.push(cell);
-        if (symbol === "E") mine.exit = cell;
-        if (/\d/.test(symbol)) {
-          veins.push({ id: "gem-" + symbol, x: cell.x, z: cell.z - CELL / 2 + 0.68, name: cell.name });
-        }
-      });
-    });
-    const chambers = cells.filter((c) => "PCWHL".includes(c.symbol));
-    for (const cell of cells) {
-      const center = chambers.find((c) => Math.max(Math.abs(cell.i - c.i), Math.abs(cell.j - c.j)) <= 1);
-      if (center) cell.chamber = center.symbol;
-      cell.cave = cell.z < RAIL_END;
-      cell.point = cavePoint(mine, cell.x, cell.z);
-      if (cell.j < 0) {
-        cell.high = true;
-        if (cell.symbol === "B") cell.bridge = true;
-        if (cell.symbol === "S") cell.stairs = true;
-        continue;
-      }
-      if (cell.symbol !== "." || center) continue;
-      const open = (dx, dz) => tunnelOpen(mine, cell.i + dx, cell.j + dz);
-      if ((cell.i + cell.j) % 4 === 1 || cell.cave && (cell.i * 3 + cell.j * 7) % 5 === 0) {
-        if (open(0, 1) && open(0, -1) && !open(1, 0) && !open(-1, 0)) cell.narrow = "x";
-        if (open(1, 0) && open(-1, 0) && !open(0, 1) && !open(0, -1)) cell.narrow = "z";
-      }
-    }
-    const zones = west ? [
-      [6, 4, 1.52, 4.6],
-      [6, 5, 1.32, 3.4],
-      // flooded stope
-      [9, 5, 1.47, 4.2],
-      [15, 4, 1.7, 5.4],
-      // lift and crystal vault
-      [3, -5, 1.69, 4.8],
-      [4, -6, 1.45, 3.9],
-      // west approach to the span
-      [16, -6, 1.8, 5.6]
-      // east return past the bell
-    ] : [
-      [1, 5, 1.48, 4.1],
-      [2, 4, 1.6, 5.3],
-      // quartz cathedral
-      [15, 5, 1.46, 4.2],
-      [16, 4, 1.36, 3.5],
-      // blue spring
-      [3, -5, 1.58, 4.5],
-      [15, -5, 1.8, 5.5],
-      // stair approaches
-      [3, -11, 1.55, 4.3],
-      [16, -11, 1.68, 5.1]
-      // high loop
-    ];
-    mine.stalagmites = zones.map(([i, j, radius, height]) => ({
-      ...cavePoint(mine, origin + (i + 0.5) * CELL, (j + 0.5) * CELL),
-      radius,
-      height
-    }));
-    return mine;
-  }
-  var MINES = [
-    survey("Old mine", 64, 62, -500, [
-      "  2       1       3  ",
-      "  .       .       .  ",
-      "  ....... . .......  ",
-      "  .   . . . .   . .  ",
-      "  .  ... ...   ... . ",
-      "  ...P....L.....C... ",
-      "     ... ...   ... . ",
-      "      .   .     .  . ",
-      "  ......... .......  ",
-      "  .   .   . .   .    ",
-      " ...  .   . .  ...   ",
-      " .H.............W.   ",
-      " ...      .    ...   ",
-      "  .       .     .    ",
-      "  ................   ",
-      "          .          ",
-      "          E          "
-    ], { E: "Shaft entrance", 1: "Turquoise", 2: "Amethyst", 3: "Amber", P: "Flooded stope", L: "Ore lift", C: "Crystal vault", H: "Haulage yard", W: "Winch room" }),
-    survey("Juniper mine", -50, 60, -750, [
-      "     5          6   ",
-      "     .          .   ",
-      "  ......... .....   ",
-      "  .  .    . .   .   ",
-      " ... .    . .  ...  ",
-      " .C...    ......P.  ",
-      " ... .    .    ...  ",
-      "  .  .    .     .   ",
-      "  .  .........  .   ",
-      "  .       .  .  .   ",
-      "  .   4   . ... .   ",
-      "  .   .   ...H...   ",
-      " .... ... . ... .   ",
-      " .W....L...  .  .   ",
-      " .... ... .  ....   ",
-      "          .         ",
-      "          E         "
-    ], { E: "Shaft entrance", 4: "Malachite", 5: "Sapphire", 6: "Rose quartz", C: "Quartz cathedral", P: "Blue spring", H: "Abandoned depot", W: "Steam works", L: "Pump house" })
-  ];
-  var VEINS = MINES.flatMap((mine) => mine.veins);
-  function mineAt(x) {
-    return MINES.find((mine) => x >= mine.origin - CELL && x < mine.origin + 22 * CELL);
-  }
-  function entranceAt(x, z) {
-    return MINES.find((mine) => Math.abs(x - mine.x) < 2 && z >= mine.z && z <= mine.z + 4.5);
-  }
-  function nearExit(mine, x, z) {
-    return mine && Math.hypot(x - mine.exit.x, z - mine.exit.z) < 3.3;
-  }
-  function veinAt(x, z) {
-    return VEINS.find((v) => Math.abs(x - v.x) <= 1.2 && z >= v.z && z <= v.z + 2.15);
-  }
-  function tunnelOpen(mine, i, j) {
-    return Boolean(mine.rows[j]?.[i]?.trim());
-  }
-  function mineBlocked(mine, x, z, radius) {
-    for (const p of mine.stalagmites) {
-      if ((x - p.x) ** 2 + (z - p.z) ** 2 < (radius + p.radius) ** 2) return true;
-    }
-    ({ x, z } = surveyPoint(mine, x, z));
-    for (const dx of [-radius, radius]) {
-      for (const dz of [-radius, radius]) {
-        if (!tunnelOpen(mine, Math.round((x + dx - mine.origin) / CELL), Math.round((z + dz) / CELL))) return true;
-      }
-    }
-    const i = Math.round((x - mine.origin) / CELL);
-    const j = Math.round(z / CELL);
-    for (const dx of [-radius, radius]) {
-      const symbol = mine.rows[j]?.[Math.round((x + dx - mine.origin) / CELL)];
-      if (symbol === "B" && Math.abs(z + 6 * CELL) > 1.43 - radius) return true;
-    }
-    if (mine.rows[j]?.[i] === "S" && Math.abs(x - mine.origin - i * CELL) > 1.85 - radius) return true;
-    for (const cell of mine.cells) {
-      const dx = Math.abs(cell.x - x);
-      const dz = Math.abs(cell.z - z);
-      if (cell.symbol === "H" && Math.abs(dx - 3) < 0.9 + radius && Math.abs(z - cell.z - 3) < 1.32 + radius) return true;
-      if ("WL".includes(cell.symbol) && Math.abs(dx - 3) < 1.52 + radius && Math.abs(z - cell.z + 2.8) < 0.4 + radius) return true;
-      if (!cell.narrow || Math.max(dx, dz) > CELL / 2) continue;
-      const across = cell.narrow === "x" ? dx : dz;
-      const along = cell.narrow === "x" ? dz : dx;
-      if (across > 1.8 + 1.55 * (along / (CELL / 2)) ** 2 - radius) return true;
-    }
-    return mine.veins.some((v) => z < v.z + 1.06 && z > v.z - 0.8 && Math.abs(x - v.x) < 1.5);
-  }
-
-  // src/field-guide.js
-  var AMETHYST = "gem-2";
-  function needsStone(guide2, id) {
-    return Boolean(guide2 && !guide2.clues.includes(id) && (id === AMETHYST || !guide2.owned.includes(id) && !guide2.earned?.includes(id)));
-  }
-  var leads = [
-    ["gem-1", "slate", "banded"],
-    [AMETHYST, "ash", "speckled"],
-    ["gem-3", "honey", "blotched"],
-    ["gem-4", "moss", "striped"],
-    ["gem-5", "copper", "diamond"],
-    ["gem-6", "clay", "hex"]
-  ];
-  var GUIDE = leads.map(([id, palette15, pattern]) => {
-    const mine = MINES.find((m) => m.veins.some((v) => v.id === id));
-    const stone = mine.veins.find((v) => v.id === id).name;
-    const name = palette15[0].toUpperCase() + palette15.slice(1) + " " + pattern;
-    return { id, name, stone, mine: mine.name, palette: palette15, pattern };
-  });
-  function leadFor(id) {
-    return GUIDE.find((entry) => entry.id === id);
-  }
-  function knownForms(collection) {
-    return [...new Set(collection.map((snake) => snake.lineage).filter((id) => leadFor(id)))];
-  }
-  function tracking(you2) {
-    if (!you2?.guide) return [];
-    return GUIDE.filter((entry) => !you2.guide.owned.includes(entry.id) && (you2.collected.includes(entry.id) || you2.guide.clues.includes(entry.id) || you2.guide.earned?.includes(entry.id)));
-  }
-
   // src/reputation.js
   function distinction(record) {
     const weights = [["Ambusher", record.bites + record.stops], ["Hunter", record.hunts], ["Tracker", record.bonds]];
@@ -78695,6 +78435,236 @@ void main() {
     };
   }();
 
+  // src/mines.js
+  var CELL = 7;
+  var MINE_HITS = 4;
+  var first = CELL / 2;
+  var RAIL_END = 8.5 * CELL;
+  var ramp = 14;
+  function lateral(mine, z) {
+    if (z <= first || z >= RAIL_END) return 0;
+    const k = Math.min(1, (z - first) / ramp, (RAIL_END - z) / ramp);
+    return k * k * (3 - 2 * k) * (4.6 * Math.sin(z / 6.7 + mine.origin) + 1.25 * Math.cos(z / 2.9));
+  }
+  function longitudinal(x) {
+    return 4.3 * Math.sin(x / 8.6) + 1.6 * Math.cos(x / 3.9);
+  }
+  function cavePoint(mine, x, z) {
+    if (z <= first || z >= RAIL_END) return { x, z };
+    x += lateral(mine, z);
+    z += longitudinal(x) * Math.min(1, (z - first) / ramp, (RAIL_END - z) / ramp);
+    return { x, z };
+  }
+  function surveyPoint(mine, x, z) {
+    if (z <= first || z >= RAIL_END) return { x, z };
+    const shift = longitudinal(x);
+    if (z < first + ramp + shift) z = first + (z - first) / (1 + shift / ramp);
+    else if (z > RAIL_END - ramp + shift) z = RAIL_END - (RAIL_END - z) / (1 - shift / ramp);
+    else z -= shift;
+    return { x: x - lateral(mine, z), z };
+  }
+  var SPAN = 5 * CELL;
+  function deckHeight(offset) {
+    return 5.6 - 1.35 * (1 - (2 * offset / SPAN) ** 2);
+  }
+  function mineFloor(mine, x, z) {
+    if (z >= -1.5 * CELL) return 0;
+    if (Math.abs(z + 6 * CELL) <= CELL / 2 && Math.abs(x - mine.exit.x) < SPAN / 2)
+      return deckHeight(x - mine.exit.x);
+    const rise2 = (start2) => Math.min(5.6, Math.max(0, (-z - start2 * CELL) * 0.4));
+    return rise2(1.5) + rise2(7.5);
+  }
+  function highCountry(rows, west) {
+    const upper = west ? [
+      "   .     .       .",
+      "   S     S       S",
+      "   S     S       S",
+      "  ........F.    ...",
+      "  .....       .....",
+      "  ...A..BBBBB..D...",
+      "    ..         ..",
+      "     S         S",
+      "     S         S",
+      "    .... ... ....",
+      "       ...K..."
+    ] : [
+      "      .        .",
+      "      S        S",
+      "      S        S",
+      "   .......     ...",
+      "   ..  .      ...",
+      "   ..A..BBBBB..D...",
+      "   ..           ..",
+      "   S             S",
+      "   S             S",
+      "  ...    ...    ...",
+      "  ...    .K.    ...",
+      "    ............."
+    ];
+    for (const [i, ch] of [...rows[0]].entries()) {
+      if (!/\d/.test(ch)) continue;
+      const side = i < 10 ? i + 1 : i - 1;
+      rows[0] = rows[0].slice(0, side) + "." + rows[0].slice(side + 1);
+    }
+    for (const [i, row] of upper.entries()) rows[-i - 1] = row;
+  }
+  function survey(name, x, z, origin, rows, names) {
+    const cells = [];
+    const veins = [];
+    const mine = { name, x, z, origin, rows, cells, veins };
+    const west = origin === -500;
+    highCountry(rows, west);
+    Object.assign(names, west ? { A: "West trestle", D: "Bell tower", F: "Blind drift", K: "Survey camp" } : { A: "Calcite falls", D: "Opal shelf", K: "Star grotto" });
+    Object.keys(rows).forEach((key) => {
+      const j = Number(key);
+      [...rows[key]].forEach((symbol, i) => {
+        if (symbol === " ") return;
+        const cell = { i, j, x: origin + i * CELL, z: j * CELL, symbol, name: names[symbol] };
+        cells.push(cell);
+        if (symbol === "E") mine.exit = cell;
+        if (/\d/.test(symbol)) {
+          veins.push({ id: "gem-" + symbol, x: cell.x, z: cell.z - CELL / 2 + 0.68, name: cell.name });
+        }
+      });
+    });
+    const chambers = cells.filter((c) => "PCWHL".includes(c.symbol));
+    for (const cell of cells) {
+      const center = chambers.find((c) => Math.max(Math.abs(cell.i - c.i), Math.abs(cell.j - c.j)) <= 1);
+      if (center) cell.chamber = center.symbol;
+      cell.cave = cell.z < RAIL_END;
+      cell.point = cavePoint(mine, cell.x, cell.z);
+      if (cell.j < 0) {
+        cell.high = true;
+        if (cell.symbol === "B") cell.bridge = true;
+        if (cell.symbol === "S") cell.stairs = true;
+        continue;
+      }
+      if (cell.symbol !== "." || center) continue;
+      const open = (dx, dz) => tunnelOpen(mine, cell.i + dx, cell.j + dz);
+      if ((cell.i + cell.j) % 4 === 1 || cell.cave && (cell.i * 3 + cell.j * 7) % 5 === 0) {
+        if (open(0, 1) && open(0, -1) && !open(1, 0) && !open(-1, 0)) cell.narrow = "x";
+        if (open(1, 0) && open(-1, 0) && !open(0, 1) && !open(0, -1)) cell.narrow = "z";
+      }
+    }
+    const zones = west ? [
+      [6, 4, 1.52, 4.6],
+      [6, 5, 1.32, 3.4],
+      // flooded stope
+      [9, 5, 1.47, 4.2],
+      [15, 4, 1.7, 5.4],
+      // lift and crystal vault
+      [3, -5, 1.69, 4.8],
+      [4, -6, 1.45, 3.9],
+      // west approach to the span
+      [16, -6, 1.8, 5.6]
+      // east return past the bell
+    ] : [
+      [1, 5, 1.48, 4.1],
+      [2, 4, 1.6, 5.3],
+      // quartz cathedral
+      [15, 5, 1.46, 4.2],
+      [16, 4, 1.36, 3.5],
+      // blue spring
+      [3, -5, 1.58, 4.5],
+      [15, -5, 1.8, 5.5],
+      // stair approaches
+      [3, -11, 1.55, 4.3],
+      [16, -11, 1.68, 5.1]
+      // high loop
+    ];
+    mine.stalagmites = zones.map(([i, j, radius, height]) => ({
+      ...cavePoint(mine, origin + (i + 0.5) * CELL, (j + 0.5) * CELL),
+      radius,
+      height
+    }));
+    return mine;
+  }
+  var MINES = [
+    survey("Old mine", 64, 62, -500, [
+      "  2       1       3  ",
+      "  .       .       .  ",
+      "  ....... . .......  ",
+      "  .   . . . .   . .  ",
+      "  .  ... ...   ... . ",
+      "  ...P....L.....C... ",
+      "     ... ...   ... . ",
+      "      .   .     .  . ",
+      "  ......... .......  ",
+      "  .   .   . .   .    ",
+      " ...  .   . .  ...   ",
+      " .H.............W.   ",
+      " ...      .    ...   ",
+      "  .       .     .    ",
+      "  ................   ",
+      "          .          ",
+      "          E          "
+    ], { E: "Shaft entrance", 1: "Turquoise", 2: "Amethyst", 3: "Amber", P: "Flooded stope", L: "Ore lift", C: "Crystal vault", H: "Haulage yard", W: "Winch room" }),
+    survey("Juniper mine", -50, 60, -750, [
+      "     5          6   ",
+      "     .          .   ",
+      "  ......... .....   ",
+      "  .  .    . .   .   ",
+      " ... .    . .  ...  ",
+      " .C...    ......P.  ",
+      " ... .    .    ...  ",
+      "  .  .    .     .   ",
+      "  .  .........  .   ",
+      "  .       .  .  .   ",
+      "  .   4   . ... .   ",
+      "  .   .   ...H...   ",
+      " .... ... . ... .   ",
+      " .W....L...  .  .   ",
+      " .... ... .  ....   ",
+      "          .         ",
+      "          E         "
+    ], { E: "Shaft entrance", 4: "Malachite", 5: "Sapphire", 6: "Rose quartz", C: "Quartz cathedral", P: "Blue spring", H: "Abandoned depot", W: "Steam works", L: "Pump house" })
+  ];
+  var VEINS = MINES.flatMap((mine) => mine.veins);
+  function mineAt(x) {
+    return MINES.find((mine) => x >= mine.origin - CELL && x < mine.origin + 22 * CELL);
+  }
+  function entranceAt(x, z) {
+    return MINES.find((mine) => Math.abs(x - mine.x) < 2 && z >= mine.z && z <= mine.z + 4.5);
+  }
+  function nearExit(mine, x, z) {
+    return mine && Math.hypot(x - mine.exit.x, z - mine.exit.z) < 3.3;
+  }
+  function veinAt(x, z) {
+    return VEINS.find((v) => Math.abs(x - v.x) <= 1.2 && z >= v.z && z <= v.z + 2.15);
+  }
+  function tunnelOpen(mine, i, j) {
+    return Boolean(mine.rows[j]?.[i]?.trim());
+  }
+  function mineBlocked(mine, x, z, radius) {
+    for (const p of mine.stalagmites) {
+      if ((x - p.x) ** 2 + (z - p.z) ** 2 < (radius + p.radius) ** 2) return true;
+    }
+    ({ x, z } = surveyPoint(mine, x, z));
+    for (const dx of [-radius, radius]) {
+      for (const dz of [-radius, radius]) {
+        if (!tunnelOpen(mine, Math.round((x + dx - mine.origin) / CELL), Math.round((z + dz) / CELL))) return true;
+      }
+    }
+    const i = Math.round((x - mine.origin) / CELL);
+    const j = Math.round(z / CELL);
+    for (const dx of [-radius, radius]) {
+      const symbol = mine.rows[j]?.[Math.round((x + dx - mine.origin) / CELL)];
+      if (symbol === "B" && Math.abs(z + 6 * CELL) > 1.43 - radius) return true;
+    }
+    if (mine.rows[j]?.[i] === "S" && Math.abs(x - mine.origin - i * CELL) > 1.85 - radius) return true;
+    for (const cell of mine.cells) {
+      const dx = Math.abs(cell.x - x);
+      const dz = Math.abs(cell.z - z);
+      if (cell.symbol === "H" && Math.abs(dx - 3) < 0.9 + radius && Math.abs(z - cell.z - 3) < 1.32 + radius) return true;
+      if ("WL".includes(cell.symbol) && Math.abs(dx - 3) < 1.52 + radius && Math.abs(z - cell.z + 2.8) < 0.4 + radius) return true;
+      if (!cell.narrow || Math.max(dx, dz) > CELL / 2) continue;
+      const across = cell.narrow === "x" ? dx : dz;
+      const along = cell.narrow === "x" ? dz : dx;
+      if (across > 1.8 + 1.55 * (along / (CELL / 2)) ** 2 - radius) return true;
+    }
+    return mine.veins.some((v) => z < v.z + 1.06 && z > v.z - 0.8 && Math.abs(x - v.x) < 1.5);
+  }
+
   // src/layout.js
   var MIN_X = -120;
   var MAX_X = 200;
@@ -78891,6 +78861,13 @@ void main() {
       if (nearLog(x, z, log2.x, log2.z, radius)) return true;
     }
     return false;
+  }
+  function clearPath(a, b) {
+    const steps = Math.ceil(Math.hypot(a.x - b.x, a.z - b.z) / 0.4);
+    for (let i = 1; i < steps; i++) {
+      if (blocked(a.x + (b.x - a.x) * i / steps, a.z + (b.z - a.z) * i / steps, "snake")) return false;
+    }
+    return true;
   }
   function inRiver(x, z) {
     return x > 35 && x < 45;
@@ -80291,91 +80268,6 @@ void main() {
   // src/client/bushcraft.js
   init_three_module();
 
-  // node_modules/@noble/hashes/esm/_assert.js
-  function anumber(n) {
-    if (!Number.isSafeInteger(n) || n < 0)
-      throw new Error("positive integer expected, got " + n);
-  }
-  function isBytes(a) {
-    return a instanceof Uint8Array || ArrayBuffer.isView(a) && a.constructor.name === "Uint8Array";
-  }
-  function abytes(b, ...lengths) {
-    if (!isBytes(b))
-      throw new Error("Uint8Array expected");
-    if (lengths.length > 0 && !lengths.includes(b.length))
-      throw new Error("Uint8Array expected of length " + lengths + ", got length=" + b.length);
-  }
-  function aexists(instance, checkFinished = true) {
-    if (instance.destroyed)
-      throw new Error("Hash instance has been destroyed");
-    if (checkFinished && instance.finished)
-      throw new Error("Hash#digest() has already been called");
-  }
-  function aoutput(out, instance) {
-    abytes(out);
-    const min = instance.outputLen;
-    if (out.length < min) {
-      throw new Error("digestInto() expects output buffer of length at least " + min);
-    }
-  }
-
-  // node_modules/@noble/hashes/esm/utils.js
-  function u32(arr) {
-    return new Uint32Array(arr.buffer, arr.byteOffset, Math.floor(arr.byteLength / 4));
-  }
-  var isLE = /* @__PURE__ */ (() => new Uint8Array(new Uint32Array([287454020]).buffer)[0] === 68)();
-  function byteSwap(word) {
-    return word << 24 & 4278190080 | word << 8 & 16711680 | word >>> 8 & 65280 | word >>> 24 & 255;
-  }
-  function byteSwap32(arr) {
-    for (let i = 0; i < arr.length; i++) {
-      arr[i] = byteSwap(arr[i]);
-    }
-  }
-  function utf8ToBytes(str) {
-    if (typeof str !== "string")
-      throw new Error("utf8ToBytes expected string, got " + typeof str);
-    return new Uint8Array(new TextEncoder().encode(str));
-  }
-  function toBytes(data) {
-    if (typeof data === "string")
-      data = utf8ToBytes(data);
-    abytes(data);
-    return data;
-  }
-  var Hash = class {
-    // Safe version that clones internal state
-    clone() {
-      return this._cloneInto();
-    }
-  };
-  function wrapConstructor(hashCons) {
-    const hashC = (msg) => hashCons().update(toBytes(msg)).digest();
-    const tmp3 = hashCons();
-    hashC.outputLen = tmp3.outputLen;
-    hashC.blockLen = tmp3.blockLen;
-    hashC.create = () => hashCons();
-    return hashC;
-  }
-  function wrapXOFConstructorWithOpts(hashCons) {
-    const hashC = (msg, opts) => hashCons(opts).update(toBytes(msg)).digest();
-    const tmp3 = hashCons({});
-    hashC.outputLen = tmp3.outputLen;
-    hashC.blockLen = tmp3.blockLen;
-    hashC.create = (opts) => hashCons(opts);
-    return hashC;
-  }
-
-  // src/tracking.js
-  var exclusions = [...CABINS, ...CAVES, ...MINES];
-  function clearPath(a, b) {
-    const steps = Math.ceil(Math.hypot(a.x - b.x, a.z - b.z) / 0.4);
-    for (let i = 1; i < steps; i++) {
-      if (blocked(a.x + (b.x - a.x) * i / steps, a.z + (b.z - a.z) * i / steps, "snake")) return false;
-    }
-    return true;
-  }
-
   // src/fishing.js
   var ACTION_MS = { tools: 620, chop: 950, cut: 900, twist: 2200, craft: 1450 };
   var IMPACT = 0.6;
@@ -80386,9 +80278,8 @@ void main() {
   }));
   var distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
   var ponds = [[20, 58, 5.6], [50, 18, 3.7], [28, 30, 3.2]];
-  var schools = [...ponds, ...Array.from({ length: 8 }, (_, i) => [40, 5 + i * 10, 5])];
   var species = (id) => id % 2 ? "salmon" : "trout";
-  var FISH_COUNT = schools.length * 6;
+  var FISH_COUNT = (ponds.length + 8) * 6;
   var REEL_MS = 1050;
   var CAST_MS = 650;
   var nearFishing = (p) => Math.abs(p.x - 40) < 19 || ponds.some(([x, z, r]) => Math.hypot(p.x - x, p.z - z) < r + 14);
@@ -100806,8 +100697,36 @@ ${shader.vertexShader}`.replace(
 
   // src/standings.js
   var LEAD_COST = 300;
-  var SLOT = 5e3;
-  var WINDOW = 30 * 60 * 1e3 / SLOT;
+
+  // src/field-guide.js
+  var AMETHYST = "gem-2";
+  function needsStone(guide2, id) {
+    return Boolean(guide2 && !guide2.clues.includes(id) && (id === AMETHYST || !guide2.owned.includes(id) && !guide2.earned?.includes(id)));
+  }
+  var leads = [
+    ["gem-1", "slate", "banded"],
+    [AMETHYST, "ash", "speckled"],
+    ["gem-3", "honey", "blotched"],
+    ["gem-4", "moss", "striped"],
+    ["gem-5", "copper", "diamond"],
+    ["gem-6", "clay", "hex"]
+  ];
+  var GUIDE = leads.map(([id, palette15, pattern]) => {
+    const mine = MINES.find((m) => m.veins.some((v) => v.id === id));
+    const stone = mine.veins.find((v) => v.id === id).name;
+    const name = palette15[0].toUpperCase() + palette15.slice(1) + " " + pattern;
+    return { id, name, stone, mine: mine.name, palette: palette15, pattern };
+  });
+  function leadFor(id) {
+    return GUIDE.find((entry) => entry.id === id);
+  }
+  function knownForms(collection) {
+    return [...new Set(collection.map((snake) => snake.lineage).filter((id) => leadFor(id)))];
+  }
+  function tracking(you2) {
+    if (!you2?.guide) return [];
+    return GUIDE.filter((entry) => !you2.guide.owned.includes(entry.id) && (you2.collected.includes(entry.id) || you2.guide.clues.includes(entry.id) || you2.guide.earned?.includes(entry.id)));
+  }
 
   // src/client/forest-audio.js
   function rattleSamples(rate, rand = Math.random, voice = "dry") {
@@ -101384,6 +101303,34 @@ ${shader.vertexShader}`.replace(
     };
   }
 
+  // node_modules/@noble/hashes/esm/_assert.js
+  function anumber(n) {
+    if (!Number.isSafeInteger(n) || n < 0)
+      throw new Error("positive integer expected, got " + n);
+  }
+  function isBytes(a) {
+    return a instanceof Uint8Array || ArrayBuffer.isView(a) && a.constructor.name === "Uint8Array";
+  }
+  function abytes(b, ...lengths) {
+    if (!isBytes(b))
+      throw new Error("Uint8Array expected");
+    if (lengths.length > 0 && !lengths.includes(b.length))
+      throw new Error("Uint8Array expected of length " + lengths + ", got length=" + b.length);
+  }
+  function aexists(instance, checkFinished = true) {
+    if (instance.destroyed)
+      throw new Error("Hash instance has been destroyed");
+    if (checkFinished && instance.finished)
+      throw new Error("Hash#digest() has already been called");
+  }
+  function aoutput(out, instance) {
+    abytes(out);
+    const min = instance.outputLen;
+    if (out.length < min) {
+      throw new Error("digestInto() expects output buffer of length at least " + min);
+    }
+  }
+
   // node_modules/@noble/hashes/esm/_u64.js
   var U32_MASK64 = /* @__PURE__ */ BigInt(2 ** 32 - 1);
   var _32n = /* @__PURE__ */ BigInt(32);
@@ -101405,6 +101352,53 @@ ${shader.vertexShader}`.replace(
   var rotlSL = (h, l, s) => l << s | h >>> 32 - s;
   var rotlBH = (h, l, s) => l << s - 32 | h >>> 64 - s;
   var rotlBL = (h, l, s) => h << s - 32 | l >>> 64 - s;
+
+  // node_modules/@noble/hashes/esm/utils.js
+  function u32(arr) {
+    return new Uint32Array(arr.buffer, arr.byteOffset, Math.floor(arr.byteLength / 4));
+  }
+  var isLE = /* @__PURE__ */ (() => new Uint8Array(new Uint32Array([287454020]).buffer)[0] === 68)();
+  function byteSwap(word) {
+    return word << 24 & 4278190080 | word << 8 & 16711680 | word >>> 8 & 65280 | word >>> 24 & 255;
+  }
+  function byteSwap32(arr) {
+    for (let i = 0; i < arr.length; i++) {
+      arr[i] = byteSwap(arr[i]);
+    }
+  }
+  function utf8ToBytes(str) {
+    if (typeof str !== "string")
+      throw new Error("utf8ToBytes expected string, got " + typeof str);
+    return new Uint8Array(new TextEncoder().encode(str));
+  }
+  function toBytes(data) {
+    if (typeof data === "string")
+      data = utf8ToBytes(data);
+    abytes(data);
+    return data;
+  }
+  var Hash = class {
+    // Safe version that clones internal state
+    clone() {
+      return this._cloneInto();
+    }
+  };
+  function wrapConstructor(hashCons) {
+    const hashC = (msg) => hashCons().update(toBytes(msg)).digest();
+    const tmp3 = hashCons();
+    hashC.outputLen = tmp3.outputLen;
+    hashC.blockLen = tmp3.blockLen;
+    hashC.create = () => hashCons();
+    return hashC;
+  }
+  function wrapXOFConstructorWithOpts(hashCons) {
+    const hashC = (msg, opts) => hashCons(opts).update(toBytes(msg)).digest();
+    const tmp3 = hashCons({});
+    hashC.outputLen = tmp3.outputLen;
+    hashC.blockLen = tmp3.blockLen;
+    hashC.create = (opts) => hashCons(opts);
+    return hashC;
+  }
 
   // node_modules/@noble/hashes/esm/sha3.js
   var SHA3_PI = [];

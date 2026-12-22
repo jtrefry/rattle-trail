@@ -179,3 +179,30 @@ fn search_help(h: Stats, s: Stats, offer: Share) -> Share {
     let steps = sign(gap) * round(gap.abs()).min(5.0);
     Share { hiker: steps.max(0.0), snake: (-steps).max(0.0) }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_quieter_role_is_offered_a_bonus() {
+        let even = Share { hiker: 0.0, snake: 0.0 };
+        let at = |slot: i32| f64::from(slot) * SLOT;
+        let mut activity = Activity::default();
+        for slot in 0..11 {
+            // Many tabs count as one player.
+            for _ in 0..20 {
+                activity.record("a", Role::Hiker, at(slot));
+            }
+        }
+        assert_eq!(activity.offer(at(11)), even);
+        activity.record("a", Role::Hiker, at(11));
+        assert_eq!(activity.offer(at(11)), Share { hiker: 0.0, snake: 25.0 });
+        for slot in 12..60 {
+            activity.record("a", Role::Snake, at(slot));
+        }
+        assert_eq!(activity.offer(at(60)), Share { hiker: 25.0, snake: 0.0 });
+        // Half an hour later nobody has played.
+        assert_eq!(activity.offer(at(420)), even);
+    }
+}

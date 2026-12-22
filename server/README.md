@@ -23,6 +23,7 @@ node tests/map.mjs bazel-bin/trail_replay
 ```
 
 - `tests/golden.mjs` replays recorded sessions and compares everything each player is sent. After changing a rule on purpose, run it with `update` and commit the new recordings.
+- `tests/connected.mjs API SERVER` runs the server with the real API and stand-ins for the chain and Arweave.
 - `tests/map.mjs` checks that the browser's map (`src/layout.js`, `src/mines.js`) and the server's agree at 230,000 points.
 - `tests/load.mjs` crowds a practice trail and reports how long players wait to see their own steps.
 

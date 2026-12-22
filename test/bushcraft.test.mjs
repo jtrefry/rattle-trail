@@ -131,8 +131,7 @@ for(const sex of ["male","female"]) test(sex+" tool arm tracks the stride while 
 
 test("each stalagmite has a clear running loop and breaks a straight chase and strike",async()=>{
   const {MINES}=await import("../src/mines.js");
-  const {resolveMove,blocked}=await import("../src/layout.js");
-  const {clearPath}=await import("../src/tracking.js");
+  const {resolveMove,blocked,clearPath}=await import("../src/layout.js");
   for(const m of MINES) {
     assert.ok(m.stalagmites.length>0);
     for(const p of m.stalagmites) {

@@ -13,10 +13,6 @@ export const STARTS = [
 export const FINISHES = [10, 40, 70].map(z => ({ x: 194, z }));
 
 
-export function isFinish(x, z) {
-  return FINISHES.some(gate => x >= gate.x - 1 && Math.abs(z - gate.z) <= 3);
-}
-
 export const SIGNS = [[-76,37.6,"East"],[-16,38,"River"],[29,38,"East"],[53,42,"Mine →"],[57,64,"Old mine"],[95,39,"East"],[167,38,"Finish"]];
 
 function path(...points) {
@@ -124,10 +120,6 @@ export function gateRefuge(x,z) {
 // Exit immunity and spawn protection are timers, not physical refuges.
 export function sweepZone(p) {
   return Boolean(cabinZone(p)) || gateRefuge(p.x,p.z);
-}
-
-export function protectedHiker(p,now) {
-  return sweepZone(p) || p.safeUntil>now || p.spawnUntil>now;
 }
 
 const HIKER_RADIUS = 0.38;
@@ -261,6 +253,14 @@ export function blocked(x, z, role, opts = {}) {
     if (nearLog(x, z, log.x, log.z, radius)) return true;
   }
   return false;
+}
+
+export function clearPath(a,b) {
+  const steps = Math.ceil(Math.hypot(a.x-b.x,a.z-b.z)/.4);
+  for (let i=1;i<steps;i++) {
+    if (blocked(a.x+(b.x-a.x)*i/steps,a.z+(b.z-a.z)*i/steps,"snake")) return false;
+  }
+  return true;
 }
 
 export function nearClimb(x, z) {

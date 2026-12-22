@@ -32,44 +32,12 @@ export const LOOK_COLORS = {
   wine: 0x6a2c3a,
 };
 
-export function defaultLook(wallet) {
-  let seed = 2026;
-  for (const char of String(wallet || "").toLowerCase()) {
-    seed = (Math.imul(seed, 16777619) + char.charCodeAt(0)) >>> 0;
-  }
-  const pick = (items) => {
-    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
-    return items[seed % items.length];
-  };
-  return {
-    body: LOOK_BODIES[0],
-    height: 100,
-    skin: pick(LOOK_SKINS),
-    hair: pick(LOOK_HAIRS),
-    shirt: pick(LOOK_CLOTH),
-    pants: pick(LOOK_CLOTH),
-    boots: pick(LOOK_CLOTH),
-    pack: pick(LOOK_CLOTH),
-  };
-}
-
 export function lookKey(look) {
   if (!look) return "";
   return [look.body, look.height, look.skin, look.hair, look.shirt, look.pants, look.boots, look.pack].join("|");
 }
 
-// True when every field is one of the allowed choices.
-export function validLook(look) {
-  if (!look || typeof look !== "object") return false;
-  const height = Number(look.height);
-  return LOOK_BODIES.includes(look.body)
-    && Number.isInteger(height) && height >= 92 && height <= 108
-    && LOOK_SKINS.includes(look.skin)
-    && LOOK_HAIRS.includes(look.hair)
-    && ["shirt", "pants", "boots", "pack"].every((key) => LOOK_CLOTH.includes(look[key]));
-}
-
-export function publicLook(look) {
+function publicLook(look) {
   if (!look) return null;
   return {
     body: look.body,

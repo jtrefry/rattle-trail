@@ -290,3 +290,43 @@ pub fn scent(at: Pt, help: f64, snakes: &[Newborn], level: f64, now: f64) -> Opt
     }
     signal
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// `test/map.test.mjs` checks this same draw the way a player would.
+    #[test]
+    fn a_seed_names_one_nest_and_its_commitment() {
+        let proof = ("a24e596d5bdb7314433539046c11c3e5f2adccf5f8f9e819b3f751cf1abe086b", 144.91436767578125, 14.824905395507812);
+        let bytes = [
+            0xa2, 0x4e, 0x59, 0x6d, 0x5b, 0xdb, 0x73, 0x14, 0x43, 0x35, 0x39,
+            0x04, 0x6c, 0x11, 0xc3, 0xe5, 0xf2, 0xad, 0xcc, 0xf5, 0xf8, 0xf9,
+            0xe8, 0x19, 0xb3, 0xf7, 0x51, 0xcf, 0x1a, 0xbe, 0x08, 0x6b,
+        ];
+        assert_eq!(hex(&bytes), proof.0);
+        let (at, _) = site(&bytes).unwrap();
+        assert_eq!((at.x, at.z), (proof.1, proof.2));
+        assert_eq!(
+            commitment("newborn-7", proof.0),
+            "88a8780a4466e5f3a8fae0d8f183d5511de681cfcd72874f402a5ccd5292967d"
+        );
+    }
+
+    #[test]
+    fn nests_and_wandering_keep_clear_of_shelter() {
+        for cabin in &CABINS {
+            assert!(!safe_nest(*cabin));
+            assert!(!safe_nest(pt(cabin.x, cabin.z + 9.0)));
+        }
+        let mut rng = Rng::replay(11);
+        for _ in 0..40 {
+            let mut snake = Newborn::new("1".to_string(), 0.0, json::Value::Null);
+            assert!(place_snake(&mut snake, &[], 0.0, &mut rng));
+            for step in 0..25 {
+                wander(&mut snake, 1e8 + 30_000.0 * f64::from(step), 2.0, &mut rng);
+                assert!(safe_nest(snake.at()));
+            }
+        }
+    }
+}

@@ -1,0 +1,73 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+import test from "node:test";
+import assert from "node:assert/strict";
+import { FINISHES, SIGNS, blocked } from "../src/layout.js";
+import { CELL, MINES, cavePoint, mineBlocked, surveyPoint } from "../src/mines.js";
+import { recordSurvey, drawMap } from "../src/client/navigation.js";
+import { verifySpawn } from "../src/spawn-proof.js";
+
+test("every mine chamber and seam is reachable through the real collision boundaries", () => {
+  for (const mine of MINES) {
+    const seen = new Set([mine.exit]);
+    for (const cell of seen) {
+      for (const next of mine.cells) {
+        if (seen.has(next) || Math.abs(next.i-cell.i)+Math.abs(next.j-cell.j)!==1) continue;
+        for (let t=0; t<=CELL; t+=0.125) {
+          const x = cell.x+t*(next.i-cell.i);
+          const z = cell.z+t*(next.j-cell.j);
+          const here = cavePoint(mine,x,z);
+          const plan = surveyPoint(mine,here.x,here.z);
+          assert.ok(Math.hypot(plan.x-x,plan.z-z)<1e-8);
+          assert.equal(mineBlocked(mine,here.x,here.z,0.38),false);
+        }
+        seen.add(next);
+      }
+    }
+    assert.equal(seen.size,mine.cells.length);
+    assert.equal(mine.veins.length,3);
+    assert.ok(mine.cells.some(cell=>cell.narrow));
+  }
+});
+
+test("wooden signs stop both roles, while only hikers can enter the finish", () => {
+  assert.ok(SIGNS.length);
+  for (const role of ["snake","hiker"]) {
+    for (const [x,z] of SIGNS) assert.ok(blocked(x,z,role));
+    for (const {x,z} of FINISHES) {
+      assert.ok(blocked(x,z+2.35,role));
+      assert.equal(blocked(x,z,role),role==="snake");
+    }
+  }
+});
+
+test("a mine survey reveals only entered cells, keeps the other mine separate, and hides vein labels",()=>{
+  const visited=new Set();
+  const names=[];
+  const ctx=new Proxy({fillText:name=>names.push(name)},{get:(obj,key)=>obj[key] || (()=>{})});
+  const canvas={getContext:()=>ctx};
+  for(const mine of MINES) {
+    const you={...mine.exit,collected:[]};
+    recordSurvey(visited,you);
+    names.length=0;
+    drawMap(canvas,you,0,visited);
+    assert.deepEqual(names,["Shaft entrance"]);
+    const seam=mine.cells.find(c=>c.name===mine.veins[0].name);
+    recordSurvey(visited,seam.point);
+    names.length=0;
+    drawMap(canvas,you,0,visited);
+    assert.deepEqual(names.sort(),[seam.name,"Shaft entrance"].sort());
+  }
+  assert.equal(visited.size,4);
+});
+
+// The server's own test checks this same draw.
+test("a player can check a birth draw, and a changed one fails",()=>{
+  const proof={"version":2,"id":"newborn-7",
+    "seed":"a24e596d5bdb7314433539046c11c3e5f2adccf5f8f9e819b3f751cf1abe086b",
+    "x":144.91436767578125,"z":14.824905395507812,"commitment":"88a8780a4466e5f3a8fae0d8f183d5511de681cfcd72874f402a5ccd5292967d"};
+  assert.ok(verifySpawn(proof,proof.commitment));
+  assert.ok(!verifySpawn({...proof,x:proof.x+1},proof.commitment));
+  assert.ok(!verifySpawn({...proof,id:"newborn-8"},proof.commitment));
+  assert.ok(!verifySpawn(proof,"0".repeat(64)));
+});

@@ -6,27 +6,32 @@ The game server runs on one Linode behind Cloudflare.
 flowchart LR
     player[Player] --> cf[Cloudflare proxy]
     cf -->|HTTPS, Origin CA cert| caddy[Caddy on 443]
-    caddy -->|HTTP and WebSockets| app[Rattle server on 127.0.0.1:8080]
+    caddy -->|HTTP and WebSockets| app[Trail server on 127.0.0.1:8080]
+    app --> api[Game API on 127.0.0.1:8082]
     style player fill:none
     style cf fill:none
     style caddy fill:none
     style app fill:none
+    style api fill:none
 ```
 
 - **Server:** `rattle-trail-test`, Linode `g6-standard-2` in Dallas, Ubuntu 24.04.
 - **Firewall:** `rattle-trail-test-fw`. Ports 80 and 443 accept only Cloudflare's ranges. SSH accepts only the admin address, with keys only.
 - **TLS:** Cloudflare SSL mode Full (strict). Caddy serves a Cloudflare Origin CA certificate. Its private key was made on the server and never left it.
-- **Services:** each Rattle server is a hardened systemd unit from [`rattle-service.service`](rattle-service.service), running as a throwaway user under `/opt/rattle`.
+- **Services:** [`trail-server.service`](trail-server.service) and [`trail-api.service`](trail-api.service) are hardened systemd units that run as throwaway users. Binaries and the page's files are in `/opt/rattle`, records in `/var/lib/rattle-trail` and `/var/lib/rattle-trail-api`. [`rattle-service.service`](rattle-service.service) is the template for another one.
+- **Secrets:** `/etc/rattle/trail-server.env` and `/etc/rattle/trail-api.env`, readable by root only. The keys were made on the server.
 
 ## Deploy
 
-Build on the build VM from merged `main`, copy the binary here, then:
+Build on the build VM from merged `main`, copy the binaries here, then, from the repo root of that same commit:
 
 ```
-deploy/deploy.sh path/to/binary service-name
+DEPLOY_PORT=8082 deploy/deploy.sh path/to/trail_api trail-api /ready
+PUBLIC=public deploy/deploy.sh path/to/trail_server trail-server
+node deploy/smoke.mjs https://testnet.rattletrail.com
 ```
 
-The script checks the checksum on the server, keeps the old binary, restarts the service, and waits for `/health`. If the new binary is not healthy within 10 seconds, it puts the old one back.
+The script checks the checksum on the server, keeps the old binary, restarts the service, and waits for `/health`. If the new binary is not healthy within 10 seconds, it puts the old one back. A trail server deploy replaces the page's files in the same step.
 
 ```
 deploy/rollback.sh service-name
@@ -56,18 +61,10 @@ Rattle has no TLS yet, so Caddy also carries the server's outbound HTTPS. Each o
 
 The server calls them with the rattle-http `Client`, such as `http://127.0.0.1:9101/`. When Rattle supports TLS, the server calls the upstreams directly and these blocks go away.
 
+## Backups
+
+`trail-backup.timer` saves all records every night to `/var/backups/rattle` and keeps two weeks. This protects against a bad change, not against losing the server. To restore, stop both services, unpack an archive in `/var/lib/private`, and start them again.
+
 ## Uptime
 
-[`uptime.yml`](../.github/workflows/uptime.yml) checks `/health` and a WebSocket handshake every 15 minutes. A failed run emails the repository owner. Add hosts to its matrix as they go live.
-
-## Moving testnet to the Linode
-
-`testnet.rattletrail.com` is a Workers custom domain today. Moving it takes a few minutes and can be undone the same way.
-
-1. **Ready the server.** Deploy the Rattle game server, then add a `testnet.rattletrail.com` block to the Caddyfile with its own Origin CA certificate (a CSR made on the server, signed in the Cloudflare dashboard). Check it with `curl --resolve testnet.rattletrail.com:443:127.0.0.1 -k https://testnet.rattletrail.com/health` on the server.
-2. **Stop the Worker deploys.** Disable or delete `.github/workflows/deploy.yml`, so a push to `main` does not put the Worker back.
-3. **Remove the Worker's custom domain.** Cloudflare dashboard, Workers & Pages, `rattle-trail`, Settings, Domains & Routes: remove `testnet.rattletrail.com`. Cloudflare deletes the DNS record it made.
-4. **Point testnet at the Linode.** DNS, Add record: `A`, `testnet`, `104.200.16.239`, Proxied.
-5. **Check.** `https://testnet.rattletrail.com/health` answers `ok`, the page loads, and a hike opens its WebSocket. Add the host to the uptime matrix.
-
-**Rollback:** delete the `testnet` A record, then add `testnet.rattletrail.com` back as the Worker's custom domain. The Worker keeps running until it is deleted, so this restores the old trail as it was.
+[`uptime.yml`](../.github/workflows/uptime.yml) checks `/health`, the page, and the sign-in check on the live trail every 15 minutes. A failed run emails the repository owner. Add hosts to its matrix as they go live.

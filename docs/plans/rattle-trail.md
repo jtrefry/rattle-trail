@@ -2,13 +2,13 @@
 
 ## Why this game
 
-The last ranch sketch hid the fun in care clicks. This game uses real rattlesnake behavior: ambush, hiding, a short strike, a warning rattle, and newborns appearing in birth cover. The Rattle API still stores the lasting records. The live trail runs on Cloudflare.
+The last ranch sketch hid the fun in care clicks. This game uses real rattlesnake behavior: ambush, hiding, a short strike, a warning rattle, and newborns appearing in birth cover. The Rattle API still stores the lasting records. The live trail runs in the Rattle trail server.
 
 ## Scene
 
 **Rattle Trail** at `https://rattletrail.com`.
 
-The game lives in its own repo, `rattle-trail`, on the Linux VM. `rattle-trail` holds the 3D game, Cloudflare Worker, Durable Object, Base mint flow, and the Rattle API for lasting records in `api/`. That API is built on the `rattle-tiny-api` framework and its sibling libraries. Game records never go into `rattle-tiny-api`, which stays a generic API framework.
+The game lives in its own repo, `rattle-trail`, on the Linux VM. `rattle-trail` holds the 3D game, the trail server in `server/`, the Base mint flow, and the Rattle API for lasting records in `api/`. That API is built on the `rattle-tiny-api` framework and its sibling libraries. Game records never go into `rattle-tiny-api`, which stays a generic API framework.
 
 The game is a playable 3D trail in the browser. The earlier board paintings are layout and look references. The live scene is a high-quality forest with modeled terrain, height, shadow, and volume: trees, rocks, cabins, caves, ponds, the river, cliffs, grass, and the mineshaft. The target look is photoreal enough that a player can read bark, cloth, scales, water, and ground cover.
 
@@ -73,7 +73,7 @@ A player can switch roles between runs.
 
 A wallet has no claim limit. The rate that newborns appear keeps claims fairly spread. A snake player controls one owned snake at a time.
 
-A player stays on the live trail only while signed in with a Base wallet and active. If the wallet disconnects, the WebSocket closes, or the player goes idle, the Durable Object removes that hiker or snake from the live trail. The claimed snake record stays in the API. The snake returns to the trail only when that owner is signed in and active again.
+A player stays on the live trail only while signed in with a Base wallet and active. If the wallet disconnects, the WebSocket closes, or the player goes idle, the live trail removes that hiker or snake from the live trail. The claimed snake record stays in the API. The snake returns to the trail only when that owner is signed in and active again.
 
 ## Free entry
 
@@ -134,10 +134,10 @@ A young snake can move past the birth place, and it still needs time to grow int
 
 - At most 10,000 snakes can ever be claimed.
 - Newborns appear as a small batch, in one or two birth locations.
-- The Durable Object keeps a spawn alarm. It creates the next batch after a random wait of 1 to 24 hours, even if older unclaimed snakes are still on the trail.
+- The live trail keeps a spawn clock. It creates the next batch after a random wait of 1 to 24 hours, even if older unclaimed snakes are still on the trail.
 - The next batch never exceeds the snakes still left under the 10,000 cap, counting claimed snakes and unclaimed snakes together.
-- The trail Durable Object decides when and where a newborn appears. The Rattle API creates the newborn record and unique traits. The Worker only relays that call.
-- Before any player can see a newborn, the Worker publishes that snake's image and metadata to Arweave and stores the Arweave ids on the API record. Players do not wait on that upload.
+- The live trail decides when and where a newborn appears. The Rattle API creates the newborn record and unique traits. The trail server only makes that call.
+- Before any player can see a newborn, the trail server publishes that snake's image and metadata to Arweave and stores the Arweave ids on the API record. Players do not wait on that upload.
 - A hiker who wants a newborn must walk to the birth cover and find it there. The newborn stays off the board until it is inside sight range.
 - Finding is not claiming. Claim needs a Base wallet, a mint, user-paid gas in ETH, and a $1 fee in ETH or USDC to the creator wallet.
 - A player cannot claim unless the Base wallet has enough ETH for gas and enough ETH or USDC for the $1 fee. If the wallet is short, the claim button stays closed and the newborn stays on the board.
@@ -152,7 +152,7 @@ A young snake can move past the birth place, and it still needs time to grow int
 - One newborn can be claimed by only one wallet. The newborn stays on the board until a mint transaction succeeds, so two hikers may try the same snake.
 - The Base contract stores each newborn id. The first successful mint of that newborn wins. A later mint of the same newborn fails and does not take the fee.
 - The signed claim names the newborn id and the wallet. A signature for one snake cannot mint a different snake.
-- The Durable Object and the API accept only the first confirmed mint of that newborn. After that claim, the newborn disappears from every player's view. A second claim of the same newborn fails.
+- The live trail and the API accept only the first confirmed mint of that newborn. After that claim, the newborn disappears from every player's view. A second claim of the same newborn fails.
 - Early claims keep badges: `first-100`, `first-1000`, `first-10000`.
 
 Each claimed snake stores unique public traits: claim number, palette, hue, pattern, contrast, belly, head mark, eye, build, tail band, mark seed, homage, rare, rattle count, temperament, badge, owner wallet, `bornAt`, `claimedAt`, age, stage, and Arweave metadata ids.
@@ -193,7 +193,7 @@ The first sign-in assigns a unique default look for that wallet. The player can 
 
 Two live hikers stay visually distinct. If a chosen outfit would copy another live hiker, that wallet keeps its own face and body. Nearby players see the saved look, trail name, stance, and movement. They do not see wallet secrets.
 
-The browser never invents another player's look. The Worker reads the API record after the wallet session is open, then the Durable Object sends that look with the nearby view.
+The browser never invents another player's look. The trail server reads the API record after the wallet session is open, then sends that look with the nearby view.
 
 ## Appearance and uniqueness
 
@@ -382,110 +382,78 @@ Names stay constrained: 1 to 24 characters, letters, digits, spaces, `-`, and `_
 ```mermaid
 flowchart LR
     player[Player]
-    worker[Cloudflare Worker]
-    trail[Live trail]
+    cf[Cloudflare proxy]
+    trail[Trail server in Rattle]
     api[Rattle API]
     records[Scores, snakes, and gems]
     base[Base mint]
-    player --> worker
-    worker --> trail
-    worker --> api
+    player --> cf
+    cf --> trail
+    trail --> api
     api --> records
     player --> base
     classDef box fill:none,stroke:#64748b,stroke-width:1.5px
-    class player,worker,trail,api,records,base box
+    class player,cf,trail,api,records,base box
 ```
 
-- The Cloudflare Worker serves the game, sets the player cookie, proxies `/api/*`, and talks to a Durable Object for the live trail.
-- A Durable Object is server-side code on Cloudflare, like a Worker with a name and private storage. It runs in one Cloudflare location, on one thread, at a time. Every player on the trail talks to that same object. It does not run in the browser.
-- Cloudflare docs compare a Durable Object's single thread to a browser event loop. That is a programming model, not a place. The player's browser only draws the trail and sends moves.
-- The Worker does not keep a lasting cache of player or snake locations. Cloudflare can stop and restart a Worker isolate at any time.
-- The Durable Object holds the live locations of players and owner-played claimed snakes, plus height, stance, hiding, strikes, bites, rattles, newborn spawns, mine picks, gems, and the time-weighted snake count used to scale each hike's finish score. Collision, jump, climb, crouch, and water movement are checked there.
+- The trail server, in Rattle on `rattle-web`, serves the game, sets the player cookie, answers `/api/*`, and runs the live trail. Cloudflare proxies it, for DDoS protection and caching.
+- The live trail is one world in that server's memory, behind one lock. The rules never wait for the API, the chain, Arweave, the disk, or a slow browser. Changes are saved to disk every second, and a hold on a find is saved before anybody can pay for it.
+- The live trail holds the live locations of players and owner-played claimed snakes, plus height, stance, hiding, strikes, bites, rattles, newborn spawns, mine picks, gems, and the time-weighted snake count used to scale each hike's finish score. Collision, jump, climb, crouch, and water movement are checked there.
 - Uniqueness and the 10,000 claim cap live on the Rattle API, also server-side. The API stores used trait keys, rare-slot counts, and claimed snakes. The browser never assigns traits or claim numbers.
-- Walking, crawling, hiding, jumps, and bites stay on the Durable Object so the live game does not wait on the API hop.
-- Newborn birth uses both sides. The Durable Object spawn alarm fires after the random 1 to 24 hour wait, then checks that claimed and unclaimed snakes together are still under 10,000. It then picks one or two birth places and asks the Worker to create the records. The Worker calls the private Rattle API. The API draws unused traits, reserves any rare slot, stores the newborn, and returns the newborns. The Worker publishes each snake's image and metadata to Arweave and stores those ids. The Durable Object places a newborn on the live trail only after that publish finishes. A player sees an unclaimed snake only after walking into sight range. The Worker never invents traits or spawn times on its own.
-- After a batch is published, the Durable Object schedules the next spawn for a random time 1 to 24 hours later. Unclaimed snakes stay on the trail.
-- If the snake is claimed, the API turns the newborn into a claimed snake. The Durable Object then removes that unclaimed snake from the live trail and tells every player who currently has it in sight.
+- Walking, crawling, hiding, jumps, and bites stay on the live trail so the live game does not wait on the API hop.
+- Newborn birth uses both sides. The spawn clock fires after the random 1 to 24 hour wait, then checks that claimed and unclaimed snakes together are still under 10,000. It then picks one or two birth places and asks the private Rattle API to create the records. The API draws unused traits, reserves any rare slot, stores the newborn, and returns the newborns. The trail server publishes each snake's image and metadata to Arweave and stores those ids. The live trail places a newborn on the live trail only after that publish finishes. A player sees an unclaimed snake only after walking into sight range. The trail server never invents traits.
+- After a batch is published, the live trail schedules the next spawn for a random time 1 to 24 hours later. Unclaimed snakes stay on the trail.
+- If the snake is claimed, the API turns the newborn into a claimed snake. The live trail then removes that unclaimed snake from the live trail and tells every player who currently has it in sight.
 - A claim stays closed unless the wallet has enough ETH for gas and enough ETH or USDC for the $1 fee. A short wallet leaves the newborn on the board.
 - Spring can still favor the short end of the wait. The wait and the claim gate still apply.
-- Each browser opens one secure WebSocket, `wss://rattletrail.com` or `wss://testnet.rattletrail.com`, to the trail Durable Object through the Worker.
-- The live trail admits only players signed in with a Base wallet. The Worker checks the wallet session before the socket joins.
-- A player is active while the socket is open and a heartbeat or game action arrived in the last 60 seconds. Otherwise the Durable Object removes that hiker or snake from the live trail and tells the other players.
+- Each browser opens one secure WebSocket, `wss://rattletrail.com` or `wss://testnet.rattletrail.com`, to the trail server through Cloudflare.
+- The live trail admits only players signed in with a Base wallet. The server checks the wallet session before the socket opens. A wallet may hold eight sockets.
+- A player is active while the socket is open and a heartbeat or game action arrived in the last 60 seconds. Otherwise the live trail removes that hiker or snake from the live trail and tells the other players.
 - 10,000 is the lifetime claim cap. It is not the concurrent player count. Only signed-in active players appear on the live trail.
-- One Durable Object holds the live trail. Each signed-in active player keeps one WebSocket. Nearby views cut the traffic on those connections. They do not remove the connection.
-- A hiker sends a move, crouch, jump, or climb. A snake player sends a crawl or a jump-bite with a direction. The Durable Object checks collision, water, height, and reach, then stores the new location, height, and stance. A snake that jumps from higher ground falls to the next lower layer.
-- The Worker loads the wallet's saved hiker look from the API and gives that look to the live trail.
-- Each update is filtered per player. The Durable Object sends only hikers, snakes, newborns, and gems inside that player's sight range. A still snake in cover stays out of the payload until it is close, rattling, moving, or striking.
+- One process holds the live trail. Each signed-in active player keeps one WebSocket. Nearby views cut the traffic on those connections. They do not remove the connection.
+- A hiker sends a move, crouch, jump, or climb. A snake player sends a crawl or a jump-bite with a direction. The live trail checks collision, water, height, and reach, then stores the new location, height, and stance. A snake that jumps from higher ground falls to the next lower layer.
+- The trail server loads the wallet's saved hiker look from the API and gives that look to the live trail.
+- Each update is filtered per player. The live trail sends only hikers, snakes, newborns, and gems inside that player's sight range. A still snake in cover stays out of the payload until it is close, rattling, moving, or striking.
 - A claim still updates every player who currently has that snake in sight, and it stays gone as an unclaimed snake for anyone who arrives later.
-- Move and heartbeat traffic is rate-limited so one Durable Object stays under its soft request limit.
-- The 1,000 requests per second figure is a soft limit for one Durable Object. It is the same on Workers Free and the $5 Paid plan. Paid raises the monthly request quota. It does not raise that per-object throughput. If the trail object is overloaded, Cloudflare queues extra work, then returns an overloaded error. The game does not wipe the trail. Some moves, strikes, or claims can fail or lag until the load drops.
-- On an overloaded error, the Worker and page do not retry at once. Retrying makes the overload worse. The page keeps the last nearby view, drops the failed action, and shows that the trail is busy.
+- Moves are timed by the server's clock, so sending them faster gains nothing. A player's own action shows at once. Other players see it within 50 ms.
+- A browser that stops reading is let go. A new view replaces one that was not sent yet, so a slow connection skips ahead instead of falling behind.
 - Lasting claim records stay on the API. A failed claim can be tried again after the trail is no longer busy.
 - The page draws nearby hikers by sliding them toward the latest received positions, so motion looks continuous between updates.
-- Use the Durable Object WebSocket Hibernation API so idle trails do not stay billed in memory.
 - Send a small heartbeat so home routers and proxies do not drop a quiet connection.
 - If the WebSocket cannot open, do not start the game. Show that this network cannot play Rattle Trail, and leave the trail unloaded.
 - The Rattle API stores claimed snakes, unclaimed snakes, Arweave metadata ids, ages, season, gem records, run scores, all-time totals, and each wallet's hiker look.
 - `GET /season` returns the current season and time of year.
-- The Worker times each API call and returns `apiMs` beside the browser's total time. The page shows both, so Rattle speed stays visible behind the private hop.
-- A trail-map speed panel calls `/health`, `/search`, and note list/read through the Worker and shows API milliseconds and total milliseconds.
-- `/health` and `/search` stay on the private API. The public site never exposes those API routes. A public health or search URL would still be a DDoS target.
-- Until the API is hosted, lasting scores can live in the Durable Object, and the Worker shows a clear offline state for API-only reads. Cloud Run deploy stays out unless asked.
+- The trail server times each API call and returns `apiMs` beside the browser's total time. The page shows both, so Rattle speed stays visible behind the private hop.
+- A trail-map speed panel calls the API's health, season, and totals through the trail server and shows API milliseconds and total milliseconds.
+- The API listens on localhost beside the trail server. The public site exposes only the reads named above.
 
 ## Scale-out if needed
 
-The first trail uses one Durable Object. That is enough while concurrent signed-in players stay within one object's soft request limit.
+One server holds one live trail. In a test on the build VM, 100 simulated players used under half of one core, and saw their own steps in 0.5 ms at the median.
 
 A million registered users is not a million live players. Only signed-in active players sit on a trail.
 
-If concurrent load outgrows one object, split the live game into many trail Durable Objects:
+If load outgrows one server, run more trails:
 
-- Each trail object holds its own live hikers, snakes, and nearby views.
-- The Worker assigns a joining player to a trail with room.
+- Each trail server holds its own live hikers, snakes, and nearby views, and a joining player goes to one with room.
 - The Rattle API stays the global registry for unique traits, rare slots, claims, the 10,000 cap, scores, and season.
 - Newborn batches stay globally scarce. The API creates the newborn, then one trail receives that batch. A claim on that trail clears the newborn for everyone.
 - Scores and claimed snakes stay global across trails.
 
-Cloudflare can run many Durable Objects. Workers and static files already scale out. The $5 plan would no longer be the expected bill at that size.
-
 ## DDoS and cost
 
-The Worker and the Durable Object are server-side code on Cloudflare's network. The game page runs in the browser. The Worker holds secrets, checks cookies, and calls the API. The Durable Object holds the live trail.
-
-Cloudflare Workers Free includes 100,000 Worker requests per day and 10 ms CPU per request. Static game files are free. Durable Objects on Free include 100,000 requests per day. Going over a Free limit fails later requests that day. It does not create a surprise bill.
-
-A live multiplayer trail burns Durable Object requests quickly, because every move, heartbeat, and alarm counts. Free is enough for a short private test. A public trail with signed-in players needs Workers Paid. There is no HTTPS polling fallback.
-
-Cloudflare host cost for this demo:
-
-- Workers Free: $0. Useful for a short private test. Durable Objects stop after 100,000 requests a day.
-- Workers Paid: $5 per month minimum. The demo will use this plan. Static game files are free. Worker requests include 10 million a month. Durable Objects include 1 million requests and 400,000 GB-s a month.
-- Incoming WebSocket messages bill at 20 messages per Durable Object request. Outgoing broadcasts and protocol pings are free.
-- One trail Durable Object with hibernating WebSockets should stay near the $5 floor while concurrent signed-in players stay modest. A busy trail may add Durable Object request overage. Duration for one object stays near the included amount. Nearby views keep each update smaller.
-- A million-user scale-out would use many trail objects and a larger Cloudflare bill. That path stays out of the first build.
-- SQLite storage for live trail state is tiny next to the included Paid storage.
-- Custom domain DNS and HTTPS on Cloudflare are free on the Cloudflare Free website plan. Namecheap domain renewal is separate.
-- The Rattle API host is not a Cloudflare cost. Cloud Run stays deferred unless asked.
-- Use hibernating WebSockets, a Durable Object spending limit, and an email alert. Skip standard `accept()` WebSockets, which keep the object awake and bill duration for the whole connection.
-
-Official prices: [Workers pricing](https://developers.cloudflare.com/workers/platform/pricing/) and [Durable Objects pricing](https://developers.cloudflare.com/durable-objects/platform/pricing/).
+The trail server and the API run on one Linode at a fixed monthly price, so a flood cannot run up a bill. Cloudflare's free plan proxies the site and absorbs most flood traffic. The Linode firewall accepts web traffic only from Cloudflare.
 
 Game code in the browser is public. A secret hidden in that code can be copied, so it cannot prove a call came from the game.
 
 The protection is to keep the API off the public internet:
 
 - Players talk to `https://testnet.rattletrail.com`. Production at `https://rattletrail.com` stays offline until the game is ready. Game documentation lives with this repo. `https://rattle-tiny-api.com` is for framework documentation only.
-- The API host stays private, including `/health` and `/search`. Cheap public routes can still be flooded.
-- The Worker serves the game, checks the player cookie, and rate-limits each player and IP.
-- Only the Worker calls the Rattle API, with a Bearer key stored as a Worker secret. The page never receives that key when the Worker is written correctly.
-- A Worker secret is still stealable if the Worker echoes it, logs it, ships it in client code, or if the Cloudflare account is compromised. The API host staying private is the stronger lock.
-- Direct calls to the API host fail because that host is private, or because they lack the Worker key.
-- Cloudflare sits in front of the domain and absorbs most flood traffic before it becomes game or API work.
-- Request size limits, timeouts, and cheap rejected requests keep a flood from turning into a large bill.
+- The API listens on localhost only. Cheap public routes can still be flooded.
+- Only the trail server calls the Rattle API, with a Bearer key. The key is in a file that only root can read. It never goes in HTML, JS, error bodies, or logs. Rotate it if the server may have leaked.
+- The trail server checks the player cookie, the request's origin, and every rule. It limits connections, message sizes, sockets per wallet, and time spent on each request.
 
-A determined person can still replay public game actions through the Worker. Rate limits, cookie checks, and server-side rules stop that from becoming free scoring or unbounded cost.
-
-Worker rules for the key: keep it in a Cloudflare secret, send it only on server-to-API requests, never put it in HTML, JS, error bodies, or logs, and rotate it if the Worker or account may have leaked.
+A determined person can still replay public game actions. Cookie checks and server-side rules stop that from becoming free scoring.
 
 ## API work
 
@@ -497,10 +465,10 @@ Do the API work in `rattle-trail/api/` on the VM, one change at a time, with tes
 4. Keep an owner index and serve `GET /owners/{wallet}/snake`, so a join reads one record instead of scanning every snake.
 5. Update OpenAPI, unit tests, and integration tests.
 
-## UI and Worker
+## UI and trail server
 
 - Create `rattle-trail` as a sibling repo. Build and run it on the Linux VM.
-- Static game in `rattle-trail`: HTML, CSS, and JS that draws a playable 3D trail with WebGL. No UI framework. The Worker and Durable Object live in that same repo.
+- Static game in `rattle-trail`: HTML, CSS, and JS that draws a playable 3D trail with WebGL. No UI framework. The trail server lives in that same repo.
 - Draw the full large 3D landscape, many narrow trails on both sides of the river, multiple starts and finishes, at least three caves, a mineshaft, two or more cabins, three differently shaped ponds, a river with current, rocky cliffs with thin trails, grass that moves in the breeze, and the current season. Draw only nearby hikers, snakes, newborns, and gems. Keep each path tight, with little open ground beside it.
 - Draw each live hiker from that wallet's saved look. Keep Microsoft copyright and MIT notices if Rocketbox assets remain in the build.
 - Draw snakes as rattlesnakes from the concept paintings, with crawl, coil, jump, rattle, and bite motion.
@@ -519,7 +487,7 @@ Do the API work in `rattle-trail/api/` on the VM, one change at a time, with tes
 - Play a rattle sound when a nearby snake rattles, including the random rattle every 1 to 3 minutes.
 - Play soft ambiance sounds for nearby frogs, birds, and other background animals. Keep those sounds quieter than a rattle.
 - The trail HUD shows role, bites, cooldown, score, season, nearby finds, nearby gems, selected snake traits including age, stance, and the view switch.
-- A quiet debug panel can still show API milliseconds for health, search, and season reads through the Worker.
+- A quiet debug panel can still show API milliseconds for health, search, and season reads through the trail server.
 - Security headers: CSP with script hashes, `object-src 'none'`, `base-uri 'none'`, `frame-ancestors 'none'`, Trusted Types, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, and `X-Frame-Options: DENY`.
 
 ## Mint
@@ -565,7 +533,6 @@ Do the API work in `rattle-trail/api/` on the VM, one change at a time, with tes
 - Both domains are on the Cloudflare account. Assigned nameservers are `agustin.ns.cloudflare.com` and `sarah.ns.cloudflare.com`.
 - Namecheap now points both domains at those Cloudflare nameservers.
 - `rattletrail.com` is Active on Cloudflare. `rattle-tiny-api.com` is still Pending while Cloudflare finishes activation.
-- After the game and docs are built, deploy the Worker and attach both custom domains.
 
 ## Build order
 
@@ -587,5 +554,4 @@ Document the game API, its records, and its OpenAPI in `rattle-trail`. Leave the
 ## What I need from you during implementation
 
 - Creator Base wallet: `0x7900Fa45781Aa25296E93853c32C6C0E9F1Ae377`. The $1 claim fee and the 10 cent attestation fee go here, in ETH or USDC.
-- Wrangler is logged in on this laptop as `james.trefry@gmail.com`.
 - Both domains are on Cloudflare, and Namecheap nameservers now point to `agustin.ns.cloudflare.com` and `sarah.ns.cloudflare.com`.

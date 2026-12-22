@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 //! Replays a recorded practice session and prints everything the rules sent,
-//! one JSON line per event. `tests/replay.mjs` records sessions.
+//! one JSON line per event. `tests/golden.mjs` compares recorded sessions.
 //!
 //! `trail_replay map` instead prints what the map says at a grid of points,
 //! for `tests/map.mjs`.

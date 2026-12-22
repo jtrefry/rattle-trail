@@ -1,7 +1,7 @@
 // Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 // Run with npm run test:hair. This uses the local Chrome installation and a
-// loopback-only fixture. It never loads a wallet, Worker or external assets.
+// loopback-only fixture. It never loads a wallet, server or external assets.
 import { build } from "esbuild";
 import { spawn } from "node:child_process";
 import { mkdtemp, readFile, rm } from "node:fs/promises";

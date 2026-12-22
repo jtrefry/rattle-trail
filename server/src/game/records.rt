@@ -352,3 +352,31 @@ pub fn boards(store: &mut Store, active: Vec<(String, String, f64)>, wallet: &st
         ("total", ranked(by(|rank| rank.total))),
     ]
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn boards_name_players_but_never_their_wallets() {
+        let mut store = Store::memory();
+        bank(&mut store, "0xaa", "June", Role::Hiker, 300.0, &[]);
+        bank(&mut store, "0xbb", "Lee", Role::Snake, 15.0, &[]);
+        bank(&mut store, "0xaa", "June", Role::Snake, 15.0, &[]);
+        let active = vec![
+            ("0xbb".to_string(), "Lee".to_string(), 70.0),
+            ("0xaa".to_string(), "June".to_string(), 55.0),
+        ];
+        let boards = boards(&mut store, active, "0xaa");
+        let run = boards.iter().find(|(name, _)| *name == "run").unwrap().1.clone();
+        assert_eq!(
+            run,
+            "[{\"name\":\"Lee\",\"points\":70,\"self\":false},\
+{\"name\":\"June\",\"points\":55,\"self\":true}]"
+        );
+        let total = boards.iter().find(|(name, _)| *name == "total").unwrap().1.clone();
+        assert!(total.contains("315"));
+        assert!(boards.iter().all(|(_, rows)| !rows.contains("0x")));
+        assert_eq!(boosted(250.0, 25.0), 313.0);
+    }
+}
