@@ -112,7 +112,7 @@ const HORN = `
       float fine = 0.7 * vnoise(vec3(p.xy * 17.0 + n * 3.0, s * 23.0)) + 0.3 * vnoise(vec3(round_ * 30.0, t * 2.6 + n * 11.0, side * 3.0)), lines = 0.5 + 0.5 * sin((t + 0.035 * cloud + 0.02 * stain) * 58.0);
       fd = detailFade(12.0 / uRattle.z);
       // The two rings by the tail are still dark.
-      float fresh = uRattle.w < 2.5 ? 0.25 : max(0.0, 1.0 - n / 2.2);
+      float fresh = uRattle.w < 1.5 ? 0.0 : uRattle.w < 2.5 ? 0.25 : max(0.0, 1.0 - n / 2.2);
       vec3 horn = alb * (0.80 + 0.34 * id) * mix(vec3(1.0), vec3(0.10, 0.075, 0.07), fresh * (1.0 - 0.8 * gold));
       horn *= mix(vec3(1.0), vec3(0.50, 0.40, 0.33), smoothstep(0.36, 0.72, stain * 0.6 + cloud * 0.4) * (1.0 - 0.8 * gold));
       horn *= (0.72 + 0.56 * mix(0.5, fine, fd2)) * (0.90 + 0.20 * mix(0.5, lines, fd2));

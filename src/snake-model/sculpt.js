@@ -22,7 +22,7 @@ PROFILES.rattlesnake.eye = EYE;
 // iris filling the whole visible eye.
 export function eyeSpec(params) {
   const B = bodyPlan(params);
-  const e = B.P.eye, k = B.kH * (params.age === 'juvenile' ? 1.15 : 1);
+  const e = B.P.eye, k = B.kH * (1 + 0.24 * (params.youth ?? 0));
   const r = e.r * k;
   return {
     c: [e.at[0] * B.kH, e.at[1] * B.kH, e.at[2] * B.kH], r, back: 0.0002 * B.kH, yaw: e.yaw, pitch: e.pitch,
@@ -56,7 +56,7 @@ export function sculptSnake(m, rig, params) {
     m.ell({ tag: 'tailtip', bone: 'spine' + i, c: lerp(a, b, 0.5), axis: norm(sub(a, b)), r: [rr * 0.98, rr * 0.98, Math.hypot(...sub(a, b)) * 0.62], k: 0, thin: true });
   }
   // ---------------------------------------------------------------- HEAD (upper jaw + braincase)
-  const face = viper ? sculptHead(m, [HO[0], 0, HO[2]], hL, hwAt[0]) : null;
+  const face = viper ? sculptHead(m, [HO[0], 0, HO[2]], hL, hwAt[0], params.youth ?? 0) : null;
   if (!viper) {
     // corn snake: barely wider than the neck, long rounded snout, domed crown
     m.ell({ ...HB, tag: 'cranium', c: hl([0, yB + 0.6 * H, 0.34 * hL]), r: [0.42 * W, 0.4 * H, 0.4 * hL], k: 0.004 });

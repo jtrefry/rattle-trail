@@ -47,11 +47,16 @@ function colorsOf(look) {
   if (look.rare === "albino") [body, mark, edge] = [0xfff3ea, 0xf5a04a, 0xffffff].map(linear);
   if (look.rare === "melanistic") [body, mark, edge] = [0x17171c, 0x020203, 0x4a4a62].map(linear);
   if (look.rare === "ivoryGhost") [body, mark, edge] = [0xfbf6ea, 0xe6dac2, 0xffffff].map(linear);
+  // Young snakes are crisp and bright. The colors dull a little with age.
+  const youth = { newborn: 1, juvenile: .45 }[look.stage] || 0;
+  if (youth && look.rare !== "albino" && look.rare !== "melanistic" && look.rare !== "ivoryGhost") {
+    mark = mix(mark, linear(0x000000), .35 * youth); edge = mix(edge, linear(0xffffff), .35 * youth); body.offsetHSL(0, .06 * youth, .035 * youth);
+  }
   let belly = linear(BELLY[look.belly] || BELLY.cream);
   if (look.rare === "melanistic") belly = linear(0x2a2a32);
   if (look.rare === "albino" || look.rare === "ivoryGhost") belly = mix(belly, linear(0xffffff), .7);
   return { body, mark, edge, belly, flank: mix(body, edge, .22), heart: mix(mark, body, .4),
-    rattle: linear({ goldenRattle: 0xf0980c, albino: 0xe8c898, ivoryGhost: 0xe6d2a8, melanistic: 0x4a3a2c }[look.rare] || 0xa98a5e) };
+    rattle: linear({ goldenRattle: 0xf0980c, albino: 0xe8c898, ivoryGhost: 0xe6d2a8, melanistic: 0x4a3a2c }[look.rare] || (look.stage === "newborn" ? 0xc9a544 : 0xa98a5e)) };
 }
 
 /** The same number between 0 and 1 every time for a snake, place and use. */

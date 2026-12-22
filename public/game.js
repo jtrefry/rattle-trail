@@ -41328,18 +41328,18 @@ void main() {
   function tuskPath(params, s, which) {
     const T2 = params.tusks;
     if (!T2) return [];
-    const lower2 = which === "lower";
-    const len2 = lower2 ? T2.lower : T2.upper;
+    const lower = which === "lower";
+    const len2 = lower ? T2.lower : T2.upper;
     if (!(len2 > 4e-3)) return [];
-    const base2 = lower2 ? [0.04 * s, -0.086, 0.215] : [0.04 * s, -0.052, 0.185];
-    const d0 = lower2 ? norm([0.55 * s, 1, 0.1]) : norm([1 * s, -0.25, 0.25]);
-    const d1 = lower2 ? norm([0.9 * s, 0.5, -0.5]) : norm([0.35 * s, 1, -0.15]);
-    const curve = lower2 ? 0.7 * T2.curve : 1;
+    const base2 = lower ? [0.04 * s, -0.086, 0.215] : [0.04 * s, -0.052, 0.185];
+    const d0 = lower ? norm([0.55 * s, 1, 0.1]) : norm([1 * s, -0.25, 0.25]);
+    const d1 = lower ? norm([0.9 * s, 0.5, -0.5]) : norm([0.35 * s, 1, -0.15]);
+    const curve = lower ? 0.7 * T2.curve : 1;
     const n = Math.max(4, Math.round(10 * Math.min(1.4, len2 / 0.09)));
     const out = [];
     let p = base2.slice();
     const ds = len2 / n;
-    const rb = lower2 ? T2.r : T2.r * 0.9;
+    const rb = lower ? T2.r : T2.r * 0.9;
     for (let i = 0; i <= n; i++) {
       const t = i / n;
       const u2 = Math.min(1, Math.pow(t, 1.1) * curve);
@@ -41592,14 +41592,14 @@ void main() {
       { name: "head", part: "body", bmin: hmn, bmax: hmx, h: hHead, F: 6, clip: (x, y, z) => neckS2(x, y, z) > -B15 - M2, patches },
       { name: "jaw", part: "jaw", bmin: jmn, bmax: jmx, h: hHead, F: 6, rigidBone: "jaw" }
     ];
-    const lower2 = [tuskPath(params, 1, "lower"), tuskPath(params, -1, "lower")].filter((p) => p.length);
-    const upper2 = [tuskPath(params, 1, "upper"), tuskPath(params, -1, "upper")].filter((p) => p.length);
-    if (lower2.length) {
-      const [a, b] = pathBox(lower2, 0.012);
+    const lower = [tuskPath(params, 1, "lower"), tuskPath(params, -1, "lower")].filter((p) => p.length);
+    const upper = [tuskPath(params, 1, "upper"), tuskPath(params, -1, "upper")].filter((p) => p.length);
+    if (lower.length) {
+      const [a, b] = pathBox(lower, 0.012);
       head.push({ name: "tusk", part: "tusk", bmin: a, bmax: b, h: 15e-4 * r, F: 6, rigidBone: "jaw" });
     }
-    if (upper2.length) {
-      const [a, b] = pathBox(upper2, 0.012);
+    if (upper.length) {
+      const [a, b] = pathBox(upper, 0.012);
       head.push({ name: "tuskup", part: "tuskup", bmin: a, bmax: b, h: 15e-4 * r, F: 6, rigidBone: "head" });
     }
     return {
@@ -55226,7 +55226,7 @@ void main() {
     const J8 = rig.J;
     const EYE19 = eyeOf4(params);
     const mz = params.muzzle || 1, hw = params.headW || 1, ruff = params.ruff ?? 1, juv = params.juv || 0;
-    const slim = params.slim ?? 1;
+    const slim2 = params.slim ?? 1;
     const hl16 = hlOf3(mz, hw);
     const hr = (r) => [r[0] * hw * HS2, r[1] * HS2, r[2] * HS2];
     const eyeFrame = (s) => eyeFrameOf(EYE19, HEAD_O11, s);
@@ -55236,7 +55236,7 @@ void main() {
       const z = norm(cross(lat, y));
       return m.ell({ ...o, axis: z, up: y, r: [o.r[0], o.r[1], o.r[2]] });
     };
-    const sw = (r) => [r[0] * slim, r[1], r[2]];
+    const sw = (r) => [r[0] * slim2, r[1], r[2]];
     m.ell({ tag: "ribcage", bone: "spine3", c: [0, 0.296, 0.1], r: sw([0.048, 0.082, 0.125]), axis: norm([0, 0.12, -1]), k: 0 });
     m.ell({ tag: "brisket", bone: "chest", c: [0, 0.24, 0.185], r: sw([0.031, 0.042, 0.065]), axis: norm([0, -0.35, 1]), k: 0.035 });
     m.ell({ tag: "pectoral", bone: "chest", c: [0, 0.272, 0.25], r: sw([0.034, 0.042, 0.034]), k: 0.03 });
@@ -55248,9 +55248,9 @@ void main() {
     m.ell({ tag: "pelvis", bone: "pelvis", c: [0, 0.333, -0.17], r: sw([0.036, 0.046, 0.065]), k: 0.035 });
     m.ell({ tag: "croup", bone: "pelvis", c: [0, 0.36, -0.165], r: sw([0.028, 0.022, 0.06]), k: 0.025 });
     for (const s of [1, -1]) {
-      m.ell({ tag: "rump", bone: "pelvis", c: [0.022 * s * slim, 0.31, -0.212], r: [0.022, 0.038, 0.028], k: 0.025 });
+      m.ell({ tag: "rump", bone: "pelvis", c: [0.022 * s * slim2, 0.31, -0.212], r: [0.022, 0.038, 0.028], k: 0.025 });
     }
-    m.ell({ tag: "cape", bone: "chest", c: [0, 0.362, 0.2], r: [0.04 * slim, 0.036, 0.075], axis: norm([0, 0.25, 1]), k: 0.04 });
+    m.ell({ tag: "cape", bone: "chest", c: [0, 0.362, 0.2], r: [0.04 * slim2, 0.036, 0.075], axis: norm([0, 0.25, 1]), k: 0.04 });
     m.cone({ tag: "neck", bone: "neck1", a: [0, 0.312, 0.228], b: [0, 0.37, 0.278], ra: 0.043, rb: 0.035, k: 0.035 });
     m.cone({ tag: "neck", bone: "neck2", a: [0, 0.37, 0.278], b: [0, 0.41, 0.315], ra: 0.035, rb: 0.03, k: 0.025 });
     m.ell({ tag: "nape", bone: "neck1", c: [0, 0.4, 0.265], r: [0.024, 0.018, 0.058], axis: norm([0, 0.55, 1]), k: 0.025 });
@@ -69353,13 +69353,13 @@ void main() {
       for (const s of [1, -1]) {
         for (let i = 0; i < nT; i++) {
           const t = (i + 0.5) / nT;
-          const upper2 = dir < 0;
-          const p = G23.lipPoint(t * 0.94, s, upper2 ? 0.86 : 0.8, upper2 ? 3e-3 * TL : -4e-3 * TL);
-          const pn = G23.lipPoint(Math.min(1, t * 0.94 + 0.02), s, upper2 ? 0.86 : 0.8);
+          const upper = dir < 0;
+          const p = G23.lipPoint(t * 0.94, s, upper ? 0.86 : 0.8, upper ? 3e-3 * TL : -4e-3 * TL);
+          const pn = G23.lipPoint(Math.min(1, t * 0.94 + 0.02), s, upper ? 0.86 : 0.8);
           const tang = norm(sub(pn, p));
-          const h = h0 * (1 - 0.55 * t * t) * (upper2 ? 1 : 0.9);
-          const w = h * (white ? upper2 ? 0.85 : 0.6 : upper2 ? 0.55 : 0.45);
-          const axis2 = norm([0, dir, -0.12 - 0.25 * t * (upper2 ? 1 : -0.3)]);
+          const h = h0 * (1 - 0.55 * t * t) * (upper ? 1 : 0.9);
+          const w = h * (white ? upper ? 0.85 : 0.6 : upper ? 0.55 : 0.45);
+          const axis2 = norm([0, dir, -0.12 - 0.25 * t * (upper ? 1 : -0.3)]);
           const inward = norm([-s * 0.25, 0, 0]);
           const v = norm(add(axis2, mul(inward, 0.2)));
           const u2 = norm(sub(tang, mul(v, dot(tang, v))));
@@ -72192,7 +72192,8 @@ void main() {
       return smoothMax(smoothMax(side, z - to, blunt), from - z, 0.02) * 0.85;
     };
   }
-  function sculptHead(model3, base2, long, neck) {
+  function sculptHead(model3, base2, long, neck, youth = 0) {
+    const upper = through(sections(shaped(UPPER, youth)), 0.07), lower = through(sections(shaped(LOWER, youth)), 0.06), tip = slim(0.9, youth), pit = slim(0.775, youth);
     const at = (x, y, z) => [base2[0] + x * long, base2[1] + y * long, base2[2] + z * long], both = (add4) => {
       add4(1);
       add4(-1);
@@ -72213,12 +72214,12 @@ void main() {
       up: [-0.2 * s, 1, 0.17],
       k: 0.012 * long
     }));
-    both((s) => model3.ell({ ...head, tag: "nasal", c: at(0.14 * s, 0.225, 0.895), r: [0.04 * long, 0.055 * long, 0.06 * long], k: 0.03 * long }));
+    both((s) => model3.ell({ ...head, tag: "nasal", c: at(0.14 * s * tip, 0.225, 0.895), r: [0.04 * long, 0.055 * long, 0.06 * long], k: 0.03 * long }));
     return {
       /** The openings, cut after the eye sockets. */
       cut() {
-        both((s) => model3.ell({ ...head, tag: "nostril", c: at(0.19 * s, 0.232, 0.9), r: [0.045 * long, 0.03 * long, 0.021 * long], axis: [0, 0.35, 1], k: 8e-3 * long, carve: true }));
-        both((s) => model3.ell({ ...head, tag: "pit", c: at(0.215 * s, 0.172, 0.775), r: [0.062 * long, 0.029 * long, 0.034 * long], k: 0.01 * long, carve: true }));
+        both((s) => model3.ell({ ...head, tag: "nostril", c: at(0.19 * s * tip, 0.232, 0.9), r: [0.045 * long, 0.03 * long, 0.021 * long], axis: [0, 0.35, 1], k: 8e-3 * long, carve: true }));
+        both((s) => model3.ell({ ...head, tag: "pit", c: at(0.215 * s * pit, 0.172, 0.775), r: [0.062 * long, 0.029 * long, 0.034 * long], k: 0.01 * long, carve: true }));
         model3.ell({ ...head, tag: "notch", c: at(0, 0.13, 1.02), r: [0.026 * long, 0.024 * long, 0.06 * long], k: 8e-3 * long, carve: true });
       },
       jaw() {
@@ -72238,7 +72239,7 @@ void main() {
       model3.cone({ bone: "tongueTip", group: "tongue", part: "fork", tag: "fork", a: tine(s, t), b: tine(s, t + 1 / 9), ra: 0.01 * long * size, rb: 0.01 * long * (size - 0.08), k: 2e-3 * long });
     }
   }
-  var UPPER, LOWER, STEPS, smoothMax, upper, lower, known, EYE16;
+  var UPPER, LOWER, STEPS, smoothMax, slim, shaped, known, EYE16;
   var init_head = __esm({
     "src/snake-model/head.js"() {
       init_sdf();
@@ -72268,8 +72269,17 @@ void main() {
         const h = Math.max(k - Math.abs(a - b), 0) / k;
         return Math.max(a, b) + h * h * k * 0.25;
       };
-      upper = through(sections(UPPER), 0.07);
-      lower = through(sections(LOWER), 0.06);
+      slim = (along, youth) => {
+        const ease2 = (a, b) => {
+          const t = Math.min(1, Math.max(0, (along - a) / (b - a)));
+          return t * t * (3 - 2 * t);
+        };
+        return 1 - youth * (0.13 * (1 - ease2(0.25, 0.6)) + 0.17 * ease2(0.66, 1));
+      };
+      shaped = (rows, youth) => rows.map(([along, ...row]) => {
+        const k = slim(along, youth), round = 1 + 0.35 * youth * Math.max(0, along - 0.6) / 0.4;
+        return [along, ...row.map((v, i) => i === 1 || i === 3 || i === 5 ? v * k : i === 7 ? v * round : i === 0 && row[0] > 0.2 ? v * (1 + 0.04 * youth) : v)];
+      });
       known = SDFModel.dist;
       SDFModel.dist = (shape, x, y, z) => shape.measure ? shape.measure(x, y, z) : known(shape, x, y, z);
       EYE16 = { r: 29e-4, at: [98e-4, 96e-4, 0.0333], yaw: 1.12, pitch: 0.06 };
@@ -72280,9 +72290,8 @@ void main() {
   function ringsOf(count) {
     const sizes = [], starts = [0];
     for (let i = 0; i < count; i++) {
-      const left = count === 1 ? 0 : 1 - i / (count - 1), size = 0.58 + 0.42 * (1 - (1 - left) ** 2.5);
-      sizes.push(count === 1 ? 0.74 : size);
-      starts.push(starts[i] + sizes[i] * (i === count - 1 ? 1.25 : 0.74));
+      sizes.push(count === 1 ? 0.9 : WIDTHS[count - 1 - i] / WIDTHS[count - 1]);
+      starts.push(starts[i] + sizes[i] * (count === 1 ? 2.1 : i === count - 1 ? 1.25 : 0.74));
     }
     return { sizes, starts };
   }
@@ -72326,11 +72335,12 @@ void main() {
     } else rattle2(0);
     model3.ell({ bone, tag: "tailtip", c: [0, y0 * 0.95, end[2] + tail * 1.2], r: [tail * (split2 ? 1.32 : 1.14), high * 0.94, tail * 2.2], k: tail * 0.6 });
   }
-  var clamp5, ringCount, LEAN, APART, sizeOf;
+  var clamp5, ringCount, WIDTHS, LEAN, APART, sizeOf;
   var init_rattle = __esm({
     "src/snake-model/rattle.js"() {
       clamp5 = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
       ringCount = (look) => look.stage === "newborn" ? 1 : clamp5(Number(look.rattleCount) || 5, 3, 8);
+      WIDTHS = [6.8, 8.2, 9.5, 11.1, 12.3, 13.7, 14.3, 15];
       LEAN = 0.15;
       APART = 0.4;
       sizeOf = (end, tail, count, split2) => {
@@ -72343,7 +72353,7 @@ void main() {
   // src/snake-model/sculpt.js
   function eyeSpec(params) {
     const B15 = bodyPlan(params);
-    const e = B15.P.eye, k = B15.kH * (params.age === "juvenile" ? 1.15 : 1);
+    const e = B15.P.eye, k = B15.kH * (1 + 0.24 * (params.youth ?? 0));
     const r = e.r * k;
     return {
       c: [e.at[0] * B15.kH, e.at[1] * B15.kH, e.at[2] * B15.kH],
@@ -72386,7 +72396,7 @@ void main() {
       const a = J8["v" + i], b = J8["v" + (i + 1)], rr = (hwAt[i] + hwAt[i + 1]) * 0.5;
       m.ell({ tag: "tailtip", bone: "spine" + i, c: lerp2(a, b, 0.5), axis: norm(sub(a, b)), r: [rr * 0.98, rr * 0.98, Math.hypot(...sub(a, b)) * 0.62], k: 0, thin: true });
     }
-    const face2 = viper ? sculptHead(m, [HO[0], 0, HO[2]], hL, hwAt[0]) : null;
+    const face2 = viper ? sculptHead(m, [HO[0], 0, HO[2]], hL, hwAt[0], params.youth ?? 0) : null;
     if (!viper) {
       m.ell({ ...HB, tag: "cranium", c: hl16([0, yB + 0.6 * H, 0.34 * hL]), r: [0.42 * W, 0.4 * H, 0.4 * hL], k: 4e-3 });
       sym((s) => m.ell({ ...HB, tag: "temporal", c: hl16([0.2 * W * s, yB + 0.5 * H, 0.2 * hL]), r: [0.28 * W, 0.36 * H, 0.3 * hL], k: 4e-3 }));
@@ -72741,10 +72751,10 @@ void main() {
           irid = mix(viper ? -0.5 : -0.75, irid, hq);
           gloss = mix(viper ? 0.35 : 0.75, gloss, hq);
         }
-        const upper2 = ny > -0.15 && y > 0.35 * hw;
+        const upper = ny > -0.15 && y > 0.35 * hw;
         if (!viper && sgG < 1.3 * hL) {
           let d = 1;
-          if (upper2) {
+          if (upper) {
             const ax = Math.abs(x);
             d = Math.min(seg2(ax, z, spearL, spearW), seg2(ax, z, barP, [12e-4 * kH, 9e-4 * kH])) + nzF * 5e-4;
           }
@@ -78677,7 +78687,7 @@ void main() {
     return rise2(1.5) + rise2(7.5);
   }
   function highCountry(rows, west) {
-    const upper2 = west ? [
+    const upper = west ? [
       "   .     .       .",
       "   S     S       S",
       "   S     S       S",
@@ -78708,7 +78718,7 @@ void main() {
       const side = i < 10 ? i + 1 : i - 1;
       rows[0] = rows[0].slice(0, side) + "." + rows[0].slice(side + 1);
     }
-    for (const [i, row] of upper2.entries()) rows[-i - 1] = row;
+    for (const [i, row] of upper.entries()) rows[-i - 1] = row;
   }
   function survey(name, x, z, origin, rows, names) {
     const cells = [];
@@ -80525,14 +80535,14 @@ void main() {
     const arm = bone("UpperArm"), fore = bone("Forearm"), hand = bone("Hand"), finger = bone("Finger2");
     if (!arm || !fore || !hand || !finger) return target;
     const a = point(root2, arm), b = point(root2, fore), c = point(root2, hand);
-    const len2 = a.distanceTo(b), lower2 = b.distanceTo(c);
+    const len2 = a.distanceTo(b), lower = b.distanceTo(c);
     const palm = new V(side === "R" ? 0.22 : -0.22, -0.18, 1).normalize();
     const axis2 = target.clone().addScaledVector(palm, -0.073).sub(a);
-    const d = MathUtils.clamp(axis2.length(), Math.abs(len2 - lower2) + 1e-3, len2 + lower2 - 1e-3);
+    const d = MathUtils.clamp(axis2.length(), Math.abs(len2 - lower) + 1e-3, len2 + lower - 1e-3);
     axis2.normalize();
     const pole = new V(side === "R" ? -0.72 : 0.72, -1, -0.48);
     pole.addScaledVector(axis2, -pole.dot(axis2)).normalize();
-    const along = (len2 * len2 + d * d - lower2 * lower2) / (2 * d);
+    const along = (len2 * len2 + d * d - lower * lower) / (2 * d);
     function turn2(joint, child, destination, twist = 0) {
       save(actor, joint);
       const dir = joint.parent.worldToLocal(root2.localToWorld(destination.clone())).sub(joint.position).normalize();
@@ -97962,9 +97972,9 @@ void RE_Direct_Eye(const in IncidentLight directLight, const in vec3 geometryPos
       for (let v = 0; v < pos.count; v++) {
         const edge = Math.abs(uv.getX(v) - 0.5) * 2;
         const level = uv.getY(v);
-        const lower2 = tree ? [0.084, 0.265, 0.238][column] : 0.028;
+        const lower = tree ? [0.084, 0.265, 0.238][column] : 0.028;
         const shift = tree ? [-0.014, 5e-3, 5e-3][column] : 0;
-        uv.setXY(v, (column + 0.022 + uv.getX(v) * 0.956) / 3 + shift, lower2 + level * (0.998 - lower2));
+        uv.setXY(v, (column + 0.022 + uv.getX(v) * 0.956) / 3 + shift, lower + level * (0.998 - lower));
         pos.setXYZ(
           v,
           pos.getX(v),
@@ -98872,7 +98882,7 @@ float plates(vec3 p, out float id, out vec3 from) {
       float fine = 0.7 * vnoise(vec3(p.xy * 17.0 + n * 3.0, s * 23.0)) + 0.3 * vnoise(vec3(round_ * 30.0, t * 2.6 + n * 11.0, side * 3.0)), lines = 0.5 + 0.5 * sin((t + 0.035 * cloud + 0.02 * stain) * 58.0);
       fd = detailFade(12.0 / uRattle.z);
       // The two rings by the tail are still dark.
-      float fresh = uRattle.w < 2.5 ? 0.25 : max(0.0, 1.0 - n / 2.2);
+      float fresh = uRattle.w < 1.5 ? 0.0 : uRattle.w < 2.5 ? 0.25 : max(0.0, 1.0 - n / 2.2);
       vec3 horn = alb * (0.80 + 0.34 * id) * mix(vec3(1.0), vec3(0.10, 0.075, 0.07), fresh * (1.0 - 0.8 * gold));
       horn *= mix(vec3(1.0), vec3(0.50, 0.40, 0.33), smoothstep(0.36, 0.72, stain * 0.6 + cloud * 0.4) * (1.0 - 0.8 * gold));
       horn *= (0.72 + 0.56 * mix(0.5, fine, fd2)) * (0.90 + 0.20 * mix(0.5, lines, fd2));
@@ -98981,6 +98991,12 @@ float plates(vec3 p, out float id, out vec3 from) {
     if (look.rare === "albino") [body, mark, edge] = [16774122, 16097354, 16777215].map(linear);
     if (look.rare === "melanistic") [body, mark, edge] = [1513244, 131587, 4868706].map(linear);
     if (look.rare === "ivoryGhost") [body, mark, edge] = [16512746, 15129282, 16777215].map(linear);
+    const youth = { newborn: 1, juvenile: 0.45 }[look.stage] || 0;
+    if (youth && look.rare !== "albino" && look.rare !== "melanistic" && look.rare !== "ivoryGhost") {
+      mark = mix2(mark, linear(0), 0.35 * youth);
+      edge = mix2(edge, linear(16777215), 0.35 * youth);
+      body.offsetHSL(0, 0.06 * youth, 0.035 * youth);
+    }
     let belly = linear(BELLY[look.belly] || BELLY.cream);
     if (look.rare === "melanistic") belly = linear(2763314);
     if (look.rare === "albino" || look.rare === "ivoryGhost") belly = mix2(belly, linear(16777215), 0.7);
@@ -98991,7 +99007,7 @@ float plates(vec3 p, out float id, out vec3 from) {
       belly,
       flank: mix2(body, edge, 0.22),
       heart: mix2(mark, body, 0.4),
-      rattle: linear({ goldenRattle: 15767564, albino: 15255704, ivoryGhost: 15127208, melanistic: 4864556 }[look.rare] || 11111006)
+      rattle: linear({ goldenRattle: 15767564, albino: 15255704, ivoryGhost: 15127208, melanistic: 4864556 }[look.rare] || (look.stage === "newborn" ? 13215044 : 11111006))
     };
   }
   function dice(seed) {
@@ -99329,10 +99345,15 @@ float plates(vec3 p, out float id, out vec3 from) {
     if (self2) return "high";
     return "medium";
   }
+  var AGES = {
+    newborn: { size: 0.45, head: 1.4, girth: 0.92, youth: 1 },
+    juvenile: { size: 0.7, head: 1.16, girth: 0.96, youth: 0.45 }
+  };
   async function createTrailSnake(look, options) {
     const traits = look || {};
     const seed = Math.max(1, Number(traits.markSeed) || 1);
     const stage = traits.stage || "adult";
+    const young = AGES[stage];
     const animal = await createAnimal("snake", {
       variant: "rattlesnake",
       seed,
@@ -99347,10 +99368,10 @@ float plates(vec3 p, out float id, out vec3 from) {
       overrides: {
         // Both young ages use the juvenile rig. Match the game's growth stages
         // and keep the original seeded size variation on the adult diamondback.
-        ...stage === "adult" ? {} : { size: stage === "newborn" ? 0.45 : 0.7 },
+        ...young ? { size: young.size, youth: young.youth } : {},
         rattleSegs: ringCount({ ...traits, stage }),
         rattleSplit: traits.rare === "splitRattle",
-        shape: { girth: GIRTH[traits.build] || 1 },
+        shape: { girth: (GIRTH[traits.build] || 1) * (young?.girth ?? 1), head: young?.head ?? 1 },
         coat: {
           seed
         }

@@ -12,14 +12,17 @@ const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
 /** How many rings a snake shows. A newborn has only its button. */
 export const ringCount = look => look.stage === "newborn" ? 1 : clamp(Number(look.rattleCount) || 5, 3, 8);
 
+// Average ring widths in millimeters from the button on, measured on western
+// diamondbacks (Fitch and Pisani 1993).
+const WIDTHS = [6.8, 8.2, 9.5, 11.1, 12.3, 13.7, 14.3, 15.0];
+
 /** Where each ring starts and how large it is, in half heights of the first.
  * `starts` has one more number than there are rings: the end of the button. */
 export function ringsOf(count) {
   const sizes = [], starts = [0];
   for (let i = 0; i < count; i++) {
-    const left = count === 1 ? 0 : 1 - i / (count - 1), size = .58 + .42 * (1 - (1 - left) ** 2.5);
-    sizes.push(count === 1 ? .74 : size);
-    starts.push(starts[i] + sizes[i] * (i === count - 1 ? 1.25 : .74));
+    sizes.push(count === 1 ? .9 : WIDTHS[count - 1 - i] / WIDTHS[count - 1]);
+    starts.push(starts[i] + sizes[i] * (count === 1 ? 2.1 : i === count - 1 ? 1.25 : .74));
   }
   return { sizes, starts };
 }

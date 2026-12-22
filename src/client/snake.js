@@ -43,10 +43,19 @@ export function snakeQuality(person, self) {
   return "medium";
 }
 
+// How a young snake differs from an adult, from studies of western
+// diamondbacks: at birth the head is 1.4 times as large for the body
+// (Klauber). `youth` shapes the head and the eyes, 1 at birth and 0 when grown.
+const AGES = {
+  newborn: { size: .45, head: 1.4, girth: .92, youth: 1 },
+  juvenile: { size: .7, head: 1.16, girth: .96, youth: .45 },
+};
+
 export async function createTrailSnake(look, options) {
   const traits = look || {};
   const seed = Math.max(1, Number(traits.markSeed) || 1);
   const stage = traits.stage || "adult";
+  const young = AGES[stage];
   const animal = await createAnimal("snake", {
     variant: "rattlesnake",
     seed,
@@ -61,10 +70,10 @@ export async function createTrailSnake(look, options) {
     overrides: {
       // Both young ages use the juvenile rig. Match the game's growth stages
       // and keep the original seeded size variation on the adult diamondback.
-      ...(stage === "adult" ? {} : {size:stage === "newborn" ? 0.45 : 0.7}),
+      ...(young ? { size: young.size, youth: young.youth } : {}),
       rattleSegs: ringCount({ ...traits, stage }),
       rattleSplit: traits.rare === "splitRattle",
-      shape: { girth: GIRTH[traits.build] || 1 },
+      shape: { girth: (GIRTH[traits.build] || 1) * (young?.girth ?? 1), head: young?.head ?? 1 },
       coat: {
         seed,
       },

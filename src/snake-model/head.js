@@ -75,7 +75,18 @@ function through({ from, to, table }, blunt) {
     return smoothMax(smoothMax(side, z - to, blunt), from - z, .02) * .85;
   };
 }
-const upper = through(sections(UPPER), .07), lower = through(sections(LOWER), .06);
+
+/** How wide a young head is there, next to an adult's: narrow at the jaws, as
+ * their muscles are small, and at the snout, which grows square with age. */
+const slim = (along, youth) => {
+  const ease = (a, b) => { const t = Math.min(1, Math.max(0, (along - a) / (b - a))); return t * t * (3 - 2 * t); };
+  return 1 - youth * (.13 * (1 - ease(.25, .60)) + .17 * ease(.66, 1));
+};
+const shaped = (rows, youth) => rows.map(([along, ...row]) => {
+  const k = slim(along, youth), round = 1 + .35 * youth * Math.max(0, along - .6) / .4;
+  // Widths are at 1, 3 and 5. The crown is a little more domed.
+  return [along, ...row.map((v, i) => i === 1 || i === 3 || i === 5 ? v * k : i === 7 ? v * round : i === 0 && row[0] > .2 ? v * (1 + .04 * youth) : v)];
+});
 
 // The builder measures every shape through this one function.
 const known = SDFModel.dist;
@@ -85,7 +96,8 @@ SDFModel.dist = (shape, x, y, z) => shape.measure ? shape.measure(x, y, z) : kno
 export const EYE = { r: .0029, at: [.0098, .0096, .0333], yaw: 1.12, pitch: .06 };
 
 /** Adds the upper head and its features. `base` is the back of the skull at belly height. */
-export function sculptHead(model, base, long, neck) {
+export function sculptHead(model, base, long, neck, youth = 0) {
+  const upper = through(sections(shaped(UPPER, youth)), .07), lower = through(sections(shaped(LOWER, youth)), .06), tip = slim(.9, youth), pit = slim(.775, youth);
   const at = (x, y, z) => [base[0] + x * long, base[1] + y * long, base[2] + z * long], both = add => { add(1); add(-1); };
   const loft = (measure, o) => {
     const shape = model.ell({ c: at(0, .2, .5), r: [long, long, long], ...o });
@@ -98,12 +110,12 @@ export function sculptHead(model, base, long, neck) {
   both(s => model.ell({ ...head, tag: "brow", c: at(.166 * s, .357, .650), r: [.072 * long, .019 * long, .128 * long],
     axis: [-.20 * s, -.17, 1], up: [-.20 * s, 1, .17], k: .012 * long }));
   // The swelling around the nostril.
-  both(s => model.ell({ ...head, tag: "nasal", c: at(.140 * s, .225, .895), r: [.040 * long, .055 * long, .060 * long], k: .03 * long }));
+  both(s => model.ell({ ...head, tag: "nasal", c: at(.140 * s * tip, .225, .895), r: [.040 * long, .055 * long, .060 * long], k: .03 * long }));
   return {
     /** The openings, cut after the eye sockets. */
     cut() {
-      both(s => model.ell({ ...head, tag: "nostril", c: at(.190 * s, .232, .900), r: [.045 * long, .030 * long, .021 * long], axis: [0, .35, 1], k: .008 * long, carve: true }));
-      both(s => model.ell({ ...head, tag: "pit", c: at(.215 * s, .172, .775), r: [.062 * long, .029 * long, .034 * long], k: .01 * long, carve: true }));
+      both(s => model.ell({ ...head, tag: "nostril", c: at(.190 * s * tip, .232, .900), r: [.045 * long, .030 * long, .021 * long], axis: [0, .35, 1], k: .008 * long, carve: true }));
+      both(s => model.ell({ ...head, tag: "pit", c: at(.215 * s * pit, .172, .775), r: [.062 * long, .029 * long, .034 * long], k: .01 * long, carve: true }));
       model.ell({ ...head, tag: "notch", c: at(0, .130, 1.02), r: [.026 * long, .024 * long, .06 * long], k: .008 * long, carve: true });
     },
     jaw() { loft(lower, { ...jaw, tag: "mandible", k: 0 }); },
