@@ -1,0 +1,22 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+//! The private Rattle Trail API: lasting snake, gem, score, and hiker
+//! records, built on rattle-tiny-api. Only the trail server calls it.
+
+#![dialect(Rust)]
+
+mod fault;
+mod looks;
+mod records;
+mod routes;
+mod season;
+mod traits;
+
+use tiny_api::{open_store, run, Config};
+
+fn main() -> std::io::Result<()> {
+    let config = Config::from_env()?;
+    let store = open_store(&config, "trail_records")?;
+    run(&config, routes::router(&config, store))
+}

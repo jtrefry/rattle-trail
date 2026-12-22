@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<!-- Copyright 2026 James Trefry • SPDX-License-Identifier: MIT -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0d211f">
+  <title>Rattle Trail</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<main>
+  <section id="gate">
+    <div class="panel">
+      <form id="signin">
+        <h1>Rattle<br><span>Trail</span></h1>
+        <p class="intro">Cross the valley. Find a rattlesnake.<br>Watch where you step.</p>
+        <label for="name">Trail name</label>
+        <input id="name" maxlength="24" pattern="[A-Za-z0-9 _\-]+" placeholder="Enter your name" required autocomplete="nickname">
+        <label for="wallet">Wallet address <small id="practice" hidden>Local practice</small></label>
+        <input id="wallet" maxlength="42" placeholder="0x…" required spellcheck="false" autocomplete="off">
+        <button type="button" id="connect" hidden>Connect Base wallet</button>
+        <button class="primary" id="sign" disabled>Sign in <span>→</span></button>
+      </form>
+      <section id="outfit" hidden>
+        <button id="back" class="plain">← Back</button>
+        <h2 id="player-name"></h2>
+        <div class="seg" id="roles">
+          <button id="hiker" aria-pressed="true">Hiker</button><button id="snake" aria-pressed="false">Rattlesnake</button>
+        </div>
+        <div id="career" hidden>
+          <span id="lead-status"></span>
+          <button class="plain" id="camp-ranks">Leaderboard</button>
+        </div>
+        <p id="search-help" hidden></p>
+        <div id="hike">
+          <label for="start-point">Western trailhead</label>
+          <select id="start-point">
+            <option value="0">Pine Ridge · North</option>
+            <option value="1" selected>Cedar Run · Central</option>
+            <option value="2">Miner’s Bend · South</option>
+          </select>
+          <div class="mission"><p>Reach any east gate. Avoid three bites.</p><button class="plain" id="journal" hidden>Field guide</button></div>
+          <div class="wardrobe">
+            <div class="fitting">
+              <canvas id="preview" aria-label="Your hiker. Drag to rotate."></canvas>
+              <span>Drag to rotate</span>
+            </div>
+            <div id="choices">
+              <label for="look-body">Hiker</label>
+              <select id="look-body"></select>
+              <label for="look-height">Height <output id="height-value" for="look-height"></output></label>
+              <input id="look-height" type="range" min="92" max="108" value="100">
+              <div id="colors"></div>
+            </div>
+          </div>
+        </div>
+        <div id="snake-info" hidden>
+          <label id="collection" hidden>Choose your snake<select id="snake-choice"></select></label>
+          <div class="specimen">
+            <canvas id="diamondback" aria-label="Western diamondback rattlesnake. Drag to rotate."></canvas>
+            <div id="portrait-marks" hidden></div>
+            <span id="snake-loading" role="status">Loading diamondback…</span>
+          </div>
+          <div class="species"><strong>Western diamondback</strong><span id="snake-stage"></span></div>
+          <p id="snake-description"></p>
+          <div class="archive-links">
+            <button class="plain" id="snake-journal" hidden>Field guide</button>
+            <button class="plain" id="life-button" hidden>View history</button>
+            <button class="plain" id="swap-button" hidden>Swap snakes</button>
+          </div>
+        </div>
+        <details id="payments" hidden>
+          <summary>Optional transactions</summary>
+          <p>Both roles play for free. Choose a currency for optional mints and attestations.</p>
+          <label><input type="radio" name="pay" value="eth" checked> ETH</label>
+          <label><input type="radio" name="pay" value="usdc"> USDC</label>
+        </details>
+        <button class="primary" id="start">Enter the trail <span>→</span></button>
+      </section>
+      <p id="gate-error" role="alert" hidden></p>
+    </div>
+  </section>
+  <section id="play" hidden>
+    <canvas id="trail" aria-label="Rattle Trail wilderness"></canvas>
+    <div class="hud" id="stats">
+      <strong id="objective"></strong>
+      <div id="meters"></div>
+      <div class="track"><div id="progress"></div></div>
+      <div id="stats-row"></div>
+      <div id="banked" hidden></div>
+      <div id="honors" hidden></div>
+      <div id="kit" hidden></div>
+      <div id="protection" hidden></div>
+      <div id="balance" hidden></div>
+      <div id="stamina" hidden>
+        <span id="stamina-label">Sprint</span>
+        <div class="track"><div id="energy"></div></div>
+        <span id="energy-time">12 s</span>
+      </div>
+    </div>
+    <div id="tools">
+      <button id="torch" hidden>Extinguish torch</button>
+      <button id="bag-btn" hidden><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M9 5V3q3-2 6 0v2M4 19v-7q0-7 8-7t8 7v7q0 3-3 3H7q-3 0-3-3Zm3 3v-6q0-2 2-2h6q2 0 2 2v6M7 9h10m-7 5v3"/></svg> Bag <kbd>I</kbd></button>
+      <button id="map-btn">Map <kbd>M</kbd></button>
+      <button id="menu-btn">Menu <kbd>Esc</kbd></button>
+      <button id="leave">Leave game</button>
+    </div>
+    <div id="guide">
+      <div id="bond-meter" hidden><span></span></div>
+      <div id="status" role="status"></div>
+      <div id="actions">
+        <button id="fish" hidden><span></span> <kbd>F</kbd></button>
+        <button id="claim" hidden><span>Claim newborn</span> <kbd>F</kbd></button>
+        <button id="pick" hidden>Take pickaxe &amp; torch <kbd>F</kbd></button>
+        <button id="shaft" hidden>Enter mine</button>
+        <button id="mine" hidden>Strike vein <kbd>F</kbd></button>
+        <button id="claim-gem" hidden>Collect gem <kbd>F</kbd></button>
+      </div>
+      <div id="field-tools">
+        <button id="staff" hidden>Lift snake · Q</button>
+        <button id="sweep" hidden>Fling snakes · R</button>
+        <button id="hatch" hidden>Descend to basement · H</button>
+        <button id="kin" hidden>Call kin · B</button>
+      </div>
+      <div id="fangs" hidden><span aria-hidden="true">◥　◤</span> <strong></strong></div>
+      <div id="snake-controls" hidden>
+        <button id="coil">Coil</button><button id="hide">Hide</button><button id="rattle">Rattle</button>
+        <button id="strike">Bite</button><button id="hunt">Hunt</button>
+      </div>
+    </div>
+    <div id="hint">WASD move　 Drag to look　 Space jump　 C crouch　 E climb</div>
+    <div id="pad"><button data-key="w">↑</button><button data-key="a">←</button><button data-key="s">↓</button><button data-key="d">→</button><button id="sprint-pad" data-key="shift" hidden>Run</button></div>
+    <div id="views" class="seg">
+      <button id="view-eyes">Eyes</button><button id="view-follow">Follow</button><button id="view-trail">High</button>
+    </div>
+    <div id="ladders" hidden aria-label="Choose a cabin exit"></div>
+    <dialog id="bag" aria-labelledby="bag-title">
+      <button class="close" aria-label="Close bag">×</button>
+      <small>Field inventory</small>
+      <h2 id="bag-title">Trail bag</h2>
+      <h3>Equipment</h3>
+      <div id="gear-slots"></div>
+      <h3>Supplies</h3>
+      <div id="supplies"></div>
+      <p id="bag-help"></p>
+    </dialog>
+    <dialog id="menu">
+      <button class="close" aria-label="Close menu">×</button>
+      <h2>Field guide</h2>
+      <p id="controls"></p>
+      <p id="traits"></p>
+      <section id="training" hidden>
+        <h3>Rowan · Practice hiker</h3>
+        <label for="behavior">Behavior</label>
+        <select id="behavior">
+          <option value="search">Search for snakes</option>
+          <option value="flee">Run away</option>
+          <option value="patrol">Patrol a path</option>
+          <option value="fish">Fish at the west bank</option>
+          <option value="hold">Stand still</option>
+          <option value="off">No practice hiker</option>
+        </select>
+        <label for="pace">Pace</label>
+        <select id="pace"><option value="1.5">Slow walk</option><option value="2.8" selected>Brisk walk</option><option value="4.5">Run</option></select>
+        <button id="reset-hiker">Apply and reset nearby</button>
+      </section>
+      <button id="menu-ranks" hidden>Leaderboard</button>
+      <button id="mute">Mute sounds</button>
+      <button id="zoom-out">−</button><button id="zoom-reset">Reset zoom</button><button id="zoom-in">+</button>
+      <details id="speed" hidden><summary>API timings</summary>
+        <p>Health <span id="speed-health"></span><br>Totals <span id="speed-totals"></span><br>Season <span id="speed-season"></span></p>
+      </details>
+
+      <button id="resume" class="primary">Resume</button>
+    </dialog>
+    <dialog id="depart" aria-labelledby="depart-heading">
+      <h2 id="depart-heading">Leave the trail?</h2>
+      <p id="depart-detail"></p>
+      <button id="stay" class="primary">Keep playing</button>
+      <button id="depart-confirm">Leave game</button>
+    </dialog>
+    <dialog id="result">
+      <h2 id="outcome"></h2>
+      <p id="tally"></p>
+      <p id="record"></p>
+      <button id="attest" hidden>Attest clean crossing · $0.10 + gas</button>
+      <button id="again" class="primary">Return to camp <span>→</span></button>
+    </dialog>
+  </section>
+    <dialog id="ranks" aria-labelledby="ranking-title">
+      <button class="close" aria-label="Close leaderboard">×</button>
+      <h2 id="ranking-title">Leaderboard</h2>
+      <div class="seg" id="rank-tabs" role="group" aria-label="Scores">
+        <button data-board="run">This run</button>
+        <button data-board="hiker">Hikers</button>
+        <button data-board="snake">Snakes</button>
+        <button data-board="total">Overall</button>
+        <button data-board="individual">Individuals</button>
+      </div>
+      <p id="rank-scope"></p>
+      <ol id="rank-list" aria-live="polite"></ol>
+      <p id="rank-help"></p>
+    </dialog>
+    <dialog id="life" aria-labelledby="life-name">
+      <button class="close" aria-label="Close history">×</button>
+      <div class="folio" id="life-identity"></div>
+      <h2 id="life-name"></h2>
+      <div id="life-style"></div>
+      <dl id="life-totals"></dl>
+      <h3>Distinctions</h3>
+      <div id="life-marks"></div>
+      <h3>History</h3>
+      <ol id="life-log"></ol>
+      <p class="fine">This record stays with the snake. Marks and titles never change its abilities.</p>
+    </dialog>
+    <dialog id="swap" aria-labelledby="swap-title">
+      <button class="close" aria-label="Close swaps">×</button>
+      <div class="folio">Local practice</div>
+      <h2 id="swap-title">Swap snakes</h2>
+      <p class="fine">Exchange one snake for another. Only the snake and its history change hands. Both players approve the pair. No money or tokens move.</p>
+      <div id="swap-panel"></div>
+      <button class="plain" id="swap-refresh">Refresh swap</button>
+      <p role="status" id="swap-message"></p>
+    </dialog>
+    <dialog id="map">
+      <button class="close" aria-label="Close map">×</button>
+      <h2 id="map-title">Trail map</h2>
+      <canvas id="chart" width="1280" height="320"></canvas>
+      <p id="map-note"></p>
+      <section id="field-notes" hidden></section>
+    </dialog>
+</main>
+<script src="/game.js"></script>
+</body>
+</html>

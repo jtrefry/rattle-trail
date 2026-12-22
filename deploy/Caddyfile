@@ -1,0 +1,47 @@
+# Copyright 2026 James Trefry
+# SPDX-License-Identifier: MIT
+#
+# Cloudflare proxies each hostname here. Each certificate is a Cloudflare
+# Origin CA certificate, trusted only by Cloudflare, so the zone uses SSL
+# mode Full (strict). The Linode firewall lets only Cloudflare reach 443.
+
+linode.rattletrail.com {
+	tls /etc/caddy/tls/origin.pem /etc/caddy/tls/origin.key
+	encode gzip
+	reverse_proxy 127.0.0.1:8080 {
+		# Close idle upstream connections before the Rattle server's 30 s
+		# timeout does, so a reused connection is never already closed.
+		transport http {
+			keepalive 20s
+		}
+	}
+}
+
+# Outbound HTTPS for the Rattle server, which speaks only plain HTTP until
+# Rattle has TLS. Each port is bound to localhost and forwards to one fixed
+# upstream, so the server cannot be used to reach anywhere else. These are
+# the test profile's upstreams (Base Sepolia, ar.io Turbo).
+
+# Base Sepolia JSON-RPC.
+http://127.0.0.1:9101 {
+	bind 127.0.0.1
+	reverse_proxy https://sepolia.base.org {
+		header_up Host {upstream_hostport}
+	}
+}
+
+# Arweave uploads (Turbo).
+http://127.0.0.1:9102 {
+	bind 127.0.0.1
+	reverse_proxy https://upload.services.ar-io.dev {
+		header_up Host {upstream_hostport}
+	}
+}
+
+# Arweave gateway reads.
+http://127.0.0.1:9103 {
+	bind 127.0.0.1
+	reverse_proxy https://ar-io.dev {
+		header_up Host {upstream_hostport}
+	}
+}

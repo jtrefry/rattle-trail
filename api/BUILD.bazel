@@ -1,0 +1,19 @@
+# Copyright 2026 James Trefry
+# SPDX-License-Identifier: MIT
+
+load("@rattle//bazel:rules.bzl", "rattle_binary", "rattle_test")
+
+rattle_binary(
+    name = "trail_api",
+    deps = [
+        "@rattle//library/std",
+        "@rattle_json//:json",
+        "@rattle_tiny_api//:tiny_api",
+    ],
+)
+
+rattle_test(
+    name = "trail_api_test",
+    size = "small",
+    crate = ":trail_api",
+)

@@ -1,0 +1,101 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+//! Hiker looks. The choices match `src/look.js`.
+
+use json::{FromJson, ToJson};
+
+use crate::fault::Fault;
+
+const BODIES: [&str; 2] = ["Female_Adult_01", "Male_Adult_01"];
+const SKINS: [&str; 6] = ["fair", "tan", "olive", "brown", "deep", "ruddy"];
+const HAIRS: [&str; 6] = ["black", "brown", "auburn", "blond", "gray", "white"];
+const CLOTH: [&str; 8] = ["pine", "slate", "clay", "moss", "rust", "sand", "navy", "wine"];
+
+/// A saved hiker look.
+#[derive(Clone, Debug, PartialEq, Eq, FromJson, ToJson)]
+pub struct Look {
+    pub body: String,
+    pub height: i64,
+    pub skin: String,
+    pub hair: String,
+    pub shirt: String,
+    pub pants: String,
+    pub boots: String,
+    pub pack: String,
+}
+
+impl Look {
+    /// The starting look for `wallet`. The same wallet always gets the same one.
+    pub fn for_wallet(wallet: &str) -> Look {
+        let mut seed = 2026u32;
+        for byte in wallet.bytes() {
+            seed = seed.wrapping_mul(16_777_619).wrapping_add(u32::from(byte));
+        }
+        let mut pick = |items: &[&str]| {
+            seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            let count = u32::try_from(items.len()).unwrap_or(1);
+            // High bits: the low bits of this generator repeat quickly.
+            let index = (seed >> 16).checked_rem(count).unwrap_or(0);
+            items
+                .get(usize::try_from(index).unwrap_or(0))
+                .copied()
+                .unwrap_or("")
+                .to_string()
+        };
+        Look {
+            body: BODIES[0].to_string(),
+            height: 100,
+            skin: pick(&SKINS),
+            hair: pick(&HAIRS),
+            shirt: pick(&CLOTH),
+            pants: pick(&CLOTH),
+            boots: pick(&CLOTH),
+            pack: pick(&CLOTH),
+        }
+    }
+
+    /// Refuse anything the wardrobe does not offer.
+    pub fn check(&self) -> Result<(), Fault> {
+        let offered = |items: &[&str], value: &String| items.iter().any(|item| *item == value.as_str());
+        if offered(&BODIES, &self.body)
+            && self.height >= 92
+            && self.height <= 108
+            && offered(&SKINS, &self.skin)
+            && offered(&HAIRS, &self.hair)
+            && offered(&CLOTH, &self.shirt)
+            && offered(&CLOTH, &self.pants)
+            && offered(&CLOTH, &self.boots)
+            && offered(&CLOTH, &self.pack)
+        {
+            Ok(())
+        } else {
+            Err(Fault::Invalid("look is not a trail choice"))
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn starting_looks_are_valid_and_stable() {
+        for digit in ["0", "1", "a", "f"] {
+            let wallet = format!("0x{}", digit.repeat(40));
+            let look = Look::for_wallet(&wallet);
+            assert_eq!(look.check(), Ok(()));
+            assert_eq!(look, Look::for_wallet(&wallet));
+        }
+    }
+
+    #[test]
+    fn unknown_choices_are_refused() {
+        let mut look = Look::for_wallet("0x1");
+        look.height = 200;
+        assert!(look.check().is_err());
+        look.height = 100;
+        look.shirt = "gold".to_string();
+        assert!(look.check().is_err());
+    }
+}

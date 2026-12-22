@@ -1,0 +1,166 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+import { BANKS } from "../fishing.js";
+import { CELL, MINES, mineAt, cavePoint, surveyPoint } from "../mines.js";
+import { STARTS, FINISHES, MIN_X, MAX_X, TRAILS, CABINS, CAVES, onTrail } from "../layout.js";
+
+export function directionArrow(bearing) {
+  return ["↑","↖","←","↙","↓","↘","→","↗"][(Math.round(bearing * 4 / Math.PI) % 8 + 8) % 8];
+}
+
+export function updateCompass(you, yaw) {
+  const gate = FINISHES.reduce((best, next) => Math.abs(you.z - next.z) < Math.abs(you.z - best.z) ? next : best);
+  const dx = gate.x - you.x;
+  const dz = gate.z - you.z;
+  const bearing = Math.atan2(-dx, -dz) - yaw;
+  const arrow = directionArrow(bearing);
+  const terrain = you.water || (onTrail(you.x, you.z) ? "On trail" : "Off trail");
+  return arrow + " " + Math.round(Math.hypot(dx, dz)) + " m to gate · " + terrain;
+}
+
+export function recordSurvey(visited,you) {
+  const mine = mineAt(you.x);
+  if (!mine) return;
+  const point = surveyPoint(mine,you.x,you.z);
+  const i = Math.round((point.x-mine.origin)/CELL), j = Math.round(point.z/CELL);
+  const cell = mine.cells.find(c=>c.i===i && c.j===j);
+  if (cell) visited.add(cell);
+}
+
+export function drawMap(canvas, you, yaw, visited) {
+  const mine = mineAt(you.x);
+  canvas.width = mine ? 1056 : 1280;
+  canvas.height = mine ? 864 : 320;
+  const ctx = canvas.getContext("2d");
+  if (mine) {
+    const surveyed = mine.cells.filter(cell=>visited.has(cell));
+    // Fit the surveyed rock, including negative rows. Unexplored edges
+    // must not affect scale or reveal the size of an undiscovered room.
+    const xs=[you.x,...surveyed.map(c=>c.point.x)];
+    const zs=[you.z,...surveyed.map(c=>c.point.z)];
+    const west=Math.min(...xs),north=Math.min(...zs);
+    const width=Math.max(...xs)-west,depth=Math.max(...zs)-north;
+    canvas.width=Math.max(690,Math.ceil(width*48/CELL)+288);
+    canvas.height=Math.max(440,Math.ceil(depth*48/CELL)+170);
+    const x = px => (canvas.width-width*48/CELL)/2+(px-west)*48/CELL;
+    const z = pz => (canvas.height-depth*48/CELL)/2+(pz-north)*48/CELL;
+    ctx.fillStyle = "#101917";
+    ctx.fillRect(0,0,canvas.width,canvas.height);
+    ctx.strokeStyle = "#23302c";
+    ctx.lineWidth = 1;
+    for (let i=0;i<canvas.width;i+=48) {
+      ctx.beginPath();
+      ctx.moveTo(i,0); ctx.lineTo(i,canvas.height);
+      ctx.moveTo(0,i); ctx.lineTo(canvas.width,i);
+      ctx.stroke();
+    }
+    for (const cell of surveyed) {
+      ctx.fillStyle = cell.stairs ? "#c78c53" : cell.high ? "#515782" : cell.cave ? (cell.chamber ? "#326363" : "#295351")
+        : cell.chamber ? "#66553b" : "#524937";
+      ctx.beginPath();
+      for (const [dx,dz] of [[0,-1],[1,0],[0,1],[-1,0]]) {
+        for (let k=0;k<=12;k++) {
+          const u = (k/12-0.5)*CELL;
+          const pinch = dx ? cell.narrow==="x" : cell.narrow==="z";
+          const r = cell.bridge && dz ? 1.43 : cell.stairs && dx ? 1.85 : CELL/2-(pinch ? 1.55*(1-(2*u/CELL)**2) : 0);
+          const point = cavePoint(mine,cell.x+dx*r-dz*u,cell.z+dz*r+dx*u);
+          if (cell.bridge || cell.stairs) {
+            if (cell.bridge && dx) point.z=cell.z+dx*u*1.43/(CELL/2);
+            if (cell.stairs && dz) point.x=cell.x-dz*u*1.85/(CELL/2);
+          }
+          ctx.lineTo(x(point.x),z(point.z));
+        }
+      }
+      ctx.closePath();
+      ctx.strokeStyle = ctx.fillStyle;
+      ctx.stroke();
+      ctx.fill();
+    }
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = "#dca965";
+    for (const cell of surveyed) {
+      if (cell.cave) continue;
+      for (const [dx,dz] of [[0,-1],[1,0],[0,1],[-1,0]]) {
+        if (!surveyed.some(c=>c.i===cell.i+dx && c.j===cell.j+dz)) continue;
+        ctx.beginPath();
+        ctx.moveTo(x(cell.x),z(cell.z));
+        ctx.lineTo(x(cell.x)+24*dx,z(cell.z)+24*dz);
+        ctx.stroke();
+      }
+    }
+    ctx.font = "bold "+Math.max(24,Math.round(canvas.height/36))+"px system-ui";
+    ctx.textAlign = "center";
+    ctx.lineWidth = 6;
+    ctx.strokeStyle = "#101917";
+    for (const cell of surveyed.filter(cell => cell.name)) {
+      const vein = mine.veins.find(v => v.name === cell.name);
+      ctx.fillStyle = vein ? (you.collected.includes(vein.id) ? "#95948d" : "#69eee8") : "#ffcb79";
+      const nearby=Math.hypot(you.x-cell.point.x,you.z-cell.point.z)<CELL;
+      const y = z(cell.point.z) + (cell.symbol === "E" ? 50 : nearby ? -34 : -8);
+      ctx.strokeText(cell.name,x(cell.point.x),y);
+      ctx.fillText(cell.name,x(cell.point.x),y);
+    }
+    drawPlayer(ctx,x(you.x),z(you.z),yaw);
+    return;
+  }
+  const x = value => (value - MIN_X) * canvas.width / (MAX_X - MIN_X);
+  const z = value => value * canvas.height / 80;
+  ctx.fillStyle = "#253e34";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = "#497e85";
+  ctx.fillRect(x(35), 0, x(45) - x(35), canvas.height);
+  for (const [px,pz,r] of [[20,58,5.6],[50,18,3.7],[28,30,3.2]]) {
+    ctx.beginPath();
+    ctx.arc(x(px),z(pz),r*4,0,Math.PI*2);
+    ctx.fill();
+  }
+  ctx.strokeStyle = "#ddc599";
+  ctx.lineWidth = 4;
+  ctx.lineCap = "round";
+  for (const [a,b,c,d] of TRAILS) {
+    ctx.beginPath();
+    ctx.moveTo(x(a),z(b));
+    ctx.lineTo(x(c),z(d));
+    ctx.stroke();
+  }
+  ctx.font = "bold 17px system-ui";
+  for (const {tools} of BANKS) {
+    ctx.fillStyle="#a7ebd0";
+    ctx.fillRect(x(tools.x)-5,z(tools.z)-5,10,10);
+    ctx.fillText("Tackle",x(tools.x)-50,z(tools.z)-10);
+  }
+  for (const point of [...CAVES,...CABINS]) {
+    ctx.fillStyle = CAVES.includes(point) ? "#081d1c" : "#bd7749";
+    ctx.fillRect(x(point.x)-7,z(point.z)-7,14,14);
+  }
+  for (const point of [...STARTS,...FINISHES]) {
+    ctx.fillStyle = STARTS.includes(point) ? "#fff2d3" : "#ffb656";
+    ctx.fillRect(x(point.x)-6,z(point.z)-15,12,30);
+  }
+  ctx.fillStyle = "#ffb656";
+  for (const mine of MINES) {
+    ctx.fillText(mine.name,x(mine.x)+10,z(mine.z)-12);
+    ctx.beginPath();
+    ctx.arc(x(mine.x),z(mine.z),10,0,2*Math.PI);
+    ctx.fill();
+  }
+  drawPlayer(ctx,x(you.x),z(you.z),yaw);
+}
+
+function drawPlayer(ctx,px,pz,yaw) {
+  ctx.save();
+  ctx.translate(px,pz);
+  ctx.rotate(-yaw);
+  ctx.beginPath();
+  ctx.moveTo(0,-18);
+  ctx.lineTo(12,14);
+  ctx.lineTo(0,9);
+  ctx.lineTo(-12,14);
+  ctx.closePath();
+  ctx.fillStyle = "#fff";
+  ctx.strokeStyle = "#111";
+  ctx.stroke();
+  ctx.fill();
+  ctx.restore();
+}

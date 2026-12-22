@@ -1,0 +1,44 @@
+# Copyright 2026 James Trefry
+# SPDX-License-Identifier: MIT
+#
+# The private game API for the test trail, on the build VM. The Worker
+# reaches it through the Cloudflare Tunnel, which connects from localhost.
+# /etc/rattle/trail-api.env holds API_KEYS, readable by root only.
+
+[Unit]
+Description=Rattle Trail API (test)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+ExecStart=/opt/rattle/trail-api
+Environment=PORT=8082
+Environment=DATA_DIR=/var/lib/rattle-trail-api
+EnvironmentFile=/etc/rattle/trail-api.env
+DynamicUser=yes
+StateDirectory=rattle-trail-api
+StateDirectoryMode=0700
+UMask=0077
+Restart=always
+RestartSec=1
+LimitNOFILE=8192
+TasksMax=1024
+IPAddressDeny=any
+IPAddressAllow=localhost
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6
+RestrictNamespaces=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+CapabilityBoundingSet=
+
+[Install]
+WantedBy=multi-user.target

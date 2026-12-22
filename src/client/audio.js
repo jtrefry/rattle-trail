@@ -1,0 +1,190 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+import { forestAudio, playRattle, warningMix, distantMix } from "./forest-audio.js";
+import { makeWaterAudio, waterLevel } from "./water-audio.js";
+import { HIKER_RATE, reactionMix, reactionSamples, syncReaction } from "./hiker-audio.js";
+import { ACTION_MS, IMPACT } from "../fishing.js";
+import { waterMode } from "../layout.js";
+
+export function createAudio() {
+  let ctx = null;
+  let water, forest, rattle;
+  let muted = false;
+  let lastRattle = -Infinity;
+  let lastDistant = false;
+  const hikers=new Map();
+  let frame=0;
+
+  function ensure() {
+    if (!ctx) ctx = new AudioContext();
+    if (ctx.state === "suspended") ctx.resume();
+    return ctx;
+  }
+
+  let nextStep = 0;
+  let lastPlace = "";
+  function tone(freq, duration, gain, type, end = freq, delay = 0) {
+    if (muted) return;
+    const audio = ensure();
+    const osc = audio.createOscillator();
+    const amp = audio.createGain();
+    osc.type = type;
+    osc.frequency.value = freq;
+    amp.gain.value = gain;
+    osc.connect(amp);
+    amp.connect(audio.destination);
+    const start = audio.currentTime + delay;
+    osc.frequency.setValueAtTime(freq, start);
+    osc.frequency.exponentialRampToValueAtTime(end, start + duration);
+    osc.start(start);
+    amp.gain.setValueAtTime(gain, start);
+    amp.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+    osc.stop(start + duration);
+  }
+
+  function rustle(duration, gain, pitch, delay=0) {
+    if (muted) return;
+    const audio = ensure();
+    const noise = audio.createBuffer(1, Math.ceil(audio.sampleRate * duration), audio.sampleRate);
+    const samples = noise.getChannelData(0);
+    for (let i=0; i<samples.length; i++) samples[i] = (Math.random()*2-1) * gain * (1-i/samples.length);
+    const source = audio.createBufferSource();
+    source.buffer = noise;
+    const filter = audio.createBiquadFilter();
+    filter.type = "bandpass";
+    filter.frequency.value = pitch;
+    source.connect(filter).connect(audio.destination);
+    source.start(audio.currentTime+delay);
+  }
+
+  function reaction(track,cue,person,listener,world) {
+    if (muted) return;
+    const {gain,pan}=reactionMix(listener,person,world.yaw());
+    if (!gain) return;
+    const audio=ensure();
+    const samples=reactionSamples(cue,{
+      female:person.look?.body?.startsWith("Female"),
+      water:person.water || waterMode(person.x,person.z),
+      bites:person.bites,
+    });
+    const source=audio.createBufferSource();
+    source.buffer=audio.createBuffer(1,samples.length,HIKER_RATE);
+    source.buffer.copyToChannel(samples,0);
+    const level=audio.createGain();
+    level.gain.value=gain;
+    const spatial=audio.createStereoPanner();
+    spatial.pan.value=pan;
+    source.connect(level).connect(spatial).connect(audio.destination);
+    track.playing.add(source);
+    source.onended=()=>track.playing.delete(source);
+    source.start();
+  }
+
+  function stopReactions(track) {
+    for (const source of track.playing) source.stop();
+    track.playing.clear();
+  }
+
+  function quiet() {
+    for (const track of hikers.values()) stopReactions(track);
+    water?.silence();
+    forest?.stop();
+    rattle?.stop();
+    rattle=forest=null;
+    lastPlace="";
+  }
+  return {
+    unlock() {
+      ensure();
+    },
+    setMuted(value) {
+      muted = Boolean(value);
+      if (muted) quiet();
+    },
+    quiet,
+    crossing() {
+      for (const [i,hz] of [392,494,587,784].entries()) {
+        tone(hz,.78,.045,"sine",hz,i*.115);
+        tone(hz*2,.3,.009,"sine",hz*2,i*.115);
+      }
+    },
+    hikers(listener,others,world) {
+      frame++;
+      const now=Date.now();
+      function update(person) {
+        let track=hikers.get(person.id);
+        if (!track) {
+          track={playing:new Set()};
+          hikers.set(person.id,track);
+        }
+        track.frame=frame;
+        if (!person.bites && track.bites) stopReactions(track);
+        const time=person.bites>=3 ? world.fallTime(person.id) : null;
+        syncReaction(track,person,time,now,cue=>reaction(track,cue,person,listener,world));
+      }
+      if (listener.role==="hiker") update(listener);
+      for (const person of others) update(person);
+      for (const [id,track] of hikers) {
+        if (track.frame===frame) continue;
+        stopReactions(track);
+        hikers.delete(id);
+      }
+    },
+    ambience(you, mineDistance) {
+      if (muted) return;
+      const now = performance.now();
+      const place = you.x + "," + you.z;
+      const moved = Boolean(lastPlace && place !== lastPlace);
+      lastPlace = place;
+      if (waterLevel(you)>0) water ||= makeWaterAudio(ensure());
+      water?.update(you,moved);
+      const staggering=you.stagger && Date.now()-you.stagger.at<you.stagger.duration;
+      if (moved && !you.water && !staggering && now > nextStep) {
+        nextStep = now + (you.stamina?.running ? 285 : 360);
+        rustle(.15,.045,650);
+      }
+      forest ||= forestAudio(ensure());
+      forest.tick(you.water || waterLevel(you)>.25,mineDistance<4);
+    },
+    rattle(sector,yaw,distant=false) {
+      const now = performance.now();
+      // A far echo must never mask a nearby strike warning.
+      if (now-lastRattle<(distant ? 1600 : lastDistant ? 0 : 400)) return false;
+      lastDistant=distant;
+      lastRattle=now;
+      if (!muted) {
+        rattle?.stop();
+        rattle=playRattle(ensure(),distant ? distantMix() : warningMix(sector,yaw));
+      }
+      return true;
+    },
+    gear(job) {
+      if (job==="cook") rustle(3.5,.042,3600);
+      else if (job==="chop") {
+        const hit=ACTION_MS.chop*IMPACT/1000;
+        rustle(.19,.049,680,hit-.18);
+        tone(162,.15,.075,"sine",68,hit);
+        rustle(.19,.094,860,hit);
+      } else if (job==="twist" || job==="craft") {
+        for(let t=.12;t<ACTION_MS[job]/1000;t+=.32) rustle(.19,.036,1510+Math.random()*410,t);
+      } else if (job==="cut") {
+        rustle(.23,.085,2520,ACTION_MS.cut*IMPACT/1000);
+      } else if (job==="splash" || job==="tug") {
+        tone(270,.093,.042,"sine",570);
+        rustle(.3,.071,1050);
+      } else rustle(.38,.057,1850);
+    },
+    bell() {
+      for(const delay of [0,.39,.79]) {
+        for(const [index,hz] of [164,329,394,498,693,927].entries())
+          tone(hz,4.6-index*.53,.069/(1+index)/(1+delay*12),"sine",hz,delay);
+      }
+    },
+    chip() {
+      rustle(0.18,0.48,1300);
+      tone(1130,0.4,0.06,"sine",920);
+      tone(1960,0.55,0.035,"sine",1860);
+    },
+  };
+}
