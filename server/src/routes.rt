@@ -253,16 +253,17 @@ fn claim_pass(State(app): State<App>, cookies: Cookies, Json(body): Json<Value>)
         );
     };
     let chain = config.profile.chain_id;
-    let traits = app.world.with(|game| game.chain_traits(id));
-    let traits = if kind == "snake" { Some(traits.as_str()) } else { None };
-    let Some(signature) = sign_claim(signer, chain, contract, id, traits, &wallet, expiry) else {
+    let (traits, pictures) = app.world.with(|game| game.chain_details(id));
+    let snake = if kind == "snake" { Some((traits.as_str(), pictures.as_str())) } else { None };
+    let Some(signature) = sign_claim(signer, chain, contract, id, snake, &wallet, expiry) else {
         return app.refuse(StatusCode::SERVICE_UNAVAILABLE, "Minting is unavailable.");
     };
     let mut out = Out::new();
     out.str("kind", kind);
     out.str("id", id);
-    if let Some(traits) = traits {
+    if let Some((traits, pictures)) = snake {
         out.str("traits", traits);
+        out.str("pictures", pictures);
     }
     out.str("wallet", &wallet);
     out.num("expiry", expiry as f64);

@@ -32,6 +32,10 @@ To run the trail server against a fresh API, with a stand-in for the chain, from
 node server/tests/connected.mjs api/bazel-bin/trail_api server/bazel-bin/trail_server
 ```
 
+## The stock
+
+`POST /stock` chooses traits for new snakes and lists them for drawing. `PUT /stock/{id}` keeps the addresses of a snake's three pictures, and only then can `POST /newborns` bring it to life. [`tools/snakes/stock.mjs`](../tools/snakes/stock.mjs) does the drawing.
+
 ## Deploy
 
 See [`deploy/README.md`](../deploy/README.md). Records live in `/var/lib/rattle-trail-api`.

@@ -79,10 +79,10 @@ async function sendAndWait(tx) {
   throw new Error("Still waiting on Base. The trail records your find when the transaction lands.");
 }
 
-function encodeMint(name, { id, traits, expiry, signature }) {
-  // A snake's pass also names its traits. A gem's has none.
-  const sig = `${name}(bytes32,${traits ? "uint256," : ""}uint256,bytes)`;
-  const head = keccakHex(id) + (traits ? BigInt(traits).toString(16).padStart(64, "0") : "")
+function encodeMint(name, { id, traits, pictures, expiry, signature }) {
+  // A snake's pass also names its traits and its three pictures.
+  const sig = `${name}(bytes32,${traits ? "uint256,bytes32[3]," : ""}uint256,bytes)`;
+  const head = keccakHex(id) + (traits ? BigInt(traits).toString(16).padStart(64, "0") + pictures.slice(2) : "")
     + BigInt(expiry).toString(16).padStart(64, "0");
   const sigHex = String(signature || "").replace(/^0x/, "");
   const offset = (head.length / 2 + 32).toString(16).padStart(64, "0");

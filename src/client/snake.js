@@ -204,7 +204,6 @@ function paintSnakeLook(animal, look) {
     paintGeometry(child.geometry, look, ground, mark, belly, rattle, seed, painted);
   });
   paintEyes(animal, look);
-  addLookMarks(animal, look, mark);
 }
 
 function paintGeometry(geometry, look, ground, mark, belly, rattle, seed, painted) {
@@ -226,7 +225,9 @@ function paintGeometry(geometry, look, ground, mark, belly, rattle, seed, painte
   for (let i = 0; i < tint.count; i += 1) {
     const mat = Math.round(tint.getW(i));
     if (mat === 5) {
-      tint.setXYZ(i, rattle.r, rattle.g, rattle.b);
+      // A split rattle is dark down one side.
+      const shade = look.rare === "splitRattle" && pos.getX(i) > 0 ? 0.12 : 1;
+      tint.setXYZ(i, rattle.r * shade, rattle.g * shade, rattle.b * shade);
       continue;
     }
     if (mat !== 6) continue;
@@ -302,7 +303,27 @@ function paintHomageCoat(look, t, u, x, tint, pat, coat, i, mark, seed) {
     tint.setXYZ(i, clay.r, clay.g, clay.b);
     paintMark(tint, pat, coat, i, clay);
   }
+  const pale = new THREE.Color(0xf4ead7);
+  // A blue heat pit on each cheek, a star on the crown, a pair of collars,
+  // and a ring on the back.
+  if (look.homage === "skyPit" && t > 0.02 && t < 0.045 && Math.abs(u) > 0.8 && Math.abs(u) < 1.7) {
+    paintSolid(tint, pat, coat, i, new THREE.Color(0x4f9be0));
+  }
+  if (look.homage === "skillStar" && Math.sqrt(Math.abs(t - 0.06) / 0.035) + Math.sqrt(Math.abs(u) / 0.9) < 1) {
+    paintSolid(tint, pat, coat, i, pale);
+  }
+  if (look.homage === "contractPair" && (Math.abs(t - 0.17) < 0.006 || Math.abs(t - 0.195) < 0.006)) {
+    paintSolid(tint, pat, coat, i, pale);
+  }
+  if (look.homage === "openGoal" && Math.abs(Math.hypot((t - 0.24) / 0.024, u / 0.8) - 0.8) < 0.24) {
+    paintSolid(tint, pat, coat, i, pale);
+  }
   void x;
+}
+
+function paintSolid(tint, pat, coat, i, color) {
+  tint.setXYZ(i, color.r, color.g, color.b);
+  paintMark(tint, pat, coat, i, color);
 }
 
 function paintRareCoat(look, t, u, tint, pat, coat, i, mark) {
@@ -372,38 +393,6 @@ function irisFrom(rgb) {
     hi: rgb.map((c) => Math.min(1, c * 1.25 + 0.08)),
     outer: rgb.map((c) => c * 0.45),
   };
-}
-
-function addLookMarks(animal, look, mark) {
-  const head = animal.attachments && animal.attachments.head;
-  const back = animal.attachments && animal.attachments.back;
-  if (look.homage === "skillStar" && head) {
-    const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.01, 0), new THREE.MeshStandardMaterial({ color: 0xf4ead7 }));
-    star.position.set(0.012, 0.01, 0.008);
-    head.add(star);
-  }
-  if (look.homage === "skyPit" && head) {
-    const pit = new THREE.Mesh(new THREE.SphereGeometry(0.008, 8, 6), new THREE.MeshStandardMaterial({ color: 0x6a9bcc }));
-    pit.position.set(0.014, 0.006, 0.012);
-    head.add(pit);
-  }
-  if (look.homage === "contractPair" && head) {
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.01, 0.002, 6, 10), new THREE.MeshStandardMaterial({ color: 0xd9d0c1 }));
-    ring.position.set(0, 0.01, 0.01);
-    head.add(ring);
-  }
-  if (look.rare === "splitRattle" && back) {
-    const extra = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.01, 0.04, 8), new THREE.MeshStandardMaterial({ color: 0xcbb892 }));
-    extra.rotation.x = Math.PI / 2;
-    extra.position.set(0.02, 0.01, -0.04);
-    back.add(extra);
-  }
-  if (look.homage === "openGoal" && back) {
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.012, 0.0025, 6, 10), new THREE.MeshStandardMaterial({ color: 0xf4ead7 }));
-    ring.position.set(0, 0.01, -0.02);
-    back.add(ring);
-  }
-  void mark;
 }
 
 function setSnakeHidden(animal, hidden) {

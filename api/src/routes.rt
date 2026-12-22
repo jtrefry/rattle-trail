@@ -16,10 +16,30 @@ use crate::records::Records;
 use crate::season::{month_of, season_name, unix_now};
 
 /// First path segments that need a Bearer key.
-const PRIVATE: [&str; 9] = [
-    "/season", "/totals", "/newborns", "/claims", "/snakes", "/owners", "/gem-claims", "/scores",
+const PRIVATE: [&str; 10] = [
+    "/season", "/totals", "/stock", "/newborns", "/claims", "/snakes", "/owners", "/gem-claims", "/scores",
     "/hikers",
 ];
+
+#[derive(FromJson)]
+struct NewDraft {
+    count: i64,
+}
+
+#[derive(FromJson)]
+struct NewPictures {
+    pictures: Vec<String>,
+}
+
+#[derive(ToJson)]
+struct Drafts {
+    snakes: Vec<Value>,
+}
+
+#[derive(ToJson)]
+struct Ready {
+    ready: i64,
+}
 
 #[derive(FromJson)]
 struct NewNewborns {
@@ -71,6 +91,9 @@ pub fn router(config: &Config, store: Arc<dyn Store>) -> Router<Records> {
         .get("/openapi.json", document)
         .get("/season", season)
         .get("/totals", totals)
+        .get("/stock", stock)
+        .post("/stock", draft)
+        .put("/stock/{id}", keep_pictures)
         .get("/newborns", newborns)
         .post("/newborns", create_newborns)
         .post("/claims", claim)
@@ -113,6 +136,22 @@ fn season() -> Response {
 
 fn totals(State(records): State<Records>) -> Response {
     answer(records.totals())
+}
+
+fn stock(State(records): State<Records>) -> Response {
+    answer(records.ready().map(|ready| Ready { ready }))
+}
+
+fn draft(State(records): State<Records>, Json(body): Json<NewDraft>) -> Response {
+    answer(records.draft(body.count).map(|snakes| Drafts { snakes }))
+}
+
+fn keep_pictures(
+    State(records): State<Records>,
+    Path(id): Path<String>,
+    Json(body): Json<NewPictures>,
+) -> Response {
+    answer(records.keep_pictures(&id, &body.pictures))
 }
 
 fn newborns(State(records): State<Records>) -> Response {
@@ -181,8 +220,24 @@ fn document() -> Response {
     paths.push(("/season", item(vec![("get", read("Current season"))])));
     paths.push(("/totals", item(vec![("get", read("All-time points"))])));
     paths.push((
+        "/stock",
+        item(vec![("get", read("Snakes ready to be born")), ("post", send("List snakes to draw"))]),
+    ));
+    paths.push((
+        "/stock/{id}",
+        item(vec![(
+            "put",
+            openapi::operation(
+                "Keep where a snake's pictures are stored",
+                Some(openapi::path_param("id")),
+                Some(openapi::json_body()),
+                openapi::json_response(),
+            ),
+        )]),
+    ));
+    paths.push((
         "/newborns",
-        item(vec![("get", read("Unclaimed newborns")), ("post", send("Create one or two newborns"))]),
+        item(vec![("get", read("Unclaimed newborns")), ("post", send("Bring one or two snakes to life"))]),
     ));
     paths.push(("/claims", item(vec![("post", send("Record a confirmed snake mint"))])));
     paths.push(("/snakes/{id}", item(vec![("get", one("Read a claimed snake", "id"))])));
@@ -244,7 +299,7 @@ mod tests {
         let Some(Value::Object(paths)) = document.get("paths") else {
             panic!("paths");
         };
-        assert_eq!(paths.len(), 12);
+        assert_eq!(paths.len(), 14);
         for (path, _) in paths {
             if ["/health", "/ready", "/openapi.json"].contains(&path.as_str()) {
                 continue;
@@ -259,7 +314,13 @@ mod tests {
     #[test]
     fn a_snake_goes_from_birth_to_its_owner_over_http() {
         let router = test_router();
-        let (status, _) = call(&router, Method::Post, "/newborns", r#"{"count":1,"places":["shelf-1"]}"#);
+        let birth = r#"{"count":1,"places":["shelf-1"]}"#;
+        assert_eq!(call(&router, Method::Post, "/newborns", birth).0, 409);
+        assert_eq!(call(&router, Method::Post, "/stock", r#"{"count":1}"#).0, 200);
+        let pictures = format!(r#"{{"pictures":["{0}","{0}","{0}"]}}"#, "a".repeat(64));
+        assert_eq!(call(&router, Method::Put, "/stock/1", &pictures).0, 200);
+        assert_eq!(call(&router, Method::Get, "/stock", "").1, r#"{"ready":1}"#);
+        let (status, _) = call(&router, Method::Post, "/newborns", birth);
         assert_eq!(status, 200);
         assert!(call(&router, Method::Get, "/newborns", "").1.contains("\"chainTraits\":\"0x0000"));
         let owner = format!("/owners/{WALLET}/snake");

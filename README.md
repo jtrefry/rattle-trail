@@ -186,7 +186,7 @@ Both roles enter free. A starter adult is available on loan without ownership. G
 
 ## Newborns and claims
 
-At most 10,000 snakes can ever exist, claimed or unclaimed. Newborns appear in small batches after a random wait of 1 to 24 hours. A wallet has no claim limit.
+At most 10,000 snakes can ever exist, claimed or unclaimed. One or two newborns appear after a random wait of 15 to 60 minutes, about 56 a day, so all 10,000 take about six months. The wait goes on while 40 are unclaimed, or while no drawn snakes are left. A wallet has no claim limit.
 
 Finding a newborn is not claiming it. A claim needs a Base wallet, a mint, user-paid gas, and a $1 fee in ETH or USDC. One newborn mints once. The first successful mint wins. Early claims keep badges: `first-100`, `first-1000`, `first-10000`.
 
@@ -235,27 +235,27 @@ Live walking, bites, strikes, and mining stay off-chain. Base is for claims, gem
 - Fees: ETH or native USDC, paid to the creator wallet. ETH amounts convert from the Chainlink ETH/USD feed at transaction time
 - Joining never spends credits or starts a transaction. Historical credit records remain read-only in the updated contract source.
 - Rare achievements, such as a clean crossing, can be written as attestations for 10 cents
-- Game rules stay immutable. Admin can pause, change the treasury wallet, replace the game's signing key, and replace the contract that draws the snakes
+- Game rules stay immutable. Admin can pause, change the treasury wallet, replace the game's signing key, and replace the contract that describes the snakes
 - Deploy and mint on Base Sepolia before Base mainnet. Gem mint stays closed until the gem fee dollar amount is chosen
 
 Native USDC on Base is Circle's token `0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913`.
 
 ### Snakes on the chain
 
-A snake's picture and traits come from the contracts themselves. No other storage is involved.
+The contracts hold a snake's traits and the addresses of its three pictures: newborn, juvenile, and adult. A marketplace is always given the one for the snake's age.
 
 | Contract | Part | Can it change? |
 |---|---|---|
-| `RattleSnakes` | Owner, birth traits, birth and mint times, the 10,000 cap, one mint for each newborn | Never |
+| `RattleSnakes` | Owner, birth traits, picture addresses, birth and mint times, the 10,000 cap, one mint for each newborn | Never |
 | `RattleSnakes` | Badges | The game's key can add them, never remove them |
-| `SnakeArt` | Trait names, age, and stage | Admin can replace it with `setArt` |
-| `SnakePicture` | The picture, as SVG | Replaced together with `SnakeArt` |
+| `SnakeArt` | Trait names, age, stage, and the site the addresses belong to | Admin can replace it with `setArt` |
 
-![Two snakes, each as a newborn, a juvenile, and an adult](docs/images/snake-stages.png)
+![Four snakes, each as a newborn, a juvenile, and an adult](docs/images/snake-stages.webp)
 
-- The signed mint pass includes the snake's traits, so a player cannot mint a rarer snake than the one they found.
-- Age, stage, and the picture are worked out whenever a wallet asks, so growing costs nothing. No player's browser takes part.
-- Reading a picture is free, but providers refuse a read that does too much work. A contract test keeps it under 20 million gas.
+- We draw the pictures before a snake is born, from the game's own 3D snake: see [`tools/snakes`](tools/snakes/stock.mjs). No player's browser takes part.
+- The signed mint pass includes the snake's traits and picture addresses, so a player cannot mint a rarer snake than the one they found, or choose its picture.
+- Age and stage are worked out whenever a wallet asks, so growing costs nothing.
+- On the test trail our own server keeps the pictures, which is free. Production will keep them on Arweave: the server is to upload a snake's three pictures just before its birth, so the cost is spread over the births. That upload is not built yet.
 - The contract announces changes with [ERC-4906](https://eips.ethereum.org/EIPS/eip-4906), so marketplaces refresh the picture.
 - The trait lists in `SnakeArt.sol` and `api/src/traits.rt` must stay in the same order. Only add to the end of a list. `npm test` compares them.
 - Live play, scores, and unclaimed snakes stay on the server.

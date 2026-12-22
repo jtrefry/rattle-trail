@@ -88,7 +88,7 @@ Both live hostnames go through Cloudflare.
 |---|---|---|
 | Base Sepolia | Trail server and browser | Reading the test chain |
 
-The game's contracts are not deployed yet, so minting is off. Players will send mints from their own wallets. The server only signs the claim that allows one. The contracts hold each snake's traits and draw its picture, so no other storage is needed.
+The game's contracts are not deployed yet, so minting is off. Players will send mints from their own wallets. The server only signs the claim that allows one. The contracts hold each snake's traits and the addresses of its pictures. On the test trail, Caddy serves those pictures from `/pictures/`. A picture's name is the hash of its contents, so nobody can find one before its snake is born.
 
 ## What protects the server
 

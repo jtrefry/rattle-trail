@@ -25,12 +25,22 @@ pub const CLAIM_CAP: i64 = 10_000;
 pub const MAX_POINTS: i64 = 100_000;
 /// Snakes that may carry the same rare trait.
 const RARE_CAP: i64 = 10;
+/// Most snakes one request may list for drawing.
+const MAX_DRAFT: i64 = 100;
 
 #[derive(Clone, FromJson, ToJson)]
 struct Index {
     next: i64,
     claimed: i64,
     unclaimed: Vec<String>,
+}
+
+/// Snakes not yet born. A snake waits in `undrawn` until its pictures are
+/// stored, then in `ready` until the trail needs a newborn.
+#[derive(Clone, FromJson, ToJson)]
+struct Stock {
+    undrawn: Vec<String>,
+    ready: Vec<String>,
 }
 
 /// All-time points.
@@ -80,6 +90,80 @@ impl Records {
             .unwrap_or(Index { next: 1, claimed: 0, unclaimed: Vec::new() }))
     }
 
+    fn stock(&self) -> Result<Stock, Fault> {
+        Ok(self.read("stock")?.unwrap_or(Stock { undrawn: Vec::new(), ready: Vec::new() }))
+    }
+
+    /// How many snakes are ready to be born.
+    pub fn ready(&self) -> Result<i64, Fault> {
+        let _guard = self.lock()?;
+        i64::try_from(self.stock()?.ready.len()).map_err(|_| Fault::Store)
+    }
+
+    /// Choose traits for up to `count` snakes and list them for drawing.
+    /// Snakes left undrawn by a run that stopped early come first.
+    pub fn draft(&self, count: i64) -> Result<Vec<Value>, Fault> {
+        if count < 1 || count > MAX_DRAFT {
+            return Err(Fault::Invalid("count must be 1 to 100"));
+        }
+        let wanted = usize::try_from(count).map_err(|_| Fault::Store)?;
+        let _guard = self.lock()?;
+        let mut index = self.index()?;
+        let mut stock = self.stock()?;
+        while stock.undrawn.len() < wanted {
+            let held = index
+                .unclaimed
+                .len()
+                .saturating_add(stock.undrawn.len())
+                .saturating_add(stock.ready.len());
+            let held = i64::try_from(held).map_err(|_| Fault::Store)?;
+            if index.claimed.saturating_add(held) >= CLAIM_CAP {
+                break;
+            }
+            let id = index.next.to_string();
+            let mut fields = self.draw_traits()?;
+            fields.push(("id".to_string(), string(&id)));
+            self.write(&format!("newborn-{id}"), &Value::Object(fields))?;
+            index.next = index.next.saturating_add(1);
+            self.write("index", &index)?;
+            stock.undrawn.push(id);
+            self.write("stock", &stock)?;
+        }
+        let mut out = Vec::new();
+        for id in stock.undrawn.iter().take(wanted) {
+            out.push(self.read(&format!("newborn-{id}"))?.ok_or(Fault::Store)?);
+        }
+        Ok(out)
+    }
+
+    /// Keep where a snake's three pictures are stored, youngest first, each
+    /// as 64 hex digits. The snake can then be born. Repeating it is safe,
+    /// but pictures never change once kept.
+    pub fn keep_pictures(&self, id: &str, pictures: &[String]) -> Result<Value, Fault> {
+        if pictures.len() != 3 || !pictures.iter().all(|picture| is_address(picture)) {
+            return Err(Fault::Invalid("pictures must be three addresses of 64 hex digits"));
+        }
+        let key = record_key("newborn", id)?;
+        let _guard = self.lock()?;
+        let mut stock = self.stock()?;
+        let mut snake: Value = self.read(&key)?.ok_or(Fault::Missing("snake not found"))?;
+        let pictures = format!("0x{}", pictures.concat().to_ascii_lowercase());
+        match snake.get("chainPictures").and_then(Value::as_str) {
+            Some(kept) if kept != pictures => return Err(Fault::Conflict("pictures already kept")),
+            Some(_) => {}
+            None => {
+                set(&mut snake, "chainPictures", string(&pictures));
+                self.write(&key, &snake)?;
+            }
+        }
+        if stock.undrawn.iter().any(|other| other == id) {
+            stock.undrawn.retain(|other| other != id);
+            stock.ready.push(id.to_string());
+            self.write("stock", &stock)?;
+        }
+        Ok(snake)
+    }
+
     /// Every unclaimed newborn, oldest first.
     pub fn newborns(&self) -> Result<Vec<Value>, Fault> {
         let _guard = self.lock()?;
@@ -90,35 +174,36 @@ impl Records {
         Ok(out)
     }
 
-    /// Create one or two newborns with looks no other snake has.
+    /// Bring one or two snakes from the stock to life, chosen at random.
     pub fn create_newborns(&self, count: i64, places: &[String]) -> Result<Vec<Value>, Fault> {
         if count < 1 || count > 2 {
             return Err(Fault::Invalid("count must be 1 or 2"));
         }
         let _guard = self.lock()?;
         let mut index = self.index()?;
+        let mut stock = self.stock()?;
+        // A crash between the two writes below can leave a born snake here.
+        stock.ready.retain(|id| !index.unclaimed.iter().any(|other| other == id));
         let mut created = Vec::new();
         for turn in 0..count {
-            let waiting = i64::try_from(index.unclaimed.len()).map_err(|_| Fault::Store)?;
-            if index.claimed.saturating_add(waiting) >= CLAIM_CAP {
+            if stock.ready.is_empty() {
                 break;
             }
-            let id = index.next.to_string();
+            let id = stock.ready.swap_remove(traits::index_below(stock.ready.len())?);
             let place = usize::try_from(turn).ok().and_then(|turn| places.get(turn));
-            let mut fields = self.draw_traits()?;
-            fields.push(("id".to_string(), string(&id)));
-            fields.push(("place".to_string(), string(place.map_or("birth-cover", String::as_str))));
-            fields.push(("status".to_string(), string("unclaimed")));
-            fields.push(("bornAt".to_string(), int(unix_now())));
-            let record = Value::Object(fields);
-            self.write(&format!("newborn-{id}"), &record)?;
-            index.next = index.next.saturating_add(1);
+            let key = format!("newborn-{id}");
+            let mut record: Value = self.read(&key)?.ok_or(Fault::Store)?;
+            set(&mut record, "place", string(place.map_or("birth-cover", String::as_str)));
+            set(&mut record, "status", string("unclaimed"));
+            set(&mut record, "bornAt", int(unix_now()));
+            self.write(&key, &record)?;
             index.unclaimed.push(id);
             self.write("index", &index)?;
+            self.write("stock", &stock)?;
             created.push(numbered(record)?);
         }
         if created.is_empty() {
-            return Err(Fault::Conflict("claim cap reached"));
+            return Err(Fault::Conflict("no snakes are ready to be born"));
         }
         Ok(created)
     }
@@ -316,6 +401,12 @@ fn numbered(mut newborn: Value) -> Result<Value, Fault> {
     Ok(newborn)
 }
 
+fn is_address(text: &str) -> bool {
+    text.len() == 64
+        && text.bytes().all(|byte| byte.is_ascii_hexdigit())
+        && text.bytes().any(|byte| byte != b'0')
+}
+
 fn aged(mut snake: Value) -> Value {
     let now = unix_now();
     let born = match snake.get("bornAt") {
@@ -374,8 +465,21 @@ mod tests {
     const ANN: &str = "0xAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
     const BOB: &str = "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
 
+    /// Records with `count` snakes drawn and ready to be born.
+    fn stocked(count: i64) -> Records {
+        let records = Records::new(Arc::new(MemoryStore::new()));
+        for snake in records.draft(count).unwrap() {
+            records.keep_pictures(&text(&snake, "id"), &pictures("a")).unwrap();
+        }
+        records
+    }
+
     fn records() -> Records {
-        Records::new(Arc::new(MemoryStore::new()))
+        stocked(2)
+    }
+
+    fn pictures(digit: &str) -> Vec<String> {
+        vec![digit.repeat(64), "b".repeat(64), "c".repeat(64)]
     }
 
     fn text(value: &Value, name: &str) -> String {
@@ -387,24 +491,26 @@ mod tests {
         let records = records();
         let made = records.create_newborns(2, &["shelf-1".to_string()]).unwrap();
         assert_eq!(made.len(), 2);
-        assert_eq!(text(&made[0], "id"), "1");
+        assert_eq!(records.ready().unwrap(), 0);
+        assert_eq!(text(&made[0], "chainPictures"), format!("0x{}", pictures("a").concat()));
         assert_eq!(text(&made[0], "place"), "shelf-1");
         assert_eq!(text(&made[1], "place"), "birth-cover");
         assert_eq!(records.newborns().unwrap(), made);
         assert_eq!(text(&made[0], "chainTraits").len(), 66);
         assert_eq!(records.owned_snake(ANN), Err(Fault::Missing("no snake for this wallet")));
-        let snake = records.claim("1", ANN, "0xmint").unwrap();
+        let id = text(&made[0], "id");
+        let snake = records.claim(&id, ANN, "0xmint").unwrap();
         assert_eq!(text(&snake, "stage"), "newborn");
         assert_eq!(text(&snake, "badge"), "first-100");
-        assert_eq!(text(&records.owned_snake(&ANN.to_ascii_lowercase()).unwrap(), "id"), "1");
+        assert_eq!(text(&records.owned_snake(&ANN.to_ascii_lowercase()).unwrap(), "id"), id);
         let left = records.newborns().unwrap();
         assert_eq!(left.len(), 1);
-        assert_eq!(text(&left[0], "id"), "2");
+        assert_eq!(left[0], made[1]);
     }
 
     #[test]
     fn a_repeated_claim_counts_once_and_a_second_wallet_is_refused() {
-        let records = records();
+        let records = stocked(1);
         records.create_newborns(1, &[]).unwrap();
         let first = records.claim("1", ANN, "").unwrap();
         assert_eq!(records.claim("1", ANN, "").unwrap(), first);
@@ -415,7 +521,7 @@ mod tests {
 
     #[test]
     fn a_claim_cut_off_before_the_index_finishes_on_retry() {
-        let records = records();
+        let records = stocked(1);
         records.create_newborns(1, &[]).unwrap();
         let before = records.index().unwrap();
         records.claim("1", ANN, "").unwrap();
@@ -428,13 +534,62 @@ mod tests {
     }
 
     #[test]
-    fn the_claim_cap_counts_waiting_newborns() {
-        let records = records();
-        records
-            .write("index", &Index { next: 50, claimed: CLAIM_CAP - 1, unclaimed: Vec::new() })
-            .unwrap();
-        assert_eq!(records.create_newborns(2, &[]).unwrap().len(), 1);
-        assert_eq!(records.create_newborns(1, &[]), Err(Fault::Conflict("claim cap reached")));
+    fn a_snake_is_born_only_after_its_pictures_are_kept() {
+        let records = Records::new(Arc::new(MemoryStore::new()));
+        let none = Err(Fault::Conflict("no snakes are ready to be born"));
+        assert_eq!(records.create_newborns(1, &[]), none);
+        let drafts = records.draft(2).unwrap();
+        // A run that stopped early gets the same snakes again.
+        assert_eq!(records.draft(2).unwrap(), drafts);
+        assert_eq!(records.create_newborns(1, &[]), none);
+        let id = text(&drafts[1], "id");
+        let kept = records.keep_pictures(&id, &pictures("a")).unwrap();
+        assert_eq!(records.keep_pictures(&id, &pictures("A")).unwrap(), kept);
+        assert_eq!(
+            records.keep_pictures(&id, &pictures("d")),
+            Err(Fault::Conflict("pictures already kept"))
+        );
+        assert_eq!(records.ready().unwrap(), 1);
+        let born = records.create_newborns(2, &[]).unwrap();
+        assert_eq!(born.len(), 1);
+        assert_eq!(text(&born[0], "id"), id);
+        records.keep_pictures(&id, &pictures("a")).unwrap();
+        assert_eq!(records.ready().unwrap(), 0);
+        assert_eq!(records.draft(1).unwrap()[0], drafts[0]);
+    }
+
+    #[test]
+    fn bad_pictures_and_counts_are_refused() {
+        let records = Records::new(Arc::new(MemoryStore::new()));
+        let id = text(&records.draft(1).unwrap()[0], "id");
+        assert!(records.keep_pictures(&id, &pictures("a")[..2]).is_err());
+        assert!(records.keep_pictures(&id, &pictures("x")).is_err());
+        assert!(records.keep_pictures(&id, &pictures("0")).is_err());
+        assert_eq!(records.keep_pictures("9", &pictures("a")), Err(Fault::Missing("snake not found")));
+        assert!(records.draft(0).is_err());
+        assert!(records.draft(MAX_DRAFT + 1).is_err());
+    }
+
+    #[test]
+    fn a_birth_cut_off_before_the_stock_is_saved_happens_once() {
+        let records = stocked(2);
+        let before = records.stock().unwrap();
+        let first = records.create_newborns(1, &[]).unwrap();
+        records.write("stock", &before).unwrap();
+        let second = records.create_newborns(2, &[]).unwrap();
+        assert_eq!(second.len(), 1);
+        assert!(text(&second[0], "id") != text(&first[0], "id"));
+    }
+
+    #[test]
+    fn the_claim_cap_counts_every_snake_not_yet_claimed() {
+        let records = stocked(1);
+        let mut index = records.index().unwrap();
+        index.claimed = CLAIM_CAP - 3;
+        records.write("index", &index).unwrap();
+        assert_eq!(records.draft(5).unwrap().len(), 2);
+        records.create_newborns(1, &[]).unwrap();
+        assert_eq!(records.draft(5).unwrap().len(), 2);
     }
 
     #[test]
@@ -472,7 +627,7 @@ mod tests {
 
     #[test]
     fn drawn_traits_differ_at_a_glance() {
-        let records = records();
+        let records = stocked(80);
         for _ in 0..40 {
             records.create_newborns(2, &[]).unwrap();
         }

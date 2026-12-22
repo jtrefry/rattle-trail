@@ -19,6 +19,7 @@ flowchart LR
 - **Firewall:** `rattle-trail-test-fw`. Ports 80 and 443 accept only Cloudflare's ranges. SSH accepts only the admin address, with keys only.
 - **TLS:** Cloudflare SSL mode Full (strict). Caddy serves a Cloudflare Origin CA certificate. Its private key was made on the server and never left it.
 - **Services:** [`trail-server.service`](trail-server.service) and [`trail-api.service`](trail-api.service) are hardened systemd units that run as throwaway users. Binaries and the page's files are in `/opt/rattle`, records in `/var/lib/rattle-trail` and `/var/lib/rattle-trail-api`. [`rattle-service.service`](rattle-service.service) is the template for another one.
+- **Pictures:** `/var/lib/rattle-pictures`, served by Caddy. Make the folder once: `install -d -m 755 /var/lib/rattle-pictures`. Backups leave it out.
 - **Secrets:** `/etc/rattle/trail-server.env` and `/etc/rattle/trail-api.env`, readable by root only. The keys were made on the server.
 
 ## Deploy
@@ -50,6 +51,8 @@ npm run contracts:testnet
 2. Runs the contract tests, then deploys and checks `Rattle Trail Test N`, one number higher than the last.
 3. Backs up the test records, then clears the old snakes. Scores, hiker looks, and gems stay.
 4. Points the trail at the new contracts and checks that it answers. If it does not, the old records and contracts go back.
+
+The new trail is empty until you draw snakes. See the next section.
 
 Deploy the matching server first: the command reads the signing address from it. It needs Docker, `npm ci`, and a file named `.env.testnet` in the repo root, which git ignores:
 
@@ -110,6 +113,18 @@ ls /var/lib/rattle-traffic/reports
 The last command reports on the traffic so far, at any time. The report comes from Caddy's visitor log in `/var/log/caddy`, which holds visitors' IP addresses. The log is deleted within 7 days and reports after 90. Never copy either into this repo.
 
 Caddy also refuses page files with a query, such as `/game.js?x=1`, because those skip Cloudflare's cache.
+
+## Draw snakes
+
+The trail takes its newborns from a stock of drawn snakes, at random. On a Mac with Google Chrome, after `npm ci`:
+
+```
+npm run snakes              draw 10
+npm run snakes -- 10000     draw them all
+npm run snakes -- --count   how many are ready
+```
+
+A snake takes about 4 seconds to draw, plus the time to send about 1.3 MB. Each is sent as soon as it is drawn, and none stay on the Mac. Stopping early is safe: the next run draws the snakes that were left. It uses `DEPLOY_HOST` from `.env.testnet`. The API's key is read on the server and never leaves it.
 
 ## Backups
 

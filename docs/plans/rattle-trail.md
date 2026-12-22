@@ -137,7 +137,7 @@ A young snake can move past the birth place, and it still needs time to grow int
 - The live trail keeps a spawn clock. It creates the next batch after a random wait of 1 to 24 hours, even if older unclaimed snakes are still on the trail.
 - The next batch never exceeds the snakes still left under the 10,000 cap, counting claimed snakes and unclaimed snakes together.
 - The live trail decides when and where a newborn appears. The Rattle API creates the newborn record and unique traits. The trail server only makes that call.
-- A newborn's traits are fixed when the API creates it. The mint pass carries them to the contract, which stores them and draws the picture. Nothing is uploaded anywhere.
+- A snake's traits are fixed when the API lists it for drawing. Its three pictures are drawn and stored before it can be born. The mint pass carries the traits and the picture addresses to the contract, which stores both.
 - A hiker who wants a newborn must walk to the birth cover and find it there. The newborn stays off the board until it is inside sight range.
 - Finding is not claiming. Claim needs a Base wallet, a mint, user-paid gas in ETH, and a $1 fee in ETH or USDC to the creator wallet.
 - A player cannot claim unless the Base wallet has enough ETH for gas and enough ETH or USDC for the $1 fee. If the wallet is short, the claim button stays closed and the newborn stays on the board.
@@ -401,8 +401,8 @@ flowchart LR
 - The live trail holds the live locations of players and owner-played claimed snakes, plus height, stance, hiding, strikes, bites, rattles, newborn spawns, mine picks, gems, and the time-weighted snake count used to scale each hike's finish score. Collision, jump, climb, crouch, and water movement are checked there.
 - Uniqueness and the 10,000 claim cap live on the Rattle API, also server-side. The API stores used trait keys, rare-slot counts, and claimed snakes. The browser never assigns traits or claim numbers.
 - Walking, crawling, hiding, jumps, and bites stay on the live trail so the live game does not wait on the API hop.
-- Newborn birth uses both sides. The spawn clock fires after the random 1 to 24 hour wait, then checks that claimed and unclaimed snakes together are still under 10,000. It then picks one or two birth places and asks the private Rattle API to create the records. The API draws unused traits, reserves any rare slot, stores the newborn, and returns the newborns. The trail server places each newborn on the live trail at once. A player sees an unclaimed snake only after walking into sight range. The trail server never invents traits.
-- After a batch is published, the live trail schedules the next spawn for a random time 1 to 24 hours later. Unclaimed snakes stay on the trail.
+- Newborn birth uses both sides. The spawn clock fires after the random 15 to 60 minute wait, then checks that claimed and unclaimed snakes together are still under 10,000. It then picks one or two birth places and asks the private Rattle API for that many newborns. The API takes them at random from its stock of drawn snakes. It chose their unused traits, and reserved any rare slot, when it listed them for drawing. If the stock is empty, nothing is born, and the trail asks again. The trail server places each newborn on the live trail at once. A player sees an unclaimed snake only after walking into sight range. The trail server never invents traits.
+- After a batch is published, the live trail schedules the next spawn for a random time 15 to 60 minutes later. Unclaimed snakes stay on the trail.
 - If the snake is claimed, the API turns the newborn into a claimed snake. The live trail then removes that unclaimed snake from the live trail and tells every player who currently has it in sight.
 - A claim stays closed unless the wallet has enough ETH for gas and enough ETH or USDC for the $1 fee. A short wallet leaves the newborn on the board.
 - Spring can still favor the short end of the wait. The wait and the claim gate still apply.
@@ -507,7 +507,7 @@ Do the API work in `rattle-trail/api/` on the VM, one change at a time, with tes
 - The contract stores each newborn id. One newborn can mint only once. If two wallets race, the first successful mint wins. The later transaction fails and does not take the fee.
 - Payment and mint happen in one transaction. A snake is claimed only after that transaction succeeds. The API records the claim only after the mint is confirmed. A failed or unpaid transaction leaves the newborn unclaimed.
 - A wallet without enough ETH for gas, or without enough ETH or USDC for the $1 fee, cannot start a claim. The newborn stays on the board.
-- Traits are fixed at mint. The contract stores them and returns the traits and picture itself. Age and stage come from the birth time. The game can add badges, never remove them.
+- Traits are fixed at mint. The contract stores them with the picture addresses. Age and stage come from the birth time. The game can add badges, never remove them.
 - Gems mint as their own Base NFTs, separate from the snake ERC-721. The signed gem claim names the gem id and the wallet. One gem id mints once. A gem is owned only after that mint succeeds.
 - The game rules stay immutable: 10,000 cap, fees, signed mint, one newborn per token, and one gem per token. Admin can pause, change the treasury wallet, replace the snake signing key, and replace the contract that draws the snakes. Admin cannot change owners, birth traits, or the cap.
 - On the test network, a new version of the contracts starts a new numbered collection and clears the old snakes. On Base mainnet the collection is deployed once and never replaced.

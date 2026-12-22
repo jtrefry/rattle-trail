@@ -109,19 +109,20 @@ pub fn sign_claim(
     chain_id: u64,
     contract: &str,
     id: &str,
-    traits: Option<&str>,
+    snake: Option<(&str, &str)>,
     owner: &str,
     expiry: u64,
 ) -> Option<String> {
     let mut packed = word(chain_id).to_vec();
     packed.extend(unhex(&wallet(contract)?)?);
     packed.extend_from_slice(&keccak256(id.as_bytes()));
-    if let Some(traits) = traits {
-        let traits = unhex(traits)?;
-        if traits.len() != 32 {
+    if let Some((traits, pictures)) = snake {
+        let (traits, pictures) = (unhex(traits)?, unhex(pictures)?);
+        if traits.len() != 32 || pictures.len() != 96 {
             return None;
         }
         packed.extend(traits);
+        packed.extend(pictures);
     }
     packed.extend(unhex(&wallet(owner)?)?);
     packed.extend_from_slice(&word(expiry));
@@ -263,17 +264,19 @@ mod tests {
         let key = signing_key(KEY).unwrap();
         let contract = format!("0x{}", "2A".repeat(20));
         let owner = format!("0x{}", "1b".repeat(20));
-        let sign = |contract: &str, traits| {
-            sign_claim(&key, 84532, contract, "newborn-7", traits, &owner, 4_000_000_000)
+        let sign = |contract: &str, snake| {
+            sign_claim(&key, 84532, contract, "newborn-7", snake, &owner, 4_000_000_000)
         };
         let pass = sign(&contract, None).unwrap();
         assert_eq!(pass, "0x51db37ad551d9ccd0ee62f475c44705fa58e4705abbf4047dd704437b57da70673352282dc94ead17dcd0bc94d1f82b6e699f599a3e96701bd4f8fb21202f1cc1b");
         // test/Snakes.t.sol accepts this same pass for a snake.
         let traits = "0x000000000000000000000000006b49d20009fbf1010803020202040302060702";
-        let pass = sign(&contract, Some(traits)).unwrap();
-        assert_eq!(pass, "0xeed9d186d7600c750ebf06af964e3736f73a161711ddc98916292ed90272a9d852ab5fe718a9b6e407f9a83809b5c9d6690a1d21422838324cbcce95d16b32e11b");
+        let pictures = format!("0x{}1fb{}{}", "0".repeat(63), "0".repeat(62), "f".repeat(64));
+        let pass = sign(&contract, Some((traits, pictures.as_str()))).unwrap();
+        assert_eq!(pass, "0xed874c30469d579b8d5e1e926a4884e816ceddcd8b28e2a1bbb9730ba27ee58d37e13255d301422c1be20ee44907136700663e4bb52dd4b450f71fc9224bb7be1c");
         assert!(sign("", None).is_none());
-        assert!(sign(&contract, Some("0x01")).is_none());
+        assert!(sign(&contract, Some(("0x01", pictures.as_str()))).is_none());
+        assert!(sign(&contract, Some((traits, ""))).is_none());
         assert_eq!(key_address(&key), "0x2c7536e3605d9c16a7a3d7b1898e529396a65c23");
     }
 

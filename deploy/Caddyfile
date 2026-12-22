@@ -45,6 +45,19 @@
 
 testnet.rattletrail.com {
 	tls /etc/caddy/tls/testnet.pem /etc/caddy/tls/testnet.key
+
+	# The test snakes' pictures, put here by "npm run snakes". A name is the
+	# hash of its picture, so a picture never changes.
+	@picture path_regexp ^/pictures/[A-Za-z0-9_-]{43}$
+	handle @picture {
+		root * /var/lib/rattle-pictures
+		uri strip_prefix /pictures
+		header Content-Type image/webp
+		header Cache-Control "public, max-age=31536000, immutable"
+		header Access-Control-Allow-Origin *
+		header X-Content-Type-Options nosniff
+		file_server
+	}
 	import trail
 }
 

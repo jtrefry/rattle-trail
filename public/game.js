@@ -98771,7 +98771,6 @@ ${shader.vertexShader}`.replace(
       paintGeometry(child.geometry, look, ground, mark, belly, rattle2, seed, painted2);
     });
     paintEyes(animal, look);
-    addLookMarks(animal, look, mark);
   }
   function paintGeometry(geometry, look, ground, mark, belly, rattle2, seed, painted2) {
     const tint = geometry.getAttribute("aTint") || geometry.getAttribute("iTint");
@@ -98792,7 +98791,8 @@ ${shader.vertexShader}`.replace(
     for (let i = 0; i < tint.count; i += 1) {
       const mat = Math.round(tint.getW(i));
       if (mat === 5) {
-        tint.setXYZ(i, rattle2.r, rattle2.g, rattle2.b);
+        const shade = look.rare === "splitRattle" && pos.getX(i) > 0 ? 0.12 : 1;
+        tint.setXYZ(i, rattle2.r * shade, rattle2.g * shade, rattle2.b * shade);
         continue;
       }
       if (mat !== 6) continue;
@@ -98845,8 +98845,8 @@ ${shader.vertexShader}`.replace(
       paintMark(tint, pat, coat, i, mark);
     }
     if (look.homage === "hhhBands" && (Math.abs(t - 0.28) < 0.012 || Math.abs(t - 0.34) < 0.012 || Math.abs(t - 0.4) < 0.012)) {
-      const pale = new Color(16050903);
-      paintMark(tint, pat, coat, i, pale);
+      const pale2 = new Color(16050903);
+      paintMark(tint, pat, coat, i, pale2);
     }
     if (look.homage === "proofLine" && Math.abs(u2) < 0.16 && t > 0.18 && t < 0.7) {
       paintMark(tint, pat, coat, i, new Color(16050903));
@@ -98865,7 +98865,24 @@ ${shader.vertexShader}`.replace(
       tint.setXYZ(i, clay.r, clay.g, clay.b);
       paintMark(tint, pat, coat, i, clay);
     }
+    const pale = new Color(16050903);
+    if (look.homage === "skyPit" && t > 0.02 && t < 0.045 && Math.abs(u2) > 0.8 && Math.abs(u2) < 1.7) {
+      paintSolid(tint, pat, coat, i, new Color(5217248));
+    }
+    if (look.homage === "skillStar" && Math.sqrt(Math.abs(t - 0.06) / 0.035) + Math.sqrt(Math.abs(u2) / 0.9) < 1) {
+      paintSolid(tint, pat, coat, i, pale);
+    }
+    if (look.homage === "contractPair" && (Math.abs(t - 0.17) < 6e-3 || Math.abs(t - 0.195) < 6e-3)) {
+      paintSolid(tint, pat, coat, i, pale);
+    }
+    if (look.homage === "openGoal" && Math.abs(Math.hypot((t - 0.24) / 0.024, u2 / 0.8) - 0.8) < 0.24) {
+      paintSolid(tint, pat, coat, i, pale);
+    }
     void x;
+  }
+  function paintSolid(tint, pat, coat, i, color) {
+    tint.setXYZ(i, color.r, color.g, color.b);
+    paintMark(tint, pat, coat, i, color);
   }
   function paintRareCoat(look, t, u2, tint, pat, coat, i, mark) {
     if (look.rare === "crown" && t < 0.08 && Math.abs(u2) < 0.55) paintMark(tint, pat, coat, i, new Color(13935178));
@@ -98930,37 +98947,6 @@ ${shader.vertexShader}`.replace(
       hi: rgb.map((c) => Math.min(1, c * 1.25 + 0.08)),
       outer: rgb.map((c) => c * 0.45)
     };
-  }
-  function addLookMarks(animal, look, mark) {
-    const head = animal.attachments && animal.attachments.head;
-    const back = animal.attachments && animal.attachments.back;
-    if (look.homage === "skillStar" && head) {
-      const star = new Mesh(new OctahedronGeometry(0.01, 0), new MeshStandardMaterial({ color: 16050903 }));
-      star.position.set(0.012, 0.01, 8e-3);
-      head.add(star);
-    }
-    if (look.homage === "skyPit" && head) {
-      const pit = new Mesh(new SphereGeometry(8e-3, 8, 6), new MeshStandardMaterial({ color: 6986700 }));
-      pit.position.set(0.014, 6e-3, 0.012);
-      head.add(pit);
-    }
-    if (look.homage === "contractPair" && head) {
-      const ring = new Mesh(new TorusGeometry(0.01, 2e-3, 6, 10), new MeshStandardMaterial({ color: 14274753 }));
-      ring.position.set(0, 0.01, 0.01);
-      head.add(ring);
-    }
-    if (look.rare === "splitRattle" && back) {
-      const extra = new Mesh(new CylinderGeometry(8e-3, 0.01, 0.04, 8), new MeshStandardMaterial({ color: 13351058 }));
-      extra.rotation.x = Math.PI / 2;
-      extra.position.set(0.02, 0.01, -0.04);
-      back.add(extra);
-    }
-    if (look.homage === "openGoal" && back) {
-      const ring = new Mesh(new TorusGeometry(0.012, 25e-4, 6, 10), new MeshStandardMaterial({ color: 16050903 }));
-      ring.position.set(0, 0.01, -0.02);
-      back.add(ring);
-    }
-    void mark;
   }
   function setSnakeHidden(animal, hidden) {
     animal.object.traverse((child) => {
@@ -101653,9 +101639,9 @@ ${shader.vertexShader}`.replace(
     }
     throw new Error("Still waiting on Base. The trail records your find when the transaction lands.");
   }
-  function encodeMint(name, { id, traits, expiry, signature }) {
-    const sig = `${name}(bytes32,${traits ? "uint256," : ""}uint256,bytes)`;
-    const head = keccakHex(id) + (traits ? BigInt(traits).toString(16).padStart(64, "0") : "") + BigInt(expiry).toString(16).padStart(64, "0");
+  function encodeMint(name, { id, traits, pictures, expiry, signature }) {
+    const sig = `${name}(bytes32,${traits ? "uint256,bytes32[3]," : ""}uint256,bytes)`;
+    const head = keccakHex(id) + (traits ? BigInt(traits).toString(16).padStart(64, "0") + pictures.slice(2) : "") + BigInt(expiry).toString(16).padStart(64, "0");
     const sigHex = String(signature || "").replace(/^0x/, "");
     const offset = (head.length / 2 + 32).toString(16).padStart(64, "0");
     const len2 = (sigHex.length / 2).toString(16).padStart(64, "0");

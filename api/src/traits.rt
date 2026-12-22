@@ -125,6 +125,12 @@ pub fn draw_rare() -> Result<Option<&'static str>, Fault> {
     pick(&RARES).map(Some)
 }
 
+/// A random place in a list of `count` items.
+pub fn index_below(count: usize) -> Result<usize, Fault> {
+    let count = u32::try_from(count).map_err(|_| Fault::Store)?;
+    usize::try_from(random(count)?).map_err(|_| Fault::Store)
+}
+
 fn text(name: &str, value: &str) -> (String, Value) {
     (name.to_string(), Value::String(value.to_string()))
 }
@@ -134,9 +140,7 @@ fn number(name: &str, value: u32) -> (String, Value) {
 }
 
 fn pick(items: &[&'static str]) -> Result<&'static str, Fault> {
-    let count = u32::try_from(items.len()).map_err(|_| Fault::Store)?;
-    let index = usize::try_from(random(count)?).map_err(|_| Fault::Store)?;
-    items.get(index).copied().ok_or(Fault::Store)
+    items.get(index_below(items.len())?).copied().ok_or(Fault::Store)
 }
 
 /// A number below `limit`, which must not be zero. The bias from the

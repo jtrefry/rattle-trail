@@ -64,14 +64,22 @@ async function start(binary,env) {
   }};
 }
 
-async function call(url,path,body) {
-  const response=await fetch(url+path,{method:body ? "POST" : "GET",body:body && JSON.stringify(body),
+async function call(url,path,body,method=body ? "POST" : "GET") {
+  const response=await fetch(url+path,{method,body:body && JSON.stringify(body),
     headers:{Authorization:"Bearer "+key,"Content-Type":"application/json"}});
   return {status:response.status,body:await response.json()};
 }
 
+// Snakes with pictures, ready to be born.
+async function stock(url,count) {
+  const pictures=["a","b","c"].map(digit=>digit.repeat(64));
+  for (const {id} of (await call(url,"/stock",{count})).body.snakes)
+    assert.equal((await call(url,"/stock/"+id,{pictures},"PUT")).status,200);
+}
+
 try {
   const api=await start(apiBinary,{PORT:"18091",DATA_DIR:join(folder,"api"),API_KEYS:key});
+  await stock(api.url,3);
   const {body:{newborns:[minted]}}=await call(api.url,"/newborns",{count:1,places:["North River"]});
   mkdirSync(join(folder,"trail"));
   const world=join(folder,"trail","world.json");
@@ -102,6 +110,7 @@ try {
     const number=BigInt(snake.chainTraits);
     assert.equal(number>>120n,BigInt(snake.bornAt));
     assert.equal((number>>96n)&0xffffffn,BigInt(snake.markSeed));
+    assert.equal(snake.chainPictures,"0x"+"a".repeat(64)+"b".repeat(64)+"c".repeat(64));
   }
   console.log(born.length+" born, with traits for the contract");
 
@@ -125,6 +134,8 @@ try {
   const fresh=await start(apiBinary,{PORT:"18091",DATA_DIR:join(folder,"api"),API_KEYS:key});
   assert.equal((await call(fresh.url,"/snakes/"+minted.id)).status,404);
   assert.deepEqual((await call(fresh.url,"/newborns")).body.newborns,[]);
+  assert.equal((await call(fresh.url,"/stock")).body.ready,0);
+  await stock(fresh.url,2);
   trail=await start(trailBinary,env);
   assert.equal(await points(),before);
   const next=await until("a birth in the new collection",async()=>(await call(fresh.url,"/newborns")).body.newborns[0]);

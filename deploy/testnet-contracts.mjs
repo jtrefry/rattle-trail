@@ -80,9 +80,10 @@ process.on("exit",()=>rmSync(work,{recursive:true,force:true}));
 // In the container, so everyone deploys the same bytes. The key goes in the
 // environment, where other users of this machine cannot list it.
 const forge=(...args)=>run("docker",["run","--rm","--network","host","--user",`${process.getuid()}:${process.getgid()}`,
-  "-e","HOME=/tmp","-e","DEPLOYER_KEY","-e","TREASURY","-e","SIGNER","-e","COLLECTION",
+  "-e","HOME=/tmp","-e","DEPLOYER_KEY","-e","TREASURY","-e","SIGNER","-e","COLLECTION","-e","PICTURES",
   "-v",`${root}:/repo:ro`,"-v",`${work}:/tmp/rattle-trail`,"-w","/repo","--entrypoint","forge",FOUNDRY,...args],
-  {name:"forge "+args[0],env:{...env,DEPLOYER_KEY:key.startsWith("0x") ? key : "0x"+key,TREASURY:treasury,SIGNER:signer,COLLECTION:collection}});
+  {name:"forge "+args[0],env:{...env,DEPLOYER_KEY:key.startsWith("0x") ? key : "0x"+key,TREASURY:treasury,SIGNER:signer,COLLECTION:collection,PICTURES:pictures}});
+const pictures=site+"/pictures/";
 console.log("testing the contracts");
 forge("test");
 console.log(`deploying ${collection}`);
@@ -92,7 +93,8 @@ const made=name=>sent.find(tx=>tx.contractName===name && tx.transactionType==="C
 const [snakes,play,art]=["RattleSnakes","RattlePlay","SnakeArt"].map(made);
 if (string(await view(snakes,"name()"))!==collection || address(await view(snakes,"signer()"))!==signer
   || address(await view(snakes,"treasury()"))!==treasury.toLowerCase() || address(await view(snakes,"art()"))!==art
-  || address(await view(play,"treasury()"))!==treasury.toLowerCase())
+  || address(await view(play,"treasury()"))!==treasury.toLowerCase()
+  || string(await view(art,"base()"))!==pictures)
   stop("the new contracts do not answer as expected. The trail still uses the old ones.");
 console.log(`snakes ${snakes}\nplay   ${play}`);
 if (rehearsal) process.exit(0);
@@ -141,4 +143,4 @@ const sshKey=env.DEPLOY_KEY || join(env.HOME,".ssh/rattle_linode");
 run("ssh",["-i",sshKey,host,"sh -s"],{name:"the switch on the server",input:script,stdio:["pipe","inherit","inherit"]});
 const after=await settings();
 if (after.snake.toLowerCase()!==snakes || after.play.toLowerCase()!==play) stop(`${site} does not show the new contracts.`);
-console.log(`${collection} is live on ${site}`);
+console.log(`${collection} is live on ${site}. Its trail is empty until you draw snakes: npm run snakes`);
