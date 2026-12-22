@@ -8,6 +8,7 @@
 // of the skull, 1 the tip of the snout, and heights start at the belly.
 
 import { SDFModel, polySD } from "animal:core/sdf/sdf.js";
+import { floorOf, roofOf, slim } from "./mouth.js";
 
 // Each row: how far along, then half widths and heights of four edges, from
 // the middle of the crown down to the lip, and how round the edges are.
@@ -76,12 +77,6 @@ function through({ from, to, table }, blunt) {
   };
 }
 
-/** How wide a young head is there, next to an adult's: narrow at the jaws, as
- * their muscles are small, and at the snout, which grows square with age. */
-const slim = (along, youth) => {
-  const ease = (a, b) => { const t = Math.min(1, Math.max(0, (along - a) / (b - a))); return t * t * (3 - 2 * t); };
-  return 1 - youth * (.13 * (1 - ease(.25, .60)) + .17 * ease(.66, 1));
-};
 const shaped = (rows, youth) => rows.map(([along, ...row]) => {
   const k = slim(along, youth), round = 1 + .35 * youth * Math.max(0, along - .6) / .4;
   // Widths are at 1, 3 and 5. The crown is a little more domed.
@@ -117,8 +112,12 @@ export function sculptHead(model, base, long, neck, youth = 0) {
       both(s => model.ell({ ...head, tag: "nostril", c: at(.190 * s * tip, .232, .900), r: [.045 * long, .030 * long, .021 * long], axis: [0, .35, 1], k: .008 * long, carve: true }));
       both(s => model.ell({ ...head, tag: "pit", c: at(.215 * s * pit, .172, .775), r: [.062 * long, .029 * long, .034 * long], k: .01 * long, carve: true }));
       model.ell({ ...head, tag: "notch", c: at(0, .130, 1.02), r: [.026 * long, .024 * long, .06 * long], k: .008 * long, carve: true });
+      loft(roofOf(youth), { ...head, tag: "roof", k: .008 * long, carve: true });
     },
-    jaw() { loft(lower, { ...jaw, tag: "mandible", k: 0 }); },
+    jaw() {
+      loft(lower, { ...jaw, tag: "mandible", k: 0 });
+      loft(floorOf(youth), { ...jaw, tag: "floor", k: .008 * long, carve: true });
+    },
   };
 }
 

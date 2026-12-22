@@ -11,6 +11,7 @@
 
 import * as THREE from "three";
 import { setScales } from "../snake-model/scales.js";
+import { FANG, mouthAt } from "../snake-model/mouth.js";
 import { APART, LEAN, ringCount, ringsOf } from "../snake-model/rattle.js";
 
 // Body, markings, and the thin edge around each marking.
@@ -34,6 +35,9 @@ const mix = (a, b, k) => a.clone().lerp(b, k);
 const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
 const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 
+/** 1 at birth, 0 when grown. */
+export const youthOf = look => ({ newborn: 1, juvenile: .45 })[look.stage] || 0;
+
 /** The colors one snake is painted with. */
 function colorsOf(look) {
   let [body, mark, edge] = (PALETTES[look.palette] || PALETTES.sand).map(linear);
@@ -48,7 +52,7 @@ function colorsOf(look) {
   if (look.rare === "melanistic") [body, mark, edge] = [0x17171c, 0x020203, 0x4a4a62].map(linear);
   if (look.rare === "ivoryGhost") [body, mark, edge] = [0xfbf6ea, 0xe6dac2, 0xffffff].map(linear);
   // Young snakes are crisp and bright. The colors dull a little with age.
-  const youth = { newborn: 1, juvenile: .45 }[look.stage] || 0;
+  const youth = youthOf(look);
   if (youth && look.rare !== "albino" && look.rare !== "melanistic" && look.rare !== "ivoryGhost") {
     mark = mix(mark, linear(0x000000), .35 * youth); edge = mix(edge, linear(0xffffff), .35 * youth); body.offsetHSL(0, .06 * youth, .035 * youth);
   }
@@ -234,7 +238,7 @@ function setRows(animal, look) {
 
 const RINGS = 400;
 function paintPart({ tint, pat, coat, surf, pos, nrm, bone }, look, rig, jawBone) {
-  const colors = colorsOf(look), roll = dice(Math.max(1, Number(look.markSeed) || 1));
+  const youth = youthOf(look), colors = colorsOf(look), roll = dice(Math.max(1, Number(look.markSeed) || 1));
   const neck = rig.v0b.z;
   let end = Infinity;
   for (let i = 0; i < pos.count; i++) if (tint.getW(i) === 6) end = Math.min(end, pos.getZ(i));
@@ -262,11 +266,20 @@ function paintPart({ tint, pat, coat, surf, pos, nrm, bone }, look, rig, jawBone
     if (material === 4) {
       // The tongue: dark red in the mouth, black at the tips.
       const c = mix(linear(0x5a1210), linear(0x0d0709), smooth(.3, .66, -s / long));
-      tint.setXYZ(i, c.r, c.g, c.b); surf.setX(i, .55);
+      tint.setXYZ(i, c.r, c.g, c.b); surf.setX(i, .35);
     }
-    // The front of the roof of the mouth is lip.
-    if (material === 3 && -s / long > .84 && nrm.getY(i) < 0) { tint.setW(i, 6); surf.setXYZW(i, .3, .0016, 0, -.5); }
-    else if (material !== 6) continue;
+    if (material === 5 && s < 0) {
+      // The fangs are ivory. The sheath around each root is as pink as the mouth.
+      const out = (rig.fangBaseB.z - pos.getZ(i)) * grow / long;
+      if (out < FANG.sheath) { tint.setW(i, 3); surf.setX(i, .8); } else { tint.setXYZ(i, .86, .80, .66); surf.setX(i, .85); }
+      continue;
+    }
+    if (material !== 6 && material !== 3) continue;
+    tint.setW(i, 6);
+    if (material === 3) surf.setXYZW(i, .3, .0016, 0, -.5);
+    // How far inside the mouth this is, for the shader. Everywhere else it is skin.
+    const below = bone.getX(i) === jawBone, mouth = s > .06 * long && !below ? -1
+      : mouthAt(x / long, y / long, -s / long, nrm.getY(i) * (below ? 1 : -1), nrm.getZ(i), x * nrm.getX(i) < 0, youth, below);
     const hw = Math.max(.001, half[clamp(Math.round(s / body * RINGS), 0, RINGS)]);
     const u = Math.atan2(x, y - .64 * hw), jaw = bone.getX(i) === jawBone;
     const onHead = s < 0 || jaw, under = nrm.getY(i) < -.75 && y < .12 * hw;
@@ -298,7 +311,7 @@ function paintPart({ tint, pat, coat, surf, pos, nrm, bone }, look, rig, jawBone
     }
     const inside = heart && !onHead ? mix(paintColor, colors.heart, smooth(-.004, -.012, distance)) : paintColor;
     tint.setXYZ(i, base.r, base.g, base.b);
-    pat.setXYZW(i, inside.r, inside.g, inside.b, 1);
+    pat.setXYZW(i, inside.r, inside.g, inside.b, -mouth);
     // Small rough scales on the head, growing to body size along the neck.
     const rough = 1 - smooth(-.02 * body, .05 * body, s);
     if (!under && rough > 0) {

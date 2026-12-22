@@ -8,7 +8,7 @@
 
 import * as THREE from "three";
 import { followCrawl, advanceSnakeRig } from "./motion.js";
-import { paintSnakeSkin, raiseTongue } from "./snake-skin.js";
+import { paintSnakeSkin, raiseTongue, youthOf } from "./snake-skin.js";
 import { createAnimal, setWorkerFactory } from "procedural-animals";
 import { ringCount } from "../snake-model/rattle.js";
 
@@ -47,8 +47,8 @@ export function snakeQuality(person, self) {
 // diamondbacks: at birth the head is 1.4 times as large for the body
 // (Klauber). `youth` shapes the head and the eyes, 1 at birth and 0 when grown.
 const AGES = {
-  newborn: { size: .45, head: 1.4, girth: .92, youth: 1 },
-  juvenile: { size: .7, head: 1.16, girth: .96, youth: .45 },
+  newborn: { size: .45, head: 1.4, girth: .92 },
+  juvenile: { size: .7, head: 1.16, girth: .96 },
 };
 
 export async function createTrailSnake(look, options) {
@@ -70,7 +70,7 @@ export async function createTrailSnake(look, options) {
     overrides: {
       // Both young ages use the juvenile rig. Match the game's growth stages
       // and keep the original seeded size variation on the adult diamondback.
-      ...(young ? { size: young.size, youth: young.youth } : {}),
+      ...(young ? { size: young.size, youth: youthOf(traits) } : {}),
       rattleSegs: ringCount({ ...traits, stage }),
       rattleSplit: traits.rare === "splitRattle",
       shape: { girth: (GIRTH[traits.build] || 1) * (young?.girth ?? 1), head: young?.head ?? 1 },

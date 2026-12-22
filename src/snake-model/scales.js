@@ -29,8 +29,23 @@ float plates(vec3 p, out float id, out vec3 from) {
 }
 `;
 
+// The mouth: pale, wet and folded, darker down the throat.
+const MOUTH = `
+    {
+      float L = uRowsAt.w, l = (vRest.z - uRowsAt.x) / L, x = vRest.x / L; vec3 p = vRest / L;
+      float folds = streak(vec3(p.x, p.y, p.z * 0.16) * 1.0, vec3(0.0, 0.0, 1.0), 34.0, 1.0), soft = vnoise(p * 9.0), fine = vnoise(p * 60.0);
+      float deep = smoothstep(0.62, 0.14, l), vein = smoothstep(0.60, 0.80, vnoise(vec3(p.x * 30.0, p.y * 30.0, p.z * 7.0)));
+      alb = mix(vec3(0.70, 0.34, 0.32), vec3(0.80, 0.52, 0.47), soft) * (0.72 + 0.42 * folds) * (0.94 + 0.12 * fine);
+      alb = mix(alb, vec3(0.46, 0.10, 0.10), 0.35 * vein); alb = mix(alb, vec3(0.13, 0.018, 0.022), deep * 0.92);
+      float bump = vnoise(vec3(p.x * 40.0, p.y * 40.0, p.z * 9.0)) - 0.5; pert = vec3(bump * 0.3, (folds - 0.5) * 0.5, 0.0);
+      gRough = 0.42 + 0.12 * soft; gCoat = 0.12 * (1.0 - deep); gWrap = 0.35; gSSS = vec3(0.55, 0.18, 0.15) * (1.0 - deep); aoAmb = 1.0 - 0.75 * deep;
+    }
+`;
+
 const SCALES = `
-    if (uRowsAt.w > 0.0) {
+    if (uRowsAt.w > 0.0 && vPat.a < 0.0) {${MOUTH}      // Paler and drier where it meets the lip.
+      float lip = smoothstep(-0.5, 0.0, vPat.a); alb = mix(alb, vec3(0.62, 0.46, 0.40), 0.6 * lip); gCoat *= 1.0 - lip;
+    } else if (uRowsAt.w > 0.0) {
       float s = uRowsAt.x - vRest.z, L = uRowsAt.w, l = -s / L, h = vRest.y / L, ax = abs(vRest.x) / L;
       float q = clamp((s - uRowsAt.y) / uRowsAt.z, 0.0, ${ROWS - 1}.99); int qi = int(q);
       vec2 row = mix(uRows[qi], uRows[qi + 1], fract(q));
@@ -160,6 +175,8 @@ export function setScales(material, { neck, long, half, first, last, rattle }) {
   };
   put("    // surf.w < 0: lower relief", SCALES + "    // surf.w < 0: lower relief");
   put("  } else if (mat < 7.5) {", "    }\n  } else if (mat < 7.5) {");
+  put("    // mouth: wet, pink-red mucosa", "    if (uRowsAt.w > 0.0) {" + MOUTH + "    } else {\n    // mouth: wet, pink-red mucosa");
+  put("  } else if (mat < 4.5) {", "    }\n  } else if (mat < 4.5) {");
   put("    // keratin (hoof, horn, beak, claw)", HORN + "    // keratin (hoof, horn, beak, claw)");
   put("  } else if (mat < 6.5) {", "    }\n  } else if (mat < 6.5) {");
   put("void main() {", NAMES + "void main() {");

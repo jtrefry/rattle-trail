@@ -13,6 +13,7 @@
 import { PROFILES, SPINE, bodyPlan } from 'animal:species/snake/rig.js';
 import { EYE, sculptHead, sculptTongue } from './head.js';
 import { sculptRattle } from './rattle.js';
+import { sculptFangs } from './mouth.js';
 import { add, sub, mul, norm, lerp } from 'animal:core/math/vec.js';
 import { sculptEyeSocket } from 'animal:core/sdf/eyeSocket.js';
 
@@ -99,8 +100,7 @@ export function sculptSnake(m, rig, params) {
 
   // ---------------------------------------------------------------- FANGS (rattlesnake)
   if (viper) {
-    const fb = J.fangBase, ft = J.fangTip;
-    sym((s) => m.cone({ bone: 'fang', group: 'fang', part: 'fang', tag: 'fang', a: add(fb, [0.2 * W * s, 0, 0]), b: add(ft, [0.2 * W * s, 0, 0]), ra: 0.0009 * B.kH, rb: 0.00015, k: 0 }));
+    sculptFangs(m, J.fangBase, hL, params.youth ?? 0);
   }
 
   // ---------------------------------------------------------------- RATTLE

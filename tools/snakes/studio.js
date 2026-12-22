@@ -7,6 +7,8 @@
 import * as THREE from "three";
 import { createTrailSnake } from "../../src/client/snake.js";
 
+// How far the mouth opens and the fangs swing out, in radians.
+const OPEN = .65, FANGS = 1.5;
 // How each age is lit, how much of the picture it fills, and its rattle.
 const AGES = {
   newborn: { sky:0xdfeccb, fog:0xc4d8a8, sun:0xfff0c4, power:3.3, height:1.6, rim:0xe9ffd0, above:0xe8f7ff, fill:1.5,
@@ -174,6 +176,10 @@ async function picture(traits, stage, size) {
   const { hYaw, hPitch } = snake.motion, yaw = hYaw.step, nod = hPitch.step;
   hYaw.step = (to, ...rest) => yaw.call(hYaw, to + .12, ...rest);
   hPitch.step = (to, ...rest) => nod.call(hPitch, to - .1, ...rest);
+  // The mouth is open and the fangs are out.
+  const { gape, fang } = snake.motion, open = gape.step, swing = fang.step;
+  gape.step = (to, ...rest) => open.call(gape, OPEN, ...rest);
+  fang.step = (to, ...rest) => swing.call(fang, FANGS, ...rest);
   for (let i = 0; i < 40; i++) snake.update(1 / 30);
   // The skin is posed on the GPU, and its own shadow pass does not finish.
   // An unseen tube along the spine casts the shadow instead.
