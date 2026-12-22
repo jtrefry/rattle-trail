@@ -63,9 +63,13 @@ struct Outgoing {
 impl Outgoing {
     fn push(&self, act: impl FnOnce(&mut Unsent)) {
         let mut unsent = lock(&self.unsent);
+        if unsent.done {
+            return;
+        }
         act(&mut unsent);
         if unsent.messages.len() > BACKLOG {
-            unsent.done = true;
+            // Nothing more is worth keeping for a browser being let go.
+            *unsent = Unsent { done: true, ..Unsent::default() };
         }
         drop(unsent);
         self.ready.notify_one();
@@ -194,7 +198,11 @@ impl World {
     pub fn save(&self) -> std::io::Result<()> {
         let _turn = lock(&self.disk);
         let batch = self.with(|game| game.store.take_changes());
-        write_batch(&self.config.data_dir, &batch)
+        let written = write_batch(&self.config.data_dir, &batch);
+        if written.is_err() {
+            self.with(|game| game.store.retry(&batch));
+        }
+        written
     }
 
     // ---- Sockets ----
@@ -436,5 +444,29 @@ impl World {
             self.with(|game| game.births(&created));
             self.publish_pending();
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_browser_that_stops_reading_is_let_go_and_forgotten() {
+        let outgoing = Outgoing {
+            wallet: String::new(),
+            unsent: Mutex::new(Unsent::default()),
+            ready: Condvar::new(),
+        };
+        for _ in 0..BACKLOG {
+            outgoing.push(|unsent| unsent.messages.push_back("hello".to_string()));
+        }
+        assert!(!lock(&outgoing.unsent).done);
+        for _ in 0..1000 {
+            outgoing.push(|unsent| unsent.messages.push_back("hello".to_string()));
+        }
+        let unsent = lock(&outgoing.unsent);
+        assert!(unsent.done);
+        assert!(unsent.messages.is_empty());
     }
 }

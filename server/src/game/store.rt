@@ -6,7 +6,7 @@
 //! Everything read stays in memory. A write goes to memory at once and to
 //! disk from [`Store::flush`], which the server calls outside the game lock.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs::{self, File};
 use std::io::{self, Write};
 use std::path::PathBuf;
@@ -20,6 +20,9 @@ pub struct Store {
     dir: Option<PathBuf>,
     cache: BTreeMap<String, Option<Value>>,
     changed: BTreeMap<String, ()>,
+    /// Records on disk that could not be read. They are never written over,
+    /// so whatever they hold is still there to repair.
+    broken: BTreeSet<String>,
 }
 
 /// Keys hold wallets and ids. Anything else in a file name is an error.
@@ -34,27 +37,29 @@ fn file_name(key: &str) -> Option<String> {
 impl Store {
     /// A store that forgets everything, for tests.
     pub fn memory() -> Store {
-        Store { dir: None, cache: BTreeMap::new(), changed: BTreeMap::new() }
+        Store { dir: None, cache: BTreeMap::new(), changed: BTreeMap::new(), broken: BTreeSet::new() }
     }
 
     pub fn open(dir: PathBuf) -> io::Result<Store> {
         fs::create_dir_all(&dir)?;
-        Ok(Store { dir: Some(dir), cache: BTreeMap::new(), changed: BTreeMap::new() })
+        Ok(Store { dir: Some(dir), cache: BTreeMap::new(), changed: BTreeMap::new(), broken: BTreeSet::new() })
     }
 
-    fn load(&self, key: &str) -> Option<Value> {
+    fn load(&mut self, key: &str) -> Option<Value> {
         let path = self.dir.as_ref()?.join(file_name(key)?);
         match fs::read(&path) {
             Ok(bytes) => match json::from_slice(&bytes) {
                 Ok(value) => Some(value),
                 Err(error) => {
                     eprintln!("store: {key} is not JSON: {}", error.message());
+                    self.broken.insert(key.to_string());
                     None
                 }
             },
             Err(error) => {
                 if error.kind() != io::ErrorKind::NotFound {
                     eprintln!("store: cannot read {key}: {error}");
+                    self.broken.insert(key.to_string());
                 }
                 None
             }
@@ -89,11 +94,22 @@ impl Store {
         }
         let mut batch = Vec::new();
         for (key, ()) in changed {
+            if self.broken.contains(&key) {
+                continue;
+            }
             if let Some(Some(value)) = self.cache.get(&key) {
                 batch.push((key, super::out::text_of(value)));
             }
         }
         batch
+    }
+
+    /// Write `batch` again next time, because the disk refused it. A record
+    /// that has changed since is written as it is then.
+    pub fn retry(&mut self, batch: &Batch) {
+        for (key, _) in batch {
+            self.changed.insert(key.clone(), ());
+        }
     }
 
     pub fn dir(&self) -> Option<PathBuf> {
@@ -116,4 +132,48 @@ pub fn write_batch(dir: &PathBuf, batch: &Batch) -> io::Result<()> {
         fs::rename(&part, dir.join(name))?;
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn folder(name: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("trail-store-{name}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        dir
+    }
+
+    #[test]
+    fn a_refused_write_is_tried_again_with_the_newest_value() {
+        let dir = folder("retry");
+        let mut store = Store::open(dir.clone()).unwrap();
+        store.put("total:a", &1.0);
+        let batch = store.take_changes();
+        // A folder in the way makes the write fail.
+        fs::create_dir_all(dir.join("total.a.json.part")).unwrap();
+        assert!(write_batch(&dir, &batch).is_err());
+        store.retry(&batch);
+        store.put("total:a", &2.0);
+        fs::remove_dir_all(dir.join("total.a.json.part")).unwrap();
+        write_batch(&dir, &store.take_changes()).unwrap();
+        assert!(store.take_changes().is_empty());
+        assert_eq!(Store::open(dir.clone()).unwrap().get::<f64>("total:a"), Some(2.0));
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_damaged_record_is_never_written_over() {
+        let dir = folder("damaged");
+        let mut store = Store::open(dir.clone()).unwrap();
+        fs::write(dir.join("total.a.json"), "12 snakes").unwrap();
+        assert_eq!(store.get::<f64>("total:a"), None);
+        store.put("total:a", &1.0);
+        store.put("total:b", &1.0);
+        let batch = store.take_changes();
+        assert_eq!(batch.len(), 1);
+        write_batch(&dir, &batch).unwrap();
+        assert_eq!(fs::read_to_string(dir.join("total.a.json")).unwrap(), "12 snakes");
+        fs::remove_dir_all(&dir).unwrap();
+    }
 }
