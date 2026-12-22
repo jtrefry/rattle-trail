@@ -76,6 +76,16 @@ FIRST_LIMIT_GB=1000
 
 `/opt/rattle/traffic-guard.sh status` shows this month's use. Starting Caddy by hand does not help past the limit: the next check stops it again.
 
+When the cutoff stops the site, it logs the reason and saves a report in `/var/lib/rattle-traffic/reports`: the busiest hours, visitors, files, and programs. To see the log and the report:
+
+```
+journalctl -t traffic-guard.sh
+ls /var/lib/rattle-traffic/reports
+/opt/rattle/traffic-report.py show
+```
+
+The last command reports on the traffic so far, at any time. The report comes from Caddy's visitor log in `/var/log/caddy`, which holds visitors' IP addresses. The log is deleted within 7 days and reports after 90. Never copy either into this repo.
+
 Caddy also refuses page files with a query, such as `/game.js?x=1`, because those skip Cloudflare's cache.
 
 ## Backups

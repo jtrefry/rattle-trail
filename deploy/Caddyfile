@@ -6,6 +6,25 @@
 # mode Full (strict). The Linode firewall lets only Cloudflare reach 443.
 
 (trail) {
+	# Who asked for what, and how much was sent. It holds visitors' IP
+	# addresses, so each day's file is deleted within 7 days. No cookies or
+	# other headers are kept.
+	log {
+		output file /var/log/caddy/access.log {
+			roll_size 50MiB
+			roll_interval 24h
+			roll_keep 60
+			roll_keep_for 144h
+		}
+		format filter {
+			request>headers delete
+			request>tls delete
+			resp_headers delete
+		}
+	}
+	log_append visitor {header.Cf-Connecting-Ip}
+	log_append agent {header.User-Agent}
+
 	# No page file takes a query. A made-up one, such as /game.js?x=1, would
 	# skip Cloudflare's cache and make this server send the whole file.
 	@uncached {
