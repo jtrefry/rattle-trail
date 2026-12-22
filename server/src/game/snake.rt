@@ -1,0 +1,288 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+//! Snakes: played, unclaimed, and the six coat patterns of the field guide.
+
+use json::{FromJson, Number, ToJson, Value};
+
+use super::out::{as_num, opt_str_in, str_in, text_of, Out};
+use super::util::{pt, Pt};
+
+const DAY: f64 = 86_400_000.0;
+/// The stone that sharpens a hiker's hearing.
+pub const AMETHYST: &str = "gem-2";
+
+/// A stone, and the coat pattern it leads to.
+pub struct Lead {
+    pub id: &'static str,
+    pub name: &'static str,
+    pub palette: &'static str,
+    pub pattern: &'static str,
+}
+
+/// Mirrors `GUIDE` in `src/field-guide.js`.
+pub const GUIDE: [Lead; 6] = [
+    Lead { id: "gem-1", name: "Slate banded", palette: "slate", pattern: "banded" },
+    Lead { id: AMETHYST, name: "Ash speckled", palette: "ash", pattern: "speckled" },
+    Lead { id: "gem-3", name: "Honey blotched", palette: "honey", pattern: "blotched" },
+    Lead { id: "gem-4", name: "Moss striped", palette: "moss", pattern: "striped" },
+    Lead { id: "gem-5", name: "Copper diamond", palette: "copper", pattern: "diamond" },
+    Lead { id: "gem-6", name: "Clay hex", palette: "clay", pattern: "hex" },
+];
+
+pub fn lead_for(id: &str) -> Option<&'static Lead> {
+    GUIDE.iter().find(|lead| lead.id == id)
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Stage {
+    Newborn,
+    Juvenile,
+    Adult,
+}
+
+impl Stage {
+    pub fn name(self) -> &'static str {
+        match self {
+            Stage::Newborn => "newborn",
+            Stage::Juvenile => "juvenile",
+            Stage::Adult => "adult",
+        }
+    }
+
+    pub fn at(born_at: f64, now: f64) -> Stage {
+        let days = (now - born_at).max(0.0) / DAY;
+        if days < 1.0 {
+            Stage::Newborn
+        } else if days < 8.0 {
+            Stage::Juvenile
+        } else {
+            Stage::Adult
+        }
+    }
+
+    /// How far a snake of this size can strike.
+    pub fn reach(self) -> f64 {
+        match self {
+            Stage::Newborn => 1.2,
+            Stage::Juvenile => 1.7,
+            Stage::Adult => 2.2,
+        }
+    }
+}
+
+/// The fields of a snake that other players see.
+const LOOKS: [&str; 16] = [
+    "hue", "contrast", "build", "headMark", "homage", "palette", "pattern", "rare", "belly", "eye",
+    "tailBand", "markSeed", "rattleCount", "temperament", "stage", "ageDays",
+];
+const TRAITS: [&str; 14] = [
+    "palette", "pattern", "markSeed", "rare", "contrast", "belly", "eye", "tailBand", "rattleCount",
+    "build", "hue", "headMark", "homage", "temperament",
+];
+
+fn fields_of(record: &Value, names: &[&str]) -> String {
+    let mut out = Out::new();
+    for name in names {
+        if let Some(value) = record.get(name) {
+            out.raw(name, &text_of(value));
+        }
+    }
+    out.into_fields()
+}
+
+/// The snake a player plays as.
+#[derive(Clone)]
+pub struct SnakeInfo {
+    pub id: String,
+    pub stage: Stage,
+    pub birth: Option<Pt>,
+    pub record: Value,
+    pub lineage: Option<String>,
+    pub born_at: f64,
+    /// Public fields, ready for a message.
+    pub looks: String,
+}
+
+impl SnakeInfo {
+    pub fn new(record: Value) -> SnakeInfo {
+        let stage = match str_in(&record, "stage") {
+            "newborn" => Stage::Newborn,
+            "juvenile" => Stage::Juvenile,
+            _ => Stage::Adult,
+        };
+        let birth = record.get("birth").and_then(|birth| {
+            Some(pt(as_num(birth.get("x"))?, as_num(birth.get("z"))?))
+        });
+        SnakeInfo {
+            id: id_text(&record),
+            stage,
+            birth,
+            lineage: opt_str_in(&record, "lineage"),
+            born_at: as_num(record.get("bornAt")).unwrap_or(0.0),
+            looks: fields_of(&record, &LOOKS),
+            record,
+        }
+    }
+
+    /// The loaner every player may use. It is never saved or traded.
+    pub fn local() -> SnakeInfo {
+        SnakeInfo::new(local_record("adult"))
+    }
+
+    /// A real snake with its own history, not a loaner.
+    pub fn individual(&self) -> bool {
+        !self.id.is_empty() && self.id != "local" && self.id != "owned"
+    }
+
+    pub fn set_birth(&mut self, birth: Pt) {
+        self.birth = Some(birth);
+        set(&mut self.record, "birth", point_value(birth));
+    }
+
+    pub fn name(&self) -> String {
+        let form = self.lineage.as_deref().and_then(lead_for).map_or("Diamondback", |lead| lead.name);
+        let seed = as_num(self.record.get("markSeed")).unwrap_or(0.0);
+        format!("{form} #{seed}")
+    }
+}
+
+/// An id as text. The API may send a number.
+pub fn id_text(record: &Value) -> String {
+    match record.get("id") {
+        Some(Value::String(id)) => id.clone(),
+        Some(Value::Number(Number::I64(id))) => id.to_string(),
+        _ => String::new(),
+    }
+}
+
+pub fn number(value: f64) -> Value {
+    if value == value.floor() && value.abs() < 9e15 {
+        Value::Number(Number::I64(value as i64))
+    } else {
+        Value::Number(Number::F64(value))
+    }
+}
+
+pub fn text(value: &str) -> Value {
+    Value::String(value.to_string())
+}
+
+pub fn point_value(at: Pt) -> Value {
+    Value::Object(vec![("x".to_string(), number(at.x)), ("z".to_string(), number(at.z))])
+}
+
+/// Set one field of an object.
+pub fn set(record: &mut Value, key: &str, value: Value) {
+    if let Value::Object(fields) = record {
+        match fields.iter_mut().find(|(name, _)| name == key) {
+            Some((_, slot)) => *slot = value,
+            None => fields.push((key.to_string(), value)),
+        }
+    }
+}
+
+pub fn local_record(stage: &str) -> Value {
+    let mut record = Value::Object(Vec::new());
+    for (key, value) in [
+        ("id", "local"),
+        ("stage", stage),
+        ("palette", "copper"),
+        ("pattern", "diamond"),
+        ("contrast", "high"),
+        ("build", "medium"),
+        ("headMark", "mask"),
+        ("belly", "cream"),
+        ("eye", "gold"),
+        ("tailBand", "single"),
+        ("homage", "claySpark"),
+    ] {
+        set(&mut record, key, text(value));
+    }
+    set(&mut record, "hue", number(8.0));
+    set(&mut record, "markSeed", number(17.0));
+    set(&mut record, "rattleCount", number(6.0));
+    record
+}
+
+/// A mark an unclaimed snake left behind.
+#[derive(Clone, FromJson, ToJson)]
+pub struct Track {
+    pub id: String,
+    pub x: f64,
+    pub z: f64,
+    pub kind: String,
+    pub direction: String,
+    pub at: f64,
+    pub until: f64,
+}
+
+/// Shows that a nest was drawn fairly: the commitment is public from birth,
+/// and the seed follows once the snake is claimed.
+#[derive(Clone, FromJson, ToJson)]
+pub struct Proof {
+    pub version: i64,
+    pub id: String,
+    pub seed: String,
+    pub x: f64,
+    pub z: f64,
+    pub commitment: String,
+}
+
+/// An unclaimed snake on the trail.
+#[derive(Clone, FromJson, ToJson)]
+pub struct Newborn {
+    pub id: String,
+    pub born_at: f64,
+    pub traits: Value,
+    pub x: f64,
+    pub z: f64,
+    pub home_x: f64,
+    pub home_z: f64,
+    pub zone: i64,
+    pub proof: Option<Proof>,
+    pub tracks: Vec<Track>,
+    pub next_move: f64,
+    pub clue: String,
+}
+
+impl Newborn {
+    pub fn new(id: String, born_at: f64, traits: Value) -> Newborn {
+        Newborn {
+            id,
+            born_at,
+            traits,
+            x: 0.0,
+            z: 0.0,
+            home_x: 0.0,
+            home_z: 0.0,
+            zone: 0,
+            proof: None,
+            tracks: Vec::new(),
+            next_move: 0.0,
+            clue: String::new(),
+        }
+    }
+
+    pub fn at(&self) -> Pt {
+        pt(self.x, self.z)
+    }
+
+    pub fn lineage(&self) -> &str {
+        str_in(&self.traits, "lineage")
+    }
+
+    pub fn pattern(&self) -> &str {
+        str_in(&self.traits, "pattern")
+    }
+
+    /// The traits a player may see before a claim.
+    pub fn public_traits(&self) -> String {
+        let mut out = Out::new();
+        out.fields(&fields_of(&self.traits, &TRAITS));
+        if let Some(lineage) = self.traits.get("lineage") {
+            out.raw("lineage", &text_of(lineage));
+        }
+        out.finish()
+    }
+}

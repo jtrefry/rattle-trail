@@ -1,0 +1,532 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+//! What each player is sent. A view holds only what that player could see,
+//! so a changed client learns nothing more.
+
+use super::balance::{running, stamina_json};
+use super::fishing::{check_pan, line_json, near_fishing};
+use super::mines::{mine_at, veins, MINE_HITS};
+use super::out::{array, quoted, strings, Out};
+use super::passages::fissures;
+use super::records::Life;
+use super::shelter::exit_passage;
+use super::snake::{SnakeInfo, Stage};
+use super::state::{Body, Effect, Game, Key, Kit, Player, SnakeRef, Species, Trainer};
+use super::tracking::{clear_path, evidence, hint_json, pressure, scent};
+use super::util::{dist, Pt};
+
+fn near(a: Pt, b: Pt, range: f64) -> bool {
+    dist(a, b) <= range
+}
+
+fn kit_json(kit: &Kit) -> String {
+    let mut out = Out::new();
+    out.str("hand", kit.hand);
+    out.num("cuts", f64::from(kit.cuts));
+    out.bool("tools", kit.tools);
+    out.bool("flax", kit.flax);
+    out.bool("rod", kit.rod);
+    out.num("busy", kit.busy);
+    out.num("fedUntil", kit.fed_until);
+    out.flag("twine", kit.twine);
+    out.opt_str("job", kit.job);
+    for (key, at) in [("target", kit.target), ("willow", kit.willow), ("flaxAt", kit.flax_at)] {
+        if let Some(at) = at {
+            out.point(key, at);
+        }
+    }
+    if let Some((species, cooked)) = kit.meal {
+        out.str("meal", if cooked { "cooked" } else { "raw" });
+        out.str("species", if species == Species::Salmon { "salmon" } else { "trout" });
+    }
+    out.time("cooking", kit.cooking);
+    out.flag("troutUsed", kit.trout_used);
+    out.flag("doseUsed", kit.dose_used);
+    out.flag("doseReady", kit.dose_ready);
+    out.finish()
+}
+
+fn hiker_json(p: &Player, carrying: Option<&str>, now: f64) -> String {
+    let mut out = Out::new();
+    out.opt_str("carrying", carrying);
+    out.time("sweepUntil", p.sweep_until);
+    if let Some(line) = &p.line {
+        out.raw("line", &line_json(line, now));
+    }
+    out.raw("kit", &kit_json(&p.kit));
+    if let Some(stagger) = p.foot.stagger {
+        if p.foot.bites >= 3 {
+            out.num("fallAge", now - stagger.at);
+        }
+        out.raw("stagger", &stagger.to_json());
+    }
+    out.bool("sprinting", running(p.stride, now));
+    out.str("id", &p.id);
+    out.str("name", &p.name);
+    out.num("x", p.b.at.x);
+    out.num("z", p.b.at.z);
+    out.num("bites", f64::from(p.foot.bites));
+    out.str("stance", p.b.stance.name());
+    out.bool("jumping", now < p.b.jump_until);
+    out.num("jumpUntil", p.b.jump_until);
+    out.opt_str("water", p.b.water.map(|water| water.name()));
+    out.bool("pick", p.pick);
+    out.num("miningUntil", p.mining_until);
+    out.raw("look", &p.look.to_json());
+    out.finish()
+}
+
+fn trainer_json(h: &Trainer, now: f64) -> String {
+    let mut out = Out::new();
+    if let Some(line) = &h.line {
+        out.raw("line", &line_json(line, now));
+    }
+    if let Some(stagger) = h.foot.stagger {
+        if h.foot.bites >= 3 {
+            out.num("fallAge", now - stagger.at);
+        }
+        out.raw("stagger", &stagger.to_json());
+    }
+    out.bool("sprinting", running(h.stride, now));
+    out.str("id", "practice-tracker");
+    out.str("name", "Rowan");
+    out.num("x", h.at.x);
+    out.num("z", h.at.z);
+    out.num("bites", f64::from(h.foot.bites));
+    out.str("stance", "stand");
+    out.bool("jumping", false);
+    out.num("jumpUntil", 0.0);
+    out.opt_str("water", h.water.map(|water| water.name()));
+    out.bool("pick", false);
+    out.num("miningUntil", 0.0);
+    out.raw("look", &h.look.to_json());
+    out.finish()
+}
+
+fn body_fields(out: &mut Out, b: &Body, carried_by: Option<&str>, now: f64) {
+    out.num("x", b.at.x);
+    out.num("z", b.at.z);
+    out.opt_str("carriedBy", carried_by);
+    out.time("flungAt", b.flung_at);
+    if b.flung_at > 0.0 && now - b.flung_at < 650.0 {
+        out.point("flingFrom", b.fling_from);
+    }
+    out.str("stance", b.stance.name());
+    out.bool("jumping", now < b.jump_until);
+    out.num("jumpUntil", b.jump_until);
+    out.num("facingX", b.face.x);
+    out.num("facingZ", b.face.z);
+    out.bool("rattled", b.rattled_at.map_or(false, |at| at > now - 2000.0));
+}
+
+fn snake_json(p: &Player, carried_by: Option<&str>, now: f64) -> String {
+    let mut out = Out::new();
+    out.str("id", &p.id);
+    out.str("name", &p.name);
+    body_fields(&mut out, &p.b, carried_by, now);
+    out.bool("hidden", p.b.hidden);
+    out.bool("eating", p.eaten_at.map_or(false, |at| at > now - 1200.0));
+    if let Some(snake) = &p.snake {
+        out.fields(&snake.looks);
+    }
+    out.opt_str("distinction", p.life.as_ref().and_then(last_mark));
+    out.finish()
+}
+
+fn last_mark(life: &Life) -> Option<&str> {
+    life.marks.last().map(String::as_str)
+}
+
+impl Game {
+    fn id_of(&self, key: Option<Key>) -> Option<&str> {
+        key.and_then(|key| self.player(key)).map(|player| player.id.as_str())
+    }
+
+    fn carried_id(&self, p: &Player) -> Option<&str> {
+        match p.carry? {
+            SnakeRef::Player(key) => self.id_of(Some(key)),
+            SnakeRef::Wild(key) => self.actor(key).map(|actor| actor.spot.id.as_str()),
+        }
+    }
+
+    /// Note the unclaimed snakes this player can see up close.
+    fn note_finds(&mut self, key: Key) -> Vec<String> {
+        let now = self.now;
+        let mut seen = Vec::new();
+        let mut finds: Vec<(String, String)> = Vec::new();
+        {
+            let Some(p) = self.player(key) else { return seen };
+            if p.finished || p.drill || p.hollow.is_some() || p.passage.is_some() || p.b.latched.is_some() {
+                return seen;
+            }
+            for snake in &self.newborns {
+                let at = snake.at();
+                if !near(p.b.at, at, p.discovery_range()) || !clear_path(p.b.at, at) {
+                    continue;
+                }
+                let find = if self.practice { snake.lineage().to_string() } else { snake.id.clone() };
+                finds.push((snake.id.clone(), find));
+                let stage = Stage::at(snake.born_at, now);
+                let reach = if p.hiker() {
+                    near(p.b.at, at, p.claim_range())
+                } else {
+                    // Seeing it now is what makes a bond possible.
+                    p.hollow.is_none() && now >= p.b.jump_until && near(p.b.at, at, p.claim_range())
+                };
+                let mut out = Out::new();
+                out.str("id", &snake.id);
+                out.num("x", snake.x);
+                out.num("z", snake.z);
+                out.raw("traits", &snake.public_traits());
+                out.str("stage", stage.name());
+                out.num("bornAt", snake.born_at);
+                out.bool("unclaimed", true);
+                out.bool("inReach", reach);
+                out.bool("glow", near(p.b.at, at, stage.reach()));
+                seen.push(out.finish());
+            }
+        }
+        for (id, find) in finds {
+            let Some(p) = self.player_mut(key) else { return seen };
+            let new = !p.discovered.contains(&id);
+            if new {
+                p.discovered.push(id.clone());
+            }
+            // Hikers risk their find points until the gate. Snakes bank on a
+            // finished first bond, so passing by again and again earns none.
+            if p.hiker() && !p.found.contains(&find) && !p.guide.owned.contains(&find) {
+                p.found.push(find);
+                p.score += 100.0;
+            }
+            if new {
+                let (wallet, role) = (p.wallet.clone(), p.role);
+                self.activity.encounter(&wallet, role, &id, now, false);
+            }
+        }
+        seen
+    }
+
+    fn guide_json(&self, p: &Player, level: f64) -> String {
+        let mut hints = Out::new();
+        let mut shown: Vec<&String> = Vec::new();
+        for id in p.guide.clues.iter().chain(p.guide.earned.iter()).chain(p.collected.iter()) {
+            if shown.contains(&id) || p.guide.owned.contains(id) {
+                continue;
+            }
+            if let Some(snake) = self.newborns.iter().find(|snake| snake.clue == *id) {
+                hints.raw(id, &hint_json(snake));
+                shown.push(id);
+            }
+        }
+        let mut out = Out::new();
+        out.raw("owned", &strings(&p.guide.owned));
+        out.raw("earned", &strings(&p.guide.earned));
+        out.raw("clues", &strings(&p.guide.clues));
+        out.raw("hints", &hints.finish());
+        out.num("pressure", level);
+        out.finish()
+    }
+
+    fn you_json(&self, p: &Player, level: f64) -> String {
+        let now = self.now;
+        let hiker = p.hiker();
+        let mut out = Out::new();
+        if let Some(cellar) = &p.cellar {
+            let mut room = Out::new();
+            room.num("home", cellar.home as f64);
+            room.num("x", cellar.at.x);
+            room.num("z", cellar.at.z);
+            out.raw("cellar", &room.finish());
+        }
+        out.flag("stowed", p.stowed);
+        out.bool("cabinDrill", p.cabin_drill);
+        out.opt_str("carrying", self.carried_id(p));
+        out.time("sweepUntil", p.sweep_until);
+        out.time("staffUntil", p.staff_until);
+        if p.b.carried_by.is_some() {
+            out.opt_str("carriedBy", self.id_of(p.b.carried_by));
+            out.num("flashAt", p.b.flash_at);
+        }
+        out.time("stunUntil", p.b.stun_until);
+        out.flag("attempted", p.b.attempted);
+        out.opt_num("biteCredits", p.bite_credits);
+        out.time("boostUntil", p.boost_until);
+        out.time("recoverUntil", p.recover_until);
+        out.time("uncoilUntil", p.uncoil_until);
+        out.num("spawnUntil", p.spawn_until);
+        out.time("healed", f64::from(p.healed));
+        out.num("bonus", p.bonus);
+        if let Some(journal) = &p.journal {
+            out.raw("journal", &journal.to_json());
+        }
+        out.num("help", p.help);
+        if let Some(bond) = &p.bond {
+            let mut held = Out::new();
+            held.str("id", &bond.id);
+            held.num("ms", (bond.ready - now).max(0.0));
+            held.num("duration", p.bond_time());
+            out.raw("bond", &held.finish());
+        }
+        out.opt_num("claimPoints", p.claim_points);
+        if let Some(life) = &p.life {
+            out.raw("honors", &strings(&life.marks));
+        }
+        out.time("safeUntil", p.safe_until);
+        if hiker {
+            out.raw("kit", &kit_json(&p.kit));
+        }
+        out.bool("drill", p.drill);
+        if let Some(line) = &p.line {
+            out.raw("line", &line_json(line, now));
+        }
+        out.bool("latched", p.b.latched.is_some());
+        if let Some(log) = p.hollow {
+            out.point("hollow", log);
+        }
+        out.opt_num("passageUntil", p.passage.as_ref().map(|passage| passage.until));
+        out.time("nextPassage", p.next_passage);
+        out.str("id", &p.id);
+        out.str("name", &p.name);
+        out.str("role", p.role.name());
+        out.num("x", p.b.at.x);
+        out.num("z", p.b.at.z);
+        out.num("bites", f64::from(p.foot.bites));
+        if let Some(stagger) = p.foot.stagger {
+            out.raw("stagger", &stagger.to_json());
+        }
+        out.num("score", p.score);
+        out.bool("pick", p.pick);
+        out.num("total", p.total);
+        out.bool("torch", p.torch);
+        out.bool("lit", p.lit);
+        out.raw("collected", &strings(&p.collected));
+        out.bool("nestEdge", p.at_nest_edge());
+        out.opt_str("claimedId", p.claimed_id.as_deref());
+        out.opt_str("claimedForm", p.claimed_form.as_deref());
+        if let Some(first) = p.first_form {
+            out.bool("firstForm", first);
+        }
+        out.raw("guide", &self.guide_json(p, level));
+        let mut strikes = Out::new();
+        for (vein, hits) in &p.strikes {
+            strikes.num(vein, f64::from(*hits));
+        }
+        out.raw("strikes", &strikes.finish());
+        if let Some(saved) = p.score_saved {
+            out.bool("scoreSaved", saved);
+        }
+        if hiker {
+            out.raw("stamina", &stamina_json(p.stride, now));
+        }
+        out.num("miningUntil", p.mining_until);
+        out.str("stance", p.b.stance.name());
+        out.bool("jumping", now < p.b.jump_until);
+        out.bool("climbing", now < p.climb_until);
+        out.num("jumpUntil", p.b.jump_until);
+        out.num("facingX", p.b.face.x);
+        out.num("facingZ", p.b.face.z);
+        out.opt_str("water", p.b.water.map(|water| water.name()));
+        if hiker {
+            out.raw("look", &p.look.to_json());
+        }
+        out.num("cooldownMs", (p.b.cooldown_until - now).max(0.0));
+        out.bool("atFinish", p.at_finish);
+        out.bool("finished", p.finished);
+        out.bool("clean", p.finished && p.healed == 0 && p.foot.bites == 0);
+        if let Some(snake) = &p.snake {
+            out.raw("snake", &super::out::text_of(&snake.record));
+        }
+        out.finish()
+    }
+
+    /// The other players in sight, as hikers and snakes, and the cracks
+    /// someone is crawling through.
+    fn others(
+        &self,
+        me: &Player,
+        sight: f64,
+        was: Pt,
+        crawling: &[(Key, usize)],
+    ) -> (Vec<String>, Vec<String>, Vec<String>) {
+        let now = self.now;
+        let at = me.b.at;
+        let (mut hikers, mut snakes, mut dust) = (Vec::new(), Vec::new(), Vec::new());
+        for other in &self.players {
+            if let Some((_, slit)) = crawling.iter().find(|(key, _)| *key == other.key) {
+                let all = fissures();
+                if let Some(slit) = all.get(*slit) {
+                    for slit in [Some(slit), all.get(slit.to)].into_iter().flatten() {
+                        if near(was, slit.at, sight) {
+                            dust.push(quoted(&slit.id));
+                        }
+                    }
+                }
+            }
+            if other.passage.is_some() {
+                continue;
+            }
+            if other.cellar.is_some() || other.cabin_drill || me.cabin_drill || other.hollow.is_some() {
+                continue;
+            }
+            // Keep a fall visible for a moment, with no target to hit.
+            let down = other.foot.bites >= 3 && other.foot.stagger.map_or(false, |s| now - s.at < 8000.0);
+            if other.spawn_until > now
+                || other.key == me.key
+                || (other.finished && !down)
+                || !near(at, other.b.at, sight)
+            {
+                continue;
+            }
+            if other.hiker() {
+                hikers.push(hiker_json(other, self.carried_id(other), now));
+            } else if !other.b.hidden || (other.b.latched.is_none() && near(at, other.b.at, 3.0)) {
+                snakes.push(snake_json(other, self.id_of(other.b.carried_by), now));
+            }
+        }
+        (hikers, snakes, dust)
+    }
+
+    fn wild_views(&self, me: &Player, sight: f64) -> Vec<String> {
+        let now = self.now;
+        let at = me.b.at;
+        let mut seen = Vec::new();
+        let looks = SnakeInfo::local().looks;
+        for spot in self.snake_sites(me) {
+            let actor = self.actor_at(me, &spot.id).and_then(|wild| self.actor(wild));
+            let waiting;
+            let (b, hidden) = match actor {
+                Some(actor) => (&actor.b, actor.b.hidden),
+                None => {
+                    if !near(at, spot.at, sight) {
+                        continue;
+                    }
+                    waiting = Body::new(spot.at, super::state::Stance::Coil);
+                    (&waiting, spot.hidden)
+                }
+            };
+            if !near(at, b.at, sight) {
+                continue;
+            }
+            let below = mine_at(b.at.x).is_some();
+            if below && (!clear_path(at, b.at) || b.latched.is_some()) {
+                continue;
+            }
+            if hidden && (!below || !near(at, b.at, if me.lit { 11.0 } else { 5.0 })) {
+                continue;
+            }
+            let mut out = Out::new();
+            out.str("id", &spot.id);
+            body_fields(&mut out, b, self.id_of(b.carried_by), now);
+            out.bool("hidden", false);
+            out.bool("eating", false);
+            out.fields(&looks);
+            seen.push(out.finish());
+        }
+        seen
+    }
+
+    /// Queue what `key` sees now.
+    pub fn send_view(&mut self, key: Key) {
+        let now = self.now;
+        if self.player(key).is_none() {
+            return;
+        }
+        self.update_staff(key, false);
+        self.advance_fishing();
+        // Dust still hangs at a crack in the view that shows its snake out.
+        let was = self.player(key).map_or(super::util::pt(0.0, 0.0), |player| player.b.at);
+        let mut crawling: Vec<(Key, usize)> = Vec::new();
+        for player in self.players.iter_mut() {
+            if let Some(passage) = &player.passage {
+                crawling.push((player.key, passage.slit));
+            }
+            exit_passage(player, now);
+            if player.key == key {
+                player.stale = false;
+                check_pan(player, now);
+            }
+        }
+        let Some(me) = self.player(key) else { return };
+        let sight = self.sight_for(me);
+        let (mut hikers, mut snakes, dust) = self.others(me, sight, was, &crawling);
+        if !me.hiker() {
+            snakes.push(snake_json(me, self.id_of(me.b.carried_by), now));
+        }
+        if let Some(trainer) = me.trainer.as_ref().filter(|h| near(me.b.at, h.at, sight)) {
+            hikers.push(trainer_json(trainer, now));
+        }
+        snakes.extend(self.wild_views(me, sight));
+        self.check_bond(key);
+        let aware = self.player(key).map_or(false, |p| {
+            p.cellar.is_none() && p.b.carried_by.is_none() && !p.finished && !p.drill
+        });
+        let newborns = if aware { self.note_finds(key) } else { Vec::new() };
+        let Some(me) = self.player(key) else { return };
+        let at = me.b.at;
+        let level = pressure(self.claimed);
+        let mut out = Out::new();
+        out.str("type", "view");
+        out.raw("you", &self.you_json(me, level));
+        out.raw("dust", &array(&dust));
+        out.bool("canFork", self.fork_target(key).is_some());
+        out.bool("canFling", !self.sweep_targets(key).is_empty());
+        out.raw("fish", &array(&if near_fishing(at) { self.visible_fish(at) } else { Vec::new() }));
+        let can_latch = !me.hiker()
+            && me.b.latched.is_none()
+            && !me.newborn()
+            && self.hook_for(SnakeRef::Player(key)).is_some();
+        out.bool("canLatch", can_latch);
+        let searching =
+            aware && me.hollow.is_none() && me.passage.is_none() && me.b.latched.is_none();
+        let mut tracks = Vec::new();
+        if searching {
+            tracks = evidence(at, me.help, &self.newborns, level, now);
+            if !me.hiker() {
+                if let Some(signal) = scent(at, me.help, &self.newborns, level, now) {
+                    out.raw("signal", &signal);
+                }
+            }
+        }
+        out.raw("tracks", &array(&tracks));
+        if let Some(trainer) = &me.trainer {
+            let mut hiker = Out::new();
+            hiker.str("mode", trainer.mode.name());
+            hiker.num("bites", f64::from(trainer.foot.bites));
+            out.raw("trainer", &hiker.finish());
+        }
+        out.raw("hikers", &array(&hikers));
+        out.raw("snakes", &array(&snakes));
+        out.raw("newborns", &array(&newborns));
+        let mut gems = Vec::new();
+        for vein in veins().filter(|vein| self.gems.contains(&vein.id)) {
+            let spot = super::util::pt(vein.x, vein.z);
+            if me.collected(&vein.id) || me.hits(&vein.id) < MINE_HITS || !near(at, spot, sight) {
+                continue;
+            }
+            let mut gem = Out::new();
+            gem.str("id", &vein.id);
+            gem.num("x", vein.x);
+            gem.num("z", vein.z);
+            gem.str("name", &vein.name);
+            gem.bool("found", true);
+            gems.push(gem.finish());
+        }
+        out.raw("gems", &array(&gems));
+        let food: Vec<String> = self
+            .food
+            .iter()
+            .filter(|item| near(at, item.at, sight))
+            .map(|item| {
+                let mut food = Out::new();
+                food.str("id", &item.id);
+                food.num("x", item.at.x);
+                food.num("z", item.at.z);
+                food.str("kind", item.kind);
+                food.finish()
+            })
+            .collect();
+        out.raw("food", &array(&food));
+        self.outbox.push(Effect::View(key, out.finish()));
+    }
+}

@@ -1,0 +1,472 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+//! The one live trail, its players' sockets, and the threads that keep it.
+//!
+//! The rules run under one lock and never wait: calls to the API, the chain,
+//! Arweave, the disk, and slow browsers all happen outside it.
+
+use std::collections::{BTreeMap, VecDeque};
+use std::sync::mpsc::{channel, Receiver, Sender};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard};
+use std::thread;
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+
+use axum::ws::{Message, WebSocket, WebSocketSender};
+use json::Value;
+use web::Sessions;
+
+use crate::api::Api;
+use crate::arweave::Uploader;
+use crate::chain::Chain;
+use crate::config::Config;
+use crate::game::look::Look;
+use crate::game::out::{str_in, Out};
+use crate::game::state::{Effect, Game, Key, Reservation, Score};
+use crate::game::store::{write_batch, Store};
+use crate::game::trail::Known;
+use crate::game::util::Rng;
+
+/// Sockets one wallet may hold open.
+const SOCKETS_PER_WALLET: usize = 8;
+/// Messages a slow browser may fall behind by before it is let go. Views do
+/// not count, since a new view replaces an unsent one.
+const BACKLOG: usize = 128;
+/// How long another player's action may wait to be shown.
+const FRAME: Duration = Duration::from_millis(50);
+
+pub fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+}
+
+/// Unix milliseconds.
+pub fn now_ms() -> f64 {
+    let since = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or(Duration::ZERO);
+    since.as_millis() as f64
+}
+
+#[derive(Default)]
+struct Unsent {
+    messages: VecDeque<String>,
+    view: Option<String>,
+    close: Option<(u16, &'static str)>,
+    done: bool,
+}
+
+/// What one browser has yet to be sent.
+struct Outgoing {
+    wallet: String,
+    unsent: Mutex<Unsent>,
+    ready: Condvar,
+}
+
+impl Outgoing {
+    fn push(&self, act: impl FnOnce(&mut Unsent)) {
+        let mut unsent = lock(&self.unsent);
+        if unsent.done {
+            return;
+        }
+        act(&mut unsent);
+        if unsent.messages.len() > BACKLOG {
+            // Nothing more is worth keeping for a browser being let go.
+            *unsent = Unsent { done: true, ..Unsent::default() };
+        }
+        drop(unsent);
+        self.ready.notify_one();
+    }
+
+    /// Write until the socket closes.
+    fn run(&self, socket: &WebSocketSender) {
+        loop {
+            let mut unsent = lock(&self.unsent);
+            while unsent.messages.is_empty()
+                && unsent.view.is_none()
+                && unsent.close.is_none()
+                && !unsent.done
+            {
+                unsent = self.ready.wait(unsent).unwrap_or_else(|poisoned| poisoned.into_inner());
+            }
+            let next = std::mem::take(&mut *unsent);
+            drop(unsent);
+            for text in next.messages.into_iter().chain(next.view) {
+                if next.done || socket.send(Message::Text(text)).is_err() {
+                    return socket.shutdown();
+                }
+            }
+            if let Some((code, reason)) = next.close {
+                let _ = socket.close(code, reason);
+                return;
+            }
+            if next.done {
+                return socket.shutdown();
+            }
+        }
+    }
+}
+
+pub struct World {
+    pub config: Config,
+    pub sessions: Sessions,
+    pub api: Api,
+    pub chain: Chain,
+    uploader: Uploader,
+    game: Mutex<Game>,
+    sockets: Mutex<BTreeMap<Key, Arc<Outgoing>>>,
+    /// Held while writing, so an older record never lands on a newer one.
+    disk: Mutex<()>,
+    scores: Mutex<Sender<(Score, Key)>>,
+}
+
+impl World {
+    /// Open the trail and start its threads.
+    pub fn open(mut config: Config) -> Result<Arc<World>, String> {
+        let sessions = Sessions::new(&config.session_key)
+            .map_err(|error| format!("SESSION_SECRET: {error}"))?
+            .cookie_name("__Host-trail")
+            .lifetime(12 * 60 * 60);
+        let store = Store::open(config.data_dir.clone()).map_err(|error| format!("DATA_DIR: {error}"))?;
+        let mut game = Game::new(config.practice, now_ms(), Rng::system(), store);
+        game.coalesce = true;
+        let (sender, receiver) = channel();
+        let world = Arc::new(World {
+            sessions,
+            api: Api::new(&config.api_url, &config.api_key),
+            chain: Chain::new(&config.rpc_url, &config.snake, &config.gem),
+            uploader: Uploader::new(
+                &config.arweave_url,
+                config.profile.arweave_gateway,
+                config.arweave_key.take(),
+            ),
+            game: Mutex::new(game),
+            sockets: Mutex::new(BTreeMap::new()),
+            disk: Mutex::new(()),
+            scores: Mutex::new(sender),
+            config,
+        });
+        world.save().map_err(|error| format!("DATA_DIR: {error}"))?;
+        let clock = world.clone();
+        thread::spawn(move || clock.keep_time());
+        let disk = world.clone();
+        thread::spawn(move || disk.keep_saving());
+        if world.api.ready() {
+            let records = world.clone();
+            thread::spawn(move || records.keep_records());
+            let scores = world.clone();
+            thread::spawn(move || scores.send_scores(receiver));
+        }
+        Ok(world)
+    }
+
+    /// Run `act` on the trail as of now, and send whatever it says to.
+    pub fn with<T>(&self, act: impl FnOnce(&mut Game) -> T) -> T {
+        let mut game = lock(&self.game);
+        game.now = now_ms();
+        let out = act(&mut game);
+        let effects = std::mem::take(&mut game.outbox);
+        let scores = std::mem::take(&mut game.new_scores);
+        if !effects.is_empty() {
+            // Still under the game's lock, so nobody sees effects reordered.
+            let sockets = lock(&self.sockets);
+            for effect in effects {
+                match effect {
+                    Effect::Send(key, text) => {
+                        if let Some(socket) = sockets.get(&key) {
+                            socket.push(|unsent| unsent.messages.push_back(text));
+                        }
+                    }
+                    Effect::View(key, text) => {
+                        if let Some(socket) = sockets.get(&key) {
+                            socket.push(|unsent| unsent.view = Some(text));
+                        }
+                    }
+                    Effect::Close(key, code, reason) => {
+                        if let Some(socket) = sockets.get(&key) {
+                            socket.push(|unsent| unsent.close = Some((code, reason)));
+                        }
+                    }
+                }
+            }
+        }
+        drop(game);
+        for score in scores {
+            let _ = lock(&self.scores).send(score);
+        }
+        out
+    }
+
+    /// Write every change to disk now.
+    pub fn save(&self) -> std::io::Result<()> {
+        let _turn = lock(&self.disk);
+        let batch = self.with(|game| game.store.take_changes());
+        let written = write_batch(&self.config.data_dir, &batch);
+        if written.is_err() {
+            self.with(|game| game.store.retry(&batch));
+        }
+        written
+    }
+
+    // ---- Sockets ----
+
+    /// Whether a wallet may open another socket.
+    pub fn has_room(&self, wallet: &str) -> bool {
+        lock(&self.sockets).values().filter(|socket| socket.wallet == wallet).count() < SOCKETS_PER_WALLET
+    }
+
+    /// Serve one browser until it leaves.
+    pub fn play(&self, mut socket: WebSocket, wallet: &str) {
+        let key = self.with(Game::new_key);
+        let outgoing = Arc::new(Outgoing {
+            wallet: wallet.to_string(),
+            unsent: Mutex::new(Unsent::default()),
+            ready: Condvar::new(),
+        });
+        lock(&self.sockets).insert(key, outgoing.clone());
+        let writer = outgoing.clone();
+        let sender = socket.sender();
+        thread::spawn(move || writer.run(&sender));
+        while let Some(Ok(message)) = socket.recv() {
+            let Message::Text(text) = message else { continue };
+            let Ok(data) = json::from_str(&text) else { continue };
+            if matches!(data, Value::Object(_)) {
+                self.hear(key, wallet, &data);
+            }
+        }
+        lock(&self.sockets).remove(&key);
+        outgoing.push(|unsent| unsent.done = true);
+        self.with(|game| {
+            game.leave(key);
+            game.mark_stale();
+        });
+    }
+
+    fn hear(&self, key: Key, wallet: &str, data: &Value) {
+        let kind = str_in(data, "type");
+        if kind == "join" {
+            if self.with(|game| game.player(key).is_none()) {
+                let known = self.look_up(wallet, str_in(data, "role") == "snake");
+                self.with(|game| game.join(key, wallet, data, known));
+            }
+            return;
+        }
+        if kind == "claim" && !self.config.practice {
+            // The mint is paid for already, so nothing in the run refuses it.
+            let hold = self.with(|game| {
+                let hold = game.paid_hold(key, str_in(data, "kind"), str_in(data, "id"));
+                let now = game.now;
+                if let Some(player) = game.player_mut(key) {
+                    player.seen_at = now;
+                }
+                hold
+            });
+            if let Some(hold) = hold {
+                self.settle(&hold, str_in(data, "tx"));
+            }
+            return self.with(|game| game.broadcast(key));
+        }
+        self.with(|game| game.message(key, data));
+    }
+
+    /// What the API and the chain know about a joining player.
+    fn look_up(&self, wallet: &str, snake: bool) -> Known {
+        let mut known = Known::default();
+        if self.config.practice {
+            return known;
+        }
+        if snake {
+            known.snake = self
+                .api
+                .get(&format!("/owners/{wallet}/snake"))
+                .filter(|snake| str_in(snake, "owner").eq_ignore_ascii_case(wallet));
+            if known.snake.is_none() {
+                known.holder = self.chain.snakes(wallet).unwrap_or(0) > 0;
+            }
+        } else {
+            known.look = self
+                .api
+                .get(&format!("/hikers/{wallet}"))
+                .and_then(|look| Look::from_value(&look));
+        }
+        known
+    }
+
+    // ---- Claims ----
+
+    /// Hold a find for a wallet, for long enough to mint it. The hold is on
+    /// disk before anybody can pay for it.
+    pub fn reserve(&self, wallet: &str, kind: &str, id: &str) -> Option<i64> {
+        for hold in self.with(|game| game.expired_holds(wallet, kind, id)) {
+            self.settle(&hold, "");
+        }
+        let expiry = self.with(|game| game.reserve(wallet, kind, id))?;
+        match self.save() {
+            Ok(()) => Some(expiry),
+            Err(error) => {
+                eprintln!("store: {error}");
+                None
+            }
+        }
+    }
+
+    /// Check a hold against the chain, and record the find if it was minted.
+    fn settle(&self, hold: &Reservation, tx: &str) {
+        let Some(tx) = self.with(|game| game.begin_settling(hold, tx)) else { return };
+        let minted = match self.chain.mint_owner(&hold.kind, &hold.id) {
+            None => None,
+            Some(holder) if holder.is_empty() => Some(false),
+            Some(holder) => {
+                let (path, name) =
+                    if hold.kind == "gem" { ("/gem-claims", "gemId") } else { ("/claims", "newbornId") };
+                let mut claim = Out::new();
+                claim.str(name, &hold.id);
+                claim.str("wallet", &holder);
+                claim.str("mintTx", &tx);
+                self.api.post(path, &claim.finish()).map(|_| true)
+            }
+        };
+        self.with(|game| game.end_settling(hold, minted));
+    }
+
+    // ---- Threads ----
+
+    fn keep_time(&self) {
+        let mut next = Instant::now();
+        let mut frame = 0u32;
+        loop {
+            next += FRAME;
+            match next.checked_duration_since(Instant::now()) {
+                Some(rest) => thread::sleep(rest),
+                // Never run a burst of ticks to catch up.
+                None => next = Instant::now(),
+            }
+            frame = frame.wrapping_add(1);
+            self.with(|game| {
+                if frame % 100 == 0 {
+                    game.tick();
+                }
+                if frame % 2 == 0 && game.clock {
+                    game.fast_tick();
+                }
+                game.flush();
+            });
+        }
+    }
+
+    fn keep_saving(&self) {
+        loop {
+            thread::sleep(Duration::from_secs(1));
+            if let Err(error) = self.save() {
+                eprintln!("store: {error}");
+            }
+        }
+    }
+
+    fn send_scores(&self, scores: Receiver<(Score, Key)>) {
+        while let Ok((score, key)) = scores.recv() {
+            let taken = self.send_score(&score);
+            self.with(|game| {
+                if taken {
+                    game.score_sent(&score.id, true);
+                }
+                game.score_known(key, taken);
+            });
+        }
+    }
+
+    fn send_score(&self, score: &Score) -> bool {
+        let mut body = Out::new();
+        body.str("id", &score.id);
+        body.str("role", &score.role);
+        body.str("wallet", &score.wallet);
+        body.num("points", score.points);
+        self.api.post("/scores", &body.finish()).is_some()
+    }
+
+    /// Keep the trail and the API in step, every five seconds.
+    fn keep_records(&self) {
+        let mut listed = false;
+        loop {
+            if !listed {
+                // Only at the start: later, a claim could cross with the list
+                // and put a claimed snake back on the trail.
+                if let Some(Value::Array(snakes)) =
+                    self.api.get("/newborns").and_then(|list| list.get("newborns").cloned())
+                {
+                    self.with(|game| game.sync_newborns(&snakes));
+                    listed = true;
+                }
+            } else {
+                for hold in self.with(Game::holds_due) {
+                    self.settle(&hold, "");
+                }
+                self.resend_scores();
+                self.publish_pending();
+                self.hatch();
+            }
+            thread::sleep(Duration::from_secs(5));
+        }
+    }
+
+    fn resend_scores(&self) {
+        while let Some(score) = self.with(|game| game.unsent_scores.first().cloned()) {
+            let taken = self.send_score(&score);
+            self.with(|game| game.score_sent(&score.id, taken));
+            if !taken {
+                return;
+            }
+        }
+    }
+
+    /// Store each hidden snake's files, then show it.
+    fn publish_pending(&self) {
+        let hidden = self.with(|game| {
+            game.pending.iter().map(|snake| (snake.id.clone(), snake.traits.clone())).collect::<Vec<_>>()
+        });
+        for (id, traits) in hidden {
+            let Some((image, about)) = self.uploader.publish(&id, &traits) else { continue };
+            let mut body = Out::new();
+            body.str("newbornId", &id);
+            body.str("imageId", &image);
+            body.str("metadataId", &about);
+            if let Some(stored) = self.api.post("/newborns/metadata", &body.finish()) {
+                self.with(|game| game.published(&id, &stored));
+            }
+        }
+    }
+
+    fn hatch(&self) {
+        let Some(places) = self.with(Game::births_due) else { return };
+        let names: Vec<String> = places.iter().map(|place| place.to_string()).collect();
+        let mut body = Out::new();
+        body.num("count", names.len() as f64);
+        body.raw("places", &crate::game::out::strings(&names));
+        let answer = self.api.post("/newborns", &body.finish());
+        if let Some(Value::Array(created)) = answer.and_then(|answer| answer.get("newborns").cloned()) {
+            self.with(|game| game.births(&created));
+            self.publish_pending();
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_browser_that_stops_reading_is_let_go_and_forgotten() {
+        let outgoing = Outgoing {
+            wallet: String::new(),
+            unsent: Mutex::new(Unsent::default()),
+            ready: Condvar::new(),
+        };
+        for _ in 0..BACKLOG {
+            outgoing.push(|unsent| unsent.messages.push_back("hello".to_string()));
+        }
+        assert!(!lock(&outgoing.unsent).done);
+        for _ in 0..1000 {
+            outgoing.push(|unsent| unsent.messages.push_back("hello".to_string()));
+        }
+        let unsent = lock(&outgoing.unsent);
+        assert!(unsent.done);
+        assert!(unsent.messages.is_empty());
+    }
+}

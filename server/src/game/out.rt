@@ -1,0 +1,166 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+//! A small JSON writer for messages to players. It writes text directly,
+//! because a view goes out many times a second. A field with no value is
+//! left out, as `JSON.stringify` leaves out `undefined`.
+
+use json::{Number, Value};
+
+use super::util::Pt;
+
+/// A JSON object being written.
+pub struct Out {
+    text: String,
+    first: bool,
+}
+
+impl Out {
+    pub fn new() -> Out {
+        Out { text: "{".to_string(), first: true }
+    }
+
+    fn key(&mut self, key: &str) {
+        if !self.first {
+            self.text.push(',');
+        }
+        self.first = false;
+        self.text.push('"');
+        self.text.push_str(key);
+        self.text.push_str("\":");
+    }
+
+    pub fn num(&mut self, key: &str, value: f64) {
+        self.key(key);
+        if value.is_finite() {
+            self.text.push_str(&value.to_string());
+        } else {
+            self.text.push_str("null");
+        }
+    }
+
+    pub fn opt_num(&mut self, key: &str, value: Option<f64>) {
+        if let Some(value) = value {
+            self.num(key, value);
+        }
+    }
+
+    /// A clock time, left out while it is zero (never set).
+    pub fn time(&mut self, key: &str, value: f64) {
+        if value != 0.0 {
+            self.num(key, value);
+        }
+    }
+
+    pub fn str(&mut self, key: &str, value: &str) {
+        self.key(key);
+        quote(value, &mut self.text);
+    }
+
+    pub fn opt_str(&mut self, key: &str, value: Option<&str>) {
+        if let Some(value) = value {
+            self.str(key, value);
+        }
+    }
+
+    pub fn bool(&mut self, key: &str, value: bool) {
+        self.key(key);
+        self.text.push_str(if value { "true" } else { "false" });
+    }
+
+    /// A flag, left out while it is false.
+    pub fn flag(&mut self, key: &str, value: bool) {
+        if value {
+            self.bool(key, true);
+        }
+    }
+
+    /// A field whose value is already JSON.
+    pub fn raw(&mut self, key: &str, value: &str) {
+        self.key(key);
+        self.text.push_str(value);
+    }
+
+    pub fn point(&mut self, key: &str, at: Pt) {
+        self.key(key);
+        self.text.push_str(&format!("{{\"x\":{},\"z\":{}}}", at.x, at.z));
+    }
+
+    /// Fields already written as `"a":1,"b":2`.
+    pub fn fields(&mut self, fields: &str) {
+        if fields.is_empty() {
+            return;
+        }
+        if !self.first {
+            self.text.push(',');
+        }
+        self.first = false;
+        self.text.push_str(fields);
+    }
+
+    pub fn finish(mut self) -> String {
+        self.text.push('}');
+        self.text
+    }
+
+    /// The fields alone, for [`Out::fields`].
+    pub fn into_fields(self) -> String {
+        self.text.chars().skip(1).collect()
+    }
+}
+
+/// `items`, each already JSON, as a JSON array.
+pub fn array(items: &[String]) -> String {
+    format!("[{}]", items.join(","))
+}
+
+/// Strings as a JSON array.
+pub fn strings(items: &[String]) -> String {
+    let quoted: Vec<String> = items.iter().map(|item| quoted(item)).collect();
+    array(&quoted)
+}
+
+pub fn quoted(value: &str) -> String {
+    let mut out = String::new();
+    quote(value, &mut out);
+    out
+}
+
+fn quote(value: &str, out: &mut String) {
+    out.push('"');
+    for c in value.chars() {
+        match c {
+            '"' => out.push_str("\\\""),
+            '\\' => out.push_str("\\\\"),
+            c if u32::from(c) < 0x20 => out.push_str(&format!("\\u{:04x}", u32::from(c))),
+            c => out.push(c),
+        }
+    }
+    out.push('"');
+}
+
+/// A JSON value as text. Values here never hold NaN, the one failure.
+pub fn text_of(value: &Value) -> String {
+    json::to_string(value).unwrap_or_else(|_| "null".to_string())
+}
+
+/// A number field, or NaN.
+pub fn num_in(value: &Value, key: &str) -> f64 {
+    as_num(value.get(key)).unwrap_or(f64::NAN)
+}
+
+pub fn as_num(value: Option<&Value>) -> Option<f64> {
+    match value {
+        Some(Value::Number(Number::I64(number))) => Some(*number as f64),
+        Some(Value::Number(Number::F64(number))) => Some(*number),
+        _ => None,
+    }
+}
+
+pub fn str_in<'a>(value: &'a Value, key: &str) -> &'a str {
+    value.get(key).and_then(Value::as_str).unwrap_or("")
+}
+
+pub fn opt_str_in(value: &Value, key: &str) -> Option<String> {
+    value.get(key).and_then(Value::as_str).map(str::to_string)
+}

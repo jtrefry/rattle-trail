@@ -1,8 +1,8 @@
 # Copyright 2026 James Trefry
 # SPDX-License-Identifier: MIT
 #
-# The private game API for the test trail, on the build VM. The Worker
-# reaches it through the Cloudflare Tunnel, which connects from localhost.
+# The private game API for the test trail. It listens on localhost, and only
+# the trail server beside it calls it.
 # /etc/rattle/trail-api.env holds API_KEYS, readable by root only.
 
 [Unit]

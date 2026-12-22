@@ -1,0 +1,175 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+//! Tools in hand, the cabins' cellars, and the cover snakes slip into.
+
+use super::layout::{blocked, log_mouth, refuge, water_mode, Role, CABINS};
+use super::passages::{fissure_at, fissures, TRANSIT_MS};
+use super::state::{Cellar, Passage, Player, Stance};
+use super::util::{pt, sign, Pt};
+
+const HATCH: Pt = Pt { x: -1.11, z: -0.66 };
+
+pub fn equip(p: &mut Player, item: &str, now: f64) {
+    if !p.hiker()
+        || p.finished
+        || p.carry.is_some()
+        || p.cellar.is_some()
+        || p.line.is_some()
+        || now < p.mining_until
+        || now < p.kit.busy
+        || now < p.sweep_until - 11_420.0
+    {
+        return;
+    }
+    let kit = &p.kit;
+    let tools = [
+        ("empty", true),
+        ("staff", true),
+        ("axe", kit.tools),
+        ("knife", kit.tools),
+        ("rod", kit.rod),
+        ("pick", p.pick),
+    ];
+    if let Some((name, _)) = tools.iter().find(|(name, has)| *name == item && *has) {
+        p.kit.hand = name;
+    }
+}
+
+/// What a hiker asks of a cellar.
+pub enum Below {
+    Descend,
+    Move(Pt),
+    Ascend(Option<usize>),
+}
+
+/// The surface position stays at the hatch. The cellar has its own frame, so
+/// walking there never counts toward a crossing.
+pub fn cellar_action(p: &mut Player, action: Below, now: f64) {
+    if !p.hiker()
+        || p.finished
+        || p.line.is_some()
+        || p.carry.is_some()
+        || p.kit.cooking > 0.0
+        || now < p.kit.busy
+        || now < p.b.jump_until
+        || now < p.mining_until
+        || now < p.foot.stumble_until
+    {
+        return;
+    }
+    let at = p.b.at;
+    match (&mut p.cellar, action) {
+        (None, Below::Descend) => {
+            let Some(home) = refuge(at) else { return };
+            let near = CABINS.get(home).map_or(false, |c| {
+                (at.x - c.x - HATCH.x).hypot(at.z - c.z - HATCH.z) < 1.38
+            });
+            if !near {
+                return;
+            }
+            p.cellar = Some(Cellar { home, at: pt(0.0, 1.1) });
+            p.sweep_chase = None;
+            p.pursuers.clear();
+            p.b.stance = Stance::Stand;
+        }
+        (Some(cellar), Below::Move(to)) => {
+            let (dx, dz) = (to.x - at.x, to.z - at.z);
+            let gap = dx.hypot(dz);
+            if !gap.is_finite() || gap == 0.0 {
+                return;
+            }
+            let step = gap.min(0.45).min((now - p.cellar_at).max(0.0) * 0.003) / gap;
+            let bound = |v: f64, r: f64| v.max(-r).min(r);
+            cellar.at.x = bound(cellar.at.x + dx * step, 2.35);
+            cellar.at.z = bound(cellar.at.z + dz * step, 1.65);
+        }
+        (Some(_), Below::Ascend(exit)) => {
+            let Some(c) = exit.and_then(|exit| CABINS.get(exit)) else { return };
+            p.b.at = pt(c.x + HATCH.x, c.z + HATCH.z);
+            p.active = Some(p.b.at);
+            p.cellar = None;
+            p.b.moved_at = Some(now);
+        }
+        _ => return,
+    }
+    p.cellar_at = now;
+}
+
+/// Slip into a crack or a log, or out of one.
+pub fn take_cover(p: &mut Player, now: f64) {
+    if p.hiker()
+        || p.passage.is_some()
+        || p.b.latched.is_some()
+        || now < p.b.jump_until
+        || now < p.b.cooldown_until
+    {
+        return;
+    }
+    let at = p.b.at;
+    if let Some(hollow) = p.hollow {
+        let side = sign(at.x - hollow.x);
+        emerge(p, if side == 0.0 { 1.0 } else { side });
+        return;
+    }
+    if let Some(slit) = fissure_at(at) {
+        if p.newborn() || now < p.next_passage {
+            return;
+        }
+        p.passage = Some(Passage { slit, until: now + TRANSIT_MS });
+        p.b.hidden = true;
+        return;
+    }
+    let Some(log) = log_mouth(at) else { return };
+    if p.newborn() {
+        return;
+    }
+    p.hollow = Some(log);
+    p.b.at = pt(log.x + sign(at.x - log.x) * 1.13, log.z);
+    p.b.stance = Stance::Crawl;
+    p.b.hidden = true;
+}
+
+/// Leave a log by the end on `side`, if that end is clear.
+pub fn emerge(p: &mut Player, side: f64) -> bool {
+    let Some(hollow) = p.hollow else { return false };
+    let at = pt(hollow.x + side * 1.87, hollow.z);
+    if blocked(at, Role::Snake) {
+        return false;
+    }
+    p.b.at = at;
+    p.hollow = None;
+    p.b.hidden = false;
+    p.b.stance = Stance::Crawl;
+    p.b.face = pt(side, 0.0);
+    p.b.water = water_mode(at);
+    true
+}
+
+pub fn crawl_inside(p: &mut Player, dx: f64, now: f64) {
+    let dt = (now - p.last_crawl.unwrap_or(now - 120.0)).max(0.0).min(165.0);
+    p.last_crawl = Some(now);
+    let Some(hollow) = p.hollow else { return };
+    if dx.abs() < 0.035 {
+        return;
+    }
+    p.b.at.x = hollow.x + (p.b.at.x - hollow.x + sign(dx) * dt * 0.0025).min(1.13).max(-1.13);
+    p.b.face = pt(sign(dx), 0.0);
+}
+
+/// Come out of a crack once the crawl through it is over.
+pub fn exit_passage(p: &mut Player, now: f64) {
+    let Some(passage) = &p.passage else { return };
+    if passage.until > now {
+        return;
+    }
+    let all = fissures();
+    if let Some(far) = all.get(passage.slit).and_then(|slit| all.get(slit.to)) {
+        p.b.at = far.at;
+        p.b.face = pt(-far.into.x, -far.into.z);
+    }
+    p.b.hidden = false;
+    p.passage = None;
+    p.b.stance = Stance::Crawl;
+    p.next_passage = now + 3000.0;
+}

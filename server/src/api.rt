@@ -1,0 +1,62 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+//! The private game API, which keeps the lasting records.
+
+use std::time::Duration;
+
+use http::{Client, HeaderMap, Limits, Method};
+use json::Value;
+
+pub struct Api {
+    client: Client,
+    url: String,
+    key: String,
+}
+
+impl Api {
+    pub fn new(url: &str, key: &str) -> Api {
+        Api {
+            client: Client::with_config(Limits::new(), Duration::from_secs(8)),
+            url: url.trim_end_matches('/').to_string(),
+            key: key.to_string(),
+        }
+    }
+
+    pub fn ready(&self) -> bool {
+        !self.url.is_empty()
+    }
+
+    /// Any answer at all: its status and body. `None` means no API answered.
+    pub fn send(&self, method: Method, path: &str, body: &str) -> Option<(u16, Vec<u8>)> {
+        if !self.ready() {
+            return None;
+        }
+        let mut headers = HeaderMap::new();
+        headers.insert("Authorization", format!("Bearer {}", self.key)).ok()?;
+        if !body.is_empty() {
+            headers.insert("Content-Type", "application/json").ok()?;
+        }
+        match self.client.send(method, &format!("{}{path}", self.url), &headers, body.as_bytes()) {
+            Ok(response) => Some((response.status().as_u16(), response.body().to_vec())),
+            Err(error) => {
+                eprintln!("api: {path}: {error}");
+                None
+            }
+        }
+    }
+
+    pub fn get(&self, path: &str) -> Option<Value> {
+        let (status, body) = self.send(Method::Get, path, "")?;
+        if status == 200 { json::from_slice(&body).ok() } else { None }
+    }
+
+    pub fn post(&self, path: &str, body: &str) -> Option<Value> {
+        let (status, answer) = self.send(Method::Post, path, body)?;
+        if status != 200 {
+            eprintln!("api: {path} answered {status}");
+            return None;
+        }
+        json::from_slice(&answer).ok()
+    }
+}

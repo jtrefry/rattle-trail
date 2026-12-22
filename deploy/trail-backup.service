@@ -1,0 +1,14 @@
+# Copyright 2026 James Trefry
+# SPDX-License-Identifier: MIT
+
+[Unit]
+Description=Back up the Rattle Trail records
+
+[Service]
+Type=oneshot
+ExecStart=/opt/rattle/backup.sh
+ProtectSystem=strict
+ReadWritePaths=/var/backups
+ProtectHome=yes
+PrivateNetwork=yes
+NoNewPrivileges=yes

@@ -1,0 +1,606 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+//! Wild snakes that stir near a hiker, and the training hiker a snake
+//! player practices on.
+
+use std::f64::consts::PI;
+use std::sync::OnceLock;
+
+use super::balance::{Footing, Stride, Sway};
+use super::layout::{
+    blocked, in_water, pine_pocket, resolve_move, water_mode, Role, MAX_X, MIN_X, PORCH_EDGE,
+};
+use super::look::Look;
+use super::mines::mine_at;
+use super::passages::fissures;
+use super::snake::Stage;
+use super::state::{
+    Actor, Angler, Body, Cover, Game, Key, Mode, Player, Rider, SnakeRef, Spot, Stance, Trainer,
+};
+use super::tracking::clear_path;
+use super::util::{dist, pt, round, Pt, Rng};
+
+const AMBUSHES: [(f64, f64); 16] = [
+    (-87.0, 17.0), (-97.0, 40.85), (-96.0, 68.0), (-39.0, 9.0), (-27.0, 36.0), (-37.0, 63.0),
+    (13.0, 39.3), (28.0, 19.0), (27.0, 63.0), (54.0, 31.0), (61.0, 65.6), (87.0, 38.0),
+    (118.0, 12.0), (144.0, 60.0), (167.0, 40.9), (172.0, 12.0),
+];
+const WOODS: [(f64, f64); 7] = [
+    (-72.0, 23.0), (-45.0, 53.0), (-8.0, 17.0), (16.0, 61.0), (74.0, 15.0), (117.0, 55.0), (151.0, 25.0),
+];
+const LANDINGS: [f64; 3] = [19.0, 40.0, 62.0];
+
+/// Every surface and fissure hide, practice or not: open ambushes, then
+/// pockets of cover beside real trunks, banks, and cracks.
+pub fn hides() -> &'static Vec<Spot> {
+    static HIDES: OnceLock<Vec<Spot>> = OnceLock::new();
+    HIDES.get_or_init(|| {
+        let mut spots: Vec<Spot> = AMBUSHES
+            .iter()
+            .enumerate()
+            .map(|(i, (x, z))| Spot::new(format!("practice-{i}"), pt(*x, *z), Cover::None, i % 2 == 1))
+            .collect();
+        let mut pockets: Vec<(Pt, Cover)> = Vec::new();
+        for f in fissures() {
+            pockets.push((pt(f.at.x - f.into.x * 0.6, f.at.z - f.into.z * 0.6), Cover::Rock));
+        }
+        for z in LANDINGS {
+            pockets.push((pt(37.8, z + 1.8), Cover::River));
+            pockets.push((pt(43.0, z - 2.0), Cover::River));
+        }
+        for (x, z) in WOODS {
+            if let Some(at) = pine_pocket(pt(x, z)) {
+                pockets.push((at, Cover::Pine));
+            }
+        }
+        pockets.retain(|(at, _)| !blocked(*at, Role::Snake));
+        for (i, (at, cover)) in pockets.into_iter().enumerate() {
+            let mut spot = Spot::new(format!("hide-{i}"), at, cover, i % 2 == 0);
+            spot.hidden = true;
+            spots.push(spot);
+        }
+        spots
+    })
+}
+
+/// Step toward `target`, trying wider angles around what is in the way.
+fn steer(
+    at: &mut Pt,
+    face: &mut Pt,
+    target: Pt,
+    speed: f64,
+    dt: f64,
+    role: Role,
+    sway: Option<Sway>,
+) -> bool {
+    let from = *at;
+    let angle = (target.z - from.z).atan2(target.x - from.x) + sway.map_or(0.0, |sway| sway.angle);
+    let stride = dist(from, target).min(speed * dt) * sway.map_or(1.0, |sway| sway.pace);
+    let underground = mine_at(from.x).is_some();
+    for offset in [0.0, 0.65, -0.65, 1.25, -1.25] {
+        let toward = pt((angle + offset).cos(), (angle + offset).sin());
+        let to = pt(from.x + toward.x * stride, from.z + toward.z * stride);
+        if !underground && (to.x < MIN_X + 1.0 || to.x > MAX_X - 1.0 || to.z < 1.0 || to.z > 79.0) {
+            continue;
+        }
+        let next = resolve_move(from, to, role, false, false);
+        if dist(next, from) < stride * 0.45 {
+            continue;
+        }
+        *at = next;
+        *face = toward;
+        return true;
+    }
+    false
+}
+
+impl Actor {
+    fn steer(&mut self, target: Pt, speed: f64, dt: f64) -> bool {
+        steer(&mut self.b.at, &mut self.b.face, target, speed, dt, Role::Snake, None)
+    }
+
+    fn rattled(&self) -> f64 {
+        self.b.rattled_at.unwrap_or(0.0)
+    }
+
+    /// Seconds since the last step, at most a fifth of one.
+    fn tick(&mut self, now: f64) -> f64 {
+        let dt = ((now - self.stepped_at) / 1000.0).min(0.2).max(0.0);
+        self.stepped_at = now;
+        dt
+    }
+}
+
+/// What one step of a chase comes to.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Step {
+    Wait,
+    /// It coiled and rattled at a hiker again.
+    Warn,
+    /// It gave up its chase for good.
+    Gone,
+    Bite,
+}
+
+impl Game {
+    /// Bring a wild snake out of `spot` for this player.
+    pub fn stir(&mut self, player: Key, spot: &Spot) -> Key {
+        let known = self.player(player).and_then(|p| self.actor_at(p, &spot.id));
+        if let Some(key) = known {
+            return key;
+        }
+        let mut b = Body::new(spot.at, Stance::Coil);
+        b.rattled_at = Some(self.now);
+        let actor = Actor {
+            b,
+            spot: spot.clone(),
+            stepped_at: self.now,
+            target: None,
+            hiding: false,
+            returning: false,
+            aim: None,
+            refuge: None,
+            angler: None,
+            rest_until: 0.0,
+        };
+        self.add_actor(player, actor)
+    }
+
+    /// Now and then a wild snake near a cast comes for it, with the same
+    /// hook, release window, and reel as a player's snake.
+    pub fn ride_line(&mut self, key: Key) {
+        let now = self.now;
+        let Some(player) = self.player(key) else { return };
+        let Some(line) = &player.line else { return };
+        if !line.landed || line.until > 0.0 || now < player.spawn_until {
+            return;
+        }
+        let (at, mut rider) = (line.at, line.rider);
+        let drill = player.drill;
+        if rider == Rider::Unasked {
+            let casts = player.casts.wrapping_add(1);
+            // Only a drill promises a rider on alternate casts.
+            let curious = if drill { casts % 2 == 1 } else { self.rng.draw(100) < 45 };
+            let spot = if curious { self.rider_spot(key, at) } else { None };
+            rider = match spot {
+                Some(spot) => Rider::Wild(self.stir(key, &spot)),
+                None => Rider::None,
+            };
+            if let Some(player) = self.player_mut(key) {
+                player.casts = casts;
+                if let Some(line) = &mut player.line {
+                    line.rider = rider;
+                }
+            }
+        }
+        let Rider::Wild(wild) = rider else { return };
+        let Some(actor) = self.actor_mut(wild) else { return };
+        let b = &actor.b;
+        if b.carried_by.is_some() || b.jump_until > 0.0 || now < b.stun_until || b.latched.is_some() {
+            return;
+        }
+        actor.angler = Some(Angler::Player(key));
+        actor.hiding = false;
+        actor.b.hidden = false;
+        actor.b.stance = Stance::Crawl;
+        let dt = actor.tick(now);
+        actor.steer(at, 2.9, dt);
+        self.latch(SnakeRef::Wild(wild), "latch");
+    }
+
+    fn rider_spot(&self, key: Key, line: Pt) -> Option<Spot> {
+        let player = self.player(key)?;
+        let now = self.now;
+        self.snake_sites(player)
+            .iter()
+            .find(|spot| {
+                if spot.cover != Cover::River {
+                    return false;
+                }
+                let actor = self.actor_at(player, &spot.id).and_then(|key| self.actor(key));
+                let at = match actor {
+                    None => spot.at,
+                    Some(a) => {
+                        let fishing = a.angler.map_or(false, |angler| self.line(angler).is_some());
+                        let busy = a.b.jump_until > 0.0
+                            || a.b.carried_by.is_some()
+                            || a.b.latched.is_some()
+                            || a.target.is_some()
+                            || fishing
+                            || now < a.b.stun_until;
+                        if busy {
+                            return false;
+                        }
+                        a.b.at
+                    }
+                };
+                dist(at, line) < 4.6 && clear_path(at, line)
+            })
+            .cloned()
+    }
+
+    /// Where wild snakes wait for this player.
+    pub fn snake_sites<'a>(&'a self, player: &'a Player) -> &'a Vec<Spot> {
+        if !player.drill {
+            &self.sites
+        } else if player.training_sites.is_empty() {
+            hides()
+        } else {
+            &player.training_sites
+        }
+    }
+
+    /// The cabin drill's snake follows to the edge of the porch and stops,
+    /// so the player can sweep it or wait to lift it.
+    pub fn follow_to_porch(&mut self, key: Key) {
+        let now = self.now;
+        let Some(player) = self.player(key) else { return };
+        let at = player.b.at;
+        let Some(wild) = self.actor_at(player, "porch-chase") else { return };
+        let Some(actor) = self.actor_mut(wild) else { return };
+        let Some(porch) = actor.porch() else { return };
+        if actor.b.flung_at > 0.0
+            || actor.b.carried_by.is_some()
+            || actor.b.held_at > 0.0
+            || now - actor.rattled() < 500.0
+        {
+            return;
+        }
+        let edge = porch.z + PORCH_EDGE;
+        let goal = pt(porch.x, if at.z < edge { edge + 0.04 } else { at.z + 1.55 });
+        let dt = actor.tick(now);
+        actor.b.stance = Stance::Crawl;
+        if actor.b.at.z <= goal.z + 0.001 {
+            return;
+        }
+        if actor.steer(goal, 7.8, dt) {
+            actor.b.moved_at = Some(now);
+        }
+    }
+
+    /// Move the snake at `spot` one step against this hiker, stirring it if
+    /// they came close. True when it bites.
+    pub fn encounter_step(&mut self, key: Key, spot: &Spot) -> bool {
+        let now = self.now;
+        let Some(player) = self.player(key) else { return false };
+        let at = player.b.at;
+        let known = self.actor_at(player, &spot.id);
+        let wild = match known {
+            Some(wild) => wild,
+            None => {
+                let reach = spot.reach.unwrap_or(if spot.cover == Cover::None { 6.0 } else { 3.6 });
+                if dist(spot.at, at) > reach || !clear_path(spot.at, at) {
+                    return false;
+                }
+                let wild = self.stir(key, spot);
+                if let Some(actor) = self.actor_mut(wild) {
+                    actor.target = Some(key);
+                    actor.b.face = pt(at.x - actor.b.at.x, at.z - actor.b.at.z);
+                }
+                self.warn_near(key, wild);
+                wild
+            }
+        };
+        if spot.porch.is_some() {
+            self.follow_to_porch(key);
+            return false;
+        }
+        let Some(player) = self.player(key) else { return false };
+        let face = player.b.face;
+        let moved_at = player.b.moved_at.unwrap_or(0.0);
+        let riding = player.line.as_ref().map_or(false, |line| line.rider == Rider::Wild(wild));
+        let Some(actor) = self.actor_mut(wild) else { return false };
+        match actor.chase(key, spot, now, at, face, moved_at, riding) {
+            Step::Wait => false,
+            Step::Bite => true,
+            Step::Warn => {
+                self.warn_near(key, wild);
+                false
+            }
+            Step::Gone => {
+                self.remove_actor(wild);
+                false
+            }
+        }
+    }
+}
+
+impl Actor {
+    fn porch(&self) -> Option<Pt> {
+        self.spot.porch.and_then(|cabin| super::layout::CABINS.get(cabin)).copied()
+    }
+
+    fn chase(
+        &mut self,
+        hiker: Key,
+        spot: &Spot,
+        now: f64,
+        at: Pt,
+        face: Pt,
+        moved_at: f64,
+        riding: bool,
+    ) -> Step {
+        let dt = self.tick(now);
+        let covered = spot.cover != Cover::None;
+        if self.b.jump_until > 0.0
+            || self.b.latched.is_some()
+            || self.b.carried_by.is_some()
+            || now < self.b.stun_until
+            || riding
+        {
+            return Step::Wait;
+        }
+        let called = now - self.rattled();
+        if !self.hiding && (covered || spot.warning.is_some()) && called < spot.warning.unwrap_or(500.0) {
+            return Step::Wait;
+        }
+        let gap = dist(self.b.at, at);
+        // A chase that broke off beside cover settles there for a second
+        // try. Its rattle gives the hide away before a fresh lunge.
+        if self.hiding {
+            if gap > spot.reach.unwrap_or(3.5) || !clear_path(self.b.at, at) {
+                return Step::Wait;
+            }
+            self.hiding = false;
+            self.b.hidden = false;
+            self.aim = None;
+            self.b.rattled_at = Some(now);
+            self.target = Some(hiker);
+            return Step::Warn;
+        }
+        let underground = mine_at(self.b.at.x).is_some();
+        // A sentry holds its flank while the hiker moves away, and waits for
+        // a clear line instead of chasing around a blind corner.
+        let approaching = (self.b.at.x - at.x) * face.x + (self.b.at.z - at.z) * face.z;
+        if underground && !self.returning && self.aim.is_none() && gap > 2.1 {
+            if !clear_path(self.b.at, at) {
+                self.returning = true;
+            } else if !spot.pursues
+                && now - moved_at < 260.0
+                && approaching < 0.0
+                && gap < 5.9
+                && called < spot.patience
+            {
+                self.b.stance = Stance::Coil;
+                return Step::Wait;
+            }
+        }
+        if !spot.pursues && (!underground || gap <= 1.16) {
+            let forget = gap > spot.reach.unwrap_or(0.0).max(5.0) + 1.0;
+            if gap > 1.16 || !clear_path(self.b.at, at) {
+                return if forget { Step::Gone } else { Step::Wait };
+            }
+            self.b.jump_until = now + 500.0;
+            return Step::Bite;
+        }
+        let limit = if !underground {
+            4.5
+        } else if spot.pursues {
+            8.0
+        } else {
+            5.9
+        };
+        if (covered && gap > limit)
+            || gap > 10.0
+            || dist(spot.at, self.b.at) > 16.0
+            || called > spot.patience
+        {
+            self.returning = true;
+        }
+        if self.returning {
+            return self.retreat(spot, now, gap, dt);
+        }
+        if called < 500.0 {
+            return Step::Wait;
+        }
+        if gap > 2.1 && self.aim.is_none() {
+            self.b.stance = Stance::Crawl;
+            let ahead = pt(at.x + face.x * 0.75, at.z + face.z * 0.75);
+            let cut_off = underground && now - moved_at < 260.0 && clear_path(self.b.at, ahead);
+            let speed = if in_water(self.b.at) { 5.2 } else { 4.1 };
+            self.steer(if cut_off { ahead } else { at }, speed, dt);
+            return Step::Wait;
+        }
+        // Commit to a point before lunging, so a quick sidestep works.
+        self.b.stance = Stance::Coil;
+        let (aim, since) = *self.aim.get_or_insert((at, now));
+        if now - since < spot.windup {
+            return Step::Wait;
+        }
+        self.steer(aim, 2.2, 1.0);
+        self.b.jump_until = now + 500.0;
+        if dist(self.b.at, at) <= 1.15 && clear_path(self.b.at, at) { Step::Bite } else { Step::Wait }
+    }
+
+    fn retreat(&mut self, spot: &Spot, now: f64, gap: f64, dt: f64) -> Step {
+        self.b.stance = Stance::Crawl;
+        if gap > 5.0 && self.refuge.is_none() {
+            let here = self.b.at;
+            let mut best: Option<&Spot> = None;
+            for hide in hides() {
+                let d = dist(hide.at, here);
+                if hide.cover != Cover::None
+                    && d < 4.5
+                    && best.map_or(true, |other| d < dist(other.at, here))
+                    && clear_path(here, hide.at)
+                {
+                    best = Some(hide);
+                }
+            }
+            let home = best.unwrap_or(spot);
+            self.refuge = Some((home.at, home.cover));
+        }
+        let (target, cover) = self.refuge.unwrap_or((spot.at, spot.cover));
+        self.steer(target, 3.5, dt);
+        if cover != Cover::None && dist(target, self.b.at) < 0.4 && gap > 4.0 {
+            self.hiding = true;
+            self.b.hidden = true;
+            self.target = None;
+            self.returning = false;
+            self.b.stance = Stance::Coil;
+            self.refuge = None;
+            return Step::Wait;
+        }
+        if dist(self.b.at, spot.at) < 0.3 || now - self.rattled() > 17_000.0 {
+            return Step::Gone;
+        }
+        Step::Wait
+    }
+}
+
+/// A hiker to practice on, near this snake, if there is open ground.
+pub fn training_hiker(player: &Player, mode: &str, pace: f64, now: f64, yaw: f64) -> Option<Trainer> {
+    let snake = player.b.at;
+    let mode = match mode {
+        "search" => Mode::Search,
+        "flee" => Mode::Flee,
+        "patrol" => Mode::Patrol,
+        "hold" => Mode::Hold,
+        "fish" => Mode::Fish,
+        _ => return None,
+    };
+    let still = mode == Mode::Hold || mode == Mode::Fish;
+    let near = if player.stage() == Stage::Newborn { 1.1 } else { 1.6 };
+    let ranges: &[f64] = if still { &[near, 1.0, 0.8] } else { &[5.0, 4.0, 3.0, 2.0] };
+    let facing = if yaw.is_finite() { -yaw - PI / 2.0 } else { 0.0 };
+    for k in 0..16u32 {
+        let turn = f64::from((k + 1) / 2) * PI / 8.0;
+        let angle = facing + if k % 2 == 1 { turn } else { -turn };
+        for r in ranges {
+            let at = pt(snake.x + r * angle.cos(), snake.z + r * angle.sin());
+            if at.x < MIN_X + 1.0
+                || at.x > MAX_X - 1.0
+                || at.z < 1.0
+                || at.z > 79.0
+                || (in_water(at) && !in_water(snake))
+                || blocked(at, Role::Hiker)
+                || !clear_path(snake, at)
+            {
+                continue;
+            }
+            let mut look = Look::default_for("Rowan");
+            look.shirt = "rust".to_string();
+            look.pack = "sand".to_string();
+            let mut hiker = Trainer {
+                at,
+                face: pt(0.0, 1.0),
+                home: at,
+                mode,
+                pace: if [1.5, 2.8, 4.5].contains(&pace) { pace } else { 2.8 },
+                stepped_at: now,
+                foot: Footing::default(),
+                water: None,
+                look,
+                cycle: 0,
+                cast_at: 0.0,
+                line: None,
+                memory: None,
+                clue: None,
+                track: None,
+                last_sound: 0.0,
+                flee_until: 0.0,
+                target: None,
+                until: 0.0,
+                stride: None,
+            };
+            if mode == Mode::Fish {
+                let gap = |z: f64| (z - snake.z).abs();
+                let mut bank = LANDINGS[0];
+                for z in LANDINGS {
+                    if gap(z) < gap(bank) {
+                        bank = z;
+                    }
+                }
+                hiker.at = pt(34.0, bank);
+                hiker.cast_at = now + 800.0;
+            }
+            return Some(hiker);
+        }
+    }
+    None
+}
+
+impl Trainer {
+    /// Move the training hiker one step.
+    pub fn step(&mut self, snake: Pt, snake_hidden: bool, now: f64, rng: &mut Rng) {
+        let dt = ((now - self.stepped_at) / 1000.0).min(0.2).max(0.0);
+        self.stepped_at = now;
+        if self.mode == Mode::Hold
+            || self.mode == Mode::Fish
+            || self.foot.stumble_until > now
+            || self.foot.bites >= 3
+        {
+            return;
+        }
+        let gap = dist(self.at, snake);
+        let sees = gap < 10.0 && (!snake_hidden || gap < 3.0) && clear_path(self.at, snake);
+        if sees {
+            self.memory = Some((snake, now + 4800.0));
+        }
+        let live = |cue: Option<(Pt, f64)>| cue.filter(|(_, until)| *until > now);
+        let heard = live(self.clue);
+        let at = self.at;
+        let signs = live(self.track).filter(|(mark, _)| dist(at, *mark) < 5.0 && clear_path(at, *mark));
+        let mut pace = self.pace;
+        let spooked = self.mode == Mode::Search && ((sees && gap < 2.25) || self.flee_until > now);
+        if self.mode == Mode::Flee || spooked {
+            if sees && gap < 2.25 {
+                self.flee_until = now + 1500.0;
+            }
+            let danger = if self.mode == Mode::Flee {
+                snake
+            } else {
+                self.memory.map_or(self.home, |(seen, _)| seen)
+            };
+            let a = (at.z - danger.z).atan2(at.x - danger.x);
+            self.target = Some(pt(at.x + 5.0 * a.cos(), at.z + 5.0 * a.sin()));
+            self.until = now + 100.0;
+            if gap > 11.0 && self.mode == Mode::Flee {
+                return;
+            }
+            pace *= 1.22;
+        } else if self.mode == Mode::Search && sees {
+            self.target = self.memory.map(|(seen, _)| seen);
+            self.until = now + 100.0;
+        } else if self.target.map_or(true, |target| dist(at, target) < 0.4)
+            || now > self.until
+            || heard.map_or(false, |(_, until)| until != self.last_sound)
+        {
+            let patrol = self.mode == Mode::Patrol;
+            let cue = heard.or(signs).or(live(self.memory));
+            let origin = match cue {
+                Some((cue, _)) if !patrol => cue,
+                _ => self.home,
+            };
+            let a = if patrol {
+                let turn = f64::from(self.cycle % 2) * PI;
+                self.cycle = self.cycle.wrapping_add(1);
+                PI / 2.0 + turn
+            } else {
+                rng.drawf(360) * PI / 180.0
+            };
+            let radius = if cue.is_some() && !patrol { 1.0 } else { 4.0 };
+            self.target = Some(pt(origin.x + radius * a.cos(), origin.z + radius * a.sin()));
+            if let Some((_, until)) = heard {
+                self.last_sound = until;
+            }
+            self.until = now + 4000.0;
+        }
+        let sway = self.foot.sway(self.water, now, rng);
+        let target = self.target.unwrap_or(self.home);
+        if !steer(&mut self.at, &mut self.face, target, pace, dt, Role::Hiker, sway) {
+            self.target = None;
+        }
+        self.water = water_mode(self.at);
+        self.stride = Some(Stride { at: now, ms: 12_000.0, locked: false, running: pace > 3.5, scale: 1.0 });
+    }
+
+    /// Hear a rattle, to the nearest quarter turn.
+    pub fn hear(&mut self, from: Pt, now: f64) {
+        let angle = (from.z - self.at.z).atan2(from.x - self.at.x);
+        let bearing = round(angle * 2.0 / PI) * PI / 2.0;
+        let at = pt(self.at.x + bearing.cos() * 4.0, self.at.z + bearing.sin() * 4.0);
+        self.clue = Some((at, now + 5500.0));
+    }
+}

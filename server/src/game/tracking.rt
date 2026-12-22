@@ -1,0 +1,292 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+//! Nests, tracks, and what each role can sense of an unclaimed snake.
+
+use std::f64::consts::PI;
+
+use super::layout::{blocked, in_water, near_trail, on_trail, Role, CABINS, CAVES, FINISHES, MIN_X};
+use super::mines::mines;
+use super::out::{quoted, Out};
+use super::snake::{Newborn, Proof, Track, GUIDE};
+use super::util::{dist, pt, round, Pt, Rng};
+
+struct Habitat {
+    west: f64,
+    east: f64,
+    north: f64,
+    south: f64,
+    name: &'static str,
+    hint: &'static str,
+}
+
+const fn habitat(
+    west: f64,
+    east: f64,
+    north: f64,
+    south: f64,
+    name: &'static str,
+    hint: &'static str,
+) -> Habitat {
+    Habitat { west, east, north, south, name, hint }
+}
+
+/// A player only ever sees the description of a habitat they hold a clue to.
+const HABITATS: [Habitat; 15] = [
+    habitat(-102.0, -60.0, 5.0, 25.0, "Pine Ridge", "Follow the northern path west of the first fork."),
+    habitat(-99.0, -57.0, 28.0, 51.0, "Cedar Run", "Search the side trails around the first cedar junction."),
+    habitat(-98.0, -61.0, 53.0, 75.0, "Miner’s Bend", "Check both sides of the southern bend west of Juniper."),
+    habitat(-48.0, 5.0, 5.0, 28.0, "Upper switchback", "Search the northern switchback east of Juniper."),
+    habitat(-47.0, 3.0, 30.0, 53.0, "Cedar hollow", "Follow the middle path toward the western cabin."),
+    habitat(-46.0, 10.0, 54.0, 75.0, "Juniper flats", "Look along the south trail east of Juniper mine."),
+    habitat(6.0, 33.0, 6.0, 36.0, "Cabin pond", "Check dry ground between the western cabin and the river."),
+    habitat(5.0, 33.0, 44.0, 75.0, "South pond", "Search the brush around the pond west of the lower crossing."),
+    habitat(48.0, 83.0, 5.0, 32.0, "East bank", "Check the trails east of the northern river crossing."),
+    habitat(76.0, 123.0, 6.0, 27.0, "North fork", "Search where the northern trail splits east of the river."),
+    habitat(77.0, 124.0, 30.0, 53.0, "Gravel fork", "Follow the central trail east from the river to its bend."),
+    habitat(76.0, 121.0, 54.0, 75.0, "Old mine flats", "Look along the southern path east of the Old mine."),
+    habitat(129.0, 181.0, 5.0, 28.0, "High ridge", "Search the last northern switchbacks before the gates."),
+    habitat(130.0, 181.0, 29.0, 51.0, "Last junction", "Search both sides of the last central junction."),
+    habitat(128.0, 181.0, 52.0, 75.0, "South scree", "Follow the last southern bend before the gates."),
+];
+
+/// Keeps a whole eight-meter nest clear of every sanctuary.
+fn nest_clear(at: Pt) -> bool {
+    let Pt { x, z } = at;
+    x.is_finite()
+        && z.is_finite()
+        && x > MIN_X + 24.0
+        && FINISHES.iter().all(|g| {
+            (g.x - 7.0 - x).max(0.0).hypot(((z - g.z).abs() - 5.0).max(0.0)) > 10.0
+        })
+        && CABINS.iter().all(|c| (x - c.x).hypot(z - c.z - 2.0) > 16.0 && (x - c.x).hypot(z - c.z) > 15.0)
+        && mines().iter().all(|m| (x - m.x).hypot(z - m.z - 3.5) > 13.0)
+        && (x - 24.7).hypot(z - 40.0) > 10.0
+}
+
+pub fn safe_nest(at: Pt) -> bool {
+    nest_clear(at) && safe(at)
+}
+
+fn safe(at: Pt) -> bool {
+    let near_shelter = CABINS
+        .iter()
+        .chain(CAVES.iter())
+        .copied()
+        .chain(mines().iter().map(|mine| pt(mine.x, mine.z)))
+        .any(|p| dist(at, p) < 5.0);
+    !in_water(at) && !near_shelter && !blocked(at, Role::Hiker) && !blocked(at, Role::Snake)
+}
+
+/// The nest a seed names, if it is good ground.
+fn site(seed: &[u8; 32]) -> Option<(Pt, usize)> {
+    let [first, a, b, c, d, ..] = *seed;
+    let count = HABITATS.len();
+    let first = usize::from(first);
+    if first >= 256 - 256 % count {
+        return None;
+    }
+    let zone = first % count;
+    let area = HABITATS.get(zone)?;
+    let at = pt(
+        area.west + (area.east - area.west) * (f64::from(a) * 256.0 + f64::from(b)) / 65536.0,
+        area.north + (area.south - area.north) * (f64::from(c) * 256.0 + f64::from(d)) / 65536.0,
+    );
+    if on_trail(at) || !near_trail(at.x, at.z, 11.0) || !safe(at) || !nest_clear(at) {
+        return None;
+    }
+    Some((at, zone))
+}
+
+fn hex(bytes: &[u8]) -> String {
+    let mut out = String::with_capacity(bytes.len() * 2);
+    for byte in bytes {
+        out.push_str(&format!("{byte:02x}"));
+    }
+    out
+}
+
+pub fn commitment(id: &str, seed: &str) -> String {
+    let text = format!("[\"trail-v2\",{},{}]", quoted(id), quoted(seed));
+    hex(&crypto::sha256(text.as_bytes()))
+}
+
+/// Give `snake` a fair random nest at least four meters from every other in
+/// `taken`. False if no spot turned up, which leaves the snake as it was.
+pub fn place_snake(snake: &mut Newborn, taken: &[Pt], now: f64, rng: &mut Rng) -> bool {
+    for _ in 0..512 {
+        let bytes = rng.seed();
+        let Some((at, zone)) = site(&bytes) else { continue };
+        if taken.iter().any(|other| dist(at, *other) < 4.0) {
+            continue;
+        }
+        let seed = hex(&bytes);
+        snake.proof = Some(Proof {
+            version: 2,
+            id: snake.id.clone(),
+            commitment: commitment(&snake.id, &seed),
+            seed,
+            x: at.x,
+            z: at.z,
+        });
+        let known = GUIDE
+            .iter()
+            .find(|lead| lead.id == snake.lineage())
+            .or_else(|| GUIDE.iter().find(|lead| lead.pattern == snake.pattern()));
+        let clue = match known {
+            Some(lead) => lead.id,
+            None => {
+                let index = usize::try_from(rng.draw(6)).unwrap_or(0);
+                GUIDE.get(index).map_or("gem-1", |lead| lead.id)
+            }
+        };
+        snake.clue = clue.to_string();
+        snake.x = at.x;
+        snake.z = at.z;
+        snake.home_x = at.x;
+        snake.home_z = at.z;
+        snake.zone = i64::try_from(zone).unwrap_or(0);
+        snake.tracks = Vec::new();
+        snake.next_move = now + 5000.0;
+        return true;
+    }
+    false
+}
+
+fn habitat_of(snake: &Newborn) -> Option<&'static Habitat> {
+    usize::try_from(snake.zone).ok().and_then(|zone| HABITATS.get(zone))
+}
+
+pub fn hint_json(snake: &Newborn) -> String {
+    let mut out = Out::new();
+    if let Some(area) = habitat_of(snake) {
+        out.str("habitat", area.name);
+        out.str("hint", area.hint);
+    }
+    out.str("pattern", snake.pattern());
+    out.finish()
+}
+
+/// Difficulty is shared, so a new wallet cannot reset it.
+pub fn pressure(claimed: f64) -> f64 {
+    (1.0 + claimed / 3.0).log2().floor().min(3.0)
+}
+
+pub fn clear_path(a: Pt, b: Pt) -> bool {
+    let steps = (dist(a, b) / 0.4).ceil();
+    let mut i = 1.0;
+    while i < steps {
+        let at = pt(a.x + (b.x - a.x) * i / steps, a.z + (b.z - a.z) * i / steps);
+        if blocked(at, Role::Snake) {
+            return false;
+        }
+        i += 1.0;
+    }
+    true
+}
+
+/// Let an unclaimed snake move now and then, leaving a mark behind.
+pub fn wander(snake: &mut Newborn, now: f64, level: f64, rng: &mut Rng) {
+    snake.tracks.retain(|track| track.until > now);
+    if now < snake.next_move {
+        return;
+    }
+    snake.next_move = now + 12_000.0 + rng.drawf(10_001);
+    let Some(area) = habitat_of(snake) else { return };
+    let from = snake.at();
+    for _ in 0..10 {
+        let angle = rng.drawf(360) * PI / 180.0;
+        let step = 1.6 + rng.drawf(210) / 100.0;
+        let to = pt(from.x + step * angle.cos(), from.z + step * angle.sin());
+        let outside = to.x < area.west || to.x > area.east || to.z < area.north || to.z > area.south;
+        if outside || !safe_nest(to) {
+            continue;
+        }
+        if now - snake.born_at < 86_400_000.0 && dist(to, pt(snake.home_x, snake.home_z)) > 6.0 {
+            continue;
+        }
+        let strays = [1.0, 2.0, 3.0].iter().any(|i| {
+            !nest_clear(pt(from.x + (to.x - from.x) * i / 4.0, from.z + (to.z - from.z) * i / 4.0))
+        });
+        if !clear_path(from, to) || strays {
+            continue;
+        }
+        let kind = if rng.draw(9) == 0 {
+            "Shed skin"
+        } else if on_trail(from) {
+            "Slither marks"
+        } else {
+            "Disturbed leaves"
+        };
+        let direction = match round(angle * 2.0 / PI) as i64 % 4 {
+            0 => "east",
+            1 => "south",
+            2 => "west",
+            _ => "north",
+        };
+        snake.tracks.push(Track {
+            id: rng.uuid(),
+            x: from.x,
+            z: from.z,
+            kind: kind.to_string(),
+            direction: direction.to_string(),
+            at: now,
+            until: now + 90_000.0 - level * 15_000.0,
+        });
+        snake.x = to.x;
+        snake.z = to.z;
+        break;
+    }
+}
+
+/// The marks a player can read from where they stand, newest first.
+pub fn evidence(at: Pt, help: f64, snakes: &[Newborn], level: f64, now: f64) -> Vec<String> {
+    let mut nearby: Vec<&Track> = Vec::new();
+    for snake in snakes {
+        for mark in &snake.tracks {
+            let spot = pt(mark.x, mark.z);
+            if mark.until > now && dist(at, spot) <= 9.0 - level + help * 0.8 && clear_path(at, spot) {
+                nearby.push(mark);
+            }
+        }
+    }
+    nearby.sort_by(|a, b| b.at.total_cmp(&a.at));
+    nearby
+        .iter()
+        .take(8)
+        .map(|mark| {
+            let fresh = now - mark.at < 30_000.0 - level * 4000.0;
+            let mut out = Out::new();
+            out.str("id", &mark.id);
+            out.str("kind", &mark.kind);
+            out.num("x", mark.x);
+            out.num("z", mark.z);
+            out.bool("fresh", fresh);
+            if fresh {
+                out.str("direction", &mark.direction);
+            }
+            out.finish()
+        })
+        .collect()
+}
+
+/// The rough direction of the nearest unclaimed snake. Who and where it is
+/// stay private until the player reaches it.
+pub fn scent(at: Pt, help: f64, snakes: &[Newborn], level: f64, now: f64) -> Option<String> {
+    let mut closest = 11.0 - level + help * 0.8;
+    let mut signal = None;
+    for snake in snakes {
+        let (x, z) = (snake.x - at.x, snake.z - at.z);
+        let distance = x.hypot(z);
+        if distance > closest || !clear_path(at, snake.at()) {
+            continue;
+        }
+        closest = distance;
+        let fresh = snake.tracks.iter().any(|t| now - t.at < 8000.0 && t.until > now);
+        let mut out = Out::new();
+        out.num("sector", round((-x).atan2(-z) * 4.0 / PI));
+        out.bool("fresh", fresh);
+        signal = Some(out.finish());
+    }
+    signal
+}

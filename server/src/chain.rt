@@ -1,0 +1,312 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+//! Wallets and the Base chain: sign-in signatures, claim passes, and the few
+//! contract reads the trail needs.
+
+use std::time::Duration;
+
+use crypto::{keccak256, recover_secp256k1, SigningKey};
+use http::{Client, HeaderMap, Limits, Method};
+use json::Value;
+
+use crate::game::out::{str_in, Out};
+
+pub fn hex(bytes: &[u8]) -> String {
+    let mut out = String::with_capacity(bytes.len() * 2);
+    for byte in bytes {
+        for digit in [byte >> 4, byte & 15] {
+            out.push(char::from_digit(u32::from(digit), 16).unwrap_or('0'));
+        }
+    }
+    out
+}
+
+/// Bytes from hex, with or without `0x`.
+pub fn unhex(text: &str) -> Option<Vec<u8>> {
+    let digits = text.strip_prefix("0x").unwrap_or(text);
+    if digits.len() % 2 != 0 {
+        return None;
+    }
+    let mut out = Vec::with_capacity(digits.len() / 2);
+    let mut high = None;
+    for c in digits.chars() {
+        let digit = c.to_digit(16)?;
+        match high.take() {
+            Some(first) => out.push(u8::try_from(first * 16 + digit).ok()?),
+            None => high = Some(digit),
+        }
+    }
+    Some(out)
+}
+
+/// A lowercase `0x` address, or `None` if `text` is not an address.
+pub fn wallet(text: &str) -> Option<String> {
+    let lower = text.trim().to_ascii_lowercase();
+    if lower.starts_with("0x") && unhex(&lower)?.len() == 20 { Some(lower) } else { None }
+}
+
+fn address_of(public: &[u8; 64]) -> String {
+    let hash = keccak256(public);
+    let tail: Vec<u8> = hash.iter().skip(12).copied().collect();
+    format!("0x{}", hex(&tail))
+}
+
+/// The hash a wallet signs for `personal_sign`.
+pub fn personal_hash(message: &[u8]) -> [u8; 32] {
+    let mut text = format!("\x19Ethereum Signed Message:\n{}", message.len()).into_bytes();
+    text.extend_from_slice(message);
+    keccak256(&text)
+}
+
+/// The wallet that signed `message`.
+pub fn signer_of(message: &str, signature: &str) -> Option<String> {
+    let bytes = unhex(signature)?;
+    if bytes.len() != 65 {
+        return None;
+    }
+    let (compact, last) = bytes.split_at(64);
+    let compact: [u8; 64] = compact.try_into().ok()?;
+    let odd = match last.first()? {
+        0 | 27 => false,
+        1 | 28 => true,
+        _ => return None,
+    };
+    recover_secp256k1(&personal_hash(message.as_bytes()), &compact, odd).map(|key| address_of(&key))
+}
+
+pub fn signing_key(text: &str) -> Option<SigningKey> {
+    let bytes: [u8; 32] = unhex(text.trim())?.try_into().ok()?;
+    SigningKey::new(&bytes)
+}
+
+/// Sign with `personal_sign`'s prefix: 64 signature bytes, then 27 or 28.
+pub fn sign_personal(key: &SigningKey, message: &[u8]) -> Vec<u8> {
+    let signature = key.sign(&personal_hash(message));
+    let mut out = signature.bytes.to_vec();
+    out.push(if signature.odd { 28 } else { 27 });
+    out
+}
+
+fn word(value: u64) -> [u8; 32] {
+    let mut out = [0u8; 32];
+    for (slot, byte) in out.iter_mut().skip(24).zip(value.to_be_bytes()) {
+        *slot = byte;
+    }
+    out
+}
+
+/// A pass that lets `owner` mint the find `id` until `expiry`. It binds the
+/// chain and the contract, as the contracts check.
+pub fn sign_claim(
+    key: &SigningKey,
+    chain_id: u64,
+    contract: &str,
+    id: &str,
+    owner: &str,
+    expiry: u64,
+) -> Option<String> {
+    let mut packed = word(chain_id).to_vec();
+    packed.extend(unhex(&wallet(contract)?)?);
+    packed.extend_from_slice(&keccak256(id.as_bytes()));
+    packed.extend(unhex(&wallet(owner)?)?);
+    packed.extend_from_slice(&word(expiry));
+    Some(format!("0x{}", hex(&sign_personal(key, &keccak256(&packed)))))
+}
+
+fn selector(signature: &str) -> String {
+    let hash = keccak256(signature.as_bytes());
+    hex(&hash).chars().take(8).collect()
+}
+
+/// Reads from the snake and gem contracts.
+pub struct Chain {
+    client: Client,
+    rpc: String,
+    snake: String,
+    gem: String,
+}
+
+impl Chain {
+    pub fn new(rpc: &str, snake: &str, gem: &str) -> Chain {
+        Chain {
+            client: Client::with_config(Limits::new(), Duration::from_secs(8)),
+            rpc: rpc.to_string(),
+            snake: snake.to_string(),
+            gem: gem.to_string(),
+        }
+    }
+
+    fn contract(&self, kind: &str) -> &str {
+        if kind == "gem" { &self.gem } else { &self.snake }
+    }
+
+    /// One 32-byte word from a contract view, or `None` if the chain gave no
+    /// clear answer.
+    fn read(&self, contract: &str, data: &str) -> Option<Vec<u8>> {
+        let mut call = Out::new();
+        call.str("to", contract);
+        call.str("data", &format!("0x{data}"));
+        let mut body = Out::new();
+        body.str("jsonrpc", "2.0");
+        body.num("id", 1.0);
+        body.str("method", "eth_call");
+        body.raw("params", &format!("[{},\"latest\"]", call.finish()));
+        let mut headers = HeaderMap::new();
+        headers.insert("Content-Type", "application/json").ok()?;
+        let response =
+            self.client.send(Method::Post, &self.rpc, &headers, body.finish().as_bytes()).ok()?;
+        if response.status().as_u16() != 200 {
+            return None;
+        }
+        let answer: Value = json::from_slice(response.body()).ok()?;
+        let bytes = unhex(str_in(&answer, "result"))?;
+        if bytes.len() == 32 { Some(bytes) } else { None }
+    }
+
+    /// Who holds the token minted for a find: an address, `""` if it is not
+    /// minted, or `None` if the chain could not be read. A pass names one
+    /// wallet and one id, so a minted token proves payment by itself.
+    pub fn mint_owner(&self, kind: &str, id: &str) -> Option<String> {
+        let contract = self.contract(kind);
+        if contract.is_empty() {
+            return None;
+        }
+        let view = if kind == "gem" { "tokenForGem(bytes32)" } else { "tokenForNewborn(bytes32)" };
+        let id = hex(&keccak256(id.as_bytes()));
+        let token = self.read(contract, &format!("{}{id}", selector(view)))?;
+        if token.iter().all(|byte| *byte == 0) {
+            return Some(String::new());
+        }
+        let owner = self.read(contract, &format!("{}{}", selector("ownerOf(uint256)"), hex(&token)))?;
+        let (pad, address) = owner.split_at(12);
+        if pad.iter().any(|byte| *byte != 0) || address.iter().all(|byte| *byte == 0) {
+            return None;
+        }
+        Some(format!("0x{}", hex(address)))
+    }
+
+    /// How many snakes a wallet holds.
+    pub fn snakes(&self, owner: &str) -> Option<u64> {
+        if self.snake.is_empty() {
+            return Some(0);
+        }
+        let digits = owner.strip_prefix("0x")?;
+        let count = self.read(&self.snake, &format!("{}{digits:0>64}", selector("balanceOf(address)")))?;
+        let (high, low) = count.split_at(24);
+        let low: [u8; 8] = low.try_into().ok()?;
+        if high.iter().any(|byte| *byte != 0) { None } else { Some(u64::from_be_bytes(low)) }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::io::BufReader;
+    use std::net::TcpListener;
+    use std::thread;
+
+    use super::*;
+
+    const KEY: &str = "0x4c0883a69102937d6231471b5dbb6204fe5129617082792ae468d01a3f362318";
+
+    #[test]
+    fn a_wallet_signs_in_and_nobody_else_can() {
+        let key = signing_key(KEY).unwrap();
+        let text = "Rattle Trail sign-in 0x2c7536e3605d9c16a7a3d7b1898e529396a65c23 1800000000000";
+        let signature = format!("0x{}", hex(&sign_personal(&key, text.as_bytes())));
+        assert_eq!(signer_of(text, &signature).unwrap(), "0x2c7536e3605d9c16a7a3d7b1898e529396a65c23");
+        assert_ne!(
+            signer_of(&text.replace("1800", "1801"), &signature),
+            Some("0x2c7536e3605d9c16a7a3d7b1898e529396a65c23".to_string())
+        );
+        for bad in ["", "0x", "0x00", "zz"] {
+            assert_eq!(signer_of(text, bad), None);
+        }
+        assert_eq!(signer_of(text, &signature.replace("0x", "0x00")), None);
+    }
+
+    #[test]
+    fn addresses_are_checked() {
+        assert_eq!(
+            wallet(" 0x2C7536E3605D9C16A7A3D7B1898E529396A65C23 ").unwrap(),
+            "0x2c7536e3605d9c16a7a3d7b1898e529396a65c23"
+        );
+        for bad in ["", "0x12", "2c7536e3605d9c16a7a3d7b1898e529396a65c23", "0x../../../../../../../../../../../x"] {
+            assert_eq!(wallet(bad), None);
+        }
+    }
+
+    #[test]
+    fn selectors_match_the_contracts() {
+        assert_eq!(selector("balanceOf(address)"), "70a08231");
+        assert_eq!(selector("ownerOf(uint256)"), "6352211e");
+    }
+
+    /// The JavaScript server that ran before this one signed this pass, and
+    /// the contracts' tests accept its passes.
+    #[test]
+    fn a_claim_pass_matches_the_one_the_contracts_expect() {
+        let key = signing_key(KEY).unwrap();
+        let contract = format!("0x{}", "2A".repeat(20));
+        let owner = format!("0x{}", "1b".repeat(20));
+        let pass = sign_claim(&key, 84532, &contract, "newborn-7", &owner, 4_000_000_000).unwrap();
+        assert_eq!(pass, "0x51db37ad551d9ccd0ee62f475c44705fa58e4705abbf4047dd704437b57da70673352282dc94ead17dcd0bc94d1f82b6e699f599a3e96701bd4f8fb21202f1cc1b");
+        assert!(sign_claim(&key, 84532, "", "newborn-7", &owner, 4_000_000_000).is_none());
+    }
+
+    /// Answer each request in turn with a JSON-RPC result, and return what
+    /// was asked.
+    fn chain(answers: Vec<String>) -> (Chain, thread::JoinHandle<Vec<String>>) {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let peer = thread::spawn(move || {
+            let mut asked = Vec::new();
+            for answer in answers {
+                let (mut stream, _) = listener.accept().unwrap();
+                let mut reader = BufReader::new(stream.try_clone().unwrap());
+                let request = http::read_request(&mut reader, &Limits::new()).unwrap();
+                asked.push(String::from_utf8(request.body().to_vec()).unwrap());
+                let body = format!("{{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":\"{answer}\"}}");
+                http::write_response(&mut stream, &http::Response::new(http::StatusCode::OK, body))
+                    .unwrap();
+            }
+            asked
+        });
+        let snake = format!("0x{}", "2a".repeat(20));
+        (Chain::new(&format!("http://127.0.0.1:{port}"), &snake, ""), peer)
+    }
+
+    #[test]
+    fn a_minted_find_names_its_owner() {
+        let owner = "1b".repeat(20);
+        let (chain, peer) =
+            chain(vec![format!("0x{:064x}", 9), format!("0x{}{owner}", "0".repeat(24))]);
+        assert_eq!(chain.mint_owner("snake", "newborn-7").unwrap(), format!("0x{owner}"));
+        let asked = peer.join().unwrap();
+        assert!(asked.first().unwrap().contains("139cb1c7fa487553e7b760bf096890e4e144ab62ee5bafb6d7c7d1df54bfd434"));
+        assert!(asked.last().unwrap().contains(&format!("0x6352211e{:064x}", 9)));
+    }
+
+    #[test]
+    fn unminted_and_unknown_are_different_answers() {
+        let (chain, peer) = chain(vec![format!("0x{:064x}", 0), "0x".to_string(), "0x12".to_string()]);
+        assert_eq!(chain.mint_owner("snake", "a").unwrap(), "");
+        assert_eq!(chain.mint_owner("snake", "a"), None);
+        assert_eq!(chain.mint_owner("snake", "a"), None);
+        // No contract, and nobody left to answer.
+        assert_eq!(chain.mint_owner("gem", "a"), None);
+        peer.join().unwrap();
+        assert_eq!(chain.mint_owner("snake", "a"), None);
+        assert_eq!(chain.snakes("0x1b"), None);
+    }
+
+    #[test]
+    fn a_balance_is_counted() {
+        let (chain, peer) = chain(vec![format!("0x{:064x}", 3), format!("0x{}", "f".repeat(64))]);
+        let owner = format!("0x{}", "1b".repeat(20));
+        assert_eq!(chain.snakes(&owner), Some(3));
+        assert_eq!(chain.snakes(&owner), None);
+        let asked = peer.join().unwrap();
+        assert!(asked.first().unwrap().contains(&format!("0x70a08231{}{}", "0".repeat(24), "1b".repeat(20))));
+    }
+}

@@ -1,0 +1,561 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+//! Fish, rods, and what takes the hook. `src/fishing.js` draws the same
+//! gathering steps in the browser.
+
+use super::balance::Footing;
+use super::layout::{at_range, blocked, in_water, swims, Role};
+use super::out::Out;
+use super::state::{Angler, Fish, Game, Key, Line, Mode, Player, Rider, SnakeRef, Species, Stance};
+use super::tracking::clear_path;
+use super::util::{dist, pt, Pt};
+
+const TUG_MS: f64 = 1400.0;
+const REEL_MS: f64 = 1050.0;
+const CAST_MS: f64 = 650.0;
+const PERK_MS: f64 = 45_000.0;
+const COOK_MS: f64 = 3500.0;
+/// The z of each river bank with rod-making supplies.
+const BANKS: [f64; 3] = [19.0, 40.0, 62.0];
+const PONDS: [(f64, f64, f64); 3] = [(20.0, 58.0, 5.6), (50.0, 18.0, 3.7), (28.0, 30.0, 3.2)];
+const SCHOOL: usize = 6;
+/// Fish below this id live in ponds.
+const POND_FISH: usize = 18;
+const FISH: usize = 66;
+
+/// Center and radius of the water fish `id` keeps to.
+fn school(id: usize) -> (f64, f64, f64) {
+    let index = id / SCHOOL;
+    match PONDS.get(index) {
+        Some(pond) => *pond,
+        None => (40.0, 5.0 + (index - PONDS.len()) as f64 * 10.0, 5.0),
+    }
+}
+
+fn cruise(id: usize, t: f64) -> Pt {
+    let (x, z, r) = school(id);
+    let a = t * 0.31 + id as f64 * 2.4;
+    let radius = (0.45 + 0.095 * (id % 5) as f64) * r;
+    pt(x + radius * a.sin(), z + radius * a.cos())
+}
+
+pub fn stock() -> Vec<Fish> {
+    (0..FISH)
+        .map(|id| Fish {
+            at: cruise(id, 0.0),
+            heading: 0.0,
+            scared: 0.0,
+            flee: 0.0,
+            away: pt(0.0, 0.0),
+            gone: 0.0,
+            owner: None,
+        })
+        .collect()
+}
+
+/// Close enough to water to see fish.
+pub fn near_fishing(at: Pt) -> bool {
+    (at.x - 40.0).abs() < 19.0 || PONDS.iter().any(|(x, z, r)| (at.x - x).hypot(at.z - z) < r + 14.0)
+}
+
+/// Heal one bite, if this hiker has one to heal.
+pub fn recover_bite(foot: &mut Footing, healed: &mut u32, finished: bool, now: f64) -> bool {
+    if foot.bites == 0 || foot.bites >= 3 || finished {
+        return false;
+    }
+    *healed = healed.saturating_add(1);
+    foot.bites -= 1;
+    foot.stagger = None;
+    foot.stumble_until = 0.0;
+    foot.next_stagger = now + 4800.0;
+    true
+}
+
+pub fn check_pan(player: &mut Player, now: f64) {
+    if player.kit.cooking == 0.0 {
+        return;
+    }
+    if !at_range(player.b.at) {
+        player.kit.cooking = 0.0;
+    } else if now >= player.kit.cooking {
+        if let Some((_, cooked)) = &mut player.kit.meal {
+            *cooked = true;
+        }
+        player.kit.cooking = 0.0;
+    }
+}
+
+/// The next step in making a rod from where this hiker stands.
+fn gathering(player: &Player) -> Option<(&'static str, Option<Pt>)> {
+    let kit = &player.kit;
+    if kit.rod {
+        return None;
+    }
+    for z in BANKS {
+        let (tools, willow, flax) = (pt(26.0, z - 1.05), pt(30.0, z + 1.1), pt(33.0, z - 0.9));
+        if !kit.tools && dist(player.b.at, tools) < 2.0 {
+            return Some(("tools", Some(tools)));
+        }
+        if kit.tools && kit.cuts < 3 && dist(player.b.at, willow) < 1.31 {
+            return Some(("chop", Some(willow)));
+        }
+        if kit.tools && !kit.flax && dist(player.b.at, flax) < 1.22 {
+            return Some(("cut", Some(flax)));
+        }
+    }
+    if kit.cuts == 3 && kit.flax {
+        return Some((if kit.twine { "craft" } else { "twist" }, None));
+    }
+    None
+}
+
+/// Where a cast toward `(dx, dz)` lands, if it reaches open water.
+fn cast_point(from: Pt, dx: f64, dz: f64) -> Option<Pt> {
+    let len = dx.hypot(dz);
+    if !len.is_finite() || len == 0.0 || in_water(from) {
+        return None;
+    }
+    let mut d = 4.8;
+    while d >= 2.0 {
+        let at = pt(from.x + d * dx / len, from.z + d * dz / len);
+        d -= 0.25;
+        if at.z < 1.0 || at.z > 79.0 || !in_water(at) || blocked(at, Role::Snake) {
+            continue;
+        }
+        if clear_path(from, at) {
+            return Some(at);
+        }
+    }
+    None
+}
+
+pub fn line_json(line: &Line, now: f64) -> String {
+    let mut out = Out::new();
+    out.num("x", line.at.x);
+    out.num("z", line.at.z);
+    out.num("age", now - line.start);
+    out.num("tug", if line.until > 0.0 { (line.until - now).max(0.0) } else { 0.0 });
+    if line.reel > 0.0 {
+        out.num("reel", now - line.reel);
+    }
+    out.finish()
+}
+
+impl Game {
+    pub fn line(&self, angler: Angler) -> Option<&Line> {
+        match angler {
+            Angler::Player(key) => self.player(key)?.line.as_ref(),
+            Angler::Trainer(key) => self.player(key)?.trainer.as_ref()?.line.as_ref(),
+        }
+    }
+
+    pub fn line_mut(&mut self, angler: Angler) -> Option<&mut Line> {
+        self.line_slot(angler)?.as_mut()
+    }
+
+    fn line_slot(&mut self, angler: Angler) -> Option<&mut Option<Line>> {
+        match angler {
+            Angler::Player(key) => self.player_mut(key).map(|player| &mut player.line),
+            Angler::Trainer(key) => {
+                self.player_mut(key)?.trainer.as_mut().map(|trainer| &mut trainer.line)
+            }
+        }
+    }
+
+    pub fn angler_at(&self, angler: Angler) -> Option<Pt> {
+        match angler {
+            Angler::Player(key) => self.player(key).map(|player| player.b.at),
+            Angler::Trainer(key) => self.player(key)?.trainer.as_ref().map(|trainer| trainer.at),
+        }
+    }
+
+    /// Scare the fish near `at`. Sound carries from land too.
+    pub fn noise(&mut self, at: Pt, bite: bool) {
+        let now = self.now;
+        let mut spooked: Vec<Angler> = Vec::new();
+        for fish in self.fish.iter_mut() {
+            if dist(fish.at, at) > (if bite { 10.0 } else { 4.8 }) {
+                continue;
+            }
+            fish.scared = fish.scared.max(now + if bite { 5200.0 } else { 2200.0 });
+            fish.flee = fish.flee.max(now + if bite { 1800.0 } else { 950.0 });
+            fish.away = at;
+            if let Some(owner) = fish.owner {
+                spooked.push(owner);
+            }
+        }
+        for owner in spooked {
+            if self.line(owner).map_or(false, |line| line.reel == 0.0) {
+                self.release(owner);
+            }
+        }
+    }
+
+    /// Take a line out of the water, freeing whatever held it.
+    pub fn release(&mut self, angler: Angler) {
+        let Some(line) = self.line_slot(angler).and_then(Option::take) else { return };
+        self.lines.retain(|other| *other != angler);
+        if let Rider::Wild(key) = line.rider {
+            if let Some(actor) = self.actor_mut(key) {
+                if actor.angler == Some(angler) {
+                    actor.angler = None;
+                    actor.aim = None;
+                    actor.hiding = true;
+                    actor.b.hidden = true;
+                }
+            }
+        }
+        if let Some(fish) = line.fish.and_then(|id| self.fish.get_mut(id)) {
+            fish.owner = None;
+        }
+        if let Some(body) = line.snake.and_then(|snake| self.body_mut(snake)) {
+            body.latched = None;
+            body.hidden = false;
+            body.stance = Stance::Crawl;
+        }
+    }
+
+    pub fn release_latched(&mut self, snake: SnakeRef) {
+        if let Some(angler) = self.body(snake).and_then(|body| body.latched) {
+            self.release(angler);
+        }
+    }
+
+    pub fn cast(&mut self, angler: Angler, at: Pt) {
+        let now = self.now;
+        if let Some(slot) = self.line_slot(angler) {
+            *slot = Some(Line {
+                at,
+                start: now,
+                landed: false,
+                until: 0.0,
+                reel: 0.0,
+                fish: None,
+                snake: None,
+                rider: Rider::Unasked,
+            });
+            if !self.lines.contains(&angler) {
+                self.lines.push(angler);
+            }
+        }
+    }
+
+    /// The line this snake could take now.
+    pub fn hook_for(&self, snake: SnakeRef) -> Option<Angler> {
+        let body = self.body(snake)?;
+        let now = self.now;
+        if !in_water(body.at) || now < body.cooldown_until || now < body.jump_until {
+            return None;
+        }
+        let courting = match snake {
+            SnakeRef::Wild(key) => self.actor(key).and_then(|actor| actor.angler),
+            SnakeRef::Player(_) => None,
+        };
+        self.lines.iter().copied().find(|angler| {
+            let open = match *angler {
+                Angler::Player(key) => self.player(key).map_or(false, |player| player.spawn_until <= now),
+                Angler::Trainer(key) => snake == SnakeRef::Player(key),
+            };
+            if !open || courting.map_or(false, |other| other != *angler) {
+                return false;
+            }
+            self.line(*angler).map_or(false, |line| {
+                line.until == 0.0
+                    && line.landed
+                    && dist(line.at, body.at) < 1.1
+                    && clear_path(body.at, line.at)
+            })
+        })
+    }
+
+    /// Latch onto a line in reach, or let go of the one held.
+    pub fn latch(&mut self, snake: SnakeRef, job: &str) {
+        if self.body(snake).map_or(false, |body| body.latched.is_some()) {
+            return self.release_latched(snake);
+        }
+        if job != "latch" || self.stage_of(snake) == super::snake::Stage::Newborn {
+            return;
+        }
+        let Some(angler) = self.hook_for(snake) else { return };
+        let until = self.now + TUG_MS;
+        if let Some(body) = self.body_mut(snake) {
+            body.hidden = true;
+            body.stance = Stance::Coil;
+            body.latched = Some(angler);
+        }
+        if let Some(line) = self.line_mut(angler) {
+            line.snake = Some(snake);
+            line.until = until;
+        }
+    }
+
+    /// A hiker's fishing, cooking, and rod making.
+    pub fn fish_act(&mut self, key: Key, job: &str, dx: f64, dz: f64) {
+        let now = self.now;
+        let Some(player) = self.player_mut(key) else { return };
+        if player.finished
+            || now < player.foot.stumble_until
+            || now < player.b.jump_until
+            || now < player.climb_until
+            || now < player.kit.busy
+        {
+            return;
+        }
+        check_pan(player, now);
+        if let Some((species, cooked)) = player.kit.meal {
+            if job == "cook" && !cooked && player.kit.cooking == 0.0 && at_range(player.b.at) {
+                player.kit.cooking = now + COOK_MS;
+            }
+            if job == "eat" && cooked {
+                match species {
+                    Species::Trout => {
+                        if !player.kit.trout_used
+                            && recover_bite(&mut player.foot, &mut player.healed, player.finished, now)
+                        {
+                            player.kit.trout_used = true;
+                        }
+                    }
+                    Species::Salmon if now >= player.kit.fed_until => {
+                        player.kit.fed_until = now + PERK_MS;
+                    }
+                    Species::Salmon => return,
+                }
+                player.kit.meal = None;
+            }
+            return;
+        }
+        if let Some(line) = &player.line {
+            if line.reel == 0.0 && job == "release" {
+                self.release(Angler::Player(key));
+            }
+            return;
+        }
+        if player.kit.rod && job == "cast" {
+            if let Some(at) = cast_point(player.b.at, dx, dz) {
+                self.cast(Angler::Player(key), at);
+            }
+            return;
+        }
+        let Some((action, target)) = gathering(player) else { return };
+        if action != job {
+            return;
+        }
+        let kit = &mut player.kit;
+        kit.job = Some(action);
+        kit.target = target;
+        let takes = match action {
+            "tools" => {
+                kit.tools = true;
+                620.0
+            }
+            "chop" => {
+                kit.cuts = if kit.willow == target { kit.cuts + 1 } else { 1 };
+                kit.willow = target;
+                950.0
+            }
+            "cut" => {
+                kit.flax = true;
+                kit.flax_at = target;
+                900.0
+            }
+            "twist" => {
+                kit.twine = true;
+                2200.0
+            }
+            _ => {
+                kit.rod = true;
+                1450.0
+            }
+        };
+        kit.busy = now + takes;
+        player.b.stance = Stance::Stand;
+    }
+
+    /// Whether the water is due to move, and by how many seconds.
+    pub fn water_step(&mut self) -> Option<f64> {
+        let now = self.now;
+        let due = self.lines.iter().any(|angler| {
+            self.line(*angler).map_or(false, |l| l.until > 0.0 && l.until <= now && l.reel == 0.0)
+        });
+        if !due && self.fished_at.map_or(false, |at| now - at < 60.0) {
+            return None;
+        }
+        let dt = self.fished_at.map_or(0.0, |at| (now - at) / 1000.0).min(0.3);
+        self.fished_at = Some(now);
+        Some(dt)
+    }
+
+    /// Move one line along. Returns a snake that it has just landed.
+    pub fn advance_line(&mut self, angler: Angler) -> Option<SnakeRef> {
+        let now = self.now;
+        let over = match angler {
+            Angler::Player(key) => self.player(key).map_or(true, |p| p.finished || p.foot.bites >= 3),
+            Angler::Trainer(key) => {
+                self.player(key).and_then(|p| p.trainer.as_ref()).map_or(true, |h| h.foot.bites >= 3)
+            }
+        };
+        let holder = self.angler_at(angler)?;
+        let line = self.line_mut(angler)?;
+        if over || (line.until == 0.0 && now - line.start > 35_000.0) {
+            self.release(angler);
+            return None;
+        }
+        let at = line.at;
+        if !line.landed && now - line.start >= CAST_MS {
+            line.landed = true;
+            self.noise(at, false);
+        }
+        let line = self.line_mut(angler)?;
+        if line.reel == 0.0 && line.until > 0.0 && now >= line.until {
+            line.reel = line.until;
+        }
+        if line.reel == 0.0 {
+            return None;
+        }
+        let t = ((now - line.reel) / REEL_MS).max(0.0).min(1.0);
+        let (snake, fish) = (line.snake, line.fish);
+        if let Some(body) = snake.and_then(|snake| self.body_mut(snake)) {
+            // The pull ends within ordinary striking range.
+            let ratio = t * t * (3.0 - 2.0 * t) * (1.0 - 1.0 / dist(at, holder));
+            body.at = pt(at.x + (holder.x - at.x) * ratio, at.z + (holder.z - at.z) * ratio);
+            body.water = swims(body.at);
+            body.hidden = t < 0.2;
+            body.stance = Stance::Crawl;
+            body.face = pt(holder.x - body.at.x, holder.z - body.at.z);
+        }
+        if t < 1.0 {
+            return None;
+        }
+        if let Some(id) = fish {
+            if let Some(fish) = self.fish.get_mut(id) {
+                fish.gone = now + 30_000.0;
+            }
+            if let Angler::Player(key) = angler {
+                if let Some(player) = self.player_mut(key) {
+                    let species = if id % 2 == 1 { Species::Salmon } else { Species::Trout };
+                    player.kit.meal = Some((species, false));
+                }
+            }
+        }
+        self.release(angler);
+        snake
+    }
+
+    pub fn swim(&mut self, id: usize, dt: f64) {
+        let now = self.now;
+        let Some(fish) = self.fish.get(id) else { return };
+        if now < fish.gone || fish.owner.is_some() {
+            return;
+        }
+        let at = fish.at;
+        let (cx, cz, r) = school(id);
+        let mut target = cruise(id, now / 1000.0);
+        let mut speed = 1.25;
+        let mut taken = None;
+        if now < fish.scared {
+            if now >= fish.flee {
+                return;
+            }
+            target = pt(2.0 * at.x - fish.away.x, 2.0 * at.z - fish.away.z);
+            speed = 4.6;
+        } else {
+            for angler in &self.lines {
+                let Some(line) = self.line(*angler) else { continue };
+                let d = dist(at, line.at);
+                if line.until > 0.0 || !line.landed || now - line.start < CAST_MS + 2200.0 || d > 9.0 {
+                    continue;
+                }
+                let elsewhere = if id < POND_FISH {
+                    (cx - line.at.x).hypot(cz - line.at.z) >= r
+                } else {
+                    line.at.x <= 35.0 || line.at.x >= 45.0
+                };
+                if elsewhere {
+                    continue;
+                }
+                target = line.at;
+                speed = 1.55;
+                if d < 0.48 {
+                    taken = Some(*angler);
+                }
+                break;
+            }
+        }
+        if let Some(angler) = taken {
+            if let Some(line) = self.line_mut(angler) {
+                line.until = now + TUG_MS;
+                line.fish = Some(id);
+            }
+        }
+        let Some(fish) = self.fish.get_mut(id) else { return };
+        if taken.is_some() {
+            fish.owner = taken;
+        }
+        let a = (target.x - at.x).atan2(target.z - at.z);
+        let step = dist(at, target).min(speed * dt);
+        for offset in [0.0, 0.75, -0.75, 1.48, -1.48] {
+            let x = at.x + (a + offset).sin() * step;
+            let z = at.z + (a + offset).cos() * step;
+            let ashore = if id < POND_FISH {
+                (x - cx).hypot(z - cz) > r - 0.16
+            } else {
+                x < 35.15 || x > 44.85 || z < 0.4 || z > 79.6
+            };
+            if ashore {
+                continue;
+            }
+            fish.at = pt(x, z);
+            fish.heading = a + offset;
+            break;
+        }
+    }
+
+    pub fn visible_fish(&self, at: Pt) -> Vec<String> {
+        let now = self.now;
+        let mut seen = Vec::new();
+        for (id, fish) in self.fish.iter().enumerate() {
+            if now < fish.gone || dist(fish.at, at) >= 18.0 {
+                continue;
+            }
+            let mut out = Out::new();
+            out.num("id", id as f64);
+            let reel = fish.owner.and_then(|owner| self.line(owner)).map_or(0.0, |line| line.reel);
+            match fish.owner.and_then(|owner| self.angler_at(owner)) {
+                Some(owner) if reel > 0.0 => {
+                    let pull = ((now - reel) / REEL_MS).max(0.0).min(1.0);
+                    out.num("x", fish.at.x + (owner.x - fish.at.x) * pull * 0.78);
+                    out.num("z", fish.at.z + (owner.z - fish.at.z) * pull * 0.78);
+                    out.num("heading", fish.heading + pull * 3.0);
+                    out.bool("fast", true);
+                    out.num("lift", pull * 0.8);
+                }
+                _ => {
+                    out.num("x", fish.at.x);
+                    out.num("z", fish.at.z);
+                    out.num("heading", fish.heading);
+                    out.bool("fast", now < fish.flee);
+                }
+            }
+            seen.push(out.finish());
+        }
+        seen
+    }
+
+    /// The training hiker's next cast.
+    pub fn trainer_cast(&mut self, key: Key) {
+        let now = self.now;
+        let Some(hiker) = self.player_mut(key).and_then(|player| player.trainer.as_mut()) else { return };
+        if hiker.mode != Mode::Fish
+            || hiker.line.is_some()
+            || hiker.foot.bites >= 3
+            || now < hiker.cast_at
+            || now < hiker.foot.stumble_until
+        {
+            return;
+        }
+        hiker.cast_at = now + 9800.0;
+        let at = pt(38.4, hiker.at.z);
+        self.cast(Angler::Trainer(key), at);
+    }
+}

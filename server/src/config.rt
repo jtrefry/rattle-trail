@@ -1,0 +1,167 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+//! Settings from the environment.
+
+use std::env;
+use std::path::PathBuf;
+
+use crypto::SigningKey;
+
+use crate::chain::{signing_key, wallet};
+
+/// What each kind of trail talks to. Rattle has no TLS yet, so the server
+/// reaches these through a local proxy: see `RPC_URL` and
+/// `ARWEAVE_UPLOAD_URL`.
+pub struct Profile {
+    pub name: &'static str,
+    pub chain_id: u64,
+    pub usdc: &'static str,
+    pub eth_usd_feed: &'static str,
+    /// The browser's own RPC, for the page's security policy.
+    pub rpc: &'static str,
+    pub arweave_gateway: &'static str,
+}
+
+const fn sepolia(name: &'static str) -> Profile {
+    Profile {
+        name,
+        chain_id: 84532,
+        usdc: "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
+        eth_usd_feed: "0x4aDC67696bA383F43DD60A9e78F2C97Fbbfc7cb1",
+        rpc: "https://sepolia.base.org",
+        arweave_gateway: "https://ar-io.dev",
+    }
+}
+
+static LOCAL: Profile = sepolia("local");
+static TEST: Profile = sepolia("test");
+static PRODUCTION: Profile = Profile {
+    name: "production",
+    chain_id: 8453,
+    usdc: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+    eth_usd_feed: "0x71041dddad3595F9CEd3DcCFBe3D1F4b0a16Bb70",
+    rpc: "https://mainnet.base.org",
+    arweave_gateway: "https://arweave.net",
+};
+
+pub struct Config {
+    pub profile: &'static Profile,
+    /// Free play on this machine: no signatures, no API, no chain.
+    pub practice: bool,
+    pub bind: String,
+    pub port: u16,
+    pub public_dir: PathBuf,
+    pub data_dir: PathBuf,
+    pub api_url: String,
+    pub api_key: String,
+    pub session_key: Vec<u8>,
+    pub rpc_url: String,
+    pub arweave_url: String,
+    pub arweave_key: Option<SigningKey>,
+    pub snake_signer: Option<SigningKey>,
+    pub gem_signer: Option<SigningKey>,
+    pub snake: String,
+    pub gem: String,
+    pub play: String,
+    pub gem_fee_cents: u32,
+}
+
+fn text(name: &str) -> String {
+    env::var(name).map(|value| value.trim().to_string()).unwrap_or_default()
+}
+
+fn text_or(name: &str, default: &str) -> String {
+    let value = text(name);
+    if value.is_empty() { default.to_string() } else { value }
+}
+
+fn key(name: &str) -> Result<Option<SigningKey>, String> {
+    let value = text(name);
+    if value.is_empty() {
+        return Ok(None);
+    }
+    signing_key(&value).map(Some).ok_or_else(|| format!("{name} is not a secp256k1 key in hex"))
+}
+
+fn contract(name: &str) -> Result<String, String> {
+    let value = text(name);
+    if value.is_empty() || wallet(&value).is_some() {
+        Ok(value)
+    } else {
+        Err(format!("{name} is not an address"))
+    }
+}
+
+impl Config {
+    pub fn from_env() -> Result<Config, String> {
+        let profile = match text_or("RATTLE_ENV", "local").as_str() {
+            "local" => &LOCAL,
+            "test" => &TEST,
+            "production" => &PRODUCTION,
+            other => return Err(format!("RATTLE_ENV is {other}, not local, test, or production")),
+        };
+        let (api_url, api_key) = (text("API_URL"), text("API_KEY"));
+        if api_url.is_empty() != api_key.is_empty() {
+            return Err("set API_URL and API_KEY together".to_string());
+        }
+        let local = profile.name == "local";
+        let practice = local && text("TRAIL_FAST") == "1" && api_url.is_empty();
+        let mut session_key = text("SESSION_SECRET").into_bytes();
+        if session_key.is_empty() && practice {
+            session_key = b"local practice needs no secret at all".to_vec();
+        }
+        let (snake_signer, gem_signer) = (key("CLAIM_SIGNER_KEY")?, key("GEM_CLAIM_SIGNER_KEY")?);
+        let same = match (&snake_signer, &gem_signer) {
+            (Some(snake), Some(gem)) => snake.public_key() == gem.public_key(),
+            _ => false,
+        };
+        if same {
+            return Err("CLAIM_SIGNER_KEY and GEM_CLAIM_SIGNER_KEY must differ".to_string());
+        }
+        let port = text_or("PORT", "8787");
+        let cents = text_or("GEM_FEE_USD_CENTS", "0");
+        Ok(Config {
+            profile,
+            practice,
+            bind: text_or("BIND_ADDRESS", "127.0.0.1"),
+            port: port.parse().map_err(|_| format!("PORT is {port}, not a port"))?,
+            public_dir: PathBuf::from(text_or("PUBLIC_DIR", "../public")),
+            data_dir: PathBuf::from(text_or("DATA_DIR", "data")),
+            api_url,
+            api_key,
+            session_key,
+            rpc_url: text_or("RPC_URL", "http://127.0.0.1:9101"),
+            arweave_url: text_or("ARWEAVE_UPLOAD_URL", "http://127.0.0.1:9102"),
+            arweave_key: key("ARWEAVE_SIGNER_KEY")?,
+            snake_signer,
+            gem_signer,
+            snake: contract("SNAKE_CONTRACT")?,
+            gem: contract("GEM_CONTRACT")?,
+            play: contract("PLAY_CONTRACT")?,
+            gem_fee_cents: cents.parse().map_err(|_| "GEM_FEE_USD_CENTS is not a number".to_string())?,
+        })
+    }
+
+    pub fn local(&self) -> bool {
+        self.profile.name == "local"
+    }
+
+    /// The key and contract for minting a kind of find, if minting is set up.
+    /// Snakes and gems need separate signers once both are on sale.
+    pub fn minting(&self, kind: &str) -> Option<(&SigningKey, &str)> {
+        let gem = kind == "gem";
+        if !self.gem.is_empty()
+            && !self.snake.is_empty()
+            && (self.snake_signer.is_none() || self.gem_signer.is_none())
+        {
+            return None;
+        }
+        let (signer, contract) =
+            if gem { (&self.gem_signer, &self.gem) } else { (&self.snake_signer, &self.snake) };
+        if contract.is_empty() || (gem && self.gem_fee_cents == 0) {
+            return None;
+        }
+        signer.as_ref().map(|signer| (signer, contract.as_str()))
+    }
+}

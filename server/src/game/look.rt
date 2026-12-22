@@ -1,0 +1,86 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+//! What a hiker wears. The choices mirror `src/look.js`.
+
+use json::Value;
+
+use super::out::{as_num, str_in, Out};
+
+const BODIES: [&str; 2] = ["Female_Adult_01", "Male_Adult_01"];
+const SKINS: [&str; 6] = ["fair", "tan", "olive", "brown", "deep", "ruddy"];
+const HAIRS: [&str; 6] = ["black", "brown", "auburn", "blond", "gray", "white"];
+pub const CLOTH: [&str; 8] = ["pine", "slate", "clay", "moss", "rust", "sand", "navy", "wine"];
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Look {
+    body: String,
+    height: i64,
+    skin: String,
+    hair: String,
+    pub shirt: String,
+    pants: String,
+    boots: String,
+    pub pack: String,
+}
+
+impl Look {
+    /// The look in `value`, if every field is one of the allowed choices.
+    pub fn from_value(value: &Value) -> Option<Look> {
+        let pick = |key: &str, allowed: &[&str]| -> Option<String> {
+            let choice = str_in(value, key);
+            allowed.iter().find(|item| **item == choice).map(|item| item.to_string())
+        };
+        let height = as_num(value.get("height"))?;
+        if height != height.floor() || !(92.0..=108.0).contains(&height) {
+            return None;
+        }
+        Some(Look {
+            body: pick("body", &BODIES)?,
+            height: height as i64,
+            skin: pick("skin", &SKINS)?,
+            hair: pick("hair", &HAIRS)?,
+            shirt: pick("shirt", &CLOTH)?,
+            pants: pick("pants", &CLOTH)?,
+            boots: pick("boots", &CLOTH)?,
+            pack: pick("pack", &CLOTH)?,
+        })
+    }
+
+    /// The outfit a wallet starts with.
+    pub fn default_for(wallet: &str) -> Look {
+        let mut seed: u32 = 2026;
+        for c in wallet.to_lowercase().chars() {
+            seed = seed.wrapping_mul(16_777_619).wrapping_add(u32::from(c));
+        }
+        let mut pick = |items: &[&str]| -> String {
+            seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            let count = u32::try_from(items.len()).unwrap_or(1).max(1);
+            let index = usize::try_from(seed % count).unwrap_or(0);
+            items.get(index).copied().unwrap_or("pine").to_string()
+        };
+        Look {
+            body: BODIES[0].to_string(),
+            height: 100,
+            skin: pick(&SKINS),
+            hair: pick(&HAIRS),
+            shirt: pick(&CLOTH),
+            pants: pick(&CLOTH),
+            boots: pick(&CLOTH),
+            pack: pick(&CLOTH),
+        }
+    }
+
+    pub fn to_json(&self) -> String {
+        let mut out = Out::new();
+        out.str("body", &self.body);
+        out.num("height", self.height as f64);
+        out.str("skin", &self.skin);
+        out.str("hair", &self.hair);
+        out.str("shirt", &self.shirt);
+        out.str("pants", &self.pants);
+        out.str("boots", &self.boots);
+        out.str("pack", &self.pack);
+        out.finish()
+    }
+}

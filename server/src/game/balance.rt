@@ -1,0 +1,154 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+//! Walking pace, stamina, and the stagger after a bite. Mirrors
+//! `src/stride.js` and `src/balance.js`, which the browser also runs.
+
+use std::f64::consts::PI;
+
+use super::layout::Water;
+use super::out::Out;
+use super::util::{pt, Pt, Rng};
+
+const SPRINT_MS: f64 = 12_000.0;
+const RECOVERY_MS: f64 = 8_000.0;
+const STEP_MS: f64 = 65.0;
+const MAX_STEP_MS: f64 = 200.0;
+const SPRINT_SPEED: f64 = 1.65;
+
+#[derive(Clone, Copy)]
+pub struct Stride {
+    pub at: f64,
+    pub ms: f64,
+    pub locked: bool,
+    pub running: bool,
+    pub scale: f64,
+}
+
+fn recover(ms: f64, rest: f64) -> f64 {
+    SPRINT_MS.min(ms + rest.max(0.0) * SPRINT_MS / RECOVERY_MS)
+}
+
+/// The next step. The trail's clock owns both speed and stamina: a long
+/// silence counts as rest, never as distance saved for a later move.
+pub fn stride(previous: Option<Stride>, now: f64, sprint: bool, fed: bool) -> Stride {
+    let elapsed = previous.map_or(STEP_MS, |last| (now - last.at).max(0.0));
+    let moving = if elapsed > MAX_STEP_MS { STEP_MS } else { elapsed };
+    let ready = recover(previous.map_or(SPRINT_MS, |last| last.ms), elapsed - moving);
+    let locked = previous.map_or(false, |last| last.locked) && ready < SPRINT_MS;
+    let cost = if fed { 0.5 } else { 1.0 };
+    let run = if sprint && !locked { moving.min(ready / cost) } else { 0.0 };
+    let ms = if run > 0.0 { (ready - run * cost).max(0.0) } else { recover(ready, moving) };
+    Stride {
+        at: now,
+        ms,
+        locked: ms == 0.0 || (locked && ms < SPRINT_MS),
+        running: run > 0.0,
+        // Terrain limits describe one 130 ms walking step.
+        scale: (moving + run * (SPRINT_SPEED - 1.0)) / 130.0,
+    }
+}
+
+pub fn running(previous: Option<Stride>, now: f64) -> bool {
+    previous.map_or(false, |last| last.running && (now - last.at).max(0.0) < MAX_STEP_MS)
+}
+
+pub fn stamina_json(previous: Option<Stride>, now: f64) -> String {
+    let idle = previous.map_or(0.0, |last| (now - last.at).max(0.0));
+    let ms = recover(previous.map_or(SPRINT_MS, |last| last.ms), idle);
+    let mut out = Out::new();
+    out.num("ms", ms);
+    out.bool("locked", previous.map_or(false, |last| last.locked) && ms < SPRINT_MS);
+    out.bool("running", running(previous, now));
+    out.finish()
+}
+
+/// One loss of balance.
+#[derive(Clone, Copy)]
+pub struct Stagger {
+    pub at: f64,
+    pub duration: f64,
+    pub side: f64,
+    pub force: f64,
+}
+
+impl Stagger {
+    pub fn to_json(self) -> String {
+        let mut out = Out::new();
+        out.num("at", self.at);
+        out.num("duration", self.duration);
+        out.num("side", self.side);
+        out.num("force", self.force);
+        out.finish()
+    }
+
+    fn sway(self, now: f64) -> f64 {
+        let t = (now - self.at) / self.duration;
+        if t <= 0.0 || t >= 1.0 {
+            return 0.0;
+        }
+        let wave = (PI * t).sin();
+        self.side * self.force * (wave * wave)
+    }
+}
+
+/// A hiker's bites, and what they do to their footing.
+#[derive(Clone, Copy, Default)]
+pub struct Footing {
+    pub bites: u32,
+    pub stumble_until: f64,
+    pub stagger: Option<Stagger>,
+    pub next_stagger: f64,
+}
+
+/// How a sway bends the next step.
+#[derive(Clone, Copy)]
+pub struct Sway {
+    pub angle: f64,
+    pub pace: f64,
+}
+
+impl Sway {
+    pub fn bend(self, step: Pt) -> Pt {
+        let c = self.angle.cos() * self.pace;
+        let s = self.angle.sin() * self.pace;
+        pt(step.x * c - step.z * s, step.x * s + step.z * c)
+    }
+}
+
+fn side(rng: &mut Rng) -> f64 {
+    if rng.draw(2) == 1 { 1.0 } else { -1.0 }
+}
+
+impl Footing {
+    pub fn take_bite(&mut self, now: f64, pause: f64, rng: &mut Rng) {
+        self.bites = self.bites.saturating_add(1);
+        self.stumble_until = now + pause;
+        self.stagger = Some(Stagger { at: now, duration: pause, side: side(rng), force: 1.0 });
+        let rest = if self.bites == 1 { 3200.0 + rng.drawf(4001) } else { 850.0 + rng.drawf(2001) };
+        self.next_stagger = self.stumble_until + rest;
+    }
+
+    /// Each stagger is one smooth episode timed here, so sending moves
+    /// faster cannot reroll its direction.
+    pub fn sway(&mut self, water: Option<Water>, now: f64, rng: &mut Rng) -> Option<Sway> {
+        if self.bites == 0 || self.bites >= 3 || water == Some(Water::Swim) || now < self.stumble_until {
+            return None;
+        }
+        let severe = self.bites == 2;
+        if now >= self.next_stagger {
+            let duration = if severe { 780.0 + rng.drawf(521) } else { 530.0 + rng.drawf(201) };
+            let side = side(rng);
+            let force = 0.72 + rng.drawf(29) / 100.0;
+            self.stagger = Some(Stagger { at: now, duration, side, force });
+            let rest = if severe { 950.0 + rng.drawf(2451) } else { 4300.0 + rng.drawf(4701) };
+            self.next_stagger = now + duration + rest;
+        }
+        let sway = self.stagger.map_or(0.0, |stagger| stagger.sway(now));
+        if sway == 0.0 {
+            return None;
+        }
+        let (turn, slow) = if severe { (0.49, 0.38) } else { (0.13, 0.13) };
+        Some(Sway { angle: sway * turn, pace: 1.0 - sway.abs() * slow })
+    }
+}
