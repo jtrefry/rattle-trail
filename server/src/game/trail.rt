@@ -65,6 +65,9 @@ const FOOD: [(Pt, &str); 3] = [
 #[derive(FromJson, ToJson)]
 struct World {
     newborns: Vec<Newborn>,
+    /// Snakes an older server had not shown yet. Saved empty, because a
+    /// record with a field missing or unknown is refused whole.
+    pending: Vec<Newborn>,
     claimed_gems: Vec<String>,
     next_spawn_at: f64,
     claimed: f64,
@@ -253,6 +256,7 @@ impl Game {
         };
         if let Some(world) = game.store.get::<World>("world") {
             game.newborns = world.newborns;
+            game.newborns.extend(world.pending);
             game.claimed_gems = world.claimed_gems;
             game.next_spawn_at = world.next_spawn_at;
             game.claimed = world.claimed;
@@ -277,6 +281,7 @@ impl Game {
     pub fn save_world(&mut self) {
         let world = World {
             newborns: self.newborns.clone(),
+            pending: Vec::new(),
             claimed_gems: self.claimed_gems.clone(),
             next_spawn_at: self.next_spawn_at,
             claimed: self.claimed,
