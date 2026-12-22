@@ -299,7 +299,12 @@ mod tests {
     #[test]
     fn a_seed_names_one_nest_and_its_commitment() {
         let proof = ("a24e596d5bdb7314433539046c11c3e5f2adccf5f8f9e819b3f751cf1abe086b", 144.91436767578125, 14.824905395507812);
-        let bytes: [u8; 32] = crate::chain::unhex(proof.0).unwrap().try_into().unwrap();
+        let bytes = [
+            0xa2, 0x4e, 0x59, 0x6d, 0x5b, 0xdb, 0x73, 0x14, 0x43, 0x35, 0x39,
+            0x04, 0x6c, 0x11, 0xc3, 0xe5, 0xf2, 0xad, 0xcc, 0xf5, 0xf8, 0xf9,
+            0xe8, 0x19, 0xb3, 0xf7, 0x51, 0xcf, 0x1a, 0xbe, 0x08, 0x6b,
+        ];
+        assert_eq!(hex(&bytes), proof.0);
         let (at, _) = site(&bytes).unwrap();
         assert_eq!((at.x, at.z), (proof.1, proof.2));
         assert_eq!(
