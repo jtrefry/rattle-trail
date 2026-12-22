@@ -1,0 +1,12 @@
+# Copyright 2026 James Trefry
+# SPDX-License-Identifier: MIT
+
+[Unit]
+Description=Save a report of who and what used the traffic
+
+[Service]
+Type=oneshot
+ExecStart=/opt/rattle/traffic-report.py
+Nice=10
+MemoryMax=1G
+TimeoutStartSec=30min

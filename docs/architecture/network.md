@@ -111,7 +111,8 @@ The game's contracts are not deployed yet, so minting is off. Players will send 
 - The server has a fixed price, and Cloudflare does not bill for attack traffic.
 - Cloudflare serves cached files, so most downloads never reach the server.
 - Caddy refuses page files with a query, which would skip that cache.
-- A check runs every minute and takes the site offline before it uses up its monthly traffic allowance. See [Spending cutoff](../../deploy/README.md#spending-cutoff).
+- A check runs every minute and takes the site offline before it uses up its monthly traffic allowance. It saves a report of what used the traffic. See [Spending cutoff](../../deploy/README.md#spending-cutoff).
+- Caddy keeps a visitor log for up to 7 days, for that report. It holds IP addresses, the files asked for, and the data sent, but no cookies.
 
 ## Records and backups
 

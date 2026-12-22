@@ -4,7 +4,8 @@
 #
 # Keep outgoing traffic inside the server's monthly allowance, so a flood
 # can take the site offline but cannot run up the hosting bill.
-# trail-traffic.timer runs this every minute. At the limit it stops Caddy.
+# trail-traffic.timer runs this every minute. At the limit it stops Caddy,
+# and traffic-report.py saves who and what used the traffic.
 # It starts Caddy again in the next month, or when the limit is raised.
 #
 #   traffic-guard.sh          count, and stop or start the site
@@ -18,7 +19,8 @@ umask 077
 dir=${STATE_DIR:-/var/lib/rattle-traffic}
 counter=${COUNTER:-/sys/class/net/eth0/statistics/tx_bytes}
 ctl=${CTL:-systemctl}
-month=${MONTH:-$(date -u +%Y-%m)}
+hour=${HOUR:-$(date -u +%Y-%m-%dT%H)}
+month=${hour%-*}
 
 settings=/etc/rattle/traffic.env
 if [ -z "${LIMIT_GB:-}" ] && [ -f "$settings" ]; then . "$settings"; fi
@@ -45,13 +47,23 @@ fi
 echo "$month $used $now" >"$dir/used.new"
 mv "$dir/used.new" "$dir/used"
 
+# The count at the start of each hour, for the report. Two months of them.
+if [ "$(tail -n 1 "$dir/hours" 2>/dev/null | cut -d' ' -f1)" != "$hour" ]; then
+  echo "$hour $used" >>"$dir/hours"
+  tail -n 1500 "$dir/hours" >"$dir/hours.new"
+  mv "$dir/hours.new" "$dir/hours"
+fi
+
 if [ "$used" -ge $((limit * 1000000000)) ]; then
   if [ ! -f "$dir/stopped" ]; then
     echo "sent $((used / 1000000000)) GB in $month, limit $limit GB: stopping the site"
     touch "$dir/stopped"
+    "$ctl" stop caddy
+    "$ctl" start --no-block trail-traffic-report
+  else
+    # Every time, since a restart of the server starts Caddy again.
+    "$ctl" stop caddy
   fi
-  # Every time, since a restart of the server starts Caddy again.
-  "$ctl" stop caddy
 elif [ -f "$dir/stopped" ]; then
   echo "under the limit again: starting the site"
   "$ctl" start caddy
