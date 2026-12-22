@@ -23,7 +23,7 @@ COPY dev/setup.sh /tmp/setup.sh
 RUN sh /tmp/setup.sh /tmp/action.yml
 
 COPY dev/run.sh /usr/local/bin/game
-RUN mkdir -p /work/rattle-trail /cache /repo/node_modules && chown -R ubuntu:ubuntu /work /cache /repo
+RUN mkdir -p /work/rattle-trail /cache /repo/node_modules && chown -R ubuntu:ubuntu /work/rattle-trail /cache /repo
 USER ubuntu
 ENV HOME=/cache/home
 WORKDIR /repo
