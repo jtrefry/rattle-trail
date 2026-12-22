@@ -4,55 +4,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { stridePose } from "../src/client/run.js";
 import { cabinCamera, insideCabin } from "../src/client/cabin-view.js";
-import { stride, staminaView } from "../src/stride.js";
 import { advanceSnakeRig, dragPitch, approach, turnToward, followCrawl } from "../src/client/motion.js";
-
-test("stopping at half charge lets the hiker resume during recovery", () => {
-  let state = stride(null,0,false);
-  for (let t=100; t<=6000; t+=100) state = stride(state,t,true);
-  assert.equal(state.ms,6000);
-  assert.equal(staminaView(state,8000).ms,9000);
-  assert.equal(staminaView(state,10000).ms,12000);
-  const walking = stride(state,6100,false);
-  assert.equal(walking.ms,6150);
-  const resumed = stride(walking,6200,true);
-  assert.ok(resumed.running);
-  assert.equal(resumed.ms,6050);
-});
-
-test("empty stamina forces eight seconds at walking speed even with Shift held", () => {
-  let state = stride(null,0,false);
-  const walk = stride(state,100,false).scale;
-  for (let t=100; t<=12000; t+=100) {
-    state = stride(state,t,true);
-    assert.ok(state.scale > walk);
-  }
-  assert.deepEqual(staminaView(state,12000),{ms:0,locked:true,running:true});
-  assert.equal(staminaView(state,19999).locked,true);
-  assert.equal(staminaView(state,20000).locked,false);
-  for (let t=12100; t<=20000; t+=100) {
-    state = stride(state,t,true);
-    assert.equal(state.scale,walk);
-    assert.equal(state.locked,t<20000);
-  }
-  assert.equal(state.ms,12000);
-  assert.ok(stride(state,20100,true).running);
-});
-
-test("frequent input cannot buy distance or extend stamina", () => {
-  function simulate(interval) {
-    let state = stride(null,0,false), steps = 0;
-    for (let t=interval;t<=12500;t+=interval) {
-      state = stride(state,t,true);
-      steps += state.scale;
-    }
-    return steps;
-  }
-  assert.ok(Math.abs(simulate(25)-simulate(125))<1e-9);
-  const initial = stride(null,100,true);
-  assert.equal(stride(initial,100,true).scale,0);
-  assert.equal(stride(initial,100000,true).scale,initial.scale);
-});
 
 test("turns cross the angle wrap by the short arc and settle equally at 30 and 120 Hz", () => {
   const from = Math.PI-.05, to = -Math.PI+.05;

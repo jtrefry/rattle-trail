@@ -27,12 +27,12 @@ API_KEYS=dev-key DATA_DIR=data ./bazel-bin/trail_api
 
 `PORT` defaults to 8080. Set `PGHOST`, `PGUSER`, `PGPASSWORD`, and `PGDATABASE` to keep the records in PostgreSQL instead of files.
 
-To run the game's own tests against a fresh server, from the repo root:
+To run the trail server against a fresh API, with stand-ins for the chain and Arweave, from the repo root after `npm ci`:
 
 ```
-TRAIL_API_URL=http://127.0.0.1:8080 TRAIL_API_KEY=dev-key node --test test/live.test.mjs
+node server/tests/connected.mjs api/bazel-bin/trail_api server/bazel-bin/trail_server
 ```
 
 ## Deploy
 
-On the build VM, from merged `main`: `deploy/deploy-api.sh api/bazel-bin/trail_api`. Records live in `/var/lib/rattle-trail-api`.
+See [`deploy/README.md`](../deploy/README.md). Records live in `/var/lib/rattle-trail-api`.

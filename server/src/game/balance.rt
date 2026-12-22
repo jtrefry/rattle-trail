@@ -1,8 +1,8 @@
 // Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
-//! Walking pace, stamina, and the stagger after a bite. Mirrors
-//! `src/stride.js` and `src/balance.js`, which the browser also runs.
+//! Walking pace, stamina, and the stagger after a bite. The
+//! browser shows both with `src/stride.js` and `src/balance.js`.
 
 use std::f64::consts::PI;
 
@@ -150,5 +150,76 @@ impl Footing {
         }
         let (turn, slow) = if severe { (0.49, 0.38) } else { (0.13, 0.13) };
         Some(Sway { angle: sway * turn, pace: 1.0 - sway.abs() * slow })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn run(mut state: Stride, from: i32, to: i32) -> Stride {
+        for t in from..=to {
+            state = stride(Some(state), f64::from(t) * 100.0, true, false);
+        }
+        state
+    }
+
+    #[test]
+    fn stopping_early_lets_the_hiker_run_again_at_once() {
+        let half = run(stride(None, 0.0, false, false), 1, 60);
+        assert_eq!(half.ms, 6000.0);
+        let walking = stride(Some(half), 6100.0, false, false);
+        assert_eq!(walking.ms, 6150.0);
+        assert!(stride(Some(walking), 6200.0, true, false).running);
+    }
+
+    #[test]
+    fn an_empty_meter_means_eight_seconds_of_walking() {
+        let mut state = run(stride(None, 0.0, false, false), 1, 120);
+        assert!(state.locked && state.ms == 0.0);
+        for t in 121..=200 {
+            state = stride(Some(state), f64::from(t) * 100.0, true, false);
+            assert!(!state.running);
+        }
+        assert!(stride(Some(state), 20_100.0, true, false).running);
+    }
+
+    #[test]
+    fn sending_moves_faster_buys_no_distance() {
+        let distance = |interval: i32| {
+            let (mut state, mut sum) = (stride(None, 0.0, false, false), 0.0);
+            for t in 1..=12_500 / interval {
+                state = stride(Some(state), f64::from(t * interval), true, false);
+                sum += state.scale;
+            }
+            sum
+        };
+        assert!((distance(25) - distance(125)).abs() < 1e-9);
+        let first = stride(None, 100.0, true, false);
+        assert_eq!(stride(Some(first), 100.0, true, false).scale, 0.0);
+        // Waiting saves up nothing.
+        assert_eq!(stride(Some(first), 100_000.0, true, false).scale, first.scale);
+    }
+
+    #[test]
+    fn one_stagger_cannot_be_rerolled_and_the_second_bite_is_worse() {
+        let mut rng = Rng::replay(3);
+        let mut hiker = Footing::default();
+        assert!(hiker.sway(None, 0.0, &mut rng).is_none());
+        let mut worst = [0.0f64; 2];
+        for most in &mut worst {
+            let now = hiker.next_stagger + 10_000.0;
+            hiker.take_bite(now, 1500.0, &mut rng);
+            assert!(hiker.sway(None, now + 1300.0, &mut rng).is_none());
+            let start = hiker.next_stagger;
+            hiker.sway(None, start, &mut rng);
+            let middle = start + hiker.stagger.unwrap().duration / 2.0;
+            let sway = hiker.sway(None, middle, &mut rng).unwrap();
+            assert_eq!(hiker.sway(None, middle, &mut rng).unwrap().angle, sway.angle);
+            assert!(hiker.sway(Some(Water::Swim), middle, &mut rng).is_none());
+            *most = sway.angle.abs();
+        }
+        let [first, second] = worst;
+        assert!(first > 0.0 && first < 0.15 && second > 2.0 * first);
     }
 }

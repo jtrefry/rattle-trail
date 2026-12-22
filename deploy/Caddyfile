@@ -5,8 +5,7 @@
 # Origin CA certificate, trusted only by Cloudflare, so the zone uses SSL
 # mode Full (strict). The Linode firewall lets only Cloudflare reach 443.
 
-linode.rattletrail.com {
-	tls /etc/caddy/tls/origin.pem /etc/caddy/tls/origin.key
+(trail) {
 	encode gzip
 	reverse_proxy 127.0.0.1:8080 {
 		# Close idle upstream connections before the Rattle server's 30 s
@@ -15,6 +14,17 @@ linode.rattletrail.com {
 			keepalive 20s
 		}
 	}
+}
+
+testnet.rattletrail.com {
+	tls /etc/caddy/tls/testnet.pem /etc/caddy/tls/testnet.key
+	import trail
+}
+
+# The same trail under its server's own name, for checks.
+linode.rattletrail.com {
+	tls /etc/caddy/tls/origin.pem /etc/caddy/tls/origin.key
+	import trail
 }
 
 # Outbound HTTPS for the Rattle server, which speaks only plain HTTP until

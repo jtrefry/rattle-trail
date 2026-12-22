@@ -1,7 +1,7 @@
 // Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 import { readFileSync } from "node:fs";
-import { verifySpawn } from "./tracking.js";
+import { verifySpawn } from "./spawn-proof.js";
 
 const [before,after]=process.argv.slice(2);
 if (!before || !after) throw new Error("Supply a saved commitment list and a later reveal list.");

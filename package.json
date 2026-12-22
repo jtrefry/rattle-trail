@@ -5,20 +5,15 @@
   "scripts": {
     "build": "esbuild src/client/main.js --bundle --format=iife --outfile=public/game.js && esbuild node_modules/procedural-animals/src/worker.js --bundle --format=iife --minify --outfile=public/animal-worker.js",
     "dev": "npm run build && npm run local",
-    "deploy": "npm run build && wrangler deploy --env test",
-    "deploy:test": "npm run build && wrangler deploy --env test",
-    "local": "wrangler dev --local --config wrangler.local.toml --ip 127.0.0.1 --port 8787 --show-interactive-dev-session=false",
+    "local": "cd server && bazel build //:trail_server && RATTLE_ENV=local TRAIL_FAST=1 ./bazel-bin/trail_server",
     "test": "node --test",
     "test:hair": "node check-hair.mjs"
   },
   "devDependencies": {
+    "@noble/curves": "^1.8.1",
+    "@noble/hashes": "^1.7.1",
     "esbuild": "^0.25.0",
     "procedural-animals": "https://codeload.github.com/majidmanzarpour/threejs-procedural-animals/tar.gz/c95ae49346aa8e140a924376cec6cf0073d99512",
-    "three": "0.186.0",
-    "wrangler": "^4.54.0"
-  },
-  "dependencies": {
-    "@noble/curves": "^1.8.1",
-    "@noble/hashes": "^1.7.1"
+    "three": "0.186.0"
   }
 }

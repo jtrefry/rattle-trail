@@ -1,24 +1,24 @@
 # Architecture
 
-Rattle Trail is a browser game. The page draws a 3D trail. A Cloudflare Worker serves the game, keeps the API key, and talks to a Durable Object for the live trail. Lasting snake records stay on the private Rattle API in `api/`, running on the Linux VM. The Worker reaches that API through a Cloudflare Tunnel. `RATTLE_ENV` selects `local`, `test`, or `production`. The public trail is `testnet.rattletrail.com`, which uses Base Sepolia, the Arweave testnet, its own Durable Object, and a separate API process. Production at `rattletrail.com` stays offline until the game is ready.
+Rattle Trail is a browser game. The page draws a 3D trail. The trail server in `server/`, written in Rattle on [`rattle-web`](https://github.com/jtrefry/rattle-web), serves the page, signs wallets in, and runs the live trail over WebSockets. Lasting snake records stay on the private Rattle API in `api/`, on the same machine. Cloudflare proxies the site for DDoS protection and caching. `RATTLE_ENV` selects `local`, `test`, or `production`. The public trail is `testnet.rattletrail.com`, which uses Base Sepolia and the Arweave testnet. Production at `rattletrail.com` stays offline until the game is ready.
 
 ```mermaid
 flowchart LR
     player[Player]
-    worker[Cloudflare Worker]
-    trail[Live trail]
+    cf[Cloudflare proxy]
+    trail[Trail server in Rattle]
     api[Rattle API]
     records[Scores, snakes, and gems]
     base[Base mint]
-    player --> worker
-    worker --> trail
-    worker --> api
+    player --> cf
+    cf --> trail
+    trail --> api
     api --> records
     player --> base
     classDef box fill:none,stroke:#64748b,stroke-width:1.5px
-    class player,worker,trail,api,records,base box
+    class player,cf,trail,api,records,base box
 ```
 
-The game and its API both live in `rattle-trail`. The API builds on the `rattle-tiny-api` framework, which holds no game code.
+The game, its server, and its API all live in `rattle-trail`. The API builds on the `rattle-tiny-api` framework, which holds no game code.
 
 Read [../plans/rattle-trail.md](../plans/rattle-trail.md) for the full rules.

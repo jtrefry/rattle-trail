@@ -6,20 +6,20 @@ Lasting snake and gem records stay on the private Rattle API in [`api/`](api/), 
 
 ## Play the local build
 
-Use Node.js 22. From the extracted game folder, run the following commands.
+Build on x86-64 Linux, such as the build VM, with the Rattle libraries cloned beside this repo and Node.js 22 installed. [`server/README.md`](server/README.md) has the details.
 
 ```sh
 npm ci --ignore-scripts
 npm run dev
 ```
 
-Open [the local game](http://127.0.0.1:8787). The ZIP includes the built browser files, so you can use `npm run local` after installation to skip rebuilding them. Press Ctrl+C in the terminal to stop the server. Run `TZ=UTC npm test` for the game rules.
+Open [the local game](http://127.0.0.1:8787). The built browser files are in the repo, so `npm run local` skips rebuilding them. Press Ctrl+C in the terminal to stop the server.
 
-Local practice uses Wrangler’s loopback server and local Durable Object storage under `.wrangler/state`. Select **Sign in** with the prefilled dummy address. Your hiker and cumulative score across both roles are saved against that address on this machine. The local configuration uses simulated gem collection and a practice snake, with no wallet creation, cloud sign-in, payment or mint. A second browser profile can join the same game with another dummy address.
+Practice records go in `server/data`. Select **Sign in** with the prefilled dummy address. Your hiker and cumulative score across both roles are saved against that address on this machine. The local configuration uses simulated gem collection and a practice snake, with no wallet creation, cloud sign-in, payment or mint. A second browser profile can join the same game with another dummy address.
 
 Choose a western trailhead and reach any gold gate on the east side. Use **M** for the map, **WASD** to move, drag to look and scroll to zoom. Hold **Shift** while moving on dry ground to sprint for up to 12 seconds. Release early to recharge while walking, or empty the meter and wait 8 seconds for a full recovery. **C** crouches, **Space** jumps and **E** climbs. In Eyes view A and D turn. In High view click a destination to walk there. Press **Esc** for controls. **Leave game** opens a confirmation. Entry positions rotate within your chosen trailhead. You are hidden and immune for eight seconds. The eastern gate approach protects you while you cross to save. Listen for rattles and give coiled snakes room. One bite occasionally throws off your stride. A second bite brings stronger, more frequent changes of direction. Stop or correct your line as the hiker catches their balance. Three bites end the run. NPC ambushes are separate from the player count used for scoring.
 
-Run `TZ=UTC npm test` for game rules and rig checks. Run `npm run test:hair` with Chrome installed for the WebGL color checks. Set `CHROME_BIN` if Chrome is outside its default location. The test uses a temporary loopback page, both Rocketbox rigs and all six hair colors. It compares the temples, nape, ponytail and skin from both sides at close range and checks the smaller wardrobe view.
+Run `TZ=UTC npm test` for the map, rig and sound checks. The game rules are tested in [`server/`](server/README.md). Run `npm run test:hair` with Chrome installed for the WebGL color checks. Set `CHROME_BIN` if Chrome is outside its default location. The test uses a temporary loopback page, both Rocketbox rigs and all six hair colors. It compares the temples, nape, ponytail and skin from both sides at close range and checks the smaller wardrobe view.
 
 ### Fishing, cabins, and snake ambushes
 
@@ -85,7 +85,7 @@ Either player can cancel before confirmation. Codes expire after ten minutes or 
 
 Your personal scores, field guide discoveries, clues, amethyst ability and eligibility for first-pattern points stay with you. A swap changes the collection count only. Milestone markings appear beside the portrait and in history, leaving the in-world body and camouflage unchanged. Titles never affect movement, strike distance, cooldowns, sensing, bonding or bonuses. The existing age rules still apply. The free practice adult has full adult capabilities.
 
-This feature uses local Durable Object storage and simulated one-for-one swaps. Dummy addresses do not establish real ownership. No real sale, fee or blockchain transfer takes place. Live support requires the private Rattle API to store history by immutable newborn ID and verify the current token owner on Base. Wallet totals must stay separate.
+This feature uses local storage and simulated one-for-one swaps. Dummy addresses do not establish real ownership. No real sale, fee or blockchain transfer takes place. Live support requires the private Rattle API to store history by immutable newborn ID and verify the current token owner on Base. Wallet totals must stay separate.
 
 ### Leaderboards and habitat clues
 
@@ -119,7 +119,7 @@ The practice build gives gems no separate score, currency or mint. Collecting a 
 
 ### Spawn and claim checks in this build
 
-The Durable Object draws a separate 32-byte Web Crypto value per snake and rejects sites on trails, in water, in obstacles and near buildings. It selects among 15 regions. The browser receives a collectible’s position only within four meters with an open path. Nearby tracks describe previous movement. After 3, 9 and 21 claims on the shared trail, signs last 75, 60 and 45 seconds respectively, down from 90. Detection range falls from nine meters to six. The difficulty thresholds are starting values for playtesting.
+The server draws a separate 32-byte random value per snake and rejects sites on trails, in water, in obstacles and near buildings. It selects among 15 regions. The browser receives a collectible’s position only within four meters with an open path. Nearby tracks describe previous movement. After 3, 9 and 21 claims on the shared trail, signs last 75, 60 and 45 seconds respectively, down from 90. Detection range falls from nine meters to six. The difficulty thresholds are starting values for playtesting.
 
 Save a copy of the commitments from `GET /spawn-proofs` before a claim. The route also lists the last 64 completed reveals. Compare a reveal against that earlier list using the packaged verifier, for example with saved JSON files named before.json and after.json.
 
@@ -131,39 +131,35 @@ This checks the initial draw against a previously observed commitment. It cannot
 
 Live claim passes require an authenticated active player and a two-minute reservation. For a snake claim, hikers need a discovered snake within reach and snake players must complete a bond within reach. Only hikers can claim a gem after four personal strikes at the seam. Completing a live bond enables the mint prompt. It never initiates a payment on its own. A reservation covers one find at a time per wallet. Confirmations check the find ID in the successful mint transaction and verify current token ownership.
 
-Before enabling live minting, configure the Worker secrets `SESSION_SECRET`, `CLAIM_SIGNER_KEY` for snakes and `GEM_CLAIM_SIGNER_KEY` for gems. Deploy the two contracts with different corresponding signer addresses. Each pass binds the chain, contract address, find, wallet and expiration. The Worker also requires separate signing keys when both contracts are configured. Use distinct keys per environment. Rotate session secrets in the Worker to end existing sessions. To rotate a mint key, pause the affected collection, replace its signer through the contract’s deployment process, and update the Worker secret and contract address together. These changes have only been tested locally with simulated transactions. The trail records a mint by asking the contract who holds the token for that find. It keeps asking until the chain answers, so a player who is bitten, finishes or disconnects while paying keeps the snake. The find is not offered again until the pass has expired and the chain shows no token.
+Before enabling live minting, configure the trail server's secrets `SESSION_SECRET`, `CLAIM_SIGNER_KEY` for snakes and `GEM_CLAIM_SIGNER_KEY` for gems. Deploy the two contracts with different corresponding signer addresses. Each pass binds the chain, contract address, find, wallet and expiration. The server also requires separate signing keys when both contracts are configured. Use distinct keys per environment. Replace `SESSION_SECRET` to end existing sessions. To rotate a mint key, pause the affected collection, replace its signer through the contract’s deployment process, and update the server's key and contract address together. These changes have only been tested locally with simulated transactions. The trail records a mint by asking the contract who holds the token for that find. It keeps asking until the chain answers, so a player who is bitten, finishes or disconnects while paying keeps the snake. The find is not offered again until the pass has expired and the chain shows no token.
 
 ## Status
 
-The test trail is live at [testnet.rattletrail.com](https://testnet.rattletrail.com). Production at `rattletrail.com` is offline until the game is ready. `RATTLE_ENV` selects the environment: `local`, `test`, or `production`. Test uses Base Sepolia and the Arweave testnet. Build and run it on the Linux VM. Local `TRAIL_FAST=1` still allows a typed wallet and a local claim. Public play needs a signed wallet session. This branch gives both roles free entry and offers a loaner snake. Claims need a confirmed Base mint after the contracts are deployed on Base Sepolia. The gem mint fee dollar amount is still open, so gem contracts stay undeployed until that amount is chosen. Lasting records stay on the private API on the Linux VM, reached by the Worker through a Cloudflare Tunnel. Test records stay on a separate API process and data directory.
+The test trail is live at [testnet.rattletrail.com](https://testnet.rattletrail.com). Production at `rattletrail.com` is offline until the game is ready. `RATTLE_ENV` selects the environment: `local`, `test`, or `production`. Test uses Base Sepolia and the Arweave testnet. Build and run it on the Linux VM. Local `TRAIL_FAST=1` still allows a typed wallet and a local claim. Public play needs a signed wallet session. This branch gives both roles free entry and offers a loaner snake. Claims need a confirmed Base mint after the contracts are deployed on Base Sepolia. The gem mint fee dollar amount is still open, so gem contracts stay undeployed until that amount is chosen. Lasting records stay on the private API, on the same machine as the trail server.
 
-## Run on the VM with the private API
+## Run with the private API
 
-Build and start the private API, then the local Worker. [`api/README.md`](api/README.md) lists its routes and the clones it needs. Put `API_URL=http://127.0.0.1:8080`, `API_KEY=dev-key`, `RATTLE_ENV=test` and a random `SESSION_SECRET` in `.dev.vars`.
+Build and start both. [`api/README.md`](api/README.md) lists the API's routes.
 
 ```
 cd api
 bazel build //:trail_api
-API_KEYS=dev-key DATA_DIR=data ./bazel-bin/trail_api
+PORT=8082 API_KEYS=dev-key DATA_DIR=data ./bazel-bin/trail_api
 ```
 
-From the repo root:
+In another terminal:
 
 ```
-npm install
-npm run build
-npx wrangler dev --local --ip 0.0.0.0 --port 8787
+cd server
+bazel build //:trail_server
+RATTLE_ENV=test API_URL=http://127.0.0.1:8082 API_KEY=dev-key SESSION_SECRET=$(openssl rand -hex 32) ./bazel-bin/trail_server
 ```
 
-Open the forwarded `8787` port. For offline practice use the local configuration without a private API binding. A connected API requires signed play. Production keeps the 1 to 24 hour spawn wait.
+A connected trail requires signed play. Production keeps the 1 to 24 hour spawn wait.
 
 ## Deploy
 
-GitHub Actions builds the game and deploys `testnet.rattletrail.com`. Production stays offline. The workflow needs `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` repository secrets.
-
-```
-npm run deploy:test
-```
+[`deploy/README.md`](deploy/README.md) covers the server behind `testnet.rattletrail.com`. Production stays offline.
 
 ## Play
 
@@ -205,23 +201,23 @@ Leaderboards: this run, all-time hiker, all-time snake, and all-time overall.
 ```mermaid
 flowchart LR
     player[Player]
-    worker[Cloudflare Worker]
-    trail[Live trail]
+    cf[Cloudflare proxy]
+    trail[Trail server in Rattle]
     api[Rattle API]
     records[Scores, snakes, and gems]
     base[Base mint]
-    player --> worker
-    worker --> trail
-    worker --> api
+    player --> cf
+    cf --> trail
+    trail --> api
     api --> records
     player --> base
     classDef box fill:none,stroke:#64748b,stroke-width:1.5px
-    class player,worker,trail,api,records,base box
+    class player,cf,trail,api,records,base box
 ```
 
-The Cloudflare Worker serves the game, keeps the API key, and talks to a Durable Object for the live trail. Walking, hiding, strikes, and mining stay on that live trail. Lasting claims, gems, and scores stay on the API. The Worker reaches that private API through a Cloudflare Tunnel to the Linux VM. The test Worker uses its own Durable Object and a separate API process, so test claims stay off the production trail.
+The trail server serves the game, keeps the API key, and runs the live trail. Walking, hiding, strikes, and mining stay on that live trail. Lasting claims, gems, and scores stay on the API, which listens on localhost beside it. Cloudflare proxies the site.
 
-The page shows API milliseconds beside the browser total, so Rattle speed stays visible behind the private hop. A trail-map speed panel calls health, search, and season reads through the Worker.
+The page shows API milliseconds beside the browser total, so Rattle speed stays visible. A trail-map speed panel calls health, season, and totals reads through the trail server.
 
 ## Base
 
