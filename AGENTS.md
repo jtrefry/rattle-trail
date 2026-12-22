@@ -4,6 +4,7 @@
 - Work on a branch. Commit and push only when asked.
 - One change at a time. Leave a working game.
 - Keep the API private. Players talk to `testnet.rattletrail.com`. Production stays offline until the game is ready.
+- Never put a server's IP address in this repo: it is public, and Cloudflare hides the address to protect against floods. This covers code, docs, commit messages, pull requests, issues, and workflow logs, for testnet and production. Pass it to the deploy scripts with `DEPLOY_HOST`. Localhost (`127.0.0.1`) and documentation addresses such as `203.0.113.7` are fine. Never commit keys, tokens, or the admin address either.
 - Lasting records live in this repo's `api/` service. Never put game code or records in `rattle-tiny-api`: it is a generic API framework.
 - Use MIT headers: copyright 2026 James Trefry.
 - Keep Microsoft Rocketbox MIT notices with those avatar assets.
