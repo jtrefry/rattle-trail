@@ -1,0 +1,395 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+//! The two mines. Mirrors `src/mines.js`, which draws them in the browser:
+//! change both together. `tests/map.mjs` compares them.
+
+use std::sync::OnceLock;
+
+use super::util::{pt, Pt};
+
+pub const CELL: f64 = 7.0;
+pub const MINE_HITS: u32 = 4;
+pub const RAIL_END: f64 = 8.5 * CELL;
+const FIRST: f64 = CELL / 2.0;
+const RAMP: f64 = 14.0;
+
+/// One open square of the survey.
+pub struct Cell {
+    pub i: i64,
+    pub j: i64,
+    pub x: f64,
+    pub z: f64,
+    pub symbol: u8,
+    /// The axis a narrow squeeze runs across, `x` or `z`.
+    narrow: Option<u8>,
+}
+
+/// An ore seam.
+#[derive(Clone)]
+pub struct Vein {
+    pub id: String,
+    pub x: f64,
+    pub z: f64,
+    pub name: String,
+}
+
+pub struct Mine {
+    pub name: &'static str,
+    pub x: f64,
+    pub z: f64,
+    pub origin: f64,
+    pub exit: Pt,
+    pub cells: Vec<Cell>,
+    pub veins: Vec<Vein>,
+    stalagmites: Vec<(Pt, f64)>,
+    /// Rows from `TOP` down to the entrance.
+    rows: Vec<Vec<u8>>,
+}
+
+/// Survey row of the first stored row. Rows above the railhead are negative.
+const TOP: i64 = -12;
+
+impl Mine {
+    fn symbol(&self, i: i64, j: i64) -> u8 {
+        let row = usize::try_from(j - TOP).ok().and_then(|row| self.rows.get(row));
+        let cell = usize::try_from(i).ok().and_then(|column| row.and_then(|row| row.get(column)));
+        cell.copied().unwrap_or(b' ')
+    }
+
+    pub fn open(&self, i: i64, j: i64) -> bool {
+        self.symbol(i, j) != b' '
+    }
+
+    fn lateral(&self, z: f64) -> f64 {
+        if z <= FIRST || z >= RAIL_END {
+            return 0.0;
+        }
+        let k = 1f64.min((z - FIRST) / RAMP).min((RAIL_END - z) / RAMP);
+        k * k * (3.0 - 2.0 * k) * (4.6 * (z / 6.7 + self.origin).sin() + 1.25 * (z / 2.9).cos())
+    }
+
+    /// Bend a survey point into the eroded cave.
+    pub fn cave_point(&self, x: f64, z: f64) -> Pt {
+        if z <= FIRST || z >= RAIL_END {
+            return pt(x, z);
+        }
+        let x = x + self.lateral(z);
+        let ease = 1f64.min((z - FIRST) / RAMP).min((RAIL_END - z) / RAMP);
+        pt(x, z + longitudinal(x) * ease)
+    }
+
+    /// The inverse of [`Mine::cave_point`].
+    pub fn survey_point(&self, x: f64, z: f64) -> Pt {
+        if z <= FIRST || z >= RAIL_END {
+            return pt(x, z);
+        }
+        let shift = longitudinal(x);
+        let z = if z < FIRST + RAMP + shift {
+            FIRST + (z - FIRST) / (1.0 + shift / RAMP)
+        } else if z > RAIL_END - RAMP + shift {
+            RAIL_END - (RAIL_END - z) / (1.0 - shift / RAMP)
+        } else {
+            z - shift
+        };
+        pt(x - self.lateral(z), z)
+    }
+
+    fn column(&self, x: f64) -> i64 {
+        super::util::round((x - self.origin) / CELL) as i64
+    }
+
+    pub fn blocked(&self, x: f64, z: f64, radius: f64) -> bool {
+        for (at, size) in &self.stalagmites {
+            let (dx, dz, reach) = (x - at.x, z - at.z, radius + size);
+            if dx * dx + dz * dz < reach * reach {
+                return true;
+            }
+        }
+        let Pt { x, z } = self.survey_point(x, z);
+        let row = |z: f64| super::util::round(z / CELL) as i64;
+        for dx in [-radius, radius] {
+            for dz in [-radius, radius] {
+                if !self.open(self.column(x + dx), row(z + dz)) {
+                    return true;
+                }
+            }
+        }
+        let i = self.column(x);
+        let j = row(z);
+        for dx in [-radius, radius] {
+            if self.symbol(self.column(x + dx), j) == b'B' && (z + 6.0 * CELL).abs() > 1.43 - radius {
+                return true;
+            }
+        }
+        if self.symbol(i, j) == b'S' && (x - self.origin - i as f64 * CELL).abs() > 1.85 - radius {
+            return true;
+        }
+        for cell in &self.cells {
+            let dx = (cell.x - x).abs();
+            let dz = (cell.z - z).abs();
+            if cell.symbol == b'H' && (dx - 3.0).abs() < 0.9 + radius && (z - cell.z - 3.0).abs() < 1.32 + radius {
+                return true;
+            }
+            if (cell.symbol == b'W' || cell.symbol == b'L')
+                && (dx - 3.0).abs() < 1.52 + radius
+                && (z - cell.z + 2.8).abs() < 0.4 + radius
+            {
+                return true;
+            }
+            let Some(axis) = cell.narrow else { continue };
+            if dx.max(dz) > CELL / 2.0 {
+                continue;
+            }
+            let (across, along) = if axis == b'x' { (dx, dz) } else { (dz, dx) };
+            let bend = along / (CELL / 2.0);
+            if across > 1.8 + 1.55 * (bend * bend) - radius {
+                return true;
+            }
+        }
+        self.veins.iter().any(|v| z < v.z + 1.06 && z > v.z - 0.8 && (x - v.x).abs() < 1.5)
+    }
+
+    /// Standing by the way out.
+    pub fn near_exit(&self, at: Pt) -> bool {
+        (at.x - self.exit.x).hypot(at.z - self.exit.z) < 3.3
+    }
+}
+
+fn longitudinal(x: f64) -> f64 {
+    4.3 * (x / 8.6).sin() + 1.6 * (x / 3.9).cos()
+}
+
+const WEST_UPPER: [&str; 11] = [
+    "   .     .       .",
+    "   S     S       S",
+    "   S     S       S",
+    "  ........F.    ...",
+    "  .....       .....",
+    "  ...A..BBBBB..D...",
+    "    ..         ..",
+    "     S         S",
+    "     S         S",
+    "    .... ... ....",
+    "       ...K...",
+];
+const EAST_UPPER: [&str; 12] = [
+    "      .        .",
+    "      S        S",
+    "      S        S",
+    "   .......     ...",
+    "   ..  .      ...",
+    "   ..A..BBBBB..D...",
+    "   ..           ..",
+    "   S             S",
+    "   S             S",
+    "  ...    ...    ...",
+    "  ...    .K.    ...",
+    "    .............",
+];
+const OLD_MINE: [&str; 17] = [
+    "  2       1       3  ",
+    "  .       .       .  ",
+    "  ....... . .......  ",
+    "  .   . . . .   . .  ",
+    "  .  ... ...   ... . ",
+    "  ...P....L.....C... ",
+    "     ... ...   ... . ",
+    "      .   .     .  . ",
+    "  ......... .......  ",
+    "  .   .   . .   .    ",
+    " ...  .   . .  ...   ",
+    " .H.............W.   ",
+    " ...      .    ...   ",
+    "  .       .     .    ",
+    "  ................   ",
+    "          .          ",
+    "          E          ",
+];
+const JUNIPER: [&str; 17] = [
+    "     5          6   ",
+    "     .          .   ",
+    "  ......... .....   ",
+    "  .  .    . .   .   ",
+    " ... .    . .  ...  ",
+    " .C...    ......P.  ",
+    " ... .    .    ...  ",
+    "  .  .    .     .   ",
+    "  .  .........  .   ",
+    "  .       .  .  .   ",
+    "  .   4   . ... .   ",
+    "  .   .   ...H...   ",
+    " .... ... . ... .   ",
+    " .W....L...  .  .   ",
+    " .... ... .  ....   ",
+    "          .         ",
+    "          E         ",
+];
+/// Column, row, and radius of each stone island.
+const WEST_ISLANDS: [(f64, f64, f64); 7] = [
+    (6.0, 4.0, 1.52), (6.0, 5.0, 1.32), (9.0, 5.0, 1.47), (15.0, 4.0, 1.7),
+    (3.0, -5.0, 1.69), (4.0, -6.0, 1.45), (16.0, -6.0, 1.8),
+];
+const EAST_ISLANDS: [(f64, f64, f64); 8] = [
+    (1.0, 5.0, 1.48), (2.0, 4.0, 1.6), (15.0, 5.0, 1.46), (16.0, 4.0, 1.36),
+    (3.0, -5.0, 1.58), (15.0, -5.0, 1.8), (3.0, -11.0, 1.55), (16.0, -11.0, 1.68),
+];
+
+fn survey(
+    name: &'static str,
+    at: Pt,
+    origin: f64,
+    lower: &[&str],
+    upper: &[&str],
+    stones: &[(u8, &str)],
+    islands: &[(f64, f64, f64)],
+) -> Mine {
+    let mut rows: Vec<Vec<u8>> = vec![Vec::new(); 12];
+    for (above, row) in upper.iter().enumerate() {
+        if let Some(slot) = rows.get_mut(11usize.saturating_sub(above)) {
+            *slot = row.as_bytes().to_vec();
+        }
+    }
+    for row in lower {
+        rows.push(row.as_bytes().to_vec());
+    }
+    // Open a way past each seam on the railhead row, up to the high country.
+    if let Some(head) = rows.get_mut(12) {
+        let seams: Vec<usize> = (0..head.len())
+            .filter(|column| head.get(*column).map_or(false, u8::is_ascii_digit))
+            .collect();
+        for column in seams {
+            let side = if column < 10 { column + 1 } else { column - 1 };
+            if let Some(cell) = head.get_mut(side) {
+                *cell = b'.';
+            }
+        }
+    }
+    let mut mine = Mine {
+        name,
+        x: at.x,
+        z: at.z,
+        origin,
+        exit: at,
+        cells: Vec::new(),
+        veins: Vec::new(),
+        stalagmites: Vec::new(),
+        rows,
+    };
+    // JavaScript lists the rows from zero down, then the ones above it.
+    for j in (0..17i64).chain((1..=12i64).map(|up| -up)) {
+        for i in 0..24i64 {
+            let symbol = mine.symbol(i, j);
+            if symbol == b' ' {
+                continue;
+            }
+            let (x, z) = (origin + i as f64 * CELL, j as f64 * CELL);
+            if symbol == b'E' {
+                mine.exit = pt(x, z);
+            }
+            if symbol.is_ascii_digit() {
+                let stone = stones.iter().find(|(mark, _)| *mark == symbol).map_or("", |(_, name)| *name);
+                mine.veins.push(Vein {
+                    id: format!("gem-{}", symbol - b'0'),
+                    x,
+                    z: z - CELL / 2.0 + 0.68,
+                    name: stone.to_string(),
+                });
+            }
+            mine.cells.push(Cell { i, j, x, z, symbol, narrow: None });
+        }
+    }
+    let chambers: Vec<(i64, i64)> = mine
+        .cells
+        .iter()
+        .filter(|cell| b"PCWHL".contains(&cell.symbol))
+        .map(|cell| (cell.i, cell.j))
+        .collect();
+    let narrow: Vec<Option<u8>> = mine
+        .cells
+        .iter()
+        .map(|cell| {
+            let (i, j) = (cell.i, cell.j);
+            let chamber = chambers.iter().any(|(a, b)| (i - a).abs().max((j - b).abs()) <= 1);
+            let cave = cell.z < RAIL_END;
+            if j < 0 || cell.symbol != b'.' || chamber {
+                return None;
+            }
+            if !((i + j) % 4 == 1 || (cave && (i * 3 + j * 7) % 5 == 0)) {
+                return None;
+            }
+            let (down, up) = (mine.open(i, j + 1), mine.open(i, j - 1));
+            let (right, left) = (mine.open(i + 1, j), mine.open(i - 1, j));
+            if down && up && !right && !left {
+                Some(b'x')
+            } else if right && left && !down && !up {
+                Some(b'z')
+            } else {
+                None
+            }
+        })
+        .collect();
+    for (cell, narrow) in mine.cells.iter_mut().zip(narrow) {
+        cell.narrow = narrow;
+    }
+    mine.stalagmites = islands
+        .iter()
+        .map(|(i, j, radius)| (mine.cave_point(origin + (i + 0.5) * CELL, (j + 0.5) * CELL), *radius))
+        .collect();
+    mine
+}
+
+/// The Old mine, then the Juniper mine.
+pub fn mines() -> &'static [Mine; 2] {
+    static MINES: OnceLock<[Mine; 2]> = OnceLock::new();
+    MINES.get_or_init(|| {
+        [
+            survey(
+                "Old mine",
+                pt(64.0, 62.0),
+                -500.0,
+                &OLD_MINE,
+                &WEST_UPPER,
+                &[(b'1', "Turquoise"), (b'2', "Amethyst"), (b'3', "Amber")],
+                &WEST_ISLANDS,
+            ),
+            survey(
+                "Juniper mine",
+                pt(-50.0, 60.0),
+                -750.0,
+                &JUNIPER,
+                &EAST_UPPER,
+                &[(b'4', "Malachite"), (b'5', "Sapphire"), (b'6', "Rose quartz")],
+                &EAST_ISLANDS,
+            ),
+        ]
+    })
+}
+
+/// Which mine `x` lies under, if any.
+pub fn mine_index(x: f64) -> Option<usize> {
+    mines().iter().position(|mine| x >= mine.origin - CELL && x < mine.origin + 22.0 * CELL)
+}
+
+pub fn mine_at(x: f64) -> Option<&'static Mine> {
+    mine_index(x).and_then(|index| mines().get(index))
+}
+
+pub fn underground(x: f64) -> bool {
+    mine_index(x).is_some()
+}
+
+/// The mine whose surface entrance is at `at`.
+pub fn entrance_at(at: Pt) -> Option<&'static Mine> {
+    mines().iter().find(|mine| (at.x - mine.x).abs() < 2.0 && at.z >= mine.z && at.z <= mine.z + 4.5)
+}
+
+/// Every seam, in the order the browser lists them.
+pub fn veins() -> impl Iterator<Item = &'static Vein> {
+    mines().iter().flat_map(|mine| mine.veins.iter())
+}
+
+/// The seam within a pick's reach.
+pub fn vein_at(at: Pt) -> Option<&'static Vein> {
+    veins().find(|v| (at.x - v.x).abs() <= 1.2 && at.z >= v.z && at.z <= v.z + 2.15)
+}

@@ -1,0 +1,181 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+//! How busy each role is, for the bonus and search help offered to the
+//! quieter one.
+
+use super::layout::Role;
+use super::util::{round, sign};
+
+const SLOT: f64 = 5000.0;
+/// Half an hour of slots.
+const WINDOW: i64 = 360;
+
+struct Encounter {
+    wallet: String,
+    role: Role,
+    snake: String,
+    slot: i64,
+    won: bool,
+}
+
+/// Bonus points in percent, for each role.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Share {
+    pub hiker: f64,
+    pub snake: f64,
+}
+
+impl Share {
+    pub fn of(self, role: Role) -> f64 {
+        match role {
+            Role::Hiker => self.hiker,
+            Role::Snake => self.snake,
+        }
+    }
+
+    pub fn to_fields(self) -> String {
+        format!("\"hiker\":{},\"snake\":{}", self.hiker, self.snake)
+    }
+}
+
+#[derive(Clone, Copy, Default)]
+struct Stats {
+    slots: f64,
+    wins: f64,
+    attempts: f64,
+    completed: f64,
+}
+
+/// Each wallet counts for one role in each five seconds, however many tabs
+/// or messages it sends.
+#[derive(Default)]
+pub struct Activity {
+    slots: Vec<(i64, Vec<(String, Role)>)>,
+    encounters: Vec<Encounter>,
+}
+
+fn slot_of(now: f64) -> i64 {
+    (now / SLOT).floor() as i64
+}
+
+impl Activity {
+    pub fn record(&mut self, wallet: &str, role: Role, now: f64) {
+        let slot = slot_of(now);
+        if !self.slots.iter().any(|(at, _)| *at == slot) {
+            self.prune(slot);
+            self.slots.push((slot, Vec::new()));
+        }
+        let Some((_, active)) = self.slots.iter_mut().find(|(at, _)| *at == slot) else { return };
+        match active.iter_mut().find(|(name, _)| name == wallet) {
+            Some(entry) => entry.1 = role,
+            None => active.push((wallet.to_string(), role)),
+        }
+    }
+
+    /// Seeing one snake again, even after a reconnect, is still one chance.
+    /// Only a claim is a win.
+    pub fn encounter(&mut self, wallet: &str, role: Role, snake: &str, now: f64, won: bool) {
+        let known = self
+            .encounters
+            .iter()
+            .position(|e| e.role == role && e.snake == snake && e.wallet == wallet);
+        if known.is_some() && !won {
+            return;
+        }
+        self.record(wallet, role, now);
+        let event = Encounter {
+            wallet: wallet.to_string(),
+            role,
+            snake: snake.to_string(),
+            slot: slot_of(now),
+            won,
+        };
+        match known.and_then(|index| self.encounters.get_mut(index)) {
+            Some(entry) => *entry = event,
+            None => self.encounters.push(event),
+        }
+    }
+
+    fn prune(&mut self, slot: i64) {
+        self.slots.retain(|(at, _)| *at > slot - WINDOW);
+        self.encounters.retain(|event| event.slot > slot - WINDOW);
+    }
+
+    pub fn offer(&mut self, now: f64) -> Share {
+        self.prune(slot_of(now));
+        let (mut hikers, mut total) = (0.0, 0.0);
+        for (_, active) in &self.slots {
+            for (_, role) in active {
+                if *role == Role::Hiker {
+                    hikers += 1.0;
+                }
+                total += 1.0;
+            }
+        }
+        let share: f64 = if total >= 12.0 { hikers / total } else { 0.5 };
+        let boost = |ratio: f64| (((0.45 - ratio) * 20.0 - 1e-8).ceil() * 5.0).max(0.0).min(25.0);
+        Share { hiker: boost(share), snake: boost(1.0 - share) }
+    }
+
+    /// Search help for each role: claims per active hour, time spent on each
+    /// finished search, and the share of sightings that became claims.
+    pub fn search(&mut self, now: f64, offer: Share) -> Share {
+        let slot = slot_of(now);
+        self.prune(slot);
+        let (mut hiker, mut snake) = (Stats::default(), Stats::default());
+        for event in &self.encounters {
+            if event.won || event.slot <= slot - 18 {
+                pick(&mut hiker, &mut snake, event.role).attempts += 1.0;
+            }
+        }
+        let mut effort: Vec<(&str, Role, f64)> = Vec::new();
+        let mut slots: Vec<&(i64, Vec<(String, Role)>)> = self.slots.iter().collect();
+        slots.sort_by_key(|(at, _)| *at);
+        for (at, active) in slots {
+            for (wallet, role) in active {
+                pick(&mut hiker, &mut snake, *role).slots += 1.0;
+                match effort.iter_mut().find(|(name, kind, _)| name == wallet && kind == role) {
+                    Some(entry) => entry.2 += 1.0,
+                    None => effort.push((wallet.as_str(), *role, 1.0)),
+                }
+            }
+            for event in self.encounters.iter().filter(|event| event.won && event.slot == *at) {
+                let mine = |entry: &(&str, Role, f64)| entry.0 == event.wallet && entry.1 == event.role;
+                let spent = effort.iter().find(|entry| mine(entry)).map_or(1.0, |entry| entry.2);
+                let stats = pick(&mut hiker, &mut snake, event.role);
+                stats.completed += spent;
+                stats.wins += 1.0;
+                effort.retain(|entry| !mine(entry));
+            }
+        }
+        search_help(hiker, snake, offer)
+    }
+}
+
+fn pick<'a>(hiker: &'a mut Stats, snake: &'a mut Stats, role: Role) -> &'a mut Stats {
+    match role {
+        Role::Hiker => hiker,
+        Role::Snake => snake,
+    }
+}
+
+/// Above zero favors hikers. It waits for evidence on both sides, ignores
+/// small gaps, and moves in small steps.
+fn search_help(h: Stats, s: Stats, offer: Share) -> Share {
+    let mut gap = (offer.hiker - offer.snake) / 10.0;
+    let relative = |a: f64, b: f64| {
+        if (a - b).abs() <= 0.1 * (a + b) { 0.0 } else { (a - b) / (a + b) }
+    };
+    if h.slots.min(s.slots) >= 12.0 && h.wins + s.wins >= 4.0 {
+        gap += 4.0 * relative(s.wins / s.slots, h.wins / h.slots);
+        if h.wins.min(s.wins) >= 2.0 {
+            gap += 2.0 * relative(h.completed / h.wins, s.completed / s.wins);
+        }
+        if h.attempts.min(s.attempts) >= 4.0 {
+            gap += 2.0 * relative(s.wins / s.attempts, h.wins / h.attempts);
+        }
+    }
+    let steps = sign(gap) * round(gap.abs()).min(5.0);
+    Share { hiker: steps.max(0.0), snake: (-steps).max(0.0) }
+}

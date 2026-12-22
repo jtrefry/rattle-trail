@@ -1,0 +1,288 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+//! Where wild snakes wait on the shared trail. There are fewer of them the
+//! more snake players are out.
+
+use std::f64::consts::PI;
+use std::sync::OnceLock;
+
+use super::layout::{blocked, in_water, Role};
+use super::mines::{mine_at, mines, underground, Mine, CELL};
+use super::snake::Stage;
+use super::state::{Cover, Game, Rider, Spot};
+use super::util::{dist, pt, round, Pt, Rng};
+use super::wild::hides;
+
+const TARGET: usize = 12;
+const FLOOR: usize = 4;
+
+/// Every place a wild snake may wait. The first junction of each mine is
+/// beyond its protected landing.
+fn cover() -> &'static Vec<Spot> {
+    static COVER: OnceLock<Vec<Spot>> = OnceLock::new();
+    COVER.get_or_init(|| {
+        let mut spots = Vec::new();
+        for m in mines() {
+            for side in [-1.0, 1.0] {
+                for (at, cover, name) in [
+                    (pt(m.exit.x + side * 1.63, 99.8), Cover::Gallery, "gallery"),
+                    (m.cave_point(m.exit.x + side * 1.58, 56.0), Cover::Cavern, "cavern"),
+                    (pt(m.exit.x + side * 3.0 * CELL, -6.0 * CELL + 1.55), Cover::Ledge, "ledge"),
+                ] {
+                    spots.push(Spot::new(format!("{}{name}{side}", m.name), at, cover, false));
+                }
+            }
+        }
+        spots.extend(hides().iter().cloned());
+        spots.retain(|spot| !blocked(spot.at, Role::Snake));
+        spots
+    })
+}
+
+/// Use each part of the trail once before doubling up.
+fn region(spot: &Spot) -> String {
+    if let Some(mine) = mine_at(spot.at.x) {
+        return mine.name.to_string();
+    }
+    match spot.cover {
+        Cover::River => "river".to_string(),
+        Cover::Pine => "woods".to_string(),
+        _ => {
+            let side = if spot.at.x < 25.0 { "west" } else { "east" };
+            format!("{side}{}", round((spot.at.z - 10.0) / 30.0))
+        }
+    }
+}
+
+/// The three snakes of a mine drill, one at each depth.
+pub fn mine_drill(mine: &'static Mine, rng: &mut Rng) -> Vec<Spot> {
+    let mut sites = Vec::new();
+    for (i, kind) in [Cover::Gallery, Cover::Cavern, Cover::Ledge].into_iter().enumerate() {
+        let picks: Vec<&Spot> = cover()
+            .iter()
+            .filter(|s| s.cover == kind && mine_at(s.at.x).map_or(false, |m| m.name == mine.name))
+            .collect();
+        let count = u32::try_from(picks.len()).unwrap_or(0);
+        let index = usize::try_from(rng.draw(count)).unwrap_or(0);
+        if let Some(spot) = picks.get(index) {
+            let mut spot = Spot::clone(spot);
+            spot.pursues = i != 1;
+            spot.reach = Some(5.0);
+            spot.hidden = true;
+            spot.warning = Some(680.0);
+            sites.push(spot);
+        }
+    }
+    sites
+}
+
+impl Game {
+    fn wild_count(&self) -> usize {
+        let now = self.now;
+        // A new socket or a parked loaner must not clear the route at once.
+        let mut active: Vec<&str> = Vec::new();
+        for p in &self.players {
+            if p.hiker() || p.finished || p.drill || p.snake.as_ref().map_or(true, |s| s.stage == Stage::Newborn) {
+                continue;
+            }
+            let (Some(first), Some(last)) = (p.first_active_at, p.active_at) else { continue };
+            if now - first < 20_000.0 || last - first < 15_000.0 || now - last >= 60_000.0 {
+                continue;
+            }
+            let hiking = self
+                .players
+                .iter()
+                .any(|h| h.hiker() && !h.finished && !h.drill && h.wallet == p.wallet);
+            if !hiking && !active.contains(&p.wallet.as_str()) {
+                active.push(&p.wallet);
+            }
+        }
+        if active.len() >= TARGET { 0 } else { FLOOR.max(TARGET - active.len()) }
+    }
+
+    fn watched(&self, at: Pt) -> bool {
+        self.players.iter().any(|p| !p.finished && !p.drill && dist(p.b.at, at) < 16.0)
+    }
+
+    fn wild_at(&self, spot: &Spot) -> Pt {
+        self.wild
+            .iter()
+            .find(|(id, _)| *id == spot.id)
+            .and_then(|(_, key)| self.actor(*key))
+            .map_or(spot.at, |actor| actor.b.at)
+    }
+
+    /// Put one snake in cover no player can see. False if there is none.
+    fn occupy(&mut self, desired: usize, previous: Option<&str>) -> bool {
+        let choices: Vec<&'static Spot> = cover()
+            .iter()
+            .filter(|s| {
+                !self.watched(s.at)
+                    && previous != Some(s.id.as_str())
+                    && self
+                        .sites
+                        .iter()
+                        .all(|o| dist(s.at, o.at) > 7.0 && dist(s.at, self.wild_at(o)) > 7.0)
+            })
+            .collect();
+        if choices.is_empty() {
+            return false;
+        }
+        let gallery = |s: &Spot| s.cover == Cover::Gallery;
+        let open = |s: &Spot| {
+            !self.sites.iter().any(|o| gallery(o) == gallery(s) && o.region == region(s))
+        };
+        let only = |keep: &dyn Fn(&Spot) -> bool| -> Vec<&'static Spot> {
+            choices.iter().copied().filter(|s| keep(s)).collect()
+        };
+        let galleries = only(&|s| gallery(s) && open(s));
+        let deep = only(&|s| underground(s.at.x) && !gallery(s) && open(s));
+        // Keep surface cover even when snake players reduce the budget.
+        let surface = only(&|s| !underground(s.at.x));
+        let below = self.sites.iter().filter(|s| underground(s.at.x)).count();
+        let candidates = if !galleries.is_empty() {
+            galleries
+        } else if !deep.is_empty() && below < desired / 2 {
+            deep
+        } else if !surface.is_empty() {
+            surface
+        } else {
+            choices
+        };
+        let used = |s: &Spot| {
+            let area = region(s);
+            self.sites.iter().filter(|o| o.region == area).count()
+        };
+        let least = candidates.iter().map(|s| used(s)).min().unwrap_or(0);
+        let pool: Vec<&'static Spot> = candidates.into_iter().filter(|s| used(s) == least).collect();
+        let index = self.rng.draw(u32::try_from(pool.len()).unwrap_or(1));
+        let Some(base) = pool.get(usize::try_from(index).unwrap_or(0)).copied() else { return false };
+        // Shift along open margins and banks, but stay tight to a tree or a
+        // crack, and never move a water ambush ashore.
+        let radius = match base.cover {
+            Cover::River => 1.1,
+            Cover::None => 3.0,
+            _ => 0.4,
+        };
+        let mut at = base.at;
+        for _ in 0..8 {
+            let angle = self.rng.drawf(360) * PI / 180.0;
+            let step = radius * self.rng.drawf(101) / 100.0;
+            let to = pt(base.at.x + step * angle.cos(), base.at.z + step * angle.sin());
+            if blocked(to, Role::Snake)
+                || self.watched(to)
+                || in_water(to) != in_water(base.at)
+                || self.sites.iter().any(|s| dist(s.at, to) < 6.0)
+            {
+                continue;
+            }
+            at = to;
+            break;
+        }
+        let hunters = self.sites.iter().filter(|s| s.pursues).count();
+        let pursues = if hunters * 2 == self.sites.len() {
+            self.rng.draw(2) == 1
+        } else {
+            hunters * 2 < self.sites.len()
+        };
+        let mut spot = Spot::new(self.rng.uuid(), at, base.cover, pursues);
+        spot.source = base.id.clone();
+        spot.region = region(base);
+        spot.hidden = true;
+        let near = if underground(at.x) {
+            4.6
+        } else if base.cover != Cover::None {
+            3.0
+        } else {
+            4.8
+        };
+        spot.reach = Some(near + self.rng.drawf(16) / 10.0);
+        spot.warning = Some(550.0 + self.rng.drawf(351));
+        spot.patience = 4800.0 + self.rng.drawf(3901);
+        spot.windup = 380.0 + self.rng.drawf(241);
+        spot.rotate_at = self.now + 65_000.0 + self.rng.drawf(56_001);
+        self.sites.push(spot);
+        true
+    }
+
+    /// Retire spent and surplus ambushes out of sight, and fill the gaps.
+    pub fn balance_wild(&mut self) {
+        let now = self.now;
+        let desired = self.wild_count();
+        let rank = |s: &Spot| {
+            if s.cover == Cover::Gallery {
+                2
+            } else if underground(s.at.x) {
+                0
+            } else {
+                1
+            }
+        };
+        let mut order: Vec<(i32, String)> = self.sites.iter().map(|s| (rank(s), s.id.clone())).collect();
+        order.sort_by_key(|(rank, _)| *rank);
+        for (rank, id) in order {
+            let wild = self.wild.iter().find(|(other, _)| *other == id).map(|(_, key)| *key);
+            if let Some((key, actor)) = wild.and_then(|key| self.actor(key).map(|actor| (key, actor))) {
+                let riding = actor
+                    .angler
+                    .and_then(|angler| self.line(angler))
+                    .map_or(false, |line| line.rider == Rider::Wild(key));
+                let (jumped, mut rest) = (actor.b.jump_until, actor.rest_until);
+                if actor.b.carried_by.is_some()
+                    || actor.b.latched.is_some()
+                    || riding
+                    || now < actor.b.stun_until
+                    || now < jumped
+                {
+                    continue;
+                }
+                if jumped > 0.0 {
+                    if rest == 0.0 {
+                        rest = jumped + 8500.0 + self.rng.drawf(5001);
+                    }
+                    let Some(actor) = self.actor_mut(key) else { continue };
+                    actor.rest_until = rest;
+                    if now < rest {
+                        continue;
+                    }
+                    // A spectator cannot keep a spent ambush harmless.
+                    actor.b.jump_until = 0.0;
+                    actor.rest_until = 0.0;
+                    actor.target = None;
+                    actor.hiding = true;
+                    actor.b.hidden = true;
+                    actor.aim = None;
+                    actor.b.rattled_at = Some(now);
+                    if let Some(spot) = self.sites.iter_mut().find(|s| s.id == id) {
+                        spot.rotate_at = now;
+                    }
+                }
+            }
+            let Some(spot) = self.sites.iter().find(|s| s.id == id) else { continue };
+            if self.sites.len() <= desired && now < spot.rotate_at {
+                continue;
+            }
+            let below = self.sites.iter().filter(|s| underground(s.at.x)).count();
+            if self.sites.len() > desired && rank == 0 && below <= desired / 2 {
+                continue;
+            }
+            if self.watched(self.wild_at(spot)) || self.watched(spot.at) {
+                continue;
+            }
+            let source = spot.source.clone();
+            self.sites.retain(|s| s.id != id);
+            if let Some(key) = wild {
+                self.remove_actor(key);
+            }
+            for p in self.players.iter_mut() {
+                p.distant_calls.retain(|(spot, _)| *spot != id);
+            }
+            if self.sites.len() < desired {
+                self.occupy(desired, Some(&source));
+            }
+        }
+        // If every free hide is in sight, wait for the next tick.
+        while self.sites.len() < desired && self.occupy(desired, None) {}
+    }
+}

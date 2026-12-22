@@ -1,0 +1,185 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+//! Replays a recorded practice session and prints everything the rules sent,
+//! one JSON line per event. `tests/replay.mjs` records sessions.
+//!
+//! `trail_replay map` instead prints what the map says at a grid of points,
+//! for `tests/map.mjs`.
+
+#![dialect(Rust)]
+
+mod game;
+
+use std::io::{self, Read, Write};
+
+use game::layout::{
+    blocked_with, cabin_zone, log_mouth, near_climb, on_trail, resolve_move, water_mode, Role,
+};
+use game::mines::{entrance_at, mine_at, vein_at};
+use game::out::{array, num_in, str_in, strings, Out};
+use game::state::{Effect, Game, Key};
+use game::store::Store;
+use game::swaps::Request;
+use game::trail::Known;
+use game::util::{pt, Rng};
+use json::Value;
+
+fn main() {
+    let map = std::env::args().nth(1).map_or(false, |arg| arg == "map");
+    let mut text = String::new();
+    if io::stdin().read_to_string(&mut text).is_err() {
+        eprintln!("cannot read the session");
+        std::process::exit(1);
+    }
+    let out = if map { map_text(&text) } else { replay(&text) };
+    let _ = io::stdout().write_all(out.as_bytes());
+}
+
+/// Read lines of `x z dx dz`, and print the map's answers at each.
+fn map_text(points: &str) -> String {
+    let mut out = String::new();
+    for line in points.lines() {
+        let mut parts = line.split(' ').filter_map(|part| part.parse::<f64>().ok());
+        let (Some(x), Some(z)) = (parts.next(), parts.next()) else { continue };
+        let at = pt(x, z);
+        let to = pt(x + parts.next().unwrap_or(1.7), z + parts.next().unwrap_or(0.9));
+        let mut flags = String::new();
+        for role in [Role::Hiker, Role::Snake] {
+            for (jump, climb) in [(false, false), (true, false), (false, true)] {
+                flags.push(if blocked_with(at, role, jump, climb) { '1' } else { '0' });
+            }
+        }
+        for flag in [
+            on_trail(at),
+            near_climb(at),
+            cabin_zone(at).is_some(),
+            log_mouth(at).is_some(),
+            mine_at(x).is_some(),
+            entrance_at(at).is_some(),
+            vein_at(at).is_some(),
+        ] {
+            flags.push(if flag { '1' } else { '0' });
+        }
+        let water = water_mode(at).map_or("-", |water| water.name());
+        let hiker = resolve_move(at, to, Role::Hiker, false, false);
+        let snake = resolve_move(at, to, Role::Snake, false, false);
+        let line = format!("{flags} {water} {} {} {} {}\n", hiker.x, hiker.z, snake.x, snake.z);
+        out.push_str(&line);
+    }
+    out
+}
+
+fn key_of(event: &Value) -> Key {
+    num_in(event, "ws") as Key
+}
+
+fn replay(text: &str) -> String {
+    let Ok(session) = json::from_str(text) else { return "bad session\n".to_string() };
+    let seed = num_in(&session, "seed") as u32;
+    let mut game = Game::new(true, num_in(&session, "start"), Rng::replay(seed), Store::memory());
+    // Wild snakes get keys far above the players'.
+    game.next_key = 1_000_000;
+    let mut out = String::new();
+    let Some(Value::Array(events)) = session.get("events") else { return out };
+    for event in events {
+        game.now = num_in(event, "at");
+        let data = event.get("data").cloned().unwrap_or(Value::Null);
+        let wallet = str_in(event, "wallet");
+        let mut answer = None;
+        match str_in(event, "op") {
+            "join" => game.join(key_of(event), wallet, &data, Known::default()),
+            "message" => game.message(key_of(event), &data),
+            "leave" => {
+                game.leave(key_of(event));
+                for key in game.keys() {
+                    game.send_view(key);
+                }
+            }
+            "tick" => game.tick(),
+            "fast" => {
+                if game.clock {
+                    game.fast_tick();
+                }
+            }
+            "place" => {
+                if let Some(player) = game.player_mut(key_of(event)) {
+                    player.b.at = pt(num_in(event, "x"), num_in(event, "z"));
+                    player.spawn_until = 0.0;
+                    player.stride = None;
+                }
+            }
+            "status" => answer = Some(game.practice_status(wallet, true)),
+            "swap" => {
+                let request = Request {
+                    action: str_in(&data, "action"),
+                    id: str_in(&data, "id"),
+                    code: str_in(&data, "code"),
+                    want: str_in(&data, "want"),
+                };
+                answer = Some(match game.swap(wallet, &request) {
+                    Ok(text) => text,
+                    Err(error) => format!("{{\"error\":{}}}", game::out::quoted(error)),
+                });
+            }
+            "proofs" => answer = Some(game.proofs_json()),
+            other => eprintln!("unknown event {other}"),
+        }
+        let mut viewed: Vec<String> = Vec::new();
+        for effect in &game.outbox {
+            if let Effect::View(key, _) = effect {
+                let key = key.to_string();
+                if !viewed.contains(&key) {
+                    viewed.push(key);
+                }
+            }
+        }
+        viewed.sort();
+        for key in game.keys() {
+            game.send_view(key);
+        }
+        out.push_str(&line_of(&mut game, answer, &viewed));
+        out.push('\n');
+    }
+    out
+}
+
+/// Each player's messages in order, and their last view.
+fn line_of(game: &mut Game, answer: Option<String>, viewed: &[String]) -> String {
+    let mut sent: Vec<(Key, Vec<String>, Option<String>)> = Vec::new();
+    for effect in std::mem::take(&mut game.outbox) {
+        let (key, text, view) = match effect {
+            Effect::Send(key, text) => (key, text, false),
+            Effect::View(key, text) => (key, text, true),
+            Effect::Close(key, code, reason) => (key, format!("[{code},\"{reason}\"]"), false),
+        };
+        if !sent.iter().any(|(other, _, _)| *other == key) {
+            sent.push((key, Vec::new(), None));
+        }
+        if let Some((_, messages, last)) = sent.iter_mut().find(|(other, _, _)| *other == key) {
+            if view {
+                *last = Some(text);
+            } else {
+                messages.push(text);
+            }
+        }
+    }
+    let mut out = Out::new();
+    for (key, messages, view) in sent {
+        let mut one = Out::new();
+        one.raw("messages", &array(&messages));
+        if let Some(view) = view {
+            one.raw("view", &view);
+        }
+        out.raw(&key.to_string(), &one.finish());
+    }
+    if let Some(answer) = answer {
+        out.raw("answer", &answer);
+    }
+    out.raw("viewed", &strings(viewed));
+    if let Rng::Replay { state, .. } = &game.rng {
+        out.num("rng", f64::from(*state));
+    }
+    out.bool("clock", game.clock);
+    out.finish()
+}

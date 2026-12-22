@@ -1,0 +1,635 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+//! Everything on the trail, and how its parts refer to each other.
+//!
+//! The rules never touch the clock, the network, or a socket. A caller sets
+//! [`Game::now`], calls one method, and then sends what is in
+//! [`Game::outbox`]. That is what lets a test replay a session exactly.
+
+use json::{FromJson, ToJson};
+
+use super::activity::Activity;
+use super::balance::{Footing, Stride};
+use super::layout::{sweep_zone, Role, Water};
+use super::look::Look;
+use super::records::{Journal, Life};
+use super::snake::{Newborn, Proof, SnakeInfo, Stage};
+use super::store::Store;
+use super::swaps::Swap;
+use super::util::{pt, Pt, Rng};
+
+/// Names a player or a wild snake for as long as it is on the trail.
+pub type Key = u32;
+
+/// A snake: played, or wild.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SnakeRef {
+    Player(Key),
+    Wild(Key),
+}
+
+/// Whoever holds a fishing line: a hiker, or the training hiker of the snake
+/// player named.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Angler {
+    Player(Key),
+    Trainer(Key),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Stance {
+    Stand,
+    Crouch,
+    Coil,
+    Crawl,
+}
+
+impl Stance {
+    pub fn name(self) -> &'static str {
+        match self {
+            Stance::Stand => "stand",
+            Stance::Crouch => "crouch",
+            Stance::Coil => "coil",
+            Stance::Crawl => "crawl",
+        }
+    }
+}
+
+/// What every body on the trail has, whoever moves it. Times are zero until
+/// first set.
+#[derive(Clone)]
+pub struct Body {
+    pub at: Pt,
+    pub face: Pt,
+    pub stance: Stance,
+    pub hidden: bool,
+    pub water: Option<Water>,
+    pub moved_at: Option<f64>,
+    pub jump_until: f64,
+    pub cooldown_until: f64,
+    pub stun_until: f64,
+    pub rattled_at: Option<f64>,
+    /// The line this snake holds.
+    pub latched: Option<Angler>,
+    /// The hiker holding this snake on a staff.
+    pub carried_by: Option<Key>,
+    pub held_at: f64,
+    pub flash_at: f64,
+    pub attempted: bool,
+    pub last_clear: Pt,
+    pub flung_at: f64,
+    pub fling_from: Pt,
+}
+
+impl Body {
+    pub fn new(at: Pt, stance: Stance) -> Body {
+        Body {
+            at,
+            face: pt(0.0, 1.0),
+            stance,
+            hidden: false,
+            water: None,
+            moved_at: None,
+            jump_until: 0.0,
+            cooldown_until: 0.0,
+            stun_until: 0.0,
+            rattled_at: None,
+            latched: None,
+            carried_by: None,
+            held_at: 0.0,
+            flash_at: 0.0,
+            attempted: false,
+            last_clear: at,
+            flung_at: 0.0,
+            fling_from: at,
+        }
+    }
+}
+
+/// What hides a wild snake.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Cover {
+    None,
+    Rock,
+    River,
+    Pine,
+    Gallery,
+    Cavern,
+    Ledge,
+}
+
+/// A place a wild snake waits.
+#[derive(Clone, Debug)]
+pub struct Spot {
+    pub id: String,
+    pub at: Pt,
+    pub cover: Cover,
+    pub pursues: bool,
+    pub hidden: bool,
+    /// How close a hiker comes before it stirs, if not the default.
+    pub reach: Option<f64>,
+    pub warning: Option<f64>,
+    pub patience: f64,
+    pub windup: f64,
+    /// The cabin a drill snake follows to.
+    pub porch: Option<usize>,
+    pub region: String,
+    pub source: String,
+    pub rotate_at: f64,
+}
+
+impl Spot {
+    pub fn new(id: String, at: Pt, cover: Cover, pursues: bool) -> Spot {
+        Spot {
+            source: id.clone(),
+            id,
+            at,
+            cover,
+            pursues,
+            hidden: false,
+            reach: None,
+            warning: None,
+            patience: 8500.0,
+            windup: 390.0,
+            porch: None,
+            region: String::new(),
+            rotate_at: 0.0,
+        }
+    }
+}
+
+/// A wild snake that has stirred.
+#[derive(Clone)]
+pub struct Actor {
+    pub b: Body,
+    pub spot: Spot,
+    /// When it last moved in a chase.
+    pub stepped_at: f64,
+    /// The hiker it is after.
+    pub target: Option<Key>,
+    pub hiding: bool,
+    pub returning: bool,
+    /// Where it will lunge, and since when.
+    pub aim: Option<(Pt, f64)>,
+    /// The cover it is returning to.
+    pub refuge: Option<(Pt, Cover)>,
+    /// Whose line it is after.
+    pub angler: Option<Angler>,
+    pub rest_until: f64,
+}
+
+/// Wild snakes by the id of their spot, in the order they stirred.
+pub type Encounters = Vec<(String, Key)>;
+
+/// Whether an NPC has looked at a landed line, and which one took it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Rider {
+    Unasked,
+    None,
+    Wild(Key),
+}
+
+pub struct Line {
+    pub at: Pt,
+    pub start: f64,
+    pub landed: bool,
+    /// When a bite on it can no longer be shaken off.
+    pub until: f64,
+    pub reel: f64,
+    pub fish: Option<usize>,
+    pub snake: Option<SnakeRef>,
+    pub rider: Rider,
+}
+
+pub struct Fish {
+    pub at: Pt,
+    pub heading: f64,
+    pub scared: f64,
+    pub flee: f64,
+    pub away: Pt,
+    pub gone: f64,
+    pub owner: Option<Angler>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Species {
+    Trout,
+    Salmon,
+}
+
+/// What a hiker carries.
+pub struct Kit {
+    pub hand: &'static str,
+    pub cuts: u32,
+    pub tools: bool,
+    pub flax: bool,
+    pub twine: bool,
+    pub rod: bool,
+    pub busy: f64,
+    pub fed_until: f64,
+    pub job: Option<&'static str>,
+    pub target: Option<Pt>,
+    pub willow: Option<Pt>,
+    pub flax_at: Option<Pt>,
+    /// A caught fish, and whether it is cooked.
+    pub meal: Option<(Species, bool)>,
+    pub cooking: f64,
+    pub trout_used: bool,
+    pub dose_used: bool,
+    pub dose_ready: bool,
+}
+
+pub struct Cellar {
+    pub home: usize,
+    pub at: Pt,
+}
+
+pub struct Bond {
+    pub id: String,
+    pub ready: f64,
+}
+
+pub struct Passage {
+    pub slit: usize,
+    pub until: f64,
+}
+
+/// A snake gaining on a hiker who is running for shelter.
+pub struct Pursuer {
+    pub id: String,
+    pub at: f64,
+    pub progress: f64,
+}
+
+/// What a hiker knows of the field guide.
+pub struct Guide {
+    pub owned: Vec<String>,
+    pub earned: Vec<String>,
+    pub clues: Vec<String>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Mode {
+    Search,
+    Flee,
+    Patrol,
+    Hold,
+    Fish,
+}
+
+impl Mode {
+    pub fn name(self) -> &'static str {
+        match self {
+            Mode::Search => "search",
+            Mode::Flee => "flee",
+            Mode::Patrol => "patrol",
+            Mode::Hold => "hold",
+            Mode::Fish => "fish",
+        }
+    }
+}
+
+/// The practice hiker a snake player trains against.
+pub struct Trainer {
+    pub at: Pt,
+    pub face: Pt,
+    pub home: Pt,
+    pub mode: Mode,
+    pub pace: f64,
+    pub stepped_at: f64,
+    pub foot: Footing,
+    pub water: Option<Water>,
+    pub look: Look,
+    pub cycle: u32,
+    pub cast_at: f64,
+    pub line: Option<Line>,
+    /// Where it last saw, heard, and tracked the snake, and until when it
+    /// remembers.
+    pub memory: Option<(Pt, f64)>,
+    pub clue: Option<(Pt, f64)>,
+    pub track: Option<(Pt, f64)>,
+    /// The clue it last acted on, by its expiry.
+    pub last_sound: f64,
+    pub flee_until: f64,
+    pub target: Option<Pt>,
+    pub until: f64,
+    pub stride: Option<Stride>,
+}
+
+/// A snake player as they were when they bit. They are paid for a stop even
+/// if they have left the trail since.
+#[derive(Clone)]
+pub struct Biter {
+    pub key: Key,
+    pub wallet: String,
+    pub name: String,
+    pub bonus: f64,
+    pub snake: SnakeInfo,
+}
+
+pub struct Player {
+    pub key: Key,
+    pub id: String,
+    pub name: String,
+    pub role: Role,
+    /// Lowercase.
+    pub wallet: String,
+    pub b: Body,
+    pub foot: Footing,
+    pub snake: Option<SnakeInfo>,
+    pub drill: bool,
+    pub cabin_drill: bool,
+    pub spawn_until: f64,
+    pub safe_until: f64,
+    pub help: f64,
+    pub bonus: f64,
+    pub kit: Kit,
+    pub score: f64,
+    pub total: f64,
+    pub bite_credits: Option<f64>,
+    pub healed: u32,
+    /// Stones collected this run, and hits on each seam.
+    pub collected: Vec<String>,
+    pub strikes: Vec<(String, u32)>,
+    /// Unclaimed snakes this player has seen up close.
+    pub discovered: Vec<String>,
+    /// Finds already scored this run.
+    pub found: Vec<String>,
+    pub guide: Guide,
+    pub torch: bool,
+    pub lit: bool,
+    pub pick: bool,
+    pub stowed: bool,
+    pub climb_until: f64,
+    pub mining_until: f64,
+    pub eaten_at: Option<f64>,
+    pub look: Look,
+    pub next_rattle_at: f64,
+    pub seen_at: f64,
+    pub finished: bool,
+    pub at_finish: bool,
+    pub score_saved: Option<bool>,
+    /// A drill has its own snakes.
+    pub training_sites: Vec<Spot>,
+    pub encounters: Encounters,
+    /// How far each unseen snake's call carries to this hiker. Zero once
+    /// heard.
+    pub distant_calls: Vec<(String, f64)>,
+    pub snake_ms: f64,
+    pub hike_ms: f64,
+    pub last_sample_at: f64,
+    pub trainer: Option<Trainer>,
+    pub life: Option<Life>,
+    pub journal: Option<Journal>,
+    pub line: Option<Line>,
+    pub casts: u32,
+    pub carry: Option<SnakeRef>,
+    pub staff_until: f64,
+    pub sweep_until: f64,
+    /// Snakes that chased this hiker to shelter, and until when a sweep
+    /// reaches them.
+    pub sweep_chase: Option<(Vec<String>, f64)>,
+    pub pursuers: Vec<Pursuer>,
+    pub bond: Option<Bond>,
+    pub passage: Option<Passage>,
+    pub next_passage: f64,
+    /// The log this snake is inside.
+    pub hollow: Option<Pt>,
+    pub uncoil_until: f64,
+    pub boost_until: f64,
+    pub recover_until: f64,
+    pub last_crawl: Option<f64>,
+    pub first_active_at: Option<f64>,
+    pub active_at: Option<f64>,
+    pub active: Option<Pt>,
+    pub stride: Option<Stride>,
+    pub next_splash: f64,
+    pub cellar: Option<Cellar>,
+    pub cellar_at: f64,
+    pub claimed_id: Option<String>,
+    pub claimed_form: Option<String>,
+    pub claim_points: Option<f64>,
+    pub first_form: Option<bool>,
+    /// The snake players who bit this hiker, one per wallet.
+    pub biters: Vec<Biter>,
+    /// Another player acted since this one was last sent a view.
+    pub stale: bool,
+}
+
+impl Player {
+    pub fn stage(&self) -> Stage {
+        self.snake.as_ref().map_or(Stage::Adult, |snake| snake.stage)
+    }
+
+    pub fn newborn(&self) -> bool {
+        self.stage() == Stage::Newborn
+    }
+
+    pub fn hiker(&self) -> bool {
+        self.role == Role::Hiker
+    }
+
+    /// Whether this player's snake is under a hiker's spell of safety.
+    pub fn protected(&self, now: f64) -> bool {
+        sweep_zone(self.b.at) || self.safe_until > now || self.spawn_until > now
+    }
+
+    pub fn collected(&self, id: &str) -> bool {
+        self.collected.iter().any(|item| item == id)
+    }
+
+    pub fn hits(&self, id: &str) -> u32 {
+        self.strikes.iter().find(|(vein, _)| vein == id).map_or(0, |(_, hits)| *hits)
+    }
+
+    /// The hearing perk is useful even once its pattern is found.
+    pub fn needs_stone(&self, id: &str) -> bool {
+        let known = |list: &Vec<String>| list.iter().any(|item| item == id);
+        !known(&self.guide.clues)
+            && (id == super::snake::AMETHYST || (!known(&self.guide.owned) && !known(&self.guide.earned)))
+    }
+
+    pub fn hears_distant(&self) -> bool {
+        let stone = super::snake::AMETHYST;
+        self.hiker()
+            && !self.finished
+            && (self.collected(stone) || self.guide.clues.iter().any(|clue| clue == stone))
+    }
+}
+
+#[derive(Clone)]
+pub struct Food {
+    pub id: String,
+    pub at: Pt,
+    pub kind: &'static str,
+}
+
+/// A find held for one wallet while it pays.
+#[derive(Clone, FromJson, ToJson)]
+pub struct Reservation {
+    pub owner: String,
+    pub kind: String,
+    pub id: String,
+    /// Unix seconds.
+    pub expiry: f64,
+    pub tx: String,
+    pub check_at: f64,
+}
+
+/// Points on their way to the API.
+#[derive(Clone, FromJson, ToJson)]
+pub struct Score {
+    pub id: String,
+    pub role: String,
+    pub wallet: String,
+    pub points: f64,
+}
+
+/// What a caller must do after a rule has run.
+#[derive(Debug)]
+pub enum Effect {
+    Send(Key, String),
+    /// The newest view for a player. It replaces an unsent one.
+    View(Key, String),
+    Close(Key, u16, &'static str),
+}
+
+pub struct Game {
+    /// Local practice: free snakes and stones, saved here and not in the API.
+    pub practice: bool,
+    /// The time this call happens at, in Unix milliseconds.
+    pub now: f64,
+    pub rng: Rng,
+    pub store: Store,
+    pub outbox: Vec<Effect>,
+    /// Send views to others on the next flush, not after every message.
+    pub coalesce: bool,
+    pub players: Vec<Player>,
+    pub next_key: Key,
+    pub actors: Vec<(Key, Actor)>,
+    pub sites: Vec<Spot>,
+    pub wild: Encounters,
+    pub fish: Vec<Fish>,
+    pub lines: Vec<Angler>,
+    pub fished_at: Option<f64>,
+    pub activity: Activity,
+    pub swaps: Vec<Swap>,
+    /// Bonus and help quoted to a wallet on the role screen.
+    pub offers: Vec<Offer>,
+    pub newborns: Vec<Newborn>,
+    pub pending: Vec<Newborn>,
+    pub gems: Vec<String>,
+    pub claimed_gems: Vec<String>,
+    pub food: Vec<Food>,
+    pub food_gone_at: f64,
+    pub next_spawn_at: f64,
+    pub claimed: f64,
+    pub reveals: Vec<Proof>,
+    pub reservations: Vec<Reservation>,
+    /// Finds whose mint is being checked now.
+    pub settling: Vec<String>,
+    pub unsent_scores: Vec<Score>,
+    /// Scores to send at once, with the player waiting to hear.
+    pub new_scores: Vec<(Score, Key)>,
+    pub seeded: bool,
+    pub recent_starts: Vec<Vec<usize>>,
+    /// Some chase or training session needs the fast clock.
+    pub clock: bool,
+}
+
+pub struct Offer {
+    pub wallet: String,
+    pub bonus: super::activity::Share,
+    pub help: super::activity::Share,
+    pub until: f64,
+}
+
+impl Game {
+    pub fn player(&self, key: Key) -> Option<&Player> {
+        self.players.iter().find(|player| player.key == key)
+    }
+
+    pub fn player_mut(&mut self, key: Key) -> Option<&mut Player> {
+        self.players.iter_mut().find(|player| player.key == key)
+    }
+
+    pub fn keys(&self) -> Vec<Key> {
+        self.players.iter().map(|player| player.key).collect()
+    }
+
+    pub fn actor(&self, key: Key) -> Option<&Actor> {
+        self.actors.iter().find(|(other, _)| *other == key).map(|(_, actor)| actor)
+    }
+
+    pub fn actor_mut(&mut self, key: Key) -> Option<&mut Actor> {
+        self.actors.iter_mut().find(|(other, _)| *other == key).map(|(_, actor)| actor)
+    }
+
+    pub fn new_key(&mut self) -> Key {
+        self.next_key = self.next_key.wrapping_add(1);
+        self.next_key
+    }
+
+    pub fn body(&self, snake: SnakeRef) -> Option<&Body> {
+        match snake {
+            SnakeRef::Player(key) => self.player(key).map(|player| &player.b),
+            SnakeRef::Wild(key) => self.actor(key).map(|actor| &actor.b),
+        }
+    }
+
+    pub fn body_mut(&mut self, snake: SnakeRef) -> Option<&mut Body> {
+        match snake {
+            SnakeRef::Player(key) => self.player_mut(key).map(|player| &mut player.b),
+            SnakeRef::Wild(key) => self.actor_mut(key).map(|actor| &mut actor.b),
+        }
+    }
+
+    pub fn stage_of(&self, snake: SnakeRef) -> Stage {
+        match snake {
+            SnakeRef::Player(key) => self.player(key).map_or(Stage::Adult, Player::stage),
+            SnakeRef::Wild(_) => Stage::Adult,
+        }
+    }
+
+    /// The wild snakes this player can meet: a drill's own, or the trail's.
+    pub fn encounters(&self, player: &Player) -> Encounters {
+        if player.drill { player.encounters.clone() } else { self.wild.clone() }
+    }
+
+    pub fn actor_at(&self, player: &Player, spot: &str) -> Option<Key> {
+        let met = if player.drill { &player.encounters } else { &self.wild };
+        met.iter().find(|(id, _)| id == spot).map(|(_, key)| *key)
+    }
+
+    pub fn add_actor(&mut self, player: Key, actor: Actor) -> Key {
+        let key = self.new_key();
+        let id = actor.spot.id.clone();
+        self.actors.push((key, actor));
+        match self.player_mut(player) {
+            Some(player) if player.drill => player.encounters.push((id, key)),
+            _ => self.wild.push((id, key)),
+        }
+        key
+    }
+
+    /// Forget a wild snake, and let go of anything that names it.
+    pub fn remove_actor(&mut self, key: Key) {
+        self.actors.retain(|(other, _)| *other != key);
+        self.wild.retain(|(_, other)| *other != key);
+        for player in self.players.iter_mut() {
+            player.encounters.retain(|(_, other)| *other != key);
+        }
+    }
+
+    pub fn send(&mut self, to: Key, message: String) {
+        self.outbox.push(Effect::Send(to, message));
+    }
+
+    pub fn notice(&mut self, to: Key, message: &str) {
+        let mut out = super::out::Out::new();
+        out.str("type", "notice");
+        out.str("message", message);
+        self.send(to, out.finish());
+    }
+}

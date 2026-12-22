@@ -1,0 +1,142 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+//! Small shared pieces: points, JavaScript's number rules, and randomness.
+
+use std::fs::File;
+use std::io::Read;
+
+/// A spot on the trail, in meters.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Pt {
+    pub x: f64,
+    pub z: f64,
+}
+
+pub fn pt(x: f64, z: f64) -> Pt {
+    Pt { x, z }
+}
+
+pub fn dist(a: Pt, b: Pt) -> f64 {
+    (a.x - b.x).hypot(a.z - b.z)
+}
+
+/// Round halves up, as `Math.round` does.
+pub fn round(value: f64) -> f64 {
+    (value + 0.5).floor()
+}
+
+/// -1, 0, or 1. `f64::signum` has no zero.
+pub fn sign(value: f64) -> f64 {
+    if value > 0.0 {
+        1.0
+    } else if value < 0.0 {
+        -1.0
+    } else {
+        0.0
+    }
+}
+
+pub fn clamp(value: f64, low: f64, high: f64) -> f64 {
+    if !value.is_finite() {
+        return low;
+    }
+    value.max(low).min(high)
+}
+
+/// The trail's only source of chance, so a replay can repeat a session.
+pub enum Rng {
+    /// The system's random source, read a block at a time.
+    System { buffer: Vec<u8>, at: usize },
+    /// A fixed sequence, for tests.
+    Replay { state: u32, ids: u32 },
+}
+
+impl Rng {
+    pub fn system() -> Rng {
+        Rng::System { buffer: Vec::new(), at: 0 }
+    }
+
+    pub fn replay(seed: u32) -> Rng {
+        Rng::Replay { state: seed, ids: 0 }
+    }
+
+    pub fn next_u32(&mut self) -> u32 {
+        match self {
+            Rng::Replay { state, .. } => {
+                *state = state.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+                // The high half is the better half of this generator.
+                (*state >> 16) ^ (*state << 16)
+            }
+            Rng::System { buffer, at } => {
+                if *at + 4 > buffer.len() {
+                    buffer.clear();
+                    buffer.resize(4096, 0);
+                    let filled = File::open("/dev/urandom")
+                        .and_then(|mut source| source.read_exact(buffer.as_mut_slice()));
+                    // Fair play and proofs depend on this. Never carry on
+                    // with predictable numbers.
+                    if filled.is_err() {
+                        eprintln!("cannot read /dev/urandom");
+                        std::process::exit(1);
+                    }
+                    *at = 0;
+                }
+                let mut word = [0u8; 4];
+                for (slot, byte) in word.iter_mut().zip(buffer.iter().skip(*at)) {
+                    *slot = *byte;
+                }
+                *at += 4;
+                u32::from_le_bytes(word)
+            }
+        }
+    }
+
+    /// A fair number below `limit`.
+    pub fn draw(&mut self, limit: u32) -> u32 {
+        let limit = limit.max(1);
+        let excess = (u32::MAX % limit + 1) % limit;
+        loop {
+            let value = self.next_u32();
+            if value <= u32::MAX - excess {
+                return value % limit;
+            }
+        }
+    }
+
+    /// `draw` as a float.
+    pub fn drawf(&mut self, limit: u32) -> f64 {
+        f64::from(self.draw(limit))
+    }
+
+    /// Thirty-two random bytes.
+    pub fn seed(&mut self) -> [u8; 32] {
+        let mut out = [0u8; 32];
+        for slot in out.iter_mut() {
+            *slot = (self.next_u32() & 0xff) as u8;
+        }
+        out
+    }
+
+    /// A random version 4 UUID, or a counter in a replay.
+    pub fn uuid(&mut self) -> String {
+        if let Rng::Replay { ids, .. } = self {
+            *ids += 1;
+            return format!("id-{ids}");
+        }
+        let mut bytes = [0u8; 16];
+        for slot in bytes.iter_mut() {
+            *slot = (self.next_u32() & 0xff) as u8;
+        }
+        bytes[6] = (bytes[6] & 0x0f) | 0x40;
+        bytes[8] = (bytes[8] & 0x3f) | 0x80;
+        let mut out = String::with_capacity(36);
+        for (index, byte) in bytes.iter().enumerate() {
+            if [4, 6, 8, 10].contains(&index) {
+                out.push('-');
+            }
+            out.push_str(&format!("{byte:02x}"));
+        }
+        out
+    }
+}

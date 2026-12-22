@@ -1,0 +1,340 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+//! What the browser may ask for.
+
+use std::sync::Arc;
+
+use axum::http::{HeaderMap, Method, Response, StatusCode};
+use axum::ws::WebSocketUpgrade;
+use axum::{Cookies, Json, Path, Router, State};
+use json::Value;
+
+use crate::chain::{sign_claim, signer_of, wallet};
+use crate::game::look::Look;
+use crate::game::out::{as_num, quoted, str_in, Out};
+use crate::game::swaps::Request;
+use crate::pages::Pages;
+use crate::world::{now_ms, World};
+
+/// Game messages are short. A longer one is not from the game.
+const MAX_MESSAGE: usize = 4096;
+/// A signed sign-in message is good for five minutes either way.
+const SIGN_IN_MS: f64 = 300_000.0;
+
+#[derive(Clone)]
+pub struct App {
+    pub world: Arc<World>,
+    pub pages: Arc<Pages>,
+}
+
+pub fn router(app: App) -> Router<App> {
+    web::router(app)
+        .get("/health", health)
+        .get("/config", config)
+        .get("/session", session)
+        .post("/session", sign_in)
+        .get("/look", look)
+        .put("/look", save_look)
+        .get("/wallet-status", wallet_status)
+        .post("/practice-swap", practice_swap)
+        .get("/spawn-proofs", spawn_proofs)
+        .post("/claim-pass", claim_pass)
+        .get("/ws", live)
+        .get("/api/season", api_season)
+        .get("/api/totals", api_totals)
+        .get("/api/health", api_health)
+        .get("/api/snakes/{id}", api_snake)
+        .get("/", index)
+        .get("/index.html", index)
+        .get("/assets/{file}", hashed)
+        .get("/avatars/{file}", avatar)
+        .get("/animations/{file}", animation)
+        .get("/{file}", file)
+}
+
+impl App {
+    fn reply(&self, status: StatusCode, body: String) -> Response {
+        let mut response = Response::new(status, body.into_bytes());
+        response.set_header("Content-Type", "application/json");
+        response.set_header("Cache-Control", "no-store");
+        self.pages.secure(&mut response);
+        response
+    }
+
+    fn refuse(&self, status: StatusCode, message: &str) -> Response {
+        self.reply(status, format!("{{\"error\":{}}}", quoted(message)))
+    }
+
+    /// The signed-in wallet, or the answer for somebody who is not.
+    fn wallet(&self, cookies: &Cookies) -> Result<String, Response> {
+        self.world
+            .sessions
+            .read(cookies)
+            .and_then(|value| wallet(&value))
+            .ok_or_else(|| self.refuse(StatusCode::UNAUTHORIZED, "Sign in first."))
+    }
+
+    fn practice(&self) -> bool {
+        self.world.config.practice
+    }
+
+    /// Pass an answer from the API on to the browser.
+    fn relay(&self, answer: Option<(u16, Vec<u8>)>) -> Response {
+        let offline = || self.refuse(StatusCode::SERVICE_UNAVAILABLE, "api offline");
+        let Some((status, body)) = answer else { return offline() };
+        match (StatusCode::from_u16(status), String::from_utf8(body)) {
+            // A refused key is this server's fault, not the player's.
+            (Ok(status), Ok(body)) if status != StatusCode::UNAUTHORIZED => self.reply(status, body),
+            _ => offline(),
+        }
+    }
+}
+
+/// Healthy means the trail itself answers, not only this thread.
+fn health(State(app): State<App>) -> &'static str {
+    app.world.with(|_| ());
+    "ok"
+}
+
+fn config(State(app): State<App>) -> Response {
+    let config = &app.world.config;
+    let mut out = Out::new();
+    out.str("env", config.profile.name);
+    out.bool("practice", config.practice);
+    out.str("chainId", &config.profile.chain_id.to_string());
+    out.str("snake", &config.snake);
+    out.str("gem", &config.gem);
+    out.str("play", &config.play);
+    out.str("usdc", config.profile.usdc);
+    out.str("ethUsdFeed", config.profile.eth_usd_feed);
+    out.num("gemFeeUsdCents", f64::from(config.gem_fee_cents));
+    app.reply(StatusCode::OK, out.finish())
+}
+
+// ---- Signing in ----
+
+fn session(State(app): State<App>, cookies: Cookies) -> Response {
+    let mut out = Out::new();
+    match app.wallet(&cookies) {
+        Ok(wallet) => out.str("wallet", &wallet),
+        Err(_) => out.raw("wallet", "null"),
+    }
+    app.reply(StatusCode::OK, out.finish())
+}
+
+fn sign_in(State(app): State<App>, Json(body): Json<Value>) -> Response {
+    let Some(claimed) = wallet(str_in(&body, "wallet")) else {
+        return app.refuse(StatusCode::BAD_REQUEST, "wallet required");
+    };
+    let signature = str_in(&body, "signature");
+    if !signature.is_empty() {
+        let issued = as_num(body.get("issuedAt")).unwrap_or(0.0);
+        if issued.fract() != 0.0 || (now_ms() - issued).abs() > SIGN_IN_MS {
+            return app.refuse(StatusCode::UNAUTHORIZED, "sign-in expired");
+        }
+        let message = format!("Rattle Trail sign-in {claimed} {issued}");
+        if signer_of(&message, signature).as_deref() != Some(claimed.as_str()) {
+            return app.refuse(StatusCode::UNAUTHORIZED, "signature mismatch");
+        }
+    } else if !app.practice() {
+        return app.refuse(StatusCode::UNAUTHORIZED, "signature required");
+    }
+    let mut out = Out::new();
+    out.str("wallet", &claimed);
+    let mut response = app.reply(StatusCode::OK, out.finish());
+    app.world.sessions.start(&mut response, &claimed);
+    response
+}
+
+// ---- Looks and the role screen ----
+
+fn look(State(app): State<App>, cookies: Cookies) -> Response {
+    let wallet = match app.wallet(&cookies) {
+        Ok(wallet) => wallet,
+        Err(refused) => return refused,
+    };
+    if app.practice() {
+        let look = app.world.with(|game| game.saved_look(&wallet));
+        return app.reply(StatusCode::OK, look.to_json());
+    }
+    app.relay(app.world.api.send(Method::Get, &format!("/hikers/{wallet}"), ""))
+}
+
+fn save_look(State(app): State<App>, cookies: Cookies, Json(body): Json<Value>) -> Response {
+    let wallet = match app.wallet(&cookies) {
+        Ok(wallet) => wallet,
+        Err(refused) => return refused,
+    };
+    let Some(look) = Look::from_value(&body) else {
+        return app.refuse(StatusCode::BAD_REQUEST, "bad look");
+    };
+    if app.practice() {
+        app.world.with(|game| game.save_look(&wallet, &look));
+        return app.reply(StatusCode::OK, look.to_json());
+    }
+    let answer = app.world.api.send(Method::Put, &format!("/hikers/{wallet}"), &look.to_json());
+    if matches!(&answer, Some((200, _))) {
+        app.world.with(|game| game.wear(&wallet, &look));
+    }
+    app.relay(answer)
+}
+
+fn wallet_status(State(app): State<App>, cookies: Cookies, headers: HeaderMap) -> Response {
+    let wallet = match app.wallet(&cookies) {
+        Ok(wallet) => wallet,
+        Err(refused) => return refused,
+    };
+    if app.practice() {
+        let quote = headers.get("x-role-offer") == Some("yes");
+        let status = app.world.with(|game| game.practice_status(&wallet, quote));
+        return app.reply(StatusCode::OK, status);
+    }
+    let Some(snakes) = app.world.chain.snakes(&wallet) else {
+        return app.refuse(StatusCode::SERVICE_UNAVAILABLE, "The chain did not answer. Try again.");
+    };
+    let mut out = Out::new();
+    out.str("wallet", &wallet);
+    out.num("snakes", snakes as f64);
+    out.bool("local", false);
+    app.reply(StatusCode::OK, out.finish())
+}
+
+fn practice_swap(State(app): State<App>, cookies: Cookies, Json(body): Json<Value>) -> Response {
+    if !app.practice() {
+        return app.refuse(StatusCode::NOT_FOUND, "not found");
+    }
+    let wallet = match app.wallet(&cookies) {
+        Ok(wallet) => wallet,
+        Err(refused) => return refused,
+    };
+    let request = Request {
+        action: str_in(&body, "action"),
+        id: str_in(&body, "id"),
+        code: str_in(&body, "code"),
+        want: str_in(&body, "want"),
+    };
+    if request.action.is_empty() {
+        return app.refuse(StatusCode::BAD_REQUEST, "action required");
+    }
+    match app.world.with(|game| game.swap(&wallet, &request)) {
+        Ok(answer) => app.reply(StatusCode::OK, answer),
+        Err(message) => app.refuse(StatusCode::CONFLICT, message),
+    }
+}
+
+fn spawn_proofs(State(app): State<App>) -> Response {
+    let proofs = app.world.with(|game| game.proofs_json());
+    app.reply(StatusCode::OK, proofs)
+}
+
+// ---- Minting ----
+
+/// Hold a find for the signed-in wallet, and sign a pass to mint it.
+fn claim_pass(State(app): State<App>, cookies: Cookies, Json(body): Json<Value>) -> Response {
+    let wallet = match app.wallet(&cookies) {
+        Ok(wallet) => wallet,
+        Err(refused) => return refused,
+    };
+    let (kind, id) = (str_in(&body, "kind"), str_in(&body, "id"));
+    if !["gem", "snake"].contains(&kind) || id.is_empty() {
+        return app.refuse(StatusCode::BAD_REQUEST, "Invalid find.");
+    }
+    let config = &app.world.config;
+    let Some((signer, contract)) = config.minting(kind) else {
+        return app.refuse(StatusCode::SERVICE_UNAVAILABLE, "Minting is unavailable.");
+    };
+    let held = app.world.reserve(&wallet, kind, id).and_then(|expiry| u64::try_from(expiry).ok());
+    let Some(expiry) = held else {
+        return app.refuse(
+            StatusCode::FORBIDDEN,
+            "Find unavailable. Get closer or check your mining progress.",
+        );
+    };
+    let chain = config.profile.chain_id;
+    let Some(signature) = sign_claim(signer, chain, contract, id, &wallet, expiry) else {
+        return app.refuse(StatusCode::SERVICE_UNAVAILABLE, "Minting is unavailable.");
+    };
+    let mut out = Out::new();
+    out.str("kind", kind);
+    out.str("id", id);
+    out.str("wallet", &wallet);
+    out.num("expiry", expiry as f64);
+    out.str("signature", &signature);
+    out.bool("local", false);
+    out.str("contract", contract);
+    out.str("chainId", &chain.to_string());
+    out.str("usdc", config.profile.usdc);
+    out.num("feeUsdCents", if kind == "gem" { f64::from(config.gem_fee_cents) } else { 100.0 });
+    app.reply(StatusCode::OK, out.finish())
+}
+
+// ---- The live trail ----
+
+fn live(State(app): State<App>, cookies: Cookies, socket: WebSocketUpgrade) -> Response {
+    let wallet = match app.wallet(&cookies) {
+        Ok(wallet) => wallet,
+        Err(refused) => return refused,
+    };
+    if !app.world.has_room(&wallet) {
+        let status = StatusCode::from_u16(429).unwrap_or(StatusCode::FORBIDDEN);
+        return app.refuse(status, "Too many open tabs for this wallet.");
+    }
+    let world = app.world.clone();
+    socket.max_message_size(MAX_MESSAGE).on_upgrade(move |socket| world.play(socket, &wallet))
+}
+
+// ---- Public reads of the API ----
+
+fn read(app: &App, path: &str) -> Response {
+    let started = std::time::Instant::now();
+    let answer = app.world.api.send(Method::Get, path, "");
+    let online = answer.is_some();
+    let mut response = app.relay(answer);
+    if online {
+        response.set_header("X-Api-Ms", &started.elapsed().as_millis().to_string());
+    }
+    response
+}
+
+fn api_season(State(app): State<App>) -> Response {
+    read(&app, "/season")
+}
+
+fn api_totals(State(app): State<App>) -> Response {
+    read(&app, "/totals")
+}
+
+fn api_health(State(app): State<App>) -> Response {
+    read(&app, "/health")
+}
+
+fn api_snake(State(app): State<App>, Path(id): Path<String>) -> Response {
+    let plain = |c: char| c.is_ascii_alphanumeric() || c == '-' || c == '_';
+    if id.is_empty() || id.len() > 80 || !id.chars().all(plain) {
+        return app.refuse(StatusCode::NOT_FOUND, "not found");
+    }
+    read(&app, &format!("/snakes/{id}"))
+}
+
+// ---- Files ----
+
+fn index(State(app): State<App>) -> Response {
+    app.pages.index()
+}
+
+fn hashed(State(app): State<App>, Path(file): Path<String>, headers: HeaderMap) -> Response {
+    app.pages.hashed(&file, &headers)
+}
+
+fn avatar(State(app): State<App>, Path(file): Path<String>, headers: HeaderMap) -> Response {
+    app.pages.plain("avatars", &file, &headers)
+}
+
+fn animation(State(app): State<App>, Path(file): Path<String>, headers: HeaderMap) -> Response {
+    app.pages.plain("animations", &file, &headers)
+}
+
+fn file(State(app): State<App>, Path(file): Path<String>, headers: HeaderMap) -> Response {
+    app.pages.plain("", &file, &headers)
+}

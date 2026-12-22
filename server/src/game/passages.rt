@@ -1,0 +1,56 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+//! Natural cover a snake can slip into: rock fissures and hollow logs.
+
+use std::sync::OnceLock;
+
+use super::mines::{mines, CELL};
+use super::util::{pt, sign, Pt};
+
+/// One face of a crack between two mine passages.
+#[derive(Clone)]
+pub struct Fissure {
+    /// Stable id, such as `0-1-0`.
+    pub id: String,
+    pub at: Pt,
+    /// Unit direction into the rock.
+    pub into: Pt,
+    /// Index of the face on the other side.
+    pub to: usize,
+}
+
+/// Cells on each side of a crack, for each mine.
+const ROUTES: [[(i32, i32, i32, i32); 3]; 2] = [
+    [(9, 14, 9, 11), (15, 10, 15, 8), (11, 4, 15, 4)],
+    [(10, 14, 13, 14), (12, 10, 12, 8), (12, 4, 15, 4)],
+];
+pub const TRANSIT_MS: f64 = 1800.0;
+
+pub fn fissures() -> &'static Vec<Fissure> {
+    static FISSURES: OnceLock<Vec<Fissure>> = OnceLock::new();
+    FISSURES.get_or_init(|| {
+        let mut out: Vec<Fissure> = Vec::new();
+        for (index, (mine, routes)) in mines().iter().zip(ROUTES.iter()).enumerate() {
+            for (n, (i, j, k, l)) in routes.iter().enumerate() {
+                let first = out.len();
+                for (end, (i, j, k, l)) in [(*i, *j, *k, *l), (*k, *l, *i, *j)].into_iter().enumerate() {
+                    let into = pt(sign(f64::from(k - i)), sign(f64::from(l - j)));
+                    let (x, z) = (mine.origin + f64::from(i) * CELL, f64::from(j) * CELL);
+                    out.push(Fissure {
+                        id: format!("{index}-{n}-{end}"),
+                        at: mine.cave_point(x + into.x * 2.35, z + into.z * 2.35),
+                        into,
+                        to: first + 1 - end,
+                    });
+                }
+            }
+        }
+        out
+    })
+}
+
+/// The crack within reach of `at`.
+pub fn fissure_at(at: Pt) -> Option<usize> {
+    fissures().iter().position(|f| (f.at.x - at.x).hypot(f.at.z - at.z) < 1.65)
+}

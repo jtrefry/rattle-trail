@@ -1,0 +1,54 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+//! The Rattle Trail game server: the page, sign-in, and the live trail.
+
+#![dialect(Rust)]
+
+mod api;
+mod arweave;
+mod chain;
+mod config;
+mod game;
+mod pages;
+mod routes;
+mod world;
+
+use std::net::TcpListener;
+use std::process::ExitCode;
+use std::sync::Arc;
+
+use axum::{serve_with, ServeConfig};
+
+use config::Config;
+use pages::Pages;
+use routes::{router, App};
+use world::World;
+
+/// Each player holds one connection and two threads.
+const MAX_CONNECTIONS: usize = 1500;
+
+fn main() -> ExitCode {
+    match run() {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(error) => {
+            eprintln!("rattle-trail: {error}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+fn run() -> Result<(), String> {
+    let config = Config::from_env()?;
+    let address = format!("{}:{}", config.bind, config.port);
+    let pages = Pages::load(&config).map_err(|error| format!("PUBLIC_DIR: {error}"))?;
+    let listener = TcpListener::bind(&address).map_err(|error| format!("{address}: {error}"))?;
+    let name = config.profile.name;
+    let play = if config.practice { "practice" } else { "live" };
+    let world = World::open(config)?;
+    println!("rattle-trail: {name} trail, {play}, on http://{address}");
+    let mut serve = ServeConfig::new();
+    serve.max_connections = MAX_CONNECTIONS;
+    serve_with(listener, router(App { world, pages: Arc::new(pages) }), serve)
+        .map_err(|error| error.to_string())
+}
