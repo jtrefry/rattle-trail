@@ -6,6 +6,14 @@
 # mode Full (strict). The Linode firewall lets only Cloudflare reach 443.
 
 (trail) {
+	# No page file takes a query. A made-up one, such as /game.js?x=1, would
+	# skip Cloudflare's cache and make this server send the whole file.
+	@uncached {
+		path_regexp \.\w+$
+		expression {query} != ""
+	}
+	respond @uncached 400
+
 	encode gzip
 	reverse_proxy 127.0.0.1:8080 {
 		# Close idle upstream connections before the Rattle server's 30 s

@@ -1,0 +1,9 @@
+# Copyright 2026 James Trefry
+# SPDX-License-Identifier: MIT
+
+[Unit]
+Description=Stop the site before it passes the monthly traffic allowance
+
+[Service]
+Type=oneshot
+ExecStart=/opt/rattle/traffic-guard.sh

@@ -1,0 +1,13 @@
+# Copyright 2026 James Trefry
+# SPDX-License-Identifier: MIT
+
+[Unit]
+Description=Check outgoing traffic every minute
+
+[Timer]
+OnBootSec=20
+OnCalendar=*-*-* *:*:00 UTC
+AccuracySec=1
+
+[Install]
+WantedBy=timers.target
