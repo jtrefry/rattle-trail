@@ -11,6 +11,7 @@
 
 import * as THREE from "three";
 import { setScales } from "../snake-model/scales.js";
+import { APART, LEAN, ringCount, ringsOf } from "../snake-model/rattle.js";
 
 // Body, markings, and the thin edge around each marking.
 const PALETTES = {
@@ -50,7 +51,7 @@ function colorsOf(look) {
   if (look.rare === "melanistic") belly = linear(0x2a2a32);
   if (look.rare === "albino" || look.rare === "ivoryGhost") belly = mix(belly, linear(0xffffff), .7);
   return { body, mark, edge, belly, flank: mix(body, edge, .22), heart: mix(mark, body, .4),
-    rattle: linear(look.rare === "goldenRattle" ? 0xb86400 : 0x7d6748) };
+    rattle: linear({ goldenRattle: 0xf0980c, albino: 0xe8c898, ivoryGhost: 0xe6d2a8, melanistic: 0x4a3a2c }[look.rare] || 0xa98a5e) };
 }
 
 /** The same number between 0 and 1 every time for a snake, place and use. */
@@ -199,12 +200,12 @@ export function paintSnakeSkin(animal, look) {
     const nrm = geometry.getAttribute("iNrm") || geometry.getAttribute("normal");
     paintPart({ tint, pat, coat, surf, pos, nrm, bone: geometry.getAttribute("skinIndex") || geometry.getAttribute("iSkinIndex") }, look, rig, animal.render.skeleton.bones.indexOf(rig.bJaw));
   }
-  setRows(animal);
+  setRows(animal, look);
   paintEyes(animal, look);
 }
 
 /** Lays the rows of scales along this snake's own width. */
-function setRows(animal) {
+function setRows(animal, look) {
   let skin;
   animal.object.traverse(child => { if (child.isMesh && child.name === "base") skin = child; });
   const pos = skin.geometry.getAttribute("position"), tint = skin.geometry.getAttribute("aTint"), rig = animal.motion;
@@ -216,7 +217,14 @@ function setRows(animal) {
   // Even out the steps, so the rows run smoothly.
   for (let i = 1; i < 321; i++) if (!half[i]) half[i] = half[i - 1];
   for (let turn = 0; turn < 4; turn++) for (let i = 1; i < 320; i++) half[i] = (half[i - 1] + 2 * half[i] + half[i + 1]) / 4;
-  setScales(skin.material, { neck, long, half, first, last });
+  // The rattle is the horn behind the body. The fangs are horn too.
+  let near = -Infinity, far = Infinity, low = Infinity, high = -Infinity;
+  for (let i = 0; i < pos.count; i++) if (Math.round(tint.getW(i)) === 5 && neck - pos.getZ(i) > last / 2) {
+    near = Math.max(near, pos.getZ(i)); far = Math.min(far, pos.getZ(i)); low = Math.min(low, pos.getY(i)); high = Math.max(high, pos.getY(i));
+  }
+  const { sizes, starts } = ringsOf(ringCount(look)), unit = (near - far) / starts.at(-1);
+  setScales(skin.material, { neck, long, half, first, last, rattle: { sizes, starts, near, unit, middle: (low + high) / 2,
+    apart: look.rare === "splitRattle" ? [APART, LEAN] : [0, 0], gold: look.rare === "goldenRattle" } });
 }
 
 const RINGS = 400;
@@ -244,9 +252,7 @@ function paintPart({ tint, pat, coat, surf, pos, nrm, bone }, look, rig, jawBone
   for (let i = 0; i < tint.count; i++) {
     const material = Math.round(tint.getW(i)), x = pos.getX(i) * grow, y = pos.getY(i) * grow, s = (neck - pos.getZ(i)) * grow;
     if (material === 5 && s > body * .5) {
-      // A split rattle is dark down one side.
-      const shade = look.rare === "splitRattle" && x > 0 ? .1 : 1;
-      tint.setXYZ(i, colors.rattle.r * shade, colors.rattle.g * shade, colors.rattle.b * shade);
+      tint.setXYZ(i, colors.rattle.r, colors.rattle.g, colors.rattle.b);
     }
     if (material === 4) {
       // The tongue: dark red in the mouth, black at the tips.

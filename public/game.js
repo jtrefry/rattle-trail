@@ -72276,6 +72276,70 @@ void main() {
     }
   });
 
+  // src/snake-model/rattle.js
+  function ringsOf(count) {
+    const sizes = [], starts = [0];
+    for (let i = 0; i < count; i++) {
+      const left = count === 1 ? 0 : 1 - i / (count - 1), size = 0.58 + 0.42 * (1 - (1 - left) ** 2.5);
+      sizes.push(count === 1 ? 0.74 : size);
+      starts.push(starts[i] + sizes[i] * (i === count - 1 ? 1.25 : 0.74));
+    }
+    return { sizes, starts };
+  }
+  function swell(t, button) {
+    if (button && t > 0.36) return Math.sqrt(Math.max(4e-4, 1 - ((t - 0.36) / 0.64) ** 2.3));
+    const x = t < 0.36 ? (0.36 - t) / 0.36 : (t - 0.36) / 0.64;
+    return 1 - 0.25 * x ** (t < 0.36 ? 5 : 2.5) - 0.022 * Math.exp(-(((t - 0.74) / 0.06) ** 2));
+  }
+  function rattleBox(end, tail, count, split2) {
+    const { high, y0, z0, long } = sizeOf(end, tail, count, split2), wide = high * 0.8 + (split2 ? high * APART + LEAN * long : 0);
+    return { bmin: [-wide, y0 - high * 1.15, z0 - long - high * 0.2], bmax: [wide, y0 + high * 1.15, z0 + high * 0.2] };
+  }
+  function sculptRattle(model3, bone, end, tail, count, split2) {
+    const { sizes, starts } = ringsOf(count), { high, y0, z0, long } = sizeOf(end, tail, count, split2);
+    const rattle2 = (side) => {
+      const shape = model3.ell({ bone, part: "rattle", group: "rattle", tag: "rattle", c: [0, y0, z0 - long / 2], r: [long, long, long], k: 0 });
+      const ring = (i, x, y, s) => {
+        const from = starts[i], size = sizes[i], len2 = starts[i + 1] - from, button = i === count - 1;
+        const a = Math.sin(i * 12.9 + 1.7 + side), b = Math.sin(i * 7.3 + 0.6 + side), mid2 = s - from - len2 / 2;
+        const px2 = x - 0.035 * a * size - 0.05 * b * mid2, py2 = y - 0.03 * b * size - 0.055 * a * mid2;
+        const t = (s - from) / len2, wide = size * swell(clamp5(t, 0, 1), button);
+        const lobe = (up3) => {
+          const qx = px2 / (0.64 * wide), qy = (py2 - up3 * 0.37 * wide) / (0.63 * wide), k0 = Math.hypot(qx, qy);
+          return k0 * (k0 - 1) / Math.max(1e-6, Math.hypot(qx / (0.64 * wide), qy / (0.63 * wide)));
+        };
+        const p = lobe(1), q = lobe(-1), k = 0.1 * size, h = Math.max(k - Math.abs(p - q), 0) / k;
+        return Math.max(Math.min(p, q) - h * h * k * 0.25, Math.max(from - s, s - starts[i + 1]));
+      };
+      shape.measure = (px2, py2, pz2) => {
+        const s = (z0 - pz2) / high, y = (py2 - y0) / high, x = px2 / high - side * (APART + LEAN * Math.max(0, s));
+        let d = 1e9;
+        for (let i = 0; i < count; i++) if (s > starts[i] - 0.8 && s < starts[i + 1] + 0.8) d = Math.min(d, ring(i, x, y, s));
+        if (d === 1e9) d = Math.max(-s, s - starts[count], Math.hypot(x, y) - 1);
+        if (count > 1) d = Math.min(d, Math.max(Math.hypot(x / 0.4, y / 0.62) - sizes[count - 1], -s, s - starts[count - 1] - 0.2) * 0.4);
+        return d * high * 0.72;
+      };
+    };
+    if (split2) {
+      rattle2(1);
+      rattle2(-1);
+    } else rattle2(0);
+    model3.ell({ bone, tag: "tailtip", c: [0, y0 * 0.95, end[2] + tail * 1.2], r: [tail * (split2 ? 1.32 : 1.14), high * 0.94, tail * 2.2], k: tail * 0.6 });
+  }
+  var clamp5, ringCount, LEAN, APART, sizeOf;
+  var init_rattle = __esm({
+    "src/snake-model/rattle.js"() {
+      clamp5 = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
+      ringCount = (look) => look.stage === "newborn" ? 1 : clamp5(Number(look.rattleCount) || 5, 3, 8);
+      LEAN = 0.15;
+      APART = 0.4;
+      sizeOf = (end, tail, count, split2) => {
+        const high = tail * (split2 ? 1.12 : 1.42);
+        return { high, y0: Math.max(end[1], high + 3e-4), z0: end[2] - tail * 0.52, long: ringsOf(count).starts[count] * high };
+      };
+    }
+  });
+
   // src/snake-model/sculpt.js
   function eyeSpec(params) {
     const B15 = bodyPlan(params);
@@ -72358,20 +72422,7 @@ void main() {
     }
     if (P.rattle) {
       const last = "spine" + (SPINE - 1);
-      const a = J8["v" + (SPINE - 1)], b = J8["v" + SPINE];
-      const d = norm(sub(b, a));
-      const nSeg = params.rattleSegs ?? P.rattle.segs;
-      const tip = hwAt[SPINE];
-      const segL = P.rattle.len / P.rattle.segs * (params.shape?.girth ?? 1);
-      for (let k = 0; k < nSeg; k++) {
-        const t = k / Math.max(1, P.rattle.segs - 1);
-        const w = tip * (1.35 - 0.3 * t);
-        const c0 = add(b, mul(d, segL * (k + 0.55)));
-        const c = [c0[0], Math.max(c0[1], w * 0.78 + 3e-4), c0[2]];
-        m.ell({ bone: last, part: "rattle", group: "rattle", tag: "rattle", c, axis: d, r: [w, w * 0.78, segL * 0.62], k: segL * 0.25 });
-        m.ell({ bone: last, part: "rattle", group: "rattle", tag: "rattle", c: add(c, mul(d, segL * 0.35)), axis: d, r: [w * 0.82, w * 0.62, segL * 0.38], k: segL * 0.2 });
-      }
-      m.ell({ bone: last, part: "rattle", group: "rattle", tag: "button", c: ((q) => [q[0], Math.max(q[1], tip * 0.9 + 3e-4), q[2]])(add(b, mul(d, -segL * 0.2))), axis: d, r: [tip * 1.05, tip * 0.9, segL * 0.7], k: 0 });
+      sculptRattle(m, last, J8["v" + SPINE], hwAt[SPINE], params.rattleSegs ?? P.rattle.segs, params.rattleSplit);
     }
     return m;
   }
@@ -72379,6 +72430,7 @@ void main() {
     "src/snake-model/sculpt.js"() {
       init_rig23();
       init_head();
+      init_rattle();
       init_vec();
       init_eyeSocket();
       PROFILES.rattlesnake.eye = EYE16;
@@ -72392,7 +72444,7 @@ void main() {
     }
   });
 
-  // node_modules/procedural-animals/src/species/snake/regions.js
+  // node_modules/procedural-animals/src/species/snake/regions.js?own
   function snakeRegions(rig, params, Q2) {
     const J8 = rig.J, B15 = rig.plan, P = B15.P, r = Q2.res;
     let hwMax = 0;
@@ -72439,9 +72491,31 @@ void main() {
     };
   }
   var init_regions22 = __esm({
-    "node_modules/procedural-animals/src/species/snake/regions.js"() {
+    "node_modules/procedural-animals/src/species/snake/regions.js?own"() {
       init_rig23();
       init_vec();
+    }
+  });
+
+  // src/snake-model/regions.js
+  function snakeRegions2(rig, params, quality) {
+    const parts = snakeRegions(rig, params, quality);
+    const job = parts.jobs.flat().find((part) => part.name === "rattle");
+    if (job) Object.assign(job, rattleBox(rig.J["v" + SPINE], rig.plan.hw(1), params.rattleSegs, params.rattleSplit));
+    return parts;
+  }
+  var init_regions23 = __esm({
+    "src/snake-model/regions.js"() {
+      init_regions22();
+      init_rig23();
+      init_rattle();
+    }
+  });
+
+  // node_modules/procedural-animals/src/species/snake/regions.js
+  var init_regions24 = __esm({
+    "node_modules/procedural-animals/src/species/snake/regions.js"() {
+      init_regions23();
     }
   });
 
@@ -72860,7 +72934,7 @@ void main() {
     "node_modules/procedural-animals/src/species/snake/index.js"() {
       init_rig23();
       init_sculpt23();
-      init_regions22();
+      init_regions24();
       init_coat22();
       init_motion22();
       VARIANTS8 = { corn: "corn", cornsnake: "corn", rattlesnake: "rattlesnake", rattler: "rattlesnake", diamondback: "rattlesnake", viper: "rattlesnake" };
@@ -72908,7 +72982,7 @@ void main() {
         },
         rig: (params) => snakeRig(params),
         sculpt: (m, rig, params) => sculptSnake(m, rig, params),
-        regions: snakeRegions,
+        regions: snakeRegions2,
         coat: snakeCoat,
         eyeSpecs: (params, rig) => [1, -1].map((side) => ({ side, spec: eyeSpec(params), headOrigin: rig.J.v0, bone: "head", look: lookOf(params) })),
         motion: motion22,
@@ -73256,7 +73330,7 @@ void main() {
       }
     };
   }
-  var init_regions23 = __esm({
+  var init_regions25 = __esm({
     "node_modules/procedural-animals/src/species/spider/regions.js"() {
       init_rig24();
       init_spider();
@@ -73659,7 +73733,7 @@ void main() {
     "node_modules/procedural-animals/src/species/spider/index.js"() {
       init_rig24();
       init_sculpt24();
-      init_regions23();
+      init_regions25();
       init_coat23();
       init_motion23();
       EYE_LOOK12 = {
@@ -74071,7 +74145,7 @@ void main() {
     };
   }
   var J09, NECK_CUT18, neckS18, eyeCentres5, PATCH6, eyePatchOf;
-  var init_regions24 = __esm({
+  var init_regions26 = __esm({
     "node_modules/procedural-animals/src/species/wolf/regions.js"() {
       init_rig25();
       init_sculpt25();
@@ -74723,7 +74797,7 @@ void main() {
   var init_coat24 = __esm({
     "node_modules/procedural-animals/src/species/wolf/coat.js"() {
       init_rig25();
-      init_regions24();
+      init_regions26();
       init_sculpt25();
       init_sdf();
       init_vec();
@@ -75102,7 +75176,7 @@ void main() {
     "node_modules/procedural-animals/src/species/wolf/index.js"() {
       init_rig25();
       init_sculpt25();
-      init_regions24();
+      init_regions26();
       init_coat24();
       init_motion24();
       VARIANTS10 = [["grey", 0.6], ["black", 0.2], ["pale", 0.15], ["tawny", 0.05]];
@@ -81091,12 +81165,12 @@ void main() {
     const size = high ? 5.2 : 3.45;
     const distance2 = size / Math.min(1.18, Math.max(0.9, zoom));
     const radius = Math.min(high ? 1.1 : 1.7, distance2 * 0.55);
-    const clamp6 = (n, max) => Math.min(max, Math.max(-max, n));
-    focus.x = home.x + clamp6((focus.x - home.x) * weight, 0.76);
-    focus.z = home.z + clamp6((focus.z - home.z) * weight, 0.84);
+    const clamp7 = (n, max) => Math.min(max, Math.max(-max, n));
+    focus.x = home.x + clamp7((focus.x - home.x) * weight, 0.76);
+    focus.z = home.z + clamp7((focus.z - home.z) * weight, 0.84);
     focus.y = home.y + 0.85;
-    eye.x = home.x + clamp6(focus.x - home.x + Math.sin(yaw) * radius, 1.81);
-    eye.z = home.z + clamp6(focus.z - home.z + Math.cos(yaw) * radius, 1.42);
+    eye.x = home.x + clamp7(focus.x - home.x + Math.sin(yaw) * radius, 1.81);
+    eye.z = home.z + clamp7(focus.z - home.z + Math.cos(yaw) * radius, 1.42);
     eye.y = focus.y + distance2;
   }
 
@@ -97016,9 +97090,9 @@ void RE_Direct_Eye(const in IncidentLight directLight, const in vec3 geometryPos
       const brightness = 0.64 + rand() * 0.43;
       color(geometry, rand() < 0.35 ? 16048586 : 15921648, (i) => {
         const t = uv.getY(i), angle = uv.getX(i) * 2 * Math.PI;
-        const swell = 1 + 0.025 * Math.sin(phase + angle * 3 + t * 6) + 0.011 * Math.sin(11 * angle + 17 * t);
-        const dx = position.getX(i) * swell + bend * Math.sin(t * Math.PI);
-        const dz = position.getZ(i) * swell;
+        const swell2 = 1 + 0.025 * Math.sin(phase + angle * 3 + t * 6) + 0.011 * Math.sin(11 * angle + 17 * t);
+        const dx = position.getX(i) * swell2 + bend * Math.sin(t * Math.PI);
+        const dz = position.getZ(i) * swell2;
         position.setX(i, dx);
         position.setZ(i, dz);
         uv.setXY(i, u0 + span * (reverse ? 1 - t : t), v0 + 0.29 * uv.getX(i));
@@ -98702,6 +98776,9 @@ ${shader.vertexShader}`.replace(
   var ROWS = 96;
   var TURN = 0.174;
   var NAMES = `
+uniform vec2 uRings[9]; // where each ring of the rattle starts, and its size
+uniform vec4 uRattle; // its front, its middle height, its half height, how many rings
+uniform vec3 uRattleLook; // two rattles: how far apart, and how they lean; gold
 uniform vec2 uRows[${ROWS + 1}];
 uniform vec4 uRowsAt; // where the neck is, where the rows start, one step, the head's length
 // The nearest of a set of uneven cells: how deep inside it, its number, and the way from its middle.
@@ -98759,11 +98836,11 @@ float plates(vec3 p, out float id, out vec3 from) {
         }
         float ridge = smoothstep(0.17, 0.0, abs(at.x)) * smoothstep(0.05, 0.3, at.y) * smoothstep(2.0, 1.4, abs(ang)), grain = streak(vRest, Tr, 9.0 / wide, 7.0);
         alb *= mix(1.0, (0.8 + 0.34 * id) * (1.0 - 0.72 * shade) * (0.8 + 0.3 * smoothstep(0.1, 0.8, at.y)) * (0.9 + 0.2 * grain) * (1.0 + 0.22 * ridge), fd);
-        alb = mix(alb, alb * 1.3 + 0.045, rim * 0.75 * fd);
+        alb = mix(alb, alb * 1.35 + 0.045 * smoothstep(0.02, 0.25, lum(alb)), rim * 0.75 * fd);
         // Rises to its tip, rounded across, with the ridge on top.
         float side = -at.x, slope = smoothstep(0.0, 0.05, abs(at.x)) * smoothstep(0.2, 0.08, abs(at.x));
-        pert = vec3(-0.34 + 0.5 * smoothstep(0.82, 1.0, at.y), side * 1.0 + sign(side) * slope * 0.55 * ridge + (grain - 0.5) * 0.12, 0.0) * fd;
-        gRough = mix(0.66, 0.3, gl) + 0.12 * (grain - 0.5); gCoat = 0.18 * gl; gWrap = 0.1; aoAmb = 1.0 - 0.6 * shade * fd;
+        pert = vec3(-0.34 + 0.5 * smoothstep(0.82, 1.0, at.y), (side * 1.0 + sign(side) * slope * 0.55 * ridge) * (1.0 - 0.75 * smoothstep(0.86, 0.94, q / float(${ROWS}))) + (grain - 0.5) * 0.12, 0.0) * fd;
+        gRough = mix(0.66, 0.3, gl) + 0.12 * (grain - 0.5) + 0.30 * ridge; gCoat = 0.18 * gl * (1.0 - 0.9 * ridge); gWrap = 0.1; aoAmb = 1.0 - 0.6 * shade * fd;
       } else {
         // The lips.
         float band = chin ? h - 0.072 : h - 0.108, tall = chin ? 0.05 : 0.052;
@@ -98783,7 +98860,39 @@ float plates(vec3 p, out float id, out vec3 from) {
       }
     } else {
 `;
-  function setScales(material, { neck, long, half, first: first2, last }) {
+  var HORN = `
+    if (uRattle.w > 0.0 && vRest.z < uRattle.x + uRattle.z) {
+      float s = max(0.0, (uRattle.x - vRest.z) / uRattle.z); int k = 0;
+      for (int i = 1; i < 8; i++) if (float(i) < uRattle.w && s >= uRings[i].x) k = i;
+      float n = float(k), size = uRings[k].y, t = clamp((s - uRings[k].x) / (uRings[k + 1].x - uRings[k].x), 0.0, 1.0);
+      float side = vRest.x < 0.0 ? -1.0 : 1.0, x = vRest.x / uRattle.z - (uRattleLook.x > 0.0 ? side * (uRattleLook.x + uRattleLook.y * s) : 0.0), y = (vRest.y - uRattle.y) / uRattle.z / size;
+      bool button = n > uRattle.w - 1.5; float gold = uRattleLook.z, id = hash12(vec2(n * 3.7 + 2.0, side * uRattleLook.x + 9.0));
+      vec3 p = vec3(x / size, y, s); float fd2 = detailFade(30.0 / uRattle.z);
+      float round_ = atan(y, abs(p.x) + 0.05), stain = vnoise(vec3(p.xy * 2.6 + n * 9.0, t * 1.6)), cloud = vnoise(p * 3.1 + n * 5.0);
+      float fine = 0.7 * vnoise(vec3(p.xy * 17.0 + n * 3.0, s * 23.0)) + 0.3 * vnoise(vec3(round_ * 30.0, t * 2.6 + n * 11.0, side * 3.0)), lines = 0.5 + 0.5 * sin((t + 0.035 * cloud + 0.02 * stain) * 58.0);
+      fd = detailFade(12.0 / uRattle.z);
+      // The two rings by the tail are still dark.
+      float fresh = uRattle.w < 2.5 ? 0.25 : max(0.0, 1.0 - n / 2.2);
+      vec3 horn = alb * (0.80 + 0.34 * id) * mix(vec3(1.0), vec3(0.10, 0.075, 0.07), fresh * (1.0 - 0.8 * gold));
+      horn *= mix(vec3(1.0), vec3(0.50, 0.40, 0.33), smoothstep(0.36, 0.72, stain * 0.6 + cloud * 0.4) * (1.0 - 0.8 * gold));
+      horn *= (0.72 + 0.56 * mix(0.5, fine, fd2)) * (0.90 + 0.20 * mix(0.5, lines, fd2));
+      float crest = smoothstep(0.24, 0.0, abs(t - 0.36));
+      horn = mix(horn, horn * 1.32 + vec3(0.030, 0.024, 0.014), crest * (0.45 + 0.4 * cloud));
+      float gap = max(n > 0.5 || uRattle.w < 1.5 ? smoothstep(0.17, 0.02, t) : 0.0, button ? 0.0 : smoothstep(0.70, 0.96, t)), groove = smoothstep(0.20, 0.02, abs(y)) * smoothstep(0.25, 0.42, abs(p.x));
+      alb = horn * (1.0 - 0.90 * gap) * (1.0 - 0.50 * groove);
+      vec3 out_ = vec3(0.0, 0.0, cos((t + 0.035 * cloud) * 58.0) * 0.09 * fd2) + vec3(0.0, fine - 0.5, fine - 0.5) * 0.34 * fd2;
+      pert = vec3(dot(out_, Tr), dot(out_, Br), 0.0);
+      gRough = mix(0.44 + 0.20 * cloud, 0.24 + 0.12 * cloud, gold) + 0.2 * gap; gCoat = mix(0.07, 0.3, gold) * (1.0 - gap); gWrap = 0.18;
+      gSSS = alb * vec3(1.0, 0.72, 0.42); gTrans = 0.45 * (1.0 - fresh) * (1.0 - gold); aoAmb = (1.0 - 0.80 * gap) * (1.0 - 0.40 * groove);
+      if (gold > 0.5) {
+        // Polished metal shows its surroundings: bright sky, a dark horizon, warm ground.
+        vec3 to = reflect(-V, Nw); float sky = smoothstep(0.05, 0.95, to.y + 0.10 * (cloud - 0.5)), low = smoothstep(-0.05, -0.8, to.y), glint = smoothstep(0.90, 1.0, to.y);
+        alb = (vec3(0.09, 0.024, 0.0) + vec3(0.62, 0.235, 0.0) * sky + vec3(0.34, 0.10, 0.0) * low + vec3(0.55, 0.36, 0.05) * glint) * (1.0 - 0.92 * gap) * (1.0 - 0.45 * groove) * (0.9 + 0.2 * fine);
+        gF0 = vec3(1.0, 0.58, 0.10) * (1.0 - 0.9 * gap); gRough = 0.20 + 0.12 * cloud; gCoat = 0.3; gSSS = vec3(0.0);
+      }
+    } else {
+`;
+  function setScales(material, { neck, long, half, first: first2, last, rattle: rattle2 }) {
     const step = (last - first2) / ROWS, rows = new Float32Array((ROWS + 1) * 2);
     const widthAt = (s) => half[Math.min(half.length - 1, Math.max(0, Math.round((s - first2) / (last - first2) * (half.length - 1))))];
     for (let i = 0, along = 0; i <= ROWS; i++) {
@@ -98796,6 +98905,10 @@ float plates(vec3 p, out float id, out vec3 from) {
     }
     material.uniforms.uRows = { value: rows };
     material.uniforms.uRowsAt = { value: [neck, first2, step, long] };
+    const { sizes, starts, near, unit, middle, apart, gold } = rattle2;
+    material.uniforms.uRings = { value: Float32Array.from({ length: 18 }, (_, i) => (i % 2 ? sizes : starts)[Math.min(i >> 1, sizes.length - i % 2)]) };
+    material.uniforms.uRattle = { value: [near, middle, unit, sizes.length] };
+    material.uniforms.uRattleLook = { value: [...apart, gold ? 1 : 0] };
     if (material.fragmentShader.includes("uRowsAt")) return;
     const put = (at, text) => {
       if (material.fragmentShader.split(at).length !== 2) throw new Error("the skin shader has changed: " + at);
@@ -98803,11 +98916,14 @@ float plates(vec3 p, out float id, out vec3 from) {
     };
     put("    // surf.w < 0: lower relief", SCALES + "    // surf.w < 0: lower relief");
     put("  } else if (mat < 7.5) {", "    }\n  } else if (mat < 7.5) {");
+    put("    // keratin (hoof, horn, beak, claw)", HORN + "    // keratin (hoof, horn, beak, claw)");
+    put("  } else if (mat < 6.5) {", "    }\n  } else if (mat < 6.5) {");
     put("void main() {", NAMES + "void main() {");
     material.needsUpdate = true;
   }
 
   // src/client/snake-skin.js
+  init_rattle();
   var PALETTES4 = {
     sand: [14265186, 8011034, 16773320],
     rust: [13125658, 3477514, 16761466],
@@ -98839,9 +98955,9 @@ float plates(vec3 p, out float id, out vec3 from) {
   var GOLD = 15774760;
   var linear = (hex) => new Color(hex);
   var mix2 = (a, b, k) => a.clone().lerp(b, k);
-  var clamp5 = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
+  var clamp6 = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
   var smooth5 = (a, b, x) => {
-    const t = clamp5((x - a) / (b - a), 0, 1);
+    const t = clamp6((x - a) / (b - a), 0, 1);
     return t * t * (3 - 2 * t);
   };
   function colorsOf(look) {
@@ -98875,7 +98991,7 @@ float plates(vec3 p, out float id, out vec3 from) {
       belly,
       flank: mix2(body, edge, 0.22),
       heart: mix2(mark, body, 0.4),
-      rattle: linear(look.rare === "goldenRattle" ? 12084224 : 8218440)
+      rattle: linear({ goldenRattle: 15767564, albino: 15255704, ivoryGhost: 15127208, melanistic: 4864556 }[look.rare] || 11111006)
     };
   }
   function dice(seed) {
@@ -99022,10 +99138,10 @@ float plates(vec3 p, out float id, out vec3 from) {
       const nrm3 = geometry.getAttribute("iNrm") || geometry.getAttribute("normal");
       paintPart({ tint, pat, coat, surf, pos, nrm: nrm3, bone: geometry.getAttribute("skinIndex") || geometry.getAttribute("iSkinIndex") }, look, rig, animal.render.skeleton.bones.indexOf(rig.bJaw));
     }
-    setRows(animal);
+    setRows(animal, look);
     paintEyes(animal, look);
   }
-  function setRows(animal) {
+  function setRows(animal, look) {
     let skin;
     animal.object.traverse((child) => {
       if (child.isMesh && child.name === "base") skin = child;
@@ -99041,7 +99157,23 @@ float plates(vec3 p, out float id, out vec3 from) {
     }
     for (let i = 1; i < 321; i++) if (!half[i]) half[i] = half[i - 1];
     for (let turn2 = 0; turn2 < 4; turn2++) for (let i = 1; i < 320; i++) half[i] = (half[i - 1] + 2 * half[i] + half[i + 1]) / 4;
-    setScales(skin.material, { neck, long, half, first: first2, last });
+    let near = -Infinity, far = Infinity, low = Infinity, high = -Infinity;
+    for (let i = 0; i < pos.count; i++) if (Math.round(tint.getW(i)) === 5 && neck - pos.getZ(i) > last / 2) {
+      near = Math.max(near, pos.getZ(i));
+      far = Math.min(far, pos.getZ(i));
+      low = Math.min(low, pos.getY(i));
+      high = Math.max(high, pos.getY(i));
+    }
+    const { sizes, starts } = ringsOf(ringCount(look)), unit = (near - far) / starts.at(-1);
+    setScales(skin.material, { neck, long, half, first: first2, last, rattle: {
+      sizes,
+      starts,
+      near,
+      unit,
+      middle: (low + high) / 2,
+      apart: look.rare === "splitRattle" ? [APART, LEAN] : [0, 0],
+      gold: look.rare === "goldenRattle"
+    } });
   }
   var RINGS = 400;
   function paintPart({ tint, pat, coat, surf, pos, nrm: nrm3, bone }, look, rig, jawBone) {
@@ -99071,8 +99203,7 @@ float plates(vec3 p, out float id, out vec3 from) {
     for (let i = 0; i < tint.count; i++) {
       const material = Math.round(tint.getW(i)), x = pos.getX(i) * grow, y = pos.getY(i) * grow, s = (neck - pos.getZ(i)) * grow;
       if (material === 5 && s > body * 0.5) {
-        const shade = look.rare === "splitRattle" && x > 0 ? 0.1 : 1;
-        tint.setXYZ(i, colors2.rattle.r * shade, colors2.rattle.g * shade, colors2.rattle.b * shade);
+        tint.setXYZ(i, colors2.rattle.r, colors2.rattle.g, colors2.rattle.b);
       }
       if (material === 4) {
         const c = mix2(linear(5902864), linear(853769), smooth5(0.3, 0.66, -s / long));
@@ -99083,7 +99214,7 @@ float plates(vec3 p, out float id, out vec3 from) {
         tint.setW(i, 6);
         surf.setXYZW(i, 0.3, 16e-4, 0, -0.5);
       } else if (material !== 6) continue;
-      const hw = Math.max(1e-3, half[clamp5(Math.round(s / body * RINGS), 0, RINGS)]);
+      const hw = Math.max(1e-3, half[clamp6(Math.round(s / body * RINGS), 0, RINGS)]);
       const u2 = Math.atan2(x, y - 0.64 * hw), jaw = bone.getX(i) === jawBone;
       const onHead = s < 0 || jaw, under = nrm3.getY(i) < -0.75 && y < 0.12 * hw;
       distance2 = 1;
@@ -99163,6 +99294,7 @@ float plates(vec3 p, out float id, out vec3 from) {
   }
 
   // src/client/snake.js
+  init_rattle();
   var animalWorkerPolicy = window.trustedTypes && window.trustedTypes.createPolicy ? window.trustedTypes.createPolicy("rattle-animal", {
     createScriptURL(url) {
       if (url === "/animal-worker.js") return url;
@@ -99216,7 +99348,8 @@ float plates(vec3 p, out float id, out vec3 from) {
         // Both young ages use the juvenile rig. Match the game's growth stages
         // and keep the original seeded size variation on the adult diamondback.
         ...stage === "adult" ? {} : { size: stage === "newborn" ? 0.45 : 0.7 },
-        rattleSegs: stage === "newborn" ? 1 : Math.max(3, Math.min(8, Number(traits.rattleCount) || 5)),
+        rattleSegs: ringCount({ ...traits, stage }),
+        rattleSplit: traits.rare === "splitRattle",
         shape: { girth: GIRTH[traits.build] || 1 },
         coat: {
           seed

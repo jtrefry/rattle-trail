@@ -12,6 +12,9 @@
 const ROWS = 96, TURN = .174;
 
 const NAMES = `
+uniform vec2 uRings[9]; // where each ring of the rattle starts, and its size
+uniform vec4 uRattle; // its front, its middle height, its half height, how many rings
+uniform vec3 uRattleLook; // two rattles: how far apart, and how they lean; gold
 uniform vec2 uRows[${ROWS + 1}];
 uniform vec4 uRowsAt; // where the neck is, where the rows start, one step, the head's length
 // The nearest of a set of uneven cells: how deep inside it, its number, and the way from its middle.
@@ -70,11 +73,11 @@ const SCALES = `
         }
         float ridge = smoothstep(0.17, 0.0, abs(at.x)) * smoothstep(0.05, 0.3, at.y) * smoothstep(2.0, 1.4, abs(ang)), grain = streak(vRest, Tr, 9.0 / wide, 7.0);
         alb *= mix(1.0, (0.8 + 0.34 * id) * (1.0 - 0.72 * shade) * (0.8 + 0.3 * smoothstep(0.1, 0.8, at.y)) * (0.9 + 0.2 * grain) * (1.0 + 0.22 * ridge), fd);
-        alb = mix(alb, alb * 1.3 + 0.045, rim * 0.75 * fd);
+        alb = mix(alb, alb * 1.35 + 0.045 * smoothstep(0.02, 0.25, lum(alb)), rim * 0.75 * fd);
         // Rises to its tip, rounded across, with the ridge on top.
         float side = -at.x, slope = smoothstep(0.0, 0.05, abs(at.x)) * smoothstep(0.2, 0.08, abs(at.x));
-        pert = vec3(-0.34 + 0.5 * smoothstep(0.82, 1.0, at.y), side * 1.0 + sign(side) * slope * 0.55 * ridge + (grain - 0.5) * 0.12, 0.0) * fd;
-        gRough = mix(0.66, 0.3, gl) + 0.12 * (grain - 0.5); gCoat = 0.18 * gl; gWrap = 0.1; aoAmb = 1.0 - 0.6 * shade * fd;
+        pert = vec3(-0.34 + 0.5 * smoothstep(0.82, 1.0, at.y), (side * 1.0 + sign(side) * slope * 0.55 * ridge) * (1.0 - 0.75 * smoothstep(0.86, 0.94, q / float(${ROWS}))) + (grain - 0.5) * 0.12, 0.0) * fd;
+        gRough = mix(0.66, 0.3, gl) + 0.12 * (grain - 0.5) + 0.30 * ridge; gCoat = 0.18 * gl * (1.0 - 0.9 * ridge); gWrap = 0.1; aoAmb = 1.0 - 0.6 * shade * fd;
       } else {
         // The lips.
         float band = chin ? h - 0.072 : h - 0.108, tall = chin ? 0.05 : 0.052;
@@ -95,9 +98,44 @@ const SCALES = `
     } else {
 `;
 
+// Horn: dark and new next to the tail, then tan, worn pale at the crest of each
+// ring, stained in the groove and black in the gaps.
+const HORN = `
+    if (uRattle.w > 0.0 && vRest.z < uRattle.x + uRattle.z) {
+      float s = max(0.0, (uRattle.x - vRest.z) / uRattle.z); int k = 0;
+      for (int i = 1; i < 8; i++) if (float(i) < uRattle.w && s >= uRings[i].x) k = i;
+      float n = float(k), size = uRings[k].y, t = clamp((s - uRings[k].x) / (uRings[k + 1].x - uRings[k].x), 0.0, 1.0);
+      float side = vRest.x < 0.0 ? -1.0 : 1.0, x = vRest.x / uRattle.z - (uRattleLook.x > 0.0 ? side * (uRattleLook.x + uRattleLook.y * s) : 0.0), y = (vRest.y - uRattle.y) / uRattle.z / size;
+      bool button = n > uRattle.w - 1.5; float gold = uRattleLook.z, id = hash12(vec2(n * 3.7 + 2.0, side * uRattleLook.x + 9.0));
+      vec3 p = vec3(x / size, y, s); float fd2 = detailFade(30.0 / uRattle.z);
+      float round_ = atan(y, abs(p.x) + 0.05), stain = vnoise(vec3(p.xy * 2.6 + n * 9.0, t * 1.6)), cloud = vnoise(p * 3.1 + n * 5.0);
+      float fine = 0.7 * vnoise(vec3(p.xy * 17.0 + n * 3.0, s * 23.0)) + 0.3 * vnoise(vec3(round_ * 30.0, t * 2.6 + n * 11.0, side * 3.0)), lines = 0.5 + 0.5 * sin((t + 0.035 * cloud + 0.02 * stain) * 58.0);
+      fd = detailFade(12.0 / uRattle.z);
+      // The two rings by the tail are still dark.
+      float fresh = uRattle.w < 2.5 ? 0.25 : max(0.0, 1.0 - n / 2.2);
+      vec3 horn = alb * (0.80 + 0.34 * id) * mix(vec3(1.0), vec3(0.10, 0.075, 0.07), fresh * (1.0 - 0.8 * gold));
+      horn *= mix(vec3(1.0), vec3(0.50, 0.40, 0.33), smoothstep(0.36, 0.72, stain * 0.6 + cloud * 0.4) * (1.0 - 0.8 * gold));
+      horn *= (0.72 + 0.56 * mix(0.5, fine, fd2)) * (0.90 + 0.20 * mix(0.5, lines, fd2));
+      float crest = smoothstep(0.24, 0.0, abs(t - 0.36));
+      horn = mix(horn, horn * 1.32 + vec3(0.030, 0.024, 0.014), crest * (0.45 + 0.4 * cloud));
+      float gap = max(n > 0.5 || uRattle.w < 1.5 ? smoothstep(0.17, 0.02, t) : 0.0, button ? 0.0 : smoothstep(0.70, 0.96, t)), groove = smoothstep(0.20, 0.02, abs(y)) * smoothstep(0.25, 0.42, abs(p.x));
+      alb = horn * (1.0 - 0.90 * gap) * (1.0 - 0.50 * groove);
+      vec3 out_ = vec3(0.0, 0.0, cos((t + 0.035 * cloud) * 58.0) * 0.09 * fd2) + vec3(0.0, fine - 0.5, fine - 0.5) * 0.34 * fd2;
+      pert = vec3(dot(out_, Tr), dot(out_, Br), 0.0);
+      gRough = mix(0.44 + 0.20 * cloud, 0.24 + 0.12 * cloud, gold) + 0.2 * gap; gCoat = mix(0.07, 0.3, gold) * (1.0 - gap); gWrap = 0.18;
+      gSSS = alb * vec3(1.0, 0.72, 0.42); gTrans = 0.45 * (1.0 - fresh) * (1.0 - gold); aoAmb = (1.0 - 0.80 * gap) * (1.0 - 0.40 * groove);
+      if (gold > 0.5) {
+        // Polished metal shows its surroundings: bright sky, a dark horizon, warm ground.
+        vec3 to = reflect(-V, Nw); float sky = smoothstep(0.05, 0.95, to.y + 0.10 * (cloud - 0.5)), low = smoothstep(-0.05, -0.8, to.y), glint = smoothstep(0.90, 1.0, to.y);
+        alb = (vec3(0.09, 0.024, 0.0) + vec3(0.62, 0.235, 0.0) * sky + vec3(0.34, 0.10, 0.0) * low + vec3(0.55, 0.36, 0.05) * glint) * (1.0 - 0.92 * gap) * (1.0 - 0.45 * groove) * (0.9 + 0.2 * fine);
+        gF0 = vec3(1.0, 0.58, 0.10) * (1.0 - 0.9 * gap); gRough = 0.20 + 0.12 * cloud; gCoat = 0.3; gSSS = vec3(0.0);
+      }
+    } else {
+`;
+
 /** Gives a snake these scales. `half` is its half width at even steps from
  * `first` to `last`, measured from the back of the head towards the tail. */
-export function setScales(material, { neck, long, half, first, last }) {
+export function setScales(material, { neck, long, half, first, last, rattle }) {
   const step = (last - first) / ROWS, rows = new Float32Array((ROWS + 1) * 2);
   const widthAt = s => half[Math.min(half.length - 1, Math.max(0, Math.round((s - first) / (last - first) * (half.length - 1))))];
   for (let i = 0, along = 0; i <= ROWS; i++) {
@@ -111,6 +149,10 @@ export function setScales(material, { neck, long, half, first, last }) {
   }
   material.uniforms.uRows = { value: rows };
   material.uniforms.uRowsAt = { value: [neck, first, step, long] };
+  const { sizes, starts, near, unit, middle, apart, gold } = rattle;
+  material.uniforms.uRings = { value: Float32Array.from({ length: 18 }, (_, i) => (i % 2 ? sizes : starts)[Math.min(i >> 1, sizes.length - (i % 2))]) };
+  material.uniforms.uRattle = { value: [near, middle, unit, sizes.length] };
+  material.uniforms.uRattleLook = { value: [...apart, gold ? 1 : 0] };
   if (material.fragmentShader.includes("uRowsAt")) return;
   const put = (at, text) => {
     if (material.fragmentShader.split(at).length !== 2) throw new Error("the skin shader has changed: " + at);
@@ -118,6 +160,8 @@ export function setScales(material, { neck, long, half, first, last }) {
   };
   put("    // surf.w < 0: lower relief", SCALES + "    // surf.w < 0: lower relief");
   put("  } else if (mat < 7.5) {", "    }\n  } else if (mat < 7.5) {");
+  put("    // keratin (hoof, horn, beak, claw)", HORN + "    // keratin (hoof, horn, beak, claw)");
+  put("  } else if (mat < 6.5) {", "    }\n  } else if (mat < 6.5) {");
   put("void main() {", NAMES + "void main() {");
   material.needsUpdate = true;
 }

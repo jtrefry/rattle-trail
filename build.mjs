@@ -10,9 +10,13 @@ const here=path=>fileURLToPath(new URL(path,import.meta.url));
 /** Puts our snake in place of the one in Procedural Animals. */
 export const ourSnake={name:"our-snake",setup(task) {
   // "animal:" names a file inside the package, which does not export them.
-  task.onResolve({filter:/^animal:/},({path})=>({path:here("node_modules/procedural-animals/src/"+path.slice(7))}));
-  task.onLoad({filter:/procedural-animals\/src\/species\/snake\/sculpt\.js$/},()=>({
-    contents:'export * from "./src/snake-model/sculpt.js";',resolveDir:here(".")}));
+  // With "?own" it is the package's file even where we have one instead.
+  task.onResolve({filter:/^animal:/},({path})=>{
+    const [file,own]=path.slice(7).split("?");
+    return {path:here("node_modules/procedural-animals/src/"+file),suffix:own ? "?own" : ""};
+  });
+  task.onLoad({filter:/procedural-animals\/src\/species\/snake\/(sculpt|regions)\.js$/},({path,suffix})=>suffix ? null : {
+    contents:`export * from "./src/snake-model/${path.split("/").at(-1)}";`,resolveDir:here(".")});
 }};
 
 if (process.argv[1]===here("build.mjs")) await Promise.all([

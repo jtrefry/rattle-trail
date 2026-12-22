@@ -10,6 +10,7 @@ import * as THREE from "three";
 import { followCrawl, advanceSnakeRig } from "./motion.js";
 import { paintSnakeSkin, raiseTongue } from "./snake-skin.js";
 import { createAnimal, setWorkerFactory } from "procedural-animals";
+import { ringCount } from "../snake-model/rattle.js";
 
 const animalWorkerPolicy = window.trustedTypes && window.trustedTypes.createPolicy
   ? window.trustedTypes.createPolicy("rattle-animal", {
@@ -61,7 +62,8 @@ export async function createTrailSnake(look, options) {
       // Both young ages use the juvenile rig. Match the game's growth stages
       // and keep the original seeded size variation on the adult diamondback.
       ...(stage === "adult" ? {} : {size:stage === "newborn" ? 0.45 : 0.7}),
-      rattleSegs: stage === "newborn" ? 1 : Math.max(3, Math.min(8, Number(traits.rattleCount) || 5)),
+      rattleSegs: ringCount({ ...traits, stage }),
+      rattleSplit: traits.rare === "splitRattle",
       shape: { girth: GIRTH[traits.build] || 1 },
       coat: {
         seed,

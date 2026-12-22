@@ -12,6 +12,7 @@
 // (rattlesnake) and a rattle.
 import { PROFILES, SPINE, bodyPlan } from 'animal:species/snake/rig.js';
 import { EYE, sculptHead, sculptTongue } from './head.js';
+import { sculptRattle } from './rattle.js';
 import { add, sub, mul, norm, lerp } from 'animal:core/math/vec.js';
 import { sculptEyeSocket } from 'animal:core/sdf/eyeSocket.js';
 
@@ -105,23 +106,7 @@ export function sculptSnake(m, rig, params) {
   // ---------------------------------------------------------------- RATTLE
   if (P.rattle) {
     const last = 'spine' + (SPINE - 1);
-    const a = J['v' + (SPINE - 1)], b = J['v' + SPINE];
-    const d = norm(sub(b, a));
-    const nSeg = params.rattleSegs ?? P.rattle.segs;
-    const tip = hwAt[SPINE];
-    const segL = (P.rattle.len / P.rattle.segs) * (params.shape?.girth ?? 1);
-    for (let k = 0; k < nSeg; k++) {
-      const t = k / Math.max(1, P.rattle.segs - 1);
-      const w = tip * (1.35 - 0.3 * t);
-      const c0 = add(b, mul(d, segL * (k + 0.55)));
-      // the rattle rests on (not in) the ground: lift a segment whose half height exceeds the tip's axis height
-      const c = [c0[0], Math.max(c0[1], w * 0.78 + 0.0003), c0[2]];
-      // each segment: a flattened, bi-lobed bell overlapping the next
-      m.ell({ bone: last, part: 'rattle', group: 'rattle', tag: 'rattle', c, axis: d, r: [w, w * 0.78, segL * 0.62], k: segL * 0.25 });
-      m.ell({ bone: last, part: 'rattle', group: 'rattle', tag: 'rattle', c: add(c, mul(d, segL * 0.35)), axis: d, r: [w * 0.82, w * 0.62, segL * 0.38], k: segL * 0.2 });
-    }
-    // the tail tip plugs into the button
-    m.ell({ bone: last, part: 'rattle', group: 'rattle', tag: 'button', c: ((q) => [q[0], Math.max(q[1], tip * 0.9 + 0.0003), q[2]])(add(b, mul(d, -segL * 0.2))), axis: d, r: [tip * 1.05, tip * 0.9, segL * 0.7], k: 0 });
+    sculptRattle(m, last, J['v' + SPINE], hwAt[SPINE], params.rattleSegs ?? P.rattle.segs, params.rattleSplit);
   }
   return m;
 }

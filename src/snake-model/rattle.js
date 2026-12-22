@@ -1,0 +1,81 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+//
+// The rattle: hollow rings of horn, each hooked loosely over the one before.
+//
+// A real rattle is taller than it is wide, with a groove down both flat
+// sides. The ring next to the tail is the newest and largest. They get smaller
+// towards the button, the small round one the snake was born with.
+
+const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
+
+/** How many rings a snake shows. A newborn has only its button. */
+export const ringCount = look => look.stage === "newborn" ? 1 : clamp(Number(look.rattleCount) || 5, 3, 8);
+
+/** Where each ring starts and how large it is, in half heights of the first.
+ * `starts` has one more number than there are rings: the end of the button. */
+export function ringsOf(count) {
+  const sizes = [], starts = [0];
+  for (let i = 0; i < count; i++) {
+    const left = count === 1 ? 0 : 1 - i / (count - 1), size = .58 + .42 * (1 - (1 - left) ** 2.5);
+    sizes.push(count === 1 ? .74 : size);
+    starts.push(starts[i] + sizes[i] * (i === count - 1 ? 1.25 : .74));
+  }
+  return { sizes, starts };
+}
+
+// Two rattles on one tail lean apart by this much.
+export const LEAN = .15, APART = .40;
+
+/** How wide a ring is along its length, 1 at its widest: a steep rim towards
+ * the tail, a dome, and a slope that goes in under the next ring. */
+function swell(t, button) {
+  if (button && t > .36) return Math.sqrt(Math.max(.0004, 1 - ((t - .36) / .64) ** 2.3));
+  const x = t < .36 ? (.36 - t) / .36 : (t - .36) / .64;
+  return 1 - .25 * x ** (t < .36 ? 5 : 2.5) - .022 * Math.exp(-(((t - .74) / .06) ** 2));
+}
+
+const sizeOf = (end, tail, count, split) => {
+  const high = tail * (split ? 1.12 : 1.42);
+  return { high, y0: Math.max(end[1], high + .0003), z0: end[2] - tail * .52, long: ringsOf(count).starts[count] * high };
+};
+
+/** The space the rattle takes up. */
+export function rattleBox(end, tail, count, split) {
+  const { high, y0, z0, long } = sizeOf(end, tail, count, split), wide = high * .8 + (split ? high * APART + LEAN * long : 0);
+  return { bmin: [-wide, y0 - high * 1.15, z0 - long - high * .2], bmax: [wide, y0 + high * 1.15, z0 + high * .2] };
+}
+
+/** Adds the rattle behind `end`, the end of the tail, whose half width is `tail`. */
+export function sculptRattle(model, bone, end, tail, count, split) {
+  const { sizes, starts } = ringsOf(count), { high, y0, z0, long } = sizeOf(end, tail, count, split);
+  const rattle = side => {
+    const shape = model.ell({ bone, part: "rattle", group: "rattle", tag: "rattle", c: [0, y0, z0 - long / 2], r: [long, long, long], k: 0 });
+    const ring = (i, x, y, s) => {
+      const from = starts[i], size = sizes[i], len = starts[i + 1] - from, button = i === count - 1;
+      // Every ring sits a little crooked, as they hang loose.
+      const a = Math.sin(i * 12.9 + 1.7 + side), b = Math.sin(i * 7.3 + .6 + side), mid = s - from - len / 2;
+      const px = x - .035 * a * size - .05 * b * mid, py = y - .03 * b * size - .055 * a * mid;
+      const t = (s - from) / len, wide = size * swell(clamp(t, 0, 1), button);
+      // Two lobes, one over the other. The groove is where they meet.
+      const lobe = up => {
+        const qx = px / (.64 * wide), qy = (py - up * .37 * wide) / (.63 * wide), k0 = Math.hypot(qx, qy);
+        return k0 * (k0 - 1) / Math.max(1e-6, Math.hypot(qx / (.64 * wide), qy / (.63 * wide)));
+      };
+      const p = lobe(1), q = lobe(-1), k = .10 * size, h = Math.max(k - Math.abs(p - q), 0) / k;
+      return Math.max(Math.min(p, q) - h * h * k * .25, Math.max(from - s, s - starts[i + 1]));
+    };
+    shape.measure = (px, py, pz) => {
+      const s = (z0 - pz) / high, y = (py - y0) / high, x = px / high - side * (APART + LEAN * Math.max(0, s));
+      let d = 1e9;
+      for (let i = 0; i < count; i++) if (s > starts[i] - .8 && s < starts[i + 1] + .8) d = Math.min(d, ring(i, x, y, s));
+      if (d === 1e9) d = Math.max(-s, s - starts[count], Math.hypot(x, y) - 1);
+      // A core that joins the rings.
+      if (count > 1) d = Math.min(d, Math.max(Math.hypot(x / .40, y / .62) - sizes[count - 1], -s, s - starts[count - 1] - .2) * .40);
+      return d * high * .72;
+    };
+  };
+  if (split) { rattle(1); rattle(-1); } else rattle(0);
+  // The tail swells to meet it.
+  model.ell({ bone, tag: "tailtip", c: [0, y0 * .95, end[2] + tail * 1.2], r: [tail * (split ? 1.32 : 1.14), high * .94, tail * 2.2], k: tail * .6 });
+}
