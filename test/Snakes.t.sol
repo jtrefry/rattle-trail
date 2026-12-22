@@ -5,6 +5,7 @@ pragma solidity ^0.8.24;
 import {RattlePlay} from "../contracts/RattlePlay.sol";
 import {RattleSnakes} from "../contracts/RattleSnakes.sol";
 import {SnakeArt} from "../contracts/SnakeArt.sol";
+import {SnakePicture} from "../contracts/SnakePicture.sol";
 import {MockUsdc} from "./Trading.t.sol";
 
 interface Vm {
@@ -75,7 +76,7 @@ contract SnakesTest {
     function setUp() public {
         vm.warp(BORN + 1 hours);
         token = new MockUsdc();
-        art = new SnakeArt();
+        art = new SnakeArt(address(new SnakePicture()));
         snakes = new Collection(HOST, vm.addr(KEY), address(token), address(this), address(art));
         vm.deal(PLAYER, 1 ether);
     }
@@ -284,6 +285,16 @@ contract SnakesTest {
     function testAMissingSnakeHasNoDetails() public {
         vm.expectRevert("missing");
         snakes.tokenURI(1);
+    }
+
+    /// Reading a picture is free, but chain providers refuse a read that does
+    /// too much work. An adult is the most work.
+    function testAPictureIsCheapEnoughToRead() public {
+        mintOne(ID);
+        vm.warp(BORN + 30 days);
+        uint256 before = gasleft();
+        snakes.tokenURI(1);
+        require(before - gasleft() < 20_000_000, "too much work");
     }
 
     /// Whatever numbers a pass carries, a snake can always be shown.

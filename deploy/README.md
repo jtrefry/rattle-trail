@@ -59,7 +59,7 @@ TREASURY=
 DEPLOY_HOST=
 ```
 
-`DEPLOYER_KEY` is the key of a wallet made only for this, holding a little test ETH: about 0.0001 for each deploy. That wallet is the test contracts' admin. Never use a wallet that holds anything real. `TREASURY` is the address that receives the test fees.
+`DEPLOYER_KEY` is the key of a wallet made only for this, holding a little test ETH: about 0.00015 for each deploy. That wallet is the test contracts' admin. Never use a wallet that holds anything real. `TREASURY` is the address that receives the test fees.
 
 Base mainnet has no such command, on purpose. That collection is deployed once and never replaced.
 

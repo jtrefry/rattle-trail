@@ -5,6 +5,7 @@ pragma solidity ^0.8.24;
 import {RattlePlay} from "../contracts/RattlePlay.sol";
 import {RattleSnakes} from "../contracts/RattleSnakes.sol";
 import {SnakeArt} from "../contracts/SnakeArt.sol";
+import {SnakePicture} from "../contracts/SnakePicture.sol";
 
 interface Vm {
     function envAddress(string calldata name) external view returns (address);
@@ -25,7 +26,7 @@ contract Testnet {
         require(block.chainid == 84532, "this is only for the test network");
         address treasury = vm.envAddress("TREASURY");
         vm.startBroadcast(vm.envUint("DEPLOYER_KEY"));
-        SnakeArt art = new SnakeArt();
+        SnakeArt art = new SnakeArt(address(new SnakePicture()));
         new RattleSnakes(vm.envString("COLLECTION"), treasury, vm.envAddress("SIGNER"), USDC, ETH_USD_FEED, address(art));
         new RattlePlay(treasury, USDC, ETH_USD_FEED);
         vm.stopBroadcast();

@@ -248,10 +248,14 @@ A snake's picture and traits come from the contracts themselves. No other storag
 |---|---|---|
 | `RattleSnakes` | Owner, birth traits, birth and mint times, the 10,000 cap, one mint for each newborn | Never |
 | `RattleSnakes` | Badges | The game's key can add them, never remove them |
-| `SnakeArt` | The picture, trait names, age, and stage | Admin can replace the whole contract with `setArt` |
+| `SnakeArt` | Trait names, age, and stage | Admin can replace it with `setArt` |
+| `SnakePicture` | The picture, as SVG | Replaced together with `SnakeArt` |
+
+![Two snakes, each as a newborn, a juvenile, and an adult](docs/images/snake-stages.png)
 
 - The signed mint pass includes the snake's traits, so a player cannot mint a rarer snake than the one they found.
-- Age and stage are worked out from the birth time whenever a wallet asks, so growing costs nothing.
+- Age, stage, and the picture are worked out whenever a wallet asks, so growing costs nothing. No player's browser takes part.
+- Reading a picture is free, but providers refuse a read that does too much work. A contract test keeps it under 20 million gas.
 - The contract announces changes with [ERC-4906](https://eips.ethereum.org/EIPS/eip-4906), so marketplaces refresh the picture.
 - The trait lists in `SnakeArt.sol` and `api/src/traits.rt` must stay in the same order. Only add to the end of a list. `npm test` compares them.
 - Live play, scores, and unclaimed snakes stay on the server.
