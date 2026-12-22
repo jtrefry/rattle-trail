@@ -62,6 +62,22 @@ Rattle has no TLS yet, so Caddy also carries the server's outbound HTTPS. Each o
 
 The server calls them with the rattle-http `Client`, such as `http://127.0.0.1:9101/`. When Rattle supports TLS, the server calls the upstreams directly and these blocks go away.
 
+## Spending cutoff
+
+The server has a fixed price and a monthly allowance of outgoing traffic. Traffic past the allowance costs extra, so `trail-traffic.timer` runs [`traffic-guard.sh`](traffic-guard.sh) every minute and stops Caddy before the allowance runs out. The site goes offline and the uptime check emails the owner. It comes back in the next month, or when the limit is raised.
+
+The limit is in `/etc/rattle/traffic.env`, in GB. Keep it below the server's allowance. A new server gets a smaller allowance in its first month:
+
+```
+LIMIT_GB=3500
+FIRST_MONTH=2027-01
+FIRST_LIMIT_GB=1000
+```
+
+`/opt/rattle/traffic-guard.sh status` shows this month's use. Starting Caddy by hand does not help past the limit: the next check stops it again.
+
+Caddy also refuses page files with a query, such as `/game.js?x=1`, because those skip Cloudflare's cache.
+
 ## Backups
 
 `trail-backup.timer` saves all records every night to `/var/backups/rattle` and keeps two weeks. This is for testnet only: it protects against a bad change, not against losing the server. Production will also keep backups off the server, set up before it opens. To restore, stop both services, unpack an archive in `/var/lib/private`, and start them again.

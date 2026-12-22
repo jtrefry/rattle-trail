@@ -106,6 +106,13 @@ The game's contracts are not deployed yet, so minting is off. Players will send 
 - Secrets are in files on the server that only root can read. They are never in this repo.
 - The page's content security policy limits which outside addresses the browser may contact.
 
+## What limits the bill
+
+- The server has a fixed price, and Cloudflare does not bill for attack traffic.
+- Cloudflare serves cached files, so most downloads never reach the server.
+- Caddy refuses page files with a query, which would skip that cache.
+- A check runs every minute and takes the site offline before it uses up its monthly traffic allowance. See [Spending cutoff](../../deploy/README.md#spending-cutoff).
+
 ## Records and backups
 
 Each program keeps its records as files on the server's disk. A timer saves both sets every night and keeps two weeks. Testnet backups stay on the same machine, which is enough for test data: they protect against a bad change, not against losing the server. Production will also keep backups off the server, set up before it opens.
