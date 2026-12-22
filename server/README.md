@@ -13,7 +13,7 @@ The rules run under one lock and never wait for anything. Calls to the API, the 
 
 ## Build and test
 
-Build on the Linux VM, with the Rattle libraries cloned beside this repo.
+Use the [development container](../dev/README.md), or x86-64 Linux with the Rattle libraries cloned beside this repo.
 
 ```
 cd server

@@ -1,0 +1,38 @@
+# Copyright 2026 James Trefry
+# SPDX-License-Identifier: MIT
+#
+# Start the development container and wait for the game, when a change could
+# break it.
+
+name: container
+
+on:
+  pull_request:
+    paths: ["dev/**", "compose.yaml", ".github/actions/rattle/**", ".github/workflows/container.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  start:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Check out the game
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Start the game
+        run: |
+          # The container's user is not the runner's.
+          chmod -R a+rwX .
+          docker compose up --detach
+          for i in $(seq 200); do
+            curl -fs http://localhost:8787/health && exit 0
+            [ -n "$(docker compose ps -q --status running)" ] || break
+            sleep 3
+          done
+          exit 1
+
+      - name: Show the container's log
+        if: always()
+        run: docker compose logs --no-log-prefix | tail -n 60
