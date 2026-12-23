@@ -189,11 +189,14 @@ function bodyMarks(look, s, u, hw, body, roll, put, colors) {
   if (look.rare === "oliveCrest") edged(Math.abs(v) - hw * (.2 + .16 * Math.abs(Math.sin(s / body * 90))), linear(OLIVE));
 }
 
-/** Paints every part of the skin. Each snake gets its own copy of the paint. */
+/** Paints every part of a new snake's skin, once. Each snake gets its own copy
+ * of the paint, and of how its skin follows its bones. */
 export function paintSnakeSkin(animal, look) {
   const parts = [], copies = new Map();
   animal.object.traverse(child => { if (child.isMesh && child.geometry) parts.push(child.geometry); });
-  for (const geometry of parts) for (const name of ["aTint", "aPat", "aCoat", "aSurf", "iTint", "iPat", "iCoat", "iSurf"]) {
+  for (const geometry of parts) for (const name of ["aTint", "aPat", "aCoat", "aSurf", "iTint", "iPat", "iCoat", "iSurf",
+    // These are changed at the corner of the mouth. Snakes of one shape share the originals.
+    "skinIndex", "skinWeight", "iSkinIndex", "iSkinWeight"]) {
     const paint = geometry.getAttribute(name);
     if (!paint) continue;
     if (!copies.has(paint)) copies.set(paint, paint.clone());

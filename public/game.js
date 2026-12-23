@@ -99366,7 +99366,21 @@ vec3 galaxy(vec2 q) {
     animal.object.traverse((child) => {
       if (child.isMesh && child.geometry) parts2.push(child.geometry);
     });
-    for (const geometry of parts2) for (const name of ["aTint", "aPat", "aCoat", "aSurf", "iTint", "iPat", "iCoat", "iSurf"]) {
+    for (const geometry of parts2) for (const name of [
+      "aTint",
+      "aPat",
+      "aCoat",
+      "aSurf",
+      "iTint",
+      "iPat",
+      "iCoat",
+      "iSurf",
+      // These are changed at the corner of the mouth. Snakes of one shape share the originals.
+      "skinIndex",
+      "skinWeight",
+      "iSkinIndex",
+      "iSkinWeight"
+    ]) {
       const paint = geometry.getAttribute(name);
       if (!paint) continue;
       if (!copies.has(paint)) copies.set(paint, paint.clone());
