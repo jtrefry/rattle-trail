@@ -43,11 +43,11 @@ fn cover() -> &'static Vec<Spot> {
 /// Use each part of the trail once before doubling up.
 fn region(spot: &Spot) -> String {
     if let Some(mine) = mine_at(spot.at.x) {
-        return mine.name.to_string();
+        return mine.name.to_owned();
     }
     match spot.cover {
-        Cover::River => "river".to_string(),
-        Cover::Pine => "woods".to_string(),
+        Cover::River => "river".to_owned(),
+        Cover::Pine => "woods".to_owned(),
         _ => {
             let side = if spot.at.x < 25.0 { "west" } else { "east" };
             format!("{side}{}", round((spot.at.z - 10.0) / 30.0))
@@ -78,12 +78,13 @@ pub fn mine_drill(mine: &'static Mine, rng: &mut Rng) -> Vec<Spot> {
 }
 
 impl Game {
+    #[never_panics]
     fn wild_count(&self) -> usize {
         let now = self.now;
         // A new socket or a parked loaner must not clear the route at once.
         let mut active: Vec<&str> = Vec::new();
         for p in &self.players {
-            if p.hiker() || p.finished || p.drill || p.snake.as_ref().map_or(true, |s| s.stage == Stage::Newborn) {
+            if p.hiker() || p.finished || p.drill || p.snake.as_ref().map_or(true, |s| matches!(s.stage, Stage::Newborn)) {
                 continue;
             }
             let (Some(first), Some(last)) = (p.first_active_at, p.active_at) else { continue };
@@ -98,13 +99,15 @@ impl Game {
                 active.push(&p.account);
             }
         }
-        if active.len() >= TARGET { 0 } else { FLOOR.max(TARGET - active.len()) }
+        if active.len() >= TARGET { 0 } else { FLOOR.max(TARGET.saturating_sub(active.len())) }
     }
 
+    #[never_panics]
     fn watched(&self, at: Pt) -> bool {
         self.players.iter().any(|p| !p.finished && !p.drill && dist(p.b.at, at) < 16.0)
     }
 
+    #[never_panics]
     fn wild_at(&self, spot: &Spot) -> Pt {
         self.wild
             .iter()
@@ -129,7 +132,7 @@ impl Game {
         if choices.is_empty() {
             return false;
         }
-        let gallery = |s: &Spot| s.cover == Cover::Gallery;
+        let gallery = |s: &Spot| matches!(s.cover, Cover::Gallery);
         let open = |s: &Spot| {
             !self.sites.iter().any(|o| gallery(o) == gallery(s) && o.region == region(s))
         };
@@ -181,10 +184,10 @@ impl Game {
             break;
         }
         let hunters = self.sites.iter().filter(|s| s.pursues).count();
-        let pursues = if hunters * 2 == self.sites.len() {
+        let pursues = if hunters.saturating_mul(2) == self.sites.len() {
             self.rng.draw(2) == 1
         } else {
-            hunters * 2 < self.sites.len()
+            hunters.saturating_mul(2) < self.sites.len()
         };
         let mut spot = Spot::new(self.rng.uuid(), at, base.cover, pursues);
         spot.source = base.id.clone();
@@ -192,7 +195,7 @@ impl Game {
         spot.hidden = true;
         let near = if underground(at.x) {
             4.6
-        } else if base.cover != Cover::None {
+        } else if !matches!(base.cover, Cover::None) {
             3.0
         } else {
             4.8
@@ -211,7 +214,7 @@ impl Game {
         let now = self.now;
         let desired = self.wild_count();
         let rank = |s: &Spot| {
-            if s.cover == Cover::Gallery {
+            if matches!(s.cover, Cover::Gallery) {
                 2
             } else if underground(s.at.x) {
                 0

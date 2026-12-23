@@ -7,9 +7,23 @@ The Rattle Trail game server, in Rattle. It serves the page, gives each browser 
 | `src/game/` | The rules. No clock, socket, or network of their own, so tests can replay them. |
 | `src/world.rt` | The one live trail, its sockets, and the threads that keep time, save, and talk to the API. |
 | `src/routes.rt`, `src/pages.rt` | What the browser may ask for. |
+| `src/page/` | The page, one function for each part. |
 | `src/game/shapes.rt` | Every message the live trail takes and sends, as types. |
 
 The rules run under one lock and never wait for anything. Calls to the API, the disk, and slow browsers happen outside it. A panic stops the process, so the code avoids indexing and `unwrap`.
+
+A function marked `#[never_panics]` is proved not to panic, or the build fails. This covers the page, how a message's fields are read, the map while playing, and much of the rules. The rest calls parts of the standard library that make no such promise: `format!`, `to_string` on a number, `collect`, `==` on an enum, and dropping a JSON value.
+
+Mark a new function when you can. These forms can be proved:
+
+| Instead of | Write |
+|---|---|
+| `a + b`, `a - b`, `a * b` on whole numbers | `a.saturating_add(b)`, `saturating_sub`, `saturating_mul` |
+| `a % b` | `a.checked_rem(b).unwrap_or(0)` |
+| `items[i]` | `items.get(i)` |
+| `mode == Mode::Hold` | `matches!(mode, Mode::Hold)` |
+| `text.to_string()` | `text.to_owned()` |
+| `.collect()` | a loop with `push` |
 
 ## Change what the browser and server say
 
@@ -23,7 +37,9 @@ To add a route:
 4. Call it from the browser: `await api("PUT /me/username", {username})`. A wrong path, body, or field is now a type error.
 5. Run `npm run types` and `npm run build`. Commit `api.ts` and `public/game.js` with the change.
 
-A live message works the same way, through `shapes.rt` and `connect("/ws", hear)`. The tests check what the game sends against its type. CI makes `api.ts` again and fails if it differs.
+The page works the same way. `src/page/` writes it, and escapes every word. `npm run api` also writes `../src/client/page.ts`, which gives `$("some-id")` the type of that element. An id that is gone is a type error.
+
+A live message works the same way, through `shapes.rt` and `connect("/ws", hear)`. The tests check what the game sends against its type. CI makes both files again and fails if they differ.
 
 ## Build and test
 

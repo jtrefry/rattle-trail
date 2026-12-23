@@ -37,9 +37,7 @@ jobs:
           git diff --exit-code --stat public/game.js public/animal-worker.js
 
       - name: Check every type
-        run: |
-          npm run types
-          git diff --exit-code --stat src/client/page.ts
+        run: npm run types
 
       - name: Test
         run: TZ=UTC npm test
@@ -85,10 +83,10 @@ jobs:
           node-version: "22"
           cache: npm
 
-      - name: Check that the browser's copy of the API matches the server
+      - name: Check that the browser's copies of the API and the page's ids are current
         run: |
           npm run --silent api
-          git diff --exit-code src/client/api.ts
+          git diff --exit-code src/client/api.ts src/client/page.ts
 
       - name: Compare the server's map with the browser's
         working-directory: server

@@ -6,7 +6,7 @@
 - Keep the API private. Players talk to `testnet.rattletrail.com`. Production stays offline until the game is ready.
 - Never put a server's IP address in this repo: it is public, and Cloudflare hides the address to protect against floods. This covers code, docs, commit messages, pull requests, issues, and workflow logs, for testnet and production. Pass it to the deploy scripts with `DEPLOY_HOST`. Localhost (`127.0.0.1`) and documentation addresses such as `203.0.113.7` are fine. Never commit keys, tokens, or the admin address either.
 - Lasting records live in this repo's `api/` service. Never put game code or records in `rattle-tiny-api`: it is a generic API framework.
-- The browser code is strict TypeScript, and the server's Rattle types are the only description of the API. After changing a route, a message, or an id in `public/index.html`, follow [the steps in `server/README.md`](server/README.md#change-what-the-browser-and-server-say). Never write `fetch` or a message type by hand, and never use `any`.
+- The browser code is strict TypeScript, and the server's Rattle types are the only description of the API. After changing a route, a message, or an id in the page (`server/src/page/`), follow [the steps in `server/README.md`](server/README.md#change-what-the-browser-and-server-say). Never write `fetch` or a message type by hand, and never use `any`.
 - Use MIT headers: copyright 2026 James Trefry.
 - Keep Microsoft Rocketbox MIT notices with those avatar assets.
 - `src/` is browser code. The map in `src/layout.ts` and `src/mines.ts` must match `server/src/game/`: change both, and run `server/tests/map.mjs`.

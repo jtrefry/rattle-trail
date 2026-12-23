@@ -20,11 +20,12 @@ impl Api {
     pub fn new(url: &str, key: &str) -> Api {
         Api {
             client: Client::with_config(Limits::new(), Duration::from_secs(8)),
-            url: url.trim_end_matches('/').to_string(),
-            key: key.to_string(),
+            url: url.trim_end_matches('/').to_owned(),
+            key: key.to_owned(),
         }
     }
 
+    #[never_panics]
     pub fn ready(&self) -> bool {
         !self.url.is_empty()
     }

@@ -27,6 +27,7 @@ pub struct Share {
 }
 
 impl Share {
+    #[never_panics]
     pub fn of(self, role: Role) -> f64 {
         match role {
             Role::Hiker => self.hiker,
@@ -55,11 +56,13 @@ pub struct Activity {
     encounters: Vec<Encounter>,
 }
 
+#[never_panics]
 fn slot_of(now: f64) -> i64 {
     (now / SLOT).floor() as i64
 }
 
 impl Activity {
+    #[never_panics]
     pub fn record(&mut self, account: &str, role: Role, now: f64) {
         let slot = slot_of(now);
         if !self.slots.iter().any(|(at, _)| *at == slot) {
@@ -69,7 +72,7 @@ impl Activity {
         let Some((_, active)) = self.slots.iter_mut().find(|(at, _)| *at == slot) else { return };
         match active.iter_mut().find(|(name, _)| name == account) {
             Some(entry) => entry.1 = role,
-            None => active.push((account.to_string(), role)),
+            None => active.push((account.to_owned(), role)),
         }
     }
 
@@ -85,9 +88,9 @@ impl Activity {
         }
         self.record(account, role, now);
         let event = Encounter {
-            account: account.to_string(),
+            account: account.to_owned(),
             role,
-            snake: snake.to_string(),
+            snake: snake.to_owned(),
             slot: slot_of(now),
             won,
         };
@@ -97,17 +100,19 @@ impl Activity {
         }
     }
 
+    #[never_panics]
     fn prune(&mut self, slot: i64) {
-        self.slots.retain(|(at, _)| *at > slot - WINDOW);
-        self.encounters.retain(|event| event.slot > slot - WINDOW);
+        self.slots.retain(|(at, _)| *at > slot.saturating_sub(WINDOW));
+        self.encounters.retain(|event| event.slot > slot.saturating_sub(WINDOW));
     }
 
+    #[never_panics]
     pub fn offer(&mut self, now: f64) -> Share {
         self.prune(slot_of(now));
         let (mut hikers, mut total) = (0.0, 0.0);
         for (_, active) in &self.slots {
             for (_, role) in active {
-                if *role == Role::Hiker {
+                if matches!(*role, Role::Hiker) {
                     hikers += 1.0;
                 }
                 total += 1.0;
@@ -125,7 +130,7 @@ impl Activity {
         self.prune(slot);
         let (mut hiker, mut snake) = (Stats::default(), Stats::default());
         for event in &self.encounters {
-            if event.won || event.slot <= slot - 18 {
+            if event.won || event.slot <= slot.saturating_sub(18) {
                 pick(&mut hiker, &mut snake, event.role).attempts += 1.0;
             }
         }
@@ -153,6 +158,7 @@ impl Activity {
     }
 }
 
+#[never_panics]
 fn pick<'a>(hiker: &'a mut Stats, snake: &'a mut Stats, role: Role) -> &'a mut Stats {
     match role {
         Role::Hiker => hiker,
@@ -162,6 +168,7 @@ fn pick<'a>(hiker: &'a mut Stats, snake: &'a mut Stats, role: Role) -> &'a mut S
 
 /// Above zero favors hikers. It waits for evidence on both sides, ignores
 /// small gaps, and moves in small steps.
+#[never_panics]
 fn search_help(h: Stats, s: Stats, offer: Share) -> Share {
     let mut gap = (offer.hiker - offer.snake) / 10.0;
     let relative = |a: f64, b: f64| {

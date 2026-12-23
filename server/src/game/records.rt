@@ -185,16 +185,16 @@ pub fn chronicle(store: &mut Store, snake: &SnakeInfo, event: Event, at: f64) ->
     let mut notes: Vec<String> = Vec::new();
     let count = match event {
         Event::Claimed => {
-            notes.push("Claimed by a hiker".to_string());
+            notes.push("Claimed by a hiker".to_owned());
             None
         }
         Event::Bonded => {
-            notes.push("Joined through a bond".to_string());
+            notes.push("Joined through a bond".to_owned());
             None
         }
         Event::Trades => {
             life.trades += 1.0;
-            notes.push("Changed hands".to_string());
+            notes.push("Changed hands".to_owned());
             None
         }
         Event::Bites => Some(&mut life.bites),
@@ -207,8 +207,8 @@ pub fn chronicle(store: &mut Store, snake: &SnakeInfo, event: Event, at: f64) ->
         let reached = *count;
         for (kind, threshold, label) in &HONORS {
             if *kind == event && *threshold == reached {
-                life.marks.push(label.to_string());
-                notes.push(label.to_string());
+                life.marks.push(String::from(*label));
+                notes.push(String::from(*label));
             }
         }
         let points = life.bites + life.stops + life.hunts + life.bonds;
@@ -258,6 +258,7 @@ pub fn individual_board(store: &mut Store, owned: &[String]) -> String {
 }
 
 /// Points after a role's bonus.
+#[never_panics]
 pub fn boosted(points: f64, bonus: f64) -> f64 {
     round(points * (100.0 + bonus) / 100.0)
 }
@@ -302,7 +303,7 @@ pub fn bank(
     let mut ranks: Vec<Rank> = store.get("rankings").unwrap_or_default();
     if !ranks.iter().any(|rank| rank.account == account) {
         ranks.push(Rank {
-            account: account.to_string(),
+            account: account.to_owned(),
             name: String::new(),
             hiker: sum - points,
             snake: 0.0,
@@ -310,7 +311,7 @@ pub fn bank(
         });
     }
     if let Some(rank) = ranks.iter_mut().find(|rank| rank.account == account) {
-        rank.name = name.to_string();
+        rank.name = name.to_owned();
         match role {
             Role::Hiker => rank.hiker += points,
             Role::Snake => rank.snake += points,

@@ -30,7 +30,7 @@ impl Game {
             let schema = T::schema(&mut types);
             let problem = match json::from_str(&text) {
                 Ok(value) => types.check(&schema, &value).err(),
-                Err(error) => Some(error.message().to_string()),
+                Err(error) => Some(error.message().to_owned()),
             };
             assert!(problem.is_none(), "{problem:?} in {text}");
         }

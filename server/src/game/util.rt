@@ -13,20 +13,24 @@ pub struct Pt {
     pub z: f64,
 }
 
+#[never_panics]
 pub fn pt(x: f64, z: f64) -> Pt {
     Pt { x, z }
 }
 
+#[never_panics]
 pub fn dist(a: Pt, b: Pt) -> f64 {
     (a.x - b.x).hypot(a.z - b.z)
 }
 
 /// Round halves up, as `Math.round` does.
+#[never_panics]
 pub fn round(value: f64) -> f64 {
     (value + 0.5).floor()
 }
 
 /// -1, 0, or 1. `f64::signum` has no zero.
+#[never_panics]
 pub fn sign(value: f64) -> f64 {
     if value > 0.0 {
         1.0
@@ -37,6 +41,7 @@ pub fn sign(value: f64) -> f64 {
     }
 }
 
+#[never_panics]
 pub fn clamp(value: f64, low: f64, high: f64) -> f64 {
     if !value.is_finite() {
         return low;
@@ -53,10 +58,12 @@ pub enum Rng {
 }
 
 impl Rng {
+    #[never_panics]
     pub fn system() -> Rng {
         Rng::System { buffer: Vec::new(), at: 0 }
     }
 
+    #[never_panics]
     pub fn replay(seed: u32) -> Rng {
         Rng::Replay { state: seed, ids: 0 }
     }
@@ -69,7 +76,7 @@ impl Rng {
                 (*state >> 16) ^ (*state << 16)
             }
             Rng::System { buffer, at } => {
-                if *at + 4 > buffer.len() {
+                if at.saturating_add(4) > buffer.len() {
                     buffer.clear();
                     buffer.resize(4096, 0);
                     let filled = File::open("/dev/urandom")
@@ -86,7 +93,7 @@ impl Rng {
                 for (slot, byte) in word.iter_mut().zip(buffer.iter().skip(*at)) {
                     *slot = *byte;
                 }
-                *at += 4;
+                *at = at.saturating_add(4);
                 u32::from_le_bytes(word)
             }
         }
@@ -95,11 +102,12 @@ impl Rng {
     /// A fair number below `limit`.
     pub fn draw(&mut self, limit: u32) -> u32 {
         let limit = limit.max(1);
-        let excess = (u32::MAX % limit + 1) % limit;
+        let rest = |value: u32| value.checked_rem(limit).unwrap_or(0);
+        let excess = rest(rest(u32::MAX).saturating_add(1));
         loop {
             let value = self.next_u32();
-            if value <= u32::MAX - excess {
-                return value % limit;
+            if value <= u32::MAX.saturating_sub(excess) {
+                return rest(value);
             }
         }
     }
@@ -121,15 +129,17 @@ impl Rng {
     /// A random version 4 UUID, or a counter in a replay.
     pub fn uuid(&mut self) -> String {
         if let Rng::Replay { ids, .. } = self {
-            *ids += 1;
+            *ids = ids.saturating_add(1);
             return format!("id-{ids}");
         }
         let mut bytes = [0u8; 16];
         for slot in bytes.iter_mut() {
             *slot = (self.next_u32() & 0xff) as u8;
         }
-        bytes[6] = (bytes[6] & 0x0f) | 0x40;
-        bytes[8] = (bytes[8] & 0x3f) | 0x80;
+        if let [_, _, _, _, _, _, version, _, variant, ..] = &mut bytes {
+            *version = (*version & 0x0f) | 0x40;
+            *variant = (*variant & 0x3f) | 0x80;
+        }
         let mut out = String::with_capacity(36);
         for (index, byte) in bytes.iter().enumerate() {
             if [4, 6, 8, 10].contains(&index) {

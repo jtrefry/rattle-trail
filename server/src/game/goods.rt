@@ -26,6 +26,7 @@ pub enum Place {
 }
 
 impl Place {
+    #[never_panics]
     pub fn hint(self) -> &'static str {
         match self {
             Place::Trail => "Along the trails",
@@ -211,18 +212,21 @@ pub const SETS: [Set; 10] = [
     },
 ];
 
+#[never_panics]
 pub fn finds() -> impl Iterator<Item = &'static Find> {
     static ALL: [Set; 10] = SETS;
     ALL.iter().flat_map(|set| set.finds.iter())
 }
 
+#[never_panics]
 pub fn find_by(id: &str) -> Option<&'static Find> {
     finds().find(|find| find.id == id)
 }
 
 /// Finds that cannot lie on the trail, by rarity.
+#[never_panics]
 pub fn sky_find(id: &str) -> Option<&'static Find> {
-    find_by(id).filter(|find| find.place == Place::Sky)
+    find_by(id).filter(|find| matches!(find.place, Place::Sky))
 }
 
 // ---- Places worth reaching ----
@@ -259,6 +263,7 @@ pub const LANDMARKS: [Landmark; 18] = [
     mark("south-gate", "South gate", 194.0, 70.0, 7.0),
 ];
 
+#[never_panics]
 pub fn landmark_at(at: Pt) -> Option<&'static Landmark> {
     static ALL: [Landmark; 18] = LANDMARKS;
     ALL.iter().find(|mark| dist(mark.at, at) <= mark.range)
@@ -335,6 +340,7 @@ pub const WARES: [Ware; 12] = [
     ware("goldleaf", "Gold leaf", "The valley's own gold, falling forever.", Kind::Trail, 4000.0, 35.0),
 ];
 
+#[never_panics]
 pub fn ware_by(id: &str) -> Option<&'static Ware> {
     static ALL: [Ware; 12] = WARES;
     ALL.iter().find(|ware| ware.id == id)
@@ -392,6 +398,7 @@ pub const WEEKLY: [Contract; 4] = [
     job("week-rare", "Pick up 20 rare finds or better this week", "rare", 20.0, 900.0, 200.0),
 ];
 
+#[never_panics]
 pub fn contract_by(id: &str) -> Option<&'static Contract> {
     static ALL: [&[Contract]; 4] = [&EASY, &STEADY, &BOLD, &WEEKLY];
     ALL.iter().flat_map(|group| group.iter()).find(|job| job.id == id)
@@ -445,16 +452,19 @@ const TITLES: [(f64, &str); 12] = [
     (0.0, "Newcomer"),
 ];
 
+#[never_panics]
 pub fn title(rank: f64) -> &'static str {
     TITLES.iter().find(|(from, _)| rank >= *from).map_or("Newcomer", |(_, title)| title)
 }
 
 /// The experience it takes to leave `rank`.
+#[never_panics]
 pub fn rank_cost(rank: f64) -> f64 {
     100.0 + (rank - 1.0) * 60.0 + (rank - 1.0) * (rank - 1.0) * 2.0
 }
 
 /// A rank, the experience into it, and what it needs.
+#[never_panics]
 pub fn rank_of(xp: f64) -> (f64, f64, f64) {
     let mut rank = 1.0;
     let mut left = xp.max(0.0);
@@ -471,6 +481,7 @@ pub fn rank_of(xp: f64) -> (f64, f64, f64) {
 }
 
 /// A snake's mastery, from the experience earned as it. At most 20.
+#[never_panics]
 pub fn mastery(xp: f64) -> f64 {
     (xp.max(0.0) / 60.0).sqrt().floor().min(20.0)
 }
@@ -518,7 +529,7 @@ pub fn catalogue(price: impl Fn(&Ware) -> f64) -> String {
             out.str("id", ware.id);
             out.str("name", ware.name);
             out.str("text", ware.text);
-            out.str("kind", if ware.kind == Kind::Trail { "trail" } else { "charm" });
+            out.str("kind", if matches!(ware.kind, Kind::Trail) { "trail" } else { "charm" });
             out.num("price", price(ware));
             out.num("rank", ware.rank);
             out.finish()
@@ -563,6 +574,7 @@ pub const OPEN_GROUND: [(f64, f64); 14] = [
 ];
 
 /// The piece of open ground whose distance from `at` is closest to `away`.
+#[never_panics]
 pub fn open_ground(at: Pt, away: f64) -> Pt {
     let mut best = pt(-53.0, 41.0);
     let mut least = f64::INFINITY;

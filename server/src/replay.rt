@@ -70,6 +70,7 @@ fn map_text(points: &str) -> String {
     out
 }
 
+#[never_panics]
 fn key_of(event: &Value) -> Key {
     num_in(event, "ws") as Key
 }

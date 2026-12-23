@@ -41,10 +41,12 @@ fn edge_guard(at: Pt, snake: Pt, moved_at: f64, now: f64) -> bool {
     })
 }
 
+#[never_panics]
 fn last_moved(body: &Body) -> f64 {
     body.moved_at.or(body.rattled_at).unwrap_or(0.0)
 }
 
+#[never_panics]
 fn out_of_play(player: &Player) -> bool {
     player.finished || player.passage.is_some() || player.hollow.is_some()
 }
@@ -88,7 +90,7 @@ impl Game {
                 if s.newborn() || out_of_play(s) || !free(&s.b) {
                     continue;
                 }
-                if fits(s.b.at, s.b.hidden, s.b.stance == Stance::Coil, last_moved(&s.b), range) {
+                if fits(s.b.at, s.b.hidden, matches!(s.b.stance, Stance::Coil), last_moved(&s.b), range) {
                     range = dist(at, s.b.at);
                     nearest = Some(Catch::Snake(SnakeRef::Player(s.key)));
                 }
@@ -100,7 +102,7 @@ impl Game {
                     if (a.b.hidden && mine_at(a.b.at.x).is_none()) || !free(&a.b) {
                         continue;
                     }
-                    if fits(a.b.at, a.b.hidden, a.b.stance == Stance::Coil, last_moved(&a.b), range) {
+                    if fits(a.b.at, a.b.hidden, matches!(a.b.stance, Stance::Coil), last_moved(&a.b), range) {
                         range = dist(at, a.b.at);
                         nearest = Some(Catch::Snake(SnakeRef::Wild(wild)));
                     }
@@ -219,6 +221,7 @@ impl Game {
     }
 
     /// Bring a snake into the open, whatever it was doing.
+    #[never_panics]
     fn disturb(&mut self, snake: SnakeRef) {
         match snake {
             SnakeRef::Player(key) => {
@@ -299,7 +302,7 @@ impl Game {
         let at = p.b.at;
         if !p.hiker()
             || p.finished
-            || stage == Stage::Newborn
+            || matches!(stage, Stage::Newborn)
             || mine_at(at.x).is_some()
             || p.protected(now)
             || dist(at, to) > 11.0
@@ -322,7 +325,7 @@ impl Game {
                 pursuer.progress = step + if now - pursuer.at < 500.0 { pursuer.progress } else { 0.0 };
                 pursuer.at = now;
             }
-            None => p.pursuers.push(Pursuer { id: id.to_string(), at: now, progress: step }),
+            None => p.pursuers.push(Pursuer { id: id.to_owned(), at: now, progress: step }),
         }
     }
 

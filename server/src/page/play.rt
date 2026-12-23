@@ -1,0 +1,184 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+//! What a player sees on the trail.
+
+use web::Html;
+
+use super::dialogs;
+
+/// The trail, and the dialogs that belong to it.
+#[never_panics]
+pub fn play(page: &mut Html) {
+    page.element("section", &[("id", "play"), ("hidden", "")], |section| {
+        section.element_text("canvas", &[("id", "trail"), ("aria-label", "Rattle Trail wilderness")], "");
+        readout(section);
+        section.element("div", &[("id", "omen"), ("hidden", "")], |part| {
+            part.element_text("strong", &[("id", "omen-name")], "");
+            part.element_text("span", &[("id", "omen-note")], "");
+        });
+        section.element_text("div", &[("id", "moment"), ("role", "status"), ("hidden", "")], "");
+        section.element_text("div", &[("id", "toasts"), ("role", "log")], "");
+        section.element("div", &[("id", "tip"), ("role", "status"), ("hidden", "")], |part| {
+            part.element("div", &[], |part| {
+                part.element_text("strong", &[("id", "tip-title")], "");
+                part.element_text("span", &[("id", "tip-text")], "");
+            });
+            part.element_text("button", &[("type", "button"), ("id", "tip-done")], "Got it");
+        });
+        tools(section);
+        guide(section);
+        section.element_text("div", &[("id", "hint")], "WASD move　 Drag to look　 Space jump　 C crouch　 E climb");
+        pad(section);
+        section.element("div", &[("id", "views"), ("class", "seg")], |part| {
+            part.element_text("button", &[("id", "view-eyes")], "Eyes");
+            part.element_text("button", &[("id", "view-follow")], "Follow");
+            part.element_text("button", &[("id", "view-trail")], "High");
+        });
+        section.element_text("div", &[("id", "ladders"), ("hidden", ""), ("aria-label", "Choose a cabin exit")], "");
+        dialogs::on_the_trail(section);
+    });
+}
+
+/// The run so far, at the top left.
+#[never_panics]
+fn readout(page: &mut Html) {
+    page.element("div", &[("class", "hud"), ("id", "stats")], |part| {
+        part.element_text("strong", &[("id", "objective")], "");
+        part.element_text("div", &[("id", "meters")], "");
+        part.element("div", &[("class", "track")], |part| {
+            part.element_text("div", &[("id", "progress")], "");
+        });
+        part.element_text("div", &[("id", "stats-row")], "");
+        part.element_text("div", &[("id", "banked"), ("hidden", "")], "");
+        part.element_text("div", &[("id", "honors"), ("hidden", "")], "");
+        part.element_text("div", &[("id", "kit"), ("hidden", "")], "");
+        part.element_text("div", &[("id", "protection"), ("hidden", "")], "");
+        part.element_text("div", &[("id", "balance"), ("hidden", "")], "");
+        part.element("div", &[("id", "stamina"), ("hidden", "")], |part| {
+            part.element_text("span", &[("id", "stamina-label")], "Sprint");
+            part.element("div", &[("class", "track")], |part| {
+                part.element_text("div", &[("id", "energy")], "");
+            });
+            part.element_text("span", &[("id", "energy-time")], "12 s");
+        });
+        part.element("div", &[("id", "legend"), ("hidden", "")], |part| {
+            part.element("div", &[], |part| {
+                part.element_text("strong", &[("id", "legend-rank")], "");
+                part.element_text("span", &[("id", "legend-amber")], "");
+            });
+            part.element("div", &[("class", "track")], |part| {
+                part.element_text("div", &[("id", "legend-xp")], "");
+            });
+            part.element("div", &[("id", "nerve")], |part| {
+                part.element_text("b", &[("id", "nerve-value")], "");
+                part.element("div", &[("class", "track")], |part| {
+                    part.element_text("div", &[("id", "nerve-bar")], "");
+                });
+            });
+            part.element_text("div", &[("id", "satchel"), ("role", "img")], "");
+            part.element_text("span", &[("id", "satchel-note")], "");
+        });
+        part.element_text("ul", &[("id", "tasks"), ("aria-label", "Contracts"), ("hidden", "")], "");
+    });
+}
+
+/// Buttons for the bag, the journal, the map, and the menu.
+#[never_panics]
+fn tools(page: &mut Html) {
+    page.element("div", &[("id", "tools")], |part| {
+        part.element_text("button", &[("id", "torch"), ("hidden", "")], "Extinguish torch");
+        part.element("button", &[("id", "bag-btn"), ("hidden", "")], |button| {
+            button.element("svg", &[("width", "18"), ("height", "18"), ("viewBox", "0 0 24 24"), ("fill", "none"), ("stroke", "currentColor"), ("stroke-width", "1.7"), ("aria-hidden", "true")], |svg| {
+                svg.element_text(
+                    "path",
+                    &[
+                        ("d", "M9 5V3q3-2 6 0v2M4 19v-7q0-7 8-7t8 7v7q0 3-3 3H7q-3 0-3-3Zm3 3v-6q0-2 2-2h6q2 0 2 2v6M7 9h10m-7 5v3"),
+                    ],
+                    "",
+                );
+            });
+            button.text(" Bag ");
+            button.element_text("kbd", &[], "I");
+        });
+        part.element("button", &[("id", "journal-btn"), ("hidden", "")], |button| {
+            button.text("Journal ");
+            button.element_text("kbd", &[], "J");
+        });
+        part.element("button", &[("id", "map-btn")], |button| {
+            button.text("Map ");
+            button.element_text("kbd", &[], "M");
+        });
+        part.element("button", &[("id", "menu-btn")], |button| {
+            button.text("Menu ");
+            button.element_text("kbd", &[], "Esc");
+        });
+        part.element_text("button", &[("id", "leave")], "Leave game");
+    });
+}
+
+/// What to do now, and the buttons to do it.
+#[never_panics]
+fn guide(page: &mut Html) {
+    page.element("div", &[("id", "guide")], |part| {
+        part.element("div", &[("id", "bond-meter"), ("hidden", "")], |part| {
+            part.element_text("span", &[], "");
+        });
+        part.element_text("div", &[("id", "status"), ("role", "status")], "");
+        part.element("div", &[("id", "actions")], |part| {
+            part.element("button", &[("id", "fish"), ("hidden", "")], |button| {
+                button.element_text("span", &[], "");
+                button.text(" ");
+                button.element_text("kbd", &[], "F");
+            });
+            part.element("button", &[("id", "claim"), ("hidden", "")], |button| {
+                button.element_text("span", &[], "Claim newborn");
+                button.text(" ");
+                button.element_text("kbd", &[], "F");
+            });
+            part.element("button", &[("id", "pick"), ("hidden", "")], |button| {
+                button.text("Take pickaxe & torch ");
+                button.element_text("kbd", &[], "F");
+            });
+            part.element_text("button", &[("id", "shaft"), ("hidden", "")], "Enter mine");
+            part.element("button", &[("id", "mine"), ("hidden", "")], |button| {
+                button.text("Strike vein ");
+                button.element_text("kbd", &[], "F");
+            });
+            part.element("button", &[("id", "claim-gem"), ("hidden", "")], |button| {
+                button.text("Take gem · Reveal habitat ");
+                button.element_text("kbd", &[], "F");
+            });
+        });
+        part.element("div", &[("id", "field-tools")], |part| {
+            part.element_text("button", &[("id", "staff"), ("hidden", "")], "Lift snake · Q");
+            part.element_text("button", &[("id", "sweep"), ("hidden", "")], "Fling snakes · R");
+            part.element_text("button", &[("id", "hatch"), ("hidden", "")], "Descend to basement · H");
+            part.element_text("button", &[("id", "kin"), ("hidden", "")], "Call kin · B");
+        });
+        part.element("div", &[("id", "fangs"), ("hidden", "")], |part| {
+            part.element_text("span", &[("aria-hidden", "true")], "◥　◤");
+            part.text(" ");
+            part.element_text("strong", &[], "");
+        });
+        part.element("div", &[("id", "snake-controls"), ("hidden", "")], |part| {
+            part.element_text("button", &[("id", "coil")], "Coil");
+            part.element_text("button", &[("id", "hide")], "Hide");
+            part.element_text("button", &[("id", "rattle")], "Rattle");
+            part.element_text("button", &[("id", "strike")], "Bite");
+            part.element_text("button", &[("id", "hunt")], "Hunt");
+        });
+    });
+}
+
+/// An arrow pad, for a phone.
+#[never_panics]
+fn pad(page: &mut Html) {
+    page.element("div", &[("id", "pad")], |part| {
+        part.element_text("button", &[("data-key", "w")], "↑");
+        part.element_text("button", &[("data-key", "a")], "←");
+        part.element_text("button", &[("data-key", "s")], "↓");
+        part.element_text("button", &[("data-key", "d")], "→");
+        part.element_text("button", &[("id", "sprint-pad"), ("data-key", "shift"), ("hidden", "")], "Run");
+    });
+}

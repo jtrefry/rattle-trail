@@ -1,8 +1,8 @@
 // Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
-// Writes src/client/page.ts: every id in public/index.html, and what kind of
-// element has it. A wrong id in the browser code is then a type error.
+// Reads the page, and writes src/client/page.ts: every id in it, and what kind
+// of element has it. `npm run api` runs this. A wrong id in the browser code is then a type error.
 import {readFileSync,writeFileSync} from "node:fs";
 import {fileURLToPath} from "node:url";
 
@@ -20,7 +20,8 @@ export function pageIds(html) {
   return `// Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
-// Written by tools/page-ids.mjs from public/index.html. Do not edit it: run \`npm run types\`.
+// Written by tools/page-ids.mjs from the page in server/src/page/. Do not edit
+// it: run \`npm run api\`.
 
 /** Every element of the page that has an id. */
 export interface Ids {
@@ -30,4 +31,4 @@ ${[...ids].map(([id,kind])=>`  ${JSON.stringify(id)}: ${kind};`).join("\n")}
 }
 
 if (process.argv[1]===fileURLToPath(import.meta.url))
-  writeFileSync(here("../src/client/page.ts"),pageIds(readFileSync(here("../public/index.html"),"utf8")));
+  writeFileSync(here("../src/client/page.ts"),pageIds(readFileSync(0,"utf8")));

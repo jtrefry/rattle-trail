@@ -72,6 +72,7 @@ impl Config {
         })
     }
 
+    #[never_panics]
     pub fn local(&self) -> bool {
         self.name == "local"
     }

@@ -311,7 +311,7 @@ impl World {
     pub fn play(&self, mut socket: WebSocket, account: &str) {
         let key = self.with(Game::new_key);
         let outgoing = Arc::new(Outgoing {
-            account: account.to_string(),
+            account: account.to_owned(),
             unsent: Mutex::new(Unsent::default()),
             ready: Condvar::new(),
         });
@@ -482,7 +482,7 @@ impl World {
 
     fn hatch(&self) {
         let Some(places) = self.with(Game::births_due) else { return };
-        let places: Vec<String> = places.iter().map(|place| place.to_string()).collect();
+        let places: Vec<String> = places.iter().map(|place| String::from(*place)).collect();
         if let Ok(Newborns { newborns }) = self.api.post("/newborns", &NewNewborns { count: places.len(), places }) {
             self.with(|game| game.births(&newborns));
         }
