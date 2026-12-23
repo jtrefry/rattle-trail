@@ -83,10 +83,11 @@ fn site(seed: &[u8; 32]) -> Option<(Pt, usize)> {
     let [first, a, b, c, d, ..] = *seed;
     let count = HABITATS.len();
     let first = usize::from(first);
-    if first >= 256 - 256 % count {
+    let rest = |value: usize| value.checked_rem(count).unwrap_or(0);
+    if first >= 256usize.saturating_sub(rest(256)) {
         return None;
     }
-    let zone = first % count;
+    let zone = rest(first);
     let area = HABITATS.get(zone)?;
     let at = pt(
         area.west + (area.east - area.west) * (f64::from(a) * 256.0 + f64::from(b)) / 65536.0,
@@ -99,7 +100,7 @@ fn site(seed: &[u8; 32]) -> Option<(Pt, usize)> {
 }
 
 fn hex(bytes: &[u8]) -> String {
-    let mut out = String::with_capacity(bytes.len() * 2);
+    let mut out = String::with_capacity(bytes.len().saturating_mul(2));
     for byte in bytes {
         out.push_str(&format!("{byte:02x}"));
     }
@@ -140,7 +141,7 @@ pub fn place_snake(snake: &mut Newborn, taken: &[Pt], now: f64, rng: &mut Rng) -
                 GUIDE.get(index).map_or("gem-1", |lead| lead.id)
             }
         };
-        snake.clue = clue.to_string();
+        snake.clue = clue.to_owned();
         snake.x = at.x;
         snake.z = at.z;
         snake.home_x = at.x;
@@ -153,6 +154,7 @@ pub fn place_snake(snake: &mut Newborn, taken: &[Pt], now: f64, rng: &mut Rng) -
     false
 }
 
+#[never_panics]
 fn habitat_of(snake: &Newborn) -> Option<&'static Habitat> {
     usize::try_from(snake.zone).ok().and_then(|zone| HABITATS.get(zone))
 }
@@ -168,6 +170,7 @@ pub fn hint_json(snake: &Newborn) -> String {
 }
 
 /// Difficulty is shared, so a new account cannot reset it.
+#[never_panics]
 pub fn pressure(claimed: f64) -> f64 {
     (1.0 + claimed / 3.0).log2().floor().min(3.0)
 }
@@ -228,8 +231,8 @@ pub fn wander(snake: &mut Newborn, now: f64, level: f64, rng: &mut Rng) {
             id: rng.uuid(),
             x: from.x,
             z: from.z,
-            kind: kind.to_string(),
-            direction: direction.to_string(),
+            kind: kind.to_owned(),
+            direction: direction.to_owned(),
             at: now,
             until: now + 90_000.0 - level * 15_000.0,
         });

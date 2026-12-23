@@ -17,8 +17,8 @@ Edit files as usual. The container notices when you save.
 | What you change | What happens |
 |---|---|
 | Browser code in `src/` | Built in about a second. Refresh the page. |
-| Pictures, models, or the page in `public/` | Refresh the page. |
-| Server code in `server/src/` | Built in about 10 seconds, or a minute the first time after a start. The server restarts, and the page reconnects or needs a refresh. |
+| Pictures, models, or the style sheet in `public/` | Refresh the page. |
+| Server code in `server/src/`, which holds the page too | Built in about 10 seconds, or a minute the first time after a start. The server restarts, and the page reconnects or needs a refresh. |
 
 If a server change does not build, the error is in the terminal and the last working server keeps running.
 

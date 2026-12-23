@@ -1,0 +1,206 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+//! How to play. The words are tables, so a new line is one line.
+
+use web::Html;
+
+use super::dialogs::close;
+use crate::game::goods::SETS;
+
+const LEAD: &str = "Explore the valley, pick up what glints, and get it somewhere safe before a snake gets you.";
+
+/// What a run is.
+const STEPS: [(&str, &str); 3] = [
+    ("Explore", "New ground turns up finds. Walk over a glint to put it in your satchel."),
+    (
+        "Bank or push on",
+        "Finds count only once banked. The longer you wait, the higher your nerve, and the more they are worth.",
+    ),
+    ("Grow", "Banked finds fill collections and raise your rank. Then go back out for more."),
+];
+
+/// Playing as a hiker.
+const HIKER: [&str; 4] = [
+    "Cross from the west to any east gate.",
+    "Bank by stepping inside a cabin, or by reaching an east gate.",
+    "A rattle means a snake is near. Step aside when it strikes.",
+    "Three bites end the run.",
+];
+
+/// Playing as a rattlesnake.
+const SNAKE: [&str; 4] = [
+    "Hide in cover and wait for a hiker.",
+    "Bite three times to drive a hiker off.",
+    "Bank by hiding, or by slipping into a hollow log.",
+    "Each snake you play gains mastery of its own.",
+];
+
+const NERVE: &str = "Nerve multiplies what your satchel is worth, from 1 up to 3 times. Finds, gems and close calls raise it, and it rises faster at night. Each bite lowers it. If a run ends with three bites, or you leave with finds you have not banked, only a quarter of them are saved. The best are saved first.";
+
+/// After how many finds and sets there are.
+const COLLECTIONS: &str = ". Finish a set and a companion walks with you. The journal hints at where to look.";
+
+/// What else a player builds up.
+const GROWTH: [(&str, &str); 4] = [
+    ("Ranks and craft", "Everything you do earns experience. Each rank gives a craft point for a skill."),
+    ("Amber", "Spend it at the trader on trails of light and charms. It is only ever earned by playing."),
+    ("Contracts", "Three new ones a day and one a week. They pay on their own."),
+    (
+        "Great events",
+        "Every few minutes something happens to the whole valley. Follow the arrow at the top of the screen.",
+    ),
+];
+
+/// A hiker's controls.
+const HIKER_KEYS: [(&str, &str); 8] = [
+    ("W A S D", "Walk"),
+    ("Drag", "Look around"),
+    ("Shift", "Sprint"),
+    ("Space", "Jump"),
+    ("C", "Crouch"),
+    ("E", "Climb"),
+    ("F", "Use, take or claim"),
+    ("I", "Bag"),
+];
+
+/// A rattlesnake's controls.
+const SNAKE_KEYS: [(&str, &str); 6] = [
+    ("W A S D", "Crawl"),
+    ("Drag", "Look around"),
+    ("Shift", "Burst"),
+    ("Space", "Bite"),
+    ("C", "Coil to bite all around"),
+    ("F", "Bond, or use a log"),
+];
+
+const BOTH_KEYS: &str = "Both: J journal, M map, Esc menu, + and − zoom. On a phone, use the arrow pad and the buttons on the screen.";
+
+/// More to do, each folded away.
+const MORE: [(&str, &str); 7] = [
+    (
+        "Sprinting and bursting",
+        "A hiker sprints on dry ground for up to 12 seconds. Release early to recharge as you walk. Empty the bar and you must recover for 8 seconds. A snake bursts for 3 seconds, then moves slowly for 8.",
+    ),
+    (
+        "Snakes to claim",
+        "Off the trail, look for shed skins, slither marks and disturbed leaves. Fresh signs show which way the snake went. As a hiker, get close and press F to claim it. As a snake, follow the scent arrow, press F close to it, and stay still until you bond. Claimed snakes are yours to play as.",
+    ),
+    (
+        "Fishing and cooking",
+        "West of each river crossing, take the tools with F. Chop the marked willow, cut flax, twist line and bind a rod. Face the water and cast. After a tug, F or movement releases the line before it reels itself in. Cook your catch on the iron range in either cabin. Trout heals one bite once in a run. Salmon doubles your sprint for 45 seconds.",
+    ),
+    (
+        "The walking stick",
+        "Equip the stick from your bag. Press Q to lift a coiled snake, or to catch one that waits at the edge of a refuge. Watch for escape bites every ten seconds. Press Q at the cabin cup to prepare a dose that heals one bite. Press R behind the brass porch line, or at a protected gate, to fling a pursuer.",
+    ),
+    (
+        "The mines",
+        "Approach a mine from the south. Take the pickaxe and torch, then go down. T turns the torch on and off. Strike a seam four times and collect the gem. Look beside the northern seams for stairs to the upper passages.",
+    ),
+    (
+        "Cabins below ground",
+        "Press H at the floor hatch opposite the stove, then choose a cabin with the numbered buttons.",
+    ),
+    (
+        "Logs, fissures and floats",
+        "As a snake, press F near an open log end or a narrow rock fissure. Crawl to an end of a log and aim outward to strike. A missed strike takes ten seconds to recover. If a hiker lifts you, press Space when the fangs open. Swim to a fishing float and press F to ride the line to the hiker.",
+    ),
+];
+
+const PRACTICE: &str = "Rowan is a practice hiker. Set how Rowan behaves in the menu as a snake. B calls a missing pattern after three credited bites. Each opposing player counts once in ten minutes.";
+
+#[never_panics]
+pub fn how(page: &mut Html) {
+    page.element("dialog", &[("id", "how"), ("aria-labelledby", "how-title")], |dialog| {
+        close(dialog, "Close how to play");
+        dialog.element_text("h2", &[("id", "how-title")], "How to play");
+        dialog.element_text("p", &[("class", "lead")], LEAD);
+        dialog.element("ol", &[("class", "steps")], |list| {
+            for (name, text) in &STEPS {
+                list.element("li", &[], |item| {
+                    item.element_text("strong", &[], name).text(" ").text(text);
+                });
+            }
+        });
+        dialog.element("div", &[("class", "cards")], |cards| {
+            role(cards, "As a hiker", &HIKER);
+            role(cards, "As a rattlesnake", &SNAKE);
+        });
+        dialog.element_text("h3", &[], "Nerve");
+        dialog.element_text("p", &[], NERVE);
+        dialog.element_text("h3", &[], "What you build up");
+        dialog.element("dl", &[], |list| {
+            list.element("div", &[], |row| {
+                row.element_text("dt", &[], "Collections");
+                row.element("dd", &[], collections);
+            });
+            for (name, text) in &GROWTH {
+                term(list, name, text);
+            }
+        });
+        dialog.element_text("h3", &[], "Controls");
+        dialog.element("div", &[("class", "cards")], |cards| {
+            keys(cards, "Hiker", &HIKER_KEYS);
+            keys(cards, "Rattlesnake", &SNAKE_KEYS);
+        });
+        dialog.element_text("p", &[("class", "fine")], BOTH_KEYS);
+        dialog.element_text("h3", &[], "More to do");
+        for (name, text) in &MORE {
+            more(dialog, &[], name, text);
+        }
+        more(dialog, &[("id", "how-practice"), ("hidden", "")], "Local practice", PRACTICE);
+        dialog.element("div", &[("class", "buttons")], |buttons| {
+            buttons.element_text("button", &[("id", "tips-again")], "Show the tips again");
+            buttons.element_text("button", &[("id", "how-done"), ("class", "primary")], "Got it");
+        });
+    });
+}
+
+#[never_panics]
+fn role(cards: &mut Html, title: &str, lines: &[&str]) {
+    cards.element("section", &[], |card| {
+        card.element_text("h3", &[], title);
+        card.element("ul", &[], |list| {
+            for line in lines {
+                list.element_text("li", &[], line);
+            }
+        });
+    });
+}
+
+/// Counted from the game's own list, so it is always right.
+#[never_panics]
+fn collections(text: &mut Html) {
+    let finds: usize = SETS.iter().fold(0, |count, set| count.saturating_add(set.finds.len()));
+    text.number(i64::try_from(finds).unwrap_or(0)).text(" finds in ");
+    text.number(i64::try_from(SETS.len()).unwrap_or(0)).text(" sets").text(COLLECTIONS);
+}
+
+#[never_panics]
+fn term(list: &mut Html, name: &str, text: &str) {
+    list.element("div", &[], |row| {
+        row.element_text("dt", &[], name);
+        row.element_text("dd", &[], text);
+    });
+}
+
+#[never_panics]
+fn keys(cards: &mut Html, title: &str, keys: &[(&str, &str)]) {
+    cards.element("section", &[], |card| {
+        card.element_text("h4", &[], title);
+        card.element("dl", &[("class", "keys")], |list| {
+            for (key, use_) in keys {
+                term(list, key, use_);
+            }
+        });
+    });
+}
+
+#[never_panics]
+fn more(dialog: &mut Html, attributes: &[(&'static str, &str)], name: &str, text: &str) {
+    dialog.element("details", attributes, |details| {
+        details.element_text("summary", &[], name);
+        details.element_text("p", &[], text);
+    });
+}

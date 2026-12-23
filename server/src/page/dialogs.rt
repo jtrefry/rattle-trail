@@ -1,0 +1,286 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+//! Dialogs. The browser code opens them and fills them in.
+
+use web::Html;
+
+/// The dialogs of a run.
+#[never_panics]
+pub fn on_the_trail(page: &mut Html) {
+    bag(page);
+    menu(page);
+    depart(page);
+    result(page);
+}
+
+/// The dialogs that open at camp too.
+#[never_panics]
+pub fn anywhere(page: &mut Html) {
+    journal(page);
+    ranks(page);
+    account(page);
+    portrait(page);
+    life(page);
+    swap(page);
+    map(page);
+}
+
+/// The button at the corner of a dialog. `what` is for screen readers.
+#[never_panics]
+pub fn close(dialog: &mut Html, what: &str) {
+    dialog.element_text("button", &[("class", "close"), ("aria-label", what)], "×");
+}
+
+/// What a hiker carries.
+#[never_panics]
+fn bag(page: &mut Html) {
+    page.element("dialog", &[("id", "bag"), ("aria-labelledby", "bag-title")], |dialog| {
+        close(dialog, "Close bag");
+        dialog.element_text("small", &[], "Field inventory");
+        dialog.element_text("h2", &[("id", "bag-title")], "Trail bag");
+        dialog.element_text("h3", &[], "Equipment");
+        dialog.element_text("div", &[("id", "gear-slots")], "");
+        dialog.element_text("h3", &[], "Supplies");
+        dialog.element_text("div", &[("id", "supplies")], "");
+        dialog.element_text("p", &[("id", "bag-help")], "");
+    });
+}
+
+/// Practice, sounds, and zoom.
+#[never_panics]
+fn menu(page: &mut Html) {
+    page.element("dialog", &[("id", "menu")], |dialog| {
+        close(dialog, "Close menu");
+        dialog.element_text("h2", &[], "Menu");
+        dialog.element_text("p", &[("id", "traits")], "");
+        training(dialog);
+        dialog.element("div", &[("class", "buttons")], |part| {
+            part.element_text("button", &[("class", "how-open")], "How to play");
+            part.element_text("button", &[("id", "menu-ranks"), ("hidden", "")], "Leaderboard");
+            part.element_text("button", &[("id", "mute")], "Mute sounds");
+            part.element("div", &[("id", "zoom")], |part| {
+                part.element_text("button", &[("id", "zoom-out"), ("aria-label", "Zoom out")], "−");
+                part.element_text("button", &[("id", "zoom-reset")], "Reset zoom");
+                part.element_text("button", &[("id", "zoom-in"), ("aria-label", "Zoom in")], "+");
+            });
+        });
+        dialog.element("details", &[("id", "speed"), ("hidden", "")], |part| {
+            part.element_text("summary", &[], "API timings");
+            part.element("p", &[], |p| {
+                p.text("Health ");
+                p.element_text("span", &[("id", "speed-health")], "");
+                p.void("br", &[]);
+                p.text("Totals ");
+                p.element_text("span", &[("id", "speed-totals")], "");
+                p.void("br", &[]);
+                p.text("Season ");
+                p.element_text("span", &[("id", "speed-season")], "");
+            });
+        });
+        dialog.element_text("button", &[("id", "resume"), ("class", "primary")], "Resume");
+    });
+}
+
+/// The practice hiker, for a snake to hunt.
+#[never_panics]
+fn training(page: &mut Html) {
+    page.element("section", &[("id", "training"), ("hidden", "")], |section| {
+        section.element_text("h3", &[], "Rowan · Practice hiker");
+        section.element_text("label", &[("for", "behavior")], "Behavior");
+        section.element("select", &[("id", "behavior")], |select| {
+            select.element_text("option", &[("value", "search")], "Search for snakes");
+            select.element_text("option", &[("value", "flee")], "Run away");
+            select.element_text("option", &[("value", "patrol")], "Patrol a path");
+            select.element_text("option", &[("value", "fish")], "Fish at the west bank");
+            select.element_text("option", &[("value", "hold")], "Stand still");
+            select.element_text("option", &[("value", "off")], "No practice hiker");
+        });
+        section.element_text("label", &[("for", "pace")], "Pace");
+        section.element("select", &[("id", "pace")], |select| {
+            select.element_text("option", &[("value", "1.5")], "Slow walk");
+            select.element_text("option", &[("value", "2.8"), ("selected", "")], "Brisk walk");
+            select.element_text("option", &[("value", "4.5")], "Run");
+        });
+        section.element_text("button", &[("id", "reset-hiker")], "Apply and reset nearby");
+    });
+}
+
+/// Leave before the end?
+#[never_panics]
+fn depart(page: &mut Html) {
+    page.element("dialog", &[("id", "depart"), ("aria-labelledby", "depart-heading")], |dialog| {
+        dialog.element_text("h2", &[("id", "depart-heading")], "Leave the trail?");
+        dialog.element_text("p", &[("id", "depart-detail")], "");
+        dialog.element("div", &[("class", "buttons")], |part| {
+            part.element_text("button", &[("id", "depart-confirm")], "Leave game");
+            part.element_text("button", &[("id", "stay"), ("class", "primary")], "Keep playing");
+        });
+    });
+}
+
+/// How the run went.
+#[never_panics]
+fn result(page: &mut Html) {
+    page.element("dialog", &[("id", "result")], |dialog| {
+        dialog.element_text("h2", &[("id", "outcome")], "");
+        dialog.element_text("p", &[("id", "tally")], "");
+        dialog.element_text("p", &[("id", "record")], "");
+        dialog.element("section", &[("id", "spoils"), ("hidden", "")], |section| {
+            section.element_text("div", &[("id", "spoils-list")], "");
+            section.element_text("p", &[("id", "spoils-best")], "");
+            section.element_text("p", &[("id", "spoils-goal")], "");
+        });
+        dialog.element("button", &[("id", "rerun"), ("class", "primary"), ("hidden", "")], |button| {
+            button.text("Go again ");
+            button.element_text("span", &[], "→");
+        });
+        dialog.element("button", &[("id", "again"), ("class", "primary")], |button| {
+            button.text("Return to camp ");
+            button.element_text("span", &[], "→");
+        });
+    });
+}
+
+/// Everything a player has built up.
+#[never_panics]
+fn journal(page: &mut Html) {
+    page.element("dialog", &[("id", "journal-book"), ("aria-labelledby", "journal-title")], |dialog| {
+        close(dialog, "Close journal");
+        dialog.element_text("h2", &[("id", "journal-title")], "Camp journal");
+        dialog.element("div", &[("class", "seg"), ("id", "journal-tabs"), ("role", "group"), ("aria-label", "Journal pages")], |part| {
+            part.element_text("button", &[("data-tab", "finds")], "Finds");
+            part.element_text("button", &[("data-tab", "contracts")], "Contracts");
+            part.element_text("button", &[("data-tab", "craft")], "Craft");
+            part.element_text("button", &[("data-tab", "trader")], "Trader");
+            part.element_text("button", &[("data-tab", "feats")], "Feats");
+            part.element_text("button", &[("data-tab", "legends")], "Legends");
+        });
+        dialog.element_text("p", &[("id", "journal-message"), ("role", "status")], "");
+        dialog.element_text("div", &[("id", "journal-page")], "");
+    });
+}
+
+/// The best scores.
+#[never_panics]
+fn ranks(page: &mut Html) {
+    page.element("dialog", &[("id", "ranks"), ("aria-labelledby", "ranking-title")], |dialog| {
+        close(dialog, "Close leaderboard");
+        dialog.element_text("h2", &[("id", "ranking-title")], "Leaderboard");
+        dialog.element("div", &[("class", "seg"), ("id", "rank-tabs"), ("role", "group"), ("aria-label", "Scores")], |part| {
+            part.element_text("button", &[("data-board", "run")], "This run");
+            part.element_text("button", &[("data-board", "hiker")], "Hikers");
+            part.element_text("button", &[("data-board", "snake")], "Snakes");
+            part.element_text("button", &[("data-board", "total")], "Overall");
+            part.element_text("button", &[("data-board", "individual")], "Individuals");
+        });
+        dialog.element_text("p", &[("id", "rank-scope")], "");
+        dialog.element_text("ol", &[("id", "rank-list"), ("aria-live", "polite")], "");
+        dialog.element_text("p", &[("id", "rank-help")], "");
+    });
+}
+
+/// Username and passkeys.
+#[never_panics]
+fn account(page: &mut Html) {
+    page.element("dialog", &[("id", "account"), ("aria-labelledby", "account-title")], |dialog| {
+        close(dialog, "Close account");
+        dialog.element_text("h2", &[("id", "account-title")], "Account");
+        dialog.element("form", &[("id", "rename")], |form| {
+            form.element_text("label", &[("for", "username")], "Username");
+            form.element("div", &[], |part| {
+                part.void(
+                    "input",
+                    &[
+                        ("id", "username"),
+                        ("minlength", "3"),
+                        ("maxlength", "20"),
+                        ("pattern", "[A-Za-z0-9][A-Za-z0-9_\\-]*"),
+                        ("title", "Letters, digits, - and _"),
+                        ("required", ""),
+                        ("autocomplete", "off"),
+                        ("autocapitalize", "none"),
+                        ("spellcheck", "false"),
+                    ],
+                );
+                part.element_text("button", &[], "Change");
+            });
+        });
+        dialog.element_text("h3", &[], "Passkeys");
+        dialog.element_text("p", &[("id", "account-state")], "");
+        dialog.element_text("ul", &[("id", "passkeys")], "");
+        dialog.element_text("button", &[("id", "add-passkey"), ("class", "primary")], "Save my snakes");
+        dialog.element_text("p", &[("id", "account-message"), ("role", "status")], "");
+        dialog.element("div", &[("id", "sign-outs"), ("hidden", "")], |part| {
+            part.element_text("button", &[("class", "plain"), ("id", "sign-out")], "Sign out");
+            part.element_text("button", &[("class", "plain"), ("id", "sign-out-everywhere")], "Sign out everywhere");
+        });
+        dialog.element_text(
+            "p",
+            &[("class", "fine")],
+            "We keep your username, your passkeys and your game. We never ask for an email address or your real name.",
+        );
+    });
+}
+
+/// A snake's picture.
+#[never_panics]
+fn portrait(page: &mut Html) {
+    page.element("dialog", &[("id", "portrait"), ("aria-labelledby", "portrait-name")], |dialog| {
+        close(dialog, "Close portrait");
+        dialog.element_text("h2", &[("id", "portrait-name")], "");
+        dialog.void("img", &[("id", "portrait-picture"), ("alt", ""), ("width", "1536"), ("height", "1536")]);
+        dialog.element_text("p", &[("id", "portrait-traits")], "");
+    });
+}
+
+/// A snake's history.
+#[never_panics]
+fn life(page: &mut Html) {
+    page.element("dialog", &[("id", "life"), ("aria-labelledby", "life-name")], |dialog| {
+        close(dialog, "Close history");
+        dialog.element_text("div", &[("class", "folio"), ("id", "life-identity")], "");
+        dialog.element_text("h2", &[("id", "life-name")], "");
+        dialog.element_text("div", &[("id", "life-style")], "");
+        dialog.element_text("dl", &[("id", "life-totals")], "");
+        dialog.element_text("h3", &[], "Distinctions");
+        dialog.element_text("div", &[("id", "life-marks")], "");
+        dialog.element_text("h3", &[], "History");
+        dialog.element_text("ol", &[("id", "life-log")], "");
+        dialog.element_text(
+            "p",
+            &[("class", "fine")],
+            "This record stays with the snake. Marks and titles never change its abilities.",
+        );
+    });
+}
+
+/// Trade snakes, in practice.
+#[never_panics]
+fn swap(page: &mut Html) {
+    page.element("dialog", &[("id", "swap"), ("aria-labelledby", "swap-title")], |dialog| {
+        close(dialog, "Close swaps");
+        dialog.element_text("div", &[("class", "folio")], "Local practice");
+        dialog.element_text("h2", &[("id", "swap-title")], "Swap snakes");
+        dialog.element_text(
+            "p",
+            &[("class", "fine")],
+            "Exchange one snake for another. Only the snake and its history change hands. Both players approve the pair.",
+        );
+        dialog.element_text("div", &[("id", "swap-panel")], "");
+        dialog.element_text("button", &[("class", "plain"), ("id", "swap-refresh")], "Refresh swap");
+        dialog.element_text("p", &[("role", "status"), ("id", "swap-message")], "");
+    });
+}
+
+/// The map, and notes on what is near.
+#[never_panics]
+fn map(page: &mut Html) {
+    page.element("dialog", &[("id", "map")], |dialog| {
+        close(dialog, "Close map");
+        dialog.element_text("h2", &[("id", "map-title")], "Trail map");
+        dialog.element_text("canvas", &[("id", "chart"), ("width", "1280"), ("height", "320")], "");
+        dialog.element_text("p", &[("id", "map-note")], "");
+        dialog.element_text("section", &[("id", "field-notes"), ("hidden", "")], "");
+    });
+}

@@ -16,10 +16,12 @@ pub struct Out {
 }
 
 impl Out {
+    #[never_panics]
     pub fn new() -> Out {
-        Out { text: "{".to_string(), first: true }
+        Out { text: "{".to_owned(), first: true }
     }
 
+    #[never_panics]
     fn key(&mut self, key: &str) {
         if !self.first {
             self.text.push(',');
@@ -63,12 +65,14 @@ impl Out {
         }
     }
 
+    #[never_panics]
     pub fn bool(&mut self, key: &str, value: bool) {
         self.key(key);
         self.text.push_str(if value { "true" } else { "false" });
     }
 
     /// A flag, left out while it is false.
+    #[never_panics]
     pub fn flag(&mut self, key: &str, value: bool) {
         if value {
             self.bool(key, true);
@@ -76,6 +80,7 @@ impl Out {
     }
 
     /// A field whose value is already JSON.
+    #[never_panics]
     pub fn raw(&mut self, key: &str, value: &str) {
         self.key(key);
         self.text.push_str(value);
@@ -87,6 +92,7 @@ impl Out {
     }
 
     /// Fields already written as `"a":1,"b":2`.
+    #[never_panics]
     pub fn fields(&mut self, fields: &str) {
         if fields.is_empty() {
             return;
@@ -98,6 +104,7 @@ impl Out {
         self.text.push_str(fields);
     }
 
+    #[never_panics]
     pub fn finish(mut self) -> String {
         self.text.push('}');
         self.text
@@ -141,14 +148,16 @@ fn quote(value: &str, out: &mut String) {
 
 /// A JSON value as text. Values here never hold NaN, the one failure.
 pub fn text_of(value: &Value) -> String {
-    json::to_string(value).unwrap_or_else(|_| "null".to_string())
+    json::to_string(value).unwrap_or_else(|_| "null".to_owned())
 }
 
 /// A number field, or NaN.
+#[never_panics]
 pub fn num_in(value: &Value, key: &str) -> f64 {
     as_num(value.get(key)).unwrap_or(f64::NAN)
 }
 
+#[never_panics]
 pub fn as_num(value: Option<&Value>) -> Option<f64> {
     match value {
         Some(Value::Number(Number::I64(number))) => Some(*number as f64),
@@ -157,10 +166,12 @@ pub fn as_num(value: Option<&Value>) -> Option<f64> {
     }
 }
 
+#[never_panics]
 pub fn str_in<'a>(value: &'a Value, key: &str) -> &'a str {
     value.get(key).and_then(Value::as_str).unwrap_or("")
 }
 
+#[never_panics]
 pub fn opt_str_in(value: &Value, key: &str) -> Option<String> {
-    value.get(key).and_then(Value::as_str).map(str::to_string)
+    value.get(key).and_then(Value::as_str).map(str::to_owned)
 }

@@ -45,7 +45,7 @@ impl Game {
     }
 
     fn preview(&mut self, swap: Option<Swap>, account: &str) -> Answer {
-        let Some(swap) = swap else { return Ok("{\"offer\":null}".to_string()) };
+        let Some(swap) = swap else { return Ok("{\"offer\":null}".to_owned()) };
         let mine = swap.from == account;
         let mut out = Out::new();
         out.str("code", &swap.code);
@@ -60,7 +60,7 @@ impl Game {
         }
         if let Some((holder, id)) = incoming {
             let Some(snake) = self.side(&holder, &id) else {
-                return Ok("{\"offer\":{\"error\":\"The selected snake is no longer available.\"}}".to_string());
+                return Ok("{\"offer\":{\"error\":\"The selected snake is no longer available.\"}}".to_owned());
             };
             let record = life(&mut self.store, &snake);
             out.raw("incoming", &life_json(&record));
@@ -106,8 +106,8 @@ impl Game {
                     let code: String = self.rng.uuid().chars().filter(|c| *c != '-').take(16).collect();
                     let swap = Swap {
                         code,
-                        from: account.to_string(),
-                        left: request.id.to_string(),
+                        from: account.to_owned(),
+                        left: request.id.to_owned(),
                         reply: None,
                         expires: now + LIFETIME,
                     };
@@ -121,7 +121,7 @@ impl Game {
                         && swap.left == request.want
                 });
                 if let Some(swap) = open {
-                    swap.reply = Some((account.to_string(), request.id.to_string()));
+                    swap.reply = Some((account.to_owned(), request.id.to_owned()));
                     let swap = swap.clone();
                     return self.preview(Some(swap), account);
                 }

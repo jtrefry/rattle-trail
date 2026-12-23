@@ -34,6 +34,7 @@ pub enum Kind {
 const KINDS: [Kind; 4] = [Kind::Starfall, Kind::Stag, Kind::Thunder, Kind::Rush];
 
 impl Kind {
+    #[never_panics]
     pub fn id(self) -> &'static str {
         match self {
             Kind::Starfall => "starfall",
@@ -43,6 +44,7 @@ impl Kind {
         }
     }
 
+    #[never_panics]
     fn name(self) -> &'static str {
         match self {
             Kind::Starfall => "Starfall",
@@ -52,6 +54,7 @@ impl Kind {
         }
     }
 
+    #[never_panics]
     fn text(self) -> &'static str {
         match self {
             Kind::Starfall => "Stars are falling on the valley. Reach them before they cool.",
@@ -61,6 +64,7 @@ impl Kind {
         }
     }
 
+    #[never_panics]
     fn lasts(self) -> f64 {
         match self {
             Kind::Starfall => 150_000.0,
@@ -111,6 +115,7 @@ pub struct Omen {
 
 impl Omen {
     /// Change what one player has done, and give it back.
+    #[never_panics]
     fn share(&mut self, key: Key, change: impl FnOnce(&mut Share)) -> Share {
         let mut share = Share { key, amount: 0.0, paid: false };
         if let Some(had) = self.shares.iter().find(|share| share.key == key) {
@@ -122,6 +127,7 @@ impl Omen {
         share
     }
 
+    #[never_panics]
     fn drop_mote(&mut self, at: Pt, lands: f64, until: f64) {
         self.ids = self.ids.wrapping_add(1);
         self.motes.push(Mote { id: self.ids, at, lands, until, taken: Vec::new() });
@@ -289,7 +295,7 @@ impl Game {
             omen.shown_at = now;
         }
         let seen: Vec<Key> = if show {
-            around.iter().filter(|(_, at, _)| dist(*at, omen.at) < 60.0 || omen.kind == Kind::Starfall).map(|(key, _, _)| *key).collect()
+            around.iter().filter(|(_, at, _)| dist(*at, omen.at) < 60.0 || matches!(omen.kind, Kind::Starfall)).map(|(key, _, _)| *key).collect()
         } else {
             Vec::new()
         };
@@ -315,12 +321,12 @@ impl Game {
                 continue;
             }
             let share = omen.share(*key, |share| share.amount += got);
-            let enough = share.amount >= if omen.kind == Kind::Rush { 8.0 } else { 2.0 };
+            let enough = share.amount >= if matches!(omen.kind, Kind::Rush) { 8.0 } else { 2.0 };
             let first = enough && !share_paid(omen, *key);
-            let what = if omen.kind == Kind::Rush { "Amber" } else { "Fallen star" };
+            let what = if matches!(omen.kind, Kind::Rush) { "Amber" } else { "Fallen star" };
             self.deed(*key, &[], pay(worth.0 * got, worth.1 * got), what);
             if first {
-                let prize = if omen.kind == Kind::Rush { "cinder" } else { "stardust" };
+                let prize = if matches!(omen.kind, Kind::Rush) { "cinder" } else { "stardust" };
                 self.reward(*key, *at, prize, "comet", 8.0, (60.0, 15.0));
             }
         }
@@ -441,7 +447,7 @@ impl Game {
             if got == 0 {
                 continue;
             }
-            omen.gathered += got;
+            omen.gathered = omen.gathered.saturating_add(got);
             omen.share(*key, |share| share.amount += got as f64);
             self.deed(*key, &[], pay(18.0 * got as f64, 4.0 * got as f64), "Thunder scale");
         }
@@ -478,7 +484,7 @@ impl Game {
         let mine = omen.shares.iter().find(|share| share.key == player.key).map_or(0.0, |share| share.amount);
         let (got, need) = match omen.kind {
             Kind::Stag => (mine.min(STAG_SECONDS).floor(), STAG_SECONDS),
-            Kind::Thunder => (omen.gathered as f64, (omen.gathered + omen.motes.len()) as f64),
+            Kind::Thunder => (omen.gathered as f64, omen.gathered.saturating_add(omen.motes.len()) as f64),
             _ => (mine, 0.0),
         };
         let mut out = Out::new();
@@ -504,6 +510,7 @@ impl Game {
 }
 
 /// Whether this player has had their share. Marks it as had.
+#[never_panics]
 fn share_paid(omen: &mut Omen, key: Key) -> bool {
     let mut had = false;
     omen.share(key, |share| had = std::mem::replace(&mut share.paid, true));

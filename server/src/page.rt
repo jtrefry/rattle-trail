@@ -1,0 +1,58 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+//! The one page of the game.
+//!
+//! Each part is a component: a function that writes into a `&mut Html`, and
+//! that the compiler proves cannot panic. The browser code finds elements by
+//! id, and `npm run api` gives it a type for each one.
+
+mod dialogs;
+mod gate;
+mod how;
+mod play;
+
+use web::Html;
+
+/// The page, with the URL of its style sheet and of its script.
+#[never_panics]
+pub fn page(style: &str, script: &str) -> Html {
+    let mut page = Html::new();
+    page.doctype().element("html", &[("lang", "en")], |html| {
+        html.element("head", &[], |head| {
+            head.void("meta", &[("charset", "utf-8")]);
+            head.void("meta", &[("name", "viewport"), ("content", "width=device-width, initial-scale=1")]);
+            head.void("meta", &[("name", "theme-color"), ("content", "#0d211f")]);
+            head.element_text("title", &[], "Rattle Trail");
+            head.void("link", &[("rel", "stylesheet"), ("href", style)]);
+            // There is no icon. This keeps browsers from asking for one.
+            head.append(&Html::trusted("<link rel=\"icon\" href=\"data:,\">"));
+        });
+        html.element("body", &[], |body| {
+            body.element("main", &[], |main| {
+                gate::gate(main);
+                play::play(main);
+                how::how(main);
+                dialogs::anywhere(main);
+            });
+            body.element_text("script", &[("src", script)], "");
+        });
+    });
+    page
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_id_is_used_once() {
+        let page = page("/style.css", "/game.js").into_string();
+        let mut ids: Vec<&str> = page.split(" id=\"").skip(1).filter_map(|rest| rest.split('"').next()).collect();
+        let all = ids.len();
+        ids.sort();
+        ids.dedup();
+        assert!(all > 150);
+        assert_eq!(ids.len(), all);
+    }
+}

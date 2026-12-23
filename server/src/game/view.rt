@@ -17,6 +17,7 @@ use super::state::{Body, Effect, Game, Key, Kit, Player, SnakeRef, Species, Trai
 use super::tracking::{clear_path, evidence, hint_json, pressure, scent};
 use super::util::{dist, Pt};
 
+#[never_panics]
 fn near(a: Pt, b: Pt, range: f64) -> bool {
     dist(a, b) <= range
 }
@@ -39,7 +40,7 @@ fn kit_json(kit: &Kit) -> String {
     }
     if let Some((species, cooked)) = kit.meal {
         out.str("meal", if cooked { "cooked" } else { "raw" });
-        out.str("species", if species == Species::Salmon { "salmon" } else { "trout" });
+        out.str("species", if matches!(species, Species::Salmon) { "salmon" } else { "trout" });
     }
     out.time("cooking", kit.cooking);
     out.flag("troutUsed", kit.trout_used);
@@ -137,15 +138,18 @@ fn snake_json(p: &Player, carried_by: Option<&str>, now: f64) -> String {
     out.finish()
 }
 
+#[never_panics]
 fn last_mark(life: &Life) -> Option<&str> {
     life.marks.last().map(String::as_str)
 }
 
 impl Game {
+    #[never_panics]
     fn id_of(&self, key: Option<Key>) -> Option<&str> {
         key.and_then(|key| self.player(key)).map(|player| player.id.as_str())
     }
 
+    #[never_panics]
     fn carried_id(&self, p: &Player) -> Option<&str> {
         match p.carry? {
             SnakeRef::Player(key) => self.id_of(Some(key)),
@@ -168,7 +172,7 @@ impl Game {
                 if !near(p.b.at, at, p.discovery_range()) || !clear_path(p.b.at, at) {
                     continue;
                 }
-                let find = if self.practice { snake.lineage().to_string() } else { snake.id.clone() };
+                let find = if self.practice { snake.lineage().to_owned() } else { snake.id.clone() };
                 finds.push((snake.id.clone(), find));
                 let stage = Stage::at(snake.born_at, now);
                 let reach = if p.hiker() {

@@ -1,7 +1,8 @@
 // Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
-// Written by tools/page-ids.mjs from public/index.html. Do not edit it: run `npm run types`.
+// Written by tools/page-ids.mjs from the page in server/src/page/. Do not edit
+// it: run `npm run api`.
 
 /** Every element of the page that has an id. */
 export interface Ids {

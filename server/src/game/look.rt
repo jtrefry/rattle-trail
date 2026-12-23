@@ -34,10 +34,11 @@ impl FromJson for Look {
 
 impl Look {
     /// The look in `value`, if every field is one of the allowed choices.
+    #[never_panics]
     pub fn from_value(value: &Value) -> Option<Look> {
         let pick = |key: &str, allowed: &[&str]| -> Option<String> {
             let choice = str_in(value, key);
-            allowed.iter().find(|item| **item == choice).map(|item| item.to_string())
+            allowed.iter().find(|item| **item == choice).map(|item| String::from(*item))
         };
         let height = as_num(value.get("height"))?;
         if height != height.floor() || !(92.0..=108.0).contains(&height) {
@@ -65,10 +66,10 @@ impl Look {
             seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
             let count = u32::try_from(items.len()).unwrap_or(1).max(1);
             let index = usize::try_from(seed % count).unwrap_or(0);
-            items.get(index).copied().unwrap_or("pine").to_string()
+            items.get(index).copied().unwrap_or("pine").to_owned()
         };
         Look {
-            body: BODIES[0].to_string(),
+            body: BODIES[0].to_owned(),
             height: 100,
             skin: pick(&SKINS),
             hair: pick(&HAIRS),

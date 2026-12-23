@@ -125,6 +125,7 @@ struct PasskeyId<'a> {
 
 /// Accounts are 32 random hex digits. Nobody types one: the browser holds it
 /// in a signed cookie.
+#[never_panics]
 fn is_account(text: &str) -> bool {
     text.len() == 32 && text.bytes().all(|byte| byte.is_ascii_hexdigit())
 }

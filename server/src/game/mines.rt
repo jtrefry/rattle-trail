@@ -51,16 +51,19 @@ pub struct Mine {
 const TOP: i64 = -12;
 
 impl Mine {
+    #[never_panics]
     fn symbol(&self, i: i64, j: i64) -> u8 {
-        let row = usize::try_from(j - TOP).ok().and_then(|row| self.rows.get(row));
+        let row = usize::try_from(j.saturating_sub(TOP)).ok().and_then(|row| self.rows.get(row));
         let cell = usize::try_from(i).ok().and_then(|column| row.and_then(|row| row.get(column)));
         cell.copied().unwrap_or(b' ')
     }
 
+    #[never_panics]
     pub fn open(&self, i: i64, j: i64) -> bool {
         self.symbol(i, j) != b' '
     }
 
+    #[never_panics]
     fn lateral(&self, z: f64) -> f64 {
         if z <= FIRST || z >= RAIL_END {
             return 0.0;
@@ -70,6 +73,7 @@ impl Mine {
     }
 
     /// Bend a survey point into the eroded cave.
+    #[never_panics]
     pub fn cave_point(&self, x: f64, z: f64) -> Pt {
         if z <= FIRST || z >= RAIL_END {
             return pt(x, z);
@@ -80,6 +84,7 @@ impl Mine {
     }
 
     /// The inverse of [`Mine::cave_point`].
+    #[never_panics]
     pub fn survey_point(&self, x: f64, z: f64) -> Pt {
         if z <= FIRST || z >= RAIL_END {
             return pt(x, z);
@@ -95,10 +100,12 @@ impl Mine {
         pt(x - self.lateral(z), z)
     }
 
+    #[never_panics]
     fn column(&self, x: f64) -> i64 {
         super::util::round((x - self.origin) / CELL) as i64
     }
 
+    #[never_panics]
     pub fn blocked(&self, x: f64, z: f64, radius: f64) -> bool {
         for (at, size) in &self.stalagmites {
             let (dx, dz, reach) = (x - at.x, z - at.z, radius + size);
@@ -151,11 +158,13 @@ impl Mine {
     }
 
     /// Standing by the way out.
+    #[never_panics]
     pub fn near_exit(&self, at: Pt) -> bool {
         (at.x - self.exit.x).hypot(at.z - self.exit.z) < 3.3
     }
 }
 
+#[never_panics]
 fn longitudinal(x: f64) -> f64 {
     4.3 * (x / 8.6).sin() + 1.6 * (x / 3.9).cos()
 }
@@ -293,7 +302,7 @@ fn survey(
                     id: format!("gem-{}", symbol - b'0'),
                     x,
                     z: z - CELL / 2.0 + 0.68,
-                    name: stone.to_string(),
+                    name: stone.to_owned(),
                 });
             }
             mine.cells.push(Cell { i, j, x, z, symbol, narrow: None });

@@ -119,6 +119,7 @@ pub enum Role {
 }
 
 impl Role {
+    #[never_panics]
     pub fn name(self) -> &'static str {
         match self {
             Role::Hiker => "hiker",
@@ -135,6 +136,7 @@ pub enum Water {
 }
 
 impl Water {
+    #[never_panics]
     pub fn name(self) -> &'static str {
         match self {
             Water::Wade => "wade",
@@ -143,11 +145,13 @@ impl Water {
     }
 }
 
+#[never_panics]
 pub fn is_finish(at: Pt) -> bool {
     FINISHES.iter().any(|gate| at.x >= gate.x - 1.0 && (at.z - gate.z).abs() <= 3.0)
 }
 
 /// The hollow log whose open end is at `at`.
+#[never_panics]
 pub fn log_mouth(at: Pt) -> Option<Pt> {
     LOGS.iter().skip(1).chain(RIVER_LOGS.iter()).copied().find(|log| {
         ((at.x - log.x).abs() - 1.92).abs() < 0.76 && (at.z - log.z).abs() < 0.6
@@ -155,6 +159,7 @@ pub fn log_mouth(at: Pt) -> Option<Pt> {
 }
 
 /// The cabin whose floor or porch `at` is on.
+#[never_panics]
 pub fn cabin_zone(at: Pt) -> Option<usize> {
     CABINS.iter().position(|c| {
         (at.x - c.x).abs() < 2.55 && at.z > c.z - 2.15 && at.z < c.z + PORCH_EDGE
@@ -162,11 +167,13 @@ pub fn cabin_zone(at: Pt) -> Option<usize> {
 }
 
 /// The cabin `at` is inside.
+#[never_panics]
 pub fn refuge(at: Pt) -> Option<usize> {
     CABINS.iter().position(|c| (at.x - c.x).abs() < 2.1 && at.z > c.z - 1.7 && at.z < c.z + 1.75)
 }
 
 /// Beside a cabin's stove.
+#[never_panics]
 pub fn at_range(at: Pt) -> bool {
     refuge(at)
         .and_then(|cabin| CABINS.get(cabin))
@@ -202,23 +209,26 @@ const SQUARE: f64 = 4.0;
 const COLUMNS: i64 = 82;
 const ROWS: i64 = 22;
 
+#[never_panics]
 fn square(x: f64, z: f64) -> (i64, i64) {
     (((x - MIN_X) / SQUARE).floor() as i64, (z / SQUARE).floor() as i64)
 }
 
+#[never_panics]
 fn slot(column: i64, row: i64) -> Option<usize> {
     if column < 0 || row < 0 || column >= COLUMNS || row >= ROWS {
         return None;
     }
-    usize::try_from(row * COLUMNS + column).ok()
+    usize::try_from(row.saturating_mul(COLUMNS).saturating_add(column)).ok()
 }
 
+#[never_panics]
 fn hits(grid: &[Vec<(Pt, f64)>], x: f64, z: f64, radius: f64) -> bool {
     let (column, row) = square(x, z);
     // No trunk or boulder is wider than half a square.
     for dr in -1..=1i64 {
         for dc in -1..=1i64 {
-            let Some(items) = slot(column + dc, row + dr).and_then(|slot| grid.get(slot)) else {
+            let Some(items) = slot(column.saturating_add(dc), row.saturating_add(dr)).and_then(|slot| grid.get(slot)) else {
                 continue;
             };
             if items.iter().any(|(at, size)| near_circle(x, z, at.x, at.z, size + radius)) {
@@ -235,6 +245,7 @@ struct Mulberry {
 }
 
 impl Mulberry {
+    #[never_panics]
     fn next(&mut self) -> f64 {
         self.state = self.state.wrapping_add(0x6d2b_79f5);
         let state = self.state;
@@ -352,7 +363,7 @@ pub fn blocked(at: Pt, role: Role) -> bool {
 
 pub fn blocked_with(at: Pt, role: Role, jump: bool, climb: bool) -> bool {
     let Pt { x, z } = at;
-    let snake = role == Role::Snake;
+    let snake = matches!(role, Role::Snake);
     let radius = if snake { SNAKE_RADIUS } else { HIKER_RADIUS };
     if let Some(mine) = mine_at(x) {
         return mine.blocked(x, z, radius);
@@ -392,6 +403,7 @@ pub fn blocked_with(at: Pt, role: Role, jump: bool, climb: bool) -> bool {
         || LOGS.iter().chain(RIVER_LOGS.iter()).any(|log| near_log(x, z, *log, radius))
 }
 
+#[never_panics]
 pub fn near_climb(at: Pt) -> bool {
     (at.x > 66.4 && at.x < 70.2)
         || CABINS.iter().any(|cabin| {
@@ -399,22 +411,27 @@ pub fn near_climb(at: Pt) -> bool {
         })
 }
 
+#[never_panics]
 fn in_river(x: f64) -> bool {
     x > 35.0 && x < 45.0
 }
 
+#[never_panics]
 pub fn river(at: Pt) -> bool {
     in_river(at.x)
 }
 
+#[never_panics]
 fn in_pond(x: f64, z: f64) -> bool {
     (x - 20.0).hypot(z - 58.0) < 5.6 || (x - 50.0).hypot(z - 18.0) < 3.7 || (x - 28.0).hypot(z - 30.0) < 3.2
 }
 
+#[never_panics]
 pub fn in_water(at: Pt) -> bool {
     in_river(at.x) || in_pond(at.x, at.z)
 }
 
+#[never_panics]
 pub fn water_mode(at: Pt) -> Option<Water> {
     if in_river(at.x) && at.x > 37.2 && at.x < 42.8 {
         Some(Water::Swim)
@@ -426,23 +443,28 @@ pub fn water_mode(at: Pt) -> Option<Water> {
 }
 
 /// Water as a snake meets it: always a swim.
+#[never_panics]
 pub fn swims(at: Pt) -> Option<Water> {
     if in_water(at) { Some(Water::Swim) } else { None }
 }
 
+#[never_panics]
 pub fn on_trail(at: Pt) -> bool {
     near_trail(at.x, at.z, 1.2)
 }
 
+#[never_panics]
 pub fn near_trail(x: f64, z: f64, width: f64) -> bool {
     TRAILS.iter().any(|(x1, z1, x2, z2)| segment_distance(x, z, *x1, *z1, *x2, *z2) < width)
 }
 
+#[never_panics]
 fn in_river_bank(x: f64, z: f64, radius: f64) -> bool {
     let bank = (x - 34.6).abs() < 0.35 + radius || (x - 45.4).abs() < 0.35 + radius;
     bank && !near_trail(x, z, 1.5)
 }
 
+#[never_panics]
 fn in_cabin_wall(x: f64, z: f64, cabin: Pt, radius: f64) -> bool {
     let (lx, lz) = (x - cabin.x, z - cabin.z);
     let (half_x, half_z, thick) = (2.1, 1.7, 0.2);
@@ -455,6 +477,7 @@ fn in_cabin_wall(x: f64, z: f64, cabin: Pt, radius: f64) -> bool {
     !(lx.abs() < half_x - thick - radius && lz.abs() < half_z - thick - radius)
 }
 
+#[never_panics]
 fn in_cave_wall(x: f64, z: f64, cave: Pt, radius: f64) -> bool {
     let (lx, lz) = (x - cave.x, z - cave.z);
     let mouth = lx.abs() < 0.7 && lz > 0.2 && lz < 2.4;
@@ -475,6 +498,7 @@ fn in_mine_wall(x: f64, z: f64, radius: f64) -> bool {
     })
 }
 
+#[never_panics]
 fn in_cliff_face(x: f64, z: f64) -> bool {
     if x <= 68.35 || x >= 77.0 {
         return false;
@@ -482,15 +506,18 @@ fn in_cliff_face(x: f64, z: f64) -> bool {
     !near_trail(x, z, 2.1) && (x - 70.0).hypot(z - 54.0) >= 3.4
 }
 
+#[never_panics]
 fn near_circle(x: f64, z: f64, cx: f64, cz: f64, reach: f64) -> bool {
     (x - cx).hypot(z - cz) < reach
 }
 
+#[never_panics]
 fn near_log(x: f64, z: f64, log: Pt, radius: f64) -> bool {
     let nearest = (log.x - 1.3).max((log.x + 1.3).min(x));
     (x - nearest).hypot(z - log.z) < 0.28 + radius
 }
 
+#[never_panics]
 fn segment_distance(x: f64, z: f64, x1: f64, z1: f64, x2: f64, z2: f64) -> f64 {
     let (dx, dz) = (x2 - x1, z2 - z1);
     let len = dx * dx + dz * dz;

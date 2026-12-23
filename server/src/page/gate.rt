@@ -1,0 +1,206 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+//! What a player sees before the trail.
+
+use web::Html;
+
+/// Everything before the trail.
+#[never_panics]
+pub fn gate(page: &mut Html) {
+    page.element("section", &[("id", "gate")], |section| {
+        section.element("div", &[("class", "panel")], |part| {
+            sign_in(part);
+            camp(part);
+            part.element_text("p", &[("id", "gate-error"), ("role", "alert"), ("hidden", "")], "");
+        });
+    });
+}
+
+/// Start playing, or sign in with a passkey.
+#[never_panics]
+fn sign_in(page: &mut Html) {
+    page.element("form", &[("id", "signin")], |form| {
+        form.element("h1", &[], |part| {
+            part.text("Rattle");
+            part.void("br", &[]);
+            part.element_text("span", &[], "Trail");
+        });
+        form.element("p", &[("class", "intro")], |p| {
+            p.text("Cross the valley. Find a rattlesnake.");
+            p.void("br", &[]);
+            p.text("Watch where you step.");
+        });
+        form.element("div", &[("id", "practice"), ("hidden", "")], |part| {
+            part.element("label", &[("for", "name")], |label| {
+                label.text("Trail name ");
+                label.element_text("small", &[], "Local practice");
+            });
+            part.void(
+                "input",
+                &[
+                    ("id", "name"),
+                    ("maxlength", "24"),
+                    ("pattern", "[A-Za-z0-9 _\\-]+"),
+                    ("placeholder", "Enter your name"),
+                    ("autocomplete", "off"),
+                ],
+            );
+        });
+        form.element("button", &[("class", "primary"), ("id", "sign"), ("disabled", "")], |button| {
+            button.element_text("b", &[("id", "sign-label")], "Play");
+            button.text(" ");
+            button.element_text("span", &[], "→");
+        });
+        form.element("div", &[("class", "bar")], |part| {
+            part.element_text(
+                "button",
+                &[("class", "plain"), ("type", "button"), ("id", "passkey-sign-in"), ("hidden", "")],
+                "Sign in with a passkey",
+            );
+            part.element_text("button", &[("class", "plain how-open"), ("type", "button")], "How to play");
+        });
+        form.element("div", &[("id", "no-passkey"), ("role", "status"), ("hidden", "")], |part| {
+            part.element_text(
+                "p",
+                &[],
+                "No passkey was used from this device. New here? Press Play. You can save your snakes with a passkey later.",
+            );
+            part.element_text(
+                "button",
+                &[("class", "plain"), ("type", "button"), ("id", "passkey-elsewhere")],
+                "Use a passkey from my phone",
+            );
+        });
+    });
+}
+
+/// Camp: the player's progress, and who to play as.
+#[never_panics]
+fn camp(page: &mut Html) {
+    page.element("section", &[("id", "outfit"), ("hidden", "")], |section| {
+        section.element("div", &[("class", "bar")], |part| {
+            part.element_text("button", &[("id", "back"), ("class", "plain")], "← Back");
+            part.element_text("button", &[("class", "plain how-open"), ("id", "open-how")], "How to play");
+            part.element_text("button", &[("class", "plain"), ("id", "account-button"), ("hidden", "")], "Account");
+        });
+        section.element_text("h2", &[("id", "player-name")], "");
+        section.element("div", &[("id", "unsaved"), ("hidden", "")], |part| {
+            part.element_text("p", &[], "Your snakes live in this browser only.");
+            part.element_text("button", &[("id", "keep-snakes")], "Save my snakes");
+        });
+        progress(section);
+        section.element("div", &[("class", "seg"), ("id", "roles")], |part| {
+            part.element_text("button", &[("id", "hiker"), ("aria-pressed", "true")], "Hiker");
+            part.element_text("button", &[("id", "snake"), ("aria-pressed", "false")], "Rattlesnake");
+        });
+        section.element("div", &[("id", "career"), ("hidden", "")], |part| {
+            part.element_text("span", &[("id", "lead-status")], "");
+            part.element_text("button", &[("class", "plain"), ("id", "camp-ranks")], "Leaderboard");
+        });
+        section.element_text("p", &[("id", "search-help"), ("hidden", "")], "");
+        hiker(section);
+        snake(section);
+        section.element("button", &[("class", "primary"), ("id", "start")], |button| {
+            button.text("Enter the trail ");
+            button.element_text("span", &[], "→");
+        });
+    });
+}
+
+/// Rank and what comes next.
+#[never_panics]
+fn progress(page: &mut Html) {
+    page.element("section", &[("id", "camp"), ("aria-label", "Your progress"), ("hidden", "")], |section| {
+        section.element("div", &[("id", "camp-badge")], |part| {
+            part.element_text("span", &[], "Rank");
+            part.element_text("b", &[("id", "camp-rank")], "");
+        });
+        section.element("div", &[], |part| {
+            part.element_text("strong", &[("id", "camp-title")], "");
+            part.element_text("span", &[("id", "camp-amber")], "");
+            part.element("div", &[("class", "track")], |part| {
+                part.element_text("div", &[("id", "camp-xp")], "");
+            });
+            part.element_text("p", &[("id", "camp-goal")], "");
+            part.element_text("p", &[("id", "camp-omen"), ("hidden", "")], "");
+        });
+        section.element_text("button", &[("type", "button"), ("id", "open-journal")], "Camp journal");
+    });
+}
+
+/// Where a hiker starts, and what they wear.
+#[never_panics]
+fn hiker(page: &mut Html) {
+    page.element("div", &[("id", "hike")], |part| {
+        part.element_text("label", &[("for", "start-point")], "Western trailhead");
+        part.element("select", &[("id", "start-point")], |select| {
+            select.element_text("option", &[("value", "0")], "Pine Ridge · North");
+            select.element_text("option", &[("value", "1"), ("selected", "")], "Cedar Run · Central");
+            select.element_text("option", &[("value", "2")], "Miner’s Bend · South");
+        });
+        part.element("div", &[("class", "mission")], |part| {
+            part.element_text("p", &[], "Reach any east gate. Avoid three bites.");
+            part.element_text("button", &[("class", "plain"), ("id", "journal"), ("hidden", "")], "Field guide");
+        });
+        part.element("div", &[("class", "wardrobe")], |part| {
+            part.element("div", &[("class", "fitting")], |part| {
+                part.element_text("canvas", &[("id", "preview"), ("aria-label", "Your hiker. Drag to rotate.")], "");
+                part.element_text("span", &[], "Drag to rotate");
+            });
+            part.element("div", &[("id", "choices")], |part| {
+                part.element_text("label", &[("for", "look-body")], "Hiker");
+                part.element_text("select", &[("id", "look-body")], "");
+                part.element("label", &[("for", "look-height")], |label| {
+                    label.text("Height ");
+                    label.element_text("output", &[("id", "height-value"), ("for", "look-height")], "");
+                });
+                part.void(
+                    "input",
+                    &[
+                        ("id", "look-height"),
+                        ("type", "range"),
+                        ("min", "92"),
+                        ("max", "108"),
+                        ("value", "100"),
+                    ],
+                );
+                part.element_text("div", &[("id", "colors")], "");
+            });
+        });
+    });
+}
+
+/// The snakes a player may be.
+#[never_panics]
+fn snake(page: &mut Html) {
+    page.element("div", &[("id", "snake-info"), ("hidden", "")], |part| {
+        part.element_text("h3", &[("id", "collection")], "Choose your snake");
+        part.element_text("select", &[("id", "snake-choice"), ("hidden", "")], "");
+        part.element_text("div", &[("id", "characters"), ("role", "group"), ("aria-labelledby", "collection")], "");
+        part.element("div", &[("class", "specimen")], |part| {
+            part.element_text(
+                "canvas",
+                &[("id", "diamondback"), ("aria-label", "Western diamondback rattlesnake. Drag to rotate.")],
+                "",
+            );
+            part.element_text("div", &[("id", "portrait-marks"), ("hidden", "")], "");
+            part.element_text("span", &[("id", "snake-loading"), ("role", "status")], "Loading diamondback…");
+        });
+        part.element("div", &[("class", "species")], |part| {
+            part.element_text("strong", &[], "Western diamondback");
+            part.element_text("span", &[("id", "snake-stage")], "");
+        });
+        part.element_text("p", &[("id", "snake-description")], "");
+        part.element("div", &[("class", "archive-links")], |part| {
+            part.element_text(
+                "button",
+                &[("class", "plain"), ("id", "snake-journal"), ("hidden", "")],
+                "Field guide",
+            );
+            part.element_text("button", &[("class", "plain"), ("id", "portrait-button"), ("hidden", "")], "Portrait");
+            part.element_text("button", &[("class", "plain"), ("id", "life-button"), ("hidden", "")], "View history");
+            part.element_text("button", &[("class", "plain"), ("id", "swap-button"), ("hidden", "")], "Swap snakes");
+        });
+    });
+}

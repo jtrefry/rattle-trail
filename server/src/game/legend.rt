@@ -41,34 +41,39 @@ const GLINT_SIGHT: f64 = 24.0;
 const REACH: f64 = 1.7;
 const BOARD: usize = 100;
 
+#[never_panics]
 pub fn is_night(now: f64) -> bool {
     let phase = sky(now);
     phase >= NIGHT.0 && phase < NIGHT.1
 }
 
 /// The time of the trail's day, from 0 at dawn to 1.
+#[never_panics]
 pub fn sky(now: f64) -> f64 {
     let turns = now / SKY_MS;
     turns - turns.floor()
 }
 
+#[never_panics]
 fn day_of(now: f64) -> f64 {
     (now / DAY_MS).floor()
 }
 
 /// Weeks turn over on Mondays. 1 January 1970 was a Thursday.
+#[never_panics]
 fn week_of(now: f64) -> f64 {
     ((day_of(now) + 3.0) / 7.0).floor()
 }
 
 /// The same choice for the same words, everywhere.
+#[never_panics]
 fn pick_by(words: &str, count: usize) -> usize {
     let mut hash: u32 = 2_166_136_261;
     for byte in words.bytes() {
         hash = (hash ^ u32::from(byte)).wrapping_mul(16_777_619);
     }
     hash ^= hash >> 15;
-    usize::try_from(hash).unwrap_or(0) % count.max(1)
+    usize::try_from(hash).unwrap_or(0).checked_rem(count).unwrap_or(0)
 }
 
 type Counts = BTreeMap<String, f64>;
@@ -80,10 +85,12 @@ pub struct Task {
 }
 
 impl Task {
+    #[never_panics]
     fn contract(&self) -> Option<&'static Contract> {
         contract_by(&self.id)
     }
 
+    #[never_panics]
     fn done(&self) -> bool {
         self.contract().map_or(true, |job| self.count >= job.need)
     }
@@ -119,7 +126,7 @@ fn counts_in(value: &Value, key: &str) -> Counts {
     if let Some(Value::Object(fields)) = value.get(key) {
         for (name, count) in fields {
             if let Some(count) = as_num(Some(count)).filter(|count| count.is_finite()) {
-                out.insert(name.to_string(), count);
+                out.insert(name.to_owned(), count);
             }
         }
     }
@@ -128,11 +135,12 @@ fn counts_in(value: &Value, key: &str) -> Counts {
 
 fn list_in(value: &Value, key: &str) -> Vec<String> {
     match value.get(key) {
-        Some(Value::Array(items)) => items.iter().filter_map(Value::as_str).map(str::to_string).collect(),
+        Some(Value::Array(items)) => items.iter().filter_map(Value::as_str).map(str::to_owned).collect(),
         _ => Vec::new(),
     }
 }
 
+#[never_panics]
 fn amount(value: &Value, key: &str) -> f64 {
     let amount = num_in(value, key);
     if amount.is_finite() { amount } else { 0.0 }
@@ -146,6 +154,7 @@ fn counts_json(counts: &Counts) -> String {
     out.finish()
 }
 
+#[never_panics]
 fn has(list: &[String], id: &str) -> bool {
     list.iter().any(|item| item == id)
 }
@@ -164,9 +173,9 @@ impl Profile {
             places: list_in(value, "places"),
             perks: counts_in(value, "perks"),
             wares: list_in(value, "wares"),
-            trail: str_in(value, "trail").to_string(),
-            pet: str_in(value, "pet").to_string(),
-            charm: str_in(value, "charm").to_string(),
+            trail: str_in(value, "trail").to_owned(),
+            pet: str_in(value, "pet").to_owned(),
+            charm: str_in(value, "charm").to_owned(),
             snakes: counts_in(value, "snakes"),
             tally: counts_in(value, "tally"),
             day: amount(value, "day"),
@@ -205,6 +214,7 @@ impl Profile {
         out.finish()
     }
 
+    #[never_panics]
     pub fn rank(&self) -> f64 {
         rank_of(self.xp).0
     }
@@ -222,7 +232,7 @@ impl Profile {
     }
 
     fn count(&mut self, deed: &str, by: f64) -> (f64, f64) {
-        let total = self.tally.entry(deed.to_string()).or_insert(0.0);
+        let total = self.tally.entry(deed.to_owned()).or_insert(0.0);
         let before = *total;
         *total += by;
         (before, *total)
@@ -235,7 +245,7 @@ impl Profile {
             self.tasks.retain(|task| WEEKLY.iter().any(|job| job.id == task.id));
             for (group, jobs) in [("easy", &EASY), ("steady", &STEADY), ("bold", &BOLD)] {
                 if let Some(job) = jobs.get(pick_by(&format!("{account}:{day}:{group}"), jobs.len())) {
-                    self.tasks.push(Task { id: job.id.to_string(), count: 0.0 });
+                    self.tasks.push(Task { id: job.id.to_owned(), count: 0.0 });
                 }
             }
             self.day = day;
@@ -244,7 +254,7 @@ impl Profile {
         if self.week != week {
             self.tasks.retain(|task| !WEEKLY.iter().any(|job| job.id == task.id));
             if let Some(job) = WEEKLY.get(pick_by(&format!("{account}:{week}"), WEEKLY.len())) {
-                self.tasks.push(Task { id: job.id.to_string(), count: 0.0 });
+                self.tasks.push(Task { id: job.id.to_owned(), count: 0.0 });
             }
             self.week = week;
             self.week_xp = 0.0;
@@ -306,6 +316,7 @@ pub struct Run {
 }
 
 impl Default for Run {
+    #[never_panics]
     fn default() -> Run {
         Run {
             satchel: Vec::new(),
@@ -360,10 +371,12 @@ pub struct Pay {
     pub amber: f64,
 }
 
+#[never_panics]
 pub fn pay(xp: f64, amber: f64) -> Pay {
     Pay { xp, amber }
 }
 
+#[never_panics]
 fn square(at: Pt) -> (i32, i32) {
     ((at.x / SQUARE).floor() as i32, (at.z / SQUARE).floor() as i32)
 }
@@ -513,7 +526,7 @@ impl Game {
             // Every snake grows with play, and the standard one does too.
             let id = if id.is_empty() { "local" } else { id.as_str() };
             let past = profile.snakes.get(id).copied().unwrap_or(0.0);
-            profile.snakes.insert(id.to_string(), past + xp);
+            profile.snakes.insert(id.to_owned(), past + xp);
             if mastery(past + xp) > mastery(past) {
                 let mut out = Out::new();
                 out.str("type", "mastery");
@@ -557,14 +570,14 @@ impl Game {
     fn renown(&mut self, account: &str, name: &str, profile: &Profile) {
         self.board.retain(|row| row.account != account);
         self.board.push(Renown {
-            account: account.to_string(),
-            name: name.to_string(),
+            account: account.to_owned(),
+            name: name.to_owned(),
             xp: profile.xp,
             week: profile.week,
             week_xp: profile.week_xp,
         });
         self.board_changed = true;
-        if self.board.len() > BOARD * 2 {
+        if self.board.len() > BOARD.saturating_mul(2) {
             let week = week_of(self.now);
             let mut kept = top(&self.board, |row| row.xp);
             for row in top(&self.board, |row| if row.week == week { row.week_xp } else { 0.0 }) {
@@ -581,8 +594,8 @@ impl Game {
         self.board = rows
             .iter()
             .map(|row| Renown {
-                account: str_in(row, "account").to_string(),
-                name: str_in(row, "name").to_string(),
+                account: str_in(row, "account").to_owned(),
+                name: str_in(row, "name").to_owned(),
                 xp: amount(row, "xp"),
                 week: amount(row, "week"),
                 week_xp: amount(row, "weekXp"),
@@ -684,7 +697,7 @@ impl Game {
                 if profile.perk(id) >= PERK_LEVELS {
                     return Err("You have mastered this craft.");
                 }
-                *profile.perks.entry(id.to_string()).or_insert(0.0) += 1.0;
+                *profile.perks.entry(id.to_owned()).or_insert(0.0) += 1.0;
             }
             "unlearn" => profile.perks.clear(),
             "buy" => {
@@ -696,31 +709,31 @@ impl Game {
                 if has(&profile.wares, id) || profile.charm == id {
                     return Err("You already have this.");
                 }
-                if ware.kind == Kind::Charm && !profile.charm.is_empty() {
+                if matches!(ware.kind, Kind::Charm) && !profile.charm.is_empty() {
                     return Err("One charm at a time. Use the one you have first.");
                 }
                 if profile.amber < price {
                     return Err("You need more amber.");
                 }
                 profile.amber -= price;
-                if ware.kind == Kind::Charm {
-                    profile.charm = id.to_string();
+                if matches!(ware.kind, Kind::Charm) {
+                    profile.charm = id.to_owned();
                 } else {
-                    profile.wares.push(id.to_string());
-                    profile.trail = id.to_string();
+                    profile.wares.push(id.to_owned());
+                    profile.trail = id.to_owned();
                 }
             }
             "trail" => {
                 if !id.is_empty() && !has(&profile.wares, id) {
                     return Err("You do not have this yet.");
                 }
-                profile.trail = id.to_string();
+                profile.trail = id.to_owned();
             }
             "pet" => {
                 if !id.is_empty() && !has(&profile.pets, id) {
                     return Err("Finish its collection first.");
                 }
-                profile.pet = id.to_string();
+                profile.pet = id.to_owned();
             }
             _ => return Err("Nothing to do."),
         }
@@ -786,7 +799,7 @@ impl Game {
         if has(&profile.places, mark.id) {
             return self.deed(key, &[("landmark", 1.0)], Pay::default(), "");
         }
-        profile.places.push(mark.id.to_string());
+        profile.places.push(mark.id.to_owned());
         self.keep_profile(&account, &profile);
         self.deed(key, &[("landmark", 1.0)], pay(40.0, 10.0), &format!("Discovered {}", mark.name));
     }
@@ -933,14 +946,14 @@ impl Game {
         let mut mined = 0.0;
         let mut rows = Vec::new();
         for find in &held {
-            let seen = profile.finds.entry(find.id.to_string()).or_insert(0.0);
+            let seen = profile.finds.entry(find.id.to_owned()).or_insert(0.0);
             let new = *seen == 0.0;
             *seen += 1.0;
             let xp = FIND_XP.get(find.rarity).copied().unwrap_or(0.0);
             // A first of its kind is what the journal is for.
             worth.xp += if new { xp * 2.0 } else { xp };
             worth.amber += FIND_AMBER.get(find.rarity).copied().unwrap_or(0.0) * lens;
-            if find.place == Place::Mine {
+            if matches!(find.place, Place::Mine) {
                 mined += 1.0;
             }
             let mut out = Out::new();
@@ -955,8 +968,8 @@ impl Game {
             if has(&profile.pets, set.pet) || !set.finds.iter().all(|find| profile.finds.contains_key(find.id)) {
                 continue;
             }
-            profile.pets.push(set.pet.to_string());
-            profile.pet = set.pet.to_string();
+            profile.pets.push(set.pet.to_owned());
+            profile.pet = set.pet.to_owned();
             let mut out = Out::new();
             out.str("type", "set");
             out.str("name", set.name);
@@ -970,7 +983,7 @@ impl Game {
         out.str("type", "bank");
         out.str("why", why);
         out.raw("finds", &array(&rows));
-        out.num("lost", (carried - held.len()) as f64);
+        out.num("lost", carried.saturating_sub(held.len()) as f64);
         out.num("nerve", nerve);
         out.num("xp", worth.xp);
         out.num("amber", worth.amber);
@@ -1022,6 +1035,7 @@ impl Game {
     }
 
     /// A bite shakes a hiker's nerve.
+    #[never_panics]
     pub fn shaken(&mut self, key: Key) {
         if let Some(player) = self.player_mut(key) {
             player.run.nerve = (player.run.nerve - 0.5).max(1.0);
@@ -1137,6 +1151,7 @@ impl Game {
     }
 }
 
+#[never_panics]
 fn top(rows: &[Renown], score: impl Fn(&Renown) -> f64) -> Vec<Renown> {
     let mut rows = rows.to_vec();
     rows.sort_by(|a, b| score(b).partial_cmp(&score(a)).unwrap_or(std::cmp::Ordering::Equal));

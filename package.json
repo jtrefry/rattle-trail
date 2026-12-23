@@ -7,8 +7,8 @@
     "build": "node build.mjs",
     "dev": "npm run build && npm run local",
     "local": "cd server && bazel build //:trail_server && RATTLE_ENV=local TRAIL_FAST=1 ./bazel-bin/trail_server",
-    "types": "node tools/page-ids.mjs && tsc -p . && tsc -p tsconfig.node.json",
-    "api": "cd server && RATTLE_ENV=local TRAIL_FAST=1 DATA_DIR=$(mktemp -d) ./bazel-bin/trail_server typescript > ../src/client/api.ts",
+    "types": "tsc -p . && tsc -p tsconfig.node.json",
+    "api": "cd server && RATTLE_ENV=local TRAIL_FAST=1 DATA_DIR=$(mktemp -d) ./bazel-bin/trail_server typescript > ../src/client/api.ts && ./bazel-bin/trail_server page | node ../tools/page-ids.mjs",
     "test": "node --test",
     "snakes": "node tools/snakes/stock.mjs",
     "test:hair": "node check-hair.mjs"

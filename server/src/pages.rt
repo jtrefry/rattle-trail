@@ -7,9 +7,10 @@ use std::io;
 
 use axum::http::{HeaderMap, Response};
 use axum::{Path, State};
-use web::{Assets, Headers, Page};
+use web::{Assets, Headers, Html};
 
 use crate::config::Config;
+use crate::page::page;
 use crate::routes::App;
 
 /// The game draws through WebAssembly and a worker. Everything it loads is on
@@ -25,7 +26,7 @@ pub fn headers() -> Headers {
 }
 
 pub struct Pages {
-    index: Page,
+    index: Html,
     root: Assets,
     avatars: Assets,
     animations: Assets,
@@ -35,13 +36,11 @@ impl Pages {
     pub fn load(config: &Config) -> io::Result<Pages> {
         let dir = &config.public_dir;
         let root = if config.local() { Assets::load_live("/assets", dir)? } else { Assets::load_dir("/assets", dir)? };
-        for name in ["style.css", "game.js"] {
-            if root.path(name).is_none() {
-                return Err(io::Error::new(io::ErrorKind::NotFound, format!("{name} is missing")));
-            }
-        }
+        let path = |name: &str| {
+            root.path(name).ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, format!("{name} is missing")))
+        };
         Ok(Pages {
-            index: root.page("index.html")?,
+            index: page(&path("style.css")?, &path("game.js")?),
             root,
             avatars: Assets::load_dir("/avatars", &dir.join("avatars"))?,
             animations: Assets::load_dir("/animations", &dir.join("animations"))?,
@@ -53,7 +52,10 @@ impl Pages {
 const A_DAY: &str = "public, max-age=86400";
 
 pub fn index(State(app): State<App>) -> Response {
-    axum::IntoResponse::into_response(&app.pages.index)
+    let mut response = axum::IntoResponse::into_response(app.pages.index.clone());
+    // Always checked for a newer one, since it names the hashed files.
+    response.set_header("Cache-Control", "no-cache");
+    response
 }
 
 /// A file by its hashed name.

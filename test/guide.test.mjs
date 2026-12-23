@@ -7,7 +7,7 @@ import test from "node:test";
 import {setupGuide,TIPS} from "../src/client/guide.ts";
 
 const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
-const page=read("public/index.html");
+const page=read("server/src/page/how.rt"), ids=read("src/client/page.ts");
 
 /** Just enough of a page for the guide, with a browser's memory. */
 function open(memory=new Map()) {
@@ -54,11 +54,9 @@ test("the game goes on where a browser keeps nothing",()=>{
 });
 
 test("the page has every part the guide uses, and says what the server does",()=>{
-  for (const [,id] of read("src/client/guide.ts").matchAll(/\$\("([\w-]+)"\)/g)) assert.ok(page.includes('id="'+id+'"'),id);
-  assert.ok(page.match(/how-open/g).length>=3);
+  for (const [,id] of read("src/client/guide.ts").matchAll(/\$\("([\w-]+)"\)/g)) assert.ok(ids.includes('"'+id+'"'),id);
+  for (const part of ["gate","dialogs"]) assert.match(read("server/src/page/"+part+".rt"),/how-open/);
   const goods=read("server/src/game/goods.rt"), legend=read("server/src/game/legend.rt");
-  assert.match(page,/60 finds in 10 sets/);
-  assert.equal(goods.match(/ pet: "/g).length,10);
   assert.match(page,/from 1 up to 3 times/);
   assert.match(legend,/3\.0 \+ 0\.5 \* self\.perk\("nerve"\)/);
   assert.match(page,/only a quarter of them are saved/);
