@@ -16,6 +16,7 @@ import { tools, cabinName, nearHatch } from "../pack.js";
 import { cabinZone, sweepZone, gateRefuge, logMouth, CABINS, atRange, refuge, STARTS, FINISHES } from "../layout.js";
 import { VEINS, MINES, MINE_HITS, RAIL_END, mineAt, entranceAt, nearExit, veinAt } from "../mines.js";
 import { setupLegend } from "./legend.js";
+import { setupGuide } from "./guide.js";
 import { directionArrow, updateCompass, drawMap, recordSurvey } from "./navigation.js";
 import { localSnake, normalizeLook, LOOK_COLORS, LOOK_BODIES, LOOK_CLOTH, LOOK_HAIRS, LOOK_SKINS } from "../look.js";
 
@@ -61,6 +62,7 @@ const config = fetch("/config").then(response => response.json());
 
 config.then(async settings => {
   practice = settings.practice;
+  $("how-practice").hidden = !practice;
   $("practice").hidden = !practice;
   $("speed").hidden = practice;
   if (practice) {
@@ -83,6 +85,7 @@ config.then(async settings => {
 }).catch(() => showGateError("Could not load the trail. Refresh to retry."));
 
 const legend = setupLegend({audio,playing:()=>!play.hidden});
+const lessons = setupGuide();
 fillLookChoices();
 const account = setupAccount({
   changed({username,passkeys}) {
@@ -501,6 +504,7 @@ setInterval(async ()=>{
 },45000);
 
 function returnToCamp(message) {
+  lessons.stop();
   if (!practice) legend.refresh();
   loadCollection().catch(() => showGateError("Your snakes could not be loaded. Go back and continue again."));
   audio.quiet();
@@ -667,6 +671,7 @@ async function start() {
     if (data.type === "welcome") {
       surveyed.clear();
       legend.begin();
+      lessons.begin();
       messageUntil=0;
       $("training").hidden = !practice || role!=="snake";
       $("behavior").value="search";
@@ -685,12 +690,10 @@ async function start() {
       $("stamina").hidden = role !== "hiker";
       $("sprint-pad").hidden=false;
       $("sprint-pad").textContent=role==="snake" ? "Burst" : "Run";
-      $("controls").textContent = role === "hiker"
-        ? "Use WASD or the arrows to move. Hold Shift to sprint on dry ground for up to 12 seconds. Release early to recharge as you walk. Empty the bar and you must recover for 8 seconds. Drag to look. Space jumps, C crouches, E climbs and F interacts. West of each river crossing, take the tools with F. Click or press F to chop the marked willow, cut flax, twist line and bind a rod. Face water and cast. After a tug, F or movement releases the line before it reels itself in. Cook your catch on the iron range inside either cabin. Cooked trout heals one bite once per run. Salmon doubles sprint time for 45 seconds. I opens your bag. Equip the walking stick and use Q to lift a coiled snake or catch a waiting guard from inside a refuge. Press Q at the cabin cup to prepare one dose. Watch for escape bites every ten seconds. Press R behind the brass porch line to fling a pursuer or waiting guard. At a protected gate you can fling recent pursuers. Use H at the floor hatch opposite the stove, then choose a cabin with the numbered exit buttons. Cross east or explore off trail. Look for shed skins, slither marks and disturbed leaves. Fresh signs show which way the snake went. Approach one and press F to claim it. Approach either mine from the south. Take the pickaxe and torch, then descend. T toggles the torch. Strike a seam four times, collect the gem and look beside the northern seams for stairs to the upper passages. " + (practice ? "Open the map to see the new search area. Finish a crossing to keep the clue." : "")
-        : "Use WASD to crawl. Follow the scent arrow and check M for habitat clues. Fresh vibrations and a soft rattle mean the newborn just moved. Press F close to it to coil and bond. Moving or attacking breaks the bond. Press F near an open log end or a narrow rock fissure for cover. Crawl to an end of a log and aim outward to strike. Hold Shift to burst for 3 seconds, followed by 8 seconds of slower movement. Press Space to bite in front of you. C coils for 360° reach. Uncoiling takes 0.36 seconds. If lifted, press Space when the fangs open. A missed strike needs ten seconds to recover. Swim to a float and press F to latch on. Stay attached through the reel to ambush the hiker." + (practice ? " B calls a missing pattern after three credited bites. Each opposing player counts once in ten minutes. Rowan is for practice only." : "");
       running = true;
       frameId = requestAnimationFrame(frame);
     }
+    lessons.hear(data,role);
     if (legend.hear(data)) return;
     if (data.type==="strike" && role==="snake") {
       if (data.outcome==="bite") notice("You landed a bite! · " + data.bites + "/3 bites");
@@ -1140,6 +1143,7 @@ function guide() {
   }
   if (you.cellar) meters="From "+cabinName(you.cellar.home)+" · 1 west, 2 east";
   legend.hud(you,view,world.yaw());
+  lessons.watch(you);
   audio.ambience(you,mine || you.cellar ? 0 : 20);
   if (mine) {
     const landmark = mine.cells.find(c => surveyed.has(c) && c.name && Math.hypot(you.x-c.point.x,you.z-c.point.z)<7);

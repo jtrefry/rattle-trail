@@ -192,7 +192,7 @@ On the public trail, look for glints as you explore. Walk over one to put it in 
 - Every few minutes something happens to everybody: a starfall, a ghost stag, an amber rush, or the giant rattler Old Thunder.
 - Night falls every 24 minutes. Some things are found only then.
 
-Press **J** for the camp journal. The rules are in [the plan](docs/plans/rattle-trail.md#finds-nerve-and-ranks).
+Press **J** for the camp journal. **How to play**, at camp and in the menu, explains the game, and tips appear once each as you play. The rules are in [the plan](docs/plans/rattle-trail.md#finds-nerve-and-ranks).
 
 ## Free entry
 

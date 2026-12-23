@@ -1,5 +1,5 @@
 /* Copyright 2026 James Trefry • SPDX-License-Identifier: MIT */
-:root { color-scheme:dark; --cream:#fff2d3; --gold:#ffb656; --ink:#0c201e; --line:#fff2d342; --glass:#0a211fee; font:16px/1.45 system-ui,sans-serif; color:var(--cream); background:var(--ink) }
+:root { --pad:1.6rem; --gap:.7rem; color-scheme:dark; --cream:#fff2d3; --gold:#ffb656; --ink:#0c201e; --line:#fff2d342; --glass:#0a211fee; font:16px/1.45 system-ui,sans-serif; color:var(--cream); background:var(--ink) }
 * { box-sizing:border-box }
 body,h1,h2,p { margin:0 }
 [hidden] { display:none!important }
@@ -45,7 +45,15 @@ details { margin-top:1em }
 #no-passkey { margin-top:.6em; padding:.75em; background:var(--ink); border:1px solid #eeaa6555 }
 #no-passkey p { margin:0 }
 #gate-error { color:#ffca96; padding:.75em; background:var(--ink); border:1px solid #eeaa6555 }
-.plain,.close { border:0; background:none; padding:.3em 0; color:#f8d6a4 }
+.plain,.close { background:none; color:#f8d6a4 }
+.plain { padding:.5em .85em }
+/* Buttons that stand together, always the same distance apart. */
+.bar,.buttons { display:flex; flex-wrap:wrap; gap:var(--gap); align-items:center }
+.bar #back,#sign-out { margin-right:auto }
+#signin .bar { margin-top:1rem }
+.buttons { margin-top:1.2rem }
+.buttons>* { flex:1 1 9rem }
+.buttons .primary { margin:0; min-height:46px; justify-content:center; width:auto; font-size:.95rem }
 #gate:has(#outfit:not([hidden])) { background-image:linear-gradient(90deg,#041817fa,#051b1aed 35%,transparent 70%),url(/crossing.jpg) }
 .panel:has(#outfit:not([hidden])) { width:min(556px,90vw); margin-block:1.3rem }
 .seg { display:flex; padding:3px; border:1px solid var(--line); border-radius:5px; background:var(--glass) }
@@ -99,9 +107,11 @@ details { margin-top:1em }
 #balance { margin-top:.35rem; font-size:.82rem; font-weight:640; color:#ffd593 }
 #balance.severe { color:#ff9f82 }
 #objective { font-size:1.05rem; color:var(--gold) }
-#tools { top:0; right:0 }
+#tools { top:0; right:0; display:flex; gap:8px }
+#actions:has(button:not([hidden])),#field-tools:has(button:not([hidden])),#snake-controls { display:flex; flex-wrap:wrap; justify-content:center; gap:8px }
+#views button { flex:1 0 auto; white-space:nowrap }
 #bag-btn svg { vertical-align:-.28em; margin-right:.2em }
-#bag { width:min(425px,94vw); background:#0e2422; padding:1.65rem; border-radius:5px }
+#bag { width:min(425px,94vw); background:#0e2422 }
 #bag small { float:none; font-size:.67rem }
 #bag h2 { margin:.06em 0 .5em; font-size:2.25rem }
 #bag h3 { margin:1rem 0 .48rem; color:#b6c9bd; font:650 .66rem system-ui; letter-spacing:.16em; text-transform:uppercase }
@@ -133,13 +143,15 @@ kbd { padding-left:.5em; font-size:.65rem; opacity:.75 }
 #guide { bottom:12%; left:50%; transform:translateX(-50%); width:max-content; max-width:95vw; text-align:center }
 #status:not(:empty) { padding:9px 16px; margin-bottom:.6rem }
 #pad { display:none }
-dialog { width:min(460px,94vw); padding:2rem; border-radius:12px; color:var(--cream); border:1px solid var(--line); background:var(--glass) }
+dialog { width:min(460px,94vw); max-height:94dvh; overflow:auto; padding:var(--pad); border-radius:8px; color:var(--cream); border:1px solid var(--line); background:var(--glass) }
+dialog h2 { margin:0 0 .4em }
 dialog::backdrop { background:#04131188; backdrop-filter:blur(5px) }
-.close { float:right; font-size:1.6rem; line-height:1; padding:.4rem }
+.close { position:absolute; top:calc(var(--pad) - .5rem); right:calc(var(--pad) - .5rem); width:40px; height:40px; padding:0; border:0; font-size:1.6rem; line-height:1 }
+dialog>.close~h2,dialog>.close~small,dialog>.close~.folio { padding-right:44px }
 #map { width:min(950px,96vw) }
 #map:has(#chart[hidden]) { width:min(680px,96vw) }
-.mission { display:flex; justify-content:space-between; align-items:baseline; gap:.4rem }
-#journal { font-size:.83rem; flex-shrink:0; padding:.2rem 0; color:var(--gold) }
+.mission { display:flex; justify-content:space-between; align-items:center; gap:var(--gap) }
+#journal { font-size:.83rem; flex-shrink:0; color:var(--gold) }
 #field-notes h3 { margin:.9rem 0 .45rem; font-size:1.05rem }
 #field-notes ol { display:grid; grid-template-columns:1fr 1fr; gap:0 1.5rem; padding:0; margin:0; list-style:none }
 #field-notes li { border-top:1px solid var(--line); padding:.6rem 0; font-size:.82rem; color:#b9c9be }
@@ -156,7 +168,7 @@ dialog::backdrop { background:#04131188; backdrop-filter:blur(5px) }
 #tally { font-size:1.5rem; color:var(--gold) }
 @media (pointer:coarse) {
   #hint { display:none }
-  #pad { display:grid; grid-template-columns:repeat(3,44px); gap:4px; left:10px; bottom:12px; touch-action:none }
+  #pad { display:grid; grid-template-columns:repeat(3,44px); gap:6px; left:10px; bottom:12px; touch-action:none }
   #sprint-pad { grid-area:1 / 3; font-size:.78rem }
   #pad button:first-child { grid-column:2 }
   #pad button:nth-child(2) { grid-column:1 }
@@ -171,12 +183,11 @@ dialog::backdrop { background:#04131188; backdrop-filter:blur(5px) }
   .panel:has(#outfit:not([hidden])) { margin:1rem auto; padding:1rem; width:min(556px,96vw); border-radius:5px }
   #player-name { font-size:2.25rem }
   #stats { padding:9px; min-width:0; max-width:65vw }
-  #tools { display:grid; gap:4px }
+  #tools { display:grid }
   #hint,kbd { display:none }
   #views button,#snake-controls button { padding:.65em }
   #views button { font-size:.75rem }
-  #map { padding:1rem }
-  dialog { padding:1.3rem }
+  :root { --pad:1.15rem }
 }
 
 @media(max-width:570px) {
@@ -207,7 +218,7 @@ dialog::backdrop { background:#04131188; backdrop-filter:blur(5px) }
 #career { display:flex; gap:1em; justify-content:space-between; align-items:baseline; margin-top:.45rem; color:#cadbd1; font-size:.83rem }
 #camp-ranks { color:var(--gold); font-size:inherit }
 #banked { font-size:.77rem; color:#afe1ce; margin-top:.35em }
-#ranks { width:min(490px,95vw); border-radius:5px; background:#0c2421; font-variant-numeric:tabular-nums }
+#ranks { width:min(490px,94vw); background:#0c2421; font-variant-numeric:tabular-nums }
 #ranking-title { font-size:clamp(1.6rem,7vw,2.4rem); margin:0 0 .5em }
 #rank-tabs button { padding:.7rem .1rem; font-size:clamp(.72rem,3vw,.88rem); border-radius:2px }
 #rank-scope { color:#b2c9bf; font-size:.82rem }
@@ -225,11 +236,11 @@ dialog::backdrop { background:#04131188; backdrop-filter:blur(5px) }
 
 .archive-links { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:.4rem 1rem }
 #life-button,#swap-button,#portrait-button { font-size:.86rem; color:#b6e1cf }
-#life,#swap { width:min(500px,94vw); max-height:90dvh; border-radius:5px; background:linear-gradient(155deg,#183936,#0a211e 60%); box-shadow:0 24px 90px #0006 }
+#life,#swap { width:min(500px,94vw); background:linear-gradient(155deg,#183936,#0a211e 60%); box-shadow:0 24px 90px #0006 }
 .folio,#life h3 { font-size:.67rem; font-weight:750; letter-spacing:.14em; text-transform:uppercase; color:#acccbc }
 #life h3 { margin:1.25rem 0 .5rem }
 #life h2,#swap h2 { font-size:clamp(1.7rem,6vw,2.35rem); line-height:1.12; margin:.4rem 0 }
-#portrait { width:min(720px,94vw); max-height:94dvh }
+#portrait { width:min(720px,94vw) }
 #portrait-picture { display:block; width:100%; height:auto; max-height:66dvh; object-fit:contain; border-radius:8px }
 #life-style,#honors { color:var(--gold); font-size:.87rem }
 #honors { margin-top:.4rem; font-size:.76rem }
@@ -263,8 +274,7 @@ dialog::backdrop { background:#04131188; backdrop-filter:blur(5px) }
 }
 
 #sign b { font-weight:inherit; overflow-wrap:anywhere; text-align:left }
-#passkey-sign-in { margin-top:1rem; font-size:.95rem }
-#account-button { float:right; margin-top:-2.6rem; font-size:.88rem; color:var(--gold) }
+#account-button { color:var(--gold) }
 #unsaved { display:flex; align-items:center; justify-content:space-between; gap:1rem; margin:.2rem 0 1rem; padding:.7rem .9rem; border:1px solid #ffb65666; border-radius:5px; background:#392f2199 }
 #unsaved p { margin:0; font-size:.88rem }
 #unsaved button { flex-shrink:0; color:#19221c; background:var(--gold); border:0; font-weight:800 }
@@ -275,7 +285,7 @@ dialog::backdrop { background:#04131188; backdrop-filter:blur(5px) }
 #characters img { width:100%; aspect-ratio:1; object-fit:cover; border-radius:3px; margin-bottom:.35rem; background:#1b3a34 }
 #characters strong { font-size:.82rem; line-height:1.25 }
 #characters span { font-size:.72rem; font-weight:450; color:#b9c9be }
-#account { max-height:94dvh; overflow:auto; background:#0c2421 }
+#account { background:#0c2421 }
 #account h2 { font-size:2.2rem; margin:0 }
 #account h3 { margin:1.4rem 0 .3rem; color:var(--gold); font-size:1rem }
 #rename div { display:flex; gap:8px }
@@ -286,7 +296,7 @@ dialog::backdrop { background:#04131188; backdrop-filter:blur(5px) }
 #account .primary { margin-top:.9rem; justify-content:center }
 #account-message { min-height:1.4em; font-size:.9rem; color:#afe1ce }
 #account-message.bad { color:#ffca96 }
-#sign-outs { display:flex; justify-content:space-between; border-top:1px solid var(--line); padding-top:.6rem }
+#sign-outs { display:flex; flex-wrap:wrap; gap:var(--gap); border-top:1px solid var(--line); padding-top:.6rem }
 #account .fine { font-size:.78rem; color:#b6c9bd }
 
 /* Progress: the trail's readouts, news, and the camp journal. */
@@ -337,9 +347,8 @@ dialog::backdrop { background:#04131188; backdrop-filter:blur(5px) }
 #spoils-list strong { display:block; font-size:1.7rem; color:var(--gold) } #spoils-list span { font-size:.76rem }
 #spoils p { margin:.6rem 0 0; font-size:.88rem }
 #result .primary { margin-top:.7rem } #result .primary~.primary { background:none; border:1px solid var(--line); color:var(--cream) }
-#journal-book { width:min(920px,97vw); height:min(820px,94dvh); padding:1.5rem; background:linear-gradient(155deg,#183936,#0a211e 60%); border-radius:6px }
+#journal-book { width:min(920px,97vw); height:min(820px,94dvh); background:linear-gradient(155deg,#183936,#0a211e 60%) }
 #journal-book[open] { display:flex; flex-direction:column }
-#journal-book .close { position:absolute; right:1rem; top:.7rem }
 #journal-title { font-size:2.1rem; margin:0 0 .4em }
 #journal-tabs { flex-shrink:0; overflow-x:auto } #journal-tabs button { padding:.6rem .7rem; white-space:nowrap }
 #journal-message:empty { display:none } #journal-message { margin:.6rem 0 0; color:#ffca96 }
@@ -368,9 +377,41 @@ dialog::backdrop { background:#04131188; backdrop-filter:blur(5px) }
 @media(max-width:800px),(max-height:620px) {
   #tasks,#legend-xp,#satchel-note { display:none }
   #omen { top:auto; bottom:23%; margin:0; padding:.35rem .8rem; white-space:nowrap; font-size:.85rem } #toasts { top:auto; bottom:32%; right:8px; width:min(200px,50vw) }
-  #journal-book { padding:1rem }
 }
 @media(max-width:480px) { .finds .finds { grid-template-columns:repeat(2,1fr) } #journal-tabs { display:grid; grid-template-columns:repeat(3,1fr) } }
 @media(prefers-reduced-motion:reduce) { #moment { animation:none } }
 #start { position:sticky; bottom:12px; z-index:2; box-shadow:0 6px 24px #000a }
-@media(max-width:570px) { #account-button { float:none; margin:0 0 .5rem } }
+
+/* How to play, and the tips on the trail. */
+#how { width:min(760px,94vw); background:linear-gradient(155deg,#183936,#0a211e 60%) }
+#how h2 { font-size:clamp(1.9rem,6vw,2.6rem); margin:0 }
+#how h3 { margin:1.5rem 0 .5rem; color:var(--gold); font-size:1.05rem }
+#how h4 { margin:0 0 .4rem; font-size:.95rem }
+#how p,#how li,#how dd { font-size:.92rem; line-height:1.5; color:#dee3d5 }
+#how p { margin:.4rem 0 }
+#how .lead { font-size:1.05rem; color:var(--cream) }
+#how ul { margin:0; padding-left:1.1rem; display:grid; gap:.35rem }
+.steps { list-style:none; counter-reset:step; margin:1rem 0; padding:0; display:grid; grid-template-columns:repeat(3,1fr); gap:var(--gap) }
+.cards { display:grid; grid-template-columns:repeat(2,1fr); gap:var(--gap) }
+.steps li,.cards section { padding:1rem; border:1px solid var(--line); border-radius:6px; background:#0b2320bb }
+.steps li { counter-increment:step }
+.steps strong { display:block; color:var(--gold); font-size:1.05rem }
+.steps strong::before { content:counter(step)". " }
+#how .cards h3 { margin-top:0 }
+#how dl { margin:0; display:grid; gap:.5rem }
+#how dl div { display:grid; grid-template-columns:9rem 1fr; gap:var(--gap); align-items:baseline }
+#how dt { font-weight:700; font-size:.92rem } #how dd { margin:0 }
+#how .keys div { grid-template-columns:5.5rem 1fr }
+#how .keys dt { justify-self:start; padding:.1rem .5rem; border:1px solid var(--line); border-radius:4px; font-size:.8rem; background:#16302c }
+#how details { margin:0; border-top:1px solid var(--line) }
+#how summary { padding:.7rem .5rem; font-weight:650 }
+#how details p { margin:0; padding:0 .5rem .9rem }
+#zoom { display:flex; gap:var(--gap) } #zoom #zoom-reset { flex:1; white-space:nowrap }
+#tip { left:50%; bottom:28%; z-index:3; transform:translateX(-50%); display:flex; align-items:center; gap:1rem; width:max-content; max-width:min(520px,92vw); padding:.9rem 1.1rem; border:1px solid var(--gold); border-radius:8px; background:#1d211bf5; box-shadow:0 8px 30px #0008 }
+#tip strong { display:block; color:var(--gold) } #tip span { font-size:.9rem }
+#tip button { flex-shrink:0; color:#19221c; background:var(--gold); border:0; font-weight:800 }
+@media(max-width:570px) {
+  .steps,.cards { grid-template-columns:1fr }
+  #tip { bottom:auto; top:30% }
+  #how dl:not(.keys) div { grid-template-columns:1fr; gap:.1rem }
+}

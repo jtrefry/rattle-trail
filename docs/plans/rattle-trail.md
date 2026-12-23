@@ -382,7 +382,7 @@ Snake strategy:
 
 ## Finds, nerve and ranks
 
-This is the reason to come back. The rules are in `server/src/game/legend.rt`, the catalogue in `goods.rt`, and the events in `omens.rt`. The server decides all of it, and the browser only shows it. It is off in local practice and in the recorded sessions, and on for the live trail (`Game.legends`).
+This is the reason to come back. The rules are in `server/src/game/legend.rt`, the catalogue in `goods.rt`, and the events in `omens.rt`. The server decides all of it, and the browser only shows it. It is on for every running server, local practice included, and off in the recorded sessions (`Game.legends`).
 
 **The question each step asks: bank now, or go on.** Exploring new ground turns up finds, which each player sees for themselves. Finds go into a satchel of 24. They count only once banked: at a cabin or gate for a hiker, in cover for a snake. Nerve multiplies what a satchel is worth, from 1 up to 3. It grows with finds, close calls and gems, faster at night, and drops by half a step with each bite. Three bites or leaving the trail lose most of the satchel, and the best finds are kept first. Standing still earns nothing.
 
