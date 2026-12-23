@@ -3,7 +3,7 @@
   "private": true,
   "license": "MIT",
   "scripts": {
-    "build": "esbuild src/client/main.js --bundle --format=iife --outfile=public/game.js && esbuild node_modules/procedural-animals/src/worker.js --bundle --format=iife --minify --outfile=public/animal-worker.js",
+    "build": "node build.mjs",
     "dev": "npm run build && npm run local",
     "local": "cd server && bazel build //:trail_server && RATTLE_ENV=local TRAIL_FAST=1 ./bazel-bin/trail_server",
     "test": "node --test",
