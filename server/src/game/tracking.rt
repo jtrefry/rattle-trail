@@ -154,7 +154,6 @@ pub fn place_snake(snake: &mut Newborn, taken: &[Pt], now: f64, rng: &mut Rng) -
     false
 }
 
-#[never_panics]
 fn habitat_of(snake: &Newborn) -> Option<&'static Habitat> {
     usize::try_from(snake.zone).ok().and_then(|zone| HABITATS.get(zone))
 }
@@ -170,7 +169,6 @@ pub fn hint_json(snake: &Newborn) -> String {
 }
 
 /// Difficulty is shared, so a new account cannot reset it.
-#[never_panics]
 pub fn pressure(claimed: f64) -> f64 {
     (1.0 + claimed / 3.0).log2().floor().min(3.0)
 }

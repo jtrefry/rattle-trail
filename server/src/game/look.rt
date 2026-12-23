@@ -34,7 +34,6 @@ impl FromJson for Look {
 
 impl Look {
     /// The look in `value`, if every field is one of the allowed choices.
-    #[never_panics]
     pub fn from_value(value: &Value) -> Option<Look> {
         let pick = |key: &str, allowed: &[&str]| -> Option<String> {
             let choice = str_in(value, key);

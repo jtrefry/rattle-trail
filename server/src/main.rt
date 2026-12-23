@@ -7,9 +7,9 @@
 //! is `src/client/api.ts`, and stops. `trail_server page` prints the page.
 
 #![dialect(Rust)]
+#![never_panics]
 
 mod accounts;
-mod api;
 mod config;
 mod game;
 mod page;
@@ -25,27 +25,28 @@ use axum::{ServeConfig, Stop};
 
 use config::Config;
 use pages::Pages;
-use routes::{router, App};
+use routes::App;
 use world::World;
 
 /// Each player holds one connection and two threads.
 const MAX_CONNECTIONS: usize = 1500;
 
 fn main() -> ExitCode {
-    match run() {
-        Ok(()) => ExitCode::SUCCESS,
-        Err(error) => {
-            eprintln!("rattle-trail: {error}");
-            ExitCode::FAILURE
-        }
-    }
+    axum::exit(run().map_err(|error| format!("rattle-trail: {error}")))
 }
 
 fn run() -> Result<(), String> {
-    let print = std::env::args().nth(1);
-    if print.as_deref() == Some("page") {
-        println!("{}", page::page("/style.css", "/game.js").as_str());
-        return Ok(());
+    match axum::argument(1).as_deref() {
+        Some("page") => {
+            axum::print(page::page("/style.css", "/game.js").as_str());
+            axum::print("\n");
+            return Ok(());
+        }
+        Some("typescript") => {
+            axum::print(&web::typescript::<App>());
+            return Ok(());
+        }
+        _ => {}
     }
     // Before the trail starts its threads.
     let stop = Stop::on_signals().map_err(|error| error.to_string())?;
@@ -53,20 +54,14 @@ fn run() -> Result<(), String> {
     let address = format!("{}:{}", config.bind, config.port);
     let pages = Pages::load(&config).map_err(|error| format!("PUBLIC_DIR: {error}"))?;
     let listen = address.to_socket_addrs().ok().and_then(|mut all| all.next()).ok_or(format!("{address} is no address"))?;
-    let name = config.name;
     let play = if config.practice { "practice" } else { "live" };
+    axum::log(&format!("rattle-trail: {} trail, {play}", config.name));
     let world = World::open(config)?;
-    let router = router(App { world: world.clone(), pages: Arc::new(pages) });
-    if print.as_deref() == Some("typescript") {
-        print!("{}", web::typescript(&router));
-        return Ok(());
-    }
     World::start(&world)?;
-    println!("rattle-trail: {name} trail, {play}");
+    let app = App { world: world.clone(), pages: Arc::new(pages) };
     let mut serve = ServeConfig::new();
     serve.max_connections = MAX_CONNECTIONS;
-    axum::run_until(stop, listen, router, serve)
-        .map_err(|error| format!("{address}: {error}"))?;
+    axum::run_until(stop, app, listen, serve).map_err(|error| format!("{address}: {error}"))?;
     // Nothing done since the last save is lost.
     world.save().map_err(|error| format!("DATA_DIR: {error}"))
 }

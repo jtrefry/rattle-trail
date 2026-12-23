@@ -10,20 +10,9 @@ The Rattle Trail game server, in Rattle. It serves the page, gives each browser 
 | `src/page/` | The page, one function for each part. |
 | `src/game/shapes.rt` | Every message the live trail takes and sends, as types. |
 
-The rules run under one lock and never wait for anything. Calls to the API, the disk, and slow browsers happen outside it. A panic stops the process, so the code avoids indexing and `unwrap`.
+The rules run under one lock and never wait for anything. Calls to the API, the disk, and slow browsers happen outside it.
 
-A function marked `#[never_panics]` is proved not to panic, or the build fails. This covers the page, how a message's fields are read, the map while playing, and much of the rules. The rest calls parts of the standard library that make no such promise: `format!`, `to_string` on a number, `collect`, `==` on an enum, and dropping a JSON value.
-
-Mark a new function when you can. These forms can be proved:
-
-| Instead of | Write |
-|---|---|
-| `a + b`, `a - b`, `a * b` on whole numbers | `a.saturating_add(b)`, `saturating_sub`, `saturating_mul` |
-| `a % b` | `a.checked_rem(b).unwrap_or(0)` |
-| `items[i]` | `items.get(i)` |
-| `mode == Mode::Hold` | `matches!(mode, Mode::Hold)` |
-| `text.to_string()` | `text.to_owned()` |
-| `.collect()` | a loop with `push` |
+A panic would stop the process, and everyone's game with it. So `#![never_panics]` at the top of `main.rt` has the build prove that nothing here can panic, from `main` down. Write ordinary code. If something can panic, such as `items[i]`, `unwrap()`, or a division by zero, the build names the function and the line. For locks, threads, maps, clocks, and logging, use the ones in `axum`, which are proved: its README lists them.
 
 ## Change what the browser and server say
 
@@ -32,7 +21,7 @@ The types in `routes.rt` and `shapes.rt` are the only description of the API. Th
 To add a route:
 
 1. Write its types with `#[derive(FromJson, ToJson, Schema)]`. Doc comments go below the derive, and become the browser's comments.
-2. Write the handler, and add it to the router in `routes.rt` with a summary.
+2. Write the handler, and add a line for it to `web::routes!` in `routes.rt`, with a `///` summary. A handler that starts with a `Player` is for signed-in players. Any other route must say `public`, or the build fails.
 3. Run `bazel build //:trail_server`, then `npm run api` in the repo's folder.
 4. Call it from the browser: `await api("PUT /me/username", {username})`. A wrong path, body, or field is now a type error.
 5. Run `npm run types` and `npm run build`. Commit `api.ts` and `public/game.js` with the change.

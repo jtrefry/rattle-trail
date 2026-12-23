@@ -8,7 +8,6 @@ use web::Html;
 use super::dialogs;
 
 /// The trail, and the dialogs that belong to it.
-#[never_panics]
 pub fn play(page: &mut Html) {
     page.element("section", &[("id", "play"), ("hidden", "")], |section| {
         section.element_text("canvas", &[("id", "trail"), ("aria-label", "Rattle Trail wilderness")], "");
@@ -41,7 +40,6 @@ pub fn play(page: &mut Html) {
 }
 
 /// The run so far, at the top left.
-#[never_panics]
 fn readout(page: &mut Html) {
     page.element("div", &[("class", "hud"), ("id", "stats")], |part| {
         part.element_text("strong", &[("id", "objective")], "");
@@ -84,7 +82,6 @@ fn readout(page: &mut Html) {
 }
 
 /// Buttons for the bag, the journal, the map, and the menu.
-#[never_panics]
 fn tools(page: &mut Html) {
     page.element("div", &[("id", "tools")], |part| {
         part.element_text("button", &[("id", "torch"), ("hidden", "")], "Extinguish torch");
@@ -118,7 +115,6 @@ fn tools(page: &mut Html) {
 }
 
 /// What to do now, and the buttons to do it.
-#[never_panics]
 fn guide(page: &mut Html) {
     page.element("div", &[("id", "guide")], |part| {
         part.element("div", &[("id", "bond-meter"), ("hidden", "")], |part| {
@@ -172,7 +168,6 @@ fn guide(page: &mut Html) {
 }
 
 /// An arrow pad, for a phone.
-#[never_panics]
 fn pad(page: &mut Html) {
     page.element("div", &[("id", "pad")], |part| {
         part.element_text("button", &[("data-key", "w")], "↑");

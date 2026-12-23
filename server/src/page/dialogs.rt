@@ -6,7 +6,6 @@
 use web::Html;
 
 /// The dialogs of a run.
-#[never_panics]
 pub fn on_the_trail(page: &mut Html) {
     bag(page);
     menu(page);
@@ -15,7 +14,6 @@ pub fn on_the_trail(page: &mut Html) {
 }
 
 /// The dialogs that open at camp too.
-#[never_panics]
 pub fn anywhere(page: &mut Html) {
     journal(page);
     ranks(page);
@@ -27,13 +25,11 @@ pub fn anywhere(page: &mut Html) {
 }
 
 /// The button at the corner of a dialog. `what` is for screen readers.
-#[never_panics]
 pub fn close(dialog: &mut Html, what: &str) {
     dialog.element_text("button", &[("class", "close"), ("aria-label", what)], "×");
 }
 
 /// What a hiker carries.
-#[never_panics]
 fn bag(page: &mut Html) {
     page.element("dialog", &[("id", "bag"), ("aria-labelledby", "bag-title")], |dialog| {
         close(dialog, "Close bag");
@@ -48,7 +44,6 @@ fn bag(page: &mut Html) {
 }
 
 /// Practice, sounds, and zoom.
-#[never_panics]
 fn menu(page: &mut Html) {
     page.element("dialog", &[("id", "menu")], |dialog| {
         close(dialog, "Close menu");
@@ -83,7 +78,6 @@ fn menu(page: &mut Html) {
 }
 
 /// The practice hiker, for a snake to hunt.
-#[never_panics]
 fn training(page: &mut Html) {
     page.element("section", &[("id", "training"), ("hidden", "")], |section| {
         section.element_text("h3", &[], "Rowan · Practice hiker");
@@ -107,7 +101,6 @@ fn training(page: &mut Html) {
 }
 
 /// Leave before the end?
-#[never_panics]
 fn depart(page: &mut Html) {
     page.element("dialog", &[("id", "depart"), ("aria-labelledby", "depart-heading")], |dialog| {
         dialog.element_text("h2", &[("id", "depart-heading")], "Leave the trail?");
@@ -120,7 +113,6 @@ fn depart(page: &mut Html) {
 }
 
 /// How the run went.
-#[never_panics]
 fn result(page: &mut Html) {
     page.element("dialog", &[("id", "result")], |dialog| {
         dialog.element_text("h2", &[("id", "outcome")], "");
@@ -143,7 +135,6 @@ fn result(page: &mut Html) {
 }
 
 /// Everything a player has built up.
-#[never_panics]
 fn journal(page: &mut Html) {
     page.element("dialog", &[("id", "journal-book"), ("aria-labelledby", "journal-title")], |dialog| {
         close(dialog, "Close journal");
@@ -162,7 +153,6 @@ fn journal(page: &mut Html) {
 }
 
 /// The best scores.
-#[never_panics]
 fn ranks(page: &mut Html) {
     page.element("dialog", &[("id", "ranks"), ("aria-labelledby", "ranking-title")], |dialog| {
         close(dialog, "Close leaderboard");
@@ -181,7 +171,6 @@ fn ranks(page: &mut Html) {
 }
 
 /// Username and passkeys.
-#[never_panics]
 fn account(page: &mut Html) {
     page.element("dialog", &[("id", "account"), ("aria-labelledby", "account-title")], |dialog| {
         close(dialog, "Close account");
@@ -224,7 +213,6 @@ fn account(page: &mut Html) {
 }
 
 /// A snake's picture.
-#[never_panics]
 fn portrait(page: &mut Html) {
     page.element("dialog", &[("id", "portrait"), ("aria-labelledby", "portrait-name")], |dialog| {
         close(dialog, "Close portrait");
@@ -235,7 +223,6 @@ fn portrait(page: &mut Html) {
 }
 
 /// A snake's history.
-#[never_panics]
 fn life(page: &mut Html) {
     page.element("dialog", &[("id", "life"), ("aria-labelledby", "life-name")], |dialog| {
         close(dialog, "Close history");
@@ -256,7 +243,6 @@ fn life(page: &mut Html) {
 }
 
 /// Trade snakes, in practice.
-#[never_panics]
 fn swap(page: &mut Html) {
     page.element("dialog", &[("id", "swap"), ("aria-labelledby", "swap-title")], |dialog| {
         close(dialog, "Close swaps");
@@ -274,7 +260,6 @@ fn swap(page: &mut Html) {
 }
 
 /// The map, and notes on what is near.
-#[never_panics]
 fn map(page: &mut Html) {
     page.element("dialog", &[("id", "map")], |dialog| {
         close(dialog, "Close map");

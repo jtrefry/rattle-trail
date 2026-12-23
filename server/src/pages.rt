@@ -6,8 +6,8 @@
 use std::io;
 
 use axum::http::{HeaderMap, Response};
-use axum::{Path, State};
-use web::{Assets, Headers, Html};
+use axum::{with, Path, State, With};
+use web::{Assets, Html, Site};
 
 use crate::config::Config;
 use crate::page::page;
@@ -20,9 +20,11 @@ trusted-types rattle-animal; style-src 'self'; img-src 'self' data: blob:; \
 connect-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; \
 form-action 'self'; require-trusted-types-for 'script'";
 
-/// The headers of every response. Trail state never belongs in a referrer.
-pub fn headers() -> Headers {
-    Headers::new().set("Content-Security-Policy", POLICY).set("Referrer-Policy", "no-referrer")
+impl Site for App {
+    /// Trail state never belongs in a referrer.
+    fn headers(&self) -> &'static [(&'static str, &'static str)] {
+        &[("Content-Security-Policy", POLICY), ("Referrer-Policy", "no-referrer")]
+    }
 }
 
 pub struct Pages {
@@ -51,11 +53,9 @@ impl Pages {
 /// Models and pictures change rarely, so a day-old copy is fine.
 const A_DAY: &str = "public, max-age=86400";
 
-pub fn index(State(app): State<App>) -> Response {
-    let mut response = axum::IntoResponse::into_response(app.pages.index.clone());
-    // Always checked for a newer one, since it names the hashed files.
-    response.set_header("Cache-Control", "no-cache");
-    response
+/// Always checked for a newer one, since it names the hashed files.
+pub fn index(State(app): State<App>) -> With<Html> {
+    with(app.pages.index.clone()).header("Cache-Control", "no-cache")
 }
 
 /// A file by its hashed name.

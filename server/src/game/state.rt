@@ -49,7 +49,6 @@ pub enum Stance {
 }
 
 impl Stance {
-    #[never_panics]
     pub fn name(self) -> &'static str {
         match self {
             Stance::Stand => "stand",
@@ -87,7 +86,6 @@ pub struct Body {
 }
 
 impl Body {
-    #[never_panics]
     pub fn new(at: Pt, stance: Stance) -> Body {
         Body {
             at,
@@ -145,7 +143,6 @@ pub struct Spot {
 }
 
 impl Spot {
-    #[never_panics]
     pub fn new(id: String, at: Pt, cover: Cover, pursues: bool) -> Spot {
         Spot {
             source: id.clone(),
@@ -285,7 +282,6 @@ pub enum Mode {
 }
 
 impl Mode {
-    #[never_panics]
     pub fn name(self) -> &'static str {
         match self {
             Mode::Search => "search",
@@ -427,17 +423,14 @@ pub struct Player {
 }
 
 impl Player {
-    #[never_panics]
     pub fn stage(&self) -> Stage {
         self.snake.as_ref().map_or(Stage::Adult, |snake| snake.stage)
     }
 
-    #[never_panics]
     pub fn newborn(&self) -> bool {
         matches!(self.stage(), Stage::Newborn)
     }
 
-    #[never_panics]
     pub fn hiker(&self) -> bool {
         matches!(self.role, Role::Hiker)
     }
@@ -447,25 +440,21 @@ impl Player {
         sweep_zone(self.b.at) || self.safe_until > now || self.spawn_until > now
     }
 
-    #[never_panics]
     pub fn collected(&self, id: &str) -> bool {
         self.collected.iter().any(|item| item == id)
     }
 
-    #[never_panics]
     pub fn hits(&self, id: &str) -> u32 {
         self.strikes.iter().find(|(vein, _)| vein == id).map_or(0, |(_, hits)| *hits)
     }
 
     /// The hearing perk is useful even once its pattern is found.
-    #[never_panics]
     pub fn needs_stone(&self, id: &str) -> bool {
         let known = |list: &Vec<String>| list.iter().any(|item| item == id);
         !known(&self.guide.clues)
             && (id == super::snake::AMETHYST || (!known(&self.guide.owned) && !known(&self.guide.earned)))
     }
 
-    #[never_panics]
     pub fn hears_distant(&self) -> bool {
         let stone = super::snake::AMETHYST;
         self.hiker()
@@ -567,12 +556,10 @@ pub struct Offer {
 }
 
 impl Game {
-    #[never_panics]
     pub fn player(&self, key: Key) -> Option<&Player> {
         self.players.iter().find(|player| player.key == key)
     }
 
-    #[never_panics]
     pub fn player_mut(&mut self, key: Key) -> Option<&mut Player> {
         self.players.iter_mut().find(|player| player.key == key)
     }
@@ -581,23 +568,19 @@ impl Game {
         self.players.iter().map(|player| player.key).collect()
     }
 
-    #[never_panics]
     pub fn actor(&self, key: Key) -> Option<&Actor> {
         self.actors.iter().find(|(other, _)| *other == key).map(|(_, actor)| actor)
     }
 
-    #[never_panics]
     pub fn actor_mut(&mut self, key: Key) -> Option<&mut Actor> {
         self.actors.iter_mut().find(|(other, _)| *other == key).map(|(_, actor)| actor)
     }
 
-    #[never_panics]
     pub fn new_key(&mut self) -> Key {
         self.next_key = self.next_key.wrapping_add(1);
         self.next_key
     }
 
-    #[never_panics]
     pub fn body(&self, snake: SnakeRef) -> Option<&Body> {
         match snake {
             SnakeRef::Player(key) => self.player(key).map(|player| &player.b),
@@ -605,7 +588,6 @@ impl Game {
         }
     }
 
-    #[never_panics]
     pub fn body_mut(&mut self, snake: SnakeRef) -> Option<&mut Body> {
         match snake {
             SnakeRef::Player(key) => self.player_mut(key).map(|player| &mut player.b),
@@ -613,7 +595,6 @@ impl Game {
         }
     }
 
-    #[never_panics]
     pub fn stage_of(&self, snake: SnakeRef) -> Stage {
         match snake {
             SnakeRef::Player(key) => self.player(key).map_or(Stage::Adult, Player::stage),
@@ -622,18 +603,15 @@ impl Game {
     }
 
     /// The wild snakes this player can meet: a drill's own, or the trail's.
-    #[never_panics]
     pub fn encounters(&self, player: &Player) -> Encounters {
         if player.drill { player.encounters.clone() } else { self.wild.clone() }
     }
 
-    #[never_panics]
     pub fn actor_at(&self, player: &Player, spot: &str) -> Option<Key> {
         let met = if player.drill { &player.encounters } else { &self.wild };
         met.iter().find(|(id, _)| id == spot).map(|(_, key)| *key)
     }
 
-    #[never_panics]
     pub fn add_actor(&mut self, player: Key, actor: Actor) -> Key {
         let key = self.new_key();
         let id = actor.spot.id.clone();
@@ -646,7 +624,6 @@ impl Game {
     }
 
     /// Forget a wild snake, and let go of anything that names it.
-    #[never_panics]
     pub fn remove_actor(&mut self, key: Key) {
         self.actors.retain(|(other, _)| *other != key);
         self.wild.retain(|(_, other)| *other != key);

@@ -77,8 +77,11 @@ pub fn mine_drill(mine: &'static Mine, rng: &mut Rng) -> Vec<Spot> {
     sites
 }
 
+fn only(spots: &[&'static Spot], keep: impl Fn(&Spot) -> bool) -> Vec<&'static Spot> {
+    spots.iter().copied().filter(|spot| keep(spot)).collect()
+}
+
 impl Game {
-    #[never_panics]
     fn wild_count(&self) -> usize {
         let now = self.now;
         // A new socket or a parked loaner must not clear the route at once.
@@ -102,12 +105,10 @@ impl Game {
         if active.len() >= TARGET { 0 } else { FLOOR.max(TARGET.saturating_sub(active.len())) }
     }
 
-    #[never_panics]
     fn watched(&self, at: Pt) -> bool {
         self.players.iter().any(|p| !p.finished && !p.drill && dist(p.b.at, at) < 16.0)
     }
 
-    #[never_panics]
     fn wild_at(&self, spot: &Spot) -> Pt {
         self.wild
             .iter()
@@ -136,13 +137,10 @@ impl Game {
         let open = |s: &Spot| {
             !self.sites.iter().any(|o| gallery(o) == gallery(s) && o.region == region(s))
         };
-        let only = |keep: &dyn Fn(&Spot) -> bool| -> Vec<&'static Spot> {
-            choices.iter().copied().filter(|s| keep(s)).collect()
-        };
-        let galleries = only(&|s| gallery(s) && open(s));
-        let deep = only(&|s| underground(s.at.x) && !gallery(s) && open(s));
+        let galleries = only(&choices, |s| gallery(s) && open(s));
+        let deep = only(&choices, |s| underground(s.at.x) && !gallery(s) && open(s));
         // Keep surface cover even when snake players reduce the budget.
-        let surface = only(&|s| !underground(s.at.x));
+        let surface = only(&choices, |s| !underground(s.at.x));
         let below = self.sites.iter().filter(|s| underground(s.at.x)).count();
         let candidates = if !galleries.is_empty() {
             galleries
@@ -157,7 +155,7 @@ impl Game {
             let area = region(s);
             self.sites.iter().filter(|o| o.region == area).count()
         };
-        let least = candidates.iter().map(|s| used(s)).min().unwrap_or(0);
+        let least = candidates.iter().fold(usize::MAX, |least, s| least.min(used(s)));
         let pool: Vec<&'static Spot> = candidates.into_iter().filter(|s| used(s) == least).collect();
         let index = self.rng.draw(u32::try_from(pool.len()).unwrap_or(1));
         let Some(base) = pool.get(usize::try_from(index).unwrap_or(0)).copied() else { return false };

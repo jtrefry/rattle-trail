@@ -51,19 +51,16 @@ pub struct Mine {
 const TOP: i64 = -12;
 
 impl Mine {
-    #[never_panics]
     fn symbol(&self, i: i64, j: i64) -> u8 {
         let row = usize::try_from(j.saturating_sub(TOP)).ok().and_then(|row| self.rows.get(row));
         let cell = usize::try_from(i).ok().and_then(|column| row.and_then(|row| row.get(column)));
         cell.copied().unwrap_or(b' ')
     }
 
-    #[never_panics]
     pub fn open(&self, i: i64, j: i64) -> bool {
         self.symbol(i, j) != b' '
     }
 
-    #[never_panics]
     fn lateral(&self, z: f64) -> f64 {
         if z <= FIRST || z >= RAIL_END {
             return 0.0;
@@ -73,7 +70,6 @@ impl Mine {
     }
 
     /// Bend a survey point into the eroded cave.
-    #[never_panics]
     pub fn cave_point(&self, x: f64, z: f64) -> Pt {
         if z <= FIRST || z >= RAIL_END {
             return pt(x, z);
@@ -84,7 +80,6 @@ impl Mine {
     }
 
     /// The inverse of [`Mine::cave_point`].
-    #[never_panics]
     pub fn survey_point(&self, x: f64, z: f64) -> Pt {
         if z <= FIRST || z >= RAIL_END {
             return pt(x, z);
@@ -100,12 +95,10 @@ impl Mine {
         pt(x - self.lateral(z), z)
     }
 
-    #[never_panics]
     fn column(&self, x: f64) -> i64 {
         super::util::round((x - self.origin) / CELL) as i64
     }
 
-    #[never_panics]
     pub fn blocked(&self, x: f64, z: f64, radius: f64) -> bool {
         for (at, size) in &self.stalagmites {
             let (dx, dz, reach) = (x - at.x, z - at.z, radius + size);
@@ -158,13 +151,11 @@ impl Mine {
     }
 
     /// Standing by the way out.
-    #[never_panics]
     pub fn near_exit(&self, at: Pt) -> bool {
         (at.x - self.exit.x).hypot(at.z - self.exit.z) < 3.3
     }
 }
 
-#[never_panics]
 fn longitudinal(x: f64) -> f64 {
     4.3 * (x / 8.6).sin() + 1.6 * (x / 3.9).cos()
 }
@@ -286,7 +277,7 @@ fn survey(
         rows,
     };
     // JavaScript lists the rows from zero down, then the ones above it.
-    for j in (0..17i64).chain((1..=12i64).map(|up| -up)) {
+    for j in (0..17i64).chain((-12..=-1i64).rev()) {
         for i in 0..24i64 {
             let symbol = mine.symbol(i, j);
             if symbol == b' ' {
@@ -319,16 +310,17 @@ fn survey(
         .iter()
         .map(|cell| {
             let (i, j) = (cell.i, cell.j);
-            let chamber = chambers.iter().any(|(a, b)| (i - a).abs().max((j - b).abs()) <= 1);
+            let chamber = chambers.iter().any(|(a, b)| i.abs_diff(*a).max(j.abs_diff(*b)) <= 1);
             let cave = cell.z < RAIL_END;
             if j < 0 || cell.symbol != b'.' || chamber {
                 return None;
             }
-            if !((i + j) % 4 == 1 || (cave && (i * 3 + j * 7) % 5 == 0)) {
+            let sway = i.saturating_mul(3).saturating_add(j.saturating_mul(7));
+            if !(i.saturating_add(j) % 4 == 1 || (cave && sway % 5 == 0)) {
                 return None;
             }
-            let (down, up) = (mine.open(i, j + 1), mine.open(i, j - 1));
-            let (right, left) = (mine.open(i + 1, j), mine.open(i - 1, j));
+            let (down, up) = (mine.open(i, j.saturating_add(1)), mine.open(i, j.saturating_sub(1)));
+            let (right, left) = (mine.open(i.saturating_add(1), j), mine.open(i.saturating_sub(1), j));
             if down && up && !right && !left {
                 Some(b'x')
             } else if right && left && !down && !up {

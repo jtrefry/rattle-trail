@@ -35,13 +35,13 @@ pub fn fissures() -> &'static Vec<Fissure> {
             for (n, (i, j, k, l)) in routes.iter().enumerate() {
                 let first = out.len();
                 for (end, (i, j, k, l)) in [(*i, *j, *k, *l), (*k, *l, *i, *j)].into_iter().enumerate() {
-                    let into = pt(sign(f64::from(k - i)), sign(f64::from(l - j)));
+                    let into = pt(sign(f64::from(k) - f64::from(i)), sign(f64::from(l) - f64::from(j)));
                     let (x, z) = (mine.origin + f64::from(i) * CELL, f64::from(j) * CELL);
                     out.push(Fissure {
                         id: format!("{index}-{n}-{end}"),
                         at: mine.cave_point(x + into.x * 2.35, z + into.z * 2.35),
                         into,
-                        to: first + 1 - end,
+                        to: if end == 0 { first.saturating_add(1) } else { first },
                     });
                 }
             }

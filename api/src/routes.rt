@@ -3,11 +3,8 @@
 
 //! Routes. Every one needs a Bearer key, except health and the document.
 
-use std::sync::Arc;
-
 use json::{FromJson, Schema, ToJson, Value};
-use tiny_api::axum::{HttpError, Json, Path, Router, State};
-use tiny_api::{documented, Config, Store};
+use tiny_api::axum::{HttpError, Json, Path, State};
 
 use crate::accounts::{Account, Passkey};
 use crate::looks::Look;
@@ -90,30 +87,46 @@ struct Season {
     unix: i64,
 }
 
-/// Build the API's router.
-pub fn router(config: &Config, store: Arc<dyn Store>) -> Router<Records> {
-    let router = tiny_api::router(config, store.clone(), Records::new(store))
-        .get("/season", season).doc("Current season")
-        .get("/totals", totals).doc("All-time points")
-        .get("/stock", stock).doc("How many snakes are ready to be born")
-        .post("/stock", draft).doc("List snakes to draw")
-        .put("/stock/{id}", keep_pictures).doc("Keep where a snake's pictures are stored")
-        .get("/newborns", newborns).doc("Unclaimed newborns")
-        .post("/newborns", create_newborns).doc("Bring one or two snakes to life")
-        .post("/claims", claim).doc("Give a newborn to an account")
-        .get("/snakes/{id}", snake).doc("Read a claimed snake")
-        .get("/owners/{account}/snakes", owned_snakes).doc("Read an account's snakes")
-        .post("/scores", score).doc("Add a score once")
-        .get("/hikers/{account}", look).doc("Read a hiker look")
-        .put("/hikers/{account}", save_look).doc("Save a hiker look")
-        .get("/accounts/{account}", account).doc("Read an account")
-        .put("/accounts/{account}/username", rename).doc("Take a username")
-        .post("/accounts/{account}/passkeys", add_passkey).doc("Add a passkey")
-        .post("/accounts/{account}/passkeys/remove", remove_passkey).doc("Remove a passkey")
-        .post("/accounts/{account}/sign-out", sign_out).doc("Sign every browser out")
-        .post("/passkeys/owner", passkey_owner).doc("Find the account a passkey opens");
-    documented(router, "Rattle Trail API", "1.0.0")
-}
+tiny_api::routes! { Records {
+    /// Current season
+    GET "/season" => season,
+    /// All-time points
+    GET "/totals" => totals,
+    /// How many snakes are ready to be born
+    GET "/stock" => stock,
+    /// List snakes to draw
+    POST "/stock" => draft,
+    /// Keep where a snake's pictures are stored
+    PUT "/stock/{id}" => keep_pictures,
+    /// Unclaimed newborns
+    GET "/newborns" => newborns,
+    /// Bring one or two snakes to life
+    POST "/newborns" => create_newborns,
+    /// Give a newborn to an account
+    POST "/claims" => claim,
+    /// Read a claimed snake
+    GET "/snakes/{id}" => snake,
+    /// Read an account's snakes
+    GET "/owners/{account}/snakes" => owned_snakes,
+    /// Add a score once
+    POST "/scores" => score,
+    /// Read a hiker look
+    GET "/hikers/{account}" => look,
+    /// Save a hiker look
+    PUT "/hikers/{account}" => save_look,
+    /// Read an account
+    GET "/accounts/{account}" => account,
+    /// Take a username
+    PUT "/accounts/{account}/username" => rename,
+    /// Add a passkey
+    POST "/accounts/{account}/passkeys" => add_passkey,
+    /// Remove a passkey
+    POST "/accounts/{account}/passkeys/remove" => remove_passkey,
+    /// Sign every browser out
+    POST "/accounts/{account}/sign-out" => sign_out,
+    /// Find the account a passkey opens
+    POST "/passkeys/owner" => passkey_owner,
+} }
 
 fn season() -> Json<Season> {
     let unix = unix_now();
@@ -210,14 +223,13 @@ fn save_look(State(records): State<Records>, Path(account): Path<String>, Json(l
 mod tests {
     use super::*;
     use tiny_api::axum::http::{HeaderMap, Method, Request, StatusCode, Uri, Version};
-    use tiny_api::MemoryStore;
+    use tiny_api::axum::{api, call as answer};
+    use tiny_api::Kit;
 
     const ACCOUNT: &str = "11111111111111111111111111111111";
 
-    fn test_router() -> Router<Records> {
-        let mut config = Config::new();
-        config.api_keys = vec!["test-key".to_string()];
-        router(&config, Arc::new(MemoryStore::new()))
+    fn test_records() -> Records {
+        Records::new(Kit::test("test-key"))
     }
 
     fn request(method: Method, path: &str, key: Option<&str>, body: &str) -> Request {
@@ -229,28 +241,28 @@ mod tests {
         Request::new(method, Uri::parse(path).unwrap(), Version::Http11, headers, body.as_bytes().to_vec())
     }
 
-    fn call(router: &Router<Records>, method: Method, path: &str, body: &str) -> (u16, String) {
-        let response = router.call(&request(method, path, Some("test-key"), body));
+    fn call(records: &Records, method: Method, path: &str, body: &str) -> (u16, String) {
+        let response = answer(records, &request(method, path, Some("test-key"), body));
         (response.status().as_u16(), String::from_utf8(response.body().to_vec()).unwrap())
     }
 
     #[test]
     fn every_documented_route_but_health_needs_the_key() {
-        let router = test_router();
-        assert_eq!(router.check(), Ok(()));
-        let (status, body) = call(&router, Method::Get, "/openapi.json", "");
+        let records = &test_records();
+        assert!(api::<Records>().problems().is_empty());
+        let (status, body) = call(records, Method::Get, "/openapi.json", "");
         assert_eq!(status, 200);
         let document = json::from_str(&body).unwrap();
         let Some(Value::Object(paths)) = document.get("paths") else {
             panic!("paths");
         };
-        assert_eq!(paths.len(), 18);
+        assert_eq!(paths.len(), 19);
         for (path, _) in paths {
-            if ["/health", "/ready"].contains(&path.as_str()) {
+            if ["/health", "/ready", "/openapi.json"].contains(&path.as_str()) {
                 continue;
             }
             for key in [None, Some("wrong")] {
-                let response = router.call(&request(Method::Get, path, key, ""));
+                let response = answer(records, &request(Method::Get, path, key, ""));
                 assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
             }
         }
@@ -258,58 +270,58 @@ mod tests {
 
     #[test]
     fn a_snake_goes_from_birth_to_its_owner_over_http() {
-        let router = test_router();
+        let records = &test_records();
         let birth = r#"{"count":1,"places":["shelf-1"]}"#;
-        assert_eq!(call(&router, Method::Post, "/newborns", birth).0, 409);
-        assert_eq!(call(&router, Method::Post, "/stock", r#"{"count":1}"#).0, 200);
+        assert_eq!(call(records, Method::Post, "/newborns", birth).0, 409);
+        assert_eq!(call(records, Method::Post, "/stock", r#"{"count":1}"#).0, 200);
         let pictures = format!(r#"{{"pictures":["{0}","{0}","{0}"]}}"#, "a".repeat(64));
-        assert_eq!(call(&router, Method::Put, "/stock/1", &pictures).0, 200);
-        assert_eq!(call(&router, Method::Get, "/stock", "").1, r#"{"ready":1}"#);
-        let (status, _) = call(&router, Method::Post, "/newborns", birth);
+        assert_eq!(call(records, Method::Put, "/stock/1", &pictures).0, 200);
+        assert_eq!(call(records, Method::Get, "/stock", "").1, r#"{"ready":1}"#);
+        let (status, _) = call(records, Method::Post, "/newborns", birth);
         assert_eq!(status, 200);
-        assert!(call(&router, Method::Get, "/newborns", "").1.contains("\"pictures\":[\"aaaa"));
+        assert!(call(records, Method::Get, "/newborns", "").1.contains("\"pictures\":[\"aaaa"));
         let owner = format!("/owners/{ACCOUNT}/snakes");
-        assert_eq!(call(&router, Method::Get, &owner, "").1, r#"{"snakes":[]}"#);
+        assert_eq!(call(records, Method::Get, &owner, "").1, r#"{"snakes":[]}"#);
         let body = format!(r#"{{"newbornId":"1","account":"{ACCOUNT}"}}"#);
-        assert_eq!(call(&router, Method::Post, "/claims", &body).0, 200);
-        assert_eq!(call(&router, Method::Post, "/claims", &body).0, 200);
-        assert!(call(&router, Method::Get, &owner, "").1.contains("\"stage\":\"newborn\""));
-        assert_eq!(call(&router, Method::Get, "/snakes/1", "").0, 200);
-        assert_eq!(call(&router, Method::Get, "/newborns", "").1, r#"{"newborns":[]}"#);
+        assert_eq!(call(records, Method::Post, "/claims", &body).0, 200);
+        assert_eq!(call(records, Method::Post, "/claims", &body).0, 200);
+        assert!(call(records, Method::Get, &owner, "").1.contains("\"stage\":\"newborn\""));
+        assert_eq!(call(records, Method::Get, "/snakes/1", "").0, 200);
+        assert_eq!(call(records, Method::Get, "/newborns", "").1, r#"{"newborns":[]}"#);
     }
 
     #[test]
     fn an_account_is_named_saved_and_found_over_http() {
-        let router = test_router();
+        let records = &test_records();
         let path = format!("/accounts/{ACCOUNT}");
-        assert!(call(&router, Method::Get, &path, "").1.ends_with(r#""version":0,"passkeys":[]}"#));
+        assert!(call(records, Method::Get, &path, "").1.ends_with(r#""version":0,"passkeys":[]}"#));
         let name = format!("{path}/username");
-        assert_eq!(call(&router, Method::Put, &name, r#"{"username":"Scout"}"#).0, 200);
-        assert_eq!(call(&router, Method::Put, &name, r#"{"username":"a@b.c"}"#).0, 400);
+        assert_eq!(call(records, Method::Put, &name, r#"{"username":"Scout"}"#).0, 200);
+        assert_eq!(call(records, Method::Put, &name, r#"{"username":"a@b.c"}"#).0, 400);
         let key = format!(r#"{{"id":"one","kind":"ES256","publicKey":"{}","backedUp":true}}"#, "a".repeat(128));
-        let saved = call(&router, Method::Post, &format!("{path}/passkeys"), &key);
+        let saved = call(records, Method::Post, &format!("{path}/passkeys"), &key);
         assert_eq!(saved.0, 200);
-        assert_eq!(call(&router, Method::Post, "/passkeys/owner", r#"{"id":"one"}"#), saved);
-        assert_eq!(call(&router, Method::Post, "/passkeys/owner", r#"{"id":"two"}"#).0, 404);
-        assert_eq!(call(&router, Method::Post, &format!("{path}/passkeys/remove"), r#"{"id":"one"}"#).0, 409);
-        assert!(call(&router, Method::Post, &format!("{path}/sign-out"), "").1.contains("\"version\":2"));
+        assert_eq!(call(records, Method::Post, "/passkeys/owner", r#"{"id":"one"}"#), saved);
+        assert_eq!(call(records, Method::Post, "/passkeys/owner", r#"{"id":"two"}"#).0, 404);
+        assert_eq!(call(records, Method::Post, &format!("{path}/passkeys/remove"), r#"{"id":"one"}"#).0, 409);
+        assert!(call(records, Method::Post, &format!("{path}/sign-out"), "").1.contains("\"version\":2"));
     }
 
     #[test]
     fn looks_and_scores_are_checked() {
-        let router = test_router();
+        let records = &test_records();
         let path = format!("/hikers/{ACCOUNT}");
-        let (status, look) = call(&router, Method::Get, &path, "");
+        let (status, look) = call(records, Method::Get, &path, "");
         assert_eq!(status, 200);
-        assert_eq!(call(&router, Method::Put, &path, &look), (200, look.clone()));
-        assert_eq!(call(&router, Method::Put, &path, &look.replace("100", "300")).0, 400);
-        assert_eq!(call(&router, Method::Get, "/hikers/0x1", "").0, 400);
+        assert_eq!(call(records, Method::Put, &path, &look), (200, look.clone()));
+        assert_eq!(call(records, Method::Put, &path, &look.replace("100", "300")).0, 400);
+        assert_eq!(call(records, Method::Get, "/hikers/0x1", "").0, 400);
         let score = format!(r#"{{"id":"run-1","role":"hiker","account":"{ACCOUNT}","points":900}}"#);
-        assert_eq!(call(&router, Method::Post, "/scores", &score).0, 200);
+        assert_eq!(call(records, Method::Post, "/scores", &score).0, 200);
         assert_eq!(
-            call(&router, Method::Get, "/totals", "").1,
+            call(records, Method::Get, "/totals", "").1,
             r#"{"hiker":900,"snake":0,"overall":900}"#
         );
-        assert_eq!(call(&router, Method::Post, "/scores", "{}").0, 422);
+        assert_eq!(call(records, Method::Post, "/scores", "{}").0, 422);
     }
 }

@@ -6,11 +6,11 @@
 //! Everything read stays in memory. A write goes to memory at once and to
 //! disk from [`Store::flush`], which the server calls outside the game lock.
 
-use std::collections::{BTreeMap, BTreeSet};
 use std::fs::{self, File};
 use std::io::{self, Write};
 use std::path::PathBuf;
 
+use axum::{log, Dict};
 use json::{FromJson, ToJson, Value};
 
 /// Changed records, to write in order.
@@ -18,11 +18,11 @@ pub type Batch = Vec<(String, String)>;
 
 pub struct Store {
     dir: Option<PathBuf>,
-    cache: BTreeMap<String, Option<Value>>,
-    changed: BTreeMap<String, ()>,
+    cache: Dict<String, Option<Value>>,
+    changed: Dict<String, ()>,
     /// Records on disk that could not be read. They are never written over,
     /// so whatever they hold is still there to repair.
-    broken: BTreeSet<String>,
+    broken: Dict<String, ()>,
 }
 
 /// Keys hold accounts and ids. Anything else in a file name is an error.
@@ -36,21 +36,18 @@ fn file_name(key: &str) -> Option<String> {
 
 impl Store {
     /// A store that forgets everything, for tests.
-    #[never_panics]
     pub fn memory() -> Store {
-        Store { dir: None, cache: BTreeMap::new(), changed: BTreeMap::new(), broken: BTreeSet::new() }
+        Store { dir: None, cache: Dict::new(), changed: Dict::new(), broken: Dict::new() }
     }
 
     /// Whether anything outlives the program.
-    #[never_panics]
     pub fn lasting(&self) -> bool {
         self.dir.is_some()
     }
 
-    #[never_panics]
     pub fn open(dir: PathBuf) -> io::Result<Store> {
         fs::create_dir_all(&dir)?;
-        Ok(Store { dir: Some(dir), cache: BTreeMap::new(), changed: BTreeMap::new(), broken: BTreeSet::new() })
+        Ok(Store { dir: Some(dir), cache: Dict::new(), changed: Dict::new(), broken: Dict::new() })
     }
 
     fn load(&mut self, key: &str) -> Option<Value> {
@@ -59,15 +56,15 @@ impl Store {
             Ok(bytes) => match json::from_slice(&bytes) {
                 Ok(value) => Some(value),
                 Err(error) => {
-                    eprintln!("store: {key} is not JSON: {}", error.message());
-                    self.broken.insert(key.to_owned());
+                    log(&format!("store: {key} is not JSON: {}", error.message()));
+                    self.broken.insert(key.to_owned(), ());
                     None
                 }
             },
             Err(error) => {
                 if error.kind() != io::ErrorKind::NotFound {
-                    eprintln!("store: cannot read {key}: {error}");
-                    self.broken.insert(key.to_owned());
+                    log(&format!("store: cannot read {key}: {error}"));
+                    self.broken.insert(key.to_owned(), ());
                 }
                 None
             }
@@ -83,7 +80,7 @@ impl Store {
         match json::from_value(value) {
             Ok(value) => Some(value),
             Err(error) => {
-                eprintln!("store: {key} at {}: {}", error.path(), error.message());
+                log(&format!("store: {key} at {}: {}", error.path(), error.message()));
                 None
             }
         }
@@ -101,12 +98,12 @@ impl Store {
             return Vec::new();
         }
         let mut batch = Vec::new();
-        for (key, ()) in changed {
-            if self.broken.contains(&key) {
+        for (key, ()) in changed.iter() {
+            if self.broken.contains_key(key) {
                 continue;
             }
-            if let Some(Some(value)) = self.cache.get(&key) {
-                batch.push((key, super::out::text_of(value)));
+            if let Some(Some(value)) = self.cache.get(key) {
+                batch.push((key.clone(), super::out::text_of(value)));
             }
         }
         batch
@@ -120,7 +117,6 @@ impl Store {
         }
     }
 
-    #[never_panics]
     pub fn dir(&self) -> Option<PathBuf> {
         self.dir.clone()
     }
@@ -131,7 +127,7 @@ impl Store {
 pub fn write_batch(dir: &PathBuf, batch: &Batch) -> io::Result<()> {
     for (key, text) in batch {
         let Some(name) = file_name(key) else {
-            eprintln!("store: refused key {key}");
+            log(&format!("store: refused key {key}"));
             continue;
         };
         let part = dir.join(format!("{name}.part"));

@@ -3,16 +3,15 @@
 
 //! What the browser may ask for.
 //!
-//! A handler that takes a [`Player`] is for signed-in players only. Any other
-//! route says `.public()`, or the server does not start. After changing a
-//! route or a type here, make the browser's half again: `npm run api`.
+//! A handler that starts with a [`Player`] is for signed-in players only. Any
+//! other route says `public`, or the build fails. After changing a route or a
+//! type here, make the browser's half again: `npm run api`.
 
 use std::sync::Arc;
-use std::time::Instant;
 
 use axum::http::HeaderMap;
 use axum::ws::WebSocketUpgrade;
-use axum::{with, HttpError, Json, JsonText, Router, State, With};
+use axum::{with, Answered, HttpError, Json, JsonText, Moment, State, With};
 use json::{FromJson, Schema, ToJson, Value};
 use web::SignedIn;
 
@@ -33,39 +32,59 @@ pub struct App {
     pub pages: Arc<Pages>,
 }
 
-/// Every route.
-pub fn router(app: App) -> Router<App> {
-    web::router_with(app, pages::headers())
-        .get("/health", health).public()
-        .get("/config", config).public().doc("How this trail runs")
-        .get("/session", accounts::session).public().doc("Whether this browser is signed in")
-        .post("/session", accounts::sign_in).public().doc("Keep this browser's account, or give it a new one")
-        .post("/sign-out", accounts::sign_out).doc("Sign out here, or everywhere")
-        .get("/me", accounts::me).doc("The player's own account")
-        .put("/me/username", accounts::rename).doc("Take a username")
-        .post("/passkeys", accounts::add_passkey).doc("Add a passkey")
-        .post("/passkeys/challenge", accounts::challenge).public().doc("Start using a passkey")
-        .post("/passkeys/confirm", accounts::confirm).doc("Use a passkey again, for a pass to change them")
-        .post("/passkeys/remove", accounts::remove_passkey).doc("Remove a passkey, and sign out everywhere else")
-        .post("/passkeys/sign-in", accounts::passkey_sign_in).public().doc("Open an account with its passkey")
-        .get("/look", look).doc("What the player's hiker wears")
-        .put("/look", save_look).doc("Change what the hiker wears")
-        .get("/legend", legend).doc("What the player has built up, and everything there is to find")
-        .post("/legend", legend_act).doc("Spend, learn, or wear something at camp")
-        .get("/account", account_status).doc("The player's snakes and records")
-        .post("/practice-swap", practice_swap).doc("Trade snakes, in practice only")
-        .get("/spawn-proofs", spawn_proofs).public().doc("Proofs that births were fair")
-        .get("/ws", live).doc("The live trail").messages::<ToTrail, ToPlayer>()
-        .get("/api/season", api_season).public().doc("The season, from the API")
-        .get("/api/totals", api_totals).public().doc("All-time points, from the API")
-        .get("/api/health", api_health).public().doc("Whether the API answers")
-        .get("/", pages::index).public()
-        .get("/index.html", pages::index).public()
-        .get("/assets/{file}", pages::hashed).public()
-        .get("/avatars/{file}", pages::avatar).public()
-        .get("/animations/{file}", pages::animation).public()
-        .get("/{file}", pages::plain).public()
-}
+web::routes! { App {
+    GET "/health" public => health,
+    /// How this trail runs
+    GET "/config" public => config,
+    /// Whether this browser is signed in
+    GET "/session" public => accounts::session,
+    /// Keep this browser's account, or give it a new one
+    POST "/session" public => accounts::sign_in,
+    /// Sign out here, or everywhere
+    POST "/sign-out" => accounts::sign_out,
+    /// The player's own account
+    GET "/me" => accounts::me,
+    /// Take a username
+    PUT "/me/username" => accounts::rename,
+    /// Add a passkey
+    POST "/passkeys" => accounts::add_passkey,
+    /// Start using a passkey
+    POST "/passkeys/challenge" public => accounts::challenge,
+    /// Use a passkey again, for a pass to change them
+    POST "/passkeys/confirm" => accounts::confirm,
+    /// Remove a passkey, and sign out everywhere else
+    POST "/passkeys/remove" => accounts::remove_passkey,
+    /// Open an account with its passkey
+    POST "/passkeys/sign-in" public => accounts::passkey_sign_in,
+    /// What the player's hiker wears
+    GET "/look" => look,
+    /// Change what the hiker wears
+    PUT "/look" => save_look,
+    /// What the player has built up, and everything there is to find
+    GET "/legend" => legend,
+    /// Spend, learn, or wear something at camp
+    POST "/legend" => legend_act,
+    /// The player's snakes and records
+    GET "/account" => account_status,
+    /// Trade snakes, in practice only
+    POST "/practice-swap" => practice_swap,
+    /// Proofs that births were fair
+    GET "/spawn-proofs" public => spawn_proofs,
+    /// The live trail
+    GET "/ws" => live,
+    /// The season, from the API
+    GET "/api/season" public => api_season,
+    /// All-time points, from the API
+    GET "/api/totals" public => api_totals,
+    /// Whether the API answers
+    GET "/api/health" public => api_health,
+    GET "/" public => pages::index,
+    GET "/index.html" public => pages::index,
+    GET "/assets/{file}" public => pages::hashed,
+    GET "/avatars/{file}" public => pages::avatar,
+    GET "/animations/{file}" public => pages::animation,
+    GET "/{file}" public => pages::plain,
+} }
 
 /// Healthy means the trail itself answers, not only this thread.
 fn health(State(app): State<App>) -> &'static str {
@@ -87,7 +106,7 @@ fn config(State(app): State<App>) -> Json<Settings> {
 
 // ---- Looks and the role screen ----
 
-fn look(State(app): State<App>, SignedIn(id): Player) -> Result<Json<Look>, HttpError> {
+fn look(SignedIn(id): Player, State(app): State<App>) -> Result<Json<Look>, HttpError> {
     if app.world.config.practice {
         return Ok(Json(app.world.with(|game| game.saved_look(&id))));
     }
@@ -95,8 +114,8 @@ fn look(State(app): State<App>, SignedIn(id): Player) -> Result<Json<Look>, Http
 }
 
 fn save_look(
-    State(app): State<App>,
     SignedIn(id): Player,
+    State(app): State<App>,
     Json(look): Json<Look>,
 ) -> Result<Json<Look>, HttpError> {
     if app.world.config.practice {
@@ -114,8 +133,8 @@ struct Owned {
 }
 
 fn account_status(
-    State(app): State<App>,
     SignedIn(id): Player,
+    State(app): State<App>,
     headers: HeaderMap,
 ) -> Result<JsonText<Status>, HttpError> {
     if app.world.config.practice {
@@ -130,7 +149,7 @@ fn account_status(
     Ok(JsonText::trusted(out.finish()))
 }
 
-fn legend(State(app): State<App>, SignedIn(id): Player) -> JsonText<Legend> {
+fn legend(SignedIn(id): Player, State(app): State<App>) -> JsonText<Legend> {
     JsonText::trusted(app.world.with(|game| game.legend_json(&id)))
 }
 
@@ -143,8 +162,8 @@ struct CampAct {
 }
 
 fn legend_act(
-    State(app): State<App>,
     SignedIn(id): Player,
+    State(app): State<App>,
     Json(camp): Json<CampAct>,
 ) -> Result<JsonText<Legend>, HttpError> {
     let done = app.world.with(|game| game.legend_act(&id, &camp.act, &camp.id).map(|()| game.legend_json(&id)));
@@ -161,8 +180,8 @@ struct SwapAct {
 }
 
 fn practice_swap(
-    State(app): State<App>,
     SignedIn(id): Player,
+    State(app): State<App>,
     Json(act): Json<SwapAct>,
 ) -> Result<JsonText<Swapped>, HttpError> {
     if !app.world.config.practice {
@@ -184,14 +203,15 @@ fn spawn_proofs(State(app): State<App>) -> JsonText<Proofs> {
 // ---- The live trail ----
 
 fn live(
-    State(app): State<App>,
     SignedIn(id): Player,
-    socket: WebSocketUpgrade,
-) -> Result<axum::http::Response, HttpError> {
+    State(app): State<App>,
+    upgrade: WebSocketUpgrade<ToTrail, ToPlayer>,
+) -> Result<Answered, HttpError> {
     if !app.world.has_room(&id) {
         return Err(HttpError::too_many("Too many open tabs."));
     }
-    Ok(socket.max_message_size(MAX_MESSAGE).on_upgrade(move |socket| app.world.play(socket, &id)))
+    app.world.play(upgrade.max_message_size(MAX_MESSAGE).accept()?, &id);
+    Ok(Answered)
 }
 
 // ---- Public reads of the API ----
@@ -203,10 +223,10 @@ struct Health {
 
 /// An answer, with how long the API took in `X-Api-Ms`.
 fn timed<T: ToJson + Schema>(ask: impl FnOnce() -> Result<T, HttpError>) -> Result<With<Json<T>>, HttpError> {
-    let started = Instant::now();
+    let started = Moment::now();
     let answer = ask()?;
     let took = started.elapsed().as_millis().to_string();
-    Ok(with(Json(answer), move |response| response.set_header("X-Api-Ms", &took)))
+    Ok(with(Json(answer)).header("X-Api-Ms", &took))
 }
 
 fn api_season(State(app): State<App>) -> Result<With<Json<Value>>, HttpError> {

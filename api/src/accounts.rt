@@ -76,7 +76,7 @@ impl Records {
     /// Take a username. No two accounts share one, whatever its capitals.
     pub fn rename(&self, id: &str, username: &str) -> Result<Account, HttpError> {
         check_name(username)?;
-        let _guard = self.lock()?;
+        let _guard = self.lock();
         let mut account = self.account(id)?;
         if !self.name_is_free(username, id)? {
             return Err(HttpError::conflict("That username is taken."));
@@ -90,7 +90,7 @@ impl Records {
     /// out any copy of the cookie the browser had before.
     pub fn add_passkey(&self, id: &str, passkey: Passkey) -> Result<Account, HttpError> {
         check_passkey(&passkey)?;
-        let _guard = self.lock()?;
+        let _guard = self.lock();
         let mut account = self.account(id)?;
         match self.find_passkey(&passkey.id)? {
             Some(owner) if owner.account != account.account => {
@@ -123,7 +123,7 @@ impl Records {
     /// Remove a passkey and sign every browser out. The last one stays, since
     /// nothing else could open the account.
     pub fn remove_passkey(&self, id: &str, passkey: &str) -> Result<Account, HttpError> {
-        let _guard = self.lock()?;
+        let _guard = self.lock();
         let mut account = self.account(id)?;
         if !account.passkeys.iter().any(|other| other.id == passkey) {
             return Err(HttpError::not_found("That passkey is not on this account."));
@@ -139,7 +139,7 @@ impl Records {
 
     /// Sign every browser out. Without a passkey there is no way back in.
     pub fn sign_out(&self, id: &str) -> Result<Account, HttpError> {
-        let _guard = self.lock()?;
+        let _guard = self.lock();
         let mut account = self.account(id)?;
         if account.passkeys.is_empty() {
             return Err(HttpError::conflict("Save a passkey first, or you could not sign back in."));
@@ -240,15 +240,14 @@ fn default_name(id: &str, turn: u32) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::sync::Arc;
     use tiny_api::axum::http::StatusCode;
-    use tiny_api::MemoryStore;
+    use tiny_api::Kit;
 
     const ANN: &str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
     const BOB: &str = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
 
     fn records() -> Records {
-        Records::new(Arc::new(MemoryStore::new()))
+        Records::new(Kit::test("test-key"))
     }
 
     fn passkey(id: &str) -> Passkey {

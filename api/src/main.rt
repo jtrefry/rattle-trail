@@ -5,6 +5,7 @@
 //! hiker records, built on rattle-tiny-api. Only the trail server calls it.
 
 #![dialect(Rust)]
+#![never_panics]
 
 mod accounts;
 mod looks;
@@ -13,10 +14,11 @@ mod routes;
 mod season;
 mod traits;
 
-use tiny_api::{open_store, run, Config};
+use std::process::ExitCode;
 
-fn main() -> std::io::Result<()> {
-    let config = Config::from_env()?;
-    let store = open_store(&config, "trail_records")?;
-    run(&config, routes::router(&config, store))
+use tiny_api::axum;
+use tiny_api::{run, Kit};
+
+fn main() -> ExitCode {
+    axum::exit(Kit::from_env("trail_records").and_then(|kit| run(records::Records::new(kit))))
 }

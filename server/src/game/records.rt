@@ -258,7 +258,6 @@ pub fn individual_board(store: &mut Store, owned: &[String]) -> String {
 }
 
 /// Points after a role's bonus.
-#[never_panics]
 pub fn boosted(points: f64, bonus: f64) -> f64 {
     round(points * (100.0 + bonus) / 100.0)
 }
@@ -323,6 +322,11 @@ pub fn bank(
     progress(store, account, sum, newborns)
 }
 
+/// Each player's account, name, and one of their scores.
+fn by(ranks: &[Rank], pick: impl Fn(&Rank) -> f64) -> Vec<(String, String, f64)> {
+    ranks.iter().map(|rank| (rank.account.clone(), rank.name.clone(), pick(rank))).collect()
+}
+
 /// The leaderboards. `active` holds each running player's account, name, and
 /// score.
 pub fn boards(store: &mut Store, active: Vec<(String, String, f64)>, account: &str) -> Vec<(&'static str, String)> {
@@ -343,14 +347,11 @@ pub fn boards(store: &mut Store, active: Vec<(String, String, f64)>, account: &s
         array(&lines)
     };
     let ranks: Vec<Rank> = store.get("rankings").unwrap_or_default();
-    let by = |pick: fn(&Rank) -> f64| -> Vec<(String, String, f64)> {
-        ranks.iter().map(|rank| (rank.account.clone(), rank.name.clone(), pick(rank))).collect()
-    };
     vec![
         ("run", ranked(active)),
-        ("hiker", ranked(by(|rank| rank.hiker))),
-        ("snake", ranked(by(|rank| rank.snake))),
-        ("total", ranked(by(|rank| rank.total))),
+        ("hiker", ranked(by(&ranks, |rank| rank.hiker))),
+        ("snake", ranked(by(&ranks, |rank| rank.snake))),
+        ("total", ranked(by(&ranks, |rank| rank.total))),
     ]
 }
 

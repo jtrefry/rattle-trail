@@ -34,7 +34,6 @@ pub enum Kind {
 const KINDS: [Kind; 4] = [Kind::Starfall, Kind::Stag, Kind::Thunder, Kind::Rush];
 
 impl Kind {
-    #[never_panics]
     pub fn id(self) -> &'static str {
         match self {
             Kind::Starfall => "starfall",
@@ -44,7 +43,6 @@ impl Kind {
         }
     }
 
-    #[never_panics]
     fn name(self) -> &'static str {
         match self {
             Kind::Starfall => "Starfall",
@@ -54,7 +52,6 @@ impl Kind {
         }
     }
 
-    #[never_panics]
     fn text(self) -> &'static str {
         match self {
             Kind::Starfall => "Stars are falling on the valley. Reach them before they cool.",
@@ -64,7 +61,6 @@ impl Kind {
         }
     }
 
-    #[never_panics]
     fn lasts(self) -> f64 {
         match self {
             Kind::Starfall => 150_000.0,
@@ -115,7 +111,6 @@ pub struct Omen {
 
 impl Omen {
     /// Change what one player has done, and give it back.
-    #[never_panics]
     fn share(&mut self, key: Key, change: impl FnOnce(&mut Share)) -> Share {
         let mut share = Share { key, amount: 0.0, paid: false };
         if let Some(had) = self.shares.iter().find(|share| share.key == key) {
@@ -127,7 +122,6 @@ impl Omen {
         share
     }
 
-    #[never_panics]
     fn drop_mote(&mut self, at: Pt, lands: f64, until: f64) {
         self.ids = self.ids.wrapping_add(1);
         self.motes.push(Mote { id: self.ids, at, lands, until, taken: Vec::new() });
@@ -510,7 +504,6 @@ impl Game {
 }
 
 /// Whether this player has had their share. Marks it as had.
-#[never_panics]
 fn share_paid(omen: &mut Omen, key: Key) -> bool {
     let mut had = false;
     omen.share(key, |share| had = std::mem::replace(&mut share.paid, true));
