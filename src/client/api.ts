@@ -1,0 +1,1303 @@
+// Made by rattle-web from the server's routes and types. Do not edit.
+
+export interface Settings {
+  /** `local`, `test`, or `production`. */
+  env: string;
+  /** One machine alone, with no API. */
+  practice: boolean;
+}
+
+export interface Session {
+  signedIn: boolean;
+}
+
+export interface Leaving {
+  /** End the session on every device, not only here. */
+  everywhere?: boolean | null;
+}
+
+/** What a player sees of their own account. */
+export interface Account {
+  username: string;
+  passkeys: Array<SavedPasskey>;
+  /** Proof of a passkey used just now. It allows one change to them. */
+  pass?: string | null;
+}
+
+export interface SavedPasskey {
+  id: string;
+  /** Whether a copy is kept off the device. */
+  backedUp: boolean;
+}
+
+export interface NewName {
+  username: string;
+}
+
+/** A new passkey, in base64url as the browser gave it. */
+export interface NewPasskey {
+  clientData: string;
+  authenticatorData: string;
+  /** Needed after the first passkey. */
+  pass?: string | null;
+}
+
+export interface Ask {
+  /** `create`, `confirm`, or `sign-in`. */
+  for: string;
+}
+
+/** What the browser needs to ask the device for a passkey. */
+export interface Challenge {
+  challenge: string;
+  /** The host the passkey belongs to. */
+  site: string;
+  /** The signed-in player's account. Not there to sign in, nor are the next two. */
+  account?: string | null;
+  username?: string | null;
+  /** Ids of the passkeys the account has. */
+  passkeys?: Array<string> | null;
+}
+
+/** A challenge signed by a passkey, in base64url as the browser gave it. */
+export interface Signed {
+  id: string;
+  clientData: string;
+  authenticatorData: string;
+  signature: string;
+}
+
+export interface Unwanted {
+  id: string;
+  pass?: string | null;
+}
+
+/** What a hiker wears. */
+export interface Look {
+  body: string;
+  height: number;
+  skin: string;
+  hair: string;
+  shirt: string;
+  pants: string;
+  boots: string;
+  pack: string;
+}
+
+/** The camp journal: what a player has built up, and all there is to find. */
+export interface Legend {
+  rank: number;
+  title: string;
+  /** Points into this rank, of `cost`. */
+  into: number;
+  cost: number;
+  /** Craft points left to spend. */
+  points: number;
+  sky: number;
+  skyMs: number;
+  /** Milliseconds left in the day. */
+  dayEnds: number;
+  mastery: Record<string, number>;
+  contracts: Array<Contract>;
+  profile: Profile;
+  goods: Goods;
+  legends: Array<Renowned>;
+  week: Array<Renowned>;
+  omen: Forecast;
+}
+
+export interface Contract {
+  id: string;
+  text: string;
+  count: number;
+  need: number;
+  xp: number;
+  amber: number;
+  weekly: boolean;
+}
+
+export interface Profile {
+  xp: number;
+  amber: number;
+  finds: Record<string, number>;
+  pets: Array<string>;
+  places: Array<string>;
+  perks: Record<string, number>;
+  wares: Array<string>;
+  trail: string;
+  pet: string;
+  charm: string;
+  snakes: Record<string, number>;
+  tally: Record<string, number>;
+  day: number;
+  week: number;
+  weekXp: number;
+  days: number;
+  gift: number;
+  tasks: Record<string, number>;
+}
+
+/** Everything there is to find, learn, and buy. */
+export interface Goods {
+  sets: Array<FindSet>;
+  perks: Array<Perk>;
+  wares: Array<Ware>;
+  landmarks: Array<Landmark>;
+  feats: Array<Feat>;
+}
+
+export interface FindSet {
+  id: string;
+  name: string;
+  pet: string;
+  petName: string;
+  finds: Array<Find>;
+}
+
+export interface Find {
+  id: string;
+  name: string;
+  rarity: number;
+  hint: string;
+}
+
+export interface Perk {
+  id: string;
+  name: string;
+  text: string;
+}
+
+export interface Ware {
+  id: string;
+  name: string;
+  text: string;
+  kind: WareKind;
+  price: number;
+  /** The rank it takes to buy one. */
+  rank: number;
+}
+
+export type WareKind = "trail" | "charm";
+
+export interface Landmark {
+  id: string;
+  name: string;
+  x: number;
+  z: number;
+}
+
+export interface Feat {
+  deed: string;
+  name: string;
+  text: string;
+  steps: Array<number>;
+}
+
+export interface Renowned {
+  name: string;
+  rank: number;
+  title: string;
+  xp: number;
+  self?: boolean | null;
+}
+
+/** The great event now, or how long until the next. */
+export interface Forecast {
+  now?: string | null;
+  next?: number | null;
+}
+
+export interface CampAct {
+  /** `buy`, `learn`, or `wear`, among others. */
+  act: string;
+  /** What to do it to. */
+  id: string;
+}
+
+/** A player's snakes and, in practice, their records. */
+export interface Status {
+  /** One machine alone, with no API. The rest is there only then. */
+  local: boolean;
+  collection: Array<Snake>;
+  snakes?: number | null;
+  /** Coat patterns found so far. */
+  found?: Array<string> | null;
+  records?: Array<Life> | null;
+  clues?: Array<string> | null;
+  offer?: Share | null;
+  help?: Share | null;
+  journal?: Progress | null;
+  rankings?: Rankings | null;
+}
+
+/** A snake, as its owner's collection keeps it. */
+export interface Snake {
+  id: string;
+  name?: string | null;
+  account?: string | null;
+  claimNumber?: number | null;
+  badge?: string | null;
+  bornAt?: number | null;
+  claimedAt?: number | null;
+  /** Names of its three pictures: small, whole, and close. */
+  pictures?: Array<string> | null;
+  birth?: Spot | null;
+  stage?: Stage | null;
+  ageDays?: number | null;
+  lineage?: string | null;
+  palette?: string | null;
+  pattern?: string | null;
+  markSeed?: number | null;
+  rare?: string | null;
+  contrast?: string | null;
+  belly?: string | null;
+  eye?: string | null;
+  tailBand?: string | null;
+  rattleCount?: number | null;
+  build?: string | null;
+  hue?: number | null;
+  headMark?: string | null;
+  homage?: string | null;
+  temperament?: string | null;
+  pupil?: string | null;
+  birthplace?: string | null;
+  fangs?: string | null;
+  epic?: string | null;
+}
+
+export interface Spot {
+  x: number;
+  z: number;
+}
+
+export type Stage = "newborn" | "juvenile" | "adult";
+
+/** One snake's history, across all its owners. */
+export interface Life {
+  id: string;
+  name: string;
+  bornAt: number;
+  bites: number;
+  stops: number;
+  hunts: number;
+  bonds: number;
+  trades: number;
+  best?: number | null;
+  marks: Array<string>;
+  history: Array<Note>;
+}
+
+export interface Note {
+  at: number;
+  label: string;
+}
+
+/** How much extra each role is offered. */
+export interface Share {
+  hiker: number;
+  snake: number;
+}
+
+/** Points toward the next clue. */
+export interface Progress {
+  total: number;
+  leads: Array<string>;
+  next: number;
+}
+
+export interface Rankings {
+  run: Array<Ranked>;
+  hiker: Array<Ranked>;
+  snake: Array<Ranked>;
+  total: Array<Ranked>;
+  individual: Array<RankedSnake>;
+}
+
+export interface Ranked {
+  name: string;
+  points: number;
+  /** The reader's own row. */
+  self: boolean;
+}
+
+export interface RankedSnake {
+  id: string;
+  name: string;
+  points: number;
+  place: number;
+  self: boolean;
+  life?: Life | null;
+}
+
+export interface SwapAct {
+  /** `status`, `cancel`, or a step of a trade. */
+  action: string;
+  id?: string | null;
+  code?: string | null;
+  want?: string | null;
+}
+
+/** Where a swap stands. */
+export interface Swapped {
+  offer?: Offer | null;
+  complete?: boolean | null;
+  /** The id of the snake that came. */
+  received?: string | null;
+}
+
+export interface Offer {
+  /** The offer cannot go on, and nothing else is here. */
+  error?: string | null;
+  code?: string | null;
+  expires?: number | null;
+  mine?: boolean | null;
+  outgoing?: string | null;
+  incoming?: Life | null;
+}
+
+/** Proofs that births were fair. */
+export interface Proofs {
+  commitments: Array<string>;
+  reveals: Array<Proof>;
+}
+
+/** Shows that a nest was drawn fairly: the commitment is public from birth, and the seed follows once the snake is claimed. */
+export interface Proof {
+  version: number;
+  id: string;
+  seed: string;
+  x: number;
+  z: number;
+  commitment: string;
+}
+
+/** What a player asks the trail to do. */
+export type ToTrail = Join | { type: "heartbeat" } | Move | Strike | Fish | Train | Equip | Claim | Bond | { type: "cancelBond" } | Ascend | { type: "descend" } | { type: "cover" } | { type: "crouch" } | { type: "jump" } | { type: "climb" } | { type: "rattle" } | { type: "hide" } | { type: "coil" } | { type: "hunt" } | { type: "pick" } | { type: "shaft" } | { type: "torch" } | { type: "mine" } | { type: "staff" } | { type: "sweep" } | { type: "kin" } | { type: "finish" };
+
+export interface Join {
+  type: "join";
+  /** Used in practice only. An account has a username. */
+  name: string;
+  role: Role;
+  /** Which trailhead to start from. */
+  start: number;
+  snakeId: string;
+}
+
+export type Role = "hiker" | "snake";
+
+export interface Move {
+  type: "move";
+  x: number;
+  z: number;
+  sprint?: boolean | null;
+}
+
+export interface Strike {
+  type: "jumpBite";
+  dx: number;
+  dz: number;
+}
+
+export interface Fish {
+  type: "fish";
+  /** Such as `cast`, or a chore at the river bank. */
+  job: string;
+  dx?: number | null;
+  dz?: number | null;
+}
+
+export interface Train {
+  type: "trainer";
+  mode: string;
+  pace: number;
+  /** Where the player looks, so the hiker starts in view. */
+  yaw: number;
+}
+
+export interface Equip {
+  type: "equip";
+  item: string;
+}
+
+export interface Claim {
+  type: "claim";
+  kind: string;
+  id?: string | null;
+}
+
+export interface Bond {
+  type: "bond";
+  id: string;
+}
+
+export interface Ascend {
+  type: "ascend";
+  /** Which cabin to come up in. */
+  exit: number;
+}
+
+/** What the trail tells a player. */
+export type ToPlayer = Welcome | View | Refusal | Notice | Struck | Warning | Gift | Gain | Found | Banked | ContractDone | FeatDone | Mastery | RankUp | SetDone | Tasks | OmenBegins | OmenOver;
+
+export interface Welcome {
+  type: "welcome";
+  id: string;
+  /** How far this player sees, in meters. */
+  sight: number;
+  cabinDrill: boolean;
+}
+
+/** Everything a player can see now. */
+export interface View {
+  type: "view";
+  you: You;
+  /** Where the sky is in its day, from 0 to 1. */
+  sky?: number | null;
+  omen?: Omen | null;
+  /** Ids of cracks with dust still in the air. */
+  dust: Array<string>;
+  canFork: boolean;
+  canFling: boolean;
+  canLatch: boolean;
+  fish: Array<FishSeen>;
+  signal?: Signal | null;
+  tracks: Array<Track>;
+  trainer?: TrainerSeen | null;
+  hikers: Array<Hiker>;
+  snakes: Array<SnakeSeen>;
+  newborns: Array<NewbornSeen>;
+  gems: Array<Gem>;
+  food: Array<Food>;
+}
+
+/** The player this view is for. Times are the server's, in milliseconds. */
+export interface You {
+  id: string;
+  name: string;
+  role: Role;
+  x: number;
+  z: number;
+  facingX: number;
+  facingZ: number;
+  stance: Stance;
+  water?: Water | null;
+  jumping: boolean;
+  jumpUntil: number;
+  climbing: boolean;
+  bites: number;
+  stagger?: Stagger | null;
+  healed?: number | null;
+  score: number;
+  total: number;
+  scoreSaved?: boolean | null;
+  bonus: number;
+  help: number;
+  claimPoints?: number | null;
+  biteCredits?: number | null;
+  honors?: Array<string> | null;
+  journal?: Progress | null;
+  look?: Look | null;
+  snake?: Snake | null;
+  kit?: Kit | null;
+  line?: Line | null;
+  cellar?: Cellar | null;
+  stowed?: boolean | null;
+  cabinDrill: boolean;
+  drill: boolean;
+  carrying?: string | null;
+  carriedBy?: string | null;
+  flashAt?: number | null;
+  sweepUntil?: number | null;
+  staffUntil?: number | null;
+  stunUntil?: number | null;
+  attempted?: boolean | null;
+  boostUntil?: number | null;
+  recoverUntil?: number | null;
+  uncoilUntil?: number | null;
+  safeUntil?: number | null;
+  spawnUntil: number;
+  cooldownMs: number;
+  stamina?: Stamina | null;
+  bond?: Bonding | null;
+  latched: boolean;
+  /** The hollow log the player is in. */
+  hollow?: Spot | null;
+  passageUntil?: number | null;
+  nextPassage?: number | null;
+  pick: boolean;
+  torch: boolean;
+  lit: boolean;
+  miningUntil: number;
+  /** Hits on each vein so far. */
+  strikes: Record<string, number>;
+  collected: Array<string>;
+  nestEdge: boolean;
+  claimedId?: string | null;
+  claimedForm?: string | null;
+  firstForm?: boolean | null;
+  guide: Guide;
+  legend?: Standing | null;
+  flair?: Flair | null;
+  atFinish: boolean;
+  finished: boolean;
+  /** Finished without a bite. */
+  clean: boolean;
+}
+
+export type Stance = "stand" | "crouch" | "coil" | "crawl";
+
+export type Water = "wade" | "swim";
+
+/** A stumble after a bite. */
+export interface Stagger {
+  at: number;
+  duration: number;
+  /** Which way, -1 or 1. */
+  side: number;
+  force: number;
+}
+
+/** What a hiker holds and has gathered. */
+export interface Kit {
+  hand: string;
+  /** How many willow poles are cut, of three. */
+  cuts: number;
+  tools: boolean;
+  flax: boolean;
+  rod: boolean;
+  busy: number;
+  fedUntil: number;
+  twine?: boolean | null;
+  job?: string | null;
+  target?: Spot | null;
+  willow?: Spot | null;
+  flaxAt?: Spot | null;
+  meal?: Meal | null;
+  species?: Species | null;
+  cooking?: number | null;
+  troutUsed?: boolean | null;
+  doseUsed?: boolean | null;
+  doseReady?: boolean | null;
+}
+
+export type Meal = "raw" | "cooked";
+
+export type Species = "trout" | "salmon";
+
+/** A cast line. */
+export interface Line {
+  x: number;
+  z: number;
+  age: number;
+  tug: number;
+  reel?: number | null;
+}
+
+export interface Cellar {
+  home: number;
+  x: number;
+  z: number;
+}
+
+export interface Stamina {
+  ms: number;
+  locked: boolean;
+  running: boolean;
+}
+
+export interface Bonding {
+  id: string;
+  /** Time left. */
+  ms: number;
+  duration: number;
+}
+
+/** What a player knows of the coat patterns. */
+export interface Guide {
+  owned: Array<string>;
+  earned: Array<string>;
+  clues: Array<string>;
+  hints: Record<string, Hint>;
+  /** How hard snakes are to find, for everybody. */
+  pressure: number;
+}
+
+export interface Hint {
+  habitat?: string | null;
+  hint?: string | null;
+  pattern: string;
+}
+
+/** What a player has built up, for the trail's own readouts. */
+export interface Standing {
+  rank: number;
+  title: string;
+  into: number;
+  cost: number;
+  amber: number;
+  nerve: number;
+  /** The rarity of each find carried. */
+  satchel: Array<number>;
+  room: number;
+  /** Finds in sight: id, x, z, rarity, and set. */
+  glints: Array<[number, number, number, number, string]>;
+  charm?: string | null;
+}
+
+/** What others see of a player's rank. */
+export interface Flair {
+  rank: number;
+  title: string;
+  trail: string;
+  pet: string;
+  mastery?: number | null;
+}
+
+/** A great event under way. */
+export interface Omen {
+  kind: OmenKind;
+  name: string;
+  /** Time left. */
+  left: number;
+  x: number;
+  z: number;
+  got: number;
+  need: number;
+  /** Things to gather: id, x, z, and milliseconds until each lands. */
+  motes: Array<[number, number, number, number]>;
+  /** Where a strike will land: x, z, and milliseconds until it does. */
+  tells: Array<[number, number, number]>;
+}
+
+export type OmenKind = "starfall" | "stag" | "thunder" | "rush";
+
+export interface FishSeen {
+  id: number;
+  x: number;
+  z: number;
+  heading: number;
+  fast: boolean;
+  /** How far a hooked fish is out of the water. */
+  lift?: number | null;
+}
+
+/** The scent of the nearest unclaimed snake. */
+export interface Signal {
+  /** The eighth of the compass it lies in. */
+  sector: number;
+  fresh: boolean;
+}
+
+export interface Track {
+  id: string;
+  kind: string;
+  x: number;
+  z: number;
+  fresh: boolean;
+  direction?: string | null;
+}
+
+export interface TrainerSeen {
+  mode: string;
+  bites: number;
+}
+
+export interface Hiker {
+  id: string;
+  name: string;
+  x: number;
+  z: number;
+  stance: Stance;
+  water?: Water | null;
+  sprinting: boolean;
+  jumping: boolean;
+  jumpUntil: number;
+  bites: number;
+  fallAge?: number | null;
+  stagger?: Stagger | null;
+  carrying?: string | null;
+  sweepUntil?: number | null;
+  line?: Line | null;
+  /** The practice hiker has none. */
+  kit?: Kit | null;
+  pick: boolean;
+  miningUntil: number;
+  look: Look;
+  flair?: Flair | null;
+}
+
+/** A snake on the trail, a player's or wild. */
+export interface SnakeSeen {
+  id: string;
+  name?: string | null;
+  x: number;
+  z: number;
+  facingX: number;
+  facingZ: number;
+  stance: Stance;
+  jumping: boolean;
+  jumpUntil: number;
+  hidden: boolean;
+  rattled: boolean;
+  eating: boolean;
+  carriedBy?: string | null;
+  flungAt?: number | null;
+  flingFrom?: Spot | null;
+  distinction?: string | null;
+  flair?: Flair | null;
+  stage?: Stage | null;
+  ageDays?: number | null;
+  palette?: string | null;
+  pattern?: string | null;
+  markSeed?: number | null;
+  rare?: string | null;
+  contrast?: string | null;
+  belly?: string | null;
+  eye?: string | null;
+  tailBand?: string | null;
+  rattleCount?: number | null;
+  build?: string | null;
+  hue?: number | null;
+  headMark?: string | null;
+  homage?: string | null;
+  temperament?: string | null;
+  pupil?: string | null;
+  birthplace?: string | null;
+  fangs?: string | null;
+  epic?: string | null;
+}
+
+/** An unclaimed snake. */
+export interface NewbornSeen {
+  id: string;
+  x: number;
+  z: number;
+  traits: Traits;
+  stage: Stage;
+  bornAt: number;
+  unclaimed: boolean;
+  inReach: boolean;
+  glow: boolean;
+}
+
+/** How a snake looks. */
+export interface Traits {
+  lineage?: string | null;
+  palette?: string | null;
+  pattern?: string | null;
+  markSeed?: number | null;
+  rare?: string | null;
+  contrast?: string | null;
+  belly?: string | null;
+  eye?: string | null;
+  tailBand?: string | null;
+  rattleCount?: number | null;
+  build?: string | null;
+  hue?: number | null;
+  headMark?: string | null;
+  homage?: string | null;
+  temperament?: string | null;
+  pupil?: string | null;
+  birthplace?: string | null;
+  fangs?: string | null;
+  epic?: string | null;
+}
+
+export interface Gem {
+  id: string;
+  x: number;
+  z: number;
+  name: string;
+  found: boolean;
+}
+
+export interface Food {
+  id: string;
+  x: number;
+  z: number;
+  kind: string;
+}
+
+/** The player cannot join, and why. */
+export interface Refusal {
+  type: "error";
+  message: string;
+}
+
+export interface Notice {
+  type: "notice";
+  message: string;
+}
+
+export interface Struck {
+  type: "strike";
+  outcome: Outcome;
+  /** How many times the hiker is bitten now. */
+  bites?: number | null;
+  /** The wait after a miss. */
+  seconds?: number | null;
+}
+
+export type Outcome = "bite" | "miss" | "prey";
+
+/** A rattle. */
+export interface Warning {
+  type: "warning";
+  distant?: boolean | null;
+  /** The eighth of the compass it came from. */
+  sector?: number | null;
+}
+
+export interface Gift {
+  type: "gift";
+  amber: number;
+  days: number;
+}
+
+export interface Gain {
+  type: "gain";
+  why: string;
+  xp: number;
+  amber: number;
+}
+
+export interface Found {
+  type: "find";
+  id: string;
+  name: string;
+  rarity: number;
+  new: boolean;
+  /** The satchel is full now. */
+  full?: boolean | null;
+}
+
+export interface Banked {
+  type: "bank";
+  why: string;
+  finds: Array<BankedFind>;
+  lost: number;
+  nerve: number;
+  xp: number;
+  amber: number;
+}
+
+export interface BankedFind {
+  id: string;
+  name: string;
+  rarity: number;
+  new?: boolean | null;
+}
+
+export interface ContractDone {
+  type: "contract";
+  text: string;
+  xp: number;
+  amber: number;
+}
+
+export interface FeatDone {
+  type: "feat";
+  name: string;
+  text: string;
+  count: number;
+  grade: string;
+  xp: number;
+  amber: number;
+}
+
+export interface Mastery {
+  type: "mastery";
+  level: number;
+}
+
+export interface RankUp {
+  type: "rank";
+  rank: number;
+  title: string;
+  newTitle: boolean;
+  amber: number;
+}
+
+export interface SetDone {
+  type: "set";
+  name: string;
+  pet: string;
+  petName: string;
+}
+
+export interface Tasks {
+  type: "tasks";
+  tasks: Array<Contract>;
+}
+
+export interface OmenBegins {
+  type: "omen";
+  kind: OmenKind;
+  name: string;
+  text: string;
+}
+
+export interface OmenOver {
+  type: "omenOver";
+  name: string;
+  text: string;
+  won: boolean;
+}
+
+export interface Health {
+  ok: boolean;
+}
+
+/** Every route that takes or answers JSON. */
+export interface Routes {
+  /** How this trail runs */
+  "GET /config": { body: undefined; answer: Settings };
+  /** Whether this browser is signed in */
+  "GET /session": { body: undefined; answer: Session };
+  /** Keep this browser's account, or give it a new one */
+  "POST /session": { body: undefined; answer: Session };
+  /** Sign out here, or everywhere */
+  "POST /sign-out": { body: Leaving; answer: Session };
+  /** The player's own account */
+  "GET /me": { body: undefined; answer: Account };
+  /** Take a username */
+  "PUT /me/username": { body: NewName; answer: Account };
+  /** Add a passkey */
+  "POST /passkeys": { body: NewPasskey; answer: Account };
+  /** Start using a passkey */
+  "POST /passkeys/challenge": { body: Ask; answer: Challenge };
+  /** Use a passkey again, for a pass to change them */
+  "POST /passkeys/confirm": { body: Signed; answer: Account };
+  /** Remove a passkey, and sign out everywhere else */
+  "POST /passkeys/remove": { body: Unwanted; answer: Account };
+  /** Open an account with its passkey */
+  "POST /passkeys/sign-in": { body: Signed; answer: Account };
+  /** What the player's hiker wears */
+  "GET /look": { body: undefined; answer: Look };
+  /** Change what the hiker wears */
+  "PUT /look": { body: Look; answer: Look };
+  /** What the player has built up, and everything there is to find */
+  "GET /legend": { body: undefined; answer: Legend };
+  /** Spend, learn, or wear something at camp */
+  "POST /legend": { body: CampAct; answer: Legend };
+  /** The player's snakes and records */
+  "GET /account": { body: undefined; answer: Status };
+  /** Trade snakes, in practice only */
+  "POST /practice-swap": { body: SwapAct; answer: Swapped };
+  /** Proofs that births were fair */
+  "GET /spawn-proofs": { body: undefined; answer: Proofs };
+  /** The season, from the API */
+  "GET /api/season": { body: undefined; answer: unknown };
+  /** All-time points, from the API */
+  "GET /api/totals": { body: undefined; answer: unknown };
+  /** Whether the API answers */
+  "GET /api/health": { body: undefined; answer: Health };
+}
+
+/** Every WebSocket route, with the messages it takes and sends. */
+export interface Sockets {
+  /** The live trail */
+  "/ws": { takes: ToTrail; sends: ToPlayer };
+}
+
+const types: Record<string, Shape> = {
+  Settings: {"type":"object","properties":{"env":{"type":"string"},"practice":{"type":"boolean"}},"required":["env","practice"]},
+  Session: {"type":"object","properties":{"signedIn":{"type":"boolean"}},"required":["signedIn"]},
+  Leaving: {"type":"object","properties":{"everywhere":{"anyOf":[{"type":"boolean"},{"type":"null"}]}},"required":[]},
+  Account: {"type":"object","properties":{"username":{"type":"string"},"passkeys":{"type":"array","items":{"$ref":"SavedPasskey"}},"pass":{"anyOf":[{"type":"string"},{"type":"null"}]}},"required":["username","passkeys"]},
+  SavedPasskey: {"type":"object","properties":{"id":{"type":"string"},"backedUp":{"type":"boolean"}},"required":["id","backedUp"]},
+  NewName: {"type":"object","properties":{"username":{"type":"string"}},"required":["username"]},
+  NewPasskey: {"type":"object","properties":{"clientData":{"type":"string"},"authenticatorData":{"type":"string"},"pass":{"anyOf":[{"type":"string"},{"type":"null"}]}},"required":["clientData","authenticatorData"]},
+  Ask: {"type":"object","properties":{"for":{"type":"string"}},"required":["for"]},
+  Challenge: {"type":"object","properties":{"challenge":{"type":"string"},"site":{"type":"string"},"account":{"anyOf":[{"type":"string"},{"type":"null"}]},"username":{"anyOf":[{"type":"string"},{"type":"null"}]},"passkeys":{"anyOf":[{"type":"array","items":{"type":"string"}},{"type":"null"}]}},"required":["challenge","site"]},
+  Signed: {"type":"object","properties":{"id":{"type":"string"},"clientData":{"type":"string"},"authenticatorData":{"type":"string"},"signature":{"type":"string"}},"required":["id","clientData","authenticatorData","signature"]},
+  Unwanted: {"type":"object","properties":{"id":{"type":"string"},"pass":{"anyOf":[{"type":"string"},{"type":"null"}]}},"required":["id"]},
+  Look: {"type":"object","properties":{"body":{"type":"string"},"height":{"type":"integer"},"skin":{"type":"string"},"hair":{"type":"string"},"shirt":{"type":"string"},"pants":{"type":"string"},"boots":{"type":"string"},"pack":{"type":"string"}},"required":["body","height","skin","hair","shirt","pants","boots","pack"]},
+  Legend: {"type":"object","properties":{"rank":{"type":"number"},"title":{"type":"string"},"into":{"type":"number"},"cost":{"type":"number"},"points":{"type":"number"},"sky":{"type":"number"},"skyMs":{"type":"number"},"dayEnds":{"type":"number"},"mastery":{"type":"object","additionalProperties":{"type":"number"}},"contracts":{"type":"array","items":{"$ref":"Contract"}},"profile":{"$ref":"Profile"},"goods":{"$ref":"Goods"},"legends":{"type":"array","items":{"$ref":"Renowned"}},"week":{"type":"array","items":{"$ref":"Renowned"}},"omen":{"$ref":"Forecast"}},"required":["rank","title","into","cost","points","sky","skyMs","dayEnds","mastery","contracts","profile","goods","legends","week","omen"]},
+  Contract: {"type":"object","properties":{"id":{"type":"string"},"text":{"type":"string"},"count":{"type":"number"},"need":{"type":"number"},"xp":{"type":"number"},"amber":{"type":"number"},"weekly":{"type":"boolean"}},"required":["id","text","count","need","xp","amber","weekly"]},
+  Profile: {"type":"object","properties":{"xp":{"type":"number"},"amber":{"type":"number"},"finds":{"type":"object","additionalProperties":{"type":"number"}},"pets":{"type":"array","items":{"type":"string"}},"places":{"type":"array","items":{"type":"string"}},"perks":{"type":"object","additionalProperties":{"type":"number"}},"wares":{"type":"array","items":{"type":"string"}},"trail":{"type":"string"},"pet":{"type":"string"},"charm":{"type":"string"},"snakes":{"type":"object","additionalProperties":{"type":"number"}},"tally":{"type":"object","additionalProperties":{"type":"number"}},"day":{"type":"number"},"week":{"type":"number"},"weekXp":{"type":"number"},"days":{"type":"number"},"gift":{"type":"number"},"tasks":{"type":"object","additionalProperties":{"type":"number"}}},"required":["xp","amber","finds","pets","places","perks","wares","trail","pet","charm","snakes","tally","day","week","weekXp","days","gift","tasks"]},
+  Goods: {"type":"object","properties":{"sets":{"type":"array","items":{"$ref":"FindSet"}},"perks":{"type":"array","items":{"$ref":"Perk"}},"wares":{"type":"array","items":{"$ref":"Ware"}},"landmarks":{"type":"array","items":{"$ref":"Landmark"}},"feats":{"type":"array","items":{"$ref":"Feat"}}},"required":["sets","perks","wares","landmarks","feats"]},
+  FindSet: {"type":"object","properties":{"id":{"type":"string"},"name":{"type":"string"},"pet":{"type":"string"},"petName":{"type":"string"},"finds":{"type":"array","items":{"$ref":"Find"}}},"required":["id","name","pet","petName","finds"]},
+  Find: {"type":"object","properties":{"id":{"type":"string"},"name":{"type":"string"},"rarity":{"type":"number"},"hint":{"type":"string"}},"required":["id","name","rarity","hint"]},
+  Perk: {"type":"object","properties":{"id":{"type":"string"},"name":{"type":"string"},"text":{"type":"string"}},"required":["id","name","text"]},
+  Ware: {"type":"object","properties":{"id":{"type":"string"},"name":{"type":"string"},"text":{"type":"string"},"kind":{"$ref":"WareKind"},"price":{"type":"number"},"rank":{"type":"number"}},"required":["id","name","text","kind","price","rank"]},
+  WareKind: {"type":"string","enum":["trail","charm"]},
+  Landmark: {"type":"object","properties":{"id":{"type":"string"},"name":{"type":"string"},"x":{"type":"number"},"z":{"type":"number"}},"required":["id","name","x","z"]},
+  Feat: {"type":"object","properties":{"deed":{"type":"string"},"name":{"type":"string"},"text":{"type":"string"},"steps":{"type":"array","items":{"type":"number"}}},"required":["deed","name","text","steps"]},
+  Renowned: {"type":"object","properties":{"name":{"type":"string"},"rank":{"type":"number"},"title":{"type":"string"},"xp":{"type":"number"},"self":{"anyOf":[{"type":"boolean"},{"type":"null"}]}},"required":["name","rank","title","xp"]},
+  Forecast: {"type":"object","properties":{"now":{"anyOf":[{"type":"string"},{"type":"null"}]},"next":{"anyOf":[{"type":"number"},{"type":"null"}]}},"required":[]},
+  CampAct: {"type":"object","properties":{"act":{"type":"string"},"id":{"type":"string"}},"required":["act","id"]},
+  Status: {"type":"object","properties":{"local":{"type":"boolean"},"collection":{"type":"array","items":{"$ref":"Snake"}},"snakes":{"anyOf":[{"type":"number"},{"type":"null"}]},"found":{"anyOf":[{"type":"array","items":{"type":"string"}},{"type":"null"}]},"records":{"anyOf":[{"type":"array","items":{"$ref":"Life"}},{"type":"null"}]},"clues":{"anyOf":[{"type":"array","items":{"type":"string"}},{"type":"null"}]},"offer":{"anyOf":[{"$ref":"Share"},{"type":"null"}]},"help":{"anyOf":[{"$ref":"Share"},{"type":"null"}]},"journal":{"anyOf":[{"$ref":"Progress"},{"type":"null"}]},"rankings":{"anyOf":[{"$ref":"Rankings"},{"type":"null"}]}},"required":["local","collection"]},
+  Snake: {"type":"object","properties":{"id":{"type":"string"},"name":{"anyOf":[{"type":"string"},{"type":"null"}]},"account":{"anyOf":[{"type":"string"},{"type":"null"}]},"claimNumber":{"anyOf":[{"type":"number"},{"type":"null"}]},"badge":{"anyOf":[{"type":"string"},{"type":"null"}]},"bornAt":{"anyOf":[{"type":"number"},{"type":"null"}]},"claimedAt":{"anyOf":[{"type":"number"},{"type":"null"}]},"pictures":{"anyOf":[{"type":"array","items":{"type":"string"}},{"type":"null"}]},"birth":{"anyOf":[{"$ref":"Spot"},{"type":"null"}]},"stage":{"anyOf":[{"$ref":"Stage"},{"type":"null"}]},"ageDays":{"anyOf":[{"type":"number"},{"type":"null"}]},"lineage":{"anyOf":[{"type":"string"},{"type":"null"}]},"palette":{"anyOf":[{"type":"string"},{"type":"null"}]},"pattern":{"anyOf":[{"type":"string"},{"type":"null"}]},"markSeed":{"anyOf":[{"type":"number"},{"type":"null"}]},"rare":{"anyOf":[{"type":"string"},{"type":"null"}]},"contrast":{"anyOf":[{"type":"string"},{"type":"null"}]},"belly":{"anyOf":[{"type":"string"},{"type":"null"}]},"eye":{"anyOf":[{"type":"string"},{"type":"null"}]},"tailBand":{"anyOf":[{"type":"string"},{"type":"null"}]},"rattleCount":{"anyOf":[{"type":"number"},{"type":"null"}]},"build":{"anyOf":[{"type":"string"},{"type":"null"}]},"hue":{"anyOf":[{"type":"number"},{"type":"null"}]},"headMark":{"anyOf":[{"type":"string"},{"type":"null"}]},"homage":{"anyOf":[{"type":"string"},{"type":"null"}]},"temperament":{"anyOf":[{"type":"string"},{"type":"null"}]},"pupil":{"anyOf":[{"type":"string"},{"type":"null"}]},"birthplace":{"anyOf":[{"type":"string"},{"type":"null"}]},"fangs":{"anyOf":[{"type":"string"},{"type":"null"}]},"epic":{"anyOf":[{"type":"string"},{"type":"null"}]}},"required":["id"]},
+  Spot: {"type":"object","properties":{"x":{"type":"number"},"z":{"type":"number"}},"required":["x","z"]},
+  Stage: {"type":"string","enum":["newborn","juvenile","adult"]},
+  Life: {"type":"object","properties":{"id":{"type":"string"},"name":{"type":"string"},"bornAt":{"type":"number"},"bites":{"type":"number"},"stops":{"type":"number"},"hunts":{"type":"number"},"bonds":{"type":"number"},"trades":{"type":"number"},"best":{"anyOf":[{"type":"number"},{"type":"null"}]},"marks":{"type":"array","items":{"type":"string"}},"history":{"type":"array","items":{"$ref":"Note"}}},"required":["id","name","bornAt","bites","stops","hunts","bonds","trades","marks","history"]},
+  Note: {"type":"object","properties":{"at":{"type":"number"},"label":{"type":"string"}},"required":["at","label"]},
+  Share: {"type":"object","properties":{"hiker":{"type":"number"},"snake":{"type":"number"}},"required":["hiker","snake"]},
+  Progress: {"type":"object","properties":{"total":{"type":"number"},"leads":{"type":"array","items":{"type":"string"}},"next":{"type":"number"}},"required":["total","leads","next"]},
+  Rankings: {"type":"object","properties":{"run":{"type":"array","items":{"$ref":"Ranked"}},"hiker":{"type":"array","items":{"$ref":"Ranked"}},"snake":{"type":"array","items":{"$ref":"Ranked"}},"total":{"type":"array","items":{"$ref":"Ranked"}},"individual":{"type":"array","items":{"$ref":"RankedSnake"}}},"required":["run","hiker","snake","total","individual"]},
+  Ranked: {"type":"object","properties":{"name":{"type":"string"},"points":{"type":"number"},"self":{"type":"boolean"}},"required":["name","points","self"]},
+  RankedSnake: {"type":"object","properties":{"id":{"type":"string"},"name":{"type":"string"},"points":{"type":"number"},"place":{"type":"number"},"self":{"type":"boolean"},"life":{"anyOf":[{"$ref":"Life"},{"type":"null"}]}},"required":["id","name","points","place","self"]},
+  SwapAct: {"type":"object","properties":{"action":{"type":"string"},"id":{"anyOf":[{"type":"string"},{"type":"null"}]},"code":{"anyOf":[{"type":"string"},{"type":"null"}]},"want":{"anyOf":[{"type":"string"},{"type":"null"}]}},"required":["action"]},
+  Swapped: {"type":"object","properties":{"offer":{"anyOf":[{"$ref":"Offer"},{"type":"null"}]},"complete":{"anyOf":[{"type":"boolean"},{"type":"null"}]},"received":{"anyOf":[{"type":"string"},{"type":"null"}]}},"required":[]},
+  Offer: {"type":"object","properties":{"error":{"anyOf":[{"type":"string"},{"type":"null"}]},"code":{"anyOf":[{"type":"string"},{"type":"null"}]},"expires":{"anyOf":[{"type":"number"},{"type":"null"}]},"mine":{"anyOf":[{"type":"boolean"},{"type":"null"}]},"outgoing":{"anyOf":[{"type":"string"},{"type":"null"}]},"incoming":{"anyOf":[{"$ref":"Life"},{"type":"null"}]}},"required":[]},
+  Proofs: {"type":"object","properties":{"commitments":{"type":"array","items":{"type":"string"}},"reveals":{"type":"array","items":{"$ref":"Proof"}}},"required":["commitments","reveals"]},
+  Proof: {"type":"object","properties":{"version":{"type":"integer"},"id":{"type":"string"},"seed":{"type":"string"},"x":{"type":"number"},"z":{"type":"number"},"commitment":{"type":"string"}},"required":["version","id","seed","x","z","commitment"]},
+  ToTrail: {"anyOf":[{"$ref":"Join"},{"type":"object","properties":{"type":{"type":"string","enum":["heartbeat"]}},"required":["type"]},{"$ref":"Move"},{"$ref":"Strike"},{"$ref":"Fish"},{"$ref":"Train"},{"$ref":"Equip"},{"$ref":"Claim"},{"$ref":"Bond"},{"type":"object","properties":{"type":{"type":"string","enum":["cancelBond"]}},"required":["type"]},{"$ref":"Ascend"},{"type":"object","properties":{"type":{"type":"string","enum":["descend"]}},"required":["type"]},{"type":"object","properties":{"type":{"type":"string","enum":["cover"]}},"required":["type"]},{"type":"object","properties":{"type":{"type":"string","enum":["crouch"]}},"required":["type"]},{"type":"object","properties":{"type":{"type":"string","enum":["jump"]}},"required":["type"]},{"type":"object","properties":{"type":{"type":"string","enum":["climb"]}},"required":["type"]},{"type":"object","properties":{"type":{"type":"string","enum":["rattle"]}},"required":["type"]},{"type":"object","properties":{"type":{"type":"string","enum":["hide"]}},"required":["type"]},{"type":"object","properties":{"type":{"type":"string","enum":["coil"]}},"required":["type"]},{"type":"object","properties":{"type":{"type":"string","enum":["hunt"]}},"required":["type"]},{"type":"object","properties":{"type":{"type":"string","enum":["pick"]}},"required":["type"]},{"type":"object","properties":{"type":{"type":"string","enum":["shaft"]}},"required":["type"]},{"type":"object","properties":{"type":{"type":"string","enum":["torch"]}},"required":["type"]},{"type":"object","properties":{"type":{"type":"string","enum":["mine"]}},"required":["type"]},{"type":"object","properties":{"type":{"type":"string","enum":["staff"]}},"required":["type"]},{"type":"object","properties":{"type":{"type":"string","enum":["sweep"]}},"required":["type"]},{"type":"object","properties":{"type":{"type":"string","enum":["kin"]}},"required":["type"]},{"type":"object","properties":{"type":{"type":"string","enum":["finish"]}},"required":["type"]}]},
+  Join: {"type":"object","properties":{"type":{"type":"string","enum":["join"]},"name":{"type":"string"},"role":{"$ref":"Role"},"start":{"type":"number"},"snakeId":{"type":"string"}},"required":["type","name","role","start","snakeId"]},
+  Role: {"type":"string","enum":["hiker","snake"]},
+  Move: {"type":"object","properties":{"type":{"type":"string","enum":["move"]},"x":{"type":"number"},"z":{"type":"number"},"sprint":{"anyOf":[{"type":"boolean"},{"type":"null"}]}},"required":["type","x","z"]},
+  Strike: {"type":"object","properties":{"type":{"type":"string","enum":["jumpBite"]},"dx":{"type":"number"},"dz":{"type":"number"}},"required":["type","dx","dz"]},
+  Fish: {"type":"object","properties":{"type":{"type":"string","enum":["fish"]},"job":{"type":"string"},"dx":{"anyOf":[{"type":"number"},{"type":"null"}]},"dz":{"anyOf":[{"type":"number"},{"type":"null"}]}},"required":["type","job"]},
+  Train: {"type":"object","properties":{"type":{"type":"string","enum":["trainer"]},"mode":{"type":"string"},"pace":{"type":"number"},"yaw":{"type":"number"}},"required":["type","mode","pace","yaw"]},
+  Equip: {"type":"object","properties":{"type":{"type":"string","enum":["equip"]},"item":{"type":"string"}},"required":["type","item"]},
+  Claim: {"type":"object","properties":{"type":{"type":"string","enum":["claim"]},"kind":{"type":"string"},"id":{"anyOf":[{"type":"string"},{"type":"null"}]}},"required":["type","kind"]},
+  Bond: {"type":"object","properties":{"type":{"type":"string","enum":["bond"]},"id":{"type":"string"}},"required":["type","id"]},
+  Ascend: {"type":"object","properties":{"type":{"type":"string","enum":["ascend"]},"exit":{"type":"number"}},"required":["type","exit"]},
+  ToPlayer: {"anyOf":[{"$ref":"Welcome"},{"$ref":"View"},{"$ref":"Refusal"},{"$ref":"Notice"},{"$ref":"Struck"},{"$ref":"Warning"},{"$ref":"Gift"},{"$ref":"Gain"},{"$ref":"Found"},{"$ref":"Banked"},{"$ref":"ContractDone"},{"$ref":"FeatDone"},{"$ref":"Mastery"},{"$ref":"RankUp"},{"$ref":"SetDone"},{"$ref":"Tasks"},{"$ref":"OmenBegins"},{"$ref":"OmenOver"}]},
+  Welcome: {"type":"object","properties":{"type":{"type":"string","enum":["welcome"]},"id":{"type":"string"},"sight":{"type":"number"},"cabinDrill":{"type":"boolean"}},"required":["type","id","sight","cabinDrill"]},
+  View: {"type":"object","properties":{"type":{"type":"string","enum":["view"]},"you":{"$ref":"You"},"sky":{"anyOf":[{"type":"number"},{"type":"null"}]},"omen":{"anyOf":[{"$ref":"Omen"},{"type":"null"}]},"dust":{"type":"array","items":{"type":"string"}},"canFork":{"type":"boolean"},"canFling":{"type":"boolean"},"canLatch":{"type":"boolean"},"fish":{"type":"array","items":{"$ref":"FishSeen"}},"signal":{"anyOf":[{"$ref":"Signal"},{"type":"null"}]},"tracks":{"type":"array","items":{"$ref":"Track"}},"trainer":{"anyOf":[{"$ref":"TrainerSeen"},{"type":"null"}]},"hikers":{"type":"array","items":{"$ref":"Hiker"}},"snakes":{"type":"array","items":{"$ref":"SnakeSeen"}},"newborns":{"type":"array","items":{"$ref":"NewbornSeen"}},"gems":{"type":"array","items":{"$ref":"Gem"}},"food":{"type":"array","items":{"$ref":"Food"}}},"required":["type","you","dust","canFork","canFling","canLatch","fish","tracks","hikers","snakes","newborns","gems","food"]},
+  You: {"type":"object","properties":{"id":{"type":"string"},"name":{"type":"string"},"role":{"$ref":"Role"},"x":{"type":"number"},"z":{"type":"number"},"facingX":{"type":"number"},"facingZ":{"type":"number"},"stance":{"$ref":"Stance"},"water":{"anyOf":[{"$ref":"Water"},{"type":"null"}]},"jumping":{"type":"boolean"},"jumpUntil":{"type":"number"},"climbing":{"type":"boolean"},"bites":{"type":"number"},"stagger":{"anyOf":[{"$ref":"Stagger"},{"type":"null"}]},"healed":{"anyOf":[{"type":"number"},{"type":"null"}]},"score":{"type":"number"},"total":{"type":"number"},"scoreSaved":{"anyOf":[{"type":"boolean"},{"type":"null"}]},"bonus":{"type":"number"},"help":{"type":"number"},"claimPoints":{"anyOf":[{"type":"number"},{"type":"null"}]},"biteCredits":{"anyOf":[{"type":"number"},{"type":"null"}]},"honors":{"anyOf":[{"type":"array","items":{"type":"string"}},{"type":"null"}]},"journal":{"anyOf":[{"$ref":"Progress"},{"type":"null"}]},"look":{"anyOf":[{"$ref":"Look"},{"type":"null"}]},"snake":{"anyOf":[{"$ref":"Snake"},{"type":"null"}]},"kit":{"anyOf":[{"$ref":"Kit"},{"type":"null"}]},"line":{"anyOf":[{"$ref":"Line"},{"type":"null"}]},"cellar":{"anyOf":[{"$ref":"Cellar"},{"type":"null"}]},"stowed":{"anyOf":[{"type":"boolean"},{"type":"null"}]},"cabinDrill":{"type":"boolean"},"drill":{"type":"boolean"},"carrying":{"anyOf":[{"type":"string"},{"type":"null"}]},"carriedBy":{"anyOf":[{"type":"string"},{"type":"null"}]},"flashAt":{"anyOf":[{"type":"number"},{"type":"null"}]},"sweepUntil":{"anyOf":[{"type":"number"},{"type":"null"}]},"staffUntil":{"anyOf":[{"type":"number"},{"type":"null"}]},"stunUntil":{"anyOf":[{"type":"number"},{"type":"null"}]},"attempted":{"anyOf":[{"type":"boolean"},{"type":"null"}]},"boostUntil":{"anyOf":[{"type":"number"},{"type":"null"}]},"recoverUntil":{"anyOf":[{"type":"number"},{"type":"null"}]},"uncoilUntil":{"anyOf":[{"type":"number"},{"type":"null"}]},"safeUntil":{"anyOf":[{"type":"number"},{"type":"null"}]},"spawnUntil":{"type":"number"},"cooldownMs":{"type":"number"},"stamina":{"anyOf":[{"$ref":"Stamina"},{"type":"null"}]},"bond":{"anyOf":[{"$ref":"Bonding"},{"type":"null"}]},"latched":{"type":"boolean"},"hollow":{"anyOf":[{"$ref":"Spot"},{"type":"null"}]},"passageUntil":{"anyOf":[{"type":"number"},{"type":"null"}]},"nextPassage":{"anyOf":[{"type":"number"},{"type":"null"}]},"pick":{"type":"boolean"},"torch":{"type":"boolean"},"lit":{"type":"boolean"},"miningUntil":{"type":"number"},"strikes":{"type":"object","additionalProperties":{"type":"number"}},"collected":{"type":"array","items":{"type":"string"}},"nestEdge":{"type":"boolean"},"claimedId":{"anyOf":[{"type":"string"},{"type":"null"}]},"claimedForm":{"anyOf":[{"type":"string"},{"type":"null"}]},"firstForm":{"anyOf":[{"type":"boolean"},{"type":"null"}]},"guide":{"$ref":"Guide"},"legend":{"anyOf":[{"$ref":"Standing"},{"type":"null"}]},"flair":{"anyOf":[{"$ref":"Flair"},{"type":"null"}]},"atFinish":{"type":"boolean"},"finished":{"type":"boolean"},"clean":{"type":"boolean"}},"required":["id","name","role","x","z","facingX","facingZ","stance","jumping","jumpUntil","climbing","bites","score","total","bonus","help","cabinDrill","drill","spawnUntil","cooldownMs","latched","pick","torch","lit","miningUntil","strikes","collected","nestEdge","guide","atFinish","finished","clean"]},
+  Stance: {"type":"string","enum":["stand","crouch","coil","crawl"]},
+  Water: {"type":"string","enum":["wade","swim"]},
+  Stagger: {"type":"object","properties":{"at":{"type":"number"},"duration":{"type":"number"},"side":{"type":"number"},"force":{"type":"number"}},"required":["at","duration","side","force"]},
+  Kit: {"type":"object","properties":{"hand":{"type":"string"},"cuts":{"type":"number"},"tools":{"type":"boolean"},"flax":{"type":"boolean"},"rod":{"type":"boolean"},"busy":{"type":"number"},"fedUntil":{"type":"number"},"twine":{"anyOf":[{"type":"boolean"},{"type":"null"}]},"job":{"anyOf":[{"type":"string"},{"type":"null"}]},"target":{"anyOf":[{"$ref":"Spot"},{"type":"null"}]},"willow":{"anyOf":[{"$ref":"Spot"},{"type":"null"}]},"flaxAt":{"anyOf":[{"$ref":"Spot"},{"type":"null"}]},"meal":{"anyOf":[{"$ref":"Meal"},{"type":"null"}]},"species":{"anyOf":[{"$ref":"Species"},{"type":"null"}]},"cooking":{"anyOf":[{"type":"number"},{"type":"null"}]},"troutUsed":{"anyOf":[{"type":"boolean"},{"type":"null"}]},"doseUsed":{"anyOf":[{"type":"boolean"},{"type":"null"}]},"doseReady":{"anyOf":[{"type":"boolean"},{"type":"null"}]}},"required":["hand","cuts","tools","flax","rod","busy","fedUntil"]},
+  Meal: {"type":"string","enum":["raw","cooked"]},
+  Species: {"type":"string","enum":["trout","salmon"]},
+  Line: {"type":"object","properties":{"x":{"type":"number"},"z":{"type":"number"},"age":{"type":"number"},"tug":{"type":"number"},"reel":{"anyOf":[{"type":"number"},{"type":"null"}]}},"required":["x","z","age","tug"]},
+  Cellar: {"type":"object","properties":{"home":{"type":"number"},"x":{"type":"number"},"z":{"type":"number"}},"required":["home","x","z"]},
+  Stamina: {"type":"object","properties":{"ms":{"type":"number"},"locked":{"type":"boolean"},"running":{"type":"boolean"}},"required":["ms","locked","running"]},
+  Bonding: {"type":"object","properties":{"id":{"type":"string"},"ms":{"type":"number"},"duration":{"type":"number"}},"required":["id","ms","duration"]},
+  Guide: {"type":"object","properties":{"owned":{"type":"array","items":{"type":"string"}},"earned":{"type":"array","items":{"type":"string"}},"clues":{"type":"array","items":{"type":"string"}},"hints":{"type":"object","additionalProperties":{"$ref":"Hint"}},"pressure":{"type":"number"}},"required":["owned","earned","clues","hints","pressure"]},
+  Hint: {"type":"object","properties":{"habitat":{"anyOf":[{"type":"string"},{"type":"null"}]},"hint":{"anyOf":[{"type":"string"},{"type":"null"}]},"pattern":{"type":"string"}},"required":["pattern"]},
+  Standing: {"type":"object","properties":{"rank":{"type":"number"},"title":{"type":"string"},"into":{"type":"number"},"cost":{"type":"number"},"amber":{"type":"number"},"nerve":{"type":"number"},"satchel":{"type":"array","items":{"type":"number"}},"room":{"type":"number"},"glints":{"type":"array","items":{"type":"array","prefixItems":[{"type":"number"},{"type":"number"},{"type":"number"},{"type":"number"},{"type":"string"}]}},"charm":{"anyOf":[{"type":"string"},{"type":"null"}]}},"required":["rank","title","into","cost","amber","nerve","satchel","room","glints"]},
+  Flair: {"type":"object","properties":{"rank":{"type":"number"},"title":{"type":"string"},"trail":{"type":"string"},"pet":{"type":"string"},"mastery":{"anyOf":[{"type":"number"},{"type":"null"}]}},"required":["rank","title","trail","pet"]},
+  Omen: {"type":"object","properties":{"kind":{"$ref":"OmenKind"},"name":{"type":"string"},"left":{"type":"number"},"x":{"type":"number"},"z":{"type":"number"},"got":{"type":"number"},"need":{"type":"number"},"motes":{"type":"array","items":{"type":"array","prefixItems":[{"type":"number"},{"type":"number"},{"type":"number"},{"type":"number"}]}},"tells":{"type":"array","items":{"type":"array","prefixItems":[{"type":"number"},{"type":"number"},{"type":"number"}]}}},"required":["kind","name","left","x","z","got","need","motes","tells"]},
+  OmenKind: {"type":"string","enum":["starfall","stag","thunder","rush"]},
+  FishSeen: {"type":"object","properties":{"id":{"type":"number"},"x":{"type":"number"},"z":{"type":"number"},"heading":{"type":"number"},"fast":{"type":"boolean"},"lift":{"anyOf":[{"type":"number"},{"type":"null"}]}},"required":["id","x","z","heading","fast"]},
+  Signal: {"type":"object","properties":{"sector":{"type":"number"},"fresh":{"type":"boolean"}},"required":["sector","fresh"]},
+  Track: {"type":"object","properties":{"id":{"type":"string"},"kind":{"type":"string"},"x":{"type":"number"},"z":{"type":"number"},"fresh":{"type":"boolean"},"direction":{"anyOf":[{"type":"string"},{"type":"null"}]}},"required":["id","kind","x","z","fresh"]},
+  TrainerSeen: {"type":"object","properties":{"mode":{"type":"string"},"bites":{"type":"number"}},"required":["mode","bites"]},
+  Hiker: {"type":"object","properties":{"id":{"type":"string"},"name":{"type":"string"},"x":{"type":"number"},"z":{"type":"number"},"stance":{"$ref":"Stance"},"water":{"anyOf":[{"$ref":"Water"},{"type":"null"}]},"sprinting":{"type":"boolean"},"jumping":{"type":"boolean"},"jumpUntil":{"type":"number"},"bites":{"type":"number"},"fallAge":{"anyOf":[{"type":"number"},{"type":"null"}]},"stagger":{"anyOf":[{"$ref":"Stagger"},{"type":"null"}]},"carrying":{"anyOf":[{"type":"string"},{"type":"null"}]},"sweepUntil":{"anyOf":[{"type":"number"},{"type":"null"}]},"line":{"anyOf":[{"$ref":"Line"},{"type":"null"}]},"kit":{"anyOf":[{"$ref":"Kit"},{"type":"null"}]},"pick":{"type":"boolean"},"miningUntil":{"type":"number"},"look":{"$ref":"Look"},"flair":{"anyOf":[{"$ref":"Flair"},{"type":"null"}]}},"required":["id","name","x","z","stance","sprinting","jumping","jumpUntil","bites","pick","miningUntil","look"]},
+  SnakeSeen: {"type":"object","properties":{"id":{"type":"string"},"name":{"anyOf":[{"type":"string"},{"type":"null"}]},"x":{"type":"number"},"z":{"type":"number"},"facingX":{"type":"number"},"facingZ":{"type":"number"},"stance":{"$ref":"Stance"},"jumping":{"type":"boolean"},"jumpUntil":{"type":"number"},"hidden":{"type":"boolean"},"rattled":{"type":"boolean"},"eating":{"type":"boolean"},"carriedBy":{"anyOf":[{"type":"string"},{"type":"null"}]},"flungAt":{"anyOf":[{"type":"number"},{"type":"null"}]},"flingFrom":{"anyOf":[{"$ref":"Spot"},{"type":"null"}]},"distinction":{"anyOf":[{"type":"string"},{"type":"null"}]},"flair":{"anyOf":[{"$ref":"Flair"},{"type":"null"}]},"stage":{"anyOf":[{"$ref":"Stage"},{"type":"null"}]},"ageDays":{"anyOf":[{"type":"number"},{"type":"null"}]},"palette":{"anyOf":[{"type":"string"},{"type":"null"}]},"pattern":{"anyOf":[{"type":"string"},{"type":"null"}]},"markSeed":{"anyOf":[{"type":"number"},{"type":"null"}]},"rare":{"anyOf":[{"type":"string"},{"type":"null"}]},"contrast":{"anyOf":[{"type":"string"},{"type":"null"}]},"belly":{"anyOf":[{"type":"string"},{"type":"null"}]},"eye":{"anyOf":[{"type":"string"},{"type":"null"}]},"tailBand":{"anyOf":[{"type":"string"},{"type":"null"}]},"rattleCount":{"anyOf":[{"type":"number"},{"type":"null"}]},"build":{"anyOf":[{"type":"string"},{"type":"null"}]},"hue":{"anyOf":[{"type":"number"},{"type":"null"}]},"headMark":{"anyOf":[{"type":"string"},{"type":"null"}]},"homage":{"anyOf":[{"type":"string"},{"type":"null"}]},"temperament":{"anyOf":[{"type":"string"},{"type":"null"}]},"pupil":{"anyOf":[{"type":"string"},{"type":"null"}]},"birthplace":{"anyOf":[{"type":"string"},{"type":"null"}]},"fangs":{"anyOf":[{"type":"string"},{"type":"null"}]},"epic":{"anyOf":[{"type":"string"},{"type":"null"}]}},"required":["id","x","z","facingX","facingZ","stance","jumping","jumpUntil","hidden","rattled","eating"]},
+  NewbornSeen: {"type":"object","properties":{"id":{"type":"string"},"x":{"type":"number"},"z":{"type":"number"},"traits":{"$ref":"Traits"},"stage":{"$ref":"Stage"},"bornAt":{"type":"number"},"unclaimed":{"type":"boolean"},"inReach":{"type":"boolean"},"glow":{"type":"boolean"}},"required":["id","x","z","traits","stage","bornAt","unclaimed","inReach","glow"]},
+  Traits: {"type":"object","properties":{"lineage":{"anyOf":[{"type":"string"},{"type":"null"}]},"palette":{"anyOf":[{"type":"string"},{"type":"null"}]},"pattern":{"anyOf":[{"type":"string"},{"type":"null"}]},"markSeed":{"anyOf":[{"type":"number"},{"type":"null"}]},"rare":{"anyOf":[{"type":"string"},{"type":"null"}]},"contrast":{"anyOf":[{"type":"string"},{"type":"null"}]},"belly":{"anyOf":[{"type":"string"},{"type":"null"}]},"eye":{"anyOf":[{"type":"string"},{"type":"null"}]},"tailBand":{"anyOf":[{"type":"string"},{"type":"null"}]},"rattleCount":{"anyOf":[{"type":"number"},{"type":"null"}]},"build":{"anyOf":[{"type":"string"},{"type":"null"}]},"hue":{"anyOf":[{"type":"number"},{"type":"null"}]},"headMark":{"anyOf":[{"type":"string"},{"type":"null"}]},"homage":{"anyOf":[{"type":"string"},{"type":"null"}]},"temperament":{"anyOf":[{"type":"string"},{"type":"null"}]},"pupil":{"anyOf":[{"type":"string"},{"type":"null"}]},"birthplace":{"anyOf":[{"type":"string"},{"type":"null"}]},"fangs":{"anyOf":[{"type":"string"},{"type":"null"}]},"epic":{"anyOf":[{"type":"string"},{"type":"null"}]}},"required":[]},
+  Gem: {"type":"object","properties":{"id":{"type":"string"},"x":{"type":"number"},"z":{"type":"number"},"name":{"type":"string"},"found":{"type":"boolean"}},"required":["id","x","z","name","found"]},
+  Food: {"type":"object","properties":{"id":{"type":"string"},"x":{"type":"number"},"z":{"type":"number"},"kind":{"type":"string"}},"required":["id","x","z","kind"]},
+  Refusal: {"type":"object","properties":{"type":{"type":"string","enum":["error"]},"message":{"type":"string"}},"required":["type","message"]},
+  Notice: {"type":"object","properties":{"type":{"type":"string","enum":["notice"]},"message":{"type":"string"}},"required":["type","message"]},
+  Struck: {"type":"object","properties":{"type":{"type":"string","enum":["strike"]},"outcome":{"$ref":"Outcome"},"bites":{"anyOf":[{"type":"number"},{"type":"null"}]},"seconds":{"anyOf":[{"type":"number"},{"type":"null"}]}},"required":["type","outcome"]},
+  Outcome: {"type":"string","enum":["bite","miss","prey"]},
+  Warning: {"type":"object","properties":{"type":{"type":"string","enum":["warning"]},"distant":{"anyOf":[{"type":"boolean"},{"type":"null"}]},"sector":{"anyOf":[{"type":"number"},{"type":"null"}]}},"required":["type"]},
+  Gift: {"type":"object","properties":{"type":{"type":"string","enum":["gift"]},"amber":{"type":"number"},"days":{"type":"number"}},"required":["type","amber","days"]},
+  Gain: {"type":"object","properties":{"type":{"type":"string","enum":["gain"]},"why":{"type":"string"},"xp":{"type":"number"},"amber":{"type":"number"}},"required":["type","why","xp","amber"]},
+  Found: {"type":"object","properties":{"type":{"type":"string","enum":["find"]},"id":{"type":"string"},"name":{"type":"string"},"rarity":{"type":"number"},"new":{"type":"boolean"},"full":{"anyOf":[{"type":"boolean"},{"type":"null"}]}},"required":["type","id","name","rarity","new"]},
+  Banked: {"type":"object","properties":{"type":{"type":"string","enum":["bank"]},"why":{"type":"string"},"finds":{"type":"array","items":{"$ref":"BankedFind"}},"lost":{"type":"number"},"nerve":{"type":"number"},"xp":{"type":"number"},"amber":{"type":"number"}},"required":["type","why","finds","lost","nerve","xp","amber"]},
+  BankedFind: {"type":"object","properties":{"id":{"type":"string"},"name":{"type":"string"},"rarity":{"type":"number"},"new":{"anyOf":[{"type":"boolean"},{"type":"null"}]}},"required":["id","name","rarity"]},
+  ContractDone: {"type":"object","properties":{"type":{"type":"string","enum":["contract"]},"text":{"type":"string"},"xp":{"type":"number"},"amber":{"type":"number"}},"required":["type","text","xp","amber"]},
+  FeatDone: {"type":"object","properties":{"type":{"type":"string","enum":["feat"]},"name":{"type":"string"},"text":{"type":"string"},"count":{"type":"number"},"grade":{"type":"string"},"xp":{"type":"number"},"amber":{"type":"number"}},"required":["type","name","text","count","grade","xp","amber"]},
+  Mastery: {"type":"object","properties":{"type":{"type":"string","enum":["mastery"]},"level":{"type":"number"}},"required":["type","level"]},
+  RankUp: {"type":"object","properties":{"type":{"type":"string","enum":["rank"]},"rank":{"type":"number"},"title":{"type":"string"},"newTitle":{"type":"boolean"},"amber":{"type":"number"}},"required":["type","rank","title","newTitle","amber"]},
+  SetDone: {"type":"object","properties":{"type":{"type":"string","enum":["set"]},"name":{"type":"string"},"pet":{"type":"string"},"petName":{"type":"string"}},"required":["type","name","pet","petName"]},
+  Tasks: {"type":"object","properties":{"type":{"type":"string","enum":["tasks"]},"tasks":{"type":"array","items":{"$ref":"Contract"}}},"required":["type","tasks"]},
+  OmenBegins: {"type":"object","properties":{"type":{"type":"string","enum":["omen"]},"kind":{"$ref":"OmenKind"},"name":{"type":"string"},"text":{"type":"string"}},"required":["type","kind","name","text"]},
+  OmenOver: {"type":"object","properties":{"type":{"type":"string","enum":["omenOver"]},"name":{"type":"string"},"text":{"type":"string"},"won":{"type":"boolean"}},"required":["type","name","text","won"]},
+  Health: {"type":"object","properties":{"ok":{"type":"boolean"}},"required":["ok"]},
+};
+
+const answers: Partial<Record<keyof Routes, Shape>> = {
+  "GET /config": {"$ref":"Settings"},
+  "GET /session": {"$ref":"Session"},
+  "POST /session": {"$ref":"Session"},
+  "POST /sign-out": {"$ref":"Session"},
+  "GET /me": {"$ref":"Account"},
+  "PUT /me/username": {"$ref":"Account"},
+  "POST /passkeys": {"$ref":"Account"},
+  "POST /passkeys/challenge": {"$ref":"Challenge"},
+  "POST /passkeys/confirm": {"$ref":"Account"},
+  "POST /passkeys/remove": {"$ref":"Account"},
+  "POST /passkeys/sign-in": {"$ref":"Account"},
+  "GET /look": {"$ref":"Look"},
+  "PUT /look": {"$ref":"Look"},
+  "GET /legend": {"$ref":"Legend"},
+  "POST /legend": {"$ref":"Legend"},
+  "GET /account": {"$ref":"Status"},
+  "POST /practice-swap": {"$ref":"Swapped"},
+  "GET /spawn-proofs": {"$ref":"Proofs"},
+  "GET /api/season": {},
+  "GET /api/totals": {},
+  "GET /api/health": {"$ref":"Health"},
+};
+
+const sends: Record<keyof Sockets, Shape> = {
+  "/ws": {"$ref":"ToPlayer"},
+};
+
+/** The part of JSON Schema that the server's types use. */
+interface Shape {
+  type?: string;
+  $ref?: string;
+  enum?: string[];
+  anyOf?: Shape[];
+  items?: Shape;
+  prefixItems?: Shape[];
+  properties?: Record<string, Shape>;
+  additionalProperties?: Shape;
+  required?: string[];
+}
+
+/** A refusal from the server, or an answer that could not be used. */
+export class ApiError extends Error {
+  /** The HTTP status, or 0 when the server did not answer. */
+  readonly status: number;
+
+  constructor(status: number, message: string) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+  }
+}
+
+const isObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+/** The `type` that every message of this shape has. */
+function tag(shape: Shape): string | undefined {
+  const named = shape.$ref === undefined ? shape : types[shape.$ref];
+  return named?.properties?.["type"]?.enum?.[0];
+}
+
+/** What is wrong with `value`, or nothing. Fields it does not know are fine: the server may be newer. */
+function problem(shape: Shape, value: unknown, at: string): string | undefined {
+  if (shape.$ref !== undefined) {
+    const named = types[shape.$ref];
+    return named ? problem(named, value, at) : `${at}: unknown type ${shape.$ref}`;
+  }
+  if (shape.anyOf) {
+    // Of messages told apart by `type`, only one is worth checking.
+    const type = isObject(value) ? value["type"] : undefined;
+    const meant = typeof type === "string" ? shape.anyOf.find((one) => tag(one) === type) : undefined;
+    if (meant) return problem(meant, value, at);
+    return shape.anyOf.some((one) => problem(one, value, at) === undefined) ? undefined : `${at}: fits no choice`;
+  }
+  if (shape.enum) {
+    return typeof value === "string" && shape.enum.includes(value) ? undefined : `${at}: unknown name`;
+  }
+  switch (shape.type) {
+    case undefined:
+      return undefined;
+    case "null":
+      return value === null ? undefined : `${at}: expected null`;
+    case "integer":
+      return Number.isInteger(value) ? undefined : `${at}: expected an integer`;
+    case "array": {
+      if (!Array.isArray(value)) return `${at}: expected an array`;
+      if (shape.prefixItems && shape.prefixItems.length !== value.length) return `${at}: wrong length`;
+      for (const [index, item] of value.entries()) {
+        const found = problem(shape.prefixItems?.[index] ?? shape.items ?? {}, item, `${at}[${index}]`);
+        if (found !== undefined) return found;
+      }
+      return undefined;
+    }
+    case "object": {
+      if (!isObject(value)) return `${at}: expected an object`;
+      for (const [name, inner] of Object.entries(shape.properties ?? {})) {
+        if (value[name] === undefined) {
+          if (shape.required?.includes(name)) return `${at}.${name}: missing`;
+          continue;
+        }
+        const found = problem(inner, value[name], `${at}.${name}`);
+        if (found !== undefined) return found;
+      }
+      if (shape.additionalProperties) {
+        for (const [name, item] of Object.entries(value)) {
+          const found = problem(shape.additionalProperties, item, `${at}.${name}`);
+          if (found !== undefined) return found;
+        }
+      }
+      return undefined;
+    }
+    default:
+      return typeof value === shape.type ? undefined : `${at}: expected a ${shape.type}`;
+  }
+}
+
+export interface Options {
+  /** Values for the `{names}` in the route. */
+  path?: Record<string, string>;
+  headers?: Record<string, string>;
+  signal?: AbortSignal;
+}
+
+type Rest<R extends keyof Routes> = Routes[R]["body"] extends undefined
+  ? [body?: undefined, options?: Options]
+  : [body: Routes[R]["body"], options?: Options];
+
+/**
+ * Call a route, such as `api("PUT /me/username", {username: "ada"})`.
+ * Resolves to its checked answer, or throws an `ApiError` with the server's
+ * own message.
+ */
+export async function api<R extends keyof Routes>(route: R, ...[body, options = {}]: Rest<R>): Promise<Routes[R]["answer"]> {
+  const [method = "GET", pattern = "/"] = route.split(" ");
+  const path = pattern.replace(/\{(\w+)\}/g, (_, name: string) => encodeURIComponent(options.path?.[name] ?? ""));
+  const init: RequestInit = { method, headers: { ...options.headers } };
+  if (body !== undefined) {
+    init.headers = { ...options.headers, "Content-Type": "application/json" };
+    init.body = JSON.stringify(body);
+  }
+  if (options.signal) init.signal = options.signal;
+  let response: Response;
+  try {
+    response = await fetch(path, init);
+  } catch (cause) {
+    if (options.signal?.aborted) throw cause;
+    throw new ApiError(0, "The server did not answer. Try again.");
+  }
+  const answer: unknown = await response.json().catch(() => undefined);
+  if (!response.ok) {
+    const message = isObject(answer) && typeof answer["error"] === "string" ? answer["error"] : "Something went wrong. Try again.";
+    throw new ApiError(response.status, message);
+  }
+  const shape = answers[route];
+  const wrong = shape && problem(shape, answer, route);
+  if (wrong !== undefined) {
+    console.error(`unexpected answer: ${wrong}`);
+    throw new ApiError(response.status, "The server's answer could not be read. Reload the page.");
+  }
+  return answer as Routes[R]["answer"];
+}
+
+/** An open WebSocket, from `connect`. */
+export interface Connection<P extends keyof Sockets> {
+  readonly socket: WebSocket;
+  /** Send a message. Before the socket opens and after it closes, does nothing. */
+  send(message: Sockets[P]["takes"]): void;
+}
+
+/**
+ * Open the WebSocket at `path`, on the page's own host. `hear` gets each
+ * message, checked. One of the wrong shape is reported in the console and
+ * goes no further.
+ */
+export function connect<P extends keyof Sockets>(path: P, hear: (message: Sockets[P]["sends"]) => void): Connection<P> {
+  const socket = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}${path}`);
+  socket.addEventListener("message", (event) => {
+    let message: unknown;
+    try {
+      message = JSON.parse(String(event.data));
+    } catch {
+      message = undefined;
+    }
+    const wrong = problem(sends[path], message, path);
+    if (wrong === undefined) hear(message as Sockets[P]["sends"]);
+    else console.error(`unexpected message: ${wrong}`);
+  });
+  return {
+    socket,
+    send(message) {
+      if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify(message));
+    },
+  };
+}

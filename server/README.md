@@ -7,8 +7,23 @@ The Rattle Trail game server, in Rattle. It serves the page, gives each browser 
 | `src/game/` | The rules. No clock, socket, or network of their own, so tests can replay them. |
 | `src/world.rt` | The one live trail, its sockets, and the threads that keep time, save, and talk to the API. |
 | `src/routes.rt`, `src/pages.rt` | What the browser may ask for. |
+| `src/game/shapes.rt` | Every message the live trail takes and sends, as types. |
 
 The rules run under one lock and never wait for anything. Calls to the API, the disk, and slow browsers happen outside it. A panic stops the process, so the code avoids indexing and `unwrap`.
+
+## Change what the browser and server say
+
+The types in `routes.rt` and `shapes.rt` are the only description of the API. The browser's copy, `../src/client/api.ts`, is made from them. It checks every answer and message as it arrives.
+
+To add a route:
+
+1. Write its types with `#[derive(FromJson, ToJson, Schema)]`. Doc comments go below the derive, and become the browser's comments.
+2. Write the handler, and add it to the router in `routes.rt` with a summary.
+3. Run `bazel build //:trail_server`, then `npm run api` in the repo's folder.
+4. Call it from the browser: `await api("PUT /me/username", {username})`. A wrong path, body, or field is now a type error.
+5. Run `npm run types` and `npm run build`. Commit `api.ts` and `public/game.js` with the change.
+
+A live message works the same way, through `shapes.rt` and `connect("/ws", hear)`. The tests check what the game sends against its type. CI makes `api.ts` again and fails if it differs.
 
 ## Build and test
 
@@ -23,7 +38,8 @@ node tests/map.mjs bazel-bin/trail_replay
 
 - `tests/golden.mjs` replays recorded sessions and compares everything each player is sent. After changing a rule on purpose, run it with `update` and commit the new recordings.
 - `tests/connected.mjs API SERVER` runs the server with the real API.
-- `tests/map.mjs` checks that the browser's map (`src/layout.js`, `src/mines.js`) and the server's agree at 230,000 points.
+- `tests/page.mjs SERVER` plays the page in headless Chrome, as a hiker and as a snake. Any script error fails it. It also takes the address of a running local practice, such as `http://localhost:8787`. Set `CHROME_BIN` if Chrome is outside its default location.
+- `tests/map.mjs` checks that the browser's map (`src/layout.ts`, `src/mines.ts`) and the server's agree at 230,000 points.
 - `tests/load.mjs` crowds a practice trail and reports how long players wait to see their own steps.
 
 ## Run

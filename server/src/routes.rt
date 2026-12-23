@@ -2,19 +2,26 @@
 // SPDX-License-Identifier: MIT
 
 //! What the browser may ask for.
+//!
+//! A handler that takes a [`Player`] is for signed-in players only. Any other
+//! route says `.public()`, or the server does not start. After changing a
+//! route or a type here, make the browser's half again: `npm run api`.
 
 use std::sync::Arc;
+use std::time::Instant;
 
-use axum::http::{HeaderMap, Method, Response, StatusCode};
+use axum::http::HeaderMap;
 use axum::ws::WebSocketUpgrade;
-use axum::{Cookies, Json, Path, Router, State};
-use json::Value;
+use axum::{with, HttpError, Json, JsonText, Router, State, With};
+use json::{FromJson, Schema, ToJson, Value};
+use web::SignedIn;
 
-use crate::accounts;
+use crate::accounts::{self, Player};
 use crate::game::look::Look;
-use crate::game::out::{quoted, str_in, text_of, Out};
+use crate::game::out::{text_of, Out};
+use crate::game::shapes::{Legend, Proofs, Status, Swapped, ToPlayer, ToTrail};
 use crate::game::swaps::Request;
-use crate::pages::Pages;
+use crate::pages::{self, Pages};
 use crate::world::World;
 
 /// Game messages are short. A longer one is not from the game.
@@ -26,66 +33,38 @@ pub struct App {
     pub pages: Arc<Pages>,
 }
 
+/// Every route.
 pub fn router(app: App) -> Router<App> {
-    web::router(app)
-        .get("/health", health)
-        .get("/config", config)
-        .get("/session", accounts::session)
-        .post("/session", accounts::sign_in)
-        .post("/sign-out", accounts::sign_out)
-        .get("/me", accounts::me)
-        .put("/me/username", accounts::rename)
-        .post("/passkeys", accounts::add_passkey)
-        .post("/passkeys/challenge", accounts::challenge)
-        .post("/passkeys/confirm", accounts::confirm)
-        .post("/passkeys/remove", accounts::remove_passkey)
-        .post("/passkeys/sign-in", accounts::passkey_sign_in)
-        .get("/look", look)
-        .put("/look", save_look)
-        .get("/legend", legend)
-        .post("/legend", legend_act)
-        .get("/account", account_status)
-        .post("/practice-swap", practice_swap)
-        .get("/spawn-proofs", spawn_proofs)
-        .get("/ws", live)
-        .get("/api/season", api_season)
-        .get("/api/totals", api_totals)
-        .get("/api/health", api_health)
-        .get("/", index)
-        .get("/index.html", index)
-        .get("/assets/{file}", hashed)
-        .get("/avatars/{file}", avatar)
-        .get("/animations/{file}", animation)
-        .get("/{file}", file)
-}
-
-impl App {
-    pub fn reply(&self, status: StatusCode, body: String) -> Response {
-        let mut response = Response::new(status, body.into_bytes());
-        response.set_header("Content-Type", "application/json");
-        response.set_header("Cache-Control", "no-store");
-        self.pages.secure(&mut response);
-        response
-    }
-
-    pub fn refuse(&self, status: StatusCode, message: &str) -> Response {
-        self.reply(status, format!("{{\"error\":{}}}", quoted(message)))
-    }
-
-    fn practice(&self) -> bool {
-        self.world.config.practice
-    }
-
-    /// Pass an answer from the API on to the browser.
-    pub fn relay(&self, answer: Option<(u16, Vec<u8>)>) -> Response {
-        let offline = || self.refuse(StatusCode::SERVICE_UNAVAILABLE, "api offline");
-        let Some((status, body)) = answer else { return offline() };
-        match (StatusCode::from_u16(status), String::from_utf8(body)) {
-            // A refused key is this server's fault, not the player's.
-            (Ok(status), Ok(body)) if status != StatusCode::UNAUTHORIZED => self.reply(status, body),
-            _ => offline(),
-        }
-    }
+    web::router_with(app, pages::headers())
+        .get("/health", health).public()
+        .get("/config", config).public().doc("How this trail runs")
+        .get("/session", accounts::session).public().doc("Whether this browser is signed in")
+        .post("/session", accounts::sign_in).public().doc("Keep this browser's account, or give it a new one")
+        .post("/sign-out", accounts::sign_out).doc("Sign out here, or everywhere")
+        .get("/me", accounts::me).doc("The player's own account")
+        .put("/me/username", accounts::rename).doc("Take a username")
+        .post("/passkeys", accounts::add_passkey).doc("Add a passkey")
+        .post("/passkeys/challenge", accounts::challenge).public().doc("Start using a passkey")
+        .post("/passkeys/confirm", accounts::confirm).doc("Use a passkey again, for a pass to change them")
+        .post("/passkeys/remove", accounts::remove_passkey).doc("Remove a passkey, and sign out everywhere else")
+        .post("/passkeys/sign-in", accounts::passkey_sign_in).public().doc("Open an account with its passkey")
+        .get("/look", look).doc("What the player's hiker wears")
+        .put("/look", save_look).doc("Change what the hiker wears")
+        .get("/legend", legend).doc("What the player has built up, and everything there is to find")
+        .post("/legend", legend_act).doc("Spend, learn, or wear something at camp")
+        .get("/account", account_status).doc("The player's snakes and records")
+        .post("/practice-swap", practice_swap).doc("Trade snakes, in practice only")
+        .get("/spawn-proofs", spawn_proofs).public().doc("Proofs that births were fair")
+        .get("/ws", live).doc("The live trail").messages::<ToTrail, ToPlayer>()
+        .get("/api/season", api_season).public().doc("The season, from the API")
+        .get("/api/totals", api_totals).public().doc("All-time points, from the API")
+        .get("/api/health", api_health).public().doc("Whether the API answers")
+        .get("/", pages::index).public()
+        .get("/index.html", pages::index).public()
+        .get("/assets/{file}", pages::hashed).public()
+        .get("/avatars/{file}", pages::avatar).public()
+        .get("/animations/{file}", pages::animation).public()
+        .get("/{file}", pages::plain).public()
 }
 
 /// Healthy means the trail itself answers, not only this thread.
@@ -94,175 +73,150 @@ fn health(State(app): State<App>) -> &'static str {
     "ok"
 }
 
-fn config(State(app): State<App>) -> Response {
-    let config = &app.world.config;
-    let mut out = Out::new();
-    out.str("env", config.name);
-    out.bool("practice", config.practice);
-    app.reply(StatusCode::OK, out.finish())
+#[derive(ToJson, Schema)]
+struct Settings {
+    /// `local`, `test`, or `production`.
+    env: &'static str,
+    /// One machine alone, with no API.
+    practice: bool,
+}
+
+fn config(State(app): State<App>) -> Json<Settings> {
+    Json(Settings { env: app.world.config.name, practice: app.world.config.practice })
 }
 
 // ---- Looks and the role screen ----
 
-fn look(State(app): State<App>, cookies: Cookies) -> Response {
-    let account = match app.account(&cookies) {
-        Ok(account) => account,
-        Err(refused) => return refused,
-    };
-    if app.practice() {
-        let look = app.world.with(|game| game.saved_look(&account));
-        return app.reply(StatusCode::OK, look.to_json());
+fn look(State(app): State<App>, SignedIn(id): Player) -> Result<Json<Look>, HttpError> {
+    if app.world.config.practice {
+        return Ok(Json(app.world.with(|game| game.saved_look(&id))));
     }
-    app.relay(app.world.api.send(Method::Get, &format!("/hikers/{account}"), ""))
+    app.world.api.get(&format!("/hikers/{id}")).map(Json)
 }
 
-fn save_look(State(app): State<App>, cookies: Cookies, Json(body): Json<Value>) -> Response {
-    let account = match app.account(&cookies) {
-        Ok(account) => account,
-        Err(refused) => return refused,
-    };
-    let Some(look) = Look::from_value(&body) else {
-        return app.refuse(StatusCode::BAD_REQUEST, "bad look");
-    };
-    if app.practice() {
-        app.world.with(|game| game.save_look(&account, &look));
-        return app.reply(StatusCode::OK, look.to_json());
+fn save_look(
+    State(app): State<App>,
+    SignedIn(id): Player,
+    Json(look): Json<Look>,
+) -> Result<Json<Look>, HttpError> {
+    if app.world.config.practice {
+        app.world.with(|game| game.save_look(&id, &look));
+        return Ok(Json(look));
     }
-    let answer = app.world.api.send(Method::Put, &format!("/hikers/{account}"), &look.to_json());
-    if matches!(&answer, Some((200, _))) {
-        app.world.with(|game| game.wear(&account, &look));
-    }
-    app.relay(answer)
+    let saved = app.world.api.put(&format!("/hikers/{id}"), &look)?;
+    app.world.with(|game| game.wear(&id, &look));
+    Ok(Json(saved))
 }
 
-fn account_status(State(app): State<App>, cookies: Cookies, headers: HeaderMap) -> Response {
-    let account = match app.account(&cookies) {
-        Ok(account) => account,
-        Err(refused) => return refused,
-    };
-    if app.practice() {
+#[derive(FromJson)]
+struct Owned {
+    snakes: Value,
+}
+
+fn account_status(
+    State(app): State<App>,
+    SignedIn(id): Player,
+    headers: HeaderMap,
+) -> Result<JsonText<Status>, HttpError> {
+    if app.world.config.practice {
         let quote = headers.get("x-role-offer") == Some("yes");
-        let status = app.world.with(|game| game.practice_status(&account, quote));
-        return app.reply(StatusCode::OK, status);
+        return Ok(JsonText::trusted(app.world.with(|game| game.practice_status(&id, quote))));
     }
-    let answer = app.world.api.get(&format!("/owners/{account}/snakes"));
-    let Some(snakes) = answer.as_ref().and_then(|answer| answer.get("snakes")) else {
-        return app.refuse(StatusCode::SERVICE_UNAVAILABLE, "Your snakes are unavailable. Try again.");
-    };
+    let owned: Result<Owned, HttpError> = app.world.api.get(&format!("/owners/{id}/snakes"));
+    let owned = owned.map_err(|_| HttpError::unavailable("Your snakes are unavailable. Try again."))?;
     let mut out = Out::new();
     out.bool("local", false);
-    out.raw("collection", &text_of(snakes));
-    app.reply(StatusCode::OK, out.finish())
+    out.raw("collection", &text_of(&owned.snakes));
+    Ok(JsonText::trusted(out.finish()))
 }
 
-/// What the player has built up, and everything there is to find.
-fn legend(State(app): State<App>, cookies: Cookies) -> Response {
-    let account = match app.account(&cookies) {
-        Ok(account) => account,
-        Err(refused) => return refused,
-    };
-    let legend = app.world.with(|game| game.legend_json(&account));
-    app.reply(StatusCode::OK, legend)
+fn legend(State(app): State<App>, SignedIn(id): Player) -> JsonText<Legend> {
+    JsonText::trusted(app.world.with(|game| game.legend_json(&id)))
 }
 
-fn legend_act(State(app): State<App>, cookies: Cookies, Json(body): Json<Value>) -> Response {
-    let account = match app.account(&cookies) {
-        Ok(account) => account,
-        Err(refused) => return refused,
-    };
-    let (act, id) = (str_in(&body, "act"), str_in(&body, "id"));
-    match app.world.with(|game| game.legend_act(&account, act, id).map(|()| game.legend_json(&account))) {
-        Ok(legend) => app.reply(StatusCode::OK, legend),
-        Err(message) => app.refuse(StatusCode::CONFLICT, message),
+#[derive(FromJson, Schema)]
+struct CampAct {
+    /// `buy`, `learn`, or `wear`, among others.
+    act: String,
+    /// What to do it to.
+    id: String,
+}
+
+fn legend_act(
+    State(app): State<App>,
+    SignedIn(id): Player,
+    Json(camp): Json<CampAct>,
+) -> Result<JsonText<Legend>, HttpError> {
+    let done = app.world.with(|game| game.legend_act(&id, &camp.act, &camp.id).map(|()| game.legend_json(&id)));
+    done.map(JsonText::trusted).map_err(HttpError::conflict)
+}
+
+#[derive(FromJson, Schema)]
+struct SwapAct {
+    /// `status`, `cancel`, or a step of a trade.
+    action: String,
+    id: Option<String>,
+    code: Option<String>,
+    want: Option<String>,
+}
+
+fn practice_swap(
+    State(app): State<App>,
+    SignedIn(id): Player,
+    Json(act): Json<SwapAct>,
+) -> Result<JsonText<Swapped>, HttpError> {
+    if !app.world.config.practice {
+        return Err(HttpError::not_found("not found"));
     }
-}
-
-fn practice_swap(State(app): State<App>, cookies: Cookies, Json(body): Json<Value>) -> Response {
-    if !app.practice() {
-        return app.refuse(StatusCode::NOT_FOUND, "not found");
-    }
-    let account = match app.account(&cookies) {
-        Ok(account) => account,
-        Err(refused) => return refused,
-    };
     let request = Request {
-        action: str_in(&body, "action"),
-        id: str_in(&body, "id"),
-        code: str_in(&body, "code"),
-        want: str_in(&body, "want"),
+        action: &act.action,
+        id: act.id.as_deref().unwrap_or(""),
+        code: act.code.as_deref().unwrap_or(""),
+        want: act.want.as_deref().unwrap_or(""),
     };
-    if request.action.is_empty() {
-        return app.refuse(StatusCode::BAD_REQUEST, "action required");
-    }
-    match app.world.with(|game| game.swap(&account, &request)) {
-        Ok(answer) => app.reply(StatusCode::OK, answer),
-        Err(message) => app.refuse(StatusCode::CONFLICT, message),
-    }
+    app.world.with(|game| game.swap(&id, &request)).map(JsonText::trusted).map_err(HttpError::conflict)
 }
 
-fn spawn_proofs(State(app): State<App>) -> Response {
-    let proofs = app.world.with(|game| game.proofs_json());
-    app.reply(StatusCode::OK, proofs)
+fn spawn_proofs(State(app): State<App>) -> JsonText<Proofs> {
+    JsonText::trusted(app.world.with(|game| game.proofs_json()))
 }
 
 // ---- The live trail ----
 
-fn live(State(app): State<App>, cookies: Cookies, socket: WebSocketUpgrade) -> Response {
-    let account = match app.account(&cookies) {
-        Ok(account) => account,
-        Err(refused) => return refused,
-    };
-    if !app.world.has_room(&account) {
-        let status = StatusCode::from_u16(429).unwrap_or(StatusCode::FORBIDDEN);
-        return app.refuse(status, "Too many open tabs.");
+fn live(
+    State(app): State<App>,
+    SignedIn(id): Player,
+    socket: WebSocketUpgrade,
+) -> Result<axum::http::Response, HttpError> {
+    if !app.world.has_room(&id) {
+        return Err(HttpError::too_many("Too many open tabs."));
     }
-    let world = app.world.clone();
-    socket.max_message_size(MAX_MESSAGE).on_upgrade(move |socket| world.play(socket, &account))
+    Ok(socket.max_message_size(MAX_MESSAGE).on_upgrade(move |socket| app.world.play(socket, &id)))
 }
 
 // ---- Public reads of the API ----
 
-fn read(app: &App, path: &str) -> Response {
-    let started = std::time::Instant::now();
-    let answer = app.world.api.send(Method::Get, path, "");
-    let online = answer.is_some();
-    let mut response = app.relay(answer);
-    if online {
-        response.set_header("X-Api-Ms", &started.elapsed().as_millis().to_string());
-    }
-    response
+#[derive(ToJson, Schema)]
+struct Health {
+    ok: bool,
 }
 
-fn api_season(State(app): State<App>) -> Response {
-    read(&app, "/season")
+/// An answer, with how long the API took in `X-Api-Ms`.
+fn timed<T: ToJson + Schema>(ask: impl FnOnce() -> Result<T, HttpError>) -> Result<With<Json<T>>, HttpError> {
+    let started = Instant::now();
+    let answer = ask()?;
+    let took = started.elapsed().as_millis().to_string();
+    Ok(with(Json(answer), move |response| response.set_header("X-Api-Ms", &took)))
 }
 
-fn api_totals(State(app): State<App>) -> Response {
-    read(&app, "/totals")
+fn api_season(State(app): State<App>) -> Result<With<Json<Value>>, HttpError> {
+    timed(|| app.world.api.get::<Value>("/season"))
 }
 
-fn api_health(State(app): State<App>) -> Response {
-    read(&app, "/health")
+fn api_totals(State(app): State<App>) -> Result<With<Json<Value>>, HttpError> {
+    timed(|| app.world.api.get::<Value>("/totals"))
 }
 
-// ---- Files ----
-
-fn index(State(app): State<App>) -> Response {
-    app.pages.index()
-}
-
-fn hashed(State(app): State<App>, Path(file): Path<String>, headers: HeaderMap) -> Response {
-    app.pages.hashed(&file, &headers)
-}
-
-fn avatar(State(app): State<App>, Path(file): Path<String>, headers: HeaderMap) -> Response {
-    app.pages.plain("avatars", &file, &headers)
-}
-
-fn animation(State(app): State<App>, Path(file): Path<String>, headers: HeaderMap) -> Response {
-    app.pages.plain("animations", &file, &headers)
-}
-
-fn file(State(app): State<App>, Path(file): Path<String>, headers: HeaderMap) -> Response {
-    app.pages.plain("", &file, &headers)
+fn api_health(State(app): State<App>) -> Result<With<Json<Health>>, HttpError> {
+    timed(|| app.world.api.health().map(|()| Health { ok: true }))
 }

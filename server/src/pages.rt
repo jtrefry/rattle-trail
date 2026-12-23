@@ -3,112 +3,74 @@
 
 //! The page and its files.
 
-use std::fs;
 use std::io;
-use std::path::PathBuf;
 
-use axum::http::{HeaderMap, Response, StatusCode};
-use web::{secure, Assets};
+use axum::http::{HeaderMap, Response};
+use axum::{Path, State};
+use web::{Assets, Headers, Page};
 
 use crate::config::Config;
+use crate::routes::App;
 
-/// Files whose URLs in the page carry a content hash, so browsers and
-/// Cloudflare may keep them for a year.
-const HASHED: [&str; 2] = ["style.css", "game.js"];
+/// The game draws through WebAssembly and a worker. Everything it loads is on
+/// this origin.
+const POLICY: &str = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; \
+trusted-types rattle-animal; style-src 'self'; img-src 'self' data: blob:; \
+connect-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; \
+form-action 'self'; require-trusted-types-for 'script'";
+
+/// The headers of every response. Trail state never belongs in a referrer.
+pub fn headers() -> Headers {
+    Headers::new().set("Content-Security-Policy", POLICY).set("Referrer-Policy", "no-referrer")
+}
 
 pub struct Pages {
-    index: Vec<u8>,
+    index: Page,
     root: Assets,
     avatars: Assets,
     animations: Assets,
-    policy: String,
-    /// On a developer's machine, read rebuilt files without a restart.
-    fresh: Option<PathBuf>,
 }
 
 impl Pages {
     pub fn load(config: &Config) -> io::Result<Pages> {
         let dir = &config.public_dir;
-        let root = Assets::load_dir("/assets", dir)?;
-        let mut index = fs::read_to_string(dir.join("index.html"))?;
-        if !config.local() {
-            for name in HASHED {
-                let path = root.path(name).unwrap_or_default();
-                let plain = format!("\"/{name}\"");
-                if path.is_empty() || !index.contains(&plain) {
-                    return Err(io::Error::new(io::ErrorKind::NotFound, format!("{name} is missing")));
-                }
-                index = index.replace(&plain, &format!("\"{path}\""));
+        let root = if config.local() { Assets::load_live("/assets", dir)? } else { Assets::load_dir("/assets", dir)? };
+        for name in ["style.css", "game.js"] {
+            if root.path(name).is_none() {
+                return Err(io::Error::new(io::ErrorKind::NotFound, format!("{name} is missing")));
             }
         }
-        // The game draws through WebAssembly and a worker. Everything it loads
-        // is on this origin.
-        let policy = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; \
-trusted-types rattle-animal; style-src 'self'; img-src 'self' data: blob:; \
-connect-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; \
-form-action 'self'; require-trusted-types-for 'script'"
-            .to_string();
         Ok(Pages {
-            index: index.into_bytes(),
+            index: root.page("index.html")?,
             root,
             avatars: Assets::load_dir("/avatars", &dir.join("avatars"))?,
             animations: Assets::load_dir("/animations", &dir.join("animations"))?,
-            policy,
-            fresh: if config.local() { Some(dir.clone()) } else { None },
         })
     }
+}
 
-    pub fn secure(&self, response: &mut Response) {
-        secure(response);
-        response.set_header("Content-Security-Policy", &self.policy);
-        // Trail state never belongs in a referrer.
-        response.set_header("Referrer-Policy", "no-referrer");
-    }
+/// Models and pictures change rarely, so a day-old copy is fine.
+const A_DAY: &str = "public, max-age=86400";
 
-    pub fn index(&self) -> Response {
-        let body = match &self.fresh {
-            Some(dir) => fs::read(dir.join("index.html")).unwrap_or_else(|_| self.index.clone()),
-            None => self.index.clone(),
-        };
-        let mut response = Response::new(StatusCode::OK, body);
-        response.set_header("Content-Type", "text/html; charset=utf-8");
-        // The page names the hashed files, so it must always be the latest.
-        response.set_header("Cache-Control", "no-cache");
-        self.secure(&mut response);
-        response
-    }
+pub fn index(State(app): State<App>) -> Response {
+    axum::IntoResponse::into_response(&app.pages.index)
+}
 
-    /// A file by its hashed name.
-    pub fn hashed(&self, file: &str, headers: &HeaderMap) -> Response {
-        let mut response = self.root.respond(file, headers);
-        self.secure(&mut response);
-        response
-    }
+/// A file by its hashed name.
+pub fn hashed(State(app): State<App>, Path(file): Path<String>, headers: HeaderMap) -> Response {
+    app.pages.root.respond(&file, &headers)
+}
 
-    /// A file by its plain name, in the folder `folder` of the public files.
-    pub fn plain(&self, folder: &str, name: &str, headers: &HeaderMap) -> Response {
-        let assets = match folder {
-            "avatars" => &self.avatars,
-            "animations" => &self.animations,
-            _ => &self.root,
-        };
-        let path = assets.path(name).unwrap_or_default();
-        let file = path.rsplit('/').next().unwrap_or("");
-        let mut response = assets.respond(file, headers);
-        if !file.is_empty() {
-            if let (Some(dir), "") = (&self.fresh, folder) {
-                if let Ok(body) = fs::read(dir.join(name)) {
-                    let kind = response.headers().get("Content-Type").unwrap_or("text/plain").to_string();
-                    response = Response::new(StatusCode::OK, body);
-                    response.set_header("Content-Type", &kind);
-                }
-            }
-            // The worker must match the game that starts it. Models and
-            // pictures change rarely, so a day-old copy is fine.
-            let scripts = name.ends_with(".js") || self.fresh.is_some();
-            response.set_header("Cache-Control", if scripts { "no-cache" } else { "public, max-age=86400" });
-        }
-        self.secure(&mut response);
-        response
-    }
+pub fn avatar(State(app): State<App>, Path(file): Path<String>, headers: HeaderMap) -> Response {
+    app.pages.avatars.respond_plain(&file, A_DAY, &headers)
+}
+
+pub fn animation(State(app): State<App>, Path(file): Path<String>, headers: HeaderMap) -> Response {
+    app.pages.animations.respond_plain(&file, A_DAY, &headers)
+}
+
+/// A file by its plain name. A script must match the game that starts it.
+pub fn plain(State(app): State<App>, Path(file): Path<String>, headers: HeaderMap) -> Response {
+    let cache = if file.ends_with(".js") { "no-cache" } else { A_DAY };
+    app.pages.root.respond_plain(&file, cache, &headers)
 }

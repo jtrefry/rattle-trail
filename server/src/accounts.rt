@@ -8,13 +8,120 @@
 //! cookie holds the account and its version, and the API raises the version
 //! to end every session at once.
 
-use axum::http::{Method, Response, StatusCode};
-use axum::{Cookies, Json, State};
-use json::Value;
-use web::{Passkey, PasskeyError};
+use axum::http::StatusCode;
+use axum::{with, Cookies, HttpError, Json, State, With};
+use json::{FromJson, Schema, ToJson};
+use web::{Accounts, Passkey, PasskeyError, SignedIn};
 
-use crate::game::out::{array, str_in, Out};
 use crate::routes::App;
+
+/// An account's id. A handler that takes one is for signed-in players only.
+pub type Player = SignedIn<String>;
+
+/// An account, as the API keeps it.
+#[derive(Clone, FromJson)]
+pub struct Record {
+    pub account: String,
+    pub username: String,
+    /// Goes up to end every session at once.
+    pub version: i64,
+    passkeys: Vec<Kept>,
+}
+
+/// A passkey, as the API keeps it.
+#[derive(Clone, FromJson, ToJson)]
+#[allow(non_snake_case)]
+struct Kept {
+    id: String,
+    kind: String,
+    /// 128 hex digits.
+    publicKey: String,
+    backedUp: bool,
+}
+
+#[derive(ToJson, Schema)]
+#[allow(non_snake_case)]
+pub struct Session {
+    signedIn: bool,
+}
+
+#[derive(ToJson, Schema)]
+/// What a player sees of their own account.
+pub struct Account {
+    username: String,
+    passkeys: Vec<SavedPasskey>,
+    /// Proof of a passkey used just now. It allows one change to them.
+    pass: Option<String>,
+}
+
+#[derive(ToJson, Schema)]
+#[allow(non_snake_case)]
+struct SavedPasskey {
+    id: String,
+    /// Whether a copy is kept off the device.
+    backedUp: bool,
+}
+
+#[derive(FromJson, ToJson, Schema)]
+pub struct NewName {
+    username: String,
+}
+
+#[derive(FromJson, Schema)]
+pub struct Ask {
+    /// `create`, `confirm`, or `sign-in`.
+    r#for: String,
+}
+
+#[derive(ToJson, Schema)]
+/// What the browser needs to ask the device for a passkey.
+pub struct Challenge {
+    challenge: String,
+    /// The host the passkey belongs to.
+    site: String,
+    /// The signed-in player's account. Not there to sign in, nor are the next two.
+    account: Option<String>,
+    username: Option<String>,
+    /// Ids of the passkeys the account has.
+    passkeys: Option<Vec<String>>,
+}
+
+#[derive(FromJson, Schema)]
+#[allow(non_snake_case)]
+/// A new passkey, in base64url as the browser gave it.
+pub struct NewPasskey {
+    clientData: String,
+    authenticatorData: String,
+    /// Needed after the first passkey.
+    pass: Option<String>,
+}
+
+#[derive(FromJson, Schema)]
+#[allow(non_snake_case)]
+/// A challenge signed by a passkey, in base64url as the browser gave it.
+pub struct Signed {
+    id: String,
+    clientData: String,
+    authenticatorData: String,
+    signature: String,
+}
+
+#[derive(FromJson, Schema)]
+pub struct Unwanted {
+    id: String,
+    pass: Option<String>,
+}
+
+#[derive(FromJson, Schema)]
+pub struct Leaving {
+    /// End the session on every device, not only here.
+    everywhere: Option<bool>,
+}
+
+#[derive(ToJson)]
+struct PasskeyId<'a> {
+    id: &'a str,
+}
 
 /// Accounts are 32 random hex digits. Nobody types one: the browser holds it
 /// in a signed cookie.
@@ -22,133 +129,98 @@ fn is_account(text: &str) -> bool {
     text.len() == 32 && text.bytes().all(|byte| byte.is_ascii_hexdigit())
 }
 
-impl App {
-    /// The signed-in account, or the answer for somebody who is not.
-    pub fn account(&self, cookies: &Cookies) -> Result<String, Response> {
-        let refused = || self.refuse(StatusCode::UNAUTHORIZED, "Sign in first.");
-        let Some(session) = self.world.sessions.read(cookies) else { return Err(refused()) };
-        let Some((account, version)) = session.split_once(':') else { return Err(refused()) };
+impl Accounts for App {
+    type Account = String;
+
+    fn signed_in(&self, cookies: &Cookies) -> Result<String, HttpError> {
+        let refused = || HttpError::unauthorized("Sign in first.");
+        let session = self.world.sessions.read(cookies).ok_or_else(refused)?;
+        let (account, version) = session.split_once(':').ok_or_else(refused)?;
         if !is_account(account) {
             return Err(refused());
         }
         match self.world.version(account) {
             // Never guess: the session may have been ended.
-            None => Err(self.refuse(StatusCode::SERVICE_UNAVAILABLE, "Accounts are unavailable. Try again.")),
+            None => Err(HttpError::unavailable("Accounts are unavailable. Try again.")),
             Some(current) if version.parse() == Ok(current) => Ok(account.to_string()),
             Some(_) => Err(refused()),
         }
     }
+}
 
-    /// An account after a change, or the API's refusal for the browser.
-    fn changed(&self, answer: Option<(u16, Vec<u8>)>) -> Result<Value, Response> {
-        if let Some((200, body)) = &answer {
-            if let Ok(account) = json::from_slice(body) {
-                self.world.learn(&account);
-                return Ok(account);
-            }
-        }
-        Err(self.relay(answer))
+impl App {
+    /// The API's answer about an account, remembered.
+    fn learned(&self, answer: Result<Record, HttpError>) -> Result<Record, HttpError> {
+        let record = answer?;
+        self.world.learn(&record);
+        Ok(record)
     }
 
-    fn record(&self, account: &str) -> Result<Value, Response> {
-        self.changed(self.world.api.send(Method::Get, &format!("/accounts/{account}"), ""))
+    fn record(&self, account: &str) -> Result<Record, HttpError> {
+        self.learned(self.world.api.get(&format!("/accounts/{account}")))
     }
 
-    fn unsafe_passkey(&self, error: PasskeyError) -> Response {
-        let status = match error {
-            PasskeyError::Unavailable => StatusCode::SERVICE_UNAVAILABLE,
-            _ => StatusCode::BAD_REQUEST,
-        };
-        self.refuse(status, &format!("That did not work: {error}."))
-    }
-
-    /// What a player sees of their own account. `pass` proves they used a
-    /// passkey just now, and allows one change to their passkeys.
-    fn show(&self, account: &Value, pass: Option<&str>) -> Response {
-        let passkeys: Vec<String> = passkeys(account)
-            .iter()
-            .map(|passkey| {
-                let mut out = Out::new();
-                out.str("id", str_in(passkey, "id"));
-                out.bool("backedUp", passkey.get("backedUp") == Some(&Value::Bool(true)));
-                out.finish()
-            })
-            .collect();
-        let mut out = Out::new();
-        out.str("username", str_in(account, "username"));
-        out.raw("passkeys", &array(&passkeys));
-        out.opt_str("pass", pass);
-        self.reply(StatusCode::OK, out.finish())
-    }
-
-    /// Everything a passkey signs in this body, checked against the account
-    /// that holds it.
-    fn check_passkey(&self, purpose: &str, body: &Value) -> Result<Value, Response> {
-        let mut find = Out::new();
-        find.str("id", str_in(body, "id"));
-        let owner = self.changed(self.world.api.send(Method::Post, "/passkeys/owner", &find.finish()))?;
-        let id = str_in(body, "id");
-        let Some(kept) = passkeys(&owner).iter().find(|passkey| str_in(passkey, "id") == id) else {
-            return Err(self.unsafe_passkey(PasskeyError::Malformed));
-        };
-        let Some(key) = public_key(str_in(kept, "publicKey")) else {
-            return Err(self.unsafe_passkey(PasskeyError::Algorithm));
-        };
+    /// The account a passkey opens, once it has signed for `purpose`.
+    fn check_passkey(&self, purpose: &str, signed: &Signed) -> Result<Record, HttpError> {
+        let owner = self.learned(self.world.api.post("/passkeys/owner", &PasskeyId { id: &signed.id }))?;
+        let kept = owner.passkeys.iter().find(|passkey| passkey.id == signed.id);
+        let kept = kept.ok_or_else(|| refused(PasskeyError::Malformed))?;
+        let public_key = public_key(&kept.publicKey).ok_or_else(|| refused(PasskeyError::Algorithm))?;
         let backed_up = self
             .world
             .passkeys
-            .verify(
-                purpose,
-                &key,
-                str_in(body, "clientData"),
-                str_in(body, "authenticatorData"),
-                str_in(body, "signature"),
-            )
-            .map_err(|error| self.unsafe_passkey(error))?;
-        if kept.get("backedUp") != Some(&Value::Bool(backed_up)) {
-            let passkey = Passkey { id: id.to_string(), public_key: key, backed_up };
-            return self.keep(str_in(&owner, "account"), &passkey);
+            .verify(purpose, &public_key, &signed.clientData, &signed.authenticatorData, &signed.signature)
+            .map_err(refused)?;
+        if kept.backedUp != backed_up {
+            return self.keep(&owner.account, Passkey { id: signed.id.clone(), public_key, backed_up });
         }
         Ok(owner)
     }
 
-    fn keep(&self, account: &str, passkey: &Passkey) -> Result<Value, Response> {
-        let mut body = Out::new();
-        body.str("id", &passkey.id);
-        body.str("kind", "ES256");
-        let key: String = passkey.public_key.iter().map(|byte| format!("{byte:02x}")).collect();
-        body.str("publicKey", &key);
-        body.bool("backedUp", passkey.backed_up);
-        self.changed(self.world.api.send(Method::Post, &format!("/accounts/{account}/passkeys"), &body.finish()))
+    fn keep(&self, account: &str, passkey: Passkey) -> Result<Record, HttpError> {
+        let kept = Kept {
+            id: passkey.id,
+            kind: "ES256".to_string(),
+            publicKey: passkey.public_key.iter().map(|byte| format!("{byte:02x}")).collect(),
+            backedUp: passkey.backed_up,
+        };
+        self.learned(self.world.api.post(&format!("/accounts/{account}/passkeys"), &kept))
     }
 
-    /// Show the account, and give this browser a cookie for its version.
-    fn welcome(&self, account: &Value) -> Response {
-        let id = str_in(account, "account");
-        let pass = self.world.passkeys.issue(&confirmed(id)).ok();
-        let mut response = self.show(account, pass.as_deref());
-        self.world.start_session(&mut response, id, version_of(account));
-        response
+    /// Spend a pass, which proves a passkey was used just now.
+    fn need_pass(&self, account: &str, pass: &Option<String>) -> Result<(), HttpError> {
+        self.world
+            .passkeys
+            .redeem(&confirmed(account), pass.as_deref().unwrap_or(""))
+            .map_err(|_| HttpError::forbidden("Use one of your passkeys first."))
+    }
+
+    /// Show the account, with a pass, and give this browser a cookie for its
+    /// version.
+    fn welcome(&self, record: Record) -> With<Json<Account>> {
+        let pass = self.world.passkeys.issue(&confirmed(&record.account)).ok();
+        let (world, id, version) = (self.world.clone(), record.account.clone(), record.version);
+        with(Json(show(record, pass)), move |response| world.start_session(response, &id, version))
+    }
+}
+
+fn show(record: Record, pass: Option<String>) -> Account {
+    let passkeys =
+        record.passkeys.into_iter().map(|kept| SavedPasskey { id: kept.id, backedUp: kept.backedUp }).collect();
+    Account { username: record.username, passkeys, pass }
+}
+
+fn refused(error: PasskeyError) -> HttpError {
+    let message = format!("That did not work: {error}.");
+    match error {
+        PasskeyError::Unavailable => HttpError::unavailable(&message),
+        _ => HttpError::bad_request(&message),
     }
 }
 
 /// The purpose of a pass to change an account's passkeys.
 fn confirmed(account: &str) -> String {
     format!("confirmed:{account}")
-}
-
-fn passkeys(account: &Value) -> &[Value] {
-    match account.get("passkeys") {
-        Some(Value::Array(passkeys)) => passkeys,
-        _ => &[],
-    }
-}
-
-pub fn version_of(account: &Value) -> i64 {
-    match account.get("version") {
-        Some(Value::Number(number)) => number.as_i64().unwrap_or(0),
-        _ => 0,
-    }
 }
 
 fn public_key(hex: &str) -> Option<[u8; 64]> {
@@ -162,152 +234,123 @@ fn public_key(hex: &str) -> Option<[u8; 64]> {
     Some(out)
 }
 
-/// Run a handler's steps, where a refusal is the answer.
-fn settle(steps: impl FnOnce() -> Result<Response, Response>) -> Response {
-    steps().unwrap_or_else(|refused| refused)
-}
-
-pub fn session(State(app): State<App>, cookies: Cookies) -> Response {
-    let mut out = Out::new();
-    out.bool("signedIn", app.account(&cookies).is_ok());
-    app.reply(StatusCode::OK, out.finish())
+pub fn session(State(app): State<App>, cookies: Cookies) -> Json<Session> {
+    Json(Session { signedIn: app.signed_in(&cookies).is_ok() })
 }
 
 /// Keep this browser's account for longer, or give it a new one.
-pub fn sign_in(State(app): State<App>, cookies: Cookies) -> Response {
-    let account = match app.account(&cookies) {
-        Ok(account) => account,
-        Err(refused) if refused.status() != StatusCode::UNAUTHORIZED => return refused,
-        Err(_) => app.world.with(|game| game.rng.uuid()).replace('-', ""),
+pub fn sign_in(State(app): State<App>, cookies: Cookies) -> Result<With<Json<Session>>, HttpError> {
+    let account = match app.signed_in(&cookies) {
+        Err(refused) if refused.status() == StatusCode::UNAUTHORIZED => {
+            app.world.with(|game| game.rng.uuid()).replace('-', "")
+        }
+        known => known?,
     };
     let version = app.world.version(&account).unwrap_or(0);
-    let mut out = Out::new();
-    out.bool("signedIn", true);
-    let mut response = app.reply(StatusCode::OK, out.finish());
-    app.world.start_session(&mut response, &account, version);
-    response
+    Ok(with(Json(Session { signedIn: true }), move |response| app.world.start_session(response, &account, version)))
 }
 
-pub fn me(State(app): State<App>, cookies: Cookies) -> Response {
-    settle(|| {
-        let account = app.account(&cookies)?;
-        Ok(app.show(&app.record(&account)?, None))
-    })
+pub fn me(State(app): State<App>, SignedIn(id): Player) -> Result<Json<Account>, HttpError> {
+    Ok(Json(show(app.record(&id)?, None)))
 }
 
-pub fn rename(State(app): State<App>, cookies: Cookies, Json(body): Json<Value>) -> Response {
-    settle(|| {
-        let account = app.account(&cookies)?;
-        let mut name = Out::new();
-        name.str("username", str_in(&body, "username"));
-        let path = format!("/accounts/{account}/username");
-        Ok(app.show(&app.changed(app.world.api.send(Method::Put, &path, &name.finish()))?, None))
-    })
+pub fn rename(
+    State(app): State<App>,
+    SignedIn(id): Player,
+    Json(name): Json<NewName>,
+) -> Result<Json<Account>, HttpError> {
+    let record = app.learned(app.world.api.put(&format!("/accounts/{id}/username"), &name))?;
+    Ok(Json(show(record, None)))
 }
 
-/// What the browser needs to ask the device for a passkey. `for` is
-/// `create`, `confirm`, or `sign-in`.
-pub fn challenge(State(app): State<App>, cookies: Cookies, Json(body): Json<Value>) -> Response {
-    settle(|| {
-        let mut out = Out::new();
-        let kind = str_in(&body, "for");
-        let purpose = match kind {
-            "sign-in" => kind.to_string(),
-            "create" | "confirm" => {
-                let id = app.account(&cookies)?;
-                let account = app.record(&id)?;
-                let ids: Vec<String> =
-                    passkeys(&account).iter().map(|passkey| str_in(passkey, "id").to_string()).collect();
-                out.raw("passkeys", &crate::game::out::strings(&ids));
-                out.str("account", &id);
-                out.str("username", str_in(&account, "username"));
-                format!("{kind}:{id}")
-            }
-            _ => return Err(app.refuse(StatusCode::BAD_REQUEST, "for must be create, confirm, or sign-in")),
-        };
-        let challenge = app.world.passkeys.issue(&purpose).map_err(|error| app.unsafe_passkey(error))?;
-        out.str("challenge", &challenge);
-        out.str("site", app.world.passkeys.site());
-        Ok(app.reply(StatusCode::OK, out.finish()))
-    })
+pub fn challenge(
+    State(app): State<App>,
+    cookies: Cookies,
+    Json(ask): Json<Ask>,
+) -> Result<Json<Challenge>, HttpError> {
+    let (purpose, record) = match ask.r#for.as_str() {
+        "sign-in" => ("sign-in".to_string(), None),
+        kind @ ("create" | "confirm") => {
+            let record = app.record(&app.signed_in(&cookies)?)?;
+            (format!("{kind}:{}", record.account), Some(record))
+        }
+        _ => return Err(HttpError::bad_request("for must be create, confirm, or sign-in")),
+    };
+    let challenge = app.world.passkeys.issue(&purpose).map_err(refused)?;
+    let passkeys = record.as_ref().map(|record| record.passkeys.iter().map(|passkey| passkey.id.clone()).collect());
+    Ok(Json(Challenge {
+        challenge,
+        site: app.world.passkeys.site().to_string(),
+        account: record.as_ref().map(|record| record.account.clone()),
+        username: record.map(|record| record.username),
+        passkeys,
+    }))
 }
 
 /// Add a passkey. After the first, it takes a pass, so a stolen cookie alone
 /// cannot add one.
-pub fn add_passkey(State(app): State<App>, cookies: Cookies, Json(body): Json<Value>) -> Response {
-    settle(|| {
-        let id = app.account(&cookies)?;
-        let account = app.record(&id)?;
-        let passkey = app
-            .world
-            .passkeys
-            .register(&format!("create:{id}"), str_in(&body, "clientData"), str_in(&body, "authenticatorData"))
-            .map_err(|error| app.unsafe_passkey(error))?;
-        if !passkeys(&account).is_empty() {
-            app.need_pass(&id, &body)?;
-        }
-        Ok(app.welcome(&app.keep(&id, &passkey)?))
-    })
-}
-
-impl App {
-    fn need_pass(&self, account: &str, body: &Value) -> Result<(), Response> {
-        self.world
-            .passkeys
-            .redeem(&confirmed(account), str_in(body, "pass"))
-            .map_err(|_| self.refuse(StatusCode::FORBIDDEN, "Use one of your passkeys first."))
+pub fn add_passkey(
+    State(app): State<App>,
+    SignedIn(id): Player,
+    Json(new): Json<NewPasskey>,
+) -> Result<With<Json<Account>>, HttpError> {
+    let record = app.record(&id)?;
+    let passkey = app
+        .world
+        .passkeys
+        .register(&format!("create:{id}"), &new.clientData, &new.authenticatorData)
+        .map_err(refused)?;
+    if !record.passkeys.is_empty() {
+        app.need_pass(&id, &new.pass)?;
     }
+    Ok(app.welcome(app.keep(&id, passkey)?))
 }
 
 /// Use a passkey again, for a pass to change them.
-pub fn confirm(State(app): State<App>, cookies: Cookies, Json(body): Json<Value>) -> Response {
-    settle(|| {
-        let id = app.account(&cookies)?;
-        // The challenge names this account, and the passkey must be its own.
-        let owner = app.check_passkey(&format!("confirm:{id}"), &body)?;
-        if str_in(&owner, "account") != id {
-            return Err(app.refuse(StatusCode::FORBIDDEN, "That passkey is for another account."));
-        }
-        Ok(app.welcome(&owner))
-    })
+pub fn confirm(
+    State(app): State<App>,
+    SignedIn(id): Player,
+    Json(signed): Json<Signed>,
+) -> Result<With<Json<Account>>, HttpError> {
+    // The challenge names this account, and the passkey must be its own.
+    let owner = app.check_passkey(&format!("confirm:{id}"), &signed)?;
+    if owner.account != id {
+        return Err(HttpError::forbidden("That passkey is for another account."));
+    }
+    Ok(app.welcome(owner))
 }
 
-pub fn passkey_sign_in(State(app): State<App>, Json(body): Json<Value>) -> Response {
-    settle(|| Ok(app.welcome(&app.check_passkey("sign-in", &body)?)))
+pub fn passkey_sign_in(State(app): State<App>, Json(signed): Json<Signed>) -> Result<With<Json<Account>>, HttpError> {
+    Ok(app.welcome(app.check_passkey("sign-in", &signed)?))
 }
 
 /// Remove a passkey, perhaps on a lost device, and sign out everywhere else.
-pub fn remove_passkey(State(app): State<App>, cookies: Cookies, Json(body): Json<Value>) -> Response {
-    settle(|| {
-        let id = app.account(&cookies)?;
-        app.need_pass(&id, &body)?;
-        let mut passkey = Out::new();
-        passkey.str("id", str_in(&body, "id"));
-        let path = format!("/accounts/{id}/passkeys/remove");
-        let account = app.changed(app.world.api.send(Method::Post, &path, &passkey.finish()))?;
-        app.world.disconnect(&id);
-        Ok(app.welcome(&account))
-    })
+pub fn remove_passkey(
+    State(app): State<App>,
+    SignedIn(id): Player,
+    Json(unwanted): Json<Unwanted>,
+) -> Result<With<Json<Account>>, HttpError> {
+    app.need_pass(&id, &unwanted.pass)?;
+    let path = format!("/accounts/{id}/passkeys/remove");
+    let record = app.learned(app.world.api.post(&path, &PasskeyId { id: &unwanted.id }))?;
+    app.world.disconnect(&id);
+    Ok(app.welcome(record))
 }
 
-/// Sign out here, or with `everywhere` on every device. An account with no
-/// passkey stays, since nobody could open it again.
-pub fn sign_out(State(app): State<App>, cookies: Cookies, Json(body): Json<Value>) -> Response {
-    settle(|| {
-        let id = app.account(&cookies)?;
-        if body.get("everywhere") == Some(&Value::Bool(true)) {
-            app.changed(app.world.api.send(Method::Post, &format!("/accounts/{id}/sign-out"), ""))?;
-            app.world.disconnect(&id);
-        } else if passkeys(&app.record(&id)?).is_empty() {
-            let message = "Save a passkey first, or you could not sign back in.";
-            return Err(app.refuse(StatusCode::from_u16(409).unwrap_or(StatusCode::FORBIDDEN), message));
-        }
-        let mut out = Out::new();
-        out.bool("signedIn", false);
-        let mut response = app.reply(StatusCode::OK, out.finish());
-        app.world.sessions.end(&mut response);
-        Ok(response)
-    })
+/// Sign out here, or on every device. An account with no passkey stays,
+/// since nobody could open it again.
+pub fn sign_out(
+    State(app): State<App>,
+    SignedIn(id): Player,
+    Json(leaving): Json<Leaving>,
+) -> Result<With<Json<Session>>, HttpError> {
+    if leaving.everywhere == Some(true) {
+        app.learned(app.world.api.act(&format!("/accounts/{id}/sign-out")))?;
+        app.world.disconnect(&id);
+    } else if app.record(&id)?.passkeys.is_empty() {
+        return Err(HttpError::conflict("Save a passkey first, or you could not sign back in."));
+    }
+    Ok(with(Json(Session { signedIn: false }), move |response| app.world.sessions.end(response)))
 }
 
 #[cfg(test)]
@@ -324,13 +367,5 @@ mod tests {
         assert!(public_key(&"0f".repeat(63)).is_none());
         assert!(public_key(&"+f".repeat(64)).is_none());
         assert!(public_key(&"zz".repeat(64)).is_none());
-    }
-
-    #[test]
-    fn a_record_without_a_version_is_a_guest() {
-        let read = |text: &str| json::from_str(text).unwrap();
-        assert_eq!(version_of(&read("{}")), 0);
-        assert_eq!(version_of(&read(r#"{"version":3}"#)), 3);
-        assert!(passkeys(&read("{}")).is_empty());
     }
 }

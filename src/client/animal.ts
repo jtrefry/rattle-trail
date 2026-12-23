@@ -1,0 +1,45 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+// What we use of a built snake beyond the types that Procedural Animals ships.
+import type * as THREE from "three";
+import type { Animal } from "procedural-animals";
+import type { SnakeMotion } from "./motion.ts";
+
+type Rgb = { value: { setRGB(r: number, g: number, b: number): unknown } };
+
+export type SkinnedPart = THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
+
+/** The rig: where its parts start, and how its tongue moves. */
+export interface SnakeRig extends SnakeMotion {
+  v0b: THREE.Vector3;
+  noseB: THREE.Vector3;
+  fangBaseB: THREE.Vector3;
+  tongueBaseB: THREE.Vector3;
+  tongueForkB: THREE.Vector3;
+  bJaw: THREE.Bone;
+  headLen: number;
+  cfg: { tongue: { length: number } };
+  tongue: { extD: number };
+  bindTongue: THREE.Matrix4;
+  bindTip: THREE.Matrix4;
+  solveTongue(...now: unknown[]): void;
+  /** The posed spine, and the length of the snake. */
+  px: ArrayLike<number>;
+  py: ArrayLike<number>;
+  pz: ArrayLike<number>;
+  TL: number;
+  state: { contacts: { contact: boolean; position: THREE.Vector3 }[] };
+  layer: SnakeMotion["layer"] & { coiled: boolean };
+  reset(at: THREE.Vector3, heading: number): void;
+}
+
+export type TrailAnimal = Omit<Animal, "motion" | "render"> & {
+  motion: SnakeRig;
+  render: {
+    skeleton: THREE.Skeleton;
+    update(step?: { dt?: number }): unknown;
+    setEyeLook(look: object): void;
+    eyeUniforms: Record<"uIrisIn" | "uIrisMid" | "uIrisHi" | "uIrisOut", Rgb>;
+  };
+};

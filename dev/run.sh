@@ -89,9 +89,11 @@ play() {
   done
 }
 
-# What CI checks, except the proofs and the game played against the API.
+# What CI checks, except the proofs, the game played against the API, and the
+# page played in Chrome.
 check() {
   packages
+  npm run types
   TZ=UTC npm test
   copy
   unproved

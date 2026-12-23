@@ -5,8 +5,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { BufferAttribute } from "three";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
-import { bodyPanels, scalpCoverage } from "../src/client/wardrobe.js";
-import { LOOK_BODIES } from "../src/look.js";
+import { bodyPanels, scalpCoverage } from "../src/client/wardrobe.ts";
+import { LOOK_BODIES } from "../src/look.ts";
 
 // Read only indices and texture coordinates. No browser or image decoder needed.
 async function loadRig(name) {

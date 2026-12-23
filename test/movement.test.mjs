@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: MIT
 import assert from "node:assert/strict";
 import test from "node:test";
-import { stridePose } from "../src/client/run.js";
-import { cabinCamera, insideCabin } from "../src/client/cabin-view.js";
-import { advanceSnakeRig, dragPitch, approach, turnToward, followCrawl } from "../src/client/motion.js";
+import { stridePose } from "../src/client/run.ts";
+import { cabinCamera, insideCabin } from "../src/client/cabin-view.ts";
+import { advanceSnakeRig, dragPitch, approach, turnToward, followCrawl } from "../src/client/motion.ts";
 
 test("turns cross the angle wrap by the short arc and settle equally at 30 and 120 Hz", () => {
   const from = Math.PI-.05, to = -Math.PI+.05;

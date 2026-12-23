@@ -3,7 +3,7 @@
 
 //! Snakes: played, unclaimed, and the six coat patterns of the field guide.
 
-use json::{FromJson, Number, ToJson, Value};
+use json::{FromJson, Number, Schema, ToJson, Value};
 
 use super::out::{as_num, opt_str_in, str_in, text_of, Out};
 use super::util::{pt, Pt};
@@ -20,7 +20,7 @@ pub struct Lead {
     pub pattern: &'static str,
 }
 
-/// Mirrors `GUIDE` in `src/field-guide.js`.
+/// Mirrors `GUIDE` in `src/field-guide.ts`.
 pub const GUIDE: [Lead; 6] = [
     Lead { id: "gem-1", name: "Slate banded", palette: "slate", pattern: "banded" },
     Lead { id: AMETHYST, name: "Ash speckled", palette: "ash", pattern: "speckled" },
@@ -218,9 +218,9 @@ pub struct Track {
     pub until: f64,
 }
 
+#[derive(Clone, FromJson, ToJson, Schema)]
 /// Shows that a nest was drawn fairly: the commitment is public from birth,
 /// and the seed follows once the snake is claimed.
-#[derive(Clone, FromJson, ToJson)]
 pub struct Proof {
     pub version: i64,
     pub id: String,

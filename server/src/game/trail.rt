@@ -20,6 +20,7 @@ use super::look::{Look, CLOTH};
 use super::mines::{entrance_at, mine_at, mine_index, mines, underground, vein_at, veins, MINE_HITS};
 use super::out::{num_in, str_in, Out};
 use super::records::{self, boosted, Event};
+use super::shapes::{Proofs, Status};
 use super::shelter::{cellar_action, crawl_inside, emerge, equip, exit_passage, take_cover, Below};
 use super::snake::{
     id_text, local_record, number, point_value, set, text, Newborn, Proof, SnakeInfo, Stage,
@@ -219,6 +220,7 @@ impl Player {
 
 impl Game {
     pub fn new(practice: bool, now: f64, rng: Rng, store: Store) -> Game {
+        let checks = !store.lasting();
         let mut game = Game {
             practice,
             now,
@@ -226,6 +228,7 @@ impl Game {
             store,
             outbox: Vec::new(),
             coalesce: false,
+            checks,
             players: Vec::new(),
             next_key: 0,
             actors: Vec::new(),
@@ -458,7 +461,7 @@ impl Game {
         let mut out = Out::new();
         out.raw("commitments", &super::out::strings(&commitments));
         out.raw("reveals", &super::out::text_of(&json::to_value(&self.reveals)));
-        out.finish()
+        self.written::<Proofs>(out.finish())
     }
 
     // ---- Joining and leaving ----
@@ -2321,9 +2324,7 @@ impl Game {
     }
 
     pub fn save_look(&mut self, account: &str, look: &Look) {
-        if let Ok(value) = json::from_str(&look.to_json()) {
-            self.store.put(&format!("look:{account}"), &value);
-        }
+        self.store.put(&format!("look:{account}"), &json::to_value(look));
     }
 
     /// Dress a player who is already on the trail.
@@ -2411,7 +2412,7 @@ impl Game {
         out.raw("help", &share(help));
         out.raw("journal", &journal.to_json());
         out.raw("rankings", &rankings.finish());
-        out.finish()
+        self.written::<Status>(out.finish())
     }
 }
 

@@ -132,7 +132,7 @@ The server draws a separate 32-byte random value per snake and rejects sites on 
 Save a copy of the commitments from `GET /spawn-proofs` before a claim. The route also lists the last 64 completed reveals. Compare a reveal against that earlier list using the packaged verifier, for example with saved JSON files named before.json and after.json.
 
 ```sh
-node src/verify-spawns.mjs before.json after.json
+node src/verify-spawns.ts before.json after.json
 ```
 
 This checks the initial draw against a previously observed commitment. It cannot rule out a server operator discarding draws, prove the subsequent path or prevent coordinated scouting. The client still has terrain and tunnel geometry for rendering. The survey hides unexplored areas in the UI only.

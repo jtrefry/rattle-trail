@@ -1,89 +1,89 @@
 // Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
-//! Routes. Everything but health needs a Bearer key.
+//! Routes. Every one needs a Bearer key, except health and the document.
 
 use std::sync::Arc;
 
-use json::{FromJson, ToJson, Value};
-use tiny_api::axum::http::{Response, StatusCode};
-use tiny_api::axum::{Json, Path, Router, State};
-use tiny_api::{health, openapi, ready_response, Config, Store};
+use json::{FromJson, Schema, ToJson, Value};
+use tiny_api::axum::{HttpError, Json, Path, Router, State};
+use tiny_api::{documented, Config, Store};
 
-use crate::accounts::Passkey;
-use crate::fault::Fault;
+use crate::accounts::{Account, Passkey};
 use crate::looks::Look;
-use crate::records::Records;
+use crate::records::{Records, Totals};
 use crate::season::{month_of, season_name, unix_now};
 
-/// First path segments that need a Bearer key.
-const PRIVATE: [&str; 11] = [
-    "/season", "/totals", "/stock", "/newborns", "/claims", "/snakes", "/owners", "/scores",
-    "/hikers", "/accounts", "/passkeys",
-];
+type Answer<T> = Result<Json<T>, HttpError>;
 
-#[derive(FromJson)]
+#[derive(FromJson, Schema)]
 struct NewDraft {
+    /// 1 to 100.
     count: i64,
 }
 
-#[derive(FromJson)]
+#[derive(FromJson, Schema)]
 struct NewPictures {
+    /// Three names of 64 hex digits, youngest first.
     pictures: Vec<String>,
 }
 
-#[derive(ToJson)]
+#[derive(ToJson, Schema)]
 struct Drafts {
     snakes: Vec<Value>,
 }
 
-#[derive(ToJson)]
+#[derive(ToJson, Schema)]
 struct Ready {
     ready: i64,
 }
 
-#[derive(FromJson)]
+#[derive(FromJson, Schema)]
 struct NewNewborns {
+    /// 1 or 2.
     count: i64,
+    /// Where each one appears.
     places: Vec<String>,
 }
 
-#[derive(FromJson)]
+#[derive(FromJson, Schema)]
 #[allow(non_snake_case)]
 struct NewClaim {
     newbornId: String,
     account: String,
 }
 
-#[derive(FromJson)]
+#[derive(FromJson, Schema)]
 struct NewScore {
+    /// A repeated id counts once.
     id: String,
+    /// `hiker` or `snake`.
     role: String,
     account: String,
     points: i64,
 }
 
-#[derive(FromJson)]
+#[derive(FromJson, Schema)]
 struct NewName {
     username: String,
 }
 
-#[derive(FromJson)]
+#[derive(FromJson, Schema)]
 struct PasskeyId {
     id: String,
 }
 
-#[derive(ToJson)]
+#[derive(ToJson, Schema)]
 struct Owned {
     snakes: Vec<Value>,
 }
 
-#[derive(ToJson)]
+#[derive(ToJson, Schema)]
 struct Newborns {
     newborns: Vec<Value>,
 }
 
-#[derive(ToJson)]
+#[derive(ToJson, Schema)]
 struct Season {
     season: String,
     month: i64,
@@ -92,227 +92,124 @@ struct Season {
 
 /// Build the API's router.
 pub fn router(config: &Config, store: Arc<dyn Store>) -> Router<Records> {
-    let mut router = Router::from_state(Records::new(store))
-        .get("/health", health)
-        .get("/ready", ready)
-        .get("/openapi.json", document)
-        .get("/season", season)
-        .get("/totals", totals)
-        .get("/stock", stock)
-        .post("/stock", draft)
-        .put("/stock/{id}", keep_pictures)
-        .get("/newborns", newborns)
-        .post("/newborns", create_newborns)
-        .post("/claims", claim)
-        .get("/snakes/{id}", snake)
-        .get("/owners/{account}/snakes", owned_snakes)
-        .post("/scores", score)
-        .get("/hikers/{account}", look)
-        .put("/hikers/{account}", save_look)
-        .get("/accounts/{account}", account)
-        .put("/accounts/{account}/username", rename)
-        .post("/accounts/{account}/passkeys", add_passkey)
-        .post("/accounts/{account}/passkeys/remove", remove_passkey)
-        .post("/accounts/{account}/sign-out", sign_out)
-        .post("/passkeys/owner", passkey_owner);
-    for prefix in PRIVATE {
-        router = router.require_bearer(prefix, config.api_keys.clone());
-    }
-    router
+    let router = tiny_api::router(config, store.clone(), Records::new(store))
+        .get("/season", season).doc("Current season")
+        .get("/totals", totals).doc("All-time points")
+        .get("/stock", stock).doc("How many snakes are ready to be born")
+        .post("/stock", draft).doc("List snakes to draw")
+        .put("/stock/{id}", keep_pictures).doc("Keep where a snake's pictures are stored")
+        .get("/newborns", newborns).doc("Unclaimed newborns")
+        .post("/newborns", create_newborns).doc("Bring one or two snakes to life")
+        .post("/claims", claim).doc("Give a newborn to an account")
+        .get("/snakes/{id}", snake).doc("Read a claimed snake")
+        .get("/owners/{account}/snakes", owned_snakes).doc("Read an account's snakes")
+        .post("/scores", score).doc("Add a score once")
+        .get("/hikers/{account}", look).doc("Read a hiker look")
+        .put("/hikers/{account}", save_look).doc("Save a hiker look")
+        .get("/accounts/{account}", account).doc("Read an account")
+        .put("/accounts/{account}/username", rename).doc("Take a username")
+        .post("/accounts/{account}/passkeys", add_passkey).doc("Add a passkey")
+        .post("/accounts/{account}/passkeys/remove", remove_passkey).doc("Remove a passkey")
+        .post("/accounts/{account}/sign-out", sign_out).doc("Sign every browser out")
+        .post("/passkeys/owner", passkey_owner).doc("Find the account a passkey opens");
+    documented(router, "Rattle Trail API", "1.0.0")
 }
 
-fn answer<T: ToJson>(result: Result<T, Fault>) -> Response {
-    let value = match result {
-        Ok(value) => json::to_value(&value),
-        Err(fault) => return fault.response(),
-    };
-    match json::to_vec(&value) {
-        Ok(bytes) => {
-            let mut response = Response::new(StatusCode::OK, bytes);
-            response.set_header("Content-Type", "application/json");
-            response
-        }
-        Err(_) => Fault::Store.response(),
-    }
-}
-
-fn ready(State(records): State<Records>) -> Response {
-    ready_response(records.store())
-}
-
-fn season() -> Response {
+fn season() -> Json<Season> {
     let unix = unix_now();
     let month = month_of(unix);
-    answer(Ok(Season { season: season_name(month).to_string(), month, unix }))
+    Json(Season { season: season_name(month).to_string(), month, unix })
 }
 
-fn totals(State(records): State<Records>) -> Response {
-    answer(records.totals())
+fn totals(State(records): State<Records>) -> Answer<Totals> {
+    records.totals().map(Json)
 }
 
-fn stock(State(records): State<Records>) -> Response {
-    answer(records.ready().map(|ready| Ready { ready }))
+fn stock(State(records): State<Records>) -> Answer<Ready> {
+    Ok(Json(Ready { ready: records.ready()? }))
 }
 
-fn draft(State(records): State<Records>, Json(body): Json<NewDraft>) -> Response {
-    answer(records.draft(body.count).map(|snakes| Drafts { snakes }))
+fn draft(State(records): State<Records>, Json(body): Json<NewDraft>) -> Answer<Drafts> {
+    Ok(Json(Drafts { snakes: records.draft(body.count)? }))
 }
 
 fn keep_pictures(
     State(records): State<Records>,
     Path(id): Path<String>,
     Json(body): Json<NewPictures>,
-) -> Response {
-    answer(records.keep_pictures(&id, &body.pictures))
+) -> Answer<Value> {
+    records.keep_pictures(&id, &body.pictures).map(Json)
 }
 
-fn newborns(State(records): State<Records>) -> Response {
-    answer(records.newborns().map(|newborns| Newborns { newborns }))
+fn newborns(State(records): State<Records>) -> Answer<Newborns> {
+    Ok(Json(Newborns { newborns: records.newborns()? }))
 }
 
-fn create_newborns(State(records): State<Records>, Json(body): Json<NewNewborns>) -> Response {
-    answer(
-        records
-            .create_newborns(body.count, &body.places)
-            .map(|newborns| Newborns { newborns }),
-    )
+fn create_newborns(State(records): State<Records>, Json(body): Json<NewNewborns>) -> Answer<Newborns> {
+    Ok(Json(Newborns { newborns: records.create_newborns(body.count, &body.places)? }))
 }
 
-fn claim(State(records): State<Records>, Json(body): Json<NewClaim>) -> Response {
-    answer(records.claim(&body.newbornId, &body.account))
+fn claim(State(records): State<Records>, Json(body): Json<NewClaim>) -> Answer<Value> {
+    records.claim(&body.newbornId, &body.account).map(Json)
 }
 
-fn snake(State(records): State<Records>, Path(id): Path<String>) -> Response {
-    answer(records.snake(&id))
+fn snake(State(records): State<Records>, Path(id): Path<String>) -> Answer<Value> {
+    records.snake(&id).map(Json)
 }
 
-fn owned_snakes(State(records): State<Records>, Path(account): Path<String>) -> Response {
-    answer(records.owned_snakes(&account).map(|snakes| Owned { snakes }))
+fn owned_snakes(State(records): State<Records>, Path(account): Path<String>) -> Answer<Owned> {
+    Ok(Json(Owned { snakes: records.owned_snakes(&account)? }))
 }
 
-fn account(State(records): State<Records>, Path(account): Path<String>) -> Response {
-    answer(records.account(&account))
+fn account(State(records): State<Records>, Path(account): Path<String>) -> Answer<Account> {
+    records.account(&account).map(Json)
 }
 
-fn rename(State(records): State<Records>, Path(account): Path<String>, Json(body): Json<NewName>) -> Response {
-    answer(records.rename(&account, &body.username))
+fn rename(State(records): State<Records>, Path(account): Path<String>, Json(body): Json<NewName>) -> Answer<Account> {
+    records.rename(&account, &body.username).map(Json)
 }
 
 fn add_passkey(
     State(records): State<Records>,
     Path(account): Path<String>,
     Json(passkey): Json<Passkey>,
-) -> Response {
-    answer(records.add_passkey(&account, passkey))
+) -> Answer<Account> {
+    records.add_passkey(&account, passkey).map(Json)
 }
 
 fn remove_passkey(
     State(records): State<Records>,
     Path(account): Path<String>,
     Json(body): Json<PasskeyId>,
-) -> Response {
-    answer(records.remove_passkey(&account, &body.id))
+) -> Answer<Account> {
+    records.remove_passkey(&account, &body.id).map(Json)
 }
 
-fn sign_out(State(records): State<Records>, Path(account): Path<String>) -> Response {
-    answer(records.sign_out(&account))
+fn sign_out(State(records): State<Records>, Path(account): Path<String>) -> Answer<Account> {
+    records.sign_out(&account).map(Json)
 }
 
-fn passkey_owner(State(records): State<Records>, Json(body): Json<PasskeyId>) -> Response {
-    answer(records.passkey_owner(&body.id))
+fn passkey_owner(State(records): State<Records>, Json(body): Json<PasskeyId>) -> Answer<Account> {
+    records.passkey_owner(&body.id).map(Json)
 }
 
-fn score(State(records): State<Records>, Json(body): Json<NewScore>) -> Response {
-    answer(records.score(&body.id, &body.role, &body.account, body.points))
+fn score(State(records): State<Records>, Json(body): Json<NewScore>) -> Answer<Totals> {
+    records.score(&body.id, &body.role, &body.account, body.points).map(Json)
 }
 
-fn look(State(records): State<Records>, Path(account): Path<String>) -> Response {
-    answer(records.look(&account))
+fn look(State(records): State<Records>, Path(account): Path<String>) -> Answer<Look> {
+    records.look(&account).map(Json)
 }
 
-fn save_look(
-    State(records): State<Records>,
-    Path(account): Path<String>,
-    Json(look): Json<Look>,
-) -> Response {
-    answer(records.save_look(&account, &look).map(|()| look))
-}
-
-fn document() -> Response {
-    let read = |summary: &str| openapi::operation(summary, None, None, openapi::json_response());
-    let send = |summary: &str| {
-        openapi::operation(summary, None, Some(openapi::json_body()), openapi::json_response())
-    };
-    let one = |summary: &str, name: &str| {
-        openapi::operation(summary, Some(openapi::path_param(name)), None, openapi::json_response())
-    };
-    let item = |operations: Vec<(&str, Value)>| {
-        Value::Object(
-            operations
-                .into_iter()
-                .map(|(method, operation)| (method.to_string(), operation))
-                .collect(),
-        )
-    };
-    let mut paths = openapi::health_paths();
-    paths.push(("/season", item(vec![("get", read("Current season"))])));
-    paths.push(("/totals", item(vec![("get", read("All-time points"))])));
-    paths.push((
-        "/stock",
-        item(vec![("get", read("Snakes ready to be born")), ("post", send("List snakes to draw"))]),
-    ));
-    paths.push((
-        "/stock/{id}",
-        item(vec![(
-            "put",
-            openapi::operation(
-                "Keep where a snake's pictures are stored",
-                Some(openapi::path_param("id")),
-                Some(openapi::json_body()),
-                openapi::json_response(),
-            ),
-        )]),
-    ));
-    paths.push((
-        "/newborns",
-        item(vec![("get", read("Unclaimed newborns")), ("post", send("Bring one or two snakes to life"))]),
-    ));
-    paths.push(("/claims", item(vec![("post", send("Give a newborn to an account"))])));
-    paths.push(("/snakes/{id}", item(vec![("get", one("Read a claimed snake", "id"))])));
-    paths.push(("/owners/{account}/snakes", item(vec![("get", one("Read an account's snakes", "account"))])));
-    let change = |summary: &str, body: bool| {
-        let body = if body { Some(openapi::json_body()) } else { None };
-        openapi::operation(summary, Some(openapi::path_param("account")), body, openapi::json_response())
-    };
-    paths.push(("/accounts/{account}", item(vec![("get", one("Read an account", "account"))])));
-    paths.push(("/accounts/{account}/username", item(vec![("put", change("Take a username", true))])));
-    paths.push(("/accounts/{account}/passkeys", item(vec![("post", change("Add a passkey", true))])));
-    paths.push(("/accounts/{account}/passkeys/remove", item(vec![("post", change("Remove a passkey", true))])));
-    paths.push(("/accounts/{account}/sign-out", item(vec![("post", change("Sign every browser out", false))])));
-    paths.push(("/passkeys/owner", item(vec![("post", send("Find the account a passkey opens"))])));
-    paths.push(("/scores", item(vec![("post", send("Add a score once"))])));
-    paths.push((
-        "/hikers/{account}",
-        item(vec![
-            ("get", one("Read a hiker look", "account")),
-            (
-                "put",
-                openapi::operation(
-                    "Save a hiker look",
-                    Some(openapi::path_param("account")),
-                    Some(openapi::json_body()),
-                    openapi::json_response(),
-                ),
-            ),
-        ]),
-    ));
-    answer(Ok(openapi::document("Rattle Trail API", "1.0.0", paths)))
+fn save_look(State(records): State<Records>, Path(account): Path<String>, Json(look): Json<Look>) -> Answer<Look> {
+    records.save_look(&account, &look)?;
+    Ok(Json(look))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use tiny_api::axum::http::{HeaderMap, Method, Request, Uri, Version};
+    use tiny_api::axum::http::{HeaderMap, Method, Request, StatusCode, Uri, Version};
     use tiny_api::MemoryStore;
 
     const ACCOUNT: &str = "11111111111111111111111111111111";
@@ -340,15 +237,16 @@ mod tests {
     #[test]
     fn every_documented_route_but_health_needs_the_key() {
         let router = test_router();
+        assert_eq!(router.check(), Ok(()));
         let (status, body) = call(&router, Method::Get, "/openapi.json", "");
         assert_eq!(status, 200);
         let document = json::from_str(&body).unwrap();
         let Some(Value::Object(paths)) = document.get("paths") else {
             panic!("paths");
         };
-        assert_eq!(paths.len(), 19);
+        assert_eq!(paths.len(), 18);
         for (path, _) in paths {
-            if ["/health", "/ready", "/openapi.json"].contains(&path.as_str()) {
+            if ["/health", "/ready"].contains(&path.as_str()) {
                 continue;
             }
             for key in [None, Some("wrong")] {

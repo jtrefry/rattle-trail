@@ -5,7 +5,7 @@
 // birthplace. draw.mjs runs this in a browser. The same traits always give the same
 // scene, so a picture can be made again.
 import * as THREE from "three";
-import { createTrailSnake } from "../../src/client/snake.js";
+import { createTrailSnake } from "../../src/client/snake.ts";
 import { PLACES, firePicture, growGems, mistPicture, snowPicture, waterPicture } from "./places.js";
 
 // How far the mouth opens and the fangs swing out, in radians.

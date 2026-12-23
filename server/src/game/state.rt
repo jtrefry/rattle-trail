@@ -16,6 +16,7 @@ use super::legend::{Renown, Run};
 use super::look::Look;
 use super::omens::{Kind, Omen};
 use super::records::{Journal, Life};
+use super::shapes::ToPlayer;
 use super::snake::{Newborn, Proof, SnakeInfo, Stage};
 use super::store::Store;
 use super::swaps::Swap;
@@ -504,6 +505,8 @@ pub struct Game {
     pub outbox: Vec<Effect>,
     /// Send views to others on the next flush, not after every message.
     pub coalesce: bool,
+    /// Check each message against its type, in tests and replays.
+    pub checks: bool,
     pub players: Vec<Player>,
     pub next_key: Key,
     pub actors: Vec<(Key, Actor)>,
@@ -630,6 +633,7 @@ impl Game {
     }
 
     pub fn send(&mut self, to: Key, message: String) {
+        let message = self.written::<ToPlayer>(message);
         self.outbox.push(Effect::Send(to, message));
     }
 

@@ -32,14 +32,14 @@ runs:
       uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
       with:
         repository: jtrefry/rattle-json
-        ref: 0637334bcbea389e62dd91abf7fa90124f6af608
+        ref: 3a1fc371dcff175b5f7f54ab30f4f5e9d92e81f0
         path: rattle-json
 
     - name: Check out rattle-axum
       uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
       with:
         repository: jtrefry/rattle-axum
-        ref: ccc2b33959e75f5dda9aecb44dd3fc4f38ed75ef
+        ref: 2a2948c3e5e31bfa14f864b4412939e841a854cb
         path: rattle-axum
 
     - name: Check out rattle-crypto
@@ -60,7 +60,7 @@ runs:
       uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
       with:
         repository: jtrefry/rattle-tiny-api
-        ref: 8635abc2f98ab4e0bbfe75d9f7bfa047c495bb4a
+        ref: d712cf6ab45acd01a23fadc82c8c3a6be0091ed6
         path: rattle-tiny-api
 
     - name: Check out rattle-gzip
@@ -74,7 +74,7 @@ runs:
       uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
       with:
         repository: jtrefry/rattle-web
-        ref: abffe04d08bdfbba1da9f25f4c0d77e4f6e82d80
+        ref: afa5be0c5cd980ba858280458f4b028994f43021
         path: rattle-web
 
     - name: Install Bazelisk

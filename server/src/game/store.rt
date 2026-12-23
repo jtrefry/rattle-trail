@@ -40,6 +40,11 @@ impl Store {
         Store { dir: None, cache: BTreeMap::new(), changed: BTreeMap::new(), broken: BTreeSet::new() }
     }
 
+    /// Whether anything outlives the program.
+    pub fn lasting(&self) -> bool {
+        self.dir.is_some()
+    }
+
     pub fn open(dir: PathBuf) -> io::Result<Store> {
         fs::create_dir_all(&dir)?;
         Ok(Store { dir: Some(dir), cache: BTreeMap::new(), changed: BTreeMap::new(), broken: BTreeSet::new() })

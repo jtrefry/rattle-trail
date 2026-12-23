@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 //! Walking pace, stamina, and the stagger after a bite. The
-//! browser shows both with `src/stride.js` and `src/balance.js`.
+//! browser shows both with `src/stride.ts` and `src/balance.ts`.
 
 use std::f64::consts::PI;
 

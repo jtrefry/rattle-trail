@@ -1,0 +1,40 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+// Someone who is drawn: a hiker, a snake, or a thing that moves.
+import type * as THREE from "three";
+import type { Line } from "./api.ts";
+import type { SnakeActor } from "./snake.ts";
+import type { Leaner } from "./stagger.ts";
+
+/** Height of the ground, or of a floor, at a place. */
+export type Ground = (x: number, z: number) => number;
+
+export type Tool = "staff" | "axe" | "knife" | "rod";
+
+/** A bone, and how the animation left it. */
+export type Rest = [bone: THREE.Object3D, rest: THREE.Quaternion];
+
+export interface Actor extends Omit<SnakeActor, "group" | "targetX" | "targetZ">, Leaner {
+  targetX?: number;
+  targetZ?: number;
+  mixer?: THREE.AnimationMixer | null;
+  fallen?: boolean;
+  /** How fast they walk and run, and where the arms are in the step. */
+  stride?: number;
+  sprint?: number;
+  armDrive?: number;
+  /** What is in their hands. */
+  tool?: THREE.Object3D | null;
+  grip?: Rest[] | null;
+  torchGrip?: THREE.Vector3 | null;
+  flax?: THREE.InstancedMesh;
+  /** Where the staff stands on the trail. */
+  plant?: { last: THREE.Vector3; tip: THREE.Vector3; phase: number } | null;
+  /** The cast line, and when it last changed. */
+  tackle?: { group: THREE.Group; wire: THREE.Line; float: THREE.Object3D; wave: THREE.Object3D } | null;
+  lastLine?: Line | null;
+  lineAt?: number;
+  /** Where a carried snake was before it was lifted to the fork. */
+  restPose?: { root: THREE.Object3D; pos: THREE.Vector3; rotation: THREE.Quaternion } | null;
+}

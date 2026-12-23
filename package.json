@@ -2,17 +2,23 @@
   "name": "rattle-trail",
   "private": true,
   "license": "MIT",
+  "type": "module",
   "scripts": {
     "build": "node build.mjs",
     "dev": "npm run build && npm run local",
     "local": "cd server && bazel build //:trail_server && RATTLE_ENV=local TRAIL_FAST=1 ./bazel-bin/trail_server",
+    "types": "node tools/page-ids.mjs && tsc -p . && tsc -p tsconfig.node.json",
+    "api": "cd server && RATTLE_ENV=local TRAIL_FAST=1 DATA_DIR=$(mktemp -d) ./bazel-bin/trail_server typescript > ../src/client/api.ts",
     "test": "node --test",
     "snakes": "node tools/snakes/stock.mjs",
     "test:hair": "node check-hair.mjs"
   },
   "devDependencies": {
+    "@types/node": "^22.20.8",
+    "@types/three": "^0.186.0",
     "esbuild": "^0.25.0",
     "procedural-animals": "https://codeload.github.com/majidmanzarpour/threejs-procedural-animals/tar.gz/c95ae49346aa8e140a924376cec6cf0073d99512",
-    "three": "0.186.0"
+    "three": "0.186.0",
+    "typescript": "^5.9.3"
   }
 }

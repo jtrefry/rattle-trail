@@ -1,19 +1,19 @@
 // Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
-//! Hiker looks. The choices match `src/look.js`.
+//! Hiker looks. The choices match `src/look.ts`.
 
-use json::{FromJson, ToJson};
+use json::{FromJson, Schema, ToJson};
 
-use crate::fault::Fault;
+use tiny_api::axum::HttpError;
 
 const BODIES: [&str; 2] = ["Female_Adult_01", "Male_Adult_01"];
 const SKINS: [&str; 6] = ["fair", "tan", "olive", "brown", "deep", "ruddy"];
 const HAIRS: [&str; 6] = ["black", "brown", "auburn", "blond", "gray", "white"];
 const CLOTH: [&str; 8] = ["pine", "slate", "clay", "moss", "rust", "sand", "navy", "wine"];
 
+#[derive(Clone, Debug, PartialEq, Eq, FromJson, ToJson, Schema)]
 /// A saved hiker look.
-#[derive(Clone, Debug, PartialEq, Eq, FromJson, ToJson)]
 pub struct Look {
     pub body: String,
     pub height: i64,
@@ -56,7 +56,7 @@ impl Look {
     }
 
     /// Refuse anything the wardrobe does not offer.
-    pub fn check(&self) -> Result<(), Fault> {
+    pub fn check(&self) -> Result<(), HttpError> {
         let offered = |items: &[&str], value: &String| items.iter().any(|item| *item == value.as_str());
         if offered(&BODIES, &self.body)
             && self.height >= 92
@@ -70,7 +70,7 @@ impl Look {
         {
             Ok(())
         } else {
-            Err(Fault::Invalid("look is not a trail choice"))
+            Err(HttpError::bad_request("look is not a trail choice"))
         }
     }
 }

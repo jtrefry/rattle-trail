@@ -11,10 +11,10 @@
 
 use std::sync::{Arc, Mutex, MutexGuard};
 
-use json::{FromJson, Number, ToJson, Value};
+use json::{FromJson, Number, Schema, ToJson, Value};
+use tiny_api::axum::HttpError;
 use tiny_api::{valid_key, Store};
 
-use crate::fault::Fault;
 use crate::looks::Look;
 use crate::season::unix_now;
 use crate::traits;
@@ -43,8 +43,8 @@ struct Stock {
     ready: Vec<String>,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq, FromJson, ToJson, Schema)]
 /// All-time points.
-#[derive(Clone, Debug, PartialEq, Eq, FromJson, ToJson)]
 pub struct Totals {
     pub hiker: i64,
     pub snake: i64,
@@ -63,50 +63,46 @@ impl Records {
         Records { store, writing: Arc::new(Mutex::new(())) }
     }
 
-    pub fn store(&self) -> &dyn Store {
-        self.store.as_ref()
+    pub(crate) fn lock(&self) -> Result<MutexGuard<'_, ()>, HttpError> {
+        self.writing.lock().map_err(|_| store_failed())
     }
 
-    pub(crate) fn lock(&self) -> Result<MutexGuard<'_, ()>, Fault> {
-        self.writing.lock().map_err(|_| Fault::Store)
-    }
-
-    pub(crate) fn read<T: FromJson>(&self, key: &str) -> Result<Option<T>, Fault> {
-        let Some(bytes) = self.store.get(key).map_err(|_| Fault::Store)? else {
+    pub(crate) fn read<T: FromJson>(&self, key: &str) -> Result<Option<T>, HttpError> {
+        let Some(bytes) = self.store.get(key).map_err(|_| store_failed())? else {
             return Ok(None);
         };
-        let value = json::from_slice(&bytes).map_err(|_| Fault::Store)?;
-        json::from_value(&value).map(Some).map_err(|_| Fault::Store)
+        let value = json::from_slice(&bytes).map_err(|_| store_failed())?;
+        json::from_value(&value).map(Some).map_err(|_| store_failed())
     }
 
-    pub(crate) fn write<T: ToJson>(&self, key: &str, value: &T) -> Result<(), Fault> {
-        let bytes = json::to_vec(&json::to_value(value)).map_err(|_| Fault::Store)?;
-        self.store.put(key, &bytes).map_err(|_| Fault::Store)
+    pub(crate) fn write<T: ToJson>(&self, key: &str, value: &T) -> Result<(), HttpError> {
+        let bytes = json::to_vec(&json::to_value(value)).map_err(|_| store_failed())?;
+        self.store.put(key, &bytes).map_err(|_| store_failed())
     }
 
-    fn index(&self) -> Result<Index, Fault> {
+    fn index(&self) -> Result<Index, HttpError> {
         Ok(self
             .read("index")?
             .unwrap_or(Index { next: 1, claimed: 0, unclaimed: Vec::new() }))
     }
 
-    fn stock(&self) -> Result<Stock, Fault> {
+    fn stock(&self) -> Result<Stock, HttpError> {
         Ok(self.read("stock")?.unwrap_or(Stock { undrawn: Vec::new(), ready: Vec::new() }))
     }
 
     /// How many snakes are ready to be born.
-    pub fn ready(&self) -> Result<i64, Fault> {
+    pub fn ready(&self) -> Result<i64, HttpError> {
         let _guard = self.lock()?;
-        i64::try_from(self.stock()?.ready.len()).map_err(|_| Fault::Store)
+        i64::try_from(self.stock()?.ready.len()).map_err(|_| store_failed())
     }
 
     /// Choose traits for up to `count` snakes and list them for drawing.
     /// Snakes left undrawn by a run that stopped early come first.
-    pub fn draft(&self, count: i64) -> Result<Vec<Value>, Fault> {
+    pub fn draft(&self, count: i64) -> Result<Vec<Value>, HttpError> {
         if count < 1 || count > MAX_DRAFT {
-            return Err(Fault::Invalid("count must be 1 to 100"));
+            return Err(HttpError::bad_request("count must be 1 to 100"));
         }
-        let wanted = usize::try_from(count).map_err(|_| Fault::Store)?;
+        let wanted = usize::try_from(count).map_err(|_| store_failed())?;
         let _guard = self.lock()?;
         let mut index = self.index()?;
         let mut stock = self.stock()?;
@@ -116,7 +112,7 @@ impl Records {
                 .len()
                 .saturating_add(stock.undrawn.len())
                 .saturating_add(stock.ready.len());
-            let held = i64::try_from(held).map_err(|_| Fault::Store)?;
+            let held = i64::try_from(held).map_err(|_| store_failed())?;
             if index.claimed.saturating_add(held) >= CLAIM_CAP {
                 break;
             }
@@ -131,7 +127,7 @@ impl Records {
         }
         let mut out = Vec::new();
         for id in stock.undrawn.iter().take(wanted) {
-            out.push(self.read(&format!("newborn-{id}"))?.ok_or(Fault::Store)?);
+            out.push(self.read(&format!("newborn-{id}"))?.ok_or_else(store_failed)?);
         }
         Ok(out)
     }
@@ -139,17 +135,17 @@ impl Records {
     /// Keep where a snake's three pictures are stored, youngest first, each
     /// as the 64 hex digits that name its file. The snake can then be born.
     /// Repeating it is safe, but pictures never change once kept.
-    pub fn keep_pictures(&self, id: &str, pictures: &[String]) -> Result<Value, Fault> {
+    pub fn keep_pictures(&self, id: &str, pictures: &[String]) -> Result<Value, HttpError> {
         if pictures.len() != 3 || !pictures.iter().all(|picture| is_picture(picture)) {
-            return Err(Fault::Invalid("pictures must be three names of 64 hex digits"));
+            return Err(HttpError::bad_request("pictures must be three names of 64 hex digits"));
         }
         let key = record_key("newborn", id)?;
         let _guard = self.lock()?;
         let mut stock = self.stock()?;
-        let mut snake: Value = self.read(&key)?.ok_or(Fault::Missing("snake not found"))?;
+        let mut snake: Value = self.read(&key)?.ok_or_else(|| HttpError::not_found("snake not found"))?;
         let pictures = Value::Array(pictures.iter().map(|name| string(name)).collect());
         match snake.get("pictures") {
-            Some(kept) if *kept != pictures => return Err(Fault::Conflict("pictures already kept")),
+            Some(kept) if *kept != pictures => return Err(HttpError::conflict("pictures already kept")),
             Some(_) => {}
             None => {
                 set(&mut snake, "pictures", pictures);
@@ -165,19 +161,19 @@ impl Records {
     }
 
     /// Every unclaimed newborn, oldest first.
-    pub fn newborns(&self) -> Result<Vec<Value>, Fault> {
+    pub fn newborns(&self) -> Result<Vec<Value>, HttpError> {
         let _guard = self.lock()?;
         let mut out = Vec::new();
         for id in self.index()?.unclaimed {
-            out.push(self.read(&format!("newborn-{id}"))?.ok_or(Fault::Store)?);
+            out.push(self.read(&format!("newborn-{id}"))?.ok_or_else(store_failed)?);
         }
         Ok(out)
     }
 
     /// Bring one or two snakes from the stock to life, chosen at random.
-    pub fn create_newborns(&self, count: i64, places: &[String]) -> Result<Vec<Value>, Fault> {
+    pub fn create_newborns(&self, count: i64, places: &[String]) -> Result<Vec<Value>, HttpError> {
         if count < 1 || count > 2 {
-            return Err(Fault::Invalid("count must be 1 or 2"));
+            return Err(HttpError::bad_request("count must be 1 or 2"));
         }
         let _guard = self.lock()?;
         let mut index = self.index()?;
@@ -192,7 +188,7 @@ impl Records {
             let id = stock.ready.swap_remove(traits::index_below(stock.ready.len())?);
             let place = usize::try_from(turn).ok().and_then(|turn| places.get(turn));
             let key = format!("newborn-{id}");
-            let mut record: Value = self.read(&key)?.ok_or(Fault::Store)?;
+            let mut record: Value = self.read(&key)?.ok_or_else(store_failed)?;
             set(&mut record, "place", string(place.map_or("birth-cover", String::as_str)));
             set(&mut record, "status", string("unclaimed"));
             set(&mut record, "bornAt", int(unix_now()));
@@ -203,12 +199,12 @@ impl Records {
             created.push(record);
         }
         if created.is_empty() {
-            return Err(Fault::Conflict("no snakes are ready to be born"));
+            return Err(HttpError::conflict("no snakes are ready to be born"));
         }
         Ok(created)
     }
 
-    fn draw_traits(&self) -> Result<Vec<(String, Value)>, Fault> {
+    fn draw_traits(&self) -> Result<Vec<(String, Value)>, HttpError> {
         let epic = self.take("epic", traits::draw_epic()?)?;
         for _ in 0..64 {
             let drawn = traits::draw(epic)?;
@@ -223,11 +219,11 @@ impl Records {
             fields.push(("rare".to_string(), string(rare.unwrap_or(""))));
             return Ok(fields);
         }
-        Err(Fault::Store)
+        Err(store_failed())
     }
 
     /// Counts one more snake with this name, or gives `None` if there are enough.
-    fn take(&self, kind: &str, drawn: Option<&'static str>) -> Result<Option<&'static str>, Fault> {
+    fn take(&self, kind: &str, drawn: Option<&'static str>) -> Result<Option<&'static str>, HttpError> {
         let Some(name) = drawn else {
             return Ok(None);
         };
@@ -241,7 +237,7 @@ impl Records {
     }
 
     /// Give a newborn to `account`. Repeating it returns the same snake.
-    pub fn claim(&self, id: &str, account: &str) -> Result<Value, Fault> {
+    pub fn claim(&self, id: &str, account: &str) -> Result<Value, HttpError> {
         check_account(account)?;
         let _guard = self.lock()?;
         let key = record_key("snake", id)?;
@@ -250,16 +246,16 @@ impl Records {
         let snake = match self.read::<Value>(&key)? {
             Some(snake) => {
                 if snake.get("owner").and_then(Value::as_str) != Some(account) {
-                    return Err(Fault::Conflict("newborn already claimed"));
+                    return Err(HttpError::conflict("newborn already claimed"));
                 }
                 snake
             }
             None => {
                 if !waiting {
-                    return Err(Fault::Missing("newborn not found"));
+                    return Err(HttpError::not_found("newborn not found"));
                 }
                 let number = index.claimed.saturating_add(1);
-                let mut snake: Value = self.read(&format!("newborn-{id}"))?.ok_or(Fault::Store)?;
+                let mut snake: Value = self.read(&format!("newborn-{id}"))?.ok_or_else(store_failed)?;
                 set(&mut snake, "status", string("claimed"));
                 set(&mut snake, "owner", string(account));
                 set(&mut snake, "claimedAt", int(unix_now()));
@@ -284,27 +280,27 @@ impl Records {
     }
 
     /// A claimed snake, with its age today.
-    pub fn snake(&self, id: &str) -> Result<Value, Fault> {
+    pub fn snake(&self, id: &str) -> Result<Value, HttpError> {
         self.read(&record_key("snake", id)?)?
             .map(aged)
-            .ok_or(Fault::Missing("snake not found"))
+            .ok_or_else(|| HttpError::not_found("snake not found"))
     }
 
     /// Every snake `account` has claimed, newest first.
-    pub fn owned_snakes(&self, account: &str) -> Result<Vec<Value>, Fault> {
+    pub fn owned_snakes(&self, account: &str) -> Result<Vec<Value>, HttpError> {
         check_account(account)?;
         let owned: Vec<String> = self.read(&format!("owner-{account}"))?.unwrap_or(Vec::new());
         owned.iter().rev().map(|id| self.snake(id)).collect()
     }
 
     /// Add a score to the totals. A repeated `id` counts once.
-    pub fn score(&self, id: &str, role: &str, account: &str, points: i64) -> Result<Totals, Fault> {
+    pub fn score(&self, id: &str, role: &str, account: &str, points: i64) -> Result<Totals, HttpError> {
         check_account(account)?;
         if role != "hiker" && role != "snake" {
-            return Err(Fault::Invalid("role must be hiker or snake"));
+            return Err(HttpError::bad_request("role must be hiker or snake"));
         }
         if points < 0 || points > MAX_POINTS {
-            return Err(Fault::Invalid("points are out of range"));
+            return Err(HttpError::bad_request("points are out of range"));
         }
         let _guard = self.lock()?;
         let key = record_key("score", id)?;
@@ -333,12 +329,12 @@ impl Records {
     }
 
     /// All-time totals.
-    pub fn totals(&self) -> Result<Totals, Fault> {
+    pub fn totals(&self) -> Result<Totals, HttpError> {
         Ok(self.read("totals")?.unwrap_or(Totals { hiker: 0, snake: 0, overall: 0 }))
     }
 
     /// The saved look for `account`, or its starting look.
-    pub fn look(&self, account: &str) -> Result<Look, Fault> {
+    pub fn look(&self, account: &str) -> Result<Look, HttpError> {
         check_account(account)?;
         Ok(self
             .read(&format!("hiker-{account}"))?
@@ -346,7 +342,7 @@ impl Records {
     }
 
     /// Save a look for `account`.
-    pub fn save_look(&self, account: &str, look: &Look) -> Result<(), Fault> {
+    pub fn save_look(&self, account: &str, look: &Look) -> Result<(), HttpError> {
         check_account(account)?;
         look.check()?;
         let _guard = self.lock()?;
@@ -354,20 +350,25 @@ impl Records {
     }
 }
 
-fn record_key(kind: &str, id: &str) -> Result<String, Fault> {
+/// The store cannot be used, or holds something this program did not write.
+pub(crate) fn store_failed() -> HttpError {
+    HttpError::internal("store failed")
+}
+
+fn record_key(kind: &str, id: &str) -> Result<String, HttpError> {
     let key = format!("{kind}-{id}");
     if id.is_empty() || !valid_key(&key) {
-        return Err(Fault::Invalid("invalid id"));
+        return Err(HttpError::bad_request("invalid id"));
     }
     Ok(key)
 }
 
 /// Accounts are 32 lowercase hex digits, made by the trail server.
-pub(crate) fn check_account(account: &str) -> Result<(), Fault> {
+pub(crate) fn check_account(account: &str) -> Result<(), HttpError> {
     if account.len() == 32 && account.bytes().all(is_hex) {
         Ok(())
     } else {
-        Err(Fault::Invalid("account is required"))
+        Err(HttpError::bad_request("account is required"))
     }
 }
 
@@ -493,8 +494,8 @@ mod tests {
         records.create_newborns(1, &[]).unwrap();
         let first = records.claim("1", ANN).unwrap();
         assert_eq!(records.claim("1", ANN).unwrap(), first);
-        assert_eq!(records.claim("1", BOB), Err(Fault::Conflict("newborn already claimed")));
-        assert_eq!(records.claim("9", BOB), Err(Fault::Missing("newborn not found")));
+        assert_eq!(records.claim("1", BOB), Err(HttpError::conflict("newborn already claimed")));
+        assert_eq!(records.claim("9", BOB), Err(HttpError::not_found("newborn not found")));
         assert_eq!(records.index().unwrap().claimed, 1);
     }
 
@@ -515,7 +516,7 @@ mod tests {
     #[test]
     fn a_snake_is_born_only_after_its_pictures_are_kept() {
         let records = Records::new(Arc::new(MemoryStore::new()));
-        let none = Err(Fault::Conflict("no snakes are ready to be born"));
+        let none = Err(HttpError::conflict("no snakes are ready to be born"));
         assert_eq!(records.create_newborns(1, &[]), none);
         let drafts = records.draft(2).unwrap();
         // A run that stopped early gets the same snakes again.
@@ -526,7 +527,7 @@ mod tests {
         assert_eq!(records.keep_pictures(&id, &pictures("a")).unwrap(), kept);
         assert_eq!(
             records.keep_pictures(&id, &pictures("d")),
-            Err(Fault::Conflict("pictures already kept"))
+            Err(HttpError::conflict("pictures already kept"))
         );
         assert_eq!(records.ready().unwrap(), 1);
         let born = records.create_newborns(2, &[]).unwrap();
@@ -544,7 +545,7 @@ mod tests {
         assert!(records.keep_pictures(&id, &pictures("a")[..2]).is_err());
         assert!(records.keep_pictures(&id, &pictures("x")).is_err());
         assert!(records.keep_pictures(&id, &pictures("A")).is_err());
-        assert_eq!(records.keep_pictures("9", &pictures("a")), Err(Fault::Missing("snake not found")));
+        assert_eq!(records.keep_pictures("9", &pictures("a")), Err(HttpError::not_found("snake not found")));
         assert!(records.draft(0).is_err());
         assert!(records.draft(MAX_DRAFT + 1).is_err());
     }

@@ -1,7 +1,7 @@
 // Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
-//! Fish, rods, and what takes the hook. `src/fishing.js` draws the same
+//! Fish, rods, and what takes the hook. `src/fishing.ts` draws the same
 //! gathering steps in the browser.
 
 use super::legend::pay;

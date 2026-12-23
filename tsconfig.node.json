@@ -1,0 +1,13 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "types": [
+      "node"
+    ]
+  },
+  "include": [
+    "src/spawn-proof.ts",
+    "src/verify-spawns.ts"
+  ],
+  "exclude": []
+}

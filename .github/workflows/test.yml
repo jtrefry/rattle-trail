@@ -36,6 +36,11 @@ jobs:
           npm run build
           git diff --exit-code --stat public/game.js public/animal-worker.js
 
+      - name: Check every type
+        run: |
+          npm run types
+          git diff --exit-code --stat src/client/page.ts
+
       - name: Test
         run: TZ=UTC npm test
 
@@ -79,6 +84,11 @@ jobs:
         with:
           node-version: "22"
           cache: npm
+
+      - name: Check that the browser's copy of the API matches the server
+        run: |
+          npm run --silent api
+          git diff --exit-code src/client/api.ts
 
       - name: Compare the server's map with the browser's
         working-directory: server
@@ -124,3 +134,7 @@ jobs:
 
       - name: Play the trail server against the API
         run: node server/tests/connected.mjs bin/trail_api bin/trail_server
+
+      - name: Play the page in Chrome
+        timeout-minutes: 6
+        run: node server/tests/page.mjs bin/trail_server
