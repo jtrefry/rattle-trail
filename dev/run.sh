@@ -20,9 +20,10 @@ bazel_() {
   (cd "$build/server" && bazel --output_user_root=/cache/bazel "$@")
 }
 
-# Skip the proofs, for a quick start. CI proves every pull request.
+# Skip the programs' proofs, for a quick start. The test rule already does.
+# CI proves every pull request.
 unproved() {
-  sed -i -E 's/^(rattle_binary|rattle_test)\(/\1(\n    proved = False,/' "$build/server/BUILD.bazel"
+  sed -i -E 's/^rattle_binary\(/rattle_binary(\n    proved = False,/' "$build/server/BUILD.bazel"
 }
 
 # Joined with &&, because "if compile" turns off "set -e" in here.
