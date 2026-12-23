@@ -28,12 +28,19 @@ export const hollow = (along, youth, jaw) => mix(jaw ? BELOW : ABOVE, along) * s
 const both = (a, b, k) => { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.max(a, b) + h * h * k * .25; };
 const open = (x, along, wide) => both(Math.abs(x) - wide, Math.max(.02 - along, along - .945 + 2.2 * x * x), .09);
 
+/** How high the tongue rests, and where it comes out of its sheath. */
+export const TONGUE = { high: .063, out: .47 };
+// The sheath: a fleshy tube along the floor, round at the front.
+const sheath = (x, y, along) => {
+  const front = Math.max(0, along - (TONGUE.out - .10)) / .10, back = Math.max(0, .16 - along) / .16;
+  const k = Math.hypot(x / .044, (y - .050) / .038, front, back);
+  return (k - 1) * .038;
+};
 /** Distance to the space above the floor of the mouth: a bowl, with the
  * tongue's sheath along its middle. */
 export const floorOf = youth => (x, y, along) => {
   const wide = Math.max(.02, hollow(along, youth, true)), at = Math.min(1.2, Math.abs(x) / wide);
-  const sheath = .008 * Math.exp(-((x / .030) ** 2)) * Math.min(1, Math.max(0, (.62 - along) / .12));
-  return both(open(x, along, wide), .040 + .055 * at ** 3 + sheath - y, .03) * .8;
+  return both(both(open(x, along, wide), .040 + .055 * at ** 3 - y, .03), -sheath(x, y, along), .024) * .8;
 };
 /** Distance to the space under the roof of the mouth. */
 export const roofOf = youth => (x, y, along) => {
@@ -46,6 +53,7 @@ export const roofOf = youth => (x, y, along) => {
 export function mouthAt(x, y, along, turn, back, inward, youth, jaw) {
   const wide = Math.max(.02, hollow(along, youth, jaw)), at = Math.min(1.2, Math.abs(x) / wide);
   const facing = Math.max((turn - .2) / .4, inward ? (turn + .4) / .4 : -1, along < .3 ? (back - .2) / .4 : -1);
+  if (jaw && y > .040 && sheath(x, y, along) < .012) return 1;
   const high = jaw ? y - .035 : .172 - .066 * at ** 2 + .016 - y;
   return Math.max(-1, Math.min(1, facing, (wide + .008 - Math.abs(x)) / .016, high / .012, (.97 - along) / .02, (along + .06) / .02));
 }

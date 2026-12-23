@@ -12,7 +12,7 @@
 import * as THREE from "three";
 import { setScales } from "../snake-model/scales.js";
 import { paintEyes } from "./snake-eyes.js";
-import { FANGS, mouthAt } from "../snake-model/mouth.js";
+import { FANGS, mouthAt, TONGUE } from "../snake-model/mouth.js";
 import { APART, LEAN, ringCount, ringsOf } from "../snake-model/rattle.js";
 
 // Body, markings, and the thin edge around each marking.
@@ -360,16 +360,20 @@ function softCorner({ pos, bone, weight }, neck, long, jawBone) {
   bone.needsUpdate = weight.needsUpdate = true;
 }
 
-/** Lifts the tongue off the floor of the mouth, so it comes out between the
- * lips, and lets it dip only from there on. */
+/** Rests the tongue low in its sheath. As it slides out it rises, to pass
+ * between the lips, and it dips only from there on. */
 export function raiseTongue(animal) {
-  animal.motion.cfg.tongue.length = .74;
-  const rig = animal.motion, high = rig.noseB.y / .56, long = rig.noseB.z - rig.v0b.z, lift = .15 * high;
-  const raise = matrix => new THREE.Matrix4().makeTranslation(0, lift, 0).multiply(matrix);
-  rig.bindTongue = raise(rig.bindTongue);
-  rig.bindTip = raise(rig.bindTip);
-  rig.tongueForkB.y += lift;
+  const rig = animal.motion, high = rig.noseB.y / .56, long = rig.noseB.z - rig.v0b.z;
+  rig.cfg.tongue.length = .74;
   // The part of the tongue that is between the lips once it is out.
-  rig.tongueBaseB.y += lift;
   rig.tongueBaseB.z = rig.v0b.z + .97 * long - rig.cfg.tongue.length * rig.headLen;
+  const root = rig.tongueForkB.y, rest = TONGUE.high * long - root, out = .15 * high;
+  const { bindTongue, bindTip } = rig, solve = rig.solveTongue;
+  rig.solveTongue = function (...now) {
+    solve.apply(this, now);
+    const lift = rest + (out - rest) * smooth(0, .10 * long, this.tongue.extD), raise = new THREE.Matrix4().makeTranslation(0, lift, 0);
+    this.bindTongue = raise.clone().multiply(bindTongue);
+    this.bindTip = raise.multiply(bindTip);
+    this.tongueBaseB.y = this.tongueForkB.y = root + lift;
+  };
 }

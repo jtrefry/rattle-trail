@@ -121,14 +121,14 @@ export function sculptHead(model, base, long, neck, youth = 0) {
   };
 }
 
-/** Adds the tongue: a thin flat ribbon that splits into two fine tips, which
+/** Adds the tongue: a thin flat ribbon, rounded on top, that splits into two fine tips, which
  * curl up and away from each other. */
 export function sculptTongue(model, root, fork, tip, long) {
   // One even ribbon, not a chain of parts.
   const ribbon = model.ell({ bone: "tongue", group: "tongue", part: "tongue", tag: "tongue", c: [0, root[1], (root[2] + fork[2]) / 2], r: [long, long, long], k: 0 });
   ribbon.measure = (x, y, z) => {
-    const across = Math.max(Math.abs(x) - .013 * long, 0), up = y - root[1] + .10 * across, end = Math.max(root[2] - z, z - fork[2] - .012 * long, 0);
-    return Math.hypot(across, up, end) - .0075 * long;
+    const across = Math.max(Math.abs(x) - .010 * long, 0), up = y - root[1] + .10 * across, end = Math.max(root[2] - z, z - fork[2] - .012 * long, 0);
+    return Math.hypot(across, up, end) - .0092 * long;
   };
   const tine = (s, t) => [s * long * (.009 + .012 * t + .062 * t ** 2.4), fork[1] + long * .030 * t ** 2.6, fork[2] - .03 * long + (tip[2] + .03 * long - fork[2]) * t];
   for (const s of [1, -1]) for (let i = 0; i < 9; i++) {

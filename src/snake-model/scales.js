@@ -9,6 +9,8 @@
 // face has plates instead: a row along each lip, one over each eye, and
 // uneven ones between them.
 
+import { TONGUE } from "./mouth.js";
+
 const ROWS = 96, TURN = .174;
 // The lowest row of scales on each side. Its scales lie over the ends of the
 // wide belly plates, one plate to a row.
@@ -43,6 +45,11 @@ const MOUTH = `
       alb = mix(alb, vec3(0.46, 0.10, 0.10), 0.35 * vein); alb = mix(alb, vec3(0.13, 0.018, 0.022), deep * 0.92);
       float bump = vnoise(vec3(p.x * 40.0, p.y * 40.0, p.z * 9.0)) - 0.5; pert = vec3(bump * 0.3, (folds - 0.5) * 0.5, 0.0);
       gRough = 0.42 + 0.12 * soft; gCoat = 0.12 * (1.0 - deep); gWrap = 0.35; gSSS = vec3(0.55, 0.18, 0.15) * (1.0 - deep); aoAmb = 1.0 - 0.75 * deep;
+      // The sheath the tongue comes out of: paler, with a dark opening.
+      float tube = smoothstep(0.050, 0.030, abs(x)) * smoothstep(0.050, 0.066, p.y) * step(p.y, 0.12) * smoothstep(${TONGUE.out + .03}, ${TONGUE.out - .06}, l) * smoothstep(0.02, 0.12, l);
+      float hole = smoothstep(1.9, 0.9, length(vec2(x / 0.021, (p.y - ${TONGUE.high}) / 0.012))) * smoothstep(${TONGUE.out - .07}, ${TONGUE.out - .03}, l) * smoothstep(${TONGUE.out + .05}, ${TONGUE.out + .02}, l);
+      alb = mix(alb, vec3(0.80, 0.47, 0.43) * (0.85 + 0.25 * folds), 0.65 * tube); alb = mix(alb, vec3(0.10, 0.012, 0.016), 0.9 * hole);
+      gSSS *= 1.0 - hole; gCoat *= 1.0 - hole; gRough = mix(gRough, 0.9, hole); aoAmb = mix(aoAmb, 1.0, 0.5 * tube) * (1.0 - 0.7 * hole);
     }
 `;
 

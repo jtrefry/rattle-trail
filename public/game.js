@@ -72157,6 +72157,7 @@ void main() {
   function mouthAt(x, y, along, turn2, back, inward, youth, jaw) {
     const wide = Math.max(0.02, hollow(along, youth, jaw)), at = Math.min(1.2, Math.abs(x) / wide);
     const facing = Math.max((turn2 - 0.2) / 0.4, inward ? (turn2 + 0.4) / 0.4 : -1, along < 0.3 ? (back - 0.2) / 0.4 : -1);
+    if (jaw && y > 0.04 && sheath(x, y, along) < 0.012) return 1;
     const high = jaw ? y - 0.035 : 0.172 - 0.066 * at ** 2 + 0.016 - y;
     return Math.max(-1, Math.min(1, facing, (wide + 8e-3 - Math.abs(x)) / 0.016, high / 0.012, (0.97 - along) / 0.02, (along + 0.06) / 0.02));
   }
@@ -72182,7 +72183,7 @@ void main() {
   function fangBox(base2, long) {
     return { bmin: [-0.2 * long, base2[1] - 0.09 * long, base2[2] - (FANG.long * 1.4 + 0.04) * long], bmax: [0.2 * long, base2[1] + 0.16 * long, base2[2] + 0.09 * long] };
   }
-  var mix2, ABOVE, BELOW, LIP, slim, hollow, both, open, floorOf, roofOf, FANG, FANGS;
+  var mix2, ABOVE, BELOW, LIP, slim, hollow, both, open, TONGUE3, sheath, floorOf, roofOf, FANG, FANGS;
   var init_mouth = __esm({
     "src/snake-model/mouth.js"() {
       mix2 = (rows, at) => {
@@ -72207,10 +72208,15 @@ void main() {
         return Math.max(a, b) + h * h * k * 0.25;
       };
       open = (x, along, wide) => both(Math.abs(x) - wide, Math.max(0.02 - along, along - 0.945 + 2.2 * x * x), 0.09);
+      TONGUE3 = { high: 0.063, out: 0.47 };
+      sheath = (x, y, along) => {
+        const front = Math.max(0, along - (TONGUE3.out - 0.1)) / 0.1, back = Math.max(0, 0.16 - along) / 0.16;
+        const k = Math.hypot(x / 0.044, (y - 0.05) / 0.038, front, back);
+        return (k - 1) * 0.038;
+      };
       floorOf = (youth) => (x, y, along) => {
         const wide = Math.max(0.02, hollow(along, youth, true)), at = Math.min(1.2, Math.abs(x) / wide);
-        const sheath = 8e-3 * Math.exp(-((x / 0.03) ** 2)) * Math.min(1, Math.max(0, (0.62 - along) / 0.12));
-        return both(open(x, along, wide), 0.04 + 0.055 * at ** 3 + sheath - y, 0.03) * 0.8;
+        return both(both(open(x, along, wide), 0.04 + 0.055 * at ** 3 - y, 0.03), -sheath(x, y, along), 0.024) * 0.8;
       };
       roofOf = (youth) => (x, y, along) => {
         const wide = Math.max(0.02, hollow(along, youth, false)), at = Math.min(1.2, Math.abs(x) / wide);
@@ -72300,8 +72306,8 @@ void main() {
   function sculptTongue(model3, root2, fork, tip, long) {
     const ribbon = model3.ell({ bone: "tongue", group: "tongue", part: "tongue", tag: "tongue", c: [0, root2[1], (root2[2] + fork[2]) / 2], r: [long, long, long], k: 0 });
     ribbon.measure = (x, y, z) => {
-      const across = Math.max(Math.abs(x) - 0.013 * long, 0), up3 = y - root2[1] + 0.1 * across, end = Math.max(root2[2] - z, z - fork[2] - 0.012 * long, 0);
-      return Math.hypot(across, up3, end) - 75e-4 * long;
+      const across = Math.max(Math.abs(x) - 0.01 * long, 0), up3 = y - root2[1] + 0.1 * across, end = Math.max(root2[2] - z, z - fork[2] - 0.012 * long, 0);
+      return Math.hypot(across, up3, end) - 92e-4 * long;
     };
     const tine = (s, t) => [s * long * (9e-3 + 0.012 * t + 0.062 * t ** 2.4), fork[1] + long * 0.03 * t ** 2.6, fork[2] - 0.03 * long + (tip[2] + 0.03 * long - fork[2]) * t];
     for (const s of [1, -1]) for (let i = 0; i < 9; i++) {
@@ -98859,6 +98865,7 @@ ${shader.vertexShader}`.replace(
   init_three_module();
 
   // src/snake-model/scales.js
+  init_mouth();
   var ROWS = 96;
   var TURN = 0.174;
   var LOWEST = 13;
@@ -98889,6 +98896,11 @@ float plates(vec3 p, out float id, out vec3 from) {
       alb = mix(alb, vec3(0.46, 0.10, 0.10), 0.35 * vein); alb = mix(alb, vec3(0.13, 0.018, 0.022), deep * 0.92);
       float bump = vnoise(vec3(p.x * 40.0, p.y * 40.0, p.z * 9.0)) - 0.5; pert = vec3(bump * 0.3, (folds - 0.5) * 0.5, 0.0);
       gRough = 0.42 + 0.12 * soft; gCoat = 0.12 * (1.0 - deep); gWrap = 0.35; gSSS = vec3(0.55, 0.18, 0.15) * (1.0 - deep); aoAmb = 1.0 - 0.75 * deep;
+      // The sheath the tongue comes out of: paler, with a dark opening.
+      float tube = smoothstep(0.050, 0.030, abs(x)) * smoothstep(0.050, 0.066, p.y) * step(p.y, 0.12) * smoothstep(${TONGUE3.out + 0.03}, ${TONGUE3.out - 0.06}, l) * smoothstep(0.02, 0.12, l);
+      float hole = smoothstep(1.9, 0.9, length(vec2(x / 0.021, (p.y - ${TONGUE3.high}) / 0.012))) * smoothstep(${TONGUE3.out - 0.07}, ${TONGUE3.out - 0.03}, l) * smoothstep(${TONGUE3.out + 0.05}, ${TONGUE3.out + 0.02}, l);
+      alb = mix(alb, vec3(0.80, 0.47, 0.43) * (0.85 + 0.25 * folds), 0.65 * tube); alb = mix(alb, vec3(0.10, 0.012, 0.016), 0.9 * hole);
+      gSSS *= 1.0 - hole; gCoat *= 1.0 - hole; gRough = mix(gRough, 0.9, hole); aoAmb = mix(aoAmb, 1.0, 0.5 * tube) * (1.0 - 0.7 * hole);
     }
 `;
   var SCALES = `
@@ -99559,14 +99571,18 @@ vec3 galaxy(vec2 q) {
     bone.needsUpdate = weight.needsUpdate = true;
   }
   function raiseTongue(animal) {
-    animal.motion.cfg.tongue.length = 0.74;
-    const rig = animal.motion, high = rig.noseB.y / 0.56, long = rig.noseB.z - rig.v0b.z, lift = 0.15 * high;
-    const raise = (matrix) => new Matrix4().makeTranslation(0, lift, 0).multiply(matrix);
-    rig.bindTongue = raise(rig.bindTongue);
-    rig.bindTip = raise(rig.bindTip);
-    rig.tongueForkB.y += lift;
-    rig.tongueBaseB.y += lift;
+    const rig = animal.motion, high = rig.noseB.y / 0.56, long = rig.noseB.z - rig.v0b.z;
+    rig.cfg.tongue.length = 0.74;
     rig.tongueBaseB.z = rig.v0b.z + 0.97 * long - rig.cfg.tongue.length * rig.headLen;
+    const root2 = rig.tongueForkB.y, rest = TONGUE3.high * long - root2, out = 0.15 * high;
+    const { bindTongue, bindTip } = rig, solve = rig.solveTongue;
+    rig.solveTongue = function(...now3) {
+      solve.apply(this, now3);
+      const lift = rest + (out - rest) * smooth5(0, 0.1 * long, this.tongue.extD), raise = new Matrix4().makeTranslation(0, lift, 0);
+      this.bindTongue = raise.clone().multiply(bindTongue);
+      this.bindTip = raise.multiply(bindTip);
+      this.tongueBaseB.y = this.tongueForkB.y = root2 + lift;
+    };
   }
 
   // src/client/snake.js
