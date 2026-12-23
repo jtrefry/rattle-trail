@@ -8,8 +8,8 @@ import { CELL, tunnelOpen, cavePoint, mineFloor } from "../mines.ts";
 import { makeFlame } from "./flame.ts";
 import { mulberry32 } from "./maps.ts";
 import type { WorldMaps } from "./maps.ts";
-import type { Add, Bar, Lamp } from "./high-country.ts";
-import type { Cell, Mine, Vein } from "../mines.ts";
+import type { Lamp } from "./high-country.ts";
+import type { Cell, Mine } from "../mines.ts";
 
 export type BuiltMine = ReturnType<typeof buildMine>;
 

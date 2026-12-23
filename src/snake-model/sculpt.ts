@@ -16,7 +16,7 @@ import type { SDFModel } from 'animal:core/sdf/sdf.js';
 import { EYE, sculptHead, sculptTongue } from './head.ts';
 import { sculptRattle } from './rattle.ts';
 import { sculptFangs } from './mouth.ts';
-import { add, sub, mul, norm, lerp } from 'animal:core/math/vec.js';
+import { add, sub, norm, lerp } from 'animal:core/math/vec.js';
 import { sculptEyeSocket } from 'animal:core/sdf/eyeSocket.js';
 
 PROFILES.rattlesnake.eye = EYE;

@@ -1,7 +1,7 @@
 // Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
-//! What a hiker wears. The choices mirror `src/look.js`.
+//! What a hiker wears. The choices mirror `src/look.ts`.
 
 use json::{DecodeError, FromJson, Schema, ToJson, Value};
 

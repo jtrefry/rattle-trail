@@ -172,7 +172,7 @@ function headMarks(look: Traits, x: number, y: number, z: number, top: boolean, 
 }
 
 /** The marks that sit on the neck and body, over the pattern. */
-function bodyMarks(look: Traits, s: number, u: number, hw: number, body: number, roll: Roll, put: Put, colors: Colors) {
+function bodyMarks(look: Traits, s: number, u: number, hw: number, body: number, roll: Roll, put: Put) {
   const v = u * hw, along = s / body, ivory = linear(IVORY), ring = (at: number, half: number) => (Math.abs(along - at) - half) * body;
   const edged = (d: number, color: THREE.Color) => { put(d - .0048, linear(0x120c0a)); put(d, color); };
   if (look.homage === "backslash") edged(Math.max(Math.abs(s - .13 * body - v * .8) * .78 - hw * .24, Math.abs(v) - hw * 1.9), ivory);
@@ -336,7 +336,7 @@ function paintPart({ tint, pat, coat, surf, pos, nrm, bone, weight }: Skin, look
       base = mix(base, colors.belly, belly);
       // The last scales darken towards the rattle.
       base = mix(base, colors.rattle.clone().multiplyScalar(.16), smooth(.984, .999, s / body) * .85);
-      if (belly < .5) bodyMarks(look, s, u, hw, body, roll, put, colors);
+      if (belly < .5) bodyMarks(look, s, u, hw, body, roll, put);
     }
     if (onHead) {
       // Dark in the heat pit and the nostril.

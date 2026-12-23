@@ -1,7 +1,7 @@
 // Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
-//! Hiker looks. The choices match `src/look.js`.
+//! Hiker looks. The choices match `src/look.ts`.
 
 use json::{FromJson, Schema, ToJson};
 

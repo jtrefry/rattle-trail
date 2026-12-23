@@ -20,7 +20,7 @@ pub struct Lead {
     pub pattern: &'static str,
 }
 
-/// Mirrors `GUIDE` in `src/field-guide.js`.
+/// Mirrors `GUIDE` in `src/field-guide.ts`.
 pub const GUIDE: [Lead; 6] = [
     Lead { id: "gem-1", name: "Slate banded", palette: "slate", pattern: "banded" },
     Lead { id: AMETHYST, name: "Ash speckled", palette: "ash", pattern: "speckled" },

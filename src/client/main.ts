@@ -1,8 +1,9 @@
 // Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
-import type { Join, Life, Look, Progress, Ranked, RankedSnake, Rankings, Role, Session, Settings, Snake, NewbornSeen, SnakeSeen, Status, ToPlayer, ToTrail, View, You } from "./api.ts";
-import type { Ids } from "./page.ts";
+import { api, connect } from "./api.ts";
+import type { Connection, Join, Life, Look, Progress, Ranked, RankedSnake, Rankings, Role, Snake, NewbornSeen, SnakeSeen, Status, ToPlayer, ToTrail, View, You } from "./api.ts";
+import { $ } from "./dom.ts";
 import type { Cell } from "../mines.ts";
 import type { Point } from "../layout.ts";
 import { passkeysWork, setupAccount } from "./account.ts";
@@ -24,7 +25,6 @@ import { setupGuide } from "./guide.ts";
 import { directionArrow, updateCompass, drawMap, recordSurvey } from "./navigation.ts";
 import { localSnake, normalizeLook, LOOK_COLORS, LOOK_BODIES, LOOK_CLOTH, LOOK_HAIRS, LOOK_SKINS } from "../look.ts";
 
-const $ = <K extends keyof Ids>(id: K) => document.getElementById(id) as Ids[K];
 /** The choosers `fillLookChoices` adds to the page. */
 const lookField = (field: "skin" | "hair" | "shirt" | "pants" | "boots" | "pack") => document.getElementById("look-" + field) as HTMLSelectElement;
 const gate = $("gate");
@@ -39,7 +39,7 @@ type ViewMode = "eyes" | "follow" | "trail";
 type World = ReturnType<typeof createWorld>;
 type Player = Pick<You, "guide" | "collected">;
 
-let socket: WebSocket | null = null;
+let trail: Connection<"/ws"> | null = null;
 let you: You | null = null;
 let view = { hikers: [], snakes: [], newborns: [], gems: [], food: [] } as Partial<View> as View;
 let world: World | null = null;
@@ -70,9 +70,10 @@ let resultAfter = 0;
 let routeTarget: Point | null | undefined;
 let messageUntil = 0;
 let frameId = 0;
-const config = fetch("/config").then(response => response.json() as Promise<Settings>);
+/** Say `message` in place of what went wrong. */
+const failing = (message: string) => () => { throw new Error(message); };
 
-config.then(async settings => {
+api("GET /config").then(async settings => {
   practice = settings.practice;
   $("how-practice").hidden = !practice;
   $("practice").hidden = !practice;
@@ -86,7 +87,7 @@ config.then(async settings => {
   else {
     $("account-button").hidden = false;
     $("passkey-sign-in").hidden = !passkeysWork();
-    const {signedIn}: Session = await (await fetch("/session")).json();
+    const {signedIn} = await api("GET /session");
     if (signedIn) {
       const {username,passkeys} = await account.load();
       $("sign-label").textContent = "Play as "+username;
@@ -108,11 +109,10 @@ const account = setupAccount({
   switched() { $("signin").requestSubmit(); },
   left() { location.reload(); },
   async snakes() {
-    const {signedIn}: Session = await (await fetch("/session")).json();
+    const {signedIn} = await api("GET /session");
     if (!signedIn || (await account.load()).passkeys.length) return false;
-    const status = await fetch("/account");
-    if (!status.ok) throw Error("Your snakes could not be checked. Try again.");
-    return (await status.json() as Status).collection.length>0;
+    const {collection} = await api("GET /account").catch(failing("Your snakes could not be checked. Try again."));
+    return collection.length>0;
   },
 });
 /** A guest with snakes has something to lose. */
@@ -139,9 +139,7 @@ $("signin").onsubmit = async event => {
   try {
     await openSession();
     if (!practice) await account.load();
-    const response = await fetch("/look");
-    if (!response.ok) throw new Error("Your saved hiker is unavailable. Try again.");
-    writeLookForm(normalizeLook(await response.json()));
+    writeLookForm(normalizeLook(await api("GET /look").catch(failing("Your saved hiker is unavailable. Try again."))));
     await loadCollection();
     if (!practice) legend.refresh();
     if (practice) $("player-name").textContent = $("name").value.trim() || "Scout";
@@ -479,19 +477,18 @@ $("camp-ranks").onclick=$("menu-ranks").onclick=async ()=>{
   drawStandings();
   $("ranks").showModal();
   try {
-    const response=await fetch("/account");
-    if (!response.ok) throw Error();
-    rankings=(await response.json() as Status).rankings;
+    rankings=(await api("GET /account")).rankings;
     drawStandings();
   } catch {
     $("rank-scope").textContent="Scores unavailable. Reopen to retry.";
   }
 };
 
+/** Asking with the offer keeps it: the server holds what it quoted to this player. */
+const accountWithOffer = () => api("GET /account",undefined,{headers:{"X-Role-Offer":"yes"}});
+
 async function loadCollection(preferred="") {
-  const status = await fetch("/account",{headers:{"X-Role-Offer":"yes"}});
-  if (!status.ok) throw Error("Your snakes could not be loaded. Try again.");
-  const account: Status=await status.json();
+  const account = await accountWithOffer().catch(failing("Your snakes could not be loaded. Try again."));
   const {collection=[],clues=[]} = account;
   specimens = collection;
   if (!practice) {
@@ -514,8 +511,8 @@ async function loadCollection(preferred="") {
 setInterval(async ()=>{
   if (!practice || gate.hidden || $("outfit").hidden || $("start").disabled || document.hidden) return;
   try {
-    const status=await fetch("/account",{headers:{"X-Role-Offer":"yes"}});
-    if (status.ok && !gate.hidden) displayOffer(await status.json());
+    const account=await accountWithOffer();
+    if (!gate.hidden) displayOffer(account);
   } catch { /* Keep the last offer while reconnecting. */ }
 },45000);
 
@@ -527,8 +524,8 @@ function returnToCamp(message?: string) {
   clearInterval(heartbeat);
   cancelAnimationFrame(frameId);
   running = false;
-  socket?.close();
-  socket = null;
+  trail?.socket.close();
+  trail = null;
   you = null;
   routeTarget = null;
   keys.clear();
@@ -629,8 +626,7 @@ document.addEventListener("visibilitychange", () => {
 
 /** The server knows this browser by a signed cookie, and makes a new account without one. */
 async function openSession() {
-  const response = await fetch("/session", { method: "POST" });
-  if (!response.ok) throw new Error("The trail could not sign you in. Try again.");
+  await api("POST /session").catch(failing("The trail could not sign you in. Try again."));
 }
 
 async function start() {
@@ -645,15 +641,14 @@ async function start() {
     showGateError((err as Error).message || "The trail could not open. Try again.");
     return;
   }
-  const protocol = location.protocol === "https:" ? "wss" : "ws";
   try {
-    socket = new WebSocket(`${protocol}://${location.host}/ws`);
+    trail = connect("/ws", hear);
   } catch {
     showGateError("This network cannot play Rattle Trail.");
     return;
   }
+  const {socket} = trail;
   socket.addEventListener("open", async () => {
-
     $("snake-controls").hidden = role !== "snake";
     const join: Join = {
       type: "join",
@@ -677,64 +672,65 @@ async function start() {
       }
     },150);
   });
-  socket.addEventListener("message", (event) => {
-    const data: ToPlayer = JSON.parse(event.data);
-    if (data.type === "error") {
-      showGateError(data.message);
-      socket!.close();
-      return;
-    }
-    if (data.type === "welcome") {
-      surveyed.clear();
-      legend.begin();
-      lessons.begin();
-      messageUntil=0;
-      $("training").hidden = !practice || role!=="snake";
-      $("behavior").value="search";
-      $("pace").value="2.8";
-      // The first view brings the rest.
-      you = { id: data.id } as You;
-      gate.hidden = true;
-      play.hidden = false;
-      if (!world) world = createWorld(canvas);
-      you.role = role;
-      setView("follow");
-      if(data.cabinDrill) world.faceMine();
-      else world.faceEast();
-      world.resetZoom();
-      runStarted = Date.now();
-      runEnded = resultAfter = 0;
-      $("stamina").hidden = role !== "hiker";
-      $("sprint-pad").hidden=false;
-      $("sprint-pad").textContent=role==="snake" ? "Burst" : "Run";
-      running = true;
-      frameId = requestAnimationFrame(frame);
-    }
-    lessons.hear(data,role);
-    if (legend.hear(data)) return;
-    if (data.type==="strike" && role==="snake") {
-      if (data.outcome==="bite") notice("You landed a bite! · " + data.bites + "/3 bites");
-      if (data.outcome==="miss") notice("Missed · " + data.seconds + " s cooldown");
-      if (data.outcome==="prey") notice("Prey caught");
-    }
-    if (data.type === "warning" && world) {
-      if (audio.rattle(data.sector ?? null,world.yaw(),data.distant ?? false) && role==="hiker") {
-        notice(data.distant ? "Amethyst · A distant rattle" : "A rattle nearby");
-      }
-    }
-    if (data.type === "notice") notice(data.message);
-    if (data.type === "view") applyView(data);
-  });
   socket.addEventListener("error", () => {
     showGateError("This network cannot play Rattle Trail.");
   });
-  socket.addEventListener("close", event => {
-    if (event.target !== socket) return;
+  socket.addEventListener("close", () => {
+    if (socket !== trail?.socket) return;
     clearInterval(heartbeat);
     if (!play.hidden && !you?.finished) returnToCamp("Connection lost. Start a new run when ready.");
     $("start").disabled = false;
     $("start").textContent = "Enter the trail →";
   });
+}
+
+/** Act on one message from the trail. */
+function hear(data: ToPlayer) {
+  if (data.type === "error") {
+    showGateError(data.message);
+    trail?.socket.close();
+    return;
+  }
+  if (data.type === "welcome") {
+    surveyed.clear();
+    legend.begin();
+    lessons.begin();
+    messageUntil=0;
+    $("training").hidden = !practice || role!=="snake";
+    $("behavior").value="search";
+    $("pace").value="2.8";
+    // The first view brings the rest.
+    you = { id: data.id } as You;
+    gate.hidden = true;
+    play.hidden = false;
+    if (!world) world = createWorld(canvas);
+    you.role = role;
+    setView("follow");
+    if(data.cabinDrill) world.faceMine();
+    else world.faceEast();
+    world.resetZoom();
+    runStarted = Date.now();
+    runEnded = resultAfter = 0;
+    $("stamina").hidden = role !== "hiker";
+    $("sprint-pad").hidden=false;
+    $("sprint-pad").textContent=role==="snake" ? "Burst" : "Run";
+    running = true;
+    frameId = requestAnimationFrame(frame);
+  }
+  lessons.hear(data,role);
+  if (legend.hear(data)) return;
+  if (data.type==="strike" && role==="snake") {
+    if (data.outcome==="bite") notice("You landed a bite! · " + data.bites + "/3 bites");
+    if (data.outcome==="miss") notice("Missed · " + data.seconds + " s cooldown");
+    if (data.outcome==="prey") notice("Prey caught");
+  }
+  if (data.type === "warning" && world) {
+    if (audio.rattle(data.sector ?? null,world.yaw(),data.distant ?? false) && role==="hiker") {
+      notice(data.distant ? "Amethyst · A distant rattle" : "A rattle nearby");
+    }
+  }
+  if (data.type === "notice") notice(data.message);
+  if (data.type === "view") applyView(data);
 }
 
 function fillLookChoices() {
@@ -800,16 +796,7 @@ function colorSelect(select: HTMLSelectElement) {
 }
 
 async function saveLook(fromGate: boolean) {
-  const response = await fetch("/look", {
-    method: "PUT",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(readLookForm()),
-  });
-  if (!response.ok) {
-    const body = await response.json().catch(() => ({}));
-    throw new Error(body.error || "The hiker look could not be saved.");
-  }
-  const look: Look = await response.json();
+  const look = await api("PUT /look", readLookForm());
   writeLookForm(look);
   if (!fromGate) statusEl.textContent = "Hiker look saved.";
   return look;
@@ -1284,9 +1271,7 @@ function jumpBite() {
 }
 
 function send(payload: ToTrail) {
-  if (socket && socket.readyState === WebSocket.OPEN) {
-    socket.send(JSON.stringify(payload));
-  }
+  trail?.send(payload);
 }
 
 function setView(mode: ViewMode) {
@@ -1402,6 +1387,7 @@ async function loadSpeed() {
 async function timeCall(path: string, id: "speed-health" | "speed-totals" | "speed-season") {
   const started = Date.now();
   try {
+    // Timed whatever it answers, so not through api().
     const response = await fetch(path);
     const apiMs = response.headers.get("X-Api-Ms") || "0";
     $(id).textContent = `${apiMs} ms api, ${Date.now() - started} ms total`;

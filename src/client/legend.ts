@@ -5,8 +5,9 @@
 // news of finds and ranks, and the camp journal. The server decides all of it.
 import { directionArrow } from "./navigation.ts";
 import type { createAudio } from "./audio.ts";
+import { api } from "./api.ts";
 import type { CampAct, Contract, Found, Legend, Omen, Renowned, ToPlayer, View, You } from "./api.ts";
-import type { Ids } from "./page.ts";
+import { $ } from "./dom.ts";
 
 type Audio = ReturnType<typeof createAudio>;
 
@@ -19,7 +20,6 @@ interface Earned {
   ranks: number;
 }
 
-const $=<K extends keyof Ids>(id: K)=>document.getElementById(id) as Ids[K];
 export const RARITY=["Common","Uncommon","Rare","Epic","Legendary"];
 
 /** An element with a class, text, and children. */
@@ -66,10 +66,7 @@ export function setupLegend({audio,playing}: {audio: Audio, playing: () => boole
   let lastTell=0;
 
   async function ask(body?: CampAct) {
-    const response=await fetch("/legend",body && {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
-    const answer=await response.json().catch(()=>({}));
-    if (!response.ok) throw Error(answer.error || "The camp journal is not available. Try again.");
-    data=answer;
+    data=body ? await api("POST /legend",body) : await api("GET /legend");
     tasks=data.contracts;
     for (const set of data.goods.sets) for (const find of set.finds) homes.set(find.id,set.id);
     drawCamp();

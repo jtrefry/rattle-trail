@@ -32,7 +32,7 @@ With the game running, in a second terminal:
 docker compose exec game game check
 ```
 
-This runs the browser tests, the server's tests, the recorded sessions, and the map comparison. It takes about two minutes. GitHub runs the same checks on every pull request, and also proves the server and plays it against the API.
+This runs the type checks, the browser tests, the server's tests, the recorded sessions, and the map comparison. It takes about two minutes. GitHub runs the same checks on every pull request, and also proves the server, plays it against the API, and plays the page in Chrome.
 
 ## Other commands
 

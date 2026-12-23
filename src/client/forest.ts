@@ -34,7 +34,7 @@ import { makePick } from "./pickaxe.ts";
 import { addWildlife, addWildflowers } from "./scenery.ts";
 import type { Animal } from "procedural-animals";
 import type { Food, View, You } from "./api.ts";
-import type { Rand, WorldMaps } from "./maps.ts";
+import type { WorldMaps } from "./maps.ts";
 import type { BuiltMine } from "./underground.ts";
 import type { Point, Spot as Plant } from "../layout.ts";
 

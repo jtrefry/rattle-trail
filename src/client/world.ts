@@ -1335,7 +1335,7 @@ function poseSnake(actor: Drawn, person: Person, frame: number) {
   const jumping = Boolean(person.jumping);
   const moving = Math.hypot((actor.targetX || 0) - group.position.x, (actor.targetZ || 0) - group.position.z) > 0.04;
   const wave = reduceMotion ? 0 : frame * (moving || jumping ? 7.2 : coiled ? 1.6 : 2.4);
-  const curve = snakeCurve(coiled, actor.seed || 1, wave, jumping, moving);
+  const curve = snakeCurve(coiled, actor.seed || 1, wave, jumping);
   const body = group.getObjectByName("snake-body") as THREE.Mesh | undefined;
   if (body) {
     body.geometry.dispose();
@@ -1349,7 +1349,7 @@ function poseSnake(actor: Drawn, person: Person, frame: number) {
   group.rotation.z = 0;
 }
 
-function snakeCurve(coiled: boolean, seed: number, wave: number, jumping: boolean, moving?: boolean) {
+function snakeCurve(coiled: boolean, seed: number, wave: number, jumping: boolean) {
   const points = [];
   if (coiled) {
     points.push(new THREE.Vector3(0, jumping ? 0.32 : 0.22, 0.5));
@@ -1509,17 +1509,6 @@ function snakeSkin(bodyColor: THREE.Color, markColor: THREE.Color, bellyColor: T
   texture.anisotropy = 8;
   return new THREE.MeshStandardMaterial({ map: texture, roughness: 0.48, metalness: 0.04 });
 }
-
-function patternHit(pattern: string, index: number, seed: number) {
-  if (pattern === "banded" || pattern === "striped") return index % 2 === 0;
-  if (pattern === "diamond" || pattern === "hex") return index % 3 === 0;
-  if (pattern === "chevron" || pattern === "chain") return index % 2 === 1;
-  if (pattern === "blotched") return (seed + index * 3) % 4 === 0;
-  if (pattern === "speckled") return (seed + index) % 3 === 0;
-  return index % 2 === 0;
-}
-
-function addHeadMark() {}
 
 function addHomage(group: THREE.Object3D, look: SnakeLook) {
   const homage = look.homage;

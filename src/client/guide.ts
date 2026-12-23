@@ -2,11 +2,10 @@
 // SPDX-License-Identifier: MIT
 
 import type { Role, ToPlayer, You } from "./api.ts";
-import type { Ids } from "./page.ts";
+import { $ } from "./dom.ts";
 
 // How to play: the page itself, and tips that each appear once, at the
 // moment they first matter. Only this browser remembers which were read.
-const $=<K extends keyof Ids>(id: K)=>document.getElementById(id) as Ids[K];
 const STORE="trail-tips";
 
 export type Tip = keyof typeof TIPS;

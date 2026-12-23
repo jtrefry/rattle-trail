@@ -72,7 +72,7 @@ export function cellarRoom(wood: THREE.Material,stone: THREE.Material) {
     for(const y of [.23,2.6]) box(iron,x,y,-2.05,.22,.09,.208);
   }
   box(wood,0,2.95,-2,5.8,.24,.25);
-  CABINS.forEach((c,i)=>{
+  CABINS.forEach((_,i)=>{
     const x=(i-(CABINS.length-1)/2)*2.92;
     for(const side of [-1,1]) {
       box(wood,x+side*.41,1.52,-1.84,.094,3.04,.134);

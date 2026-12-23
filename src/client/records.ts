@@ -1,8 +1,9 @@
 // Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 import { distinction } from "../reputation.ts";
-import type { Life, Offer, SwapAct, Swapped } from "./api.ts";
-import type { Ids } from "./page.ts";
+import { api } from "./api.ts";
+import type { Life, Offer, SwapAct } from "./api.ts";
+import { $ } from "./dom.ts";
 
 interface SwapOptions {
   /** The id of the chosen snake. */
@@ -12,7 +13,6 @@ interface SwapOptions {
   refresh(select: string | undefined): Promise<unknown>;
 }
 
-const $=<K extends keyof Ids>(id: K)=>document.getElementById(id) as Ids[K];
 function element<T extends keyof HTMLElementTagNameMap>(tag: T,text?: string | number): HTMLElementTagNameMap[T] {
   const el=document.createElement(tag);
   if (text!=null) el.textContent=text as string;
@@ -135,9 +135,8 @@ export function setupSwaps({selection,record,refresh}: SwapOptions) {
     busy=true;
     message.textContent="";
     try {
-      const response=await fetch("/practice-swap",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(data)});
-      const result: Swapped & {error?: string}=await response.json();
-      if (!response.ok || result.offer?.error) throw Error(result.error || result.offer?.error || "Refresh to check this swap.");
+      const result=await api("POST /practice-swap",data);
+      if (result.offer?.error) throw Error(result.offer.error);
       if (data.action==="status" || result.complete) {
         const before=selection();
         await refresh(result.received || before);

@@ -1,8 +1,9 @@
 // Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
-import type { Account, Challenge } from "./api.ts";
-import type { Ids } from "./page.ts";
+import { api } from "./api.ts";
+import type { Account } from "./api.ts";
+import { $ } from "./dom.ts";
 
 type Assertion = PublicKeyCredential & { response: AuthenticatorAssertionResponse };
 type Created = PublicKeyCredential & { response: AuthenticatorAttestationResponse };
@@ -17,7 +18,6 @@ interface AccountEvents {
 
 // The player's account: a username and passkeys. The server starts every
 // browser with a guest account, and a passkey lets other devices open it.
-const $=<K extends keyof Ids>(id: K)=>document.getElementById(id) as Ids[K];
 const bytes=(text: string)=>Uint8Array.from(atob(text.replaceAll("-","+").replaceAll("_","/")),letter=>letter.charCodeAt(0));
 const text=(buffer: ArrayBuffer)=>btoa(String.fromCharCode(...new Uint8Array(buffer))).replaceAll("+","-").replaceAll("/","_").replaceAll("=","");
 const known=(ids: string[])=>ids.map(id=>({type:"public-key" as const,id:bytes(id)}));
@@ -26,13 +26,6 @@ export const passkeysWork=()=>Boolean(window.PublicKeyCredential && navigator.cr
 
 /** Someone closed the device's own dialog, which needs no error. */
 class Cancelled extends Error {}
-
-async function call<T=Account>(path: string,body: object | undefined,method="POST"): Promise<T> {
-  const response=await fetch(path,{method,headers:{"Content-Type":"application/json"},body:body && JSON.stringify(body)});
-  const answer=await response.json().catch(()=>({}));
-  if (!response.ok) throw new Error(answer.error || "Accounts are unavailable. Try again.");
-  return answer;
-}
 
 async function ask<T>(act: () => Promise<T>): Promise<T> {
   try {
@@ -56,16 +49,16 @@ const looksHereOnly=async()=>{
  * fails at once when this device has none, where the browser allows that.
  */
 async function use(kind: "sign-in" | "confirm",hereOnly=false) {
-  const asked=await call<Challenge>("/passkeys/challenge",{for:kind});
+  const asked=await api("POST /passkeys/challenge",{for:kind});
   const {id,response}=await ask<Assertion>(()=>navigator.credentials.get({publicKey:{
     challenge:bytes(asked.challenge),rpId:asked.site,userVerification:"required",allowCredentials:known(asked.passkeys || []),
   },...(hereOnly && {uiMode:"immediate"})}) as Promise<Assertion>);
-  return call("/passkeys/"+kind,{id,clientData:text(response.clientDataJSON),
+  return api(`POST /passkeys/${kind}`,{id,clientData:text(response.clientDataJSON),
     authenticatorData:text(response.authenticatorData),signature:text(response.signature)});
 }
 
 async function create(pass: string | undefined) {
-  const asked=await call<Challenge>("/passkeys/challenge",{for:"create"});
+  const asked=await api("POST /passkeys/challenge",{for:"create"});
   const {response}=await ask<Created>(()=>navigator.credentials.create({publicKey:{
     challenge:bytes(asked.challenge),
     rp:{id:asked.site,name:"Rattle Trail"},
@@ -75,7 +68,7 @@ async function create(pass: string | undefined) {
     excludeCredentials:known(asked.passkeys!),
     attestation:"none",
   }}) as Promise<Created>);
-  return call("/passkeys",{clientData:text(response.clientDataJSON),authenticatorData:text(response.getAuthenticatorData()),pass});
+  return api("POST /passkeys",{clientData:text(response.clientDataJSON),authenticatorData:text(response.getAuthenticatorData()),pass});
 }
 
 /**
@@ -112,7 +105,7 @@ export function setupAccount({changed,switched,left,snakes}: AccountEvents) {
         await confirmed();
         const spent=pass;
         pass="";
-        show(await call("/passkeys/remove",{id:passkey.id,pass:spent}));
+        show(await api("POST /passkeys/remove",{id:passkey.id,pass:spent}));
         say("Passkey removed. Other devices are signed out.");
       });
       row.append(name,remove);
@@ -152,18 +145,18 @@ export function setupAccount({changed,switched,left,snakes}: AccountEvents) {
   $("rename").onsubmit=event=>{
     event.preventDefault();
     run(async()=>{
-      show(await call("/me/username",{username:$("username").value.trim()},"PUT"));
+      show(await api("PUT /me/username",{username:$("username").value.trim()}));
       say("You are now "+account.username+".");
     });
   };
   for (const [id,everywhere] of [["sign-out",false],["sign-out-everywhere",true]] as const) $(id).onclick=()=>run(async()=>{
-    await call("/sign-out",{everywhere});
+    await api("POST /sign-out",{everywhere});
     pass="";
     $("account").close();
     left();
   });
   return {
-    async load() { show(await call("/me",undefined,"GET")); return account; },
+    async load() { show(await api("GET /me")); return account; },
     /**
      * Resolves to "in", "cancelled", or "none here" when this device offered
      * no passkey. `anywhere` lets the browser use a phone, by QR code.
