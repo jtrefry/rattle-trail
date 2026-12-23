@@ -28,7 +28,8 @@ export function recordSurvey(visited,you) {
   if (cell) visited.add(cell);
 }
 
-export function drawMap(canvas, you, yaw, visited) {
+/** `marks` are places known by name, and `omen` is where a great event is. */
+export function drawMap(canvas, you, yaw, visited, marks=[], omen=null) {
   const mine = mineAt(you.x);
   canvas.width = mine ? 1056 : 1280;
   canvas.height = mine ? 864 : 320;
@@ -145,6 +146,24 @@ export function drawMap(canvas, you, yaw, visited) {
     ctx.arc(x(mine.x),z(mine.z),10,0,2*Math.PI);
     ctx.fill();
   }
+  ctx.textAlign="center";
+  for (const mark of marks) {
+    ctx.fillStyle=mark.known ? "#ffd58c" : "#8fa79c";
+    ctx.beginPath();
+    ctx.arc(x(mark.x),z(mark.z),5,0,2*Math.PI);
+    ctx.fill();
+    if (!mark.known) ctx.fillText("?",x(mark.x),z(mark.z)-10);
+  }
+  if (omen) {
+    ctx.strokeStyle="#d8a6ff";
+    ctx.lineWidth=5;
+    ctx.beginPath();
+    ctx.arc(x(omen.x),z(omen.z),20,0,2*Math.PI);
+    ctx.stroke();
+    ctx.fillStyle="#ecd4ff";
+    ctx.fillText(omen.name,Math.max(80,Math.min(canvas.width-80,x(omen.x))),z(omen.z)+(omen.z<62 ? 40 : -28));
+  }
+  ctx.textAlign="start";
   drawPlayer(ctx,x(you.x),z(you.z),yaw);
 }
 

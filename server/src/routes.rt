@@ -42,6 +42,8 @@ pub fn router(app: App) -> Router<App> {
         .post("/passkeys/sign-in", accounts::passkey_sign_in)
         .get("/look", look)
         .put("/look", save_look)
+        .get("/legend", legend)
+        .post("/legend", legend_act)
         .get("/account", account_status)
         .post("/practice-swap", practice_swap)
         .get("/spawn-proofs", spawn_proofs)
@@ -151,6 +153,28 @@ fn account_status(State(app): State<App>, cookies: Cookies, headers: HeaderMap) 
     out.bool("local", false);
     out.raw("collection", &text_of(snakes));
     app.reply(StatusCode::OK, out.finish())
+}
+
+/// What the player has built up, and everything there is to find.
+fn legend(State(app): State<App>, cookies: Cookies) -> Response {
+    let account = match app.account(&cookies) {
+        Ok(account) => account,
+        Err(refused) => return refused,
+    };
+    let legend = app.world.with(|game| game.legend_json(&account));
+    app.reply(StatusCode::OK, legend)
+}
+
+fn legend_act(State(app): State<App>, cookies: Cookies, Json(body): Json<Value>) -> Response {
+    let account = match app.account(&cookies) {
+        Ok(account) => account,
+        Err(refused) => return refused,
+    };
+    let (act, id) = (str_in(&body, "act"), str_in(&body, "id"));
+    match app.world.with(|game| game.legend_act(&account, act, id).map(|()| game.legend_json(&account))) {
+        Ok(legend) => app.reply(StatusCode::OK, legend),
+        Err(message) => app.refuse(StatusCode::CONFLICT, message),
+    }
 }
 
 fn practice_swap(State(app): State<App>, cookies: Cookies, Json(body): Json<Value>) -> Response {

@@ -405,6 +405,19 @@
     }
     return true;
   }
+  function transformVertex(vertexPosition, mvPosition, center, scale, sin2, cos2) {
+    _alignedPosition.subVectors(vertexPosition, center).addScalar(0.5).multiply(scale);
+    if (sin2 !== void 0) {
+      _rotatedPosition.x = cos2 * _alignedPosition.x - sin2 * _alignedPosition.y;
+      _rotatedPosition.y = sin2 * _alignedPosition.x + cos2 * _alignedPosition.y;
+    } else {
+      _rotatedPosition.copy(_alignedPosition);
+    }
+    vertexPosition.copy(mvPosition);
+    vertexPosition.x += _rotatedPosition.x;
+    vertexPosition.y += _rotatedPosition.y;
+    vertexPosition.applyMatrix4(_viewWorldMatrix);
+  }
   function checkIntersection$1(object, material, raycaster, ray, pA, pB, pC, point2) {
     let intersect2;
     if (material.side === BackSide) {
@@ -991,29 +1004,29 @@
       vertices.push(contour[i].y);
     }
   }
-  function toJSON$1(shapes, options, data) {
+  function toJSON$1(shapes2, options, data) {
     data.shapes = [];
-    if (Array.isArray(shapes)) {
-      for (let i = 0, l = shapes.length; i < l; i++) {
-        const shape = shapes[i];
+    if (Array.isArray(shapes2)) {
+      for (let i = 0, l = shapes2.length; i < l; i++) {
+        const shape = shapes2[i];
         data.shapes.push(shape.uuid);
       }
     } else {
-      data.shapes.push(shapes.uuid);
+      data.shapes.push(shapes2.uuid);
     }
     data.options = Object.assign({}, options);
     if (options.extrudePath !== void 0) data.options.extrudePath = options.extrudePath.toJSON();
     return data;
   }
-  function toJSON(shapes, data) {
+  function toJSON(shapes2, data) {
     data.shapes = [];
-    if (Array.isArray(shapes)) {
-      for (let i = 0, l = shapes.length; i < l; i++) {
-        const shape = shapes[i];
+    if (Array.isArray(shapes2)) {
+      for (let i = 0, l = shapes2.length; i < l; i++) {
+        const shape = shapes2[i];
         data.shapes.push(shape.uuid);
       }
     } else {
-      data.shapes.push(shapes.uuid);
+      data.shapes.push(shapes2.uuid);
     }
     return data;
   }
@@ -1356,7 +1369,7 @@
     }
     throw new Error(`THREE.TextureUtils: Unknown texture type ${type}.`);
   }
-  var REVISION, CullFaceNone, CullFaceBack, CullFaceFront, PCFShadowMap, PCFSoftShadowMap, VSMShadowMap, FrontSide, BackSide, DoubleSide, NoBlending, NormalBlending, AdditiveBlending, SubtractiveBlending, MultiplyBlending, CustomBlending, AddEquation, SubtractEquation, ReverseSubtractEquation, MinEquation, MaxEquation, ZeroFactor, OneFactor, SrcColorFactor, OneMinusSrcColorFactor, SrcAlphaFactor, OneMinusSrcAlphaFactor, DstAlphaFactor, OneMinusDstAlphaFactor, DstColorFactor, OneMinusDstColorFactor, SrcAlphaSaturateFactor, ConstantColorFactor, OneMinusConstantColorFactor, ConstantAlphaFactor, OneMinusConstantAlphaFactor, NeverDepth, AlwaysDepth, LessDepth, LessEqualDepth, EqualDepth, GreaterEqualDepth, GreaterDepth, NotEqualDepth, MultiplyOperation, MixOperation, AddOperation, NoToneMapping, LinearToneMapping, ReinhardToneMapping, CineonToneMapping, ACESFilmicToneMapping, CustomToneMapping, AgXToneMapping, NeutralToneMapping, AttachedBindMode, DetachedBindMode, UVMapping, CubeReflectionMapping, CubeRefractionMapping, EquirectangularReflectionMapping, EquirectangularRefractionMapping, CubeUVReflectionMapping, RepeatWrapping, ClampToEdgeWrapping, MirroredRepeatWrapping, NearestFilter, NearestMipmapNearestFilter, NearestMipmapLinearFilter, LinearFilter, LinearMipmapNearestFilter, LinearMipmapLinearFilter, UnsignedByteType, ByteType, ShortType, UnsignedShortType, IntType, UnsignedIntType, FloatType, HalfFloatType, UnsignedShort4444Type, UnsignedShort5551Type, UnsignedInt248Type, UnsignedInt5999Type, UnsignedInt101111Type, AlphaFormat, RGBFormat, RGBAFormat, DepthFormat, DepthStencilFormat, RedFormat, RedIntegerFormat, RGFormat, RGIntegerFormat, RGBAIntegerFormat, RGB_S3TC_DXT1_Format, RGBA_S3TC_DXT1_Format, RGBA_S3TC_DXT3_Format, RGBA_S3TC_DXT5_Format, RGB_PVRTC_4BPPV1_Format, RGB_PVRTC_2BPPV1_Format, RGBA_PVRTC_4BPPV1_Format, RGBA_PVRTC_2BPPV1_Format, RGB_ETC1_Format, RGB_ETC2_Format, RGBA_ETC2_EAC_Format, R11_EAC_Format, SIGNED_R11_EAC_Format, RG11_EAC_Format, SIGNED_RG11_EAC_Format, RGBA_ASTC_4x4_Format, RGBA_ASTC_5x4_Format, RGBA_ASTC_5x5_Format, RGBA_ASTC_6x5_Format, RGBA_ASTC_6x6_Format, RGBA_ASTC_8x5_Format, RGBA_ASTC_8x6_Format, RGBA_ASTC_8x8_Format, RGBA_ASTC_10x5_Format, RGBA_ASTC_10x6_Format, RGBA_ASTC_10x8_Format, RGBA_ASTC_10x10_Format, RGBA_ASTC_12x10_Format, RGBA_ASTC_12x12_Format, RGBA_BPTC_Format, RGB_BPTC_SIGNED_Format, RGB_BPTC_UNSIGNED_Format, RED_RGTC1_Format, SIGNED_RED_RGTC1_Format, RED_GREEN_RGTC2_Format, SIGNED_RED_GREEN_RGTC2_Format, LoopOnce, LoopRepeat, LoopPingPong, InterpolateDiscrete, InterpolateLinear, InterpolateSmooth, InterpolateBezier, ZeroCurvatureEnding, ZeroSlopeEnding, WrapAroundEnding, NormalAnimationBlendMode, AdditiveAnimationBlendMode, TrianglesDrawMode, TriangleStripDrawMode, TriangleFanDrawMode, BasicDepthPacking, TangentSpaceNormalMap, ObjectSpaceNormalMap, NoColorSpace, SRGBColorSpace, LinearSRGBColorSpace, LinearTransfer, SRGBTransfer, KeepStencilOp, AlwaysStencilFunc, NeverCompare, LessCompare, EqualCompare, LessEqualCompare, GreaterCompare, NotEqualCompare, GreaterEqualCompare, AlwaysCompare, StaticDrawUsage, GLSL3, WebGLCoordinateSystem, WebGPUCoordinateSystem, _cache, _setConsoleFunction, ReversedDepthFuncs, EventDispatcher, _lut, _seed, DEG2RAD, RAD2DEG, MathUtils, Vector2, Quaternion, Vector3, _vector$c, _quaternion$5, Matrix3, _m3, LINEAR_REC709_TO_XYZ, XYZ_TO_LINEAR_REC709, ColorManagement, _canvas, ImageUtils, _sourceId, TextureSource, _textureId, _tempVec3, Texture, Vector4, RenderTarget, WebGLRenderTarget, DataArrayTexture, Data3DTexture, Matrix4, _v1$7, _m1$2, _zero, _one, _x, _y, _z, _matrix$2, _quaternion$4, Euler, Layers, _object3DId, _v1$6, _q1, _m1$1, _target, _position$4, _scale$3, _quaternion$3, _xAxis, _yAxis, _zAxis, _addedEvent, _removedEvent, _childaddedEvent, _childremovedEvent, Object3D, Group, _moveEvent, WebXRController, _colorKeywords, _hslA, _hslB, Color, _color, Fog, Scene, _v0$2, _v1$5, _v2$4, _v3$2, _vab, _vac, _vbc, _vap, _vbp, _vcp, _v40, _v41, _v42, Triangle, Box3, _points, _vector$b, _box$4, _v0$1, _v1$4, _v2$3, _f0, _f1, _f2, _center, _extents, _triangleNormal, _testAxis, _vector$a, _vector2$1, _id$2, BufferAttribute, Uint16BufferAttribute, Uint32BufferAttribute, Float32BufferAttribute, _box$3, _v1$3, _v2$2, Sphere, _id$1, _m1, _obj, _offset, _box$2, _boxMorphTargets, _vector$9, BufferGeometry, InterleavedBuffer, _vector$8, InterleavedBufferAttribute, _vector1, _vector2, _normalMatrix, Plane, _materialId, Material, _vector$7, _segCenter, _segDir, _diff, Ray, MeshBasicMaterial, _inverseMatrix$3, _ray$3, _sphere$6, _sphereHitAt, _vA, _vB, _vC, _tempA, _morphA, _intersectionPoint, _intersectionPointWorld, Mesh, _baseVector, _skinIndex, _skinWeight, _vector4, _matrix4, _vertex, _sphere$5, _inverseMatrix$2, _ray$2, SkinnedMesh, Bone, DataTexture, _offsetMatrix, _identityMatrix, Skeleton, InstancedBufferAttribute, _instanceLocalMatrix, _instanceWorldMatrix, _instanceIntersects, _box3, _identity, _mesh$1, _sphere$4, InstancedMesh, _sphere$3, _defaultSpriteCenter, _vector$6, Frustum, LineBasicMaterial, _vStart, _vEnd, _inverseMatrix$1, _ray$1, _sphere$1, _intersectPointOnRay, _intersectPointOnSegment, Line, _start, _end, LineSegments, LineLoop, PointsMaterial, _inverseMatrix, _ray, _sphere, _position$3, Points, CubeTexture, CanvasTexture, DepthTexture, CubeDepthTexture, ExternalTexture, BoxGeometry, CapsuleGeometry, CircleGeometry, CylinderGeometry, ConeGeometry, PolyhedronGeometry, DodecahedronGeometry, Curve, EllipseCurve, ArcCurve, tmp, tmp2, px, py, pz, CatmullRomCurve3, CubicBezierCurve, CubicBezierCurve3, LineCurve, LineCurve3, QuadraticBezierCurve, QuadraticBezierCurve3, SplineCurve, Curves, CurvePath, Path, Shape, Earcut, ShapeUtils, ExtrudeGeometry, WorldUVGenerator, IcosahedronGeometry, LatheGeometry, OctahedronGeometry, PlaneGeometry, RingGeometry, ShapeGeometry, SphereGeometry, TorusGeometry, TubeGeometry, UniformsUtils, default_vertex, default_fragment, ShaderMaterial, RawShaderMaterial, MeshStandardMaterial, MeshPhysicalMaterial, MeshLambertMaterial, MeshDepthMaterial, MeshDistanceMaterial, Interpolant, CubicInterpolant, LinearInterpolant, DiscreteInterpolant, BezierInterpolant, KeyframeTrack, BooleanKeyframeTrack, ColorKeyframeTrack, NumberKeyframeTrack, QuaternionLinearInterpolant, QuaternionKeyframeTrack, StringKeyframeTrack, VectorKeyframeTrack, AnimationClip, Cache, LoadingManager, DefaultLoadingManager, Loader, loading, HttpError, FileLoader, _loading, ImageLoader, TextureLoader, Light, HemisphereLight, _projScreenMatrix, _lightPositionWorld, _lookTarget, LightShadow, _position$2, _quaternion$2, _scale$2, Camera, _v3$1, _minTarget, _maxTarget, PerspectiveCamera, SpotLightShadow, SpotLight, PointLightShadow, PointLight, OrthographicCamera, DirectionalLightShadow, DirectionalLight, LoaderUtils, InstancedBufferGeometry, _errorMap, ImageBitmapLoader, fov, aspect, CubeCamera, ArrayCamera, PropertyMixer, _RESERVED_CHARS_RE, _reservedRe, _wordChar, _wordCharOrDot, _directoryRe, _nodeRe, _objectRe, _propertyRe, _trackRe, _supportedObjectNames, Composite, PropertyBinding, AnimationAction, _controlInterpolantsResultBuffer, AnimationMixer, _matrix, Raycaster, Clock, Matrix2;
+  var REVISION, CullFaceNone, CullFaceBack, CullFaceFront, PCFShadowMap, PCFSoftShadowMap, VSMShadowMap, FrontSide, BackSide, DoubleSide, NoBlending, NormalBlending, AdditiveBlending, SubtractiveBlending, MultiplyBlending, CustomBlending, AddEquation, SubtractEquation, ReverseSubtractEquation, MinEquation, MaxEquation, ZeroFactor, OneFactor, SrcColorFactor, OneMinusSrcColorFactor, SrcAlphaFactor, OneMinusSrcAlphaFactor, DstAlphaFactor, OneMinusDstAlphaFactor, DstColorFactor, OneMinusDstColorFactor, SrcAlphaSaturateFactor, ConstantColorFactor, OneMinusConstantColorFactor, ConstantAlphaFactor, OneMinusConstantAlphaFactor, NeverDepth, AlwaysDepth, LessDepth, LessEqualDepth, EqualDepth, GreaterEqualDepth, GreaterDepth, NotEqualDepth, MultiplyOperation, MixOperation, AddOperation, NoToneMapping, LinearToneMapping, ReinhardToneMapping, CineonToneMapping, ACESFilmicToneMapping, CustomToneMapping, AgXToneMapping, NeutralToneMapping, AttachedBindMode, DetachedBindMode, UVMapping, CubeReflectionMapping, CubeRefractionMapping, EquirectangularReflectionMapping, EquirectangularRefractionMapping, CubeUVReflectionMapping, RepeatWrapping, ClampToEdgeWrapping, MirroredRepeatWrapping, NearestFilter, NearestMipmapNearestFilter, NearestMipmapLinearFilter, LinearFilter, LinearMipmapNearestFilter, LinearMipmapLinearFilter, UnsignedByteType, ByteType, ShortType, UnsignedShortType, IntType, UnsignedIntType, FloatType, HalfFloatType, UnsignedShort4444Type, UnsignedShort5551Type, UnsignedInt248Type, UnsignedInt5999Type, UnsignedInt101111Type, AlphaFormat, RGBFormat, RGBAFormat, DepthFormat, DepthStencilFormat, RedFormat, RedIntegerFormat, RGFormat, RGIntegerFormat, RGBAIntegerFormat, RGB_S3TC_DXT1_Format, RGBA_S3TC_DXT1_Format, RGBA_S3TC_DXT3_Format, RGBA_S3TC_DXT5_Format, RGB_PVRTC_4BPPV1_Format, RGB_PVRTC_2BPPV1_Format, RGBA_PVRTC_4BPPV1_Format, RGBA_PVRTC_2BPPV1_Format, RGB_ETC1_Format, RGB_ETC2_Format, RGBA_ETC2_EAC_Format, R11_EAC_Format, SIGNED_R11_EAC_Format, RG11_EAC_Format, SIGNED_RG11_EAC_Format, RGBA_ASTC_4x4_Format, RGBA_ASTC_5x4_Format, RGBA_ASTC_5x5_Format, RGBA_ASTC_6x5_Format, RGBA_ASTC_6x6_Format, RGBA_ASTC_8x5_Format, RGBA_ASTC_8x6_Format, RGBA_ASTC_8x8_Format, RGBA_ASTC_10x5_Format, RGBA_ASTC_10x6_Format, RGBA_ASTC_10x8_Format, RGBA_ASTC_10x10_Format, RGBA_ASTC_12x10_Format, RGBA_ASTC_12x12_Format, RGBA_BPTC_Format, RGB_BPTC_SIGNED_Format, RGB_BPTC_UNSIGNED_Format, RED_RGTC1_Format, SIGNED_RED_RGTC1_Format, RED_GREEN_RGTC2_Format, SIGNED_RED_GREEN_RGTC2_Format, LoopOnce, LoopRepeat, LoopPingPong, InterpolateDiscrete, InterpolateLinear, InterpolateSmooth, InterpolateBezier, ZeroCurvatureEnding, ZeroSlopeEnding, WrapAroundEnding, NormalAnimationBlendMode, AdditiveAnimationBlendMode, TrianglesDrawMode, TriangleStripDrawMode, TriangleFanDrawMode, BasicDepthPacking, TangentSpaceNormalMap, ObjectSpaceNormalMap, NoColorSpace, SRGBColorSpace, LinearSRGBColorSpace, LinearTransfer, SRGBTransfer, KeepStencilOp, AlwaysStencilFunc, NeverCompare, LessCompare, EqualCompare, LessEqualCompare, GreaterCompare, NotEqualCompare, GreaterEqualCompare, AlwaysCompare, StaticDrawUsage, GLSL3, WebGLCoordinateSystem, WebGPUCoordinateSystem, _cache, _setConsoleFunction, ReversedDepthFuncs, EventDispatcher, _lut, _seed, DEG2RAD, RAD2DEG, MathUtils, Vector2, Quaternion, Vector3, _vector$c, _quaternion$5, Matrix3, _m3, LINEAR_REC709_TO_XYZ, XYZ_TO_LINEAR_REC709, ColorManagement, _canvas, ImageUtils, _sourceId, TextureSource, _textureId, _tempVec3, Texture, Vector4, RenderTarget, WebGLRenderTarget, DataArrayTexture, Data3DTexture, Matrix4, _v1$7, _m1$2, _zero, _one, _x, _y, _z, _matrix$2, _quaternion$4, Euler, Layers, _object3DId, _v1$6, _q1, _m1$1, _target, _position$4, _scale$3, _quaternion$3, _xAxis, _yAxis, _zAxis, _addedEvent, _removedEvent, _childaddedEvent, _childremovedEvent, Object3D, Group, _moveEvent, WebXRController, _colorKeywords, _hslA, _hslB, Color, _color, Fog, Scene, _v0$2, _v1$5, _v2$4, _v3$2, _vab, _vac, _vbc, _vap, _vbp, _vcp, _v40, _v41, _v42, Triangle, Box3, _points, _vector$b, _box$4, _v0$1, _v1$4, _v2$3, _f0, _f1, _f2, _center, _extents, _triangleNormal, _testAxis, _vector$a, _vector2$1, _id$2, BufferAttribute, Uint16BufferAttribute, Uint32BufferAttribute, Float32BufferAttribute, _box$3, _v1$3, _v2$2, Sphere, _id$1, _m1, _obj, _offset, _box$2, _boxMorphTargets, _vector$9, BufferGeometry, InterleavedBuffer, _vector$8, InterleavedBufferAttribute, _vector1, _vector2, _normalMatrix, Plane, _materialId, Material, SpriteMaterial, _geometry, _intersectPoint, _worldScale, _mvPosition, _alignedPosition, _rotatedPosition, _viewWorldMatrix, _vA$1, _vB$1, _vC$1, _uvA, _uvB, _uvC, Sprite, _vector$7, _segCenter, _segDir, _diff, Ray, MeshBasicMaterial, _inverseMatrix$3, _ray$3, _sphere$6, _sphereHitAt, _vA, _vB, _vC, _tempA, _morphA, _intersectionPoint, _intersectionPointWorld, Mesh, _baseVector, _skinIndex, _skinWeight, _vector4, _matrix4, _vertex, _sphere$5, _inverseMatrix$2, _ray$2, SkinnedMesh, Bone, DataTexture, _offsetMatrix, _identityMatrix, Skeleton, InstancedBufferAttribute, _instanceLocalMatrix, _instanceWorldMatrix, _instanceIntersects, _box3, _identity, _mesh$1, _sphere$4, InstancedMesh, _sphere$3, _defaultSpriteCenter, _vector$6, Frustum, LineBasicMaterial, _vStart, _vEnd, _inverseMatrix$1, _ray$1, _sphere$1, _intersectPointOnRay, _intersectPointOnSegment, Line, _start, _end, LineSegments, LineLoop, PointsMaterial, _inverseMatrix, _ray, _sphere, _position$3, Points, CubeTexture, CanvasTexture, DepthTexture, CubeDepthTexture, ExternalTexture, BoxGeometry, CapsuleGeometry, CircleGeometry, CylinderGeometry, ConeGeometry, PolyhedronGeometry, DodecahedronGeometry, Curve, EllipseCurve, ArcCurve, tmp, tmp2, px, py, pz, CatmullRomCurve3, CubicBezierCurve, CubicBezierCurve3, LineCurve, LineCurve3, QuadraticBezierCurve, QuadraticBezierCurve3, SplineCurve, Curves, CurvePath, Path, Shape, Earcut, ShapeUtils, ExtrudeGeometry, WorldUVGenerator, IcosahedronGeometry, LatheGeometry, OctahedronGeometry, PlaneGeometry, RingGeometry, ShapeGeometry, SphereGeometry, TorusGeometry, TubeGeometry, UniformsUtils, default_vertex, default_fragment, ShaderMaterial, RawShaderMaterial, MeshStandardMaterial, MeshPhysicalMaterial, MeshLambertMaterial, MeshDepthMaterial, MeshDistanceMaterial, Interpolant, CubicInterpolant, LinearInterpolant, DiscreteInterpolant, BezierInterpolant, KeyframeTrack, BooleanKeyframeTrack, ColorKeyframeTrack, NumberKeyframeTrack, QuaternionLinearInterpolant, QuaternionKeyframeTrack, StringKeyframeTrack, VectorKeyframeTrack, AnimationClip, Cache, LoadingManager, DefaultLoadingManager, Loader, loading, HttpError, FileLoader, _loading, ImageLoader, TextureLoader, Light, HemisphereLight, _projScreenMatrix, _lightPositionWorld, _lookTarget, LightShadow, _position$2, _quaternion$2, _scale$2, Camera, _v3$1, _minTarget, _maxTarget, PerspectiveCamera, SpotLightShadow, SpotLight, PointLightShadow, PointLight, OrthographicCamera, DirectionalLightShadow, DirectionalLight, LoaderUtils, InstancedBufferGeometry, _errorMap, ImageBitmapLoader, fov, aspect, CubeCamera, ArrayCamera, PropertyMixer, _RESERVED_CHARS_RE, _reservedRe, _wordChar, _wordCharOrDot, _directoryRe, _nodeRe, _objectRe, _propertyRe, _trackRe, _supportedObjectNames, Composite, PropertyBinding, AnimationAction, _controlInterpolantsResultBuffer, AnimationMixer, _matrix, Raycaster, Clock, Matrix2;
   var init_three_core = __esm({
     "node_modules/three/build/three.core.js"() {
       REVISION = "186";
@@ -4751,8 +4764,8 @@
          * @param {number} start - Position at which to start update.
          * @param {number} count - The number of components to update.
          */
-        addUpdateRange(start2, count) {
-          this.updateRanges.push({ start: start2, count });
+        addUpdateRange(start2, count2) {
+          this.updateRanges.push({ start: start2, count: count2 });
         }
         /**
          * Clears the update ranges.
@@ -5770,8 +5783,8 @@
           this.textures = [];
           const image = { width: width2, height, depth: options.depth };
           const texture2 = new Texture(image);
-          const count = options.count;
-          for (let i = 0; i < count; i++) {
+          const count2 = options.count;
+          for (let i = 0; i < count2; i++) {
             this.textures[i] = texture2.clone();
             this.textures[i].isRenderTargetTexture = true;
             this.textures[i].renderTarget = this;
@@ -8350,14 +8363,14 @@
             object.geometry = serialize(meta.geometries, this.geometry);
             const parameters = this.geometry.parameters;
             if (parameters !== void 0 && parameters.shapes !== void 0) {
-              const shapes = parameters.shapes;
-              if (Array.isArray(shapes)) {
-                for (let i = 0, l = shapes.length; i < l; i++) {
-                  const shape = shapes[i];
+              const shapes2 = parameters.shapes;
+              if (Array.isArray(shapes2)) {
+                for (let i = 0, l = shapes2.length; i < l; i++) {
+                  const shape = shapes2[i];
                   serialize(meta.shapes, shape);
                 }
               } else {
-                serialize(meta.shapes, shapes);
+                serialize(meta.shapes, shapes2);
               }
             }
           }
@@ -8398,7 +8411,7 @@
             const materials = extractFromCache(meta.materials);
             const textures2 = extractFromCache(meta.textures);
             const images = extractFromCache(meta.images);
-            const shapes = extractFromCache(meta.shapes);
+            const shapes2 = extractFromCache(meta.shapes);
             const skeletons = extractFromCache(meta.skeletons);
             const animations = extractFromCache(meta.animations);
             const nodes = extractFromCache(meta.nodes);
@@ -8406,7 +8419,7 @@
             if (materials.length > 0) output.materials = materials;
             if (textures2.length > 0) output.textures = textures2;
             if (images.length > 0) output.images = images;
-            if (shapes.length > 0) output.shapes = shapes;
+            if (shapes2.length > 0) output.shapes = shapes2;
             if (skeletons.length > 0) output.skeletons = skeletons;
             if (animations.length > 0) output.animations = animations;
             if (nodes.length > 0) output.nodes = nodes;
@@ -10539,8 +10552,8 @@
          * @param {number} start - Position at which to start update.
          * @param {number} count - The number of components to update.
          */
-        addUpdateRange(start2, count) {
-          this.updateRanges.push({ start: start2, count });
+        addUpdateRange(start2, count2) {
+          this.updateRanges.push({ start: start2, count: count2 });
         }
         /**
          * Clears the update ranges.
@@ -11323,10 +11336,10 @@
          * @param {number} count - Specifies how many vertices (or indices) are part of this group.
          * @param {number} [materialIndex=0] - The material array index to use.
          */
-        addGroup(start2, count, materialIndex = 0) {
+        addGroup(start2, count2, materialIndex = 0) {
           this.groups.push({
             start: start2,
-            count,
+            count: count2,
             materialIndex
           });
         }
@@ -11343,9 +11356,9 @@
          * @param {number} count - For non-indexed BufferGeometry, `count` is the number of vertices to render.
          * For indexed BufferGeometry, `count` is the number of indices to render.
          */
-        setDrawRange(start2, count) {
+        setDrawRange(start2, count2) {
           this.drawRange.start = start2;
-          this.drawRange.count = count;
+          this.drawRange.count = count2;
         }
         /**
          * Applies the given 4x4 transformation matrix to the geometry.
@@ -11680,8 +11693,8 @@
           for (let i = 0, il = groups.length; i < il; ++i) {
             const group = groups[i];
             const start2 = group.start;
-            const count = group.count;
-            for (let j = start2, jl = start2 + count; j < jl; j += 3) {
+            const count2 = group.count;
+            for (let j = start2, jl = start2 + count2; j < jl; j += 3) {
               handleTriangle(
                 index.getX(j + 0),
                 index.getX(j + 1),
@@ -11705,8 +11718,8 @@
           for (let i = 0, il = groups.length; i < il; ++i) {
             const group = groups[i];
             const start2 = group.start;
-            const count = group.count;
-            for (let j = start2, jl = start2 + count; j < jl; j += 3) {
+            const count2 = group.count;
+            for (let j = start2, jl = start2 + count2; j < jl; j += 3) {
               handleVertex(index.getX(j + 0));
               handleVertex(index.getX(j + 1));
               handleVertex(index.getX(j + 2));
@@ -12028,8 +12041,8 @@
          * @param {number} start - Position at which to start update.
          * @param {number} count - The number of components to update.
          */
-        addUpdateRange(start2, count) {
-          this.updateRanges.push({ start: start2, count });
+        addUpdateRange(start2, count2) {
+          this.updateRanges.push({ start: start2, count: count2 });
         }
         /**
          * Clears the update ranges.
@@ -13319,6 +13332,161 @@
           if (value === true) this.version++;
         }
       };
+      SpriteMaterial = class extends Material {
+        /**
+         * Constructs a new sprite material.
+         *
+         * @param {Object} [parameters] - An object with one or more properties
+         * defining the material's appearance. Any property of the material
+         * (including any property from inherited materials) can be passed
+         * in here. Color values can be passed any type of value accepted
+         * by {@link Color#set}.
+         */
+        constructor(parameters) {
+          super();
+          this.isSpriteMaterial = true;
+          this.type = "SpriteMaterial";
+          this.color = new Color(16777215);
+          this.map = null;
+          this.alphaMap = null;
+          this.rotation = 0;
+          this.sizeAttenuation = true;
+          this.transparent = true;
+          this.fog = true;
+          this.setValues(parameters);
+        }
+        copy(source) {
+          super.copy(source);
+          this.color.copy(source.color);
+          this.map = source.map;
+          this.alphaMap = source.alphaMap;
+          this.rotation = source.rotation;
+          this.sizeAttenuation = source.sizeAttenuation;
+          this.fog = source.fog;
+          return this;
+        }
+      };
+      _intersectPoint = /* @__PURE__ */ new Vector3();
+      _worldScale = /* @__PURE__ */ new Vector3();
+      _mvPosition = /* @__PURE__ */ new Vector3();
+      _alignedPosition = /* @__PURE__ */ new Vector2();
+      _rotatedPosition = /* @__PURE__ */ new Vector2();
+      _viewWorldMatrix = /* @__PURE__ */ new Matrix4();
+      _vA$1 = /* @__PURE__ */ new Vector3();
+      _vB$1 = /* @__PURE__ */ new Vector3();
+      _vC$1 = /* @__PURE__ */ new Vector3();
+      _uvA = /* @__PURE__ */ new Vector2();
+      _uvB = /* @__PURE__ */ new Vector2();
+      _uvC = /* @__PURE__ */ new Vector2();
+      Sprite = class extends Object3D {
+        /**
+         * Constructs a new sprite.
+         *
+         * @param {(SpriteMaterial|SpriteNodeMaterial)} [material] - The sprite material.
+         */
+        constructor(material = new SpriteMaterial()) {
+          super();
+          this.isSprite = true;
+          this.type = "Sprite";
+          if (_geometry === void 0) {
+            _geometry = new BufferGeometry();
+            const float32Array = new Float32Array([
+              -0.5,
+              -0.5,
+              0,
+              0,
+              0,
+              0.5,
+              -0.5,
+              0,
+              1,
+              0,
+              0.5,
+              0.5,
+              0,
+              1,
+              1,
+              -0.5,
+              0.5,
+              0,
+              0,
+              1
+            ]);
+            const interleavedBuffer = new InterleavedBuffer(float32Array, 5);
+            _geometry.setIndex([0, 1, 2, 0, 2, 3]);
+            _geometry.setAttribute("position", new InterleavedBufferAttribute(interleavedBuffer, 3, 0, false));
+            _geometry.setAttribute("uv", new InterleavedBufferAttribute(interleavedBuffer, 2, 3, false));
+          }
+          this.geometry = _geometry;
+          this.material = material;
+          this.center = new Vector2(0.5, 0.5);
+          this.count = 1;
+        }
+        /**
+         * Returns `true` if this sprite intersects the given frustum.
+         *
+         * @param {Frustum|FrustumArray} frustum - The frustum to test.
+         * @return {boolean} Whether this sprite intersects the given frustum or not.
+         */
+        intersectsFrustum(frustum) {
+          return frustum.intersectsSprite(this);
+        }
+        /**
+         * Computes intersection points between a casted ray and this sprite.
+         *
+         * @param {Raycaster} raycaster - The raycaster.
+         * @param {Array<Object>} intersects - The target array that holds the intersection points.
+         */
+        raycast(raycaster, intersects2) {
+          if (raycaster.camera === null) {
+            error('Sprite: "Raycaster.camera" needs to be set in order to raycast against sprites.');
+          }
+          _worldScale.setFromMatrixScale(this.matrixWorld);
+          _viewWorldMatrix.copy(raycaster.camera.matrixWorld);
+          this.modelViewMatrix.multiplyMatrices(raycaster.camera.matrixWorldInverse, this.matrixWorld);
+          _mvPosition.setFromMatrixPosition(this.modelViewMatrix);
+          if (raycaster.camera.isPerspectiveCamera && this.material.sizeAttenuation === false) {
+            _worldScale.multiplyScalar(-_mvPosition.z);
+          }
+          const rotation = this.material.rotation;
+          let sin2, cos2;
+          if (rotation !== 0) {
+            cos2 = Math.cos(rotation);
+            sin2 = Math.sin(rotation);
+          }
+          const center = this.center;
+          transformVertex(_vA$1.set(-0.5, -0.5, 0), _mvPosition, center, _worldScale, sin2, cos2);
+          transformVertex(_vB$1.set(0.5, -0.5, 0), _mvPosition, center, _worldScale, sin2, cos2);
+          transformVertex(_vC$1.set(0.5, 0.5, 0), _mvPosition, center, _worldScale, sin2, cos2);
+          _uvA.set(0, 0);
+          _uvB.set(1, 0);
+          _uvC.set(1, 1);
+          let intersect2 = raycaster.ray.intersectTriangle(_vA$1, _vB$1, _vC$1, false, _intersectPoint);
+          if (intersect2 === null) {
+            transformVertex(_vB$1.set(-0.5, 0.5, 0), _mvPosition, center, _worldScale, sin2, cos2);
+            _uvB.set(0, 1);
+            intersect2 = raycaster.ray.intersectTriangle(_vA$1, _vC$1, _vB$1, false, _intersectPoint);
+            if (intersect2 === null) {
+              return;
+            }
+          }
+          const distance2 = raycaster.ray.origin.distanceTo(_intersectPoint);
+          if (distance2 < raycaster.near || distance2 > raycaster.far) return;
+          intersects2.push({
+            distance: distance2,
+            point: _intersectPoint.clone(),
+            uv: Triangle.getInterpolation(_intersectPoint, _vA$1, _vB$1, _vC$1, _uvA, _uvB, _uvC, new Vector2()),
+            face: null,
+            object: this
+          });
+        }
+        copy(source, recursive) {
+          super.copy(source, recursive);
+          if (source.center !== void 0) this.center.copy(source.center);
+          this.material = source.material;
+          return this;
+        }
+      };
       _vector$7 = /* @__PURE__ */ new Vector3();
       _segCenter = /* @__PURE__ */ new Vector3();
       _segDir = /* @__PURE__ */ new Vector3();
@@ -14487,16 +14655,16 @@
          * @param {Material|Array<Material>} [material] - The mesh material.
          * @param {number} count - The number of instances.
          */
-        constructor(geometry, material, count) {
+        constructor(geometry, material, count2) {
           super(geometry, material);
           this.isInstancedMesh = true;
-          this.instanceMatrix = new InstancedBufferAttribute(new Float32Array(count * 16), 16);
+          this.instanceMatrix = new InstancedBufferAttribute(new Float32Array(count2 * 16), 16);
           this.instanceColor = null;
           this.morphTexture = null;
-          this.count = count;
+          this.count = count2;
           this.boundingBox = null;
           this.boundingSphere = null;
-          for (let i = 0; i < count; i++) {
+          for (let i = 0; i < count2; i++) {
             this.setMatrixAt(i, _identity);
           }
         }
@@ -14507,7 +14675,7 @@
          */
         computeBoundingBox() {
           const geometry = this.geometry;
-          const count = this.count;
+          const count2 = this.count;
           if (this.boundingBox === null) {
             this.boundingBox = new Box3();
           }
@@ -14515,7 +14683,7 @@
             geometry.computeBoundingBox();
           }
           this.boundingBox.makeEmpty();
-          for (let i = 0; i < count; i++) {
+          for (let i = 0; i < count2; i++) {
             this.getMatrixAt(i, _instanceLocalMatrix);
             _box3.copy(geometry.boundingBox).applyMatrix4(_instanceLocalMatrix);
             this.boundingBox.union(_box3);
@@ -14528,7 +14696,7 @@
          */
         computeBoundingSphere() {
           const geometry = this.geometry;
-          const count = this.count;
+          const count2 = this.count;
           if (this.boundingSphere === null) {
             this.boundingSphere = new Sphere();
           }
@@ -14536,7 +14704,7 @@
             geometry.computeBoundingSphere();
           }
           this.boundingSphere.makeEmpty();
-          for (let i = 0; i < count; i++) {
+          for (let i = 0; i < count2; i++) {
             this.getMatrixAt(i, _instanceLocalMatrix);
             _sphere$4.copy(geometry.boundingSphere).applyMatrix4(_instanceLocalMatrix);
             this.boundingSphere.union(_sphere$4);
@@ -17674,19 +17842,19 @@
          * @param {Shape|Array<Shape>} [shapes] - A shape or an array of shapes.
          * @param {ExtrudeGeometry~Options} [options] - The extrude settings.
          */
-        constructor(shapes = new Shape([new Vector2(0.5, 0.5), new Vector2(-0.5, 0.5), new Vector2(-0.5, -0.5), new Vector2(0.5, -0.5)]), options = {}) {
+        constructor(shapes2 = new Shape([new Vector2(0.5, 0.5), new Vector2(-0.5, 0.5), new Vector2(-0.5, -0.5), new Vector2(0.5, -0.5)]), options = {}) {
           super();
           this.type = "ExtrudeGeometry";
           this.parameters = {
-            shapes,
+            shapes: shapes2,
             options
           };
-          shapes = Array.isArray(shapes) ? shapes : [shapes];
+          shapes2 = Array.isArray(shapes2) ? shapes2 : [shapes2];
           const scope = this;
           const verticesArray = [];
           const uvArray = [];
-          for (let i = 0, l = shapes.length; i < l; i++) {
-            const shape = shapes[i];
+          for (let i = 0, l = shapes2.length; i < l; i++) {
+            const shape = shapes2[i];
             addShape(shape);
           }
           this.setAttribute("position", new Float32BufferAttribute(verticesArray, 3));
@@ -17695,7 +17863,7 @@
           function addShape(shape) {
             const placeholder = [];
             const curveSegments = options.curveSegments !== void 0 ? options.curveSegments : 12;
-            const steps = options.steps !== void 0 ? options.steps : 1;
+            const steps2 = options.steps !== void 0 ? options.steps : 1;
             const depth = options.depth !== void 0 ? options.depth : 1;
             let bevelEnabled = options.bevelEnabled !== void 0 ? options.bevelEnabled : true;
             let bevelThickness = options.bevelThickness !== void 0 ? options.bevelThickness : 0.2;
@@ -17707,11 +17875,11 @@
             let extrudePts, extrudeByPath = false;
             let splineTube, binormal, normal, position2;
             if (extrudePath) {
-              extrudePts = extrudePath.getSpacedPoints(steps);
+              extrudePts = extrudePath.getSpacedPoints(steps2);
               extrudeByPath = true;
               bevelEnabled = false;
               const isClosed = extrudePath.isCatmullRomCurve3 ? extrudePath.closed : false;
-              splineTube = extrudePath.computeFrenetFrames(steps, isClosed);
+              splineTube = extrudePath.computeFrenetFrames(steps2, isClosed);
               binormal = new Vector3();
               normal = new Vector3();
               position2 = new Vector3();
@@ -17885,11 +18053,11 @@
                 v(position2.x, position2.y, position2.z);
               }
             }
-            for (let s = 1; s <= steps; s++) {
+            for (let s = 1; s <= steps2; s++) {
               for (let i = 0; i < vlen; i++) {
                 const vert = bevelEnabled ? scalePt2(vertices[i], verticesMovements[i], bs) : vertices[i];
                 if (!extrudeByPath) {
-                  v(vert.x, vert.y, depth / steps * s);
+                  v(vert.x, vert.y, depth / steps2 * s);
                 } else {
                   normal.copy(splineTube.normals[s]).multiplyScalar(vert.x);
                   binormal.copy(splineTube.binormals[s]).multiplyScalar(vert.y);
@@ -17914,7 +18082,7 @@
                   if (!extrudeByPath) {
                     v(vert.x, vert.y, depth + z);
                   } else {
-                    v(vert.x, vert.y + extrudePts[steps - 1].y, extrudePts[steps - 1].x + z);
+                    v(vert.x, vert.y + extrudePts[steps2 - 1].y, extrudePts[steps2 - 1].x + z);
                   }
                 }
               }
@@ -17930,7 +18098,7 @@
                   const face2 = faces[i];
                   f3(face2[2] + offset, face2[1] + offset, face2[0] + offset);
                 }
-                layer = steps + bevelSegments * 2;
+                layer = steps2 + bevelSegments * 2;
                 offset = vlen * layer;
                 for (let i = 0; i < flen; i++) {
                   const face2 = faces[i];
@@ -17943,7 +18111,7 @@
                 }
                 for (let i = 0; i < flen; i++) {
                   const face2 = faces[i];
-                  f3(face2[0] + vlen * steps, face2[1] + vlen * steps, face2[2] + vlen * steps);
+                  f3(face2[0] + vlen * steps2, face2[1] + vlen * steps2, face2[2] + vlen * steps2);
                 }
               }
               scope.addGroup(start2, verticesArray.length / 3 - start2, 0);
@@ -17966,7 +18134,7 @@
                 const j = i;
                 let k = i - 1;
                 if (k < 0) k = contour2.length - 1;
-                for (let s = 0, sl = steps + bevelSegments * 2; s < sl; s++) {
+                for (let s = 0, sl = steps2 + bevelSegments * 2; s < sl; s++) {
                   const slen1 = vlen * s;
                   const slen2 = vlen * (s + 1);
                   const a = layeroffset + j + slen1, b = layeroffset + k + slen1, c = layeroffset + k + slen2, d = layeroffset + j + slen2;
@@ -18023,9 +18191,9 @@
         }
         toJSON() {
           const data = super.toJSON();
-          const shapes = this.parameters.shapes;
+          const shapes2 = this.parameters.shapes;
           const options = this.parameters.options;
-          return toJSON$1(shapes, options, data);
+          return toJSON$1(shapes2, options, data);
         }
         /**
          * Factory method for creating an instance of this class from the given
@@ -18035,10 +18203,10 @@
          * @param {Array<Shape>} shapes - An array of shapes.
          * @return {ExtrudeGeometry} A new instance.
          */
-        static fromJSON(data, shapes) {
+        static fromJSON(data, shapes2) {
           const geometryShapes = [];
           for (let j = 0, jl = data.shapes.length; j < jl; j++) {
-            const shape = shapes[data.shapes[j]];
+            const shape = shapes2[data.shapes[j]];
             geometryShapes.push(shape);
           }
           const extrudePath = data.options.extrudePath;
@@ -18562,11 +18730,11 @@
          * @param {Shape|Array<Shape>} [shapes] - A shape or an array of shapes.
          * @param {number} [curveSegments=12] - Number of segments per shape.
          */
-        constructor(shapes = new Shape([new Vector2(0, 0.5), new Vector2(-0.5, -0.5), new Vector2(0.5, -0.5)]), curveSegments = 12) {
+        constructor(shapes2 = new Shape([new Vector2(0, 0.5), new Vector2(-0.5, -0.5), new Vector2(0.5, -0.5)]), curveSegments = 12) {
           super();
           this.type = "ShapeGeometry";
           this.parameters = {
-            shapes,
+            shapes: shapes2,
             curveSegments
           };
           const indices = [];
@@ -18575,11 +18743,11 @@
           const uvs = [];
           let groupStart = 0;
           let groupCount = 0;
-          if (Array.isArray(shapes) === false) {
-            addShape(shapes);
+          if (Array.isArray(shapes2) === false) {
+            addShape(shapes2);
           } else {
-            for (let i = 0; i < shapes.length; i++) {
-              addShape(shapes[i]);
+            for (let i = 0; i < shapes2.length; i++) {
+              addShape(shapes2[i]);
               this.addGroup(groupStart, groupCount, i);
               groupStart += groupCount;
               groupCount = 0;
@@ -18631,8 +18799,8 @@
         }
         toJSON() {
           const data = super.toJSON();
-          const shapes = this.parameters.shapes;
-          return toJSON(shapes, data);
+          const shapes2 = this.parameters.shapes;
+          return toJSON(shapes2, data);
         }
         /**
          * Factory method for creating an instance of this class from the given
@@ -18642,10 +18810,10 @@
          * @param {Array<Shape>} shapes - An array of shapes.
          * @return {ShapeGeometry} A new instance.
          */
-        static fromJSON(data, shapes) {
+        static fromJSON(data, shapes2) {
           const geometryShapes = [];
           for (let j = 0, jl = data.shapes.length; j < jl; j++) {
-            const shape = shapes[data.shapes[j]];
+            const shape = shapes2[data.shapes[j]];
             geometryShapes.push(shape);
           }
           return new _ShapeGeometry(geometryShapes, data.curveSegments);
@@ -24843,14 +25011,14 @@
     function setMode(value) {
       mode = value;
     }
-    function render(start2, count) {
-      gl.drawArrays(mode, start2, count);
-      info.update(count, mode, 1);
+    function render(start2, count2) {
+      gl.drawArrays(mode, start2, count2);
+      info.update(count2, mode, 1);
     }
-    function renderInstances(start2, count, primcount) {
+    function renderInstances(start2, count2, primcount) {
       if (primcount === 0) return;
-      gl.drawArraysInstanced(mode, start2, count, primcount);
-      info.update(count, mode, primcount);
+      gl.drawArraysInstanced(mode, start2, count2, primcount);
+      info.update(count2, mode, primcount);
     }
     function renderMultiDraw(starts, counts, drawCount) {
       if (drawCount === 0) return;
@@ -25491,12 +25659,12 @@
       return texture2;
     }
     function isCubeTextureComplete(image) {
-      let count = 0;
+      let count2 = 0;
       const length = 6;
       for (let i = 0; i < length; i++) {
-        if (image[i] !== void 0) count++;
+        if (image[i] !== void 0) count2++;
       }
-      return count === length;
+      return count2 === length;
     }
     function onCubemapDispose(event) {
       const texture2 = event.target;
@@ -25660,14 +25828,14 @@
       type = value.type;
       bytesPerElement = value.bytesPerElement;
     }
-    function render(start2, count) {
-      gl.drawElements(mode, count, type, start2 * bytesPerElement);
-      info.update(count, mode, 1);
+    function render(start2, count2) {
+      gl.drawElements(mode, count2, type, start2 * bytesPerElement);
+      info.update(count2, mode, 1);
     }
-    function renderInstances(start2, count, primcount) {
+    function renderInstances(start2, count2, primcount) {
       if (primcount === 0) return;
-      gl.drawElementsInstanced(mode, count, type, start2 * bytesPerElement, primcount);
-      info.update(count, mode, primcount);
+      gl.drawElementsInstanced(mode, count2, type, start2 * bytesPerElement, primcount);
+      info.update(count2, mode, primcount);
     }
     function renderMultiDraw(starts, counts, drawCount) {
       if (drawCount === 0) return;
@@ -25697,23 +25865,23 @@
       points: 0,
       lines: 0
     };
-    function update15(count, mode, instanceCount) {
+    function update15(count2, mode, instanceCount) {
       render.calls++;
       switch (mode) {
         case gl.TRIANGLES:
-          render.triangles += instanceCount * (count / 3);
+          render.triangles += instanceCount * (count2 / 3);
           break;
         case gl.LINES:
-          render.lines += instanceCount * (count / 2);
+          render.lines += instanceCount * (count2 / 2);
           break;
         case gl.LINE_STRIP:
-          render.lines += instanceCount * (count - 1);
+          render.lines += instanceCount * (count2 - 1);
           break;
         case gl.LINE_LOOP:
-          render.lines += instanceCount * count;
+          render.lines += instanceCount * count2;
           break;
         case gl.POINTS:
-          render.points += instanceCount * count;
+          render.points += instanceCount * count2;
           break;
         default:
           error("WebGLInfo: Unknown draw mode:", mode);
@@ -28902,13 +29070,13 @@
     const viewportParam = gl.getParameter(gl.VIEWPORT);
     const currentScissor = new Vector4().fromArray(scissorParam);
     const currentViewport = new Vector4().fromArray(viewportParam);
-    function createTexture(type, target, count, dimensions) {
+    function createTexture(type, target, count2, dimensions) {
       const data = new Uint8Array(4);
       const texture2 = gl.createTexture();
       gl.bindTexture(type, texture2);
       gl.texParameteri(type, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
       gl.texParameteri(type, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
-      for (let i = 0; i < count; i++) {
+      for (let i = 0; i < count2; i++) {
         if (type === gl.TEXTURE_3D || type === gl.TEXTURE_2D_ARRAY) {
           gl.texImage3D(target, 0, gl.RGBA, 1, 1, dimensions, 0, gl.RGBA, gl.UNSIGNED_BYTE, data);
         } else {
@@ -35961,8 +36129,8 @@ void main() {
           }
           return d;
         }
-        forPart(part) {
-          return this.prims.filter((p) => p.part === part);
+        forPart(part2) {
+          return this.prims.filter((p) => p.part === part2);
         }
         // Conservative culling: primitives that cannot influence the field inside a cell (center c, radius rho)
         static cull(list, cx, cy, cz, rho, kmax) {
@@ -37699,11 +37867,11 @@ void main() {
     for (let k = 1; k < a.length; k++) out[k - 1] = lerp3(a[k], b[k], t);
     return out;
   }
-  var TAU, DEG, clamp3, lerp3, smooth2, wrap01, d01, angDiff, smin, envelope, Spring, Ring, VR, QR, tv, tq, tqc, tqa, UP, X1, Z1, ONE, _m2, _X, _Y, _Z;
+  var TAU2, DEG, clamp3, lerp3, smooth2, wrap01, d01, angDiff, smin, envelope, Spring, Ring, VR, QR, tv, tq, tqc, tqa, UP, X1, Z1, ONE, _m2, _X, _Y, _Z;
   var init_common = __esm({
     "node_modules/procedural-animals/src/core/motion/common.js"() {
       init_three_module();
-      TAU = Math.PI * 2;
+      TAU2 = Math.PI * 2;
       DEG = Math.PI / 180;
       clamp3 = (x, a, b) => x < a ? a : x > b ? b : x;
       lerp3 = (a, b, t) => a + (b - a) * t;
@@ -37718,9 +37886,9 @@ void main() {
         return d;
       };
       angDiff = (a, b) => {
-        let d = (b - a) % TAU;
-        if (d > Math.PI) d -= TAU;
-        if (d < -Math.PI) d += TAU;
+        let d = (b - a) % TAU2;
+        if (d > Math.PI) d -= TAU2;
+        if (d < -Math.PI) d += TAU2;
         return d;
       };
       smin = (a, b, k) => {
@@ -37747,8 +37915,8 @@ void main() {
         }
       };
       Ring = class {
-        constructor(make, n) {
-          this.a = Array.from({ length: n }, make);
+        constructor(make2, n) {
+          this.a = Array.from({ length: n }, make2);
           this.i = 0;
           this.n = n;
         }
@@ -39633,14 +39801,14 @@ void main() {
       const s = S4 === "L" ? 1 : -1;
       const base2 = J8["earBase" + S4], tip = J8["earTip" + S4];
       const up3 = norm(sub(tip, base2));
-      const facing = norm([0.6 * s, 0.05, 1]);
-      const lat = norm(cross(up3, facing));
+      const facing2 = norm([0.6 * s, 0.05, 1]);
+      const lat = norm(cross(up3, facing2));
       const ear = { bone: "ear" + S4, group: "ear" + S4, thin: true };
       const at = (t) => lerp2(base2, tip, t);
       const ek = params.ear || 1;
       ellY({ ...ear, tag: "ear", c: at(0.3), ydir: up3, lateral: lat, r: [0.045 * ek, 0.043 * ek, 0.012], k: 0.016 });
       ellY({ ...ear, tag: "ear", c: at(0.7), ydir: up3, lateral: lat, r: [0.045 * ek, 0.029 * ek, 95e-4], k: 0.016 });
-      ellY({ ...ear, tag: "earinner", c: add(at(0.45), mul(facing, 0.0105)), ydir: up3, lateral: lat, r: [0.026 * ek, 0.03 * ek, 65e-4], k: 6e-3, carve: true });
+      ellY({ ...ear, tag: "earinner", c: add(at(0.45), mul(facing2, 0.0105)), ydir: up3, lateral: lat, r: [0.026 * ek, 0.03 * ek, 65e-4], k: 6e-3, carve: true });
     }
     for (const S4 of ["L", "R"]) {
       const s = S4 === "L" ? 1 : -1;
@@ -40460,7 +40628,7 @@ void main() {
     }
     const walk = smooth2(0.1, 0.5, vn) * (1 - smooth2(2.4, 3.2, vn)) * P.gaitW;
     if (walk > 1e-3) {
-      const ph = TAU * (e.phase - 0.25);
+      const ph = TAU2 * (e.phase - 0.25);
       mx(P, "headYaw", P.headYaw + 0.2 * Math.sin(ph), walk);
       P.roll += 0.06 * Math.sin(ph) * walk;
       P.headRoll += 0.05 * Math.sin(ph) * walk;
@@ -40539,7 +40707,7 @@ void main() {
             P.look = inst.look;
             mx(P, "lookW", 1, up3);
           }
-          const sn = Math.max(0, Math.sin(t * TAU * 0.45)) * up3;
+          const sn = Math.max(0, Math.sin(t * TAU2 * 0.45)) * up3;
           mx(P, "headPitch", P.headPitch - 0.25, sn);
           mx(P, "breathRate", 3, sn);
           mx(P, "breathAmp", 0.5, sn);
@@ -41021,19 +41189,19 @@ void main() {
       }
       const f1 = frameAt(c, 1);
       push(f1.P, f1.T, f1.X, 1);
-      const ring = (k) => v0 + 1 + k * SIDES;
+      const ring2 = (k) => v0 + 1 + k * SIDES;
       for (let q = 0; q < SIDES; q++) {
         const q1 = (q + 1) % SIDES;
-        idx.push(v0, ring(0) + q1, ring(0) + q);
+        idx.push(v0, ring2(0) + q1, ring2(0) + q);
       }
       for (let k = 0; k < SEG2 - 1; k++) {
         for (let q = 0; q < SIDES; q++) {
           const q1 = (q + 1) % SIDES;
-          const a0 = ring(k) + q, b0 = ring(k) + q1, a1 = ring(k + 1) + q, b1 = ring(k + 1) + q1;
+          const a0 = ring2(k) + q, b0 = ring2(k) + q1, a1 = ring2(k + 1) + q, b1 = ring2(k + 1) + q1;
           idx.push(a0, b0, a1, b0, b1, a1);
         }
       }
-      const apex = pos.length / 3 - 1, last = ring(SEG2 - 1);
+      const apex = pos.length / 3 - 1, last = ring2(SEG2 - 1);
       for (let q = 0; q < SIDES; q++) {
         const q1 = (q + 1) % SIDES;
         idx.push(last + q, last + q1, apex);
@@ -41426,11 +41594,11 @@ void main() {
     for (const s of [1, -1]) {
       for (const which of ["lower", "upper"]) {
         const pth = tuskPath(params, s, which);
-        const part = which === "lower" ? "tusk" : "tuskup";
+        const part2 = which === "lower" ? "tusk" : "tuskup";
         const bone = which === "lower" ? "jaw" : "head";
         const group = which === "lower" ? "jaw" : "axial";
         for (let i = 0; i + 1 < pth.length; i++) {
-          m.cone({ bone, part, group, tag: "tusk", a: pth[i].p, b: pth[i + 1].p, ra: pth[i].r, rb: pth[i + 1].r, k: 2e-3 });
+          m.cone({ bone, part: part2, group, tag: "tusk", a: pth[i].p, b: pth[i + 1].p, ra: pth[i].r, rb: pth[i + 1].r, k: 2e-3 });
         }
       }
     }
@@ -41439,8 +41607,8 @@ void main() {
       const base2 = J8["earBase" + S4], tip = J8["earTip" + S4];
       const up3 = norm(sub(tip, base2));
       const len2 = Math.hypot(...sub(tip, base2));
-      const facing = norm(add(add(mul(hdir([0, 0, 1]), 0.9), [0.32 * s, 0, 0]), [0, -0.2, 0]));
-      const lat = norm(cross(up3, facing));
+      const facing2 = norm(add(add(mul(hdir([0, 0, 1]), 0.9), [0.32 * s, 0, 0]), [0, -0.2, 0]));
+      const lat = norm(cross(up3, facing2));
       const fc = norm(cross(lat, up3));
       const ear = { bone: "ear" + S4, group: "ear" + S4, thin: true };
       const wd = 0.054;
@@ -42222,7 +42390,7 @@ void main() {
           mx(P, "lookW", 0, up3);
           mx(P, "headRaise", 0.1 * u2, up3);
           mx(P, "neckReach", 0.02 * u2, up3);
-          const tw = 0.05 * Math.sin(t * TAU * 2.3) + 0.035 * Math.sin(t * TAU * 3.7 + 1);
+          const tw = 0.05 * Math.sin(t * TAU2 * 2.3) + 0.035 * Math.sin(t * TAU2 * 3.7 + 1);
           mx(P, "headPitch", -0.5 + tw, up3);
           mx(P, "headOmega", 2.2, up3);
           mx(P, "headYaw", inst.yaw + 0.25 * Math.sin(t * 0.9) + 0.4 * tw, up3);
@@ -42270,7 +42438,7 @@ void main() {
         apply(P, w, inst) {
           const t = inst.t;
           const env2 = smooth2(0, 0.12, t) * (1 - smooth2(0.5, 0.85, t)) * w;
-          const s = Math.sin(t * TAU * 4.5);
+          const s = Math.sin(t * TAU2 * 4.5);
           mx(P, "headOmega", 5, env2);
           mx(P, "headRoll", 0.35 * s, env2);
           mx(P, "headYaw", 0.12 * s, env2);
@@ -42327,7 +42495,7 @@ void main() {
             mx(P, "lookW", 0.5, w);
           }
           const thr = smooth2(0, 0.25, t) * (1 - smooth2(inst.tThreat - 0.1, inst.tThreat + 0.1, t)) * (1 - inst.run);
-          mx(P, "jaw", 0.12 * Math.max(0, Math.sin(t * TAU * 4.5)), thr * w);
+          mx(P, "jaw", 0.12 * Math.max(0, Math.sin(t * TAU2 * 4.5)), thr * w);
           mx(P, "jawOmega", 35, w);
           mx(P, "headPitch", 0.2, thr * w);
           mx(P, "headRaise", -0.04 * u2, thr * w);
@@ -42373,7 +42541,7 @@ void main() {
           ONESHOTS.hit.apply(P, w, inst, L);
           const t = inst.t;
           const sq = smooth2(0.03, 0.12, t) * (1 - smooth2(0.5, 0.8, t)) * w;
-          mx(P, "jaw", 0.32 + 0.04 * Math.sin(t * TAU * 12), sq);
+          mx(P, "jaw", 0.32 + 0.04 * Math.sin(t * TAU2 * 12), sq);
           mx(P, "jawOmega", 35, w);
           mx(P, "headPitch", -0.3, sq);
           mx(P, "eyelid", 0.4, sq);
@@ -43808,7 +43976,7 @@ void main() {
       e._cat = {
         annoyed: 0,
         hunt: 0,
-        lashPh: e.rand() * TAU,
+        lashPh: e.rand() * TAU2,
         ear: [{ sw: 0, v: 0, target: 0, tNext: 0.4 }, { sw: 0, v: 0, target: 0, tNext: 1.1 }],
         earOut: 0,
         twitchPh: 0,
@@ -43840,7 +44008,7 @@ void main() {
     b.annoyed += (annoyedT - b.annoyed) * (1 - Math.exp(-dt * (annoyedT > b.annoyed ? 4 : 0.8)));
     b.hunt += (huntT - b.hunt) * (1 - Math.exp(-dt * 5));
     if (b.annoyed > 0.01) {
-      b.lashPh += dt * TAU * lerp3(0.7, 1.3, b.annoyed);
+      b.lashPh += dt * TAU2 * lerp3(0.7, 1.3, b.annoyed);
       const k = b.annoyed * (1 - P.tailGround * 0.7);
       P.tailSide += Math.sin(b.lashPh) * 0.85 * k;
       mx(P, "tailIdle", 0, k);
@@ -43880,7 +44048,7 @@ void main() {
     const dr = running(L, "drink");
     if (dr) {
       const w = sm2(dr.w);
-      P.jaw = lerp3(P.jaw, 0.06 + 0.09 * Math.max(0, Math.sin(dr.t * 3.8 * TAU)), w);
+      P.jaw = lerp3(P.jaw, 0.06 + 0.09 * Math.max(0, Math.sin(dr.t * 3.8 * TAU2)), w);
       mx(P, "tailLift", -0.45, w);
       mx(P, "tailGround", 0.45, w);
       mx(P, "jawOmega", 40, w);
@@ -44039,7 +44207,7 @@ void main() {
     }
     const tw = b.twitch;
     if (tw > 0.01 && cfg.tailN) {
-      b.twitchPh += dt * TAU * 2.2;
+      b.twitchPh += dt * TAU2 * 2.2;
       const n = cfg.tailN, i0 = Math.floor(n * 0.62);
       const amp = tw * (0.2 * Math.sin(b.twitchPh) + 0.12 * Math.sin(b.twitchPh * 2.3 + 1));
       _q23.identity();
@@ -44144,7 +44312,7 @@ void main() {
           mx(P, "earFlat", -0.2, ears);
           mx(P, "earTwitch", 0, ears);
           const wig = smooth2(0.3, 0.55, t) * (1 - smooth2(inst.delay - 0.2, inst.delay - 0.05, t));
-          const ph = Math.sin(t * TAU * 3.2);
+          const ph = Math.sin(t * TAU2 * 3.2);
           P.side += 6e-3 / U(e) * ph * wig * w;
           P.roll += 0.06 * ph * wig * w;
           mx(P, "dropH", 0.42 - 0.12 * Math.abs(ph), wig * w);
@@ -44280,9 +44448,9 @@ void main() {
           mxLeg(P, i, "reach", 1, up3 * 0.7);
           mx(P, "lookW", 0, up3);
           if (lick2) {
-            mx(P, "headPitch", 0.7 + 0.1 * Math.sin(t * TAU * 3.2), up3);
+            mx(P, "headPitch", 0.7 + 0.1 * Math.sin(t * TAU2 * 3.2), up3);
             mx(P, "headYaw", inst.side * 0.25, up3);
-            mx(P, "jaw", 0.05 + 0.1 * Math.max(0, Math.sin(t * TAU * 3.2)), up3);
+            mx(P, "jaw", 0.05 + 0.1 * Math.max(0, Math.sin(t * TAU2 * 3.2)), up3);
             mx(P, "jawOmega", 30, up3);
             mx(P, "eyelid", 0.55, up3);
           } else {
@@ -44314,7 +44482,7 @@ void main() {
           mx(P, "tailLift", 0.4, w);
           const k = w * smooth2(0.2, 0.5, t) * (1 - smooth2(inst.dur - 0.4, inst.dur, t));
           for (let i = 0; i < 2; i++) {
-            const ph = t * TAU * 1.5 + (i ? Math.PI : 0);
+            const ph = t * TAU2 * 1.5 + (i ? Math.PI : 0);
             const lift = Math.max(0, Math.sin(ph));
             const tp = tv().copy(e.legs[i].plant);
             tp.y += 0.018 * s * lift;
@@ -44848,12 +45016,12 @@ void main() {
       const s = S4 === "L" ? 1 : -1;
       const base2 = J8["earBase" + S4], tip = J8["earTip" + S4];
       const up3 = norm(sub(tip, base2));
-      const facing = norm([1 * s, 0.1, 1]);
+      const facing2 = norm([1 * s, 0.1, 1]);
       const c = lerp2(base2, tip, 0.3);
-      const lat = norm(cross(up3, facing));
+      const lat = norm(cross(up3, facing2));
       const ear = { bone: "ear" + S4, group: "ear" + S4 };
       ellY({ ...ear, tag: "ear", c, ydir: up3, lateral: lat, r: [0.0165, 0.0185, 62e-4], k: 0.012 });
-      ellY({ ...ear, tag: "earinner", c: add(add(c, mul(facing, 68e-4)), mul(up3, 3e-3)), ydir: up3, lateral: lat, r: [0.0112, 0.0132, 44e-4], k: 3e-3, carve: true });
+      ellY({ ...ear, tag: "earinner", c: add(add(c, mul(facing2, 68e-4)), mul(up3, 3e-3)), ydir: up3, lateral: lat, r: [0.0112, 0.0132, 44e-4], k: 3e-3, carve: true });
     }
     for (const S4 of ["L", "R"]) {
       const s = S4 === "L" ? 1 : -1;
@@ -47558,13 +47726,13 @@ void main() {
       const s = S4 === "L" ? 1 : -1;
       const base2 = J8["earBase" + S4], tip = J8["earTip" + S4];
       const along = norm(sub(tip, base2));
-      const facing = norm([0, -0.25, 1]);
-      const lat = norm(cross(along, facing));
+      const facing2 = norm([0, -0.25, 1]);
+      const lat = norm(cross(along, facing2));
       const ear = { bone: "ear" + S4, group: "ear" + S4, thin: true };
       const eK = calf ? 1.1 : 1;
       ellY({ ...ear, tag: "ear", c: lerp2(base2, tip, 0.5), ydir: along, lateral: lat, r: [0.056 * eK, 0.108 * eK, 0.018], k: 0.02 });
       ellY({ ...ear, tag: "ear", c: lerp2(base2, tip, 0.15), ydir: along, lateral: lat, r: [0.03, 0.05, 0.026], k: 0.02 });
-      ellY({ ...ear, tag: "earinner", c: add(lerp2(base2, tip, 0.55), mul(facing, 0.016)), ydir: along, lateral: lat, r: [0.042 * eK, 0.09 * eK, 0.013], k: 6e-3, carve: true });
+      ellY({ ...ear, tag: "earinner", c: add(lerp2(base2, tip, 0.55), mul(facing2, 0.016)), ydir: along, lateral: lat, r: [0.042 * eK, 0.09 * eK, 0.013], k: 6e-3, carve: true });
     }
     const legK = 1 + 0.08 * beef + 0.1 * bull;
     for (const S4 of ["L", "R"]) {
@@ -48130,8 +48298,8 @@ void main() {
           }
         }
         if (COL.dark) {
-          const ring = smoothstep2(0.26, 0.3, h[2]) * (1 - smoothstep2(0.33, 0.35, h[2]));
-          col = mix3(col, COL.white, ring * 0.85);
+          const ring2 = smoothstep2(0.26, 0.3, h[2]) * (1 - smoothstep2(0.33, 0.35, h[2]));
+          col = mix3(col, COL.white, ring2 * 0.85);
           for (const ef of eyeFrames) {
             const de = Math.hypot(p[0] - ef.c[0], p[1] - ef.c[1], p[2] - ef.c[2]);
             col = mix3(col, mix3(COL.body, COL.white, 0.5), 0.6 * smoothstep2(0.045, 0.028, de));
@@ -48439,10 +48607,10 @@ void main() {
         }
       }
       const c = ch.ph % 1;
-      const open2 = 0.5 - 0.5 * Math.cos(TAU * c);
+      const open2 = 0.5 - 0.5 * Math.cos(TAU2 * c);
       mx(P, "jaw", 0.02 + 0.075 * open2, cw);
       mx(P, "jawOmega", 22, cw);
-      b.jawLatT = ch.side * 0.06 * Math.sin(TAU * c + 0.9) * cw;
+      b.jawLatT = ch.side * 0.06 * Math.sin(TAU2 * c + 0.9) * cw;
     } else b.jawLatT = 0;
     const eat4 = find(L, "eat");
     const tg = b.tgT;
@@ -48450,7 +48618,7 @@ void main() {
       const w = eat4.w * eat4.w * (3 - 2 * eat4.w);
       const c = eat4.t * 0.9 % 1;
       const open2 = smooth2(0, 0.1, c) * (1 - smooth2(0.32, 0.44, c));
-      const chew2 = Math.max(0, Math.sin(TAU * 2 * (c - 0.45) / 0.55)) * smooth2(0.45, 0.5, c);
+      const chew2 = Math.max(0, Math.sin(TAU2 * 2 * (c - 0.45) / 0.55)) * smooth2(0.45, 0.5, c);
       mx(P, "jaw", 0.05 + 0.2 * open2 + 0.06 * chew2, w);
       const side = Math.floor(eat4.t * 0.9) % 2 ? 1 : -1;
       const out = smooth2(0.04, 0.18, c) * (1 - smooth2(0.26, 0.4, c));
@@ -48646,7 +48814,7 @@ void main() {
         },
         apply(P, w, inst, L) {
           const t = inst.t, env2 = smooth2(0, 0.15, t) * (1 - smooth2(0.8, 1.25, t)) * w;
-          const osc = Math.sin(TAU * 3.1 * t) * inst.dir;
+          const osc = Math.sin(TAU2 * 3.1 * t) * inst.dir;
           const b = B4(L.engine);
           b.shakeR += 0.42 * osc * env2;
           b.shakeY += 0.16 * osc * env2;
@@ -49911,12 +50079,12 @@ void main() {
       const s = S4 === "L" ? 1 : -1;
       const base2 = J8["earBase" + S4], tip = J8["earTip" + S4];
       const up3 = norm(sub(tip, base2));
-      const facing = norm(add(mul(hdir2([0, 0.3, 1]), 0.8), [0.5 * s, 0, 0]));
-      const lat = norm(cross(up3, facing));
+      const facing2 = norm(add(mul(hdir2([0, 0.3, 1]), 0.8), [0.5 * s, 0, 0]));
+      const lat = norm(cross(up3, facing2));
       const ear = { bone: "ear" + S4, group: "ear" + S4, thin: true };
       ellY({ ...ear, tag: "ear", c: lerp2(base2, tip, 0.45), ydir: up3, lateral: lat, r: [0.045 * earK, 0.074, 0.011], k: 0.012 });
       ellY({ ...ear, tag: "eartip", c: lerp2(base2, tip, 0.8), ydir: up3, lateral: lat, r: [0.028, 0.035, 8e-3], k: 0.012 });
-      ellY({ ...ear, tag: "earinner", c: add(lerp2(base2, tip, 0.5), mul(facing, 9e-3)), ydir: up3, lateral: lat, r: [0.036, 0.068, 8e-3], k: 4e-3, carve: true });
+      ellY({ ...ear, tag: "earinner", c: add(lerp2(base2, tip, 0.5), mul(facing2, 9e-3)), ydir: up3, lateral: lat, r: [0.036, 0.068, 8e-3], k: 4e-3, carve: true });
       m.sphere({ ...H, tag: "earbase", c: add(base2, mul(up3, -6e-3)), rad: 0.017, k: 0.02 });
     }
     for (const S4 of ["L", "R"]) {
@@ -50703,7 +50871,7 @@ void main() {
     const up3 = tv(0, 1, 0).applyQuaternion(fr.qPel), back = tv(0, 0, -1).applyQuaternion(fr.qPel), latP = tv(1, 0, 0).applyQuaternion(fr.qPel);
     const latRef = tv().copy(latP);
     const p = tv().copy(tl.p[0]);
-    const wave = e.lod >= 2 ? 0 : Math.sin(e.time * TAU * 1.3) * 0.35;
+    const wave = e.lod >= 2 ? 0 : Math.sin(e.time * TAU2 * 1.3) * 0.35;
     for (let i = 0; i < n; i++) {
       const r = i / Math.max(1, n - 1);
       const a = lerp3(0.95, 1.75, Math.pow(r, 0.8));
@@ -51548,14 +51716,14 @@ void main() {
       const ear = { bone: "ear" + S4, group: "ear" + S4, thin: true };
       const at = (t) => lerp2(base2, tip, t);
       if (earType2 === "prick") {
-        const facing = norm([0.5 * s, 0.05, 1]);
-        const lat = norm(cross(dir, facing));
+        const facing2 = norm([0.5 * s, 0.05, 1]);
+        const lat = norm(cross(dir, facing2));
         const k = L / 0.125;
         ellY({ ...ear, tag: "ear", c: at(0.22), ydir: dir, lateral: lat, r: [0.031 * k, 0.042 * k, 85e-4], k: 0.012 });
         ellY({ ...ear, tag: "ear", c: at(0.55), ydir: dir, lateral: lat, r: [0.02 * k, 0.042 * k, 6e-3], k: 0.012 });
         ellY({ ...ear, tag: "ear", c: at(0.85), ydir: dir, lateral: lat, r: [85e-4 * k, 0.026 * k, 42e-4], k: 0.01 });
-        ellY({ ...ear, tag: "earinner", c: add(at(0.34), mul(facing, 75e-4)), ydir: dir, lateral: lat, r: [0.022 * k, 0.044 * k, 75e-4], k: 4e-3, carve: true });
-        ellY({ ...ear, tag: "earinner", c: add(at(0.67), mul(facing, 55e-4)), ydir: dir, lateral: lat, r: [0.011 * k, 0.03 * k, 48e-4], k: 3e-3, carve: true });
+        ellY({ ...ear, tag: "earinner", c: add(at(0.34), mul(facing2, 75e-4)), ydir: dir, lateral: lat, r: [0.022 * k, 0.044 * k, 75e-4], k: 4e-3, carve: true });
+        ellY({ ...ear, tag: "earinner", c: add(at(0.67), mul(facing2, 55e-4)), ydir: dir, lateral: lat, r: [0.011 * k, 0.03 * k, 48e-4], k: 3e-3, carve: true });
       } else if (earType2 === "drop") {
         const fwd = norm(cross(X7.map((v) => v * s), dir).map((v) => -v));
         const k = L / 0.09;
@@ -51983,10 +52151,10 @@ void main() {
         fl = variant === "shepherd" ? mix(0.03, 0.045, smoothstep2(0.05, 0.4, t)) * (1 - 0.25 * smoothstep2(0.85, 1, t)) : mix(0.016, 0.02, t);
         under = 0.4;
       } else if (r === 5) {
-        const facing = params.earType === "prick" ? dot(n, norm([0.5 * Math.sign(p[0]), 0.05, 1])) : -n[0] * Math.sign(p[0]);
+        const facing2 = params.earType === "prick" ? dot(n, norm([0.5 * Math.sign(p[0]), 0.05, 1])) : -n[0] * Math.sign(p[0]);
         col = C3.earBack;
-        if (facing > 0.3) {
-          col = mix3(C3.earBack, C3.earInner, smoothstep2(0.3, 0.75, facing));
+        if (facing2 > 0.3) {
+          col = mix3(C3.earBack, C3.earInner, smoothstep2(0.3, 0.75, facing2));
           fl = 6e-3;
         } else fl = params.earType === "drop" ? 9e-3 : 6e-3;
         ag = AG.head * 0.5;
@@ -52472,7 +52640,7 @@ void main() {
     b.wagAmpV += (om * om * ((b.wagAmpT || 0) - b.wagAmp) - 2 * om * b.wagAmpV) * dt;
     b.wagAmp += b.wagAmpV * dt;
     b.wagFreq += ((b.wagFreqT || 2.4) - b.wagFreq) * (1 - Math.exp(-dt * 3));
-    b.wagPh = (b.wagPh + dt * TAU * b.wagFreq) % (TAU * 1e3);
+    b.wagPh = (b.wagPh + dt * TAU2 * b.wagFreq) % (TAU2 * 1e3);
     const biasT = -0.18 * b.happy * Math.max(0, b.wagAmp);
     b.biasV = (b.biasV || 0) + (om * om * (biasT - b.wagBias) - 2 * om * (b.biasV || 0)) * dt;
     b.wagBias += b.biasV * dt;
@@ -52557,7 +52725,7 @@ void main() {
     if (!bone) return;
     let tgt = b.tongueT || 0, droop = 0.55;
     if (b.lapW > 0.01) {
-      const lap = Math.max(0, Math.sin((b.lapT || 0) * 3 * TAU));
+      const lap = Math.max(0, Math.sin((b.lapT || 0) * 3 * TAU2));
       tgt = lerp3(tgt, 0.3 + 0.45 * lap, b.lapW);
       droop = lerp3(droop, 0.15 + 0.35 * lap, b.lapW);
     }
@@ -52732,7 +52900,7 @@ void main() {
           mx(P, "roll", 0.03 * Math.sin(b.wagPh), k);
           mx(P, "headRaise", -0.015 / e.cfg.unit, k);
           mx(P, "headPitch", -0.1, k);
-          mx(P, "dropF", 0.06 + 0.05 * Math.sin(t * TAU * 2.2), k);
+          mx(P, "dropF", 0.06 + 0.05 * Math.sin(t * TAU2 * 2.2), k);
           mx(P, "eyelid", 0.2, k);
         }
       };
@@ -52778,7 +52946,7 @@ void main() {
           const hp = mouthGroundTarget(e, tv(), pitchA, (x, z) => e.terrainH(x, z), 0.95);
           const sweep = Math.sin(t * 1.3 + inst.ph) * 0.8 + Math.sin(t * 0.47 + 2 * inst.ph) * 0.2;
           hp.addScaledVector(e.left(e.heading, tv()), 0.07 * cfg.s * sweep);
-          hp.y += (0.012 + 6e-3 * Math.sin(t * TAU * 5)) * cfg.s;
+          hp.y += (0.012 + 6e-3 * Math.sin(t * TAU2 * 5)) * cfg.s;
           P.headPos.copy(hp);
           mx(P, "headW", 1, w);
           mx(P, "headReach", 1, w);
@@ -54458,9 +54626,9 @@ void main() {
     const boneAt = (u2) => u2 < H.occ ? "head" : pickParent(G23, u2);
     const t = finThickness(SL, V5);
     const step = 0.018, rzMax = 0.05;
-    const station = (u2, part = "body", extra = {}) => {
+    const station = (u2, part2 = "body", extra = {}) => {
       const rz = Math.min(rzMax, u2 * 0.95 + 4e-3) * SL;
-      return m.ell({ tag: u2 < H.op ? "head" : "body", bone: boneAt(u2), c: [0, G23.yc(u2), G23.z(u2)], r: [G23.hw(u2), G23.hd(u2), rz], k: 7e-3 * SL, part, ...extra });
+      return m.ell({ tag: u2 < H.op ? "head" : "body", bone: boneAt(u2), c: [0, G23.yc(u2), G23.z(u2)], r: [G23.hw(u2), G23.hd(u2), rz], k: 7e-3 * SL, part: part2, ...extra });
     };
     for (let u2 = 0.012; u2 <= 1.0001; u2 += step) station(Math.min(u2, 1));
     m.ell({ tag: "body", bone: "caudal0", c: [0, G23.yc(1), G23.z(1.025)], r: [G23.hw(1) * 0.8, G23.hd(1) * 0.92, 0.035 * SL], k: 8e-3 * SL });
@@ -55296,16 +55464,16 @@ void main() {
       const s = S4 === "L" ? 1 : -1;
       const base2 = J8["earBase" + S4], tip = J8["earTip" + S4];
       const up3 = norm(sub(tip, base2));
-      const facing = norm([0.45 * s, 0.1, 1]);
-      const lat = norm(cross(up3, facing));
+      const facing2 = norm([0.45 * s, 0.1, 1]);
+      const lat = norm(cross(up3, facing2));
       const ear = { bone: "ear" + S4, group: "ear" + S4, thin: true };
       const at = (t) => lerp2(base2, tip, t);
       const w = ek * (1 + 0.1 * juv);
       ellY({ ...ear, tag: "ear", c: at(0.2), ydir: up3, lateral: lat, r: [0.034 * w, 0.032 * ek, 68e-4], k: 9e-3 });
       ellY({ ...ear, tag: "ear", c: at(0.52), ydir: up3, lateral: lat, r: [0.023 * w, 0.03 * ek, 48e-4], k: 9e-3 });
       ellY({ ...ear, tag: "ear", c: at(0.83), ydir: up3, lateral: lat, r: [9e-3 * w, 0.021 * ek, 34e-4], k: 7e-3 });
-      ellY({ ...ear, tag: "earinner", c: add(at(0.34), mul(facing, 62e-4)), ydir: up3, lateral: lat, r: [0.023 * w, 0.031 * ek, 45e-4], k: 3e-3, carve: true });
-      ellY({ ...ear, tag: "earinner", c: add(at(0.66), mul(facing, 45e-4)), ydir: up3, lateral: lat, r: [0.012 * w, 0.023 * ek, 32e-4], k: 22e-4, carve: true });
+      ellY({ ...ear, tag: "earinner", c: add(at(0.34), mul(facing2, 62e-4)), ydir: up3, lateral: lat, r: [0.023 * w, 0.031 * ek, 45e-4], k: 3e-3, carve: true });
+      ellY({ ...ear, tag: "earinner", c: add(at(0.66), mul(facing2, 45e-4)), ydir: up3, lateral: lat, r: [0.012 * w, 0.023 * ek, 32e-4], k: 22e-4, carve: true });
     }
     const bk = params.boneK || 1;
     for (const S4 of ["L", "R"]) {
@@ -55917,7 +56085,7 @@ void main() {
       e._fox = {
         ear: [{ sw: 0, v: 0, target: 0, tNext: 0.5 }, { sw: 0, v: 0, target: 0, tNext: 1.3 }],
         listen: 0,
-        tiltPh: e.rand() * TAU,
+        tiltPh: e.rand() * TAU2,
         idleT: 6 + e.rand() * 6
       };
     }
@@ -57180,7 +57348,7 @@ void main() {
     }
     const th = e.bone.throat;
     if (th) {
-      b.pumpPh += dt * TAU * b.pumpRate;
+      b.pumpPh += dt * TAU2 * b.pumpRate;
       const pump = crowd ? 0 : (0.5 + 0.5 * Math.sin(b.pumpPh)) * b.pumpAmp * f.pump;
       b.sac += (f.sac - b.sac) * (1 - Math.exp(-dt * (f.sac > b.sac ? 9 : 6)));
       const sc = b.sac;
@@ -58256,8 +58424,8 @@ void main() {
       const base2 = J8["earBase" + S4], tip = J8["earTip" + S4];
       const up3 = norm(sub(tip, base2));
       const len2 = Math.hypot(...sub(tip, base2));
-      const facing = earFacing(params, s);
-      const lat = norm(cross(up3, facing));
+      const facing2 = earFacing(params, s);
+      const lat = norm(cross(up3, facing2));
       const fc = norm(cross(lat, up3));
       const ear = { bone: "ear" + S4, group: "ear" + S4, thin: true };
       const ek = lop && kid ? 0.82 : 1;
@@ -58457,7 +58625,7 @@ void main() {
     if (adult && (male || (params.udder ?? 0.5) > 0.05)) head.push({ name: "udder", part: "udder", bmin: [-0.11, 0.17, -0.44 + HQ], bmax: [0.11, male ? 0.62 : 0.56, -0.2 + HQ], h: (male ? 5e-3 : 42e-4) * r, F: 6, rigidBone: "udder" });
     if (params.horns && params.horns.len > 0) {
       const h = hornCell(params, r), hT = hornTipCell(params);
-      const box4 = (part, hh, from, to) => {
+      const box4 = (part2, hh, from, to) => {
         const bmin = [1e9, 1e9, 1e9], bmax = [-1e9, -1e9, -1e9];
         for (const s of [1, -1]) {
           const pth = hornPath2(params, s), J8 = hornSplit(params, pth);
@@ -58470,7 +58638,7 @@ void main() {
             }
           });
         }
-        head.push({ name: part, part, bmin, bmax, h: hh, F: 6, rigidBone: "head" });
+        head.push({ name: part2, part: part2, bmin, bmax, h: hh, F: 6, rigidBone: "head" });
       };
       const split = hornSplit(params, hornPath2(params, 1)) >= 0;
       box4("horn", h, () => 0, (J8, n) => split ? J8 : n);
@@ -58871,8 +59039,8 @@ void main() {
         col = mix3(COL.hornDark, COL.horn, smoothstep2(0, 0.5, bt));
         col = mix3(col, mul(COL.horn, 1.15), smoothstep2(0.7, 1, bt) * 0.5);
         const hl16 = (params.horns?.len || 0.2) * bt;
-        const ring = Math.pow(0.5 + 0.5 * Math.sin(hl16 * 2 * Math.PI / 9e-3), 3);
-        col = mul(col, 1 - 0.1 * ring * (1 - smoothstep2(0.5, 0.9, bt)));
+        const ring2 = Math.pow(0.5 + 0.5 * Math.sin(hl16 * 2 * Math.PI / 9e-3), 3);
+        col = mul(col, 1 - 0.1 * ring2 * (1 - smoothstep2(0.5, 0.9, bt)));
         if (RIDGES) {
           const u2 = (hl16 - RIDGES.s0) / RIDGES.S, fr = u2 - Math.floor(u2);
           const fade2 = (u2 > -0.6 ? 1 : 0) * (1 - smoothstep2(0.55 * RIDGES.tEnd, RIDGES.tEnd + 0.08, bt));
@@ -59221,8 +59389,8 @@ void main() {
     const asleep = L.postures.some((p) => p.name === "sleep" || p.name === "death") ? 1 : 0;
     const want = b.cudOn && quiet && !asleep ? Math.max(still * L.idle.w, lying) : 0;
     b.cud += (want - b.cud) * (1 - Math.exp(-dt * 3));
-    const rate = 1.3 * (1 - 0.8 * smooth2(0.85, 1, b.chewPh / TAU % 40 / 40));
-    b.chewPh += dt * TAU * rate;
+    const rate = 1.3 * (1 - 0.8 * smooth2(0.85, 1, b.chewPh / TAU2 % 40 / 40));
+    b.chewPh += dt * TAU2 * rate;
     const chew2 = b.cud * (0.5 + 0.5 * Math.sin(b.chewPh));
     b.grind = b.cud;
     if (b.cud > 1e-3) {
@@ -59381,7 +59549,7 @@ void main() {
           mx(P, "headPitch", -0.55, up3);
           mx(P, "headRaise", 0.04 * u2, up3);
           mx(P, "neckReach", 0.015 * u2, up3);
-          mx(P, "jaw", 0.42 + 0.07 * Math.sin(t * TAU * 11), call2 * w);
+          mx(P, "jaw", 0.42 + 0.07 * Math.sin(t * TAU2 * 11), call2 * w);
           mx(P, "jawOmega", 30, w);
           mx(P, "earFlat", 0.3, up3);
           mx(P, "breathAmp", 2.2, call2 * w);
@@ -59400,7 +59568,7 @@ void main() {
         apply(P, w, inst) {
           const t = inst.t;
           const env2 = smooth2(0, 0.12, t) * (1 - smooth2(0.55, 0.95, t)) * w;
-          const s = Math.sin(t * TAU * 4.2);
+          const s = Math.sin(t * TAU2 * 4.2);
           mx(P, "headOmega", 5, env2);
           mx(P, "headRoll", 0.42 * s, env2);
           mx(P, "headYaw", 0.16 * s, env2);
@@ -59580,7 +59748,7 @@ void main() {
           if (inst.dead) return;
           const sh = smooth2(0.7, 0.85, t) * (1 - smooth2(1.12, 1.32, t)) * w;
           mx(P, "headOmega", 5, sh);
-          mx(P, "headRoll", 0.3 * Math.sin((t - 0.7) * TAU * 4.2), sh);
+          mx(P, "headRoll", 0.3 * Math.sin((t - 0.7) * TAU2 * 4.2), sh);
           mx(P, "earTwitch", 2.5, sh);
         }
       };
@@ -60057,12 +60225,12 @@ void main() {
       const s = S4 === "L" ? 1 : -1;
       const base2 = J8["earBase" + S4], tip = J8["earTip" + S4];
       const up3 = norm(sub(tip, base2));
-      const facing = norm(add(mul(hdir6([0, 0, 1]), 0.9), [0.55 * s, 0, 0]));
-      const lat = norm(cross(up3, facing));
+      const facing2 = norm(add(mul(hdir6([0, 0, 1]), 0.9), [0.55 * s, 0, 0]));
+      const lat = norm(cross(up3, facing2));
       const ear = { bone: "ear" + S4, group: "ear" + S4, thin: true };
       ellY({ ...ear, tag: "ear", c: lerp2(base2, tip, 0.42), ydir: up3, lateral: lat, r: [0.034, 0.083, 0.02], k: 0.02 });
       ellY({ ...ear, tag: "eartip", c: lerp2(base2, tip, 0.8), ydir: up3, lateral: lat, r: [0.019, 0.045, 0.013], k: 0.02 });
-      ellY({ ...ear, tag: "earinner", c: add(add(lerp2(base2, tip, 0.5), mul(facing, 0.016)), mul(up3, 0)), ydir: up3, lateral: lat, r: [0.024, 0.075, 0.014], k: 6e-3, carve: true });
+      ellY({ ...ear, tag: "earinner", c: add(add(lerp2(base2, tip, 0.5), mul(facing2, 0.016)), mul(up3, 0)), ydir: up3, lateral: lat, r: [0.024, 0.075, 0.014], k: 6e-3, carve: true });
       m.sphere({ ...H, tag: "earbase", c: add(base2, mul(up3, -0.01)), rad: 0.035, k: 0.035 });
     }
     const side = params.maneSide ?? -1;
@@ -61791,21 +61959,21 @@ void main() {
       const s = S4 === "L" ? 1 : -1;
       const base2 = J8["earBase" + S4], tip = J8["earTip" + S4];
       const up3 = norm(sub(tip, base2));
-      const facing = norm([0.7 * s, 0.05, 1]);
-      const lat = norm(cross(up3, facing));
+      const facing2 = norm([0.7 * s, 0.05, 1]);
+      const lat = norm(cross(up3, facing2));
       const ear = { bone: "ear" + S4, group: "ear" + S4, thin: true };
       const at = (t) => lerp2(base2, tip, t);
       const ek = (1 + 0.45 * juv) * (1 + 0.15 * male);
       const ew = (1 + 1 * juv) * (1.1 + 0.6 * male), eh = (1 + 0.55 * juv) * (0.94 + 0.22 * male);
       const ca = Math.cos(0.16), sa = Math.sin(0.16);
-      const U22 = norm(add(mul(up3, ca), mul(lat, -sa * s))), L2 = norm(cross(U22, facing));
+      const U22 = norm(add(mul(up3, ca), mul(lat, -sa * s))), L2 = norm(cross(U22, facing2));
       const L = len(sub(tip, base2));
-      const pe = (t, l, n = 0) => add(add(add(base2, mul(U22, t * L + 8e-3 * male * smoothstep01(t))), mul(L2, s * (l + 0.012 * male * smoothstep01(t)))), mul(facing, n));
+      const pe = (t, l, n = 0) => add(add(add(base2, mul(U22, t * L + 8e-3 * male * smoothstep01(t))), mul(L2, s * (l + 0.012 * male * smoothstep01(t)))), mul(facing2, n));
       ellY({ ...ear, tag: "ear", c: pe(0.26, 0), ydir: U22, lateral: L2, r: [0.046 * ek, 0.042 * ek, 0.013], k: 0.022 });
       ellY({ ...ear, tag: "ear", c: pe(0.45, 9e-3 * ew), ydir: U22, lateral: L2, r: [0.046 * ew, 0.046 * eh, 85e-4], k: 0.02 });
       ellY({ ...ear, tag: "ear", c: pe(0.64, 4e-3 * ew), ydir: U22, lateral: L2, r: [0.036 * ew, 0.042 * eh, 75e-4], k: 0.018 });
       ellY({ ...ear, tag: "ear", c: pe(0.77, 0), ydir: U22, lateral: L2, r: [0.025 * ew, 0.03 * eh, 65e-4], k: 0.016 });
-      ellY({ ...ear, tag: "earinner", c: add(pe(0.54, 2e-3 * ew), mul(facing, 0.0102)), ydir: U22, lateral: L2, r: [0.028 * ew, 0.04 * eh, 5e-3], k: 0.01, carve: true });
+      ellY({ ...ear, tag: "earinner", c: add(pe(0.54, 2e-3 * ew), mul(facing2, 0.0102)), ydir: U22, lateral: L2, r: [0.028 * ew, 0.04 * eh, 5e-3], k: 0.01, carve: true });
     }
     const pawK = 1 + 0.1 * juv, pawL = 1 + 0.25 * juv;
     for (const S4 of ["L", "R"]) {
@@ -62888,7 +63056,7 @@ void main() {
     }
     const walkW = smooth2(0.15, 0.6, vn) * (1 - smooth2(1.8, 2.6, vn)) * P.gaitW;
     if (walkW > 0.01) {
-      const nod = 0.5 + 0.5 * Math.cos(2 * TAU * (e.phase - 0.27 - 0.06));
+      const nod = 0.5 + 0.5 * Math.cos(2 * TAU2 * (e.phase - 0.27 - 0.06));
       P.headRaise -= 0.014 * nod * walkW;
       P.headPitch += 0.04 * nod * walkW;
     }
@@ -62902,7 +63070,7 @@ void main() {
     for (const a of L.oneshots) {
       if (a.name !== "drink" || a.w <= 0) continue;
       const w = sm7(a.w);
-      const lap = Math.max(0, Math.sin(a.t * 1.8 * TAU));
+      const lap = Math.max(0, Math.sin(a.t * 1.8 * TAU2));
       mx(P, "jaw", 0.06 + 0.12 * lap * lap, w);
       mx(P, "earFlat", 0.15, w);
     }
@@ -63573,7 +63741,7 @@ void main() {
     const d = norm4(rootOf2(F));
     return { dir: norm4([d[0] + 0.25 * (params.earOut || 0), d[1], d[2] + 0.35 * (params.earFwd || 0)]), len: F.len * (params.earSize ?? 1) };
   }
-  function earSpine(base2, S4, params, steps = 96) {
+  function earSpine(base2, S4, params, steps2 = 96) {
     const s = S4 === "L" || S4 === 1 ? 1 : -1;
     const type = earType(params);
     const F = formOf2(params);
@@ -63590,8 +63758,8 @@ void main() {
     const twistAt = (u2) => Bt * ramp2(u2, F.twistS0 ?? F.s0, F.twistPow ?? 1);
     const pts = [base2], fr = [{ d: d0, h: f0, l: lat }];
     let o = base2, d = d0, h = f0, l = lat;
-    for (let k = 1; k <= steps; k++) {
-      const u0 = (k - 1) / steps, u1 = k / steps;
+    for (let k = 1; k <= steps2; k++) {
+      const u0 = (k - 1) / steps2, u1 = k / steps2;
       const da = foldAt(u1) - foldAt(u0), db = sweepAt(u1) - sweepAt(u0), dt = twistAt(u1) - twistAt(u0);
       const dPrev = d;
       {
@@ -63615,11 +63783,11 @@ void main() {
       d = norm4(d);
       h = norm4(sub2(h, mul3(d, dot4(h, d))));
       l = cross4(d, h);
-      o = add3(o, mul3(norm4(add3(dPrev, d)), len2 / steps));
+      o = add3(o, mul3(norm4(add3(dPrev, d)), len2 / steps2));
       pts.push(o);
       fr.push({ d, h, l });
     }
-    return { type, F, s, d0, f0, lat, pts, fr, L: len2, W: F.width * len2 * (params.earWide ?? 1), steps, tip: o };
+    return { type, F, s, d0, f0, lat, pts, fr, L: len2, W: F.width * len2 * (params.earWide ?? 1), steps: steps2, tip: o };
   }
   function earLeaf(base2, S4, params) {
     const sp = earSpine(base2, S4, params);
@@ -64933,12 +65101,12 @@ void main() {
     b.wagAge += dt;
     const wa = Math.sin(Math.PI * clamp3(b.wagAge / 2.4, 0, 1)) * b.wagAmp;
     b.wag = wa * c;
-    b.wagPh += dt * TAU * 3.2;
+    b.wagPh += dt * TAU2 * 3.2;
     if (wa > 1e-3) P.tailWag = Math.max(P.tailWag, wa * (1 - c));
     const walkW = smooth2(0.1, 0.5, vn) * (1 - smooth2(3, 4, vn)) * P.gaitW;
     if (walkW > 1e-3 && g) {
       const trotK = smooth2(1.3, 1.9, vn);
-      const ph = TAU * (e.phase - (g.off ? g.off[2] : 0));
+      const ph = TAU2 * (e.phase - (g.off ? g.off[2] : 0));
       const amp = lerp3(0.045, 0.03, trotK) * (piglet ? 0.7 : 1);
       P.roll += amp * Math.sin(ph) * walkW;
       P.side += 6e-3 * u2 * Math.sin(ph) * walkW;
@@ -64970,7 +65138,7 @@ void main() {
       P.headPos.addScaledVector(fw, 0.04 * s * push * w);
       P.headPos.y += (-0.012 * push + 0.035 * flick) * s * w;
       P.headPitch += (0.12 * push - 0.18 * flick) * w;
-      P.headYaw += 0.12 * Math.sin(b.rootPh * 0.37 * TAU) * w;
+      P.headYaw += 0.12 * Math.sin(b.rootPh * 0.37 * TAU2) * w;
       P.fwd += 0.015 * u2 * push * w;
       mx(P, "jaw", 0.03 + 0.05 * flick, w);
       b.sniff = Math.max(b.sniff, w);
@@ -65002,7 +65170,7 @@ void main() {
     const sn = e.bone.snout;
     if (!sn) return;
     const awake = 1 - P.eyelid;
-    b.twitchPh += dt * TAU * (2.5 + 3.5 * b.sniff);
+    b.twitchPh += dt * TAU2 * (2.5 + 3.5 * b.sniff);
     const a = b.sniff * awake;
     if (a < 1e-3) return;
     const tw = Math.pow(Math.max(0, Math.sin(b.twitchPh)), 2) * a;
@@ -65081,9 +65249,9 @@ void main() {
           return new Vector3(q[0] - a[0], q[1] - a[1], q[2] - a[2]).normalize();
         };
         const sp = earSpine(rb, S4, P0), q3 = sp.steps / 3 | 0, mid2 = sp.steps >> 1;
-        const leaf = earLeaf(rb, S4, P0);
+        const leaf2 = earLeaf(rb, S4, P0);
         const pts = [];
-        for (const u2 of [0.3, 0.55, 0.8, 1]) for (const a of [-0.85, 0, 0.85]) pts.push(off(leaf.mid(u2, a).p));
+        for (const u2 of [0.3, 0.55, 0.8, 1]) for (const a of [-0.85, 0, 0.85]) pts.push(off(leaf2.mid(u2, a).p));
         return {
           lift: 0,
           tuck: 0,
@@ -65324,11 +65492,11 @@ void main() {
         apply(P, w, inst, L) {
           flop(P, w, inst, L, false);
           const c = smooth2(1.8, 3, inst.t) * w;
-          const r = 0.5 - 0.5 * Math.cos(TAU * 0.22 * Math.max(0, inst.t - 1.8));
+          const r = 0.5 - 0.5 * Math.cos(TAU2 * 0.22 * Math.max(0, inst.t - 1.8));
           P.roll += inst.side * 0.35 * r * c;
           for (let i = 0; i < 4; i++) {
             P.legs[i].spread += 0.25 * r * c;
-            P.legs[i].fold += 0.3 * Math.max(0, Math.sin(TAU * 0.44 * inst.t + i)) * r * c;
+            P.legs[i].fold += 0.3 * Math.max(0, Math.sin(TAU2 * 0.44 * inst.t + i)) * r * c;
           }
           P.headRoll += inst.side * 0.2 * r * c;
         }
@@ -65436,7 +65604,7 @@ void main() {
           P.dropH += (0.16 * crouch - 0.09 * up3) * env2;
           P.pitch += 0.05 * (up3 - crouch) * env2;
           const k = Math.sin(Math.PI * clamp3(t / inst.dur, 0, 1));
-          P.headYaw += inst.toss * 0.35 * Math.sin(TAU * t / (2 * T2)) * k * w;
+          P.headYaw += inst.toss * 0.35 * Math.sin(TAU2 * t / (2 * T2)) * k * w;
           P.headRoll += inst.toss * 0.2 * up3 * env2;
           P.roll -= inst.toss * 0.06 * up3 * env2;
           P.headPitch -= 0.15 * up3 * env2;
@@ -65870,13 +66038,13 @@ void main() {
       const L = Math.hypot(tip[0] - base2[0], tip[1] - base2[1], tip[2] - base2[2]);
       const up3 = norm(sub(tip, base2));
       const facing0 = params.lop ? norm([-0.3 * s, 0, 0.9]) : norm([0.75 * s, 0.05, 0.6]);
-      const facing = norm(sub(facing0, mul(up3, facing0[0] * up3[0] + facing0[1] * up3[1] + facing0[2] * up3[2])));
-      const lat = norm(cross(up3, facing));
+      const facing2 = norm(sub(facing0, mul(up3, facing0[0] * up3[0] + facing0[1] * up3[1] + facing0[2] * up3[2])));
+      const lat = norm(cross(up3, facing2));
       const ear = { bone: "ear" + S4, group: "ear" + S4, thin: true };
       const w = params.earWidth || 1;
       m.cone({ ...ear, tag: "earbase", a: lerp2(base2, tip, -0.05), b: lerp2(base2, tip, 0.2), ra: 9e-3, rb: 85e-4, k: 0.012 });
       ellY({ ...ear, tag: "ear", c: lerp2(base2, tip, 0.52), ydir: up3, lateral: lat, r: [0.0158 * w, 0.5 * L, 34e-4], k: 0.01 });
-      ellY({ ...ear, tag: "earinner", c: add(add(lerp2(base2, tip, 0.56), mul(facing, 36e-4)), mul(up3, 0)), ydir: up3, lateral: lat, r: [0.012 * w, 0.44 * L, 28e-4], k: 3e-3, carve: true });
+      ellY({ ...ear, tag: "earinner", c: add(add(lerp2(base2, tip, 0.56), mul(facing2, 36e-4)), mul(up3, 0)), ydir: up3, lateral: lat, r: [0.012 * w, 0.44 * L, 28e-4], k: 3e-3, carve: true });
     }
     for (const S4 of ["L", "R"]) {
       const s = S4 === "L" ? 1 : -1;
@@ -66164,12 +66332,12 @@ void main() {
         col = COL.face;
         const g3 = (cc, rr) => Math.exp(-(((Math.abs(h[0]) - cc[0]) / rr[0]) ** 2 + ((h[1] - cc[1]) / rr[1]) ** 2 + ((h[2] - cc[2]) / rr[2]) ** 2));
         col = mix3(col, COL.cheek, g3([0.017, -0.02, -5e-3], [0.01, 0.012, 0.02]));
-        let ring = 0;
+        let ring2 = 0;
         for (const e of eyePrims) {
           const de = SDFModel.dist(e, p[0], p[1], p[2]);
-          ring = Math.max(ring, smoothstep2(55e-4, 15e-4, Math.abs(de)));
+          ring2 = Math.max(ring2, smoothstep2(55e-4, 15e-4, Math.abs(de)));
         }
-        col = mix3(col, COL.eyeRing, ring * 0.6);
+        col = mix3(col, COL.eyeRing, ring2 * 0.6);
         const lips = g3([6e-3, -0.03, 0.036], [9e-3, 6e-3, 0.014]);
         const chinW = r === 6 ? 0.9 : smoothstep2(-0.028, -0.036, h[1]) * smoothstep2(-0.2, -0.7, n[1]);
         col = mix3(col, COL.belly, clamp2(Math.max(lips * 0.7, chinW), 0, 1));
@@ -66373,7 +66541,7 @@ void main() {
     const b = B12(e), P = e.P, cfg = e.cfg;
     const sn = e.bone.snout;
     const awake = 1 - P.eyelid;
-    b.twitchPh += dt * TAU * b.twitchRate;
+    b.twitchPh += dt * TAU2 * b.twitchRate;
     const tw = Math.pow(Math.max(0, Math.sin(b.twitchPh)), 2) * b.twitchAmp * awake * (e.lod >= 2 ? 0 : 1);
     if (sn && tw > 1e-4) {
       const base2 = tv().setFromMatrixPosition(sn.matrixWorld);
@@ -66617,7 +66785,7 @@ void main() {
           if (o.twist) {
             const tw = Math.sin(PI6 * xp) * inst.side;
             mx(P, "bend", 0.45 * tw, k0);
-            mx(P, "roll", 0.3 * Math.sin(TAU * xp) * inst.side, k0);
+            mx(P, "roll", 0.3 * Math.sin(TAU2 * xp) * inst.side, k0);
             mx(P, "headYaw", -0.4 * tw, k0);
           }
         } else {
@@ -66699,7 +66867,7 @@ void main() {
           mx(P, "legGait", 0, w);
           raiseFront(P, up3, 0.35, 0.02);
           mx(P, "dropH", -0.02, up3);
-          const wipe = 0.5 - 0.5 * Math.cos(t * TAU * 1.1);
+          const wipe = 0.5 - 0.5 * Math.cos(t * TAU2 * 1.1);
           mx(P, "headPitch", 0.9 + 0.3 * wipe, up3);
           mx(P, "headRaise", -0.03 / cfg.unit, up3);
           mx(P, "lookW", 0, up3);
@@ -66713,7 +66881,7 @@ void main() {
             P.legs[i].target.lerp(tp, pawIn / Math.max(1e-3, P.legs[i].reach + pawIn));
             mxLeg(P, i, "reach", 1, pawIn);
           }
-          mx(P, "jaw", 0.14 * Math.max(0, Math.sin(t * TAU * 2.2)) * (1 - wipe), up3);
+          mx(P, "jaw", 0.14 * Math.max(0, Math.sin(t * TAU2 * 2.2)) * (1 - wipe), up3);
           mx(P, "jawOmega", 25, up3);
         }
       };
@@ -67413,13 +67581,13 @@ void main() {
       const L = Math.hypot(tip[0] - base2[0], tip[1] - base2[1], tip[2] - base2[2]);
       const up3 = norm(sub(tip, base2));
       const facing0 = norm([0.55 * s, 0.05, 0.85]);
-      const facing = norm(sub(facing0, mul(up3, dot(facing0, up3))));
-      const lat = norm(cross(up3, facing));
+      const facing2 = norm(sub(facing0, mul(up3, dot(facing0, up3))));
+      const lat = norm(cross(up3, facing2));
       const ear = { bone: "ear" + S4, group: "ear" + S4, thin: true };
       const w = params.earWidth || 1;
       m.cone({ ...ear, tag: "earbase", a: lerp2(base2, tip, -0.15), b: lerp2(base2, tip, 0.18), ra: 42e-4, rb: 36e-4, k: 4e-3 });
       ellY({ ...ear, tag: "ear", c: lerp2(base2, tip, 0.5), ydir: up3, lateral: lat, r: [86e-4 * w, 0.52 * L, 15e-4], k: 3e-3 });
-      ellY({ ...ear, tag: "earinner", c: add(lerp2(base2, tip, 0.52), mul(facing, 17e-4)), ydir: up3, lateral: lat, r: [73e-4 * w, 0.45 * L, 13e-4], k: 1e-3, carve: true });
+      ellY({ ...ear, tag: "earinner", c: add(lerp2(base2, tip, 0.52), mul(facing2, 17e-4)), ydir: up3, lateral: lat, r: [73e-4 * w, 0.45 * L, 13e-4], k: 1e-3, carve: true });
     }
     const toes = (g, bone, Wr, Mp, Tp, s, spec, claw) => {
       const fwd = norm([Tp[0] - Mp[0], 0, Tp[2] - Mp[2]]);
@@ -68083,7 +68251,7 @@ void main() {
     b.sRate = (b.sRate ?? b.sniffRate) + (b.sniffRate - (b.sRate ?? b.sniffRate)) * ka;
     b.sAmp = (b.sAmp ?? 0) + (b.sniffAmp - (b.sAmp ?? 0)) * ka;
     b.wAmp = (b.wAmp ?? 0) + (b.whiskAmp - (b.wAmp ?? 0)) * ka;
-    b.sniffPh += dt * TAU * b.sRate;
+    b.sniffPh += dt * TAU2 * b.sRate;
     const sn = e.bone.snout;
     const tw = (0.5 - 0.5 * Math.cos(b.sniffPh)) * b.sAmp * awake;
     if (sn && tw > 1e-4) {
@@ -68233,8 +68401,8 @@ void main() {
     b.scanW += ((b.scanOn ? 1 : 0) * idle - b.scanW) * (1 - Math.exp(-dt * 3));
     if (b.scanW > 0.01) {
       b.scanPh += dt * 0.6;
-      mx(P, "headYaw", 0.45 * Math.sin(b.scanPh * TAU) + 0.1 * Math.sin(b.scanPh * TAU * 3.1), b.scanW);
-      mx(P, "headPitch", 0.2 + 0.12 * Math.sin(b.scanPh * TAU * 1.7), b.scanW);
+      mx(P, "headYaw", 0.45 * Math.sin(b.scanPh * TAU2) + 0.1 * Math.sin(b.scanPh * TAU2 * 3.1), b.scanW);
+      mx(P, "headPitch", 0.2 + 0.12 * Math.sin(b.scanPh * TAU2 * 1.7), b.scanW);
       P.headRaise += 15e-4 * Math.sin(b.sniffPh) * b.sniffAmp * b.scanW / cfg.unit;
     }
     const f = b.scurry;
@@ -68451,7 +68619,7 @@ void main() {
           const lick2 = smooth2(2.9, 3.3, t) * (1 - smooth2(4, 4.5, t));
           sitUp(P, body, e, lerp3(0.72, 0.35, lick2));
           const big = smooth2(1.2, 1.6, t) * (1 - smooth2(4.2, 4.5, t));
-          const ph = TAU * (5.5 * t - 2.9 * Math.max(0, Math.min(t, 1.6) - 1.2) - 2.9 * Math.max(0, t - 1.6));
+          const ph = TAU2 * (5.5 * t - 2.9 * Math.max(0, Math.min(t, 1.6) - 1.2) - 2.9 * Math.max(0, t - 1.6));
           const face2 = body * (1 - lick2);
           mx(P, "headPitch", 0.55 + 0.16 * Math.sin(ph), face2);
           mx(P, "headRaise", -4e-3 / e.cfg.unit, face2);
@@ -68492,12 +68660,12 @@ void main() {
           sitUp(P, body, e, 0.72);
           mx(P, "headPitch", lerp3(0.45, 0.05, pause), body);
           mx(P, "lookW", 0, body * (1 - pause));
-          const g = Math.max(0, Math.sin(t * TAU * 6)) * (1 - pause);
+          const g = Math.max(0, Math.sin(t * TAU2 * 6)) * (1 - pause);
           mx(P, "jaw", 0.16 * g, body);
           mx(P, "jawOmega", 40, up3);
           mx(P, "earFlat", 0.1, up3);
           const tp = tv();
-          const turn2 = Math.sin(t * TAU * 0.4);
+          const turn2 = Math.sin(t * TAU2 * 0.4);
           for (let i = 0; i < 2; i++) {
             const sdI = i === 0 ? 1 : -1;
             nearMouth(e, 6e-3, 6e-3 + 8e-3 * pause + 15e-4 * turn2 * sdI, sdI * 45e-4, tp);
@@ -69162,11 +69330,11 @@ void main() {
     const cell = TL * CELL5 * (V5.cellK || 1);
     const rzAt = (u2) => Math.min(0.045, u2 * 0.9 + 3e-3, 0.012 + 0.033 * Math.max(0, Math.min(1, (u2 - 0.12) / 0.16)));
     const stepAt = (u2) => Math.max(3e-3, Math.min(75e-4, rzAt(u2) / 4.5));
-    const station = (u2, part = "body", extra = {}) => {
+    const station = (u2, part2 = "body", extra = {}) => {
       const rz = rzAt(u2) * TL;
       const hd2 = G23.hd(u2), hw = G23.hw(u2), yc = G23.yc(u2), tag = u2 < 0.24 ? "head" : "body";
-      m.ell({ tag, bone: boneAt(u2), c: [0, yc, G23.z(u2)], r: [hw * G23.wk(u2), hd2, rz], k: 6e-3 * TL, part, ...extra });
-      return m.ell({ tag, bone: boneAt(u2), c: [0, yc - G23.LOW.dy * hd2, G23.z(u2)], r: [hw, G23.LOW.ry * hd2, rz], k: 6e-3 * TL, part, ...extra });
+      m.ell({ tag, bone: boneAt(u2), c: [0, yc, G23.z(u2)], r: [hw * G23.wk(u2), hd2, rz], k: 6e-3 * TL, part: part2, ...extra });
+      return m.ell({ tag, bone: boneAt(u2), c: [0, yc - G23.LOW.dy * hd2, G23.z(u2)], r: [hw, G23.LOW.ry * hd2, rz], k: 6e-3 * TL, part: part2, ...extra });
     };
     for (let u2 = 4e-3; u2 <= G23.pc + 1e-4; u2 += stepAt(u2)) station(Math.min(u2, G23.pc));
     {
@@ -69349,7 +69517,7 @@ void main() {
     const white = params.variant === "white";
     const nT = white ? 12 : 13;
     const h0 = (white ? 0.0105 : 75e-4) * TL * (params.age === "juvenile" ? 0.8 : 1);
-    for (const [part, bone, dir] of [["uteeth", "upperJaw", -1], ["lteeth", "jaw", 1]]) {
+    for (const [part2, bone, dir] of [["uteeth", "upperJaw", -1], ["lteeth", "jaw", 1]]) {
       for (const s of [1, -1]) {
         for (let i = 0; i < nT; i++) {
           const t = (i + 0.5) / nT;
@@ -69366,7 +69534,7 @@ void main() {
           const base2 = sub(p, mul(v, h * 0.35));
           const poly = [[-w * 0.5, 0], [-w * 0.42, h * 0.35], [-w * 0.12, h * 0.85], [0.02 * w, h], [w * 0.16, h * 0.84], [w * 0.44, h * 0.35], [w * 0.5, 0]];
           const th = Math.max(w * 0.34, 22e-4 * TL);
-          const pr = m.fin({ o: base2, u: u2, v, t: th, poly, round: th * 0.45, bone, part, tag: "tooth", k: 6e-4 * TL });
+          const pr = m.fin({ o: base2, u: u2, v, t: th, poly, round: th * 0.45, bone, part: part2, tag: "tooth", k: 6e-4 * TL });
           pr.thin = false;
         }
       }
@@ -69997,8 +70165,8 @@ void main() {
         eyeSpecs(params) {
           const G23 = sharkGeo(params);
           const V5 = G23.V, Ey = G23.eye;
-          const bird = V5.eye.lids === "bird";
-          const spec = { c: [Ey.x, 0, 0], r: Ey.r, back: 0, yaw: 1.38, pitch: 0.05, lid: 0, R: Ey.r * (bird ? 1.1 : 1), d: bird ? Ey.r * 0.42 : 0, off: 0, tilt: 0, irisZ: Ey.r * (bird ? 0.42 : 0.3), irisR: Ey.r * (bird ? 0.84 : 0.95) };
+          const bird2 = V5.eye.lids === "bird";
+          const spec = { c: [Ey.x, 0, 0], r: Ey.r, back: 0, yaw: 1.38, pitch: 0.05, lid: 0, R: Ey.r * (bird2 ? 1.1 : 1), d: bird2 ? Ey.r * 0.42 : 0, off: 0, tilt: 0, irisZ: Ey.r * (bird2 ? 0.42 : 0.3), irisR: Ey.r * (bird2 ? 0.84 : 0.95) };
           const iris = V5.eye.iris.map((h) => srgb(h));
           const look = {
             pupil: "round",
@@ -70358,8 +70526,8 @@ void main() {
       const len2 = Math.hypot(...sub(tip, base2));
       const fwd = norm([-s * up3[2], 0, Math.abs(up3[0])]);
       const tiltB = (params.ear === "droop" ? 80 : 55) * Math.PI / 180;
-      const facing = norm(add(mul([0, -1, 0], Math.cos(tiltB)), mul(fwd, Math.sin(tiltB))));
-      const lat = norm(cross(up3, facing));
+      const facing2 = norm(add(mul([0, -1, 0], Math.cos(tiltB)), mul(fwd, Math.sin(tiltB))));
+      const lat = norm(cross(up3, facing2));
       const fc = norm(cross(lat, up3));
       const ear = { bone: "ear" + S4, group: "ear" + S4, thin: true };
       m.cone({ ...ear, tag: "earstalk", a: add(base2, mul(up3, 4e-3)), b: lerp2(base2, tip, 0.3), ra: 0.0115, rb: 95e-4, k: 0.01 });
@@ -70956,8 +71124,8 @@ void main() {
         col = mix3(COL.hornDark, COL.horn, smoothstep2(0, 0.35, bt));
         col = mix3(col, mul(COL.horn, 1.12), smoothstep2(0.75, 1, bt) * 0.5);
         const hlen = (params.horns?.turns || 1) * 0.5 * bt;
-        const ring = 0.5 + 0.5 * Math.sin(hlen * 2 * Math.PI / 0.012);
-        col = mul(col, 1 - 0.14 * ring * (1 - smoothstep2(0.8, 1, bt)));
+        const ring2 = 0.5 + 0.5 * Math.sin(hlen * 2 * Math.PI / 0.012);
+        col = mul(col, 1 - 0.14 * ring2 * (1 - smoothstep2(0.8, 1, bt)));
         col = mul(col, 0.9 + 0.2 * vnoise3(p[0] * 300, p[1] * 60, p[2] * 300));
       } else {
         const h = HL(p);
@@ -71315,10 +71483,10 @@ void main() {
     const quiet = L.oneshots.some((a) => !a.stopping && a.name !== "hit" && a.name !== "headshake" && a.name !== "eat") ? 0 : 1;
     const want = b.cudOn && quiet && !asleep ? Math.max(still * L.idle.w, lying) : 0;
     b.cud += (Math.max(want, chewW) - b.cud) * (1 - Math.exp(-dt * 4));
-    const rate = chewRate * (1 - 0.85 * smooth2(0.88, 1, b.chewPh / TAU % 50 / 50));
+    const rate = chewRate * (1 - 0.85 * smooth2(0.88, 1, b.chewPh / TAU2 % 50 / 50));
     const prev = b.chewPh;
-    b.chewPh += dt * TAU * rate;
-    if (Math.floor(prev / TAU / 50) !== Math.floor(b.chewPh / TAU / 50)) b.chewSide = (b.chewSide || 0) + PI8;
+    b.chewPh += dt * TAU2 * rate;
+    if (Math.floor(prev / TAU2 / 50) !== Math.floor(b.chewPh / TAU2 / 50)) b.chewSide = (b.chewSide || 0) + PI8;
     b.grind = b.cud;
     if (b.cud > 1e-3 && !eat4) {
       const chew2 = 0.5 + 0.5 * Math.sin(b.chewPh);
@@ -71472,7 +71640,7 @@ void main() {
           mx(P, "headPitch", -0.4, up3);
           mx(P, "headRaise", 0.03 * u2, up3);
           mx(P, "neckReach", 0.02 * u2, up3);
-          mx(P, "jaw", 0.34 + 0.06 * Math.sin(t * TAU * 9), call2 * w);
+          mx(P, "jaw", 0.34 + 0.06 * Math.sin(t * TAU2 * 9), call2 * w);
           mx(P, "jawOmega", 30, w);
           mx(P, "earFlat", 0.25, up3);
           mx(P, "breathAmp", 2.2, call2 * w);
@@ -71490,7 +71658,7 @@ void main() {
         apply(P, w, inst) {
           const t = inst.t;
           const env2 = smooth2(0, 0.12, t) * (1 - smooth2(0.55, 0.95, t)) * w;
-          const s = Math.sin(t * TAU * 4.4);
+          const s = Math.sin(t * TAU2 * 4.4);
           mx(P, "headOmega", 5, env2);
           mx(P, "headRoll", 0.45 * s, env2);
           mx(P, "headYaw", 0.14 * s, env2);
@@ -72156,18 +72324,18 @@ void main() {
   // src/snake-model/mouth.js
   function mouthAt(x, y, along, turn2, back, inward, youth, jaw) {
     const wide = Math.max(0.02, hollow(along, youth, jaw)), at = Math.min(1.2, Math.abs(x) / wide);
-    const facing = Math.max((turn2 - 0.2) / 0.4, inward ? (turn2 + 0.4) / 0.4 : -1, along < 0.3 ? (back - 0.2) / 0.4 : -1);
+    const facing2 = Math.max((turn2 - 0.2) / 0.4, inward ? (turn2 + 0.4) / 0.4 : -1, along < 0.3 ? (back - 0.2) / 0.4 : -1);
     if (jaw && y > 0.04 && sheath(x, y, along) < 0.012) return 1;
     const high = jaw ? y - 0.035 : 0.172 - 0.066 * at ** 2 + 0.016 - y;
-    return Math.max(-1, Math.min(1, facing, (wide + 8e-3 - Math.abs(x)) / 0.016, high / 0.012, (0.97 - along) / 0.02, (along + 0.06) / 0.02));
+    return Math.max(-1, Math.min(1, facing2, (wide + 8e-3 - Math.abs(x)) / 0.016, high / 0.012, (0.97 - along) / 0.02, (along + 0.06) / 0.02));
   }
   function sculptFangs(model3, base2, long, youth, kind) {
-    const wide = FANG.apart * slim(0.72, youth), part = { bone: "fang", group: "fang", part: "fang" };
+    const wide = FANG.apart * slim(0.72, youth), part2 = { bone: "fang", group: "fang", part: "fang" };
     const reach = kind === "long" ? 1.38 : 1, stout = kind === "crystal" ? 1.25 : kind === "long" ? 1.12 : 1;
     const fang = (across, size, end) => {
       const at = (t) => [base2[0] + across * long, base2[1] + long * size * (0.075 * t ** 2 - 0.012 * Math.sin(Math.PI * t)), base2[2] - long * FANG.long * size * t];
       const thick = (t) => long * stout * (0.0205 * (1 - t) ** 0.75 + 12e-4);
-      for (let i = 0; i < 12 * end; i++) model3.cone({ ...part, tag: "fang", a: at(i / 12), b: at((i + 1) / 12), ra: thick(i / 12), rb: thick((i + 1) / 12), k: 2e-3 * long });
+      for (let i = 0; i < 12 * end; i++) model3.cone({ ...part2, tag: "fang", a: at(i / 12), b: at((i + 1) / 12), ra: thick(i / 12), rb: thick((i + 1) / 12), k: 2e-3 * long });
       return at;
     };
     for (const side of [1, -1]) {
@@ -72175,9 +72343,9 @@ void main() {
       if (kind === "double") fang(side * (wide - 0.052), 0.84, 1);
       if (kind === "venom") {
         const tip = at(1);
-        model3.ell({ ...part, tag: "drop", c: [tip[0], tip[1], tip[2] - 0.012 * long], r: [0.0145 * long, 0.0145 * long, 0.021 * long], k: 6e-3 * long });
+        model3.ell({ ...part2, tag: "drop", c: [tip[0], tip[1], tip[2] - 0.012 * long], r: [0.0145 * long, 0.0145 * long, 0.021 * long], k: 6e-3 * long });
       }
-      model3.ell({ ...part, tag: "sheath", c: [base2[0] + side * (wide - (kind === "double" ? 0.022 : 0)) * long, base2[1], base2[2] - 0.026 * long], r: [(kind === "double" ? 0.058 : 0.034) * long, 0.04 * long, 0.066 * long], axis: [0, 0.05, -1], k: 0.012 * long });
+      model3.ell({ ...part2, tag: "sheath", c: [base2[0] + side * (wide - (kind === "double" ? 0.022 : 0)) * long, base2[1], base2[2] - 0.026 * long], r: [(kind === "double" ? 0.058 : 0.034) * long, 0.04 * long, 0.066 * long], axis: [0, 0.05, -1], k: 0.012 * long });
     }
   }
   function fangBox(base2, long) {
@@ -72357,11 +72525,11 @@ void main() {
   });
 
   // src/snake-model/rattle.js
-  function ringsOf(count) {
+  function ringsOf(count2) {
     const sizes = [], starts = [0];
-    for (let i = 0; i < count; i++) {
-      sizes.push(count === 1 ? 0.9 : WIDTHS[count - 1 - i] / WIDTHS[count - 1]);
-      starts.push(starts[i] + sizes[i] * (count === 1 ? 2.1 : i === count - 1 ? 1.25 : 0.74));
+    for (let i = 0; i < count2; i++) {
+      sizes.push(count2 === 1 ? 0.9 : WIDTHS[count2 - 1 - i] / WIDTHS[count2 - 1]);
+      starts.push(starts[i] + sizes[i] * (count2 === 1 ? 2.1 : i === count2 - 1 ? 1.25 : 0.74));
     }
     return { sizes, starts };
   }
@@ -72370,16 +72538,16 @@ void main() {
     const x = t < 0.36 ? (0.36 - t) / 0.36 : (t - 0.36) / 0.64;
     return 1 - 0.25 * x ** (t < 0.36 ? 5 : 2.5) - 0.022 * Math.exp(-(((t - 0.74) / 0.06) ** 2));
   }
-  function rattleBox(end, tail, count, split) {
-    const { high, y0, z0, long } = sizeOf(end, tail, count, split), wide = high * 0.8 + (split ? high * APART + LEAN * long : 0);
+  function rattleBox(end, tail, count2, split) {
+    const { high, y0, z0, long } = sizeOf(end, tail, count2, split), wide = high * 0.8 + (split ? high * APART + LEAN * long : 0);
     return { bmin: [-wide, y0 - high * 1.15, z0 - long - high * 0.2], bmax: [wide, y0 + high * 1.15, z0 + high * 0.2] };
   }
-  function sculptRattle(model3, bone, end, tail, count, split) {
-    const { sizes, starts } = ringsOf(count), { high, y0, z0, long } = sizeOf(end, tail, count, split);
+  function sculptRattle(model3, bone, end, tail, count2, split) {
+    const { sizes, starts } = ringsOf(count2), { high, y0, z0, long } = sizeOf(end, tail, count2, split);
     const rattle2 = (side) => {
       const shape = model3.ell({ bone, part: "rattle", group: "rattle", tag: "rattle", c: [0, y0, z0 - long / 2], r: [long, long, long], k: 0 });
-      const ring = (i, x, y, s) => {
-        const from2 = starts[i], size = sizes[i], len2 = starts[i + 1] - from2, button = i === count - 1;
+      const ring2 = (i, x, y, s) => {
+        const from2 = starts[i], size = sizes[i], len2 = starts[i + 1] - from2, button = i === count2 - 1;
         const a = Math.sin(i * 12.9 + 1.7 + side), b = Math.sin(i * 7.3 + 0.6 + side), mid2 = s - from2 - len2 / 2;
         const px2 = x - 0.035 * a * size - 0.05 * b * mid2, py2 = y - 0.03 * b * size - 0.055 * a * mid2;
         const t = (s - from2) / len2, wide = size * swell(clamp5(t, 0, 1), button);
@@ -72393,9 +72561,9 @@ void main() {
       shape.measure = (px2, py2, pz2) => {
         const s = (z0 - pz2) / high, y = (py2 - y0) / high, x = px2 / high - side * (APART + LEAN * Math.max(0, s));
         let d = 1e9;
-        for (let i = 0; i < count; i++) if (s > starts[i] - 0.8 && s < starts[i + 1] + 0.8) d = Math.min(d, ring(i, x, y, s));
-        if (d === 1e9) d = Math.max(-s, s - starts[count], Math.hypot(x, y) - 1);
-        if (count > 1) d = Math.min(d, Math.max(Math.hypot(x / 0.4, y / 0.62) - sizes[count - 1], -s, s - starts[count - 1] - 0.2) * 0.4);
+        for (let i = 0; i < count2; i++) if (s > starts[i] - 0.8 && s < starts[i + 1] + 0.8) d = Math.min(d, ring2(i, x, y, s));
+        if (d === 1e9) d = Math.max(-s, s - starts[count2], Math.hypot(x, y) - 1);
+        if (count2 > 1) d = Math.min(d, Math.max(Math.hypot(x / 0.4, y / 0.62) - sizes[count2 - 1], -s, s - starts[count2 - 1] - 0.2) * 0.4);
         return d * high * 0.72;
       };
     };
@@ -72421,9 +72589,9 @@ void main() {
       WIDTHS = [6.8, 8.2, 9.5, 11.1, 12.3, 13.7, 14.3, 15];
       LEAN = 0.15;
       APART = 0.4;
-      sizeOf = (end, tail, count, split) => {
+      sizeOf = (end, tail, count2, split) => {
         const high = tail * (split ? 1.12 : 1.42);
-        return { high, y0: Math.max(end[1], high + 3e-4), z0: end[2] - tail * 0.52, long: ringsOf(count).starts[count] * high };
+        return { high, y0: Math.max(end[1], high + 3e-4), z0: end[2] - tail * 0.52, long: ringsOf(count2).starts[count2] * high };
       };
     }
   });
@@ -72589,9 +72757,9 @@ void main() {
   // src/snake-model/regions.js
   function snakeRegions2(rig, params, quality) {
     const parts2 = snakeRegions(rig, params, quality);
-    const job = parts2.jobs.flat().find((part) => part.name === "rattle");
+    const job = parts2.jobs.flat().find((part2) => part2.name === "rattle");
     if (job) Object.assign(job, rattleBox(rig.J["v" + SPINE], rig.plan.hw(1), params.rattleSegs, params.rattleSplit));
-    const fangs = parts2.jobs.flat().find((part) => part.name === "fang");
+    const fangs = parts2.jobs.flat().find((part2) => part2.name === "fang");
     if (fangs) Object.assign(fangs, fangBox(rig.J.fangBase, rig.plan.headLen));
     return parts2;
   }
@@ -73291,10 +73459,10 @@ void main() {
           const [ra, rb] = d.legR[k];
           const a = J8[lj[k]], b = J8[lj[k + 1]];
           const parts2 = k <= 2 ? ["body", "leg" + key] : ["leg" + key];
-          for (const part of parts2) {
-            const g = { group: key, part, bone: lb[k] };
+          for (const part2 of parts2) {
+            const g = { group: key, part: part2, bone: lb[k] };
             if (k === 0) {
-              m.cone({ ...g, tag: "coxa", a: add(a, mul(norm(sub(b, a)), -0.6 * M * F)), b, ra: R(ra * thick), rb: R(rb * thick), k: part === "body" ? 0.55 * M * F : 0.1 * M * F });
+              m.cone({ ...g, tag: "coxa", a: add(a, mul(norm(sub(b, a)), -0.6 * M * F)), b, ra: R(ra * thick), rb: R(rb * thick), k: part2 === "body" ? 0.55 * M * F : 0.1 * M * F });
             } else {
               m.cone({ ...g, tag: ["coxa", "troch", "femur", "patella", "tibia", "meta", "tarsus"][k], a, b, ra: R(ra * thick), rb: R(rb * thick), k: 0.07 * M * F });
               if (k < 6) m.sphere({ ...g, tag: "knuckle", c: add(b, mul(norm(sub(b, a)), -rb * 0.25 * M)), rad: R(rb * thick * (k === 2 ? 1.12 : 1.06)), k: 0.07 * M * F });
@@ -74119,16 +74287,16 @@ void main() {
       const s = S4 === "L" ? 1 : -1;
       const base2 = J8["earBase" + S4], tip = J8["earTip" + S4];
       const up3 = norm(sub(tip, base2));
-      const facing = norm([0.32 * s, 0.05, 1]);
-      const lat = norm(cross(up3, facing));
+      const facing2 = norm([0.32 * s, 0.05, 1]);
+      const lat = norm(cross(up3, facing2));
       const L = Math.hypot(...sub(tip, base2));
       const ear = { bone: "ear" + S4, group: "ear" + S4, thin: true };
       const at = (t) => lerp2(base2, tip, t);
       ellY({ ...ear, tag: "ear", c: at(0.22), ydir: up3, lateral: lat, r: [0.036, 0.036, 95e-4], k: 0.012 });
       ellY({ ...ear, tag: "ear", c: at(0.55), ydir: up3, lateral: lat, r: [0.023, 0.034, 68e-4], k: 0.012 });
       ellY({ ...ear, tag: "ear", c: at(0.84), ydir: up3, lateral: lat, r: [85e-4, 0.022, 48e-4], k: 0.01 });
-      ellY({ ...ear, tag: "earinner", c: add(at(0.36), mul(facing, 85e-4)), ydir: up3, lateral: lat, r: [0.024, 0.034, 62e-4], k: 4e-3, carve: true });
-      ellY({ ...ear, tag: "earinner", c: add(at(0.68), mul(facing, 62e-4)), ydir: up3, lateral: lat, r: [0.011, 0.026, 45e-4], k: 3e-3, carve: true });
+      ellY({ ...ear, tag: "earinner", c: add(at(0.36), mul(facing2, 85e-4)), ydir: up3, lateral: lat, r: [0.024, 0.034, 62e-4], k: 4e-3, carve: true });
+      ellY({ ...ear, tag: "earinner", c: add(at(0.68), mul(facing2, 62e-4)), ydir: up3, lateral: lat, r: [0.011, 0.026, 45e-4], k: 3e-3, carve: true });
       void L;
     }
     for (const S4 of ["L", "R"]) {
@@ -75541,8 +75709,8 @@ void main() {
   // src/reputation.js
   function distinction(record) {
     const weights = [["Ambusher", record.bites + record.stops], ["Hunter", record.hunts], ["Tracker", record.bonds]];
-    const [style, count] = weights.sort((a, b) => b[1] - a[1])[0];
-    return count ? style : "Unproven";
+    const [style, count2] = weights.sort((a, b) => b[1] - a[1])[0];
+    return count2 ? style : "Unproven";
   }
 
   // src/client/records.js
@@ -75864,17 +76032,17 @@ void main() {
         morphAttributes[name].push(geometry.morphAttributes[name]);
       }
       if (useGroups) {
-        let count;
+        let count2;
         if (isIndexed) {
-          count = geometry.index.count;
+          count2 = geometry.index.count;
         } else if (geometry.attributes.position !== void 0) {
-          count = geometry.attributes.position.count;
+          count2 = geometry.attributes.position.count;
         } else {
           console.error("THREE.BufferGeometryUtils: .mergeGeometries() failed with geometry at index " + i + ". The geometry must have either an index or a position attribute");
           return null;
         }
-        mergedGeometry.addGroup(offset, count, i);
-        offset += count;
+        mergedGeometry.addGroup(offset, count2, i);
+        offset += count2;
       }
     }
     if (isIndexed) {
@@ -76830,17 +76998,17 @@ void main() {
         return buffer.then(function(res) {
           const byteOffset = extensionDef.byteOffset || 0;
           const byteLength = extensionDef.byteLength || 0;
-          const count = extensionDef.count;
+          const count2 = extensionDef.count;
           const stride = extensionDef.byteStride;
           const source = new Uint8Array(res, byteOffset, byteLength);
           if (decoder.decodeGltfBufferAsync) {
-            return decoder.decodeGltfBufferAsync(count, stride, source, extensionDef.mode, extensionDef.filter).then(function(res2) {
+            return decoder.decodeGltfBufferAsync(count2, stride, source, extensionDef.mode, extensionDef.filter).then(function(res2) {
               return res2.buffer;
             });
           } else {
             return decoder.ready.then(function() {
-              const result = new ArrayBuffer(count * stride);
-              decoder.decodeGltfBuffer(new Uint8Array(result), count, stride, source, extensionDef.mode, extensionDef.filter);
+              const result = new ArrayBuffer(count2 * stride);
+              decoder.decodeGltfBuffer(new Uint8Array(result), count2, stride, source, extensionDef.mode, extensionDef.filter);
               return result;
             });
           }
@@ -76884,15 +77052,15 @@ void main() {
       return Promise.all(pending).then((results) => {
         const nodeObject = results.pop();
         const meshes = nodeObject.isGroup ? nodeObject.children : [nodeObject];
-        const count = results[0].count;
+        const count2 = results[0].count;
         const instancedMeshes = [];
         for (const mesh of meshes) {
           const m = new Matrix4();
           const p = new Vector3();
           const q = new Quaternion();
           const s = new Vector3(1, 1, 1);
-          const instancedMesh = new InstancedMesh(mesh.geometry, mesh.material, count);
-          for (let i = 0; i < count; i++) {
+          const instancedMesh = new InstancedMesh(mesh.geometry, mesh.material, count2);
+          for (let i = 0; i < count2; i++) {
             if (attributes.TRANSLATION) {
               p.fromBufferAttribute(attributes.TRANSLATION, i);
             }
@@ -78769,18 +78937,18 @@ void main() {
       }
       return result.buffer.slice(0, write);
     }
-    function decode(instance2, fun, target, count, size, source, filter) {
+    function decode(instance2, fun, target, count2, size, source, filter) {
       var sbrk = instance2.exports.sbrk;
-      var count4 = count + 3 & ~3;
+      var count4 = count2 + 3 & ~3;
       var tp = sbrk(count4 * size);
       var sp = sbrk(source.length);
       var heap = new Uint8Array(instance2.exports.memory.buffer);
       heap.set(source, sp);
-      var res = fun(tp, count, size, sp, source.length);
+      var res = fun(tp, count2, size, sp, source.length);
       if (res == 0 && filter) {
         filter(tp, count4, size);
       }
-      target.set(heap.subarray(tp, tp + count * size));
+      target.set(heap.subarray(tp, tp + count2 * size));
       sbrk(tp - sbrk(0));
       if (res != 0) {
         throw new Error("Malformed buffer data: " + res);
@@ -78814,20 +78982,20 @@ void main() {
       };
       return worker;
     }
-    function initWorkers(count) {
+    function initWorkers(count2) {
       var source = "self.ready = WebAssembly.instantiate(new Uint8Array([" + new Uint8Array(wasm) + "]), {}).then(function(result) { result.instance.exports.__wasm_call_ctors(); return result.instance; });self.onmessage = " + workerProcess.name + ";" + decode.toString() + workerProcess.toString();
       var blob = new Blob([source], { type: "text/javascript" });
       var url = URL.createObjectURL(blob);
-      for (var i = workers.length; i < count; ++i) {
+      for (var i = workers.length; i < count2; ++i) {
         workers[i] = createWorker(url);
       }
-      for (var i = count; i < workers.length; ++i) {
+      for (var i = count2; i < workers.length; ++i) {
         workers[i].object.postMessage({});
       }
-      workers.length = count;
+      workers.length = count2;
       URL.revokeObjectURL(url);
     }
-    function decodeWorker(count, size, source, mode, filter) {
+    function decodeWorker(count2, size, source, mode, filter) {
       var worker = workers[0];
       for (var i = 1; i < workers.length; ++i) {
         if (workers[i].pending < worker.pending) {
@@ -78837,9 +79005,9 @@ void main() {
       return new Promise(function(resolve, reject) {
         var data = new Uint8Array(source);
         var id = ++requestId;
-        worker.pending += count;
+        worker.pending += count2;
         worker.requests[id] = { resolve, reject };
-        worker.object.postMessage({ id, count, size, source: data, mode, filter }, [data.buffer]);
+        worker.object.postMessage({ id, count: count2, size, source: data, mode, filter }, [data.buffer]);
       });
     }
     function workerProcess(event) {
@@ -78860,28 +79028,28 @@ void main() {
     return {
       ready,
       supported: true,
-      useWorkers: function(count) {
-        initWorkers(count);
+      useWorkers: function(count2) {
+        initWorkers(count2);
       },
-      decodeVertexBuffer: function(target, count, size, source, filter) {
-        decode(instance, instance.exports.meshopt_decodeVertexBuffer, target, count, size, source, instance.exports[filters[filter]]);
+      decodeVertexBuffer: function(target, count2, size, source, filter) {
+        decode(instance, instance.exports.meshopt_decodeVertexBuffer, target, count2, size, source, instance.exports[filters[filter]]);
       },
-      decodeIndexBuffer: function(target, count, size, source) {
-        decode(instance, instance.exports.meshopt_decodeIndexBuffer, target, count, size, source);
+      decodeIndexBuffer: function(target, count2, size, source) {
+        decode(instance, instance.exports.meshopt_decodeIndexBuffer, target, count2, size, source);
       },
-      decodeIndexSequence: function(target, count, size, source) {
-        decode(instance, instance.exports.meshopt_decodeIndexSequence, target, count, size, source);
+      decodeIndexSequence: function(target, count2, size, source) {
+        decode(instance, instance.exports.meshopt_decodeIndexSequence, target, count2, size, source);
       },
-      decodeGltfBuffer: function(target, count, size, source, mode, filter) {
-        decode(instance, instance.exports[decoders[mode]], target, count, size, source, instance.exports[filters[filter]]);
+      decodeGltfBuffer: function(target, count2, size, source, mode, filter) {
+        decode(instance, instance.exports[decoders[mode]], target, count2, size, source, instance.exports[filters[filter]]);
       },
-      decodeGltfBufferAsync: function(count, size, source, mode, filter) {
+      decodeGltfBufferAsync: function(count2, size, source, mode, filter) {
         if (workers.length > 0) {
-          return decodeWorker(count, size, source, decoders[mode], filters[filter]);
+          return decodeWorker(count2, size, source, decoders[mode], filters[filter]);
         }
         return ready.then(function() {
-          var target = new Uint8Array(count * size);
-          decode(instance, instance.exports[decoders[mode]], target, count, size, source, instance.exports[filters[filter]]);
+          var target = new Uint8Array(count2 * size);
+          decode(instance, instance.exports[decoders[mode]], target, count2, size, source, instance.exports[filters[filter]]);
           return target;
         });
       }
@@ -79316,9 +79484,9 @@ void main() {
     return false;
   }
   function clearPath(a, b) {
-    const steps = Math.ceil(Math.hypot(a.x - b.x, a.z - b.z) / 0.4);
-    for (let i = 1; i < steps; i++) {
-      if (blocked(a.x + (b.x - a.x) * i / steps, a.z + (b.z - a.z) * i / steps, "snake")) return false;
+    const steps2 = Math.ceil(Math.hypot(a.x - b.x, a.z - b.z) / 0.4);
+    for (let i = 1; i < steps2; i++) {
+      if (blocked(a.x + (b.x - a.x) * i / steps2, a.z + (b.z - a.z) * i / steps2, "snake")) return false;
     }
     return true;
   }
@@ -79798,8 +79966,8 @@ void main() {
             const tilt = h === 0 ? 0.17 : 0.46 + rng2() * 0.65;
             const body = new CylinderGeometry(radius * 0.82, radius, length, 6);
             const cap = new ConeGeometry(radius * 0.82, radius * 1.35, 6);
-            for (const [part, dy] of [[body, length / 2], [cap, length + radius * 0.675]])
-              add4(part.translate(0, dy, 0).rotateZ(tilt).rotateY(a + h * 2.4), quartz, u2, y + 0.14, v);
+            for (const [part2, dy] of [[body, length / 2], [cap, length + radius * 0.675]])
+              add4(part2.translate(0, dy, 0).rotateZ(tilt).rotateY(a + h * 2.4), quartz, u2, y + 0.14, v);
           }
         }
         for (let k = 0; k < (star2 ? 530 : 90); k++) {
@@ -80144,10 +80312,10 @@ void main() {
           uv.setXY(k, uv.getX(k) * 2 + phase, p.getY(k) * 0.47);
         }
         shape.computeVertexNormals();
-        shapes.push(shape);
+        shapes2.push(shape);
       };
       const { x, z, radius, height } = island;
-      const shapes = [];
+      const shapes2 = [];
       const seed = x * 0.27 + z * 0.81;
       tower(0, 0, radius * 0.94, height, seed);
       for (let n = 0; n < 10; n++) {
@@ -80160,7 +80328,7 @@ void main() {
           seed + n
         );
       }
-      const mesh = new Mesh(mergeGeometries(shapes), calcite);
+      const mesh = new Mesh(mergeGeometries(shapes2), calcite);
       mesh.position.set(x, mineFloor(mine, x, z), z);
       mesh.name = "stalagmite";
       group.add(mesh);
@@ -80362,9 +80530,9 @@ void main() {
             const angle = k * 2.4 + a;
             const body = new CylinderGeometry(w * 0.87, w, size, 6, 1, true);
             const tip = new ConeGeometry(w * 0.87, w * 1.75, 6, 1, true);
-            for (const [part, y] of [[body, size / 2], [tip, size + w * 0.875]]) {
-              part.translate(0, y, 0).rotateZ(tilt).rotateY(angle);
-              add4(part, quartz, cx, 0.08, cz);
+            for (const [part2, y] of [[body, size / 2], [tip, size + w * 0.875]]) {
+              part2.translate(0, y, 0).rotateZ(tilt).rotateY(angle);
+              add4(part2, quartz, cx, 0.08, cz);
             }
           }
         }
@@ -80477,29 +80645,29 @@ void main() {
     for (let i = 0; i < uv.count; i++) {
       const id = root2(i);
       if (!pieces.has(id)) pieces.set(id, { left: 600, right: 0, top: 600, bottom: 0 });
-      const part = pieces.get(id);
+      const part2 = pieces.get(id);
       const u2 = 600 * Math.min(uv.getX(i), 1 - uv.getX(i));
       const v = 600 * uv.getY(i);
-      part.left = Math.min(part.left, u2);
-      part.right = Math.max(part.right, u2);
-      part.top = Math.min(part.top, v);
-      part.bottom = Math.max(part.bottom, v);
+      part2.left = Math.min(part2.left, u2);
+      part2.right = Math.max(part2.right, u2);
+      part2.top = Math.min(part2.top, v);
+      part2.bottom = Math.max(part2.bottom, v);
     }
-    for (const part of pieces.values()) {
-      const u2 = (part.left + part.right) / 2, v = (part.top + part.bottom) / 2;
+    for (const part2 of pieces.values()) {
+      const u2 = (part2.left + part2.right) / 2, v = (part2.top + part2.bottom) / 2;
       if (head) {
-        part.id = part.top < 30 ? 0 : female && part.left < 146 && part.top > 360 && part.bottom - part.top > 130 ? 1 : 2;
+        part2.id = part2.top < 30 ? 0 : female && part2.left < 146 && part2.top > 360 && part2.bottom - part2.top > 130 ? 1 : 2;
       } else if (female) {
-        if (u2 < 190 && v > 340) part.id = 2;
-        else if (v < 160 && u2 > 85) part.id = part.bottom < 95 ? 5 : 3;
-        else if (v < 160 || u2 > 15 && u2 < 130 && v < 320 || part.left > 275 && v < 315) part.id = 0;
-        else part.id = 1;
+        if (u2 < 190 && v > 340) part2.id = 2;
+        else if (v < 160 && u2 > 85) part2.id = part2.bottom < 95 ? 5 : 3;
+        else if (v < 160 || u2 > 15 && u2 < 130 && v < 320 || part2.left > 275 && v < 315) part2.id = 0;
+        else part2.id = 1;
       } else {
-        if (u2 < 190 && v < 150) part.id = 2;
-        else if (u2 < 130 && (v < 260 || v > 365) || part.top > 568) part.id = 0;
-        else if (u2 < 240 && v > 410) part.id = part.bottom < 515 ? 5 : 3;
-        else if (v > 510 || part.left > 260 || part.right < 240 && u2 > 200) part.id = 4;
-        else part.id = 1;
+        if (u2 < 190 && v < 150) part2.id = 2;
+        else if (u2 < 130 && (v < 260 || v > 365) || part2.top > 568) part2.id = 0;
+        else if (u2 < 240 && v > 410) part2.id = part2.bottom < 515 ? 5 : 3;
+        else if (v > 510 || part2.left > 260 || part2.right < 240 && u2 > 200) part2.id = 4;
+        else part2.id = 1;
       }
     }
     return Float32Array.from(parent2, (_, i) => pieces.get(root2(i)).id);
@@ -80834,7 +81002,7 @@ void main() {
     tool.scale.y = axis2.length() / 1.04;
     tool.quaternion.setFromUnitVectors(up, axis2.normalize());
   }
-  function carryTool(actor, tool, lit = false, swing = 0) {
+  function carryTool(actor, tool, lit2 = false, swing = 0) {
     const drive = actor.armDrive || 0;
     const stride = actor.stride || 0;
     const run = stride * (actor.sprint || 0);
@@ -80845,7 +81013,7 @@ void main() {
     );
     tool.position.copy(gripAt(actor, "R", right));
     tool.rotation.set(0.46 - 0.29 * drive + 1.03 * swing, -Math.PI / 2, 0);
-    if (lit) actor.torchGrip = gripAt(actor, "L", new V(0.39, 1.15 + 0.025 * run - 0.035 * drive, 0.35 - 0.078 * drive));
+    if (lit2) actor.torchGrip = gripAt(actor, "L", new V(0.39, 1.15 + 0.025 * run - 0.035 * drive, 0.35 - 0.078 * drive));
   }
   function releasePose(actor) {
     if (!actor.restPose) return;
@@ -80877,7 +81045,7 @@ void main() {
       actor.group.add(strands2);
       actor.flax = strands2;
     }
-    const strands = actor.flax, part = new Object3D();
+    const strands = actor.flax, part2 = new Object3D();
     strands.visible = true;
     for (let k = 0; k < 3; k++) {
       let prev = right;
@@ -80893,11 +81061,11 @@ void main() {
           v.copy(right).add(new V(0.09 + f * 0.13, 0.033 * Math.sin(turn2), 0.033 * Math.cos(turn2)));
         }
         const delta = v.clone().sub(prev);
-        part.position.lerpVectors(prev, v, 0.5);
-        part.scale.set(38e-4, delta.length() + 3e-3, 38e-4);
-        part.quaternion.setFromUnitVectors(up, delta.normalize());
-        part.updateMatrix();
-        strands.setMatrixAt((i - 1) * 3 + k, part.matrix);
+        part2.position.lerpVectors(prev, v, 0.5);
+        part2.scale.set(38e-4, delta.length() + 3e-3, 38e-4);
+        part2.quaternion.setFromUnitVectors(up, delta.normalize());
+        part2.updateMatrix();
+        strands.setMatrixAt((i - 1) * 3 + k, part2.matrix);
         prev = v;
       }
     }
@@ -81019,8 +81187,8 @@ void main() {
         stick([0, y, 0], [x, y + 0.5, z], 0.018, 5e-3, 7430189);
         for (let j = 0; j < 17; j++) {
           const k = 0.42 + 0.05 * j;
-          const leaf = new SphereGeometry(1, 5, 3).scale(0.036, 0.145, 0.01).rotateZ(0.45 * Math.sin(j)).rotateY(a + j);
-          add4(leaf, [10596177, 5665845, 7704892][j % 3], x * k, y + 0.51 - 0.29 * k * k + 0.09 * Math.sin(j), z * k);
+          const leaf2 = new SphereGeometry(1, 5, 3).scale(0.036, 0.145, 0.01).rotateZ(0.45 * Math.sin(j)).rotateY(a + j);
+          add4(leaf2, [10596177, 5665845, 7704892][j % 3], x * k, y + 0.51 - 0.29 * k * k + 0.09 * Math.sin(j), z * k);
         }
       }
       for (const y of [0.57, 0.64]) stick([0, y, 0], [0, y + 0.045, 0], 0.066, 0.066, 16756290);
@@ -81072,7 +81240,7 @@ void main() {
       }
       stick([0, -1.04, 0], [0, -0.98, 0], 0.021, 0.022, 3683630);
     });
-    const rod = model((add4, stick) => {
+    const rod2 = model((add4, stick) => {
       stick([0, -0.23, 0], [0, 2.12, 0], 0.024, 7e-3, 12683841);
       for (let i = 0; i < 14; i++) stick([0, -0.19 + i * 0.025, 0], [0, -0.168 + i * 0.025, 0], 0.029, 0.028, 5716514);
       for (const y of [0.21, 1, 1.65, 2.07]) stick([0, y, 0], [0, y + 0.036, 0], 0.022 - y * 5e-3, 0.022 - y * 5e-3, 15981972);
@@ -81083,7 +81251,7 @@ void main() {
       stick([0, 0.051, 0], [0, 0.108, 0], 0.076, 0.061, 15220505);
     });
     const cord = new LineBasicMaterial({ color: 16248782, transparent: true, opacity: 0.87 });
-    const ring = new Mesh(
+    const ring2 = new Mesh(
       new RingGeometry(0.94, 1, 36).rotateX(-Math.PI / 2),
       new MeshBasicMaterial({ color: 16774350, transparent: true, opacity: 0.66, depthWrite: false })
     );
@@ -81121,9 +81289,9 @@ void main() {
       axe,
       knife,
       staff,
-      rod,
+      rod: rod2,
       bobber,
-      ring,
+      ring: ring2,
       cord
     };
   }
@@ -81234,17 +81402,17 @@ void main() {
     const wood = new MeshStandardMaterial({ color: 5515792, roughness: 0.78 });
     const steel = new MeshStandardMaterial({ color: 5789268, roughness: 0.47, metalness: 0.79 });
     const leather = new MeshStandardMaterial({ color: 4599329, roughness: 0.93 });
-    function part(shape, material, y) {
+    function part2(shape, material, y) {
       const mesh = new Mesh(shape, material);
       mesh.position.y = y;
       mesh.castShadow = true;
       pick12.add(mesh);
       return mesh;
     }
-    part(new CylinderGeometry(0.027, 0.022, 0.97, 14), wood, 0.1);
-    part(new CylinderGeometry(0.049, 0.046, 0.13, 10), steel, 0.515);
+    part2(new CylinderGeometry(0.027, 0.022, 0.97, 14), wood, 0.1);
+    part2(new CylinderGeometry(0.049, 0.046, 0.13, 10), steel, 0.515);
     for (let i = 0; i < 16; i++) {
-      part(new CylinderGeometry(0.027, 0.028, 0.024, 12), leather, -0.365 + i * 0.024).rotation.z = 0.075;
+      part2(new CylinderGeometry(0.027, 0.028, 0.024, 12), leather, -0.365 + i * 0.024).rotation.z = 0.075;
     }
     for (const side of [-1, 1]) {
       const arm = new CylinderGeometry(side > 0 ? 3e-3 : 0.034, 0.048, 0.33, 8, 12);
@@ -81255,7 +81423,7 @@ void main() {
         pos.setXYZ(i, side * t * 0.33, -side * pos.getX(i) * edge - 0.11 * t * t, pos.getZ(i));
       }
       arm.computeVertexNormals();
-      part(arm, steel, 0.52);
+      part2(arm, steel, 0.52);
     }
     return pick12;
   }
@@ -81463,8 +81631,8 @@ void main() {
       }
     }
     const elapsed = Math.min(dt, 0.1) * (striking ? 2.25 : 1);
-    const steps = Math.max(1, Math.ceil(elapsed / 0.05));
-    for (let i = 0; i < steps; i++) animal.update(elapsed / steps);
+    const steps2 = Math.max(1, Math.ceil(elapsed / 0.05));
+    for (let i = 0; i < steps2; i++) animal.update(elapsed / steps2);
   }
 
   // src/client/stagger.js
@@ -81698,6 +81866,710 @@ void main() {
       new VectorKeyframeTrack(pelvis.name + ".position", times, positions),
       ...bones.map((b, i) => new QuaternionKeyframeTrack(b.name + ".quaternion", times, frames[i]))
     ]);
+  }
+
+  // src/client/marvels.js
+  init_three_module();
+  var RARITY_COLORS = [15327944, 8380554, 6272255, 13208575, 16758062];
+  var TAU = Math.PI * 2;
+  var lit = (color, glow = 0, extra = {}) => new MeshStandardMaterial({ color, emissive: color, emissiveIntensity: glow, roughness: 0.55, ...extra });
+  var glowing = (color, opacity = 1) => new MeshBasicMaterial({ color, transparent: opacity < 1, opacity, depthWrite: opacity >= 1, fog: false });
+  function part(group, geometry, material, x = 0, y = 0, z = 0, sx = 1, sy = sx, sz = sx) {
+    const mesh = new Mesh(geometry, material);
+    mesh.position.set(x, y, z);
+    mesh.scale.set(sx, sy, sz);
+    group.add(mesh);
+    return mesh;
+  }
+  var ball = new SphereGeometry(1, 12, 9);
+  var cone = new ConeGeometry(1, 2, 9);
+  var rod = new CylinderGeometry(1, 1, 1, 8);
+  var gem = new OctahedronGeometry(1);
+  var leaf = new CircleGeometry(1, 12);
+  var ring = new RingGeometry(0.82, 1, 40);
+  var disk = new CircleGeometry(1, 40);
+  function softDot() {
+    const canvas2 = document.createElement("canvas");
+    canvas2.width = canvas2.height = 64;
+    const ctx = canvas2.getContext("2d"), fade2 = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+    fade2.addColorStop(0, "#fff");
+    fade2.addColorStop(0.25, "#ffffffcc");
+    fade2.addColorStop(1, "#fff0");
+    ctx.fillStyle = fade2;
+    ctx.fillRect(0, 0, 64, 64);
+    return new CanvasTexture(canvas2);
+  }
+  var shapes = {
+    feathers(group, color) {
+      for (const side of [-1, 1]) {
+        const blade2 = part(group, cone, lit(color, 0.35), 0.03 * side, 0.02, 0, 0.055, 0.2, 0.012);
+        blade2.rotation.z = -0.5 + side * 0.12;
+      }
+    },
+    blooms(group, color) {
+      for (let i = 0; i < 6; i++) {
+        const a = i * TAU / 6;
+        part(group, ball, lit(color, 0.3), 0.09 * Math.cos(a), 0, 0.09 * Math.sin(a), 0.065, 0.022, 0.065);
+      }
+      part(group, ball, lit(16766556, 0.5), 0, 0.02, 0, 0.05);
+    },
+    fungi(group, color) {
+      part(group, rod, lit(15984333, 0.15), 0, -0.05, 0, 0.035, 0.16, 0.035);
+      part(group, new SphereGeometry(1, 14, 8, 0, TAU, 0, Math.PI / 2), lit(color, 0.35), 0, 0.01, 0, 0.13, 0.11, 0.13);
+    },
+    stones(group, color) {
+      part(group, ball, lit(color, 0.25, { roughness: 0.2 }), 0, 0, 0, 0.14, 0.075, 0.11);
+    },
+    fossils(group, color) {
+      for (let i = 0; i < 22; i++) {
+        const a = i * 0.55, r = 0.02 + i * 58e-4;
+        part(group, ball, lit(color, 0.25), r * Math.cos(a), r * Math.sin(a), 0, 0.018 + i * 14e-4);
+      }
+    },
+    miners(group, color) {
+      part(group, new DodecahedronGeometry(1), lit(color, 0.35, { metalness: 0.5, roughness: 0.3 }), 0, 0, 0, 0.11);
+    },
+    sheds(group, color) {
+      const curve = new CatmullRomCurve3([0, 1, 2, 3, 4].map((i) => new Vector3(i * 0.08 - 0.16, 0, 0.055 * (i % 2 ? 1 : -1))));
+      part(group, new TubeGeometry(curve, 24, 0.025, 7), lit(color, 0.3, { transparent: true, opacity: 0.8 }));
+    },
+    lost(group, color) {
+      const face2 = part(group, rod, lit(color, 0.3, { metalness: 0.7, roughness: 0.3 }), 0, 0, 0, 0.1, 0.03, 0.1);
+      face2.rotation.x = Math.PI / 2;
+      part(group, new TorusGeometry(1, 0.16, 7, 16), lit(13211468, 0.2, { metalness: 0.8 }), 0, 0.12, 0, 0.035);
+    },
+    night(group, color) {
+      part(group, ball, glowing(color), 0, 0, 0, 0.055);
+      for (const side of [-1, 1]) {
+        const wing = part(group, leaf, lit(color, 0.8, { side: DoubleSide, transparent: true, opacity: 0.85 }), 0.075 * side, 0.02, 0, 0.08, 0.055, 1);
+        wing.rotation.y = side * 0.6;
+      }
+    },
+    sky(group, color) {
+      part(group, gem, glowing(color), 0, 0, 0, 0.09, 0.15, 0.09);
+    }
+  };
+  function glintModel(rarity, set2) {
+    const group = new Group(), color = RARITY_COLORS[rarity] ?? RARITY_COLORS[0];
+    const thing = new Group();
+    (shapes[set2] || shapes.stones)(thing, color);
+    thing.scale.setScalar(1.25 + rarity * 0.12);
+    group.add(thing);
+    const halo = part(group, ring, glowing(color, 0.55), 0, 0.04, 0, 0.34 + rarity * 0.05);
+    halo.rotation.x = -Math.PI / 2;
+    let beam = null;
+    if (rarity >= 1) {
+      beam = part(
+        group,
+        new CylinderGeometry(0.03 + 0.018 * rarity, 0.09 + 0.03 * rarity, 1, 10, 1, true),
+        new MeshBasicMaterial({ color, transparent: true, opacity: 0.1 + 0.05 * rarity, depthWrite: false, blending: AdditiveBlending, side: DoubleSide, fog: false })
+      );
+      beam.scale.y = 1.2 + rarity * 1.6;
+      beam.position.y = beam.scale.y / 2;
+    }
+    return { group, thing, halo, beam };
+  }
+  function wingPair(group, color, span, depth, y = 0, opacity = 1) {
+    return [-1, 1].map((side) => {
+      const hinge = new Group();
+      hinge.position.y = y;
+      const wing = part(hinge, leaf, new MeshStandardMaterial({ color, side: DoubleSide, transparent: opacity < 1, opacity, emissive: color, emissiveIntensity: 0.15 }), side * span * 0.55, 0, 0, span * 0.55, depth, 1);
+      wing.rotation.x = -Math.PI / 2;
+      group.add(hinge);
+      return { hinge, side };
+    });
+  }
+  function bird(color, belly, beak, size) {
+    const group = new Group();
+    part(group, ball, lit(color), 0, 0, 0, 0.09, 0.08, 0.15);
+    part(group, ball, lit(belly), 0, -0.025, 0.03, 0.07, 0.06, 0.1);
+    part(group, ball, lit(color), 0, 0.06, 0.14, 0.062);
+    const bill = part(group, cone, lit(beak), 0, 0.055, 0.225, 0.02, 0.035, 0.02);
+    bill.rotation.x = Math.PI / 2;
+    for (const side of [-1, 1]) part(group, ball, glowing(1118481), 0.04 * side, 0.075, 0.178, 0.011);
+    const tail = part(group, leaf, lit(color, 0, { side: DoubleSide }), 0, 0.01, -0.19, 0.05, 0.09, 1);
+    tail.rotation.x = -Math.PI / 2;
+    const wings = wingPair(group, color, 0.36, 0.1, 0.03);
+    group.scale.setScalar(size);
+    return { group, fly: 1.9, side: 0.75, tick(t, moving) {
+      const beat = Math.sin(t * (moving ? 15 : 9)) * (moving ? 0.75 : 0.5);
+      for (const { hinge, side } of wings) hinge.rotation.z = side * beat;
+    } };
+  }
+  function beast({ color, belly, ears, tail, tip, size }) {
+    const group = new Group(), legs = [];
+    part(group, ball, lit(color), 0, 0.21, 0, 0.095, 0.09, 0.2);
+    part(group, ball, lit(belly), 0, 0.17, 0.05, 0.07, 0.06, 0.14);
+    part(group, ball, lit(color), 0, 0.31, 0.2, 0.08, 0.075, 0.09);
+    const nose = part(group, cone, lit(belly), 0, 0.285, 0.3, 0.035, 0.05, 0.035);
+    nose.rotation.x = Math.PI / 2;
+    part(group, ball, glowing(1576968), 0, 0.29, 0.352, 0.012);
+    for (const side of [-1, 1]) {
+      part(group, cone, lit(color), 0.045 * side, 0.405, 0.18, ears, ears * 1.4, 0.02);
+      part(group, ball, glowing(1576968), 0.036 * side, 0.33, 0.268, 0.012);
+      for (const z of [-0.12, 0.13]) legs.push(part(group, rod, lit(color), 0.055 * side, 0.075, z, 0.02, 0.15, 0.02));
+    }
+    const brush = new Group();
+    brush.position.set(0, 0.23, -0.18);
+    part(brush, ball, lit(color), 0, 0, -0.13, tail, tail, 0.17);
+    part(brush, ball, lit(tip), 0, 0, -0.27, tail * 0.7, tail * 0.7, 0.06);
+    group.add(brush);
+    group.scale.setScalar(size);
+    return { group, fly: 0, side: 0.95, tick(t, moving) {
+      for (const [i, leg] of legs.entries()) leg.rotation.x = moving ? Math.sin(t * 13 + (i % 3 ? Math.PI : 0)) * 0.65 : 0;
+      brush.rotation.y = Math.sin(t * (moving ? 7 : 2.4)) * 0.35;
+      group.children[0].position.y = 0.21 + (moving ? Math.abs(Math.sin(t * 13)) * 0.015 : 0);
+    } };
+  }
+  var companions = {
+    raven: () => bird(2302766, 3223871, 5326908, 1.25),
+    canary: () => bird(16765500, 16771979, 15764021, 0.8),
+    fox: () => beast({ color: 14247467, belly: 16115410, ears: 0.03, tail: 0.055, tip: 16314336, size: 1.15 }),
+    packrat: () => beast({ color: 9599068, belly: 15061944, ears: 0.042, tail: 0.018, tip: 9599068, size: 0.78 }),
+    frog() {
+      const group = new Group(), body = new Group();
+      part(body, ball, lit(6270527), 0, 0.08, 0, 0.11, 0.075, 0.13);
+      part(body, ball, lit(14478250), 0, 0.06, 0.05, 0.09, 0.05, 0.09);
+      for (const side of [-1, 1]) {
+        part(body, ball, lit(6270527), 0.055 * side, 0.145, 0.07, 0.035);
+        part(body, ball, glowing(1776140), 0.062 * side, 0.155, 0.095, 0.016);
+        part(body, ball, lit(5018676), 0.11 * side, 0.05, -0.06, 0.05, 0.04, 0.08);
+      }
+      group.add(body);
+      group.scale.setScalar(1.35);
+      return { group, fly: 0, side: 0.85, tick(t, moving) {
+        const hop = moving ? Math.abs(Math.sin(t * 6.5)) : Math.max(0, Math.sin(t * 1.1) - 0.93) * 4;
+        body.position.y = hop * 0.27;
+        body.rotation.x = -hop * 0.35;
+      } };
+    },
+    trilobite() {
+      const group = new Group(), plates = [];
+      for (let i = 0; i < 8; i++) {
+        const wide = 0.13 * Math.sin(0.75 + i * 0.3);
+        plates.push(part(group, ball, lit(i ? 8219224 : 9599071, 0.08, { metalness: 0.3 }), 0, 0.05, 0.13 - i * 0.04, wide, 0.045, 0.032));
+      }
+      for (const side of [-1, 1]) part(group, ball, glowing(9433312), 0.06 * side, 0.09, 0.14, 0.018);
+      group.scale.setScalar(1.5);
+      return { group, fly: 0, side: 0.8, tick(t, moving) {
+        for (const [i, plate] of plates.entries()) plate.position.y = 0.05 + (moving ? 0.012 : 3e-3) * Math.sin(t * 12 - i * 0.8);
+      } };
+    },
+    noodle() {
+      const group = new Group(), beads = [];
+      for (let i = 0; i < 20; i++) beads.push(part(group, ball, lit(i % 4 < 2 ? 15251818 : 9067055, 0.08), 0, 0.04, -0.035 * i, i ? 0.034 - 11e-4 * i : 0.046));
+      for (const side of [-1, 1]) part(group, ball, glowing(1511946), 0.022 * side, 0.065, 0.03, 9e-3);
+      group.scale.setScalar(1.35);
+      return { group, fly: 0, side: 0.8, tick(t, moving) {
+        for (const [i, bead] of beads.entries()) bead.position.x = Math.sin(t * (moving ? 9 : 2) - i * 0.55) * 0.045 * Math.min(1, i / 4);
+      } };
+    },
+    butterflies() {
+      const group = new Group();
+      const flock = [16751164, 6797311, 16026576].map((color, i) => {
+        const one2 = new Group();
+        part(one2, ball, lit(2760729), 0, 0, 0, 0.01, 0.01, 0.05);
+        const wings = wingPair(one2, color, 0.11, 0.07);
+        group.add(one2);
+        return { one: one2, wings, i };
+      });
+      return { group, fly: 1.25, side: 0.65, tick(t) {
+        for (const { one: one2, wings, i } of flock) {
+          const a = t * 0.9 + i * 2.1;
+          one2.position.set(0.42 * Math.cos(a), 0.2 * Math.sin(a * 1.7 + i), 0.42 * Math.sin(a));
+          one2.rotation.y = -a;
+          for (const { hinge, side } of wings) hinge.rotation.z = side * (0.35 + 0.85 * Math.sin(t * 13 + i));
+        }
+      } };
+    },
+    fireflies(dot5) {
+      const group = new Group();
+      const lights = Array.from({ length: 9 }, () => {
+        const one2 = new Sprite(new SpriteMaterial({ map: dot5, color: 14221166, transparent: true, depthWrite: false, blending: AdditiveBlending, fog: false }));
+        group.add(one2);
+        return one2;
+      });
+      return { group, fly: 1.2, side: 0.5, tick(t) {
+        for (const [i, one2] of lights.entries()) {
+          one2.position.set(0.6 * Math.sin(t * 0.7 + i * 2.4), 0.45 * Math.sin(t * 0.9 + i * 1.7), 0.6 * Math.cos(t * 0.6 + i * 3.1));
+          one2.scale.setScalar(0.07 + 0.07 * Math.max(0, Math.sin(t * 2.2 + i * 1.9)));
+        }
+      } };
+    },
+    wisp(dot5) {
+      const group = new Group();
+      const halo = new Sprite(new SpriteMaterial({ map: dot5, color: 11455487, transparent: true, depthWrite: false, blending: AdditiveBlending, fog: false }));
+      group.add(halo);
+      const star2 = part(group, gem, glowing(16777215), 0, 0, 0, 0.055, 0.1, 0.055);
+      return { group, fly: 1.65, side: 0.7, tick(t) {
+        halo.scale.setScalar(0.62 + 0.1 * Math.sin(t * 3));
+        star2.rotation.y = t * 2;
+      } };
+    }
+  };
+  var steps = {
+    petals: { colors: [16758736, 16767974, 16748468], up: 0.15, fall: -0.35, spread: 0.5, size: 0.11, life: 2.4 },
+    embers: { colors: [16742943, 16757575, 16729110], up: 0.75, fall: 0.35, spread: 0.35, size: 0.09, life: 1.5 },
+    frost: { colors: [13038079, 16777215, 9426175], up: 0.1, fall: -0.05, spread: 0.45, size: 0.1, life: 2.2 },
+    spores: { colors: [8257456, 4446603, 13303769], up: 0.28, fall: 0.05, spread: 0.6, size: 0.12, life: 2.6 },
+    starlight: { colors: [16777215, 16773296, 12440319], up: 1.1, fall: -1.1, spread: 0.4, size: 0.12, life: 1.7 },
+    aurora: { colors: [6160320, 5880063, 12745727], up: 0.9, fall: 0.1, spread: 0.25, size: 0.24, life: 1.9 },
+    storm: { colors: [10470655, 16777215, 8154111], up: 0.5, fall: -0.9, spread: 0.7, size: 0.1, life: 0.6 },
+    goldleaf: { colors: [16765773, 16771488, 14260766], up: 0.6, fall: -0.6, spread: 0.55, size: 0.13, life: 2.4 }
+  };
+  function sparks(scene, dot5) {
+    const MOST = 700;
+    const place = new Float32Array(MOST * 3), tint = new Float32Array(MOST * 3), size = new Float32Array(MOST);
+    const geometry = new BufferGeometry();
+    geometry.setAttribute("position", new BufferAttribute(place, 3));
+    geometry.setAttribute("tint", new BufferAttribute(tint, 3));
+    geometry.setAttribute("size", new BufferAttribute(size, 1));
+    const points = new Points(geometry, new ShaderMaterial({
+      uniforms: { dot: { value: dot5 }, scale: { value: 700 } },
+      transparent: true,
+      depthWrite: false,
+      blending: AdditiveBlending,
+      vertexShader: "attribute vec3 tint;attribute float size;uniform float scale;varying vec3 c;void main(){c=tint;vec4 p=modelViewMatrix*vec4(position,1.);gl_PointSize=min(90.,size*scale/max(.2,-p.z));gl_Position=projectionMatrix*p;}",
+      fragmentShader: "uniform sampler2D dot;varying vec3 c;void main(){gl_FragColor=vec4(c*texture2D(dot,gl_PointCoord).a,1.);}"
+    }));
+    points.frustumCulled = false;
+    scene.add(points);
+    const live = Array.from({ length: MOST }, () => ({ left: 0 }));
+    const color = new Color();
+    let next = 0;
+    return {
+      points,
+      add(x, y, z, vx, vy, vz, fall, hex, scale, life) {
+        const one2 = live[next];
+        next = (next + 1) % MOST;
+        color.set(hex);
+        Object.assign(one2, { x, y, z, vx, vy, vz, fall, scale, life, left: life, r: color.r, g: color.g, b: color.b });
+      },
+      burst(x, y, z, hex, count2 = 26, speed = 1.8) {
+        for (let i = 0; i < count2; i++) {
+          const a = Math.random() * TAU, lift = Math.random();
+          this.add(x, y, z, Math.cos(a) * speed * (1 - lift * 0.6), speed * lift * 1.3, Math.sin(a) * speed * (1 - lift * 0.6), -1.8, hex, 0.13, 0.7 + Math.random() * 0.6);
+        }
+      },
+      tick(dt) {
+        for (const [i, one2] of live.entries()) {
+          one2.left -= dt;
+          if (one2.left <= 0) {
+            size[i] = 0;
+            continue;
+          }
+          one2.vy += one2.fall * dt;
+          one2.x += one2.vx * dt;
+          one2.y += one2.vy * dt;
+          one2.z += one2.vz * dt;
+          const fade2 = Math.min(1, one2.left / one2.life * 1.6);
+          place.set([one2.x, one2.y, one2.z], i * 3);
+          tint.set([one2.r * fade2, one2.g * fade2, one2.b * fade2], i * 3);
+          size[i] = one2.scale;
+        }
+        for (const name of ["position", "tint", "size"]) geometry.attributes[name].needsUpdate = true;
+      }
+    };
+  }
+  var spirit = () => new ShaderMaterial({
+    transparent: true,
+    blending: AdditiveBlending,
+    uniforms: { time: { value: 0 } },
+    vertexShader: `varying vec3 n;varying vec3 v;varying float h;void main(){
+    vec4 p=modelViewMatrix*vec4(position,1.);n=normalize(normalMatrix*normal);v=normalize(-p.xyz);
+    h=(modelMatrix*vec4(position,1.)).y;gl_Position=projectionMatrix*p;}`,
+    fragmentShader: `uniform float time;varying vec3 n;varying vec3 v;varying float h;void main(){
+    float rim=pow(1.-abs(dot(normalize(n),normalize(v))),1.7);
+    float drift=.8+.2*sin(h*7.-time*2.3);
+    gl_FragColor=vec4(mix(vec3(.16,.42,.75),vec3(.8,.97,1.),rim)*(.16+1.15*rim)*drift,1.);}`
+  });
+  function limb(points, widths, material, flat = 1) {
+    const curve = new CatmullRomCurve3(points.map((p) => new Vector3(...p)));
+    const rings = points.length * 7, sides = 12, geometry = new TubeGeometry(curve, rings, 1, sides);
+    const at = geometry.attributes.position, center = new Vector3(), point2 = new Vector3();
+    for (let i = 0; i <= rings; i++) {
+      const t = i / rings * (widths.length - 1), k = Math.min(widths.length - 2, Math.floor(t));
+      const width2 = MathUtils.lerp(widths[k], widths[k + 1], MathUtils.smoothstep(t - k, 0, 1));
+      curve.getPointAt(i / rings, center);
+      for (let s = 0; s <= sides; s++) {
+        const index = i * (sides + 1) + s;
+        point2.fromBufferAttribute(at, index).sub(center).multiplyScalar(width2);
+        at.setXYZ(index, center.x + point2.x * flat, center.y + point2.y, center.z + point2.z);
+      }
+    }
+    geometry.computeVertexNormals();
+    return new Mesh(geometry, material);
+  }
+  function stagModel() {
+    const group = new Group(), legs = [], ghost = spirit();
+    group.add(limb(
+      [[0, 1.18, -0.82], [0, 1.28, -0.55], [0, 1.24, -0.1], [0, 1.22, 0.38], [0, 1.5, 0.66], [0, 1.88, 0.84], [0, 2.08, 0.98], [0, 2.02, 1.2], [0, 1.93, 1.38]],
+      [0.05, 0.27, 0.25, 0.31, 0.2, 0.13, 0.135, 0.085, 0.045],
+      ghost,
+      0.78
+    ));
+    group.add(limb([[0, 1.3, -0.78], [0, 1.36, -0.92], [0, 1.22, -1]], [0.05, 0.065, 0.01], ghost));
+    for (const side of [-1, 1]) {
+      for (const front of [0, 1]) {
+        const hip = new Group();
+        hip.position.set(0.15 * side, 1.12, front ? 0.4 : -0.56);
+        hip.add(limb(
+          front ? [[0, 0.1, 0], [0, -0.32, 0.03], [0, -0.62, 0], [0, -1.02, 0.02], [0, -1.12, 0.07]] : [[0, 0.14, 0], [0, -0.24, 0.06], [0, -0.55, -0.13], [0, -1.02, -0.03], [0, -1.12, 0.03]],
+          front ? [0.13, 0.075, 0.045, 0.032, 0.042] : [0.2, 0.12, 0.05, 0.033, 0.042],
+          ghost
+        ));
+        group.add(hip);
+        legs.push(hip);
+      }
+      group.add(limb([[0.05 * side, 2.14, 0.93], [0.22 * side, 2.36, 0.78], [0.42 * side, 2.62, 0.76], [0.43 * side, 2.95, 0.92], [0.31 * side, 3.16, 1.06]], [0.032, 0.028, 0.024, 0.017, 4e-3], ghost));
+      for (const [from, to] of [[[0.2, 2.34, 0.79], [0.24, 2.58, 1.02]], [[0.4, 2.6, 0.76], [0.58, 2.86, 0.7]], [[0.44, 2.86, 0.88], [0.6, 3.1, 0.92]]])
+        group.add(limb([from, from.map((v, i) => (v + to[i]) / 2 + (i === 2 ? 0.03 : 0)), to].map(([x, y, z]) => [x * side, y, z]), [0.021, 0.016, 3e-3], ghost));
+      group.add(limb([[0.07 * side, 2.12, 0.92], [0.17 * side, 2.2, 0.88], [0.25 * side, 2.2, 0.86]], [0.02, 0.042, 4e-3], ghost));
+      part(group, ball, glowing(16777215), 0.075 * side, 2.08, 1.1, 0.016);
+    }
+    return { group, legs, ghost };
+  }
+  function thunderModel() {
+    const group = new Group();
+    const points = [];
+    for (let i = 0; i <= 80; i++) {
+      const a = i * 0.235, r = 2.5 - 1.15 * i / 80;
+      points.push(new Vector3(r * Math.cos(a), 0.36 + i * 0.0125, r * Math.sin(a)));
+    }
+    const canvas2 = document.createElement("canvas");
+    canvas2.width = 256;
+    canvas2.height = 64;
+    const ctx = canvas2.getContext("2d");
+    ctx.fillStyle = "#6b4a30";
+    ctx.fillRect(0, 0, 256, 64);
+    for (const [color, r] of [["#e8c98c", 27], ["#2c1b12", 22], ["#93653a", 11]]) {
+      ctx.fillStyle = color;
+      for (let x = 32; x < 256; x += 64) {
+        ctx.beginPath();
+        ctx.moveTo(x - r - 5, 32);
+        ctx.lineTo(x, 32 - r);
+        ctx.lineTo(x + r + 5, 32);
+        ctx.lineTo(x, 32 + r);
+        ctx.fill();
+      }
+    }
+    const skin = new CanvasTexture(canvas2);
+    skin.colorSpace = SRGBColorSpace;
+    skin.wrapS = skin.wrapT = RepeatWrapping;
+    skin.repeat.set(16, 2);
+    const hide2 = new MeshStandardMaterial({ map: skin, roughness: 0.5 });
+    part(group, new TubeGeometry(new CatmullRomCurve3(points), 260, 0.4, 14), hide2).castShadow = true;
+    const neck = new Group();
+    const rise2 = new CatmullRomCurve3([[1.2, 1.1, 0], [0.5, 1.5, -0.6], [-0.2, 2.1, -0.5], [0, 2.9, 0.1], [0, 3.05, 0.8]].map((p) => new Vector3(...p)));
+    part(neck, new TubeGeometry(rise2, 60, 0.3, 12), hide2).castShadow = true;
+    const head = new Group();
+    head.position.set(0, 3.08, 1);
+    const face2 = lit(8017205);
+    part(head, ball, face2, 0, 0.05, 0.1, 0.46, 0.27, 0.6).castShadow = true;
+    part(head, ball, face2, 0, 0, 0.55, 0.27, 0.19, 0.34);
+    const jaw = part(head, ball, lit(15255948), 0, -0.17, 0.35, 0.3, 0.09, 0.5);
+    for (const side of [-1, 1]) {
+      part(head, ball, glowing(16757294), 0.3 * side, 0.17, 0.4, 0.075);
+      part(head, ball, glowing(1181701), 0.335 * side, 0.175, 0.445, 0.03, 0.07, 0.03);
+      const fang = part(head, cone, lit(16774880), 0.12 * side, -0.27, 0.72, 0.03, 0.12, 0.03);
+      fang.rotation.x = Math.PI;
+    }
+    neck.add(head);
+    group.add(neck);
+    const rattle2 = new Group();
+    for (let i = 0; i < 8; i++) part(rattle2, ball, lit(14269828), 0, 0.2 * i, 0, 0.2 - 0.013 * i, 0.12, 0.2 - 0.013 * i);
+    rattle2.position.set(2.75, 0.55, 0.3);
+    group.add(rattle2);
+    return { group, neck, head, jaw, rattle: rattle2 };
+  }
+  function createMarvels(scene, { sun, ambient, renderer, lamp, ground, still }) {
+    const dot5 = softDot();
+    const pool = sparks(scene, dot5);
+    const glints = /* @__PURE__ */ new Map(), pets = /* @__PURE__ */ new Map(), motes = /* @__PURE__ */ new Map(), tells = /* @__PURE__ */ new Map();
+    const world2 = new Group();
+    scene.add(world2);
+    let event = null, sky = null, omenGlow = 0;
+    const tint = new Color();
+    const stars = new Points(
+      new BufferGeometry(),
+      new PointsMaterial({ color: 16777215, size: 1.7, sizeAttenuation: false, transparent: true, opacity: 0, depthWrite: false, fog: false, map: dot5 })
+    );
+    {
+      const spots = [];
+      for (let i = 0; i < 900; i++) {
+        const a = Math.random() * TAU, up3 = Math.asin(0.06 + 0.94 * Math.random());
+        spots.push(150 * Math.cos(up3) * Math.cos(a), 150 * Math.sin(up3), 150 * Math.cos(up3) * Math.sin(a));
+      }
+      stars.geometry.setAttribute("position", new Float32BufferAttribute(spots, 3));
+      stars.frustumCulled = false;
+      scene.add(stars);
+    }
+    const moon = new Sprite(new SpriteMaterial({ map: dot5, color: 15265791, transparent: true, opacity: 0, depthWrite: false, fog: false }));
+    moon.scale.setScalar(15);
+    scene.add(moon);
+    function drop(map, id, burst) {
+      const one2 = map.get(id);
+      if (burst != null) pool.burst(one2.group.position.x, one2.group.position.y + 0.4, one2.group.position.z, burst);
+      one2.group.removeFromParent();
+      one2.group.traverse((node) => {
+        if (node.material && node.isMesh) node.material.dispose();
+      });
+      map.delete(id);
+    }
+    function drawGlints(you2, frame2) {
+      const seen = /* @__PURE__ */ new Set();
+      for (const [id, x, z, rarity, set2] of you2.legend?.glints || []) {
+        seen.add(id);
+        let one2 = glints.get(id);
+        if (!one2) {
+          one2 = { ...glintModel(rarity, set2), rarity };
+          one2.group.position.set(x, ground(x, z), z);
+          world2.add(one2.group);
+          glints.set(id, one2);
+        }
+        const t = still ? 0 : frame2 + id;
+        one2.thing.position.y = 0.42 + 0.06 * Math.sin(t * 2.1);
+        one2.thing.rotation.y = t * 1.4;
+        one2.halo.scale.setScalar((0.34 + rarity * 0.05) * (1 + 0.1 * Math.sin(t * 3)));
+        if (rarity >= 2 && !still && Math.random() < 0.05 * rarity)
+          pool.add(x + (Math.random() - 0.5) * 0.5, one2.group.position.y + 0.2, z + (Math.random() - 0.5) * 0.5, 0, 0.5, 0, 0, RARITY_COLORS[rarity], 0.07, 1.2);
+      }
+      for (const [id, one2] of [...glints]) if (!seen.has(id)) {
+        const near = Math.hypot(one2.group.position.x - you2.x, one2.group.position.z - you2.z) < 4.5;
+        drop(glints, id, near ? RARITY_COLORS[one2.rarity] : void 0);
+      }
+    }
+    function drawCompany(people, at, dt, frame2) {
+      const seen = /* @__PURE__ */ new Set();
+      for (const person of people) {
+        const flair = person.flair, spot = at(person.id);
+        if (!flair || !spot || person.hidden || person.hollow || person.carriedBy) continue;
+        const past = pets.get(person.id)?.last;
+        const speed = past ? Math.hypot(spot.x - past.x, spot.z - past.z) / Math.max(dt, 1e-3) : 0;
+        const make2 = companions[flair.pet];
+        let one2 = pets.get(person.id);
+        if (one2 && one2.pet !== flair.pet) {
+          drop(pets, person.id);
+          one2 = null;
+        }
+        if (!one2) {
+          const model3 = make2 ? make2(dot5) : { group: new Group(), fly: 0, side: 0, tick() {
+          } };
+          one2 = { ...model3, pet: flair.pet, heading: spot.heading, x: spot.x, z: spot.z, due: 0 };
+          world2.add(one2.group);
+          pets.set(person.id, one2);
+        }
+        seen.add(person.id);
+        one2.last = { x: spot.x, z: spot.z };
+        if (make2) {
+          const side = one2.side, back = person.role === "snake" ? 0.5 : 0.25;
+          const wantX = spot.x - Math.sin(spot.heading) * back + Math.cos(spot.heading) * side;
+          const wantZ = spot.z - Math.cos(spot.heading) * back - Math.sin(spot.heading) * side;
+          if (Math.hypot(wantX - one2.x, wantZ - one2.z) > 9) {
+            one2.x = wantX;
+            one2.z = wantZ;
+          }
+          const ease2 = 1 - Math.exp(-dt * 11), dx = (wantX - one2.x) * ease2, dz = (wantZ - one2.z) * ease2;
+          const pace = Math.hypot(dx, dz) / Math.max(dt, 1e-3);
+          one2.x += dx;
+          one2.z += dz;
+          const face2 = pace > 0.3 ? Math.atan2(dx, dz) : spot.heading;
+          one2.heading += Math.atan2(Math.sin(face2 - one2.heading), Math.cos(face2 - one2.heading)) * Math.min(1, dt * 7);
+          const low = person.role === "snake" ? 0.55 : 1;
+          one2.group.position.set(one2.x, ground(one2.x, one2.z) + one2.fly * low + (one2.fly && !still ? 0.09 * Math.sin(frame2 * 2.2) : 0.01), one2.z);
+          one2.group.rotation.y = one2.heading;
+          one2.tick(still ? 0 : frame2, pace > 0.35);
+        }
+        const trail = steps[flair.trail];
+        if (trail && !still && speed > 0.6 && speed < 30) {
+          one2.due -= dt;
+          while (one2.due <= 0) {
+            one2.due += 0.035;
+            const far = () => (Math.random() - 0.5) * trail.spread;
+            pool.add(
+              spot.x + far(),
+              ground(spot.x, spot.z) + 0.12 + Math.random() * (person.role === "snake" ? 0.15 : 0.7),
+              spot.z + far(),
+              far() * 0.6,
+              trail.up * (0.5 + Math.random() * 0.6),
+              far() * 0.6,
+              trail.fall,
+              trail.colors[Math.floor(Math.random() * 3)],
+              trail.size,
+              trail.life
+            );
+          }
+        }
+      }
+      for (const id of [...pets.keys()]) if (!seen.has(id)) drop(pets, id);
+    }
+    function drawOmen(omen, you2, dt, frame2) {
+      if (event && event.kind !== omen?.kind) {
+        event.model?.group.removeFromParent();
+        for (const id of [...motes.keys()]) drop(motes, id);
+        for (const id of [...tells.keys()]) drop(tells, id);
+        event = null;
+      }
+      omenGlow += ((omen ? 1 : 0) - omenGlow) * Math.min(1, dt * 0.8);
+      if (!omen) return;
+      if (!event) {
+        event = {
+          kind: omen.kind,
+          x: omen.x,
+          z: omen.z,
+          heading: 0,
+          model: omen.kind === "stag" ? stagModel() : omen.kind === "thunder" ? thunderModel() : null
+        };
+        if (event.model) world2.add(event.model.group);
+      }
+      const { model: model3 } = event;
+      if (omen.kind === "stag") {
+        const dx = omen.x - event.x, dz = omen.z - event.z, away = Math.hypot(dx, dz);
+        const ease2 = away > 12 ? 1 : 1 - Math.exp(-dt * 3.5);
+        event.x += dx * ease2;
+        event.z += dz * ease2;
+        if (away > 0.08) event.heading += Math.atan2(Math.sin(Math.atan2(dx, dz) - event.heading), Math.cos(Math.atan2(dx, dz) - event.heading)) * Math.min(1, dt * 3);
+        model3.group.position.set(event.x, ground(event.x, event.z), event.z);
+        model3.group.rotation.y = event.heading;
+        model3.ghost.uniforms.time.value = still ? 0 : frame2;
+        for (const [i, leg] of model3.legs.entries()) leg.rotation.x = away > 0.08 && !still ? 0.42 * Math.sin(frame2 * 5 + (i % 3 ? Math.PI : 0)) : 0;
+        if (!still && Math.random() < 0.5) pool.add(event.x + (Math.random() - 0.5) * 1.4, model3.group.position.y + Math.random() * 2.4, event.z + (Math.random() - 0.5) * 1.4, 0, 0.35, 0, 0.1, 10476799, 0.13, 1.8);
+      }
+      if (omen.kind === "thunder") {
+        model3.group.position.set(omen.x, ground(omen.x, omen.z), omen.z);
+        const face2 = Math.atan2(you2.x - omen.x, you2.z - omen.z);
+        event.heading += Math.atan2(Math.sin(face2 - event.heading), Math.cos(face2 - event.heading)) * Math.min(1, dt * 2.5);
+        model3.neck.rotation.y = event.heading;
+        const strike = omen.tells.length ? 1 : 0;
+        event.lean = (event.lean || 0) + (strike - (event.lean || 0)) * Math.min(1, dt * 6);
+        model3.head.rotation.x = 0.18 * Math.sin(frame2 * 1.1) * (still ? 0 : 1) + 0.35 * event.lean;
+        model3.head.position.z = 1 + 0.45 * event.lean;
+        model3.jaw.rotation.x = 0.65 * event.lean;
+        model3.rattle.rotation.z = still ? 0 : 0.13 * Math.sin(frame2 * 46);
+      }
+      const seen = /* @__PURE__ */ new Set();
+      for (const [id, x, z, wait] of omen.motes) {
+        seen.add(id);
+        let one2 = motes.get(id);
+        if (!one2) {
+          const group = new Group(), hot = omen.kind === "starfall" ? 12572927 : omen.kind === "thunder" ? 16762442 : 16751918;
+          const body = part(
+            group,
+            omen.kind === "rush" ? ball : gem,
+            omen.kind === "thunder" ? lit(hot, 0.7, { metalness: 0.8, roughness: 0.25 }) : glowing(hot),
+            0,
+            0.35,
+            0,
+            omen.kind === "thunder" ? 0.24 : 0.13,
+            omen.kind === "thunder" ? 0.05 : 0.2,
+            omen.kind === "thunder" ? 0.19 : 0.13
+          );
+          const beam = part(
+            group,
+            new CylinderGeometry(0.05, 0.22, 5, 10, 1, true),
+            new MeshBasicMaterial({ color: hot, transparent: true, opacity: 0.2, depthWrite: false, blending: AdditiveBlending, side: DoubleSide, fog: false }),
+            0,
+            2.5,
+            0
+          );
+          one2 = { group, body, beam, hot, lands: performance.now() + wait, fallen: wait <= 0 };
+          group.position.set(x, ground(x, z), z);
+          world2.add(group);
+          motes.set(id, one2);
+        }
+        const left = (one2.lands - performance.now()) / 1e3;
+        if (left > 0) {
+          one2.body.position.set(left * 9, 0.35 + left * 17, left * 4);
+          one2.beam.visible = false;
+          if (!still) for (let i = 0; i < 3; i++) pool.add(x + one2.body.position.x, one2.group.position.y + one2.body.position.y, z + one2.body.position.z, Math.random() - 0.5, 1.5, Math.random() - 0.5, 0, one2.hot, 0.4, 0.7);
+        } else {
+          if (!one2.fallen) {
+            one2.fallen = true;
+            pool.burst(x, one2.group.position.y + 0.3, z, one2.hot, 60, 4);
+          }
+          one2.beam.visible = true;
+          one2.body.position.set(0, 0.4 + (still ? 0 : 0.07 * Math.sin(frame2 * 2.4 + id)), 0);
+          one2.body.rotation.y = still ? 0 : frame2 * 1.8;
+        }
+      }
+      for (const [id, one2] of [...motes]) if (!seen.has(id)) drop(motes, id, one2.hot);
+      const aimed = /* @__PURE__ */ new Set();
+      for (const [x, z, wait] of omen.tells) {
+        const id = x + "," + z;
+        aimed.add(id);
+        let one2 = tells.get(id);
+        if (!one2) {
+          const group = new Group();
+          const edge = part(group, ring, glowing(16726815, 0.9), 0, 0.07, 0, 1.45), fill = part(group, disk, glowing(16726815, 0.35), 0, 0.06, 0, 0.1);
+          edge.rotation.x = fill.rotation.x = -Math.PI / 2;
+          one2 = { group, fill, hits: performance.now() + wait };
+          group.position.set(x, ground(x, z) + 0.05, z);
+          world2.add(group);
+          tells.set(id, one2);
+        }
+        one2.fill.scale.setScalar(1.45 * Math.max(0.05, 1 - (one2.hits - performance.now()) / 1050));
+      }
+      for (const id of [...tells.keys()]) if (!aimed.has(id)) drop(tells, id, 16738874);
+    }
+    const hours = [
+      [0, 16760970, 2, 16765096, 0.95, 0.55, 1],
+      [0.08, 16766865, 3.05, 16770495, 1.25, 1, 1.08],
+      [0.52, 16766865, 3.05, 16770495, 1.25, 1, 1.08],
+      [0.64, 16748365, 2.6, 16164983, 1, 0.7, 1.05],
+      [0.72, 8228822, 0.95, 2765652, 0.62, 0.1, 1],
+      [0.93, 9413864, 1, 1910855, 0.6, 0.07, 1],
+      [1, 16760970, 2, 16765096, 0.95, 0.55, 1]
+    ].map(([at, light, strength, fog, fill, back, exposure]) => ({ at, light: new Color(light), strength, fog: new Color(fog), fill, back, exposure }));
+    function paintSky(you2, phase, focus, dt, outside) {
+      sky = sky == null ? phase : sky;
+      if (phase != null) {
+        const gap = phase - sky;
+        sky = Math.abs(gap) > 0.02 ? phase : sky + gap * Math.min(1, dt);
+      }
+      const i = Math.max(1, hours.findIndex((hour) => hour.at >= (sky ?? 0.3))), a = hours[i - 1], b = hours[i];
+      const t = MathUtils.smoothstep(sky ?? 0.3, a.at, b.at), mix5 = (x, y) => x + (y - x) * t;
+      const dark = 1 - Math.min(1, (mix5(a.back, b.back) - 0.07) / 0.5);
+      const stage = outside ? dark : 0;
+      stars.material.opacity = 0.9 * Math.max(0, dark);
+      moon.material.opacity = 0.95 * Math.max(0, dark);
+      stars.visible = moon.visible = outside && dark > 0.02;
+      stars.position.set(focus.x, 0, focus.z);
+      moon.position.set(focus.x + 92, 64, focus.z - 62);
+      if (!outside) {
+        scene.backgroundIntensity = 1;
+        scene.environmentIntensity = 1;
+        renderer.toneMappingExposure = 1.08;
+        sun.color.set(16766865);
+        return;
+      }
+      sun.color.copy(a.light).lerp(b.light, t);
+      sun.intensity = mix5(a.strength, b.strength);
+      ambient.intensity = mix5(a.fill, b.fill);
+      renderer.toneMappingExposure = mix5(a.exposure, b.exposure);
+      scene.backgroundIntensity = mix5(a.back, b.back);
+      scene.environmentIntensity = 0.25 + 0.75 * mix5(a.back, b.back);
+      if (scene.fog.far > 30) {
+        scene.fog.color.copy(a.fog).lerp(b.fog, t);
+        if (omenGlow > 0.01 && event) scene.fog.color.lerp(tint.set(event.kind === "thunder" ? 9063006 : event.kind === "rush" ? 13666864 : 6122424), 0.32 * omenGlow);
+      }
+      if (lamp.intensity === 0 && stage > 0.05) {
+        lamp.position.set(focus.x, focus.y + 0.7, focus.z);
+        lamp.intensity = (you2.role === "snake" ? 1.6 : 5.5) * stage;
+      }
+    }
+    return {
+      /** `at` gives where a player is drawn, and which way they face. */
+      update({ you: you2, view: view2, at, dt, frame: frame2, focus, outside }) {
+        world2.visible = true;
+        drawGlints(you2, frame2);
+        const people = [{ ...you2, self: true }, ...view2.hikers || [], ...(view2.snakes || []).filter((snake) => snake.id !== you2.id).map((snake) => ({ ...snake, role: "snake" }))];
+        drawCompany(people, at, dt, frame2);
+        drawOmen(outside ? view2.omen : null, you2, dt, frame2);
+        paintSky(you2, view2.sky, focus, dt, outside);
+        pool.points.material.uniforms.scale.value = renderer.domElement.height;
+        pool.tick(dt);
+      }
+    };
   }
 
   // src/client/forest.js
@@ -83040,16 +83912,16 @@ void main() {
     };
   }
   function createCoatMaterials(uniforms) {
-    const make = (params) => {
+    const make2 = (params) => {
       const u2 = UniformsUtils.merge([UniformsLib.lights, UniformsLib.fog]);
       Object.assign(u2, uniforms);
       return new ShaderMaterial({ uniforms: u2, lights: true, fog: true, ...params });
     };
     const mb = uniforms.uMatBorders && uniforms.uMatBorders.value > 0 ? { PA_MAT_BORDERS: 1 } : {};
-    const base2 = make({ vertexShader: vertex2, fragmentShader: fragment2, defines: { ...mb } });
-    const shells = make({ vertexShader: vertex2, fragmentShader: fragment2, transparent: true, depthWrite: true, defines: { FUR_SHELL: 1, ...mb } });
-    const fins = make({ vertexShader: finVertex, fragmentShader: fragment2, transparent: true, depthWrite: false, side: DoubleSide, defines: { FUR_FIN: 1, ...mb } });
-    const membrane = make({ vertexShader: vertex2, fragmentShader: fragment2, transparent: true, depthWrite: false, defines: { FIN_MEMBRANE: 1, ...mb } });
+    const base2 = make2({ vertexShader: vertex2, fragmentShader: fragment2, defines: { ...mb } });
+    const shells = make2({ vertexShader: vertex2, fragmentShader: fragment2, transparent: true, depthWrite: true, defines: { FUR_SHELL: 1, ...mb } });
+    const fins = make2({ vertexShader: finVertex, fragmentShader: fragment2, transparent: true, depthWrite: false, side: DoubleSide, defines: { FUR_FIN: 1, ...mb } });
+    const membrane = make2({ vertexShader: vertex2, fragmentShader: fragment2, transparent: true, depthWrite: false, defines: { FIN_MEMBRANE: 1, ...mb } });
     return { base: base2, shells, fins, membrane };
   }
   function setMaterialsDebug(mats, on) {
@@ -83702,8 +84574,8 @@ void RE_Direct_Eye(const in IncidentLight directLight, const in vec3 geometryPos
         }
         if (this.blinkAge >= 0) {
           this.blinkAge += dt;
-          const bird = this.look.lids === "bird";
-          const t = this.blinkAge, c = bird ? 0.09 : 0.07, h = bird ? 0.05 : 0.035, o = bird ? 0.12 : 0.13;
+          const bird2 = this.look.lids === "bird";
+          const t = this.blinkAge, c = bird2 ? 0.09 : 0.07, h = bird2 ? 0.05 : 0.035, o = bird2 ? 0.12 : 0.13;
           if (t < c) b = smooth01(t / c);
           else if (t < c + h) b = 1;
           else if (t < c + h + o) b = 1 - smooth01((t - c - h) / o);
@@ -85534,7 +86406,7 @@ void RE_Direct_Eye(const in IncidentLight directLight, const in vec3 geometryPos
       const pitch = this.pitch.step(pitchT, 16 * P.bodyOmega, dt) + P.pitch + Math.atan2(bobS - bobH, zS - zH);
       const baseY = this.height.step((ySh * -zH + yHp * zS) / (zS - zH), 20 * P.bodyOmega, dt) + (bobS * -zH + bobH * zS) / (zS - zH);
       let bankT = clamp3(-Math.atan2(v * this.yawRate, 9.81) * 0.85 * cfg.bankScale, -0.6, 0.6) * gw8 * smooth2(0.5, 2.5, v * v / (9.81 * cfg.legLen));
-      const rollS = Math.sin(TAU * (this.phase + 0.1)) * (g.lat > 0 ? 0.03 : 0.018) * (1 - g.gallop) * gw8 * mv * cfg.stride.roll;
+      const rollS = Math.sin(TAU2 * (this.phase + 0.1)) * (g.lat > 0 ? 0.03 : 0.018) * (1 - g.gallop) * gw8 * mv * cfg.stride.roll;
       if (P.groundW > 0.01) {
         const nrm3 = this.terrainN(this.pos.x, this.pos.z, tv());
         bankT += P.groundW * Math.atan2(nrm3.dot(fr.Lf), nrm3.y);
@@ -85542,8 +86414,8 @@ void RE_Direct_Eye(const in IncidentLight directLight, const in vec3 geometryPos
       const bank = this.bank.step(bankT, 10, dt) + P.roll + rollS;
       let flexT = 0, latT = 0, latTH = 0;
       if (moving && !this.air.active) {
-        flexT = g.flex * Math.cos(TAU * (this.phase - 0.95)) * smooth2(cfg.flexBlend[0], cfg.flexBlend[1], vn) * gw8;
-        latT += g.lat * Math.sin(TAU * this.phase) * (1 - g.gallop) * gw8;
+        flexT = g.flex * Math.cos(TAU2 * (this.phase - 0.95)) * smooth2(cfg.flexBlend[0], cfg.flexBlend[1], vn) * gw8;
+        latT += g.lat * Math.sin(TAU2 * this.phase) * (1 - g.gallop) * gw8;
       }
       latTH = latT;
       {
@@ -85565,7 +86437,7 @@ void RE_Direct_Eye(const in IncidentLight directLight, const in vec3 geometryPos
       this._latH = this.latH.x;
       fr.comp = 0.11 * s * Math.max(-0.5, flex);
       const hb = cfg.breath;
-      this.breath += dt * TAU * lerp3(hb.rate, hb.pant ? hb.pantRate : hb.rate * 2.5, this.heat) * P.breathRate;
+      this.breath += dt * TAU2 * lerp3(hb.rate, hb.pant ? hb.pantRate : hb.rate * 2.5, this.heat) * P.breathRate;
       const bAmp = lerp3(hb.amp, hb.pant ? hb.pantAmp : hb.amp * 2, this.heat) * P.breathAmp;
       fr.bs = 1 + Math.sin(this.breath) * bAmp;
       const origin = fr.origin.set(this.pos.x, baseY + this.lift + P.lift, this.pos.z);
@@ -86540,8 +87412,8 @@ void RE_Direct_Eye(const in IncidentLight directLight, const in vec3 geometryPos
       const swayA = T2.sway * DEG * moving * (1 - 0.55 * smooth2(1.6, 3.5, vn)) * (1 - gal);
       for (let i = 0; i < n; i++) {
         const k = i * 10 / n;
-        yaw[i] += swayA * (0.35 + 0.12 * k) * Math.sin(TAU * this.phase - 0.42 * k);
-        pitch[i] += 0.06 * gal * Math.sin(TAU * (this.phase + 0.3) - 0.3 * k);
+        yaw[i] += swayA * (0.35 + 0.12 * k) * Math.sin(TAU2 * this.phase - 0.42 * k);
+        pitch[i] += 0.06 * gal * Math.sin(TAU2 * (this.phase + 0.3) - 0.3 * k);
       }
       if (T2.curl) for (let i = 0; i < n; i++) pitch[i] += T2.curl * DEG * Math.pow(i / Math.max(1, n - 1), 1.5);
       const idle = (1 - moving) * P.tailIdle;
@@ -86577,16 +87449,16 @@ void RE_Direct_Eye(const in IncidentLight directLight, const in vec3 geometryPos
         }
       }
       const wag = Math.max(T2.wag * (1 - moving * 0.6), P.tailWag);
-      if (wag > 0.01) for (let i = 0; i < n; i++) yaw[i] += wag * 0.5 * Math.sin(t * TAU * 2.6 - i * 0.25) * (0.4 + i / n);
+      if (wag > 0.01) for (let i = 0; i < n; i++) yaw[i] += wag * 0.5 * Math.sin(t * TAU2 * 2.6 - i * 0.25) * (0.4 + i / n);
       if (T2.balance) {
         const turnIn = 0.18 * (tl.aLatFast - tl.aLatSlow);
         const turnOut = -0.066 * tl.aLatSlow;
         const side = clamp3((turnIn + turnOut) * smooth2(2, 8, vn), -1.1, 1.1) * T2.balance * P.gaitW;
-        const cone = clamp3(Math.abs(tl.aLatSlow) / 13, 0, 1) * 0.2 * gal * T2.balance;
+        const cone2 = clamp3(Math.abs(tl.aLatSlow) / 13, 0, 1) * 0.2 * gal * T2.balance;
         for (let i = 0; i < n; i++) {
           const k = i * 10 / n;
-          yaw[i] += side * (0.55 + 0.06 * k) + cone * Math.sin(TAU * this.phase) * (0.5 + 0.06 * k);
-          pitch[i] += Math.abs(side) * 0.3 + cone * Math.cos(TAU * this.phase) * Math.sign(tl.aLatSlow || 1) * 0.5;
+          yaw[i] += side * (0.55 + 0.06 * k) + cone2 * Math.sin(TAU2 * this.phase) * (0.5 + 0.06 * k);
+          pitch[i] += Math.abs(side) * 0.3 + cone2 * Math.cos(TAU2 * this.phase) * Math.sign(tl.aLatSlow || 1) * 0.5;
         }
         const pAcc = clamp3(-tl.aFwdS * 0.042, -0.34, 0.55) * smooth2(0.5, 3, vn + Math.abs(tl.aFwdS) * 0.3) * T2.balance;
         for (let i = 0; i < n; i++) pitch[i] += pAcc * (1 - 0.35 * i / Math.max(1, n - 1));
@@ -86912,7 +87784,7 @@ void RE_Direct_Eye(const in IncidentLight directLight, const in vec3 geometryPos
           if (z > J8["v" + i].z + 0.3 * this.len[i] || z < J8["v" + (i + 1)].z - 0.3 * this.len[i]) continue;
           const x = data.pos[v * 3], y = data.pos[v * 3 + 1] - J8["v" + i].y;
           for (let k = 0; k < NA; k++) {
-            const ro = -Math.PI + TAU * k / NA;
+            const ro = -Math.PI + TAU2 * k / NA;
             const d = -(x * Math.sin(ro) + y * Math.cos(ro));
             if (d > tab[i * NA + k]) tab[i * NA + k] = d;
           }
@@ -87100,13 +87972,13 @@ void RE_Direct_Eye(const in IncidentLight directLight, const in vec3 geometryPos
       const nPts = Math.ceil(total / step) + 1;
       const X18 = new Float64Array(nPts), Z = new Float64Array(nPts);
       let x = p.x, z = p.z, psi = heading;
-      const rr = prng(Math.imul(this.seed || 1, 2654435761) ^ 1540483477), ph = rr() * TAU;
+      const rr = prng(Math.imul(this.seed || 1, 2654435761) ^ 1540483477), ph = rr() * TAU2;
       const lam = (0.42 + 0.16 * rr()) * this.TL, amp = (0.3 + 0.45 * rr()) * this.restCurl;
       for (let k = 0; k < nPts; k++) {
         X18[k] = x;
         Z[k] = z;
         const d = k * step;
-        const a = heading + amp * (Math.sin(TAU * d / lam + ph) - Math.sin(ph)) * smooth2(0.02 * this.TL, 0.15 * this.TL, d) * (1 - smooth2(this.bodyLen, total, d));
+        const a = heading + amp * (Math.sin(TAU2 * d / lam + ph) - Math.sin(ph)) * smooth2(0.02 * this.TL, 0.15 * this.TL, d) * (1 - smooth2(this.bodyLen, total, d));
         psi = a;
         x -= Math.sin(psi) * step;
         z -= Math.cos(psi) * step;
@@ -87268,10 +88140,10 @@ void RE_Direct_Eye(const in IncidentLight directLight, const in vec3 geometryPos
       if (dx > 0 || following) {
         const lamT = row[0] * this.TL, ampT = row[1] * this.TL;
         if (dx > 0) {
-          const wd = TAU / Math.max(0.05, this.lam.x);
+          const wd = TAU2 / Math.max(0.05, this.lam.x);
           this.A.step(ampT, 1.6 * wd, dx);
           this.lam.step(lamT, 1.6 * wd, dx);
-          this.phi += TAU * dx / this.lam.x;
+          this.phi += TAU2 * dx / this.lam.x;
           this.x += dx;
         }
         const y = this.A.x * Math.sin(this.phi);
@@ -87584,7 +88456,7 @@ void RE_Direct_Eye(const in IncidentLight directLight, const in vec3 geometryPos
     // cross-section support toward the ground for roll ro (table, linear in angle)
     support(i, ro) {
       const NA = this.supN;
-      let a = (ro + Math.PI) / TAU * NA;
+      let a = (ro + Math.PI) / TAU2 * NA;
       a -= Math.floor(a / NA) * NA;
       const k0 = Math.floor(a), k1 = (k0 + 1) % NA, t = a - k0;
       const T2 = this.supTab, o = i * NA;
@@ -87772,7 +88644,7 @@ void RE_Direct_Eye(const in IncidentLight directLight, const in vec3 geometryPos
         const t = tg.t, d = tg.dur;
         ext = smooth2(0, 0.09, t) * (1 - smooth2(d - 0.09, d, t));
         const env2 = Math.sin(clamp3((t - 0.05) / (d - 0.1), 0, 1) * Math.PI);
-        const osc = Math.sin(TAU * cfg.freq * Math.max(0, t - 0.05)) * env2;
+        const osc = Math.sin(TAU2 * cfg.freq * Math.max(0, t - 0.05)) * env2;
         tip = 0.45 * amp * osc * ext;
         pitch = (0.16 + 0.18 * amp * osc) * ext;
         if (t >= d) tg.dur = 0;
@@ -87954,7 +88826,7 @@ void RE_Direct_Eye(const in IncidentLight directLight, const in vec3 geometryPos
           const d = opts.direction;
           side = d.x * Math.cos(e.heading) - d.z * Math.sin(e.heading) > 0 ? 1 : -1;
         }
-        const inst2 = { name, t: 0, w: 0, target: 1, side, opts, reached: false, baked: false, phase0: e.rand() * TAU };
+        const inst2 = { name, t: 0, w: 0, target: 1, side, opts, reached: false, baked: false, phase0: e.rand() * TAU2 };
         inst2.promiseIn = new Promise((r) => {
           inst2.resolveIn = r;
         });
@@ -88000,11 +88872,11 @@ void RE_Direct_Eye(const in IncidentLight directLight, const in vec3 geometryPos
       const rin = Math.max(0.022 * e.TL, 1.8 * e.hw[0] + 8e-3 * e.s);
       const total = e.bodyLen * 1.08;
       const dir = inst.side;
-      const f1 = 0.16 * e.TL * (0.8 + 0.4 * e.rand()), f2 = 0.07 * e.TL * (0.8 + 0.4 * e.rand()), p1 = e.rand() * TAU, p2 = e.rand() * TAU;
+      const f1 = 0.16 * e.TL * (0.8 + 0.4 * e.rand()), f2 = 0.07 * e.TL * (0.8 + 0.4 * e.rand()), p1 = e.rand() * TAU2, p2 = e.rand() * TAU2;
       const sc = {
         total,
         speed: (tune.speed ?? 0.34) * e.sq,
-        kappa: (u2) => dir * (1 + 0.13 * Math.sin(TAU * u2 / f1 + p1) + 0.06 * Math.sin(TAU * u2 / f2 + p2)) / Math.sqrt(rin * rin + pitch * Math.max(0, total - u2) / Math.PI),
+        kappa: (u2) => dir * (1 + 0.13 * Math.sin(TAU2 * u2 / f1 + p1) + 0.06 * Math.sin(TAU2 * u2 / f2 + p2)) / Math.sqrt(rin * rin + pitch * Math.max(0, total - u2) / Math.PI),
         done: false
       };
       e.startScript(sc);
@@ -88125,7 +88997,7 @@ void RE_Direct_Eye(const in IncidentLight directLight, const in vec3 geometryPos
       P.headYaw += w * (0.05 * Math.sin(t * 0.7) + 0.03 * Math.sin(t * 1.9 + 1));
       P.headPitch += w * 0.03 * Math.sin(t * 0.43 + 2);
       const br = e.cfg.breath;
-      const b = Math.sin(t * TAU * br.rate) * br.roll * w;
+      const b = Math.sin(t * TAU2 * br.rate) * br.roll * w;
       for (let i = 0; i <= e.N; i++) {
         const q = e.sig[i] / e.bodyLen;
         P.roll[i] += b * smooth2(0.1, 0.3, q) * (1 - smooth2(0.6, 0.85, q));
@@ -88192,7 +89064,7 @@ void RE_Direct_Eye(const in IncidentLight directLight, const in vec3 geometryPos
       const q = (E.sig[i] + E.len[i] * 0.5) / Ls;
       const envS = Math.sin(Math.PI * Math.min(1, q * 1.05));
       const aimRamp = 1 - smooth2(0.55, 1, q);
-      const ySx = aimYaw * aimRamp + beta * Math.sin(TAU * q * curl) * envS;
+      const ySx = aimYaw * aimRamp + beta * Math.sin(TAU2 * q * curl) * envS;
       const yE = aimYaw * (1 - smooth2(0.55, 1, q));
       const yaw = baseA + lerp3(ySx, yE, e);
       P.dyaw[i] += w * (yaw - E.byawU[i]) * (1 - smooth2(0.5, 1, q));
@@ -88328,7 +89200,7 @@ void RE_Direct_Eye(const in IncidentLight directLight, const in vec3 geometryPos
         P.gape += w * smooth2(0.3, 0.8, ext) * 0.7;
         P.gapeOmega = Math.max(P.gapeOmega, 25);
         const sw = smooth2(T2.back - 0.2, T2.back + 0.3, t) * (1 - smooth2(T2.swallow - 0.3, T2.swallow, t));
-        const ph = (t - T2.back) * TAU * 0.7;
+        const ph = (t - T2.back) * TAU2 * 0.7;
         P.headYaw += w * sw * 0.14 * Math.sin(ph);
         P.headRoll += w * sw * 0.1 * Math.sin(ph);
         P.gape += w * sw * (0.25 + 0.15 * Math.sin(ph * 2));
@@ -88362,7 +89234,7 @@ void RE_Direct_Eye(const in IncidentLight directLight, const in vec3 geometryPos
         const t = a.t;
         const down = smooth2(0, 0.6, t);
         P.headPitch -= w * down * 0.35;
-        const pump = Math.max(0, Math.sin((t - 0.6) * TAU * 1.25)) * smooth2(0.6, 0.9, t);
+        const pump = Math.max(0, Math.sin((t - 0.6) * TAU2 * 1.25)) * smooth2(0.6, 0.9, t);
         P.gape += w * down * (0.03 + 0.06 * pump);
         P.gapeOmega = Math.max(P.gapeOmega, 20);
         P.tongue *= 1 - w * down;
@@ -88417,7 +89289,7 @@ void RE_Direct_Eye(const in IncidentLight directLight, const in vec3 geometryPos
   function rattle(P, E, w, t) {
     if (w <= 0) return;
     const N = E.N, Lt = 0.11 * E.TL;
-    const buzz = Math.sin(t * TAU * 27);
+    const buzz = Math.sin(t * TAU2 * 27);
     for (let i = N; i >= 0 && E.bodyLen - E.sig[i] < Lt; i--) {
       const q = 1 - (E.bodyLen - E.sig[i]) / Lt;
       P.lift[i] += w * 0.036 * E.TL * q * q;
@@ -88501,7 +89373,7 @@ void RE_Direct_Eye(const in IncidentLight directLight, const in vec3 geometryPos
         const sg = E.sig[i] + E.len[i] * 0.5;
         const q = sg / E.bodyLen;
         const env2 = smooth2(0, 0.08, q) * (1 - 0.75 * smooth2(0.78, 1, q));
-        const wv = writhe * Math.sin(TAU * (sg / lam - 1.7 * t) + p.phase0) + slack * Math.sin(TAU * sg / (0.55 * E.TL) + p.phase0 * 1.7) * 0.8;
+        const wv = writhe * Math.sin(TAU2 * (sg / lam - 1.7 * t) + p.phase0) + slack * Math.sin(TAU2 * sg / (0.55 * E.TL) + p.phase0 * 1.7) * 0.8;
         P.dyaw[i] += w * wv * env2;
       }
       for (let i = 0; i <= N; i++) {
@@ -89966,8 +90838,8 @@ void RE_Direct_Eye(const in IncidentLight directLight, const in vec3 geometryPos
         for (let i = 0; i < 8; i++) if (this.legs[i].def.i === 1) P.raise[i] = Math.max(P.raise[i], 0.8 * lookPitch / cfg.look.pitch);
       }
       const moving = this._moving ? smooth2(0, 0.15, vn) : 0;
-      const bob = g.bob * moving * Math.cos(TAU * 2 * this.phase);
-      const sway = g.sway * moving * Math.sin(TAU * this.phase);
+      const bob = g.bob * moving * Math.cos(TAU2 * 2 * this.phase);
+      const sway = g.sway * moving * Math.sin(TAU2 * this.phase);
       const dropK = 1 - 0.55 * P.crouch;
       const hT = fit.h + cfg.rootH * cfg.stance.height * dropK - P.drop + bob;
       let h;
@@ -90056,7 +90928,7 @@ void RE_Direct_Eye(const in IncidentLight directLight, const in vec3 geometryPos
       const sup = this.supportS.step(lift, 30, dt);
       this._lift = -smin(-sup, -lift, 3e-4 * cfg.s);
       this.root.y += this._lift;
-      this.breath += dt * TAU * cfg.breath.rate * P.breathRate;
+      this.breath += dt * TAU2 * cfg.breath.rate * P.breathRate;
       const br = Math.sin(this.breath) * cfg.breath.amp * P.breathAmp;
       this.writeAxial(br);
       this.solveLegs(dt);
@@ -90467,8 +91339,8 @@ void RE_Direct_Eye(const in IncidentLight directLight, const in vec3 geometryPos
           for (let j = 0; j < 6; j++) S4.tgt[j] = (this.rand() - 0.5) * amp;
         }
         const kT = 1 - Math.exp(-dt / 0.07), kD = 1 - Math.exp(-dt / 0.6);
-        const work = P.palpWork * Math.sin(t * TAU * 2.2 + k * Math.PI);
-        const gaitSwing = moving * cfg.palps.tap * 0.25 * Math.sin(TAU * (this.phase + k * 0.5));
+        const work = P.palpWork * Math.sin(t * TAU2 * 2.2 + k * Math.PI);
+        const gaitSwing = moving * cfg.palps.tap * 0.25 * Math.sin(TAU2 * (this.phase + k * 0.5));
         for (let j = 0; j < 6; j++) {
           S4.twitch[j] += (S4.tgt[j] - S4.twitch[j]) * kT;
           S4.tgt[j] -= S4.tgt[j] * kD;
@@ -90530,7 +91402,7 @@ void RE_Direct_Eye(const in IncidentLight directLight, const in vec3 geometryPos
       const q = this._qc1, qw = this._qc2, qf = this._qc3;
       for (let k = 0; k < 2; k++) {
         const ch = cfg.chels[k], s = ch.side;
-        const work = P.chelWork * Math.sin(t * TAU * 2.6 + k * Math.PI);
+        const work = P.chelWork * Math.sin(t * TAU2 * 2.6 + k * Math.PI);
         const pitch = C3.pitch * (0.35 * P.chelOpen + 0.25 * work) - 0.1 * P.dead;
         const spread = C3.spread * (P.chelOpen + 0.3 * Math.max(0, work)) * s;
         q.setFromAxisAngle(X_AXIS, -pitch).premultiply(qf.setFromAxisAngle(Z_AXIS, spread));
@@ -92196,7 +93068,7 @@ void RE_Direct_Eye(const in IncidentLight directLight, const in vec3 geometryPos
       const phi = this.phase;
       for (let j = 0; j <= n; j++) {
         const u2 = cfg.uJ[j];
-        yw[j] = 0.5 * amp * L * cfg.envJ[j] * Math.sin(TAU * (phi - u2 / lam));
+        yw[j] = 0.5 * amp * L * cfg.envJ[j] * Math.sin(TAU2 * (phi - u2 / lam));
       }
       const jb = cfg.caudalStart, cs = sp.caudalStiff ?? 0.6;
       if (jb > 0 && jb < n && cs > 0) {
@@ -92323,7 +93195,7 @@ void RE_Direct_Eye(const in IncidentLight directLight, const in vec3 geometryPos
       const cfg = this.cfg, P = this.P, sp = cfg.spec, L = cfg.L;
       const vbl = this.speed / L;
       const ram = 1 - smooth2(sp.breath.ram * 0.5, sp.breath.ram * 1.2, vbl) * 0.8;
-      const b = Math.sin(TAU * this.bPhase);
+      const b = Math.sin(TAU2 * this.bPhase);
       const bAmp = P.breathAmp * ram * (1 + P.stress * 0.8);
       const opT = (0.5 + 0.5 * b) * bAmp + P.opFlare;
       this.opS.step(opT, 18, dt);
@@ -92346,7 +93218,7 @@ void RE_Direct_Eye(const in IncidentLight directLight, const in vec3 geometryPos
         } else if (k.axes.row) {
           const pc = sp.pectoral, s = k.axes.s;
           const alt = s > 0 ? 0 : pc.alternate * 0.5;
-          const ph = TAU * (this.pPhase + alt);
+          const ph = TAU2 * (this.pPhase + alt);
           const act = this.pectS.x * (1 - pc.stiff) * P.pectAmp;
           const fold = this.foldS.x;
           const turnIn = clamp3(this.yawRate * s * 0.5, -1, 1);
@@ -92361,7 +93233,7 @@ void RE_Direct_Eye(const in IncidentLight directLight, const in vec3 geometryPos
           const pv = sp.pelvic;
           const fold = this.foldS.x;
           if (k.axes.s > 0) this.pelS.step(20 * P.flare + P.pelvicAb, 8, dt);
-          const ab = (pv.rest + pv.spread * (1 - fold) - pv.fold * fold + this.pelS.x + 3 * Math.sin(TAU * this.pPhase * 0.5) * this.pectS.x) * D2R3;
+          const ab = (pv.rest + pv.spread * (1 - fold) - pv.fold * fold + this.pelS.x + 3 * Math.sin(TAU2 * this.pPhase * 0.5) * this.pectS.x) * D2R3;
           q.setFromAxisAngle(k.axes.ab, ab);
         }
         _m4.makeRotationFromQuaternion(q);
@@ -94824,8 +95696,8 @@ void RE_Direct_Eye(const in IncidentLight directLight, const in vec3 geometryPos
           this.yawRate += clamp3(-this.yawRate, -12 * dt, 12 * dt);
           this.heading += this.yawRate * dt;
         } else {
-          const g = this.gait, steps = Math.max(1.5, (g.hopW > 0.5 ? 1 : 2) * (g.f || 0));
-          const wMax = Math.min(gr.turnRate * lerp3(0.5, 1, smooth2(0.1, 0.8, vn)), 0.6 * steps, 0.5 * G / Math.max(0.1, this.speed)) * P.turnScale;
+          const g = this.gait, steps2 = Math.max(1.5, (g.hopW > 0.5 ? 1 : 2) * (g.f || 0));
+          const wMax = Math.min(gr.turnRate * lerp3(0.5, 1, smooth2(0.1, 0.8, vn)), 0.6 * steps2, 0.5 * G / Math.max(0.1, this.speed)) * P.turnScale;
           const wT = clamp3(angDiff(this.heading, this.wantHeading) * 4, -wMax, wMax);
           this.yawRate += clamp3(wT - this.yawRate, -10 * dt / cfg.sq, 10 * dt / cfg.sq);
           this.heading += this.yawRate * dt;
@@ -94995,7 +95867,7 @@ void RE_Direct_Eye(const in IncidentLight directLight, const in vec3 geometryPos
         }
         if (T2.pushing) {
           const tau3 = clamp3((T2.t - T2.crouch) / T2.push, 0, 1);
-          this.pos.addScaledVector(this.F, T2.vh * (tau3 - Math.sin(TAU * tau3) / TAU) * dt);
+          this.pos.addScaledVector(this.F, T2.vh * (tau3 - Math.sin(TAU2 * tau3) / TAU2) * dt);
         }
         if (T2.t >= T2.crouch + T2.push) {
           T2.air = true;
@@ -95426,7 +96298,7 @@ void RE_Direct_Eye(const in IncidentLight directLight, const in vec3 geometryPos
       const g = this.gait;
       const vn = this.speed / cfg.sq;
       const t = this.time;
-      this.breath += dt * TAU * lerp3(1.1, 2.5, clamp3(this.fl.power * (air ? 1 : 0), 0, 1)) * P.breathRate;
+      this.breath += dt * TAU2 * lerp3(1.1, 2.5, clamp3(this.fl.power * (air ? 1 : 0), 0, 1)) * P.breathRate;
       let pitchT = 0, bankT = 0, yT;
       const gw = P.gaitW;
       if (!air) {
@@ -95490,15 +96362,15 @@ void RE_Direct_Eye(const in IncidentLight directLight, const in vec3 geometryPos
         }
         if (this.mode === "takeoff" && this.to.pushing) {
           const T2 = this.to, tau3 = clamp3((T2.t - T2.crouch) / T2.push, 0, 1);
-          this.body.y = T2.y0 + T2.vy * T2.push * (0.5 * tau3 * tau3 + (Math.cos(TAU * tau3) - 1) / (4 * Math.PI * Math.PI));
+          this.body.y = T2.y0 + T2.vy * T2.push * (0.5 * tau3 * tau3 + (Math.cos(TAU2 * tau3) - 1) / (4 * Math.PI * Math.PI));
           this.hY.x = this.body.y;
-          this.hY.v = T2.vy * (tau3 - Math.sin(TAU * tau3) / TAU);
+          this.hY.v = T2.vy * (tau3 - Math.sin(TAU2 * tau3) / TAU2);
         }
         this.body.x = this.pos.x;
         this.body.z = this.pos.z;
         pitchT = g.pitch * mv * gw + P.pitch;
         bankT = clamp3(-this.speed * this.yawRate / G, -0.3, 0.3) * gw + P.roll;
-        const sway = g.sway * Math.sin(TAU * (this.phase - g.off[0])) * mv * (1 - g.hopW) * gw;
+        const sway = g.sway * Math.sin(TAU2 * (this.phase - g.off[0])) * mv * (1 - g.hopW) * gw;
         this.swayS.step(sway, 20, dt);
       } else {
         this.hY.x = this.body.y;
@@ -95526,7 +96398,7 @@ void RE_Direct_Eye(const in IncidentLight directLight, const in vec3 geometryPos
       const pitch = this.pitchS.step(pitchT, this._pom, dt);
       const bank = this.bankS.step(bankT, this._bom, dt);
       let flapBob = 0;
-      flapBob = -Math.sin(TAU * this.fl.psi) * this.fl.amp * 4e-3 * s * (1 - this.fl.glide);
+      flapBob = -Math.sin(TAU2 * this.fl.psi) * this.fl.amp * 4e-3 * s * (1 - this.fl.glide);
       const RA = this._rollAx || (this._rollAx = new Vector3(0, Math.sin(cfg.tilt), Math.cos(cfg.tilt)));
       const ra = P.rollAxisK > 0 ? tv().copy(RA).lerp(Z1, P.rollAxisK).normalize() : RA;
       this.qB.copy(this.qH).multiply(tqa(X1, -pitch)).multiply(tqa(ra, bank));
@@ -96417,7 +97289,7 @@ void RE_Direct_Eye(const in IncidentLight directLight, const in vec3 geometryPos
       let pitchT = P.tailPitch, yawT = P.tailYaw, fanT = T2.fanRest + P.tailFan, twistT = 0;
       if (!air) {
         const mv = smooth2(0.03, 0.3, vn) * P.gaitW;
-        const ph = TAU * (this.phase - g.off[0]);
+        const ph = TAU2 * (this.phase - g.off[0]);
         pitchT += T2.walkBob * DEG * g.tail * mv * Math.sin(2 * ph - 0.6) * (1 - g.hopW) + g.hopW * mv * 12 * DEG * Math.sin(ph + 0.8);
         yawT += T2.sway * DEG * mv * Math.sin(ph - 0.5) * (1 - g.hopW);
         yawT += clamp3(-this.yawRate * 0.15, -0.3, 0.3);
@@ -96428,7 +97300,7 @@ void RE_Direct_Eye(const in IncidentLight directLight, const in vec3 geometryPos
         fanT = Math.max(fanT, 0.1 + 0.6 * slow2 + 0.3 * smooth2(0.6, 1, this.fl.power) + (T2.soarFan || 0) * this.fl.glide);
         const flare = this.flare;
         fanT = lerp3(fanT, 1, flare);
-        pitchT += -0.1 * slow2 - 0.12 * flare + 0.05 * Math.sin(TAU * this.fl.psi) * (1 - this.fl.glide) * this.fl.amp;
+        pitchT += -0.1 * slow2 - 0.12 * flare + 0.05 * Math.sin(TAU2 * this.fl.psi) * (1 - this.fl.glide) * this.fl.amp;
         twistT = clamp3(this.yawRate * 0.25, -0.5, 0.5);
         yawT += clamp3(-this.yawRate * 0.12, -0.25, 0.25);
         pitchT -= cfg.tailRel * (T2.flight ?? 1) * cfg.tailFlightK;
@@ -97166,7 +98038,7 @@ void RE_Direct_Eye(const in IncidentLight directLight, const in vec3 geometryPos
         const mesh = new Mesh(mergeGeometries(list), mat);
         mesh.castShadow = mesh.receiveShadow = true;
         parent2.add(mesh);
-        for (const part of list) part.dispose();
+        for (const part2 of list) part2.dispose();
       }
     }
     return { iron, brass, wood, stone, box: box4, finish: finish2 };
@@ -97503,7 +98375,7 @@ void RE_Direct_Eye(const in IncidentLight directLight, const in vec3 geometryPos
     shape.computeVertexNormals();
     return shape;
   }
-  function limb(points, radii, segments = 16) {
+  function limb2(points, radii, segments = 16) {
     const curve = new CatmullRomCurve3(points.map((p) => new Vector3(...p)));
     const geometry = new TubeGeometry(curve, segments, 1, 9, false);
     const { position, uv } = geometry.attributes;
@@ -97600,11 +98472,11 @@ void RE_Direct_Eye(const in IncidentLight directLight, const in vec3 geometryPos
       oval3(dark, 15.65, 6, 8, 0.64, 2.5, 1.8, "ear");
       oval3(dark, 7.7, 9, 31, 0.64, 0.85, 1.1, "nostril");
       const mirror3 = (points) => points.map(([x, y, z]) => [side * x, y, z]);
-      add4(head, limb(
+      add4(head, limb2(
         mirror3([[0.1, 6, 35.9], [6, 5.5, 33.5], [11, 4.5, 26], [14.2, 4, 18], [15.7, 3.7, 10]]),
         [0.24, 0.48, 0.53, 0.5, 0.08]
       ), dark, "jaw");
-      add4(head, limb(
+      add4(head, limb2(
         mirror3([[11, 12, 24], [14.9, 13.5, 19], [15.3, 13, 15], [13.4, 11, 10]]),
         [1, 1.6, 1.4, 0.35]
       ), skin, "brow");
@@ -97613,14 +98485,14 @@ void RE_Direct_Eye(const in IncidentLight directLight, const in vec3 geometryPos
         const z = (hind ? -45 : 22) + dz;
         const foot = hind ? 44 : 33;
         const chain = hind ? [[8, 13, -39], [24, 15, -33], [35, 14, -25], [39, 8, -36], [foot, 3, -45]] : [[10, 19, 26], [20, 16, 18], [26, 13, 10], [30, 7, 15], [foot, 3, 22]];
-        legs.push(limb(mirror3(chain.map(([x, y, v]) => [x, y, v + dz])), hind ? [7, 9, 6.5, 5.3, 3.2] : [5, 6, 4.4, 3.9, 2.8]));
-        legs.push(limb(mirror3([[foot, 3, z], [foot + 2, 2.4, z + 3], [foot + 3, 2, z + 6]]), [3, 3.8, 2.4], 8));
+        legs.push(limb2(mirror3(chain.map(([x, y, v]) => [x, y, v + dz])), hind ? [7, 9, 6.5, 5.3, 3.2] : [5, 6, 4.4, 3.9, 2.8]));
+        legs.push(limb2(mirror3([[foot, 3, z], [foot + 2, 2.4, z + 3], [foot + 3, 2, z + 6]]), [3, 3.8, 2.4], 8));
         for (let toe = 0; toe < 5; toe++) {
           const angle = (toe - 2) * 0.52 + (hind ? 0.84 : 0.24);
           const len2 = (hind ? [7, 11, 15, 18, 9] : [5, 9, 12, 11, 7])[toe];
           const tip = (r, y) => [foot + 2 + sin(angle) * r, y, z + 4 + cos(angle) * r];
-          legs.push(limb(mirror3([tip(1, 2), tip(len2 * 0.54, 1.35), tip(len2 * 0.78, 1.6), tip(len2, 1.05)]), [1.22, 0.88, 0.85, 0.55], 8));
-          claws.push(limb(mirror3([tip(len2 - 0.2, 1), tip(len2 + 0.8, 0.9), tip(len2 + 1.8, 0.22)]), [0.6, 0.42, 0.04], 4));
+          legs.push(limb2(mirror3([tip(1, 2), tip(len2 * 0.54, 1.35), tip(len2 * 0.78, 1.6), tip(len2, 1.05)]), [1.22, 0.88, 0.85, 0.55], 8));
+          claws.push(limb2(mirror3([tip(len2 - 0.2, 1), tip(len2 + 0.8, 0.9), tip(len2 + 1.8, 0.22)]), [0.6, 0.42, 0.04], 4));
         }
       }
     }
@@ -97652,15 +98524,15 @@ void RE_Direct_Eye(const in IncidentLight directLight, const in vec3 geometryPos
     const steel = new MeshStandardMaterial({ color: 7764338, metalness: 0.66, roughness: 0.45 });
     const copper = new MeshStandardMaterial({ color: 12354121, metalness: 0.55 });
     const coals = new MeshBasicMaterial({ color: 16742441 });
-    function part(shape, mat, x, y, z) {
+    function part2(shape, mat, x, y, z) {
       const mesh = new Mesh(shape, mat);
       mesh.position.set(x, y, z);
       mesh.castShadow = true;
       stove.add(mesh);
       return mesh;
     }
-    const box4 = (w, h, d, mat, ...pos) => part(new BoxGeometry(w, h, d), mat, ...pos);
-    const round = (r, h, mat, ...pos) => part(new CylinderGeometry(r, r, h, 20), mat, ...pos);
+    const box4 = (w, h, d, mat, ...pos) => part2(new BoxGeometry(w, h, d), mat, ...pos);
+    const round = (r, h, mat, ...pos) => part2(new CylinderGeometry(r, r, h, 20), mat, ...pos);
     for (const x of [-0.43, 0.43]) for (const z of [-0.26, 0.26]) round(0.052, 0.21, iron, x, 0.1, z);
     box4(1, 0.59, 0.64, iron, 0, 0.47, 0);
     for (const y of [0.18, 0.75]) box4(1.1, 0.066, 0.73, steel, 0, y, 0);
@@ -97675,18 +98547,18 @@ void RE_Direct_Eye(const in IncidentLight directLight, const in vec3 geometryPos
     round(0.098, 1.78, iron, 0.31, 1.66, -0.18);
     for (const y of [0.83, 1.56, 2.47]) round(0.115, 0.065, steel, 0.31, y, -0.18);
     for (const x of [-0.21, 0.24]) round(0.19, 0.034, iron, x, 0.8, 0);
-    const pan = part(new CylinderGeometry(0.254, 0.208, 0.071, 24), steel, -0.18, 0.86, 0.06);
+    const pan = part2(new CylinderGeometry(0.254, 0.208, 0.071, 24), steel, -0.18, 0.86, 0.06);
     round(0.24, 0.012, iron, -0.18, 0.898, 0.06);
     box4(0.35, 0.045, 0.069, iron, -0.56, 0.865, 0.06);
     box4(0.34, 0.035, 0.33, steel, 0.69, 0.76, 0.08);
     const enamel = new MeshStandardMaterial({ color: 15262923 });
     const mark = new MeshStandardMaterial({ color: 1997157 });
-    part(new CylinderGeometry(0.117, 0.085, 0.2, 24), enamel, 0.69, 0.878, 0.08);
+    part2(new CylinderGeometry(0.117, 0.085, 0.2, 24), enamel, 0.69, 0.878, 0.08);
     round(0.12, 0.014, copper, 0.69, 0.982, 0.08);
     round(0.102, 0.014, mark, 0.69, 0.987, 0.08);
     box4(0.034, 0.115, 0.015, mark, 0.69, 0.89, 0.185);
     box4(0.106, 0.032, 0.015, mark, 0.69, 0.89, 0.185);
-    part(new TorusGeometry(0.067, 0.012, 8, 24), copper, 0.824, 0.898, 0.08);
+    part2(new TorusGeometry(0.067, 0.012, 8, 24), copper, 0.824, 0.898, 0.08);
     const meal = new Group();
     const flesh = new MeshStandardMaterial({ color: 15571301, roughness: 0.58 });
     const fillet = new Mesh(new SphereGeometry(1, 16, 8), flesh);
@@ -97712,11 +98584,11 @@ void RE_Direct_Eye(const in IncidentLight directLight, const in vec3 geometryPos
   function oval(color, x, y, z, rx, ry, rz) {
     return painted(new SphereGeometry(1, 8, 5).scale(rx, ry, rz).translate(x, y, z), color);
   }
-  function batch(scene, parts2, count) {
+  function batch(scene, parts2, count2) {
     const mesh = new InstancedMesh(
-      mergeGeometries(parts2.map((part) => part.deleteAttribute("uv"))),
+      mergeGeometries(parts2.map((part2) => part2.deleteAttribute("uv"))),
       new MeshLambertMaterial({ vertexColors: true, side: DoubleSide }),
-      count
+      count2
     );
     scene.add(mesh);
     return mesh;
@@ -97912,6 +98784,22 @@ void RE_Direct_Eye(const in IncidentLight directLight, const in vec3 geometryPos
     return mergeGeometries(parts2.map((geometry) => geometry.index ? geometry.toNonIndexed() : geometry), false);
   }
   var SPRING_SKY = 16770495;
+  var clearing = { reach: { value: 0 }, screen: { value: new Vector2(1, 1) } };
+  function partLeaves(material) {
+    material.onBeforeCompile = (shader) => {
+      shader.uniforms.uReach = clearing.reach;
+      shader.uniforms.uScreen = clearing.screen;
+      shader.fragmentShader = "uniform float uReach;uniform vec2 uScreen;\n" + shader.fragmentShader.replace("#include <clipping_planes_fragment>", `#include <clipping_planes_fragment>
+      {
+        float away=1./gl_FragCoord.w;
+        vec2 off=(gl_FragCoord.xy/uScreen-.5)*vec2(uScreen.x/uScreen.y,1.);
+        float middle=1.-smoothstep(.34,.72,length(off));
+        float gone=max(1.-smoothstep(.7,1.5,away),middle*(1.-smoothstep(uReach-.2,uReach+.9,away))*step(.01,uReach));
+        if (gone>fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))) discard;
+      }`);
+    };
+    return material;
+  }
   function terrainColor(x, z) {
     if (inRiver(x, z) || inPond(x, z)) return new Color(9545115);
     if (Math.abs(Math.abs(x - 40) - 5) < 1.5) return new Color(13016424);
@@ -98239,7 +99127,7 @@ void RE_Direct_Eye(const in IncidentLight directLight, const in vec3 geometryPos
       emissiveMap: map,
       emissiveIntensity: tree ? 0.25 : 0.19
     });
-    const mesh = new InstancedMesh(foliageLayers(column, w, h, base2, tree), material, plants.length);
+    const mesh = new InstancedMesh(foliageLayers(column, w, h, base2, tree), partLeaves(material), plants.length);
     const color = new Color();
     plants.forEach(({ x, z, kind, scale }, i) => {
       dummy.position.set(x, groundHeight(x, z), z);
@@ -98302,8 +99190,8 @@ void RE_Direct_Eye(const in IncidentLight directLight, const in vec3 geometryPos
     const low = new Color(3557411);
     const high = new Color(kind === "grass" ? 10992478 : 8958541);
     const tint = new Color();
-    const count = kind === "grass" ? 9 : 13;
-    for (let i = 0; i < count; i++) {
+    const count2 = kind === "grass" ? 9 : 13;
+    for (let i = 0; i < count2; i++) {
       const angle = i * 2.4 + rand() * 0.35;
       const cos2 = Math.cos(angle);
       const sin2 = Math.sin(angle);
@@ -98320,13 +99208,13 @@ void RE_Direct_Eye(const in IncidentLight directLight, const in vec3 geometryPos
       };
       const segments = kind === "grass" ? 2 : 6;
       const radius = kind === "grass" ? 0.022 : kind === "fern" ? 0.011 : 0.098;
-      for (let part = 0; part < segments; part++) {
-        const t = part / segments;
+      for (let part2 = 0; part2 < segments; part2++) {
+        const t = part2 / segments;
         const span = kind === "broad" ? radius * (0.13 + Math.sin(Math.PI * t)) : radius * (1 - 0.6 * t);
         const a = vertex3(t, -span);
         vertex3(t, span);
         indices.push(a, a + 1, a + 2);
-        if (part < segments - 1) indices.push(a + 1, a + 3, a + 2);
+        if (part2 < segments - 1) indices.push(a + 1, a + 3, a + 2);
       }
       vertex3(1, 0);
       if (kind !== "fern") continue;
@@ -98421,7 +99309,7 @@ void RE_Direct_Eye(const in IncidentLight directLight, const in vec3 geometryPos
     const shrubs = brush.filter((p) => !inPond(p.x, p.z) && clearOfCabins(p));
     plantLayers(scene, stands, shrubs.filter((p) => p.kind < 0.6), maps.understory, 0, 1.35, 0.86, -0.07, false);
     plantLayers(scene, stands, shrubs.filter((p) => p.kind >= 0.6), maps.understory, 2, 1.24, 0.97, -0.05, false);
-    const brushMaterial = new MeshLambertMaterial({ vertexColors: true, side: DoubleSide });
+    const brushMaterial = partLeaves(new MeshLambertMaterial({ vertexColors: true, side: DoubleSide }));
     {
       const kind = "fern";
       const plants = shrubs.filter((spot) => spot.kind < 0.56);
@@ -98872,8 +99760,8 @@ ${shader.vertexShader}`.replace(
       }
       frame2.add(seam);
     }
-    const gem = new Group();
-    gem.name = "mine-gem";
+    const gem2 = new Group();
+    gem2.name = "mine-gem";
     const gemStone = new Mesh(
       new LatheGeometry([[0, -0.16], [0.145, -0.018], [0.15, 5e-3], [0.098, 0.073], [0, 0.076]].map(([r, y]) => new Vector2(r, y)), 10).toNonIndexed(),
       new MeshStandardMaterial({
@@ -98887,10 +99775,10 @@ ${shader.vertexShader}`.replace(
     gemStone.material.flatShading = true;
     gemStone.rotation.set(0.57, 0.42, -0.26);
     gemStone.castShadow = true;
-    gem.add(gemStone);
-    gem.position.set(0.02, 1.26, -0.74);
-    gem.visible = false;
-    frame2.add(gem);
+    gem2.add(gemStone);
+    gem2.position.set(0.02, 1.26, -0.74);
+    gem2.visible = false;
+    frame2.add(gem2);
     return frame2;
   }
   function preyMesh(item) {
@@ -99007,7 +99895,7 @@ ${shader.vertexShader}`.replace(
     }
     for (const { vein, deposit } of active.deposits) {
       const pending = you2.miningUntil - Date.now() > 800 && veinAt(you2.x, you2.z) === vein;
-      const found = !pending && view2.gems.some((gem) => gem.id === vein.id);
+      const found = !pending && view2.gems.some((gem2) => gem2.id === vein.id);
       const hits = found ? 4 : Math.max(0, (you2.strikes[vein.id] || 0) - Number(pending));
       const rock = deposit.getObjectByName("mine-rock");
       rock.scale.set(1.08 - hits * 0.08, 0.96 - hits * 0.07, 0.52 - hits * 0.03);
@@ -99419,8 +100307,8 @@ vec3 galaxy(vec2 q) {
   var oval2 = (x, y, a, b) => (Math.hypot(x / a, y / b) - 1) * Math.min(a, b);
   var box3 = (x, y, a, b) => Math.max(Math.abs(x) - a, Math.abs(y) - b);
   function patternAt(kind, s, u2, hw, body, roll, wide) {
-    const v = u2 * hw, count = { banded: 19, speckled: 26, hex: 22, chevron: 24, chain: 17, blotched: 20 }[kind] || 22;
-    const cell = body / count, at = s / cell, k = Math.floor(at);
+    const v = u2 * hw, count2 = { banded: 19, speckled: 26, hex: 22, chevron: 24, chain: 17, blotched: 20 }[kind] || 22;
+    const cell = body / count2, at = s / cell, k = Math.floor(at);
     let best = 1;
     if (kind === "striped") {
       const wave = Math.sin(at * 2.1 + roll(1, 1) * 6) * 0.05 + Math.sin(at * 5.3 + roll(2, 1) * 6) * 0.03;
@@ -99504,14 +100392,14 @@ vec3 galaxy(vec2 q) {
     if (look.homage === "skyPit" && side > 0.15) edged(Math.hypot((y - 0.45) * 0.53, (z - 0.775) * 1.4) - 0.1, linear(SKY));
   }
   function bodyMarks(look, s, u2, hw, body, roll, put, colors2) {
-    const v = u2 * hw, along = s / body, ivory = linear(IVORY), ring = (at, half) => (Math.abs(along - at) - half) * body;
+    const v = u2 * hw, along = s / body, ivory = linear(IVORY), ring2 = (at, half) => (Math.abs(along - at) - half) * body;
     const edged = (d, color) => {
       put(d - 48e-4, linear(1182730));
       put(d, color);
     };
     if (look.homage === "backslash") edged(Math.max(Math.abs(s - 0.13 * body - v * 0.8) * 0.78 - hw * 0.24, Math.abs(v) - hw * 1.9), ivory);
-    if (look.homage === "hhhBands") for (const at of [0.1, 0.14, 0.18]) edged(ring(at, 85e-4), ivory);
-    if (look.homage === "contractPair") for (const at of [0.06, 0.085, 0.86, 0.885]) edged(ring(at, 62e-4), ivory);
+    if (look.homage === "hhhBands") for (const at of [0.1, 0.14, 0.18]) edged(ring2(at, 85e-4), ivory);
+    if (look.homage === "contractPair") for (const at of [0.06, 0.085, 0.86, 0.885]) edged(ring2(at, 62e-4), ivory);
     if (look.homage === "proofLine") edged(Math.max(Math.abs(v) - hw * 0.12, (0.02 - along) * body), ivory);
     if (look.homage === "openGoal" && Math.abs(u2) < 2) {
       const x = s - 0.13 * body, gap = Math.max(Math.abs(v) - hw * 0.28, -x);
@@ -99681,7 +100569,7 @@ vec3 galaxy(vec2 q) {
         else if (look.tailBand && look.tailBand !== "none") {
           base2 = colors2.edge;
           const at = (s - tail) / (body - tail), rings = look.tailBand === "double" ? [0.28, 0.72] : [0.5];
-          distance2 = Math.min(...rings.map((ring) => (Math.abs(at - ring) - (rings.length > 1 ? 0.13 : 0.24)) * (body - tail)));
+          distance2 = Math.min(...rings.map((ring2) => (Math.abs(at - ring2) - (rings.length > 1 ? 0.13 : 0.24)) * (body - tail)));
         }
         distance2 = Math.max(distance2, 0.012 * body - s, s < tail ? (Math.abs(u2) - (look.pattern === "banded" ? 2.4 : 2.15)) * hw : -1);
         base2 = mix4(base2, colors2.edge, smooth5(52e-4, 22e-4, distance2) * 0.9);
@@ -99959,6 +100847,14 @@ vec3 galaxy(vec2 q) {
     const torch = torchModel();
     const fire = new PointLight(16757844, 0, 14, 1.6);
     scene.add(torch, fire);
+    const marvels = createMarvels(scene, {
+      sun,
+      ambient,
+      renderer,
+      lamp: fire,
+      still: reduceMotion2,
+      ground: (x, z) => waterSurface(x, z) ?? floorHeight(x, z)
+    });
     const heldPick = makePick();
     heldPick.visible = false;
     scene.add(heldPick);
@@ -100252,7 +101148,18 @@ vec3 galaxy(vec2 q) {
       sun.position.set(focus.x + 25, 19, focus.z - 13);
       sun.target.position.copy(focus);
       sun.target.updateMatrixWorld();
+      const outside = !indoor;
+      marvels.update({ you: you2, view: state.view, dt, frame: frame2, focus, outside, at(id) {
+        const actor = actors.get(id);
+        return actor && {
+          x: actorX(actor),
+          z: actorZ(actor),
+          heading: actor.animal ? Math.atan2(...facing(id, state)) : actor.group.rotation.y
+        };
+      } });
       forest.tick(frame2);
+      clearing.reach.value = viewMode === "eyes" ? 0 : camera.position.distanceTo(focus);
+      renderer.getDrawingBufferSize(clearing.screen.value);
       poseEyesPick(you2, viewMode, camera, drive, heldPick);
       stepChips(scene, chips, you2, dt, frame2);
       renderer.render(scene, camera);
@@ -100313,6 +101220,10 @@ vec3 galaxy(vec2 q) {
         targetPitch = pitch = viewMode === "eyes" ? -0.23 : viewMode === "follow" ? 0.08 : pitch;
       }
     };
+  }
+  function facing(id, { you: you2, view: view2 }) {
+    const snake = (view2.snakes || []).find((one2) => one2.id === id) || you2;
+    return [snake.facingX || 0, snake.facingZ || 1];
   }
   function floorHeight(x, z) {
     for (const cabin2 of CABINS) {
@@ -101041,9 +101952,9 @@ vec3 galaxy(vec2 q) {
       tail.add(extra);
     }
     if (look.homage === "openGoal") {
-      const ring = new Mesh(new TorusGeometry(0.05, 0.01, 6, 12), new MeshStandardMaterial({ color: 16050903 }));
-      ring.position.set(0, 0.02, -0.2);
-      tail.add(ring);
+      const ring2 = new Mesh(new TorusGeometry(0.05, 0.01, 6, 12), new MeshStandardMaterial({ color: 16050903 }));
+      ring2.position.set(0, 0.02, -0.2);
+      tail.add(ring2);
     }
     return tail;
   }
@@ -101064,12 +101975,12 @@ vec3 galaxy(vec2 q) {
       orientSnakePart(tail, tailTan.clone().negate());
     }
   }
-  function orientSnakePart(part, forward) {
+  function orientSnakePart(part2, forward) {
     const up3 = new Vector3(0, 1, 0);
     if (Math.abs(forward.dot(up3)) > 0.94) up3.set(0, 0, 1);
     const right = new Vector3().crossVectors(up3, forward).normalize();
     const trueUp = new Vector3().crossVectors(forward, right).normalize();
-    part.quaternion.setFromRotationMatrix(new Matrix4().makeBasis(right, trueUp, forward));
+    part2.quaternion.setFromRotationMatrix(new Matrix4().makeBasis(right, trueUp, forward));
   }
   function poseSnake(actor, person, frame2) {
     const group = actor.group;
@@ -101281,10 +102192,10 @@ vec3 galaxy(vec2 q) {
       group.add(star2);
     }
     if (homage === "contractPair") {
-      const ring = new Mesh(new TorusGeometry(0.08, 0.015, 6, 10), new MeshStandardMaterial({ color: 14274753 }));
-      ring.rotation.x = Math.PI / 2;
-      ring.position.set(0.14, 0.14, 0.18);
-      group.add(ring);
+      const ring2 = new Mesh(new TorusGeometry(0.08, 0.015, 6, 10), new MeshStandardMaterial({ color: 14274753 }));
+      ring2.rotation.x = Math.PI / 2;
+      ring2.position.set(0.14, 0.14, 0.18);
+      group.add(ring2);
     }
   }
   function addRare(group, look) {
@@ -101772,8 +102683,8 @@ vec3 galaxy(vec2 q) {
     function song(now3) {
       const base2 = rand(1460, 2760), pan = rand(-0.88, 0.88);
       const trill = Math.random() < 0.36;
-      const count = trill ? 7 : Math.floor(rand(2, 5));
-      for (let i = 0; i < count; i++) {
+      const count2 = trill ? 7 : Math.floor(rand(2, 5));
+      for (let i = 0; i < count2; i++) {
         const note = ctx.createOscillator();
         const at = now3 + i * (trill ? 0.087 : 0.21);
         const len2 = trill ? 0.079 : rand(0.115, 0.23);
@@ -101984,9 +102895,9 @@ vec3 galaxy(vec2 q) {
     function texture2(at, length, hz, volume, attack13 = 0.08, width2 = 0.75) {
       const filter = resonator(hz * vary(), hz * width2);
       const start2 = Math.floor(at * HIKER_RATE);
-      const count = Math.floor(length * HIKER_RATE);
-      for (let i = 0; i < count && start2 + i < out.length; i++) {
-        const t = i / count;
+      const count2 = Math.floor(length * HIKER_RATE);
+      for (let i = 0; i < count2 && start2 + i < out.length; i++) {
+        const t = i / count2;
         const shape = Math.min(1, t / attack13) * (1 - t) ** 2;
         out[start2 + i] += volume * shape * filter(rand() * 2 - 1);
       }
@@ -102143,6 +103054,37 @@ vec3 galaxy(vec2 q) {
         if (muted) quiet();
       },
       quiet,
+      /** A find: brighter and longer the rarer it is. */
+      found(rarity) {
+        const notes = [[659, 880], [659, 880, 1109], [587, 880, 1109, 1319], [523, 784, 1047, 1319, 1568], [440, 659, 880, 1109, 1319, 1760]][rarity] || [659, 880];
+        for (const [i, hz] of notes.entries()) {
+          tone(hz, 0.32 + rarity * 0.1, 0.04, "triangle", hz, i * 0.07);
+          tone(hz * 2, 0.2 + rarity * 0.12, 0.01, "sine", hz * 2, i * 0.07);
+        }
+      },
+      /** Coins for a banked satchel, one for each find. */
+      banked(count2) {
+        for (let i = 0; i < Math.min(12, count2 + 2); i++) tone(980 + i * 62, 0.16, 0.03, "triangle", 1240 + i * 62, i * 0.06);
+      },
+      fanfare() {
+        for (const [i, hz] of [392, 523, 659, 784, 1047].entries()) {
+          tone(hz, 0.55 + i * 0.12, 0.05, "triangle", hz, i * 0.12);
+          tone(hz / 2, 0.6, 0.03, "sine", hz / 2, i * 0.12);
+        }
+      },
+      closeCall() {
+        tone(180, 0.22, 0.09, "sine", 60);
+        tone(1200, 0.3, 0.022, "sine", 420, 0.04);
+      },
+      omen() {
+        for (const [i, hz] of [110, 165, 220, 277, 330].entries()) tone(hz, 3.2 - i * 0.3, 0.045 / (1 + i * 0.3), "sine", hz * 1.01, i * 0.28);
+      },
+      danger() {
+        tone(92, 0.5, 0.11, "sawtooth", 48);
+      },
+      lost() {
+        for (const [i, hz] of [392, 330, 262].entries()) tone(hz, 0.4, 0.04, "triangle", hz * 0.97, i * 0.16);
+      },
       crossing() {
         for (const [i, hz] of [392, 494, 587, 784].entries()) {
           tone(hz, 0.78, 0.045, "sine", hz, i * 0.115);
@@ -102249,7 +103191,7 @@ vec3 galaxy(vec2 q) {
     const cell = mine.cells.find((c) => c.i === i && c.j === j);
     if (cell) visited.add(cell);
   }
-  function drawMap(canvas2, you2, yaw, visited) {
+  function drawMap(canvas2, you2, yaw, visited, marks = [], omen = null) {
     const mine = mineAt(you2.x);
     canvas2.width = mine ? 1056 : 1280;
     canvas2.height = mine ? 864 : 320;
@@ -102365,6 +103307,24 @@ vec3 galaxy(vec2 q) {
       ctx.arc(x(mine2.x), z(mine2.z), 10, 0, 2 * Math.PI);
       ctx.fill();
     }
+    ctx.textAlign = "center";
+    for (const mark of marks) {
+      ctx.fillStyle = mark.known ? "#ffd58c" : "#8fa79c";
+      ctx.beginPath();
+      ctx.arc(x(mark.x), z(mark.z), 5, 0, 2 * Math.PI);
+      ctx.fill();
+      if (!mark.known) ctx.fillText("?", x(mark.x), z(mark.z) - 10);
+    }
+    if (omen) {
+      ctx.strokeStyle = "#d8a6ff";
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.arc(x(omen.x), z(omen.z), 20, 0, 2 * Math.PI);
+      ctx.stroke();
+      ctx.fillStyle = "#ecd4ff";
+      ctx.fillText(omen.name, Math.max(80, Math.min(canvas2.width - 80, x(omen.x))), z(omen.z) + (omen.z < 62 ? 40 : -28));
+    }
+    ctx.textAlign = "start";
     drawPlayer(ctx, x(you2.x), z(you2.z), yaw);
   }
   function drawPlayer(ctx, px2, pz2, yaw) {
@@ -102382,6 +103342,430 @@ vec3 galaxy(vec2 q) {
     ctx.stroke();
     ctx.fill();
     ctx.restore();
+  }
+
+  // src/client/legend.js
+  var $3 = (id) => document.getElementById(id);
+  var RARITY = ["Common", "Uncommon", "Rare", "Epic", "Legendary"];
+  function make(tag, name = "", text2 = "", ...children) {
+    const node = document.createElement(tag);
+    if (name) node.className = name;
+    if (text2 !== "") node.textContent = text2;
+    node.append(...children);
+    return node;
+  }
+  var count = (value) => Math.floor(value).toLocaleString("en-US");
+  var setText = (node, text2) => {
+    if (node.textContent !== text2) node.textContent = text2;
+  };
+  var DRAWINGS = {
+    feathers: "M6 27C8 12 17 5 27 4c0 11-7 19-19 20M6 27 20 12M11 21h7m-3-5h7",
+    blooms: "M16 16m-3 0a3 3 0 1 0 6 0 3 3 0 1 0-6 0M16 13c-5-9 5-9 0 0m3 3c9-5 9 5 0 0m-3 3c5 9-5 9 0 0m-3-3c-9 5-9-5 0 0",
+    fungi: "M4 16C5 6 27 6 28 16ZM12 16c1 5 0 8-1 11h10c-1-3-2-6-1-11M11 11h2m6-1h2",
+    stones: "M4 20c0-7 7-12 14-11s11 6 10 11-7 7-13 7S4 25 4 20ZM8 18c6-4 13-3 18 0M9 23c5-2 11-2 15 0",
+    fossils: "M17 17c-2-3 3-5 4-1s-5 7-9 4-3-11 3-13 13 2 13 9-5 12-12 12S5 24 5 18",
+    miners: "M16 4 27 12 23 27H9L5 12ZM5 12h22M16 4l-5 8 5 15 5-15Z",
+    sheds: "M5 25c6 3 8-3 5-7s2-9 7-6 1 9 6 9 6-8 3-13M5 25l-2-2m23-15 3-2",
+    lost: "M16 17m-9 0a9 9 0 1 0 18 0 9 9 0 1 0-18 0M13 5h6M16 5v3M16 17l4-5M16 17v5",
+    night: "M21 5A12 12 0 1 0 28 20 10 10 0 0 1 21 5ZM9 8l1 3 3 1-3 1-1 3-1-3-3-1 3-1Z",
+    sky: "M20 4l2.5 6.5L29 13l-6.5 2.5L20 22l-2.5-6.5L11 13l6.5-2.5ZM13 18 4 27m12-5-6 7"
+  };
+  function drawing(set2) {
+    const ns = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(ns, "svg"), path2 = document.createElementNS(ns, "path");
+    svg.setAttribute("viewBox", "0 0 32 32");
+    svg.setAttribute("aria-hidden", "true");
+    path2.setAttribute("d", DRAWINGS[set2] || DRAWINGS.stones);
+    svg.append(path2);
+    return svg;
+  }
+  var homes = /* @__PURE__ */ new Map();
+  function setupLegend({ audio: audio2, playing }) {
+    let data = null, tab = "finds", busy15 = false, tasks = [];
+    let earned = { xp: 0, amber: 0, finds: 0, best: null, ranks: 0 };
+    let lastTell = 0;
+    async function ask2(body) {
+      const response = await fetch("/legend", body && { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      const answer = await response.json().catch(() => ({}));
+      if (!response.ok) throw Error(answer.error || "The camp journal is not available. Try again.");
+      data = answer;
+      tasks = data.contracts;
+      for (const set2 of data.goods.sets) for (const find4 of set2.finds) homes.set(find4.id, set2.id);
+      drawCamp();
+      drawTasks();
+      return data;
+    }
+    function toast(kind, title, detail, set2) {
+      const card = make("div", "toast " + kind);
+      if (set2) card.append(drawing(set2));
+      card.append(make("div", "", "", make("strong", "", title), make("span", "", detail)));
+      $3("toasts").prepend(card);
+      while ($3("toasts").children.length > 5) $3("toasts").lastChild.remove();
+      setTimeout(() => card.classList.add("gone"), 4200);
+      setTimeout(() => card.remove(), 4700);
+    }
+    const moments = [];
+    let showing = false;
+    function moment(kind, small, title, detail) {
+      moments.push([kind, small, title, detail]);
+      if (!showing) nextMoment();
+    }
+    function nextMoment() {
+      const next = moments.shift();
+      showing = Boolean(next);
+      $3("moment").hidden = !next;
+      if (!next) return;
+      const [kind, small, title, detail] = next;
+      $3("moment").className = kind;
+      $3("moment").replaceChildren(make("small", "", small), make("strong", "", title), make("span", "", detail));
+      setTimeout(nextMoment, 3600);
+    }
+    const worth = ({ xp, amber }) => [xp && "+" + count(xp) + " XP", amber && "+" + count(amber) + " amber"].filter(Boolean).join(" \xB7 ");
+    function hear(message) {
+      switch (message.type) {
+        case "tasks":
+          tasks = message.tasks;
+          drawTasks();
+          return true;
+        case "gift":
+          toast("amber", "Welcome back \xB7 Day " + message.days, "The camp saved you " + message.amber + " amber");
+          return true;
+        case "gain":
+          if (message.why === "Close call!") audio2.closeCall();
+          earned.xp += message.xp;
+          earned.amber += message.amber;
+          toast(message.why === "Close call!" ? "scare" : "", message.why, worth(message) || "Nerve up");
+          return true;
+        case "find":
+          earned.finds++;
+          if (!earned.best || message.rarity > earned.best.rarity) earned.best = message;
+          audio2.found(message.rarity);
+          toast("rarity-" + message.rarity, message.name, (message.new ? "New \xB7 " : "") + RARITY[message.rarity] + (message.full ? " \xB7 Satchel full" : ""), homes.get(message.id));
+          if (message.rarity >= 3) moment("rarity-" + message.rarity, RARITY[message.rarity] + " find", message.name, "Get it to a cabin or a gate");
+          return true;
+        case "bank": {
+          earned.xp += message.xp;
+          earned.amber += message.amber;
+          const fresh = message.finds.filter((find4) => find4.new).length;
+          if (message.lost) audio2.lost();
+          else audio2.banked(message.finds.length);
+          moment(
+            message.lost ? "lost" : "banked",
+            message.why,
+            message.lost ? message.lost + (message.lost === 1 ? " find lost" : " finds lost") : message.finds.length + (message.finds.length === 1 ? " find banked" : " finds banked"),
+            (message.nerve > 1 ? "Nerve \xD7" + message.nerve.toFixed(2) + " \xB7 " : "") + worth(message) + (fresh ? " \xB7 " + fresh + " new" : "")
+          );
+          return true;
+        }
+        case "contract":
+          earned.xp += message.xp;
+          earned.amber += message.amber;
+          audio2.banked(6);
+          moment("contract", "Contract complete", message.text, worth(message));
+          return true;
+        case "feat":
+          earned.xp += message.xp;
+          earned.amber += message.amber;
+          moment("feat", "Feat \xB7 " + message.grade, message.name, message.text[0].toUpperCase() + message.text.slice(1) + ": " + count(message.count) + " \xB7 " + worth(message));
+          return true;
+        case "mastery":
+          moment("feat", "Snake mastery", "Level " + message.level, "This snake knows you better");
+          return true;
+        case "rank":
+          earned.ranks++;
+          audio2.fanfare();
+          moment(
+            "rank",
+            message.newTitle ? "New title" : "Rank up",
+            message.newTitle ? message.title : "Rank " + message.rank,
+            "Rank " + message.rank + " \xB7 +" + message.amber + " amber \xB7 A craft point to spend at camp"
+          );
+          return true;
+        case "set":
+          audio2.fanfare();
+          moment("rarity-4", "Collection complete \xB7 " + message.name, message.petName, "A new companion walks with you");
+          return true;
+        case "omen":
+          audio2.omen();
+          moment("omen", "Great event", message.name, message.text);
+          return true;
+        case "omenOver":
+          toast("omen", message.name, message.text);
+          return true;
+      }
+      return false;
+    }
+    function drawTasks() {
+      const rows = tasks.map((task) => {
+        const row = make(
+          "li",
+          task.count >= task.need ? "done" : "",
+          "",
+          make("span", "", task.text),
+          make("b", "", count(task.count) + "/" + task.need)
+        );
+        row.style.setProperty("--done", Math.min(1, task.count / task.need));
+        return row;
+      });
+      $3("tasks").replaceChildren(...rows);
+    }
+    function hud(you2, view2, yaw) {
+      const mine = you2.legend;
+      $3("legend").hidden = !mine;
+      $3("tasks").hidden = !mine || !tasks.length;
+      if (!mine) {
+        $3("omen").hidden = true;
+        return;
+      }
+      setText($3("legend-rank"), "Rank " + mine.rank + " \xB7 " + mine.title);
+      setText($3("legend-amber"), count(mine.amber) + " amber");
+      $3("legend-xp").style.width = 100 * mine.into / mine.cost + "%";
+      setText($3("nerve-value"), "Nerve \xD7" + mine.nerve.toFixed(2));
+      $3("nerve-bar").style.width = Math.min(100, 100 * (mine.nerve - 1) / 2) + "%";
+      $3("nerve").classList.toggle("hot", mine.nerve >= 2);
+      const held = mine.satchel.join("");
+      if ($3("satchel").dataset.held !== held) {
+        $3("satchel").dataset.held = held;
+        $3("satchel").replaceChildren(...mine.satchel.map((rarity) => make("i", "rarity-" + rarity)));
+        $3("satchel").setAttribute("aria-label", mine.satchel.length + " finds carried");
+      }
+      setText($3("satchel-note"), !mine.satchel.length ? "Satchel empty \xB7 Look for glints" : mine.satchel.length >= mine.room ? "Satchel full \xB7 Bank it" : you2.role === "hiker" ? "Bank at a cabin or gate" : "Hide or slip into a log to bank");
+      const omen = view2.omen;
+      $3("omen").hidden = !omen;
+      if (omen) {
+        const dx = omen.x - you2.x, dz = omen.z - you2.z, away = Math.hypot(dx, dz);
+        const seconds = Math.ceil(omen.left / 1e3);
+        setText($3("omen-name"), omen.name + " \xB7 " + Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0"));
+        const where = omen.kind === "starfall" ? nearest(omen.motes, you2, yaw) : away > 9 ? directionArrow(Math.atan2(-dx, -dz) - yaw) + " " + Math.round(away) + " m" : "You are here";
+        const done = omen.kind === "stag" ? "Beside it " + omen.got + "/" + omen.need + " s" : omen.kind === "thunder" ? "Scales " + omen.got + "/" + omen.need : omen.got ? "Gathered " + omen.got : "Gather all you can";
+        setText($3("omen-note"), where + " \xB7 " + done);
+        const near = omen.tells.some(([x, z]) => Math.hypot(x - you2.x, z - you2.z) < 1.7);
+        $3("omen").classList.toggle("danger", near);
+        if (near && performance.now() - lastTell > 900) {
+          lastTell = performance.now();
+          audio2.danger();
+        }
+      }
+    }
+    function nearest(motes, you2, yaw) {
+      let best = null, least = Infinity;
+      for (const [, x, z] of motes) {
+        const away = Math.hypot(x - you2.x, z - you2.z);
+        if (away < least) {
+          least = away;
+          best = [x, z];
+        }
+      }
+      if (!best) return "Watch the sky";
+      return directionArrow(Math.atan2(you2.x - best[0], you2.z - best[1]) - yaw) + " " + Math.round(least) + " m to a star";
+    }
+    function nextGoal() {
+      const goals = [];
+      const { finds, pets } = data.profile;
+      for (const set2 of data.goods.sets) {
+        if (pets.includes(set2.pet)) continue;
+        const missing = set2.finds.filter((find4) => !finds[find4.id]);
+        if (missing.length && missing.length <= 2)
+          goals.push([1 - missing.length / 6, set2.petName + " joins you after " + (missing.length === 1 ? "one more find: " + missing[0].name : "two more finds") + ". " + missing[0].hint + "."]);
+      }
+      for (const task of data.contracts) if (task.count < task.need)
+        goals.push([0.3 + 0.6 * task.count / task.need, task.text + " (" + count(task.count) + "/" + task.need + ") for " + worth(task) + "."]);
+      goals.push([data.into / data.cost, count(data.cost - data.into) + " XP to rank " + (data.rank + 1) + "."]);
+      return goals.sort((a, b) => b[0] - a[0])[0][1];
+    }
+    function drawCamp() {
+      $3("camp").hidden = false;
+      setText($3("camp-rank"), String(data.rank));
+      setText($3("camp-title"), data.title);
+      setText($3("camp-amber"), count(data.profile.amber) + " amber \xB7 " + Object.keys(data.profile.finds).length + "/60 finds");
+      $3("camp-xp").style.width = 100 * data.into / data.cost + "%";
+      setText($3("camp-goal"), "Next: " + nextGoal());
+      setText($3("camp-omen"), data.omen.now ? "Happening now: " + data.omen.now : "");
+      $3("camp-omen").hidden = !data.omen.now;
+      $3("open-journal").textContent = data.points > 0 ? "Camp journal \xB7 " + data.points + " craft " + (data.points === 1 ? "point" : "points") : "Camp journal";
+      if ($3("journal-book").open) drawJournal();
+    }
+    async function act(what, id) {
+      if (busy15) return;
+      busy15 = true;
+      setText($3("journal-message"), "");
+      try {
+        await ask2({ act: what, id });
+        if (what === "buy") audio2.banked(5);
+        if (what === "learn") audio2.found(2);
+      } catch (error2) {
+        setText($3("journal-message"), error2.message);
+      } finally {
+        busy15 = false;
+      }
+    }
+    function button(label, action, disabled = false, pressed) {
+      const node = make("button", "", label);
+      node.type = "button";
+      node.disabled = disabled;
+      if (pressed != null) node.setAttribute("aria-pressed", String(pressed));
+      node.onclick = action;
+      return node;
+    }
+    const pages = {
+      finds() {
+        const { finds, pets, pet } = data.profile;
+        return data.goods.sets.map((set2) => {
+          const have = set2.finds.filter((find4) => finds[find4.id]).length, owned = pets.includes(set2.pet);
+          const head = make("header", "", "", make("h3", "", set2.name), make("span", "", have + "/6"));
+          const cells = set2.finds.map((find4) => {
+            const seen = finds[find4.id];
+            const cell = make(
+              "div",
+              "find rarity-" + find4.rarity + (seen ? "" : " unknown"),
+              "",
+              drawing(set2.id),
+              make("strong", "", seen ? find4.name : "???"),
+              make("span", "", seen ? RARITY[find4.rarity] + " \xB7 \xD7" + count(seen) : find4.hint)
+            );
+            return cell;
+          });
+          const foot = make("footer", "", "", make("span", "", (owned ? "" : "Finish the set: ") + set2.petName));
+          if (owned) foot.append(button(pet === set2.pet ? "Walking with you" : "Call", () => act("pet", pet === set2.pet ? "" : set2.pet), false, pet === set2.pet));
+          return make("section", "set" + (owned ? " complete" : ""), "", head, make("div", "finds", "", ...cells), foot);
+        });
+      },
+      contracts() {
+        const hours = Math.max(1, Math.ceil(data.dayEnds / 36e5));
+        return [
+          make("p", "", "New daily contracts in " + hours + (hours === 1 ? " hour" : " hours") + ". Rewards arrive on their own."),
+          ...data.contracts.map((task) => {
+            const done = task.count >= task.need;
+            const bar = make("div", "track", "", make("div"));
+            bar.firstChild.style.width = 100 * task.count / task.need + "%";
+            return make(
+              "section",
+              "row" + (done ? " complete" : ""),
+              "",
+              make("div", "", "", make("strong", "", task.text), make("span", "", done ? "Complete" : count(task.count) + " of " + task.need + " \xB7 " + worth(task)), bar)
+            );
+          })
+        ];
+      },
+      craft() {
+        const { perks } = data.profile;
+        return [
+          make("p", "", data.points > 0 ? data.points + " craft " + (data.points === 1 ? "point" : "points") + " to spend." : "Each rank teaches one craft point."),
+          ...data.goods.perks.map((perk) => {
+            const level = perks[perk.id] || 0;
+            return make(
+              "section",
+              "row",
+              "",
+              make("div", "", "", make("strong", "", perk.name + " " + "\u25CF".repeat(level) + "\u25CB".repeat(3 - level)), make("span", "", perk.text + (level < 3 ? "" : " Mastered."))),
+              button("Learn", () => act("learn", perk.id), level >= 3 || data.points < 1)
+            );
+          }),
+          button("Forget all crafts and choose again", () => act("unlearn", ""), !Object.keys(perks).length)
+        ];
+      },
+      trader() {
+        const { wares, trail, charm, amber } = data.profile;
+        return [
+          make("p", "", "You carry " + count(amber) + " amber. Amber is only ever earned on the trail."),
+          ...data.goods.wares.map((ware) => {
+            const owned = wares.includes(ware.id), packed = charm === ware.id;
+            const label = packed ? "Packed for your next run" : owned ? trail === ware.id ? "Wearing" : "Wear" : data.rank < ware.rank ? "Rank " + ware.rank : count(ware.price) + " amber";
+            return make(
+              "section",
+              "row",
+              "",
+              make("div", "", "", make("strong", "", ware.name), make("span", "", ware.text + (ware.kind === "charm" ? " One run." : ""))),
+              button(
+                label,
+                () => owned ? act("trail", trail === ware.id ? "" : ware.id) : act("buy", ware.id),
+                packed || !owned && (data.rank < ware.rank || amber < ware.price || ware.kind === "charm" && Boolean(charm)),
+                owned ? trail === ware.id : void 0
+              )
+            );
+          })
+        ];
+      },
+      feats() {
+        const { tally, places } = data.profile;
+        return [
+          make("p", "", places.length + " of " + data.goods.landmarks.length + " landmarks discovered. Look for question marks on the trail map."),
+          ...data.goods.feats.map((feat) => {
+            const total = tally[feat.deed] || 0, level = feat.steps.filter((step) => total >= step).length, next = feat.steps[level];
+            return make("section", "row feat-" + level, "", make(
+              "div",
+              "",
+              "",
+              make("strong", "", feat.name + (level ? " \xB7 " + ["Bronze", "Silver", "Gold", "Amber", "Legend"][level - 1] : "")),
+              make("span", "", count(total) + " " + feat.text + (next ? " \xB7 Next at " + count(next) : ""))
+            ));
+          })
+        ];
+      },
+      legends() {
+        const list = (title, rows) => make(
+          "section",
+          "board",
+          "",
+          make("h3", "", title),
+          rows.length ? make("ol", "", "", ...rows.map((row) => make("li", row.self ? "self" : "", "", make("span", "", row.name + (row.self ? " (you)" : "")), make("span", "", row.title + " \xB7 " + row.rank), make("b", "", count(row.xp) + " XP")))) : make("p", "", "Nobody yet. The first name here could be yours.")
+        );
+        return [list("This week", data.week), list("All time", data.legends)];
+      }
+    };
+    function drawJournal() {
+      for (const node of $3("journal-tabs").children) node.setAttribute("aria-pressed", String(node.dataset.tab === tab));
+      $3("journal-page").className = tab;
+      const top = $3("journal-page").scrollTop;
+      $3("journal-page").replaceChildren(...pages[tab]());
+      $3("journal-page").scrollTop = top;
+    }
+    for (const node of $3("journal-tabs").children) node.onclick = () => {
+      tab = node.dataset.tab;
+      setText($3("journal-message"), "");
+      drawJournal();
+      $3("journal-page").scrollTop = 0;
+    };
+    async function open2() {
+      if (!$3("journal-book").open) $3("journal-book").showModal();
+      setText($3("journal-message"), "");
+      if (data) drawJournal();
+      try {
+        await ask2();
+      } catch (error2) {
+        setText($3("journal-message"), error2.message);
+      }
+    }
+    $3("open-journal").onclick = $3("journal-btn").onclick = open2;
+    return {
+      hear,
+      hud,
+      open: open2,
+      refresh: () => ask2().catch(() => {
+      }),
+      begin() {
+        earned = { xp: 0, amber: 0, finds: 0, best: null, ranks: 0 };
+        moments.length = 0;
+        $3("toasts").replaceChildren();
+      },
+      landmarks: () => (data?.goods.landmarks || []).map((mark) => ({ ...mark, known: data.profile.places.includes(mark.id) })),
+      /** Fill the end of a run: what it brought, and what is next. */
+      async result() {
+        $3("spoils").hidden = true;
+        try {
+          await ask2();
+        } catch {
+          return;
+        }
+        if (!playing()) return;
+        const cells = [[count(earned.xp), "XP"], [count(earned.amber), "amber"], [count(earned.finds), "finds"]];
+        if (earned.ranks) cells.push(["+" + earned.ranks, earned.ranks === 1 ? "rank" : "ranks"]);
+        $3("spoils-list").replaceChildren(...cells.map(([value, name]) => make("div", "", "", make("strong", "", value), make("span", "", name))));
+        setText($3("spoils-best"), earned.best ? "Best find \xB7 " + earned.best.name + " (" + RARITY[earned.best.rarity].toLowerCase() + ")" : "");
+        setText($3("spoils-goal"), "Next: " + nextGoal());
+        $3("spoils").hidden = false;
+      }
+    };
   }
 
   // src/client/main.js
@@ -102421,38 +103805,39 @@ vec3 galaxy(vec2 q) {
   var routeTarget;
   var messageUntil = 0;
   var frameId;
-  var $3 = (id) => document.getElementById(id);
+  var $4 = (id) => document.getElementById(id);
   var config = fetch("/config").then((response) => response.json());
   config.then(async (settings) => {
     practice = settings.practice;
-    $3("practice").hidden = !practice;
-    $3("speed").hidden = practice;
+    $4("practice").hidden = !practice;
+    $4("speed").hidden = practice;
     if (practice) {
-      $3("start-point").add(new Option("River \xB7 Fishing practice", 3));
-      MINES.forEach((m, i) => $3("start-point").add(new Option(m.name + " \xB7 Upper cave practice", 4 + i)));
-      $3("start-point").add(new Option("Cabin \xB7 Chase practice", 6));
-      $3("name").value = "Scout";
+      $4("start-point").add(new Option("River \xB7 Fishing practice", 3));
+      MINES.forEach((m, i) => $4("start-point").add(new Option(m.name + " \xB7 Upper cave practice", 4 + i)));
+      $4("start-point").add(new Option("Cabin \xB7 Chase practice", 6));
+      $4("name").value = "Scout";
     } else {
-      $3("account-button").hidden = false;
-      $3("passkey-sign-in").hidden = !passkeysWork();
+      $4("account-button").hidden = false;
+      $4("passkey-sign-in").hidden = !passkeysWork();
       const { signedIn } = await (await fetch("/session")).json();
       if (signedIn) {
         const { username, passkeys } = await account.load();
-        $3("sign-label").textContent = "Play as " + username;
-        if (passkeys.length) $3("passkey-sign-in").textContent = "Use another account";
+        $4("sign-label").textContent = "Play as " + username;
+        if (passkeys.length) $4("passkey-sign-in").textContent = "Use another account";
       }
     }
-    $3("sign").disabled = false;
+    $4("sign").disabled = false;
   }).catch(() => showGateError("Could not load the trail. Refresh to retry."));
+  var legend = setupLegend({ audio, playing: () => !play.hidden });
   fillLookChoices();
   var account = setupAccount({
     changed({ username, passkeys }) {
-      $3("player-name").textContent = username;
+      $4("player-name").textContent = username;
       saved = passkeys.length > 0;
       showUnsaved();
     },
     switched() {
-      $3("signin").requestSubmit();
+      $4("signin").requestSubmit();
     },
     left() {
       location.reload();
@@ -102466,25 +103851,25 @@ vec3 galaxy(vec2 q) {
     }
   });
   function showUnsaved() {
-    $3("unsaved").hidden = practice || saved || !specimens.length;
+    $4("unsaved").hidden = practice || saved || !specimens.length;
   }
-  for (const [id, anywhere] of [["passkey-sign-in", false], ["passkey-elsewhere", true]]) $3(id).onclick = async () => {
-    const buttons = [$3("passkey-sign-in"), $3("passkey-elsewhere")];
-    $3("gate-error").hidden = true;
+  for (const [id, anywhere] of [["passkey-sign-in", false], ["passkey-elsewhere", true]]) $4(id).onclick = async () => {
+    const buttons = [$4("passkey-sign-in"), $4("passkey-elsewhere")];
+    $4("gate-error").hidden = true;
     for (const button of buttons) button.disabled = true;
     try {
       const result = await account.signIn(anywhere);
-      $3("no-passkey").hidden = result !== "none here";
+      $4("no-passkey").hidden = result !== "none here";
     } catch (error2) {
       showGateError(error2.message);
     } finally {
       for (const button of buttons) button.disabled = false;
     }
   };
-  $3("signin").onsubmit = async (event) => {
+  $4("signin").onsubmit = async (event) => {
     event.preventDefault();
-    $3("gate-error").hidden = true;
-    $3("sign").disabled = true;
+    $4("gate-error").hidden = true;
+    $4("sign").disabled = true;
     try {
       await openSession();
       if (!practice) await account.load();
@@ -102492,52 +103877,53 @@ vec3 galaxy(vec2 q) {
       if (!response.ok) throw new Error("Your saved hiker is unavailable. Try again.");
       writeLookForm(normalizeLook(await response.json()));
       await loadCollection();
-      if (practice) $3("player-name").textContent = $3("name").value.trim() || "Scout";
-      $3("signin").hidden = true;
-      $3("outfit").hidden = false;
-      $3("hiker").click();
-      preview ||= await createPreview($3("preview"));
+      if (!practice) legend.refresh();
+      if (practice) $4("player-name").textContent = $4("name").value.trim() || "Scout";
+      $4("signin").hidden = true;
+      $4("outfit").hidden = false;
+      $4("hiker").click();
+      preview ||= await createPreview($4("preview"));
       preview(readLookForm());
     } catch (error2) {
       showGateError(error2.message);
     } finally {
-      $3("sign").disabled = false;
+      $4("sign").disabled = false;
     }
   };
-  $3("back").onclick = () => {
-    $3("outfit").hidden = true;
-    $3("signin").hidden = false;
-    $3("gate-error").hidden = true;
+  $4("back").onclick = () => {
+    $4("outfit").hidden = true;
+    $4("signin").hidden = false;
+    $4("gate-error").hidden = true;
   };
-  $3("choices").oninput = (event) => {
+  $4("choices").oninput = (event) => {
     const field = event.target.id.slice(5);
     colorSelect(event.target);
     if (field === "height") updateHeight();
     preview?.(readLookForm(), field);
   };
   function updateHeight() {
-    $3("height-value").textContent = $3("look-height").value + "%";
+    $4("height-value").textContent = $4("look-height").value + "%";
   }
   function showSnake() {
     if (role !== "snake") return;
-    const chosen = specimens.find((item) => item.id === $3("snake-choice").value);
+    const chosen = specimens.find((item) => item.id === $4("snake-choice").value);
     const snake = chosen || localSnake();
     const life = records.get(chosen?.id);
-    $3("life-button").hidden = !life;
+    $4("life-button").hidden = !life;
     showMarks(life);
-    $3("swap-button").hidden = !practice || !specimens.length;
-    if (life) $3("life-button").textContent = distinction(life) + " \xB7 History";
-    $3("portrait-button").hidden = !snake.pictures;
-    $3("snake-stage").textContent = chosen ? snake.stage : "Standard \xB7 Free to play";
-    for (const card of $3("characters").children) card.setAttribute("aria-pressed", String(card.value === $3("snake-choice").value));
-    $3("snake-description").textContent = snake.stage === "newborn" ? "Stay within eight meters of your nest. Your range grows as you age." : "Follow newborn scent and press F to coil beside a snake. Stay still to bond and add it to your collection. You can also ambush hikers and hunt prey.";
-    snakePreview ||= createSnakePreview($3("diamondback"), $3("snake-loading"));
+    $4("swap-button").hidden = !practice || !specimens.length;
+    if (life) $4("life-button").textContent = distinction(life) + " \xB7 History";
+    $4("portrait-button").hidden = !snake.pictures;
+    $4("snake-stage").textContent = chosen ? snake.stage : "Standard \xB7 Free to play";
+    for (const card of $4("characters").children) card.setAttribute("aria-pressed", String(card.value === $4("snake-choice").value));
+    $4("snake-description").textContent = snake.stage === "newborn" ? "Stay within eight meters of your nest. Your range grows as you age." : "Follow newborn scent and press F to coil beside a snake. Stay still to bond and add it to your collection. You can also ambush hikers and hunt prey.";
+    snakePreview ||= createSnakePreview($4("diamondback"), $4("snake-loading"));
     snakePreview.show(snake);
   }
-  $3("snake-choice").onchange = showSnake;
+  $4("snake-choice").onchange = showSnake;
   var picture = (snake) => `/pictures/${snake.pictures[["newborn", "juvenile", "adult"].indexOf(snake.stage)]}.webp`;
   function fillCharacters(preferred) {
-    const kept = [preferred, $3("snake-choice").value].find((id) => specimens.some((snake) => snake.id === id));
+    const kept = [preferred, $4("snake-choice").value].find((id) => specimens.some((snake) => snake.id === id));
     const card = (id, name, detail, source) => {
       const button = document.createElement("button"), image = document.createElement("img");
       const title = document.createElement("strong"), note = document.createElement("span");
@@ -102551,13 +103937,13 @@ vec3 galaxy(vec2 q) {
       note.textContent = detail;
       button.append(image, title, note);
       button.onclick = () => {
-        $3("snake-choice").value = id;
+        $4("snake-choice").value = id;
         showSnake();
       };
       return button;
     };
-    $3("snake-choice").replaceChildren(new Option("Standard diamondback", ""), ...specimens.map((snake) => new Option(snakeName(snake), snake.id)));
-    $3("characters").replaceChildren(
+    $4("snake-choice").replaceChildren(new Option("Standard diamondback", ""), ...specimens.map((snake) => new Option(snakeName(snake), snake.id)));
+    $4("characters").replaceChildren(
       card("", "Standard diamondback", "Free to play", "/diamondback.webp"),
       ...specimens.map((snake) => card(
         snake.id,
@@ -102566,62 +103952,62 @@ vec3 galaxy(vec2 q) {
         snake.pictures && picture(snake)
       ))
     );
-    $3("snake-choice").value = kept ?? (practice ? "" : specimens[0]?.id ?? "");
+    $4("snake-choice").value = kept ?? (practice ? "" : specimens[0]?.id ?? "");
   }
-  $3("portrait-button").onclick = () => {
-    const snake = specimens.find((item) => item.id === $3("snake-choice").value);
-    $3("portrait-name").textContent = snakeName(snake);
-    $3("portrait-picture").src = picture(snake);
-    $3("portrait-picture").alt = snakeTraits(snake);
-    $3("portrait-traits").textContent = snakeTraits(snake) + (snake.birthplace ? " \xB7 Birthplace: " + words(snake.birthplace) : "");
-    $3("portrait").showModal();
+  $4("portrait-button").onclick = () => {
+    const snake = specimens.find((item) => item.id === $4("snake-choice").value);
+    $4("portrait-name").textContent = snakeName(snake);
+    $4("portrait-picture").src = picture(snake);
+    $4("portrait-picture").alt = snakeTraits(snake);
+    $4("portrait-traits").textContent = snakeTraits(snake) + (snake.birthplace ? " \xB7 Birthplace: " + words(snake.birthplace) : "");
+    $4("portrait").showModal();
   };
-  $3("life-button").onclick = () => inspect(records.get($3("snake-choice").value));
-  setupSwaps({ selection: () => $3("snake-choice").value, record: (id) => records.get(id), refresh: loadCollection });
+  $4("life-button").onclick = () => inspect(records.get($4("snake-choice").value));
+  setupSwaps({ selection: () => $4("snake-choice").value, record: (id) => records.get(id), refresh: loadCollection });
   for (const option of ["hiker", "snake"]) {
-    $3(option).onclick = () => {
+    $4(option).onclick = () => {
       role = option;
-      $3("hike").hidden = role === "snake";
-      $3("snake-info").hidden = role !== "snake";
+      $4("hike").hidden = role === "snake";
+      $4("snake-info").hidden = role !== "snake";
       if (role === "snake") showSnake();
-      for (const name of ["hiker", "snake"]) $3(name).setAttribute("aria-pressed", name === role);
+      for (const name of ["hiker", "snake"]) $4(name).setAttribute("aria-pressed", name === role);
     };
   }
-  $3("start").onclick = start;
-  $3("pick").onclick = () => send({ type: "pick" });
-  $3("shaft").onclick = () => send({ type: "shaft" });
-  $3("torch").onclick = () => send({ type: "torch" });
+  $4("start").onclick = start;
+  $4("pick").onclick = () => send({ type: "pick" });
+  $4("shaft").onclick = () => send({ type: "shaft" });
+  $4("torch").onclick = () => send({ type: "torch" });
   function aimAtVein() {
     const target = veinAt(you.x, you.z);
     if (target) world.faceMine({ x: you.x - target.x, z: you.z - target.z });
   }
-  $3("mine").onclick = () => {
+  $4("mine").onclick = () => {
     if (!you || Date.now() < you.miningUntil) return;
     aimAtVein();
     send({ type: "mine" });
   };
-  $3("claim-gem").onclick = () => claimFind("gem");
-  $3("map-btn").onclick = () => {
+  $4("claim-gem").onclick = () => claimFind("gem");
+  $4("map-btn").onclick = () => {
     if (!you) return;
-    $3("chart").hidden = false;
-    drawMap($3("chart"), you, world.yaw(), surveyed);
+    $4("chart").hidden = false;
+    drawMap($4("chart"), you, world.yaw(), surveyed, you.legend ? legend.landmarks() : [], view.omen);
     const mine = mineAt(you.x);
-    if (mine) $3("field-notes").hidden = true;
+    if (mine) $4("field-notes").hidden = true;
     else showNotes(you);
-    $3("map-title").textContent = mine ? mine.name + " \xB7 Survey" : "Trail map";
-    $3("map-note").textContent = mine ? "Surveyed only \xB7 Gold rails \xB7 Teal caves \xB7 Violet upper routes" : role === "hiker" ? "You\u2019re the white arrow. Cross to any gold gate on the right. Both mine entrances face south." : "Follow scent and fresh vibrations. Press F near a newborn to coil and bond. Moving or striking breaks the bond.";
-    if (!mine && role === "hiker" && tracking(you).length) $3("map-note").textContent = "Read the field notes below. Follow fresh signs in the brush. Reach an eastern gate to keep new clues.";
-    $3("map").showModal();
+    $4("map-title").textContent = mine ? mine.name + " \xB7 Survey" : "Trail map";
+    $4("map-note").textContent = mine ? "Surveyed only \xB7 Gold rails \xB7 Teal caves \xB7 Violet upper routes" : role === "hiker" ? "You\u2019re the white arrow. Cross to any gold gate on the right. Both mine entrances face south." : "Follow scent and fresh vibrations. Press F near a newborn to coil and bond. Moving or striking breaks the bond.";
+    if (!mine && role === "hiker" && tracking(you).length) $4("map-note").textContent = "Read the field notes below. Follow fresh signs in the brush. Reach an eastern gate to keep new clues.";
+    $4("map").showModal();
   };
-  $3("snake-journal").onclick = $3("journal").onclick = () => {
-    $3("map-title").textContent = "Snake field guide";
-    $3("chart").hidden = true;
-    $3("map-note").textContent = "Collect six patterns. Hikers claim newborns and snakes bond with them. Both roles can follow clues from points or previously mined stones.";
+  $4("snake-journal").onclick = $4("journal").onclick = () => {
+    $4("map-title").textContent = "Snake field guide";
+    $4("chart").hidden = true;
+    $4("map-note").textContent = "Collect six patterns. Hikers claim newborns and snakes bond with them. Both roles can follow clues from points or previously mined stones.";
     showNotes({ guide: { owned: foundForms, clues: savedLeads, earned: myJournal?.leads }, collected: [] });
-    $3("map").showModal();
+    $4("map").showModal();
   };
   function showNotes(player) {
-    const notes = $3("field-notes");
+    const notes = $4("field-notes");
     notes.hidden = !player.guide;
     if (notes.hidden) return;
     const title = document.createElement("h3");
@@ -102638,17 +104024,17 @@ vec3 galaxy(vec2 q) {
       row.className = owned ? "owned" : active || saved2 || earned ? "lead" : "";
       const report = player.guide.hints?.[entry.id];
       label.textContent = (owned ? "\u2713 " : "") + (practice ? entry.name : entry.stone);
-      const detail = owned ? "Found on the trail" : active || saved2 || earned ? (report ? report.habitat + " \xB7 " + report.hint + (!practice && report.pattern ? " Look for a " + report.pattern + " pattern." : "") : $3("chart").hidden ? "Clue saved \xB7 Check on your next hike" : "No recent signs") + (earned ? " \xB7 Points clue" : "") + (active && !saved2 ? " \xB7 Finish to save stone" : "") : entry.stone + " \xB7 " + entry.mine;
-      if ($3("chart").hidden && specimens.some((s) => s.lineage === entry.id)) {
+      const detail = owned ? "Found on the trail" : active || saved2 || earned ? (report ? report.habitat + " \xB7 " + report.hint + (!practice && report.pattern ? " Look for a " + report.pattern + " pattern." : "") : $4("chart").hidden ? "Clue saved \xB7 Check on your next hike" : "No recent signs") + (earned ? " \xB7 Points clue" : "") + (active && !saved2 ? " \xB7 Finish to save stone" : "") : entry.stone + " \xB7 " + entry.mine;
+      if ($4("chart").hidden && specimens.some((s) => s.lineage === entry.id)) {
         const specimen = specimens.find((snake) => snake.lineage === entry.id);
         const viewSnake = document.createElement("button");
         viewSnake.className = "plain inspect";
         viewSnake.textContent = "View \u2192";
         viewSnake.setAttribute("aria-label", "View " + entry.name);
         viewSnake.onclick = () => {
-          $3("map").close();
-          $3("snake-choice").value = specimen.id;
-          $3("snake").click();
+          $4("map").close();
+          $4("snake-choice").value = specimen.id;
+          $4("snake").click();
         };
         row.append(viewSnake);
       }
@@ -102662,23 +104048,23 @@ vec3 galaxy(vec2 q) {
     }
     notes.replaceChildren(title, list);
   }
-  $3("reset-hiker").onclick = () => {
-    send({ type: "trainer", yaw: world.yaw(), mode: $3("behavior").value, pace: Number($3("pace").value) });
+  $4("reset-hiker").onclick = () => {
+    send({ type: "trainer", yaw: world.yaw(), mode: $4("behavior").value, pace: Number($4("pace").value) });
     messageUntil = 0;
-    $3("menu").close();
+    $4("menu").close();
   };
-  $3("hatch").onclick = () => send({ type: "descend" });
+  $4("hatch").onclick = () => send({ type: "descend" });
   CABINS.forEach((_, exit) => {
     const btn = document.createElement("button");
     btn.textContent = exit + 1 + " \xB7 " + cabinName(exit) + " cabin";
     btn.onclick = () => send({ type: "ascend", exit });
-    $3("ladders").append(btn);
+    $4("ladders").append(btn);
   });
-  $3("bag-btn").onclick = () => {
+  $4("bag-btn").onclick = () => {
     keys.clear();
     routeTarget = null;
     fillBag();
-    $3("bag").showModal();
+    $4("bag").showModal();
   };
   var glyphs = {
     staff: "M4 29 22 10 24 3M22 10l7-3M9 23l2 2m0-5 3 2",
@@ -102688,7 +104074,7 @@ vec3 galaxy(vec2 q) {
     knife: "M4 26l4 3 8-11-4-3ZM12 15 28 3q-1 9-12 15"
   };
   function fillBag() {
-    const kit = you.kit, slots = $3("gear-slots");
+    const kit = you.kit, slots = $4("gear-slots");
     const locked = Boolean(you.carrying || you.line || kit.busy > Date.now() || you.miningUntil > Date.now());
     const items = tools(you);
     const key = JSON.stringify([items, kit.hand, locked]);
@@ -102725,24 +104111,28 @@ vec3 galaxy(vec2 q) {
     if (!kit.rod && kit.flax) stash.push(kit.twine ? "Flax line" : "Flax");
     if (kit.meal) stash.push((kit.meal === "raw" ? "Raw " : "Cooked ") + kit.species);
     if (kit.doseReady) stash.push("Dose ready at cabin");
-    for (const gem of VEINS) if (you.collected.includes(gem.id)) stash.push(gem.name);
-    $3("supplies").textContent = stash.join("  \xB7  ") || "No supplies yet";
-    $3("bag-help").textContent = locked ? "Finish your current action to change equipment." : "Select a tool to equip it. Select it again to stow it. The trail stays live while your bag is open.";
+    for (const gem2 of VEINS) if (you.collected.includes(gem2.id)) stash.push(gem2.name);
+    $4("supplies").textContent = stash.join("  \xB7  ") || "No supplies yet";
+    $4("bag-help").textContent = locked ? "Finish your current action to change equipment." : "Select a tool to equip it. Select it again to stow it. The trail stays live while your bag is open.";
   }
-  $3("menu-btn").onclick = () => $3("menu").showModal();
+  $4("menu-btn").onclick = () => $4("menu").showModal();
   for (const button of document.querySelectorAll(".close")) button.onclick = () => button.closest("dialog").close();
-  $3("resume").onclick = () => $3("menu").close();
-  $3("leave").onclick = () => {
+  $4("resume").onclick = () => $4("menu").close();
+  $4("leave").onclick = () => {
     keys.clear();
     routeTarget = null;
-    $3("depart-detail").textContent = role === "hiker" && !you.drill ? "Reach an eastern gate to save your crossing points and clues. Leaving now ends this run." : "Your saved collection and banked points stay at camp.";
-    $3("depart").showModal();
+    $4("depart-detail").textContent = role === "hiker" && !you.drill ? "Reach an eastern gate to save your crossing points and clues. Leaving now ends this run." : "Your saved collection and banked points stay at camp.";
+    $4("depart").showModal();
   };
-  $3("stay").onclick = () => $3("depart").close();
-  $3("depart-confirm").onclick = () => returnToCamp();
-  for (const type of ["staff", "sweep", "kin"]) $3(type).onclick = () => send({ type });
-  $3("again").onclick = () => returnToCamp();
-  $3("result").oncancel = (event) => event.preventDefault();
+  $4("stay").onclick = () => $4("depart").close();
+  $4("depart-confirm").onclick = () => returnToCamp();
+  for (const type of ["staff", "sweep", "kin"]) $4(type).onclick = () => send({ type });
+  $4("again").onclick = () => returnToCamp();
+  $4("rerun").onclick = () => {
+    returnToCamp();
+    start();
+  };
+  $4("result").oncancel = (event) => event.preventDefault();
   for (const button of document.querySelectorAll("#pad button")) {
     button.onpointerdown = (event) => {
       button.setPointerCapture(event.pointerId);
@@ -102757,29 +104147,29 @@ vec3 galaxy(vec2 q) {
     return left > 0 ? left + " pts to next habitat clue" : "Awaiting a new pattern";
   }
   function displayOffer({ offer, help, journal }) {
-    const tip = $3("search-help");
+    const tip = $4("search-help");
     tip.hidden = !help.hiker && !help.snake;
     tip.textContent = help.snake ? "Snakes can sense newborns farther away and bond faster this run." : "Hikers can see tracks farther away and claim from a little farther back this run.";
     myJournal = journal;
-    $3("career").hidden = $3("menu-ranks").hidden = false;
-    $3("lead-status").textContent = journal.total + " pts \xB7 " + progressText(journal);
+    $4("career").hidden = $4("menu-ranks").hidden = false;
+    $4("lead-status").textContent = journal.total + " pts \xB7 " + progressText(journal);
     for (const id of ["hiker", "snake"]) {
       const label = id === "snake" ? "Rattlesnake" : "Hiker";
-      $3(id).textContent = label + (offer[id] ? " +" + offer[id] + "%" : "");
+      $4(id).textContent = label + (offer[id] ? " +" + offer[id] + "%" : "");
     }
   }
   var rankingGuide = "Cross the trail as a hiker or score bites and hunts as a snake. Every " + LEAD_COST + " banked points unlock a private habitat clue when a new pattern is available. Find it on foot or bond with it as a snake. A first bond banks 250 points before bonuses. The less played role can earn up to 25% extra.";
   function drawStandings() {
-    for (const tab of $3("rank-tabs").children) tab.setAttribute("aria-pressed", String(tab.dataset.board === board));
+    for (const tab of $4("rank-tabs").children) tab.setAttribute("aria-pressed", String(tab.dataset.board === board));
     const rows = rankings?.[board];
-    $3("rank-list").replaceChildren();
-    $3("rank-help").textContent = board === "individual" ? "Each credited bite, stop, hunt or bond counts once. A stop means a hiker you bit failed the crossing. Open a snake\u2019s history to see its best rank. Trades and role bonuses add nothing." : rankingGuide;
-    $3("rank-scope").textContent = board === "run" ? "Active runs \xB7 Top 20 on this trail" : "All time \xB7 Top 20 on this trail";
+    $4("rank-list").replaceChildren();
+    $4("rank-help").textContent = board === "individual" ? "Each credited bite, stop, hunt or bond counts once. A stop means a hiker you bit failed the crossing. Open a snake\u2019s history to see its best rank. Trades and role bonuses add nothing." : rankingGuide;
+    $4("rank-scope").textContent = board === "run" ? "Active runs \xB7 Top 20 on this trail" : "All time \xB7 Top 20 on this trail";
     if (!rows) {
-      $3("rank-scope").textContent = "Loading scores\u2026";
+      $4("rank-scope").textContent = "Loading scores\u2026";
       return;
     }
-    if (!rows.length) $3("rank-scope").textContent = board === "run" ? "No active run has scored yet." : "No points banked here yet.";
+    if (!rows.length) $4("rank-scope").textContent = board === "run" ? "No active run has scored yet." : "No points banked here yet.";
     for (const row of rows) {
       const item = document.createElement("li");
       const name = document.createElement(row.life ? "button" : "span");
@@ -102793,25 +104183,25 @@ vec3 galaxy(vec2 q) {
       points.textContent = row.points.toLocaleString("en-US") + (row.life ? " total" : " pts");
       if (row.self) item.className = "self";
       item.append(name, points);
-      $3("rank-list").append(item);
+      $4("rank-list").append(item);
     }
   }
-  for (const tab of $3("rank-tabs").children) tab.onclick = () => {
+  for (const tab of $4("rank-tabs").children) tab.onclick = () => {
     board = tab.dataset.board;
     drawStandings();
   };
-  $3("camp-ranks").onclick = $3("menu-ranks").onclick = async () => {
+  $4("camp-ranks").onclick = $4("menu-ranks").onclick = async () => {
     rankings = null;
     board = play.hidden ? "total" : "run";
     drawStandings();
-    $3("ranks").showModal();
+    $4("ranks").showModal();
     try {
       const response = await fetch("/account");
       if (!response.ok) throw Error();
       rankings = (await response.json()).rankings;
       drawStandings();
     } catch {
-      $3("rank-scope").textContent = "Scores unavailable. Reopen to retry.";
+      $4("rank-scope").textContent = "Scores unavailable. Reopen to retry.";
     }
   };
   async function loadCollection(preferred = "") {
@@ -102823,21 +104213,21 @@ vec3 galaxy(vec2 q) {
     if (!practice) {
       fillCharacters(preferred);
       showUnsaved();
-      if (role === "snake" && !$3("outfit").hidden) showSnake();
+      if (role === "snake" && !$4("outfit").hidden) showSnake();
       return;
     }
     foundForms = account2.found ?? knownForms(collection);
     records = new Map(account2.records.map((row) => [row.id, row]));
     savedLeads = clues;
     displayOffer(account2);
-    $3("snake-journal").hidden = $3("journal").hidden = false;
-    $3("snake-journal").textContent = $3("journal").textContent = "Field guide \xB7 " + foundForms.length + "/" + GUIDE.length;
-    $3("collection").textContent = "Choose your snake" + (collection.length ? " \xB7 " + knownForms(collection).length + "/" + GUIDE.length + " patterns owned" : "");
+    $4("snake-journal").hidden = $4("journal").hidden = false;
+    $4("snake-journal").textContent = $4("journal").textContent = "Field guide \xB7 " + foundForms.length + "/" + GUIDE.length;
+    $4("collection").textContent = "Choose your snake" + (collection.length ? " \xB7 " + knownForms(collection).length + "/" + GUIDE.length + " patterns owned" : "");
     fillCharacters(preferred);
-    if (role === "snake" && !$3("outfit").hidden) showSnake();
+    if (role === "snake" && !$4("outfit").hidden) showSnake();
   }
   setInterval(async () => {
-    if (!practice || gate.hidden || $3("outfit").hidden || $3("start").disabled || document.hidden) return;
+    if (!practice || gate.hidden || $4("outfit").hidden || $4("start").disabled || document.hidden) return;
     try {
       const status = await fetch("/account", { headers: { "X-Role-Offer": "yes" } });
       if (status.ok && !gate.hidden) displayOffer(await status.json());
@@ -102845,6 +104235,7 @@ vec3 galaxy(vec2 q) {
     }
   }, 45e3);
   function returnToCamp(message) {
+    if (!practice) legend.refresh();
     loadCollection().catch(() => showGateError("Your snakes could not be loaded. Go back and continue again."));
     audio.quiet();
     clearInterval(heartbeat);
@@ -102858,8 +104249,8 @@ vec3 galaxy(vec2 q) {
     for (const dialog of document.querySelectorAll("dialog[open]")) dialog.close();
     play.hidden = true;
     gate.hidden = false;
-    $3("start").disabled = false;
-    $3("start").textContent = "Enter the trail \u2192";
+    $4("start").disabled = false;
+    $4("start").textContent = "Enter the trail \u2192";
     if (message) showGateError(message);
   }
   document.getElementById("claim").addEventListener("click", () => claimFind("snake"));
@@ -102897,21 +104288,23 @@ vec3 galaxy(vec2 q) {
   window.addEventListener("keydown", (event) => {
     if (play.hidden || !you || you.finished) return;
     const key = event.key.toLowerCase();
-    if (key === "i" && $3("bag").open && !event.repeat) return $3("bag").close();
-    if (key === "m" && $3("map").open) return $3("map").close();
+    if (key === "i" && $4("bag").open && !event.repeat) return $4("bag").close();
+    if (key === "m" && $4("map").open) return $4("map").close();
+    if (key === "j" && $4("journal-book").open) return $4("journal-book").close();
     if (document.querySelector("dialog[open]")) return;
     if (key === "escape") {
       event.preventDefault();
-      return $3("menu-btn").click();
+      return $4("menu-btn").click();
     }
     if (you.cellar) {
-      if (!event.repeat && /^[1-9]$/.test(key)) $3("ladders").children[Number(key) - 1]?.click();
+      if (!event.repeat && /^[1-9]$/.test(key)) $4("ladders").children[Number(key) - 1]?.click();
       if (!["w", "a", "s", "d", "arrowup", "arrowdown", "arrowleft", "arrowright"].includes(key)) return;
     }
-    if (key === "i" && !event.repeat && !$3("bag-btn").hidden) return $3("bag-btn").click();
-    if (key === "h" && !event.repeat && !$3("hatch").hidden) return $3("hatch").click();
-    if (key === "t" && !event.repeat) return $3("torch").click();
-    if (key === "m") return $3("map-btn").click();
+    if (key === "i" && !event.repeat && !$4("bag-btn").hidden) return $4("bag-btn").click();
+    if (key === "h" && !event.repeat && !$4("hatch").hidden) return $4("hatch").click();
+    if (key === "t" && !event.repeat) return $4("torch").click();
+    if (key === "m") return $4("map-btn").click();
+    if (key === "j" && you.legend) return $4("journal-btn").click();
     if (key === "f" && !event.repeat) return document.querySelector("#actions button:not([hidden])")?.click();
     if (["w", "a", "s", "d", "arrowup", "arrowdown", "arrowleft", "arrowright", " ", "c", "e", "+", "=", "-", "0"].includes(key)) {
       event.preventDefault();
@@ -102922,14 +104315,14 @@ vec3 galaxy(vec2 q) {
       if (key === "0") world.resetZoom();
     }
     if (!event.repeat && you && you.role === "hiker") {
-      if (key === "q" && !$3("staff").hidden) $3("staff").click();
-      if (key === "r" && !$3("sweep").hidden) $3("sweep").click();
+      if (key === "q" && !$4("staff").hidden) $4("staff").click();
+      if (key === "r" && !$4("sweep").hidden) $4("sweep").click();
       if (key === "c") send({ type: "crouch" });
       if (key === " ") send({ type: "jump" });
       if (key === "e") send({ type: "climb" });
     }
     if (!event.repeat && you && you.role === "snake") {
-      if (key === "b") $3("kin").click();
+      if (key === "b") $4("kin").click();
       if (key === "c") send({ type: "coil" });
       if (key === " ") jumpBite();
     }
@@ -102957,8 +104350,8 @@ vec3 galaxy(vec2 q) {
     error2.hidden = true;
     audio.unlock();
     try {
-      $3("start").disabled = true;
-      $3("start").textContent = "Opening trail\u2026";
+      $4("start").disabled = true;
+      $4("start").textContent = "Opening trail\u2026";
       if (role === "hiker") await saveLook(true);
     } catch (err) {
       showGateError(err.message || "The trail could not open. Try again.");
@@ -102978,7 +104371,7 @@ vec3 galaxy(vec2 q) {
         name: document.getElementById("name").value,
         role,
         start: Number(document.getElementById("start-point").value),
-        snakeId: $3("snake-choice").value
+        snakeId: $4("snake-choice").value
       };
       send(join);
       if (!practice) loadSpeed();
@@ -103002,10 +104395,11 @@ vec3 galaxy(vec2 q) {
       }
       if (data.type === "welcome") {
         surveyed.clear();
+        legend.begin();
         messageUntil = 0;
-        $3("training").hidden = !practice || role !== "snake";
-        $3("behavior").value = "search";
-        $3("pace").value = "2.8";
+        $4("training").hidden = !practice || role !== "snake";
+        $4("behavior").value = "search";
+        $4("pace").value = "2.8";
         you = { id: data.id };
         gate.hidden = true;
         play.hidden = false;
@@ -103017,13 +104411,14 @@ vec3 galaxy(vec2 q) {
         world.resetZoom();
         runStarted = Date.now();
         runEnded = resultAfter = 0;
-        $3("stamina").hidden = role !== "hiker";
-        $3("sprint-pad").hidden = false;
-        $3("sprint-pad").textContent = role === "snake" ? "Burst" : "Run";
-        $3("controls").textContent = role === "hiker" ? "Use WASD or the arrows to move. Hold Shift to sprint on dry ground for up to 12 seconds. Release early to recharge as you walk. Empty the bar and you must recover for 8 seconds. Drag to look. Space jumps, C crouches, E climbs and F interacts. West of each river crossing, take the tools with F. Click or press F to chop the marked willow, cut flax, twist line and bind a rod. Face water and cast. After a tug, F or movement releases the line before it reels itself in. Cook your catch on the iron range inside either cabin. Cooked trout heals one bite once per run. Salmon doubles sprint time for 45 seconds. I opens your bag. Equip the walking stick and use Q to lift a coiled snake or catch a waiting guard from inside a refuge. Press Q at the cabin cup to prepare one dose. Watch for escape bites every ten seconds. Press R behind the brass porch line to fling a pursuer or waiting guard. At a protected gate you can fling recent pursuers. Use H at the floor hatch opposite the stove, then choose a cabin with the numbered exit buttons. Cross east or explore off trail. Look for shed skins, slither marks and disturbed leaves. Fresh signs show which way the snake went. Approach one and press F to claim it. Approach either mine from the south. Take the pickaxe and torch, then descend. T toggles the torch. Strike a seam four times, collect the gem and look beside the northern seams for stairs to the upper passages. " + (practice ? "Open the map to see the new search area. Finish a crossing to keep the clue." : "") : "Use WASD to crawl. Follow the scent arrow and check M for habitat clues. Fresh vibrations and a soft rattle mean the newborn just moved. Press F close to it to coil and bond. Moving or attacking breaks the bond. Press F near an open log end or a narrow rock fissure for cover. Crawl to an end of a log and aim outward to strike. Hold Shift to burst for 3 seconds, followed by 8 seconds of slower movement. Press Space to bite in front of you. C coils for 360\xB0 reach. Uncoiling takes 0.36 seconds. If lifted, press Space when the fangs open. A missed strike needs ten seconds to recover. Swim to a float and press F to latch on. Stay attached through the reel to ambush the hiker." + (practice ? " B calls a missing pattern after three credited bites. Each opposing player counts once in ten minutes. Rowan is for practice only." : "");
+        $4("stamina").hidden = role !== "hiker";
+        $4("sprint-pad").hidden = false;
+        $4("sprint-pad").textContent = role === "snake" ? "Burst" : "Run";
+        $4("controls").textContent = role === "hiker" ? "Use WASD or the arrows to move. Hold Shift to sprint on dry ground for up to 12 seconds. Release early to recharge as you walk. Empty the bar and you must recover for 8 seconds. Drag to look. Space jumps, C crouches, E climbs and F interacts. West of each river crossing, take the tools with F. Click or press F to chop the marked willow, cut flax, twist line and bind a rod. Face water and cast. After a tug, F or movement releases the line before it reels itself in. Cook your catch on the iron range inside either cabin. Cooked trout heals one bite once per run. Salmon doubles sprint time for 45 seconds. I opens your bag. Equip the walking stick and use Q to lift a coiled snake or catch a waiting guard from inside a refuge. Press Q at the cabin cup to prepare one dose. Watch for escape bites every ten seconds. Press R behind the brass porch line to fling a pursuer or waiting guard. At a protected gate you can fling recent pursuers. Use H at the floor hatch opposite the stove, then choose a cabin with the numbered exit buttons. Cross east or explore off trail. Look for shed skins, slither marks and disturbed leaves. Fresh signs show which way the snake went. Approach one and press F to claim it. Approach either mine from the south. Take the pickaxe and torch, then descend. T toggles the torch. Strike a seam four times, collect the gem and look beside the northern seams for stairs to the upper passages. " + (practice ? "Open the map to see the new search area. Finish a crossing to keep the clue." : "") : "Use WASD to crawl. Follow the scent arrow and check M for habitat clues. Fresh vibrations and a soft rattle mean the newborn just moved. Press F close to it to coil and bond. Moving or attacking breaks the bond. Press F near an open log end or a narrow rock fissure for cover. Crawl to an end of a log and aim outward to strike. Hold Shift to burst for 3 seconds, followed by 8 seconds of slower movement. Press Space to bite in front of you. C coils for 360\xB0 reach. Uncoiling takes 0.36 seconds. If lifted, press Space when the fangs open. A missed strike needs ten seconds to recover. Swim to a float and press F to latch on. Stay attached through the reel to ambush the hiker." + (practice ? " B calls a missing pattern after three credited bites. Each opposing player counts once in ten minutes. Rowan is for practice only." : "");
         running2 = true;
         frameId = requestAnimationFrame(frame);
       }
+      if (legend.hear(data)) return;
       if (data.type === "strike" && role === "snake") {
         if (data.outcome === "bite") notice("You landed a bite! \xB7 " + data.bites + "/3 bites");
         if (data.outcome === "miss") notice("Missed \xB7 " + data.seconds + " s cooldown");
@@ -103044,8 +104439,8 @@ vec3 galaxy(vec2 q) {
       if (event.target !== socket) return;
       clearInterval(heartbeat);
       if (!play.hidden && !you?.finished) returnToCamp("Connection lost. Start a new run when ready.");
-      $3("start").disabled = false;
-      $3("start").textContent = "Enter the trail \u2192";
+      $4("start").disabled = false;
+      $4("start").textContent = "Enter the trail \u2192";
     });
   }
   function fillLookChoices() {
@@ -103061,7 +104456,7 @@ vec3 galaxy(vec2 q) {
       wrapper.className = "swatch-field";
       wrapper.append(select);
       box4.append(label, wrapper);
-      $3("colors").append(box4);
+      $4("colors").append(box4);
     }
     fillSelect("look-skin", LOOK_SKINS);
     fillSelect("look-hair", LOOK_HAIRS);
@@ -103121,8 +104516,8 @@ vec3 galaxy(vec2 q) {
     return look;
   }
   function showGateError(message) {
-    $3("start").disabled = false;
-    $3("start").textContent = "Enter the trail \u2192";
+    $4("start").disabled = false;
+    $4("start").textContent = "Enter the trail \u2192";
     const error2 = document.getElementById("gate-error");
     error2.hidden = false;
     error2.textContent = message;
@@ -103142,7 +104537,7 @@ vec3 galaxy(vec2 q) {
       setView("follow");
       if (!you.cellar) notice("Safe arrival \xB7 " + cabinName(CABINS.indexOf(refuge(you))));
     }
-    if ($3("bag").open) fillBag();
+    if ($4("bag").open) fillBag();
     if (you.kit?.fedUntil > 0 && you.kit.fedUntil !== previous?.kit?.fedUntil) notice("Salmon \xB7 Double sprint time for 45 s");
     if (you.kit?.meal === "raw" && !previous?.kit?.meal) notice(you.kit.species === "trout" ? "Trout landed \xB7 Cook for healing" : "Salmon landed \xB7 Cook for endurance");
     if (you.healed > (previous?.healed || 0)) notice("One bite healed \xB7 " + you.bites + "/3 bites");
@@ -103164,37 +104559,38 @@ vec3 galaxy(vec2 q) {
       if (mine) world.faceMine();
       else world.faceEast();
     }
-    $3("shaft").hidden = !entrance && !nearExit(mine, you.x, you.z);
-    $3("shaft").textContent = mine ? "Return to daylight \xB7 F" : "Enter " + (entrance?.name || "mine") + " \xB7 F";
-    $3("torch").hidden = !you.torch;
-    $3("torch").textContent = you.lit ? "Torch on \xB7 T" : "Torch off \xB7 T";
-    $3("bag-btn").hidden = !hiker || Boolean(you.cellar);
-    $3("ladders").hidden = !you.cellar;
-    $3("stamina").hidden = !hiker || Boolean(you.cellar);
-    $3("progress").parentElement.hidden = Boolean(you.cellar);
-    for (const id of ["guide", "views", "map-btn", "hint"]) $3(id).hidden = Boolean(you.cellar);
-    $3("objective").textContent = you.cellar ? "Basement \xB7 Choose an exit" : mine ? mine.name + (you.drill ? " \xB7 Practice" : "") : you.drill ? "Practice" : hiker ? "East crossing" : "Western diamondback";
-    if (hiker) $3("stats-row").textContent = `${you.bites}/3 bites\u3000 ${you.score} pts\u3000 ${you.total} total`;
-    $3("honors").hidden = !you.honors?.length;
+    $4("shaft").hidden = !entrance && !nearExit(mine, you.x, you.z);
+    $4("shaft").textContent = mine ? "Return to daylight \xB7 F" : "Enter " + (entrance?.name || "mine") + " \xB7 F";
+    $4("torch").hidden = !you.torch;
+    $4("torch").textContent = you.lit ? "Torch on \xB7 T" : "Torch off \xB7 T";
+    $4("bag-btn").hidden = !hiker || Boolean(you.cellar);
+    $4("journal-btn").hidden = !you.legend;
+    $4("ladders").hidden = !you.cellar;
+    $4("stamina").hidden = !hiker || Boolean(you.cellar);
+    $4("progress").parentElement.hidden = Boolean(you.cellar);
+    for (const id of ["guide", "views", "map-btn", "hint"]) $4(id).hidden = Boolean(you.cellar);
+    $4("objective").textContent = you.cellar ? "Basement \xB7 Choose an exit" : mine ? mine.name + (you.drill ? " \xB7 Practice" : "") : you.drill ? "Practice" : hiker ? "East crossing" : "Western diamondback";
+    if (hiker) $4("stats-row").textContent = `${you.bites}/3 bites\u3000 ${you.score} pts\u3000 ${you.total} total`;
+    $4("honors").hidden = !you.honors?.length;
     if (you.honors?.length) {
-      $3("honors").textContent = "\u25C7 " + you.honors.at(-1);
+      $4("honors").textContent = "\u25C7 " + you.honors.at(-1);
       if (previous?.id === you.id && previous.honors && previous.honors.length < you.honors.length)
         notice("New distinction \xB7 " + you.honors.at(-1));
     }
-    $3("banked").hidden = !practice || you.drill;
+    $4("banked").hidden = !practice || you.drill;
     if (practice && !you.drill) {
       const current = you.journal || myJournal;
-      $3("banked").textContent = (you.bonus ? "+" + you.bonus + "% \xB7 " : "") + (hiker ? "" : current.total + " total \xB7 ") + progressText(current);
+      $4("banked").textContent = (you.bonus ? "+" + you.bonus + "% \xB7 " : "") + (hiker ? "" : current.total + " total \xB7 ") + progressText(current);
     }
     const length = FINISHES[0].x - STARTS[0].x;
-    $3("progress").style.width = Math.max(0, Math.min(100, (you.x - STARTS[0].x) * 100 / length)) + "%";
-    $3("traits").textContent = traitLine(data);
-    $3("pick").hidden = !hiker || you.pick || !entrance;
-    $3("mine").hidden = you.drill || !vein || !you.pick || you.collected.includes(vein.id) || data.gems.length > 0 || !needsStone(you.guide, vein.id);
-    $3("claim-gem").hidden = you.drill || !vein || !data.gems.length;
-    $3("claim").hidden = !you.bond && !data.newborns.some((n) => n.inReach);
-    $3("claim").firstChild.textContent = hiker ? "Claim newborn" : !you.bond ? "Coil and bond" : "Cancel bond";
-    $3("bond-meter").hidden = !you.bond;
+    $4("progress").style.width = Math.max(0, Math.min(100, (you.x - STARTS[0].x) * 100 / length)) + "%";
+    $4("traits").textContent = traitLine(data);
+    $4("pick").hidden = !hiker || you.pick || !entrance;
+    $4("mine").hidden = you.drill || !vein || !you.pick || you.collected.includes(vein.id) || data.gems.length > 0 || !(you.legend || needsStone(you.guide, vein.id));
+    $4("claim-gem").hidden = you.drill || !vein || !data.gems.length;
+    $4("claim").hidden = !you.bond && !data.newborns.some((n) => n.inReach);
+    $4("claim").firstChild.textContent = hiker ? "Claim newborn" : !you.bond ? "Coil and bond" : "Cancel bond";
+    $4("bond-meter").hidden = !you.bond;
     if (vein && you.pick && !atRock) {
       setView("eyes");
       aimAtVein();
@@ -103211,14 +104607,14 @@ vec3 galaxy(vec2 q) {
       notice((leadFor(you.claimedForm)?.name || "Newborn") + (hiker ? " claimed" : " bonded") + gain + (you.journal?.leads.length > (previous?.journal || myJournal)?.leads.length ? " \xB7 New clue on M" : ""));
     }
     if (hiker) {
-      $3("balance").hidden = !you.bites || you.bites >= 3;
-      $3("balance").textContent = you.bites === 1 ? "Unsteady footing" : "Losing balance";
-      $3("balance").classList.toggle("severe", you.bites === 2);
-    } else $3("balance").hidden = true;
+      $4("balance").hidden = !you.bites || you.bites >= 3;
+      $4("balance").textContent = you.bites === 1 ? "Unsteady footing" : "Losing balance";
+      $4("balance").classList.toggle("severe", you.bites === 2);
+    } else $4("balance").hidden = true;
     if (bitten) notice("Snakebite \xB7 " + you.bites + " of 3");
     if (you.finished && !runEnded) {
       runEnded = Date.now();
-      $3("fish").hidden = true;
+      $4("fish").hidden = true;
       keys.clear();
       if (you.bites >= 3) {
         for (const dialog of document.querySelectorAll("dialog[open]")) dialog.close();
@@ -103233,16 +104629,19 @@ vec3 galaxy(vec2 q) {
       resultAfter ||= performance.now() + 800;
       if (performance.now() < resultAfter) return;
     }
-    if (!$3("result").open && you.scoreSaved !== void 0) {
-      $3("outcome").textContent = you.bites >= 3 ? "Three bites" : you.clean ? "Clean crossing" : "Crossing complete";
-      $3("tally").textContent = `+${you.score} points${you.bites < 3 && you.scoreSaved ? " banked" : ""} \xB7 ${you.total} total`;
+    if (!$4("result").open && you.scoreSaved !== void 0) {
+      $4("outcome").textContent = you.bites >= 3 ? "Three bites" : you.clean ? "Clean crossing" : "Crossing complete";
+      $4("tally").textContent = `+${you.score} points${you.bites < 3 && you.scoreSaved ? " banked" : ""} \xB7 ${you.total} total`;
       const unlocked = you.journal ? you.journal.leads.length - myJournal.leads.length : 0;
-      if (unlocked > 0) $3("tally").textContent += " \xB7 " + unlocked + " new habitat clue" + (unlocked === 1 ? "" : "s");
-      $3("record").textContent = you.scoreSaved ? `${Math.floor((runEnded - runStarted) / 1e3)} seconds \xB7 ${you.bites + (you.healed || 0)} bites${you.collected.length ? " \xB7 Gems " + you.collected.length : ""}` : "The trail recorded your score. The private API could not confirm the save.";
+      if (unlocked > 0) $4("tally").textContent += " \xB7 " + unlocked + " new habitat clue" + (unlocked === 1 ? "" : "s");
+      $4("record").textContent = you.scoreSaved ? `${Math.floor((runEnded - runStarted) / 1e3)} seconds \xB7 ${you.bites + (you.healed || 0)} ${you.bites + (you.healed || 0) === 1 ? "bite" : "bites"}${you.collected.length ? " \xB7 Gems " + you.collected.length : ""}` : "The trail recorded your score. The private API could not confirm the save.";
       for (const dialog of document.querySelectorAll("dialog[open]")) dialog.close();
       audio.quiet();
       if (you.bites < 3 && you.scoreSaved) audio.crossing();
-      $3("result").showModal();
+      $4("rerun").hidden = !you.legend;
+      if (you.legend) legend.result();
+      else $4("spoils").hidden = true;
+      $4("result").showModal();
     }
   }
   function notice(text2) {
@@ -103258,15 +104657,15 @@ vec3 galaxy(vec2 q) {
     const waiting = locked && charge < SPRINT_MS;
     const remaining = waiting ? (1 - charge / SPRINT_MS) * RECOVERY_MS : charge + Math.min(charge, Math.max(0, (you.kit?.fedUntil || 0) - Date.now()) / 2);
     const text2 = waiting ? "Recover" : "Sprint";
-    if ($3("stamina-label").textContent !== text2) $3("stamina-label").textContent = text2;
-    $3("stamina").classList.toggle("spent", waiting);
-    $3("energy").style.transform = "scaleX(" + charge / SPRINT_MS + ")";
+    if ($4("stamina-label").textContent !== text2) $4("stamina-label").textContent = text2;
+    $4("stamina").classList.toggle("spent", waiting);
+    $4("energy").style.transform = "scaleX(" + charge / SPRINT_MS + ")";
     const seconds = Math.ceil(remaining / 1e3) + " s";
-    if ($3("energy-time").textContent !== seconds) $3("energy-time").textContent = seconds;
+    if ($4("energy-time").textContent !== seconds) $4("energy-time").textContent = seconds;
   }
   var bellAt = 0;
-  $3("fish").onclick = () => {
-    const job = $3("fish").dataset.job;
+  $4("fish").onclick = () => {
+    const job = $4("fish").dataset.job;
     if (!job || you?.finished) return;
     const yaw = world.yaw();
     routeTarget = null;
@@ -103287,27 +104686,27 @@ vec3 galaxy(vec2 q) {
     send({ type: "fish", job, dx: -Math.sin(yaw), dz: -Math.cos(yaw) });
   };
   function fieldAction(now3) {
-    const button = $3("fish"), kit = you.kit;
+    const button = $4("fish"), kit = you.kit;
     button.hidden = true;
     button.dataset.job = "";
     button.classList.toggle("tug", Boolean(you.line?.tug));
-    $3("kit").hidden = true;
+    $4("kit").hidden = true;
     function offer(job, label) {
       button.hidden = false;
       button.dataset.job = job;
       if (button.firstChild.textContent !== label) button.firstChild.textContent = label;
     }
     if (role === "snake") {
-      $3("kit").hidden = false;
-      $3("kit").textContent = (now3 < you.boostUntil ? "Burst \xB7 " + Math.ceil((you.boostUntil - now3) / 1e3) + " s" : now3 < you.recoverUntil ? "Slowed \xB7 " + Math.ceil((you.recoverUntil - now3) / 1e3) + " s" : "Shift \xB7 Burst ready") + (you.biteCredits == null ? "" : "\u3000 Kin " + you.biteCredits + "/3");
+      $4("kit").hidden = false;
+      $4("kit").textContent = (now3 < you.boostUntil ? "Burst \xB7 " + Math.ceil((you.boostUntil - now3) / 1e3) + " s" : now3 < you.recoverUntil ? "Slowed \xB7 " + Math.ceil((you.recoverUntil - now3) / 1e3) + " s" : "Shift \xB7 Burst ready") + (you.biteCredits == null ? "" : "\u3000 Kin " + you.biteCredits + "/3");
       if (you.carriedBy) return "On the fork \xB7 One attempt every 10 s";
       if (now3 < you.stunUntil) return "Stunned \xB7 " + Math.ceil((you.stunUntil - now3) / 1e3) + " s";
       if (you.bond) {
         const remaining = Math.max(0, you.bond.ms - performance.now() + staminaAt);
-        $3("bond-meter").firstChild.style.transform = "scaleX(" + (1 - remaining / you.bond.duration) + ")";
+        $4("bond-meter").firstChild.style.transform = "scaleX(" + (1 - remaining / you.bond.duration) + ")";
         return "Hold still \xB7 Bonding " + (remaining / 1e3).toFixed(1) + " s";
       }
-      if (!$3("claim").hidden) return "Newborn in reach \xB7 Stay still to bond";
+      if (!$4("claim").hidden) return "Newborn in reach \xB7 Stay still to bond";
       if (you.passageUntil) return "Slipping through the fissure\u2026";
       if (you.hollow) {
         const dx = you.x - you.hollow.x;
@@ -103332,14 +104731,14 @@ vec3 galaxy(vec2 q) {
         offer("latch", "Latch onto hook");
         return "Hide under the float";
       }
-      if (view.trainer?.mode === "fish" && view.trainer.bites < 3) return "Rowan is fishing \xB7 Swim to the red float";
+      if (practice && view.trainer?.mode === "fish" && view.trainer.bites < 3) return "Rowan is fishing \xB7 Swim to the red float";
       return;
     }
     if (!kit) return;
     const fed = Math.ceil((kit.fedUntil - now3) / 1e3);
     if (kit.tools) {
-      $3("kit").hidden = false;
-      $3("kit").textContent = kit.meal ? "Pack \xB7 " + kit.meal + " " + kit.species : fed > 0 ? "Salmon \xB7 Double sprint \xB7 " + fed + " s" : kit.rod ? "Willow rod \xB7 Flax line" : "Axe & knife \xB7 Willow " + kit.cuts + "/3 \xB7 " + (kit.twine ? "Flax line" : "Flax " + Number(kit.flax) + "/1");
+      $4("kit").hidden = false;
+      $4("kit").textContent = kit.meal ? "Pack \xB7 " + kit.meal + " " + kit.species : fed > 0 ? "Salmon \xB7 Double sprint \xB7 " + fed + " s" : kit.rod ? "Willow rod \xB7 Flax line" : "Axe & knife \xB7 Willow " + kit.cuts + "/3 \xB7 " + (kit.twine ? "Flax line" : "Flax " + Number(kit.flax) + "/1");
     }
     if (you.carrying) {
       if (atRange(you)) return kit.doseUsed ? "Dose already used \xB7 Q to release" : kit.doseReady ? "Dose ready \xB7 Q to release" : "Cabin cup \xB7 Collect venom with Q";
@@ -103359,7 +104758,7 @@ vec3 galaxy(vec2 q) {
       if (view.canFork) return "Q to lift the guard \xB7 Carry it to the cup by the stove";
       return "Stay on the porch near the brass line";
     }
-    if (!you.line && ["claim", "shaft", "mine", "claim-gem"].some((id) => !$3(id).hidden)) return;
+    if (!you.line && ["claim", "shaft", "mine", "claim-gem"].some((id) => !$4(id).hidden)) return;
     if (you.z < 0) {
       const place = mineAt(you.x)?.cells.find((c) => c.high && c.name && Math.hypot(you.x - c.x, you.z - c.z) < 3.8);
       if (place?.name === "Bell tower" && now3 - bellAt > 3500) {
@@ -103424,8 +104823,8 @@ vec3 galaxy(vec2 q) {
   }
   function guide() {
     const now3 = Date.now();
-    $3("mine").disabled = now3 < you.miningUntil;
-    $3("claim-gem").disabled = now3 < you.miningUntil;
+    $4("mine").disabled = now3 < you.miningUntil;
+    $4("claim-gem").disabled = now3 < you.miningUntil;
     const mine = mineAt(you.x);
     const entrance = MINES.find((m) => Math.hypot(you.x - m.x, you.z - m.z) < 9);
     const vein = veinAt(you.x, you.z);
@@ -103434,7 +104833,7 @@ vec3 galaxy(vec2 q) {
       const wait = Math.ceil((you.cooldownMs - (performance.now() - staminaAt)) / 1e3);
       const status = now3 < you.uncoilUntil ? "Uncoiling" : you.carriedBy ? "Held" : wait > 0 ? wait + " s cooldown" : now3 < you.jumpUntil ? "Striking" : you.stance === "coil" ? "360\xB0 bite" : "Forward bite";
       const stats = you.score + " pts\u3000 " + you.stance + "\u3000 " + status;
-      if ($3("stats-row").textContent !== stats) $3("stats-row").textContent = stats;
+      if ($4("stats-row").textContent !== stats) $4("stats-row").textContent = stats;
     }
     let meters = snake ? you.water || "On land" : updateCompass(you, world.yaw());
     if (snake && view.signal && !you.bond) {
@@ -103442,28 +104841,29 @@ vec3 galaxy(vec2 q) {
       meters = arrow + (view.signal.fresh ? " Fresh vibrations" : " Newborn scent");
     }
     if (you.cellar) meters = "From " + cabinName(you.cellar.home) + " \xB7 1 west, 2 east";
+    legend.hud(you, view, world.yaw());
     audio.ambience(you, mine || you.cellar ? 0 : 20);
     if (mine) {
       const landmark = mine.cells.find((c) => surveyed.has(c) && c.name && Math.hypot(you.x - c.point.x, you.z - c.point.z) < 7);
       meters = (landmark?.name || (you.z < -52.5 ? "High gallery" : you.z < 0 ? "Upper passage" : you.z < RAIL_END ? "Natural cavern" : "Gallery")) + " \xB7 " + Math.round(Math.hypot(you.x - mine.exit.x, you.z - mine.exit.z)) + " m to exit";
     }
-    if ($3("meters").textContent !== meters) $3("meters").textContent = meters;
+    if ($4("meters").textContent !== meters) $4("meters").textContent = meters;
     const carried = Boolean(you.carriedBy);
-    $3("fangs").hidden = !carried;
+    $4("fangs").hidden = !carried;
     if (carried) {
       const flash = !you.attempted && now3 >= you.flashAt && now3 < you.flashAt + 850;
-      $3("fangs").classList.toggle("open", flash);
-      $3("fangs").lastElementChild.textContent = flash ? "Bite now \xB7 Space" : you.attempted ? "Attempt used" : "Wait for the flash";
+      $4("fangs").classList.toggle("open", flash);
+      $4("fangs").lastElementChild.textContent = flash ? "Bite now \xB7 Space" : you.attempted ? "Attempt used" : "Wait for the flash";
     }
-    $3("kin").hidden = !snake || carried || you.biteCredits !== 3;
+    $4("kin").hidden = !snake || carried || you.biteCredits !== 3;
     const ready = !snake && atRange(you) && you.bites && you.kit.doseReady;
-    $3("staff").hidden = snake || Boolean(you.line) || !(you.carrying || view.canFork || ready);
-    $3("staff").textContent = you.carrying ? atRange(you) && !you.kit.doseUsed && !you.kit.doseReady ? "Collect venom \xB7 Q" : "Release \xB7 Q" : ready ? "Use cabin dose \xB7 Q" : "Lift snake \xB7 Q";
-    $3("sweep").hidden = snake || !sweepZone(you) || !view.canFling;
-    $3("hatch").hidden = snake || Boolean(you.cellar || you.carrying || you.line || you.kit.cooking) || !nearHatch(you);
+    $4("staff").hidden = snake || Boolean(you.line) || !(you.carrying || view.canFork || ready);
+    $4("staff").textContent = you.carrying ? atRange(you) && !you.kit.doseUsed && !you.kit.doseReady ? "Collect venom \xB7 Q" : "Release \xB7 Q" : ready ? "Use cabin dose \xB7 Q" : "Lift snake \xB7 Q";
+    $4("sweep").hidden = snake || !sweepZone(you) || !view.canFling;
+    $4("hatch").hidden = snake || Boolean(you.cellar || you.carrying || you.line || you.kit.cooking) || !nearHatch(you);
     const safe = you.cellar ? "Safe underground" : !snake && cabinZone(you) ? refuge(you) ? "Safe inside cabin" : "Safe \xB7 Porch" : now3 < you.spawnUntil ? "Invisible \xB7 Protected " + Math.ceil((you.spawnUntil - now3) / 1e3) + " s" : !snake && gateRefuge(you.x, you.z) ? you.x > 0 ? "Safe \xB7 Cross the gate to bank points" : "Safe trailhead" : "";
-    $3("protection").hidden = !safe;
-    $3("protection").textContent = safe;
+    $4("protection").hidden = !safe;
+    $4("protection").textContent = safe;
     const contextual = fieldAction(now3);
     if (contextual && (you.line || you.latched || you.bond || now3 >= messageUntil)) {
       if (statusEl.textContent !== contextual) statusEl.textContent = contextual;
@@ -103493,18 +104893,18 @@ vec3 galaxy(vec2 q) {
         } else if (you.collected.includes(vein.id)) text2 = "Gem collected \xB7 +50 pts";
       }
     } else if (snake) {
-      text2 = view.trainer ? "Rowan \xB7 " + view.trainer.mode + " \xB7 " + view.trainer.bites + "/3 bites \xB7 Esc to reset" : traitLine(view);
-      if (view.trainer?.bites === 1) text2 = "Rowan \xB7 1/3 bites \xB7 Unsteady footing";
-      if (view.trainer?.bites === 2) text2 = "Rowan \xB7 2/3 bites \xB7 Losing balance";
+      text2 = you.legend ? view.trainer ? view.trainer.bites < 3 ? "A hiker is near \xB7 Ambush with Space \xB7 " + view.trainer.bites + "/3 bites" : "Hiker driven off" : traitLine(view) : view.trainer ? "Rowan \xB7 " + view.trainer.mode + " \xB7 " + view.trainer.bites + "/3 bites \xB7 Esc to reset" : traitLine(view);
+      if (!you.legend && view.trainer?.bites === 1) text2 = "Rowan \xB7 1/3 bites \xB7 Unsteady footing";
+      if (!you.legend && view.trainer?.bites === 2) text2 = "Rowan \xB7 2/3 bites \xB7 Losing balance";
       if (you.nestEdge) text2 = "Edge of your nest \xB7 Turn back or follow the boundary";
-      if (view.trainer?.bites === 3) text2 = "Practice complete \xB7 Esc to reset Rowan";
+      if (!you.legend && view.trainer?.bites === 3) text2 = "Practice complete \xB7 Esc to reset Rowan";
       if (view.signal) text2 = view.newborns.length ? "Newborn nearby \xB7 Approach the coil" : "Follow the scent arrow";
       else if (view.tracks?.[0]?.fresh) text2 = "Scent trail \xB7 Heading " + view.tracks[0].direction;
     } else if (entrance) {
       text2 = entrance.name + " \xB7 Enter from the south";
       if (entranceAt(you.x, you.z)) text2 = you.pick ? "Gear equipped" : "Take your gear before descending";
     } else if (now3 - runStarted < 6e3) {
-      text2 = you.drill ? "Practice \xB7 No rewards" : STARTS[$3("start-point").selectedIndex].name + " \xB7 Reach any gate in the east";
+      text2 = you.drill ? "Practice \xB7 No rewards" : STARTS[$4("start-point").selectedIndex].name + " \xB7 Reach any gate in the east";
     } else if (view.newborns.length) {
       const here = view.newborns[0];
       text2 = (leadFor(here.traits?.lineage)?.name || "Newborn") + " nearby \xB7 Look for a small coil";
@@ -103532,7 +104932,7 @@ vec3 galaxy(vec2 q) {
     return parts2.join(" \xB7 ");
   }
   function claimFind(kind) {
-    const item = kind === "gem" ? (view.gems || []).find((gem) => gem.found) : view.newborns.find((n) => n.inReach && (!you.bond || n.id === you.bond.id));
+    const item = kind === "gem" ? (view.gems || []).find((gem2) => gem2.found) : view.newborns.find((n) => n.inReach && (!you.bond || n.id === you.bond.id));
     if (kind === "snake" && role === "snake") {
       routeTarget = null;
       if (you.bond) return send({ type: "cancelBond" });
@@ -103566,10 +104966,10 @@ vec3 galaxy(vec2 q) {
   function onCanvasClick(event) {
     if (!you || !world || event.altKey) return;
     if (!tap) return;
-    if (!$3("fish").hidden && ["chop", "cut", "twist", "craft"].includes($3("fish").dataset.job)) return $3("fish").click();
-    if (!$3("mine").hidden) return $3("mine").click();
-    if (!$3("pick").hidden) return $3("pick").click();
-    if (!$3("shaft").hidden) return $3("shaft").click();
+    if (!$4("fish").hidden && ["chop", "cut", "twist", "craft"].includes($4("fish").dataset.job)) return $4("fish").click();
+    if (!$4("mine").hidden) return $4("mine").click();
+    if (!$4("pick").hidden) return $4("pick").click();
+    if (!$4("shaft").hidden) return $4("shaft").click();
     if (world.view() !== "trail") return;
     const point2 = world.pick(event.clientX, event.clientY);
     if (!point2) return;

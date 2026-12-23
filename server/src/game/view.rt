@@ -74,6 +74,7 @@ fn hiker_json(p: &Player, carrying: Option<&str>, now: f64) -> String {
     out.bool("pick", p.pick);
     out.num("miningUntil", p.mining_until);
     out.raw("look", &p.look.to_json());
+    out.fields(&p.run.flair);
     out.finish()
 }
 
@@ -131,6 +132,7 @@ fn snake_json(p: &Player, carried_by: Option<&str>, now: f64) -> String {
         out.fields(&snake.looks);
     }
     out.opt_str("distinction", p.life.as_ref().and_then(last_mark));
+    out.fields(&p.run.flair);
     out.finish()
 }
 
@@ -330,6 +332,8 @@ impl Game {
         if hiker {
             out.raw("look", &p.look.to_json());
         }
+        out.fields(&self.legend_fields(p));
+        out.fields(&p.run.flair);
         out.num("cooldownMs", (p.b.cooldown_until - now).max(0.0));
         out.bool("atFinish", p.at_finish);
         out.bool("finished", p.finished);
@@ -468,6 +472,12 @@ impl Game {
         let mut out = Out::new();
         out.str("type", "view");
         out.raw("you", &self.you_json(me, level));
+        if self.legends {
+            out.num("sky", super::legend::sky(self.now));
+            if let Some(omen) = self.omen_json(me) {
+                out.raw("omen", &omen);
+            }
+        }
         out.raw("dust", &array(&dust));
         out.bool("canFork", self.fork_target(key).is_some());
         out.bool("canFling", !self.sweep_targets(key).is_empty());

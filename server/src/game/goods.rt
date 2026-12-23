@@ -1,0 +1,617 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+//! Everything a player can find, finish, learn, or trade for. The browser
+//! reads this catalogue from the server, so there is one copy of it.
+//!
+//! Nothing here is worth money, and nothing here is sold for money. Amber is
+//! earned on the trail and spent at camp.
+
+use super::out::{array, Out};
+use super::util::{dist, pt, Pt};
+
+/// Where a find lies.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Place {
+    Trail,
+    Wood,
+    Water,
+    Cave,
+    Mine,
+    Cabin,
+    /// Anywhere under the open sky, after dark.
+    Night,
+    /// Only from the trail's great events.
+    Sky,
+}
+
+impl Place {
+    pub fn hint(self) -> &'static str {
+        match self {
+            Place::Trail => "Along the trails",
+            Place::Wood => "Off the path, in the woods",
+            Place::Water => "By the river and ponds",
+            Place::Cave => "Around the caves",
+            Place::Mine => "Down the mines",
+            Place::Cabin => "Around the cabins",
+            Place::Night => "In the open, after dark",
+            Place::Sky => "Earned in the trail's great events",
+        }
+    }
+}
+
+pub struct Find {
+    pub id: &'static str,
+    pub name: &'static str,
+    /// 0 common, 1 uncommon, 2 rare, 3 epic, 4 legendary.
+    pub rarity: usize,
+    pub place: Place,
+}
+
+pub struct Set {
+    pub id: &'static str,
+    pub name: &'static str,
+    /// The companion a full set brings.
+    pub pet: &'static str,
+    pub pet_name: &'static str,
+    pub finds: [Find; 6],
+}
+
+pub const RARITIES: [&str; 5] = ["common", "uncommon", "rare", "epic", "legendary"];
+/// What one find is worth when banked, before nerve.
+pub const FIND_XP: [f64; 5] = [8.0, 18.0, 45.0, 110.0, 300.0];
+pub const FIND_AMBER: [f64; 5] = [2.0, 4.0, 10.0, 25.0, 80.0];
+/// How likely each rarity is, before luck.
+pub const ODDS: [f64; 5] = [58.0, 27.0, 11.0, 3.4, 0.6];
+
+const fn find(id: &'static str, name: &'static str, rarity: usize, place: Place) -> Find {
+    Find { id, name, rarity, place }
+}
+
+pub const SETS: [Set; 10] = [
+    Set {
+        id: "feathers",
+        name: "Wings of the Valley",
+        pet: "raven",
+        pet_name: "Corvus the raven",
+        finds: [
+            find("jay", "Blue jay feather", 0, Place::Trail),
+            find("flicker", "Flicker feather", 0, Place::Wood),
+            find("grouse", "Grouse plume", 1, Place::Wood),
+            find("heron", "Heron quill", 1, Place::Water),
+            find("hawk", "Red hawk primary", 2, Place::Trail),
+            find("eagle", "Golden eagle crest", 3, Place::Wood),
+        ],
+    },
+    Set {
+        id: "blooms",
+        name: "Wildflower Press",
+        pet: "butterflies",
+        pet_name: "A ribbon of butterflies",
+        finds: [
+            find("aster", "Purple aster", 0, Place::Trail),
+            find("paintbrush", "Scarlet paintbrush", 0, Place::Trail),
+            find("columbine", "Canyon columbine", 1, Place::Wood),
+            find("lily", "Pond lily", 1, Place::Water),
+            find("bitterroot", "Bitterroot star", 2, Place::Trail),
+            find("ghostpipe", "Ghost pipe", 3, Place::Wood),
+        ],
+    },
+    Set {
+        id: "fungi",
+        name: "The Fungus Folk",
+        pet: "fox",
+        pet_name: "Ember the fox",
+        finds: [
+            find("puffball", "Giant puffball", 0, Place::Wood),
+            find("chanterelle", "Chanterelle", 0, Place::Wood),
+            find("morel", "Black morel", 1, Place::Wood),
+            find("inkcap", "Inky cap", 1, Place::Trail),
+            find("lionsmane", "Lion's mane", 2, Place::Wood),
+            find("foxfire", "Living foxfire", 3, Place::Cave),
+        ],
+    },
+    Set {
+        id: "stones",
+        name: "River Stones",
+        pet: "frog",
+        pet_name: "Puddle the frog",
+        finds: [
+            find("skipper", "Perfect skipper", 0, Place::Water),
+            find("jasper", "Red jasper", 0, Place::Water),
+            find("riverglass", "Green river glass", 1, Place::Water),
+            find("agate", "Banded agate", 1, Place::Water),
+            find("mossopal", "Moss opal", 2, Place::Water),
+            find("moonstone", "Drowned moonstone", 3, Place::Water),
+        ],
+    },
+    Set {
+        id: "fossils",
+        name: "Deep Time",
+        pet: "trilobite",
+        pet_name: "Trilly the trilobite",
+        finds: [
+            find("fernprint", "Fern print", 0, Place::Cave),
+            find("crinoid", "Crinoid stem", 0, Place::Mine),
+            find("ammonite", "Ammonite", 1, Place::Cave),
+            find("sharktooth", "Shark tooth", 1, Place::Mine),
+            find("amberant", "Ant in amber", 2, Place::Cave),
+            find("raptorclaw", "Raptor claw", 3, Place::Mine),
+        ],
+    },
+    Set {
+        id: "miners",
+        name: "Miner's Luck",
+        pet: "canary",
+        pet_name: "Nugget the canary",
+        finds: [
+            find("lampwick", "Lamp wick tin", 0, Place::Mine),
+            find("railspike", "Rail spike", 0, Place::Mine),
+            find("scrip", "Company token", 1, Place::Mine),
+            find("goldflake", "Vial of gold flake", 1, Place::Mine),
+            find("geode", "Violet geode", 2, Place::Mine),
+            find("motherlode", "Mother lode nugget", 4, Place::Mine),
+        ],
+    },
+    Set {
+        id: "sheds",
+        name: "Shed Skins",
+        pet: "noodle",
+        pet_name: "Noodle the hatchling",
+        finds: [
+            find("garter", "Garter shed", 0, Place::Wood),
+            find("gopher", "Gopher snake shed", 0, Place::Trail),
+            find("kingsnake", "Kingsnake shed", 1, Place::Wood),
+            find("sidewinder", "Sidewinder shed", 1, Place::Trail),
+            find("coral", "Coral snake shed", 2, Place::Wood),
+            find("giantshed", "Shed of the Old One", 4, Place::Wood),
+        ],
+    },
+    Set {
+        id: "lost",
+        name: "Lost and Found",
+        pet: "packrat",
+        pet_name: "Pockets the pack rat",
+        finds: [
+            find("tincup", "Dented tin cup", 0, Place::Cabin),
+            find("button", "Brass button", 0, Place::Trail),
+            find("compass", "Cracked compass", 1, Place::Trail),
+            find("letter", "Unsent letter", 1, Place::Cabin),
+            find("watch", "Stopped pocket watch", 2, Place::Trail),
+            find("treasuremap", "Half a treasure map", 3, Place::Cabin),
+        ],
+    },
+    Set {
+        id: "night",
+        name: "Things That Glow",
+        pet: "fireflies",
+        pet_name: "A lantern of fireflies",
+        finds: [
+            find("moth", "Luna moth wing", 0, Place::Night),
+            find("owlfeather", "Silent owl feather", 0, Place::Night),
+            find("moonflower", "Moonflower", 1, Place::Night),
+            find("starmoss", "Star moss", 1, Place::Night),
+            find("nightglass", "Night glass", 2, Place::Night),
+            find("moonshadow", "Bottled moon shadow", 4, Place::Night),
+        ],
+    },
+    Set {
+        id: "sky",
+        name: "Fallen Sky",
+        pet: "wisp",
+        pet_name: "Stella the star wisp",
+        finds: [
+            find("cinder", "Sky cinder", 1, Place::Sky),
+            find("stardust", "Pinch of stardust", 1, Place::Sky),
+            find("spiritfur", "Tuft of spirit fur", 2, Place::Sky),
+            find("thunderscale", "Thunder scale", 2, Place::Sky),
+            find("comet", "Heart of a comet", 3, Place::Sky),
+            find("antler", "Moonlit antler", 4, Place::Sky),
+        ],
+    },
+];
+
+pub fn finds() -> impl Iterator<Item = &'static Find> {
+    static ALL: [Set; 10] = SETS;
+    ALL.iter().flat_map(|set| set.finds.iter())
+}
+
+pub fn find_by(id: &str) -> Option<&'static Find> {
+    finds().find(|find| find.id == id)
+}
+
+/// Finds that cannot lie on the trail, by rarity.
+pub fn sky_find(id: &str) -> Option<&'static Find> {
+    find_by(id).filter(|find| find.place == Place::Sky)
+}
+
+// ---- Places worth reaching ----
+
+pub struct Landmark {
+    pub id: &'static str,
+    pub name: &'static str,
+    pub at: Pt,
+    pub range: f64,
+}
+
+const fn mark(id: &'static str, name: &'static str, x: f64, z: f64, range: f64) -> Landmark {
+    Landmark { id, name, at: Pt { x, z }, range }
+}
+
+pub const LANDMARKS: [Landmark; 18] = [
+    mark("pine-ridge", "Pine Ridge trailhead", -114.0, 10.0, 6.0),
+    mark("cedar-run", "Cedar Run trailhead", -114.0, 40.0, 6.0),
+    mark("miners-bend", "Miner's Bend trailhead", -114.0, 70.0, 6.0),
+    mark("three-forks", "Three Forks", -77.0, 34.0, 5.0),
+    mark("west-cabin", "West Bank cabin", 19.0, 16.5, 4.0),
+    mark("east-cabin", "East Bank cabin", 51.0, 52.5, 4.0),
+    mark("echo-cave", "Echo cave", 14.0, 28.0, 4.5),
+    mark("bat-cave", "Bat cave", 48.0, 8.0, 4.5),
+    mark("bear-cave", "Bear cave", 70.0, 54.0, 4.5),
+    mark("north-ford", "North ford", 40.0, 18.0, 4.5),
+    mark("middle-ford", "Middle ford", 40.0, 40.0, 4.5),
+    mark("south-ford", "South ford", 40.0, 62.0, 4.5),
+    mark("far-north", "The windy corner", 118.0, 11.0, 5.0),
+    mark("far-middle", "Halfway hill", 115.0, 46.0, 5.0),
+    mark("far-south", "Lonesome bend", 122.0, 70.0, 5.0),
+    mark("north-gate", "North gate", 194.0, 10.0, 7.0),
+    mark("sunrise-gate", "Sunrise gate", 194.0, 40.0, 7.0),
+    mark("south-gate", "South gate", 194.0, 70.0, 7.0),
+];
+
+pub fn landmark_at(at: Pt) -> Option<&'static Landmark> {
+    static ALL: [Landmark; 18] = LANDMARKS;
+    ALL.iter().find(|mark| dist(mark.at, at) <= mark.range)
+}
+
+// ---- Trail craft: what ranks teach ----
+
+pub struct Perk {
+    pub id: &'static str,
+    pub name: &'static str,
+    pub text: &'static str,
+}
+
+pub const PERK_LEVELS: f64 = 3.0;
+
+pub const PERKS: [Perk; 12] = [
+    Perk { id: "eye", name: "Keen eye", text: "See the glint of finds 6 m farther away." },
+    Perk { id: "luck", name: "Lucky streak", text: "Rare finds turn up more often." },
+    Perk { id: "reach", name: "Long reach", text: "Pick up finds from 0.6 m farther away." },
+    Perk { id: "pockets", name: "Deep pockets", text: "Keep 15% more of your satchel when a run goes wrong." },
+    Perk { id: "nerve", name: "Steady nerve", text: "Your nerve can climb half a step higher." },
+    Perk { id: "boots", name: "Snake boots", text: "A 20% chance that a wild snake's first bite glances off." },
+    Perk { id: "night", name: "Night eyes", text: "Nerve grows a quarter faster after dark." },
+    Perk { id: "scholar", name: "Scholar", text: "Earn 5% more experience from everything." },
+    Perk { id: "tracker", name: "Tracker", text: "Notice unclaimed snakes 0.6 m farther away." },
+    Perk { id: "venom", name: "Quick venom", text: "As a snake, a missed strike recovers 2 s sooner." },
+    Perk { id: "bond", name: "Gentle bond", text: "As a snake, bond with a newborn 0.3 s faster." },
+    Perk { id: "haggler", name: "Haggler", text: "The trader asks 6% less amber." },
+];
+
+// ---- The trader ----
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Kind {
+    /// Kept for good: a trail of light behind the player.
+    Trail,
+    /// Used up on the next run.
+    Charm,
+}
+
+pub struct Ware {
+    pub id: &'static str,
+    pub name: &'static str,
+    pub text: &'static str,
+    pub kind: Kind,
+    pub price: f64,
+    /// The rank it needs.
+    pub rank: f64,
+}
+
+const fn ware(
+    id: &'static str,
+    name: &'static str,
+    text: &'static str,
+    kind: Kind,
+    price: f64,
+    rank: f64,
+) -> Ware {
+    Ware { id, name, text, kind, price, rank }
+}
+
+pub const WARES: [Ware; 12] = [
+    ware("trailmix", "Trail mix", "Start your next run with nerve at 1.5.", Kind::Charm, 30.0, 1.0),
+    ware("clover", "Four-leaf clover", "Rare finds turn up far more often on your next run.", Kind::Charm, 45.0, 2.0),
+    ware("whistle", "Tin whistle", "Close calls count double on your next run.", Kind::Charm, 40.0, 4.0),
+    ware("lens", "Amber lens", "Finds pay double amber on your next run.", Kind::Charm, 60.0, 6.0),
+    ware("petals", "Falling petals", "Petals drift behind you.", Kind::Trail, 150.0, 2.0),
+    ware("embers", "Campfire embers", "Sparks rise from your steps.", Kind::Trail, 300.0, 5.0),
+    ware("frost", "First frost", "Ice crystals hang where you pass.", Kind::Trail, 450.0, 8.0),
+    ware("spores", "Foxfire spores", "A soft green glow follows you.", Kind::Trail, 700.0, 12.0),
+    ware("starlight", "Starlight", "Small stars fall behind you.", Kind::Trail, 1000.0, 16.0),
+    ware("aurora", "Aurora", "Northern lights ripple in your wake.", Kind::Trail, 1600.0, 22.0),
+    ware("storm", "Storm walker", "Lightning crackles at your heels.", Kind::Trail, 2400.0, 28.0),
+    ware("goldleaf", "Gold leaf", "The valley's own gold, falling forever.", Kind::Trail, 4000.0, 35.0),
+];
+
+pub fn ware_by(id: &str) -> Option<&'static Ware> {
+    static ALL: [Ware; 12] = WARES;
+    ALL.iter().find(|ware| ware.id == id)
+}
+
+// ---- Contracts ----
+
+pub struct Contract {
+    pub id: &'static str,
+    pub text: &'static str,
+    /// The deed it counts.
+    pub deed: &'static str,
+    pub need: f64,
+    pub xp: f64,
+    pub amber: f64,
+}
+
+const fn job(
+    id: &'static str,
+    text: &'static str,
+    deed: &'static str,
+    need: f64,
+    xp: f64,
+    amber: f64,
+) -> Contract {
+    Contract { id, text, deed, need, xp, amber }
+}
+
+/// A day has one contract from each group.
+pub const EASY: [Contract; 5] = [
+    job("pick-8", "Pick up 8 finds", "find", 8.0, 60.0, 15.0),
+    job("walk-60", "Explore 60 new stretches of ground", "ground", 60.0, 60.0, 15.0),
+    job("bank-6", "Bank 6 finds", "bank", 6.0, 60.0, 15.0),
+    job("mark-3", "Pass 3 landmarks", "landmark", 3.0, 60.0, 15.0),
+    job("wood-5", "Find 5 things off the trail", "wild-find", 5.0, 60.0, 15.0),
+];
+pub const STEADY: [Contract; 5] = [
+    job("rare-2", "Pick up 2 rare finds or better", "rare", 2.0, 110.0, 25.0),
+    job("cross-1", "Finish a crossing as a hiker", "cross", 1.0, 110.0, 25.0),
+    job("water-4", "Find 4 things by the water", "water-find", 4.0, 110.0, 25.0),
+    job("bite-3", "Land 3 bites on hikers as a snake", "bite", 3.0, 110.0, 25.0),
+    job("close-2", "Survive 2 close calls", "close", 2.0, 110.0, 25.0),
+];
+pub const BOLD: [Contract; 5] = [
+    job("nerve-2", "Bank a satchel with nerve at 2 or more", "nerve-bank", 1.0, 180.0, 40.0),
+    job("clean-1", "Make a clean crossing", "clean", 1.0, 180.0, 40.0),
+    job("omen-1", "Take part in a great event", "omen", 1.0, 180.0, 40.0),
+    job("mine-4", "Bring 4 finds out of the mines", "mine-find", 4.0, 180.0, 40.0),
+    job("night-4", "Pick up 4 finds after dark", "night-find", 4.0, 180.0, 40.0),
+];
+pub const WEEKLY: [Contract; 4] = [
+    job("week-bank", "Bank 80 finds this week", "bank", 80.0, 900.0, 200.0),
+    job("week-ground", "Explore 600 stretches of ground this week", "ground", 600.0, 900.0, 200.0),
+    job("week-omen", "Take part in 5 great events this week", "omen", 5.0, 900.0, 200.0),
+    job("week-rare", "Pick up 20 rare finds or better this week", "rare", 20.0, 900.0, 200.0),
+];
+
+pub fn contract_by(id: &str) -> Option<&'static Contract> {
+    static ALL: [&[Contract]; 4] = [&EASY, &STEADY, &BOLD, &WEEKLY];
+    ALL.iter().flat_map(|group| group.iter()).find(|job| job.id == id)
+}
+
+// ---- Feats: lifetime milestones ----
+
+pub struct Feat {
+    pub deed: &'static str,
+    pub name: &'static str,
+    pub text: &'static str,
+    pub steps: [f64; 5],
+}
+
+const fn feat(deed: &'static str, name: &'static str, text: &'static str, steps: [f64; 5]) -> Feat {
+    Feat { deed, name, text, steps }
+}
+
+pub const FEATS: [Feat; 12] = [
+    feat("bank", "Collector", "finds banked", [10.0, 50.0, 250.0, 1000.0, 4000.0]),
+    feat("rare", "Treasure hunter", "rare finds or better", [3.0, 15.0, 60.0, 250.0, 1000.0]),
+    feat("ground", "Explorer", "stretches of ground explored", [50.0, 400.0, 2000.0, 8000.0, 30000.0]),
+    feat("cross", "Valley crosser", "crossings", [1.0, 10.0, 50.0, 200.0, 750.0]),
+    feat("clean", "Untouched", "clean crossings", [1.0, 5.0, 25.0, 100.0, 400.0]),
+    feat("close", "Nine lives", "close calls", [3.0, 20.0, 100.0, 400.0, 1500.0]),
+    feat("omen", "Witness", "great events", [1.0, 5.0, 25.0, 100.0, 300.0]),
+    feat("gem", "Rockhound", "gems mined", [1.0, 8.0, 40.0, 150.0, 500.0]),
+    feat("bite", "Fang", "hikers bitten", [3.0, 25.0, 120.0, 500.0, 2000.0]),
+    feat("prey", "Night hunter", "prey caught", [3.0, 20.0, 100.0, 400.0, 1500.0]),
+    feat("fish", "Angler", "fish landed", [1.0, 8.0, 40.0, 150.0, 500.0]),
+    feat("claim", "Snake whisperer", "snakes claimed", [1.0, 3.0, 8.0, 20.0, 50.0]),
+];
+pub const FEAT_XP: [f64; 5] = [50.0, 150.0, 400.0, 1000.0, 2500.0];
+pub const FEAT_AMBER: [f64; 5] = [15.0, 40.0, 100.0, 250.0, 600.0];
+pub const FEAT_STEPS: [&str; 5] = ["bronze", "silver", "gold", "amber", "legend"];
+
+// ---- Ranks ----
+
+const TITLES: [(f64, &str); 12] = [
+    (60.0, "Myth of the valley"),
+    (50.0, "Living legend"),
+    (42.0, "Valley sage"),
+    (35.0, "Warden"),
+    (28.0, "Ranger"),
+    (22.0, "Trailblazer"),
+    (17.0, "Pathfinder"),
+    (12.0, "Tracker"),
+    (8.0, "Scout"),
+    (5.0, "Rambler"),
+    (3.0, "Hiker"),
+    (0.0, "Newcomer"),
+];
+
+pub fn title(rank: f64) -> &'static str {
+    TITLES.iter().find(|(from, _)| rank >= *from).map_or("Newcomer", |(_, title)| title)
+}
+
+/// The experience it takes to leave `rank`.
+pub fn rank_cost(rank: f64) -> f64 {
+    100.0 + (rank - 1.0) * 60.0 + (rank - 1.0) * (rank - 1.0) * 2.0
+}
+
+/// A rank, the experience into it, and what it needs.
+pub fn rank_of(xp: f64) -> (f64, f64, f64) {
+    let mut rank = 1.0;
+    let mut left = xp.max(0.0);
+    // There is no last rank, but nobody needs more than this loop allows.
+    while rank < 999.0 {
+        let cost = rank_cost(rank);
+        if left < cost {
+            return (rank, left, cost);
+        }
+        left -= cost;
+        rank += 1.0;
+    }
+    (rank, 0.0, rank_cost(rank))
+}
+
+/// A snake's mastery, from the experience earned as it. At most 20.
+pub fn mastery(xp: f64) -> f64 {
+    (xp.max(0.0) / 60.0).sqrt().floor().min(20.0)
+}
+
+/// The catalogue for the browser. `price` is what this player pays.
+pub fn catalogue(price: impl Fn(&Ware) -> f64) -> String {
+    let sets: Vec<String> = SETS
+        .iter()
+        .map(|set| {
+            let finds: Vec<String> = set
+                .finds
+                .iter()
+                .map(|find| {
+                    let mut out = Out::new();
+                    out.str("id", find.id);
+                    out.str("name", find.name);
+                    out.num("rarity", find.rarity as f64);
+                    out.str("hint", find.place.hint());
+                    out.finish()
+                })
+                .collect();
+            let mut out = Out::new();
+            out.str("id", set.id);
+            out.str("name", set.name);
+            out.str("pet", set.pet);
+            out.str("petName", set.pet_name);
+            out.raw("finds", &array(&finds));
+            out.finish()
+        })
+        .collect();
+    let perks: Vec<String> = PERKS
+        .iter()
+        .map(|perk| {
+            let mut out = Out::new();
+            out.str("id", perk.id);
+            out.str("name", perk.name);
+            out.str("text", perk.text);
+            out.finish()
+        })
+        .collect();
+    let wares: Vec<String> = WARES
+        .iter()
+        .map(|ware| {
+            let mut out = Out::new();
+            out.str("id", ware.id);
+            out.str("name", ware.name);
+            out.str("text", ware.text);
+            out.str("kind", if ware.kind == Kind::Trail { "trail" } else { "charm" });
+            out.num("price", price(ware));
+            out.num("rank", ware.rank);
+            out.finish()
+        })
+        .collect();
+    let marks: Vec<String> = LANDMARKS
+        .iter()
+        .map(|mark| {
+            let mut out = Out::new();
+            out.str("id", mark.id);
+            out.str("name", mark.name);
+            out.num("x", mark.at.x);
+            out.num("z", mark.at.z);
+            out.finish()
+        })
+        .collect();
+    let feats: Vec<String> = FEATS
+        .iter()
+        .map(|feat| {
+            let steps: Vec<String> = feat.steps.iter().map(f64::to_string).collect();
+            let mut out = Out::new();
+            out.str("deed", feat.deed);
+            out.str("name", feat.name);
+            out.str("text", feat.text);
+            out.raw("steps", &array(&steps));
+            out.finish()
+        })
+        .collect();
+    let mut out = Out::new();
+    out.raw("sets", &array(&sets));
+    out.raw("perks", &array(&perks));
+    out.raw("wares", &array(&wares));
+    out.raw("landmarks", &array(&marks));
+    out.raw("feats", &array(&feats));
+    out.finish()
+}
+
+/// Open ground, clear of the river and the mines, for events to pass over.
+pub const OPEN_GROUND: [(f64, f64); 14] = [
+    (-96.0, 40.0), (-77.0, 24.0), (-79.0, 56.0), (-53.0, 41.0), (-36.0, 11.0), (-34.0, 62.0), (-14.0, 40.0),
+    (74.0, 40.0), (74.0, 73.0), (95.0, 20.0), (98.0, 61.0), (117.0, 44.0), (140.0, 34.0), (164.0, 70.0),
+];
+
+/// The piece of open ground whose distance from `at` is closest to `away`.
+pub fn open_ground(at: Pt, away: f64) -> Pt {
+    let mut best = pt(-53.0, 41.0);
+    let mut least = f64::INFINITY;
+    for (x, z) in OPEN_GROUND {
+        let spot = pt(x, z);
+        let gap = (dist(spot, at) - away).abs();
+        if gap < least {
+            least = gap;
+            best = spot;
+        }
+    }
+    best
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_id_names_one_thing() {
+        let mut ids: Vec<&str> = finds().map(|find| find.id).collect();
+        ids.extend(SETS.iter().map(|set| set.id));
+        ids.extend(WARES.iter().map(|ware| ware.id));
+        assert_eq!(finds().count(), 60);
+        let count = ids.len();
+        ids.sort();
+        ids.dedup();
+        assert_eq!(ids.len(), count);
+    }
+
+    #[test]
+    fn a_rank_takes_longer_than_the_one_before() {
+        assert_eq!(rank_of(0.0), (1.0, 0.0, 100.0));
+        assert_eq!(rank_of(100.0).0, 2.0);
+        assert!((1..60).all(|rank| rank_cost(f64::from(rank) + 1.0) > rank_cost(f64::from(rank))));
+        assert_eq!(title(1.0), "Newcomer");
+        assert_eq!(title(60.0), "Myth of the valley");
+    }
+
+    #[test]
+    fn every_landmark_can_be_reached() {
+        use crate::game::layout::{blocked, Role};
+        for mark in LANDMARKS {
+            let near = (0..40).any(|i| {
+                let angle = f64::from(i) * 0.7;
+                let reach = mark.range * f64::from(i % 8) / 8.0;
+                !blocked(pt(mark.at.x + reach * angle.cos(), mark.at.z + reach * angle.sin()), Role::Hiker)
+            });
+            assert!(near, "{}", mark.id);
+        }
+    }
+}

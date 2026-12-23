@@ -103,6 +103,33 @@ export function createAudio() {
       if (muted) quiet();
     },
     quiet,
+    /** A find: brighter and longer the rarer it is. */
+    found(rarity) {
+      const notes=[[659,880],[659,880,1109],[587,880,1109,1319],[523,784,1047,1319,1568],[440,659,880,1109,1319,1760]][rarity] || [659,880];
+      for (const [i,hz] of notes.entries()) {
+        tone(hz,.32+rarity*.1,.04,"triangle",hz,i*.07);
+        tone(hz*2,.2+rarity*.12,.01,"sine",hz*2,i*.07);
+      }
+    },
+    /** Coins for a banked satchel, one for each find. */
+    banked(count) {
+      for (let i=0;i<Math.min(12,count+2);i++) tone(980+i*62,.16,.03,"triangle",1240+i*62,i*.06);
+    },
+    fanfare() {
+      for (const [i,hz] of [392,523,659,784,1047].entries()) {
+        tone(hz,.55+i*.12,.05,"triangle",hz,i*.12);
+        tone(hz/2,.6,.03,"sine",hz/2,i*.12);
+      }
+    },
+    closeCall() {
+      tone(180,.22,.09,"sine",60);
+      tone(1200,.3,.022,"sine",420,.04);
+    },
+    omen() {
+      for (const [i,hz] of [110,165,220,277,330].entries()) tone(hz,3.2-i*.3,.045/(1+i*.3),"sine",hz*1.01,i*.28);
+    },
+    danger() { tone(92,.5,.11,"sawtooth",48); },
+    lost() { for (const [i,hz] of [392,330,262].entries()) tone(hz,.4,.04,"triangle",hz*.97,i*.16); },
     crossing() {
       for (const [i,hz] of [392,494,587,784].entries()) {
         tone(hz,.78,.045,"sine",hz,i*.115);

@@ -17,6 +17,7 @@ async function call(path,method="GET",body) {
 const config=(await call("/config")).body;
 assert.equal(config.practice,false,"the trail must be connected, not in practice mode");
 assert.equal((await call("/account")).status,401);
+assert.equal((await call("/legend")).status,401);
 const session=await call("/session","POST");
 assert.equal(session.status,200);
 cookie=session.headers.get("Set-Cookie").split(";")[0];
@@ -37,6 +38,14 @@ for (const path of ["/api/health","/api/season","/api/totals"]) assert.equal((aw
 assert.equal((await call("/api/newborns")).status,404);
 console.log("API reads answer through the trail");
 
+const legend=(await call("/legend")).body;
+assert.equal(legend.rank,1);
+assert.equal(legend.contracts.length,4);
+assert.equal(legend.goods.sets.flatMap(set=>set.finds).length,60);
+assert.equal((await call("/legend","POST",{act:"buy",id:"goldleaf"})).status,409);
+assert.ok(![...legend.week,...legend.legends].some(row=>"account" in row),"the board names no accounts");
+console.log("the camp journal opens, and gives nothing away");
+
 for (const role of ["hiker","snake"]) {
   const socket=new WebSocket(new URL("/ws",base).href.replace(/^http/,"ws"),{headers:{Cookie:cookie}});
   const view=await new Promise((resolve,reject)=>{
@@ -50,6 +59,7 @@ for (const role of ["hiker","snake"]) {
     };
   });
   assert.equal(view.you.role,role);
+  assert.equal(view.you.legend.nerve,1);
   if (role==="hiker") assert.equal(view.you.look.shirt,saved.body.shirt);
   socket.close();
   console.log(role+" joined");

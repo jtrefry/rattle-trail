@@ -15,6 +15,7 @@ import { fissureAt } from "../passages.js";
 import { tools, cabinName, nearHatch } from "../pack.js";
 import { cabinZone, sweepZone, gateRefuge, logMouth, CABINS, atRange, refuge, STARTS, FINISHES } from "../layout.js";
 import { VEINS, MINES, MINE_HITS, RAIL_END, mineAt, entranceAt, nearExit, veinAt } from "../mines.js";
+import { setupLegend } from "./legend.js";
 import { directionArrow, updateCompass, drawMap, recordSurvey } from "./navigation.js";
 import { localSnake, normalizeLook, LOOK_COLORS, LOOK_BODIES, LOOK_CLOTH, LOOK_HAIRS, LOOK_SKINS } from "../look.js";
 
@@ -81,6 +82,7 @@ config.then(async settings => {
   $("sign").disabled = false;
 }).catch(() => showGateError("Could not load the trail. Refresh to retry."));
 
+const legend = setupLegend({audio,playing:()=>!play.hidden});
 fillLookChoices();
 const account = setupAccount({
   changed({username,passkeys}) {
@@ -126,6 +128,7 @@ $("signin").onsubmit = async event => {
     if (!response.ok) throw new Error("Your saved hiker is unavailable. Try again.");
     writeLookForm(normalizeLook(await response.json()));
     await loadCollection();
+    if (!practice) legend.refresh();
     if (practice) $("player-name").textContent = $("name").value.trim() || "Scout";
     $("signin").hidden = true;
     $("outfit").hidden = false;
@@ -235,7 +238,7 @@ $("claim-gem").onclick = () => claimFind("gem");
 $("map-btn").onclick = () => {
   if (!you) return;
   $("chart").hidden = false;
-  drawMap($("chart"), you, world.yaw(), surveyed);
+  drawMap($("chart"), you, world.yaw(), surveyed, you.legend ? legend.landmarks() : [], view.omen);
   const mine = mineAt(you.x);
   if (mine) $("field-notes").hidden=true;
   else showNotes(you);
@@ -386,6 +389,7 @@ $("stay").onclick=()=>$("depart").close();
 $("depart-confirm").onclick=()=>returnToCamp();
 for (const type of ["staff","sweep","kin"]) $(type).onclick=()=>send({type});
 $("again").onclick = () => returnToCamp();
+$("rerun").onclick = () => { returnToCamp(); start(); };
 $("result").oncancel = event => event.preventDefault();
 for (const button of document.querySelectorAll("#pad button")) {
   button.onpointerdown = event => {
@@ -497,6 +501,7 @@ setInterval(async ()=>{
 },45000);
 
 function returnToCamp(message) {
+  if (!practice) legend.refresh();
   loadCollection().catch(() => showGateError("Your snakes could not be loaded. Go back and continue again."));
   audio.quiet();
   clearInterval(heartbeat);
@@ -549,6 +554,7 @@ window.addEventListener("keydown", (event) => {
   const key = event.key.toLowerCase();
   if (key==="i" && $("bag").open && !event.repeat) return $("bag").close();
   if (key === "m" && $("map").open) return $("map").close();
+  if (key === "j" && $("journal-book").open) return $("journal-book").close();
   if (document.querySelector("dialog[open]")) return;
   if (key === "escape") {
     event.preventDefault();
@@ -562,6 +568,7 @@ window.addEventListener("keydown", (event) => {
   if (key==="h" && !event.repeat && !$("hatch").hidden) return $("hatch").click();
   if (key === "t" && !event.repeat) return $("torch").click();
   if (key === "m") return $("map-btn").click();
+  if (key === "j" && you.legend) return $("journal-btn").click();
   if (key === "f" && !event.repeat) return document.querySelector("#actions button:not([hidden])")?.click();
   if (["w", "a", "s", "d", "arrowup", "arrowdown", "arrowleft", "arrowright", " ", "c", "e", "+", "=", "-", "0"].includes(key)) {
     event.preventDefault();
@@ -659,6 +666,7 @@ async function start() {
     }
     if (data.type === "welcome") {
       surveyed.clear();
+      legend.begin();
       messageUntil=0;
       $("training").hidden = !practice || role!=="snake";
       $("behavior").value="search";
@@ -683,6 +691,7 @@ async function start() {
       running = true;
       frameId = requestAnimationFrame(frame);
     }
+    if (legend.hear(data)) return;
     if (data.type==="strike" && role==="snake") {
       if (data.outcome==="bite") notice("You landed a bite! · " + data.bites + "/3 bites");
       if (data.outcome==="miss") notice("Missed · " + data.seconds + " s cooldown");
@@ -836,6 +845,7 @@ function applyView(data) {
   $("torch").hidden = !you.torch;
   $("torch").textContent = you.lit ? "Torch on · T" : "Torch off · T";
   $("bag-btn").hidden=!hiker || Boolean(you.cellar);
+  $("journal-btn").hidden=!you.legend;
   $("ladders").hidden=!you.cellar;
   $("stamina").hidden=!hiker || Boolean(you.cellar);
   $("progress").parentElement.hidden=Boolean(you.cellar);
@@ -859,7 +869,7 @@ function applyView(data) {
   $("traits").textContent = traitLine(data);
   $("pick").hidden = !hiker || you.pick || !entrance;
   $("mine").hidden = you.drill || !vein || !you.pick || you.collected.includes(vein.id) || data.gems.length > 0 ||
-    !needsStone(you.guide,vein.id);
+    !(you.legend || needsStone(you.guide,vein.id));
   $("claim-gem").hidden = you.drill || !vein || !data.gems.length;
   $("claim").hidden = !you.bond && !data.newborns.some(n=>n.inReach);
   $("claim").firstChild.textContent=hiker ? "Claim newborn" : !you.bond ? "Coil and bond" : "Cancel bond";
@@ -911,11 +921,14 @@ function showResult() {
     const unlocked=you.journal ? you.journal.leads.length-myJournal.leads.length : 0;
     if (unlocked>0) $("tally").textContent+=" · "+unlocked+" new habitat clue"+(unlocked===1 ? "" : "s");
     $("record").textContent = you.scoreSaved
-      ? `${Math.floor((runEnded - runStarted)/1000)} seconds · ${you.bites+(you.healed || 0)} bites${you.collected.length ? " · Gems " + you.collected.length : ""}`
+      ? `${Math.floor((runEnded - runStarted)/1000)} seconds · ${you.bites+(you.healed || 0)} ${you.bites+(you.healed || 0)===1 ? "bite" : "bites"}${you.collected.length ? " · Gems " + you.collected.length : ""}`
       : "The trail recorded your score. The private API could not confirm the save.";
     for (const dialog of document.querySelectorAll("dialog[open]")) dialog.close();
     audio.quiet();
     if (you.bites<3 && you.scoreSaved) audio.crossing();
+    $("rerun").hidden=!you.legend;
+    if (you.legend) legend.result();
+    else $("spoils").hidden=true;
     $("result").showModal();
   }
 }
@@ -1013,7 +1026,7 @@ function fieldAction(now) {
       offer("latch","Latch onto hook");
       return "Hide under the float";
     }
-    if (view.trainer?.mode==="fish" && view.trainer.bites<3) return "Rowan is fishing · Swim to the red float";
+    if (practice && view.trainer?.mode==="fish" && view.trainer.bites<3) return "Rowan is fishing · Swim to the red float";
     return;
   }
   if (!kit) return;
@@ -1126,6 +1139,7 @@ function guide() {
     meters=arrow+(view.signal.fresh ? " Fresh vibrations" : " Newborn scent");
   }
   if (you.cellar) meters="From "+cabinName(you.cellar.home)+" · 1 west, 2 east";
+  legend.hud(you,view,world.yaw());
   audio.ambience(you,mine || you.cellar ? 0 : 20);
   if (mine) {
     const landmark = mine.cells.find(c => surveyed.has(c) && c.name && Math.hypot(you.x-c.point.x,you.z-c.point.z)<7);
@@ -1180,11 +1194,11 @@ function guide() {
       } else if (you.collected.includes(vein.id)) text = "Gem collected · +50 pts";
     }
   } else if (snake) {
-    text = view.trainer ? "Rowan · " + view.trainer.mode + " · " + view.trainer.bites + "/3 bites · Esc to reset" : traitLine(view);
-    if (view.trainer?.bites===1) text="Rowan · 1/3 bites · Unsteady footing";
-    if (view.trainer?.bites===2) text="Rowan · 2/3 bites · Losing balance";
+    text = you.legend ? (view.trainer ? (view.trainer.bites<3 ? "A hiker is near · Ambush with Space · "+view.trainer.bites+"/3 bites" : "Hiker driven off") : traitLine(view)) : view.trainer ? "Rowan · " + view.trainer.mode + " · " + view.trainer.bites + "/3 bites · Esc to reset" : traitLine(view);
+    if (!you.legend && view.trainer?.bites===1) text="Rowan · 1/3 bites · Unsteady footing";
+    if (!you.legend && view.trainer?.bites===2) text="Rowan · 2/3 bites · Losing balance";
     if (you.nestEdge) text = "Edge of your nest · Turn back or follow the boundary";
-    if (view.trainer?.bites===3) text = "Practice complete · Esc to reset Rowan";
+    if (!you.legend && view.trainer?.bites===3) text = "Practice complete · Esc to reset Rowan";
     if (view.signal) text=view.newborns.length ? "Newborn nearby · Approach the coil" : "Follow the scent arrow";
     else if (view.tracks?.[0]?.fresh) text="Scent trail · Heading "+view.tracks[0].direction;
   } else if (entrance) {

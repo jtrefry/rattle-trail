@@ -27,7 +27,8 @@ import { approach, turnToward, dragPitch } from "./motion.js";
 import { balanceBones, restoreBalance, showStagger } from "./stagger.js";
 import { runClip } from "./run.js";
 import { collapseClip } from "./collapse.js";
-import { createForest, groundHeight, preyMesh } from "./forest.js";
+import { createMarvels } from "./marvels.js";
+import { clearing, createForest, groundHeight, preyMesh } from "./forest.js";
 import { createTrailSnake, disposeTrailSnake, poseTrailSnake, snakeHeadFocus, snakeLookKey, snakeQuality } from "./snake.js";
 
 const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -80,6 +81,8 @@ export function createWorld(canvas) {
   const torch = torchModel();
   const fire = new THREE.PointLight(0xffb454,0,14,1.6);
   scene.add(torch,fire);
+  const marvels = createMarvels(scene,{sun,ambient,renderer,lamp:fire,still:reduceMotion,
+    ground:(x,z)=>waterSurface(x,z) ?? floorHeight(x,z)});
   const heldPick = makePick();
   heldPick.visible = false;
   scene.add(heldPick);
@@ -388,8 +391,16 @@ export function createWorld(canvas) {
     sun.position.set(focus.x + 25, 19, focus.z - 13);
     sun.target.position.copy(focus);
     sun.target.updateMatrixWorld();
+    const outside=!indoor;
+    marvels.update({you,view:state.view,dt,frame,focus,outside,at(id) {
+      const actor=actors.get(id);
+      return actor && {x:actorX(actor),z:actorZ(actor),
+        heading:actor.animal ? Math.atan2(...facing(id,state)) : actor.group.rotation.y};
+    }});
     forest.tick(frame);
 
+    clearing.reach.value=viewMode==="eyes" ? 0 : camera.position.distanceTo(focus);
+    renderer.getDrawingBufferSize(clearing.screen.value);
     poseEyesPick(you, viewMode, camera, drive, heldPick);
     stepChips(scene, chips, you, dt, frame);
     renderer.render(scene, camera);
@@ -450,6 +461,12 @@ export function createWorld(canvas) {
       targetPitch = pitch = viewMode === "eyes" ? -0.23 : viewMode === "follow" ? 0.08 : pitch;
     },
   };
+}
+
+/** Which way a snake faces, from the last view of it. */
+function facing(id,{you,view}) {
+  const snake=(view.snakes || []).find(one=>one.id===id) || you;
+  return [snake.facingX || 0,snake.facingZ || 1];
 }
 
 function floorHeight(x,z) {

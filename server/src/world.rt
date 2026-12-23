@@ -144,6 +144,9 @@ impl World {
         let store = Store::open(config.data_dir.clone()).map_err(|error| format!("DATA_DIR: {error}"))?;
         let mut game = Game::new(config.practice, now_ms(), Rng::system(), store);
         game.coalesce = true;
+        game.legends = true;
+        game.luck = Rng::system();
+        game.load_board();
         let (sender, receiver) = channel();
         let world = Arc::new(World {
             sessions,
