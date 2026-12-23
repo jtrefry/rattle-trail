@@ -60,7 +60,7 @@ contract SnakesTest {
     uint256 constant BORN = 1_800_000_000;
     uint256 constant FEE = 0.0005 ether;
     /// olive, hue 7, chevron, high, stout, band, gray, green, double, bold, skyPit, crown, seed 654321.
-    uint256 constant TRAITS = 0x6b49d20009fbf1060905010803020202040302060702;
+    uint256 constant TRAITS = 0x6b49d20009fbf102060905010803020202040302060702;
     bytes32 constant ID = keccak256("newborn-7");
 
     MockUsdc token;
@@ -116,7 +116,7 @@ contract SnakesTest {
         snakes.mint{value: FEE + 5}(ID, TRAITS, pictures(), later(), signature);
         require(HOST.balance == FEE && PLAYER.balance == 1 ether - FEE && address(snakes).balance == 0);
         require(snakes.ownerOf(1) == PLAYER && snakes.balanceOf(PLAYER) == 1 && snakes.tokenForNewborn(ID) == 1);
-        require(snakes.traitsOf(1) == TRAITS | (block.timestamp << 184));
+        require(snakes.traitsOf(1) == TRAITS | (block.timestamp << 192));
     }
 
     function testMintWithUsdc() public {
@@ -179,7 +179,7 @@ contract SnakesTest {
     }
 
     function testAPassCannotSetTheMintTime() public {
-        uint256 traits = TRAITS | (uint256(1) << 184);
+        uint256 traits = TRAITS | (uint256(1) << 192);
         bytes memory signature = pass(ID, traits, PLAYER, later());
         vm.expectRevert("traits");
         vm.prank(PLAYER);
@@ -220,7 +220,7 @@ contract SnakesTest {
         vm.etch(address(there), address(snakes).code);
         address signer = there.recover(
             ID, TRAITS, pictures(), address(0x1B1b1B1B1B1B1B1B1b1b1B1B1b1b1B1B1b1b1B1b), 4_000_000_000,
-            hex"61515f4bf5678306395314d6ff4ef8ae92c9e8c153ae7a2dd525b3c72f1be8494f324821ca86f086c0aa8c0137a79ceb3635b977db2912580d82262582f93c101c"
+            hex"de4ebf41da6d7ba9200fbf8e60cc7c373287e5e209bf298d8812acb3c51727975cc6c1ce0fbc8132195cc18895066912b46d5ab023157a9985d0c981238949ca1c"
         );
         require(signer == vm.addr(KEY));
     }
@@ -240,7 +240,7 @@ contract SnakesTest {
         bytes memory missing = badgePass(2, 1, later());
         vm.expectRevert("missing");
         snakes.award(2, 1, later(), missing);
-        require(snakes.traitsOf(1) == TRAITS | (block.timestamp << 184));
+        require(snakes.traitsOf(1) == TRAITS | (block.timestamp << 192));
     }
 
     function testOnlyTheAdminReplacesTheKeyAndTheArt() public {
@@ -306,7 +306,7 @@ contract SnakesTest {
     function testEveryTraitIsNamed() public {
         mintOne(ID);
         bytes memory about = unbase64(bytes(snakes.tokenURI(1)));
-        string[5] memory named = ['"Rare","value":"crown"', '"Pupil","value":"galaxy"', '"Birthplace","value":"northernLights"', '"Fangs","value":"golden"', '"Palette","value":"olive"'];
+        string[6] memory named = ['"Rare","value":"crown"', '"Pupil","value":"galaxy"', '"Birthplace","value":"northernLights"', '"Fangs","value":"golden"', '"Epic","value":"stardust"', '"Palette","value":"olive"'];
         for (uint256 i = 0; i < named.length; i++) require(contains(about, bytes(named[i])), named[i]);
     }
 

@@ -103659,7 +103659,7 @@ vec3 galaxy(vec2 q) {
     return nearby.unclaimed ? `unclaimed \xB7 ${line}` : line;
   }
   function snakeTraits(traits) {
-    const parts2 = [traits.palette, traits.pattern, traits.rare, traits.pupil && traits.pupil !== "slit" ? traits.pupil + " eyes" : "", traits.fangs && traits.fangs !== "ivory" ? traits.fangs + " fangs" : "", traits.distinction, traits.stage, traits.ageDays != null ? `${traits.ageDays}d` : ""].filter(Boolean);
+    const parts2 = [traits.epic ? "epic " + traits.epic.replace(/[A-Z]/g, (letter) => " " + letter.toLowerCase()) : "", traits.palette, traits.pattern, traits.rare, traits.pupil && traits.pupil !== "slit" ? traits.pupil + " eyes" : "", traits.fangs && traits.fangs !== "ivory" ? traits.fangs + " fangs" : "", traits.distinction, traits.stage, traits.ageDays != null ? `${traits.ageDays}d` : ""].filter(Boolean);
     return parts2.join(" \xB7 ");
   }
   async function claimFind(kind) {

@@ -270,10 +270,10 @@ mod tests {
         let pass = sign(&contract, None).unwrap();
         assert_eq!(pass, "0x51db37ad551d9ccd0ee62f475c44705fa58e4705abbf4047dd704437b57da70673352282dc94ead17dcd0bc94d1f82b6e699f599a3e96701bd4f8fb21202f1cc1b");
         // test/Snakes.t.sol accepts this same pass for a snake.
-        let traits = "0x000000000000000000006b49d20009fbf1060905010803020202040302060702";
+        let traits = "0x0000000000000000006b49d20009fbf102060905010803020202040302060702";
         let pictures = format!("0x{}1fb{}{}", "0".repeat(63), "0".repeat(62), "f".repeat(64));
         let pass = sign(&contract, Some((traits, pictures.as_str()))).unwrap();
-        assert_eq!(pass, "0x61515f4bf5678306395314d6ff4ef8ae92c9e8c153ae7a2dd525b3c72f1be8494f324821ca86f086c0aa8c0137a79ceb3635b977db2912580d82262582f93c101c");
+        assert_eq!(pass, "0xde4ebf41da6d7ba9200fbf8e60cc7c373287e5e209bf298d8812acb3c51727975cc6c1ce0fbc8132195cc18895066912b46d5ab023157a9985d0c981238949ca1c");
         assert!(sign("", None).is_none());
         assert!(sign(&contract, Some(("0x01", pictures.as_str()))).is_none());
         assert!(sign(&contract, Some((traits, ""))).is_none());

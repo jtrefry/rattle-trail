@@ -52,6 +52,57 @@ const FANGS: [(&str, u32); 8] = [
     ("obsidian", 10), ("golden", 5), ("crystal", 5),
 ];
 
+/// Epic sets: traits chosen by eye to look stunning together, one set for each
+/// birthplace. `RARE_CAP` in records.rt limits how many snakes get each one.
+/// The traits are in this order: palette, pattern, head mark, belly, eye, tail
+/// band, homage, pupil, birthplace, fangs.
+const EPICS: [(&str, [&str; 10]); 11] = [
+    ("emberheart", [
+        "charcoal", "chain", "mask", "rose", "copper", "double",
+        "claySpark", "ember", "campfire", "obsidian",
+    ]),
+    ("stardust", [
+        "dusk", "speckled", "stripe", "gray", "silver", "double",
+        "skillStar", "galaxy", "meteorShower", "crystal",
+    ]),
+    ("auroraborn", [
+        "kelp", "hex", "mask", "gray", "green", "double",
+        "skyPit", "galaxy", "northernLights", "crystal",
+    ]),
+    ("gemheart", [
+        "slate", "chevron", "stripe", "gray", "silver", "double",
+        "skyPit", "star", "gemMine", "crystal",
+    ]),
+    ("stormcaller", [
+        "iron", "banded", "mask", "gray", "silver", "double",
+        "hhhBands", "ember", "thunderstorm", "long",
+    ]),
+    ("goldenHour", [
+        "brick", "diamond", "mask", "cream", "gold", "double",
+        "contractPair", "star", "goldenAspens", "golden",
+    ]),
+    ("frostbite", [
+        "ash", "blotched", "mask", "gray", "silver", "double",
+        "skyPit", "star", "firstSnow", "crystal",
+    ]),
+    ("dreamveil", [
+        "dusk", "striped", "stripe", "rose", "copper", "single",
+        "hhhBands", "galaxy", "mistyDawn", "long",
+    ]),
+    ("jungleVenom", [
+        "moss", "diamond", "mask", "yellow", "green", "double",
+        "oliveScale", "wide", "fernForest", "venom",
+    ]),
+    ("riverGhost", [
+        "bone", "hex", "band", "cream", "green", "double",
+        "skyPit", "round", "riverFord", "double",
+    ]),
+    ("ridgeKing", [
+        "gold", "diamond", "mask", "cream", "copper", "double",
+        "backslash", "ember", "pineRidge", "golden",
+    ]),
+];
+
 /// One drawn newborn.
 pub struct Draw {
     /// The traits a player sees at a glance. No two snakes share them.
@@ -60,14 +111,29 @@ pub struct Draw {
     pub fields: Vec<(String, Value)>,
 }
 
-/// Draw a full set of traits.
-pub fn draw() -> Result<Draw, Fault> {
-    let palette = pick(&PALETTES)?;
+/// Draw a full set of traits. An epic set decides the ones that make its look,
+/// and chance decides the rest.
+pub fn draw(epic: Option<&'static str>) -> Result<Draw, Fault> {
+    let mut palette = pick(&PALETTES)?;
+    let mut pattern = pick(&PATTERNS)?;
+    let mut contrast = pick(&CONTRASTS)?;
+    let mut head = pick(&HEAD_MARKS)?;
+    let mut belly = pick(&BELLIES)?;
+    let mut eye = pick(&EYES)?;
+    let mut tail_band = pick(&TAIL_BANDS)?;
+    let mut homage = pick(&HOMAGES)?;
+    let mut pupil = weighed(&PUPILS)?;
+    let mut birthplace = weighed(&BIRTHPLACES)?;
+    let mut fangs = weighed(&FANGS)?;
+    for (name, look) in &EPICS {
+        if epic == Some(*name) {
+            [palette, pattern, head, belly, eye, tail_band, homage, pupil, birthplace, fangs] = *look;
+            // Low contrast would dull it.
+            contrast = pick(&["high", "sharp"])?;
+        }
+    }
     let hue = random(10)?;
-    let pattern = pick(&PATTERNS)?;
-    let contrast = pick(&CONTRASTS)?;
     let build = pick(&BUILDS)?;
-    let head = pick(&HEAD_MARKS)?;
     let mark_seed = random(1_000_000)?;
     Ok(Draw {
         glance: format!("{palette}-{hue}-{pattern}-{contrast}-{build}-{head}"),
@@ -78,14 +144,15 @@ pub fn draw() -> Result<Draw, Fault> {
             text("contrast", contrast),
             text("build", build),
             text("headMark", head),
-            text("belly", pick(&BELLIES)?),
-            text("eye", pick(&EYES)?),
-            text("tailBand", pick(&TAIL_BANDS)?),
+            text("belly", belly),
+            text("eye", eye),
+            text("tailBand", tail_band),
             text("temperament", pick(&TEMPERS)?),
-            text("homage", pick(&HOMAGES)?),
-            text("pupil", weighed(&PUPILS)?),
-            text("birthplace", weighed(&BIRTHPLACES)?),
-            text("fangs", weighed(&FANGS)?),
+            text("homage", homage),
+            text("pupil", pupil),
+            text("birthplace", birthplace),
+            text("fangs", fangs),
+            text("epic", epic.unwrap_or("")),
             number("markSeed", mark_seed),
             number("rattleCount", 1),
         ],
@@ -112,6 +179,10 @@ pub fn chain_number(record: &Value) -> Option<String> {
         "" => 0,
         _ => named("rare", &RARES)?.checked_add(1)?,
     };
+    let epic = match record.get("epic").and_then(Value::as_str)? {
+        "" => 0,
+        name => u8::try_from(EPICS.iter().position(|(other, _)| *other == name)?).ok()?.checked_add(1)?,
+    };
     // Lowest byte first.
     let mut bytes = vec![
         named("palette", &PALETTES)?,
@@ -129,6 +200,7 @@ pub fn chain_number(record: &Value) -> Option<String> {
         shared("pupil", &PUPILS)?,
         shared("birthplace", &BIRTHPLACES)?,
         shared("fangs", &FANGS)?,
+        epic,
     ];
     bytes.extend(low_bytes(counted("markSeed")?, 3)?);
     bytes.extend(low_bytes(counted("bornAt")?, 5)?);
@@ -152,6 +224,15 @@ pub fn draw_rare() -> Result<Option<&'static str>, Fault> {
         return Ok(None);
     }
     pick(&RARES).map(Some)
+}
+
+/// An epic set for one newborn in thirty. In 10,000 snakes that is enough for
+/// every set to reach its cap.
+pub fn draw_epic() -> Result<Option<&'static str>, Fault> {
+    if random(30)? != 0 {
+        return Ok(None);
+    }
+    Ok(EPICS.get(index_below(EPICS.len())?).map(|(name, _)| *name))
 }
 
 /// A random place in a list of `count` items.
@@ -202,15 +283,17 @@ mod tests {
     fn traits_become_the_number_the_contract_stores() {
         let snake = "{\"palette\":\"olive\",\"hue\":7,\"pattern\":\"chevron\",\"contrast\":\"high\",\
 \"build\":\"stout\",\"headMark\":\"band\",\"belly\":\"gray\",\"eye\":\"green\",\"tailBand\":\"double\",\
-\"temperament\":\"bold\",\"homage\":\"skyPit\",\"rare\":\"crown\",\"pupil\":\"galaxy\",\"birthplace\":\"northernLights\",\"fangs\":\"golden\",\"markSeed\":654321,\"bornAt\":1800000000}";
+\"temperament\":\"bold\",\"homage\":\"skyPit\",\"rare\":\"crown\",\"pupil\":\"galaxy\",\"birthplace\":\"northernLights\",\"fangs\":\"golden\",\"epic\":\"stardust\",\"markSeed\":654321,\"bornAt\":1800000000}";
         let number = |text: &str| chain_number(&json::from_str(text).unwrap());
         assert_eq!(
             number(snake).unwrap(),
-            "0x000000000000000000006b49d20009fbf1060905010803020202040302060702"
+            "0x0000000000000000006b49d20009fbf102060905010803020202040302060702"
         );
-        assert!(number(&snake.replace("crown", "")).unwrap().contains("fbf10609050008"));
+        assert!(number(&snake.replace("crown", "")).unwrap().contains("fbf1020609050008"));
         assert_eq!(number(&snake.replace("crown", "wings")), None);
         assert_eq!(number(&snake.replace("654321", "16777216")), None);
+        assert!(number(&snake.replace("stardust", "")).unwrap().contains("fbf10006090501"));
+        assert_eq!(number(&snake.replace("stardust", "plain")), None);
         assert_eq!(number("{}"), None);
     }
 
@@ -222,9 +305,30 @@ mod tests {
     }
 
     #[test]
+    fn an_epic_snake_has_its_whole_set() {
+        assert_eq!(EPICS.len(), BIRTHPLACES.len());
+        for (name, look) in &EPICS {
+            let mut fields = draw(Some(*name)).unwrap().fields;
+            fields.push(text("rare", ""));
+            fields.push(number("bornAt", 1_800_000_000));
+            let snake = Value::Object(fields);
+            // A trait that no list holds would have no number.
+            assert!(chain_number(&snake).is_some());
+            let order = [
+                "palette", "pattern", "headMark", "belly", "eye", "tailBand", "homage", "pupil",
+                "birthplace", "fangs",
+            ];
+            for (field, value) in order.iter().zip(look.iter()) {
+                assert_eq!(snake.get(field).and_then(Value::as_str), Some(*value));
+            }
+            assert_eq!(snake.get("epic").and_then(Value::as_str), Some(*name));
+        }
+    }
+
+    #[test]
     fn every_drawn_snake_has_a_number() {
         for _ in 0..64 {
-            let mut fields = draw().unwrap().fields;
+            let mut fields = draw(draw_epic().unwrap()).unwrap().fields;
             fields.push(text("rare", draw_rare().unwrap().unwrap_or("")));
             fields.push(number("bornAt", 1_800_000_000));
             assert!(chain_number(&Value::Object(fields)).is_some());

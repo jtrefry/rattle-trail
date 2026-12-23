@@ -254,6 +254,10 @@ The contracts hold a snake's traits and the addresses of its three pictures: new
 
 The scene is the snake's birthplace, one of eleven. Most pupils are slits. The rarest are galaxies. Most fangs are ivory. The rarest are gold and crystal.
 
+Eleven epic sets, one for each birthplace, bring matching traits together. At most 10 snakes get each.
+
+![The eleven epic sets](docs/images/snake-epics.webp)
+
 ![The eleven birthplaces, the six kinds of pupil, and the eight kinds of fang](docs/images/snake-traits.webp)
 
 - We draw the pictures before a snake is born, from the game's own 3D snake: see [`tools/snakes`](tools/snakes/stock.mjs). No player's browser takes part.

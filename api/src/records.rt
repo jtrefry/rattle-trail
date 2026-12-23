@@ -23,7 +23,7 @@ use crate::traits;
 pub const CLAIM_CAP: i64 = 10_000;
 /// Most points one score may add.
 pub const MAX_POINTS: i64 = 100_000;
-/// Snakes that may carry the same rare trait.
+/// Snakes that may carry the same rare trait, or the same epic set.
 const RARE_CAP: i64 = 10;
 /// Most snakes one request may list for drawing.
 const MAX_DRAFT: i64 = 100;
@@ -209,31 +209,35 @@ impl Records {
     }
 
     fn draw_traits(&self) -> Result<Vec<(String, Value)>, Fault> {
+        let epic = self.take("epic", traits::draw_epic()?)?;
         for _ in 0..64 {
-            let drawn = traits::draw()?;
+            let drawn = traits::draw(epic)?;
             let key = format!("glance-{}", drawn.glance);
             if self.read::<bool>(&key)?.is_some() {
                 continue;
             }
             self.write(&key, &true)?;
             let mut fields = drawn.fields;
-            fields.push(("rare".to_string(), string(self.take_rare()?)));
+            // A rare mark would spoil the look of an epic set.
+            let rare = if epic.is_some() { None } else { self.take("rare", traits::draw_rare()?)? };
+            fields.push(("rare".to_string(), string(rare.unwrap_or(""))));
             return Ok(fields);
         }
         Err(Fault::Store)
     }
 
-    fn take_rare(&self) -> Result<&'static str, Fault> {
-        let Some(name) = traits::draw_rare()? else {
-            return Ok("");
+    /// Counts one more snake with this name, or gives `None` if there are enough.
+    fn take(&self, kind: &str, drawn: Option<&'static str>) -> Result<Option<&'static str>, Fault> {
+        let Some(name) = drawn else {
+            return Ok(None);
         };
-        let key = format!("rare-{name}");
+        let key = format!("{kind}-{name}");
         let used: i64 = self.read(&key)?.unwrap_or(0);
         if used >= RARE_CAP {
-            return Ok("");
+            return Ok(None);
         }
         self.write(&key, &used.saturating_add(1))?;
-        Ok(name)
+        Ok(Some(name))
     }
 
     /// Record a confirmed snake mint. Repeating it returns the same snake.
@@ -623,6 +627,16 @@ mod tests {
         assert_eq!(records.look(&ANN.to_ascii_lowercase()).unwrap().shirt, "wine");
         look.shirt = "gold".to_string();
         assert!(records.save_look(ANN, &look).is_err());
+    }
+
+    #[test]
+    fn an_epic_set_stops_at_its_cap() {
+        let records = stocked(1);
+        for _ in 0..RARE_CAP {
+            assert_eq!(records.take("epic", Some("test")).unwrap(), Some("test"));
+        }
+        assert_eq!(records.take("epic", Some("test")).unwrap(), None);
+        assert_eq!(records.take("rare", Some("test")).unwrap(), Some("test"));
     }
 
     #[test]

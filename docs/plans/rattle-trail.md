@@ -227,7 +227,7 @@ Birth trait, shown only in the pictures:
   - Rare: gemMine (1.7%), thunderstorm (1.7%), firstSnow (1.6%)
   - Very rare: northernLights (0.5%), meteorShower (0.5%)
 
-`pupil`, `fangs` and `birthplace` are drawn apart from the rare traits below, so one snake can have all four. The shares are chances, not caps.
+`pupil`, `fangs` and `birthplace` are drawn apart from the rare traits below, so one snake can have all four. The shares are chances, not caps. The epic sets below decide them together.
 
 Behavior and age traits stay separate:
 
@@ -301,6 +301,26 @@ Rare assignment:
 6. A claimed rare stays with that snake, including after a transfer.
 
 The rare mark is large enough to see on the trail map. Crown leaves the common `headMark` list, so a crown blotch always means a rare snake.
+
+## Epic sets
+
+Most traits are drawn one at a time, so a perfect match is rare. An epic set is a whole look chosen by eye. There is one for each birthplace, and at most 10 snakes get each, so at most 110 are epic.
+
+| Epic | Birthplace | Skin | Eye and pupil | Fangs |
+|---|---|---|---|---|
+| `emberheart` | campfire | charcoal chain | copper, ember | obsidian |
+| `stardust` | meteorShower | dusk speckled | silver, galaxy | crystal |
+| `auroraborn` | northernLights | kelp hex | green, galaxy | crystal |
+| `gemheart` | gemMine | slate chevron | silver, star | crystal |
+| `stormcaller` | thunderstorm | iron banded | silver, ember | long |
+| `goldenHour` | goldenAspens | brick diamond | gold, star | golden |
+| `frostbite` | firstSnow | ash blotched | silver, star | crystal |
+| `dreamveil` | mistyDawn | dusk striped | copper, galaxy | long |
+| `jungleVenom` | fernForest | moss diamond | green, wide | venom |
+| `riverGhost` | riverFord | bone hex | green, round | double |
+| `ridgeKing` | pineRidge | gold diamond | copper, ember | golden |
+
+One drawn snake in 30 is offered an epic set, until that set has 10. The set also decides the belly, head mark, tail band and homage. Hue, build, temperament and mark seed still vary, so no two are the same. An epic snake never has a rare trait, which would change its colors. `EPICS` in `api/src/traits.rt` holds the sets.
 
 ## Scoring
 

@@ -17,6 +17,8 @@ test("the contract names every trait as the API draws it",()=>{
   for (const list of ["PALETTES","PATTERNS","CONTRASTS","BUILDS","HEAD_MARKS","BELLIES","EYES","TAIL_BANDS","TEMPERS","HOMAGES","PUPILS","BIRTHPLACES","FANGS"])
     assert.deepEqual(named(list),drawn(list),list);
   assert.deepEqual(named("RARES"),["none",...drawn("RARES")]);
+  const epics=api.match(/const EPICS: .*?= \[(.*?)\n\];/s)[1];
+  assert.deepEqual(named("EPICS"),["none",...[...epics.matchAll(/\("(\w+)", \[/g)].map(match=>match[1])]);
 });
 
 test("the game can paint every trait",()=>{

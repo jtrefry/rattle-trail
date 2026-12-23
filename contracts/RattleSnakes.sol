@@ -17,7 +17,7 @@ interface ISnakeArt {
 ///
 /// `traitsOf` packs one byte for each trait, lowest first: palette, hue,
 /// pattern, contrast, build, head mark, belly, eye, tail band, temperament,
-/// homage, rare, pupil, birthplace, fangs. Then a 24-bit mark seed, and 40-bit
+/// homage, rare, pupil, birthplace, fangs, epic set. Then a 24-bit mark seed, and 40-bit
 /// Unix times of birth and mint. `ISnakeArt` gives the numbers their names.
 contract RattleSnakes is TrailTrading {
     string public name;
@@ -26,7 +26,7 @@ contract RattleSnakes is TrailTrading {
     uint256 public constant FEE_USD_CENTS = 100;
     uint256 public constant MAX_PRICE_AGE = 2 hours;
     /// Where the mint time sits in `traitsOf`. A pass must leave it empty.
-    uint256 private constant MINTED_AT = 184;
+    uint256 private constant MINTED_AT = 192;
 
     /// Signs mints and badges for the game.
     address public signer;
