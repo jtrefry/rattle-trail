@@ -135,5 +135,7 @@ try {
     child.on("exit",resolve);
     child.kill();
   })));
-  rmSync(folder,{recursive:true,force:true,maxRetries:5});
+  // Chrome's helpers may still be writing for a moment. Leftovers do no harm.
+  try { rmSync(folder,{recursive:true,force:true,maxRetries:10,retryDelay:200}); }
+  catch (error) { console.warn("left "+folder+": "+error.code); }
 }
