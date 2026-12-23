@@ -380,6 +380,41 @@ Snake strategy:
 - Rattle to move a hiker onto a worse line
 - Change cover after a reveal, knowing a hiker may see the crawl
 
+## Finds, nerve and ranks
+
+This is the reason to come back. The rules are in `server/src/game/legend.rt`, the catalogue in `goods.rt`, and the events in `omens.rt`. The server decides all of it, and the browser only shows it. It is off in local practice and in the recorded sessions, and on for the live trail (`Game.legends`).
+
+**The question each step asks: bank now, or go on.** Exploring new ground turns up finds, which each player sees for themselves. Finds go into a satchel of 24. They count only once banked: at a cabin or gate for a hiker, in cover for a snake. Nerve multiplies what a satchel is worth, from 1 up to 3. It grows with finds, close calls and gems, faster at night, and drops by half a step with each bite. Three bites or leaving the trail lose most of the satchel, and the best finds are kept first. Standing still earns nothing.
+
+| Part | How it works |
+|---|---|
+| Collections | 60 finds in 10 sets, in five rarities. Where and when to look differs. A full set brings a companion that other players can see |
+| Ranks | Experience from everything. Each rank gives one craft point and some amber. There is no last rank |
+| Craft | 12 skills of three levels. None changes how fast a player moves, because the browser predicts movement |
+| Amber | Earned on the trail, spent at the camp trader on trails of light and one-run charms |
+| Contracts | Three a day and one a week, paid automatically |
+| Feats | 12 lifetime counts with five steps each |
+| Landmarks | 18 places to discover, shown as question marks on the map |
+| Snake mastery | Each snake keeps the experience earned as it, up to level 20 |
+| Legends | This week's and all-time boards, by username |
+
+**Great events** come about 5 to 7 minutes after the last one ends, near somebody who is playing. Each works alone or in a crowd, and nobody can take another player's share.
+
+| Event | What to do |
+|---|---|
+| Starfall | Reach fallen stars before they cool |
+| The Ghost Stag | Stay beside a spirit for 40 seconds as it walks |
+| Old Thunder | Gather a giant rattler's 12 scales, and leave the ground that glows red |
+| Amber Rush | Gather as much as you can in two minutes |
+
+A trail day lasts 24 minutes. Night finds appear only after dark. On the live trail a snake player always has a computer hiker to hunt.
+
+Limits that hold for all of this:
+
+- Nothing here is worth money, and nothing is sold. Amber cannot be bought, traded or withdrawn.
+- No streaks. Missing a day costs nothing. The welcome gift grows with days played, not days in a row.
+- Records stay with the trail server, one small file for each account, and are in the nightly backup. They hold no personal data.
+
 ## What other players can see
 
 Public to a player: trail name, saved hiker look, season, nearby hikers, nearby revealed snakes, nearby newborns, nearby gems, bite counts for the current run, scores, and claimed snake traits including age.

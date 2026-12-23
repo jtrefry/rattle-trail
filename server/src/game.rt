@@ -6,9 +6,12 @@
 pub mod activity;
 pub mod balance;
 pub mod fishing;
+pub mod goods;
 pub mod layout;
+pub mod legend;
 pub mod look;
 pub mod mines;
+pub mod omens;
 pub mod out;
 pub mod passages;
 pub mod records;

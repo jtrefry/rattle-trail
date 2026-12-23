@@ -105,6 +105,26 @@ function mergeParts(parts) {
 
 const SPRING_SKY = 0xffe5bf;
 
+/** How far the player is from the camera, and the size of the picture. */
+export const clearing={reach:{value:0},screen:{value:new THREE.Vector2(1,1)}};
+/** Leaves between the camera and the player dissolve, so the woods stay thick
+ *  and the player stays in sight. */
+function partLeaves(material) {
+  material.onBeforeCompile=shader=>{
+    shader.uniforms.uReach=clearing.reach;
+    shader.uniforms.uScreen=clearing.screen;
+    shader.fragmentShader="uniform float uReach;uniform vec2 uScreen;\n"+shader.fragmentShader.replace("#include <clipping_planes_fragment>",`#include <clipping_planes_fragment>
+      {
+        float away=1./gl_FragCoord.w;
+        vec2 off=(gl_FragCoord.xy/uScreen-.5)*vec2(uScreen.x/uScreen.y,1.);
+        float middle=1.-smoothstep(.34,.72,length(off));
+        float gone=max(1.-smoothstep(.7,1.5,away),middle*(1.-smoothstep(uReach-.2,uReach+.9,away))*step(.01,uReach));
+        if (gone>fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))) discard;
+      }`);
+  };
+  return material;
+}
+
 function terrainColor(x, z) {
   if (inRiver(x, z) || inPond(x, z)) return new THREE.Color(0x91a59b);
   if (Math.abs(Math.abs(x - 40) - 5) < 1.5) return new THREE.Color(0xc69d68);
@@ -435,7 +455,7 @@ function plantLayers(scene, stands, plants, map, column, w, h, base, tree) {
     map, side: THREE.DoubleSide, alphaTest:0.4,
     emissive:0xffffff, emissiveMap:map, emissiveIntensity:tree ? 0.25 : 0.19,
   });
-  const mesh = new THREE.InstancedMesh(foliageLayers(column,w,h,base,tree), material, plants.length);
+  const mesh = new THREE.InstancedMesh(foliageLayers(column,w,h,base,tree), partLeaves(material), plants.length);
   const color = new THREE.Color();
   plants.forEach(({ x,z,kind,scale },i) => {
     dummy.position.set(x,groundHeight(x,z),z);
@@ -629,7 +649,7 @@ function addForest(scene, maps) {
   const shrubs = brush.filter(p => !inPond(p.x,p.z) && clearOfCabins(p));
   plantLayers(scene,stands,shrubs.filter(p => p.kind < 0.6),maps.understory,0,1.35,0.86,-0.07,false);
   plantLayers(scene,stands,shrubs.filter(p => p.kind >= 0.6),maps.understory,2,1.24,0.97,-0.05,false);
-  const brushMaterial = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
+  const brushMaterial = partLeaves(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
   {
     const kind = "fern";
     const plants = shrubs.filter((spot) => spot.kind < 0.56);

@@ -10,6 +10,7 @@ use json::{FromJson, ToJson, Value};
 use super::activity::Activity;
 use super::balance::{stride, Footing};
 use super::fishing::{check_pan, stock};
+use super::legend::{pay, Run};
 use super::layout::{
     blocked, cabin_zone, in_water, is_finish, near_climb, on_trail, resolve_move, river, swims,
     water_mode, Role, Water, CABINS, CAVES, LOGS, MAX_X, MIN_X, PORCH_EDGE, RIVER_LOGS, RIVER_ROCKS,
@@ -185,7 +186,7 @@ impl Player {
     }
 
     pub fn discovery_range(&self) -> f64 {
-        (if self.hiker() { 4.0 } else { 5.0 }) + self.help * 0.4
+        (if self.hiker() { 4.0 } else { 5.0 }) + self.help * 0.4 + self.run.perk("tracker") * 0.6
     }
 
     pub fn claim_range(&self) -> f64 {
@@ -193,7 +194,7 @@ impl Player {
     }
 
     pub fn bond_time(&self) -> f64 {
-        2400.0 - self.help * 200.0
+        2400.0 - self.help * 200.0 - self.run.perk("bond") * 300.0
     }
 
     pub fn can_bond(&self, id: &str, at: Pt, now: f64) -> bool {
@@ -249,6 +250,13 @@ impl Game {
             seeded: false,
             recent_starts: vec![Vec::new(); 3],
             clock: false,
+            legends: false,
+            luck: Rng::replay(1),
+            board: Vec::new(),
+            board_changed: false,
+            omen: None,
+            last_omen: None,
+            next_omen_at: 0.0,
         };
         if let Some(world) = game.store.get::<World>("world") {
             game.newborns = world.newborns;
@@ -699,6 +707,7 @@ impl Game {
             first_form: None,
             biters: Vec::new(),
             stale: false,
+            run: Run::default(),
         };
         let playing = player.snake.as_ref().filter(|snake| snake.individual()).map(|snake| snake.id.clone());
         if let (true, Some(id)) = (self.practice, playing) {
@@ -712,7 +721,7 @@ impl Game {
             self.balance_wild();
         }
         if self.practice && !hiker {
-            self.train(key, "search", 2.8, f64::NAN);
+            self.train(key, "search", 2.8, f64::NAN, false);
         }
         let mut out = Out::new();
         out.str("type", "welcome");
@@ -720,6 +729,7 @@ impl Game {
         out.num("sight", SIGHT);
         out.bool("cabinDrill", cabin_drill);
         self.send(key, out.finish());
+        self.enter_legend(key);
         self.send_view(key);
     }
 
@@ -744,19 +754,20 @@ impl Game {
         }
     }
 
-    fn train(&mut self, key: Key, mode: &str, pace: f64, yaw: f64) {
+    pub fn train(&mut self, key: Key, mode: &str, pace: f64, yaw: f64, far: bool) {
         let now = self.now;
         self.release(Angler::Trainer(key));
         // The first training hiker of a run stands behind the default view.
         let yaw = if yaw.is_finite() { yaw } else { -PI / 2.0 };
         let Some(player) = self.player_mut(key) else { return };
-        player.trainer = training_hiker(player, mode, pace, now, yaw);
+        player.trainer = training_hiker(player, mode, pace, now, yaw, far);
         player.b.cooldown_until = 0.0;
         self.clock = true;
     }
 
     /// Take a player off the trail. Whatever they held goes free.
     pub fn leave(&mut self, key: Key) {
+        self.spill(key, "Left on the trail");
         let Some(player) = self.player(key) else { return };
         let holder = player.b.carried_by.unwrap_or(key);
         self.release_staff(holder);
@@ -848,7 +859,7 @@ impl Game {
             return;
         }
         if practice && !player.hiker() && kind == "trainer" {
-            self.train(key, str_in(data, "mode"), num_in(data, "pace"), num_in(data, "yaw"));
+            self.train(key, str_in(data, "mode"), num_in(data, "pace"), num_in(data, "yaw"), false);
         }
         if kind == "fish" {
             let job = str_in(data, "job");
@@ -867,6 +878,7 @@ impl Game {
             "move" => {
                 self.move_player(key, to, data.get("sprint").and_then(Value::as_bool) == Some(true));
                 self.update_staff(key, false);
+                self.trek(key);
                 if self.player(key).map_or(false, |player| player.at_finish) {
                     self.finish(key);
                 } else if self.player(key).map_or(false, Player::hiker) {
@@ -914,6 +926,10 @@ impl Game {
             }
             "finish" => self.finish(key),
             _ => {}
+        }
+        // A snake is safe with what it carries once it is out of sight.
+        if self.player(key).map_or(false, |p| !p.hiker() && (p.b.hidden || p.hollow.is_some())) {
+            self.bank(key, "Stashed in cover");
         }
         self.broadcast(key);
     }
@@ -1133,6 +1149,8 @@ impl Game {
 
     fn mine(&mut self, key: Key) {
         let now = self.now;
+        // Every seam gives something on every run.
+        let again = self.legends;
         let Some(player) = self.player_mut(key) else { return };
         if !player.hiker() || !player.pick || now < player.mining_until {
             return;
@@ -1140,7 +1158,7 @@ impl Game {
         let Some(vein) = vein_at(player.b.at) else { return };
         let hits = player.hits(&vein.id);
         if player.collected(&vein.id)
-            || !player.needs_stone(&vein.id)
+            || !(again || player.needs_stone(&vein.id))
             || hits >= MINE_HITS
         {
             return;
@@ -1162,6 +1180,7 @@ impl Game {
         self.release(Angler::Player(key));
         let Some(at) = self.player(key).map(|player| player.b.at) else { return };
         self.noise(at, true);
+        self.shaken(key);
         let Some(player) = self.players.iter_mut().find(|player| player.key == key) else { return };
         player.foot.take_bite(now, pause, &mut self.rng);
     }
@@ -1250,6 +1269,11 @@ impl Game {
             }
         };
         self.store.put(&paid_key, &paid);
+        match event {
+            Event::Stops => self.deed(key, &[], pay(60.0, 15.0), "Crossing stopped"),
+            Event::Bites => self.deed(key, &[("bite", 1.0)], pay(70.0, 12.0), "Bit a hiker"),
+            _ => {}
+        }
         let life = records::chronicle(&mut self.store, &snake, event, now);
         if self.practice && event == Event::Bites {
             let credits = (records::kin(&mut self.store, &account) + 1.0).min(3.0);
@@ -1303,7 +1327,7 @@ impl Game {
 
     fn strike(&mut self, key: Key, dx: f64, dz: f64) {
         let now = self.now;
-        let practice = self.practice;
+        let (practice, legends) = (self.practice, self.legends);
         let Some(player) = self.player_mut(key) else { return };
         if player.hiker()
             || now < player.b.cooldown_until
@@ -1352,7 +1376,7 @@ impl Game {
             }
         }
         let trainer = player.trainer.as_ref().filter(|hiker| {
-            practice
+            (practice || legends)
                 && hiker.foot.bites < 3
                 && !super::layout::sweep_zone(hiker.at)
                 && Game::can_strike(player, face, coiled, hiker.at)
@@ -1367,6 +1391,9 @@ impl Game {
                 }
                 player.b.cooldown_until = now + 1000.0;
             }
+            let driven = if bites >= 3 { 30.0 } else { 0.0 };
+            let why = if bites >= 3 { "Hiker driven off" } else { "Bite" };
+            self.deed(key, &[("bite", 1.0)], pay(14.0 + driven, 2.0 + driven / 5.0), why);
             return self.send_bite(key, bites);
         }
         if let Some((hiker, spot)) = target {
@@ -1391,8 +1418,14 @@ impl Game {
             self.face_toward(key, prey.at);
             self.food_gone_at = now;
             self.score_snake(key, None);
+            let mut hungry = false;
             if let Some(player) = self.player_mut(key) {
                 player.eaten_at = Some(now);
+                player.run.prey += 1;
+                hungry = player.run.prey <= 12;
+            }
+            if hungry {
+                self.deed(key, &[("prey", 1.0)], pay(12.0, 3.0), "Prey caught");
             }
             let mut out = Out::new();
             out.str("type", "strike");
@@ -1403,14 +1436,24 @@ impl Game {
     }
 
     fn miss(&mut self, key: Key) {
-        let until = self.now + MISS_COOLDOWN_MS;
-        if let Some(player) = self.player_mut(key) {
-            player.b.cooldown_until = until;
+        let now = self.now;
+        let Some(player) = self.player_mut(key) else { return };
+        let wait = MISS_COOLDOWN_MS - 2000.0 * player.run.perk("venom");
+        let at = player.b.at;
+        player.b.cooldown_until = now + wait;
+        // A strike that just missed is a close call for the hiker it was for.
+        for other in self.keys() {
+            let missed = self
+                .player(other)
+                .map_or(false, |p| p.key != key && p.hiker() && !p.protected(now) && near(p.b.at, at, 2.6));
+            if missed {
+                self.close_call(other);
+            }
         }
         let mut out = Out::new();
         out.str("type", "strike");
         out.str("outcome", "miss");
-        out.num("seconds", MISS_COOLDOWN_MS / 1000.0);
+        out.num("seconds", wait / 1000.0);
         self.send(key, out.finish());
     }
 
@@ -1565,6 +1608,16 @@ impl Game {
                 }
             }
             if !hit {
+                // It committed to a lunge, and this hiker was no longer there.
+                let lunged = wild.and_then(|wild| self.actor(wild)).map_or(false, |a| {
+                    a.target == Some(key) && a.b.jump_until == now + 500.0 && near(a.b.at, at, 3.2)
+                });
+                if lunged {
+                    self.close_call(key);
+                }
+                continue;
+            }
+            if self.glances(key) {
                 continue;
             }
             self.bite_player(key, 1500.0);
@@ -1804,6 +1857,7 @@ impl Game {
             player.claimed_id = Some(claim.id.clone());
         }
         self.note_encounter(key, &claim.id, true);
+        self.deed(key, &[("claim", 1.0)], pay(300.0, 100.0), "Snake claimed");
         // A hiker banks points at the gate, so a finished run gains none.
         let Some(player) = self.player_mut(key) else { return };
         if player.finished {
@@ -1902,10 +1956,16 @@ impl Game {
             return;
         }
         if kind == "gem" {
+            let again = self.legends;
+            let mut taken = None;
             if let Some(player) = self.player_mut(key) {
-                if player.needs_stone(&id) {
+                if again || player.needs_stone(&id) {
                     player.collected.push(id);
+                    taken = Some(player.b.at);
                 }
+            }
+            if let Some(at) = taken {
+                self.unearth(key, at);
             }
             return;
         }
@@ -1956,6 +2016,7 @@ impl Game {
         }
         self.save_world();
         self.note_encounter(key, &id, true);
+        self.deed(key, &[("claim", 1.0)], pay(150.0, 40.0), "Snake claimed");
         let Some(player) = self.player_mut(key) else { return };
         if life.is_some() {
             player.life = life;
@@ -2001,6 +2062,8 @@ impl Game {
         let average = if player.hike_ms > 0.0 { player.snake_ms / player.hike_ms } else { live };
         let multiplier = 0.1 + 0.9 * (average / 10.0).min(1.0);
         player.score = boosted(player.score + round(clean * multiplier), player.bonus);
+        self.crossed(key);
+        let Some(player) = self.player_mut(key) else { return };
         player.finished = true;
         let (account, name, points) = (player.account.clone(), player.name.clone(), player.score);
         let (run, collected) = (player.id.clone(), player.collected.clone());
@@ -2035,6 +2098,7 @@ impl Game {
     /// End a run at the third bite.
     pub fn fail_run(&mut self, key: Key, by_player: bool) {
         let practice = self.practice;
+        self.spill(key, "Three bites");
         let Some(player) = self.player_mut(key) else { return };
         player.finished = true;
         player.score = 0.0;
@@ -2129,6 +2193,9 @@ impl Game {
         for key in self.keys() {
             self.send_view(key);
         }
+        self.omen_due();
+        self.send_hikers();
+        self.save_board();
         self.save_world();
     }
 
@@ -2153,7 +2220,7 @@ impl Game {
     /// Ten times a second while a chase or a training session is on.
     pub fn fast_tick(&mut self) {
         let now = self.now;
-        let mut updates: Vec<Key> = Vec::new();
+        let mut updates: Vec<Key> = self.omen_step();
         for key in self.keys() {
             let Some(player) = self.player(key) else { continue };
             if player.finished {
@@ -2197,7 +2264,7 @@ impl Game {
                 updates.push(key);
             }
         }
-        self.clock = !updates.is_empty();
+        self.clock = !updates.is_empty() || self.omen.is_some();
         for key in updates {
             self.send_view(key);
         }

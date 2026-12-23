@@ -4,6 +4,7 @@
 //! Fish, rods, and what takes the hook. `src/fishing.js` draws the same
 //! gathering steps in the browser.
 
+use super::legend::pay;
 use super::balance::Footing;
 use super::layout::{at_range, blocked, in_water, swims, Role};
 use super::out::Out;
@@ -427,6 +428,7 @@ impl Game {
         if t < 1.0 {
             return None;
         }
+        let mut landed = None;
         if let Some(id) = fish {
             if let Some(fish) = self.fish.get_mut(id) {
                 fish.gone = now + 30_000.0;
@@ -435,8 +437,12 @@ impl Game {
                 if let Some(player) = self.player_mut(key) {
                     let species = if id % 2 == 1 { Species::Salmon } else { Species::Trout };
                     player.kit.meal = Some((species, false));
+                    landed = Some(key);
                 }
             }
+        }
+        if let Some(key) = landed {
+            self.deed(key, &[("fish", 1.0)], pay(35.0, 8.0), "Fish landed");
         }
         self.release(angler);
         snake

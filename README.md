@@ -182,6 +182,18 @@ Three bites end a hiker run, including while searching or mining. The hiker star
 
 The board is one shared 3D trail: narrow paths on both river banks, ponds, cabins, caves, cliffs, and two mines. Players see nearby hikers, snakes, newborns, and gems only inside sight range. The forest mixes evergreen stands and golden foliage.
 
+## Finds, companions and great events
+
+On the public trail, look for glints as you explore. Walk over one to put it in your satchel, then bank it: at a cabin or gate as a hiker, or by hiding as a snake. The longer you go without banking, the higher your **nerve** and the more it is worth. Three bites and most of it is gone.
+
+- Complete a collection to win a companion that walks with you.
+- Ranks teach craft. Amber buys trails of light and charms from the camp trader. Amber is only ever earned by playing.
+- Contracts change every day and every week.
+- Every few minutes something happens to everybody: a starfall, a ghost stag, an amber rush, or the giant rattler Old Thunder.
+- Night falls every 24 minutes. Some things are found only then.
+
+Press **J** for the camp journal. The rules are in [the plan](docs/plans/rattle-trail.md#finds-nerve-and-ranks).
+
 ## Free entry
 
 Everything is free. The standard diamondback needs no claim. The unique snakes can only be claimed on the trail.

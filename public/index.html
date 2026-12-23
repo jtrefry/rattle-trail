@@ -34,6 +34,16 @@
           <p>Your snakes live in this browser only.</p>
           <button id="keep-snakes">Save my snakes</button>
         </div>
+        <section id="camp" aria-label="Your progress" hidden>
+          <div id="camp-badge"><span>Rank</span><b id="camp-rank"></b></div>
+          <div>
+            <strong id="camp-title"></strong><span id="camp-amber"></span>
+            <div class="track"><div id="camp-xp"></div></div>
+            <p id="camp-goal"></p>
+            <p id="camp-omen" hidden></p>
+          </div>
+          <button type="button" id="open-journal">Camp journal</button>
+        </section>
         <div class="seg" id="roles">
           <button id="hiker" aria-pressed="true">Hiker</button><button id="snake" aria-pressed="false">Rattlesnake</button>
         </div>
@@ -104,10 +114,22 @@
         <div class="track"><div id="energy"></div></div>
         <span id="energy-time">12 s</span>
       </div>
+      <div id="legend" hidden>
+        <div><strong id="legend-rank"></strong><span id="legend-amber"></span></div>
+        <div class="track"><div id="legend-xp"></div></div>
+        <div id="nerve"><b id="nerve-value"></b><div class="track"><div id="nerve-bar"></div></div></div>
+        <div id="satchel" role="img"></div>
+        <span id="satchel-note"></span>
+      </div>
+      <ul id="tasks" aria-label="Contracts" hidden></ul>
     </div>
+    <div id="omen" hidden><strong id="omen-name"></strong><span id="omen-note"></span></div>
+    <div id="moment" role="status" hidden></div>
+    <div id="toasts" role="log"></div>
     <div id="tools">
       <button id="torch" hidden>Extinguish torch</button>
       <button id="bag-btn" hidden><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M9 5V3q3-2 6 0v2M4 19v-7q0-7 8-7t8 7v7q0 3-3 3H7q-3 0-3-3Zm3 3v-6q0-2 2-2h6q2 0 2 2v6M7 9h10m-7 5v3"/></svg> Bag <kbd>I</kbd></button>
+      <button id="journal-btn" hidden>Journal <kbd>J</kbd></button>
       <button id="map-btn">Map <kbd>M</kbd></button>
       <button id="menu-btn">Menu <kbd>Esc</kbd></button>
       <button id="leave">Leave game</button>
@@ -190,9 +212,29 @@
       <h2 id="outcome"></h2>
       <p id="tally"></p>
       <p id="record"></p>
+      <section id="spoils" hidden>
+        <div id="spoils-list"></div>
+        <p id="spoils-best"></p>
+        <p id="spoils-goal"></p>
+      </section>
+      <button id="rerun" class="primary" hidden>Go again <span>→</span></button>
       <button id="again" class="primary">Return to camp <span>→</span></button>
     </dialog>
   </section>
+    <dialog id="journal-book" aria-labelledby="journal-title">
+      <button class="close" aria-label="Close journal">×</button>
+      <h2 id="journal-title">Camp journal</h2>
+      <div class="seg" id="journal-tabs" role="group" aria-label="Journal pages">
+        <button data-tab="finds">Finds</button>
+        <button data-tab="contracts">Contracts</button>
+        <button data-tab="craft">Craft</button>
+        <button data-tab="trader">Trader</button>
+        <button data-tab="feats">Feats</button>
+        <button data-tab="legends">Legends</button>
+      </div>
+      <p id="journal-message" role="status"></p>
+      <div id="journal-page"></div>
+    </dialog>
     <dialog id="ranks" aria-labelledby="ranking-title">
       <button class="close" aria-label="Close leaderboard">×</button>
       <h2 id="ranking-title">Leaderboard</h2>
