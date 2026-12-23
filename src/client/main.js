@@ -102,15 +102,17 @@ const account = setupAccount({
 function showUnsaved() {
   $("unsaved").hidden = practice || saved || !specimens.length;
 }
-$("passkey-sign-in").onclick = async () => {
+for (const [id,anywhere] of [["passkey-sign-in",false],["passkey-elsewhere",true]]) $(id).onclick = async () => {
+  const buttons = [$("passkey-sign-in"),$("passkey-elsewhere")];
   $("gate-error").hidden = true;
-  $("passkey-sign-in").disabled = true;
+  for (const button of buttons) button.disabled = true;
   try {
-    await account.signIn();
+    const result = await account.signIn(anywhere);
+    $("no-passkey").hidden = result!=="none here";
   } catch (error) {
     showGateError(error.message);
   } finally {
-    $("passkey-sign-in").disabled = false;
+    for (const button of buttons) button.disabled = false;
   }
 };
 $("signin").onsubmit = async event => {

@@ -30,12 +30,21 @@ async function ask(act) {
   }
 }
 
-/** Use a passkey the player has. `kind` is "sign-in" or "confirm". */
-async function use(kind) {
+/** Whether this browser can look for a passkey without offering a QR code. */
+const looksHereOnly=async()=>{
+  const can=await window.PublicKeyCredential?.getClientCapabilities?.().catch(()=>null);
+  return Boolean(can?.immediateGet);
+};
+
+/**
+ * Use a passkey the player has. `kind` is "sign-in" or "confirm". `hereOnly`
+ * fails at once when this device has none, where the browser allows that.
+ */
+async function use(kind,hereOnly=false) {
   const asked=await call("/passkeys/challenge",{for:kind});
   const {id,response}=await ask(()=>navigator.credentials.get({publicKey:{
     challenge:bytes(asked.challenge),rpId:asked.site,userVerification:"required",allowCredentials:known(asked.passkeys || []),
-  }}));
+  },...(hereOnly && {uiMode:"immediate"})}));
   return call("/passkeys/"+kind,{id,clientData:text(response.clientDataJSON),
     authenticatorData:text(response.authenticatorData),signature:text(response.signature)});
 }
@@ -140,18 +149,23 @@ export function setupAccount({changed,switched,left,snakes}) {
   });
   return {
     async load() { show(await call("/me",undefined,"GET")); return account; },
-    async signIn() {
+    /**
+     * Resolves to "in", "cancelled", or "none here" when this device offered
+     * no passkey. `anywhere` lets the browser use a phone, by QR code.
+     */
+    async signIn(anywhere) {
+      const hereOnly=!anywhere && await looksHereOnly();
       // A guest's snakes stay with the guest account, which nothing else opens.
-      if (await snakes() && !confirm("This browser has snakes on a guest account that is not saved. If you sign in to another account, you lose them. To keep them, cancel, continue as a guest, and choose Save my snakes.\n\nSign in anyway?")) return false;
+      if (await snakes() && !confirm("This browser has snakes on a guest account that is not saved. If you sign in to another account, you lose them. To keep them, cancel, continue as a guest, and choose Save my snakes.\n\nSign in anyway?")) return "cancelled";
       try {
         pass="";
-        show(await use("sign-in"));
+        show(await use("sign-in",hereOnly));
       } catch (error) {
-        if (error instanceof Cancelled) return false;
+        if (error instanceof Cancelled) return hereOnly ? "none here" : "cancelled";
         throw error;
       }
       switched();
-      return true;
+      return "in";
     },
   };
 }
