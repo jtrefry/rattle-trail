@@ -5,6 +5,7 @@
 
 #![dialect(Rust)]
 
+mod accounts;
 mod api;
 mod config;
 mod game;

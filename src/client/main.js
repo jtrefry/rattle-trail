@@ -1,6 +1,7 @@
 // Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
+import { passkeysWork, setupAccount } from "./account.js";
 import { inspect, setupSwaps, showMarks } from "./records.js";
 import { distinction } from "../reputation.js";
 import { createWorld, createPreview } from "./world.js";
@@ -44,6 +45,7 @@ let rankings;
 let board = "total";
 let role = "hiker";
 let practice = false;
+let saved = false;
 let heartbeat;
 let lastMine = 0;
 let atRock = false;
@@ -56,7 +58,7 @@ let frameId;
 const $ = id => document.getElementById(id);
 const config = fetch("/config").then(response => response.json());
 
-config.then(settings => {
+config.then(async settings => {
   practice = settings.practice;
   $("practice").hidden = !practice;
   $("speed").hidden = practice;
@@ -66,21 +68,63 @@ config.then(settings => {
     $("start-point").add(new Option("Cabin · Chase practice",6));
     $("name").value = "Scout";
   }
+  else {
+    $("account-button").hidden = false;
+    $("passkey-sign-in").hidden = !passkeysWork();
+    const {signedIn} = await (await fetch("/session")).json();
+    if (signedIn) {
+      const {username,passkeys} = await account.load();
+      $("sign-label").textContent = "Play as "+username;
+      if (passkeys.length) $("passkey-sign-in").textContent = "Use another account";
+    }
+  }
   $("sign").disabled = false;
 }).catch(() => showGateError("Could not load the trail. Refresh to retry."));
 
 fillLookChoices();
+const account = setupAccount({
+  changed({username,passkeys}) {
+    $("player-name").textContent = username;
+    saved = passkeys.length>0;
+    showUnsaved();
+  },
+  switched() { $("signin").requestSubmit(); },
+  left() { location.reload(); },
+  async snakes() {
+    const {signedIn} = await (await fetch("/session")).json();
+    if (!signedIn || (await account.load()).passkeys.length) return false;
+    const status = await fetch("/account");
+    if (!status.ok) throw Error("Your snakes could not be checked. Try again.");
+    return (await status.json()).collection.length>0;
+  },
+});
+/** A guest with snakes has something to lose. */
+function showUnsaved() {
+  $("unsaved").hidden = practice || saved || !specimens.length;
+}
+$("passkey-sign-in").onclick = async () => {
+  $("gate-error").hidden = true;
+  $("passkey-sign-in").disabled = true;
+  try {
+    await account.signIn();
+  } catch (error) {
+    showGateError(error.message);
+  } finally {
+    $("passkey-sign-in").disabled = false;
+  }
+};
 $("signin").onsubmit = async event => {
   event.preventDefault();
   $("gate-error").hidden = true;
   $("sign").disabled = true;
   try {
     await openSession();
+    if (!practice) await account.load();
     const response = await fetch("/look");
     if (!response.ok) throw new Error("Your saved hiker is unavailable. Try again.");
     writeLookForm(normalizeLook(await response.json()));
     await loadCollection();
-    $("player-name").textContent = $("name").value;
+    if (practice) $("player-name").textContent = $("name").value.trim() || "Scout";
     $("signin").hidden = true;
     $("outfit").hidden = false;
     $("hiker").click();
@@ -116,7 +160,8 @@ function showSnake() {
   $("swap-button").hidden=!practice || !specimens.length;
   if (life) $("life-button").textContent=distinction(life)+" · History";
   $("portrait-button").hidden=!snake.pictures;
-  $("snake-stage").textContent = chosen ? snake.stage : "Starter · On loan";
+  $("snake-stage").textContent = chosen ? snake.stage : "Standard · Free to play";
+  for (const card of $("characters").children) card.setAttribute("aria-pressed",String(card.value===$("snake-choice").value));
   $("snake-description").textContent = snake.stage === "newborn"
     ? "Stay within eight meters of your nest. Your range grows as you age."
     : "Follow newborn scent and press F to coil beside a snake. Stay still to bond and add it to your collection. You can also ambush hikers and hunt prey.";
@@ -124,11 +169,38 @@ function showSnake() {
   snakePreview.show(snake);
 }
 $("snake-choice").onchange = showSnake;
+const picture = snake => `/pictures/${snake.pictures[["newborn","juvenile","adult"].indexOf(snake.stage)]}.webp`;
+/** One card for the standard snake and one for each the player has claimed. */
+function fillCharacters(preferred) {
+  const kept = [preferred,$("snake-choice").value].find(id=>specimens.some(snake=>snake.id===id));
+  const card = (id,name,detail,source) => {
+    const button = document.createElement("button"), image = document.createElement("img");
+    const title = document.createElement("strong"), note = document.createElement("span");
+    button.type = "button";
+    button.value = id;
+    // Pictures are large, so only the cards in sight load theirs.
+    image.loading = "lazy";
+    image.alt = "";
+    image.hidden = !source;
+    if (source) image.src = source;
+    title.textContent = name;
+    note.textContent = detail;
+    button.append(image,title,note);
+    button.onclick = () => { $("snake-choice").value = id; showSnake(); };
+    return button;
+  };
+  $("snake-choice").replaceChildren(new Option("Standard diamondback",""),...specimens.map(snake=>new Option(snakeName(snake),snake.id)));
+  $("characters").replaceChildren(card("","Standard diamondback","Free to play","/diamondback.webp"),
+    ...specimens.map(snake=>card(snake.id,snakeName(snake),
+      (snake.epic ? "Epic " + words(snake.epic) : snake.rare ? "Rare " + words(snake.rare) : words(snake.palette+" "+snake.pattern))+" · "+snake.stage,
+      snake.pictures && picture(snake))));
+  $("snake-choice").value = kept ?? (practice ? "" : specimens[0]?.id ?? "");
+}
 // Each snake has a picture for each age, in the scene of its birthplace.
 $("portrait-button").onclick=()=>{
   const snake=specimens.find(item=>item.id===$("snake-choice").value);
   $("portrait-name").textContent=snakeName(snake);
-  $("portrait-picture").src=`/pictures/${snake.pictures[["newborn","juvenile","adult"].indexOf(snake.stage)]}.webp`;
+  $("portrait-picture").src=picture(snake);
   $("portrait-picture").alt=snakeTraits(snake);
   $("portrait-traits").textContent=snakeTraits(snake)+(snake.birthplace ? " · Birthplace: "+words(snake.birthplace) : "");
   $("portrait").showModal();
@@ -398,8 +470,8 @@ async function loadCollection(preferred="") {
   const {collection=[],clues=[]} = account;
   specimens = collection;
   if (!practice) {
-    // The live trail always takes the newest snake.
-    $("snake-choice").replaceChildren(...collection.map(snake=>new Option(snakeName(snake),snake.id)));
+    fillCharacters(preferred);
+    showUnsaved();
     if (role==="snake" && !$("outfit").hidden) showSnake();
     return;
   }
@@ -409,13 +481,8 @@ async function loadCollection(preferred="") {
   displayOffer(account);
   $("snake-journal").hidden=$("journal").hidden = false;
   $("snake-journal").textContent=$("journal").textContent = "Field guide · " + foundForms.length + "/" + GUIDE.length;
-  $("collection").hidden = !collection.length;
-  $("collection").firstChild.textContent="Choose your snake · "+knownForms(collection).length+"/"+GUIDE.length+" patterns owned";
-  $("snake-choice").replaceChildren(new Option("Starter adult · On loan",""));
-  for (const snake of collection) {
-    $("snake-choice").add(new Option(snakeName(snake) + " · " + snake.stage,snake.id));
-  }
-  if (records.has(preferred)) $("snake-choice").value=preferred;
+  $("collection").textContent="Choose your snake"+(collection.length ? " · "+knownForms(collection).length+"/"+GUIDE.length+" patterns owned" : "");
+  fillCharacters(preferred);
   if (role==="snake" && !$("outfit").hidden) showSnake();
 }
 // Refresh the server quote without disturbing the selected snake or outfit.

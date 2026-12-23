@@ -16,6 +16,7 @@ Environment=PORT=8080
 Environment=RATTLE_ENV=test
 Environment=PUBLIC_DIR=/opt/rattle/public
 Environment=DATA_DIR=/var/lib/rattle-trail
+Environment=SITE_ORIGIN=https://testnet.rattletrail.com
 Environment=API_URL=http://127.0.0.1:8082
 EnvironmentFile=/etc/rattle/trail-server.env
 StateDirectory=rattle-trail

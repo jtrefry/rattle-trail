@@ -15,13 +15,21 @@
       <form id="signin">
         <h1>Rattle<br><span>Trail</span></h1>
         <p class="intro">Cross the valley. Find a rattlesnake.<br>Watch where you step.</p>
-        <label for="name">Trail name <small id="practice" hidden>Local practice</small></label>
-        <input id="name" maxlength="24" pattern="[A-Za-z0-9 _\-]+" placeholder="Enter your name" required autocomplete="nickname">
-        <button class="primary" id="sign" disabled>Continue <span>→</span></button>
+        <div id="practice" hidden>
+          <label for="name">Trail name <small>Local practice</small></label>
+          <input id="name" maxlength="24" pattern="[A-Za-z0-9 _\-]+" placeholder="Enter your name" autocomplete="off">
+        </div>
+        <button class="primary" id="sign" disabled><b id="sign-label">Play</b> <span>→</span></button>
+        <button class="plain" type="button" id="passkey-sign-in" hidden>Sign in with a passkey</button>
       </form>
       <section id="outfit" hidden>
         <button id="back" class="plain">← Back</button>
         <h2 id="player-name"></h2>
+        <button class="plain" id="account-button" hidden>Account</button>
+        <div id="unsaved" hidden>
+          <p>Your snakes live in this browser only.</p>
+          <button id="keep-snakes">Save my snakes</button>
+        </div>
         <div class="seg" id="roles">
           <button id="hiker" aria-pressed="true">Hiker</button><button id="snake" aria-pressed="false">Rattlesnake</button>
         </div>
@@ -53,7 +61,9 @@
           </div>
         </div>
         <div id="snake-info" hidden>
-          <label id="collection" hidden>Choose your snake<select id="snake-choice"></select></label>
+          <h3 id="collection">Choose your snake</h3>
+          <select id="snake-choice" hidden></select>
+          <div id="characters" role="group" aria-labelledby="collection"></div>
           <div class="specimen">
             <canvas id="diamondback" aria-label="Western diamondback rattlesnake. Drag to rotate."></canvas>
             <div id="portrait-marks" hidden></div>
@@ -192,6 +202,27 @@
       <p id="rank-scope"></p>
       <ol id="rank-list" aria-live="polite"></ol>
       <p id="rank-help"></p>
+    </dialog>
+    <dialog id="account" aria-labelledby="account-title">
+      <button class="close" aria-label="Close account">×</button>
+      <h2 id="account-title">Account</h2>
+      <form id="rename">
+        <label for="username">Username</label>
+        <div>
+          <input id="username" minlength="3" maxlength="20" pattern="[A-Za-z0-9][A-Za-z0-9_\-]*" title="Letters, digits, - and _" required autocomplete="off" autocapitalize="none" spellcheck="false">
+          <button>Change</button>
+        </div>
+      </form>
+      <h3>Passkeys</h3>
+      <p id="account-state"></p>
+      <ul id="passkeys"></ul>
+      <button id="add-passkey" class="primary">Save my snakes</button>
+      <p id="account-message" role="status"></p>
+      <div id="sign-outs" hidden>
+        <button class="plain" id="sign-out">Sign out</button>
+        <button class="plain" id="sign-out-everywhere">Sign out everywhere</button>
+      </div>
+      <p class="fine">We keep your username, your passkeys and your game. We never ask for an email address or your real name.</p>
     </dialog>
     <dialog id="portrait" aria-labelledby="portrait-name">
       <button class="close" aria-label="Close portrait">×</button>

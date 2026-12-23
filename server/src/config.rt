@@ -18,6 +18,9 @@ pub struct Config {
     pub api_url: String,
     pub api_key: String,
     pub session_key: Vec<u8>,
+    /// Where players open the page, such as `https://example.com`. Passkeys
+    /// belong to this host for good.
+    pub origin: String,
 }
 
 fn text(name: &str) -> String {
@@ -48,6 +51,13 @@ impl Config {
             session_key = b"local practice needs no secret at all".to_vec();
         }
         let port = text_or("PORT", "8787");
+        let mut origin = text("SITE_ORIGIN");
+        if origin.is_empty() {
+            if !local {
+                return Err("set SITE_ORIGIN to the page's address, such as https://example.com".to_string());
+            }
+            origin = format!("http://localhost:{port}");
+        }
         Ok(Config {
             name,
             practice,
@@ -58,6 +68,7 @@ impl Config {
             api_url,
             api_key,
             session_key,
+            origin,
         })
     }
 

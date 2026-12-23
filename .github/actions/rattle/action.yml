@@ -46,7 +46,7 @@ runs:
       uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
       with:
         repository: jtrefry/rattle-crypto
-        ref: 0d39feed32b9e26f685e0b1fbfd9837e42527608
+        ref: abd6efc0ad6d221007ccfabc734e37dd57eeddc9
         path: rattle-crypto
 
     - name: Check out rattle-postgres
@@ -74,7 +74,7 @@ runs:
       uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
       with:
         repository: jtrefry/rattle-web
-        ref: 34436e79c827650189a55aadbc634a898a33e18c
+        ref: abffe04d08bdfbba1da9f25f4c0d77e4f6e82d80
         path: rattle-web
 
     - name: Install Bazelisk
