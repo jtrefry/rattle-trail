@@ -87,6 +87,7 @@ struct Tell {
 }
 
 /// What one player has done in this event.
+#[derive(Clone, Copy)]
 struct Share {
     key: Key,
     amount: f64,
@@ -109,15 +110,16 @@ pub struct Omen {
 }
 
 impl Omen {
-    fn share(&mut self, key: Key) -> &mut Share {
-        let at = match self.shares.iter().position(|share| share.key == key) {
-            Some(at) => at,
-            None => {
-                self.shares.push(Share { key, amount: 0.0, paid: false });
-                self.shares.len() - 1
-            }
-        };
-        &mut self.shares[at]
+    /// Change what one player has done, and give it back.
+    fn share(&mut self, key: Key, change: impl FnOnce(&mut Share)) -> Share {
+        let mut share = Share { key, amount: 0.0, paid: false };
+        if let Some(had) = self.shares.iter().find(|share| share.key == key) {
+            share = *had;
+        }
+        change(&mut share);
+        self.shares.retain(|share| share.key != key);
+        self.shares.push(share);
+        share
     }
 
     fn drop_mote(&mut self, at: Pt, lands: f64, until: f64) {
@@ -312,8 +314,7 @@ impl Game {
             if got == 0.0 {
                 continue;
             }
-            let share = omen.share(*key);
-            share.amount += got;
+            let share = omen.share(*key, |share| share.amount += got);
             let enough = share.amount >= if omen.kind == Kind::Rush { 8.0 } else { 2.0 };
             let first = enough && !share_paid(omen, *key);
             let what = if omen.kind == Kind::Rush { "Amber" } else { "Fallen star" };
@@ -363,12 +364,10 @@ impl Game {
             if dist(*at, omen.at) > 9.0 {
                 continue;
             }
-            let share = omen.share(*key);
-            let before = share.amount;
-            share.amount += dt;
-            let (after, paid) = (share.amount, share.paid);
+            let Share { amount: after, paid, .. } = omen.share(*key, |share| share.amount += dt);
+            let before = after - dt;
             if after >= STAG_SECONDS && !paid {
-                share.paid = true;
+                omen.share(*key, |share| share.paid = true);
                 self.reward(*key, *at, "spiritfur", "antler", 9.0, (170.0, 45.0));
             } else if !paid && (after / 10.0).floor() > (before / 10.0).floor() {
                 self.deed(*key, &[], pay(12.0, 3.0), "The stag allows it");
@@ -443,7 +442,7 @@ impl Game {
                 continue;
             }
             omen.gathered += got;
-            omen.share(*key).amount += got as f64;
+            omen.share(*key, |share| share.amount += got as f64);
             self.deed(*key, &[], pay(18.0 * got as f64, 4.0 * got as f64), "Thunder scale");
         }
         if !omen.motes.is_empty() {
@@ -506,5 +505,7 @@ impl Game {
 
 /// Whether this player has had their share. Marks it as had.
 fn share_paid(omen: &mut Omen, key: Key) -> bool {
-    std::mem::replace(&mut omen.share(key).paid, true)
+    let mut had = false;
+    omen.share(key, |share| had = std::mem::replace(&mut share.paid, true));
+    had
 }
