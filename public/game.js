@@ -9882,8 +9882,8 @@
          * @param {Box3} box - The box to intersect.
          * @return {boolean} Whether this triangle intersects with the given box or not.
          */
-        intersectsBox(box3) {
-          return box3.intersectsTriangle(this);
+        intersectsBox(box4) {
+          return box4.intersectsTriangle(this);
         }
         /**
          * Returns the closest point on the triangle to the given point.
@@ -10060,9 +10060,9 @@
          * @param {Box3} box - The box to copy.
          * @return {Box3} A reference to this bounding box.
          */
-        copy(box3) {
-          this.min.copy(box3.min);
-          this.max.copy(box3.max);
+        copy(box4) {
+          this.min.copy(box4.min);
+          this.max.copy(box4.max);
           return this;
         }
         /**
@@ -10205,8 +10205,8 @@
          * @param {Box3} box - The bounding box to test.
          * @return {boolean} Whether the bounding box contains the given bounding box or not.
          */
-        containsBox(box3) {
-          return this.min.x <= box3.min.x && box3.max.x <= this.max.x && this.min.y <= box3.min.y && box3.max.y <= this.max.y && this.min.z <= box3.min.z && box3.max.z <= this.max.z;
+        containsBox(box4) {
+          return this.min.x <= box4.min.x && box4.max.x <= this.max.x && this.min.y <= box4.min.y && box4.max.y <= this.max.y && this.min.z <= box4.min.z && box4.max.z <= this.max.z;
         }
         /**
          * Returns a point as a proportion of this box's width, height and depth.
@@ -10228,8 +10228,8 @@
          * @param {Box3} box - The bounding box to test.
          * @return {boolean} Whether the given bounding box intersects with this bounding box.
          */
-        intersectsBox(box3) {
-          return box3.max.x >= this.min.x && box3.min.x <= this.max.x && box3.max.y >= this.min.y && box3.min.y <= this.max.y && box3.max.z >= this.min.z && box3.min.z <= this.max.z;
+        intersectsBox(box4) {
+          return box4.max.x >= this.min.x && box4.min.x <= this.max.x && box4.max.y >= this.min.y && box4.min.y <= this.max.y && box4.max.z >= this.min.z && box4.min.z <= this.max.z;
         }
         /**
          * Returns `true` if the given bounding sphere intersects with this bounding box.
@@ -10374,9 +10374,9 @@
          * @param {Box3} box - The bounding box to intersect with.
          * @return {Box3} A reference to this bounding box.
          */
-        intersect(box3) {
-          this.min.max(box3.min);
-          this.max.min(box3.max);
+        intersect(box4) {
+          this.min.max(box4.min);
+          this.max.min(box4.max);
           if (this.isEmpty()) this.makeEmpty();
           return this;
         }
@@ -10388,9 +10388,9 @@
          * @param {Box3} box - The bounding box that will be unioned with this instance.
          * @return {Box3} A reference to this bounding box.
          */
-        union(box3) {
-          this.min.min(box3.min);
-          this.max.max(box3.max);
+        union(box4) {
+          this.min.min(box4.min);
+          this.max.max(box4.max);
           return this;
         }
         /**
@@ -10430,8 +10430,8 @@
          * @param {Box3} box - The box to test for equality.
          * @return {boolean} Whether this bounding box is equal with the given one.
          */
-        equals(box3) {
-          return box3.min.equals(this.min) && box3.max.equals(this.max);
+        equals(box4) {
+          return box4.min.equals(this.min) && box4.max.equals(this.max);
         }
         /**
          * Returns a serialized structure of the bounding box.
@@ -11051,8 +11051,8 @@
          * @param {Box3} box - The box to test.
          * @return {boolean} Whether this sphere intersects with the given box or not.
          */
-        intersectsBox(box3) {
-          return box3.intersectsSphere(this);
+        intersectsBox(box4) {
+          return box4.intersectsSphere(this);
         }
         /**
          * Returns `true` if this sphere intersects with the given plane.
@@ -12651,8 +12651,8 @@
          * @param {Box3} box - The bounding box to test.
          * @return {boolean} Whether the given bounding box intersects with the plane or not.
          */
-        intersectsBox(box3) {
-          return box3.intersectsPlane(this);
+        intersectsBox(box4) {
+          return box4.intersectsPlane(this);
         }
         /**
          * Returns `true` if the given bounding sphere intersects with the plane.
@@ -13584,33 +13584,33 @@
          * @param {Vector3} target - The target vector that is used to store the method's result.
          * @return {?Vector3} The intersection point.
          */
-        intersectBox(box3, target) {
+        intersectBox(box4, target) {
           let tmin, tmax, tymin, tymax, tzmin, tzmax;
           const invdirx = 1 / this.direction.x, invdiry = 1 / this.direction.y, invdirz = 1 / this.direction.z;
           const origin = this.origin;
           if (invdirx >= 0) {
-            tmin = (box3.min.x - origin.x) * invdirx;
-            tmax = (box3.max.x - origin.x) * invdirx;
+            tmin = (box4.min.x - origin.x) * invdirx;
+            tmax = (box4.max.x - origin.x) * invdirx;
           } else {
-            tmin = (box3.max.x - origin.x) * invdirx;
-            tmax = (box3.min.x - origin.x) * invdirx;
+            tmin = (box4.max.x - origin.x) * invdirx;
+            tmax = (box4.min.x - origin.x) * invdirx;
           }
           if (invdiry >= 0) {
-            tymin = (box3.min.y - origin.y) * invdiry;
-            tymax = (box3.max.y - origin.y) * invdiry;
+            tymin = (box4.min.y - origin.y) * invdiry;
+            tymax = (box4.max.y - origin.y) * invdiry;
           } else {
-            tymin = (box3.max.y - origin.y) * invdiry;
-            tymax = (box3.min.y - origin.y) * invdiry;
+            tymin = (box4.max.y - origin.y) * invdiry;
+            tymax = (box4.min.y - origin.y) * invdiry;
           }
           if (tmin > tymax || tymin > tmax) return null;
           if (tymin > tmin || isNaN(tmin)) tmin = tymin;
           if (tymax < tmax || isNaN(tmax)) tmax = tymax;
           if (invdirz >= 0) {
-            tzmin = (box3.min.z - origin.z) * invdirz;
-            tzmax = (box3.max.z - origin.z) * invdirz;
+            tzmin = (box4.min.z - origin.z) * invdirz;
+            tzmax = (box4.max.z - origin.z) * invdirz;
           } else {
-            tzmin = (box3.max.z - origin.z) * invdirz;
-            tzmax = (box3.min.z - origin.z) * invdirz;
+            tzmin = (box4.max.z - origin.z) * invdirz;
+            tzmax = (box4.min.z - origin.z) * invdirz;
           }
           if (tmin > tzmax || tzmin > tmax) return null;
           if (tzmin > tmin || tmin !== tmin) tmin = tzmin;
@@ -13624,8 +13624,8 @@
          * @param {Box3} box - The box to intersect.
          * @return {boolean} Whether this ray intersects with the given box or not.
          */
-        intersectsBox(box3) {
-          return this.intersectBox(box3, _vector$7) !== null;
+        intersectsBox(box4) {
+          return this.intersectBox(box4, _vector$7) !== null;
         }
         /**
          * Intersects this ray with the given triangle, returning the intersection
@@ -13645,7 +13645,7 @@
           const dy = direction.y;
           const dz = direction.z;
           const aox = a.x - origin.x, aoy = a.y - origin.y, aoz = a.z - origin.z;
-          const box3 = b.x - origin.x, boy = b.y - origin.y, boz = b.z - origin.z;
+          const box4 = b.x - origin.x, boy = b.y - origin.y, boz = b.z - origin.z;
           const cox = c.x - origin.x, coy = c.y - origin.y, coz = c.z - origin.z;
           const adx = Math.abs(dx), ady = Math.abs(dy), adz = Math.abs(dz);
           let dkx, dky, dkz;
@@ -13653,7 +13653,7 @@
           if (adx >= ady && adx >= adz) {
             dkz = dx;
             akz = aox;
-            bkz = box3;
+            bkz = box4;
             ckz = cox;
             if (dx >= 0) {
               dkx = dy;
@@ -13685,7 +13685,7 @@
               akx = aoz;
               aky = aox;
               bkx = boz;
-              bky = box3;
+              bky = box4;
               ckx = coz;
               cky = cox;
             } else {
@@ -13693,7 +13693,7 @@
               dky = dz;
               akx = aox;
               aky = aoz;
-              bkx = box3;
+              bkx = box4;
               bky = boz;
               ckx = cox;
               cky = coz;
@@ -13708,7 +13708,7 @@
               dky = dy;
               akx = aox;
               aky = aoy;
-              bkx = box3;
+              bkx = box4;
               bky = boy;
               ckx = cox;
               cky = coy;
@@ -13718,7 +13718,7 @@
               akx = aoy;
               aky = aox;
               bkx = boy;
-              bky = box3;
+              bky = box4;
               ckx = coy;
               cky = cox;
             }
@@ -14832,13 +14832,13 @@
          * @param {Box3} box - The bounding box to test.
          * @return {boolean} Whether the bounding box is intersecting this frustum or not.
          */
-        intersectsBox(box3) {
+        intersectsBox(box4) {
           const planes = this.planes;
           for (let i = 0; i < 6; i++) {
             const plane = planes[i];
-            _vector$6.x = plane.normal.x > 0 ? box3.max.x : box3.min.x;
-            _vector$6.y = plane.normal.y > 0 ? box3.max.y : box3.min.y;
-            _vector$6.z = plane.normal.z > 0 ? box3.max.z : box3.min.z;
+            _vector$6.x = plane.normal.x > 0 ? box4.max.x : box4.min.x;
+            _vector$6.y = plane.normal.y > 0 ? box4.max.y : box4.min.y;
+            _vector$6.z = plane.normal.z > 0 ? box4.max.z : box4.min.z;
             if (plane.distanceToPoint(_vector$6) < 0) {
               return false;
             }
@@ -20499,9 +20499,9 @@
           const pattern = /^([\w-]*?)([\d]+)$/;
           for (let i = 0, il = morphTargets.length; i < il; i++) {
             const morphTarget = morphTargets[i];
-            const parts = morphTarget.name.match(pattern);
-            if (parts && parts.length > 1) {
-              const name = parts[1];
+            const parts2 = morphTarget.name.match(pattern);
+            if (parts2 && parts2.length > 1) {
+              const name = parts2[1];
               let animationMorphTargets = animationToMorphTargets[name];
               if (!animationMorphTargets) {
                 animationToMorphTargets[name] = animationMorphTargets = [];
@@ -22399,8 +22399,8 @@
             currentWeight = weight;
           } else {
             currentWeight += weight;
-            const mix2 = weight / currentWeight;
-            this._mixBufferRegion(buffer, offset, 0, mix2, stride);
+            const mix5 = weight / currentWeight;
+            this._mixBufferRegion(buffer, offset, 0, mix5, stride);
           }
           this.cumulativeWeight = currentWeight;
         }
@@ -36234,12 +36234,12 @@ void main() {
     const patches = R.patches || [];
     const baseClip = R.clip || null;
     const clip = patches.length ? (x, y, z) => (!baseClip || baseClip(x, y, z)) && patches.every((p) => d2(x, y, z, p.c) > Math.max(0, p.R - p.B - R.h) ** 2) : baseClip;
-    const parts = [meshSDF(prims, R.bmin, R.bmax, R.h, R.F || 6, null, clip)];
+    const parts2 = [meshSDF(prims, R.bmin, R.bmax, R.h, R.F || 6, null, clip)];
     for (const p of patches) {
       const rOut = p.R + p.B, pad = rOut + 3 * p.h;
-      parts.push(meshSDF(prims, [p.c[0] - pad, p.c[1] - pad, p.c[2] - pad], [p.c[0] + pad, p.c[1] + pad, p.c[2] + pad], p.h, 4, null, (x, y, z) => d2(x, y, z, p.c) < rOut * rOut && (!baseClip || baseClip(x, y, z))));
+      parts2.push(meshSDF(prims, [p.c[0] - pad, p.c[1] - pad, p.c[2] - pad], [p.c[0] + pad, p.c[1] + pad, p.c[2] + pad], p.h, 4, null, (x, y, z) => d2(x, y, z, p.c) < rOut * rOut && (!baseClip || baseClip(x, y, z))));
     }
-    const m = parts.length > 1 ? mergeMeshes(parts) : { ...parts[0], patch: null };
+    const m = parts2.length > 1 ? mergeMeshes(parts2) : { ...parts2[0], patch: null };
     return serialiseLists({ name: R.name, ...m });
   }
   function mergeMeshes(meshes) {
@@ -37325,9 +37325,9 @@ void main() {
     const { rig, model: model3, reg, params, o, Q: Q2 } = prep;
     const order = reg.jobs.flat().map((r) => r.name);
     const regDef = Object.fromEntries(reg.jobs.flat().map((r) => [r.name, r]));
-    const parts = meshedJobs.flat().sort((a, b) => order.indexOf(a.name) - order.indexOf(b.name));
+    const parts2 = meshedJobs.flat().sort((a, b) => order.indexOf(a.name) - order.indexOf(b.name));
     let nV = 0, nI = 0;
-    for (const p of parts) {
+    for (const p of parts2) {
       p.v0 = nV;
       nV += p.count;
       nI += p.indices.length;
@@ -37339,7 +37339,7 @@ void main() {
     const patchOf = new Uint8Array(nV);
     const rigidBone = new Int16Array(nV).fill(-1);
     let io = 0;
-    parts.forEach((p, pi) => {
+    parts2.forEach((p, pi) => {
       pos.set(p.positions, p.v0 * 3);
       nrm3.set(p.normals, p.v0 * 3);
       if (p.patch) patchOf.set(p.patch, p.v0);
@@ -37352,14 +37352,14 @@ void main() {
         rigidBone[p.v0 + i] = rb;
       }
     });
-    const regionNames = parts.map((p) => p.name);
-    if (model3.prims.some((pr) => pr.sharpen)) sharpenFinEdges({ pos, nrm: nrm3, index, lists, nV, regionOf }, parts.map((p) => regDef[p.name].h));
+    const regionNames = parts2.map((p) => p.name);
+    if (model3.prims.some((pr) => pr.sharpen)) sharpenFinEdges({ pos, nrm: nrm3, index, lists, nV, regionOf }, parts2.map((p) => regDef[p.name].h));
     onProgress("weights");
     const weights = computeWeights({ pos, nrm: nrm3, index, lists, rigidBone, nV }, rig);
     const t1 = now();
     let fade2 = new Float32Array(nV).fill(1);
     if (reg.fade) for (let v = 0; v < nV; v++) fade2[v] = reg.fade(pos[v * 3], pos[v * 3 + 1], pos[v * 3 + 2], regionNames[regionOf[v]], patchOf[v]);
-    const seams = measureSeams({ pos, nrm: nrm3, index, nV, fade: fade2, regionOf, patchOf, hOf: parts.map((p) => regDef[p.name].h) });
+    const seams = measureSeams({ pos, nrm: nrm3, index, nV, fade: fade2, regionOf, patchOf, hOf: parts2.map((p) => regDef[p.name].h) });
     onProgress("coat");
     const coat = species2.coat({ model: model3, rig, params, pos, nrm: nrm3, index, lists, regionOf, regionNames, patchOf, rigidBone, weights, nV, fade: fade2, rng: rng(o.seed * 7919 + 17), quality: o.quality, Q: Q2 });
     const hints = (typeof species2.render === "function" ? species2.render(params) : species2.render) || {};
@@ -39553,12 +39553,12 @@ void main() {
   // node_modules/procedural-animals/src/species/bear/sculpt.js
   function sculptBear(m, rig, params = {}) {
     const J8 = rig.J;
-    const EYE18 = eyeOf(params);
+    const EYE19 = eyeOf(params);
     const mz = params.muzzle || 1, hw = params.headW || 1, juv = params.juv || 0;
     const hump2 = params.hump ?? 1, dish = params.dish ?? 1, girth = params.girth ?? 1;
     const hl16 = hlOf(mz, hw);
     const hr = (r) => [r[0] * hw, r[1], r[2]];
-    const eyeFrame = (s) => eyeFrameOf(EYE18, HEAD_O, s);
+    const eyeFrame = (s) => eyeFrameOf(EYE19, HEAD_O, s);
     const ellY = (o) => {
       const y = norm(o.ydir);
       const lat = o.lateral || X;
@@ -39614,8 +39614,8 @@ void main() {
       const ef = eyeFrame(s);
       const at = (u2, v, w) => add(add(add(ef.c, mul(ef.x, u2)), mul(ef.y, v)), mul(ef.z, w));
       ellY({ ...H, tag: "orbit", c: at(-2e-3 * s, 0, 0.02), ydir: ef.y, lateral: ef.x, r: [0.02, 0.014, 0.012], k: 0.01, carve: true });
-      m.sphere({ ...H, tag: "eyelid", c: ef.c, rad: EYE18.r + EYE18.lid, k: 6e-3 });
-      m.lens({ ...H, tag: "eyesocket", c: add(ef.c, mul(ef.y, EYE18.off)), x: ef.x, y: ef.y, z: ef.z, R: EYE18.R, d: EYE18.d, zMin: -2e-3, zMax: 0.024, k: 22e-4, carve: true });
+      m.sphere({ ...H, tag: "eyelid", c: ef.c, rad: EYE19.r + EYE19.lid, k: 6e-3 });
+      m.lens({ ...H, tag: "eyesocket", c: add(ef.c, mul(ef.y, EYE19.off)), x: ef.x, y: ef.y, z: ef.z, R: EYE19.R, d: EYE19.d, zMin: -2e-3, zMax: 0.024, k: 22e-4, carve: true });
       m.ell({ ...H, tag: "nostril", c: hl16([0.0135 * s, -0.0138, 0.2172]), r: [64e-4, 45e-4, 9e-3], axis: norm([0.35 * s, -0.5, 0.8]), up: [0, 1, 0], k: 2e-3, carve: true });
       m.ell({ ...H, tag: "nostril", c: hl16([0.0198 * s, -78e-4, 0.2132]), r: [26e-4, 68e-4, 58e-4], axis: norm([0.8 * s, -0.15, 0.6]), up: norm([0.5 * s, 1, 0]), k: 2e-3, carve: true });
       m.cone({ ...H, tag: "canine", a: hl16([0.019 * s, -0.052, 0.148]), b: hl16([0.018 * s, -0.066, 0.146]), ra: 55e-4, rb: 2e-3, k: 2e-3 });
@@ -40036,11 +40036,11 @@ void main() {
       let col = mix3(C3.head, C3.ear, 0.15);
       col = mix3(col, pale, rim * 0.55);
       const lat = Math.abs(dot(rv, norm(cross(E.up, E.facing))));
-      const hollow = cup * (1 - smoothstep2(0.012, 0.026, lat)) * (1 - smoothstep2(0.42, 0.7, ht)) * smoothstep2(0.1, 0.28, ht);
-      col = mix3(col, mix3(C3.head, pale, 0.45), cup * (1 - hollow));
-      col = mix3(col, C3.earInner, 0.7 * hollow);
+      const hollow2 = cup * (1 - smoothstep2(0.012, 0.026, lat)) * (1 - smoothstep2(0.42, 0.7, ht)) * smoothstep2(0.1, 0.28, ht);
+      col = mix3(col, mix3(C3.head, pale, 0.45), cup * (1 - hollow2));
+      col = mix3(col, C3.earInner, 0.7 * hollow2);
       let fl = mix(0.02, 0.033, rim);
-      fl = mix(fl, mix(0.022, 0.013, hollow), cup);
+      fl = mix(fl, mix(0.022, 0.013, hollow2), cup);
       fl *= 1 + 0.4 * nzF;
       const back = smoothstep2(-0.2, -0.6, front) * smoothstep2(0.35, 0.7, ht);
       const nzR = vnoise3(p[0] * 65 + 13 + nOff, p[1] * 65, p[2] * 65) - 0.5;
@@ -42825,9 +42825,9 @@ void main() {
   }
   function sculptCat(m, rig, params = {}) {
     const J8 = rig.J;
-    const EYE18 = eyeOf2(params);
+    const EYE19 = eyeOf2(params);
     const lh = params.longhair ? 1 : 0;
-    const eyeFrame = (s) => eyeFrameOf(EYE18, HEAD_O3, s);
+    const eyeFrame = (s) => eyeFrameOf(EYE19, HEAD_O3, s);
     const ellY = (o) => {
       const y = norm(o.ydir);
       const lat = o.lateral || X3;
@@ -42890,7 +42890,7 @@ void main() {
       const ef = eyeFrame(s);
       const at = (u2, v, w) => add(add(add(ef.c, mul(ef.x, u2)), mul(ef.y, v)), mul(ef.z, w));
       ellY({ ...H, tag: "eyelid", c: ef.c, ydir: ef.y, lateral: ef.x, r: [0.0112, 0.0112, 0.0112], k: 35e-4 });
-      m.lens({ ...H, tag: "eyesocket", c: add(ef.c, mul(ef.y, EYE18.off)), x: ef.x, y: ef.y, z: ef.z, R: EYE18.R + 5e-4, d: EYE18.d, zMin: -16e-4, zMax: 0.02, k: 9e-4, carve: true });
+      m.lens({ ...H, tag: "eyesocket", c: add(ef.c, mul(ef.y, EYE19.off)), x: ef.x, y: ef.y, z: ef.z, R: EYE19.R + 5e-4, d: EYE19.d, zMin: -16e-4, zMax: 0.02, k: 9e-4, carve: true });
       m.sphere({ ...H, tag: "nostril", c: HL([2.7 * s, -20.3, 35.3]), rad: 12e-4, k: 8e-4, carve: true });
       const inner = at(-76e-4 * s, -12e-4, 58e-4);
       m.ell({ ...H, tag: "nictitans", c: inner, axis: ef.z, up: ef.y, r: [12e-4, 26e-4, 17e-4], k: 5e-4 });
@@ -43408,7 +43408,7 @@ void main() {
     const markSDF = new Float32Array(nV).fill(1);
     const lin = new Float32Array(nV).fill(-1);
     const linW = 2e-3 * (ctx.Q && ctx.Q.res || 1);
-    const LINING = [0.42, 0.135, 0.13], LIP = variant === "ginger" ? [0.085, 0.04, 0.03] : [0.035, 0.025, 0.022];
+    const LINING = [0.42, 0.135, 0.13], LIP2 = variant === "ginger" ? [0.085, 0.04, 0.03] : [0.035, 0.025, 0.022];
     const furLen = new Float32Array(nV);
     const capLen = new Float32Array(nV).fill(Infinity);
     const tint = new Float32Array(nV * 4);
@@ -43714,7 +43714,7 @@ void main() {
         matOut = a;
         fl = Math.min(fl, 7e-4 + 1.2 * Math.max(0, -lin[v]));
         zone = true;
-        col = lin[v] > 0 ? mix3(LIP, LINING, smoothstep2(0, 12e-4, lin[v])) : mix3(col, LIP, 0.35 * smoothstep2(-0.5 * linW, 0, lin[v]));
+        col = lin[v] > 0 ? mix3(LIP2, LINING, smoothstep2(0, 12e-4, lin[v])) : mix3(col, LIP2, 0.35 * smoothstep2(-0.5 * linW, 0, lin[v]));
         pat = 1;
       }
       markSDF[v] = mark * PS;
@@ -48439,8 +48439,8 @@ void main() {
         }
       }
       const c = ch.ph % 1;
-      const open = 0.5 - 0.5 * Math.cos(TAU * c);
-      mx(P, "jaw", 0.02 + 0.075 * open, cw);
+      const open2 = 0.5 - 0.5 * Math.cos(TAU * c);
+      mx(P, "jaw", 0.02 + 0.075 * open2, cw);
       mx(P, "jawOmega", 22, cw);
       b.jawLatT = ch.side * 0.06 * Math.sin(TAU * c + 0.9) * cw;
     } else b.jawLatT = 0;
@@ -48449,9 +48449,9 @@ void main() {
     if (eat4) {
       const w = eat4.w * eat4.w * (3 - 2 * eat4.w);
       const c = eat4.t * 0.9 % 1;
-      const open = smooth2(0, 0.1, c) * (1 - smooth2(0.32, 0.44, c));
+      const open2 = smooth2(0, 0.1, c) * (1 - smooth2(0.32, 0.44, c));
       const chew2 = Math.max(0, Math.sin(TAU * 2 * (c - 0.45) / 0.55)) * smooth2(0.45, 0.5, c);
-      mx(P, "jaw", 0.05 + 0.2 * open + 0.06 * chew2, w);
+      mx(P, "jaw", 0.05 + 0.2 * open2 + 0.06 * chew2, w);
       const side = Math.floor(eat4.t * 0.9) % 2 ? 1 : -1;
       const out = smooth2(0.04, 0.18, c) * (1 - smooth2(0.26, 0.4, c));
       tg.ext += 0.75 * out * w;
@@ -51457,14 +51457,14 @@ void main() {
   // node_modules/procedural-animals/src/species/dog/sculpt.js
   function sculptDog(m, rig, params = {}) {
     const J8 = rig.J;
-    const EYE18 = eyeOf3(params);
+    const EYE19 = eyeOf3(params);
     const mz = params.muzzle || 1, hw = params.headW || 1, juv = params.juv || 0;
     const stop = params.stop ?? 0.5, flews = params.flews || 0, mzD = params.muzzleDepth || 1;
     const ruff = params.ruff ?? 0.5, neckK = params.neckK || 1, chestK = params.chestK || 1;
     const hl16 = hlOf2(mz, hw);
     const mzS = Math.min(1, mz);
     const hr = (r) => [r[0] * hw * HS, r[1] * HS, r[2] * HS];
-    const eyeFrame = (s) => eyeFrameOf(EYE18, HEAD_O9, s);
+    const eyeFrame = (s) => eyeFrameOf(EYE19, HEAD_O9, s);
     const ellY = (o) => {
       const y = norm(o.ydir);
       const lat = o.lateral || X7;
@@ -51521,9 +51521,9 @@ void main() {
     for (const s of [1, -1]) {
       const ef = eyeFrame(s);
       const at = (u2, v, w) => add(add(add(ef.c, mul(ef.x, u2)), mul(ef.y, v)), mul(ef.z, w));
-      ellY({ ...H, tag: "orbit", c: at(-2e-3 * s, -5e-4, 0.018), ydir: ef.y, lateral: ef.x, r: [0.017 * EYE18.r / 0.0108, 0.012 * EYE18.r / 0.0108, 85e-4], k: 8e-3, carve: true });
-      m.sphere({ ...H, tag: "eyelid", c: ef.c, rad: EYE18.r + EYE18.lid, k: 5e-3 });
-      m.lens({ ...H, tag: "eyesocket", c: add(ef.c, mul(ef.y, EYE18.off)), x: ef.x, y: ef.y, z: ef.z, R: EYE18.R, d: EYE18.d, zMin: -2e-3, zMax: 0.024, k: 21e-4, carve: true });
+      ellY({ ...H, tag: "orbit", c: at(-2e-3 * s, -5e-4, 0.018), ydir: ef.y, lateral: ef.x, r: [0.017 * EYE19.r / 0.0108, 0.012 * EYE19.r / 0.0108, 85e-4], k: 8e-3, carve: true });
+      m.sphere({ ...H, tag: "eyelid", c: ef.c, rad: EYE19.r + EYE19.lid, k: 5e-3 });
+      m.lens({ ...H, tag: "eyesocket", c: add(ef.c, mul(ef.y, EYE19.off)), x: ef.x, y: ef.y, z: ef.z, R: EYE19.R, d: EYE19.d, zMin: -2e-3, zMax: 0.024, k: 21e-4, carve: true });
       m.sphere({ ...H, tag: "nostril", c: hl16([78e-4 * s, -9e-3, 0.16]), rad: 35e-4, k: 2e-3, carve: true });
       m.cone({ ...H, tag: "canine", a: hl16([0.014 * s, -0.043, 0.118]), b: hl16([0.013 * s, -0.057 - 4e-3 * flews, 0.115]), ra: 38e-4, rb: 11e-4, k: 2e-3 });
     }
@@ -55224,19 +55224,19 @@ void main() {
   // node_modules/procedural-animals/src/species/fox/sculpt.js
   function sculptFox(m, rig, params = {}) {
     const J8 = rig.J;
-    const EYE18 = eyeOf4(params);
+    const EYE19 = eyeOf4(params);
     const mz = params.muzzle || 1, hw = params.headW || 1, ruff = params.ruff ?? 1, juv = params.juv || 0;
-    const slim = params.slim ?? 1;
+    const slim2 = params.slim ?? 1;
     const hl16 = hlOf3(mz, hw);
     const hr = (r) => [r[0] * hw * HS2, r[1] * HS2, r[2] * HS2];
-    const eyeFrame = (s) => eyeFrameOf(EYE18, HEAD_O11, s);
+    const eyeFrame = (s) => eyeFrameOf(EYE19, HEAD_O11, s);
     const ellY = (o) => {
       const y = norm(o.ydir);
       const lat = o.lateral || X8;
       const z = norm(cross(lat, y));
       return m.ell({ ...o, axis: z, up: y, r: [o.r[0], o.r[1], o.r[2]] });
     };
-    const sw = (r) => [r[0] * slim, r[1], r[2]];
+    const sw = (r) => [r[0] * slim2, r[1], r[2]];
     m.ell({ tag: "ribcage", bone: "spine3", c: [0, 0.296, 0.1], r: sw([0.048, 0.082, 0.125]), axis: norm([0, 0.12, -1]), k: 0 });
     m.ell({ tag: "brisket", bone: "chest", c: [0, 0.24, 0.185], r: sw([0.031, 0.042, 0.065]), axis: norm([0, -0.35, 1]), k: 0.035 });
     m.ell({ tag: "pectoral", bone: "chest", c: [0, 0.272, 0.25], r: sw([0.034, 0.042, 0.034]), k: 0.03 });
@@ -55248,9 +55248,9 @@ void main() {
     m.ell({ tag: "pelvis", bone: "pelvis", c: [0, 0.333, -0.17], r: sw([0.036, 0.046, 0.065]), k: 0.035 });
     m.ell({ tag: "croup", bone: "pelvis", c: [0, 0.36, -0.165], r: sw([0.028, 0.022, 0.06]), k: 0.025 });
     for (const s of [1, -1]) {
-      m.ell({ tag: "rump", bone: "pelvis", c: [0.022 * s * slim, 0.31, -0.212], r: [0.022, 0.038, 0.028], k: 0.025 });
+      m.ell({ tag: "rump", bone: "pelvis", c: [0.022 * s * slim2, 0.31, -0.212], r: [0.022, 0.038, 0.028], k: 0.025 });
     }
-    m.ell({ tag: "cape", bone: "chest", c: [0, 0.362, 0.2], r: [0.04 * slim, 0.036, 0.075], axis: norm([0, 0.25, 1]), k: 0.04 });
+    m.ell({ tag: "cape", bone: "chest", c: [0, 0.362, 0.2], r: [0.04 * slim2, 0.036, 0.075], axis: norm([0, 0.25, 1]), k: 0.04 });
     m.cone({ tag: "neck", bone: "neck1", a: [0, 0.312, 0.228], b: [0, 0.37, 0.278], ra: 0.043, rb: 0.035, k: 0.035 });
     m.cone({ tag: "neck", bone: "neck2", a: [0, 0.37, 0.278], b: [0, 0.41, 0.315], ra: 0.035, rb: 0.03, k: 0.025 });
     m.ell({ tag: "nape", bone: "neck1", c: [0, 0.4, 0.265], r: [0.024, 0.018, 0.058], axis: norm([0, 0.55, 1]), k: 0.025 });
@@ -55280,8 +55280,8 @@ void main() {
       const ef = eyeFrame(s);
       const at = (u2, v, w) => add(add(add(ef.c, mul(ef.x, u2)), mul(ef.y, v)), mul(ef.z, w));
       ellY({ ...H, tag: "orbit", c: at(-15e-4 * s, -4e-4, 0.0142), ydir: ef.y, lateral: ef.x, r: [0.0135, 94e-4, 68e-4], k: 6e-3, carve: true });
-      m.sphere({ ...H, tag: "eyelid", c: ef.c, rad: EYE18.r + EYE18.lid, k: 4e-3 });
-      m.lens({ ...H, tag: "eyesocket", c: add(ef.c, mul(ef.y, EYE18.off)), x: ef.x, y: ef.y, z: ef.z, R: EYE18.R, d: EYE18.d, zMin: -15e-4, zMax: 0.018, k: 16e-4, carve: true });
+      m.sphere({ ...H, tag: "eyelid", c: ef.c, rad: EYE19.r + EYE19.lid, k: 4e-3 });
+      m.lens({ ...H, tag: "eyesocket", c: add(ef.c, mul(ef.y, EYE19.off)), x: ef.x, y: ef.y, z: ef.z, R: EYE19.R, d: EYE19.d, zMin: -15e-4, zMax: 0.018, k: 16e-4, carve: true });
       m.sphere({ ...H, tag: "nostril", c: hl16([72e-4 * s, -9e-3, 0.161]), rad: 23e-4, k: 14e-4, carve: true });
       m.cone({ ...H, tag: "canine", a: hl16([85e-4 * s, -0.036, 0.118]), b: hl16([8e-3 * s, -0.047, 0.116]), ra: 22e-4, rb: 7e-4, k: 14e-4 });
     }
@@ -58457,7 +58457,7 @@ void main() {
     if (adult && (male || (params.udder ?? 0.5) > 0.05)) head.push({ name: "udder", part: "udder", bmin: [-0.11, 0.17, -0.44 + HQ], bmax: [0.11, male ? 0.62 : 0.56, -0.2 + HQ], h: (male ? 5e-3 : 42e-4) * r, F: 6, rigidBone: "udder" });
     if (params.horns && params.horns.len > 0) {
       const h = hornCell(params, r), hT = hornTipCell(params);
-      const box3 = (part, hh, from, to) => {
+      const box4 = (part, hh, from, to) => {
         const bmin = [1e9, 1e9, 1e9], bmax = [-1e9, -1e9, -1e9];
         for (const s of [1, -1]) {
           const pth = hornPath2(params, s), J8 = hornSplit(params, pth);
@@ -58472,9 +58472,9 @@ void main() {
         }
         head.push({ name: part, part, bmin, bmax, h: hh, F: 6, rigidBone: "head" });
       };
-      const split2 = hornSplit(params, hornPath2(params, 1)) >= 0;
-      box3("horn", h, () => 0, (J8, n) => split2 ? J8 : n);
-      if (split2) box3("horntip", hT, (J8) => J8 - 2, (J8, n) => n);
+      const split = hornSplit(params, hornPath2(params, 1)) >= 0;
+      box4("horn", h, () => 0, (J8, n) => split ? J8 : n);
+      if (split) box4("horntip", hT, (J8) => J8 - 2, (J8, n) => n);
     }
     return {
       jobs: [
@@ -63126,18 +63126,18 @@ void main() {
         },
         apply(P, w, inst) {
           const t = inst.t, D3 = inst.dur;
-          const open = smooth2(0.35, 1.4, t) * (1 - smooth2(D3 - 1.2, D3 - 0.35, t));
+          const open2 = smooth2(0.35, 1.4, t) * (1 - smooth2(D3 - 1.2, D3 - 0.35, t));
           const pose13 = smooth2(0, 0.8, t) * (1 - smooth2(D3 - 0.9, D3, t)) * w;
           mx(P, "lookW", 0, pose13);
-          mx(P, "headPitch", -0.3 - 0.12 * open, pose13);
+          mx(P, "headPitch", -0.3 - 0.12 * open2, pose13);
           mx(P, "headRaise", 0.02, pose13);
           mx(P, "neckReach", -0.015, pose13);
-          mx(P, "jaw", 0.05 + 0.95 * open, pose13);
+          mx(P, "jaw", 0.05 + 0.95 * open2, pose13);
           mx(P, "jawOmega", 7, pose13);
-          mx(P, "eyelid", 0.9 * open, pose13);
-          mx(P, "earFlat", 0.7 * open, pose13);
+          mx(P, "eyelid", 0.9 * open2, pose13);
+          mx(P, "earFlat", 0.7 * open2, pose13);
           mx(P, "earTwitch", 0, pose13);
-          mx(P, "breathAmp", 2.2, pose13 * open);
+          mx(P, "breathAmp", 2.2, pose13 * open2);
           mx(P, "breathRate", 0.4, pose13);
         }
       };
@@ -63623,20 +63623,20 @@ void main() {
   }
   function earLeaf(base2, S4, params) {
     const sp = earSpine(base2, S4, params);
-    const { F, type, pts: spine, fr, steps: STEPS, W, L } = sp;
+    const { F, type, pts: spine, fr, steps: STEPS2, W, L } = sp;
     const res = params.tierRes ?? 1;
     const tMin = (res >= 1.9 ? 2.3 : 1.8) * EAR_CELL * res;
     const at = (kf) => {
-      const k = Math.min(STEPS - 1, Math.max(0, Math.floor(kf))), f = kf - k, A = fr[k], Bf = fr[k + 1];
+      const k = Math.min(STEPS2 - 1, Math.max(0, Math.floor(kf))), f = kf - k, A = fr[k], Bf = fr[k + 1];
       const h = norm4(add3(mul3(A.h, 1 - f), mul3(Bf.h, f))), l = norm4(add3(mul3(A.l, 1 - f), mul3(Bf.l, f)));
       return { p: add3(mul3(spine[k], 1 - f), mul3(spine[k + 1], f)), h, l };
     };
     const wph = (params.coatSeed || 0) % 628 / 100 + (S4 === "L" || S4 === 1 ? 0 : 2.1);
     const half = (kf) => {
-      const t = kf / STEPS;
+      const t = kf / STEPS2;
       return Math.max(1e-4, earW(type, t) * W * (1 + (F.wave || 0) * Math.sin(2 * PI5 * 3.4 * t + wph) * sstep2(0.1, 0.35, t)));
     };
-    const cupAt = (kf) => F.cup[0] + (F.cup[1] - F.cup[0]) * (kf / STEPS);
+    const cupAt = (kf) => F.cup[0] + (F.cup[1] - F.cup[0]) * (kf / STEPS2);
     const P = (kf, a) => {
       const { p, h, l } = at(kf), w = half(kf), kap = cupAt(kf) / w, x = a * w;
       return add3(add3(p, mul3(l, Math.sin(kap * x) / kap)), mul3(h, (1 - Math.cos(kap * x)) / kap));
@@ -63651,7 +63651,7 @@ void main() {
       return Math.max(t, tMin);
     };
     const NS = F.ns, NA = F.na;
-    const st2 = (i) => i * STEPS / NS;
+    const st2 = (i) => i * STEPS2 / NS;
     const segs = [], outline = [base2];
     for (let i = 0; i < NS; i++) {
       for (let j = 0; j < NA; j++) {
@@ -63671,7 +63671,7 @@ void main() {
           zs.push(dot4(d, n));
         }
         const curve = lsq(rows, zs);
-        const hc = [thick(k0 / STEPS, a0), thick(k1 / STEPS, a0), thick(k1 / STEPS, a1), thick(k0 / STEPS, a1)].map((t) => t / 2);
+        const hc = [thick(k0 / STEPS2, a0), thick(k1 / STEPS2, a0), thick(k1 / STEPS2, a1), thick(k0 / STEPS2, a1)].map((t) => t / 2);
         const [h0, gu, gv] = lsq(q2.map(([x, y]) => [1, x, y]), hc);
         const hEdge = (c0, c1) => (hc[c0] + hc[c1]) / 2;
         const ext = [j === 0 ? 0 : hEdge(0, 1), i === NS - 1 ? 0 : hEdge(1, 2), j === NA - 1 ? 0 : hEdge(2, 3), hEdge(3, 0)];
@@ -63683,7 +63683,7 @@ void main() {
         }
       }
     }
-    const mid2 = (s, a) => ({ p: P(clamp012(s) * STEPS, a), n: Nrm(clamp012(s) * STEPS, a) });
+    const mid2 = (s, a) => ({ p: P(clamp012(s) * STEPS2, a), n: Nrm(clamp012(s) * STEPS2, a) });
     return { base: base2, along: norm4(sub2(sp.tip, base2)), L, W, segs, pts: outline, mid: mid2, tip: sp.tip, type };
   }
   function lsq(A, z) {
@@ -69452,10 +69452,10 @@ void main() {
     if (r < 1.9) {
       const ht = TL * (params.variant === "white" ? 11e-4 : 9e-4) * Math.min(r, 1.6);
       const y0 = Math.min(G23.yC, G23.yF), y1 = Math.max(G23.yC, G23.yF);
-      const box3 = (dy0, dy1) => ({ bmin: [-0.11 * TL, y0 + dy0 * TL, G23.z(M2.uC + 0.015)], bmax: [0.11 * TL, y1 + dy1 * TL, G23.z(M2.uF) + 0.01 * TL] });
+      const box4 = (dy0, dy1) => ({ bmin: [-0.11 * TL, y0 + dy0 * TL, G23.z(M2.uC + 0.015)], bmax: [0.11 * TL, y1 + dy1 * TL, G23.z(M2.uF) + 0.01 * TL] });
       jobs.push([
-        { name: "uteeth", part: "uteeth", ...box3(-0.025, 0.025), h: ht, F: 4, rigidBone: "upperJaw" },
-        { name: "lteeth", part: "lteeth", ...box3(-0.025, 0.025), h: ht, F: 4, rigidBone: "jaw" }
+        { name: "uteeth", part: "uteeth", ...box4(-0.025, 0.025), h: ht, F: 4, rigidBone: "upperJaw" },
+        { name: "lteeth", part: "lteeth", ...box4(-0.025, 0.025), h: ht, F: 4, rigidBone: "jaw" }
       ]);
     }
     return { jobs, fade: () => 1 };
@@ -72153,10 +72153,285 @@ void main() {
     }
   });
 
-  // node_modules/procedural-animals/src/species/snake/sculpt.js
+  // src/snake-model/mouth.js
+  function mouthAt(x, y, along, turn2, back, inward, youth, jaw) {
+    const wide = Math.max(0.02, hollow(along, youth, jaw)), at = Math.min(1.2, Math.abs(x) / wide);
+    const facing = Math.max((turn2 - 0.2) / 0.4, inward ? (turn2 + 0.4) / 0.4 : -1, along < 0.3 ? (back - 0.2) / 0.4 : -1);
+    if (jaw && y > 0.04 && sheath(x, y, along) < 0.012) return 1;
+    const high = jaw ? y - 0.035 : 0.172 - 0.066 * at ** 2 + 0.016 - y;
+    return Math.max(-1, Math.min(1, facing, (wide + 8e-3 - Math.abs(x)) / 0.016, high / 0.012, (0.97 - along) / 0.02, (along + 0.06) / 0.02));
+  }
+  function sculptFangs(model3, base2, long, youth, kind) {
+    const wide = FANG.apart * slim(0.72, youth), part = { bone: "fang", group: "fang", part: "fang" };
+    const reach = kind === "long" ? 1.38 : 1, stout = kind === "crystal" ? 1.25 : kind === "long" ? 1.12 : 1;
+    const fang = (across, size, end) => {
+      const at = (t) => [base2[0] + across * long, base2[1] + long * size * (0.075 * t ** 2 - 0.012 * Math.sin(Math.PI * t)), base2[2] - long * FANG.long * size * t];
+      const thick = (t) => long * stout * (0.0205 * (1 - t) ** 0.75 + 12e-4);
+      for (let i = 0; i < 12 * end; i++) model3.cone({ ...part, tag: "fang", a: at(i / 12), b: at((i + 1) / 12), ra: thick(i / 12), rb: thick((i + 1) / 12), k: 2e-3 * long });
+      return at;
+    };
+    for (const side of [1, -1]) {
+      const at = fang(side * wide, reach, kind === "chipped" && side === 1 ? 0.58 : 1);
+      if (kind === "double") fang(side * (wide - 0.052), 0.84, 1);
+      if (kind === "venom") {
+        const tip = at(1);
+        model3.ell({ ...part, tag: "drop", c: [tip[0], tip[1], tip[2] - 0.012 * long], r: [0.0145 * long, 0.0145 * long, 0.021 * long], k: 6e-3 * long });
+      }
+      model3.ell({ ...part, tag: "sheath", c: [base2[0] + side * (wide - (kind === "double" ? 0.022 : 0)) * long, base2[1], base2[2] - 0.026 * long], r: [(kind === "double" ? 0.058 : 0.034) * long, 0.04 * long, 0.066 * long], axis: [0, 0.05, -1], k: 0.012 * long });
+    }
+  }
+  function fangBox(base2, long) {
+    return { bmin: [-0.2 * long, base2[1] - 0.09 * long, base2[2] - (FANG.long * 1.4 + 0.04) * long], bmax: [0.2 * long, base2[1] + 0.16 * long, base2[2] + 0.09 * long] };
+  }
+  var mix2, ABOVE, BELOW, LIP, slim, hollow, both, open, TONGUE3, sheath, floorOf, roofOf, FANG, FANGS;
+  var init_mouth = __esm({
+    "src/snake-model/mouth.js"() {
+      mix2 = (rows, at) => {
+        let i = 0;
+        while (i < rows.length - 2 && at > rows[i + 1][0]) i++;
+        const [a, b] = [rows[i], rows[i + 1]], t = Math.min(1, Math.max(0, (at - a[0]) / (b[0] - a[0])));
+        return a[1] + (b[1] - a[1]) * t;
+      };
+      ABOVE = [[0, 0.13], [0.07, 0.2], [0.14, 0.252], [0.3, 0.29], [0.46, 0.27], [0.6, 0.242], [0.72, 0.214], [0.84, 0.18], [0.94, 0.134], [1.02, 0.08]];
+      BELOW = [[0, 0.11], [0.08, 0.19], [0.2, 0.25], [0.45, 0.238], [0.7, 0.18], [0.86, 0.128], [0.95, 0.082], [1, 0.05]];
+      LIP = 0.022;
+      slim = (along, youth) => {
+        const ease2 = (a, b) => {
+          const t = Math.min(1, Math.max(0, (along - a) / (b - a)));
+          return t * t * (3 - 2 * t);
+        };
+        return 1 - youth * (0.13 * (1 - ease2(0.25, 0.6)) + 0.17 * ease2(0.66, 1));
+      };
+      hollow = (along, youth, jaw) => mix2(jaw ? BELOW : ABOVE, along) * slim(along, youth) - LIP;
+      both = (a, b, k) => {
+        const h = Math.max(k - Math.abs(a - b), 0) / k;
+        return Math.max(a, b) + h * h * k * 0.25;
+      };
+      open = (x, along, wide) => both(Math.abs(x) - wide, Math.max(0.02 - along, along - 0.945 + 2.2 * x * x), 0.09);
+      TONGUE3 = { high: 0.063, out: 0.47 };
+      sheath = (x, y, along) => {
+        const front = Math.max(0, along - (TONGUE3.out - 0.1)) / 0.1, back = Math.max(0, 0.16 - along) / 0.16;
+        const k = Math.hypot(x / 0.044, (y - 0.05) / 0.038, front, back);
+        return (k - 1) * 0.038;
+      };
+      floorOf = (youth) => (x, y, along) => {
+        const wide = Math.max(0.02, hollow(along, youth, true)), at = Math.min(1.2, Math.abs(x) / wide);
+        return both(both(open(x, along, wide), 0.04 + 0.055 * at ** 3 - y, 0.03), -sheath(x, y, along), 0.024) * 0.8;
+      };
+      roofOf = (youth) => (x, y, along) => {
+        const wide = Math.max(0.02, hollow(along, youth, false)), at = Math.min(1.2, Math.abs(x) / wide);
+        return both(open(x, along, wide), y - 0.172 + 0.066 * at ** 2 + 8e-3 * Math.exp(-((x / 0.018) ** 2)), 0.03) * 0.8;
+      };
+      FANG = { long: 0.285, apart: 0.128 };
+      FANGS = ["ivory", "long", "chipped", "double", "venom", "obsidian", "golden", "crystal"];
+    }
+  });
+
+  // src/snake-model/head.js
+  function sections(rows) {
+    const from = rows[0][0], to = rows.at(-1)[0], table = new Float64Array((STEPS + 1) * 8);
+    const slope = (i, c) => {
+      const a = rows[Math.max(0, i - 1)], b = rows[Math.min(rows.length - 1, i + 1)];
+      return (b[c] - a[c]) / (b[0] - a[0]);
+    };
+    for (let s = 0, i = 0; s <= STEPS; s++) {
+      const at = from + (to - from) * s / STEPS;
+      while (i < rows.length - 2 && at > rows[i + 1][0]) i++;
+      const a = rows[i], b = rows[i + 1], long = b[0] - a[0], t = (at - a[0]) / long;
+      for (let c = 1; c <= 8; c++) {
+        table[s * 8 + c - 1] = (2 * t ** 3 - 3 * t * t + 1) * a[c] + (t ** 3 - 2 * t * t + t) * long * slope(i, c) + (3 * t * t - 2 * t ** 3) * b[c] + (t ** 3 - t * t) * long * slope(i + 1, c);
+      }
+    }
+    return { from, to, table };
+  }
+  function through({ from, to, table }, blunt) {
+    const P = new Float64Array(15 + 16);
+    P[14] = 8;
+    const corner = (i, x, y) => {
+      P[15 + i * 2] = x;
+      P[16 + i * 2] = y;
+      P[15 + (7 - i) * 2] = -x;
+      P[16 + (7 - i) * 2] = y;
+    };
+    const row = new Float64Array(8);
+    return (x, y, z) => {
+      const at = Math.min(STEPS - 1e-6, Math.max(0, (z - from) / (to - from) * STEPS)), i = Math.floor(at), t = at - i;
+      for (let c = 0; c < 8; c++) row[c] = table[i * 8 + c] * (1 - t) + table[i * 8 + 8 + c] * t;
+      const [crown, browX, browY, cheekX, cheekY, lipX, lipY, round] = row, low = lipY + round, high = (v) => Math.max(low, v - round);
+      corner(0, Math.max(4e-3, browX * 0.35), high(crown));
+      corner(1, Math.max(6e-3, browX - round * 0.8), high(browY));
+      corner(2, Math.max(8e-3, cheekX - round), Math.max(low, cheekY));
+      corner(3, Math.max(6e-3, lipX - round), low);
+      const side = polySD(P, x, y) - round;
+      return smoothMax(smoothMax(side, z - to, blunt), from - z, 0.02) * 0.85;
+    };
+  }
+  function sculptHead(model3, base2, long, neck, youth = 0) {
+    const upper = through(sections(shaped(UPPER, youth)), 0.07), lower = through(sections(shaped(LOWER, youth)), 0.09), tip = slim(0.9, youth), pit = slim(0.775, youth);
+    const at = (x, y, z) => [base2[0] + x * long, base2[1] + y * long, base2[2] + z * long], both2 = (add4) => {
+      add4(1);
+      add4(-1);
+    };
+    const loft2 = (measure, o) => {
+      const shape = model3.ell({ c: at(0, 0.2, 0.5), r: [long, long, long], ...o });
+      shape.measure = (x, y, z) => measure((x - base2[0]) / long, (y - base2[1]) / long, (z - base2[2]) / long) * long;
+    };
+    const head = { bone: "head" }, jaw = { bone: "jaw", group: "jaw", part: "jaw" };
+    model3.cone({ ...head, tag: "nape", a: at(0, 0.165, 0.1), b: [0, neck * 0.64, base2[2] - 0.3 * long], ra: 0.15 * long, rb: neck * 1.02, k: 0.05 * long });
+    loft2(upper, { ...head, tag: "cranium", k: 0.1 * long });
+    both2((s) => model3.ell({
+      ...head,
+      tag: "brow",
+      c: at(0.166 * s, 0.357, 0.65),
+      r: [0.072 * long, 0.019 * long, 0.128 * long],
+      axis: [-0.2 * s, -0.17, 1],
+      up: [-0.2 * s, 1, 0.17],
+      k: 0.012 * long
+    }));
+    both2((s) => model3.ell({ ...head, tag: "nasal", c: at(0.14 * s * tip, 0.225, 0.895), r: [0.04 * long, 0.055 * long, 0.06 * long], k: 0.03 * long }));
+    return {
+      /** The openings, cut after the eye sockets. */
+      cut() {
+        both2((s) => model3.ell({ ...head, tag: "nostril", c: at(0.19 * s * tip, 0.232, 0.9), r: [0.045 * long, 0.03 * long, 0.021 * long], axis: [0, 0.35, 1], k: 8e-3 * long, carve: true }));
+        both2((s) => model3.ell({ ...head, tag: "pit", c: at(0.215 * s * pit, 0.172, 0.775), r: [0.062 * long, 0.029 * long, 0.034 * long], k: 0.01 * long, carve: true }));
+        model3.ell({ ...head, tag: "notch", c: at(0, 0.13, 1.02), r: [0.026 * long, 0.024 * long, 0.06 * long], k: 8e-3 * long, carve: true });
+        loft2(roofOf(youth), { ...head, tag: "roof", k: 8e-3 * long, carve: true });
+      },
+      jaw() {
+        loft2(lower, { ...jaw, tag: "mandible", k: 0 });
+        loft2(floorOf(youth), { ...jaw, tag: "floor", k: 8e-3 * long, carve: true });
+      }
+    };
+  }
+  function sculptTongue(model3, root2, fork, tip, long) {
+    const ribbon = model3.ell({ bone: "tongue", group: "tongue", part: "tongue", tag: "tongue", c: [0, root2[1], (root2[2] + fork[2]) / 2], r: [long, long, long], k: 0 });
+    ribbon.measure = (x, y, z) => {
+      const across = Math.max(Math.abs(x) - 0.01 * long, 0), up3 = y - root2[1] + 0.1 * across, end = Math.max(root2[2] - z, z - fork[2] - 0.012 * long, 0);
+      return Math.hypot(across, up3, end) - 92e-4 * long;
+    };
+    const tine = (s, t) => [s * long * (9e-3 + 0.012 * t + 0.062 * t ** 2.4), fork[1] + long * 0.03 * t ** 2.6, fork[2] - 0.03 * long + (tip[2] + 0.03 * long - fork[2]) * t];
+    for (const s of [1, -1]) for (let i = 0; i < 9; i++) {
+      const t = i / 9, size = 1 - 0.72 * t;
+      model3.cone({ bone: "tongueTip", group: "tongue", part: "fork", tag: "fork", a: tine(s, t), b: tine(s, t + 1 / 9), ra: 0.01 * long * size, rb: 0.01 * long * (size - 0.08), k: 2e-3 * long });
+    }
+  }
+  var UPPER, LOWER, STEPS, smoothMax, shaped, known, EYE16;
+  var init_head = __esm({
+    "src/snake-model/head.js"() {
+      init_sdf();
+      init_mouth();
+      UPPER = [
+        [-0.24, 0.27, 0.085, 0.24, 0.125, 0.165, 0.085, 0.06, 0.06],
+        [-0.1, 0.318, 0.135, 0.268, 0.212, 0.172, 0.15, 0.028, 0.1],
+        [0.02, 0.372, 0.2, 0.3, 0.32, 0.182, 0.24, 0.03, 0.12],
+        [0.14, 0.402, 0.238, 0.322, 0.36, 0.185, 0.292, 0.05, 0.118],
+        [0.3, 0.408, 0.228, 0.344, 0.344, 0.186, 0.292, 0.07, 0.1],
+        [0.46, 0.398, 0.204, 0.362, 0.298, 0.186, 0.268, 0.078, 0.076],
+        [0.6, 0.378, 0.196, 0.364, 0.254, 0.188, 0.24, 0.085, 0.048],
+        [0.72, 0.35, 0.18, 0.34, 0.225, 0.184, 0.214, 0.094, 0.04],
+        [0.84, 0.314, 0.15, 0.308, 0.194, 0.18, 0.182, 0.106, 0.036],
+        [0.94, 0.284, 0.112, 0.278, 0.152, 0.18, 0.138, 0.12, 0.034],
+        [1.02, 0.258, 0.07, 0.25, 0.094, 0.18, 0.082, 0.132, 0.034]
+      ];
+      LOWER = [
+        [0.02, 0.15, 0.176, 0.134, 0.2, 0.088, 0.15, 0.024, 0.046],
+        [0.2, 0.132, 0.254, 0.116, 0.276, 0.074, 0.19, 0.012, 0.044],
+        [0.45, 0.114, 0.236, 0.102, 0.254, 0.064, 0.164, 2e-3, 0.04],
+        [0.7, 0.116, 0.178, 0.106, 0.194, 0.066, 0.112, 4e-3, 0.038],
+        [0.86, 0.128, 0.126, 0.118, 0.142, 0.076, 0.076, 0.014, 0.036],
+        [1, 0.142, 0.052, 0.132, 0.064, 0.098, 0.03, 0.046, 0.034]
+      ];
+      STEPS = 200;
+      smoothMax = (a, b, k) => {
+        const h = Math.max(k - Math.abs(a - b), 0) / k;
+        return Math.max(a, b) + h * h * k * 0.25;
+      };
+      shaped = (rows, youth) => rows.map(([along, ...row]) => {
+        const k = slim(along, youth), round = 1 + 0.35 * youth * Math.max(0, along - 0.6) / 0.4;
+        return [along, ...row.map((v, i) => i === 1 || i === 3 || i === 5 ? v * k : i === 7 ? v * round : i === 0 && row[0] > 0.2 ? v * (1 + 0.04 * youth) : v)];
+      });
+      known = SDFModel.dist;
+      SDFModel.dist = (shape, x, y, z) => shape.measure ? shape.measure(x, y, z) : known(shape, x, y, z);
+      EYE16 = { r: 29e-4, at: [98e-4, 96e-4, 0.0333], yaw: 1.12, pitch: 0.06 };
+    }
+  });
+
+  // src/snake-model/rattle.js
+  function ringsOf(count) {
+    const sizes = [], starts = [0];
+    for (let i = 0; i < count; i++) {
+      sizes.push(count === 1 ? 0.9 : WIDTHS[count - 1 - i] / WIDTHS[count - 1]);
+      starts.push(starts[i] + sizes[i] * (count === 1 ? 2.1 : i === count - 1 ? 1.25 : 0.74));
+    }
+    return { sizes, starts };
+  }
+  function swell(t, button) {
+    if (button && t > 0.36) return Math.sqrt(Math.max(4e-4, 1 - ((t - 0.36) / 0.64) ** 2.3));
+    const x = t < 0.36 ? (0.36 - t) / 0.36 : (t - 0.36) / 0.64;
+    return 1 - 0.25 * x ** (t < 0.36 ? 5 : 2.5) - 0.022 * Math.exp(-(((t - 0.74) / 0.06) ** 2));
+  }
+  function rattleBox(end, tail, count, split) {
+    const { high, y0, z0, long } = sizeOf(end, tail, count, split), wide = high * 0.8 + (split ? high * APART + LEAN * long : 0);
+    return { bmin: [-wide, y0 - high * 1.15, z0 - long - high * 0.2], bmax: [wide, y0 + high * 1.15, z0 + high * 0.2] };
+  }
+  function sculptRattle(model3, bone, end, tail, count, split) {
+    const { sizes, starts } = ringsOf(count), { high, y0, z0, long } = sizeOf(end, tail, count, split);
+    const rattle2 = (side) => {
+      const shape = model3.ell({ bone, part: "rattle", group: "rattle", tag: "rattle", c: [0, y0, z0 - long / 2], r: [long, long, long], k: 0 });
+      const ring = (i, x, y, s) => {
+        const from2 = starts[i], size = sizes[i], len2 = starts[i + 1] - from2, button = i === count - 1;
+        const a = Math.sin(i * 12.9 + 1.7 + side), b = Math.sin(i * 7.3 + 0.6 + side), mid2 = s - from2 - len2 / 2;
+        const px2 = x - 0.035 * a * size - 0.05 * b * mid2, py2 = y - 0.03 * b * size - 0.055 * a * mid2;
+        const t = (s - from2) / len2, wide = size * swell(clamp5(t, 0, 1), button);
+        const lobe = (up3) => {
+          const qx = px2 / (0.64 * wide), qy = (py2 - up3 * 0.37 * wide) / (0.63 * wide), k0 = Math.hypot(qx, qy);
+          return k0 * (k0 - 1) / Math.max(1e-6, Math.hypot(qx / (0.64 * wide), qy / (0.63 * wide)));
+        };
+        const p = lobe(1), q = lobe(-1), k = 0.1 * size, h = Math.max(k - Math.abs(p - q), 0) / k;
+        return Math.max(Math.min(p, q) - h * h * k * 0.25, Math.max(from2 - s, s - starts[i + 1]));
+      };
+      shape.measure = (px2, py2, pz2) => {
+        const s = (z0 - pz2) / high, y = (py2 - y0) / high, x = px2 / high - side * (APART + LEAN * Math.max(0, s));
+        let d = 1e9;
+        for (let i = 0; i < count; i++) if (s > starts[i] - 0.8 && s < starts[i + 1] + 0.8) d = Math.min(d, ring(i, x, y, s));
+        if (d === 1e9) d = Math.max(-s, s - starts[count], Math.hypot(x, y) - 1);
+        if (count > 1) d = Math.min(d, Math.max(Math.hypot(x / 0.4, y / 0.62) - sizes[count - 1], -s, s - starts[count - 1] - 0.2) * 0.4);
+        return d * high * 0.72;
+      };
+    };
+    if (split) {
+      rattle2(1);
+      rattle2(-1);
+    } else rattle2(0);
+    const from = end[2] + tail * 5.5, to = z0 - high * 0.2, long_ = from - to;
+    const sleeve = model3.ell({ bone, tag: "tailtip", c: [0, y0, (from + to) / 2], r: [high * 2, high * 2, long_], k: tail * 0.3 });
+    sleeve.measure = (x, y, z) => {
+      const t = clamp5((from - z) / long_, 0, 1), ease2 = t * t * (3 - 2 * t), lip = Math.max(0, t - 0.93) / 0.07;
+      const wide = tail * (1.04 + (split ? 0.62 : -0.02) * ease2) * (1 - 0.1 * lip * lip), tall = (tail + (high * 1.03 - tail) * ease2) * (1 - 0.06 * lip * lip);
+      const mid2 = end[1] + (y0 - end[1]) * ease2, qx = x / wide, qy = (y - mid2) / tall, k0 = Math.hypot(qx, qy);
+      const side = k0 * (k0 - 1) / Math.max(1e-6, Math.hypot(qx / wide, qy / tall));
+      return Math.max(side, z - from, to - z) * 0.8;
+    };
+  }
+  var clamp5, ringCount, WIDTHS, LEAN, APART, sizeOf;
+  var init_rattle = __esm({
+    "src/snake-model/rattle.js"() {
+      clamp5 = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
+      ringCount = (look) => look.stage === "newborn" ? 1 : clamp5(Number(look.rattleCount) || 5, 3, 8);
+      WIDTHS = [6.8, 8.2, 9.5, 11.1, 12.3, 13.7, 14.3, 15];
+      LEAN = 0.15;
+      APART = 0.4;
+      sizeOf = (end, tail, count, split) => {
+        const high = tail * (split ? 1.12 : 1.42);
+        return { high, y0: Math.max(end[1], high + 3e-4), z0: end[2] - tail * 0.52, long: ringsOf(count).starts[count] * high };
+      };
+    }
+  });
+
+  // src/snake-model/sculpt.js
   function eyeSpec(params) {
     const B15 = bodyPlan(params);
-    const e = B15.P.eye, k = B15.kH * (params.age === "juvenile" ? 1.15 : 1);
+    const e = B15.P.eye, k = B15.kH * (1 + 0.24 * (params.youth ?? 0));
     const r = e.r * k;
     return {
       c: [e.at[0] * B15.kH, e.at[1] * B15.kH, e.at[2] * B15.kH],
@@ -72196,75 +72471,69 @@ void main() {
       m.cone({ tag: i >= SPINE * (1 - B15.tailFrac) ? "tail" : i < 3 ? "neck" : "body", bone: "spine" + i, a: J8["v" + i], b: J8["v" + (i + 1)], ra: hwAt[i], rb: hwAt[i + 1], k: 0 });
     }
     for (let i = SPINE - 12; i < SPINE; i++) {
+      if (viper && i === SPINE - 1) break;
       const a = J8["v" + i], b = J8["v" + (i + 1)], rr = (hwAt[i] + hwAt[i + 1]) * 0.5;
       m.ell({ tag: "tailtip", bone: "spine" + i, c: lerp2(a, b, 0.5), axis: norm(sub(a, b)), r: [rr * 0.98, rr * 0.98, Math.hypot(...sub(a, b)) * 0.62], k: 0, thin: true });
     }
-    if (viper) {
-      m.ell({ ...HB, tag: "cranium", c: hl16([0, yB + 0.62 * H, 0.36 * hL]), r: [0.33 * W, 0.34 * H, 0.36 * hL], k: 4e-3 });
-      sym((s) => m.ell({ ...HB, tag: "gland", c: hl16([0.31 * W * s, yB + 0.5 * H, 0.22 * hL]), r: [0.28 * W, 0.34 * H, 0.27 * hL], axis: norm([0.35 * s, 0, 1]), k: 5e-3 }));
-      sym((s) => m.ell({ ...HB, tag: "cheek", c: hl16([0.2 * W * s, yB + 0.5 * H, 0.52 * hL]), r: [0.22 * W, 0.3 * H, 0.3 * hL], axis: norm([-0.25 * s, 0, 1]), k: 5e-3 }));
-      m.ell({ ...HB, tag: "snout", c: hl16([0, yB + 0.58 * H, 0.7 * hL]), r: [0.29 * W, 0.28 * H, 0.25 * hL], k: 5e-3 });
-      sym((s) => m.ell({ ...HB, tag: "lip", c: hl16([0.26 * W * s, yB + 0.38 * H, 0.5 * hL]), r: [0.16 * W, 0.16 * H, 0.44 * hL], axis: norm([-0.28 * s, 0, 1]), k: 4e-3 }));
-      m.sphere({ ...HB, tag: "rostral", c: hl16([0, yB + 0.5 * H, 0.94 * hL]), rad: 0.13 * W, k: 4e-3 });
-      const E2 = eyeSpec(params);
-      sym((s) => m.ell({ ...HB, tag: "brow", c: hl16([E2.c[0] * s * 0.95, E2.c[1] + E2.r * 0.95, E2.c[2]]), r: [E2.r * 1.25, E2.r * 0.5, E2.r * 1.5], k: 15e-4 }));
-    } else {
+    const face2 = viper ? sculptHead(m, [HO[0], 0, HO[2]], hL, hwAt[0], params.youth ?? 0) : null;
+    if (!viper) {
       m.ell({ ...HB, tag: "cranium", c: hl16([0, yB + 0.6 * H, 0.34 * hL]), r: [0.42 * W, 0.4 * H, 0.4 * hL], k: 4e-3 });
       sym((s) => m.ell({ ...HB, tag: "temporal", c: hl16([0.2 * W * s, yB + 0.5 * H, 0.2 * hL]), r: [0.28 * W, 0.36 * H, 0.3 * hL], k: 4e-3 }));
       m.ell({ ...HB, tag: "snout", c: hl16([0, yB + 0.56 * H, 0.72 * hL]), r: [0.29 * W, 0.34 * H, 0.3 * hL], axis: norm([0, -0.08, 1]), k: 5e-3 });
       sym((s) => m.ell({ ...HB, tag: "lip", c: hl16([0.24 * W * s, yB + 0.4 * H, 0.52 * hL]), r: [0.19 * W, 0.2 * H, 0.42 * hL], axis: norm([-0.22 * s, 0, 1]), k: 4e-3 }));
       m.sphere({ ...HB, tag: "rostral", c: hl16([0, yB + 0.5 * H, 0.92 * hL]), rad: 0.17 * W, k: 4e-3 });
     }
-    m.cone({ ...HB, tag: "nape", a: hl16([0, 0, 0.18 * hL]), b: hl16([0, 0, -0.25 * hL]), ra: 0.3 * W, rb: hwAt[0] * 1.02, k: 0.01 });
+    if (!viper) m.cone({ ...HB, tag: "nape", a: hl16([0, 0, 0.18 * hL]), b: hl16([0, 0, -0.25 * hL]), ra: 0.3 * W, rb: hwAt[0] * 1.02, k: 0.01 });
     const E = eyeSpec(params);
     sym((s) => sculptEyeSocket(m, E, HO, s, { bone: "head", orbit: { r: [E.r * 0.95, E.r * 0.8, E.r * 0.45], at: [0, 0, E.r * 1], k: E.r * 0.35 } }));
-    sym((s) => m.sphere({ ...HB, tag: "nostril", c: hl16([0.17 * W * s, yB + 0.62 * H, 0.95 * hL]), rad: 0.04 * W, k: 6e-4, carve: true }));
-    if (viper) sym((s) => m.sphere({ ...HB, tag: "pit", c: hl16([0.33 * W * s, yB + 0.48 * H, 0.8 * hL]), rad: 0.05 * W, k: 6e-4, carve: true }));
-    m.ell({ ...HB, tag: "notch", c: hl16([0, yB + 0.36 * H, 0.99 * hL]), r: [0.07 * W, 0.07 * H, 0.05 * hL], k: 6e-4, carve: true });
-    m.ell({ ...HB, tag: "palate", c: hl16([0, yB + 0.1 * H, 0.62 * hL]), r: [0.33 * W, 0.26 * H, 0.5 * hL], k: 12e-4, carve: true });
+    if (viper) face2.cut();
+    else sym((s) => m.sphere({ ...HB, tag: "nostril", c: hl16([0.17 * W * s, yB + 0.62 * H, 0.95 * hL]), rad: 0.04 * W, k: 6e-4, carve: true }));
+    if (!viper) m.ell({ ...HB, tag: "notch", c: hl16([0, yB + 0.36 * H, 0.99 * hL]), r: [0.07 * W, 0.07 * H, 0.05 * hL], k: 6e-4, carve: true });
+    if (!viper) m.ell({ ...HB, tag: "palate", c: hl16([0, yB + 0.1 * H, 0.62 * hL]), r: [0.33 * W, 0.26 * H, 0.5 * hL], k: 12e-4, carve: true });
     const zMid = (J8.v0[2] + J8["v" + SPINE][2]) * 0.5;
     m.ell({ tag: "belly", bone: "spine" + (SPINE >> 1), c: [0, -0.012, zMid], r: [0.4, 0.012, 3.2], k: 0.18 * hwAt[SPINE >> 1], carve: true });
+    if (viper) face2.jaw();
     const JW = { bone: "jaw", group: "jaw", part: "jaw" };
-    sym((s) => m.cone({ ...JW, tag: "mandible", a: hl16([(viper ? 0.34 : 0.3) * W * s, yB + 0.22 * H, 0.08 * hL]), b: hl16([0.07 * W * s, yB + 0.17 * H, 0.88 * hL]), ra: viper ? 0.14 * H + 0.05 * W : 0.11 * H + 0.03 * W, rb: viper ? 0.1 * H : 0.085 * H, k: 3e-3 }));
-    m.ell({ ...JW, tag: "jawfloor", c: hl16([0, yB + 0.19 * H, 0.46 * hL]), r: [0.3 * W, 0.18 * H, 0.42 * hL], k: 3e-3 });
-    m.sphere({ ...JW, tag: "chin", c: hl16([0, yB + 0.2 * H, 0.9 * hL]), rad: 0.14 * H, k: 3e-3 });
+    if (!viper) sym((s) => m.cone({ ...JW, tag: "mandible", a: hl16([(viper ? 0.34 : 0.3) * W * s, yB + 0.22 * H, 0.08 * hL]), b: hl16([0.07 * W * s, yB + 0.17 * H, 0.88 * hL]), ra: viper ? 0.14 * H + 0.05 * W : 0.11 * H + 0.03 * W, rb: viper ? 0.1 * H : 0.085 * H, k: 3e-3 }));
+    if (!viper) m.ell({ ...JW, tag: "jawfloor", c: hl16([0, yB + 0.19 * H, 0.46 * hL]), r: [0.3 * W, 0.18 * H, 0.42 * hL], k: 3e-3 });
+    if (!viper) m.sphere({ ...JW, tag: "chin", c: hl16([0, yB + 0.2 * H, 0.9 * hL]), rad: 0.14 * H, k: 3e-3 });
     const tb = J8.tongueBase, tf = J8.tongueFork, tt = J8.tongueTip;
     const tr = 7e-4 * B15.kH * (viper ? 1.25 : 1);
-    m.cone({ bone: "tongue", group: "tongue", part: "tongue", tag: "tongue", a: tb, b: add(tf, [0, 0, tr]), ra: tr * 1.1, rb: tr * 0.85, k: 0 });
-    const forkLen = Math.hypot(...sub(tt, tf));
-    sym((s) => m.cone({ bone: "tongueTip", group: "tongue", part: "fork", tag: "fork", a: add(tf, [0, 0, -tr * 0.5]), b: add(tt, [s * forkLen * 0.28, 0, 0]), ra: tr * 0.8, rb: tr * 0.32, k: tr * 0.6 }));
+    if (viper) sculptTongue(m, tb, tf, tt, hL);
+    else {
+      m.cone({ bone: "tongue", group: "tongue", part: "tongue", tag: "tongue", a: tb, b: add(tf, [0, 0, tr]), ra: tr * 1.1, rb: tr * 0.85, k: 0 });
+      const forkLen = Math.hypot(...sub(tt, tf));
+      sym((s) => m.cone({ bone: "tongueTip", group: "tongue", part: "fork", tag: "fork", a: add(tf, [0, 0, -tr * 0.5]), b: add(tt, [s * forkLen * 0.28, 0, 0]), ra: tr * 0.8, rb: tr * 0.32, k: tr * 0.6 }));
+    }
     if (viper) {
-      const fb = J8.fangBase, ft = J8.fangTip;
-      sym((s) => m.cone({ bone: "fang", group: "fang", part: "fang", tag: "fang", a: add(fb, [0.2 * W * s, 0, 0]), b: add(ft, [0.2 * W * s, 0, 0]), ra: 9e-4 * B15.kH, rb: 15e-5, k: 0 }));
+      sculptFangs(m, J8.fangBase, hL, params.youth ?? 0, params.fangs);
     }
     if (P.rattle) {
       const last = "spine" + (SPINE - 1);
-      const a = J8["v" + (SPINE - 1)], b = J8["v" + SPINE];
-      const d = norm(sub(b, a));
-      const nSeg = params.rattleSegs ?? P.rattle.segs;
-      const tip = hwAt[SPINE];
-      const segL = P.rattle.len / P.rattle.segs * (params.shape?.girth ?? 1);
-      for (let k = 0; k < nSeg; k++) {
-        const t = k / Math.max(1, P.rattle.segs - 1);
-        const w = tip * (1.35 - 0.3 * t);
-        const c0 = add(b, mul(d, segL * (k + 0.55)));
-        const c = [c0[0], Math.max(c0[1], w * 0.78 + 3e-4), c0[2]];
-        m.ell({ bone: last, part: "rattle", group: "rattle", tag: "rattle", c, axis: d, r: [w, w * 0.78, segL * 0.62], k: segL * 0.25 });
-        m.ell({ bone: last, part: "rattle", group: "rattle", tag: "rattle", c: add(c, mul(d, segL * 0.35)), axis: d, r: [w * 0.82, w * 0.62, segL * 0.38], k: segL * 0.2 });
-      }
-      m.ell({ bone: last, part: "rattle", group: "rattle", tag: "button", c: ((q) => [q[0], Math.max(q[1], tip * 0.9 + 3e-4), q[2]])(add(b, mul(d, -segL * 0.2))), axis: d, r: [tip * 1.05, tip * 0.9, segL * 0.7], k: 0 });
+      sculptRattle(m, last, J8["v" + SPINE], hwAt[SPINE], params.rattleSegs ?? P.rattle.segs, params.rattleSplit);
     }
     return m;
   }
   var init_sculpt22 = __esm({
-    "node_modules/procedural-animals/src/species/snake/sculpt.js"() {
+    "src/snake-model/sculpt.js"() {
       init_rig23();
+      init_head();
+      init_rattle();
+      init_mouth();
       init_vec();
       init_eyeSocket();
+      PROFILES.rattlesnake.eye = EYE16;
     }
   });
 
-  // node_modules/procedural-animals/src/species/snake/regions.js
+  // node_modules/procedural-animals/src/species/snake/sculpt.js
+  var init_sculpt23 = __esm({
+    "node_modules/procedural-animals/src/species/snake/sculpt.js"() {
+      init_sculpt22();
+    }
+  });
+
+  // node_modules/procedural-animals/src/species/snake/regions.js?own
   function snakeRegions(rig, params, Q2) {
     const J8 = rig.J, B15 = rig.plan, P = B15.P, r = Q2.res;
     let hwMax = 0;
@@ -72311,9 +72580,34 @@ void main() {
     };
   }
   var init_regions22 = __esm({
-    "node_modules/procedural-animals/src/species/snake/regions.js"() {
+    "node_modules/procedural-animals/src/species/snake/regions.js?own"() {
       init_rig23();
       init_vec();
+    }
+  });
+
+  // src/snake-model/regions.js
+  function snakeRegions2(rig, params, quality) {
+    const parts2 = snakeRegions(rig, params, quality);
+    const job = parts2.jobs.flat().find((part) => part.name === "rattle");
+    if (job) Object.assign(job, rattleBox(rig.J["v" + SPINE], rig.plan.hw(1), params.rattleSegs, params.rattleSplit));
+    const fangs = parts2.jobs.flat().find((part) => part.name === "fang");
+    if (fangs) Object.assign(fangs, fangBox(rig.J.fangBase, rig.plan.headLen));
+    return parts2;
+  }
+  var init_regions23 = __esm({
+    "src/snake-model/regions.js"() {
+      init_regions22();
+      init_rig23();
+      init_rattle();
+      init_mouth();
+    }
+  });
+
+  // node_modules/procedural-animals/src/species/snake/regions.js
+  var init_regions24 = __esm({
+    "node_modules/procedural-animals/src/species/snake/regions.js"() {
+      init_regions23();
     }
   });
 
@@ -72623,7 +72917,7 @@ void main() {
   var init_coat22 = __esm({
     "node_modules/procedural-animals/src/species/snake/coat.js"() {
       init_rig23();
-      init_sculpt22();
+      init_sculpt23();
       init_eyeSocket();
       init_coatKit();
       init_vec();
@@ -72731,8 +73025,8 @@ void main() {
   var init_snake2 = __esm({
     "node_modules/procedural-animals/src/species/snake/index.js"() {
       init_rig23();
-      init_sculpt22();
-      init_regions22();
+      init_sculpt23();
+      init_regions24();
       init_coat22();
       init_motion22();
       VARIANTS8 = { corn: "corn", cornsnake: "corn", rattlesnake: "rattlesnake", rattler: "rattlesnake", diamondback: "rattlesnake", viper: "rattlesnake" };
@@ -72780,7 +73074,7 @@ void main() {
         },
         rig: (params) => snakeRig(params),
         sculpt: (m, rig, params) => sculptSnake(m, rig, params),
-        regions: snakeRegions,
+        regions: snakeRegions2,
         coat: snakeCoat,
         eyeSpecs: (params, rig) => [1, -1].map((side) => ({ side, spec: eyeSpec(params), headOrigin: rig.J.v0, bone: "head", look: lookOf(params) })),
         motion: motion22,
@@ -72996,8 +73290,8 @@ void main() {
         for (let k = 0; k < 7; k++) {
           const [ra, rb] = d.legR[k];
           const a = J8[lj[k]], b = J8[lj[k + 1]];
-          const parts = k <= 2 ? ["body", "leg" + key] : ["leg" + key];
-          for (const part of parts) {
+          const parts2 = k <= 2 ? ["body", "leg" + key] : ["leg" + key];
+          for (const part of parts2) {
             const g = { group: key, part, bone: lb[k] };
             if (k === 0) {
               m.cone({ ...g, tag: "coxa", a: add(a, mul(norm(sub(b, a)), -0.6 * M * F)), b, ra: R(ra * thick), rb: R(rb * thick), k: part === "body" ? 0.55 * M * F : 0.1 * M * F });
@@ -73014,7 +73308,7 @@ void main() {
     return m;
   }
   var M, mm2, EYES, MIN_R;
-  var init_sculpt23 = __esm({
+  var init_sculpt24 = __esm({
     "node_modules/procedural-animals/src/species/spider/sculpt.js"() {
       init_rig24();
       init_spider();
@@ -73128,7 +73422,7 @@ void main() {
       }
     };
   }
-  var init_regions23 = __esm({
+  var init_regions25 = __esm({
     "node_modules/procedural-animals/src/species/spider/regions.js"() {
       init_rig24();
       init_spider();
@@ -73442,7 +73736,7 @@ void main() {
   var init_coat23 = __esm({
     "node_modules/procedural-animals/src/species/spider/coat.js"() {
       init_rig24();
-      init_sculpt23();
+      init_sculpt24();
       init_eyeSocket();
       init_coatKit();
       init_vec();
@@ -73530,8 +73824,8 @@ void main() {
   var init_spider2 = __esm({
     "node_modules/procedural-animals/src/species/spider/index.js"() {
       init_rig24();
-      init_sculpt23();
-      init_regions23();
+      init_sculpt24();
+      init_regions25();
       init_coat23();
       init_motion23();
       EYE_LOOK12 = {
@@ -73715,11 +74009,11 @@ void main() {
   }
   function sculptWolf(m, rig, params = {}) {
     const J8 = rig.J;
-    const EYE18 = eyeOf6(params);
+    const EYE19 = eyeOf6(params);
     const mz = params.muzzle || 1, hw = params.headW || 1, ruff = params.ruff ?? 1, juv = params.juv || 0;
     const hl16 = hlOf4(mz, hw);
     const hr = (r) => [r[0] * hw * HS4, r[1] * HS4, r[2] * HS4];
-    const eyeFrame = (s) => eyeFrameOf(EYE18, HEAD_O20, s);
+    const eyeFrame = (s) => eyeFrameOf(EYE19, HEAD_O20, s);
     const ellY = (o) => {
       const y = norm(o.ydir);
       const lat = o.lateral || X17;
@@ -73795,8 +74089,8 @@ void main() {
       const ef = eyeFrame(s);
       const at = (u2, v, w) => add(add(add(ef.c, mul(ef.x, u2)), mul(ef.y, v)), mul(ef.z, w));
       ellY({ ...H, tag: "orbit", c: at(-2e-3 * s, -5e-4, 0.019), ydir: ef.y, lateral: ef.x, r: [0.018, 0.0125, 9e-3], k: 8e-3, carve: true });
-      m.sphere({ ...H, tag: "eyelid", c: ef.c, rad: EYE18.r + EYE18.lid, k: 5e-3 });
-      m.lens({ ...H, tag: "eyesocket", c: add(ef.c, mul(ef.y, EYE18.off)), x: ef.x, y: ef.y, z: ef.z, R: EYE18.R, d: EYE18.d, zMin: -2e-3, zMax: 0.024, k: 22e-4, carve: true });
+      m.sphere({ ...H, tag: "eyelid", c: ef.c, rad: EYE19.r + EYE19.lid, k: 5e-3 });
+      m.lens({ ...H, tag: "eyesocket", c: add(ef.c, mul(ef.y, EYE19.off)), x: ef.x, y: ef.y, z: ef.z, R: EYE19.R, d: EYE19.d, zMin: -2e-3, zMax: 0.024, k: 22e-4, carve: true });
       const [ncx, ncy] = NOSTRIL2.c, nn = noseNormal(ncx * s, ncy);
       m.ell({ ...H, tag: "nostril", c: hl16(noseAt(ncx * s, ncy, 9e-4)), r: hr([NOSTRIL2.r[0], NOSTRIL2.r[1], 5e-3]), axis: nn, up: [0, 1, 0], k: 12e-4, carve: true });
       const [t0, t1] = NOSTRIL2.tail;
@@ -73889,7 +74183,7 @@ void main() {
     return m;
   }
   var EYE_BASE13, eyeOf6, X17, NOSE2, NOSE_TOP, LIP_MARGIN, NOSTRIL2;
-  var init_sculpt24 = __esm({
+  var init_sculpt25 = __esm({
     "node_modules/procedural-animals/src/species/wolf/sculpt.js"() {
       init_rig25();
       init_vec();
@@ -73943,10 +74237,10 @@ void main() {
     };
   }
   var J09, NECK_CUT18, neckS18, eyeCentres5, PATCH6, eyePatchOf;
-  var init_regions24 = __esm({
+  var init_regions26 = __esm({
     "node_modules/procedural-animals/src/species/wolf/regions.js"() {
       init_rig25();
-      init_sculpt24();
+      init_sculpt25();
       init_eyeSocket();
       init_vec();
       J09 = wolfJoints();
@@ -74309,12 +74603,12 @@ void main() {
       lipZone[v] = 1;
       lipSd[v] = partOf[v] === 2 ? SDFModel.evalList(headPrims, p[0], p[1], p[2]) : SDFModel.evalList(jawPrims, p[0], p[1], p[2]);
     }
-    const LIP = lipLineDistance(lipSd, lipZone, weights.neighbors, pos, nV, 0.02);
+    const LIP2 = lipLineDistance(lipSd, lipZone, weights.neighbors, pos, nV, 0.02);
     const LIP_T = (z) => smoothstep2(0.092, 0.108, z);
     const lipBand = (v, w) => {
-      const g = LIP.geo[v];
+      const g = LIP2.geo[v];
       if (!lipZone[v] || g === Infinity) return 1;
-      if (lipSd[v] < 0) return Math.min(LIP.adj[v] ? -g - w : g - 3e-3, -lipSd[v] - 15e-4);
+      if (lipSd[v] < 0) return Math.min(LIP2.adj[v] ? -g - w : g - 3e-3, -lipSd[v] - 15e-4);
       return g - w;
     };
     const furLen = new Float32Array(nV);
@@ -74532,7 +74826,7 @@ void main() {
           }
           const lipOld = dj >= 0 ? dj - band(mix(32e-4, 18e-4, smoothstep2(0.09, 0.12, h[2]))) : -dj - band(15e-4);
           md = Math.min(md, mix(lipOld, lipBand(v, Math.max(16e-4 + 16e-4 * smoothstep2(0.016, 4e-3, ax) * smoothstep2(0.112, 0.12, h[2]), 0.3 * headCell)), LIP_T(h[2])) + 4 * Math.max(0, -0.02 - h[2]));
-          if (lipZone[v] && lipSd[v] >= 0 && LIP.geo[v] < 0.02) fl = Math.min(fl, mix(fl, 6e-4 + 0.5 * Math.max(0, LIP.geo[v] - 12e-4), LIP_T(h[2])));
+          if (lipZone[v] && lipSd[v] >= 0 && LIP2.geo[v] < 0.02) fl = Math.min(fl, mix(fl, 6e-4 + 0.5 * Math.max(0, LIP2.geo[v] - 12e-4), LIP_T(h[2])));
           fl = Math.min(fl, mix(fl, 4e-3, smoothstep2(0.026, 0.01, ax) * smoothstep2(0.108, 0.122, h[2])));
         } else {
           const dh = SDFModel.evalList(headPrims, p[0], p[1], p[2]);
@@ -74554,7 +74848,7 @@ void main() {
           const jf = smoothstep2(0.1, 0.125, h[2]);
           const lipOld = dh >= 0 ? dh - band(h[2] < 0.06 ? 35e-4 : mix(26e-4, 16e-4, smoothstep2(0.09, 0.12, h[2]))) : -dh - band(15e-4);
           md = Math.min(md, mix(lipOld, lipBand(v, Math.max(8e-4, 0.25 * headCell)), LIP_T(h[2])) + 4e-3 * chinSide);
-          if (dh >= 0 && mat === MAT.FUR && lipZone[v]) col = mix3(col, [0.06, 0.052, 0.046], 0.7 * jf * smoothstep2(3e-3, 1e-3, LIP.geo[v]) * smoothstep2(0.012, 6e-3, ax));
+          if (dh >= 0 && mat === MAT.FUR && lipZone[v]) col = mix3(col, [0.06, 0.052, 0.046], 0.7 * jf * smoothstep2(3e-3, 1e-3, LIP2.geo[v]) * smoothstep2(0.012, 6e-3, ax));
         }
         mark = Math.min(mark, md < 0.03 ? md : Math.min(1, 0.03 + (md - 0.03) * 20));
         for (const c of caninePrims) if (SDFModel.dist(c, p[0], p[1], p[2]) < 12e-4) {
@@ -74595,8 +74889,8 @@ void main() {
   var init_coat24 = __esm({
     "node_modules/procedural-animals/src/species/wolf/coat.js"() {
       init_rig25();
-      init_regions24();
-      init_sculpt24();
+      init_regions26();
+      init_sculpt25();
       init_sdf();
       init_vec();
       init_coatKit();
@@ -74973,8 +75267,8 @@ void main() {
   var init_wolf = __esm({
     "node_modules/procedural-animals/src/species/wolf/index.js"() {
       init_rig25();
-      init_sculpt24();
-      init_regions24();
+      init_sculpt25();
+      init_regions26();
       init_coat24();
       init_motion24();
       VARIANTS10 = [["grey", 0.6], ["black", 0.2], ["pale", 0.15], ["tawny", 0.05]];
@@ -75291,7 +75585,7 @@ void main() {
       this.attributes.uv = geometry2.attributes.uv;
       const position = new Vector3();
       const normal = new Vector3();
-      const box3 = new Vector3(width2, height, depth).divideScalar(2).subScalar(radius);
+      const box4 = new Vector3(width2, height, depth).divideScalar(2).subScalar(radius);
       const positions = this.attributes.position.array;
       const normals = this.attributes.normal.array;
       const uvs = this.attributes.uv.array;
@@ -75305,9 +75599,9 @@ void main() {
         normal.y -= Math.sign(normal.y) * halfSegmentSize;
         normal.z -= Math.sign(normal.z) * halfSegmentSize;
         normal.normalize();
-        positions[i + 0] = box3.x * Math.sign(position.x) + normal.x * radius;
-        positions[i + 1] = box3.y * Math.sign(position.y) + normal.y * radius;
-        positions[i + 2] = box3.z * Math.sign(position.z) + normal.z * radius;
+        positions[i + 0] = box4.x * Math.sign(position.x) + normal.x * radius;
+        positions[i + 1] = box4.y * Math.sign(position.y) + normal.y * radius;
+        positions[i + 2] = box4.z * Math.sign(position.z) + normal.z * radius;
         normals[i + 0] = normal.x;
         normals[i + 1] = normal.y;
         normals[i + 2] = normal.z;
@@ -78091,20 +78385,20 @@ void main() {
   };
   function computeBounds(geometry, primitiveDef, parser) {
     const attributes = primitiveDef.attributes;
-    const box3 = new Box3();
+    const box4 = new Box3();
     if (attributes.POSITION !== void 0) {
       const accessor = parser.json.accessors[attributes.POSITION];
       const min = accessor.min;
       const max = accessor.max;
       if (min !== void 0 && max !== void 0) {
-        box3.set(
+        box4.set(
           new Vector3(min[0], min[1], min[2]),
           new Vector3(max[0], max[1], max[2])
         );
         if (accessor.normalized) {
           const boxScale = getNormalizedComponentScale(WEBGL_COMPONENT_TYPES[accessor.componentType]);
-          box3.min.multiplyScalar(boxScale);
-          box3.max.multiplyScalar(boxScale);
+          box4.min.multiplyScalar(boxScale);
+          box4.max.multiplyScalar(boxScale);
         }
       } else {
         console.warn("THREE.GLTFLoader: Missing min/max properties for accessor POSITION.");
@@ -78137,12 +78431,12 @@ void main() {
           }
         }
       }
-      box3.expandByVector(maxDisplacement);
+      box4.expandByVector(maxDisplacement);
     }
-    geometry.boundingBox = box3;
+    geometry.boundingBox = box4;
     const sphere = new Sphere();
-    box3.getCenter(sphere.center);
-    sphere.radius = box3.min.distanceTo(box3.max) / 2;
+    box4.getCenter(sphere.center);
+    sphere.radius = box4.min.distanceTo(box4.max) / 2;
     geometry.boundingSphere = sphere;
   }
   function addPrimitiveAttributes(geometry, primitiveDef, parser) {
@@ -78540,10 +78834,10 @@ void main() {
         continue;
       }
       if (cell.symbol !== "." || center) continue;
-      const open = (dx, dz) => tunnelOpen(mine, cell.i + dx, cell.j + dz);
+      const open2 = (dx, dz) => tunnelOpen(mine, cell.i + dx, cell.j + dz);
       if ((cell.i + cell.j) % 4 === 1 || cell.cave && (cell.i * 3 + cell.j * 7) % 5 === 0) {
-        if (open(0, 1) && open(0, -1) && !open(1, 0) && !open(-1, 0)) cell.narrow = "x";
-        if (open(1, 0) && open(-1, 0) && !open(0, 1) && !open(0, -1)) cell.narrow = "z";
+        if (open2(0, 1) && open2(0, -1) && !open2(1, 0) && !open2(-1, 0)) cell.narrow = "x";
+        if (open2(1, 0) && open2(-1, 0) && !open2(0, 1) && !open2(0, -1)) cell.narrow = "z";
       }
     }
     const zones = west ? [
@@ -79330,9 +79624,9 @@ void main() {
         }
       }
       if (pale && (symbol === "K" || symbol === "D" || symbol === "A")) {
-        const star = symbol === "K";
+        const star2 = symbol === "K";
         const lampPos = new Vector3(x, y + 3, z);
-        lampPos.glow = star ? 6479871 : 12815103;
+        lampPos.glow = star2 ? 6479871 : 12815103;
         lamps.push(lampPos);
         for (let k = 0; k < 37; k++) {
           const a = k * 2.4, r = 3 + rng2() * 3.25;
@@ -79349,12 +79643,12 @@ void main() {
               add4(part.translate(0, dy, 0).rotateZ(tilt).rotateY(a + h * 2.4), quartz, u2, y + 0.14, v);
           }
         }
-        for (let k = 0; k < (star ? 530 : 90); k++) {
+        for (let k = 0; k < (star2 ? 530 : 90); k++) {
           const a = k * 2.4, r = rng2() * 5.1;
           const dy = 6.8 - r * 0.76 + rng2() * 0.96;
           const u2 = r * Math.sin(a), v = r * Math.cos(a);
           add4(new OctahedronGeometry(9e-3 + rng2() * 0.036), mist, u2, y + dy, v);
-          if (star && k % 4 === 0)
+          if (star2 && k % 4 === 0)
             add4(new ConeGeometry(0.032, 8.94 - dy, 4).rotateX(Math.PI), quartz, u2, y + (8.94 + dy) / 2, v);
         }
       }
@@ -79753,7 +80047,7 @@ void main() {
     for (const cell of mine.cells) {
       const { i, j, x, z, symbol } = cell;
       const slit = fissures.find((f) => f.mine === mine && f.i === i && f.j === j);
-      const parts = /* @__PURE__ */ new Map();
+      const parts2 = /* @__PURE__ */ new Map();
       const add4 = (shape, mat, px2, py2, pz2) => {
         if (mat === boards && shape.type === "BoxGeometry") {
           const { width: w, height: h, depth: d } = shape.parameters;
@@ -79766,8 +80060,8 @@ void main() {
           }
         }
         shape.translate(px2, py2, pz2);
-        if (!parts.has(mat)) parts.set(mat, []);
-        parts.get(mat).push(shape.index ? shape.toNonIndexed() : shape);
+        if (!parts2.has(mat)) parts2.set(mat, []);
+        parts2.get(mat).push(shape.index ? shape.toNonIndexed() : shape);
       };
       const bar = (w, h, d, mat, px2, py2, pz2, angle = 0) => add4(new BoxGeometry(w, h, d).rotateZ(angle), mat, px2, py2, pz2);
       const opening = (a, b) => tunnelOpen(mine, i + a, j + b);
@@ -79795,11 +80089,11 @@ void main() {
       if (!cell.bridge) add4(roof, stone, 0, height, 0);
       for (const [dx, dz] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) {
         if (cell.bridge) break;
-        const open = opening(dx, dz);
-        const next = open && mine.cells.find((c) => c.i === i + dx && c.j === j + dz);
-        const nextRoom = open && (tunnelOpen(mine, next.i + 1, next.j) || tunnelOpen(mine, next.i - 1, next.j)) && (tunnelOpen(mine, next.i, next.j + 1) || tunnelOpen(mine, next.i, next.j - 1));
-        const low = !open ? floor - (cell.stairs ? 1.5 : 0) : next.high ? next.j === -6 ? 18 : mineFloor(mine, next.x, next.z) + 9 : next.chamber ? next.chamber === "C" ? 13 : 9.6 : nextRoom ? 7.4 : next.narrow ? 3.8 : 5.2;
-        if (!open || height > low) {
+        const open2 = opening(dx, dz);
+        const next = open2 && mine.cells.find((c) => c.i === i + dx && c.j === j + dz);
+        const nextRoom = open2 && (tunnelOpen(mine, next.i + 1, next.j) || tunnelOpen(mine, next.i - 1, next.j)) && (tunnelOpen(mine, next.i, next.j + 1) || tunnelOpen(mine, next.i, next.j - 1));
+        const low = !open2 ? floor - (cell.stairs ? 1.5 : 0) : next.high ? next.j === -6 ? 18 : mineFloor(mine, next.x, next.z) + 9 : next.chamber ? next.chamber === "C" ? 13 : 9.6 : nextRoom ? 7.4 : next.narrow ? 3.8 : 5.2;
+        if (!open2 || height > low) {
           const wallHeight = height - low + 0.2;
           const wall = new PlaneGeometry(CELL, wallHeight, 12, 12);
           const pos = wall.attributes.position;
@@ -79808,14 +80102,14 @@ void main() {
             const v = pos.getY(n);
             const edge = Math.abs(u2) > 3.49 || Math.abs(v) > wallHeight / 2 - 0.01;
             const inset = edge ? 0 : rng2() * 0.36 + Math.max(0, v - 0.15) * 0.18;
-            const taper = !open && cell.narrow ? 1.55 * (1 - (u2 / half) ** 2) : 0;
+            const taper = !open2 && cell.narrow ? 1.55 * (1 - (u2 / half) ** 2) : 0;
             pos.setZ(n, inset + taper);
           }
           wall.computeVertexNormals();
           wall.rotateY(Math.atan2(-dx, -dz));
           add4(wall, stone, dx * half, (height + low) / 2, dz * half);
         }
-        if (open) continue;
+        if (open2) continue;
         for (let n = 0; n < 6; n++) {
           let offset = rng2() * 6 - 3;
           if (slit?.dx === dx && slit.dz === dz && Math.abs(offset) < 1.25) offset += offset < 0 ? -1.3 : 1.3;
@@ -79944,7 +80238,7 @@ void main() {
         }
         bar(7, 0.4, 0.47, wood, 0, 5.9, -3);
       }
-      for (const [material, geometries] of parts) {
+      for (const [material, geometries] of parts2) {
         const geometry = mergeGeometries(geometries, false);
         if (cell.cave) {
           const pos = geometry.attributes.position;
@@ -80497,9 +80791,9 @@ void main() {
     const root2 = self2.group;
     const eye = tying ? new V(-0.36, 1.34, 1.39) : new V(-2.21, 1.43, 0.74);
     const focus = tying ? new V(0, 1.19, 0.35) : new V(0, 1, 0.51);
-    const mix2 = ease(t, 0, 0.19) * (1 - ease(t, 0.8, 1));
-    camera.position.lerp(root2.localToWorld(eye), mix2);
-    look.lerp(root2.localToWorld(focus), mix2);
+    const mix5 = ease(t, 0, 0.19) * (1 - ease(t, 0.8, 1));
+    camera.position.lerp(root2.localToWorld(eye), mix5);
+    look.lerp(root2.localToWorld(focus), mix5);
     root2.visible = true;
   }
 
@@ -80508,7 +80802,7 @@ void main() {
   var up2 = new V2(0, 1, 0);
   var surface = new MeshStandardMaterial({ vertexColors: true, roughness: 0.82, side: DoubleSide });
   function model(build) {
-    const parts = [];
+    const parts2 = [];
     function add4(geometry, color, x, y, z) {
       const g = geometry.index ? geometry.toNonIndexed() : geometry;
       g.translate(x, y, z);
@@ -80517,7 +80811,7 @@ void main() {
       const colors2 = new Float32Array(g.attributes.position.count * 3);
       for (let i = 0; i < colors2.length; i += 3) tint.toArray(colors2, i);
       g.setAttribute("color", new BufferAttribute(colors2, 3));
-      parts.push(g);
+      parts2.push(g);
     }
     function stick(from, to, r, R, color) {
       const a = new V2(...from), b = new V2(...to), d = b.clone().sub(a);
@@ -80526,7 +80820,7 @@ void main() {
       add4(shape, color, ...a.lerp(b, 0.5).toArray());
     }
     build(add4, stick);
-    const mesh = new Mesh(mergeGeometries(parts), surface);
+    const mesh = new Mesh(mergeGeometries(parts2), surface);
     mesh.castShadow = mesh.receiveShadow = true;
     return mesh;
   }
@@ -80725,9 +81019,9 @@ void main() {
       actor.lineAt = now3;
     }
     const age = line ? line.age + now3 - actor.lineAt : 0;
-    const smooth5 = (t) => t >= 1 ? 1 : t * t * (3 - 2 * t);
-    const cast = line ? smooth5(age / CAST_MS) : 1;
-    const pull = line?.reel != null ? smooth5((line.reel + now3 - actor.lineAt) / REEL_MS) : 0;
+    const smooth6 = (t) => t >= 1 ? 1 : t * t * (3 - 2 * t);
+    const cast = line ? smooth6(age / CAST_MS) : 1;
+    const pull = line?.reel != null ? smooth6((line.reel + now3 - actor.lineAt) / REEL_MS) : 0;
     const lift = tool === "staff" ? 0.19 : 0.24 + 0.45 * (1 - cast) + 0.28 * pull;
     actor.grip = [[arm, arm.quaternion.clone()], [elbow, elbow.quaternion.clone()]];
     function point2(bone, child, y) {
@@ -80963,12 +81257,12 @@ void main() {
     const size = high ? 5.2 : 3.45;
     const distance2 = size / Math.min(1.18, Math.max(0.9, zoom));
     const radius = Math.min(high ? 1.1 : 1.7, distance2 * 0.55);
-    const clamp5 = (n, max) => Math.min(max, Math.max(-max, n));
-    focus.x = home.x + clamp5((focus.x - home.x) * weight, 0.76);
-    focus.z = home.z + clamp5((focus.z - home.z) * weight, 0.84);
+    const clamp7 = (n, max) => Math.min(max, Math.max(-max, n));
+    focus.x = home.x + clamp7((focus.x - home.x) * weight, 0.76);
+    focus.z = home.z + clamp7((focus.z - home.z) * weight, 0.84);
     focus.y = home.y + 0.85;
-    eye.x = home.x + clamp5(focus.x - home.x + Math.sin(yaw) * radius, 1.81);
-    eye.z = home.z + clamp5(focus.z - home.z + Math.cos(yaw) * radius, 1.42);
+    eye.x = home.x + clamp7(focus.x - home.x + Math.sin(yaw) * radius, 1.81);
+    eye.z = home.z + clamp7(focus.z - home.z + Math.cos(yaw) * radius, 1.42);
     eye.y = focus.y + distance2;
   }
 
@@ -83354,13 +83648,13 @@ void RE_Direct_Eye(const in IncidentLight directLight, const in vec3 geometryPos
     return false;
   }
   function createMembranes(data, geometry, material, shadowMats, { castShadow = true, receiveShadow = true } = {}) {
-    const split2 = splitMembranes(data);
-    if (!split2) return null;
+    const split = splitMembranes(data);
+    if (!split) return null;
     const full = geometry.index;
-    const opaque = new BufferAttribute(split2.opaque, 1);
+    const opaque = new BufferAttribute(split.opaque, 1);
     const mg = new BufferGeometry();
     for (const k of Object.keys(geometry.attributes)) mg.setAttribute(k, geometry.attributes[k]);
-    mg.setIndex(new BufferAttribute(split2.membrane, 1));
+    mg.setIndex(new BufferAttribute(split.membrane, 1));
     mg.boundingSphere = geometry.boundingSphere;
     const mesh = new Mesh(mg, material);
     mesh.name = "membranes";
@@ -84299,11 +84593,11 @@ void RE_Direct_Eye(const in IncidentLight directLight, const in vec3 geometryPos
       this._q = new Quaternion();
       this.hooks = species2.motion?.hooks || {};
       this.params = data.params || {};
-      const known = /^(pelvis|spine[123]|chest|neck[12]|head|jaw|ear[LR]|scapula[LR]|humerus[LR]|radius[LR]|metacarpus[LR]|fpaw[LR]|fhoof[LR]|femur[LR]|tibia[LR]|metatarsus[LR]|hpaw[LR]|hhoof[LR]|tail\d+)$/;
+      const known2 = /^(pelvis|spine[123]|chest|neck[12]|head|jaw|ear[LR]|scapula[LR]|humerus[LR]|radius[LR]|metacarpus[LR]|fpaw[LR]|fhoof[LR]|femur[LR]|tibia[LR]|metatarsus[LR]|hpaw[LR]|hhoof[LR]|tail\d+)$/;
       this.extraBones = [];
       for (let i = 0; i < data.bones.length; i++) {
         const b = data.bones[i];
-        if (known.test(b.name)) continue;
+        if (known2.test(b.name)) continue;
         const pi = data.bones.findIndex((x) => x.name === b.parent);
         if (pi < 0) continue;
         const inv = skeleton.inverses ? skeleton.inverses[pi] : skeleton.bind[pi].clone().invert();
@@ -90086,8 +90380,8 @@ void RE_Direct_Eye(const in IncidentLight directLight, const in vec3 geometryPos
         this.setBone(ch.bc, base2, qw);
         const tipLocal = tv().subVectors(ch.tip, ch.base).applyQuaternion(q).add(ch.base);
         const tipW = this.localToWorld(tipLocal.x, tipLocal.y, tipLocal.z, tv());
-        const open = clamp3(P.fangOpen + 0.15 * Math.max(0, work) * P.chelWork, 0, 1.1) * C3.fangOpen;
-        qw.multiply(qf.setFromAxisAngle(ch.fangAxis, open));
+        const open2 = clamp3(P.fangOpen + 0.15 * Math.max(0, work) * P.chelWork, 0, 1.1) * C3.fangOpen;
+        qw.multiply(qf.setFromAxisAngle(ch.fangAxis, open2));
         this.setBone(ch.bf, tipW, qw);
       }
     }
@@ -90228,8 +90522,8 @@ void RE_Direct_Eye(const in IncidentLight directLight, const in vec3 geometryPos
     const lift = tune.headLift || 0;
     const b = (a, bb, c, d) => bump(t - t0, a, bb, c, d);
     mx3(P, "headLift", lift, w * b(-0.04, 0.1, 0.26, 0.42));
-    const open = b(0, 0.12, 0.22, 0.3);
-    mx3(P, "gape", 1.1 * open, w);
+    const open2 = b(0, 0.12, 0.22, 0.3);
+    mx3(P, "gape", 1.1 * open2, w);
     mx3(P, "gapeFast", 1, w);
     mx3(P, "protrude", b(0.06, 0.16, 0.3, 0.42), w);
     const nS = tune.shake || 0, per = 0.34;
@@ -90498,10 +90792,10 @@ void RE_Direct_Eye(const in IncidentLight directLight, const in vec3 geometryPos
         mx3(P, "fold", 1, w * bump(t, 0.05, 0.15, 0.7, 1));
         if (a.shark) sharkBite(P, w, t, 0.16, a.tune, a.side);
         else {
-          const open = bump(t, 0.22, 0.34, 0.42, 0.5);
-          mx3(P, "gape", 1.1 * open, w);
+          const open2 = bump(t, 0.22, 0.34, 0.42, 0.5);
+          mx3(P, "gape", 1.1 * open2, w);
           mx3(P, "gapeFast", 1, w);
-          mx3(P, "protrude", open, w);
+          mx3(P, "protrude", open2, w);
         }
         mx3(P, "opFlare", 0.8, w * bump(t, 0.45, 0.55, 0.8, 1.1));
         if (!a.hit && t >= 0.44) {
@@ -90568,10 +90862,10 @@ void RE_Direct_Eye(const in IncidentLight directLight, const in vec3 geometryPos
         mx3(P, "speed", Math.max(e.wantSpeed, 2.2 * L), 1);
         mx3(P, "speedW", lunge, w);
         mx3(P, "accelK", 3, w);
-        const open = bump(t, 0.16, 0.24, 0.3, 0.4);
-        mx3(P, "gape", 1 * open, w);
+        const open2 = bump(t, 0.16, 0.24, 0.3, 0.4);
+        mx3(P, "gape", 1 * open2, w);
         mx3(P, "gapeFast", 1, w);
-        mx3(P, "protrude", open, w);
+        mx3(P, "protrude", open2, w);
         mx3(P, "opFlare", 0.9, w * bump(t, 0.38, 0.48, 0.62, 0.8));
         const chew2 = 0.35 * (bump(t, 0.8, 0.88, 0.94, 1.02) + bump(t, 1.08, 1.16, 1.22, 1.3));
         mx3(P, "gape", P.gape + chew2, w);
@@ -92537,16 +92831,16 @@ void RE_Direct_Eye(const in IncidentLight directLight, const in vec3 geometryPos
           mx4(P, "tailFan", 0.8, k * w);
           mx4(P, "pitch", 0.5, k * w);
           if (inst.tune.mantle && !e.airborne) {
-            const m = inst.tune.mantle, open = smooth2(0, 0.25, t) * w, hold = smooth2(0.45, 0.8, t) * w;
-            mx4(P, "wingOpen", 0.95 * m, open);
-            mx4(P, "wingElev", 22 * DEG, open * (1 - hold));
-            mx4(P, "wingAlpha", -18 * DEG * m, open);
+            const m = inst.tune.mantle, open2 = smooth2(0, 0.25, t) * w, hold = smooth2(0.45, 0.8, t) * w;
+            mx4(P, "wingOpen", 0.95 * m, open2);
+            mx4(P, "wingElev", 22 * DEG, open2 * (1 - hold));
+            mx4(P, "wingAlpha", -18 * DEG * m, open2);
             mx4(P, "wingDroop", 0.45 * m, hold);
             mx4(P, "headUp", -0.03, hold);
             mx4(P, "neckReach", 0.02, hold);
             mx4(P, "headPitch", 0.5, hold);
-            mx4(P, "fluff", 0.6, open);
-            mx4(P, "jaw", 0.25, open * (1 - hold));
+            mx4(P, "fluff", 0.6, open2);
+            mx4(P, "jaw", 0.25, open2 * (1 - hold));
           }
         }
       }
@@ -95642,20 +95936,20 @@ void RE_Direct_Eye(const in IncidentLight directLight, const in vec3 geometryPos
         openT = Math.max(openT, preT);
       }
       const flareW = this.flare;
-      const open = fl.open.step(openT, air ? 9 : preT > 0 ? 10 : 7, dt);
+      const open2 = fl.open.step(openT, air ? 9 : preT > 0 ? 10 : 7, dt);
       const upright = W.groundLift ? smooth2(0.5, 0.85, tv(0, 1, 0).applyQuaternion(this.qChest).y) : 0;
       for (let sI = 0; sI < 2; sI++) {
         const side = sI === 0 ? 1 : -1, wp = this.wp[sI], S4 = this.wingS[sI];
         const fold = W.fold, gl = W.glide;
-        const fx = (key) => lerp3(fold[key], gl[key], open);
+        const fx = (key) => lerp3(fold[key], gl[key], open2);
         let elev = fx("elev"), pitch = fx("pitch"), alpha = fx("alpha"), elbow = fx("elbow"), wrist = fx("wrist"), bend = fx("bend"), twist = fx("twist");
         if (fl.amp > 1e-3) {
           const flexU = lerp3(flap.upFlex, pw.upFlex, k) * ampN, flexW = lerp3(flap.upWrist, pw.upWrist, k) * ampN;
           const sweep = lerp3(flap.sweep, pw.sweep, k) * ampN, tw = lerp3(flap.twist, pw.twist, k) * ampN;
-          elev += (mid2 + e * fl.amp * 0.5) * open;
+          elev += (mid2 + e * fl.amp * 0.5) * open2;
           elbow += flexU * up3;
           wrist += flexW * up3;
-          alpha += (-sweep * dn + sweep * 0.7 * up3) * open;
+          alpha += (-sweep * dn + sweep * 0.7 * up3) * open2;
           pitch += -tw * 0.35 * dn + tw * 0.5 * up3;
           twist += tw * (dn - 0.7 * up3);
           bend += (-8 * dn + 10 * up3) * DEG * ampN;
@@ -95669,13 +95963,13 @@ void RE_Direct_Eye(const in IncidentLight directLight, const in vec3 geometryPos
         }
         if (air) elev += side * this.bankS.x * 0.1;
         elev += P.wingElev + P.wingElevS[sI];
-        if (!air && W.groundLift) elev += W.groundLift * 4 * open * (1 - open) * (1 - this.flare) * upright;
+        if (!air && W.groundLift) elev += W.groundLift * 4 * open2 * (1 - open2) * (1 - this.flare) * upright;
         if (preT > 0) elev += 40 * DEG * preT;
         alpha += P.wingAlpha;
         pitch += P.wingPitch;
         elbow = clamp3(elbow - P.wingExtend * 60 * DEG, 5 * DEG, 178 * DEG);
         wrist = clamp3(wrist - P.wingExtend * 60 * DEG + P.wingFoldExtra, 3 * DEG, 178 * DEG);
-        elev += P.wingDroop * -20 * DEG * (1 - open * 0.5);
+        elev += P.wingDroop * -20 * DEG * (1 - open2 * 0.5);
         {
           const a = ELEV_CAP - 18 * DEG;
           if (elev > a) elev = a + 18 * DEG * Math.tanh((elev - a) / (18 * DEG));
@@ -96693,7 +96987,7 @@ void RE_Direct_Eye(const in IncidentLight directLight, const in vec3 geometryPos
     const brass = new MeshStandardMaterial({ color: 15186790, metalness: 0.4, roughness: 0.46, emissive: 5715477 });
     const pieces = /* @__PURE__ */ new Map();
     let serial = 0;
-    function box3(mat, x, y, z, w, h, d, tilt = 0) {
+    function box4(mat, x, y, z, w, h, d, tilt = 0) {
       const geo = new BoxGeometry(w, h, d).rotateZ(tilt).translate(x, y, z);
       const uv = geo.attributes.uv;
       const stonework = mat === stone;
@@ -96716,56 +97010,56 @@ void RE_Direct_Eye(const in IncidentLight directLight, const in vec3 geometryPos
         for (const part of list) part.dispose();
       }
     }
-    return { iron, brass, wood, stone, box: box3, finish: finish2 };
+    return { iron, brass, wood, stone, box: box4, finish: finish2 };
   }
   function trapdoor(group, wood) {
-    const { box: box3, finish: finish2, iron, brass } = carpentry(group, wood);
+    const { box: box4, finish: finish2, iron, brass } = carpentry(group, wood);
     const { x, z } = hatch;
-    box3(iron, x, 0.084, z, 1.17, 0.018, 1.17);
-    for (let i = -2; i <= 2; i++) box3(wood, x + i * 0.215, 0.099, z, 0.208, 0.03, 1.065);
+    box4(iron, x, 0.084, z, 1.17, 0.018, 1.17);
+    for (let i = -2; i <= 2; i++) box4(wood, x + i * 0.215, 0.099, z, 0.208, 0.03, 1.065);
     for (const side of [-1, 1]) {
-      box3(iron, x, 0.125, z + side * 0.34, 1.08, 0.025, 0.075);
-      box3(brass, x - 0.53, 0.145, z + side * 0.34, 0.068, 0.06, 0.14);
-      box3(brass, x + 0.36, 0.157, z + side * 0.095, 0.045, 0.083, 0.036);
+      box4(iron, x, 0.125, z + side * 0.34, 1.08, 0.025, 0.075);
+      box4(brass, x - 0.53, 0.145, z + side * 0.34, 0.068, 0.06, 0.14);
+      box4(brass, x + 0.36, 0.157, z + side * 0.095, 0.045, 0.083, 0.036);
     }
-    box3(brass, x + 0.36, 0.202, z, 0.05, 0.035, 0.225);
-    box3(wood, 0, 0.165, PORCH_EDGE - 0.072, 4.42, 0.12, 0.166);
-    box3(brass, 0, 0.23, PORCH_EDGE - 0.025, 4.4, 0.018, 0.055);
+    box4(brass, x + 0.36, 0.202, z, 0.05, 0.035, 0.225);
+    box4(wood, 0, 0.165, PORCH_EDGE - 0.072, 4.42, 0.12, 0.166);
+    box4(brass, 0, 0.23, PORCH_EDGE - 0.025, 4.4, 0.018, 0.055);
     finish2();
   }
   function cellarRoom(wood, stone) {
     const room = new Scene();
     room.background = new Color(791315);
     room.add(new HemisphereLight(16572863, 8879465, 1.35));
-    const { box: box3, finish: finish2, iron, brass } = carpentry(room, wood, stone);
-    for (let i = -9; i <= 9; i++) box3(wood, 0, -0.075, i * 0.235, 6, 0.15, 0.229);
-    box3(iron, 0, -0.19, 0, 6, 0.1, 4.5);
+    const { box: box4, finish: finish2, iron, brass } = carpentry(room, wood, stone);
+    for (let i = -9; i <= 9; i++) box4(wood, 0, -0.075, i * 0.235, 6, 0.15, 0.229);
+    box4(iron, 0, -0.19, 0, 6, 0.1, 4.5);
     for (let i = 0; i < 8; i++) {
-      for (let j = -3; j <= 3; j++) box3(stone, j * 0.97 + i % 2 * 0.45, 0.183 + i * 0.375, -2.35, 0.962, 0.367, 0.28);
+      for (let j = -3; j <= 3; j++) box4(stone, j * 0.97 + i % 2 * 0.45, 0.183 + i * 0.375, -2.35, 0.962, 0.367, 0.28);
       for (const side of [-1, 1]) for (let j = -2; j <= 2; j++)
-        box3(stone, side * 3, 0.183 + i * 0.375, j * 0.94, 0.28, 0.367, 0.93);
+        box4(stone, side * 3, 0.183 + i * 0.375, j * 0.94, 0.28, 0.367, 0.93);
     }
     for (const x of [-2.75, 0, 2.75]) {
-      box3(wood, x, 1.57, -2.05, 0.205, 3.14, 0.185);
-      for (const y of [0.23, 2.6]) box3(iron, x, y, -2.05, 0.22, 0.09, 0.208);
+      box4(wood, x, 1.57, -2.05, 0.205, 3.14, 0.185);
+      for (const y of [0.23, 2.6]) box4(iron, x, y, -2.05, 0.22, 0.09, 0.208);
     }
-    box3(wood, 0, 2.95, -2, 5.8, 0.24, 0.25);
+    box4(wood, 0, 2.95, -2, 5.8, 0.24, 0.25);
     CABINS.forEach((c, i) => {
       const x = (i - (CABINS.length - 1) / 2) * 2.92;
       for (const side of [-1, 1]) {
-        box3(wood, x + side * 0.41, 1.52, -1.84, 0.094, 3.04, 0.134);
-        for (let j = 0; j < 3; j++) box3(iron, x + side * 0.41, 0.48 + j * 1.12, -2, 0.115, 0.06, 0.42);
+        box4(wood, x + side * 0.41, 1.52, -1.84, 0.094, 3.04, 0.134);
+        for (let j = 0; j < 3; j++) box4(iron, x + side * 0.41, 0.48 + j * 1.12, -2, 0.115, 0.06, 0.42);
       }
-      for (let j = 0; j < 10; j++) box3(wood, x, 0.23 + j * 0.294, -1.84, 0.79, 0.068, 0.095);
-      box3(iron, x, 2.88, -1.84, 1.19, 0.085, 0.67);
-      box3(brass, x, 2.83, -1.53, 1.15, 0.03, 0.045);
+      for (let j = 0; j < 10; j++) box4(wood, x, 0.23 + j * 0.294, -1.84, 0.79, 0.068, 0.095);
+      box4(iron, x, 2.88, -1.84, 1.19, 0.085, 0.67);
+      box4(brass, x, 2.83, -1.53, 1.15, 0.03, 0.045);
       const glow = new PointLight(i ? 16757843 : 11917311, 7, 5);
       glow.position.set(x, 2.47, -1.34);
       room.add(glow);
     });
     for (const x of [-2.76, 2.76]) {
-      box3(iron, x, 1.68, -0.12, 0.28, 0.4, 0.28);
-      box3(brass, x, 1.68, 0.035, 0.19, 0.28, 0.04);
+      box4(iron, x, 1.68, -0.12, 0.28, 0.4, 0.28);
+      box4(brass, x, 1.68, 0.035, 0.19, 0.28, 0.04);
       const lamp = new PointLight(16757848, 4.8, 5);
       lamp.position.set(x * 0.87, 1.69, 0.19);
       room.add(lamp);
@@ -96859,13 +97153,13 @@ void RE_Direct_Eye(const in IncidentLight directLight, const in vec3 geometryPos
   function logWalls(group, seed) {
     surfaces ||= [lumber(false), lumber(true)];
     const rand = mulberry322(seed);
-    const parts = {};
-    const sections = {};
+    const parts2 = {};
+    const sections2 = {};
     for (const name of ["west", "east", "back", "front", "roof", "deck"]) {
-      parts[name] = { logs: [], ends: [] };
-      sections[name] = new Group();
-      sections[name].name = name;
-      group.add(sections[name]);
+      parts2[name] = { logs: [], ends: [] };
+      sections2[name] = new Group();
+      sections2[name].name = name;
+      group.add(sections2[name]);
     }
     function color(geometry, tint, shade) {
       const position = geometry.attributes.position;
@@ -96877,7 +97171,7 @@ void RE_Direct_Eye(const in IncidentLight directLight, const in vec3 geometryPos
     }
     function log2(length, x, y, z, alongZ = false, lintel = false) {
       const wall = alongZ ? x < 0 ? "west" : "east" : z < 0 ? "back" : "front";
-      const { logs, ends } = parts[lintel ? "roof" : wall];
+      const { logs, ends } = parts2[lintel ? "roof" : wall];
       const r = 0.142 + rand() * 9e-3;
       const taper = 0.01 * (rand() - 0.5);
       const phase = rand() * 6.28, bend = rand() * 0.018 - 9e-3;
@@ -96888,9 +97182,9 @@ void RE_Direct_Eye(const in IncidentLight directLight, const in vec3 geometryPos
       const brightness = 0.64 + rand() * 0.43;
       color(geometry, rand() < 0.35 ? 16048586 : 15921648, (i) => {
         const t = uv.getY(i), angle = uv.getX(i) * 2 * Math.PI;
-        const swell = 1 + 0.025 * Math.sin(phase + angle * 3 + t * 6) + 0.011 * Math.sin(11 * angle + 17 * t);
-        const dx = position.getX(i) * swell + bend * Math.sin(t * Math.PI);
-        const dz = position.getZ(i) * swell;
+        const swell2 = 1 + 0.025 * Math.sin(phase + angle * 3 + t * 6) + 0.011 * Math.sin(11 * angle + 17 * t);
+        const dx = position.getX(i) * swell2 + bend * Math.sin(t * Math.PI);
+        const dz = position.getZ(i) * swell2;
         position.setX(i, dx);
         position.setZ(i, dz);
         uv.setXY(i, u0 + span * (reverse ? 1 - t : t), v0 + 0.29 * uv.getX(i));
@@ -96935,7 +97229,7 @@ void RE_Direct_Eye(const in IncidentLight directLight, const in vec3 geometryPos
           return tone * (h === 0 ? 0.83 : 0.63);
         });
         plank.computeVertexNormals();
-        parts.roof.logs.push(plank.translate(x, 2.05, side * (1.71 + rand() * 8e-3)));
+        parts2.roof.logs.push(plank.translate(x, 2.05, side * (1.71 + rand() * 8e-3)));
       }
       for (const edge of [-1, 1]) {
         const trim = new BoxGeometry(2.5, 0.12, 0.105);
@@ -96944,7 +97238,7 @@ void RE_Direct_Eye(const in IncidentLight directLight, const in vec3 geometryPos
         for (let i = 0; i < uv.count; i++) uv.setXY(i, 0.11 + 0.61 * uv.getX(i), v + 0.045 * uv.getY(i));
         color(trim, 12229500, () => 0.75);
         trim.rotateZ(-edge * Math.atan2(1.27, 2.1)).translate(edge * 1.05, 2.65, side * 1.785);
-        parts.roof.logs.push(trim);
+        parts2.roof.logs.push(trim);
       }
     }
     function board2(w, h, d, x, y, z, angle = 0, yaw2 = 0) {
@@ -96956,7 +97250,7 @@ void RE_Direct_Eye(const in IncidentLight directLight, const in vec3 geometryPos
         return value;
       });
       piece.rotateZ(angle).rotateY(yaw2).translate(x, y, z);
-      parts[y < 0.25 ? "deck" : y > 2 ? "roof" : "front"].logs.push(piece);
+      parts2[y < 0.25 ? "deck" : y > 2 ? "roof" : "front"].logs.push(piece);
     }
     for (let i = 0; i < 7; i++) board2(4.4, 0.11, 0.192, 0, 0.17, 1.66 + i * 0.2);
     board2(4.24, 0.17, 0.19, 0, 2.05, 2.68);
@@ -96971,17 +97265,17 @@ void RE_Direct_Eye(const in IncidentLight directLight, const in vec3 geometryPos
       board2(1.58, 0.18, 0.064, 0.485 - r * Math.cos(yaw), 1.035, 1.83 + r * Math.sin(yaw), Math.PI / 2, yaw);
     }
     for (const y of [0.43, 1.4]) board2(0.92, 0.096, 0.04, 0.5, y, 2.285, 0, yaw);
-    for (const name of Object.keys(parts)) {
-      const { logs, ends } = parts[name];
+    for (const name of Object.keys(parts2)) {
+      const { logs, ends } = parts2[name];
       for (const [i, batch2] of [logs, ends].entries()) {
         if (!batch2.length) continue;
         const mesh = new Mesh(mergeGeometries(batch2), surfaces[i]);
         mesh.name = i ? "end-grain" : "hewn-pine";
         mesh.castShadow = mesh.receiveShadow = true;
-        sections[name].add(mesh);
+        sections2[name].add(mesh);
       }
     }
-    return sections;
+    return sections2;
   }
 
   // src/client/lizard.js
@@ -97133,19 +97427,19 @@ void RE_Direct_Eye(const in IncidentLight directLight, const in vec3 geometryPos
     ], 0, 0.159), skin, "skull");
     const legs = [], claws = [];
     for (const side of [-1, 1]) {
-      const oval2 = (material, x, y, z, rx, ry, rz, name) => {
+      const oval3 = (material, x, y, z, rx, ry, rz, name) => {
         const mesh = add4(head, new SphereGeometry(1, 18, 12), material, name);
         mesh.position.set(x * side, y, z);
         mesh.scale.set(rx, ry, rz);
         mesh.rotation.y = -side * 0.26;
         return mesh;
       };
-      oval2(dark, 14.5, 10, 18, 2.4, 3.9, 4.7, "socket");
-      oval2(amber, 15.7, 10, 18, 1.7, 3.1, 3.2, "iris");
-      oval2(pupil, 16.9, 10, 18, 0.96, 2.23, 2.28, "pupil");
-      oval2(glint, 17.7, 11, 18.5, 0.21, 0.53, 0.52, "reflection");
-      oval2(dark, 15.65, 6, 8, 0.64, 2.5, 1.8, "ear");
-      oval2(dark, 7.7, 9, 31, 0.64, 0.85, 1.1, "nostril");
+      oval3(dark, 14.5, 10, 18, 2.4, 3.9, 4.7, "socket");
+      oval3(amber, 15.7, 10, 18, 1.7, 3.1, 3.2, "iris");
+      oval3(pupil, 16.9, 10, 18, 0.96, 2.23, 2.28, "pupil");
+      oval3(glint, 17.7, 11, 18.5, 0.21, 0.53, 0.52, "reflection");
+      oval3(dark, 15.65, 6, 8, 0.64, 2.5, 1.8, "ear");
+      oval3(dark, 7.7, 9, 31, 0.64, 0.85, 1.1, "nostril");
       const mirror3 = (points) => points.map(([x, y, z]) => [side * x, y, z]);
       add4(head, limb(
         mirror3([[0.1, 6, 35.9], [6, 5.5, 33.5], [11, 4.5, 26], [14.2, 4, 18], [15.7, 3.7, 10]]),
@@ -97206,33 +97500,33 @@ void RE_Direct_Eye(const in IncidentLight directLight, const in vec3 geometryPos
       stove.add(mesh);
       return mesh;
     }
-    const box3 = (w, h, d, mat, ...pos) => part(new BoxGeometry(w, h, d), mat, ...pos);
+    const box4 = (w, h, d, mat, ...pos) => part(new BoxGeometry(w, h, d), mat, ...pos);
     const round = (r, h, mat, ...pos) => part(new CylinderGeometry(r, r, h, 20), mat, ...pos);
     for (const x of [-0.43, 0.43]) for (const z of [-0.26, 0.26]) round(0.052, 0.21, iron, x, 0.1, z);
-    box3(1, 0.59, 0.64, iron, 0, 0.47, 0);
-    for (const y of [0.18, 0.75]) box3(1.1, 0.066, 0.73, steel, 0, y, 0);
-    box3(0.72, 0.36, 0.04, steel, 0, 0.46, 0.332);
-    box3(0.61, 0.26, 0.05, coals, 0, 0.46, 0.34);
+    box4(1, 0.59, 0.64, iron, 0, 0.47, 0);
+    for (const y of [0.18, 0.75]) box4(1.1, 0.066, 0.73, steel, 0, y, 0);
+    box4(0.72, 0.36, 0.04, steel, 0, 0.46, 0.332);
+    box4(0.61, 0.26, 0.05, coals, 0, 0.46, 0.34);
     const flame = makeFlame();
     flame.position.set(0, 0.46, 0.372);
     flame.scale.set(0.82, 0.42, 0.6);
     stove.add(flame);
-    for (let i = -3; i <= 3; i++) box3(0.028, 0.31, 0.035, iron, i * 0.082, 0.46, 0.391);
-    box3(0.14, 0.04, 0.06, copper, 0.4, 0.55, 0.37);
+    for (let i = -3; i <= 3; i++) box4(0.028, 0.31, 0.035, iron, i * 0.082, 0.46, 0.391);
+    box4(0.14, 0.04, 0.06, copper, 0.4, 0.55, 0.37);
     round(0.098, 1.78, iron, 0.31, 1.66, -0.18);
     for (const y of [0.83, 1.56, 2.47]) round(0.115, 0.065, steel, 0.31, y, -0.18);
     for (const x of [-0.21, 0.24]) round(0.19, 0.034, iron, x, 0.8, 0);
     const pan = part(new CylinderGeometry(0.254, 0.208, 0.071, 24), steel, -0.18, 0.86, 0.06);
     round(0.24, 0.012, iron, -0.18, 0.898, 0.06);
-    box3(0.35, 0.045, 0.069, iron, -0.56, 0.865, 0.06);
-    box3(0.34, 0.035, 0.33, steel, 0.69, 0.76, 0.08);
+    box4(0.35, 0.045, 0.069, iron, -0.56, 0.865, 0.06);
+    box4(0.34, 0.035, 0.33, steel, 0.69, 0.76, 0.08);
     const enamel = new MeshStandardMaterial({ color: 15262923 });
     const mark = new MeshStandardMaterial({ color: 1997157 });
     part(new CylinderGeometry(0.117, 0.085, 0.2, 24), enamel, 0.69, 0.878, 0.08);
     round(0.12, 0.014, copper, 0.69, 0.982, 0.08);
     round(0.102, 0.014, mark, 0.69, 0.987, 0.08);
-    box3(0.034, 0.115, 0.015, mark, 0.69, 0.89, 0.185);
-    box3(0.106, 0.032, 0.015, mark, 0.69, 0.89, 0.185);
+    box4(0.034, 0.115, 0.015, mark, 0.69, 0.89, 0.185);
+    box4(0.106, 0.032, 0.015, mark, 0.69, 0.89, 0.185);
     part(new TorusGeometry(0.067, 0.012, 8, 24), copper, 0.824, 0.898, 0.08);
     const meal = new Group();
     const flesh = new MeshStandardMaterial({ color: 15571301, roughness: 0.58 });
@@ -97259,9 +97553,9 @@ void RE_Direct_Eye(const in IncidentLight directLight, const in vec3 geometryPos
   function oval(color, x, y, z, rx, ry, rz) {
     return painted(new SphereGeometry(1, 8, 5).scale(rx, ry, rz).translate(x, y, z), color);
   }
-  function batch(scene, parts, count) {
+  function batch(scene, parts2, count) {
     const mesh = new InstancedMesh(
-      mergeGeometries(parts.map((part) => part.deleteAttribute("uv"))),
+      mergeGeometries(parts2.map((part) => part.deleteAttribute("uv"))),
       new MeshLambertMaterial({ vertexColors: true, side: DoubleSide }),
       count
     );
@@ -97270,20 +97564,20 @@ void RE_Direct_Eye(const in IncidentLight directLight, const in vec3 geometryPos
   }
   function addWildflowers(scene, blades, groundHeight2) {
     const rand = mulberry322(56);
-    const parts = [];
+    const parts2 = [];
     for (let i = 0; i < 4; i++) {
       const x = rand() * 0.36 - 0.18;
       const z = rand() * 0.36 - 0.18;
       const h = 0.32 + rand() * 0.24;
-      parts.push(painted(new CylinderGeometry(5e-3, 8e-3, h, 3, 1, true).translate(x, h / 2, z), 7574344));
+      parts2.push(painted(new CylinderGeometry(5e-3, 8e-3, h, 3, 1, true).translate(x, h / 2, z), 7574344));
       const blossom = new CircleGeometry(0.062, 10);
       const pos = blossom.attributes.position;
       for (let j = 2; j < pos.count; j += 2) pos.setXYZ(j, pos.getX(j) * 0.52, pos.getY(j) * 0.52, 0.018);
       blossom.rotateX(-1.12).rotateY(i * 2).translate(x, h, z);
-      parts.push(painted(blossom, 16775639));
+      parts2.push(painted(blossom, 16775639));
     }
     const spots = blades.filter((spot) => rand() < 0.046 && Math.sin(spot.x * 0.6) + Math.sin(spot.z) > -0.3);
-    const flowers = batch(scene, parts, spots.length);
+    const flowers = batch(scene, parts2, spots.length);
     const dummy2 = new Object3D();
     const color = new Color();
     spots.forEach(({ x, z, kind }, i) => {
@@ -97455,8 +97749,8 @@ void RE_Direct_Eye(const in IncidentLight directLight, const in vec3 geometryPos
     finishInstances(mesh);
     scene.add(mesh);
   }
-  function mergeParts(parts) {
-    return mergeGeometries(parts.map((geometry) => geometry.index ? geometry.toNonIndexed() : geometry), false);
+  function mergeParts(parts2) {
+    return mergeGeometries(parts2.map((geometry) => geometry.index ? geometry.toNonIndexed() : geometry), false);
   }
   var SPRING_SKY = 16770495;
   function terrainColor(x, z) {
@@ -97814,9 +98108,9 @@ void RE_Direct_Eye(const in IncidentLight directLight, const in vec3 geometryPos
     geometry.computeVertexNormals();
     return geometry;
   }
-  function logGeometry(hollow, inner = false) {
+  function logGeometry(hollow2, inner = false) {
     const radius = inner ? 0.223 : 0.365;
-    const geometry = new CylinderGeometry(radius, radius + 0.025, 2.6, 18, 6, hollow);
+    const geometry = new CylinderGeometry(radius, radius + 0.025, 2.6, 18, 6, hollow2);
     const pos = geometry.attributes.position;
     for (let i = 0; i < pos.count; i += 1) {
       const y = pos.getY(i);
@@ -97829,17 +98123,17 @@ void RE_Direct_Eye(const in IncidentLight directLight, const in vec3 geometryPos
     return geometry;
   }
   function stumpGeometry() {
-    const parts = [];
+    const parts2 = [];
     const body = displaceTrunk(new CylinderGeometry(0.28, 0.4, 0.58, 12, 3), 0.05);
-    parts.push(body);
+    parts2.push(body);
     for (let i = 0; i < 5; i += 1) {
       const root2 = new CylinderGeometry(0.05, 0.09, 0.42, 5);
       root2.rotateZ(1.15);
       root2.rotateY(i * 1.25);
       root2.translate(Math.cos(i * 1.25) * 0.28, -0.18, Math.sin(i * 1.25) * 0.28);
-      parts.push(root2);
+      parts2.push(root2);
     }
-    return mergeParts(parts);
+    return mergeParts(parts2);
   }
   function foliageGeometry(kind) {
     const rand = mulberry322(kind === "grass" ? 804 : kind === "fern" ? 805 : 806);
@@ -97896,7 +98190,7 @@ void RE_Direct_Eye(const in IncidentLight directLight, const in vec3 geometryPos
     geometry.computeVertexNormals();
     return geometry;
   }
-  function addSections(scene, sections, source) {
+  function addSections(scene, sections2, source) {
     const stands = /* @__PURE__ */ new Map();
     const matrix = new Matrix4();
     const color = new Color();
@@ -97922,7 +98216,7 @@ void RE_Direct_Eye(const in IncidentLight directLight, const in vec3 geometryPos
       stand.receiveShadow = source.receiveShadow;
       finishInstances(stand);
       group.add(stand);
-      sections.push(stand);
+      sections2.push(stand);
     }
     scene.add(group);
   }
@@ -98064,12 +98358,12 @@ ${shader.vertexShader}`.replace(
     scene.add(pebbles);
     const logMat = standardSurface(maps.bark, { bumpScale: 0.14 });
     for (const log2 of LOGS.concat(RIVER_LOGS)) {
-      const hollow = HOLLOW_LOGS.includes(log2);
-      const mesh = new Mesh(logGeometry(hollow), logMat);
+      const hollow2 = HOLLOW_LOGS.includes(log2);
+      const mesh = new Mesh(logGeometry(hollow2), logMat);
       const y = waterSurface(log2.x, log2.z) ?? groundHeight(log2.x, log2.z);
       mesh.position.set(log2.x, y + (inRiver(log2.x, log2.z) ? 0.11 : 0.31), log2.z);
       mesh.rotation.z = Math.atan((groundHeight(log2.x + 1.3, log2.z) - groundHeight(log2.x - 1.3, log2.z)) / 2.6);
-      if (hollow) {
+      if (hollow2) {
         const inside = logMat.clone();
         inside.color.set(2562839);
         inside.side = BackSide;
@@ -98135,7 +98429,7 @@ ${shader.vertexShader}`.replace(
       envMapIntensity: 0.8
     });
     const group = new Group();
-    const sections = logWalls(group, Math.floor(x * 2071 + z * 20));
+    const sections2 = logWalls(group, Math.floor(x * 2071 + z * 20));
     const base2 = new Mesh(
       new BoxGeometry(4.33, 0.52, 3.53),
       standardSurface(maps.rock, { color: 7760992, bumpScale: 0.065 })
@@ -98151,15 +98445,15 @@ ${shader.vertexShader}`.replace(
     for (const side of [-1.2, 1.2]) {
       const frame2 = new Mesh(new BoxGeometry(0.82, 0.72, 0.08), dark);
       frame2.position.set(side, 1.35, 1.83);
-      sections.front.add(frame2);
+      sections2.front.add(frame2);
       const windowMesh = new Mesh(new BoxGeometry(0.64, 0.54, 0.04), glass);
       windowMesh.position.set(side, 1.35, 1.88);
-      sections.front.add(windowMesh);
+      sections2.front.add(windowMesh);
       for (const [w, h, dy] of [[0.05, 0.58, 0], [0.68, 0.045, 0], [0.92, 0.06, -0.38]]) {
         const trim = new Mesh(new BoxGeometry(w, h, 0.105), dark);
         trim.position.set(side, 1.35 + dy, 1.87);
         trim.castShadow = true;
-        sections.front.add(trim);
+        sections2.front.add(trim);
       }
     }
     const pitch = Math.atan2(1.27, 2.1);
@@ -98174,22 +98468,22 @@ ${shader.vertexShader}`.replace(
       roof.position.set(side * 1.25, 3.4 - 1.25 * Math.tan(pitch), 0.42);
       roof.rotation.z = -side * pitch;
       roof.castShadow = true;
-      sections.roof.add(roof);
+      sections2.roof.add(roof);
       const gable = new Mesh(gableGeo, dark);
       gable.position.z = side * 1.66 - 0.03;
       gable.castShadow = true;
-      sections.roof.add(gable);
+      sections2.roof.add(gable);
     }
     const ridge = new Mesh(new BoxGeometry(0.18, 0.15, 5.34), dark);
     ridge.position.set(0, 3.41, 0.42);
-    sections.roof.add(ridge);
+    sections2.roof.add(ridge);
     const chimney = new Mesh(
       new BoxGeometry(0.55, 1.38, 0.58),
       standardSurface(maps.rock, { bumpScale: 0.16, color: 12498605 })
     );
     chimney.position.set(1.35, 2.99, -0.55);
     chimney.castShadow = true;
-    sections.roof.add(chimney);
+    sections2.roof.add(chimney);
     for (const side of [-1.84, 1.84]) {
       const pier = new Mesh(new BoxGeometry(0.37, 0.62, 0.4), base2.material);
       pier.position.set(side, -0.18, 2.68);
@@ -98205,7 +98499,7 @@ ${shader.vertexShader}`.replace(
     group.userData.solid = true;
     group.userData.cabin = true;
     scene.add(group);
-    return { x, y, z, sections, range: cookstove(group) };
+    return { x, y, z, sections: sections2, range: cookstove(group) };
   }
   function cave(scene, maps, x, z) {
     const y = groundHeight(x, z);
@@ -98566,6 +98860,733 @@ ${shader.vertexShader}`.replace(
 
   // src/client/snake.js
   init_three_module();
+
+  // src/client/snake-skin.js
+  init_three_module();
+
+  // src/snake-model/scales.js
+  init_mouth();
+  var ROWS = 96;
+  var TURN = 0.174;
+  var LOWEST = 13;
+  var NAMES = `
+uniform vec2 uRings[9]; // where each ring of the rattle starts, and its size
+uniform vec4 uRattle; // its front, its middle height, its half height, how many rings
+uniform vec3 uRattleLook; // two rattles: how far apart, and how they lean; gold
+uniform vec3 uRows[${ROWS + 1}];
+uniform vec2 uFang; // which kind of fang, and where they start
+uniform vec4 uRowsAt; // where the neck is, where the rows start, one step, the head's length
+// The nearest of a set of uneven cells: how deep inside it, its number, and the way from its middle.
+float plates(vec3 p, out float id, out vec3 from) {
+  vec3 cell = floor(p), f = p - cell; float a = 9.0, b = 9.0;
+  for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) for (int k = -1; k <= 1; k++) {
+    vec3 o = vec3(float(i), float(j), float(k)), h = hash33(cell + o + 17.0), d = f - o - 0.2 - 0.6 * h;
+    float r = length(d);
+    if (r < a) { b = a; a = r; id = h.x; from = d; } else if (r < b) b = r;
+  }
+  return (b - a) * 0.5;
+}
+`;
+  var MOUTH2 = `
+    {
+      float L = uRowsAt.w, l = (vRest.z - uRowsAt.x) / L, x = vRest.x / L; vec3 p = vRest / L;
+      float folds = streak(vec3(p.x, p.y, p.z * 0.16) * 1.0, vec3(0.0, 0.0, 1.0), 34.0, 1.0), soft = vnoise(p * 9.0), fine = vnoise(p * 60.0);
+      float deep = smoothstep(0.62, 0.14, l), vein = smoothstep(0.60, 0.80, vnoise(vec3(p.x * 30.0, p.y * 30.0, p.z * 7.0)));
+      alb = mix(vec3(0.70, 0.34, 0.32), vec3(0.80, 0.52, 0.47), soft) * (0.72 + 0.42 * folds) * (0.94 + 0.12 * fine);
+      alb = mix(alb, vec3(0.46, 0.10, 0.10), 0.35 * vein); alb = mix(alb, vec3(0.13, 0.018, 0.022), deep * 0.92);
+      float bump = vnoise(vec3(p.x * 40.0, p.y * 40.0, p.z * 9.0)) - 0.5; pert = vec3(bump * 0.3, (folds - 0.5) * 0.5, 0.0);
+      gRough = 0.42 + 0.12 * soft; gCoat = 0.12 * (1.0 - deep); gWrap = 0.35; gSSS = vec3(0.55, 0.18, 0.15) * (1.0 - deep); aoAmb = 1.0 - 0.75 * deep;
+      // The sheath the tongue comes out of: paler, with a dark opening.
+      float tube = smoothstep(0.050, 0.030, abs(x)) * smoothstep(0.050, 0.066, p.y) * step(p.y, 0.12) * smoothstep(${TONGUE3.out + 0.03}, ${TONGUE3.out - 0.06}, l) * smoothstep(0.02, 0.12, l);
+      float hole = smoothstep(1.9, 0.9, length(vec2(x / 0.021, (p.y - ${TONGUE3.high}) / 0.012))) * smoothstep(${TONGUE3.out - 0.07}, ${TONGUE3.out - 0.03}, l) * smoothstep(${TONGUE3.out + 0.05}, ${TONGUE3.out + 0.02}, l);
+      alb = mix(alb, vec3(0.80, 0.47, 0.43) * (0.85 + 0.25 * folds), 0.65 * tube); alb = mix(alb, vec3(0.10, 0.012, 0.016), 0.9 * hole);
+      gSSS *= 1.0 - hole; gCoat *= 1.0 - hole; gRough = mix(gRough, 0.9, hole); aoAmb = mix(aoAmb, 1.0, 0.5 * tube) * (1.0 - 0.7 * hole);
+    }
+`;
+  var SCALES = `
+    if (uRowsAt.w > 0.0 && vPat.a < 0.0) {${MOUTH2}      // Paler and drier where it meets the lip.
+      float lip = smoothstep(-0.5, 0.0, vPat.a); alb = mix(alb, vec3(0.62, 0.46, 0.40), 0.6 * lip); gCoat *= 1.0 - lip;
+    } else if (uRowsAt.w > 0.0) {
+      float s = uRowsAt.x - vRest.z, L = uRowsAt.w, l = -s / L, h = vRest.y / L, ax = abs(vRest.x) / L;
+      float q = clamp((s - uRowsAt.y) / uRowsAt.z, 0.0, ${ROWS - 1}.99); int qi = int(q);
+      vec3 row = mix(uRows[qi], uRows[qi + 1], fract(q));
+      float ang = atan(vRest.x, vRest.y - row.z), gl = surf.x > 0.0 ? surf.x : 0.3;
+      bool jaw = surf.w < -1.0, chin = l > 0.0 && (jaw || (l < 0.30 && h < 0.03));
+      float e, id, size = Nr.y > 0.62 ? 0.040 : 0.058; vec3 from; vec3 mir = vec3(vRest.x < 0.0 ? -1.0 : 1.0, 1.0, 1.0), mid = vec3(ax, h, l);
+      bool face = chin;
+      // The plates give way to rows behind the eye, a whole plate at a time.
+      if (l > 0.36) { e = plates(mid / size + 3.0, id, from) * size; face = chin || mid.z - from.z * size > 0.50 + 0.08 * (id - 0.5); }
+      else if (chin) e = plates(mid / size + 3.0, id, from) * size;
+      if (!face) {
+        float wide = ${TURN} * row.x; fd = detailFade(1.4 / wide);
+        vec2 g = vec2(ang / ${TURN}, row.y), at = vec2(0.0), to = vec2(0.0); float top = 1e9, edge = 0.0, over = 9.0;
+        // Of the scales that reach this point, the one nearest the head lies on top.
+        for (int i = -1; i <= 1; i++) {
+          float col = floor(g.x + 0.5) + float(i), odd = 0.5 * mod(col, 2.0), start = floor(g.y - odd) + odd; if (abs(col) > ${LOWEST}.5) continue;
+          for (int j = -1; j <= 0; j++) {
+            float from = start + float(j), t = (g.y - from) / 1.5, x = g.x - col;
+            float half_ = 0.66 * pow(max(0.0, 1.0 - t * t), 0.62) * smoothstep(-0.25, 0.3, t), e = half_ - abs(x);
+            if (e > 0.0) { if (from < top) { top = from; at = vec2(x, t); to = vec2(col, from + 0.62); edge = e; } }
+          }
+        }
+        // The shadow of the scale above, which ends just ahead of here.
+        for (int i = -1; i <= 1; i++) {
+          float col = floor(g.x + 0.5) + float(i), odd = 0.5 * mod(col, 2.0), start = floor(g.y - odd) + odd; if (abs(col) > ${LOWEST}.5) continue;
+          for (int j = -2; j <= 0; j++) {
+            float from = start + float(j); if (from >= top) continue;
+            float t = (g.y - from) / 1.5, x = g.x - col, half_ = 0.66 * pow(max(0.0, 1.0 - t * t), 0.62);
+            over = min(over, max(abs(x) - half_, 0.0) + max(t - 1.0, 0.0) * 1.5);
+          }
+        }
+        if (top > 1e8) {
+          // The belly: wide smooth plates, each lying over the next.
+          float mid = (3.14159 - abs(ang)) / 0.79, along = g.y + 0.30 * mid * mid, f = fract(along), n = hash12(vec2(floor(along), 5.0));
+          float gap = smoothstep(0.06, 0.0, f) + smoothstep(0.965, 1.0, f), under = smoothstep(0.34, 0.04, f), lip = smoothstep(0.70, 0.92, f) * smoothstep(1.0, 0.95, f), side = smoothstep(0.42, 0.0, over);
+          float speck = smoothstep(0.52, 0.80, vnoise(vRest / wide * 0.75) * 0.7 + 0.3 * smoothstep(0.55, 1.0, mid)), silk = streak(vRest, Tr, 14.0 / wide, 9.0);
+          alb = mix(alb, alb * vec3(0.62, 0.54, 0.46), 0.55 * speck);
+          alb *= mix(1.0, (0.90 + 0.16 * n) * (1.0 - 0.62 * gap) * (1.0 - 0.34 * under) * (1.0 + 0.14 * lip) * (1.0 - 0.60 * side) * (0.95 + 0.1 * silk), fd);
+          pert = vec3(-0.26 + 0.55 * smoothstep(0.86, 1.0, f), sign(ang) * 0.25 * mid * mid, 0.0) * fd;
+          gRough = mix(0.62, 0.34, gl) + 0.08 * (silk - 0.5); gCoat = 0.14 * gl; gWrap = 0.14; aoAmb = 1.0 - (0.45 * max(gap, under * 0.7) + 0.4 * side) * fd;
+        } else {
+        id = hash12(to * 2.0 + 40.0); float shade = smoothstep(0.17, 0.0, over), rim = smoothstep(0.1, 0.02, edge) * smoothstep(0.3, 0.6, at.y);
+        // One color for the whole scale: the marking as it is at the scale's middle.
+        vec2 gx = dFdx(g), gy = dFdy(g), go = to - g; float det = gx.x * gy.y - gx.y * gy.x;
+        if (abs(det) > 1e-9 && fd > 0.0) {
+          vec2 px = clamp(vec2(go.x * gy.y - go.y * gy.x, go.y * gx.x - go.x * gx.y) / det, -60.0, 60.0);
+          float whole = smoothstep(wide * 0.3, -wide * 0.3, vCoat.x + dot(px, vec2(dFdx(vCoat.x), dFdy(vCoat.x)))) * max(vPat.a, 0.0);
+          // The small emblems on the head keep their own outline.
+          alb = mix(alb, mix(vTint.rgb, vPat.rgb, whole), 0.85 * fd * smoothstep(0.05, -0.05, l));
+        }
+        float ridge = smoothstep(0.17, 0.0, abs(at.x)) * smoothstep(0.05, 0.3, at.y) * smoothstep(2.0, 1.4, abs(ang)), grain = streak(vRest, Tr, 9.0 / wide, 7.0);
+        alb *= mix(1.0, (0.8 + 0.34 * id) * (1.0 - 0.72 * shade) * (0.8 + 0.3 * smoothstep(0.1, 0.8, at.y)) * (0.9 + 0.2 * grain) * (1.0 + 0.22 * ridge), fd);
+        alb = mix(alb, alb * 1.35 + 0.045 * smoothstep(0.02, 0.25, lum(alb)), rim * 0.75 * fd);
+        // Rises to its tip, rounded across, with the ridge on top.
+        float side = -at.x, slope = smoothstep(0.0, 0.05, abs(at.x)) * smoothstep(0.2, 0.08, abs(at.x));
+        pert = vec3(-0.34 + 0.5 * smoothstep(0.82, 1.0, at.y), (side * 1.0 + sign(side) * slope * 0.55 * ridge) * (1.0 - 0.75 * smoothstep(0.86, 0.94, q / float(${ROWS}))) + (grain - 0.5) * 0.12, 0.0) * fd;
+        gRough = mix(0.66, 0.3, gl) + 0.12 * (grain - 0.5) + 0.30 * ridge; gCoat = 0.18 * gl * (1.0 - 0.9 * ridge); gWrap = 0.1; aoAmb = 1.0 - 0.6 * shade * fd;
+        }
+      } else {
+        // The lips.
+        // They follow the curve of the mouth, and the lower one wraps over the edge of the jaw.
+        float rim = 0.112 + 0.13 * (l - 0.55) * (l - 0.55), band = jaw ? h - rim + 0.048 : h - 0.036 - 0.09 * l, tall = jaw ? 0.075 : 0.060;
+        if (l > 0.12 && band > 0.0 && band < tall && (jaw || Nr.y < 0.6)) {
+          float n = (l + band * 0.25) / 0.066 + (jaw ? 0.5 : 0.0), x = fract(n) - 0.5;
+          id = hash12(vec2(floor(n), chin ? 3.0 : 7.0)); e = min((0.5 - abs(x)) * 0.066, min(band, tall - band) + (jaw ? 0.0 : 0.004)); from = vec3(0.0, band / tall - 0.5, x);
+        } else if (l > 0.12) e = min(e, band < 0.0 ? -band : max(band - tall, 0.0));
+        // The plate over the eye.
+        float brow = (1.0 - length(vec2((ax - 0.166) / 0.080, (l - 0.650) / 0.138))) * 0.07, worn = 0.0;
+        if (h > 0.335 && Nr.y > 0.2) { if (brow > 0.0) { e = brow; id = 0.1; from = vec3(0.0); worn = 1.0; } else e = min(e, -brow); }
+        fd = detailFade(2.0 / (size * L));
+        float groove = smoothstep(0.0065, 0.0, e), grain = mix(vnoise(vRest * 2600.0), 0.6 * streak(vRest, Tr, 1500.0, 5.0) + 0.4 * vnoise(vRest * 900.0), worn);
+        alb *= mix(1.0, (0.84 + 0.26 * id) * (1.0 - 0.68 * groove) * (0.93 + 0.14 * grain - worn * (0.42 - 0.5 * grain)), fd);
+        vec3 out_ = from * mir * smoothstep(0.014, 0.002, e) * 0.95 + from * mir * 0.3;
+        pert = vec3(dot(out_, Tr), dot(out_, Br), 0.0) * fd;
+        gRough = mix(0.64, 0.3, gl) + 0.16 * (grain - 0.5); gCoat = 0.16 * gl; gWrap = 0.12; aoAmb = 1.0 - 0.5 * groove * fd;
+      }
+    } else {
+`;
+  var FANGS2 = `
+      float out_ = (uFang.y - vRest.z) / uRowsAt.w, t = clamp((out_ - 0.08) / 0.2, 0.0, 1.0), edge = out_ - 0.083 - 0.014 * (vnoise(vRest / uRowsAt.w * 70.0) - 0.5);
+      if (edge < 0.0) {${MOUTH2}        alb *= 1.0 - 0.45 * smoothstep(-0.02, 0.0, edge);
+      } else {
+        vec3 to = reflect(-V, Nw); float line = streak(vRest, vec3(0.0, 0.0, 1.0), 420.0 / uRowsAt.w * 0.05, 9.0), rim = pow(1.0 - max(dot(Nw, V), 0.0), 2.0), root = smoothstep(0.035, 0.0, edge);
+        float sky = smoothstep(0.05, 0.95, to.y), low = smoothstep(-0.05, -0.8, to.y), glint = smoothstep(0.88, 1.0, to.y);
+        alb = mix(vec3(0.74, 0.55, 0.30), vec3(0.90, 0.86, 0.76), smoothstep(0.0, 0.45, t)) * (0.90 + 0.20 * line);
+        gRough = 0.24; gCoat = 0.35; gWrap = 0.2; gSSS = alb * vec3(0.9, 0.75, 0.55); gTrans = 0.4;
+        if (uFang.x > 3.5 && uFang.x < 4.5 && out_ > 0.262) {
+          // A drop of venom.
+          alb = mix(vec3(0.42, 0.62, 0.02), vec3(0.95, 0.98, 0.35), 0.35 * rim + 0.65 * glint); gRough = 0.05; gCoat = 1.0; gSSS = vec3(0.6, 0.9, 0.1); gTrans = 0.8;
+        } else if (uFang.x > 4.5 && uFang.x < 5.5) {
+          alb = vec3(0.012, 0.010, 0.016) + vec3(0.16, 0.13, 0.24) * rim + vec3(0.45, 0.42, 0.6) * glint; gRough = 0.10; gCoat = 1.0; gSSS = vec3(0.0); gTrans = 0.0;
+        } else if (uFang.x > 5.5 && uFang.x < 6.5) {
+          alb = vec3(0.62, 0.25, 0.01) + vec3(0.45, 0.24, 0.02) * sky - vec3(0.34, 0.16, 0.0) * low * (1.0 - rim) + vec3(0.5, 0.4, 0.12) * glint; gF0 = vec3(1.0, 0.62, 0.14); gRough = 0.22; gCoat = 0.4; gSSS = vec3(0.35, 0.14, 0.0); gTrans = 0.2;
+        } else if (uFang.x > 6.5) {
+          // Cut like a gem: flat faces that catch different light.
+          float face = floor(atan(Nr.y, Nr.x) * 1.1 + t * 3.0), cut = hash12(vec2(face, floor(t * 4.0 + face * 0.37)));
+          alb = mix(vec3(0.015, 0.12, 0.36), vec3(0.10, 0.52, 0.72), cut) + vec3(0.32, 0.10, 0.55) * rim * 0.8 + step(0.8, cut) * 0.22 + glint * 0.4; gRough = 0.06; gCoat = 0.8; gSSS = vec3(0.02, 0.10, 0.18); gTrans = 0.4;
+        }
+        alb *= 1.0 - 0.5 * root; aoAmb = 1.0 - 0.5 * root;
+      }
+`;
+  var HORN = `
+    if (uRowsAt.w > 0.0 && vRest.z > uRowsAt.x) {${FANGS2}    } else if (uRattle.w > 0.0 && vRest.z < uRattle.x + uRattle.z) {
+      float s = max(0.0, (uRattle.x - vRest.z) / uRattle.z); int k = 0;
+      for (int i = 1; i < 8; i++) if (float(i) < uRattle.w && s >= uRings[i].x) k = i;
+      float n = float(k), size = uRings[k].y, t = clamp((s - uRings[k].x) / (uRings[k + 1].x - uRings[k].x), 0.0, 1.0);
+      float side = vRest.x < 0.0 ? -1.0 : 1.0, x = vRest.x / uRattle.z - (uRattleLook.x > 0.0 ? side * (uRattleLook.x + uRattleLook.y * s) : 0.0), y = (vRest.y - uRattle.y) / uRattle.z / size;
+      bool button = n > uRattle.w - 1.5; float gold = uRattleLook.z, id = hash12(vec2(n * 3.7 + 2.0, side * uRattleLook.x + 9.0));
+      vec3 p = vec3(x / size, y, s); float fd2 = detailFade(30.0 / uRattle.z);
+      float round_ = atan(y, abs(p.x) + 0.05), stain = vnoise(vec3(p.xy * 2.6 + n * 9.0, t * 1.6)), cloud = vnoise(p * 3.1 + n * 5.0);
+      float fine = 0.7 * vnoise(vec3(p.xy * 17.0 + n * 3.0, s * 23.0)) + 0.3 * vnoise(vec3(round_ * 30.0, t * 2.6 + n * 11.0, side * 3.0)), lines = 0.5 + 0.5 * sin((t + 0.035 * cloud + 0.02 * stain) * 58.0);
+      fd = detailFade(12.0 / uRattle.z);
+      // The two rings by the tail are still dark.
+      float fresh = uRattle.w < 1.5 ? 0.0 : uRattle.w < 2.5 ? 0.25 : max(0.0, 1.0 - n / 2.2);
+      vec3 horn = alb * (0.80 + 0.34 * id) * mix(vec3(1.0), vec3(0.10, 0.075, 0.07), fresh * (1.0 - 0.8 * gold));
+      horn *= mix(vec3(1.0), vec3(0.50, 0.40, 0.33), smoothstep(0.36, 0.72, stain * 0.6 + cloud * 0.4) * (1.0 - 0.8 * gold));
+      horn *= (0.72 + 0.56 * mix(0.5, fine, fd2)) * (0.90 + 0.20 * mix(0.5, lines, fd2));
+      float crest = smoothstep(0.24, 0.0, abs(t - 0.36));
+      horn = mix(horn, horn * 1.32 + vec3(0.030, 0.024, 0.014), crest * (0.45 + 0.4 * cloud));
+      float gap = max(n > 0.5 || uRattle.w < 1.5 ? smoothstep(0.17, 0.02, t) : 0.0, button ? 0.0 : smoothstep(0.70, 0.96, t)), groove = smoothstep(0.20, 0.02, abs(y)) * smoothstep(0.25, 0.42, abs(p.x));
+      alb = horn * (1.0 - 0.90 * gap) * (1.0 - 0.50 * groove);
+      vec3 out_ = vec3(0.0, 0.0, cos((t + 0.035 * cloud) * 58.0) * 0.09 * fd2) + vec3(0.0, fine - 0.5, fine - 0.5) * 0.34 * fd2;
+      pert = vec3(dot(out_, Tr), dot(out_, Br), 0.0);
+      gRough = mix(0.44 + 0.20 * cloud, 0.24 + 0.12 * cloud, gold) + 0.2 * gap; gCoat = mix(0.07, 0.3, gold) * (1.0 - gap); gWrap = 0.18;
+      gSSS = alb * vec3(1.0, 0.72, 0.42); gTrans = 0.45 * (1.0 - fresh) * (1.0 - gold); aoAmb = (1.0 - 0.80 * gap) * (1.0 - 0.40 * groove);
+      if (gold > 0.5) {
+        // Polished metal shows its surroundings: bright sky, a dark horizon, warm ground.
+        vec3 to = reflect(-V, Nw); float sky = smoothstep(0.05, 0.95, to.y + 0.10 * (cloud - 0.5)), low = smoothstep(-0.05, -0.8, to.y), glint = smoothstep(0.90, 1.0, to.y);
+        alb = (vec3(0.09, 0.024, 0.0) + vec3(0.62, 0.235, 0.0) * sky + vec3(0.34, 0.10, 0.0) * low + vec3(0.55, 0.36, 0.05) * glint) * (1.0 - 0.92 * gap) * (1.0 - 0.45 * groove) * (0.9 + 0.2 * fine);
+        gF0 = vec3(1.0, 0.58, 0.10) * (1.0 - 0.9 * gap); gRough = 0.20 + 0.12 * cloud; gCoat = 0.3; gSSS = vec3(0.0);
+      }
+    } else {
+`;
+  function setScales(material, { neck, long, half, line, first: first2, last, rattle: rattle2, fangs }) {
+    const step = (last - first2) / ROWS, rows = new Float32Array((ROWS + 1) * 3);
+    const slot = (s) => Math.min(half.length - 1, Math.max(0, Math.round((s - first2) / (last - first2) * (half.length - 1)))), widthAt = (s) => half[slot(s)];
+    for (let i = 0, along = 0; i <= ROWS; i++) {
+      rows[i * 3] = widthAt(first2 + i * step);
+      rows[i * 3 + 2] = line[slot(first2 + i * step)];
+      if (i) for (let k = 0; k < 8; k++) {
+        const s = first2 + (i - 1 + (k + 0.5) / 8) * step, wide = widthAt(s);
+        along += step / 8 / ((s < 0.1 * long ? Math.min(wide, 0.25 * long) : wide) * TURN * 1.6);
+      }
+      rows[i * 3 + 1] = along;
+    }
+    material.uniforms.uRows = { value: rows };
+    material.uniforms.uFang = { value: fangs };
+    material.uniforms.uRowsAt = { value: [neck, first2, step, long] };
+    const { sizes, starts, near, unit, middle, apart, gold } = rattle2;
+    material.uniforms.uRings = { value: Float32Array.from({ length: 18 }, (_, i) => (i % 2 ? sizes : starts)[Math.min(i >> 1, sizes.length - i % 2)]) };
+    material.uniforms.uRattle = { value: [near, middle, unit, sizes.length] };
+    material.uniforms.uRattleLook = { value: [...apart, gold ? 1 : 0] };
+    if (material.fragmentShader.includes("uRowsAt")) return;
+    const put = (at, text) => {
+      if (material.fragmentShader.split(at).length !== 2) throw new Error("the skin shader has changed: " + at);
+      material.fragmentShader = material.fragmentShader.replace(at, () => text);
+    };
+    put("    // surf.w < 0: lower relief", SCALES + "    // surf.w < 0: lower relief");
+    put("  } else if (mat < 7.5) {", "    }\n  } else if (mat < 7.5) {");
+    put("    // mouth: wet, pink-red mucosa", "    if (uRowsAt.w > 0.0) {" + MOUTH2 + "    } else {\n    // mouth: wet, pink-red mucosa");
+    put("  } else if (mat < 4.5) {", "    }\n  } else if (mat < 4.5) {");
+    put("    // keratin (hoof, horn, beak, claw)", HORN + "    // keratin (hoof, horn, beak, claw)");
+    put("  } else if (mat < 6.5) {", "    }\n  } else if (mat < 6.5) {");
+    put("void main() {", NAMES + "void main() {");
+    material.needsUpdate = true;
+  }
+
+  // src/client/snake-eyes.js
+  init_three_module();
+  var EYE17 = { gold: 15904798, copper: 14181916, green: 5616954, red: 14165532, silver: 12899036 };
+  var PUPILS = {
+    slit: { pupil: "slit" },
+    wide: { pupil: "slit", pupilSize: [0.4, 0.74] },
+    round: { pupil: "round", pupilSize: [0.36, 0.56] },
+    star: { pupil: "round", pupilSize: [0.74, 0.88] },
+    ember: { pupil: "slit", pupilSize: [0.2, 0.46] },
+    galaxy: { pupil: "round", pupilSize: [0.13, 0.13] }
+  };
+  var NAMES2 = `
+uniform float uEyeTime;
+vec3 gEyeGlow = vec3(0.0);
+// Two arms of stars around a black hole, tinted by the snake's eye color.
+vec3 galaxy(vec2 q) {
+  float r = length(q), a = atan(q.y, q.x), turn = a * 2.0 + log(r + 0.05) * 4.2 + uEyeTime * 0.5;
+  float cloud = evn3(vec3(q * 5.0, 3.0)) * 0.6 + evn3(vec3(q * 11.0, 8.0)) * 0.4;
+  float arm = pow(0.5 + 0.5 * cos(turn + (cloud - 0.5) * 1.6), 2.2) * smoothstep(1.02, 0.45, r) * smoothstep(0.10, 0.26, r);
+  vec3 tint = uIrisMid / max(max(uIrisMid.r, max(uIrisMid.g, uIrisMid.b)), 0.05);
+  vec3 sky = mix(vec3(0.010, 0.008, 0.040), vec3(0.075, 0.020, 0.150), cloud * smoothstep(1.0, 0.3, r));
+  vec3 light = mix(vec3(0.30, 0.16, 0.95), tint, smoothstep(1.00, 0.50, r)) * arm * (0.45 + 0.9 * cloud);
+  light += mix(tint, vec3(1.0), 0.32) * exp(-pow((r - 0.21) / 0.075, 2.0)) * 0.95;
+  // A few large stars, and many small ones.
+  for (int k = 0; k < 2; k++) {
+    float size = k == 0 ? 4.2 : 8.5; vec2 cell = floor(q * size), at = fract(q * size) - 0.5;
+    float pick = eh3(vec3(cell, 5.0 + float(k))), x = eh3(vec3(cell, 21.0)) - 0.5, y = eh3(vec3(cell, 33.0)) - 0.5;
+    float star = smoothstep(k == 0 ? 0.17 : 0.24, 0.0, length(at - vec2(x, y) * 0.6)) * step(k == 0 ? 0.60 : 0.62, pick);
+    light += vec3(0.85, 0.90, 1.0) * star * smoothstep(0.26, 0.36, r) * smoothstep(0.98, 0.86, r) * (0.75 + 0.25 * sin(uEyeTime * 3.0 + pick * 40.0));
+  }
+  float hole = smoothstep(0.155, 0.115, r);
+  gEyeGlow = light * (1.0 - hole) * 0.85;
+  return sky * (1.0 - hole);
+}
+`;
+  var PUPIL2 = "col = mix(col, vec3(0.0025), smoothstep(pw, -pw, pd));";
+  var SHAPES = {
+    star: [["return length(qn) - uPupil;", "vec2 s = abs(qn) * vec2(1.22, 1.0) + 1e-4; return pow(pow(s.x, 0.62) + pow(s.y, 0.62), 1.0 / 0.62) - uPupil;"]],
+    // Hot in the middle, and it lights the iris around it.
+    ember: [[PUPIL2, `float heat = smoothstep(0.02, -uPupil * 0.9, pd), beat = 0.88 + 0.12 * sin(uEyeTime * 2.0);
+  col = mix(col, vec3(0.02, 0.002, 0.0), smoothstep(pw, -pw, pd));
+  gEyeGlow = mix(vec3(0.90, 0.06, 0.002), vec3(1.0, 0.40, 0.05), heat) * smoothstep(pw, -pw, pd) * beat + vec3(0.75, 0.10, 0.01) * exp(-max(pd, 0.0) * 6.5) * 0.45 * beat;`]],
+    galaxy: [[PUPIL2, "col = galaxy(qn);"]]
+  };
+  function reshape(material, name, time) {
+    const compile = material.onBeforeCompile, key = material.customProgramCacheKey;
+    material.onBeforeCompile = (shader, renderer) => {
+      compile(shader, renderer);
+      shader.uniforms.uEyeTime = time;
+      const put = (at, text) => {
+        if (shader.fragmentShader.split(at).length !== 2) throw new Error("the eye shader has changed: " + at);
+        shader.fragmentShader = shader.fragmentShader.replace(at, () => text);
+      };
+      for (const [at, text] of SHAPES[name]) put(at, text);
+      put("vec3 irisColor(vec2 q) {", NAMES2 + "vec3 irisColor(vec2 q) {");
+      put("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n  totalEmissiveRadiance += gEyeGlow * onCornea;");
+    };
+    material.customProgramCacheKey = () => key() + "-" + name;
+    material.needsUpdate = true;
+  }
+  var parts = (hex) => {
+    const { r, g, b } = new Color(hex);
+    return [r, g, b];
+  };
+  var irisOf = (hex) => {
+    const rgb = parts(hex);
+    return { inner: rgb.map((c) => c * 0.45), mid: rgb, hi: rgb.map((c) => Math.min(1, c * 1.3 + 0.05)), outer: rgb.map((c) => c * 0.3) };
+  };
+  function paintEyes(animal, look) {
+    const eyes = [], name = PUPILS[look.pupil] ? look.pupil : "slit";
+    animal.object.traverse((child) => {
+      if (child.isMesh && /^eye/.test(child.name)) eyes.push(child);
+    });
+    const color = look.rare === "albino" ? 15753340 : look.rare === "skyEyes" ? 4633855 : EYE17[look.eye] || EYE17.gold;
+    animal.render.setEyeLook({ ...PUPILS[name], lids: "none", iris: irisOf(color), cornea: 0.5, envSpecular: 0.3 });
+    if (SHAPES[name]) {
+      const time = { value: 0 }, update15 = animal.render.update;
+      animal.render.update = (step) => {
+        time.value += step?.dt || 0;
+        return update15(step);
+      };
+      for (const eye of eyes) reshape(eye.material, name, time);
+    }
+    if (look.rare !== "heterochromia") return;
+    const shared = animal.render.eyeUniforms;
+    const pair = [irisOf(color), irisOf(4633855)];
+    eyes.forEach((eye, i) => {
+      eye.onBeforeRender = () => {
+        const iris = pair[i % 2];
+        shared.uIrisIn.value.setRGB(...iris.inner);
+        shared.uIrisMid.value.setRGB(...iris.mid);
+        shared.uIrisHi.value.setRGB(...iris.hi);
+        shared.uIrisOut.value.setRGB(...iris.outer);
+      };
+    });
+  }
+
+  // src/client/snake-skin.js
+  init_mouth();
+  init_rattle();
+  var PALETTES4 = {
+    sand: [14265186, 8011034, 16773320],
+    rust: [13125658, 3477514, 16761466],
+    olive: [9083445, 2764815, 15133334],
+    slate: [5209520, 1318716, 13624570],
+    cream: [15785652, 11556383, 5907472],
+    charcoal: [4934998, 526347, 14212326],
+    copper: [13594402, 4855306, 16766866],
+    moss: [6263856, 1454095, 13823616],
+    clay: [13660236, 5575954, 16765100],
+    ash: [11120808, 3422778, 16186096],
+    gold: [15247388, 5908998, 16773792],
+    pine: [2322506, 401434, 10940350],
+    dusk: [8213934, 2297660, 15255295],
+    bone: [14865590, 6044204, 16775914],
+    brick: [11545126, 2492426, 16755600],
+    kelp: [2458744, 337960, 11071702],
+    smoke: [9536630, 2760988, 15392204],
+    honey: [15773756, 9846794, 16774340],
+    iron: [6847116, 8400922, 14740210],
+    sage: [10271360, 3364408, 15924180]
+  };
+  var BELLY = { cream: 15851455, yellow: 15646794, gray: 10792376, rose: 14651284 };
+  var IVORY = 16249056;
+  var CLAY = 14251863;
+  var SKY = 5217248;
+  var OLIVE = 9416252;
+  var GOLD = 15774760;
+  var linear = (hex) => new Color(hex);
+  var mix4 = (a, b, k) => a.clone().lerp(b, k);
+  var clamp6 = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
+  var smooth5 = (a, b, x) => {
+    const t = clamp6((x - a) / (b - a), 0, 1);
+    return t * t * (3 - 2 * t);
+  };
+  var youthOf = (look) => ({ newborn: 1, juvenile: 0.45 })[look.stage] || 0;
+  function colorsOf(look) {
+    let [body, mark, edge] = (PALETTES4[look.palette] || PALETTES4.sand).map(linear);
+    const shift = ((Number(look.hue) || 0) - 4.5) / 4.5;
+    for (const color of [body, mark, edge]) color.offsetHSL(shift * 0.022, 0, 0);
+    body.offsetHSL(0, 0, shift * 0.025);
+    if (look.contrast === "low") {
+      mark = mix4(mark, body, 0.3);
+      edge = mix4(edge, body, 0.6);
+    }
+    if (look.contrast === "medium") {
+      mark = mix4(mark, body, 0.1);
+      edge = mix4(edge, body, 0.25);
+    }
+    if (look.contrast === "sharp") {
+      mark.multiplyScalar(0.45);
+      edge = mix4(edge, linear(16777215), 0.35);
+    }
+    if (look.homage === "ivoryInk") [body, mark, edge] = [IVORY, 3095888, 11451595].map(linear);
+    if (look.rare === "albino") [body, mark, edge] = [16774122, 16097354, 16777215].map(linear);
+    if (look.rare === "melanistic") [body, mark, edge] = [1513244, 131587, 4868706].map(linear);
+    if (look.rare === "ivoryGhost") [body, mark, edge] = [16512746, 15129282, 16777215].map(linear);
+    const youth = youthOf(look);
+    if (youth && look.rare !== "albino" && look.rare !== "melanistic" && look.rare !== "ivoryGhost") {
+      mark = mix4(mark, linear(0), 0.35 * youth);
+      edge = mix4(edge, linear(16777215), 0.35 * youth);
+      body.offsetHSL(0, 0.06 * youth, 0.035 * youth);
+    }
+    let belly = linear(BELLY[look.belly] || BELLY.cream);
+    if (look.rare === "melanistic") belly = linear(2763314);
+    if (look.rare === "albino" || look.rare === "ivoryGhost") belly = mix4(belly, linear(16777215), 0.7);
+    return {
+      body,
+      mark,
+      edge,
+      belly,
+      flank: mix4(body, edge, 0.22),
+      heart: mix4(mark, body, 0.4),
+      rattle: linear({ goldenRattle: 15767564, albino: 15255704, ivoryGhost: 15127208, melanistic: 4864556 }[look.rare] || (look.stage === "newborn" ? 13215044 : 11111006))
+    };
+  }
+  function dice(seed) {
+    const start2 = seed % 9973 * 0.7313;
+    return (k, use) => {
+      const x = Math.sin(k * 127.1 + use * 311.7 + start2) * 43758.5453;
+      return x - Math.floor(x);
+    };
+  }
+  var oval2 = (x, y, a, b) => (Math.hypot(x / a, y / b) - 1) * Math.min(a, b);
+  var box3 = (x, y, a, b) => Math.max(Math.abs(x) - a, Math.abs(y) - b);
+  function patternAt(kind, s, u2, hw, body, roll, wide) {
+    const v = u2 * hw, count = { banded: 19, speckled: 26, hex: 22, chevron: 24, chain: 17, blotched: 20 }[kind] || 22;
+    const cell = body / count, at = s / cell, k = Math.floor(at);
+    let best = 1;
+    if (kind === "striped") {
+      const wave = Math.sin(at * 2.1 + roll(1, 1) * 6) * 0.05 + Math.sin(at * 5.3 + roll(2, 1) * 6) * 0.03;
+      const spine = Math.abs(u2) - 0.26 * wide - wave, flank = Math.abs(Math.abs(u2) - 1.12 - wave) - 0.17 * wide;
+      return Math.min(spine, flank) * hw;
+    }
+    if (kind === "hex") {
+      const size = cell * 0.62, x = s / size, y = v / size;
+      let near = 9, next = 9;
+      for (let i = -1; i <= 1; i++) for (let j = -2; j <= 2; j++) {
+        const row = Math.round(y / 0.866) + j, col = Math.round(x - (row & 1) * 0.5) + i + (row & 1) * 0.5;
+        const far = Math.hypot(x - col - (roll(col * 2, row + 40) - 0.5) * 0.22, y - row * 0.866 - (roll(col * 2, row + 90) - 0.5) * 0.22);
+        if (far < near) {
+          next = near;
+          near = far;
+        } else if (far < next) next = far;
+      }
+      return ((next - near) / 2 - 0.12 * wide) * size;
+    }
+    if (kind === "speckled") {
+      const step = cell * 0.5, col = Math.floor(s / step), row = Math.floor(v / step);
+      for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
+        const c = col + i, r = row + j, size = step * (0.14 + 0.32 * roll(c, r + 200)) * wide;
+        if (roll(c, r + 300) < 0.2) continue;
+        best = Math.min(best, Math.hypot(s - (c + 0.5 + (roll(c, r + 400) - 0.5) * 0.5) * step, v - (r + 0.5 + (roll(c, r + 500) - 0.5) * 0.5) * step) - size);
+      }
+      return best;
+    }
+    for (let i = k - 1; i <= k + 1; i++) {
+      const long = cell * (0.85 + 0.3 * roll(i, 3)) * wide, from = s - (i + 0.5 + (roll(i, 4) - 0.5) * 0.16) * cell, lean = (roll(i, 5) - 0.5) * 0.25 * hw;
+      if (kind === "banded") {
+        const ragged = Math.sin(u2 * 3 + roll(i, 6) * 6) * 0.07 * cell;
+        best = Math.min(best, Math.abs(from + ragged) - long * (0.27 - 0.05 * Math.abs(u2)));
+      } else if (kind === "chevron") {
+        const arrow = Math.abs(from + cell * 0.3 - Math.abs(v - lean) * 0.62) - long * 0.17;
+        best = Math.min(best, Math.max(arrow, (Math.abs(u2) - 1.75) * hw));
+      } else if (kind === "chain") {
+        const link = Math.abs(oval2(from, v - lean, long * 0.44, hw * 0.95)) - cell * 0.085;
+        best = Math.min(best, link, box3(from - cell * 0.5, v, cell * 0.16, hw * 0.16), oval2(from - cell * 0.5, Math.abs(v) - hw * 1.55, cell * 0.17, hw * 0.24));
+      } else if (kind === "blotched") {
+        const turn2 = Math.atan2(v - lean, from), lobes = 1 + 0.16 * Math.sin(turn2 * 3 + roll(i, 7) * 6) + 0.1 * Math.sin(turn2 * 5 + roll(i, 8) * 6);
+        best = Math.min(best, oval2(from, v - lean, long * 0.36 * lobes, hw * (0.72 + 0.3 * roll(i, 9)) * lobes));
+        for (const side of [1, -1]) best = Math.min(best, oval2(from - cell * 0.5, v * side - hw * (1.5 + 0.2 * roll(i, side + 11)), cell * (0.14 + 0.12 * roll(i, side + 13)), hw * 0.27));
+      } else {
+        const a = cell * 0.54 * (0.9 + 0.2 * roll(i, 3)) * wide, b = hw * (0.95 + 0.25 * roll(i, 9));
+        best = Math.min(best, (Math.abs(from) / a + Math.abs(v - lean) / b - 1) * a * b / Math.hypot(a, b));
+        for (const side of [1, -1]) best = Math.min(best, oval2(from - cell * 0.5, v * side - hw * 1.6, cell * (0.13 + 0.1 * roll(i, side + 11)), hw * 0.25));
+      }
+    }
+    return best;
+  }
+  function star(x, y, points, long, short) {
+    const turn2 = Math.abs((Math.atan2(y, x) / Math.PI * points / 2 + 50) % 1 - 0.5) * 2;
+    return (Math.hypot(x, y) - long + (long - short) * Math.sqrt(1 - turn2)) * 0.7;
+  }
+  function headMarks(look, x, y, z, top, put, colors2, width2) {
+    const side = Math.abs(x), m = (d) => d * width2;
+    const edged = (d, color) => {
+      put(m(d) - 26e-4, colors2.edge);
+      put(m(d), color);
+    };
+    const line = Math.abs(y - 0.7 - (z - 0.5) * 0.5) * 0.53 - 0.05, behind = Math.max(line, (z - 0.6) * 1.4, (0.02 - z) * 1.4);
+    if (side > 0.2 && look.headMark !== "mask") put(m(behind + 0.025), colors2.mark);
+    if (look.headMark === "mask" && side > 0.13) put(m(Math.max(Math.abs(y - 0.72 - (z - 0.5) * 0.3) * 0.53 - 0.1, (z - 0.93) * 1.4, (-0.1 - z) * 1.4)), colors2.mark);
+    if (top && look.headMark === "stripe") edged(Math.max(side - 0.1, (z - 0.95) * 1.4), colors2.mark);
+    if (top && look.headMark === "blotch") edged(oval2(x, (z - 0.3) * 1.4, 0.27, 0.34), colors2.mark);
+    if (top && look.headMark === "band") edged(Math.abs((z - 0.56) * 1.4) - 0.1, colors2.mark);
+    if (top) {
+      const back = (z - 0.36) * 1.4;
+      if (look.homage === "claySpark") edged(star(x, back, 8, 0.34, 0.1), linear(CLAY));
+      if (look.homage === "skillStar") edged(star(x - 0.2, (z - 0.4) * 1.4, 4, 0.24, 0.06), linear(IVORY));
+      if (look.rare === "crown" || look.rare === "clayCrown") {
+        const spike = 0.1 + 0.2 * (1 - Math.abs((x / 0.22 + 50.5) % 1 - 0.5) * 2);
+        edged(Math.max(side - 0.33, -back - 0.24, (back - spike) * 0.6), linear(look.rare === "crown" ? GOLD : CLAY));
+      }
+      if (look.rare === "proofSeal") {
+        const from = Math.hypot(x, back);
+        edged(Math.min(Math.abs(from - 0.25) - 0.05, star(x, back, 5, 0.16, 0.07)), linear(GOLD));
+      }
+    }
+    if (look.homage === "skyPit" && side > 0.15) edged(Math.hypot((y - 0.45) * 0.53, (z - 0.775) * 1.4) - 0.1, linear(SKY));
+  }
+  function bodyMarks(look, s, u2, hw, body, roll, put, colors2) {
+    const v = u2 * hw, along = s / body, ivory = linear(IVORY), ring = (at, half) => (Math.abs(along - at) - half) * body;
+    const edged = (d, color) => {
+      put(d - 48e-4, linear(1182730));
+      put(d, color);
+    };
+    if (look.homage === "backslash") edged(Math.max(Math.abs(s - 0.13 * body - v * 0.8) * 0.78 - hw * 0.24, Math.abs(v) - hw * 1.9), ivory);
+    if (look.homage === "hhhBands") for (const at of [0.1, 0.14, 0.18]) edged(ring(at, 85e-4), ivory);
+    if (look.homage === "contractPair") for (const at of [0.06, 0.085, 0.86, 0.885]) edged(ring(at, 62e-4), ivory);
+    if (look.homage === "proofLine") edged(Math.max(Math.abs(v) - hw * 0.12, (0.02 - along) * body), ivory);
+    if (look.homage === "openGoal" && Math.abs(u2) < 2) {
+      const x = s - 0.13 * body, gap = Math.max(Math.abs(v) - hw * 0.28, -x);
+      edged(Math.max(Math.abs(Math.hypot(x, v) - hw * 0.95) - hw * 0.17, -gap), ivory);
+    }
+    if (look.homage === "x86Angle") {
+      const step = body / 34, high = Math.floor(s / step) & 1 ? 1.05 : 1.5, turn2 = Math.abs(s / step - Math.round(s / step)) * step;
+      const riser = Math.max(turn2 - 22e-4, (1.05 - Math.abs(u2)) * hw, (Math.abs(u2) - 1.5) * hw);
+      put(Math.min(Math.abs(Math.abs(u2) - high) * hw - 22e-4, riser), ivory);
+    }
+    if (look.homage === "antSpeck" || look.homage === "oliveScale") {
+      const ant = look.homage === "antSpeck", step = body / 30, k = Math.floor(s / step), side = u2 < 0 ? 1 : 0;
+      const x = s - (k + 0.5) * step, y = Math.abs(v) - hw * (0.75 + 0.7 * roll(k, 60 + side));
+      if (ant) {
+        for (const at of [-1, 0, 1]) put(Math.hypot(x - at * 52e-4, y) - (at ? 34e-4 : 24e-4), ivory);
+      } else edged(star(x, y, 2, step * 0.34, step * 0.13), linear(OLIVE));
+    }
+    if (look.rare === "slashMark") edged(Math.max(Math.abs(s - 0.2 * body - v * 1.6) * 0.53 - hw * 0.3, Math.abs(v) - hw * 1.8), linear(CLAY));
+    if (look.rare === "oliveCrest") edged(Math.abs(v) - hw * (0.2 + 0.16 * Math.abs(Math.sin(s / body * 90))), linear(OLIVE));
+  }
+  function paintSnakeSkin(animal, look) {
+    const parts2 = [], copies = /* @__PURE__ */ new Map();
+    animal.object.traverse((child) => {
+      if (child.isMesh && child.geometry) parts2.push(child.geometry);
+    });
+    for (const geometry of parts2) for (const name of [
+      "aTint",
+      "aPat",
+      "aCoat",
+      "aSurf",
+      "iTint",
+      "iPat",
+      "iCoat",
+      "iSurf",
+      // These are changed at the corner of the mouth. Snakes of one shape share the originals.
+      "skinIndex",
+      "skinWeight",
+      "iSkinIndex",
+      "iSkinWeight"
+    ]) {
+      const paint = geometry.getAttribute(name);
+      if (!paint) continue;
+      if (!copies.has(paint)) copies.set(paint, paint.clone());
+      geometry.setAttribute(name, copies.get(paint));
+    }
+    const painted2 = /* @__PURE__ */ new Set(), rig = animal.motion;
+    for (const geometry of parts2) {
+      const paint = (name) => geometry.getAttribute("a" + name) || geometry.getAttribute("i" + name);
+      const tint = paint("Tint"), pat = paint("Pat"), coat = paint("Coat"), surf = paint("Surf");
+      if (!tint || !pat || !coat || painted2.has(tint)) continue;
+      painted2.add(tint);
+      const pos = geometry.getAttribute("iPos") || geometry.getAttribute("position");
+      const nrm3 = geometry.getAttribute("iNrm") || geometry.getAttribute("normal");
+      paintPart({
+        tint,
+        pat,
+        coat,
+        surf,
+        pos,
+        nrm: nrm3,
+        bone: geometry.getAttribute("skinIndex") || geometry.getAttribute("iSkinIndex"),
+        weight: geometry.getAttribute("skinWeight") || geometry.getAttribute("iSkinWeight")
+      }, look, rig, animal.render.skeleton.bones.indexOf(rig.bJaw));
+    }
+    setRows(animal, look);
+    paintEyes(animal, look);
+  }
+  function setRows(animal, look) {
+    let skin;
+    animal.object.traverse((child) => {
+      if (child.isMesh && child.name === "base") skin = child;
+    });
+    const pos = skin.geometry.getAttribute("position"), tint = skin.geometry.getAttribute("aTint"), rig = animal.motion;
+    const neck = rig.v0b.z, long = rig.noseB.z - neck, first2 = -long, half = new Float32Array(321), floor = new Float32Array(321).fill(Infinity), roof = new Float32Array(321);
+    let end = Infinity;
+    for (let i = 0; i < pos.count; i++) if (tint.getW(i) === 6) end = Math.min(end, pos.getZ(i));
+    const last = neck - end, slot = (z) => Math.round((neck - z - first2) / (last - first2) * 320);
+    for (let i = 0; i < pos.count; i++) if (tint.getW(i) === 6) {
+      const at = slot(pos.getZ(i)), y = pos.getY(i);
+      half[at] = Math.max(half[at], Math.abs(pos.getX(i)));
+      floor[at] = Math.min(floor[at], y);
+      roof[at] = Math.max(roof[at], y);
+    }
+    for (let i = 1; i < 321; i++) if (!half[i]) half[i] = half[i - 1];
+    for (let turn2 = 0; turn2 < 4; turn2++) for (let i = 1; i < 320; i++) half[i] = (half[i - 1] + 2 * half[i] + half[i + 1]) / 4;
+    const middle = half.map((wide) => 0.64 * wide);
+    for (let i = 1; i < 321; i++) {
+      if (roof[i] <= 0) {
+        roof[i] = roof[i - 1];
+        floor[i] = floor[i - 1];
+      }
+      const share = smooth5(0.86, 0.96, (first2 + i / 320 * (last - first2)) / last);
+      if (share > 0) middle[i] = middle[i] + ((floor[i] + roof[i]) / 2 - middle[i]) * share;
+    }
+    for (let turn2 = 0; turn2 < 4; turn2++) for (let i = 1; i < 320; i++) middle[i] = (middle[i - 1] + 2 * middle[i] + middle[i + 1]) / 4;
+    let near = -Infinity, far = Infinity, low = Infinity, high = -Infinity;
+    for (let i = 0; i < pos.count; i++) if (Math.round(tint.getW(i)) === 5 && neck - pos.getZ(i) > last / 2) {
+      near = Math.max(near, pos.getZ(i));
+      far = Math.min(far, pos.getZ(i));
+      low = Math.min(low, pos.getY(i));
+      high = Math.max(high, pos.getY(i));
+    }
+    const { sizes, starts } = ringsOf(ringCount(look)), unit = (near - far) / starts.at(-1);
+    setScales(skin.material, { fangs: [Math.max(0, FANGS.indexOf(look.fangs)), rig.fangBaseB.z], neck, long, half, line: middle, first: first2, last, rattle: {
+      sizes,
+      starts,
+      near,
+      unit,
+      middle: (low + high) / 2,
+      apart: look.rare === "splitRattle" ? [APART, LEAN] : [0, 0],
+      gold: look.rare === "goldenRattle"
+    } });
+  }
+  var RINGS = 400;
+  function paintPart({ tint, pat, coat, surf, pos, nrm: nrm3, bone, weight }, look, rig, jawBone) {
+    const youth = youthOf(look), colors2 = colorsOf(look), roll = dice(Math.max(1, Number(look.markSeed) || 1));
+    const neck = rig.v0b.z;
+    let end = Infinity;
+    for (let i = 0; i < pos.count; i++) if (tint.getW(i) === 6) end = Math.min(end, pos.getZ(i));
+    const real = neck - end, body = 1.3, grow = body / real, tail = body * 0.925;
+    const long = (rig.noseB.z - neck) * grow, high = rig.noseB.y / 0.56 * grow, wide = high * 1.9;
+    const half = new Float32Array(RINGS + 1);
+    for (let i = 0; i < pos.count; i++) {
+      if (tint.getW(i) !== 6 || pos.getZ(i) > neck) continue;
+      const at = Math.round((neck - pos.getZ(i)) / real * RINGS);
+      half[at] = Math.max(half[at], Math.abs(pos.getX(i)) * grow);
+    }
+    for (let i = 1; i <= RINGS; i++) if (!half[i]) half[i] = half[i - 1];
+    for (let i = RINGS / 10; i >= 0; i--) half[i] = Math.min(half[i], half[i + 1]);
+    const spread = { low: 0.92, medium: 1, high: 1.06, sharp: 1.1 }[look.contrast] || 1;
+    let distance2, paintColor, heart;
+    const put = (d, color) => {
+      if (d < 14e-4) {
+        distance2 = d;
+        paintColor = color;
+        heart = false;
+      }
+    };
+    for (let i = 0; i < tint.count; i++) {
+      const material = Math.round(tint.getW(i)), x = pos.getX(i) * grow, y = pos.getY(i) * grow, s = (neck - pos.getZ(i)) * grow;
+      if (material === 5 && s > body * 0.5) {
+        tint.setXYZ(i, colors2.rattle.r, colors2.rattle.g, colors2.rattle.b);
+      }
+      if (material === 4) {
+        const c = mix4(linear(5902864), linear(853769), smooth5(0.3, 0.66, -s / long));
+        tint.setXYZ(i, c.r, c.g, c.b);
+        surf.setX(i, 0.35);
+      }
+      if (material !== 6 && material !== 3) continue;
+      tint.setW(i, 6);
+      if (material === 3) surf.setXYZW(i, 0.3, 16e-4, 0, -0.5);
+      const below = bone.getX(i) === jawBone, mouth = s > 0.06 * long && !below ? -1 : mouthAt(x / long, y / long, -s / long, nrm3.getY(i) * (below ? 1 : -1), nrm3.getZ(i), x * nrm3.getX(i) < 0, youth, below);
+      const hw = Math.max(1e-3, half[clamp6(Math.round(s / body * RINGS), 0, RINGS)]);
+      const u2 = Math.atan2(x, y - 0.64 * hw), jaw = bone.getX(i) === jawBone;
+      const onHead = s < 0 || jaw, under = nrm3.getY(i) < -0.75 && y < 0.12 * hw;
+      distance2 = 1;
+      paintColor = colors2.mark;
+      heart = true;
+      let base2 = mix4(colors2.body, colors2.flank, smooth5(0.9, 2.1, Math.abs(u2)));
+      if (onHead) {
+        const down = y / high, lip = smooth5(0.42, 0.28, down);
+        base2 = mix4(colors2.body, colors2.belly, jaw ? 0.9 : lip * 0.8);
+        if (!jaw) headMarks(look, x / wide, down, -s / long, nrm3.getY(i) > 0.5, put, colors2, wide);
+      } else {
+        const belly = (under ? 1 : smooth5(2.14, 2.42, Math.abs(u2))) * smooth5(tail, tail - 0.02, s);
+        if (s < tail) distance2 = patternAt(look.pattern || "diamond", s, u2, hw, body, roll, spread);
+        else if (look.tailBand && look.tailBand !== "none") {
+          base2 = colors2.edge;
+          const at = (s - tail) / (body - tail), rings = look.tailBand === "double" ? [0.28, 0.72] : [0.5];
+          distance2 = Math.min(...rings.map((ring) => (Math.abs(at - ring) - (rings.length > 1 ? 0.13 : 0.24)) * (body - tail)));
+        }
+        distance2 = Math.max(distance2, 0.012 * body - s, s < tail ? (Math.abs(u2) - (look.pattern === "banded" ? 2.4 : 2.15)) * hw : -1);
+        base2 = mix4(base2, colors2.edge, smooth5(52e-4, 22e-4, distance2) * 0.9);
+        base2 = mix4(base2, colors2.belly, belly);
+        base2 = mix4(base2, colors2.rattle.clone().multiplyScalar(0.16), smooth5(0.984, 0.999, s / body) * 0.85);
+        if (belly < 0.5) bodyMarks(look, s, u2, hw, body, roll, put, colors2);
+      }
+      if (onHead) {
+        const hole = (h, l, r) => Math.hypot(y / long - h, -s / long - l) - r;
+        const deep = Math.min(hole(0.172, 0.775, 0.024), hole(0.232, 0.9, 0.017));
+        if (Math.abs(x) / long > 0.1 && deep < 6e-3) {
+          base2 = mix4(linear(788489), base2, smooth5(-6e-3, 6e-3, deep));
+          if (deep < 0) distance2 = 1;
+        }
+      }
+      const inside = heart && !onHead ? mix4(paintColor, colors2.heart, smooth5(-4e-3, -0.012, distance2)) : paintColor;
+      tint.setXYZ(i, base2.r, base2.g, base2.b);
+      pat.setXYZW(i, inside.r, inside.g, inside.b, -mouth);
+      const rough = 1 - smooth5(-0.02 * body, 0.05 * body, s);
+      if (under) surf.setZ(i, 0.75);
+      surf.setW(i, jaw ? -2 : 0);
+      if (!under && rough > 0) {
+        const size = (11e-4 + 8e-4 * smooth5(0.9, 0.3, -s / long)) / grow * (1.3 / 1.2);
+        surf.setXYZ(i, surf.getX(i) * (1 - 0.45 * rough), surf.getY(i) + (size - surf.getY(i)) * rough, 0.75);
+      }
+      coat.setXY(i, distance2 / grow, 1);
+    }
+    if (weight) softCorner({ pos, bone, weight }, neck, long / grow, jawBone);
+    tint.needsUpdate = pat.needsUpdate = coat.needsUpdate = surf.needsUpdate = true;
+  }
+  function softCorner({ pos, bone, weight }, neck, long, jawBone) {
+    let headBone = -1;
+    for (let i = 0; i < pos.count && headBone < 0; i++) if ((pos.getZ(i) - neck) / long > 0.8 && bone.getX(i) !== jawBone) headBone = bone.getX(i);
+    for (let i = 0; i < pos.count; i++) {
+      const along = (pos.getZ(i) - neck) / long, y = pos.getY(i) / long, below = bone.getX(i) === jawBone;
+      if (along > 0.4 || along < -0.3) continue;
+      const share = 0.5 * smooth5(0.38, 0.04, along) * (below ? 1 : smooth5(-0.28, -0.02, along) * smooth5(0.21, 0.1, y));
+      if (share < 4e-3) continue;
+      let slot = 0;
+      for (let k = 1; k < 4; k++) if (!slot && (!weight.getComponent(i, k) || bone.getComponent(i, k) === (below ? headBone : jawBone))) slot = k;
+      if (!slot) continue;
+      for (let k = 0; k < 4; k++) if (k !== slot) weight.setComponent(i, k, weight.getComponent(i, k) * (1 - share));
+      weight.setComponent(i, slot, share);
+      bone.setComponent(i, slot, below ? headBone : jawBone);
+    }
+    bone.needsUpdate = weight.needsUpdate = true;
+  }
+  function raiseTongue(animal) {
+    const rig = animal.motion, high = rig.noseB.y / 0.56, long = rig.noseB.z - rig.v0b.z;
+    rig.cfg.tongue.length = 0.74;
+    rig.tongueBaseB.z = rig.v0b.z + 0.97 * long - rig.cfg.tongue.length * rig.headLen;
+    const root2 = rig.tongueForkB.y, rest = TONGUE3.high * long - root2, out = 0.15 * high;
+    const { bindTongue, bindTip } = rig, solve = rig.solveTongue;
+    rig.solveTongue = function(...now3) {
+      solve.apply(this, now3);
+      const lift = rest + (out - rest) * smooth5(0, 0.1 * long, this.tongue.extD), raise = new Matrix4().makeTranslation(0, lift, 0);
+      this.bindTongue = raise.clone().multiply(bindTongue);
+      this.bindTip = raise.multiply(bindTip);
+      this.tongueBaseB.y = this.tongueForkB.y = root2 + lift;
+    };
+  }
+
+  // src/client/snake.js
+  init_rattle();
   var animalWorkerPolicy = window.trustedTypes && window.trustedTypes.createPolicy ? window.trustedTypes.createPolicy("rattle-animal", {
     createScriptURL(url) {
       if (url === "/animal-worker.js") return url;
@@ -98573,36 +99594,6 @@ ${shader.vertexShader}`.replace(
     }
   }) : null;
   setWorkerFactory(() => new Worker(animalWorkerPolicy ? animalWorkerPolicy.createScriptURL("/animal-worker.js") : "/animal-worker.js"));
-  var PALETTES4 = {
-    sand: 12887412,
-    rust: 10768682,
-    olive: 7900253,
-    slate: 6583435,
-    cream: 15722194,
-    charcoal: 3815994,
-    copper: 12088115,
-    moss: 7044426,
-    clay: 11889226,
-    ash: 9080710,
-    gold: 13017435,
-    pine: 4152645,
-    dusk: 6969976,
-    bone: 14274753,
-    brick: 9256242,
-    kelp: 5073752,
-    smoke: 8025452,
-    honey: 13935178,
-    iron: 6975091,
-    sage: 9085050
-  };
-  var BELLY = { cream: 15194047, yellow: 14861674, gray: 10133670, rose: 13207946 };
-  var EYE16 = {
-    gold: [0.72, 0.58, 0.18],
-    copper: [0.62, 0.36, 0.16],
-    green: [0.22, 0.42, 0.24],
-    red: [0.52, 0.16, 0.14],
-    silver: [0.7, 0.72, 0.74]
-  };
   var GIRTH = { slender: 0.86, medium: 1, heavy: 1.16, stout: 1.28 };
   var followPos = new Vector3();
   var followVel = new Vector3();
@@ -98622,7 +99613,9 @@ ${shader.vertexShader}`.replace(
       look.rare,
       look.homage,
       look.rattleCount,
-      look.stage
+      look.stage,
+      look.pupil,
+      look.fangs
     ].join(":");
   }
   function snakeQuality(person, self2) {
@@ -98630,11 +99623,15 @@ ${shader.vertexShader}`.replace(
     if (self2) return "high";
     return "medium";
   }
+  var AGES = {
+    newborn: { size: 0.45, head: 1.4, girth: 0.92 },
+    juvenile: { size: 0.7, head: 1.16, girth: 0.96 }
+  };
   async function createTrailSnake(look, options) {
     const traits = look || {};
     const seed = Math.max(1, Number(traits.markSeed) || 1);
     const stage = traits.stage || "adult";
-    const contrast = traits.contrast === "sharp" ? 1.22 : traits.contrast === "high" ? 1.12 : traits.contrast === "low" ? 0.88 : 1;
+    const young = AGES[stage];
     const animal = await createAnimal("snake", {
       variant: "rattlesnake",
       seed,
@@ -98649,19 +99646,18 @@ ${shader.vertexShader}`.replace(
       overrides: {
         // Both young ages use the juvenile rig. Match the game's growth stages
         // and keep the original seeded size variation on the adult diamondback.
-        ...stage === "adult" ? {} : { size: stage === "newborn" ? 0.45 : 0.7 },
-        rattleSegs: stage === "newborn" ? 1 : Math.max(3, Math.min(8, Number(traits.rattleCount) || 5)),
-        shape: { girth: GIRTH[traits.build] || 1 },
+        ...young ? { size: young.size, youth: youthOf(traits) } : {},
+        rattleSegs: ringCount({ ...traits, stage }),
+        fangs: traits.fangs,
+        rattleSplit: traits.rare === "splitRattle",
+        shape: { girth: (GIRTH[traits.build] || 1) * (young?.girth ?? 1), head: young?.head ?? 1 },
         coat: {
-          seed,
-          count: traits.pattern === "speckled" ? 1.18 : traits.pattern === "banded" ? 0.92 : 1,
-          blotch: contrast,
-          tone: (Number(traits.hue) || 0) / 40 - 0.2,
-          light: traits.contrast === "low" ? 0.08 : 0
+          seed
         }
       }
     });
-    paintSnakeLook(animal, traits);
+    paintSnakeSkin(animal, traits);
+    raiseTongue(animal);
     if ((traits.stance || "coil") === "coil") animal.play("coil");
     return animal;
   }
@@ -98746,222 +99742,6 @@ ${shader.vertexShader}`.replace(
     }
     if (actor.group) scene.remove(actor.group);
   }
-  function isolateCoat(root2) {
-    const copies = /* @__PURE__ */ new Map();
-    root2.traverse((child) => {
-      if (!child.isMesh || !child.geometry) return;
-      for (const name of ["aTint", "aPat", "aCoat", "iTint", "iPat", "iCoat"]) {
-        const attr = child.geometry.getAttribute(name);
-        if (!attr) continue;
-        if (!copies.has(attr)) copies.set(attr, attr.clone());
-        child.geometry.setAttribute(name, copies.get(attr));
-      }
-    });
-  }
-  function paintSnakeLook(animal, look) {
-    isolateCoat(animal.object);
-    const ground = bodyColor(look);
-    const mark = ground.clone().offsetHSL(0.01, 0.12, contrastShift(look));
-    const belly = new Color(BELLY[look.belly] || 15194047);
-    const rattle2 = look.rare === "goldenRattle" ? new Color(13938487) : new Color(13351058);
-    const seed = Math.max(1, Number(look.markSeed) || 1);
-    const painted2 = /* @__PURE__ */ new Set();
-    animal.object.traverse((child) => {
-      if (!child.isMesh || !child.geometry) return;
-      paintGeometry(child.geometry, look, ground, mark, belly, rattle2, seed, painted2);
-    });
-    paintEyes(animal, look);
-    addLookMarks(animal, look, mark);
-  }
-  function paintGeometry(geometry, look, ground, mark, belly, rattle2, seed, painted2) {
-    const tint = geometry.getAttribute("aTint") || geometry.getAttribute("iTint");
-    const pat = geometry.getAttribute("aPat") || geometry.getAttribute("iPat");
-    const coat = geometry.getAttribute("aCoat") || geometry.getAttribute("iCoat");
-    const pos = geometry.getAttribute("position") || geometry.getAttribute("iPos");
-    const nrm3 = geometry.getAttribute("normal") || geometry.getAttribute("iNrm");
-    if (!tint || !pat || !coat || !pos || painted2.has(tint)) return;
-    painted2.add(tint);
-    let zMin = Infinity;
-    let zMax = -Infinity;
-    for (let i = 0; i < pos.count; i += 1) {
-      const z = pos.getZ(i);
-      if (z < zMin) zMin = z;
-      if (z > zMax) zMax = z;
-    }
-    const span = Math.max(1e-3, zMax - zMin);
-    for (let i = 0; i < tint.count; i += 1) {
-      const mat = Math.round(tint.getW(i));
-      if (mat === 5) {
-        tint.setXYZ(i, rattle2.r, rattle2.g, rattle2.b);
-        continue;
-      }
-      if (mat !== 6) continue;
-      const x = pos.getX(i);
-      const y = pos.getY(i);
-      const z = pos.getZ(i);
-      const t = (zMax - z) / span;
-      const u2 = Math.atan2(x, y + 0.01);
-      const bellyVert = nrm3 && nrm3.getY(i) < -0.55;
-      if (bellyVert) {
-        tint.setXYZ(i, belly.r, belly.g, belly.b);
-        pat.setW(i, 0);
-        coat.setX(i, 0.02);
-        continue;
-      }
-      tint.setXYZ(i, ground.r, ground.g, ground.b);
-      if (look.pattern && look.pattern !== "diamond") {
-        const inside = patternInside(look.pattern, t, u2, seed);
-        coat.setX(i, inside ? -0.012 : 0.012);
-        pat.setXYZ(i, mark.r, mark.g, mark.b);
-        pat.setW(i, inside ? 1 : 0);
-      } else if (pat.getW(i) > 0.2) {
-        pat.setXYZ(i, mark.r, mark.g, mark.b);
-      }
-      if (look.tailBand === "single" && t > 0.78 && t < 0.82) paintMark(tint, pat, coat, i, mark);
-      if (look.tailBand === "double" && (t > 0.76 && t < 0.79 || t > 0.82 && t < 0.85)) paintMark(tint, pat, coat, i, mark);
-      if (t < 0.16) paintHeadMark(look, t, u2, tint, pat, coat, i, mark);
-      paintHomageCoat(look, t, u2, x, tint, pat, coat, i, mark, seed);
-      paintRareCoat(look, t, u2, tint, pat, coat, i, mark);
-    }
-    tint.needsUpdate = true;
-    pat.needsUpdate = true;
-    coat.needsUpdate = true;
-  }
-  function paintMark(tint, pat, coat, i, mark) {
-    coat.setX(i, -0.012);
-    pat.setXYZ(i, mark.r, mark.g, mark.b);
-    pat.setW(i, 1);
-  }
-  function paintHeadMark(look, t, u2, tint, pat, coat, i, mark) {
-    const head = look.headMark || "plain";
-    if (head === "plain") return;
-    if (head === "mask" && Math.abs(u2) > 0.7 && Math.abs(u2) < 1.8) paintMark(tint, pat, coat, i, mark);
-    if (head === "stripe" && Math.abs(u2) < 0.28) paintMark(tint, pat, coat, i, mark);
-    if (head === "blotch" && t < 0.1 && Math.abs(u2) < 0.7) paintMark(tint, pat, coat, i, mark);
-    if (head === "band" && t > 0.1 && t < 0.14) paintMark(tint, pat, coat, i, mark);
-  }
-  function paintHomageCoat(look, t, u2, x, tint, pat, coat, i, mark, seed) {
-    if (look.homage === "antSpeck" && (Math.floor(t * 80) + Math.floor(u2 * 9) + seed) % 7 === 0) {
-      paintMark(tint, pat, coat, i, mark);
-    }
-    if (look.homage === "hhhBands" && (Math.abs(t - 0.28) < 0.012 || Math.abs(t - 0.34) < 0.012 || Math.abs(t - 0.4) < 0.012)) {
-      const pale = new Color(16050903);
-      paintMark(tint, pat, coat, i, pale);
-    }
-    if (look.homage === "proofLine" && Math.abs(u2) < 0.16 && t > 0.18 && t < 0.7) {
-      paintMark(tint, pat, coat, i, new Color(16050903));
-    }
-    if (look.homage === "backslash" && t > 0.12 && t < 0.22 && Math.abs(u2 - (t - 0.17) * 8) < 0.18) {
-      paintMark(tint, pat, coat, i, mark);
-    }
-    if (look.homage === "x86Angle" && look.pattern === "diamond" && pat.getW(i) > 0.2) {
-      pat.setXYZ(i, mark.r * 0.7, mark.g * 0.7, mark.b * 0.7);
-    }
-    if (look.homage === "oliveScale" && (Math.floor(t * 40) + seed) % 11 === 0 && Math.abs(u2) < 1.2) {
-      tint.setXYZ(i, 0.47, 0.55, 0.36);
-    }
-    if (look.homage === "claySpark" && t < 0.1 && Math.abs(u2) < 0.5) {
-      const clay = new Color(14251863);
-      tint.setXYZ(i, clay.r, clay.g, clay.b);
-      paintMark(tint, pat, coat, i, clay);
-    }
-    void x;
-  }
-  function paintRareCoat(look, t, u2, tint, pat, coat, i, mark) {
-    if (look.rare === "crown" && t < 0.08 && Math.abs(u2) < 0.55) paintMark(tint, pat, coat, i, new Color(13935178));
-    if (look.rare === "clayCrown" && t < 0.08 && Math.abs(u2) < 0.55) paintMark(tint, pat, coat, i, new Color(14251863));
-    if (look.rare === "proofSeal" && t < 0.09 && Math.abs(u2) < 0.4) paintMark(tint, pat, coat, i, mark);
-    if (look.rare === "slashMark" && t > 0.2 && t < 0.55 && Math.abs(u2 - (t - 0.35) * 3) < 0.16) paintMark(tint, pat, coat, i, mark);
-    if (look.rare === "oliveCrest" && Math.abs(u2) < 0.18 && t > 0.16 && t < 0.62) {
-      tint.setXYZ(i, 0.47, 0.55, 0.36);
-    }
-  }
-  function patternInside(pattern, t, u2, seed) {
-    const along = t * 26 + seed % 17 * 0.07;
-    const around = u2;
-    if (pattern === "banded") return Math.abs(along % 1 - 0.5) < 0.22;
-    if (pattern === "striped") return Math.abs(around) < 0.28 || Math.abs(Math.abs(around) - 1.15) < 0.12;
-    if (pattern === "speckled") return (Math.floor(along * 7) * 13 + Math.floor(around * 8) + seed) % 5 === 0 && Math.abs(around) < 1.8;
-    if (pattern === "blotched") {
-      const cx = (Math.floor(along) + 0.5) / 1;
-      return Math.hypot((along - cx) * 1.4, around * 0.55) < 0.38;
-    }
-    if (pattern === "hex") {
-      const hx = along * 1.15;
-      const hy = around * 0.9;
-      return Math.max(Math.abs(hy), Math.abs(hx * 0.5 + hy * 0.86), Math.abs(hx * 0.5 - hy * 0.86)) % 1 < 0.42;
-    }
-    if (pattern === "chevron") return Math.abs(Math.abs(around) - along % 1 * 1.1) < 0.16 && Math.abs(around) < 1.6;
-    if (pattern === "chain") {
-      const cell = along % 1;
-      return Math.hypot(cell - 0.5, around * 0.45) < 0.28 || Math.hypot(cell - 0.5, Math.abs(around) - 0.9) < 0.16;
-    }
-    return false;
-  }
-  function paintEyes(animal, look) {
-    const setEyeLook = animal.object.setEyeLook;
-    if (typeof setEyeLook !== "function") return;
-    const left = eyeRgb(look, -1);
-    const right = eyeRgb(look, 1);
-    setEyeLook.call(animal.object, {
-      pupil: "slit",
-      lids: "none",
-      iris: irisFrom(left)
-    });
-    const eyes = [];
-    animal.object.traverse((child) => {
-      if (child.isMesh && /^eye/.test(child.name)) eyes.push(child);
-    });
-    if (eyes[1] && look.rare === "heterochromia") {
-      eyes[1].material = eyes[1].material;
-    }
-    void right;
-  }
-  function eyeRgb(look, side) {
-    if (look.rare === "albino") return [0.86, 0.55, 0.62];
-    if (look.rare === "skyEyes") return [0.42, 0.61, 0.8];
-    if (look.rare === "heterochromia" && side > 0) return [0.42, 0.61, 0.8];
-    return EYE16[look.eye] || EYE16.gold;
-  }
-  function irisFrom(rgb) {
-    return {
-      inner: rgb.map((c) => c * 0.35),
-      mid: rgb,
-      hi: rgb.map((c) => Math.min(1, c * 1.25 + 0.08)),
-      outer: rgb.map((c) => c * 0.45)
-    };
-  }
-  function addLookMarks(animal, look, mark) {
-    const head = animal.attachments && animal.attachments.head;
-    const back = animal.attachments && animal.attachments.back;
-    if (look.homage === "skillStar" && head) {
-      const star = new Mesh(new OctahedronGeometry(0.01, 0), new MeshStandardMaterial({ color: 16050903 }));
-      star.position.set(0.012, 0.01, 8e-3);
-      head.add(star);
-    }
-    if (look.homage === "skyPit" && head) {
-      const pit = new Mesh(new SphereGeometry(8e-3, 8, 6), new MeshStandardMaterial({ color: 6986700 }));
-      pit.position.set(0.014, 6e-3, 0.012);
-      head.add(pit);
-    }
-    if (look.homage === "contractPair" && head) {
-      const ring = new Mesh(new TorusGeometry(0.01, 2e-3, 6, 10), new MeshStandardMaterial({ color: 14274753 }));
-      ring.position.set(0, 0.01, 0.01);
-      head.add(ring);
-    }
-    if (look.rare === "splitRattle" && back) {
-      const extra = new Mesh(new CylinderGeometry(8e-3, 0.01, 0.04, 8), new MeshStandardMaterial({ color: 13351058 }));
-      extra.rotation.x = Math.PI / 2;
-      extra.position.set(0.02, 0.01, -0.04);
-      back.add(extra);
-    }
-    if (look.homage === "openGoal" && back) {
-      const ring = new Mesh(new TorusGeometry(0.012, 25e-4, 6, 10), new MeshStandardMaterial({ color: 16050903 }));
-      ring.position.set(0, 0.01, -0.02);
-      back.add(ring);
-    }
-    void mark;
-  }
   function setSnakeHidden(animal, hidden) {
     animal.object.traverse((child) => {
       if (!child.isMesh || !child.material) return;
@@ -98969,20 +99749,6 @@ ${shader.vertexShader}`.replace(
       child.material.opacity = hidden ? 0.28 : 1;
       child.material.depthWrite = !hidden;
     });
-  }
-  function bodyColor(look) {
-    const color = new Color(PALETTES4[look.palette] || 12887412);
-    color.offsetHSL((Number(look.hue) || 0) / 360, 0.08, -0.02);
-    if (look.rare === "albino" || look.rare === "ivoryGhost") color.set("#f4f0ea");
-    if (look.rare === "melanistic") color.set("#1a1a1a");
-    if (look.homage === "ivoryInk") color.set("#f3efe4");
-    return color;
-  }
-  function contrastShift(look) {
-    if (look.contrast === "sharp") return -0.46;
-    if (look.contrast === "high") return -0.38;
-    if (look.contrast === "low") return -0.2;
-    return -0.3;
   }
 
   // src/client/world.js
@@ -99922,24 +100688,24 @@ ${shader.vertexShader}`.replace(
     const group = new Group();
     const look = traits || {};
     const hue = look.hue ? Number(look.hue) || 0 : 0;
-    const bodyColor2 = new Color(color).offsetHSL(hue / 360, 0.08, -0.02);
-    if (look.rare === "albino" || look.rare === "ivoryGhost") bodyColor2.set("#f4f0ea");
-    if (look.rare === "melanistic") bodyColor2.set("#1a1a1a");
-    if (look.homage === "ivoryInk") bodyColor2.set("#f3efe4");
+    const bodyColor = new Color(color).offsetHSL(hue / 360, 0.08, -0.02);
+    if (look.rare === "albino" || look.rare === "ivoryGhost") bodyColor.set("#f4f0ea");
+    if (look.rare === "melanistic") bodyColor.set("#1a1a1a");
+    if (look.homage === "ivoryInk") bodyColor.set("#f3efe4");
     const contrast = look.contrast === "sharp" ? 0.46 : look.contrast === "high" ? 0.38 : look.contrast === "low" ? 0.2 : 0.3;
-    const markColor = bodyColor2.clone().offsetHSL(0.01, 0.1, -contrast);
+    const markColor = bodyColor.clone().offsetHSL(0.01, 0.1, -contrast);
     const bellyColor = new Color(BELLY2[look.belly] || 15194047);
     const width2 = look.build === "stout" ? 1.28 : look.build === "heavy" ? 1.16 : look.build === "slender" ? 0.86 : 1;
     const seed = Number(look.markSeed) || 1;
     const coiled = (look.stance || "coil") === "coil";
     const curve = snakeCurve(coiled, seed, 0, false);
-    const skin = snakeSkin(bodyColor2, markColor, bellyColor, look, seed);
+    const skin = snakeSkin(bodyColor, markColor, bellyColor, look, seed);
     const body = new Mesh(taperedTube(curve, 88, 20, (t) => snakeRadius(t, width2)), skin);
     body.name = "snake-body";
     body.castShadow = true;
     body.receiveShadow = true;
     group.add(body);
-    const head = snakeHead(snakeHeadSkin(bodyColor2, markColor, bellyColor, look), look, width2);
+    const head = snakeHead(snakeHeadSkin(bodyColor, markColor, bellyColor, look), look, width2);
     head.name = "snake-head";
     group.add(head);
     const tail = snakeTail(look, markColor);
@@ -99954,17 +100720,17 @@ ${shader.vertexShader}`.replace(
     const thick = t < 0.14 ? 0.05 + t * 0.7 : 0.148 - (t - 0.14) * 0.12;
     return Math.max(0.036, thick * width2);
   }
-  function snakeHeadSkin(bodyColor2, markColor, bellyColor, look) {
+  function snakeHeadSkin(bodyColor, markColor, bellyColor, look) {
     const canvas2 = document.createElement("canvas");
     canvas2.width = 512;
     canvas2.height = 256;
     const ctx = canvas2.getContext("2d");
-    ctx.fillStyle = `#${bodyColor2.getHexString()}`;
+    ctx.fillStyle = `#${bodyColor.getHexString()}`;
     ctx.fillRect(0, 0, 512, 256);
     ctx.fillStyle = `#${bellyColor.getHexString()}`;
     ctx.fillRect(352, 0, 128, 256);
-    const scaleLight = bodyColor2.clone().offsetHSL(0, 0.02, 0.07);
-    const scaleDark = bodyColor2.clone().offsetHSL(0, 0, -0.08);
+    const scaleLight = bodyColor.clone().offsetHSL(0, 0.02, 0.07);
+    const scaleDark = bodyColor.clone().offsetHSL(0, 0, -0.08);
     for (let y = 4; y < 190; y += 10) {
       for (let x = 4; x < 508; x += 12) {
         ctx.fillStyle = `#${((x + y) % 3 ? scaleLight : scaleDark).getHexString()}`;
@@ -100021,7 +100787,7 @@ ${shader.vertexShader}`.replace(
   }
   function snakeEye(look, side, width2) {
     const eye = new Group();
-    const irisHex = look.rare === "skyEyes" ? 6986700 : look.rare === "albino" ? 15179952 : look.rare === "heterochromia" && side > 0 ? 6986700 : EYE17[look.eye] || 13938487;
+    const irisHex = look.rare === "skyEyes" ? 6986700 : look.rare === "albino" ? 15179952 : look.rare === "heterochromia" && side > 0 ? 6986700 : EYE18[look.eye] || 13938487;
     const iris = new Mesh(
       new SphereGeometry(0.026, 10, 8),
       new MeshStandardMaterial({ color: irisHex, roughness: 0.28, metalness: 0.08 })
@@ -100233,15 +100999,15 @@ ${shader.vertexShader}`.replace(
     geometry.setIndex(indices);
     return geometry;
   }
-  function snakeSkin(bodyColor2, markColor, bellyColor, look, seed) {
+  function snakeSkin(bodyColor, markColor, bellyColor, look, seed) {
     const canvas2 = document.createElement("canvas");
     canvas2.width = 512;
     canvas2.height = 1024;
     const ctx = canvas2.getContext("2d");
-    ctx.fillStyle = `#${bodyColor2.getHexString()}`;
+    ctx.fillStyle = `#${bodyColor.getHexString()}`;
     ctx.fillRect(0, 0, 512, 1024);
-    const scaleLight = bodyColor2.clone().offsetHSL(0, 0.03, 0.1);
-    const scaleDark = bodyColor2.clone().offsetHSL(0, 0, -0.09);
+    const scaleLight = bodyColor.clone().offsetHSL(0, 0.03, 0.1);
+    const scaleDark = bodyColor.clone().offsetHSL(0, 0, -0.09);
     for (let y = 0; y < 1024; y += 8) {
       for (let x = 0; x < 512; x += 11) {
         const oy = y + x / 11 % 2 * 4;
@@ -100351,9 +101117,9 @@ ${shader.vertexShader}`.replace(
       group.add(pit);
     }
     if (homage === "skillStar") {
-      const star = new Mesh(new OctahedronGeometry(0.04, 0), new MeshStandardMaterial({ color: 16050903 }));
-      star.position.set(0.18, 0.14, 0.12);
-      group.add(star);
+      const star2 = new Mesh(new OctahedronGeometry(0.04, 0), new MeshStandardMaterial({ color: 16050903 }));
+      star2.position.set(0.18, 0.14, 0.12);
+      group.add(star2);
     }
     if (homage === "contractPair") {
       const ring = new Mesh(new TorusGeometry(0.08, 0.015, 6, 10), new MeshStandardMaterial({ color: 14274753 }));
@@ -100516,7 +101282,7 @@ ${shader.vertexShader}`.replace(
     sage: 9085050
   };
   var BELLY2 = { cream: 15194047, yellow: 14861674, gray: 10133670, rose: 13207946 };
-  var EYE17 = { gold: 13938487, copper: 12088115, green: 4160846, red: 10697522, silver: 13620440 };
+  var EYE18 = { gold: 13938487, copper: 12088115, green: 4160846, red: 10697522, silver: 13620440 };
   function colorFor(traits) {
     if (!traits || !traits.palette) return 7900253;
     return PALETTES5[traits.palette] || 12887412;
@@ -100763,18 +101529,18 @@ ${shader.vertexShader}`.replace(
     };
   }
   function distantMix(rand = Math.random) {
-    const mix2 = warningMix(null, 0, rand);
-    return { ...mix2, pan: 0, gain: mix2.gain * 0.52, cutoff: 2800 + rand() * 1200 };
+    const mix5 = warningMix(null, 0, rand);
+    return { ...mix5, pan: 0, gain: mix5.gain * 0.52, cutoff: 2800 + rand() * 1200 };
   }
-  function playRattle(ctx, mix2) {
+  function playRattle(ctx, mix5) {
     const bus = ctx.createGain();
-    bus.gain.value = mix2.gain;
+    bus.gain.value = mix5.gain;
     const spatial = ctx.createStereoPanner();
-    spatial.pan.value = mix2.pan;
-    if (mix2.cutoff) {
+    spatial.pan.value = mix5.pan;
+    if (mix5.cutoff) {
       const air = ctx.createBiquadFilter();
       air.type = "lowpass";
-      air.frequency.value = mix2.cutoff;
+      air.frequency.value = mix5.cutoff;
       bus.connect(air).connect(spatial);
       for (const side of [-1, 1]) {
         const delay = ctx.createDelay(0.1), gain = ctx.createGain(), reflection = ctx.createStereoPanner();
@@ -100786,11 +101552,11 @@ ${shader.vertexShader}`.replace(
     } else bus.connect(spatial);
     spatial.connect(ctx.destination);
     const now3 = ctx.currentTime;
-    if (mix2.voice === "classic") {
+    if (mix5.voice === "classic") {
       for (const [pitch, length, volume] of [[180, 0.18, 0.08], [240, 0.12, 0.05]]) {
         const osc = ctx.createOscillator(), amp = ctx.createGain();
         osc.type = "square";
-        osc.frequency.value = pitch * mix2.speed;
+        osc.frequency.value = pitch * mix5.speed;
         amp.gain.setValueAtTime(volume, now3);
         amp.gain.exponentialRampToValueAtTime(1e-4, now3 + length);
         osc.connect(amp).connect(bus);
@@ -100798,14 +101564,14 @@ ${shader.vertexShader}`.replace(
         osc.stop(now3 + length);
       }
     } else {
-      const samples = rattleSamples(ctx.sampleRate, Math.random, mix2.voice);
+      const samples = rattleSamples(ctx.sampleRate, Math.random, mix5.voice);
       const source = ctx.createBufferSource();
       source.buffer = ctx.createBuffer(1, samples.length, ctx.sampleRate);
       source.buffer.copyToChannel(samples, 0);
-      source.playbackRate.value = mix2.speed;
+      source.playbackRate.value = mix5.speed;
       const shell = ctx.createBiquadFilter();
       shell.type = "bandpass";
-      shell.frequency.value = mix2.voice === "hollow" ? 3600 : 5200;
+      shell.frequency.value = mix5.voice === "hollow" ? 3600 : 5200;
       shell.Q.value = 0.68;
       source.connect(shell).connect(bus);
       source.start();
@@ -100912,9 +101678,9 @@ ${shader.vertexShader}`.replace(
       const samples = noise.getChannelData(ch);
       for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1;
     }
-    const mix2 = ctx.createGain();
-    mix2.gain.value = 0;
-    mix2.connect(ctx.destination);
+    const mix5 = ctx.createGain();
+    mix5.gain.value = 0;
+    mix5.connect(ctx.destination);
     let level = 0, nextWash = 0, nextStep = 0;
     let source;
     const between = (lo, hi) => lo + Math.random() * (hi - lo);
@@ -100930,13 +101696,13 @@ ${shader.vertexShader}`.replace(
       amp.gain.exponentialRampToValueAtTime(1e-4, start2 + duration);
       const wave = ctx.createBufferSource();
       wave.buffer = noise;
-      wave.connect(band).connect(amp).connect(mix2);
+      wave.connect(band).connect(amp).connect(mix5);
       wave.start(start2, between(0, 7 - duration), duration);
     }
     function silence() {
       const now3 = ctx.currentTime;
-      mix2.gain.cancelScheduledValues(now3);
-      mix2.gain.setTargetAtTime(0, now3, 0.025);
+      mix5.gain.cancelScheduledValues(now3);
+      mix5.gain.setTargetAtTime(0, now3, 0.025);
       if (source) source.stop(now3 + 0.2);
       source = null;
       level = nextWash = nextStep = 0;
@@ -100957,15 +101723,15 @@ ${shader.vertexShader}`.replace(
         high.frequency.value = 135;
         const bed = ctx.createGain();
         bed.gain.value = 0.047;
-        source.connect(low).connect(high).connect(bed).connect(mix2);
+        source.connect(low).connect(high).connect(bed).connect(mix5);
         source.start();
       }
       if (Math.abs(level - volume) > 0.025 || !volume && level) {
         level = volume;
-        mix2.gain.setTargetAtTime(volume, now3, 0.23);
+        mix5.gain.setTargetAtTime(volume, now3, 0.23);
       }
       if (!volume) {
-        if (mix2.gain.value < 1e-3) silence();
+        if (mix5.gain.value < 1e-3) silence();
         return;
       }
       if (now3 >= nextWash) {
@@ -101029,7 +101795,7 @@ ${shader.vertexShader}`.replace(
     const scale = (female ? 1.14 : 1) * (0.94 + 0.12 * rand());
     const pitch = (female ? 215 : 132) * (0.83 + 0.34 * rand());
     const throat = resonator(475 * scale, 185);
-    const open = resonator(765 * scale, 245);
+    const open2 = resonator(765 * scale, 245);
     const mouth = resonator(1280 * scale, 290);
     const air = resonator(2460 * scale, 680);
     const onset = Math.floor(offset * HIKER_RATE);
@@ -101049,7 +101815,7 @@ ${shader.vertexShader}`.replace(
       const pulse2 = phase < 0.56 ? Math.sin(tau2 * phase / 0.56) : 0;
       const voice = voiced * pressure * pulse2 * Math.max(0, 1 - 1.55 * t);
       const source = noise + voice;
-      const vowel = throat(source) * (0.85 - 0.63 * rise2 + 0.5 * t) + open(source) * (0.21 + 0.52 * rise2 - 0.46 * t);
+      const vowel = throat(source) * (0.85 - 0.63 * rise2 + 0.5 * t) + open2(source) * (0.21 + 0.52 * rise2 - 0.46 * t);
       out[i + onset] += level * shape * (0.34 * voice + vowel + 0.48 * mouth(source) + 0.22 * air(noise));
     }
   }
@@ -101303,381 +102069,6 @@ ${shader.vertexShader}`.replace(
     };
   }
 
-  // node_modules/@noble/hashes/esm/_assert.js
-  function anumber(n) {
-    if (!Number.isSafeInteger(n) || n < 0)
-      throw new Error("positive integer expected, got " + n);
-  }
-  function isBytes(a) {
-    return a instanceof Uint8Array || ArrayBuffer.isView(a) && a.constructor.name === "Uint8Array";
-  }
-  function abytes(b, ...lengths) {
-    if (!isBytes(b))
-      throw new Error("Uint8Array expected");
-    if (lengths.length > 0 && !lengths.includes(b.length))
-      throw new Error("Uint8Array expected of length " + lengths + ", got length=" + b.length);
-  }
-  function aexists(instance, checkFinished = true) {
-    if (instance.destroyed)
-      throw new Error("Hash instance has been destroyed");
-    if (checkFinished && instance.finished)
-      throw new Error("Hash#digest() has already been called");
-  }
-  function aoutput(out, instance) {
-    abytes(out);
-    const min = instance.outputLen;
-    if (out.length < min) {
-      throw new Error("digestInto() expects output buffer of length at least " + min);
-    }
-  }
-
-  // node_modules/@noble/hashes/esm/_u64.js
-  var U32_MASK64 = /* @__PURE__ */ BigInt(2 ** 32 - 1);
-  var _32n = /* @__PURE__ */ BigInt(32);
-  function fromBig(n, le = false) {
-    if (le)
-      return { h: Number(n & U32_MASK64), l: Number(n >> _32n & U32_MASK64) };
-    return { h: Number(n >> _32n & U32_MASK64) | 0, l: Number(n & U32_MASK64) | 0 };
-  }
-  function split(lst, le = false) {
-    let Ah = new Uint32Array(lst.length);
-    let Al = new Uint32Array(lst.length);
-    for (let i = 0; i < lst.length; i++) {
-      const { h, l } = fromBig(lst[i], le);
-      [Ah[i], Al[i]] = [h, l];
-    }
-    return [Ah, Al];
-  }
-  var rotlSH = (h, l, s) => h << s | l >>> 32 - s;
-  var rotlSL = (h, l, s) => l << s | h >>> 32 - s;
-  var rotlBH = (h, l, s) => l << s - 32 | h >>> 64 - s;
-  var rotlBL = (h, l, s) => h << s - 32 | l >>> 64 - s;
-
-  // node_modules/@noble/hashes/esm/utils.js
-  function u32(arr) {
-    return new Uint32Array(arr.buffer, arr.byteOffset, Math.floor(arr.byteLength / 4));
-  }
-  var isLE = /* @__PURE__ */ (() => new Uint8Array(new Uint32Array([287454020]).buffer)[0] === 68)();
-  function byteSwap(word) {
-    return word << 24 & 4278190080 | word << 8 & 16711680 | word >>> 8 & 65280 | word >>> 24 & 255;
-  }
-  function byteSwap32(arr) {
-    for (let i = 0; i < arr.length; i++) {
-      arr[i] = byteSwap(arr[i]);
-    }
-  }
-  function utf8ToBytes(str) {
-    if (typeof str !== "string")
-      throw new Error("utf8ToBytes expected string, got " + typeof str);
-    return new Uint8Array(new TextEncoder().encode(str));
-  }
-  function toBytes(data) {
-    if (typeof data === "string")
-      data = utf8ToBytes(data);
-    abytes(data);
-    return data;
-  }
-  var Hash = class {
-    // Safe version that clones internal state
-    clone() {
-      return this._cloneInto();
-    }
-  };
-  function wrapConstructor(hashCons) {
-    const hashC = (msg) => hashCons().update(toBytes(msg)).digest();
-    const tmp3 = hashCons();
-    hashC.outputLen = tmp3.outputLen;
-    hashC.blockLen = tmp3.blockLen;
-    hashC.create = () => hashCons();
-    return hashC;
-  }
-  function wrapXOFConstructorWithOpts(hashCons) {
-    const hashC = (msg, opts) => hashCons(opts).update(toBytes(msg)).digest();
-    const tmp3 = hashCons({});
-    hashC.outputLen = tmp3.outputLen;
-    hashC.blockLen = tmp3.blockLen;
-    hashC.create = (opts) => hashCons(opts);
-    return hashC;
-  }
-
-  // node_modules/@noble/hashes/esm/sha3.js
-  var SHA3_PI = [];
-  var SHA3_ROTL = [];
-  var _SHA3_IOTA = [];
-  var _0n = /* @__PURE__ */ BigInt(0);
-  var _1n = /* @__PURE__ */ BigInt(1);
-  var _2n = /* @__PURE__ */ BigInt(2);
-  var _7n = /* @__PURE__ */ BigInt(7);
-  var _256n = /* @__PURE__ */ BigInt(256);
-  var _0x71n = /* @__PURE__ */ BigInt(113);
-  for (let round = 0, R = _1n, x = 1, y = 0; round < 24; round++) {
-    [x, y] = [y, (2 * x + 3 * y) % 5];
-    SHA3_PI.push(2 * (5 * y + x));
-    SHA3_ROTL.push((round + 1) * (round + 2) / 2 % 64);
-    let t = _0n;
-    for (let j = 0; j < 7; j++) {
-      R = (R << _1n ^ (R >> _7n) * _0x71n) % _256n;
-      if (R & _2n)
-        t ^= _1n << (_1n << /* @__PURE__ */ BigInt(j)) - _1n;
-    }
-    _SHA3_IOTA.push(t);
-  }
-  var [SHA3_IOTA_H, SHA3_IOTA_L] = /* @__PURE__ */ split(_SHA3_IOTA, true);
-  var rotlH = (h, l, s) => s > 32 ? rotlBH(h, l, s) : rotlSH(h, l, s);
-  var rotlL = (h, l, s) => s > 32 ? rotlBL(h, l, s) : rotlSL(h, l, s);
-  function keccakP(s, rounds = 24) {
-    const B15 = new Uint32Array(5 * 2);
-    for (let round = 24 - rounds; round < 24; round++) {
-      for (let x = 0; x < 10; x++)
-        B15[x] = s[x] ^ s[x + 10] ^ s[x + 20] ^ s[x + 30] ^ s[x + 40];
-      for (let x = 0; x < 10; x += 2) {
-        const idx1 = (x + 8) % 10;
-        const idx0 = (x + 2) % 10;
-        const B0 = B15[idx0];
-        const B1 = B15[idx0 + 1];
-        const Th = rotlH(B0, B1, 1) ^ B15[idx1];
-        const Tl = rotlL(B0, B1, 1) ^ B15[idx1 + 1];
-        for (let y = 0; y < 50; y += 10) {
-          s[x + y] ^= Th;
-          s[x + y + 1] ^= Tl;
-        }
-      }
-      let curH = s[2];
-      let curL = s[3];
-      for (let t = 0; t < 24; t++) {
-        const shift = SHA3_ROTL[t];
-        const Th = rotlH(curH, curL, shift);
-        const Tl = rotlL(curH, curL, shift);
-        const PI10 = SHA3_PI[t];
-        curH = s[PI10];
-        curL = s[PI10 + 1];
-        s[PI10] = Th;
-        s[PI10 + 1] = Tl;
-      }
-      for (let y = 0; y < 50; y += 10) {
-        for (let x = 0; x < 10; x++)
-          B15[x] = s[y + x];
-        for (let x = 0; x < 10; x++)
-          s[y + x] ^= ~B15[(x + 2) % 10] & B15[(x + 4) % 10];
-      }
-      s[0] ^= SHA3_IOTA_H[round];
-      s[1] ^= SHA3_IOTA_L[round];
-    }
-    B15.fill(0);
-  }
-  var Keccak = class _Keccak extends Hash {
-    // NOTE: we accept arguments in bytes instead of bits here.
-    constructor(blockLen, suffix, outputLen, enableXOF = false, rounds = 24) {
-      super();
-      this.blockLen = blockLen;
-      this.suffix = suffix;
-      this.outputLen = outputLen;
-      this.enableXOF = enableXOF;
-      this.rounds = rounds;
-      this.pos = 0;
-      this.posOut = 0;
-      this.finished = false;
-      this.destroyed = false;
-      anumber(outputLen);
-      if (0 >= this.blockLen || this.blockLen >= 200)
-        throw new Error("Sha3 supports only keccak-f1600 function");
-      this.state = new Uint8Array(200);
-      this.state32 = u32(this.state);
-    }
-    keccak() {
-      if (!isLE)
-        byteSwap32(this.state32);
-      keccakP(this.state32, this.rounds);
-      if (!isLE)
-        byteSwap32(this.state32);
-      this.posOut = 0;
-      this.pos = 0;
-    }
-    update(data) {
-      aexists(this);
-      const { blockLen, state } = this;
-      data = toBytes(data);
-      const len2 = data.length;
-      for (let pos = 0; pos < len2; ) {
-        const take = Math.min(blockLen - this.pos, len2 - pos);
-        for (let i = 0; i < take; i++)
-          state[this.pos++] ^= data[pos++];
-        if (this.pos === blockLen)
-          this.keccak();
-      }
-      return this;
-    }
-    finish() {
-      if (this.finished)
-        return;
-      this.finished = true;
-      const { state, suffix, pos, blockLen } = this;
-      state[pos] ^= suffix;
-      if ((suffix & 128) !== 0 && pos === blockLen - 1)
-        this.keccak();
-      state[blockLen - 1] ^= 128;
-      this.keccak();
-    }
-    writeInto(out) {
-      aexists(this, false);
-      abytes(out);
-      this.finish();
-      const bufferOut = this.state;
-      const { blockLen } = this;
-      for (let pos = 0, len2 = out.length; pos < len2; ) {
-        if (this.posOut >= blockLen)
-          this.keccak();
-        const take = Math.min(blockLen - this.posOut, len2 - pos);
-        out.set(bufferOut.subarray(this.posOut, this.posOut + take), pos);
-        this.posOut += take;
-        pos += take;
-      }
-      return out;
-    }
-    xofInto(out) {
-      if (!this.enableXOF)
-        throw new Error("XOF is not possible for this instance");
-      return this.writeInto(out);
-    }
-    xof(bytes) {
-      anumber(bytes);
-      return this.xofInto(new Uint8Array(bytes));
-    }
-    digestInto(out) {
-      aoutput(out, this);
-      if (this.finished)
-        throw new Error("digest() was already called");
-      this.writeInto(out);
-      this.destroy();
-      return out;
-    }
-    digest() {
-      return this.digestInto(new Uint8Array(this.outputLen));
-    }
-    destroy() {
-      this.destroyed = true;
-      this.state.fill(0);
-    }
-    _cloneInto(to) {
-      const { blockLen, suffix, outputLen, rounds, enableXOF } = this;
-      to || (to = new _Keccak(blockLen, suffix, outputLen, enableXOF, rounds));
-      to.state32.set(this.state32);
-      to.pos = this.pos;
-      to.posOut = this.posOut;
-      to.finished = this.finished;
-      to.rounds = rounds;
-      to.suffix = suffix;
-      to.outputLen = outputLen;
-      to.enableXOF = enableXOF;
-      to.destroyed = this.destroyed;
-      return to;
-    }
-  };
-  var gen = (suffix, blockLen, outputLen) => wrapConstructor(() => new Keccak(blockLen, suffix, outputLen));
-  var sha3_224 = /* @__PURE__ */ gen(6, 144, 224 / 8);
-  var sha3_256 = /* @__PURE__ */ gen(6, 136, 256 / 8);
-  var sha3_384 = /* @__PURE__ */ gen(6, 104, 384 / 8);
-  var sha3_512 = /* @__PURE__ */ gen(6, 72, 512 / 8);
-  var keccak_224 = /* @__PURE__ */ gen(1, 144, 224 / 8);
-  var keccak_256 = /* @__PURE__ */ gen(1, 136, 256 / 8);
-  var keccak_384 = /* @__PURE__ */ gen(1, 104, 384 / 8);
-  var keccak_512 = /* @__PURE__ */ gen(1, 72, 512 / 8);
-  var genShake = (suffix, blockLen, outputLen) => wrapXOFConstructorWithOpts((opts = {}) => new Keccak(blockLen, suffix, opts.dkLen === void 0 ? outputLen : opts.dkLen, true));
-  var shake128 = /* @__PURE__ */ genShake(31, 168, 128 / 8);
-  var shake256 = /* @__PURE__ */ genShake(31, 136, 256 / 8);
-
-  // src/client/chain.js
-  var BASE_SEPOLIA = "0x14a34";
-  var BASE_MAINNET = "0x2105";
-  async function sendMint(pass, pay) {
-    if (!window.ethereum) throw new Error("A Base wallet is needed to mint.");
-    if (!pass.contract) throw new Error("The Base collection is not deployed yet.");
-    await ensureChain(pass.chainId);
-    const from = await account();
-    if (pay === "usdc") {
-      await approveUsdc(pass.usdc, pass.contract, usdcAmount(pass.feeUsdCents || 100), from);
-      const data2 = encodeMintUsdc(pass.id, pass.expiry, pass.signature);
-      return sendAndWait({ from, to: pass.contract, data: data2 });
-    }
-    const fee = await ethFee(pass.contract, pass.feeUsdCents || 100);
-    const data = encodeMint(pass.id, pass.expiry, pass.signature);
-    return sendAndWait({ from, to: pass.contract, data, value: fee });
-  }
-  async function sendAttest(contract, runId, pay, usdc) {
-    if (!window.ethereum) throw new Error("A Base wallet is needed to attest.");
-    if (!contract) throw new Error("The play contract is not deployed yet.");
-    const config2 = await fetch("/config").then((response) => response.json());
-    await ensureChain(config2.chainId);
-    const from = await account();
-    const key = keccakHex(runId);
-    if (pay === "usdc") {
-      await approveUsdc(usdc || config2.usdc, contract, usdcAmount(10), from);
-      const data2 = "0x" + selector("attestWithUsdc(bytes32)") + key;
-      return sendAndWait({ from, to: contract, data: data2 });
-    }
-    const fee = await ethFee(contract, 10);
-    const data = "0x" + selector("attest(bytes32)") + key;
-    return sendAndWait({ from, to: contract, data, value: fee });
-  }
-  async function ensureChain(chainId) {
-    const want = String(chainId) === "8453" ? BASE_MAINNET : BASE_SEPOLIA;
-    const current = await window.ethereum.request({ method: "eth_chainId" });
-    if (current === want) return;
-    await window.ethereum.request({ method: "wallet_switchEthereumChain", params: [{ chainId: want }] });
-  }
-  async function account() {
-    const accounts = await window.ethereum.request({ method: "eth_requestAccounts" });
-    if (!accounts || !accounts[0]) throw new Error("A Base wallet is needed.");
-    return accounts[0];
-  }
-  async function approveUsdc(usdc, spender, amount, from) {
-    if (!usdc) throw new Error("USDC is not configured.");
-    const data = "0x095ea7b3" + spender.replace(/^0x/, "").toLowerCase().padStart(64, "0") + amount.toString(16).padStart(64, "0");
-    await sendAndWait({ from, to: usdc, data });
-  }
-  async function ethFee(contract, usdCents) {
-    const data = "0x" + selector("ethFee(uint256)") + BigInt(usdCents).toString(16).padStart(64, "0");
-    const quote = await window.ethereum.request({ method: "eth_call", params: [{ to: contract, data }, "latest"] });
-    if (!/^0x[0-9a-f]{64}$/i.test(quote) || !BigInt(quote)) throw new Error("The ETH price is unavailable.");
-    return "0x" + BigInt(quote).toString(16);
-  }
-  async function sendAndWait(tx) {
-    const hash = await window.ethereum.request({ method: "eth_sendTransaction", params: [tx] });
-    for (let i = 0; i < 40; i += 1) {
-      const receipt = await window.ethereum.request({ method: "eth_getTransactionReceipt", params: [hash] });
-      if (receipt) {
-        if (receipt.status !== "0x1") throw new Error("The Base transaction failed.");
-        return hash;
-      }
-      await new Promise((resolve) => setTimeout(resolve, 1500));
-    }
-    throw new Error("Still waiting on Base. The trail records your find when the transaction lands.");
-  }
-  function encodeMint(id, expiry, signature) {
-    return encodeCall("mint(bytes32,uint256,bytes)", id, expiry, signature);
-  }
-  function encodeMintUsdc(id, expiry, signature) {
-    return encodeCall("mintWithUsdc(bytes32,uint256,bytes)", id, expiry, signature);
-  }
-  function encodeCall(sig, id, expiry, signature) {
-    const idHex = keccakHex(id);
-    const exp = BigInt(expiry).toString(16).padStart(64, "0");
-    const sigHex = String(signature || "").replace(/^0x/, "");
-    const offset = (32 * 3).toString(16).padStart(64, "0");
-    const len2 = (sigHex.length / 2).toString(16).padStart(64, "0");
-    const padded = sigHex.padEnd(Math.ceil(sigHex.length / 64) * 64, "0");
-    return `0x${selector(sig)}${idHex}${exp}${offset}${len2}${padded}`;
-  }
-  function usdcAmount(usdCents) {
-    return BigInt(usdCents) * 10000n;
-  }
-  function selector(sig) {
-    return [...keccak_256(new TextEncoder().encode(sig)).slice(0, 4)].map((b) => b.toString(16).padStart(2, "0")).join("");
-  }
-  function keccakHex(value) {
-    return [...keccak_256(new TextEncoder().encode(String(value)))].map((b) => b.toString(16).padStart(2, "0")).join("");
-  }
-
   // src/client/navigation.js
   function directionArrow(bearing) {
     return ["\u2191", "\u2196", "\u2190", "\u2199", "\u2193", "\u2198", "\u2192", "\u2197"][(Math.round(bearing * 4 / Math.PI) % 8 + 8) % 8];
@@ -101875,18 +102266,12 @@ ${shader.vertexShader}`.replace(
   config.then((settings) => {
     practice = settings.practice;
     $2("practice").hidden = !practice;
-    $2("connect").hidden = practice;
-    $2("payments").hidden = practice;
     $2("speed").hidden = practice;
     if (practice) {
       $2("start-point").add(new Option("River \xB7 Fishing practice", 3));
       MINES.forEach((m, i) => $2("start-point").add(new Option(m.name + " \xB7 Upper cave practice", 4 + i)));
       $2("start-point").add(new Option("Cabin \xB7 Chase practice", 6));
-      $2("wallet").value = "0x" + "1".repeat(40);
       $2("name").value = "Scout";
-      $2("claim-gem").textContent = "Take gem \xB7 Reveal habitat F";
-    } else {
-      $2("claim-gem").textContent = "Mint gem";
     }
     $2("sign").disabled = false;
   }).catch(() => showGateError("Could not load the trail. Refresh to retry."));
@@ -101900,7 +102285,7 @@ ${shader.vertexShader}`.replace(
       const response = await fetch("/look");
       if (!response.ok) throw new Error("Your saved hiker is unavailable. Try again.");
       writeLookForm(normalizeLook(await response.json()));
-      if (practice) await loadCollection();
+      await loadCollection();
       $2("player-name").textContent = $2("name").value;
       $2("signin").hidden = true;
       $2("outfit").hidden = false;
@@ -101936,12 +102321,21 @@ ${shader.vertexShader}`.replace(
     showMarks(life);
     $2("swap-button").hidden = !practice || !specimens.length;
     if (life) $2("life-button").textContent = distinction(life) + " \xB7 History";
+    $2("portrait-button").hidden = !snake.pictures;
     $2("snake-stage").textContent = chosen ? snake.stage : "Starter \xB7 On loan";
     $2("snake-description").textContent = snake.stage === "newborn" ? "Stay within eight meters of your nest. Your range grows as you age." : "Follow newborn scent and press F to coil beside a snake. Stay still to bond and add it to your collection. You can also ambush hikers and hunt prey.";
     snakePreview ||= createSnakePreview($2("diamondback"), $2("snake-loading"));
     snakePreview.show(snake);
   }
   $2("snake-choice").onchange = showSnake;
+  $2("portrait-button").onclick = () => {
+    const snake = specimens.find((item) => item.id === $2("snake-choice").value);
+    $2("portrait-name").textContent = snakeName(snake);
+    $2("portrait-picture").src = `/pictures/${snake.pictures[["newborn", "juvenile", "adult"].indexOf(snake.stage)]}.webp`;
+    $2("portrait-picture").alt = snakeTraits(snake);
+    $2("portrait-traits").textContent = snakeTraits(snake) + (snake.birthplace ? " \xB7 Birthplace: " + words(snake.birthplace) : "");
+    $2("portrait").showModal();
+  };
   $2("life-button").onclick = () => inspect(records.get($2("snake-choice").value));
   setupSwaps({ selection: () => $2("snake-choice").value, record: (id) => records.get(id), refresh: loadCollection });
   for (const option of ["hiker", "snake"]) {
@@ -102172,7 +102566,7 @@ ${shader.vertexShader}`.replace(
     drawStandings();
     $2("ranks").showModal();
     try {
-      const response = await fetch("/wallet-status");
+      const response = await fetch("/account");
       if (!response.ok) throw Error();
       rankings = (await response.json()).rankings;
       drawStandings();
@@ -102181,22 +102575,27 @@ ${shader.vertexShader}`.replace(
     }
   };
   async function loadCollection(preferred = "") {
-    const status = await fetch("/wallet-status", { headers: { "X-Role-Offer": "yes" } });
-    if (!status.ok) throw Error("Your local collection could not be loaded.");
-    const account2 = await status.json();
-    const { collection = [], clues = [] } = account2;
+    const status = await fetch("/account", { headers: { "X-Role-Offer": "yes" } });
+    if (!status.ok) throw Error("Your snakes could not be loaded. Try again.");
+    const account = await status.json();
+    const { collection = [], clues = [] } = account;
     specimens = collection;
-    foundForms = account2.found ?? knownForms(collection);
-    records = new Map(account2.records.map((row) => [row.id, row]));
+    if (!practice) {
+      $2("snake-choice").replaceChildren(...collection.map((snake) => new Option(snakeName(snake), snake.id)));
+      if (role === "snake" && !$2("outfit").hidden) showSnake();
+      return;
+    }
+    foundForms = account.found ?? knownForms(collection);
+    records = new Map(account.records.map((row) => [row.id, row]));
     savedLeads = clues;
-    displayOffer(account2);
+    displayOffer(account);
     $2("snake-journal").hidden = $2("journal").hidden = false;
     $2("snake-journal").textContent = $2("journal").textContent = "Field guide \xB7 " + foundForms.length + "/" + GUIDE.length;
     $2("collection").hidden = !collection.length;
     $2("collection").firstChild.textContent = "Choose your snake \xB7 " + knownForms(collection).length + "/" + GUIDE.length + " patterns owned";
     $2("snake-choice").replaceChildren(new Option("Starter adult \xB7 On loan", ""));
     for (const snake of collection) {
-      $2("snake-choice").add(new Option((leadFor(snake.lineage)?.name || "Diamondback") + " #" + snake.markSeed + " \xB7 " + snake.stage, snake.id));
+      $2("snake-choice").add(new Option(snakeName(snake) + " \xB7 " + snake.stage, snake.id));
     }
     if (records.has(preferred)) $2("snake-choice").value = preferred;
     if (role === "snake" && !$2("outfit").hidden) showSnake();
@@ -102204,13 +102603,13 @@ ${shader.vertexShader}`.replace(
   setInterval(async () => {
     if (!practice || gate.hidden || $2("outfit").hidden || $2("start").disabled || document.hidden) return;
     try {
-      const status = await fetch("/wallet-status", { headers: { "X-Role-Offer": "yes" } });
+      const status = await fetch("/account", { headers: { "X-Role-Offer": "yes" } });
       if (status.ok && !gate.hidden) displayOffer(await status.json());
     } catch {
     }
   }, 45e3);
   function returnToCamp(message) {
-    if (practice) loadCollection().catch(() => showGateError("Sign in again to refresh your snakes."));
+    loadCollection().catch(() => showGateError("Your snakes could not be loaded. Go back and continue again."));
     audio.quiet();
     clearInterval(heartbeat);
     cancelAnimationFrame(frameId);
@@ -102227,8 +102626,6 @@ ${shader.vertexShader}`.replace(
     $2("start").textContent = "Enter the trail \u2192";
     if (message) showGateError(message);
   }
-  document.getElementById("connect").addEventListener("click", connectWallet);
-  document.getElementById("attest").addEventListener("click", attestClean);
   document.getElementById("claim").addEventListener("click", () => claimFind("snake"));
   document.getElementById("hide").addEventListener("click", () => send({ type: "hide" }));
   document.getElementById("rattle").addEventListener("click", () => send({ type: "rattle" }));
@@ -102315,34 +102712,9 @@ ${shader.vertexShader}`.replace(
       frameId = requestAnimationFrame(frame);
     }
   });
-  async function connectWallet() {
-    if (!window.ethereum) {
-      showGateError("A Base wallet is needed to sign in.");
-      return;
-    }
-    const accounts = await window.ethereum.request({ method: "eth_requestAccounts" });
-    if (accounts && accounts[0]) document.getElementById("wallet").value = accounts[0];
-  }
   async function openSession() {
-    const wallet = document.getElementById("wallet").value.trim().toLowerCase();
-    const issuedAt = Date.now();
-    const payload = { wallet, issuedAt };
-    if (!practice && window.ethereum) {
-      const message = `Rattle Trail sign-in ${wallet} ${issuedAt}`;
-      payload.signature = await window.ethereum.request({
-        method: "personal_sign",
-        params: [message, wallet]
-      });
-    }
-    const response = await fetch("/session", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload)
-    });
-    if (!response.ok) {
-      const body = await response.json().catch(() => ({}));
-      throw new Error(body.error || "Sign in with a Base wallet to enter the trail.");
-    }
+    const response = await fetch("/session", { method: "POST" });
+    if (!response.ok) throw new Error("The trail could not sign you in. Try again.");
   }
   async function start() {
     const error2 = document.getElementById("gate-error");
@@ -102353,7 +102725,7 @@ ${shader.vertexShader}`.replace(
       $2("start").textContent = "Opening trail\u2026";
       if (role === "hiker") await saveLook(true);
     } catch (err) {
-      showGateError(err.message || "Sign in with a Base wallet to enter the trail.");
+      showGateError(err.message || "The trail could not open. Try again.");
       return;
     }
     const protocol = location.protocol === "https:" ? "wss" : "ws";
@@ -102377,7 +102749,7 @@ ${shader.vertexShader}`.replace(
       let ping = 0;
       heartbeat = setInterval(() => {
         const now3 = performance.now();
-        const bonding = you?.bond && (practice || you.bond.ms > 0);
+        const bonding = Boolean(you?.bond);
         const refresh = you && (you.carrying || you.carriedBy || cabinZone(you) && !you.cellar || nearFishing(you) || mineAt(you.x) || you.kit?.cooking) && now3 - staminaAt > 120;
         if (now3 >= ping || you && !you.finished && !document.hidden && (bonding || refresh)) {
           send({ type: "heartbeat" });
@@ -102448,12 +102820,12 @@ ${shader.vertexShader}`.replace(
       label.textContent = field;
       const select = document.createElement("select");
       select.id = label.htmlFor;
-      const box3 = document.createElement("div");
+      const box4 = document.createElement("div");
       const wrapper = document.createElement("div");
       wrapper.className = "swatch-field";
       wrapper.append(select);
-      box3.append(label, wrapper);
-      $2("colors").append(box3);
+      box4.append(label, wrapper);
+      $2("colors").append(box4);
     }
     fillSelect("look-skin", LOOK_SKINS);
     fillSelect("look-hair", LOOK_HAIRS);
@@ -102585,7 +102957,7 @@ ${shader.vertexShader}`.replace(
     $2("mine").hidden = you.drill || !vein || !you.pick || you.collected.includes(vein.id) || data.gems.length > 0 || !needsStone(you.guide, vein.id);
     $2("claim-gem").hidden = you.drill || !vein || !data.gems.length;
     $2("claim").hidden = !you.bond && !data.newborns.some((n) => n.inReach);
-    $2("claim").firstChild.textContent = hiker ? "Claim newborn" : !you.bond ? "Coil and bond" : !practice && you.bond.ms === 0 ? "Mint bonded snake" : "Cancel bond";
+    $2("claim").firstChild.textContent = hiker ? "Claim newborn" : !you.bond ? "Coil and bond" : "Cancel bond";
     $2("bond-meter").hidden = !you.bond;
     if (vein && you.pick && !atRock) {
       setView("eyes");
@@ -102631,7 +103003,6 @@ ${shader.vertexShader}`.replace(
       const unlocked = you.journal ? you.journal.leads.length - myJournal.leads.length : 0;
       if (unlocked > 0) $2("tally").textContent += " \xB7 " + unlocked + " new habitat clue" + (unlocked === 1 ? "" : "s");
       $2("record").textContent = you.scoreSaved ? `${Math.floor((runEnded - runStarted) / 1e3)} seconds \xB7 ${you.bites + (you.healed || 0)} bites${you.collected.length ? " \xB7 Gems " + you.collected.length : ""}` : "The trail recorded your score. The private API could not confirm the save.";
-      $2("attest").hidden = practice || !you.clean;
       for (const dialog of document.querySelectorAll("dialog[open]")) dialog.close();
       audio.quiet();
       if (you.bites < 3 && you.scoreSaved) audio.crossing();
@@ -102698,7 +103069,7 @@ ${shader.vertexShader}`.replace(
       if (you.bond) {
         const remaining = Math.max(0, you.bond.ms - performance.now() + staminaAt);
         $2("bond-meter").firstChild.style.transform = "scaleX(" + (1 - remaining / you.bond.duration) + ")";
-        return !practice && you.bond.ms === 0 ? "Bond ready \xB7 Confirm mint" : "Hold still \xB7 Bonding " + (remaining / 1e3).toFixed(1) + " s";
+        return "Hold still \xB7 Bonding " + (remaining / 1e3).toFixed(1) + " s";
       }
       if (!$2("claim").hidden) return "Newborn in reach \xB7 Stay still to bond";
       if (you.passageUntil) return "Slipping through the fissure\u2026";
@@ -102914,52 +103285,25 @@ ${shader.vertexShader}`.replace(
     const line = nearby.traits ? snakeTraits({ ...nearby.traits, stage: nearby.stage || nearby.traits.stage }) : snakeTraits(nearby);
     return nearby.unclaimed ? `unclaimed \xB7 ${line}` : line;
   }
-  function snakeTraits(traits) {
-    const parts = [traits.palette, traits.pattern, traits.rare, traits.distinction, traits.stage, traits.ageDays != null ? `${traits.ageDays}d` : ""].filter(Boolean);
-    return parts.join(" \xB7 ");
+  function words(name) {
+    return name.replace(/[A-Z]/g, (letter) => " " + letter.toLowerCase());
   }
-  async function claimFind(kind) {
+  function snakeName(snake) {
+    return (leadFor(snake.lineage)?.name || "Diamondback") + " #" + snake.markSeed;
+  }
+  function snakeTraits(traits) {
+    const parts2 = [traits.epic ? "epic " + words(traits.epic) : "", traits.palette, traits.pattern, traits.rare, traits.pupil && traits.pupil !== "slit" ? traits.pupil + " eyes" : "", traits.fangs && traits.fangs !== "ivory" ? traits.fangs + " fangs" : "", traits.distinction, traits.stage, traits.ageDays != null ? `${traits.ageDays}d` : ""].filter(Boolean);
+    return parts2.join(" \xB7 ");
+  }
+  function claimFind(kind) {
     const item = kind === "gem" ? (view.gems || []).find((gem) => gem.found) : view.newborns.find((n) => n.inReach && (!you.bond || n.id === you.bond.id));
     if (kind === "snake" && role === "snake") {
       routeTarget = null;
-      if (you.bond && (practice || you.bond.ms > 0)) return send({ type: "cancelBond" });
-      if (!you.bond && item) return send({ type: "bond", id: item.id });
+      if (you.bond) return send({ type: "cancelBond" });
+      if (item) return send({ type: "bond", id: item.id });
     }
-    if (practice && item) return send({ type: "claim", kind, id: item.id, tx: "local" });
-    if (!item) {
-      statusEl.textContent = kind === "gem" ? "Find a gem in the mineshaft first." : "Find a newborn first.";
-      return;
-    }
-    try {
-      const response = await fetch("/claim-pass", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ kind, id: item.id })
-      });
-      const pass = await response.json();
-      if (!response.ok) throw new Error(pass.error || "Claim stays closed.");
-      const tx = pass.local ? "local" : await sendMint(pass, payMethod());
-      send({ type: "claim", kind, id: item.id, tx });
-    } catch (error2) {
-      notice(error2.message || "Claim stays closed.");
-    }
-  }
-  async function attestClean() {
-    if (!you || !you.clean) {
-      statusEl.textContent = "Finish a clean crossing before attesting.";
-      return;
-    }
-    try {
-      const config2 = await fetch("/config").then((response) => response.json());
-      await sendAttest(config2.play, you.id, payMethod(), config2.usdc);
-      statusEl.textContent = "Clean crossing attested on Base.";
-    } catch (error2) {
-      statusEl.textContent = error2.message || "A Base wallet is needed to attest.";
-    }
-  }
-  function payMethod() {
-    const selected = document.querySelector("input[name=pay]:checked");
-    return selected ? selected.value : "eth";
+    if (item) return send({ type: "claim", kind, id: item.id });
+    statusEl.textContent = kind === "gem" ? "Find a gem in the mineshaft first." : "Find a newborn first.";
   }
   function jumpBite() {
     const yaw = world ? world.yaw() : 0;
@@ -103092,7 +103436,4 @@ three/build/three.module.js:
    * Copyright 2010-2026 Three.js Authors
    * SPDX-License-Identifier: MIT
    *)
-
-@noble/hashes/esm/utils.js:
-  (*! noble-hashes - MIT License (c) 2022 Paul Miller (paulmillr.com) *)
 */

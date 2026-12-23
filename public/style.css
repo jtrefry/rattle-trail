@@ -37,12 +37,11 @@ h1 span { color:var(--gold) }
 h2 { font-size:3rem; line-height:1.2; letter-spacing:.025em; overflow-wrap:anywhere; margin:.25em 0 }
 .intro { font:italic 1.25rem/1.45 Georgia,serif; color:var(--cream); margin:1.25em 0 1.8em }
 #signin input { background:#0c2422d9; height:50px }
-#wallet { font: .86rem ui-monospace,monospace; letter-spacing:-.045em }
 .primary,#actions button { color:#19221c; background:var(--gold); border:0; font-weight:800 }
 .primary { display:flex; justify-content:space-between; align-items:center; width:100%; padding:.85rem 1.35rem; margin-top:1.5rem; font-size:1.05rem; min-height:52px }
 .primary span { font-size:1.65rem; line-height:1 }
 .primary:hover,#actions button:hover { background:#ffd086 }
-#connect,details { margin-top:1em }
+details { margin-top:1em }
 #gate-error { color:#ffca96; padding:.75em; background:var(--ink); border:1px solid #eeaa6555 }
 .plain,.close { border:0; background:none; padding:.3em 0; color:#f8d6a4 }
 #gate:has(#outfit:not([hidden])) { background-image:linear-gradient(90deg,#041817fa,#051b1aed 35%,transparent 70%),url(/crossing.jpg) }
@@ -223,11 +222,13 @@ dialog::backdrop { background:#04131188; backdrop-filter:blur(5px) }
 #bond-meter span { display:block; height:100%; transform-origin:left; background:#ffcd76 }
 
 .archive-links { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:.4rem 1rem }
-#life-button,#swap-button { font-size:.86rem; color:#b6e1cf }
+#life-button,#swap-button,#portrait-button { font-size:.86rem; color:#b6e1cf }
 #life,#swap { width:min(500px,94vw); max-height:90dvh; border-radius:5px; background:linear-gradient(155deg,#183936,#0a211e 60%); box-shadow:0 24px 90px #0006 }
 .folio,#life h3 { font-size:.67rem; font-weight:750; letter-spacing:.14em; text-transform:uppercase; color:#acccbc }
 #life h3 { margin:1.25rem 0 .5rem }
 #life h2,#swap h2 { font-size:clamp(1.7rem,6vw,2.35rem); line-height:1.12; margin:.4rem 0 }
+#portrait { width:min(720px,94vw); max-height:94dvh }
+#portrait-picture { display:block; width:100%; height:auto; max-height:66dvh; object-fit:contain; border-radius:8px }
 #life-style,#honors { color:var(--gold); font-size:.87rem }
 #honors { margin-top:.4rem; font-size:.76rem }
 #life-totals { display:grid; grid-template-columns:repeat(4,1fr); gap:.3rem; padding:.85rem 0; border-block:1px solid var(--line); font-variant-numeric:tabular-nums }

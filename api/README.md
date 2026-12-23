@@ -6,14 +6,13 @@ The private records service, in Rattle, on the [rattle-tiny-api](https://github.
 |---|---|
 | `GET /newborns` | Every unclaimed newborn. The trail reads it at start. |
 | `POST /newborns` | Create one or two, with looks no other snake has. |
-| `POST /newborns/metadata` | Attach the Arweave ids. |
-| `POST /claims`, `POST /gem-claims` | Record a confirmed mint. |
-| `GET /snakes/{id}`, `GET /owners/{wallet}/snake` | Read a claimed snake, by id or by owner. |
+| `POST /claims` | Give a newborn to an account. |
+| `GET /snakes/{id}`, `GET /owners/{account}/snake` | Read a claimed snake, by id or by owner. |
 | `POST /scores`, `GET /totals` | Add a score, read the all-time totals. |
-| `GET`, `PUT /hikers/{wallet}` | Read and save a hiker look. |
+| `GET`, `PUT /hikers/{account}` | Read and save a hiker look. |
 | `GET /season` | The current season. |
 
-Claims, gem claims, and scores can be sent again safely. A repeat returns the first result and counts once.
+Claims and scores can be sent again safely. A repeat returns the first result and counts once.
 
 ## Build and run
 
@@ -27,11 +26,15 @@ API_KEYS=dev-key DATA_DIR=data ./bazel-bin/trail_api
 
 `PORT` defaults to 8080. Set `PGHOST`, `PGUSER`, `PGPASSWORD`, and `PGDATABASE` to keep the records in PostgreSQL instead of files.
 
-To run the trail server against a fresh API, with stand-ins for the chain and Arweave, from the repo root after `npm ci`:
+To run the trail server against a fresh API, from the repo root after `npm ci`:
 
 ```
 node server/tests/connected.mjs api/bazel-bin/trail_api server/bazel-bin/trail_server
 ```
+
+## The stock
+
+`POST /stock` chooses traits for new snakes and lists them for drawing. `PUT /stock/{id}` keeps the names of a snake's three pictures, and only then can `POST /newborns` bring it to life. [`tools/snakes/stock.mjs`](../tools/snakes/stock.mjs) does the drawing.
 
 ## Deploy
 

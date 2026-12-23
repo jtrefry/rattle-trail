@@ -322,7 +322,7 @@ pub struct Trainer {
 #[derive(Clone)]
 pub struct Biter {
     pub key: Key,
-    pub wallet: String,
+    pub account: String,
     pub name: String,
     pub bonus: f64,
     pub snake: SnakeInfo,
@@ -334,7 +334,7 @@ pub struct Player {
     pub name: String,
     pub role: Role,
     /// Lowercase.
-    pub wallet: String,
+    pub account: String,
     pub b: Body,
     pub foot: Footing,
     pub snake: Option<SnakeInfo>,
@@ -411,7 +411,7 @@ pub struct Player {
     pub claimed_form: Option<String>,
     pub claim_points: Option<f64>,
     pub first_form: Option<bool>,
-    /// The snake players who bit this hiker, one per wallet.
+    /// The snake players who bit this hiker, one per account.
     pub biters: Vec<Biter>,
     /// Another player acted since this one was last sent a view.
     pub stale: bool,
@@ -465,16 +465,11 @@ pub struct Food {
     pub kind: &'static str,
 }
 
-/// A find held for one wallet while it pays.
-#[derive(Clone, FromJson, ToJson)]
-pub struct Reservation {
+/// A snake one account has claimed, on its way to the API.
+#[derive(Clone, Debug, PartialEq, FromJson, ToJson)]
+pub struct Claim {
     pub owner: String,
-    pub kind: String,
     pub id: String,
-    /// Unix seconds.
-    pub expiry: f64,
-    pub tx: String,
-    pub check_at: f64,
 }
 
 /// Points on their way to the API.
@@ -482,7 +477,7 @@ pub struct Reservation {
 pub struct Score {
     pub id: String,
     pub role: String,
-    pub wallet: String,
+    pub account: String,
     pub points: f64,
 }
 
@@ -515,20 +510,18 @@ pub struct Game {
     pub fished_at: Option<f64>,
     pub activity: Activity,
     pub swaps: Vec<Swap>,
-    /// Bonus and help quoted to a wallet on the role screen.
+    /// Bonus and help quoted to an account on the role screen.
     pub offers: Vec<Offer>,
     pub newborns: Vec<Newborn>,
-    pub pending: Vec<Newborn>,
-    pub gems: Vec<String>,
-    pub claimed_gems: Vec<String>,
     pub food: Vec<Food>,
     pub food_gone_at: f64,
     pub next_spawn_at: f64,
     pub claimed: f64,
     pub reveals: Vec<Proof>,
-    pub reservations: Vec<Reservation>,
-    /// Finds whose mint is being checked now.
-    pub settling: Vec<String>,
+    /// Claims the API has not answered yet.
+    pub claims: Vec<Claim>,
+    /// Claims to send at once.
+    pub new_claims: Vec<Claim>,
     pub unsent_scores: Vec<Score>,
     /// Scores to send at once, with the player waiting to hear.
     pub new_scores: Vec<(Score, Key)>,
@@ -539,7 +532,7 @@ pub struct Game {
 }
 
 pub struct Offer {
-    pub wallet: String,
+    pub account: String,
     pub bonus: super::activity::Share,
     pub help: super::activity::Share,
     pub until: f64,

@@ -6,7 +6,7 @@ Play and change the game on any computer with Docker. Nothing else is needed: no
 docker compose up
 ```
 
-Open <http://localhost:8787> when it says `play at http://localhost:8787`. This is local practice: no wallet, API, or chain. Only your own computer can reach it. Press Ctrl+C to stop.
+Open <http://localhost:8787> when it says `play at http://localhost:8787`. This is local practice, with no API. Only your own computer can reach it. Press Ctrl+C to stop.
 
 The first start downloads the tools and builds everything. On an M1 MacBook that took about four minutes. After that, a start takes seconds unless the server changed.
 

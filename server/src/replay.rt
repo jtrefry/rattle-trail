@@ -85,10 +85,10 @@ fn replay(text: &str) -> String {
     for event in events {
         game.now = num_in(event, "at");
         let data = event.get("data").cloned().unwrap_or(Value::Null);
-        let wallet = str_in(event, "wallet");
+        let account = str_in(event, "account");
         let mut answer = None;
         match str_in(event, "op") {
-            "join" => game.join(key_of(event), wallet, &data, Known::default()),
+            "join" => game.join(key_of(event), account, &data, Known::default()),
             "message" => game.message(key_of(event), &data),
             "leave" => {
                 game.leave(key_of(event));
@@ -109,7 +109,7 @@ fn replay(text: &str) -> String {
                     player.stride = None;
                 }
             }
-            "status" => answer = Some(game.practice_status(wallet, true)),
+            "status" => answer = Some(game.practice_status(account, true)),
             "swap" => {
                 let request = Request {
                     action: str_in(&data, "action"),
@@ -117,7 +117,7 @@ fn replay(text: &str) -> String {
                     code: str_in(&data, "code"),
                     want: str_in(&data, "want"),
                 };
-                answer = Some(match game.swap(wallet, &request) {
+                answer = Some(match game.swap(account, &request) {
                     Ok(text) => text,
                     Err(error) => format!("{{\"error\":{}}}", game::out::quoted(error)),
                 });

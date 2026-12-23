@@ -200,8 +200,8 @@ impl Game {
                 p.score += 100.0;
             }
             if new {
-                let (wallet, role) = (p.wallet.clone(), p.role);
-                self.activity.encounter(&wallet, role, &id, now, false);
+                let (account, role) = (p.account.clone(), p.role);
+                self.activity.encounter(&account, role, &id, now, false);
             }
         }
         seen
@@ -499,7 +499,7 @@ impl Game {
         out.raw("snakes", &array(&snakes));
         out.raw("newborns", &array(&newborns));
         let mut gems = Vec::new();
-        for vein in veins().filter(|vein| self.gems.contains(&vein.id)) {
+        for vein in veins() {
             let spot = super::util::pt(vein.x, vein.z);
             if me.collected(&vein.id) || me.hits(&vein.id) < MINE_HITS || !near(at, spot, sight) {
                 continue;

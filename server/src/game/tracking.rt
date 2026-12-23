@@ -167,7 +167,7 @@ pub fn hint_json(snake: &Newborn) -> String {
     out.finish()
 }
 
-/// Difficulty is shared, so a new wallet cannot reset it.
+/// Difficulty is shared, so a new account cannot reset it.
 pub fn pressure(claimed: f64) -> f64 {
     (1.0 + claimed / 3.0).log2().floor().min(3.0)
 }

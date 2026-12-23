@@ -15,12 +15,9 @@
       <form id="signin">
         <h1>Rattle<br><span>Trail</span></h1>
         <p class="intro">Cross the valley. Find a rattlesnake.<br>Watch where you step.</p>
-        <label for="name">Trail name</label>
+        <label for="name">Trail name <small id="practice" hidden>Local practice</small></label>
         <input id="name" maxlength="24" pattern="[A-Za-z0-9 _\-]+" placeholder="Enter your name" required autocomplete="nickname">
-        <label for="wallet">Wallet address <small id="practice" hidden>Local practice</small></label>
-        <input id="wallet" maxlength="42" placeholder="0x…" required spellcheck="false" autocomplete="off">
-        <button type="button" id="connect" hidden>Connect Base wallet</button>
-        <button class="primary" id="sign" disabled>Sign in <span>→</span></button>
+        <button class="primary" id="sign" disabled>Continue <span>→</span></button>
       </form>
       <section id="outfit" hidden>
         <button id="back" class="plain">← Back</button>
@@ -66,16 +63,11 @@
           <p id="snake-description"></p>
           <div class="archive-links">
             <button class="plain" id="snake-journal" hidden>Field guide</button>
+            <button class="plain" id="portrait-button" hidden>Portrait</button>
             <button class="plain" id="life-button" hidden>View history</button>
             <button class="plain" id="swap-button" hidden>Swap snakes</button>
           </div>
         </div>
-        <details id="payments" hidden>
-          <summary>Optional transactions</summary>
-          <p>Both roles play for free. Choose a currency for optional mints and attestations.</p>
-          <label><input type="radio" name="pay" value="eth" checked> ETH</label>
-          <label><input type="radio" name="pay" value="usdc"> USDC</label>
-        </details>
         <button class="primary" id="start">Enter the trail <span>→</span></button>
       </section>
       <p id="gate-error" role="alert" hidden></p>
@@ -115,7 +107,7 @@
         <button id="pick" hidden>Take pickaxe &amp; torch <kbd>F</kbd></button>
         <button id="shaft" hidden>Enter mine</button>
         <button id="mine" hidden>Strike vein <kbd>F</kbd></button>
-        <button id="claim-gem" hidden>Collect gem <kbd>F</kbd></button>
+        <button id="claim-gem" hidden>Take gem · Reveal habitat <kbd>F</kbd></button>
       </div>
       <div id="field-tools">
         <button id="staff" hidden>Lift snake · Q</button>
@@ -184,7 +176,6 @@
       <h2 id="outcome"></h2>
       <p id="tally"></p>
       <p id="record"></p>
-      <button id="attest" hidden>Attest clean crossing · $0.10 + gas</button>
       <button id="again" class="primary">Return to camp <span>→</span></button>
     </dialog>
   </section>
@@ -202,6 +193,12 @@
       <ol id="rank-list" aria-live="polite"></ol>
       <p id="rank-help"></p>
     </dialog>
+    <dialog id="portrait" aria-labelledby="portrait-name">
+      <button class="close" aria-label="Close portrait">×</button>
+      <h2 id="portrait-name"></h2>
+      <img id="portrait-picture" alt="" width="1536" height="1536">
+      <p id="portrait-traits"></p>
+    </dialog>
     <dialog id="life" aria-labelledby="life-name">
       <button class="close" aria-label="Close history">×</button>
       <div class="folio" id="life-identity"></div>
@@ -218,7 +215,7 @@
       <button class="close" aria-label="Close swaps">×</button>
       <div class="folio">Local practice</div>
       <h2 id="swap-title">Swap snakes</h2>
-      <p class="fine">Exchange one snake for another. Only the snake and its history change hands. Both players approve the pair. No money or tokens move.</p>
+      <p class="fine">Exchange one snake for another. Only the snake and its history change hands. Both players approve the pair.</p>
       <div id="swap-panel"></div>
       <button class="plain" id="swap-refresh">Refresh swap</button>
       <p role="status" id="swap-message"></p>

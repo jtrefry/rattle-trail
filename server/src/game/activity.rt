@@ -12,7 +12,7 @@ const SLOT: f64 = 5000.0;
 const WINDOW: i64 = 360;
 
 struct Encounter {
-    wallet: String,
+    account: String,
     role: Role,
     snake: String,
     slot: i64,
@@ -47,7 +47,7 @@ struct Stats {
     completed: f64,
 }
 
-/// Each wallet counts for one role in each five seconds, however many tabs
+/// Each account counts for one role in each five seconds, however many tabs
 /// or messages it sends.
 #[derive(Default)]
 pub struct Activity {
@@ -60,32 +60,32 @@ fn slot_of(now: f64) -> i64 {
 }
 
 impl Activity {
-    pub fn record(&mut self, wallet: &str, role: Role, now: f64) {
+    pub fn record(&mut self, account: &str, role: Role, now: f64) {
         let slot = slot_of(now);
         if !self.slots.iter().any(|(at, _)| *at == slot) {
             self.prune(slot);
             self.slots.push((slot, Vec::new()));
         }
         let Some((_, active)) = self.slots.iter_mut().find(|(at, _)| *at == slot) else { return };
-        match active.iter_mut().find(|(name, _)| name == wallet) {
+        match active.iter_mut().find(|(name, _)| name == account) {
             Some(entry) => entry.1 = role,
-            None => active.push((wallet.to_string(), role)),
+            None => active.push((account.to_string(), role)),
         }
     }
 
     /// Seeing one snake again, even after a reconnect, is still one chance.
     /// Only a claim is a win.
-    pub fn encounter(&mut self, wallet: &str, role: Role, snake: &str, now: f64, won: bool) {
+    pub fn encounter(&mut self, account: &str, role: Role, snake: &str, now: f64, won: bool) {
         let known = self
             .encounters
             .iter()
-            .position(|e| e.role == role && e.snake == snake && e.wallet == wallet);
+            .position(|e| e.role == role && e.snake == snake && e.account == account);
         if known.is_some() && !won {
             return;
         }
-        self.record(wallet, role, now);
+        self.record(account, role, now);
         let event = Encounter {
-            wallet: wallet.to_string(),
+            account: account.to_string(),
             role,
             snake: snake.to_string(),
             slot: slot_of(now),
@@ -133,15 +133,15 @@ impl Activity {
         let mut slots: Vec<&(i64, Vec<(String, Role)>)> = self.slots.iter().collect();
         slots.sort_by_key(|(at, _)| *at);
         for (at, active) in slots {
-            for (wallet, role) in active {
+            for (account, role) in active {
                 pick(&mut hiker, &mut snake, *role).slots += 1.0;
-                match effort.iter_mut().find(|(name, kind, _)| name == wallet && kind == role) {
+                match effort.iter_mut().find(|(name, kind, _)| name == account && kind == role) {
                     Some(entry) => entry.2 += 1.0,
-                    None => effort.push((wallet.as_str(), *role, 1.0)),
+                    None => effort.push((account.as_str(), *role, 1.0)),
                 }
             }
             for event in self.encounters.iter().filter(|event| event.won && event.slot == *at) {
-                let mine = |entry: &(&str, Role, f64)| entry.0 == event.wallet && entry.1 == event.role;
+                let mine = |entry: &(&str, Role, f64)| entry.0 == event.account && entry.1 == event.role;
                 let spent = effort.iter().find(|entry| mine(entry)).map_or(1.0, |entry| entry.2);
                 let stats = pick(&mut hiker, &mut snake, event.role);
                 stats.completed += spent;

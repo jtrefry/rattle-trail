@@ -26,7 +26,7 @@ use super::snake::{
 };
 use super::staff::cross_refuge;
 use super::state::{
-    Angler, Biter, Body, Bond, Effect, Food, Game, Guide, Key, Kit, Mode, Offer, Player, Reservation, Score,
+    Angler, Biter, Body, Bond, Claim, Effect, Food, Game, Guide, Key, Kit, Mode, Offer, Player, Score,
     SnakeRef, Spot, Stance,
 };
 use super::store::Store;
@@ -43,9 +43,6 @@ const NEST_MARGIN: f64 = 1.5;
 const IDLE_MS: f64 = 60_000.0;
 /// Unclaimed snakes waiting on the live trail. Births pause above this.
 const MAX_NEWBORNS: usize = 40;
-/// A pass can mint until it expires. Allow the chain this long to show it.
-const MINT_GRACE_MS: f64 = 60_000.0;
-const MINT_CHECK_MS: f64 = 10_000.0;
 const MISS_COOLDOWN_MS: f64 = 10_000.0;
 const MAX_SUPPLY: f64 = 10_000.0;
 const BIRTH_PLACES: [(&str, Pt); 4] = [
@@ -65,12 +62,15 @@ const FOOD: [(Pt, &str); 3] = [
 #[derive(FromJson, ToJson)]
 struct World {
     newborns: Vec<Newborn>,
+    /// Snakes an older server had not shown yet, and gems it had sold. Saved
+    /// empty, because a record with a field missing or unknown is refused whole.
     pending: Vec<Newborn>,
     claimed_gems: Vec<String>,
     next_spawn_at: f64,
     claimed: f64,
     reveals: Vec<Proof>,
-    reservations: Vec<Reservation>,
+    /// Claims the API has not answered yet, under the name older servers used.
+    reservations: Vec<Claim>,
     unsent_scores: Vec<Score>,
     seeded: bool,
 }
@@ -83,7 +83,7 @@ struct Bitten {
     paid: bool,
 }
 
-/// What a snake wallet was paid for lately. It belongs to the wallet, so a
+/// What a snake account was paid for lately. It belongs to the account, so a
 /// new socket does not turn repeated bites into more points.
 #[derive(Default, FromJson, ToJson)]
 struct Paid {
@@ -95,10 +95,8 @@ struct Paid {
 /// What a server looked up for a joining player before taking the lock.
 #[derive(Default)]
 pub struct Known {
-    /// The wallet's newest snake.
+    /// The account's newest snake.
     pub snake: Option<Value>,
-    /// It holds a snake the API does not know.
-    pub holder: bool,
     pub look: Option<Look>,
 }
 
@@ -237,16 +235,13 @@ impl Game {
             swaps: Vec::new(),
             offers: Vec::new(),
             newborns: Vec::new(),
-            pending: Vec::new(),
-            gems: Vec::new(),
-            claimed_gems: Vec::new(),
             food: Vec::new(),
             food_gone_at: 0.0,
             next_spawn_at: 0.0,
             claimed: 0.0,
             reveals: Vec::new(),
-            reservations: Vec::new(),
-            settling: Vec::new(),
+            claims: Vec::new(),
+            new_claims: Vec::new(),
             unsent_scores: Vec::new(),
             new_scores: Vec::new(),
             seeded: false,
@@ -255,17 +250,15 @@ impl Game {
         };
         if let Some(world) = game.store.get::<World>("world") {
             game.newborns = world.newborns;
-            game.pending = world.pending;
-            game.claimed_gems = world.claimed_gems;
+            game.newborns.extend(world.pending);
             game.next_spawn_at = world.next_spawn_at;
             game.claimed = world.claimed;
             game.reveals = world.reveals;
-            game.reservations = world.reservations;
+            game.claims = world.reservations;
             game.unsent_scores = world.unsent_scores;
             game.seeded = world.seeded;
         }
         game.food = game.fresh_food();
-        game.gems = veins().map(|vein| vein.id.clone()).filter(|id| !game.claimed_gems.contains(id)).collect();
         if game.next_spawn_at == 0.0 {
             game.next_spawn_at = now + game.spawn_wait();
         }
@@ -280,12 +273,12 @@ impl Game {
     pub fn save_world(&mut self) {
         let world = World {
             newborns: self.newborns.clone(),
-            pending: self.pending.clone(),
-            claimed_gems: self.claimed_gems.clone(),
+            pending: Vec::new(),
+            claimed_gems: Vec::new(),
             next_spawn_at: self.next_spawn_at,
             claimed: self.claimed,
             reveals: self.reveals.clone(),
-            reservations: self.reservations.clone(),
+            reservations: self.claims.clone(),
             unsent_scores: self.unsent_scores.clone(),
             seeded: self.seeded,
         };
@@ -303,7 +296,8 @@ impl Game {
         if self.practice {
             90_000.0 + self.rng.drawf(60_001)
         } else {
-            3_600_000.0 + self.rng.drawf(23 * 3_600_000 + 1)
+            // About 56 snakes a day, so 10,000 take six months.
+            900_000.0 + self.rng.drawf(45 * 60_000 + 1)
         }
     }
 
@@ -311,14 +305,12 @@ impl Game {
 
     fn nests(&self) -> Vec<Pt> {
         let placed = |snake: &&Newborn| snake.proof.is_some();
-        self.newborns.iter().chain(self.pending.iter()).filter(placed).map(Newborn::at).collect()
+        self.newborns.iter().filter(placed).map(Newborn::at).collect()
     }
 
     /// Give a fair nest to any snake without a safe one.
     fn place_strays(&mut self) {
         let mut all: Vec<Newborn> = std::mem::take(&mut self.newborns);
-        let split = all.len();
-        all.extend(std::mem::take(&mut self.pending));
         for index in 0..all.len() {
             let fine = all.get(index).map_or(true, |snake| {
                 snake.proof.is_some() && safe_nest(pt(snake.home_x, snake.home_z)) && safe_nest(snake.at())
@@ -342,11 +334,9 @@ impl Game {
                 }
             }
         }
-        self.pending = all.split_off(split.min(all.len()));
         self.newborns = all;
         // A snake with no nest at all waits for the next start.
         self.newborns.retain(|snake| snake.proof.is_some());
-        self.pending.retain(|snake| snake.proof.is_some());
     }
 
     fn reveal(&mut self, proof: Proof) {
@@ -385,22 +375,16 @@ impl Game {
     /// known one is.
     pub fn sync_newborns(&mut self, listed: &[Value]) {
         let mut known: Vec<Newborn> = std::mem::take(&mut self.newborns);
-        known.extend(std::mem::take(&mut self.pending));
         for record in listed.iter().take(MAX_NEWBORNS) {
             let id = id_text(record);
             let born_at = num_in(record, "bornAt") * 1000.0;
-            let published = !str_in(record, "metadataId").is_empty();
             let mut snake = match known.iter().position(|snake| snake.id == id) {
                 Some(index) => known.swap_remove(index),
                 None => Newborn::new(id, born_at, Value::Null),
             };
             snake.born_at = born_at;
             snake.traits = record.clone();
-            if published {
-                self.newborns.push(snake);
-            } else {
-                self.pending.push(snake);
-            }
+            self.newborns.push(snake);
         }
         self.place_strays();
         self.save_world();
@@ -409,7 +393,6 @@ impl Game {
     /// How many snakes to create now, and where to say they hatched.
     pub fn births_due(&mut self) -> Option<Vec<&'static str>> {
         if self.practice
-            || !self.pending.is_empty()
             || self.newborns.len() >= MAX_NEWBORNS
             || self.now < self.next_spawn_at
         {
@@ -428,7 +411,7 @@ impl Game {
         if places.is_empty() { None } else { Some(places) }
     }
 
-    /// Place newly created snakes. They stay hidden until published.
+    /// Place newly created snakes.
     pub fn births(&mut self, created: &[Value]) {
         for record in created {
             let born = num_in(record, "bornAt") * 1000.0;
@@ -436,7 +419,7 @@ impl Game {
             let mut snake = Newborn::new(id_text(record), born, record.clone());
             let taken = self.nests();
             if place_snake(&mut snake, &taken, self.now, &mut self.rng) {
-                self.pending.push(snake);
+                self.newborns.push(snake);
             }
         }
         if !created.is_empty() {
@@ -445,27 +428,10 @@ impl Game {
         }
     }
 
-    /// Show a snake once its files are stored and the API has recorded them.
-    pub fn published(&mut self, id: &str, record: &Value) {
-        let Some(index) = self.pending.iter().position(|snake| snake.id == id) else { return };
-        let mut snake = self.pending.remove(index);
-        if let Value::Object(fields) = record {
-            for (key, value) in fields {
-                set(&mut snake.traits, key, value.clone());
-            }
-        }
-        self.newborns.push(snake);
-        self.save_world();
-    }
-
     fn wander_unclaimed(&mut self) {
         let level = pressure(self.claimed);
         for snake in self.newborns.iter_mut() {
-            let held = self
-                .reservations
-                .iter()
-                .any(|r| r.kind == "snake" && r.id == snake.id && r.expiry * 1000.0 >= self.now);
-            if !held {
+            if !self.claims.iter().any(|claim| claim.id == snake.id) {
                 wander(snake, self.now, level, &mut self.rng);
             }
         }
@@ -522,10 +488,10 @@ impl Game {
         self.send(key, out.finish());
     }
 
-    /// A practice wallet's snakes, with their ages.
-    pub fn practice_snakes(&mut self, wallet: &str) -> Vec<SnakeInfo> {
+    /// A practice account's snakes, with their ages.
+    pub fn practice_snakes(&mut self, account: &str) -> Vec<SnakeInfo> {
         let now = self.now;
-        records::collection(&mut self.store, wallet)
+        records::collection(&mut self.store, account)
             .into_iter()
             .map(|mut record| {
                 let born = num_in(&record, "bornAt");
@@ -537,7 +503,7 @@ impl Game {
     }
 
     /// Put a signed-in player on the trail under `key`.
-    pub fn join(&mut self, key: Key, wallet: &str, data: &Value, known: Known) {
+    pub fn join(&mut self, key: Key, account: &str, data: &Value, known: Known) {
         if self.player(key).is_some() {
             return;
         }
@@ -548,22 +514,17 @@ impl Game {
         let mut snake = None;
         if !hiker {
             if self.practice {
-                snake = self.practice_snakes(wallet).into_iter().find(|snake| snake.id == snake_id);
+                snake = self.practice_snakes(account).into_iter().find(|snake| snake.id == snake_id);
                 if snake.is_none() && !snake_id.is_empty() && snake_id != "local" {
                     return self.refuse(key, "That snake changed hands. Refresh your collection.");
                 }
             } else if let Some(record) = known.snake {
                 snake = Some(SnakeInfo::new(record));
-            } else if known.holder {
-                let mut record = Value::Object(Vec::new());
-                set(&mut record, "id", text("owned"));
-                set(&mut record, "stage", text("adult"));
-                snake = Some(SnakeInfo::new(record));
             }
             // A loaner belongs only to this run.
             snake = Some(snake.unwrap_or_else(SnakeInfo::local));
         }
-        let quoted = self.offers.iter().position(|o| o.wallet == wallet).map(|at| self.offers.remove(at));
+        let quoted = self.offers.iter().position(|o| o.account == account).map(|at| self.offers.remove(at));
         let (bonus, help) = match quoted.filter(|offer| offer.until > now) {
             Some(offer) => (offer.bonus, offer.help),
             None => {
@@ -630,7 +591,7 @@ impl Game {
             id,
             name: clean_name(str_in(data, "name")),
             role,
-            wallet: wallet.to_string(),
+            account: account.to_string(),
             b,
             // The cabin drill opens with a bite, and no stumble to follow it.
             foot: Footing {
@@ -665,17 +626,17 @@ impl Game {
                 dose_ready: false,
             },
             score: 0.0,
-            total: records::total(store, wallet),
-            bite_credits: if self.practice && !hiker { Some(records::kin(store, wallet)) } else { None },
+            total: records::total(store, account),
+            bite_credits: if self.practice && !hiker { Some(records::kin(store, account)) } else { None },
             healed: 0,
             collected: Vec::new(),
             strikes: Vec::new(),
             discovered: Vec::new(),
             found: Vec::new(),
             guide: Guide {
-                owned: if self.practice { records::fieldwork(store, wallet) } else { Vec::new() },
-                earned: if self.practice { records::earned(store, wallet) } else { Vec::new() },
-                clues: records::clues(store, wallet),
+                owned: if self.practice { records::fieldwork(store, account) } else { Vec::new() },
+                earned: if self.practice { records::earned(store, account) } else { Vec::new() },
+                clues: records::clues(store, account),
             },
             torch: mine.is_some(),
             lit: mine.is_some(),
@@ -684,8 +645,8 @@ impl Game {
             climb_until: 0.0,
             mining_until: 0.0,
             eaten_at: None,
-            look: if self.practice { self.saved_look(wallet) } else {
-                known.look.unwrap_or_else(|| Look::default_for(wallet))
+            look: if self.practice { self.saved_look(account) } else {
+                known.look.unwrap_or_else(|| Look::default_for(account))
             },
             next_rattle_at,
             seen_at: now,
@@ -809,9 +770,6 @@ impl Game {
         let practice = self.practice;
         let Some(player) = self.player_mut(key) else { return };
         player.seen_at = now;
-        if kind == "claim" && !practice {
-            return;
-        }
         self.advance_fishing();
         if let Some(holder) = self.player(key).and_then(|player| player.b.carried_by) {
             self.update_staff(holder, kind == "jumpBite" || kind == "strike");
@@ -820,7 +778,7 @@ impl Game {
         self.update_staff(key, false);
         if kind == "heartbeat" {
             let bond = self.player(key).and_then(|player| player.bond.as_ref()).map(|bond| bond.id.clone());
-            if let (true, Some(id)) = (practice, bond) {
+            if let Some(id) = bond {
                 if self.eligible(key, "snake", &id) {
                     self.claim_here(key, "snake", Some(id), false);
                     return self.broadcast(key);
@@ -1122,14 +1080,14 @@ impl Game {
     fn note_active(&mut self, key: Key) {
         let Some(player) = self.players.iter().find(|player| player.key == key) else { return };
         if !player.drill && !player.finished {
-            self.activity.record(&player.wallet, player.role, self.now);
+            self.activity.record(&player.account, player.role, self.now);
         }
     }
 
     fn note_encounter(&mut self, key: Key, snake: &str, won: bool) {
         let Some(player) = self.players.iter().find(|player| player.key == key) else { return };
         if !player.drill && !player.finished {
-            self.activity.encounter(&player.wallet, player.role, snake, self.now, won);
+            self.activity.encounter(&player.account, player.role, snake, self.now, won);
         }
     }
 
@@ -1166,7 +1124,6 @@ impl Game {
 
     fn mine(&mut self, key: Key) {
         let now = self.now;
-        let gems = self.gems.clone();
         let Some(player) = self.player_mut(key) else { return };
         if !player.hiker() || !player.pick || now < player.mining_until {
             return;
@@ -1175,7 +1132,6 @@ impl Game {
         let hits = player.hits(&vein.id);
         if player.collected(&vein.id)
             || !player.needs_stone(&vein.id)
-            || !gems.contains(&vein.id)
             || hits >= MINE_HITS
         {
             return;
@@ -1219,7 +1175,7 @@ impl Game {
         let Some(snake) = player.snake.clone() else { return };
         let biter = Biter {
             key,
-            wallet: player.wallet.clone(),
+            account: player.account.clone(),
             name: player.name.clone(),
             bonus: player.bonus,
             snake,
@@ -1230,24 +1186,24 @@ impl Game {
     /// Pay `biter`. An assist is a share in stopping a run it bit.
     fn pay_snake(&mut self, biter: Biter, target: Option<Key>, assist: bool) {
         let now = self.now;
-        let Biter { key, wallet, name, bonus, snake } = biter.clone();
+        let Biter { key, account, name, bonus, snake } = biter.clone();
         let mut victim = None;
         if let Some(target) = target {
             let Some(hiker) = self.player(target) else { return };
-            if hiker.wallet == wallet || hiker.drill {
+            if hiker.account == account || hiker.drill {
                 return;
             }
-            victim = Some((hiker.wallet.clone(), hiker.id.clone()));
+            victim = Some((hiker.account.clone(), hiker.id.clone()));
         }
         if let (Some(target), false) = (target, assist) {
             if let Some(hiker) = self.player_mut(target) {
                 // Switching snakes later must not move the credit.
-                if !hiker.biters.iter().any(|other| other.wallet == wallet) {
+                if !hiker.biters.iter().any(|other| other.account == account) {
                     hiker.biters.push(biter);
                 }
             }
         }
-        let paid_key = format!("encounters:{wallet}");
+        let paid_key = format!("encounters:{account}");
         let mut paid: Paid = self.store.get(&paid_key).unwrap_or_default();
         paid.bites.retain(|bite| bite.until > now);
         let (points, event) = match &victim {
@@ -1287,13 +1243,13 @@ impl Game {
         self.store.put(&paid_key, &paid);
         let life = records::chronicle(&mut self.store, &snake, event, now);
         if self.practice && event == Event::Bites {
-            let credits = (records::kin(&mut self.store, &wallet) + 1.0).min(3.0);
-            records::save_kin(&mut self.store, &wallet, credits);
-            self.sync_kin(&wallet, credits);
+            let credits = (records::kin(&mut self.store, &account) + 1.0).min(3.0);
+            records::save_kin(&mut self.store, &account, credits);
+            self.sync_kin(&account, credits);
         }
         let value = boosted(points, bonus);
         let journal = if self.practice {
-            Some(records::bank(&mut self.store, &wallet, &name, Role::Snake, value, &self.newborns))
+            Some(records::bank(&mut self.store, &account, &name, Role::Snake, value, &self.newborns))
         } else {
             None
         };
@@ -1310,16 +1266,16 @@ impl Game {
             }
         }
         if journal.is_none() {
-            self.bank_live(key, &wallet, value);
+            self.bank_live(key, &account, value);
         }
         if !assist {
             self.note_active(key);
         }
     }
 
-    fn sync_kin(&mut self, wallet: &str, credits: f64) {
+    fn sync_kin(&mut self, account: &str, credits: f64) {
         for player in self.players.iter_mut() {
-            if !player.hiker() && player.wallet == wallet {
+            if !player.hiker() && player.account == account {
                 player.bite_credits = Some(credits);
             }
         }
@@ -1782,7 +1738,6 @@ impl Game {
             "gem" => {
                 vein_at(player.b.at).map_or(false, |vein| vein.id == id)
                     && player.hits(id) >= MINE_HITS
-                    && self.gems.iter().any(|gem| gem == id)
                     && !player.collected(id)
             }
             "snake" => {
@@ -1796,111 +1751,31 @@ impl Game {
         }
     }
 
-    /// Expired holds that must be checked against the chain before this
-    /// wallet, or this find, gets another. They may still have been paid.
-    pub fn expired_holds(&self, wallet: &str, kind: &str, id: &str) -> Vec<Reservation> {
-        self.reservations
-            .iter()
-            .filter(|r| {
-                r.expiry * 1000.0 <= self.now && ((r.kind == kind && r.id == id) || r.owner == wallet)
-            })
-            .cloned()
-            .collect()
-    }
-
-    /// Hold a find for this wallet for two minutes. The expiry, in Unix
-    /// seconds, or `None` if it may not have it.
-    pub fn reserve(&mut self, wallet: &str, kind: &str, id: &str) -> Option<i64> {
-        let now = self.now;
-        if self.practice || wallet.is_empty() {
-            return None;
-        }
-        let mine: Vec<Key> = self
-            .players
-            .iter()
-            .filter(|p| p.wallet == wallet && p.seen_at > now - IDLE_MS)
-            .map(|p| p.key)
-            .collect();
-        if !mine.into_iter().any(|key| self.eligible(key, kind, id)) {
-            return None;
-        }
-        if let Some(held) = self.reservations.iter().find(|r| r.kind == kind && r.id == id) {
-            let open = held.owner == wallet && held.expiry > now / 1000.0 + 1.0;
-            return if open { Some(held.expiry as i64) } else { None };
-        }
-        if self.reservations.iter().any(|r| r.owner == wallet) {
-            return None;
-        }
-        let expiry = (now / 1000.0).floor() + 120.0;
-        self.reservations.push(Reservation {
-            owner: wallet.to_string(),
-            kind: kind.to_string(),
-            id: id.to_string(),
-            expiry,
-            tx: String::new(),
-            check_at: 0.0,
-        });
-        self.save_world();
-        Some(expiry as i64)
-    }
-
-    /// The hold a player says they paid for.
-    pub fn paid_hold(&self, key: Key, kind: &str, id: &str) -> Option<Reservation> {
-        let wallet = &self.player(key)?.wallet;
-        self.reservations.iter().find(|r| r.owner == *wallet && r.kind == kind && r.id == id).cloned()
-    }
-
-    /// Holds due for a look at the chain.
-    pub fn holds_due(&mut self) -> Vec<Reservation> {
-        let now = self.now;
-        let mut due = Vec::new();
-        for hold in self.reservations.iter_mut() {
-            if now >= hold.check_at {
-                hold.check_at = now + MINT_CHECK_MS;
-                due.push(hold.clone());
-            }
-        }
-        due
-    }
-
-    /// Start checking a hold, unless a check is under way. Returns the
-    /// transaction to record.
-    pub fn begin_settling(&mut self, hold: &Reservation, tx: &str) -> Option<String> {
-        let name = format!("{}:{}", hold.kind, hold.id);
-        if self.settling.contains(&name) {
-            return None;
-        }
-        let is_hash = tx.len() == 66
-            && tx.starts_with("0x")
-            && tx.chars().skip(2).all(|c| c.is_ascii_hexdigit());
-        let held = self.reservations.iter_mut().find(|r| r.kind == hold.kind && r.id == hold.id)?;
-        if is_hash {
-            held.tx = tx.to_string();
-        }
-        self.settling.push(name);
-        Some(held.tx.clone())
-    }
-
-    /// Finish checking a hold. `minted` is `None` if the chain or the API
-    /// gave no answer, so a later check tries again.
-    pub fn end_settling(&mut self, hold: &Reservation, minted: Option<bool>) {
-        let name = format!("{}:{}", hold.kind, hold.id);
-        self.settling.retain(|other| *other != name);
-        let lapsed = self.now > hold.expiry * 1000.0 + MINT_GRACE_MS;
-        let done = match minted {
-            Some(true) => true,
-            Some(false) => lapsed,
-            None => false,
-        };
-        if !done {
+    /// Queue a live claim for the API, which decides who has the snake. The
+    /// claim is saved first, and repeating it is safe.
+    fn post_claim(&mut self, key: Key, id: &str) {
+        let Some(player) = self.player(key) else { return };
+        let claim = Claim { owner: player.account.clone(), id: id.to_string() };
+        if self.claims.iter().any(|other| other.id == claim.id) {
             return;
         }
-        let before = self.reservations.len();
-        self.reservations.retain(|r| !(r.kind == hold.kind && r.id == hold.id));
-        if minted == Some(true) && self.reservations.len() < before {
-            self.award(hold);
+        self.claims.push(claim.clone());
+        self.new_claims.push(claim);
+        self.save_world();
+    }
+
+    /// Finish a claim. `taken` is whether the API gave the snake to its owner,
+    /// or `None` if it did not answer, so the claim is sent again later.
+    pub fn claim_sent(&mut self, claim: &Claim, taken: Option<bool>) {
+        let Some(taken) = taken else { return };
+        let Some(index) = self.claims.iter().position(|other| other == claim) else { return };
+        self.claims.remove(index);
+        self.retire(&claim.id);
+        if taken {
+            self.award(claim);
         }
         self.save_world();
+        self.mark_stale();
     }
 
     fn retire(&mut self, id: &str) {
@@ -1912,49 +1787,36 @@ impl Game {
         self.claimed += 1.0;
     }
 
-    /// A paid mint counts even if its player was bitten, finished, or left.
-    fn award(&mut self, hold: &Reservation) {
-        let key = self.players.iter().find(|p| p.wallet == hold.owner).map(|p| p.key);
-        let gem = hold.kind == "gem";
-        if gem {
-            self.gems.retain(|id| *id != hold.id);
-            self.claimed_gems.push(hold.id.clone());
-        } else {
-            self.retire(&hold.id);
-        }
-        let Some(key) = key else { return };
+    /// A claim counts even if its player was bitten, finished, or left.
+    fn award(&mut self, claim: &Claim) {
+        let Some(key) = self.players.iter().find(|p| p.account == claim.owner).map(|p| p.key) else { return };
         if let Some(player) = self.player_mut(key) {
-            if gem {
-                player.collected.push(hold.id.clone());
-            } else {
-                player.bond = None;
-                player.claimed_id = Some(hold.id.clone());
-            }
+            player.bond = None;
+            player.claimed_id = Some(claim.id.clone());
         }
-        if !gem {
-            self.note_encounter(key, &hold.id, true);
-        }
+        self.note_encounter(key, &claim.id, true);
         // A hiker banks points at the gate, so a finished run gains none.
         let Some(player) = self.player_mut(key) else { return };
         if player.finished {
             return;
         }
-        let points = if gem { 50.0 } else { 250.0 };
+        let points = 250.0;
         player.score += points;
+        player.claim_points = Some(points);
         if !player.hiker() {
-            self.bank_live(key, &hold.owner, points);
+            self.bank_live(key, &claim.owner, points);
         }
     }
 
     /// Snakes have no gate to cross, so their points are saved as earned.
-    fn bank_live(&mut self, key: Key, wallet: &str, points: f64) {
-        let total = records::total(&mut self.store, wallet) + points;
-        records::save_total(&mut self.store, wallet, total);
+    fn bank_live(&mut self, key: Key, account: &str, points: f64) {
+        let total = records::total(&mut self.store, account) + points;
+        records::save_total(&mut self.store, account, total);
         if let Some(player) = self.player_mut(key) {
             player.total = total;
         }
         let id = self.rng.uuid();
-        self.post_score(key, Score { id, role: "snake".to_string(), wallet: wallet.to_string(), points });
+        self.post_score(key, Score { id, role: "snake".to_string(), account: account.to_string(), points });
     }
 
     /// Queue points for the API. The score is saved first, and the API
@@ -1985,7 +1847,7 @@ impl Game {
         }
     }
 
-    /// Trade three credited bites for a pattern the wallet lacks.
+    /// Trade three credited bites for a pattern the account lacks.
     fn call_kin(&mut self, key: Key) {
         let Some(player) = self.player(key) else { return };
         if !self.practice
@@ -1996,11 +1858,11 @@ impl Game {
         {
             return;
         }
-        let wallet = player.wallet.clone();
-        if records::kin(&mut self.store, &wallet) < 3.0 {
+        let account = player.account.clone();
+        if records::kin(&mut self.store, &account) < 3.0 {
             return;
         }
-        let found = records::fieldwork(&mut self.store, &wallet);
+        let found = records::fieldwork(&mut self.store, &account);
         let choices: Vec<String> = self
             .newborns
             .iter()
@@ -2016,11 +1878,11 @@ impl Game {
         }
     }
 
-    /// Claim a practice find. Only `kin` may stand in for being there.
+    /// Claim a find. Only `kin` may stand in for being there.
     fn claim_here(&mut self, key: Key, kind: &str, id: Option<String>, kin: bool) {
         let now = self.now;
         let Some(player) = self.player(key) else { return };
-        if !self.practice || player.finished || player.drill || (!player.hiker() && kind != "snake") {
+        if player.finished || player.drill || (!player.hiker() && kind != "snake") {
             return;
         }
         let id = id.or_else(|| {
@@ -2038,12 +1900,15 @@ impl Game {
             }
             return;
         }
+        if !self.practice {
+            return self.post_claim(key, &id);
+        }
         let Some(newborn) = self.newborn(&id).cloned() else { return };
         self.retire(&id);
         self.next_spawn_at = now + self.spawn_wait();
         let Some(player) = self.player_mut(key) else { return };
         player.bond = None;
-        let (wallet, name, bonded) = (player.wallet.clone(), player.name.clone(), !player.hiker());
+        let (account, name, bonded) = (player.account.clone(), player.name.clone(), !player.hiker());
         let (bonus, rider) = (if bonded { player.bonus } else { 0.0 }, player.snake.clone());
         let lineage = newborn.lineage().to_string();
         let mut record = newborn.traits.clone();
@@ -2051,15 +1916,15 @@ impl Game {
         set(&mut record, "bornAt", number(newborn.born_at));
         set(&mut record, "birth", point_value(pt(newborn.home_x, newborn.home_z)));
         let store = &mut self.store;
-        let mut found = records::fieldwork(store, &wallet);
+        let mut found = records::fieldwork(store, &account);
         let first = !found.contains(&lineage);
         if first {
             found.push(lineage.clone());
-            records::save_fieldwork(store, &wallet, &found);
+            records::save_fieldwork(store, &account, &found);
         }
-        let mut snakes = records::collection(store, &wallet);
+        let mut snakes = records::collection(store, &account);
         snakes.push(record.clone());
-        records::save_collection(store, &wallet, &snakes);
+        records::save_collection(store, &account, &snakes);
         records::chronicle(
             store,
             &SnakeInfo::new(record),
@@ -2072,13 +1937,13 @@ impl Game {
         };
         let points = if first { boosted(250.0, bonus) } else { 0.0 };
         let journal = if first && bonded {
-            Some(records::bank(store, &wallet, &name, Role::Snake, points, &self.newborns))
+            Some(records::bank(store, &account, &name, Role::Snake, points, &self.newborns))
         } else {
             None
         };
         if kin {
-            records::save_kin(store, &wallet, 0.0);
-            self.sync_kin(&wallet, 0.0);
+            records::save_kin(store, &account, 0.0);
+            self.sync_kin(&account, 0.0);
         }
         self.save_world();
         self.note_encounter(key, &id, true);
@@ -2128,21 +1993,21 @@ impl Game {
         let multiplier = 0.1 + 0.9 * (average / 10.0).min(1.0);
         player.score = boosted(player.score + round(clean * multiplier), player.bonus);
         player.finished = true;
-        let (wallet, name, points) = (player.wallet.clone(), player.name.clone(), player.score);
+        let (account, name, points) = (player.account.clone(), player.name.clone(), player.score);
         let (run, collected) = (player.id.clone(), player.collected.clone());
         // Only a crossing keeps new search areas for the next hike.
         if !collected.is_empty() {
-            let mut clues = records::clues(&mut self.store, &wallet);
+            let mut clues = records::clues(&mut self.store, &account);
             for id in collected {
                 if !clues.contains(&id) {
                     clues.push(id);
                 }
             }
-            records::save_clues(&mut self.store, &wallet, &clues);
+            records::save_clues(&mut self.store, &account, &clues);
         }
         if practice {
             let journal =
-                records::bank(&mut self.store, &wallet, &name, Role::Hiker, points, &self.newborns);
+                records::bank(&mut self.store, &account, &name, Role::Hiker, points, &self.newborns);
             if let Some(player) = self.player_mut(key) {
                 player.total = journal.total;
                 player.journal = Some(journal);
@@ -2150,12 +2015,12 @@ impl Game {
             }
             return;
         }
-        let total = records::total(&mut self.store, &wallet) + points;
-        records::save_total(&mut self.store, &wallet, total);
+        let total = records::total(&mut self.store, &account) + points;
+        records::save_total(&mut self.store, &account, total);
         if let Some(player) = self.player_mut(key) {
             player.total = total;
         }
-        self.post_score(key, Score { id: run, role: "hiker".to_string(), wallet, points });
+        self.post_score(key, Score { id: run, role: "hiker".to_string(), account, points });
     }
 
     /// End a run at the third bite.
@@ -2164,7 +2029,7 @@ impl Game {
         let Some(player) = self.player_mut(key) else { return };
         player.finished = true;
         player.score = 0.0;
-        let (run, wallet, biters) = (player.id.clone(), player.wallet.clone(), player.biters.clone());
+        let (run, account, biters) = (player.id.clone(), player.account.clone(), player.biters.clone());
         if by_player {
             for biter in biters {
                 self.pay_snake(biter, Some(key), true);
@@ -2175,7 +2040,7 @@ impl Game {
                 player.score_saved = Some(true);
             }
         } else {
-            self.post_score(key, Score { id: run, role: "hiker".to_string(), wallet, points: 0.0 });
+            self.post_score(key, Score { id: run, role: "hiker".to_string(), account, points: 0.0 });
         }
         self.send_view(key);
     }
@@ -2198,15 +2063,15 @@ impl Game {
         if !self.practice {
             return snakes.count() as f64;
         }
-        let mut wallets: Vec<&str> = Vec::new();
+        let mut accounts: Vec<&str> = Vec::new();
         for snake in snakes {
             let recent = snake.active_at.map_or(false, |at| self.now - at < IDLE_MS);
-            let own = hiker.map_or(false, |hiker| hiker.wallet == snake.wallet);
-            if recent && !own && !wallets.contains(&snake.wallet.as_str()) {
-                wallets.push(&snake.wallet);
+            let own = hiker.map_or(false, |hiker| hiker.account == snake.account);
+            if recent && !own && !accounts.contains(&snake.account.as_str()) {
+                accounts.push(&snake.account);
             }
         }
-        wallets.len() as f64
+        accounts.len() as f64
     }
 
     // ---- The clocks ----
@@ -2374,23 +2239,23 @@ impl Game {
 
     // ---- Looks and the role screen ----
 
-    pub fn saved_look(&mut self, wallet: &str) -> Look {
-        let saved: Option<Value> = self.store.get(&format!("look:{wallet}"));
-        saved.and_then(|saved| Look::from_value(&saved)).unwrap_or_else(|| Look::default_for(wallet))
+    pub fn saved_look(&mut self, account: &str) -> Look {
+        let saved: Option<Value> = self.store.get(&format!("look:{account}"));
+        saved.and_then(|saved| Look::from_value(&saved)).unwrap_or_else(|| Look::default_for(account))
     }
 
-    pub fn save_look(&mut self, wallet: &str, look: &Look) {
+    pub fn save_look(&mut self, account: &str, look: &Look) {
         if let Ok(value) = json::from_str(&look.to_json()) {
-            self.store.put(&format!("look:{wallet}"), &value);
+            self.store.put(&format!("look:{account}"), &value);
         }
     }
 
     /// Dress a player who is already on the trail.
-    pub fn wear(&mut self, wallet: &str, look: &Look) {
+    pub fn wear(&mut self, account: &str, look: &Look) {
         for key in self.keys() {
             let mut worn = false;
             if let Some(player) = self.player_mut(key) {
-                if player.hiker() && player.wallet == wallet {
+                if player.hiker() && player.account == account {
                     player.look = look.clone();
                     worn = true;
                 }
@@ -2425,30 +2290,30 @@ impl Game {
         }
     }
 
-    /// What the role screen shows a practice wallet. `quote` holds the
+    /// What the role screen shows a practice account. `quote` holds the
     /// offered bonus for it for ninety seconds.
-    pub fn practice_status(&mut self, wallet: &str, quote: bool) -> String {
+    pub fn practice_status(&mut self, account: &str, quote: bool) -> String {
         let now = self.now;
-        let collection = self.practice_snakes(wallet);
+        let collection = self.practice_snakes(account);
         self.offers.retain(|offer| offer.until >= now);
         let bonus = self.activity.offer(now);
         let help = self.activity.search(now, bonus);
         if quote {
-            self.offers.retain(|offer| offer.wallet != wallet);
-            self.offers.push(Offer { wallet: wallet.to_string(), bonus, help, until: now + 90_000.0 });
+            self.offers.retain(|offer| offer.account != account);
+            self.offers.push(Offer { account: account.to_string(), bonus, help, until: now + 90_000.0 });
         }
         let store = &mut self.store;
-        let total = records::total(store, wallet);
-        let journal = records::progress(store, wallet, total, &self.newborns);
+        let total = records::total(store, account);
+        let journal = records::progress(store, account, total, &self.newborns);
         let active = self
             .players
             .iter()
             .filter(|p| !p.drill && !p.finished)
-            .map(|p| (p.wallet.clone(), p.name.clone(), p.score))
+            .map(|p| (p.account.clone(), p.name.clone(), p.score))
             .collect();
         let owned: Vec<String> = collection.iter().map(|snake| snake.id.clone()).collect();
         let mut rankings = Out::new();
-        for (name, rows) in records::boards(store, active, wallet) {
+        for (name, rows) in records::boards(store, active, account) {
             rankings.raw(name, &rows);
         }
         rankings.raw("individual", &records::individual_board(store, &owned));
@@ -2460,13 +2325,12 @@ impl Game {
             .collect();
         let share = |share: super::activity::Share| format!("{{{}}}", share.to_fields());
         let mut out = Out::new();
-        out.str("wallet", wallet);
         out.bool("local", true);
         out.num("snakes", collection.len() as f64);
         out.raw("collection", &super::out::array(&snakes));
-        out.raw("found", &super::out::strings(&records::fieldwork(store, wallet)));
+        out.raw("found", &super::out::strings(&records::fieldwork(store, account)));
         out.raw("records", &super::out::array(&lives));
-        out.raw("clues", &super::out::strings(&records::clues(store, wallet)));
+        out.raw("clues", &super::out::strings(&records::clues(store, account)));
         out.raw("offer", &share(bonus));
         out.raw("help", &share(help));
         out.raw("journal", &journal.to_json());
@@ -2483,19 +2347,18 @@ mod tests {
     const SNAKE: &str = "0x2222222222222222222222222222222222222222";
     const START: f64 = 1_800_000_000_000.0;
 
-    fn listed(id: &str, metadata: &str) -> Value {
+    fn listed(id: &str) -> Value {
         json::from_str(&format!(
             "{{\"id\":\"{id}\",\"bornAt\":1799999000,\"palette\":\"sand\",\"pattern\":\"diamond\",\
-\"metadataId\":\"{metadata}\"}}"
+\"pictures\":[\"a{id}\",\"b{id}\",\"c{id}\"]}}"
         ))
         .unwrap()
     }
 
-    /// A live trail with one published snake, one hidden one, and a hiker
-    /// standing over the first.
+    /// A live trail with one snake, and a hiker standing over it.
     fn live() -> Game {
         let mut game = Game::new(false, START, Rng::replay(5), Store::memory());
-        game.sync_newborns(&[listed("7", "meta"), listed("8", "")]);
+        game.sync_newborns(&[listed("7")]);
         let data = json::from_str("{\"type\":\"join\",\"role\":\"hiker\",\"name\":\"A\"}").unwrap();
         game.join(1, HIKER, &data, Known::default());
         let nest = game.newborns.first().unwrap().at();
@@ -2512,78 +2375,86 @@ mod tests {
         game.join(2, SNAKE, &data, Known::default());
     }
 
-    #[test]
-    fn only_published_snakes_are_shown() {
-        let game = live();
-        assert_eq!(game.newborns.len(), 1);
-        assert_eq!(game.pending.len(), 1);
-        assert_eq!(game.player(1).unwrap().discovered, ["7"]);
+    fn says(game: &mut Game, key: Key, message: &str) {
+        game.message(key, &json::from_str(message).unwrap());
     }
 
+    const CLAIM: &str = "{\"type\":\"claim\",\"kind\":\"snake\",\"id\":\"7\"}";
+
     #[test]
-    fn a_hidden_snake_appears_once_its_files_are_stored() {
+    fn a_claim_is_sent_once_and_counts_when_the_api_takes_it() {
         let mut game = live();
-        game.published("8", &listed("8", "meta-8"));
-        assert!(game.pending.is_empty());
-        assert_eq!(game.newborns.len(), 2);
-        assert_eq!(str_in(&game.newborns.get(1).unwrap().traits, "metadataId"), "meta-8");
+        assert_eq!(game.player(1).unwrap().discovered, ["7"]);
+        // The snake player is nowhere near it.
+        snake_joins(&mut game);
+        says(&mut game, 2, CLAIM);
+        assert!(game.claims.is_empty());
+        says(&mut game, 1, CLAIM);
+        says(&mut game, 1, CLAIM);
+        let claim = Claim { owner: HIKER.to_string(), id: "7".to_string() };
+        assert_eq!(game.new_claims, [claim.clone()]);
+        // No answer keeps the claim, and the snake.
+        game.claim_sent(&claim, None);
+        assert_eq!((game.claims.len(), game.newborns.len()), (1, 1));
+        let score = game.player(1).unwrap().score;
+        game.claim_sent(&claim, Some(true));
+        game.claim_sent(&claim, Some(true));
+        assert!(game.newborns.is_empty() && game.claims.is_empty());
+        assert_eq!((game.claimed, game.reveals.len()), (1.0, 1));
+        let player = game.player(1).unwrap();
+        assert_eq!(player.score, score + 250.0);
+        assert_eq!(player.claimed_id.as_deref(), Some("7"));
     }
 
     #[test]
-    fn a_find_is_held_for_one_wallet_that_is_there() {
+    fn a_claim_counts_after_the_player_left_and_a_refused_snake_goes() {
+        for taken in [true, false] {
+            let mut game = live();
+            says(&mut game, 1, CLAIM);
+            let claim = game.new_claims.first().cloned().unwrap();
+            let score = game.player(1).unwrap().score;
+            if taken {
+                game.leave(1);
+            }
+            game.claim_sent(&claim, Some(taken));
+            assert!(game.newborns.is_empty() && game.claims.is_empty());
+            if let Some(player) = game.player(1) {
+                assert_eq!((player.score, player.claimed_id.is_none()), (score, true));
+            }
+        }
+    }
+
+    #[test]
+    fn a_finished_live_bond_claims_the_snake() {
         let mut game = live();
         snake_joins(&mut game);
-        assert_eq!(game.reserve(SNAKE, "snake", "7"), None);
-        assert_eq!(game.reserve(HIKER, "snake", "8"), None);
-        assert_eq!(game.reserve("", "snake", "7"), None);
-        let expiry = game.reserve(HIKER, "snake", "7").unwrap();
-        assert_eq!(expiry, 1_800_000_120);
-        // Asking again keeps the same hold.
-        game.now += 5000.0;
-        assert_eq!(game.reserve(HIKER, "snake", "7"), Some(expiry));
-        game.now = START + 119_500.0;
-        assert_eq!(game.reserve(HIKER, "snake", "7"), None);
+        let nest = game.newborns.first().unwrap().at();
+        game.player_mut(2).unwrap().b.at = pt(nest.x - 0.5, nest.z);
+        game.send_view(2);
+        says(&mut game, 2, "{\"type\":\"bond\",\"id\":\"7\"}");
+        says(&mut game, 2, "{\"type\":\"heartbeat\"}");
+        assert!(game.new_claims.is_empty());
+        game.now += 2500.0;
+        says(&mut game, 2, "{\"type\":\"heartbeat\"}");
+        assert_eq!(game.new_claims.first().unwrap().owner, SNAKE);
     }
 
     #[test]
-    fn a_paid_mint_counts_once_even_after_the_player_left() {
+    fn a_gem_leads_each_hiker_and_stays_in_the_mine() {
         let mut game = live();
-        game.reserve(HIKER, "snake", "7").unwrap();
-        let hold = game.paid_hold(1, "snake", "7").unwrap();
-        game.leave(1);
-        let tx = format!("0x{}", "ab".repeat(32));
-        assert_eq!(game.begin_settling(&hold, &tx), Some(tx));
-        // A second check of the same find waits for the first.
-        assert_eq!(game.begin_settling(&hold, ""), None);
-        game.end_settling(&hold, Some(true));
-        assert!(game.newborns.is_empty());
-        assert!(game.reservations.is_empty());
-        assert_eq!(game.claimed, 1.0);
-        assert_eq!(game.reveals.len(), 1);
-        assert_eq!(game.begin_settling(&hold, ""), None);
-    }
-
-    #[test]
-    fn a_hold_outlives_its_pass_until_the_chain_answers() {
-        let mut game = live();
-        game.reserve(HIKER, "snake", "7").unwrap();
-        let hold = game.paid_hold(1, "snake", "7").unwrap();
-        game.now = START + 200_000.0;
-        assert_eq!(game.expired_holds(HIKER, "gem", "x").len(), 1);
-        for (minted, left) in [(None, 1), (Some(false), 0)] {
-            game.begin_settling(&hold, "").unwrap();
-            game.end_settling(&hold, minted);
-            assert_eq!(game.reservations.len(), left);
+        let vein = veins().next().unwrap().clone();
+        let player = game.player_mut(1).unwrap();
+        player.b.at = pt(vein.x, vein.z);
+        player.pick = true;
+        for _ in 0..MINE_HITS {
+            says(&mut game, 1, "{\"type\":\"mine\"}");
+            game.now += 1500.0;
         }
-        assert_eq!(game.newborns.len(), 1);
-        // Within the grace period, an unminted find stays held.
-        game.reserve(HIKER, "snake", "7");
-        let held = game.reservations.len();
-        if let Some(hold) = game.reservations.first().cloned() {
-            game.begin_settling(&hold, "").unwrap();
-            game.end_settling(&hold, Some(false));
-        }
-        assert_eq!(game.reservations.len(), held);
+        let score = game.player(1).unwrap().score;
+        says(&mut game, 1, "{\"type\":\"claim\",\"kind\":\"gem\"}");
+        let player = game.player(1).unwrap();
+        assert_eq!((player.collected.clone(), player.score), (vec![vein.id.clone()], score));
+        assert!(game.new_claims.is_empty());
     }
 
     #[test]
@@ -2611,27 +2482,26 @@ mod tests {
     }
 
     #[test]
-    fn a_restart_keeps_holds_scores_and_nests() {
+    fn a_restart_keeps_claims_and_nests() {
         let mut game = live();
-        game.reserve(HIKER, "snake", "7").unwrap();
+        says(&mut game, 1, CLAIM);
         let nest = game.newborns.first().unwrap().at();
         let store = std::mem::replace(&mut game.store, Store::memory());
         let again = Game::new(false, START + 1000.0, Rng::replay(9), store);
-        assert_eq!(again.reservations.len(), 1);
+        assert_eq!(again.claims.len(), 1);
         assert_eq!(again.newborns.first().unwrap().at(), nest);
-        assert_eq!(again.pending.len(), 1);
     }
 
     #[test]
-    fn no_births_while_one_is_hidden() {
+    fn a_birth_is_shown_at_once_and_the_next_waits() {
         let mut game = live();
-        game.next_spawn_at = 0.0;
         assert!(game.births_due().is_none());
-        game.published("8", &listed("8", "m"));
+        game.next_spawn_at = 0.0;
         let places = game.births_due().unwrap();
         assert!(places.len() == 1 || places.len() == 2);
-        game.births(&[listed("9", "")]);
-        assert_eq!(game.pending.len(), 1);
-        assert!(game.next_spawn_at >= START + 3_600_000.0);
+        game.births(&[listed("9")]);
+        assert_eq!(game.newborns.len(), 2);
+        assert!(game.next_spawn_at >= START + 900_000.0);
+        assert!(game.births_due().is_none());
     }
 }

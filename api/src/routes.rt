@@ -17,9 +17,29 @@ use crate::season::{month_of, season_name, unix_now};
 
 /// First path segments that need a Bearer key.
 const PRIVATE: [&str; 9] = [
-    "/season", "/totals", "/newborns", "/claims", "/snakes", "/owners", "/gem-claims", "/scores",
+    "/season", "/totals", "/stock", "/newborns", "/claims", "/snakes", "/owners", "/scores",
     "/hikers",
 ];
+
+#[derive(FromJson)]
+struct NewDraft {
+    count: i64,
+}
+
+#[derive(FromJson)]
+struct NewPictures {
+    pictures: Vec<String>,
+}
+
+#[derive(ToJson)]
+struct Drafts {
+    snakes: Vec<Value>,
+}
+
+#[derive(ToJson)]
+struct Ready {
+    ready: i64,
+}
 
 #[derive(FromJson)]
 struct NewNewborns {
@@ -29,33 +49,16 @@ struct NewNewborns {
 
 #[derive(FromJson)]
 #[allow(non_snake_case)]
-struct NewMetadata {
-    newbornId: String,
-    imageId: String,
-    metadataId: String,
-}
-
-#[derive(FromJson)]
-#[allow(non_snake_case)]
 struct NewClaim {
     newbornId: String,
-    wallet: String,
-    mintTx: Option<String>,
-}
-
-#[derive(FromJson)]
-#[allow(non_snake_case)]
-struct NewGemClaim {
-    gemId: String,
-    wallet: String,
-    mintTx: Option<String>,
+    account: String,
 }
 
 #[derive(FromJson)]
 struct NewScore {
     id: String,
     role: String,
-    wallet: String,
+    account: String,
     points: i64,
 }
 
@@ -79,16 +82,17 @@ pub fn router(config: &Config, store: Arc<dyn Store>) -> Router<Records> {
         .get("/openapi.json", document)
         .get("/season", season)
         .get("/totals", totals)
+        .get("/stock", stock)
+        .post("/stock", draft)
+        .put("/stock/{id}", keep_pictures)
         .get("/newborns", newborns)
         .post("/newborns", create_newborns)
-        .post("/newborns/metadata", publish)
         .post("/claims", claim)
         .get("/snakes/{id}", snake)
-        .get("/owners/{wallet}/snake", owned_snake)
-        .post("/gem-claims", claim_gem)
+        .get("/owners/{account}/snake", owned_snake)
         .post("/scores", score)
-        .get("/hikers/{wallet}", look)
-        .put("/hikers/{wallet}", save_look);
+        .get("/hikers/{account}", look)
+        .put("/hikers/{account}", save_look);
     for prefix in PRIVATE {
         router = router.require_bearer(prefix, config.api_keys.clone());
     }
@@ -124,6 +128,22 @@ fn totals(State(records): State<Records>) -> Response {
     answer(records.totals())
 }
 
+fn stock(State(records): State<Records>) -> Response {
+    answer(records.ready().map(|ready| Ready { ready }))
+}
+
+fn draft(State(records): State<Records>, Json(body): Json<NewDraft>) -> Response {
+    answer(records.draft(body.count).map(|snakes| Drafts { snakes }))
+}
+
+fn keep_pictures(
+    State(records): State<Records>,
+    Path(id): Path<String>,
+    Json(body): Json<NewPictures>,
+) -> Response {
+    answer(records.keep_pictures(&id, &body.pictures))
+}
+
 fn newborns(State(records): State<Records>) -> Response {
     answer(records.newborns().map(|newborns| Newborns { newborns }))
 }
@@ -136,42 +156,32 @@ fn create_newborns(State(records): State<Records>, Json(body): Json<NewNewborns>
     )
 }
 
-fn publish(State(records): State<Records>, Json(body): Json<NewMetadata>) -> Response {
-    answer(records.publish(&body.newbornId, &body.imageId, &body.metadataId))
-}
-
 fn claim(State(records): State<Records>, Json(body): Json<NewClaim>) -> Response {
-    let tx = body.mintTx.unwrap_or(String::new());
-    answer(records.claim(&body.newbornId, &body.wallet, &tx))
+    answer(records.claim(&body.newbornId, &body.account))
 }
 
 fn snake(State(records): State<Records>, Path(id): Path<String>) -> Response {
     answer(records.snake(&id))
 }
 
-fn owned_snake(State(records): State<Records>, Path(wallet): Path<String>) -> Response {
-    answer(records.owned_snake(&wallet))
-}
-
-fn claim_gem(State(records): State<Records>, Json(body): Json<NewGemClaim>) -> Response {
-    let tx = body.mintTx.unwrap_or(String::new());
-    answer(records.claim_gem(&body.gemId, &body.wallet, &tx))
+fn owned_snake(State(records): State<Records>, Path(account): Path<String>) -> Response {
+    answer(records.owned_snake(&account))
 }
 
 fn score(State(records): State<Records>, Json(body): Json<NewScore>) -> Response {
-    answer(records.score(&body.id, &body.role, &body.wallet, body.points))
+    answer(records.score(&body.id, &body.role, &body.account, body.points))
 }
 
-fn look(State(records): State<Records>, Path(wallet): Path<String>) -> Response {
-    answer(records.look(&wallet))
+fn look(State(records): State<Records>, Path(account): Path<String>) -> Response {
+    answer(records.look(&account))
 }
 
 fn save_look(
     State(records): State<Records>,
-    Path(wallet): Path<String>,
+    Path(account): Path<String>,
     Json(look): Json<Look>,
 ) -> Response {
-    answer(records.save_look(&wallet, &look).map(|()| look))
+    answer(records.save_look(&account, &look).map(|()| look))
 }
 
 fn document() -> Response {
@@ -194,24 +204,38 @@ fn document() -> Response {
     paths.push(("/season", item(vec![("get", read("Current season"))])));
     paths.push(("/totals", item(vec![("get", read("All-time points"))])));
     paths.push((
-        "/newborns",
-        item(vec![("get", read("Unclaimed newborns")), ("post", send("Create one or two newborns"))]),
+        "/stock",
+        item(vec![("get", read("Snakes ready to be born")), ("post", send("List snakes to draw"))]),
     ));
-    paths.push(("/newborns/metadata", item(vec![("post", send("Attach Arweave files to a newborn"))])));
-    paths.push(("/claims", item(vec![("post", send("Record a confirmed snake mint"))])));
+    paths.push((
+        "/stock/{id}",
+        item(vec![(
+            "put",
+            openapi::operation(
+                "Keep where a snake's pictures are stored",
+                Some(openapi::path_param("id")),
+                Some(openapi::json_body()),
+                openapi::json_response(),
+            ),
+        )]),
+    ));
+    paths.push((
+        "/newborns",
+        item(vec![("get", read("Unclaimed newborns")), ("post", send("Bring one or two snakes to life"))]),
+    ));
+    paths.push(("/claims", item(vec![("post", send("Give a newborn to an account"))])));
     paths.push(("/snakes/{id}", item(vec![("get", one("Read a claimed snake", "id"))])));
-    paths.push(("/owners/{wallet}/snake", item(vec![("get", one("Read a wallet's latest snake", "wallet"))])));
-    paths.push(("/gem-claims", item(vec![("post", send("Record a confirmed gem mint"))])));
+    paths.push(("/owners/{account}/snake", item(vec![("get", one("Read an account's latest snake", "account"))])));
     paths.push(("/scores", item(vec![("post", send("Add a score once"))])));
     paths.push((
-        "/hikers/{wallet}",
+        "/hikers/{account}",
         item(vec![
-            ("get", one("Read a hiker look", "wallet")),
+            ("get", one("Read a hiker look", "account")),
             (
                 "put",
                 openapi::operation(
                     "Save a hiker look",
-                    Some(openapi::path_param("wallet")),
+                    Some(openapi::path_param("account")),
                     Some(openapi::json_body()),
                     openapi::json_response(),
                 ),
@@ -227,7 +251,7 @@ mod tests {
     use tiny_api::axum::http::{HeaderMap, Method, Request, Uri, Version};
     use tiny_api::MemoryStore;
 
-    const WALLET: &str = "0x1111111111111111111111111111111111111111";
+    const ACCOUNT: &str = "11111111111111111111111111111111";
 
     fn test_router() -> Router<Records> {
         let mut config = Config::new();
@@ -273,19 +297,18 @@ mod tests {
     #[test]
     fn a_snake_goes_from_birth_to_its_owner_over_http() {
         let router = test_router();
-        let (status, _) = call(&router, Method::Post, "/newborns", r#"{"count":1,"places":["shelf-1"]}"#);
+        let birth = r#"{"count":1,"places":["shelf-1"]}"#;
+        assert_eq!(call(&router, Method::Post, "/newborns", birth).0, 409);
+        assert_eq!(call(&router, Method::Post, "/stock", r#"{"count":1}"#).0, 200);
+        let pictures = format!(r#"{{"pictures":["{0}","{0}","{0}"]}}"#, "a".repeat(64));
+        assert_eq!(call(&router, Method::Put, "/stock/1", &pictures).0, 200);
+        assert_eq!(call(&router, Method::Get, "/stock", "").1, r#"{"ready":1}"#);
+        let (status, _) = call(&router, Method::Post, "/newborns", birth);
         assert_eq!(status, 200);
-        let (status, _) = call(
-            &router,
-            Method::Post,
-            "/newborns/metadata",
-            r#"{"newbornId":"1","imageId":"a","metadataId":"b"}"#,
-        );
-        assert_eq!(status, 200);
-        assert!(call(&router, Method::Get, "/newborns", "").1.contains("\"metadataId\":\"b\""));
-        let owner = format!("/owners/{WALLET}/snake");
+        assert!(call(&router, Method::Get, "/newborns", "").1.contains("\"pictures\":[\"aaaa"));
+        let owner = format!("/owners/{ACCOUNT}/snake");
         assert_eq!(call(&router, Method::Get, &owner, "").0, 404);
-        let body = format!(r#"{{"newbornId":"1","wallet":"{WALLET}"}}"#);
+        let body = format!(r#"{{"newbornId":"1","account":"{ACCOUNT}"}}"#);
         assert_eq!(call(&router, Method::Post, "/claims", &body).0, 200);
         assert_eq!(call(&router, Method::Post, "/claims", &body).0, 200);
         assert_eq!(call(&router, Method::Get, &owner, "").0, 200);
@@ -296,13 +319,13 @@ mod tests {
     #[test]
     fn looks_and_scores_are_checked() {
         let router = test_router();
-        let path = format!("/hikers/{WALLET}");
+        let path = format!("/hikers/{ACCOUNT}");
         let (status, look) = call(&router, Method::Get, &path, "");
         assert_eq!(status, 200);
         assert_eq!(call(&router, Method::Put, &path, &look), (200, look.clone()));
         assert_eq!(call(&router, Method::Put, &path, &look.replace("100", "300")).0, 400);
         assert_eq!(call(&router, Method::Get, "/hikers/0x1", "").0, 400);
-        let score = format!(r#"{{"id":"run-1","role":"hiker","wallet":"{WALLET}","points":900}}"#);
+        let score = format!(r#"{{"id":"run-1","role":"hiker","account":"{ACCOUNT}","points":900}}"#);
         assert_eq!(call(&router, Method::Post, "/scores", &score).0, 200);
         assert_eq!(
             call(&router, Method::Get, "/totals", "").1,

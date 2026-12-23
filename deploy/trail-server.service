@@ -2,9 +2,8 @@
 # SPDX-License-Identifier: MIT
 #
 # The test trail: the page, sign-in, and the live game, behind Caddy.
-# /etc/rattle/trail-server.env holds API_KEY, SESSION_SECRET, and the
-# signing keys, readable by root only. Everything it calls is on localhost:
-# the game API, and Caddy's fixed proxies for the chain and Arweave.
+# /etc/rattle/trail-server.env holds API_KEY and SESSION_SECRET, readable
+# by root only. The one thing it calls is the game API, on localhost.
 
 [Unit]
 Description=Rattle Trail server (test)
@@ -18,8 +17,6 @@ Environment=RATTLE_ENV=test
 Environment=PUBLIC_DIR=/opt/rattle/public
 Environment=DATA_DIR=/var/lib/rattle-trail
 Environment=API_URL=http://127.0.0.1:8082
-Environment=RPC_URL=http://127.0.0.1:9101
-Environment=ARWEAVE_UPLOAD_URL=http://127.0.0.1:9102
 EnvironmentFile=/etc/rattle/trail-server.env
 StateDirectory=rattle-trail
 StateDirectoryMode=0700

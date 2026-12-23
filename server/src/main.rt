@@ -6,8 +6,6 @@
 #![dialect(Rust)]
 
 mod api;
-mod arweave;
-mod chain;
 mod config;
 mod game;
 mod pages;
@@ -43,7 +41,7 @@ fn run() -> Result<(), String> {
     let address = format!("{}:{}", config.bind, config.port);
     let pages = Pages::load(&config).map_err(|error| format!("PUBLIC_DIR: {error}"))?;
     let listener = TcpListener::bind(&address).map_err(|error| format!("{address}: {error}"))?;
-    let name = config.profile.name;
+    let name = config.name;
     let play = if config.practice { "practice" } else { "live" };
     let world = World::open(config)?;
     println!("rattle-trail: {name} trail, {play}, on http://{address}");

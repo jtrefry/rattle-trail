@@ -3,8 +3,8 @@
 
 //! The one live trail, its players' sockets, and the threads that keep it.
 //!
-//! The rules run under one lock and never wait: calls to the API, the chain,
-//! Arweave, the disk, and slow browsers all happen outside it.
+//! The rules run under one lock and never wait: calls to the API, the
+//! disk, and slow browsers all happen outside it.
 
 use std::collections::{BTreeMap, VecDeque};
 use std::sync::mpsc::{channel, Receiver, Sender};
@@ -12,28 +12,30 @@ use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
+use axum::http::Method;
 use axum::ws::{Message, WebSocket, WebSocketSender};
 use json::Value;
 use web::Sessions;
 
 use crate::api::Api;
-use crate::arweave::Uploader;
-use crate::chain::Chain;
 use crate::config::Config;
 use crate::game::look::Look;
 use crate::game::out::{str_in, Out};
-use crate::game::state::{Effect, Game, Key, Reservation, Score};
+use crate::game::state::{Claim, Effect, Game, Key, Score};
 use crate::game::store::{write_batch, Store};
 use crate::game::trail::Known;
 use crate::game::util::Rng;
 
-/// Sockets one wallet may hold open.
-const SOCKETS_PER_WALLET: usize = 8;
+/// Sockets one account may hold open.
+const SOCKETS_PER_ACCOUNT: usize = 8;
 /// Messages a slow browser may fall behind by before it is let go. Views do
 /// not count, since a new view replaces an unsent one.
 const BACKLOG: usize = 128;
 /// How long another player's action may wait to be shown.
 const FRAME: Duration = Duration::from_millis(50);
+/// How long a browser keeps its account after its last sign-in, in seconds:
+/// 400 days, the longest that browsers allow.
+const ACCOUNT_SECONDS: u64 = 400 * 24 * 60 * 60;
 
 pub fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
@@ -55,7 +57,7 @@ struct Unsent {
 
 /// What one browser has yet to be sent.
 struct Outgoing {
-    wallet: String,
+    account: String,
     unsent: Mutex<Unsent>,
     ready: Condvar,
 }
@@ -104,26 +106,30 @@ impl Outgoing {
     }
 }
 
+/// What the API must hear at once.
+enum Errand {
+    Score(Score, Key),
+    Claim(Claim),
+}
+
 pub struct World {
     pub config: Config,
     pub sessions: Sessions,
     pub api: Api,
-    pub chain: Chain,
-    uploader: Uploader,
     game: Mutex<Game>,
     sockets: Mutex<BTreeMap<Key, Arc<Outgoing>>>,
     /// Held while writing, so an older record never lands on a newer one.
     disk: Mutex<()>,
-    scores: Mutex<Sender<(Score, Key)>>,
+    errands: Mutex<Sender<Errand>>,
 }
 
 impl World {
     /// Open the trail and start its threads.
-    pub fn open(mut config: Config) -> Result<Arc<World>, String> {
+    pub fn open(config: Config) -> Result<Arc<World>, String> {
         let sessions = Sessions::new(&config.session_key)
             .map_err(|error| format!("SESSION_SECRET: {error}"))?
             .cookie_name("__Host-trail")
-            .lifetime(12 * 60 * 60);
+            .lifetime(ACCOUNT_SECONDS);
         let store = Store::open(config.data_dir.clone()).map_err(|error| format!("DATA_DIR: {error}"))?;
         let mut game = Game::new(config.practice, now_ms(), Rng::system(), store);
         game.coalesce = true;
@@ -131,16 +137,10 @@ impl World {
         let world = Arc::new(World {
             sessions,
             api: Api::new(&config.api_url, &config.api_key),
-            chain: Chain::new(&config.rpc_url, &config.snake, &config.gem),
-            uploader: Uploader::new(
-                &config.arweave_url,
-                config.profile.arweave_gateway,
-                config.arweave_key.take(),
-            ),
             game: Mutex::new(game),
             sockets: Mutex::new(BTreeMap::new()),
             disk: Mutex::new(()),
-            scores: Mutex::new(sender),
+            errands: Mutex::new(sender),
             config,
         });
         world.save().map_err(|error| format!("DATA_DIR: {error}"))?;
@@ -151,8 +151,8 @@ impl World {
         if world.api.ready() {
             let records = world.clone();
             thread::spawn(move || records.keep_records());
-            let scores = world.clone();
-            thread::spawn(move || scores.send_scores(receiver));
+            let errands = world.clone();
+            thread::spawn(move || errands.run_errands(receiver));
         }
         Ok(world)
     }
@@ -164,6 +164,7 @@ impl World {
         let out = act(&mut game);
         let effects = std::mem::take(&mut game.outbox);
         let scores = std::mem::take(&mut game.new_scores);
+        let claims = std::mem::take(&mut game.new_claims);
         if !effects.is_empty() {
             // Still under the game's lock, so nobody sees effects reordered.
             let sockets = lock(&self.sockets);
@@ -188,8 +189,9 @@ impl World {
             }
         }
         drop(game);
-        for score in scores {
-            let _ = lock(&self.scores).send(score);
+        let scores = scores.into_iter().map(|(score, key)| Errand::Score(score, key));
+        for errand in scores.chain(claims.into_iter().map(Errand::Claim)) {
+            let _ = lock(&self.errands).send(errand);
         }
         out
     }
@@ -207,16 +209,16 @@ impl World {
 
     // ---- Sockets ----
 
-    /// Whether a wallet may open another socket.
-    pub fn has_room(&self, wallet: &str) -> bool {
-        lock(&self.sockets).values().filter(|socket| socket.wallet == wallet).count() < SOCKETS_PER_WALLET
+    /// Whether an account may open another socket.
+    pub fn has_room(&self, account: &str) -> bool {
+        lock(&self.sockets).values().filter(|socket| socket.account == account).count() < SOCKETS_PER_ACCOUNT
     }
 
     /// Serve one browser until it leaves.
-    pub fn play(&self, mut socket: WebSocket, wallet: &str) {
+    pub fn play(&self, mut socket: WebSocket, account: &str) {
         let key = self.with(Game::new_key);
         let outgoing = Arc::new(Outgoing {
-            wallet: wallet.to_string(),
+            account: account.to_string(),
             unsent: Mutex::new(Unsent::default()),
             ready: Condvar::new(),
         });
@@ -228,7 +230,7 @@ impl World {
             let Message::Text(text) = message else { continue };
             let Ok(data) = json::from_str(&text) else { continue };
             if matches!(data, Value::Object(_)) {
-                self.hear(key, wallet, &data);
+                self.hear(key, account, &data);
             }
         }
         lock(&self.sockets).remove(&key);
@@ -239,35 +241,20 @@ impl World {
         });
     }
 
-    fn hear(&self, key: Key, wallet: &str, data: &Value) {
+    fn hear(&self, key: Key, account: &str, data: &Value) {
         let kind = str_in(data, "type");
         if kind == "join" {
             if self.with(|game| game.player(key).is_none()) {
-                let known = self.look_up(wallet, str_in(data, "role") == "snake");
-                self.with(|game| game.join(key, wallet, data, known));
+                let known = self.look_up(account, str_in(data, "role") == "snake");
+                self.with(|game| game.join(key, account, data, known));
             }
             return;
-        }
-        if kind == "claim" && !self.config.practice {
-            // The mint is paid for already, so nothing in the run refuses it.
-            let hold = self.with(|game| {
-                let hold = game.paid_hold(key, str_in(data, "kind"), str_in(data, "id"));
-                let now = game.now;
-                if let Some(player) = game.player_mut(key) {
-                    player.seen_at = now;
-                }
-                hold
-            });
-            if let Some(hold) = hold {
-                self.settle(&hold, str_in(data, "tx"));
-            }
-            return self.with(|game| game.broadcast(key));
         }
         self.with(|game| game.message(key, data));
     }
 
-    /// What the API and the chain know about a joining player.
-    fn look_up(&self, wallet: &str, snake: bool) -> Known {
+    /// What the API knows about a joining player.
+    fn look_up(&self, account: &str, snake: bool) -> Known {
         let mut known = Known::default();
         if self.config.practice {
             return known;
@@ -275,55 +262,15 @@ impl World {
         if snake {
             known.snake = self
                 .api
-                .get(&format!("/owners/{wallet}/snake"))
-                .filter(|snake| str_in(snake, "owner").eq_ignore_ascii_case(wallet));
-            if known.snake.is_none() {
-                known.holder = self.chain.snakes(wallet).unwrap_or(0) > 0;
-            }
+                .get(&format!("/owners/{account}/snake"))
+                .filter(|snake| str_in(snake, "owner").eq_ignore_ascii_case(account));
         } else {
             known.look = self
                 .api
-                .get(&format!("/hikers/{wallet}"))
+                .get(&format!("/hikers/{account}"))
                 .and_then(|look| Look::from_value(&look));
         }
         known
-    }
-
-    // ---- Claims ----
-
-    /// Hold a find for a wallet, for long enough to mint it. The hold is on
-    /// disk before anybody can pay for it.
-    pub fn reserve(&self, wallet: &str, kind: &str, id: &str) -> Option<i64> {
-        for hold in self.with(|game| game.expired_holds(wallet, kind, id)) {
-            self.settle(&hold, "");
-        }
-        let expiry = self.with(|game| game.reserve(wallet, kind, id))?;
-        match self.save() {
-            Ok(()) => Some(expiry),
-            Err(error) => {
-                eprintln!("store: {error}");
-                None
-            }
-        }
-    }
-
-    /// Check a hold against the chain, and record the find if it was minted.
-    fn settle(&self, hold: &Reservation, tx: &str) {
-        let Some(tx) = self.with(|game| game.begin_settling(hold, tx)) else { return };
-        let minted = match self.chain.mint_owner(&hold.kind, &hold.id) {
-            None => None,
-            Some(holder) if holder.is_empty() => Some(false),
-            Some(holder) => {
-                let (path, name) =
-                    if hold.kind == "gem" { ("/gem-claims", "gemId") } else { ("/claims", "newbornId") };
-                let mut claim = Out::new();
-                claim.str(name, &hold.id);
-                claim.str("wallet", &holder);
-                claim.str("mintTx", &tx);
-                self.api.post(path, &claim.finish()).map(|_| true)
-            }
-        };
-        self.with(|game| game.end_settling(hold, minted));
     }
 
     // ---- Threads ----
@@ -360,23 +307,41 @@ impl World {
         }
     }
 
-    fn send_scores(&self, scores: Receiver<(Score, Key)>) {
-        while let Ok((score, key)) = scores.recv() {
-            let taken = self.send_score(&score);
-            self.with(|game| {
-                if taken {
-                    game.score_sent(&score.id, true);
+    fn run_errands(&self, errands: Receiver<Errand>) {
+        while let Ok(errand) = errands.recv() {
+            match errand {
+                Errand::Claim(claim) => self.send_claim(&claim),
+                Errand::Score(score, key) => {
+                    let taken = self.send_score(&score);
+                    self.with(|game| {
+                        if taken {
+                            game.score_sent(&score.id, true);
+                        }
+                        game.score_known(key, taken);
+                    });
                 }
-                game.score_known(key, taken);
-            });
+            }
         }
+    }
+
+    fn send_claim(&self, claim: &Claim) {
+        let mut body = Out::new();
+        body.str("newbornId", &claim.id);
+        body.str("account", &claim.owner);
+        let taken = match self.api.send(Method::Post, "/claims", &body.finish()) {
+            Some((200, _)) => Some(true),
+            // Somebody else has it, or it is not a newborn.
+            Some((404 | 409, _)) => Some(false),
+            _ => None,
+        };
+        self.with(|game| game.claim_sent(claim, taken));
     }
 
     fn send_score(&self, score: &Score) -> bool {
         let mut body = Out::new();
         body.str("id", &score.id);
         body.str("role", &score.role);
-        body.str("wallet", &score.wallet);
+        body.str("account", &score.account);
         body.num("points", score.points);
         self.api.post("/scores", &body.finish()).is_some()
     }
@@ -395,11 +360,10 @@ impl World {
                     listed = true;
                 }
             } else {
-                for hold in self.with(Game::holds_due) {
-                    self.settle(&hold, "");
+                for claim in self.with(|game| game.claims.clone()) {
+                    self.send_claim(&claim);
                 }
                 self.resend_scores();
-                self.publish_pending();
                 self.hatch();
             }
             thread::sleep(Duration::from_secs(5));
@@ -416,23 +380,6 @@ impl World {
         }
     }
 
-    /// Store each hidden snake's files, then show it.
-    fn publish_pending(&self) {
-        let hidden = self.with(|game| {
-            game.pending.iter().map(|snake| (snake.id.clone(), snake.traits.clone())).collect::<Vec<_>>()
-        });
-        for (id, traits) in hidden {
-            let Some((image, about)) = self.uploader.publish(&id, &traits) else { continue };
-            let mut body = Out::new();
-            body.str("newbornId", &id);
-            body.str("imageId", &image);
-            body.str("metadataId", &about);
-            if let Some(stored) = self.api.post("/newborns/metadata", &body.finish()) {
-                self.with(|game| game.published(&id, &stored));
-            }
-        }
-    }
-
     fn hatch(&self) {
         let Some(places) = self.with(Game::births_due) else { return };
         let names: Vec<String> = places.iter().map(|place| place.to_string()).collect();
@@ -442,7 +389,6 @@ impl World {
         let answer = self.api.post("/newborns", &body.finish());
         if let Some(Value::Array(created)) = answer.and_then(|answer| answer.get("newborns").cloned()) {
             self.with(|game| game.births(&created));
-            self.publish_pending();
         }
     }
 }
@@ -454,7 +400,7 @@ mod tests {
     #[test]
     fn a_browser_that_stops_reading_is_let_go_and_forgotten() {
         let outgoing = Outgoing {
-            wallet: String::new(),
+            account: String::new(),
             unsent: Mutex::new(Unsent::default()),
             ready: Condvar::new(),
         };

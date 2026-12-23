@@ -33,6 +33,76 @@ const RARES: [&str; 12] = [
     "slashMark", "ivoryGhost", "proofSeal", "skyEyes", "oliveCrest",
 ];
 
+/// Each pupil, and how many newborns in 1,000 have it. A slit is the natural one.
+const PUPILS: [(&str, u32); 6] = [
+    ("slit", 800), ("wide", 120), ("round", 50), ("star", 15), ("ember", 10), ("galaxy", 5),
+];
+/// Where a snake was born, which is the scene in its pictures, and how many
+/// newborns in 1,000 come from there.
+const BIRTHPLACES: [(&str, u32); 11] = [
+    ("fernForest", 280), ("riverFord", 240), ("pineRidge", 220),
+    ("campfire", 70), ("goldenAspens", 70), ("mistyDawn", 60),
+    ("gemMine", 17), ("thunderstorm", 17), ("firstSnow", 16),
+    ("northernLights", 5), ("meteorShower", 5),
+];
+
+/// Each kind of fang, and how many newborns in 1,000 have it. Ivory is the natural one.
+const FANGS: [(&str, u32); 8] = [
+    ("ivory", 770), ("long", 90), ("chipped", 60), ("double", 45), ("venom", 15),
+    ("obsidian", 10), ("golden", 5), ("crystal", 5),
+];
+
+/// Epic sets: traits chosen by eye to look stunning together, one set for each
+/// birthplace. `RARE_CAP` in records.rt limits how many snakes get each one.
+/// The traits are in this order: palette, pattern, head mark, belly, eye, tail
+/// band, homage, pupil, birthplace, fangs.
+const EPICS: [(&str, [&str; 10]); 11] = [
+    ("emberheart", [
+        "charcoal", "chain", "mask", "rose", "copper", "double",
+        "claySpark", "ember", "campfire", "obsidian",
+    ]),
+    ("stardust", [
+        "dusk", "speckled", "stripe", "gray", "silver", "double",
+        "skillStar", "galaxy", "meteorShower", "crystal",
+    ]),
+    ("auroraborn", [
+        "kelp", "hex", "mask", "gray", "green", "double",
+        "skyPit", "galaxy", "northernLights", "crystal",
+    ]),
+    ("gemheart", [
+        "slate", "chevron", "stripe", "gray", "silver", "double",
+        "skyPit", "star", "gemMine", "crystal",
+    ]),
+    ("stormcaller", [
+        "iron", "banded", "mask", "gray", "silver", "double",
+        "hhhBands", "ember", "thunderstorm", "long",
+    ]),
+    ("goldenHour", [
+        "brick", "diamond", "mask", "cream", "gold", "double",
+        "contractPair", "star", "goldenAspens", "golden",
+    ]),
+    ("frostbite", [
+        "ash", "blotched", "mask", "gray", "silver", "double",
+        "skyPit", "star", "firstSnow", "crystal",
+    ]),
+    ("dreamveil", [
+        "dusk", "striped", "stripe", "rose", "copper", "single",
+        "hhhBands", "galaxy", "mistyDawn", "long",
+    ]),
+    ("jungleVenom", [
+        "moss", "diamond", "mask", "yellow", "green", "double",
+        "oliveScale", "wide", "fernForest", "venom",
+    ]),
+    ("riverGhost", [
+        "bone", "hex", "band", "cream", "green", "double",
+        "skyPit", "round", "riverFord", "double",
+    ]),
+    ("ridgeKing", [
+        "gold", "diamond", "mask", "cream", "copper", "double",
+        "backslash", "ember", "pineRidge", "golden",
+    ]),
+];
+
 /// One drawn newborn.
 pub struct Draw {
     /// The traits a player sees at a glance. No two snakes share them.
@@ -41,14 +111,29 @@ pub struct Draw {
     pub fields: Vec<(String, Value)>,
 }
 
-/// Draw a full set of traits.
-pub fn draw() -> Result<Draw, Fault> {
-    let palette = pick(&PALETTES)?;
+/// Draw a full set of traits. An epic set decides the ones that make its look,
+/// and chance decides the rest.
+pub fn draw(epic: Option<&'static str>) -> Result<Draw, Fault> {
+    let mut palette = pick(&PALETTES)?;
+    let mut pattern = pick(&PATTERNS)?;
+    let mut contrast = pick(&CONTRASTS)?;
+    let mut head = pick(&HEAD_MARKS)?;
+    let mut belly = pick(&BELLIES)?;
+    let mut eye = pick(&EYES)?;
+    let mut tail_band = pick(&TAIL_BANDS)?;
+    let mut homage = pick(&HOMAGES)?;
+    let mut pupil = weighed(&PUPILS)?;
+    let mut birthplace = weighed(&BIRTHPLACES)?;
+    let mut fangs = weighed(&FANGS)?;
+    for (name, look) in &EPICS {
+        if epic == Some(*name) {
+            [palette, pattern, head, belly, eye, tail_band, homage, pupil, birthplace, fangs] = *look;
+            // Low contrast would dull it.
+            contrast = pick(&["high", "sharp"])?;
+        }
+    }
     let hue = random(10)?;
-    let pattern = pick(&PATTERNS)?;
-    let contrast = pick(&CONTRASTS)?;
     let build = pick(&BUILDS)?;
-    let head = pick(&HEAD_MARKS)?;
     let mark_seed = random(1_000_000)?;
     Ok(Draw {
         glance: format!("{palette}-{hue}-{pattern}-{contrast}-{build}-{head}"),
@@ -59,11 +144,15 @@ pub fn draw() -> Result<Draw, Fault> {
             text("contrast", contrast),
             text("build", build),
             text("headMark", head),
-            text("belly", pick(&BELLIES)?),
-            text("eye", pick(&EYES)?),
-            text("tailBand", pick(&TAIL_BANDS)?),
+            text("belly", belly),
+            text("eye", eye),
+            text("tailBand", tail_band),
             text("temperament", pick(&TEMPERS)?),
-            text("homage", pick(&HOMAGES)?),
+            text("homage", homage),
+            text("pupil", pupil),
+            text("birthplace", birthplace),
+            text("fangs", fangs),
+            text("epic", epic.unwrap_or("")),
             number("markSeed", mark_seed),
             number("rattleCount", 1),
         ],
@@ -78,6 +167,21 @@ pub fn draw_rare() -> Result<Option<&'static str>, Fault> {
     pick(&RARES).map(Some)
 }
 
+/// An epic set for one newborn in thirty. In 10,000 snakes that is enough for
+/// every set to reach its cap.
+pub fn draw_epic() -> Result<Option<&'static str>, Fault> {
+    if random(30)? != 0 {
+        return Ok(None);
+    }
+    Ok(EPICS.get(index_below(EPICS.len())?).map(|(name, _)| *name))
+}
+
+/// A random place in a list of `count` items.
+pub fn index_below(count: usize) -> Result<usize, Fault> {
+    let count = u32::try_from(count).map_err(|_| Fault::Store)?;
+    usize::try_from(random(count)?).map_err(|_| Fault::Store)
+}
+
 fn text(name: &str, value: &str) -> (String, Value) {
     (name.to_string(), Value::String(value.to_string()))
 }
@@ -87,9 +191,19 @@ fn number(name: &str, value: u32) -> (String, Value) {
 }
 
 fn pick(items: &[&'static str]) -> Result<&'static str, Fault> {
-    let count = u32::try_from(items.len()).map_err(|_| Fault::Store)?;
-    let index = usize::try_from(random(count)?).map_err(|_| Fault::Store)?;
-    items.get(index).copied().ok_or(Fault::Store)
+    items.get(index_below(items.len())?).copied().ok_or(Fault::Store)
+}
+
+/// One of the names, as often as its share of 1,000 says.
+fn weighed(items: &[(&'static str, u32)]) -> Result<&'static str, Fault> {
+    let mut left = random(1_000)?;
+    for (name, share) in items {
+        match left.checked_sub(*share) {
+            Some(rest) => left = rest,
+            None => return Ok(*name),
+        }
+    }
+    Err(Fault::Store)
 }
 
 /// A number below `limit`, which must not be zero. The bias from the
@@ -99,4 +213,40 @@ fn random(limit: u32) -> Result<u32, Fault> {
     let mut file = File::open("/dev/urandom").map_err(|_| Fault::Store)?;
     file.read_exact(&mut bytes).map_err(|_| Fault::Store)?;
     u32::from_le_bytes(bytes).checked_rem(limit).ok_or(Fault::Store)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn shares_add_up() {
+        assert_eq!(PUPILS.iter().map(|(_, share)| *share).sum::<u32>(), 1_000);
+        assert_eq!(FANGS.iter().map(|(_, share)| *share).sum::<u32>(), 1_000);
+        assert_eq!(BIRTHPLACES.iter().map(|(_, share)| *share).sum::<u32>(), 1_000);
+    }
+
+    #[test]
+    fn an_epic_snake_has_its_whole_set() {
+        assert_eq!(EPICS.len(), BIRTHPLACES.len());
+        for (name, look) in &EPICS {
+            let snake = Value::Object(draw(Some(*name)).unwrap().fields);
+            let order = [
+                "palette", "pattern", "headMark", "belly", "eye", "tailBand", "homage", "pupil",
+                "birthplace", "fangs",
+            ];
+            for (field, value) in order.iter().zip(look.iter()) {
+                assert_eq!(snake.get(field).and_then(Value::as_str), Some(*value));
+            }
+            assert_eq!(snake.get("epic").and_then(Value::as_str), Some(*name));
+            // Every trait in a set is one that a snake can be born with.
+            let [palette, pattern, head, belly, eye, tail_band, homage, pupil, birthplace, fangs] = *look;
+            let listed = |list: &[&str], value: &str| list.iter().any(|other| *other == value);
+            let shared = |list: &[(&str, u32)], value: &str| list.iter().any(|(other, _)| *other == value);
+            assert!(listed(&PALETTES, palette) && listed(&PATTERNS, pattern) && listed(&HEAD_MARKS, head));
+            assert!(listed(&BELLIES, belly) && listed(&EYES, eye) && listed(&TAIL_BANDS, tail_band));
+            assert!(listed(&HOMAGES, homage) && shared(&PUPILS, pupil));
+            assert!(shared(&BIRTHPLACES, birthplace) && shared(&FANGS, fangs));
+        }
+    }
 }

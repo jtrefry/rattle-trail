@@ -8,7 +8,7 @@ This repo is public. Never add keys, tokens, the server's IP address, or the adm
 
 ```mermaid
 flowchart TB
-    player["Player's browser<br/>page, 3D trail, Base wallet"]
+    player["Player's browser<br/>page and 3D trail"]
     cf["Cloudflare proxy<br/>DDoS protection, caching, public TLS"]
 
     subgraph linode["Linode"]
@@ -16,15 +16,10 @@ flowchart TB
         caddy["Caddy, port 443<br/>TLS and compression"]
         trail["Trail server, 127.0.0.1:8080<br/>Rattle, on rattle-web"]
         api["Game API, 127.0.0.1:8082<br/>Rattle, private"]
-        out["Caddy outbound proxies<br/>127.0.0.1:9101 and 9102"]
         trailrec[("Trail records")]
         apirec[("Game records")]
         backup["Nightly backup<br/>kept two weeks"]
     end
-
-    base["Base Sepolia<br/>sepolia.base.org"]
-    upload["Arweave uploads<br/>upload.services.ar-io.dev"]
-    gateway["Arweave gateway<br/>ar-io.dev"]
 
     player -->|"HTTPS and WebSocket"| cf
     cf -->|"HTTPS, Origin CA certificate"| fw
@@ -35,14 +30,9 @@ flowchart TB
     api --> apirec
     trailrec --> backup
     apirec --> backup
-    trail -->|"HTTP"| out
-    out -->|"HTTPS"| base
-    out -->|"HTTPS"| upload
-    player -->|"HTTPS"| base
-    player -->|"HTTPS, images"| gateway
 
     classDef box fill:none,stroke:#64748b,stroke-width:1.5px
-    class player,cf,fw,caddy,trail,api,out,trailrec,apirec,backup,base,upload,gateway box
+    class player,cf,fw,caddy,trail,api,trailrec,apirec,backup box
     style linode fill:none,stroke:#64748b,stroke-dasharray:4 4
 ```
 
@@ -75,9 +65,6 @@ Both live hostnames go through Cloudflare.
 | 22 | SSH, keys only | The admin address only |
 | `127.0.0.1:8080` | Trail server | This server only |
 | `127.0.0.1:8082` | Game API | This server only |
-| `127.0.0.1:9101` | Caddy to Base Sepolia | This server only |
-| `127.0.0.1:9102` | Caddy to Arweave uploads | This server only |
-| `127.0.0.1:9103` | Caddy to the Arweave gateway, not used yet | This server only |
 
 [`cloudflare-firewall.sh`](../../deploy/cloudflare-firewall.sh) sets the firewall rules from Cloudflare's published address list.
 
@@ -86,17 +73,11 @@ Both live hostnames go through Cloudflare.
 - **Player to Cloudflare:** Cloudflare's public certificate.
 - **Cloudflare to the server:** a Cloudflare Origin CA certificate for each hostname, with SSL mode Full (strict). Only Cloudflare trusts these certificates. Each private key was made on the server and stays there.
 - **On the server:** plain HTTP over localhost.
-- **Server to the outside:** Rattle has no TLS yet, so the trail server calls a local Caddy port, and Caddy makes the HTTPS call. Each port goes to one fixed upstream. When Rattle supports TLS, these ports go away.
+- **Server to the outside:** the game calls nothing outside this server.
 
-## Outside services
+## Pictures
 
-| Service | Called by | Use |
-|---|---|---|
-| Base Sepolia | Trail server and browser | Reading the test chain |
-| Arweave uploads (Turbo) | Trail server | Storing snake images and details |
-| Arweave gateway | Browser | Showing stored images |
-
-The game's contracts are not deployed yet, so minting is off. Players will send mints from their own wallets. The server only signs the claim that allows one.
+Caddy serves the snakes' pictures from `/pictures/`. A picture's name is the hash of its contents, so nobody can find one before its snake is born.
 
 ## What protects the server
 
@@ -104,7 +85,7 @@ The game's contracts are not deployed yet, so minting is off. Players will send 
 - Both run as throwaway users with no privileges and a read-only system.
 - The game API also requires a key from the trail server.
 - Secrets are in files on the server that only root can read. They are never in this repo.
-- The page's content security policy limits which outside addresses the browser may contact.
+- The page's content security policy keeps the browser from contacting any other address.
 
 ## What limits the bill
 
@@ -126,7 +107,7 @@ GitHub Actions checks both live hostnames every 15 minutes. It checks `/health`,
 
 | Part | File |
 |---|---|
-| Hostnames, TLS, and outbound proxies | [`Caddyfile`](../../deploy/Caddyfile) |
+| Hostnames, TLS, and pictures | [`Caddyfile`](../../deploy/Caddyfile) |
 | Trail server | [`trail-server.service`](../../deploy/trail-server.service) |
 | Game API | [`trail-api.service`](../../deploy/trail-api.service) |
 | Backups | [`backup.sh`](../../deploy/backup.sh), [`trail-backup.timer`](../../deploy/trail-backup.timer) |
