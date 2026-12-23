@@ -6,7 +6,7 @@ import {readFileSync} from "node:fs";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import * as THREE from "three";
-import {collapseClip} from "../src/client/collapse.js";
+import {collapseClip} from "../src/client/collapse.ts";
 
 async function setup(sex) {
   const file=readFileSync("public/animations/rocketbox-anims-"+sex+".glb");

@@ -8,6 +8,7 @@ use super::out::{quoted, Out};
 use super::records::{
     chronicle, collection, fieldwork, life, life_json, save_collection, save_fieldwork, Event,
 };
+use super::shapes::Swapped;
 use super::snake::{id_text, SnakeInfo};
 use super::state::Game;
 use json::Value;
@@ -68,6 +69,11 @@ impl Game {
     }
 
     pub fn swap(&mut self, account: &str, request: &Request) -> Answer {
+        let answer = self.step(account, request)?;
+        Ok(self.written::<Swapped>(answer))
+    }
+
+    fn step(&mut self, account: &str, request: &Request) -> Answer {
         const GONE: &str = "This swap is unavailable. Refresh the offer.";
         let now = self.now;
         self.swaps.retain(|swap| swap.expires > now);

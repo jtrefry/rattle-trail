@@ -16,12 +16,12 @@ export const ourSnake={name:"our-snake",setup(task) {
     return {path:here("node_modules/procedural-animals/src/"+file),suffix:own ? "?own" : ""};
   });
   task.onLoad({filter:/procedural-animals\/src\/species\/snake\/(sculpt|regions)\.js$/},({path,suffix})=>suffix ? null : {
-    contents:`export * from "./src/snake-model/${path.split("/").at(-1)}";`,resolveDir:here(".")});
+    contents:`export * from "./src/snake-model/${path.split("/").at(-1).replace(".js",".ts")}";`,resolveDir:here(".")});
 }};
 
 // "node build.mjs --watch" builds again whenever a source file changes.
 if (process.argv[1]===here("build.mjs")) await Promise.all([
-  {entryPoints:[here("src/client/main.js")],outfile:here("public/game.js")},
+  {entryPoints:[here("src/client/main.ts")],outfile:here("public/game.js")},
   {entryPoints:[here("node_modules/procedural-animals/src/worker.js")],outfile:here("public/animal-worker.js"),minify:true},
 ].map(async one=>{
   const task={...one,bundle:true,format:"iife",logLevel:"warning",plugins:[ourSnake]};

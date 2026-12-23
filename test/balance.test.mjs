@@ -3,7 +3,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import * as THREE from "three";
-import { showStagger, balanceBones, restoreBalance } from "../src/client/stagger.js";
+import { showStagger, balanceBones, restoreBalance } from "../src/client/stagger.ts";
 
 test("balancing the torso and arms leaves the feet planted and never accumulates tilt",()=>{
   const group=new THREE.Group();

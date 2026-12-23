@@ -1,0 +1,1027 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+//! The JSON the trail and the browser send each other.
+//!
+//! The game writes its messages by hand, for speed: a view goes to each player
+//! many times a second. These types say what it writes. The browser's half,
+//! `src/client/api.ts`, is made from them, and the tests check what the game
+//! writes against them. After a change here, run `npm run api`.
+//!
+//! An `Option` field is left out when it has nothing to say.
+
+#![allow(dead_code, non_snake_case, non_camel_case_types)]
+
+use std::collections::BTreeMap;
+
+use json::{Nothing, Schema, Types};
+
+use super::look::Look;
+use super::records::Life;
+use super::snake::Proof;
+use super::state::Game;
+
+impl Game {
+    /// `text`, which is the JSON of a `T`. A test or a replay looks, and stops
+    /// if it is not. Players never wait for that.
+    pub fn written<T: Schema>(&self, text: String) -> String {
+        if self.checks {
+            let mut types = Types::new();
+            let schema = T::schema(&mut types);
+            let problem = match json::from_str(&text) {
+                Ok(value) => types.check(&schema, &value).err(),
+                Err(error) => Some(error.message().to_string()),
+            };
+            assert!(problem.is_none(), "{problem:?} in {text}");
+        }
+        text
+    }
+}
+
+/// How many of each, by id.
+type Counts = BTreeMap<String, f64>;
+
+// ---- From the browser ----
+
+#[derive(Schema)]
+/// What a player asks the trail to do.
+pub enum ToTrail {
+    join(Join),
+    heartbeat(Nothing),
+    r#move(Move),
+    jumpBite(Strike),
+    fish(Fish),
+    trainer(Train),
+    equip(Equip),
+    claim(Claim),
+    bond(Bond),
+    cancelBond(Nothing),
+    ascend(Ascend),
+    descend(Nothing),
+    cover(Nothing),
+    crouch(Nothing),
+    jump(Nothing),
+    climb(Nothing),
+    rattle(Nothing),
+    hide(Nothing),
+    coil(Nothing),
+    hunt(Nothing),
+    pick(Nothing),
+    shaft(Nothing),
+    torch(Nothing),
+    mine(Nothing),
+    staff(Nothing),
+    sweep(Nothing),
+    kin(Nothing),
+    finish(Nothing),
+}
+
+#[derive(Schema)]
+pub enum Role {
+    hiker,
+    snake,
+}
+
+#[derive(Schema)]
+struct Join {
+    /// Used in practice only. An account has a username.
+    name: String,
+    role: Role,
+    /// Which trailhead to start from.
+    start: f64,
+    snakeId: String,
+}
+
+#[derive(Schema)]
+struct Move {
+    x: f64,
+    z: f64,
+    sprint: Option<bool>,
+}
+
+#[derive(Schema)]
+struct Strike {
+    dx: f64,
+    dz: f64,
+}
+
+#[derive(Schema)]
+struct Fish {
+    /// Such as `cast`, or a chore at the river bank.
+    job: String,
+    dx: Option<f64>,
+    dz: Option<f64>,
+}
+
+#[derive(Schema)]
+struct Train {
+    mode: String,
+    pace: f64,
+    /// Where the player looks, so the hiker starts in view.
+    yaw: f64,
+}
+
+#[derive(Schema)]
+struct Equip {
+    item: String,
+}
+
+#[derive(Schema)]
+struct Claim {
+    kind: String,
+    id: Option<String>,
+}
+
+#[derive(Schema)]
+struct Bond {
+    id: String,
+}
+
+#[derive(Schema)]
+struct Ascend {
+    /// Which cabin to come up in.
+    exit: f64,
+}
+
+// ---- To the browser ----
+
+#[derive(Schema)]
+/// What the trail tells a player.
+pub enum ToPlayer {
+    welcome(Welcome),
+    view(View),
+    error(Refusal),
+    notice(Notice),
+    strike(Struck),
+    warning(Warning),
+    gift(Gift),
+    gain(Gain),
+    find(Found),
+    bank(Banked),
+    contract(ContractDone),
+    feat(FeatDone),
+    mastery(Mastery),
+    rank(RankUp),
+    set(SetDone),
+    tasks(Tasks),
+    omen(OmenBegins),
+    omenOver(OmenOver),
+}
+
+#[derive(Schema)]
+struct Welcome {
+    id: String,
+    /// How far this player sees, in meters.
+    sight: f64,
+    cabinDrill: bool,
+}
+
+#[derive(Schema)]
+/// The player cannot join, and why.
+struct Refusal {
+    message: String,
+}
+
+#[derive(Schema)]
+struct Notice {
+    message: String,
+}
+
+#[derive(Schema)]
+struct Struck {
+    outcome: Outcome,
+    /// How many times the hiker is bitten now.
+    bites: Option<f64>,
+    /// The wait after a miss.
+    seconds: Option<f64>,
+}
+
+#[derive(Schema)]
+enum Outcome {
+    bite,
+    miss,
+    prey,
+}
+
+#[derive(Schema)]
+/// A rattle.
+struct Warning {
+    distant: Option<bool>,
+    /// The eighth of the compass it came from.
+    sector: Option<f64>,
+}
+
+#[derive(Schema)]
+struct Gift {
+    amber: f64,
+    days: f64,
+}
+
+#[derive(Schema)]
+struct Gain {
+    why: String,
+    xp: f64,
+    amber: f64,
+}
+
+#[derive(Schema)]
+struct Found {
+    id: String,
+    name: String,
+    rarity: f64,
+    new: bool,
+    /// The satchel is full now.
+    full: Option<bool>,
+}
+
+#[derive(Schema)]
+struct Banked {
+    why: String,
+    finds: Vec<BankedFind>,
+    lost: f64,
+    nerve: f64,
+    xp: f64,
+    amber: f64,
+}
+
+#[derive(Schema)]
+struct BankedFind {
+    id: String,
+    name: String,
+    rarity: f64,
+    new: Option<bool>,
+}
+
+#[derive(Schema)]
+struct ContractDone {
+    text: String,
+    xp: f64,
+    amber: f64,
+}
+
+#[derive(Schema)]
+struct FeatDone {
+    name: String,
+    text: String,
+    count: f64,
+    grade: String,
+    xp: f64,
+    amber: f64,
+}
+
+#[derive(Schema)]
+struct Mastery {
+    level: f64,
+}
+
+#[derive(Schema)]
+struct RankUp {
+    rank: f64,
+    title: String,
+    newTitle: bool,
+    amber: f64,
+}
+
+#[derive(Schema)]
+struct SetDone {
+    name: String,
+    pet: String,
+    petName: String,
+}
+
+#[derive(Schema)]
+struct Tasks {
+    tasks: Vec<Contract>,
+}
+
+#[derive(Schema)]
+struct OmenBegins {
+    kind: OmenKind,
+    name: String,
+    text: String,
+}
+
+#[derive(Schema)]
+struct OmenOver {
+    name: String,
+    text: String,
+    won: bool,
+}
+
+#[derive(Schema)]
+enum OmenKind {
+    starfall,
+    stag,
+    thunder,
+    rush,
+}
+
+// ---- What a player sees ----
+
+#[derive(Schema)]
+/// Everything a player can see now.
+struct View {
+    you: You,
+    /// Where the sky is in its day, from 0 to 1.
+    sky: Option<f64>,
+    omen: Option<Omen>,
+    /// Ids of cracks with dust still in the air.
+    dust: Vec<String>,
+    canFork: bool,
+    canFling: bool,
+    canLatch: bool,
+    fish: Vec<FishSeen>,
+    signal: Option<Signal>,
+    tracks: Vec<Track>,
+    trainer: Option<TrainerSeen>,
+    hikers: Vec<Hiker>,
+    snakes: Vec<SnakeSeen>,
+    newborns: Vec<NewbornSeen>,
+    gems: Vec<Gem>,
+    food: Vec<Food>,
+}
+
+#[derive(Schema)]
+pub enum Stance {
+    stand,
+    crouch,
+    coil,
+    crawl,
+}
+
+#[derive(Schema)]
+enum Water {
+    wade,
+    swim,
+}
+
+#[derive(Schema)]
+struct Spot {
+    x: f64,
+    z: f64,
+}
+
+#[derive(Schema)]
+/// The player this view is for. Times are the server's, in milliseconds.
+struct You {
+    id: String,
+    name: String,
+    role: Role,
+    x: f64,
+    z: f64,
+    facingX: f64,
+    facingZ: f64,
+    stance: Stance,
+    water: Option<Water>,
+    jumping: bool,
+    jumpUntil: f64,
+    climbing: bool,
+    bites: f64,
+    stagger: Option<Stagger>,
+    healed: Option<f64>,
+    score: f64,
+    total: f64,
+    scoreSaved: Option<bool>,
+    bonus: f64,
+    help: f64,
+    claimPoints: Option<f64>,
+    biteCredits: Option<f64>,
+    honors: Option<Vec<String>>,
+    journal: Option<Progress>,
+    look: Option<Look>,
+    snake: Option<Snake>,
+    kit: Option<Kit>,
+    line: Option<Line>,
+    cellar: Option<Cellar>,
+    stowed: Option<bool>,
+    cabinDrill: bool,
+    drill: bool,
+    carrying: Option<String>,
+    carriedBy: Option<String>,
+    flashAt: Option<f64>,
+    sweepUntil: Option<f64>,
+    staffUntil: Option<f64>,
+    stunUntil: Option<f64>,
+    attempted: Option<bool>,
+    boostUntil: Option<f64>,
+    recoverUntil: Option<f64>,
+    uncoilUntil: Option<f64>,
+    safeUntil: Option<f64>,
+    spawnUntil: f64,
+    cooldownMs: f64,
+    stamina: Option<Stamina>,
+    bond: Option<Bonding>,
+    latched: bool,
+    /// The hollow log the player is in.
+    hollow: Option<Spot>,
+    passageUntil: Option<f64>,
+    nextPassage: Option<f64>,
+    pick: bool,
+    torch: bool,
+    lit: bool,
+    miningUntil: f64,
+    /// Hits on each vein so far.
+    strikes: Counts,
+    collected: Vec<String>,
+    nestEdge: bool,
+    claimedId: Option<String>,
+    claimedForm: Option<String>,
+    firstForm: Option<bool>,
+    guide: Guide,
+    legend: Option<Standing>,
+    flair: Option<Flair>,
+    atFinish: bool,
+    finished: bool,
+    /// Finished without a bite.
+    clean: bool,
+}
+
+#[derive(Schema)]
+struct Cellar {
+    home: f64,
+    x: f64,
+    z: f64,
+}
+
+#[derive(Schema)]
+struct Bonding {
+    id: String,
+    /// Time left.
+    ms: f64,
+    duration: f64,
+}
+
+#[derive(Schema)]
+struct Stamina {
+    ms: f64,
+    locked: bool,
+    running: bool,
+}
+
+#[derive(Schema)]
+/// A stumble after a bite.
+struct Stagger {
+    at: f64,
+    duration: f64,
+    /// Which way, -1 or 1.
+    side: f64,
+    force: f64,
+}
+
+#[derive(Schema)]
+/// What a hiker holds and has gathered.
+struct Kit {
+    hand: String,
+    /// How many willow poles are cut, of three.
+    cuts: f64,
+    tools: bool,
+    flax: bool,
+    rod: bool,
+    busy: f64,
+    fedUntil: f64,
+    twine: Option<bool>,
+    job: Option<String>,
+    target: Option<Spot>,
+    willow: Option<Spot>,
+    flaxAt: Option<Spot>,
+    meal: Option<Meal>,
+    species: Option<Species>,
+    cooking: Option<f64>,
+    troutUsed: Option<bool>,
+    doseUsed: Option<bool>,
+    doseReady: Option<bool>,
+}
+
+#[derive(Schema)]
+enum Meal {
+    raw,
+    cooked,
+}
+
+#[derive(Schema)]
+enum Species {
+    trout,
+    salmon,
+}
+
+#[derive(Schema)]
+/// A cast line.
+struct Line {
+    x: f64,
+    z: f64,
+    age: f64,
+    tug: f64,
+    reel: Option<f64>,
+}
+
+#[derive(Schema)]
+/// What a player knows of the coat patterns.
+struct Guide {
+    owned: Vec<String>,
+    earned: Vec<String>,
+    clues: Vec<String>,
+    hints: BTreeMap<String, Hint>,
+    /// How hard snakes are to find, for everybody.
+    pressure: f64,
+}
+
+#[derive(Schema)]
+struct Hint {
+    habitat: Option<String>,
+    hint: Option<String>,
+    pattern: String,
+}
+
+#[derive(Schema)]
+/// What a player has built up, for the trail's own readouts.
+struct Standing {
+    rank: f64,
+    title: String,
+    into: f64,
+    cost: f64,
+    amber: f64,
+    nerve: f64,
+    /// The rarity of each find carried.
+    satchel: Vec<f64>,
+    room: f64,
+    /// Finds in sight: id, x, z, rarity, and set.
+    glints: Vec<(f64, f64, f64, f64, String)>,
+    charm: Option<String>,
+}
+
+#[derive(Schema)]
+/// What others see of a player's rank.
+struct Flair {
+    rank: f64,
+    title: String,
+    trail: String,
+    pet: String,
+    mastery: Option<f64>,
+}
+
+#[derive(Schema)]
+struct Hiker {
+    id: String,
+    name: String,
+    x: f64,
+    z: f64,
+    stance: Stance,
+    water: Option<Water>,
+    sprinting: bool,
+    jumping: bool,
+    jumpUntil: f64,
+    bites: f64,
+    fallAge: Option<f64>,
+    stagger: Option<Stagger>,
+    carrying: Option<String>,
+    sweepUntil: Option<f64>,
+    line: Option<Line>,
+    /// The practice hiker has none.
+    kit: Option<Kit>,
+    pick: bool,
+    miningUntil: f64,
+    look: Look,
+    flair: Option<Flair>,
+}
+
+#[derive(Schema)]
+/// A snake on the trail, a player's or wild.
+struct SnakeSeen {
+    id: String,
+    name: Option<String>,
+    x: f64,
+    z: f64,
+    facingX: f64,
+    facingZ: f64,
+    stance: Stance,
+    jumping: bool,
+    jumpUntil: f64,
+    hidden: bool,
+    rattled: bool,
+    eating: bool,
+    carriedBy: Option<String>,
+    flungAt: Option<f64>,
+    flingFrom: Option<Spot>,
+    distinction: Option<String>,
+    flair: Option<Flair>,
+    stage: Option<Stage>,
+    ageDays: Option<f64>,
+    palette: Option<String>,
+    pattern: Option<String>,
+    markSeed: Option<f64>,
+    rare: Option<String>,
+    contrast: Option<String>,
+    belly: Option<String>,
+    eye: Option<String>,
+    tailBand: Option<String>,
+    rattleCount: Option<f64>,
+    build: Option<String>,
+    hue: Option<f64>,
+    headMark: Option<String>,
+    homage: Option<String>,
+    temperament: Option<String>,
+    pupil: Option<String>,
+    birthplace: Option<String>,
+    fangs: Option<String>,
+    epic: Option<String>,
+}
+
+#[derive(Schema)]
+pub enum Stage {
+    newborn,
+    juvenile,
+    adult,
+}
+
+#[derive(Schema)]
+/// An unclaimed snake.
+struct NewbornSeen {
+    id: String,
+    x: f64,
+    z: f64,
+    traits: Traits,
+    stage: Stage,
+    bornAt: f64,
+    unclaimed: bool,
+    inReach: bool,
+    glow: bool,
+}
+
+#[derive(Schema)]
+/// How a snake looks.
+struct Traits {
+    lineage: Option<String>,
+    palette: Option<String>,
+    pattern: Option<String>,
+    markSeed: Option<f64>,
+    rare: Option<String>,
+    contrast: Option<String>,
+    belly: Option<String>,
+    eye: Option<String>,
+    tailBand: Option<String>,
+    rattleCount: Option<f64>,
+    build: Option<String>,
+    hue: Option<f64>,
+    headMark: Option<String>,
+    homage: Option<String>,
+    temperament: Option<String>,
+    pupil: Option<String>,
+    birthplace: Option<String>,
+    fangs: Option<String>,
+    epic: Option<String>,
+}
+
+#[derive(Schema)]
+struct FishSeen {
+    id: f64,
+    x: f64,
+    z: f64,
+    heading: f64,
+    fast: bool,
+    /// How far a hooked fish is out of the water.
+    lift: Option<f64>,
+}
+
+#[derive(Schema)]
+/// The scent of the nearest unclaimed snake.
+struct Signal {
+    /// The eighth of the compass it lies in.
+    sector: f64,
+    fresh: bool,
+}
+
+#[derive(Schema)]
+struct Track {
+    id: String,
+    kind: String,
+    x: f64,
+    z: f64,
+    fresh: bool,
+    direction: Option<String>,
+}
+
+#[derive(Schema)]
+struct TrainerSeen {
+    mode: String,
+    bites: f64,
+}
+
+#[derive(Schema)]
+struct Gem {
+    id: String,
+    x: f64,
+    z: f64,
+    name: String,
+    found: bool,
+}
+
+#[derive(Schema)]
+struct Food {
+    id: String,
+    x: f64,
+    z: f64,
+    kind: String,
+}
+
+#[derive(Schema)]
+/// A great event under way.
+struct Omen {
+    kind: OmenKind,
+    name: String,
+    /// Time left.
+    left: f64,
+    x: f64,
+    z: f64,
+    got: f64,
+    need: f64,
+    /// Things to gather: id, x, z, and milliseconds until each lands.
+    motes: Vec<(f64, f64, f64, f64)>,
+    /// Where a strike will land: x, z, and milliseconds until it does.
+    tells: Vec<(f64, f64, f64)>,
+}
+
+// ---- The camp ----
+
+#[derive(Schema)]
+/// A snake, as its owner's collection keeps it.
+pub struct Snake {
+    id: String,
+    name: Option<String>,
+    account: Option<String>,
+    claimNumber: Option<f64>,
+    badge: Option<String>,
+    bornAt: Option<f64>,
+    claimedAt: Option<f64>,
+    /// Names of its three pictures: small, whole, and close.
+    pictures: Option<Vec<String>>,
+    birth: Option<Spot>,
+    stage: Option<Stage>,
+    ageDays: Option<f64>,
+    lineage: Option<String>,
+    palette: Option<String>,
+    pattern: Option<String>,
+    markSeed: Option<f64>,
+    rare: Option<String>,
+    contrast: Option<String>,
+    belly: Option<String>,
+    eye: Option<String>,
+    tailBand: Option<String>,
+    rattleCount: Option<f64>,
+    build: Option<String>,
+    hue: Option<f64>,
+    headMark: Option<String>,
+    homage: Option<String>,
+    temperament: Option<String>,
+    pupil: Option<String>,
+    birthplace: Option<String>,
+    fangs: Option<String>,
+    epic: Option<String>,
+}
+
+#[derive(Schema)]
+/// A player's snakes and, in practice, their records.
+pub struct Status {
+    /// One machine alone, with no API. The rest is there only then.
+    local: bool,
+    collection: Vec<Snake>,
+    snakes: Option<f64>,
+    /// Coat patterns found so far.
+    found: Option<Vec<String>>,
+    records: Option<Vec<Life>>,
+    clues: Option<Vec<String>>,
+    offer: Option<Share>,
+    help: Option<Share>,
+    journal: Option<Progress>,
+    rankings: Option<Rankings>,
+}
+
+#[derive(Schema)]
+/// How much extra each role is offered.
+struct Share {
+    hiker: f64,
+    snake: f64,
+}
+
+#[derive(Schema)]
+/// Points toward the next clue.
+struct Progress {
+    total: f64,
+    leads: Vec<String>,
+    next: f64,
+}
+
+#[derive(Schema)]
+struct Rankings {
+    run: Vec<Ranked>,
+    hiker: Vec<Ranked>,
+    snake: Vec<Ranked>,
+    total: Vec<Ranked>,
+    individual: Vec<RankedSnake>,
+}
+
+#[derive(Schema)]
+struct Ranked {
+    name: String,
+    points: f64,
+    /// The reader's own row.
+    self_: bool,
+}
+
+#[derive(Schema)]
+struct RankedSnake {
+    id: String,
+    name: String,
+    points: f64,
+    place: f64,
+    self_: bool,
+    life: Option<Life>,
+}
+
+#[derive(Schema)]
+/// The camp journal: what a player has built up, and all there is to find.
+pub struct Legend {
+    rank: f64,
+    title: String,
+    /// Points into this rank, of `cost`.
+    into: f64,
+    cost: f64,
+    /// Craft points left to spend.
+    points: f64,
+    sky: f64,
+    skyMs: f64,
+    /// Milliseconds left in the day.
+    dayEnds: f64,
+    mastery: Counts,
+    contracts: Vec<Contract>,
+    profile: Profile,
+    goods: Goods,
+    legends: Vec<Renowned>,
+    week: Vec<Renowned>,
+    omen: Forecast,
+}
+
+#[derive(Schema)]
+struct Contract {
+    id: String,
+    text: String,
+    count: f64,
+    need: f64,
+    xp: f64,
+    amber: f64,
+    weekly: bool,
+}
+
+#[derive(Schema)]
+struct Profile {
+    xp: f64,
+    amber: f64,
+    finds: Counts,
+    pets: Vec<String>,
+    places: Vec<String>,
+    perks: Counts,
+    wares: Vec<String>,
+    trail: String,
+    pet: String,
+    charm: String,
+    snakes: Counts,
+    tally: Counts,
+    day: f64,
+    week: f64,
+    weekXp: f64,
+    days: f64,
+    gift: f64,
+    tasks: Counts,
+}
+
+#[derive(Schema)]
+/// Everything there is to find, learn, and buy.
+struct Goods {
+    sets: Vec<FindSet>,
+    perks: Vec<Perk>,
+    wares: Vec<Ware>,
+    landmarks: Vec<Landmark>,
+    feats: Vec<Feat>,
+}
+
+#[derive(Schema)]
+struct FindSet {
+    id: String,
+    name: String,
+    pet: String,
+    petName: String,
+    finds: Vec<Find>,
+}
+
+#[derive(Schema)]
+struct Find {
+    id: String,
+    name: String,
+    rarity: f64,
+    hint: String,
+}
+
+#[derive(Schema)]
+struct Perk {
+    id: String,
+    name: String,
+    text: String,
+}
+
+#[derive(Schema)]
+struct Ware {
+    id: String,
+    name: String,
+    text: String,
+    kind: WareKind,
+    price: f64,
+    /// The rank it takes to buy one.
+    rank: f64,
+}
+
+#[derive(Schema)]
+enum WareKind {
+    trail,
+    charm,
+}
+
+#[derive(Schema)]
+struct Landmark {
+    id: String,
+    name: String,
+    x: f64,
+    z: f64,
+}
+
+#[derive(Schema)]
+struct Feat {
+    deed: String,
+    name: String,
+    text: String,
+    steps: Vec<f64>,
+}
+
+#[derive(Schema)]
+struct Renowned {
+    name: String,
+    rank: f64,
+    title: String,
+    xp: f64,
+    self_: Option<bool>,
+}
+
+#[derive(Schema)]
+/// The great event now, or how long until the next.
+struct Forecast {
+    now: Option<String>,
+    next: Option<f64>,
+}
+
+#[derive(Schema)]
+/// Where a swap stands.
+pub struct Swapped {
+    offer: Option<Offer>,
+    complete: Option<bool>,
+    /// The id of the snake that came.
+    received: Option<String>,
+}
+
+#[derive(Schema)]
+struct Offer {
+    /// The offer cannot go on, and nothing else is here.
+    error: Option<String>,
+    code: Option<String>,
+    expires: Option<f64>,
+    mine: Option<bool>,
+    outgoing: Option<String>,
+    incoming: Option<Life>,
+}
+
+#[derive(Schema)]
+/// Proofs that births were fair.
+pub struct Proofs {
+    commitments: Vec<String>,
+    reveals: Vec<Proof>,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::game::store::Store;
+    use crate::game::util::Rng;
+
+    fn game() -> Game {
+        Game::new(true, 1_800_000_000_000.0, Rng::replay(1), Store::memory())
+    }
+
+    #[test]
+    fn a_message_of_the_right_shape_goes_on() {
+        let text = "{\"type\":\"gift\",\"amber\":15,\"days\":2}";
+        assert_eq!(game().written::<ToPlayer>(text.to_string()), text);
+    }
+
+    #[test]
+    #[should_panic]
+    fn a_test_stops_at_a_message_of_the_wrong_shape() {
+        game().written::<ToPlayer>("{\"type\":\"gift\",\"amber\":\"15\",\"days\":2}".to_string());
+    }
+}

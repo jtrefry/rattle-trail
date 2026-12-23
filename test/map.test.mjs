@@ -2,10 +2,10 @@
 // SPDX-License-Identifier: MIT
 import test from "node:test";
 import assert from "node:assert/strict";
-import { FINISHES, SIGNS, blocked } from "../src/layout.js";
-import { CELL, MINES, cavePoint, mineBlocked, surveyPoint } from "../src/mines.js";
-import { recordSurvey, drawMap } from "../src/client/navigation.js";
-import { verifySpawn } from "../src/spawn-proof.js";
+import { FINISHES, SIGNS, blocked } from "../src/layout.ts";
+import { CELL, MINES, cavePoint, mineBlocked, surveyPoint } from "../src/mines.ts";
+import { recordSurvey, drawMap } from "../src/client/navigation.ts";
+import { verifySpawn } from "../src/spawn-proof.ts";
 
 test("every mine chamber and seam is reachable through the real collision boundaries", () => {
   for (const mine of MINES) {

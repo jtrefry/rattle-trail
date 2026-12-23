@@ -6,9 +6,9 @@ import {readFileSync} from "node:fs";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import * as THREE from "three";
-import { poseWork } from "../src/client/bushcraft.js";
-import { restoreGrip,riverGear } from "../src/client/angler.js";
-import { ACTION_MS, BANKS, IMPACT } from "../src/fishing.js";
+import { poseWork } from "../src/client/bushcraft.ts";
+import { restoreGrip,riverGear } from "../src/client/angler.ts";
+import { ACTION_MS, BANKS, IMPACT } from "../src/fishing.ts";
 
 for(const sex of ["male","female"]) test(sex+" rig lands the hatchet, twists flax and releases both wrists",async()=>{
   const file=readFileSync("public/animations/rocketbox-anims-"+sex+".glb");
@@ -58,8 +58,8 @@ test("the third impact only fells the selected willow and leaves the other banks
 });
 
 test("both high routes climb continuously, stay above the river and have solid rails",async()=>{
-  const {MINES,mineBlocked,mineFloor,CELL}=await import("../src/mines.js");
-  const {buildMine}=await import("../src/client/underground.js");
+  const {MINES,mineBlocked,mineFloor,CELL}=await import("../src/mines.ts");
+  const {buildMine}=await import("../src/client/underground.ts");
   for(const mine of MINES) {
     const steps=mine.cells.filter(c=>c.stairs);
     assert.ok(steps.length>=8);
@@ -91,8 +91,8 @@ test("both high routes climb continuously, stay above the river and have solid r
 });
 
 for(const sex of ["male","female"]) test(sex+" tool arm tracks the stride while the torch moves less",async()=>{
-  const {carryMotion,carryTool}=await import("../src/client/bushcraft.js");
-  const {runClip}=await import("../src/client/run.js");
+  const {carryMotion,carryTool}=await import("../src/client/bushcraft.ts");
+  const {runClip}=await import("../src/client/run.ts");
   const file=readFileSync("public/animations/rocketbox-anims-"+sex+".glb");
   const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   const {scene,animations}=await loader.parseAsync(file.buffer.slice(file.byteOffset,file.byteOffset+file.length),"");
@@ -130,8 +130,8 @@ for(const sex of ["male","female"]) test(sex+" tool arm tracks the stride while 
 });
 
 test("each stalagmite has a clear running loop and breaks a straight chase and strike",async()=>{
-  const {MINES}=await import("../src/mines.js");
-  const {resolveMove,blocked,clearPath}=await import("../src/layout.js");
+  const {MINES}=await import("../src/mines.ts");
+  const {resolveMove,blocked,clearPath}=await import("../src/layout.ts");
   for(const m of MINES) {
     assert.ok(m.stalagmites.length>0);
     for(const p of m.stalagmites) {
@@ -154,7 +154,7 @@ test("each stalagmite has a clear running loop and breaks a straight chase and s
 });
 
 test("walking stick plants the ferrule on a slope, advances and replants",async()=>{
-  const {plantStick}=await import("../src/client/bushcraft.js");
+  const {plantStick}=await import("../src/client/bushcraft.ts");
   const group=new THREE.Group(),tool=new THREE.Group(),actor={group,stride:1};
   group.add(tool);
   const floor=(x,z)=>.11*z+.02*x;
@@ -171,7 +171,7 @@ test("walking stick plants the ferrule on a slope, advances and replants",async(
 });
 
 test("a turning fork seats both the loading mesh and procedural head on every frame",async()=>{
-  const {seatSnake,releasePose}=await import("../src/client/bushcraft.js");
+  const {seatSnake,releasePose}=await import("../src/client/bushcraft.ts");
   for (const loaded of [false,true]) {
     const fork=new THREE.Group(),hiker=new THREE.Group(),root=new THREE.Group();
     hiker.add(fork);

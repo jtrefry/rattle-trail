@@ -4,8 +4,8 @@
 // Compares the browser's map with the server's at a grid of points.
 //   node tests/map.mjs bazel-bin/trail_replay [part] [parts]
 import {spawnSync} from "node:child_process";
-import {blocked,onTrail,nearClimb,cabinZone,logMouth,waterMode,resolveMove} from "../../src/layout.js";
-import {mineAt,entranceAt,veinAt,MINES} from "../../src/mines.js";
+import {blocked,onTrail,nearClimb,cabinZone,logMouth,waterMode,resolveMove} from "../../src/layout.ts";
+import {mineAt,entranceAt,veinAt,MINES} from "../../src/mines.ts";
 
 const [binary,part="0",parts="1"]=process.argv.slice(2);
 const all=[];

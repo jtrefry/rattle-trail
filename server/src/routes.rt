@@ -19,6 +19,7 @@ use web::SignedIn;
 use crate::accounts::{self, Player};
 use crate::game::look::Look;
 use crate::game::out::{text_of, Out};
+use crate::game::shapes::{Legend, Proofs, Status, Swapped, ToPlayer, ToTrail};
 use crate::game::swaps::Request;
 use crate::pages::{self, Pages};
 use crate::world::World;
@@ -54,7 +55,7 @@ pub fn router(app: App) -> Router<App> {
         .get("/account", account_status).doc("The player's snakes and records")
         .post("/practice-swap", practice_swap).doc("Trade snakes, in practice only")
         .get("/spawn-proofs", spawn_proofs).public().doc("Proofs that births were fair")
-        .get("/ws", live).doc("The live trail")
+        .get("/ws", live).doc("The live trail").messages::<ToTrail, ToPlayer>()
         .get("/api/season", api_season).public().doc("The season, from the API")
         .get("/api/totals", api_totals).public().doc("All-time points, from the API")
         .get("/api/health", api_health).public().doc("Whether the API answers")
@@ -116,7 +117,7 @@ fn account_status(
     State(app): State<App>,
     SignedIn(id): Player,
     headers: HeaderMap,
-) -> Result<JsonText<Value>, HttpError> {
+) -> Result<JsonText<Status>, HttpError> {
     if app.world.config.practice {
         let quote = headers.get("x-role-offer") == Some("yes");
         return Ok(JsonText::trusted(app.world.with(|game| game.practice_status(&id, quote))));
@@ -129,7 +130,7 @@ fn account_status(
     Ok(JsonText::trusted(out.finish()))
 }
 
-fn legend(State(app): State<App>, SignedIn(id): Player) -> JsonText<Value> {
+fn legend(State(app): State<App>, SignedIn(id): Player) -> JsonText<Legend> {
     JsonText::trusted(app.world.with(|game| game.legend_json(&id)))
 }
 
@@ -145,7 +146,7 @@ fn legend_act(
     State(app): State<App>,
     SignedIn(id): Player,
     Json(camp): Json<CampAct>,
-) -> Result<JsonText<Value>, HttpError> {
+) -> Result<JsonText<Legend>, HttpError> {
     let done = app.world.with(|game| game.legend_act(&id, &camp.act, &camp.id).map(|()| game.legend_json(&id)));
     done.map(JsonText::trusted).map_err(HttpError::conflict)
 }
@@ -163,7 +164,7 @@ fn practice_swap(
     State(app): State<App>,
     SignedIn(id): Player,
     Json(act): Json<SwapAct>,
-) -> Result<JsonText<Value>, HttpError> {
+) -> Result<JsonText<Swapped>, HttpError> {
     if !app.world.config.practice {
         return Err(HttpError::not_found("not found"));
     }
@@ -176,7 +177,7 @@ fn practice_swap(
     app.world.with(|game| game.swap(&id, &request)).map(JsonText::trusted).map_err(HttpError::conflict)
 }
 
-fn spawn_proofs(State(app): State<App>) -> JsonText<Value> {
+fn spawn_proofs(State(app): State<App>) -> JsonText<Proofs> {
     JsonText::trusted(app.world.with(|game| game.proofs_json()))
 }
 

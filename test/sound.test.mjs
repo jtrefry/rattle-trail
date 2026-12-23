@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: MIT
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mulberry32 } from "../src/client/maps.js";
-import { reactionSamples, reactionMix, syncReaction } from "../src/client/hiker-audio.js";
-import { createAudio } from "../src/client/audio.js";
-import { waterLevel } from "../src/client/water-audio.js";
-import { distantMix, warningMix, rattleSamples } from "../src/client/forest-audio.js";
+import { mulberry32 } from "../src/client/maps.ts";
+import { reactionSamples, reactionMix, syncReaction } from "../src/client/hiker-audio.ts";
+import { createAudio } from "../src/client/audio.ts";
+import { waterLevel } from "../src/client/water-audio.ts";
+import { distantMix, warningMix, rattleSamples } from "../src/client/forest-audio.ts";
 
 test("water fades over four meters of shoreline and stays quiet inland",()=>{
   const near=x=>waterLevel({x,z:40});

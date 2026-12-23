@@ -22,6 +22,7 @@ use super::goods::{
 use super::layout::{blocked, cabin_zone, in_water, on_trail, Role, CABINS, CAVES};
 use super::mines::mine_index;
 use super::out::{array, as_num, num_in, quoted, str_in, Out};
+use super::shapes::Legend;
 use super::state::{Game, Key, Player};
 use super::tracking::clear_path;
 use super::util::{dist, pt, round, Pt};
@@ -666,7 +667,7 @@ impl Game {
         out.raw("legends", &self.board_json(account, false));
         out.raw("week", &self.board_json(account, true));
         out.raw("omen", &self.omen_forecast());
-        out.finish()
+        self.written::<Legend>(out.finish())
     }
 
     /// Spend, learn, or wear something at camp.

@@ -7,7 +7,7 @@ import test from "node:test";
 
 const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
 const goods=read("server/src/game/goods.rt"), omens=read("server/src/game/omens.rt");
-const marvels=read("src/client/marvels.js"), legend=read("src/client/legend.js");
+const marvels=read("src/client/marvels.ts"), legend=read("src/client/legend.js");
 /** The names of the entries in one of the page's tables. */
 const entries=(source,start)=>{
   const table=source.slice(source.indexOf(start)).split("\n};")[0];

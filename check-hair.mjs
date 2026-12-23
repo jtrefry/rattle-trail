@@ -88,9 +88,9 @@ async function check(createPreview, Scene, normalizeLook, colors) {
 }
 
 const entry=`
-import { createPreview } from "./src/client/world.js";
+import { createPreview } from "./src/client/world.ts";
 import { Scene } from "three";
-import { normalizeLook, LOOK_HAIRS } from "./src/look.js";
+import { normalizeLook, LOOK_HAIRS } from "./src/look.ts";
 const report=result=>fetch("/result",{method:"POST",body:JSON.stringify(result)});
 (${check.toString()})(createPreview,Scene,normalizeLook,LOOK_HAIRS).then(report)
   .catch(error=>report({error:String(error)}));`;

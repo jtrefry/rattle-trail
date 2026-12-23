@@ -11,6 +11,7 @@ use super::out::{array, quoted, strings, Out};
 use super::passages::fissures;
 use super::records::Life;
 use super::shelter::exit_passage;
+use super::shapes::ToPlayer;
 use super::snake::{SnakeInfo, Stage};
 use super::state::{Body, Effect, Game, Key, Kit, Player, SnakeRef, Species, Trainer};
 use super::tracking::{clear_path, evidence, hint_json, pressure, scent};
@@ -537,6 +538,7 @@ impl Game {
             })
             .collect();
         out.raw("food", &array(&food));
-        self.outbox.push(Effect::View(key, out.finish()));
+        let view = self.written::<ToPlayer>(out.finish());
+        self.outbox.push(Effect::View(key, view));
     }
 }

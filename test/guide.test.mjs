@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import test from "node:test";
-import {setupGuide,TIPS} from "../src/client/guide.js";
+import {setupGuide,TIPS} from "../src/client/guide.ts";
 
 const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
 const page=read("public/index.html");
@@ -54,7 +54,7 @@ test("the game goes on where a browser keeps nothing",()=>{
 });
 
 test("the page has every part the guide uses, and says what the server does",()=>{
-  for (const [,id] of read("src/client/guide.js").matchAll(/\$\("([\w-]+)"\)/g)) assert.ok(page.includes('id="'+id+'"'),id);
+  for (const [,id] of read("src/client/guide.ts").matchAll(/\$\("([\w-]+)"\)/g)) assert.ok(page.includes('id="'+id+'"'),id);
   assert.ok(page.match(/how-open/g).length>=3);
   const goods=read("server/src/game/goods.rt"), legend=read("server/src/game/legend.rt");
   assert.match(page,/60 finds in 10 sets/);

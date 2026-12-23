@@ -5,7 +5,7 @@
 //! progress through the field guide, and the leaderboards. A live trail
 //! keeps scores in the API instead.
 
-use json::{FromJson, ToJson, Value};
+use json::{FromJson, Schema, ToJson, Value};
 
 use super::layout::Role;
 use super::out::{array, strings, text_of, Out};
@@ -15,15 +15,15 @@ use super::util::round;
 
 pub const LEAD_COST: f64 = 300.0;
 
-#[derive(Clone, FromJson, ToJson)]
+#[derive(Clone, FromJson, ToJson, Schema)]
 pub struct Note {
     pub at: f64,
     pub label: String,
 }
 
-/// One snake's history, across all its owners.
-#[derive(Clone, FromJson, ToJson)]
+#[derive(Clone, FromJson, ToJson, Schema)]
 #[allow(non_snake_case)]
+/// One snake's history, across all its owners.
 pub struct Life {
     pub id: String,
     pub name: String,

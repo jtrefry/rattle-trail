@@ -1,3 +1,4 @@
+"use strict";
 (() => {
   var __defProp = Object.defineProperty;
   var __getOwnPropNames = Object.getOwnPropertyNames;
@@ -72321,7 +72322,7 @@ void main() {
     }
   });
 
-  // src/snake-model/mouth.js
+  // src/snake-model/mouth.ts
   function mouthAt(x, y, along, turn2, back, inward, youth, jaw) {
     const wide = Math.max(0.02, hollow(along, youth, jaw)), at = Math.min(1.2, Math.abs(x) / wide);
     const facing2 = Math.max((turn2 - 0.2) / 0.4, inward ? (turn2 + 0.4) / 0.4 : -1, along < 0.3 ? (back - 0.2) / 0.4 : -1);
@@ -72353,7 +72354,8 @@ void main() {
   }
   var mix2, ABOVE, BELOW, LIP, slim, hollow, both, open, TONGUE3, sheath, floorOf, roofOf, FANG, FANGS;
   var init_mouth = __esm({
-    "src/snake-model/mouth.js"() {
+    "src/snake-model/mouth.ts"() {
+      "use strict";
       mix2 = (rows, at) => {
         let i = 0;
         while (i < rows.length - 2 && at > rows[i + 1][0]) i++;
@@ -72395,7 +72397,7 @@ void main() {
     }
   });
 
-  // src/snake-model/head.js
+  // src/snake-model/head.ts
   function sections(rows) {
     const from = rows[0][0], to = rows.at(-1)[0], table = new Float64Array((STEPS + 1) * 8);
     const slope = (i, c) => {
@@ -72485,7 +72487,8 @@ void main() {
   }
   var UPPER, LOWER, STEPS, smoothMax, shaped, known2, EYE16;
   var init_head = __esm({
-    "src/snake-model/head.js"() {
+    "src/snake-model/head.ts"() {
+      "use strict";
       init_sdf();
       init_mouth();
       UPPER = [
@@ -72524,7 +72527,7 @@ void main() {
     }
   });
 
-  // src/snake-model/rattle.js
+  // src/snake-model/rattle.ts
   function ringsOf(count2) {
     const sizes = [], starts = [0];
     for (let i = 0; i < count2; i++) {
@@ -72583,7 +72586,8 @@ void main() {
   }
   var clamp5, ringCount, WIDTHS, LEAN, APART, sizeOf;
   var init_rattle = __esm({
-    "src/snake-model/rattle.js"() {
+    "src/snake-model/rattle.ts"() {
+      "use strict";
       clamp5 = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
       ringCount = (look) => look.stage === "newborn" ? 1 : clamp5(Number(look.rattleCount) || 5, 3, 8);
       WIDTHS = [6.8, 8.2, 9.5, 11.1, 12.3, 13.7, 14.3, 15];
@@ -72596,7 +72600,7 @@ void main() {
     }
   });
 
-  // src/snake-model/sculpt.js
+  // src/snake-model/sculpt.ts
   function eyeSpec(params) {
     const B15 = bodyPlan(params);
     const e = B15.P.eye, k = B15.kH * (1 + 0.24 * (params.youth ?? 0));
@@ -72683,7 +72687,8 @@ void main() {
     return m;
   }
   var init_sculpt22 = __esm({
-    "src/snake-model/sculpt.js"() {
+    "src/snake-model/sculpt.ts"() {
+      "use strict";
       init_rig23();
       init_head();
       init_rattle();
@@ -72754,7 +72759,7 @@ void main() {
     }
   });
 
-  // src/snake-model/regions.js
+  // src/snake-model/regions.ts
   function snakeRegions2(rig, params, quality) {
     const parts2 = snakeRegions(rig, params, quality);
     const job = parts2.jobs.flat().find((part2) => part2.name === "rattle");
@@ -72764,7 +72769,8 @@ void main() {
     return parts2;
   }
   var init_regions23 = __esm({
-    "src/snake-model/regions.js"() {
+    "src/snake-model/regions.ts"() {
+      "use strict";
       init_regions22();
       init_rig23();
       init_rattle();
@@ -75547,7 +75553,7 @@ void main() {
     }
   });
 
-  // src/client/account.js
+  // src/client/account.ts
   var $ = (id) => document.getElementById(id);
   var bytes = (text2) => Uint8Array.from(atob(text2.replaceAll("-", "+").replaceAll("_", "/")), (letter) => letter.charCodeAt(0));
   var text = (buffer) => btoa(String.fromCharCode(...new Uint8Array(buffer))).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
@@ -75706,14 +75712,14 @@ void main() {
     };
   }
 
-  // src/reputation.js
+  // src/reputation.ts
   function distinction(record) {
     const weights = [["Ambusher", record.bites + record.stops], ["Hunter", record.hunts], ["Tracker", record.bonds]];
     const [style, count2] = weights.sort((a, b) => b[1] - a[1])[0];
     return count2 ? style : "Unproven";
   }
 
-  // src/client/records.js
+  // src/client/records.ts
   var $2 = (id) => document.getElementById(id);
   function element(tag, text2) {
     const el = document.createElement(tag);
@@ -75860,7 +75866,7 @@ void main() {
     };
   }
 
-  // src/client/world.js
+  // src/client/world.ts
   init_three_module();
 
   // node_modules/three/examples/jsm/geometries/RoundedBoxGeometry.js
@@ -79056,7 +79062,7 @@ void main() {
     };
   }();
 
-  // src/mines.js
+  // src/mines.ts
   var CELL = 7;
   var MINE_HITS = 4;
   var first = CELL / 2;
@@ -79286,7 +79292,7 @@ void main() {
     return mine.veins.some((v) => z < v.z + 1.06 && z > v.z - 0.8 && Math.abs(x - v.x) < 1.5);
   }
 
-  // src/layout.js
+  // src/layout.ts
   var MIN_X = -120;
   var MAX_X = 200;
   var STARTS = [
@@ -79588,7 +79594,7 @@ void main() {
     };
   }
 
-  // src/look.js
+  // src/look.ts
   var LOOK_BODIES = [
     "Female_Adult_01",
     "Male_Adult_01"
@@ -79664,7 +79670,7 @@ void main() {
     };
   }
 
-  // src/client/flame.js
+  // src/client/flame.ts
   init_three_module();
   var clock = { value: 0 };
   function animateFire(seconds) {
@@ -79736,10 +79742,10 @@ void main() {
     return plume;
   }
 
-  // src/client/underground.js
+  // src/client/underground.ts
   init_three_module();
 
-  // src/passages.js
+  // src/passages.ts
   var routes = [
     [[9, 14, 9, 11], [15, 10, 15, 8], [11, 4, 15, 4]],
     [[10, 14, 13, 14], [12, 10, 12, 8], [12, 4, 15, 4]]
@@ -79763,7 +79769,7 @@ void main() {
   }));
   var fissureAt = (p) => fissures.find((f) => Math.hypot(f.x - p.x, f.z - p.z) < 1.65);
 
-  // src/client/high-country.js
+  // src/client/high-country.ts
   init_three_module();
   function heights(mine, group, lamps, rng2, { wood, stone, iron, lamp, quartz, pale }) {
     const mist = new MeshBasicMaterial({ color: pale ? 8452858 : 16760418 });
@@ -79996,7 +80002,7 @@ void main() {
     return { detail, animate };
   }
 
-  // src/client/maps.js
+  // src/client/maps.ts
   init_three_module();
   function mulberry322(seed) {
     let state = seed;
@@ -80261,7 +80267,7 @@ void main() {
     scene.background = holder.cube;
   }
 
-  // src/client/underground.js
+  // src/client/underground.ts
   function torchModel() {
     const torch = new Group();
     const handle = new Mesh(
@@ -80294,7 +80300,7 @@ void main() {
     calcite.roughness = 0.63;
     calcite.bumpScale = 0.085;
     for (const island of mine.stalagmites) {
-      let tower = function(dx, dz, r, h, phase) {
+      let tower2 = function(dx, dz, r, h, phase) {
         const profile = [];
         for (let k = 0; k <= 26; k++) {
           const t = k / 26;
@@ -80314,13 +80320,14 @@ void main() {
         shape.computeVertexNormals();
         shapes2.push(shape);
       };
+      var tower = tower2;
       const { x, z, radius, height } = island;
       const shapes2 = [];
       const seed = x * 0.27 + z * 0.81;
-      tower(0, 0, radius * 0.94, height, seed);
+      tower2(0, 0, radius * 0.94, height, seed);
       for (let n = 0; n < 10; n++) {
         const angle = n * 2.4 + seed, d = radius * (0.52 + 0.2 * (n % 3) / 2);
-        tower(
+        tower2(
           d * Math.cos(angle),
           d * Math.sin(angle),
           radius * (0.46 - 0.022 * n),
@@ -80625,7 +80632,7 @@ void main() {
     return { group, lamps, deposits, mouths, animate: high.animate };
   }
 
-  // src/client/wardrobe.js
+  // src/client/wardrobe.ts
   init_three_module();
   function bodyPanels(index, uv, female, head = false) {
     const parent2 = Uint32Array.from({ length: uv.count }, (_, i) => i);
@@ -80883,13 +80890,13 @@ void main() {
     };
   }
 
-  // src/client/angler.js
+  // src/client/angler.ts
   init_three_module();
 
-  // src/client/bushcraft.js
+  // src/client/bushcraft.ts
   init_three_module();
 
-  // src/fishing.js
+  // src/fishing.ts
   var ACTION_MS = { tools: 620, chop: 950, cut: 900, twist: 2200, craft: 1450 };
   var IMPACT = 0.6;
   var BANKS = [19, 40, 62].map((z) => ({
@@ -80926,7 +80933,7 @@ void main() {
     }
   }
 
-  // src/client/bushcraft.js
+  // src/client/bushcraft.ts
   var V = Vector3;
   var Q = Quaternion;
   var ease = MathUtils.smoothstep;
@@ -81124,7 +81131,7 @@ void main() {
     root2.visible = true;
   }
 
-  // src/client/angler.js
+  // src/client/angler.ts
   var V2 = Vector3;
   var up2 = new V2(0, 1, 0);
   var surface = new MeshStandardMaterial({ vertexColors: true, roughness: 0.82, side: DoubleSide });
@@ -81395,7 +81402,7 @@ void main() {
     points.needsUpdate = true;
   }
 
-  // src/client/pickaxe.js
+  // src/client/pickaxe.ts
   init_three_module();
   function makePick() {
     const pick12 = new Group();
@@ -81428,7 +81435,7 @@ void main() {
     return pick12;
   }
 
-  // src/client/tracks.js
+  // src/client/tracks.ts
   init_three_module();
   var textures = /* @__PURE__ */ new Map();
   function texture(kind) {
@@ -81503,7 +81510,7 @@ void main() {
     }
   }
 
-  // src/client/waymarks.js
+  // src/client/waymarks.ts
   init_three_module();
   function signFace(text2, width2) {
     const canvas2 = document.createElement("canvas");
@@ -81574,7 +81581,7 @@ void main() {
     }
   }
 
-  // src/client/cabin-view.js
+  // src/client/cabin-view.ts
   function insideCabin(cabin2, x, z) {
     const across = Math.abs(x - cabin2.x), along = z - cabin2.z;
     return across <= 2.1 && Math.abs(along) <= 1.7 || across < 0.56 && along > 1.7 && along < 2.4;
@@ -81593,7 +81600,7 @@ void main() {
     eye.y = focus.y + distance2;
   }
 
-  // src/client/motion.js
+  // src/client/motion.ts
   function approach(current, target, dt, seconds) {
     return current + (target - current) * -Math.expm1(-dt / seconds);
   }
@@ -81635,10 +81642,10 @@ void main() {
     for (let i = 0; i < steps2; i++) animal.update(elapsed / steps2);
   }
 
-  // src/client/stagger.js
+  // src/client/stagger.ts
   init_three_module();
 
-  // src/balance.js
+  // src/balance.ts
   function imbalance(stagger, now3) {
     if (!stagger) return 0;
     const t = (now3 - stagger.at) / stagger.duration;
@@ -81646,7 +81653,7 @@ void main() {
     return stagger.side * stagger.force * Math.sin(Math.PI * t) ** 2;
   }
 
-  // src/client/stagger.js
+  // src/client/stagger.ts
   var axis = new Vector3();
   var parent = new Quaternion();
   var turn = new Quaternion();
@@ -81687,7 +81694,7 @@ void main() {
     }
   }
 
-  // src/client/run.js
+  // src/client/run.ts
   init_three_module();
   var poses = [
     [34, -4, 4, -50],
@@ -81776,7 +81783,7 @@ void main() {
     ]);
   }
 
-  // src/client/collapse.js
+  // src/client/collapse.ts
   init_three_module();
   var CONTACTS = { knees: 0.49, hands: 1.12, body: 1.36 };
   var beats = [
@@ -81868,7 +81875,7 @@ void main() {
     ]);
   }
 
-  // src/client/marvels.js
+  // src/client/marvels.ts
   init_three_module();
   var RARITY_COLORS = [15327944, 8380554, 6272255, 13208575, 16758062];
   var TAU = Math.PI * 2;
@@ -82572,7 +82579,7 @@ void main() {
     };
   }
 
-  // src/client/forest.js
+  // src/client/forest.ts
   init_three_module();
 
   // node_modules/procedural-animals/src/animal.js
@@ -97993,10 +98000,10 @@ void RE_Direct_Eye(const in IncidentLight directLight, const in vec3 geometryPos
     return new Animal(s, data, opts);
   }
 
-  // src/client/cellar.js
+  // src/client/cellar.ts
   init_three_module();
 
-  // src/pack.js
+  // src/pack.ts
   function tools(p) {
     const kit = p.kit;
     const list = [["staff", "Walking stick"]];
@@ -98012,7 +98019,7 @@ void RE_Direct_Eye(const in IncidentLight directLight, const in vec3 geometryPos
     return c && Math.hypot(p.x - c.x - hatch.x, p.z - c.z - hatch.z) < 1.38;
   }
 
-  // src/client/cellar.js
+  // src/client/cellar.ts
   function carpentry(parent2, wood, stone) {
     const iron = new MeshStandardMaterial({ color: 4209203, metalness: 0.72, roughness: 0.48 });
     const brass = new MeshStandardMaterial({ color: 15186790, metalness: 0.4, roughness: 0.46, emissive: 5715477 });
@@ -98099,7 +98106,7 @@ void RE_Direct_Eye(const in IncidentLight directLight, const in vec3 geometryPos
     return room;
   }
 
-  // src/client/timber.js
+  // src/client/timber.ts
   init_three_module();
   function lumber(end) {
     const rand = mulberry322(end ? 121 : 415);
@@ -98309,7 +98316,7 @@ void RE_Direct_Eye(const in IncidentLight directLight, const in vec3 geometryPos
     return sections2;
   }
 
-  // src/client/lizard.js
+  // src/client/lizard.ts
   init_three_module();
   var { sin, cos, abs, PI: PI9 } = Math;
   var tau = 2 * PI9;
@@ -98514,7 +98521,7 @@ void RE_Direct_Eye(const in IncidentLight directLight, const in vec3 geometryPos
     return group;
   }
 
-  // src/client/range.js
+  // src/client/range.ts
   init_three_module();
   function cookstove(cabin2) {
     const stove = new Group();
@@ -98572,7 +98579,7 @@ void RE_Direct_Eye(const in IncidentLight directLight, const in vec3 geometryPos
     };
   }
 
-  // src/client/scenery.js
+  // src/client/scenery.ts
   init_three_module();
   function painted(geometry, color) {
     const tint = new Color(color);
@@ -98719,7 +98726,7 @@ void RE_Direct_Eye(const in IncidentLight directLight, const in vec3 geometryPos
     return animate;
   }
 
-  // src/client/forest.js
+  // src/client/forest.ts
   var width = MAX_X - MIN_X;
   var centerX = (MIN_X + MAX_X) / 2;
   var dummy = new Object3D();
@@ -99905,13 +99912,13 @@ ${shader.vertexShader}`.replace(
     }
   }
 
-  // src/client/snake.js
+  // src/client/snake.ts
   init_three_module();
 
-  // src/client/snake-skin.js
+  // src/client/snake-skin.ts
   init_three_module();
 
-  // src/snake-model/scales.js
+  // src/snake-model/scales.ts
   init_mouth();
   var ROWS = 96;
   var TURN = 0.174;
@@ -100121,7 +100128,7 @@ float plates(vec3 p, out float id, out vec3 from) {
     material.needsUpdate = true;
   }
 
-  // src/client/snake-eyes.js
+  // src/client/snake-eyes.ts
   init_three_module();
   var EYE17 = { gold: 15904798, copper: 14181916, green: 5616954, red: 14165532, silver: 12899036 };
   var PUPILS = {
@@ -100218,7 +100225,7 @@ vec3 galaxy(vec2 q) {
     });
   }
 
-  // src/client/snake-skin.js
+  // src/client/snake-skin.ts
   init_mouth();
   init_rattle();
   var PALETTES4 = {
@@ -100632,7 +100639,7 @@ vec3 galaxy(vec2 q) {
     };
   }
 
-  // src/client/snake.js
+  // src/client/snake.ts
   init_rattle();
   var animalWorkerPolicy = window.trustedTypes && window.trustedTypes.createPolicy ? window.trustedTypes.createPolicy("rattle-animal", {
     createScriptURL(url) {
@@ -100798,7 +100805,7 @@ vec3 galaxy(vec2 q) {
     });
   }
 
-  // src/client/world.js
+  // src/client/world.ts
   var reduceMotion2 = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   function createWorld(canvas2) {
     const renderer = new WebGLRenderer({ canvas: canvas2, antialias: true });
@@ -102403,7 +102410,7 @@ vec3 galaxy(vec2 q) {
     return next;
   }
 
-  // src/stride.js
+  // src/stride.ts
   var SPRINT_MS = 12e3;
   var RECOVERY_MS = 8e3;
   var STEP_MS = 65;
@@ -102412,7 +102419,7 @@ vec3 galaxy(vec2 q) {
     return Math.min(SPRINT_MS, ms + Math.max(0, rest) * SPRINT_MS / RECOVERY_MS);
   }
 
-  // src/client/specimen.js
+  // src/client/specimen.ts
   init_three_module();
   function createSnakePreview(canvas2, message) {
     const scene = new Scene();
@@ -102531,10 +102538,10 @@ vec3 galaxy(vec2 q) {
     };
   }
 
-  // src/standings.js
+  // src/standings.ts
   var LEAD_COST = 300;
 
-  // src/field-guide.js
+  // src/field-guide.ts
   var AMETHYST = "gem-2";
   function needsStone(guide2, id) {
     return Boolean(guide2 && !guide2.clues.includes(id) && (id === AMETHYST || !guide2.owned.includes(id) && !guide2.earned?.includes(id)));
@@ -102557,14 +102564,14 @@ vec3 galaxy(vec2 q) {
     return GUIDE.find((entry) => entry.id === id);
   }
   function knownForms(collection) {
-    return [...new Set(collection.map((snake) => snake.lineage).filter((id) => leadFor(id)))];
+    return [...new Set(collection.map((snake) => snake.lineage).filter((id) => Boolean(leadFor(id))))];
   }
   function tracking(you2) {
     if (!you2?.guide) return [];
     return GUIDE.filter((entry) => !you2.guide.owned.includes(entry.id) && (you2.collected.includes(entry.id) || you2.guide.clues.includes(entry.id) || you2.guide.earned?.includes(entry.id)));
   }
 
-  // src/client/forest-audio.js
+  // src/client/forest-audio.ts
   function rattleSamples(rate, rand = Math.random, voice = "dry") {
     const length = voice === "short" ? 0.49 + rand() * 0.27 : 0.97 + rand() * 0.47;
     const out = new Float32Array(Math.ceil((length + 0.03) * rate));
@@ -102726,7 +102733,7 @@ vec3 galaxy(vec2 q) {
     };
   }
 
-  // src/client/water-audio.js
+  // src/client/water-audio.ts
   function waterLevel({ x, z, water }) {
     if (water) return 1;
     const mine = mineAt(x);
@@ -102822,7 +102829,7 @@ vec3 galaxy(vec2 q) {
     return { update: update15, silence };
   }
 
-  // src/client/hiker-audio.js
+  // src/client/hiker-audio.ts
   var HIKER_RATE = 24e3;
   var tau2 = 2 * Math.PI;
   var contacts = Object.entries(CONTACTS);
@@ -102963,7 +102970,7 @@ vec3 galaxy(vec2 q) {
     return out;
   }
 
-  // src/client/audio.js
+  // src/client/audio.ts
   function createAudio() {
     let ctx = null;
     let water, forest, rattle2;
@@ -103170,7 +103177,7 @@ vec3 galaxy(vec2 q) {
     };
   }
 
-  // src/client/navigation.js
+  // src/client/navigation.ts
   function directionArrow(bearing) {
     return ["\u2191", "\u2196", "\u2190", "\u2199", "\u2193", "\u2198", "\u2192", "\u2197"][(Math.round(bearing * 4 / Math.PI) % 8 + 8) % 8];
   }
@@ -103344,7 +103351,7 @@ vec3 galaxy(vec2 q) {
     ctx.restore();
   }
 
-  // src/client/legend.js
+  // src/client/legend.ts
   var $3 = (id) => document.getElementById(id);
   var RARITY = ["Common", "Uncommon", "Rare", "Epic", "Legendary"];
   function make(tag, name = "", text2 = "", ...children) {
@@ -103768,7 +103775,7 @@ vec3 galaxy(vec2 q) {
     };
   }
 
-  // src/client/guide.js
+  // src/client/guide.ts
   var $4 = (id) => document.getElementById(id);
   var STORE = "trail-tips";
   var TIPS = {
@@ -103859,7 +103866,7 @@ vec3 galaxy(vec2 q) {
     };
   }
 
-  // src/client/main.js
+  // src/client/main.ts
   var gate = document.getElementById("gate");
   var play = document.getElementById("play");
   var canvas = document.getElementById("trail");

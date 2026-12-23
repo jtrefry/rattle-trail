@@ -23,7 +23,7 @@ function replay(session) {
     const run=spawn(binary,{stdio:["pipe","pipe","inherit"]}), parts=[];
     run.on("error",reject);
     run.stdout.on("data",part=>parts.push(part));
-    run.on("close",()=>resolve(Buffer.concat(parts).toString().trim().split("\n").map(line=>line && JSON.parse(line))));
+    run.on("close",code=>code ? reject(Error("the replay stopped")) : resolve(Buffer.concat(parts).toString().trim().split("\n").map(line=>line && JSON.parse(line))));
     run.stdin.end(JSON.stringify(session));
   });
 }
