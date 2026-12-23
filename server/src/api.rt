@@ -5,8 +5,10 @@
 
 use std::time::Duration;
 
+use axum::http::StatusCode;
+use axum::HttpError;
 use http::{Client, HeaderMap, Limits, Method};
-use json::Value;
+use json::{FromJson, ToJson, Value};
 
 pub struct Api {
     client: Client,
@@ -27,36 +29,73 @@ impl Api {
         !self.url.is_empty()
     }
 
-    /// Any answer at all: its status and body. `None` means no API answered.
-    pub fn send(&self, method: Method, path: &str, body: &str) -> Option<(u16, Vec<u8>)> {
+    /// Read something.
+    pub fn get<T: FromJson>(&self, path: &str) -> Result<T, HttpError> {
+        self.send(Method::Get, path, "")
+    }
+
+    /// Do something that needs no more than its path.
+    pub fn act<T: FromJson>(&self, path: &str) -> Result<T, HttpError> {
+        self.send(Method::Post, path, "")
+    }
+
+    pub fn post<T: FromJson>(&self, path: &str, body: &impl ToJson) -> Result<T, HttpError> {
+        self.send(Method::Post, path, &text(body)?)
+    }
+
+    pub fn put<T: FromJson>(&self, path: &str, body: &impl ToJson) -> Result<T, HttpError> {
+        self.send(Method::Put, path, &text(body)?)
+    }
+
+    /// Whether the API answers at all.
+    pub fn health(&self) -> Result<(), HttpError> {
+        self.exchange(Method::Get, "/health", "").map(|_| ())
+    }
+
+    fn send<T: FromJson>(&self, method: Method, path: &str, body: &str) -> Result<T, HttpError> {
+        let answer = self.exchange(method, path, body)?;
+        let value = json::from_slice(&answer).ok().and_then(|value| json::from_value(&value).ok());
+        value.ok_or_else(|| {
+            eprintln!("api: {path}: an answer this server cannot read");
+            offline()
+        })
+    }
+
+    /// The body of a good answer. The API's own refusals pass through, since
+    /// its words are for players.
+    fn exchange(&self, method: Method, path: &str, body: &str) -> Result<Vec<u8>, HttpError> {
         if !self.ready() {
-            return None;
+            return Err(offline());
         }
         let mut headers = HeaderMap::new();
-        headers.insert("Authorization", format!("Bearer {}", self.key)).ok()?;
+        headers.insert("Authorization", format!("Bearer {}", self.key)).map_err(|_| offline())?;
         if !body.is_empty() {
-            headers.insert("Content-Type", "application/json").ok()?;
+            headers.insert("Content-Type", "application/json").map_err(|_| offline())?;
         }
-        match self.client.send(method, &format!("{}{path}", self.url), &headers, body.as_bytes()) {
-            Ok(response) => Some((response.status().as_u16(), response.body().to_vec())),
-            Err(error) => {
-                eprintln!("api: {path}: {error}");
-                None
-            }
+        let answer = self.client.send(method, &format!("{}{path}", self.url), &headers, body.as_bytes());
+        let response = answer.map_err(|error| {
+            eprintln!("api: {path}: {error}");
+            offline()
+        })?;
+        let status = response.status();
+        if status == StatusCode::OK {
+            return Ok(response.body().to_vec());
         }
+        eprintln!("api: {path} answered {}", status.as_u16());
+        // A refused key is this server's fault, not the player's.
+        if status == StatusCode::UNAUTHORIZED {
+            return Err(offline());
+        }
+        let reason = json::from_slice(response.body()).ok();
+        let reason = reason.as_ref().and_then(|value| value.get("error")).and_then(Value::as_str);
+        Err(HttpError::new(status, reason.unwrap_or("api offline")))
     }
+}
 
-    pub fn get(&self, path: &str) -> Option<Value> {
-        let (status, body) = self.send(Method::Get, path, "")?;
-        if status == 200 { json::from_slice(&body).ok() } else { None }
-    }
+fn text(body: &impl ToJson) -> Result<String, HttpError> {
+    json::to_string(&body.to_json()).map_err(|_| HttpError::internal("could not write a request"))
+}
 
-    pub fn post(&self, path: &str, body: &str) -> Option<Value> {
-        let (status, answer) = self.send(Method::Post, path, body)?;
-        if status != 200 {
-            eprintln!("api: {path} answered {status}");
-            return None;
-        }
-        json::from_slice(&answer).ok()
-    }
+fn offline() -> HttpError {
+    HttpError::unavailable("api offline")
 }

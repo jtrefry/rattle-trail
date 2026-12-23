@@ -7,7 +7,6 @@
 #![dialect(Rust)]
 
 mod accounts;
-mod fault;
 mod looks;
 mod records;
 mod routes;

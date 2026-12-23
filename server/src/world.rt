@@ -12,16 +12,16 @@ use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use axum::http::{Method, Response};
+use axum::http::{Response, StatusCode};
 use axum::ws::{Message, WebSocket, WebSocketSender};
-use json::Value;
+use json::{FromJson, ToJson, Value};
 use web::{Passkeys, Sessions};
 
-use crate::accounts::version_of;
+use crate::accounts::Record;
 use crate::api::Api;
 use crate::config::Config;
 use crate::game::look::Look;
-use crate::game::out::{str_in, Out};
+use crate::game::out::str_in;
 use crate::game::state::{Claim, Effect, Game, Key, Score};
 use crate::game::store::{write_batch, Store};
 use crate::game::trail::Known;
@@ -116,6 +116,34 @@ impl Outgoing {
 enum Errand {
     Score(Score, Key),
     Claim(Claim),
+}
+
+// What the API takes and answers. See `api/src/routes.rt`.
+
+#[derive(ToJson)]
+#[allow(non_snake_case)]
+struct NewClaim<'a> {
+    newbornId: &'a str,
+    account: &'a str,
+}
+
+#[derive(ToJson)]
+struct NewScore<'a> {
+    id: &'a str,
+    role: &'a str,
+    account: &'a str,
+    points: i64,
+}
+
+#[derive(ToJson)]
+struct NewNewborns {
+    count: usize,
+    places: Vec<String>,
+}
+
+#[derive(FromJson)]
+struct Newborns {
+    newborns: Vec<Value>,
 }
 
 pub struct World {
@@ -233,20 +261,20 @@ impl World {
         if let Some(version) = lock(&self.versions).get(account) {
             return Some(*version);
         }
-        let record = self.api.get(&format!("/accounts/{account}"))?;
+        let record: Record = self.api.get(&format!("/accounts/{account}")).ok()?;
         self.learn(&record);
         // Another request may have learned a later one meanwhile.
-        lock(&self.versions).get(account).copied().or(Some(version_of(&record)))
+        lock(&self.versions).get(account).copied().or(Some(record.version))
     }
 
     /// Remember an account's version. An older answer never replaces a newer.
-    pub fn learn(&self, record: &Value) {
+    pub fn learn(&self, record: &Record) {
         let mut versions = lock(&self.versions);
         if versions.len() >= MOST_VERSIONS {
             versions.clear();
         }
-        let kept = versions.entry(str_in(record, "account").to_string()).or_insert(0);
-        *kept = (*kept).max(version_of(record));
+        let kept = versions.entry(record.account.clone()).or_insert(0);
+        *kept = (*kept).max(record.version);
     }
 
     /// Give a browser its account. A version above zero has a passkey.
@@ -317,7 +345,8 @@ impl World {
         known.name = self
             .api
             .get(&format!("/accounts/{account}"))
-            .map(|record| str_in(&record, "username").to_string());
+            .ok()
+            .map(|record: Record| record.username);
         if str_in(data, "role") == "snake" {
             let id = str_in(data, "snakeId");
             if id.is_empty() || !id.bytes().all(|byte| byte.is_ascii_digit()) {
@@ -326,12 +355,13 @@ impl World {
             known.snake = self
                 .api
                 .get(&format!("/snakes/{id}"))
-                .filter(|snake| str_in(snake, "owner").eq_ignore_ascii_case(account));
+                .ok()
+                .filter(|snake: &Value| str_in(snake, "owner").eq_ignore_ascii_case(account));
         } else {
             known.look = self
                 .api
                 .get(&format!("/hikers/{account}"))
-                .and_then(|look| Look::from_value(&look));
+                .ok();
         }
         known
     }
@@ -388,25 +418,24 @@ impl World {
     }
 
     fn send_claim(&self, claim: &Claim) {
-        let mut body = Out::new();
-        body.str("newbornId", &claim.id);
-        body.str("account", &claim.owner);
-        let taken = match self.api.send(Method::Post, "/claims", &body.finish()) {
-            Some((200, _)) => Some(true),
+        let new = NewClaim { newbornId: &claim.id, account: &claim.owner };
+        let taken = match self.api.post::<Value>("/claims", &new) {
+            Ok(_) => Some(true),
             // Somebody else has it, or it is not a newborn.
-            Some((404 | 409, _)) => Some(false),
-            _ => None,
+            Err(refused) if matches!(refused.status(), StatusCode::NOT_FOUND | StatusCode::CONFLICT) => Some(false),
+            Err(_) => None,
         };
         self.with(|game| game.claim_sent(claim, taken));
     }
 
     fn send_score(&self, score: &Score) -> bool {
-        let mut body = Out::new();
-        body.str("id", &score.id);
-        body.str("role", &score.role);
-        body.str("account", &score.account);
-        body.num("points", score.points);
-        self.api.post("/scores", &body.finish()).is_some()
+        let new = NewScore {
+            id: &score.id,
+            role: &score.role,
+            account: &score.account,
+            points: score.points.round() as i64,
+        };
+        self.api.post::<Value>("/scores", &new).is_ok()
     }
 
     /// Keep the trail and the API in step, every five seconds.
@@ -416,10 +445,8 @@ impl World {
             if !listed {
                 // Only at the start: later, a claim could cross with the list
                 // and put a claimed snake back on the trail.
-                if let Some(Value::Array(snakes)) =
-                    self.api.get("/newborns").and_then(|list| list.get("newborns").cloned())
-                {
-                    self.with(|game| game.sync_newborns(&snakes));
+                if let Ok(Newborns { newborns }) = self.api.get("/newborns") {
+                    self.with(|game| game.sync_newborns(&newborns));
                     listed = true;
                 }
             } else {
@@ -445,13 +472,9 @@ impl World {
 
     fn hatch(&self) {
         let Some(places) = self.with(Game::births_due) else { return };
-        let names: Vec<String> = places.iter().map(|place| place.to_string()).collect();
-        let mut body = Out::new();
-        body.num("count", names.len() as f64);
-        body.raw("places", &crate::game::out::strings(&names));
-        let answer = self.api.post("/newborns", &body.finish());
-        if let Some(Value::Array(created)) = answer.and_then(|answer| answer.get("newborns").cloned()) {
-            self.with(|game| game.births(&created));
+        let places: Vec<String> = places.iter().map(|place| place.to_string()).collect();
+        if let Ok(Newborns { newborns }) = self.api.post("/newborns", &NewNewborns { count: places.len(), places }) {
+            self.with(|game| game.births(&newborns));
         }
     }
 }

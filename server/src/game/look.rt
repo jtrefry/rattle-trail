@@ -3,16 +3,17 @@
 
 //! What a hiker wears. The choices mirror `src/look.js`.
 
-use json::Value;
+use json::{DecodeError, FromJson, Schema, ToJson, Value};
 
-use super::out::{as_num, str_in, Out};
+use super::out::{as_num, str_in, text_of};
 
 const BODIES: [&str; 2] = ["Female_Adult_01", "Male_Adult_01"];
 const SKINS: [&str; 6] = ["fair", "tan", "olive", "brown", "deep", "ruddy"];
 const HAIRS: [&str; 6] = ["black", "brown", "auburn", "blond", "gray", "white"];
 pub const CLOTH: [&str; 8] = ["pine", "slate", "clay", "moss", "rust", "sand", "navy", "wine"];
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, ToJson, Schema)]
+/// What a hiker wears.
 pub struct Look {
     body: String,
     height: i64,
@@ -22,6 +23,13 @@ pub struct Look {
     pants: String,
     boots: String,
     pub pack: String,
+}
+
+/// Refuses anything the wardrobe does not offer.
+impl FromJson for Look {
+    fn from_json(value: &Value) -> Result<Look, DecodeError> {
+        Look::from_value(value).ok_or(DecodeError::new("not a look from the wardrobe"))
+    }
 }
 
 impl Look {
@@ -71,16 +79,8 @@ impl Look {
         }
     }
 
-    pub fn to_json(&self) -> String {
-        let mut out = Out::new();
-        out.str("body", &self.body);
-        out.num("height", self.height as f64);
-        out.str("skin", &self.skin);
-        out.str("hair", &self.hair);
-        out.str("shirt", &self.shirt);
-        out.str("pants", &self.pants);
-        out.str("boots", &self.boots);
-        out.str("pack", &self.pack);
-        out.finish()
+    /// As JSON text, for the messages that hold one.
+    pub fn text(&self) -> String {
+        text_of(&self.to_json())
     }
 }

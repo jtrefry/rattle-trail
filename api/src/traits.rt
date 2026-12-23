@@ -8,7 +8,9 @@ use std::io::Read;
 
 use json::{Number, Value};
 
-use crate::fault::Fault;
+use tiny_api::axum::HttpError;
+
+use crate::records::store_failed;
 
 const PALETTES: [&str; 20] = [
     "sand", "rust", "olive", "slate", "cream", "charcoal", "copper", "moss", "clay", "ash",
@@ -113,7 +115,7 @@ pub struct Draw {
 
 /// Draw a full set of traits. An epic set decides the ones that make its look,
 /// and chance decides the rest.
-pub fn draw(epic: Option<&'static str>) -> Result<Draw, Fault> {
+pub fn draw(epic: Option<&'static str>) -> Result<Draw, HttpError> {
     let mut palette = pick(&PALETTES)?;
     let mut pattern = pick(&PATTERNS)?;
     let mut contrast = pick(&CONTRASTS)?;
@@ -160,7 +162,7 @@ pub fn draw(epic: Option<&'static str>) -> Result<Draw, Fault> {
 }
 
 /// A rare trait for one newborn in twenty.
-pub fn draw_rare() -> Result<Option<&'static str>, Fault> {
+pub fn draw_rare() -> Result<Option<&'static str>, HttpError> {
     if random(20)? != 0 {
         return Ok(None);
     }
@@ -169,7 +171,7 @@ pub fn draw_rare() -> Result<Option<&'static str>, Fault> {
 
 /// An epic set for one newborn in thirty. In 10,000 snakes that is enough for
 /// every set to reach its cap.
-pub fn draw_epic() -> Result<Option<&'static str>, Fault> {
+pub fn draw_epic() -> Result<Option<&'static str>, HttpError> {
     if random(30)? != 0 {
         return Ok(None);
     }
@@ -177,9 +179,9 @@ pub fn draw_epic() -> Result<Option<&'static str>, Fault> {
 }
 
 /// A random place in a list of `count` items.
-pub fn index_below(count: usize) -> Result<usize, Fault> {
-    let count = u32::try_from(count).map_err(|_| Fault::Store)?;
-    usize::try_from(random(count)?).map_err(|_| Fault::Store)
+pub fn index_below(count: usize) -> Result<usize, HttpError> {
+    let count = u32::try_from(count).map_err(|_| store_failed())?;
+    usize::try_from(random(count)?).map_err(|_| store_failed())
 }
 
 fn text(name: &str, value: &str) -> (String, Value) {
@@ -190,12 +192,12 @@ fn number(name: &str, value: u32) -> (String, Value) {
     (name.to_string(), Value::Number(Number::I64(i64::from(value))))
 }
 
-fn pick(items: &[&'static str]) -> Result<&'static str, Fault> {
-    items.get(index_below(items.len())?).copied().ok_or(Fault::Store)
+fn pick(items: &[&'static str]) -> Result<&'static str, HttpError> {
+    items.get(index_below(items.len())?).copied().ok_or_else(store_failed)
 }
 
 /// One of the names, as often as its share of 1,000 says.
-fn weighed(items: &[(&'static str, u32)]) -> Result<&'static str, Fault> {
+fn weighed(items: &[(&'static str, u32)]) -> Result<&'static str, HttpError> {
     let mut left = random(1_000)?;
     for (name, share) in items {
         match left.checked_sub(*share) {
@@ -203,16 +205,16 @@ fn weighed(items: &[(&'static str, u32)]) -> Result<&'static str, Fault> {
             None => return Ok(*name),
         }
     }
-    Err(Fault::Store)
+    Err(store_failed())
 }
 
 /// A number below `limit`, which must not be zero. The bias from the
 /// remainder is under one part in 4,000 for every limit used here.
-fn random(limit: u32) -> Result<u32, Fault> {
+fn random(limit: u32) -> Result<u32, HttpError> {
     let mut bytes = [0u8; 4];
-    let mut file = File::open("/dev/urandom").map_err(|_| Fault::Store)?;
-    file.read_exact(&mut bytes).map_err(|_| Fault::Store)?;
-    u32::from_le_bytes(bytes).checked_rem(limit).ok_or(Fault::Store)
+    let mut file = File::open("/dev/urandom").map_err(|_| store_failed())?;
+    file.read_exact(&mut bytes).map_err(|_| store_failed())?;
+    u32::from_le_bytes(bytes).checked_rem(limit).ok_or_else(store_failed)
 }
 
 #[cfg(test)]

@@ -2321,9 +2321,7 @@ impl Game {
     }
 
     pub fn save_look(&mut self, account: &str, look: &Look) {
-        if let Ok(value) = json::from_str(&look.to_json()) {
-            self.store.put(&format!("look:{account}"), &value);
-        }
+        self.store.put(&format!("look:{account}"), &json::to_value(look));
     }
 
     /// Dress a player who is already on the trail.
