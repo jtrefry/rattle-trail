@@ -2,6 +2,8 @@
 
 A 3D hiking game. The public trail is at [testnet.rattletrail.com](https://testnet.rattletrail.com) while production is still being finished. Hikers cross a shared forest without getting bitten. Snake players hide and strike. On a hike, a hiker can also search for newborn rattlesnakes to claim, and explore two mines for gems.
 
+It is also the reference app for two open source frameworks for building with AI in [Rattle](https://github.com/anthropics/rattle): [Rattle Web](https://github.com/jtrefry/rattle-web) serves the page, the accounts, and the live trail, and [Rattle Tiny API](https://github.com/jtrefry/rattle-tiny-api) keeps the records. The compiler proves that neither server can panic. To see how a whole app fits together, read [`server/`](server/README.md) and [`api/`](api/README.md).
+
 Lasting snake and score records stay on the private Rattle API in [`api/`](api/), built on the `rattle-tiny-api` framework. Players talk to `testnet.rattletrail.com`.
 
 ## Play the local build
