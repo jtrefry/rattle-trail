@@ -33,7 +33,7 @@ export function snakeLookKey(person) {
   return [
     look.palette, look.hue, look.pattern, look.contrast, look.build, look.headMark,
     look.belly, look.eye, look.tailBand, look.markSeed, look.rare, look.homage,
-    look.rattleCount, look.stage, look.pupil,
+    look.rattleCount, look.stage, look.pupil, look.fangs,
   ].join(":");
 }
 
@@ -72,6 +72,7 @@ export async function createTrailSnake(look, options) {
       // and keep the original seeded size variation on the adult diamondback.
       ...(young ? { size: young.size, youth: youthOf(traits) } : {}),
       rattleSegs: ringCount({ ...traits, stage }),
+      fangs: traits.fangs,
       rattleSplit: traits.rare === "splitRattle",
       shape: { girth: (GIRTH[traits.build] || 1) * (young?.girth ?? 1), head: young?.head ?? 1 },
       coat: {

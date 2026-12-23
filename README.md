@@ -252,9 +252,9 @@ The contracts hold a snake's traits and the addresses of its three pictures: new
 
 ![Four snakes, each as a newborn, a juvenile, and an adult](docs/images/snake-stages.webp)
 
-The scene is the snake's birthplace, one of eleven. Most pupils are slits. The rarest are galaxies.
+The scene is the snake's birthplace, one of eleven. Most pupils are slits. The rarest are galaxies. Most fangs are ivory. The rarest are gold and crystal.
 
-![The eleven birthplaces, and the six kinds of pupil](docs/images/snake-traits.webp)
+![The eleven birthplaces, the six kinds of pupil, and the eight kinds of fang](docs/images/snake-traits.webp)
 
 - We draw the pictures before a snake is born, from the game's own 3D snake: see [`tools/snakes`](tools/snakes/stock.mjs). No player's browser takes part.
 - The signed mint pass includes the snake's traits and picture addresses, so a player cannot mint a rarer snake than the one they found, or choose its picture.

@@ -12,9 +12,9 @@ const mix = (rows, at) => {
   return a[1] + (b[1] - a[1]) * t;
 };
 // Half the width between the lips, from the corner of the mouth to the front.
-const ABOVE = [[0, .20], [.14, .285], [.30, .300], [.46, .276], [.60, .246], [.72, .219], [.84, .190], [.94, .150], [1.02, .100]];
-const BELOW = [[0, .15], [.20, .258], [.45, .246], [.70, .192], [.86, .152], [1.00, .084]];
-const LIP = .030;
+const ABOVE = [[0, .13], [.07, .20], [.14, .252], [.30, .290], [.46, .270], [.60, .242], [.72, .214], [.84, .180], [.94, .134], [1.02, .08]];
+const BELOW = [[0, .11], [.08, .19], [.20, .250], [.45, .238], [.70, .180], [.86, .128], [.95, .082], [1.00, .05]];
+const LIP = .022;
 
 /** How narrow a young head is there, next to an adult's: the jaw muscles are
  * still small, and the snout grows square with age. */
@@ -26,14 +26,14 @@ export const slim = (along, youth) => {
 export const hollow = (along, youth, jaw) => mix(jaw ? BELOW : ABOVE, along) * slim(along, youth) - LIP;
 
 const both = (a, b, k) => { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.max(a, b) + h * h * k * .25; };
-const open = (x, along, wide) => both(Math.abs(x) - wide, Math.max(.02 - along, along - .955 + .9 * x * x), .05);
+const open = (x, along, wide) => both(Math.abs(x) - wide, Math.max(.02 - along, along - .945 + 2.2 * x * x), .09);
 
 /** Distance to the space above the floor of the mouth: a bowl, with the
  * tongue's sheath along its middle. */
 export const floorOf = youth => (x, y, along) => {
   const wide = Math.max(.02, hollow(along, youth, true)), at = Math.min(1.2, Math.abs(x) / wide);
   const sheath = .008 * Math.exp(-((x / .030) ** 2)) * Math.min(1, Math.max(0, (.62 - along) / .12));
-  return both(open(x, along, wide), .054 + .045 * at ** 3 + sheath - y, .03) * .8;
+  return both(open(x, along, wide), .040 + .055 * at ** 3 + sheath - y, .03) * .8;
 };
 /** Distance to the space under the roof of the mouth. */
 export const roofOf = youth => (x, y, along) => {
@@ -50,21 +50,35 @@ export function mouthAt(x, y, along, turn, back, inward, youth, jaw) {
   return Math.max(-1, Math.min(1, facing, (wide + .008 - Math.abs(x)) / .016, high / .012, (.97 - along) / .02, (along + .06) / .02));
 }
 
-export const FANG = { long: .285, apart: .128, sheath: .085 };
+const FANG = { long: .285, apart: .128 };
+/** The kinds of fang, in the order the skin shader numbers them. */
+export const FANGS = ["ivory", "long", "chipped", "double", "venom", "obsidian", "golden", "crystal"];
 
 /** Adds the fangs, folded back along the roof as they are in a closed mouth. */
-export function sculptFangs(model, base, long, youth) {
+export function sculptFangs(model, base, long, youth, kind) {
   const wide = FANG.apart * slim(.72, youth), part = { bone: "fang", group: "fang", part: "fang" };
-  for (const side of [1, -1]) {
+  const reach = kind === "long" ? 1.38 : 1, stout = kind === "crystal" ? 1.25 : kind === "long" ? 1.12 : 1;
+  const fang = (across, size, end) => {
     // Curved, so the tips point back at the throat once they swing out.
-    const at = t => [base[0] + side * wide * long, base[1] + long * (.075 * t ** 2 - .012 * Math.sin(Math.PI * t)), base[2] - long * FANG.long * t];
-    const thick = t => long * (.0205 * (1 - t) ** .75 + .0012);
-    for (let i = 0; i < 12; i++) model.cone({ ...part, tag: "fang", a: at(i / 12), b: at((i + 1) / 12), ra: thick(i / 12), rb: thick((i + 1) / 12), k: .002 * long });
-    model.ell({ ...part, tag: "sheath", c: at(.09), r: [.034 * long, .040 * long, .066 * long], axis: [0, .05, -1], k: .012 * long });
+    const at = t => [base[0] + across * long, base[1] + long * size * (.075 * t ** 2 - .012 * Math.sin(Math.PI * t)), base[2] - long * FANG.long * size * t];
+    const thick = t => long * stout * (.0205 * (1 - t) ** .75 + .0012);
+    for (let i = 0; i < 12 * end; i++) model.cone({ ...part, tag: "fang", a: at(i / 12), b: at((i + 1) / 12), ra: thick(i / 12), rb: thick((i + 1) / 12), k: .002 * long });
+    return at;
+  };
+  for (const side of [1, -1]) {
+    // One broke off short. It will grow back in a real snake, but not in this one.
+    const at = fang(side * wide, reach, kind === "chipped" && side === 1 ? .58 : 1);
+    // A new fang often grows in next to the old one.
+    if (kind === "double") fang(side * (wide - .052), .84, 1);
+    if (kind === "venom") {
+      const tip = at(1);
+      model.ell({ ...part, tag: "drop", c: [tip[0], tip[1], tip[2] - .012 * long], r: [.0145 * long, .0145 * long, .021 * long], k: .006 * long });
+    }
+    model.ell({ ...part, tag: "sheath", c: [base[0] + side * (wide - (kind === "double" ? .022 : 0)) * long, base[1], base[2] - .026 * long], r: [(kind === "double" ? .058 : .034) * long, .040 * long, .066 * long], axis: [0, .05, -1], k: .012 * long });
   }
 }
 
 /** The space the fangs take up. */
 export function fangBox(base, long) {
-  return { bmin: [-.2 * long, base[1] - .09 * long, base[2] - (FANG.long + .03) * long], bmax: [.2 * long, base[1] + .12 * long, base[2] + .09 * long] };
+  return { bmin: [-.2 * long, base[1] - .09 * long, base[2] - (FANG.long * 1.4 + .04) * long], bmax: [.2 * long, base[1] + .16 * long, base[2] + .09 * long] };
 }

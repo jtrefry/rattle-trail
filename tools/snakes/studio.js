@@ -320,7 +320,7 @@ async function picture(traits, stage, size) {
   if (place.stones) {
     const skin = texture(tiled(pictures.rock, 512, 1));
     for (let i = 0; i < place.stones; i++) {
-      const wide = .018 + random() ** 3 * .10, shape = new THREE.IcosahedronGeometry(wide, 4), at = shape.attributes.position;
+      const wide = .018 + random() ** 3 * .10, shape = new THREE.SphereGeometry(wide, 32, 20), at = shape.attributes.position;
       const bend = [random() * 6, random() * 6, random() * 6];
       for (let k = 0; k < at.count; k++) {
         const x = at.getX(k) / wide, y = at.getY(k) / wide, z = at.getZ(k) / wide;

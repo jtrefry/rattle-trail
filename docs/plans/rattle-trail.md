@@ -215,6 +215,7 @@ Close traits, readable when a snake is selected:
 - `belly`: cream, yellow, gray, rose
 - `eye`: gold, copper, green, red, silver
 - `pupil`: slit (80%), wide (12%), round (5%), star (1.5%), ember (1%), galaxy (0.5%). A slit is the natural one. A galaxy takes the snake's eye color.
+- `fangs`: ivory (77%), long (9%), chipped (6%), double (4.5%), venom (1.5%), obsidian (1%), golden (0.5%), crystal (0.5%). Ivory is the natural one. They show when the mouth is open.
 - `tailBand`: none, single, double
 - `markSeed`: unique blotch, band, and speckle placement
 
@@ -226,7 +227,7 @@ Birth trait, shown only in the pictures:
   - Rare: gemMine (1.7%), thunderstorm (1.7%), firstSnow (1.6%)
   - Very rare: northernLights (0.5%), meteorShower (0.5%)
 
-`pupil` and `birthplace` are drawn apart from the rare traits below, so one snake can have all three. The shares are chances, not caps.
+`pupil`, `fangs` and `birthplace` are drawn apart from the rare traits below, so one snake can have all four. The shares are chances, not caps.
 
 Behavior and age traits stay separate:
 

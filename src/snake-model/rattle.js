@@ -79,6 +79,15 @@ export function sculptRattle(model, bone, end, tail, count, split) {
     };
   };
   if (split) { rattle(1); rattle(-1); } else rattle(0);
-  // The tail swells to meet it.
-  model.ell({ bone, tag: "tailtip", c: [0, y0 * .95, end[2] + tail * 1.2], r: [tail * (split ? 1.32 : 1.14), high * .94, tail * 2.2], k: tail * .6 });
+  // The tail takes the shape of the first ring, and its last scales lap over it.
+  const from = end[2] + tail * 5.5, to = z0 - high * .20, long_ = from - to;
+  const sleeve = model.ell({ bone, tag: "tailtip", c: [0, y0, (from + to) / 2], r: [high * 2, high * 2, long_], k: tail * .3 });
+  sleeve.measure = (x, y, z) => {
+    const t = clamp((from - z) / long_, 0, 1), ease = t * t * (3 - 2 * t), lip = Math.max(0, t - .93) / .07;
+    // From the round of the body to two lobes high and narrow, then in over the ring.
+    const wide = (tail * (1.04 + (split ? .62 : -.02) * ease)) * (1 - .10 * lip * lip), tall = (tail + (high * 1.03 - tail) * ease) * (1 - .06 * lip * lip);
+    const mid = end[1] + (y0 - end[1]) * ease, qx = x / wide, qy = (y - mid) / tall, k0 = Math.hypot(qx, qy);
+    const side = k0 * (k0 - 1) / Math.max(1e-6, Math.hypot(qx / wide, qy / tall));
+    return Math.max(side, z - from, to - z) * .8;
+  };
 }

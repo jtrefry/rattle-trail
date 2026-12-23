@@ -53,6 +53,7 @@ export function sculptSnake(m, rig, params) {
   }
   // thin tail tip: overlapping ellipsoids that the pipeline inflates at coarse tiers (minThick)
   for (let i = SPINE - 12; i < SPINE; i++) {
+    if (viper && i === SPINE - 1) break; // rattle.js shapes the end
     const a = J['v' + i], b = J['v' + (i + 1)], rr = (hwAt[i] + hwAt[i + 1]) * 0.5;
     m.ell({ tag: 'tailtip', bone: 'spine' + i, c: lerp(a, b, 0.5), axis: norm(sub(a, b)), r: [rr * 0.98, rr * 0.98, Math.hypot(...sub(a, b)) * 0.62], k: 0, thin: true });
   }
@@ -100,7 +101,7 @@ export function sculptSnake(m, rig, params) {
 
   // ---------------------------------------------------------------- FANGS (rattlesnake)
   if (viper) {
-    sculptFangs(m, J.fangBase, hL, params.youth ?? 0);
+    sculptFangs(m, J.fangBase, hL, params.youth ?? 0, params.fangs);
   }
 
   // ---------------------------------------------------------------- RATTLE

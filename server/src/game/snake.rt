@@ -72,14 +72,14 @@ impl Stage {
 }
 
 /// The fields of a snake that other players see.
-const LOOKS: [&str; 18] = [
+const LOOKS: [&str; 19] = [
     "hue", "contrast", "build", "headMark", "homage", "palette", "pattern", "rare", "belly", "eye",
     "tailBand", "markSeed", "rattleCount", "temperament", "stage", "ageDays", "pupil",
-    "birthplace",
+    "birthplace", "fangs",
 ];
-const TRAITS: [&str; 16] = [
+const TRAITS: [&str; 17] = [
     "palette", "pattern", "markSeed", "rare", "contrast", "belly", "eye", "tailBand", "rattleCount",
-    "build", "hue", "headMark", "homage", "temperament", "pupil", "birthplace",
+    "build", "hue", "headMark", "homage", "temperament", "pupil", "birthplace", "fangs",
 ];
 
 fn fields_of(record: &Value, names: &[&str]) -> String {

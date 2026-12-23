@@ -1163,7 +1163,7 @@ function traitLine(data) {
 }
 
 function snakeTraits(traits) {
-  const parts = [traits.palette, traits.pattern, traits.rare, traits.pupil && traits.pupil !== "slit" ? traits.pupil + " eyes" : "", traits.distinction, traits.stage, traits.ageDays != null ? `${traits.ageDays}d` : ""]
+  const parts = [traits.palette, traits.pattern, traits.rare, traits.pupil && traits.pupil !== "slit" ? traits.pupil + " eyes" : "", traits.fangs && traits.fangs !== "ivory" ? traits.fangs + " fangs" : "", traits.distinction, traits.stage, traits.ageDays != null ? `${traits.ageDays}d` : ""]
     .filter(Boolean);
   return parts.join(" · ");
 }

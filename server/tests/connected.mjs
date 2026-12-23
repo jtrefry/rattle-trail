@@ -108,8 +108,8 @@ try {
     assert.notEqual(snake.id,minted.id);
     // The birth time and the mark seed, where the contract looks for them.
     const number=BigInt(snake.chainTraits);
-    assert.equal(number>>136n,BigInt(snake.bornAt));
-    assert.equal((number>>112n)&0xffffffn,BigInt(snake.markSeed));
+    assert.equal(number>>144n,BigInt(snake.bornAt));
+    assert.equal((number>>120n)&0xffffffn,BigInt(snake.markSeed));
     assert.equal(snake.chainPictures,"0x"+"a".repeat(64)+"b".repeat(64)+"c".repeat(64));
   }
   console.log(born.length+" born, with traits for the contract");

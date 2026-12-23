@@ -10,12 +10,16 @@
 // uneven ones between them.
 
 const ROWS = 96, TURN = .174;
+// The lowest row of scales on each side. Its scales lie over the ends of the
+// wide belly plates, one plate to a row.
+const LOWEST = 13;
 
 const NAMES = `
 uniform vec2 uRings[9]; // where each ring of the rattle starts, and its size
 uniform vec4 uRattle; // its front, its middle height, its half height, how many rings
 uniform vec3 uRattleLook; // two rattles: how far apart, and how they lean; gold
-uniform vec2 uRows[${ROWS + 1}];
+uniform vec3 uRows[${ROWS + 1}];
+uniform vec2 uFang; // which kind of fang, and where they start
 uniform vec4 uRowsAt; // where the neck is, where the rows start, one step, the head's length
 // The nearest of a set of uneven cells: how deep inside it, its number, and the way from its middle.
 float plates(vec3 p, out float id, out vec3 from) {
@@ -48,9 +52,9 @@ const SCALES = `
     } else if (uRowsAt.w > 0.0) {
       float s = uRowsAt.x - vRest.z, L = uRowsAt.w, l = -s / L, h = vRest.y / L, ax = abs(vRest.x) / L;
       float q = clamp((s - uRowsAt.y) / uRowsAt.z, 0.0, ${ROWS - 1}.99); int qi = int(q);
-      vec2 row = mix(uRows[qi], uRows[qi + 1], fract(q));
-      float ang = atan(vRest.x, vRest.y - 0.64 * row.x), gl = surf.x > 0.0 ? surf.x : 0.3;
-      bool chin = l > 0.0 && h < 0.122;
+      vec3 row = mix(uRows[qi], uRows[qi + 1], fract(q));
+      float ang = atan(vRest.x, vRest.y - row.z), gl = surf.x > 0.0 ? surf.x : 0.3;
+      bool jaw = surf.w < -1.0, chin = l > 0.0 && (jaw || (l < 0.30 && h < 0.03));
       float e, id, size = Nr.y > 0.62 ? 0.040 : 0.058; vec3 from; vec3 mir = vec3(vRest.x < 0.0 ? -1.0 : 1.0, 1.0, 1.0), mid = vec3(ax, h, l);
       bool face = chin;
       // The plates give way to rows behind the eye, a whole plate at a time.
@@ -61,7 +65,7 @@ const SCALES = `
         vec2 g = vec2(ang / ${TURN}, row.y), at = vec2(0.0), to = vec2(0.0); float top = 1e9, edge = 0.0, over = 9.0;
         // Of the scales that reach this point, the one nearest the head lies on top.
         for (int i = -1; i <= 1; i++) {
-          float col = floor(g.x + 0.5) + float(i), odd = 0.5 * mod(col, 2.0), start = floor(g.y - odd) + odd;
+          float col = floor(g.x + 0.5) + float(i), odd = 0.5 * mod(col, 2.0), start = floor(g.y - odd) + odd; if (abs(col) > ${LOWEST}.5) continue;
           for (int j = -1; j <= 0; j++) {
             float from = start + float(j), t = (g.y - from) / 1.5, x = g.x - col;
             float half_ = 0.66 * pow(max(0.0, 1.0 - t * t), 0.62) * smoothstep(-0.25, 0.3, t), e = half_ - abs(x);
@@ -70,13 +74,23 @@ const SCALES = `
         }
         // The shadow of the scale above, which ends just ahead of here.
         for (int i = -1; i <= 1; i++) {
-          float col = floor(g.x + 0.5) + float(i), odd = 0.5 * mod(col, 2.0), start = floor(g.y - odd) + odd;
+          float col = floor(g.x + 0.5) + float(i), odd = 0.5 * mod(col, 2.0), start = floor(g.y - odd) + odd; if (abs(col) > ${LOWEST}.5) continue;
           for (int j = -2; j <= 0; j++) {
             float from = start + float(j); if (from >= top) continue;
             float t = (g.y - from) / 1.5, x = g.x - col, half_ = 0.66 * pow(max(0.0, 1.0 - t * t), 0.62);
             over = min(over, max(abs(x) - half_, 0.0) + max(t - 1.0, 0.0) * 1.5);
           }
         }
+        if (top > 1e8) {
+          // The belly: wide smooth plates, each lying over the next.
+          float mid = (3.14159 - abs(ang)) / 0.79, along = g.y + 0.30 * mid * mid, f = fract(along), n = hash12(vec2(floor(along), 5.0));
+          float gap = smoothstep(0.06, 0.0, f) + smoothstep(0.965, 1.0, f), under = smoothstep(0.34, 0.04, f), lip = smoothstep(0.70, 0.92, f) * smoothstep(1.0, 0.95, f), side = smoothstep(0.42, 0.0, over);
+          float speck = smoothstep(0.52, 0.80, vnoise(vRest / wide * 0.75) * 0.7 + 0.3 * smoothstep(0.55, 1.0, mid)), silk = streak(vRest, Tr, 14.0 / wide, 9.0);
+          alb = mix(alb, alb * vec3(0.62, 0.54, 0.46), 0.55 * speck);
+          alb *= mix(1.0, (0.90 + 0.16 * n) * (1.0 - 0.62 * gap) * (1.0 - 0.34 * under) * (1.0 + 0.14 * lip) * (1.0 - 0.60 * side) * (0.95 + 0.1 * silk), fd);
+          pert = vec3(-0.26 + 0.55 * smoothstep(0.86, 1.0, f), sign(ang) * 0.25 * mid * mid, 0.0) * fd;
+          gRough = mix(0.62, 0.34, gl) + 0.08 * (silk - 0.5); gCoat = 0.14 * gl; gWrap = 0.14; aoAmb = 1.0 - (0.45 * max(gap, under * 0.7) + 0.4 * side) * fd;
+        } else {
         id = hash12(to * 2.0 + 40.0); float shade = smoothstep(0.17, 0.0, over), rim = smoothstep(0.1, 0.02, edge) * smoothstep(0.3, 0.6, at.y);
         // One color for the whole scale: the marking as it is at the scale's middle.
         vec2 gx = dFdx(g), gy = dFdy(g), go = to - g; float det = gx.x * gy.y - gx.y * gy.x;
@@ -93,13 +107,15 @@ const SCALES = `
         float side = -at.x, slope = smoothstep(0.0, 0.05, abs(at.x)) * smoothstep(0.2, 0.08, abs(at.x));
         pert = vec3(-0.34 + 0.5 * smoothstep(0.82, 1.0, at.y), (side * 1.0 + sign(side) * slope * 0.55 * ridge) * (1.0 - 0.75 * smoothstep(0.86, 0.94, q / float(${ROWS}))) + (grain - 0.5) * 0.12, 0.0) * fd;
         gRough = mix(0.66, 0.3, gl) + 0.12 * (grain - 0.5) + 0.30 * ridge; gCoat = 0.18 * gl * (1.0 - 0.9 * ridge); gWrap = 0.1; aoAmb = 1.0 - 0.6 * shade * fd;
+        }
       } else {
         // The lips.
-        float band = chin ? h - 0.072 : h - 0.108, tall = chin ? 0.05 : 0.052;
-        if (l > 0.16 && band > 0.0 && band < tall && Nr.y < 0.6) {
-          float n = (l + band * 0.25) / 0.066 + (chin ? 0.5 : 0.0), x = fract(n) - 0.5;
-          id = hash12(vec2(floor(n), chin ? 3.0 : 7.0)); e = min((0.5 - abs(x)) * 0.066, min(band, tall - band) + (chin ? 0.0 : 0.004)); from = vec3(0.0, band / tall - 0.5, x);
-        } else if (l > 0.16) e = min(e, band < 0.0 ? -band : max(band - tall, 0.0));
+        // They follow the curve of the mouth, and the lower one wraps over the edge of the jaw.
+        float rim = 0.112 + 0.13 * (l - 0.55) * (l - 0.55), band = jaw ? h - rim + 0.048 : h - 0.036 - 0.09 * l, tall = jaw ? 0.075 : 0.060;
+        if (l > 0.12 && band > 0.0 && band < tall && (jaw || Nr.y < 0.6)) {
+          float n = (l + band * 0.25) / 0.066 + (jaw ? 0.5 : 0.0), x = fract(n) - 0.5;
+          id = hash12(vec2(floor(n), chin ? 3.0 : 7.0)); e = min((0.5 - abs(x)) * 0.066, min(band, tall - band) + (jaw ? 0.0 : 0.004)); from = vec3(0.0, band / tall - 0.5, x);
+        } else if (l > 0.12) e = min(e, band < 0.0 ? -band : max(band - tall, 0.0));
         // The plate over the eye.
         float brow = (1.0 - length(vec2((ax - 0.166) / 0.080, (l - 0.650) / 0.138))) * 0.07, worn = 0.0;
         if (h > 0.335 && Nr.y > 0.2) { if (brow > 0.0) { e = brow; id = 0.1; from = vec3(0.0); worn = 1.0; } else e = min(e, -brow); }
@@ -113,10 +129,35 @@ const SCALES = `
     } else {
 `;
 
+// The fangs, and the fleshy sheath around each root.
+const FANGS = `
+      float out_ = (uFang.y - vRest.z) / uRowsAt.w, t = clamp((out_ - 0.08) / 0.2, 0.0, 1.0), edge = out_ - 0.083 - 0.014 * (vnoise(vRest / uRowsAt.w * 70.0) - 0.5);
+      if (edge < 0.0) {${MOUTH}        alb *= 1.0 - 0.45 * smoothstep(-0.02, 0.0, edge);
+      } else {
+        vec3 to = reflect(-V, Nw); float line = streak(vRest, vec3(0.0, 0.0, 1.0), 420.0 / uRowsAt.w * 0.05, 9.0), rim = pow(1.0 - max(dot(Nw, V), 0.0), 2.0), root = smoothstep(0.035, 0.0, edge);
+        float sky = smoothstep(0.05, 0.95, to.y), low = smoothstep(-0.05, -0.8, to.y), glint = smoothstep(0.88, 1.0, to.y);
+        alb = mix(vec3(0.74, 0.55, 0.30), vec3(0.90, 0.86, 0.76), smoothstep(0.0, 0.45, t)) * (0.90 + 0.20 * line);
+        gRough = 0.24; gCoat = 0.35; gWrap = 0.2; gSSS = alb * vec3(0.9, 0.75, 0.55); gTrans = 0.4;
+        if (uFang.x > 3.5 && uFang.x < 4.5 && out_ > 0.262) {
+          // A drop of venom.
+          alb = mix(vec3(0.42, 0.62, 0.02), vec3(0.95, 0.98, 0.35), 0.35 * rim + 0.65 * glint); gRough = 0.05; gCoat = 1.0; gSSS = vec3(0.6, 0.9, 0.1); gTrans = 0.8;
+        } else if (uFang.x > 4.5 && uFang.x < 5.5) {
+          alb = vec3(0.012, 0.010, 0.016) + vec3(0.16, 0.13, 0.24) * rim + vec3(0.45, 0.42, 0.6) * glint; gRough = 0.10; gCoat = 1.0; gSSS = vec3(0.0); gTrans = 0.0;
+        } else if (uFang.x > 5.5 && uFang.x < 6.5) {
+          alb = vec3(0.62, 0.25, 0.01) + vec3(0.45, 0.24, 0.02) * sky - vec3(0.34, 0.16, 0.0) * low * (1.0 - rim) + vec3(0.5, 0.4, 0.12) * glint; gF0 = vec3(1.0, 0.62, 0.14); gRough = 0.22; gCoat = 0.4; gSSS = vec3(0.35, 0.14, 0.0); gTrans = 0.2;
+        } else if (uFang.x > 6.5) {
+          // Cut like a gem: flat faces that catch different light.
+          float face = floor(atan(Nr.y, Nr.x) * 1.1 + t * 3.0), cut = hash12(vec2(face, floor(t * 4.0 + face * 0.37)));
+          alb = mix(vec3(0.015, 0.12, 0.36), vec3(0.10, 0.52, 0.72), cut) + vec3(0.32, 0.10, 0.55) * rim * 0.8 + step(0.8, cut) * 0.22 + glint * 0.4; gRough = 0.06; gCoat = 0.8; gSSS = vec3(0.02, 0.10, 0.18); gTrans = 0.4;
+        }
+        alb *= 1.0 - 0.5 * root; aoAmb = 1.0 - 0.5 * root;
+      }
+`;
+
 // Horn: dark and new next to the tail, then tan, worn pale at the crest of each
 // ring, stained in the groove and black in the gaps.
 const HORN = `
-    if (uRattle.w > 0.0 && vRest.z < uRattle.x + uRattle.z) {
+    if (uRowsAt.w > 0.0 && vRest.z > uRowsAt.x) {${FANGS}    } else if (uRattle.w > 0.0 && vRest.z < uRattle.x + uRattle.z) {
       float s = max(0.0, (uRattle.x - vRest.z) / uRattle.z); int k = 0;
       for (int i = 1; i < 8; i++) if (float(i) < uRattle.w && s >= uRings[i].x) k = i;
       float n = float(k), size = uRings[k].y, t = clamp((s - uRings[k].x) / (uRings[k + 1].x - uRings[k].x), 0.0, 1.0);
@@ -149,20 +190,23 @@ const HORN = `
 `;
 
 /** Gives a snake these scales. `half` is its half width at even steps from
- * `first` to `last`, measured from the back of the head towards the tail. */
-export function setScales(material, { neck, long, half, first, last, rattle }) {
-  const step = (last - first) / ROWS, rows = new Float32Array((ROWS + 1) * 2);
-  const widthAt = s => half[Math.min(half.length - 1, Math.max(0, Math.round((s - first) / (last - first) * (half.length - 1))))];
+ * `first` to `last`, measured from the back of the head towards the tail. `line`
+ * is the height the rows turn around at the same steps. */
+export function setScales(material, { neck, long, half, line, first, last, rattle, fangs }) {
+  const step = (last - first) / ROWS, rows = new Float32Array((ROWS + 1) * 3);
+  const slot = s => Math.min(half.length - 1, Math.max(0, Math.round((s - first) / (last - first) * (half.length - 1)))), widthAt = s => half[slot(s)];
   for (let i = 0, along = 0; i <= ROWS; i++) {
-    rows[i * 2] = widthAt(first + i * step);
+    rows[i * 3] = widthAt(first + i * step);
+    rows[i * 3 + 2] = line[slot(first + i * step)];
     if (i) for (let k = 0; k < 8; k++) {
       const s = first + (i - 1 + (k + .5) / 8) * step, wide = widthAt(s);
       // The crown is flatter than the cheeks are wide, so its rows are narrower.
       along += step / 8 / ((s < .1 * long ? Math.min(wide, .25 * long) : wide) * TURN * 1.6);
     }
-    rows[i * 2 + 1] = along;
+    rows[i * 3 + 1] = along;
   }
   material.uniforms.uRows = { value: rows };
+  material.uniforms.uFang = { value: fangs };
   material.uniforms.uRowsAt = { value: [neck, first, step, long] };
   const { sizes, starts, near, unit, middle, apart, gold } = rattle;
   material.uniforms.uRings = { value: Float32Array.from({ length: 18 }, (_, i) => (i % 2 ? sizes : starts)[Math.min(i >> 1, sizes.length - (i % 2))]) };

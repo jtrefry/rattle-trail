@@ -46,6 +46,12 @@ const BIRTHPLACES: [(&str, u32); 11] = [
     ("northernLights", 5), ("meteorShower", 5),
 ];
 
+/// Each kind of fang, and how many newborns in 1,000 have it. Ivory is the natural one.
+const FANGS: [(&str, u32); 8] = [
+    ("ivory", 770), ("long", 90), ("chipped", 60), ("double", 45), ("venom", 15),
+    ("obsidian", 10), ("golden", 5), ("crystal", 5),
+];
+
 /// One drawn newborn.
 pub struct Draw {
     /// The traits a player sees at a glance. No two snakes share them.
@@ -79,6 +85,7 @@ pub fn draw() -> Result<Draw, Fault> {
             text("homage", pick(&HOMAGES)?),
             text("pupil", weighed(&PUPILS)?),
             text("birthplace", weighed(&BIRTHPLACES)?),
+            text("fangs", weighed(&FANGS)?),
             number("markSeed", mark_seed),
             number("rattleCount", 1),
         ],
@@ -121,6 +128,7 @@ pub fn chain_number(record: &Value) -> Option<String> {
         rare,
         shared("pupil", &PUPILS)?,
         shared("birthplace", &BIRTHPLACES)?,
+        shared("fangs", &FANGS)?,
     ];
     bytes.extend(low_bytes(counted("markSeed")?, 3)?);
     bytes.extend(low_bytes(counted("bornAt")?, 5)?);
@@ -194,13 +202,13 @@ mod tests {
     fn traits_become_the_number_the_contract_stores() {
         let snake = "{\"palette\":\"olive\",\"hue\":7,\"pattern\":\"chevron\",\"contrast\":\"high\",\
 \"build\":\"stout\",\"headMark\":\"band\",\"belly\":\"gray\",\"eye\":\"green\",\"tailBand\":\"double\",\
-\"temperament\":\"bold\",\"homage\":\"skyPit\",\"rare\":\"crown\",\"pupil\":\"galaxy\",\"birthplace\":\"northernLights\",\"markSeed\":654321,\"bornAt\":1800000000}";
+\"temperament\":\"bold\",\"homage\":\"skyPit\",\"rare\":\"crown\",\"pupil\":\"galaxy\",\"birthplace\":\"northernLights\",\"fangs\":\"golden\",\"markSeed\":654321,\"bornAt\":1800000000}";
         let number = |text: &str| chain_number(&json::from_str(text).unwrap());
         assert_eq!(
             number(snake).unwrap(),
-            "0x00000000000000000000006b49d20009fbf10905010803020202040302060702"
+            "0x000000000000000000006b49d20009fbf1060905010803020202040302060702"
         );
-        assert!(number(&snake.replace("crown", "")).unwrap().contains("fbf109050008"));
+        assert!(number(&snake.replace("crown", "")).unwrap().contains("fbf10609050008"));
         assert_eq!(number(&snake.replace("crown", "wings")), None);
         assert_eq!(number(&snake.replace("654321", "16777216")), None);
         assert_eq!(number("{}"), None);
@@ -209,6 +217,7 @@ mod tests {
     #[test]
     fn shares_add_up() {
         assert_eq!(PUPILS.iter().map(|(_, share)| *share).sum::<u32>(), 1_000);
+        assert_eq!(FANGS.iter().map(|(_, share)| *share).sum::<u32>(), 1_000);
         assert_eq!(BIRTHPLACES.iter().map(|(_, share)| *share).sum::<u32>(), 1_000);
     }
 

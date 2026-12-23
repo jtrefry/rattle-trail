@@ -12,7 +12,7 @@
 import * as THREE from "three";
 import { setScales } from "../snake-model/scales.js";
 import { paintEyes } from "./snake-eyes.js";
-import { FANG, mouthAt } from "../snake-model/mouth.js";
+import { FANGS, mouthAt } from "../snake-model/mouth.js";
 import { APART, LEAN, ringCount, ringsOf } from "../snake-model/rattle.js";
 
 // Body, markings, and the thin edge around each marking.
@@ -207,7 +207,8 @@ export function paintSnakeSkin(animal, look) {
     painted.add(tint);
     const pos = geometry.getAttribute("iPos") || geometry.getAttribute("position");
     const nrm = geometry.getAttribute("iNrm") || geometry.getAttribute("normal");
-    paintPart({ tint, pat, coat, surf, pos, nrm, bone: geometry.getAttribute("skinIndex") || geometry.getAttribute("iSkinIndex") }, look, rig, animal.render.skeleton.bones.indexOf(rig.bJaw));
+    paintPart({ tint, pat, coat, surf, pos, nrm, bone: geometry.getAttribute("skinIndex") || geometry.getAttribute("iSkinIndex"),
+      weight: geometry.getAttribute("skinWeight") || geometry.getAttribute("iSkinWeight") }, look, rig, animal.render.skeleton.bones.indexOf(rig.bJaw));
   }
   setRows(animal, look);
   paintEyes(animal, look);
@@ -218,26 +219,38 @@ function setRows(animal, look) {
   let skin;
   animal.object.traverse(child => { if (child.isMesh && child.name === "base") skin = child; });
   const pos = skin.geometry.getAttribute("position"), tint = skin.geometry.getAttribute("aTint"), rig = animal.motion;
-  const neck = rig.v0b.z, long = rig.noseB.z - neck, first = -long, half = new Float32Array(321);
+  const neck = rig.v0b.z, long = rig.noseB.z - neck, first = -long, half = new Float32Array(321), floor = new Float32Array(321).fill(Infinity), roof = new Float32Array(321);
   let end = Infinity;
   for (let i = 0; i < pos.count; i++) if (tint.getW(i) === 6) end = Math.min(end, pos.getZ(i));
   const last = neck - end, slot = z => Math.round((neck - z - first) / (last - first) * 320);
-  for (let i = 0; i < pos.count; i++) if (tint.getW(i) === 6) { const at = slot(pos.getZ(i)); half[at] = Math.max(half[at], Math.abs(pos.getX(i))); }
+  for (let i = 0; i < pos.count; i++) if (tint.getW(i) === 6) {
+    const at = slot(pos.getZ(i)), y = pos.getY(i);
+    half[at] = Math.max(half[at], Math.abs(pos.getX(i))); floor[at] = Math.min(floor[at], y); roof[at] = Math.max(roof[at], y);
+  }
   // Even out the steps, so the rows run smoothly.
   for (let i = 1; i < 321; i++) if (!half[i]) half[i] = half[i - 1];
   for (let turn = 0; turn < 4; turn++) for (let i = 1; i < 320; i++) half[i] = (half[i - 1] + 2 * half[i] + half[i + 1]) / 4;
+  // The rows turn around a line low in the body. The tail stands taller than it
+  // is wide, so there the line runs up to its middle.
+  const middle = half.map(wide => .64 * wide);
+  for (let i = 1; i < 321; i++) {
+    if (roof[i] <= 0) { roof[i] = roof[i - 1]; floor[i] = floor[i - 1]; }
+    const share = smooth(.86, .96, (first + i / 320 * (last - first)) / last);
+    if (share > 0) middle[i] = middle[i] + ((floor[i] + roof[i]) / 2 - middle[i]) * share;
+  }
+  for (let turn = 0; turn < 4; turn++) for (let i = 1; i < 320; i++) middle[i] = (middle[i - 1] + 2 * middle[i] + middle[i + 1]) / 4;
   // The rattle is the horn behind the body. The fangs are horn too.
   let near = -Infinity, far = Infinity, low = Infinity, high = -Infinity;
   for (let i = 0; i < pos.count; i++) if (Math.round(tint.getW(i)) === 5 && neck - pos.getZ(i) > last / 2) {
     near = Math.max(near, pos.getZ(i)); far = Math.min(far, pos.getZ(i)); low = Math.min(low, pos.getY(i)); high = Math.max(high, pos.getY(i));
   }
   const { sizes, starts } = ringsOf(ringCount(look)), unit = (near - far) / starts.at(-1);
-  setScales(skin.material, { neck, long, half, first, last, rattle: { sizes, starts, near, unit, middle: (low + high) / 2,
+  setScales(skin.material, { fangs: [Math.max(0, FANGS.indexOf(look.fangs)), rig.fangBaseB.z], neck, long, half, line: middle, first, last, rattle: { sizes, starts, near, unit, middle: (low + high) / 2,
     apart: look.rare === "splitRattle" ? [APART, LEAN] : [0, 0], gold: look.rare === "goldenRattle" } });
 }
 
 const RINGS = 400;
-function paintPart({ tint, pat, coat, surf, pos, nrm, bone }, look, rig, jawBone) {
+function paintPart({ tint, pat, coat, surf, pos, nrm, bone, weight }, look, rig, jawBone) {
   const youth = youthOf(look), colors = colorsOf(look), roll = dice(Math.max(1, Number(look.markSeed) || 1));
   const neck = rig.v0b.z;
   let end = Infinity;
@@ -268,12 +281,6 @@ function paintPart({ tint, pat, coat, surf, pos, nrm, bone }, look, rig, jawBone
       const c = mix(linear(0x5a1210), linear(0x0d0709), smooth(.3, .66, -s / long));
       tint.setXYZ(i, c.r, c.g, c.b); surf.setX(i, .35);
     }
-    if (material === 5 && s < 0) {
-      // The fangs are ivory. The sheath around each root is as pink as the mouth.
-      const out = (rig.fangBaseB.z - pos.getZ(i)) * grow / long;
-      if (out < FANG.sheath) { tint.setW(i, 3); surf.setX(i, .8); } else { tint.setXYZ(i, .86, .80, .66); surf.setX(i, .85); }
-      continue;
-    }
     if (material !== 6 && material !== 3) continue;
     tint.setW(i, 6);
     if (material === 3) surf.setXYZW(i, .3, .0016, 0, -.5);
@@ -290,7 +297,7 @@ function paintPart({ tint, pat, coat, surf, pos, nrm, bone }, look, rig, jawBone
       base = mix(colors.body, colors.belly, jaw ? .9 : lip * .8);
       if (!jaw) headMarks(look, x / wide, down, -s / long, nrm.getY(i) > .5, put, colors, wide);
     } else {
-      const belly = under ? 1 : smooth(2.2, 2.5, Math.abs(u));
+      const belly = (under ? 1 : smooth(2.14, 2.42, Math.abs(u))) * smooth(tail, tail - .02, s);
       if (s < tail) distance = patternAt(look.pattern || "diamond", s, u, hw, body, roll, spread);
       else if (look.tailBand && look.tailBand !== "none") {
         base = colors.edge;
@@ -298,9 +305,12 @@ function paintPart({ tint, pat, coat, surf, pos, nrm, bone }, look, rig, jawBone
         distance = Math.min(...rings.map(ring => (Math.abs(at - ring) - (rings.length > 1 ? .13 : .24)) * (body - tail)));
       }
       // The pattern starts behind the head and stops at the belly.
-      distance = Math.max(distance, .012 * body - s, (Math.abs(u) - (look.pattern === "banded" ? 2.4 : 2.15)) * hw);
+      // The tail's bands go all the way around.
+      distance = Math.max(distance, .012 * body - s, s < tail ? (Math.abs(u) - (look.pattern === "banded" ? 2.4 : 2.15)) * hw : -1);
       base = mix(base, colors.edge, smooth(.0052, .0022, distance) * .9);
       base = mix(base, colors.belly, belly);
+      // The last scales darken towards the rattle.
+      base = mix(base, colors.rattle.clone().multiplyScalar(.16), smooth(.984, .999, s / body) * .85);
       if (belly < .5) bodyMarks(look, s, u, hw, body, roll, put, colors);
     }
     if (onHead) {
@@ -314,6 +324,8 @@ function paintPart({ tint, pat, coat, surf, pos, nrm, bone }, look, rig, jawBone
     pat.setXYZW(i, inside.r, inside.g, inside.b, -mouth);
     // Small rough scales on the head, growing to body size along the neck.
     const rough = 1 - smooth(-.02 * body, .05 * body, s);
+    if (under) surf.setZ(i, .75);
+    surf.setW(i, jaw ? -2 : 0);
     if (!under && rough > 0) {
       const size = (.0011 + .0008 * smooth(.9, .3, -s / long)) / grow * (1.3 / 1.2);
       surf.setXYZ(i, surf.getX(i) * (1 - .45 * rough), surf.getY(i) + (size - surf.getY(i)) * rough, .75);
@@ -321,7 +333,28 @@ function paintPart({ tint, pat, coat, surf, pos, nrm, bone }, look, rig, jawBone
     // The second channel holds the model's own face marks. These replace them.
     coat.setXY(i, distance / grow, 1);
   }
+  if (weight) softCorner({ pos, bone, weight }, neck, long / grow, jawBone);
   tint.needsUpdate = pat.needsUpdate = coat.needsUpdate = surf.needsUpdate = true;
+}
+
+/** Ties the skin at the corner of the mouth to both jaws, so it stretches
+ * between them when the mouth opens. */
+function softCorner({ pos, bone, weight }, neck, long, jawBone) {
+  let headBone = -1;
+  for (let i = 0; i < pos.count && headBone < 0; i++) if ((pos.getZ(i) - neck) / long > .8 && bone.getX(i) !== jawBone) headBone = bone.getX(i);
+  for (let i = 0; i < pos.count; i++) {
+    const along = (pos.getZ(i) - neck) / long, y = pos.getY(i) / long, below = bone.getX(i) === jawBone;
+    if (along > .4 || along < -.3) continue;
+    const share = .5 * smooth(.38, .04, along) * (below ? 1 : smooth(-.28, -.02, along) * smooth(.21, .10, y));
+    if (share < .004) continue;
+    let slot = 0;
+    for (let k = 1; k < 4; k++) if (!slot && (!weight.getComponent(i, k) || bone.getComponent(i, k) === (below ? headBone : jawBone))) slot = k;
+    if (!slot) continue;
+    for (let k = 0; k < 4; k++) if (k !== slot) weight.setComponent(i, k, weight.getComponent(i, k) * (1 - share));
+    weight.setComponent(i, slot, share);
+    bone.setComponent(i, slot, below ? headBone : jawBone);
+  }
+  bone.needsUpdate = weight.needsUpdate = true;
 }
 
 /** Lifts the tongue off the floor of the mouth, so it comes out between the

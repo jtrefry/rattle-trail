@@ -30,6 +30,7 @@ contract SnakeArt is ISnakeArt {
     string private constant PUPILS = "slit,wide,round,star,ember,galaxy";
     string private constant BIRTHPLACES =
         "fernForest,riverFord,pineRidge,campfire,goldenAspens,mistyDawn,gemMine,thunderstorm,firstSnow,northernLights,meteorShower";
+    string private constant FANGS = "ivory,long,chipped,double,venom,obsidian,golden,crystal";
 
     /// Where pictures are read from, ending in a slash. A picture's name is its
     /// 32-byte address in unpadded base64url, which is how Arweave writes one.
@@ -90,7 +91,8 @@ contract SnakeArt is ISnakeArt {
     function _scene(uint256 traits) private pure returns (string memory) {
         return string.concat(
             _word("Pupil", _pick(PUPILS, _byte(traits, 12))),
-            _word("Birthplace", _pick(BIRTHPLACES, _byte(traits, 13)))
+            _word("Birthplace", _pick(BIRTHPLACES, _byte(traits, 13))),
+            _word("Fangs", _pick(FANGS, _byte(traits, 14)))
         );
     }
 
@@ -98,8 +100,8 @@ contract SnakeArt is ISnakeArt {
         return string.concat(
             _word("Stage", _stageName(_stage(traits))),
             _count("Age in days", _days(traits)),
-            _date("Born", _time(traits, 136)),
-            _date("Claimed", _time(traits, 176))
+            _date("Born", _time(traits, 144)),
+            _date("Claimed", _time(traits, 184))
         );
     }
 
@@ -124,7 +126,7 @@ contract SnakeArt is ISnakeArt {
     }
 
     function _days(uint256 traits) private view returns (uint256) {
-        uint256 born = _time(traits, 136);
+        uint256 born = _time(traits, 144);
         return block.timestamp > born ? (block.timestamp - born) / 1 days : 0;
     }
 

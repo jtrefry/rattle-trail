@@ -14,14 +14,14 @@ const drawn=name=>[...api.match(new RegExp(`const ${name}: .*?= \\[([^;]*)\\];`,
 const named=name=>art.match(new RegExp(`constant ${name} =\\s*"([^"]*)"`))[1].split(",");
 
 test("the contract names every trait as the API draws it",()=>{
-  for (const list of ["PALETTES","PATTERNS","CONTRASTS","BUILDS","HEAD_MARKS","BELLIES","EYES","TAIL_BANDS","TEMPERS","HOMAGES","PUPILS","BIRTHPLACES"])
+  for (const list of ["PALETTES","PATTERNS","CONTRASTS","BUILDS","HEAD_MARKS","BELLIES","EYES","TAIL_BANDS","TEMPERS","HOMAGES","PUPILS","BIRTHPLACES","FANGS"])
     assert.deepEqual(named(list),drawn(list),list);
   assert.deepEqual(named("RARES"),["none",...drawn("RARES")]);
 });
 
 test("the game can paint every trait",()=>{
-  const painter=read("src/client/snake.js")+read("src/client/snake-skin.js")+read("src/client/snake-eyes.js")+read("tools/snakes/places.js");
-  for (const list of ["PALETTES","PATTERNS","BELLIES","EYES","BUILDS","HEAD_MARKS","HOMAGES","RARES","PUPILS","BIRTHPLACES"])
+  const painter=read("src/client/snake.js")+read("src/client/snake-skin.js")+read("src/client/snake-eyes.js")+read("src/snake-model/mouth.js")+read("tools/snakes/places.js");
+  for (const list of ["PALETTES","PATTERNS","BELLIES","EYES","BUILDS","HEAD_MARKS","HOMAGES","RARES","PUPILS","BIRTHPLACES","FANGS"])
     for (const trait of drawn(list)) {
       // A plain head needs no paint.
       if (trait==="plain") continue;
