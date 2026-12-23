@@ -20,16 +20,22 @@
           <input id="name" maxlength="24" pattern="[A-Za-z0-9 _\-]+" placeholder="Enter your name" autocomplete="off">
         </div>
         <button class="primary" id="sign" disabled><b id="sign-label">Play</b> <span>→</span></button>
-        <button class="plain" type="button" id="passkey-sign-in" hidden>Sign in with a passkey</button>
+        <div class="bar">
+          <button class="plain" type="button" id="passkey-sign-in" hidden>Sign in with a passkey</button>
+          <button class="plain how-open" type="button">How to play</button>
+        </div>
         <div id="no-passkey" role="status" hidden>
           <p>No passkey was used from this device. New here? Press Play. You can save your snakes with a passkey later.</p>
           <button class="plain" type="button" id="passkey-elsewhere">Use a passkey from my phone</button>
         </div>
       </form>
       <section id="outfit" hidden>
-        <button id="back" class="plain">← Back</button>
+        <div class="bar">
+          <button id="back" class="plain">← Back</button>
+          <button class="plain how-open" id="open-how">How to play</button>
+          <button class="plain" id="account-button" hidden>Account</button>
+        </div>
         <h2 id="player-name"></h2>
-        <button class="plain" id="account-button" hidden>Account</button>
         <div id="unsaved" hidden>
           <p>Your snakes live in this browser only.</p>
           <button id="keep-snakes">Save my snakes</button>
@@ -126,6 +132,10 @@
     <div id="omen" hidden><strong id="omen-name"></strong><span id="omen-note"></span></div>
     <div id="moment" role="status" hidden></div>
     <div id="toasts" role="log"></div>
+    <div id="tip" role="status" hidden>
+      <div><strong id="tip-title"></strong><span id="tip-text"></span></div>
+      <button type="button" id="tip-done">Got it</button>
+    </div>
     <div id="tools">
       <button id="torch" hidden>Extinguish torch</button>
       <button id="bag-btn" hidden><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M9 5V3q3-2 6 0v2M4 19v-7q0-7 8-7t8 7v7q0 3-3 3H7q-3 0-3-3Zm3 3v-6q0-2 2-2h6q2 0 2 2v6M7 9h10m-7 5v3"/></svg> Bag <kbd>I</kbd></button>
@@ -175,8 +185,7 @@
     </dialog>
     <dialog id="menu">
       <button class="close" aria-label="Close menu">×</button>
-      <h2>Field guide</h2>
-      <p id="controls"></p>
+      <h2>Menu</h2>
       <p id="traits"></p>
       <section id="training" hidden>
         <h3>Rowan · Practice hiker</h3>
@@ -193,9 +202,12 @@
         <select id="pace"><option value="1.5">Slow walk</option><option value="2.8" selected>Brisk walk</option><option value="4.5">Run</option></select>
         <button id="reset-hiker">Apply and reset nearby</button>
       </section>
-      <button id="menu-ranks" hidden>Leaderboard</button>
-      <button id="mute">Mute sounds</button>
-      <button id="zoom-out">−</button><button id="zoom-reset">Reset zoom</button><button id="zoom-in">+</button>
+      <div class="buttons">
+        <button class="how-open">How to play</button>
+        <button id="menu-ranks" hidden>Leaderboard</button>
+        <button id="mute">Mute sounds</button>
+        <div id="zoom"><button id="zoom-out" aria-label="Zoom out">−</button><button id="zoom-reset">Reset zoom</button><button id="zoom-in" aria-label="Zoom in">+</button></div>
+      </div>
       <details id="speed" hidden><summary>API timings</summary>
         <p>Health <span id="speed-health"></span><br>Totals <span id="speed-totals"></span><br>Season <span id="speed-season"></span></p>
       </details>
@@ -205,8 +217,10 @@
     <dialog id="depart" aria-labelledby="depart-heading">
       <h2 id="depart-heading">Leave the trail?</h2>
       <p id="depart-detail"></p>
-      <button id="stay" class="primary">Keep playing</button>
-      <button id="depart-confirm">Leave game</button>
+      <div class="buttons">
+        <button id="depart-confirm">Leave game</button>
+        <button id="stay" class="primary">Keep playing</button>
+      </div>
     </dialog>
     <dialog id="result">
       <h2 id="outcome"></h2>
@@ -221,6 +235,80 @@
       <button id="again" class="primary">Return to camp <span>→</span></button>
     </dialog>
   </section>
+    <dialog id="how" aria-labelledby="how-title">
+      <button class="close" aria-label="Close how to play">×</button>
+      <h2 id="how-title">How to play</h2>
+      <p class="lead">Explore the valley, pick up what glints, and get it somewhere safe before a snake gets you.</p>
+      <ol class="steps">
+        <li><strong>Explore</strong> New ground turns up finds. Walk over a glint to put it in your satchel.</li>
+        <li><strong>Bank or push on</strong> Finds count only once banked. The longer you wait, the higher your nerve, and the more they are worth.</li>
+        <li><strong>Grow</strong> Banked finds fill collections and raise your rank. Then go back out for more.</li>
+      </ol>
+      <div class="cards">
+        <section>
+          <h3>As a hiker</h3>
+          <ul>
+            <li>Cross from the west to any east gate.</li>
+            <li>Bank by stepping inside a cabin, or by reaching an east gate.</li>
+            <li>A rattle means a snake is near. Step aside when it strikes.</li>
+            <li>Three bites end the run.</li>
+          </ul>
+        </section>
+        <section>
+          <h3>As a rattlesnake</h3>
+          <ul>
+            <li>Hide in cover and wait for a hiker.</li>
+            <li>Bite three times to drive a hiker off.</li>
+            <li>Bank by hiding, or by slipping into a hollow log.</li>
+            <li>Each snake you play gains mastery of its own.</li>
+          </ul>
+        </section>
+      </div>
+      <h3>Nerve</h3>
+      <p>Nerve multiplies what your satchel is worth, from 1 up to 3 times. Finds, gems and close calls raise it, and it rises faster at night. Each bite lowers it. If a run ends with three bites, or you leave with finds you have not banked, only a quarter of them are saved. The best are saved first.</p>
+      <h3>What you build up</h3>
+      <dl>
+        <div><dt>Collections</dt><dd>60 finds in 10 sets. Finish a set and a companion walks with you. The journal hints at where to look.</dd></div>
+        <div><dt>Ranks and craft</dt><dd>Everything you do earns experience. Each rank gives a craft point for a skill.</dd></div>
+        <div><dt>Amber</dt><dd>Spend it at the trader on trails of light and charms. It is only ever earned by playing.</dd></div>
+        <div><dt>Contracts</dt><dd>Three new ones a day and one a week. They pay on their own.</dd></div>
+        <div><dt>Great events</dt><dd>Every few minutes something happens to the whole valley. Follow the arrow at the top of the screen.</dd></div>
+      </dl>
+      <h3>Controls</h3>
+      <div class="cards">
+        <section>
+          <h4>Hiker</h4>
+          <dl class="keys">
+            <div><dt>W A S D</dt><dd>Walk</dd></div><div><dt>Drag</dt><dd>Look around</dd></div>
+            <div><dt>Shift</dt><dd>Sprint</dd></div><div><dt>Space</dt><dd>Jump</dd></div>
+            <div><dt>C</dt><dd>Crouch</dd></div><div><dt>E</dt><dd>Climb</dd></div>
+            <div><dt>F</dt><dd>Use, take or claim</dd></div><div><dt>I</dt><dd>Bag</dd></div>
+          </dl>
+        </section>
+        <section>
+          <h4>Rattlesnake</h4>
+          <dl class="keys">
+            <div><dt>W A S D</dt><dd>Crawl</dd></div><div><dt>Drag</dt><dd>Look around</dd></div>
+            <div><dt>Shift</dt><dd>Burst</dd></div><div><dt>Space</dt><dd>Bite</dd></div>
+            <div><dt>C</dt><dd>Coil to bite all around</dd></div><div><dt>F</dt><dd>Bond, or use a log</dd></div>
+          </dl>
+        </section>
+      </div>
+      <p class="fine">Both: J journal, M map, Esc menu, + and − zoom. On a phone, use the arrow pad and the buttons on the screen.</p>
+      <h3>More to do</h3>
+      <details><summary>Sprinting and bursting</summary><p>A hiker sprints on dry ground for up to 12 seconds. Release early to recharge as you walk. Empty the bar and you must recover for 8 seconds. A snake bursts for 3 seconds, then moves slowly for 8.</p></details>
+      <details><summary>Snakes to claim</summary><p>Off the trail, look for shed skins, slither marks and disturbed leaves. Fresh signs show which way the snake went. As a hiker, get close and press F to claim it. As a snake, follow the scent arrow, press F close to it, and stay still until you bond. Claimed snakes are yours to play as.</p></details>
+      <details><summary>Fishing and cooking</summary><p>West of each river crossing, take the tools with F. Chop the marked willow, cut flax, twist line and bind a rod. Face the water and cast. After a tug, F or movement releases the line before it reels itself in. Cook your catch on the iron range in either cabin. Trout heals one bite once in a run. Salmon doubles your sprint for 45 seconds.</p></details>
+      <details><summary>The walking stick</summary><p>Equip the stick from your bag. Press Q to lift a coiled snake, or to catch one that waits at the edge of a refuge. Watch for escape bites every ten seconds. Press Q at the cabin cup to prepare a dose that heals one bite. Press R behind the brass porch line, or at a protected gate, to fling a pursuer.</p></details>
+      <details><summary>The mines</summary><p>Approach a mine from the south. Take the pickaxe and torch, then go down. T turns the torch on and off. Strike a seam four times and collect the gem. Look beside the northern seams for stairs to the upper passages.</p></details>
+      <details><summary>Cabins below ground</summary><p>Press H at the floor hatch opposite the stove, then choose a cabin with the numbered buttons.</p></details>
+      <details><summary>Logs, fissures and floats</summary><p>As a snake, press F near an open log end or a narrow rock fissure. Crawl to an end of a log and aim outward to strike. A missed strike takes ten seconds to recover. If a hiker lifts you, press Space when the fangs open. Swim to a fishing float and press F to ride the line to the hiker.</p></details>
+      <details id="how-practice" hidden><summary>Local practice</summary><p>Rowan is a practice hiker. Set how Rowan behaves in the menu as a snake. B calls a missing pattern after three credited bites. Each opposing player counts once in ten minutes.</p></details>
+      <div class="buttons">
+        <button id="tips-again">Show the tips again</button>
+        <button id="how-done" class="primary">Got it</button>
+      </div>
+    </dialog>
     <dialog id="journal-book" aria-labelledby="journal-title">
       <button class="close" aria-label="Close journal">×</button>
       <h2 id="journal-title">Camp journal</h2>
