@@ -25,56 +25,56 @@ runs:
       uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
       with:
         repository: jtrefry/rattle-http
-        ref: 93a651ee1220d134418fdd1159ea20034141ec68
+        ref: 8133651d0b103f49e43521866a0f2bd46face18e
         path: rattle-http
 
     - name: Check out rattle-json
       uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
       with:
         repository: jtrefry/rattle-json
-        ref: ffa05d1789ac41f6d3ab0f2eba0eca09b685c866
+        ref: 18c69362eb92e20adad3198b6eecc96b1901cbd1
         path: rattle-json
 
     - name: Check out rattle-axum
       uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
       with:
         repository: jtrefry/rattle-axum
-        ref: 2a2948c3e5e31bfa14f864b4412939e841a854cb
+        ref: 40055c062249decfc64a5acb3ebd33ccadb1d638
         path: rattle-axum
 
     - name: Check out rattle-crypto
       uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
       with:
         repository: jtrefry/rattle-crypto
-        ref: abd6efc0ad6d221007ccfabc734e37dd57eeddc9
+        ref: 3dfb6024cc0dac2faa2c7df1519238f17edc3f1d
         path: rattle-crypto
 
     - name: Check out rattle-postgres
       uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
       with:
         repository: jtrefry/rattle-postgres
-        ref: 36a84d0c81db5cb36e5d51ba7a86931a2fb87249
+        ref: cf2847043dd9a964feab873d6d481d0c737e78a2
         path: rattle-postgres
 
     - name: Check out rattle-tiny-api
       uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
       with:
         repository: jtrefry/rattle-tiny-api
-        ref: d712cf6ab45acd01a23fadc82c8c3a6be0091ed6
+        ref: b024522fe29397504aaa8911ed6494c0fe82738d
         path: rattle-tiny-api
 
     - name: Check out rattle-gzip
       uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
       with:
         repository: jtrefry/rattle-gzip
-        ref: 71639b76ae50a216e9e273bfdc677aa99e3c8f5e
+        ref: db97c15e9d800ba638c431f707b9e46336e61813
         path: rattle-gzip
 
     - name: Check out rattle-web
       uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
       with:
         repository: jtrefry/rattle-web
-        ref: 9fdfe632ac539db366938e445e505c918cdeb81f
+        ref: 23c14fb5e19b4da706f35f3b9c90d4e667f5112b
         path: rattle-web
 
     - name: Install Bazelisk

@@ -5,6 +5,16 @@ load("@rattle//bazel:rules.bzl", "rattle_binary", "rattle_test")
 
 rattle_binary(
     name = "trail_api",
+    const_eval = True,
+    # A test that fails has to panic. The program itself may not.
+    unproved_tests = [
+        "accounts-tests",
+        "looks-tests",
+        "records-tests",
+        "routes-tests",
+        "season-tests",
+        "traits-tests",
+    ],
     deps = [
         "@rattle//library/std",
         "@rattle_crypto//:crypto",
@@ -17,4 +27,5 @@ rattle_test(
     name = "trail_api_test",
     size = "small",
     crate = ":trail_api",
+    proved = False,
 )

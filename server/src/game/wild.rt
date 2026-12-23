@@ -100,13 +100,11 @@ impl Actor {
         steer(&mut self.b.at, &mut self.b.face, target, speed, dt, Role::Snake, None)
     }
 
-    #[never_panics]
     fn rattled(&self) -> f64 {
         self.b.rattled_at.unwrap_or(0.0)
     }
 
     /// Seconds since the last step, at most a fifth of one.
-    #[never_panics]
     fn tick(&mut self, now: f64) -> f64 {
         let dt = ((now - self.stepped_at) / 1000.0).min(0.2).max(0.0);
         self.stepped_at = now;
@@ -127,7 +125,6 @@ enum Step {
 
 impl Game {
     /// Bring a wild snake out of `spot` for this player.
-    #[never_panics]
     pub fn stir(&mut self, player: Key, spot: &Spot) -> Key {
         let known = self.player(player).and_then(|p| self.actor_at(p, &spot.id));
         if let Some(key) = known {
@@ -310,7 +307,6 @@ impl Game {
 }
 
 impl Actor {
-    #[never_panics]
     fn porch(&self) -> Option<Pt> {
         self.spot.porch.and_then(|cabin| super::layout::CABINS.get(cabin)).copied()
     }
@@ -603,7 +599,6 @@ impl Trainer {
     }
 
     /// Hear a rattle, to the nearest quarter turn.
-    #[never_panics]
     pub fn hear(&mut self, from: Pt, now: f64) {
         let angle = (from.z - self.at.z).atan2(from.x - self.at.x);
         let bearing = round(angle * 2.0 / PI) * PI / 2.0;

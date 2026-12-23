@@ -26,7 +26,6 @@ const POND_FISH: usize = 18;
 const FISH: usize = 66;
 
 /// Center and radius of the water fish `id` keeps to.
-#[never_panics]
 fn school(id: usize) -> (f64, f64, f64) {
     let index = id / SCHOOL;
     match PONDS.get(index) {
@@ -35,7 +34,6 @@ fn school(id: usize) -> (f64, f64, f64) {
     }
 }
 
-#[never_panics]
 fn cruise(id: usize, t: f64) -> Pt {
     let (x, z, r) = school(id);
     let a = t * 0.31 + id as f64 * 2.4;
@@ -58,13 +56,11 @@ pub fn stock() -> Vec<Fish> {
 }
 
 /// Close enough to water to see fish.
-#[never_panics]
 pub fn near_fishing(at: Pt) -> bool {
     (at.x - 40.0).abs() < 19.0 || PONDS.iter().any(|(x, z, r)| (at.x - x).hypot(at.z - z) < r + 14.0)
 }
 
 /// Heal one bite, if this hiker has one to heal.
-#[never_panics]
 pub fn recover_bite(foot: &mut Footing, healed: &mut u32, finished: bool, now: f64) -> bool {
     if foot.bites == 0 || foot.bites >= 3 || finished {
         return false;
@@ -77,7 +73,6 @@ pub fn recover_bite(foot: &mut Footing, healed: &mut u32, finished: bool, now: f
     true
 }
 
-#[never_panics]
 pub fn check_pan(player: &mut Player, now: f64) {
     if player.kit.cooking == 0.0 {
         return;
@@ -93,7 +88,6 @@ pub fn check_pan(player: &mut Player, now: f64) {
 }
 
 /// The next step in making a rod from where this hiker stands.
-#[never_panics]
 fn gathering(player: &Player) -> Option<(&'static str, Option<Pt>)> {
     let kit = &player.kit;
     if kit.rod {
@@ -150,7 +144,6 @@ pub fn line_json(line: &Line, now: f64) -> String {
 }
 
 impl Game {
-    #[never_panics]
     pub fn line(&self, angler: Angler) -> Option<&Line> {
         match angler {
             Angler::Player(key) => self.player(key)?.line.as_ref(),
@@ -158,12 +151,10 @@ impl Game {
         }
     }
 
-    #[never_panics]
     pub fn line_mut(&mut self, angler: Angler) -> Option<&mut Line> {
         self.line_slot(angler)?.as_mut()
     }
 
-    #[never_panics]
     fn line_slot(&mut self, angler: Angler) -> Option<&mut Option<Line>> {
         match angler {
             Angler::Player(key) => self.player_mut(key).map(|player| &mut player.line),
@@ -173,7 +164,6 @@ impl Game {
         }
     }
 
-    #[never_panics]
     pub fn angler_at(&self, angler: Angler) -> Option<Pt> {
         match angler {
             Angler::Player(key) => self.player(key).map(|player| player.b.at),
@@ -384,7 +374,6 @@ impl Game {
     }
 
     /// Whether the water is due to move, and by how many seconds.
-    #[never_panics]
     pub fn water_step(&mut self) -> Option<f64> {
         let now = self.now;
         let due = self.lines.iter().any(|angler| {
@@ -459,7 +448,6 @@ impl Game {
         snake
     }
 
-    #[never_panics]
     pub fn swim(&mut self, id: usize, dt: f64) {
         let now = self.now;
         let Some(fish) = self.fish.get(id) else { return };

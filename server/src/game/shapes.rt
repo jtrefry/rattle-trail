@@ -12,8 +12,8 @@
 
 #![allow(dead_code, non_snake_case, non_camel_case_types)]
 
-use std::collections::BTreeMap;
 
+use axum::{log, Dict};
 use json::{Nothing, Schema, Types};
 
 use super::look::Look;
@@ -26,20 +26,27 @@ impl Game {
     /// if it is not. Players never wait for that.
     pub fn written<T: Schema>(&self, text: String) -> String {
         if self.checks {
-            let mut types = Types::new();
-            let schema = T::schema(&mut types);
-            let problem = match json::from_str(&text) {
-                Ok(value) => types.check(&schema, &value).err(),
-                Err(error) => Some(error.message().to_owned()),
-            };
-            assert!(problem.is_none(), "{problem:?} in {text}");
+            if let Some(problem) = misfit::<T>(&text) {
+                log(&format!("{problem} in {text}"));
+                std::process::exit(1);
+            }
         }
         text
     }
 }
 
+/// Why `text` is not the JSON of a `T`, if it is not.
+fn misfit<T: Schema>(text: &str) -> Option<String> {
+    let mut types = Types::new();
+    let schema = T::schema(&mut types);
+    match json::from_str(text) {
+        Ok(value) => types.check(&schema, &value).err(),
+        Err(error) => Some(error.message().to_owned()),
+    }
+}
+
 /// How many of each, by id.
-type Counts = BTreeMap<String, f64>;
+type Counts = Dict<String, f64>;
 
 // ---- From the browser ----
 
@@ -520,7 +527,7 @@ struct Guide {
     owned: Vec<String>,
     earned: Vec<String>,
     clues: Vec<String>,
-    hints: BTreeMap<String, Hint>,
+    hints: Dict<String, Hint>,
     /// How hard snakes are to find, for everybody.
     pressure: f64,
 }
@@ -1020,8 +1027,10 @@ mod tests {
     }
 
     #[test]
-    #[should_panic]
-    fn a_test_stops_at_a_message_of_the_wrong_shape() {
-        game().written::<ToPlayer>("{\"type\":\"gift\",\"amber\":\"15\",\"days\":2}".to_string());
+    fn a_message_of_the_wrong_shape_is_noticed() {
+        let problem = misfit::<ToPlayer>("{\"type\":\"gift\",\"amber\":\"15\",\"days\":2}");
+        assert_eq!(problem.as_deref(), Some("$.amber: expected number"));
+        assert!(misfit::<ToPlayer>("{").is_some());
+        assert_eq!(misfit::<ToPlayer>("{\"type\":\"gift\",\"amber\":15,\"days\":2}"), None);
     }
 }

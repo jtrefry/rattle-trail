@@ -27,7 +27,6 @@ pub struct Share {
 }
 
 impl Share {
-    #[never_panics]
     pub fn of(self, role: Role) -> f64 {
         match role {
             Role::Hiker => self.hiker,
@@ -56,13 +55,11 @@ pub struct Activity {
     encounters: Vec<Encounter>,
 }
 
-#[never_panics]
 fn slot_of(now: f64) -> i64 {
     (now / SLOT).floor() as i64
 }
 
 impl Activity {
-    #[never_panics]
     pub fn record(&mut self, account: &str, role: Role, now: f64) {
         let slot = slot_of(now);
         if !self.slots.iter().any(|(at, _)| *at == slot) {
@@ -100,13 +97,11 @@ impl Activity {
         }
     }
 
-    #[never_panics]
     fn prune(&mut self, slot: i64) {
         self.slots.retain(|(at, _)| *at > slot.saturating_sub(WINDOW));
         self.encounters.retain(|event| event.slot > slot.saturating_sub(WINDOW));
     }
 
-    #[never_panics]
     pub fn offer(&mut self, now: f64) -> Share {
         self.prune(slot_of(now));
         let (mut hikers, mut total) = (0.0, 0.0);
@@ -158,7 +153,6 @@ impl Activity {
     }
 }
 
-#[never_panics]
 fn pick<'a>(hiker: &'a mut Stats, snake: &'a mut Stats, role: Role) -> &'a mut Stats {
     match role {
         Role::Hiker => hiker,
@@ -168,7 +162,6 @@ fn pick<'a>(hiker: &'a mut Stats, snake: &'a mut Stats, role: Role) -> &'a mut S
 
 /// Above zero favors hikers. It waits for evidence on both sides, ignores
 /// small gaps, and moves in small steps.
-#[never_panics]
 fn search_help(h: Stats, s: Stats, offer: Share) -> Share {
     let mut gap = (offer.hiker - offer.snake) / 10.0;
     let relative = |a: f64, b: f64| {

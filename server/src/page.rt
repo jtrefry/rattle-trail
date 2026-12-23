@@ -15,7 +15,6 @@ mod play;
 use web::Html;
 
 /// The page, with the URL of its style sheet and of its script.
-#[never_panics]
 pub fn page(style: &str, script: &str) -> Html {
     let mut page = Html::new();
     page.doctype().element("html", &[("lang", "en")], |html| {

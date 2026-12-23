@@ -8,6 +8,7 @@
 //! for `tests/map.mjs`.
 
 #![dialect(Rust)]
+#![never_panics]
 
 mod game;
 
@@ -23,13 +24,14 @@ use game::store::Store;
 use game::swaps::Request;
 use game::trail::Known;
 use game::util::{pt, Rng};
+use axum::log;
 use json::Value;
 
 fn main() {
-    let map = std::env::args().nth(1).map_or(false, |arg| arg == "map");
+    let map = axum::argument(1).as_deref() == Some("map");
     let mut text = String::new();
     if io::stdin().read_to_string(&mut text).is_err() {
-        eprintln!("cannot read the session");
+        log(&format!("cannot read the session"));
         std::process::exit(1);
     }
     let out = if map { map_text(&text) } else { replay(&text) };
@@ -70,7 +72,6 @@ fn map_text(points: &str) -> String {
     out
 }
 
-#[never_panics]
 fn key_of(event: &Value) -> Key {
     num_in(event, "ws") as Key
 }
@@ -124,7 +125,7 @@ fn replay(text: &str) -> String {
                 });
             }
             "proofs" => answer = Some(game.proofs_json()),
-            other => eprintln!("unknown event {other}"),
+            other => log(&format!("unknown event {other}")),
         }
         let mut viewed: Vec<String> = Vec::new();
         for effect in &game.outbox {

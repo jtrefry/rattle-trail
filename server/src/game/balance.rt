@@ -25,14 +25,12 @@ pub struct Stride {
     pub scale: f64,
 }
 
-#[never_panics]
 fn recover(ms: f64, rest: f64) -> f64 {
     SPRINT_MS.min(ms + rest.max(0.0) * SPRINT_MS / RECOVERY_MS)
 }
 
 /// The next step. The trail's clock owns both speed and stamina: a long
 /// silence counts as rest, never as distance saved for a later move.
-#[never_panics]
 pub fn stride(previous: Option<Stride>, now: f64, sprint: bool, fed: bool) -> Stride {
     let elapsed = previous.map_or(STEP_MS, |last| (now - last.at).max(0.0));
     let moving = if elapsed > MAX_STEP_MS { STEP_MS } else { elapsed };
@@ -51,7 +49,6 @@ pub fn stride(previous: Option<Stride>, now: f64, sprint: bool, fed: bool) -> St
     }
 }
 
-#[never_panics]
 pub fn running(previous: Option<Stride>, now: f64) -> bool {
     previous.map_or(false, |last| last.running && (now - last.at).max(0.0) < MAX_STEP_MS)
 }
@@ -85,7 +82,6 @@ impl Stagger {
         out.finish()
     }
 
-    #[never_panics]
     fn sway(self, now: f64) -> f64 {
         let t = (now - self.at) / self.duration;
         if t <= 0.0 || t >= 1.0 {
@@ -113,7 +109,6 @@ pub struct Sway {
 }
 
 impl Sway {
-    #[never_panics]
     pub fn bend(self, step: Pt) -> Pt {
         let c = self.angle.cos() * self.pace;
         let s = self.angle.sin() * self.pace;

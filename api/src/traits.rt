@@ -3,12 +3,10 @@
 
 //! Newborn traits, drawn from the system's random source.
 
-use std::fs::File;
-use std::io::Read;
 
 use json::{Number, Value};
 
-use tiny_api::axum::HttpError;
+use tiny_api::axum::{random_bytes, HttpError};
 
 use crate::records::store_failed;
 
@@ -211,9 +209,7 @@ fn weighed(items: &[(&'static str, u32)]) -> Result<&'static str, HttpError> {
 /// A number below `limit`, which must not be zero. The bias from the
 /// remainder is under one part in 4,000 for every limit used here.
 fn random(limit: u32) -> Result<u32, HttpError> {
-    let mut bytes = [0u8; 4];
-    let mut file = File::open("/dev/urandom").map_err(|_| store_failed())?;
-    file.read_exact(&mut bytes).map_err(|_| store_failed())?;
+    let bytes = random_bytes::<4>().map_err(|_| store_failed())?;
     u32::from_le_bytes(bytes).checked_rem(limit).ok_or_else(store_failed)
 }
 

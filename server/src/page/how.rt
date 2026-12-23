@@ -110,7 +110,6 @@ const MORE: [(&str, &str); 7] = [
 
 const PRACTICE: &str = "Rowan is a practice hiker. Set how Rowan behaves in the menu as a snake. B calls a missing pattern after three credited bites. Each opposing player counts once in ten minutes.";
 
-#[never_panics]
 pub fn how(page: &mut Html) {
     page.element("dialog", &[("id", "how"), ("aria-labelledby", "how-title")], |dialog| {
         close(dialog, "Close how to play");
@@ -157,7 +156,6 @@ pub fn how(page: &mut Html) {
     });
 }
 
-#[never_panics]
 fn role(cards: &mut Html, title: &str, lines: &[&str]) {
     cards.element("section", &[], |card| {
         card.element_text("h3", &[], title);
@@ -170,14 +168,12 @@ fn role(cards: &mut Html, title: &str, lines: &[&str]) {
 }
 
 /// Counted from the game's own list, so it is always right.
-#[never_panics]
 fn collections(text: &mut Html) {
     let finds: usize = SETS.iter().fold(0, |count, set| count.saturating_add(set.finds.len()));
     text.number(i64::try_from(finds).unwrap_or(0)).text(" finds in ");
     text.number(i64::try_from(SETS.len()).unwrap_or(0)).text(" sets").text(COLLECTIONS);
 }
 
-#[never_panics]
 fn term(list: &mut Html, name: &str, text: &str) {
     list.element("div", &[], |row| {
         row.element_text("dt", &[], name);
@@ -185,7 +181,6 @@ fn term(list: &mut Html, name: &str, text: &str) {
     });
 }
 
-#[never_panics]
 fn keys(cards: &mut Html, title: &str, keys: &[(&str, &str)]) {
     cards.element("section", &[], |card| {
         card.element_text("h4", &[], title);
@@ -197,7 +192,6 @@ fn keys(cards: &mut Html, title: &str, keys: &[(&str, &str)]) {
     });
 }
 
-#[never_panics]
 fn more(dialog: &mut Html, attributes: &[(&'static str, &str)], name: &str, text: &str) {
     dialog.element("details", attributes, |details| {
         details.element_text("summary", &[], name);

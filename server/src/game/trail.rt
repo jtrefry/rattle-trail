@@ -104,7 +104,6 @@ pub struct Known {
     pub look: Option<Look>,
 }
 
-#[never_panics]
 fn near(a: Pt, b: Pt, range: f64) -> bool {
     dist(a, b) <= range
 }
@@ -191,7 +190,6 @@ impl Player {
         (if self.hiker() { 4.0 } else { 5.0 }) + self.help * 0.4 + self.run.perk("tracker") * 0.6
     }
 
-    #[never_panics]
     pub fn claim_range(&self) -> f64 {
         (if self.hiker() { 3.0 } else { 3.25 }) + self.help * 0.1
     }
@@ -212,7 +210,6 @@ impl Player {
             && clear_path(self.b.at, at)
     }
 
-    #[never_panics]
     fn uncoil(&mut self, now: f64) {
         self.b.stance = Stance::Crawl;
         self.b.hidden = false;
@@ -484,7 +481,7 @@ impl Game {
             let rank = (if occupied { 2u32 } else { 0 }).saturating_add(u32::from(recent.contains(&i)));
             sites.push((at, i, rank));
         }
-        let least = sites.iter().map(|(_, _, rank)| *rank).min().unwrap_or(0);
+        let least = sites.iter().fold(u32::MAX, |least, (_, _, rank)| least.min(*rank));
         sites.retain(|(_, _, rank)| *rank == least);
         let pick = usize::try_from(self.rng.draw(sites.len() as u32)).unwrap_or(0);
         let Some((at, i, _)) = sites.get(pick).copied() else { return gate };
@@ -542,7 +539,10 @@ impl Game {
             // A loaner belongs only to this run.
             snake = Some(snake.unwrap_or_else(SnakeInfo::local));
         }
-        let quoted = self.offers.iter().position(|o| o.account == account).map(|at| self.offers.remove(at));
+        let quoted = match self.offers.iter().position(|o| o.account == account) {
+            Some(at) if at < self.offers.len() => Some(self.offers.remove(at)),
+            _ => None,
+        };
         let (bonus, help) = match quoted.filter(|offer| offer.until > now) {
             Some(offer) => (offer.bonus, offer.help),
             None => {
@@ -1108,7 +1108,6 @@ impl Game {
         }
     }
 
-    #[never_panics]
     fn note_active(&mut self, key: Key) {
         let Some(player) = self.players.iter().find(|player| player.key == key) else { return };
         if !player.drill && !player.finished {
@@ -1313,7 +1312,6 @@ impl Game {
         }
     }
 
-    #[never_panics]
     fn sync_kin(&mut self, account: &str, credits: f64) {
         for player in self.players.iter_mut() {
             if !player.hiker() && player.account == account {
@@ -1465,7 +1463,6 @@ impl Game {
         self.send(key, out.finish());
     }
 
-    #[never_panics]
     fn face_toward(&mut self, key: Key, spot: Pt) {
         let Some(player) = self.player_mut(key) else { return };
         let gap = dist(spot, player.b.at);
@@ -1750,7 +1747,6 @@ impl Game {
 
     // ---- Claims ----
 
-    #[never_panics]
     fn newborn(&self, id: &str) -> Option<&Newborn> {
         self.newborns.iter().find(|snake| snake.id == id)
     }
@@ -2128,7 +2124,6 @@ impl Game {
         self.send_view(key);
     }
 
-    #[never_panics]
     fn sample(&mut self, key: Key) {
         let now = self.now;
         let count = self.live_snakes(self.player(key));
@@ -2142,7 +2137,6 @@ impl Game {
 
     /// Snake players who make this crossing harder. One person's tabs, and
     /// parked snakes, count for nothing in practice.
-    #[never_panics]
     fn live_snakes(&self, hiker: Option<&Player>) -> f64 {
         let snakes = self.players.iter().filter(|p| !p.hiker());
         if !self.practice {
@@ -2310,7 +2304,6 @@ impl Game {
     }
 
     /// Show everybody the trail again on the next flush.
-    #[never_panics]
     pub fn mark_stale(&mut self) {
         for player in self.players.iter_mut() {
             player.stale = true;

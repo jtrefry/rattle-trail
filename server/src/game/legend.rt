@@ -10,8 +10,8 @@
 //!
 //! All of it is decided here. The browser is told, and never asked.
 
-use std::collections::BTreeMap;
 
+use axum::Dict;
 use json::Value;
 
 use super::goods::{
@@ -41,32 +41,27 @@ const GLINT_SIGHT: f64 = 24.0;
 const REACH: f64 = 1.7;
 const BOARD: usize = 100;
 
-#[never_panics]
 pub fn is_night(now: f64) -> bool {
     let phase = sky(now);
     phase >= NIGHT.0 && phase < NIGHT.1
 }
 
 /// The time of the trail's day, from 0 at dawn to 1.
-#[never_panics]
 pub fn sky(now: f64) -> f64 {
     let turns = now / SKY_MS;
     turns - turns.floor()
 }
 
-#[never_panics]
 fn day_of(now: f64) -> f64 {
     (now / DAY_MS).floor()
 }
 
 /// Weeks turn over on Mondays. 1 January 1970 was a Thursday.
-#[never_panics]
 fn week_of(now: f64) -> f64 {
     ((day_of(now) + 3.0) / 7.0).floor()
 }
 
 /// The same choice for the same words, everywhere.
-#[never_panics]
 fn pick_by(words: &str, count: usize) -> usize {
     let mut hash: u32 = 2_166_136_261;
     for byte in words.bytes() {
@@ -76,7 +71,7 @@ fn pick_by(words: &str, count: usize) -> usize {
     usize::try_from(hash).unwrap_or(0).checked_rem(count).unwrap_or(0)
 }
 
-type Counts = BTreeMap<String, f64>;
+type Counts = Dict<String, f64>;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Task {
@@ -85,12 +80,10 @@ pub struct Task {
 }
 
 impl Task {
-    #[never_panics]
     fn contract(&self) -> Option<&'static Contract> {
         contract_by(&self.id)
     }
 
-    #[never_panics]
     fn done(&self) -> bool {
         self.contract().map_or(true, |job| self.count >= job.need)
     }
@@ -140,7 +133,6 @@ fn list_in(value: &Value, key: &str) -> Vec<String> {
     }
 }
 
-#[never_panics]
 fn amount(value: &Value, key: &str) -> f64 {
     let amount = num_in(value, key);
     if amount.is_finite() { amount } else { 0.0 }
@@ -154,7 +146,6 @@ fn counts_json(counts: &Counts) -> String {
     out.finish()
 }
 
-#[never_panics]
 fn has(list: &[String], id: &str) -> bool {
     list.iter().any(|item| item == id)
 }
@@ -214,7 +205,6 @@ impl Profile {
         out.finish()
     }
 
-    #[never_panics]
     pub fn rank(&self) -> f64 {
         rank_of(self.xp).0
     }
@@ -224,7 +214,7 @@ impl Profile {
     }
 
     fn points_left(&self) -> f64 {
-        self.rank() - 1.0 - self.perks.values().sum::<f64>()
+        self.rank() - 1.0 - self.perks.values().fold(0.0, |sum, spent| sum + *spent)
     }
 
     fn price(&self, ware: &Ware) -> f64 {
@@ -232,7 +222,7 @@ impl Profile {
     }
 
     fn count(&mut self, deed: &str, by: f64) -> (f64, f64) {
-        let total = self.tally.entry(deed.to_owned()).or_insert(0.0);
+        let total = self.tally.or_insert(deed.to_owned(), 0.0);
         let before = *total;
         *total += by;
         (before, *total)
@@ -316,7 +306,6 @@ pub struct Run {
 }
 
 impl Default for Run {
-    #[never_panics]
     fn default() -> Run {
         Run {
             satchel: Vec::new(),
@@ -371,12 +360,10 @@ pub struct Pay {
     pub amber: f64,
 }
 
-#[never_panics]
 pub fn pay(xp: f64, amber: f64) -> Pay {
     Pay { xp, amber }
 }
 
-#[never_panics]
 fn square(at: Pt) -> (i32, i32) {
     ((at.x / SQUARE).floor() as i32, (at.z / SQUARE).floor() as i32)
 }
@@ -697,7 +684,7 @@ impl Game {
                 if profile.perk(id) >= PERK_LEVELS {
                     return Err("You have mastered this craft.");
                 }
-                *profile.perks.entry(id.to_owned()).or_insert(0.0) += 1.0;
+                *profile.perks.or_insert(id.to_owned(), 0.0) += 1.0;
             }
             "unlearn" => profile.perks.clear(),
             "buy" => {
@@ -866,7 +853,7 @@ impl Game {
             let local = if matches!(find.place, Place::Trail | Place::Wood) { 1.0 } else { 2.5 };
             choices.push((find, local * if find.rarity >= 2 { odds * lucky } else { odds }));
         }
-        let total: f64 = choices.iter().map(|(_, odds)| odds).sum();
+        let total = choices.iter().fold(0.0, |sum, (_, odds)| sum + *odds);
         let mut left = total * self.luck.drawf(1_000_000) / 1_000_000.0;
         for (find, odds) in &choices {
             left -= odds;
@@ -946,7 +933,7 @@ impl Game {
         let mut mined = 0.0;
         let mut rows = Vec::new();
         for find in &held {
-            let seen = profile.finds.entry(find.id.to_owned()).or_insert(0.0);
+            let seen = profile.finds.or_insert(find.id.to_owned(), 0.0);
             let new = *seen == 0.0;
             *seen += 1.0;
             let xp = FIND_XP.get(find.rarity).copied().unwrap_or(0.0);
@@ -1035,7 +1022,6 @@ impl Game {
     }
 
     /// A bite shakes a hiker's nerve.
-    #[never_panics]
     pub fn shaken(&mut self, key: Key) {
         if let Some(player) = self.player_mut(key) {
             player.run.nerve = (player.run.nerve - 0.5).max(1.0);
@@ -1151,7 +1137,6 @@ impl Game {
     }
 }
 
-#[never_panics]
 fn top(rows: &[Renown], score: impl Fn(&Renown) -> f64) -> Vec<Renown> {
     let mut rows = rows.to_vec();
     rows.sort_by(|a, b| score(b).partial_cmp(&score(a)).unwrap_or(std::cmp::Ordering::Equal));

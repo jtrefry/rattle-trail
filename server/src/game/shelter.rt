@@ -10,7 +10,6 @@ use super::util::{pt, sign, Pt};
 
 const HATCH: Pt = Pt { x: -1.11, z: -0.66 };
 
-#[never_panics]
 pub fn equip(p: &mut Player, item: &str, now: f64) {
     if !p.hiker()
         || p.finished
@@ -46,7 +45,6 @@ pub enum Below {
 
 /// The surface position stays at the hatch. The cellar has its own frame, so
 /// walking there never counts toward a crossing.
-#[never_panics]
 pub fn cellar_action(p: &mut Player, action: Below, now: f64) {
     if !p.hiker()
         || p.finished
@@ -148,7 +146,6 @@ pub fn emerge(p: &mut Player, side: f64) -> bool {
     true
 }
 
-#[never_panics]
 pub fn crawl_inside(p: &mut Player, dx: f64, now: f64) {
     let dt = (now - p.last_crawl.unwrap_or(now - 120.0)).max(0.0).min(165.0);
     p.last_crawl = Some(now);

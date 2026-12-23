@@ -6,7 +6,6 @@
 use web::Html;
 
 /// Everything before the trail.
-#[never_panics]
 pub fn gate(page: &mut Html) {
     page.element("section", &[("id", "gate")], |section| {
         section.element("div", &[("class", "panel")], |part| {
@@ -18,7 +17,6 @@ pub fn gate(page: &mut Html) {
 }
 
 /// Start playing, or sign in with a passkey.
-#[never_panics]
 fn sign_in(page: &mut Html) {
     page.element("form", &[("id", "signin")], |form| {
         form.element("h1", &[], |part| {
@@ -76,7 +74,6 @@ fn sign_in(page: &mut Html) {
 }
 
 /// Camp: the player's progress, and who to play as.
-#[never_panics]
 fn camp(page: &mut Html) {
     page.element("section", &[("id", "outfit"), ("hidden", "")], |section| {
         section.element("div", &[("class", "bar")], |part| {
@@ -109,7 +106,6 @@ fn camp(page: &mut Html) {
 }
 
 /// Rank and what comes next.
-#[never_panics]
 fn progress(page: &mut Html) {
     page.element("section", &[("id", "camp"), ("aria-label", "Your progress"), ("hidden", "")], |section| {
         section.element("div", &[("id", "camp-badge")], |part| {
@@ -130,7 +126,6 @@ fn progress(page: &mut Html) {
 }
 
 /// Where a hiker starts, and what they wear.
-#[never_panics]
 fn hiker(page: &mut Html) {
     page.element("div", &[("id", "hike")], |part| {
         part.element_text("label", &[("for", "start-point")], "Western trailhead");
@@ -172,7 +167,6 @@ fn hiker(page: &mut Html) {
 }
 
 /// The snakes a player may be.
-#[never_panics]
 fn snake(page: &mut Html) {
     page.element("div", &[("id", "snake-info"), ("hidden", "")], |part| {
         part.element_text("h3", &[("id", "collection")], "Choose your snake");

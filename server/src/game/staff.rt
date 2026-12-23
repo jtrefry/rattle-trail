@@ -41,12 +41,10 @@ fn edge_guard(at: Pt, snake: Pt, moved_at: f64, now: f64) -> bool {
     })
 }
 
-#[never_panics]
 fn last_moved(body: &Body) -> f64 {
     body.moved_at.or(body.rattled_at).unwrap_or(0.0)
 }
 
-#[never_panics]
 fn out_of_play(player: &Player) -> bool {
     player.finished || player.passage.is_some() || player.hollow.is_some()
 }
@@ -221,7 +219,6 @@ impl Game {
     }
 
     /// Bring a snake into the open, whatever it was doing.
-    #[never_panics]
     fn disturb(&mut self, snake: SnakeRef) {
         match snake {
             SnakeRef::Player(key) => {

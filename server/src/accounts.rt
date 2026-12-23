@@ -9,13 +9,14 @@
 //! to end every session at once.
 
 use axum::http::StatusCode;
-use axum::{with, Cookies, HttpError, Json, State, With};
+use axum::{shown, with, Cookies, HttpError, Json, State, With};
 use json::{FromJson, Schema, ToJson};
 use web::{Accounts, Passkey, PasskeyError, SignedIn};
 
 use crate::routes::App;
 
-/// An account's id. A handler that takes one is for signed-in players only.
+/// An account's id. A handler that starts with one is for signed-in players
+/// only.
 pub type Player = SignedIn<String>;
 
 /// An account, as the API keeps it.
@@ -125,7 +126,6 @@ struct PasskeyId<'a> {
 
 /// Accounts are 32 random hex digits. Nobody types one: the browser holds it
 /// in a signed cookie.
-#[never_panics]
 fn is_account(text: &str) -> bool {
     text.len() == 32 && text.bytes().all(|byte| byte.is_ascii_hexdigit())
 }
@@ -200,8 +200,8 @@ impl App {
     /// version.
     fn welcome(&self, record: Record) -> With<Json<Account>> {
         let pass = self.world.passkeys.issue(&confirmed(&record.account)).ok();
-        let (world, id, version) = (self.world.clone(), record.account.clone(), record.version);
-        with(Json(show(record, pass)), move |response| world.start_session(response, &id, version))
+        let session = self.world.session(&record.account, record.version);
+        with(Json(show(record, pass))).cookie(session)
     }
 }
 
@@ -212,7 +212,7 @@ fn show(record: Record, pass: Option<String>) -> Account {
 }
 
 fn refused(error: PasskeyError) -> HttpError {
-    let message = format!("That did not work: {error}.");
+    let message = format!("That did not work: {}.", shown(&error));
     match error {
         PasskeyError::Unavailable => HttpError::unavailable(&message),
         _ => HttpError::bad_request(&message),
@@ -229,8 +229,8 @@ fn public_key(hex: &str) -> Option<[u8; 64]> {
         return None;
     }
     let mut out = [0u8; 64];
-    for (index, byte) in out.iter_mut().enumerate() {
-        *byte = u8::from_str_radix(hex.get(index * 2..index * 2 + 2)?, 16).ok()?;
+    for (byte, pair) in out.iter_mut().zip(hex.as_bytes().chunks(2)) {
+        *byte = u8::from_str_radix(std::str::from_utf8(pair).ok()?, 16).ok()?;
     }
     Some(out)
 }
@@ -248,16 +248,16 @@ pub fn sign_in(State(app): State<App>, cookies: Cookies) -> Result<With<Json<Ses
         known => known?,
     };
     let version = app.world.version(&account).unwrap_or(0);
-    Ok(with(Json(Session { signedIn: true }), move |response| app.world.start_session(response, &account, version)))
+    Ok(with(Json(Session { signedIn: true })).cookie(app.world.session(&account, version)))
 }
 
-pub fn me(State(app): State<App>, SignedIn(id): Player) -> Result<Json<Account>, HttpError> {
+pub fn me(SignedIn(id): Player, State(app): State<App>) -> Result<Json<Account>, HttpError> {
     Ok(Json(show(app.record(&id)?, None)))
 }
 
 pub fn rename(
-    State(app): State<App>,
     SignedIn(id): Player,
+    State(app): State<App>,
     Json(name): Json<NewName>,
 ) -> Result<Json<Account>, HttpError> {
     let record = app.learned(app.world.api.put(&format!("/accounts/{id}/username"), &name))?;
@@ -291,8 +291,8 @@ pub fn challenge(
 /// Add a passkey. After the first, it takes a pass, so a stolen cookie alone
 /// cannot add one.
 pub fn add_passkey(
-    State(app): State<App>,
     SignedIn(id): Player,
+    State(app): State<App>,
     Json(new): Json<NewPasskey>,
 ) -> Result<With<Json<Account>>, HttpError> {
     let record = app.record(&id)?;
@@ -309,8 +309,8 @@ pub fn add_passkey(
 
 /// Use a passkey again, for a pass to change them.
 pub fn confirm(
-    State(app): State<App>,
     SignedIn(id): Player,
+    State(app): State<App>,
     Json(signed): Json<Signed>,
 ) -> Result<With<Json<Account>>, HttpError> {
     // The challenge names this account, and the passkey must be its own.
@@ -327,8 +327,8 @@ pub fn passkey_sign_in(State(app): State<App>, Json(signed): Json<Signed>) -> Re
 
 /// Remove a passkey, perhaps on a lost device, and sign out everywhere else.
 pub fn remove_passkey(
-    State(app): State<App>,
     SignedIn(id): Player,
+    State(app): State<App>,
     Json(unwanted): Json<Unwanted>,
 ) -> Result<With<Json<Account>>, HttpError> {
     app.need_pass(&id, &unwanted.pass)?;
@@ -341,8 +341,8 @@ pub fn remove_passkey(
 /// Sign out here, or on every device. An account with no passkey stays,
 /// since nobody could open it again.
 pub fn sign_out(
-    State(app): State<App>,
     SignedIn(id): Player,
+    State(app): State<App>,
     Json(leaving): Json<Leaving>,
 ) -> Result<With<Json<Session>>, HttpError> {
     if leaving.everywhere == Some(true) {
@@ -351,7 +351,7 @@ pub fn sign_out(
     } else if app.record(&id)?.passkeys.is_empty() {
         return Err(HttpError::conflict("Save a passkey first, or you could not sign back in."));
     }
-    Ok(with(Json(Session { signedIn: false }), move |response| app.world.sessions.end(response)))
+    Ok(with(Json(Session { signedIn: false })).cookie(app.world.sessions.end()))
 }
 
 #[cfg(test)]

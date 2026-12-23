@@ -3,8 +3,7 @@
 
 //! Small shared pieces: points, JavaScript's number rules, and randomness.
 
-use std::fs::File;
-use std::io::Read;
+use axum::{log, random_bytes};
 
 /// A spot on the trail, in meters.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -13,24 +12,20 @@ pub struct Pt {
     pub z: f64,
 }
 
-#[never_panics]
 pub fn pt(x: f64, z: f64) -> Pt {
     Pt { x, z }
 }
 
-#[never_panics]
 pub fn dist(a: Pt, b: Pt) -> f64 {
     (a.x - b.x).hypot(a.z - b.z)
 }
 
 /// Round halves up, as `Math.round` does.
-#[never_panics]
 pub fn round(value: f64) -> f64 {
     (value + 0.5).floor()
 }
 
 /// -1, 0, or 1. `f64::signum` has no zero.
-#[never_panics]
 pub fn sign(value: f64) -> f64 {
     if value > 0.0 {
         1.0
@@ -41,7 +36,6 @@ pub fn sign(value: f64) -> f64 {
     }
 }
 
-#[never_panics]
 pub fn clamp(value: f64, low: f64, high: f64) -> f64 {
     if !value.is_finite() {
         return low;
@@ -58,12 +52,10 @@ pub enum Rng {
 }
 
 impl Rng {
-    #[never_panics]
     pub fn system() -> Rng {
         Rng::System { buffer: Vec::new(), at: 0 }
     }
 
-    #[never_panics]
     pub fn replay(seed: u32) -> Rng {
         Rng::Replay { state: seed, ids: 0 }
     }
@@ -77,16 +69,13 @@ impl Rng {
             }
             Rng::System { buffer, at } => {
                 if at.saturating_add(4) > buffer.len() {
-                    buffer.clear();
-                    buffer.resize(4096, 0);
-                    let filled = File::open("/dev/urandom")
-                        .and_then(|mut source| source.read_exact(buffer.as_mut_slice()));
                     // Fair play and proofs depend on this. Never carry on
                     // with predictable numbers.
-                    if filled.is_err() {
-                        eprintln!("cannot read /dev/urandom");
+                    let Ok(bytes) = random_bytes::<4096>() else {
+                        log("cannot read /dev/urandom");
                         std::process::exit(1);
-                    }
+                    };
+                    *buffer = bytes.to_vec();
                     *at = 0;
                 }
                 let mut word = [0u8; 4];
