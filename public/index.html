@@ -21,6 +21,10 @@
         </div>
         <button class="primary" id="sign" disabled><b id="sign-label">Play</b> <span>→</span></button>
         <button class="plain" type="button" id="passkey-sign-in" hidden>Sign in with a passkey</button>
+        <div id="no-passkey" role="status" hidden>
+          <p>No passkey was used from this device. New here? Press Play. You can save your snakes with a passkey later.</p>
+          <button class="plain" type="button" id="passkey-elsewhere">Use a passkey from my phone</button>
+        </div>
       </form>
       <section id="outfit" hidden>
         <button id="back" class="plain">← Back</button>

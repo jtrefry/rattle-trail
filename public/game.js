@@ -75402,14 +75402,18 @@ void main() {
       throw new Error("This device could not use a passkey.");
     }
   }
-  async function use(kind) {
+  var looksHereOnly = async () => {
+    const can = await window.PublicKeyCredential?.getClientCapabilities?.().catch(() => null);
+    return Boolean(can?.immediateGet);
+  };
+  async function use(kind, hereOnly = false) {
     const asked = await call("/passkeys/challenge", { for: kind });
     const { id, response } = await ask(() => navigator.credentials.get({ publicKey: {
       challenge: bytes(asked.challenge),
       rpId: asked.site,
       userVerification: "required",
       allowCredentials: known(asked.passkeys || [])
-    } }));
+    }, ...hereOnly && { uiMode: "immediate" } }));
     return call("/passkeys/" + kind, {
       id,
       clientData: text(response.clientDataJSON),
@@ -75514,17 +75518,22 @@ void main() {
         show(await call("/me", void 0, "GET"));
         return account2;
       },
-      async signIn() {
-        if (await snakes() && !confirm("This browser has snakes on a guest account that is not saved. If you sign in to another account, you lose them. To keep them, cancel, continue as a guest, and choose Save my snakes.\n\nSign in anyway?")) return false;
+      /**
+       * Resolves to "in", "cancelled", or "none here" when this device offered
+       * no passkey. `anywhere` lets the browser use a phone, by QR code.
+       */
+      async signIn(anywhere) {
+        const hereOnly = !anywhere && await looksHereOnly();
+        if (await snakes() && !confirm("This browser has snakes on a guest account that is not saved. If you sign in to another account, you lose them. To keep them, cancel, continue as a guest, and choose Save my snakes.\n\nSign in anyway?")) return "cancelled";
         try {
           pass = "";
-          show(await use("sign-in"));
+          show(await use("sign-in", hereOnly));
         } catch (error2) {
-          if (error2 instanceof Cancelled) return false;
+          if (error2 instanceof Cancelled) return hereOnly ? "none here" : "cancelled";
           throw error2;
         }
         switched();
-        return true;
+        return "in";
       }
     };
   }
@@ -102459,15 +102468,17 @@ vec3 galaxy(vec2 q) {
   function showUnsaved() {
     $3("unsaved").hidden = practice || saved || !specimens.length;
   }
-  $3("passkey-sign-in").onclick = async () => {
+  for (const [id, anywhere] of [["passkey-sign-in", false], ["passkey-elsewhere", true]]) $3(id).onclick = async () => {
+    const buttons = [$3("passkey-sign-in"), $3("passkey-elsewhere")];
     $3("gate-error").hidden = true;
-    $3("passkey-sign-in").disabled = true;
+    for (const button of buttons) button.disabled = true;
     try {
-      await account.signIn();
+      const result = await account.signIn(anywhere);
+      $3("no-passkey").hidden = result !== "none here";
     } catch (error2) {
       showGateError(error2.message);
     } finally {
-      $3("passkey-sign-in").disabled = false;
+      for (const button of buttons) button.disabled = false;
     }
   };
   $3("signin").onsubmit = async (event) => {

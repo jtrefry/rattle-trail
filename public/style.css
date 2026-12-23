@@ -42,6 +42,8 @@ h2 { font-size:3rem; line-height:1.2; letter-spacing:.025em; overflow-wrap:anywh
 .primary span { font-size:1.65rem; line-height:1 }
 .primary:hover,#actions button:hover { background:#ffd086 }
 details { margin-top:1em }
+#no-passkey { margin-top:.6em; padding:.75em; background:var(--ink); border:1px solid #eeaa6555 }
+#no-passkey p { margin:0 }
 #gate-error { color:#ffca96; padding:.75em; background:var(--ink); border:1px solid #eeaa6555 }
 .plain,.close { border:0; background:none; padding:.3em 0; color:#f8d6a4 }
 #gate:has(#outfit:not([hidden])) { background-image:linear-gradient(90deg,#041817fa,#051b1aed 35%,transparent 70%),url(/crossing.jpg) }
