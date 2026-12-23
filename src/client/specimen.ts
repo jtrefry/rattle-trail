@@ -1,9 +1,11 @@
 // Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 import * as THREE from "three";
+import type { TrailAnimal } from "./animal.ts";
+import type { Traits } from "./snake-skin.ts";
 import { createTrailSnake, snakeLookKey, snakeQuality } from "./snake.ts";
 
-export function createSnakePreview(canvas, message) {
+export function createSnakePreview(canvas: HTMLCanvasElement, message: HTMLElement) {
   const scene = new THREE.Scene();
   const renderer = new THREE.WebGLRenderer({canvas,antialias:true,alpha:true});
   renderer.setPixelRatio(Math.min(2,window.devicePixelRatio || 1.5));
@@ -26,9 +28,9 @@ export function createSnakePreview(canvas, message) {
   floor.rotation.x = -Math.PI/2;
   scene.add(floor);
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
-  let snake, currentKey, revision=0, frame=0, last=0, angle=0.6, pitch=.38;
+  let snake: TrailAnimal | null = null, currentKey: string | null = null, revision=0, frame=0, last=0, angle=0.6, pitch=.38, aspect=1;
 
-  function render(now) {
+  function render(now: number) {
     frame = 0;
     if (!canvas.clientWidth || !snake) return;
     const delta = Math.min(.05,(now-last)/1000);
@@ -46,8 +48,8 @@ export function createSnakePreview(canvas, message) {
       bounds.expandByPoint(sample);
     }
     const size = bounds.getSize(sample);
-    const height = Math.max(size.y+.125*TL,(size.x+.18*TL)/camera.aspect);
-    const width = camera.aspect*height;
+    const height = Math.max(size.y+.125*TL,(size.x+.18*TL)/aspect);
+    const width = aspect*height;
     const middle = bounds.getCenter(sample);
     camera.left = middle.x-width/2;
     camera.right = middle.x+width/2;
@@ -62,7 +64,7 @@ export function createSnakePreview(canvas, message) {
   }
   function resize() {
     if (!canvas.clientWidth) return;
-    camera.aspect = canvas.clientWidth/canvas.clientHeight;
+    aspect = canvas.clientWidth/canvas.clientHeight;
     camera.updateProjectionMatrix();
     renderer.setSize(canvas.clientWidth,canvas.clientHeight,false);
     refresh();
@@ -77,7 +79,7 @@ export function createSnakePreview(canvas, message) {
   };
 
   return {
-    async show(look) {
+    async show(look: Traits) {
       const key = snakeLookKey(look);
       if (currentKey === key) return resize();
       const ticket = ++revision;

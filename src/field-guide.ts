@@ -29,10 +29,10 @@ export const GUIDE = leads.map(([id,palette,pattern]) => {
   const name = palette[0].toUpperCase()+palette.slice(1)+" "+pattern;
   return {id,name,stone,mine:mine.name,palette,pattern};
 });
-export function leadFor(id: string | undefined) {
+export function leadFor(id: string | null | undefined) {
   return GUIDE.find(entry=>entry.id===id);
 }
-export function knownForms(collection: {lineage?: string}[]) {
+export function knownForms(collection: {lineage?: string | null}[]) {
   return [...new Set(collection.map(snake=>snake.lineage).filter((id): id is string=>Boolean(leadFor(id))))];
 }
 export function tracking(you: {guide?: Guide, collected: string[]} | null) {

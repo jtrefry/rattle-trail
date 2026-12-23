@@ -1,29 +1,44 @@
 // Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
+import type { Account, Challenge } from "./api.ts";
+import type { Ids } from "./page.ts";
+
+type Assertion = PublicKeyCredential & { response: AuthenticatorAssertionResponse };
+type Created = PublicKeyCredential & { response: AuthenticatorAttestationResponse };
+
+interface AccountEvents {
+  changed(account: Account): void;
+  switched(): void;
+  left(): void;
+  /** Whether this browser has snakes that only a guest account keeps. */
+  snakes(): Promise<boolean>;
+}
+
 // The player's account: a username and passkeys. The server starts every
 // browser with a guest account, and a passkey lets other devices open it.
-const $=id=>document.getElementById(id);
-const bytes=text=>Uint8Array.from(atob(text.replaceAll("-","+").replaceAll("_","/")),letter=>letter.charCodeAt(0));
-const text=buffer=>btoa(String.fromCharCode(...new Uint8Array(buffer))).replaceAll("+","-").replaceAll("/","_").replaceAll("=","");
-const known=ids=>ids.map(id=>({type:"public-key",id:bytes(id)}));
+const $=<K extends keyof Ids>(id: K)=>document.getElementById(id) as Ids[K];
+const bytes=(text: string)=>Uint8Array.from(atob(text.replaceAll("-","+").replaceAll("_","/")),letter=>letter.charCodeAt(0));
+const text=(buffer: ArrayBuffer)=>btoa(String.fromCharCode(...new Uint8Array(buffer))).replaceAll("+","-").replaceAll("/","_").replaceAll("=","");
+const known=(ids: string[])=>ids.map(id=>({type:"public-key" as const,id:bytes(id)}));
 
 export const passkeysWork=()=>Boolean(window.PublicKeyCredential && navigator.credentials?.create);
 
 /** Someone closed the device's own dialog, which needs no error. */
 class Cancelled extends Error {}
 
-async function call(path,body,method="POST") {
+async function call<T=Account>(path: string,body: object | undefined,method="POST"): Promise<T> {
   const response=await fetch(path,{method,headers:{"Content-Type":"application/json"},body:body && JSON.stringify(body)});
   const answer=await response.json().catch(()=>({}));
   if (!response.ok) throw new Error(answer.error || "Accounts are unavailable. Try again.");
   return answer;
 }
 
-async function ask(act) {
+async function ask<T>(act: () => Promise<T>): Promise<T> {
   try {
     return await act();
-  } catch (error) {
+  } catch (thrown) {
+    const error=thrown as Error;
     if (error.name==="NotAllowedError" || error.name==="AbortError") throw new Cancelled("Nothing was changed.");
     if (error.name==="InvalidStateError") throw new Error("This device already has a passkey for your account.");
     throw new Error("This device could not use a passkey.");
@@ -40,26 +55,26 @@ const looksHereOnly=async()=>{
  * Use a passkey the player has. `kind` is "sign-in" or "confirm". `hereOnly`
  * fails at once when this device has none, where the browser allows that.
  */
-async function use(kind,hereOnly=false) {
-  const asked=await call("/passkeys/challenge",{for:kind});
-  const {id,response}=await ask(()=>navigator.credentials.get({publicKey:{
+async function use(kind: "sign-in" | "confirm",hereOnly=false) {
+  const asked=await call<Challenge>("/passkeys/challenge",{for:kind});
+  const {id,response}=await ask<Assertion>(()=>navigator.credentials.get({publicKey:{
     challenge:bytes(asked.challenge),rpId:asked.site,userVerification:"required",allowCredentials:known(asked.passkeys || []),
-  },...(hereOnly && {uiMode:"immediate"})}));
+  },...(hereOnly && {uiMode:"immediate"})}) as Promise<Assertion>);
   return call("/passkeys/"+kind,{id,clientData:text(response.clientDataJSON),
     authenticatorData:text(response.authenticatorData),signature:text(response.signature)});
 }
 
-async function create(pass) {
-  const asked=await call("/passkeys/challenge",{for:"create"});
-  const {response}=await ask(()=>navigator.credentials.create({publicKey:{
+async function create(pass: string | undefined) {
+  const asked=await call<Challenge>("/passkeys/challenge",{for:"create"});
+  const {response}=await ask<Created>(()=>navigator.credentials.create({publicKey:{
     challenge:bytes(asked.challenge),
     rp:{id:asked.site,name:"Rattle Trail"},
-    user:{id:Uint8Array.from(asked.account.match(/../g),pair=>parseInt(pair,16)),name:asked.username,displayName:asked.username},
+    user:{id:Uint8Array.from(asked.account!.match(/../g)!,pair=>parseInt(pair,16)),name:asked.username!,displayName:asked.username!},
     pubKeyCredParams:[{type:"public-key",alg:-7}],
     authenticatorSelection:{residentKey:"required",requireResidentKey:true,userVerification:"required"},
-    excludeCredentials:known(asked.passkeys),
+    excludeCredentials:known(asked.passkeys!),
     attestation:"none",
-  }}));
+  }}) as Promise<Created>);
   return call("/passkeys",{clientData:text(response.clientDataJSON),authenticatorData:text(response.getAuthenticatorData()),pass});
 }
 
@@ -67,20 +82,20 @@ async function create(pass) {
  * Run the account panel. `changed(account)` hears each new state,
  * `switched()` that another account is open, and `left()` that none is.
  */
-export function setupAccount({changed,switched,left,snakes}) {
-  let account, pass;
-  const say=(message,bad)=>{
+export function setupAccount({changed,switched,left,snakes}: AccountEvents) {
+  let account: Account, pass: string | undefined;
+  const say=(message: string,bad?: boolean)=>{
     $("account-message").textContent=message;
     $("account-message").className=bad ? "bad" : "";
   };
-  function show(next) {
+  function show(next: Account) {
     account=next;
     pass=next.pass || pass;
     const saved=account.passkeys.length>0;
     $("username").value=account.username;
     $("account-state").textContent=!passkeysWork() ? "This browser cannot use passkeys, so your snakes stay in this browser only."
       : !saved ? "Your snakes live in this browser only. Save a passkey to keep them and to play on your other devices. It uses your face, fingerprint or device PIN. There is no password or email."
-      : account.passkeys.length===1 && !account.passkeys[0].backedUp
+      : account.passkeys.length===1 && !account.passkeys[0]!.backedUp
         ? "Your only passkey is on one device. If you lose that device you lose your snakes, and nobody can restore them. Add a passkey on your phone or another device too."
         : "Your snakes are saved. Sign in with a passkey on any device to play them.";
     $("add-passkey").hidden=!passkeysWork();
@@ -110,7 +125,7 @@ export function setupAccount({changed,switched,left,snakes}) {
   async function confirmed() {
     if (!pass) show(await use("confirm"));
   }
-  async function run(act) {
+  async function run(act: () => Promise<unknown>) {
     say("");
     for (const button of $("account").querySelectorAll("button")) button.disabled=true;
     try {
@@ -118,7 +133,7 @@ export function setupAccount({changed,switched,left,snakes}) {
     } catch (error) {
       // An old pass may be why, so ask for a new one next time.
       pass="";
-      say(error.message,!(error instanceof Cancelled));
+      say((error as Error).message,!(error instanceof Cancelled));
     } finally {
       for (const button of $("account").querySelectorAll("button")) button.disabled=false;
     }
@@ -128,7 +143,7 @@ export function setupAccount({changed,switched,left,snakes}) {
     const spent=pass;
     pass="";
     show(await create(spent));
-    const safe=account.passkeys.length>1 || account.passkeys[0].backedUp;
+    const safe=account.passkeys.length>1 || account.passkeys[0]!.backedUp;
     say(safe ? "Saved. Your snakes are safe." : "Saved.");
   });
   $("add-passkey").onclick=save;
@@ -141,7 +156,7 @@ export function setupAccount({changed,switched,left,snakes}) {
       say("You are now "+account.username+".");
     });
   };
-  for (const [id,everywhere] of [["sign-out",false],["sign-out-everywhere",true]]) $(id).onclick=()=>run(async()=>{
+  for (const [id,everywhere] of [["sign-out",false],["sign-out-everywhere",true]] as const) $(id).onclick=()=>run(async()=>{
     await call("/sign-out",{everywhere});
     pass="";
     $("account").close();
@@ -153,7 +168,7 @@ export function setupAccount({changed,switched,left,snakes}) {
      * Resolves to "in", "cancelled", or "none here" when this device offered
      * no passkey. `anywhere` lets the browser use a phone, by QR code.
      */
-    async signIn(anywhere) {
+    async signIn(anywhere: boolean) {
       const hereOnly=!anywhere && await looksHereOnly();
       // A guest's snakes stay with the guest account, which nothing else opens.
       if (await snakes() && !confirm("This browser has snakes on a guest account that is not saved. If you sign in to another account, you lose them. To keep them, cancel, continue as a guest, and choose Save my snakes.\n\nSign in anyway?")) return "cancelled";

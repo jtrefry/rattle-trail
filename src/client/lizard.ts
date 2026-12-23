@@ -4,6 +4,9 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { mulberry32 } from "./maps.ts";
 
+type Spot = [x: number, y: number, z: number];
+type Station = [x: number, y: number, z: number, rx: number, ry: number];
+
 const { sin, cos, abs, PI } = Math;
 const tau = 2*PI;
 const { smoothstep, lerp } = THREE.MathUtils;
@@ -21,7 +24,7 @@ function hide() {
       const arc=a*96/tau+1.4*sin(29*v+2*a)+.34*sin(16*a-52*v);
       const band=j/7+.9*sin(a*3+v*18)+.23*sin(a*12+v*46);
       const row=Math.floor(band), col=arc+(row&1)*.5;
-      const tint=grain[(row*64+Math.floor(col))&4095];
+      const tint=grain[(row*64+Math.floor(col))&4095]!;
       const dx=(col-Math.floor(col))*2-1, dy=(band-row)*2-1;
       const edge=smoothstep(dx*dx+(dy+.33*dx*dx)**2,.65,1.45);
       const ridge=1-smoothstep(abs(dx),0,.48);
@@ -52,12 +55,12 @@ function hide() {
 
 // Stations in millimeters, ordered from nose to tail. Sweep the cross
 // sections normal to the curved centerline so the tip tapers continuously.
-function loft(stations,start,end) {
+function loft(stations: Station[],start: number,end: number) {
   const curve=new THREE.CatmullRomCurve3(stations.map(([x,y,z])=>new THREE.Vector3(x,y,z)));
   const widths=new THREE.CatmullRomCurve3(stations.map(([,,,rx,ry],i)=>new THREE.Vector3(rx,ry,i)),false,"catmullrom");
   const rows=(stations.length-1)*6, cols=48;
   const shape=new THREE.PlaneGeometry(1,1,cols,rows);
-  const {position,uv}=shape.attributes;
+  const {position,uv}=shape.attributes as Record<"position" | "uv", THREE.BufferAttribute>;
   for (let j=0;j<=rows;j++) {
     const t=j/rows, p=curve.getPoint(t), tangent=curve.getTangent(t);
     const r=widths.getPoint(t);
@@ -71,19 +74,19 @@ function loft(stations,start,end) {
     }
   }
   // The rows run toward -Z, reversing the flat grid winding.
-  shape.index.array.reverse();
+  shape.index!.array.reverse();
   shape.computeVertexNormals();
   return shape;
 }
 
-function limb(points,radii,segments=16) {
+function limb(points: Spot[],radii: number[],segments=16) {
   const curve=new THREE.CatmullRomCurve3(points.map(p=>new THREE.Vector3(...p)));
   const geometry=new THREE.TubeGeometry(curve,segments,1,9,false);
-  const {position,uv}=geometry.attributes;
+  const {position,uv}=geometry.attributes as Record<"position" | "uv", THREE.BufferAttribute>;
   for (let i=0;i<=segments;i++) {
     const t=i/segments, center=curve.getPointAt(t), f=t*(radii.length-1);
     const a=Math.min(radii.length-2,Math.floor(f));
-    const radius=lerp(radii[a],radii[a+1],f-a);
+    const radius=lerp(radii[a]!,radii[a+1]!,f-a);
     for (let j=0;j<=9;j++) {
       const k=i*10+j;
       const point=new THREE.Vector3().fromBufferAttribute(position,k).sub(center).multiplyScalar(radius).add(center);
@@ -104,7 +107,7 @@ function sculpt() {
   const pupil=new THREE.MeshStandardMaterial({color:0x0d0907,roughness:.09});
   const amber=new THREE.MeshStandardMaterial({color:0xb78a42,roughness:.24});
   const glint=new THREE.MeshBasicMaterial({color:0xffeed5});
-  function add(group,geometry,material,name) {
+  function add(group: THREE.Object3D,geometry: THREE.BufferGeometry,material: THREE.Material,name: string) {
     const mesh=new THREE.Mesh(geometry,material);
     mesh.name=name;
     mesh.castShadow=mesh.receiveShadow=true;
@@ -134,9 +137,9 @@ function sculpt() {
   head.position.set(0,21,34);
   add(head,loft([[0,7,36,.45,.6],[0,7,35,4,3],[0,7,31,8,5.5],[0,8,24,12,8],
     [0,8,17,15,10.8],[0,6,9,16,11.6],[0,2,3,13,10],[0,0,-3,11,8]],0,.159),skin,"skull");
-  const legs=[], claws=[];
+  const legs: THREE.BufferGeometry[]=[], claws: THREE.BufferGeometry[]=[];
   for (const side of [-1,1]) {
-    const oval=(material,x,y,z,rx,ry,rz,name)=>{
+    const oval=(material: THREE.Material,x: number,y: number,z: number,rx: number,ry: number,rz: number,name: string)=>{
       const mesh=add(head,new THREE.SphereGeometry(1,18,12),material,name);
       mesh.position.set(x*side,y,z);
       mesh.scale.set(rx,ry,rz);
@@ -149,7 +152,7 @@ function sculpt() {
     oval(glint,17.7,11,18.5,.21,.53,.52,"reflection");
     oval(dark,15.65,6,8,.64,2.5,1.8,"ear");
     oval(dark,7.7,9,31,.64,.85,1.1,"nostril");
-    const mirror=points=>points.map(([x,y,z])=>[side*x,y,z]);
+    const mirror=(points: Spot[])=>points.map(([x,y,z]): Spot=>[side*x,y,z]);
     add(head,limb(mirror([[.1,6,35.9],[6,5.5,33.5],[11,4.5,26],[14.2,4,18],[15.7,3.7,10]]),
       [.24,.48,.53,.5,.08]),dark,"jaw");
     add(head,limb(mirror([[11,12,24],[14.9,13.5,19],[15.3,13,15],[13.4,11,10]]),
@@ -158,14 +161,14 @@ function sculpt() {
       const dz=side*(hind ? 5 : -4);
       const z=(hind ? -45 : 22)+dz;
       const foot=hind ? 44 : 33;
-      const chain=hind ? [[8,13,-39],[24,15,-33],[35,14,-25],[39,8,-36],[foot,3,-45]]
+      const chain: Spot[]=hind ? [[8,13,-39],[24,15,-33],[35,14,-25],[39,8,-36],[foot,3,-45]]
         : [[10,19,26],[20,16,18],[26,13,10],[30,7,15],[foot,3,22]];
-      legs.push(limb(mirror(chain.map(([x,y,v])=>[x,y,v+dz])),hind ? [7,9,6.5,5.3,3.2] : [5,6,4.4,3.9,2.8]));
+      legs.push(limb(mirror(chain.map(([x,y,v]): Spot=>[x,y,v+dz])),hind ? [7,9,6.5,5.3,3.2] : [5,6,4.4,3.9,2.8]));
       legs.push(limb(mirror([[foot,3,z],[foot+2,2.4,z+3],[foot+3,2,z+6]]),[3,3.8,2.4],8));
       for (let toe=0;toe<5;toe++) {
         const angle=(toe-2)*.52+(hind ? .84 : .24);
-        const len=(hind ? [7,11,15,18,9] : [5,9,12,11,7])[toe];
-        const tip=(r,y)=>[foot+2+sin(angle)*r,y,z+4+cos(angle)*r];
+        const len=(hind ? [7,11,15,18,9] : [5,9,12,11,7])[toe]!;
+        const tip=(r: number,y: number): Spot=>[foot+2+sin(angle)*r,y,z+4+cos(angle)*r];
         legs.push(limb(mirror([tip(1,2),tip(len*.54,1.35),tip(len*.78,1.6),tip(len,1.05)]),[1.22,.88,.85,.55],8));
         claws.push(limb(mirror([tip(len-.2,1),tip(len+.8,.9),tip(len+1.8,.22)]),[.6,.42,.04],4));
       }
@@ -176,12 +179,12 @@ function sculpt() {
   return root;
 }
 
-let model;
+let model: THREE.Group | undefined;
 export function makeLizard() {
   model ||= sculpt();
   const group=model.clone();
-  const body=group.getObjectByName("body"), head=group.getObjectByName("head"), tail=group.getObjectByName("tail");
-  group.userData.pose = time=>{
+  const body=group.getObjectByName("body")!, head=group.getObjectByName("head")!, tail=group.getObjectByName("tail")!;
+  group.userData.pose = (time: number)=>{
     body.scale.y=1+.018*sin(time*3.3);
     head.rotation.y=.24*Math.tanh(4*sin(.84*time))+.055*sin(5*time);
     head.rotation.x=-.055+.05*sin(time*1.6);

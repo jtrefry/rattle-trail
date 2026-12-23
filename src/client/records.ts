@@ -1,15 +1,25 @@
 // Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 import { distinction } from "../reputation.ts";
+import type { Life, Offer, SwapAct, Swapped } from "./api.ts";
+import type { Ids } from "./page.ts";
 
-const $=id=>document.getElementById(id);
-function element(tag,text) {
+interface SwapOptions {
+  /** The id of the chosen snake. */
+  selection(): string | undefined;
+  record(id: string | null | undefined): Life | undefined;
+  /** Load the collection again, and choose a snake. */
+  refresh(select: string | undefined): Promise<unknown>;
+}
+
+const $=<K extends keyof Ids>(id: K)=>document.getElementById(id) as Ids[K];
+function element<T extends keyof HTMLElementTagNameMap>(tag: T,text?: string | number): HTMLElementTagNameMap[T] {
   const el=document.createElement(tag);
-  if (text!=null) el.textContent=text;
+  if (text!=null) el.textContent=text as string;
   return el;
 }
 
-function medal(label) {
+function medal(label: string) {
   const span=element("span");
   const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");
   svg.setAttribute("viewBox","0 0 26 30");
@@ -25,29 +35,29 @@ function medal(label) {
   return span;
 }
 
-export function showMarks(life) {
+export function showMarks(life: Life | null | undefined) {
   const strip=$("portrait-marks");
   strip.hidden=!life?.marks.length;
   strip.replaceChildren();
   if (strip.hidden) return;
-  for (const label of life.marks) {
+  for (const label of life!.marks) {
     const stamp=medal(label);
     stamp.title=label;
     stamp.setAttribute("aria-label",label);
-    stamp.lastChild.remove();
+    stamp.lastChild!.remove();
     strip.append(stamp);
   }
 }
 
 const date=new Intl.DateTimeFormat("en-US",{month:"short",day:"numeric",year:"numeric"});
-export function inspect(record) {
+export function inspect(record: Life) {
   $("life-identity").textContent="Trail record · "+record.id.slice(-8);
   $("life-name").textContent=record.name;
   $("life-style").textContent=[distinction(record),record.best ? "Best #"+record.best : "Unranked",
     record.trades+" swap"+(record.trades===1 ? "" : "s")].join("  ·  ");
   const totals=$("life-totals");
   totals.replaceChildren();
-  for (const [label,value] of [["Bites",record.bites],["Stops",record.stops],["Hunts",record.hunts],["Bonds",record.bonds]]) {
+  for (const [label,value] of [["Bites",record.bites],["Stops",record.stops],["Hunts",record.hunts],["Bonds",record.bonds]] as const) {
     const pair=element("div");
     pair.append(element("dt",label),element("dd",value));
     totals.append(pair);
@@ -67,21 +77,21 @@ export function inspect(record) {
   $("life").showModal();
 }
 
-export function setupSwaps({selection,record,refresh}) {
+export function setupSwaps({selection,record,refresh}: SwapOptions) {
   const panel=$("swap-panel"), message=$("swap-message");
   let busy=false;
-  function action(text,handler,style="") {
+  function action(text: string,handler: () => unknown,style="") {
     const button=element("button",text);
     button.className=style;
     button.onclick=handler;
     panel.append(button);
   }
-  function show(label,life) {
+  function show(label: string,life: Life | null | undefined) {
     if (!life) return;
     panel.append(element("label",label));
     action(life.name+" · View history →",()=>inspect(life),"inspect");
   }
-  function draw(offer) {
+  function draw(offer: Offer | null | undefined) {
     panel.replaceChildren();
     const chosen=record(offer?.outgoing || selection());
     if (!offer) {
@@ -108,7 +118,7 @@ export function setupSwaps({selection,record,refresh}) {
     if (!incoming) {
       const input=element("input");
       input.readOnly=true;
-      input.value=code;
+      input.value=code!;
       input.setAttribute("aria-label","Swap code");
       input.onclick=()=>input.select();
       panel.append(element("p","Share this code with the other player. Refresh here to review their reply."),input);
@@ -117,16 +127,16 @@ export function setupSwaps({selection,record,refresh}) {
     } else if (mine) {
       action("Confirm and exchange snakes",()=>request({action:"confirm",code,id:outgoing,want:incoming.id}),"primary");
     } else panel.append(element("p","Waiting for the other player to confirm. Refresh to see the result."));
-    panel.append(element("p","Expires at "+new Date(offer.expires).toLocaleTimeString("en-US")));
+    panel.append(element("p","Expires at "+new Date(offer.expires!).toLocaleTimeString("en-US")));
     if (outgoing) action("Cancel swap",()=>request({action:"cancel",code}));
   }
-  async function request(data) {
+  async function request(data: SwapAct) {
     if (busy) return;
     busy=true;
     message.textContent="";
     try {
       const response=await fetch("/practice-swap",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(data)});
-      const result=await response.json();
+      const result: Swapped & {error?: string}=await response.json();
       if (!response.ok || result.offer?.error) throw Error(result.error || result.offer?.error || "Refresh to check this swap.");
       if (data.action==="status" || result.complete) {
         const before=selection();
@@ -138,7 +148,7 @@ export function setupSwaps({selection,record,refresh}) {
       }
       draw(result.offer);
     } catch (error) {
-      message.textContent=error.message;
+      message.textContent=(error as Error).message;
     } finally {
       busy=false;
     }

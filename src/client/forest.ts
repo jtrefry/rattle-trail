@@ -28,17 +28,47 @@ import { logWalls, sawnPine } from "./timber.ts";
 import { makeLizard } from "./lizard.ts";
 import { buildMine, torchModel } from "./underground.ts";
 import { MINES, mineAt, mineFloor, veinAt } from "../mines.ts";
+import type { Mine } from "../mines.ts";
 import { cookstove } from "./range.ts";
 import { makePick } from "./pickaxe.ts";
 import { addWildlife, addWildflowers } from "./scenery.ts";
+import type { Animal } from "procedural-animals";
+import type { Food, View, You } from "./api.ts";
+import type { Rand, WorldMaps } from "./maps.ts";
+import type { BuiltMine } from "./underground.ts";
+import type { Point, Spot as Plant } from "../layout.ts";
+
+/** Many copies of one plant or stone. */
+type Instances = THREE.InstancedMesh;
+
+/** What the parts of the forest that move need for each frame. */
+interface ForestState {
+  water: THREE.Group;
+  frogs: Frog[];
+  grassShader: { uniforms: THREE.WebGLProgramParametersWithUniforms["uniforms"] | null };
+  wildlife: ReturnType<typeof addWildlife>;
+  observer: You;
+  others: View["hikers"];
+  fish: View["fish"];
+  lastFrame?: number;
+}
+
+interface Frog extends Point {
+  y: number;
+  heading: number;
+  scene: THREE.Object3D;
+  seed: number;
+  animal?: Animal;
+  loading?: boolean;
+}
 
 const width = MAX_X - MIN_X;
 const centerX = (MIN_X + MAX_X) / 2;
 const dummy = new THREE.Object3D();
 const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-export function groundHeight(x, z) {
-  if (x < MIN_X - 100) return z<0 && mineAt(x) ? mineFloor(mineAt(x),x,z) : 0;
+export function groundHeight(x: number, z: number) {
+  if (x < MIN_X - 100) return z<0 && mineAt(x) ? mineFloor(mineAt(x)!,x,z) : 0;
   if (MINES.some(m => Math.abs(x-m.x)<2.6 && Math.abs(z-m.z)<3)) return 0;
   if (inRiver(x, z)) return -0.62;
   if (Math.hypot(x - 20, z - 58) < 5.6) return -0.38;
@@ -60,28 +90,28 @@ export function groundHeight(x, z) {
   return height;
 }
 
-export function inCave(x, z) {
+export function inCave(x: number, z: number) {
   return Math.hypot(x - 14, z - 28) < 3.2 || Math.hypot(x - 48, z - 8) < 3.2 || Math.hypot(x - 70, z - 54) < 3.2;
 }
 
-function nearCave(x, z) {
+function nearCave(x: number, z: number) {
   return Math.hypot(x - 14, z - 28) < 2.2 || Math.hypot(x - 48, z - 8) < 2.2 || Math.hypot(x - 70, z - 54) < 2.4;
 }
 
-function finishInstances(mesh) {
+function finishInstances(mesh: THREE.InstancedMesh) {
   mesh.instanceMatrix.needsUpdate = true;
   mesh.computeBoundingBox();
   mesh.computeBoundingSphere();
 }
 
-function addCameraTrunks(scene, pines, oaks) {
+function addCameraTrunks(scene: THREE.Object3D, pines: Plant[], oaks: Plant[]) {
   const mesh = new THREE.InstancedMesh(
     new THREE.CylinderGeometry(1, 1, 1, 8),
     new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }),
     Math.max(pines.length + oaks.length, 1),
   );
   let index = 0;
-  const place = (spot, radius, height) => {
+  const place = (spot: Plant, radius: number, height: number) => {
     const y = groundHeight(spot.x, spot.z);
     dummy.position.set(spot.x, y + (height * spot.scale) / 2, spot.z);
     dummy.scale.set(radius * spot.scale, height * spot.scale, radius * spot.scale);
@@ -99,7 +129,7 @@ function addCameraTrunks(scene, pines, oaks) {
   scene.add(mesh);
 }
 
-function mergeParts(parts) {
+function mergeParts(parts: THREE.BufferGeometry[]) {
   return mergeGeometries(parts.map((geometry) => (geometry.index ? geometry.toNonIndexed() : geometry)), false);
 }
 
@@ -109,7 +139,7 @@ const SPRING_SKY = 0xffe5bf;
 export const clearing={reach:{value:0},screen:{value:new THREE.Vector2(1,1)}};
 /** Leaves between the camera and the player dissolve, so the woods stay thick
  *  and the player stays in sight. */
-function partLeaves(material) {
+function partLeaves(material: THREE.Material) {
   material.onBeforeCompile=shader=>{
     shader.uniforms.uReach=clearing.reach;
     shader.uniforms.uScreen=clearing.screen;
@@ -125,7 +155,7 @@ function partLeaves(material) {
   return material;
 }
 
-function terrainColor(x, z) {
+function terrainColor(x: number, z: number) {
   if (inRiver(x, z) || inPond(x, z)) return new THREE.Color(0x91a59b);
   if (Math.abs(Math.abs(x - 40) - 5) < 1.5) return new THREE.Color(0xc69d68);
   if (x > 70 && x < 82) return new THREE.Color(0xb5a595);
@@ -134,18 +164,18 @@ function terrainColor(x, z) {
   return new THREE.Color(0x9daeb0).lerp(new THREE.Color(0xffe4a8), light);
 }
 
-export function createForest(scene, renderer) {
+export function createForest(scene: THREE.Scene, renderer: THREE.WebGLRenderer) {
   const maps = makeWorldMaps();
-  const depths = new Map();
+  const depths = new Map<Mine, BuiltMine>();
   const lights = Array.from({length:4}, () => {
     const light = new THREE.PointLight(0xffb664,0,15,1.75);
     scene.add(light);
     return light;
   });
-  let active;
+  let active: BuiltMine | undefined;
   const surface = new THREE.Group();
   scene.add(surface);
-  const env = { pmrem: null, cube: null, env: null };
+  const env: Parameters<typeof applyEnvironment>[2] = { pmrem: null!, cube: null!, env: null! };
   applyEnvironment(renderer, scene, env);
 
   const terrain = buildTerrain(maps);
@@ -162,33 +192,33 @@ export function createForest(scene, renderer) {
     frogs,
     grassShader,
     wildlife: addWildlife(surface, groundHeight, MIN_X, MAX_X),
-  };
-  scene.fog.color.set(SPRING_SKY);
+  } as ForestState;
+  scene.fog!.color.set(SPRING_SKY);
   return {
     terrain, cabins,
     cellar:cellarRoom(sawnPine(0xaf906e),standardSurface(maps.rock,{color:0x968d81})),
     get pickTarget() { return active?.group || terrain; },
     surface,
-    tick(frame) {
+    tick(frame: number) {
       tickForest(state, frame);
       for (const c of cabins) {
-        const cooking=p=>p.kit?.cooking>Date.now() && Math.abs(p.x-c.x)<2.1 && Math.abs(p.z-c.z)<1.75;
+        const cooking=(p: Pick<You, "x" | "z" | "kit">)=>p.kit?.cooking!>Date.now() && Math.abs(p.x-c.x)<2.1 && Math.abs(p.z-c.z)<1.75;
         c.range(cooking(state.observer) || state.others.some(cooking),frame);
       }
     },
-    paintInterior(you, view) {
+    paintInterior(you: You, view: View) {
       state.observer = you;
       state.others=view.hikers || [];
       state.fish=view.fish;
       const mine = mineAt(you.x);
       surface.visible = !mine;
-      scene.background=mine ? scene.fog.color : env.cube;
+      scene.background=mine ? scene.fog!.color : env.cube!;
       if (mine && !depths.has(mine)) {
         const depth = buildMine(mine,maps,makeVein);
         depths.set(mine,depth);
         scene.add(depth.group);
       }
-      active = depths.get(mine);
+      active = depths.get(mine!);
       for (const depth of depths.values()) depth.group.visible = depth === active;
       const player = new THREE.Vector3(you.x,groundHeight(you.x,you.z)+1.3,you.z);
       if (active) {
@@ -204,17 +234,17 @@ export function createForest(scene, renderer) {
       lights.forEach((light,i) => {
         light.intensity = active ? 16 : 0;
         if (active) {
-          const at=active.lamps[i];
+          const at=active.lamps[i]!;
           const bridge=at.z<-37 && at.z>-46;
           light.color.setHex(at.glow || (bridge && at.z<-42 ? 0x6fcde8 : 0xffb664));
           if(bridge || at.glow) light.intensity=at.glow ? 62 : 29;
         }
-        if (active) light.position.copy(active.lamps[i]);
+        if (active) light.position.copy(active.lamps[i]!);
       });
       paintInterior(scene,you,view,active);
       // Leave room for the follow camera and the sun's shadow footprint.
       for (const stand of stands) {
-        const bounds = stand.boundingBox;
+        const bounds = stand.boundingBox!;
         stand.visible = !you || (you.x > bounds.min.x - 110 && you.x < bounds.max.x + 110);
       }
     },
@@ -223,11 +253,11 @@ export function createForest(scene, renderer) {
 
 // Bake the union of the trail segments into the terrain. The rounded ends
 // meet at bends without extra surfaces, depth fighting or texture restarts.
-function groundMasks(geometry) {
+function groundMasks(geometry: THREE.PlaneGeometry) {
   const positions = geometry.attributes.position;
   const { widthSegments: cols, heightSegments: rows } = geometry.parameters;
   const masks = new Float32Array(positions.count * 2);
-  const visit = (x0, z0, x1, z1, fn) => {
+  const visit = (x0: number, z0: number, x1: number, z1: number, fn: (i: number, x: number, z: number) => void) => {
     const left = Math.max(0, Math.floor((x0 - MIN_X) * cols / width));
     const right = Math.min(cols, Math.ceil((x1 - MIN_X) * cols / width));
     const top = Math.max(0, Math.floor(z0 * rows / 80));
@@ -244,7 +274,7 @@ function groundMasks(geometry) {
     const dz = z1 - z0;
     const len2 = dx * dx + dz * dz || 1;
     visit(Math.min(x0, x1) - 2, Math.min(z0, z1) - 2, Math.max(x0, x1) + 2, Math.max(z0, z1) + 2,
-      (i, x, z) => {
+      (i: number, x: number, z: number) => {
         if (inRiver(x, z) || inPond(x, z)) return;
         const t = THREE.MathUtils.clamp(((x - x0) * dx + (z - z0) * dz) / len2, 0, 1);
         const distance = Math.hypot(x - x0 - t * dx, z - z0 - t * dz);
@@ -252,8 +282,8 @@ function groundMasks(geometry) {
         masks[i] = Math.max(masks[i], 1 - THREE.MathUtils.smoothstep(distance + wear, 0.5, 1.42));
       });
   }
-  const shade = ({ x, z }, radius, depth) => {
-    visit(x - radius, z - radius, x + radius, z + radius, (i, px, pz) => {
+  const shade = ({ x, z }: Point, radius: number, depth: number) => {
+    visit(x - radius, z - radius, x + radius, z + radius, (i: number, px: number, pz: number) => {
       const d = Math.hypot(px - x, pz - z) / radius;
       const occlusion = depth * (1 - THREE.MathUtils.smoothstep(d, 0.16, 1));
       masks[i + 1] = Math.max(masks[i + 1], occlusion);
@@ -267,7 +297,7 @@ function groundMasks(geometry) {
   geometry.setAttribute("groundMasks", new THREE.BufferAttribute(masks, 2));
 }
 
-function buildTerrain(maps) {
+function buildTerrain(maps: WorldMaps) {
   const geometry = new THREE.PlaneGeometry(width, 80, Math.ceil(width * 2.5), 200);
   geometry.rotateX(-Math.PI / 2);
   const positions = geometry.attributes.position;
@@ -306,7 +336,7 @@ function buildTerrain(maps) {
   return mesh;
 }
 
-function pondShape(kind, radius) {
+function pondShape(kind: number, radius: number) {
   const shape = new THREE.Shape();
   const points = 36;
   for (let i = 0; i <= points; i += 1) {
@@ -323,7 +353,7 @@ function pondShape(kind, radius) {
   return new THREE.ShapeGeometry(shape, 10);
 }
 
-function buildWater(maps) {
+function buildWater(maps: WorldMaps) {
   const group = new THREE.Group();
   group.name = "water";
   const riverMat = standardSurface(maps.water, {
@@ -388,7 +418,7 @@ function buildWater(maps) {
   return group;
 }
 
-function displaceTrunk(geometry, amount) {
+function displaceTrunk(geometry: THREE.BufferGeometry, amount: number) {
   const pos = geometry.attributes.position;
   for (let i = 0; i < pos.count; i += 1) {
     const x = pos.getX(i);
@@ -401,7 +431,7 @@ function displaceTrunk(geometry, amount) {
   return geometry;
 }
 
-function trunkRoots(radius) {
+function trunkRoots(radius: number) {
   const roots = [];
   for (let i = 0; i < 6; i++) {
     const angle = i * 2.4;
@@ -427,7 +457,7 @@ function treeTrunkGeometry() {
 
 // Layer curved, intersecting foliage around a solid stem. Cut off the
 // photographed lower trunk where the real bark and roots take over.
-function foliageLayers(column, w, h, base, tree) {
+function foliageLayers(column: number, w: number, h: number, base: number, tree: boolean) {
   const layers = [];
   for (let i=0; i<3; i++) {
     const sheet = new THREE.PlaneGeometry(w, h, 6, 4);
@@ -436,8 +466,8 @@ function foliageLayers(column, w, h, base, tree) {
     for (let v=0; v<pos.count; v++) {
       const edge = Math.abs(uv.getX(v) - 0.5) * 2;
       const level = uv.getY(v);
-      const lower = tree ? [0.084,0.265,0.238][column] : 0.028;
-      const shift = tree ? [-0.014,0.005,0.005][column] : 0;
+      const lower = tree ? [0.084,0.265,0.238][column]! : 0.028;
+      const shift = tree ? [-0.014,0.005,0.005][column]! : 0;
       uv.setXY(v,(column + 0.022 + uv.getX(v)*0.956)/3 + shift,lower+level*(0.998-lower));
       pos.setXYZ(v,pos.getX(v),base + level*h - edge * h * 0.06,
         edge*edge*w*0.105 * (i===1 ? -1 : 1));
@@ -449,7 +479,7 @@ function foliageLayers(column, w, h, base, tree) {
   return mergeParts(layers);
 }
 
-function plantLayers(scene, stands, plants, map, column, w, h, base, tree) {
+function plantLayers(scene: THREE.Object3D, stands: THREE.InstancedMesh[], plants: Plant[], map: THREE.Texture, column: number, w: number, h: number, base: number, tree: boolean) {
   if (!plants.length) return;
   const material = new THREE.MeshLambertMaterial({
     map, side: THREE.DoubleSide, alphaTest:0.4,
@@ -470,7 +500,7 @@ function plantLayers(scene, stands, plants, map, column, w, h, base, tree) {
   addSections(scene,stands,mesh);
 }
 
-function rockGeometry(seed) {
+function rockGeometry(seed: number) {
   const geometry = new THREE.IcosahedronGeometry(0.72, 2);
   const phase = seed * 2.718;
   const pos = geometry.attributes.position;
@@ -486,7 +516,7 @@ function rockGeometry(seed) {
   return geometry;
 }
 
-function logGeometry(hollow,inner=false) {
+function logGeometry(hollow: boolean,inner=false) {
   const radius=inner ? .223 : .365;
   const geometry = new THREE.CylinderGeometry(radius,radius+.025,2.6,18,6,hollow);
   const pos = geometry.attributes.position;
@@ -517,10 +547,10 @@ function stumpGeometry() {
 
 // Use solid tapered leaves instead of fine alpha-tested lines that disappear
 // into dots at the follow camera's viewing distance.
-function foliageGeometry(kind) {
+function foliageGeometry(kind: string) {
   const rand = mulberry32(kind === "grass" ? 804 : kind === "fern" ? 805 : 806);
-  const positions = [];
-  const colors = [];
+  const positions: number[] = [];
+  const colors: number[] = [];
   const indices = [];
   const low = new THREE.Color(0x364823);
   const high = new THREE.Color(kind === "grass" ? 0xa7bb5e : 0x88b24d);
@@ -533,7 +563,7 @@ function foliageGeometry(kind) {
     const length = 0.48 + rand() * 0.65;
     const reach = (kind === "grass" ? 0.23 : 0.62) * length;
     const h = (kind === "grass" ? 0.37 : 0.73) * (1.32 - 0.59 * length);
-    const vertex = (t, w, elevation = 0) => {
+    const vertex = (t: number, w: number, elevation = 0) => {
       const d = reach * (0.1 + 0.9 * t * t);
       const y = h * t * (1.85 - t) - 0.045 + elevation;
       positions.push(d * cos - w * sin, y, d * sin + w * cos);
@@ -574,15 +604,15 @@ function foliageGeometry(kind) {
 }
 
 // Bound each stand separately so distant trees also leave the shadow pass.
-function addSections(scene, sections, source) {
-  const stands = new Map();
+function addSections(scene: THREE.Object3D, sections: Instances[], source: Instances) {
+  const stands = new Map<number, number[]>();
   const matrix = new THREE.Matrix4();
   const color = new THREE.Color();
   for (let i = 0; i < source.count; i++) {
     source.getMatrixAt(i, matrix);
-    const key = Math.floor((matrix.elements[12] - MIN_X) / 32);
+    const key = Math.floor((matrix.elements[12]! - MIN_X) / 32);
     if (!stands.has(key)) stands.set(key, []);
-    stands.get(key).push(i);
+    stands.get(key)!.push(i);
   }
   const group = new THREE.Group();
   group.name = source.name;
@@ -605,9 +635,9 @@ function addSections(scene, sections, source) {
   scene.add(group);
 }
 
-function addForest(scene, maps) {
+function addForest(scene: THREE.Object3D, maps: WorldMaps) {
   const { pines, oaks, rocks, brush, grass } = forestLayout();
-  const stands = [];
+  const stands: THREE.InstancedMesh[] = [];
   const tint = new THREE.Color();
   const bark = standardSurface(maps.bark, { bumpScale: 0.18 });
   const trees = [...pines, ...oaks];
@@ -645,7 +675,7 @@ function addForest(scene, maps) {
   finishInstances(rockMesh);
   scene.add(rockMesh);
 
-  const clearOfCabins = p=>!CABINS.some(c=>Math.abs(p.x-c.x)<2.8 && p.z-c.z> -2.3 && p.z-c.z<3.35);
+  const clearOfCabins = (p: Point)=>!CABINS.some(c=>Math.abs(p.x-c.x)<2.8 && p.z-c.z> -2.3 && p.z-c.z<3.35);
   const shrubs = brush.filter(p => !inPond(p.x,p.z) && clearOfCabins(p));
   plantLayers(scene,stands,shrubs.filter(p => p.kind < 0.6),maps.understory,0,1.35,0.86,-0.07,false);
   plantLayers(scene,stands,shrubs.filter(p => p.kind >= 0.6),maps.understory,2,1.24,0.97,-0.05,false);
@@ -666,7 +696,7 @@ function addForest(scene, maps) {
     addSections(scene, stands, brushMesh);
   }
 
-  const extraGrass = [];
+  const extraGrass: Plant[] = [];
   const rand = mulberry32(404);
   for (let i = 0; i < width * 55; i += 1) {
     extraGrass.push({
@@ -697,7 +727,7 @@ function addForest(scene, maps) {
     grassMesh.setMatrixAt(index, dummy.matrix);
     grassMesh.setColorAt(index, tint.set(spot.kind > 0.7 ? 0xffdc97 : 0xcfe3ca));
   });
-  const grassShader = { uniforms: null };
+  const grassShader: ForestState["grassShader"] = { uniforms: null };
   grassMesh.material.onBeforeCompile = (shader) => {
     shader.uniforms.uTime = { value: 0 };
     shader.uniforms.uWind = { value: reduceMotion ? 0 : 1 };
@@ -782,7 +812,7 @@ function addForest(scene, maps) {
   return { stands, grassShader };
 }
 
-function addCliffDressing(scene, maps) {
+function addCliffDressing(scene: THREE.Object3D, maps: WorldMaps) {
   const mat = standardSurface(maps.rock, { bumpScale: 0.2 });
   const rand = mulberry32(202);
   for (let i = 0; i < 28; i += 1) {
@@ -799,7 +829,7 @@ function addCliffDressing(scene, maps) {
   }
 }
 
-function addBuildings(scene, maps) {
+function addBuildings(scene: THREE.Object3D, maps: WorldMaps) {
 
   cave(scene, maps, 14, 28);
   cave(scene, maps, 48, 8);
@@ -808,11 +838,11 @@ function addBuildings(scene, maps) {
   return CABINS.map(({x,z})=>cabin(scene,maps,x,z));
 }
 
-function cabin(scene, maps, x, z) {
+function cabin(scene: THREE.Object3D, maps: WorldMaps, x: number, z: number) {
   const y = groundHeight(x, z);
   const dark = standardSurface(maps.wood, { bumpScale: 0.1, color: 0x8a7058 });
-  maps.roof.map.repeat.set(3, 2);
-  maps.roof.roughnessMap.repeat.set(3, 2);
+  maps.roof.map!.repeat.set(3, 2);
+  maps.roof.roughnessMap!.repeat.set(3, 2);
   maps.roof.bumpMap.repeat.set(3, 2);
   const roofMat = standardSurface(maps.roof, { bumpScale: 0.18, color: 0xb7aa9a });
   const glass = new THREE.MeshStandardMaterial({
@@ -892,7 +922,7 @@ function cabin(scene, maps, x, z) {
   return {x,y,z,sections,range:cookstove(group)};
 }
 
-function cave(scene, maps, x, z) {
+function cave(scene: THREE.Object3D, maps: WorldMaps, x: number, z: number) {
   const y = groundHeight(x, z);
   const rock = standardSurface(maps.rock, { bumpScale: 0.24, color: 0xb4aea4 });
   const dark = new THREE.MeshStandardMaterial({ color: 0x14110e, roughness: 1, metalness: 0 });
@@ -962,13 +992,13 @@ function cave(scene, maps, x, z) {
   scene.add(group);
 }
 
-function mineshaft(scene, maps, x, z) {
+function mineshaft(scene: THREE.Object3D, maps: WorldMaps, x: number, z: number) {
   const y = groundHeight(x, z);
   const timber = standardSurface(maps.wood, { bumpScale: 0.12, color: 0xb08960 });
   const rock = standardSurface(maps.rock, { bumpScale: 0.22, color: 0xb7b1a6 });
   const dark = new THREE.MeshStandardMaterial({ color: 0x0c0b09, roughness: 1 });
   const hill = new THREE.Group();
-  const addWall = (px, py, pz, sx, sy, sz) => {
+  const addWall = (px: number, py: number, pz: number, sx: number, sy: number, sz: number) => {
     const mesh = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), rock);
     mesh.position.set(px, py, pz);
     mesh.castShadow = true;
@@ -979,7 +1009,7 @@ function mineshaft(scene, maps, x, z) {
   addWall(-2.35, 1.7, 0.15, 1.7, 3.4, 2.6);
   addWall(2.35, 1.7, 0.15, 1.7, 3.4, 2.6);
   addWall(0, 3.15, 0.35, 3.1, 0.85, 2.2);
-  const addChunk = (seed, px, py, pz, sx, sy, sz) => {
+  const addChunk = (seed: number, px: number, py: number, pz: number, sx: number, sy: number, sz: number) => {
     const mesh = new THREE.Mesh(rockGeometry(seed), rock);
     mesh.position.set(px, py, pz);
     mesh.scale.set(sx, sy, sz);
@@ -1033,7 +1063,7 @@ function mineshaft(scene, maps, x, z) {
   back.receiveShadow = true;
   frame.add(back);
   const iron = new THREE.MeshStandardMaterial({ color:0x584436, metalness:0.68, roughness:0.55 });
-  function beam(w,h,d,px,py,pz,mat) {
+  function beam(w: number,h: number,d: number,px: number,py: number,pz: number,mat: THREE.Material) {
     const mesh = new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);
     mesh.position.set(px,py,pz);
     mesh.receiveShadow = true;
@@ -1070,7 +1100,7 @@ function mineshaft(scene, maps, x, z) {
   scene.add(frame);
 }
 
-function makeVein(maps,color) {
+function makeVein(maps: WorldMaps,color: number) {
   const frame = new THREE.Group();
   const veinMat = standardSurface(maps.rock, { bumpScale: 0.085, color:0x958571 });
   const vein = new THREE.Mesh(rockGeometry(67),veinMat);
@@ -1127,7 +1157,7 @@ function makeVein(maps,color) {
   return frame;
 }
 
-export function preyMesh(item) {
+export function preyMesh(item: Food) {
   if (item.kind === "lizard") return makeLizard();
   const group = new THREE.Group();
   const fur = new THREE.MeshStandardMaterial({ color: 0x8d7352, roughness: 0.82 });
@@ -1149,14 +1179,14 @@ export function preyMesh(item) {
 
 // Each bullfrog sits on a low, partly submerged stone. Use the same
 // waterline as the river and ponds to keep the feet above the surface.
-function addAmbiance(scene,maps) {
+function addAmbiance(scene: THREE.Object3D,maps: WorldMaps): Frog[] {
   const stone = standardSurface(maps.rock,{color:0x93876a,bumpScale:.045,roughness:.54,vertexColors:true});
   return [
     [16.2,56,1.1], [22.6,60,-1.9], [48,17,.9], [27,31,-.4], [36,22,1.4], [44,48,-2],
-  ].map(([x,z,heading],i) => {
+  ].map(([x,z,heading]: number[],i) => {
     const random = mulberry32(i+701);
-    const surface = waterSurface(x,z);
-    const y = surface+.045+random()*.045;
+    const surface = waterSurface(x!,z!);
+    const y = surface!+.045+random()*.045;
     const geometry = new THREE.IcosahedronGeometry(1,7);
     const pos = geometry.attributes.position;
     const shade = new Float32Array(3*pos.count);
@@ -1171,29 +1201,29 @@ function addAmbiance(scene,maps) {
     geometry.setAttribute("color",new THREE.BufferAttribute(shade,3));
     geometry.computeVertexNormals();
     const rock = new THREE.Mesh(geometry,stone);
-    rock.position.set(x,y,z);
-    rock.rotation.y = heading;
+    rock.position.set(x!,y,z!);
+    rock.rotation.y = heading!;
     rock.castShadow = rock.receiveShadow = true;
     scene.add(rock);
-    return {x,z,y,heading,scene,seed:804+i%2};
+    return {x:x!,z:z!,y,heading:heading!,scene,seed:804+i%2};
   });
 }
 
-function tickForest(state, frame) {
-  const river = state.water.getObjectByName("river");
+function tickForest(state: ForestState, frame: number) {
+  const river = state.water.getObjectByName("river") as THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
   if (river && river.material.map && !reduceMotion) {
     river.material.map.offset.y = (frame * 0.08) % 1;
     if (river.material.bumpMap) river.material.bumpMap.offset.y = (frame * 0.16) % 1;
   }
   if (state.grassShader.uniforms) {
-    state.grassShader.uniforms.uTime.value = frame;
-    state.grassShader.uniforms.uWind.value = reduceMotion ? 0 : 1;
+    state.grassShader.uniforms.uTime!.value = frame;
+    state.grassShader.uniforms.uWind!.value = reduceMotion ? 0 : 1;
   }
   state.wildlife(frame,state.fish,reduceMotion);
   moveAmbiance(state,frame);
 }
 
-function moveAmbiance(state,frame) {
+function moveAmbiance(state: ForestState,frame: number) {
   const dt = Math.min(.08,frame-(state.lastFrame ?? frame));
   state.lastFrame = frame;
   for (const frog of state.frogs) {
@@ -1218,21 +1248,21 @@ function moveAmbiance(state,frame) {
   }
 }
 
-function paintInterior(scene,you,view,active) {
+function paintInterior(scene: THREE.Scene,you: You,view: View,active: BuiltMine | undefined) {
   const inside = active || inCave(you.x,you.z);
-  scene.fog.near = inside ? 5 : 7;
-  scene.fog.far = active ? 38 : inside ? 16 : 69;
-  scene.fog.color.set(inside ? 0x211d19 : SPRING_SKY);
+  (scene.fog as THREE.Fog).near = inside ? 5 : 7;
+  (scene.fog as THREE.Fog).far = active ? 38 : inside ? 16 : 69;
+  (scene.fog as THREE.Fog).color.set(inside ? 0x211d19 : SPRING_SKY);
   if(active && you.z<0) {
     const blend=THREE.MathUtils.smoothstep(-you.z,0,18);
-    scene.fog.color.lerp(new THREE.Color(0x102735),blend);
-    scene.fog.near+=blend*6;
-    scene.fog.far+=blend*20;
+    (scene.fog as THREE.Fog).color.lerp(new THREE.Color(0x102735),blend);
+    (scene.fog as THREE.Fog).near+=blend*6;
+    (scene.fog as THREE.Fog).far+=blend*20;
   }
   if (!active) {
     for (const mine of MINES) {
-      scene.getObjectByName("mine-pick-" + mine.x).visible = !you.pick;
-      scene.getObjectByName("torch-" + mine.x).visible = !you.torch;
+      scene.getObjectByName("mine-pick-" + mine.x)!.visible = !you.pick;
+      scene.getObjectByName("torch-" + mine.x)!.visible = !you.torch;
     }
     return;
   }
@@ -1240,10 +1270,10 @@ function paintInterior(scene,you,view,active) {
     const pending = you.miningUntil - Date.now() > 800 && veinAt(you.x,you.z) === vein;
     const found = !pending && view.gems.some(gem => gem.id === vein.id);
     const hits = found ? 4 : Math.max(0,(you.strikes[vein.id] || 0) - Number(pending));
-    const rock = deposit.getObjectByName("mine-rock");
+    const rock = deposit.getObjectByName("mine-rock")!;
     rock.scale.set(1.08 - hits*0.08,0.96-hits*0.07,0.52-hits*0.03);
     rock.position.z = -1.38 + hits*0.03;
-    for (let i=0;i<4;i++) deposit.getObjectByName("mine-crack-"+i).visible = hits <= i;
-    deposit.getObjectByName("mine-gem").visible = found;
+    for (let i=0;i<4;i++) deposit.getObjectByName("mine-crack-"+i)!.visible = hits <= i;
+    deposit.getObjectByName("mine-gem")!.visible = found;
   }
 }

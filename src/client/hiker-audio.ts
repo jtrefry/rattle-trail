@@ -2,16 +2,33 @@
 // SPDX-License-Identifier: MIT
 
 import { CONTACTS } from "./collapse.ts";
+import type { Hiker } from "./api.ts";
+import type { Point } from "../layout.ts";
+import type { Rand } from "./maps.ts";
+
+export type Cue = "bite" | "stagger" | keyof typeof CONTACTS;
+
+/** What of a hiker can be heard. */
+export type Heard = Pick<Hiker, "id" | "x" | "z" | "bites" | "stagger" | "water"> & Partial<Pick<Hiker, "fallAge">> & { look?: { body: string } | null };
+
+type Place = Point & { id: string };
+
+/** What a hiker's last reaction was. */
+export interface Reactions {
+  bites?: number;
+  episode?: number;
+  time?: number | null;
+}
 
 // Short, original effects. Mix at 24 kHz so generating one impact takes
 // the same amount of work on headphones and high sample rate interfaces.
 export const HIKER_RATE=24000;
 const tau=2*Math.PI;
-const contacts=Object.entries(CONTACTS);
+const contacts=Object.entries(CONTACTS) as [keyof typeof CONTACTS, number][];
 
 // Snapshots repeat the same injury. Only play a new bite or loss of
 // balance once, and take fall contacts from the rig's actual playback.
-export function syncReaction(state,person,fallTime,now,play) {
+export function syncReaction(state: Reactions,person: Pick<Heard, "bites" | "stagger" | "fallAge">,fallTime: number | null | undefined,now: number,play: (cue: Cue) => void) {
   const episode=person.stagger;
   if (person.bites && episode && episode.at!==state.episode) {
     if (state.bites!==undefined && person.bites>state.bites) play("bite");
@@ -26,7 +43,7 @@ export function syncReaction(state,person,fallTime,now,play) {
   state.bites=person.bites;
 }
 
-export function reactionMix(listener,person,yaw) {
+export function reactionMix(listener: Place,person: Place,yaw: number) {
   if (person.id===listener.id) return {gain:.87,pan:0};
   const dx=person.x-listener.x,dz=person.z-listener.z;
   const distance=Math.hypot(dx,dz);
@@ -38,12 +55,12 @@ export function reactionMix(listener,person,yaw) {
 }
 
 // A damped resonance excited by the air or by irregular impacts.
-function resonator(hz,width) {
+function resonator(hz: number,width: number) {
   const r=Math.exp(-Math.PI*width/HIKER_RATE);
   const a=2*r*Math.cos(tau*hz/HIKER_RATE);
   const gain=Math.sin(tau*hz/HIKER_RATE)*Math.sqrt(2*(1-r*r));
   let x=0,y=0;
-  return input=>{
+  return (input: number)=>{
     const value=gain*input+a*x-r*r*y;
     y=x;
     return x=value;
@@ -52,7 +69,7 @@ function resonator(hz,width) {
 
 // The intake catches briefly in the throat. A short, uneven voiced pulse
 // gives way to air through a more open mouth as the chest loses pressure.
-function breath(out,offset,length,level,female,voiced,rand) {
+function breath(out: Float32Array,offset: number,length: number,level: number,female: boolean,voiced: number,rand: Rand) {
   const scale=(female ? 1.14 : 1)*(.94+.12*rand());
   const pitch=(female ? 215 : 132)*(.83+.34*rand());
   const throat=resonator(475*scale,185);
@@ -81,10 +98,10 @@ function breath(out,offset,length,level,female,voiced,rand) {
   }
 }
 
-export function reactionSamples(cue,{female=false,water=false,bites=1}={},rand=Math.random) {
+export function reactionSamples(cue: Cue,{female=false,water=false,bites=1}: {female?: boolean, water?: string | boolean | null, bites?: number}={},rand=Math.random) {
   const out=new Float32Array(HIKER_RATE*(cue==="body" ? .85 : .72));
   const vary=()=>.87+.26*rand();
-  function texture(at,length,hz,volume,attack=.08,width=.75) {
+  function texture(at: number,length: number,hz: number,volume: number,attack=.08,width=.75) {
     const filter=resonator(hz*vary(),hz*width);
     const start=Math.floor(at*HIKER_RATE);
     const count=Math.floor(length*HIKER_RATE);
@@ -94,11 +111,11 @@ export function reactionSamples(cue,{female=false,water=false,bites=1}={},rand=M
       out[start+i]+=volume*shape*filter(rand()*2-1);
     }
   }
-  function cloth(at,level) {
+  function cloth(at: number,level: number) {
     texture(at,.27*vary(),780,.038*level,.31);
     texture(at+.04,.21*vary(),3200,.016*level,.23);
   }
-  function contact(at,level,heavy=false) {
+  function contact(at: number,level: number,heavy=false) {
     if (water) {
       texture(at,.51,330,.074*level,.09);
       texture(at+.018,.45,1190,.054*level,.15);

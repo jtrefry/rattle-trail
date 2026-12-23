@@ -5,16 +5,16 @@ import { CABINS, PORCH_EDGE } from "../layout.ts";
 import { hatch } from "../pack.ts";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 
-function carpentry(parent,wood,stone) {
+function carpentry(parent: THREE.Object3D,wood: THREE.Material,stone?: THREE.Material) {
   const iron=new THREE.MeshStandardMaterial({color:0x403a33,metalness:.72,roughness:.48});
   const brass=new THREE.MeshStandardMaterial({color:0xe7bb66,metalness:.4,roughness:.46,emissive:0x573615});
-  const pieces=new Map();
+  const pieces=new Map<THREE.Material, THREE.BufferGeometry[]>();
   let serial=0;
-  function box(mat,x,y,z,w,h,d,tilt=0) {
+  function box(mat: THREE.Material,x: number,y: number,z: number,w: number,h: number,d: number,tilt=0) {
     const geo=new THREE.BoxGeometry(w,h,d).rotateZ(tilt).translate(x,y,z);
     // Cut a different patch for each board and block, with the grain
     // following the longest dimension of posts and ladder rails.
-    const uv=geo.attributes.uv;
+    const uv=geo.attributes.uv!;
     const stonework=mat===stone;
     const u0=(++serial*.317)%1, v0=(serial*.671)%1;
     for(let i=0;i<uv.count;i++) {
@@ -25,7 +25,7 @@ function carpentry(parent,wood,stone) {
       uv.setXY(i,u0*(1-span)+u*span,v0*.75+v*(stonework ? .23 : .07));
     }
     if(!pieces.has(mat)) pieces.set(mat,[]);
-    pieces.get(mat).push(geo);
+    pieces.get(mat)!.push(geo);
   }
   function finish() {
     for (const [mat,list] of pieces) {
@@ -38,7 +38,7 @@ function carpentry(parent,wood,stone) {
   return {iron,brass,wood,stone,box,finish};
 }
 
-export function trapdoor(group,wood) {
+export function trapdoor(group: THREE.Object3D,wood: THREE.Material) {
   const {box,finish,iron,brass}=carpentry(group,wood);
   const {x,z}=hatch;
   box(iron,x,.084,z,1.17,.018,1.17);
@@ -55,7 +55,7 @@ export function trapdoor(group,wood) {
 }
 
 // A cutaway room keeps both ladders visible at every camera angle.
-export function cellarRoom(wood,stone) {
+export function cellarRoom(wood: THREE.Material,stone: THREE.Material) {
   const room=new THREE.Scene();
   room.background=new THREE.Color(0x0c1313);
   room.add(new THREE.HemisphereLight(0xfce1bf,0x877d69,1.35));

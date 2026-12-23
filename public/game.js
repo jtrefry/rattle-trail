@@ -75570,7 +75570,8 @@ void main() {
   async function ask(act) {
     try {
       return await act();
-    } catch (error2) {
+    } catch (thrown) {
+      const error2 = thrown;
       if (error2.name === "NotAllowedError" || error2.name === "AbortError") throw new Cancelled("Nothing was changed.");
       if (error2.name === "InvalidStateError") throw new Error("This device already has a passkey for your account.");
       throw new Error("This device could not use a passkey.");
@@ -81082,7 +81083,7 @@ void main() {
     return 1 - (kit.busy - now3) / ACTION_MS[kit.job];
   }
   function poseWork(actor, kit, ground, t) {
-    const { group, tool } = actor;
+    const { group } = actor, tool = actor.tool;
     const chop = kit.job === "chop", bind = kit.job === "craft";
     if (bind || kit.job === "twist") {
       const phase = 8 * Math.PI * t, roll = Math.sin(phase);
@@ -100797,7 +100798,8 @@ vec3 galaxy(vec2 q) {
     if (actor.group) scene.remove(actor.group);
   }
   function setSnakeHidden(animal, hidden) {
-    animal.object.traverse((child) => {
+    animal.object.traverse((part2) => {
+      const child = part2;
       if (!child.isMesh || !child.material) return;
       child.material.transparent = hidden;
       child.material.opacity = hidden ? 0.28 : 1;
@@ -100911,7 +100913,7 @@ vec3 galaxy(vec2 q) {
         camera.updateProjectionMatrix();
       }
     }
-    function setZoom(next, clientX, clientY) {
+    function setZoom(next, clientX, clientY = 0) {
       const prevZoom = zoom;
       const prevFov = viewMode === "eyes" ? eyesFov(zoom) : baseFov;
       zoom = Math.min(zoomMax, Math.max(zoomMin, next));
@@ -101168,7 +101170,7 @@ vec3 galaxy(vec2 q) {
       clearing.reach.value = viewMode === "eyes" ? 0 : camera.position.distanceTo(focus);
       renderer.getDrawingBufferSize(clearing.screen.value);
       poseEyesPick(you2, viewMode, camera, drive, heldPick);
-      stepChips(scene, chips, you2, dt, frame2);
+      stepChips(scene, chips, you2, dt);
       renderer.render(scene, camera);
     }
     function pick12(clientX, clientY) {
@@ -101368,7 +101370,8 @@ vec3 galaxy(vec2 q) {
           actor.seated = Boolean(person.carriedBy);
           poseTrailSnake(actor, person.self ? { ...person, hidden: false } : person, dt);
         } else {
-          actor.group.traverse((child) => {
+          actor.group.traverse((part2) => {
+            const child = part2;
             if (child.isMesh && child.material) child.material.opacity = person.hidden ? 0.28 : 1;
             if (child.isMesh && child.material) child.material.transparent = Boolean(person.hidden);
           });
@@ -101510,7 +101513,7 @@ vec3 galaxy(vec2 q) {
       }
     }
   }
-  function placeProps(scene, actors, prefix, items, factory, frame2) {
+  function placeProps(scene, actors, prefix, items, factory, frame2 = 0) {
     const seen = /* @__PURE__ */ new Set();
     for (const item of items) {
       const id = `prop-${prefix}-${item.id}`;
@@ -101599,7 +101602,8 @@ vec3 galaxy(vec2 q) {
     const source = avatars.get(name);
     if (!source) return { group: fallbackHiker(), mixer: null, fallback: true, lookKey: lookKey(person.look) };
     const model3 = clone(source.scene);
-    model3.traverse((child) => {
+    model3.traverse((part2) => {
+      const child = part2;
       if (!child.isMesh) return;
       child.castShadow = true;
       child.receiveShadow = true;
@@ -101717,7 +101721,8 @@ vec3 galaxy(vec2 q) {
     return (look, field) => {
       if (actor) {
         scene.remove(actor.group);
-        actor.group.traverse((child) => {
+        actor.group.traverse((part2) => {
+          const child = part2;
           if (!child.isMesh) return;
           if (!child.isSkinnedMesh || child.geometry.attributes.panel) child.geometry.dispose();
           child.material.dispose();
@@ -102443,7 +102448,7 @@ vec3 galaxy(vec2 q) {
     floor.rotation.x = -Math.PI / 2;
     scene.add(floor);
     const reduced = matchMedia("(prefers-reduced-motion: reduce)");
-    let snake, currentKey, revision = 0, frame2 = 0, last = 0, angle = 0.6, pitch = 0.38;
+    let snake = null, currentKey = null, revision = 0, frame2 = 0, last = 0, angle = 0.6, pitch = 0.38, aspect2 = 1;
     function render(now3) {
       frame2 = 0;
       if (!canvas2.clientWidth || !snake) return;
@@ -102460,8 +102465,8 @@ vec3 galaxy(vec2 q) {
         bounds.expandByPoint(sample);
       }
       const size = bounds.getSize(sample);
-      const height = Math.max(size.y + 0.125 * TL, (size.x + 0.18 * TL) / camera.aspect);
-      const width2 = camera.aspect * height;
+      const height = Math.max(size.y + 0.125 * TL, (size.x + 0.18 * TL) / aspect2);
+      const width2 = aspect2 * height;
       const middle = bounds.getCenter(sample);
       camera.left = middle.x - width2 / 2;
       camera.right = middle.x + width2 / 2;
@@ -102476,7 +102481,7 @@ vec3 galaxy(vec2 q) {
     }
     function resize() {
       if (!canvas2.clientWidth) return;
-      camera.aspect = canvas2.clientWidth / canvas2.clientHeight;
+      aspect2 = canvas2.clientWidth / canvas2.clientHeight;
       camera.updateProjectionMatrix();
       renderer.setSize(canvas2.clientWidth, canvas2.clientHeight, false);
       refresh();
@@ -103134,7 +103139,7 @@ vec3 galaxy(vec2 q) {
           rustle(0.15, 0.045, 650);
         }
         forest ||= forestAudio(ensure());
-        forest.tick(you2.water || waterLevel(you2) > 0.25, mineDistance < 4);
+        forest.tick(Boolean(you2.water) || waterLevel(you2) > 0.25, mineDistance < 4);
       },
       rattle(sector, yaw, distant = false) {
         const now3 = performance.now();
@@ -103850,7 +103855,7 @@ vec3 galaxy(vec2 q) {
       },
       /** News from the trail that a tip may explain. */
       hear(message, role2) {
-        if (message.type === "find") tip("find-" + role2);
+        if (message.type === "find") tip(`find-${role2}`);
         if (message.type === "bank" && !message.lost) tip("bank");
         if (message.type === "omen" || message.type === "rank") tip(message.type);
         if (message.type === "warning" && role2 === "hiker" && !message.distant) tip("warning");
@@ -103867,10 +103872,12 @@ vec3 galaxy(vec2 q) {
   }
 
   // src/client/main.ts
-  var gate = document.getElementById("gate");
-  var play = document.getElementById("play");
-  var canvas = document.getElementById("trail");
-  var statusEl = document.getElementById("status");
+  var $5 = (id) => document.getElementById(id);
+  var lookField = (field) => document.getElementById("look-" + field);
+  var gate = $5("gate");
+  var play = $5("play");
+  var canvas = $5("trail");
+  var statusEl = $5("status");
   var keys = /* @__PURE__ */ new Set();
   var socket = null;
   var you = null;
@@ -103902,8 +103909,7 @@ vec3 galaxy(vec2 q) {
   var resultAfter = 0;
   var routeTarget;
   var messageUntil = 0;
-  var frameId;
-  var $5 = (id) => document.getElementById(id);
+  var frameId = 0;
   var config = fetch("/config").then((response) => response.json());
   config.then(async (settings) => {
     practice = settings.practice;
@@ -103911,9 +103917,9 @@ vec3 galaxy(vec2 q) {
     $5("practice").hidden = !practice;
     $5("speed").hidden = practice;
     if (practice) {
-      $5("start-point").add(new Option("River \xB7 Fishing practice", 3));
-      MINES.forEach((m, i) => $5("start-point").add(new Option(m.name + " \xB7 Upper cave practice", 4 + i)));
-      $5("start-point").add(new Option("Cabin \xB7 Chase practice", 6));
+      $5("start-point").add(new Option("River \xB7 Fishing practice", "3"));
+      MINES.forEach((m, i) => $5("start-point").add(new Option(m.name + " \xB7 Upper cave practice", String(4 + i))));
+      $5("start-point").add(new Option("Cabin \xB7 Chase practice", "6"));
       $5("name").value = "Scout";
     } else {
       $5("account-button").hidden = false;
@@ -103996,8 +104002,9 @@ vec3 galaxy(vec2 q) {
     $5("gate-error").hidden = true;
   };
   $5("choices").oninput = (event) => {
-    const field = event.target.id.slice(5);
-    colorSelect(event.target);
+    const select = event.target;
+    const field = select.id.slice(5);
+    colorSelect(select);
     if (field === "height") updateHeight();
     preview?.(readLookForm(), field);
   };
@@ -104070,7 +104077,7 @@ vec3 galaxy(vec2 q) {
       $5("hike").hidden = role === "snake";
       $5("snake-info").hidden = role !== "snake";
       if (role === "snake") showSnake();
-      for (const name of ["hiker", "snake"]) $5(name).setAttribute("aria-pressed", name === role);
+      for (const name of ["hiker", "snake"]) $5(name).setAttribute("aria-pressed", String(name === role));
     };
   }
   $5("start").onclick = start;
@@ -104078,6 +104085,7 @@ vec3 galaxy(vec2 q) {
   $5("shaft").onclick = () => send({ type: "shaft" });
   $5("torch").onclick = () => send({ type: "torch" });
   function aimAtVein() {
+    if (!you || !world) return;
     const target = veinAt(you.x, you.z);
     if (target) world.faceMine({ x: you.x - target.x, z: you.z - target.z });
   }
@@ -104090,7 +104098,7 @@ vec3 galaxy(vec2 q) {
   $5("map-btn").onclick = () => {
     if (!you) return;
     $5("chart").hidden = false;
-    drawMap($5("chart"), you, world.yaw(), surveyed, you.legend ? legend.landmarks() : [], view.omen);
+    drawMap($5("chart"), you, world.yaw(), surveyed, you.legend ? legend.landmarks() : [], view.omen ?? null);
     const mine = mineAt(you.x);
     if (mine) $5("field-notes").hidden = true;
     else showNotes(you);
@@ -104103,7 +104111,7 @@ vec3 galaxy(vec2 q) {
     $5("map-title").textContent = "Snake field guide";
     $5("chart").hidden = true;
     $5("map-note").textContent = "Collect six patterns. Hikers claim newborns and snakes bond with them. Both roles can follow clues from points or previously mined stones.";
-    showNotes({ guide: { owned: foundForms, clues: savedLeads, earned: myJournal?.leads }, collected: [] });
+    showNotes({ guide: { owned: foundForms, clues: savedLeads, earned: myJournal?.leads ?? [], hints: {}, pressure: 0 }, collected: [] });
     $5("map").showModal();
   };
   function showNotes(player) {
@@ -104174,9 +104182,10 @@ vec3 galaxy(vec2 q) {
     knife: "M4 26l4 3 8-11-4-3ZM12 15 28 3q-1 9-12 15"
   };
   function fillBag() {
+    if (!you) return;
     const kit = you.kit, slots = $5("gear-slots");
     const locked = Boolean(you.carrying || you.line || kit.busy > Date.now() || you.miningUntil > Date.now());
-    const items = tools(you);
+    const items = tools({ kit, pick: you.pick });
     const key = JSON.stringify([items, kit.hand, locked]);
     if (slots.dataset.key !== key) {
       slots.dataset.key = key;
@@ -104221,7 +104230,7 @@ vec3 galaxy(vec2 q) {
   $5("leave").onclick = () => {
     keys.clear();
     routeTarget = null;
-    $5("depart-detail").textContent = role === "hiker" && !you.drill ? "Reach an eastern gate to save your crossing points and clues. Leaving now ends this run." : "Your saved collection and banked points stay at camp.";
+    $5("depart-detail").textContent = role === "hiker" && !you?.drill ? "Reach an eastern gate to save your crossing points and clues. Leaving now ends this run." : "Your saved collection and banked points stay at camp.";
     $5("depart").showModal();
   };
   $5("stay").onclick = () => $5("depart").close();
@@ -104354,26 +104363,26 @@ vec3 galaxy(vec2 q) {
     $5("start").textContent = "Enter the trail \u2192";
     if (message) showGateError(message);
   }
-  document.getElementById("claim").addEventListener("click", () => claimFind("snake"));
-  document.getElementById("hide").addEventListener("click", () => send({ type: "hide" }));
-  document.getElementById("rattle").addEventListener("click", () => send({ type: "rattle" }));
-  document.getElementById("strike").addEventListener("click", () => jumpBite());
-  document.getElementById("coil").addEventListener("click", () => send({ type: "coil" }));
-  document.getElementById("hunt").addEventListener("click", () => send({ type: "hunt" }));
-  document.getElementById("view-eyes").addEventListener("click", () => setView("eyes"));
-  document.getElementById("view-follow").addEventListener("click", () => setView("follow"));
-  document.getElementById("view-trail").addEventListener("click", () => setView("trail"));
-  document.getElementById("zoom-in").addEventListener("click", () => {
+  $5("claim").addEventListener("click", () => claimFind("snake"));
+  $5("hide").addEventListener("click", () => send({ type: "hide" }));
+  $5("rattle").addEventListener("click", () => send({ type: "rattle" }));
+  $5("strike").addEventListener("click", () => jumpBite());
+  $5("coil").addEventListener("click", () => send({ type: "coil" }));
+  $5("hunt").addEventListener("click", () => send({ type: "hunt" }));
+  $5("view-eyes").addEventListener("click", () => setView("eyes"));
+  $5("view-follow").addEventListener("click", () => setView("follow"));
+  $5("view-trail").addEventListener("click", () => setView("trail"));
+  $5("zoom-in").addEventListener("click", () => {
     if (world) world.zoomIn();
   });
-  document.getElementById("zoom-out").addEventListener("click", () => {
+  $5("zoom-out").addEventListener("click", () => {
     if (world) world.zoomOut();
   });
-  document.getElementById("zoom-reset").addEventListener("click", () => {
+  $5("zoom-reset").addEventListener("click", () => {
     if (world) world.resetZoom();
   });
-  document.getElementById("mute").addEventListener("click", () => {
-    const button = document.getElementById("mute");
+  $5("mute").addEventListener("click", () => {
+    const button = $5("mute");
     const muted = button.textContent === "Mute sounds";
     audio.setMuted(muted);
     button.textContent = muted ? "Play sounds" : "Mute sounds";
@@ -104447,7 +104456,7 @@ vec3 galaxy(vec2 q) {
     if (!response.ok) throw new Error("The trail could not sign you in. Try again.");
   }
   async function start() {
-    const error2 = document.getElementById("gate-error");
+    const error2 = $5("gate-error");
     error2.hidden = true;
     audio.unlock();
     try {
@@ -104466,12 +104475,12 @@ vec3 galaxy(vec2 q) {
       return;
     }
     socket.addEventListener("open", async () => {
-      document.getElementById("snake-controls").hidden = role !== "snake";
+      $5("snake-controls").hidden = role !== "snake";
       const join = {
         type: "join",
-        name: document.getElementById("name").value,
+        name: $5("name").value,
         role,
-        start: Number(document.getElementById("start-point").value),
+        start: Number($5("start-point").value),
         snakeId: $5("snake-choice").value
       };
       send(join);
@@ -104527,7 +104536,7 @@ vec3 galaxy(vec2 q) {
         if (data.outcome === "prey") notice("Prey caught");
       }
       if (data.type === "warning" && world) {
-        if (audio.rattle(data.sector, world.yaw(), data.distant) && role === "hiker") {
+        if (audio.rattle(data.sector ?? null, world.yaw(), data.distant ?? false) && role === "hiker") {
           notice(data.distant ? "Amethyst \xB7 A distant rattle" : "A rattle nearby");
         }
       }
@@ -104575,26 +104584,26 @@ vec3 galaxy(vec2 q) {
   }
   function readLookForm() {
     return {
-      body: document.getElementById("look-body").value,
-      height: Number(document.getElementById("look-height").value),
-      skin: document.getElementById("look-skin").value,
-      hair: document.getElementById("look-hair").value,
-      shirt: document.getElementById("look-shirt").value,
-      pants: document.getElementById("look-pants").value,
-      boots: document.getElementById("look-boots").value,
-      pack: document.getElementById("look-pack").value
+      body: $5("look-body").value,
+      height: Number($5("look-height").value),
+      skin: lookField("skin").value,
+      hair: lookField("hair").value,
+      shirt: lookField("shirt").value,
+      pants: lookField("pants").value,
+      boots: lookField("boots").value,
+      pack: lookField("pack").value
     };
   }
   function writeLookForm(look) {
     if (!look) return;
-    document.getElementById("look-body").value = look.body;
-    document.getElementById("look-height").value = String(look.height || 100);
-    document.getElementById("look-skin").value = look.skin;
-    document.getElementById("look-hair").value = look.hair;
-    document.getElementById("look-shirt").value = look.shirt;
-    document.getElementById("look-pants").value = look.pants;
-    document.getElementById("look-boots").value = look.boots;
-    document.getElementById("look-pack").value = look.pack;
+    $5("look-body").value = look.body;
+    $5("look-height").value = String(look.height || 100);
+    lookField("skin").value = look.skin;
+    lookField("hair").value = look.hair;
+    lookField("shirt").value = look.shirt;
+    lookField("pants").value = look.pants;
+    lookField("boots").value = look.boots;
+    lookField("pack").value = look.pack;
     document.querySelectorAll("#colors select").forEach(colorSelect);
     updateHeight();
   }
@@ -104620,11 +104629,12 @@ vec3 galaxy(vec2 q) {
   function showGateError(message) {
     $5("start").disabled = false;
     $5("start").textContent = "Enter the trail \u2192";
-    const error2 = document.getElementById("gate-error");
+    const error2 = $5("gate-error");
     error2.hidden = false;
     error2.textContent = message;
   }
   function applyView(data) {
+    if (!world) return;
     const oldMine = mineAt(you?.x);
     const bitten = you?.bites < data.you.bites;
     const claimed = data.you.claimedId && you?.claimedId !== data.you.claimedId;
@@ -104697,7 +104707,7 @@ vec3 galaxy(vec2 q) {
       setView("eyes");
       aimAtVein();
     }
-    atRock = vein && you.pick;
+    atRock = Boolean(vein && you.pick);
     if (you.miningUntil && you.miningUntil !== lastMine) {
       lastMine = you.miningUntil;
       setTimeout(() => audio.chip(), 580);
@@ -104725,23 +104735,23 @@ vec3 galaxy(vec2 q) {
       }
     }
   }
-  function showResult() {
-    if (you.bites >= 3) {
-      if (world.falling(you.id)) return;
+  function showResult(you2, world2) {
+    if (you2.bites >= 3) {
+      if (world2.falling(you2.id)) return;
       resultAfter ||= performance.now() + 800;
       if (performance.now() < resultAfter) return;
     }
-    if (!$5("result").open && you.scoreSaved !== void 0) {
-      $5("outcome").textContent = you.bites >= 3 ? "Three bites" : you.clean ? "Clean crossing" : "Crossing complete";
-      $5("tally").textContent = `+${you.score} points${you.bites < 3 && you.scoreSaved ? " banked" : ""} \xB7 ${you.total} total`;
-      const unlocked = you.journal ? you.journal.leads.length - myJournal.leads.length : 0;
+    if (!$5("result").open && you2.scoreSaved !== void 0) {
+      $5("outcome").textContent = you2.bites >= 3 ? "Three bites" : you2.clean ? "Clean crossing" : "Crossing complete";
+      $5("tally").textContent = `+${you2.score} points${you2.bites < 3 && you2.scoreSaved ? " banked" : ""} \xB7 ${you2.total} total`;
+      const unlocked = you2.journal ? you2.journal.leads.length - myJournal.leads.length : 0;
       if (unlocked > 0) $5("tally").textContent += " \xB7 " + unlocked + " new habitat clue" + (unlocked === 1 ? "" : "s");
-      $5("record").textContent = you.scoreSaved ? `${Math.floor((runEnded - runStarted) / 1e3)} seconds \xB7 ${you.bites + (you.healed || 0)} ${you.bites + (you.healed || 0) === 1 ? "bite" : "bites"}${you.collected.length ? " \xB7 Gems " + you.collected.length : ""}` : "The trail recorded your score. The private API could not confirm the save.";
+      $5("record").textContent = you2.scoreSaved ? `${Math.floor((runEnded - runStarted) / 1e3)} seconds \xB7 ${you2.bites + (you2.healed || 0)} ${you2.bites + (you2.healed || 0) === 1 ? "bite" : "bites"}${you2.collected.length ? " \xB7 Gems " + you2.collected.length : ""}` : "The trail recorded your score. The private API could not confirm the save.";
       for (const dialog of document.querySelectorAll("dialog[open]")) dialog.close();
       audio.quiet();
-      if (you.bites < 3 && you.scoreSaved) audio.crossing();
-      $5("rerun").hidden = !you.legend;
-      if (you.legend) legend.result();
+      if (you2.bites < 3 && you2.scoreSaved) audio.crossing();
+      $5("rerun").hidden = !you2.legend;
+      if (you2.legend) legend.result();
       else $5("spoils").hidden = true;
       $5("result").showModal();
     }
@@ -104750,14 +104760,14 @@ vec3 galaxy(vec2 q) {
     statusEl.textContent = text2;
     messageUntil = Date.now() + 2400;
   }
-  function showStamina(now3) {
-    if (!you.stamina) return;
-    const { ms, running: running3, locked } = you.stamina;
+  function showStamina(you2, now3) {
+    if (!you2.stamina) return;
+    const { ms, running: running3, locked } = you2.stamina;
     const elapsed = now3 - staminaAt;
     const active = running3 && !locked && elapsed < MAX_STEP_MS && keys.has("shift") && (routeTarget || ["w", "a", "s", "d", "arrowup", "arrowleft", "arrowright", "arrowdown"].some((k) => keys.has(k)));
-    const charge = active ? Math.max(0, ms - elapsed * (you.kit?.fedUntil > Date.now() ? 0.5 : 1)) : recover(ms, elapsed);
+    const charge = active ? Math.max(0, ms - elapsed * (you2.kit?.fedUntil > Date.now() ? 0.5 : 1)) : recover(ms, elapsed);
     const waiting = locked && charge < SPRINT_MS;
-    const remaining = waiting ? (1 - charge / SPRINT_MS) * RECOVERY_MS : charge + Math.min(charge, Math.max(0, (you.kit?.fedUntil || 0) - Date.now()) / 2);
+    const remaining = waiting ? (1 - charge / SPRINT_MS) * RECOVERY_MS : charge + Math.min(charge, Math.max(0, (you2.kit?.fedUntil || 0) - Date.now()) / 2);
     const text2 = waiting ? "Recover" : "Sprint";
     if ($5("stamina-label").textContent !== text2) $5("stamina-label").textContent = text2;
     $5("stamina").classList.toggle("spent", waiting);
@@ -104787,11 +104797,11 @@ vec3 galaxy(vec2 q) {
     if (job === "cast") setView("follow");
     send({ type: "fish", job, dx: -Math.sin(yaw), dz: -Math.cos(yaw) });
   };
-  function fieldAction(now3) {
-    const button = $5("fish"), kit = you.kit;
+  function fieldAction(you2, world2, now3) {
+    const button = $5("fish"), kit = you2.kit;
     button.hidden = true;
     button.dataset.job = "";
-    button.classList.toggle("tug", Boolean(you.line?.tug));
+    button.classList.toggle("tug", Boolean(you2.line?.tug));
     $5("kit").hidden = true;
     function offer(job, label) {
       button.hidden = false;
@@ -104800,32 +104810,32 @@ vec3 galaxy(vec2 q) {
     }
     if (role === "snake") {
       $5("kit").hidden = false;
-      $5("kit").textContent = (now3 < you.boostUntil ? "Burst \xB7 " + Math.ceil((you.boostUntil - now3) / 1e3) + " s" : now3 < you.recoverUntil ? "Slowed \xB7 " + Math.ceil((you.recoverUntil - now3) / 1e3) + " s" : "Shift \xB7 Burst ready") + (you.biteCredits == null ? "" : "\u3000 Kin " + you.biteCredits + "/3");
-      if (you.carriedBy) return "On the fork \xB7 One attempt every 10 s";
-      if (now3 < you.stunUntil) return "Stunned \xB7 " + Math.ceil((you.stunUntil - now3) / 1e3) + " s";
-      if (you.bond) {
-        const remaining = Math.max(0, you.bond.ms - performance.now() + staminaAt);
-        $5("bond-meter").firstChild.style.transform = "scaleX(" + (1 - remaining / you.bond.duration) + ")";
+      $5("kit").textContent = (now3 < you2.boostUntil ? "Burst \xB7 " + Math.ceil((you2.boostUntil - now3) / 1e3) + " s" : now3 < you2.recoverUntil ? "Slowed \xB7 " + Math.ceil((you2.recoverUntil - now3) / 1e3) + " s" : "Shift \xB7 Burst ready") + (you2.biteCredits == null ? "" : "\u3000 Kin " + you2.biteCredits + "/3");
+      if (you2.carriedBy) return "On the fork \xB7 One attempt every 10 s";
+      if (now3 < you2.stunUntil) return "Stunned \xB7 " + Math.ceil((you2.stunUntil - now3) / 1e3) + " s";
+      if (you2.bond) {
+        const remaining = Math.max(0, you2.bond.ms - performance.now() + staminaAt);
+        $5("bond-meter").firstChild.style.transform = "scaleX(" + (1 - remaining / you2.bond.duration) + ")";
         return "Hold still \xB7 Bonding " + (remaining / 1e3).toFixed(1) + " s";
       }
       if (!$5("claim").hidden) return "Newborn in reach \xB7 Stay still to bond";
-      if (you.passageUntil) return "Slipping through the fissure\u2026";
-      if (you.hollow) {
-        const dx = you.x - you.hollow.x;
+      if (you2.passageUntil) return "Slipping through the fissure\u2026";
+      if (you2.hollow) {
+        const dx = you2.x - you2.hollow.x;
         offer("cover", "Leave log");
         return Math.abs(dx) < 0.85 ? "Concealed \xB7 Crawl to either end" : "Concealed \xB7 Aim " + (dx > 0 ? "east" : "west") + " and strike";
       }
-      if (!you.latched && you.snake?.stage !== "newborn" && !you.cooldownMs && !you.jumping) {
-        if (logMouth(you)) {
+      if (!you2.latched && you2.snake?.stage !== "newborn" && !you2.cooldownMs && !you2.jumping) {
+        if (logMouth(you2)) {
           offer("cover", "Slip inside");
           return "Hollow log \xB7 Strike from either end";
         }
-        if (fissureAt(you) && !(now3 < you.nextPassage)) {
+        if (fissureAt(you2) && !(now3 < you2.nextPassage)) {
           offer("cover", "Enter fissure");
           return "Snake passage \xB7 Loose stones give you away";
         }
       }
-      if (you.latched) {
+      if (you2.latched) {
         offer("release", "Let go");
         return "Attached \xB7 Stay on for a surprise bite";
       }
@@ -104842,27 +104852,27 @@ vec3 galaxy(vec2 q) {
       $5("kit").hidden = false;
       $5("kit").textContent = kit.meal ? "Pack \xB7 " + kit.meal + " " + kit.species : fed > 0 ? "Salmon \xB7 Double sprint \xB7 " + fed + " s" : kit.rod ? "Willow rod \xB7 Flax line" : "Axe & knife \xB7 Willow " + kit.cuts + "/3 \xB7 " + (kit.twine ? "Flax line" : "Flax " + Number(kit.flax) + "/1");
     }
-    if (you.carrying) {
-      if (atRange(you)) return kit.doseUsed ? "Dose already used \xB7 Q to release" : kit.doseReady ? "Dose ready \xB7 Q to release" : "Cabin cup \xB7 Collect venom with Q";
-      const nearest = Math.min(...CABINS.map((c) => Math.hypot(you.x - c.x, you.z - c.z)));
+    if (you2.carrying) {
+      if (atRange(you2)) return kit.doseUsed ? "Dose already used \xB7 Q to release" : kit.doseReady ? "Dose ready \xB7 Q to release" : "Cabin cup \xB7 Collect venom with Q";
+      const nearest = Math.min(...CABINS.map((c) => Math.hypot(you2.x - c.x, you2.z - c.z)));
       return "Cabin cup \xB7 " + Math.round(nearest) + " m \xB7 Watch for escape bites";
     }
-    if (atRange(you) && kit.doseReady) return you.bites ? "Q \xB7 Use prepared cabin dose" : "Dose ready \xB7 Return here if bitten";
-    if (you.cellar) return;
-    if (nearHatch(you) && !kit.cooking) return "Basement hatch \xB7 Safe passage between cabins";
+    if (atRange(you2) && kit.doseReady) return you2.bites ? "Q \xB7 Use prepared cabin dose" : "Dose ready \xB7 Return here if bitten";
+    if (you2.cellar) return;
+    if (nearHatch(you2) && !kit.cooking) return "Basement hatch \xB7 Safe passage between cabins";
     if (view.canFling && view.canFork) return "Porch guard \xB7 Fling it away or lift it for the cabin cup";
     if (view.canFling) return "Safe line \xB7 Fling the pursuer or wait for it to settle";
-    if (view.canFork && cabinZone(you)) return "Q \xB7 Lift the waiting guard";
-    if (cabinZone(you) && kit.hand !== "staff") return "I \xB7 Equip your walking stick to lift or fling guards";
-    if (you.cabinDrill) {
-      if (kit.doseUsed || you.sweepUntil) return "Practice complete \xB7 Hatch beside the back left wall";
-      if (!cabinZone(you)) return "Run straight to the cabin \xB7 Stop on the porch";
+    if (view.canFork && cabinZone(you2)) return "Q \xB7 Lift the waiting guard";
+    if (cabinZone(you2) && kit.hand !== "staff") return "I \xB7 Equip your walking stick to lift or fling guards";
+    if (you2.cabinDrill) {
+      if (kit.doseUsed || you2.sweepUntil) return "Practice complete \xB7 Hatch beside the back left wall";
+      if (!cabinZone(you2)) return "Run straight to the cabin \xB7 Stop on the porch";
       if (view.canFork) return "Q to lift the guard \xB7 Carry it to the cup by the stove";
       return "Stay on the porch near the brass line";
     }
-    if (!you.line && ["claim", "shaft", "mine", "claim-gem"].some((id) => !$5(id).hidden)) return;
-    if (you.z < 0) {
-      const place = mineAt(you.x)?.cells.find((c) => c.high && c.name && Math.hypot(you.x - c.x, you.z - c.z) < 3.8);
+    if (!you2.line && ["claim", "shaft", "mine", "claim-gem"].some((id) => !$5(id).hidden)) return;
+    if (you2.z < 0) {
+      const place = mineAt(you2.x)?.cells.find((c) => c.high && c.name && Math.hypot(you2.x - c.x, you2.z - c.z) < 3.8);
       if (place?.name === "Bell tower" && now3 - bellAt > 3500) {
         offer("bell", "Ring the bell");
         return "Bell tower \xB7 Pull the rope";
@@ -104873,20 +104883,20 @@ vec3 galaxy(vec2 q) {
     if (view.dust?.length) return "Loose stones shifting near a fissure";
     if (kit.meal === "raw") {
       if (kit.cooking) return "Cooking " + kit.species + " \xB7 Stay at the range \xB7 " + Math.max(0, (kit.cooking - now3) / 1e3).toFixed(1) + " s";
-      if (atRange(you)) {
+      if (atRange(you2)) {
         offer("cook", "Cook " + kit.species);
         return "Cabin refuge \xB7 Iron range";
       }
-      if (refuge(you)) return "Cabin refuge \xB7 Approach the iron range";
-      if (!mineAt(you.x)) {
-        const d = (c2) => Math.hypot(you.x - c2.x, you.z - c2.z - 3);
+      if (refuge(you2)) return "Cabin refuge \xB7 Approach the iron range";
+      if (!mineAt(you2.x)) {
+        const d = (c2) => Math.hypot(you2.x - c2.x, you2.z - c2.z - 3);
         const c = CABINS.reduce((a, b) => d(a) < d(b) ? a : b);
-        const dir = ["E", "SE", "S", "SW", "W", "NW", "N", "NE"][(Math.round(Math.atan2(c.z + 3 - you.z, c.x - you.x) * 4 / Math.PI) + 8) % 8];
+        const dir = ["E", "SE", "S", "SW", "W", "NW", "N", "NE"][(Math.round(Math.atan2(c.z + 3 - you2.z, c.x - you2.x) * 4 / Math.PI) + 8) % 8];
         return "Cabin \xB7 " + Math.ceil(d(c)) + " m " + dir + " \xB7 Enter from the south";
       }
     }
     if (kit.meal === "cooked" && kit.species === "trout") {
-      if (kit.troutUsed || !you.bites) {
+      if (kit.troutUsed || !you2.bites) {
         offer("eat", "Clear pack");
         return kit.troutUsed ? "Trout recovery already used" : "Keep trout for your next bite";
       }
@@ -104897,117 +104907,117 @@ vec3 galaxy(vec2 q) {
       offer("eat", "Eat salmon \xB7 45 s");
       return "Cooked salmon \xB7 24 seconds of sprint";
     }
-    if (refuge(you)) return "Cabin refuge \xB7 Safe from bites";
-    if (you.safeUntil > now3) return "Safe departure \xB7 " + Math.ceil((you.safeUntil - now3) / 1e3) + " s";
-    if (you.line) {
-      const line = you.line;
+    if (refuge(you2)) return "Cabin refuge \xB7 Safe from bites";
+    if (you2.safeUntil > now3) return "Safe departure \xB7 " + Math.ceil((you2.safeUntil - now3) / 1e3) + " s";
+    if (you2.line) {
+      const line = you2.line;
       if (line.reel != null) return "Reeling in\u2026";
       offer("release", line.tug ? "Drop line" : "Pull in line");
       if (line.tug) return "A tug! \xB7 Auto-reel in " + (Math.max(0, line.tug - performance.now() + staminaAt) / 1e3).toFixed(1) + " s";
       return line.age < CAST_MS ? "Casting\u2026" : "Watch the float \xB7 A snake can take the hook";
     }
     if (kit.busy > now3) return { tools: "Taking tools\u2026", cut: "Cutting flax\u2026", chop: "Chopping willow\u2026", twist: "Twisting fibers\u2026", craft: "Binding the rod\u2026" }[kit.job];
-    const task = gathering(you);
+    const task = gathering(you2);
     if (task) {
       offer(task.action, task.label);
       return { tools: "Fishing tools \xB7 West bank", chop: "Click or press F to swing", cut: "Cut blue flax \xB7 Click or press F", twist: "Roll the fibers \xB7 Click or press F", craft: "Bind the line \xB7 Click or press F" }[task.action];
     }
-    if (!nearFishing(you)) return;
-    if (kit.rod && !you.water && !kit.meal) {
-      if (castPoint(you, -Math.sin(world.yaw()), -Math.cos(world.yaw()))) {
+    if (!nearFishing(you2)) return;
+    if (kit.rod && !you2.water && !kit.meal) {
+      if (castPoint(you2, -Math.sin(world2.yaw()), -Math.cos(world2.yaw()))) {
         offer("cast", "Cast line");
         return "Stand still after casting";
       }
-      if (Math.abs(you.x - 40) < 10) return "Face open water from the bank";
+      if (Math.abs(you2.x - 40) < 10) return "Face open water from the bank";
     }
-    if (!kit.rod && BANKS.some((b) => Math.hypot(you.x - b.willow.x, you.z - b.willow.z) < 8))
+    if (!kit.rod && BANKS.some((b) => Math.hypot(you2.x - b.willow.x, you2.z - b.willow.z) < 8))
       return !kit.tools ? "Look for the axe on a stump" : kit.cuts < 3 ? "Find the willow with two gold bands" : "Look for blue flax near the river";
   }
-  function guide() {
+  function guide(you2, world2) {
     const now3 = Date.now();
-    $5("mine").disabled = now3 < you.miningUntil;
-    $5("claim-gem").disabled = now3 < you.miningUntil;
-    const mine = mineAt(you.x);
-    const entrance = MINES.find((m) => Math.hypot(you.x - m.x, you.z - m.z) < 9);
-    const vein = veinAt(you.x, you.z);
+    $5("mine").disabled = now3 < you2.miningUntil;
+    $5("claim-gem").disabled = now3 < you2.miningUntil;
+    const mine = mineAt(you2.x);
+    const entrance = MINES.find((m) => Math.hypot(you2.x - m.x, you2.z - m.z) < 9);
+    const vein = veinAt(you2.x, you2.z);
     const snake = role === "snake";
     if (snake) {
-      const wait = Math.ceil((you.cooldownMs - (performance.now() - staminaAt)) / 1e3);
-      const status = now3 < you.uncoilUntil ? "Uncoiling" : you.carriedBy ? "Held" : wait > 0 ? wait + " s cooldown" : now3 < you.jumpUntil ? "Striking" : you.stance === "coil" ? "360\xB0 bite" : "Forward bite";
-      const stats = you.score + " pts\u3000 " + you.stance + "\u3000 " + status;
+      const wait = Math.ceil((you2.cooldownMs - (performance.now() - staminaAt)) / 1e3);
+      const status = now3 < you2.uncoilUntil ? "Uncoiling" : you2.carriedBy ? "Held" : wait > 0 ? wait + " s cooldown" : now3 < you2.jumpUntil ? "Striking" : you2.stance === "coil" ? "360\xB0 bite" : "Forward bite";
+      const stats = you2.score + " pts\u3000 " + you2.stance + "\u3000 " + status;
       if ($5("stats-row").textContent !== stats) $5("stats-row").textContent = stats;
     }
-    let meters = snake ? you.water || "On land" : updateCompass(you, world.yaw());
-    if (snake && view.signal && !you.bond) {
-      const arrow = directionArrow(view.signal.sector * Math.PI / 4 - world.yaw());
+    let meters = snake ? you2.water || "On land" : updateCompass(you2, world2.yaw());
+    if (snake && view.signal && !you2.bond) {
+      const arrow = directionArrow(view.signal.sector * Math.PI / 4 - world2.yaw());
       meters = arrow + (view.signal.fresh ? " Fresh vibrations" : " Newborn scent");
     }
-    if (you.cellar) meters = "From " + cabinName(you.cellar.home) + " \xB7 1 west, 2 east";
-    legend.hud(you, view, world.yaw());
-    lessons.watch(you);
-    audio.ambience(you, mine || you.cellar ? 0 : 20);
+    if (you2.cellar) meters = "From " + cabinName(you2.cellar.home) + " \xB7 1 west, 2 east";
+    legend.hud(you2, view, world2.yaw());
+    lessons.watch(you2);
+    audio.ambience(you2, mine || you2.cellar ? 0 : 20);
     if (mine) {
-      const landmark = mine.cells.find((c) => surveyed.has(c) && c.name && Math.hypot(you.x - c.point.x, you.z - c.point.z) < 7);
-      meters = (landmark?.name || (you.z < -52.5 ? "High gallery" : you.z < 0 ? "Upper passage" : you.z < RAIL_END ? "Natural cavern" : "Gallery")) + " \xB7 " + Math.round(Math.hypot(you.x - mine.exit.x, you.z - mine.exit.z)) + " m to exit";
+      const landmark = mine.cells.find((c) => surveyed.has(c) && c.name && Math.hypot(you2.x - c.point.x, you2.z - c.point.z) < 7);
+      meters = (landmark?.name || (you2.z < -52.5 ? "High gallery" : you2.z < 0 ? "Upper passage" : you2.z < RAIL_END ? "Natural cavern" : "Gallery")) + " \xB7 " + Math.round(Math.hypot(you2.x - mine.exit.x, you2.z - mine.exit.z)) + " m to exit";
     }
     if ($5("meters").textContent !== meters) $5("meters").textContent = meters;
-    const carried = Boolean(you.carriedBy);
+    const carried = Boolean(you2.carriedBy);
     $5("fangs").hidden = !carried;
     if (carried) {
-      const flash = !you.attempted && now3 >= you.flashAt && now3 < you.flashAt + 850;
+      const flash = !you2.attempted && now3 >= you2.flashAt && now3 < you2.flashAt + 850;
       $5("fangs").classList.toggle("open", flash);
-      $5("fangs").lastElementChild.textContent = flash ? "Bite now \xB7 Space" : you.attempted ? "Attempt used" : "Wait for the flash";
+      $5("fangs").lastElementChild.textContent = flash ? "Bite now \xB7 Space" : you2.attempted ? "Attempt used" : "Wait for the flash";
     }
-    $5("kin").hidden = !snake || carried || you.biteCredits !== 3;
-    const ready = !snake && atRange(you) && you.bites && you.kit.doseReady;
-    $5("staff").hidden = snake || Boolean(you.line) || !(you.carrying || view.canFork || ready);
-    $5("staff").textContent = you.carrying ? atRange(you) && !you.kit.doseUsed && !you.kit.doseReady ? "Collect venom \xB7 Q" : "Release \xB7 Q" : ready ? "Use cabin dose \xB7 Q" : "Lift snake \xB7 Q";
-    $5("sweep").hidden = snake || !sweepZone(you) || !view.canFling;
-    $5("hatch").hidden = snake || Boolean(you.cellar || you.carrying || you.line || you.kit.cooking) || !nearHatch(you);
-    const safe = you.cellar ? "Safe underground" : !snake && cabinZone(you) ? refuge(you) ? "Safe inside cabin" : "Safe \xB7 Porch" : now3 < you.spawnUntil ? "Invisible \xB7 Protected " + Math.ceil((you.spawnUntil - now3) / 1e3) + " s" : !snake && gateRefuge(you.x, you.z) ? you.x > 0 ? "Safe \xB7 Cross the gate to bank points" : "Safe trailhead" : "";
+    $5("kin").hidden = !snake || carried || you2.biteCredits !== 3;
+    const ready = !snake && atRange(you2) && you2.bites && you2.kit.doseReady;
+    $5("staff").hidden = snake || Boolean(you2.line) || !(you2.carrying || view.canFork || ready);
+    $5("staff").textContent = you2.carrying ? atRange(you2) && !you2.kit.doseUsed && !you2.kit.doseReady ? "Collect venom \xB7 Q" : "Release \xB7 Q" : ready ? "Use cabin dose \xB7 Q" : "Lift snake \xB7 Q";
+    $5("sweep").hidden = snake || !sweepZone(you2) || !view.canFling;
+    $5("hatch").hidden = snake || Boolean(you2.cellar || you2.carrying || you2.line || you2.kit.cooking) || !nearHatch(you2);
+    const safe = you2.cellar ? "Safe underground" : !snake && cabinZone(you2) ? refuge(you2) ? "Safe inside cabin" : "Safe \xB7 Porch" : now3 < you2.spawnUntil ? "Invisible \xB7 Protected " + Math.ceil((you2.spawnUntil - now3) / 1e3) + " s" : !snake && gateRefuge(you2.x, you2.z) ? you2.x > 0 ? "Safe \xB7 Cross the gate to bank points" : "Safe trailhead" : "";
     $5("protection").hidden = !safe;
     $5("protection").textContent = safe;
-    const contextual = fieldAction(now3);
-    if (contextual && (you.line || you.latched || you.bond || now3 >= messageUntil)) {
+    const contextual = fieldAction(you2, world2, now3);
+    if (contextual && (you2.line || you2.latched || you2.bond || now3 >= messageUntil)) {
       if (statusEl.textContent !== contextual) statusEl.textContent = contextual;
       return;
     }
     if (now3 < messageUntil) return;
     let text2 = "";
     if (mine) {
-      if (nearExit(mine, you.x, you.z)) text2 = "Follow the rails \xB7 M for survey map";
-      if (you.z < 4 && you.z >= -10) text2 = "Side passages beside the seams lead to the upper stairs";
-      if (you.z < -10) text2 = you.z < -52.5 ? "High gallery \xB7 Descend the stairs to return" : you.z < -24 ? "Cross the span or climb higher \xB7 M for your route" : "Walk up the timber steps";
-      if (vein && !snake && !you.drill) {
-        text2 = view.gems.length ? "Gem exposed" : vein.name + " \xB7 " + (you.strikes[vein.id] || 0) + " / " + MINE_HITS + " strikes";
-        if (!you.pick) text2 = "Pickaxe at the entrance";
-        if (now3 < you.miningUntil) text2 = "Striking\u2026";
-        if (you.guide) {
+      if (nearExit(mine, you2.x, you2.z)) text2 = "Follow the rails \xB7 M for survey map";
+      if (you2.z < 4 && you2.z >= -10) text2 = "Side passages beside the seams lead to the upper stairs";
+      if (you2.z < -10) text2 = you2.z < -52.5 ? "High gallery \xB7 Descend the stairs to return" : you2.z < -24 ? "Cross the span or climb higher \xB7 M for your route" : "Walk up the timber steps";
+      if (vein && !snake && !you2.drill) {
+        text2 = view.gems.length ? "Gem exposed" : vein.name + " \xB7 " + (you2.strikes[vein.id] || 0) + " / " + MINE_HITS + " strikes";
+        if (!you2.pick) text2 = "Pickaxe at the entrance";
+        if (now3 < you2.miningUntil) text2 = "Striking\u2026";
+        if (you2.guide) {
           const lead = leadFor(vein.id);
-          const report = you.guide.hints?.[vein.id];
+          const report = you2.guide.hints?.[vein.id];
           if (vein.id === AMETHYST) {
-            if (you.collected.includes(vein.id)) text2 = "Amethyst \xB7 Distant hearing active \xB7 Finish to save";
-            else if (you.guide.clues.includes(vein.id)) text2 = "Amethyst \xB7 Distant hearing active";
-            else if (now3 >= you.miningUntil) text2 += " \xB7 Hear distant rattles";
-          } else if (you.collected.includes(vein.id)) text2 = (report?.habitat || "No recent signs") + " \xB7 M for field notes";
-          else if (you.guide?.owned.includes(vein.id)) text2 = lead.name + " \xB7 Already collected";
-          else if (you.guide?.clues.includes(vein.id) || you.guide?.earned?.includes(vein.id)) text2 = (report?.habitat || lead.stone) + " \xB7 Clue saved";
-          else if (!view.gems.length && now3 >= you.miningUntil) text2 += practice ? " \xB7 Tracks " + lead.name : " \xB7 Habitat clue";
-        } else if (you.collected.includes(vein.id)) text2 = "Gem collected \xB7 +50 pts";
+            if (you2.collected.includes(vein.id)) text2 = "Amethyst \xB7 Distant hearing active \xB7 Finish to save";
+            else if (you2.guide.clues.includes(vein.id)) text2 = "Amethyst \xB7 Distant hearing active";
+            else if (now3 >= you2.miningUntil) text2 += " \xB7 Hear distant rattles";
+          } else if (you2.collected.includes(vein.id)) text2 = (report?.habitat || "No recent signs") + " \xB7 M for field notes";
+          else if (you2.guide?.owned.includes(vein.id)) text2 = lead.name + " \xB7 Already collected";
+          else if (you2.guide?.clues.includes(vein.id) || you2.guide?.earned?.includes(vein.id)) text2 = (report?.habitat || lead.stone) + " \xB7 Clue saved";
+          else if (!view.gems.length && now3 >= you2.miningUntil) text2 += practice ? " \xB7 Tracks " + lead.name : " \xB7 Habitat clue";
+        } else if (you2.collected.includes(vein.id)) text2 = "Gem collected \xB7 +50 pts";
       }
     } else if (snake) {
-      text2 = you.legend ? view.trainer ? view.trainer.bites < 3 ? "A hiker is near \xB7 Ambush with Space \xB7 " + view.trainer.bites + "/3 bites" : "Hiker driven off" : traitLine(view) : view.trainer ? "Rowan \xB7 " + view.trainer.mode + " \xB7 " + view.trainer.bites + "/3 bites \xB7 Esc to reset" : traitLine(view);
-      if (!you.legend && view.trainer?.bites === 1) text2 = "Rowan \xB7 1/3 bites \xB7 Unsteady footing";
-      if (!you.legend && view.trainer?.bites === 2) text2 = "Rowan \xB7 2/3 bites \xB7 Losing balance";
-      if (you.nestEdge) text2 = "Edge of your nest \xB7 Turn back or follow the boundary";
-      if (!you.legend && view.trainer?.bites === 3) text2 = "Practice complete \xB7 Esc to reset Rowan";
+      text2 = you2.legend ? view.trainer ? view.trainer.bites < 3 ? "A hiker is near \xB7 Ambush with Space \xB7 " + view.trainer.bites + "/3 bites" : "Hiker driven off" : traitLine(view) : view.trainer ? "Rowan \xB7 " + view.trainer.mode + " \xB7 " + view.trainer.bites + "/3 bites \xB7 Esc to reset" : traitLine(view);
+      if (!you2.legend && view.trainer?.bites === 1) text2 = "Rowan \xB7 1/3 bites \xB7 Unsteady footing";
+      if (!you2.legend && view.trainer?.bites === 2) text2 = "Rowan \xB7 2/3 bites \xB7 Losing balance";
+      if (you2.nestEdge) text2 = "Edge of your nest \xB7 Turn back or follow the boundary";
+      if (!you2.legend && view.trainer?.bites === 3) text2 = "Practice complete \xB7 Esc to reset Rowan";
       if (view.signal) text2 = view.newborns.length ? "Newborn nearby \xB7 Approach the coil" : "Follow the scent arrow";
       else if (view.tracks?.[0]?.fresh) text2 = "Scent trail \xB7 Heading " + view.tracks[0].direction;
     } else if (entrance) {
       text2 = entrance.name + " \xB7 Enter from the south";
-      if (entranceAt(you.x, you.z)) text2 = you.pick ? "Gear equipped" : "Take your gear before descending";
+      if (entranceAt(you2.x, you2.z)) text2 = you2.pick ? "Gear equipped" : "Take your gear before descending";
     } else if (now3 - runStarted < 6e3) {
-      text2 = you.drill ? "Practice \xB7 No rewards" : STARTS[$5("start-point").selectedIndex].name + " \xB7 Reach any gate in the east";
+      text2 = you2.drill ? "Practice \xB7 No rewards" : STARTS[$5("start-point").selectedIndex].name + " \xB7 Reach any gate in the east";
     } else if (view.newborns.length) {
       const here = view.newborns[0];
       text2 = (leadFor(here.traits?.lineage)?.name || "Newborn") + " nearby \xB7 Look for a small coil";
@@ -105018,10 +105028,12 @@ vec3 galaxy(vec2 q) {
     if (statusEl.textContent !== text2) statusEl.textContent = text2;
   }
   function traitLine(data) {
+    if (!you) return "";
     if (you.snake) return snakeTraits(you.snake);
-    const nearby = data.snakes.find((item) => item.id !== you.id) || data.newborns[0];
+    const self2 = you.id;
+    const nearby = data.snakes.find((item) => item.id !== self2) || data.newborns[0];
     if (!nearby) return "";
-    const line = nearby.traits ? snakeTraits({ ...nearby.traits, stage: nearby.stage || nearby.traits.stage }) : snakeTraits(nearby);
+    const line = nearby.traits ? snakeTraits({ ...nearby.traits, stage: nearby.stage }) : snakeTraits(nearby);
     return nearby.unclaimed ? `unclaimed \xB7 ${line}` : line;
   }
   function words(name) {
@@ -105035,7 +105047,9 @@ vec3 galaxy(vec2 q) {
     return parts2.join(" \xB7 ");
   }
   function claimFind(kind) {
-    const item = kind === "gem" ? (view.gems || []).find((gem2) => gem2.found) : view.newborns.find((n) => n.inReach && (!you.bond || n.id === you.bond.id));
+    if (!you) return;
+    const bond = you.bond;
+    const item = kind === "gem" ? (view.gems || []).find((gem2) => gem2.found) : view.newborns.find((n) => n.inReach && (!bond || n.id === bond.id));
     if (kind === "snake" && role === "snake") {
       routeTarget = null;
       if (you.bond) return send({ type: "cancelBond" });
@@ -105057,14 +105071,14 @@ vec3 galaxy(vec2 q) {
     routeTarget = null;
     if (world) world.setView(mode);
     for (const name of ["eyes", "follow", "trail"]) {
-      document.getElementById(`view-${name}`).setAttribute("aria-pressed", name === mode ? "true" : "false");
+      $5(`view-${name}`).setAttribute("aria-pressed", name === mode ? "true" : "false");
     }
     refreshHint();
   }
   function refreshHint() {
     const mode = world ? world.view() : "eyes";
     const snake = role === "snake";
-    document.getElementById("hint").textContent = snake ? mode === "trail" ? "WASD or click to crawl. C coil. Space bite. Right-drag to look." : mode === "eyes" ? "W S crawl. A D or left right arrows turn. C coil. Space bite. Drag to look." : "WASD crawl. Shift burst. C coil. Space bite. Drag to look." : mode === "trail" ? "WASD or click to walk. Shift sprint. C crouch. Space jump. E climb. Right-drag to look." : mode === "eyes" ? "W S walk. A D turn. Shift sprint. C crouch. Space jump. E climb. Drag to look." : "WASD walk. Shift sprint. C crouch. Space jump. E climb. Drag to look.";
+    $5("hint").textContent = snake ? mode === "trail" ? "WASD or click to crawl. C coil. Space bite. Right-drag to look." : mode === "eyes" ? "W S crawl. A D or left right arrows turn. C coil. Space bite. Drag to look." : "WASD crawl. Shift burst. C coil. Space bite. Drag to look." : mode === "trail" ? "WASD or click to walk. Shift sprint. C crouch. Space jump. E climb. Right-drag to look." : mode === "eyes" ? "W S walk. A D turn. Shift sprint. C crouch. Space jump. E climb. Drag to look." : "WASD walk. Shift sprint. C crouch. Space jump. E climb. Drag to look.";
   }
   function onCanvasClick(event) {
     if (!you || !world || event.altKey) return;
@@ -105085,10 +105099,10 @@ vec3 galaxy(vec2 q) {
       return;
     }
     if (you && !you.finished && !document.querySelector("dialog[open]")) {
-      guide();
+      if (world) guide(you, world);
       const eyes = !you.cellar && world && world.view() === "eyes";
       const now3 = performance.now();
-      showStamina(now3);
+      showStamina(you, now3);
       if (eyes && world) {
         const turnDt = Math.min(0.1, lastTurnAt ? (now3 - lastTurnAt) / 1e3 : 0.016);
         let turn2 = 0;
@@ -105135,7 +105149,7 @@ vec3 galaxy(vec2 q) {
           view
         });
         audio.hikers(you, view.hikers, world);
-        if (you.finished) showResult();
+        if (you.finished) showResult(you, world);
       } catch (error2) {
         statusEl.textContent = "The trail view failed to draw.";
         running2 = false;
@@ -105154,9 +105168,9 @@ vec3 galaxy(vec2 q) {
     try {
       const response = await fetch(path2);
       const apiMs = response.headers.get("X-Api-Ms") || "0";
-      document.getElementById(id).textContent = `${apiMs} ms api, ${Date.now() - started} ms total`;
+      $5(id).textContent = `${apiMs} ms api, ${Date.now() - started} ms total`;
     } catch {
-      document.getElementById(id).textContent = "offline";
+      $5(id).textContent = "offline";
     }
   }
 })();

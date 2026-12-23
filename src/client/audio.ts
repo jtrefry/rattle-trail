@@ -6,14 +6,29 @@ import { makeWaterAudio, waterLevel } from "./water-audio.ts";
 import { HIKER_RATE, reactionMix, reactionSamples, syncReaction } from "./hiker-audio.ts";
 import { ACTION_MS, IMPACT } from "../fishing.ts";
 import { waterMode } from "../layout.ts";
+import type { You } from "./api.ts";
+import type { Cue, Heard, Reactions } from "./hiker-audio.ts";
+
+/** The sounds one hiker is making. */
+interface Track extends Reactions {
+  playing: Set<AudioBufferSourceNode>;
+  frame?: number;
+}
+
+/** What the drawn world knows that sound needs. */
+interface World {
+  yaw(): number;
+  /** Seconds since a hiker fell, or null while they stand. */
+  fallTime(id: string): number | null;
+}
 
 export function createAudio() {
-  let ctx = null;
-  let water, forest, rattle;
+  let ctx: AudioContext | null = null;
+  let water: ReturnType<typeof makeWaterAudio> | undefined, forest: ReturnType<typeof forestAudio> | null | undefined, rattle: ReturnType<typeof playRattle> | null | undefined;
   let muted = false;
   let lastRattle = -Infinity;
   let lastDistant = false;
-  const hikers=new Map();
+  const hikers=new Map<string, Track>();
   let frame=0;
 
   function ensure() {
@@ -24,7 +39,7 @@ export function createAudio() {
 
   let nextStep = 0;
   let lastPlace = "";
-  function tone(freq, duration, gain, type, end = freq, delay = 0) {
+  function tone(freq: number, duration: number, gain: number, type: OscillatorType, end = freq, delay = 0) {
     if (muted) return;
     const audio = ensure();
     const osc = audio.createOscillator();
@@ -43,7 +58,7 @@ export function createAudio() {
     osc.stop(start + duration);
   }
 
-  function rustle(duration, gain, pitch, delay=0) {
+  function rustle(duration: number, gain: number, pitch: number, delay=0) {
     if (muted) return;
     const audio = ensure();
     const noise = audio.createBuffer(1, Math.ceil(audio.sampleRate * duration), audio.sampleRate);
@@ -58,7 +73,7 @@ export function createAudio() {
     source.start(audio.currentTime+delay);
   }
 
-  function reaction(track,cue,person,listener,world) {
+  function reaction(track: Track,cue: Cue,person: Heard,listener: You,world: World) {
     if (muted) return;
     const {gain,pan}=reactionMix(listener,person,world.yaw());
     if (!gain) return;
@@ -81,7 +96,7 @@ export function createAudio() {
     source.start();
   }
 
-  function stopReactions(track) {
+  function stopReactions(track: Track) {
     for (const source of track.playing) source.stop();
     track.playing.clear();
   }
@@ -98,13 +113,13 @@ export function createAudio() {
     unlock() {
       ensure();
     },
-    setMuted(value) {
+    setMuted(value: boolean) {
       muted = Boolean(value);
       if (muted) quiet();
     },
     quiet,
     /** A find: brighter and longer the rarer it is. */
-    found(rarity) {
+    found(rarity: number) {
       const notes=[[659,880],[659,880,1109],[587,880,1109,1319],[523,784,1047,1319,1568],[440,659,880,1109,1319,1760]][rarity] || [659,880];
       for (const [i,hz] of notes.entries()) {
         tone(hz,.32+rarity*.1,.04,"triangle",hz,i*.07);
@@ -112,7 +127,7 @@ export function createAudio() {
       }
     },
     /** Coins for a banked satchel, one for each find. */
-    banked(count) {
+    banked(count: number) {
       for (let i=0;i<Math.min(12,count+2);i++) tone(980+i*62,.16,.03,"triangle",1240+i*62,i*.06);
     },
     fanfare() {
@@ -136,10 +151,10 @@ export function createAudio() {
         tone(hz*2,.3,.009,"sine",hz*2,i*.115);
       }
     },
-    hikers(listener,others,world) {
+    hikers(listener: You,others: Heard[],world: World) {
       frame++;
       const now=Date.now();
-      function update(person) {
+      function update(person: Heard) {
         let track=hikers.get(person.id);
         if (!track) {
           track={playing:new Set()};
@@ -148,7 +163,7 @@ export function createAudio() {
         track.frame=frame;
         if (!person.bites && track.bites) stopReactions(track);
         const time=person.bites>=3 ? world.fallTime(person.id) : null;
-        syncReaction(track,person,time,now,cue=>reaction(track,cue,person,listener,world));
+        syncReaction(track,person,time,now,(cue: Cue)=>reaction(track,cue,person,listener,world));
       }
       if (listener.role==="hiker") update(listener);
       for (const person of others) update(person);
@@ -158,7 +173,7 @@ export function createAudio() {
         hikers.delete(id);
       }
     },
-    ambience(you, mineDistance) {
+    ambience(you: You, mineDistance: number) {
       if (muted) return;
       const now = performance.now();
       const place = you.x + "," + you.z;
@@ -172,9 +187,9 @@ export function createAudio() {
         rustle(.15,.045,650);
       }
       forest ||= forestAudio(ensure());
-      forest.tick(you.water || waterLevel(you)>.25,mineDistance<4);
+      forest.tick(Boolean(you.water) || waterLevel(you)>.25,mineDistance<4);
     },
-    rattle(sector,yaw,distant=false) {
+    rattle(sector: number | null,yaw: number,distant=false) {
       const now = performance.now();
       // A far echo must never mask a nearby strike warning.
       if (now-lastRattle<(distant ? 1600 : lastDistant ? 0 : 400)) return false;
@@ -186,7 +201,7 @@ export function createAudio() {
       }
       return true;
     },
-    gear(job) {
+    gear(job: string) {
       if (job==="cook") rustle(3.5,.042,3600);
       else if (job==="chop") {
         const hit=ACTION_MS.chop*IMPACT/1000;

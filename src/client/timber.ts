@@ -6,19 +6,19 @@ import { mulberry32 } from "./maps.ts";
 
 // Broad strips of weathered pine. Bend the long grain around the knots
 // before cutting a different strip for each timber. UVs stay inside the sheet.
-function lumber(end) {
+function lumber(end: boolean) {
   const rand=mulberry32(end ? 121 : 415);
   const w=end ? 384 : 2048, h=end ? 384 : 1024;
   const canvas=document.createElement("canvas");
   canvas.width=w;
   canvas.height=h;
-  const ctx=canvas.getContext("2d");
+  const ctx=canvas.getContext("2d")!;
   const image=ctx.createImageData(w,h);
   const knots=Array.from({length:35},()=>({
     x:rand()*w, y:rand()*h, radius:6+rand()*12, lean:rand()*.34-.17,
   }));
   const grain=Float32Array.from({length:4096},()=>rand()-.5);
-  const sample=n=>grain[Math.floor(n+4096)%4096];
+  const sample=(n: number)=>grain[Math.floor(n+4096)%4096];
   for (let y=0;y<h;y++) {
     const row=end ? [] : knots.filter(k=>Math.abs(k.y-y)<k.radius*4);
     for (let x=0;x<w;x++) {
@@ -73,28 +73,38 @@ function lumber(end) {
   });
 }
 
-let surfaces;
-export function sawnPine(tint) {
+/** The merged boards of one side of a cabin: along the grain, and cut across it. */
+interface Boards {
+  logs: THREE.BufferGeometry[];
+  ends: THREE.BufferGeometry[];
+}
+
+export type Side = "west" | "east" | "back" | "front" | "roof" | "deck";
+
+type Vertices = Record<"position" | "uv", THREE.BufferAttribute>;
+
+let surfaces: THREE.MeshStandardMaterial[] | undefined;
+export function sawnPine(tint: number) {
   surfaces ||= [lumber(false),lumber(true)];
-  const mat=surfaces[0].clone();
+  const mat=surfaces[0]!.clone();
   mat.vertexColors=false;
   mat.color.setHex(tint);
   return mat;
 }
-export function logWalls(group,seed) {
+export function logWalls(group: THREE.Object3D,seed: number) {
   surfaces ||= [lumber(false),lumber(true)];
   const rand=mulberry32(seed);
   // Keep the four walls separate so only the wall between the camera
   // and the player disappears. Floors stay visible from every angle.
-  const parts={};
-  const sections={};
-  for (const name of ["west","east","back","front","roof","deck"]) {
+  const parts={} as Record<Side, Boards>;
+  const sections={} as Record<Side, THREE.Group>;
+  for (const name of ["west","east","back","front","roof","deck"] as const) {
     parts[name]={logs:[],ends:[]};
     sections[name]=new THREE.Group();
     sections[name].name=name;
     group.add(sections[name]);
   }
-  function color(geometry,tint,shade) {
+  function color(geometry: THREE.BufferGeometry,tint: number,shade: (vertex: number) => number) {
     const position=geometry.attributes.position;
     const colors=new Float32Array(position.count*3);
     const base=new THREE.Color(tint);
@@ -102,7 +112,7 @@ export function logWalls(group,seed) {
     geometry.setAttribute("color",new THREE.BufferAttribute(colors,3));
     return geometry;
   }
-  function log(length,x,y,z,alongZ=false,lintel=false) {
+  function log(length: number,x: number,y: number,z: number,alongZ=false,lintel=false) {
     const wall=alongZ ? x<0 ? "west" : "east" : z<0 ? "back" : "front";
     const {logs,ends}=parts[lintel ? "roof" : wall];
     const r=.142+rand()*.009;
@@ -111,9 +121,9 @@ export function logWalls(group,seed) {
     const u0=.02+rand()*.19, span=length*(.128+rand()*.035), v0=rand()*.69;
     const reverse=rand()<.5;
     const geometry=new THREE.CylinderGeometry(r+taper,r-taper,length,24,24,true);
-    const {position,uv}=geometry.attributes;
+    const {position,uv}=geometry.attributes as Vertices;
     const brightness=.64+rand()*.43;
-    color(geometry,rand()<.35 ? 0xf4e1ca : 0xf2f1f0,i=>{
+    color(geometry,rand()<.35 ? 0xf4e1ca : 0xf2f1f0,(i: number)=>{
       const t=uv.getY(i), angle=uv.getX(i)*2*Math.PI;
       const swell=1+.025*Math.sin(phase+angle*3+t*6)+.011*Math.sin(11*angle+17*t);
       const dx=position.getX(i)*swell + bend*Math.sin(t*Math.PI);
@@ -156,9 +166,9 @@ export function logWalls(group,seed) {
     for (let i=-10;i<=10;i++) {
       const x=i*.2, u0=rand()*.73, v0=rand()*.89;
       const plank=new THREE.BoxGeometry(.191,1,.085,2,1,1);
-      const {position,uv}=plank.attributes;
+      const {position,uv}=plank.attributes as Vertices;
       const tone=.51+.35*rand();
-      color(plank,0xe1ddd5,k=>{
+      color(plank,0xe1ddd5,(k: number)=>{
         const px=position.getX(k);
         const h=position.getY(k)>0 ? 1.27*(1-Math.abs(x+px)/2.1) : 0;
         position.setY(k,h);
@@ -170,7 +180,7 @@ export function logWalls(group,seed) {
     }
     for (const edge of [-1,1]) {
       const trim=new THREE.BoxGeometry(2.50,.12,.105);
-      const {uv}=trim.attributes;
+      const {uv}=trim.attributes as Vertices;
       const v=rand()*.9;
       for(let i=0;i<uv.count;i++) uv.setXY(i,.11+.61*uv.getX(i),v+.045*uv.getY(i));
       color(trim,0xba9b7c,()=>.75);
@@ -179,11 +189,11 @@ export function logWalls(group,seed) {
     }
   }
   // Work in the board's local frame so the grain runs along each brace.
-  function board(w,h,d,x,y,z,angle=0,yaw=0) {
+  function board(w: number,h: number,d: number,x: number,y: number,z: number,angle=0,yaw=0) {
     const piece=new THREE.BoxGeometry(w,h,d);
-    const {position,uv}=piece.attributes;
+    const {position,uv}=piece.attributes as Vertices;
     const u=rand()*.28, v=.07+rand()*.84, value=.35+rand()*.23;
-    color(piece,0xc3aa95,i=>{
+    color(piece,0xc3aa95,(i: number)=>{
       uv.setXY(i,u+.14*(position.getX(i)+w*.5),v+.22*(position.getY(i)+position.getZ(i)));
       return value;
     });
@@ -205,11 +215,11 @@ export function logWalls(group,seed) {
   }
   for (const y of [.43,1.4]) board(.92,.096,.04,.50,y,2.285,0,yaw);
 
-  for (const name of Object.keys(parts)) {
+  for (const name of Object.keys(parts) as Side[]) {
     const {logs,ends}=parts[name];
     for (const [i,batch] of [logs,ends].entries()) {
       if (!batch.length) continue;
-      const mesh=new THREE.Mesh(mergeGeometries(batch),surfaces[i]);
+      const mesh=new THREE.Mesh(mergeGeometries(batch),surfaces[i]!);
       mesh.name=i ? "end-grain" : "hewn-pine";
       mesh.castShadow=mesh.receiveShadow=true;
       sections[name].add(mesh);

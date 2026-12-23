@@ -5,27 +5,39 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { gripAt, carryTool, plantStick, poseWork, workTime } from "./bushcraft.ts";
 import { IMPACT, BANKS, CAST_MS, REEL_MS } from "../fishing.ts";
 import { waterSurface } from "../layout.ts";
+import type { Point } from "../layout.ts";
+import type { Actor, Ground, Tool } from "./actor.ts";
+import type { Hiker, Kit, You } from "./api.ts";
+
+type Spot = [x: number, y: number, z: number];
+type Add = (geometry: THREE.BufferGeometry, color: number, x: number, y: number, z: number) => void;
+type Stick = (from: Spot, to: Spot, r: number, R: number, color: number) => void;
+
+export type RiverGear = ReturnType<typeof riverGear> & {
+  /** The floor under a hiker's feet, which is not always the ground. */
+  floor: Ground;
+};
 
 const V=THREE.Vector3;
 const up=new V(0,1,0);
 const surface=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.82,side:THREE.DoubleSide});
-function model(build) {
-  const parts=[];
-  function add(geometry,color,x,y,z) {
+function model(build: (add: Add, stick: Stick) => void) {
+  const parts: THREE.BufferGeometry[]=[];
+  function add(geometry: THREE.BufferGeometry,color: number,x: number,y: number,z: number) {
     const g=geometry.index ? geometry.toNonIndexed() : geometry;
     g.translate(x,y,z);
     g.deleteAttribute("uv");
     const tint=new THREE.Color(color);
-    const colors=new Float32Array(g.attributes.position.count*3);
+    const colors=new Float32Array(g.attributes.position!.count*3);
     for (let i=0;i<colors.length;i+=3) tint.toArray(colors,i);
     g.setAttribute("color",new THREE.BufferAttribute(colors,3));
     parts.push(g);
   }
-  function stick(from,to,r,R,color) {
+  function stick(from: Spot,to: Spot,r: number,R: number,color: number) {
     const a=new V(...from),b=new V(...to),d=b.clone().sub(a);
     const shape=new THREE.CylinderGeometry(R,r,d.length(),9);
     shape.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(up,d.normalize()));
-    add(shape,color,...a.lerp(b,.5).toArray());
+    add(shape,color,...a.lerp(b,.5).toArray() as Spot);
   }
   build(add,stick);
   const mesh=new THREE.Mesh(mergeGeometries(parts),surface);
@@ -33,7 +45,7 @@ function model(build) {
   return mesh;
 }
 
-function blade(axe) {
+function blade(axe: boolean) {
   return model((add,stick)=>{
     const h=axe ? .61 : .14;
     stick([0,-.14,0],[0,h,0],.027,.021,0xa96634);
@@ -43,7 +55,7 @@ function blade(axe) {
       return;
     }
     const steel=new THREE.BoxGeometry(.072,.108,.27);
-    const pos=steel.attributes.position;
+    const pos=steel.attributes.position!;
     for (let i=0;i<pos.count;i++) if (pos.getZ(i)>0) pos.setXYZ(i,pos.getX(i)*.16,pos.getY(i)*1.85,pos.getZ(i));
     steel.computeVertexNormals();
     add(steel,0x526068,0,h-.04,.055);
@@ -51,7 +63,7 @@ function blade(axe) {
   });
 }
 
-export function riverGear(scene,ground) {
+export function riverGear(scene: THREE.Object3D,ground: Ground) {
   const axe=blade(true),knife=blade(false);
   const stump=model((add,stick)=>{
     stick([0,-.06,0],[0,.6,0],.39,.31,0x503221);
@@ -71,7 +83,7 @@ export function riverGear(scene,ground) {
       for(let j=0;j<17;j++) {
         const k=.42+.05*j;
         const leaf=new THREE.SphereGeometry(1,5,3).scale(.036,.145,.01).rotateZ(.45*Math.sin(j)).rotateY(a+j);
-        add(leaf,[0xa1af51,0x567435,0x75913c][j%3],x*k,y+.51-.29*k*k+.09*Math.sin(j),z*k);
+        add(leaf,[0xa1af51,0x567435,0x75913c][j%3]!,x*k,y+.51-.29*k*k+.09*Math.sin(j),z*k);
       }
     }
     for(const y of [.57,.64]) stick([0,y,0],[0,y+.045,0],.066,.066,0xffae42);
@@ -86,7 +98,7 @@ export function riverGear(scene,ground) {
     }
   });
   const sites=BANKS.map(bank=>{
-    function place(source,point) {
+    function place(source: THREE.Object3D,point: Point) {
       const obj=source.clone();
       obj.position.set(point.x,ground(point.x,point.z),point.z);
       scene.add(obj);
@@ -135,7 +147,7 @@ export function riverGear(scene,ground) {
     new THREE.MeshBasicMaterial({color:0xfff4ce,transparent:true,opacity:.66,depthWrite:false}));
   return {
     ground,
-    update(kit,now=Date.now()) {
+    update(kit: Kit | null | undefined,now=Date.now()) {
       for (const {bank,hatchet,cutter,tree,plants,butt,debris} of sites) {
         hatchet.visible=cutter.visible=!kit?.tools;
         const t=kit?.job ? workTime(kit,now)-IMPACT : 1;
@@ -168,18 +180,18 @@ export function riverGear(scene,ground) {
   };
 }
 
-export function restoreGrip(actor) {
+export function restoreGrip(actor: Actor) {
   if (actor.grip) for(const [bone,rest] of actor.grip) bone.quaternion.copy(rest);
   actor.grip=null;
 }
 
-export function poseGear(actor,p,gear) {
-  const kit=p.kit, remaining=kit?.busy-Date.now();
-  const job=remaining>0 && kit.job;
+export function poseGear(actor: Actor,p: Hiker,gear: RiverGear) {
+  const kit=p.kit, remaining=kit?.busy!-Date.now();
+  const job=remaining>0 && kit!.job;
   const line=p.line;
-  const sweep=(Date.now()-(p.sweepUntil-12000))/580;
+  const sweep=(Date.now()-(p.sweepUntil!-12000))/580;
   const sweeping=sweep>=0 && sweep<1;
-  const idle=p.water || p.stance==="crouch" || p.cellar || kit?.hand==="empty" || kit?.hand==="pick"
+  const idle=p.water || p.stance==="crouch" || (p as Partial<You>).cellar || kit?.hand==="empty" || kit?.hand==="pick"
     ? null : kit?.hand;
   const tool=job==="twist" ? null : line || job==="craft" ? "rod" : job==="chop" ? "axe" :
     job==="cut" ? "knife" : p.carrying || sweeping ? "staff" : idle;
@@ -200,46 +212,46 @@ export function poseGear(actor,p,gear) {
   if ((!tool && job!=="twist") || !actor.mixer || actor.fallen) return;
   const group=actor.group;
   if (tool && !actor.tool) {
-    actor.tool=gear[tool].clone();
-    actor.tool.name=tool;
-    group.add(actor.tool);
+    actor.tool=gear[tool as Tool].clone();
+    actor.tool!.name=tool;
+    group.add(actor.tool!);
   }
-  if (["chop","cut","twist","craft"].includes(job))
-    return poseWork(actor,kit,gear.ground,workTime(kit));
+  if (["chop","cut","twist","craft"].includes(job as string))
+    return poseWork(actor,kit!,gear.ground,workTime(kit!));
   if (tool==="staff" && p.carrying) {
-    actor.tool.position.copy(gripAt(actor,"R",new V(-.33,1.11,.4)));
-    actor.tool.rotation.set(1.23,0,-.08,"YXZ");
+    actor.tool!.position.copy(gripAt(actor,"R",new V(-.33,1.11,.4)));
+    actor.tool!.rotation.set(1.23,0,-.08,"YXZ");
     return;
   }
-  if (tool==="staff" && !sweeping) return plantStick(actor,actor.tool,gear.floor);
-  if (!line && !sweeping) return carryTool(actor,actor.tool);
-  const arm=group.getObjectByName("Bip01_R_UpperArm");
-  const elbow=group.getObjectByName("Bip01_R_Forearm");
-  const hand=group.getObjectByName("Bip01_R_Hand");
+  if (tool==="staff" && !sweeping) return plantStick(actor,actor.tool!,gear.floor);
+  if (!line && !sweeping) return carryTool(actor,actor.tool!);
+  const arm=group.getObjectByName("Bip01_R_UpperArm")!;
+  const elbow=group.getObjectByName("Bip01_R_Forearm")!;
+  const hand=group.getObjectByName("Bip01_R_Hand")!;
   // Animate between server snapshots, including the release and the backswing.
   const now=performance.now();
   if (actor.lastLine!==line) {
     actor.lastLine=line;
     actor.lineAt=now;
   }
-  const age=line ? line.age+now-actor.lineAt : 0;
-  const smooth=t=>t>=1 ? 1 : t*t*(3-2*t);
+  const age=line ? line.age+now-actor.lineAt! : 0;
+  const smooth=(t: number)=>t>=1 ? 1 : t*t*(3-2*t);
   const cast=line ? smooth(age/CAST_MS) : 1;
-  const pull=line?.reel!=null ? smooth((line.reel+now-actor.lineAt)/REEL_MS) : 0;
+  const pull=line?.reel!=null ? smooth((line.reel+now-actor.lineAt!)/REEL_MS) : 0;
   const lift=tool==="staff" ? .19 : .24+.45*(1-cast)+.28*pull;
   actor.grip=[[arm,arm.quaternion.clone()],[elbow,elbow.quaternion.clone()]];
-  function point(bone,child,y) {
+  function point(bone: THREE.Object3D,child: THREE.Object3D,y: number) {
     const from=child.position.clone().normalize().applyQuaternion(bone.quaternion);
     const to=new V(.09,y,1).normalize().applyQuaternion(group.quaternion)
-      .applyQuaternion(bone.parent.getWorldQuaternion(new THREE.Quaternion()).invert());
+      .applyQuaternion(bone.parent!.getWorldQuaternion(new THREE.Quaternion()).invert());
     bone.quaternion.premultiply(new THREE.Quaternion().setFromUnitVectors(from,to));
   }
   point(arm,elbow,lift-.98);
   point(elbow,hand,lift);
-  actor.tool.position.copy(group.worldToLocal(hand.getWorldPosition(new V())));
-  actor.tool.rotation.set(.95*cast-.4*pull-.32*Math.sin(Math.PI*cast)+.024*Math.sin(age*.004),0,0);
+  actor.tool!.position.copy(group.worldToLocal(hand.getWorldPosition(new V())));
+  actor.tool!.rotation.set(.95*cast-.4*pull-.32*Math.sin(Math.PI*cast)+.024*Math.sin(age*.004),0,0);
   if (tool==="staff") {
-    actor.tool.rotation.set(1.34,sweeping ? (sweep-.5)*2.9 : 0,-.12,"YXZ");
+    actor.tool!.rotation.set(1.34,sweeping ? (sweep-.5)*2.9 : 0,-.12,"YXZ");
   }
   if (!line) return;
   if (!actor.tackle) {
@@ -253,8 +265,8 @@ export function poseGear(actor,p,gear) {
     actor.tackle={group:tackle,wire,float,wave};
   }
   const {wire,float,wave}=actor.tackle;
-  const tip=group.worldToLocal(actor.tool.localToWorld(new V(0,2.12,0)));
-  const at=group.worldToLocal(new V(line.x,waterSurface(line.x,line.z),line.z));
+  const tip=group.worldToLocal(actor.tool!.localToWorld(new V(0,2.12,0)));
+  const at=group.worldToLocal(new V(line.x,waterSurface(line.x,line.z)!,line.z));
   at.x*=1-.78*pull;
   at.z*=1-.78*pull;
   wave.position.copy(at);
@@ -264,7 +276,7 @@ export function poseGear(actor,p,gear) {
   wave.scale.setScalar((line.tug ? .49 : .26)+.1*Math.sin(beat));
   float.position.lerpVectors(tip,at,cast);
   float.position.y+=1.08*Math.sin(cast*Math.PI)+(line.tug ? -.09 : .02)+Math.sin(beat)*(line.tug ? .079 : .016)+pull*.66;
-  const points=wire.geometry.attributes.position;
+  const points=wire.geometry.attributes.position as THREE.BufferAttribute;
   for(let i=0;i<points.count;i++){
     const s=i/(points.count-1);
     const v=tip.clone().lerp(float.position,s);

@@ -1,9 +1,18 @@
 // Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
+/** How one rattle sounds. A cutoff makes it far away. */
+interface Mix {
+  pan: number;
+  gain: number;
+  speed: number;
+  voice: string;
+  cutoff?: number;
+}
+
 // Two irregular impacts per shake, each with a short, hollow resonance.
 // Render the burst in one buffer so a slow frame can't bunch up the clicks.
-export function rattleSamples(rate,rand=Math.random,voice="dry") {
+export function rattleSamples(rate: number,rand=Math.random,voice="dry") {
   const length=voice==="short" ? .49+rand()*.27 : .97+rand()*.47;
   const out=new Float32Array(Math.ceil((length+.03)*rate));
   const resonance=(voice==="hollow" ? 2100 : 3100)+rand()*1000;
@@ -30,11 +39,11 @@ export function rattleSamples(rate,rand=Math.random,voice="dry") {
 
 // Loudness, speed and timbre are independent of position. Only a broad
 // compass sector is available here, never distance or a hidden snake ID.
-export function warningMix(sector,yaw,rand=Math.random) {
+export function warningMix(sector: number | null,yaw: number,rand=Math.random) {
   const side = sector===null ? 0 : Math.cos(sector*Math.PI/2+yaw);
   return {pan:side*(.37+rand()*.34)+(rand()-.5)*.16,
     gain:.68+rand()*.32, speed:.91+rand()*.19,
-    voice:["classic","dry","hollow","short"][Math.floor(rand()*4)]};
+    voice:["classic","dry","hollow","short"][Math.floor(rand()*4)]!};
 }
 
 // The remote echo has no bearing. Reflections arrive on both sides and
@@ -44,7 +53,7 @@ export function distantMix(rand=Math.random) {
   return {...mix,pan:0,gain:mix.gain*.52,cutoff:2800+rand()*1200};
 }
 
-export function playRattle(ctx,mix) {
+export function playRattle(ctx: AudioContext,mix: Mix) {
   const bus=ctx.createGain();
   bus.gain.value=mix.gain;
   const spatial=ctx.createStereoPanner();
@@ -91,8 +100,8 @@ export function playRattle(ctx,mix) {
   return {stop:()=>spatial.disconnect()};
 }
 
-export function forestAudio(ctx) {
-  const rand=(lo,hi)=>lo+(hi-lo)*Math.random();
+export function forestAudio(ctx: AudioContext) {
+  const rand=(lo: number,hi: number)=>lo+(hi-lo)*Math.random();
   const noise=ctx.createBuffer(2,ctx.sampleRate*6,ctx.sampleRate);
   for (let c=0;c<2;c++) {
     const channel=noise.getChannelData(c);
@@ -101,7 +110,7 @@ export function forestAudio(ctx) {
   const bus=ctx.createGain();
   bus.connect(ctx.destination);
   let gust=0, call=ctx.currentTime+1, level=1;
-  function pulse(source,pan,start,duration,gain,attack) {
+  function pulse(source: AudioNode,pan: number,start: number,duration: number,gain: number,attack: number) {
     const amp=ctx.createGain();
     const spatial=ctx.createStereoPanner();
     spatial.pan.value=pan;
@@ -110,7 +119,7 @@ export function forestAudio(ctx) {
     amp.gain.setTargetAtTime(0,start+duration*attack,duration*(1-attack)*.19);
     source.connect(amp).connect(spatial).connect(bus);
   }
-  function breeze(now,center,span,volume,pan) {
+  function breeze(now: number,center: number,span: number,volume: number,pan: number) {
     const source=ctx.createBufferSource();
     source.buffer=noise;
     const filter=ctx.createBiquadFilter();
@@ -123,7 +132,7 @@ export function forestAudio(ctx) {
     pulse(filter,pan,now,span,volume,.35);
     source.start(now,rand(0,6-span),span);
   }
-  function song(now) {
+  function song(now: number) {
     const base=rand(1460,2760), pan=rand(-.88,.88);
     const trill=Math.random()<.36;
     const count=trill ? 7 : Math.floor(rand(2,5));
@@ -141,7 +150,7 @@ export function forestAudio(ctx) {
     }
   }
   return {
-    tick(water,indoors) {
+    tick(water: boolean,indoors: boolean) {
       const t=ctx.currentTime;
       const gain=indoors ? .17 : water ? .45 : 1;
       if (level!==gain) {

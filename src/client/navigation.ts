@@ -3,13 +3,16 @@
 
 import { BANKS } from "../fishing.ts";
 import { CELL, MINES, mineAt, cavePoint, surveyPoint } from "../mines.ts";
+import type { You } from "./api.ts";
+import type { Point } from "../layout.ts";
+import type { Cell } from "../mines.ts";
 import { STARTS, FINISHES, MIN_X, MAX_X, TRAILS, CABINS, CAVES, onTrail } from "../layout.ts";
 
-export function directionArrow(bearing) {
+export function directionArrow(bearing: number) {
   return ["↑","↖","←","↙","↓","↘","→","↗"][(Math.round(bearing * 4 / Math.PI) % 8 + 8) % 8];
 }
 
-export function updateCompass(you, yaw) {
+export function updateCompass(you: You, yaw: number) {
   const gate = FINISHES.reduce((best, next) => Math.abs(you.z - next.z) < Math.abs(you.z - best.z) ? next : best);
   const dx = gate.x - you.x;
   const dz = gate.z - you.z;
@@ -19,7 +22,7 @@ export function updateCompass(you, yaw) {
   return arrow + " " + Math.round(Math.hypot(dx, dz)) + " m to gate · " + terrain;
 }
 
-export function recordSurvey(visited,you) {
+export function recordSurvey(visited: Set<Cell>,you: You) {
   const mine = mineAt(you.x);
   if (!mine) return;
   const point = surveyPoint(mine,you.x,you.z);
@@ -29,11 +32,11 @@ export function recordSurvey(visited,you) {
 }
 
 /** `marks` are places known by name, and `omen` is where a great event is. */
-export function drawMap(canvas, you, yaw, visited, marks=[], omen=null) {
+export function drawMap(canvas: HTMLCanvasElement, you: You, yaw: number, visited: Set<Cell>, marks: (Point & {known: boolean})[]=[], omen: (Point & {name: string}) | null=null) {
   const mine = mineAt(you.x);
   canvas.width = mine ? 1056 : 1280;
   canvas.height = mine ? 864 : 320;
-  const ctx = canvas.getContext("2d");
+  const ctx = canvas.getContext("2d")!;
   if (mine) {
     const surveyed = mine.cells.filter(cell=>visited.has(cell));
     // Fit the surveyed rock, including negative rows. Unexplored edges
@@ -44,8 +47,8 @@ export function drawMap(canvas, you, yaw, visited, marks=[], omen=null) {
     const width=Math.max(...xs)-west,depth=Math.max(...zs)-north;
     canvas.width=Math.max(690,Math.ceil(width*48/CELL)+288);
     canvas.height=Math.max(440,Math.ceil(depth*48/CELL)+170);
-    const x = px => (canvas.width-width*48/CELL)/2+(px-west)*48/CELL;
-    const z = pz => (canvas.height-depth*48/CELL)/2+(pz-north)*48/CELL;
+    const x = (px: number) => (canvas.width-width*48/CELL)/2+(px-west)*48/CELL;
+    const z = (pz: number) => (canvas.height-depth*48/CELL)/2+(pz-north)*48/CELL;
     ctx.fillStyle = "#101917";
     ctx.fillRect(0,0,canvas.width,canvas.height);
     ctx.strokeStyle = "#23302c";
@@ -105,8 +108,8 @@ export function drawMap(canvas, you, yaw, visited, marks=[], omen=null) {
     drawPlayer(ctx,x(you.x),z(you.z),yaw);
     return;
   }
-  const x = value => (value - MIN_X) * canvas.width / (MAX_X - MIN_X);
-  const z = value => value * canvas.height / 80;
+  const x = (value: number) => (value - MIN_X) * canvas.width / (MAX_X - MIN_X);
+  const z = (value: number) => value * canvas.height / 80;
   ctx.fillStyle = "#253e34";
   ctx.fillRect(0, 0, canvas.width, canvas.height);
   ctx.fillStyle = "#497e85";
@@ -132,11 +135,11 @@ export function drawMap(canvas, you, yaw, visited, marks=[], omen=null) {
     ctx.fillText("Tackle",x(tools.x)-50,z(tools.z)-10);
   }
   for (const point of [...CAVES,...CABINS]) {
-    ctx.fillStyle = CAVES.includes(point) ? "#081d1c" : "#bd7749";
+    ctx.fillStyle = (CAVES as Point[]).includes(point) ? "#081d1c" : "#bd7749";
     ctx.fillRect(x(point.x)-7,z(point.z)-7,14,14);
   }
   for (const point of [...STARTS,...FINISHES]) {
-    ctx.fillStyle = STARTS.includes(point) ? "#fff2d3" : "#ffb656";
+    ctx.fillStyle = (STARTS as Point[]).includes(point) ? "#fff2d3" : "#ffb656";
     ctx.fillRect(x(point.x)-6,z(point.z)-15,12,30);
   }
   ctx.fillStyle = "#ffb656";
@@ -167,7 +170,7 @@ export function drawMap(canvas, you, yaw, visited, marks=[], omen=null) {
   drawPlayer(ctx,x(you.x),z(you.z),yaw);
 }
 
-function drawPlayer(ctx,px,pz,yaw) {
+function drawPlayer(ctx: CanvasRenderingContext2D,px: number,pz: number,yaw: number) {
   ctx.save();
   ctx.translate(px,pz);
   ctx.rotate(-yaw);

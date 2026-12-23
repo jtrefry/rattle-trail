@@ -2,24 +2,26 @@
 // SPDX-License-Identifier: MIT
 import * as THREE from "three";
 import { ACTION_MS, IMPACT } from "../fishing.ts";
+import type { Actor, Ground } from "./actor.ts";
+import type { Kit } from "./api.ts";
 
 const V=THREE.Vector3,Q=THREE.Quaternion;
 const ease=THREE.MathUtils.smoothstep;
 const up=new V(0,1,0);
 const fibers=new THREE.CylinderGeometry(1,1,1,6);
 const flax=new THREE.MeshStandardMaterial({roughness:.93});
-const point=(root,bone)=>root.worldToLocal(bone.getWorldPosition(new V()));
+const point=(root: THREE.Object3D,bone: THREE.Object3D)=>root.worldToLocal(bone.getWorldPosition(new V()));
 
-function save(actor,bone) {
+function save(actor: Actor,bone: THREE.Object3D) {
   actor.grip ||= [];
   actor.grip.push([bone,bone.quaternion.clone()]);
 }
 
 // Solve each elbow from the actual limb lengths. The two Rocketbox rigs
 // differ in height, and both the stance and slope change the wrist target.
-export function gripAt(actor,side,target,roll=0) {
+export function gripAt(actor: Actor,side: "L" | "R",target: THREE.Vector3,roll=0) {
   const root=actor.group;
-  const bone=name=>root.getObjectByName("Bip01_"+side+"_"+name);
+  const bone=(name: string)=>root.getObjectByName("Bip01_"+side+"_"+name);
   const arm=bone("UpperArm"),fore=bone("Forearm"),hand=bone("Hand"),finger=bone("Finger2");
   if(!arm || !fore || !hand || !finger) return target;
   const a=point(root,arm),b=point(root,fore),c=point(root,hand);
@@ -31,9 +33,9 @@ export function gripAt(actor,side,target,roll=0) {
   const pole=new V(side==="R" ? -.72 : .72,-1,-.48);
   pole.addScaledVector(axis,-pole.dot(axis)).normalize();
   const along=(len*len+d*d-lower*lower)/(2*d);
-  function turn(joint,child,destination,twist=0) {
+  function turn(joint: THREE.Object3D,child: THREE.Object3D,destination: THREE.Vector3,twist=0) {
     save(actor,joint);
-    const dir=joint.parent.worldToLocal(root.localToWorld(destination.clone())).sub(joint.position).normalize();
+    const dir=joint.parent!.worldToLocal(root.localToWorld(destination.clone())).sub(joint.position).normalize();
     const before=child.position.clone().normalize().applyQuaternion(joint.quaternion);
     joint.quaternion.premultiply(new Q().setFromUnitVectors(before,dir));
     if(twist) joint.quaternion.premultiply(new Q().setFromAxisAngle(dir,twist));
@@ -53,19 +55,19 @@ export function gripAt(actor,side,target,roll=0) {
 
 // Sample the blended elbows BEFORE placing either tool. Their separation
 // follows the legs through walk/run transitions, even on uneven frame times.
-export function carryMotion(actor) {
+export function carryMotion(actor: Actor) {
   const root=actor.group;
   if (!actor.stride || actor.fallen) return 0;
   const right=root.getObjectByName("Bip01_R_Forearm");
   const left=root.getObjectByName("Bip01_L_Forearm");
   if(!right || !left) return 0;
   const spread=point(root,right).z-point(root,left).z;
-  return THREE.MathUtils.clamp(spread/(.4*actor.mixer.getRoot().scale.x),-1,1);
+  return THREE.MathUtils.clamp(spread/(.4*(actor.mixer!.getRoot() as THREE.Object3D).scale.x),-1,1);
 }
 
 // Anchor the ferrule in world space for the pressure phase. Advancing
 // by distance keeps a pause mid-step from sliding the tip along the trail.
-export function plantStick(actor,tool,floor) {
+export function plantStick(actor: Actor,tool: THREE.Object3D,floor: Ground) {
   const root=actor.group;
   const previous=actor.plant;
   const travel=previous ? root.position.distanceTo(previous.last) : 0;
@@ -74,7 +76,7 @@ export function plantStick(actor,tool,floor) {
   if (!previous || travel>1 || next.distanceTo(previous.tip)>1.35) {
     actor.plant={last:root.position.clone(),tip:next,phase:0};
   }
-  const plant=actor.plant;
+  const plant=actor.plant!;
   plant.last.copy(root.position);
   plant.phase=(plant.phase+travel/1.36)%1;
   const t=ease(plant.phase,.38,1);
@@ -89,7 +91,7 @@ export function plantStick(actor,tool,floor) {
   tool.quaternion.setFromUnitVectors(up,axis.normalize());
 }
 
-export function carryTool(actor,tool,lit=false,swing=0) {
+export function carryTool(actor: Actor,tool: THREE.Object3D,lit=false,swing=0) {
   const drive=actor.armDrive || 0;
   const stride=actor.stride || 0;
   const run=stride*(actor.sprint || 0);
@@ -104,7 +106,7 @@ export function carryTool(actor,tool,lit=false,swing=0) {
 // The procedural rig writes attachment matrices in solver coordinates.
 // Derive an absolute transform from them. Reading last frame's world head
 // and adding another correction makes a carried snake alternate positions.
-export function releasePose(actor) {
+export function releasePose(actor: Actor) {
   if (!actor.restPose) return;
   const {root,pos,rotation}=actor.restPose;
   root.position.copy(pos);
@@ -113,7 +115,7 @@ export function releasePose(actor) {
   actor.restPose=null;
 }
 
-export function seatSnake(actor,fork,time) {
+export function seatSnake(actor: Actor,fork: THREE.Object3D,time: number) {
   const rig=actor.animal;
   const root=rig?.object || actor.group;
   const skull=rig?.attachments.head || root.getObjectByName("snake-head");
@@ -122,18 +124,18 @@ export function seatSnake(actor,fork,time) {
   const head=rig ? new V().setFromMatrixPosition(skull.matrix) : skull.position.clone();
   const back=rig ? new V().setFromMatrixPosition(rig.attachments.back.matrix) : new V();
   const hang=new V(-.46+.055*Math.sin(time*2),-.85,.18).normalize()
-    .applyQuaternion(fork.parent.getWorldQuaternion(new Q()));
+    .applyQuaternion(fork.parent!.getWorldQuaternion(new Q()));
   root.quaternion.setFromUnitVectors(back.sub(head).normalize(),hang);
   const socket=fork.localToWorld(new V(0,.82,.016));
   root.position.copy(socket).sub(head.multiply(root.scale).applyQuaternion(root.quaternion));
   root.updateMatrixWorld(true);
 }
 
-function thread(actor,right,left,t,binding) {
+function thread(actor: Actor,right: THREE.Vector3,left: THREE.Vector3,t: number,binding: boolean) {
   if(!actor.flax) {
     const strands=new THREE.InstancedMesh(fibers,flax,144);
     strands.frustumCulled=false;
-    for(let i=0;i<144;i++) strands.setColorAt(i,new THREE.Color([0xd3ac5a,0xf4d589,0x998746][i%3]));
+    for(let i=0;i<144;i++) strands.setColorAt(i,new THREE.Color([0xd3ac5a,0xf4d589,0x998746][i%3]!));
     actor.group.add(strands);
     actor.flax=strands;
   }
@@ -164,12 +166,12 @@ function thread(actor,right,left,t,binding) {
   strands.instanceMatrix.needsUpdate=true;
 }
 
-export function workTime(kit,now=Date.now()) {
-  return 1-(kit.busy-now)/ACTION_MS[kit.job];
+export function workTime(kit: Kit,now=Date.now()) {
+  return 1-(kit.busy-now)/ACTION_MS[kit.job as keyof typeof ACTION_MS];
 }
 
-export function poseWork(actor,kit,ground,t) {
-  const {group,tool}=actor;
+export function poseWork(actor: Actor,kit: Kit,ground: Ground,t: number) {
+  const {group}=actor, tool=actor.tool!;
   const chop=kit.job==="chop",bind=kit.job==="craft";
   if(bind || kit.job==="twist") {
     const phase=8*Math.PI*t,roll=Math.sin(phase);
@@ -183,7 +185,7 @@ export function poseWork(actor,kit,ground,t) {
     thread(actor,r,l,t,bind);
     return;
   }
-  const {x,z}=kit.target;
+  const {x,z}=kit.target!;
   const lift=ease(t,0,.34),hit=ease(t,.34,IMPACT),release=ease(t,.66,1);
   const contact=hit-release;
   const wind=lift-hit;
@@ -191,7 +193,7 @@ export function poseWork(actor,kit,ground,t) {
   if(spine) {
     save(actor,spine);
     const axis=new V(1,0,0).applyQuaternion(group.quaternion)
-      .applyQuaternion(spine.parent.getWorldQuaternion(new Q()).invert());
+      .applyQuaternion(spine.parent!.getWorldQuaternion(new Q()).invert());
     spine.quaternion.premultiply(new Q().setFromAxisAngle(axis,(chop ? .49 : .89)*contact-.09*wind));
   }
   const site=group.worldToLocal(new V(x,ground(x,z)+(chop ? .646 : .49),z));
@@ -207,8 +209,8 @@ export function poseWork(actor,kit,ground,t) {
   if(!chop) tool.rotateZ((ease(t,.45,.78)-.43)*1.48*contact);
 }
 
-export function workCamera(self,kit,camera,look,now) {
-  if(!self || self.fallen || !kit || !["chop","cut","craft","twist"].includes(kit.job)) return;
+export function workCamera(self: Actor | null | undefined,kit: Kit,camera: THREE.Camera,look: THREE.Vector3,now: number) {
+  if(!self || self.fallen || !kit || !["chop","cut","craft","twist"].includes(kit.job!)) return;
   const t=workTime(kit,now);
   if(t<0 || t>=1) return;
   const tying=kit.job==="twist" || kit.job==="craft";

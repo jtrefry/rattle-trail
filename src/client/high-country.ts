@@ -2,18 +2,32 @@
 // SPDX-License-Identifier: MIT
 import * as THREE from "three";
 import { CELL, deckHeight, mineFloor, SPAN } from "../mines.ts";
+import type { Rand } from "./maps.ts";
+import type { Cell, Mine } from "../mines.ts";
+
+/** Where a lamp hangs, and its color when it is not the usual one. */
+export type Lamp = THREE.Vector3 & { glow?: number };
+
+/** Puts a shape of one material in the block being built. */
+export type Add = (shape: THREE.BufferGeometry, mat: THREE.Material, px: number, py: number, pz: number) => void;
+export type Bar = (w: number, h: number, d: number, mat: THREE.Material, px: number, py: number, pz: number, angle?: number) => void;
+
+interface Rocks extends Record<"wood" | "stone" | "iron" | "lamp" | "quartz", THREE.Material> {
+  /** Whether this is the pale mine, in the far west. */
+  pale: boolean;
+}
 
 // Each bank opens into the same continuous chamber. The rock drops away
 // under the planks. The only walkable surface across it is the suspended deck.
-export function heights(mine,group,lamps,rng,{wood,stone,iron,lamp,quartz,pale}) {
+export function heights(mine: Mine,group: THREE.Object3D,lamps: Lamp[],rng: Rand,{wood,stone,iron,lamp,quartz,pale}: Rocks) {
   const mist=new THREE.MeshBasicMaterial({color:pale ? 0x80fafa : 0xffbe62});
   const bronze=new THREE.MeshStandardMaterial({color:0xbb793b,metalness:.46,roughness:.4});
   const river=new THREE.MeshStandardMaterial({color:0x145566,emissive:0x093548,roughness:.24});
   const paper=new THREE.MeshStandardMaterial({color:0xdebd80,roughness:1});
   const ink=new THREE.MeshStandardMaterial({color:0x49351e});
-  const particles=[];
+  const particles: number[][]=[];
   const center=mine.exit.x;
-  const height=(x,z)=>mineFloor(mine,x,z);
+  const height=(x: number,z: number)=>mineFloor(mine,x,z);
   const falls=new THREE.ShaderMaterial({
     transparent:true,depthWrite:false,side:THREE.DoubleSide,
     uniforms:{time:{value:0}},
@@ -41,10 +55,10 @@ export function heights(mine,group,lamps,rng,{wood,stone,iron,lamp,quartz,pale})
         #include <colorspace_fragment>
       }`
   });
-  function detail(cell,add,bar) {
+  function detail(cell: Cell,add: Add,bar: Bar) {
     const {x,z,symbol,stairs,bridge}=cell;
     const y=height(x,z);
-    const beacon=(px,py,pz)=>{
+    const beacon=(px: number,py: number,pz: number)=>{
       add(new THREE.CylinderGeometry(.074,.089,.23,12),lamp,px,py,pz);
       add(new THREE.CylinderGeometry(.042,.145,.105,12),iron,px,py+.16,pz);
       add(new THREE.CylinderGeometry(.12,.094,.067,12),iron,px,py-.147,pz);
@@ -120,7 +134,7 @@ export function heights(mine,group,lamps,rng,{wood,stone,iron,lamp,quartz,pale})
       for(let k=0;k<60;k++) particles.push([x+rng()*2.6-1.3,17,z+side*(4.28+rng()*.71),rng()]);
       return;
     }
-    const nearCover=(u,v)=>mine.stalagmites.some(p=>Math.hypot(x+u-p.x,z+v-p.z)<p.radius+2.7);
+    const nearCover=(u: number,v: number)=>mine.stalagmites.some(p=>Math.hypot(x+u-p.x,z+v-p.z)<p.radius+2.7);
     if(!stairs && !(pale && cell.name) && !nearCover(-2,1.6) && (cell.name || cell.j===-1 || (cell.i+cell.j)%5===0)) {
       bar(.14,1.55,.14,wood,-2,y+.75,1.6);
       beacon(-2,y+1.7,1.6);
@@ -165,13 +179,13 @@ export function heights(mine,group,lamps,rng,{wood,stone,iron,lamp,quartz,pale})
       bar(.021,.007,.142,paper,.52,y+1.003,2.57);
       bar(.08,1.6,.08,wood,2,y+.76,-1.3);
       for(const [d,r,len,mat] of [[0,.079,1.34,bronze],[.61,.125,.17,iron],[.7,.094,.018,ink],
-        [-.68,.053,.18,iron],[-.32,.093,.038,iron],[.15,.093,.038,iron],[.66,.133,.024,bronze]]) {
+        [-.68,.053,.18,iron],[-.32,.093,.038,iron],[.15,.093,.038,iron],[.66,.133,.024,bronze]] as [number, number, number, THREE.Material][]) {
         add(new THREE.CylinderGeometry(r,r,len,20).rotateX(1.42),mat,2,y+1.52+.15*d,-1.6+.989*d);
       }
     }
     if(pale && (symbol==="K" || symbol==="D" || symbol==="A")) {
       const star=symbol==="K";
-      const lampPos=new THREE.Vector3(x,y+3,z);
+      const lampPos: Lamp=new THREE.Vector3(x,y+3,z);
       lampPos.glow=star ? 0x62dfff : 0xc38aff;
       lamps.push(lampPos);
       for(let k=0;k<37;k++) {
@@ -185,7 +199,7 @@ export function heights(mine,group,lamps,rng,{wood,stone,iron,lamp,quartz,pale})
           const tilt=(h===0 ? .17 : .46+rng()*.65);
           const body=new THREE.CylinderGeometry(radius*.82,radius,length,6);
           const cap=new THREE.ConeGeometry(radius*.82,radius*1.35,6);
-          for(const [part,dy] of [[body,length/2],[cap,length+radius*.675]])
+          for(const [part,dy] of [[body,length/2],[cap,length+radius*.675]] as [THREE.BufferGeometry, number][])
             add(part.translate(0,dy,0).rotateZ(tilt).rotateY(a+h*2.4),quartz,u,y+.14,v);
         }
       }
@@ -200,17 +214,17 @@ export function heights(mine,group,lamps,rng,{wood,stone,iron,lamp,quartz,pale})
     }
   }
   // The detail pass populates the particle list before the first frame.
-  let spray;
-  function animate(t) {
+  let spray: THREE.Float32BufferAttribute;
+  function animate(t: number) {
     falls.uniforms.time.value=t;
     mist.color.setHSL(.51+.06*Math.sin(t*.54),.85,.58+.23*Math.sin(t*1.77));
     if(!spray) {
-      spray=new THREE.Float32BufferAttribute(particles.flatMap(([x,y,z])=>[x,y,z]),3);
+      spray=new THREE.Float32BufferAttribute(particles.flatMap(([x,y,z])=>[x!,y!,z!]),3);
       const g=new THREE.BufferGeometry().setAttribute("position",spray);
       g.boundingSphere=new THREE.Sphere(new THREE.Vector3(center,3,-42),27);
       group.add(new THREE.Points(g,new THREE.PointsMaterial({color:0xd3ffff,size:.09,transparent:true,opacity:.7})));
     }
-    particles.forEach(([,top,,seed],i)=>spray.setY(i,top-(top+9)*((seed+t*.61)%1)**2));
+    particles.forEach(([,top,,seed],i)=>spray.setY(i,top!-(top!+9)*((seed!+t*.61)%1)**2));
     spray.needsUpdate=true;
   }
   return {detail,animate};

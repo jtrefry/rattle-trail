@@ -2,10 +2,13 @@
 // SPDX-License-Identifier: MIT
 
 import { mineAt, SPAN, CELL } from "../mines.ts";
+import type { Point } from "../layout.ts";
+
+type Swimmer = Point & { water?: string | null };
 
 // A quiet wash near shore. Each footfall pushes a low surge first, then
 // smaller, brighter ripples. Random offsets keep the surf from pulsing in time.
-export function waterLevel({x,z,water}) {
+export function waterLevel({x,z,water}: Swimmer) {
   if (water) return 1;
   const mine=mineAt(x);
   if (mine) {
@@ -17,7 +20,7 @@ export function waterLevel({x,z,water}) {
   return Math.max(0,Math.min(1,1-distance/4))**2;
 }
 
-export function makeWaterAudio(ctx) {
+export function makeWaterAudio(ctx: AudioContext) {
   const noise=ctx.createBuffer(2,ctx.sampleRate*7,ctx.sampleRate);
   for (let ch=0;ch<2;ch++) {
     const samples=noise.getChannelData(ch);
@@ -27,10 +30,10 @@ export function makeWaterAudio(ctx) {
   mix.gain.value=0;
   mix.connect(ctx.destination);
   let level=0, nextWash=0, nextStep=0;
-  let source;
-  const between=(lo,hi)=>lo+Math.random()*(hi-lo);
+  let source: AudioBufferSourceNode | null;
+  const between=(lo: number,hi: number)=>lo+Math.random()*(hi-lo);
 
-  function layer(start,center,end,duration,volume) {
+  function layer(start: number,center: number,end: number,duration: number,volume: number) {
     const band=ctx.createBiquadFilter();
     band.type="bandpass";
     band.Q.value=between(.65,1.4);
@@ -54,7 +57,7 @@ export function makeWaterAudio(ctx) {
     source=null;
     level=nextWash=nextStep=0;
   }
-  function update(player,moved) {
+  function update(player: Swimmer & {role: string},moved: boolean) {
     const now=ctx.currentTime;
     const volume=waterLevel(player);
     if (!volume && !source) return;

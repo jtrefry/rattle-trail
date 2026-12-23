@@ -4,23 +4,37 @@
 // What a player builds up, as the page shows it: the trail's own readouts,
 // news of finds and ranks, and the camp journal. The server decides all of it.
 import { directionArrow } from "./navigation.ts";
+import type { createAudio } from "./audio.ts";
+import type { CampAct, Contract, Found, Legend, Omen, Renowned, ToPlayer, View, You } from "./api.ts";
+import type { Ids } from "./page.ts";
 
-const $=id=>document.getElementById(id);
+type Audio = ReturnType<typeof createAudio>;
+
+/** What a run has brought so far. */
+interface Earned {
+  xp: number;
+  amber: number;
+  finds: number;
+  best: Found | null;
+  ranks: number;
+}
+
+const $=<K extends keyof Ids>(id: K)=>document.getElementById(id) as Ids[K];
 export const RARITY=["Common","Uncommon","Rare","Epic","Legendary"];
 
 /** An element with a class, text, and children. */
-function make(tag,name="",text="",...children) {
+function make<T extends keyof HTMLElementTagNameMap>(tag: T,name="",text="",...children: Node[]): HTMLElementTagNameMap[T] {
   const node=document.createElement(tag);
   if (name) node.className=name;
   if (text!=="") node.textContent=text;
   node.append(...children);
   return node;
 }
-const count=value=>Math.floor(value).toLocaleString("en-US");
-const setText=(node,text)=>{ if (node.textContent!==text) node.textContent=text; };
+const count=(value: number)=>Math.floor(value).toLocaleString("en-US");
+const setText=(node: HTMLElement,text: string)=>{ if (node.textContent!==text) node.textContent=text; };
 
 // One small drawing for each kind of collection.
-const DRAWINGS={
+const DRAWINGS: Record<string, string>={
   feathers:"M6 27C8 12 17 5 27 4c0 11-7 19-19 20M6 27 20 12M11 21h7m-3-5h7",
   blooms:"M16 16m-3 0a3 3 0 1 0 6 0 3 3 0 1 0-6 0M16 13c-5-9 5-9 0 0m3 3c9-5 9 5 0 0m-3 3c5 9-5 9 0 0m-3-3c-9 5-9-5 0 0",
   fungi:"M4 16C5 6 27 6 28 16ZM12 16c1 5 0 8-1 11h10c-1-3-2-6-1-11M11 11h2m6-1h2",
@@ -32,25 +46,26 @@ const DRAWINGS={
   night:"M21 5A12 12 0 1 0 28 20 10 10 0 0 1 21 5ZM9 8l1 3 3 1-3 1-1 3-1-3-3-1 3-1Z",
   sky:"M20 4l2.5 6.5L29 13l-6.5 2.5L20 22l-2.5-6.5L11 13l6.5-2.5ZM13 18 4 27m12-5-6 7",
 };
-function drawing(set) {
+function drawing(set: string) {
   const ns="http://www.w3.org/2000/svg";
   const svg=document.createElementNS(ns,"svg"), path=document.createElementNS(ns,"path");
   svg.setAttribute("viewBox","0 0 32 32");
   svg.setAttribute("aria-hidden","true");
-  path.setAttribute("d",DRAWINGS[set] || DRAWINGS.stones);
+  path.setAttribute("d",DRAWINGS[set] || DRAWINGS.stones!);
   svg.append(path);
   return svg;
 }
 
 /** The set a find belongs to, by the find's id. */
-const homes=new Map();
+const homes=new Map<string, string>();
 
-export function setupLegend({audio,playing}) {
-  let data=null, tab="finds", busy=false, tasks=[];
-  let earned={xp:0,amber:0,finds:0,best:null,ranks:0};
+export function setupLegend({audio,playing}: {audio: Audio, playing: () => boolean}) {
+  // Nothing here is drawn before the first answer.
+  let data: Legend=null!, tab: keyof typeof pages="finds", busy=false, tasks: Contract[]=[];
+  let earned: Earned={xp:0,amber:0,finds:0,best:null,ranks:0};
   let lastTell=0;
 
-  async function ask(body) {
+  async function ask(body?: CampAct) {
     const response=await fetch("/legend",body && {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
     const answer=await response.json().catch(()=>({}));
     if (!response.ok) throw Error(answer.error || "The camp journal is not available. Try again.");
@@ -64,20 +79,20 @@ export function setupLegend({audio,playing}) {
 
   // ---- News ----
 
-  function toast(kind,title,detail,set) {
+  function toast(kind: string,title: string,detail: string,set?: string) {
     const card=make("div","toast "+kind);
     if (set) card.append(drawing(set));
     card.append(make("div","","",make("strong","",title),make("span","",detail)));
     $("toasts").prepend(card);
-    while ($("toasts").children.length>5) $("toasts").lastChild.remove();
+    while ($("toasts").children.length>5) $("toasts").lastChild!.remove();
     setTimeout(()=>card.classList.add("gone"),4200);
     setTimeout(()=>card.remove(),4700);
   }
 
   // Big moments take turns, so that none covers another.
-  const moments=[];
+  const moments: [kind: string, small: string, title: string, detail: string][]=[];
   let showing=false;
-  function moment(kind,small,title,detail) {
+  function moment(kind: string,small: string,title: string,detail: string) {
     moments.push([kind,small,title,detail]);
     if (!showing) nextMoment();
   }
@@ -92,10 +107,10 @@ export function setupLegend({audio,playing}) {
     setTimeout(nextMoment,3600);
   }
 
-  const worth=({xp,amber})=>[xp && "+"+count(xp)+" XP",amber && "+"+count(amber)+" amber"].filter(Boolean).join(" · ");
+  const worth=({xp,amber}: {xp: number, amber: number})=>[xp && "+"+count(xp)+" XP",amber && "+"+count(amber)+" amber"].filter(Boolean).join(" · ");
 
   /** A message from the trail. Returns whether it was one of these. */
-  function hear(message) {
+  function hear(message: ToPlayer) {
     switch (message.type) {
     case "tasks":
       tasks=message.tasks;
@@ -132,7 +147,7 @@ export function setupLegend({audio,playing}) {
       return true;
     case "feat":
       earned.xp+=message.xp; earned.amber+=message.amber;
-      moment("feat","Feat · "+message.grade,message.name,message.text[0].toUpperCase()+message.text.slice(1)+": "+count(message.count)+" · "+worth(message));
+      moment("feat","Feat · "+message.grade,message.name,message.text[0]!.toUpperCase()+message.text.slice(1)+": "+count(message.count)+" · "+worth(message));
       return true;
     case "mastery":
       moment("feat","Snake mastery","Level "+message.level,"This snake knows you better");
@@ -164,13 +179,13 @@ export function setupLegend({audio,playing}) {
     const rows=tasks.map(task=>{
       const row=make("li",task.count>=task.need ? "done" : "","",
         make("span","",task.text),make("b","",count(task.count)+"/"+task.need));
-      row.style.setProperty("--done",Math.min(1,task.count/task.need));
+      row.style.setProperty("--done",Math.min(1,task.count/task.need) as unknown as string);
       return row;
     });
     $("tasks").replaceChildren(...rows);
   }
 
-  function hud(you,view,yaw) {
+  function hud(you: You,view: View,yaw: number) {
     const mine=you.legend;
     $("legend").hidden=!mine;
     $("tasks").hidden=!mine || !tasks.length;
@@ -206,7 +221,7 @@ export function setupLegend({audio,playing}) {
       if (near && performance.now()-lastTell>900) { lastTell=performance.now(); audio.danger(); }
     }
   }
-  function nearest(motes,you,yaw) {
+  function nearest(motes: Omen["motes"],you: You,yaw: number) {
     let best=null, least=Infinity;
     for (const [,x,z] of motes) {
       const away=Math.hypot(x-you.x,z-you.z);
@@ -220,7 +235,7 @@ export function setupLegend({audio,playing}) {
 
   /** The nearest thing worth going back out for. */
   function nextGoal() {
-    const goals=[];
+    const goals: [near: number, text: string][]=[];
     const {finds,pets}=data.profile;
     for (const set of data.goods.sets) {
       if (pets.includes(set.pet)) continue;
@@ -231,7 +246,7 @@ export function setupLegend({audio,playing}) {
     for (const task of data.contracts) if (task.count<task.need)
       goals.push([.3+.6*task.count/task.need,task.text+" ("+count(task.count)+"/"+task.need+") for "+worth(task)+"."]);
     goals.push([data.into/data.cost,count(data.cost-data.into)+" XP to rank "+(data.rank+1)+"."]);
-    return goals.sort((a,b)=>b[0]-a[0])[0][1];
+    return goals.sort((a,b)=>b[0]-a[0])[0]![1];
   }
 
   function drawCamp() {
@@ -247,7 +262,7 @@ export function setupLegend({audio,playing}) {
     if ($("journal-book").open) drawJournal();
   }
 
-  async function act(what,id) {
+  async function act(what: string,id: string) {
     if (busy) return;
     busy=true;
     setText($("journal-message"),"");
@@ -256,10 +271,10 @@ export function setupLegend({audio,playing}) {
       if (what==="buy") audio.banked(5);
       if (what==="learn") audio.found(2);
     } catch (error) {
-      setText($("journal-message"),error.message);
+      setText($("journal-message"),(error as Error).message);
     } finally { busy=false; }
   }
-  function button(label,action,disabled=false,pressed) {
+  function button(label: string,action: () => unknown,disabled=false,pressed?: boolean) {
     const node=make("button","",label);
     node.type="button";
     node.disabled=disabled;
@@ -291,7 +306,7 @@ export function setupLegend({audio,playing}) {
         ...data.contracts.map(task=>{
           const done=task.count>=task.need;
           const bar=make("div","track","",make("div"));
-          bar.firstChild.style.width=100*task.count/task.need+"%";
+          (bar.firstChild as HTMLElement).style.width=100*task.count/task.need+"%";
           return make("section","row"+(done ? " complete" : ""),"",
             make("div","","",make("strong","",task.text),make("span","",done ? "Complete" : count(task.count)+" of "+task.need+" · "+worth(task)),bar));
         })];
@@ -327,20 +342,20 @@ export function setupLegend({audio,playing}) {
         })];
     },
     legends() {
-      const list=(title,rows)=>make("section","board","",make("h3","",title),
+      const list=(title: string,rows: Renowned[])=>make("section","board","",make("h3","",title),
         rows.length ? make("ol","","",...rows.map(row=>make("li",row.self ? "self" : "","",make("span","",row.name+(row.self ? " (you)" : "")),make("span","",row.title+" · "+row.rank),make("b","",count(row.xp)+" XP")))) : make("p","","Nobody yet. The first name here could be yours."));
       return [list("This week",data.week),list("All time",data.legends)];
     },
   };
   function drawJournal() {
-    for (const node of $("journal-tabs").children) node.setAttribute("aria-pressed",String(node.dataset.tab===tab));
+    for (const node of $("journal-tabs").children as HTMLCollectionOf<HTMLElement>) node.setAttribute("aria-pressed",String(node.dataset.tab===tab));
     $("journal-page").className=tab;
     const top=$("journal-page").scrollTop;
     $("journal-page").replaceChildren(...pages[tab]());
     $("journal-page").scrollTop=top;
   }
-  for (const node of $("journal-tabs").children) node.onclick=()=>{
-    tab=node.dataset.tab;
+  for (const node of $("journal-tabs").children as HTMLCollectionOf<HTMLElement>) node.onclick=()=>{
+    tab=node.dataset.tab as keyof typeof pages;
     setText($("journal-message"),"");
     drawJournal();
     $("journal-page").scrollTop=0;
@@ -349,7 +364,7 @@ export function setupLegend({audio,playing}) {
     if (!$("journal-book").open) $("journal-book").showModal();
     setText($("journal-message"),"");
     if (data) drawJournal();
-    try { await ask(); } catch (error) { setText($("journal-message"),error.message); }
+    try { await ask(); } catch (error) { setText($("journal-message"),(error as Error).message); }
   }
   $("open-journal").onclick=$("journal-btn").onclick=open;
 

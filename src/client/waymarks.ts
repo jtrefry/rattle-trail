@@ -3,12 +3,14 @@
 import { MINES } from "../mines.ts";
 import * as THREE from "three";
 import { STARTS, FINISHES, SIGNS } from "../layout.ts";
+import type { Point } from "../layout.ts";
+import type { Ground } from "./actor.ts";
 
-function signFace(text, width) {
+function signFace(text: string, width: number) {
   const canvas = document.createElement("canvas");
   canvas.width = 768;
   canvas.height = 160;
-  const ctx = canvas.getContext("2d");
+  const ctx = canvas.getContext("2d")!;
   ctx.fillStyle = "#2c3022";
   ctx.fillRect(0,0,768,160);
   ctx.strokeStyle = "#ebc28b";
@@ -25,12 +27,12 @@ function signFace(text, width) {
     new THREE.MeshBasicMaterial({ map, side:THREE.DoubleSide }));
 }
 
-export function addWaymarks(scene, ground) {
+export function addWaymarks(scene: THREE.Object3D, ground: Ground) {
   const bark = new THREE.TextureLoader().load("/bark.webp");
   bark.colorSpace = THREE.SRGBColorSpace;
   const wood = new THREE.MeshStandardMaterial({ map:bark, color:0xcf9872, roughness:0.9 });
   const blaze = new THREE.MeshStandardMaterial({ color:0xff9e32, emissive:0x682800 });
-  function post(group,x,h,z) {
+  function post(group: THREE.Object3D,x: number,h: number,z: number) {
     const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.092,0.13,h+0.6,8), wood);
     beam.position.set(x,h/2-0.3,z);
     beam.castShadow = true;
@@ -39,8 +41,8 @@ export function addWaymarks(scene, ground) {
     band.position.set(x,h-0.48,z);
     group.add(band);
   }
-  for (const gate of [...STARTS,...FINISHES]) {
-    const start = STARTS.includes(gate);
+  for (const gate of [...STARTS,...FINISHES] as (Point & {name?: string})[]) {
+    const start = (STARTS as Point[]).includes(gate);
     const x = gate.x + (start ? 6 : 0);
     const z = gate.z;
     const group = new THREE.Group();
@@ -50,7 +52,7 @@ export function addWaymarks(scene, ground) {
     const crossbar = new THREE.Mesh(new THREE.BoxGeometry(5.3,0.26,0.22),wood);
     crossbar.position.y = 3.58;
     group.add(crossbar);
-    const label = signFace(start ? gate.name : "East · Finish",3.4);
+    const label = signFace(start ? gate.name! : "East · Finish",3.4);
     label.position.set(0,3.36,0.14);
     group.add(label);
     scene.add(group);

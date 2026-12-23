@@ -7,6 +7,11 @@ import { heights } from "./high-country.ts";
 import { CELL, tunnelOpen, cavePoint, mineFloor } from "../mines.ts";
 import { makeFlame } from "./flame.ts";
 import { mulberry32 } from "./maps.ts";
+import type { WorldMaps } from "./maps.ts";
+import type { Add, Bar, Lamp } from "./high-country.ts";
+import type { Cell, Mine, Vein } from "../mines.ts";
+
+export type BuiltMine = ReturnType<typeof buildMine>;
 
 export function torchModel() {
   const torch = new THREE.Group();
@@ -30,16 +35,16 @@ const colors = [0x40c8ba,0x9958d7,0xff9a36,0x55c884,0x4387ff,0xe88fa9];
 
 // Rounded mineral caps, ribbed sides and flared bases share one footprint.
 // Only surface detail varies. The server owns every formation's location.
-function stalagmites(mine,group,stone) {
+function stalagmites(mine: Mine,group: THREE.Object3D,stone: THREE.MeshStandardMaterial) {
   const calcite=stone.clone();
   calcite.color.setHex(0xb8a78a);
   calcite.roughness=.63;
   calcite.bumpScale=.085;
   for (const island of mine.stalagmites) {
     const {x,z,radius,height}=island;
-    const shapes=[];
+    const shapes: THREE.BufferGeometry[]=[];
     const seed=x*.27+z*.81;
-    function tower(dx,dz,r,h,phase) {
+    function tower(dx: number,dz: number,r: number,h: number,phase: number) {
       const profile=[];
       for(let k=0;k<=26;k++) {
         const t=k/26;
@@ -48,7 +53,7 @@ function stalagmites(mine,group,stone) {
         profile.push(new THREE.Vector2(r*girth*crown,h*t-.08));
       }
       const shape=new THREE.LatheGeometry(profile,28);
-      const {position:p,uv}=shape.attributes;
+      const {position:p,uv}=shape.attributes as Record<"position" | "uv", THREE.BufferAttribute>;
       for(let k=0;k<p.count;k++) {
         const a=uv.getX(k)*Math.PI*2,t=uv.getY(k);
         const rib=1+.065*Math.cos(7*a+phase+t)+.047*Math.sin(13*a-2*t)+.037*Math.sin(34*t+phase);
@@ -72,7 +77,7 @@ function stalagmites(mine,group,stone) {
   }
 }
 
-export function buildMine(mine,maps,makeVein) {
+export function buildMine(mine: Mine,maps: WorldMaps,makeVein: (maps: WorldMaps, color: number) => THREE.Object3D) {
   const group = new THREE.Group();
   group.userData.cameraBlock = true;
   const rng = mulberry32(-mine.origin);
@@ -86,7 +91,7 @@ export function buildMine(mine,maps,makeVein) {
   const quartz = new THREE.MeshPhysicalMaterial({color:pale ? 0xc6b3d8 : 0x77b9c5,
     map:maps.rock.map,emissive:pale ? 0x291d37 : 0x0b2d3a,roughness:0.28,clearcoat:0.82,
     metalness:0.23,flatShading:true});
-  const lamps = [];
+  const lamps: Lamp[] = [];
   const deposits = [];
   const half = CELL/2;
 
@@ -98,12 +103,12 @@ export function buildMine(mine,maps,makeVein) {
   for (const cell of mine.cells) {
     const {i,j,x,z,symbol} = cell;
     const slit=fissures.find(f=>f.mine===mine && f.i===i && f.j===j);
-    const parts = new Map();
-    const add = (shape,mat,px,py,pz) => {
+    const parts = new Map<THREE.Material, THREE.BufferGeometry[]>();
+    const add = (shape: THREE.BufferGeometry,mat: THREE.Material,px: number,py: number,pz: number) => {
       // Cut each tread from a different patch, mapping by physical size.
       if(mat===boards && shape.type==="BoxGeometry") {
-        const {width:w,height:h,depth:d}=shape.parameters;
-        const uv=shape.attributes.uv;
+        const {width:w,height:h,depth:d}=(shape as THREE.BoxGeometry).parameters;
+        const uv=shape.attributes.uv!;
         const sx=rng(),sy=rng(),flip=rng()<.5 ? -1 : 1;
         for(let i=0;i<uv.count;i++) {
           const face=Math.floor(i/8);
@@ -113,11 +118,11 @@ export function buildMine(mine,maps,makeVein) {
       }
       shape.translate(px,py,pz);
       if (!parts.has(mat)) parts.set(mat,[]);
-      parts.get(mat).push(shape.index ? shape.toNonIndexed() : shape);
+      parts.get(mat)!.push(shape.index ? shape.toNonIndexed() : shape);
     };
-    const bar = (w,h,d,mat,px,py,pz,angle=0) =>
+    const bar = (w: number,h: number,d: number,mat: THREE.Material,px: number,py: number,pz: number,angle=0) =>
       add(new THREE.BoxGeometry(w,h,d).rotateZ(angle),mat,px,py,pz);
-    const opening = (a,b) => tunnelOpen(mine,i+a,j+b);
+    const opening = (a: number,b: number) => tunnelOpen(mine,i+a,j+b);
     const cross = opening(1,0) || opening(-1,0);
     const along = opening(0,1) || opening(0,-1);
     const room = cell.chamber || (along && cross);
@@ -145,7 +150,7 @@ export function buildMine(mine,maps,makeVein) {
     for (const [dx,dz] of [[0,1],[0,-1],[1,0],[-1,0]]) {
       if (cell.bridge) break;
       const open = opening(dx,dz);
-      const next = open && mine.cells.find(c=>c.i===i+dx && c.j===j+dz);
+      const next = (open && mine.cells.find(c=>c.i===i+dx && c.j===j+dz)) as Cell;
       const nextRoom = open && (tunnelOpen(mine,next.i+1,next.j) || tunnelOpen(mine,next.i-1,next.j))
         && (tunnelOpen(mine,next.i,next.j+1) || tunnelOpen(mine,next.i,next.j-1));
       const low = !open ? floor-(cell.stairs ? 1.5 : 0)
@@ -185,7 +190,7 @@ export function buildMine(mine,maps,makeVein) {
         if (cross && (!along || Math.abs(t)>1)) bar(0.2,0.09,2,wood,t,0.04,0);
       }
       if (!room && !cell.narrow) {
-        const arch = (w,h,d,px,py,angle) => {
+        const arch = (w: number,h: number,d: number,px: number,py: number,angle: number) => {
           const shape = new THREE.BoxGeometry(w,h,d).rotateZ(angle).translate(px,py,0);
           if (!along) shape.rotateY(Math.PI/2);
           add(shape,wood,0,0,0);
@@ -264,7 +269,7 @@ export function buildMine(mine,maps,makeVein) {
           const angle = k*2.4 + a;
           const body = new THREE.CylinderGeometry(w*0.87,w,size,6,1,true);
           const tip = new THREE.ConeGeometry(w*0.87,w*1.75,6,1,true);
-          for (const [part,y] of [[body,size/2],[tip,size+w*0.875]]) {
+          for (const [part,y] of [[body,size/2],[tip,size+w*0.875]] as [THREE.BufferGeometry, number][]) {
             part.translate(0,y,0).rotateZ(tilt).rotateY(angle);
             add(part,quartz,cx,0.08,cz);
           }

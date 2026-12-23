@@ -10,11 +10,16 @@ import * as THREE from "three";
 import { followCrawl, advanceSnakeRig } from "./motion.ts";
 import { paintSnakeSkin, raiseTongue, youthOf } from "./snake-skin.ts";
 import { createAnimal, setWorkerFactory } from "procedural-animals";
+import type { CreateAnimalOptions } from "procedural-animals";
+import type { TrailAnimal } from "./animal.ts";
+import type { SnakeSeen } from "./api.ts";
+import type { Crawler } from "./motion.ts";
+import type { Traits } from "./snake-skin.ts";
 import { ringCount } from "../snake-model/rattle.ts";
 
 const animalWorkerPolicy = window.trustedTypes && window.trustedTypes.createPolicy
   ? window.trustedTypes.createPolicy("rattle-animal", {
-    createScriptURL(url) {
+    createScriptURL(url: string) {
       if (url === "/animal-worker.js") return url;
       throw new Error("blocked worker url");
     },
@@ -23,12 +28,12 @@ const animalWorkerPolicy = window.trustedTypes && window.trustedTypes.createPoli
 
 setWorkerFactory(() => new Worker(animalWorkerPolicy ? animalWorkerPolicy.createScriptURL("/animal-worker.js") : "/animal-worker.js"));
 
-const GIRTH = { slender: 0.86, medium: 1, heavy: 1.16, stout: 1.28 };
+const GIRTH: Record<string, number> = { slender: 0.86, medium: 1, heavy: 1.16, stout: 1.28 };
 const followPos = new THREE.Vector3();
 const followVel = new THREE.Vector3();
 
 
-export function snakeLookKey(person) {
+export function snakeLookKey(person: Traits | null | undefined) {
   const look = person || {};
   return [
     look.palette, look.hue, look.pattern, look.contrast, look.build, look.headMark,
@@ -37,7 +42,7 @@ export function snakeLookKey(person) {
   ].join(":");
 }
 
-export function snakeQuality(person, self) {
+export function snakeQuality(person: Traits, self: boolean) {
   if (person.stage === "newborn") return "medium";
   if (self) return "high";
   return "medium";
@@ -46,17 +51,17 @@ export function snakeQuality(person, self) {
 // How a young snake differs from an adult, from studies of western
 // diamondbacks: at birth the head is 1.4 times as large for the body
 // (Klauber). `youth` shapes the head and the eyes, 1 at birth and 0 when grown.
-const AGES = {
+const AGES: Partial<Record<string, { size: number; head: number; girth: number }>> = {
   newborn: { size: .45, head: 1.4, girth: .92 },
   juvenile: { size: .7, head: 1.16, girth: .96 },
 };
 
-export async function createTrailSnake(look, options) {
+export async function createTrailSnake(look: Traits & { stance?: string } | null, options: Pick<CreateAnimalOptions, "quality" | "ground" | "water" | "position" | "heading">): Promise<TrailAnimal> {
   const traits = look || {};
   const seed = Math.max(1, Number(traits.markSeed) || 1);
   const stage = traits.stage || "adult";
   const young = AGES[stage];
-  const animal = await createAnimal("snake", {
+  const animal = await createAnimal("snake", ({
     variant: "rattlesnake",
     seed,
     age: stage === "adult" ? "adult" : "juvenile",
@@ -74,25 +79,40 @@ export async function createTrailSnake(look, options) {
       rattleSegs: ringCount({ ...traits, stage }),
       fangs: traits.fangs,
       rattleSplit: traits.rare === "splitRattle",
-      shape: { girth: (GIRTH[traits.build] || 1) * (young?.girth ?? 1), head: young?.head ?? 1 },
+      shape: { girth: (GIRTH[traits.build!] || 1) * (young?.girth ?? 1), head: young?.head ?? 1 },
       coat: {
         seed,
       },
     },
-  });
+  }) as CreateAnimalOptions) as TrailAnimal;
   paintSnakeSkin(animal, traits);
   raiseTongue(animal);
   if ((traits.stance || "coil") === "coil") animal.play("coil");
   return animal;
 }
 
-export function poseTrailSnake(actor, person, dt) {
+/** A snake that is drawn. `animal` is missing until it is built. */
+export interface SnakeActor extends Partial<Crawler> {
+  animal?: TrailAnimal | null;
+  group?: THREE.Object3D;
+  alive?: boolean;
+  visible?: boolean;
+  lastX?: number;
+  lastZ?: number;
+  motion?: string | null;
+  strikeId?: number;
+}
+
+/** What a snake is doing. */
+export type SnakePose = Pick<SnakeSeen, "facingX" | "facingZ" | "jumping" | "jumpUntil"> & Partial<Pick<SnakeSeen, "stance" | "rattled" | "hidden">>;
+
+export function poseTrailSnake(actor: SnakeActor, person: SnakePose, dt: number) {
   const animal = actor.animal;
   if (!animal) return;
   const striking=person.jumping && person.jumpUntil>Date.now();
-  followCrawl(actor,dt,false);
-  const x = actor.crawlX;
-  const z = actor.crawlZ;
+  followCrawl(actor as Crawler,dt,false);
+  const x = actor.crawlX!;
+  const z = actor.crawlZ!;
   followPos.set(x, 0, z);
   const dx = x - (actor.lastX ?? x);
   const dz = z - (actor.lastZ ?? z);
@@ -154,14 +174,14 @@ export function poseTrailSnake(actor, person, dt) {
   setSnakeHidden(animal, Boolean(person.hidden));
 }
 
-export function snakeHeadFocus(animal, target) {
+export function snakeHeadFocus(animal: TrailAnimal | null | undefined, target: THREE.Vector3) {
   const head = animal && animal.attachments && animal.attachments.head;
   if (!head || !target) return null;
   head.getWorldPosition(target);
   return target;
 }
 
-export function disposeTrailSnake(actor, scene) {
+export function disposeTrailSnake(actor: SnakeActor | null | undefined, scene: THREE.Scene) {
   if (!actor) return;
   actor.alive = false;
   if (actor.animal) {
@@ -172,8 +192,9 @@ export function disposeTrailSnake(actor, scene) {
   if (actor.group) scene.remove(actor.group);
 }
 
-function setSnakeHidden(animal, hidden) {
-  animal.object.traverse((child) => {
+function setSnakeHidden(animal: TrailAnimal, hidden: boolean) {
+  animal.object.traverse((part) => {
+    const child = part as THREE.Mesh<THREE.BufferGeometry, THREE.Material>;
     if (!child.isMesh || !child.material) return;
     child.material.transparent = hidden;
     child.material.opacity = hidden ? 0.28 : 1;

@@ -5,13 +5,83 @@
 // light, great events, and the turn from day to night. All of it is drawn
 // from simple shapes, so there is nothing more to download.
 import * as THREE from "three";
+import type { Ground } from "./actor.ts";
+import type { Flair, Omen, OmenKind, View, You } from "./api.ts";
+import type { Point } from "../layout.ts";
+
+/** Where someone is drawn, and which way they face. */
+type Placed = Point & { heading: number };
+
+/** What companions and trails need to know of a player. */
+interface Person {
+  id: string;
+  self?: boolean;
+  flair?: Flair | null;
+  hidden?: boolean;
+  carriedBy?: string | null;
+  role?: string;
+  hollow?: unknown;
+}
+
+/** The parts of the drawn world that the hour of the day changes. */
+interface Stage {
+  sun: THREE.Light;
+  ambient: THREE.Light;
+  renderer: THREE.WebGLRenderer;
+  lamp: THREE.Light;
+  /** The height to stand on at a point. */
+  ground: Ground;
+  /** Whether the player asked for less motion. */
+  still: boolean;
+}
+
+interface Companion {
+  group: THREE.Group;
+  /** How high it flies, and how far to the side it keeps. */
+  fly: number;
+  side: number;
+  tick(t: number, moving: boolean): void;
+}
+
+type Pet = Companion & Placed & { pet: string; due: number; last?: Point };
+type Glint = ReturnType<typeof glintModel> & { rarity: number };
+type Stag = ReturnType<typeof stagModel>;
+type Thunder = ReturnType<typeof thunderModel>;
+
+interface Mote {
+  group: THREE.Group;
+  body: THREE.Mesh;
+  beam: THREE.Mesh;
+  hot: number;
+  lands: number;
+  fallen: boolean;
+}
+
+interface Tell {
+  group: THREE.Group;
+  fill: THREE.Mesh;
+  hits: number;
+}
+
+type Spot = [x: number, y: number, z: number];
+
+interface GreatEvent extends Placed {
+  kind: OmenKind;
+  model: Stag | Thunder | null;
+  lean?: number;
+}
+
+/** One light of the pool. */
+interface Spark extends Record<"x" | "y" | "z" | "vx" | "vy" | "vz" | "fall" | "scale" | "life" | "r" | "g" | "b", number> {
+  left: number;
+}
 
 export const RARITY_COLORS=[0xe9e2c8,0x7fe08a,0x5fb4ff,0xc98bff,0xffb52e];
 const TAU=Math.PI*2;
 
-const lit=(color,glow=0,extra={})=>new THREE.MeshStandardMaterial({color,emissive:color,emissiveIntensity:glow,roughness:.55,...extra});
-const glowing=(color,opacity=1)=>new THREE.MeshBasicMaterial({color,transparent:opacity<1,opacity,depthWrite:opacity>=1,fog:false});
-function part(group,geometry,material,x=0,y=0,z=0,sx=1,sy=sx,sz=sx) {
+const lit=(color: number,glow=0,extra={})=>new THREE.MeshStandardMaterial({color,emissive:color,emissiveIntensity:glow,roughness:.55,...extra});
+const glowing=(color: number,opacity=1)=>new THREE.MeshBasicMaterial({color,transparent:opacity<1,opacity,depthWrite:opacity>=1,fog:false});
+function part(group: THREE.Object3D,geometry: THREE.BufferGeometry,material: THREE.Material,x=0,y=0,z=0,sx=1,sy=sx,sz=sx) {
   const mesh=new THREE.Mesh(geometry,material);
   mesh.position.set(x,y,z);
   mesh.scale.set(sx,sy,sz);
@@ -29,7 +99,7 @@ const disk=new THREE.CircleGeometry(1,40);
 function softDot() {
   const canvas=document.createElement("canvas");
   canvas.width=canvas.height=64;
-  const ctx=canvas.getContext("2d"), fade=ctx.createRadialGradient(32,32,0,32,32,32);
+  const ctx=canvas.getContext("2d")!, fade=ctx.createRadialGradient(32,32,0,32,32,32);
   fade.addColorStop(0,"#fff");
   fade.addColorStop(.25,"#ffffffcc");
   fade.addColorStop(1,"#fff0");
@@ -40,55 +110,55 @@ function softDot() {
 
 // ---- Finds ----
 
-const shapes={
-  feathers(group,color) {
+const shapes: Record<string, (group: THREE.Object3D, color: number) => void>={
+  feathers(group: THREE.Object3D,color: number) {
     for (const side of [-1,1]) {
       const blade=part(group,cone,lit(color,.35),.03*side,.02,0,.055,.2,.012);
       blade.rotation.z=-.5+side*.12;
     }
   },
-  blooms(group,color) {
+  blooms(group: THREE.Object3D,color: number) {
     for (let i=0;i<6;i++) {
       const a=i*TAU/6;
       part(group,ball,lit(color,.3),.09*Math.cos(a),0,.09*Math.sin(a),.065,.022,.065);
     }
     part(group,ball,lit(0xffd65c,.5),0,.02,0,.05);
   },
-  fungi(group,color) {
+  fungi(group: THREE.Object3D,color: number) {
     part(group,rod,lit(0xf3e6cd,.15),0,-.05,0,.035,.16,.035);
     part(group,new THREE.SphereGeometry(1,14,8,0,TAU,0,Math.PI/2),lit(color,.35),0,.01,0,.13,.11,.13);
   },
-  stones(group,color) { part(group,ball,lit(color,.25,{roughness:.2}),0,0,0,.14,.075,.11); },
-  fossils(group,color) {
+  stones(group: THREE.Object3D,color: number) { part(group,ball,lit(color,.25,{roughness:.2}),0,0,0,.14,.075,.11); },
+  fossils(group: THREE.Object3D,color: number) {
     for (let i=0;i<22;i++) {
       const a=i*.55, r=.02+i*.0058;
       part(group,ball,lit(color,.25),r*Math.cos(a),r*Math.sin(a),0,.018+i*.0014);
     }
   },
-  miners(group,color) { part(group,new THREE.DodecahedronGeometry(1),lit(color,.35,{metalness:.5,roughness:.3}),0,0,0,.11); },
-  sheds(group,color) {
+  miners(group: THREE.Object3D,color: number) { part(group,new THREE.DodecahedronGeometry(1),lit(color,.35,{metalness:.5,roughness:.3}),0,0,0,.11); },
+  sheds(group: THREE.Object3D,color: number) {
     const curve=new THREE.CatmullRomCurve3([0,1,2,3,4].map(i=>new THREE.Vector3(i*.08-.16,0,.055*(i%2 ? 1 : -1))));
     part(group,new THREE.TubeGeometry(curve,24,.025,7),lit(color,.3,{transparent:true,opacity:.8}));
   },
-  lost(group,color) {
+  lost(group: THREE.Object3D,color: number) {
     const face=part(group,rod,lit(color,.3,{metalness:.7,roughness:.3}),0,0,0,.1,.03,.1);
     face.rotation.x=Math.PI/2;
     part(group,new THREE.TorusGeometry(1,.16,7,16),lit(0xc9974c,.2,{metalness:.8}),0,.12,0,.035);
   },
-  night(group,color) {
+  night(group: THREE.Object3D,color: number) {
     part(group,ball,glowing(color),0,0,0,.055);
     for (const side of [-1,1]) {
       const wing=part(group,leaf,lit(color,.8,{side:THREE.DoubleSide,transparent:true,opacity:.85}),.075*side,.02,0,.08,.055,1);
       wing.rotation.y=side*.6;
     }
   },
-  sky(group,color) { part(group,gem,glowing(color),0,0,0,.09,.15,.09); },
+  sky(group: THREE.Object3D,color: number) { part(group,gem,glowing(color),0,0,0,.09,.15,.09); },
 };
 
-function glintModel(rarity,set) {
-  const group=new THREE.Group(), color=RARITY_COLORS[rarity] ?? RARITY_COLORS[0];
+function glintModel(rarity: number,set: string) {
+  const group=new THREE.Group(), color=RARITY_COLORS[rarity] ?? RARITY_COLORS[0]!;
   const thing=new THREE.Group();
-  (shapes[set] || shapes.stones)(thing,color);
+  (shapes[set] || shapes.stones!)(thing,color);
   thing.scale.setScalar(1.25+rarity*.12);
   group.add(thing);
   const halo=part(group,ring,glowing(color,.55),0,.04,0,.34+rarity*.05);
@@ -105,7 +175,7 @@ function glintModel(rarity,set) {
 
 // ---- Companions ----
 
-function wingPair(group,color,span,depth,y=0,opacity=1) {
+function wingPair(group: THREE.Object3D,color: number,span: number,depth: number,y=0,opacity=1) {
   return [-1,1].map(side=>{
     const hinge=new THREE.Group();
     hinge.position.y=y;
@@ -115,7 +185,7 @@ function wingPair(group,color,span,depth,y=0,opacity=1) {
     return {hinge,side};
   });
 }
-function bird(color,belly,beak,size) {
+function bird(color: number,belly: number,beak: number,size: number) {
   const group=new THREE.Group();
   part(group,ball,lit(color),0,0,0,.09,.08,.15);
   part(group,ball,lit(belly),0,-.025,.03,.07,.06,.1);
@@ -127,14 +197,14 @@ function bird(color,belly,beak,size) {
   tail.rotation.x=-Math.PI/2;
   const wings=wingPair(group,color,.36,.1,.03);
   group.scale.setScalar(size);
-  return {group,fly:1.9,side:.75,tick(t,moving) {
+  return {group,fly:1.9,side:.75,tick(t: number,moving: boolean) {
     const beat=Math.sin(t*(moving ? 15 : 9))*(moving ? .75 : .5);
     for (const {hinge,side} of wings) hinge.rotation.z=side*beat;
   }};
 }
 /** A small animal on four legs, seen mostly from behind. */
-function beast({color,belly,ears,tail,tip,size}) {
-  const group=new THREE.Group(), legs=[];
+function beast({color,belly,ears,tail,tip,size}: Record<"color" | "belly" | "ears" | "tail" | "tip" | "size", number>) {
+  const group=new THREE.Group(), legs: THREE.Object3D[]=[];
   part(group,ball,lit(color),0,.21,0,.095,.09,.2);
   part(group,ball,lit(belly),0,.17,.05,.07,.06,.14);
   part(group,ball,lit(color),0,.31,.2,.08,.075,.09);
@@ -152,14 +222,14 @@ function beast({color,belly,ears,tail,tip,size}) {
   part(brush,ball,lit(tip),0,0,-.27,tail*.7,tail*.7,.06);
   group.add(brush);
   group.scale.setScalar(size);
-  return {group,fly:0,side:.95,tick(t,moving) {
+  return {group,fly:0,side:.95,tick(t: number,moving: boolean) {
     for (const [i,leg] of legs.entries()) leg.rotation.x=moving ? Math.sin(t*13+(i%3 ? Math.PI : 0))*.65 : 0;
     brush.rotation.y=Math.sin(t*(moving ? 7 : 2.4))*.35;
-    group.children[0].position.y=.21+(moving ? Math.abs(Math.sin(t*13))*.015 : 0);
+    group.children[0]!.position.y=.21+(moving ? Math.abs(Math.sin(t*13))*.015 : 0);
   }};
 }
 
-const companions={
+const companions: Partial<Record<string, (dot: THREE.Texture) => Companion>>={
   raven:()=>bird(0x23232e,0x31313f,0x51483c,1.25),
   canary:()=>bird(0xffd23c,0xffeb8b,0xf08a35,.8),
   fox:()=>beast({color:0xd9662b,belly:0xf5e6d2,ears:.03,tail:.055,tip:0xf8efe0,size:1.15}),
@@ -175,30 +245,30 @@ const companions={
     }
     group.add(body);
     group.scale.setScalar(1.35);
-    return {group,fly:0,side:.85,tick(t,moving) {
+    return {group,fly:0,side:.85,tick(t: number,moving: boolean) {
       const hop=moving ? Math.abs(Math.sin(t*6.5)) : Math.max(0,Math.sin(t*1.1)-.93)*4;
       body.position.y=hop*.27;
       body.rotation.x=-hop*.35;
     }};
   },
   trilobite() {
-    const group=new THREE.Group(), plates=[];
+    const group=new THREE.Group(), plates: THREE.Object3D[]=[];
     for (let i=0;i<8;i++) {
       const wide=.13*Math.sin(.75+i*.3);
       plates.push(part(group,ball,lit(i ? 0x7d6a58 : 0x92785f,.08,{metalness:.3}),0,.05,.13-i*.04,wide,.045,.032));
     }
     for (const side of [-1,1]) part(group,ball,glowing(0x8ff0e0),.06*side,.09,.14,.018);
     group.scale.setScalar(1.5);
-    return {group,fly:0,side:.8,tick(t,moving) {
+    return {group,fly:0,side:.8,tick(t: number,moving: boolean) {
       for (const [i,plate] of plates.entries()) plate.position.y=.05+(moving ? .012 : .003)*Math.sin(t*12-i*.8);
     }};
   },
   noodle() {
-    const group=new THREE.Group(), beads=[];
+    const group=new THREE.Group(), beads: THREE.Object3D[]=[];
     for (let i=0;i<20;i++) beads.push(part(group,ball,lit(i%4<2 ? 0xe8b96a : 0x8a5a2f,.08),0,.04,-.035*i,i ? .034-.0011*i : .046));
     for (const side of [-1,1]) part(group,ball,glowing(0x17120a),.022*side,.065,.03,.009);
     group.scale.setScalar(1.35);
-    return {group,fly:0,side:.8,tick(t,moving) {
+    return {group,fly:0,side:.8,tick(t: number,moving: boolean) {
       for (const [i,bead] of beads.entries()) bead.position.x=Math.sin(t*(moving ? 9 : 2)-i*.55)*.045*Math.min(1,i/4);
     }};
   },
@@ -211,7 +281,7 @@ const companions={
       group.add(one);
       return {one,wings,i};
     });
-    return {group,fly:1.25,side:.65,tick(t) {
+    return {group,fly:1.25,side:.65,tick(t: number) {
       for (const {one,wings,i} of flock) {
         const a=t*.9+i*2.1;
         one.position.set(.42*Math.cos(a),.2*Math.sin(a*1.7+i),.42*Math.sin(a));
@@ -220,26 +290,26 @@ const companions={
       }
     }};
   },
-  fireflies(dot) {
+  fireflies(dot: THREE.Texture) {
     const group=new THREE.Group();
     const lights=Array.from({length:9},()=>{
       const one=new THREE.Sprite(new THREE.SpriteMaterial({map:dot,color:0xd8ff6e,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,fog:false}));
       group.add(one);
       return one;
     });
-    return {group,fly:1.2,side:.5,tick(t) {
+    return {group,fly:1.2,side:.5,tick(t: number) {
       for (const [i,one] of lights.entries()) {
         one.position.set(.6*Math.sin(t*.7+i*2.4),.45*Math.sin(t*.9+i*1.7),.6*Math.cos(t*.6+i*3.1));
         one.scale.setScalar(.07+.07*Math.max(0,Math.sin(t*2.2+i*1.9)));
       }
     }};
   },
-  wisp(dot) {
+  wisp(dot: THREE.Texture) {
     const group=new THREE.Group();
     const halo=new THREE.Sprite(new THREE.SpriteMaterial({map:dot,color:0xaecbff,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,fog:false}));
     group.add(halo);
     const star=part(group,gem,glowing(0xffffff),0,0,0,.055,.1,.055);
-    return {group,fly:1.65,side:.7,tick(t) {
+    return {group,fly:1.65,side:.7,tick(t: number) {
       halo.scale.setScalar(.62+.1*Math.sin(t*3));
       star.rotation.y=t*2;
     }};
@@ -248,7 +318,7 @@ const companions={
 
 // ---- Trails of light ----
 
-const steps={
+const steps: Record<string, { colors: number[]; up: number; fall: number; spread: number; size: number; life: number }>={
   petals:{colors:[0xffb7d0,0xffdbe6,0xff8fb4],up:.15,fall:-.35,spread:.5,size:.11,life:2.4},
   embers:{colors:[0xff7a1f,0xffb347,0xff4416],up:.75,fall:.35,spread:.35,size:.09,life:1.5},
   frost:{colors:[0xc6f1ff,0xffffff,0x8fd4ff],up:.1,fall:-.05,spread:.45,size:.1,life:2.2},
@@ -260,7 +330,7 @@ const steps={
 };
 
 /** One pool of soft lights for every trail, burst, and spark. */
-function sparks(scene,dot) {
+function sparks(scene: THREE.Scene,dot: THREE.Texture) {
   const MOST=700;
   const place=new Float32Array(MOST*3), tint=new Float32Array(MOST*3), size=new Float32Array(MOST);
   const geometry=new THREE.BufferGeometry();
@@ -275,24 +345,24 @@ function sparks(scene,dot) {
   }));
   points.frustumCulled=false;
   scene.add(points);
-  const live=Array.from({length:MOST},()=>({left:0}));
+  const live=Array.from({length:MOST},()=>({left:0} as Spark));
   const color=new THREE.Color();
   let next=0;
   return {
     points,
-    add(x,y,z,vx,vy,vz,fall,hex,scale,life) {
-      const one=live[next];
+    add(x: number,y: number,z: number,vx: number,vy: number,vz: number,fall: number,hex: number,scale: number,life: number) {
+      const one=live[next]!;
       next=(next+1)%MOST;
       color.set(hex);
       Object.assign(one,{x,y,z,vx,vy,vz,fall,scale,life,left:life,r:color.r,g:color.g,b:color.b});
     },
-    burst(x,y,z,hex,count=26,speed=1.8) {
+    burst(x: number,y: number,z: number,hex: number,count=26,speed=1.8) {
       for (let i=0;i<count;i++) {
         const a=Math.random()*TAU, lift=Math.random();
         this.add(x,y,z,Math.cos(a)*speed*(1-lift*.6),speed*lift*1.3,Math.sin(a)*speed*(1-lift*.6),-1.8,hex,.13,.7+Math.random()*.6);
       }
     },
-    tick(dt) {
+    tick(dt: number) {
       for (const [i,one] of live.entries()) {
         one.left-=dt;
         if (one.left<=0) { size[i]=0; continue; }
@@ -303,7 +373,7 @@ function sparks(scene,dot) {
         tint.set([one.r*fade,one.g*fade,one.b*fade],i*3);
         size[i]=one.scale;
       }
-      for (const name of ["position","tint","size"]) geometry.attributes[name].needsUpdate=true;
+      for (const name of ["position","tint","size"]) geometry.attributes[name]!.needsUpdate=true;
     },
   };
 }
@@ -322,13 +392,13 @@ const spirit=()=>new THREE.ShaderMaterial({
     gl_FragColor=vec4(mix(vec3(.16,.42,.75),vec3(.8,.97,1.),rim)*(.16+1.15*rim)*drift,1.);}`,
 });
 /** A tube through points whose width is given at each of them. */
-function limb(points,widths,material,flat=1) {
-  const curve=new THREE.CatmullRomCurve3(points.map(p=>new THREE.Vector3(...p)));
+function limb(points: number[][],widths: number[],material: THREE.Material,flat=1) {
+  const curve=new THREE.CatmullRomCurve3(points.map(p=>new THREE.Vector3(...p as Spot)));
   const rings=points.length*7, sides=12, geometry=new THREE.TubeGeometry(curve,rings,1,sides);
-  const at=geometry.attributes.position, center=new THREE.Vector3(), point=new THREE.Vector3();
+  const at=geometry.attributes.position as THREE.BufferAttribute, center=new THREE.Vector3(), point=new THREE.Vector3();
   for (let i=0;i<=rings;i++) {
     const t=i/rings*(widths.length-1), k=Math.min(widths.length-2,Math.floor(t));
-    const width=THREE.MathUtils.lerp(widths[k],widths[k+1],THREE.MathUtils.smoothstep(t-k,0,1));
+    const width=THREE.MathUtils.lerp(widths[k]!,widths[k+1]!,THREE.MathUtils.smoothstep(t-k,0,1));
     curve.getPointAt(i/rings,center);
     for (let s=0;s<=sides;s++) {
       const index=i*(sides+1)+s;
@@ -355,8 +425,8 @@ function stagModel() {
       legs.push(hip);
     }
     group.add(limb([[.05*side,2.14,.93],[.22*side,2.36,.78],[.42*side,2.62,.76],[.43*side,2.95,.92],[.31*side,3.16,1.06]],[.032,.028,.024,.017,.004],ghost));
-    for (const [from,to] of [[[.2,2.34,.79],[.24,2.58,1.02]],[[.4,2.6,.76],[.58,2.86,.7]],[[.44,2.86,.88],[.6,3.1,.92]]])
-      group.add(limb([from,from.map((v,i)=>(v+to[i])/2+(i===2 ? .03 : 0)),to].map(([x,y,z])=>[x*side,y,z]),[.021,.016,.003],ghost));
+    for (const [from,to] of [[[.2,2.34,.79],[.24,2.58,1.02]],[[.4,2.6,.76],[.58,2.86,.7]],[[.44,2.86,.88],[.6,3.1,.92]]] as [Spot, Spot][])
+      group.add(limb([from,from.map((v,i)=>(v+to[i]!)/2+(i===2 ? .03 : 0)),to].map(([x,y,z])=>[x!*side,y!,z!]),[.021,.016,.003],ghost));
     group.add(limb([[.07*side,2.12,.92],[.17*side,2.2,.88],[.25*side,2.2,.86]],[.02,.042,.004],ghost));
     part(group,ball,glowing(0xffffff),.075*side,2.08,1.1,.016);
   }
@@ -372,9 +442,9 @@ function thunderModel() {
   }
   const canvas=document.createElement("canvas");
   canvas.width=256; canvas.height=64;
-  const ctx=canvas.getContext("2d");
+  const ctx=canvas.getContext("2d")!;
   ctx.fillStyle="#6b4a30"; ctx.fillRect(0,0,256,64);
-  for (const [color,r] of [["#e8c98c",27],["#2c1b12",22],["#93653a",11]]) {
+  for (const [color,r] of [["#e8c98c",27],["#2c1b12",22],["#93653a",11]] as const) {
     ctx.fillStyle=color;
     for (let x=32;x<256;x+=64) { ctx.beginPath(); ctx.moveTo(x-r-5,32); ctx.lineTo(x,32-r); ctx.lineTo(x+r+5,32); ctx.lineTo(x,32+r); ctx.fill(); }
   }
@@ -386,7 +456,7 @@ function thunderModel() {
   part(group,new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points),260,.4,14),hide).castShadow=true;
   // The neck and head rise from the middle and follow whoever is near.
   const neck=new THREE.Group();
-  const rise=new THREE.CatmullRomCurve3([[1.2,1.1,0],[.5,1.5,-.6],[-.2,2.1,-.5],[0,2.9,.1],[0,3.05,.8]].map(p=>new THREE.Vector3(...p)));
+  const rise=new THREE.CatmullRomCurve3([[1.2,1.1,0],[.5,1.5,-.6],[-.2,2.1,-.5],[0,2.9,.1],[0,3.05,.8]].map(p=>new THREE.Vector3(...p as Spot)));
   part(neck,new THREE.TubeGeometry(rise,60,.3,12),hide).castShadow=true;
   const head=new THREE.Group();
   head.position.set(0,3.08,1);
@@ -410,13 +480,13 @@ function thunderModel() {
 }
 
 /** `ground` gives the height to stand on at a point. */
-export function createMarvels(scene,{sun,ambient,renderer,lamp,ground,still}) {
+export function createMarvels(scene: THREE.Scene,{sun,ambient,renderer,lamp,ground,still}: Stage) {
   const dot=softDot();
   const pool=sparks(scene,dot);
-  const glints=new Map(), pets=new Map(), motes=new Map(), tells=new Map();
+  const glints=new Map<number, Glint>(), pets=new Map<string, Pet>(), motes=new Map<number, Mote>(), tells=new Map<string, Tell>();
   const world=new THREE.Group();
   scene.add(world);
-  let event=null, sky=null, omenGlow=0;
+  let event: GreatEvent | null=null, sky: number | null=null, omenGlow=0;
   const tint=new THREE.Color();
 
   const stars=new THREE.Points(new THREE.BufferGeometry(),
@@ -435,16 +505,16 @@ export function createMarvels(scene,{sun,ambient,renderer,lamp,ground,still}) {
   moon.scale.setScalar(15);
   scene.add(moon);
 
-  function drop(map,id,burst) {
-    const one=map.get(id);
+  function drop<K, T extends { group: THREE.Group }>(map: Map<K, T>,id: K,burst?: number) {
+    const one=map.get(id)!;
     if (burst!=null) pool.burst(one.group.position.x,one.group.position.y+.4,one.group.position.z,burst);
     one.group.removeFromParent();
-    one.group.traverse(node=>{ if (node.material && node.isMesh) node.material.dispose(); });
+    one.group.traverse(node=>{ if ((node as THREE.Mesh).material && (node as THREE.Mesh).isMesh) ((node as THREE.Mesh).material as THREE.Material).dispose(); });
     map.delete(id);
   }
 
-  function drawGlints(you,frame) {
-    const seen=new Set();
+  function drawGlints(you: You,frame: number) {
+    const seen=new Set<number>();
     for (const [id,x,z,rarity,set] of you.legend?.glints || []) {
       seen.add(id);
       let one=glints.get(id);
@@ -468,15 +538,15 @@ export function createMarvels(scene,{sun,ambient,renderer,lamp,ground,still}) {
     }
   }
 
-  function drawCompany(people,at,dt,frame) {
-    const seen=new Set();
+  function drawCompany(people: Person[],at: (id: string) => Placed | null | undefined,dt: number,frame: number) {
+    const seen=new Set<string>();
     for (const person of people) {
       const flair=person.flair, spot=at(person.id);
       if (!flair || !spot || person.hidden || person.hollow || person.carriedBy) continue;
       const past=pets.get(person.id)?.last;
       const speed=past ? Math.hypot(spot.x-past.x,spot.z-past.z)/Math.max(dt,.001) : 0;
       const make=companions[flair.pet];
-      let one=pets.get(person.id);
+      let one: Pet | null | undefined=pets.get(person.id);
       if (one && one.pet!==flair.pet) { drop(pets,person.id); one=null; }
       if (!one) {
         const model=make ? make(dot) : {group:new THREE.Group(),fly:0,side:0,tick() {}};
@@ -509,14 +579,14 @@ export function createMarvels(scene,{sun,ambient,renderer,lamp,ground,still}) {
           one.due+=.035;
           const far=()=>(Math.random()-.5)*trail.spread;
           pool.add(spot.x+far(),ground(spot.x,spot.z)+.12+Math.random()*(person.role==="snake" ? .15 : .7),spot.z+far(),
-            far()*.6,trail.up*(.5+Math.random()*.6),far()*.6,trail.fall,trail.colors[Math.floor(Math.random()*3)],trail.size,trail.life);
+            far()*.6,trail.up*(.5+Math.random()*.6),far()*.6,trail.fall,trail.colors[Math.floor(Math.random()*3)]!,trail.size,trail.life);
         }
       }
     }
     for (const id of [...pets.keys()]) if (!seen.has(id)) drop(pets,id);
   }
 
-  function drawOmen(omen,you,dt,frame) {
+  function drawOmen(omen: Omen | null | undefined,you: You,dt: number,frame: number) {
     if (event && event.kind!==omen?.kind) {
       event.model?.group.removeFromParent();
       for (const id of [...motes.keys()]) drop(motes,id);
@@ -530,7 +600,7 @@ export function createMarvels(scene,{sun,ambient,renderer,lamp,ground,still}) {
         model:omen.kind==="stag" ? stagModel() : omen.kind==="thunder" ? thunderModel() : null};
       if (event.model) world.add(event.model.group);
     }
-    const {model}=event;
+    const {model}=event as GreatEvent & {model: Stag & Thunder};
     if (omen.kind==="stag") {
       const dx=omen.x-event.x, dz=omen.z-event.z, away=Math.hypot(dx,dz);
       const ease=away>12 ? 1 : 1-Math.exp(-dt*3.5);
@@ -538,7 +608,7 @@ export function createMarvels(scene,{sun,ambient,renderer,lamp,ground,still}) {
       if (away>.08) event.heading+=Math.atan2(Math.sin(Math.atan2(dx,dz)-event.heading),Math.cos(Math.atan2(dx,dz)-event.heading))*Math.min(1,dt*3);
       model.group.position.set(event.x,ground(event.x,event.z),event.z);
       model.group.rotation.y=event.heading;
-      model.ghost.uniforms.time.value=still ? 0 : frame;
+      model.ghost.uniforms.time!.value=still ? 0 : frame;
       for (const [i,leg] of model.legs.entries()) leg.rotation.x=away>.08 && !still ? .42*Math.sin(frame*5+(i%3 ? Math.PI : 0)) : 0;
       if (!still && Math.random()<.5) pool.add(event.x+(Math.random()-.5)*1.4,model.group.position.y+Math.random()*2.4,event.z+(Math.random()-.5)*1.4,0,.35,0,.1,0x9fdcff,.13,1.8);
     }
@@ -554,7 +624,7 @@ export function createMarvels(scene,{sun,ambient,renderer,lamp,ground,still}) {
       model.jaw.rotation.x=.65*event.lean;
       model.rattle.rotation.z=still ? 0 : .13*Math.sin(frame*46);
     }
-    const seen=new Set();
+    const seen=new Set<number>();
     for (const [id,x,z,wait] of omen.motes) {
       seen.add(id);
       let one=motes.get(id);
@@ -583,7 +653,7 @@ export function createMarvels(scene,{sun,ambient,renderer,lamp,ground,still}) {
       }
     }
     for (const [id,one] of [...motes]) if (!seen.has(id)) drop(motes,id,one.hot);
-    const aimed=new Set();
+    const aimed=new Set<string>();
     for (const [x,z,wait] of omen.tells) {
       const id=x+","+z;
       aimed.add(id);
@@ -611,15 +681,15 @@ export function createMarvels(scene,{sun,ambient,renderer,lamp,ground,still}) {
     [.72, 0x7d8fd6,.95,0x2a3354,.62,.1,1.0],
     [.93, 0x8fa4e8,1.0,0x1d2847,.6,.07,1.0],
     [1,   0xffc08a,2.0,0xffd0a8,.95,.55,1.0],
-  ].map(([at,light,strength,fog,fill,back,exposure])=>({at,light:new THREE.Color(light),strength,fog:new THREE.Color(fog),fill,back,exposure}));
-  function paintSky(you,phase,focus,dt,outside) {
-    sky=sky==null ? phase : sky;
+  ].map(([at,light,strength,fog,fill,back,exposure]: number[])=>({at:at!,light:new THREE.Color(light),strength:strength!,fog:new THREE.Color(fog),fill:fill!,back:back!,exposure:exposure!}));
+  function paintSky(you: You,phase: number | null | undefined,focus: THREE.Vector3,dt: number,outside: boolean) {
+    sky=sky==null ? phase! : sky;
     if (phase!=null) {
-      const gap=phase-sky;
-      sky=Math.abs(gap)>.02 ? phase : sky+gap*Math.min(1,dt);
+      const gap=phase-sky!;
+      sky=Math.abs(gap)>.02 ? phase : sky!+gap*Math.min(1,dt);
     }
-    const i=Math.max(1,hours.findIndex(hour=>hour.at>=(sky ?? .3))), a=hours[i-1], b=hours[i];
-    const t=THREE.MathUtils.smoothstep((sky ?? .3),a.at,b.at), mix=(x,y)=>x+(y-x)*t;
+    const i=Math.max(1,hours.findIndex(hour=>hour.at>=(sky ?? .3))), a=hours[i-1]!, b=hours[i]!;
+    const t=THREE.MathUtils.smoothstep((sky ?? .3),a.at,b.at), mix=(x: number,y: number)=>x+(y-x)*t;
     const dark=1-Math.min(1,(mix(a.back,b.back)-.07)/.5);
     const stage=outside ? dark : 0;
     stars.material.opacity=.9*Math.max(0,dark);
@@ -640,9 +710,9 @@ export function createMarvels(scene,{sun,ambient,renderer,lamp,ground,still}) {
     renderer.toneMappingExposure=mix(a.exposure,b.exposure);
     scene.backgroundIntensity=mix(a.back,b.back);
     scene.environmentIntensity=.25+.75*mix(a.back,b.back);
-    if (scene.fog.far>30) {
-      scene.fog.color.copy(a.fog).lerp(b.fog,t);
-      if (omenGlow>.01 && event) scene.fog.color.lerp(tint.set(event.kind==="thunder" ? 0x8a4a5e : event.kind==="rush" ? 0xd08a30 : 0x5d6bb8),.32*omenGlow);
+    if ((scene.fog as THREE.Fog).far>30) {
+      (scene.fog as THREE.Fog).color.copy(a.fog).lerp(b.fog,t);
+      if (omenGlow>.01 && event) (scene.fog as THREE.Fog).color.lerp(tint.set(event.kind==="thunder" ? 0x8a4a5e : event.kind==="rush" ? 0xd08a30 : 0x5d6bb8),.32*omenGlow);
     }
     // A hiker carries a lantern after dark. A snake sees by its own means.
     if (lamp.intensity===0 && stage>.05) {
@@ -653,14 +723,14 @@ export function createMarvels(scene,{sun,ambient,renderer,lamp,ground,still}) {
 
   return {
     /** `at` gives where a player is drawn, and which way they face. */
-    update({you,view,at,dt,frame,focus,outside}) {
+    update({you,view,at,dt,frame,focus,outside}: {you: You, view: View, at: (id: string) => Placed | null | undefined, dt: number, frame: number, focus: THREE.Vector3, outside: boolean}) {
       world.visible=true;
       drawGlints(you,frame);
-      const people=[{...you,self:true},...(view.hikers || []),...(view.snakes || []).filter(snake=>snake.id!==you.id).map(snake=>({...snake,role:"snake"}))];
+      const people: Person[]=[{...you,self:true},...(view.hikers || []),...(view.snakes || []).filter(snake=>snake.id!==you.id).map(snake=>({...snake,role:"snake"}))];
       drawCompany(people,at,dt,frame);
       drawOmen(outside ? view.omen : null,you,dt,frame);
       paintSky(you,view.sky,focus,dt,outside);
-      pool.points.material.uniforms.scale.value=renderer.domElement.height;
+      pool.points.material.uniforms.scale!.value=renderer.domElement.height;
       pool.tick(dt);
     },
   };

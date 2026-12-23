@@ -5,12 +5,14 @@
 // slit, as real rattlesnakes do. The other pupils are rare.
 
 import * as THREE from "three";
+import type { TrailAnimal } from "./animal.ts";
+import type { Traits } from "./snake-skin.ts";
 
-const EYE = { gold: 0xf2b01e, copper: 0xd8661c, green: 0x55b53a, red: 0xd8261c, silver: 0xc4d2dc };
+const EYE: Record<string, number> = { gold: 0xf2b01e, copper: 0xd8661c, green: 0x55b53a, red: 0xd8261c, silver: 0xc4d2dc };
 
 // Which of the package's own pupils each one starts from, and how small and
 // how wide it gets as the light changes.
-const PUPILS = {
+const PUPILS: Record<string, { pupil: string; pupilSize?: [number, number] }> = {
   slit: { pupil: "slit" },
   wide: { pupil: "slit", pupilSize: [.40, .74] },
   round: { pupil: "round", pupilSize: [.36, .56] },
@@ -44,7 +46,7 @@ vec3 galaxy(vec2 q) {
 }
 `;
 const PUPIL = "col = mix(col, vec3(0.0025), smoothstep(pw, -pw, pd));";
-const SHAPES = {
+const SHAPES: Record<string, [at: string, text: string][]> = {
   star: [["return length(qn) - uPupil;", "vec2 s = abs(qn) * vec2(1.22, 1.0) + 1e-4; return pow(pow(s.x, 0.62) + pow(s.y, 0.62), 1.0 / 0.62) - uPupil;"]],
   // Hot in the middle, and it lights the iris around it.
   ember: [[PUPIL, `float heat = smoothstep(0.02, -uPupil * 0.9, pd), beat = 0.88 + 0.12 * sin(uEyeTime * 2.0);
@@ -54,16 +56,16 @@ const SHAPES = {
 };
 
 /** Rebuilds the eye's shader with one of our own pupils. */
-function reshape(material, name, time) {
+function reshape(material: THREE.Material, name: string, time: { value: number }) {
   const compile = material.onBeforeCompile, key = material.customProgramCacheKey;
   material.onBeforeCompile = (shader, renderer) => {
     compile(shader, renderer);
     shader.uniforms.uEyeTime = time;
-    const put = (at, text) => {
+    const put = (at: string, text: string) => {
       if (shader.fragmentShader.split(at).length !== 2) throw new Error("the eye shader has changed: " + at);
       shader.fragmentShader = shader.fragmentShader.replace(at, () => text);
     };
-    for (const [at, text] of SHAPES[name]) put(at, text);
+    for (const [at, text] of SHAPES[name]!) put(at, text);
     put("vec3 irisColor(vec2 q) {", NAMES + "vec3 irisColor(vec2 q) {");
     put("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n  totalEmissiveRadiance += gEyeGlow * onCornea;");
   };
@@ -71,16 +73,17 @@ function reshape(material, name, time) {
   material.needsUpdate = true;
 }
 
-const parts = hex => { const { r, g, b } = new THREE.Color(hex); return [r, g, b]; };
-const irisOf = hex => {
+const parts = (hex: number): [number, number, number] => { const { r, g, b } = new THREE.Color(hex); return [r, g, b]; };
+type Rgb = [number, number, number];
+const irisOf = (hex: number) => {
   const rgb = parts(hex);
-  return { inner: rgb.map(c => c * .45), mid: rgb, hi: rgb.map(c => Math.min(1, c * 1.3 + .05)), outer: rgb.map(c => c * .3) };
+  return { inner: rgb.map(c => c * .45) as Rgb, mid: rgb, hi: rgb.map(c => Math.min(1, c * 1.3 + .05)) as Rgb, outer: rgb.map(c => c * .3) as Rgb };
 };
 
-export function paintEyes(animal, look) {
-  const eyes = [], name = PUPILS[look.pupil] ? look.pupil : "slit";
-  animal.object.traverse(child => { if (child.isMesh && /^eye/.test(child.name)) eyes.push(child); });
-  const color = look.rare === "albino" ? 0xf0607c : look.rare === "skyEyes" ? 0x46b4ff : EYE[look.eye] || EYE.gold;
+export function paintEyes(animal: TrailAnimal, look: Traits) {
+  const eyes: THREE.Mesh<THREE.BufferGeometry, THREE.Material>[] = [], name = PUPILS[look.pupil!] ? look.pupil! : "slit";
+  animal.object.traverse(child => { if ((child as THREE.Mesh).isMesh && /^eye/.test(child.name)) eyes.push(child as typeof eyes[number]); });
+  const color = look.rare === "albino" ? 0xf0607c : look.rare === "skyEyes" ? 0x46b4ff : EYE[look.eye!] || EYE.gold!;
   animal.render.setEyeLook({ ...PUPILS[name], lids: "none", iris: irisOf(color), cornea: .5, envSpecular: .3 });
   if (SHAPES[name]) {
     const time = { value: 0 }, update = animal.render.update;
@@ -94,7 +97,7 @@ export function paintEyes(animal, look) {
   const pair = [irisOf(color), irisOf(0x46b4ff)];
   eyes.forEach((eye, i) => {
     eye.onBeforeRender = () => {
-      const iris = pair[i % 2];
+      const iris = pair[i % 2]!;
       shared.uIrisIn.value.setRGB(...iris.inner); shared.uIrisMid.value.setRGB(...iris.mid);
       shared.uIrisHi.value.setRGB(...iris.hi); shared.uIrisOut.value.setRGB(...iris.outer);
     };

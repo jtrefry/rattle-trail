@@ -6,8 +6,16 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { FISH_COUNT, species } from "../fishing.ts";
 import { waterSurface } from "../layout.ts";
 import { mulberry32 } from "./maps.ts";
+import type { Ground } from "./actor.ts";
+import type { FishSeen } from "./api.ts";
+import type { Point } from "../layout.ts";
 
-function painted(geometry, color) {
+/** A blade of grass. `kind` runs from 0 to 1, and chooses its size and color. */
+export interface Blade extends Point {
+  kind: number;
+}
+
+function painted(geometry: THREE.BufferGeometry, color: number) {
   const tint = new THREE.Color(color);
   const values = new Float32Array(geometry.attributes.position.count * 3);
   for (let i = 0; i < values.length; i += 3) tint.toArray(values, i);
@@ -15,11 +23,11 @@ function painted(geometry, color) {
   return geometry;
 }
 
-function oval(color, x, y, z, rx, ry, rz) {
+function oval(color: number, x: number, y: number, z: number, rx: number, ry: number, rz: number) {
   return painted(new THREE.SphereGeometry(1, 8, 5).scale(rx, ry, rz).translate(x, y, z), color);
 }
 
-function batch(scene, parts, count) {
+function batch(scene: THREE.Object3D, parts: THREE.BufferGeometry[], count: number) {
   const mesh = new THREE.InstancedMesh(
     mergeGeometries(parts.map((part) => part.deleteAttribute("uv"))),
     new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }),
@@ -29,7 +37,7 @@ function batch(scene, parts, count) {
   return mesh;
 }
 
-export function addWildflowers(scene, blades, groundHeight) {
+export function addWildflowers(scene: THREE.Object3D, blades: Blade[], groundHeight: Ground) {
   const rand = mulberry32(56);
   const parts = [];
   for (let i = 0; i < 4; i++) {
@@ -48,7 +56,7 @@ export function addWildflowers(scene, blades, groundHeight) {
   const flowers = batch(scene, parts, spots.length);
   const dummy = new THREE.Object3D();
   const color = new THREE.Color();
-  spots.forEach(({ x, z, kind }, i) => {
+  spots.forEach(({ x, z, kind }, i: number) => {
     dummy.position.set(x, groundHeight(x, z), z);
     dummy.rotation.y = kind * 6;
     dummy.scale.setScalar(0.75 + kind * 0.64);
@@ -58,17 +66,17 @@ export function addWildflowers(scene, blades, groundHeight) {
   });
 }
 
-function fan(points, color) {
+function fan(points: number[][], color: number) {
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute("position", new THREE.Float32BufferAttribute(points.flat(), 3));
-  const indices = [];
+  const indices: number[] = [];
   for (let i = 1; i + 1 < points.length; i++) indices.push(0, i, i + 1);
   geometry.setIndex(indices);
   geometry.computeVertexNormals();
   return painted(geometry, color);
 }
 
-export function addWildlife(scene, groundHeight, minX, maxX) {
+export function addWildlife(scene: THREE.Object3D, groundHeight: Ground, minX: number, maxX: number) {
   const birdCount = Math.ceil((maxX - minX) / 7);
   const birds = batch(scene, [
     oval(0x245782, 0, 0, 0, 0.084, 0.084, 0.18),
@@ -82,7 +90,7 @@ export function addWildlife(scene, groundHeight, minX, maxX) {
     fan([[0,0,0], [0,0,0.11], [0.21,0.04,0.08], [0.39,0.01,-0.04], [0.24,0,-0.1], [0,0,-0.08]], 0x3478ab),
     fan([[0.2,0.04,0.08], [0.46,0,-0.08], [0.31,0,-0.15], [0.18,0,-0.1]], 0x193755),
   ], birdCount * 2);
-  const shoal=new Map();
+  const shoal=new Map<number, FishSeen & {at: number}>();
   const salmonColor=new THREE.Color(0xffb296),troutColor=new THREE.Color(0xbeefff);
   let last=0;
   const fish = batch(scene, [
@@ -101,7 +109,7 @@ export function addWildlife(scene, groundHeight, minX, maxX) {
   const moving = [birds, wings, fish, tails];
   // Local bounds change every frame. Four small batches span the whole scene.
   for (const mesh of moving) mesh.frustumCulled = false;
-  function animate(t,visible=[],still=false) {
+  function animate(t: number,visible: FishSeen[]=[],still=false) {
     const dt=Math.min(.15,t-last);
     last=t;
     const time=t;
@@ -125,10 +133,10 @@ export function addWildlife(scene, groundHeight, minX, maxX) {
     }
     fish.count=tails.count=visible.length;
     for (let i=0;i<visible.length;i++) {
-      const target=visible[i];
+      const target=visible[i]!;
       let body=shoal.get(target.id);
       if (!body || time-body.at>.5) {
-        body={...target};
+        body={...target} as FishSeen & {at: number};
         shoal.set(target.id,body);
       }
       body.at=time;

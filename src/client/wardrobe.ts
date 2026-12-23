@@ -2,17 +2,27 @@
 // SPDX-License-Identifier: MIT
 import * as THREE from "three";
 import { LOOK_COLORS } from "../look.ts";
+import type { Look } from "./api.ts";
+
+/** Where one panel of clothing lies in the atlas, and what it is. */
+interface Panel {
+  left: number;
+  right: number;
+  top: number;
+  bottom: number;
+  id: number;
+}
 
 // The Rocketbox body is one material, but the artist separated the individual
 // garment panels at UV seams. Assign a single constant to each connected panel.
 // The two 01 rigs have different atlas layouts. We measure both texture
 // atlases on a 600-unit grid, from the top left.
-export function bodyPanels(index, uv, female, head=false) {
+export function bodyPanels(index: THREE.BufferAttribute, uv: THREE.BufferAttribute, female: boolean, head=false) {
   const parent = Uint32Array.from({length:uv.count}, (_,i) => i);
-  function root(i) {
+  function root(i: number) {
     while (parent[i] !== i) {
-      parent[i] = parent[parent[i]];
-      i = parent[i];
+      parent[i] = parent[parent[i]!]!;
+      i = parent[i]!;
     }
     return i;
   }
@@ -21,11 +31,11 @@ export function bodyPanels(index, uv, female, head=false) {
     parent[root(index.getX(i+1))] = a;
     parent[root(index.getX(i+2))] = a;
   }
-  const pieces = new Map();
+  const pieces = new Map<number, Panel>();
   for (let i=0;i<uv.count;i++) {
     const id = root(i);
-    if (!pieces.has(id)) pieces.set(id,{left:600,right:0,top:600,bottom:0});
-    const part = pieces.get(id);
+    if (!pieces.has(id)) pieces.set(id,{left:600,right:0,top:600,bottom:0} as Panel);
+    const part = pieces.get(id)!;
     const u = 600*Math.min(uv.getX(i),1-uv.getX(i));
     const v = 600*uv.getY(i);
     part.left = Math.min(part.left,u);
@@ -52,7 +62,7 @@ export function bodyPanels(index, uv, female, head=false) {
       else part.id = 1;
     }
   }
-  return Float32Array.from(parent,(_,i)=>pieces.get(root(i)).id);
+  return Float32Array.from(parent,(_,i)=>pieces.get(root(i))!.id);
 }
 
 const fabric = `
@@ -80,33 +90,33 @@ const fabric = `
 // Hair and skin share the head material. Trace each 01 atlas separately on a
 // 400-unit grid, including the ears, part, sideburns and uneven nape. Inside
 // the narrow fringe, use the source pixels to resolve the individual wisps.
-const crop = [[0,166],[15,166],[27,171],[45,179],[60,177],[72,171],[84,162],
+const crop: [x: number, y: number][] = [[0,166],[15,166],[27,171],[45,179],[60,177],[72,171],[84,162],
   [85,142],[102,140],[106,145],[110,136],[114,148],[123,134],[136,101],
   [149,89],[166,78],[176,75],[188,68],[237,59],[244,60],[263,94],
   [272,127],[281,149],[282,135],[294,142],[308,139],[319,166],[330,172],
   [337,188],[350,187],[384,167],[400,166]];
-const swept = [[0,171],[31,158],[51,151],[68,136],[78,122],[91,116],[108,121],[118,133],
+const swept: [x: number, y: number][] = [[0,171],[31,158],[51,151],[68,136],[78,122],[91,116],[108,121],[118,133],
   [125,124],[132,95],[146,65],[170,58],[200,48],[226,55],[259,63],
   [276,98],[282,128],[288,131],[296,119],[317,116],[331,125],[341,138],[353,151],
   [379,161],[400,171]];
 
-function fade(lo,hi,n) {
+function fade(lo: number,hi: number,n: number) {
   const t = Math.max(0,Math.min(1,(n-lo)/(hi-lo)));
   return t*t*(3-2*t);
 }
 
-export function scalpCoverage(female,x,y,r,g,b) {
+export function scalpCoverage(female: boolean,x: number,y: number,r: number,g: number,b: number) {
   const line = female ? swept : crop;
   let i = 1;
-  while (i < line.length-1 && line[i][0] < x) i++;
-  const [x0,y0] = line[i-1], [x1,y1] = line[i];
+  while (i < line.length-1 && line[i]![0] < x) i++;
+  const [x0,y0] = line[i-1]!, [x1,y1] = line[i]!;
   const inside = y < y0 + (x-x0)*(y1-y0)/(x1-x0);
   const feather = female ? 5 : 4;
   // Distance to the nearest point on the whole contour stays continuous
   // where a steep temple meets the shallower forehead.
   let nearest = 4*feather*feather;
   for (let j=1; j<line.length; j++) {
-    const [ax,ay] = line[j-1], [bx,by] = line[j];
+    const [ax,ay] = line[j-1]!, [bx,by] = line[j]!;
     if (ax>x+2*feather) break;
     if (bx<x-2*feather) continue;
     const dx=bx-ax, dy=by-ay;
@@ -125,22 +135,22 @@ export function scalpCoverage(female,x,y,r,g,b) {
   return female ? fade(.12,.82,coverage) : coverage;
 }
 
-const scalpMaps = new WeakMap();
-function scalpMap(map,female) {
+const scalpMaps = new WeakMap<THREE.Texture, THREE.Texture>();
+function scalpMap(map: THREE.Texture,female: boolean) {
   if (scalpMaps.has(map)) return scalpMaps.get(map);
-  const {width,height} = map.image;
+  const {width,height} = map.image as HTMLImageElement;
   const canvas = document.createElement("canvas");
   canvas.width = width;
   canvas.height = height;
-  const ctx = canvas.getContext("2d");
-  ctx.drawImage(map.image,0,0);
+  const ctx = canvas.getContext("2d")!;
+  ctx.drawImage(map.image as HTMLImageElement,0,0);
   const {data} = ctx.getImageData(0,0,width,height);
   const mask = new Uint8Array(width*height);
   for (let row=0; row<height/2; row++) {
     for (let col=0; col<width; col++) {
       const i = row*width+col;
       mask[i] = Math.round(255*scalpCoverage(female,400*(col+.5)/width,400*(row+.5)/height,
-        data[4*i],data[4*i+1],data[4*i+2]));
+        data[4*i]!,data[4*i+1]!,data[4*i+2]!));
     }
   }
   const texture = new THREE.DataTexture(mask,width,height,THREE.RedFormat);
@@ -181,7 +191,7 @@ const face = `
 `;
 const hair = `diffuseColor.rgb = shadeHair(diffuseColor.rgb,1.);`;
 
-export function dress(material, mesh, look) {
+export function dress(material: THREE.MeshStandardMaterial, mesh: THREE.Mesh, look: Look) {
   const female = look.body === "Female_Adult_01";
   const body = /body/i.test(material.name);
   const strands = /opacity|hair/i.test(material.name);
@@ -189,7 +199,7 @@ export function dress(material, mesh, look) {
     const source = mesh.geometry;
     mesh.geometry = source.clone();
     mesh.geometry.setAttribute("panel", new THREE.BufferAttribute(
-      bodyPanels(source.index,source.attributes.uv,female,!body),1));
+      bodyPanels(source.index!,source.attributes.uv as THREE.BufferAttribute,female,!body),1));
     material.transparent = false;
     material.opacity = 1;
     material.alphaTest = 0;
@@ -199,14 +209,14 @@ export function dress(material, mesh, look) {
     material.depthWrite = false;
     material.alphaTest = .025;
   }
-  const scalp = !body && !strands ? scalpMap(material.map,female) : null;
+  const scalp = !body && !strands ? scalpMap(material.map!,female) : null;
   const code = body ? fabric : strands ? hair : face;
   material.customProgramCacheKey = () => "rocketbox-" + material.name;
   material.onBeforeCompile = shader => {
     if (scalp) shader.uniforms.scalp = {value:scalp};
-    for (const field of ["skin","shirt","pants","hair","boots"]) {
+    for (const field of ["skin","shirt","pants","hair","boots"] as const) {
       const name = field === "boots" ? "boot" : field;
-      shader.uniforms[name+"Tone"] = {value:new THREE.Color(LOOK_COLORS[look[field]])};
+      shader.uniforms[name+"Tone"] = {value:new THREE.Color(LOOK_COLORS[look[field]]!)};
     }
     if (!strands) {
       shader.vertexShader = "attribute float panel; varying float vPanel;\n" +

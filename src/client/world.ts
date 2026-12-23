@@ -29,11 +29,83 @@ import { runClip } from "./run.ts";
 import { collapseClip } from "./collapse.ts";
 import { createMarvels } from "./marvels.ts";
 import { clearing, createForest, groundHeight, preyMesh } from "./forest.ts";
+import type { GLTF } from "three/addons/loaders/GLTFLoader.js";
+import type { Actor } from "./actor.ts";
+import type { RiverGear } from "./angler.ts";
+import type { Gem, Hiker, Look, NewbornSeen, SnakeSeen, View, You } from "./api.ts";
+import type { Traits } from "./snake-skin.ts";
 import { createTrailSnake, disposeTrailSnake, poseTrailSnake, snakeHeadFocus, snakeLookKey, snakeQuality } from "./snake.ts";
+import type { SnakePose } from "./snake.ts";
+
+/** What is drawn: the player, and what they see. */
+export interface State {
+  you: You;
+  view: View;
+}
+
+/** Anyone who is drawn. The player, the other hikers, and the snakes differ in what is known of them. */
+type Person = Partial<Omit<Hiker, "id" | "x" | "z" | "bites"> & Omit<SnakeSeen, "id" | "name" | "x" | "z" | "flungAt"> & Pick<You, "cellar" | "lit" | "stamina">> & {
+  id: string;
+  x: number;
+  z: number;
+  role?: string;
+  self?: boolean;
+  snake?: You["snake"];
+  bites: number;
+  flungAt: number;
+};
+
+type SnakeLook = Traits & { stance?: string };
+
+/** Someone on the stage, with the animations of a hiker or the shape of a snake. */
+interface Drawn extends Actor {
+  lookKey?: string;
+  avatar?: string;
+  /** Drawn as a plain shape until its avatar has loaded. */
+  fallback?: boolean;
+  idle?: THREE.AnimationAction | null;
+  walk?: THREE.AnimationAction | null;
+  run?: THREE.AnimationAction;
+  fall?: THREE.AnimationAction;
+  contact?: THREE.Object3D;
+  planted?: THREE.Vector3 | null;
+  heading?: number;
+  aimX?: number;
+  aimZ?: number;
+  lastMove?: number;
+  heldPick?: THREE.Object3D;
+  seated?: boolean;
+  snakePending?: boolean;
+  snakeFailed?: boolean;
+  glow?: THREE.Object3D;
+  seed?: number;
+  width?: number;
+  stance?: string;
+  moving?: boolean;
+}
+
+type Actors = Map<string, Drawn>;
+type Avatars = Map<string, GLTF>;
+
+interface ClipSet {
+  idle: THREE.AnimationClip;
+  walk: THREE.AnimationClip;
+  run?: THREE.AnimationClip;
+  collapse?: THREE.AnimationClip;
+}
+
+/** The animations of the two rigs. */
+interface Clips {
+  f?: ClipSet | null;
+  m?: ClipSet | null;
+}
+
+/** Chips of rock in the air, and the strike they came from. */
+type Chips = THREE.Mesh<THREE.BufferGeometry, THREE.Material>[] & { stamp: number };
 
 const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-export function createWorld(canvas) {
+export function createWorld(canvas: HTMLCanvasElement) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -63,12 +135,12 @@ export function createWorld(canvas) {
   scene.add(ambient);
 
   const forest = createForest(scene, renderer);
-  const gear=riverGear(forest.surface,groundHeight);
+  const gear=riverGear(forest.surface,groundHeight) as RiverGear;
   gear.floor=floorHeight;
   addWaymarks(scene, groundHeight);
 
-  const actors = new Map();
-  const chips = [];
+  const actors: Actors = new Map();
+  const chips = [] as unknown as Chips;
   chips.stamp = 0;
   const shadow = new THREE.Mesh(new THREE.PlaneGeometry(1.15,1.15),
     new THREE.ShaderMaterial({
@@ -88,8 +160,8 @@ export function createWorld(canvas) {
   scene.add(heldPick);
   const loader = new GLTFLoader();
   loader.setMeshoptDecoder(MeshoptDecoder);
-  const avatars = new Map();
-  const clips = { f: null, m: null };
+  const avatars: Avatars = new Map();
+  const clips: Clips = { f: null, m: null };
   loadAvatars(loader, avatars);
   loadClips(loader, clips);
 
@@ -108,11 +180,11 @@ export function createWorld(canvas) {
   const baseFov = 55;
   const eyesFovMin = 12;
   const eyesFovMax = 90;
-  let blockers = [];
-  let blockersInsideCabin = null;
+  let blockers: THREE.Object3D[] = [];
+  let blockersInsideCabin: boolean | null = null;
   let snakePlayer = false;
 
-  function eyesFov(value) {
+  function eyesFov(value: number) {
     return Math.min(eyesFovMax, Math.max(eyesFovMin, baseFov / value));
   }
 
@@ -124,7 +196,7 @@ export function createWorld(canvas) {
     return viewMode !== "eyes" ? Math.min(1, Math.max(0, (zoom - 1) / 5)) : 0;
   }
 
-  function clampPitch(value) {
+  function clampPitch(value: number) {
     const close = snakeClose();
     const minPitch = viewMode === "eyes" ? -Math.PI / 2 : close > 0.35 || followClose() > 0.35 ? -0.2 : 0;
     const maxPitch = Math.PI / 2;
@@ -139,7 +211,7 @@ export function createWorld(canvas) {
     }
   }
 
-  function setZoom(next, clientX, clientY) {
+  function setZoom(next: number, clientX?: number, clientY = 0) {
     const prevZoom = zoom;
     const prevFov = viewMode === "eyes" ? eyesFov(zoom) : baseFov;
     zoom = Math.min(zoomMax, Math.max(zoomMin, next));
@@ -157,7 +229,7 @@ export function createWorld(canvas) {
     applyZoom();
   }
 
-  function aimCamera(target) {
+  function aimCamera(target: THREE.Vector3) {
     const dx = target.x - camera.position.x;
     const dy = target.y - camera.position.y;
     const dz = target.z - camera.position.z;
@@ -168,7 +240,7 @@ export function createWorld(canvas) {
     camera.lookAt(target);
   }
 
-  function solidBlockers(insideCabin) {
+  function solidBlockers(insideCabin: boolean) {
     if (blockers.length && blockersInsideCabin === insideCabin) return blockers;
     blockersInsideCabin = insideCabin;
     blockers = forest.surface.children.filter((child) => (child.userData.solid || child.userData.cameraBlock) && !(insideCabin && child.userData.cabin));
@@ -231,7 +303,7 @@ export function createWorld(canvas) {
     }
   }
 
-  function render(state) {
+  function render(state: State) {
     if (document.hidden) return;
     if (!canvas.clientWidth || !canvas.clientHeight) return;
     resize();
@@ -242,8 +314,8 @@ export function createWorld(canvas) {
     const you = state && state.you;
     if (you.cellar) {
       const local={...you,x:you.cellar.x,z:you.cellar.z};
-      syncActors(scene,actors,avatars,clips,{you:local,view:{}},dt,frame,shadow,gear);
-      const hiker=actors.get(you.id).group;
+      syncActors(scene,actors,avatars,clips,{you:local,view:{} as View},dt,frame,shadow,gear);
+      const hiker=actors.get(you.id)!.group;
       hiker.visible=true;
       forest.cellar.add(hiker);
       const zoom=Math.max(1,1.46/camera.aspect);
@@ -280,7 +352,7 @@ export function createWorld(canvas) {
     const swimming = you && you.role !== "snake" && (you.water === "swim" || waterMode(focusX, focusZ) === "swim");
     const eyeHeight = snakeView ? 0.38 : crouched ? 0.92 : 1.62;
     const bodyY = you
-      ? (snakeView ? snakeBodyHeight(focusX, focusZ) : hikerBodyHeight(focusX, focusZ, you))
+      ? (snakeView ? snakeBodyHeight(focusX, focusZ) : hikerBodyHeight(focusX, focusZ, you as Partial<You> as Person))
       : groundHeight(focusX, focusZ);
     if (!cabin && you && swimming) {
       const surface = waterSurface(focusX, focusZ) ?? -0.18;
@@ -290,7 +362,7 @@ export function createWorld(canvas) {
       focus.set(focusX, bodyY + (viewMode === "eyes" ? eyeHeight : followY) + hop, focusZ);
     }
     if (self?.fallen) {
-      const drop=THREE.MathUtils.smoothstep(self.fall.time,.12,1.48);
+      const drop=THREE.MathUtils.smoothstep(self.fall!.time,.12,1.48);
       if (!swimming) focus.y-=.87*drop;
       focus.x+=Math.sin(self.group.rotation.y)*.78*drop;
       focus.z+=Math.cos(self.group.rotation.y)*.78*drop;
@@ -314,7 +386,7 @@ export function createWorld(canvas) {
       const minDist = snakeView ? 0.28 - 0.242 * close : 0.42;
 
       const farDist = (viewMode === "trail" ? (snakeView ? 9 : 16) : hatchling ? 0.59 : snakeView ? 1.45 : 4.25) / zoom;
-      const fallView=self?.fallen && !reduceMotion ? THREE.MathUtils.smoothstep(self.fall.time,0,1.6) : 0;
+      const fallView=self?.fallen && !reduceMotion ? THREE.MathUtils.smoothstep(self.fall!.time,0,1.6) : 0;
       // A slight orbit lets the player see past the pack as the knees give.
       const orbit=yaw-1.03*fallView;
       const dist = Math.max(minDist, snakeView ? farDist * (1 - close) + 0.045 * close : farDist-.85*fallView);
@@ -346,7 +418,7 @@ export function createWorld(canvas) {
         let limit = reach;
         if (hits.length) {
           const pad = snakeView && close > 0.35 ? 0.03 : 0.25;
-          limit = Math.min(reach,Math.max(minDist, hits[0].distance - pad));
+          limit = Math.min(reach,Math.max(minDist, hits[0]!.distance - pad));
         }
         cameraReach = cameraReach >= limit ? limit : approach(cameraReach,limit,dt,.14);
         if (cameraReach < reach-.001) {
@@ -363,7 +435,7 @@ export function createWorld(canvas) {
     const floor = surface != null ? surface + (snakeView ? 0.04 : 0.12) : groundHeight(camera.position.x, camera.position.z) + clearance;
     if (camera.position.y < floor) camera.position.y = floor;
     const look=viewMode==="eyes" ? eye.clone().add(lookDir) : focus.clone();
-    if(!reduceMotion) workCamera(self,you.kit,camera,look,Date.now());
+    if(!reduceMotion) workCamera(self,you.kit!,camera,look,Date.now());
     aimCamera(look);
     ambient.intensity=indoor && focusZ<0 ? .84 : 1.25;
     sun.visible = !indoor;
@@ -395,18 +467,18 @@ export function createWorld(canvas) {
     marvels.update({you,view:state.view,dt,frame,focus,outside,at(id) {
       const actor=actors.get(id);
       return actor && {x:actorX(actor),z:actorZ(actor),
-        heading:actor.animal ? Math.atan2(...facing(id,state)) : actor.group.rotation.y};
+        heading:actor.animal ? Math.atan2(...facing(id,state) as [number, number]) : actor.group.rotation.y};
     }});
     forest.tick(frame);
 
     clearing.reach.value=viewMode==="eyes" ? 0 : camera.position.distanceTo(focus);
     renderer.getDrawingBufferSize(clearing.screen.value);
     poseEyesPick(you, viewMode, camera, drive, heldPick);
-    stepChips(scene, chips, you, dt, frame);
+    stepChips(scene, chips, you, dt);
     renderer.render(scene, camera);
   }
 
-  function pick(clientX, clientY) {
+  function pick(clientX: number, clientY: number) {
     const rect = canvas.getBoundingClientRect();
     const pointer = new THREE.Vector2(
       ((clientX - rect.left) / rect.width) * 2 - 1,
@@ -416,7 +488,7 @@ export function createWorld(canvas) {
     ray.setFromCamera(pointer, camera);
     const hits = ray.intersectObject(forest.pickTarget, true);
     if (!hits.length) return null;
-    return { x: hits[0].point.x, z: hits[0].point.z };
+    return { x: hits[0]!.point.x, z: hits[0]!.point.z };
   }
 
   resize();
@@ -424,19 +496,19 @@ export function createWorld(canvas) {
     render,
     pick,
     yaw: () => yaw,
-    turn(delta) {
+    turn(delta: number) {
       targetYaw += delta;
     },
     view: () => viewMode,
-    fallTime(id) {
+    fallTime(id: string) {
       const actor=actors.get(id);
-      return actor?.fallen ? actor.fall.time : null;
+      return actor?.fallen ? actor.fall!.time : null;
     },
-    falling(id) {
+    falling(id: string) {
       const actor=actors.get(id);
-      return actor?.fallen && !actor.fall.paused;
+      return actor?.fallen && !actor.fall!.paused;
     },
-    setView(mode) {
+    setView(mode: string) {
       targetYaw = yaw;
       cameraReach = Infinity;
       viewMode = mode === "follow" || mode === "trail" ? mode : "eyes";
@@ -456,7 +528,7 @@ export function createWorld(canvas) {
       setZoom(1);
     },
     faceEast() { targetYaw = yaw = -Math.PI / 2; },
-    faceMine(target) {
+    faceMine(target?: {x: number, z: number} | null) {
       targetYaw = yaw = target ? Math.atan2(target.x, target.z) : 0;
       targetPitch = pitch = viewMode === "eyes" ? -0.23 : viewMode === "follow" ? 0.08 : pitch;
     },
@@ -464,12 +536,12 @@ export function createWorld(canvas) {
 }
 
 /** Which way a snake faces, from the last view of it. */
-function facing(id,{you,view}) {
+function facing(id: string,{you,view}: State) {
   const snake=(view.snakes || []).find(one=>one.id===id) || you;
   return [snake.facingX || 0,snake.facingZ || 1];
 }
 
-function floorHeight(x,z) {
+function floorHeight(x: number,z: number) {
   for (const cabin of CABINS) {
     const dx=Math.abs(x-cabin.x), dz=z-cabin.z;
     if (dx<2.1 && dz> -1.7 && dz<2.94) {
@@ -479,12 +551,12 @@ function floorHeight(x,z) {
   return groundHeight(x,z);
 }
 
-function snakeBodyHeight(x, z) {
+function snakeBodyHeight(x: number, z: number) {
   const surface = waterSurface(x, z);
   return surface != null ? surface - 0.06 : floorHeight(x,z);
 }
 
-function hikerBodyHeight(x, z, person) {
+function hikerBodyHeight(x: number, z: number, person: Person) {
   const mode = person && person.role !== "snake" ? person.water || waterMode(x, z) : null;
   if (mode === "swim") {
     const surface = waterSurface(x, z);
@@ -494,12 +566,12 @@ function hikerBodyHeight(x, z, person) {
   return floorHeight(x,z);
 }
 
-function syncActors(scene, actors, avatars, clips, state, dt, frame, shadow, gear) {
+function syncActors(scene: THREE.Scene, actors: Actors, avatars: Avatars, clips: Clips, state: State, dt: number, frame: number, shadow: THREE.Mesh, gear: RiverGear) {
   const seen = new Set();
   gear.update(state.you?.kit);
-  const people = [];
+  const people: Person[] = [];
   if (state.you) {
-    const self = { ...state.you, self: true };
+    const self = { ...state.you as Partial<You>, self: true } as Person;
     if (self.role === "snake") {
       const live = (state.view.snakes || []).find((snake) => snake.id === state.you.id);
       if (live) Object.assign(self, live, { role: "snake", self: true, id: state.you.id });
@@ -507,14 +579,14 @@ function syncActors(scene, actors, avatars, clips, state, dt, frame, shadow, gea
     }
     people.push(self);
   }
-  for (const hiker of state.view.hikers || []) people.push(hiker);
+  for (const hiker of state.view.hikers || []) people.push(hiker as Partial<Hiker> as Person);
   for (const snake of state.view.snakes || []) {
     if (state.you && snake.id === state.you.id) continue;
-    people.push({ ...snake, role: "snake" });
+    people.push({ ...snake, role: "snake" } as Person);
   }
   for (const person of people) {
     seen.add(person.id);
-    let actor = actors.get(person.id);
+    let actor: Drawn | null | undefined = actors.get(person.id);
     const clipSet = actor && actor.avatar
       ? (actor.avatar.startsWith("Female") || actor.avatar.includes("_Female_") ? clips.f : clips.m)
       : (clips.f || clips.m);
@@ -569,20 +641,20 @@ function syncActors(scene, actors, avatars, clips, state, dt, frame, shadow, gea
       pos.x = snap ? person.x : approach(pos.x,actor.aimX,dt,.052);
       pos.z = snap ? person.z : approach(pos.z,actor.aimZ,dt,.052);
       if (!snap && remain > .015) actor.heading = Math.atan2(dx,dz);
-      const aim=person.line || (person.kit?.busy>Date.now() && person.kit.target);
+      const aim=person.line || (person.kit?.busy!>Date.now() && person.kit!.target);
       if (aim) actor.heading=Math.atan2(aim.x-pos.x,aim.z-pos.z);
-      if (aim && !person.line && ["chop","cut"].includes(person.kit.job)) {
+      if (aim && !person.line && ["chop","cut"].includes(person.kit!.job!)) {
         // A short step plants the forward foot within arm's reach. Restore
         // the interpolated root before applying the next movement snapshot.
-        const t=workTime(person.kit);
+        const t=workTime(person.kit!);
         const step=THREE.MathUtils.smoothstep(t,0,.38)*(1-THREE.MathUtils.smoothstep(t,.72,1));
-        const reach=person.kit.job==="chop" ? .91 : .73;
+        const reach=person.kit!.job==="chop" ? .91 : .73;
         actor.planted=pos.clone();
-        pos.x+=(aim.x-Math.sin(actor.heading)*reach-pos.x)*step;
-        pos.z+=(aim.z-Math.cos(actor.heading)*reach-pos.z)*step;
+        pos.x+=(aim.x-Math.sin(actor.heading!)*reach-pos.x)*step;
+        pos.z+=(aim.z-Math.cos(actor.heading!)*reach-pos.z)*step;
       }
       restoreGrip(actor);
-      if (person.pick && Date.now() < person.miningUntil) actor.heading = Math.PI;
+      if (person.pick && Date.now() < person.miningUntil!) actor.heading = Math.PI;
       if (!actor.fallen && actor.heading != null) actor.group.rotation.y = turnToward(actor.group.rotation.y,actor.heading,dt);
     } else if (!actor.animal) {
       if (remain > 0.001) {
@@ -614,10 +686,11 @@ function syncActors(scene, actors, avatars, clips, state, dt, frame, shadow, gea
           continue;
         }
         actor.seated=Boolean(person.carriedBy);
-        poseTrailSnake(actor, person.self ? { ...person, hidden:false } : person, dt);
+        poseTrailSnake(actor, (person.self ? { ...person, hidden:false } : person) as SnakePose, dt);
       }
       else {
-        actor.group.traverse((child) => {
+        actor.group.traverse((part) => {
+          const child = part as THREE.Mesh<THREE.BufferGeometry, THREE.Material>;
           if (child.isMesh && child.material) child.material.opacity = person.hidden ? 0.28 : 1;
           if (child.isMesh && child.material) child.material.transparent = Boolean(person.hidden);
         });
@@ -628,23 +701,23 @@ function syncActors(scene, actors, avatars, clips, state, dt, frame, shadow, gea
       restoreBalance(actor);
       if (!actor.fallen) {
         actor.fallen=true;
-        actor.mixer.timeScale=1;
-        for (const action of [actor.idle,actor.walk,actor.run]) action.fadeOut(.18);
+        actor.mixer!.timeScale=1;
+        for (const action of [actor.idle,actor.walk,actor.run]) action!.fadeOut(.18);
         actor.fall.reset().fadeIn(.18).play();
         actor.contact=shadow.clone();
         actor.contact.visible=!water;
         actor.group.add(actor.contact);
         // A witness arriving later sees the body already on the ground.
-        if (person.fallAge>0) actor.mixer.update(person.fallAge/1000);
+        if (person.fallAge!>0) actor.mixer!.update(person.fallAge!/1000);
       }
-      actor.mixer.update(dt);
+      actor.mixer!.update(dt);
       const t=actor.fall.time;
       const group=actor.group;
       group.scale.y=THREE.MathUtils.lerp(group.scale.y,1,THREE.MathUtils.smoothstep(t,0,.36));
       const drop=THREE.MathUtils.smoothstep(t,.28,1.38);
-      const height=actor.mixer.getRoot().scale.x;
-      actor.contact.scale.set(1,1+1.45*drop,1).multiplyScalar(height);
-      actor.contact.position.set(0,.027+.029*drop,.72*drop*height);
+      const height=(actor.mixer!.getRoot() as THREE.Object3D).scale.x;
+      actor.contact!.scale.set(1,1+1.45*drop,1).multiplyScalar(height);
+      actor.contact!.position.set(0,.027+.029*drop,.72*drop*height);
       if (water==="swim") {
         group.position.y+=drop*.76;
       } else {
@@ -658,30 +731,30 @@ function syncActors(scene, actors, avatars, clips, state, dt, frame, shadow, gea
     } else if (actor.walk && actor.idle) {
       restoreBalance(actor);
       if (remain > .03) actor.lastMove = frame;
-      const moving = frame-actor.lastMove < .18;
+      const moving = frame-actor.lastMove! < .18;
       const run = moving && sprinting && !water && person.stance === "stand";
-      actor.stride = approach(actor.stride,moving ? 1 : 0,dt,.056);
-      actor.sprint = approach(actor.sprint,run ? 1 : 0,dt,.065);
+      actor.stride = approach(actor.stride!,moving ? 1 : 0,dt,.056);
+      actor.sprint = approach(actor.sprint!,run ? 1 : 0,dt,.065);
       actor.idle.setEffectiveWeight(1-actor.stride);
       actor.walk.setEffectiveWeight(actor.stride*(1-actor.sprint));
-      actor.run.setEffectiveWeight(actor.stride*actor.sprint);
-      actor.mixer.timeScale = water === "swim" ? .55 : water === "wade" ? .7 : 1;
-      actor.mixer.update(dt);
+      actor.run!.setEffectiveWeight(actor.stride*actor.sprint);
+      actor.mixer!.timeScale = water === "swim" ? .55 : water === "wade" ? .7 : 1;
+      actor.mixer!.update(dt);
       showStagger(actor,person,Date.now(),reduceMotion);
     }
     if (person.role !== "snake") {
       actor.armDrive=carryMotion(actor);
       actor.torchGrip=null;
       poseHikerPick(actor,person);
-      poseGear(actor,person,gear);
+      poseGear(actor,person as Person & Hiker,gear);
     }
   }
   // Both hands and rig attachments must be posed before seating the head.
   for (const s of state.view.snakes || []) {
     const actor=actors.get(s.id);
     if (!actor) continue;
-    const fork=actors.get(s.carriedBy)?.tool;
-    const t=(Date.now()-s.flungAt)/620;
+    const fork=actors.get(s.carriedBy!)?.tool;
+    const t=(Date.now()-s.flungAt!)/620;
     if (fork?.name==="staff") seatSnake(actor,fork,frame);
     else if (t>=0 && t<1) {
       const root=actor.animal?.object || actor.group;
@@ -700,15 +773,15 @@ function syncActors(scene, actors, avatars, clips, state, dt, frame, shadow, gea
   placeTracks(scene, actors, state.view.tracks || [], groundHeight);
   placeUnclaimed(scene, actors, state.view.newborns || [],dt);
   placeProps(scene, actors, "food", state.view.food || [], preyMesh, frame);
-  placeProps(scene, actors, "gem", state.view.gems || [], (item) => gemMesh(item.found));
+  placeProps(scene, actors, "gem", state.view.gems || [], (item: Gem) => gemMesh(item.found));
 }
 
-function placeUnclaimed(scene, actors, items, dt) {
+function placeUnclaimed(scene: THREE.Scene, actors: Actors, items: NewbornSeen[], dt: number) {
   const seen = new Set();
   for (const item of items) {
     const id = `prop-newborn-${item.id}`;
     seen.add(id);
-    let actor = actors.get(id);
+    let actor: Drawn | null | undefined = actors.get(id);
     const scale = item.stage === "adult" ? 1 : item.stage === "juvenile" ? 0.7 : 0.45;
     const look = { ...(item.traits || item), stance: "coil", stage: item.stage };
     const lookKeyNow = snakeLookKey(look);
@@ -722,7 +795,7 @@ function placeUnclaimed(scene, actors, items, dt) {
       actor = { group: snakeMesh(colorFor(look), scale, look), lookKey: lookKeyNow, alive: true };
       actors.set(id, actor);
       scene.add(actor.group);
-      ensureTrailSnake(scene, actor, { ...look, x: item.x, z: item.z, stance: "coil", stage: item.stage, facingX: 0, facingZ: 1 });
+      ensureTrailSnake(scene, actor, { ...look, x: item.x, z: item.z, stance: "coil", stage: item.stage, facingX: 0, facingZ: 1 } as SnakeLook as Person);
     }
     const dx=item.x-(actor.targetX ?? item.x), dz=item.z-(actor.targetZ ?? item.z);
     const distance=Math.hypot(dx,dz);
@@ -731,7 +804,7 @@ function placeUnclaimed(scene, actors, items, dt) {
     actor.targetZ=(actor.targetZ ?? item.z)+dz*step;
     if (distance>.001) actor.heading=Math.atan2(dx,dz);
     if (actor.animal) poseTrailSnake(actor, { ...look, stance: distance>.001 ? "crawl" : "coil",
-      hidden:false, facingX:Math.sin(actor.heading || 0),facingZ:Math.cos(actor.heading || 0) },dt);
+      hidden:false, facingX:Math.sin(actor.heading || 0),facingZ:Math.cos(actor.heading || 0) } as Partial<SnakePose> as SnakePose,dt);
     actor.group.scale.setScalar(scale);
     actor.group.position.set(actor.targetX, groundHeight(actor.targetX,actor.targetZ)+.05, actor.targetZ);
     let glow = actor.glow;
@@ -759,12 +832,12 @@ function placeUnclaimed(scene, actors, items, dt) {
   }
 }
 
-function placeProps(scene, actors, prefix, items, factory, frame) {
+function placeProps<T extends { id: string; x: number; z: number; kind?: string }>(scene: THREE.Scene, actors: Actors, prefix: string, items: T[], factory: (item: T) => THREE.Object3D, frame = 0) {
   const seen = new Set();
   for (const item of items) {
     const id = `prop-${prefix}-${item.id}`;
     seen.add(id);
-    let actor = actors.get(id);
+    let actor: Drawn | null | undefined = actors.get(id);
     if (!actor) {
       actor = { group: factory(item) };
       if (item.kind === "lizard") {
@@ -793,24 +866,24 @@ function placeProps(scene, actors, prefix, items, factory, frame) {
   }
 }
 
-function actorX(actor) {
+function actorX(actor: Drawn) {
   return actor.animal ? actor.animal.position.x : actor.group.position.x;
 }
 
-function actorZ(actor) {
+function actorZ(actor: Drawn) {
   return actor.animal ? actor.animal.position.z : actor.group.position.z;
 }
 
-function snakeGround(x, z) {
+function snakeGround(x: number, z: number) {
   const surface = waterSurface(x, z);
   return surface != null ? surface - 0.04 : floorHeight(x,z);
 }
 
-function snakeWater(x, z) {
+function snakeWater(x: number, z: number) {
   return waterSurface(x, z);
 }
 
-function ensureTrailSnake(scene, actor, person) {
+function ensureTrailSnake(scene: THREE.Scene, actor: Drawn, person: Person) {
   if (actor.animal || actor.snakePending || actor.snakeFailed) return;
   actor.snakePending = true;
   actor.alive = true;
@@ -837,7 +910,7 @@ function ensureTrailSnake(scene, actor, person) {
   });
 }
 
-function makeActor(person, avatars, clips) {
+function makeActor(person: Partial<Person>, avatars: Avatars, clips: Clips): Drawn {
   if (person.role === "snake") {
     const scale = person.stage === "newborn" ? 0.45 : person.stage === "juvenile" ? 0.7 : person.build === "stout" ? 1.2 : person.build === "slender" ? 0.85 : 1;
     return {
@@ -855,18 +928,19 @@ function makeActor(person, avatars, clips) {
   const source = avatars.get(name);
   if (!source) return { group: fallbackHiker(), mixer: null, fallback: true, lookKey: lookKey(person.look) };
   const model = cloneSkinned(source.scene);
-  model.traverse((child) => {
+  model.traverse((part) => {
+    const child = part as THREE.Mesh;
     if (!child.isMesh) return;
     child.castShadow = true;
     child.receiveShadow = true;
     const materials = Array.isArray(child.material) ? child.material : [child.material];
     const cloned = materials.map((material) => {
-      const next = material.clone();
+      const next = material.clone() as THREE.MeshStandardMaterial;
       if (next.map) next.map.colorSpace = THREE.SRGBColorSpace;
       dress(next, child, look);
       return next;
     });
-    child.material = Array.isArray(child.material) ? cloned : cloned[0];
+    child.material = Array.isArray(child.material) ? cloned : cloned[0]!;
   });
   model.rotation.y = 0;
   const height = person.look && person.look.height ? person.look.height / 100 : 1;
@@ -878,27 +952,27 @@ function makeActor(person, avatars, clips) {
   const spine = findBone(model, "Bip01 Spine2");
   if (spine) spine.attach(pack);
   const mixer = new THREE.AnimationMixer(model);
-  const actor = { group, mixer, balanceBones:balanceBones(model), idle: null, walk: null, moving: false, avatar: name, lookKey: lookKey(person.look) };
+  const actor: Drawn = { group, mixer, balanceBones:balanceBones(model), idle: null, walk: null, moving: false, avatar: name, lookKey: lookKey(person.look) };
   bindClips(actor, clips);
   return actor;
 }
 
 const packMap = new THREE.TextureLoader().load("/pack.webp");
 packMap.colorSpace = THREE.SRGBColorSpace;
-function backpack(color,female) {
+function backpack(color: string,female: boolean) {
   const pack = new THREE.Group();
   const fabric = new THREE.MeshStandardMaterial({ color: new THREE.Color(LOOK_COLORS[color]).lerp(new THREE.Color(0xffffff),0.15), map:packMap, roughness:0.85 });
   const strap = new THREE.MeshStandardMaterial({ color: 0x513831 });
   const buckle = new THREE.MeshStandardMaterial({ color: 0xdaad65, metalness:0.45 });
   const canvas = new THREE.MeshStandardMaterial({ color: 0xab7644, roughness:0.92 });
-  function add(geometry, material, x, y, z) {
+  function add(geometry: THREE.BufferGeometry, material: THREE.Material, x: number, y: number, z: number) {
     const mesh = new THREE.Mesh(geometry, material);
     mesh.position.set(x,y,z);
     mesh.castShadow = true;
     pack.add(mesh);
     return mesh;
   }
-  function pocket(w,h,d,x,y,z,material) {
+  function pocket(w: number,h: number,d: number,x: number,y: number,z: number,material: THREE.Material) {
     add(new RoundedBoxGeometry(w,h,d,3,Math.min(w,h,d)*0.35),material,x,y,z);
   }
   pocket(0.35,0.45,0.21,0,1.20,-0.18,fabric);
@@ -935,7 +1009,7 @@ function backpack(color,female) {
   return pack;
 }
 
-export async function createPreview(canvas) {
+export async function createPreview(canvas: HTMLCanvasElement) {
   const renderer = new THREE.WebGLRenderer({ canvas, alpha:true, antialias:true });
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(32, 1, 0.05, 12);
@@ -946,10 +1020,10 @@ export async function createPreview(canvas) {
   sun.position.set(2, 3, 4);
   scene.add(sun);
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-  const avatars = new Map();
-  const clips = {};
+  const avatars: Avatars = new Map();
+  const clips: Clips = {};
   await Promise.all([loadAvatars(loader, avatars), loadClips(loader, clips)]);
-  let actor;
+  let actor: Drawn | undefined;
   let angle = 0.35;
   function draw() {
     if (!canvas.clientWidth || !actor) return;
@@ -967,10 +1041,11 @@ export async function createPreview(canvas) {
       draw();
     }
   };
-  return (look, field) => {
+  return (look: Look, field?: string) => {
     if (actor) {
       scene.remove(actor.group);
-      actor.group.traverse(child => {
+      actor.group.traverse(part => {
+        const child = part as THREE.SkinnedMesh<THREE.BufferGeometry, THREE.Material>;
         if (!child.isMesh) return;
         if (!child.isSkinnedMesh || child.geometry.attributes.panel) child.geometry.dispose();
         child.material.dispose();
@@ -985,7 +1060,7 @@ export async function createPreview(canvas) {
   };
 }
 
-function bindClips(actor, clips) {
+function bindClips(actor: Drawn, clips: Clips) {
   const name = actor.avatar || "";
   const set = name.startsWith("Female") || name.includes("_Female_") ? clips.f : clips.m;
   if (!set || !actor.mixer) return;
@@ -993,8 +1068,8 @@ function bindClips(actor, clips) {
   actor.walk = actor.mixer.clipAction(set.walk);
   actor.idle.reset().play();
   actor.mixer.update(0);
-  set.run ||= runClip(actor.mixer.getRoot());
-  set.collapse ||= collapseClip(actor.mixer.getRoot());
+  set.run ||= runClip(actor.mixer.getRoot() as THREE.Object3D);
+  set.collapse ||= collapseClip(actor.mixer.getRoot() as THREE.Object3D);
   actor.fall=actor.mixer.clipAction(set.collapse).setLoop(THREE.LoopOnce,1);
   actor.fall.clampWhenFinished=true;
   actor.run = actor.mixer.clipAction(set.run);
@@ -1017,7 +1092,7 @@ function fallbackHiker() {
   return group;
 }
 
-function snakeMesh(color, scale, traits) {
+function snakeMesh(color: number, scale: number, traits: SnakeLook) {
   const group = new THREE.Group();
   const look = traits || {};
   const hue = look.hue ? Number(look.hue) || 0 : 0;
@@ -1027,13 +1102,13 @@ function snakeMesh(color, scale, traits) {
   if (look.homage === "ivoryInk") bodyColor.set("#f3efe4");
   const contrast = look.contrast === "sharp" ? 0.46 : look.contrast === "high" ? 0.38 : look.contrast === "low" ? 0.2 : 0.3;
   const markColor = bodyColor.clone().offsetHSL(0.01, 0.1, -contrast);
-  const bellyColor = new THREE.Color(BELLY[look.belly] || 0xe7d7bf);
+  const bellyColor = new THREE.Color(BELLY[look.belly!] || 0xe7d7bf);
   const width = look.build === "stout" ? 1.28 : look.build === "heavy" ? 1.16 : look.build === "slender" ? 0.86 : 1;
   const seed = Number(look.markSeed) || 1;
   const coiled = (look.stance || "coil") === "coil";
   const curve = snakeCurve(coiled, seed, 0, false);
   const skin = snakeSkin(bodyColor, markColor, bellyColor, look, seed);
-  const body = new THREE.Mesh(taperedTube(curve, 88, 20, (t) => snakeRadius(t, width)), skin);
+  const body = new THREE.Mesh(taperedTube(curve, 88, 20, (t: number) => snakeRadius(t, width)), skin);
   body.name = "snake-body";
   body.castShadow = true;
   body.receiveShadow = true;
@@ -1050,16 +1125,16 @@ function snakeMesh(color, scale, traits) {
   return group;
 }
 
-function snakeRadius(t, width) {
+function snakeRadius(t: number, width: number) {
   const thick = t < 0.14 ? 0.05 + t * 0.7 : 0.148 - (t - 0.14) * 0.12;
   return Math.max(0.036, thick * width);
 }
 
-function snakeHeadSkin(bodyColor, markColor, bellyColor, look) {
+function snakeHeadSkin(bodyColor: THREE.Color, markColor: THREE.Color, bellyColor: THREE.Color, look: SnakeLook) {
   const canvas = document.createElement("canvas");
   canvas.width = 512;
   canvas.height = 256;
-  const ctx = canvas.getContext("2d");
+  const ctx = canvas.getContext("2d")!;
   ctx.fillStyle = `#${bodyColor.getHexString()}`;
   ctx.fillRect(0, 0, 512, 256);
   ctx.fillStyle = `#${bellyColor.getHexString()}`;
@@ -1110,7 +1185,7 @@ function snakeHeadSkin(bodyColor, markColor, bellyColor, look) {
   return new THREE.MeshStandardMaterial({ map: texture, roughness: 0.52, metalness: 0.02 });
 }
 
-function snakeHead(skin, look, width) {
+function snakeHead(skin: THREE.Material, look: SnakeLook, width: number) {
   const head = new THREE.Group();
   const skull = new THREE.Mesh(rattlesnakeHead(width), skin);
   skull.castShadow = true;
@@ -1122,9 +1197,9 @@ function snakeHead(skin, look, width) {
   return head;
 }
 
-function snakeEye(look, side, width) {
+function snakeEye(look: SnakeLook, side: number, width: number) {
   const eye = new THREE.Group();
-  const irisHex = look.rare === "skyEyes" ? 0x6a9bcc : look.rare === "albino" ? 0xe7a0b0 : look.rare === "heterochromia" && side > 0 ? 0x6a9bcc : EYE[look.eye] || 0xd4af37;
+  const irisHex = look.rare === "skyEyes" ? 0x6a9bcc : look.rare === "albino" ? 0xe7a0b0 : look.rare === "heterochromia" && side > 0 ? 0x6a9bcc : EYE[look.eye!] || 0xd4af37;
   const iris = new THREE.Mesh(
     new THREE.SphereGeometry(0.026, 10, 8),
     new THREE.MeshStandardMaterial({ color: irisHex, roughness: 0.28, metalness: 0.08 }),
@@ -1141,7 +1216,7 @@ function snakeEye(look, side, width) {
   return eye;
 }
 
-function rattlesnakeHead(width) {
+function rattlesnakeHead(width: number) {
   const rings = 22;
   const radial = 20;
   const positions = [];
@@ -1188,7 +1263,7 @@ function rattlesnakeHead(width) {
   return geometry;
 }
 
-function snakeTail(look, markColor) {
+function snakeTail(look: SnakeLook, markColor: THREE.Color) {
   const tail = new THREE.Group();
   if (look.tailBand === "single" || look.tailBand === "double") {
     const band = new THREE.Mesh(new THREE.TorusGeometry(0.055, 0.014, 6, 12), new THREE.MeshStandardMaterial({ color: markColor, roughness: 0.5 }));
@@ -1228,7 +1303,7 @@ function snakeTail(look, markColor) {
   return tail;
 }
 
-function placeSnakeParts(group, curve) {
+function placeSnakeParts(group: THREE.Object3D, curve: THREE.CatmullRomCurve3) {
   const head = group.getObjectByName("snake-head");
   const tail = group.getObjectByName("snake-tail");
   const headAt = curve.getPoint(0);
@@ -1246,7 +1321,7 @@ function placeSnakeParts(group, curve) {
   }
 }
 
-function orientSnakePart(part, forward) {
+function orientSnakePart(part: THREE.Object3D, forward: THREE.Vector3) {
   const up = new THREE.Vector3(0, 1, 0);
   if (Math.abs(forward.dot(up)) > 0.94) up.set(0, 0, 1);
   const right = new THREE.Vector3().crossVectors(up, forward).normalize();
@@ -1254,17 +1329,17 @@ function orientSnakePart(part, forward) {
   part.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(right, trueUp, forward));
 }
 
-function poseSnake(actor, person, frame) {
+function poseSnake(actor: Drawn, person: Person, frame: number) {
   const group = actor.group;
   const coiled = (person.stance || "coil") === "coil";
   const jumping = Boolean(person.jumping);
   const moving = Math.hypot((actor.targetX || 0) - group.position.x, (actor.targetZ || 0) - group.position.z) > 0.04;
   const wave = reduceMotion ? 0 : frame * (moving || jumping ? 7.2 : coiled ? 1.6 : 2.4);
   const curve = snakeCurve(coiled, actor.seed || 1, wave, jumping, moving);
-  const body = group.getObjectByName("snake-body");
+  const body = group.getObjectByName("snake-body") as THREE.Mesh | undefined;
   if (body) {
     body.geometry.dispose();
-    body.geometry = taperedTube(curve, 88, 20, (t) => snakeRadius(t, actor.width || 1));
+    body.geometry = taperedTube(curve, 88, 20, (t: number) => snakeRadius(t, actor.width || 1));
   }
   placeSnakeParts(group, curve);
   const skull = group.getObjectByName("snake-skull");
@@ -1274,7 +1349,7 @@ function poseSnake(actor, person, frame) {
   group.rotation.z = 0;
 }
 
-function snakeCurve(coiled, seed, wave, jumping, moving) {
+function snakeCurve(coiled: boolean, seed: number, wave: number, jumping: boolean, moving?: boolean) {
   const points = [];
   if (coiled) {
     points.push(new THREE.Vector3(0, jumping ? 0.32 : 0.22, 0.5));
@@ -1301,7 +1376,7 @@ function snakeCurve(coiled, seed, wave, jumping, moving) {
   return new THREE.CatmullRomCurve3(points);
 }
 
-function taperedTube(curve, tubular, radial, radiusAt) {
+function taperedTube(curve: THREE.CatmullRomCurve3, tubular: number, radial: number, radiusAt: (t: number) => number) {
   const positions = [];
   const normals = [];
   const uvs = [];
@@ -1344,11 +1419,11 @@ function taperedTube(curve, tubular, radial, radiusAt) {
   return geometry;
 }
 
-function snakeSkin(bodyColor, markColor, bellyColor, look, seed) {
+function snakeSkin(bodyColor: THREE.Color, markColor: THREE.Color, bellyColor: THREE.Color, look: SnakeLook, seed: number) {
   const canvas = document.createElement("canvas");
   canvas.width = 512;
   canvas.height = 1024;
-  const ctx = canvas.getContext("2d");
+  const ctx = canvas.getContext("2d")!;
   ctx.fillStyle = `#${bodyColor.getHexString()}`;
   ctx.fillRect(0, 0, 512, 1024);
   const scaleLight = bodyColor.clone().offsetHSL(0, 0.03, 0.1);
@@ -1435,7 +1510,7 @@ function snakeSkin(bodyColor, markColor, bellyColor, look, seed) {
   return new THREE.MeshStandardMaterial({ map: texture, roughness: 0.48, metalness: 0.04 });
 }
 
-function patternHit(pattern, index, seed) {
+function patternHit(pattern: string, index: number, seed: number) {
   if (pattern === "banded" || pattern === "striped") return index % 2 === 0;
   if (pattern === "diamond" || pattern === "hex") return index % 3 === 0;
   if (pattern === "chevron" || pattern === "chain") return index % 2 === 1;
@@ -1446,7 +1521,7 @@ function patternHit(pattern, index, seed) {
 
 function addHeadMark() {}
 
-function addHomage(group, look) {
+function addHomage(group: THREE.Object3D, look: SnakeLook) {
   const homage = look.homage;
   if (!homage) return;
   if (homage === "backslash") {
@@ -1486,7 +1561,7 @@ function addHomage(group, look) {
   }
 }
 
-function addRare(group, look) {
+function addRare(group: THREE.Object3D, look: SnakeLook) {
   if (look.rare === "crown" || look.rare === "clayCrown" || look.rare === "proofSeal") {
     const crown = new THREE.Mesh(
       look.rare === "proofSeal" ? new THREE.CylinderGeometry(0.07, 0.07, 0.03, 12) : new THREE.ConeGeometry(0.08, 0.1, 5),
@@ -1508,7 +1583,7 @@ function addRare(group, look) {
   }
 }
 
-function gemMesh(found) {
+function gemMesh(found: boolean) {
   const group = new THREE.Group();
   const mesh = new THREE.Mesh(
     new THREE.OctahedronGeometry(0.22, 0),
@@ -1531,13 +1606,13 @@ function gemMesh(found) {
   return group;
 }
 
-function findBone(root, name) {
+function findBone(root: THREE.Object3D, name: string) {
   if (!root) return null;
   return root.getObjectByName(name) || root.getObjectByName(name.replace(/ /g, "_"));
 }
 
-function poseHikerPick(actor, person) {
-  if (person.cellar || person.kit?.hand!=="pick" || person.carrying || !person.pick || actor.fallen || person.line || person.kit?.busy>Date.now()) {
+function poseHikerPick(actor: Drawn, person: Person) {
+  if (person.cellar || person.kit?.hand!=="pick" || person.carrying || !person.pick || actor.fallen || person.line || person.kit?.busy!>Date.now()) {
     if (actor.heldPick) actor.heldPick.visible = false;
     return;
   }
@@ -1548,12 +1623,12 @@ function poseHikerPick(actor, person) {
     actor.group.add(actor.heldPick);
   }
   actor.heldPick.visible = true;
-  const mining=person.miningUntil>Date.now();
+  const mining=person.miningUntil!>Date.now();
   if(mining) actor.armDrive=0;
   carryTool(actor,actor.heldPick,person.lit,swingAmount(person.miningUntil));
 }
 
-function poseEyesPick(you, viewMode, camera, drive, heldPick) {
+function poseEyesPick(you: You, viewMode: string, camera: THREE.PerspectiveCamera, drive: number, heldPick: THREE.Object3D) {
   const show = Boolean(you && you.pick && you.kit?.hand==="pick" && you.role !== "snake" && viewMode === "eyes");
   heldPick.visible = show;
   if (!show) return;
@@ -1569,7 +1644,7 @@ function poseEyesPick(you, viewMode, camera, drive, heldPick) {
   heldPick.rotateY(0.82 + swing*0.57);
 }
 
-function swingAmount(until) {
+function swingAmount(until: number | null | undefined) {
   const remain = (until || 0) - Date.now();
   if (remain <= 0) return 0;
   const duration = 1400;
@@ -1579,7 +1654,7 @@ function swingAmount(until) {
   return 1 - THREE.MathUtils.smoothstep(t, 0.43, 0.94);
 }
 
-function stepChips(scene, chips, you, dt) {
+function stepChips(scene: THREE.Scene, chips: Chips, you: You, dt: number) {
   const mining = you && Date.now() < (you.miningUntil || 0);
   const remain = mining ? (you.miningUntil || 0) - Date.now() : 0;
   const vein = veinAt(you.x,you.z);
@@ -1624,7 +1699,7 @@ function stepChips(scene, chips, you, dt) {
   }
 }
 
-const PALETTES = {
+const PALETTES: Record<string, number> = {
   sand: 0xc4a574, rust: 0xa4512a, olive: 0x788c5d, slate: 0x64748b,
   cream: 0xefe6d2, charcoal: 0x3a3a3a, copper: 0xb87333, moss: 0x6b7d4a,
   clay: 0xb56a4a, ash: 0x8a8f86, gold: 0xc6a15b, pine: 0x3f5d45,
@@ -1632,15 +1707,15 @@ const PALETTES = {
   smoke: 0x7a756c, honey: 0xd4a24a, iron: 0x6a6e73, sage: 0x8aa07a,
 };
 
-const BELLY = { cream: 0xe7d7bf, yellow: 0xe2c56a, gray: 0x9aa0a6, rose: 0xc9898a };
-const EYE = { gold: 0xd4af37, copper: 0xb87333, green: 0x3f7d4e, red: 0xa33b32, silver: 0xcfd4d8 };
+const BELLY: Record<string, number> = { cream: 0xe7d7bf, yellow: 0xe2c56a, gray: 0x9aa0a6, rose: 0xc9898a };
+const EYE: Record<string, number> = { gold: 0xd4af37, copper: 0xb87333, green: 0x3f7d4e, red: 0xa33b32, silver: 0xcfd4d8 };
 
-function colorFor(traits) {
+function colorFor(traits: SnakeLook) {
   if (!traits || !traits.palette) return 0x788c5d;
-  return PALETTES[traits.palette] || 0xc4a574;
+  return PALETTES[traits.palette!] || 0xc4a574;
 }
 
-async function loadAvatars(loader, avatars) {
+async function loadAvatars(loader: GLTFLoader, avatars: Avatars) {
   try {
     await MeshoptDecoder.ready;
   } catch (error) {
@@ -1656,7 +1731,7 @@ async function loadAvatars(loader, avatars) {
   }));
 }
 
-async function loadClips(loader, clips) {
+async function loadClips(loader: GLTFLoader, clips: Clips) {
   try {
     const female = await loader.loadAsync("/animations/rocketbox-anims-female.glb");
     const male = await loader.loadAsync("/animations/rocketbox-anims-male.glb");
@@ -1668,13 +1743,13 @@ async function loadClips(loader, clips) {
   }
 }
 
-function pickClips(animations) {
+function pickClips(animations: THREE.AnimationClip[]) {
   const idle = animations.find((clip) => clip.name === "idle") || animations.find((clip) => /idle/i.test(clip.name)) || animations[0];
   const walk = animations.find((clip) => clip.name === "walk") || animations.find((clip) => /walk/i.test(clip.name)) || idle;
   return { idle: inPlaceClip(idle), walk: inPlaceClip(walk) };
 }
 
-function inPlaceClip(clip) {
+function inPlaceClip(clip: THREE.AnimationClip) {
   const next = clip.clone();
   for (const track of next.tracks) {
     if (!track.name.endsWith(".position") || !/Pelvis|Bip01$/.test(track.name)) continue;

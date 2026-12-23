@@ -1,10 +1,15 @@
 // Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
+import type { Role, ToPlayer, You } from "./api.ts";
+import type { Ids } from "./page.ts";
+
 // How to play: the page itself, and tips that each appear once, at the
 // moment they first matter. Only this browser remembers which were read.
-const $=id=>document.getElementById(id);
+const $=<K extends keyof Ids>(id: K)=>document.getElementById(id) as Ids[K];
 const STORE="trail-tips";
+
+export type Tip = keyof typeof TIPS;
 
 export const TIPS={
   hiker:["Look for glints","Walk over a glint to put the find in your satchel. It is yours for good once you bank it."],
@@ -19,16 +24,16 @@ export const TIPS={
   rank:["You ranked up","You have a craft point. Spend it in the journal, under Craft. It helps from your next run."],
 };
 
-function read() {
-  try { return new Set(JSON.parse(localStorage.getItem(STORE)) || []); } catch { return new Set(); }
+function read(): Set<string> {
+  try { return new Set(JSON.parse(localStorage.getItem(STORE)!) || []); } catch { return new Set(); }
 }
-function write(seen) {
+function write(seen: Set<string>) {
   try { localStorage.setItem(STORE,JSON.stringify([...seen])); } catch { /* Shown again next time. */ }
 }
 
 export function setupGuide() {
-  let seen=read(), showing=false, timer=0, bites=0;
-  const waiting=[];
+  let seen=read(), showing=false, timer: ReturnType<typeof setTimeout> | undefined=0 as never, bites=0;
+  const waiting: Tip[]=[];
 
   function next() {
     clearTimeout(timer);
@@ -38,10 +43,10 @@ export function setupGuide() {
     if (!id) return;
     seen.add(id);
     write(seen);
-    [$("tip-title").textContent,$("tip-text").textContent]=TIPS[id];
+    [$("tip-title").textContent,$("tip-text").textContent]=TIPS[id] as [string, string];
     timer=setTimeout(next,14000);
   }
-  function tip(id) {
+  function tip(id: Tip) {
     if (seen.has(id) || waiting.includes(id)) return;
     waiting.push(id);
     if (!showing) next();
@@ -52,7 +57,7 @@ export function setupGuide() {
   }
 
   $("tip-done").onclick=next;
-  for (const node of document.querySelectorAll(".how-open")) node.onclick=()=>{
+  for (const node of document.querySelectorAll<HTMLElement>(".how-open")) node.onclick=()=>{
     if ($("menu").open) $("menu").close();
     $("how").showModal();
     $("how").scrollTop=0;
@@ -75,14 +80,14 @@ export function setupGuide() {
       $("tips-again").disabled=false;
     },
     /** News from the trail that a tip may explain. */
-    hear(message,role) {
-      if (message.type==="find") tip("find-"+role);
+    hear(message: ToPlayer,role: Role) {
+      if (message.type==="find") tip(`find-${role}`);
       if (message.type==="bank" && !message.lost) tip("bank");
       if (message.type==="omen" || message.type==="rank") tip(message.type);
       if (message.type==="warning" && role==="hiker" && !message.distant) tip("warning");
     },
     /** What the player can see now. */
-    watch(you) {
+    watch(you: You) {
       if (!you.legend || you.finished) return;
       tip(you.role);
       if (you.legend.nerve>=1.25) tip("nerve");

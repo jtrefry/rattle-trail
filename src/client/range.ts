@@ -3,7 +3,9 @@
 import * as THREE from "three";
 import { makeFlame } from "./flame.ts";
 
-export function cookstove(cabin) {
+type Place = [x: number, y: number, z: number];
+
+export function cookstove(cabin: THREE.Object3D) {
   const stove=new THREE.Group();
   stove.position.set(1.35,.08,-.55);
   cabin.add(stove);
@@ -11,15 +13,15 @@ export function cookstove(cabin) {
   const steel=new THREE.MeshStandardMaterial({color:0x767972,metalness:.66,roughness:.45});
   const copper=new THREE.MeshStandardMaterial({color:0xbc8249,metalness:.55});
   const coals=new THREE.MeshBasicMaterial({color:0xff7829});
-  function part(shape,mat,x,y,z) {
+  function part(shape: THREE.BufferGeometry,mat: THREE.Material,x: number,y: number,z: number) {
     const mesh=new THREE.Mesh(shape,mat);
     mesh.position.set(x,y,z);
     mesh.castShadow=true;
     stove.add(mesh);
     return mesh;
   }
-  const box=(w,h,d,mat,...pos)=>part(new THREE.BoxGeometry(w,h,d),mat,...pos);
-  const round=(r,h,mat,...pos)=>part(new THREE.CylinderGeometry(r,r,h,20),mat,...pos);
+  const box=(w: number,h: number,d: number,mat: THREE.Material,...pos: Place)=>part(new THREE.BoxGeometry(w,h,d),mat,...pos);
+  const round=(r: number,h: number,mat: THREE.Material,...pos: Place)=>part(new THREE.CylinderGeometry(r,r,h,20),mat,...pos);
   for (const x of [-.43,.43]) for(const z of [-.26,.26]) round(.052,.21,iron,x,.1,z);
   box(1,.59,.64,iron,0,.47,0);
   for(const y of [.18,.75]) box(1.1,.066,.73,steel,0,y,0);
@@ -54,7 +56,7 @@ export function cookstove(cabin) {
   meal.add(fillet);
   meal.position.set(0,.059,0);
   pan.add(meal);
-  return (active,t)=>{
+  return (active: boolean,t: number)=>{
     meal.visible=active;
     if (active) meal.rotation.y=.2+.04*Math.sin(t*9);
   };
