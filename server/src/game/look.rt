@@ -47,10 +47,10 @@ impl Look {
         })
     }
 
-    /// The outfit a wallet starts with.
-    pub fn default_for(wallet: &str) -> Look {
+    /// The outfit an account starts with.
+    pub fn default_for(account: &str) -> Look {
         let mut seed: u32 = 2026;
-        for c in wallet.to_lowercase().chars() {
+        for c in account.to_lowercase().chars() {
             seed = seed.wrapping_mul(16_777_619).wrapping_add(u32::from(c));
         }
         let mut pick = |items: &[&str]| -> String {

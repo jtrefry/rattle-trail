@@ -26,10 +26,10 @@ pub struct Look {
 }
 
 impl Look {
-    /// The starting look for `wallet`. The same wallet always gets the same one.
-    pub fn for_wallet(wallet: &str) -> Look {
+    /// The starting look for `account`. The same account always gets the same one.
+    pub fn for_account(account: &str) -> Look {
         let mut seed = 2026u32;
-        for byte in wallet.bytes() {
+        for byte in account.bytes() {
             seed = seed.wrapping_mul(16_777_619).wrapping_add(u32::from(byte));
         }
         let mut pick = |items: &[&str]| {
@@ -82,16 +82,16 @@ mod tests {
     #[test]
     fn starting_looks_are_valid_and_stable() {
         for digit in ["0", "1", "a", "f"] {
-            let wallet = format!("0x{}", digit.repeat(40));
-            let look = Look::for_wallet(&wallet);
+            let account = digit.repeat(32);
+            let look = Look::for_account(&account);
             assert_eq!(look.check(), Ok(()));
-            assert_eq!(look, Look::for_wallet(&wallet));
+            assert_eq!(look, Look::for_account(&account));
         }
     }
 
     #[test]
     fn unknown_choices_are_refused() {
-        let mut look = Look::for_wallet("0x1");
+        let mut look = Look::for_account("1");
         look.height = 200;
         assert!(look.check().is_err());
         look.height = 100;

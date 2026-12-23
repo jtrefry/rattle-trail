@@ -19,7 +19,8 @@ flowchart LR
 - **Firewall:** `rattle-trail-test-fw`. Ports 80 and 443 accept only Cloudflare's ranges. SSH accepts only the admin address, with keys only.
 - **TLS:** Cloudflare SSL mode Full (strict). Caddy serves a Cloudflare Origin CA certificate. Its private key was made on the server and never left it.
 - **Services:** [`trail-server.service`](trail-server.service) and [`trail-api.service`](trail-api.service) are hardened systemd units that run as throwaway users. Binaries and the page's files are in `/opt/rattle`, records in `/var/lib/rattle-trail` and `/var/lib/rattle-trail-api`. [`rattle-service.service`](rattle-service.service) is the template for another one.
-- **Secrets:** `/etc/rattle/trail-server.env` and `/etc/rattle/trail-api.env`, readable by root only. The keys were made on the server.
+- **Pictures:** `/var/lib/rattle-pictures`, served by Caddy. Make the folder once: `install -d -m 755 /var/lib/rattle-pictures`. Backups leave it out.
+- **Secrets:** `/etc/rattle/trail-server.env` and `/etc/rattle/trail-api.env`, readable by root only. The keys were made on the server. Never replace `SESSION_SECRET` without need: every player would lose their account.
 
 ## Deploy
 
@@ -52,16 +53,6 @@ ADMIN_IP=203.0.113.7 deploy/cloudflare-firewall.sh
 
 [`Caddyfile`](Caddyfile) goes in `/etc/caddy/Caddyfile`. Caddy closes idle upstream connections after 20 seconds, before the Rattle server's 30 second timeout.
 
-Rattle has no TLS yet, so Caddy also carries the server's outbound HTTPS. Each of these ports listens on localhost only and forwards to one fixed upstream:
-
-| Port | Upstream | Use |
-|---|---|---|
-| `127.0.0.1:9101` | `https://sepolia.base.org` | Base Sepolia JSON-RPC |
-| `127.0.0.1:9102` | `https://upload.services.ar-io.dev` | Arweave uploads (Turbo) |
-| `127.0.0.1:9103` | `https://ar-io.dev` | Arweave gateway reads, not used yet |
-
-The server calls them with the rattle-http `Client`, such as `http://127.0.0.1:9101/`. When Rattle supports TLS, the server calls the upstreams directly and these blocks go away.
-
 ## Spending cutoff
 
 The server has a fixed price and a monthly allowance of outgoing traffic. Traffic past the allowance costs extra, so `trail-traffic.timer` runs [`traffic-guard.sh`](traffic-guard.sh) every minute and stops Caddy before the allowance runs out. The site goes offline and the uptime check emails the owner. It comes back in the next month, or when the limit is raised.
@@ -87,6 +78,18 @@ ls /var/lib/rattle-traffic/reports
 The last command reports on the traffic so far, at any time. The report comes from Caddy's visitor log in `/var/log/caddy`, which holds visitors' IP addresses. The log is deleted within 7 days and reports after 90. Never copy either into this repo.
 
 Caddy also refuses page files with a query, such as `/game.js?x=1`, because those skip Cloudflare's cache.
+
+## Draw snakes
+
+The trail takes its newborns from a stock of drawn snakes, at random. On a Mac with Google Chrome, after `npm ci`:
+
+```
+npm run snakes              draw 10
+npm run snakes -- 10000     draw them all
+npm run snakes -- --count   how many are ready
+```
+
+A snake takes about 4 seconds to draw, plus the time to send about 1.3 MB. Each is sent as soon as it is drawn, and none stay on the Mac. Stopping early is safe: the next run draws the snakes that were left. It uses `DEPLOY_HOST` from the environment, or from a file named `.env.testnet` in the repo root, which git ignores. The API's key is read on the server and never leaves it.
 
 ## Backups
 

@@ -1,8 +1,8 @@
 # Rattle Trail
 
-A 3D hiking game. The public trail is at [testnet.rattletrail.com](https://testnet.rattletrail.com) while production is still being finished. Hikers cross a shared forest without getting bitten. Snake players hide and strike. On a hike, a hiker can also search for newborn rattlesnakes to claim on Base, and explore two mines for gems.
+A 3D hiking game. The public trail is at [testnet.rattletrail.com](https://testnet.rattletrail.com) while production is still being finished. Hikers cross a shared forest without getting bitten. Snake players hide and strike. On a hike, a hiker can also search for newborn rattlesnakes to claim, and explore two mines for gems.
 
-Lasting snake and gem records stay on the private Rattle API in [`api/`](api/), built on the `rattle-tiny-api` framework. Players talk to `testnet.rattletrail.com`.
+Lasting snake and score records stay on the private Rattle API in [`api/`](api/), built on the `rattle-tiny-api` framework. Players talk to `testnet.rattletrail.com`.
 
 ## Play the local build
 
@@ -23,7 +23,7 @@ npm run dev
 
 Open [the local game](http://127.0.0.1:8787). The built browser files are in the repo, so `npm run local` skips rebuilding them. Press Ctrl+C in the terminal to stop the server.
 
-Practice records go in `server/data`. Select **Sign in** with the prefilled dummy address. Your hiker and cumulative score across both roles are saved against that address on this machine. The local configuration uses simulated gem collection and a practice snake, with no wallet creation, cloud sign-in, payment or mint. A second browser profile can join the same game with another dummy address.
+Practice records go in `server/data`. Enter a trail name and select **Continue**. Your hiker, snakes and cumulative score across both roles are saved for that browser on this machine. A second browser profile joins the same game as another player.
 
 Choose a western trailhead and reach any gold gate on the east side. Use **M** for the map, **WASD** to move, drag to look and scroll to zoom. Hold **Shift** while moving on dry ground to sprint for up to 12 seconds. Release early to recharge while walking, or empty the meter and wait 8 seconds for a full recovery. **C** crouches, **Space** jumps and **E** climbs. In Eyes view A and D turn. In High view click a destination to walk there. Press **Esc** for controls. **Leave game** opens a confirmation. Entry positions rotate within your chosen trailhead. You are hidden and immune for eight seconds. The eastern gate approach protects you while you cross to save. Listen for rattles and give coiled snakes room. One bite occasionally throws off your stride. A second bite brings stronger, more frequent changes of direction. Stop or correct your line as the hiker catches their balance. Three bites end the run. NPC ambushes are separate from the player count used for scoring.
 
@@ -55,9 +55,9 @@ Step toward the floor hatch opposite the stove and press **H** with no snake on 
 
 ### Tracking newborns
 
-Leave the path and watch for disturbed leaves, shed skins and slither marks. Fresh signs suggest the direction the snake traveled. Older signs fade. As a hiker, get within three meters of an unclaimed coil and press **F**. Six local patterns return in new cover roughly 90 to 150 seconds after a claim. Claimed snakes stay with your dummy address even if the crossing fails. No NFT is minted in practice.
+Leave the path and watch for disturbed leaves, shed skins and slither marks. Fresh signs suggest the direction the snake traveled. Older signs fade. As a hiker, get within three meters of an unclaimed coil and press **F**. Six local patterns return in new cover roughly 90 to 150 seconds after a claim. Claimed snakes stay yours even if the crossing fails.
 
-Regular maps share a population of wild snakes. The server aims for 12 snakes in total, with at least four wild snakes until 12 distinct active snake players are present. With five active snakes there are seven NPCs. Qualifying requires movement over time. Duplicate wallets, idle sessions, hatchlings confined to a nest and wallets also hiking on the map do not displace NPCs. The population adjusts every five seconds. Nearby encounters, carried snakes and line riders finish before their spots can rotate out of sight.
+Regular maps share a population of wild snakes. The server aims for 12 snakes in total, with at least four wild snakes until 12 distinct active snake players are present. With five active snakes there are seven NPCs. Qualifying requires movement over time. Duplicate tabs, idle sessions, hatchlings confined to a nest and players also hiking on the map do not displace NPCs. The population adjusts every five seconds. Nearby encounters, carried snakes and line riders finish before their spots can rotate out of sight.
 
 Roughly half pursue. The server varies the occupied trail margins, pine trunks, river cover, mine fissures, warning time, pursuit duration and fishing responses. NPCs cannot be claimed and never add to the score multiplier, bite credits or player stop rewards. The isolated river drill keeps repeatable line ambushes for testing. Nest placement and wandering keep clear of sanctuaries. Listen for the warning, watch for the coil and sidestep the strike. Rattles mix the original two tones with dry, hollow and short shakes. A warning indicates a broad direction. Loudness varies independently of distance. Unclaimed snakes are quiet and harmless.
 
@@ -65,7 +65,7 @@ Roughly half pursue. The server varies the occupied trail margins, pine trunks, 
 
 Choose **Rattlesnake**. The local practice adult works even with an empty collection. Follow the scent arrow to nearby birth cover. Fresh vibrations and a soft rattle mean a newborn moved recently. Open **M** on the surface for your habitat clues. Move within 3.25 meters of an unclaimed snake, press **F** once, and stay coiled until the bar fills. Moving, attacking, pressing **F** again or losing contact breaks the bond.
 
-In local practice only, three credited bites unlock **B** to call one missing pattern from the same pool. Each opposing wallet counts at most once per ten minutes. If no missing pattern is available the three credits remain saved. The drill, Rowan and self-bites are excluded. This experiment has no live mint path.
+In local practice only, three credited bites unlock **B** to call one missing pattern from the same pool. Each opposing player counts at most once per ten minutes. If no missing pattern is available the three credits remain saved. The drill, Rowan and self-bites are excluded.
 
 A local bond takes up to 2.4 seconds. Another player can claim the animal during that time. The first successful claim removes that one snake for everyone. The winner can play it from camp. A first bond with a missing pattern banks 250 points before bonuses. Other individuals join your collection without a repeat award. The river practice shortcut cannot claim or earn points.
 
@@ -75,15 +75,15 @@ Choose **Rattlesnake** and enter as the adult or one of your hatchlings. During 
 
 ### Field notes
 
-Open **Field guide** at camp or **M** on a hike to see the six local diamondback patterns. Approach within four meters of a missing pattern to earn 100 points once per hike. Claiming a new pattern adds 250. Other individuals of a pattern you already own can join your collection without scoring again. A clean solo crossing adds 100. Each distinct opposing snake wallet that moved or scored a bite or hunt in the last minute raises the crossing bonus. Reach a gold gate to bank your points. Three bites cost you the run's points. Your previous total stays intact.
+Open **Field guide** at camp or **M** on a hike to see the six local diamondback patterns. Approach within four meters of a missing pattern to earn 100 points once per hike. Claiming a new pattern adds 250. Other individuals of a pattern you already own can join your collection without scoring again. A clean solo crossing adds 100. Each distinct opposing snake player that moved or scored a bite or hunt in the last minute raises the crossing bonus. Reach a gold gate to bank your points. Three bites cost you the run's points. Your previous total stays intact.
 
 ### Individual snake history and practice swaps
 
-At camp, select **Rattlesnake**, choose a snake you own and open **History**. The animal keeps its original ID, hatch date, credited bites, stops, hunts, bonds, best leaderboard place, milestone marks and dated swap history. Its title reflects whether it has mostly ambushed, hunted or bonded. The shared practice adult has no personal record. Older local snakes start with their original hatch date and zero verified events. Prior play cannot be reconstructed from wallet totals.
+At camp, select **Rattlesnake**, choose a snake you own and open **History**. The animal keeps its original ID, hatch date, credited bites, stops, hunts, bonds, best leaderboard place, milestone marks and dated swap history. Its title reflects whether it has mostly ambushed, hunted or bonded. The shared practice adult has no personal record. Older local snakes start with their original hatch date and zero verified events. Prior play cannot be reconstructed from saved totals.
 
 **Leaderboard → Individuals** ranks the top 20 animals by total credited actions. Open a name to inspect its history. A stop is a failed crossing by a player the snake received credit for biting. It can be a shared assist. Practice targets, self-bites and actions beyond the normal scoring limits earn no combat credit. Each completed bond counts once, including a second animal with a pattern you already know. Ties share a place. The current owner's identity is private. Role bonuses and trading never add to an animal's rank.
 
-To try a local swap, sign in with different dummy addresses in two separate browser profiles. Both need an owned snake at camp.
+To try a local swap, use two separate browser profiles. Both need an owned snake at camp.
 
 1. The first player selects a snake, opens **Swap snakes** and creates a code.
 2. The second player selects their snake, enters the code in **Swap snakes**, reviews the other animal and approves the pair.
@@ -93,17 +93,17 @@ Either player can cancel before confirmation. Codes expire after ten minutes or 
 
 Your personal scores, field guide discoveries, clues, amethyst ability and eligibility for first-pattern points stay with you. A swap changes the collection count only. Milestone markings appear beside the portrait and in history, leaving the in-world body and camouflage unchanged. Titles never affect movement, strike distance, cooldowns, sensing, bonding or bonuses. The existing age rules still apply. The free practice adult has full adult capabilities.
 
-This feature uses local storage and simulated one-for-one swaps. Dummy addresses do not establish real ownership. No real sale, fee or blockchain transfer takes place. Live support requires the private Rattle API to store history by immutable newborn ID and verify the current token owner on Base. Wallet totals must stay separate.
+This feature uses local storage and simulated one-for-one swaps. Live support requires the private Rattle API to store history by newborn ID and to move the snake between accounts. Personal totals must stay separate.
 
 ### Leaderboards and habitat clues
 
 Choose **Leaderboard** at camp or press **Esc** on the trail. **This run** compares active runs on the shared trail. **Hikers**, **Snakes** and **Overall** show all-time banked scores on this local server. Each view shows the top 20 positive scores. Your entry is marked **You**. Older crossing totals enter the rankings the next time you bank points.
 
-Hikers bank at an east gate. A snake banks 50 for biting another player, plus 25 if that hiker subsequently fails the same run. Each pair of wallets can score one such encounter per ten minutes. A hunt pays 10, up to three per ten minutes. Rowan, the river practice shortcut and bites on your own wallet pay nothing.
+Hikers bank at an east gate. A snake banks 50 for biting another player, plus 25 if that hiker subsequently fails the same run. Each pair of players can score one such encounter per ten minutes. A hunt pays 10, up to three per ten minutes. Rowan, the river practice shortcut and bites on your own hiker pay nothing.
 
-Every 300 combined points earns a private habitat clue for an available pattern missing from your personal field guide. If there is no eligible pattern, the credit waits. Open **M** in either role to read it. Clues do not reserve a snake, add to the supply or grant a mint. Find the newborn and claim it as a hiker or bond with it as a snake. Only the actual amethyst gives distant hearing.
+Every 300 combined points earns a private habitat clue for an available pattern missing from your personal field guide. If there is no eligible pattern, the credit waits. Open **M** in either role to read it. Clues do not reserve a snake or add to the supply. Find the newborn and claim it as a hiker or bond with it as a snake. Only the actual amethyst gives distant hearing.
 
-At camp, the less played role can show a 5–25% bonus, fixed when you join. The local server looks back 30 minutes, counting at most one active role per wallet per five seconds. Travel, new sightings, successful claims and scoring snake actions count. Idle time and the fishing drill do not. After at least 12 active samples, a role below 45% earns 5% for each five percentage points of shortfall, capped at 25%. The server refreshes the offer at camp. Restarting it clears recent activity but keeps saved scores. This is a local balancing experiment. Multiple dummy addresses are easy to create, so these limits cannot establish unique players or guarantee a 50/50 split.
+At camp, the less played role can show a 5–25% bonus, fixed when you join. The local server looks back 30 minutes, counting at most one active role per player per five seconds. Travel, new sightings, successful claims and scoring snake actions count. Idle time and the fishing drill do not. After at least 12 active samples, a role below 45% earns 5% for each five percentage points of shortfall, capped at 25%. The server refreshes the offer at camp. Restarting it clears recent activity but keeps saved scores. This is a local balancing experiment. Extra players are easy to create, so these limits cannot establish unique players or guarantee a 50/50 split.
 
 Search assistance also uses the last 30 minutes. The server compares active time by role. Once both roles have at least 12 active samples and four claims between them, it also compares claims per active hour. With enough examples, it compares average active time spent on successful searches and the share of sightings that became claims. An unsuccessful sighting counts after 90 seconds. Reconnecting to see the same animal again does not add a sighting.
 
@@ -123,7 +123,7 @@ On the surface open **M** and read the field notes. A stone names a region and a
 
 Collect **Amethyst** in the Old mine to hear distant rattles immediately. A successful crossing saves this ability with your clue, even if you already collected the ash speckled pattern. Outside, an ordinary call reaches 9 to 14 meters. Amethyst adds eight meters. Distant calls sound softer and diffuse, without a bearing or marker. Nearby calls retain their usual directional sound. Practice ambushes give one early warning without starting the chase. The perk does not change sight, collectible discovery or bite range.
 
-The practice build gives gems no separate score, currency or mint. Collecting a pattern closes its search. The live configuration retains the original gem mint and scoring rules, pending a decision on the live economy.
+A gem gives no separate score. Collecting a pattern closes its search. Every hiker can mine every seam, so a stone taken by one player is still there for the next.
 
 ### Spawn and claim checks in this build
 
@@ -137,13 +137,11 @@ node src/verify-spawns.mjs before.json after.json
 
 This checks the initial draw against a previously observed commitment. It cannot rule out a server operator discarding draws, prove the subsequent path or prevent coordinated scouting. The client still has terrain and tunnel geometry for rendering. The survey hides unexplored areas in the UI only.
 
-Live claim passes require an authenticated active player and a two-minute reservation. For a snake claim, hikers need a discovered snake within reach and snake players must complete a bond within reach. Only hikers can claim a gem after four personal strikes at the seam. Completing a live bond enables the mint prompt. It never initiates a payment on its own. A reservation covers one find at a time per wallet. Confirmations check the find ID in the successful mint transaction and verify current token ownership.
-
-Before enabling live minting, configure the trail server's secrets `SESSION_SECRET`, `CLAIM_SIGNER_KEY` for snakes and `GEM_CLAIM_SIGNER_KEY` for gems. Deploy the two contracts with different corresponding signer addresses. Each pass binds the chain, contract address, find, wallet and expiration. The server also requires separate signing keys when both contracts are configured. Use distinct keys per environment. Replace `SESSION_SECRET` to end existing sessions. To rotate a mint key, pause the affected collection, replace its signer through the contract’s deployment process, and update the server's key and contract address together. These changes have only been tested locally with simulated transactions. The trail records a mint by asking the contract who holds the token for that find. It keeps asking until the chain answers, so a player who is bitten, finishes or disconnects while paying keeps the snake. The find is not offered again until the pass has expired and the chain shows no token.
+On the live trail, a claim needs an active player. Hikers need a discovered snake within reach, and snake players must complete a bond within reach. The trail saves the claim, then sends it to the API, which gives each snake to one account. It keeps sending until the API answers, so a player who is bitten, finishes or disconnects in the meantime keeps the snake.
 
 ## Status
 
-The test trail is live at [testnet.rattletrail.com](https://testnet.rattletrail.com). Production at `rattletrail.com` is offline until the game is ready. `RATTLE_ENV` selects the environment: `local`, `test`, or `production`. Test uses Base Sepolia and the Arweave testnet. Local `TRAIL_FAST=1` still allows a typed wallet and a local claim. Public play needs a signed wallet session. This branch gives both roles free entry and offers a loaner snake. Claims need a confirmed Base mint after the contracts are deployed on Base Sepolia. The gem mint fee dollar amount is still open, so gem contracts stay undeployed until that amount is chosen. Lasting records stay on the private API, on the same machine as the trail server.
+The test trail is live at [testnet.rattletrail.com](https://testnet.rattletrail.com). Production at `rattletrail.com` is offline until the game is ready. `RATTLE_ENV` selects the environment: `local`, `test`, or `production`. Lasting records stay on the private API, on the same machine as the trail server.
 
 ## Run with the private API
 
@@ -163,7 +161,7 @@ bazel build //:trail_server
 RATTLE_ENV=test API_URL=http://127.0.0.1:8082 API_KEY=dev-key SESSION_SECRET=$(openssl rand -hex 32) ./bazel-bin/trail_server
 ```
 
-A connected trail requires signed play. Production keeps the 1 to 24 hour spawn wait.
+Without `TRAIL_FAST=1` the trail uses the live rules and the live spawn wait.
 
 ## Deploy
 
@@ -171,7 +169,9 @@ A connected trail requires signed play. Production keeps the 1 to 24 hour spawn 
 
 ## Play
 
-A player signs in with a Base wallet and stays on the live trail while active. Roles switch between runs.
+A player picks a trail name and stays on the live trail while active. Roles switch between runs.
+
+There is no password or email. The server gives each browser its own account in a signed cookie, which lasts 400 days from the last visit. Clearing the browser's cookies, or changing browser, starts a new account without the old snakes.
 
 - **Hiker.** Start at a trailhead and reach any finish. Avoid bites. On that same hike, search for newborns and mine gems.
 - **Snake.** Play one owned snake. Hide in cover, strike at hikers and bond with unclaimed snakes.
@@ -180,21 +180,21 @@ Three bites end a hiker run, including while searching or mining. The hiker star
 
 The board is one shared 3D trail: narrow paths on both river banks, ponds, cabins, caves, cliffs, and two mines. Players see nearby hikers, snakes, newborns, and gems only inside sight range. The forest mixes evergreen stands and golden foliage.
 
-## Free entry and optional transactions
+## Free entry
 
-Both roles enter free. A starter adult is available on loan without ownership. Gas for optional transactions still needs ETH on Base. Claim fees, gem mint fees, and attestation fees stay separate.
+Everything is free. A starter adult is available on loan without ownership.
 
 ## Newborns and claims
 
-At most 10,000 snakes can ever exist, claimed or unclaimed. Newborns appear in small batches after a random wait of 1 to 24 hours. Their Arweave image and metadata are published before any player can see them. A wallet has no claim limit.
+At most 10,000 snakes can ever exist, claimed or unclaimed. One or two newborns appear after a random wait of 15 to 60 minutes, about 56 a day, so all 10,000 take about six months. The wait goes on while 40 are unclaimed, or while no drawn snakes are left. A player has no claim limit.
 
-Finding a newborn is not claiming it. A claim needs a Base wallet, a mint, user-paid gas, and a $1 fee in ETH or USDC. One newborn mints once. The first successful mint wins. Early claims keep badges: `first-100`, `first-1000`, `first-10000`.
+Finding a newborn is not claiming it. A hiker claims it from close by, and a snake player by finishing a bond. The first claim wins. Early claims keep badges: `first-100`, `first-1000`, `first-10000`.
 
 An unclaimed snake stays near its birth place for up to a day, then it can wander and grow. It stays claimable and cannot bite. Within biting distance it glows so either role can recognize it. Each snake has unique visible traits. Unclaimed snakes age from `bornAt`. Claimed snakes keep that same age.
 
 ## Mine gems
 
-Inside the mineshaft, a hiker can pick up a pick and mine a gem if one is found. Finding is not owning. The gem goes to the hiker only after a successful Base mint. Gems mint as their own NFTs, separate from the snake collection. One gem id mints once.
+Inside the mineshaft, a hiker can pick up a pick and mine a gem if one is found. A gem is a clue to a nearby snake. It is kept for later hikes once the hiker reaches a finish.
 
 ## Scoring
 
@@ -212,41 +212,39 @@ flowchart LR
     cf[Cloudflare proxy]
     trail[Trail server in Rattle]
     api[Rattle API]
-    records[Scores, snakes, and gems]
-    base[Base mint]
+    records[Scores, snakes, and looks]
     player --> cf
     cf --> trail
     trail --> api
     api --> records
-    player --> base
     classDef box fill:none,stroke:#64748b,stroke-width:1.5px
-    class player,cf,trail,api,records,base box
+    class player,cf,trail,api,records box
 ```
 
-The trail server serves the game, keeps the API key, and runs the live trail. Walking, hiding, strikes, and mining stay on that live trail. Lasting claims, gems, and scores stay on the API, which listens on localhost beside it. Cloudflare proxies the site.
+The trail server serves the game, keeps the API key, and runs the live trail. Walking, hiding, strikes, and mining stay on that live trail. Lasting claims, looks, and scores stay on the API, which listens on localhost beside it. Cloudflare proxies the site.
 
 The page shows API milliseconds beside the browser total, so Rattle speed stays visible. A trail-map speed panel calls health, season, and totals reads through the trail server.
 
-## Base
+## Snake art
 
-Live walking, bites, strikes, and mining stay off-chain. Base is for claims, gem ownership, transfers, attestations, and lasting proof.
+Every snake is drawn from its birth traits, by the same code in the game and in its pictures. It has three pictures: newborn, juvenile, and adult. The one for its age is under **Portrait** at camp.
 
-- Snake collection: ERC-721, max supply 10,000
-- Fees: ETH or native USDC, paid to the creator wallet. ETH amounts convert from the Chainlink ETH/USD feed at transaction time
-- Joining never spends credits or starts a transaction. Historical credit records remain read-only in the updated contract source.
-- Rare achievements, such as a clean crossing, can be written as attestations for 10 cents
-- Game rules stay immutable. Admin can pause, change the treasury wallet, and change the metadata base URI
-- Deploy and mint on Base Sepolia before Base mainnet. Gem mint stays closed until the gem fee dollar amount is chosen
+![Four snakes, each as a newborn, a juvenile, and an adult](docs/images/snake-stages.webp)
 
-Native USDC on Base is Circle's token `0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913`.
+The scene is the snake's birthplace, one of eleven. Most pupils are slits. The rarest are galaxies. Most fangs are ivory. The rarest are gold and crystal.
 
-### Trading and hosting fees
+Eleven epic sets, one for each birthplace, bring matching traits together. At most 10 snakes get each.
 
-The source contracts for both collections inherit `TrailTrading`. A direct resale sends 2.5% of the listed price to the configured treasury for hosting and the rest to the seller. A 20 USDC purchase sends 0.50 USDC to the treasury and 19.50 USDC to the seller. The fee rounds down to whole units of wei or millionths of a USDC. Listings too small to pay any fee are rejected. A failed payout reverses the sale. The operator uses the proceeds to pay hosting bills.
+![The eleven epic sets](docs/images/snake-epics.webp)
 
-The owner calls `list(tokenId, price, inUsdc)` or `cancel(tokenId)`. The buyer reads `listings(tokenId)` and calls `buy(tokenId, listingId)` with the exact ETH amount or prior USDC approval. Changing the listing invalidates the previous ID. Gifts clear listings and carry no fee. Outside marketplaces can read the same rate via [ERC-2981](https://eips.ethereum.org/EIPS/eip-2981). Payment on those platforms is voluntary.
+![The eleven birthplaces, the six kinds of pupil, and the eight kinds of fang](docs/images/snake-traits.webp)
 
-These changes are contract source only. The practice game has no trading screen or paid transactions. Existing deployments do not change. Before deployment, verify treasury, signer, native USDC and feed addresses, review the mint authorization and test the full flow on Base Sepolia. With Foundry available, run `TZ=UTC forge test --contracts contracts --use 0.8.28` from the project root. These tests use a local VM and simulated balances.
+- We draw the pictures before a snake is born, from the game's own 3D snake: see [`tools/snakes`](tools/snakes/stock.mjs). No player's browser takes part.
+- Our own server keeps the pictures. A picture's name is the hash of its contents, so nobody can find one before its snake is born.
+- The API chooses the traits: see `api/src/traits.rt`. `npm test` checks that the game can paint each one.
+- Local practice snakes have no pictures.
+
+An earlier version kept snakes as tokens on the Base blockchain, with their pictures on Arweave. It was never released. The work is kept on the [`onchain-snakes`](https://github.com/jtrefry/rattle-trail/tree/onchain-snakes) branch.
 
 ## Art
 

@@ -45,6 +45,18 @@
 
 testnet.rattletrail.com {
 	tls /etc/caddy/tls/testnet.pem /etc/caddy/tls/testnet.key
+
+	# The test snakes' pictures, put here by "npm run snakes". A name is the
+	# hash of its picture, so a picture never changes.
+	@picture path_regexp ^/pictures/[0-9a-f]{64}\.webp$
+	handle @picture {
+		root * /var/lib/rattle-pictures
+		uri strip_prefix /pictures
+		header Content-Type image/webp
+		header Cache-Control "public, max-age=31536000, immutable"
+		header X-Content-Type-Options nosniff
+		file_server
+	}
 	import trail
 }
 
@@ -52,33 +64,4 @@ testnet.rattletrail.com {
 linode.rattletrail.com {
 	tls /etc/caddy/tls/origin.pem /etc/caddy/tls/origin.key
 	import trail
-}
-
-# Outbound HTTPS for the Rattle server, which speaks only plain HTTP until
-# Rattle has TLS. Each port is bound to localhost and forwards to one fixed
-# upstream, so the server cannot be used to reach anywhere else. These are
-# the test profile's upstreams (Base Sepolia, ar.io Turbo).
-
-# Base Sepolia JSON-RPC.
-http://127.0.0.1:9101 {
-	bind 127.0.0.1
-	reverse_proxy https://sepolia.base.org {
-		header_up Host {upstream_hostport}
-	}
-}
-
-# Arweave uploads (Turbo).
-http://127.0.0.1:9102 {
-	bind 127.0.0.1
-	reverse_proxy https://upload.services.ar-io.dev {
-		header_up Host {upstream_hostport}
-	}
-}
-
-# Arweave gateway reads.
-http://127.0.0.1:9103 {
-	bind 127.0.0.1
-	reverse_proxy https://ar-io.dev {
-		header_up Host {upstream_hostport}
-	}
 }

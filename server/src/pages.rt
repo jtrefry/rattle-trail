@@ -41,15 +41,13 @@ impl Pages {
                 index = index.replace(&plain, &format!("\"{path}\""));
             }
         }
-        // The game draws through WebAssembly and a worker, and a wallet's
-        // browser reads the chain. Everything else stays on this origin.
-        let policy = format!(
-            "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; \
-trusted-types rattle-animal; style-src 'self'; img-src 'self' data: blob: {}; \
-connect-src 'self' blob: {}; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; \
-form-action 'self'; require-trusted-types-for 'script'",
-            config.profile.arweave_gateway, config.profile.rpc
-        );
+        // The game draws through WebAssembly and a worker. Everything it loads
+        // is on this origin.
+        let policy = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; \
+trusted-types rattle-animal; style-src 'self'; img-src 'self' data: blob:; \
+connect-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; \
+form-action 'self'; require-trusted-types-for 'script'"
+            .to_string();
         Ok(Pages {
             index: index.into_bytes(),
             root,
@@ -63,7 +61,7 @@ form-action 'self'; require-trusted-types-for 'script'",
     pub fn secure(&self, response: &mut Response) {
         secure(response);
         response.set_header("Content-Security-Policy", &self.policy);
-        // A wallet address or trail state never belongs in a referrer.
+        // Trail state never belongs in a referrer.
         response.set_header("Referrer-Policy", "no-referrer");
     }
 

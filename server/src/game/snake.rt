@@ -72,13 +72,14 @@ impl Stage {
 }
 
 /// The fields of a snake that other players see.
-const LOOKS: [&str; 16] = [
+const LOOKS: [&str; 20] = [
     "hue", "contrast", "build", "headMark", "homage", "palette", "pattern", "rare", "belly", "eye",
-    "tailBand", "markSeed", "rattleCount", "temperament", "stage", "ageDays",
+    "tailBand", "markSeed", "rattleCount", "temperament", "stage", "ageDays", "pupil",
+    "birthplace", "fangs", "epic",
 ];
-const TRAITS: [&str; 14] = [
+const TRAITS: [&str; 18] = [
     "palette", "pattern", "markSeed", "rare", "contrast", "belly", "eye", "tailBand", "rattleCount",
-    "build", "hue", "headMark", "homage", "temperament",
+    "build", "hue", "headMark", "homage", "temperament", "pupil", "birthplace", "fangs", "epic",
 ];
 
 fn fields_of(record: &Value, names: &[&str]) -> String {
@@ -132,7 +133,7 @@ impl SnakeInfo {
 
     /// A real snake with its own history, not a loaner.
     pub fn individual(&self) -> bool {
-        !self.id.is_empty() && self.id != "local" && self.id != "owned"
+        !self.id.is_empty() && self.id != "local"
     }
 
     pub fn set_birth(&mut self, birth: Pt) {

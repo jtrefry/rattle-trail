@@ -7,11 +7,10 @@
     "dev": "npm run build && npm run local",
     "local": "cd server && bazel build //:trail_server && RATTLE_ENV=local TRAIL_FAST=1 ./bazel-bin/trail_server",
     "test": "node --test",
+    "snakes": "node tools/snakes/stock.mjs",
     "test:hair": "node check-hair.mjs"
   },
   "devDependencies": {
-    "@noble/curves": "^1.8.1",
-    "@noble/hashes": "^1.7.1",
     "esbuild": "^0.25.0",
     "procedural-animals": "https://codeload.github.com/majidmanzarpour/threejs-procedural-animals/tar.gz/c95ae49346aa8e140a924376cec6cf0073d99512",
     "three": "0.186.0"

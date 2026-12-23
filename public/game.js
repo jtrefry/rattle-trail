@@ -58472,9 +58472,9 @@ void main() {
         }
         head.push({ name: part, part, bmin, bmax, h: hh, F: 6, rigidBone: "head" });
       };
-      const split2 = hornSplit(params, hornPath2(params, 1)) >= 0;
-      box4("horn", h, () => 0, (J8, n) => split2 ? J8 : n);
-      if (split2) box4("horntip", hT, (J8) => J8 - 2, (J8, n) => n);
+      const split = hornSplit(params, hornPath2(params, 1)) >= 0;
+      box4("horn", h, () => 0, (J8, n) => split ? J8 : n);
+      if (split) box4("horntip", hT, (J8) => J8 - 2, (J8, n) => n);
     }
     return {
       jobs: [
@@ -72370,12 +72370,12 @@ void main() {
     const x = t < 0.36 ? (0.36 - t) / 0.36 : (t - 0.36) / 0.64;
     return 1 - 0.25 * x ** (t < 0.36 ? 5 : 2.5) - 0.022 * Math.exp(-(((t - 0.74) / 0.06) ** 2));
   }
-  function rattleBox(end, tail, count, split2) {
-    const { high, y0, z0, long } = sizeOf(end, tail, count, split2), wide = high * 0.8 + (split2 ? high * APART + LEAN * long : 0);
+  function rattleBox(end, tail, count, split) {
+    const { high, y0, z0, long } = sizeOf(end, tail, count, split), wide = high * 0.8 + (split ? high * APART + LEAN * long : 0);
     return { bmin: [-wide, y0 - high * 1.15, z0 - long - high * 0.2], bmax: [wide, y0 + high * 1.15, z0 + high * 0.2] };
   }
-  function sculptRattle(model3, bone, end, tail, count, split2) {
-    const { sizes, starts } = ringsOf(count), { high, y0, z0, long } = sizeOf(end, tail, count, split2);
+  function sculptRattle(model3, bone, end, tail, count, split) {
+    const { sizes, starts } = ringsOf(count), { high, y0, z0, long } = sizeOf(end, tail, count, split);
     const rattle2 = (side) => {
       const shape = model3.ell({ bone, part: "rattle", group: "rattle", tag: "rattle", c: [0, y0, z0 - long / 2], r: [long, long, long], k: 0 });
       const ring = (i, x, y, s) => {
@@ -72399,7 +72399,7 @@ void main() {
         return d * high * 0.72;
       };
     };
-    if (split2) {
+    if (split) {
       rattle2(1);
       rattle2(-1);
     } else rattle2(0);
@@ -72407,7 +72407,7 @@ void main() {
     const sleeve = model3.ell({ bone, tag: "tailtip", c: [0, y0, (from + to) / 2], r: [high * 2, high * 2, long_], k: tail * 0.3 });
     sleeve.measure = (x, y, z) => {
       const t = clamp5((from - z) / long_, 0, 1), ease2 = t * t * (3 - 2 * t), lip = Math.max(0, t - 0.93) / 0.07;
-      const wide = tail * (1.04 + (split2 ? 0.62 : -0.02) * ease2) * (1 - 0.1 * lip * lip), tall = (tail + (high * 1.03 - tail) * ease2) * (1 - 0.06 * lip * lip);
+      const wide = tail * (1.04 + (split ? 0.62 : -0.02) * ease2) * (1 - 0.1 * lip * lip), tall = (tail + (high * 1.03 - tail) * ease2) * (1 - 0.06 * lip * lip);
       const mid2 = end[1] + (y0 - end[1]) * ease2, qx = x / wide, qy = (y - mid2) / tall, k0 = Math.hypot(qx, qy);
       const side = k0 * (k0 - 1) / Math.max(1e-6, Math.hypot(qx / wide, qy / tall));
       return Math.max(side, z - from, to - z) * 0.8;
@@ -72421,8 +72421,8 @@ void main() {
       WIDTHS = [6.8, 8.2, 9.5, 11.1, 12.3, 13.7, 14.3, 15];
       LEAN = 0.15;
       APART = 0.4;
-      sizeOf = (end, tail, count, split2) => {
-        const high = tail * (split2 ? 1.12 : 1.42);
+      sizeOf = (end, tail, count, split) => {
+        const high = tail * (split ? 1.12 : 1.42);
         return { high, y0: Math.max(end[1], high + 3e-4), z0: end[2] - tail * 0.52, long: ringsOf(count).starts[count] * high };
       };
     }
@@ -83648,13 +83648,13 @@ void RE_Direct_Eye(const in IncidentLight directLight, const in vec3 geometryPos
     return false;
   }
   function createMembranes(data, geometry, material, shadowMats, { castShadow = true, receiveShadow = true } = {}) {
-    const split2 = splitMembranes(data);
-    if (!split2) return null;
+    const split = splitMembranes(data);
+    if (!split) return null;
     const full = geometry.index;
-    const opaque = new BufferAttribute(split2.opaque, 1);
+    const opaque = new BufferAttribute(split.opaque, 1);
     const mg = new BufferGeometry();
     for (const k of Object.keys(geometry.attributes)) mg.setAttribute(k, geometry.attributes[k]);
-    mg.setIndex(new BufferAttribute(split2.membrane, 1));
+    mg.setIndex(new BufferAttribute(split.membrane, 1));
     mg.boundingSphere = geometry.boundingSphere;
     const mesh = new Mesh(mg, material);
     mesh.name = "membranes";
@@ -102069,381 +102069,6 @@ vec3 galaxy(vec2 q) {
     };
   }
 
-  // node_modules/@noble/hashes/esm/_assert.js
-  function anumber(n) {
-    if (!Number.isSafeInteger(n) || n < 0)
-      throw new Error("positive integer expected, got " + n);
-  }
-  function isBytes(a) {
-    return a instanceof Uint8Array || ArrayBuffer.isView(a) && a.constructor.name === "Uint8Array";
-  }
-  function abytes(b, ...lengths) {
-    if (!isBytes(b))
-      throw new Error("Uint8Array expected");
-    if (lengths.length > 0 && !lengths.includes(b.length))
-      throw new Error("Uint8Array expected of length " + lengths + ", got length=" + b.length);
-  }
-  function aexists(instance, checkFinished = true) {
-    if (instance.destroyed)
-      throw new Error("Hash instance has been destroyed");
-    if (checkFinished && instance.finished)
-      throw new Error("Hash#digest() has already been called");
-  }
-  function aoutput(out, instance) {
-    abytes(out);
-    const min = instance.outputLen;
-    if (out.length < min) {
-      throw new Error("digestInto() expects output buffer of length at least " + min);
-    }
-  }
-
-  // node_modules/@noble/hashes/esm/_u64.js
-  var U32_MASK64 = /* @__PURE__ */ BigInt(2 ** 32 - 1);
-  var _32n = /* @__PURE__ */ BigInt(32);
-  function fromBig(n, le = false) {
-    if (le)
-      return { h: Number(n & U32_MASK64), l: Number(n >> _32n & U32_MASK64) };
-    return { h: Number(n >> _32n & U32_MASK64) | 0, l: Number(n & U32_MASK64) | 0 };
-  }
-  function split(lst, le = false) {
-    let Ah = new Uint32Array(lst.length);
-    let Al = new Uint32Array(lst.length);
-    for (let i = 0; i < lst.length; i++) {
-      const { h, l } = fromBig(lst[i], le);
-      [Ah[i], Al[i]] = [h, l];
-    }
-    return [Ah, Al];
-  }
-  var rotlSH = (h, l, s) => h << s | l >>> 32 - s;
-  var rotlSL = (h, l, s) => l << s | h >>> 32 - s;
-  var rotlBH = (h, l, s) => l << s - 32 | h >>> 64 - s;
-  var rotlBL = (h, l, s) => h << s - 32 | l >>> 64 - s;
-
-  // node_modules/@noble/hashes/esm/utils.js
-  function u32(arr) {
-    return new Uint32Array(arr.buffer, arr.byteOffset, Math.floor(arr.byteLength / 4));
-  }
-  var isLE = /* @__PURE__ */ (() => new Uint8Array(new Uint32Array([287454020]).buffer)[0] === 68)();
-  function byteSwap(word) {
-    return word << 24 & 4278190080 | word << 8 & 16711680 | word >>> 8 & 65280 | word >>> 24 & 255;
-  }
-  function byteSwap32(arr) {
-    for (let i = 0; i < arr.length; i++) {
-      arr[i] = byteSwap(arr[i]);
-    }
-  }
-  function utf8ToBytes(str) {
-    if (typeof str !== "string")
-      throw new Error("utf8ToBytes expected string, got " + typeof str);
-    return new Uint8Array(new TextEncoder().encode(str));
-  }
-  function toBytes(data) {
-    if (typeof data === "string")
-      data = utf8ToBytes(data);
-    abytes(data);
-    return data;
-  }
-  var Hash = class {
-    // Safe version that clones internal state
-    clone() {
-      return this._cloneInto();
-    }
-  };
-  function wrapConstructor(hashCons) {
-    const hashC = (msg) => hashCons().update(toBytes(msg)).digest();
-    const tmp3 = hashCons();
-    hashC.outputLen = tmp3.outputLen;
-    hashC.blockLen = tmp3.blockLen;
-    hashC.create = () => hashCons();
-    return hashC;
-  }
-  function wrapXOFConstructorWithOpts(hashCons) {
-    const hashC = (msg, opts) => hashCons(opts).update(toBytes(msg)).digest();
-    const tmp3 = hashCons({});
-    hashC.outputLen = tmp3.outputLen;
-    hashC.blockLen = tmp3.blockLen;
-    hashC.create = (opts) => hashCons(opts);
-    return hashC;
-  }
-
-  // node_modules/@noble/hashes/esm/sha3.js
-  var SHA3_PI = [];
-  var SHA3_ROTL = [];
-  var _SHA3_IOTA = [];
-  var _0n = /* @__PURE__ */ BigInt(0);
-  var _1n = /* @__PURE__ */ BigInt(1);
-  var _2n = /* @__PURE__ */ BigInt(2);
-  var _7n = /* @__PURE__ */ BigInt(7);
-  var _256n = /* @__PURE__ */ BigInt(256);
-  var _0x71n = /* @__PURE__ */ BigInt(113);
-  for (let round = 0, R = _1n, x = 1, y = 0; round < 24; round++) {
-    [x, y] = [y, (2 * x + 3 * y) % 5];
-    SHA3_PI.push(2 * (5 * y + x));
-    SHA3_ROTL.push((round + 1) * (round + 2) / 2 % 64);
-    let t = _0n;
-    for (let j = 0; j < 7; j++) {
-      R = (R << _1n ^ (R >> _7n) * _0x71n) % _256n;
-      if (R & _2n)
-        t ^= _1n << (_1n << /* @__PURE__ */ BigInt(j)) - _1n;
-    }
-    _SHA3_IOTA.push(t);
-  }
-  var [SHA3_IOTA_H, SHA3_IOTA_L] = /* @__PURE__ */ split(_SHA3_IOTA, true);
-  var rotlH = (h, l, s) => s > 32 ? rotlBH(h, l, s) : rotlSH(h, l, s);
-  var rotlL = (h, l, s) => s > 32 ? rotlBL(h, l, s) : rotlSL(h, l, s);
-  function keccakP(s, rounds = 24) {
-    const B15 = new Uint32Array(5 * 2);
-    for (let round = 24 - rounds; round < 24; round++) {
-      for (let x = 0; x < 10; x++)
-        B15[x] = s[x] ^ s[x + 10] ^ s[x + 20] ^ s[x + 30] ^ s[x + 40];
-      for (let x = 0; x < 10; x += 2) {
-        const idx1 = (x + 8) % 10;
-        const idx0 = (x + 2) % 10;
-        const B0 = B15[idx0];
-        const B1 = B15[idx0 + 1];
-        const Th = rotlH(B0, B1, 1) ^ B15[idx1];
-        const Tl = rotlL(B0, B1, 1) ^ B15[idx1 + 1];
-        for (let y = 0; y < 50; y += 10) {
-          s[x + y] ^= Th;
-          s[x + y + 1] ^= Tl;
-        }
-      }
-      let curH = s[2];
-      let curL = s[3];
-      for (let t = 0; t < 24; t++) {
-        const shift = SHA3_ROTL[t];
-        const Th = rotlH(curH, curL, shift);
-        const Tl = rotlL(curH, curL, shift);
-        const PI10 = SHA3_PI[t];
-        curH = s[PI10];
-        curL = s[PI10 + 1];
-        s[PI10] = Th;
-        s[PI10 + 1] = Tl;
-      }
-      for (let y = 0; y < 50; y += 10) {
-        for (let x = 0; x < 10; x++)
-          B15[x] = s[y + x];
-        for (let x = 0; x < 10; x++)
-          s[y + x] ^= ~B15[(x + 2) % 10] & B15[(x + 4) % 10];
-      }
-      s[0] ^= SHA3_IOTA_H[round];
-      s[1] ^= SHA3_IOTA_L[round];
-    }
-    B15.fill(0);
-  }
-  var Keccak = class _Keccak extends Hash {
-    // NOTE: we accept arguments in bytes instead of bits here.
-    constructor(blockLen, suffix, outputLen, enableXOF = false, rounds = 24) {
-      super();
-      this.blockLen = blockLen;
-      this.suffix = suffix;
-      this.outputLen = outputLen;
-      this.enableXOF = enableXOF;
-      this.rounds = rounds;
-      this.pos = 0;
-      this.posOut = 0;
-      this.finished = false;
-      this.destroyed = false;
-      anumber(outputLen);
-      if (0 >= this.blockLen || this.blockLen >= 200)
-        throw new Error("Sha3 supports only keccak-f1600 function");
-      this.state = new Uint8Array(200);
-      this.state32 = u32(this.state);
-    }
-    keccak() {
-      if (!isLE)
-        byteSwap32(this.state32);
-      keccakP(this.state32, this.rounds);
-      if (!isLE)
-        byteSwap32(this.state32);
-      this.posOut = 0;
-      this.pos = 0;
-    }
-    update(data) {
-      aexists(this);
-      const { blockLen, state } = this;
-      data = toBytes(data);
-      const len2 = data.length;
-      for (let pos = 0; pos < len2; ) {
-        const take = Math.min(blockLen - this.pos, len2 - pos);
-        for (let i = 0; i < take; i++)
-          state[this.pos++] ^= data[pos++];
-        if (this.pos === blockLen)
-          this.keccak();
-      }
-      return this;
-    }
-    finish() {
-      if (this.finished)
-        return;
-      this.finished = true;
-      const { state, suffix, pos, blockLen } = this;
-      state[pos] ^= suffix;
-      if ((suffix & 128) !== 0 && pos === blockLen - 1)
-        this.keccak();
-      state[blockLen - 1] ^= 128;
-      this.keccak();
-    }
-    writeInto(out) {
-      aexists(this, false);
-      abytes(out);
-      this.finish();
-      const bufferOut = this.state;
-      const { blockLen } = this;
-      for (let pos = 0, len2 = out.length; pos < len2; ) {
-        if (this.posOut >= blockLen)
-          this.keccak();
-        const take = Math.min(blockLen - this.posOut, len2 - pos);
-        out.set(bufferOut.subarray(this.posOut, this.posOut + take), pos);
-        this.posOut += take;
-        pos += take;
-      }
-      return out;
-    }
-    xofInto(out) {
-      if (!this.enableXOF)
-        throw new Error("XOF is not possible for this instance");
-      return this.writeInto(out);
-    }
-    xof(bytes) {
-      anumber(bytes);
-      return this.xofInto(new Uint8Array(bytes));
-    }
-    digestInto(out) {
-      aoutput(out, this);
-      if (this.finished)
-        throw new Error("digest() was already called");
-      this.writeInto(out);
-      this.destroy();
-      return out;
-    }
-    digest() {
-      return this.digestInto(new Uint8Array(this.outputLen));
-    }
-    destroy() {
-      this.destroyed = true;
-      this.state.fill(0);
-    }
-    _cloneInto(to) {
-      const { blockLen, suffix, outputLen, rounds, enableXOF } = this;
-      to || (to = new _Keccak(blockLen, suffix, outputLen, enableXOF, rounds));
-      to.state32.set(this.state32);
-      to.pos = this.pos;
-      to.posOut = this.posOut;
-      to.finished = this.finished;
-      to.rounds = rounds;
-      to.suffix = suffix;
-      to.outputLen = outputLen;
-      to.enableXOF = enableXOF;
-      to.destroyed = this.destroyed;
-      return to;
-    }
-  };
-  var gen = (suffix, blockLen, outputLen) => wrapConstructor(() => new Keccak(blockLen, suffix, outputLen));
-  var sha3_224 = /* @__PURE__ */ gen(6, 144, 224 / 8);
-  var sha3_256 = /* @__PURE__ */ gen(6, 136, 256 / 8);
-  var sha3_384 = /* @__PURE__ */ gen(6, 104, 384 / 8);
-  var sha3_512 = /* @__PURE__ */ gen(6, 72, 512 / 8);
-  var keccak_224 = /* @__PURE__ */ gen(1, 144, 224 / 8);
-  var keccak_256 = /* @__PURE__ */ gen(1, 136, 256 / 8);
-  var keccak_384 = /* @__PURE__ */ gen(1, 104, 384 / 8);
-  var keccak_512 = /* @__PURE__ */ gen(1, 72, 512 / 8);
-  var genShake = (suffix, blockLen, outputLen) => wrapXOFConstructorWithOpts((opts = {}) => new Keccak(blockLen, suffix, opts.dkLen === void 0 ? outputLen : opts.dkLen, true));
-  var shake128 = /* @__PURE__ */ genShake(31, 168, 128 / 8);
-  var shake256 = /* @__PURE__ */ genShake(31, 136, 256 / 8);
-
-  // src/client/chain.js
-  var BASE_SEPOLIA = "0x14a34";
-  var BASE_MAINNET = "0x2105";
-  async function sendMint(pass, pay) {
-    if (!window.ethereum) throw new Error("A Base wallet is needed to mint.");
-    if (!pass.contract) throw new Error("The Base collection is not deployed yet.");
-    await ensureChain(pass.chainId);
-    const from = await account();
-    if (pay === "usdc") {
-      await approveUsdc(pass.usdc, pass.contract, usdcAmount(pass.feeUsdCents || 100), from);
-      const data2 = encodeMintUsdc(pass.id, pass.expiry, pass.signature);
-      return sendAndWait({ from, to: pass.contract, data: data2 });
-    }
-    const fee = await ethFee(pass.contract, pass.feeUsdCents || 100);
-    const data = encodeMint(pass.id, pass.expiry, pass.signature);
-    return sendAndWait({ from, to: pass.contract, data, value: fee });
-  }
-  async function sendAttest(contract, runId, pay, usdc) {
-    if (!window.ethereum) throw new Error("A Base wallet is needed to attest.");
-    if (!contract) throw new Error("The play contract is not deployed yet.");
-    const config2 = await fetch("/config").then((response) => response.json());
-    await ensureChain(config2.chainId);
-    const from = await account();
-    const key = keccakHex(runId);
-    if (pay === "usdc") {
-      await approveUsdc(usdc || config2.usdc, contract, usdcAmount(10), from);
-      const data2 = "0x" + selector("attestWithUsdc(bytes32)") + key;
-      return sendAndWait({ from, to: contract, data: data2 });
-    }
-    const fee = await ethFee(contract, 10);
-    const data = "0x" + selector("attest(bytes32)") + key;
-    return sendAndWait({ from, to: contract, data, value: fee });
-  }
-  async function ensureChain(chainId) {
-    const want = String(chainId) === "8453" ? BASE_MAINNET : BASE_SEPOLIA;
-    const current = await window.ethereum.request({ method: "eth_chainId" });
-    if (current === want) return;
-    await window.ethereum.request({ method: "wallet_switchEthereumChain", params: [{ chainId: want }] });
-  }
-  async function account() {
-    const accounts = await window.ethereum.request({ method: "eth_requestAccounts" });
-    if (!accounts || !accounts[0]) throw new Error("A Base wallet is needed.");
-    return accounts[0];
-  }
-  async function approveUsdc(usdc, spender, amount, from) {
-    if (!usdc) throw new Error("USDC is not configured.");
-    const data = "0x095ea7b3" + spender.replace(/^0x/, "").toLowerCase().padStart(64, "0") + amount.toString(16).padStart(64, "0");
-    await sendAndWait({ from, to: usdc, data });
-  }
-  async function ethFee(contract, usdCents) {
-    const data = "0x" + selector("ethFee(uint256)") + BigInt(usdCents).toString(16).padStart(64, "0");
-    const quote = await window.ethereum.request({ method: "eth_call", params: [{ to: contract, data }, "latest"] });
-    if (!/^0x[0-9a-f]{64}$/i.test(quote) || !BigInt(quote)) throw new Error("The ETH price is unavailable.");
-    return "0x" + BigInt(quote).toString(16);
-  }
-  async function sendAndWait(tx) {
-    const hash = await window.ethereum.request({ method: "eth_sendTransaction", params: [tx] });
-    for (let i = 0; i < 40; i += 1) {
-      const receipt = await window.ethereum.request({ method: "eth_getTransactionReceipt", params: [hash] });
-      if (receipt) {
-        if (receipt.status !== "0x1") throw new Error("The Base transaction failed.");
-        return hash;
-      }
-      await new Promise((resolve) => setTimeout(resolve, 1500));
-    }
-    throw new Error("Still waiting on Base. The trail records your find when the transaction lands.");
-  }
-  function encodeMint(id, expiry, signature) {
-    return encodeCall("mint(bytes32,uint256,bytes)", id, expiry, signature);
-  }
-  function encodeMintUsdc(id, expiry, signature) {
-    return encodeCall("mintWithUsdc(bytes32,uint256,bytes)", id, expiry, signature);
-  }
-  function encodeCall(sig, id, expiry, signature) {
-    const idHex = keccakHex(id);
-    const exp = BigInt(expiry).toString(16).padStart(64, "0");
-    const sigHex = String(signature || "").replace(/^0x/, "");
-    const offset = (32 * 3).toString(16).padStart(64, "0");
-    const len2 = (sigHex.length / 2).toString(16).padStart(64, "0");
-    const padded = sigHex.padEnd(Math.ceil(sigHex.length / 64) * 64, "0");
-    return `0x${selector(sig)}${idHex}${exp}${offset}${len2}${padded}`;
-  }
-  function usdcAmount(usdCents) {
-    return BigInt(usdCents) * 10000n;
-  }
-  function selector(sig) {
-    return [...keccak_256(new TextEncoder().encode(sig)).slice(0, 4)].map((b) => b.toString(16).padStart(2, "0")).join("");
-  }
-  function keccakHex(value) {
-    return [...keccak_256(new TextEncoder().encode(String(value)))].map((b) => b.toString(16).padStart(2, "0")).join("");
-  }
-
   // src/client/navigation.js
   function directionArrow(bearing) {
     return ["\u2191", "\u2196", "\u2190", "\u2199", "\u2193", "\u2198", "\u2192", "\u2197"][(Math.round(bearing * 4 / Math.PI) % 8 + 8) % 8];
@@ -102641,18 +102266,12 @@ vec3 galaxy(vec2 q) {
   config.then((settings) => {
     practice = settings.practice;
     $2("practice").hidden = !practice;
-    $2("connect").hidden = practice;
-    $2("payments").hidden = practice;
     $2("speed").hidden = practice;
     if (practice) {
       $2("start-point").add(new Option("River \xB7 Fishing practice", 3));
       MINES.forEach((m, i) => $2("start-point").add(new Option(m.name + " \xB7 Upper cave practice", 4 + i)));
       $2("start-point").add(new Option("Cabin \xB7 Chase practice", 6));
-      $2("wallet").value = "0x" + "1".repeat(40);
       $2("name").value = "Scout";
-      $2("claim-gem").textContent = "Take gem \xB7 Reveal habitat F";
-    } else {
-      $2("claim-gem").textContent = "Mint gem";
     }
     $2("sign").disabled = false;
   }).catch(() => showGateError("Could not load the trail. Refresh to retry."));
@@ -102666,7 +102285,7 @@ vec3 galaxy(vec2 q) {
       const response = await fetch("/look");
       if (!response.ok) throw new Error("Your saved hiker is unavailable. Try again.");
       writeLookForm(normalizeLook(await response.json()));
-      if (practice) await loadCollection();
+      await loadCollection();
       $2("player-name").textContent = $2("name").value;
       $2("signin").hidden = true;
       $2("outfit").hidden = false;
@@ -102702,12 +102321,21 @@ vec3 galaxy(vec2 q) {
     showMarks(life);
     $2("swap-button").hidden = !practice || !specimens.length;
     if (life) $2("life-button").textContent = distinction(life) + " \xB7 History";
+    $2("portrait-button").hidden = !snake.pictures;
     $2("snake-stage").textContent = chosen ? snake.stage : "Starter \xB7 On loan";
     $2("snake-description").textContent = snake.stage === "newborn" ? "Stay within eight meters of your nest. Your range grows as you age." : "Follow newborn scent and press F to coil beside a snake. Stay still to bond and add it to your collection. You can also ambush hikers and hunt prey.";
     snakePreview ||= createSnakePreview($2("diamondback"), $2("snake-loading"));
     snakePreview.show(snake);
   }
   $2("snake-choice").onchange = showSnake;
+  $2("portrait-button").onclick = () => {
+    const snake = specimens.find((item) => item.id === $2("snake-choice").value);
+    $2("portrait-name").textContent = snakeName(snake);
+    $2("portrait-picture").src = `/pictures/${snake.pictures[["newborn", "juvenile", "adult"].indexOf(snake.stage)]}.webp`;
+    $2("portrait-picture").alt = snakeTraits(snake);
+    $2("portrait-traits").textContent = snakeTraits(snake) + (snake.birthplace ? " \xB7 Birthplace: " + words(snake.birthplace) : "");
+    $2("portrait").showModal();
+  };
   $2("life-button").onclick = () => inspect(records.get($2("snake-choice").value));
   setupSwaps({ selection: () => $2("snake-choice").value, record: (id) => records.get(id), refresh: loadCollection });
   for (const option of ["hiker", "snake"]) {
@@ -102938,7 +102566,7 @@ vec3 galaxy(vec2 q) {
     drawStandings();
     $2("ranks").showModal();
     try {
-      const response = await fetch("/wallet-status");
+      const response = await fetch("/account");
       if (!response.ok) throw Error();
       rankings = (await response.json()).rankings;
       drawStandings();
@@ -102947,22 +102575,27 @@ vec3 galaxy(vec2 q) {
     }
   };
   async function loadCollection(preferred = "") {
-    const status = await fetch("/wallet-status", { headers: { "X-Role-Offer": "yes" } });
-    if (!status.ok) throw Error("Your local collection could not be loaded.");
-    const account2 = await status.json();
-    const { collection = [], clues = [] } = account2;
+    const status = await fetch("/account", { headers: { "X-Role-Offer": "yes" } });
+    if (!status.ok) throw Error("Your snakes could not be loaded. Try again.");
+    const account = await status.json();
+    const { collection = [], clues = [] } = account;
     specimens = collection;
-    foundForms = account2.found ?? knownForms(collection);
-    records = new Map(account2.records.map((row) => [row.id, row]));
+    if (!practice) {
+      $2("snake-choice").replaceChildren(...collection.map((snake) => new Option(snakeName(snake), snake.id)));
+      if (role === "snake" && !$2("outfit").hidden) showSnake();
+      return;
+    }
+    foundForms = account.found ?? knownForms(collection);
+    records = new Map(account.records.map((row) => [row.id, row]));
     savedLeads = clues;
-    displayOffer(account2);
+    displayOffer(account);
     $2("snake-journal").hidden = $2("journal").hidden = false;
     $2("snake-journal").textContent = $2("journal").textContent = "Field guide \xB7 " + foundForms.length + "/" + GUIDE.length;
     $2("collection").hidden = !collection.length;
     $2("collection").firstChild.textContent = "Choose your snake \xB7 " + knownForms(collection).length + "/" + GUIDE.length + " patterns owned";
     $2("snake-choice").replaceChildren(new Option("Starter adult \xB7 On loan", ""));
     for (const snake of collection) {
-      $2("snake-choice").add(new Option((leadFor(snake.lineage)?.name || "Diamondback") + " #" + snake.markSeed + " \xB7 " + snake.stage, snake.id));
+      $2("snake-choice").add(new Option(snakeName(snake) + " \xB7 " + snake.stage, snake.id));
     }
     if (records.has(preferred)) $2("snake-choice").value = preferred;
     if (role === "snake" && !$2("outfit").hidden) showSnake();
@@ -102970,13 +102603,13 @@ vec3 galaxy(vec2 q) {
   setInterval(async () => {
     if (!practice || gate.hidden || $2("outfit").hidden || $2("start").disabled || document.hidden) return;
     try {
-      const status = await fetch("/wallet-status", { headers: { "X-Role-Offer": "yes" } });
+      const status = await fetch("/account", { headers: { "X-Role-Offer": "yes" } });
       if (status.ok && !gate.hidden) displayOffer(await status.json());
     } catch {
     }
   }, 45e3);
   function returnToCamp(message) {
-    if (practice) loadCollection().catch(() => showGateError("Sign in again to refresh your snakes."));
+    loadCollection().catch(() => showGateError("Your snakes could not be loaded. Go back and continue again."));
     audio.quiet();
     clearInterval(heartbeat);
     cancelAnimationFrame(frameId);
@@ -102993,8 +102626,6 @@ vec3 galaxy(vec2 q) {
     $2("start").textContent = "Enter the trail \u2192";
     if (message) showGateError(message);
   }
-  document.getElementById("connect").addEventListener("click", connectWallet);
-  document.getElementById("attest").addEventListener("click", attestClean);
   document.getElementById("claim").addEventListener("click", () => claimFind("snake"));
   document.getElementById("hide").addEventListener("click", () => send({ type: "hide" }));
   document.getElementById("rattle").addEventListener("click", () => send({ type: "rattle" }));
@@ -103081,34 +102712,9 @@ vec3 galaxy(vec2 q) {
       frameId = requestAnimationFrame(frame);
     }
   });
-  async function connectWallet() {
-    if (!window.ethereum) {
-      showGateError("A Base wallet is needed to sign in.");
-      return;
-    }
-    const accounts = await window.ethereum.request({ method: "eth_requestAccounts" });
-    if (accounts && accounts[0]) document.getElementById("wallet").value = accounts[0];
-  }
   async function openSession() {
-    const wallet = document.getElementById("wallet").value.trim().toLowerCase();
-    const issuedAt = Date.now();
-    const payload = { wallet, issuedAt };
-    if (!practice && window.ethereum) {
-      const message = `Rattle Trail sign-in ${wallet} ${issuedAt}`;
-      payload.signature = await window.ethereum.request({
-        method: "personal_sign",
-        params: [message, wallet]
-      });
-    }
-    const response = await fetch("/session", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload)
-    });
-    if (!response.ok) {
-      const body = await response.json().catch(() => ({}));
-      throw new Error(body.error || "Sign in with a Base wallet to enter the trail.");
-    }
+    const response = await fetch("/session", { method: "POST" });
+    if (!response.ok) throw new Error("The trail could not sign you in. Try again.");
   }
   async function start() {
     const error2 = document.getElementById("gate-error");
@@ -103119,7 +102725,7 @@ vec3 galaxy(vec2 q) {
       $2("start").textContent = "Opening trail\u2026";
       if (role === "hiker") await saveLook(true);
     } catch (err) {
-      showGateError(err.message || "Sign in with a Base wallet to enter the trail.");
+      showGateError(err.message || "The trail could not open. Try again.");
       return;
     }
     const protocol = location.protocol === "https:" ? "wss" : "ws";
@@ -103143,7 +102749,7 @@ vec3 galaxy(vec2 q) {
       let ping = 0;
       heartbeat = setInterval(() => {
         const now3 = performance.now();
-        const bonding = you?.bond && (practice || you.bond.ms > 0);
+        const bonding = Boolean(you?.bond);
         const refresh = you && (you.carrying || you.carriedBy || cabinZone(you) && !you.cellar || nearFishing(you) || mineAt(you.x) || you.kit?.cooking) && now3 - staminaAt > 120;
         if (now3 >= ping || you && !you.finished && !document.hidden && (bonding || refresh)) {
           send({ type: "heartbeat" });
@@ -103351,7 +102957,7 @@ vec3 galaxy(vec2 q) {
     $2("mine").hidden = you.drill || !vein || !you.pick || you.collected.includes(vein.id) || data.gems.length > 0 || !needsStone(you.guide, vein.id);
     $2("claim-gem").hidden = you.drill || !vein || !data.gems.length;
     $2("claim").hidden = !you.bond && !data.newborns.some((n) => n.inReach);
-    $2("claim").firstChild.textContent = hiker ? "Claim newborn" : !you.bond ? "Coil and bond" : !practice && you.bond.ms === 0 ? "Mint bonded snake" : "Cancel bond";
+    $2("claim").firstChild.textContent = hiker ? "Claim newborn" : !you.bond ? "Coil and bond" : "Cancel bond";
     $2("bond-meter").hidden = !you.bond;
     if (vein && you.pick && !atRock) {
       setView("eyes");
@@ -103397,7 +103003,6 @@ vec3 galaxy(vec2 q) {
       const unlocked = you.journal ? you.journal.leads.length - myJournal.leads.length : 0;
       if (unlocked > 0) $2("tally").textContent += " \xB7 " + unlocked + " new habitat clue" + (unlocked === 1 ? "" : "s");
       $2("record").textContent = you.scoreSaved ? `${Math.floor((runEnded - runStarted) / 1e3)} seconds \xB7 ${you.bites + (you.healed || 0)} bites${you.collected.length ? " \xB7 Gems " + you.collected.length : ""}` : "The trail recorded your score. The private API could not confirm the save.";
-      $2("attest").hidden = practice || !you.clean;
       for (const dialog of document.querySelectorAll("dialog[open]")) dialog.close();
       audio.quiet();
       if (you.bites < 3 && you.scoreSaved) audio.crossing();
@@ -103464,7 +103069,7 @@ vec3 galaxy(vec2 q) {
       if (you.bond) {
         const remaining = Math.max(0, you.bond.ms - performance.now() + staminaAt);
         $2("bond-meter").firstChild.style.transform = "scaleX(" + (1 - remaining / you.bond.duration) + ")";
-        return !practice && you.bond.ms === 0 ? "Bond ready \xB7 Confirm mint" : "Hold still \xB7 Bonding " + (remaining / 1e3).toFixed(1) + " s";
+        return "Hold still \xB7 Bonding " + (remaining / 1e3).toFixed(1) + " s";
       }
       if (!$2("claim").hidden) return "Newborn in reach \xB7 Stay still to bond";
       if (you.passageUntil) return "Slipping through the fissure\u2026";
@@ -103680,52 +103285,25 @@ vec3 galaxy(vec2 q) {
     const line = nearby.traits ? snakeTraits({ ...nearby.traits, stage: nearby.stage || nearby.traits.stage }) : snakeTraits(nearby);
     return nearby.unclaimed ? `unclaimed \xB7 ${line}` : line;
   }
+  function words(name) {
+    return name.replace(/[A-Z]/g, (letter) => " " + letter.toLowerCase());
+  }
+  function snakeName(snake) {
+    return (leadFor(snake.lineage)?.name || "Diamondback") + " #" + snake.markSeed;
+  }
   function snakeTraits(traits) {
-    const parts2 = [traits.epic ? "epic " + traits.epic.replace(/[A-Z]/g, (letter) => " " + letter.toLowerCase()) : "", traits.palette, traits.pattern, traits.rare, traits.pupil && traits.pupil !== "slit" ? traits.pupil + " eyes" : "", traits.fangs && traits.fangs !== "ivory" ? traits.fangs + " fangs" : "", traits.distinction, traits.stage, traits.ageDays != null ? `${traits.ageDays}d` : ""].filter(Boolean);
+    const parts2 = [traits.epic ? "epic " + words(traits.epic) : "", traits.palette, traits.pattern, traits.rare, traits.pupil && traits.pupil !== "slit" ? traits.pupil + " eyes" : "", traits.fangs && traits.fangs !== "ivory" ? traits.fangs + " fangs" : "", traits.distinction, traits.stage, traits.ageDays != null ? `${traits.ageDays}d` : ""].filter(Boolean);
     return parts2.join(" \xB7 ");
   }
-  async function claimFind(kind) {
+  function claimFind(kind) {
     const item = kind === "gem" ? (view.gems || []).find((gem) => gem.found) : view.newborns.find((n) => n.inReach && (!you.bond || n.id === you.bond.id));
     if (kind === "snake" && role === "snake") {
       routeTarget = null;
-      if (you.bond && (practice || you.bond.ms > 0)) return send({ type: "cancelBond" });
-      if (!you.bond && item) return send({ type: "bond", id: item.id });
+      if (you.bond) return send({ type: "cancelBond" });
+      if (item) return send({ type: "bond", id: item.id });
     }
-    if (practice && item) return send({ type: "claim", kind, id: item.id, tx: "local" });
-    if (!item) {
-      statusEl.textContent = kind === "gem" ? "Find a gem in the mineshaft first." : "Find a newborn first.";
-      return;
-    }
-    try {
-      const response = await fetch("/claim-pass", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ kind, id: item.id })
-      });
-      const pass = await response.json();
-      if (!response.ok) throw new Error(pass.error || "Claim stays closed.");
-      const tx = pass.local ? "local" : await sendMint(pass, payMethod());
-      send({ type: "claim", kind, id: item.id, tx });
-    } catch (error2) {
-      notice(error2.message || "Claim stays closed.");
-    }
-  }
-  async function attestClean() {
-    if (!you || !you.clean) {
-      statusEl.textContent = "Finish a clean crossing before attesting.";
-      return;
-    }
-    try {
-      const config2 = await fetch("/config").then((response) => response.json());
-      await sendAttest(config2.play, you.id, payMethod(), config2.usdc);
-      statusEl.textContent = "Clean crossing attested on Base.";
-    } catch (error2) {
-      statusEl.textContent = error2.message || "A Base wallet is needed to attest.";
-    }
-  }
-  function payMethod() {
-    const selected = document.querySelector("input[name=pay]:checked");
-    return selected ? selected.value : "eth";
+    if (item) return send({ type: "claim", kind, id: item.id });
+    statusEl.textContent = kind === "gem" ? "Find a gem in the mineshaft first." : "Find a newborn first.";
   }
   function jumpBite() {
     const yaw = world ? world.yaw() : 0;
@@ -103858,7 +103436,4 @@ three/build/three.module.js:
    * Copyright 2010-2026 Three.js Authors
    * SPDX-License-Identifier: MIT
    *)
-
-@noble/hashes/esm/utils.js:
-  (*! noble-hashes - MIT License (c) 2022 Paul Miller (paulmillr.com) *)
 */

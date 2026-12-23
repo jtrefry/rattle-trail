@@ -1,7 +1,7 @@
 // Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
-//! The private Rattle Trail API: lasting snake, gem, score, and hiker
+//! The private Rattle Trail API: lasting snake, score, and hiker
 //! records, built on rattle-tiny-api. Only the trail server calls it.
 
 #![dialect(Rust)]

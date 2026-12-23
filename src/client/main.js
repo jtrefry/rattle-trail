@@ -9,7 +9,6 @@ import { createSnakePreview } from "./specimen.js";
 import { LEAD_COST } from "../standings.js";
 import { AMETHYST, GUIDE, knownForms, leadFor, needsStone, tracking } from "../field-guide.js";
 import { createAudio } from "./audio.js";
-import { sendAttest, sendMint } from "./chain.js";
 import { BANKS, CAST_MS, castPoint, gathering, nearFishing } from "../fishing.js";
 import { fissureAt } from "../passages.js";
 import { tools, cabinName, nearHatch } from "../pack.js";
@@ -60,18 +59,12 @@ const config = fetch("/config").then(response => response.json());
 config.then(settings => {
   practice = settings.practice;
   $("practice").hidden = !practice;
-  $("connect").hidden = practice;
-  $("payments").hidden = practice;
   $("speed").hidden = practice;
   if (practice) {
     $("start-point").add(new Option("River · Fishing practice",3));
     MINES.forEach((m,i)=>$("start-point").add(new Option(m.name+" · Upper cave practice",4+i)));
     $("start-point").add(new Option("Cabin · Chase practice",6));
-    $("wallet").value = "0x" + "1".repeat(40);
     $("name").value = "Scout";
-    $("claim-gem").textContent = "Take gem · Reveal habitat F";
-  } else {
-    $("claim-gem").textContent = "Mint gem";
   }
   $("sign").disabled = false;
 }).catch(() => showGateError("Could not load the trail. Refresh to retry."));
@@ -86,7 +79,7 @@ $("signin").onsubmit = async event => {
     const response = await fetch("/look");
     if (!response.ok) throw new Error("Your saved hiker is unavailable. Try again.");
     writeLookForm(normalizeLook(await response.json()));
-    if (practice) await loadCollection();
+    await loadCollection();
     $("player-name").textContent = $("name").value;
     $("signin").hidden = true;
     $("outfit").hidden = false;
@@ -122,6 +115,7 @@ function showSnake() {
   showMarks(life);
   $("swap-button").hidden=!practice || !specimens.length;
   if (life) $("life-button").textContent=distinction(life)+" · History";
+  $("portrait-button").hidden=!snake.pictures;
   $("snake-stage").textContent = chosen ? snake.stage : "Starter · On loan";
   $("snake-description").textContent = snake.stage === "newborn"
     ? "Stay within eight meters of your nest. Your range grows as you age."
@@ -130,6 +124,15 @@ function showSnake() {
   snakePreview.show(snake);
 }
 $("snake-choice").onchange = showSnake;
+// Each snake has a picture for each age, in the scene of its birthplace.
+$("portrait-button").onclick=()=>{
+  const snake=specimens.find(item=>item.id===$("snake-choice").value);
+  $("portrait-name").textContent=snakeName(snake);
+  $("portrait-picture").src=`/pictures/${snake.pictures[["newborn","juvenile","adult"].indexOf(snake.stage)]}.webp`;
+  $("portrait-picture").alt=snakeTraits(snake);
+  $("portrait-traits").textContent=snakeTraits(snake)+(snake.birthplace ? " · Birthplace: "+words(snake.birthplace) : "");
+  $("portrait").showModal();
+};
 $("life-button").onclick=()=>inspect(records.get($("snake-choice").value));
 setupSwaps({selection:()=>$("snake-choice").value,record:id=>records.get(id),refresh:loadCollection});
 for (const option of ["hiker", "snake"]) {
@@ -379,7 +382,7 @@ $("camp-ranks").onclick=$("menu-ranks").onclick=async ()=>{
   drawStandings();
   $("ranks").showModal();
   try {
-    const response=await fetch("/wallet-status");
+    const response=await fetch("/account");
     if (!response.ok) throw Error();
     rankings=(await response.json()).rankings;
     drawStandings();
@@ -389,11 +392,17 @@ $("camp-ranks").onclick=$("menu-ranks").onclick=async ()=>{
 };
 
 async function loadCollection(preferred="") {
-  const status = await fetch("/wallet-status",{headers:{"X-Role-Offer":"yes"}});
-  if (!status.ok) throw Error("Your local collection could not be loaded.");
+  const status = await fetch("/account",{headers:{"X-Role-Offer":"yes"}});
+  if (!status.ok) throw Error("Your snakes could not be loaded. Try again.");
   const account=await status.json();
   const {collection=[],clues=[]} = account;
   specimens = collection;
+  if (!practice) {
+    // The live trail always takes the newest snake.
+    $("snake-choice").replaceChildren(...collection.map(snake=>new Option(snakeName(snake),snake.id)));
+    if (role==="snake" && !$("outfit").hidden) showSnake();
+    return;
+  }
   foundForms=account.found ?? knownForms(collection);
   records=new Map(account.records.map(row=>[row.id,row]));
   savedLeads = clues;
@@ -404,7 +413,7 @@ async function loadCollection(preferred="") {
   $("collection").firstChild.textContent="Choose your snake · "+knownForms(collection).length+"/"+GUIDE.length+" patterns owned";
   $("snake-choice").replaceChildren(new Option("Starter adult · On loan",""));
   for (const snake of collection) {
-    $("snake-choice").add(new Option((leadFor(snake.lineage)?.name || "Diamondback") + " #" + snake.markSeed + " · " + snake.stage,snake.id));
+    $("snake-choice").add(new Option(snakeName(snake) + " · " + snake.stage,snake.id));
   }
   if (records.has(preferred)) $("snake-choice").value=preferred;
   if (role==="snake" && !$("outfit").hidden) showSnake();
@@ -413,13 +422,13 @@ async function loadCollection(preferred="") {
 setInterval(async ()=>{
   if (!practice || gate.hidden || $("outfit").hidden || $("start").disabled || document.hidden) return;
   try {
-    const status=await fetch("/wallet-status",{headers:{"X-Role-Offer":"yes"}});
+    const status=await fetch("/account",{headers:{"X-Role-Offer":"yes"}});
     if (status.ok && !gate.hidden) displayOffer(await status.json());
   } catch { /* Keep the last offer while reconnecting. */ }
 },45000);
 
 function returnToCamp(message) {
-  if (practice) loadCollection().catch(() => showGateError("Sign in again to refresh your snakes."));
+  loadCollection().catch(() => showGateError("Your snakes could not be loaded. Go back and continue again."));
   audio.quiet();
   clearInterval(heartbeat);
   cancelAnimationFrame(frameId);
@@ -436,8 +445,6 @@ function returnToCamp(message) {
   $("start").textContent = "Enter the trail →";
   if (message) showGateError(message);
 }
-document.getElementById("connect").addEventListener("click", connectWallet);
-document.getElementById("attest").addEventListener("click", attestClean);
 document.getElementById("claim").addEventListener("click", () => claimFind("snake"));
 document.getElementById("hide").addEventListener("click", () => send({ type: "hide" }));
 document.getElementById("rattle").addEventListener("click", () => send({ type: "rattle" }));
@@ -524,35 +531,10 @@ document.addEventListener("visibilitychange", () => {
   }
 });
 
-async function connectWallet() {
-  if (!window.ethereum) {
-    showGateError("A Base wallet is needed to sign in.");
-    return;
-  }
-  const accounts = await window.ethereum.request({ method: "eth_requestAccounts" });
-  if (accounts && accounts[0]) document.getElementById("wallet").value = accounts[0];
-}
-
+/** The server knows this browser by a signed cookie, and makes a new account without one. */
 async function openSession() {
-  const wallet = document.getElementById("wallet").value.trim().toLowerCase();
-  const issuedAt = Date.now();
-  const payload = { wallet, issuedAt };
-  if (!practice && window.ethereum) {
-    const message = `Rattle Trail sign-in ${wallet} ${issuedAt}`;
-    payload.signature = await window.ethereum.request({
-      method: "personal_sign",
-      params: [message, wallet],
-    });
-  }
-  const response = await fetch("/session", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(payload),
-  });
-  if (!response.ok) {
-    const body = await response.json().catch(() => ({}));
-    throw new Error(body.error || "Sign in with a Base wallet to enter the trail.");
-  }
+  const response = await fetch("/session", { method: "POST" });
+  if (!response.ok) throw new Error("The trail could not sign you in. Try again.");
 }
 
 async function start() {
@@ -564,7 +546,7 @@ async function start() {
     $("start").textContent = "Opening trail…";
     if (role === "hiker") await saveLook(true);
   } catch (err) {
-    showGateError(err.message || "Sign in with a Base wallet to enter the trail.");
+    showGateError(err.message || "The trail could not open. Try again.");
     return;
   }
   const protocol = location.protocol === "https:" ? "wss" : "ws";
@@ -591,7 +573,7 @@ async function start() {
       const now=performance.now();
       // The trainer can send views faster than the ordinary heartbeat.
       // Keep checking the coil until the server confirms completion.
-      const bonding=you?.bond && (practice || you.bond.ms>0);
+      const bonding=Boolean(you?.bond);
       const refresh=you && (you.carrying || you.carriedBy || cabinZone(you) && !you.cellar || nearFishing(you) || mineAt(you.x) || you.kit?.cooking) && now-staminaAt>120;
       if (now>=ping || (you && !you.finished && !document.hidden && (bonding || refresh))) {
         send({type:"heartbeat"});
@@ -811,8 +793,7 @@ function applyView(data) {
     !needsStone(you.guide,vein.id);
   $("claim-gem").hidden = you.drill || !vein || !data.gems.length;
   $("claim").hidden = !you.bond && !data.newborns.some(n=>n.inReach);
-  $("claim").firstChild.textContent=hiker ? "Claim newborn" : !you.bond ? "Coil and bond" :
-    !practice && you.bond.ms===0 ? "Mint bonded snake" : "Cancel bond";
+  $("claim").firstChild.textContent=hiker ? "Claim newborn" : !you.bond ? "Coil and bond" : "Cancel bond";
   $("bond-meter").hidden=!you.bond;
   if (vein && you.pick && !atRock) {
     setView("eyes");
@@ -863,7 +844,6 @@ function showResult() {
     $("record").textContent = you.scoreSaved
       ? `${Math.floor((runEnded - runStarted)/1000)} seconds · ${you.bites+(you.healed || 0)} bites${you.collected.length ? " · Gems " + you.collected.length : ""}`
       : "The trail recorded your score. The private API could not confirm the save.";
-    $("attest").hidden = practice || !you.clean;
     for (const dialog of document.querySelectorAll("dialog[open]")) dialog.close();
     audio.quiet();
     if (you.bites<3 && you.scoreSaved) audio.crossing();
@@ -937,8 +917,7 @@ function fieldAction(now) {
     if (you.bond) {
       const remaining=Math.max(0,you.bond.ms-performance.now()+staminaAt);
       $("bond-meter").firstChild.style.transform="scaleX("+(1-remaining/you.bond.duration)+")";
-      return !practice && you.bond.ms===0 ? "Bond ready · Confirm mint" :
-        "Hold still · Bonding "+(remaining/1000).toFixed(1)+" s";
+      return "Hold still · Bonding "+(remaining/1000).toFixed(1)+" s";
     }
     if (!$("claim").hidden) return "Newborn in reach · Stay still to bond";
     if (you.passageUntil) return "Slipping through the fissure…";
@@ -1162,57 +1141,31 @@ function traitLine(data) {
   return nearby.unclaimed ? `unclaimed · ${line}` : line;
 }
 
+/** A trait's name as words: "goldenHour" is "golden hour". */
+function words(name) {
+  return name.replace(/[A-Z]/g, letter => " " + letter.toLowerCase());
+}
+
+function snakeName(snake) {
+  return (leadFor(snake.lineage)?.name || "Diamondback") + " #" + snake.markSeed;
+}
+
 function snakeTraits(traits) {
-  const parts = [traits.epic ? "epic " + traits.epic.replace(/[A-Z]/g, letter => " " + letter.toLowerCase()) : "", traits.palette, traits.pattern, traits.rare, traits.pupil && traits.pupil !== "slit" ? traits.pupil + " eyes" : "", traits.fangs && traits.fangs !== "ivory" ? traits.fangs + " fangs" : "", traits.distinction, traits.stage, traits.ageDays != null ? `${traits.ageDays}d` : ""]
+  const parts = [traits.epic ? "epic " + words(traits.epic) : "", traits.palette, traits.pattern, traits.rare, traits.pupil && traits.pupil !== "slit" ? traits.pupil + " eyes" : "", traits.fangs && traits.fangs !== "ivory" ? traits.fangs + " fangs" : "", traits.distinction, traits.stage, traits.ageDays != null ? `${traits.ageDays}d` : ""]
     .filter(Boolean);
   return parts.join(" · ");
 }
 
-async function claimFind(kind) {
+function claimFind(kind) {
   const item = kind === "gem" ? (view.gems || []).find((gem) => gem.found)
     : view.newborns.find(n=>n.inReach && (!you.bond || n.id===you.bond.id));
   if (kind==="snake" && role==="snake") {
     routeTarget=null;
-    if (you.bond && (practice || you.bond.ms>0)) return send({type:"cancelBond"});
-    if (!you.bond && item) return send({type:"bond",id:item.id});
+    if (you.bond) return send({type:"cancelBond"});
+    if (item) return send({type:"bond",id:item.id});
   }
-  if (practice && item) return send({type:"claim",kind,id:item.id,tx:"local"});
-  if (!item) {
-    statusEl.textContent = kind === "gem" ? "Find a gem in the mineshaft first." : "Find a newborn first.";
-    return;
-  }
-  try {
-    const response = await fetch("/claim-pass", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ kind, id: item.id }),
-    });
-    const pass = await response.json();
-    if (!response.ok) throw new Error(pass.error || "Claim stays closed.");
-    const tx = pass.local ? "local" : await sendMint(pass, payMethod());
-    send({ type: "claim", kind, id: item.id, tx });
-  } catch (error) {
-    notice(error.message || "Claim stays closed.");
-  }
-}
-
-async function attestClean() {
-  if (!you || !you.clean) {
-    statusEl.textContent = "Finish a clean crossing before attesting.";
-    return;
-  }
-  try {
-    const config = await fetch("/config").then((response) => response.json());
-    await sendAttest(config.play, you.id, payMethod(), config.usdc);
-    statusEl.textContent = "Clean crossing attested on Base.";
-  } catch (error) {
-    statusEl.textContent = error.message || "A Base wallet is needed to attest.";
-  }
-}
-
-function payMethod() {
-  const selected = document.querySelector("input[name=pay]:checked");
-  return selected ? selected.value : "eth";
+  if (item) return send({type:"claim",kind,id:item.id});
+  statusEl.textContent = kind === "gem" ? "Find a gem in the mineshaft first." : "Find a newborn first.";
 }
 
 function jumpBite() {

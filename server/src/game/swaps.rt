@@ -19,7 +19,7 @@ pub struct Swap {
     code: String,
     from: String,
     left: String,
-    /// The other wallet and its snake, once it has replied.
+    /// The other account and its snake, once it has replied.
     reply: Option<(String, String)>,
     expires: f64,
 }
@@ -36,21 +36,21 @@ pub struct Request<'a> {
 pub type Answer = Result<String, &'static str>;
 
 impl Game {
-    fn side(&mut self, wallet: &str, id: &str) -> Option<SnakeInfo> {
-        let snakes = collection(&mut self.store, wallet);
+    fn side(&mut self, account: &str, id: &str) -> Option<SnakeInfo> {
+        let snakes = collection(&mut self.store, account);
         let record = snakes.into_iter().find(|record| id_text(record) == id)?;
         let snake = SnakeInfo::new(record);
         if snake.individual() { Some(snake) } else { None }
     }
 
-    fn preview(&mut self, swap: Option<Swap>, wallet: &str) -> Answer {
+    fn preview(&mut self, swap: Option<Swap>, account: &str) -> Answer {
         let Some(swap) = swap else { return Ok("{\"offer\":null}".to_string()) };
-        let mine = swap.from == wallet;
+        let mine = swap.from == account;
         let mut out = Out::new();
         out.str("code", &swap.code);
         out.num("expires", swap.expires);
         out.bool("mine", mine);
-        // The snake coming to this wallet, and who holds it.
+        // The snake coming to this account, and who holds it.
         let incoming = if mine { swap.reply.clone() } else { Some((swap.from.clone(), swap.left.clone())) };
         if mine {
             out.str("outgoing", &swap.left);
@@ -67,63 +67,63 @@ impl Game {
         Ok(format!("{{\"offer\":{}}}", out.finish()))
     }
 
-    pub fn swap(&mut self, wallet: &str, request: &Request) -> Answer {
+    pub fn swap(&mut self, account: &str, request: &Request) -> Answer {
         const GONE: &str = "This swap is unavailable. Refresh the offer.";
         let now = self.now;
         self.swaps.retain(|swap| swap.expires > now);
         let involves = |swap: &Swap| {
-            swap.from == wallet || swap.reply.as_ref().map_or(false, |(to, _)| to == wallet)
+            swap.from == account || swap.reply.as_ref().map_or(false, |(to, _)| to == account)
         };
         let own = self.swaps.iter().find(|swap| involves(swap)).cloned();
         let offer = self.swaps.iter().find(|swap| swap.code == request.code).cloned();
         match request.action {
-            "status" => return self.preview(own, wallet),
+            "status" => return self.preview(own, account),
             "cancel" => {
                 if own.as_ref().map_or(false, |swap| swap.code == request.code) {
                     self.swaps.retain(|swap| swap.code != request.code);
-                    return self.preview(None, wallet);
+                    return self.preview(None, account);
                 }
             }
             "inspect" => {
                 if own.is_none() && offer.as_ref().map_or(false, |swap| swap.reply.is_none()) {
-                    return self.preview(offer, wallet);
+                    return self.preview(offer, account);
                 }
             }
             "create" | "reply" => {
                 if own.is_some() {
                     return Err("Finish or cancel your current swap first.");
                 }
-                if self.side(wallet, request.id).is_none() {
+                if self.side(account, request.id).is_none() {
                     return Err("Choose a snake from your collection.");
                 }
                 if request.action == "create" {
                     let code: String = self.rng.uuid().chars().filter(|c| *c != '-').take(16).collect();
                     let swap = Swap {
                         code,
-                        from: wallet.to_string(),
+                        from: account.to_string(),
                         left: request.id.to_string(),
                         reply: None,
                         expires: now + LIFETIME,
                     };
                     self.swaps.push(swap.clone());
-                    return self.preview(Some(swap), wallet);
+                    return self.preview(Some(swap), account);
                 }
                 let open = self.swaps.iter_mut().find(|swap| {
                     swap.code == request.code
                         && swap.reply.is_none()
-                        && swap.from != wallet
+                        && swap.from != account
                         && swap.left == request.want
                 });
                 if let Some(swap) = open {
-                    swap.reply = Some((wallet.to_string(), request.id.to_string()));
+                    swap.reply = Some((account.to_string(), request.id.to_string()));
                     let swap = swap.clone();
-                    return self.preview(Some(swap), wallet);
+                    return self.preview(Some(swap), account);
                 }
             }
             "confirm" => {
                 let Some(swap) = offer else { return Err(GONE) };
                 let Some((to, right)) = swap.reply.clone() else { return Err(GONE) };
-                if swap.from != wallet || request.id != swap.left || request.want != right {
+                if swap.from != account || request.id != swap.left || request.want != right {
                     return Err(GONE);
                 }
                 return self.trade(&swap, &to, &right);
@@ -149,14 +149,14 @@ impl Game {
         if a.id == b.id {
             return Err("Ownership changed. Start a new swap.");
         }
-        for (wallet, mine, theirs) in [(swap.from.as_str(), &a, &b), (to, &b, &a)] {
-            let found = fieldwork(&mut self.store, wallet);
-            save_fieldwork(&mut self.store, wallet, &found);
-            let snakes: Vec<Value> = collection(&mut self.store, wallet)
+        for (account, mine, theirs) in [(swap.from.as_str(), &a, &b), (to, &b, &a)] {
+            let found = fieldwork(&mut self.store, account);
+            save_fieldwork(&mut self.store, account, &found);
+            let snakes: Vec<Value> = collection(&mut self.store, account)
                 .into_iter()
                 .map(|record| if id_text(&record) == mine.id { theirs.record.clone() } else { record })
                 .collect();
-            save_collection(&mut self.store, wallet, &snakes);
+            save_collection(&mut self.store, account, &snakes);
             chronicle(&mut self.store, mine, Event::Trades, self.now);
         }
         Ok(format!("{{\"complete\":true,\"received\":{}}}", quoted(&b.id)))

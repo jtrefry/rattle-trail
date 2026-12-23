@@ -1,7 +1,7 @@
 // Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
-//! Lasting records of practice play: each snake's history, a wallet's
+//! Lasting records of practice play: each snake's history, an account's
 //! progress through the field guide, and the leaderboards. A live trail
 //! keeps scores in the API instead.
 
@@ -57,10 +57,10 @@ pub struct Row {
     pub points: f64,
 }
 
-/// A wallet's saved points by role.
+/// An account's saved points by role.
 #[derive(Clone, FromJson, ToJson)]
 pub struct Rank {
-    pub wallet: String,
+    pub account: String,
     pub name: String,
     pub hiker: f64,
     pub snake: f64,
@@ -96,27 +96,27 @@ const HONORS: [(Event, f64, &str); 8] = [
     (Event::Bonds, 6.0, "Kin finder"),
 ];
 
-fn owned_key(wallet: &str) -> String {
-    format!("snakes:{wallet}")
+fn owned_key(account: &str) -> String {
+    format!("snakes:{account}")
 }
 
-/// A practice wallet's snakes as saved.
-pub fn collection(store: &mut Store, wallet: &str) -> Vec<Value> {
-    store.get(&owned_key(wallet)).unwrap_or_default()
+/// A practice account's snakes as saved.
+pub fn collection(store: &mut Store, account: &str) -> Vec<Value> {
+    store.get(&owned_key(account)).unwrap_or_default()
 }
 
-pub fn save_collection(store: &mut Store, wallet: &str, snakes: &Vec<Value>) {
-    store.put(&owned_key(wallet), snakes);
+pub fn save_collection(store: &mut Store, account: &str, snakes: &Vec<Value>) {
+    store.put(&owned_key(account), snakes);
 }
 
-/// The patterns a wallet has found by itself, however its snakes changed
+/// The patterns an account has found by itself, however its snakes changed
 /// hands since.
-pub fn fieldwork(store: &mut Store, wallet: &str) -> Vec<String> {
-    if let Some(found) = store.get(&format!("fieldwork:{wallet}")) {
+pub fn fieldwork(store: &mut Store, account: &str) -> Vec<String> {
+    if let Some(found) = store.get(&format!("fieldwork:{account}")) {
         return found;
     }
     let mut forms: Vec<String> = Vec::new();
-    for snake in collection(store, wallet) {
+    for snake in collection(store, account) {
         if let Some(id) = super::out::opt_str_in(&snake, "lineage") {
             if lead_for(&id).is_some() && !forms.contains(&id) {
                 forms.push(id);
@@ -126,37 +126,37 @@ pub fn fieldwork(store: &mut Store, wallet: &str) -> Vec<String> {
     forms
 }
 
-pub fn save_fieldwork(store: &mut Store, wallet: &str, found: &Vec<String>) {
-    store.put(&format!("fieldwork:{wallet}"), found);
+pub fn save_fieldwork(store: &mut Store, account: &str, found: &Vec<String>) {
+    store.put(&format!("fieldwork:{account}"), found);
 }
 
-pub fn clues(store: &mut Store, wallet: &str) -> Vec<String> {
-    store.get(&format!("clues:{wallet}")).unwrap_or_default()
+pub fn clues(store: &mut Store, account: &str) -> Vec<String> {
+    store.get(&format!("clues:{account}")).unwrap_or_default()
 }
 
-pub fn save_clues(store: &mut Store, wallet: &str, clues: &Vec<String>) {
-    store.put(&format!("clues:{wallet}"), clues);
+pub fn save_clues(store: &mut Store, account: &str, clues: &Vec<String>) {
+    store.put(&format!("clues:{account}"), clues);
 }
 
-pub fn earned(store: &mut Store, wallet: &str) -> Vec<String> {
-    store.get(&format!("earned:{wallet}")).unwrap_or_default()
+pub fn earned(store: &mut Store, account: &str) -> Vec<String> {
+    store.get(&format!("earned:{account}")).unwrap_or_default()
 }
 
-pub fn total(store: &mut Store, wallet: &str) -> f64 {
-    store.get(&format!("total:{wallet}")).unwrap_or(0.0)
+pub fn total(store: &mut Store, account: &str) -> f64 {
+    store.get(&format!("total:{account}")).unwrap_or(0.0)
 }
 
-pub fn save_total(store: &mut Store, wallet: &str, total: f64) {
-    store.put(&format!("total:{wallet}"), &total);
+pub fn save_total(store: &mut Store, account: &str, total: f64) {
+    store.put(&format!("total:{account}"), &total);
 }
 
 /// Bites saved toward calling kin.
-pub fn kin(store: &mut Store, wallet: &str) -> f64 {
-    store.get(&format!("kin:{wallet}")).unwrap_or(0.0)
+pub fn kin(store: &mut Store, account: &str) -> f64 {
+    store.get(&format!("kin:{account}")).unwrap_or(0.0)
 }
 
-pub fn save_kin(store: &mut Store, wallet: &str, count: f64) {
-    store.put(&format!("kin:{wallet}"), &count);
+pub fn save_kin(store: &mut Store, account: &str, count: f64) {
+    store.put(&format!("kin:{account}"), &count);
 }
 
 pub fn life(store: &mut Store, snake: &SnakeInfo) -> Life {
@@ -264,10 +264,10 @@ pub fn boosted(points: f64, bonus: f64) -> f64 {
 
 /// Spend saved points on clues to uncollected patterns now on the trail. A
 /// clue grants no right to the snake.
-pub fn progress(store: &mut Store, wallet: &str, total: f64, newborns: &[Newborn]) -> Journal {
-    let owned = fieldwork(store, wallet);
-    let clues = clues(store, wallet);
-    let mut leads = earned(store, wallet);
+pub fn progress(store: &mut Store, account: &str, total: f64, newborns: &[Newborn]) -> Journal {
+    let owned = fieldwork(store, account);
+    let clues = clues(store, account);
+    let mut leads = earned(store, account);
     let before = leads.len();
     let cost = |count: usize| (count as f64 + 1.0) * LEAD_COST;
     for snake in newborns {
@@ -283,7 +283,7 @@ pub fn progress(store: &mut Store, wallet: &str, total: f64, newborns: &[Newborn
         }
     }
     if leads.len() != before {
-        store.put(&format!("earned:{wallet}"), &leads);
+        store.put(&format!("earned:{account}"), &leads);
     }
     let next = cost(leads.len());
     Journal { total, leads, next }
@@ -292,24 +292,24 @@ pub fn progress(store: &mut Store, wallet: &str, total: f64, newborns: &[Newborn
 /// Save points for one role, and see what clues they pay for.
 pub fn bank(
     store: &mut Store,
-    wallet: &str,
+    account: &str,
     name: &str,
     role: Role,
     points: f64,
     newborns: &[Newborn],
 ) -> Journal {
-    let sum = total(store, wallet) + points;
+    let sum = total(store, account) + points;
     let mut ranks: Vec<Rank> = store.get("rankings").unwrap_or_default();
-    if !ranks.iter().any(|rank| rank.wallet == wallet) {
+    if !ranks.iter().any(|rank| rank.account == account) {
         ranks.push(Rank {
-            wallet: wallet.to_string(),
+            account: account.to_string(),
             name: String::new(),
             hiker: sum - points,
             snake: 0.0,
             total: 0.0,
         });
     }
-    if let Some(rank) = ranks.iter_mut().find(|rank| rank.wallet == wallet) {
+    if let Some(rank) = ranks.iter_mut().find(|rank| rank.account == account) {
         rank.name = name.to_string();
         match role {
             Role::Hiker => rank.hiker += points,
@@ -318,13 +318,13 @@ pub fn bank(
         rank.total = sum;
     }
     store.put("rankings", &ranks);
-    save_total(store, wallet, sum);
-    progress(store, wallet, sum, newborns)
+    save_total(store, account, sum);
+    progress(store, account, sum, newborns)
 }
 
-/// The leaderboards. `active` holds each running player's wallet, name, and
+/// The leaderboards. `active` holds each running player's account, name, and
 /// score.
-pub fn boards(store: &mut Store, active: Vec<(String, String, f64)>, wallet: &str) -> Vec<(&'static str, String)> {
+pub fn boards(store: &mut Store, active: Vec<(String, String, f64)>, account: &str) -> Vec<(&'static str, String)> {
     let ranked = |mut rows: Vec<(String, String, f64)>| -> String {
         rows.retain(|(_, _, points)| *points > 0.0);
         rows.sort_by(|a, b| b.2.total_cmp(&a.2));
@@ -335,7 +335,7 @@ pub fn boards(store: &mut Store, active: Vec<(String, String, f64)>, wallet: &st
                 let mut line = Out::new();
                 line.str("name", name);
                 line.num("points", *points);
-                line.bool("self", owner == wallet);
+                line.bool("self", owner == account);
                 line.finish()
             })
             .collect();
@@ -343,7 +343,7 @@ pub fn boards(store: &mut Store, active: Vec<(String, String, f64)>, wallet: &st
     };
     let ranks: Vec<Rank> = store.get("rankings").unwrap_or_default();
     let by = |pick: fn(&Rank) -> f64| -> Vec<(String, String, f64)> {
-        ranks.iter().map(|rank| (rank.wallet.clone(), rank.name.clone(), pick(rank))).collect()
+        ranks.iter().map(|rank| (rank.account.clone(), rank.name.clone(), pick(rank))).collect()
     };
     vec![
         ("run", ranked(active)),
@@ -358,7 +358,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn boards_name_players_but_never_their_wallets() {
+    fn boards_name_players_but_never_their_accounts() {
         let mut store = Store::memory();
         bank(&mut store, "0xaa", "June", Role::Hiker, 300.0, &[]);
         bank(&mut store, "0xbb", "Lee", Role::Snake, 15.0, &[]);

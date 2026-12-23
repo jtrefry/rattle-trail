@@ -29,7 +29,7 @@ jobs:
       - name: Page
         run: |
           curl -fsS --retry 3 --retry-delay 10 --max-time 15 "https://${{ matrix.host }}/" | grep -q '/assets/game'
-      # The live trail answers, and lets nobody in without a wallet.
+      # The live trail answers, and lets nobody in without a session.
       - name: Live trail
         run: |
           status=$(curl -s -o /dev/null -w "%{http_code}" --max-time 15 --http1.1 \

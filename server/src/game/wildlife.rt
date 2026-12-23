@@ -93,9 +93,9 @@ impl Game {
             let hiking = self
                 .players
                 .iter()
-                .any(|h| h.hiker() && !h.finished && !h.drill && h.wallet == p.wallet);
-            if !hiking && !active.contains(&p.wallet.as_str()) {
-                active.push(&p.wallet);
+                .any(|h| h.hiker() && !h.finished && !h.drill && h.account == p.account);
+            if !hiking && !active.contains(&p.account.as_str()) {
+                active.push(&p.account);
             }
         }
         if active.len() >= TARGET { 0 } else { FLOOR.max(TARGET - active.len()) }

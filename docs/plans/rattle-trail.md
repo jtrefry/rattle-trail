@@ -8,11 +8,11 @@ The last ranch sketch hid the fun in care clicks. This game uses real rattlesnak
 
 **Rattle Trail** at `https://rattletrail.com`.
 
-The game lives in its own repo, `rattle-trail`, on the Linux VM. `rattle-trail` holds the 3D game, the trail server in `server/`, the Base mint flow, and the Rattle API for lasting records in `api/`. That API is built on the `rattle-tiny-api` framework and its sibling libraries. Game records never go into `rattle-tiny-api`, which stays a generic API framework.
+The game lives in its own repo, `rattle-trail`, on the Linux VM. `rattle-trail` holds the 3D game, the trail server in `server/`, and the Rattle API for lasting records in `api/`. That API is built on the `rattle-tiny-api` framework and its sibling libraries. Game records never go into `rattle-tiny-api`, which stays a generic API framework.
 
 The game is a playable 3D trail in the browser. The earlier board paintings are layout and look references. The live scene is a high-quality forest with modeled terrain, height, shadow, and volume: trees, rocks, cabins, caves, ponds, the river, cliffs, grass, and the mineshaft. The target look is photoreal enough that a player can read bark, cloth, scales, water, and ground cover.
 
-Each wallet has one hiker. That hiker stays unique on the live trail. Two live players never share the same body, face, and outfit. The player can customize face, body, hair, and clothes. That look stays with the wallet and returns on the next sign-in. Microsoft Rocketbox models may be a rig starting point. If they stay in the build, keep the Microsoft MIT notice. A finished hiker is a rigged figure whose joints bend. Idle, walk, wade, crouch, jump, and climb all play as body motion. The figure does not slide from place to place in a locked pose.
+Each player has one hiker. That hiker stays unique on the live trail. Two live players never share the same body, face, and outfit. The player can customize face, body, hair, and clothes. That look stays with the player's account and returns on the next visit. Microsoft Rocketbox models may be a rig starting point. If they stay in the build, keep the Microsoft MIT notice. A finished hiker is a rigged figure whose joints bend. Idle, walk, wade, crouch, jump, and climb all play as body motion. The figure does not slide from place to place in a locked pose.
 
 Snakes and newborns use the MIT three.js Procedural Animals rattlesnake. Prey and ambiance animals stay original models. A snake reads as a rattlesnake: scaled body, diamond head, slit eyes, coil, and a segmented rattle. The snake concept paintings are the look reference. Each live snake is built at runtime from its stored traits. A snake crawls, coils, jumps, rattles, and bites. Newborns stay small and stay in birth cover.
 
@@ -20,7 +20,7 @@ The default view is the hiker's own eyes. A UI control switches to a following c
 
 The board has multiple start points and multiple finish points. A hiker picks a start, then must reach any finish. Trails on both river banks connect those starts and finishes.
 
-The terrain is shared. Live players, snakes, newborns, and gems appear only when they are inside the current player's sight range. A hiker or snake learns who else is nearby by walking or crawling there. Newborns, claims, and gems stay global: one spawn, one claim or mint, gone for everyone who later reaches that cover or mine rock.
+The terrain is shared. Live players, snakes, newborns, and gems appear only when they are inside the current player's sight range. A hiker or snake learns who else is nearby by walking or crawling there. Newborns and claims stay global: one spawn, one claim, gone for everyone who later reaches that cover. Gems stay in the mine for every hiker.
 
 The live map means nearby players, snakes, bites, newborns, and gems change while you are on the trail. Rocks, stumps, and trees stay put. Hikers cannot roll rocks or reshape the board. Mining a found gem is a mineshaft action, and the rock stays in place.
 
@@ -71,13 +71,13 @@ A player can switch roles between runs.
 - **Hiker.** Start at one of the trailheads and reach any finish. Avoid bites. On that same hike, the hiker can search for newborn rattlesnakes, enter the mineshaft, pick up a pick, and mine a gem if one is found.
 - **Snake.** A player who owns a claimed snake crawls, hides, jumps, and bites hikers.
 
-A wallet has no claim limit. The rate that newborns appear keeps claims fairly spread. A snake player controls one owned snake at a time.
+A player has no claim limit. The rate that newborns appear keeps claims fairly spread. A snake player controls one owned snake at a time.
 
-A player stays on the live trail only while signed in with a Base wallet and active. If the wallet disconnects, the WebSocket closes, or the player goes idle, the live trail removes that hiker or snake from the live trail. The claimed snake record stays in the API. The snake returns to the trail only when that owner is signed in and active again.
+A player stays on the live trail only while connected and active. If the WebSocket closes or the player goes idle, the live trail removes that hiker or snake from the live trail. The claimed snake record stays in the API. The snake returns to the trail only when that owner is active again.
 
 ## Free entry
 
-Both roles play free. A player without a snake borrows an adult for the run. The borrowed snake is never owned, stored, or sold. Claim fees, gem mint fees, and attestation fees stay separate, and gas needs ETH on Base.
+Both roles play free. A player without a snake borrows an adult for the run. The borrowed snake is never owned, stored, or sold.
 
 The only snakes on the live trail are claimed snakes whose owners are signed in and playing them. An offline owner's snake leaves the live trail. The claim record stays.
 
@@ -137,11 +137,10 @@ A young snake can move past the birth place, and it still needs time to grow int
 - The live trail keeps a spawn clock. It creates the next batch after a random wait of 1 to 24 hours, even if older unclaimed snakes are still on the trail.
 - The next batch never exceeds the snakes still left under the 10,000 cap, counting claimed snakes and unclaimed snakes together.
 - The live trail decides when and where a newborn appears. The Rattle API creates the newborn record and unique traits. The trail server only makes that call.
-- Before any player can see a newborn, the trail server publishes that snake's image and metadata to Arweave and stores the Arweave ids on the API record. Players do not wait on that upload.
+- A snake's traits are fixed when the API lists it for drawing. Its three pictures are drawn and stored before it can be born.
 - A hiker who wants a newborn must walk to the birth cover and find it there. The newborn stays off the board until it is inside sight range.
-- Finding is not claiming. Claim needs a Base wallet, a mint, user-paid gas in ETH, and a $1 fee in ETH or USDC to the creator wallet.
-- A player cannot claim unless the Base wallet has enough ETH for gas and enough ETH or USDC for the $1 fee. If the wallet is short, the claim button stays closed and the newborn stays on the board.
-- A wallet has no claim limit. A hiker can claim every newborn that wallet finds and mints.
+- Finding is not claiming. A hiker claims from close by. A snake player claims by finishing a bond. Claiming is free.
+- A player has no claim limit.
 - A hiker can be bitten while looking. 3 bites ends the run and sends the hiker back to the trailhead. An unclaimed snake stays on the trail until it is claimed.
 - An unclaimed snake stays in its birth area for up to one day. After that it can wander and grow, and it stays unclaimed and claimable.
 - An unclaimed snake cannot bite. A claimed snake played by its owner can bite.
@@ -149,13 +148,11 @@ A young snake can move past the birth place, and it still needs time to grow int
 - Unclaimed snakes age from `bornAt`: newborn on the first day, juvenile through day 7, then adult.
 - Scarcity is the point. Players come back to find and claim snakes before others do. The wait between batches and the 10,000 cap keep claims fairly spread.
 - Newborns spawn once on the shared trail, in the same birth places. A player sees an unclaimed snake only after walking into sight range.
-- One newborn can be claimed by only one wallet. The newborn stays on the board until a mint transaction succeeds, so two hikers may try the same snake.
-- The Base contract stores each newborn id. The first successful mint of that newborn wins. A later mint of the same newborn fails and does not take the fee.
-- The signed claim names the newborn id and the wallet. A signature for one snake cannot mint a different snake.
-- The live trail and the API accept only the first confirmed mint of that newborn. After that claim, the newborn disappears from every player's view. A second claim of the same newborn fails.
+- One newborn can be claimed by only one player. The API decides, and the first claim wins.
+- After a claim, the newborn disappears from every player's view. A second claim of the same newborn fails.
 - Early claims keep badges: `first-100`, `first-1000`, `first-10000`.
 
-Each claimed snake stores unique public traits: claim number, palette, hue, pattern, contrast, belly, head mark, eye, build, tail band, mark seed, homage, rare, rattle count, temperament, badge, owner wallet, `bornAt`, `claimedAt`, age, stage, and Arweave metadata ids.
+Each claimed snake stores unique public traits: claim number, palette, hue, pattern, contrast, belly, head mark, eye, build, tail band, mark seed, homage, rare, rattle count, temperament, badge, owner account, `bornAt`, `claimedAt`, age, and stage.
 
 ## Mine gems
 
@@ -163,24 +160,15 @@ Hikers can mine in the mineshaft on the same hike.
 
 - Inside the mineshaft, a hiker can pick up a pick.
 - With the pick, the hiker can mine a gem if they find one.
-- Finding is not owning. The gem goes to the hiker only after a successful Base mint.
+- A gem is a clue to a nearby snake. It is kept for later hikes once the hiker reaches a finish.
 - Snakes can still hide in the mineshaft. They do not pick up tools or mine.
-- Sight range in the mineshaft stays shorter. A hiker can still be bitten while mining. 3 bites ends the run and sends the hiker back to a trailhead. The gem stays in the mine until a mint succeeds.
-- Gems stay global: one find, one mint, gone for everyone who later reaches that rock.
+- Sight range in the mineshaft stays shorter. A hiker can still be bitten while mining. 3 bites ends the run and sends the hiker back to a trailhead.
+- Every hiker can mine every seam, so a gem one player takes is still there for the next.
 - A hiker sees a gem only after walking into sight range of that mine rock.
-- Two hikers may try the same gem. The first successful mint wins.
-- Gems mint as their own Base NFTs, separate from the 10,000 snake ERC-721.
-- Gem mint stays closed unless the wallet presents a signed claim from the game. The signed claim names the gem id and the wallet.
-- One gem id can mint only once. A later mint of the same gem fails and does not take the fee.
-- Player pays gas in ETH. Gem mint pays a fee in ETH or USDC to the creator wallet.
-- A wallet without enough ETH for gas, or without enough ETH or USDC for the gem fee, cannot start a mint. The gem stays in the mine.
-- Payment and mint happen in one transaction. A gem is owned only after that transaction succeeds. The API records the gem only after the mint is confirmed. A failed or unpaid transaction leaves the gem in the mine.
-- Live walking and mining stay off-chain. Base stores lasting gem ownership.
-- Deploy and mint gems on Base Sepolia before Base mainnet.
 
 ## Hiker look
 
-Each wallet stores one hiker look on the Rattle API. The live trail draws that saved look for the owner and for every nearby player.
+Each account stores one hiker look on the Rattle API. The live trail draws that saved look for the owner and for every nearby player.
 
 Customizable fields:
 
@@ -189,11 +177,11 @@ Customizable fields:
 - Shirt, pants, boots, and pack
 - A small set of trail colors
 
-The first sign-in assigns a unique default look for that wallet. The player can change the look before or after a run. A saved look returns on the next wallet sign-in, including on another browser.
+The first visit assigns a default look for that account. The player can change the look before or after a run. A saved look returns on the next visit.
 
-Two live hikers stay visually distinct. If a chosen outfit would copy another live hiker, that wallet keeps its own face and body. Nearby players see the saved look, trail name, stance, and movement. They do not see wallet secrets.
+Two live hikers stay visually distinct. If a chosen outfit would copy another live hiker, that player keeps their own face and body. Nearby players see the saved look, trail name, stance, and movement.
 
-The browser never invents another player's look. The trail server reads the API record after the wallet session is open, then sends that look with the nearby view.
+The browser never invents another player's look. The trail server reads the API record after the session is open, then sends that look with the nearby view.
 
 ## Appearance and uniqueness
 
@@ -214,8 +202,20 @@ Close traits, readable when a snake is selected:
 
 - `belly`: cream, yellow, gray, rose
 - `eye`: gold, copper, green, red, silver
+- `pupil`: slit (80%), wide (12%), round (5%), star (1.5%), ember (1%), galaxy (0.5%). A slit is the natural one. A galaxy takes the snake's eye color.
+- `fangs`: ivory (77%), long (9%), chipped (6%), double (4.5%), venom (1.5%), obsidian (1%), golden (0.5%), crystal (0.5%). Ivory is the natural one. They show when the mouth is open.
 - `tailBand`: none, single, double
 - `markSeed`: unique blotch, band, and speckle placement
+
+Birth trait, shown only in the pictures:
+
+- `birthplace`: the scene behind the snake, the same at every age. It does not say where on the trail the snake was found.
+  - Common: fernForest (28%), riverFord (24%), pineRidge (22%)
+  - Uncommon: campfire (7%), goldenAspens (7%), mistyDawn (6%)
+  - Rare: gemMine (1.7%), thunderstorm (1.7%), firstSnow (1.6%)
+  - Very rare: northernLights (0.5%), meteorShower (0.5%)
+
+`pupil`, `fangs` and `birthplace` are drawn apart from the rare traits below, so one snake can have all four. The shares are chances, not caps. The epic sets below decide them together.
 
 Behavior and age traits stay separate:
 
@@ -258,7 +258,7 @@ Birth assignment draws one homage trait at random, then draws the natural look. 
 
 ## Rare traits
 
-Most NFT collections keep a few traits on only 10 pieces. Those snakes stand out and can carry higher collector value. Rare marks stay natural to the snake: blotches, color, eyes, and rattle shape.
+A few traits appear on only 10 snakes, so those snakes stand out. Rare marks stay natural to the snake: blotches, color, eyes, and rattle shape.
 
 Each rare trait appears on at most 10 claimed snakes. A snake has at most one rare trait. Most snakes have none.
 
@@ -289,6 +289,26 @@ Rare assignment:
 6. A claimed rare stays with that snake, including after a transfer.
 
 The rare mark is large enough to see on the trail map. Crown leaves the common `headMark` list, so a crown blotch always means a rare snake.
+
+## Epic sets
+
+Most traits are drawn one at a time, so a perfect match is rare. An epic set is a whole look chosen by eye. There is one for each birthplace, and at most 10 snakes get each, so at most 110 are epic.
+
+| Epic | Birthplace | Skin | Eye and pupil | Fangs |
+|---|---|---|---|---|
+| `emberheart` | campfire | charcoal chain | copper, ember | obsidian |
+| `stardust` | meteorShower | dusk speckled | silver, galaxy | crystal |
+| `auroraborn` | northernLights | kelp hex | green, galaxy | crystal |
+| `gemheart` | gemMine | slate chevron | silver, star | crystal |
+| `stormcaller` | thunderstorm | iron banded | silver, ember | long |
+| `goldenHour` | goldenAspens | brick diamond | gold, star | golden |
+| `frostbite` | firstSnow | ash blotched | silver, star | crystal |
+| `dreamveil` | mistyDawn | dusk striped | copper, galaxy | long |
+| `jungleVenom` | fernForest | moss diamond | green, wide | venom |
+| `riverGhost` | riverFord | bone hex | green, round | double |
+| `ridgeKing` | pineRidge | gold diamond | copper, ember | golden |
+
+One drawn snake in 30 is offered an epic set, until that set has 10. The set also decides the belly, head mark, tail band and homage. Hue, build, temperament and mark seed still vary, so no two are the same. An epic snake never has a rare trait, which would change its colors. `EPICS` in `api/src/traits.rt` holds the sets.
 
 ## Scoring
 
@@ -345,7 +365,7 @@ Hiker strategy:
 - Search for newborns on the way, knowing the extra risk
 - Walk the birth cover after newborns appear. A newborn stays hidden until you reach sight range.
 - Search on a clean-crossing line when possible
-- Claim a found newborn when the wallet can pay gas and the $1 fee
+- Claim a found newborn before somebody else does
 - In the mineshaft, pick up a pick and mine a gem if you find one
 
 Snake strategy:
@@ -364,7 +384,7 @@ Snake strategy:
 
 Public to a player: trail name, saved hiker look, season, nearby hikers, nearby revealed snakes, nearby newborns, nearby gems, bite counts for the current run, scores, and claimed snake traits including age.
 
-The board is shared. Players do not each get a private set of newborns or gems. A claim still clears that newborn for everyone. A gem mint still clears that gem for everyone.
+The board is shared. Players do not each get a private set of newborns or gems. A claim still clears that newborn for everyone. A gem stays for the next hiker.
 
 Hidden: players, snakes, newborns, and gems outside sight range. A moving snake inside sight range may be seen. Nearby hikers hear a rattle. A still snake under or behind cover stays hidden until close range, rattle, move, or strike, and only if it is already inside sight range.
 
@@ -372,10 +392,10 @@ Names stay constrained: 1 to 24 characters, letters, digits, spaces, `-`, and `_
 
 ## CRUD in the game
 
-- Create: start a run, save a hiker look, claim a found newborn, mint a mined gem, store a finished score
-- Read: landscape, season, live trail, saved hiker look, snake traits and age, gem records, run scores, all-time totals
+- Create: start a run, save a hiker look, claim a found newborn, take a mined gem, store a finished score
+- Read: landscape, season, live trail, saved hiker look, snake traits and age, run scores, all-time totals
 - Update: move, crawl, crouch, jump, climb, hide, rattle, jump-bite, hunt, pick up a pick, mine, bite count, snake age, hiker look
-- Delete: abandon a run. A claimed snake stays claimed. A minted gem stays owned. A saved hiker look stays with the wallet.
+- Delete: abandon a run. A claimed snake stays claimed. A saved hiker look stays with the account.
 
 ## Live trail and lasting records
 
@@ -385,34 +405,31 @@ flowchart LR
     cf[Cloudflare proxy]
     trail[Trail server in Rattle]
     api[Rattle API]
-    records[Scores, snakes, and gems]
-    base[Base mint]
+    records[Scores, snakes, and looks]
     player --> cf
     cf --> trail
     trail --> api
     api --> records
-    player --> base
     classDef box fill:none,stroke:#64748b,stroke-width:1.5px
-    class player,cf,trail,api,records,base box
+    class player,cf,trail,api,records box
 ```
 
 - The trail server, in Rattle on `rattle-web`, serves the game, sets the player cookie, answers `/api/*`, and runs the live trail. Cloudflare proxies it, for DDoS protection and caching.
-- The live trail is one world in that server's memory, behind one lock. The rules never wait for the API, the chain, Arweave, the disk, or a slow browser. Changes are saved to disk every second, and a hold on a find is saved before anybody can pay for it.
+- The live trail is one world in that server's memory, behind one lock. The rules never wait for the API, the disk, or a slow browser. Changes are saved to disk every second.
 - The live trail holds the live locations of players and owner-played claimed snakes, plus height, stance, hiding, strikes, bites, rattles, newborn spawns, mine picks, gems, and the time-weighted snake count used to scale each hike's finish score. Collision, jump, climb, crouch, and water movement are checked there.
 - Uniqueness and the 10,000 claim cap live on the Rattle API, also server-side. The API stores used trait keys, rare-slot counts, and claimed snakes. The browser never assigns traits or claim numbers.
 - Walking, crawling, hiding, jumps, and bites stay on the live trail so the live game does not wait on the API hop.
-- Newborn birth uses both sides. The spawn clock fires after the random 1 to 24 hour wait, then checks that claimed and unclaimed snakes together are still under 10,000. It then picks one or two birth places and asks the private Rattle API to create the records. The API draws unused traits, reserves any rare slot, stores the newborn, and returns the newborns. The trail server publishes each snake's image and metadata to Arweave and stores those ids. The live trail places a newborn on the live trail only after that publish finishes. A player sees an unclaimed snake only after walking into sight range. The trail server never invents traits.
-- After a batch is published, the live trail schedules the next spawn for a random time 1 to 24 hours later. Unclaimed snakes stay on the trail.
+- Newborn birth uses both sides. The spawn clock fires after the random 15 to 60 minute wait, then checks that claimed and unclaimed snakes together are still under 10,000. It then picks one or two birth places and asks the private Rattle API for that many newborns. The API takes them at random from its stock of drawn snakes. It chose their unused traits, and reserved any rare slot, when it listed them for drawing. If the stock is empty, nothing is born, and the trail asks again. The trail server places each newborn on the live trail at once. A player sees an unclaimed snake only after walking into sight range. The trail server never invents traits.
+- After a batch is published, the live trail schedules the next spawn for a random time 15 to 60 minutes later. Unclaimed snakes stay on the trail.
 - If the snake is claimed, the API turns the newborn into a claimed snake. The live trail then removes that unclaimed snake from the live trail and tells every player who currently has it in sight.
-- A claim stays closed unless the wallet has enough ETH for gas and enough ETH or USDC for the $1 fee. A short wallet leaves the newborn on the board.
 - Spring can still favor the short end of the wait. The wait and the claim gate still apply.
 - Each browser opens one secure WebSocket, `wss://rattletrail.com` or `wss://testnet.rattletrail.com`, to the trail server through Cloudflare.
-- The live trail admits only players signed in with a Base wallet. The server checks the wallet session before the socket opens. A wallet may hold eight sockets.
+- The live trail admits only browsers with a session. The server checks it before the socket opens. An account may hold eight sockets.
 - A player is active while the socket is open and a heartbeat or game action arrived in the last 60 seconds. Otherwise the live trail removes that hiker or snake from the live trail and tells the other players.
 - 10,000 is the lifetime claim cap. It is not the concurrent player count. Only signed-in active players appear on the live trail.
 - One process holds the live trail. Each signed-in active player keeps one WebSocket. Nearby views cut the traffic on those connections. They do not remove the connection.
 - A hiker sends a move, crouch, jump, or climb. A snake player sends a crawl or a jump-bite with a direction. The live trail checks collision, water, height, and reach, then stores the new location, height, and stance. A snake that jumps from higher ground falls to the next lower layer.
-- The trail server loads the wallet's saved hiker look from the API and gives that look to the live trail.
+- The trail server loads the player's saved hiker look from the API and gives that look to the live trail.
 - Each update is filtered per player. The live trail sends only hikers, snakes, newborns, and gems inside that player's sight range. A still snake in cover stays out of the payload until it is close, rattling, moving, or striking.
 - A claim still updates every player who currently has that snake in sight, and it stays gone as an unclaimed snake for anyone who arrives later.
 - Moves are timed by the server's clock, so sending them faster gains nothing. A player's own action shows at once. Other players see it within 50 ms.
@@ -421,7 +438,7 @@ flowchart LR
 - The page draws nearby hikers by sliding them toward the latest received positions, so motion looks continuous between updates.
 - Send a small heartbeat so home routers and proxies do not drop a quiet connection.
 - If the WebSocket cannot open, do not start the game. Show that this network cannot play Rattle Trail, and leave the trail unloaded.
-- The Rattle API stores claimed snakes, unclaimed snakes, Arweave metadata ids, ages, season, gem records, run scores, all-time totals, and each wallet's hiker look.
+- The Rattle API stores claimed snakes, unclaimed snakes, ages, season, run scores, all-time totals, and each account's hiker look.
 - `GET /season` returns the current season and time of year.
 - The trail server times each API call and returns `apiMs` beside the browser's total time. The page shows both, so Rattle speed stays visible behind the private hop.
 - A trail-map speed panel calls the API's health, season, and totals through the trail server and shows API milliseconds and total milliseconds.
@@ -451,7 +468,7 @@ The protection is to keep the API off the public internet:
 - Players talk to `https://testnet.rattletrail.com`. Production at `https://rattletrail.com` stays offline until the game is ready. Game documentation lives with this repo. `https://rattle-tiny-api.com` is for framework documentation only.
 - The API listens on localhost only. Cheap public routes can still be flooded.
 - Only the trail server calls the Rattle API, with a Bearer key. The key is in a file that only root can read. It never goes in HTML, JS, error bodies, or logs. Rotate it if the server may have leaked.
-- The trail server checks the player cookie, the request's origin, and every rule. It limits connections, message sizes, sockets per wallet, and time spent on each request.
+- The trail server checks the player cookie, the request's origin, and every rule. It limits connections, message sizes, sockets per account, and time spent on each request.
 
 A determined person can still replay public game actions. Cookie checks and server-side rules stop that from becoming free scoring.
 
@@ -460,9 +477,9 @@ A determined person can still replay public game actions. Cookie checks and serv
 Do the API work in `rattle-trail/api/` on the VM, one change at a time, with tests. Build it on the `rattle-tiny-api` framework. Do not add game routes or records to `rattle-tiny-api`. If the game needs a generic feature, such as listing or deleting stored records, add it to the framework as its own change first.
 
 1. Serve a Rattle API in `api/` with health, Bearer keys, a store, and OpenAPI from the framework.
-2. Add snake, newborn, gem, run-score, all-time total, aging, and `GET /season` records, with a 10,000 claim cap. Newborn create assigns unique traits and rare slots.
-3. Add hiker-look records keyed by wallet: create a unique default on first read, then `GET` and `PUT` the saved look.
-4. Keep an owner index and serve `GET /owners/{wallet}/snake`, so a join reads one record instead of scanning every snake.
+2. Add snake, newborn, run-score, all-time total, aging, and `GET /season` records, with a 10,000 claim cap. Newborn create assigns unique traits and rare slots.
+3. Add hiker-look records keyed by account: create a unique default on first read, then `GET` and `PUT` the saved look.
+4. Keep an owner index and serve `GET /owners/{account}/snake`, so a join reads one record instead of scanning every snake.
 5. Update OpenAPI, unit tests, and integration tests.
 
 ## UI and trail server
@@ -470,7 +487,7 @@ Do the API work in `rattle-trail/api/` on the VM, one change at a time, with tes
 - Create `rattle-trail` as a sibling repo. Build and run it on the Linux VM.
 - Static game in `rattle-trail`: HTML, CSS, and JS that draws a playable 3D trail with WebGL. No UI framework. The trail server lives in that same repo.
 - Draw the full large 3D landscape, many narrow trails on both sides of the river, multiple starts and finishes, at least three caves, a mineshaft, two or more cabins, three differently shaped ponds, a river with current, rocky cliffs with thin trails, grass that moves in the breeze, and the current season. Draw only nearby hikers, snakes, newborns, and gems. Keep each path tight, with little open ground beside it.
-- Draw each live hiker from that wallet's saved look. Keep Microsoft copyright and MIT notices if Rocketbox assets remain in the build.
+- Draw each live hiker from that player's saved look. Keep Microsoft copyright and MIT notices if Rocketbox assets remain in the build.
 - Draw snakes as rattlesnakes from the concept paintings, with crawl, coil, jump, rattle, and bite motion.
 - Draw background animals such as frogs and birds, with quiet seasonal calls. Keep them distinct from snakes.
 - Hikers can walk through the river and wade through ponds. Snakes can swim, and they move faster than hikers in water. In the river, a swimming snake drifts downstream unless it grabs a rock or log.
@@ -480,7 +497,7 @@ Do the API work in `rattle-trail/api/` on the VM, one change at a time, with tes
 - Default camera is first person. A UI control switches to a following camera or a higher trail view. Keyboard moves the player. Pointer or drag looks. Click or tap can still walk in the trail view.
 - Keep one trail WebSocket open and draw nearby hikers, snakes, newborns, and gems from the live updates.
 - If the WebSocket fails, show a network-access message and do not load the trail.
-- The sign-in screen lets a player connect a wallet, set a trail name, customize the hiker, and enter the trail.
+- The sign-in screen lets a player set a trail name, customize the hiker, and enter the trail.
 - Hikers get search, claim, pick-up, mine, crouch, jump, and climb controls.
 - Snake owners get crawl, jump-bite, hide, rattle, and hunt controls. Jump-bite uses the direction the player chooses.
 - Draw nearby food sources. A successful hunt plays a short eat animation and awards the small hunt score.
@@ -490,37 +507,15 @@ Do the API work in `rattle-trail/api/` on the VM, one change at a time, with tes
 - A quiet debug panel can still show API milliseconds for health, search, and season reads through the trail server.
 - Security headers: CSP with script hashes, `object-src 'none'`, `base-uri 'none'`, `frame-ancestors 'none'`, Trusted Types, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, and `X-Frame-Options: DENY`.
 
-## Mint
+## Accounts
 
-- Base ERC-721, max supply 10,000.
-- A wallet has no mint limit. Newborn spawn rate keeps claims fairly spread.
-- Player pays gas in ETH.
-- The player chooses ETH or native USDC for the $1 claim fee, the gem mint fee, and the 10 cent attestation fee.
-- Native USDC on Base is Circle's token `0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913`.
-- Claim pays a $1 fee in ETH or USDC to the creator Base wallet `0x7900Fa45781Aa25296E93853c32C6C0E9F1Ae377`.
-- Rare achievements, such as a clean crossing or a first claim, can be written as Base attestations. Each attestation pays a 10 cent fee in ETH or USDC to the creator wallet.
-- USDC fees use the dollar amount directly: 10 cents is `0.10` USDC, and $1 is `1.00` USDC. ETH fees convert the dollar amount at transaction time from a live ETH/USD price.
-- A USDC payment still needs ETH on Base for gas.
-- Claim badges stay game traits. They are not soulbound tokens.
-- Mint stays closed unless the wallet presents a signed claim from the game. The live trail signs a claim only for a newborn or found gem that the wallet's hiker is standing beside. The signed claim names the chain, the contract, the item id, the wallet, and an expiry, so a pass works on one contract on one chain.
-- The game records a claim only when the chain shows the wallet owns the token minted for that id.
-- The contract stores each newborn id. One newborn can mint only once. If two wallets race, the first successful mint wins. The later transaction fails and does not take the fee.
-- Payment and mint happen in one transaction. A snake is claimed only after that transaction succeeds. The API records the claim only after the mint is confirmed. A failed or unpaid transaction leaves the newborn unclaimed.
-- A wallet without enough ETH for gas, or without enough ETH or USDC for the $1 fee, cannot start a claim. The newborn stays on the board.
-- Traits are fixed at mint. Age and rattle count can change in metadata. `metadataUri` points at the snake's public traits.
-- Gems mint as their own Base NFTs, separate from the snake ERC-721. The signed gem claim names the gem id and the wallet. One gem id mints once. A gem is owned only after that mint succeeds.
-- The game rules stay immutable: 10,000 cap, fees, signed mint, one newborn per token, and one gem per token. Admin can pause, change the treasury wallet, and change the metadata base URI.
-- Deploy and mint on Base Sepolia before Base mainnet.
-- Live walking, bites, strikes, and mining stay off-chain. Base is for claims, gem ownership, transfers, attestations, and lasting proof.
+- There is no password, email, or wallet. The server gives each browser a random account in a signed cookie, which lasts 400 days from the last visit.
+- Clearing the cookie, or changing browser, starts a new account. A way to move an account between browsers is still open.
+- A newer way to sign in must keep the account that a browser already has.
 
-## Other Base options still open
+## Blockchain, set aside
 
-- Let a connected wallet be the player identity for the live trail, claims, and snake play.
-- Remove a hiker or snake from the live trail when the wallet is disconnected or the player is idle.
-- Require snake ownership to play as a snake.
-- Use the mint timestamp as `claimedAt` for aging.
-- Put snake art and traits in on-chain metadata.
-- Show a Basename such as `name.base.eth` on the trail.
+An earlier version kept snakes and gems as tokens on Base, with pictures on Arweave. It was never released, and the game no longer uses a blockchain. The contracts, the mint flow, and the test deployment are kept on the `onchain-snakes` branch.
 
 ## Domain
 
@@ -528,7 +523,7 @@ Do the API work in `rattle-trail/api/` on the VM, one change at a time, with tes
 - `rattle-trail/api/` is the game's API and records service.
 - `rattle-tiny-api` is the generic API framework the game API builds on. It holds no game code.
 - `rattletrail.com` is the production domain. It stays offline until the game is ready.
-- `testnet.rattletrail.com` hosts the test trail. It uses Base Sepolia and the Arweave testnet.
+- `testnet.rattletrail.com` hosts the test trail.
 - `rattle-tiny-api.com` hosts framework documentation only. Game documentation stays with `rattle-trail`.
 - Both domains are on the Cloudflare account. Assigned nameservers are `agustin.ns.cloudflare.com` and `sarah.ns.cloudflare.com`.
 - Namecheap now points both domains at those Cloudflare nameservers.
@@ -542,16 +537,15 @@ Keep the test trail playable after each change. Production stays offline.
 2. First-person camera and the view switch.
 3. Collision, crouch, jump, and climb.
 4. Water movement for hikers.
-5. Unique saved hiker looks, with API records keyed by wallet.
+5. Unique saved hiker looks, with API records keyed by account.
 6. Snake models that match the concept paintings, with player-controlled crawl, coil, directed jump-bite, rattle, and a fall to the next lower layer from higher ground.
 7. Photoreal ground, trees, water, and grass that moves in the breeze.
 8. Trail HUD and sign-in screen.
 
 ## Docs
 
-Document the game API, its records, and its OpenAPI in `rattle-trail`. Leave the `rattle-tiny-api` README about the framework. Write the `rattle-trail` README for roles, scoring, aging, seasons, baby claims, mine gems, free entry, live trail, hiker looks, camera views, API speed meter, Base mint, ETH or USDC fees, attestations, and `rattletrail.com`. Keep game documentation off `rattle-tiny-api.com`.
+Document the game API, its records, and its OpenAPI in `rattle-trail`. Leave the `rattle-tiny-api` README about the framework. Write the `rattle-trail` README for roles, scoring, aging, seasons, baby claims, mine gems, free entry, live trail, hiker looks, camera views, API speed meter, snake art, and `rattletrail.com`. Keep game documentation off `rattle-tiny-api.com`.
 
 ## What I need from you during implementation
 
-- Creator Base wallet: `0x7900Fa45781Aa25296E93853c32C6C0E9F1Ae377`. The $1 claim fee and the 10 cent attestation fee go here, in ETH or USDC.
 - Both domains are on Cloudflare, and Namecheap nameservers now point to `agustin.ns.cloudflare.com` and `sarah.ns.cloudflare.com`.

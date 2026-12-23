@@ -25,7 +25,7 @@ pub struct Store {
     broken: BTreeSet<String>,
 }
 
-/// Keys hold wallets and ids. Anything else in a file name is an error.
+/// Keys hold accounts and ids. Anything else in a file name is an error.
 fn file_name(key: &str) -> Option<String> {
     let safe = |c: char| c.is_ascii_alphanumeric() || c == '-' || c == '_' || c == ':';
     if key.is_empty() || key.len() > 120 || !key.chars().all(safe) {

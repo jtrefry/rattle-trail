@@ -9,9 +9,7 @@ const waits=[];
 let bytes=0, views=0, sent=0, lost=0, measuring=false;
 
 async function enter(n) {
-  const wallet="0x"+(n+4096).toString(16).padStart(40,"0");
-  const signed=await fetch(base+"/session",{method:"POST",headers:{"Content-Type":"application/json"},
-    body:JSON.stringify({wallet})});
+  const signed=await fetch(base+"/session",{method:"POST"});
   if (!signed.ok) throw new Error("sign-in answered "+signed.status);
   const cookie=signed.headers.get("Set-Cookie").split(";")[0];
   const socket=new WebSocket(base.replace(/^http/,"ws")+"/ws",{headers:{Cookie:cookie}});
