@@ -15,6 +15,12 @@ import {fileURLToPath} from "node:url";
 const [target,pictures]=process.argv.slice(2);
 const folder=mkdtempSync(join(tmpdir(),"trail-page-"));
 const running=[];
+// Nothing here should take long, even drawn without a graphics card.
+setTimeout(()=>{
+  console.error("gave up after four minutes");
+  for (const child of running) child.kill("SIGKILL");
+  process.exit(1);
+},240000).unref();
 
 async function until(what,check) {
   for (let i=0;i<240;i++) {
@@ -33,7 +39,7 @@ function start(command,args,env) {
 async function open(url) {
   start(process.env.CHROME_BIN || (process.platform==="darwin"
     ? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" : "google-chrome"),
-  ["--headless","--no-first-run","--disable-background-networking","--enable-unsafe-swiftshader","--window-size=1100,750",
+  ["--headless","--no-first-run","--disable-background-networking","--enable-unsafe-swiftshader",...(process.env.CI ? ["--use-angle=swiftshader","--window-size=500,400"] : ["--window-size=1100,750"]),
     "--remote-debugging-port=0","--user-data-dir="+join(folder,"chrome"),"about:blank"]);
   const port=await until("Chrome",()=>readFileSync(join(folder,"chrome/DevToolsActivePort"),"utf8").split("\n")[0]);
   const [page]=await until("a tab",async()=>(await (await fetch(`http://127.0.0.1:${port}/json`)).json()).filter(tab=>tab.type==="page"));
@@ -53,9 +59,13 @@ async function open(url) {
   });
   const send=(method,params={})=>new Promise((resolve,reject)=>{
     waiting.set(++last,{resolve,reject});
+    setTimeout(()=>reject(new Error("Chrome did not answer "+method)),30000).unref();
     socket.send(JSON.stringify({id:last,method,params}));
   });
   for (const area of ["Runtime","Log","Page"]) await send(area+".enable");
+  // Without a graphics card a frame takes most of a second, so ask for few.
+  if (process.env.CI) await send("Page.addScriptToEvaluateOnNewDocument",{source:
+    "requestAnimationFrame=draw=>setTimeout(()=>draw(performance.now()),1000);cancelAnimationFrame=clearTimeout;"});
   await send("Page.navigate",{url});
   const run=async expression=>{
     const {result,exceptionDetails}=await send("Runtime.evaluate",{expression,returnByValue:true,awaitPromise:true});
@@ -69,9 +79,9 @@ async function open(url) {
       await until("#"+id+" to be ready",()=>run(`(b=>b.getClientRects().length>0 && !b.disabled)(document.getElementById("${id}"))`));
       await run(`document.getElementById("${id}").click()`);
     },
-    async hold(key,ms) {
+    async hold(key,what,check) {
       await send("Input.dispatchKeyEvent",{type:"keyDown",key});
-      await new Promise(resolve=>setTimeout(resolve,ms));
+      await until(what,check);
       await send("Input.dispatchKeyEvent",{type:"keyUp",key});
     },
     async picture(name) {
@@ -99,8 +109,7 @@ try {
     const place=()=>page.run(`document.getElementById("progress").style.width`);
     const from=await until("a view as a "+role,place);
 
-    await page.hold("w",2500);
-    await until("the "+role+" to move",async()=>await place()!==from);
+    await page.hold("w","the "+role+" move",async()=>await place()!==from);
     assert.match(await page.text("stats-row"),/pts/);
     await page.picture(role);
     await page.click("map-btn");
@@ -114,7 +123,7 @@ try {
     await page.click("leave");
     await page.click("depart-confirm");
     await page.shown("outfit");
-    console.log("played as a "+role);
+    console.log("played as a "+role+", "+Math.round(performance.now()/1000)+" s in");
   }
   assert.equal(await page.run(`fetch("/look").then(answer=>answer.json()).then(look=>look.shirt)`),"rust");
   console.log("the outfit was saved");

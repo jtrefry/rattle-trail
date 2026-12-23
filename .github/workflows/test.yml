@@ -136,4 +136,5 @@ jobs:
         run: node server/tests/connected.mjs bin/trail_api bin/trail_server
 
       - name: Play the page in Chrome
+        timeout-minutes: 6
         run: node server/tests/page.mjs bin/trail_server
