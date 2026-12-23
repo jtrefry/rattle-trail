@@ -20974,9 +20974,9 @@
               case "blob":
                 return response.blob();
               case "document":
-                return response.text().then((text) => {
+                return response.text().then((text2) => {
                   const parser = new DOMParser();
-                  return parser.parseFromString(text, mimeType);
+                  return parser.parseFromString(text2, mimeType);
                 });
               case "json":
                 return response.json();
@@ -59376,15 +59376,15 @@ void main() {
         apply(P, w, inst, L) {
           const e = L.engine, t = inst.t, u2 = 1 / e.cfg.unit;
           const up3 = w * smooth2(0, 0.35, t);
-          const call = smooth2(0.35, 0.5, t) * (1 - smooth2(inst.dur - 0.45, inst.dur - 0.15, t));
+          const call2 = smooth2(0.35, 0.5, t) * (1 - smooth2(inst.dur - 0.45, inst.dur - 0.15, t));
           mx(P, "lookW", 0.3, up3);
           mx(P, "headPitch", -0.55, up3);
           mx(P, "headRaise", 0.04 * u2, up3);
           mx(P, "neckReach", 0.015 * u2, up3);
-          mx(P, "jaw", 0.42 + 0.07 * Math.sin(t * TAU * 11), call * w);
+          mx(P, "jaw", 0.42 + 0.07 * Math.sin(t * TAU * 11), call2 * w);
           mx(P, "jawOmega", 30, w);
           mx(P, "earFlat", 0.3, up3);
-          mx(P, "breathAmp", 2.2, call * w);
+          mx(P, "breathAmp", 2.2, call2 * w);
           mx(P, "tailLift", 0.2, up3);
         }
       };
@@ -71467,15 +71467,15 @@ void main() {
         apply(P, w, inst, L) {
           const e = L.engine, t = inst.t, u2 = 1 / e.cfg.unit;
           const up3 = w * smooth2(0, 0.3, t);
-          const call = smooth2(0.3, 0.45, t) * (1 - smooth2(inst.dur - 0.4, inst.dur - 0.12, t));
+          const call2 = smooth2(0.3, 0.45, t) * (1 - smooth2(inst.dur - 0.4, inst.dur - 0.12, t));
           mx(P, "lookW", 0.3, up3);
           mx(P, "headPitch", -0.4, up3);
           mx(P, "headRaise", 0.03 * u2, up3);
           mx(P, "neckReach", 0.02 * u2, up3);
-          mx(P, "jaw", 0.34 + 0.06 * Math.sin(t * TAU * 9), call * w);
+          mx(P, "jaw", 0.34 + 0.06 * Math.sin(t * TAU * 9), call2 * w);
           mx(P, "jawOmega", 30, w);
           mx(P, "earFlat", 0.25, up3);
-          mx(P, "breathAmp", 2.2, call * w);
+          mx(P, "breathAmp", 2.2, call2 * w);
         }
       };
       headshake3 = {
@@ -72315,7 +72315,7 @@ void main() {
       model3.cone({ bone: "tongueTip", group: "tongue", part: "fork", tag: "fork", a: tine(s, t), b: tine(s, t + 1 / 9), ra: 0.01 * long * size, rb: 0.01 * long * (size - 0.08), k: 2e-3 * long });
     }
   }
-  var UPPER, LOWER, STEPS, smoothMax, shaped, known, EYE16;
+  var UPPER, LOWER, STEPS, smoothMax, shaped, known2, EYE16;
   var init_head = __esm({
     "src/snake-model/head.js"() {
       init_sdf();
@@ -72350,8 +72350,8 @@ void main() {
         const k = slim(along, youth), round = 1 + 0.35 * youth * Math.max(0, along - 0.6) / 0.4;
         return [along, ...row.map((v, i) => i === 1 || i === 3 || i === 5 ? v * k : i === 7 ? v * round : i === 0 && row[0] > 0.2 ? v * (1 + 0.04 * youth) : v)];
       });
-      known = SDFModel.dist;
-      SDFModel.dist = (shape, x, y, z) => shape.measure ? shape.measure(x, y, z) : known(shape, x, y, z);
+      known2 = SDFModel.dist;
+      SDFModel.dist = (shape, x, y, z) => shape.measure ? shape.measure(x, y, z) : known2(shape, x, y, z);
       EYE16 = { r: 29e-4, at: [98e-4, 96e-4, 0.0333], yaw: 1.12, pitch: 0.06 };
     }
   });
@@ -75379,6 +75379,156 @@ void main() {
     }
   });
 
+  // src/client/account.js
+  var $ = (id) => document.getElementById(id);
+  var bytes = (text2) => Uint8Array.from(atob(text2.replaceAll("-", "+").replaceAll("_", "/")), (letter) => letter.charCodeAt(0));
+  var text = (buffer) => btoa(String.fromCharCode(...new Uint8Array(buffer))).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
+  var known = (ids) => ids.map((id) => ({ type: "public-key", id: bytes(id) }));
+  var passkeysWork = () => Boolean(window.PublicKeyCredential && navigator.credentials?.create);
+  var Cancelled = class extends Error {
+  };
+  async function call(path2, body, method = "POST") {
+    const response = await fetch(path2, { method, headers: { "Content-Type": "application/json" }, body: body && JSON.stringify(body) });
+    const answer = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(answer.error || "Accounts are unavailable. Try again.");
+    return answer;
+  }
+  async function ask(act) {
+    try {
+      return await act();
+    } catch (error2) {
+      if (error2.name === "NotAllowedError" || error2.name === "AbortError") throw new Cancelled("Nothing was changed.");
+      if (error2.name === "InvalidStateError") throw new Error("This device already has a passkey for your account.");
+      throw new Error("This device could not use a passkey.");
+    }
+  }
+  async function use(kind) {
+    const asked = await call("/passkeys/challenge", { for: kind });
+    const { id, response } = await ask(() => navigator.credentials.get({ publicKey: {
+      challenge: bytes(asked.challenge),
+      rpId: asked.site,
+      userVerification: "required",
+      allowCredentials: known(asked.passkeys || [])
+    } }));
+    return call("/passkeys/" + kind, {
+      id,
+      clientData: text(response.clientDataJSON),
+      authenticatorData: text(response.authenticatorData),
+      signature: text(response.signature)
+    });
+  }
+  async function create(pass) {
+    const asked = await call("/passkeys/challenge", { for: "create" });
+    const { response } = await ask(() => navigator.credentials.create({ publicKey: {
+      challenge: bytes(asked.challenge),
+      rp: { id: asked.site, name: "Rattle Trail" },
+      user: { id: Uint8Array.from(asked.account.match(/../g), (pair) => parseInt(pair, 16)), name: asked.username, displayName: asked.username },
+      pubKeyCredParams: [{ type: "public-key", alg: -7 }],
+      authenticatorSelection: { residentKey: "required", requireResidentKey: true, userVerification: "required" },
+      excludeCredentials: known(asked.passkeys),
+      attestation: "none"
+    } }));
+    return call("/passkeys", { clientData: text(response.clientDataJSON), authenticatorData: text(response.getAuthenticatorData()), pass });
+  }
+  function setupAccount({ changed, switched, left, snakes }) {
+    let account2, pass;
+    const say = (message, bad) => {
+      $("account-message").textContent = message;
+      $("account-message").className = bad ? "bad" : "";
+    };
+    function show(next) {
+      account2 = next;
+      pass = next.pass || pass;
+      const saved2 = account2.passkeys.length > 0;
+      $("username").value = account2.username;
+      $("account-state").textContent = !passkeysWork() ? "This browser cannot use passkeys, so your snakes stay in this browser only." : !saved2 ? "Your snakes live in this browser only. Save a passkey to keep them and to play on your other devices. It uses your face, fingerprint or device PIN. There is no password or email." : account2.passkeys.length === 1 && !account2.passkeys[0].backedUp ? "Your only passkey is on one device. If you lose that device you lose your snakes, and nobody can restore them. Add a passkey on your phone or another device too." : "Your snakes are saved. Sign in with a passkey on any device to play them.";
+      $("add-passkey").hidden = !passkeysWork();
+      $("add-passkey").textContent = saved2 ? "Add another passkey" : "Save my snakes";
+      $("passkeys").replaceChildren(...account2.passkeys.map((passkey, index) => {
+        const row = document.createElement("li"), name = document.createElement("span"), remove = document.createElement("button");
+        name.textContent = "Passkey " + (index + 1) + (passkey.backedUp ? " \xB7 Backed up" : " \xB7 On one device only");
+        remove.className = "plain";
+        remove.textContent = "Remove";
+        remove.hidden = account2.passkeys.length === 1;
+        remove.setAttribute("aria-label", "Remove passkey " + (index + 1));
+        remove.onclick = () => run(async () => {
+          if (!confirm("Remove passkey " + (index + 1) + "? Every other device will be signed out.")) return;
+          await confirmed();
+          const spent = pass;
+          pass = "";
+          show(await call("/passkeys/remove", { id: passkey.id, pass: spent }));
+          say("Passkey removed. Other devices are signed out.");
+        });
+        row.append(name, remove);
+        return row;
+      }));
+      $("sign-outs").hidden = !saved2;
+      changed(account2);
+    }
+    async function confirmed() {
+      if (!pass) show(await use("confirm"));
+    }
+    async function run(act) {
+      say("");
+      for (const button of $("account").querySelectorAll("button")) button.disabled = true;
+      try {
+        await act();
+      } catch (error2) {
+        pass = "";
+        say(error2.message, !(error2 instanceof Cancelled));
+      } finally {
+        for (const button of $("account").querySelectorAll("button")) button.disabled = false;
+      }
+    }
+    const save2 = () => run(async () => {
+      if (account2.passkeys.length) await confirmed();
+      const spent = pass;
+      pass = "";
+      show(await create(spent));
+      const safe = account2.passkeys.length > 1 || account2.passkeys[0].backedUp;
+      say(safe ? "Saved. Your snakes are safe." : "Saved.");
+    });
+    $("add-passkey").onclick = save2;
+    $("keep-snakes").onclick = () => {
+      $("account").showModal();
+    };
+    $("account-button").onclick = () => {
+      say("");
+      $("account").showModal();
+    };
+    $("rename").onsubmit = (event) => {
+      event.preventDefault();
+      run(async () => {
+        show(await call("/me/username", { username: $("username").value.trim() }, "PUT"));
+        say("You are now " + account2.username + ".");
+      });
+    };
+    for (const [id, everywhere] of [["sign-out", false], ["sign-out-everywhere", true]]) $(id).onclick = () => run(async () => {
+      await call("/sign-out", { everywhere });
+      pass = "";
+      $("account").close();
+      left();
+    });
+    return {
+      async load() {
+        show(await call("/me", void 0, "GET"));
+        return account2;
+      },
+      async signIn() {
+        if (await snakes() && !confirm("This browser has snakes on a guest account that is not saved. If you sign in to another account, you lose them. To keep them, cancel, continue as a guest, and choose Save my snakes.\n\nSign in anyway?")) return false;
+        try {
+          pass = "";
+          show(await use("sign-in"));
+        } catch (error2) {
+          if (error2 instanceof Cancelled) return false;
+          throw error2;
+        }
+        switched();
+        return true;
+      }
+    };
+  }
+
   // src/reputation.js
   function distinction(record) {
     const weights = [["Ambusher", record.bites + record.stops], ["Hunter", record.hunts], ["Tracker", record.bonds]];
@@ -75387,10 +75537,10 @@ void main() {
   }
 
   // src/client/records.js
-  var $ = (id) => document.getElementById(id);
-  function element(tag, text) {
+  var $2 = (id) => document.getElementById(id);
+  function element(tag, text2) {
     const el = document.createElement(tag);
-    if (text != null) el.textContent = text;
+    if (text2 != null) el.textContent = text2;
     return el;
   }
   function medal(label) {
@@ -75406,7 +75556,7 @@ void main() {
     return span;
   }
   function showMarks(life) {
-    const strip = $("portrait-marks");
+    const strip = $2("portrait-marks");
     strip.hidden = !life?.marks.length;
     strip.replaceChildren();
     if (strip.hidden) return;
@@ -75420,23 +75570,23 @@ void main() {
   }
   var date = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric" });
   function inspect(record) {
-    $("life-identity").textContent = "Trail record \xB7 " + record.id.slice(-8);
-    $("life-name").textContent = record.name;
-    $("life-style").textContent = [
+    $2("life-identity").textContent = "Trail record \xB7 " + record.id.slice(-8);
+    $2("life-name").textContent = record.name;
+    $2("life-style").textContent = [
       distinction(record),
       record.best ? "Best #" + record.best : "Unranked",
       record.trades + " swap" + (record.trades === 1 ? "" : "s")
     ].join("  \xB7  ");
-    const totals = $("life-totals");
+    const totals = $2("life-totals");
     totals.replaceChildren();
     for (const [label, value] of [["Bites", record.bites], ["Stops", record.stops], ["Hunts", record.hunts], ["Bonds", record.bonds]]) {
       const pair = element("div");
       pair.append(element("dt", label), element("dd", value));
       totals.append(pair);
     }
-    $("life-marks").replaceChildren(...record.marks.map(medal));
-    if (!record.marks.length) $("life-marks").textContent = "Earn a mark with a first credited bite, hunt or bond.";
-    const log2 = $("life-log");
+    $2("life-marks").replaceChildren(...record.marks.map(medal));
+    if (!record.marks.length) $2("life-marks").textContent = "Earn a mark with a first credited bite, hunt or bond.";
+    const log2 = $2("life-log");
     log2.replaceChildren();
     const events = [...record.history].reverse();
     if (record.bornAt) events.push({ at: record.bornAt, label: "Hatched" });
@@ -75446,13 +75596,13 @@ void main() {
       log2.append(row);
     }
     log2.scrollTop = 0;
-    $("life").showModal();
+    $2("life").showModal();
   }
   function setupSwaps({ selection, record, refresh }) {
-    const panel = $("swap-panel"), message = $("swap-message");
+    const panel = $2("swap-panel"), message = $2("swap-message");
     let busy15 = false;
-    function action(text, handler, style = "") {
-      const button = element("button", text);
+    function action(text2, handler, style = "") {
+      const button = element("button", text2);
       button.className = style;
       button.onclick = handler;
       panel.append(button);
@@ -75525,10 +75675,10 @@ void main() {
       }
     }
     const update15 = () => request({ action: "status" });
-    $("swap-refresh").onclick = update15;
-    $("swap-button").onclick = () => {
+    $2("swap-refresh").onclick = update15;
+    $2("swap-button").onclick = () => {
       panel.replaceChildren();
-      $("swap").showModal();
+      $2("swap").showModal();
       update15();
     };
   }
@@ -81178,7 +81328,7 @@ void main() {
 
   // src/client/waymarks.js
   init_three_module();
-  function signFace(text, width2) {
+  function signFace(text2, width2) {
     const canvas2 = document.createElement("canvas");
     canvas2.width = 768;
     canvas2.height = 160;
@@ -81191,7 +81341,7 @@ void main() {
     ctx.font = "bold 86px system-ui";
     ctx.textAlign = "center";
     ctx.fillStyle = "#ffe2ad";
-    ctx.fillText(text.toUpperCase(), 384, 109, 686);
+    ctx.fillText(text2.toUpperCase(), 384, 109, 686);
     const map = new CanvasTexture(canvas2);
     map.colorSpace = SRGBColorSpace;
     map.anisotropy = 4;
@@ -84593,11 +84743,11 @@ void RE_Direct_Eye(const in IncidentLight directLight, const in vec3 geometryPos
       this._q = new Quaternion();
       this.hooks = species2.motion?.hooks || {};
       this.params = data.params || {};
-      const known2 = /^(pelvis|spine[123]|chest|neck[12]|head|jaw|ear[LR]|scapula[LR]|humerus[LR]|radius[LR]|metacarpus[LR]|fpaw[LR]|fhoof[LR]|femur[LR]|tibia[LR]|metatarsus[LR]|hpaw[LR]|hhoof[LR]|tail\d+)$/;
+      const known3 = /^(pelvis|spine[123]|chest|neck[12]|head|jaw|ear[LR]|scapula[LR]|humerus[LR]|radius[LR]|metacarpus[LR]|fpaw[LR]|fhoof[LR]|femur[LR]|tibia[LR]|metatarsus[LR]|hpaw[LR]|hhoof[LR]|tail\d+)$/;
       this.extraBones = [];
       for (let i = 0; i < data.bones.length; i++) {
         const b = data.bones[i];
-        if (known2.test(b.name)) continue;
+        if (known3.test(b.name)) continue;
         const pi = data.bones.findIndex((x) => x.name === b.parent);
         if (pi < 0) continue;
         const inv = skeleton.inverses ? skeleton.inverses[pi] : skeleton.bind[pi].clone().invert();
@@ -93577,9 +93727,9 @@ void RE_Direct_Eye(const in IncidentLight directLight, const in vec3 geometryPos
             mx4(P, "lookW", 0, st2);
             mx4(P, "cock", 0, st2);
             mx4(P, "headOmega", 0.8, st2);
-            const call = smooth2(1, 1.15, t) * (1 - smooth2(2.55, 2.75, t));
+            const call2 = smooth2(1, 1.15, t) * (1 - smooth2(2.55, 2.75, t));
             const syl = 0.75 + 0.25 * Math.sin(Math.max(0, t - 1) * 7.5);
-            mx4(P, "jaw", 0.55 * syl, call * wt);
+            mx4(P, "jaw", 0.55 * syl, call2 * wt);
             if (!id.called && t > 1) {
               id.called = true;
               e.emit("vocalize", { kind: "crow" });
@@ -96904,7 +97054,7 @@ void RE_Direct_Eye(const in IncidentLight directLight, const in vec3 geometryPos
       const w = makeWorker(opts.worker);
       if (w) workers.push(w);
     }
-    const call = (w, msg) => new Promise((resolve, reject) => {
+    const call2 = (w, msg) => new Promise((resolve, reject) => {
       w.onmessage = (e) => {
         const m = e.data;
         if (m.type === "progress") onProgress(m.msg);
@@ -96921,12 +97071,12 @@ void RE_Direct_Eye(const in IncidentLight directLight, const in vec3 geometryPos
         while (next < jobsN) {
           const j = next++;
           onProgress("mesh " + j);
-          const r2 = await call(w, { task: "mesh", species: species2.id, opts: o, job: j });
+          const r2 = await call2(w, { task: "mesh", species: species2.id, opts: o, job: j });
           jobs[j] = r2.parts;
         }
       }));
       onProgress("finish");
-      const r = await call(first2, { task: "finish", species: species2.id, opts: o, jobs });
+      const r = await call2(first2, { task: "finish", species: species2.id, opts: o, jobs });
       r.data.stats.buildMs = Math.round(performance.now() - t0);
       return r.data;
     } finally {
@@ -99060,9 +99210,9 @@ float plates(vec3 p, out float id, out vec3 from) {
     material.uniforms.uRattle = { value: [near, middle, unit, sizes.length] };
     material.uniforms.uRattleLook = { value: [...apart, gold ? 1 : 0] };
     if (material.fragmentShader.includes("uRowsAt")) return;
-    const put = (at, text) => {
+    const put = (at, text2) => {
       if (material.fragmentShader.split(at).length !== 2) throw new Error("the skin shader has changed: " + at);
-      material.fragmentShader = material.fragmentShader.replace(at, () => text);
+      material.fragmentShader = material.fragmentShader.replace(at, () => text2);
     };
     put("    // surf.w < 0: lower relief", SCALES + "    // surf.w < 0: lower relief");
     put("  } else if (mat < 7.5) {", "    }\n  } else if (mat < 7.5) {");
@@ -99123,11 +99273,11 @@ vec3 galaxy(vec2 q) {
     material.onBeforeCompile = (shader, renderer) => {
       compile(shader, renderer);
       shader.uniforms.uEyeTime = time;
-      const put = (at, text) => {
+      const put = (at, text2) => {
         if (shader.fragmentShader.split(at).length !== 2) throw new Error("the eye shader has changed: " + at);
-        shader.fragmentShader = shader.fragmentShader.replace(at, () => text);
+        shader.fragmentShader = shader.fragmentShader.replace(at, () => text2);
       };
-      for (const [at, text] of SHAPES[name]) put(at, text);
+      for (const [at, text2] of SHAPES[name]) put(at, text2);
       put("vec3 irisColor(vec2 q) {", NAMES2 + "vec3 irisColor(vec2 q) {");
       put("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n  totalEmissiveRadiance += gEyeGlow * onCornea;");
     };
@@ -99252,8 +99402,8 @@ vec3 galaxy(vec2 q) {
   }
   function dice(seed) {
     const start2 = seed % 9973 * 0.7313;
-    return (k, use) => {
-      const x = Math.sin(k * 127.1 + use * 311.7 + start2) * 43758.5453;
+    return (k, use2) => {
+      const x = Math.sin(k * 127.1 + use2 * 311.7 + start2) * 43758.5453;
       return x - Math.floor(x);
     };
   }
@@ -101587,7 +101737,7 @@ vec3 galaxy(vec2 q) {
     }
     const bus = ctx.createGain();
     bus.connect(ctx.destination);
-    let gust = 0, call = ctx.currentTime + 1, level = 1;
+    let gust = 0, call2 = ctx.currentTime + 1, level = 1;
     function pulse2(source, pan, start2, duration, gain, attack13) {
       const amp = ctx.createGain();
       const spatial = ctx.createStereoPanner();
@@ -101644,8 +101794,8 @@ vec3 galaxy(vec2 q) {
             for (let i = 0; i < 4; i++) breeze(t + 1 + i * 0.13, rand(2900, 3900), 0.13, 4e-3, side);
           }
         }
-        if (t >= call && !indoors) {
-          call = t + rand(5, 12);
+        if (t >= call2 && !indoors) {
+          call2 = t + rand(5, 12);
           song(t);
         }
       },
@@ -102252,6 +102402,7 @@ vec3 galaxy(vec2 q) {
   var board = "total";
   var role = "hiker";
   var practice = false;
+  var saved = false;
   var heartbeat;
   var lastMine = 0;
   var atRock = false;
@@ -102261,127 +102412,205 @@ vec3 galaxy(vec2 q) {
   var routeTarget;
   var messageUntil = 0;
   var frameId;
-  var $2 = (id) => document.getElementById(id);
+  var $3 = (id) => document.getElementById(id);
   var config = fetch("/config").then((response) => response.json());
-  config.then((settings) => {
+  config.then(async (settings) => {
     practice = settings.practice;
-    $2("practice").hidden = !practice;
-    $2("speed").hidden = practice;
+    $3("practice").hidden = !practice;
+    $3("speed").hidden = practice;
     if (practice) {
-      $2("start-point").add(new Option("River \xB7 Fishing practice", 3));
-      MINES.forEach((m, i) => $2("start-point").add(new Option(m.name + " \xB7 Upper cave practice", 4 + i)));
-      $2("start-point").add(new Option("Cabin \xB7 Chase practice", 6));
-      $2("name").value = "Scout";
+      $3("start-point").add(new Option("River \xB7 Fishing practice", 3));
+      MINES.forEach((m, i) => $3("start-point").add(new Option(m.name + " \xB7 Upper cave practice", 4 + i)));
+      $3("start-point").add(new Option("Cabin \xB7 Chase practice", 6));
+      $3("name").value = "Scout";
+    } else {
+      $3("account-button").hidden = false;
+      $3("passkey-sign-in").hidden = !passkeysWork();
+      const { signedIn } = await (await fetch("/session")).json();
+      if (signedIn) {
+        const { username, passkeys } = await account.load();
+        $3("sign-label").textContent = "Play as " + username;
+        if (passkeys.length) $3("passkey-sign-in").textContent = "Use another account";
+      }
     }
-    $2("sign").disabled = false;
+    $3("sign").disabled = false;
   }).catch(() => showGateError("Could not load the trail. Refresh to retry."));
   fillLookChoices();
-  $2("signin").onsubmit = async (event) => {
+  var account = setupAccount({
+    changed({ username, passkeys }) {
+      $3("player-name").textContent = username;
+      saved = passkeys.length > 0;
+      showUnsaved();
+    },
+    switched() {
+      $3("signin").requestSubmit();
+    },
+    left() {
+      location.reload();
+    },
+    async snakes() {
+      const { signedIn } = await (await fetch("/session")).json();
+      if (!signedIn || (await account.load()).passkeys.length) return false;
+      const status = await fetch("/account");
+      if (!status.ok) throw Error("Your snakes could not be checked. Try again.");
+      return (await status.json()).collection.length > 0;
+    }
+  });
+  function showUnsaved() {
+    $3("unsaved").hidden = practice || saved || !specimens.length;
+  }
+  $3("passkey-sign-in").onclick = async () => {
+    $3("gate-error").hidden = true;
+    $3("passkey-sign-in").disabled = true;
+    try {
+      await account.signIn();
+    } catch (error2) {
+      showGateError(error2.message);
+    } finally {
+      $3("passkey-sign-in").disabled = false;
+    }
+  };
+  $3("signin").onsubmit = async (event) => {
     event.preventDefault();
-    $2("gate-error").hidden = true;
-    $2("sign").disabled = true;
+    $3("gate-error").hidden = true;
+    $3("sign").disabled = true;
     try {
       await openSession();
+      if (!practice) await account.load();
       const response = await fetch("/look");
       if (!response.ok) throw new Error("Your saved hiker is unavailable. Try again.");
       writeLookForm(normalizeLook(await response.json()));
       await loadCollection();
-      $2("player-name").textContent = $2("name").value;
-      $2("signin").hidden = true;
-      $2("outfit").hidden = false;
-      $2("hiker").click();
-      preview ||= await createPreview($2("preview"));
+      if (practice) $3("player-name").textContent = $3("name").value.trim() || "Scout";
+      $3("signin").hidden = true;
+      $3("outfit").hidden = false;
+      $3("hiker").click();
+      preview ||= await createPreview($3("preview"));
       preview(readLookForm());
     } catch (error2) {
       showGateError(error2.message);
     } finally {
-      $2("sign").disabled = false;
+      $3("sign").disabled = false;
     }
   };
-  $2("back").onclick = () => {
-    $2("outfit").hidden = true;
-    $2("signin").hidden = false;
-    $2("gate-error").hidden = true;
+  $3("back").onclick = () => {
+    $3("outfit").hidden = true;
+    $3("signin").hidden = false;
+    $3("gate-error").hidden = true;
   };
-  $2("choices").oninput = (event) => {
+  $3("choices").oninput = (event) => {
     const field = event.target.id.slice(5);
     colorSelect(event.target);
     if (field === "height") updateHeight();
     preview?.(readLookForm(), field);
   };
   function updateHeight() {
-    $2("height-value").textContent = $2("look-height").value + "%";
+    $3("height-value").textContent = $3("look-height").value + "%";
   }
   function showSnake() {
     if (role !== "snake") return;
-    const chosen = specimens.find((item) => item.id === $2("snake-choice").value);
+    const chosen = specimens.find((item) => item.id === $3("snake-choice").value);
     const snake = chosen || localSnake();
     const life = records.get(chosen?.id);
-    $2("life-button").hidden = !life;
+    $3("life-button").hidden = !life;
     showMarks(life);
-    $2("swap-button").hidden = !practice || !specimens.length;
-    if (life) $2("life-button").textContent = distinction(life) + " \xB7 History";
-    $2("portrait-button").hidden = !snake.pictures;
-    $2("snake-stage").textContent = chosen ? snake.stage : "Starter \xB7 On loan";
-    $2("snake-description").textContent = snake.stage === "newborn" ? "Stay within eight meters of your nest. Your range grows as you age." : "Follow newborn scent and press F to coil beside a snake. Stay still to bond and add it to your collection. You can also ambush hikers and hunt prey.";
-    snakePreview ||= createSnakePreview($2("diamondback"), $2("snake-loading"));
+    $3("swap-button").hidden = !practice || !specimens.length;
+    if (life) $3("life-button").textContent = distinction(life) + " \xB7 History";
+    $3("portrait-button").hidden = !snake.pictures;
+    $3("snake-stage").textContent = chosen ? snake.stage : "Standard \xB7 Free to play";
+    for (const card of $3("characters").children) card.setAttribute("aria-pressed", String(card.value === $3("snake-choice").value));
+    $3("snake-description").textContent = snake.stage === "newborn" ? "Stay within eight meters of your nest. Your range grows as you age." : "Follow newborn scent and press F to coil beside a snake. Stay still to bond and add it to your collection. You can also ambush hikers and hunt prey.";
+    snakePreview ||= createSnakePreview($3("diamondback"), $3("snake-loading"));
     snakePreview.show(snake);
   }
-  $2("snake-choice").onchange = showSnake;
-  $2("portrait-button").onclick = () => {
-    const snake = specimens.find((item) => item.id === $2("snake-choice").value);
-    $2("portrait-name").textContent = snakeName(snake);
-    $2("portrait-picture").src = `/pictures/${snake.pictures[["newborn", "juvenile", "adult"].indexOf(snake.stage)]}.webp`;
-    $2("portrait-picture").alt = snakeTraits(snake);
-    $2("portrait-traits").textContent = snakeTraits(snake) + (snake.birthplace ? " \xB7 Birthplace: " + words(snake.birthplace) : "");
-    $2("portrait").showModal();
+  $3("snake-choice").onchange = showSnake;
+  var picture = (snake) => `/pictures/${snake.pictures[["newborn", "juvenile", "adult"].indexOf(snake.stage)]}.webp`;
+  function fillCharacters(preferred) {
+    const kept = [preferred, $3("snake-choice").value].find((id) => specimens.some((snake) => snake.id === id));
+    const card = (id, name, detail, source) => {
+      const button = document.createElement("button"), image = document.createElement("img");
+      const title = document.createElement("strong"), note = document.createElement("span");
+      button.type = "button";
+      button.value = id;
+      image.loading = "lazy";
+      image.alt = "";
+      image.hidden = !source;
+      if (source) image.src = source;
+      title.textContent = name;
+      note.textContent = detail;
+      button.append(image, title, note);
+      button.onclick = () => {
+        $3("snake-choice").value = id;
+        showSnake();
+      };
+      return button;
+    };
+    $3("snake-choice").replaceChildren(new Option("Standard diamondback", ""), ...specimens.map((snake) => new Option(snakeName(snake), snake.id)));
+    $3("characters").replaceChildren(
+      card("", "Standard diamondback", "Free to play", "/diamondback.webp"),
+      ...specimens.map((snake) => card(
+        snake.id,
+        snakeName(snake),
+        (snake.epic ? "Epic " + words(snake.epic) : snake.rare ? "Rare " + words(snake.rare) : words(snake.palette + " " + snake.pattern)) + " \xB7 " + snake.stage,
+        snake.pictures && picture(snake)
+      ))
+    );
+    $3("snake-choice").value = kept ?? (practice ? "" : specimens[0]?.id ?? "");
+  }
+  $3("portrait-button").onclick = () => {
+    const snake = specimens.find((item) => item.id === $3("snake-choice").value);
+    $3("portrait-name").textContent = snakeName(snake);
+    $3("portrait-picture").src = picture(snake);
+    $3("portrait-picture").alt = snakeTraits(snake);
+    $3("portrait-traits").textContent = snakeTraits(snake) + (snake.birthplace ? " \xB7 Birthplace: " + words(snake.birthplace) : "");
+    $3("portrait").showModal();
   };
-  $2("life-button").onclick = () => inspect(records.get($2("snake-choice").value));
-  setupSwaps({ selection: () => $2("snake-choice").value, record: (id) => records.get(id), refresh: loadCollection });
+  $3("life-button").onclick = () => inspect(records.get($3("snake-choice").value));
+  setupSwaps({ selection: () => $3("snake-choice").value, record: (id) => records.get(id), refresh: loadCollection });
   for (const option of ["hiker", "snake"]) {
-    $2(option).onclick = () => {
+    $3(option).onclick = () => {
       role = option;
-      $2("hike").hidden = role === "snake";
-      $2("snake-info").hidden = role !== "snake";
+      $3("hike").hidden = role === "snake";
+      $3("snake-info").hidden = role !== "snake";
       if (role === "snake") showSnake();
-      for (const name of ["hiker", "snake"]) $2(name).setAttribute("aria-pressed", name === role);
+      for (const name of ["hiker", "snake"]) $3(name).setAttribute("aria-pressed", name === role);
     };
   }
-  $2("start").onclick = start;
-  $2("pick").onclick = () => send({ type: "pick" });
-  $2("shaft").onclick = () => send({ type: "shaft" });
-  $2("torch").onclick = () => send({ type: "torch" });
+  $3("start").onclick = start;
+  $3("pick").onclick = () => send({ type: "pick" });
+  $3("shaft").onclick = () => send({ type: "shaft" });
+  $3("torch").onclick = () => send({ type: "torch" });
   function aimAtVein() {
     const target = veinAt(you.x, you.z);
     if (target) world.faceMine({ x: you.x - target.x, z: you.z - target.z });
   }
-  $2("mine").onclick = () => {
+  $3("mine").onclick = () => {
     if (!you || Date.now() < you.miningUntil) return;
     aimAtVein();
     send({ type: "mine" });
   };
-  $2("claim-gem").onclick = () => claimFind("gem");
-  $2("map-btn").onclick = () => {
+  $3("claim-gem").onclick = () => claimFind("gem");
+  $3("map-btn").onclick = () => {
     if (!you) return;
-    $2("chart").hidden = false;
-    drawMap($2("chart"), you, world.yaw(), surveyed);
+    $3("chart").hidden = false;
+    drawMap($3("chart"), you, world.yaw(), surveyed);
     const mine = mineAt(you.x);
-    if (mine) $2("field-notes").hidden = true;
+    if (mine) $3("field-notes").hidden = true;
     else showNotes(you);
-    $2("map-title").textContent = mine ? mine.name + " \xB7 Survey" : "Trail map";
-    $2("map-note").textContent = mine ? "Surveyed only \xB7 Gold rails \xB7 Teal caves \xB7 Violet upper routes" : role === "hiker" ? "You\u2019re the white arrow. Cross to any gold gate on the right. Both mine entrances face south." : "Follow scent and fresh vibrations. Press F near a newborn to coil and bond. Moving or striking breaks the bond.";
-    if (!mine && role === "hiker" && tracking(you).length) $2("map-note").textContent = "Read the field notes below. Follow fresh signs in the brush. Reach an eastern gate to keep new clues.";
-    $2("map").showModal();
+    $3("map-title").textContent = mine ? mine.name + " \xB7 Survey" : "Trail map";
+    $3("map-note").textContent = mine ? "Surveyed only \xB7 Gold rails \xB7 Teal caves \xB7 Violet upper routes" : role === "hiker" ? "You\u2019re the white arrow. Cross to any gold gate on the right. Both mine entrances face south." : "Follow scent and fresh vibrations. Press F near a newborn to coil and bond. Moving or striking breaks the bond.";
+    if (!mine && role === "hiker" && tracking(you).length) $3("map-note").textContent = "Read the field notes below. Follow fresh signs in the brush. Reach an eastern gate to keep new clues.";
+    $3("map").showModal();
   };
-  $2("snake-journal").onclick = $2("journal").onclick = () => {
-    $2("map-title").textContent = "Snake field guide";
-    $2("chart").hidden = true;
-    $2("map-note").textContent = "Collect six patterns. Hikers claim newborns and snakes bond with them. Both roles can follow clues from points or previously mined stones.";
+  $3("snake-journal").onclick = $3("journal").onclick = () => {
+    $3("map-title").textContent = "Snake field guide";
+    $3("chart").hidden = true;
+    $3("map-note").textContent = "Collect six patterns. Hikers claim newborns and snakes bond with them. Both roles can follow clues from points or previously mined stones.";
     showNotes({ guide: { owned: foundForms, clues: savedLeads, earned: myJournal?.leads }, collected: [] });
-    $2("map").showModal();
+    $3("map").showModal();
   };
   function showNotes(player) {
-    const notes = $2("field-notes");
+    const notes = $3("field-notes");
     notes.hidden = !player.guide;
     if (notes.hidden) return;
     const title = document.createElement("h3");
@@ -102393,52 +102622,52 @@ vec3 galaxy(vec2 q) {
       const label = document.createElement("strong");
       const owned = player.guide.owned.includes(entry.id);
       const active = player.collected.includes(entry.id);
-      const saved = player.guide.clues.includes(entry.id);
+      const saved2 = player.guide.clues.includes(entry.id);
       const earned = player.guide.earned?.includes(entry.id);
-      row.className = owned ? "owned" : active || saved || earned ? "lead" : "";
+      row.className = owned ? "owned" : active || saved2 || earned ? "lead" : "";
       const report = player.guide.hints?.[entry.id];
       label.textContent = (owned ? "\u2713 " : "") + (practice ? entry.name : entry.stone);
-      const detail = owned ? "Found on the trail" : active || saved || earned ? (report ? report.habitat + " \xB7 " + report.hint + (!practice && report.pattern ? " Look for a " + report.pattern + " pattern." : "") : $2("chart").hidden ? "Clue saved \xB7 Check on your next hike" : "No recent signs") + (earned ? " \xB7 Points clue" : "") + (active && !saved ? " \xB7 Finish to save stone" : "") : entry.stone + " \xB7 " + entry.mine;
-      if ($2("chart").hidden && specimens.some((s) => s.lineage === entry.id)) {
+      const detail = owned ? "Found on the trail" : active || saved2 || earned ? (report ? report.habitat + " \xB7 " + report.hint + (!practice && report.pattern ? " Look for a " + report.pattern + " pattern." : "") : $3("chart").hidden ? "Clue saved \xB7 Check on your next hike" : "No recent signs") + (earned ? " \xB7 Points clue" : "") + (active && !saved2 ? " \xB7 Finish to save stone" : "") : entry.stone + " \xB7 " + entry.mine;
+      if ($3("chart").hidden && specimens.some((s) => s.lineage === entry.id)) {
         const specimen = specimens.find((snake) => snake.lineage === entry.id);
         const viewSnake = document.createElement("button");
         viewSnake.className = "plain inspect";
         viewSnake.textContent = "View \u2192";
         viewSnake.setAttribute("aria-label", "View " + entry.name);
         viewSnake.onclick = () => {
-          $2("map").close();
-          $2("snake-choice").value = specimen.id;
-          $2("snake").click();
+          $3("map").close();
+          $3("snake-choice").value = specimen.id;
+          $3("snake").click();
         };
         row.append(viewSnake);
       }
       row.append(label, detail);
       if (entry.id === AMETHYST && role === "hiker") {
         const perk = document.createElement("div");
-        perk.textContent = active || saved ? "Amethyst \xB7 Distant hearing active" + (active && !saved && owned ? " \xB7 Finish to save" : "") : "Hear distant rattles" + (owned ? " \xB7 Mine amethyst in the Old mine" : "");
+        perk.textContent = active || saved2 ? "Amethyst \xB7 Distant hearing active" + (active && !saved2 && owned ? " \xB7 Finish to save" : "") : "Hear distant rattles" + (owned ? " \xB7 Mine amethyst in the Old mine" : "");
         row.append(perk);
       }
       list.append(row);
     }
     notes.replaceChildren(title, list);
   }
-  $2("reset-hiker").onclick = () => {
-    send({ type: "trainer", yaw: world.yaw(), mode: $2("behavior").value, pace: Number($2("pace").value) });
+  $3("reset-hiker").onclick = () => {
+    send({ type: "trainer", yaw: world.yaw(), mode: $3("behavior").value, pace: Number($3("pace").value) });
     messageUntil = 0;
-    $2("menu").close();
+    $3("menu").close();
   };
-  $2("hatch").onclick = () => send({ type: "descend" });
+  $3("hatch").onclick = () => send({ type: "descend" });
   CABINS.forEach((_, exit) => {
     const btn = document.createElement("button");
     btn.textContent = exit + 1 + " \xB7 " + cabinName(exit) + " cabin";
     btn.onclick = () => send({ type: "ascend", exit });
-    $2("ladders").append(btn);
+    $3("ladders").append(btn);
   });
-  $2("bag-btn").onclick = () => {
+  $3("bag-btn").onclick = () => {
     keys.clear();
     routeTarget = null;
     fillBag();
-    $2("bag").showModal();
+    $3("bag").showModal();
   };
   var glyphs = {
     staff: "M4 29 22 10 24 3M22 10l7-3M9 23l2 2m0-5 3 2",
@@ -102448,7 +102677,7 @@ vec3 galaxy(vec2 q) {
     knife: "M4 26l4 3 8-11-4-3ZM12 15 28 3q-1 9-12 15"
   };
   function fillBag() {
-    const kit = you.kit, slots = $2("gear-slots");
+    const kit = you.kit, slots = $3("gear-slots");
     const locked = Boolean(you.carrying || you.line || kit.busy > Date.now() || you.miningUntil > Date.now());
     const items = tools(you);
     const key = JSON.stringify([items, kit.hand, locked]);
@@ -102486,23 +102715,23 @@ vec3 galaxy(vec2 q) {
     if (kit.meal) stash.push((kit.meal === "raw" ? "Raw " : "Cooked ") + kit.species);
     if (kit.doseReady) stash.push("Dose ready at cabin");
     for (const gem of VEINS) if (you.collected.includes(gem.id)) stash.push(gem.name);
-    $2("supplies").textContent = stash.join("  \xB7  ") || "No supplies yet";
-    $2("bag-help").textContent = locked ? "Finish your current action to change equipment." : "Select a tool to equip it. Select it again to stow it. The trail stays live while your bag is open.";
+    $3("supplies").textContent = stash.join("  \xB7  ") || "No supplies yet";
+    $3("bag-help").textContent = locked ? "Finish your current action to change equipment." : "Select a tool to equip it. Select it again to stow it. The trail stays live while your bag is open.";
   }
-  $2("menu-btn").onclick = () => $2("menu").showModal();
+  $3("menu-btn").onclick = () => $3("menu").showModal();
   for (const button of document.querySelectorAll(".close")) button.onclick = () => button.closest("dialog").close();
-  $2("resume").onclick = () => $2("menu").close();
-  $2("leave").onclick = () => {
+  $3("resume").onclick = () => $3("menu").close();
+  $3("leave").onclick = () => {
     keys.clear();
     routeTarget = null;
-    $2("depart-detail").textContent = role === "hiker" && !you.drill ? "Reach an eastern gate to save your crossing points and clues. Leaving now ends this run." : "Your saved collection and banked points stay at camp.";
-    $2("depart").showModal();
+    $3("depart-detail").textContent = role === "hiker" && !you.drill ? "Reach an eastern gate to save your crossing points and clues. Leaving now ends this run." : "Your saved collection and banked points stay at camp.";
+    $3("depart").showModal();
   };
-  $2("stay").onclick = () => $2("depart").close();
-  $2("depart-confirm").onclick = () => returnToCamp();
-  for (const type of ["staff", "sweep", "kin"]) $2(type).onclick = () => send({ type });
-  $2("again").onclick = () => returnToCamp();
-  $2("result").oncancel = (event) => event.preventDefault();
+  $3("stay").onclick = () => $3("depart").close();
+  $3("depart-confirm").onclick = () => returnToCamp();
+  for (const type of ["staff", "sweep", "kin"]) $3(type).onclick = () => send({ type });
+  $3("again").onclick = () => returnToCamp();
+  $3("result").oncancel = (event) => event.preventDefault();
   for (const button of document.querySelectorAll("#pad button")) {
     button.onpointerdown = (event) => {
       button.setPointerCapture(event.pointerId);
@@ -102517,29 +102746,29 @@ vec3 galaxy(vec2 q) {
     return left > 0 ? left + " pts to next habitat clue" : "Awaiting a new pattern";
   }
   function displayOffer({ offer, help, journal }) {
-    const tip = $2("search-help");
+    const tip = $3("search-help");
     tip.hidden = !help.hiker && !help.snake;
     tip.textContent = help.snake ? "Snakes can sense newborns farther away and bond faster this run." : "Hikers can see tracks farther away and claim from a little farther back this run.";
     myJournal = journal;
-    $2("career").hidden = $2("menu-ranks").hidden = false;
-    $2("lead-status").textContent = journal.total + " pts \xB7 " + progressText(journal);
+    $3("career").hidden = $3("menu-ranks").hidden = false;
+    $3("lead-status").textContent = journal.total + " pts \xB7 " + progressText(journal);
     for (const id of ["hiker", "snake"]) {
       const label = id === "snake" ? "Rattlesnake" : "Hiker";
-      $2(id).textContent = label + (offer[id] ? " +" + offer[id] + "%" : "");
+      $3(id).textContent = label + (offer[id] ? " +" + offer[id] + "%" : "");
     }
   }
   var rankingGuide = "Cross the trail as a hiker or score bites and hunts as a snake. Every " + LEAD_COST + " banked points unlock a private habitat clue when a new pattern is available. Find it on foot or bond with it as a snake. A first bond banks 250 points before bonuses. The less played role can earn up to 25% extra.";
   function drawStandings() {
-    for (const tab of $2("rank-tabs").children) tab.setAttribute("aria-pressed", String(tab.dataset.board === board));
+    for (const tab of $3("rank-tabs").children) tab.setAttribute("aria-pressed", String(tab.dataset.board === board));
     const rows = rankings?.[board];
-    $2("rank-list").replaceChildren();
-    $2("rank-help").textContent = board === "individual" ? "Each credited bite, stop, hunt or bond counts once. A stop means a hiker you bit failed the crossing. Open a snake\u2019s history to see its best rank. Trades and role bonuses add nothing." : rankingGuide;
-    $2("rank-scope").textContent = board === "run" ? "Active runs \xB7 Top 20 on this trail" : "All time \xB7 Top 20 on this trail";
+    $3("rank-list").replaceChildren();
+    $3("rank-help").textContent = board === "individual" ? "Each credited bite, stop, hunt or bond counts once. A stop means a hiker you bit failed the crossing. Open a snake\u2019s history to see its best rank. Trades and role bonuses add nothing." : rankingGuide;
+    $3("rank-scope").textContent = board === "run" ? "Active runs \xB7 Top 20 on this trail" : "All time \xB7 Top 20 on this trail";
     if (!rows) {
-      $2("rank-scope").textContent = "Loading scores\u2026";
+      $3("rank-scope").textContent = "Loading scores\u2026";
       return;
     }
-    if (!rows.length) $2("rank-scope").textContent = board === "run" ? "No active run has scored yet." : "No points banked here yet.";
+    if (!rows.length) $3("rank-scope").textContent = board === "run" ? "No active run has scored yet." : "No points banked here yet.";
     for (const row of rows) {
       const item = document.createElement("li");
       const name = document.createElement(row.life ? "button" : "span");
@@ -102553,55 +102782,51 @@ vec3 galaxy(vec2 q) {
       points.textContent = row.points.toLocaleString("en-US") + (row.life ? " total" : " pts");
       if (row.self) item.className = "self";
       item.append(name, points);
-      $2("rank-list").append(item);
+      $3("rank-list").append(item);
     }
   }
-  for (const tab of $2("rank-tabs").children) tab.onclick = () => {
+  for (const tab of $3("rank-tabs").children) tab.onclick = () => {
     board = tab.dataset.board;
     drawStandings();
   };
-  $2("camp-ranks").onclick = $2("menu-ranks").onclick = async () => {
+  $3("camp-ranks").onclick = $3("menu-ranks").onclick = async () => {
     rankings = null;
     board = play.hidden ? "total" : "run";
     drawStandings();
-    $2("ranks").showModal();
+    $3("ranks").showModal();
     try {
       const response = await fetch("/account");
       if (!response.ok) throw Error();
       rankings = (await response.json()).rankings;
       drawStandings();
     } catch {
-      $2("rank-scope").textContent = "Scores unavailable. Reopen to retry.";
+      $3("rank-scope").textContent = "Scores unavailable. Reopen to retry.";
     }
   };
   async function loadCollection(preferred = "") {
     const status = await fetch("/account", { headers: { "X-Role-Offer": "yes" } });
     if (!status.ok) throw Error("Your snakes could not be loaded. Try again.");
-    const account = await status.json();
-    const { collection = [], clues = [] } = account;
+    const account2 = await status.json();
+    const { collection = [], clues = [] } = account2;
     specimens = collection;
     if (!practice) {
-      $2("snake-choice").replaceChildren(...collection.map((snake) => new Option(snakeName(snake), snake.id)));
-      if (role === "snake" && !$2("outfit").hidden) showSnake();
+      fillCharacters(preferred);
+      showUnsaved();
+      if (role === "snake" && !$3("outfit").hidden) showSnake();
       return;
     }
-    foundForms = account.found ?? knownForms(collection);
-    records = new Map(account.records.map((row) => [row.id, row]));
+    foundForms = account2.found ?? knownForms(collection);
+    records = new Map(account2.records.map((row) => [row.id, row]));
     savedLeads = clues;
-    displayOffer(account);
-    $2("snake-journal").hidden = $2("journal").hidden = false;
-    $2("snake-journal").textContent = $2("journal").textContent = "Field guide \xB7 " + foundForms.length + "/" + GUIDE.length;
-    $2("collection").hidden = !collection.length;
-    $2("collection").firstChild.textContent = "Choose your snake \xB7 " + knownForms(collection).length + "/" + GUIDE.length + " patterns owned";
-    $2("snake-choice").replaceChildren(new Option("Starter adult \xB7 On loan", ""));
-    for (const snake of collection) {
-      $2("snake-choice").add(new Option(snakeName(snake) + " \xB7 " + snake.stage, snake.id));
-    }
-    if (records.has(preferred)) $2("snake-choice").value = preferred;
-    if (role === "snake" && !$2("outfit").hidden) showSnake();
+    displayOffer(account2);
+    $3("snake-journal").hidden = $3("journal").hidden = false;
+    $3("snake-journal").textContent = $3("journal").textContent = "Field guide \xB7 " + foundForms.length + "/" + GUIDE.length;
+    $3("collection").textContent = "Choose your snake" + (collection.length ? " \xB7 " + knownForms(collection).length + "/" + GUIDE.length + " patterns owned" : "");
+    fillCharacters(preferred);
+    if (role === "snake" && !$3("outfit").hidden) showSnake();
   }
   setInterval(async () => {
-    if (!practice || gate.hidden || $2("outfit").hidden || $2("start").disabled || document.hidden) return;
+    if (!practice || gate.hidden || $3("outfit").hidden || $3("start").disabled || document.hidden) return;
     try {
       const status = await fetch("/account", { headers: { "X-Role-Offer": "yes" } });
       if (status.ok && !gate.hidden) displayOffer(await status.json());
@@ -102622,8 +102847,8 @@ vec3 galaxy(vec2 q) {
     for (const dialog of document.querySelectorAll("dialog[open]")) dialog.close();
     play.hidden = true;
     gate.hidden = false;
-    $2("start").disabled = false;
-    $2("start").textContent = "Enter the trail \u2192";
+    $3("start").disabled = false;
+    $3("start").textContent = "Enter the trail \u2192";
     if (message) showGateError(message);
   }
   document.getElementById("claim").addEventListener("click", () => claimFind("snake"));
@@ -102661,21 +102886,21 @@ vec3 galaxy(vec2 q) {
   window.addEventListener("keydown", (event) => {
     if (play.hidden || !you || you.finished) return;
     const key = event.key.toLowerCase();
-    if (key === "i" && $2("bag").open && !event.repeat) return $2("bag").close();
-    if (key === "m" && $2("map").open) return $2("map").close();
+    if (key === "i" && $3("bag").open && !event.repeat) return $3("bag").close();
+    if (key === "m" && $3("map").open) return $3("map").close();
     if (document.querySelector("dialog[open]")) return;
     if (key === "escape") {
       event.preventDefault();
-      return $2("menu-btn").click();
+      return $3("menu-btn").click();
     }
     if (you.cellar) {
-      if (!event.repeat && /^[1-9]$/.test(key)) $2("ladders").children[Number(key) - 1]?.click();
+      if (!event.repeat && /^[1-9]$/.test(key)) $3("ladders").children[Number(key) - 1]?.click();
       if (!["w", "a", "s", "d", "arrowup", "arrowdown", "arrowleft", "arrowright"].includes(key)) return;
     }
-    if (key === "i" && !event.repeat && !$2("bag-btn").hidden) return $2("bag-btn").click();
-    if (key === "h" && !event.repeat && !$2("hatch").hidden) return $2("hatch").click();
-    if (key === "t" && !event.repeat) return $2("torch").click();
-    if (key === "m") return $2("map-btn").click();
+    if (key === "i" && !event.repeat && !$3("bag-btn").hidden) return $3("bag-btn").click();
+    if (key === "h" && !event.repeat && !$3("hatch").hidden) return $3("hatch").click();
+    if (key === "t" && !event.repeat) return $3("torch").click();
+    if (key === "m") return $3("map-btn").click();
     if (key === "f" && !event.repeat) return document.querySelector("#actions button:not([hidden])")?.click();
     if (["w", "a", "s", "d", "arrowup", "arrowdown", "arrowleft", "arrowright", " ", "c", "e", "+", "=", "-", "0"].includes(key)) {
       event.preventDefault();
@@ -102686,14 +102911,14 @@ vec3 galaxy(vec2 q) {
       if (key === "0") world.resetZoom();
     }
     if (!event.repeat && you && you.role === "hiker") {
-      if (key === "q" && !$2("staff").hidden) $2("staff").click();
-      if (key === "r" && !$2("sweep").hidden) $2("sweep").click();
+      if (key === "q" && !$3("staff").hidden) $3("staff").click();
+      if (key === "r" && !$3("sweep").hidden) $3("sweep").click();
       if (key === "c") send({ type: "crouch" });
       if (key === " ") send({ type: "jump" });
       if (key === "e") send({ type: "climb" });
     }
     if (!event.repeat && you && you.role === "snake") {
-      if (key === "b") $2("kin").click();
+      if (key === "b") $3("kin").click();
       if (key === "c") send({ type: "coil" });
       if (key === " ") jumpBite();
     }
@@ -102721,8 +102946,8 @@ vec3 galaxy(vec2 q) {
     error2.hidden = true;
     audio.unlock();
     try {
-      $2("start").disabled = true;
-      $2("start").textContent = "Opening trail\u2026";
+      $3("start").disabled = true;
+      $3("start").textContent = "Opening trail\u2026";
       if (role === "hiker") await saveLook(true);
     } catch (err) {
       showGateError(err.message || "The trail could not open. Try again.");
@@ -102742,7 +102967,7 @@ vec3 galaxy(vec2 q) {
         name: document.getElementById("name").value,
         role,
         start: Number(document.getElementById("start-point").value),
-        snakeId: $2("snake-choice").value
+        snakeId: $3("snake-choice").value
       };
       send(join);
       if (!practice) loadSpeed();
@@ -102767,9 +102992,9 @@ vec3 galaxy(vec2 q) {
       if (data.type === "welcome") {
         surveyed.clear();
         messageUntil = 0;
-        $2("training").hidden = !practice || role !== "snake";
-        $2("behavior").value = "search";
-        $2("pace").value = "2.8";
+        $3("training").hidden = !practice || role !== "snake";
+        $3("behavior").value = "search";
+        $3("pace").value = "2.8";
         you = { id: data.id };
         gate.hidden = true;
         play.hidden = false;
@@ -102781,10 +103006,10 @@ vec3 galaxy(vec2 q) {
         world.resetZoom();
         runStarted = Date.now();
         runEnded = resultAfter = 0;
-        $2("stamina").hidden = role !== "hiker";
-        $2("sprint-pad").hidden = false;
-        $2("sprint-pad").textContent = role === "snake" ? "Burst" : "Run";
-        $2("controls").textContent = role === "hiker" ? "Use WASD or the arrows to move. Hold Shift to sprint on dry ground for up to 12 seconds. Release early to recharge as you walk. Empty the bar and you must recover for 8 seconds. Drag to look. Space jumps, C crouches, E climbs and F interacts. West of each river crossing, take the tools with F. Click or press F to chop the marked willow, cut flax, twist line and bind a rod. Face water and cast. After a tug, F or movement releases the line before it reels itself in. Cook your catch on the iron range inside either cabin. Cooked trout heals one bite once per run. Salmon doubles sprint time for 45 seconds. I opens your bag. Equip the walking stick and use Q to lift a coiled snake or catch a waiting guard from inside a refuge. Press Q at the cabin cup to prepare one dose. Watch for escape bites every ten seconds. Press R behind the brass porch line to fling a pursuer or waiting guard. At a protected gate you can fling recent pursuers. Use H at the floor hatch opposite the stove, then choose a cabin with the numbered exit buttons. Cross east or explore off trail. Look for shed skins, slither marks and disturbed leaves. Fresh signs show which way the snake went. Approach one and press F to claim it. Approach either mine from the south. Take the pickaxe and torch, then descend. T toggles the torch. Strike a seam four times, collect the gem and look beside the northern seams for stairs to the upper passages. " + (practice ? "Open the map to see the new search area. Finish a crossing to keep the clue." : "") : "Use WASD to crawl. Follow the scent arrow and check M for habitat clues. Fresh vibrations and a soft rattle mean the newborn just moved. Press F close to it to coil and bond. Moving or attacking breaks the bond. Press F near an open log end or a narrow rock fissure for cover. Crawl to an end of a log and aim outward to strike. Hold Shift to burst for 3 seconds, followed by 8 seconds of slower movement. Press Space to bite in front of you. C coils for 360\xB0 reach. Uncoiling takes 0.36 seconds. If lifted, press Space when the fangs open. A missed strike needs ten seconds to recover. Swim to a float and press F to latch on. Stay attached through the reel to ambush the hiker." + (practice ? " B calls a missing pattern after three credited bites. Each opposing player counts once in ten minutes. Rowan is for practice only." : "");
+        $3("stamina").hidden = role !== "hiker";
+        $3("sprint-pad").hidden = false;
+        $3("sprint-pad").textContent = role === "snake" ? "Burst" : "Run";
+        $3("controls").textContent = role === "hiker" ? "Use WASD or the arrows to move. Hold Shift to sprint on dry ground for up to 12 seconds. Release early to recharge as you walk. Empty the bar and you must recover for 8 seconds. Drag to look. Space jumps, C crouches, E climbs and F interacts. West of each river crossing, take the tools with F. Click or press F to chop the marked willow, cut flax, twist line and bind a rod. Face water and cast. After a tug, F or movement releases the line before it reels itself in. Cook your catch on the iron range inside either cabin. Cooked trout heals one bite once per run. Salmon doubles sprint time for 45 seconds. I opens your bag. Equip the walking stick and use Q to lift a coiled snake or catch a waiting guard from inside a refuge. Press Q at the cabin cup to prepare one dose. Watch for escape bites every ten seconds. Press R behind the brass porch line to fling a pursuer or waiting guard. At a protected gate you can fling recent pursuers. Use H at the floor hatch opposite the stove, then choose a cabin with the numbered exit buttons. Cross east or explore off trail. Look for shed skins, slither marks and disturbed leaves. Fresh signs show which way the snake went. Approach one and press F to claim it. Approach either mine from the south. Take the pickaxe and torch, then descend. T toggles the torch. Strike a seam four times, collect the gem and look beside the northern seams for stairs to the upper passages. " + (practice ? "Open the map to see the new search area. Finish a crossing to keep the clue." : "") : "Use WASD to crawl. Follow the scent arrow and check M for habitat clues. Fresh vibrations and a soft rattle mean the newborn just moved. Press F close to it to coil and bond. Moving or attacking breaks the bond. Press F near an open log end or a narrow rock fissure for cover. Crawl to an end of a log and aim outward to strike. Hold Shift to burst for 3 seconds, followed by 8 seconds of slower movement. Press Space to bite in front of you. C coils for 360\xB0 reach. Uncoiling takes 0.36 seconds. If lifted, press Space when the fangs open. A missed strike needs ten seconds to recover. Swim to a float and press F to latch on. Stay attached through the reel to ambush the hiker." + (practice ? " B calls a missing pattern after three credited bites. Each opposing player counts once in ten minutes. Rowan is for practice only." : "");
         running2 = true;
         frameId = requestAnimationFrame(frame);
       }
@@ -102808,8 +103033,8 @@ vec3 galaxy(vec2 q) {
       if (event.target !== socket) return;
       clearInterval(heartbeat);
       if (!play.hidden && !you?.finished) returnToCamp("Connection lost. Start a new run when ready.");
-      $2("start").disabled = false;
-      $2("start").textContent = "Enter the trail \u2192";
+      $3("start").disabled = false;
+      $3("start").textContent = "Enter the trail \u2192";
     });
   }
   function fillLookChoices() {
@@ -102825,7 +103050,7 @@ vec3 galaxy(vec2 q) {
       wrapper.className = "swatch-field";
       wrapper.append(select);
       box4.append(label, wrapper);
-      $2("colors").append(box4);
+      $3("colors").append(box4);
     }
     fillSelect("look-skin", LOOK_SKINS);
     fillSelect("look-hair", LOOK_HAIRS);
@@ -102885,8 +103110,8 @@ vec3 galaxy(vec2 q) {
     return look;
   }
   function showGateError(message) {
-    $2("start").disabled = false;
-    $2("start").textContent = "Enter the trail \u2192";
+    $3("start").disabled = false;
+    $3("start").textContent = "Enter the trail \u2192";
     const error2 = document.getElementById("gate-error");
     error2.hidden = false;
     error2.textContent = message;
@@ -102906,7 +103131,7 @@ vec3 galaxy(vec2 q) {
       setView("follow");
       if (!you.cellar) notice("Safe arrival \xB7 " + cabinName(CABINS.indexOf(refuge(you))));
     }
-    if ($2("bag").open) fillBag();
+    if ($3("bag").open) fillBag();
     if (you.kit?.fedUntil > 0 && you.kit.fedUntil !== previous?.kit?.fedUntil) notice("Salmon \xB7 Double sprint time for 45 s");
     if (you.kit?.meal === "raw" && !previous?.kit?.meal) notice(you.kit.species === "trout" ? "Trout landed \xB7 Cook for healing" : "Salmon landed \xB7 Cook for endurance");
     if (you.healed > (previous?.healed || 0)) notice("One bite healed \xB7 " + you.bites + "/3 bites");
@@ -102928,37 +103153,37 @@ vec3 galaxy(vec2 q) {
       if (mine) world.faceMine();
       else world.faceEast();
     }
-    $2("shaft").hidden = !entrance && !nearExit(mine, you.x, you.z);
-    $2("shaft").textContent = mine ? "Return to daylight \xB7 F" : "Enter " + (entrance?.name || "mine") + " \xB7 F";
-    $2("torch").hidden = !you.torch;
-    $2("torch").textContent = you.lit ? "Torch on \xB7 T" : "Torch off \xB7 T";
-    $2("bag-btn").hidden = !hiker || Boolean(you.cellar);
-    $2("ladders").hidden = !you.cellar;
-    $2("stamina").hidden = !hiker || Boolean(you.cellar);
-    $2("progress").parentElement.hidden = Boolean(you.cellar);
-    for (const id of ["guide", "views", "map-btn", "hint"]) $2(id).hidden = Boolean(you.cellar);
-    $2("objective").textContent = you.cellar ? "Basement \xB7 Choose an exit" : mine ? mine.name + (you.drill ? " \xB7 Practice" : "") : you.drill ? "Practice" : hiker ? "East crossing" : "Western diamondback";
-    if (hiker) $2("stats-row").textContent = `${you.bites}/3 bites\u3000 ${you.score} pts\u3000 ${you.total} total`;
-    $2("honors").hidden = !you.honors?.length;
+    $3("shaft").hidden = !entrance && !nearExit(mine, you.x, you.z);
+    $3("shaft").textContent = mine ? "Return to daylight \xB7 F" : "Enter " + (entrance?.name || "mine") + " \xB7 F";
+    $3("torch").hidden = !you.torch;
+    $3("torch").textContent = you.lit ? "Torch on \xB7 T" : "Torch off \xB7 T";
+    $3("bag-btn").hidden = !hiker || Boolean(you.cellar);
+    $3("ladders").hidden = !you.cellar;
+    $3("stamina").hidden = !hiker || Boolean(you.cellar);
+    $3("progress").parentElement.hidden = Boolean(you.cellar);
+    for (const id of ["guide", "views", "map-btn", "hint"]) $3(id).hidden = Boolean(you.cellar);
+    $3("objective").textContent = you.cellar ? "Basement \xB7 Choose an exit" : mine ? mine.name + (you.drill ? " \xB7 Practice" : "") : you.drill ? "Practice" : hiker ? "East crossing" : "Western diamondback";
+    if (hiker) $3("stats-row").textContent = `${you.bites}/3 bites\u3000 ${you.score} pts\u3000 ${you.total} total`;
+    $3("honors").hidden = !you.honors?.length;
     if (you.honors?.length) {
-      $2("honors").textContent = "\u25C7 " + you.honors.at(-1);
+      $3("honors").textContent = "\u25C7 " + you.honors.at(-1);
       if (previous?.id === you.id && previous.honors && previous.honors.length < you.honors.length)
         notice("New distinction \xB7 " + you.honors.at(-1));
     }
-    $2("banked").hidden = !practice || you.drill;
+    $3("banked").hidden = !practice || you.drill;
     if (practice && !you.drill) {
       const current = you.journal || myJournal;
-      $2("banked").textContent = (you.bonus ? "+" + you.bonus + "% \xB7 " : "") + (hiker ? "" : current.total + " total \xB7 ") + progressText(current);
+      $3("banked").textContent = (you.bonus ? "+" + you.bonus + "% \xB7 " : "") + (hiker ? "" : current.total + " total \xB7 ") + progressText(current);
     }
     const length = FINISHES[0].x - STARTS[0].x;
-    $2("progress").style.width = Math.max(0, Math.min(100, (you.x - STARTS[0].x) * 100 / length)) + "%";
-    $2("traits").textContent = traitLine(data);
-    $2("pick").hidden = !hiker || you.pick || !entrance;
-    $2("mine").hidden = you.drill || !vein || !you.pick || you.collected.includes(vein.id) || data.gems.length > 0 || !needsStone(you.guide, vein.id);
-    $2("claim-gem").hidden = you.drill || !vein || !data.gems.length;
-    $2("claim").hidden = !you.bond && !data.newborns.some((n) => n.inReach);
-    $2("claim").firstChild.textContent = hiker ? "Claim newborn" : !you.bond ? "Coil and bond" : "Cancel bond";
-    $2("bond-meter").hidden = !you.bond;
+    $3("progress").style.width = Math.max(0, Math.min(100, (you.x - STARTS[0].x) * 100 / length)) + "%";
+    $3("traits").textContent = traitLine(data);
+    $3("pick").hidden = !hiker || you.pick || !entrance;
+    $3("mine").hidden = you.drill || !vein || !you.pick || you.collected.includes(vein.id) || data.gems.length > 0 || !needsStone(you.guide, vein.id);
+    $3("claim-gem").hidden = you.drill || !vein || !data.gems.length;
+    $3("claim").hidden = !you.bond && !data.newborns.some((n) => n.inReach);
+    $3("claim").firstChild.textContent = hiker ? "Claim newborn" : !you.bond ? "Coil and bond" : "Cancel bond";
+    $3("bond-meter").hidden = !you.bond;
     if (vein && you.pick && !atRock) {
       setView("eyes");
       aimAtVein();
@@ -102975,14 +103200,14 @@ vec3 galaxy(vec2 q) {
       notice((leadFor(you.claimedForm)?.name || "Newborn") + (hiker ? " claimed" : " bonded") + gain + (you.journal?.leads.length > (previous?.journal || myJournal)?.leads.length ? " \xB7 New clue on M" : ""));
     }
     if (hiker) {
-      $2("balance").hidden = !you.bites || you.bites >= 3;
-      $2("balance").textContent = you.bites === 1 ? "Unsteady footing" : "Losing balance";
-      $2("balance").classList.toggle("severe", you.bites === 2);
-    } else $2("balance").hidden = true;
+      $3("balance").hidden = !you.bites || you.bites >= 3;
+      $3("balance").textContent = you.bites === 1 ? "Unsteady footing" : "Losing balance";
+      $3("balance").classList.toggle("severe", you.bites === 2);
+    } else $3("balance").hidden = true;
     if (bitten) notice("Snakebite \xB7 " + you.bites + " of 3");
     if (you.finished && !runEnded) {
       runEnded = Date.now();
-      $2("fish").hidden = true;
+      $3("fish").hidden = true;
       keys.clear();
       if (you.bites >= 3) {
         for (const dialog of document.querySelectorAll("dialog[open]")) dialog.close();
@@ -102997,20 +103222,20 @@ vec3 galaxy(vec2 q) {
       resultAfter ||= performance.now() + 800;
       if (performance.now() < resultAfter) return;
     }
-    if (!$2("result").open && you.scoreSaved !== void 0) {
-      $2("outcome").textContent = you.bites >= 3 ? "Three bites" : you.clean ? "Clean crossing" : "Crossing complete";
-      $2("tally").textContent = `+${you.score} points${you.bites < 3 && you.scoreSaved ? " banked" : ""} \xB7 ${you.total} total`;
+    if (!$3("result").open && you.scoreSaved !== void 0) {
+      $3("outcome").textContent = you.bites >= 3 ? "Three bites" : you.clean ? "Clean crossing" : "Crossing complete";
+      $3("tally").textContent = `+${you.score} points${you.bites < 3 && you.scoreSaved ? " banked" : ""} \xB7 ${you.total} total`;
       const unlocked = you.journal ? you.journal.leads.length - myJournal.leads.length : 0;
-      if (unlocked > 0) $2("tally").textContent += " \xB7 " + unlocked + " new habitat clue" + (unlocked === 1 ? "" : "s");
-      $2("record").textContent = you.scoreSaved ? `${Math.floor((runEnded - runStarted) / 1e3)} seconds \xB7 ${you.bites + (you.healed || 0)} bites${you.collected.length ? " \xB7 Gems " + you.collected.length : ""}` : "The trail recorded your score. The private API could not confirm the save.";
+      if (unlocked > 0) $3("tally").textContent += " \xB7 " + unlocked + " new habitat clue" + (unlocked === 1 ? "" : "s");
+      $3("record").textContent = you.scoreSaved ? `${Math.floor((runEnded - runStarted) / 1e3)} seconds \xB7 ${you.bites + (you.healed || 0)} bites${you.collected.length ? " \xB7 Gems " + you.collected.length : ""}` : "The trail recorded your score. The private API could not confirm the save.";
       for (const dialog of document.querySelectorAll("dialog[open]")) dialog.close();
       audio.quiet();
       if (you.bites < 3 && you.scoreSaved) audio.crossing();
-      $2("result").showModal();
+      $3("result").showModal();
     }
   }
-  function notice(text) {
-    statusEl.textContent = text;
+  function notice(text2) {
+    statusEl.textContent = text2;
     messageUntil = Date.now() + 2400;
   }
   function showStamina(now3) {
@@ -103021,16 +103246,16 @@ vec3 galaxy(vec2 q) {
     const charge = active ? Math.max(0, ms - elapsed * (you.kit?.fedUntil > Date.now() ? 0.5 : 1)) : recover(ms, elapsed);
     const waiting = locked && charge < SPRINT_MS;
     const remaining = waiting ? (1 - charge / SPRINT_MS) * RECOVERY_MS : charge + Math.min(charge, Math.max(0, (you.kit?.fedUntil || 0) - Date.now()) / 2);
-    const text = waiting ? "Recover" : "Sprint";
-    if ($2("stamina-label").textContent !== text) $2("stamina-label").textContent = text;
-    $2("stamina").classList.toggle("spent", waiting);
-    $2("energy").style.transform = "scaleX(" + charge / SPRINT_MS + ")";
+    const text2 = waiting ? "Recover" : "Sprint";
+    if ($3("stamina-label").textContent !== text2) $3("stamina-label").textContent = text2;
+    $3("stamina").classList.toggle("spent", waiting);
+    $3("energy").style.transform = "scaleX(" + charge / SPRINT_MS + ")";
     const seconds = Math.ceil(remaining / 1e3) + " s";
-    if ($2("energy-time").textContent !== seconds) $2("energy-time").textContent = seconds;
+    if ($3("energy-time").textContent !== seconds) $3("energy-time").textContent = seconds;
   }
   var bellAt = 0;
-  $2("fish").onclick = () => {
-    const job = $2("fish").dataset.job;
+  $3("fish").onclick = () => {
+    const job = $3("fish").dataset.job;
     if (!job || you?.finished) return;
     const yaw = world.yaw();
     routeTarget = null;
@@ -103051,27 +103276,27 @@ vec3 galaxy(vec2 q) {
     send({ type: "fish", job, dx: -Math.sin(yaw), dz: -Math.cos(yaw) });
   };
   function fieldAction(now3) {
-    const button = $2("fish"), kit = you.kit;
+    const button = $3("fish"), kit = you.kit;
     button.hidden = true;
     button.dataset.job = "";
     button.classList.toggle("tug", Boolean(you.line?.tug));
-    $2("kit").hidden = true;
+    $3("kit").hidden = true;
     function offer(job, label) {
       button.hidden = false;
       button.dataset.job = job;
       if (button.firstChild.textContent !== label) button.firstChild.textContent = label;
     }
     if (role === "snake") {
-      $2("kit").hidden = false;
-      $2("kit").textContent = (now3 < you.boostUntil ? "Burst \xB7 " + Math.ceil((you.boostUntil - now3) / 1e3) + " s" : now3 < you.recoverUntil ? "Slowed \xB7 " + Math.ceil((you.recoverUntil - now3) / 1e3) + " s" : "Shift \xB7 Burst ready") + (you.biteCredits == null ? "" : "\u3000 Kin " + you.biteCredits + "/3");
+      $3("kit").hidden = false;
+      $3("kit").textContent = (now3 < you.boostUntil ? "Burst \xB7 " + Math.ceil((you.boostUntil - now3) / 1e3) + " s" : now3 < you.recoverUntil ? "Slowed \xB7 " + Math.ceil((you.recoverUntil - now3) / 1e3) + " s" : "Shift \xB7 Burst ready") + (you.biteCredits == null ? "" : "\u3000 Kin " + you.biteCredits + "/3");
       if (you.carriedBy) return "On the fork \xB7 One attempt every 10 s";
       if (now3 < you.stunUntil) return "Stunned \xB7 " + Math.ceil((you.stunUntil - now3) / 1e3) + " s";
       if (you.bond) {
         const remaining = Math.max(0, you.bond.ms - performance.now() + staminaAt);
-        $2("bond-meter").firstChild.style.transform = "scaleX(" + (1 - remaining / you.bond.duration) + ")";
+        $3("bond-meter").firstChild.style.transform = "scaleX(" + (1 - remaining / you.bond.duration) + ")";
         return "Hold still \xB7 Bonding " + (remaining / 1e3).toFixed(1) + " s";
       }
-      if (!$2("claim").hidden) return "Newborn in reach \xB7 Stay still to bond";
+      if (!$3("claim").hidden) return "Newborn in reach \xB7 Stay still to bond";
       if (you.passageUntil) return "Slipping through the fissure\u2026";
       if (you.hollow) {
         const dx = you.x - you.hollow.x;
@@ -103102,8 +103327,8 @@ vec3 galaxy(vec2 q) {
     if (!kit) return;
     const fed = Math.ceil((kit.fedUntil - now3) / 1e3);
     if (kit.tools) {
-      $2("kit").hidden = false;
-      $2("kit").textContent = kit.meal ? "Pack \xB7 " + kit.meal + " " + kit.species : fed > 0 ? "Salmon \xB7 Double sprint \xB7 " + fed + " s" : kit.rod ? "Willow rod \xB7 Flax line" : "Axe & knife \xB7 Willow " + kit.cuts + "/3 \xB7 " + (kit.twine ? "Flax line" : "Flax " + Number(kit.flax) + "/1");
+      $3("kit").hidden = false;
+      $3("kit").textContent = kit.meal ? "Pack \xB7 " + kit.meal + " " + kit.species : fed > 0 ? "Salmon \xB7 Double sprint \xB7 " + fed + " s" : kit.rod ? "Willow rod \xB7 Flax line" : "Axe & knife \xB7 Willow " + kit.cuts + "/3 \xB7 " + (kit.twine ? "Flax line" : "Flax " + Number(kit.flax) + "/1");
     }
     if (you.carrying) {
       if (atRange(you)) return kit.doseUsed ? "Dose already used \xB7 Q to release" : kit.doseReady ? "Dose ready \xB7 Q to release" : "Cabin cup \xB7 Collect venom with Q";
@@ -103123,7 +103348,7 @@ vec3 galaxy(vec2 q) {
       if (view.canFork) return "Q to lift the guard \xB7 Carry it to the cup by the stove";
       return "Stay on the porch near the brass line";
     }
-    if (!you.line && ["claim", "shaft", "mine", "claim-gem"].some((id) => !$2(id).hidden)) return;
+    if (!you.line && ["claim", "shaft", "mine", "claim-gem"].some((id) => !$3(id).hidden)) return;
     if (you.z < 0) {
       const place = mineAt(you.x)?.cells.find((c) => c.high && c.name && Math.hypot(you.x - c.x, you.z - c.z) < 3.8);
       if (place?.name === "Bell tower" && now3 - bellAt > 3500) {
@@ -103188,8 +103413,8 @@ vec3 galaxy(vec2 q) {
   }
   function guide() {
     const now3 = Date.now();
-    $2("mine").disabled = now3 < you.miningUntil;
-    $2("claim-gem").disabled = now3 < you.miningUntil;
+    $3("mine").disabled = now3 < you.miningUntil;
+    $3("claim-gem").disabled = now3 < you.miningUntil;
     const mine = mineAt(you.x);
     const entrance = MINES.find((m) => Math.hypot(you.x - m.x, you.z - m.z) < 9);
     const vein = veinAt(you.x, you.z);
@@ -103198,7 +103423,7 @@ vec3 galaxy(vec2 q) {
       const wait = Math.ceil((you.cooldownMs - (performance.now() - staminaAt)) / 1e3);
       const status = now3 < you.uncoilUntil ? "Uncoiling" : you.carriedBy ? "Held" : wait > 0 ? wait + " s cooldown" : now3 < you.jumpUntil ? "Striking" : you.stance === "coil" ? "360\xB0 bite" : "Forward bite";
       const stats = you.score + " pts\u3000 " + you.stance + "\u3000 " + status;
-      if ($2("stats-row").textContent !== stats) $2("stats-row").textContent = stats;
+      if ($3("stats-row").textContent !== stats) $3("stats-row").textContent = stats;
     }
     let meters = snake ? you.water || "On land" : updateCompass(you, world.yaw());
     if (snake && view.signal && !you.bond) {
@@ -103211,72 +103436,72 @@ vec3 galaxy(vec2 q) {
       const landmark = mine.cells.find((c) => surveyed.has(c) && c.name && Math.hypot(you.x - c.point.x, you.z - c.point.z) < 7);
       meters = (landmark?.name || (you.z < -52.5 ? "High gallery" : you.z < 0 ? "Upper passage" : you.z < RAIL_END ? "Natural cavern" : "Gallery")) + " \xB7 " + Math.round(Math.hypot(you.x - mine.exit.x, you.z - mine.exit.z)) + " m to exit";
     }
-    if ($2("meters").textContent !== meters) $2("meters").textContent = meters;
+    if ($3("meters").textContent !== meters) $3("meters").textContent = meters;
     const carried = Boolean(you.carriedBy);
-    $2("fangs").hidden = !carried;
+    $3("fangs").hidden = !carried;
     if (carried) {
       const flash = !you.attempted && now3 >= you.flashAt && now3 < you.flashAt + 850;
-      $2("fangs").classList.toggle("open", flash);
-      $2("fangs").lastElementChild.textContent = flash ? "Bite now \xB7 Space" : you.attempted ? "Attempt used" : "Wait for the flash";
+      $3("fangs").classList.toggle("open", flash);
+      $3("fangs").lastElementChild.textContent = flash ? "Bite now \xB7 Space" : you.attempted ? "Attempt used" : "Wait for the flash";
     }
-    $2("kin").hidden = !snake || carried || you.biteCredits !== 3;
+    $3("kin").hidden = !snake || carried || you.biteCredits !== 3;
     const ready = !snake && atRange(you) && you.bites && you.kit.doseReady;
-    $2("staff").hidden = snake || Boolean(you.line) || !(you.carrying || view.canFork || ready);
-    $2("staff").textContent = you.carrying ? atRange(you) && !you.kit.doseUsed && !you.kit.doseReady ? "Collect venom \xB7 Q" : "Release \xB7 Q" : ready ? "Use cabin dose \xB7 Q" : "Lift snake \xB7 Q";
-    $2("sweep").hidden = snake || !sweepZone(you) || !view.canFling;
-    $2("hatch").hidden = snake || Boolean(you.cellar || you.carrying || you.line || you.kit.cooking) || !nearHatch(you);
+    $3("staff").hidden = snake || Boolean(you.line) || !(you.carrying || view.canFork || ready);
+    $3("staff").textContent = you.carrying ? atRange(you) && !you.kit.doseUsed && !you.kit.doseReady ? "Collect venom \xB7 Q" : "Release \xB7 Q" : ready ? "Use cabin dose \xB7 Q" : "Lift snake \xB7 Q";
+    $3("sweep").hidden = snake || !sweepZone(you) || !view.canFling;
+    $3("hatch").hidden = snake || Boolean(you.cellar || you.carrying || you.line || you.kit.cooking) || !nearHatch(you);
     const safe = you.cellar ? "Safe underground" : !snake && cabinZone(you) ? refuge(you) ? "Safe inside cabin" : "Safe \xB7 Porch" : now3 < you.spawnUntil ? "Invisible \xB7 Protected " + Math.ceil((you.spawnUntil - now3) / 1e3) + " s" : !snake && gateRefuge(you.x, you.z) ? you.x > 0 ? "Safe \xB7 Cross the gate to bank points" : "Safe trailhead" : "";
-    $2("protection").hidden = !safe;
-    $2("protection").textContent = safe;
+    $3("protection").hidden = !safe;
+    $3("protection").textContent = safe;
     const contextual = fieldAction(now3);
     if (contextual && (you.line || you.latched || you.bond || now3 >= messageUntil)) {
       if (statusEl.textContent !== contextual) statusEl.textContent = contextual;
       return;
     }
     if (now3 < messageUntil) return;
-    let text = "";
+    let text2 = "";
     if (mine) {
-      if (nearExit(mine, you.x, you.z)) text = "Follow the rails \xB7 M for survey map";
-      if (you.z < 4 && you.z >= -10) text = "Side passages beside the seams lead to the upper stairs";
-      if (you.z < -10) text = you.z < -52.5 ? "High gallery \xB7 Descend the stairs to return" : you.z < -24 ? "Cross the span or climb higher \xB7 M for your route" : "Walk up the timber steps";
+      if (nearExit(mine, you.x, you.z)) text2 = "Follow the rails \xB7 M for survey map";
+      if (you.z < 4 && you.z >= -10) text2 = "Side passages beside the seams lead to the upper stairs";
+      if (you.z < -10) text2 = you.z < -52.5 ? "High gallery \xB7 Descend the stairs to return" : you.z < -24 ? "Cross the span or climb higher \xB7 M for your route" : "Walk up the timber steps";
       if (vein && !snake && !you.drill) {
-        text = view.gems.length ? "Gem exposed" : vein.name + " \xB7 " + (you.strikes[vein.id] || 0) + " / " + MINE_HITS + " strikes";
-        if (!you.pick) text = "Pickaxe at the entrance";
-        if (now3 < you.miningUntil) text = "Striking\u2026";
+        text2 = view.gems.length ? "Gem exposed" : vein.name + " \xB7 " + (you.strikes[vein.id] || 0) + " / " + MINE_HITS + " strikes";
+        if (!you.pick) text2 = "Pickaxe at the entrance";
+        if (now3 < you.miningUntil) text2 = "Striking\u2026";
         if (you.guide) {
           const lead = leadFor(vein.id);
           const report = you.guide.hints?.[vein.id];
           if (vein.id === AMETHYST) {
-            if (you.collected.includes(vein.id)) text = "Amethyst \xB7 Distant hearing active \xB7 Finish to save";
-            else if (you.guide.clues.includes(vein.id)) text = "Amethyst \xB7 Distant hearing active";
-            else if (now3 >= you.miningUntil) text += " \xB7 Hear distant rattles";
-          } else if (you.collected.includes(vein.id)) text = (report?.habitat || "No recent signs") + " \xB7 M for field notes";
-          else if (you.guide?.owned.includes(vein.id)) text = lead.name + " \xB7 Already collected";
-          else if (you.guide?.clues.includes(vein.id) || you.guide?.earned?.includes(vein.id)) text = (report?.habitat || lead.stone) + " \xB7 Clue saved";
-          else if (!view.gems.length && now3 >= you.miningUntil) text += practice ? " \xB7 Tracks " + lead.name : " \xB7 Habitat clue";
-        } else if (you.collected.includes(vein.id)) text = "Gem collected \xB7 +50 pts";
+            if (you.collected.includes(vein.id)) text2 = "Amethyst \xB7 Distant hearing active \xB7 Finish to save";
+            else if (you.guide.clues.includes(vein.id)) text2 = "Amethyst \xB7 Distant hearing active";
+            else if (now3 >= you.miningUntil) text2 += " \xB7 Hear distant rattles";
+          } else if (you.collected.includes(vein.id)) text2 = (report?.habitat || "No recent signs") + " \xB7 M for field notes";
+          else if (you.guide?.owned.includes(vein.id)) text2 = lead.name + " \xB7 Already collected";
+          else if (you.guide?.clues.includes(vein.id) || you.guide?.earned?.includes(vein.id)) text2 = (report?.habitat || lead.stone) + " \xB7 Clue saved";
+          else if (!view.gems.length && now3 >= you.miningUntil) text2 += practice ? " \xB7 Tracks " + lead.name : " \xB7 Habitat clue";
+        } else if (you.collected.includes(vein.id)) text2 = "Gem collected \xB7 +50 pts";
       }
     } else if (snake) {
-      text = view.trainer ? "Rowan \xB7 " + view.trainer.mode + " \xB7 " + view.trainer.bites + "/3 bites \xB7 Esc to reset" : traitLine(view);
-      if (view.trainer?.bites === 1) text = "Rowan \xB7 1/3 bites \xB7 Unsteady footing";
-      if (view.trainer?.bites === 2) text = "Rowan \xB7 2/3 bites \xB7 Losing balance";
-      if (you.nestEdge) text = "Edge of your nest \xB7 Turn back or follow the boundary";
-      if (view.trainer?.bites === 3) text = "Practice complete \xB7 Esc to reset Rowan";
-      if (view.signal) text = view.newborns.length ? "Newborn nearby \xB7 Approach the coil" : "Follow the scent arrow";
-      else if (view.tracks?.[0]?.fresh) text = "Scent trail \xB7 Heading " + view.tracks[0].direction;
+      text2 = view.trainer ? "Rowan \xB7 " + view.trainer.mode + " \xB7 " + view.trainer.bites + "/3 bites \xB7 Esc to reset" : traitLine(view);
+      if (view.trainer?.bites === 1) text2 = "Rowan \xB7 1/3 bites \xB7 Unsteady footing";
+      if (view.trainer?.bites === 2) text2 = "Rowan \xB7 2/3 bites \xB7 Losing balance";
+      if (you.nestEdge) text2 = "Edge of your nest \xB7 Turn back or follow the boundary";
+      if (view.trainer?.bites === 3) text2 = "Practice complete \xB7 Esc to reset Rowan";
+      if (view.signal) text2 = view.newborns.length ? "Newborn nearby \xB7 Approach the coil" : "Follow the scent arrow";
+      else if (view.tracks?.[0]?.fresh) text2 = "Scent trail \xB7 Heading " + view.tracks[0].direction;
     } else if (entrance) {
-      text = entrance.name + " \xB7 Enter from the south";
-      if (entranceAt(you.x, you.z)) text = you.pick ? "Gear equipped" : "Take your gear before descending";
+      text2 = entrance.name + " \xB7 Enter from the south";
+      if (entranceAt(you.x, you.z)) text2 = you.pick ? "Gear equipped" : "Take your gear before descending";
     } else if (now3 - runStarted < 6e3) {
-      text = you.drill ? "Practice \xB7 No rewards" : STARTS[$2("start-point").selectedIndex].name + " \xB7 Reach any gate in the east";
+      text2 = you.drill ? "Practice \xB7 No rewards" : STARTS[$3("start-point").selectedIndex].name + " \xB7 Reach any gate in the east";
     } else if (view.newborns.length) {
       const here = view.newborns[0];
-      text = (leadFor(here.traits?.lineage)?.name || "Newborn") + " nearby \xB7 Look for a small coil";
+      text2 = (leadFor(here.traits?.lineage)?.name || "Newborn") + " nearby \xB7 Look for a small coil";
     } else {
       const track = view.tracks?.[0];
-      if (track) text = track.kind + (track.fresh ? " \xB7 Fresh \xB7 Heading " + track.direction : " \xB7 Fading");
+      if (track) text2 = track.kind + (track.fresh ? " \xB7 Fresh \xB7 Heading " + track.direction : " \xB7 Fading");
     }
-    if (statusEl.textContent !== text) statusEl.textContent = text;
+    if (statusEl.textContent !== text2) statusEl.textContent = text2;
   }
   function traitLine(data) {
     if (you.snake) return snakeTraits(you.snake);
@@ -103330,10 +103555,10 @@ vec3 galaxy(vec2 q) {
   function onCanvasClick(event) {
     if (!you || !world || event.altKey) return;
     if (!tap) return;
-    if (!$2("fish").hidden && ["chop", "cut", "twist", "craft"].includes($2("fish").dataset.job)) return $2("fish").click();
-    if (!$2("mine").hidden) return $2("mine").click();
-    if (!$2("pick").hidden) return $2("pick").click();
-    if (!$2("shaft").hidden) return $2("shaft").click();
+    if (!$3("fish").hidden && ["chop", "cut", "twist", "craft"].includes($3("fish").dataset.job)) return $3("fish").click();
+    if (!$3("mine").hidden) return $3("mine").click();
+    if (!$3("pick").hidden) return $3("pick").click();
+    if (!$3("shaft").hidden) return $3("shaft").click();
     if (world.view() !== "trail") return;
     const point2 = world.pick(event.clientX, event.clientY);
     if (!point2) return;

@@ -1,0 +1,332 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+//! Accounts: a username, passkeys, and nothing else about the person.
+//!
+//! An account starts as an id in a browser's cookie, with no record here. The
+//! record is made when there is something to keep: a chosen username or a
+//! passkey. `username-` and `passkey-` records only point at an account. The
+//! account's own record decides, so a pointer left by a crash or a rename
+//! counts for nothing, and its name is free.
+
+use json::{FromJson, ToJson};
+
+use crate::fault::Fault;
+use crate::records::{check_account, is_hex, Records};
+
+/// Passkeys one account may have.
+const MOST_PASSKEYS: usize = 10;
+/// Longest credential id, in base64url: 1,023 bytes.
+const MOST_ID: usize = 1364;
+/// Names that could pass for the people who run the trail.
+const RESERVED: [&str; 7] =
+    ["admin", "administrator", "moderator", "official", "support", "rattletrail", "rattle-trail"];
+
+const FIRST: [&str; 16] = [
+    "Mossy", "Dusty", "Sunny", "Rocky", "Misty", "Windy", "Stony", "Copper", "Cedar", "Amber",
+    "Quiet", "Swift", "Lucky", "Brave", "River", "Canyon",
+];
+const SECOND: [&str; 16] = [
+    "Hiker", "Scout", "Ranger", "Rambler", "Tracker", "Wanderer", "Climber", "Camper", "Rattler",
+    "Viper", "Coil", "Fang", "Hawk", "Coyote", "Badger", "Otter",
+];
+
+/// One passkey. The key is public, and the id means nothing on another site.
+#[derive(Clone, Debug, PartialEq, Eq, FromJson, ToJson)]
+#[allow(non_snake_case)]
+pub struct Passkey {
+    pub id: String,
+    /// The signature kind. Only `ES256` for now.
+    pub kind: String,
+    /// 128 hex digits.
+    pub publicKey: String,
+    /// Whether a copy is kept off the device.
+    pub backedUp: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, FromJson, ToJson)]
+pub struct Account {
+    pub account: String,
+    pub username: String,
+    /// Goes up to sign every browser out.
+    pub version: i64,
+    pub passkeys: Vec<Passkey>,
+}
+
+impl Records {
+    /// An account, which has a default username until it has a record.
+    pub fn account(&self, id: &str) -> Result<Account, Fault> {
+        check_account(id)?;
+        if let Some(account) = self.read(&account_key(id))? {
+            return Ok(account);
+        }
+        for turn in 0..64u32 {
+            let username = default_name(id, turn);
+            if self.name_is_free(&username, id)? {
+                let passkeys = Vec::new();
+                return Ok(Account { account: id.to_string(), username, version: 0, passkeys });
+            }
+        }
+        Err(Fault::Store)
+    }
+
+    /// Take a username. No two accounts share one, whatever its capitals.
+    pub fn rename(&self, id: &str, username: &str) -> Result<Account, Fault> {
+        check_name(username)?;
+        let _guard = self.lock()?;
+        let mut account = self.account(id)?;
+        if !self.name_is_free(username, id)? {
+            return Err(Fault::Conflict("That username is taken."));
+        }
+        account.username = username.to_string();
+        self.keep(&account)?;
+        Ok(account)
+    }
+
+    /// Add a passkey, or note that one is now backed up. The first one signs
+    /// out any copy of the cookie the browser had before.
+    pub fn add_passkey(&self, id: &str, passkey: Passkey) -> Result<Account, Fault> {
+        check_passkey(&passkey)?;
+        let _guard = self.lock()?;
+        let mut account = self.account(id)?;
+        match self.find_passkey(&passkey.id)? {
+            Some(owner) if owner.account != account.account => {
+                return Err(Fault::Conflict("That passkey belongs to another account."));
+            }
+            _ => {}
+        }
+        match account.passkeys.iter_mut().find(|other| other.id == passkey.id) {
+            Some(kept) => {
+                if kept.publicKey != passkey.publicKey {
+                    return Err(Fault::Conflict("That passkey is already saved."));
+                }
+                kept.backedUp = passkey.backedUp;
+            }
+            None => {
+                if account.passkeys.len() >= MOST_PASSKEYS {
+                    return Err(Fault::Conflict("An account can have 10 passkeys. Remove one first."));
+                }
+                if account.passkeys.is_empty() {
+                    account.version = account.version.saturating_add(1);
+                }
+                self.write(&passkey_key(&passkey.id), &account.account)?;
+                account.passkeys.push(passkey);
+            }
+        }
+        self.keep(&account)?;
+        Ok(account)
+    }
+
+    /// Remove a passkey and sign every browser out. The last one stays, since
+    /// nothing else could open the account.
+    pub fn remove_passkey(&self, id: &str, passkey: &str) -> Result<Account, Fault> {
+        let _guard = self.lock()?;
+        let mut account = self.account(id)?;
+        if !account.passkeys.iter().any(|other| other.id == passkey) {
+            return Err(Fault::Missing("That passkey is not on this account."));
+        }
+        if account.passkeys.len() == 1 {
+            return Err(Fault::Conflict("Add another passkey before you remove the last one."));
+        }
+        account.passkeys.retain(|other| other.id != passkey);
+        account.version = account.version.saturating_add(1);
+        self.keep(&account)?;
+        Ok(account)
+    }
+
+    /// Sign every browser out. Without a passkey there is no way back in.
+    pub fn sign_out(&self, id: &str) -> Result<Account, Fault> {
+        let _guard = self.lock()?;
+        let mut account = self.account(id)?;
+        if account.passkeys.is_empty() {
+            return Err(Fault::Conflict("Save a passkey first, or you could not sign back in."));
+        }
+        account.version = account.version.saturating_add(1);
+        self.keep(&account)?;
+        Ok(account)
+    }
+
+    /// The account a passkey opens.
+    pub fn passkey_owner(&self, passkey: &str) -> Result<Account, Fault> {
+        self.find_passkey(passkey)?.ok_or(Fault::Missing("This passkey has no account here."))
+    }
+
+    fn find_passkey(&self, passkey: &str) -> Result<Option<Account>, Fault> {
+        let Some(id) = self.read::<String>(&passkey_key(passkey))? else {
+            return Ok(None);
+        };
+        let account: Option<Account> = self.read(&account_key(&id))?;
+        Ok(account.filter(|account| account.passkeys.iter().any(|other| other.id == passkey)))
+    }
+
+    /// Whether `id` may use this username: nobody else's record has it.
+    fn name_is_free(&self, username: &str, id: &str) -> Result<bool, Fault> {
+        let Some(holder) = self.read::<String>(&name_key(username))? else {
+            return Ok(true);
+        };
+        if holder == id {
+            return Ok(true);
+        }
+        let account: Option<Account> = self.read(&account_key(&holder))?;
+        Ok(!account.map_or(false, |account| account.username.eq_ignore_ascii_case(username)))
+    }
+
+    /// The username's pointer goes first, so a kept name always has one.
+    fn keep(&self, account: &Account) -> Result<(), Fault> {
+        self.write(&name_key(&account.username), &account.account)?;
+        self.write(&account_key(&account.account), account)
+    }
+}
+
+fn account_key(id: &str) -> String {
+    format!("account-{id}")
+}
+
+fn name_key(username: &str) -> String {
+    format!("username-{}", username.to_ascii_lowercase())
+}
+
+/// Ids can be longer than a key, so the key has a hash. The account's record
+/// has the whole id, and is what counts.
+fn passkey_key(id: &str) -> String {
+    let mut key = String::from("passkey-");
+    for byte in crypto::sha256(id.as_bytes()).iter().take(24) {
+        key.push_str(&format!("{byte:02x}"));
+    }
+    key
+}
+
+/// Letters, digits, `-` and `_`. With no `@` or `.`, it cannot be an email
+/// address.
+fn check_name(username: &str) -> Result<(), Fault> {
+    let plain = |byte: u8| byte.is_ascii_alphanumeric() || byte == b'-' || byte == b'_';
+    if username.len() < 3
+        || username.len() > 20
+        || !username.bytes().all(plain)
+        || !username.bytes().next().map_or(false, |byte| byte.is_ascii_alphanumeric())
+    {
+        return Err(Fault::Invalid("Use 3 to 20 letters, digits, - or _, starting with a letter or digit."));
+    }
+    if RESERVED.iter().any(|name| username.eq_ignore_ascii_case(name)) {
+        return Err(Fault::Conflict("That username is taken."));
+    }
+    Ok(())
+}
+
+fn check_passkey(passkey: &Passkey) -> Result<(), Fault> {
+    let id = |byte: u8| byte.is_ascii_alphanumeric() || byte == b'-' || byte == b'_';
+    if passkey.id.is_empty() || passkey.id.len() > MOST_ID || !passkey.id.bytes().all(id) {
+        return Err(Fault::Invalid("invalid passkey id"));
+    }
+    if passkey.kind != "ES256" || passkey.publicKey.len() != 128 || !passkey.publicKey.bytes().all(is_hex) {
+        return Err(Fault::Invalid("invalid passkey key"));
+    }
+    Ok(())
+}
+
+/// The same account always gets the same names, in the same order. A hash
+/// keeps the account's id out of them.
+fn default_name(id: &str, turn: u32) -> String {
+    let hash = crypto::sha256(format!("username {turn} {id}").as_bytes());
+    let first = FIRST[usize::from(hash[0] % 16)];
+    let second = SECOND[usize::from(hash[1] % 16)];
+    let number = (u32::from(hash[2]) * 256 + u32::from(hash[3])) % 10_000;
+    format!("{first}{second}{number:04}")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::Arc;
+    use tiny_api::MemoryStore;
+
+    const ANN: &str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+    const BOB: &str = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
+
+    fn records() -> Records {
+        Records::new(Arc::new(MemoryStore::new()))
+    }
+
+    fn passkey(id: &str) -> Passkey {
+        Passkey { id: id.to_string(), kind: "ES256".to_string(), publicKey: "ab".repeat(64), backedUp: false }
+    }
+
+    #[test]
+    fn a_new_account_has_a_default_name_that_somebody_may_take() {
+        let records = records();
+        let ann = records.account(ANN).unwrap();
+        assert_eq!(records.account(ANN).unwrap(), ann);
+        assert_eq!((ann.version, ann.passkeys.len()), (0, 0));
+        check_name(&ann.username).unwrap();
+        records.rename(BOB, &ann.username).unwrap();
+        let other = records.account(ANN).unwrap().username;
+        assert!(other != ann.username);
+        // Once saved, it keeps its name.
+        assert_eq!(records.add_passkey(ANN, passkey("one")).unwrap().username, other);
+        assert_eq!(records.rename(BOB, &other), Err(Fault::Conflict("That username is taken.")));
+        for turn in 0..200 {
+            check_name(&default_name(ANN, turn)).unwrap();
+        }
+    }
+
+    #[test]
+    fn usernames_are_unique_and_old_ones_are_freed() {
+        let records = records();
+        assert_eq!(records.rename(ANN, "Snake_Fan").unwrap().username, "Snake_Fan");
+        let taken = Err(Fault::Conflict("That username is taken."));
+        assert_eq!(records.rename(BOB, "snake_fan"), taken);
+        assert_eq!(records.rename(ANN, "SNAKE_FAN").unwrap().username, "SNAKE_FAN");
+        records.rename(ANN, "Other").unwrap();
+        assert_eq!(records.rename(BOB, "snake_fan").unwrap().username, "snake_fan");
+        assert_eq!(records.rename(ANN, "Snake_Fan"), taken);
+        assert_eq!(records.rename(ANN, "Admin"), taken);
+        for bad in ["", "ab", "a@b.com", "two words", "-dash", "ünï", &"a".repeat(21)] {
+            assert!(matches!(records.rename(ANN, bad), Err(Fault::Invalid(_))), "{bad}");
+        }
+        assert_eq!(records.account(ANN).unwrap().username, "Other");
+        assert!(records.rename("short", "Fine").is_err());
+    }
+
+    #[test]
+    fn a_name_whose_account_was_never_written_is_free() {
+        let records = records();
+        records.write("username-ghost", &ANN.to_string()).unwrap();
+        assert_eq!(records.rename(BOB, "ghost").unwrap().username, "ghost");
+    }
+
+    #[test]
+    fn a_passkey_opens_one_account() {
+        let records = records();
+        let saved = records.add_passkey(ANN, passkey("one")).unwrap();
+        assert_eq!(saved.version, 1);
+        assert_eq!(records.passkey_owner("one").unwrap(), saved);
+        assert!(records.passkey_owner("two").is_err());
+        assert!(matches!(records.add_passkey(BOB, passkey("one")), Err(Fault::Conflict(_))));
+        // Again, now backed up. Nothing else changes.
+        let again = records.add_passkey(ANN, Passkey { backedUp: true, ..passkey("one") }).unwrap();
+        assert_eq!((again.version, again.passkeys.len(), again.passkeys[0].backedUp), (1, 1, true));
+        let other = Passkey { publicKey: "cd".repeat(64), ..passkey("one") };
+        assert!(matches!(records.add_passkey(ANN, other), Err(Fault::Conflict(_))));
+        let bad = Passkey { kind: "RS256".to_string(), ..passkey("three") };
+        assert!(matches!(records.add_passkey(ANN, bad), Err(Fault::Invalid(_))));
+        assert!(matches!(records.add_passkey(ANN, passkey("a b")), Err(Fault::Invalid(_))));
+    }
+
+    #[test]
+    fn a_removed_passkey_opens_nothing_and_the_last_one_stays() {
+        let records = records();
+        assert!(matches!(records.sign_out(ANN), Err(Fault::Conflict(_))));
+        records.add_passkey(ANN, passkey("one")).unwrap();
+        assert!(matches!(records.remove_passkey(ANN, "one"), Err(Fault::Conflict(_))));
+        assert_eq!(records.add_passkey(ANN, passkey("two")).unwrap().version, 1);
+        assert_eq!(records.remove_passkey(ANN, "one").unwrap().version, 2);
+        assert!(records.passkey_owner("one").is_err());
+        assert!(records.passkey_owner("two").is_ok());
+        assert!(matches!(records.remove_passkey(ANN, "one"), Err(Fault::Missing(_))));
+        assert_eq!(records.sign_out(ANN).unwrap().version, 3);
+        for index in 1..MOST_PASSKEYS {
+            records.add_passkey(ANN, passkey(&format!("more-{index}"))).unwrap();
+        }
+        assert!(matches!(records.add_passkey(ANN, passkey("extra")), Err(Fault::Conflict(_))));
+    }
+}

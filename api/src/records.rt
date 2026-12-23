@@ -67,11 +67,11 @@ impl Records {
         self.store.as_ref()
     }
 
-    fn lock(&self) -> Result<MutexGuard<'_, ()>, Fault> {
+    pub(crate) fn lock(&self) -> Result<MutexGuard<'_, ()>, Fault> {
         self.writing.lock().map_err(|_| Fault::Store)
     }
 
-    fn read<T: FromJson>(&self, key: &str) -> Result<Option<T>, Fault> {
+    pub(crate) fn read<T: FromJson>(&self, key: &str) -> Result<Option<T>, Fault> {
         let Some(bytes) = self.store.get(key).map_err(|_| Fault::Store)? else {
             return Ok(None);
         };
@@ -79,7 +79,7 @@ impl Records {
         json::from_value(&value).map(Some).map_err(|_| Fault::Store)
     }
 
-    fn write<T: ToJson>(&self, key: &str, value: &T) -> Result<(), Fault> {
+    pub(crate) fn write<T: ToJson>(&self, key: &str, value: &T) -> Result<(), Fault> {
         let bytes = json::to_vec(&json::to_value(value)).map_err(|_| Fault::Store)?;
         self.store.put(key, &bytes).map_err(|_| Fault::Store)
     }
@@ -290,14 +290,11 @@ impl Records {
             .ok_or(Fault::Missing("snake not found"))
     }
 
-    /// The snake `account` claimed last.
-    pub fn owned_snake(&self, account: &str) -> Result<Value, Fault> {
+    /// Every snake `account` has claimed, newest first.
+    pub fn owned_snakes(&self, account: &str) -> Result<Vec<Value>, Fault> {
         check_account(account)?;
         let owned: Vec<String> = self.read(&format!("owner-{account}"))?.unwrap_or(Vec::new());
-        match owned.last() {
-            Some(id) => self.snake(id),
-            None => Err(Fault::Missing("no snake for this account")),
-        }
+        owned.iter().rev().map(|id| self.snake(id)).collect()
     }
 
     /// Add a score to the totals. A repeated `id` counts once.
@@ -366,7 +363,7 @@ fn record_key(kind: &str, id: &str) -> Result<String, Fault> {
 }
 
 /// Accounts are 32 lowercase hex digits, made by the trail server.
-fn check_account(account: &str) -> Result<(), Fault> {
+pub(crate) fn check_account(account: &str) -> Result<(), Fault> {
     if account.len() == 32 && account.bytes().all(is_hex) {
         Ok(())
     } else {
@@ -378,7 +375,7 @@ fn is_picture(name: &str) -> bool {
     name.len() == 64 && name.bytes().all(is_hex)
 }
 
-fn is_hex(byte: u8) -> bool {
+pub(crate) fn is_hex(byte: u8) -> bool {
     byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte)
 }
 
@@ -474,15 +471,20 @@ mod tests {
         assert_eq!(text(&made[0], "place"), "shelf-1");
         assert_eq!(text(&made[1], "place"), "birth-cover");
         assert_eq!(records.newborns().unwrap(), made);
-        assert_eq!(records.owned_snake(ANN), Err(Fault::Missing("no snake for this account")));
+        assert!(records.owned_snakes(ANN).unwrap().is_empty());
         let id = text(&made[0], "id");
         let snake = records.claim(&id, ANN).unwrap();
         assert_eq!(text(&snake, "stage"), "newborn");
         assert_eq!(text(&snake, "badge"), "first-100");
-        assert_eq!(text(&records.owned_snake(ANN).unwrap(), "id"), id);
+        assert_eq!(text(&records.owned_snakes(ANN).unwrap()[0], "id"), id);
         let left = records.newborns().unwrap();
         assert_eq!(left.len(), 1);
         assert_eq!(left[0], made[1]);
+        let second = text(&made[1], "id");
+        records.claim(&second, ANN).unwrap();
+        let ids: Vec<String> =
+            records.owned_snakes(ANN).unwrap().iter().map(|snake| text(snake, "id")).collect();
+        assert_eq!(ids, vec![second, id]);
     }
 
     #[test]
@@ -507,7 +509,7 @@ mod tests {
         records.claim("1", ANN).unwrap();
         assert_eq!(records.index().unwrap().claimed, 1);
         assert!(records.newborns().unwrap().is_empty());
-        assert!(records.owned_snake(ANN).is_ok());
+        assert_eq!(records.owned_snakes(ANN).unwrap().len(), 1);
     }
 
     #[test]

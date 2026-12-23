@@ -11,6 +11,7 @@ import {mkdirSync,mkdtempSync,readFileSync,rmSync,writeFileSync} from "node:fs";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
 import {fileURLToPath} from "node:url";
+import {testAccounts} from "./accounts.mjs";
 
 const [apiBinary,trailBinary]=process.argv.slice(2);
 const here=path=>fileURLToPath(new URL(path,import.meta.url));
@@ -64,13 +65,14 @@ try {
   writeFileSync(world,JSON.stringify({newborns:[],pending:[],claimed_gems:[],next_spawn_at:1,claimed:0,reveals:[],
     reservations:[{owner,id:found.id}],
     unsent_scores:[{id:"score-1",role:"hiker",account:owner,points:120}],seeded:false}));
-  const env={PORT:"18092",RATTLE_ENV:"test",DATA_DIR:join(folder,"trail"),PUBLIC_DIR:here("../../public"),
+  const origin="https://trail.example";
+  const env={PORT:"18092",SITE_ORIGIN:origin,RATTLE_ENV:"test",DATA_DIR:join(folder,"trail"),PUBLIC_DIR:here("../../public"),
     API_URL:api.url,API_KEY:key,SESSION_SECRET:"only for this test ".repeat(3)};
   let trail=await start(trailBinary,env);
 
   const claimed=await until("the claimed snake",async()=>{
-    const {status,body}=await call(api.url,`/owners/${owner}/snake`);
-    return status===200 && body;
+    const {status,body}=await call(api.url,`/owners/${owner}/snakes`);
+    return status===200 && body.snakes[0];
   });
   assert.equal(claimed.id,found.id);
   console.log("a saved claim is recorded for its owner");
@@ -86,6 +88,14 @@ try {
     assert.deepEqual(snake.pictures,["a","b","c"].map(digit=>digit.repeat(64)));
   }
   console.log(born.length+" born, with pictures");
+
+  // Snakes born and claimed at the API, as if found on the trail.
+  await stock(api.url,3);
+  await testAccounts(trail.url,origin,async account=>{
+    const {body:{newborns:[snake]}}=await call(api.url,"/newborns",{count:1,places:["North River"]});
+    assert.equal((await call(api.url,"/claims",{newbornId:snake.id,account})).status,200);
+    return snake.id;
+  });
 
   const before=await points();
   await until("the trail to be saved",()=>{

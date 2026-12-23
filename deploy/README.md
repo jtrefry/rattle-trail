@@ -20,7 +20,8 @@ flowchart LR
 - **TLS:** Cloudflare SSL mode Full (strict). Caddy serves a Cloudflare Origin CA certificate. Its private key was made on the server and never left it.
 - **Services:** [`trail-server.service`](trail-server.service) and [`trail-api.service`](trail-api.service) are hardened systemd units that run as throwaway users. Binaries and the page's files are in `/opt/rattle`, records in `/var/lib/rattle-trail` and `/var/lib/rattle-trail-api`. [`rattle-service.service`](rattle-service.service) is the template for another one.
 - **Pictures:** `/var/lib/rattle-pictures`, served by Caddy. Make the folder once: `install -d -m 755 /var/lib/rattle-pictures`. Backups leave it out.
-- **Secrets:** `/etc/rattle/trail-server.env` and `/etc/rattle/trail-api.env`, readable by root only. The keys were made on the server. Never replace `SESSION_SECRET` without need: every player would lose their account.
+- **Address:** `SITE_ORIGIN` in `trail-server.service` is where players open the page. Passkeys belong to that host for good, so a new address means new passkeys for everyone.
+- **Secrets:** `/etc/rattle/trail-server.env` and `/etc/rattle/trail-api.env`, readable by root only. The keys were made on the server. Never replace `SESSION_SECRET` without need: it signs everybody out, and guests without a passkey would lose their accounts.
 
 ## Deploy
 

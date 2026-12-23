@@ -1,11 +1,12 @@
 // Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
-//! The private Rattle Trail API: lasting snake, score, and hiker
-//! records, built on rattle-tiny-api. Only the trail server calls it.
+//! The private Rattle Trail API: lasting account, snake, score, and
+//! hiker records, built on rattle-tiny-api. Only the trail server calls it.
 
 #![dialect(Rust)]
 
+mod accounts;
 mod fault;
 mod looks;
 mod records;

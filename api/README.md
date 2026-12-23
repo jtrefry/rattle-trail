@@ -7,7 +7,10 @@ The private records service, in Rattle, on the [rattle-tiny-api](https://github.
 | `GET /newborns` | Every unclaimed newborn. The trail reads it at start. |
 | `POST /newborns` | Create one or two, with looks no other snake has. |
 | `POST /claims` | Give a newborn to an account. |
-| `GET /snakes/{id}`, `GET /owners/{account}/snake` | Read a claimed snake, by id or by owner. |
+| `GET /snakes/{id}`, `GET /owners/{account}/snakes` | Read one claimed snake, or all of an account's, newest first. |
+| `GET /accounts/{account}`, `PUT /accounts/{account}/username` | Read an account, or take a unique username. |
+| `POST /accounts/{account}/passkeys`, `.../passkeys/remove`, `.../sign-out` | Add or remove a passkey, or end every session. |
+| `POST /passkeys/owner` | Find the account a passkey opens. |
 | `POST /scores`, `GET /totals` | Add a score, read the all-time totals. |
 | `GET`, `PUT /hikers/{account}` | Read and save a hiker look. |
 | `GET /season` | The current season. |

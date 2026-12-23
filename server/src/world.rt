@@ -12,11 +12,12 @@ use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use axum::http::Method;
+use axum::http::{Method, Response};
 use axum::ws::{Message, WebSocket, WebSocketSender};
 use json::Value;
-use web::Sessions;
+use web::{Passkeys, Sessions};
 
+use crate::accounts::version_of;
 use crate::api::Api;
 use crate::config::Config;
 use crate::game::look::Look;
@@ -33,9 +34,14 @@ const SOCKETS_PER_ACCOUNT: usize = 8;
 const BACKLOG: usize = 128;
 /// How long another player's action may wait to be shown.
 const FRAME: Duration = Duration::from_millis(50);
-/// How long a browser keeps its account after its last sign-in, in seconds:
-/// 400 days, the longest that browsers allow.
-const ACCOUNT_SECONDS: u64 = 400 * 24 * 60 * 60;
+/// How long a browser keeps a guest's account after its last visit, in
+/// seconds: 400 days, the longest that browsers allow. The cookie is all a
+/// guest has.
+const GUEST_SECONDS: u64 = 400 * 24 * 60 * 60;
+/// The same for an account with a passkey, which can sign in again.
+const SAVED_SECONDS: u64 = 30 * 24 * 60 * 60;
+/// Account versions remembered at once.
+const MOST_VERSIONS: usize = 100_000;
 
 pub fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
@@ -115,6 +121,9 @@ enum Errand {
 pub struct World {
     pub config: Config,
     pub sessions: Sessions,
+    pub passkeys: Passkeys,
+    /// Each account's version, as the API last gave it.
+    versions: Mutex<BTreeMap<String, i64>>,
     pub api: Api,
     game: Mutex<Game>,
     sockets: Mutex<BTreeMap<Key, Arc<Outgoing>>>,
@@ -129,13 +138,17 @@ impl World {
         let sessions = Sessions::new(&config.session_key)
             .map_err(|error| format!("SESSION_SECRET: {error}"))?
             .cookie_name("__Host-trail")
-            .lifetime(ACCOUNT_SECONDS);
+            .lifetime(GUEST_SECONDS);
+        let passkeys = Passkeys::new(&config.origin, &config.session_key)
+            .map_err(|error| format!("SITE_ORIGIN: {error}"))?;
         let store = Store::open(config.data_dir.clone()).map_err(|error| format!("DATA_DIR: {error}"))?;
         let mut game = Game::new(config.practice, now_ms(), Rng::system(), store);
         game.coalesce = true;
         let (sender, receiver) = channel();
         let world = Arc::new(World {
             sessions,
+            passkeys,
+            versions: Mutex::new(BTreeMap::new()),
             api: Api::new(&config.api_url, &config.api_key),
             game: Mutex::new(game),
             sockets: Mutex::new(BTreeMap::new()),
@@ -207,6 +220,45 @@ impl World {
         written
     }
 
+    // ---- Sessions ----
+
+    /// An account's version now, or `None` if the API cannot say.
+    pub fn version(&self, account: &str) -> Option<i64> {
+        if self.config.practice {
+            return Some(0);
+        }
+        if let Some(version) = lock(&self.versions).get(account) {
+            return Some(*version);
+        }
+        let record = self.api.get(&format!("/accounts/{account}"))?;
+        self.learn(&record);
+        // Another request may have learned a later one meanwhile.
+        lock(&self.versions).get(account).copied().or(Some(version_of(&record)))
+    }
+
+    /// Remember an account's version. An older answer never replaces a newer.
+    pub fn learn(&self, record: &Value) {
+        let mut versions = lock(&self.versions);
+        if versions.len() >= MOST_VERSIONS {
+            versions.clear();
+        }
+        let kept = versions.entry(str_in(record, "account").to_string()).or_insert(0);
+        *kept = (*kept).max(version_of(record));
+    }
+
+    /// Give a browser its account. A version above zero has a passkey.
+    pub fn start_session(&self, response: &mut Response, account: &str, version: i64) {
+        let seconds = if version > 0 { SAVED_SECONDS } else { GUEST_SECONDS };
+        self.sessions.clone().lifetime(seconds).start(response, &format!("{account}:{version}"));
+    }
+
+    /// Close every socket an account has open.
+    pub fn disconnect(&self, account: &str) {
+        for socket in lock(&self.sockets).values().filter(|socket| socket.account == account) {
+            socket.push(|unsent| unsent.close = Some((4001, "signed out")));
+        }
+    }
+
     // ---- Sockets ----
 
     /// Whether an account may open another socket.
@@ -245,7 +297,7 @@ impl World {
         let kind = str_in(data, "type");
         if kind == "join" {
             if self.with(|game| game.player(key).is_none()) {
-                let known = self.look_up(account, str_in(data, "role") == "snake");
+                let known = self.look_up(account, data);
                 self.with(|game| game.join(key, account, data, known));
             }
             return;
@@ -254,15 +306,23 @@ impl World {
     }
 
     /// What the API knows about a joining player.
-    fn look_up(&self, account: &str, snake: bool) -> Known {
+    fn look_up(&self, account: &str, data: &Value) -> Known {
         let mut known = Known::default();
         if self.config.practice {
             return known;
         }
-        if snake {
+        known.name = self
+            .api
+            .get(&format!("/accounts/{account}"))
+            .map(|record| str_in(&record, "username").to_string());
+        if str_in(data, "role") == "snake" {
+            let id = str_in(data, "snakeId");
+            if id.is_empty() || !id.bytes().all(|byte| byte.is_ascii_digit()) {
+                return known;
+            }
             known.snake = self
                 .api
-                .get(&format!("/owners/{account}/snake"))
+                .get(&format!("/snakes/{id}"))
                 .filter(|snake| str_in(snake, "owner").eq_ignore_ascii_case(account));
         } else {
             known.look = self

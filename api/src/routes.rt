@@ -10,15 +10,16 @@ use tiny_api::axum::http::{Response, StatusCode};
 use tiny_api::axum::{Json, Path, Router, State};
 use tiny_api::{health, openapi, ready_response, Config, Store};
 
+use crate::accounts::Passkey;
 use crate::fault::Fault;
 use crate::looks::Look;
 use crate::records::Records;
 use crate::season::{month_of, season_name, unix_now};
 
 /// First path segments that need a Bearer key.
-const PRIVATE: [&str; 9] = [
+const PRIVATE: [&str; 11] = [
     "/season", "/totals", "/stock", "/newborns", "/claims", "/snakes", "/owners", "/scores",
-    "/hikers",
+    "/hikers", "/accounts", "/passkeys",
 ];
 
 #[derive(FromJson)]
@@ -62,6 +63,21 @@ struct NewScore {
     points: i64,
 }
 
+#[derive(FromJson)]
+struct NewName {
+    username: String,
+}
+
+#[derive(FromJson)]
+struct PasskeyId {
+    id: String,
+}
+
+#[derive(ToJson)]
+struct Owned {
+    snakes: Vec<Value>,
+}
+
 #[derive(ToJson)]
 struct Newborns {
     newborns: Vec<Value>,
@@ -89,10 +105,16 @@ pub fn router(config: &Config, store: Arc<dyn Store>) -> Router<Records> {
         .post("/newborns", create_newborns)
         .post("/claims", claim)
         .get("/snakes/{id}", snake)
-        .get("/owners/{account}/snake", owned_snake)
+        .get("/owners/{account}/snakes", owned_snakes)
         .post("/scores", score)
         .get("/hikers/{account}", look)
-        .put("/hikers/{account}", save_look);
+        .put("/hikers/{account}", save_look)
+        .get("/accounts/{account}", account)
+        .put("/accounts/{account}/username", rename)
+        .post("/accounts/{account}/passkeys", add_passkey)
+        .post("/accounts/{account}/passkeys/remove", remove_passkey)
+        .post("/accounts/{account}/sign-out", sign_out)
+        .post("/passkeys/owner", passkey_owner);
     for prefix in PRIVATE {
         router = router.require_bearer(prefix, config.api_keys.clone());
     }
@@ -164,8 +186,40 @@ fn snake(State(records): State<Records>, Path(id): Path<String>) -> Response {
     answer(records.snake(&id))
 }
 
-fn owned_snake(State(records): State<Records>, Path(account): Path<String>) -> Response {
-    answer(records.owned_snake(&account))
+fn owned_snakes(State(records): State<Records>, Path(account): Path<String>) -> Response {
+    answer(records.owned_snakes(&account).map(|snakes| Owned { snakes }))
+}
+
+fn account(State(records): State<Records>, Path(account): Path<String>) -> Response {
+    answer(records.account(&account))
+}
+
+fn rename(State(records): State<Records>, Path(account): Path<String>, Json(body): Json<NewName>) -> Response {
+    answer(records.rename(&account, &body.username))
+}
+
+fn add_passkey(
+    State(records): State<Records>,
+    Path(account): Path<String>,
+    Json(passkey): Json<Passkey>,
+) -> Response {
+    answer(records.add_passkey(&account, passkey))
+}
+
+fn remove_passkey(
+    State(records): State<Records>,
+    Path(account): Path<String>,
+    Json(body): Json<PasskeyId>,
+) -> Response {
+    answer(records.remove_passkey(&account, &body.id))
+}
+
+fn sign_out(State(records): State<Records>, Path(account): Path<String>) -> Response {
+    answer(records.sign_out(&account))
+}
+
+fn passkey_owner(State(records): State<Records>, Json(body): Json<PasskeyId>) -> Response {
+    answer(records.passkey_owner(&body.id))
 }
 
 fn score(State(records): State<Records>, Json(body): Json<NewScore>) -> Response {
@@ -225,7 +279,17 @@ fn document() -> Response {
     ));
     paths.push(("/claims", item(vec![("post", send("Give a newborn to an account"))])));
     paths.push(("/snakes/{id}", item(vec![("get", one("Read a claimed snake", "id"))])));
-    paths.push(("/owners/{account}/snake", item(vec![("get", one("Read an account's latest snake", "account"))])));
+    paths.push(("/owners/{account}/snakes", item(vec![("get", one("Read an account's snakes", "account"))])));
+    let change = |summary: &str, body: bool| {
+        let body = if body { Some(openapi::json_body()) } else { None };
+        openapi::operation(summary, Some(openapi::path_param("account")), body, openapi::json_response())
+    };
+    paths.push(("/accounts/{account}", item(vec![("get", one("Read an account", "account"))])));
+    paths.push(("/accounts/{account}/username", item(vec![("put", change("Take a username", true))])));
+    paths.push(("/accounts/{account}/passkeys", item(vec![("post", change("Add a passkey", true))])));
+    paths.push(("/accounts/{account}/passkeys/remove", item(vec![("post", change("Remove a passkey", true))])));
+    paths.push(("/accounts/{account}/sign-out", item(vec![("post", change("Sign every browser out", false))])));
+    paths.push(("/passkeys/owner", item(vec![("post", send("Find the account a passkey opens"))])));
     paths.push(("/scores", item(vec![("post", send("Add a score once"))])));
     paths.push((
         "/hikers/{account}",
@@ -282,7 +346,7 @@ mod tests {
         let Some(Value::Object(paths)) = document.get("paths") else {
             panic!("paths");
         };
-        assert_eq!(paths.len(), 13);
+        assert_eq!(paths.len(), 19);
         for (path, _) in paths {
             if ["/health", "/ready", "/openapi.json"].contains(&path.as_str()) {
                 continue;
@@ -306,14 +370,31 @@ mod tests {
         let (status, _) = call(&router, Method::Post, "/newborns", birth);
         assert_eq!(status, 200);
         assert!(call(&router, Method::Get, "/newborns", "").1.contains("\"pictures\":[\"aaaa"));
-        let owner = format!("/owners/{ACCOUNT}/snake");
-        assert_eq!(call(&router, Method::Get, &owner, "").0, 404);
+        let owner = format!("/owners/{ACCOUNT}/snakes");
+        assert_eq!(call(&router, Method::Get, &owner, "").1, r#"{"snakes":[]}"#);
         let body = format!(r#"{{"newbornId":"1","account":"{ACCOUNT}"}}"#);
         assert_eq!(call(&router, Method::Post, "/claims", &body).0, 200);
         assert_eq!(call(&router, Method::Post, "/claims", &body).0, 200);
-        assert_eq!(call(&router, Method::Get, &owner, "").0, 200);
+        assert!(call(&router, Method::Get, &owner, "").1.contains("\"stage\":\"newborn\""));
         assert_eq!(call(&router, Method::Get, "/snakes/1", "").0, 200);
         assert_eq!(call(&router, Method::Get, "/newborns", "").1, r#"{"newborns":[]}"#);
+    }
+
+    #[test]
+    fn an_account_is_named_saved_and_found_over_http() {
+        let router = test_router();
+        let path = format!("/accounts/{ACCOUNT}");
+        assert!(call(&router, Method::Get, &path, "").1.ends_with(r#""version":0,"passkeys":[]}"#));
+        let name = format!("{path}/username");
+        assert_eq!(call(&router, Method::Put, &name, r#"{"username":"Scout"}"#).0, 200);
+        assert_eq!(call(&router, Method::Put, &name, r#"{"username":"a@b.c"}"#).0, 400);
+        let key = format!(r#"{{"id":"one","kind":"ES256","publicKey":"{}","backedUp":true}}"#, "a".repeat(128));
+        let saved = call(&router, Method::Post, &format!("{path}/passkeys"), &key);
+        assert_eq!(saved.0, 200);
+        assert_eq!(call(&router, Method::Post, "/passkeys/owner", r#"{"id":"one"}"#), saved);
+        assert_eq!(call(&router, Method::Post, "/passkeys/owner", r#"{"id":"two"}"#).0, 404);
+        assert_eq!(call(&router, Method::Post, &format!("{path}/passkeys/remove"), r#"{"id":"one"}"#).0, 409);
+        assert!(call(&router, Method::Post, &format!("{path}/sign-out"), "").1.contains("\"version\":2"));
     }
 
     #[test]

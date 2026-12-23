@@ -479,7 +479,7 @@ Do the API work in `rattle-trail/api/` on the VM, one change at a time, with tes
 1. Serve a Rattle API in `api/` with health, Bearer keys, a store, and OpenAPI from the framework.
 2. Add snake, newborn, run-score, all-time total, aging, and `GET /season` records, with a 10,000 claim cap. Newborn create assigns unique traits and rare slots.
 3. Add hiker-look records keyed by account: create a unique default on first read, then `GET` and `PUT` the saved look.
-4. Keep an owner index and serve `GET /owners/{account}/snake`, so a join reads one record instead of scanning every snake.
+4. Keep an owner index and serve `GET /owners/{account}/snakes`, so a player can choose a snake without a scan of every record.
 5. Update OpenAPI, unit tests, and integration tests.
 
 ## UI and trail server
@@ -509,8 +509,8 @@ Do the API work in `rattle-trail/api/` on the VM, one change at a time, with tes
 
 ## Accounts
 
-- There is no password, email, or wallet. The server gives each browser a random account in a signed cookie, which lasts 400 days from the last visit.
-- Clearing the cookie, or changing browser, starts a new account. A way to move an account between browsers is still open.
+- There is no password, email, or wallet. The server gives each browser a random guest account in a signed cookie, which lasts 400 days from the last visit. A passkey saves the account and opens it on other devices. A player may choose a unique username. No other personal data is kept.
+- A guest who clears the cookie, or changes browser, starts a new account. Nobody can restore an account that has lost every passkey.
 - A newer way to sign in must keep the account that a browser already has.
 
 ## Blockchain, set aside

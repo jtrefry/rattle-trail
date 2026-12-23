@@ -10,8 +10,9 @@ use axum::ws::WebSocketUpgrade;
 use axum::{Cookies, Json, Path, Router, State};
 use json::Value;
 
+use crate::accounts;
 use crate::game::look::Look;
-use crate::game::out::{array, quoted, str_in, Out};
+use crate::game::out::{quoted, str_in, text_of, Out};
 use crate::game::swaps::Request;
 use crate::pages::Pages;
 use crate::world::World;
@@ -29,8 +30,16 @@ pub fn router(app: App) -> Router<App> {
     web::router(app)
         .get("/health", health)
         .get("/config", config)
-        .get("/session", session)
-        .post("/session", sign_in)
+        .get("/session", accounts::session)
+        .post("/session", accounts::sign_in)
+        .post("/sign-out", accounts::sign_out)
+        .get("/me", accounts::me)
+        .put("/me/username", accounts::rename)
+        .post("/passkeys", accounts::add_passkey)
+        .post("/passkeys/challenge", accounts::challenge)
+        .post("/passkeys/confirm", accounts::confirm)
+        .post("/passkeys/remove", accounts::remove_passkey)
+        .post("/passkeys/sign-in", accounts::passkey_sign_in)
         .get("/look", look)
         .put("/look", save_look)
         .get("/account", account_status)
@@ -49,7 +58,7 @@ pub fn router(app: App) -> Router<App> {
 }
 
 impl App {
-    fn reply(&self, status: StatusCode, body: String) -> Response {
+    pub fn reply(&self, status: StatusCode, body: String) -> Response {
         let mut response = Response::new(status, body.into_bytes());
         response.set_header("Content-Type", "application/json");
         response.set_header("Cache-Control", "no-store");
@@ -57,17 +66,8 @@ impl App {
         response
     }
 
-    fn refuse(&self, status: StatusCode, message: &str) -> Response {
+    pub fn refuse(&self, status: StatusCode, message: &str) -> Response {
         self.reply(status, format!("{{\"error\":{}}}", quoted(message)))
-    }
-
-    /// The signed-in account, or the answer for somebody who is not.
-    fn account(&self, cookies: &Cookies) -> Result<String, Response> {
-        self.world
-            .sessions
-            .read(cookies)
-            .filter(|account| is_account(account))
-            .ok_or_else(|| self.refuse(StatusCode::UNAUTHORIZED, "Sign in first."))
     }
 
     fn practice(&self) -> bool {
@@ -75,7 +75,7 @@ impl App {
     }
 
     /// Pass an answer from the API on to the browser.
-    fn relay(&self, answer: Option<(u16, Vec<u8>)>) -> Response {
+    pub fn relay(&self, answer: Option<(u16, Vec<u8>)>) -> Response {
         let offline = || self.refuse(StatusCode::SERVICE_UNAVAILABLE, "api offline");
         let Some((status, body)) = answer else { return offline() };
         match (StatusCode::from_u16(status), String::from_utf8(body)) {
@@ -98,32 +98,6 @@ fn config(State(app): State<App>) -> Response {
     out.str("env", config.name);
     out.bool("practice", config.practice);
     app.reply(StatusCode::OK, out.finish())
-}
-
-// ---- Signing in ----
-
-/// Accounts are 32 random hex digits. Nobody types one: the browser holds it
-/// in a signed cookie.
-fn is_account(text: &str) -> bool {
-    text.len() == 32 && text.bytes().all(|byte| byte.is_ascii_hexdigit())
-}
-
-fn session(State(app): State<App>, cookies: Cookies) -> Response {
-    let mut out = Out::new();
-    out.bool("signedIn", app.account(&cookies).is_ok());
-    app.reply(StatusCode::OK, out.finish())
-}
-
-/// Keep this browser's account for longer, or give it a new one.
-fn sign_in(State(app): State<App>, cookies: Cookies) -> Response {
-    let account = app
-        .account(&cookies)
-        .unwrap_or_else(|_| app.world.with(|game| game.rng.uuid()).replace('-', ""));
-    let mut out = Out::new();
-    out.bool("signedIn", true);
-    let mut response = app.reply(StatusCode::OK, out.finish());
-    app.world.sessions.start(&mut response, &account);
-    response
 }
 
 // ---- Looks and the role screen ----
@@ -169,16 +143,13 @@ fn account_status(State(app): State<App>, cookies: Cookies, headers: HeaderMap) 
         let status = app.world.with(|game| game.practice_status(&account, quote));
         return app.reply(StatusCode::OK, status);
     }
-    // The snake this player would take to the trail.
-    let answer = app.world.api.send(Method::Get, &format!("/owners/{account}/snake"), "");
-    let snakes = match answer {
-        Some((200, body)) => String::from_utf8(body).map(|snake| vec![snake]).unwrap_or_default(),
-        Some((404, _)) => Vec::new(),
-        _ => return app.refuse(StatusCode::SERVICE_UNAVAILABLE, "Your snakes are unavailable. Try again."),
+    let answer = app.world.api.get(&format!("/owners/{account}/snakes"));
+    let Some(snakes) = answer.as_ref().and_then(|answer| answer.get("snakes")) else {
+        return app.refuse(StatusCode::SERVICE_UNAVAILABLE, "Your snakes are unavailable. Try again.");
     };
     let mut out = Out::new();
     out.bool("local", false);
-    out.raw("collection", &array(&snakes));
+    out.raw("collection", &text_of(snakes));
     app.reply(StatusCode::OK, out.finish())
 }
 

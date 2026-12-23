@@ -158,7 +158,7 @@ In another terminal:
 ```
 cd server
 bazel build //:trail_server
-RATTLE_ENV=test API_URL=http://127.0.0.1:8082 API_KEY=dev-key SESSION_SECRET=$(openssl rand -hex 32) ./bazel-bin/trail_server
+RATTLE_ENV=test API_URL=http://127.0.0.1:8082 API_KEY=dev-key SESSION_SECRET=$(openssl rand -hex 32) SITE_ORIGIN=http://localhost:8787 ./bazel-bin/trail_server
 ```
 
 Without `TRAIL_FAST=1` the trail uses the live rules and the live spawn wait.
@@ -169,12 +169,14 @@ Without `TRAIL_FAST=1` the trail uses the live rules and the live spawn wait.
 
 ## Play
 
-A player picks a trail name and stays on the live trail while active. Roles switch between runs.
+A player stays on the live trail while active. Roles switch between runs.
 
-There is no password or email. The server gives each browser its own account in a signed cookie, which lasts 400 days from the last visit. Clearing the browser's cookies, or changing browser, starts a new account without the old snakes.
+There is no password or email. The server gives each browser a guest account in a signed cookie, which lasts 400 days from the last visit, and a default username that the player may change. Usernames are unique. **Save my snakes** adds a passkey, which uses the device's own face, fingerprint, or PIN check. The player can then sign in on any device. A guest who clears the browser's cookies, or an account that loses every passkey, cannot be restored.
+
+The records hold a random account number, the username, and each passkey's id, public key, and whether it is backed up. Nothing else about the player is kept. The web server's own log has visitors' IP addresses for up to 7 days.
 
 - **Hiker.** Start at a trailhead and reach any finish. Avoid bites. On that same hike, search for newborns and mine gems.
-- **Snake.** Play one owned snake. Hide in cover, strike at hikers and bond with unclaimed snakes.
+- **Snake.** Choose any snake you have claimed, or the standard western diamondback, which is free to everyone. Hide in cover, strike at hikers and bond with unclaimed snakes.
 
 Three bites end a hiker run, including while searching or mining. The hiker starts again from a trailhead.
 
@@ -182,7 +184,7 @@ The board is one shared 3D trail: narrow paths on both river banks, ponds, cabin
 
 ## Free entry
 
-Everything is free. A starter adult is available on loan without ownership.
+Everything is free. The standard diamondback needs no claim. The unique snakes can only be claimed on the trail.
 
 ## Newborns and claims
 

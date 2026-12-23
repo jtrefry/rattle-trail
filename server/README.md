@@ -41,4 +41,5 @@ Then open <http://127.0.0.1:8787>. This is local practice, with no API. Records 
 | `BIND_ADDRESS`, `PORT` | `127.0.0.1`, `8787` | Where to listen |
 | `PUBLIC_DIR`, `DATA_DIR` | `../public`, `data` | The page's files, and the trail's own records |
 | `API_URL`, `API_KEY` | | The private API |
-| `SESSION_SECRET` | | At least 32 random bytes. Keep it: a new one signs every player out, and they lose their snakes. |
+| `SESSION_SECRET` | | At least 32 random bytes. Keep it: a new one signs every player out, and guests without a passkey lose their snakes. |
+| `SITE_ORIGIN` | `http://localhost:PORT` when local | Where players open the page, such as `https://testnet.rattletrail.com`. Passkeys belong to that host. Required unless local. |

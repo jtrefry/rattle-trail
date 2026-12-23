@@ -95,7 +95,9 @@ struct Paid {
 /// What a server looked up for a joining player before taking the lock.
 #[derive(Default)]
 pub struct Known {
-    /// The account's newest snake.
+    /// The account's username.
+    pub name: Option<String>,
+    /// The snake it chose, if the snake is its own.
     pub snake: Option<Value>,
     pub look: Option<Look>,
 }
@@ -520,6 +522,8 @@ impl Game {
                 }
             } else if let Some(record) = known.snake {
                 snake = Some(SnakeInfo::new(record));
+            } else if !snake_id.is_empty() && snake_id != "local" {
+                return self.refuse(key, "That snake could not be loaded. Return to camp and choose again.");
             }
             // A loaner belongs only to this run.
             snake = Some(snake.unwrap_or_else(SnakeInfo::local));
@@ -589,7 +593,12 @@ impl Game {
         let player = Player {
             key,
             id,
-            name: clean_name(str_in(data, "name")),
+            // On the live trail only the account can say who this is.
+            name: clean_name(&if self.practice {
+                str_in(data, "name").to_string()
+            } else {
+                known.name.unwrap_or_default()
+            }),
             role,
             account: account.to_string(),
             b,
