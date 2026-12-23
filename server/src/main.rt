@@ -2,6 +2,9 @@
 // SPDX-License-Identifier: MIT
 
 //! The Rattle Trail game server: the page, sign-in, and the live trail.
+//!
+//! `trail_server typescript` prints the browser's half of the routes, which
+//! is `src/client/api.ts`, and stops.
 
 #![dialect(Rust)]
 
@@ -47,10 +50,16 @@ fn run() -> Result<(), String> {
     let name = config.name;
     let play = if config.practice { "practice" } else { "live" };
     let world = World::open(config)?;
+    let router = router(App { world: world.clone(), pages: Arc::new(pages) });
+    if std::env::args().nth(1).as_deref() == Some("typescript") {
+        print!("{}", web::typescript(&router));
+        return Ok(());
+    }
+    World::start(&world)?;
     println!("rattle-trail: {name} trail, {play}");
     let mut serve = ServeConfig::new();
     serve.max_connections = MAX_CONNECTIONS;
-    axum::run_until(stop, listen, router(App { world: world.clone(), pages: Arc::new(pages) }), serve)
+    axum::run_until(stop, listen, router, serve)
         .map_err(|error| format!("{address}: {error}"))?;
     // Nothing done since the last save is lost.
     world.save().map_err(|error| format!("DATA_DIR: {error}"))

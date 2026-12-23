@@ -158,10 +158,13 @@ pub struct World {
     /// Held while writing, so an older record never lands on a newer one.
     disk: Mutex<()>,
     errands: Mutex<Sender<Errand>>,
+    /// The other end of `errands`, until the trail starts.
+    waiting: Mutex<Option<Receiver<Errand>>>,
 }
 
 impl World {
     /// Open the trail and start its threads.
+    /// The trail as it was last saved. It stands still until [`World::start`].
     pub fn open(config: Config) -> Result<Arc<World>, String> {
         let sessions = Sessions::new(&config.session_key)
             .map_err(|error| format!("SESSION_SECRET: {error}"))?
@@ -176,7 +179,7 @@ impl World {
         game.luck = Rng::system();
         game.load_board();
         let (sender, receiver) = channel();
-        let world = Arc::new(World {
+        Ok(Arc::new(World {
             sessions,
             passkeys,
             versions: Mutex::new(BTreeMap::new()),
@@ -185,8 +188,13 @@ impl World {
             sockets: Mutex::new(BTreeMap::new()),
             disk: Mutex::new(()),
             errands: Mutex::new(sender),
+            waiting: Mutex::new(Some(receiver)),
             config,
-        });
+        }))
+    }
+
+    /// Start the clock, the saving, and the errands to the API.
+    pub fn start(world: &Arc<World>) -> Result<(), String> {
         world.save().map_err(|error| format!("DATA_DIR: {error}"))?;
         let clock = world.clone();
         thread::spawn(move || clock.keep_time());
@@ -196,9 +204,11 @@ impl World {
             let records = world.clone();
             thread::spawn(move || records.keep_records());
             let errands = world.clone();
-            thread::spawn(move || errands.run_errands(receiver));
+            if let Some(receiver) = lock(&world.waiting).take() {
+                thread::spawn(move || errands.run_errands(receiver));
+            }
         }
-        Ok(world)
+        Ok(())
     }
 
     /// Run `act` on the trail as of now, and send whatever it says to.

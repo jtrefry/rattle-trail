@@ -113,7 +113,11 @@ try {
   console.error(error);
   process.exitCode=1;
 } finally {
-  for (const child of running) child.kill();
+  // The trail saves once more as it stops.
+  await Promise.all(running.filter(child=>child.exitCode===null && child.signalCode===null).map(child=>new Promise(resolve=>{
+    child.on("exit",resolve);
+    child.kill();
+  })));
   rmSync(folder,{recursive:true,force:true});
 }
 process.exit();
