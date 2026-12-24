@@ -44,3 +44,9 @@ local_path_override(
     module_name = "rattle_tiny_api",
     path = "../../rattle-tiny-api",
 )
+
+bazel_dep(name = "rattle_gzip")
+local_path_override(
+    module_name = "rattle_gzip",
+    path = "../../rattle-gzip",
+)

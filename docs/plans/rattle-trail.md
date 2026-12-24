@@ -475,6 +475,7 @@ flowchart LR
 - The trail server loads the player's saved hiker look from the API and gives that look to the live trail.
 - Each update is filtered per player. The live trail sends only hikers, snakes, newborns, and gems inside that player's sight range. A still snake in cover stays out of the payload until it is close, rattling, moving, or striking.
 - A claim still updates every player who currently has that snake in sight, and it stays gone as an unclaimed snake for anyone who arrives later.
+- Views are compressed, each with help from the ones before it, because most of a view repeats the last one. Where others are is sent to the millimeter. With 50 players moving without a rest, that takes traffic from 6.4 MB to under 0.5 MB a second, for about a quarter of one processor core in all. `server/tests/load.mjs` crowds a trail to check.
 - Moves are timed by the server's clock, so sending them faster gains nothing. A player's own action shows at once. Other players see it within 50 ms.
 - A browser that stops reading is let go. A new view replaces one that was not sent yet, so a slow connection skips ahead instead of falling behind.
 - Lasting claim records stay on the API. A failed claim can be tried again after the trail is no longer busy.
