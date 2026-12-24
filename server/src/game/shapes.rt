@@ -889,6 +889,8 @@ pub struct Status {
     help: Option<Share>,
     journal: Option<Progress>,
     rankings: Option<Rankings>,
+    /// The last snake that bit this player.
+    lastBite: Option<Biter>,
 }
 
 #[derive(Schema)]

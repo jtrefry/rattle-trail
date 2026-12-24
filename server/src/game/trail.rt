@@ -2427,6 +2427,9 @@ impl Game {
         out.raw("help", &share(help));
         out.raw("journal", &journal.to_json());
         out.raw("rankings", &rankings.finish());
+        if let Some(bite) = self.last_bite(account) {
+            out.raw("lastBite", &bite);
+        }
         self.written::<Status>(out.finish())
     }
 }
@@ -2497,6 +2500,10 @@ mod tests {
         let players = sent.iter().find(|text| text.contains("\"type\":\"players\"")).unwrap();
         assert!(players.contains("\"pictures\":[\"a9\"") && players.contains("\"hikers\":[{"));
         assert!(!players.contains("\"x\":") && !players.contains("0x"));
+        // The bite is kept for the bitten account and nobody else.
+        assert!(game.last_bite(HIKER).unwrap().contains("\"pictures\":[\"a9\""));
+        let other = game.player(2).unwrap().account.clone();
+        assert_eq!(game.last_bite(&other), None);
     }
 
     #[test]

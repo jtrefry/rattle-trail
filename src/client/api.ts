@@ -228,6 +228,8 @@ export interface Status {
   help?: Share | null;
   journal?: Progress | null;
   rankings?: Rankings | null;
+  /** The last snake that bit this player. */
+  lastBite?: Biter | null;
 }
 
 /** A snake, as its owner's collection keeps it. */
@@ -327,6 +329,43 @@ export interface RankedSnake {
   place: number;
   self: boolean;
   life?: Life | null;
+}
+
+/** The snake that just bit this hiker. */
+export interface Biter {
+  /** The player's name. A wild snake has none. */
+  owner?: string | null;
+  snake: SnakeProfile;
+}
+
+/** What anyone may read about a snake. */
+export interface SnakeProfile {
+  lineage?: string | null;
+  /** Names of its three pictures: small, whole, and close. */
+  pictures?: Array<string> | null;
+  /** The standard snake, which every player may use. */
+  loaner?: boolean | null;
+  distinction?: string | null;
+  stage?: Stage | null;
+  ageDays?: number | null;
+  palette?: string | null;
+  pattern?: string | null;
+  markSeed?: number | null;
+  rare?: string | null;
+  contrast?: string | null;
+  belly?: string | null;
+  eye?: string | null;
+  tailBand?: string | null;
+  rattleCount?: number | null;
+  build?: string | null;
+  hue?: number | null;
+  headMark?: string | null;
+  homage?: string | null;
+  temperament?: string | null;
+  pupil?: string | null;
+  birthplace?: string | null;
+  fangs?: string | null;
+  epic?: string | null;
 }
 
 export interface SwapAct {
@@ -438,7 +477,7 @@ export interface Ascend {
 }
 
 /** What the trail tells a player. */
-export type ToPlayer = Welcome | View | Refusal | Notice | Struck | Warning | Gift | Gain | Found | Banked | ContractDone | FeatDone | Mastery | RankUp | SetDone | Tasks | OmenBegins | OmenOver | Players | Biter;
+export type ToPlayer = Welcome | View | Refusal | Notice | Struck | Warning | Gift | Gain | Found | Banked | ContractDone | FeatDone | Mastery | RankUp | SetDone | Tasks | OmenBegins | OmenOver | Players | Biter2;
 
 export interface Welcome {
   type: "welcome";
@@ -987,38 +1026,8 @@ export interface SnakePlaying {
   snake: SnakeProfile;
 }
 
-/** What anyone may read about a snake. */
-export interface SnakeProfile {
-  lineage?: string | null;
-  /** Names of its three pictures: small, whole, and close. */
-  pictures?: Array<string> | null;
-  /** The standard snake, which every player may use. */
-  loaner?: boolean | null;
-  distinction?: string | null;
-  stage?: Stage | null;
-  ageDays?: number | null;
-  palette?: string | null;
-  pattern?: string | null;
-  markSeed?: number | null;
-  rare?: string | null;
-  contrast?: string | null;
-  belly?: string | null;
-  eye?: string | null;
-  tailBand?: string | null;
-  rattleCount?: number | null;
-  build?: string | null;
-  hue?: number | null;
-  headMark?: string | null;
-  homage?: string | null;
-  temperament?: string | null;
-  pupil?: string | null;
-  birthplace?: string | null;
-  fangs?: string | null;
-  epic?: string | null;
-}
-
 /** The snake that just bit this hiker. */
-export interface Biter {
+export interface Biter2 {
   type: "biter";
   /** The player's name. A wild snake has none. */
   owner?: string | null;
@@ -1108,7 +1117,7 @@ const types: Record<string, Shape> = {
   Renowned: {"type":"object","properties":{"name":{"type":"string"},"rank":{"type":"number"},"title":{"type":"string"},"xp":{"type":"number"},"self":{"anyOf":[{"type":"boolean"},{"type":"null"}]}},"required":["name","rank","title","xp"]},
   Forecast: {"type":"object","properties":{"now":{"anyOf":[{"type":"string"},{"type":"null"}]},"next":{"anyOf":[{"type":"number"},{"type":"null"}]}},"required":[]},
   CampAct: {"type":"object","properties":{"act":{"type":"string"},"id":{"type":"string"}},"required":["act","id"]},
-  Status: {"type":"object","properties":{"local":{"type":"boolean"},"collection":{"type":"array","items":{"$ref":"Snake"}},"snakes":{"anyOf":[{"type":"number"},{"type":"null"}]},"found":{"anyOf":[{"type":"array","items":{"type":"string"}},{"type":"null"}]},"records":{"anyOf":[{"type":"array","items":{"$ref":"Life"}},{"type":"null"}]},"clues":{"anyOf":[{"type":"array","items":{"type":"string"}},{"type":"null"}]},"offer":{"anyOf":[{"$ref":"Share"},{"type":"null"}]},"help":{"anyOf":[{"$ref":"Share"},{"type":"null"}]},"journal":{"anyOf":[{"$ref":"Progress"},{"type":"null"}]},"rankings":{"anyOf":[{"$ref":"Rankings"},{"type":"null"}]}},"required":["local","collection"]},
+  Status: {"type":"object","properties":{"local":{"type":"boolean"},"collection":{"type":"array","items":{"$ref":"Snake"}},"snakes":{"anyOf":[{"type":"number"},{"type":"null"}]},"found":{"anyOf":[{"type":"array","items":{"type":"string"}},{"type":"null"}]},"records":{"anyOf":[{"type":"array","items":{"$ref":"Life"}},{"type":"null"}]},"clues":{"anyOf":[{"type":"array","items":{"type":"string"}},{"type":"null"}]},"offer":{"anyOf":[{"$ref":"Share"},{"type":"null"}]},"help":{"anyOf":[{"$ref":"Share"},{"type":"null"}]},"journal":{"anyOf":[{"$ref":"Progress"},{"type":"null"}]},"rankings":{"anyOf":[{"$ref":"Rankings"},{"type":"null"}]},"lastBite":{"anyOf":[{"$ref":"Biter"},{"type":"null"}]}},"required":["local","collection"]},
   Snake: {"type":"object","properties":{"id":{"type":"string"},"name":{"anyOf":[{"type":"string"},{"type":"null"}]},"account":{"anyOf":[{"type":"string"},{"type":"null"}]},"claimNumber":{"anyOf":[{"type":"number"},{"type":"null"}]},"badge":{"anyOf":[{"type":"string"},{"type":"null"}]},"bornAt":{"anyOf":[{"type":"number"},{"type":"null"}]},"claimedAt":{"anyOf":[{"type":"number"},{"type":"null"}]},"pictures":{"anyOf":[{"type":"array","items":{"type":"string"}},{"type":"null"}]},"birth":{"anyOf":[{"$ref":"Spot"},{"type":"null"}]},"stage":{"anyOf":[{"$ref":"Stage"},{"type":"null"}]},"ageDays":{"anyOf":[{"type":"number"},{"type":"null"}]},"lineage":{"anyOf":[{"type":"string"},{"type":"null"}]},"palette":{"anyOf":[{"type":"string"},{"type":"null"}]},"pattern":{"anyOf":[{"type":"string"},{"type":"null"}]},"markSeed":{"anyOf":[{"type":"number"},{"type":"null"}]},"rare":{"anyOf":[{"type":"string"},{"type":"null"}]},"contrast":{"anyOf":[{"type":"string"},{"type":"null"}]},"belly":{"anyOf":[{"type":"string"},{"type":"null"}]},"eye":{"anyOf":[{"type":"string"},{"type":"null"}]},"tailBand":{"anyOf":[{"type":"string"},{"type":"null"}]},"rattleCount":{"anyOf":[{"type":"number"},{"type":"null"}]},"build":{"anyOf":[{"type":"string"},{"type":"null"}]},"hue":{"anyOf":[{"type":"number"},{"type":"null"}]},"headMark":{"anyOf":[{"type":"string"},{"type":"null"}]},"homage":{"anyOf":[{"type":"string"},{"type":"null"}]},"temperament":{"anyOf":[{"type":"string"},{"type":"null"}]},"pupil":{"anyOf":[{"type":"string"},{"type":"null"}]},"birthplace":{"anyOf":[{"type":"string"},{"type":"null"}]},"fangs":{"anyOf":[{"type":"string"},{"type":"null"}]},"epic":{"anyOf":[{"type":"string"},{"type":"null"}]}},"required":["id"]},
   Spot: {"type":"object","properties":{"x":{"type":"number"},"z":{"type":"number"}},"required":["x","z"]},
   Stage: {"type":"string","enum":["newborn","juvenile","adult"]},
@@ -1119,6 +1128,8 @@ const types: Record<string, Shape> = {
   Rankings: {"type":"object","properties":{"run":{"type":"array","items":{"$ref":"Ranked"}},"hiker":{"type":"array","items":{"$ref":"Ranked"}},"snake":{"type":"array","items":{"$ref":"Ranked"}},"total":{"type":"array","items":{"$ref":"Ranked"}},"individual":{"type":"array","items":{"$ref":"RankedSnake"}}},"required":["run","hiker","snake","total","individual"]},
   Ranked: {"type":"object","properties":{"name":{"type":"string"},"points":{"type":"number"},"self":{"type":"boolean"}},"required":["name","points","self"]},
   RankedSnake: {"type":"object","properties":{"id":{"type":"string"},"name":{"type":"string"},"points":{"type":"number"},"place":{"type":"number"},"self":{"type":"boolean"},"life":{"anyOf":[{"$ref":"Life"},{"type":"null"}]}},"required":["id","name","points","place","self"]},
+  Biter: {"type":"object","properties":{"owner":{"anyOf":[{"type":"string"},{"type":"null"}]},"snake":{"$ref":"SnakeProfile"}},"required":["snake"]},
+  SnakeProfile: {"type":"object","properties":{"lineage":{"anyOf":[{"type":"string"},{"type":"null"}]},"pictures":{"anyOf":[{"type":"array","items":{"type":"string"}},{"type":"null"}]},"loaner":{"anyOf":[{"type":"boolean"},{"type":"null"}]},"distinction":{"anyOf":[{"type":"string"},{"type":"null"}]},"stage":{"anyOf":[{"$ref":"Stage"},{"type":"null"}]},"ageDays":{"anyOf":[{"type":"number"},{"type":"null"}]},"palette":{"anyOf":[{"type":"string"},{"type":"null"}]},"pattern":{"anyOf":[{"type":"string"},{"type":"null"}]},"markSeed":{"anyOf":[{"type":"number"},{"type":"null"}]},"rare":{"anyOf":[{"type":"string"},{"type":"null"}]},"contrast":{"anyOf":[{"type":"string"},{"type":"null"}]},"belly":{"anyOf":[{"type":"string"},{"type":"null"}]},"eye":{"anyOf":[{"type":"string"},{"type":"null"}]},"tailBand":{"anyOf":[{"type":"string"},{"type":"null"}]},"rattleCount":{"anyOf":[{"type":"number"},{"type":"null"}]},"build":{"anyOf":[{"type":"string"},{"type":"null"}]},"hue":{"anyOf":[{"type":"number"},{"type":"null"}]},"headMark":{"anyOf":[{"type":"string"},{"type":"null"}]},"homage":{"anyOf":[{"type":"string"},{"type":"null"}]},"temperament":{"anyOf":[{"type":"string"},{"type":"null"}]},"pupil":{"anyOf":[{"type":"string"},{"type":"null"}]},"birthplace":{"anyOf":[{"type":"string"},{"type":"null"}]},"fangs":{"anyOf":[{"type":"string"},{"type":"null"}]},"epic":{"anyOf":[{"type":"string"},{"type":"null"}]}},"required":[]},
   SwapAct: {"type":"object","properties":{"action":{"type":"string"},"id":{"anyOf":[{"type":"string"},{"type":"null"}]},"code":{"anyOf":[{"type":"string"},{"type":"null"}]},"want":{"anyOf":[{"type":"string"},{"type":"null"}]}},"required":["action"]},
   Swapped: {"type":"object","properties":{"offer":{"anyOf":[{"$ref":"Offer"},{"type":"null"}]},"complete":{"anyOf":[{"type":"boolean"},{"type":"null"}]},"received":{"anyOf":[{"type":"string"},{"type":"null"}]}},"required":[]},
   Offer: {"type":"object","properties":{"error":{"anyOf":[{"type":"string"},{"type":"null"}]},"code":{"anyOf":[{"type":"string"},{"type":"null"}]},"expires":{"anyOf":[{"type":"number"},{"type":"null"}]},"mine":{"anyOf":[{"type":"boolean"},{"type":"null"}]},"outgoing":{"anyOf":[{"type":"string"},{"type":"null"}]},"incoming":{"anyOf":[{"$ref":"Life"},{"type":"null"}]}},"required":[]},
@@ -1135,7 +1146,7 @@ const types: Record<string, Shape> = {
   Claim: {"type":"object","properties":{"type":{"type":"string","enum":["claim"]},"kind":{"type":"string"},"id":{"anyOf":[{"type":"string"},{"type":"null"}]}},"required":["type","kind"]},
   Bond: {"type":"object","properties":{"type":{"type":"string","enum":["bond"]},"id":{"type":"string"}},"required":["type","id"]},
   Ascend: {"type":"object","properties":{"type":{"type":"string","enum":["ascend"]},"exit":{"type":"number"}},"required":["type","exit"]},
-  ToPlayer: {"anyOf":[{"$ref":"Welcome"},{"$ref":"View"},{"$ref":"Refusal"},{"$ref":"Notice"},{"$ref":"Struck"},{"$ref":"Warning"},{"$ref":"Gift"},{"$ref":"Gain"},{"$ref":"Found"},{"$ref":"Banked"},{"$ref":"ContractDone"},{"$ref":"FeatDone"},{"$ref":"Mastery"},{"$ref":"RankUp"},{"$ref":"SetDone"},{"$ref":"Tasks"},{"$ref":"OmenBegins"},{"$ref":"OmenOver"},{"$ref":"Players"},{"$ref":"Biter"}]},
+  ToPlayer: {"anyOf":[{"$ref":"Welcome"},{"$ref":"View"},{"$ref":"Refusal"},{"$ref":"Notice"},{"$ref":"Struck"},{"$ref":"Warning"},{"$ref":"Gift"},{"$ref":"Gain"},{"$ref":"Found"},{"$ref":"Banked"},{"$ref":"ContractDone"},{"$ref":"FeatDone"},{"$ref":"Mastery"},{"$ref":"RankUp"},{"$ref":"SetDone"},{"$ref":"Tasks"},{"$ref":"OmenBegins"},{"$ref":"OmenOver"},{"$ref":"Players"},{"$ref":"Biter2"}]},
   Welcome: {"type":"object","properties":{"type":{"type":"string","enum":["welcome"]},"id":{"type":"string"},"sight":{"type":"number"},"cabinDrill":{"type":"boolean"}},"required":["type","id","sight","cabinDrill"]},
   View: {"type":"object","properties":{"type":{"type":"string","enum":["view"]},"you":{"$ref":"You"},"sky":{"anyOf":[{"type":"number"},{"type":"null"}]},"omen":{"anyOf":[{"$ref":"Omen"},{"type":"null"}]},"playing":{"$ref":"Playing"},"dust":{"type":"array","items":{"type":"string"}},"canFork":{"type":"boolean"},"canFling":{"type":"boolean"},"canLatch":{"type":"boolean"},"fish":{"type":"array","items":{"$ref":"FishSeen"}},"signal":{"anyOf":[{"$ref":"Signal"},{"type":"null"}]},"tracks":{"type":"array","items":{"$ref":"Track"}},"trainer":{"anyOf":[{"$ref":"TrainerSeen"},{"type":"null"}]},"hikers":{"type":"array","items":{"$ref":"Hiker"}},"snakes":{"type":"array","items":{"$ref":"SnakeSeen"}},"newborns":{"type":"array","items":{"$ref":"NewbornSeen"}},"gems":{"type":"array","items":{"$ref":"Gem"}},"food":{"type":"array","items":{"$ref":"Food"}}},"required":["type","you","playing","dust","canFork","canFling","canLatch","fish","tracks","hikers","snakes","newborns","gems","food"]},
   You: {"type":"object","properties":{"id":{"type":"string"},"name":{"type":"string"},"role":{"$ref":"Role"},"x":{"type":"number"},"z":{"type":"number"},"facingX":{"type":"number"},"facingZ":{"type":"number"},"stance":{"$ref":"Stance"},"water":{"anyOf":[{"$ref":"Water"},{"type":"null"}]},"jumping":{"type":"boolean"},"jumpUntil":{"type":"number"},"climbing":{"type":"boolean"},"bites":{"type":"number"},"stagger":{"anyOf":[{"$ref":"Stagger"},{"type":"null"}]},"bitten":{"anyOf":[{"$ref":"Bitten"},{"type":"null"}]},"healed":{"anyOf":[{"type":"number"},{"type":"null"}]},"score":{"type":"number"},"total":{"type":"number"},"scoreSaved":{"anyOf":[{"type":"boolean"},{"type":"null"}]},"bonus":{"type":"number"},"help":{"type":"number"},"claimPoints":{"anyOf":[{"type":"number"},{"type":"null"}]},"biteCredits":{"anyOf":[{"type":"number"},{"type":"null"}]},"honors":{"anyOf":[{"type":"array","items":{"type":"string"}},{"type":"null"}]},"journal":{"anyOf":[{"$ref":"Progress"},{"type":"null"}]},"look":{"anyOf":[{"$ref":"Look"},{"type":"null"}]},"snake":{"anyOf":[{"$ref":"Snake"},{"type":"null"}]},"kit":{"anyOf":[{"$ref":"Kit"},{"type":"null"}]},"line":{"anyOf":[{"$ref":"Line"},{"type":"null"}]},"cellar":{"anyOf":[{"$ref":"Cellar"},{"type":"null"}]},"stowed":{"anyOf":[{"type":"boolean"},{"type":"null"}]},"cabinDrill":{"type":"boolean"},"drill":{"type":"boolean"},"carrying":{"anyOf":[{"type":"string"},{"type":"null"}]},"carriedBy":{"anyOf":[{"type":"string"},{"type":"null"}]},"flashAt":{"anyOf":[{"type":"number"},{"type":"null"}]},"sweepUntil":{"anyOf":[{"type":"number"},{"type":"null"}]},"staffUntil":{"anyOf":[{"type":"number"},{"type":"null"}]},"stunUntil":{"anyOf":[{"type":"number"},{"type":"null"}]},"attempted":{"anyOf":[{"type":"boolean"},{"type":"null"}]},"boostUntil":{"anyOf":[{"type":"number"},{"type":"null"}]},"recoverUntil":{"anyOf":[{"type":"number"},{"type":"null"}]},"uncoilUntil":{"anyOf":[{"type":"number"},{"type":"null"}]},"safeUntil":{"anyOf":[{"type":"number"},{"type":"null"}]},"spawnUntil":{"type":"number"},"cooldownMs":{"type":"number"},"stamina":{"anyOf":[{"$ref":"Stamina"},{"type":"null"}]},"bond":{"anyOf":[{"$ref":"Bonding"},{"type":"null"}]},"latched":{"type":"boolean"},"hollow":{"anyOf":[{"$ref":"Spot"},{"type":"null"}]},"passageUntil":{"anyOf":[{"type":"number"},{"type":"null"}]},"nextPassage":{"anyOf":[{"type":"number"},{"type":"null"}]},"pick":{"type":"boolean"},"torch":{"type":"boolean"},"lit":{"type":"boolean"},"miningUntil":{"type":"number"},"strikes":{"type":"object","additionalProperties":{"type":"number"}},"collected":{"type":"array","items":{"type":"string"}},"nestEdge":{"type":"boolean"},"claimedId":{"anyOf":[{"type":"string"},{"type":"null"}]},"claimedForm":{"anyOf":[{"type":"string"},{"type":"null"}]},"firstForm":{"anyOf":[{"type":"boolean"},{"type":"null"}]},"guide":{"$ref":"Guide"},"legend":{"anyOf":[{"$ref":"Standing"},{"type":"null"}]},"flair":{"anyOf":[{"$ref":"Flair"},{"type":"null"}]},"atFinish":{"type":"boolean"},"finished":{"type":"boolean"},"clean":{"type":"boolean"}},"required":["id","name","role","x","z","facingX","facingZ","stance","jumping","jumpUntil","climbing","bites","score","total","bonus","help","cabinDrill","drill","spawnUntil","cooldownMs","latched","pick","torch","lit","miningUntil","strikes","collected","nestEdge","guide","atFinish","finished","clean"]},
@@ -1188,8 +1199,7 @@ const types: Record<string, Shape> = {
   Players: {"type":"object","properties":{"type":{"type":"string","enum":["players"]},"hikers":{"type":"array","items":{"$ref":"HikerPlaying"}},"snakes":{"type":"array","items":{"$ref":"SnakePlaying"}}},"required":["type","hikers","snakes"]},
   HikerPlaying: {"type":"object","properties":{"id":{"type":"string"},"name":{"type":"string"},"score":{"type":"number"},"bites":{"type":"number"},"flair":{"anyOf":[{"$ref":"Flair"},{"type":"null"}]}},"required":["id","name","score","bites"]},
   SnakePlaying: {"type":"object","properties":{"id":{"type":"string"},"owner":{"type":"string"},"snake":{"$ref":"SnakeProfile"}},"required":["id","owner","snake"]},
-  SnakeProfile: {"type":"object","properties":{"lineage":{"anyOf":[{"type":"string"},{"type":"null"}]},"pictures":{"anyOf":[{"type":"array","items":{"type":"string"}},{"type":"null"}]},"loaner":{"anyOf":[{"type":"boolean"},{"type":"null"}]},"distinction":{"anyOf":[{"type":"string"},{"type":"null"}]},"stage":{"anyOf":[{"$ref":"Stage"},{"type":"null"}]},"ageDays":{"anyOf":[{"type":"number"},{"type":"null"}]},"palette":{"anyOf":[{"type":"string"},{"type":"null"}]},"pattern":{"anyOf":[{"type":"string"},{"type":"null"}]},"markSeed":{"anyOf":[{"type":"number"},{"type":"null"}]},"rare":{"anyOf":[{"type":"string"},{"type":"null"}]},"contrast":{"anyOf":[{"type":"string"},{"type":"null"}]},"belly":{"anyOf":[{"type":"string"},{"type":"null"}]},"eye":{"anyOf":[{"type":"string"},{"type":"null"}]},"tailBand":{"anyOf":[{"type":"string"},{"type":"null"}]},"rattleCount":{"anyOf":[{"type":"number"},{"type":"null"}]},"build":{"anyOf":[{"type":"string"},{"type":"null"}]},"hue":{"anyOf":[{"type":"number"},{"type":"null"}]},"headMark":{"anyOf":[{"type":"string"},{"type":"null"}]},"homage":{"anyOf":[{"type":"string"},{"type":"null"}]},"temperament":{"anyOf":[{"type":"string"},{"type":"null"}]},"pupil":{"anyOf":[{"type":"string"},{"type":"null"}]},"birthplace":{"anyOf":[{"type":"string"},{"type":"null"}]},"fangs":{"anyOf":[{"type":"string"},{"type":"null"}]},"epic":{"anyOf":[{"type":"string"},{"type":"null"}]}},"required":[]},
-  Biter: {"type":"object","properties":{"type":{"type":"string","enum":["biter"]},"owner":{"anyOf":[{"type":"string"},{"type":"null"}]},"snake":{"$ref":"SnakeProfile"}},"required":["type","snake"]},
+  Biter2: {"type":"object","properties":{"type":{"type":"string","enum":["biter"]},"owner":{"anyOf":[{"type":"string"},{"type":"null"}]},"snake":{"$ref":"SnakeProfile"}},"required":["type","snake"]},
   Health: {"type":"object","properties":{"ok":{"type":"boolean"}},"required":["ok"]},
 };
 

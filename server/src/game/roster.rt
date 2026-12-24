@@ -4,7 +4,9 @@
 //! Who is on the trail, and the snakes they play. It never says where anyone
 //! is, so it cannot give an ambush away.
 
-use super::out::{array, Out};
+use json::Value;
+
+use super::out::{array, text_of, Out};
 use super::state::{Game, Key, Player, SnakeRef};
 
 /// The most of each role in one list.
@@ -62,8 +64,8 @@ impl Game {
         self.send(key, out.finish());
     }
 
-    /// Tell a hiker which snake just bit them. It holds the whole profile, so
-    /// it still opens after that player leaves.
+    /// Tell a hiker which snake just bit them, and keep it with their account.
+    /// It holds the whole profile, so it still opens after that player leaves.
     pub fn send_biter(&mut self, key: Key, by: SnakeRef) {
         let (owner, profile) = match by {
             SnakeRef::Player(biter) => {
@@ -79,10 +81,24 @@ impl Game {
                 (None, out.finish())
             }
         };
+        let mut kept = Out::new();
+        kept.opt_str("owner", owner.as_deref());
+        kept.raw("snake", &profile);
         let mut out = Out::new();
         out.str("type", "biter");
         out.opt_str("owner", owner.as_deref());
         out.raw("snake", &profile);
+        let account = self.player(key).map(|player| player.account.clone());
+        let bite: Result<Value, json::Error> = json::from_str(&kept.finish());
+        if let (Some(account), Ok(bite)) = (account, bite) {
+            self.store.put(&format!("bite:{account}"), &bite);
+        }
         self.send(key, out.finish());
+    }
+
+    /// The last snake that bit this account, on any device.
+    pub fn last_bite(&mut self, account: &str) -> Option<String> {
+        let bite: Value = self.store.get(&format!("bite:{account}"))?;
+        Some(text_of(&bite))
     }
 }

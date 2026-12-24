@@ -12,7 +12,7 @@ import { distinction } from "../reputation.ts";
 import { createWorld, createPreview } from "./world.ts";
 import { STEP_MS, MAX_STEP_MS, SPRINT_MS, RECOVERY_MS, recover } from "../stride.ts";
 import { createSnakePreview } from "./specimen.ts";
-import { bitten as showBiter, forgetBite, openSnake, pictureOf, setupProfiles, showPlaying, snakeName, words } from "./profile.ts";
+import { bitten as showBiter, forgetBite, openSnake, pictureOf, setLastBite, setupProfiles, showPlaying, snakeName, words } from "./profile.ts";
 import { LEAD_COST } from "../standings.ts";
 import { AMETHYST, GUIDE, knownForms, leadFor, needsStone, tracking } from "../field-guide.ts";
 import { createAudio } from "./audio.ts";
@@ -488,6 +488,7 @@ async function loadCollection(preferred="") {
   const account = await accountWithOffer().catch(failing("Your snakes could not be loaded. Try again."));
   const {collection=[],clues=[]} = account;
   specimens = collection;
+  setLastBite(account.lastBite ?? null);
   if (!practice) {
     fillCharacters(preferred);
     showUnsaved();

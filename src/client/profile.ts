@@ -117,19 +117,12 @@ function showRole(role: "snakes" | "hikers", me: string) {
     : everyone.hikers.map(one=>({ ...hikerPage(one), about:mine(one.id,hikerPage(one).about) })),true);
 }
 
-/** The last snake that bit this player. The browser keeps it, so it is there after a reload. */
-const STORE = "rattle-trail-last-bite";
-function readBite(): Biter | null {
-  try {
-    const kept = JSON.parse(localStorage.getItem(STORE)!) as Biter | null;
-    return kept && typeof kept.snake==="object" && kept.snake ? kept : null;
-  } catch { return null; }
-}
-let last = readBite(), offerEnds = 0;
+/** The last snake that bit this player. The server keeps it with the account. */
+let last: Omit<Biter, "type"> | null = null, offerEnds = 0;
 
 const kindOf = (snake: SnakeProfile) => `${words(snake.palette || "")} ${words(snake.pattern || "")} diamondback`.trim();
 
-function bitePage({ owner, snake }: Biter): Page {
+function bitePage({ owner, snake }: Omit<Biter, "type">): Page {
   if (!owner) return { ...snakePage(snake,"Wild snake · Last to bite you"), name:`Wild ${kindOf(snake)}` };
   return snakePage(snake,`Played by ${owner} · Last to bite you`);
 }
@@ -137,6 +130,12 @@ function bitePage({ owner, snake }: Biter): Page {
 /** Every way to the last bite shows once there is one. */
 function showBiteButtons() {
   for (const id of ["show-bite","menu-bite","camp-bite"] as const) $(id).hidden = !last;
+}
+
+/** What the server keeps for this account, or null when nothing has bitten it. */
+export function setLastBite(bite: Omit<Biter, "type"> | null) {
+  last = bite;
+  showBiteButtons();
 }
 
 function openBite() {
@@ -147,9 +146,7 @@ function openBite() {
 export function bitten({ owner, snake }: Biter) {
   const kind = kindOf(snake);
   const owned = Boolean(owner && !snake.loaner);
-  last = { type:"biter", owner, snake };
-  try { localStorage.setItem(STORE,JSON.stringify(last)); } catch { /* It lasts until the page closes. */ }
-  showBiteButtons();
+  setLastBite({ owner, snake });
   $("biter-name").textContent = "Bitten by "+(owned ? snakeName(snake) : owner ? `${owner}'s standard diamondback` : `a wild ${kind}`);
   const special = snake.epic ? "Epic "+words(snake.epic) : snake.rare ? "Rare "+words(snake.rare) : kind;
   $("biter-traits").textContent = owned ? `${special} · Played by ${owner}` : "";
