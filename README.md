@@ -87,7 +87,7 @@ npm run dev
 
 `dev/setup.sh` downloads Rattle, its compiler, the libraries, and Bazel, at the versions CI uses. Run it again after pulling a change to them. [`server/README.md`](server/README.md) and [`api/README.md`](api/README.md) say how to build and test each part.
 
-The built browser files are in the repo, so `npm run local` skips rebuilding them. `RATTLE_ENV` selects `local`, `test`, or `production`.
+The built browser files are in the repo, so `npm run local` skips rebuilding them. Both commands also skip the server's proofs, to start quickly: never deploy that build. `RATTLE_ENV` selects `local`, `test`, or `production`.
 
 Run `TZ=UTC npm test` for the map, rig and sound checks. The game rules are tested in [`server/`](server/README.md). Run `npm run test:hair` with Chrome installed for the WebGL color checks. Set `CHROME_BIN` if Chrome is outside its default location. The test uses a temporary loopback page, both Rocketbox rigs and all six hair colors. It compares the temples, nape, ponytail and skin from both sides at close range and checks the smaller wardrobe view.
 
