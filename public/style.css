@@ -356,7 +356,7 @@ dialog>.close~h2,dialog>.close~small,dialog>.close~.folio { padding-right:44px }
 .toast { display:flex; align-items:center; gap:.6rem; padding:.5rem .75rem; border-left:3px solid var(--rare,#ffb656); border-radius:4px; background:var(--glass); font-size:.78rem; transition:opacity .4s,transform .4s }
 .toast strong { display:block; font-size:.87rem; color:var(--rare,#fff2d3) } .toast span { color:#cbd8ce }
 .toast.scare { --rare:#ff9f82 } .toast.omen { --rare:#dcb6ff } .toast.gone { opacity:0; transform:translateX(20px) }
-.toast svg,.find svg { width:26px; height:26px; flex-shrink:0; fill:none; stroke:var(--rare); stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round }
+.toast canvas,.find canvas { width:44px; height:44px; flex-shrink:0 }
 #spoils { margin:1rem 0; padding:.9rem; border-block:1px solid var(--line) }
 #spoils-list { display:flex; justify-content:space-around; text-align:center }
 #spoils-list strong { display:block; font-size:1.7rem; color:var(--gold) } #spoils-list span { font-size:.76rem }
@@ -379,7 +379,7 @@ dialog>.close~h2,dialog>.close~small,dialog>.close~.folio { padding-right:44px }
 .finds .finds { display:grid; grid-template-columns:repeat(3,1fr); gap:5px; margin:.55rem 0 }
 .find { padding:.45rem; border-radius:4px; border:1px solid color-mix(in srgb,var(--rare) 45%,transparent); background:#0a1d1bcc; font-size:.68rem; line-height:1.3; color:#b9c9be }
 .find strong { display:block; font-size:.76rem; color:var(--rare) }
-.find.unknown { border-style:dashed; border-color:var(--line) } .find.unknown svg { opacity:.25 } .find.unknown strong { color:#8fa79c }
+.find.unknown { border-style:dashed; border-color:var(--line) } .find.unknown canvas { filter:brightness(0) invert(.6); opacity:.3 } .find.unknown strong { color:#8fa79c }
 .row { display:flex; justify-content:space-between; align-items:center; gap:1rem }
 .row>div { flex:1 } .row strong { display:block } .row span { font-size:.84rem; color:#c5d3c8 } .row .track { margin:.45rem 0 0 }
 .row button,.set button { flex-shrink:0 } #journal-page button[aria-pressed=true] { color:#19221c; background:var(--gold) }

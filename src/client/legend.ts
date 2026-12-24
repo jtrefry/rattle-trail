@@ -3,6 +3,7 @@
 
 // What a player builds up, as the page shows it: the trail's own readouts,
 // news of finds and ranks, and the camp journal. The server decides all of it.
+import { findPicture } from "./finds.ts";
 import { directionArrow } from "./navigation.ts";
 import type { createAudio } from "./audio.ts";
 import { api } from "./api.ts";
@@ -33,32 +34,6 @@ function make<T extends keyof HTMLElementTagNameMap>(tag: T,name="",text="",...c
 const count=(value: number)=>Math.floor(value).toLocaleString("en-US");
 const setText=(node: HTMLElement,text: string)=>{ if (node.textContent!==text) node.textContent=text; };
 
-// One small drawing for each kind of collection.
-const DRAWINGS: Record<string, string>={
-  feathers:"M6 27C8 12 17 5 27 4c0 11-7 19-19 20M6 27 20 12M11 21h7m-3-5h7",
-  blooms:"M16 16m-3 0a3 3 0 1 0 6 0 3 3 0 1 0-6 0M16 13c-5-9 5-9 0 0m3 3c9-5 9 5 0 0m-3 3c5 9-5 9 0 0m-3-3c-9 5-9-5 0 0",
-  fungi:"M4 16C5 6 27 6 28 16ZM12 16c1 5 0 8-1 11h10c-1-3-2-6-1-11M11 11h2m6-1h2",
-  stones:"M4 20c0-7 7-12 14-11s11 6 10 11-7 7-13 7S4 25 4 20ZM8 18c6-4 13-3 18 0M9 23c5-2 11-2 15 0",
-  fossils:"M17 17c-2-3 3-5 4-1s-5 7-9 4-3-11 3-13 13 2 13 9-5 12-12 12S5 24 5 18",
-  miners:"M16 4 27 12 23 27H9L5 12ZM5 12h22M16 4l-5 8 5 15 5-15Z",
-  sheds:"M5 25c6 3 8-3 5-7s2-9 7-6 1 9 6 9 6-8 3-13M5 25l-2-2m23-15 3-2",
-  lost:"M16 17m-9 0a9 9 0 1 0 18 0 9 9 0 1 0-18 0M13 5h6M16 5v3M16 17l4-5M16 17v5",
-  night:"M21 5A12 12 0 1 0 28 20 10 10 0 0 1 21 5ZM9 8l1 3 3 1-3 1-1 3-1-3-3-1 3-1Z",
-  sky:"M20 4l2.5 6.5L29 13l-6.5 2.5L20 22l-2.5-6.5L11 13l6.5-2.5ZM13 18 4 27m12-5-6 7",
-};
-function drawing(set: string) {
-  const ns="http://www.w3.org/2000/svg";
-  const svg=document.createElementNS(ns,"svg"), path=document.createElementNS(ns,"path");
-  svg.setAttribute("viewBox","0 0 32 32");
-  svg.setAttribute("aria-hidden","true");
-  path.setAttribute("d",DRAWINGS[set] || DRAWINGS.stones!);
-  svg.append(path);
-  return svg;
-}
-
-/** The set a find belongs to, by the find's id. */
-const homes=new Map<string, string>();
-
 export function setupLegend({audio,playing}: {audio: Audio, playing: () => boolean}) {
   // Nothing here is drawn before the first answer.
   let data: Legend=null!, tab: keyof typeof pages="finds", busy=false, tasks: Contract[]=[];
@@ -68,7 +43,6 @@ export function setupLegend({audio,playing}: {audio: Audio, playing: () => boole
   async function ask(body?: CampAct) {
     data=body ? await api("POST /legend",body) : await api("GET /legend");
     tasks=data.contracts;
-    for (const set of data.goods.sets) for (const find of set.finds) homes.set(find.id,set.id);
     drawCamp();
     drawTasks();
     return data;
@@ -76,9 +50,9 @@ export function setupLegend({audio,playing}: {audio: Audio, playing: () => boole
 
   // ---- News ----
 
-  function toast(kind: string,title: string,detail: string,set?: string) {
+  function toast(kind: string,title: string,detail: string,find?: string) {
     const card=make("div","toast "+kind);
-    if (set) card.append(drawing(set));
+    if (find) card.append(findPicture(find));
     card.append(make("div","","",make("strong","",title),make("span","",detail)));
     $("toasts").prepend(card);
     while ($("toasts").children.length>5) $("toasts").lastChild!.remove();
@@ -126,7 +100,7 @@ export function setupLegend({audio,playing}: {audio: Audio, playing: () => boole
       earned.finds++;
       if (!earned.best || message.rarity>earned.best.rarity) earned.best=message;
       audio.found(message.rarity);
-      toast("rarity-"+message.rarity,message.name,(message.new ? "New · " : "")+RARITY[message.rarity]+(message.full ? " · Satchel full" : ""),homes.get(message.id));
+      toast("rarity-"+message.rarity,message.name,(message.new ? "New · " : "")+RARITY[message.rarity]+(message.full ? " · Satchel full" : ""),message.id);
       if (message.rarity>=3) moment("rarity-"+message.rarity,RARITY[message.rarity]+" find",message.name,"Get it to a cabin or a gate");
       return true;
     case "bank": {
@@ -289,7 +263,7 @@ export function setupLegend({audio,playing}: {audio: Audio, playing: () => boole
         const head=make("header","","",make("h3","",set.name),make("span","",have+"/6"));
         const cells=set.finds.map(find=>{
           const seen=finds[find.id];
-          const cell=make("div","find rarity-"+find.rarity+(seen ? "" : " unknown"),"",drawing(set.id),
+          const cell=make("div","find rarity-"+find.rarity+(seen ? "" : " unknown"),"",findPicture(find.id),
             make("strong","",seen ? find.name : "???"),make("span","",seen ? RARITY[find.rarity]+" · ×"+count(seen) : find.hint));
           return cell;
         });

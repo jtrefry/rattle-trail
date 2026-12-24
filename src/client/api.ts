@@ -731,7 +731,7 @@ export interface Standing {
   /** The rarity of each find carried. */
   satchel: Array<number>;
   room: number;
-  /** Finds in sight: id, x, z, rarity, and set. */
+  /** Finds in sight: id, x, z, rarity, and which one. */
   glints: Array<[number, number, number, number, string]>;
   charm?: string | null;
 }

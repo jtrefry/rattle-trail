@@ -1081,7 +1081,7 @@ impl Game {
                     round(glint.at.x * 100.0) / 100.0,
                     round(glint.at.z * 100.0) / 100.0,
                     glint.find.rarity,
-                    quoted(SETS.iter().find(|set| set.finds.iter().any(|f| f.id == glint.find.id)).map_or("", |set| set.id)),
+                    quoted(glint.find.id),
                 )
             })
             .collect();
