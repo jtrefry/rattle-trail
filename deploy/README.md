@@ -25,20 +25,62 @@ flowchart LR
 
 ## Deploy
 
-Build on the build VM from merged `main`, copy the binaries here, then, from the repo root of that same commit:
+1. Merge to `main`, and wait for "Build and check" to pass there.
+2. On GitHub, open **Actions**, **Deploy to production**, **Run workflow**. Or run `gh workflow run deploy.yml`.
+3. Read what would change on the run's page, and approve it. Only the owner can.
+
+The server installs it within about a minute, and the run turns green when it is live. Players are disconnected for a few seconds. <https://rattletrail.com/release.json> says what is live.
+
+```mermaid
+flowchart LR
+    main[Tested build of main] --> approve[Owner approves]
+    approve --> release[Signed GitHub release]
+    server[update.sh on the server] -->|asks every minute| release
+    server --> game[Install, check health, or roll back]
+    style main fill:none
+    style approve fill:none
+    style release fill:none
+    style server fill:none
+    style game fill:none
+```
+
+- **Nothing outside can reach in.** GitHub has no login to the server and no address for it. The server asks GitHub, and installs only a release signed by the key in [`release-signers`](release-signers).
+- **The key** is the `RELEASE_KEY` secret of the `production` environment. A run gets it only from `main`, after the approval. Whoever has it could replace the game's programs and page, but not get root: [`update.sh`](update.sh) never installs itself, a service, or Caddy's configuration.
+- **If the new version is not healthy**, the server puts the old one back and the run fails. Fix it, merge, and deploy again.
+- **To replace the key:** `ssh-keygen -t ed25519 -N '' -f key`, then `gh secret set RELEASE_KEY --env production <key`, put `key.pub` in `release-signers` here and in `/etc/rattle/release-signers`, and delete `key`.
+
+`journalctl -u trail-update` shows what the updater did. `systemctl stop trail-update.timer` pauses it.
+
+### Set up the updater
+
+Once, and after a change to its files. The first two are copied by hand on purpose:
+
+```
+scp deploy/update.sh "$DEPLOY_HOST:/opt/rattle/update.sh"
+scp deploy/release-signers "$DEPLOY_HOST:/etc/rattle/release-signers"
+scp deploy/trail-update.service deploy/trail-update.timer "$DEPLOY_HOST:/etc/systemd/system/"
+ssh "$DEPLOY_HOST" 'systemctl daemon-reload && systemctl enable --now trail-update.timer'
+```
+
+### Without GitHub
+
+When GitHub is down, build on the build VM from merged `main`, copy the binaries here, then, from the repo root of that same commit:
 
 ```
 export DEPLOY_HOST=user@server
 DEPLOY_PORT=8082 deploy/deploy.sh path/to/trail_api trail-api /ready
 PUBLIC=public deploy/deploy.sh path/to/trail_server trail-server
-node deploy/smoke.mjs https://rattletrail.com
 ```
 
-The script checks the checksum on the server, keeps the old binary, restarts the service, and waits for `/health`. If the new binary is not healthy within 10 seconds, it puts the old one back. A trail server deploy replaces the page's files in the same step.
+The script checks the checksum on the server, keeps the old binary, restarts the service, and waits for `/health`. If the new binary is not healthy within 10 seconds, it puts the old one back. A trail server deploy replaces the page's files in the same step. `release.json` does not learn of it.
+
+To put back the version before the last one, however it was deployed:
 
 ```
 deploy/rollback.sh service-name
 ```
+
+`node deploy/smoke.mjs https://rattletrail.com` plays as a new guest, and leaves that guest's records behind.
 
 ## Firewall
 

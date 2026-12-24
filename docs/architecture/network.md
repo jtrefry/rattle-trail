@@ -87,6 +87,10 @@ Caddy serves the snakes' pictures from `/pictures/`. A picture's name is the has
 - Secrets are in files on the server that only root can read. They are never in this repo.
 - The page's content security policy keeps the browser from contacting any other address.
 
+## Deploys
+
+The server asks GitHub for a new release every minute, and installs only one signed by the release key. GitHub cannot reach the server and does not know its address. See [Deploy](../../deploy/README.md#deploy).
+
 ## What limits the bill
 
 - The server has a fixed price, and Cloudflare does not bill for attack traffic.
@@ -110,6 +114,7 @@ GitHub Actions checks both live hostnames every 15 minutes. It checks `/health`,
 | Hostnames, TLS, and pictures | [`Caddyfile`](../../deploy/Caddyfile) |
 | Trail server | [`trail-server.service`](../../deploy/trail-server.service) |
 | Game API | [`trail-api.service`](../../deploy/trail-api.service) |
+| Deploys | [`deploy.yml`](../../.github/workflows/deploy.yml), [`update.sh`](../../deploy/update.sh), [`trail-update.timer`](../../deploy/trail-update.timer) |
 | Backups | [`backup.sh`](../../deploy/backup.sh), [`trail-backup.timer`](../../deploy/trail-backup.timer) |
 | Monitoring | [`uptime.yml`](../../.github/workflows/uptime.yml) |
 

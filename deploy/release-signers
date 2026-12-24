@@ -1,0 +1,3 @@
+# Whose releases the server installs. The private half is the RELEASE_KEY secret of
+# the "production" environment on GitHub, and nowhere else.
+deploy namespaces="rattle-trail-release" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOPui1g298j+xXwL4QAMsmmDstRmMsfmhKKZ8M5hBtYf rattle-trail releases
