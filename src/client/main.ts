@@ -94,7 +94,6 @@ api("GET /config").then(async settings => {
   practice = settings.practice;
   $("how-practice").hidden = !practice;
   $("practice").hidden = !practice;
-  $("speed").hidden = practice;
   if (practice) {
     $("start-point").add(new Option("River · Fishing practice","3"));
     MINES.forEach((m,i)=>$("start-point").add(new Option(m.name+" · Upper cave practice",String(4+i))));
@@ -714,7 +713,6 @@ async function start() {
       snakeId: $("snake-choice").value,
     };
     send(join);
-    if (!practice) loadSpeed();
     let ping=0;
     heartbeat=setInterval(()=>{
       const now=performance.now();
@@ -1473,22 +1471,4 @@ function frame() {
     }
   }
   frameId = requestAnimationFrame(frame);
-}
-
-async function loadSpeed() {
-  await timeCall("/api/health", "speed-health");
-  await timeCall("/api/totals", "speed-totals");
-  await timeCall("/api/season", "speed-season");
-}
-
-async function timeCall(path: string, id: "speed-health" | "speed-totals" | "speed-season") {
-  const started = Date.now();
-  try {
-    // Timed whatever it answers, so not through api().
-    const response = await fetch(path);
-    const apiMs = response.headers.get("X-Api-Ms") || "0";
-    $(id).textContent = `${apiMs} ms api, ${Date.now() - started} ms total`;
-  } catch {
-    $(id).textContent = "offline";
-  }
 }

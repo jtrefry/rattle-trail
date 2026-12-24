@@ -487,8 +487,7 @@ flowchart LR
 - If the WebSocket cannot open, do not start the game. Show that this network cannot play Rattle Trail, and leave the trail unloaded.
 - The Rattle API stores claimed snakes, unclaimed snakes, ages, season, run scores, all-time totals, and each account's hiker look.
 - `GET /season` returns the current season and time of year.
-- The trail server times each API call and returns `apiMs` beside the browser's total time. The page shows both, so Rattle speed stays visible behind the private hop.
-- A trail-map speed panel calls the API's health, season, and totals through the trail server and shows API milliseconds and total milliseconds.
+- The trail server times each API call and returns `apiMs` in a header, for whoever is looking into speed.
 - The API listens on localhost beside the trail server. The public site exposes only the reads named above.
 
 ## Scale-out if needed
@@ -551,7 +550,6 @@ Do the API work in `rattle-trail/api/` on the VM, one change at a time, with tes
 - Play a rattle sound when a nearby snake rattles, including the random rattle every 1 to 3 minutes.
 - Play soft ambiance sounds for nearby frogs, birds, and other background animals. Keep those sounds quieter than a rattle.
 - The trail HUD shows role, bites, cooldown, score, season, nearby finds, nearby gems, selected snake traits including age, stance, and the view switch.
-- A quiet debug panel can still show API milliseconds for health, search, and season reads through the trail server.
 - Security headers: CSP with script hashes, `object-src 'none'`, `base-uri 'none'`, `frame-ancestors 'none'`, Trusted Types, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, and `X-Frame-Options: DENY`.
 
 ## Accounts
