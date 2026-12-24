@@ -12,3 +12,4 @@
 - `src/` is browser code. The map in `src/layout.ts` and `src/mines.ts` must match `server/src/game/`: change both, and run `server/tests/map.mjs`.
 - Read `docs/plans/rattle-trail.md` before changing game rules.
 - Mermaid diagrams: leave the theme unset. Use `fill:none`, stroke only, and no label `color`.
+- The music is written in `tools/music/score.py`, and its README says how to make the loops in `public/music/`. Keep every piece at 80 beats a minute, in F major or D minor, and a multiple of 8 bars long. A new length goes in `src/client/music.ts` too.

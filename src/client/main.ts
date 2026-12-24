@@ -16,6 +16,8 @@ import { bitten as showBiter, forgetBite, openSnake, pictureOf, setLastBite, set
 import { LEAD_COST } from "../standings.ts";
 import { AMETHYST, GUIDE, knownForms, leadFor, needsStone, tracking } from "../field-guide.ts";
 import { createAudio } from "./audio.ts";
+import { isNight } from "./music.ts";
+import { setupMusic } from "./music-controls.ts";
 import { BANKS, CAST_MS, castPoint, gathering, nearFishing } from "../fishing.ts";
 import { fissureAt } from "../passages.ts";
 import { tools, cabinName, nearHatch } from "../pack.ts";
@@ -49,6 +51,7 @@ let lastStepAt = 0;
 let staminaAt = 0;
 let lastTurnAt = 0;
 const audio = createAudio();
+setupMusic(audio, () => !gate.hidden);
 const surveyed = new Set<Cell>();
 let preview: Awaited<ReturnType<typeof createPreview>> | undefined;
 let snakePreview: ReturnType<typeof createSnakePreview> | undefined;
@@ -531,6 +534,7 @@ function returnToCamp(message?: string) {
   for (const dialog of document.querySelectorAll<HTMLDialogElement>("dialog[open]")) dialog.close();
   play.hidden = true;
   gate.hidden = false;
+  audio.place("camp");
   $("start").disabled = false;
   $("start").textContent = "Enter the trail →";
   if (message) showGateError(message);
@@ -617,7 +621,8 @@ document.addEventListener("visibilitychange", () => {
     keys.clear();
     cancelAnimationFrame(frameId);
   }
-  else if (!play.hidden) {
+  else if (play.hidden) audio.place("camp");
+  else {
     running = true;
     frameId = requestAnimationFrame(frame);
   }
@@ -733,6 +738,7 @@ function hear(data: ToPlayer) {
   if (data.type === "warning" && world) {
     if (audio.rattle(data.sector ?? null,world.yaw(),data.distant ?? false) && role==="hiker") {
       notice(data.distant ? "Amethyst · A distant rattle" : "A rattle nearby");
+      if (!data.distant) audio.hunted();
     }
   }
   if (data.type === "players") return profiles.hearPlayers(data);
@@ -1159,6 +1165,7 @@ function guide(you: You, world: World) {
   legend.hud(you,view,world.yaw());
   lessons.watch(you);
   audio.ambience(you,mine || you.cellar ? 0 : 20);
+  audio.place(you.finished || you.cellar ? "camp" : mine ? "mine" : isNight(view.sky) ? "night" : "day");
   if (mine) {
     const landmark = mine.cells.find(c => surveyed.has(c) && c.name && Math.hypot(you.x-c.point.x,you.z-c.point.z)<7);
     meters = (landmark?.name || (you.z<-52.5 ? "High gallery" : you.z<0 ? "Upper passage" : you.z<RAIL_END ? "Natural cavern" : "Gallery")) + " · " + Math.round(Math.hypot(you.x-mine.exit.x,you.z-mine.exit.z)) + " m to exit";

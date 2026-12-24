@@ -6,6 +6,8 @@ import { makeWaterAudio, waterLevel } from "./water-audio.ts";
 import { HIKER_RATE, reactionMix, reactionSamples, syncReaction } from "./hiker-audio.ts";
 import { ACTION_MS, IMPACT } from "../fishing.ts";
 import { waterMode } from "../layout.ts";
+import { createMusic } from "./music.ts";
+import type { Place } from "./music.ts";
 import type { You } from "./api.ts";
 import type { Cue, Heard, Reactions } from "./hiker-audio.ts";
 
@@ -37,6 +39,7 @@ export function createAudio() {
     return ctx;
   }
 
+  const music = createMusic(ensure);
   let nextStep = 0;
   let lastPlace = "";
   function tone(freq: number, duration: number, gain: number, type: OscillatorType, end = freq, delay = 0) {
@@ -103,6 +106,7 @@ export function createAudio() {
 
   function quiet() {
     for (const track of hikers.values()) stopReactions(track);
+    music.stop();
     water?.silence();
     forest?.stop();
     rattle?.stop();
@@ -118,6 +122,16 @@ export function createAudio() {
       if (muted) quiet();
     },
     quiet,
+    /** Music for where the player is. */
+    place(where: Place) {
+      if (!muted) music.play(where);
+    },
+    /** From 0 to 1. */
+    setMusic(volume: number) { music.setVolume(volume); },
+    /** A snake is after this hiker. */
+    hunted() {
+      if (!muted) music.hunt();
+    },
     /** A find: brighter and longer the rarer it is. */
     found(rarity: number) {
       const notes=[[659,880],[659,880,1109],[587,880,1109,1319],[523,784,1047,1319,1568],[440,659,880,1109,1319,1760]][rarity] || [659,880];
@@ -196,6 +210,7 @@ export function createAudio() {
       lastDistant=distant;
       lastRattle=now;
       if (!muted) {
+        music.rattle(!distant);
         rattle?.stop();
         rattle=playRattle(ensure(),distant ? distantMix() : warningMix(sector,yaw));
       }

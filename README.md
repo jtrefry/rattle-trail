@@ -104,11 +104,13 @@ Run `TZ=UTC npm test` for the map, rig and sound checks. The game rules are test
 | [Deploying](deploy/README.md) | The server behind the test trail |
 | [AGENTS.md](AGENTS.md) | Notes for AI agents, and for people who work on the game |
 
-## Art
+## Art and music
 
 The title illustration and the bark, dirt, moss, trees, understory, pack and rock textures were generated for this build with OpenAI image generation. The forest combines textured trunks, layered foliage, solid terrain and instanced plants. The two base hiker rigs use separate clothing colors and a fitted pack.
 
 Hikers use MIT Microsoft Rocketbox avatars. Keep the Microsoft copyright and MIT notice with those assets. Source: [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox). The browser files are the low-detail glTF conversions from [rocketbox-threejs](https://github.com/ch-bas/rocketbox-threejs), with `public/avatars/LICENSE-ROCKETBOX.md`. Rattlesnakes, hatchlings, and bullfrogs use MIT three.js Procedural Animals, with `public/LICENSE-PROCEDURAL-ANIMALS.md`. The lizard, mice, birds, fish, and gems are original models.
+
+The music was written for this game, and is played on public domain recordings of real instruments. [`tools/music`](tools/music/README.md) holds the score.
 
 ## License
 
