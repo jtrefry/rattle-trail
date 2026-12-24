@@ -192,7 +192,9 @@ fn guide(page: &mut Html) {
 fn talk(page: &mut Html) {
     page.element("div", &[("id", "talk"), ("hidden", "")], |part| {
         part.element("div", &[("id", "phrases"), ("role", "group"), ("aria-label", "Say to hikers nearby"), ("hidden", "")], |list| {
-            for ((id, text), key) in PHRASES.iter().zip(["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"]) {
+            // The first ten have a key.
+            let keys = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"].into_iter().chain(std::iter::repeat(""));
+            for ((id, text), key) in PHRASES.iter().zip(keys) {
                 list.element("button", &[("type", "button"), ("data-phrase", *id), ("data-digit", key)], |button| {
                     button.element_text("kbd", &[], key);
                     button.text(*text);
@@ -206,13 +208,9 @@ fn talk(page: &mut Html) {
     });
 }
 
-/// An arrow pad, for a phone.
+/// The round control, for a phone.
 fn pad(page: &mut Html) {
-    page.element("div", &[("id", "pad")], |part| {
-        part.element_text("button", &[("data-key", "w")], "↑");
-        part.element_text("button", &[("data-key", "a")], "←");
-        part.element_text("button", &[("data-key", "s")], "↓");
-        part.element_text("button", &[("data-key", "d")], "→");
-        part.element_text("button", &[("id", "sprint-pad"), ("data-key", "shift"), ("hidden", "")], "Run");
+    page.element("div", &[("id", "pad"), ("role", "img"), ("aria-label", "Press to move. Tap twice to walk or run.")], |part| {
+        part.element_text("span", &[("id", "pad-knob")], "Walk");
     });
 }

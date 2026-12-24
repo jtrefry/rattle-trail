@@ -171,11 +171,7 @@ dialog>.close~h2,dialog>.close~small,dialog>.close~.folio { padding-right:44px }
 #tally { font-size:1.5rem; color:var(--gold) }
 @media (pointer:coarse) {
   #hint { display:none }
-  #pad { display:grid; grid-template-columns:repeat(3,44px); gap:6px; left:10px; bottom:12px; touch-action:none }
-  #pad button:first-child { grid-column:2 }
-  #pad button:nth-child(2) { grid-column:1 }
-  #pad button { touch-action:none; height:44px; padding:0 }
-  #guide { bottom:146px }
+  #guide { bottom:calc(var(--edge) + var(--ring) + 12px) }
 }
 @media(max-width:800px) {
   #gate { background-attachment:scroll; background-position:70% center }
@@ -502,18 +498,29 @@ dialog>.close~h2,dialog>.close~small,dialog>.close~.folio { padding-right:44px }
 #phrases button { min-height:44px; padding:.5em .8em; text-align:left; white-space:nowrap }
 #phrases kbd { display:inline-block; min-width:1.5em; color:var(--gold) }
 @media(max-width:800px) { #phrases kbd { display:none } }
-/* On a phone one thumb steers and the other holds Run, so Run has the other
-   side, with room around it. Say is beside it. */
+/* A long list scrolls. #play lets no finger scroll, so the list says it can. */
+#phrases { max-height:calc(100dvh - 210px); overflow-y:auto; touch-action:pan-y; overscroll-behavior:contain }
+/* On a phone one thumb steers with the round control, and the views and Say
+   have the other side. The menu swaps the sides. */
+#hand { display:none }
 @media(pointer:coarse) {
-  #play { --edge:clamp(10px,2vw,24px) }
-  #pad #sprint-pad { position:fixed; right:var(--edge); bottom:calc(var(--edge) + 60px); width:84px; height:64px; font-size:1rem }
-  #talk { right:calc(var(--edge) + 100px); bottom:calc(var(--edge) + 70px); margin:0 }
-  #phrases { position:absolute; right:-100px; bottom:calc(100% + 24px); width:max-content }
+  #hand { display:block }
+  #play { --edge:clamp(10px,2vw,24px); --ring:160px }
+  #pad { display:grid; place-items:center; left:var(--edge); bottom:var(--edge); width:var(--ring); height:var(--ring); border:2px solid #fff2d355; border-radius:50%; background:var(--glass); touch-action:none }
+  /* A thumb that lands just outside the ring still counts. */
+  #pad::before { content:""; position:absolute; inset:-10px; border-radius:50% }
+  #pad-knob { display:grid; place-items:center; width:72px; height:72px; border:1px solid #fff2d366; border-radius:50%; background:#25423a; color:var(--cream); font-size:.95rem; font-weight:700; pointer-events:none }
+  #pad.running { border-color:var(--gold) }
+  #pad.running #pad-knob { border-color:var(--gold); color:var(--gold) }
+  #talk { bottom:calc(var(--edge) + 60px) }
+  #phrases { position:absolute; right:0; bottom:calc(100% + var(--ring) - 92px); width:max-content; max-width:calc(100vw - 2*var(--edge)); grid-template-columns:auto auto; max-height:calc(100dvh - var(--edge) - var(--ring) - 24px) }
+  #phrases button { white-space:normal; line-height:1.2 }
+  .right-pad #pad { left:auto; right:var(--edge) }
+  .right-pad #views,.right-pad #talk { right:auto; left:0 }
+  .right-pad #phrases { right:auto; left:0 }
 }
 @media(pointer:coarse) and (max-width:350px) {
-  #pad #sprint-pad { width:72px }
-  #talk { right:calc(var(--edge) + 84px) }
-  #phrases { right:-84px; grid-template-columns:auto auto }
+  #play { --ring:140px }
   #phrases button { padding-inline:.6em; font-size:.8rem }
   #views button { padding-inline:.45em }
 }

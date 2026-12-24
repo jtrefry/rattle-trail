@@ -59,6 +59,7 @@ fn menu(page: &mut Html) {
             part.element_text("button", &[("id", "menu-snakes")], "My snakes");
             part.element_text("button", &[("id", "menu-ranks"), ("hidden", "")], "Leaderboard");
             part.element_text("button", &[("id", "menu-bite"), ("hidden", "")], "Last snake that bit you");
+            part.element_text("button", &[("id", "hand")], "Move round control to the right");
             part.element_text("button", &[("id", "mute")], "Mute sounds");
             part.element("label", &[("id", "music")], |label| {
                 label.text("Music");
