@@ -67,6 +67,7 @@ export interface Ids {
   "play": HTMLElement;
   "trail": HTMLCanvasElement;
   "stats": HTMLDivElement;
+  "stats-toggle": HTMLButtonElement;
   "objective": HTMLElement;
   "meters": HTMLDivElement;
   "progress": HTMLDivElement;
@@ -104,6 +105,7 @@ export interface Ids {
   "biter-traits": HTMLSpanElement;
   "biter-open": HTMLButtonElement;
   "tools": HTMLDivElement;
+  "tools-toggle": HTMLButtonElement;
   "torch": HTMLButtonElement;
   "bag-btn": HTMLButtonElement;
   "morph-btn": HTMLButtonElement;

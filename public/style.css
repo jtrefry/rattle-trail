@@ -461,3 +461,15 @@ dialog>.close~h2,dialog>.close~small,dialog>.close~.folio { padding-right:44px }
   #tools { flex-wrap:wrap; justify-content:flex-end; max-width:calc(100% - 340px) }
   #omen,#toasts { top:140px } #moment,#biter { top:max(19%,220px) }
 }
+
+/* Folding panels. Folded, the buttons become one, and the readout keeps the
+   distance, the bites, and the sprint. A lit torch keeps its button. */
+#tools-toggle,#stats-toggle { width:44px; height:44px; padding:0; font-size:1.25rem; line-height:1 }
+#tools-toggle { order:1; justify-self:end }
+#tools-toggle::before { content:"\2715" / "" } #tools.folded #tools-toggle::before { content:"\2630" / "" }
+#tools.folded>button:not(#tools-toggle,#torch) { display:none }
+#stats-toggle { float:right; margin:-10px -14px 0 6px; border:0; background:none; pointer-events:auto }
+#stats-toggle::before { content:"\25B4" / "" } #stats.folded #stats-toggle::before { content:"\25BE" / "" }
+#stats.folded { min-width:0 }
+#stats.folded>:is(.track,#banked,#honors,#kit,#legend,#tasks) { display:none }
+@media(max-width:800px) { #tools-toggle { order:-1 } #stats-toggle { margin:-5px -6px 0 4px } }
