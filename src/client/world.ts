@@ -485,10 +485,10 @@ export function createWorld(canvas: HTMLCanvasElement) {
       return actor && {x:actorX(actor),z:actorZ(actor),
         heading:actor.animal ? Math.atan2(...facing(id,state) as [number, number]) : actor.group.rotation.y};
     }});
-    // Without a torch a mine is almost black. The eyes take a moment to lose the light.
+    // Without a torch a mine is barely visible. The eyes take a moment to lose the light.
     gloom = approach(gloom,inTheDark(you) ? 1 : 0,dt,.2);
     if (indoor) {
-      const share = 1-.96*gloom;
+      const share = 1-.84*gloom;
       ambient.intensity *= share;
       scene.environmentIntensity *= share;
       forest.dimLamps(share);
