@@ -1,266 +1,108 @@
-# Rattle Trail
+<p align="center">
+  <img src="docs/brand/banner.jpg" width="100%" alt="Rattle Trail: Cross the forest. Mind the snakes. The picture is of Ridge King, a golden rattlesnake below the mountains.">
+</p>
 
-A 3D hiking game. The public trail is at [testnet.rattletrail.com](https://testnet.rattletrail.com) while production is still being finished. Hikers cross a shared forest without getting bitten. Snake players hide and strike. On a hike, a hiker can also search for newborn rattlesnakes to claim, and explore two mines for gems.
+<h1 align="center">Rattle Trail</h1>
 
-It is also the reference app for two open source frameworks for building with AI in [Rattle](https://github.com/anthropics/rattle): [Rattle Web](https://github.com/jtrefry/rattle-web) serves the page, the accounts, and the live trail, and [Rattle Tiny API](https://github.com/jtrefry/rattle-tiny-api) keeps the records. The compiler proves that neither server can panic. To see how a whole app fits together, read [`server/`](server/README.md) and [`api/`](api/README.md).
+<p align="center">
+  <b>A free multiplayer 3D game in your browser. Cross the forest as a hiker, or hide in it as a rattlesnake.</b><br>
+  Its servers are written in <a href="https://github.com/anthropics/rattle">Rattle</a>, and the compiler proves that they cannot panic.
+</p>
 
-Lasting snake and score records stay on the private Rattle API in [`api/`](api/), built on the `rattle-tiny-api` framework. Players talk to `testnet.rattletrail.com`.
+<p align="center">
+  <a href="https://github.com/jtrefry/rattle-trail/actions/workflows/test.yml"><img src="https://github.com/jtrefry/rattle-trail/actions/workflows/test.yml/badge.svg?branch=main" alt="Tests"></a>
+  <img src="https://img.shields.io/badge/servers_never_panic-proved-12a071" alt="The servers never panic: proved">
+  <img src="https://img.shields.io/badge/status-test_trail-orange" alt="Status: test trail">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="License: MIT"></a>
+</p>
 
-## Play the local build
+<p align="center">
+  <a href="https://testnet.rattletrail.com"><b>Play the test trail</b></a> · <a href="docs/playing.md">Player's guide</a> · <a href="docs/snakes.md">The snakes</a> · <a href="#how-it-is-built">How it is built</a> · <a href="#run-it-yourself">Run it yourself</a>
+</p>
+
+---
+
+![A hiker on a path through tall evergreens and golden trees. A heart floats above a snake that can be claimed, inside a smooth ring.](docs/images/trail.jpg)
+
+**As a hiker,** start in the west and reach any gate in the east. Listen for rattles, and give coiled snakes room: three bites end the run. On the way, fish the river, search two mines for gems, and look for newborn snakes. Claim one and it is yours to play.
+
+**As a snake,** hide in the cover, wait for a hiker to come close, and strike.
+
+![A red, white, and blue rattlesnake strikes at the hiker, its mouth wide open and its fangs out.](docs/images/bite.jpg)
+
+**Every snake is one of a kind.** At most 10,000 can ever exist, and about 56 are born a day. Each has its own colors, pattern, eyes, and fangs, and it grows up. When one bites you, you can look it up.
+
+![A snake's profile: its picture on the left, and its traits on the right.](docs/images/profile.jpg)
+
+It is all free. There is nothing to buy, and no email or password: you get an account when you arrive, and a passkey saves your snakes for good. Up to 50 people can play at once, which keeps the hosting small.
+
+## How it is built
+
+This is also the reference app for two open source frameworks for building with AI. AI wrote the code, and the compiler checked it.
+
+```mermaid
+flowchart LR
+    player[Browser]
+    cf[Cloudflare]
+    trail[Trail server]
+    api[Records API]
+    disk[Snakes, scores, and passkeys]
+    player --> cf --> trail --> api --> disk
+```
+
+| Part | What it does | Built on |
+|---|---|---|
+| [`server/`](server/README.md) | Serves the page, keeps the accounts, and runs the live trail over WebSockets | [Rattle Web](https://github.com/jtrefry/rattle-web) |
+| [`api/`](api/README.md) | Keeps the snakes, scores, and passkeys, out of reach of the internet | [Rattle Tiny API](https://github.com/jtrefry/rattle-tiny-api) |
+| [`src/client/`](src/client) | Draws the trail, in strict TypeScript | [three.js](https://threejs.org) |
+
+Some things worth a look:
+
+- **No server can panic.** `#![never_panics]` covers both programs, from `main` down. It is a proof, not a test.
+- **The server decides everything.** A browser asks to move or to bite, and learns where a snake or another player is only when they are close enough to see.
+- **The browser's API is made from the server's types.** A wrong path, field, or page id is a type error in the editor.
+- **The rules can be replayed.** They have no clock or network of their own, so CI plays recorded games again and compares every message.
+- **It is light.** With 50 players moving without a rest, the server uses about 28% of one processor core and sends under half a megabyte a second.
+
+## Run it yourself
 
 With [Docker](https://www.docker.com/products/docker-desktop/) on a Mac, Windows, or Linux computer:
 
 ```sh
+git clone https://github.com/jtrefry/rattle-trail && cd rattle-trail
 docker compose up
 ```
 
-Wait for `play at http://localhost:8787`, then open [the local game](http://localhost:8787). Changes to the game are built as you save them. [`dev/README.md`](dev/README.md) has the details.
+Wait for `play at http://localhost:8787`, then open it. Changes to the game are built as you save them. [`dev/README.md`](dev/README.md) has the details.
 
-Without Docker, build on x86-64 Linux, with the Rattle libraries cloned beside this repo and Node.js 22 installed. [`server/README.md`](server/README.md) has the details.
+Without Docker, you need x86-64 Linux, Node.js 22, and the Rattle libraries cloned beside this repo. [`server/README.md`](server/README.md) says how, and [`api/README.md`](api/README.md) does the same for the records. Then:
 
 ```sh
 npm ci --ignore-scripts
 npm run dev
 ```
 
-Open [the local game](http://127.0.0.1:8787). The built browser files are in the repo, so `npm run local` skips rebuilding them. Press Ctrl+C in the terminal to stop the server.
-
-Practice records go in `server/data`. Enter a trail name and select **Continue**. Your hiker, snakes and cumulative score across both roles are saved for that browser on this machine. A second browser profile joins the same game as another player.
-
-Choose a western trailhead and reach any gold gate on the east side. Use **M** for the map, **WASD** to move, drag to look and scroll to zoom. Hold **Shift** while moving on dry ground to sprint for up to 12 seconds. Release early to recharge while walking, or empty the meter and wait 8 seconds for a full recovery. **C** crouches, **Space** jumps and **E** climbs. In Eyes view A and D turn. In High view click a destination to walk there. Press **Esc** for controls. **Leave game** opens a confirmation. Entry positions rotate within your chosen trailhead. You are hidden and immune for eight seconds. The eastern gate approach protects you while you cross to save. Listen for rattles and give coiled snakes room. One bite occasionally throws off your stride. A second bite brings stronger, more frequent changes of direction. Stop or correct your line as the hiker catches their balance. Three bites end the run. NPC ambushes are separate from the player count used for scoring.
+The built browser files are in the repo, so `npm run local` skips rebuilding them. `RATTLE_ENV` selects `local`, `test`, or `production`.
 
 Run `TZ=UTC npm test` for the map, rig and sound checks. The game rules are tested in [`server/`](server/README.md). Run `npm run test:hair` with Chrome installed for the WebGL color checks. Set `CHROME_BIN` if Chrome is outside its default location. The test uses a temporary loopback page, both Rocketbox rigs and all six hair colors. It compares the temples, nape, ponytail and skin from both sides at close range and checks the smaller wardrobe view.
 
-### Fishing, cabins, and snake ambushes
-
-In local practice, select **River · Fishing practice** to start at the central tackle stump. This shortcut has no claims or crossing rewards. On a normal crossing, look for tackle on the west side of each river ford. Press **F** at the stump to take the axe and knife. Click or press **F** for each of three hatchet swings at the same gold-banded willow. Cut the blue flax near the bank, twist it into line and bind the rod in three separate actions. Face open water and press **F** to cast.
-
-Face water from dry land and press **F** to cast. Casts and splashes scatter fish. A bite on shore can scare a wider school for longer. When a fish reaches the float, the line tugs. Wait 1.4 seconds for the automatic reel, or move or press **F** to release it. A snake can cause the same tug. The pack holds one meal. Larger copper-colored salmon and smaller cool-colored trout share the river. Watch for hidden snakes that investigate the float during practice.
-
-Take your catch to either cabin, enter from the south, and press **F** beside the iron range. Stay there for 3.5 seconds, then eat with **F** when ready. Trout heals one bite once per crossing. Salmon doubles a full sprint from 12 to 24 seconds for 45 seconds. A meal never clears the empty-stamina lock or restores clean crossing status. Cabins and their doorways exclude snakes. Departing hikers get 3.5 seconds of bite protection.
-
-As a juvenile or adult snake, swim close to a bobber and press **F** to latch on. Stay attached to ride the line into a strike or press **F** again to let go. For solo practice, set Rowan to **Fish at the west bank** near a crossing. To ambush from a hollow log, press **F** by an open end, crawl to either end, aim out and strike. **F** also lets you leave without striking. In either mine, look for low, stone-rimmed fissures. **F** takes a snake through the rock in 1.8 seconds. Watch for gravel shifting on both sides during a crossing.
-
-### Trail bag and walking stick
-
-Press **I** or select **Bag** to inspect supplies. Select a tool to equip it or select the equipped tool to stow it. The bag stays live. The walking stick starts in hand. Fishing and crafting use the right tools automatically. The pickaxe and torch stay stowed after you leave a mine.
-
-With the walking stick equipped, press **Q** within two meters of a coiled snake. A snake that waits for one second at the edge of a refuge can also be lifted from the safe side. Carry it to the cup by a cabin stove and press **Q**. This fictional dose heals one bite, or stays ready at the cup until you need it. You get one dose per crossing. Elsewhere **Q** releases the snake. A held snake has one **Space** attempt every ten seconds when the fangs flash. An early press spends that attempt. The snake escapes after 34 seconds.
-
-The brass strip along the front of each porch marks the safe line. After a chase, press **R** within 3.5 seconds of reaching a porch or protected gate to fling pursuers within eight meters. A snake that stays at the porch edge remains eligible after the chase expires. Flinging recharges in 12 seconds and stops working the moment you leave safety, even during temporary bite protection.
-
-For a local drill, select **Cabin · Chase practice**. Hold **W** and stop on the porch. The practice snake follows without biting. Try **R**, or wait for **Q** and take the snake to the cup. You begin with one bite so you can see it heal. Practice awards no points or snakes.
-
-### Cabin basement
-
-Step toward the floor hatch opposite the stove and press **H** with no snake on your stick. Walk around with **WASD**. Select **1** for West Bank or **2** for East Bank, or click the corresponding exit. You arrive inside the selected cabin. Basement travel grants no exploration credit.
-
-### Tracking newborns
-
-Leave the path, or search the mines, and watch for disturbed leaves, shed skins and slither marks. Fresh signs suggest the direction the snake traveled. Older signs fade. A heart floats above an unclaimed snake, and a smooth ring shows how close to come. As a hiker, step inside the ring and press **F**. Six local patterns return in new cover roughly 90 to 150 seconds after a claim. Claimed snakes stay yours even if the crossing fails.
-
-Regular maps share a population of wild snakes. The server aims for 12 snakes in total, with at least four wild snakes until 12 distinct active snake players are present. With five active snakes there are seven NPCs. Qualifying requires movement over time. Duplicate tabs, idle sessions, hatchlings confined to a nest and players also hiking on the map do not displace NPCs. The population adjusts every five seconds. Nearby encounters, carried snakes and line riders finish before their spots can rotate out of sight.
-
-Roughly half pursue. The server varies the occupied trail margins, pine trunks, river cover, mine fissures, warning time, pursuit duration and fishing responses. NPCs cannot be claimed and never add to the score multiplier, bite credits or player stop rewards. The isolated river drill keeps repeatable line ambushes for testing. Nest placement and wandering keep clear of sanctuaries. Listen for the warning, watch for the coil and sidestep the strike. A jagged ring marks how far a dangerous snake can bite, and fills as it is about to lunge. Outside the ring you are safe from that lunge. Rattles mix the original two tones with dry, hollow and short shakes. A warning indicates a broad direction. Loudness varies independently of distance. Unclaimed snakes are quiet and harmless.
-
-### Collect as a snake
-
-Choose **Rattlesnake**. The local practice adult works even with an empty collection. Follow the scent arrow to nearby birth cover. Fresh vibrations and a soft rattle mean a newborn moved recently. Open **M** on the surface for your habitat clues. Move within 3.25 meters of an unclaimed snake, press **F** once, and stay coiled until the bar fills. Moving, attacking, pressing **F** again or losing contact breaks the bond.
-
-In local practice only, three credited bites unlock **B** to call one missing pattern from the same pool. Each opposing player counts at most once per ten minutes. If no missing pattern is available the three credits remain saved. The drill, Rowan and self-bites are excluded.
-
-A local bond takes up to 2.4 seconds. Another player can claim the animal during that time. The first successful claim removes that one snake for everyone. The winner can play it from camp. A first bond with a missing pattern banks 250 points before bonuses. Other individuals join your collection without a repeat award. The river practice shortcut cannot claim or earn points.
-
-### Practice as a snake
-
-Choose **Rattlesnake** and enter as the adult or one of your hatchlings. During their first day hatchlings slow down over the last 1.5 meters of their eight-meter range. Follow the boundary or turn back when the hint appears. Rowan, a practice hiker, searches for snakes, investigates signs and rattles, and remembers a last sighting briefly. You can hide in cover and slip away. Press **Esc** to set Rowan’s pace and choose Search, Run away, Patrol, Stand still or No practice hiker. **Apply and reset nearby** restarts the drill in front of you where the terrain permits. Try Stand still for an easy target. Use **Shift** to burst for three seconds, followed by eight seconds at reduced speed. Press **Space** for an automatic strike inside a 120° forward cone. **C** coils for 360° reach. Returning to a crawl takes 0.36 seconds. Walls and protected hikers block hits. Your body stays planted. The HUD reports each bite, miss and prey catch. Rowan shows the same unsteady posture as a bitten hiker. Three bites complete the drill. Rowan never claims finds, earns points or affects another player.
-
-### Field notes
-
-Open **Field guide** at camp or **M** on a hike to see the six local diamondback patterns. Approach within four meters of a missing pattern to earn 100 points once per hike. Claiming a new pattern adds 250. Other individuals of a pattern you already own can join your collection without scoring again. A clean solo crossing adds 100. Each distinct opposing snake player that moved or scored a bite or hunt in the last minute raises the crossing bonus. Reach a gold gate to bank your points. Three bites cost you the run's points. Your previous total stays intact.
-
-### Individual snake history and practice swaps
-
-At camp, select **Rattlesnake**, choose a snake you own and open **History**. The animal keeps its original ID, hatch date, credited bites, stops, hunts, bonds, best leaderboard place, milestone marks and dated swap history. Its title reflects whether it has mostly ambushed, hunted or bonded. The shared practice adult has no personal record. Older local snakes start with their original hatch date and zero verified events. Prior play cannot be reconstructed from saved totals.
-
-**Leaderboard → Individuals** ranks the top 20 animals by total credited actions. Open a name to inspect its history. A stop is a failed crossing by a player the snake received credit for biting. It can be a shared assist. Practice targets, self-bites and actions beyond the normal scoring limits earn no combat credit. Each completed bond counts once, including a second animal with a pattern you already know. Ties share a place. The current owner's identity is private. Role bonuses and trading never add to an animal's rank.
-
-To try a local swap, use two separate browser profiles. Both need an owned snake at camp.
-
-1. The first player selects a snake, opens **Swap snakes** and creates a code.
-2. The second player selects their snake, enters the code in **Swap snakes**, reviews the other animal and approves the pair.
-3. The first player chooses **Refresh swap**, inspects the reply and confirms. The second player refreshes to see the new collection.
-
-Either player can cancel before confirmation. Codes expire after ten minutes or a server restart. The game rechecks both owners and moves the pair together. A snake in play cannot change hands.
-
-Your personal scores, field guide discoveries, clues, amethyst ability and eligibility for first-pattern points stay with you. A swap changes the collection count only. Milestone markings appear beside the portrait and in history, leaving the in-world body and camouflage unchanged. Titles never affect movement, strike distance, cooldowns, sensing, bonding or bonuses. The existing age rules still apply. The free practice adult has full adult capabilities.
-
-This feature uses local storage and simulated one-for-one swaps. Live support requires the private Rattle API to store history by newborn ID and to move the snake between accounts. Personal totals must stay separate.
-
-### Leaderboards and habitat clues
-
-Choose **Leaderboard** at camp or press **Esc** on the trail. **This run** compares active runs on the shared trail. **Hikers**, **Snakes** and **Overall** show all-time banked scores on this local server. Each view shows the top 20 positive scores. Your entry is marked **You**. Older crossing totals enter the rankings the next time you bank points.
-
-Hikers bank at an east gate. A snake banks 50 for biting another player, plus 25 if that hiker subsequently fails the same run. Each pair of players can score one such encounter per ten minutes. A hunt pays 10, up to three per ten minutes. Rowan, the river practice shortcut and bites on your own hiker pay nothing.
-
-Every 300 combined points earns a private habitat clue for an available pattern missing from your personal field guide. If there is no eligible pattern, the credit waits. Open **M** in either role to read it. Clues do not reserve a snake or add to the supply. Find the newborn and claim it as a hiker or bond with it as a snake. Only the actual amethyst gives distant hearing.
-
-At camp, the less played role can show a 5–25% bonus, fixed when you join. The local server looks back 30 minutes, counting at most one active role per player per five seconds. Travel, new sightings, successful claims and scoring snake actions count. Idle time and the fishing drill do not. After at least 12 active samples, a role below 45% earns 5% for each five percentage points of shortfall, capped at 25%. The server refreshes the offer at camp. Restarting it clears recent activity but keeps saved scores. This is a local balancing experiment. Extra players are easy to create, so these limits cannot establish unique players or guarantee a 50/50 split.
-
-Search assistance also uses the last 30 minutes. The server compares active time by role. Once both roles have at least 12 active samples and four claims between them, it also compares claims per active hour. With enough examples, it compares average active time spent on successful searches and the share of sightings that became claims. An unsuccessful sighting counts after 90 seconds. Reconnecting to see the same animal again does not add a sighting.
-
-At the next join, the disadvantaged role can get up to five steps of assistance. Each step adds 0.8 meters to trail detection, 0.4 meters to sight and 0.1 meters to reach. For snakes each step also shortens the coil by 0.2 seconds. With full assistance, bonding takes 1.4 seconds. The bonus cannot move an animal, create one, or reserve it. Sparse activity may provide only population data.
-
-### Explore the mines
-
-Juniper mine is west of the river and the Old mine is east of it. Approach either timber entrance from the south. Press **F** for the pickaxe and torch, then **F** again to enter. Press **T** to toggle your torch. The survey map (**M**) fills in as you enter each section. Gold marks rail lines and teal marks caves. Each mine has its own survey for the current run. Stand in front of a seam, hit **F** four times, then press **F** again to collect the gem. Return to the shaft entrance and use **F** to leave.
-
-Clusters of stalagmites at wider junctions and upper landings give you room to circle back and break a snake’s line of sight.
-
-Look beside the northern seams for side passages. Walk up the timber stairs to cross a 35-meter suspension bridge. A second climb reaches the upper loop, 11.2 meters above the original tunnels. The Old mine has a bell you can ring with **F** and a survey camp. Juniper has calcite falls, an opal shelf and a star grotto. Violet routes and amber stairs appear on your survey as you explore. Circle the stalagmites on the landings and in the mineral chambers to break a pursuing snake’s line of sight.
-
-Watch the shale at the first rail junction. A torch reveals coiled snakes up to 11 meters away when the passage is clear. They can cut across your path after a warning. In local mode, choose either **Upper cave practice** start for a shortcut to the stairs with a torch, pickaxe and three practice ambushes. Practice disables mining, claims and crossing rewards.
-
-On the surface open **M** and read the field notes. A stone names a region and a landmark when a corresponding snake is present. Turquoise tracks the slate banded pattern in practice. The region changes when that pattern returns. On a live trail the six stones refer to current finds and the notes describe the pattern on the API record. A successful crossing keeps the clues for later hikes. Exploration works without a stone.
-
-Collect **Amethyst** in the Old mine to hear distant rattles immediately. A successful crossing saves this ability with your clue, even if you already collected the ash speckled pattern. Outside, an ordinary call reaches 9 to 14 meters. Amethyst adds eight meters. Distant calls sound softer and diffuse, without a bearing or marker. Nearby calls retain their usual directional sound. Practice ambushes give one early warning without starting the chase. The perk does not change sight, collectible discovery or bite range.
-
-A gem gives no separate score. Collecting a pattern closes its search. Every hiker can mine every seam, so a stone taken by one player is still there for the next.
-
-### Spawn and claim checks in this build
-
-The server draws a separate 32-byte random value per snake and rejects sites on trails, in water, in obstacles and near buildings. It selects among 19 regions, four of them in the mines. The browser receives a collectible’s position only within sight range (14 meters, less in a mine) with an open path. Finding it takes four meters. Nearby tracks describe previous movement. After 3, 9 and 21 claims on the shared trail, signs last 75, 60 and 45 seconds respectively, down from 90. Detection range falls from nine meters to six. The difficulty thresholds are starting values for playtesting.
-
-Save a copy of the commitments from `GET /spawn-proofs` before a claim. The route also lists the last 64 completed reveals. Compare a reveal against that earlier list using the packaged verifier, for example with saved JSON files named before.json and after.json.
-
-```sh
-node src/verify-spawns.ts before.json after.json
-```
-
-This checks the initial draw against a previously observed commitment. It cannot rule out a server operator discarding draws, prove the subsequent path or prevent coordinated scouting. The client still has terrain and tunnel geometry for rendering. The survey hides unexplored areas in the UI only.
-
-On the live trail, a claim needs an active player. Hikers need a discovered snake within reach, and snake players must complete a bond within reach. The trail saves the claim, then sends it to the API, which gives each snake to one account. It keeps sending until the API answers, so a player who is bitten, finishes or disconnects in the meantime keeps the snake.
-
-## Status
-
-The test trail is live at [testnet.rattletrail.com](https://testnet.rattletrail.com). Production at `rattletrail.com` is offline until the game is ready. `RATTLE_ENV` selects the environment: `local`, `test`, or `production`. Lasting records stay on the private API, on the same machine as the trail server.
-
-## Run with the private API
-
-Build and start both. [`api/README.md`](api/README.md) lists the API's routes.
-
-```
-cd api
-bazel build //:trail_api
-PORT=8082 API_KEYS=dev-key DATA_DIR=data ./bazel-bin/trail_api
-```
-
-In another terminal:
-
-```
-cd server
-bazel build //:trail_server
-RATTLE_ENV=test API_URL=http://127.0.0.1:8082 API_KEY=dev-key SESSION_SECRET=$(openssl rand -hex 32) SITE_ORIGIN=http://localhost:8787 ./bazel-bin/trail_server
-```
-
-Without `TRAIL_FAST=1` the trail uses the live rules and the live spawn wait.
-
-## Deploy
-
-[`deploy/README.md`](deploy/README.md) covers the server behind `testnet.rattletrail.com`. Production stays offline.
-
-## Play
-
-A player stays on the live trail while active. Roles switch between runs.
-
-There is no password or email. The server gives each browser a guest account in a signed cookie, which lasts 400 days from the last visit, and a default username that the player may change. Usernames are unique. **Save my snakes** adds a passkey, which uses the device's own face, fingerprint, or PIN check. The player can then sign in on any device. A guest who clears the browser's cookies, or an account that loses every passkey, cannot be restored.
-
-The records hold a random account number, the username, and each passkey's id, public key, and whether it is backed up. Nothing else about the player is kept. The web server's own log has visitors' IP addresses for up to 7 days.
-
-- **Hiker.** Start at a trailhead and reach any finish. Avoid bites. On that same hike, search for newborns and mine gems.
-- **Snake.** Choose any snake you have claimed, or the standard western diamondback, which is free to everyone. Hide in cover, strike at hikers and bond with unclaimed snakes.
-
-Three bites end a hiker run, including while searching or mining. The hiker starts again from a trailhead.
-
-The board is one shared 3D trail: narrow paths on both river banks, ponds, cabins, caves, cliffs, and two mines. Players see nearby hikers, snakes, newborns, and gems only inside sight range. The forest mixes evergreen stands and golden foliage.
-
-## Finds, companions and great events
-
-On the public trail, look for glints as you explore. Walk over one to put it in your satchel, then bank it: at a cabin or gate as a hiker, or by hiding as a snake. The longer you go without banking, the higher your **nerve** and the more it is worth. Three bites and most of it is gone.
-
-- Complete a collection to win a companion that walks with you.
-- Ranks teach craft. Amber buys trails of light and charms from the camp trader. Amber is only ever earned by playing.
-- Contracts change every day and every week.
-- Every few minutes something happens to everybody: a starfall, a ghost stag, an amber rush, or the giant rattler Old Thunder.
-- Night falls every 24 minutes. Some things are found only then.
-
-Press **J** for the camp journal. **How to play**, at camp and in the menu, explains the game, and tips appear once each as you play. The rules are in [the plan](docs/plans/rattle-trail.md#finds-nerve-and-ranks).
-
-## Free entry
-
-Everything is free. Up to 50 people can play at once, which keeps hosting small. The standard diamondback needs no claim. The unique snakes can only be claimed on the trail.
-
-## Newborns and claims
-
-At most 10,000 snakes can ever exist, claimed or unclaimed. One or two newborns appear after a random wait of 15 to 60 minutes, about 56 a day, so all 10,000 take about six months. The wait goes on while 40 are unclaimed, or while no drawn snakes are left. A player has no claim limit.
-
-Finding a newborn is not claiming it. A hiker claims it from close by, and a snake player by finishing a bond. The first claim wins. Early claims keep badges: `first-100`, `first-1000`, `first-10000`.
-
-An unclaimed snake stays near its birth place for up to a day, then it can wander and grow. It stays claimable and cannot bite. Within biting distance it glows so either role can recognize it. Each snake has unique visible traits. Unclaimed snakes age from `bornAt`. Claimed snakes keep that same age.
-
-## Mine gems
-
-Inside the mineshaft, a hiker can pick up a pick and mine a gem if one is found. A gem is a clue to a nearby snake. It is kept for later hikes once the hiker reaches a finish.
-
-## Scoring
-
-Each finished or failed run stores one score. All-time totals add those scores.
-
-Hiker finish scores scale with the average number of live snakes during that hike. A clean crossing pays the most. Find and claim points stay flat. Snakes score for bites, blocked clean crossings, and hunts.
-
-Leaderboards: this run, all-time hiker, all-time snake, and all-time overall.
-
-## Live trail
-
-```mermaid
-flowchart LR
-    player[Player]
-    cf[Cloudflare proxy]
-    trail[Trail server in Rattle]
-    api[Rattle API]
-    records[Scores, snakes, and looks]
-    player --> cf
-    cf --> trail
-    trail --> api
-    api --> records
-    classDef box fill:none,stroke:#64748b,stroke-width:1.5px
-    class player,cf,trail,api,records box
-```
-
-The trail server serves the game, keeps the API key, and runs the live trail. Walking, hiding, strikes, and mining stay on that live trail. Lasting claims, looks, and scores stay on the API, which listens on localhost beside it. Cloudflare proxies the site.
-
-The page shows API milliseconds beside the browser total, so Rattle speed stays visible. A trail-map speed panel calls health, season, and totals reads through the trail server.
-
-## Snake art
-
-Every snake is drawn from its birth traits, by the same code in the game and in its pictures. It has three pictures: newborn, juvenile, and adult. The one for its age is under **Portrait** at camp.
-
-![Four snakes, each as a newborn, a juvenile, and an adult](docs/images/snake-stages.webp)
-
-The scene is the snake's birthplace, one of eleven. Most pupils are slits. The rarest are galaxies. Most fangs are ivory. The rarest are gold and crystal.
-
-Eleven epic sets, one for each birthplace, bring matching traits together. At most 10 snakes get each.
-
-![The eleven epic sets](docs/images/snake-epics.webp)
-
-![The eleven birthplaces, the six kinds of pupil, and the eight kinds of fang](docs/images/snake-traits.webp)
-
-- We draw the pictures before a snake is born, from the game's own 3D snake: see [`tools/snakes`](tools/snakes/stock.mjs). No player's browser takes part.
-- Our own server keeps the pictures. A picture's name is the hash of its contents, so nobody can find one before its snake is born.
-- The API chooses the traits: see `api/src/traits.rt`. `npm test` checks that the game can paint each one.
-- Local practice snakes have no pictures.
-
-An earlier version kept snakes as tokens on the Base blockchain, with their pictures on Arweave. It was never released. The work is kept on the [`onchain-snakes`](https://github.com/jtrefry/rattle-trail/tree/onchain-snakes) branch.
+## Status and safety
+
+- The test trail is live at [testnet.rattletrail.com](https://testnet.rattletrail.com). Production is not open yet, and accounts on the test trail will not carry over to it.
+- **Rattle is a research preview.** Anthropic says it is not security audited and should not be used in production. That is one reason why this game takes no payments and asks for no personal details.
+- **What is kept about you:** a random account number, the username you choose, and each passkey's id, public key, and whether it is backed up. The web server's own log has visitors' addresses for up to 7 days.
+- A guest who clears the browser's cookies, or an account that loses every passkey, cannot be restored.
+
+## Docs
+
+| Read | For |
+|---|---|
+| [The player's guide](docs/playing.md) | Everything a hiker or a snake can do |
+| [The snakes](docs/snakes.md) | Their traits, ages, and pictures |
+| [The plan](docs/plans/rattle-trail.md) | The rules, and why they are so |
+| [Architecture](docs/architecture/README.md), [network](docs/architecture/network.md) | How the live trail is put together |
+| [Deploying](deploy/README.md) | The server behind the test trail |
+| [AGENTS.md](AGENTS.md) | Notes for AI agents, and for people who work on the game |
 
 ## Art
 
@@ -268,13 +110,8 @@ The title illustration and the bark, dirt, moss, trees, understory, pack and roc
 
 Hikers use MIT Microsoft Rocketbox avatars. Keep the Microsoft copyright and MIT notice with those assets. Source: [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox). The browser files are the low-detail glTF conversions from [rocketbox-threejs](https://github.com/ch-bas/rocketbox-threejs), with `public/avatars/LICENSE-ROCKETBOX.md`. Rattlesnakes, hatchlings, and bullfrogs use MIT three.js Procedural Animals, with `public/LICENSE-PROCEDURAL-ANIMALS.md`. The lizard, mice, birds, fish, and gems are original models.
 
-## Docs
-
-- [docs/plans/rattle-trail.md](docs/plans/rattle-trail.md): locked game plan
-- [docs/architecture/](docs/architecture/README.md): system layout
-- [docs/architecture/network.md](docs/architecture/network.md): how the live test trail is connected
-- [AGENTS.md](AGENTS.md): notes for AI agents
-
 ## License
 
-MIT License. See [LICENSE](LICENSE). Copyright 2026 James Trefry.
+MIT License. See [LICENSE](LICENSE). Copyright 2026 James Trefry. An independent project, not affiliated with Anthropic.
+
+The snake at the top is Ridge King, one of eleven epic sets. At most 10 snakes get each.
