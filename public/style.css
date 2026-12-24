@@ -183,7 +183,7 @@ dialog>.close~h2,dialog>.close~small,dialog>.close~.folio { padding-right:44px }
   .intro { font-size:1.05rem }
   .panel:has(#outfit:not([hidden])) { margin:1rem auto; padding:1rem; width:min(556px,96vw); border-radius:5px }
   #player-name { font-size:2.25rem }
-  #stats { padding:9px; min-width:0; max-width:65vw }
+  #stats { padding:9px; min-width:0; max-width:min(65vw,calc(100vw - 180px)) }
   #tools { display:grid }
   #hint,kbd,.wide { display:none }
   #views button,#snake-controls button { padding:.65em }
@@ -344,17 +344,18 @@ dialog>.close~h2,dialog>.close~small,dialog>.close~.folio { padding-right:44px }
 #tasks li { display:flex; justify-content:space-between; gap:.8rem; padding:.18rem .3rem; color:#d5dfd3; background:linear-gradient(90deg,#ffb65626 calc(100%*var(--done)),transparent 0) }
 #tasks b { font-variant-numeric:tabular-nums }
 #tasks .done { opacity:.5; text-decoration:line-through }
-#omen { top:clamp(10px,2vw,24px); left:50%; transform:translateX(-50%); padding:.55rem 1.1rem; text-align:center; border-radius:8px; border:1px solid #c79bff77; background:#241a3cee; pointer-events:none }
+/* Messages stay below the row of buttons, and over anything they meet. */
+#omen { top:88px; z-index:3; left:50%; transform:translateX(-50%); padding:.55rem 1.1rem; text-align:center; border-radius:8px; border:1px solid #c79bff77; background:#241a3cee; pointer-events:none }
 #omen strong { display:block; color:#ecd4ff } #omen span { font-size:.82rem; color:#d8cdea }
 #omen.danger { background:#7c1d12; border-color:#ff7a5a }
-#moment { top:19%; left:50%; transform:translateX(-50%); width:max-content; max-width:92vw; text-align:center; pointer-events:none; text-shadow:0 2px 12px #000c; animation:arrive .35s ease-out; --rare:#ffd58c }
+#moment { top:max(19%,150px); z-index:3; left:50%; transform:translateX(-50%); width:max-content; max-width:92vw; text-align:center; pointer-events:none; text-shadow:0 2px 12px #000c; animation:arrive .35s ease-out; --rare:#ffd58c }
 #moment small { float:none; display:block; color:var(--rare); font-size:.78rem; letter-spacing:.2em }
 #moment strong { display:block; font:900 clamp(1.9rem,5vw,3.4rem)/1.1 Impact,"DIN Condensed","Arial Black",sans-serif; text-transform:uppercase; letter-spacing:.02em; color:var(--cream) }
 #moment span { display:block; font-size:.98rem; font-weight:620 }
 #moment.rank strong,#moment.rarity-4 strong { color:var(--gold) }
 #moment.omen { --rare:#dcb6ff } #moment.lost { --rare:#ff9f82 } #moment.banked { --rare:#9bebc9 }
 @keyframes arrive { from { opacity:0; transform:translate(-50%,14px) scale(.94) } }
-#toasts { right:clamp(10px,2vw,24px); top:92px; display:grid; gap:6px; width:min(250px,60vw); pointer-events:none }
+#toasts { z-index:3; right:clamp(10px,2vw,24px); top:92px; display:grid; gap:6px; width:min(250px,60vw); pointer-events:none }
 .toast { display:flex; align-items:center; gap:.6rem; padding:.5rem .75rem; border-left:3px solid var(--rare,#ffb656); border-radius:4px; background:var(--glass); font-size:.78rem; transition:opacity .4s,transform .4s }
 .toast strong { display:block; font-size:.87rem; color:var(--rare,#fff2d3) } .toast span { color:#cbd8ce }
 .toast.scare { --rare:#ff9f82 } .toast.omen { --rare:#dcb6ff } .toast.gone { opacity:0; transform:translateX(20px) }
@@ -427,14 +428,14 @@ dialog>.close~h2,dialog>.close~small,dialog>.close~.folio { padding-right:44px }
 #zoom { display:flex; gap:var(--gap) } #zoom #zoom-reset { flex:1; white-space:nowrap }
 #tip { left:50%; bottom:28%; z-index:3; transform:translateX(-50%); display:flex; align-items:center; gap:1rem; width:max-content; max-width:min(520px,92vw); padding:.9rem 1.1rem; border:1px solid var(--gold); border-radius:8px; background:#1d211bf5; box-shadow:0 8px 30px #0008 }
 #tip strong { display:block; color:var(--gold) } #tip span { font-size:.9rem }
-#biter { left:50%; top:16%; z-index:4; transform:translateX(-50%); display:flex; align-items:center; gap:1rem; width:max-content; max-width:min(520px,92vw); padding:.8rem 1rem; border:1px solid #ff8a5c; border-radius:8px; background:#2a1712f2 }
+#biter { left:50%; top:max(16%,168px); z-index:4; transform:translateX(-50%); display:flex; align-items:center; gap:1rem; width:max-content; max-width:min(520px,92vw); padding:.8rem 1rem; border:1px solid #ff8a5c; border-radius:8px; background:#2a1712f2 }
 #biter[hidden] { display:none } #biter strong { display:block } #biter span { font-size:.86rem; color:#ffd9c4 }
-@media(max-width:800px) { #biter { top:38% } }
+@media(max-width:800px) { #biter { top:max(38%,365px) } #play:has(#biter:not([hidden])) #tip { visibility:hidden } }
 #biter button { flex-shrink:0; color:#2a1712; background:#ffb48f; border:0; font-weight:800 }
 #tip button { flex-shrink:0; color:#19221c; background:var(--gold); border:0; font-weight:800 }
 @media(max-width:570px) {
   .steps,.cards { grid-template-columns:1fr }
-  #tip { bottom:auto; top:30% }
+  #tip { bottom:auto; top:max(30%,365px) }
   #how dl:not(.keys) div { grid-template-columns:1fr; gap:.1rem }
 }
 /* The player's own snakes, and changing into one */
@@ -452,3 +453,9 @@ dialog>.close~h2,dialog>.close~small,dialog>.close~.folio { padding-right:44px }
 .who .song { width:auto; height:36px; padding-block:0; font-size:.83rem } #menu .song { width:100%; margin-top:.4rem }
 #lead-status:empty { display:none }
 @media (min-width:801px) { #portrait-morph { grid-row:3; align-self:start } }
+/* The row of buttons never reaches the card on the left. */
+@media(min-width:801px) and (max-width:1360px) { #tools kbd,#tools .wide { display:none } }
+@media(min-width:801px) and (max-width:1160px) {
+  #tools { flex-wrap:wrap; justify-content:flex-end; max-width:calc(100% - 340px) }
+  #omen,#toasts { top:140px } #moment,#biter { top:max(19%,220px) }
+}
