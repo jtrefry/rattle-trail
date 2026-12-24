@@ -171,10 +171,6 @@ export interface Ids {
   "zoom-out": HTMLButtonElement;
   "zoom-reset": HTMLButtonElement;
   "zoom-in": HTMLButtonElement;
-  "speed": HTMLElement;
-  "speed-health": HTMLSpanElement;
-  "speed-totals": HTMLSpanElement;
-  "speed-season": HTMLSpanElement;
   "resume": HTMLButtonElement;
   "depart": HTMLDialogElement;
   "depart-heading": HTMLElement;

@@ -75,19 +75,6 @@ fn menu(page: &mut Html) {
                 part.element_text("button", &[("id", "zoom-in"), ("aria-label", "Zoom in")], "+");
             });
         });
-        dialog.element("details", &[("id", "speed"), ("hidden", "")], |part| {
-            part.element_text("summary", &[], "API timings");
-            part.element("p", &[], |p| {
-                p.text("Health ");
-                p.element_text("span", &[("id", "speed-health")], "");
-                p.void("br", &[]);
-                p.text("Totals ");
-                p.element_text("span", &[("id", "speed-totals")], "");
-                p.void("br", &[]);
-                p.text("Season ");
-                p.element_text("span", &[("id", "speed-season")], "");
-            });
-        });
         dialog.element_text("button", &[("id", "resume"), ("class", "primary")], "Resume");
     });
 }
