@@ -20,18 +20,12 @@ bazel_() {
   (cd "$build/server" && bazel --output_user_root=/cache/bazel "$@")
 }
 
-# Skip the programs' proofs, for a quick start. The test rule already does.
-# CI proves every pull request.
-unproved() {
-  sed -i -E 's/^rattle_binary\(/rattle_binary(\n    proved = False,/' "$build/server/BUILD.bazel"
-}
-
-# Joined with &&, because "if compile" turns off "set -e" in here.
+# The unproved programs skip the proofs, for a quick start. CI proves every pull
+# request. Joined with &&, because "if compile" turns off "set -e" in here.
 compile() {
   copy &&
-    unproved &&
-    bazel_ build --noshow_progress --ui_event_filters=-info //:trail_server &&
-    install -D "$build/server/bazel-bin/trail_server" /cache/trail_server.new &&
+    bazel_ build --noshow_progress --ui_event_filters=-info //:trail_server_unproved &&
+    install -D "$build/server/bazel-bin/trail_server_unproved" /cache/trail_server.new &&
     mv /cache/trail_server.new /cache/trail_server
 }
 
@@ -97,13 +91,12 @@ check() {
   npm run types
   TZ=UTC npm test
   copy
-  unproved
-  bazel_ test --noshow_progress --ui_event_filters=-info --test_output=errors //:trail_server_test //:trail_replay
+  bazel_ test --noshow_progress --ui_event_filters=-info --test_output=errors //:trail_server_test //:trail_replay_unproved
   cd "$build/server"
-  node tests/golden.mjs bazel-bin/trail_replay
+  node tests/golden.mjs bazel-bin/trail_replay_unproved
   parts=
   for part in 0 1 2 3; do
-    node tests/map.mjs bazel-bin/trail_replay "$part" 4 &
+    node tests/map.mjs bazel-bin/trail_replay_unproved "$part" 4 &
     parts="$parts $!"
   done
   for part in $parts; do wait "$part"; done

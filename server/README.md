@@ -41,6 +41,7 @@ node tests/golden.mjs bazel-bin/trail_replay
 node tests/map.mjs bazel-bin/trail_replay
 ```
 
+- `//:trail_server` and `//:trail_replay` are proved, which takes several minutes. `//:trail_server_unproved` and `//:trail_replay_unproved` are the same programs without the proofs, for quick work. Only deploy `//:trail_server`.
 - `tests/golden.mjs` replays recorded sessions and compares everything each player is sent. After changing a rule on purpose, run it with `update` and commit the new recordings.
 - `tests/connected.mjs API SERVER` runs the server with the real API.
 - `tests/page.mjs SERVER` plays the page in headless Chrome, as a hiker and as a snake. Any script error fails it. It also takes the address of a running local practice, such as `http://localhost:8787`. Set `CHROME_BIN` if Chrome is outside its default location.
