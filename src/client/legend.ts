@@ -38,7 +38,7 @@ export function setupLegend({audio,playing}: {audio: Audio, playing: () => boole
   // Nothing here is drawn before the first answer.
   let data: Legend=null!, tab: keyof typeof pages="finds", busy=false, tasks: Contract[]=[];
   let earned: Earned={xp:0,amber:0,finds:0,best:null,ranks:0};
-  let lastTell=0;
+  let lastTell=0, lastFull=-Infinity;
 
   async function ask(body?: CampAct) {
     data=body ? await api("POST /legend",body) : await api("GET /legend");
@@ -174,9 +174,16 @@ export function setupLegend({audio,playing}: {audio: Audio, playing: () => boole
       $("satchel").replaceChildren(...mine.satchel.map(rarity=>make("i","rarity-"+rarity)));
       $("satchel").setAttribute("aria-label",mine.satchel.length+" finds carried");
     }
+    const full=mine.satchel.length>=mine.room;
     setText($("satchel-note"),!mine.satchel.length ? "Satchel empty · Look for glints" :
-      mine.satchel.length>=mine.room ? "Satchel full · Bank it" :
+      full ? "Satchel full · Bank it" :
       you.role==="hiker" ? "Bank at a cabin or gate" : "Hide or slip into a log to bank");
+    $("satchel-note").classList.toggle("full",full);
+    // Say why a find stays on the ground, which otherwise looks like a fault.
+    if (full && performance.now()-lastFull>8000 && mine.glints.some(([,x,z])=>Math.hypot(x-you.x,z-you.z)<1.7)) {
+      lastFull=performance.now();
+      toast("lost","Your satchel is full",you.role==="hiker" ? "Bank at a cabin or an east gate to make room" : "Hide in cover or slip into a log to make room");
+    }
     const omen=view.omen;
     $("omen").hidden=!omen;
     if (omen) {

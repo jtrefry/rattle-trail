@@ -1427,4 +1427,36 @@ mod tests {
         let names: Vec<&str> = game.board.iter().filter(|row| row.name == "MossyOtter").map(|row| row.account.as_str()).collect();
         assert_eq!(names, ["bb"]);
     }
+
+    #[test]
+    fn a_mine_gives_up_its_finds_until_the_satchel_is_full() {
+        let mut game = trail("hiker");
+        // Every open spot a hiker can stand on in both mines, a step apart.
+        let mut taken = 0;
+        for mine in [-480.0, -680.0] {
+            for i in -60..60_i32 {
+                for j in 0..120_i32 {
+                    let (x, z) = (mine + f64::from(i), f64::from(j));
+                    if mine_index(x).is_none() || blocked(pt(x, z), Role::Hiker) {
+                        continue;
+                    }
+                    step_to(&mut game, x, z);
+                    let Some(glint) = game.player(1).unwrap().run.glints.first().cloned() else { continue };
+                    let held = game.player(1).unwrap().run.satchel.len();
+                    step_to(&mut game, glint.at.x, glint.at.z);
+                    let run = &game.player(1).unwrap().run;
+                    if held < SATCHEL {
+                        assert!(run.satchel.len() > held, "stuck at {x}, {z}");
+                        taken += 1;
+                    } else {
+                        // It stays there, so that banking makes it worth coming back.
+                        assert_eq!(run.satchel.len(), SATCHEL);
+                        assert!(run.glints.iter().any(|other| other.id == glint.id));
+                    }
+                }
+            }
+        }
+        assert!(taken >= 10, "{taken}");
+        assert_eq!(game.player(1).unwrap().run.satchel.len(), SATCHEL);
+    }
 }
