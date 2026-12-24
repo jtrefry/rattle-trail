@@ -103,6 +103,15 @@ try {
   await page.shown("outfit");
   await page.run(`document.getElementById("look-shirt").value="rust"`);
   await page.picture("outfit");
+  // On a small screen the buttons are folded into one, and fold after a choice.
+  const small=await page.run(`matchMedia("(max-width:800px), (pointer:coarse)").matches`);
+  const folded=()=>page.run(`document.getElementById("tools-toggle").getAttribute("aria-expanded")==="false"`);
+  const choose=async id=>{
+    assert.equal(await folded(),small,"the buttons are folded only on a small screen");
+    if (small) await page.click("tools-toggle");
+    await page.click(id);
+    assert.equal(await folded(),small);
+  };
   for (const role of ["hiker","snake"]) {
     await page.click(role);
     await page.click("start");
@@ -113,15 +122,15 @@ try {
     await page.hold("w","the "+role+" move",async()=>await place()!==from);
     assert.match(await page.text("stats-row"),/pts/);
     await page.picture(role);
-    await page.click("map-btn");
+    await choose("map-btn");
     await page.shown("map");
     await page.picture(role+"-map");
     await page.run(`document.getElementById("map").close()`);
-    await page.click("menu-btn");
+    await choose("menu-btn");
     await page.click("menu-ranks");
     await until("the scores",async()=>!/Loading|unavailable/.test(await page.text("rank-scope")));
     await page.run(`document.querySelectorAll("dialog[open]").forEach(dialog=>dialog.close())`);
-    await page.click("leave");
+    await choose("leave");
     await page.click("depart-confirm");
     await page.shown("outfit");
     console.log("played as a "+role+", "+Math.round(performance.now()/1000)+" s in");

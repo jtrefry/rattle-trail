@@ -49,6 +49,7 @@ pub fn play(page: &mut Html) {
 /// The run so far, at the top left.
 fn readout(page: &mut Html) {
     page.element("div", &[("class", "hud"), ("id", "stats")], |part| {
+        part.element_text("button", &[("type", "button"), ("id", "stats-toggle"), ("aria-controls", "stats")], "");
         part.element_text("strong", &[("id", "objective")], "");
         part.element_text("div", &[("id", "meters")], "");
         part.element("div", &[("class", "track")], |part| {
@@ -91,6 +92,7 @@ fn readout(page: &mut Html) {
 /// Buttons for the bag, the journal, the map, and the menu.
 fn tools(page: &mut Html) {
     page.element("div", &[("id", "tools")], |part| {
+        part.element_text("button", &[("type", "button"), ("id", "tools-toggle"), ("aria-controls", "tools")], "");
         part.element_text("button", &[("id", "torch"), ("hidden", "")], "Extinguish torch");
         part.element("button", &[("id", "bag-btn"), ("hidden", "")], |button| {
             button.element("svg", &[("width", "18"), ("height", "18"), ("viewBox", "0 0 24 24"), ("fill", "none"), ("stroke", "currentColor"), ("stroke-width", "1.7"), ("aria-hidden", "true")], |svg| {

@@ -28,8 +28,8 @@ const special = (snake: Snake) => snake.epic ? "Epic "+words(snake.epic) : snake
 export const countOf = (count: number) => `${count} snake${count===1 ? "" : "s"}`;
 
 export function setupDen({ snakes, refresh, you, send }: Den) {
-  /** On the trail the standard snake is there to become, too. */
-  const shown = (): Snake[] => you() ? [...snakes(),{ ...STANDARD }] : snakes();
+  /** On the trail, an owner can become the standard snake, too. */
+  const shown = (): Snake[] => you() && snakes().length ? [...snakes(),{ ...STANDARD }] : snakes();
 
   function become(role: "hiker" | "snake", snakeId="") {
     for (const id of ["portrait","den","menu"] as const) $(id).close();
@@ -48,7 +48,7 @@ export function setupDen({ snakes, refresh, you, send }: Den) {
   function draw() {
     const now = you(), owned = snakes().length;
     $("den-count").textContent = owned ? `You own ${countOf(owned)}.` : "You have no snakes yet. Find a newborn on the trail and claim it.";
-    $("den-hint").textContent = now ? "Choose one to see it up close, or to become it where you stand." : "Choose one to see it up close.";
+    $("den-hint").textContent = !owned ? "Then you can become it, in the middle of a hike." : now ? "Choose one to see it up close, or to become it where you stand." : "Choose one to see it up close.";
     $("den-hiker").hidden = now?.role!=="snake";
     $("den-list").replaceChildren(...shown().map((snake,index)=>{
       const card = document.createElement("button"), image = document.createElement("img");

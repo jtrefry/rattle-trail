@@ -139,31 +139,39 @@ export async function testAccounts(url,origin,claim) {
   console.log("a player chooses among their own snakes, or takes the standard one");
 
   // On the trail, a hiker becomes one of their own snakes, and nobody else's.
-  const hiker=await away.join("hiker");
-  assert.equal(hiker.type,"view");
-  const said=[];
-  hiker.socket.onmessage=({data})=>said.push(JSON.parse(data));
-  const hear=async(what,check)=>{
-    for (let i=0;i<100;i++) {
-      const found=said.find(check);
-      if (found) return found;
-      await new Promise(resolve=>setTimeout(resolve,50));
+  const walkOut=async who=>{
+    const {type,you,socket}=await who.join("hiker"), said=[];
+    assert.equal(type,"view");
+    socket.onmessage=({data})=>said.push(JSON.parse(data));
+    const hear=async(what,check)=>{
+      for (let i=0;i<100;i++) {
+        const found=said.find(check);
+        if (found) return found;
+        await new Promise(resolve=>setTimeout(resolve,50));
+      }
+      throw new Error("never heard "+what);
+    };
+    const morph=(role,snakeId)=>socket.send(JSON.stringify({type:"morph",role,snakeId}));
+    // Snakes are barred from the trailheads.
+    morph("snake","");
+    await hear("the rule about gates",({message})=>message?.startsWith("Snakes are not allowed"));
+    let here=you;
+    for (let i=0;i<200 && here.x<-98;i++) {
+      socket.send(JSON.stringify({type:"move",x:here.x+1,z:10}));
+      await new Promise(resolve=>setTimeout(resolve,70));
+      here=said.findLast(({type})=>type==="view")?.you ?? here;
     }
-    throw new Error("never heard "+what);
+    assert.ok(here.x>=-98,"walked out, to "+here.x);
+    await new Promise(resolve=>setTimeout(resolve,300));
+    return {socket,said,hear,morph,here:said.findLast(({type})=>type==="view").you};
   };
-  const morph=(role,snakeId)=>hiker.socket.send(JSON.stringify({type:"morph",role,snakeId}));
-  // Snakes are barred from the trailheads, so walk out first.
-  morph("snake",mine[0]);
-  await hear("the rule about gates",({message})=>message?.startsWith("Snakes are not allowed"));
-  let here=hiker.you;
-  for (let i=0;i<200 && here.x<-98;i++) {
-    hiker.socket.send(JSON.stringify({type:"move",x:here.x+1,z:10}));
-    await new Promise(resolve=>setTimeout(resolve,70));
-    here=said.findLast(({type})=>type==="view")?.you ?? here;
-  }
-  assert.ok(here.x>=-98,"walked out, to "+here.x);
-  await new Promise(resolve=>setTimeout(resolve,300));
-  here=said.findLast(({type})=>type==="view").you;
+  const newcomer=await walkOut(await browser(url).guest());
+  newcomer.morph("snake","");
+  await newcomer.hear("a refusal",({message})=>message?.startsWith("Claim a newborn first"));
+  assert.ok(newcomer.said.every(({type,you})=>type!=="view" || you.role==="hiker"));
+  newcomer.socket.close();
+  console.log("a player with no snake cannot become one");
+  const hiker=await walkOut(away), {said,hear,morph,here}=hiker;
   morph("snake",theirs);
   await hear("a refusal",({message})=>message?.startsWith("That snake could not be loaded"));
   assert.ok(said.every(({type,you})=>type!=="view" || you.role==="hiker"));

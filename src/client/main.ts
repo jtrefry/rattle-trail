@@ -19,6 +19,7 @@ import { AMETHYST, GUIDE, knownForms, leadFor, needsStone, tracking } from "../f
 import { createAudio } from "./audio.ts";
 import { isNight } from "./music.ts";
 import { setupMusic } from "./music-controls.ts";
+import { setupPanels } from "./panels.ts";
 import { BANKS, CAST_MS, castPoint, gathering, nearFishing } from "../fishing.ts";
 import { fissureAt } from "../passages.ts";
 import { tools, cabinName, nearHatch } from "../pack.ts";
@@ -393,6 +394,7 @@ function fillBag() {
     "Select a tool to equip it. Select it again to stow it. The trail stays live while your bag is open.";
 }
 
+setupPanels();
 $("menu-btn").onclick = () => $("menu").showModal();
 for (const button of document.querySelectorAll<HTMLButtonElement>(".close")) button.onclick = () => button.closest("dialog")!.close();
 $("resume").onclick = () => $("menu").close();
@@ -411,6 +413,8 @@ $("again").onclick = () => returnToCamp();
 $("full-again").onclick = () => { $("full").close(); start(); };
 $("rerun").onclick = () => { returnToCamp(); start(); };
 $("result").oncancel = event => event.preventDefault();
+// A long press on a phone would open the browser's menu, and let go of the button.
+play.addEventListener("contextmenu",event=>event.preventDefault());
 for (const button of document.querySelectorAll<HTMLButtonElement>("#pad button")) {
   button.onpointerdown = event => {
     button.setPointerCapture(event.pointerId);

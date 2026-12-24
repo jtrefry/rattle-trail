@@ -135,7 +135,8 @@ impl Game {
     }
 
     /// Change form where the player stands. `owned` is the snake they asked
-    /// for, if the API says it is theirs.
+    /// for, if the API says it is theirs. For the standard snake it is any
+    /// snake of theirs, since only an owner may change into one.
     pub fn morph(&mut self, key: Key, data: &Value, owned: Option<Value>) {
         if !self.may_morph(key, data) {
             return;
@@ -146,14 +147,20 @@ impl Game {
         let mut snake = None;
         if matches!(role, Role::Snake) {
             let id = wanted(data);
+            let standard = id == LOANER;
             let mine = if self.practice {
-                self.practice_snakes(&account).into_iter().find(|snake| snake.id == id)
+                self.practice_snakes(&account).into_iter().find(|snake| standard || snake.id == id)
             } else {
                 owned.map(SnakeInfo::new)
             };
-            if mine.is_none() && id != LOANER {
-                return self.notice(key, "That snake could not be loaded. Try again.");
-            }
+            let Some(mine) = mine else {
+                return self.notice(key, if standard {
+                    "Claim a newborn first. Then you can become a snake."
+                } else {
+                    "That snake could not be loaded. Try again."
+                });
+            };
+            let mine = if standard { SnakeInfo::local() } else { mine };
             let taken = self.players.iter().any(|other| {
                 other.key != key
                     && other.snake.as_ref().map_or(false, |snake| snake.individual() && snake.id == id)
@@ -161,7 +168,7 @@ impl Game {
             if taken {
                 return self.notice(key, "That snake is already on the trail");
             }
-            snake = Some(mine.unwrap_or_else(SnakeInfo::local));
+            snake = Some(mine);
         }
         self.release(Angler::Player(key));
         self.release(Angler::Trainer(key));
@@ -224,7 +231,7 @@ impl Game {
     }
 }
 
-/// The snake every player may use.
+/// The standard snake.
 const LOANER: &str = "local";
 
 fn role_in(data: &Value) -> Role {
@@ -293,8 +300,16 @@ mod tests {
         let mut game = hike();
         change(&mut game, TO_SNAKE, None);
         assert!(game.player(1).unwrap().hiker());
-        change(&mut game, "{\"type\":\"morph\",\"role\":\"snake\",\"snakeId\":\"\"}", None);
-        assert!(!game.player(1).unwrap().hiker());
+    }
+
+    #[test]
+    fn the_standard_snake_is_only_for_a_player_who_owns_one() {
+        let standard = "{\"type\":\"morph\",\"role\":\"snake\",\"snakeId\":\"\"}";
+        let mut game = hike();
+        change(&mut game, standard, None);
+        assert!(game.player(1).unwrap().hiker());
+        change(&mut game, standard, Some(SEVEN));
+        assert_eq!(game.player(1).unwrap().snake.as_ref().unwrap().id, LOANER);
     }
 
     #[test]
