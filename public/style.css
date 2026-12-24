@@ -474,13 +474,14 @@ dialog>.close~h2,dialog>.close~small,dialog>.close~.folio { padding-right:44px }
 #stats.folded>:is(.track,#banked,#honors,#kit,#legend,#tasks) { display:none }
 @media(max-width:800px) { #tools-toggle { order:-1 } #stats-toggle { margin:-5px -6px 0 4px } }
 
-/* The folded corner that leads to GitHub. On the trail the buttons make room
-   for it. A small screen has buttons in that corner, and a stray tap would
-   leave the game, so there it shows only on the first screen. */
+/* The folded corner that leads to GitHub, as dark as the buttons so that it
+   never glares. On the trail the buttons make room for it. A small screen has
+   buttons in that corner, and a stray tap would leave the game, so there it
+   shows only on the first screen. */
 #source { position:absolute; top:0; right:0; z-index:5; width:80px; height:80px; clip-path:polygon(0 0,100% 0,100% 100%) }
-#source svg { display:block; width:100%; height:100%; fill:var(--ink) }
-#source .fold { fill:var(--gold); transition:fill .15s }
-#source:is(:hover,:focus-visible) .fold { fill:var(--cream) }
+#source svg { display:block; width:100%; height:100%; fill:#c9c6ae }
+#source .fold { fill:#112b29; transition:fill .15s }
+#source:is(:hover,:focus-visible) .fold { fill:#25423a }
 #source .arm { transform-origin:130px 106px }
 #source:is(:hover,:focus-visible) .arm { animation:wave .56s ease-in-out }
 @keyframes wave { 20%,60% { transform:rotate(-25deg) } 40%,80% { transform:rotate(10deg) } }
