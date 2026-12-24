@@ -83,6 +83,8 @@ web::routes! { App {
     GET "/assets/{file}" public => pages::hashed,
     GET "/avatars/{file}" public => pages::avatar,
     GET "/animations/{file}" public => pages::animation,
+    /// Music: the loops made by tools/music
+    GET "/music/{file}" public => pages::music,
     GET "/{file}" public => pages::plain,
 } }
 

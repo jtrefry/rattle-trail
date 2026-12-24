@@ -154,6 +154,8 @@ export interface Ids {
   "menu-ranks": HTMLButtonElement;
   "menu-bite": HTMLButtonElement;
   "mute": HTMLButtonElement;
+  "music": HTMLLabelElement;
+  "music-volume": HTMLInputElement;
   "zoom": HTMLDivElement;
   "zoom-out": HTMLButtonElement;
   "zoom-reset": HTMLButtonElement;

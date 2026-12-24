@@ -4,6 +4,10 @@ Everything a hiker or a snake can do, in detail. **How to play**, at camp and in
 
 Some parts below are for the practice game on your own machine, and say so.
 
+## Music and sound
+
+The music follows where you are: camp, the trail by day or night, and the mines. It gives way when a snake rattles, and drums join in when one is close. Turn it down or off in the menu, or with **Mute music** at camp. Rattles are how you hear a snake before you see it, so think twice before you choose **Mute sounds**.
+
 ## Your first hike
 
 Practice records go in `server/data`. Enter a trail name and select **Continue**. Your hiker, snakes and cumulative score across both roles are saved for that browser on this machine. A second browser profile joins the same game as another player.

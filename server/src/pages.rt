@@ -32,6 +32,7 @@ pub struct Pages {
     root: Assets,
     avatars: Assets,
     animations: Assets,
+    music: Assets,
 }
 
 impl Pages {
@@ -46,6 +47,7 @@ impl Pages {
             root,
             avatars: Assets::load_dir("/avatars", &dir.join("avatars"))?,
             animations: Assets::load_dir("/animations", &dir.join("animations"))?,
+            music: Assets::load_dir("/music", &dir.join("music"))?,
         })
     }
 }
@@ -69,6 +71,10 @@ pub fn avatar(State(app): State<App>, Path(file): Path<String>, headers: HeaderM
 
 pub fn animation(State(app): State<App>, Path(file): Path<String>, headers: HeaderMap) -> Response {
     app.pages.animations.respond_plain(&file, A_DAY, &headers)
+}
+
+pub fn music(State(app): State<App>, Path(file): Path<String>, headers: HeaderMap) -> Response {
+    app.pages.music.respond_plain(&file, A_DAY, &headers)
 }
 
 /// A file by its plain name. A script must match the game that starts it.

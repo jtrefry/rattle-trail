@@ -3,3 +3,4 @@ node_modules/
 dist/
 /Rattle-Trail.zip
 .env*
+__pycache__/

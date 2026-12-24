@@ -58,6 +58,13 @@ fn menu(page: &mut Html) {
             part.element_text("button", &[("id", "menu-ranks"), ("hidden", "")], "Leaderboard");
             part.element_text("button", &[("id", "menu-bite"), ("hidden", "")], "Last snake that bit you");
             part.element_text("button", &[("id", "mute")], "Mute sounds");
+            part.element("label", &[("id", "music")], |label| {
+                label.text("Music");
+                label.void(
+                    "input",
+                    &[("id", "music-volume"), ("type", "range"), ("min", "0"), ("max", "100"), ("step", "5"), ("value", "60")],
+                );
+            });
             part.element("div", &[("id", "zoom")], |part| {
                 part.element_text("button", &[("id", "zoom-out"), ("aria-label", "Zoom out")], "−");
                 part.element_text("button", &[("id", "zoom-reset")], "Reset zoom");

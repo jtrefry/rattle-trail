@@ -423,6 +423,7 @@ dialog>.close~h2,dialog>.close~small,dialog>.close~.folio { padding-right:44px }
 #how details { margin:0; border-top:1px solid var(--line) }
 #how summary { padding:.7rem .5rem; font-weight:650 }
 #how details p { margin:0; padding:0 .5rem .9rem }
+#music { display:flex; align-items:center; gap:1rem; padding:.2rem .4rem; font-weight:650 } #music input { flex:1; min-width:0; accent-color:var(--gold) }
 #zoom { display:flex; gap:var(--gap) } #zoom #zoom-reset { flex:1; white-space:nowrap }
 #tip { left:50%; bottom:28%; z-index:3; transform:translateX(-50%); display:flex; align-items:center; gap:1rem; width:max-content; max-width:min(520px,92vw); padding:.9rem 1.1rem; border:1px solid var(--gold); border-radius:8px; background:#1d211bf5; box-shadow:0 8px 30px #0008 }
 #tip strong { display:block; color:var(--gold) } #tip span { font-size:.9rem }

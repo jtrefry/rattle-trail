@@ -57,6 +57,7 @@ fn sign_in(page: &mut Html) {
                 "Sign in with a passkey",
             );
             part.element_text("button", &[("class", "plain how-open"), ("type", "button")], "How to play");
+            music(part);
         });
         form.element("div", &[("id", "no-passkey"), ("role", "status"), ("hidden", "")], |part| {
             part.element_text(
@@ -73,12 +74,18 @@ fn sign_in(page: &mut Html) {
     });
 }
 
+/// Turns the music on or off, wherever the player is before the trail.
+fn music(page: &mut Html) {
+    page.element_text("button", &[("class", "plain music"), ("type", "button")], "Mute music");
+}
+
 /// Camp: the player's progress, and who to play as.
 fn camp(page: &mut Html) {
     page.element("section", &[("id", "outfit"), ("hidden", "")], |section| {
         section.element("div", &[("class", "bar")], |part| {
             part.element_text("button", &[("id", "back"), ("class", "plain")], "← Back");
             part.element_text("button", &[("class", "plain how-open"), ("id", "open-how")], "How to play");
+            music(part);
             part.element_text("button", &[("class", "plain"), ("id", "account-button"), ("hidden", "")], "Account");
         });
         section.element_text("h2", &[("id", "player-name")], "");
