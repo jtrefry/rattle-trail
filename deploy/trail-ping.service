@@ -1,0 +1,22 @@
+# Copyright 2026 James Trefry
+# SPDX-License-Identifier: MIT
+
+[Unit]
+Description=Tell the outside alarm that the game is well
+
+[Service]
+Type=oneshot
+ExecStart=/opt/rattle/trail-ping.sh
+EnvironmentFile=/etc/rattle/ping.env
+DynamicUser=yes
+TimeoutStartSec=50
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6
+MemoryDenyWriteExecute=yes
+CapabilityBoundingSet=

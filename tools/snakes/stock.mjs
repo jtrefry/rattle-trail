@@ -7,10 +7,10 @@
 //   npm run snakes           draw 10
 //   npm run snakes -- 10000  draw them all, which takes most of a day
 //   npm run snakes -- --count  only say how many are ready
-//   npm run snakes -- --to production 1000   for the production trail
+//   npm run snakes -- --to elsewhere 1000   for another trail
 //
-// DEPLOY_HOST comes from .env.testnet, or for --to NAME from .env.NAME. Each
-// trail has its own snakes: one drawn for testnet is not in production.
+// DEPLOY_HOST comes from .env.production, or for --to NAME from .env.NAME. Each
+// trail has its own snakes.
 // Stopping early is safe: the next run draws the snakes that were left. Each
 // snake is sent as soon as it is drawn, and nothing stays on this computer.
 import {spawn} from "node:child_process";
@@ -24,14 +24,14 @@ import {STAGES,studio} from "./draw.mjs";
 
 const root=fileURLToPath(new URL("../..",import.meta.url));
 const words=process.argv.slice(2), named=words.indexOf("--to");
-const target=named<0 ? "testnet" : words.splice(named,2)[1] ?? "";
+const target=named<0 ? "production" : words.splice(named,2)[1] ?? "";
 const wish=words[0] || "10", only=wish==="--count";
 
 function stop(message) { console.error("Stopped: "+message); process.exit(1); }
-if (!/^[a-z]+$/.test(target)) stop("name the trail after --to, such as production.");
+if (!/^[a-z]+$/.test(target)) stop("name the trail after --to, such as testnet.");
 const settings=join(root,".env."+target);
 // The file wins: a DEPLOY_HOST left over in the terminal may be another trail's.
-const env={...process.env,...existsSync(settings) ? parseEnv(readFileSync(settings,"utf8")) : target==="testnet" ? {} : {DEPLOY_HOST:""}};
+const env={...process.env,...existsSync(settings) ? parseEnv(readFileSync(settings,"utf8")) : target==="production" ? {} : {DEPLOY_HOST:""}};
 if (!env.DEPLOY_HOST) stop(`set DEPLOY_HOST in .env.${target}.`);
 if (!only && !(/^\d+$/.test(wish) && wish>=1 && wish<=10_000)) stop("ask for 1 to 10000 snakes.");
 

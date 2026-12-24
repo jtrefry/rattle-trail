@@ -20,7 +20,7 @@ jobs:
     timeout-minutes: 5
     strategy:
       matrix:
-        host: [testnet.rattletrail.com, linode.rattletrail.com]
+        host: [rattletrail.com, linode.rattletrail.com]
     steps:
       - name: Health check
         run: |

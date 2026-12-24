@@ -3,7 +3,7 @@
 // Walk through a running connected trail as a new player: sign in,
 // save a look, read the API, and join over the WebSocket in both roles.
 //
-//   node deploy/smoke.mjs https://testnet.rattletrail.com
+//   node deploy/smoke.mjs https://rattletrail.com
 import assert from "node:assert/strict";
 
 const base=new URL(process.argv[2] || "http://127.0.0.1:8787");

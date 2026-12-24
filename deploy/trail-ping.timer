@@ -1,0 +1,13 @@
+# Copyright 2026 James Trefry
+# SPDX-License-Identifier: MIT
+
+[Unit]
+Description=Check the game and ping the outside alarm every minute
+
+[Timer]
+OnBootSec=60
+OnCalendar=*-*-* *:*:30 UTC
+AccuracySec=5
+
+[Install]
+WantedBy=timers.target

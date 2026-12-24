@@ -19,7 +19,7 @@ flowchart LR
 - **Firewall:** `rattle-trail-test-fw`. Ports 80 and 443 accept only Cloudflare's ranges. SSH accepts only the admin address, with keys only.
 - **TLS:** Cloudflare SSL mode Full (strict). Caddy serves a Cloudflare Origin CA certificate. Its private key was made on the server and never left it.
 - **Services:** [`trail-server.service`](trail-server.service) and [`trail-api.service`](trail-api.service) are hardened systemd units that run as throwaway users. Binaries and the page's files are in `/opt/rattle`, records in `/var/lib/rattle-trail` and `/var/lib/rattle-trail-api`. [`rattle-service.service`](rattle-service.service) is the template for another one.
-- **Pictures:** `/var/lib/rattle-pictures`, served by Caddy. Make the folder once: `install -d -m 755 /var/lib/rattle-pictures`. Backups leave it out.
+- **Pictures:** `/var/lib/rattle-pictures`, served by Caddy. Make the folder once: `install -d -m 755 /var/lib/rattle-pictures`. The nightly backup leaves it out, and Linode's backup has it.
 - **Address:** `SITE_ORIGIN` in `trail-server.service` is where players open the page. Passkeys belong to that host for good, so a new address means new passkeys for everyone.
 - **Secrets:** `/etc/rattle/trail-server.env` and `/etc/rattle/trail-api.env`, readable by root only. The keys were made on the server. Never replace `SESSION_SECRET` without need: it signs everybody out, and guests without a passkey would lose their accounts.
 
@@ -31,7 +31,7 @@ Build on the build VM from merged `main`, copy the binaries here, then, from the
 export DEPLOY_HOST=user@server
 DEPLOY_PORT=8082 deploy/deploy.sh path/to/trail_api trail-api /ready
 PUBLIC=public deploy/deploy.sh path/to/trail_server trail-server
-node deploy/smoke.mjs https://testnet.rattletrail.com
+node deploy/smoke.mjs https://rattletrail.com
 ```
 
 The script checks the checksum on the server, keeps the old binary, restarts the service, and waits for `/health`. If the new binary is not healthy within 10 seconds, it puts the old one back. A trail server deploy replaces the page's files in the same step.
@@ -88,17 +88,19 @@ The trail takes its newborns from a stock of drawn snakes, at random. On a Mac w
 npm run snakes              draw 10
 npm run snakes -- 10000     draw them all
 npm run snakes -- --count   how many are ready
-npm run snakes -- --to production 1000
+npm run snakes -- --to elsewhere 1000
 ```
 
-Without `--to`, they go to testnet. Each trail has its own snakes.
+Without `--to`, they go to production. Each trail has its own snakes.
 
-A snake takes about 4 seconds to draw, plus the time to send about 1.3 MB. Each is sent as soon as it is drawn, and none stay on the Mac. Stopping early is safe: the next run draws the snakes that were left. It uses `DEPLOY_HOST` from a file named `.env.testnet`, or `.env.production`, in the repo root, which git ignores. The API's key is read on the server and never leaves it.
+A snake takes about 4 seconds to draw, plus the time to send about 1.3 MB. Each is sent as soon as it is drawn, and none stay on the Mac. Stopping early is safe: the next run draws the snakes that were left. It uses `DEPLOY_HOST` from a file named `.env.production`, or `.env.elsewhere`, in the repo root, which git ignores. The API's key is read on the server and never leaves it.
 
 ## Backups
 
-`trail-backup.timer` saves all records every night to `/var/backups/rattle` and keeps two weeks. This is for testnet only: it protects against a bad change, not against losing the server. Production will also keep backups off the server, set up before it opens. To restore, stop both services, unpack an archive in `/var/lib/private`, and start them again.
+`trail-backup.timer` saves all records every night to `/var/backups/rattle` and keeps two weeks. It protects against a bad change. Linode Backups copy the whole server every day, off the server, in case it is lost. To restore records, stop both services, unpack an archive in `/var/lib/private`, and start them again.
 
 ## Uptime
 
-[`uptime.yml`](../.github/workflows/uptime.yml) checks `/health`, the page, and the sign-in check on the live trail every 15 minutes. A failed run emails the repository owner. Add hosts to its matrix as they go live.
+[`uptime.yml`](../.github/workflows/uptime.yml) checks `/health`, the page, and the sign-in check on the live trail every 15 minutes. A failed run emails the repository owner. Add hosts to its matrix as they go live. GitHub can be hours late, so it is only the second alarm.
+
+The first is [`trail-ping.timer`](trail-ping.timer). Every minute the server checks Caddy, the trail and the API, and then sends one plain request to a check at healthchecks.io, which emails the owner about 10 minutes after the requests stop. None of its code runs here. The check's address is a secret: `HEALTHCHECK_URL` in `/etc/rattle/ping.env`, readable by root only. Before planned work, pause the check on its page.
