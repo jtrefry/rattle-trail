@@ -1,0 +1,134 @@
+# Copyright 2026 James Trefry
+# SPDX-License-Identifier: MIT
+
+# Put main on rattletrail.com. Start it by hand: Actions, Deploy to production,
+# Run workflow. It takes the programs that "Build and check" built and tested
+# from the same commit, waits for the owner's approval, and publishes them as a
+# signed release. The server installs it by itself: see deploy/update.sh.
+name: Deploy to production
+
+on: workflow_dispatch
+
+concurrency:
+  group: deploy-production
+
+permissions:
+  contents: read
+
+jobs:
+  collect:
+    name: Find the tested build
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - name: Check out the game
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Take the programs that passed every check on this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [ "$GITHUB_REF" = refs/heads/main ] || { echo "::error::Only main can be deployed."; exit 1; }
+          run=$(gh run list --workflow test.yml --branch main --commit "$GITHUB_SHA" --event push --status success \
+            --json databaseId --jq '.[0].databaseId // empty')
+          [ -n "$run" ] || { echo "::error::\"Build and check\" has not passed on main at $GITHUB_SHA. Wait for it, then deploy again."; exit 1; }
+          gh run download "$run" --name trail_api --name trail_server --dir bin ||
+            { echo "::error::The tested programs are no longer kept. Run \"Build and check\" on main again, then deploy."; exit 1; }
+
+      # The same commit always gives the same file.
+      - name: Pack the release
+        run: |
+          mkdir -p release out
+          install -m 755 bin/trail_api/trail_api release/trail-api
+          install -m 755 bin/trail_server/trail_server release/trail-server
+          cp -R public release/public
+          tar --sort=name --owner=0 --group=0 --numeric-owner --mtime="@$(git log -1 --format=%ct)" \
+            --mode='u+rwX,go+rX,go-w' -C release -cf - . | gzip -n9 >out/release.tar.gz
+          sha256sum out/release.tar.gz release/trail-api release/trail-server
+
+      - name: Say what would change
+        run: |
+          now=$(curl -fsS --max-time 20 https://rattletrail.com/release.json | jq -r '.commit | select(test("^[0-9a-f]{40}$"))' || true)
+          {
+            echo "### Deploy $(git log -1 --format=%h) to production"
+            echo
+            if [ -n "$now" ] && git merge-base --is-ancestor "$now" HEAD; then
+              echo "Changes since what is live, $(git log -1 --format=%h "$now"):"
+              echo
+              git log --first-parent --format='- %h %s%n%w(0,2,2)%b' "$now..HEAD"
+            else
+              echo "What is live is not known. The newest change:"
+              echo
+              git log -1 --format='- %h %s%n%w(0,2,2)%b'
+            fi
+          } >>"$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: release
+          path: out/release.tar.gz
+          retention-days: 14
+
+  deploy:
+    name: Deploy
+    needs: collect
+    runs-on: ubuntu-24.04
+    # The owner approves here, and only then is the signing key in reach.
+    environment:
+      name: production
+      url: https://rattletrail.com
+    permissions:
+      contents: write
+    steps:
+      - name: Check out the game
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: release
+
+      - name: Sign the release
+        env:
+          RELEASE_KEY: ${{ secrets.RELEASE_KEY }}
+        run: |
+          # Every attempt has a higher number than the one before.
+          number=$((GITHUB_RUN_NUMBER * 100 + GITHUB_RUN_ATTEMPT))
+          echo "NUMBER=$number" >>"$GITHUB_ENV"
+          jq -n --argjson number "$number" --arg commit "$GITHUB_SHA" \
+            --arg sha256 "$(sha256sum release.tar.gz | cut -d' ' -f1)" \
+            '{number: $number, commit: $commit, sha256: $sha256}' >release.json
+          key=$RUNNER_TEMP/release-key
+          trap 'rm -f "$key"' EXIT
+          (umask 077; printf '%s\n' "$RELEASE_KEY" >"$key")
+          ssh-keygen -Y sign -n rattle-trail-release -f "$key" release.json
+          ssh-keygen -Y verify -f deploy/release-signers -I deploy -n rattle-trail-release -s release.json.sig <release.json
+
+      - name: Publish it
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "live-$NUMBER" release.json release.json.sig release.tar.gz --latest \
+            --target "$GITHUB_SHA" --title "Live $NUMBER" \
+            --notes "Deployed to https://rattletrail.com from $GITHUB_SHA."
+
+      - name: Wait for the server to install it
+        run: |
+          for i in $(seq 1 60); do
+            now=$(curl -fsS --max-time 10 https://rattletrail.com/release.json 2>/dev/null || true)
+            if [ "$(jq -r .number <<<"$now" 2>/dev/null)" = "$NUMBER" ]; then
+              echo "$now"
+              [ "$(jq -r .state <<<"$now")" = live ] && exit 0
+              echo "::error::The new release was not healthy. The server says: $(jq -r .state <<<"$now")."
+              exit 1
+            fi
+            sleep 5
+          done
+          echo "::error::The server has not installed the release after 5 minutes. On it, see: journalctl -u trail-update"
+          exit 1

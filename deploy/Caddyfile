@@ -60,6 +60,13 @@ rattletrail.com {
 		header X-Content-Type-Options nosniff
 		file_server
 	}
+
+	# What is live, written by update.sh.
+	handle /release.json {
+		root * /var/lib/rattle-release/public
+		header Cache-Control no-store
+		file_server
+	}
 	import trail
 }
 

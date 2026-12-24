@@ -1,0 +1,13 @@
+# Copyright 2026 James Trefry
+# SPDX-License-Identifier: MIT
+
+[Unit]
+Description=Look for a new release every minute
+
+[Timer]
+OnBootSec=90
+OnUnitInactiveSec=60
+AccuracySec=5
+
+[Install]
+WantedBy=timers.target
