@@ -112,6 +112,9 @@ type Chips = THREE.Mesh<THREE.BufferGeometry, THREE.Material>[] & { stamp: numbe
 
 const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
+/** How far the view from behind can tilt up, in radians. */
+const LOOK_UP = -0.9;
+
 export function createWorld(canvas: HTMLCanvasElement) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
   renderer.shadowMap.enabled = true;
@@ -173,7 +176,8 @@ export function createWorld(canvas: HTMLCanvasElement) {
   let targetPitch = pitch;
   let viewMode = "eyes";
   let zoom = 1;
-  let dragging = false;
+  /** The finger or mouse that looks around. A second finger is for the buttons. */
+  let dragging: number | null = null;
   let lastX = 0;
   let lastY = 0;
   const zoomMin = 0.28;
@@ -200,7 +204,7 @@ export function createWorld(canvas: HTMLCanvasElement) {
 
   function clampPitch(value: number) {
     const close = snakeClose();
-    const minPitch = viewMode === "eyes" ? -Math.PI / 2 : close > 0.35 || followClose() > 0.35 ? -0.2 : 0;
+    const minPitch = viewMode === "eyes" ? -Math.PI / 2 : viewMode === "trail" ? 0.55 : close > 0.35 || followClose() > 0.35 ? -0.2 : LOOK_UP;
     const maxPitch = Math.PI / 2;
     return Math.min(maxPitch, Math.max(minPitch, value));
   }
@@ -250,24 +254,25 @@ export function createWorld(canvas: HTMLCanvasElement) {
   }
 
   canvas.addEventListener("pointerdown", (event) => {
-    if (viewMode === "trail" && event.button !== 2 && !event.altKey) return;
-    dragging = true;
+    // A mouse walks with a click in the high view, and looks with the other
+    // button. A finger has one button, so a tap walks and a drag looks.
+    if (viewMode === "trail" && event.pointerType === "mouse" && event.button !== 2 && !event.altKey) return;
+    if (dragging !== null) return;
+    dragging = event.pointerId;
     lastX = event.clientX;
     lastY = event.clientY;
     canvas.setPointerCapture(event.pointerId);
   });
   canvas.addEventListener("pointerup", (event) => {
-    dragging = false;
     if (canvas.hasPointerCapture(event.pointerId)) canvas.releasePointerCapture(event.pointerId);
   });
-  window.addEventListener("pointerup", () => {
-    dragging = false;
-  });
-  canvas.addEventListener("pointercancel", () => {
-    dragging = false;
-  });
+  for (const end of ["pointerup", "pointercancel"] as const) {
+    window.addEventListener(end, (event) => {
+      if (event.pointerId === dragging) dragging = null;
+    });
+  }
   canvas.addEventListener("pointermove", (event) => {
-    if (!dragging) return;
+    if (event.pointerId !== dragging) return;
     targetYaw -= (event.clientX - lastX) * 0.005;
     targetPitch = clampPitch(targetPitch + dragPitch(viewMode,event.clientY-lastY));
     lastX = event.clientX;
@@ -394,7 +399,7 @@ export function createWorld(canvas: HTMLCanvasElement) {
       // A slight orbit lets the player see past the pack as the knees give.
       const orbit=yaw-1.03*fallView;
       const dist = Math.max(minDist, snakeView ? farDist * (1 - close) + 0.045 * grown * close : farDist-.85*fallView);
-      const outdoorPitch = viewMode === "trail" ? Math.max(pitch,.55) : you.line ? Math.max(pitch,.4) : self?.fallen ? Math.max(pitch,.12+.18*fallView) : pitch;
+      const outdoorPitch = viewMode === "trail" ? Math.max(pitch,.55) : you.line ? Math.max(pitch,.4) : self?.fallen ? Math.max(pitch,.12+.18*fallView) : followClose() > .35 ? pitch : Math.max(pitch,0);
       const cabinPitch = viewMode === "trail" ? 1.04 : .52;
       const trailPitch = THREE.MathUtils.lerp(outdoorPitch,Math.max(cabinPitch,pitch),cabinBlend);
       const near = followClose();
@@ -439,6 +444,11 @@ export function createWorld(canvas: HTMLCanvasElement) {
     const floor = surface != null ? surface + (snakeView ? 0.04 : 0.12) : groundHeight(camera.position.x, camera.position.z) + clearance;
     if (camera.position.y < floor) camera.position.y = floor;
     const look=viewMode==="eyes" ? eye.clone().add(lookDir) : focus.clone();
+    // An upright phone has buttons over the lower third, so aim under the snake.
+    if (snakeView && viewMode === "follow" && camera.aspect < 1 && !cabin) look.y -= .14*camera.position.distanceTo(focus);
+    // Below level the camera stays put behind the player and looks up instead.
+    if (viewMode === "follow" && pitch < 0 && followClose() <= .35 && !cabin)
+      look.y += Math.hypot(look.x-camera.position.x,look.z-camera.position.z)*Math.tan(-pitch);
     if(!reduceMotion) workCamera(self,you.kit!,camera,look,Date.now());
     aimCamera(look);
     ambient.intensity=indoor && focusZ<0 ? .84 : 1.25;

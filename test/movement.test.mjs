@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { stridePose } from "../src/client/run.ts";
 import { cabinCamera, insideCabin } from "../src/client/cabin-view.ts";
-import { advanceSnakeRig, dragPitch, approach, turnToward, followCrawl } from "../src/client/motion.ts";
+import { advanceSnakeRig, dragPitch, approach, turnToward, followCrawl, catchUp } from "../src/client/motion.ts";
 
 test("turns cross the angle wrap by the short arc and settle equally at 30 and 120 Hz", () => {
   const from = Math.PI-.05, to = -Math.PI+.05;
@@ -81,4 +81,15 @@ test("strike cancels momentum and plays through recovery within the 850 ms movem
     for (let i=0;i<Math.ceil(.2*fps);i++) advanceSnakeRig(rig,1/fps,false,false);
     assert.equal(motion.layer.postures[0].w,0);
   }
+});
+
+test("a drawn snake that fell behind catches up at once, and says when it cannot",()=>{
+  // Like the rig, it closes a little of the gap a step, and never backs up.
+  const rig=x=>({TL:3,leader:{x,z:0},locomote() { this.leader.x+=Math.min(.02,Math.max(0,5-this.leader.x)); }});
+  const near=rig(4.9);
+  catchUp(near,5,0);
+  assert.equal(near.leader.x,4.9,"a snake in its place is left alone");
+  const behind=rig(3.9);
+  assert.ok(catchUp(behind,5,0)<=.2);
+  assert.ok(catchUp(rig(9),5,0)>.45);
 });

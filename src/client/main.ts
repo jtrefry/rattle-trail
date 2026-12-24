@@ -417,12 +417,35 @@ $("rerun").onclick = () => { returnToCamp(); start(); };
 $("result").oncancel = event => event.preventDefault();
 // A long press on a phone would open the browser's menu, and let go of the button.
 play.addEventListener("contextmenu",event=>event.preventDefault());
-for (const button of document.querySelectorAll<HTMLButtonElement>("#pad button")) {
+const padButtons=[...document.querySelectorAll<HTMLButtonElement>("#pad button")];
+/** What each finger on the pad is holding. */
+const holding=new Map<number, string>();
+function hold(finger: number,key?: string) {
+  const last=holding.get(finger);
+  if (last===key) return;
+  holding.delete(finger);
+  if (last && ![...holding.values()].includes(last)) keys.delete(last);
+  if (key) {
+    holding.set(finger,key);
+    keys.add(key);
+  }
+}
+for (const button of padButtons) {
   button.onpointerdown = event => {
     button.setPointerCapture(event.pointerId);
-    keys.add(button.dataset.key!);
+    hold(event.pointerId,button.dataset.key);
   };
-  button.onlostpointercapture = () => keys.delete(button.dataset.key!);
+  // A thumb slides from one arrow to the next without lifting.
+  if (button.id!=="sprint-pad") button.onpointermove = event => {
+    if (!holding.has(event.pointerId)) return;
+    const far=(arrow: Element) => {
+      const {left,right,top,bottom}=arrow.getBoundingClientRect();
+      return Math.hypot(event.clientX-(left+right)/2,event.clientY-(top+bottom)/2);
+    };
+    const arrows=padButtons.filter(arrow => arrow.id!=="sprint-pad");
+    hold(event.pointerId,arrows.reduce((best,arrow) => far(arrow)<far(best) ? arrow : best).dataset.key);
+  };
+  button.onlostpointercapture = event => hold(event.pointerId);
 }
 function progressText(journal: Progress) {
   const covered = new Set([...foundForms,...savedLeads,...journal.leads]);
