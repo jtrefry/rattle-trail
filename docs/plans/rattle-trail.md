@@ -488,7 +488,6 @@ flowchart LR
 - The Rattle API stores claimed snakes, unclaimed snakes, ages, season, run scores, all-time totals, and each account's hiker look.
 - `GET /season` returns the current season and time of year.
 - The trail server times each API call and returns `apiMs` in a header, for whoever is looking into speed.
-- A trail-map speed panel calls the API's health, season, and totals through the trail server and shows API milliseconds and total milliseconds.
 - The API listens on localhost beside the trail server. The public site exposes only the reads named above.
 
 ## Scale-out if needed
