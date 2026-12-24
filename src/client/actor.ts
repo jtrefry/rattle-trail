@@ -6,6 +6,7 @@ import type * as THREE from "three";
 import type { Line } from "./api.ts";
 import type { SnakeActor } from "./snake.ts";
 import type { Leaner } from "./stagger.ts";
+import type { Croucher } from "./crouch.ts";
 
 /** Height of the ground, or of a floor, at a place. */
 export type Ground = (x: number, z: number) => number;
@@ -15,7 +16,7 @@ export type Tool = "staff" | "axe" | "knife" | "rod";
 /** A bone, and how the animation left it. */
 export type Rest = [bone: THREE.Object3D, rest: THREE.Quaternion];
 
-export interface Actor extends Omit<SnakeActor, "group" | "targetX" | "targetZ">, Leaner {
+export interface Actor extends Omit<SnakeActor, "group" | "targetX" | "targetZ">, Leaner, Croucher {
   targetX?: number;
   targetZ?: number;
   mixer?: THREE.AnimationMixer | null;

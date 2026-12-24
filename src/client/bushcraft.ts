@@ -95,12 +95,14 @@ export function carryTool(actor: Actor,tool: THREE.Object3D,lit=false,swing=0) {
   const drive=actor.armDrive || 0;
   const stride=actor.stride || 0;
   const run=stride*(actor.sprint || 0);
-  const right=new V(-.32,1.04+.085*run+.108*drive+.25*swing,
+  // A crouch takes the shoulders down, and the tools with them.
+  const low=.36*(actor.crouch || 0);
+  const right=new V(-.32,1.04-low+.085*run+.108*drive+.25*swing,
     .31-.135*stride+.235*drive+.12*swing);
   tool.position.copy(gripAt(actor,"R",right));
   tool.rotation.set(.46-.29*drive+1.03*swing,-Math.PI/2,0);
   // The left elbow absorbs most of the stride to keep the flame upright.
-  if(lit) actor.torchGrip=gripAt(actor,"L",new V(.39,1.15+.025*run-.035*drive,.35-.078*drive));
+  if(lit) actor.torchGrip=gripAt(actor,"L",new V(.39,1.15-low+.025*run-.035*drive,.35-.078*drive));
 }
 
 // The procedural rig writes attachment matrices in solver coordinates.

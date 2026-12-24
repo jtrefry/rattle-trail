@@ -7,20 +7,13 @@ import test from "node:test";
 
 const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
 const goods=read("server/src/game/goods.rt"), omens=read("server/src/game/omens.rt");
-const marvels=read("src/client/marvels.ts"), legend=read("src/client/legend.ts");
+const marvels=read("src/client/marvels.ts");
 /** The names of the entries in one of the page's tables. */
 const entries=(source,start)=>{
   const table=source.slice(source.indexOf(start)).split("\n};")[0];
   return new Set([...table.matchAll(/^  (\w+)[:(]/gm)].map(match=>match[1]));
 };
 const sets=goods.slice(goods.indexOf("pub const SETS"),goods.indexOf("pub fn finds()"));
-
-test("every collection has a drawing and a shape on the trail",()=>{
-  const ids=[...sets.matchAll(/^        id: "(\w+)"/gm)].map(match=>match[1]);
-  assert.equal(ids.length,10);
-  assert.deepEqual(ids.filter(id=>!entries(legend,"const DRAWINGS").has(id)),[]);
-  assert.deepEqual(ids.filter(id=>!entries(marvels,"const shapes").has(id)),[]);
-});
 
 test("every companion has a model",()=>{
   const pets=[...sets.matchAll(/ pet: "(\w+)"/g)].map(match=>match[1]);

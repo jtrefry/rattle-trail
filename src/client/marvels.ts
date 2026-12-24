@@ -4,6 +4,7 @@
 // The trail's marvels: finds that glint in the grass, companions, trails of
 // light, great events, and the turn from day to night. All of it is drawn
 // from simple shapes, so there is nothing more to download.
+import { findModel } from "./finds.ts";
 import * as THREE from "three";
 import type { Ground } from "./actor.ts";
 import type { Flair, Omen, OmenKind, View, You } from "./api.ts";
@@ -113,55 +114,9 @@ function softDot() {
 
 // ---- Finds ----
 
-const shapes: Record<string, (group: THREE.Object3D, color: number) => void>={
-  feathers(group: THREE.Object3D,color: number) {
-    for (const side of [-1,1]) {
-      const blade=part(group,cone,lit(color,.35),.03*side,.02,0,.055,.2,.012);
-      blade.rotation.z=-.5+side*.12;
-    }
-  },
-  blooms(group: THREE.Object3D,color: number) {
-    for (let i=0;i<6;i++) {
-      const a=i*TAU/6;
-      part(group,ball,lit(color,.3),.09*Math.cos(a),0,.09*Math.sin(a),.065,.022,.065);
-    }
-    part(group,ball,lit(0xffd65c,.5),0,.02,0,.05);
-  },
-  fungi(group: THREE.Object3D,color: number) {
-    part(group,rod,lit(0xf3e6cd,.15),0,-.05,0,.035,.16,.035);
-    part(group,new THREE.SphereGeometry(1,14,8,0,TAU,0,Math.PI/2),lit(color,.35),0,.01,0,.13,.11,.13);
-  },
-  stones(group: THREE.Object3D,color: number) { part(group,ball,lit(color,.25,{roughness:.2}),0,0,0,.14,.075,.11); },
-  fossils(group: THREE.Object3D,color: number) {
-    for (let i=0;i<22;i++) {
-      const a=i*.55, r=.02+i*.0058;
-      part(group,ball,lit(color,.25),r*Math.cos(a),r*Math.sin(a),0,.018+i*.0014);
-    }
-  },
-  miners(group: THREE.Object3D,color: number) { part(group,new THREE.DodecahedronGeometry(1),lit(color,.35,{metalness:.5,roughness:.3}),0,0,0,.11); },
-  sheds(group: THREE.Object3D,color: number) {
-    const curve=new THREE.CatmullRomCurve3([0,1,2,3,4].map(i=>new THREE.Vector3(i*.08-.16,0,.055*(i%2 ? 1 : -1))));
-    part(group,new THREE.TubeGeometry(curve,24,.025,7),lit(color,.3,{transparent:true,opacity:.8}));
-  },
-  lost(group: THREE.Object3D,color: number) {
-    const face=part(group,rod,lit(color,.3,{metalness:.7,roughness:.3}),0,0,0,.1,.03,.1);
-    face.rotation.x=Math.PI/2;
-    part(group,new THREE.TorusGeometry(1,.16,7,16),lit(0xc9974c,.2,{metalness:.8}),0,.12,0,.035);
-  },
-  night(group: THREE.Object3D,color: number) {
-    part(group,ball,glowing(color),0,0,0,.055);
-    for (const side of [-1,1]) {
-      const wing=part(group,leaf,lit(color,.8,{side:THREE.DoubleSide,transparent:true,opacity:.85}),.075*side,.02,0,.08,.055,1);
-      wing.rotation.y=side*.6;
-    }
-  },
-  sky(group: THREE.Object3D,color: number) { part(group,gem,glowing(color),0,0,0,.09,.15,.09); },
-};
-
-function glintModel(rarity: number,set: string) {
+function glintModel(rarity: number,find: string) {
   const group=new THREE.Group(), color=RARITY_COLORS[rarity] ?? RARITY_COLORS[0]!;
-  const thing=new THREE.Group();
-  (shapes[set] || shapes.stones!)(thing,color);
+  const thing=findModel(find);
   thing.scale.setScalar(1.25+rarity*.12);
   group.add(thing);
   const halo=part(group,ring,glowing(color,.55),0,.04,0,.34+rarity*.05);
@@ -518,11 +473,11 @@ export function createMarvels(scene: THREE.Scene,{sun,ambient,renderer,lamp,grou
 
   function drawGlints(you: You,frame: number) {
     const seen=new Set<number>();
-    for (const [id,x,z,rarity,set] of you.legend?.glints || []) {
+    for (const [id,x,z,rarity,find] of you.legend?.glints || []) {
       seen.add(id);
       let one=glints.get(id);
       if (!one) {
-        one={...glintModel(rarity,set),rarity};
+        one={...glintModel(rarity,find),rarity};
         one.group.position.set(x,ground(x,z),z);
         world.add(one.group);
         glints.set(id,one);

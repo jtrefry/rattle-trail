@@ -88,6 +88,8 @@ export function buildMine(mine: Mine,maps: WorldMaps,makeVein: (maps: WorldMaps,
   const wood = new THREE.MeshStandardMaterial({map:maps.bark.map,color:0x97684b});
   const iron = new THREE.MeshStandardMaterial({color:0x594c42,metalness:0.58,roughness:0.58});
   const lamp = new THREE.MeshBasicMaterial({color:0xffcc78,toneMapped:false});
+  // The way out shows in the dark too.
+  const daylight = lamp.clone();
   const quartz = new THREE.MeshPhysicalMaterial({color:pale ? 0xc6b3d8 : 0x77b9c5,
     map:maps.rock.map,emissive:pale ? 0x291d37 : 0x0b2d3a,roughness:0.28,clearcoat:0.82,
     metalness:0.23,flatShading:true});
@@ -231,7 +233,7 @@ export function buildMine(mine: Mine,maps: WorldMaps,makeVein: (maps: WorldMaps,
       }
     }
     if (symbol === "E") {
-      bar(3.3,4,0.08,lamp,0,2,3.26);
+      bar(3.3,4,0.08,daylight,0,2,3.26);
       for (const side of [-1,1]) bar(0.25,4.5,0.26,wood,side*1.76,2.25,3.1);
     }
     if (cell.chamber || (cell.high && !cell.bridge)) {
@@ -358,5 +360,5 @@ export function buildMine(mine: Mine,maps: WorldMaps,makeVein: (maps: WorldMaps,
     mouths.push({id:f.id,stones});
     group.add(mouth);
   }
-  return {group,lamps,deposits,mouths,animate:high.animate};
+  return {group,lamps,lamp,deposits,mouths,animate:high.animate};
 }

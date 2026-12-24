@@ -132,7 +132,7 @@ pub const SETS: [Set; 10] = [
         pet_name: "Trilly the trilobite",
         finds: [
             find("fernprint", "Fern print", 0, Place::Cave),
-            find("crinoid", "Crinoid stem", 0, Place::Mine),
+            find("crinoid", "Sea lily fossil", 0, Place::Mine),
             find("ammonite", "Ammonite", 1, Place::Cave),
             find("sharktooth", "Shark tooth", 1, Place::Mine),
             find("amberant", "Ant in amber", 2, Place::Cave),

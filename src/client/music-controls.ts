@@ -3,7 +3,7 @@
 
 import { $ } from "./dom.ts";
 import type { createAudio } from "./audio.ts";
-import type { Choice } from "./music.ts";
+import type { Choice, Place } from "./music.ts";
 
 const STORE = "rattle-trail-music";
 const SONG = "rattle-trail-song";
@@ -14,6 +14,17 @@ function remembered() {
     const value = localStorage.getItem(STORE);
     return value === null ? USUAL : Math.min(100, Math.max(0, Number(value) || 0));
   } catch { return USUAL; }
+}
+
+let shown: Place | null = null;
+/** Say which piece follows the player now, since the list has that piece by name too. */
+export function showPlace(place: Place) {
+  if (place === shown) return;
+  shown = place;
+  for (const list of document.querySelectorAll<HTMLSelectElement>("select.song")) {
+    const [follows,piece] = ["trail",place].map(value => [...list.options].find(option => option.value === value)!);
+    follows!.textContent = `Follows the trail (now ${piece!.textContent})`;
+  }
 }
 
 /** The slider in the menu, the buttons before the trail, and the choice of songs. This browser remembers the choice. */
@@ -58,6 +69,7 @@ export function setupMusic(audio: ReturnType<typeof createAudio>, atCamp: () => 
   }
   addEventListener("pointerup", first);
   addEventListener("keydown", first);
+  showPlace("camp");
   set(volume, false);
   let song = "trail";
   try { song = localStorage.getItem(SONG) ?? song; } catch { /* The usual one. */ }

@@ -32,7 +32,7 @@ The Rattle API provides the current season from the time of year. The forest cha
 
 The map is large enough that the crossing feels long, with many trails through treacherous ground and room to wander toward cabins, ponds, caves, and the mineshaft. Trails split and rejoin on both sides of the river on the way to a finish. Cliff trails stay thin. Cover sits on those trails and around the cabins: rock gaps, log steps, river stones, porch shade, cave mouths, and brush that pinches the path. A hiker cannot stroll a wide shoulder past a coiled snake.
 
-Three ponds sit as clear water bodies with different shapes and banks, separate from the river. Abandoned cabins stand as 3D buildings with walls, roofs, and porches. Caves and the mineshaft open in rock faces. A player can walk into a cave or the mineshaft. Inside, sight range is shorter, and snakes can hide in the dark. The mineshaft holds a pick a hiker can pick up, and gems a hiker can mine.
+Three ponds sit as clear water bodies with different shapes and banks, separate from the river. Abandoned cabins stand as 3D buildings with walls, roofs, and porches. Caves and the mineshaft open in rock faces. A player can walk into a cave or the mineshaft. Inside, sight range is shorter for everything but snakes, which are always there to see. A mine is almost black without a lit torch, so the dark hides them, and none appears from nowhere. The mineshaft holds a pick a hiker can pick up, and gems a hiker can mine.
 
 Water rules:
 
