@@ -87,6 +87,8 @@ details { margin-top:1em }
 #collection select { font:normal 1rem system-ui; margin-top:.5rem }
 #outfit .primary { margin-top:1.2rem }
 #play,#trail { width:100%; height:100dvh; overflow:hidden; touch-action:none }
+/* Holding a button down plays the game. It never selects the words on it. */
+#play,button { -webkit-user-select:none; user-select:none; -webkit-touch-callout:none }
 #play { position:relative }
 #trail { display:block; cursor:grab }
 #trail:active { cursor:grabbing }

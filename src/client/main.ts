@@ -411,6 +411,8 @@ $("again").onclick = () => returnToCamp();
 $("full-again").onclick = () => { $("full").close(); start(); };
 $("rerun").onclick = () => { returnToCamp(); start(); };
 $("result").oncancel = event => event.preventDefault();
+// A long press on a phone would open the browser's menu, and let go of the button.
+play.addEventListener("contextmenu",event=>event.preventDefault());
 for (const button of document.querySelectorAll<HTMLButtonElement>("#pad button")) {
   button.onpointerdown = event => {
     button.setPointerCapture(event.pointerId);
