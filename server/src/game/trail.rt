@@ -417,7 +417,9 @@ impl Game {
             return None;
         }
         let left = MAX_SUPPLY - self.claimed - self.newborns.len() as f64;
-        let count = if self.rng.draw(100) < 45 { 2 } else { 1 };
+        // Never more than the trail holds, even when two are born together.
+        let room = MAX_NEWBORNS.saturating_sub(self.newborns.len());
+        let count = room.min(if self.rng.draw(100) < 45 { 2 } else { 1 });
         let mut pool: Vec<&'static str> = BIRTH_PLACES.iter().map(|(name, _)| *name).collect();
         let mut places = Vec::new();
         while places.len() < count && (places.len() as f64) < left && !pool.is_empty() {
@@ -2783,5 +2785,25 @@ mod tests {
         for (i, a) in nests.iter().enumerate() {
             assert!(nests.iter().skip(i + 1).all(|b| dist(*a, *b) >= 25.0));
         }
+    }
+
+    #[test]
+    fn no_more_are_born_until_somebody_claims_one() {
+        let mut game = live();
+        game.newborns.clear();
+        for turn in 0..40 {
+            game.next_spawn_at = 0.0;
+            let Some(places) = game.births_due() else { continue };
+            let made = places.iter().enumerate();
+            let created: Vec<Value> = made.map(|(i, _)| listed(&(turn * 2 + i).to_string())).collect();
+            game.births(&created);
+            assert!(game.newborns.len() <= MAX_NEWBORNS);
+        }
+        assert_eq!(game.newborns.len(), MAX_NEWBORNS);
+        // However long they wait.
+        game.now += 30.0 * 86_400_000.0;
+        assert!(game.births_due().is_none());
+        game.newborns.pop();
+        assert_eq!(game.births_due().unwrap().len(), 1);
     }
 }
