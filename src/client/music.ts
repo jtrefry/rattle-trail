@@ -123,18 +123,28 @@ export function createMusic(context: () => AudioContext) {
     began = hunted = 0;
   }
 
-  /** Play what the player chose, or else what suits the place. */
-  async function change() {
+  /**
+   * Play what the player chose, or else what suits the place. Pieces blend as
+   * a player walks, but a song they pick has to be heard at once.
+   */
+  async function change(atOnce = false) {
     if (!place || !volume) return;
     const next = choice === "trail" ? place : choice;
     if (next === piece) return;
     piece = next;
     const mine = ++turn;
+    if (atOnce) {
+      // The old song leaves while the new one loads, and its beat goes with it.
+      end(playing, .3);
+      end(hunt, .3);
+      playing = hunt = null;
+      began = 0;
+    }
     try {
       const buffer = await load(next);
       if (mine !== turn) return;
       const old = playing;
-      playing = begin(next, buffer, old ? FADE : 1.5);
+      playing = begin(next, buffer, old ? FADE : atOnce ? .25 : 1.5);
       end(old, FADE, playing.at);
     } catch {
       // The game is whole without it. Try again at the next change of place.
@@ -152,7 +162,7 @@ export function createMusic(context: () => AudioContext) {
     /** Let this player hear `next` from now on. */
     choose(next: Choice) {
       choice = next;
-      return change();
+      return change(true);
     },
     /** A rattle. The music gives way to it. */
     rattle(near: boolean) {
