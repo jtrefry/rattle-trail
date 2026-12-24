@@ -133,8 +133,8 @@ fn cast_point(from: Pt, dx: f64, dz: f64) -> Option<Pt> {
 
 pub fn line_json(line: &Line, now: f64) -> String {
     let mut out = Out::new();
-    out.num("x", line.at.x);
-    out.num("z", line.at.z);
+    out.place("x", line.at.x);
+    out.place("z", line.at.z);
     out.num("age", now - line.start);
     out.num("tug", if line.until > 0.0 { (line.until - now).max(0.0) } else { 0.0 });
     if line.reel > 0.0 {
@@ -530,16 +530,16 @@ impl Game {
             match fish.owner.and_then(|owner| self.angler_at(owner)) {
                 Some(owner) if reel > 0.0 => {
                     let pull = ((now - reel) / REEL_MS).max(0.0).min(1.0);
-                    out.num("x", fish.at.x + (owner.x - fish.at.x) * pull * 0.78);
-                    out.num("z", fish.at.z + (owner.z - fish.at.z) * pull * 0.78);
-                    out.num("heading", fish.heading + pull * 3.0);
+                    out.place("x", fish.at.x + (owner.x - fish.at.x) * pull * 0.78);
+                    out.place("z", fish.at.z + (owner.z - fish.at.z) * pull * 0.78);
+                    out.place("heading", fish.heading + pull * 3.0);
                     out.bool("fast", true);
-                    out.num("lift", pull * 0.8);
+                    out.place("lift", pull * 0.8);
                 }
                 _ => {
-                    out.num("x", fish.at.x);
-                    out.num("z", fish.at.z);
-                    out.num("heading", fish.heading);
+                    out.place("x", fish.at.x);
+                    out.place("z", fish.at.z);
+                    out.place("heading", fish.heading);
                     out.bool("fast", now < fish.flee);
                 }
             }

@@ -213,7 +213,8 @@ fn live(
     if !app.world.has_room(&id) {
         return Err(HttpError::too_many("Too many open tabs."));
     }
-    app.world.play(upgrade.max_message_size(MAX_MESSAGE).accept()?, &id);
+    // Views repeat most of the last one. Nothing on this socket is secret.
+    app.world.play(upgrade.max_message_size(MAX_MESSAGE).compress().accept()?, &id);
     Ok(Answered)
 }
 

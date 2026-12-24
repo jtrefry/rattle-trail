@@ -28,7 +28,7 @@ runs:
       uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
       with:
         repository: jtrefry/rattle-http
-        ref: 547d5d767cca4781b991ca6715c6389a43c1bd29
+        ref: cd8c46cad28773ebff3d2dccf31d80022a0a6d31
         path: rattle-http
 
     - name: Check out rattle-json
@@ -42,7 +42,7 @@ runs:
       uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
       with:
         repository: jtrefry/rattle-axum
-        ref: 185af82a81c69362cfeaa3c8f5ad20320aaf00b9
+        ref: 0cb64cd41656f267a0517c0e9c94ff66aaf72840
         path: rattle-axum
 
     - name: Check out rattle-crypto
@@ -63,14 +63,14 @@ runs:
       uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
       with:
         repository: jtrefry/rattle-tiny-api
-        ref: fda205ca49fad2626f834987e28d2157a52211bd
+        ref: 0b815fbad5fecefd9e7c2c08e0ee24d8c309a0e8
         path: rattle-tiny-api
 
     - name: Check out rattle-gzip
       uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
       with:
         repository: jtrefry/rattle-gzip
-        ref: bd3ca40956c8320575f9fdaa618b28cffe7644bf
+        ref: fc90dc413bb567aca11c6fd0471a8e75c6df6554
         path: rattle-gzip
 
     - name: Check out rattle-web

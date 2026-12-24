@@ -39,6 +39,12 @@ impl Out {
         }
     }
 
+    /// Where something is, or which way it faces, to a thousandth. Nobody can
+    /// see more, and every digit costs traffic in every view.
+    pub fn place(&mut self, key: &str, value: f64) {
+        self.num(key, (value * 1000.0).round() / 1000.0);
+    }
+
     pub fn opt_num(&mut self, key: &str, value: Option<f64>) {
         if let Some(value) = value {
             self.num(key, value);
