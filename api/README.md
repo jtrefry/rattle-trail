@@ -19,7 +19,7 @@ Claims and scores can be sent again safely. A repeat returns the first result an
 
 ## Build and run
 
-Rattle needs x86-64 Linux. Clone `rattle` and the `rattle-*` libraries next to this repo, then, from `api/`:
+Rattle needs x86-64 Linux. Run `sh dev/setup.sh` from the repo root to put Rattle and its libraries beside this repo. [The main README](../README.md#run-it-yourself) lists what to install first. Then, from `api/`:
 
 ```
 bazel test //:trail_api_test

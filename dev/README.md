@@ -48,4 +48,5 @@ This runs the type checks, the browser tests, the server's tests, the recorded s
 - Allow about 5 GB of disk space, and give Docker at least 4 GB of memory.
 - The Rattle compiler is for Intel and AMD, so Docker translates it on Apple silicon. In Docker Desktop, turn on **Use Rosetta for x86_64/amd64 emulation** for the best speed.
 - The tools and library versions come from [CI's own list](../.github/actions/rattle/action.yml), so the container and CI always match.
+- To work on x86-64 Linux without Docker, `sh dev/setup.sh` puts the same tools beside this repo. See [the main README](../README.md#run-it-yourself).
 - The container skips the server's proofs to start quickly. Never deploy a server built in it.

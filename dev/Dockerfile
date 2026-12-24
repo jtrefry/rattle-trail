@@ -20,7 +20,10 @@ RUN ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm
 # The same compiler, Bazel, and library commits as CI, read from its file.
 COPY .github/actions/rattle/action.yml /tmp/action.yml
 COPY dev/setup.sh /tmp/setup.sh
-RUN sh /tmp/setup.sh /tmp/action.yml
+# dev/run.sh builds again when tools.yml changes.
+RUN sh /tmp/setup.sh /tmp/action.yml /work /usr/local/bin \
+ && rm -rf /work/*/.git \
+ && cp /tmp/action.yml /work/tools.yml
 
 COPY dev/run.sh /usr/local/bin/game
 RUN mkdir -p /work/rattle-trail /cache /repo/node_modules && chown -R ubuntu:ubuntu /work/rattle-trail /cache /repo
