@@ -36,6 +36,8 @@ export function setupPanels() {
       (event.currentTarget as HTMLElement).blur();
     };
   }
+  // Back from GitHub, Enter must not open it again.
+  $("source").onclick = event => (event.currentTarget as HTMLElement).blur();
   // On a small screen a choice has been made, so the buttons fold again.
   $("tools").addEventListener("click", event => {
     const button = (event.target as Element).closest("button");

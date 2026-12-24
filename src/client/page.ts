@@ -254,4 +254,5 @@ export interface Ids {
   "full": HTMLDialogElement;
   "full-heading": HTMLElement;
   "full-again": HTMLButtonElement;
+  "source": HTMLAnchorElement;
 }

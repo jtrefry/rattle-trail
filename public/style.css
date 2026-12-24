@@ -456,9 +456,9 @@ dialog>.close~h2,dialog>.close~small,dialog>.close~.folio { padding-right:44px }
 #lead-status:empty { display:none }
 @media (min-width:801px) { #portrait-morph { grid-row:3; align-self:start } }
 /* The row of buttons never reaches the card on the left. */
-@media(min-width:801px) and (max-width:1360px) { #tools kbd,#tools .wide { display:none } }
-@media(min-width:801px) and (max-width:1160px) {
-  #tools { flex-wrap:wrap; justify-content:flex-end; max-width:calc(100% - 340px) }
+@media(min-width:801px) and (max-width:1424px) { #tools kbd,#tools .wide { display:none } }
+@media(min-width:801px) and (max-width:1224px) {
+  #tools { flex-wrap:wrap; justify-content:flex-end; max-width:calc(100% - 404px) }
   #omen,#toasts { top:140px } #moment,#biter { top:max(19%,220px) }
 }
 
@@ -473,3 +473,21 @@ dialog>.close~h2,dialog>.close~small,dialog>.close~.folio { padding-right:44px }
 #stats.folded { min-width:0 }
 #stats.folded>:is(.track,#banked,#honors,#kit,#legend,#tasks) { display:none }
 @media(max-width:800px) { #tools-toggle { order:-1 } #stats-toggle { margin:-5px -6px 0 4px } }
+
+/* The folded corner that leads to GitHub. On the trail the buttons make room
+   for it. A small screen has buttons in that corner, and a stray tap would
+   leave the game, so there it shows only on the first screen. */
+#source { position:absolute; top:0; right:0; z-index:5; width:80px; height:80px; clip-path:polygon(0 0,100% 0,100% 100%) }
+#source svg { display:block; width:100%; height:100%; fill:var(--ink) }
+#source .fold { fill:var(--gold); transition:fill .15s }
+#source:is(:hover,:focus-visible) .fold { fill:var(--cream) }
+#source .arm { transform-origin:130px 106px }
+#source:is(:hover,:focus-visible) .arm { animation:wave .56s ease-in-out }
+@keyframes wave { 20%,60% { transform:rotate(-25deg) } 40%,80% { transform:rotate(10deg) } }
+#tools { margin-right:88px }
+@media(max-width:800px),(pointer:coarse) {
+  #source { width:64px; height:64px }
+  :is(#play:not([hidden]),#gate:has(#outfit:not([hidden])))~#source { display:none }
+  #tools { margin-right:clamp(10px,2vw,24px) }
+}
+@media(prefers-reduced-motion:reduce) { #source .arm { animation:none!important } }

@@ -7,6 +7,7 @@
 //! that the compiler proves cannot panic. The browser code finds elements by
 //! id, and `npm run api` gives it a type for each one.
 
+mod corner;
 mod dialogs;
 mod gate;
 mod how;
@@ -33,6 +34,7 @@ pub fn page(style: &str, script: &str) -> Html {
                 play::play(main);
                 how::how(main);
                 dialogs::anywhere(main);
+                corner::corner(main);
             });
             body.element_text("script", &[("src", script)], "");
         });

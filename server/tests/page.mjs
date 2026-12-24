@@ -99,6 +99,10 @@ try {
   }
   await until("the server",async()=>(await fetch(url+"/health")).ok);
   const page=await open(url);
+  // The corner leads to the code. On a small screen it is gone on the trail.
+  await page.shown("source");
+  assert.equal(await page.run(`document.getElementById("source").href`),"https://github.com/jtrefry/rattle-trail");
+  await page.picture("gate");
   await page.click("sign");
   await page.shown("outfit");
   await page.run(`document.getElementById("look-shirt").value="rust"`);
@@ -116,6 +120,7 @@ try {
     await page.click(role);
     await page.click("start");
     await page.shown("play");
+    assert.equal(await page.run(`document.getElementById("source").getClientRects().length===0`),small);
     const place=()=>page.run(`document.getElementById("progress").style.width`);
     const from=await until("a view as a "+role,place);
 
