@@ -140,7 +140,7 @@ Press **J** for the camp journal. **How to play**, at camp and in the menu, expl
 
 **My snakes**, at camp and in the menu, shows every snake you own. Choose one to see its picture and traits.
 
-On the trail, press **X** or **Become a snake**, choose a snake, and you become it where you stand. Press **X** again to be a hiker. Everybody near you sees the change. Some rules keep it fair:
+Once you own a snake, press **X** or **Become a snake** on the trail, choose one, and you become it where you stand. The standard snake is there to choose, too. Press **X** again to be a hiker. Everybody near you sees the change. Some rules keep it fair:
 
 - You cannot change with a snake after you, just after a bite, in the middle of an action, or at a gate or cabin, where snakes are not allowed.
 - After a change, wait 8 seconds for the next. A new snake cannot bite for its first 3 seconds.

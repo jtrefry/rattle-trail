@@ -330,12 +330,27 @@ impl World {
         }
         if kind == "morph" {
             if self.with(|game| game.may_morph(key, data)) {
-                let snake = self.owned_snake(account, str_in(data, "snakeId"));
+                let snake = match str_in(data, "snakeId") {
+                    "" | "local" => self.any_snake(account),
+                    id => self.owned_snake(account, id),
+                };
                 self.with(|game| game.morph(key, data, snake));
             }
             return;
         }
         self.with(|game| game.message(key, data));
+    }
+
+    /// One of the snakes `account` owns, if there is one.
+    fn any_snake(&self, account: &str) -> Option<Value> {
+        if self.config.practice {
+            return None;
+        }
+        let owned: Value = self.api.get(&format!("/owners/{account}/snakes")).ok()?;
+        match owned.get("snakes") {
+            Some(Value::Array(snakes)) => snakes.first().cloned(),
+            _ => None,
+        }
     }
 
     /// The snake `id`, if it belongs to `account`.
