@@ -1,0 +1,94 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+//
+// Every snake the player owns, at camp and on the trail. On the trail, a
+// player can become any of them where they stand.
+import type { Snake as Owned, ToTrail, You } from "./api.ts";
+import { $ } from "./dom.ts";
+import { openSnakes, pictureOf, snakeName, words } from "./profile.ts";
+
+type Snake = Owned & { loaner?: boolean };
+
+interface Den {
+  /** The player's snakes, newest first. */
+  snakes(): Snake[];
+  /** Ask the server for them again. */
+  refresh(): Promise<void>;
+  /** The player, while on the trail. */
+  you(): You | null;
+  send(message: ToTrail): void;
+}
+
+const STANDARD = { loaner:true, id:"", stage:"adult" } as Partial<Snake> as Snake;
+
+const special = (snake: Snake) => snake.epic ? "Epic "+words(snake.epic) : snake.rare ? "Rare "+words(snake.rare)
+  : words([snake.palette,snake.pattern].filter(Boolean).join(" "));
+
+/** What to call a number of snakes. */
+export const countOf = (count: number) => `${count} snake${count===1 ? "" : "s"}`;
+
+export function setupDen({ snakes, refresh, you, send }: Den) {
+  /** On the trail the standard snake is there to become, too. */
+  const shown = (): Snake[] => you() ? [...snakes(),{ ...STANDARD }] : snakes();
+
+  function become(role: "hiker" | "snake", snakeId="") {
+    for (const id of ["portrait","den","menu"] as const) $(id).close();
+    send({ type:"morph", role, snakeId });
+  }
+
+  function inspect(at: number) {
+    const now = you(), list = shown();
+    openSnakes(list,at,now ? snake => {
+      const id = snake.id || "";
+      const already = now.role==="snake" && (now.snake?.id || "local")===(id || "local");
+      return already ? null : () => become("snake",id);
+    } : undefined);
+  }
+
+  function draw() {
+    const now = you(), owned = snakes().length;
+    $("den-count").textContent = owned ? `You own ${countOf(owned)}.` : "You have no snakes yet. Find a newborn on the trail and claim it.";
+    $("den-hint").textContent = now ? "Choose one to see it up close, or to become it where you stand." : "Choose one to see it up close.";
+    $("den-hiker").hidden = now?.role!=="snake";
+    $("den-list").replaceChildren(...shown().map((snake,index)=>{
+      const card = document.createElement("button"), image = document.createElement("img");
+      const title = document.createElement("strong"), note = document.createElement("span");
+      card.type = "button";
+      // Pictures are large, so only the cards in sight load theirs.
+      image.loading = "lazy";
+      image.alt = "";
+      const source = pictureOf(snake);
+      image.hidden = !source;
+      image.onerror = () => { image.hidden = true; };
+      if (source) image.src = source;
+      title.textContent = snakeName(snake);
+      note.textContent = snake.loaner ? "Free to play" : `${special(snake)} · ${snake.stage}`;
+      if (snake.rare || snake.epic) card.className = "special";
+      card.append(image,title,note);
+      card.onclick = () => inspect(index);
+      return card;
+    }));
+  }
+
+  async function open() {
+    draw();
+    if (!$("den").open) $("den").showModal();
+    await refresh().catch(()=>{ $("den-hint").textContent = "Your newest snakes could not be loaded. Reopen to retry."; });
+    if ($("den").open) draw();
+  }
+
+  for (const id of ["camp-snakes","menu-snakes"] as const) $(id).onclick = open;
+  $("den-hiker").onclick = () => become("hiker");
+  $("morph-btn").onclick = () => you()?.role==="snake" ? become("hiker") : open();
+
+  return {
+    /** Say what the button on the trail does now. */
+    watch(player: You) {
+      const text = player.role==="snake" ? "Become a hiker " : "Become a snake ";
+      const label = $("morph-btn").firstChild!;
+      if (label.textContent!==text) label.textContent = text;
+      $("morph-btn").hidden = player.drill || player.finished || Boolean(player.cellar);
+    },
+    count() { $("camp-snakes").textContent = `My snakes · ${snakes().length}`; },
+  };
+}

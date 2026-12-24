@@ -8,7 +8,7 @@ use tiny_api::axum::{HttpError, Json, Path, State};
 
 use crate::accounts::{Account, Passkey};
 use crate::looks::Look;
-use crate::records::{Records, Totals};
+use crate::records::{Leader, Points, Records, Totals};
 use crate::season::{month_of, season_name, unix_now};
 
 type Answer<T> = Result<Json<T>, HttpError>;
@@ -76,6 +76,13 @@ struct Owned {
 }
 
 #[derive(ToJson, Schema)]
+struct Leaders {
+    hikers: Vec<Leader>,
+    snakes: Vec<Leader>,
+    you: Points,
+}
+
+#[derive(ToJson, Schema)]
 struct Newborns {
     newborns: Vec<Value>,
 }
@@ -108,6 +115,8 @@ tiny_api::routes! { Records {
     GET "/snakes/{id}" => snake,
     /// Read an account's snakes
     GET "/owners/{account}/snakes" => owned_snakes,
+    /// The best of each role, and one account's own points
+    GET "/leaders/{account}" => leaders,
     /// Add a score once
     POST "/scores" => score,
     /// Read a hiker look
@@ -210,6 +219,11 @@ fn score(State(records): State<Records>, Json(body): Json<NewScore>) -> Answer<T
     records.score(&body.id, &body.role, &body.account, body.points).map(Json)
 }
 
+fn leaders(State(records): State<Records>, Path(account): Path<String>) -> Answer<Leaders> {
+    let (hikers, snakes) = (records.leaders("hiker")?, records.leaders("snake")?);
+    Ok(Json(Leaders { hikers, snakes, you: records.points(&account)? }))
+}
+
 fn look(State(records): State<Records>, Path(account): Path<String>) -> Answer<Look> {
     records.look(&account).map(Json)
 }
@@ -256,7 +270,7 @@ mod tests {
         let Some(Value::Object(paths)) = document.get("paths") else {
             panic!("paths");
         };
-        assert_eq!(paths.len(), 19);
+        assert_eq!(paths.len(), 20);
         for (path, _) in paths {
             if ["/health", "/ready", "/openapi.json"].contains(&path.as_str()) {
                 continue;
@@ -322,6 +336,8 @@ mod tests {
             call(records, Method::Get, "/totals", "").1,
             r#"{"hiker":900,"snake":0,"overall":900}"#
         );
+        let board = call(records, Method::Get, &format!("/leaders/{ACCOUNT}"), "").1;
+        assert!(board.contains("\"points\":900") && board.ends_with(r#""snakes":[],"you":{"hiker":900,"snake":0}}"#));
         assert_eq!(call(records, Method::Post, "/scores", "{}").0, 422);
     }
 }

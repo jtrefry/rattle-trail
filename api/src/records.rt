@@ -25,6 +25,8 @@ pub const CLAIM_CAP: i64 = 10_000;
 pub const MAX_POINTS: i64 = 100_000;
 /// Snakes that may carry the same rare trait, or the same epic set.
 const RARE_CAP: i64 = 10;
+/// Rows on each leaderboard.
+const LEADERS: usize = 20;
 /// Most snakes one request may list for drawing.
 const MAX_DRAFT: i64 = 100;
 
@@ -49,6 +51,27 @@ pub struct Totals {
     pub hiker: i64,
     pub snake: i64,
     pub overall: i64,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, FromJson, ToJson, Schema)]
+/// One account's all-time points as each role.
+pub struct Points {
+    pub hiker: i64,
+    pub snake: i64,
+}
+
+#[derive(Clone, FromJson, ToJson)]
+struct Place {
+    account: String,
+    points: i64,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, ToJson, Schema)]
+/// A row of a leaderboard. The account is for the trail server alone.
+pub struct Leader {
+    pub account: String,
+    pub username: String,
+    pub points: i64,
 }
 
 /// The game's records. Clones share one store and one write lock.
@@ -333,7 +356,49 @@ impl Records {
         }
         totals.overall = totals.overall.saturating_add(points);
         self.write("totals", &totals)?;
+        if points > 0 {
+            self.rank(role, account, points)?;
+        }
         Ok(totals)
+    }
+
+    /// Add to an account's points, and to its row on the board. Points only
+    /// ever go up, so a short board always holds the right rows.
+    fn rank(&self, role: &str, account: &str, points: i64) -> Result<(), HttpError> {
+        let mut mine = self.points(account)?;
+        let sum = if role == "snake" { &mut mine.snake } else { &mut mine.hiker };
+        *sum = sum.saturating_add(points);
+        let sum = *sum;
+        self.write(&format!("points-{account}"), &mine)?;
+        let mut board = self.board(role)?;
+        board.retain(|place| place.account != account);
+        // An earlier player keeps their place in a tie.
+        let at = board.iter().position(|place| place.points < sum).unwrap_or(board.len());
+        let below = board.split_off(at.min(board.len()));
+        board.push(Place { account: account.to_string(), points: sum });
+        board.extend(below);
+        board.truncate(LEADERS);
+        self.write(&format!("leaders-{role}"), &board)
+    }
+
+    fn board(&self, role: &str) -> Result<Vec<Place>, HttpError> {
+        Ok(self.read(&format!("leaders-{role}"))?.unwrap_or(Vec::new()))
+    }
+
+    /// An account's all-time points.
+    pub fn points(&self, account: &str) -> Result<Points, HttpError> {
+        check_account(account)?;
+        Ok(self.read(&format!("points-{account}"))?.unwrap_or(Points { hiker: 0, snake: 0 }))
+    }
+
+    /// The accounts with the most points in a role, best first.
+    pub fn leaders(&self, role: &str) -> Result<Vec<Leader>, HttpError> {
+        let mut rows = Vec::new();
+        for Place { account, points } in self.board(role)? {
+            let username = self.account(&account)?.username;
+            rows.push(Leader { account, username, points });
+        }
+        Ok(rows)
     }
 
     /// All-time totals.
@@ -635,5 +700,29 @@ mod tests {
             seen.push(glance);
         }
         assert_eq!(seen.len(), 80);
+    }
+
+    #[test]
+    fn the_board_ranks_each_role_and_counts_a_score_once() {
+        let records = Records::new(Kit::test("test-key"));
+        records.score("one", "hiker", ANN, 300).unwrap();
+        records.score("one", "hiker", ANN, 300).unwrap();
+        records.score("two", "hiker", BOB, 500).unwrap();
+        records.score("three", "snake", ANN, 15).unwrap();
+        records.score("four", "hiker", BOB, 0).unwrap();
+        let rows = |role: &str| -> Vec<(String, i64)> {
+            records.leaders(role).unwrap().into_iter().map(|row| (row.account, row.points)).collect()
+        };
+        assert_eq!(rows("hiker"), [(BOB.to_string(), 500), (ANN.to_string(), 300)]);
+        records.score("five", "hiker", ANN, 200).unwrap();
+        // A tie goes to whoever was there first.
+        assert_eq!(rows("hiker"), [(BOB.to_string(), 500), (ANN.to_string(), 500)]);
+        assert_eq!(rows("snake"), [(ANN.to_string(), 15)]);
+        assert_eq!(records.points(ANN).unwrap(), Points { hiker: 500, snake: 15 });
+        for i in 0..30i64 {
+            records.score(&format!("many-{i}"), "snake", &format!("{i:032x}"), 100 + i).unwrap();
+        }
+        let snakes = rows("snake");
+        assert_eq!((snakes.len(), snakes.first().unwrap().1), (20, 129));
     }
 }

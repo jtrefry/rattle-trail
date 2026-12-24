@@ -338,7 +338,216 @@ def danger():
     return loop, {"heart": .2, "short": .18, "tremolo": .5}, room(1.8, 5, 3000)
 
 
-PIECES = {"camp": (camp, -20), "day": (day, -20), "night": (night, -23), "mine": (mine, -22), "danger": (danger, -22)}
+# ---- Songs a player can choose, which play wherever they are. ----
+
+SADDLE_A = ["F", "Bbadd9", "F", "C", "Dm7", "Bbmaj7", ("Csus", "C"), "F"]
+SADDLE_B = ["Dm", "Bbmaj7", "F", "C", "Gm7", "Dm/F", "Bbadd9", ("Csus", "C")]
+SADDLE_TUNE = [
+    (0, .75, "C5"), (.75, .25, "D5"), (1, .5, "F5"), (1.5, 1.4, "A5"), (3, .5, "G5"), (3.5, .5, "F5"),
+    (4, 1.5, "D5"), (5.5, .5, "F5"), (6, 1.6, "D5"),
+    (8, .75, "C5"), (8.75, .25, "D5"), (9, .5, "F5"), (9.5, 1.4, "G5"), (11, .5, "A5"), (11.5, .5, "F5"),
+    (12, 2.6, "G5"), (15, .5, "E5"), (15.5, .5, "G5"),
+    (16, .75, "A5"), (16.75, .25, "G5"), (17, .5, "F5"), (17.5, 1.4, "C5"), (19, .5, "D5"), (19.5, .5, "F5"),
+    (20, 1.5, "D5"), (21.5, .5, "C5"), (22, 1.6, "A#4"),
+    (24, .5, "C5"), (24.5, .5, "D5"), (25, .5, "F5"), (25.5, 1.4, "G5"), (27, .5, "E5"), (27.5, .5, "D5"),
+    (28, 3, "F5"),
+]
+SADDLE_RIDE = [
+    (0, 1, "A5"), (1, .5, "F5"), (1.5, 1.4, "D5"), (3, .5, "E5"), (3.5, .5, "F5"),
+    (4, 1.5, "F5"), (5.5, .5, "D5"), (6, 1.6, "A#4"),
+    (8, 1, "C5"), (9, .5, "F5"), (9.5, 1.9, "A5"), (11.5, .5, "G5"), (12, 3, "G5"),
+    (16, 1, "A#5"), (17, .5, "A5"), (17.5, 1.4, "G5"), (19, .5, "F5"), (19.5, .5, "G5"),
+    (20, 1.5, "A5"), (21.5, .5, "F5"), (22, 1.6, "D5"),
+    (24, .5, "D5"), (24.5, .5, "F5"), (25, 1, "A#5"), (26, .5, "A5"), (26.5, 1.4, "F5"),
+    (28, 1.5, "G5"), (29.5, .5, "E5"), (30, 1.7, "C5"),
+]
+WORLD = "world-percussion/samples/"
+
+
+def tap(loop, part, folder, pick, beat, gain, pan=0.0, seconds=.6):
+    """One stroke of a small drum. Its pitch is too short to matter."""
+    takes = hits(WORLD + folder, pick)
+    sound = recording(takes[int(loop.rand.integers(len(takes)))])[:int(seconds * RATE)]
+    sound = sound * np.linspace(1, 0, len(sound))[:, None] ** .5
+    loop.add(part, sound / np.abs(sound).max(), beat, gain * loop.rand.uniform(.88, 1.06), pan, .005)
+
+
+def strum(loop, start, chords, gain=1.0):
+    """An easy canter: long, short-short, long."""
+    for bar, chord in enumerate(chords):
+        for beat, span, force, down in ((0, 1.1, 1, True), (1, .5, .55, True), (1.5, .5, .5, False),
+                                        (2, 1.1, .85, True), (3, .5, .6, True), (3.5, .5, .55, False)):
+            notes = CHORDS[halves(chord)[beat >= 2]][1:]
+            for i, note in enumerate(notes if down else notes[::-1][:3]):
+                sound = band(kit("guitar").play(midi(note), span * BEAT, .25), 110, 4200, 1)
+                loop.add("strum", sound, start + bar * 4 + beat + i * .018, gain * force * (.9 if i else 1), .22, .005)
+
+
+def saddle():
+    """A canter in the sun, with a tune to whistle."""
+    loop = Loop(32, 91)
+    for start, chords, gain in ((0, SADDLE_A, .85), (32, SADDLE_A, 1), (64, SADDLE_B, 1.05), (96, SADDLE_A, 1)):
+        strum(loop, start, chords, gain)
+        plucked_bass(loop, start, chords, 1)
+    tune(loop, "guitar", 0, SADDLE_TUNE, part="lead", pan=-.12, release=.5, long=1.5, attack=0)
+    tune(loop, "flute", 32, SADDLE_TUNE, pan=-.15, early=.05, attack=.04)
+    tune(loop, "violins", 64, SADDLE_RIDE, part="singing", pan=-.25, early=.13, release=.35, attack=.08, long=1.1)
+    tune(loop, "guitar", 96, SADDLE_TUNE, part="lead", pan=-.12, release=.5, long=1.5, attack=0)
+    tune(loop, "flute", 96, [n for n in SADDLE_TUNE if n[0] >= 16], gain=.75, pan=-.2, early=.05, attack=.04)
+    strings(loop, 64, SADDLE_B, .8)
+    strings(loop, 96, SADDLE_A, .55, high=False)
+    # Two notes of marimba answer the end of each line.
+    for start in (32, 96):
+        for bar, notes in ((3, ("E5", "G5")), (7, ("A5", "C6"))):
+            for i, note in enumerate(notes):
+                loop.add("marimba", kit("marimba").play(midi(note), 1, .3), start + bar * 4 + 2.5 + i * .5, 1 - .2 * i, .4, .006)
+    for bar in range(32):
+        at = bar * 4
+        if bar >= 4:
+            tap(loop, "cajon", "CajonFlamenco", "10", at, 1)
+            tap(loop, "cajon", "CajonFlamenco", "10", at + 2.5, .7)
+            for beat in (1, 3):
+                tap(loop, "cajon", "CajonFlamenco", "20", at + beat, .6, .05)
+        if 16 <= bar < 24:
+            for beat in (1, 3):
+                tap(loop, "clap", "Tambourine", "", at + beat, .8, .3, .4)
+    shaker(loop, 32, 24, .9)
+    for part, level in {"strum": -24, "lead": -19.5, "flute": -20.5, "singing": -20.5, "cellos": -28, "violas": -30, "violins": -30,
+                        "pizzicato": -24, "marimba": -27, "cajon": -26, "clap": -36, "shaker": -36}.items():
+        loop.level(part, level)
+    loop.shape("singing", 200, 6500)
+    loop.shape("violins", 200, 6500)
+    loop.shape("shaker", 2500, 9000)
+    sends = {"strum": .14, "lead": .22, "flute": .34, "singing": .36, "cellos": .3, "violas": .35, "violins": .38, "pizzicato": .08,
+             "marimba": .3, "cajon": .12, "clap": .25, "shaker": .1}
+    return loop, sends, room(2.0, 6)
+
+
+CREEK = ["F", "Am7", "Bbmaj7", "C", "Dm7", "F/A", "Gm7", ("Csus", "C")]
+CREEK_TUNE = [
+    (0, 3, "C5"), (3, 1, "D5"), (4, 3.4, "E5"), (8, 2, "D5"), (10, 1, "F5"), (11, 1, "A5"), (12, 3.4, "G5"),
+    (16, 2, "F5"), (18, 1, "E5"), (19, 1, "D5"), (20, 3.4, "C5"), (24, 2, "A#4"), (26, 2, "D5"), (28, 2, "C5"), (30, 1.6, "G4"),
+]
+
+
+def creek():
+    """Water over stones: a harp that never stops, and slow voices above it."""
+    loop = Loop(32, 113)
+    wave = (0, 1, 2, 3, 4, 3, 2, 3)
+    for turn in range(4):
+        for bar, chord in enumerate(CREEK):
+            for step in range(8):
+                notes = CHORDS[halves(chord)[step >= 4]]
+                n = midi(notes[wave[(step + 2 * (turn % 2)) % 8]]) + 12
+                force = (1 if step == 0 else .55 + .12 * (step % 2)) * loop.rand.uniform(.86, 1.06)
+                loop.add("harp", kit("harp").play(n, 2.2, .7), turn * 32 + bar * 4 + step / 2, force, -.25 + .07 * wave[step], .009)
+            if turn:
+                root = midi(CHORDS[halves(chord)[0]][0])
+                loop.add("bass", kit("bass").play(root - 12 if root > 45 else root, 3.9 * BEAT, .5, .15), turn * 32 + bar * 4, 1, 0, .01)
+    tune(loop, "clarinet", 32, CREEK_TUNE, shift=-12, pan=.2, early=.05, release=.4, attack=.07)
+    tune(loop, "flute", 64, CREEK_TUNE, pan=-.2, early=.05, release=.4, attack=.06)
+    tune(loop, "clarinet", 64, [(b, d, {"C5": "A4", "D5": "F4", "E5": "C5", "F5": "D5", "A5": "F5", "G5": "E5", "A#4": "G4", "G4": "E4"}[n]) for b, d, n in CREEK_TUNE],
+         gain=.6, pan=.25, early=.05, release=.4, attack=.08)
+    tune(loop, "cellos", 96, CREEK_TUNE, part="singing", shift=-12, pan=.2, early=.12, release=.5, attack=.1, long=1.1)
+    strings(loop, 64, CREEK, .8)
+    strings(loop, 96, CREEK, .55)
+    for turn, bar, note in ((1, 3, "C7"), (2, 1, "E7"), (2, 5, "C7"), (3, 3, "G6"), (3, 7, "C7")):
+        loop.add("glock", kit("glock").play(midi(note) - 12, 3, .9), turn * 32 + bar * 4 + 3, .8, .45, .01)
+    for part, level in {"harp": -21, "bass": -26, "clarinet": -22, "flute": -21.5, "singing": -21, "cellos": -28, "violas": -30,
+                        "violins": -30, "glock": -36}.items():
+        loop.level(part, level)
+    loop.shape("violins", 200, 5500)
+    sends = {"harp": .3, "bass": .12, "clarinet": .4, "flute": .45, "singing": .4, "cellos": .35, "violas": .4, "violins": .45, "glock": .7}
+    return loop, sends, room(3.0, 7, 4200)
+
+
+STARS = ["Dm9", "Bbmaj7", "F/A", "C/E", "Gm7", "Dm/F", "Bbadd9", ("Csus", "C")]
+STARS_TUNE = [
+    (0, 1.5, "A5"), (1.5, .5, "F5"), (2, 2, "E5"), (4, 3, "D5"), (7, 1, "C5"), (8, 1.5, "C5"), (9.5, .5, "F5"), (10, 2, "A5"),
+    (12, 3.5, "G5"), (16, 1.5, "F5"), (17.5, .5, "G5"), (18, 2, "A#5"), (20, 3, "A5"), (23, 1, "F5"),
+    (24, 2, "D5"), (26, 2, "F5"), (28, 2, "G5"), (30, 1.7, "E5"),
+]
+
+
+def stars():
+    """A piano by itself, late, until the others come and sit with it."""
+    loop = Loop(32, 131)
+    for turn in range(4):
+        for bar, chord in enumerate(STARS):
+            for beat, n, force in ((0, 0, .8), (1, 2, .42), (1.5, 3, .4), (2, 1, .55), (3, 3, .42), (3.5, 2, .34)):
+                note = midi(CHORDS[halves(chord)[beat >= 2]][n])
+                sound = band(kit("piano").play(note, 2.4, .7), None, 3000, 1)
+                loop.add("left", sound, turn * 32 + bar * 4 + beat, force * loop.rand.uniform(.88, 1.06), .12, .012)
+    def right(start, notes, gain=1.0):
+        tune(loop, "piano", start, notes, part="right", gain=gain, pan=-.15, release=.7, long=1.7, attack=0)
+    right(0, STARS_TUNE, .9)
+    right(32, STARS_TUNE)
+    tune(loop, "cellos", 32, [(0, 4, "F3"), (4, 4, "D3"), (8, 4, "C3"), (12, 4, "G3"), (16, 4, "A#3"), (20, 4, "A3"), (24, 4, "F3"), (28, 4, "E3")],
+         part="singing", gain=.7, pan=.25, early=.12, release=.7, attack=.2)
+    tune(loop, "cellos", 64, STARS_TUNE, part="singing", shift=-12, pan=.2, early=.12, release=.5, attack=.1, long=1.1)
+    right(64, [(b * 4 + 2 + i / 2, 1.6, CHORDS[halves(c)[1]][4 - i]) for b, c in enumerate(STARS) for i in range(3)], .55)
+    right(96, [n for n in STARS_TUNE if n[0] < 16] + [(16, 4, "D5"), (20, 4, "C5"), (24, 4, "A#4"), (28, 3.6, "G4")], .85)
+    strings(loop, 64, STARS, .8)
+    strings(loop, 96, STARS, .5, high=False)
+    for part, level in {"left": -24.5, "right": -20.5, "singing": -21.5, "cellos": -29, "violas": -31, "violins": -31}.items():
+        loop.level(part, level)
+    loop.shape("violins", 200, 4500)
+    sends = {"left": .3, "right": .38, "singing": .42, "cellos": .4, "violas": .45, "violins": .5}
+    return loop, sends, room(3.2, 8, 4000)
+
+
+CANYON = ["Dm", "Dm", "Bbmaj7", "C", "Dm", "F/A", "Gm7", "Am7"]
+CANYON_TUNE = [
+    (0, 1.5, "D5"), (1.5, .5, "E5"), (2, .5, "F5"), (2.5, 1.4, "A5"), (4, 1, "G5"), (5, .5, "F5"), (5.5, 1.9, "D5"),
+    (8, 1.5, "D5"), (9.5, .5, "F5"), (10, .5, "A5"), (10.5, 1.4, "A#5"), (12, 1, "G5"), (13, .5, "E5"), (13.5, 1.9, "C5"),
+    (16, 1.5, "D5"), (17.5, .5, "F5"), (18, .5, "A5"), (18.5, 1.4, "C6"), (20, 1, "A5"), (21, .5, "G5"), (21.5, 1.9, "F5"),
+    (24, 1, "D5"), (25, .5, "F5"), (25.5, 1.4, "G5"), (27, 1, "A#5"), (28, 2, "A5"), (30, 1.6, "E5"),
+]
+
+
+def canyon():
+    """Riding hard through red rock: hand drums, a hang, and a horn that answers."""
+    loop = Loop(32, 151)
+    for bar in range(32):
+        at = bar * 4
+        full = bar >= 8 and bar % 16 != 15
+        for beat, pick, force in ((0, "doom", 1), (1.5, "tak", .5), (2, "doom", .8), (2.75, "tak", .4), (3, "tak", .6), (3.5, "tak", .42)):
+            if full or pick == "doom":
+                tap(loop, pick, "Darbuka", pick, at + beat, force, .1 if pick == "tak" else 0, .8)
+        if bar >= 16 and bar % 2:
+            for beat, force in ((2.25, .5), (2.5, .7), (3.25, .5), (3.75, .8)):
+                tap(loop, "bongo", "Bongos", "1_0", at + beat, force, -.35, .5)
+        chord = CHORDS[CANYON[bar % 8]]
+        for step, n in enumerate((0, 2, 1, 2, 0, 3, 1, 2)):
+            note = midi(chord[n])
+            loop.add("short", kit("short").play(note - 12 if note > 52 else note, .3, .12), at + step / 2, (1, .5, .7, .5)[step % 4] * loop.rand.uniform(.9, 1.05), .2, .004)
+    for bar in range(0, 32, 2):
+        if bar // 8 in (0, 2):
+            for step, note in ((0, "D4"), (3, "A4"), (6, "F4"), (8, "D4"), (11, "A4"), (13, "C5"), (14, "A4")):
+                loop.add("hang", kit("hang").play(midi(note), 1.8, .4), bar * 4 + step / 2, (1 if step == 0 else .65) * loop.rand.uniform(.85, 1.05), -.25, .007)
+    tune(loop, "clarinet", 32, CANYON_TUNE, shift=-12, pan=.2, early=.05, attack=.04)
+    tune(loop, "horn", 64, [(0, 4, "D4"), (4, 3.6, "A4"), (8, 4, "A#4"), (12, 3.6, "G4"), (16, 4, "A4"), (20, 3.6, "C5"), (24, 4, "A#4"), (28, 3.6, "A4")],
+         pan=.3, early=.06, release=.4, attack=.06, long=1.06)
+    tune(loop, "violins", 96, CANYON_TUNE, part="singing", pan=-.25, early=.13, release=.3, attack=.07, long=1.1)
+    tune(loop, "horn", 96, [(12, 3.6, "E4"), (20, 3.6, "A4"), (28, 3.6, "C5")], gain=.8, pan=.3, early=.06, release=.4, attack=.06)
+    strings(loop, 64, CANYON, .7)
+    strings(loop, 96, CANYON, .8)
+    for bar in range(0, 32, 8):
+        drum(loop, "drum", GIANT + "mallet", "_mf", bar * 4, 1)
+    for part, level in {"doom": -24, "tak": -28, "bongo": -31, "short": -26, "hang": -23.5, "clarinet": -21, "horn": -21.5, "singing": -20.5,
+                        "cellos": -29, "violas": -31, "violins": -31, "drum": -28}.items():
+        loop.level(part, level)
+    loop.shape("short", 60, 3200)
+    loop.shape("singing", 200, 6500)
+    loop.shape("violins", 200, 6000)
+    loop.echo("hang", .75, .3, 3)
+    sends = {"doom": .15, "tak": .2, "bongo": .25, "short": .18, "hang": .35, "clarinet": .35, "horn": .45, "singing": .38,
+             "cellos": .3, "violas": .35, "violins": .4, "drum": .35}
+    return loop, sends, room(2.6, 9)
+
+
+PIECES = {"camp": (camp, -20), "day": (day, -20), "night": (night, -23), "mine": (mine, -22), "danger": (danger, -22),
+          "saddle": (saddle, -20), "creek": (creek, -21), "stars": (stars, -21), "canyon": (canyon, -20)}
 
 
 def render(name):

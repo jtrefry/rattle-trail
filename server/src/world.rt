@@ -328,7 +328,25 @@ impl World {
             }
             return;
         }
+        if kind == "morph" {
+            if self.with(|game| game.may_morph(key, data)) {
+                let snake = self.owned_snake(account, str_in(data, "snakeId"));
+                self.with(|game| game.morph(key, data, snake));
+            }
+            return;
+        }
         self.with(|game| game.message(key, data));
+    }
+
+    /// The snake `id`, if it belongs to `account`.
+    fn owned_snake(&self, account: &str, id: &str) -> Option<Value> {
+        if self.config.practice || id.is_empty() || !id.bytes().all(|byte| byte.is_ascii_digit()) {
+            return None;
+        }
+        self.api
+            .get(&format!("/snakes/{id}"))
+            .ok()
+            .filter(|snake: &Value| str_in(snake, "owner").eq_ignore_ascii_case(account))
     }
 
     /// What the API knows about a joining player.
@@ -343,21 +361,13 @@ impl World {
             .ok()
             .map(|record: Record| record.username);
         if str_in(data, "role") == "snake" {
-            let id = str_in(data, "snakeId");
-            if id.is_empty() || !id.bytes().all(|byte| byte.is_ascii_digit()) {
-                return known;
-            }
-            known.snake = self
-                .api
-                .get(&format!("/snakes/{id}"))
-                .ok()
-                .filter(|snake: &Value| str_in(snake, "owner").eq_ignore_ascii_case(account));
-        } else {
-            known.look = self
-                .api
-                .get(&format!("/hikers/{account}"))
-                .ok();
+            known.snake = self.owned_snake(account, str_in(data, "snakeId"));
         }
+        // A snake may turn into a hiker later.
+        known.look = self
+            .api
+            .get(&format!("/hikers/{account}"))
+            .ok();
         known
     }
 

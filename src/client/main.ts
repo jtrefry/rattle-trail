@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 import { api, connect } from "./api.ts";
-import type { Connection, Join, Life, Look, Progress, Ranked, RankedSnake, Rankings, Role, Snake, NewbornSeen, SnakeSeen, Status, ToPlayer, ToTrail, View, You } from "./api.ts";
+import type { Connection, Join, Leaders, Life, Look, Progress, Ranked, RankedSnake, Rankings, Role, Snake, NewbornSeen, SnakeSeen, Status, ToPlayer, ToTrail, View, You } from "./api.ts";
 import { $ } from "./dom.ts";
 import type { Cell } from "../mines.ts";
 import type { Point } from "../layout.ts";
@@ -13,6 +13,7 @@ import { createWorld, createPreview } from "./world.ts";
 import { STEP_MS, MAX_STEP_MS, SPRINT_MS, RECOVERY_MS, recover } from "../stride.ts";
 import { createSnakePreview } from "./specimen.ts";
 import { bitten as showBiter, forgetBite, openSnake, pictureOf, setLastBite, setupProfiles, showPlaying, snakeName, words } from "./profile.ts";
+import { countOf, setupDen } from "./den.ts";
 import { LEAD_COST } from "../standings.ts";
 import { AMETHYST, GUIDE, knownForms, leadFor, needsStone, tracking } from "../field-guide.ts";
 import { createAudio } from "./audio.ts";
@@ -61,6 +62,7 @@ let records=new Map<string, Life>();
 let savedLeads: string[] = [];
 let myJournal: Progress | null | undefined;
 let rankings: Rankings | null | undefined;
+let leaders: Leaders | null = null;
 let board: keyof Rankings = "total";
 let role: Role = "hiker";
 let practice = false;
@@ -224,6 +226,7 @@ $("portrait-button").onclick=()=>{
   openSnake(snake,"Your snake");
 };
 const profiles=setupProfiles(()=>{ keys.clear(); send({type:"players"}); },()=>you?.id ?? "");
+const den=setupDen({snakes:()=>specimens,refresh:()=>loadCollection(),you:()=>play.hidden ? null : you,send});
 $("life-button").onclick=()=>inspect(records.get($("snake-choice").value)!);
 setupSwaps({selection:()=>$("snake-choice").value,record:id=>records.get(id!),refresh:loadCollection});
 for (const option of ["hiker", "snake"] as const) {
@@ -437,7 +440,34 @@ function displayOffer({offer,help,journal}: Status) {
 }
 
 const rankingGuide="Cross the trail as a hiker or score bites and hunts as a snake. Every "+LEAD_COST+" banked points unlock a private habitat clue when a new pattern is available. Find it on foot or bond with it as a snake. A first bond banks 250 points before bonuses. The less played role can earn up to 25% extra.";
+/** The live trail ranks players as hikers and as snakes. */
+function drawLeaders() {
+  const snakes=board==="snake";
+  for (const tab of $("rank-tabs").children as HTMLCollectionOf<HTMLElement>) {
+    tab.hidden=!["hiker","snake"].includes(tab.dataset.board!);
+    tab.setAttribute("aria-pressed",String(tab.dataset.board===board));
+  }
+  $("rank-list").replaceChildren();
+  $("rank-help").textContent=snakes ? "Earn points as a snake: bite hikers, stop their crossing, hunt prey and bond with newborns."
+    : "Earn points as a hiker: cross to an eastern gate, with as few bites as you can, and claim newborns on the way.";
+  if (!leaders) {
+    $("rank-scope").textContent="Loading scores…";
+    return;
+  }
+  const rows=snakes ? leaders.snakes : leaders.hikers, mine=leaders.you[snakes ? "snake" : "hiker"];
+  $("rank-scope").textContent=(rows.length ? "All time · Top 20" : "Nobody has scored yet. Be the first.")+" · You have "+mine.toLocaleString("en-US")+" pts";
+  for (const row of rows) {
+    const item=document.createElement("li"), name=document.createElement("span"), points=document.createElement("strong");
+    name.textContent=row.name+(row.mine ? " · You" : "");
+    points.textContent=row.points.toLocaleString("en-US")+" pts";
+    if (row.mine) item.className="self";
+    item.append(name,points);
+    $("rank-list").append(item);
+  }
+}
+
 function drawStandings() {
+  if (!practice) return drawLeaders();
   for (const tab of $("rank-tabs").children as HTMLCollectionOf<HTMLElement>) tab.setAttribute("aria-pressed",String(tab.dataset.board===board));
   // Only a snake's row has a life and a place.
   const rows: (Ranked & Partial<RankedSnake>)[] | undefined=rankings?.[board];
@@ -474,11 +504,13 @@ for (const tab of $("rank-tabs").children as HTMLCollectionOf<HTMLElement>) tab.
 };
 $("camp-ranks").onclick=$("menu-ranks").onclick=async ()=>{
   rankings=null;
-  board=play.hidden ? "total" : "run";
+  leaders=null;
+  board=!practice ? role : play.hidden ? "total" : "run";
   drawStandings();
   $("ranks").showModal();
   try {
-    rankings=(await api("GET /account")).rankings;
+    if (practice) rankings=(await api("GET /account")).rankings;
+    else leaders=await api("GET /leaders");
     drawStandings();
   } catch {
     $("rank-scope").textContent="Scores unavailable. Reopen to retry.";
@@ -492,6 +524,8 @@ async function loadCollection(preferred="") {
   const account = await accountWithOffer().catch(failing("Your snakes could not be loaded. Try again."));
   const {collection=[],clues=[]} = account;
   specimens = collection;
+  den.count();
+  $("career").hidden=$("menu-ranks").hidden=false;
   setLastBite(account.lastBite ?? null);
   if (!practice) {
     fillCharacters(preferred);
@@ -534,6 +568,7 @@ function returnToCamp(message?: string) {
   for (const dialog of document.querySelectorAll<HTMLDialogElement>("dialog[open]")) dialog.close();
   play.hidden = true;
   gate.hidden = false;
+  $(role).click();
   audio.place("camp");
   $("start").disabled = false;
   $("start").textContent = "Enter the trail →";
@@ -587,6 +622,7 @@ window.addEventListener("keydown", (event) => {
   if (key==="i" && !event.repeat && !$("bag-btn").hidden) return $("bag-btn").click();
   if (key==="h" && !event.repeat && !$("hatch").hidden) return $("hatch").click();
   if (key === "t" && !event.repeat) return $("torch").click();
+  if (key === "x" && !event.repeat && !$("morph-btn").hidden) return $("morph-btn").click();
   if (key === "m") return $("map-btn").click();
   if (key === "j" && you.legend) return $("journal-btn").click();
   if (key === "f" && !event.repeat) return document.querySelector<HTMLElement>("#actions button:not([hidden])")?.click();
@@ -653,7 +689,6 @@ async function start() {
   }
   const {socket} = trail;
   socket.addEventListener("open", async () => {
-    $("snake-controls").hidden = role !== "snake";
     const join: Join = {
       type: "join",
       name: $("name").value,
@@ -722,9 +757,8 @@ function hear(data: ToPlayer) {
     world.resetZoom();
     runStarted = Date.now();
     runEnded = resultAfter = 0;
-    $("stamina").hidden = role !== "hiker";
     $("sprint-pad").hidden=false;
-    $("sprint-pad").textContent=role==="snake" ? "Burst" : "Run";
+    showControls();
     running = true;
     frameId = requestAnimationFrame(frame);
   }
@@ -745,6 +779,25 @@ function hear(data: ToPlayer) {
   if (data.type === "biter") return showBiter(data);
   if (data.type === "notice") notice(data.message);
   if (data.type === "view") applyView(data);
+}
+
+/** Show what this role can do. */
+function showControls() {
+  $("snake-controls").hidden = role !== "snake";
+  $("stamina").hidden = role !== "hiker";
+  $("sprint-pad").textContent=role==="snake" ? "Burst" : "Run";
+  refreshHint();
+}
+
+/** The player has just changed between a hiker and a snake. */
+function takeForm(now: You) {
+  role=now.role;
+  routeTarget=null;
+  keys.clear();
+  if (now.snake?.id && now.snake.id!=="local") $("snake-choice").value=now.snake.id;
+  else if (role==="snake") $("snake-choice").value="";
+  showControls();
+  notice(role==="snake" ? "You are a snake · You can bite in 3 seconds" : "You are a hiker again");
 }
 
 function fillLookChoices() {
@@ -830,9 +883,12 @@ function applyView(data: View) {
   const bitten = you?.bites! < data.you.bites;
   const claimed = data.you.claimedId && you?.claimedId !== data.you.claimedId;
   const previous=you;
+  const changed=data.you.role!==role;
   if (role==="snake" && data.signal?.fresh && !view.signal?.fresh && world)
     audio.rattle(null,world.yaw(),true);
   you = data.you;
+  if (changed) takeForm(you);
+  den.watch(you);
   if (Boolean(previous?.cellar)!==Boolean(you.cellar)) {
     keys.clear();
     routeTarget=null;
@@ -911,7 +967,10 @@ function applyView(data: View) {
   if (claimed) {
     const gain=you.claimPoints ? " · +"+you.claimPoints+" pts" : "";
     notice((leadFor(you.claimedForm)?.name || "Newborn")+(hiker ? " claimed" : " bonded")+gain+
-      (you.journal?.leads.length!>(previous?.journal || myJournal)?.leads.length! ? " · New clue on M" : ""));
+      (you.journal?.leads.length!>(previous?.journal || myJournal)?.leads.length! ? " · New clue on M" : "")+
+      " · You own "+countOf(specimens.length+1));
+    // The new snake is in the player's collection from now on.
+    loadCollection().catch(()=>{});
   }
   if (hiker) {
     $("balance").hidden=!you.bites || you.bites>=3;

@@ -11,6 +11,7 @@ use super::layout::{blocked, in_water, Role};
 use super::mines::{mine_at, mines, underground, Mine, CELL};
 use super::snake::Stage;
 use super::state::{Cover, Game, Rider, Spot};
+use super::trail::SNAKE_SIGHT;
 use super::util::{dist, pt, round, Pt, Rng};
 use super::wild::hides;
 
@@ -106,7 +107,7 @@ impl Game {
     }
 
     fn watched(&self, at: Pt) -> bool {
-        self.players.iter().any(|p| !p.finished && !p.drill && dist(p.b.at, at) < 16.0)
+        self.players.iter().any(|p| !p.finished && !p.drill && dist(p.b.at, at) < SNAKE_SIGHT + 2.0)
     }
 
     fn wild_at(&self, spot: &Spot) -> Pt {

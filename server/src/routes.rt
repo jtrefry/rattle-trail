@@ -66,6 +66,8 @@ web::routes! { App {
     POST "/legend" => legend_act,
     /// The player's snakes and records
     GET "/account" => account_status,
+    /// The best hikers and snakes of all time
+    GET "/leaders" => leaders,
     /// Trade snakes, in practice only
     POST "/practice-swap" => practice_swap,
     /// Proofs that births were fair
@@ -152,6 +154,56 @@ fn account_status(
         out.raw("lastBite", &bite);
     }
     Ok(JsonText::trusted(out.finish()))
+}
+
+/// A row as the API gives it. The account stays on this side.
+#[derive(FromJson)]
+struct Row {
+    account: String,
+    username: String,
+    points: i64,
+}
+
+#[derive(FromJson, ToJson, Schema)]
+/// One player's all-time points as each role.
+struct Points {
+    hiker: i64,
+    snake: i64,
+}
+
+#[derive(FromJson)]
+struct Boards {
+    hikers: Vec<Row>,
+    snakes: Vec<Row>,
+    you: Points,
+}
+
+#[derive(ToJson, Schema)]
+struct Leader {
+    name: String,
+    points: i64,
+    /// The reader's own row.
+    mine: bool,
+}
+
+#[derive(ToJson, Schema)]
+/// The best hikers and snakes of all time, and the reader's own points.
+struct Leaders {
+    hikers: Vec<Leader>,
+    snakes: Vec<Leader>,
+    you: Points,
+}
+
+fn leaders(SignedIn(id): Player, State(app): State<App>) -> Result<Json<Leaders>, HttpError> {
+    if app.world.config.practice {
+        return Err(HttpError::not_found("not found"));
+    }
+    let boards: Boards = app.world.api.get(&format!("/leaders/{id}"))?;
+    let rows = |rows: Vec<Row>| -> Vec<Leader> {
+        let name = |row: Row| Leader { mine: row.account == id, name: row.username, points: row.points };
+        rows.into_iter().map(name).collect()
+    };
+    Ok(Json(Leaders { hikers: rows(boards.hikers), snakes: rows(boards.snakes), you: boards.you }))
 }
 
 fn legend(SignedIn(id): Player, State(app): State<App>) -> JsonText<Legend> {

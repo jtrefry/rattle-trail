@@ -138,6 +138,51 @@ export async function testAccounts(url,origin,claim) {
   assert.equal(plain.you.snake.id,"local");
   console.log("a player chooses among their own snakes, or takes the standard one");
 
+  // On the trail, a hiker becomes one of their own snakes, and nobody else's.
+  const hiker=await away.join("hiker");
+  assert.equal(hiker.type,"view");
+  const said=[];
+  hiker.socket.onmessage=({data})=>said.push(JSON.parse(data));
+  const hear=async(what,check)=>{
+    for (let i=0;i<100;i++) {
+      const found=said.find(check);
+      if (found) return found;
+      await new Promise(resolve=>setTimeout(resolve,50));
+    }
+    throw new Error("never heard "+what);
+  };
+  const morph=(role,snakeId)=>hiker.socket.send(JSON.stringify({type:"morph",role,snakeId}));
+  // Snakes are barred from the trailheads, so walk out first.
+  morph("snake",mine[0]);
+  await hear("the rule about gates",({message})=>message?.startsWith("Snakes are not allowed"));
+  let here=hiker.you;
+  for (let i=0;i<200 && here.x<-98;i++) {
+    hiker.socket.send(JSON.stringify({type:"move",x:here.x+1,z:10}));
+    await new Promise(resolve=>setTimeout(resolve,70));
+    here=said.findLast(({type})=>type==="view")?.you ?? here;
+  }
+  assert.ok(here.x>=-98,"walked out, to "+here.x);
+  await new Promise(resolve=>setTimeout(resolve,300));
+  here=said.findLast(({type})=>type==="view").you;
+  morph("snake",theirs);
+  await hear("a refusal",({message})=>message?.startsWith("That snake could not be loaded"));
+  assert.ok(said.every(({type,you})=>type!=="view" || you.role==="hiker"));
+  morph("snake",mine[0]);
+  const {you:changed}=await hear("a change",({type,you})=>type==="view" && you.role==="snake");
+  assert.equal(changed.snake.id,mine[0]);
+  assert.deepEqual([changed.x,changed.z],[here.x,here.z]);
+  hiker.socket.close();
+  console.log("a hiker becomes their own snake in place, and nobody else's");
+
+  // The leaderboard names players, and never their accounts.
+  const boards=await home.ok("/leaders");
+  assert.deepEqual(boards.you,{hiker:0,snake:0});
+  assert.deepEqual(boards.hikers.map(({points,mine})=>[points,mine]),[[120,false]]);
+  assert.deepEqual(boards.snakes,[]);
+  assert.ok(boards.hikers.every(row=>Object.keys(row).toSorted().join()==="mine,name,points"));
+  assert.equal((await browser(url).call("/leaders")).status,401);
+  console.log("the leaderboard shows names and points only");
+
   // A lost phone: remove it, and everything it had open closes.
   const dropped=new Promise(resolve=>{ plain.socket.onclose=({code})=>resolve(code); });
   const {pass}=await away.ok("/passkeys/confirm",laptop.use(await away.ask("confirm"),0x1d));

@@ -173,7 +173,7 @@ pub fn at_range(at: Pt) -> bool {
         .map_or(false, |c| (at.x - c.x - 1.35).hypot(at.z - c.z + 0.55) < 1.55)
 }
 
-fn gate_refuge(at: Pt) -> bool {
+pub fn gate_refuge(at: Pt) -> bool {
     !underground(at.x)
         && (at.x < MIN_X + 14.0
             || FINISHES.iter().any(|g| at.x >= g.x - 7.0 && (at.z - g.z).abs() <= 5.0))

@@ -121,13 +121,17 @@ pub fn commitment(id: &str, seed: &str) -> String {
     hex(&crypto::sha256(text.as_bytes()))
 }
 
-/// Give `snake` a fair random nest at least four meters from every other in
-/// `taken`. False if no spot turned up, which leaves the snake as it was.
+/// Nests spread out, so that a find is worth the walk.
+const APART: f64 = 30.0;
+
+/// Give `snake` a fair random nest well away from every other in `taken`, or
+/// at least four meters if the trail is crowded. False if no spot turned up, which leaves the snake as it was.
 pub fn place_snake(snake: &mut Newborn, taken: &[Pt], now: f64, rng: &mut Rng) -> bool {
-    for _ in 0..512 {
+    for turn in 0..512 {
+        let apart = if turn < 384 { APART } else { 4.0 };
         let bytes = rng.seed();
         let Some((at, zone)) = site(&bytes) else { continue };
-        if taken.iter().any(|other| dist(at, *other) < 4.0) {
+        if taken.iter().any(|other| dist(at, *other) < apart) {
             continue;
         }
         // Underground there is no room to pass a snake that bites.

@@ -36,6 +36,7 @@ export interface Ids {
   "snake": HTMLButtonElement;
   "career": HTMLDivElement;
   "lead-status": HTMLSpanElement;
+  "camp-snakes": HTMLButtonElement;
   "camp-ranks": HTMLButtonElement;
   "camp-bite": HTMLButtonElement;
   "search-help": HTMLParagraphElement;
@@ -105,7 +106,9 @@ export interface Ids {
   "tools": HTMLDivElement;
   "torch": HTMLButtonElement;
   "bag-btn": HTMLButtonElement;
+  "morph-btn": HTMLButtonElement;
   "players-btn": HTMLButtonElement;
+  "players-count": HTMLSpanElement;
   "journal-btn": HTMLButtonElement;
   "map-btn": HTMLButtonElement;
   "menu-btn": HTMLButtonElement;
@@ -151,6 +154,7 @@ export interface Ids {
   "behavior": HTMLSelectElement;
   "pace": HTMLSelectElement;
   "reset-hiker": HTMLButtonElement;
+  "menu-snakes": HTMLButtonElement;
   "menu-ranks": HTMLButtonElement;
   "menu-bite": HTMLButtonElement;
   "mute": HTMLButtonElement;
@@ -208,6 +212,12 @@ export interface Ids {
   "sign-outs": HTMLDivElement;
   "sign-out": HTMLButtonElement;
   "sign-out-everywhere": HTMLButtonElement;
+  "den": HTMLDialogElement;
+  "den-title": HTMLElement;
+  "den-count": HTMLElement;
+  "den-hint": HTMLSpanElement;
+  "den-hiker": HTMLButtonElement;
+  "den-list": HTMLDivElement;
   "portrait": HTMLDialogElement;
   "portrait-name": HTMLElement;
   "portrait-owner": HTMLParagraphElement;
@@ -215,6 +225,7 @@ export interface Ids {
   "show-snakes": HTMLButtonElement;
   "show-hikers": HTMLButtonElement;
   "show-bite": HTMLButtonElement;
+  "portrait-morph": HTMLButtonElement;
   "portrait-picture": HTMLImageElement;
   "portrait-pages": HTMLDivElement;
   "portrait-back": HTMLButtonElement;

@@ -11,7 +11,7 @@ import { $ } from "./dom.ts";
 const OFFER = 14000;
 
 type Fields = Partial<SnakeProfile>;
-interface Page { name: string; about: string; picture: string | null; facts: [string, string][] }
+interface Page { name: string; about: string; picture: string | null; facts: [string, string][]; become?: (() => void) | null }
 
 /** A trait's name as words: "goldenHour" is "golden hour". */
 export function words(name: string) {
@@ -67,6 +67,8 @@ function draw() {
   $("portrait-place").textContent = pages.length ? `${at+1} of ${pages.length}` : "";
   $("portrait-name").textContent = page?.name ?? "Nobody here now";
   $("portrait-owner").textContent = page?.about ?? "";
+  $("portrait-morph").hidden = !page?.become;
+  $("portrait-morph").onclick = page?.become ?? null;
   const image = $("portrait-picture");
   image.hidden = !page?.picture;
   image.removeAttribute("src");
@@ -89,9 +91,9 @@ function flip(by: number) {
   draw();
 }
 
-function open(list: Page[], roles: boolean) {
+function open(list: Page[], roles: boolean, start = 0) {
   pages = list;
-  at = 0;
+  at = start;
   $("portrait-roles").hidden = !roles;
   draw();
   if (!$("portrait").open) $("portrait").showModal();
@@ -99,6 +101,11 @@ function open(list: Page[], roles: boolean) {
 
 export function openSnake(snake: Fields, about: string) {
   open([snakePage(snake,about)],false);
+}
+
+/** Flip through the player's own snakes. `become` gives what turns them into one, if anything can. */
+export function openSnakes<S extends Fields>(snakes: S[], start: number, become?: (snake: S) => (() => void) | null) {
+  open(snakes.map(snake=>({ ...snakePage(snake,snake.loaner ? "Free to play" : "Your snake"), become:become?.(snake) })),false,start);
 }
 
 let everyone: Players | null = null;
@@ -164,7 +171,7 @@ export function forgetBite() {
 /** Keep the count current, and take the offer away when its time is up. */
 export function showPlaying({ hikers, snakes }: Playing, finished: boolean) {
   const text = `${hikers} hiker${hikers===1 ? "" : "s"} · ${snakes} snake${snakes===1 ? "" : "s"}`;
-  if ($("players-btn").textContent!==text) $("players-btn").textContent = text;
+  if ($("players-count").textContent!==text) $("players-count").textContent = text;
   if (finished || performance.now()>offerEnds) $("biter").hidden = true;
 }
 

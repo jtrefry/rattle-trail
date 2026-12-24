@@ -79,6 +79,28 @@ fn music(page: &mut Html) {
     page.element_text("button", &[("class", "plain music"), ("type", "button")], "Mute music");
 }
 
+/// What a player can listen to. The values are the names in `music.ts`.
+const SONGS: [(&str, &str); 9] = [
+    ("trail", "Follows the trail"),
+    ("saddle", "Saddle Song"),
+    ("creek", "Creekside"),
+    ("stars", "Under the Stars"),
+    ("canyon", "Canyon Ride"),
+    ("camp", "Campfire"),
+    ("day", "Morning Walk"),
+    ("night", "Moonlight"),
+    ("mine", "Deep Echoes"),
+];
+
+/// Each player picks their own music. Every one of these lists is kept the same.
+pub fn songs(page: &mut Html) {
+    page.element("select", &[("class", "song"), ("aria-label", "Your music")], |select| {
+        for (value, name) in SONGS {
+            select.element_text("option", &[("value", value)], name);
+        }
+    });
+}
+
 /// Camp: the player's progress, and who to play as.
 fn camp(page: &mut Html) {
     page.element("section", &[("id", "outfit"), ("hidden", "")], |section| {
@@ -88,7 +110,10 @@ fn camp(page: &mut Html) {
             music(part);
             part.element_text("button", &[("class", "plain"), ("id", "account-button"), ("hidden", "")], "Account");
         });
-        section.element_text("h2", &[("id", "player-name")], "");
+        section.element("div", &[("class", "who")], |part| {
+            part.element_text("h2", &[("id", "player-name")], "");
+            songs(part);
+        });
         section.element("div", &[("id", "unsaved"), ("hidden", "")], |part| {
             part.element_text("p", &[], "Your snakes live in this browser only.");
             part.element_text("button", &[("id", "keep-snakes")], "Save my snakes");
@@ -100,6 +125,7 @@ fn camp(page: &mut Html) {
         });
         section.element("div", &[("id", "career"), ("hidden", "")], |part| {
             part.element_text("span", &[("id", "lead-status")], "");
+            part.element_text("button", &[("class", "plain"), ("id", "camp-snakes")], "My snakes");
             part.element_text("button", &[("class", "plain"), ("id", "camp-ranks")], "Leaderboard");
             part.element_text("button", &[("class", "plain"), ("id", "camp-bite"), ("hidden", "")], "Last bite");
         });

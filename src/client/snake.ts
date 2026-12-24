@@ -121,7 +121,7 @@ export interface SnakeActor extends Partial<Crawler> {
 }
 
 /** What a snake is doing. */
-export type SnakePose = Pick<SnakeSeen, "facingX" | "facingZ" | "jumping" | "jumpUntil"> & Partial<Pick<SnakeSeen, "stance" | "rattled" | "hidden">>;
+export type SnakePose = Pick<SnakeSeen, "facingX" | "facingZ" | "jumping" | "jumpUntil"> & Partial<Pick<SnakeSeen, "stance" | "rattled">>;
 
 export function poseTrailSnake(actor: SnakeActor, person: SnakePose, dt: number) {
   const animal = actor.animal;
@@ -188,7 +188,6 @@ export function poseTrailSnake(actor: SnakeActor, person: SnakePose, dt: number)
   else animal.follow(followPos,followVel,{heading});
   advanceSnakeRig(animal,dt,striking,coiled);
   animal.object.visible = actor.visible !== false;
-  setSnakeHidden(animal, Boolean(person.hidden));
 }
 
 export function snakeHeadFocus(animal: TrailAnimal | null | undefined, target: THREE.Vector3) {
@@ -207,14 +206,4 @@ export function disposeTrailSnake(actor: SnakeActor | null | undefined, scene: T
     actor.animal = null;
   }
   if (actor.group) scene.remove(actor.group);
-}
-
-function setSnakeHidden(animal: TrailAnimal, hidden: boolean) {
-  animal.object.traverse((part) => {
-    const child = part as THREE.Mesh<THREE.BufferGeometry, THREE.Material>;
-    if (!child.isMesh || !child.material) return;
-    child.material.transparent = hidden;
-    child.material.opacity = hidden ? 0.28 : 1;
-    child.material.depthWrite = !hidden;
-  });
 }

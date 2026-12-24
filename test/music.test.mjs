@@ -29,7 +29,15 @@ test("the night music keeps inside the server's night",()=>{
 });
 
 test("there is a file for every piece, and they stay small",()=>{
-  let total=0;
-  for (const piece of Object.keys(LENGTHS)) total+=readFileSync(new URL("../public/music/"+piece+".mp3",import.meta.url)).length;
-  assert.ok(total<9e6,total+" bytes");
+  // A player loads one at a time, and only what they hear.
+  for (const piece of Object.keys(LENGTHS)) {
+    const size=readFileSync(new URL("../public/music/"+piece+".mp3",import.meta.url)).length;
+    assert.ok(size<2.2e6,piece+" is "+size+" bytes");
+  }
+});
+
+test("the page offers every piece a player can choose",()=>{
+  const page=readFileSync(new URL("../server/src/page/gate.rt",import.meta.url),"utf8");
+  const offered=[...page.match(/SONGS[^;]*; 9\][^;]*;/)[0].matchAll(/\("(\w+)", /g)].map(found=>found[1]);
+  assert.deepEqual(offered.toSorted(),["trail",...Object.keys(LENGTHS).filter(piece=>piece!=="danger")].toSorted());
 });

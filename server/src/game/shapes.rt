@@ -83,6 +83,8 @@ pub enum ToTrail {
     finish(Nothing),
     /// Ask who is on the trail.
     players(Nothing),
+    /// Become a snake or a hiker, in place.
+    morph(Morph),
 }
 
 #[derive(Schema)]
@@ -98,6 +100,13 @@ struct Join {
     role: Role,
     /// Which trailhead to start from.
     start: f64,
+    snakeId: String,
+}
+
+#[derive(Schema)]
+struct Morph {
+    role: Role,
+    /// One of the player's own snakes. Empty is the standard one.
     snakeId: String,
 }
 
@@ -451,6 +460,9 @@ struct You {
     id: String,
     name: String,
     role: Role,
+    /// When this player last changed form, and when they may again.
+    morphedAt: Option<f64>,
+    morphUntil: Option<f64>,
     x: f64,
     z: f64,
     facingX: f64,
@@ -656,6 +668,8 @@ struct Flair {
 struct Hiker {
     id: String,
     name: String,
+    /// When this player last changed form.
+    morphedAt: Option<f64>,
     x: f64,
     z: f64,
     stance: Stance,
@@ -682,6 +696,8 @@ struct Hiker {
 /// A snake on the trail, a player's or wild.
 struct SnakeSeen {
     id: String,
+    /// When its player last changed form.
+    morphedAt: Option<f64>,
     /// How close, in meters, a hiker can be bitten now. Missing when it cannot bite.
     threat: Option<f64>,
     /// Milliseconds until a coiled wild snake lunges.
