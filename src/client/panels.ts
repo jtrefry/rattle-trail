@@ -17,6 +17,8 @@ function read(): Partial<Record<Panel, boolean>> {
 
 export function setupPanels() {
   const open = { tools: !small.matches, stats: !small.matches, ...read() };
+  // There the buttons are a menu: opened for one choice, never left open.
+  if (small.matches) open.tools = false;
   const show = (panel: Panel) => {
     const toggle = $(`${panel}-toggle`), label = `${open[panel] ? "Hide" : "Show"} ${NAMES[panel]}`;
     $(panel).classList.toggle("folded", !open[panel]);
