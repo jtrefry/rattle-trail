@@ -890,6 +890,8 @@ function showGateError(message: string) {
   const error = $("gate-error");
   error.hidden = false;
   error.textContent = message;
+  // On a phone it is below the fold.
+  error.scrollIntoView({block:"center"});
 }
 
 function applyView(data: View) {
