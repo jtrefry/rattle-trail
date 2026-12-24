@@ -336,7 +336,7 @@ dialog>.close~h2,dialog>.close~small,dialog>.close~.folio { padding-right:44px }
 #nerve.hot #nerve-bar { background:linear-gradient(90deg,#ffb656,#ff6a3a) }
 #satchel { display:flex; flex-wrap:wrap; gap:3px; max-width:220px }
 #satchel i { width:11px; height:11px; border-radius:2px; transform:rotate(45deg) scale(.72); background:var(--rare); box-shadow:0 0 6px var(--rare) }
-#satchel-note { color:#c5d3c8 }
+#satchel-note { color:#c5d3c8 } #satchel-note.full { color:#ffd58c }
 #tasks { list-style:none; margin:.55rem 0 0; padding:.5rem 0 0; border-top:1px solid var(--line); font-size:.74rem; max-width:260px }
 #tasks li { display:flex; justify-content:space-between; gap:.8rem; padding:.18rem .3rem; color:#d5dfd3; background:linear-gradient(90deg,#ffb65626 calc(100%*var(--done)),transparent 0) }
 #tasks b { font-variant-numeric:tabular-nums }
@@ -390,7 +390,7 @@ dialog>.close~h2,dialog>.close~small,dialog>.close~.folio { padding-right:44px }
 .board li::before { counter-increment:place; content:counter(place); color:#a6bbb1 }
 .board li span:nth-child(2) { color:#a6bbb1 } .board .self { color:var(--gold); background:#ffb6560d }
 @media(max-width:800px),(max-height:620px) {
-  #tasks,#legend-xp,#satchel-note { display:none }
+  #tasks,#legend-xp,#satchel-note:not(.full) { display:none }
   #omen { top:auto; bottom:23%; margin:0; padding:.35rem .8rem; white-space:nowrap; font-size:.85rem } #toasts { top:auto; bottom:32%; right:8px; width:min(200px,50vw) }
 }
 @media(max-width:480px) { .finds .finds { grid-template-columns:repeat(2,1fr) } #journal-tabs { display:grid; grid-template-columns:repeat(3,1fr) } }

@@ -12,7 +12,7 @@ const LEAD: &str = "Explore the valley, pick up what glints, and get it somewher
 
 /// What a run is.
 const STEPS: [(&str, &str); 3] = [
-    ("Explore", "Finds turn up as you reach new ground. Each glints above a glowing ring, and only you see yours. Walk over one to put it in your satchel."),
+    ("Explore", "Finds turn up as you reach new ground. Each glints above a glowing ring, and only you see yours. Walk over one to put it in your satchel, which holds 24."),
     (
         "Bank or push on",
         "Finds count only once banked. The longer you wait, the higher your nerve, and the more they are worth.",
