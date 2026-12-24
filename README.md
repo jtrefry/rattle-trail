@@ -12,21 +12,21 @@
 <p align="center">
   <a href="https://github.com/jtrefry/rattle-trail/actions/workflows/test.yml"><img src="https://github.com/jtrefry/rattle-trail/actions/workflows/test.yml/badge.svg?branch=main" alt="Tests"></a>
   <img src="https://img.shields.io/badge/servers_never_panic-proved-12a071" alt="The servers never panic: proved">
-  <img src="https://img.shields.io/badge/status-test_trail-orange" alt="Status: test trail">
+  <img src="https://img.shields.io/badge/play-rattletrail.com-12a071" alt="Play at rattletrail.com">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="License: MIT"></a>
 </p>
 
 <p align="center">
-  <a href="https://testnet.rattletrail.com"><b>Play the test trail</b></a> · <a href="docs/playing.md">Player's guide</a> · <a href="docs/snakes.md">The snakes</a> · <a href="#how-it-is-built">How it is built</a> · <a href="#run-it-yourself">Run it yourself</a>
+  <a href="https://rattletrail.com"><b>Play it now</b></a> · <a href="docs/playing.md">Player's guide</a> · <a href="docs/snakes.md">The snakes</a> · <a href="#how-it-is-built">How it is built</a> · <a href="#run-it-yourself">Run it yourself</a>
 </p>
 
 ---
 
-![A hiker on a path through tall evergreens and golden trees. A heart floats above a snake that can be claimed, inside a smooth ring.](docs/images/trail.jpg)
+[![A hiker on a forest path at a coiled golden rattlesnake, with a red ring that shows how far it can bite.](docs/images/trail.jpg)](https://rattletrail.com)
 
 **As a hiker,** start in the west and reach any gate in the east. Listen for rattles, and give coiled snakes room: three bites end the run. On the way, fish the river, search two mines for gems, and look for newborn snakes. Claim one and it is yours to play.
 
-**As a snake,** hide in the cover, wait for a hiker to come close, and strike.
+**As a snake,** hide in the cover, wait for a hiker to come close, and strike. Own a snake, and you can become it in the middle of a hike, where you stand.
 
 ![A red, white, and blue rattlesnake strikes at the hiker, its mouth wide open and its fangs out.](docs/images/bite.jpg)
 
@@ -62,7 +62,7 @@ Some things worth a look:
 - **The server decides everything.** A browser asks to move or to bite, and learns where a snake or another player is only when they are close enough to see.
 - **The browser's API is made from the server's types.** A wrong path, field, or page id is a type error in the editor.
 - **The rules can be replayed.** They have no clock or network of their own, so CI plays recorded games again and compares every message.
-- **It is light.** With 50 players moving without a rest, the server uses about 28% of one processor core and sends under half a megabyte a second.
+- **It is light.** With 45 players moving without a rest, the server uses about half of one processor core.
 
 ## Run it yourself
 
@@ -93,7 +93,7 @@ Run `TZ=UTC npm test` for the map, rig and sound checks. The game rules are test
 
 ## Status and safety
 
-- The test trail is live at [testnet.rattletrail.com](https://testnet.rattletrail.com). Production is not open yet, and accounts on the test trail will not carry over to it.
+- The game is live at [rattletrail.com](https://rattletrail.com).
 - **Rattle is a research preview.** Anthropic says it is not security audited and should not be used in production. That is one reason why this game takes no payments and asks for no personal details.
 - **What is kept about you:** a random account number, the username you choose, and each passkey's id, public key, and whether it is backed up. The web server's own log has visitors' addresses for up to 7 days.
 - A guest who clears the browser's cookies, or an account that loses every passkey, cannot be restored.
@@ -106,7 +106,7 @@ Run `TZ=UTC npm test` for the map, rig and sound checks. The game rules are test
 | [The snakes](docs/snakes.md) | Their traits, ages, and pictures |
 | [The plan](docs/plans/rattle-trail.md) | The rules, and why they are so |
 | [Architecture](docs/architecture/README.md), [network](docs/architecture/network.md) | How the live trail is put together |
-| [Deploying](deploy/README.md) | The server behind the test trail |
+| [Deploying](deploy/README.md) | The server behind the game |
 | [AGENTS.md](AGENTS.md) | Notes for AI agents, and for people who work on the game |
 
 ## Art and music
