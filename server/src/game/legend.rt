@@ -574,6 +574,18 @@ impl Game {
         }
     }
 
+    /// An account's username, as the API has it now. The board and the trail
+    /// show it from then on.
+    pub fn named(&mut self, account: &str, name: &str) {
+        for row in self.board.iter_mut().filter(|row| row.account == account && row.name != name) {
+            row.name = name.to_owned();
+            self.board_changed = true;
+        }
+        for player in self.players.iter_mut().filter(|player| player.account == account) {
+            player.name = name.to_owned();
+        }
+    }
+
     pub fn load_board(&mut self) {
         let Some(Value::Array(rows)) = self.store.get("renown") else { return };
         self.board = rows
@@ -1397,5 +1409,22 @@ mod tests {
         game.board.clear();
         game.load_board();
         assert_eq!(game.board.len(), 2);
+    }
+
+    #[test]
+    fn a_new_username_shows_on_the_board_at_once_and_after_a_restart() {
+        let mut game = trail("hiker");
+        join(&mut game, 2, "bb", "hiker");
+        game.deed(1, &[], pay(50.0, 0.0), "");
+        game.deed(2, &[], pay(90.0, 0.0), "");
+        game.save_board();
+        game.named("bb", "MossyOtter");
+        assert_eq!(game.player(2).unwrap().name, "MossyOtter");
+        assert!(game.player(1).unwrap().name != "MossyOtter");
+        game.save_board();
+        game.board.clear();
+        game.load_board();
+        let names: Vec<&str> = game.board.iter().filter(|row| row.name == "MossyOtter").map(|row| row.account.as_str()).collect();
+        assert_eq!(names, ["bb"]);
     }
 }
