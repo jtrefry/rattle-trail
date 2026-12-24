@@ -32,7 +32,7 @@ A live message works the same way, through `shapes.rt` and `connect("/ws", hear)
 
 ## Build and test
 
-Use the [development container](../dev/README.md), or x86-64 Linux with the Rattle libraries cloned beside this repo.
+Use the [development container](../dev/README.md), or x86-64 Linux after `sh dev/setup.sh`, which puts Rattle and its libraries beside this repo. [The main README](../README.md#run-it-yourself) lists what to install first.
 
 ```
 cd server

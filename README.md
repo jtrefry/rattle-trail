@@ -75,12 +75,17 @@ docker compose up
 
 Wait for `play at http://localhost:8787`, then open it. Changes to the game are built as you save them. [`dev/README.md`](dev/README.md) has the details.
 
-Without Docker, you need x86-64 Linux, Node.js 22, and the Rattle libraries cloned beside this repo. [`server/README.md`](server/README.md) says how, and [`api/README.md`](api/README.md) does the same for the records. Then:
+Without Docker, you need x86-64 Linux (we use Ubuntu 24.04), Node.js 22, git, curl, Python 3, and g++ 13. Rattle and its libraries go beside this repo, so start in an empty folder:
 
 ```sh
+git clone https://github.com/jtrefry/rattle-trail && cd rattle-trail
+sh dev/setup.sh
+export PATH="$HOME/.local/bin:$PATH"
 npm ci --ignore-scripts
 npm run dev
 ```
+
+`dev/setup.sh` downloads Rattle, its compiler, the libraries, and Bazel, at the versions CI uses. Run it again after pulling a change to them. [`server/README.md`](server/README.md) and [`api/README.md`](api/README.md) say how to build and test each part.
 
 The built browser files are in the repo, so `npm run local` skips rebuilding them. `RATTLE_ENV` selects `local`, `test`, or `production`.
 
