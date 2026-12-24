@@ -6,6 +6,11 @@ export interface SnakeMotion {
   speed: number;
   velocity: { set(x: number, y: number, z: number): unknown };
   layer: { holdsStill(): boolean; postures: { target: number; w: number }[] };
+  /** The head's place on the ground, and the snake's length. */
+  leader: { x: number; z: number };
+  TL: number;
+  /** One step of the crawl, without posing the body. */
+  locomote(dt: number): void;
 }
 
 /** A snake crawling toward `target`, through a guide point that rounds its corners. */
@@ -43,6 +48,17 @@ export function followCrawl(actor: Crawler, dt: number, instant: boolean) {
     actor.crawlX=approach(actor.crawlX!,actor.guideX,dt,.07);
     actor.crawlZ=approach(actor.crawlZ!,actor.guideZ,dt,.07);
   }
+}
+
+/**
+ * Bring a crawling head back to its real place. The rig closes a gap by a
+ * centimeter a step, so after a coil or a slow frame it would trail for good,
+ * out of the picture. Returns the gap that is left, in snake lengths.
+ */
+export function catchUp(motion: SnakeMotion,x: number,z: number) {
+  const gap=() => Math.hypot(motion.leader.x-x,motion.leader.z-z)/motion.TL;
+  for (let i=0; i<60 && gap()>.2; i++) motion.locomote(1e-4);
+  return gap();
 }
 
 // Orbit pitch raises the camera above its subject. Eye pitch raises the gaze.

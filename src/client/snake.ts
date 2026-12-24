@@ -7,7 +7,7 @@
 // https://github.com/majidmanzarpour/threejs-procedural-animals
 
 import * as THREE from "three";
-import { followCrawl, advanceSnakeRig } from "./motion.ts";
+import { followCrawl, advanceSnakeRig, catchUp } from "./motion.ts";
 import { paintSnakeSkin, raiseTongue, youthOf } from "./snake-skin.ts";
 import { createAnimal, setWorkerFactory } from "procedural-animals";
 import type { CreateAnimalOptions } from "procedural-animals";
@@ -118,6 +118,8 @@ export interface SnakeActor extends Partial<Crawler> {
   lastZ?: number;
   motion?: string | null;
   strikeId?: number;
+  /** Seconds the drawn snake has been far from its real place. */
+  astray?: number;
 }
 
 /** What a snake is doing. */
@@ -187,6 +189,15 @@ export function poseTrailSnake(actor: SnakeActor, person: SnakePose, dt: number)
   if (coiled || striking) animal.stop();
   else animal.follow(followPos,followVel,{heading});
   advanceSnakeRig(animal,dt,striking,coiled);
+  if (coiled || striking || animal.motion.layer.holdsStill()) actor.astray = 0;
+  else {
+    // A head cannot back up. One that stays behind is put where it belongs.
+    actor.astray = catchUp(animal.motion,x,z) > .45 ? (actor.astray || 0)+dt : 0;
+    if (actor.astray > .35) {
+      animal.motion.reset(followPos,heading);
+      actor.astray = 0;
+    }
+  }
   animal.object.visible = actor.visible !== false;
 }
 
