@@ -322,7 +322,17 @@ impl World {
     fn hear(&self, key: Key, account: &str, data: &Value) {
         let kind = str_in(data, "type");
         if kind == "join" {
-            if self.with(|game| game.player(key).is_none()) {
+            // A version above zero has a passkey. Without one, a cleared browser
+            // would lose its snakes for good.
+            let barred = match self.version(account) {
+                _ if self.config.practice => None,
+                Some(0) => Some("Create a passkey first. It keeps your snakes safe."),
+                Some(_) => None,
+                None => Some("Accounts are unavailable. Try again."),
+            };
+            if let Some(why) = barred {
+                self.with(|game| game.refuse(key, why));
+            } else if self.with(|game| game.player(key).is_none()) {
                 let known = self.look_up(account, data);
                 self.with(|game| game.join(key, account, data, known));
             }

@@ -133,10 +133,13 @@ const account = setupAccount({
     return collection.length>0;
   },
 });
-/** A guest with snakes has something to lose. */
+/** Nobody enters the live trail without a passkey: a guest's snakes are lost with the browser's cookie. */
 function showUnsaved() {
-  $("unsaved").hidden = practice || saved || !specimens.length;
+  $("unsaved").hidden = practice || saved;
+  $("start").textContent = startLabel();
 }
+const startLabel = () => practice || saved ? "Enter the trail →" : "Create a passkey and enter →";
+$("have-passkey").onclick = () => $("back").click();
 for (const [id,anywhere] of [["passkey-sign-in",false],["passkey-elsewhere",true]] as const) $(id).onclick = async () => {
   const buttons = [$("passkey-sign-in"),$("passkey-elsewhere")];
   $("gate-error").hidden = true;
@@ -580,7 +583,7 @@ function returnToCamp(message?: string) {
   audio.place("camp");
   showPlace("camp");
   $("start").disabled = false;
-  $("start").textContent = "Enter the trail →";
+  $("start").textContent = startLabel();
   if (message) showGateError(message);
 }
 $("claim").addEventListener("click", () => claimFind("snake"));
@@ -685,6 +688,10 @@ async function start() {
   audio.unlock();
   try {
     $("start").disabled = true;
+    if (!practice && !saved) {
+      $("start").textContent = "Waiting for your passkey…";
+      await account.first();
+    }
     $("start").textContent = "Opening trail…";
     if (role === "hiker") await saveLook(true);
   } catch (err) {
@@ -729,7 +736,7 @@ async function start() {
     clearInterval(heartbeat);
     if (!play.hidden && !you?.finished) returnToCamp("Connection lost. Start a new run when ready.");
     $("start").disabled = false;
-    $("start").textContent = "Enter the trail →";
+    $("start").textContent = startLabel();
   });
 }
 
@@ -881,7 +888,7 @@ async function saveLook(fromGate: boolean) {
 
 function showGateError(message: string) {
   $("start").disabled = false;
-  $("start").textContent = "Enter the trail →";
+  $("start").textContent = startLabel();
   const error = $("gate-error");
   error.hidden = false;
   error.textContent = message;

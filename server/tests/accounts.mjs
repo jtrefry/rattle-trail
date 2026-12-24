@@ -11,7 +11,7 @@ const hash=data=>createHash("sha256").update(data).digest();
 const length=data=>Buffer.from([data.length>>8,data.length&255]);
 
 /** A phone or laptop with one passkey. */
-function device(origin,site=new URL(origin).hostname) {
+export function device(origin,site=new URL(origin).hostname) {
   const {privateKey,publicKey}=generateKeyPairSync("ec",{namedCurve:"P-256"});
   const {x,y}=publicKey.export({format:"jwk"}), id=randomBytes(20);
   const client=(type,challenge)=>Buffer.from(JSON.stringify({type,challenge,origin,crossOrigin:false}));
@@ -50,6 +50,11 @@ function browser(url) {
     },
     ask(kind) { return this.ok("/passkeys/challenge",{for:kind}); },
     async guest() { await this.ok("/session",undefined,"POST"); return this; },
+    /** Make the first passkey, as the page does before the trail. */
+    async keep(origin) {
+      await this.ok("/passkeys",device(origin).create(await this.ask("create")));
+      return this;
+    },
     /** The account, read from the cookie. */
     get account() { return Buffer.from(this.cookie.split("=")[1].split(".")[1],"hex").toString().split(":")[0]; },
     join(role,snakeId) {
@@ -165,7 +170,12 @@ export async function testAccounts(url,origin,claim) {
     await new Promise(resolve=>setTimeout(resolve,300));
     return {socket,said,hear,morph,here:said.findLast(({type})=>type==="view").you};
   };
-  const newcomer=await walkOut(await browser(url).guest());
+  const visitor=await browser(url).guest(), refused=await visitor.join("hiker");
+  assert.equal(refused.type,"error");
+  assert.match(refused.message,/passkey/);
+  refused.socket.close();
+  console.log("a guest cannot enter the trail without a passkey");
+  const newcomer=await walkOut(await visitor.keep(origin));
   newcomer.morph("snake","");
   await newcomer.hear("a refusal",({message})=>message?.startsWith("Claim a newborn first"));
   assert.ok(newcomer.said.every(({type,you})=>type!=="view" || you.role==="hiker"));

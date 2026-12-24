@@ -502,7 +502,8 @@ impl Game {
         at
     }
 
-    fn refuse(&mut self, key: Key, message: &str) {
+    /// Tell a player why they cannot join.
+    pub fn refuse(&mut self, key: Key, message: &str) {
         let mut out = Out::new();
         out.str("type", "error");
         out.str("message", message);
