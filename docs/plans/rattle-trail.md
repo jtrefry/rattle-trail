@@ -141,6 +141,7 @@ A young snake can move past the birth place, and it still needs time to grow int
 - A hiker who wants a newborn must walk to the birth cover and find it there. The newborn stays off the board until it is inside sight range. Birth cover is outdoors or in a mine, away from places where a snake waits to bite.
 - Finding is not claiming. A hiker claims from close by. A snake player claims by finishing a bond. Claiming is free.
 - A player has no claim limit.
+- Trees and rocks never make a wall longer than 5 meters, so a hiker who leaves the trail can always walk around. No wild snake waits within 30 meters of a trailhead.
 - A hiker can be bitten while looking. 3 bites ends the run and sends the hiker back to the trailhead. An unclaimed snake stays on the trail until it is claimed.
 - An unclaimed snake stays in its birth area for up to one day. After that it can wander and grow, and it stays unclaimed and claimable.
 - An unclaimed snake cannot bite. A claimed snake played by its owner can bite.
@@ -412,7 +413,7 @@ This is the reason to come back. The rules are in `server/src/game/legend.rt`, t
 | Old Thunder | Gather a giant rattler's 12 scales, and leave the ground that glows red |
 | Amber Rush | Gather as much as you can in two minutes |
 
-A trail day lasts 24 minutes. Night finds appear only after dark. On the live trail a snake player always has a computer hiker to hunt.
+A trail day lasts 24 minutes. Night finds appear only after dark. On the live trail a snake hunts other players and prey. The only computer hiker, Rowan, is in local practice.
 
 Limits that hold for all of this:
 

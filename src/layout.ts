@@ -161,6 +161,46 @@ const CAVE_WALLS = [
   [0.1, -1.6, 1.7],
 ];
 
+/** A gap this wide lets a hiker through with room to spare. */
+const GAP = 1.1;
+/** The longest wall that trees and rocks may make together, corner to corner. */
+const CLUMP = 5;
+
+/** How far a trunk or a boulder reaches from its center. */
+function stoutness({ kind, scale }: Spot) {
+  return kind > 0.9 ? 0.7 * (0.7 + kind) : (kind > 0.72 ? 0.32 : 0.28) * scale;
+}
+
+/**
+ * Trees and rocks too close to walk between, together. A new one that would
+ * make a clump too long is not planted, so off the trail there is always a way
+ * around. The server plants the same forest.
+ */
+class Clumps {
+  private spots: { x: number; z: number; size: number; clump: number }[] = [];
+  private boxes: [number, number, number, number][] = [];
+
+  plant(x: number, z: number, size: number) {
+    const box: [number, number, number, number] = [x - size, z - size, x + size, z + size];
+    const joined = new Set<number>();
+    for (const spot of this.spots) {
+      if (Math.hypot(x - spot.x, z - spot.z) - size - spot.size < GAP) joined.add(spot.clump);
+    }
+    for (const clump of joined) {
+      const [left, near, right, far] = this.boxes[clump]!;
+      box[0] = Math.min(box[0], left);
+      box[1] = Math.min(box[1], near);
+      box[2] = Math.max(box[2], right);
+      box[3] = Math.max(box[3], far);
+    }
+    if (joined.size && Math.hypot(box[2] - box[0], box[3] - box[1]) > CLUMP) return false;
+    const clump = this.boxes.push(box) - 1;
+    for (const spot of this.spots) if (joined.has(spot.clump)) spot.clump = clump;
+    this.spots.push({ x, z, size, clump });
+    return true;
+  }
+}
+
 let forestCache: Forest | null = null;
 
 export function forestLayout(): Forest {
@@ -171,6 +211,7 @@ export function forestLayout(): Forest {
   const rocks: Spot[] = [];
   const brush: Spot[] = [];
   const grass: Spot[] = [];
+  const clumps = new Clumps();
   for (let n = 0; n < 2900; n += 1) {
     const x = MIN_X + 1.5 + rand() * (MAX_X - MIN_X - 3);
     const z = 1.5 + rand() * 77;
@@ -183,6 +224,7 @@ export function forestLayout(): Forest {
     if (Math.hypot(x - MINE.x, z - MINE.z) < 6.2) continue;
     if (Math.abs(x - MINE.x) < 4.2 && z > MINE.z && z < MINE.z + 8) continue;
     const spot = { x, z, kind: rand(), scale: 0.85 + rand() * 0.7 };
+    if (!clumps.plant(x, z, stoutness(spot))) continue;
     if (spot.kind > 0.9) rocks.push(spot);
     else if (spot.kind > 0.72) oaks.push(spot);
     else pines.push(spot);

@@ -744,7 +744,7 @@ impl Game {
             self.balance_wild();
         }
         if self.practice && !hiker {
-            self.train(key, "search", 2.8, f64::NAN, false);
+            self.train(key, "search", 2.8, f64::NAN);
         }
         let mut out = Out::new();
         out.str("type", "welcome");
@@ -777,13 +777,13 @@ impl Game {
         }
     }
 
-    pub fn train(&mut self, key: Key, mode: &str, pace: f64, yaw: f64, far: bool) {
+    pub fn train(&mut self, key: Key, mode: &str, pace: f64, yaw: f64) {
         let now = self.now;
         self.release(Angler::Trainer(key));
         // The first training hiker of a run stands behind the default view.
         let yaw = if yaw.is_finite() { yaw } else { -PI / 2.0 };
         let Some(player) = self.player_mut(key) else { return };
-        player.trainer = training_hiker(player, mode, pace, now, yaw, far);
+        player.trainer = training_hiker(player, mode, pace, now, yaw);
         player.b.cooldown_until = 0.0;
         self.clock = true;
     }
@@ -895,7 +895,7 @@ impl Game {
             return;
         }
         if practice && !player.hiker() && kind == "trainer" {
-            self.train(key, str_in(data, "mode"), num_in(data, "pace"), num_in(data, "yaw"), false);
+            self.train(key, str_in(data, "mode"), num_in(data, "pace"), num_in(data, "yaw"));
         }
         if kind == "fish" {
             let job = str_in(data, "job");
@@ -1371,7 +1371,6 @@ impl Game {
 
     fn strike(&mut self, key: Key, dx: f64, dz: f64) {
         let now = self.now;
-        let (practice, legends) = (self.practice, self.legends);
         let Some(player) = self.player_mut(key) else { return };
         if player.hiker()
             || now < player.b.cooldown_until
@@ -1420,8 +1419,7 @@ impl Game {
             }
         }
         let trainer = player.trainer.as_ref().filter(|hiker| {
-            (practice || legends)
-                && hiker.foot.bites < 3
+            hiker.foot.bites < 3
                 && !super::layout::sweep_zone(hiker.at)
                 && Game::can_strike(player, face, coiled, hiker.at)
                 && (matches!(hiker.mode, Mode::Hold) || target.map_or(true, |(_, spot)| dist(hiker.at, at) <= dist(spot, at)))
@@ -2274,7 +2272,6 @@ impl Game {
             self.send_view(key);
         }
         self.omen_due();
-        self.send_hikers();
         self.save_board();
         self.save_world();
     }

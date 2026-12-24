@@ -302,7 +302,6 @@ pub struct Run {
     tasks: String,
     pub prey: u32,
     pub glanced: bool,
-    pub hunter_due: f64,
 }
 
 impl Default for Run {
@@ -322,7 +321,6 @@ impl Default for Run {
             tasks: String::new(),
             prey: 0,
             glanced: false,
-            hunter_due: 0.0,
         }
     }
 }
@@ -1063,45 +1061,6 @@ impl Game {
         }
     }
 
-    /// Give every snake player on the live trail a hiker to hunt. The trail
-    /// is often quiet, and a snake with nobody to bite has no game.
-    pub fn send_hikers(&mut self) {
-        if !self.legends || self.practice {
-            return;
-        }
-        let now = self.now;
-        for key in self.keys() {
-            let Some(player) = self.player_mut(key) else { continue };
-            if player.hiker() || player.finished || mine_index(player.b.at.x).is_some() {
-                continue;
-            }
-            let at = player.b.at;
-            let gone = player.trainer.as_ref().map_or(true, |hiker| {
-                hiker.foot.bites >= 3 || dist(hiker.at, at) > 34.0
-            });
-            if !gone {
-                player.run.hunter_due = 0.0;
-                continue;
-            }
-            if player.run.hunter_due == 0.0 {
-                player.run.hunter_due = now + 9000.0;
-                continue;
-            }
-            if now < player.run.hunter_due {
-                continue;
-            }
-            player.run.hunter_due = 0.0;
-            let yaw = -player.b.face.z.atan2(player.b.face.x) - std::f64::consts::PI / 2.0;
-            let mode = match self.luck.draw(6) {
-                0 => "flee",
-                1 | 2 => "patrol",
-                _ => "search",
-            };
-            let pace = if self.luck.draw(3) == 0 { 4.5 } else { 2.8 };
-            self.train(key, mode, pace, yaw, true);
-        }
-    }
-
     // ---- What a view shows ----
 
     /// This player's own side of it, as fields of `you`.
@@ -1412,15 +1371,16 @@ mod tests {
     }
 
     #[test]
-    fn a_live_snake_gets_a_hiker_to_hunt() {
+    fn a_live_snake_meets_only_players() {
         let mut game = trail("snake");
         game.player_mut(1).unwrap().b.at = pt(-53.0, 41.0);
+        game.message(1, &json::from_str("{\"type\":\"trainer\",\"mode\":\"search\",\"pace\":2.8,\"yaw\":0}").unwrap());
         for _ in 0..6 {
             game.now += 5000.0;
             game.player_mut(1).unwrap().seen_at = game.now;
             game.tick();
         }
-        assert!(game.player(1).unwrap().trainer.is_some());
+        assert!(game.player(1).unwrap().trainer.is_none());
     }
 
     #[test]
