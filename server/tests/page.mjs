@@ -59,7 +59,8 @@ async function open(url) {
   });
   const send=(method,params={})=>new Promise((resolve,reject)=>{
     waiting.set(++last,{resolve,reject});
-    setTimeout(()=>reject(new Error("Chrome did not answer "+method)),30000).unref();
+    // The first frame of a scene can take most of a minute on a slow runner.
+    setTimeout(()=>reject(new Error("Chrome did not answer "+method)),90000).unref();
     socket.send(JSON.stringify({id:last,method,params}));
   });
   for (const area of ["Runtime","Log","Page"]) await send(area+".enable");

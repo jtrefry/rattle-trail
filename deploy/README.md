@@ -88,9 +88,12 @@ The trail takes its newborns from a stock of drawn snakes, at random. On a Mac w
 npm run snakes              draw 10
 npm run snakes -- 10000     draw them all
 npm run snakes -- --count   how many are ready
+npm run snakes -- --to production 1000
 ```
 
-A snake takes about 4 seconds to draw, plus the time to send about 1.3 MB. Each is sent as soon as it is drawn, and none stay on the Mac. Stopping early is safe: the next run draws the snakes that were left. It uses `DEPLOY_HOST` from the environment, or from a file named `.env.testnet` in the repo root, which git ignores. The API's key is read on the server and never leaves it.
+Without `--to`, they go to testnet. Each trail has its own snakes.
+
+A snake takes about 4 seconds to draw, plus the time to send about 1.3 MB. Each is sent as soon as it is drawn, and none stay on the Mac. Stopping early is safe: the next run draws the snakes that were left. It uses `DEPLOY_HOST` from a file named `.env.testnet`, or `.env.production`, in the repo root, which git ignores. The API's key is read on the server and never leaves it.
 
 ## Backups
 
