@@ -556,8 +556,8 @@ Do the API work in `rattle-trail/api/` on the VM, one change at a time, with tes
 
 ## Accounts
 
-- There is no password, email, or wallet. The server gives each browser a random guest account in a signed cookie, which lasts 400 days from the last visit. A passkey saves the account and opens it on other devices. A player may choose a unique username. No other personal data is kept.
-- A guest who clears the cookie, or changes browser, starts a new account. Nobody can restore an account that has lost every passkey.
+- There is no password, email, or wallet. The server gives each browser a random guest account in a signed cookie, which lasts 400 days from the last visit. A player makes a passkey before entering the trail, and the server lets nobody in without one. It saves the account and opens it on other devices. A player may choose a unique username. No other personal data is kept.
+- A guest without a passkey can look around camp. One who clears the cookie, or changes browser, starts a new account. Nobody can restore an account that has lost every passkey.
 - A newer way to sign in must keep the account that a browser already has.
 
 ## Blockchain, set aside

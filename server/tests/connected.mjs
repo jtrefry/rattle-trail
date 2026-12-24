@@ -104,7 +104,7 @@ try {
   });
   await trail.stop();
   trail=await start(trailBinary,env);
-  const smoke=spawnSync(process.execPath,[here("../../deploy/smoke.mjs"),trail.url],{stdio:"inherit"});
+  const smoke=spawnSync(process.execPath,[here("../../deploy/smoke.mjs"),trail.url,origin],{stdio:"inherit"});
   assert.equal(smoke.status,0);
   assert.equal(await points(),before);
   assert.equal((await call(api.url,"/newborns")).body.newborns.length,born.length);

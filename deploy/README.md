@@ -80,7 +80,7 @@ To put back the version before the last one, however it was deployed:
 deploy/rollback.sh service-name
 ```
 
-`node deploy/smoke.mjs https://rattletrail.com` plays as a new guest, and leaves that guest's records behind.
+`node deploy/smoke.mjs https://rattletrail.com` plays as a new player with a made-up passkey, and leaves that player's records behind.
 
 ## Firewall
 

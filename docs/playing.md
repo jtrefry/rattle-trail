@@ -8,6 +8,10 @@ Some parts below are for the practice game on your own machine, and say so.
 
 The music follows where you are: camp, the trail by day or night, and the mines. It gives way when a snake rattles, and drums join in when one is close. Or choose one song to hear everywhere, at camp or in the menu: only you hear your choice, and this browser remembers it. Turn the music down or off in the menu, or with **Mute music** at camp. Rattles are how you hear a snake before you see it, so think twice before you choose **Mute sounds**.
 
+## Your passkey
+
+On rattletrail.com you make a passkey before you enter the trail for the first time. It uses your face, fingerprint or device PIN, and there is no password or email. Your snakes stay yours if the browser is cleared, and the passkey opens them on your other devices. Practice on your own machine needs none.
+
 ## Your first hike
 
 Practice records go in `server/data`. Enter a trail name and select **Continue**. Your hiker, snakes and cumulative score across both roles are saved for that browser on this machine. A second browser profile joins the same game as another player.

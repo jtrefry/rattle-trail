@@ -21,7 +21,7 @@ export interface Ids {
   "account-button": HTMLButtonElement;
   "player-name": HTMLElement;
   "unsaved": HTMLDivElement;
-  "keep-snakes": HTMLButtonElement;
+  "have-passkey": HTMLButtonElement;
   "camp": HTMLElement;
   "camp-badge": HTMLDivElement;
   "camp-rank": HTMLElement;

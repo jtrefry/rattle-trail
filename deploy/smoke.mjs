@@ -1,10 +1,12 @@
 // Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 // Walk through a running connected trail as a new player: sign in,
-// save a look, read the API, and join over the WebSocket in both roles.
+// make a passkey, save a look, read the API, and join over the WebSocket in both roles.
 //
 //   node deploy/smoke.mjs https://rattletrail.com
+// A second address says where players open the page, if that differs.
 import assert from "node:assert/strict";
+import {device} from "../server/tests/accounts.mjs";
 
 const base=new URL(process.argv[2] || "http://127.0.0.1:8787");
 let cookie="";
@@ -27,6 +29,12 @@ const again=await call("/session","POST");
 const holder=cookies=>cookies.split(";")[0].split(".")[1];
 assert.equal(holder(again.headers.get("Set-Cookie")),holder(cookie));
 console.log("signed in, and still the same player the next time");
+
+const asked=(await call("/passkeys/challenge","POST",{for:"create"})).body;
+const kept=await call("/passkeys","POST",device(process.argv[3] || base.origin).create(asked));
+assert.equal(kept.status,200);
+cookie=kept.headers.get("Set-Cookie").split(";")[0];
+console.log("a passkey is made, which the trail needs");
 
 const look=(await call("/look")).body;
 const saved=await call("/look","PUT",{...look,shirt:look.shirt==="wine" ? "pine" : "wine"});

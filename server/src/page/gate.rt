@@ -63,7 +63,7 @@ fn sign_in(page: &mut Html) {
             part.element_text(
                 "p",
                 &[],
-                "No passkey was used from this device. New here? Press Play. You can save your snakes with a passkey later.",
+                "No passkey was used from this device. New here? Press Play. You make a passkey before your first hike.",
             );
             part.element_text(
                 "button",
@@ -115,8 +115,12 @@ fn camp(page: &mut Html) {
             songs(part);
         });
         section.element("div", &[("id", "unsaved"), ("hidden", "")], |part| {
-            part.element_text("p", &[], "Your snakes live in this browser only.");
-            part.element_text("button", &[("id", "keep-snakes")], "Save my snakes");
+            part.element_text(
+                "p",
+                &[],
+                "You need a passkey to enter the trail. It keeps your snakes, even if this browser is cleared. It uses your face, fingerprint or device PIN. There is no password or email.",
+            );
+            part.element_text("button", &[("id", "have-passkey")], "I have one");
         });
         progress(section);
         section.element("div", &[("class", "seg"), ("id", "roles")], |part| {

@@ -140,7 +140,6 @@ export function setupAccount({changed,switched,left,snakes}: AccountEvents) {
     say(safe ? "Saved. Your snakes are safe." : "Saved.");
   });
   $("add-passkey").onclick=save;
-  $("keep-snakes").onclick=()=>{ $("account").showModal(); };
   $("account-button").onclick=()=>{ say(""); $("account").showModal(); };
   $("rename").onsubmit=event=>{
     event.preventDefault();
@@ -157,6 +156,16 @@ export function setupAccount({changed,switched,left,snakes}: AccountEvents) {
   });
   return {
     async load() { show(await api("GET /me")); return account; },
+    /** Make the first passkey, which a player needs to enter the trail. */
+    async first() {
+      if (!passkeysWork()) throw new Error("This browser cannot make a passkey, and the trail needs one. Open this page in Chrome, Safari or Edge.");
+      try {
+        show(await create(undefined));
+      } catch (error) {
+        if (error instanceof Cancelled) throw new Error("No passkey was made. You need one to enter the trail.");
+        throw error;
+      }
+    },
     /**
      * Resolves to "in", "cancelled", or "none here" when this device offered
      * no passkey. `anywhere` lets the browser use a phone, by QR code.
@@ -164,7 +173,7 @@ export function setupAccount({changed,switched,left,snakes}: AccountEvents) {
     async signIn(anywhere: boolean) {
       const hereOnly=!anywhere && await looksHereOnly();
       // A guest's snakes stay with the guest account, which nothing else opens.
-      if (await snakes() && !confirm("This browser has snakes on a guest account that is not saved. If you sign in to another account, you lose them. To keep them, cancel, continue as a guest, and choose Save my snakes.\n\nSign in anyway?")) return "cancelled";
+      if (await snakes() && !confirm("This browser has snakes on a guest account that is not saved. If you sign in to another account, you lose them. To keep them, cancel, press Play, and create a passkey.\n\nSign in anyway?")) return "cancelled";
       try {
         pass="";
         show(await use("sign-in",hereOnly));
