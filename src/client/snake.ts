@@ -56,7 +56,19 @@ const AGES: Partial<Record<string, { size: number; head: number; girth: number }
   juvenile: { size: .7, head: 1.16, girth: .96 },
 };
 
-export async function createTrailSnake(look: Traits & { stance?: string } | null, options: Pick<CreateAnimalOptions, "quality" | "ground" | "water" | "position" | "heading">): Promise<TrailAnimal> {
+/** How large a snake is drawn on the trail. A life-size one is lost in the
+ * grass, so the trail draws it large enough to see and to fit its bite. The
+ * collection and the pictures keep the true size. */
+export const TRAIL_SIZE = { newborn: 1.7, juvenile: 2, adult: 2.4 };
+/** How many times larger than life that is. */
+export const TRAIL_GROWTH = { newborn: 1.7/.45, juvenile: 2/.7, adult: 2.4 };
+const TRAIL_GIRTH = 1.35;
+
+export function stageOf(stage: string | null | undefined): keyof typeof TRAIL_SIZE {
+  return stage === "newborn" || stage === "juvenile" ? stage : "adult";
+}
+
+export async function createTrailSnake(look: Traits & { stance?: string } | null, options: Pick<CreateAnimalOptions, "quality" | "ground" | "water" | "position" | "heading"> & { onTrail?: boolean }): Promise<TrailAnimal> {
   const traits = look || {};
   const seed = Math.max(1, Number(traits.markSeed) || 1);
   const stage = traits.stage || "adult";
@@ -76,10 +88,11 @@ export async function createTrailSnake(look: Traits & { stance?: string } | null
       // Both young ages use the juvenile rig. Match the game's growth stages
       // and keep the original seeded size variation on the adult diamondback.
       ...(young ? { size: young.size, youth: youthOf(traits) } : {}),
+      ...(options.onTrail ? { size: TRAIL_SIZE[stageOf(stage)] * (young ? 1 : .95 + seed * 7919 % 101 / 1000) } : {}),
       rattleSegs: ringCount({ ...traits, stage }),
       fangs: traits.fangs,
       rattleSplit: traits.rare === "splitRattle",
-      shape: { girth: (GIRTH[traits.build!] || 1) * (young?.girth ?? 1), head: young?.head ?? 1 },
+      shape: { girth: (GIRTH[traits.build!] || 1) * (young?.girth ?? 1) * (options.onTrail ? TRAIL_GIRTH : 1), head: young?.head ?? 1 },
       coat: {
         seed,
       },
@@ -87,7 +100,11 @@ export async function createTrailSnake(look: Traits & { stance?: string } | null
   }) as CreateAnimalOptions) as TrailAnimal;
   paintSnakeSkin(animal, traits);
   raiseTongue(animal);
-  if ((traits.stance || "coil") === "coil") animal.play("coil");
+  if ((traits.stance || "coil") === "coil") {
+    animal.play("coil");
+    // A snake first seen must already be coiled, not stretched out and winding.
+    if (options.onTrail) for (let i=0; i<120; i++) animal.update(.05);
+  }
   return animal;
 }
 

@@ -57,11 +57,11 @@ Step toward the floor hatch opposite the stove and press **H** with no snake on 
 
 ### Tracking newborns
 
-Leave the path and watch for disturbed leaves, shed skins and slither marks. Fresh signs suggest the direction the snake traveled. Older signs fade. As a hiker, get within three meters of an unclaimed coil and press **F**. Six local patterns return in new cover roughly 90 to 150 seconds after a claim. Claimed snakes stay yours even if the crossing fails.
+Leave the path, or search the mines, and watch for disturbed leaves, shed skins and slither marks. Fresh signs suggest the direction the snake traveled. Older signs fade. A heart floats above an unclaimed snake, and a smooth ring shows how close to come. As a hiker, step inside the ring and press **F**. Six local patterns return in new cover roughly 90 to 150 seconds after a claim. Claimed snakes stay yours even if the crossing fails.
 
 Regular maps share a population of wild snakes. The server aims for 12 snakes in total, with at least four wild snakes until 12 distinct active snake players are present. With five active snakes there are seven NPCs. Qualifying requires movement over time. Duplicate tabs, idle sessions, hatchlings confined to a nest and players also hiking on the map do not displace NPCs. The population adjusts every five seconds. Nearby encounters, carried snakes and line riders finish before their spots can rotate out of sight.
 
-Roughly half pursue. The server varies the occupied trail margins, pine trunks, river cover, mine fissures, warning time, pursuit duration and fishing responses. NPCs cannot be claimed and never add to the score multiplier, bite credits or player stop rewards. The isolated river drill keeps repeatable line ambushes for testing. Nest placement and wandering keep clear of sanctuaries. Listen for the warning, watch for the coil and sidestep the strike. Rattles mix the original two tones with dry, hollow and short shakes. A warning indicates a broad direction. Loudness varies independently of distance. Unclaimed snakes are quiet and harmless.
+Roughly half pursue. The server varies the occupied trail margins, pine trunks, river cover, mine fissures, warning time, pursuit duration and fishing responses. NPCs cannot be claimed and never add to the score multiplier, bite credits or player stop rewards. The isolated river drill keeps repeatable line ambushes for testing. Nest placement and wandering keep clear of sanctuaries. Listen for the warning, watch for the coil and sidestep the strike. A jagged ring marks how far a dangerous snake can bite, and fills as it is about to lunge. Outside the ring you are safe from that lunge. Rattles mix the original two tones with dry, hollow and short shakes. A warning indicates a broad direction. Loudness varies independently of distance. Unclaimed snakes are quiet and harmless.
 
 ### Collect as a snake
 
@@ -129,7 +129,7 @@ A gem gives no separate score. Collecting a pattern closes its search. Every hik
 
 ### Spawn and claim checks in this build
 
-The server draws a separate 32-byte random value per snake and rejects sites on trails, in water, in obstacles and near buildings. It selects among 15 regions. The browser receives a collectible’s position only within four meters with an open path. Nearby tracks describe previous movement. After 3, 9 and 21 claims on the shared trail, signs last 75, 60 and 45 seconds respectively, down from 90. Detection range falls from nine meters to six. The difficulty thresholds are starting values for playtesting.
+The server draws a separate 32-byte random value per snake and rejects sites on trails, in water, in obstacles and near buildings. It selects among 19 regions, four of them in the mines. The browser receives a collectible’s position only within sight range (14 meters, less in a mine) with an open path. Finding it takes four meters. Nearby tracks describe previous movement. After 3, 9 and 21 claims on the shared trail, signs last 75, 60 and 45 seconds respectively, down from 90. Detection range falls from nine meters to six. The difficulty thresholds are starting values for playtesting.
 
 Save a copy of the commitments from `GET /spawn-proofs` before a claim. The route also lists the last 64 completed reveals. Compare a reveal against that earlier list using the packaged verifier, for example with saved JSON files named before.json and after.json.
 
@@ -198,7 +198,7 @@ Press **J** for the camp journal. **How to play**, at camp and in the menu, expl
 
 ## Free entry
 
-Everything is free. The standard diamondback needs no claim. The unique snakes can only be claimed on the trail.
+Everything is free. Up to 50 people can play at once, which keeps hosting small. The standard diamondback needs no claim. The unique snakes can only be claimed on the trail.
 
 ## Newborns and claims
 

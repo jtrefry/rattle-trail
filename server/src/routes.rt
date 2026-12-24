@@ -146,6 +146,9 @@ fn account_status(
     let mut out = Out::new();
     out.bool("local", false);
     out.raw("collection", &text_of(&owned.snakes));
+    if let Some(bite) = app.world.with(|game| game.last_bite(&id)) {
+        out.raw("lastBite", &bite);
+    }
     Ok(JsonText::trusted(out.finish()))
 }
 

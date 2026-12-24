@@ -37,6 +37,7 @@ export interface Ids {
   "career": HTMLDivElement;
   "lead-status": HTMLSpanElement;
   "camp-ranks": HTMLButtonElement;
+  "camp-bite": HTMLButtonElement;
   "search-help": HTMLParagraphElement;
   "hike": HTMLDivElement;
   "start-point": HTMLSelectElement;
@@ -97,9 +98,14 @@ export interface Ids {
   "tip-title": HTMLElement;
   "tip-text": HTMLSpanElement;
   "tip-done": HTMLButtonElement;
+  "biter": HTMLDivElement;
+  "biter-name": HTMLElement;
+  "biter-traits": HTMLSpanElement;
+  "biter-open": HTMLButtonElement;
   "tools": HTMLDivElement;
   "torch": HTMLButtonElement;
   "bag-btn": HTMLButtonElement;
+  "players-btn": HTMLButtonElement;
   "journal-btn": HTMLButtonElement;
   "map-btn": HTMLButtonElement;
   "menu-btn": HTMLButtonElement;
@@ -146,6 +152,7 @@ export interface Ids {
   "pace": HTMLSelectElement;
   "reset-hiker": HTMLButtonElement;
   "menu-ranks": HTMLButtonElement;
+  "menu-bite": HTMLButtonElement;
   "mute": HTMLButtonElement;
   "zoom": HTMLDivElement;
   "zoom-out": HTMLButtonElement;
@@ -165,6 +172,7 @@ export interface Ids {
   "outcome": HTMLElement;
   "tally": HTMLParagraphElement;
   "record": HTMLParagraphElement;
+  "result-biter": HTMLButtonElement;
   "spoils": HTMLElement;
   "spoils-list": HTMLDivElement;
   "spoils-best": HTMLParagraphElement;
@@ -200,8 +208,17 @@ export interface Ids {
   "sign-out-everywhere": HTMLButtonElement;
   "portrait": HTMLDialogElement;
   "portrait-name": HTMLElement;
+  "portrait-owner": HTMLParagraphElement;
+  "portrait-roles": HTMLDivElement;
+  "show-snakes": HTMLButtonElement;
+  "show-hikers": HTMLButtonElement;
+  "show-bite": HTMLButtonElement;
   "portrait-picture": HTMLImageElement;
-  "portrait-traits": HTMLParagraphElement;
+  "portrait-pages": HTMLDivElement;
+  "portrait-back": HTMLButtonElement;
+  "portrait-place": HTMLSpanElement;
+  "portrait-next": HTMLButtonElement;
+  "portrait-traits": HTMLElement;
   "life": HTMLDialogElement;
   "life-identity": HTMLDivElement;
   "life-name": HTMLElement;
@@ -219,4 +236,7 @@ export interface Ids {
   "chart": HTMLCanvasElement;
   "map-note": HTMLParagraphElement;
   "field-notes": HTMLElement;
+  "full": HTMLDialogElement;
+  "full-heading": HTMLElement;
+  "full-again": HTMLButtonElement;
 }

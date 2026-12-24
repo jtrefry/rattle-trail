@@ -1,0 +1,111 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+//! Who is on the trail, and the snakes they play. It never says where anyone
+//! is, so it cannot give an ambush away.
+
+use json::Value;
+
+use super::out::{array, text_of, Out};
+use super::state::{Game, Key, Player, SnakeRef};
+
+/// The most players on the trail at once. It keeps hosting small.
+pub const MOST_PLAYERS: usize = 50;
+
+fn listed(player: &Player) -> bool {
+    !player.finished && !player.drill && !player.cabin_drill
+}
+
+fn hiker_json(player: &Player) -> String {
+    let mut out = Out::new();
+    out.str("id", &player.id);
+    out.str("name", &player.name);
+    out.num("score", player.score);
+    out.num("bites", f64::from(player.foot.bites));
+    out.fields(&player.run.flair);
+    out.finish()
+}
+
+fn snake_json(player: &Player) -> Option<String> {
+    let snake = player.snake.as_ref()?;
+    let mut out = Out::new();
+    out.str("id", &player.id);
+    out.str("owner", &player.name);
+    let mark = player.life.as_ref().and_then(|life| life.marks.last()).map(String::as_str);
+    out.raw("snake", &snake.profile(mark));
+    Some(out.finish())
+}
+
+impl Game {
+    /// How many hikers and snakes are playing now.
+    pub fn playing_json(&self) -> String {
+        let (mut hikers, mut snakes) = (0.0, 0.0);
+        for player in self.players.iter().filter(|player| listed(player)) {
+            if player.hiker() {
+                hikers += 1.0;
+            } else {
+                snakes += 1.0;
+            }
+        }
+        let mut out = Out::new();
+        out.num("hikers", hikers);
+        out.num("snakes", snakes);
+        out.finish()
+    }
+
+    /// Whether the trail is full for `account`. Their own ended run does not
+    /// count, because going again may arrive before the old run has left.
+    pub fn trail_full(&self, account: &str) -> bool {
+        let taken = self.players.iter().filter(|player| !(player.finished && player.account == account));
+        taken.count() >= MOST_PLAYERS
+    }
+
+    pub fn send_players(&mut self, key: Key) {
+        let playing = || self.players.iter().filter(|player| listed(player));
+        let hikers: Vec<String> = playing().filter(|player| player.hiker()).map(hiker_json).collect();
+        let snakes: Vec<String> = playing().filter(|player| !player.hiker()).filter_map(snake_json).collect();
+        let mut out = Out::new();
+        out.str("type", "players");
+        out.raw("hikers", &array(&hikers));
+        out.raw("snakes", &array(&snakes));
+        self.send(key, out.finish());
+    }
+
+    /// Tell a hiker which snake just bit them, and keep it with their account.
+    /// It holds the whole profile, so it still opens after that player leaves.
+    pub fn send_biter(&mut self, key: Key, by: SnakeRef) {
+        let (owner, profile) = match by {
+            SnakeRef::Player(biter) => {
+                let Some(player) = self.player(biter) else { return };
+                let Some(snake) = &player.snake else { return };
+                let mark = player.life.as_ref().and_then(|life| life.marks.last()).map(String::as_str);
+                (Some(player.name.clone()), snake.profile(mark))
+            }
+            SnakeRef::Wild(actor) => {
+                let Some(actor) = self.actor(actor) else { return };
+                let mut out = Out::new();
+                out.fields(&super::snake::wild_looks(&actor.spot.id));
+                (None, out.finish())
+            }
+        };
+        let mut kept = Out::new();
+        kept.opt_str("owner", owner.as_deref());
+        kept.raw("snake", &profile);
+        let mut out = Out::new();
+        out.str("type", "biter");
+        out.opt_str("owner", owner.as_deref());
+        out.raw("snake", &profile);
+        let account = self.player(key).map(|player| player.account.clone());
+        let bite: Result<Value, json::Error> = json::from_str(&kept.finish());
+        if let (Some(account), Ok(bite)) = (account, bite) {
+            self.store.put(&format!("bite:{account}"), &bite);
+        }
+        self.send(key, out.finish());
+    }
+
+    /// The last snake that bit this account, on any device.
+    pub fn last_bite(&mut self, account: &str) -> Option<String> {
+        let bite: Value = self.store.get(&format!("bite:{account}"))?;
+        Some(text_of(&bite))
+    }
+}

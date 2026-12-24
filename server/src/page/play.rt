@@ -25,6 +25,13 @@ pub fn play(page: &mut Html) {
             });
             part.element_text("button", &[("type", "button"), ("id", "tip-done")], "Got it");
         });
+        section.element("div", &[("id", "biter"), ("role", "status"), ("hidden", "")], |part| {
+            part.element("div", &[], |part| {
+                part.element_text("strong", &[("id", "biter-name")], "");
+                part.element_text("span", &[("id", "biter-traits")], "");
+            });
+            part.element_text("button", &[("type", "button"), ("id", "biter-open")], "See this snake");
+        });
         tools(section);
         guide(section);
         section.element_text("div", &[("id", "hint")], "WASD move　 Drag to look　 Space jump　 C crouch　 E climb");
@@ -98,6 +105,7 @@ fn tools(page: &mut Html) {
             button.text(" Bag ");
             button.element_text("kbd", &[], "I");
         });
+        part.element_text("button", &[("id", "players-btn")], "Players");
         part.element("button", &[("id", "journal-btn"), ("hidden", "")], |button| {
             button.text("Journal ");
             button.element_text("kbd", &[], "J");

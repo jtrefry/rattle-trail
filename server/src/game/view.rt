@@ -12,10 +12,11 @@ use super::passages::fissures;
 use super::records::Life;
 use super::shelter::exit_passage;
 use super::shapes::ToPlayer;
-use super::snake::{SnakeInfo, Stage};
+use super::snake::{wild_looks, Stage};
 use super::state::{Body, Effect, Game, Key, Kit, Player, SnakeRef, Species, Trainer};
 use super::tracking::{clear_path, evidence, hint_json, pressure, scent};
 use super::util::{dist, Pt};
+use super::wild::threat_of;
 
 fn near(a: Pt, b: Pt, range: f64) -> bool {
     dist(a, b) <= range
@@ -48,6 +49,18 @@ fn kit_json(kit: &Kit) -> String {
     out.finish()
 }
 
+/// Say which snake bit, just long enough for the page to show it.
+fn bitten(out: &mut Out, bitten: &Option<(String, f64)>, now: f64) {
+    if let Some((by, at)) = bitten {
+        if now - at < 1500.0 {
+            let mut bite = Out::new();
+            bite.str("by", by);
+            bite.num("at", *at);
+            out.raw("bitten", &bite.finish());
+        }
+    }
+}
+
 fn hiker_json(p: &Player, carrying: Option<&str>, now: f64) -> String {
     let mut out = Out::new();
     out.opt_str("carrying", carrying);
@@ -76,6 +89,7 @@ fn hiker_json(p: &Player, carrying: Option<&str>, now: f64) -> String {
     out.num("miningUntil", p.mining_until);
     out.raw("look", &p.look.text());
     out.fields(&p.run.flair);
+    bitten(&mut out, &p.bitten, now);
     out.finish()
 }
 
@@ -103,6 +117,7 @@ fn trainer_json(h: &Trainer, now: f64) -> String {
     out.bool("pick", false);
     out.num("miningUntil", 0.0);
     out.raw("look", &h.look.text());
+    bitten(&mut out, &h.bitten, now);
     out.finish()
 }
 
@@ -122,8 +137,11 @@ fn body_fields(out: &mut Out, b: &Body, carried_by: Option<&str>, now: f64) {
     out.bool("rattled", b.rattled_at.map_or(false, |at| at > now - 2000.0));
 }
 
-fn snake_json(p: &Player, carried_by: Option<&str>, now: f64) -> String {
+fn snake_json(p: &Player, carried_by: Option<&str>, threat: Option<f64>, now: f64) -> String {
     let mut out = Out::new();
+    if let Some(threat) = threat {
+        out.num("threat", threat);
+    }
     out.str("id", &p.id);
     out.str("name", &p.name);
     body_fields(&mut out, &p.b, carried_by, now);
@@ -147,13 +165,18 @@ impl Game {
     }
 
     fn carried_id(&self, p: &Player) -> Option<&str> {
-        match p.carry? {
+        self.snake_id(p.carry?)
+    }
+
+    /// The id players see a snake by.
+    pub fn snake_id(&self, snake: SnakeRef) -> Option<&str> {
+        match snake {
             SnakeRef::Player(key) => self.id_of(Some(key)),
             SnakeRef::Wild(key) => self.actor(key).map(|actor| actor.spot.id.as_str()),
         }
     }
 
-    /// Note the unclaimed snakes this player can see up close.
+    /// The unclaimed snakes in sight. Coming close to one is what finds it.
     fn note_finds(&mut self, key: Key) -> Vec<String> {
         let now = self.now;
         let mut seen = Vec::new();
@@ -163,13 +186,16 @@ impl Game {
             if p.finished || p.drill || p.hollow.is_some() || p.passage.is_some() || p.b.latched.is_some() {
                 return seen;
             }
+            let sight = self.sight_for(p).max(p.discovery_range());
             for snake in &self.newborns {
                 let at = snake.at();
-                if !near(p.b.at, at, p.discovery_range()) || !clear_path(p.b.at, at) {
+                if !near(p.b.at, at, sight) || !clear_path(p.b.at, at) {
                     continue;
                 }
-                let find = if self.practice { snake.lineage().to_owned() } else { snake.id.clone() };
-                finds.push((snake.id.clone(), find));
+                if near(p.b.at, at, p.discovery_range()) {
+                    let find = if self.practice { snake.lineage().to_owned() } else { snake.id.clone() };
+                    finds.push((snake.id.clone(), find));
+                }
                 let stage = Stage::at(snake.born_at, now);
                 let reach = if p.hiker() {
                     near(p.b.at, at, p.claim_range())
@@ -298,6 +324,7 @@ impl Game {
         if let Some(stagger) = p.foot.stagger {
             out.raw("stagger", &stagger.to_json());
         }
+        bitten(&mut out, &p.bitten, now);
         out.num("score", p.score);
         out.bool("pick", p.pick);
         out.num("total", p.total);
@@ -386,7 +413,13 @@ impl Game {
             if other.hiker() {
                 hikers.push(hiker_json(other, self.carried_id(other), now));
             } else if !other.b.hidden || (other.b.latched.is_none() && near(at, other.b.at, 3.0)) {
-                snakes.push(snake_json(other, self.id_of(other.b.carried_by), now));
+                let ready = now >= other.b.cooldown_until
+                    && now >= other.b.jump_until
+                    && now >= other.b.stun_until
+                    && other.b.latched.is_none()
+                    && other.b.carried_by.is_none();
+                let threat = if me.hiker() && ready && !other.b.hidden { Some(other.stage().reach()) } else { None };
+                snakes.push(snake_json(other, self.id_of(other.b.carried_by), threat, now));
             }
         }
         (hikers, snakes, dust)
@@ -396,7 +429,6 @@ impl Game {
         let now = self.now;
         let at = me.b.at;
         let mut seen = Vec::new();
-        let looks = SnakeInfo::local().looks;
         for spot in self.snake_sites(me) {
             let actor = self.actor_at(me, &spot.id).and_then(|wild| self.actor(wild));
             let waiting;
@@ -425,7 +457,16 @@ impl Game {
             body_fields(&mut out, b, self.id_of(b.carried_by), now);
             out.bool("hidden", false);
             out.bool("eating", false);
-            out.fields(&looks);
+            if me.hiker() {
+                let threat = actor.map_or(Some(threat_of(spot)), |actor| actor.threat(now));
+                if let Some(threat) = threat {
+                    out.num("threat", threat);
+                }
+                if let Some(wait) = actor.and_then(|actor| actor.lunge_in(now)) {
+                    out.num("lungeIn", wait);
+                }
+            }
+            out.fields(&wild_looks(&spot.id));
             seen.push(out.finish());
         }
         seen
@@ -456,7 +497,7 @@ impl Game {
         let sight = self.sight_for(me);
         let (mut hikers, mut snakes, dust) = self.others(me, sight, was, &crawling);
         if !me.hiker() {
-            snakes.push(snake_json(me, self.id_of(me.b.carried_by), now));
+            snakes.push(snake_json(me, self.id_of(me.b.carried_by), None, now));
         }
         if let Some(trainer) = me.trainer.as_ref().filter(|h| near(me.b.at, h.at, sight)) {
             hikers.push(trainer_json(trainer, now));
@@ -479,6 +520,7 @@ impl Game {
                 out.raw("omen", &omen);
             }
         }
+        out.raw("playing", &self.playing_json());
         out.raw("dust", &array(&dust));
         out.bool("canFork", self.fork_target(key).is_some());
         out.bool("canFling", !self.sweep_targets(key).is_empty());

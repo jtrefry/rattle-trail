@@ -12,6 +12,7 @@ import { distinction } from "../reputation.ts";
 import { createWorld, createPreview } from "./world.ts";
 import { STEP_MS, MAX_STEP_MS, SPRINT_MS, RECOVERY_MS, recover } from "../stride.ts";
 import { createSnakePreview } from "./specimen.ts";
+import { bitten as showBiter, forgetBite, openSnake, pictureOf, setLastBite, setupProfiles, showPlaying, snakeName, words } from "./profile.ts";
 import { LEAD_COST } from "../standings.ts";
 import { AMETHYST, GUIDE, knownForms, leadFor, needsStone, tracking } from "../field-guide.ts";
 import { createAudio } from "./audio.ts";
@@ -188,7 +189,6 @@ function showSnake() {
   snakePreview.show(snake);
 }
 $("snake-choice").onchange = showSnake;
-const picture = (snake: Snake) => `/pictures/${snake.pictures![["newborn","juvenile","adult"].indexOf(snake.stage!)]}.webp`;
 /** One card for the standard snake and one for each the player has claimed. */
 function fillCharacters(preferred: string) {
   const kept = [preferred,$("snake-choice").value].find(id=>specimens.some(snake=>snake.id===id));
@@ -212,18 +212,15 @@ function fillCharacters(preferred: string) {
   $("characters").replaceChildren(card("","Standard diamondback","Free to play","/diamondback.webp"),
     ...specimens.map(snake=>card(snake.id,snakeName(snake),
       (snake.epic ? "Epic " + words(snake.epic) : snake.rare ? "Rare " + words(snake.rare) : words(snake.palette+" "+snake.pattern))+" · "+snake.stage,
-      snake.pictures && picture(snake))));
+      pictureOf(snake))));
   $("snake-choice").value = kept ?? (practice ? "" : specimens[0]?.id ?? "");
 }
 // Each snake has a picture for each age, in the scene of its birthplace.
 $("portrait-button").onclick=()=>{
   const snake=specimens.find(item=>item.id===$("snake-choice").value)!;
-  $("portrait-name").textContent=snakeName(snake);
-  $("portrait-picture").src=picture(snake);
-  $("portrait-picture").alt=snakeTraits(snake);
-  $("portrait-traits").textContent=snakeTraits(snake)+(snake.birthplace ? " · Birthplace: "+words(snake.birthplace) : "");
-  $("portrait").showModal();
+  openSnake(snake,"Your snake");
 };
+const profiles=setupProfiles(()=>{ keys.clear(); send({type:"players"}); },()=>you?.id ?? "");
 $("life-button").onclick=()=>inspect(records.get($("snake-choice").value)!);
 setupSwaps({selection:()=>$("snake-choice").value,record:id=>records.get(id!),refresh:loadCollection});
 for (const option of ["hiker", "snake"] as const) {
@@ -405,6 +402,7 @@ $("stay").onclick=()=>$("depart").close();
 $("depart-confirm").onclick=()=>returnToCamp();
 for (const type of ["staff","sweep","kin"] as const) $(type).onclick=()=>send({type});
 $("again").onclick = () => returnToCamp();
+$("full-again").onclick = () => { $("full").close(); start(); };
 $("rerun").onclick = () => { returnToCamp(); start(); };
 $("result").oncancel = event => event.preventDefault();
 for (const button of document.querySelectorAll<HTMLButtonElement>("#pad button")) {
@@ -491,6 +489,7 @@ async function loadCollection(preferred="") {
   const account = await accountWithOffer().catch(failing("Your snakes could not be loaded. Try again."));
   const {collection=[],clues=[]} = account;
   specimens = collection;
+  setLastBite(account.lastBite ?? null);
   if (!practice) {
     fillCharacters(preferred);
     showUnsaved();
@@ -691,10 +690,17 @@ function hear(data: ToPlayer) {
     trail?.socket.close();
     return;
   }
+  if (data.type === "full") {
+    trail?.socket.close();
+    returnToCamp();
+    $("full").showModal();
+    return;
+  }
   if (data.type === "welcome") {
     surveyed.clear();
     legend.begin();
     lessons.begin();
+    forgetBite();
     messageUntil=0;
     $("training").hidden = !practice || role!=="snake";
     $("behavior").value="search";
@@ -729,6 +735,8 @@ function hear(data: ToPlayer) {
       notice(data.distant ? "Amethyst · A distant rattle" : "A rattle nearby");
     }
   }
+  if (data.type === "players") return profiles.hearPlayers(data);
+  if (data.type === "biter") return showBiter(data);
   if (data.type === "notice") notice(data.message);
   if (data.type === "view") applyView(data);
 }
@@ -854,6 +862,7 @@ function applyView(data: View) {
   $("torch").textContent = you.lit ? "Torch on · T" : "Torch off · T";
   $("bag-btn").hidden=!hiker || Boolean(you.cellar);
   $("journal-btn").hidden=!you.legend;
+  showPlaying(data.playing,you.finished);
   $("ladders").hidden=!you.cellar;
   $("stamina").hidden=!hiker || Boolean(you.cellar);
   $("progress").parentElement!.hidden=Boolean(you.cellar);
@@ -1208,7 +1217,7 @@ function guide(you: You, world: World) {
     if (!you.legend && view.trainer?.bites===2) text="Rowan · 2/3 bites · Losing balance";
     if (you.nestEdge) text = "Edge of your nest · Turn back or follow the boundary";
     if (!you.legend && view.trainer?.bites===3) text = "Practice complete · Esc to reset Rowan";
-    if (view.signal) text=view.newborns.length ? "Newborn nearby · Approach the coil" : "Follow the scent arrow";
+    if (view.signal) text=view.newborns.length ? "Newborn nearby · Look for the heart" : "Follow the scent arrow";
     else if (view.tracks?.[0]?.fresh) text="Scent trail · Heading "+view.tracks[0].direction;
   } else if (entrance) {
     text = entrance.name + " · Enter from the south";
@@ -1217,7 +1226,7 @@ function guide(you: You, world: World) {
     text = you.drill ? "Practice · No rewards" : STARTS[$("start-point").selectedIndex]!.name+" · Reach any gate in the east";
   } else if (view.newborns.length) {
     const here = view.newborns[0];
-    text = (leadFor(here.traits?.lineage)?.name || "Newborn") + " nearby · Look for a small coil";
+    text = (leadFor(here.traits?.lineage)?.name || "Newborn") + " nearby · Look for the heart";
   } else {
     const track = view.tracks?.[0];
     if (track) text = track.kind + (track.fresh ? " · Fresh · Heading " + track.direction : " · Fading");
@@ -1234,15 +1243,6 @@ function traitLine(data: View) {
   if (!nearby) return "";
   const line = nearby.traits ? snakeTraits({ ...nearby.traits, stage: nearby.stage }) : snakeTraits(nearby);
   return nearby.unclaimed ? `unclaimed · ${line}` : line;
-}
-
-/** A trait's name as words: "goldenHour" is "golden hour". */
-function words(name: string) {
-  return name.replace(/[A-Z]/g, (letter: string) => " " + letter.toLowerCase());
-}
-
-function snakeName(snake: Snake) {
-  return (leadFor(snake.lineage)?.name || "Diamondback") + " #" + snake.markSeed;
 }
 
 function snakeTraits(traits: Partial<Snake> & {distinction?: string | null}) {

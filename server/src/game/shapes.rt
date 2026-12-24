@@ -81,6 +81,8 @@ pub enum ToTrail {
     sweep(Nothing),
     kin(Nothing),
     finish(Nothing),
+    /// Ask who is on the trail.
+    players(Nothing),
 }
 
 #[derive(Schema)]
@@ -158,6 +160,8 @@ pub enum ToPlayer {
     welcome(Welcome),
     view(View),
     error(Refusal),
+    /// Everyone's place is taken. Try again later.
+    full(Nothing),
     notice(Notice),
     strike(Struck),
     warning(Warning),
@@ -173,6 +177,78 @@ pub enum ToPlayer {
     tasks(Tasks),
     omen(OmenBegins),
     omenOver(OmenOver),
+    players(Players),
+    biter(Biter),
+}
+
+#[derive(Schema)]
+/// Who is on the trail now. Where they are stays private.
+struct Players {
+    hikers: Vec<HikerPlaying>,
+    snakes: Vec<SnakePlaying>,
+}
+
+#[derive(Schema)]
+struct HikerPlaying {
+    id: String,
+    name: String,
+    score: f64,
+    bites: f64,
+    flair: Option<Flair>,
+}
+
+#[derive(Schema)]
+struct SnakePlaying {
+    id: String,
+    /// The player's name.
+    owner: String,
+    snake: SnakeProfile,
+}
+
+#[derive(Schema)]
+/// The snake that just bit this hiker.
+struct Biter {
+    /// The player's name. A wild snake has none.
+    owner: Option<String>,
+    snake: SnakeProfile,
+}
+
+#[derive(Schema)]
+/// What anyone may read about a snake.
+struct SnakeProfile {
+    lineage: Option<String>,
+    /// Names of its three pictures: small, whole, and close.
+    pictures: Option<Vec<String>>,
+    /// The standard snake, which every player may use.
+    loaner: Option<bool>,
+    distinction: Option<String>,
+    stage: Option<Stage>,
+    ageDays: Option<f64>,
+    palette: Option<String>,
+    pattern: Option<String>,
+    markSeed: Option<f64>,
+    rare: Option<String>,
+    contrast: Option<String>,
+    belly: Option<String>,
+    eye: Option<String>,
+    tailBand: Option<String>,
+    rattleCount: Option<f64>,
+    build: Option<String>,
+    hue: Option<f64>,
+    headMark: Option<String>,
+    homage: Option<String>,
+    temperament: Option<String>,
+    pupil: Option<String>,
+    birthplace: Option<String>,
+    fangs: Option<String>,
+    epic: Option<String>,
+}
+
+#[derive(Schema)]
+/// How many are playing now.
+struct Playing {
+    hikers: f64,
+    snakes: f64,
 }
 
 #[derive(Schema)]
@@ -332,6 +408,7 @@ struct View {
     /// Where the sky is in its day, from 0 to 1.
     sky: Option<f64>,
     omen: Option<Omen>,
+    playing: Playing,
     /// Ids of cracks with dust still in the air.
     dust: Vec<String>,
     canFork: bool,
@@ -385,6 +462,7 @@ struct You {
     climbing: bool,
     bites: f64,
     stagger: Option<Stagger>,
+    bitten: Option<Bitten>,
     healed: Option<f64>,
     score: f64,
     total: f64,
@@ -463,6 +541,14 @@ struct Stamina {
     ms: f64,
     locked: bool,
     running: bool,
+}
+
+#[derive(Schema)]
+/// A bite that just landed.
+struct Bitten {
+    /// The id of the snake.
+    by: String,
+    at: f64,
 }
 
 #[derive(Schema)]
@@ -580,6 +666,7 @@ struct Hiker {
     bites: f64,
     fallAge: Option<f64>,
     stagger: Option<Stagger>,
+    bitten: Option<Bitten>,
     carrying: Option<String>,
     sweepUntil: Option<f64>,
     line: Option<Line>,
@@ -595,6 +682,10 @@ struct Hiker {
 /// A snake on the trail, a player's or wild.
 struct SnakeSeen {
     id: String,
+    /// How close, in meters, a hiker can be bitten now. Missing when it cannot bite.
+    threat: Option<f64>,
+    /// Milliseconds until a coiled wild snake lunges.
+    lungeIn: Option<f64>,
     name: Option<String>,
     x: f64,
     z: f64,
@@ -800,6 +891,8 @@ pub struct Status {
     help: Option<Share>,
     journal: Option<Progress>,
     rankings: Option<Rankings>,
+    /// The last snake that bit this player.
+    lastBite: Option<Biter>,
 }
 
 #[derive(Schema)]

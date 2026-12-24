@@ -19,7 +19,7 @@ const FLOOR: usize = 4;
 
 /// Every place a wild snake may wait. The first junction of each mine is
 /// beyond its protected landing.
-fn cover() -> &'static Vec<Spot> {
+pub fn cover() -> &'static Vec<Spot> {
     static COVER: OnceLock<Vec<Spot>> = OnceLock::new();
     COVER.get_or_init(|| {
         let mut spots = Vec::new();

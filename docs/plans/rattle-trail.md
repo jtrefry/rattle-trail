@@ -138,12 +138,17 @@ A young snake can move past the birth place, and it still needs time to grow int
 - The next batch never exceeds the snakes still left under the 10,000 cap, counting claimed snakes and unclaimed snakes together.
 - The live trail decides when and where a newborn appears. The Rattle API creates the newborn record and unique traits. The trail server only makes that call.
 - A snake's traits are fixed when the API lists it for drawing. Its three pictures are drawn and stored before it can be born.
-- A hiker who wants a newborn must walk to the birth cover and find it there. The newborn stays off the board until it is inside sight range.
+- A hiker who wants a newborn must walk to the birth cover and find it there. The newborn stays off the board until it is inside sight range. Birth cover is outdoors or in a mine, away from places where a snake waits to bite.
 - Finding is not claiming. A hiker claims from close by. A snake player claims by finishing a bond. Claiming is free.
 - A player has no claim limit.
 - A hiker can be bitten while looking. 3 bites ends the run and sends the hiker back to the trailhead. An unclaimed snake stays on the trail until it is claimed.
 - An unclaimed snake stays in its birth area for up to one day. After that it can wander and grow, and it stays unclaimed and claimable.
 - An unclaimed snake cannot bite. A claimed snake played by its owner can bite.
+- A hiker can tell the two apart by shape, without reading or color. An unclaimed snake has a heart above it and a smooth ring at claiming distance. A snake that can bite has a jagged ring at the exact distance it can bite from. The server sends that distance and never lands a bite from outside it.
+- A bite that lands is shown as a leap by the snake that bit. For the bitten hiker its face and open fangs fill the view for about half a second, in every camera view, and then it drops away. Everyone else sees it strike the hiker's body. A miss stays low and falls short, with no close-up. With reduced motion the leap is slower and farther away, with no jolt. This never changes who is bitten or when.
+- A bitten hiker is told which snake it was. If a player owns it, the hiker is offered its profile for a short while after the bite, and again when the run ends. The last snake that bit a player, wild ones too, can be opened anytime from the menu, the list of players, or camp. The server keeps it with the player's account, so it follows them to another device and nobody else sees it.
+- Each wild snake has its own look, picked by its id from common traits. Rare traits, epic sets, special eyes and special fangs belong to snakes a player can own.
+- The trail draws snakes larger than life so they can be seen. The collection and pictures keep the true size.
 - When a hiker comes within biting distance of an unclaimed snake, that snake shows a glow so the hiker can see it is unclaimed.
 - Unclaimed snakes age from `bornAt`: newborn on the first day, juvenile through day 7, then adult.
 - Scarcity is the point. Players come back to find and claim snakes before others do. The wait between batches and the 10,000 cap keep claims fairly spread.
@@ -421,6 +426,8 @@ Public to a player: trail name, saved hiker look, season, nearby hikers, nearby 
 
 The board is shared. Players do not each get a private set of newborns or gems. A claim still clears that newborn for everyone. A gem stays for the next hiker.
 
+Anyone on the trail can see how many hikers and snakes are playing, and flip through them: a snake's name, player, picture and traits, or a hiker's name, rank, score and bites. The list never says where anyone is, or that anyone is near.
+
 Hidden: players, snakes, newborns, and gems outside sight range. A moving snake inside sight range may be seen. Nearby hikers hear a rattle. A still snake under or behind cover stays hidden until close range, rattle, move, or strike, and only if it is already inside sight range.
 
 Names stay constrained: 1 to 24 characters, letters, digits, spaces, `-`, and `_`. Show text with `textContent`. Never use `innerHTML`.
@@ -461,6 +468,7 @@ flowchart LR
 - Each browser opens one secure WebSocket, `wss://rattletrail.com` or `wss://testnet.rattletrail.com`, to the trail server through Cloudflare.
 - The live trail admits only browsers with a session. The server checks it before the socket opens. An account may hold eight sockets.
 - A player is active while the socket is open and a heartbeat or game action arrived in the last 60 seconds. Otherwise the live trail removes that hiker or snake from the live trail and tells the other players.
+- At most 50 players are on the trail at once, to keep hosting small. `MOST_PLAYERS` in `server/src/game/roster.rt` sets it. The next player is told the trail is full and may try again. A page left open on the results gives up its place after 60 seconds.
 - 10,000 is the lifetime claim cap. It is not the concurrent player count. Only signed-in active players appear on the live trail.
 - One process holds the live trail. Each signed-in active player keeps one WebSocket. Nearby views cut the traffic on those connections. They do not remove the connection.
 - A hiker sends a move, crouch, jump, or climb. A snake player sends a crawl or a jump-bite with a direction. The live trail checks collision, water, height, and reach, then stores the new location, height, and stance. A snake that jumps from higher ground falls to the next lower layer.

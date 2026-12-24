@@ -5,6 +5,8 @@
 
 use web::Html;
 
+use crate::game::roster::MOST_PLAYERS;
+
 /// The dialogs of a run.
 pub fn on_the_trail(page: &mut Html) {
     bag(page);
@@ -22,6 +24,7 @@ pub fn anywhere(page: &mut Html) {
     life(page);
     swap(page);
     map(page);
+    full(page);
 }
 
 /// The button at the corner of a dialog. `what` is for screen readers.
@@ -53,6 +56,7 @@ fn menu(page: &mut Html) {
         dialog.element("div", &[("class", "buttons")], |part| {
             part.element_text("button", &[("class", "how-open")], "How to play");
             part.element_text("button", &[("id", "menu-ranks"), ("hidden", "")], "Leaderboard");
+            part.element_text("button", &[("id", "menu-bite"), ("hidden", "")], "Last snake that bit you");
             part.element_text("button", &[("id", "mute")], "Mute sounds");
             part.element("div", &[("id", "zoom")], |part| {
                 part.element_text("button", &[("id", "zoom-out"), ("aria-label", "Zoom out")], "−");
@@ -112,12 +116,34 @@ fn depart(page: &mut Html) {
     });
 }
 
+/// Everyone's place is taken.
+fn full(page: &mut Html) {
+    page.element("dialog", &[("id", "full"), ("aria-labelledby", "full-heading")], |dialog| {
+        close(dialog, "Back to camp");
+        dialog.element_text("h2", &[("id", "full-heading")], "The trail is full");
+        dialog.element_text(
+            "p",
+            &[],
+            &format!("All {MOST_PLAYERS} places are taken right now. Runs are short, so one should open soon."),
+        );
+        dialog.element("p", &[], |p| {
+            p.text("Rattle Trail is a free game that shows what ");
+            p.element_text("a", &[("href", "https://github.com/jtrefry/rattle-web"), ("target", "_blank"), ("rel", "noopener")], "rattle-web");
+            p.text(" and ");
+            p.element_text("a", &[("href", "https://github.com/jtrefry/rattle-tiny-api"), ("target", "_blank"), ("rel", "noopener")], "rattle-tiny-api");
+            p.text(&format!(" can do. The architecture could grow to welcome many more players. We stop at {MOST_PLAYERS} at a time to keep our hosting costs small."));
+        });
+        dialog.element_text("button", &[("id", "full-again"), ("class", "primary")], "Try again");
+    });
+}
+
 /// How the run went.
 fn result(page: &mut Html) {
     page.element("dialog", &[("id", "result")], |dialog| {
         dialog.element_text("h2", &[("id", "outcome")], "");
         dialog.element_text("p", &[("id", "tally")], "");
         dialog.element_text("p", &[("id", "record")], "");
+        dialog.element_text("button", &[("id", "result-biter"), ("hidden", "")], "See the snake that bit you");
         dialog.element("section", &[("id", "spoils"), ("hidden", "")], |section| {
             section.element_text("div", &[("id", "spoils-list")], "");
             section.element_text("p", &[("id", "spoils-best")], "");
@@ -212,13 +238,24 @@ fn account(page: &mut Html) {
     });
 }
 
-/// A snake's picture.
+/// One snake's or hiker's profile, or a flip through everyone playing.
 fn portrait(page: &mut Html) {
     page.element("dialog", &[("id", "portrait"), ("aria-labelledby", "portrait-name")], |dialog| {
         close(dialog, "Close portrait");
         dialog.element_text("h2", &[("id", "portrait-name")], "");
+        dialog.element_text("p", &[("id", "portrait-owner")], "");
+        dialog.element("div", &[("id", "portrait-roles"), ("class", "seg"), ("role", "group"), ("aria-label", "Who to show")], |part| {
+            part.element_text("button", &[("id", "show-snakes")], "Snakes");
+            part.element_text("button", &[("id", "show-hikers")], "Hikers");
+            part.element_text("button", &[("id", "show-bite"), ("hidden", "")], "Last bite");
+        });
         dialog.void("img", &[("id", "portrait-picture"), ("alt", ""), ("width", "1536"), ("height", "1536")]);
-        dialog.element_text("p", &[("id", "portrait-traits")], "");
+        dialog.element("div", &[("id", "portrait-pages")], |part| {
+            part.element_text("button", &[("id", "portrait-back"), ("aria-label", "Previous player")], "←");
+            part.element_text("span", &[("id", "portrait-place"), ("role", "status")], "");
+            part.element_text("button", &[("id", "portrait-next"), ("aria-label", "Next player")], "→");
+        });
+        dialog.element_text("dl", &[("id", "portrait-traits")], "");
     });
 }
 
