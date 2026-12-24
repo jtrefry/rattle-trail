@@ -500,6 +500,17 @@ export function createWorld(canvas: HTMLCanvasElement) {
   return {
     render,
     pick,
+    /** Just over someone's head, in pixels, or null if that is out of the picture. */
+    above(id: string) {
+      const group = actors.get(id)?.group;
+      if (!group) return null;
+      const at = group.position.clone();
+      at.y += 2 * group.scale.y;
+      if (at.distanceTo(camera.position) < 1) return null;
+      at.project(camera);
+      if (at.z > 1 || Math.abs(at.x) > 1 || Math.abs(at.y) > 1) return null;
+      return { x: (at.x + 1) / 2 * canvas.clientWidth, y: (1 - at.y) / 2 * canvas.clientHeight };
+    },
     yaw: () => yaw,
     turn(delta: number) {
       targetYaw += delta;

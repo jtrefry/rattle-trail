@@ -84,6 +84,7 @@ export function setupLegend({audio,playing}: {audio: Audio, playing: () => boole
     while ($("toasts").children.length>5) $("toasts").lastChild!.remove();
     setTimeout(()=>card.classList.add("gone"),4200);
     setTimeout(()=>card.remove(),4700);
+    return card;
   }
 
   // Big moments take turns, so that none covers another.
@@ -366,7 +367,7 @@ export function setupLegend({audio,playing}: {audio: Audio, playing: () => boole
   $("open-journal").onclick=$("journal-btn").onclick=open;
 
   return {
-    hear, hud, open,
+    hear, hud, open, toast,
     refresh:()=>ask().catch(()=>{}),
     begin() {
       earned={xp:0,amber:0,finds:0,best:null,ranks:0};

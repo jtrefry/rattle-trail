@@ -66,6 +66,7 @@ export interface Ids {
   "gate-error": HTMLParagraphElement;
   "play": HTMLElement;
   "trail": HTMLCanvasElement;
+  "speech": HTMLDivElement;
   "stats": HTMLDivElement;
   "stats-toggle": HTMLButtonElement;
   "objective": HTMLElement;
@@ -144,6 +145,9 @@ export interface Ids {
   "view-eyes": HTMLButtonElement;
   "view-follow": HTMLButtonElement;
   "view-trail": HTMLButtonElement;
+  "talk": HTMLDivElement;
+  "phrases": HTMLDivElement;
+  "talk-toggle": HTMLButtonElement;
   "ladders": HTMLDivElement;
   "bag": HTMLDialogElement;
   "bag-title": HTMLElement;

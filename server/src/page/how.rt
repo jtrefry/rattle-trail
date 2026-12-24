@@ -53,7 +53,7 @@ const GROWTH: [(&str, &str); 4] = [
 ];
 
 /// A hiker's controls.
-const HIKER_KEYS: [(&str, &str); 8] = [
+const HIKER_KEYS: [(&str, &str); 9] = [
     ("W A S D", "Walk"),
     ("Drag", "Look around"),
     ("Shift", "Sprint"),
@@ -62,6 +62,7 @@ const HIKER_KEYS: [(&str, &str); 8] = [
     ("E", "Climb"),
     ("F", "Use, take or claim"),
     ("I", "Bag"),
+    ("V", "Say something to hikers nearby"),
 ];
 
 /// A rattlesnake's controls.

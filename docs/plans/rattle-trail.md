@@ -428,6 +428,8 @@ The board is shared. Players do not each get a private set of newborns or gems. 
 
 Anyone on the trail can see how many hikers and snakes are playing, and flip through them: a snake's name, player, picture and traits, or a hiker's name, rank, score and bites. The list never says where anyone is, or that anyone is near.
 
+Hikers can talk, but only by choosing from ten phrases listed in `server/src/game/talk.rt`, such as "Hello!" and "Watch out, snake!". The browser sends a phrase's id and the server ignores anything else, so no player can write to another. Only hikers who see the speaker hear a phrase, for 5 seconds, and a hiker waits 3 seconds between phrases. Snakes hear nothing, so talking never gives a hiker away.
+
 Hidden: players, snakes, newborns, and gems outside sight range. A moving snake inside sight range may be seen. Nearby hikers hear a rattle. A still snake in cover is seen like any other.
 
 Names stay constrained: 1 to 24 characters, letters, digits, spaces, `-`, and `_`. Show text with `textContent`. Never use `innerHTML`.

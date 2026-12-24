@@ -6,11 +6,14 @@
 use web::Html;
 
 use super::dialogs;
+use crate::game::talk::PHRASES;
 
 /// The trail, and the dialogs that belong to it.
 pub fn play(page: &mut Html) {
     page.element("section", &[("id", "play"), ("hidden", "")], |section| {
         section.element_text("canvas", &[("id", "trail"), ("aria-label", "Rattle Trail wilderness")], "");
+        // Bubbles over hikers. The same words are in the log beside them.
+        section.element_text("div", &[("id", "speech"), ("aria-hidden", "true")], "");
         readout(section);
         section.element("div", &[("id", "omen"), ("hidden", "")], |part| {
             part.element_text("strong", &[("id", "omen-name")], "");
@@ -41,6 +44,7 @@ pub fn play(page: &mut Html) {
             part.element_text("button", &[("id", "view-follow")], "Follow");
             part.element_text("button", &[("id", "view-trail")], "High");
         });
+        talk(section);
         section.element_text("div", &[("id", "ladders"), ("hidden", ""), ("aria-label", "Choose a cabin exit")], "");
         dialogs::on_the_trail(section);
     });
@@ -180,6 +184,24 @@ fn guide(page: &mut Html) {
             part.element_text("button", &[("id", "rattle")], "Rattle");
             part.element_text("button", &[("id", "strike")], "Bite");
             part.element_text("button", &[("id", "hunt")], "Hunt");
+        });
+    });
+}
+
+/// What a hiker can say to the hikers in sight.
+fn talk(page: &mut Html) {
+    page.element("div", &[("id", "talk"), ("hidden", "")], |part| {
+        part.element("div", &[("id", "phrases"), ("role", "group"), ("aria-label", "Say to hikers nearby"), ("hidden", "")], |list| {
+            for ((id, text), key) in PHRASES.iter().zip(["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"]) {
+                list.element("button", &[("type", "button"), ("data-phrase", *id), ("data-digit", key)], |button| {
+                    button.element_text("kbd", &[], key);
+                    button.text(*text);
+                });
+            }
+        });
+        part.element("button", &[("type", "button"), ("id", "talk-toggle"), ("aria-controls", "phrases"), ("aria-expanded", "false")], |button| {
+            button.text("Say ");
+            button.element_text("kbd", &[], "V");
         });
     });
 }

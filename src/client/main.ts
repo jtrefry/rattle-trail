@@ -27,6 +27,7 @@ import { cabinZone, sweepZone, gateRefuge, logMouth, CABINS, atRange, refuge, ST
 import { VEINS, MINES, MINE_HITS, RAIL_END, mineAt, entranceAt, nearExit, veinAt } from "../mines.ts";
 import { setupLegend } from "./legend.ts";
 import { setupGuide } from "./guide.ts";
+import { setupTalk } from "./talk.ts";
 import { directionArrow, updateCompass, drawMap, recordSurvey } from "./navigation.ts";
 import { localSnake, normalizeLook, LOOK_COLORS, LOOK_BODIES, LOOK_CLOTH, LOOK_HAIRS, LOOK_SKINS } from "../look.ts";
 
@@ -106,6 +107,7 @@ api("GET /config").then(async settings => {
 
 const legend = setupLegend({audio,playing:()=>!play.hidden});
 const lessons = setupGuide();
+const talk = setupTalk(send,(name,text)=>legend.toast("say",name,text));
 fillLookChoices();
 const account = setupAccount({
   changed({username,passkeys}) {
@@ -615,6 +617,7 @@ window.addEventListener("keydown", (event) => {
   if (key === "m" && $("map").open) return $("map").close();
   if (key === "j" && $("journal-book").open) return $("journal-book").close();
   if (document.querySelector("dialog[open]")) return;
+  if (talk.key(key,event.repeat)) return event.preventDefault();
   if (key === "escape") {
     event.preventDefault();
     return $("menu-btn").click();
@@ -743,6 +746,7 @@ function hear(data: ToPlayer) {
   if (data.type === "welcome") {
     surveyed.clear();
     legend.begin();
+    talk.clear();
     lessons.begin();
     forgetBite();
     messageUntil=0;
@@ -893,6 +897,7 @@ function applyView(data: View) {
   you = data.you;
   if (changed) takeForm(you);
   den.watch(you);
+  talk.watch(you,data.hikers);
   if (Boolean(previous?.cellar)!==Boolean(you.cellar)) {
     keys.clear();
     routeTarget=null;
@@ -1437,6 +1442,7 @@ function frame() {
         you,
         view,
       });
+      talk.draw(world);
       audio.hikers(you,view.hikers,world);
       if (you.finished) showResult(you,world);
     } catch (error) {

@@ -345,6 +345,8 @@ pub struct Player {
     pub foot: Footing,
     /// The snake that last bit this hiker, and when.
     pub bitten: Option<(String, f64)>,
+    /// The words this hiker said last, and when.
+    pub said: Option<(&'static str, f64)>,
     pub snake: Option<SnakeInfo>,
     pub drill: bool,
     pub cabin_drill: bool,
