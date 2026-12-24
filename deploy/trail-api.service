@@ -6,7 +6,7 @@
 # /etc/rattle/trail-api.env holds API_KEYS, readable by root only.
 
 [Unit]
-Description=Rattle Trail API (test)
+Description=Rattle Trail API
 After=network-online.target
 Wants=network-online.target
 

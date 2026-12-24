@@ -1,6 +1,6 @@
 # Architecture
 
-Rattle Trail is a browser game. The page draws a 3D trail. The trail server in `server/`, written in Rattle on [`rattle-web`](https://github.com/jtrefry/rattle-web), serves the page, gives each browser its account, and runs the live trail over WebSockets. Lasting snake records stay on the private Rattle API in `api/`, on the same machine. Cloudflare proxies the site for DDoS protection and caching. `RATTLE_ENV` selects `local`, `test`, or `production`. The public trail is `testnet.rattletrail.com`. Production at `rattletrail.com` stays offline until the game is ready.
+Rattle Trail is a browser game. The page draws a 3D trail. The trail server in `server/`, written in Rattle on [`rattle-web`](https://github.com/jtrefry/rattle-web), serves the page, gives each browser its account, and runs the live trail over WebSockets. Lasting snake records stay on the private Rattle API in `api/`, on the same machine. Cloudflare proxies the site for DDoS protection and caching. `RATTLE_ENV` selects `local`, `test`, or `production`. The public trail is `rattletrail.com`. Production at `rattletrail.com` stays offline until the game is ready.
 
 ```mermaid
 flowchart LR

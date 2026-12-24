@@ -6,17 +6,17 @@
 # by root only. The one thing it calls is the game API, on localhost.
 
 [Unit]
-Description=Rattle Trail server (test)
+Description=Rattle Trail server
 After=network-online.target trail-api.service
 Wants=network-online.target trail-api.service
 
 [Service]
 ExecStart=/opt/rattle/trail-server
 Environment=PORT=8080
-Environment=RATTLE_ENV=test
+Environment=RATTLE_ENV=production
 Environment=PUBLIC_DIR=/opt/rattle/public
 Environment=DATA_DIR=/var/lib/rattle-trail
-Environment=SITE_ORIGIN=https://testnet.rattletrail.com
+Environment=SITE_ORIGIN=https://rattletrail.com
 Environment=API_URL=http://127.0.0.1:8082
 EnvironmentFile=/etc/rattle/trail-server.env
 StateDirectory=rattle-trail

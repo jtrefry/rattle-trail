@@ -1,6 +1,6 @@
 # Network
 
-This page shows how the public test trail, `testnet.rattletrail.com`, is connected. Production at `rattletrail.com` is offline until the game is ready.
+This page shows how the game at `rattletrail.com` is connected.
 
 This repo is public. Never add keys, tokens, the server's IP address, or the admin address to this page.
 
@@ -38,7 +38,7 @@ flowchart TB
 
 ## The path of a request
 
-1. The browser opens `https://testnet.rattletrail.com`. DNS points at Cloudflare, not at the server.
+1. The browser opens `https://rattletrail.com`. DNS points at Cloudflare, not at the server.
 2. Cloudflare ends the player's TLS connection, absorbs floods, and serves cached files such as the game script. The page, sign-in, and live game always go to the server.
 3. Cloudflare opens its own HTTPS connection to the server. The firewall drops web traffic from anywhere else.
 4. Caddy ends that connection and passes the request to the trail server on localhost.
@@ -50,11 +50,11 @@ The live game uses the same path. After sign-in, the browser opens one WebSocket
 
 | Hostname | Use |
 |---|---|
-| `testnet.rattletrail.com` | The public test trail |
+| `rattletrail.com` | The game |
+| `www.rattletrail.com`, `testnet.rattletrail.com` | Send visitors to `rattletrail.com` |
 | `linode.rattletrail.com` | The same trail under the server's own name, for checks |
-| `rattletrail.com` | Production, offline |
 
-Both live hostnames go through Cloudflare.
+They all go through Cloudflare.
 
 ## Ports
 

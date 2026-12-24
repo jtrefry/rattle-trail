@@ -509,7 +509,7 @@ Game code in the browser is public. A secret hidden in that code can be copied, 
 
 The protection is to keep the API off the public internet:
 
-- Players talk to `https://testnet.rattletrail.com`. Production at `https://rattletrail.com` stays offline until the game is ready. Game documentation lives with this repo. `https://rattle-tiny-api.com` is for framework documentation only.
+- Players talk to `https://rattletrail.com`. Game documentation lives with this repo. `https://rattle-tiny-api.com` is for framework documentation only.
 - The API listens on localhost only. Cheap public routes can still be flooded.
 - Only the trail server calls the Rattle API, with a Bearer key. The key is in a file that only root can read. It never goes in HTML, JS, error bodies, or logs. Rotate it if the server may have leaked.
 - The trail server checks the player cookie, the request's origin, and every rule. It limits connections, message sizes, sockets per account, and time spent on each request.
@@ -566,7 +566,7 @@ An earlier version kept snakes and gems as tokens on Base, with pictures on Arwe
 - `rattle-trail` is the game repo. It deploys to `rattletrail.com`.
 - `rattle-trail/api/` is the game's API and records service.
 - `rattle-tiny-api` is the generic API framework the game API builds on. It holds no game code.
-- `rattletrail.com` is the production domain. It stays offline until the game is ready.
+- `rattletrail.com` is the production domain.
 - `testnet.rattletrail.com` hosts the test trail.
 - `rattle-tiny-api.com` hosts framework documentation only. Game documentation stays with `rattle-trail`.
 - Both domains are on the Cloudflare account. Assigned nameservers are `agustin.ns.cloudflare.com` and `sarah.ns.cloudflare.com`.
@@ -575,7 +575,7 @@ An earlier version kept snakes and gems as tokens on Base, with pictures on Arwe
 
 ## Build order
 
-Keep the test trail playable after each change. Production stays offline.
+Keep the game playable after each change.
 
 1. Hiker animation: idle, walk, and jointed movement, with nearby hikers sliding between updates.
 2. First-person camera and the view switch.

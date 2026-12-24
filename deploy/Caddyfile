@@ -43,10 +43,10 @@
 	}
 }
 
-testnet.rattletrail.com {
-	tls /etc/caddy/tls/testnet.pem /etc/caddy/tls/testnet.key
+rattletrail.com {
+	tls /etc/caddy/tls/production.pem /etc/caddy/tls/production.key
 
-	# The test snakes' pictures, put here by "npm run snakes". A name is the
+	# The snakes' pictures, put here by "npm run snakes". A name is the
 	# hash of its picture, so a picture never changes.
 	@picture path_regexp ^/pictures/[0-9a-f]{64}\.webp$
 	handle @picture {
@@ -58,6 +58,17 @@ testnet.rattletrail.com {
 		file_server
 	}
 	import trail
+}
+
+www.rattletrail.com {
+	tls /etc/caddy/tls/production.pem /etc/caddy/tls/production.key
+	redir https://rattletrail.com{uri} 301
+}
+
+# The test trail was here before the game opened.
+testnet.rattletrail.com {
+	tls /etc/caddy/tls/testnet.pem /etc/caddy/tls/testnet.key
+	redir https://rattletrail.com{uri} 302
 }
 
 # The same trail under its server's own name, for checks.
