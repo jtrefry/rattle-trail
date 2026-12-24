@@ -12,7 +12,7 @@ const LEAD: &str = "Explore the valley, pick up what glints, and get it somewher
 
 /// What a run is.
 const STEPS: [(&str, &str); 3] = [
-    ("Explore", "New ground turns up finds. Walk over a glint to put it in your satchel."),
+    ("Explore", "Finds turn up as you reach new ground. Each glints above a glowing ring, and only you see yours. Walk over one to put it in your satchel."),
     (
         "Bank or push on",
         "Finds count only once banked. The longer you wait, the higher your nerve, and the more they are worth.",
@@ -78,7 +78,15 @@ const SNAKE_KEYS: [(&str, &str); 6] = [
 const BOTH_KEYS: &str = "Both: J journal, M map, Esc menu, + and − zoom. On a phone, press the round control in the direction you want to go. Tap it twice to switch between walking and running, or to burst as a snake. The menu moves it to your other hand.";
 
 /// More to do, each folded away.
-const MORE: [(&str, &str); 7] = [
+const MORE: [(&str, &str); 9] = [
+    (
+        "Glints and finds",
+        "A glint is a find lying on the ground, floating above a glowing ring. Reaching ground you have not walked in this run makes more of them appear a little way ahead, so walking in circles finds nothing. The color of the ring shows how rare it is: cream, green, blue, purple, then gold. What turns up depends on where you are: some only in the woods, by water, in a mine, or at night. The journal says where to look.",
+    ),
+    (
+        "Great events",
+        "Follow the arrow at the top of the screen. The Ghost Stag: stay within a few steps of it for 40 seconds. It walks only while somebody is near, and you may stop and come back. Then it gives you a tuft of spirit fur, or now and then its legendary antler. Starfall: reach fallen stars before they cool. Amber Rush: gather all the amber you can in two minutes. Old Thunder: gather a giant rattler's scales, and leave any ground that glows red. Gifts go in your satchel, so bank them.",
+    ),
     (
         "Sprinting and bursting",
         "A hiker sprints on dry ground for up to 12 seconds. Release early to recharge as you walk. Empty the bar and you must recover for 8 seconds. A snake bursts for 3 seconds, then moves slowly for 8.",
