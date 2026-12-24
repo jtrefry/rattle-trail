@@ -39,7 +39,8 @@ use super::wild::training_hiker;
 use super::wildlife::mine_drill;
 
 pub const SIGHT: f64 = 14.0;
-/// How far off a snake is seen in the open. None ever appears beside a hiker.
+/// How far off a snake is drawn, in the open and underground. None ever
+/// appears beside a hiker. In a mine only the dark and the rock hide one.
 pub const SNAKE_SIGHT: f64 = 40.0;
 /// A hiker this close to a snake that can bite is standing on it.
 const TREAD: f64 = 0.9;
@@ -1813,12 +1814,6 @@ impl Game {
 
     // ---- Claims ----
 
-    /// How far off this player sees a snake. The dark still hides them.
-    pub fn snake_sight_for(&self, player: &Player) -> f64 {
-        let sight = self.sight_for(player);
-        if sight < SIGHT { sight } else { SNAKE_SIGHT }
-    }
-
     fn newborn(&self, id: &str) -> Option<&Newborn> {
         self.newborns.iter().find(|snake| snake.id == id)
     }
@@ -2773,6 +2768,24 @@ mod tests {
             let Some(Value::Array(snakes)) = view.get("snakes") else { panic!("snakes") };
             assert_eq!(snakes.len(), usize::from(seen));
             assert_eq!(snakes.first().map_or(false, |snake| snake.get("threat").is_some()), ring);
+        }
+    }
+
+    #[test]
+    fn a_snake_in_a_mine_is_there_from_afar_even_without_a_torch() {
+        let exit = mines().first().unwrap().exit;
+        let mut game = beside_a_snake(pt(exit.x, exit.z), true);
+        for lit in [false, true] {
+            for (gap, seen, ring) in [(SNAKE_SIGHT + 2.0, false, false), (30.0, true, false), (3.0, true, true)] {
+                game.sites = vec![Spot::new("lair".to_string(), pt(exit.x, exit.z - gap), super::super::state::Cover::Pine, true)];
+                let player = game.player_mut(1).unwrap();
+                player.b.at = exit;
+                player.lit = lit;
+                let view = last_view(&mut game);
+                let Some(Value::Array(snakes)) = view.get("snakes") else { panic!("snakes") };
+                assert_eq!(snakes.len(), usize::from(seen), "{gap} m, lit {lit}");
+                assert_eq!(snakes.first().map_or(false, |snake| snake.get("threat").is_some()), ring);
+            }
         }
     }
 

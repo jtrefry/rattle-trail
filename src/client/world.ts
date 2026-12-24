@@ -25,10 +25,11 @@ import { addWaymarks } from "./waymarks.ts";
 import { insideCabin, cabinCamera } from "./cabin-view.ts";
 import { approach, turnToward, dragPitch } from "./motion.ts";
 import { balanceBones, restoreBalance, showStagger } from "./stagger.ts";
+import { poseCrouch, restoreCrouch } from "./crouch.ts";
 import { runClip } from "./run.ts";
 import { collapseClip } from "./collapse.ts";
 import { createMarvels } from "./marvels.ts";
-import { clearing, createForest, groundHeight, preyMesh } from "./forest.ts";
+import { clearing, createForest, groundHeight, preyMesh, inTheDark } from "./forest.ts";
 import type { GLTF } from "three/addons/loaders/GLTFLoader.js";
 import type { Actor } from "./actor.ts";
 import type { RiverGear } from "./angler.ts";
@@ -170,6 +171,7 @@ export function createWorld(canvas: HTMLCanvasElement) {
   scene.add(heldPick);
   const { avatars, clips } = models();
 
+  let gloom = 0;
   let yaw = -Math.PI / 2;
   let pitch = 0.28;
   let targetYaw = yaw;
@@ -483,6 +485,14 @@ export function createWorld(canvas: HTMLCanvasElement) {
       return actor && {x:actorX(actor),z:actorZ(actor),
         heading:actor.animal ? Math.atan2(...facing(id,state) as [number, number]) : actor.group.rotation.y};
     }});
+    // Without a torch a mine is almost black. The eyes take a moment to lose the light.
+    gloom = approach(gloom,inTheDark(you) ? 1 : 0,dt,.2);
+    if (indoor) {
+      const share = 1-.96*gloom;
+      ambient.intensity *= share;
+      scene.environmentIntensity *= share;
+      forest.dimLamps(share);
+    }
     forest.tick(frame);
 
     clearing.reach.value=viewMode==="eyes" ? 0 : camera.position.distanceTo(focus);
@@ -729,7 +739,7 @@ function syncActors(scene: THREE.Scene, actors: Actors, avatars: Avatars, clips:
       const wade = water === "wade" ? 0.92 : 1;
       // A hiker who was a snake rises from the ground.
       const grown = person.morphedAt && !reduceMotion ? THREE.MathUtils.smoothstep(Date.now()-person.morphedAt,0,MORPH_MS) : 1;
-      actor.group.scale.set(.4+.6*grown, (person.stance === "crouch" ? 0.72 : wade)*(.05+.95*grown), .4+.6*grown);
+      actor.group.scale.set(.4+.6*grown, (person.stance === "crouch" && !actor.mixer ? 0.72 : wade)*(.05+.95*grown), .4+.6*grown);
       actor.group.rotation.x = 0;
       actor.group.rotation.z = 0;
     }
@@ -752,6 +762,8 @@ function syncActors(scene: THREE.Scene, actors: Actors, avatars: Avatars, clips:
     }
     if (actor.fall && person.bites>=3) {
       restoreBalance(actor);
+      restoreCrouch(actor);
+      actor.crouch = 0;
       if (!actor.fallen) {
         actor.fallen=true;
         actor.mixer!.timeScale=1;
@@ -783,6 +795,7 @@ function syncActors(scene: THREE.Scene, actors: Actors, avatars: Avatars, clips:
       }
     } else if (actor.walk && actor.idle) {
       restoreBalance(actor);
+      restoreCrouch(actor);
       if (remain > .03) actor.lastMove = frame;
       const moving = frame-actor.lastMove! < .18;
       const run = moving && sprinting && !water && person.stance === "stand";
@@ -793,6 +806,8 @@ function syncActors(scene: THREE.Scene, actors: Actors, avatars: Avatars, clips:
       actor.run!.setEffectiveWeight(actor.stride*actor.sprint);
       actor.mixer!.timeScale = water === "swim" ? .55 : water === "wade" ? .7 : 1;
       actor.mixer!.update(dt);
+      actor.crouch = approach(actor.crouch || 0,person.stance === "crouch" && water !== "swim" ? 1 : 0,dt,.09);
+      poseCrouch(actor);
       showStagger(actor,person,Date.now(),reduceMotion);
     }
     if (person.role !== "snake") {

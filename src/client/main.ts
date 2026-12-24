@@ -18,7 +18,7 @@ import { LEAD_COST } from "../standings.ts";
 import { AMETHYST, GUIDE, knownForms, leadFor, needsStone, tracking } from "../field-guide.ts";
 import { createAudio } from "./audio.ts";
 import { isNight } from "./music.ts";
-import { setupMusic } from "./music-controls.ts";
+import { setupMusic, showPlace } from "./music-controls.ts";
 import { setupPanels } from "./panels.ts";
 import { BANKS, CAST_MS, castPoint, gathering, nearFishing } from "../fishing.ts";
 import { fissureAt } from "../passages.ts";
@@ -578,6 +578,7 @@ function returnToCamp(message?: string) {
   gate.hidden = false;
   $(role).click();
   audio.place("camp");
+  showPlace("camp");
   $("start").disabled = false;
   $("start").textContent = "Enter the trail →";
   if (message) showGateError(message);
@@ -1234,7 +1235,9 @@ function guide(you: You, world: World) {
   legend.hud(you,view,world.yaw());
   lessons.watch(you);
   audio.ambience(you,mine || you.cellar ? 0 : 20);
-  audio.place(you.finished || you.cellar ? "camp" : mine ? "mine" : isNight(view.sky) ? "night" : "day");
+  const here = you.finished || you.cellar ? "camp" : mine ? "mine" : isNight(view.sky) ? "night" : "day";
+  audio.place(here);
+  showPlace(here);
   if (mine) {
     const landmark = mine.cells.find(c => surveyed.has(c) && c.name && Math.hypot(you.x-c.point.x,you.z-c.point.z)<7);
     meters = (landmark?.name || (you.z<-52.5 ? "High gallery" : you.z<0 ? "Upper passage" : you.z<RAIL_END ? "Natural cavern" : "Gallery")) + " · " + Math.round(Math.hypot(you.x-mine.exit.x,you.z-mine.exit.z)) + " m to exit";

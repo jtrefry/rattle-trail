@@ -15,6 +15,7 @@ use super::shapes::ToPlayer;
 use super::snake::{wild_looks, Stage};
 use super::state::{Body, Effect, Game, Key, Kit, Player, SnakeRef, Species, Trainer};
 use super::tracking::{clear_path, evidence, hint_json, pressure, scent};
+use super::trail::SNAKE_SIGHT;
 use super::util::{dist, Pt};
 use super::wild::threat_of;
 
@@ -422,7 +423,7 @@ impl Game {
             if other.spawn_until > now
                 || other.key == me.key
                 || (other.finished && !down)
-                || !near(at, other.b.at, if other.hiker() { sight } else { self.snake_sight_for(me) })
+                || !near(at, other.b.at, if other.hiker() { sight } else { SNAKE_SIGHT })
             {
                 continue;
             }
@@ -442,7 +443,7 @@ impl Game {
         (hikers, snakes, dust)
     }
 
-    fn wild_views(&self, me: &Player, sight: f64) -> Vec<String> {
+    fn wild_views(&self, me: &Player) -> Vec<String> {
         let now = self.now;
         let at = me.b.at;
         let mut seen = Vec::new();
@@ -452,18 +453,18 @@ impl Game {
             let b = match actor {
                 Some(actor) => &actor.b,
                 None => {
-                    if !near(at, spot.at, sight) {
+                    if !near(at, spot.at, SNAKE_SIGHT) {
                         continue;
                     }
                     waiting = Body::new(spot.at, super::state::Stance::Coil);
                     &waiting
                 }
             };
-            if !near(at, b.at, sight) {
+            if !near(at, b.at, SNAKE_SIGHT) {
                 continue;
             }
             let below = mine_at(b.at.x).is_some();
-            if below && (!clear_path(at, b.at) || b.latched.is_some()) {
+            if below && b.latched.is_some() {
                 continue;
             }
             let mut out = Out::new();
@@ -471,7 +472,8 @@ impl Game {
             body_fields(&mut out, b, self.id_of(b.carried_by), now);
             out.bool("hidden", false);
             out.bool("eating", false);
-            if me.hiker() && !me.protected(now) && near(at, b.at, RING) {
+            // No ring shows a snake behind the rock.
+            if me.hiker() && !me.protected(now) && near(at, b.at, RING) && (!below || clear_path(at, b.at)) {
                 let threat = actor.map_or(Some(threat_of(spot)), |actor| actor.threat(now));
                 if let Some(threat) = threat {
                     out.num("threat", threat);
@@ -516,7 +518,7 @@ impl Game {
         if let Some(trainer) = me.trainer.as_ref().filter(|h| near(me.b.at, h.at, sight)) {
             hikers.push(trainer_json(trainer, now));
         }
-        snakes.extend(self.wild_views(me, self.snake_sight_for(me)));
+        snakes.extend(self.wild_views(me));
         self.check_bond(key);
         let aware = self.player(key).map_or(false, |p| {
             p.cellar.is_none() && p.b.carried_by.is_none() && !p.finished && !p.drill

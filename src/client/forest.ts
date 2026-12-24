@@ -206,6 +206,12 @@ export function createForest(scene: THREE.Scene, renderer: THREE.WebGLRenderer) 
         c.range(cooking(state.observer) || state.others.some(cooking),frame);
       }
     },
+    /** Turn a mine's lamps down to a share of their light. */
+    dimLamps(share: number) {
+      if (!active) return;
+      for (const light of lights) light.intensity = light.userData.full*share;
+      active.lamp.color.setHex(0xffcc78).multiplyScalar(share);
+    },
     paintInterior(you: You, view: View) {
       state.observer = you;
       state.others=view.hikers || [];
@@ -239,6 +245,7 @@ export function createForest(scene: THREE.Scene, renderer: THREE.WebGLRenderer) 
           light.color.setHex(at.glow || (bridge && at.z<-42 ? 0x6fcde8 : 0xffb664));
           if(bridge || at.glow) light.intensity=at.glow ? 62 : 29;
         }
+        light.userData.full = light.intensity;
         if (active) light.position.copy(active.lamps[i]!);
       });
       paintInterior(scene,you,view,active);
@@ -336,17 +343,15 @@ function buildTerrain(maps: WorldMaps) {
   return mesh;
 }
 
+/** The edge of a pond. It is never inside the circle that fish swim in and hikers wade in, with room for a fish's head. */
 function pondShape(kind: number, radius: number) {
   const shape = new THREE.Shape();
   const points = 36;
   for (let i = 0; i <= points; i += 1) {
     const a = (i / points) * Math.PI * 2;
-    let r = radius;
-    if (kind === 0) r = radius * (0.9 + Math.cos(a * 2) * 0.1 + Math.sin(a * 3) * 0.05);
-    if (kind === 1) r = radius * (0.84 + Math.sin(a * 2.2) * 0.16);
-    if (kind === 2) r = radius * (0.93 + Math.cos(a * 3) * 0.07);
-    const x = Math.cos(a) * r * (kind === 1 ? 1.18 : 1);
-    const y = Math.sin(a) * r * (kind === 0 ? 0.82 : 1);
+    const r = radius + 0.42 + 0.12 * Math.sin(a * (kind + 2)) + 0.06 * Math.cos(a * 5);
+    const x = Math.cos(a) * r;
+    const y = Math.sin(a) * r;
     if (i === 0) shape.moveTo(x, y);
     else shape.lineTo(x, y);
   }
@@ -376,7 +381,7 @@ function buildWater(maps: WorldMaps) {
   pondMat.onBeforeCompile = riverMat.onBeforeCompile;
   pondMat.opacity = 0.48;
   pondMat.roughness = 0.28;
-  const river = new THREE.Mesh(new THREE.PlaneGeometry(10, 80, 12, 48), riverMat);
+  const river = new THREE.Mesh(new THREE.PlaneGeometry(10.8, 80, 12, 48), riverMat);
   const uv = river.geometry.attributes.uv;
   for (let i = 0; i < uv.count; i++) uv.setY(i, uv.getY(i) * 6);
   river.rotation.x = -Math.PI / 2;
@@ -407,7 +412,7 @@ function buildWater(maps: WorldMaps) {
     mesh.name = `pond-${index}`;
     group.add(mesh);
     const mud = new THREE.Mesh(
-      new THREE.RingGeometry(pond.r * 0.9, pond.r + 0.7, 32),
+      new THREE.RingGeometry(pond.r * 0.9, pond.r + 1.1, 32),
       standardSurface(maps.dirt, { color: 0x4a3a28, bumpScale: 0.12 }),
     );
     mud.rotation.x = -Math.PI / 2;
@@ -1248,6 +1253,9 @@ function moveAmbiance(state: ForestState,frame: number) {
   }
 }
 
+/** A hiker underground with no torch lit. A snake finds its way without one. */
+export const inTheDark = (you: You) => Boolean(mineAt(you.x)) && you.role !== "snake" && !you.lit;
+
 function paintInterior(scene: THREE.Scene,you: You,view: View,active: BuiltMine | undefined) {
   const inside = active || inCave(you.x,you.z);
   (scene.fog as THREE.Fog).near = inside ? 5 : 7;
@@ -1259,6 +1267,7 @@ function paintInterior(scene: THREE.Scene,you: You,view: View,active: BuiltMine 
     (scene.fog as THREE.Fog).near+=blend*6;
     (scene.fog as THREE.Fog).far+=blend*20;
   }
+  if (active && inTheDark(you)) (scene.fog as THREE.Fog).color.multiplyScalar(.05);
   if (!active) {
     for (const mine of MINES) {
       scene.getObjectByName("mine-pick-" + mine.x)!.visible = !you.pick;
