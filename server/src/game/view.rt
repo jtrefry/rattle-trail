@@ -66,8 +66,12 @@ fn bitten(out: &mut Out, bitten: &Option<(String, f64)>, now: f64) {
     }
 }
 
-fn hiker_json(p: &Player, carrying: Option<&str>, now: f64) -> String {
+/// `heard` is for a reader who hears what this hiker says.
+fn hiker_json(p: &Player, carrying: Option<&str>, heard: bool, now: f64) -> String {
     let mut out = Out::new();
+    if let Some(words) = p.saying(now).filter(|_| heard) {
+        out.raw("says", &words);
+    }
     out.opt_str("carrying", carrying);
     out.time("sweepUntil", p.sweep_until);
     if let Some(line) = &p.line {
@@ -275,6 +279,9 @@ impl Game {
             room.num("z", cellar.at.z);
             out.raw("cellar", &room.finish());
         }
+        if let Some(words) = p.saying(now) {
+            out.raw("says", &words);
+        }
         out.flag("stowed", p.stowed);
         out.bool("cabinDrill", p.cabin_drill);
         out.opt_str("carrying", self.carried_id(p));
@@ -420,7 +427,7 @@ impl Game {
                 continue;
             }
             if other.hiker() {
-                hikers.push(hiker_json(other, self.carried_id(other), now));
+                hikers.push(hiker_json(other, self.carried_id(other), me.hiker(), now));
             } else {
                 let ready = now >= other.b.cooldown_until
                     && now >= other.b.jump_until

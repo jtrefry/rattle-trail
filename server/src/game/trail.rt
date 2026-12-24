@@ -628,6 +628,7 @@ impl Game {
             b,
             // The cabin drill opens with a bite, and no stumble to follow it.
             bitten: None,
+            said: None,
             foot: Footing {
                 bites: u32::from(cabin_drill),
                 next_stagger: if cabin_drill { f64::INFINITY } else { 0.0 },
@@ -821,6 +822,9 @@ impl Game {
         }
         if kind == "players" {
             return self.send_players(key);
+        }
+        if kind == "say" {
+            return self.say(key, str_in(data, "phrase"));
         }
         self.advance_fishing();
         if let Some(holder) = self.player(key).and_then(|player| player.b.carried_by) {

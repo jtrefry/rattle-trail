@@ -127,6 +127,17 @@ try {
     await page.hold("w","the "+role+" move",async()=>await place()!==from);
     assert.match(await page.text("stats-row"),/pts/);
     await page.picture(role);
+    // A hiker picks from the listed phrases. A snake has none.
+    if (role==="snake") assert.equal(await page.run(`document.getElementById("talk").hidden`),true);
+    else {
+      await page.click("talk-toggle");
+      await page.shown("phrases");
+      await page.picture("phrases");
+      await page.run(`document.querySelector("[data-phrase=hello]").click()`);
+      await until("the hiker say hello",async()=>/YouHello!/.test(await page.text("toasts")));
+      assert.equal(await page.text("speech"),"Hello!");
+      await page.picture("hello");
+    }
     await choose("map-btn");
     await page.shown("map");
     await page.picture(role+"-map");

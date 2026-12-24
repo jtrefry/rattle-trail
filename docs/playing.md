@@ -14,6 +14,10 @@ Practice records go in `server/data`. Enter a trail name and select **Continue**
 
 Choose a western trailhead and reach any gold gate on the east side. Use **M** for the map, **WASD** to move, drag to look and scroll to zoom. Hold **Shift** while moving on dry ground to sprint for up to 12 seconds. Release early to recharge while walking, or empty the meter and wait 8 seconds for a full recovery. **C** crouches, **Space** jumps and **E** climbs. In Eyes view A and D turn. In High view click a destination to walk there. Press **Esc** for controls. **Leave game** opens a confirmation. Entry positions rotate within your chosen trailhead. You are hidden and immune for eight seconds. The eastern gate approach protects you while you cross to save. Listen for rattles and give coiled snakes room. One bite occasionally throws off your stride. A second bite brings stronger, more frequent changes of direction. Stop or correct your line as the hiker catches their balance. Three bites end the run. NPC ambushes are separate from the player count used for scoring.
 
+## Talk to other hikers
+
+Press **V** or **Say** and choose a phrase, by its number or with a click. It shows over your head for 5 seconds to every hiker who can see you. You are hidden for your first eight seconds on the trail, so the button waits until then. Snakes do not hear it. There are ten phrases and no way to type your own, and you can say one every 3 seconds.
+
 ## Fishing, cabins, and snake ambushes
 
 In local practice, select **River · Fishing practice** to start at the central tackle stump. This shortcut has no claims or crossing rewards. On a normal crossing, look for tackle on the west side of each river ford. Press **F** at the stump to take the axe and knife. Click or press **F** for each of three hatchet swings at the same gold-banded willow. Cut the blue flax near the bank, twist it into line and bind the rod in three separate actions. Face open water and press **F** to cast.

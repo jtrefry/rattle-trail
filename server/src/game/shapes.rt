@@ -85,6 +85,8 @@ pub enum ToTrail {
     players(Nothing),
     /// Become a snake or a hiker, in place.
     morph(Morph),
+    /// Say one of the listed phrases to the hikers in sight.
+    say(Say),
 }
 
 #[derive(Schema)]
@@ -108,6 +110,12 @@ struct Morph {
     role: Role,
     /// One of the player's own snakes. Empty is the standard one.
     snakeId: String,
+}
+
+#[derive(Schema)]
+struct Say {
+    /// The id of a phrase on the page. The trail ignores any other.
+    phrase: String,
 }
 
 #[derive(Schema)]
@@ -491,6 +499,7 @@ struct You {
     line: Option<Line>,
     cellar: Option<Cellar>,
     stowed: Option<bool>,
+    says: Option<Said>,
     cabinDrill: bool,
     drill: bool,
     carrying: Option<String>,
@@ -560,6 +569,13 @@ struct Stamina {
 struct Bitten {
     /// The id of the snake.
     by: String,
+    at: f64,
+}
+
+#[derive(Schema)]
+/// A phrase over a hiker. A new one has a new time.
+struct Said {
+    text: String,
     at: f64,
 }
 
@@ -690,6 +706,8 @@ struct Hiker {
     miningUntil: f64,
     look: Look,
     flair: Option<Flair>,
+    /// Only hikers are told.
+    says: Option<Said>,
 }
 
 #[derive(Schema)]
