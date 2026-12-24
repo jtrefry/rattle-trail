@@ -797,6 +797,9 @@ impl Game {
         let practice = self.practice;
         let Some(player) = self.player_mut(key) else { return };
         player.seen_at = now;
+        if kind == "players" {
+            return self.send_players(key);
+        }
         self.advance_fishing();
         if let Some(holder) = self.player(key).and_then(|player| player.b.carried_by) {
             self.update_staff(holder, kind == "jumpBite" || kind == "strike");
@@ -1192,6 +1195,9 @@ impl Game {
         let Some(player) = self.players.iter_mut().find(|player| player.key == key) else { return };
         player.bitten = bitten;
         player.foot.take_bite(now, pause, &mut self.rng);
+        if let Some(by) = by {
+            self.send_biter(key, by);
+        }
     }
 
     fn bite_trainer(&mut self, key: Key) -> u32 {
@@ -2466,6 +2472,32 @@ mod tests {
     }
 
     const CLAIM: &str = "{\"type\":\"claim\",\"kind\":\"snake\",\"id\":\"7\"}";
+
+    #[test]
+    fn a_bitten_hiker_learns_which_snake_it_was_but_nobody_learns_where() {
+        let mut game = live();
+        snake_joins(&mut game);
+        let rare = listed("9");
+        game.player_mut(2).unwrap().snake = Some(SnakeInfo::new(rare));
+        game.outbox.clear();
+        game.bite_player(1, 1500.0, Some(SnakeRef::Player(2)));
+        says(&mut game, 1, "{\"type\":\"players\"}");
+        let sent: Vec<String> = game
+            .outbox
+            .iter()
+            .filter_map(|effect| match effect {
+                Effect::Send(1, text) => Some(text.clone()),
+                _ => None,
+            })
+            .collect();
+        let biter = sent.iter().find(|text| text.contains("\"type\":\"biter\"")).unwrap();
+        let owner = game.player(2).unwrap().name.clone();
+        assert!(biter.contains("\"pictures\":[\"a9\""));
+        assert!(biter.contains(&format!("\"owner\":\"{owner}\"")));
+        let players = sent.iter().find(|text| text.contains("\"type\":\"players\"")).unwrap();
+        assert!(players.contains("\"pictures\":[\"a9\"") && players.contains("\"hikers\":[{"));
+        assert!(!players.contains("\"x\":") && !players.contains("0x"));
+    }
 
     #[test]
     fn a_claim_is_sent_once_and_counts_when_the_api_takes_it() {

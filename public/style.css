@@ -241,7 +241,15 @@ dialog>.close~h2,dialog>.close~small,dialog>.close~.folio { padding-right:44px }
 #life h3 { margin:1.25rem 0 .5rem }
 #life h2,#swap h2 { font-size:clamp(1.7rem,6vw,2.35rem); line-height:1.12; margin:.4rem 0 }
 #portrait { width:min(720px,94vw) }
-#portrait-picture { display:block; width:100%; height:auto; max-height:66dvh; object-fit:contain; border-radius:8px }
+#portrait-picture { display:block; width:100%; height:auto; max-height:48dvh; object-fit:contain; border-radius:8px }
+#portrait:has(#portrait-roles:not([hidden])) #portrait-picture { max-height:34dvh }
+#portrait [hidden],#biter [hidden] { display:none }
+#portrait-name { margin-bottom:0; font-size:clamp(1.7rem,6vw,2.35rem) } #portrait-owner { margin:.1rem 0 .8rem; color:var(--gold) }
+#portrait-roles { margin-bottom:.8rem }
+#portrait-pages { display:flex; align-items:center; justify-content:space-between; margin:.7rem 0 }
+#portrait-pages button { min-width:64px; font-size:1.3rem }
+#portrait-traits { display:grid; grid-template-columns:repeat(auto-fill,minmax(130px,1fr)); gap:.5rem .9rem; margin:.8rem 0 0 }
+#portrait-traits dt { color:#acccbc; font-size:.72rem } #portrait-traits dd { margin:0; font-weight:640 }
 #life-style,#honors { color:var(--gold); font-size:.87rem }
 #honors { margin-top:.4rem; font-size:.76rem }
 #life-totals { display:grid; grid-template-columns:repeat(4,1fr); gap:.3rem; padding:.85rem 0; border-block:1px solid var(--line); font-variant-numeric:tabular-nums }
@@ -409,6 +417,10 @@ dialog>.close~h2,dialog>.close~small,dialog>.close~.folio { padding-right:44px }
 #zoom { display:flex; gap:var(--gap) } #zoom #zoom-reset { flex:1; white-space:nowrap }
 #tip { left:50%; bottom:28%; z-index:3; transform:translateX(-50%); display:flex; align-items:center; gap:1rem; width:max-content; max-width:min(520px,92vw); padding:.9rem 1.1rem; border:1px solid var(--gold); border-radius:8px; background:#1d211bf5; box-shadow:0 8px 30px #0008 }
 #tip strong { display:block; color:var(--gold) } #tip span { font-size:.9rem }
+#biter { left:50%; top:16%; z-index:4; transform:translateX(-50%); display:flex; align-items:center; gap:1rem; width:max-content; max-width:min(520px,92vw); padding:.8rem 1rem; border:1px solid #ff8a5c; border-radius:8px; background:#2a1712f2 }
+#biter[hidden] { display:none } #biter strong { display:block } #biter span { font-size:.86rem; color:#ffd9c4 }
+@media(max-width:800px) { #biter { top:38% } }
+#biter button { flex-shrink:0; color:#2a1712; background:#ffb48f; border:0; font-weight:800 }
 #tip button { flex-shrink:0; color:#19221c; background:var(--gold); border:0; font-weight:800 }
 @media(max-width:570px) {
   .steps,.cards { grid-template-columns:1fr }

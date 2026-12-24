@@ -118,6 +118,7 @@ fn result(page: &mut Html) {
         dialog.element_text("h2", &[("id", "outcome")], "");
         dialog.element_text("p", &[("id", "tally")], "");
         dialog.element_text("p", &[("id", "record")], "");
+        dialog.element_text("button", &[("id", "result-biter"), ("hidden", "")], "See the snake that bit you");
         dialog.element("section", &[("id", "spoils"), ("hidden", "")], |section| {
             section.element_text("div", &[("id", "spoils-list")], "");
             section.element_text("p", &[("id", "spoils-best")], "");
@@ -212,13 +213,23 @@ fn account(page: &mut Html) {
     });
 }
 
-/// A snake's picture.
+/// One snake's or hiker's profile, or a flip through everyone playing.
 fn portrait(page: &mut Html) {
     page.element("dialog", &[("id", "portrait"), ("aria-labelledby", "portrait-name")], |dialog| {
         close(dialog, "Close portrait");
         dialog.element_text("h2", &[("id", "portrait-name")], "");
+        dialog.element_text("p", &[("id", "portrait-owner")], "");
+        dialog.element("div", &[("id", "portrait-roles"), ("class", "seg"), ("role", "group"), ("aria-label", "Who to show")], |part| {
+            part.element_text("button", &[("id", "show-snakes")], "Snakes");
+            part.element_text("button", &[("id", "show-hikers")], "Hikers");
+        });
         dialog.void("img", &[("id", "portrait-picture"), ("alt", ""), ("width", "1536"), ("height", "1536")]);
-        dialog.element_text("p", &[("id", "portrait-traits")], "");
+        dialog.element("div", &[("id", "portrait-pages")], |part| {
+            part.element_text("button", &[("id", "portrait-back"), ("aria-label", "Previous player")], "←");
+            part.element_text("span", &[("id", "portrait-place"), ("role", "status")], "");
+            part.element_text("button", &[("id", "portrait-next"), ("aria-label", "Next player")], "→");
+        });
+        dialog.element_text("dl", &[("id", "portrait-traits")], "");
     });
 }
 

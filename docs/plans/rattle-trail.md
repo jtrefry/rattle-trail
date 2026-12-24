@@ -146,6 +146,8 @@ A young snake can move past the birth place, and it still needs time to grow int
 - An unclaimed snake cannot bite. A claimed snake played by its owner can bite.
 - A hiker can tell the two apart by shape, without reading or color. An unclaimed snake has a heart above it and a smooth ring at claiming distance. A snake that can bite has a jagged ring at the exact distance it can bite from. The server sends that distance and never lands a bite from outside it.
 - A bite that lands is shown as a leap by the snake that bit. For the bitten hiker its face and open fangs fill the view for about half a second, in every camera view, and then it drops away. Everyone else sees it strike the hiker's body. A miss stays low and falls short, with no close-up. With reduced motion the leap is slower and farther away, with no jolt. This never changes who is bitten or when.
+- A bitten hiker is told which snake it was. If a player owns it, its profile can be opened for a short while after the bite, and again when the run ends.
+- Each wild snake has its own look, picked by its id from common traits. Rare traits, epic sets, special eyes and special fangs belong to snakes a player can own.
 - The trail draws snakes larger than life so they can be seen. The collection and pictures keep the true size.
 - When a hiker comes within biting distance of an unclaimed snake, that snake shows a glow so the hiker can see it is unclaimed.
 - Unclaimed snakes age from `bornAt`: newborn on the first day, juvenile through day 7, then adult.
@@ -423,6 +425,8 @@ Limits that hold for all of this:
 Public to a player: trail name, saved hiker look, season, nearby hikers, nearby revealed snakes, nearby newborns, nearby gems, bite counts for the current run, scores, and claimed snake traits including age.
 
 The board is shared. Players do not each get a private set of newborns or gems. A claim still clears that newborn for everyone. A gem stays for the next hiker.
+
+Anyone on the trail can see how many hikers and snakes are playing, and flip through them: a snake's name, player, picture and traits, or a hiker's name, rank, score and bites. The list never says where anyone is, or that anyone is near.
 
 Hidden: players, snakes, newborns, and gems outside sight range. A moving snake inside sight range may be seen. Nearby hikers hear a rattle. A still snake under or behind cover stays hidden until close range, rattle, move, or strike, and only if it is already inside sight range.
 

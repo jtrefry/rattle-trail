@@ -1,0 +1,168 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+//
+// The profile of a snake or a hiker. Camp opens your own snake's, the player
+// count opens everyone's to flip through, and a bite offers the biter's.
+import { leadFor } from "../field-guide.ts";
+import type { Biter, HikerPlaying, Players, Playing, SnakePlaying, SnakeProfile } from "./api.ts";
+import { $ } from "./dom.ts";
+
+/** How long the offer to see a snake stays after a bite. */
+const OFFER = 14000;
+
+type Fields = Partial<SnakeProfile>;
+interface Page { name: string; about: string; picture: string | null; facts: [string, string][] }
+
+/** A trait's name as words: "goldenHour" is "golden hour". */
+export function words(name: string) {
+  return name.replace(/[A-Z]/g,letter=>" "+letter.toLowerCase());
+}
+const title = (name: string) => { const text = words(name); return text[0]!.toUpperCase()+text.slice(1); };
+
+export function snakeName(snake: Fields) {
+  if (snake.loaner) return "Standard diamondback";
+  return (leadFor(snake.lineage)?.name || "Diamondback")+" #"+snake.markSeed;
+}
+
+export function pictureOf(snake: Fields) {
+  if (snake.loaner) return "/diamondback.webp";
+  const picture = snake.pictures?.[["newborn","juvenile","adult"].indexOf(snake.stage || "adult")];
+  return picture ? `/pictures/${picture}.webp` : null;
+}
+
+/** What makes it special comes first, then how it looks. */
+function snakeFacts(snake: Fields): [string, string][] {
+  const { epic, rare, stage, ageDays } = snake;
+  const facts: [string, string | null | undefined][] = [
+    ["Epic",epic && title(epic)],
+    ["Rare",rare && title(rare)],
+    ["Colors",snake.palette && title(snake.palette)],
+    ["Pattern",snake.pattern && title(snake.pattern)],
+    ["Eyes",snake.eye && title(snake.eye)+(snake.pupil && snake.pupil!=="slit" ? ", "+snake.pupil+" pupils" : "")],
+    ["Fangs",title(snake.fangs || "ivory")],
+    ["Head",snake.headMark && title(snake.headMark)],
+    ["Build",snake.build && title(snake.build)],
+    ["Temper",snake.temperament && title(snake.temperament)],
+    ["Rattle",snake.rattleCount ? snake.rattleCount+(snake.rattleCount===1 ? " ring" : " rings") : null],
+    ["Age",stage && title(stage)+(ageDays!=null ? ` · ${ageDays} d` : "")],
+    ["Birthplace",snake.birthplace && title(snake.birthplace)],
+    ["Distinction",snake.distinction],
+  ];
+  return facts.filter((fact): fact is [string, string]=>Boolean(fact[1]));
+}
+
+function snakePage(snake: Fields, about: string): Page {
+  return { name:snakeName(snake), about, picture:pictureOf(snake), facts:snakeFacts(snake) };
+}
+
+function hikerPage(hiker: HikerPlaying): Page {
+  return { name:hiker.name, about:hiker.flair ? `Hiker · ${hiker.flair.title}` : "Hiker", picture:null,
+    facts:[...(hiker.flair ? [["Rank",String(hiker.flair.rank)] as [string, string]] : []),["Score this run",String(hiker.score)],["Bites",hiker.bites+" of 3"]] };
+}
+
+let pages: Page[] = [], at = 0;
+function draw() {
+  const page = pages[at];
+  $("portrait-pages").hidden = pages.length<2;
+  $("portrait-place").textContent = pages.length ? `${at+1} of ${pages.length}` : "";
+  $("portrait-name").textContent = page?.name ?? "Nobody here now";
+  $("portrait-owner").textContent = page?.about ?? "";
+  const image = $("portrait-picture");
+  image.hidden = !page?.picture;
+  image.removeAttribute("src");
+  if (page?.picture) {
+    image.src = page.picture;
+    image.alt = "Portrait of "+page.name;
+  }
+  $("portrait-traits").replaceChildren(...(page?.facts ?? []).map(([label,value])=>{
+    const row = document.createElement("div"), term = document.createElement("dt"), detail = document.createElement("dd");
+    term.textContent = label;
+    detail.textContent = value;
+    row.append(term,detail);
+    return row;
+  }));
+}
+
+function flip(by: number) {
+  if (!pages.length) return;
+  at = (at+by+pages.length)%pages.length;
+  draw();
+}
+
+function open(list: Page[], roles: boolean) {
+  pages = list;
+  at = 0;
+  $("portrait-roles").hidden = !roles;
+  draw();
+  if (!$("portrait").open) $("portrait").showModal();
+}
+
+export function openSnake(snake: Fields, about: string) {
+  open([snakePage(snake,about)],false);
+}
+
+let everyone: Players | null = null;
+function showRole(role: "snakes" | "hikers", me: string) {
+  if (!everyone) return;
+  const mine = (id: string,text: string) => id===me ? text+" · You" : text;
+  $("show-snakes").setAttribute("aria-pressed",String(role==="snakes"));
+  $("show-hikers").setAttribute("aria-pressed",String(role==="hikers"));
+  $("show-snakes").textContent = `Snakes · ${everyone.snakes.length}`;
+  $("show-hikers").textContent = `Hikers · ${everyone.hikers.length}`;
+  open(role==="snakes"
+    ? everyone.snakes.map((one: SnakePlaying)=>snakePage(one.snake,mine(one.id,"Played by "+one.owner)))
+    : everyone.hikers.map(one=>({ ...hikerPage(one), about:mine(one.id,hikerPage(one).about) })),true);
+}
+
+let bite: { snake: SnakeProfile; about: string } | null = null, offerEnds = 0;
+
+/** Say what bit this hiker, and offer the profile if a player owns it. */
+export function bitten({ owner, snake }: Biter) {
+  const kind = `${words(snake.palette || "")} ${words(snake.pattern || "")} diamondback`.trim();
+  const owned = Boolean(owner && !snake.loaner);
+  bite = owned ? { snake, about:"Played by "+owner } : null;
+  $("biter-name").textContent = "Bitten by "+(owned ? snakeName(snake) : owner ? `${owner}'s standard diamondback` : `a wild ${kind}`);
+  const special = snake.epic ? "Epic "+words(snake.epic) : snake.rare ? "Rare "+words(snake.rare) : kind;
+  $("biter-traits").textContent = owned ? `${special} · Played by ${owner}` : "";
+  $("biter-open").hidden = !owned;
+  $("biter").hidden = false;
+  $("result-biter").hidden = !owned;
+  offerEnds = performance.now()+(owned ? OFFER : 5000);
+}
+
+/** Start a run with no bite to show. */
+export function forgetBite() {
+  bite = null;
+  $("biter").hidden = $("result-biter").hidden = true;
+}
+
+/** Keep the count current, and take the offer away when its time is up. */
+export function showPlaying({ hikers, snakes }: Playing, finished: boolean) {
+  const text = `${hikers} hiker${hikers===1 ? "" : "s"} · ${snakes} snake${snakes===1 ? "" : "s"}`;
+  if ($("players-btn").textContent!==text) $("players-btn").textContent = text;
+  if (finished || performance.now()>offerEnds) $("biter").hidden = true;
+}
+
+/** `ask` asks the trail who is on it. The answer comes to `hearPlayers`. */
+export function setupProfiles(ask: () => void, me: () => string) {
+  $("players-btn").onclick = ask;
+  $("show-snakes").onclick = () => showRole("snakes",me());
+  $("show-hikers").onclick = () => showRole("hikers",me());
+  $("portrait-back").onclick = () => flip(-1);
+  $("portrait-next").onclick = () => flip(1);
+  $("portrait").addEventListener("keydown",event=>{
+    if (event.key==="ArrowLeft") flip(-1);
+    if (event.key==="ArrowRight") flip(1);
+  });
+  $("biter-open").onclick = $("result-biter").onclick = () => {
+    if (!bite) return;
+    $("biter").hidden = true;
+    openSnake(bite.snake,bite.about);
+  };
+  return {
+    hearPlayers(players: Players) {
+      everyone = players;
+      showRole(players.snakes.length ? "snakes" : "hikers",me());
+    },
+  };
+}

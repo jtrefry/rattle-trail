@@ -12,7 +12,7 @@ use super::passages::fissures;
 use super::records::Life;
 use super::shelter::exit_passage;
 use super::shapes::ToPlayer;
-use super::snake::{SnakeInfo, Stage};
+use super::snake::{wild_looks, Stage};
 use super::state::{Body, Effect, Game, Key, Kit, Player, SnakeRef, Species, Trainer};
 use super::tracking::{clear_path, evidence, hint_json, pressure, scent};
 use super::util::{dist, Pt};
@@ -429,7 +429,6 @@ impl Game {
         let now = self.now;
         let at = me.b.at;
         let mut seen = Vec::new();
-        let looks = SnakeInfo::local().looks;
         for spot in self.snake_sites(me) {
             let actor = self.actor_at(me, &spot.id).and_then(|wild| self.actor(wild));
             let waiting;
@@ -467,7 +466,7 @@ impl Game {
                     out.num("lungeIn", wait);
                 }
             }
-            out.fields(&looks);
+            out.fields(&wild_looks(&spot.id));
             seen.push(out.finish());
         }
         seen
@@ -521,6 +520,7 @@ impl Game {
                 out.raw("omen", &omen);
             }
         }
+        out.raw("playing", &self.playing_json());
         out.raw("dust", &array(&dust));
         out.bool("canFork", self.fork_target(key).is_some());
         out.bool("canFling", !self.sweep_targets(key).is_empty());

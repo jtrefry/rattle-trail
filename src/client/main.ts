@@ -12,6 +12,7 @@ import { distinction } from "../reputation.ts";
 import { createWorld, createPreview } from "./world.ts";
 import { STEP_MS, MAX_STEP_MS, SPRINT_MS, RECOVERY_MS, recover } from "../stride.ts";
 import { createSnakePreview } from "./specimen.ts";
+import { bitten as showBiter, forgetBite, openSnake, pictureOf, setupProfiles, showPlaying, snakeName, words } from "./profile.ts";
 import { LEAD_COST } from "../standings.ts";
 import { AMETHYST, GUIDE, knownForms, leadFor, needsStone, tracking } from "../field-guide.ts";
 import { createAudio } from "./audio.ts";
@@ -188,7 +189,6 @@ function showSnake() {
   snakePreview.show(snake);
 }
 $("snake-choice").onchange = showSnake;
-const picture = (snake: Snake) => `/pictures/${snake.pictures![["newborn","juvenile","adult"].indexOf(snake.stage!)]}.webp`;
 /** One card for the standard snake and one for each the player has claimed. */
 function fillCharacters(preferred: string) {
   const kept = [preferred,$("snake-choice").value].find(id=>specimens.some(snake=>snake.id===id));
@@ -212,18 +212,15 @@ function fillCharacters(preferred: string) {
   $("characters").replaceChildren(card("","Standard diamondback","Free to play","/diamondback.webp"),
     ...specimens.map(snake=>card(snake.id,snakeName(snake),
       (snake.epic ? "Epic " + words(snake.epic) : snake.rare ? "Rare " + words(snake.rare) : words(snake.palette+" "+snake.pattern))+" · "+snake.stage,
-      snake.pictures && picture(snake))));
+      pictureOf(snake))));
   $("snake-choice").value = kept ?? (practice ? "" : specimens[0]?.id ?? "");
 }
 // Each snake has a picture for each age, in the scene of its birthplace.
 $("portrait-button").onclick=()=>{
   const snake=specimens.find(item=>item.id===$("snake-choice").value)!;
-  $("portrait-name").textContent=snakeName(snake);
-  $("portrait-picture").src=picture(snake);
-  $("portrait-picture").alt=snakeTraits(snake);
-  $("portrait-traits").textContent=snakeTraits(snake)+(snake.birthplace ? " · Birthplace: "+words(snake.birthplace) : "");
-  $("portrait").showModal();
+  openSnake(snake,"Your snake");
 };
+const profiles=setupProfiles(()=>{ keys.clear(); send({type:"players"}); },()=>you?.id ?? "");
 $("life-button").onclick=()=>inspect(records.get($("snake-choice").value)!);
 setupSwaps({selection:()=>$("snake-choice").value,record:id=>records.get(id!),refresh:loadCollection});
 for (const option of ["hiker", "snake"] as const) {
@@ -695,6 +692,7 @@ function hear(data: ToPlayer) {
     surveyed.clear();
     legend.begin();
     lessons.begin();
+    forgetBite();
     messageUntil=0;
     $("training").hidden = !practice || role!=="snake";
     $("behavior").value="search";
@@ -729,6 +727,8 @@ function hear(data: ToPlayer) {
       notice(data.distant ? "Amethyst · A distant rattle" : "A rattle nearby");
     }
   }
+  if (data.type === "players") return profiles.hearPlayers(data);
+  if (data.type === "biter") return showBiter(data);
   if (data.type === "notice") notice(data.message);
   if (data.type === "view") applyView(data);
 }
@@ -854,6 +854,7 @@ function applyView(data: View) {
   $("torch").textContent = you.lit ? "Torch on · T" : "Torch off · T";
   $("bag-btn").hidden=!hiker || Boolean(you.cellar);
   $("journal-btn").hidden=!you.legend;
+  showPlaying(data.playing,you.finished);
   $("ladders").hidden=!you.cellar;
   $("stamina").hidden=!hiker || Boolean(you.cellar);
   $("progress").parentElement!.hidden=Boolean(you.cellar);
@@ -1234,15 +1235,6 @@ function traitLine(data: View) {
   if (!nearby) return "";
   const line = nearby.traits ? snakeTraits({ ...nearby.traits, stage: nearby.stage }) : snakeTraits(nearby);
   return nearby.unclaimed ? `unclaimed · ${line}` : line;
-}
-
-/** A trait's name as words: "goldenHour" is "golden hour". */
-function words(name: string) {
-  return name.replace(/[A-Z]/g, (letter: string) => " " + letter.toLowerCase());
-}
-
-function snakeName(snake: Snake) {
-  return (leadFor(snake.lineage)?.name || "Diamondback") + " #" + snake.markSeed;
 }
 
 function snakeTraits(traits: Partial<Snake> & {distinction?: string | null}) {

@@ -131,6 +131,23 @@ impl SnakeInfo {
         SnakeInfo::new(local_record("adult"))
     }
 
+    /// What anyone may read about this snake: its looks, its pictures, and the
+    /// last distinction it earned.
+    pub fn profile(&self, mark: Option<&str>) -> String {
+        let mut out = Out::new();
+        out.fields(&self.looks);
+        out.opt_str("lineage", self.lineage.as_deref());
+        if self.individual() {
+            if let Some(pictures) = self.record.get("pictures") {
+                out.raw("pictures", &text_of(pictures));
+            }
+        } else {
+            out.bool("loaner", true);
+        }
+        out.opt_str("distinction", mark);
+        out.finish()
+    }
+
     /// A real snake with its own history, not a loaner.
     pub fn individual(&self) -> bool {
         !self.id.is_empty() && self.id != "local"
@@ -204,6 +221,49 @@ pub fn local_record(stage: &str) -> Value {
     set(&mut record, "markSeed", number(17.0));
     set(&mut record, "rattleCount", number(6.0));
     record
+}
+
+/// How a wild snake looks. Its id picks the look, so it keeps one for life and
+/// everyone sees the same one. Only common traits are here: rare ones, special
+/// eyes and special fangs belong to snakes that a player can own.
+pub fn wild_looks(id: &str) -> String {
+    const PALETTES: [&str; 20] = [
+        "sand", "rust", "olive", "slate", "cream", "charcoal", "copper", "moss", "clay", "ash",
+        "gold", "pine", "dusk", "bone", "brick", "kelp", "smoke", "honey", "iron", "sage",
+    ];
+    const PATTERNS: [&str; 8] = ["diamond", "banded", "blotched", "speckled", "striped", "hex", "chevron", "chain"];
+    const CONTRASTS: [&str; 3] = ["medium", "high", "sharp"];
+    const BUILDS: [&str; 4] = ["slender", "medium", "heavy", "stout"];
+    const HEADS: [&str; 5] = ["plain", "mask", "stripe", "blotch", "band"];
+    const BELLIES: [&str; 4] = ["cream", "yellow", "gray", "rose"];
+    const EYES: [&str; 5] = ["gold", "copper", "green", "red", "silver"];
+    const TAILS: [&str; 3] = ["none", "single", "double"];
+    let mut state: u32 = 2_166_136_261;
+    let mut roll = |text: &str| -> usize {
+        for byte in id.bytes().chain(text.bytes()) {
+            state = (state ^ u32::from(byte)).wrapping_mul(16_777_619);
+        }
+        usize::try_from(state >> 8).unwrap_or(0)
+    };
+    let mut out = Out::new();
+    for (name, choices) in [
+        ("palette", &PALETTES[..]),
+        ("pattern", &PATTERNS[..]),
+        ("contrast", &CONTRASTS[..]),
+        ("build", &BUILDS[..]),
+        ("headMark", &HEADS[..]),
+        ("belly", &BELLIES[..]),
+        ("eye", &EYES[..]),
+        ("tailBand", &TAILS[..]),
+    ] {
+        let pick = roll(name) % choices.len().max(1);
+        out.opt_str(name, choices.get(pick).copied());
+    }
+    out.num("hue", (roll("hue") % 17) as f64 - 8.0);
+    out.num("markSeed", (roll("markSeed") % 9999) as f64 + 1.0);
+    out.num("rattleCount", (roll("rattleCount") % 6) as f64 + 5.0);
+    out.str("stage", "adult");
+    out.into_fields()
 }
 
 /// A mark an unclaimed snake left behind.
