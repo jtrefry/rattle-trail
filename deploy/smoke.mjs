@@ -67,7 +67,7 @@ for (const role of ["hiker","snake"]) {
 const page=await (await fetch(base)).text();
 const files=[...page.matchAll(/(?:src|href)="(\/[^"]+)"/g)].map(match=>match[1]);
 assert.ok(files.length>=2,"the page names its script and style");
-for (const file of [...files,"/animal-worker.js","/avatars/Male_Adult_01.low.glb"]) {
+for (const file of [...files,"/animal-worker.js","/avatars/Male_Adult_01.low.glb","/music/camp.mp3"]) {
   const response=await fetch(new URL(file,base));
   assert.equal(response.status,200,file);
   await response.arrayBuffer();
