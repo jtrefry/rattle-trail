@@ -478,7 +478,7 @@ impl Actor {
 }
 
 /// A hiker to practice on, near this snake, if there is open ground.
-pub fn training_hiker(player: &Player, mode: &str, pace: f64, now: f64, yaw: f64, far: bool) -> Option<Trainer> {
+pub fn training_hiker(player: &Player, mode: &str, pace: f64, now: f64, yaw: f64) -> Option<Trainer> {
     let snake = player.b.at;
     let mode = match mode {
         "search" => Mode::Search,
@@ -490,9 +490,7 @@ pub fn training_hiker(player: &Player, mode: &str, pace: f64, now: f64, yaw: f64
     };
     let still = matches!(mode, Mode::Hold) || matches!(mode, Mode::Fish);
     let near = if matches!(player.stage(), Stage::Newborn) { 1.1 } else { 1.6 };
-    let ranges: &[f64] = if far {
-        &[12.0, 10.0, 8.0, 6.5]
-    } else if still { &[near, 1.0, 0.8] } else { &[5.0, 4.0, 3.0, 2.0] };
+    let ranges: &[f64] = if still { &[near, 1.0, 0.8] } else { &[5.0, 4.0, 3.0, 2.0] };
     let facing = if yaw.is_finite() { -yaw - PI / 2.0 } else { 0.0 };
     for k in 0..16u32 {
         let turn = f64::from(k.saturating_add(1) / 2) * PI / 8.0;

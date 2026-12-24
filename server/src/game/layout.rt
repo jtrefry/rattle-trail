@@ -244,6 +244,57 @@ impl Mulberry {
     }
 }
 
+/// A gap this wide lets a hiker through with room to spare.
+const GAP: f64 = 1.1;
+/// The longest wall that trees and rocks may make together, corner to corner.
+const CLUMP: f64 = 5.0;
+
+struct Planted {
+    at: Pt,
+    size: f64,
+    clump: usize,
+}
+
+/// Left, near, right and far.
+type Edges = (f64, f64, f64, f64);
+
+/// Trees and rocks too close to walk between, together. A new one that would
+/// make a clump too long is not planted, so off the trail there is always a
+/// way around. The browser plants the same forest.
+struct Clumps {
+    spots: Vec<Planted>,
+    boxes: Vec<Edges>,
+}
+
+impl Clumps {
+    fn plant(&mut self, at: Pt, size: f64) -> bool {
+        let mut edges: Edges = (at.x - size, at.z - size, at.x + size, at.z + size);
+        let mut joined: Vec<usize> = Vec::new();
+        for spot in &self.spots {
+            let gap = (at.x - spot.at.x).hypot(at.z - spot.at.z) - size - spot.size;
+            if gap < GAP && !joined.contains(&spot.clump) {
+                joined.push(spot.clump);
+            }
+        }
+        for clump in &joined {
+            let Some((left, near, right, far)) = self.boxes.get(*clump).copied() else { continue };
+            edges = (edges.0.min(left), edges.1.min(near), edges.2.max(right), edges.3.max(far));
+        }
+        if !joined.is_empty() && (edges.2 - edges.0).hypot(edges.3 - edges.1) > CLUMP {
+            return false;
+        }
+        let clump = self.boxes.len();
+        self.boxes.push(edges);
+        for spot in &mut self.spots {
+            if joined.contains(&spot.clump) {
+                spot.clump = clump;
+            }
+        }
+        self.spots.push(Planted { at, size, clump });
+        true
+    }
+}
+
 fn forest() -> &'static Forest {
     static FOREST: OnceLock<Forest> = OnceLock::new();
     FOREST.get_or_init(|| {
@@ -252,6 +303,7 @@ fn forest() -> &'static Forest {
         let mut forest =
             Forest { pines: Vec::new(), trunks: vec![Vec::new(); count], rocks: vec![Vec::new(); count] };
         let ore = MINE;
+        let mut clumps = Clumps { spots: Vec::new(), boxes: Vec::new() };
         for _ in 0..2900 {
             let x = MIN_X + 1.5 + rand.next() * (MAX_X - MIN_X - 3.0);
             let z = 1.5 + rand.next() * 77.0;
@@ -280,17 +332,24 @@ fn forest() -> &'static Forest {
             let kind = rand.next();
             let scale = 0.85 + rand.next() * 0.7;
             let at = pt(x, z);
+            let size = if kind > 0.9 {
+                0.7 * (0.7 + kind)
+            } else {
+                (if kind > 0.72 { 0.32 } else { 0.28 }) * scale
+            };
+            if !clumps.plant(at, size) {
+                continue;
+            }
             let (column, row) = square(x, z);
             let Some(slot) = slot(column, row) else { continue };
             if kind > 0.9 {
                 if let Some(rocks) = forest.rocks.get_mut(slot) {
-                    rocks.push((at, 0.7 * (0.7 + kind)));
+                    rocks.push((at, size));
                 }
                 continue;
             }
-            let width = if kind > 0.72 { 0.32 } else { 0.28 };
             if let Some(trunks) = forest.trunks.get_mut(slot) {
-                trunks.push((at, width * scale));
+                trunks.push((at, size));
             }
             if kind <= 0.72 {
                 forest.pines.push(Tree { at, kind, scale });

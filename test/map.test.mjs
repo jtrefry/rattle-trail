@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 import test from "node:test";
 import assert from "node:assert/strict";
-import { FINISHES, SIGNS, blocked } from "../src/layout.ts";
+import { FINISHES, SIGNS, blocked, forestLayout } from "../src/layout.ts";
 import { CELL, MINES, cavePoint, mineBlocked, surveyPoint } from "../src/mines.ts";
 import { recordSurvey, drawMap } from "../src/client/navigation.ts";
 import { verifySpawn } from "../src/spawn-proof.ts";
@@ -75,4 +75,21 @@ test("a player can check a birth draw, and a changed one fails",()=>{
     "x":-455.7091064453125,"z":63.173431396484375,"commitment":"f640f1da7c7d6af693005de5bce1b914106e8c82e22ca3bafd3cbcc9be31a729"};
   assert.ok(verifySpawn(mine,mine.commitment));
   assert.ok(!verifySpawn({...mine,version:2},mine.commitment));
+});
+
+test("trees and rocks never make a long wall, so a hiker off the trail can walk around",()=>{
+  const {pines,oaks,rocks}=forestLayout();
+  const all=[...pines.map(s=>[s,.28*s.scale]),...oaks.map(s=>[s,.32*s.scale]),...rocks.map(s=>[s,.7*(.7+s.kind)])];
+  assert.ok(all.length>1500,"still a forest");
+  const left=new Set(all);
+  for (const first of all) {
+    if (!left.delete(first)) continue;
+    // Everything with no hiker-wide gap between, from here.
+    const wall=[first];
+    for (const [a,r] of wall) for (const next of left) {
+      if (Math.hypot(a.x-next[0].x,a.z-next[0].z)-r-next[1]<1.1) { wall.push(next); left.delete(next); }
+    }
+    const span=axis=>Math.max(...wall.map(([s,r])=>s[axis]+r))-Math.min(...wall.map(([s,r])=>s[axis]-r));
+    assert.ok(Math.hypot(span("x"),span("z"))<=5+1e-9,`a wall at ${first[0].x}, ${first[0].z}`);
+  }
 });

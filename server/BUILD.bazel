@@ -31,6 +31,7 @@ BUILDS = [
             "game-tracking-tests",
             "game-trail-tests",
             "game-wild-tests",
+            "game-wildlife-tests",
             "page-tests",
             "world-tests",
         ],
@@ -66,6 +67,7 @@ BUILDS = [
             "game-tracking-tests",
             "game-trail-tests",
             "game-wild-tests",
+            "game-wildlife-tests",
         ],
         deps = [
             "@rattle//library/std",

@@ -7,7 +7,7 @@
 use std::f64::consts::PI;
 use std::sync::OnceLock;
 
-use super::layout::{blocked, in_water, Role};
+use super::layout::{blocked, in_water, Role, STARTS};
 use super::mines::{mine_at, mines, underground, Mine, CELL};
 use super::snake::Stage;
 use super::state::{Cover, Game, Rider, Spot};
@@ -17,6 +17,9 @@ use super::wild::hides;
 
 const TARGET: usize = 12;
 const FLOOR: usize = 4;
+/// No wild snake waits this close to a trailhead, so a hike never starts with
+/// one in the way.
+const OPEN_TRAIL: f64 = 30.0;
 
 /// Every place a wild snake may wait. The first junction of each mine is
 /// beyond its protected landing.
@@ -124,6 +127,7 @@ impl Game {
             .iter()
             .filter(|s| {
                 !self.watched(s.at)
+                    && STARTS.iter().all(|gate| dist(s.at, *gate) > OPEN_TRAIL)
                     && previous != Some(s.id.as_str())
                     && self
                         .sites
@@ -286,5 +290,23 @@ impl Game {
         }
         // If every free hide is in sight, wait for the next tick.
         while self.sites.len() < desired && self.occupy(desired, None) {}
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::game::store::Store;
+
+    #[test]
+    fn no_wild_snake_waits_near_a_trailhead() {
+        for seed in 1..40 {
+            let mut game = Game::new(false, 1_800_000_000_000.0, Rng::replay(seed), Store::memory());
+            game.balance_wild();
+            assert_eq!(game.sites.len(), TARGET);
+            // A snake shifts up to three meters along its cover.
+            let near = |spot: &Spot| STARTS.iter().any(|gate| dist(spot.at, *gate) < OPEN_TRAIL - 3.0);
+            assert!(!game.sites.iter().any(near));
+        }
     }
 }
