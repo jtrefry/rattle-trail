@@ -46,6 +46,9 @@
 rattletrail.com {
 	tls /etc/caddy/tls/production.pem /etc/caddy/tls/production.key
 
+	# Browsers come back over HTTPS only.
+	header Strict-Transport-Security "max-age=31536000"
+
 	# The snakes' pictures, put here by "npm run snakes". A name is the
 	# hash of its picture, so a picture never changes.
 	@picture path_regexp ^/pictures/[0-9a-f]{64}\.webp$
