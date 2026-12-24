@@ -160,6 +160,8 @@ pub enum ToPlayer {
     welcome(Welcome),
     view(View),
     error(Refusal),
+    /// Everyone's place is taken. Try again later.
+    full(Nothing),
     notice(Notice),
     strike(Struck),
     warning(Warning),

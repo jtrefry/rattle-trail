@@ -520,6 +520,9 @@ impl Game {
         if self.player(key).is_some() {
             return;
         }
+        if self.trail_full(account) {
+            return self.send(key, "{\"type\":\"full\"}".to_owned());
+        }
         let now = self.now;
         let role = if str_in(data, "role") == "snake" { Role::Snake } else { Role::Hiker };
         let hiker = matches!(role, Role::Hiker);
@@ -796,7 +799,10 @@ impl Game {
         let now = self.now;
         let practice = self.practice;
         let Some(player) = self.player_mut(key) else { return };
-        player.seen_at = now;
+        // A page left open on the results gives up its place like an idle one.
+        if !player.finished {
+            player.seen_at = now;
+        }
         if kind == "players" {
             return self.send_players(key);
         }
@@ -2451,6 +2457,8 @@ mod tests {
     }
 
     /// A live trail with one snake, and a hiker standing over it.
+    use super::super::roster::MOST_PLAYERS;
+
     fn live() -> Game {
         let mut game = Game::new(false, START, Rng::replay(5), Store::memory());
         game.sync_newborns(&[listed("7")]);
@@ -2504,6 +2512,37 @@ mod tests {
         assert!(game.last_bite(HIKER).unwrap().contains("\"pictures\":[\"a9\""));
         let other = game.player(2).unwrap().account.clone();
         assert_eq!(game.last_bite(&other), None);
+    }
+
+    #[test]
+    fn a_full_trail_turns_a_player_away_until_someone_leaves() {
+        let mut game = Game::new(false, START, Rng::replay(5), Store::memory());
+        let hiker = json::from_str("{\"type\":\"join\",\"role\":\"hiker\",\"name\":\"A\"}").unwrap();
+        let most = MOST_PLAYERS as Key;
+        for key in 1..=most {
+            game.join(key, &format!("0x{key}"), &hiker, Known::default());
+        }
+        assert_eq!(game.players.len(), MOST_PLAYERS);
+        game.outbox.clear();
+        game.join(most + 1, HIKER, &hiker, Known::default());
+        assert_eq!(game.players.len(), MOST_PLAYERS);
+        let told = game.outbox.iter().any(|effect| match effect {
+            Effect::Send(key, text) => *key == most + 1 && text.contains("\"full\""),
+            _ => false,
+        });
+        assert!(told);
+        // Going again works, even before the old run has left.
+        game.player_mut(1).unwrap().finished = true;
+        assert!(!game.trail_full("0x1") && game.trail_full(HIKER));
+        // A page left on the results gives up its place.
+        game.now += IDLE_MS + 1.0;
+        for key in 1..=most {
+            says(&mut game, key, "{\"type\":\"heartbeat\"}");
+        }
+        game.tick();
+        assert!(game.player(1).is_none() && game.player(2).is_some());
+        game.join(most + 1, HIKER, &hiker, Known::default());
+        assert!(game.player(most + 1).is_some());
     }
 
     #[test]

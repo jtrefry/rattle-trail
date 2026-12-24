@@ -402,6 +402,7 @@ $("stay").onclick=()=>$("depart").close();
 $("depart-confirm").onclick=()=>returnToCamp();
 for (const type of ["staff","sweep","kin"] as const) $(type).onclick=()=>send({type});
 $("again").onclick = () => returnToCamp();
+$("full-again").onclick = () => { $("full").close(); start(); };
 $("rerun").onclick = () => { returnToCamp(); start(); };
 $("result").oncancel = event => event.preventDefault();
 for (const button of document.querySelectorAll<HTMLButtonElement>("#pad button")) {
@@ -687,6 +688,12 @@ function hear(data: ToPlayer) {
   if (data.type === "error") {
     showGateError(data.message);
     trail?.socket.close();
+    return;
+  }
+  if (data.type === "full") {
+    trail?.socket.close();
+    returnToCamp();
+    $("full").showModal();
     return;
   }
   if (data.type === "welcome") {

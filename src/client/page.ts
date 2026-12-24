@@ -236,4 +236,7 @@ export interface Ids {
   "chart": HTMLCanvasElement;
   "map-note": HTMLParagraphElement;
   "field-notes": HTMLElement;
+  "full": HTMLDialogElement;
+  "full-heading": HTMLElement;
+  "full-again": HTMLButtonElement;
 }

@@ -9,8 +9,8 @@ use json::Value;
 use super::out::{array, text_of, Out};
 use super::state::{Game, Key, Player, SnakeRef};
 
-/// The most of each role in one list.
-const MOST: usize = 60;
+/// The most players on the trail at once. It keeps hosting small.
+pub const MOST_PLAYERS: usize = 50;
 
 fn listed(player: &Player) -> bool {
     !player.finished && !player.drill && !player.cabin_drill
@@ -53,10 +53,17 @@ impl Game {
         out.finish()
     }
 
+    /// Whether the trail is full for `account`. Their own ended run does not
+    /// count, because going again may arrive before the old run has left.
+    pub fn trail_full(&self, account: &str) -> bool {
+        let taken = self.players.iter().filter(|player| !(player.finished && player.account == account));
+        taken.count() >= MOST_PLAYERS
+    }
+
     pub fn send_players(&mut self, key: Key) {
         let playing = || self.players.iter().filter(|player| listed(player));
-        let hikers: Vec<String> = playing().filter(|player| player.hiker()).take(MOST).map(hiker_json).collect();
-        let snakes: Vec<String> = playing().filter(|player| !player.hiker()).take(MOST).filter_map(snake_json).collect();
+        let hikers: Vec<String> = playing().filter(|player| player.hiker()).map(hiker_json).collect();
+        let snakes: Vec<String> = playing().filter(|player| !player.hiker()).filter_map(snake_json).collect();
         let mut out = Out::new();
         out.str("type", "players");
         out.raw("hikers", &array(&hikers));

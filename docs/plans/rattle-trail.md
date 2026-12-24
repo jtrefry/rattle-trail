@@ -468,6 +468,7 @@ flowchart LR
 - Each browser opens one secure WebSocket, `wss://rattletrail.com` or `wss://testnet.rattletrail.com`, to the trail server through Cloudflare.
 - The live trail admits only browsers with a session. The server checks it before the socket opens. An account may hold eight sockets.
 - A player is active while the socket is open and a heartbeat or game action arrived in the last 60 seconds. Otherwise the live trail removes that hiker or snake from the live trail and tells the other players.
+- At most 50 players are on the trail at once, to keep hosting small. `MOST_PLAYERS` in `server/src/game/roster.rt` sets it. The next player is told the trail is full and may try again. A page left open on the results gives up its place after 60 seconds.
 - 10,000 is the lifetime claim cap. It is not the concurrent player count. Only signed-in active players appear on the live trail.
 - One process holds the live trail. Each signed-in active player keeps one WebSocket. Nearby views cut the traffic on those connections. They do not remove the connection.
 - A hiker sends a move, crouch, jump, or climb. A snake player sends a crawl or a jump-bite with a direction. The live trail checks collision, water, height, and reach, then stores the new location, height, and stance. A snake that jumps from higher ground falls to the next lower layer.

@@ -198,7 +198,7 @@ Press **J** for the camp journal. **How to play**, at camp and in the menu, expl
 
 ## Free entry
 
-Everything is free. The standard diamondback needs no claim. The unique snakes can only be claimed on the trail.
+Everything is free. Up to 50 people can play at once, which keeps hosting small. The standard diamondback needs no claim. The unique snakes can only be claimed on the trail.
 
 ## Newborns and claims
 
