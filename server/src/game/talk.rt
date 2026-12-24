@@ -13,7 +13,7 @@ use super::state::{Game, Key, Player};
 
 /// Every phrase: its id, and its words. The page's buttons come from this
 /// list, and the first ten have the keys 1 to 9 and 0.
-pub const PHRASES: [(&str, &str); 10] = [
+pub const PHRASES: [(&str, &str); 26] = [
     ("hello", "Hello!"),
     ("yes", "Yes"),
     ("no", "No"),
@@ -24,6 +24,22 @@ pub const PHRASES: [(&str, &str); 10] = [
     ("snake", "Watch out, snake!"),
     ("help", "Help!"),
     ("luck", "Good luck!"),
+    ("bye", "Goodbye!"),
+    ("welcome", "You're welcome"),
+    ("sorry", "Sorry"),
+    ("nice", "Nice one!"),
+    ("ready", "I'm ready"),
+    ("go", "Let's go!"),
+    ("stop", "Stop!"),
+    ("run", "Run!"),
+    ("way", "This way"),
+    ("careful", "Be careful"),
+    ("safe", "It's safe here"),
+    ("together", "Stay together"),
+    ("cabin", "Meet at the cabin"),
+    ("bitten", "I was bitten"),
+    ("newborn", "I found a newborn"),
+    ("gem", "I found a gem"),
 ];
 
 /// How long a phrase stays over a hiker, in milliseconds.

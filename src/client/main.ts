@@ -28,6 +28,7 @@ import { VEINS, MINES, MINE_HITS, RAIL_END, mineAt, entranceAt, nearExit, veinAt
 import { setupLegend } from "./legend.ts";
 import { setupGuide } from "./guide.ts";
 import { setupTalk } from "./talk.ts";
+import { setupPad } from "./pad.ts";
 import { directionArrow, updateCompass, drawMap, recordSurvey } from "./navigation.ts";
 import { localSnake, normalizeLook, LOOK_COLORS, LOOK_BODIES, LOOK_CLOTH, LOOK_HAIRS, LOOK_SKINS } from "../look.ts";
 
@@ -38,6 +39,14 @@ const play = $("play");
 const canvas = $("trail");
 const statusEl = $("status");
 const keys = new Set<string>();
+const pad = setupPad();
+/** A phone, or anything else worked with a finger. */
+const touch = window.matchMedia("(pointer: coarse)");
+/** Stop moving, whatever is held. */
+function letGo() {
+  keys.clear();
+  pad.letGo();
+}
 
 /** A chore at the river bank. */
 type Work = "tools" | "cut" | "chop" | "twist" | "craft";
@@ -228,7 +237,7 @@ $("portrait-button").onclick=()=>{
   const snake=specimens.find(item=>item.id===$("snake-choice").value)!;
   openSnake(snake,"Your snake");
 };
-const profiles=setupProfiles(()=>{ keys.clear(); send({type:"players"}); },()=>you?.id ?? "");
+const profiles=setupProfiles(()=>{ letGo(); send({type:"players"}); },()=>you?.id ?? "");
 const den=setupDen({snakes:()=>specimens,refresh:()=>loadCollection(),you:()=>play.hidden ? null : you,send});
 $("life-button").onclick=()=>inspect(records.get($("snake-choice").value)!);
 setupSwaps({selection:()=>$("snake-choice").value,record:id=>records.get(id!),refresh:loadCollection});
@@ -338,7 +347,7 @@ CABINS.forEach((_,exit)=>{
   $("ladders").append(btn);
 });
 $("bag-btn").onclick=()=>{
-  keys.clear();
+  letGo();
   routeTarget=null;
   fillBag();
   $("bag").showModal();
@@ -401,7 +410,7 @@ $("menu-btn").onclick = () => $("menu").showModal();
 for (const button of document.querySelectorAll<HTMLButtonElement>(".close")) button.onclick = () => button.closest("dialog")!.close();
 $("resume").onclick = () => $("menu").close();
 $("leave").onclick = () => {
-  keys.clear();
+  letGo();
   routeTarget=null;
   $("depart-detail").textContent=role==="hiker" && !you?.drill
     ? "Reach an eastern gate to save your crossing points and clues. Leaving now ends this run."
@@ -417,36 +426,6 @@ $("rerun").onclick = () => { returnToCamp(); start(); };
 $("result").oncancel = event => event.preventDefault();
 // A long press on a phone would open the browser's menu, and let go of the button.
 play.addEventListener("contextmenu",event=>event.preventDefault());
-const padButtons=[...document.querySelectorAll<HTMLButtonElement>("#pad button")];
-/** What each finger on the pad is holding. */
-const holding=new Map<number, string>();
-function hold(finger: number,key?: string) {
-  const last=holding.get(finger);
-  if (last===key) return;
-  holding.delete(finger);
-  if (last && ![...holding.values()].includes(last)) keys.delete(last);
-  if (key) {
-    holding.set(finger,key);
-    keys.add(key);
-  }
-}
-for (const button of padButtons) {
-  button.onpointerdown = event => {
-    button.setPointerCapture(event.pointerId);
-    hold(event.pointerId,button.dataset.key);
-  };
-  // A thumb slides from one arrow to the next without lifting.
-  if (button.id!=="sprint-pad") button.onpointermove = event => {
-    if (!holding.has(event.pointerId)) return;
-    const far=(arrow: Element) => {
-      const {left,right,top,bottom}=arrow.getBoundingClientRect();
-      return Math.hypot(event.clientX-(left+right)/2,event.clientY-(top+bottom)/2);
-    };
-    const arrows=padButtons.filter(arrow => arrow.id!=="sprint-pad");
-    hold(event.pointerId,arrows.reduce((best,arrow) => far(arrow)<far(best) ? arrow : best).dataset.key);
-  };
-  button.onlostpointercapture = event => hold(event.pointerId);
-}
 function progressText(journal: Progress) {
   const covered = new Set([...foundForms,...savedLeads,...journal.leads]);
   if (covered.size>=GUIDE.length) return "All patterns covered";
@@ -593,7 +572,7 @@ function returnToCamp(message?: string) {
   trail = null;
   you = null;
   routeTarget = null;
-  keys.clear();
+  letGo();
   for (const dialog of document.querySelectorAll<HTMLDialogElement>("dialog[open]")) dialog.close();
   play.hidden = true;
   gate.hidden = false;
@@ -679,12 +658,12 @@ window.addEventListener("keydown", (event) => {
   keys.add(key);
 });
 window.addEventListener("keyup", (event) => keys.delete(event.key.toLowerCase()));
-window.addEventListener("blur", () => keys.clear());
+window.addEventListener("blur", letGo);
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) {
     audio.quiet();
     running = false;
-    keys.clear();
+    letGo();
     cancelAnimationFrame(frameId);
   }
   else if (play.hidden) audio.place("camp");
@@ -788,7 +767,6 @@ function hear(data: ToPlayer) {
     world.resetZoom();
     runStarted = Date.now();
     runEnded = resultAfter = 0;
-    $("sprint-pad").hidden=false;
     showControls();
     running = true;
     frameId = requestAnimationFrame(frame);
@@ -816,7 +794,7 @@ function hear(data: ToPlayer) {
 function showControls() {
   $("snake-controls").hidden = role !== "snake";
   $("stamina").hidden = role !== "hiker";
-  $("sprint-pad").textContent=role==="snake" ? "Burst" : "Run";
+  pad.begin(role==="snake");
   refreshHint();
 }
 
@@ -824,7 +802,7 @@ function showControls() {
 function takeForm(now: You) {
   role=now.role;
   routeTarget=null;
-  keys.clear();
+  letGo();
   if (now.snake?.id && now.snake.id!=="local") $("snake-choice").value=now.snake.id;
   else if (role==="snake") $("snake-choice").value="";
   showControls();
@@ -922,7 +900,7 @@ function applyView(data: View) {
   den.watch(you);
   talk.watch(you,data.hikers);
   if (Boolean(previous?.cellar)!==Boolean(you.cellar)) {
-    keys.clear();
+    letGo();
     routeTarget=null;
     world.faceMine();
     setView("follow");
@@ -944,7 +922,7 @@ function applyView(data: View) {
   const entrance = entranceAt(you.x,you.z);
   const vein = hiker && veinAt(you.x,you.z);
   if (oldMine !== mine) {
-    keys.clear();
+    letGo();
     if(!mine || !previous) setView(mine ? "eyes" : "follow");
     world.resetZoom();
     if (mine) world.faceMine();
@@ -1013,7 +991,7 @@ function applyView(data: View) {
   if (you.finished && !runEnded) {
     runEnded=Date.now();
     $("fish").hidden=true;
-    keys.clear();
+    letGo();
     if (you.bites>=3) {
       for (const dialog of document.querySelectorAll<HTMLDialogElement>("dialog[open]")) dialog.close();
       if (world.view()!=="follow") setView("follow");
@@ -1056,8 +1034,8 @@ function showStamina(you: You, now: number) {
   if (!you.stamina) return;
   const {ms,running,locked} = you.stamina;
   const elapsed = now-staminaAt;
-  const active = running && !locked && elapsed < MAX_STEP_MS && keys.has("shift")
-    && (routeTarget || ["w","a","s","d","arrowup","arrowleft","arrowright","arrowdown"].some(k=>keys.has(k)));
+  const active = running && !locked && elapsed < MAX_STEP_MS && (keys.has("shift") || pad.running())
+    && (routeTarget || pad.way() || ["w","a","s","d","arrowup","arrowleft","arrowright","arrowdown"].some(k=>keys.has(k)));
   const charge = active ? Math.max(0,ms-elapsed*(you.kit?.fedUntil!>Date.now() ? .5 : 1)) : recover(ms,elapsed);
   const waiting = locked && charge < SPRINT_MS;
   const remaining = waiting ? (1-charge/SPRINT_MS)*RECOVERY_MS : charge+Math.min(charge,Math.max(0,(you.kit?.fedUntil || 0)-Date.now())/2);
@@ -1106,7 +1084,7 @@ function fieldAction(you: You, world: World, now: number) {
   if (role==="snake") {
     $("kit").hidden=false;
     $("kit").textContent=(now<you.boostUntil! ? "Burst · "+Math.ceil((you.boostUntil!-now)/1000)+" s" :
-      now<you.recoverUntil! ? "Slowed · "+Math.ceil((you.recoverUntil!-now)/1000)+" s" : "Shift · Burst ready")+
+      now<you.recoverUntil! ? "Slowed · "+Math.ceil((you.recoverUntil!-now)/1000)+" s" : (touch.matches ? "Tap twice" : "Shift")+" · Burst ready")+
       (you.biteCredits==null ? "" : "　 Kin "+you.biteCredits+"/3");
     if (you.carriedBy) return "On the fork · One attempt every 10 s";
     if (now<you.stunUntil!) return "Stunned · "+Math.ceil((you.stunUntil!-now)/1000)+" s";
@@ -1421,11 +1399,13 @@ function frame() {
     const eyes = !you.cellar && world && world.view() === "eyes";
     const now = performance.now();
     showStamina(you, now);
+    const way = pad.way();
     if (eyes && world) {
       const turnDt = Math.min(0.1, lastTurnAt ? (now - lastTurnAt) / 1000 : 0.016);
       let turn = 0;
       if (keys.has("arrowleft") || keys.has("a")) turn += 1;
       if (keys.has("arrowright") || keys.has("d")) turn -= 1;
+      turn -= way?.x || 0;
       if (turn) world.turn(turn * 1.8 * turnDt);
     }
     lastTurnAt = now;
@@ -1435,10 +1415,18 @@ function frame() {
     if (keys.has("arrowdown") || keys.has("s")) dz += 1;
     if (!eyes && (keys.has("arrowleft") || keys.has("a"))) dx -= 1;
     if (!eyes && (keys.has("arrowright") || keys.has("d"))) dx += 1;
+    if (way && !eyes) {
+      dx += way.x;
+      dz += way.y;
+    }
+    // Through the eyes the sides turn, so only a press well up or down walks.
+    if (way && eyes && Math.abs(way.y) > .35) dz += Math.sign(way.y);
     if (dx || dz) routeTarget = null;
     if (routeTarget && Math.hypot(routeTarget.x - you.x, routeTarget.z - you.z) < 0.4) routeTarget = null;
     const hiker = you.role === "hiker";
-    const sprint = keys.has("shift");
+    const sprint = keys.has("shift") || pad.running();
+    // Two taps give a snake one burst. It would start another as soon as it could.
+    if (!hiker && pad.running() && you.boostUntil! > Date.now()) pad.walk();
     const stepDue = now - lastStepAt >= (hiker ? STEP_MS : 120);
     if (routeTarget && stepDue) {
       lastStepAt = now;

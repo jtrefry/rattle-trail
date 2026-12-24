@@ -140,7 +140,7 @@ export interface Ids {
   "hunt": HTMLButtonElement;
   "hint": HTMLDivElement;
   "pad": HTMLDivElement;
-  "sprint-pad": HTMLButtonElement;
+  "pad-knob": HTMLSpanElement;
   "views": HTMLDivElement;
   "view-eyes": HTMLButtonElement;
   "view-follow": HTMLButtonElement;
@@ -163,6 +163,7 @@ export interface Ids {
   "menu-snakes": HTMLButtonElement;
   "menu-ranks": HTMLButtonElement;
   "menu-bite": HTMLButtonElement;
+  "hand": HTMLButtonElement;
   "mute": HTMLButtonElement;
   "music": HTMLLabelElement;
   "music-volume": HTMLInputElement;

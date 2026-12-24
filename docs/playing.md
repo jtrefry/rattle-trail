@@ -14,9 +14,15 @@ Practice records go in `server/data`. Enter a trail name and select **Continue**
 
 Choose a western trailhead and reach any gold gate on the east side. Use **M** for the map, **WASD** to move, drag to look and scroll to zoom. Hold **Shift** while moving on dry ground to sprint for up to 12 seconds. Release early to recharge while walking, or empty the meter and wait 8 seconds for a full recovery. **C** crouches, **Space** jumps and **E** climbs. In Eyes view A and D turn. In High view click a destination to walk there. Press **Esc** for controls. **Leave game** opens a confirmation. Entry positions rotate within your chosen trailhead. You are hidden and immune for eight seconds. The eastern gate approach protects you while you cross to save. Listen for rattles and give coiled snakes room. One bite occasionally throws off your stride. A second bite brings stronger, more frequent changes of direction. Stop or correct your line as the hiker catches their balance. Three bites end the run. NPC ambushes are separate from the player count used for scoring.
 
+## Play on a phone
+
+Press the round control and you go the way you press, in any direction. Slide to change direction, and lift to stop. In the **Eyes** view its sides turn you. Tap it twice to switch between walking and running: it shows which. As a snake, two taps give one burst.
+
+**Menu → Move round control to the right** swaps it with the buttons on the other side, for a left-handed or right-handed grip. The phone remembers.
+
 ## Talk to other hikers
 
-Press **V** or **Say** and choose a phrase, by its number or with a click. It shows over your head for 5 seconds to every hiker who can see you. You are hidden for your first eight seconds on the trail, so the button waits until then. Snakes do not hear it. There are ten phrases and no way to type your own, and you can say one every 3 seconds.
+Press **V** or **Say** and choose a phrase, by its number or with a click. It shows over your head for 5 seconds to every hiker who can see you. You are hidden for your first eight seconds on the trail, so the button waits until then. Snakes do not hear it. The first ten have a number. There are 26 phrases and no way to type your own, and you can say one every 3 seconds.
 
 ## Fishing, cabins, and snake ambushes
 
