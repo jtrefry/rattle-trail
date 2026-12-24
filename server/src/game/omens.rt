@@ -55,7 +55,7 @@ impl Kind {
     fn text(self) -> &'static str {
         match self {
             Kind::Starfall => "Stars are falling on the valley. Reach them before they cool.",
-            Kind::Stag => "A spirit walks the trail. Stay beside it and it will remember you.",
+            Kind::Stag => "A spirit walks the trail. Stay close to it for 40 seconds and it gives you a gift.",
             Kind::Thunder => "The giant rattler is shedding. Gather its scales, and move when the ground glows red.",
             Kind::Rush => "The old roots are bleeding amber. Gather all you can.",
         }

@@ -11,7 +11,7 @@ const STORE="trail-tips";
 export type Tip = keyof typeof TIPS;
 
 export const TIPS={
-  hiker:["Look for glints","Walk over a glint to put the find in your satchel. It is yours for good once you bank it."],
+  hiker:["Look for glints","A glint is a find above a glowing ring. More appear as you reach new ground. Walk over one to put it in your satchel. It is yours for good once you bank it."],
   snake:["Hunt from cover","Hide in the brush and wait. When a hiker comes close, press Space or tap Bite. Walk over glints to collect finds too."],
   "find-hiker":["In your satchel","Step inside a cabin or reach an east gate to bank it. There is a cabin on each side of the river."],
   "find-snake":["In your satchel","Press Hide in cover, or F at a hollow log, to bank it."],

@@ -140,12 +140,13 @@ On the live trail, a claim needs an active player. Hikers need a discovered snak
 
 ## Finds, companions and great events
 
-On the public trail, look for glints as you explore. Walk over one to put it in your satchel, then bank it: at a cabin or gate as a hiker, or by hiding as a snake. The longer you go without banking, the higher your **nerve** and the more it is worth. Three bites and most of it is gone.
+A glint is a find lying on the trail, floating above a glowing ring. More appear a little way ahead as you reach ground you have not walked in this run, and only you see yours. The ring goes from cream through green, blue and purple to gold, the rarest. Walk over one to put it in your satchel, then bank it: at a cabin or gate as a hiker, or by hiding as a snake. The longer you go without banking, the higher your **nerve** and the more it is worth. Three bites and most of it is gone.
 
 - Complete a collection to win a companion that walks with you.
 - Ranks teach craft. Amber buys trails of light and charms from the camp trader. Amber is only ever earned by playing.
 - Contracts change every day and every week.
-- Every few minutes something happens to everybody: a starfall, a ghost stag, an amber rush, or the giant rattler Old Thunder.
+- Every few minutes something happens to everybody: a starfall, a ghost stag, an amber rush, or the giant rattler Old Thunder. Follow the arrow at the top of the screen.
+- Stay within 9 meters of the **Ghost Stag** for 40 seconds, all at once or in parts. It walks only while somebody is near. It pays a little every 10 seconds, then gives you a tuft of spirit fur, or about one time in eleven its legendary antler.
 - Night falls every 24 minutes. Some things are found only then.
 
 Press **J** for the camp journal. **How to play**, at camp and in the menu, explains the game, and tips appear once each as you play. The rules are in [the plan](plans/rattle-trail.md#finds-nerve-and-ranks).
