@@ -94,6 +94,7 @@ fn camp(page: &mut Html) {
         section.element("div", &[("id", "career"), ("hidden", "")], |part| {
             part.element_text("span", &[("id", "lead-status")], "");
             part.element_text("button", &[("class", "plain"), ("id", "camp-ranks")], "Leaderboard");
+            part.element_text("button", &[("class", "plain"), ("id", "camp-bite"), ("hidden", "")], "Last bite");
         });
         section.element_text("p", &[("id", "search-help"), ("hidden", "")], "");
         hiker(section);

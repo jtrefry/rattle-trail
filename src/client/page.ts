@@ -37,6 +37,7 @@ export interface Ids {
   "career": HTMLDivElement;
   "lead-status": HTMLSpanElement;
   "camp-ranks": HTMLButtonElement;
+  "camp-bite": HTMLButtonElement;
   "search-help": HTMLParagraphElement;
   "hike": HTMLDivElement;
   "start-point": HTMLSelectElement;
@@ -151,6 +152,7 @@ export interface Ids {
   "pace": HTMLSelectElement;
   "reset-hiker": HTMLButtonElement;
   "menu-ranks": HTMLButtonElement;
+  "menu-bite": HTMLButtonElement;
   "mute": HTMLButtonElement;
   "zoom": HTMLDivElement;
   "zoom-out": HTMLButtonElement;
@@ -210,6 +212,7 @@ export interface Ids {
   "portrait-roles": HTMLDivElement;
   "show-snakes": HTMLButtonElement;
   "show-hikers": HTMLButtonElement;
+  "show-bite": HTMLButtonElement;
   "portrait-picture": HTMLImageElement;
   "portrait-pages": HTMLDivElement;
   "portrait-back": HTMLButtonElement;

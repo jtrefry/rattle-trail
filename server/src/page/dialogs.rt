@@ -53,6 +53,7 @@ fn menu(page: &mut Html) {
         dialog.element("div", &[("class", "buttons")], |part| {
             part.element_text("button", &[("class", "how-open")], "How to play");
             part.element_text("button", &[("id", "menu-ranks"), ("hidden", "")], "Leaderboard");
+            part.element_text("button", &[("id", "menu-bite"), ("hidden", "")], "Last snake that bit you");
             part.element_text("button", &[("id", "mute")], "Mute sounds");
             part.element("div", &[("id", "zoom")], |part| {
                 part.element_text("button", &[("id", "zoom-out"), ("aria-label", "Zoom out")], "−");
@@ -222,6 +223,7 @@ fn portrait(page: &mut Html) {
         dialog.element("div", &[("id", "portrait-roles"), ("class", "seg"), ("role", "group"), ("aria-label", "Who to show")], |part| {
             part.element_text("button", &[("id", "show-snakes")], "Snakes");
             part.element_text("button", &[("id", "show-hikers")], "Hikers");
+            part.element_text("button", &[("id", "show-bite"), ("hidden", "")], "Last bite");
         });
         dialog.void("img", &[("id", "portrait-picture"), ("alt", ""), ("width", "1536"), ("height", "1536")]);
         dialog.element("div", &[("id", "portrait-pages")], |part| {

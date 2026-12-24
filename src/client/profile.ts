@@ -102,11 +102,14 @@ export function openSnake(snake: Fields, about: string) {
 }
 
 let everyone: Players | null = null;
+function press(shown: "snakes" | "hikers" | "bite") {
+  for (const role of ["snakes","hikers","bite"] as const)
+    $(`show-${role}`).setAttribute("aria-pressed",String(role===shown));
+}
 function showRole(role: "snakes" | "hikers", me: string) {
   if (!everyone) return;
   const mine = (id: string,text: string) => id===me ? text+" · You" : text;
-  $("show-snakes").setAttribute("aria-pressed",String(role==="snakes"));
-  $("show-hikers").setAttribute("aria-pressed",String(role==="hikers"));
+  press(role);
   $("show-snakes").textContent = `Snakes · ${everyone.snakes.length}`;
   $("show-hikers").textContent = `Hikers · ${everyone.hikers.length}`;
   open(role==="snakes"
@@ -114,13 +117,39 @@ function showRole(role: "snakes" | "hikers", me: string) {
     : everyone.hikers.map(one=>({ ...hikerPage(one), about:mine(one.id,hikerPage(one).about) })),true);
 }
 
-let bite: { snake: SnakeProfile; about: string } | null = null, offerEnds = 0;
+/** The last snake that bit this player. The browser keeps it, so it is there after a reload. */
+const STORE = "rattle-trail-last-bite";
+function readBite(): Biter | null {
+  try {
+    const kept = JSON.parse(localStorage.getItem(STORE)!) as Biter | null;
+    return kept && typeof kept.snake==="object" && kept.snake ? kept : null;
+  } catch { return null; }
+}
+let last = readBite(), offerEnds = 0;
+
+const kindOf = (snake: SnakeProfile) => `${words(snake.palette || "")} ${words(snake.pattern || "")} diamondback`.trim();
+
+function bitePage({ owner, snake }: Biter): Page {
+  if (!owner) return { ...snakePage(snake,"Wild snake · Last to bite you"), name:`Wild ${kindOf(snake)}` };
+  return snakePage(snake,`Played by ${owner} · Last to bite you`);
+}
+
+/** Every way to the last bite shows once there is one. */
+function showBiteButtons() {
+  for (const id of ["show-bite","menu-bite","camp-bite"] as const) $(id).hidden = !last;
+}
+
+function openBite() {
+  if (last) open([bitePage(last)],false);
+}
 
 /** Say what bit this hiker, and offer the profile if a player owns it. */
 export function bitten({ owner, snake }: Biter) {
-  const kind = `${words(snake.palette || "")} ${words(snake.pattern || "")} diamondback`.trim();
+  const kind = kindOf(snake);
   const owned = Boolean(owner && !snake.loaner);
-  bite = owned ? { snake, about:"Played by "+owner } : null;
+  last = { type:"biter", owner, snake };
+  try { localStorage.setItem(STORE,JSON.stringify(last)); } catch { /* It lasts until the page closes. */ }
+  showBiteButtons();
   $("biter-name").textContent = "Bitten by "+(owned ? snakeName(snake) : owner ? `${owner}'s standard diamondback` : `a wild ${kind}`);
   const special = snake.epic ? "Epic "+words(snake.epic) : snake.rare ? "Rare "+words(snake.rare) : kind;
   $("biter-traits").textContent = owned ? `${special} · Played by ${owner}` : "";
@@ -130,9 +159,8 @@ export function bitten({ owner, snake }: Biter) {
   offerEnds = performance.now()+(owned ? OFFER : 5000);
 }
 
-/** Start a run with no bite to show. */
+/** Start a run with no fresh bite. The last one can still be opened. */
 export function forgetBite() {
-  bite = null;
   $("biter").hidden = $("result-biter").hidden = true;
 }
 
@@ -155,10 +183,17 @@ export function setupProfiles(ask: () => void, me: () => string) {
     if (event.key==="ArrowRight") flip(1);
   });
   $("biter-open").onclick = $("result-biter").onclick = () => {
-    if (!bite) return;
     $("biter").hidden = true;
-    openSnake(bite.snake,bite.about);
+    openBite();
   };
+  $("menu-bite").onclick = () => { $("menu").close(); openBite(); };
+  $("camp-bite").onclick = openBite;
+  $("show-bite").onclick = () => {
+    if (!last) return;
+    press("bite");
+    open([bitePage(last)],true);
+  };
+  showBiteButtons();
   return {
     hearPlayers(players: Players) {
       everyone = players;
