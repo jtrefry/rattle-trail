@@ -138,12 +138,14 @@ A young snake can move past the birth place, and it still needs time to grow int
 - The next batch never exceeds the snakes still left under the 10,000 cap, counting claimed snakes and unclaimed snakes together.
 - The live trail decides when and where a newborn appears. The Rattle API creates the newborn record and unique traits. The trail server only makes that call.
 - A snake's traits are fixed when the API lists it for drawing. Its three pictures are drawn and stored before it can be born.
-- A hiker who wants a newborn must walk to the birth cover and find it there. The newborn stays off the board until it is inside sight range.
+- A hiker who wants a newborn must walk to the birth cover and find it there. The newborn stays off the board until it is inside sight range. Birth cover is outdoors or in a mine, away from places where a snake waits to bite.
 - Finding is not claiming. A hiker claims from close by. A snake player claims by finishing a bond. Claiming is free.
 - A player has no claim limit.
 - A hiker can be bitten while looking. 3 bites ends the run and sends the hiker back to the trailhead. An unclaimed snake stays on the trail until it is claimed.
 - An unclaimed snake stays in its birth area for up to one day. After that it can wander and grow, and it stays unclaimed and claimable.
 - An unclaimed snake cannot bite. A claimed snake played by its owner can bite.
+- A hiker can tell the two apart by shape, without reading or color. An unclaimed snake has a heart above it and a smooth ring at claiming distance. A snake that can bite has a jagged ring at the exact distance it can bite from. The server sends that distance and never lands a bite from outside it.
+- The trail draws snakes larger than life so they can be seen. The collection and pictures keep the true size.
 - When a hiker comes within biting distance of an unclaimed snake, that snake shows a glow so the hiker can see it is unclaimed.
 - Unclaimed snakes age from `bornAt`: newborn on the first day, juvenile through day 7, then adult.
 - Scarcity is the point. Players come back to find and claim snakes before others do. The wait between batches and the 10,000 cap keep claims fairly spread.

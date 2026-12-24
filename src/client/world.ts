@@ -34,7 +34,9 @@ import type { Actor } from "./actor.ts";
 import type { RiverGear } from "./angler.ts";
 import type { Gem, Hiker, Look, NewbornSeen, SnakeSeen, View, You } from "./api.ts";
 import type { Traits } from "./snake-skin.ts";
-import { createTrailSnake, disposeTrailSnake, poseTrailSnake, snakeHeadFocus, snakeLookKey, snakeQuality } from "./snake.ts";
+import { createTrailSnake, disposeTrailSnake, poseTrailSnake, snakeHeadFocus, snakeLookKey, snakeQuality, stageOf, TRAIL_GROWTH, TRAIL_SIZE } from "./snake.ts";
+import { CLAIM, dangerSign, floatHeart, friendSign, placeSign, removeSign, showWindup } from "./signs.ts";
+import type { Sign } from "./signs.ts";
 import type { SnakePose } from "./snake.ts";
 
 /** What is drawn: the player, and what they see. */
@@ -77,7 +79,7 @@ interface Drawn extends Actor {
   seated?: boolean;
   snakePending?: boolean;
   snakeFailed?: boolean;
-  glow?: THREE.Object3D;
+  sign?: Sign;
   seed?: number;
   width?: number;
   stance?: string;
@@ -314,7 +316,7 @@ export function createWorld(canvas: HTMLCanvasElement) {
     const you = state && state.you;
     if (you.cellar) {
       const local={...you,x:you.cellar.x,z:you.cellar.z};
-      syncActors(scene,actors,avatars,clips,{you:local,view:{} as View},dt,frame,shadow,gear);
+      syncActors(scene,actors,avatars,clips,{you:local,view:{} as View},dt,frame,shadow,gear,camera);
       const hiker=actors.get(you.id)!.group;
       hiker.visible=true;
       forest.cellar.add(hiker);
@@ -325,7 +327,7 @@ export function createWorld(canvas: HTMLCanvasElement) {
       finally { scene.add(hiker); }
       return;
     }
-    if (state) syncActors(scene, actors, avatars, clips, state, dt, frame, shadow, gear);
+    if (state) syncActors(scene, actors, avatars, clips, state, dt, frame, shadow, gear,camera);
     const indoor = mineAt(you.x);
     forest.paintInterior(you,state.view);
     const self = you && actors.get(you.id);
@@ -339,6 +341,8 @@ export function createWorld(canvas: HTMLCanvasElement) {
     const focusZ = self ? self.crawlZ ?? actorZ(self) : you ? you.z : 6;
     const snakeView = you && you.role === "snake";
     const hatchling = snakeView && you.snake?.stage === "newborn";
+    // Views of a snake keep their framing as it grows.
+    const grown = snakeView ? TRAIL_GROWTH[stageOf(you.snake?.stage)] : 1;
     snakePlayer = Boolean(snakeView);
     shadow.visible = viewMode !== "eyes" && !snakeView && !you?.water && !self?.fallen;
     shadow.position.set(focusX,floorHeight(focusX,focusZ)+0.027,focusZ);
@@ -350,7 +354,7 @@ export function createWorld(canvas: HTMLCanvasElement) {
     const hopWindow = 700;
     const hop = you && !snakeView && !self?.fallen && you.jumping ? Math.sin(Math.min(1, (Date.now() - ((you.jumpUntil || 0) - hopWindow)) / hopWindow) * Math.PI) * 0.55 : 0;
     const swimming = you && you.role !== "snake" && (you.water === "swim" || waterMode(focusX, focusZ) === "swim");
-    const eyeHeight = snakeView ? 0.38 : crouched ? 0.92 : 1.62;
+    const eyeHeight = snakeView ? 0.5 : crouched ? 0.92 : 1.62;
     const bodyY = you
       ? (snakeView ? snakeBodyHeight(focusX, focusZ) : hikerBodyHeight(focusX, focusZ, you as Partial<You> as Person))
       : groundHeight(focusX, focusZ);
@@ -358,7 +362,7 @@ export function createWorld(canvas: HTMLCanvasElement) {
       const surface = waterSurface(focusX, focusZ) ?? -0.18;
       focus.set(focusX, surface + (viewMode === "eyes" ? 0.28 : 0.36) + hop, focusZ);
     } else if (you) {
-      const followY = you.carriedBy ? 1.2 : hatchling ? 0.045 : snakeView ? 0.16 : 1.24;
+      const followY = you.carriedBy ? 1.2 : hatchling ? 0.045 * grown : snakeView ? 0.16 * grown : 1.24;
       focus.set(focusX, bodyY + (viewMode === "eyes" ? eyeHeight : followY) + hop, focusZ);
     }
     if (self?.fallen) {
@@ -383,18 +387,18 @@ export function createWorld(canvas: HTMLCanvasElement) {
       lookDir.set(-Math.sin(yaw)*Math.cos(gaze),Math.sin(gaze),-Math.cos(yaw)*Math.cos(gaze));
       camera.position.copy(eye);
     } else {
-      const minDist = snakeView ? 0.28 - 0.242 * close : 0.42;
+      const minDist = snakeView ? (0.28 - 0.242 * close) * grown : 0.42;
 
-      const farDist = (viewMode === "trail" ? (snakeView ? 9 : 16) : hatchling ? 0.59 : snakeView ? 1.45 : 4.25) / zoom;
+      const farDist = (viewMode === "trail" ? (snakeView ? 9 : 16) : hatchling ? 0.59 * grown : snakeView ? 1.45 * grown : 4.25) / zoom;
       const fallView=self?.fallen && !reduceMotion ? THREE.MathUtils.smoothstep(self.fall!.time,0,1.6) : 0;
       // A slight orbit lets the player see past the pack as the knees give.
       const orbit=yaw-1.03*fallView;
-      const dist = Math.max(minDist, snakeView ? farDist * (1 - close) + 0.045 * close : farDist-.85*fallView);
+      const dist = Math.max(minDist, snakeView ? farDist * (1 - close) + 0.045 * grown * close : farDist-.85*fallView);
       const outdoorPitch = viewMode === "trail" ? Math.max(pitch,.55) : you.line ? Math.max(pitch,.4) : self?.fallen ? Math.max(pitch,.12+.18*fallView) : pitch;
       const cabinPitch = viewMode === "trail" ? 1.04 : .52;
       const trailPitch = THREE.MathUtils.lerp(outdoorPitch,Math.max(cabinPitch,pitch),cabinBlend);
       const near = followClose();
-      const lift = snakeView ? (hatchling ? 0.24 : 0.39) * (1 - close) + 0.012 * close : 0.55 * (1 - near) + 0.02 * near;
+      const lift = snakeView ? ((hatchling ? 0.24 : 0.39) * (1 - close) + 0.012 * close) * grown : 0.55 * (1 - near) + 0.02 * near;
       eye.set(
         focus.x + Math.sin(orbit) * dist * Math.cos(trailPitch),
         focus.y + lift + Math.sin(trailPitch) * dist,
@@ -566,7 +570,7 @@ function hikerBodyHeight(x: number, z: number, person: Person) {
   return floorHeight(x,z);
 }
 
-function syncActors(scene: THREE.Scene, actors: Actors, avatars: Avatars, clips: Clips, state: State, dt: number, frame: number, shadow: THREE.Mesh, gear: RiverGear) {
+function syncActors(scene: THREE.Scene, actors: Actors, avatars: Avatars, clips: Clips, state: State, dt: number, frame: number, shadow: THREE.Mesh, gear: RiverGear, camera: THREE.Camera) {
   const seen = new Set();
   gear.update(state.you?.kit);
   const people: Person[] = [];
@@ -771,22 +775,53 @@ function syncActors(scene: THREE.Scene, actors: Actors, avatars: Avatars, clips:
     }
   }
   placeTracks(scene, actors, state.view.tracks || [], groundHeight);
-  placeUnclaimed(scene, actors, state.view.newborns || [],dt);
+  placeDangers(scene, actors, state.view.snakes || []);
+  placeUnclaimed(scene, actors, state.view.newborns || [],dt,frame,camera,CLAIM[state.you?.role==="snake" ? "snake" : "hiker"]);
   placeProps(scene, actors, "food", state.view.food || [], preyMesh, frame);
   placeProps(scene, actors, "gem", state.view.gems || [], (item: Gem) => gemMesh(item.found));
 }
 
-function placeUnclaimed(scene: THREE.Scene, actors: Actors, items: NewbornSeen[], dt: number) {
+/** Ring each snake that can bite, at the distance the server bites from. */
+function placeDangers(scene: THREE.Scene, actors: Actors, snakes: SnakeSeen[]) {
+  const seen = new Set();
+  for (const snake of snakes) {
+    const drawn = actors.get(snake.id);
+    if (!snake.threat || !drawn) continue;
+    const id = `prop-danger-${snake.id}`;
+    seen.add(id);
+    let actor = actors.get(id);
+    if (actor && actor.sign!.radius !== snake.threat) {
+      removeSign(actor.sign,scene);
+      actors.delete(id);
+      actor = undefined;
+    }
+    if (!actor) {
+      const sign = dangerSign(snake.threat);
+      actor = { group:sign.group, sign };
+      actors.set(id,actor);
+      scene.add(sign.group);
+    }
+    placeSign(actor.sign!,drawn.crawlX ?? snake.x,drawn.crawlZ ?? snake.z,snakeGround);
+    showWindup(actor.sign!,snake.lungeIn);
+  }
+  for (const [id,actor] of actors) {
+    if (!id.startsWith("prop-danger-") || seen.has(id)) continue;
+    removeSign(actor.sign,scene);
+    actors.delete(id);
+  }
+}
+
+function placeUnclaimed(scene: THREE.Scene, actors: Actors, items: NewbornSeen[], dt: number, frame: number, camera: THREE.Camera, claim: number) {
   const seen = new Set();
   for (const item of items) {
     const id = `prop-newborn-${item.id}`;
     seen.add(id);
     let actor: Drawn | null | undefined = actors.get(id);
-    const scale = item.stage === "adult" ? 1 : item.stage === "juvenile" ? 0.7 : 0.45;
+    const scale = TRAIL_SIZE[stageOf(item.stage)];
     const look = { ...(item.traits || item), stance: "coil", stage: item.stage };
     const lookKeyNow = snakeLookKey(look);
     if (actor && actor.lookKey !== lookKeyNow) {
-      if (actor.glow) scene.remove(actor.glow);
+      removeSign(actor.sign,scene);
       disposeTrailSnake(actor, scene);
       actors.delete(id);
       actor = null;
@@ -807,25 +842,16 @@ function placeUnclaimed(scene: THREE.Scene, actors: Actors, items: NewbornSeen[]
       hidden:false, facingX:Math.sin(actor.heading || 0),facingZ:Math.cos(actor.heading || 0) } as Partial<SnakePose> as SnakePose,dt);
     actor.group.scale.setScalar(scale);
     actor.group.position.set(actor.targetX, groundHeight(actor.targetX,actor.targetZ)+.05, actor.targetZ);
-    let glow = actor.glow;
-    if (!glow) {
-      glow = new THREE.Mesh(
-        new THREE.TorusGeometry(0.45, 0.014, 8, 48),
-        new THREE.MeshBasicMaterial({ color: 0xffdc75, transparent:true, opacity:0.7 }),
-      );
-      glow.name = "unclaimed-glow";
-      glow.rotation.x = Math.PI / 2;
-      glow.position.y = 0.04;
-      actor.glow = glow;
-      scene.add(glow);
+    if (!actor.sign) {
+      actor.sign = friendSign(claim,.32*scale+.1);
+      scene.add(actor.sign.group);
     }
-    glow.position.copy(actor.group.position);
-    glow.position.y += 0.04;
-    glow.visible = Boolean(item.glow);
+    placeSign(actor.sign,actor.targetX,actor.targetZ,snakeGround);
+    floatHeart(actor.sign,actor.targetX,snakeGround(actor.targetX,actor.targetZ),actor.targetZ,camera,frame,reduceMotion);
   }
   for (const [id, actor] of actors) {
     if (id.startsWith("prop-newborn-") && !seen.has(id)) {
-      if (actor.glow) scene.remove(actor.glow);
+      removeSign(actor.sign,scene);
       disposeTrailSnake(actor, scene);
       actors.delete(id);
     }
@@ -894,6 +920,7 @@ function ensureTrailSnake(scene: THREE.Scene, actor: Drawn, person: Person) {
     water: snakeWater,
     position: new THREE.Vector3(person.x, 0, person.z),
     heading: Math.atan2(person.facingX || 0, person.facingZ ?? 1),
+    onTrail: true,
   }).then((animal) => {
     actor.snakePending = false;
     if (!actor.alive) {
@@ -912,7 +939,7 @@ function ensureTrailSnake(scene: THREE.Scene, actor: Drawn, person: Person) {
 
 function makeActor(person: Partial<Person>, avatars: Avatars, clips: Clips): Drawn {
   if (person.role === "snake") {
-    const scale = person.stage === "newborn" ? 0.45 : person.stage === "juvenile" ? 0.7 : person.build === "stout" ? 1.2 : person.build === "slender" ? 0.85 : 1;
+    const scale = TRAIL_SIZE[stageOf(person.stage)] * (person.stage === "newborn" || person.stage === "juvenile" ? 1 : person.build === "stout" ? 1.2 : person.build === "slender" ? 0.85 : 1);
     return {
       group: snakeMesh(colorFor(person), scale, person),
       mixer: null,

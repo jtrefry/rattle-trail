@@ -70,4 +70,9 @@ test("a player can check a birth draw, and a changed one fails",()=>{
   assert.ok(!verifySpawn({...proof,x:proof.x+1},proof.commitment));
   assert.ok(!verifySpawn({...proof,id:"newborn-8"},proof.commitment));
   assert.ok(!verifySpawn(proof,"0".repeat(64)));
+  // Since version 3 a nest may be in a mine. An older proof could not say so.
+  const mine={"version":3,"id":"newborn-7","seed":"484bc4072712eb480d40e75cb9d2a3b5698aeacce401b9a0bf11f25efa67f0db",
+    "x":-455.7091064453125,"z":63.173431396484375,"commitment":"f640f1da7c7d6af693005de5bce1b914106e8c82e22ca3bafd3cbcc9be31a729"};
+  assert.ok(verifySpawn(mine,mine.commitment));
+  assert.ok(!verifySpawn({...mine,version:2},mine.commitment));
 });

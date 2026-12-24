@@ -64,6 +64,14 @@ pub fn hides() -> &'static Vec<Spot> {
     })
 }
 
+/// How far from where it coiled a wild snake's lunge can land. The page draws
+/// this same distance on the ground, so a hiker outside it is safe.
+pub const LUNGE: f64 = 2.2;
+/// How close a chasing snake comes before it coils to lunge.
+const COMMIT: f64 = 1.3;
+/// A snake that holds its ground bites only this close.
+const SNAP: f64 = 1.16;
+
 /// Step toward `target`, trying wider angles around what is in the way.
 fn steer(
     at: &mut Pt,
@@ -93,6 +101,11 @@ fn steer(
         return true;
     }
     false
+}
+
+/// How close a snake waiting here can bite.
+pub fn threat_of(spot: &Spot) -> f64 {
+    if spot.pursues || mine_at(spot.at.x).is_some() { LUNGE } else { SNAP }
 }
 
 impl Actor {
@@ -307,6 +320,21 @@ impl Game {
 }
 
 impl Actor {
+    /// How close a hiker can be bitten now, if at all.
+    pub fn threat(&self, now: f64) -> Option<f64> {
+        let spent = self.b.jump_until > 0.0 || self.returning || now < self.b.stun_until;
+        if spent || self.b.latched.is_some() || self.b.carried_by.is_some() || self.spot.porch.is_some() {
+            return None;
+        }
+        Some(threat_of(&self.spot))
+    }
+
+    /// Milliseconds until a coiled snake lunges.
+    pub fn lunge_in(&self, now: f64) -> Option<f64> {
+        self.threat(now)?;
+        self.aim.map(|(_, since)| (since + self.spot.windup - now).max(0.0))
+    }
+
     fn porch(&self) -> Option<Pt> {
         self.spot.porch.and_then(|cabin| super::layout::CABINS.get(cabin)).copied()
     }
@@ -366,9 +394,9 @@ impl Actor {
                 return Step::Wait;
             }
         }
-        if !spot.pursues && (!underground || gap <= 1.16) {
+        if !spot.pursues && (!underground || gap <= SNAP) {
             let forget = gap > spot.reach.unwrap_or(0.0).max(5.0) + 1.0;
-            if gap > 1.16 || !clear_path(self.b.at, at) {
+            if gap > SNAP || !clear_path(self.b.at, at) {
                 return if forget { Step::Gone } else { Step::Wait };
             }
             self.b.jump_until = now + 500.0;
@@ -394,7 +422,7 @@ impl Actor {
         if called < 500.0 {
             return Step::Wait;
         }
-        if gap > 2.1 && self.aim.is_none() {
+        if gap > COMMIT && self.aim.is_none() {
             self.b.stance = Stance::Crawl;
             let ahead = pt(at.x + face.x * 0.75, at.z + face.z * 0.75);
             let cut_off = underground && now - moved_at < 260.0 && clear_path(self.b.at, ahead);
@@ -408,9 +436,9 @@ impl Actor {
         if now - since < spot.windup {
             return Step::Wait;
         }
-        self.steer(aim, 2.2, 1.0);
+        self.steer(aim, LUNGE, 1.0);
         self.b.jump_until = now + 500.0;
-        if dist(self.b.at, at) <= 1.15 && clear_path(self.b.at, at) { Step::Bite } else { Step::Wait }
+        if gap <= LUNGE && dist(self.b.at, at) <= 1.15 && clear_path(self.b.at, at) { Step::Bite } else { Step::Wait }
     }
 
     fn retreat(&mut self, spot: &Spot, now: f64, gap: f64, dt: f64) -> Step {
@@ -604,5 +632,60 @@ impl Trainer {
         let bearing = round(angle * 2.0 / PI) * PI / 2.0;
         let at = pt(self.at.x + bearing.cos() * 4.0, self.at.z + bearing.sin() * 4.0);
         self.clue = Some((at, now + 5500.0));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Chase a hiker who walks straight away, and say how it ends: the reach
+    /// shown and the gap when the snake lunged, and whether it bit.
+    fn chase(speed: f64, head_start: f64) -> Option<(f64, f64, bool)> {
+        let start = pt(-108.0, 40.0);
+        let mut spot = Spot::new("test".to_string(), start, Cover::None, true);
+        spot.patience = 60_000.0;
+        let mut b = Body::new(start, Stance::Coil);
+        b.rattled_at = Some(0.0);
+        let mut actor = Actor {
+            b,
+            spot: spot.clone(),
+            stepped_at: 0.0,
+            target: None,
+            hiding: false,
+            returning: false,
+            aim: None,
+            refuge: None,
+            angler: None,
+            rest_until: 0.0,
+        };
+        let mut at = pt(start.x + head_start, start.z);
+        for step in 1..400u32 {
+            let now = f64::from(step) * 50.0;
+            // The hiker runs once the snake coils to lunge.
+            if actor.aim.is_some() {
+                at.x += speed * 0.05;
+            }
+            let gap = dist(actor.b.at, at);
+            let shown = actor.threat(now);
+            let step = actor.chase(7, &spot, now, at, pt(1.0, 0.0), now, false);
+            if actor.b.jump_until > 0.0 {
+                return Some((shown.unwrap_or(0.0), gap, step == Step::Bite));
+            }
+        }
+        None
+    }
+
+    #[test]
+    fn a_bite_never_lands_from_outside_the_distance_shown() {
+        for speed in 0..12u32 {
+            for start in 0..12u32 {
+                let end = chase(f64::from(speed) * 0.5, 1.4 + f64::from(start) * 0.25);
+                assert!(end.map_or(true, |(reach, gap, bit)| !bit || gap <= reach));
+            }
+        }
+        // Standing still is bitten. Leaving the ring in time is not.
+        assert!(chase(0.0, 2.0).map_or(false, |(_, _, bit)| bit));
+        assert!(chase(5.0, 2.0).map_or(false, |(reach, gap, bit)| !bit && gap > reach));
     }
 }

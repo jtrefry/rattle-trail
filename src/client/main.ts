@@ -1208,7 +1208,7 @@ function guide(you: You, world: World) {
     if (!you.legend && view.trainer?.bites===2) text="Rowan · 2/3 bites · Losing balance";
     if (you.nestEdge) text = "Edge of your nest · Turn back or follow the boundary";
     if (!you.legend && view.trainer?.bites===3) text = "Practice complete · Esc to reset Rowan";
-    if (view.signal) text=view.newborns.length ? "Newborn nearby · Approach the coil" : "Follow the scent arrow";
+    if (view.signal) text=view.newborns.length ? "Newborn nearby · Look for the heart" : "Follow the scent arrow";
     else if (view.tracks?.[0]?.fresh) text="Scent trail · Heading "+view.tracks[0].direction;
   } else if (entrance) {
     text = entrance.name + " · Enter from the south";
@@ -1217,7 +1217,7 @@ function guide(you: You, world: World) {
     text = you.drill ? "Practice · No rewards" : STARTS[$("start-point").selectedIndex]!.name+" · Reach any gate in the east";
   } else if (view.newborns.length) {
     const here = view.newborns[0];
-    text = (leadFor(here.traits?.lineage)?.name || "Newborn") + " nearby · Look for a small coil";
+    text = (leadFor(here.traits?.lineage)?.name || "Newborn") + " nearby · Look for the heart";
   } else {
     const track = view.tracks?.[0];
     if (track) text = track.kind + (track.fresh ? " · Fresh · Heading " + track.direction : " · Fading");

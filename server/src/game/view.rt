@@ -16,6 +16,7 @@ use super::snake::{SnakeInfo, Stage};
 use super::state::{Body, Effect, Game, Key, Kit, Player, SnakeRef, Species, Trainer};
 use super::tracking::{clear_path, evidence, hint_json, pressure, scent};
 use super::util::{dist, Pt};
+use super::wild::threat_of;
 
 fn near(a: Pt, b: Pt, range: f64) -> bool {
     dist(a, b) <= range
@@ -122,8 +123,11 @@ fn body_fields(out: &mut Out, b: &Body, carried_by: Option<&str>, now: f64) {
     out.bool("rattled", b.rattled_at.map_or(false, |at| at > now - 2000.0));
 }
 
-fn snake_json(p: &Player, carried_by: Option<&str>, now: f64) -> String {
+fn snake_json(p: &Player, carried_by: Option<&str>, threat: Option<f64>, now: f64) -> String {
     let mut out = Out::new();
+    if let Some(threat) = threat {
+        out.num("threat", threat);
+    }
     out.str("id", &p.id);
     out.str("name", &p.name);
     body_fields(&mut out, &p.b, carried_by, now);
@@ -153,7 +157,7 @@ impl Game {
         }
     }
 
-    /// Note the unclaimed snakes this player can see up close.
+    /// The unclaimed snakes in sight. Coming close to one is what finds it.
     fn note_finds(&mut self, key: Key) -> Vec<String> {
         let now = self.now;
         let mut seen = Vec::new();
@@ -163,13 +167,16 @@ impl Game {
             if p.finished || p.drill || p.hollow.is_some() || p.passage.is_some() || p.b.latched.is_some() {
                 return seen;
             }
+            let sight = self.sight_for(p).max(p.discovery_range());
             for snake in &self.newborns {
                 let at = snake.at();
-                if !near(p.b.at, at, p.discovery_range()) || !clear_path(p.b.at, at) {
+                if !near(p.b.at, at, sight) || !clear_path(p.b.at, at) {
                     continue;
                 }
-                let find = if self.practice { snake.lineage().to_owned() } else { snake.id.clone() };
-                finds.push((snake.id.clone(), find));
+                if near(p.b.at, at, p.discovery_range()) {
+                    let find = if self.practice { snake.lineage().to_owned() } else { snake.id.clone() };
+                    finds.push((snake.id.clone(), find));
+                }
                 let stage = Stage::at(snake.born_at, now);
                 let reach = if p.hiker() {
                     near(p.b.at, at, p.claim_range())
@@ -386,7 +393,13 @@ impl Game {
             if other.hiker() {
                 hikers.push(hiker_json(other, self.carried_id(other), now));
             } else if !other.b.hidden || (other.b.latched.is_none() && near(at, other.b.at, 3.0)) {
-                snakes.push(snake_json(other, self.id_of(other.b.carried_by), now));
+                let ready = now >= other.b.cooldown_until
+                    && now >= other.b.jump_until
+                    && now >= other.b.stun_until
+                    && other.b.latched.is_none()
+                    && other.b.carried_by.is_none();
+                let threat = if me.hiker() && ready && !other.b.hidden { Some(other.stage().reach()) } else { None };
+                snakes.push(snake_json(other, self.id_of(other.b.carried_by), threat, now));
             }
         }
         (hikers, snakes, dust)
@@ -425,6 +438,15 @@ impl Game {
             body_fields(&mut out, b, self.id_of(b.carried_by), now);
             out.bool("hidden", false);
             out.bool("eating", false);
+            if me.hiker() {
+                let threat = actor.map_or(Some(threat_of(spot)), |actor| actor.threat(now));
+                if let Some(threat) = threat {
+                    out.num("threat", threat);
+                }
+                if let Some(wait) = actor.and_then(|actor| actor.lunge_in(now)) {
+                    out.num("lungeIn", wait);
+                }
+            }
             out.fields(&looks);
             seen.push(out.finish());
         }
@@ -456,7 +478,7 @@ impl Game {
         let sight = self.sight_for(me);
         let (mut hikers, mut snakes, dust) = self.others(me, sight, was, &crawling);
         if !me.hiker() {
-            snakes.push(snake_json(me, self.id_of(me.b.carried_by), now));
+            snakes.push(snake_json(me, self.id_of(me.b.carried_by), None, now));
         }
         if let Some(trainer) = me.trainer.as_ref().filter(|h| near(me.b.at, h.at, sight)) {
             hikers.push(trainer_json(trainer, now));

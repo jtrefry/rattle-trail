@@ -6,9 +6,10 @@
 use std::f64::consts::PI;
 
 use super::layout::{blocked, in_water, near_trail, on_trail, Role, CABINS, CAVES, FINISHES, MIN_X};
-use super::mines::mines;
+use super::mines::{mine_at, mines};
 use super::out::{quoted, Out};
 use super::snake::{Newborn, Proof, Track, GUIDE};
+use super::wildlife::cover;
 use super::util::{dist, pt, round, Pt, Rng};
 
 struct Habitat {
@@ -32,7 +33,7 @@ const fn habitat(
 }
 
 /// A player only ever sees the description of a habitat they hold a clue to.
-const HABITATS: [Habitat; 15] = [
+const HABITATS: [Habitat; 19] = [
     habitat(-102.0, -60.0, 5.0, 25.0, "Pine Ridge", "Follow the northern path west of the first fork."),
     habitat(-99.0, -57.0, 28.0, 51.0, "Cedar Run", "Search the side trails around the first cedar junction."),
     habitat(-98.0, -61.0, 53.0, 75.0, "Miner’s Bend", "Check both sides of the southern bend west of Juniper."),
@@ -48,11 +49,18 @@ const HABITATS: [Habitat; 15] = [
     habitat(129.0, 181.0, 5.0, 28.0, "High ridge", "Search the last northern switchbacks before the gates."),
     habitat(130.0, 181.0, 29.0, 51.0, "Last junction", "Search both sides of the last central junction."),
     habitat(128.0, 181.0, 52.0, 75.0, "South scree", "Follow the last southern bend before the gates."),
+    habitat(-493.0, -367.0, 62.0, 104.0, "Old mine galleries", "Search the timbered galleries of the Old mine."),
+    habitat(-493.0, -367.0, 10.0, 54.0, "Old mine caverns", "Go past the rails into the caverns of the Old mine."),
+    habitat(-743.0, -631.0, 62.0, 100.0, "Juniper galleries", "Search the timbered galleries of Juniper mine."),
+    habitat(-743.0, -631.0, 10.0, 54.0, "Juniper caverns", "Go past the rails into the caverns of Juniper mine."),
 ];
 
 /// Keeps a whole eight-meter nest clear of every sanctuary.
 fn nest_clear(at: Pt) -> bool {
     let Pt { x, z } = at;
+    if let Some(mine) = mine_at(x) {
+        return z.is_finite() && dist(at, mine.exit) > 10.0;
+    }
     x.is_finite()
         && z.is_finite()
         && x > MIN_X + 24.0
@@ -93,7 +101,8 @@ fn site(seed: &[u8; 32]) -> Option<(Pt, usize)> {
         area.west + (area.east - area.west) * (f64::from(a) * 256.0 + f64::from(b)) / 65536.0,
         area.north + (area.south - area.north) * (f64::from(c) * 256.0 + f64::from(d)) / 65536.0,
     );
-    if on_trail(at) || !near_trail(at.x, at.z, 11.0) || !safe(at) || !nest_clear(at) {
+    let off_trail = mine_at(at.x).is_none() && (on_trail(at) || !near_trail(at.x, at.z, 11.0));
+    if off_trail || !safe(at) || !nest_clear(at) {
         return None;
     }
     Some((at, zone))
@@ -108,7 +117,7 @@ fn hex(bytes: &[u8]) -> String {
 }
 
 pub fn commitment(id: &str, seed: &str) -> String {
-    let text = format!("[\"trail-v2\",{},{}]", quoted(id), quoted(seed));
+    let text = format!("[\"trail-v3\",{},{}]", quoted(id), quoted(seed));
     hex(&crypto::sha256(text.as_bytes()))
 }
 
@@ -121,9 +130,13 @@ pub fn place_snake(snake: &mut Newborn, taken: &[Pt], now: f64, rng: &mut Rng) -
         if taken.iter().any(|other| dist(at, *other) < 4.0) {
             continue;
         }
+        // Underground there is no room to pass a snake that bites.
+        if mine_at(at.x).is_some() && cover().iter().any(|spot| dist(at, spot.at) < 5.0) {
+            continue;
+        }
         let seed = hex(&bytes);
         snake.proof = Some(Proof {
-            version: 2,
+            version: 3,
             id: snake.id.clone(),
             commitment: commitment(&snake.id, &seed),
             seed,
@@ -214,7 +227,7 @@ pub fn wander(snake: &mut Newborn, now: f64, level: f64, rng: &mut Rng) {
         }
         let kind = if rng.draw(9) == 0 {
             "Shed skin"
-        } else if on_trail(from) {
+        } else if on_trail(from) || mine_at(from.x).is_some() {
             "Slither marks"
         } else {
             "Disturbed leaves"
@@ -299,18 +312,18 @@ mod tests {
     /// `test/map.test.mjs` checks this same draw the way a player would.
     #[test]
     fn a_seed_names_one_nest_and_its_commitment() {
-        let proof = ("a24e596d5bdb7314433539046c11c3e5f2adccf5f8f9e819b3f751cf1abe086b", 144.91436767578125, 14.824905395507812);
+        let proof = ("484bc4072712eb480d40e75cb9d2a3b5698aeacce401b9a0bf11f25efa67f0db", -455.7091064453125, 63.173431396484375);
         let bytes = [
-            0xa2, 0x4e, 0x59, 0x6d, 0x5b, 0xdb, 0x73, 0x14, 0x43, 0x35, 0x39,
-            0x04, 0x6c, 0x11, 0xc3, 0xe5, 0xf2, 0xad, 0xcc, 0xf5, 0xf8, 0xf9,
-            0xe8, 0x19, 0xb3, 0xf7, 0x51, 0xcf, 0x1a, 0xbe, 0x08, 0x6b,
+            0x48, 0x4b, 0xc4, 0x07, 0x27, 0x12, 0xeb, 0x48, 0x0d, 0x40, 0xe7,
+            0x5c, 0xb9, 0xd2, 0xa3, 0xb5, 0x69, 0x8a, 0xea, 0xcc, 0xe4, 0x01,
+            0xb9, 0xa0, 0xbf, 0x11, 0xf2, 0x5e, 0xfa, 0x67, 0xf0, 0xdb,
         ];
         assert_eq!(hex(&bytes), proof.0);
         let (at, _) = site(&bytes).unwrap();
         assert_eq!((at.x, at.z), (proof.1, proof.2));
         assert_eq!(
             commitment("newborn-7", proof.0),
-            "88a8780a4466e5f3a8fae0d8f183d5511de681cfcd72874f402a5ccd5292967d"
+            "f640f1da7c7d6af693005de5bce1b914106e8c82e22ca3bafd3cbcc9be31a729"
         );
     }
 
@@ -321,13 +334,19 @@ mod tests {
             assert!(!safe_nest(pt(cabin.x, cabin.z + 9.0)));
         }
         let mut rng = Rng::replay(11);
-        for _ in 0..40 {
+        let mut below = 0;
+        for _ in 0..60 {
             let mut snake = Newborn::new("1".to_string(), 0.0, json::Value::Null);
             assert!(place_snake(&mut snake, &[], 0.0, &mut rng));
+            if mine_at(snake.x).is_some() {
+                below += 1;
+                assert!(cover().iter().all(|spot| dist(spot.at, snake.at()) >= 5.0));
+            }
             for step in 0..25 {
                 wander(&mut snake, 1e8 + 30_000.0 * f64::from(step), 2.0, &mut rng);
                 assert!(safe_nest(snake.at()));
             }
         }
+        assert!(below > 0, "some nests are in the mines");
     }
 }

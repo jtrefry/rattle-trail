@@ -595,6 +595,10 @@ struct Hiker {
 /// A snake on the trail, a player's or wild.
 struct SnakeSeen {
     id: String,
+    /// How close, in meters, a hiker can be bitten now. Missing when it cannot bite.
+    threat: Option<f64>,
+    /// Milliseconds until a coiled wild snake lunges.
+    lungeIn: Option<f64>,
     name: Option<String>,
     x: f64,
     z: f64,

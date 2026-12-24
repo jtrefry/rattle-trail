@@ -18,6 +18,7 @@ rattle_binary(
         "game-store-tests",
         "game-tracking-tests",
         "game-trail-tests",
+        "game-wild-tests",
         "page-tests",
         "world-tests",
     ],
@@ -46,6 +47,7 @@ rattle_binary(
         "game-store-tests",
         "game-tracking-tests",
         "game-trail-tests",
+        "game-wild-tests",
     ],
     deps = [
         "@rattle//library/std",
