@@ -154,6 +154,7 @@ impl App {
     fn learned(&self, answer: Result<Record, HttpError>) -> Result<Record, HttpError> {
         let record = answer?;
         self.world.learn(&record);
+        self.world.with(|game| game.named(&record.account, &record.username));
         Ok(record)
     }
 
