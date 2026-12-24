@@ -3,10 +3,14 @@
 
 /** Where the player is, which decides what plays. */
 export type Place = "camp" | "day" | "night" | "mine";
-type Piece = Place | "danger";
+/** Songs that play wherever the player is, if they choose one. */
+type Song = "saddle" | "creek" | "stars" | "canyon";
+export type Piece = Place | Song | "danger";
+/** What a player can choose: the music that follows them, or one piece for the whole trail. */
+export type Choice = "trail" | Exclude<Piece, "danger">;
 
 /** How long each piece is, in seconds. `tools/music/score.py` writes them all at 80 beats a minute, in one key. */
-export const LENGTHS: Record<Piece, number> = { camp: 96, day: 144, night: 96, mine: 96, danger: 24 };
+export const LENGTHS: Record<Piece, number> = { camp: 96, day: 144, night: 96, mine: 96, danger: 24, saddle: 96, creek: 96, stars: 96, canyon: 96 };
 /** What each file repeats of its other end, before the start and after the end. */
 const LEAD = .5;
 /** Silence that an MP3 encoder and decoder put first, unless the browser takes it off: 1,105 samples. */
@@ -52,7 +56,7 @@ function hold(gain: AudioParam, now: number) {
 
 export function createMusic(context: () => AudioContext) {
   let bus: GainNode | undefined, hush: GainNode | undefined;
-  let place: Place | null = null, playing: Playing | null = null, hunt: Playing | null = null;
+  let place: Place | null = null, piece: Piece | null = null, choice: Choice = "trail", playing: Playing | null = null, hunt: Playing | null = null;
   let hunted = 0, volume = 1, began = 0, turn = 0;
   let danger: Promise<AudioBuffer> | null = null, calm: ReturnType<typeof setTimeout> | undefined;
 
@@ -115,26 +119,40 @@ export function createMusic(context: () => AudioContext) {
     end(hunt, fade);
     clearTimeout(calm);
     playing = hunt = null;
-    place = null;
+    place = piece = null;
     began = hunted = 0;
+  }
+
+  /** Play what the player chose, or else what suits the place. */
+  async function change() {
+    if (!place || !volume) return;
+    const next = choice === "trail" ? place : choice;
+    if (next === piece) return;
+    piece = next;
+    const mine = ++turn;
+    try {
+      const buffer = await load(next);
+      if (mine !== turn) return;
+      const old = playing;
+      playing = begin(next, buffer, old ? FADE : 1.5);
+      end(old, FADE, playing.at);
+    } catch {
+      // The game is whole without it. Try again at the next change of place.
+      if (mine === turn) place = piece = null;
+    }
   }
 
   return {
     /** Play what suits a place. It does nothing while that already plays. */
-    async play(next: Place) {
+    play(next: Place) {
       if (next === place || !volume) return;
       place = next;
-      const mine = ++turn;
-      try {
-        const buffer = await load(next);
-        if (mine !== turn) return;
-        const old = playing;
-        playing = begin(next, buffer, old ? FADE : 1.5);
-        end(old, FADE, playing.at);
-      } catch {
-        // The game is whole without it. Try again at the next change of place.
-        if (mine === turn) place = null;
-      }
+      return change();
+    },
+    /** Let this player hear `next` from now on. */
+    choose(next: Choice) {
+      choice = next;
+      return change();
     },
     /** A rattle. The music gives way to it. */
     rattle(near: boolean) {

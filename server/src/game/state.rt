@@ -17,6 +17,7 @@ use super::look::Look;
 use super::omens::{Kind, Omen};
 use super::records::{Journal, Life};
 use super::shapes::ToPlayer;
+use super::morph::Away;
 use super::snake::{Newborn, Proof, SnakeInfo, Stage};
 use super::store::Store;
 use super::swaps::Swap;
@@ -353,6 +354,13 @@ pub struct Player {
     pub bonus: f64,
     pub kit: Kit,
     pub score: f64,
+    /// What the player's other form has earned.
+    pub away: Away,
+    pub morphed_at: f64,
+    pub morph_until: f64,
+    /// The most eastern point reached, and the ground a snake gained on it.
+    pub furthest: f64,
+    pub crawled: f64,
     pub total: f64,
     pub bite_credits: Option<f64>,
     pub healed: u32,

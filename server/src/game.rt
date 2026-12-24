@@ -11,6 +11,7 @@ pub mod layout;
 pub mod legend;
 pub mod look;
 pub mod mines;
+pub mod morph;
 pub mod omens;
 pub mod out;
 pub mod passages;

@@ -65,7 +65,7 @@ type SnakeLook = Traits & { stance?: string };
 interface Drawn extends Actor {
   lookKey?: string;
   avatar?: string;
-  /** Drawn as a plain shape until its avatar has loaded. */
+  /** Still without its avatar. Nothing is drawn, unless the avatar cannot load. */
   fallback?: boolean;
   idle?: THREE.AnimationAction | null;
   walk?: THREE.AnimationAction | null;
@@ -165,12 +165,7 @@ export function createWorld(canvas: HTMLCanvasElement) {
   const heldPick = makePick();
   heldPick.visible = false;
   scene.add(heldPick);
-  const loader = new GLTFLoader();
-  loader.setMeshoptDecoder(MeshoptDecoder);
-  const avatars: Avatars = new Map();
-  const clips: Clips = { f: null, m: null };
-  loadAvatars(loader, avatars);
-  loadClips(loader, clips);
+  const { avatars, clips } = models();
 
   let yaw = -Math.PI / 2;
   let pitch = 0.28;
@@ -337,7 +332,7 @@ export function createWorld(canvas: HTMLCanvasElement) {
     forest.paintInterior(you,state.view);
     const self = you && actors.get(you.id);
     if (self) {
-      self.group.visible = viewMode !== "eyes" && !self.animal;
+      self.group.visible = viewMode !== "eyes" && !self.animal && !self.snakePending;
       if (self.animal) self.animal.object.visible = viewMode !== "eyes" && !you.hollow && !you.passageUntil;
     }
     // Use the interpolated trail position for the camera. A lunge or a
@@ -576,8 +571,24 @@ function hikerBodyHeight(x: number, z: number, person: Person) {
   return floorHeight(x,z);
 }
 
+/** How long a player takes to change form. */
+const MORPH_MS = 650;
+/** Hikers who have just become snakes. */
+const leaving = new Set<THREE.Object3D>();
+function sinkAway(scene: THREE.Scene, dt: number) {
+  for (const group of leaving) {
+    const left = group.scale.y - dt*1000/MORPH_MS;
+    if (left > .04) group.scale.set(.4+.6*left,left,.4+.6*left);
+    else {
+      scene.remove(group);
+      leaving.delete(group);
+    }
+  }
+}
+
 function syncActors(scene: THREE.Scene, actors: Actors, avatars: Avatars, clips: Clips, state: State, dt: number, frame: number, shadow: THREE.Mesh, gear: RiverGear, camera: THREE.Camera) {
   const seen = new Set();
+  sinkAway(scene,dt);
   gear.update(state.you?.kit);
   const people: Person[] = [];
   if (state.you) {
@@ -600,6 +611,13 @@ function syncActors(scene: THREE.Scene, actors: Actors, avatars: Avatars, clips:
     const clipSet = actor && actor.avatar
       ? (actor.avatar.startsWith("Female") || actor.avatar.includes("_Female_") ? clips.f : clips.m)
       : (clips.f || clips.m);
+    if (actor && person.role !== "snake" && (actor.animal || actor.snakePending || actor.snakeFailed)) {
+      disposeTrailSnake(actor, scene);
+      actors.delete(person.id);
+      actor = null;
+    }
+    // Say so with a plain shape if an avatar never came.
+    if (actor?.fallback && !actor.group.children.length && missing.has(normalizeLook(person.look).body)) actor.group.add(fallbackHiker());
     if (actor && person.role !== "snake" && avatars.has(normalizeLook(person.look).body) && clipSet && (actor.fallback || !actor.idle)) {
       scene.remove(actor.group);
       actors.delete(person.id);
@@ -611,6 +629,11 @@ function syncActors(scene: THREE.Scene, actors: Actors, avatars: Avatars, clips:
       actor = null;
     }
     if (actor && person.role === "snake" && actor.lookKey !== snakeLookKey(person)) {
+      if (actor.mixer && !reduceMotion) {
+        // A hiker who has changed sinks into the snake.
+        leaving.add(actor.group);
+        actor.group = new THREE.Group();
+      }
       disposeTrailSnake(actor, scene);
       actors.delete(person.id);
       actor = null;
@@ -683,7 +706,9 @@ function syncActors(scene: THREE.Scene, actors: Actors, avatars: Avatars, clips:
     actor.group.position.y = person.cellar ? 0 : (snakeWater != null ? snakeWater - 0.06 : person.role === "snake" ? groundHeight(actor.group.position.x, actor.group.position.z) : hikerBodyHeight(actor.group.position.x, actor.group.position.z, { ...person, water })) + hop;
     if (person.role !== "snake") {
       const wade = water === "wade" ? 0.92 : 1;
-      actor.group.scale.set(1, person.stance === "crouch" ? 0.72 : wade, 1);
+      // A hiker who was a snake rises from the ground.
+      const grown = person.morphedAt && !reduceMotion ? THREE.MathUtils.smoothstep(Date.now()-person.morphedAt,0,MORPH_MS) : 1;
+      actor.group.scale.set(.4+.6*grown, (person.stance === "crouch" ? 0.72 : wade)*(.05+.95*grown), .4+.6*grown);
       actor.group.rotation.x = 0;
       actor.group.rotation.z = 0;
     }
@@ -696,14 +721,11 @@ function syncActors(scene: THREE.Scene, actors: Actors, avatars: Avatars, clips:
           continue;
         }
         actor.seated=Boolean(person.carriedBy);
-        if (!latched(actor.leap,performance.now(),reduceMotion)) poseTrailSnake(actor, (person.self ? { ...person, hidden:false } : person) as SnakePose, dt);
+        if (!latched(actor.leap,performance.now(),reduceMotion)) poseTrailSnake(actor, person as SnakePose, dt);
       }
       else {
-        actor.group.traverse((part) => {
-          const child = part as THREE.Mesh<THREE.BufferGeometry, THREE.Material>;
-          if (child.isMesh && child.material) child.material.opacity = person.hidden ? 0.28 : 1;
-          if (child.isMesh && child.material) child.material.transparent = Boolean(person.hidden);
-        });
+        // Wait for the real snake, and show a plain one only if it cannot be built.
+        actor.group.visible = Boolean(actor.snakeFailed);
         poseSnake(actor, person, frame);
       }
     }
@@ -903,9 +925,12 @@ function placeUnclaimed(scene: THREE.Scene, actors: Actors, items: NewbornSeen[]
     actor.targetZ=(actor.targetZ ?? item.z)+dz*step;
     if (distance>.001) actor.heading=Math.atan2(dx,dz);
     if (actor.animal) poseTrailSnake(actor, { ...look, stance: distance>.001 ? "crawl" : "coil",
-      hidden:false, facingX:Math.sin(actor.heading || 0),facingZ:Math.cos(actor.heading || 0) } as Partial<SnakePose> as SnakePose,dt);
+      facingX:Math.sin(actor.heading || 0),facingZ:Math.cos(actor.heading || 0) } as Partial<SnakePose> as SnakePose,dt);
     actor.group.scale.setScalar(scale);
     actor.group.position.set(actor.targetX, groundHeight(actor.targetX,actor.targetZ)+.05, actor.targetZ);
+    actor.group.visible = Boolean(actor.snakeFailed);
+    // Never a circle with no snake in it.
+    if (!actor.animal && !actor.snakeFailed) continue;
     if (!actor.sign) {
       actor.sign = friendSign(claim,.32*scale+.1);
       scene.add(actor.sign.group);
@@ -1017,7 +1042,7 @@ function makeActor(person: Partial<Person>, avatars: Avatars, clips: Clips): Dra
   const look = normalizeLook(person.look);
   const name = look.body;
   const source = avatars.get(name);
-  if (!source) return { group: fallbackHiker(), mixer: null, fallback: true, lookKey: lookKey(person.look) };
+  if (!source) return { group: missing.has(name) ? fallbackHiker() : new THREE.Group(), mixer: null, fallback: true, lookKey: lookKey(person.look) };
   const model = cloneSkinned(source.scene);
   model.traverse((part) => {
     const child = part as THREE.Mesh;
@@ -1110,10 +1135,8 @@ export async function createPreview(canvas: HTMLCanvasElement) {
   const sun = new THREE.DirectionalLight(0xfff5e5, 1.78);
   sun.position.set(2, 3, 4);
   scene.add(sun);
-  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-  const avatars: Avatars = new Map();
-  const clips: Clips = {};
-  await Promise.all([loadAvatars(loader, avatars), loadClips(loader, clips)]);
+  const { avatars, clips, ready } = models();
+  await ready;
   let actor: Drawn | undefined;
   let angle = 0.35;
   function draw() {
@@ -1795,6 +1818,18 @@ function colorFor(traits: SnakeLook) {
   return PALETTES[traits.palette!] || 0xc4a574;
 }
 
+let loaded: { avatars: Avatars, clips: Clips, ready: Promise<unknown> } | undefined;
+/** Avatars that could not be loaded. */
+const missing = new Set<string>();
+
+/** Every hiker's model and movement. Camp loads them, so they are ready on the trail. */
+function models() {
+  if (loaded) return loaded;
+  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+  const avatars: Avatars = new Map(), clips: Clips = { f: null, m: null };
+  return loaded = { avatars, clips, ready: Promise.all([loadAvatars(loader, avatars), loadClips(loader, clips)]) };
+}
+
 async function loadAvatars(loader: GLTFLoader, avatars: Avatars) {
   try {
     await MeshoptDecoder.ready;
@@ -1806,6 +1841,7 @@ async function loadAvatars(loader: GLTFLoader, avatars: Avatars) {
       const gltf = await loader.loadAsync(`/avatars/${name}.low.glb`);
       avatars.set(name, gltf);
     } catch (error) {
+      missing.add(name);
       console.error(name, error);
     }
   }));

@@ -14,6 +14,9 @@ type Placed = Point & { heading: number };
 
 /** What companions and trails need to know of a player. */
 interface Person {
+  x: number;
+  z: number;
+  morphedAt?: number | null;
   id: string;
   self?: boolean;
   flair?: Flair | null;
@@ -721,6 +724,19 @@ export function createMarvels(scene: THREE.Scene,{sun,ambient,renderer,lamp,grou
     }
   }
 
+  /** Everyone's last change of form that was shown. */
+  const morphs=new Map<string, number>();
+  function drawMorphs(people: Person[]) {
+    for (const {id,x,z,morphedAt} of people) {
+      if (!morphedAt || morphs.get(id)===morphedAt) continue;
+      morphs.set(id,morphedAt);
+      // Someone seen for the first time may have changed long ago.
+      if (still || Date.now()-morphedAt>2500) continue;
+      for (const [height,color,count] of [[.15,0xffd58c,46],[.8,0xffb656,40],[1.4,0xa6ffc6,26]] as const)
+        pool.burst(x,ground(x,z)+height,z,color,count,2.2);
+    }
+  }
+
   return {
     /** `at` gives where a player is drawn, and which way they face. */
     update({you,view,at,dt,frame,focus,outside}: {you: You, view: View, at: (id: string) => Placed | null | undefined, dt: number, frame: number, focus: THREE.Vector3, outside: boolean}) {
@@ -728,6 +744,7 @@ export function createMarvels(scene: THREE.Scene,{sun,ambient,renderer,lamp,grou
       drawGlints(you,frame);
       const people: Person[]=[{...you,self:true},...(view.hikers || []),...(view.snakes || []).filter(snake=>snake.id!==you.id).map(snake=>({...snake,role:"snake"}))];
       drawCompany(people,at,dt,frame);
+      drawMorphs(people);
       drawOmen(outside ? view.omen : null,you,dt,frame);
       paintSky(you,view.sky,focus,dt,outside);
       pool.points.material.uniforms.scale!.value=renderer.domElement.height;

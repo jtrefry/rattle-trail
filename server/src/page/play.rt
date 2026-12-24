@@ -105,7 +105,14 @@ fn tools(page: &mut Html) {
             button.text(" Bag ");
             button.element_text("kbd", &[], "I");
         });
-        part.element_text("button", &[("id", "players-btn")], "Players");
+        part.element("button", &[("id", "morph-btn"), ("hidden", "")], |button| {
+            button.text("Become a snake ");
+            button.element_text("kbd", &[], "X");
+        });
+        part.element("button", &[("id", "players-btn")], |button| {
+            button.element_text("span", &[("id", "players-count")], "Players");
+            button.element_text("span", &[("class", "wide")], " playing");
+        });
         part.element("button", &[("id", "journal-btn"), ("hidden", "")], |button| {
             button.text("Journal ");
             button.element_text("kbd", &[], "J");

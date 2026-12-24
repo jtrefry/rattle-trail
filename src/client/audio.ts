@@ -7,7 +7,7 @@ import { HIKER_RATE, reactionMix, reactionSamples, syncReaction } from "./hiker-
 import { ACTION_MS, IMPACT } from "../fishing.ts";
 import { waterMode } from "../layout.ts";
 import { createMusic } from "./music.ts";
-import type { Place } from "./music.ts";
+import type { Choice, Place } from "./music.ts";
 import type { You } from "./api.ts";
 import type { Cue, Heard, Reactions } from "./hiker-audio.ts";
 
@@ -128,6 +128,8 @@ export function createAudio() {
     },
     /** From 0 to 1. */
     setMusic(volume: number) { music.setVolume(volume); },
+    /** What this player likes to hear. */
+    choose(song: Choice) { music.choose(song); },
     /** A snake is after this hiker. */
     hunted() {
       if (!muted) music.hunt();

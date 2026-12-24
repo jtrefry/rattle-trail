@@ -6,7 +6,7 @@ Some parts below are for the practice game on your own machine, and say so.
 
 ## Music and sound
 
-The music follows where you are: camp, the trail by day or night, and the mines. It gives way when a snake rattles, and drums join in when one is close. Turn it down or off in the menu, or with **Mute music** at camp. Rattles are how you hear a snake before you see it, so think twice before you choose **Mute sounds**.
+The music follows where you are: camp, the trail by day or night, and the mines. It gives way when a snake rattles, and drums join in when one is close. Or choose one song to hear everywhere, at camp or in the menu: only you hear your choice, and this browser remembers it. Turn the music down or off in the menu, or with **Mute music** at camp. Rattles are how you hear a snake before you see it, so think twice before you choose **Mute sounds**.
 
 ## Your first hike
 
@@ -82,7 +82,7 @@ This feature uses local storage and simulated one-for-one swaps. Live support re
 
 ## Leaderboards and habitat clues
 
-Choose **Leaderboard** at camp or press **Esc** on the trail. **This run** compares active runs on the shared trail. **Hikers**, **Snakes** and **Overall** show all-time banked scores on this local server. Each view shows the top 20 positive scores. Your entry is marked **You**. Older crossing totals enter the rankings the next time you bank points.
+Choose **Leaderboard** at camp or press **Esc** on the trail. **This run** compares active runs on the shared trail. **Hikers**, **Snakes** and **Overall** show all-time banked scores on this local server. The live game has **Hikers** and **Snakes**, with your own points for each. Each view shows the top 20 positive scores. Your entry is marked **You**. Older crossing totals enter the rankings the next time you bank points.
 
 Hikers bank at an east gate. A snake banks 50 for biting another player, plus 25 if that hiker subsequently fails the same run. Each pair of players can score one such encounter per ten minutes. A hunt pays 10, up to three per ten minutes. Rowan, the river practice shortcut and bites on your own hiker pay nothing.
 
@@ -136,13 +136,28 @@ On the public trail, look for glints as you explore. Walk over one to put it in 
 
 Press **J** for the camp journal. **How to play**, at camp and in the menu, explains the game, and tips appear once each as you play. The rules are in [the plan](plans/rattle-trail.md#finds-nerve-and-ranks).
 
+## Your snakes, and changing form
+
+**My snakes**, at camp and in the menu, shows every snake you own. Choose one to see its picture and traits.
+
+On the trail, press **X** or **Become a snake**, choose a snake, and you become it where you stand. Press **X** again to be a hiker. Everybody near you sees the change. Some rules keep it fair:
+
+- You cannot change with a snake after you, just after a bite, in the middle of an action, or at a gate or cabin, where snakes are not allowed.
+- After a change, wait 8 seconds for the next. A new snake cannot bite for its first 3 seconds.
+- Each form keeps its own points, satchel and nerve, and your bites wait for the hiker.
+- Ground covered as a snake does not count toward a crossing's points, and a crossing made mostly as a snake is not a clean one.
+
+## What you can see of a snake
+
+In the open you see every snake within 40 meters, even one that is hiding. The red ring shows from 12 meters, or 4 for a player's snake in hiding, and marks how far it can bite. Step on a wild snake that can bite and it always does. A snake that has just struck needs a moment, and shows no ring until it is ready.
+
 ## Newborns and claims
 
-At most 10,000 snakes can ever exist, claimed or unclaimed. One or two newborns appear after a random wait of 15 to 60 minutes, about 56 a day, so all 10,000 take about six months. The wait goes on while 40 are unclaimed, or while no drawn snakes are left. A player has no claim limit.
+At most 10,000 snakes can ever exist, claimed or unclaimed. One or two newborns appear after a random wait of 15 to 60 minutes, about 56 a day, so all 10,000 take about six months. The wait goes on while 6 are unclaimed, or while no drawn snakes are left. A player has no claim limit.
 
 Finding a newborn is not claiming it. A hiker claims it from close by, and a snake player by finishing a bond. The first claim wins. Early claims keep badges: `first-100`, `first-1000`, `first-10000`.
 
-An unclaimed snake stays near its birth place for up to a day, then it can wander and grow. It stays claimable and cannot bite. Within biting distance it glows so either role can recognize it. Each snake has unique visible traits. Unclaimed snakes age from `bornAt`. Claimed snakes keep that same age.
+Birth places are at least 30 meters apart, unless the trail is crowded. An unclaimed snake stays near its birth place for up to a day, then it can wander and grow. It stays claimable and cannot bite. Within biting distance it glows so either role can recognize it. Each snake has unique visible traits. Unclaimed snakes age from `bornAt`. Claimed snakes keep that same age.
 
 ## Mine gems
 

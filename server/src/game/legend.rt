@@ -1034,7 +1034,12 @@ impl Game {
             return;
         }
         self.bank(key, "Banked at the gate");
-        let Some(hurt) = self.player(key).map(|p| p.foot.bites.saturating_add(p.healed)) else { return };
+        let Some(player) = self.player(key) else { return };
+        let mut hurt = player.foot.bites.saturating_add(player.healed);
+        if player.hiked() < 0.9 {
+            // A clean crossing is made on foot.
+            hurt = hurt.max(2);
+        }
         match hurt {
             0 => self.deed(key, &[("cross", 1.0), ("clean", 1.0)], pay(140.0, 25.0), "Clean crossing"),
             1 => self.deed(key, &[("cross", 1.0)], pay(90.0, 15.0), "Crossing complete"),

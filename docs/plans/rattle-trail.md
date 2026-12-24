@@ -20,7 +20,7 @@ The default view is the hiker's own eyes. A UI control switches to a following c
 
 The board has multiple start points and multiple finish points. A hiker picks a start, then must reach any finish. Trails on both river banks connect those starts and finishes.
 
-The terrain is shared. Live players, snakes, newborns, and gems appear only when they are inside the current player's sight range. A hiker or snake learns who else is nearby by walking or crawling there. Newborns and claims stay global: one spawn, one claim, gone for everyone who later reaches that cover. Gems stay in the mine for every hiker.
+The terrain is shared. Live players, snakes, newborns, and gems appear only when they are inside the current player's sight range. In the open that is 14 meters for hikers and gems and 40 for snakes, so that no snake ever appears beside a hiker. A hiker or snake learns who else is nearby by walking or crawling there. Newborns and claims stay global: one spawn, one claim, gone for everyone who later reaches that cover. Gems stay in the mine for every hiker.
 
 The live map means nearby players, snakes, bites, newborns, and gems change while you are on the trail. Rocks, stumps, and trees stay put. Hikers cannot roll rocks or reshape the board. Mining a found gem is a mineshaft action, and the rock stays in place.
 
@@ -46,7 +46,7 @@ Water rules:
 - A snake can bite in water or on land.
 - A snake on higher ground can jump in the direction the snake player chooses, bite, and fall to the next lower layer.
 
-A snake can crawl under or behind many objects on the board to hide. A still snake in that cover stays hard to see until a hiker is close.
+A snake can crawl under or behind many objects on the board to hide. Cover makes a still snake harder to notice. It never makes one invisible.
 
 Hiding places:
 
@@ -71,7 +71,7 @@ A player can switch roles between runs.
 - **Hiker.** Start at one of the trailheads and reach any finish. Avoid bites. On that same hike, the hiker can search for newborn rattlesnakes, enter the mineshaft, pick up a pick, and mine a gem if one is found.
 - **Snake.** A player who owns a claimed snake crawls, hides, jumps, and bites hikers.
 
-A player has no claim limit. The rate that newborns appear keeps claims fairly spread. A snake player controls one owned snake at a time.
+A player has no claim limit. The rate that newborns appear keeps claims fairly spread. A snake player controls one owned snake at a time. On the trail, a player can change between a hiker and any snake they own, in place and in sight of everybody near. `server/src/game/morph.rt` holds the rules that keep a change from saving anybody from a bite.
 
 A player stays on the live trail only while connected and active. If the WebSocket closes or the player goes idle, the live trail removes that hiker or snake from the live trail. The claimed snake record stays in the API. The snake returns to the trail only when that owner is active again.
 
@@ -97,7 +97,7 @@ The only snakes on the live trail are claimed snakes whose owners are signed in 
 - A finish with 0 bites is a clean crossing. The finish score scales with the average number of live snakes during that hike.
 - Play as many runs as you want.
 
-Hikers see the terrain and only the hikers and snakes inside sight range. A snake can crawl around the board, and a hiker may see that snake moving when it is inside sight range. A still snake under or behind cover stays hard to see until the hiker is close. Nearby hikers can hear a rattle, which gives them a chance to stop or change line. A snake outside sight range stays unseen. A rattle from outside sight range stays unheard.
+Hikers see the terrain and only the hikers and snakes inside sight range. A snake can crawl around the board, and a hiker may see that snake moving when it is inside sight range. A still snake under or behind cover is drawn like any other. Only the ring that shows its reach waits until the hiker is close. Nearby hikers can hear a rattle, which gives them a chance to stop or change line. A snake outside sight range stays unseen. A rattle from outside sight range stays unheard.
 
 ## Snake rules
 
@@ -428,7 +428,7 @@ The board is shared. Players do not each get a private set of newborns or gems. 
 
 Anyone on the trail can see how many hikers and snakes are playing, and flip through them: a snake's name, player, picture and traits, or a hiker's name, rank, score and bites. The list never says where anyone is, or that anyone is near.
 
-Hidden: players, snakes, newborns, and gems outside sight range. A moving snake inside sight range may be seen. Nearby hikers hear a rattle. A still snake under or behind cover stays hidden until close range, rattle, move, or strike, and only if it is already inside sight range.
+Hidden: players, snakes, newborns, and gems outside sight range. A moving snake inside sight range may be seen. Nearby hikers hear a rattle. A still snake in cover is seen like any other.
 
 Names stay constrained: 1 to 24 characters, letters, digits, spaces, `-`, and `_`. Show text with `textContent`. Never use `innerHTML`.
 
@@ -473,7 +473,7 @@ flowchart LR
 - One process holds the live trail. Each signed-in active player keeps one WebSocket. Nearby views cut the traffic on those connections. They do not remove the connection.
 - A hiker sends a move, crouch, jump, or climb. A snake player sends a crawl or a jump-bite with a direction. The live trail checks collision, water, height, and reach, then stores the new location, height, and stance. A snake that jumps from higher ground falls to the next lower layer.
 - The trail server loads the player's saved hiker look from the API and gives that look to the live trail.
-- Each update is filtered per player. The live trail sends only hikers, snakes, newborns, and gems inside that player's sight range. A still snake in cover stays out of the payload until it is close, rattling, moving, or striking.
+- Each update is filtered per player. The live trail sends only hikers, snakes, newborns, and gems inside that player's sight range. Snakes are sent from farther away than hikers, hiding or not.
 - A claim still updates every player who currently has that snake in sight, and it stays gone as an unclaimed snake for anyone who arrives later.
 - Views are compressed, each with help from the ones before it, because most of a view repeats the last one. Where others are is sent to the millimeter. With 50 players moving without a rest, that takes traffic from 6.4 MB to under 0.5 MB a second, for about a quarter of one processor core in all. `server/tests/load.mjs` crowds a trail to check.
 - Moves are timed by the server's clock, so sending them faster gains nothing. A player's own action shows at once. Other players see it within 50 ms.

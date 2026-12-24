@@ -20,6 +20,7 @@ pub fn anywhere(page: &mut Html) {
     journal(page);
     ranks(page);
     account(page);
+    den(page);
     portrait(page);
     life(page);
     swap(page);
@@ -55,6 +56,7 @@ fn menu(page: &mut Html) {
         training(dialog);
         dialog.element("div", &[("class", "buttons")], |part| {
             part.element_text("button", &[("class", "how-open")], "How to play");
+            part.element_text("button", &[("id", "menu-snakes")], "My snakes");
             part.element_text("button", &[("id", "menu-ranks"), ("hidden", "")], "Leaderboard");
             part.element_text("button", &[("id", "menu-bite"), ("hidden", "")], "Last snake that bit you");
             part.element_text("button", &[("id", "mute")], "Mute sounds");
@@ -65,6 +67,7 @@ fn menu(page: &mut Html) {
                     &[("id", "music-volume"), ("type", "range"), ("min", "0"), ("max", "100"), ("step", "5"), ("value", "60")],
                 );
             });
+            super::gate::songs(part);
             part.element("div", &[("id", "zoom")], |part| {
                 part.element_text("button", &[("id", "zoom-out"), ("aria-label", "Zoom out")], "−");
                 part.element_text("button", &[("id", "zoom-reset")], "Reset zoom");
@@ -256,13 +259,29 @@ fn portrait(page: &mut Html) {
             part.element_text("button", &[("id", "show-hikers")], "Hikers");
             part.element_text("button", &[("id", "show-bite"), ("hidden", "")], "Last bite");
         });
+        dialog.element_text("button", &[("id", "portrait-morph"), ("class", "primary"), ("hidden", "")], "Become this snake");
         dialog.void("img", &[("id", "portrait-picture"), ("alt", ""), ("width", "1536"), ("height", "1536")]);
         dialog.element("div", &[("id", "portrait-pages")], |part| {
-            part.element_text("button", &[("id", "portrait-back"), ("aria-label", "Previous player")], "←");
+            part.element_text("button", &[("id", "portrait-back"), ("aria-label", "Previous")], "←");
             part.element_text("span", &[("id", "portrait-place"), ("role", "status")], "");
-            part.element_text("button", &[("id", "portrait-next"), ("aria-label", "Next player")], "→");
+            part.element_text("button", &[("id", "portrait-next"), ("aria-label", "Next")], "→");
         });
         dialog.element_text("dl", &[("id", "portrait-traits")], "");
+    });
+}
+
+/// Every snake the player owns.
+fn den(page: &mut Html) {
+    page.element("dialog", &[("id", "den"), ("aria-labelledby", "den-title")], |dialog| {
+        close(dialog, "Close my snakes");
+        dialog.element_text("h2", &[("id", "den-title")], "My snakes");
+        dialog.element("p", &[], |part| {
+            part.element_text("strong", &[("id", "den-count"), ("role", "status")], "");
+            part.text(" ");
+            part.element_text("span", &[("id", "den-hint")], "");
+        });
+        dialog.element_text("button", &[("id", "den-hiker"), ("class", "primary"), ("hidden", "")], "Become a hiker again");
+        dialog.element_text("div", &[("id", "den-list")], "");
     });
 }
 

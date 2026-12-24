@@ -1,0 +1,322 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+//! Changing between a hiker and a snake, in place.
+//!
+//! Each form keeps its own points and finds, and a hiker's bites wait for
+//! them. So a change saves nobody from a bite, and banks nothing early.
+
+use json::Value;
+
+use super::layout::{blocked, cabin_zone, gate_refuge, water_mode, Role, FINISHES, STARTS};
+use super::goods::Find;
+use super::records;
+use super::snake::{SnakeInfo, Stage};
+use super::state::{Angler, Game, Key, Player, SnakeRef, Stance};
+use super::out::str_in;
+
+/// How long a player keeps a form before the next change.
+const WAIT_MS: f64 = 8000.0;
+/// How long a new snake must wait to bite, so nobody is bitten by a hiker.
+const FANGS_MS: f64 = 3000.0;
+/// A hiker bitten this lately has to face it.
+const BITTEN_MS: f64 = 4000.0;
+
+/// What a player's other form has earned on this run.
+pub struct Away {
+    pub score: f64,
+    pub satchel: Vec<&'static Find>,
+    pub nerve: f64,
+}
+
+impl Default for Away {
+    fn default() -> Away {
+        Away { score: 0.0, satchel: Vec::new(), nerve: 1.0 }
+    }
+}
+
+/// How far it is from the trailheads to the gates.
+fn crossing() -> f64 {
+    (FINISHES[0].x - STARTS[0].x).max(1.0)
+}
+
+impl Player {
+    /// Swap what each form is carrying.
+    pub fn trade_places(&mut self) {
+        std::mem::swap(&mut self.score, &mut self.away.score);
+        std::mem::swap(&mut self.run.satchel, &mut self.away.satchel);
+        std::mem::swap(&mut self.run.nerve, &mut self.away.nerve);
+    }
+
+    /// Note ground gained toward the gates, and whether a snake gained it.
+    pub fn note_progress(&mut self) {
+        let gained = self.b.at.x - self.furthest;
+        if gained > 0.0 {
+            self.furthest = self.b.at.x;
+            if !self.hiker() {
+                self.crawled += gained;
+            }
+        }
+    }
+
+    /// The share of the crossing made on foot, from 0 to 1.
+    pub fn hiked(&self) -> f64 {
+        (1.0 - self.crawled / crossing()).max(0.0).min(1.0)
+    }
+}
+
+impl Game {
+    /// Why this player cannot change form now, if they cannot.
+    fn held_back(&self, player: &Player, role: Role) -> Option<&'static str> {
+        let now = self.now;
+        let b = &player.b;
+        if player.drill || player.cabin_drill {
+            return Some("You cannot change form in a drill");
+        }
+        if player.cellar.is_some() {
+            return Some("Leave the basement to change form");
+        }
+        if b.carried_by.is_some() || b.latched.is_some() || player.line.is_some() || player.carry.is_some() {
+            return Some("Let go first, then change form");
+        }
+        if player.hollow.is_some() || player.passage.is_some() {
+            return Some("Crawl out to change form");
+        }
+        if now < player.morph_until {
+            return Some("Your last change is still settling");
+        }
+        let bitten = player.bitten.as_ref().map_or(false, |(_, at)| now - at < BITTEN_MS);
+        if player.hiker() && (bitten || self.hunted(player)) {
+            return Some("You cannot change form with a snake after you");
+        }
+        let busy = now < player.kit.busy
+            || now < player.mining_until
+            || now < player.climb_until
+            || now < b.jump_until
+            || now < b.stun_until
+            || now < player.foot.stumble_until;
+        if busy {
+            return Some("Finish what you are doing, then change form");
+        }
+        if matches!(role, Role::Snake) && (gate_refuge(b.at) || cabin_zone(b.at).is_some()) {
+            return Some("Snakes are not allowed at a gate or a cabin. Walk out onto the trail first.");
+        }
+        if blocked(b.at, role) {
+            return Some("There is no room to change form here");
+        }
+        None
+    }
+
+    /// Whether `key` may change as `data` asks. It tells them if not.
+    pub fn may_morph(&mut self, key: Key, data: &Value) -> bool {
+        let role = role_in(data);
+        let now = self.now;
+        let Some(player) = self.player_mut(key) else { return false };
+        if player.finished || player.foot.bites >= 3 {
+            return false;
+        }
+        player.seen_at = now;
+        let Some(player) = self.player(key) else { return false };
+        let same = match &player.snake {
+            _ if player.role != role => false,
+            Some(snake) => snake.id == wanted(data),
+            None => true,
+        };
+        if same {
+            return false;
+        }
+        match self.held_back(player, role) {
+            Some(why) => {
+                self.notice(key, why);
+                false
+            }
+            None => true,
+        }
+    }
+
+    /// Change form where the player stands. `owned` is the snake they asked
+    /// for, if the API says it is theirs.
+    pub fn morph(&mut self, key: Key, data: &Value, owned: Option<Value>) {
+        if !self.may_morph(key, data) {
+            return;
+        }
+        let now = self.now;
+        let role = role_in(data);
+        let Some(account) = self.player(key).map(|player| player.account.clone()) else { return };
+        let mut snake = None;
+        if matches!(role, Role::Snake) {
+            let id = wanted(data);
+            let mine = if self.practice {
+                self.practice_snakes(&account).into_iter().find(|snake| snake.id == id)
+            } else {
+                owned.map(SnakeInfo::new)
+            };
+            if mine.is_none() && id != LOANER {
+                return self.notice(key, "That snake could not be loaded. Try again.");
+            }
+            let taken = self.players.iter().any(|other| {
+                other.key != key
+                    && other.snake.as_ref().map_or(false, |snake| snake.individual() && snake.id == id)
+            });
+            if taken {
+                return self.notice(key, "That snake is already on the trail");
+            }
+            snake = Some(mine.unwrap_or_else(SnakeInfo::local));
+        }
+        self.release(Angler::Player(key));
+        self.release(Angler::Trainer(key));
+        self.release_latched(SnakeRef::Player(key));
+        let practice = self.practice;
+        let store = &mut self.store;
+        let life = match &snake {
+            Some(snake) if practice && snake.individual() => Some(records::life(store, snake)),
+            _ => None,
+        };
+        let credits = if practice && snake.is_some() { Some(records::kin(store, &account)) } else { None };
+        let Some(player) = self.player_mut(key) else { return };
+        let at = player.b.at;
+        if player.role != role {
+            player.trade_places();
+        }
+        if let Some(snake) = &mut snake {
+            // A hatchling stays near wherever it appears.
+            if matches!(snake.stage, Stage::Newborn) {
+                snake.set_birth(at);
+            }
+        }
+        let crawls = snake.is_some();
+        player.role = role;
+        player.snake = snake;
+        player.life = life;
+        player.bite_credits = credits;
+        // The offer was for the role they joined as.
+        player.bonus = 0.0;
+        player.bond = None;
+        player.trainer = None;
+        player.stride = None;
+        player.pursuers = Vec::new();
+        player.sweep_chase = None;
+        player.uncoil_until = 0.0;
+        player.last_crawl = None;
+        player.last_sample_at = now;
+        player.spawn_until = 0.0;
+        player.b.stance = if crawls { Stance::Coil } else { Stance::Stand };
+        player.b.hidden = false;
+        player.b.jump_until = 0.0;
+        player.b.rattled_at = None;
+        player.b.cooldown_until = if crawls { player.b.cooldown_until.max(now + FANGS_MS) } else { player.b.cooldown_until };
+        player.b.water = water_mode(at);
+        player.b.moved_at = Some(now);
+        player.morphed_at = now;
+        player.morph_until = now + WAIT_MS;
+        // Nothing wild goes on hunting a hiker who is not there.
+        for (_, actor) in self.actors.iter_mut() {
+            if actor.target == Some(key) {
+                actor.target = None;
+                actor.aim = None;
+                actor.hiding = true;
+            }
+        }
+        if !crawls {
+            self.keep_look_distinct(key);
+        }
+        self.broadcast(key);
+    }
+}
+
+/// The snake every player may use.
+const LOANER: &str = "local";
+
+fn role_in(data: &Value) -> Role {
+    if str_in(data, "role") == "snake" { Role::Snake } else { Role::Hiker }
+}
+
+fn wanted(data: &Value) -> &str {
+    match str_in(data, "snakeId") {
+        "" => LOANER,
+        id => id,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::state::Game;
+    use super::super::store::Store;
+    use super::super::trail::Known;
+    use super::super::util::{pt, Rng};
+    use super::*;
+
+    const ME: &str = "aa";
+
+    fn hike() -> Game {
+        let mut game = Game::new(false, 1e12, Rng::replay(3), Store::memory());
+        game.join(1, ME, &json::from_str("{\"role\":\"hiker\",\"start\":1}").unwrap(), Known::default());
+        let player = game.player_mut(1).unwrap();
+        player.spawn_until = 0.0;
+        player.b.at = pt(-90.0, 40.0);
+        game
+    }
+
+    fn change(game: &mut Game, text: &str, owned: Option<&str>) {
+        let owned = owned.map(|text| json::from_str(text).unwrap());
+        game.morph(1, &json::from_str(text).unwrap(), owned);
+    }
+
+    const TO_SNAKE: &str = "{\"type\":\"morph\",\"role\":\"snake\",\"snakeId\":\"7\"}";
+    const TO_HIKER: &str = "{\"type\":\"morph\",\"role\":\"hiker\",\"snakeId\":\"\"}";
+    const SEVEN: &str = "{\"id\":\"7\",\"stage\":\"adult\",\"palette\":\"gold\"}";
+
+    #[test]
+    fn a_hiker_becomes_a_snake_and_returns_in_place_with_their_bites_and_points() {
+        let mut game = hike();
+        let player = game.player_mut(1).unwrap();
+        player.foot.bites = 2;
+        player.score = 300.0;
+        let at = player.b.at;
+        change(&mut game, TO_SNAKE, Some(SEVEN));
+        let player = game.player(1).unwrap();
+        assert!(!player.hiker() && player.b.at == at);
+        assert_eq!((player.score, player.snake.as_ref().unwrap().id.as_str()), (0.0, "7"));
+        assert!(player.b.cooldown_until > game.now);
+        // Not again at once.
+        change(&mut game, TO_HIKER, None);
+        assert!(!game.player(1).unwrap().hiker());
+        game.now += WAIT_MS;
+        change(&mut game, TO_HIKER, None);
+        let player = game.player(1).unwrap();
+        assert!(player.hiker() && player.snake.is_none() && player.b.at == at);
+        assert_eq!((player.score, player.foot.bites), (300.0, 2));
+    }
+
+    #[test]
+    fn nobody_becomes_a_snake_that_is_not_theirs() {
+        let mut game = hike();
+        change(&mut game, TO_SNAKE, None);
+        assert!(game.player(1).unwrap().hiker());
+        change(&mut game, "{\"type\":\"morph\",\"role\":\"snake\",\"snakeId\":\"\"}", None);
+        assert!(!game.player(1).unwrap().hiker());
+    }
+
+    #[test]
+    fn a_fresh_bite_cannot_be_dodged_by_changing() {
+        let mut game = hike();
+        let now = game.now;
+        game.player_mut(1).unwrap().bitten = Some(("x".to_string(), now));
+        change(&mut game, TO_SNAKE, Some(SEVEN));
+        assert!(game.player(1).unwrap().hiker());
+    }
+
+    #[test]
+    fn ground_gained_as_a_snake_is_not_hiked() {
+        let mut game = hike();
+        change(&mut game, TO_SNAKE, Some(SEVEN));
+        let player = game.player_mut(1).unwrap();
+        player.furthest = player.b.at.x;
+        player.b.at.x += crossing() / 2.0;
+        player.note_progress();
+        assert!((player.hiked() - 0.5).abs() < 0.001);
+        player.b.at.x -= 50.0;
+        player.note_progress();
+        assert!((player.hiked() - 0.5).abs() < 0.001);
+    }
+}

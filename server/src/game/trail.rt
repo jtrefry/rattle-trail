@@ -18,6 +18,7 @@ use super::layout::{
 };
 use super::look::{Look, CLOTH};
 use super::mines::{entrance_at, mine_at, mine_index, mines, underground, vein_at, veins, MINE_HITS};
+use super::morph::Away;
 use super::out::{num_in, str_in, Out};
 use super::records::{self, boosted, Event};
 use super::shapes::{Proofs, Status};
@@ -38,13 +39,17 @@ use super::wild::training_hiker;
 use super::wildlife::mine_drill;
 
 pub const SIGHT: f64 = 14.0;
+/// How far off a snake is seen in the open. None ever appears beside a hiker.
+pub const SNAKE_SIGHT: f64 = 40.0;
+/// A hiker this close to a snake that can bite is standing on it.
+const TREAD: f64 = 0.9;
 const CAVE_SIGHT: f64 = 6.0;
 const AMETHYST_BONUS: f64 = 8.0;
 const NEST_RADIUS: f64 = 8.0;
 const NEST_MARGIN: f64 = 1.5;
 const IDLE_MS: f64 = 60_000.0;
 /// Unclaimed snakes waiting on the live trail. Births pause above this.
-const MAX_NEWBORNS: usize = 40;
+const MAX_NEWBORNS: usize = 6;
 const MISS_COOLDOWN_MS: f64 = 10_000.0;
 const MAX_SUPPLY: f64 = 10_000.0;
 const BIRTH_PLACES: [(&str, Pt); 4] = [
@@ -653,6 +658,11 @@ impl Game {
                 dose_ready: false,
             },
             score: 0.0,
+            away: Away::default(),
+            morphed_at: 0.0,
+            morph_until: 0.0,
+            furthest: start.x,
+            crawled: if hiker { 0.0 } else { (start.x - STARTS[0].x).max(0.0) },
             total: records::total(store, account),
             bite_credits: if self.practice && !hiker { Some(records::kin(store, account)) } else { None },
             healed: 0,
@@ -777,6 +787,10 @@ impl Game {
 
     /// Take a player off the trail. Whatever they held goes free.
     pub fn leave(&mut self, key: Key) {
+        self.spill(key, "Left on the trail");
+        if let Some(player) = self.player_mut(key) {
+            player.trade_places();
+        }
         self.spill(key, "Left on the trail");
         let Some(player) = self.player(key) else { return };
         let holder = player.b.carried_by.unwrap_or(key);
@@ -1062,6 +1076,7 @@ impl Game {
         if player.nest_distance(end) <= NEST_RADIUS {
             player.b.at = end;
         }
+        player.note_progress();
         let at = player.b.at;
         let travel = dist(at, from);
         let strayed = player.active.map_or(0.0, |mark| dist(at, mark));
@@ -1595,7 +1610,8 @@ impl Game {
                 {
                     continue;
                 }
-                if !a.hiding && a.target != Some(key) {
+                let trodden = a.threat(now).is_some() && near(b.at, at, TREAD);
+                if !trodden && !a.hiding && a.target != Some(key) {
                     // Never move one chase once for every hiker nearby.
                     let busy = a.target.and_then(|target| self.player(target)).map_or(false, |target| {
                         !target.finished && !target.protected(now) && near(target.b.at, b.at, 10.0)
@@ -1615,7 +1631,7 @@ impl Game {
             if distant && wild.is_none() && !near(at, spot.at, 6.0) {
                 self.distant_call(key, &spot, at);
             }
-            let hit = self.encounter_step(key, &spot);
+            let hit = self.trodden(key, &spot) || self.encounter_step(key, &spot);
             if let (Some(wild), Some(before)) = (wild, before) {
                 let mut gaining = None;
                 if let Some(a) = self.actor_mut(wild) {
@@ -1649,6 +1665,34 @@ impl Game {
                 return self.fail_run(key, false);
             }
         }
+    }
+
+    /// Whether the hiker stepped on a snake that can bite. It never waits.
+    fn trodden(&mut self, key: Key, spot: &Spot) -> bool {
+        let now = self.now;
+        let Some(player) = self.player(key) else { return false };
+        let at = player.b.at;
+        let known = self.actor_at(player, &spot.id);
+        let lies = known.and_then(|wild| self.actor(wild)).map_or(spot.at, |a| a.b.at);
+        if spot.porch.is_some() || !near(lies, at, TREAD) || !clear_path(lies, at) {
+            return false;
+        }
+        let wild = known.unwrap_or_else(|| self.stir(key, spot));
+        let Some(actor) = self.actor_mut(wild) else { return false };
+        if actor.threat(now).is_none() {
+            return false;
+        }
+        actor.target = Some(key);
+        actor.hiding = false;
+        actor.aim = None;
+        actor.b.hidden = false;
+        actor.b.stance = Stance::Coil;
+        if at != lies {
+            actor.b.face = pt(at.x - lies.x, at.z - lies.z);
+        }
+        actor.b.jump_until = now + 500.0;
+        self.warn_near(key, wild);
+        true
     }
 
     fn distant_call(&mut self, key: Key, spot: &Spot, at: Pt) {
@@ -1764,6 +1808,12 @@ impl Game {
     }
 
     // ---- Claims ----
+
+    /// How far off this player sees a snake. The dark still hides them.
+    pub fn snake_sight_for(&self, player: &Player) -> f64 {
+        let sight = self.sight_for(player);
+        if sight < SIGHT { sight } else { SNAKE_SIGHT }
+    }
 
     fn newborn(&self, id: &str) -> Option<&Newborn> {
         self.newborns.iter().find(|snake| snake.id == id)
@@ -2085,7 +2135,7 @@ impl Game {
         };
         let average = if player.hike_ms > 0.0 { player.snake_ms / player.hike_ms } else { live };
         let multiplier = 0.1 + 0.9 * (average / 10.0).min(1.0);
-        player.score = boosted(player.score + round(clean * multiplier), player.bonus);
+        player.score = boosted(player.score + round(clean * multiplier * player.hiked()), player.bonus);
         self.crossed(key);
         let Some(player) = self.player_mut(key) else { return };
         player.finished = true;
@@ -2295,7 +2345,7 @@ impl Game {
     }
 
     /// Whether a wild snake is after this hiker, or close enough to bite.
-    fn hunted(&self, player: &Player) -> bool {
+    pub fn hunted(&self, player: &Player) -> bool {
         self.encounters(player).iter().any(|(_, wild)| {
             self.actor(*wild).map_or(false, |a| {
                 a.target == Some(player.key)
@@ -2367,7 +2417,7 @@ impl Game {
 
     /// Two hikers in one outfit are hard to tell apart, so the newer one
     /// changes shirts.
-    fn keep_look_distinct(&mut self, key: Key) {
+    pub fn keep_look_distinct(&mut self, key: Key) {
         let taken: Vec<Look> = self
             .players
             .iter()
@@ -2667,5 +2717,71 @@ mod tests {
         assert_eq!(game.newborns.len(), 2);
         assert!(game.next_spawn_at >= START + 900_000.0);
         assert!(game.births_due().is_none());
+    }
+
+    /// Put one wild snake at `at`, and the hiker a few meters west of it.
+    fn beside_a_snake(at: Pt, pursues: bool) -> Game {
+        let mut game = live();
+        game.newborns.clear();
+        game.wild.clear();
+        game.actors.clear();
+        let mut spot = Spot::new("lair".to_string(), at, super::super::state::Cover::Pine, pursues);
+        spot.hidden = true;
+        spot.rotate_at = f64::INFINITY;
+        game.sites = vec![spot];
+        let player = game.player_mut(1).unwrap();
+        player.b.at = pt(at.x - 5.0, at.z);
+        player.safe_until = 0.0;
+        game
+    }
+
+    fn last_view(game: &mut Game) -> Value {
+        game.outbox.clear();
+        game.send_view(1);
+        let view = game.outbox.iter().rev().find_map(|effect| match effect {
+            Effect::View(1, text) => json::from_str(text).ok(),
+            _ => None,
+        });
+        view.unwrap()
+    }
+
+    #[test]
+    fn a_hiker_who_treads_on_a_snake_is_bitten_whatever_it_was_doing() {
+        for pursues in [true, false] {
+            let at = pt(-90.0, 40.0);
+            let mut game = beside_a_snake(at, pursues);
+            game.player_mut(1).unwrap().b.at = pt(at.x - 0.5, at.z);
+            game.check_ambush(1);
+            assert_eq!(game.player(1).unwrap().foot.bites, 1);
+            // It struck, so it is harmless for a while.
+            game.now += 600.0;
+            game.check_ambush(1);
+            assert_eq!(game.player(1).unwrap().foot.bites, 1);
+        }
+    }
+
+    #[test]
+    fn a_snake_in_cover_is_seen_from_afar_and_its_ring_only_from_near() {
+        let at = pt(-60.0, 40.0);
+        let mut game = beside_a_snake(at, true);
+        for (gap, seen, ring) in [(SNAKE_SIGHT + 2.0, false, false), (30.0, true, false), (8.0, true, true)] {
+            game.player_mut(1).unwrap().b.at = pt(at.x - gap, at.z);
+            let view = last_view(&mut game);
+            let Some(Value::Array(snakes)) = view.get("snakes") else { panic!("snakes") };
+            assert_eq!(snakes.len(), usize::from(seen));
+            assert_eq!(snakes.first().map_or(false, |snake| snake.get("threat").is_some()), ring);
+        }
+    }
+
+    #[test]
+    fn newborns_stay_few_and_far_apart() {
+        let mut game = live();
+        let listed: Vec<Value> = (0..40).map(|id| listed(&id.to_string())).collect();
+        game.sync_newborns(&listed);
+        let nests = game.nests();
+        assert_eq!(nests.len(), MAX_NEWBORNS);
+        for (i, a) in nests.iter().enumerate() {
+            assert!(nests.iter().skip(i + 1).all(|b| dist(*a, *b) >= 25.0));
+        }
     }
 }

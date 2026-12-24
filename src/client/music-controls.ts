@@ -3,8 +3,10 @@
 
 import { $ } from "./dom.ts";
 import type { createAudio } from "./audio.ts";
+import type { Choice } from "./music.ts";
 
 const STORE = "rattle-trail-music";
+const SONG = "rattle-trail-song";
 const USUAL = 60;
 
 function remembered() {
@@ -14,7 +16,7 @@ function remembered() {
   } catch { return USUAL; }
 }
 
-/** The slider in the menu, and the buttons before the trail. This browser remembers the choice. */
+/** The slider in the menu, the buttons before the trail, and the choice of songs. This browser remembers the choice. */
 export function setupMusic(audio: ReturnType<typeof createAudio>, atCamp: () => boolean) {
   const slider = $("music-volume"), buttons = document.querySelectorAll<HTMLElement>("button.music");
   let volume = remembered(), last = volume || USUAL, heard = false;
@@ -28,6 +30,20 @@ export function setupMusic(audio: ReturnType<typeof createAudio>, atCamp: () => 
     if (value && heard && atCamp()) audio.place("camp");
     try { if (save) localStorage.setItem(STORE, String(value)); } catch { /* It is the usual next time. */ }
   }
+
+  // One list at camp and one in the menu, always the same.
+  const lists = document.querySelectorAll<HTMLSelectElement>("select.song");
+  function choose(song: string, save = true) {
+    const known = [...lists[0]!.options].some(option => option.value === song);
+    const next = known ? song : "trail";
+    for (const list of lists) list.value = next;
+    audio.choose(next as Choice);
+    if (!save) return;
+    try { localStorage.setItem(SONG, next); } catch { /* It is the usual next time. */ }
+    // Choosing a song asks to hear it.
+    if (!volume) set(last);
+  }
+  for (const list of lists) list.onchange = () => choose(list.value);
 
   slider.oninput = () => set(Number(slider.value));
   for (const button of buttons) button.onclick = () => set(volume ? 0 : last);
@@ -43,4 +59,7 @@ export function setupMusic(audio: ReturnType<typeof createAudio>, atCamp: () => 
   addEventListener("pointerup", first);
   addEventListener("keydown", first);
   set(volume, false);
+  let song = "trail";
+  try { song = localStorage.getItem(SONG) ?? song; } catch { /* The usual one. */ }
+  choose(song, false);
 }
