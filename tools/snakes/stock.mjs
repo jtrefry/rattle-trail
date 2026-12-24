@@ -1,30 +1,38 @@
 // Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
-// Draw snakes on this computer and add them to the test trail's stock. The
+// Draw snakes on this computer and add them to a trail's stock. The
 // trail takes its newborns from the stock, at random, and births wait when it
 // is empty.
 //   npm run snakes           draw 10
 //   npm run snakes -- 10000  draw them all, which takes most of a day
 //   npm run snakes -- --count  only say how many are ready
+//   npm run snakes -- --to production 1000   for the production trail
 //
-// DEPLOY_HOST comes from the environment or .env.testnet, as in deploy.sh.
+// DEPLOY_HOST comes from .env.testnet, or for --to NAME from .env.NAME. Each
+// trail has its own snakes: one drawn for testnet is not in production.
 // Stopping early is safe: the next run draws the snakes that were left. Each
 // snake is sent as soon as it is drawn, and nothing stays on this computer.
 import {spawn} from "node:child_process";
 import {createHash} from "node:crypto";
-import {existsSync,mkdtempSync,rmSync} from "node:fs";
+import {existsSync,mkdtempSync,readFileSync,rmSync} from "node:fs";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
 import {fileURLToPath} from "node:url";
+import {parseEnv} from "node:util";
 import {STAGES,studio} from "./draw.mjs";
 
 const root=fileURLToPath(new URL("../..",import.meta.url));
-if (existsSync(join(root,".env.testnet"))) process.loadEnvFile(join(root,".env.testnet"));
-const env=process.env, wish=process.argv[2] || "10", only=wish==="--count";
+const words=process.argv.slice(2), named=words.indexOf("--to");
+const target=named<0 ? "testnet" : words.splice(named,2)[1] ?? "";
+const wish=words[0] || "10", only=wish==="--count";
 
 function stop(message) { console.error("Stopped: "+message); process.exit(1); }
-if (!env.DEPLOY_HOST) stop("set DEPLOY_HOST in .env.testnet.");
+if (!/^[a-z]+$/.test(target)) stop("name the trail after --to, such as production.");
+const settings=join(root,".env."+target);
+// The file wins: a DEPLOY_HOST left over in the terminal may be another trail's.
+const env={...process.env,...existsSync(settings) ? parseEnv(readFileSync(settings,"utf8")) : target==="testnet" ? {} : {DEPLOY_HOST:""}};
+if (!env.DEPLOY_HOST) stop(`set DEPLOY_HOST in .env.${target}.`);
 if (!only && !(/^\d+$/.test(wish) && wish>=1 && wish<=10_000)) stop("ask for 1 to 10000 snakes.");
 
 // One connection carries every command.
@@ -70,7 +78,7 @@ mv .new-${name} ./${name}`,file);
 }
 
 if (only) {
-  console.log((await api("GET","/stock")).ready+" snakes are ready to be born");
+  console.log((await api("GET","/stock")).ready+` snakes are ready to be born on ${target}`);
   process.exit();
 }
 const {draw,close}=await studio();
@@ -89,4 +97,4 @@ try {
 } finally {
   await close();
 }
-console.log((await api("GET","/stock")).ready+" snakes are ready to be born");
+console.log((await api("GET","/stock")).ready+` snakes are ready to be born on ${target}`);
