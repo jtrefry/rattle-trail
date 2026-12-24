@@ -520,6 +520,7 @@ pub fn training_hiker(player: &Player, mode: &str, pace: f64, now: f64, yaw: f64
                 pace: if [1.5, 2.8, 4.5].contains(&pace) { pace } else { 2.8 },
                 stepped_at: now,
                 foot: Footing::default(),
+                bitten: None,
                 water: None,
                 look,
                 cycle: 0,

@@ -406,7 +406,7 @@ impl Game {
                 if safe || self.glances(*key) {
                     continue;
                 }
-                self.bite_player(*key, 1200.0);
+                self.bite_player(*key, 1200.0, None);
                 if self.player(*key).map_or(false, |player| player.foot.bites >= 3) {
                     self.fail_run(*key, false);
                 }

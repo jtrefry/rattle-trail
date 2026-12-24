@@ -145,6 +145,7 @@ A young snake can move past the birth place, and it still needs time to grow int
 - An unclaimed snake stays in its birth area for up to one day. After that it can wander and grow, and it stays unclaimed and claimable.
 - An unclaimed snake cannot bite. A claimed snake played by its owner can bite.
 - A hiker can tell the two apart by shape, without reading or color. An unclaimed snake has a heart above it and a smooth ring at claiming distance. A snake that can bite has a jagged ring at the exact distance it can bite from. The server sends that distance and never lands a bite from outside it.
+- A bite that lands is shown as a leap by the snake that bit. For the bitten hiker its face and open fangs fill the view for about half a second, in every camera view, and then it drops away. Everyone else sees it strike the hiker's body. A miss stays low and falls short, with no close-up. With reduced motion the leap is slower and farther away, with no jolt. This never changes who is bitten or when.
 - The trail draws snakes larger than life so they can be seen. The collection and pictures keep the true size.
 - When a hiker comes within biting distance of an unclaimed snake, that snake shows a glow so the hiker can see it is unclaimed.
 - Unclaimed snakes age from `bornAt`: newborn on the first day, juvenile through day 7, then adult.

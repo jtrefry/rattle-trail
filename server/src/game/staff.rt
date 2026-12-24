@@ -272,7 +272,7 @@ impl Game {
             return self.tell(snake, "Missed · Wait for the next flash");
         }
         self.release_staff(key);
-        self.bite_player(key, 1500.0);
+        self.bite_player(key, 1500.0, Some(snake));
         if let SnakeRef::Player(biter) = snake {
             self.score_snake(biter, Some(key));
             let bites = self.player(key).map_or(0, |p| p.foot.bites);

@@ -617,6 +617,7 @@ impl Game {
             account: account.to_owned(),
             b,
             // The cabin drill opens with a bite, and no stumble to follow it.
+            bitten: None,
             foot: Footing {
                 bites: u32::from(cabin_drill),
                 next_stagger: if cabin_drill { f64::INFINITY } else { 0.0 },
@@ -1180,14 +1181,16 @@ impl Game {
     // ---- Strikes ----
 
     /// Bite a hiker who is playing.
-    pub fn bite_player(&mut self, key: Key, pause: f64) {
+    pub fn bite_player(&mut self, key: Key, pause: f64, by: Option<SnakeRef>) {
         let now = self.now;
+        let bitten = by.and_then(|snake| self.snake_id(snake)).map(|id| (id.to_owned(), now));
         self.release_staff(key);
         self.release(Angler::Player(key));
         let Some(at) = self.player(key).map(|player| player.b.at) else { return };
         self.noise(at, true);
         self.shaken(key);
         let Some(player) = self.players.iter_mut().find(|player| player.key == key) else { return };
+        player.bitten = bitten;
         player.foot.take_bite(now, pause, &mut self.rng);
     }
 
@@ -1198,7 +1201,9 @@ impl Game {
         let Some(at) = at else { return 0 };
         self.noise(at, true);
         let Some(player) = self.players.iter_mut().find(|player| player.key == key) else { return 0 };
+        let by = player.id.clone();
         let Some(hiker) = &mut player.trainer else { return 0 };
+        hiker.bitten = Some((by, now));
         hiker.foot.take_bite(now, 900.0, &mut self.rng);
         hiker.foot.bites
     }
@@ -1404,7 +1409,7 @@ impl Game {
         }
         if let Some((hiker, spot)) = target {
             self.face_toward(key, spot);
-            self.bite_player(hiker, 1500.0);
+            self.bite_player(hiker, 1500.0, Some(SnakeRef::Player(key)));
             self.score_snake(key, Some(hiker));
             let bites = self.player(hiker).map_or(0, |hiker| hiker.foot.bites);
             self.send_bite(key, bites);
@@ -1534,7 +1539,7 @@ impl Game {
         let mut bites = 0;
         match angler {
             Angler::Player(key) => {
-                self.bite_player(key, 1500.0);
+                self.bite_player(key, 1500.0, Some(snake));
                 if let SnakeRef::Player(biter) = snake {
                     self.score_snake(biter, Some(key));
                 }
@@ -1626,7 +1631,8 @@ impl Game {
             if self.glances(key) {
                 continue;
             }
-            self.bite_player(key, 1500.0);
+            let wild = self.wild.iter().find(|(id, _)| *id == spot.id).map(|(_, wild)| SnakeRef::Wild(*wild));
+            self.bite_player(key, 1500.0, wild);
             if self.player(key).map_or(false, |player| player.foot.bites >= 3) {
                 return self.fail_run(key, false);
             }
@@ -2542,7 +2548,7 @@ mod tests {
         let mut game = live();
         snake_joins(&mut game);
         for _ in 0..2 {
-            game.bite_player(1, 1500.0);
+            game.bite_player(1, 1500.0, None);
             game.score_snake(2, Some(1));
         }
         assert_eq!(game.new_scores.len(), 1);
@@ -2550,7 +2556,7 @@ mod tests {
         let id = game.unsent_scores.first().unwrap().id.clone();
         // The snake leaves, and still shares in the stop.
         game.leave(2);
-        game.bite_player(1, 1500.0);
+        game.bite_player(1, 1500.0, None);
         game.fail_run(1, true);
         let points: Vec<f64> = game.unsent_scores.iter().map(|score| score.points).collect();
         assert_eq!(points, [50.0, 25.0, 0.0]);

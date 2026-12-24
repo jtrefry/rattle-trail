@@ -302,6 +302,8 @@ pub struct Trainer {
     pub pace: f64,
     pub stepped_at: f64,
     pub foot: Footing,
+    /// The snake that last bit it, and when.
+    pub bitten: Option<(String, f64)>,
     pub water: Option<Water>,
     pub look: Look,
     pub cycle: u32,
@@ -340,6 +342,8 @@ pub struct Player {
     pub account: String,
     pub b: Body,
     pub foot: Footing,
+    /// The snake that last bit this hiker, and when.
+    pub bitten: Option<(String, f64)>,
     pub snake: Option<SnakeInfo>,
     pub drill: bool,
     pub cabin_drill: bool,

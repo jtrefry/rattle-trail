@@ -385,6 +385,7 @@ struct You {
     climbing: bool,
     bites: f64,
     stagger: Option<Stagger>,
+    bitten: Option<Bitten>,
     healed: Option<f64>,
     score: f64,
     total: f64,
@@ -463,6 +464,14 @@ struct Stamina {
     ms: f64,
     locked: bool,
     running: bool,
+}
+
+#[derive(Schema)]
+/// A bite that just landed.
+struct Bitten {
+    /// The id of the snake.
+    by: String,
+    at: f64,
 }
 
 #[derive(Schema)]
@@ -580,6 +589,7 @@ struct Hiker {
     bites: f64,
     fallAge: Option<f64>,
     stagger: Option<Stagger>,
+    bitten: Option<Bitten>,
     carrying: Option<String>,
     sweepUntil: Option<f64>,
     line: Option<Line>,

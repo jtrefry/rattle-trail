@@ -49,6 +49,18 @@ fn kit_json(kit: &Kit) -> String {
     out.finish()
 }
 
+/// Say which snake bit, just long enough for the page to show it.
+fn bitten(out: &mut Out, bitten: &Option<(String, f64)>, now: f64) {
+    if let Some((by, at)) = bitten {
+        if now - at < 1500.0 {
+            let mut bite = Out::new();
+            bite.str("by", by);
+            bite.num("at", *at);
+            out.raw("bitten", &bite.finish());
+        }
+    }
+}
+
 fn hiker_json(p: &Player, carrying: Option<&str>, now: f64) -> String {
     let mut out = Out::new();
     out.opt_str("carrying", carrying);
@@ -77,6 +89,7 @@ fn hiker_json(p: &Player, carrying: Option<&str>, now: f64) -> String {
     out.num("miningUntil", p.mining_until);
     out.raw("look", &p.look.text());
     out.fields(&p.run.flair);
+    bitten(&mut out, &p.bitten, now);
     out.finish()
 }
 
@@ -104,6 +117,7 @@ fn trainer_json(h: &Trainer, now: f64) -> String {
     out.bool("pick", false);
     out.num("miningUntil", 0.0);
     out.raw("look", &h.look.text());
+    bitten(&mut out, &h.bitten, now);
     out.finish()
 }
 
@@ -151,7 +165,12 @@ impl Game {
     }
 
     fn carried_id(&self, p: &Player) -> Option<&str> {
-        match p.carry? {
+        self.snake_id(p.carry?)
+    }
+
+    /// The id players see a snake by.
+    pub fn snake_id(&self, snake: SnakeRef) -> Option<&str> {
+        match snake {
             SnakeRef::Player(key) => self.id_of(Some(key)),
             SnakeRef::Wild(key) => self.actor(key).map(|actor| actor.spot.id.as_str()),
         }
@@ -305,6 +324,7 @@ impl Game {
         if let Some(stagger) = p.foot.stagger {
             out.raw("stagger", &stagger.to_json());
         }
+        bitten(&mut out, &p.bitten, now);
         out.num("score", p.score);
         out.bool("pick", p.pick);
         out.num("total", p.total);
