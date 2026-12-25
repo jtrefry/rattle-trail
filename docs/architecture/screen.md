@@ -1,0 +1,47 @@
+# What the screen says
+
+The trail fills the screen, and words are guests on it. Everything a player has to know comes down the middle from the top, one thing below the other: the air, the great event, and one message at a time. What was just gained is beside it. Nothing covers anything else.
+
+```mermaid
+flowchart LR
+    news["Ranks, banks, stories,<br/>tips, who bit you"]
+    turns["calm.ts<br/>one at a time"]
+    middle["The one place<br/>for messages"]
+    danger["Little air,<br/>or a snake near"]
+    news -->|"turns.say(message)"| turns
+    turns --> middle
+    danger -.->|"wait"| turns
+    classDef box fill:none,stroke:#64748b,stroke-width:1.5px
+    class news,turns,middle,danger box
+```
+
+| File | What it holds |
+|---|---|
+| `src/client/calm.ts` | When there is danger, whose turn it is, and the cards at the side |
+| `src/client/far-panel.ts` | The panel on a far world |
+| `public/calm.css` | Where everything goes, on a wide screen and on a phone |
+| `server/src/page/play.rt` | The parts themselves. `news` has the column |
+| `server/tests/screen.mjs` | Measures all of it in headless Chrome |
+
+## Rules
+
+- **In danger the middle is clear.** Danger is air of less than 20 seconds more than the way home takes, a snake within 8 meters, or one that rattles or is about to lunge within 12. A snake player is busy while a hiker is within 8 meters. It lasts a second and a half longer than its cause. The middle is the middle half of the width and the middle third of the height.
+- **Messages wait.** What was cut off comes back, unless it was nearly read. News of an event that is over, or of another world, is dropped.
+- **A tip goes last,** after everything that has just happened.
+- **The same news twice is one card** with a number on it. Everybody who speaks has one card.
+- **On a far world the panel has three things:** the place, the bites, and the pack, slot by slot. The sprint bar is there only while it fills. The first page of the journal has the rest: what the finds are worth, points, rank, amber, and the time out.
+- **On a far world all of it together covers less than a sixth of a screen of 1000 by 625.**
+
+## Say something new
+
+```ts
+turns.say({
+  draw() { $("moment").textContent="It is raining upward"; $("moment").hidden=false; },
+  erase() { $("moment").hidden=true; },
+  ms:4000,
+  // Left out if it has stopped by the time there is room to say so.
+  still:()=>raining,
+});
+```
+
+`legend.ts` has `moment` for this, with a small line, a title, and a text. Do not place anything over the trail by hand: put it in `#above`, and run `tests/screen.mjs`.

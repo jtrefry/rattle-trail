@@ -5,6 +5,9 @@
 // news of finds and ranks, and its pages in the journal. The server decides all of it.
 import { findPicture } from "./finds.ts";
 import { wobbly } from "./handwriting.ts";
+import { createCards } from "./calm.ts";
+import type { Card, Turns } from "./calm.ts";
+import { clock } from "./gauge.ts";
 import { omenLine } from "./omens.ts";
 import { longestBoards } from "./longest.ts";
 import { versions } from "./gear/shelf.ts";
@@ -31,13 +34,16 @@ interface Earned {
 
 const count=(value: number)=>Math.floor(value).toLocaleString("en-US");
 
-interface Tools { audio: Audio; book: Book; atlas: ReturnType<typeof setupAtlas>; playing: () => boolean }
+interface Tools { audio: Audio; book: Book; atlas: ReturnType<typeof setupAtlas>; turns: Turns; playing: () => boolean }
 
-export function setupLegend({audio,book,atlas,playing}: Tools) {
+export function setupLegend({audio,book,atlas,turns,playing}: Tools) {
   // Nothing here is drawn before the first answer.
   let data: Legend=null!, busy=false, tasks: Contract[]=[], here="valley";
   let earned: Earned={xp:0,amber:0,finds:0,best:null,ranks:0};
-  let lastTell=0, lastFull=-Infinity;
+  let lastTell=0, lastFull=-Infinity, event=0;
+  /** The run as it was last seen, for the journal. */
+  let run: You | null=null;
+  const small=matchMedia("(max-width:800px),(max-height:500px)");
 
   /** Notes in the margins, by the page they are on. Nobody ever sees one arrive: new ones wait until the book is opened again. */
   let margins: Legend["margins"]=[], opening=false;
@@ -61,34 +67,37 @@ export function setupLegend({audio,book,atlas,playing}: Tools) {
 
   // ---- News ----
 
-  function toast(kind: string,title: string,detail: string,find?: string) {
-    const card=make("div","toast "+kind);
-    if (find) card.append(findPicture(find));
-    card.append(make("div","","",make("strong","",title),make("span","",detail)));
-    $("toasts").prepend(card);
-    while ($("toasts").children.length>5) $("toasts").lastChild!.remove();
-    setTimeout(()=>card.classList.add("gone"),4200);
-    setTimeout(()=>card.remove(),4700);
-    return card;
+  const cards=createCards(), drawn=new Map<Card, HTMLElement>();
+  const toast=cards.add;
+  /** Put the cards at the side as they should be now. A card that stays is not drawn again. */
+  function drawCards(now: number,held: boolean) {
+    const shown=cards.tick(now,held && small.matches);
+    for (const [card,node] of drawn) if (!shown.includes(card)) { node.remove(); drawn.delete(card); }
+    shown.toReversed().forEach(card=>{
+      let node=drawn.get(card);
+      if (!node) {
+        node=make("div","toast "+card.kind,"",...(card.find ? [findPicture(card.find)] : []),make("div","","",make("strong","",""),make("span","",card.detail)));
+        drawn.set(card,node);
+        $("toasts").prepend(node);
+      }
+      setText(node.querySelector("strong")!,card.title+(card.many>1 ? " ×"+card.many : ""));
+      node.classList.toggle("gone",card.ms<400);
+    });
   }
 
-  // Big moments take turns, so that none covers another.
-  const moments: [kind: string, small: string, title: string, detail: string, wobble: string][]=[];
-  let showing=false;
-  function moment(kind: string,small: string,title: string,detail: string,wobble="") {
-    moments.push([kind,small,title,detail,wobble]);
-    if (!showing) nextMoment();
-  }
-  function nextMoment() {
-    const next=moments.shift();
-    showing=Boolean(next);
-    $("moment").hidden=!next;
-    if (!next) return;
-    const [kind,small,title,detail,wobble]=next;
-    $("moment").className=kind;
-    $("moment").replaceChildren(make("small","",small),...(title ? [make("strong","",title)] : []),make("span","",detail),...(wobble ? [wobbly(wobble)] : []));
-    // Long enough to read.
-    setTimeout(nextMoment,Math.max(3600,1600+55*(detail.length+wobble.length)));
+  /** Something bigger, for the middle of the screen, when there is time for it. */
+  function moment(kind: string,small: string,title: string,detail: string,wobble="",still?: () => boolean) {
+    turns.say({
+      draw() {
+        $("moment").className=kind;
+        $("moment").replaceChildren(make("small","",small),...(title ? [make("strong","",title)] : []),make("span","",detail),...(wobble ? [wobbly(wobble)] : []));
+        $("moment").hidden=false;
+      },
+      erase() { $("moment").hidden=true; },
+      // Long enough to read.
+      ms:Math.max(3600,1600+55*(detail.length+wobble.length)),
+      still,
+    });
   }
 
   const worth=({xp,amber}: {xp: number, amber: number})=>[xp && "+"+count(xp)+" XP",amber && "+"+count(amber)+" amber"].filter(Boolean).join(" · ");
@@ -161,11 +170,14 @@ export function setupLegend({audio,book,atlas,playing}: Tools) {
       moment("rarity-4","It is ready",message.name,"Take it to a ring of stones");
       learn();
       return true;
-    case "omen":
+    case "omen": {
       audio.omen();
-      moment("omen","Great event",message.name,message.text);
+      const mine=++event, world=here;
+      moment("omen","Great event",message.name,message.text,"",()=>mine===event && here===world);
       return true;
+    }
     case "omenOver":
+      event++;
       toast("omen",message.name,message.text);
       return true;
     }
@@ -189,9 +201,11 @@ export function setupLegend({audio,book,atlas,playing}: Tools) {
 
   function hud(you: You,view: View,yaw: number) {
     here=you.there?.id ?? "valley";
-    const mine=you.legend;
-    $("legend").hidden=!mine;
-    $("tasks").hidden=!mine || !tasks.length;
+    run=you;
+    // Out on a far world the journal has all of this.
+    const mine=you.legend, brief=Boolean(you.there);
+    $("legend").hidden=!mine || brief;
+    $("tasks").hidden=!mine || brief || !tasks.length;
     if (!mine) { $("omen").hidden=true; return; }
     setText($("legend-rank"),"Rank "+mine.rank+" · "+mine.title);
     setText($("legend-amber"),count(mine.amber)+" amber");
@@ -257,13 +271,22 @@ export function setupLegend({audio,book,atlas,playing}: Tools) {
   const pages={
     /** On the left, what to do. On the right, what others are doing meanwhile, and what is in the book. */
     next() {
-      const [section,leaf]=(data.nextPage ?? "").split("/"), open=data.contracts.filter(task=>task.count<task.need);
+      const [section,leaf]=(data.nextPage ?? "").split("/"), open=data.contracts.filter(task=>task.world===here && task.count<task.need);
       const show=SECTIONS.find(({id})=>id===section);
-      return [make("h4","","Next"),make("div","next","",make("p","",data.next),...(show ? [button("Show me",()=>book.open(show.id,leaf ?? ""))] : [])),
-        ...(data.omen.now ? [make("p","",`Happening in the valley now: ${data.omen.now}.`)] : []),
+      return [make("h4","","Next"),make("div","next","",make("p","",data.next),...(show ? [button("Show me",()=>book.open(show.id,leaf ?? ""))] : [])),...pages.now(),
+        ...(data.omen.now && here==="valley" ? [make("p","",`Happening in the valley now: ${data.omen.now}.`)] : []),
         make("h4","","Today's requests"),
         ...(open.length ? [make("ul","notes","",...open.slice(0,4).map(task=>make("li","","",new Text(task.text+" "),make("b","",`${count(task.count)} of ${count(task.need)}`))))] : [make("p","","All answered. The board is grateful, in its way.")]),
         ...(open.length>4 ? [button(`And ${open.length-4} more`,()=>book.open("camp","requests"))] : [])];
+    },
+    /** The run now, which a far world's panel leaves out. */
+    now() {
+      const mine=run?.legend;
+      if (!playing() || !run?.there || !mine) return [];
+      const held=mine.satchel.length, gauge=run.there.gauge;
+      const lines=[["Finds carried",held ? count(held)+", worth ×"+mine.nerve.toFixed(2) : "None yet"],["This run",count(run.score)+" pts"],["Rank",mine.rank+" · "+mine.title],["Amber",count(mine.amber)],
+        ...(gauge?.out && !run.there.haven ? [["Out for",clock(gauge.out)]] : [])];
+      return [make("dl","facts","",...lines.map(([name,value])=>make("div","","",make("dt","",name),make("dd","",value))))];
     },
     today() {
       const hours=atlas.hours(), row=(name: string,text: string,go: () => void)=>{
@@ -366,7 +389,7 @@ export function setupLegend({audio,book,atlas,playing}: Tools) {
   $("open-journal").onclick=$("journal-btn").onclick=()=>open();
 
   return {
-    hear, hud, open, toast, notes,
+    hear, hud, open, toast, notes, drawCards,
     /** What the server last said, once it has. */
     data:()=>data as Legend | null,
     /** What the page of a creature says of whoever was the first to understand it. */
@@ -374,8 +397,8 @@ export function setupLegend({audio,book,atlas,playing}: Tools) {
     refresh:learn,
     begin() {
       earned={xp:0,amber:0,finds:0,best:null,ranks:0};
-      moments.length=0;
-      $("toasts").replaceChildren();
+      cards.clear();
+      drawCards(0,false);
     },
     /** Something to pack, by its id. */
     item:(id: string)=>data?.pack.items.find(one=>one.id===id),

@@ -156,3 +156,5 @@
 /* Who was the first of all to understand a creature. */
 #journal-page .first p { margin:.2rem 0 .4rem } .first button+button { margin-left:.5rem }
 #journal-page .asked { border:1.5px dashed var(--red); padding:.5rem .8rem .7rem; margin:0 0 .9rem }
+/* The run now, on the first page. */
+#journal-page .facts { margin:1.4rem 0 0 } .facts div { display:flex; justify-content:space-between; gap:1rem; padding:.42rem 0; background:var(--rule) 0 100% repeat-x } .facts dt { color:var(--soft) } .facts dd { margin:0; font-weight:700 }

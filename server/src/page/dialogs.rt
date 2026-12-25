@@ -104,6 +104,11 @@ fn menu(page: &mut Html) {
                 part.element_text("button", &[("id", "zoom-in"), ("aria-label", "Zoom in")], "+");
             });
         });
+        dialog.element("div", &[("class", "buttons")], |part| {
+            part.element_text("button", &[("id", "menu-morph")], "");
+            part.element_text("button", &[("id", "menu-players")], "Who is playing");
+            part.element_text("button", &[("id", "menu-leave")], "Leave game");
+        });
         dialog.element_text("button", &[("id", "resume"), ("class", "primary")], "Resume");
     });
 }

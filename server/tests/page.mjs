@@ -6,99 +6,12 @@
 //   node tests/page.mjs http://localhost:8787 [folder for pictures]
 //   node tests/page.mjs path/to/trail_server
 import assert from "node:assert/strict";
-import {spawn} from "node:child_process";
-import {mkdtempSync,readFileSync,rmSync,writeFileSync} from "node:fs";
-import {tmpdir} from "node:os";
-import {join} from "node:path";
-import {fileURLToPath} from "node:url";
+import {open,serve,stop,until} from "./browser.mjs";
 
 const [target,pictures]=process.argv.slice(2);
-const folder=mkdtempSync(join(tmpdir(),"trail-page-"));
-const running=[];
-// Nothing here should take long, even drawn without a graphics card.
-setTimeout(()=>{
-  console.error("gave up after four minutes");
-  for (const child of running) child.kill("SIGKILL");
-  process.exit(1);
-},240000).unref();
-
-async function until(what,check) {
-  for (let i=0;i<240;i++) {
-    const value=await Promise.resolve().then(check).catch(()=>{});
-    if (value) return value;
-    await new Promise(resolve=>setTimeout(resolve,125));
-  }
-  throw new Error("never saw "+what);
-}
-function start(command,args,env) {
-  const child=spawn(command,args,{env:{...process.env,...env},stdio:"ignore"});
-  running.push(child);
-}
-
-/** Drive a page through Chrome's debugging port. */
-async function open(url) {
-  start(process.env.CHROME_BIN || (process.platform==="darwin"
-    ? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" : "google-chrome"),
-  ["--headless","--no-first-run","--disable-background-networking","--enable-unsafe-swiftshader",...(process.env.CI ? ["--use-angle=swiftshader","--window-size=500,400"] : ["--window-size=1100,750"]),
-    "--remote-debugging-port=0","--user-data-dir="+join(folder,"chrome"),"about:blank"]);
-  const port=await until("Chrome",()=>readFileSync(join(folder,"chrome/DevToolsActivePort"),"utf8").split("\n")[0]);
-  const [page]=await until("a tab",async()=>(await (await fetch(`http://127.0.0.1:${port}/json`)).json()).filter(tab=>tab.type==="page"));
-  const socket=new WebSocket(page.webSocketDebuggerUrl);
-  await new Promise(resolve=>socket.addEventListener("open",resolve));
-  const waiting=new Map(), errors=[];
-  let last=0;
-  socket.addEventListener("message",({data})=>{
-    const {id,result,error,method,params}=JSON.parse(data);
-    if (id) {
-      const {resolve,reject}=waiting.get(id);
-      return error ? reject(new Error(error.message)) : resolve(result);
-    }
-    if (method==="Runtime.exceptionThrown") errors.push(params.exceptionDetails.exception?.description ?? params.exceptionDetails.text);
-    if (method==="Runtime.consoleAPICalled" && params.type==="error") errors.push(params.args.map(arg=>arg.value ?? arg.description).join(" "));
-    if (method==="Log.entryAdded" && params.entry.level==="error") errors.push(params.entry.text+" "+(params.entry.url ?? ""));
-  });
-  const send=(method,params={})=>new Promise((resolve,reject)=>{
-    waiting.set(++last,{resolve,reject});
-    // The first frame of a scene can take most of a minute on a slow runner.
-    setTimeout(()=>reject(new Error("Chrome did not answer "+method)),90000).unref();
-    socket.send(JSON.stringify({id:last,method,params}));
-  });
-  for (const area of ["Runtime","Log","Page"]) await send(area+".enable");
-  // Without a graphics card a frame takes most of a second, so ask for few.
-  if (process.env.CI) await send("Page.addScriptToEvaluateOnNewDocument",{source:
-    "requestAnimationFrame=draw=>setTimeout(()=>draw(performance.now()),1000);cancelAnimationFrame=clearTimeout;"});
-  await send("Page.navigate",{url});
-  const run=async expression=>{
-    const {result,exceptionDetails}=await send("Runtime.evaluate",{expression,returnByValue:true,awaitPromise:true});
-    if (exceptionDetails) throw new Error(expression+": "+(exceptionDetails.exception?.description ?? exceptionDetails.text));
-    return result.value;
-  };
-  return {errors,run,
-    text:id=>run(`document.getElementById("${id}").textContent`),
-    shown:id=>until("#"+id,()=>run(`document.getElementById("${id}").getClientRects().length>0`)),
-    async click(id) {
-      await until("#"+id+" to be ready",()=>run(`(b=>b.getClientRects().length>0 && !b.disabled)(document.getElementById("${id}"))`));
-      await run(`document.getElementById("${id}").click()`);
-    },
-    async hold(key,what,check) {
-      await send("Input.dispatchKeyEvent",{type:"keyDown",key});
-      await until(what,check);
-      await send("Input.dispatchKeyEvent",{type:"keyUp",key});
-    },
-    async picture(name) {
-      if (pictures) writeFileSync(join(pictures,name+".png"),Buffer.from((await send("Page.captureScreenshot")).data,"base64"));
-    }};
-}
 
 try {
-  let url=target;
-  if (!/^http/.test(target)) {
-    url="http://localhost:18093";
-    start(target,[],{PORT:"18093",RATTLE_ENV:"local",TRAIL_FAST:"1",DATA_DIR:join(folder,"trail"),
-      PUBLIC_DIR:fileURLToPath(new URL("../../public",import.meta.url))});
-  }
-  await until("the server",async()=>(await fetch(url+"/health")).ok);
-  const page=await open(url);
+  const page=await open(await serve(target),{pictures});
   // The corner leads to the code. On a small screen it is gone on the trail.
   await page.shown("source");
   assert.equal(await page.run(`document.getElementById("source").href`),"https://github.com/jtrefry/rattle-trail");
@@ -157,12 +70,5 @@ try {
   assert.deepEqual(page.errors,[]);
   console.log("no script errors");
 } finally {
-  await Promise.all(running.map(child=>new Promise(resolve=>{
-    if (child.exitCode!==null || child.signalCode) return resolve();
-    child.on("exit",resolve);
-    child.kill();
-  })));
-  // Chrome's helpers may still be writing for a moment. Leftovers do no harm.
-  try { rmSync(folder,{recursive:true,force:true,maxRetries:10,retryDelay:200}); }
-  catch (error) { console.warn("left "+folder+": "+error.code); }
+  await stop();
 }

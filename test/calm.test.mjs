@@ -1,0 +1,108 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+// The screen says one thing at a time, and nothing while a player has to see
+// what is in front of them.
+import assert from "node:assert/strict";
+import test from "node:test";
+import {createCalm,createCards,createTurns,inDanger} from "../src/client/calm.ts";
+import {packNote,slotsOf} from "../src/client/far-panel.ts";
+
+const you=(more={})=>({role:"hiker",id:"me",x:0,z:0,...more});
+const view=(more={})=>({hikers:[],snakes:[],...more});
+const out=(air,home)=>({there:{id:"vesper",haven:false,gauge:{air,home}}});
+
+test("a hiker is in danger with little air, or near a snake",()=>{
+  assert.equal(inDanger(you(),view()),false);
+  assert.equal(inDanger(you(out(200,100)),view()),false);
+  assert.equal(inDanger(you(out(119,100)),view()),true);
+  assert.equal(inDanger(you(out(60,100)),view()),true);
+  const snake=(z,more={})=>view({snakes:[{x:0,z,rattled:false,...more}]});
+  assert.equal(inDanger(you(),snake(-7)),true);
+  assert.equal(inDanger(you(),snake(-10)),false);
+  assert.equal(inDanger(you(),snake(-10,{rattled:true})),true);
+  assert.equal(inDanger(you(),snake(-1,{carriedBy:"me"})),false);
+  assert.equal(inDanger(you({there:{haven:true}}),snake(-3)),false);
+  assert.equal(inDanger(you({finished:true}),snake(-3)),false);
+});
+
+test("a snake has to see the hiker that it waits for",()=>{
+  assert.equal(inDanger(you({role:"snake"}),view({hikers:[{id:"me",x:0,z:0},{id:"other",x:5,z:0}]})),true);
+  assert.equal(inDanger(you({role:"snake"}),view({hikers:[{id:"me",x:0,z:0}],snakes:[{x:1,z:0}]})),false);
+});
+
+test("danger lasts a moment longer than its cause",()=>{
+  const calm=createCalm(1500);
+  assert.equal(calm(0,false),false);
+  assert.equal(calm(100,true),true);
+  assert.equal(calm(1500,false),true);
+  assert.equal(calm(1601,false),false);
+});
+
+/** Messages that write down what happens to them. */
+function stage() {
+  const turns=createTurns(), log=[];
+  let now=0;
+  return {turns,log,
+    say:(name,more={})=>turns.say({ms:1000,draw:()=>log.push(name),erase:()=>log.push("-"+name),read:()=>log.push(name+" read"),...more}),
+    wait(ms,held=false) { for (const end=now+ms;now<end;) { now+=100; turns.tick(now,held); } return log.splice(0); }};
+}
+
+test("messages take turns, and a tip lets the others go first",()=>{
+  const {turns,say,wait}=stage();
+  say("one"); say("tip",{late:true}); say("two");
+  assert.deepEqual(wait(100),["one"]);
+  assert.deepEqual(wait(1000),["-one","one read","two"]);
+  assert.deepEqual(wait(1000),["-two","two read","tip"]);
+  turns.next();
+  assert.deepEqual(wait(100),["-tip","tip read"]);
+});
+
+test("in danger they wait, and what was cut off comes back",()=>{
+  const {say,wait}=stage();
+  say("one"); say("two");
+  assert.deepEqual(wait(400),["one"]);
+  assert.deepEqual(wait(5000,true),["-one"]);
+  assert.deepEqual(wait(100),["one"]);
+  // This time it was nearly read, so it does not come a third time.
+  assert.deepEqual(wait(800),[]);
+  assert.deepEqual(wait(100,true),["-one","one read"]);
+  assert.deepEqual(wait(100),["two"]);
+});
+
+test("news that is no longer true is never shown",()=>{
+  const {say,wait}=stage();
+  let event=true;
+  say("event",{still:()=>event}); say("late event",{still:()=>event}); say("after");
+  assert.deepEqual(wait(200),["event"]);
+  event=false;
+  assert.deepEqual(wait(100),["-event","after"]);
+});
+
+test("time behind a dialog does not count as reading",()=>{
+  const {turns,say,log}=stage();
+  say("one",{ms:4000});
+  turns.tick(100,false);
+  turns.tick(60000,false);
+  assert.deepEqual(log,["one"]);
+});
+
+test("the same news is one card with a number, and what people say is not",()=>{
+  const cards=createCards(4,1000);
+  for (let i=0;i<5;i++) cards.add("","Picked in time","+4 XP");
+  cards.add("say","Ada","Hello!"); cards.add("say","Ben","Hi!"); cards.add("say","Ada","Look out!");
+  assert.deepEqual(cards.tick(0,false).map(one=>[one.title,one.many]),[["Ada",1],["Ben",1],["Picked in time",5]]);
+  // In danger only the newest word is up. The rest keeps.
+  assert.deepEqual(cards.tick(500,true).map(one=>one.title),["Ada"]);
+  assert.deepEqual(cards.tick(1000,false).map(one=>one.title),["Ben","Picked in time"]);
+  assert.deepEqual(cards.tick(2000,false),[]);
+});
+
+test("the panel shows eight slots: what is packed, the finds by threes, and room",()=>{
+  // The mask, the tanks, and two things more leave four slots for finds.
+  assert.deepEqual(slotsOf([0,1,2,3],12),["packed","packed","packed","packed",[0,1,2],[3],[],[]]);
+  assert.deepEqual(slotsOf([],24),Array(8).fill([]));
+  assert.equal(packNote(0,12),"No finds yet · Room for 12");
+  assert.equal(packNote(1,12),"1 find · Room for 11");
+  assert.equal(packNote(12,12),"Pack full · Carry it home");
+});

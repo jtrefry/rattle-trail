@@ -15,27 +15,7 @@ pub fn play(page: &mut Html) {
         // Bubbles over hikers. The same words are in the log beside them.
         section.element_text("div", &[("id", "speech"), ("aria-hidden", "true")], "");
         readout(section);
-        gauge(section);
-        section.element("div", &[("id", "omen"), ("hidden", "")], |part| {
-            part.element_text("strong", &[("id", "omen-name")], "");
-            part.element_text("span", &[("id", "omen-note")], "");
-        });
-        section.element_text("div", &[("id", "moment"), ("role", "status"), ("hidden", "")], "");
-        section.element_text("div", &[("id", "toasts"), ("role", "log")], "");
-        section.element("div", &[("id", "tip"), ("role", "status"), ("hidden", "")], |part| {
-            part.element("div", &[], |part| {
-                part.element_text("strong", &[("id", "tip-title")], "");
-                part.element_text("span", &[("id", "tip-text")], "");
-            });
-            part.element_text("button", &[("type", "button"), ("id", "tip-done")], "Got it");
-        });
-        section.element("div", &[("id", "biter"), ("role", "status"), ("hidden", "")], |part| {
-            part.element("div", &[], |part| {
-                part.element_text("strong", &[("id", "biter-name")], "");
-                part.element_text("span", &[("id", "biter-traits")], "");
-            });
-            part.element_text("button", &[("type", "button"), ("id", "biter-open")], "See this snake");
-        });
+        news(section);
         tools(section);
         guide(section);
         section.element_text("div", &[("id", "hint")], "WASD move　 Drag to look　 Space jump　 C crouch　 E climb");
@@ -48,6 +28,34 @@ pub fn play(page: &mut Html) {
         talk(section);
         section.element_text("div", &[("id", "ladders"), ("hidden", ""), ("aria-label", "Choose a cabin exit")], "");
         dialogs::on_the_trail(section);
+    });
+}
+
+/// What a player has to know now, from the top: the air, the great event, and
+/// one message at a time. What was just gained is beside them.
+fn news(page: &mut Html) {
+    page.element("div", &[("id", "above")], |part| {
+        gauge(part);
+        part.element("div", &[("id", "omen"), ("hidden", "")], |part| {
+            part.element_text("strong", &[("id", "omen-name")], "");
+            part.element_text("span", &[("id", "omen-note")], "");
+        });
+        part.element_text("div", &[("id", "moment"), ("role", "status"), ("hidden", "")], "");
+        part.element("div", &[("id", "tip"), ("role", "status"), ("hidden", "")], |part| {
+            part.element("div", &[], |part| {
+                part.element_text("strong", &[("id", "tip-title")], "");
+                part.element_text("span", &[("id", "tip-text")], "");
+            });
+            part.element_text("button", &[("type", "button"), ("id", "tip-done")], "Got it");
+        });
+        part.element("div", &[("id", "biter"), ("role", "status"), ("hidden", "")], |part| {
+            part.element("div", &[], |part| {
+                part.element_text("strong", &[("id", "biter-name")], "");
+                part.element_text("span", &[("id", "biter-traits")], "");
+            });
+            part.element_text("button", &[("type", "button"), ("id", "biter-open")], "See this snake");
+        });
+        part.element_text("div", &[("id", "toasts"), ("role", "log")], "");
     });
 }
 
@@ -73,6 +81,11 @@ fn readout(page: &mut Html) {
             part.element_text("div", &[("id", "progress")], "");
         });
         part.element_text("div", &[("id", "stats-row")], "");
+        // On a far world: the pack, slot by slot.
+        part.element("div", &[("id", "slots"), ("hidden", "")], |part| {
+            part.element_text("div", &[("id", "slot-row"), ("aria-hidden", "true")], "");
+            part.element_text("span", &[("id", "slot-note")], "");
+        });
         part.element_text("div", &[("id", "banked"), ("hidden", "")], "");
         part.element_text("div", &[("id", "honors"), ("hidden", "")], "");
         part.element_text("div", &[("id", "kit"), ("hidden", "")], "");

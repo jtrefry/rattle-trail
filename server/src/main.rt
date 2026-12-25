@@ -39,7 +39,7 @@ fn main() -> ExitCode {
 fn run() -> Result<(), String> {
     match axum::argument(1).as_deref() {
         Some("page") => {
-            axum::print(page::page(&["/style.css", "/book.css"], "/game.js", "", true).as_str());
+            axum::print(page::page(&["/style.css", "/book.css", "/calm.css"], "/game.js", "", true).as_str());
             axum::print("\n");
             return Ok(());
         }

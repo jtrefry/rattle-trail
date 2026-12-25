@@ -65,6 +65,8 @@ export function setupCare(send: (message: ToTrail) => void) {
         const words=make("span");
         words.append(make("b",name),make("em",eased==="camp" ? "Camp is good for that" : eased ? better : free));
         row.append(sign(shape),words,make("i"));
+        // Once somebody has had time to read what helps, only the name stays.
+        setTimeout(()=>row.classList.add("brief"),9000);
         return row;
       });
       if (cold) {
@@ -75,6 +77,9 @@ export function setupCare(send: (message: ToTrail) => void) {
       }
       box.replaceChildren(...rows);
     }
+    // Its button says as much as its name does.
+    const offered=treatments(you,undefined).map(one=>one.what);
+    ails.forEach((one,i)=>box.children[i]?.classList.toggle("offered",offered.includes(TROUBLES[one.kind].medicine)));
     // How much of it is left, without saying it aloud every time.
     ails.forEach((one,i)=>(box.children[i]?.lastElementChild as HTMLElement | null)?.style.setProperty("--left",String(one.left)));
     return ails.length+(cold ? 1 : 0);

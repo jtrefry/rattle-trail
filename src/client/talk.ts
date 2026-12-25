@@ -21,11 +21,9 @@ interface Heard {
   at: number;
   until: number;
   bubble: HTMLElement;
-  /** The same words in the log. */
-  line: HTMLElement;
 }
 
-export function setupTalk(send: (message: ToTrail) => void,log: (name: string,text: string) => HTMLElement) {
+export function setupTalk(send: (message: ToTrail) => void,log: (name: string,text: string) => void) {
   const box = $("talk"), list = $("phrases"), toggle = $("talk-toggle");
   const heard = new Map<string, Heard>();
 
@@ -55,13 +53,12 @@ export function setupTalk(send: (message: ToTrail) => void,log: (name: string,te
     if (!says) return forget(id);
     if (last?.at===says.at) return;
     forget(id);
-    // One line for each hiker, so that a talkative one never fills the screen.
-    last?.line.remove();
     const bubble = document.createElement("span");
     bubble.textContent = says.text;
     bubble.hidden = true;
     $("speech").append(bubble);
-    heard.set(id,{ at: says.at, until: performance.now()+SHOWN_MS, bubble, line: log(name,says.text) });
+    heard.set(id,{ at: says.at, until: performance.now()+SHOWN_MS, bubble });
+    log(name,says.text);
   }
   function forget(id: string) {
     heard.get(id)?.bubble.remove();

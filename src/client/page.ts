@@ -73,6 +73,9 @@ export interface Ids {
   "meters": HTMLDivElement;
   "progress": HTMLDivElement;
   "stats-row": HTMLDivElement;
+  "slots": HTMLDivElement;
+  "slot-row": HTMLDivElement;
+  "slot-note": HTMLSpanElement;
   "banked": HTMLDivElement;
   "honors": HTMLDivElement;
   "kit": HTMLDivElement;
@@ -92,6 +95,7 @@ export interface Ids {
   "satchel": HTMLDivElement;
   "satchel-note": HTMLSpanElement;
   "tasks": HTMLUListElement;
+  "above": HTMLDivElement;
   "gauge": HTMLDivElement;
   "gauge-bar": HTMLDivElement;
   "gauge-air": HTMLDivElement;
@@ -102,7 +106,6 @@ export interface Ids {
   "omen-name": HTMLElement;
   "omen-note": HTMLSpanElement;
   "moment": HTMLDivElement;
-  "toasts": HTMLDivElement;
   "tip": HTMLDivElement;
   "tip-title": HTMLElement;
   "tip-text": HTMLSpanElement;
@@ -111,6 +114,7 @@ export interface Ids {
   "biter-name": HTMLElement;
   "biter-traits": HTMLSpanElement;
   "biter-open": HTMLButtonElement;
+  "toasts": HTMLDivElement;
   "tools": HTMLDivElement;
   "tools-toggle": HTMLButtonElement;
   "torch": HTMLButtonElement;
@@ -203,6 +207,9 @@ export interface Ids {
   "zoom-out": HTMLButtonElement;
   "zoom-reset": HTMLButtonElement;
   "zoom-in": HTMLButtonElement;
+  "menu-morph": HTMLButtonElement;
+  "menu-players": HTMLButtonElement;
+  "menu-leave": HTMLButtonElement;
   "resume": HTMLButtonElement;
   "depart": HTMLDialogElement;
   "depart-heading": HTMLElement;

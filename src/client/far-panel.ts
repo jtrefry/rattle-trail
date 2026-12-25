@@ -1,0 +1,51 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+// The panel on a far world. It has the place, the bites, and the pack, and
+// nothing else: the journal has the rest.
+import type { Realm, You } from "./api.ts";
+import { $, make, setText } from "./dom.ts";
+
+const SLOTS=8;
+/** How many finds go in one slot. The server decides it, and says how many still fit. */
+const EACH=3;
+
+/** Where this is: the world, and the place in it. */
+export function placeName(you: You,world: Realm | null): string {
+  if (!world) return "Somewhere else";
+  const place=world.loops ? undefined : world.places.find(one=>Math.hypot(you.x-one.at.x,you.z-one.at.z)<one.range);
+  return place ? world.name+" · "+place.name : world.name;
+}
+
+/** What is in each slot: something packed, up to three finds by their rarity, or nothing. */
+export function slotsOf(finds: number[],room: number): ("packed" | number[])[] {
+  const packed=Math.max(0,SLOTS-Math.ceil(room/EACH));
+  return Array.from({length:SLOTS},(_,i)=>i<packed ? "packed" as const : finds.slice((i-packed)*EACH,(i-packed+1)*EACH));
+}
+
+export function packNote(finds: number,room: number): string {
+  if (finds>=room) return "Pack full · Carry it home";
+  return finds ? finds+(finds===1 ? " find" : " finds")+" · Room for "+(room-finds) : "No finds yet · Room for "+room;
+}
+
+export function drawFarPanel(you: You,world: Realm | null) {
+  setText($("objective"),placeName(you,world));
+  const mine=you.legend;
+  $("slots").hidden=!mine || you.role!=="hiker" && !mine.satchel.length;
+  if (you.role==="hiker") {
+    const words=you.bites+" of 3 bites";
+    if (!$("stats-row").textContent.endsWith(words)) {
+      const marks=make("span","bites","●".repeat(you.bites)+"○".repeat(Math.max(0,3-you.bites))+" ");
+      marks.setAttribute("aria-hidden","true");
+      $("stats-row").replaceChildren(marks,document.createTextNode(words));
+    }
+  }
+  if (!mine) return;
+  const key=[mine.room,...mine.satchel].join();
+  if ($("slot-row").dataset.key===key) return;
+  $("slot-row").dataset.key=key;
+  $("slot-row").replaceChildren(...slotsOf(mine.satchel,mine.room).map(slot=>
+    slot==="packed" ? make("i","packed") : make("i","","",...slot.map(rarity=>make("b","rarity-"+rarity)))));
+  setText($("slot-note"),packNote(mine.satchel.length,mine.room));
+  $("slot-note").className=mine.satchel.length>=mine.room ? "full" : "aloud";
+}

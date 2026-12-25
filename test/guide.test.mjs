@@ -4,6 +4,7 @@
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import test from "node:test";
+import {createTurns} from "../src/client/calm.ts";
 import {setupGuide,TIPS} from "../src/client/guide.ts";
 
 const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
@@ -18,9 +19,13 @@ function open(memory=new Map()) {
   };
   globalThis.document={getElementById:node,querySelectorAll:()=>[]};
   globalThis.localStorage={getItem:key=>memory.get(key) ?? null,setItem:(key,value)=>memory.set(key,value)};
-  const guide=setupGuide();
+  const turns=createTurns(), guide=setupGuide(turns);
+  let now=0;
   guide.begin();
-  return {guide,node,memory,title:()=>node("tip").hidden ? null : node("tip-title").textContent};
+  return {guide,node,memory,title() {
+    turns.tick(now+=100,false);
+    return node("tip").hidden ? null : node("tip-title").textContent;
+  }};
 }
 const you=(more={})=>({role:"hiker",bites:0,legend:{nerve:1},...more});
 

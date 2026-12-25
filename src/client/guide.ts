@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 import type { Role, ToPlayer, You } from "./api.ts";
+import type { Turns } from "./calm.ts";
 import { $ } from "./dom.ts";
 
 // How to play: the page itself, and tips that each appear once, at the
@@ -30,32 +31,35 @@ function write(seen: Set<string>) {
   try { localStorage.setItem(STORE,JSON.stringify([...seen])); } catch { /* Shown again next time. */ }
 }
 
-export function setupGuide() {
-  let seen=read(), showing=false, timer: ReturnType<typeof setTimeout> | undefined=0 as never, bites=0;
-  const waiting: Tip[]=[];
+export function setupGuide(turns: Turns) {
+  let seen=read(), bites=0;
+  const waiting=new Set<Tip>();
 
-  function next() {
-    clearTimeout(timer);
-    const id=waiting.shift();
-    showing=Boolean(id);
-    $("tip").hidden=!id;
-    if (!id) return;
-    seen.add(id);
-    write(seen);
-    [$("tip-title").textContent,$("tip-text").textContent]=TIPS[id] as [string, string];
-    timer=setTimeout(next,14000);
-  }
   function tip(id: Tip) {
-    if (seen.has(id) || waiting.includes(id)) return;
-    waiting.push(id);
-    if (!showing) next();
+    if (seen.has(id) || waiting.has(id)) return;
+    waiting.add(id);
+    const [title,text]=TIPS[id] as [string, string];
+    turns.say({
+      late:true,
+      // Long enough to read twice.
+      ms:4000+90*text.length,
+      draw() {
+        [$("tip-title").textContent,$("tip-text").textContent]=[title,text];
+        $("tip").hidden=false;
+      },
+      erase() { $("tip").hidden=true; },
+      read() {
+        seen.add(id);
+        write(seen);
+      },
+    });
   }
   function stop() {
-    waiting.length=0;
-    next();
+    waiting.clear();
+    turns.clear();
   }
 
-  $("tip-done").onclick=next;
+  $("tip-done").onclick=()=>turns.next();
   for (const node of document.querySelectorAll<HTMLElement>(".how-open")) node.onclick=()=>{
     if ($("menu").open) $("menu").close();
     $("how").showModal();

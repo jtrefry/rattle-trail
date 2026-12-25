@@ -31,6 +31,8 @@ import { patterns } from "./book/patterns.ts";
 import { addSnakes } from "./book/snakes.ts";
 import { setupLegend } from "./legend.ts";
 import { setupGuide } from "./guide.ts";
+import { createCalm, createTurns, inDanger } from "./calm.ts";
+import { drawFarPanel } from "./far-panel.ts";
 import { setupTalk } from "./talk.ts";
 import { setupPad } from "./pad.ts";
 import { steering } from "./glide.ts";
@@ -128,14 +130,16 @@ api("GET /config").then(async settings => {
 /** The ways to other worlds are open. */
 let rings = false;
 const book = createBook();
+/** Messages for the middle of the screen take turns, and wait for a calm moment. */
+const turns = createTurns(), calm = createCalm();
 const atlas = setupAtlas({book,way:to=>far.way(to),notes:page=>legend.notes(page),first:(world,name)=>legend.first(world,name),kinds:()=>legend.data()?.kinds ?? []});
 const far = setupFar({
   send,audio,realm:()=>world?.realm() ?? null,expect:id=>world?.expect(id),item:id=>legend.item(id),
   look:to=>atlas.look(to),
   say:words=>{ notice(words,7000); world?.nod(); },
 });
-const legend = setupLegend({audio,book,atlas,playing:()=>!play.hidden});
-const lessons = setupGuide();
+const legend = setupLegend({audio,book,atlas,turns,playing:()=>!play.hidden});
+const lessons = setupGuide(turns);
 const talk = setupTalk(send,(name,text)=>legend.toast("say",name,text));
 fillLookChoices();
 const account = setupAccount({
@@ -406,7 +410,11 @@ function fillBag() {
 }
 
 setupPanels();
-$("menu-btn").onclick = () => $("menu").showModal();
+$("menu-btn").onclick = () => {
+  $("menu-morph").textContent=$("morph-btn").firstChild!.textContent!.trim();
+  $("menu-morph").hidden=$("morph-btn").hidden;
+  $("menu").showModal();
+};
 for (const button of document.querySelectorAll<HTMLButtonElement>(".close")) button.onclick = () => button.closest("dialog")!.close();
 $("resume").onclick = () => $("menu").close();
 $("leave").onclick = () => {
@@ -417,6 +425,7 @@ $("leave").onclick = () => {
     : "Your saved collection and banked points stay at camp.";
   $("depart").showModal();
 };
+for (const [here,there] of [["menu-morph","morph-btn"],["menu-leave","leave"]] as const) $(here).onclick=()=>{ $("menu").close(); $(there).click(); };
 $("stay").onclick=()=>$("depart").close();
 $("depart-confirm").onclick=()=>returnToCamp();
 for (const type of ["staff","sweep","kin"] as const) $(type).onclick=()=>send({type});
@@ -798,7 +807,7 @@ function hear(data: ToPlayer) {
     }
   }
   if (data.type === "players") return profiles.hearPlayers(data);
-  if (data.type === "biter") return showBiter(data);
+  if (data.type === "biter") return showBiter(data,turns);
   if (data.type === "notice") notice(data.message);
   if (data.type === "noise") world?.noise(data);
   if (data.type === "outfit") {
@@ -969,14 +978,17 @@ function applyView(data: View) {
   $("torch").textContent = you.lit ? "Torch on · T" : "Torch off · T";
   $("bag-btn").hidden=!hiker || Boolean(you.cellar);
   $("journal-btn").hidden=!you.legend;
-  showPlaying(data.playing,you.finished);
+  showPlaying(data.playing);
   $("ladders").hidden=!you.cellar;
   $("stamina").hidden=!hiker || Boolean(you.cellar);
   $("progress").parentElement!.hidden=Boolean(you.cellar || you.there);
   for(const id of ["guide","views","map-btn","hint"] as const) $(id).hidden=Boolean(you.cellar);
   if (world.realm()?.loops) $("map-btn").hidden=true;
-  $("objective").textContent = you.cellar ? "Basement · Choose an exit" : mine ? mine.name+(you.drill ? " · Practice" : "") : you.there ? world.realm()?.name ?? "Somewhere else" : you.drill ? "Practice" : hiker ? "East crossing" : "Western diamondback";
-  if (hiker) $("stats-row").textContent = `${you.bites}/3 bites　 ${you.score} pts　 ${you.total} total`;
+  play.classList.toggle("far",Boolean(you.there));
+  $("slots").hidden=true;
+  if (you.there) drawFarPanel(you,world.realm());
+  else $("objective").textContent = you.cellar ? "Basement · Choose an exit" : mine ? mine.name+(you.drill ? " · Practice" : "") : you.drill ? "Practice" : hiker ? "East crossing" : "Western diamondback";
+  if (hiker && !you.there) $("stats-row").textContent = `${you.bites}/3 bites　 ${you.score} pts　 ${you.total} total`;
   $("honors").hidden=!you.honors?.length;
   if (you.honors?.length) {
     $("honors").textContent="◇ "+you.honors.at(-1);
@@ -1078,6 +1090,8 @@ function showStamina(you: You, now: number) {
   const text = waiting ? "Recover" : "Sprint";
   if ($("stamina-label").textContent !== text) $("stamina-label").textContent = text;
   $("stamina").classList.toggle("spent",waiting);
+  // A far world shows it only while it is less than full.
+  $("stamina").classList.toggle("full",!waiting && charge>=SPRINT_MS);
   $("energy").style.transform = "scaleX(" + charge/SPRINT_MS + ")";
   const seconds = Math.ceil(remaining/1000) + " s";
   if ($("energy-time").textContent !== seconds) $("energy-time").textContent = seconds;
@@ -1258,7 +1272,7 @@ function guide(you: You, world: World) {
   if (snake) {
     const wait=Math.ceil((you.cooldownMs-(performance.now()-staminaAt))/1000);
     const status=now<you.uncoilUntil! ? "Uncoiling" : you.carriedBy ? "Held" : wait>0 ? wait+" s cooldown" : now<you.jumpUntil ? "Striking" : you.stance==="coil" ? "360° bite" : "Forward bite";
-    const stats=you.score+" pts　 "+you.stance+"　 "+status;
+    const stats=(you.there ? "" : you.score+" pts　 ")+you.stance+"　 "+status;
     if ($("stats-row").textContent!==stats) $("stats-row").textContent=stats;
   }
   let meters = you.there ? far.meters(you,world.yaw()) : snake ? (you.water || "On land") : updateCompass(you, world.yaw());
@@ -1460,6 +1474,15 @@ function fly(now: You, finger: ReturnType<typeof pad.way>, time: number) {
   return Boolean(now.flight) || now.climbed != null;
 }
 
+/** What the screen says now, over the trail. Behind a dialog it all waits. */
+function say(you: You) {
+  if (document.querySelector("dialog[open]")) return;
+  const now=performance.now(), danger=calm(now,inDanger(you,view));
+  play.classList.toggle("careful",danger);
+  turns.tick(now,danger);
+  legend.drawCards(now,danger);
+}
+
 function frame() {
   if (!running) return;
   if (!you?.look && !you?.snake) {
@@ -1524,6 +1547,7 @@ function frame() {
       });
     }
   }
+  if (you?.role) say(you);
   if (world && you?.role) {
     try {
       world.render({

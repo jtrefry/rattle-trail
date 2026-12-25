@@ -222,7 +222,6 @@ export function setupFar({send,audio,realm,expect,look,item,say}: Tools) {
       const world=realm();
       // Where there is no end, nothing gives that away.
       if (!world || world.loops) return "";
-      const place=world.places.find(one=>Math.hypot(you.x-one.at.x,you.z-one.at.z)<one.range);
       const dx=near(world,world.camp.x,you.x)-you.x, dz=world.camp.z-you.z, away=Math.hypot(dx,dz);
       // A guide or a guest who is out of sight is somewhere, and this says where.
       const friend=you.company, far=friend?.at ? Math.hypot(friend.at.x-you.x,friend.at.z-you.z) : 0;
@@ -232,7 +231,7 @@ export function setupFar({send,audio,realm,expect,look,item,say}: Tools) {
       const high=you.up!>1 && Math.round(you.up!)+" m up"+(climb>.5 ? ", rising" : climb<-4 ? ", falling" : "");
       if (away<10 && !high) return "At camp"+beside;
       const trail=world.trails.some(one=>toLine(you.x,you.z,one)<1.2);
-      return directionArrow(Math.atan2(-dx,-dz)-yaw)+" "+Math.round(away)+" m to camp · "+(high || (place ? place.name : trail ? "On trail" : "Off trail"))+since+beside;
+      return directionArrow(Math.atan2(-dx,-dz)-yaw)+" "+Math.round(away)+" m to camp · "+(high || (trail ? "On trail" : "Off trail"))+since+beside;
     },
   };
 }

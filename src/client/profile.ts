@@ -5,6 +5,7 @@
 // count opens everyone's to flip through, and a bite offers the biter's.
 import { leadFor } from "../field-guide.ts";
 import type { Biter, HikerPlaying, Players, Playing, SnakePlaying, SnakeProfile } from "./api.ts";
+import type { Turns } from "./calm.ts";
 import { $ } from "./dom.ts";
 
 /** How long the offer to see a snake stays after a bite. */
@@ -127,7 +128,7 @@ function showRole(role: "snakes" | "hikers", me: string) {
 }
 
 /** The last snake that bit this player. The server keeps it with the account. */
-let last: Omit<Biter, "type"> | null = null, offerEnds = 0;
+let last: Omit<Biter, "type"> | null = null;
 
 const kindOf = (snake: SnakeProfile) => `${words(snake.palette || "")} ${words(snake.pattern || "")} diamondback`.trim();
 
@@ -152,17 +153,23 @@ function openBite() {
 }
 
 /** Say what bit this hiker, and offer the profile if a player owns it. */
-export function bitten({ owner, snake }: Biter) {
+export function bitten({ owner, snake }: Biter,turns: Turns) {
   const kind = kindOf(snake);
   const owned = Boolean(owner && !snake.loaner);
   setLastBite({ owner, snake });
-  $("biter-name").textContent = "Bitten by "+(owned ? snakeName(snake) : owner ? `${owner}'s standard diamondback` : `a wild ${kind}`);
+  const name = "Bitten by "+(owned ? snakeName(snake) : owner ? `${owner}'s standard diamondback` : `a wild ${kind}`);
   const special = snake.epic ? "Epic "+words(snake.epic) : snake.rare ? "Rare "+words(snake.rare) : kind;
-  $("biter-traits").textContent = owned ? `${special} · Played by ${owner}` : "";
-  $("biter-open").hidden = !owned;
-  $("biter").hidden = false;
   $("result-biter").hidden = !owned;
-  offerEnds = performance.now()+(owned ? OFFER : 5000);
+  turns.say({
+    draw() {
+      $("biter-name").textContent = name;
+      $("biter-traits").textContent = owned ? `${special} · Played by ${owner}` : "";
+      $("biter-open").hidden = !owned;
+      $("biter").hidden = false;
+    },
+    erase() { $("biter").hidden = true; },
+    ms: owned ? OFFER : 5000,
+  });
 }
 
 /** Start a run with no fresh bite. The last one can still be opened. */
@@ -170,16 +177,16 @@ export function forgetBite() {
   $("biter").hidden = $("result-biter").hidden = true;
 }
 
-/** Keep the count current, and take the offer away when its time is up. */
-export function showPlaying({ hikers, snakes }: Playing, finished: boolean) {
+/** Keep the count current. */
+export function showPlaying({ hikers, snakes }: Playing) {
   const text = `${hikers} hiker${hikers===1 ? "" : "s"} · ${snakes} snake${snakes===1 ? "" : "s"}`;
   if ($("players-count").textContent!==text) $("players-count").textContent = text;
-  if (finished || performance.now()>offerEnds) $("biter").hidden = true;
 }
 
 /** `ask` asks the trail who is on it. The answer comes to `hearPlayers`. */
 export function setupProfiles(ask: () => void, me: () => string) {
   $("players-btn").onclick = ask;
+  $("menu-players").onclick = () => { $("menu").close(); ask(); };
   $("show-snakes").onclick = () => showRole("snakes",me());
   $("show-hikers").onclick = () => showRole("hikers",me());
   $("portrait-back").onclick = () => flip(-1);

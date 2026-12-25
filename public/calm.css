@@ -1,0 +1,136 @@
+/* Copyright 2026 James Trefry • SPDX-License-Identifier: MIT */
+
+/* What the screen says over the trail. From the top: the air, the great event,
+   and one message at a time, each below the last. What was just gained is
+   beside them. Nothing covers anything else, and `calm.ts` says when. */
+#above { --wide:min(440px,calc(100vw - 20px)); top:76px; left:0; right:0; z-index:3; display:grid; grid-template-columns:1fr var(--wide) 1fr; justify-items:center; align-items:start; gap:8px 12px; pointer-events:none }
+#above>* { grid-column:2; max-width:100%; border-radius:8px }
+@media(prefers-reduced-motion:no-preference) { #moment,#tip,#biter { animation:arrive .35s ease-out } }
+@keyframes arrive { from { opacity:0; transform:translateY(-8px) } }
+
+/* The air. The mark is the way home. */
+#gauge { width:min(330px,100%); padding:8px 14px; text-align:center; border:1px solid #fff2d324; background:var(--glass) }
+#gauge-bar { position:relative; height:12px; margin-bottom:5px; border-radius:3px; background:#fce8c131; outline:1px solid #fff2d355 }
+#gauge-air { height:100%; border-radius:3px; background:#8fe0cf; transition:width .2s linear }
+#gauge-home { position:absolute; top:-5px; bottom:-5px; width:4px; margin-left:-2px; border-radius:2px; background:var(--cream); box-shadow:0 0 0 2px #0b1e1c }
+#gauge-words { font-size:.94rem } #gauge-words::after { content:" "; white-space:pre } #gauge-numbers { font-size:.82rem; color:#d5e2d9; font-variant-numeric:tabular-nums; white-space:nowrap }
+#gauge.clear #gauge-words { color:#bff5e6 } #gauge.clear #gauge-air { opacity:.55 }
+#gauge.near { border-color:var(--gold) } #gauge.near #gauge-air { background:var(--gold) } #gauge.near #gauge-words { color:var(--gold) }
+#gauge.short { border-color:#ff7a5a; background:#3d1410ee } #gauge.short #gauge-air { background:#ff7a5a } #gauge.short #gauge-words { color:#ffb09a }
+
+/* The great event that is on. */
+#omen { padding:.35rem .9rem; text-align:center; border:1px solid #c79bff77; background:#241a3cee }
+/* What helps has been read, so only the name of the trouble stays. */
+.ail.brief.offered { display:none } .ail.brief { padding:4px 11px 7px 8px } .ail.brief svg { width:20px } .ail.brief em { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }
+@media(min-width:801px) and (min-height:501px) {
+  #omen { display:flex; align-items:baseline; gap:.7em; width:max-content; max-width:min(560px,calc(100vw - 560px)); white-space:nowrap }
+  #play.far #care-acts button { padding-block:.5em }
+}
+#omen strong { display:block; font-size:.9rem; color:#ecd4ff } #omen span { font-size:.82rem; color:#d8cdea }
+/* Its first message says the same, and more. */
+#above:has(#moment.omen:not([hidden])) #omen { display:none }
+#omen.danger { background:#7c1d12; border-color:#ff7a5a }
+
+/* One message at a time. */
+#moment,#tip,#biter { background:var(--glass); border:1px solid #fff2d324 }
+#moment { --rare:#ffd58c; padding:.55rem 1.1rem .7rem; text-align:center }
+#moment small { float:none; display:block; color:var(--rare); font-size:.7rem; letter-spacing:.16em }
+#moment strong { display:block; font:900 clamp(1.25rem,3.2vw,1.8rem)/1.15 Impact,"DIN Condensed","Arial Black",sans-serif; text-transform:uppercase; letter-spacing:.02em; color:var(--cream) }
+#moment span { display:block; font-size:.92rem }
+#moment.rank strong,#moment.rarity-4 strong { color:var(--gold) }
+#moment.omen { --rare:#dcb6ff } #moment.lost { --rare:#ff9f82 } #moment.banked { --rare:#9bebc9 }
+#moment.tale { --rare:#ffcf9a } #moment.tale>span { font-size:1.02rem; line-height:1.45 } #moment .wobble { margin:.4rem 0 0 } #moment .wobble span { display:inline-block }
+#tip:not([hidden]),#biter:not([hidden]) { display:flex; align-items:center; gap:1rem; padding:.7rem .9rem }
+#tip { border-color:var(--gold) } #tip strong { display:block; color:var(--gold) } #tip span { font-size:.88rem }
+#biter { border-color:#ff8a5c; background:#2a1712f2 } #biter strong { display:block } #biter span { font-size:.86rem; color:#ffd9c4 }
+#tip button,#biter button { flex-shrink:0; min-height:44px; color:#19221c; background:var(--gold); border:0; font-weight:800; pointer-events:auto }
+#biter button { background:#ffb48f }
+
+/* What was just gained, or said. */
+#toasts { grid-column:3; grid-row:1 / span 9; justify-self:end; display:grid; gap:6px; width:min(250px,100%); padding-right:clamp(10px,2vw,24px) }
+.toast { display:flex; align-items:center; gap:.6rem; padding:.45rem .7rem; border-left:3px solid var(--rare,#ffb656); border-radius:4px; background:var(--glass); font-size:.78rem; transition:opacity .4s }
+.toast strong { display:block; font-size:.87rem; color:var(--rare,#fff2d3) } .toast span { color:#cbd8ce }
+.toast.scare { --rare:#ff9f82 } .toast.omen { --rare:#dcb6ff } .toast.gone { opacity:0 }
+.toast.say { --rare:#a9ddca } .toast.say span { color:var(--cream); font-size:.87rem }
+.toast canvas { width:40px; height:40px; flex-shrink:0 }
+
+/* While somebody has to see what is in front of them. What people say is in the cards. */
+#play.careful #speech { visibility:hidden }
+
+/* On a far world: the place, the bites, and the pack. The journal has the rest,
+   and the menu has the other form, who is playing, and the way out. */
+#play.far :is(#hint,#players-btn,#leave,#morph-btn,#stats-toggle,#balance,#honors,#kit,#protection,#stamina.full) { display:none }
+#play.far #stats { min-width:0; width:max-content; max-width:280px; padding:9px 13px }
+#play.far #objective { font-size:.98rem }
+.bites { letter-spacing:.12em; color:#ffb09a }
+#slots { margin-top:6px }
+#slot-row { display:grid; grid-template-columns:repeat(8,20px); gap:4px }
+#slot-row i { height:20px; display:flex; justify-content:center; align-items:end; gap:2px; padding:2px; border:1px solid var(--line); border-radius:4px }
+#slot-row .packed { background:linear-gradient(90deg,transparent 42%,#fff2d355 0 58%,transparent 0),#fff2d333 }
+/* A rarer find is taller, and has its color. */
+#slot-row b { width:4px; height:5px; border-radius:1px; background:var(--rare,#fff2d3) }
+#slot-row .rarity-1 { height:7px } #slot-row .rarity-2 { height:9px } #slot-row .rarity-3 { height:11px } #slot-row .rarity-4 { height:14px }
+/* The slots say it. This is for a screen reader, and for a pack that is full. */
+#slot-note.full { display:block; margin-top:3px; font-size:.76rem; color:#ffd58c }
+
+@media(min-width:801px) and (not (pointer:coarse)) {
+  /* Nothing else is at the bottom here, so what to do now can be lower. */
+  #play.far #guide:not(:has(#doors:not([hidden]))) { bottom:clamp(10px,2vw,24px) }
+}
+/* The valley's buttons can take two rows, and its panel is wide. */
+@media(min-width:801px) and (max-width:1224px) and (min-height:501px) { #play:not(.far) #above { --wide:340px; top:132px } }
+@media(min-width:801px) and (max-width:1000px) and (min-height:501px) { #play:not(.far) #above { grid-template-columns:320px var(--wide) 1fr } }
+@media(min-width:801px) and (max-width:920px) and (min-height:501px) { #play.far #above { top:132px } }
+
+/* On a smaller screen the requests are in the journal, and danger folds the valley's panel. */
+@media(max-width:1100px),(max-height:700px) {
+  #gauge { width:min(300px,100%) }
+  #tasks,.careful #stats>:is(#legend,#banked,#honors,.track) { display:none }
+  /* In danger the medicines stay, in one row with what else there is to do. How somebody feels, they feel. */
+  .careful #ails,.careful #care-acts button:nth-child(n+2) { display:none }
+  .careful #guide { display:flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:6px } .careful #status { flex:0 0 auto; margin:0 calc(50% - 90px) }
+}
+@media(min-width:801px) and (max-width:1300px) and (min-height:501px) { #play.careful #stats { min-width:0; max-width:calc(25vw - 28px) } }
+
+/* On a phone there is one column, and the cards come last in it. */
+@media(max-width:800px) and (min-height:501px) {
+  /* `panels.ts` keeps the height of the panel, whatever is in it. */
+  #above,#play.far #above { top:calc(clamp(10px,2vw,24px) + var(--panel,110px) + 8px) }
+  #play.careful #stats>:is(#balance,#protection) { display:none }
+  #play.far #stats { max-width:calc(100vw - 84px) }
+  #toasts { grid-column:2; grid-row:auto; justify-self:center; width:min(300px,100%); padding:0 }
+  .toast:nth-child(n+3) { display:none }
+  #status:not(:empty) { padding:6px 13px; font-size:.92rem }
+  /* In danger the medicine is beside the ring for walking, so that the rest stays below the middle. */
+  .careful #guide { left:10px; right:10px; width:auto; max-width:none; transform:none } .careful #status { margin-bottom:0 }
+  .careful #care { position:absolute; right:0; top:calc(100% + 8px); margin:0 } .careful #care-now { min-width:0; width:200px; padding:6px 12px 10px }
+  .careful #care-acts button { max-width:200px; min-height:44px; padding:5px 11px; font-size:.86rem }
+  .right-pad.careful #care { right:auto; left:0 }
+}
+/* A phone on its side is short: the news starts at the top, between the panel and the menu. */
+@media(max-height:500px) {
+  #play #above { --wide:330px; grid-template-columns:1fr var(--wide) 1fr; top:8px; row-gap:6px }
+  #gauge,#omen { padding-block:4px } #play #stats { padding-block:7px }
+  #play #toasts { margin-top:62px }
+  .toast:nth-child(n+3) { display:none }
+  /* What to do is between the two thumbs. The medicine is over the right one, and what ails somebody over the left. */
+  #play #guide { bottom:8px; left:230px; right:230px; width:auto; max-width:none; transform:none } #play #status { margin-bottom:6px }
+  #care-acts { position:absolute; left:calc(100% + 24px); bottom:121px; width:190px; justify-content:flex-end } #care-acts button { min-height:44px; padding:5px 11px; font-size:.86rem }
+  #ails { position:absolute; right:calc(100% + 14px); bottom:174px; width:200px; justify-content:flex-start } #ails .ail:not(:only-child) em { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }
+  .right-pad #care-acts { left:auto; right:calc(100% + 24px); justify-content:flex-start } .right-pad #ails { right:auto; left:calc(100% + 14px); justify-content:flex-end }
+  .careful #care-now { position:absolute; left:calc(100% + 24px); bottom:121px; min-width:0; width:190px; padding:6px 12px 10px } .right-pad.careful #care-now { left:auto; right:calc(100% + 24px) }
+  #play:has(#care:not([hidden])) .toast:nth-child(n+2) { display:none }
+  #play.careful:not(.far) #stats>:is(#balance,#protection,#meters) { display:none }
+}
+/* A small phone on its side: the news is between the panel and the menu, and there is nothing beside it. */
+@media(max-height:500px) and (max-width:760px) {
+  #play { --ring:140px }
+  #play #above { grid-template-columns:min(245px,38vw) minmax(0,1fr) 76px; column-gap:0 }
+  #play #toasts { grid-column:2; grid-row:auto; justify-self:center; margin-top:0; padding:0 }
+  #play:has(:is(#moment,#tip,#biter):not([hidden])) #toasts { display:none }
+  /* The medicine is over the ring for walking, in place of what it is for. */
+  #play #guide { left:165px; right:181px } #play.right-pad #guide { left:181px; right:165px }
+  #play #care-acts,#play.careful #care-now { left:-152px; right:auto; bottom:152px; width:204px } #play #care-acts { justify-content:flex-start } #care:has(#care-acts button) #ails { display:none }
+  #play.careful :is(#care-acts,#care-now) { width:150px } .careful #care-acts button { font-size:.8rem; line-height:1.25 }
+  #play.right-pad #care-acts,#play.right-pad.careful #care-now { left:auto; right:-152px } #play.right-pad #care-acts { justify-content:flex-end }
+}
