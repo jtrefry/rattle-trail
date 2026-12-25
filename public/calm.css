@@ -13,7 +13,7 @@
 #gauge-bar { position:relative; height:12px; margin-bottom:5px; border-radius:3px; background:#fce8c131; outline:1px solid #fff2d355 }
 #gauge-air { height:100%; border-radius:3px; background:#8fe0cf; transition:width .2s linear }
 #gauge-home { position:absolute; top:-5px; bottom:-5px; width:4px; margin-left:-2px; border-radius:2px; background:var(--cream); box-shadow:0 0 0 2px #0b1e1c }
-#gauge-words { font-size:.94rem } #gauge-words::after { content:" "; white-space:pre } #gauge-numbers { font-size:.82rem; color:#d5e2d9; font-variant-numeric:tabular-nums; white-space:nowrap }
+#gauge-words { display:inline-block; font-size:.94rem } #gauge-words::after { content:" "; white-space:pre } #gauge-numbers { font-size:.82rem; color:#d5e2d9; font-variant-numeric:tabular-nums; white-space:nowrap }
 #gauge.clear #gauge-words { color:#bff5e6 } #gauge.clear #gauge-air { opacity:.55 }
 #gauge.near { border-color:var(--gold) } #gauge.near #gauge-air { background:var(--gold) } #gauge.near #gauge-words { color:var(--gold) }
 #gauge.short { border-color:#ff7a5a; background:#3d1410ee } #gauge.short #gauge-air { background:#ff7a5a } #gauge.short #gauge-words { color:#ffb09a }

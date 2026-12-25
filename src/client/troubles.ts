@@ -167,7 +167,8 @@ export function createTroubles(puffs: Puffs,still: boolean,noise: (what: Noise,a
     /** Whoever is cold, burned, coughing, helping, or helped has no hand for a staff. It waits on the pack. */
     emptied<P extends Patient>(person: P,treated: boolean): P {
       const {health,kit}=person;
-      if (!health || !kit || !(health.care || treated || health.ails.some(one=>one.kind!=="bite") || (health.sip && health.sip.id!=="last" && trailTime()-health.sip.at<(health.sip.id==="frost" ? 1e4 : SIPPING)))) return person;
+      const sip=health?.sip && health.sip.id!=="last" && trailTime()-health.sip.at<(health.sip.id==="frost" ? 1e4 : SIPPING);
+      if (!kit || !(treated || health?.care || health?.ails.some(one=>one.kind!=="bite") || sip)) return person;
       return {...person,kit:{...kit,hand:"empty"}};
     },
     /** Whether they kneel to reach a leg. */
@@ -185,7 +186,8 @@ export function createTroubles(puffs: Puffs,still: boolean,noise: (what: Noise,a
       if (!actor.bones?.size || !actor.marks) return;
       const now=trailTime(), health=person.health;
       if (!actor.feels) {
-        if (!health) return;
+        // Bites are counted apart, so somebody who is only bitten has no other record.
+        if (!health && !person.bites) return;
         actor.feels=feel(actor);
       }
       const feels=actor.feels, marks=actor.marks, down=Boolean(actor.fallen);
@@ -212,14 +214,14 @@ export function createTroubles(puffs: Puffs,still: boolean,noise: (what: Noise,a
       const hug=ease("hug",afoot && chill && !hacking ? 1-.45*run : 0,.18);
       const shade=ease("shade",afoot && burn && !hacking && !(chill && !right) ? 1-.75*run : 0,.18);
       const chest=ease("chest",cough && afoot && !hacking && !chill ? .9-.6*stride : 0,.2);
-      const leg=ease("leg",bite && afoot && !hacking && !chill && !burn && !cough && (actor.crouch ?? 0)<.2 ? 1-stride : 0,.22);
+      const leg=ease("leg",bite && afoot && !hacking && !chill && !burn && !cough && (actor.crouch ?? 0)<.2 ? 1-.3*stride-.7*run : 0,.22);
 
       // ---- The body ----
       if (bite) {
-        // A bitten leg is spared at every step, and held at every stop.
+        // A bitten leg is spared at every step, and held all the way, except by somebody who runs.
         const spare=whereIs(actor,"L_Foot")!.z-whereIs(actor,"R_Foot")!.z, sore=Math.min(1.3,bite);
-        lean(actor,"Spine1",.34*leg*sore+.05*sore,0,stride*sore*(.05+.24*THREE.MathUtils.clamp(-spare,0,.45)));
-        lean(actor,"Neck",-.16*leg*sore);
+        lean(actor,"Spine1",.42*leg*sore+.05*sore,0,stride*sore*(.07+.36*THREE.MathUtils.clamp(-spare,0,.45)));
+        lean(actor,"Neck",-.20*leg*sore);
       }
       if (chill) {
         const fit=still ? 0 : (.55+.45*Math.sin(time*1.9+actor.group.id))*chill, fast=Math.sin(time*67), slow=Math.sin(time*53+1);
@@ -270,8 +272,8 @@ export function createTroubles(puffs: Puffs,still: boolean,noise: (what: Noise,a
         hand(actor,"R",knee.add(new V(-.03,.055,.10)),[.25,-.8,.45],[.1,-.35,-.9],leg*Math.min(1,bite),.35,[-1,-.1,-.5]);
       } else if (leg && left) {
         // The other hand has the staff to lean on.
-        const thigh=whereIs(actor,"R_Calf")!.lerp(whereIs(actor,"R_Thigh")!,.55);
-        hand(actor,"L",thigh.add(new V(.10,.06,.19)),[-.62,-.72,.0],[0,-.25,-1],leg*Math.min(1,bite),.3,[1,-.2,.5]);
+        const thigh=whereIs(actor,"R_Calf")!.lerp(whereIs(actor,"R_Thigh")!,.42);
+        hand(actor,"L",thigh.add(new V(.045,.05,.17)),[-.55,-.78,.1],[0,-.25,-1],leg*Math.min(1,bite),.3,[1,-.2,.5]);
       }
       if (caring && health?.care) tend(actor,person,other,feels,time);
 

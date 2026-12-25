@@ -58,7 +58,7 @@ Before you go, you pack. This is the heart of every trip.
 - **Tonics take no space.** They hang from your belt.
 - **Pack in one tap.** The game remembers your last kit for each world.
 - **Your first trip comes already packed.** You choose for yourself from the second trip on. Whatever you had already chosen stays in, and so do your medicines. What you only brought home stays behind.
-- **The Outfitter has a stall by the ring.** The four newest kits for a world stand on the board, each with how long that hiker was away, and how it went. **The Outfitter never says whose they are,** except that one of them was yours. One tap packs the same.
+- **The Outfitter has a stall by the ring.** The four newest kits for a world stand on the board, each with how long that hiker was away, and how it went. **The Outfitter never says whose they are,** except that one of them was yours. One tap packs the same, or as much of it as you own. The Outfitter is always "they".
 
 ### What each item does
 

@@ -3,7 +3,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import * as THREE from "three";
 import { TROUBLES, ailsOf, treatments } from "../src/client/care.ts";
+import { learn, relax, whereIs } from "../src/client/limbs.ts";
+import { createTroubles } from "../src/client/troubles.ts";
 import { ownTime } from "../src/client/sips.ts";
 
 const ail=kind=>({kind,left:.5});
@@ -68,4 +71,49 @@ test("a tonic is over when its world is left, and a slow machine has it too",()=
   assert.deepEqual(at(7000,{ails:[],worn:[],sip}),{id:"dusk",at:7000});
   assert.equal(at(8000,null,null),null);
   assert.equal(at(8100,null),null);
+});
+
+/** A body with only the bones that a pose needs, standing straight. */
+function body() {
+  const model=new THREE.Group(), group=new THREE.Group(), marks={bitten:{value:new THREE.Vector2()}};
+  for (const name of ["frost","burn","salve"]) marks[name]={value:0};
+  const bone=(name,on,x,y,z=0)=>{ const one=new THREE.Bone(); one.name="Bip01_"+name; one.position.set(x,y,z); on.add(one); return one; };
+  const pelvis=bone("Pelvis",model,0,1), spine=bone("Spine2",bone("Spine1",bone("Spine",pelvis,0,.1),0,.12),0,.12), neck=bone("Neck",spine,0,.15), head=bone("Head",neck,0,.1);
+  for (const [side,out] of [["L",1],["R",-1]]) {
+    bone(side+"Eye",head,.03*out,.08,.09);
+    bone(side+"_Foot",bone(side+"_Calf",bone(side+"_Thigh",pelvis,.1*out,0),0,-.45),0,-.45);
+    bone(side+"_Hand",bone(side+"_Forearm",bone(side+"_UpperArm",bone(side+"_Clavicle",spine,.05*out,.1),.12*out,0),.27*out,0),.25*out,0);
+  }
+  group.add(model);
+  const actor={group,marks,stride:0};
+  learn(actor,model);
+  return actor;
+}
+
+test("each trouble shows on the body, also when it is the only thing wrong",()=>{
+  const quiet={emit(){},ripple(){}}, camera=new THREE.PerspectiveCamera();
+  /** Where the hands and the head end up, and what is on the skin. */
+  const after=(health,bites,still)=>{
+    const actor=body(), troubles=createTroubles(quiet,still,()=>{}), person={id:"them",x:0,z:0,bites,health};
+    for (let i=0;i<40;i++) { relax(actor); troubles.pose(actor,person,null,false,.05,i*.05,camera); }
+    actor.group.updateMatrixWorld(true);
+    const {frost,burn,bitten}=actor.marks;
+    return {at:["L_Hand","R_Hand","Head"].flatMap(name=>whereIs(actor,name).toArray()),skin:[frost.value,burn.value,bitten.value.x,bitten.value.y]};
+  };
+  const well={ails:[],worn:[]}, sick=kind=>({ails:[ail(kind)],worn:[]});
+  for (const still of [false,true]) {
+    const poses=[after(well,0,still),after(null,1,still),after(sick("chill"),0,still),after(sick("burn"),0,still),after(sick("cough"),0,still)];
+    assert.ok(poses[1].skin[2]>.9,"a bite has its mark");
+    assert.ok(after(null,2,still).skin[3]>.9,"and so has the second one");
+    assert.ok(poses[2].skin[0]>.5 && poses[3].skin[1]>.5);
+    // Nobody needs the colors: no two of them stand alike.
+    poses.forEach((one,i)=>poses.slice(0,i).forEach((other,j)=>assert.ok(Math.hypot(...one.at.map((at,k)=>at-other.at[k]))>.1,`${i} looks like ${j}`)));
+  }
+});
+
+test("whoever is helped puts their staff away, and somebody who limps leans on it",()=>{
+  const {emptied}=createTroubles({emit(){},ripple(){}},false,()=>{}), kit={hand:"staff"}, person={id:"them",x:0,z:0,bites:1,health:null,kit};
+  assert.equal(emptied(person,false).kit.hand,"staff");
+  assert.equal(emptied(person,true).kit.hand,"empty");
+  assert.equal(emptied({...person,bites:0,health:{ails:[ail("burn")],worn:[]}},false).kit.hand,"empty");
 });
