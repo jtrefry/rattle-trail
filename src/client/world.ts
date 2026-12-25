@@ -1147,7 +1147,6 @@ function syncActors(scene: THREE.Scene, actors: Actors, avatars: Avatars, clips:
       const rolls = able && !busy && poseRoll(actor,person.rolledAt ? (trailTime()-person.rolledAt)/1000 : -1,reduceMotion);
       if (able && !busy && !rolls && person.jumping) poseLeap(actor,leapt(person),lightness(underfoot.gravity));
       const free = !busy && !actor.tool && !patient.health?.care && !treated;
-      if (cue?.hand && actor.mixer && !actor.fallen) giveHand(actor,cue.hand,cue.steady ?? 1);
       const crown=cue?.head && actor.group.getObjectByName("Bip01_Head");
       if (cue?.head && crown) {
         crown.updateWorldMatrix(true,false);
@@ -1157,6 +1156,8 @@ function syncActors(scene: THREE.Scene, actors: Actors, avatars: Avatars, clips:
       sips.pose(actor,patient,dt,frame,free,bodies.light,state.you.there?.id ?? "valley",person.self ? bodies.eyes : null);
       poseHang(actor,reduceMotion ? 0 : frame);
       if (able && actor.floats) { poseFloat(actor,time); actor.late=true; }
+      // After the arms of somebody who is cold, who can still wave.
+      if (cue?.hand && able && !busy) giveHand(actor,cue.hand,cue.steady ?? 1);
       carrySail(actor,scene,Boolean(person.leaf) && !actor.fallen);
       if (person.along) slingSail(actor);
       else if (able && busy) {

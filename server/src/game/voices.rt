@@ -20,7 +20,7 @@ use super::out::Out;
 use super::state::{Game, Key, Player};
 use super::talk::phrase;
 use super::util::{dist, Pt};
-use super::worlds::{of, Act};
+use super::worlds::{hither, of, yon, Act};
 
 /// How fast sound runs, in meters a second. It is slow enough to watch.
 const SPEED: f64 = 34.0;
@@ -38,10 +38,10 @@ const LATE: f64 = 24_000.0;
 pub static SEATS: [Pt; 2] = [Pt { x: 15050.0, z: 44.0 }, Pt { x: 15150.0, z: 44.0 }];
 const SEAT: f64 = 2.0;
 
-/// The big lamps at the two camps.
-static HITHER_LAMP: [Pt; 1] = [Pt { x: 18007.0, z: 5.0 }];
-static YON_LAMP: [Pt; 1] = [Pt { x: 21007.0, z: 5.0 }];
-const LAMP: f64 = 3.4;
+/// The big lamps at the two camps, and how near one has to be to the handle.
+static HITHER_LAMP: [Pt; 1] = [hither::LAMP];
+static YON_LAMP: [Pt; 1] = [yon::LAMP];
+pub const LAMP: f64 = 2.6;
 /// How long a lamp has to cool before the same hiker can flash it again.
 const COOLS: f64 = 3000.0;
 /// What a lamp sends when nobody said anything.
@@ -74,8 +74,8 @@ struct Line {
 static LINES: [Line; 4] = [
     whisper(SEATS_AT.0, SEATS_AT.1, 1),
     whisper(SEATS_AT.1, SEATS_AT.0, 0),
-    lamp("hither", 18007.0, "yon", 21007.0, "lamp-yon"),
-    lamp("yon", 21007.0, "hither", 18007.0, "lamp-hither"),
+    lamp(("hither", hither::LAMP), ("yon", yon::LAMP), "lamp-yon"),
+    lamp(("yon", yon::LAMP), ("hither", hither::LAMP), "lamp-hither"),
 ];
 const SEATS_AT: (Pt, Pt) = (Pt { x: 15050.0, z: 44.0 }, Pt { x: 15150.0, z: 44.0 });
 
@@ -84,9 +84,8 @@ const fn whisper(from: Pt, to: Pt, spot: usize) -> Line {
 }
 
 /// Light takes a fifth of a second from one twin to the other.
-const fn lamp(world: &'static str, x: f64, other: &'static str, to: f64, waits: &'static str) -> Line {
-    let (from, to) = (Pt { x, z: 5.0 }, Pt { x: to, z: 5.0 });
-    Line { how: "lamp", from: (world, from), to: (other, to), speak: LAMP, hear: f64::INFINITY, takes: 0.2, waits: (waits, 0) }
+const fn lamp(from: (&'static str, Pt), to: (&'static str, Pt), waits: &'static str) -> Line {
+    Line { how: "lamp", from, to, speak: LAMP, hear: f64::INFINITY, takes: 0.2, waits: (waits, 0) }
 }
 
 /// What a player has to do with all this.
@@ -453,7 +452,7 @@ mod tests {
         assert_eq!((story.id, story.act), ("lamp", FLASHES));
         message(&mut game, 1, "{\"type\":\"act\",\"id\":\"lamp\"}");
         assert_eq!(carried_to(&game, 2)[0].0, "lamp");
-        game.now += 12_000.0;
+        game.now += 16_000.0;
         game.play_scenes();
         assert!(game.player(1).unwrap().knows("hither/lamp"));
     }

@@ -10,6 +10,7 @@ import { layered, matte, painted, put } from "../props.ts";
 import { archShape, pool, ranges } from "../vista.ts";
 import { garden, slowPost } from "../hither/life.ts";
 import { bedsOf, greenDots, keepersOf } from "../hither/gardens.ts";
+import { handle } from "../hither/handle.ts";
 import { bigLamp } from "../hither/lamp.ts";
 import { lightLamps } from "../hither/lamps.ts";
 import { noticeStone } from "../hither/notes.ts";
@@ -122,13 +123,15 @@ function build(stage: Stage) {
   group.add(brine.mesh);
   const third=thirdShadow(stage), post=mail(stage,{x:X+463,z:-10.8}), serve=counter(stage);
   silver(stage);
-  const introduce=penPals(stage,sky.theirs,POST,null), flash=bigLamp(stage,{x:X,z:0},"yon"), lamps=lightLamps(stage,"yon"), dots=greenDots(stage,"yon");
+  const introduce=penPals(stage,sky.theirs,POST,null), bar=handle(stage,{x:X,z:0}), flash=bigLamp(stage,{x:X,z:0},"yon",bar);
+  const lamps=lightLamps(stage,"yon",bar), dots=greenDots(stage,"yon");
   return (now: Now)=>{
     sky.follow(now);
     introduce(now);
     flash(now);
     lamps(now);
     dots(now);
+    bar.follow(now);
     brine.flow(now.time);
     // It is taller than the haze is deep, so it has to go by itself.
     const seen=1-rise(85,140,Math.abs(now.focus.x-ARCH.x));

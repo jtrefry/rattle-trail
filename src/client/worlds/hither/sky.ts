@@ -10,9 +10,10 @@
 import * as THREE from "three";
 import { rise, speck } from "../painter.ts";
 import type { Light, Now, Stage } from "../painter.ts";
-import { matte, put, tent } from "../props.ts";
+import { limb, matte, put, tent } from "../props.ts";
 import { playing } from "../scene.ts";
 import { SHEER } from "../vista.ts";
+import { HANDLE, LAMP } from "./places.ts";
 import { faraway } from "./faraway.ts";
 import { BLUE, fieldOf, GOLD, oneThenSix } from "./lights.ts";
 import { FRIENDS } from "./sign.ts";
@@ -270,9 +271,6 @@ function stars() {
   return field;
 }
 
-/** How high the middle of the big lamp is. Whoever works it can look over it, at the world that answers. */
-export const LAMP_UP=1.4;
-
 /** Each camp has a tent, and a lamp large enough to be seen from another planet. */
 export function camp(canvas: number): THREE.Object3D {
   const all=new THREE.Group(), iron=matte(0x3b4146,{metalness:.5,roughness:.45}), home=tent(canvas);
@@ -288,10 +286,13 @@ export function camp(canvas: number): THREE.Object3D {
   const head=new THREE.Group();
   put(head,new THREE.SphereGeometry(1,24,12,0,2*Math.PI,0,1.15),matte(0xc9cfcf,{side:THREE.DoubleSide,metalness:.3,roughness:.4})).rotation.x=-Math.PI/2;
   put(head,new THREE.SphereGeometry(.24,14,10),matte(0xffedc4,{emissive:0xffc766,emissiveIntensity:2.4}),0,0,-.45).castShadow=false;
-  head.position.set(0,LAMP_UP,0);
+  head.position.set(0,LAMP.high,0);
   head.lookAt(TWIN.clone().multiplyScalar(50).add(head.position));
   lamp.add(head);
-  lamp.position.set(7,0,6.4);
+  lamp.position.set(LAMP.x,0,LAMP.z);
   all.add(lamp);
+  // It is worked from here, by a cord, so that nobody has to stand in the light.
+  put(all,new THREE.CylinderGeometry(.05,.07,1.25,8),iron,HANDLE.x,.6,HANDLE.z);
+  put(all,limb([[HANDLE.x,1.2,HANDLE.z],[HANDLE.x+.02,1.12,HANDLE.z+1.4],[LAMP.x-.34,LAMP.high,LAMP.z-.88]],.012,.012,4,12),iron).castShadow=false;
   return all;
 }

@@ -41,13 +41,20 @@ const fn at(x: f64, z: f64) -> Pt {
 }
 
 const CAMP: Pt = at(0.0, 0.0);
-const LAMP: Pt = at(7.0, 5.0);
+/// Where the handle of the big lamp is. The lamp itself stands south of it, so
+/// that nobody has it between them and the other world.
+pub const LAMP: Pt = at(6.2, 3.2);
 const SLATE: Pt = at(180.0, -14.0);
 const SLATE_WIDE: f64 = 50.0;
 const STAIRS: Pt = at(372.0, 84.0);
 const POST: Pt = at(460.0, 8.0);
 /// A hollow in the stone beside the ring there, worn by two snakes at once.
 const NEST: Pt = at(455.2, 4.2);
+
+/// The three beds of stones on the Slate: a ring, a serpent, and a zigzag.
+/// What is sown in them can be read from Yon, so nothing else grows there.
+pub const BEDS: [Pt; 3] = [at(160.0, -36.0), SERPENT_BED, at(178.0, 16.0)];
+const SERPENT_BED: Pt = at(196.0, -36.0);
 
 /// How many days there have been, counted from a sunrise.
 fn turns(now: f64) -> f64 {
@@ -258,7 +265,7 @@ static MOMENTS: [Moment; 12] = [
         when: &[When::Hiker, When::Dial(0, -1.0, 0.0)],
         says: "You wave, for no reason, at nobody. Beside you, the Lookers put up a foot each, and wave as well. Then, on the other world, very small, so do theirs.",
         scene: 18.0,
-        steps: &[step("wave", 0.0), step("beside", 1.2), step("there", 5.0), tells("waved", 8.5)],
+        steps: &[step("wave", 0.0), step("beside", 1.2), step("there", 5.0), tells("waved", 11.0)],
         ..moment("wave", Kind::Secret, CAMP)
     },
     Moment {
@@ -267,8 +274,8 @@ static MOMENTS: [Moment; 12] = [
         hold: 5.0,
         when: &[When::Hiker, When::Crouched],
         says: "Now the other world is below you, enormous, with weather on it, and you are the one hanging from the ceiling. Your hat falls off. Up.",
-        scene: 16.0,
-        steps: &[step("over", 0.0), step("hat", 5.0), tells("below", 7.5)],
+        scene: 18.0,
+        steps: &[step("over", 0.0), step("hat", 5.0), tells("below", 10.0)],
         ..moment("ceiling", Kind::Secret, STAIRS)
     },
     // The Mirror on Yon shows which of the three beds to sow. Nothing here does.
@@ -278,16 +285,17 @@ static MOMENTS: [Moment; 12] = [
         when: &[When::Hiker, When::Crouched],
         says: "You press seeds into the bed that has the shape you saw on the Mirror. They come up at once, and they glow. Far over your head, something flashes: the next shape. This conversation began long before you got here, and it is going very well.",
         scene: 60.0,
-        steps: &[step("sown", 0.0), step("up", 1.2), step("next", 15.0), tells("answered", 20.0)],
+        steps: &[step("sown", 0.0), step("up", 1.2), step("next", 15.0), tells("answered", 21.0)],
         ..moment("sown", Kind::Secret, SERPENT_BED)
     },
     // Whoever does the repairs. It is night on Yon while it is day here.
     Moment {
         act: voices::FLASHES,
+        range: voices::LAMP,
         when: &[When::Hiker, When::Dial(0, 0.1, 1.0)],
         says: "You flash the big lamp, and feel silly. On the dark side of the other world, a light flashes back. Somebody is standing beside it, with a toolbox, waving. You look for them on the list of players. They are not on it.",
         scene: 32.0,
-        steps: &[step("flash", 0.0), step("answer", 4.5), step("waves", 8.5), tells("toolbox", 11.0)],
+        steps: &[step("flash", 0.0), step("answer", 4.5), step("waves", 8.5), tells("toolbox", 15.0)],
         ..moment("lamp", Kind::Trace, LAMP)
     },
     // The living things.
@@ -306,7 +314,7 @@ static MOMENTS: [Moment; 12] = [
         says: "You stand beside it, and look where it is looking. After a while, it moves over to make room.",
         hint: "Stand beside a Looker for a while.",
         scene: 12.0,
-        steps: &[step("room", 0.3), tells("made", 3.2)],
+        steps: &[step("room", 0.3), tells("made", 5.0)],
         ..moment("looker-2", Kind::Life("Lookers", 2), CAMP)
     },
     Moment {
@@ -318,11 +326,10 @@ static MOMENTS: [Moment; 12] = [
         wobble: "we asked what they talk about. they said shh",
         hint: "Find the other Looker at night, and see what it sees.",
         scene: 20.0,
-        steps: &[step("blinks", 0.5), step("back", 4.0), tells("always", 8.0)],
+        steps: &[step("blinks", 0.5), step("back", 4.0), step("always", 7.0), tells("told", 11.0)],
         ..moment("looker-3", Kind::Life("Lookers", 3), CAMP)
     },
 ];
-const SERPENT_BED: Pt = at(196.0, -36.0);
 
 fn tower(x: f64, z: f64, size: f64) -> Thing {
     Thing { size, turn: x, ..thing("lagoon-tower", at(x, z), 4.0 * size) }
@@ -335,9 +342,6 @@ pub fn things() -> Vec<Thing> {
         thing("curtain", at(38.0, 19.0), 0.0),
         thing("family-stone", at(364.0, 60.5), 0.5),
         thing("stairs", STAIRS, 0.0),
-        thing("ring-bed", at(160.0, -36.0), 0.0),
-        thing("serpent-bed", SERPENT_BED, 0.0),
-        thing("zigzag-bed", at(178.0, 16.0), 0.0),
         // Old reefs round the lagoon, and one tree in it. Whoever comes
         // through the ring sees the other world between them.
         thing("islet", at(30.0, -13.5), 2.0),
@@ -347,6 +351,7 @@ pub fn things() -> Vec<Thing> {
         tower(100.0, 27.0, 1.2),
     ];
     out.extend(gardens::things("hither"));
+    out.extend(["ring-bed", "serpent-bed", "zigzag-bed"].into_iter().zip(BEDS).map(|(kind, at)| thing(kind, at, 0.0)));
     let keep = keep();
     let mut grow = |seed: u32, kind: &'static str, count: u32, over: Area, wide: f64, sizes: (f64, f64)| {
         out.extend(scatter(&Scatter { seed, kind, count, over, wide, sizes }, &TRAILS, &keep, 5.0));
@@ -364,12 +369,13 @@ pub fn things() -> Vec<Thing> {
 fn keep() -> Vec<Pt> {
     // Nothing stands in the lagoon, or between the ring and the other world.
     let lagoon = (0..13).flat_map(|step| (0..5).map(move |row| at(4.0 + 8.0 * f64::from(step), -34.0 + 8.0 * f64::from(row))));
-    let mut out = vec![CAMP, at(0.0, -6.0), LAMP, POST, NEST, at(160.0, -36.0), at(178.0, 16.0)];
+    let mut out = vec![CAMP, at(0.0, -6.0), LAMP, POST, NEST];
     // Somebody stands beside a Looker all night, and wants to see what it sees.
     out.extend((0..2).flat_map(|which| {
         let looker = creature(which, 0.75 * YEAR);
         [looker, pt(looker.x + 5.0, looker.z), pt(looker.x + 10.0, looker.z - 1.5)]
     }));
+    out.extend(BEDS);
     out.extend(lagoon);
     out.extend(GARDENS);
     out.extend(gardens::things("hither").iter().map(|thing| thing.at));

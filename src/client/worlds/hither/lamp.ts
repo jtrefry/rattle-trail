@@ -8,15 +8,15 @@ import { rise } from "../painter.ts";
 import type { Now, Stage } from "../painter.ts";
 import { playing } from "../scene.ts";
 import { flashes } from "./faraway.ts";
+import type { Handle } from "./handle.ts";
 import { neighbor } from "./neighbor.ts";
-import { LAMP_UP, TWIN } from "./sky.ts";
+import { LAMP } from "./places.ts";
+import { TWIN } from "./sky.ts";
 
-/** Where the lamp stands, from the middle of the camp, and how high its flame is. The server's `LAMP` is where somebody stands to reach it. */
-export const LAMP={x:7,z:6.4,high:LAMP_UP};
-/** The way from behind the tent to the lamp, and round it to where its handle is. */
-const PATH=[[-7.6,-4.4],[-2.2,1.8],[2.6,5.4],[5.6,7.2]] as const;
+/** The way from behind the tent to the handle. */
+const PATH=[[-7.6,-4.4],[-2.6,1.4],[2.4,3.4],[6.2,3.1]] as const;
 
-export function bigLamp({group,cast,sound,height}: Stage,middle: { x: number; z: number },here: "hither" | "yon") {
+export function bigLamp({group,cast,sound,height}: Stage,middle: { x: number; z: number },here: "hither" | "yon",handle: Handle) {
   const flame=new THREE.Vector3(middle.x+LAMP.x,height(middle.x,middle.z)+LAMP.high,middle.z+LAMP.z).addScaledVector(TWIN,.3), LONG=46;
   // Light has no edges in clean air. This much of it can be seen because it is damp.
   const beam=new THREE.Mesh(new THREE.CylinderGeometry(4.4,.6,LONG,36,24,true).translate(0,LONG/2,0),new THREE.ShaderMaterial({
@@ -57,13 +57,14 @@ export function bigLamp({group,cast,sound,height}: Stage,middle: { x: number; z:
     all.visible=on>.01;
     beam.material.uniforms.much!.value=on;
     dazzle.material.uniforms.much!.value=on;
-    if (here==="hither") return;
+    if (here==="hither") { handle.pull(on,rise(-.1,.25,age)*(1-rise(3.3,3.9,age))); return; }
+    handle.pull(on,0);
     // They come out from behind the tent, flash it, wave, and go back to whatever they were mending.
     const comes=rise(.2,4.2,play.age), goes=rise(play.lasts-5.5,play.lasts-.3,play.age), share=comes*(1-goes), waves=rise(.2,.9,play.since("waves"))*(1-rise(play.lasts-7,play.lasts-6,play.age));
     if (share<=0) return;
     way.getPointAt(Math.min(1,share),at);
     const swing=now.still ? .3 : .3*Math.sin(now.time*6.5), pulls=rise(-.2,.2,age)*(1-rise(3.4,3.9,age));
-    const up=waves>0 ? {x:.42+.32*swing,y:1.98,z:.12} : {x:.16,y:1.5+.1*on,z:.46};
-    cast.push(them.part(at.x,at.z,share<.98,{faces:goes>0 ? {x:at.x+(way.getPointAt(Math.max(0,share-.05)).x-at.x)*9,z:at.z+(way.getPointAt(Math.max(0,share-.05)).z-at.z)*9} : waves>0 ? {x:at.x+TWIN.x*20,z:at.z+TWIN.z*20} : share>.97 ? {x:flame.x,z:flame.z} : way.getPointAt(Math.min(1,share+.05)).setY(0),hand:up,steady:Math.max(waves,pulls)}));
+    const up=waves>0 ? {x:.42+.32*swing,y:1.98,z:.12} : handle.grip;
+    cast.push(them.part(at.x,at.z,share<.98,{faces:goes>0 ? {x:at.x+(way.getPointAt(Math.max(0,share-.05)).x-at.x)*9,z:at.z+(way.getPointAt(Math.max(0,share-.05)).z-at.z)*9} : waves>0 ? {x:at.x+TWIN.x*20,z:at.z+TWIN.z*20} : share>.97 ? handle.at : way.getPointAt(Math.min(1,share+.05)).setY(0),hand:up,steady:Math.max(waves,pulls)}));
   };
 }

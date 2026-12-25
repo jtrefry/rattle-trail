@@ -140,7 +140,7 @@ export function looker(): Creature {
     head.rotation.x=-UPWARD*night*(1-sees)+.24*sees+.05*Math.sin(time*.7+x);
     head.rotation.y=THREE.MathUtils.lerp((1-night)*.5*Math.sin(time*.4),Math.max(-1.3,Math.min(1.3,toYou)),sees);
     // Now and then it blinks. When it means something by it, it blinks twice, and slowly.
-    const shut=Math.max(now.still ? 0 : rise(.988,.997,Math.sin(time*.53+x)),friend ? Math.max(blinks(friend.since("blinks")),blinks(friend.since("always")-3),blinks(friend.since("always")-7.5)) : 0);
+    const shut=Math.max(now.still ? 0 : rise(.988,.997,Math.sin(time*.53+x)),friend ? Math.max(blinks(friend.since("blinks")),blinks(friend.since("always")-.8),blinks(friend.since("always")-6)) : 0);
     for (const lid of lids) lid.rotation.x=-1.15+2.35*shut;
     const stride=Math.max(Math.min(1,pace/.5),shuffles);
     feet.forEach((foot,i)=>{ foot.position.z=.16+.2*stride*Math.sin(time*5+i*Math.PI); foot.position.y=.14+.08*stride*Math.max(0,Math.cos(time*5+i*Math.PI)); });

@@ -316,6 +316,9 @@ impl Player {
     }
 }
 
+/// Whoever goes this far from a scene, in meters, has seen enough of it.
+const WATCHED: f64 = 25.0;
+
 impl Game {
     pub fn spot_of(&self, world: &World, moment: &Moment) -> Pt {
         match (moment.at, world.site()) {
@@ -414,9 +417,13 @@ impl Game {
     fn open_to(&self, key: Key, button: bool) -> Option<(&'static World, &'static Moment, Pt)> {
         let player = self.player(key).filter(|player| player.about())?;
         let (world, high) = (of(player.b.at), player.off_the_ground(self.now));
+        // What begins by itself waits for what they are looking at, so that
+        // nobody has to look at two things at once.
+        let watches = !button && self.scenes.iter().any(|scene| scene.whose.contains(&key) && self.now < scene.until() && dist(player.b.at, scene.at) < WATCHED);
         // What is on the ground waits for whoever is high above it.
         let within = |moment: &Moment| {
-            moment.act.is_empty() != button && (!high || moment.when.iter().any(|when| matches!(when, When::High(_))))
+            let reached = !high || moment.when.iter().any(|when| matches!(when, When::High(_)));
+            moment.act.is_empty() != button && reached && !(watches && moment.scene > 0.0)
         };
         let mut own = world.moments.iter().filter(|moment| within(moment)).map(|moment| (moment, self.spot_of(world, moment)));
         let ready = own.find(|(moment, spot)| self.ready(player, world, moment, *spot));
@@ -1070,6 +1077,33 @@ mod tests {
                 game.now += 1000.0;
             }
         }
+    }
+
+    /// A Looker that waves does not move over at the same time.
+    #[test]
+    fn nothing_begins_by_itself_in_the_middle_of_a_scene() {
+        let world = crate::game::worlds::named("hither").unwrap();
+        let named = |id: &str| world.moments.iter().find(|moment| moment.id == id).unwrap();
+        let (wave, over) = (named("wave"), named("looker-2"));
+        let mut game = somebody(world, wave);
+        // Midnight, beside a Looker.
+        game.now = crate::game::legend::SKY_MS * 1000.75;
+        game.player_mut(1).unwrap().run.known.retain(|name| *name != over.name_in(world));
+        let at = game.spot_of(world, over);
+        game.player_mut(1).unwrap().b.at = at;
+        game.act_on(1, "wave");
+        let (mut moved, mut most) = (None, 0);
+        for second in 0..60 {
+            game.play_scenes();
+            game.follow_moments(1);
+            most = most.max(game.scenes.len());
+            if game.scenes.iter().any(|scene| scene.moment.id == over.id) {
+                moved = moved.or(Some(f64::from(second)));
+            }
+            game.now += 1000.0;
+        }
+        assert_eq!(most, 1);
+        assert!(moved.is_some_and(|second| second >= wave.scene + over.hold), "{moved:?}");
     }
 
     /// A server without the far worlds has nothing in it that needs them.

@@ -12,8 +12,9 @@ import type { Now, Stage } from "../painter.ts";
 import { playing } from "../scene.ts";
 import { SHEER } from "../vista.ts";
 import { campOn } from "./faraway.ts";
-import { LAMP as STANDS } from "./lamp.ts";
+import type { Handle } from "./handle.ts";
 import { BLUE, GOLD } from "./lights.ts";
+import { LAMP as STANDS } from "./places.ts";
 import { HALF_WIDE, other, turnOf, TWIN } from "./sky.ts";
 import type { Twin } from "./sky.ts";
 
@@ -53,7 +54,7 @@ function flashing(age: number,{beats}: Voice,still: boolean) {
 }
 
 /** Hang the light of the other lamp in the sky, and light the lamp of this world. It runs for each frame. */
-export function lightLamps(stage: Stage,here: Twin) {
+export function lightLamps(stage: Stage,here: Twin,handle: Handle) {
   const {sky,group,height,sound}=stage, over=other(here), page=new THREE.Group();
   page.position.copy(TWIN).multiplyScalar(AWAY);
   page.lookAt(0,0,0);
@@ -98,6 +99,8 @@ export function lightLamps(stage: Stage,here: Twin) {
         ring(voice,age,beat=>{ sound.tone(784*(beat%2 ? 1.122 : 1),.7,.045,"sine"); sound.tone(1568*(beat%2 ? 1.122 : 1),.4,.014,"sine"); });
       } else {
         mine=Math.max(mine,flashing(voice.age,voice,now.still));
+        const takes=now.still ? 1.6 : voice.beats*(ON+OFF)-OFF;
+        handle.pull(flashing(voice.age,voice,now.still),rise(-.1,.2,voice.age)*(1-rise(takes,takes+.5,voice.age)));
         const loud=Math.max(0,1-Math.hypot(now.focus.x-x,now.focus.z-z)/24);
         // The shutter, open and shut.
         ring(voice,voice.age,()=>{ sound.rustle(.04,.16*loud,1700); sound.tone(148,.09,.09*loud,"triangle",92); sound.rustle(.05,.12*loud,900,ON); });

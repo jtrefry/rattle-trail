@@ -185,7 +185,7 @@ export function faraway(page: THREE.Object3D,wide: number,{glance,sound,cast}: S
       waves.object.scale.set(5.2,5.2*Math.max(.01,comes),1);
       waves.wave(time,rise(.5,1.1,lamp.since("waves"))*out);
       if (lamp.mine && !home) {
-        if (just(lamp,"flash",.5)) glance(turn,.17);
+        if (just(lamp,"flash",.5)) glance(turn,.3);
         for (const from of [0,1.15,2.3]) if (just(lamp,"answer",from+.02)) sound.tone(1180,.5,.022,"sine",1170);
         if (just(lamp,"waves",.1)) { sound.tone(784,.35,.02,"triangle"); sound.tone(1046,.6,.02,"triangle",1046,.16); }
       }
@@ -213,7 +213,7 @@ export function faraway(page: THREE.Object3D,wide: number,{glance,sound,cast}: S
       watcher.object.scale.set(8,8*Math.max(.01,rises(age)*looks.ending(1)),1);
       watcher.wave(0,0);
       // First it answers. After that they do it both at once, as they have every night.
-      watcher.blink(Math.max(blinks(looks.since("back")),blinks(looks.since("always")-3),blinks(looks.since("always")-7.5)));
+      watcher.blink(Math.max(blinks(looks.since("back")),blinks(looks.since("always")-.8),blinks(looks.since("always")-6)));
       if (looks.mine && just(looks,"blinks",1.7)) glance(turn-.09,.4);
       if (just(looks,"back",.4)) sound.tone(392,.5,.02,"sine",370);
     }

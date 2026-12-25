@@ -27,6 +27,8 @@ const fn at(x: f64, z: f64) -> Pt {
 }
 
 const CAMP: Pt = at(0.0, 0.0);
+/// Where the handle of the big lamp is.
+pub const LAMP: Pt = at(6.2, 3.2);
 const MIRROR: Pt = at(160.0, 0.0);
 const MIRROR_WIDE: f64 = 56.0;
 const LEAN: Pt = at(364.0, -30.0);
@@ -165,7 +167,7 @@ static MOMENTS: [Moment; 8] = [
         says: "It arrives at once, since it did not have far to go. It is your own letter, in your own hand. Somebody has read it, and has written an answer underneath.",
         wobble: "you are doing better than you think. drink some water",
         scene: 18.0,
-        steps: &[step("post", 0.0), step("shakes", 1.4), step("arrives", 3.4), tells("read", 6.5)],
+        steps: &[step("post", 0.0), step("shakes", 1.4), step("arrives", 3.4), tells("read", 11.0)],
         ..moment("to-yourself", Kind::Secret, at(463.0, -12.0))
     },
     Moment {
@@ -174,8 +176,8 @@ static MOMENTS: [Moment; 8] = [
         when: &[When::Hiker, When::Dial(0, 0.3, 0.9), When::Dial(1, -MERGED, MERGED)],
         says: "The two suns meet, and your two shadows close up into one. The Mirror goes gray and still. For one second there is another shadow beside yours, and it is not joined to anybody. It has a rattle. It has dropped something.",
         gives: Gives::Find("twodial"),
-        scene: 9.0,
-        steps: &[step("gray", 0.0), step("third", 1.0), tells("drops", 3.0)],
+        scene: 11.0,
+        steps: &[step("gray", 0.0), step("third", 1.0), step("drops", 3.0), tells("told", 5.2)],
         ..moment("third-shadow", Kind::Secret, at(146.0, 22.0))
     },
     // The living things.
@@ -205,7 +207,7 @@ static MOMENTS: [Moment; 8] = [
         says: "It takes the seed, very gently, and gives you a receipt. So that is where the gardens come from. The air you breathed on the way here was posted, a long time ago, by a stranger. It gets there. It always gets there.",
         hint: "The snail has room for one more thing.",
         scene: 15.0,
-        steps: &[step("takes", 0.4), step("receipt", 3.2), tells("posted", 6.0)],
+        steps: &[step("takes", 0.4), step("receipt", 3.2), tells("posted", 7.6)],
         gives: Gives::Find("mirrorsalt"),
         ..moment("post-3", Kind::Life("Slow post", 3), CAMP)
     },
@@ -238,7 +240,7 @@ pub fn things() -> Vec<Thing> {
 
 /// Where nothing may grow: every place somebody has to stand.
 fn keep() -> Vec<Pt> {
-    let mut out = vec![CAMP, at(0.0, -6.0), at(7.0, 5.0), POST, at(166.0, -24.0)];
+    let mut out = vec![CAMP, at(0.0, -6.0), LAMP, POST, at(166.0, -24.0)];
     out.extend(GARDENS);
     out.extend(gardens::things("yon").iter().map(|thing| thing.at));
     out.extend(MOMENTS.iter().filter_map(|moment| if let At::Here(at) = moment.at { Some(at) } else { None }));
