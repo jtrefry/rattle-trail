@@ -4,18 +4,16 @@
 // Everything that stands somewhere on Thaw. Whatever has a season is made
 // with `grows`, and comes and goes without being asked.
 import * as THREE from "three";
-import { speck } from "../painter.ts";
-import type { Painter, Source } from "../painter.ts";
-import { lump, matte, put, venomCup, weld } from "../props.ts";
+import type { Painter } from "../painter.ts";
+import { matte, put, venomCup } from "../props.ts";
 import { plants } from "./land.ts";
 import { flatStone, kettle, relayRock } from "./secrets.ts";
 import { alarm, longBed, spring, straws } from "./shift.ts";
 import { oldestIce, rubble } from "./stair.ts";
 import { sleeper } from "./sleepers.ts";
-import { bunch, grows, isFrozen, season } from "./seasons.ts";
+import { bunch, grows, season } from "./seasons.ts";
 
 const WOOD=0x6b4e38, STONE=0x7b8088;
-const ice=(color: number,opacity=.88)=>matte(color,{roughness:.12,transparent:true,opacity,emissive:0x123c5c,emissiveIntensity:.3});
 
 export const models: Painter["models"]={
   ...plants,
@@ -26,33 +24,6 @@ export const models: Painter["models"]={
   "first-flower":()=>new THREE.Group(),
   cup:()=>venomCup(matte(STONE),matte(0xd9e4ea,{side:THREE.DoubleSide})),
 };
-
-/** A block of old ice. While it has air for this player it fizzes. In summer it is a puddle. */
-export function airBlock(): Source {
-  const object=new THREE.Group(), pieces=new THREE.Group();
-  put(pieces,lump(.62,27,.18),ice(0x4fa4dc,.8),0,.5,0).scale.set(1,1.25,.9);
-  put(pieces,lump(.4,28,.2),ice(0x9ad2ee,.8),.6,.22,.2);
-  const block=weld(pieces);
-  object.add(block);
-  const puddle=put(object,new THREE.CircleGeometry(.8,20),matte(0x3f7f94,{roughness:.05}),0,.07,0);
-  puddle.rotation.x=-Math.PI/2;
-  const fizz=new THREE.InstancedMesh(new THREE.SphereGeometry(1,8,6),matte(0xffffff,{emissive:0xbfefff,emissiveIntensity:.8,transparent:true,opacity:.85}),10), bubble=new THREE.Matrix4();
-  fizz.frustumCulled=false;
-  object.add(fizz);
-  return {object,show(full,{time}) {
-    block.visible=isFrozen();
-    puddle.visible=!block.visible && season.bloom.value<.9;
-    // Once its air is gone it slumps.
-    block.scale.y=full ? 1 : .55;
-    fizz.visible=full;
-    if (!full) return;
-    for (let i=0;i<fizz.count;i++) {
-      const up=(speck(i,4)+time*(.12+.1*speck(i,5)))%1, size=.035+.03*speck(i,1);
-      fizz.setMatrixAt(i,bubble.makeScale(size,size,size).setPosition(.5*Math.sin(i*2.4)*(1-.4*up),.3+1.9*up,.5*Math.cos(i*2.4)*(1-.4*up)));
-    }
-    fizz.instanceMatrix.needsUpdate=true;
-  }};
-}
 
 /** A snow house in winter. In summer, a meadow with a lamp in it. */
 export function snowHouse(): THREE.Object3D {

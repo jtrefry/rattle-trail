@@ -233,7 +233,8 @@ export function limb(points: [x: number, y: number, z: number][],thick: number,t
   for (let i=0;i<=steps;i++) {
     line.getPointAt(i/steps,middle);
     for (let k=0;k<=around;k++) {
-      const n=i*(around+1)+k, wide=(typeof thin==="number" ? thick+(thin-thick)*i/steps : thin(i/steps))*(1+.16*Math.sin(k*4.1+i*.9));
+      // The last line of it lies on the first, so that it closes.
+      const n=i*(around+1)+k, wide=(typeof thin==="number" ? thick+(thin-thick)*i/steps : thin(i/steps))*(1+.16*Math.sin(k%around*4.1+i*.9));
       at.setXYZ(n,middle.x+(at.getX(n)-middle.x)*wide,middle.y+(at.getY(n)-middle.y)*wide,middle.z+(at.getZ(n)-middle.z)*wide);
     }
   }

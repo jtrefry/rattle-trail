@@ -12,6 +12,7 @@ import { finds } from "./finds.ts";
 import { seedBed, THAW_KEEPERS } from "./grove.ts";
 import { mound, nightShift } from "./ending.ts";
 import { hauler, haulerSigns } from "./hauler.ts";
+import { airBlock } from "./oldair.ts";
 import { clink, ping } from "./life.ts";
 import { outlook } from "./outlook.ts";
 import { secrets } from "./secrets.ts";
@@ -22,7 +23,7 @@ import { cover, leafy } from "./land.ts";
 import { dream } from "./sleepers.ts";
 import { steam } from "./steam.ts";
 import { skies } from "./sky.ts";
-import { airBlock, models, snowHouse } from "./things.ts";
+import { models, snowHouse } from "./things.ts";
 
 
 function height(x: number,z: number) {

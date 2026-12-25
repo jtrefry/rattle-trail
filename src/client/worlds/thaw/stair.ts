@@ -19,6 +19,7 @@ import { writing } from "../writing.ts";
 import { DOWN, FIRST, FOOT, HALF, middle, MOUTH, OLDEST, POOL, ROOM, STEPS } from "./crack.ts";
 import { frog } from "./life.ts";
 import { lamplit, phone, season, X } from "./seasons.ts";
+import { CLOUD } from "./oldair.ts";
 import { steam } from "./steam.ts";
 
 /** Its edge, from the mouth down the west side, round the room, and up the east side: where it is, and which way is in. */
@@ -39,9 +40,7 @@ function outline() {
 const kindled={value:0}, runs={value:0}, LAYER=DOWN/12;
 const DEEP=`
   uniform float snow, kindled, time, wet; uniform vec3 heart; varying vec3 world, flatOut;
-  float hash(vec3 p){ p=fract(p*.3183099+.1); p*=17.; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
-  float cloud(vec3 p){ vec3 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
-    return mix(mix(mix(hash(i),hash(i+vec3(1,0,0)),f.x),mix(hash(i+vec3(0,1,0)),hash(i+vec3(1,1,0)),f.x),f.y),mix(mix(hash(i+vec3(0,0,1)),hash(i+vec3(1,0,1)),f.x),mix(hash(i+vec3(0,1,1)),hash(i+vec3(1,1,1)),f.x),f.y),f.z); }
+${CLOUD}
   /** Air that was shut in: in strings, because it tried to get out. */
   float bubble(vec3 p,float size){ p*=size; p.y*=.42; vec3 i=floor(p); float h=hash(i+3.); vec3 at=vec3(.3+.4*hash(i),.5,.3+.4*hash(i+7.)); float r=.04+.3*h*h*h*h; return step(.80,h+.22*(cloud(p*.13+2.)-.5))*(1.-smoothstep(r*.72,r,length(fract(p)-at))); }
   vec3 inside(vec3 from,vec3 look,vec3 out_){

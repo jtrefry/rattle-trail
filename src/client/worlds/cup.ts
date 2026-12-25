@@ -54,20 +54,22 @@ export function cupBite(stage: Stage,id: string,at: { x: number; z: number },loo
       return;
     }
     if (!way) {
-      // From the feet of whoever brought it, up the stone, with its mouth over the rim, and then across the cup and away on the other side.
+      // Round the side of the stone, where whoever brought it can watch it come, up with its mouth over the rim, and then across the cup and away.
       const start=from ?? {x:at.x+.4,z:at.z+1.7}, far=Math.max(.9,Math.hypot(start.x-at.x,start.z-at.z)), x=(start.x-at.x)/far || 0, z=(start.z-at.z)/far || 1;
       const spot=(out: number,side: number,up: number)=>{ const px=at.x+x*out-z*side, pz=at.z+z*out+x*side; return new THREE.Vector3(px,up ? cup.y+up : height(px,pz)+.03,pz); };
-      const near=[spot(far+2.4,1.9,0),spot(far+1.3,1.5,0),spot(far+.2,1,0),spot(far*.55+.3,.62,0),spot(.62,.4,0),spot(.44,.2,-.42),spot(.35,.09,-.02),spot(.25,.02,.15),spot(WIDE-.02,0,.12)];
-      const then=[spot(-.05,-.02,.13),spot(-.24,-.08,.05),spot(-.42,-.3,-.4),spot(-.62,-.7,0),spot(-1.4,-1.1,0),spot(-2.8,-.5,0),spot(-4.4,-1.2,0),spot(-6.2,-.6,0),spot(-9,-1.4,0)];
+      const near=[spot(far+.6,2.7,0),spot(far*.6,2.2,0),spot(.7,1.6,0),spot(.42,1.12,0),spot(.25,.7,0),spot(.16,.45,-.42),spot(.12,.34,-.02),spot(.08,.235,.15),spot(.04,WIDE-.03,.12)];
+      const then=[spot(-.02,-.05,.13),spot(-.1,-.24,.05),spot(-.28,-.5,-.4),spot(-.62,-.78,0),spot(-1.4,-1.1,0),spot(-2.8,-.5,0),spot(-4.4,-1.2,0),spot(-6.2,-.6,0),spot(-9,-1.4,0)];
       way=through([...near,...then],.8);
-      meets=through(near).long;
+      // How far along it the rim is.
+      const rim=near[near.length-1]!, away=way.steps.map(([x,y,z])=>Math.hypot(x-rim.x,y-rim.y,z-rim.z));
+      meets=way.long*away.indexOf(Math.min(...away))/(away.length-1);
       snake??=star(stage,traits ?? stranger(41,look.finish),1.55);
       snake.object.visible=true;
       bitten=dropped=false;
     }
     const down=scene.since("down"), bites=scene.since("bites"), home=scene.since("home"), rears=.17*scene.through("looks",.7)*(1-rise(-.1,.12,bites));
     // It is at the cup when it looks, strikes when it bites, and leaves faster than it came.
-    const along=meets-1.75*(1-rise(0,scene.since("looks")-down ? down-scene.since("looks") : 1,down))-.04-.14*rise(0,.6,scene.since("looks"))*(1-rise(-.02,.14,bites));
+    const along=meets-1.75*(1-rise(0,scene.since("looks")-down ? down-scene.since("looks") : 1,down))+.09-.27*rise(0,.6,scene.since("looks"))*(1-rise(-.02,.14,bites));
     const goes=Math.max(0,home), run=goes*goes/(goes+1.2)*1.25;
     let here: Pick<Now["you"],"x" | "z"> & { up?: number | null }=now.you, best=Infinity;
     for (const one of [now.you,...now.view.hikers ?? []]) { const away=Math.hypot(one.x-(from?.x ?? at.x),one.z-(from?.z ?? at.z)); if (away<best) { best=away; here=one; } }

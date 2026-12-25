@@ -9,12 +9,13 @@ Status: a first draft is built, about half of this page. **All of this page gets
 ## What the draft has
 
 - **The year:** snow, ice, water, flowers, sun, and cold all follow one clock. While it is frozen, the lake is a road. From the Break on, its four deeps are shut, and the way is round the south end. No deep is wider than 8 meters, so whoever is out there when it melts can walk off.
-- **Air:** one breath in each block of old ice, each winter. None in summer.
+- **Air:** one breath in each block of old ice, each winter. None in summer. The bubbles are pressed flat and lie in strings, with cracks round them. An empty block is white, low, and has no bubbles.
 - **Places:** the Booming Lake, the Sleepers, the Long Mound with Yon's ring, the Warm Spring, and the Blue Stair. Relay Rock is there too, for its secret.
 - **The Blue Stair:** a crack in the ice, eight meters deep, with 24 steps down to a room. One sees into the walls: bubbles in strings, old cracks that healed, and a line of dust for every year. The log is on the left on the way down. On the right is what fell on the snow in some of those years, each at its own height, and one of them is the pair of glasses that a Hauler is still looking for. The room at the bottom has the oldest ice, with a fire in it, and the oldest tracks in its floor. In summer a river falls into it, and in winter that river hangs there.
   - All three of its stories moved down there with it, because they are about the bottom. The server only knows where its walls are, in `thaw/stair.rt`.
 - **Living things:** Haulers, Clinks, and rattlesnakes in their pale winter finish.
   - The Haulers walk on one line all winter, and their footprints stay on it over the ice. Seven beds lie right on that line, on land, and they go round each. *One can see that only beside a bed*, so the second lesson waits until one is near.
+  - Whoever walks in its footprints looks at the back of a Hauler for minutes. So that is where most of it moves. The hair swings from the root down, with snow and small snowballs in it, which are burrs in summer. The tail comes along a beat late, and hits the snow off every nine seconds. Its breath stays where it was, and one walks through it. One walks two meters behind the tail, and not one, because from one meter it was a wall of hair.
 - ***The Night Shift*:** five pieces, and the ending in the last minute of winter. All of the ending happens on the hill, and one can walk about in it.
   - The Long Mound and its bell stand on high rocks, 24 meters up. From there one sees as far as the lake, so one sees the ice break and the green spread.
   - A stream runs from the mound to the lake, so that the great crack starts at one's feet.
