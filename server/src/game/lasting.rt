@@ -40,7 +40,7 @@ pub struct Sort {
     /// Milliseconds until it is full grown. With 0, it is whole at once.
     pub grows: f64,
     /// What it is, and how it came to be there, before a name: `A sail tree,
-    /// planted by`.
+    /// planted by`. A `{}` is the words of what was chosen.
     pub told: &'static str,
     /// What the player is told when they leave one.
     pub says: &'static str,
@@ -280,8 +280,10 @@ impl Game {
             .of(sort)
             .filter_map(|left| {
                 let at = left.at()?;
+                let words = sort.choices.iter().find(|(id, _)| *id == left.what).map(|(_, words)| *words)?;
                 let mut out = Out::new();
                 out.str("what", &left.what);
+                out.str("told", &sort.told.replace("{}", words));
                 out.num("spot", left.spot);
                 out.place("x", at.x);
                 out.place("z", at.z);
@@ -296,7 +298,6 @@ impl Game {
         }
         let mut out = Out::new();
         out.str("kind", sort.id);
-        out.str("told", sort.told);
         out.num("grows", sort.grows);
         out.raw("things", &array(&things));
         Some(out.finish())

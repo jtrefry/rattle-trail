@@ -47,11 +47,8 @@ export type Keeper=(left: Left) => Kept;
 
 /** What stands in this player's world, and what they can see from there of another. Any world's painter may read it. */
 export const lasting: { world: string; all: Left[] }={world:"",all:[]};
-let told: Told["kinds"]=[];
-
 /** The trail says what stands here now. */
 export function hearLasting(news: Told) {
-  told=news.kinds;
   lasting.world=news.world;
   lasting.all=news.kinds.flatMap(({kind,grows,things})=>things.map(one=>({...one,kind,grows})));
 }
@@ -108,22 +105,22 @@ export function ago(ms: number): string {
   return Math.floor(many)+" "+what+(many<2 ? "" : "s")+" ago";
 }
 
+/** Things that share a place, such as marks on a board, take turns. */
+const TURN=3600;
+/** Close enough to read it, in meters. */
+export const READ=3.4;
+/** Whose turn it is among those in one place, the newest first. */
+export function speaking(place: Left[]): Left | undefined {
+  return [...place].sort((a,b)=>b.since-a.since)[Math.floor(trailTime()/TURN)%place.length];
+}
+
 /** Say whose the nearest thing is, for somebody who stands beside it. */
 export function nameLeft(you: You) {
   const here=lasting.world===(you.there?.id ?? "valley") && !you.cellar ? lasting.all : [];
   const away=(one: Left)=>Math.hypot(one.x-you.x,one.z-you.z);
-  const near=here.filter(one=>away(one)<2.6).sort((a,b)=>away(a)-away(b))[0];
-  const text=near ? sayLeft(here.filter(one=>one.kind===near.kind && one.x===near.x && one.z===near.z)) : "";
-  const line=$("left-by");
+  const near=here.filter(one=>away(one)<READ).sort((a,b)=>away(a)-away(b))[0];
+  const one=near && speaking(here.filter(other=>other.kind===near.kind && other.x===near.x && other.z===near.z));
+  const line=$("left-by"), text=one ? one.told+" "+(one.mine ? "you" : one.name)+", "+ago(ageOf(one)) : "";
   line.hidden=!text;
   if (line.textContent!==text) line.textContent=text;
-}
-
-/** One name and a time, or the last few names if many share a place. */
-function sayLeft(all: Left[]): string {
-  const [last,...rest]=[...all].sort((a,b)=>b.since-a.since), name=(one: Left)=>one.mine ? "you" : one.name;
-  const start=told.find(one=>one.kind===last!.kind)!.told+" ";
-  if (!rest.length) return start+name(last!)+", "+ago(ageOf(last!));
-  const more=rest.length-1;
-  return start+name(last!)+(more ? ", " : " and ")+name(rest[0]!)+(more ? ", and "+more+" more" : "");
 }

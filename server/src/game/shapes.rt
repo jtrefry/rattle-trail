@@ -832,8 +832,6 @@ struct Lasting {
 #[derive(Schema)]
 struct LastingKind {
     kind: String,
-    /// What to say of it, before the name of who left it.
-    told: String,
     /// Milliseconds until one is full grown, or 0.
     grows: f64,
     things: Vec<LastingThing>,
@@ -843,6 +841,8 @@ struct LastingKind {
 struct LastingThing {
     /// Which of the choices it is.
     what: String,
+    /// What to say of it, before the name of who left it.
+    told: String,
     /// Its place among the spots of its kind.
     spot: f64,
     x: f64,

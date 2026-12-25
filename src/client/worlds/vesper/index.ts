@@ -5,6 +5,7 @@
 // and a line of light that never keeps still.
 // `server/src/game/worlds/vesper.rt` says what is where.
 import * as THREE from "three";
+import { board, chalk } from "../board.ts";
 import { hills, noise, rise, speck } from "../painter.ts";
 import type { Now, Painter, Stage } from "../painter.ts";
 import { lump, matte, put, venomCup } from "../props.ts";
@@ -127,6 +128,7 @@ export const vesper: Painter={
     },
     // It faces the wrong way: toward the stars.
     deckchair:()=>deckchair(1),
+    board,
     "blank-stone":blankStone,
     "mitten-nest"() {
       const one=new THREE.Group();
@@ -239,7 +241,9 @@ function build(stage: Stage) {
   const second=deckchair(1);
   second.position.set(X+6,height(X+6,3.4),3.4);
   group.add(second);
+  const marks=chalk(stage,"chalk");
   return (now: Now)=>{
+    marks(now);
     const meters=sunny(now,X);
     // It is 12 meters from edge to middle and 140 away: about as wide as five of ours. It looks back at the middle, wherever the sky is.
     sunWay(meters,disc.position).multiplyScalar(139);
