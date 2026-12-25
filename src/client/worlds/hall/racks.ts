@@ -7,7 +7,7 @@
 import * as THREE from "three";
 import { speck } from "../painter.ts";
 import type { Now } from "../painter.ts";
-import { matte, put } from "../props.ts";
+import { matte, put, weld } from "../props.ts";
 import { PAGES } from "./pages.ts";
 import { sleeper } from "./sleeper.ts";
 import { picture, write } from "../ink.ts";
@@ -227,6 +227,9 @@ None of this was here before. I hope you liked it. Mind the snake.`;
 /** How far a server is pulled out for the snake, and how high. */
 const OUT=.62, SHELF=1;
 
+/** Bare metal, and all that is drawn together with it. */
+const SMOOTH={roughness:.4,metalness:.3};
+
 /** Where the empty slot is, and the small lamp beside it. */
 export const SLOT_HIGH=1.14, ASKS=new THREE.MeshBasicMaterial({color:0xffb04a,toneMapped:false});
 /** The notes about a coffee machine, on both sides. Somebody adds one each time round. */
@@ -244,23 +247,23 @@ export const oddRacks={
   "slot-rack"() {
     const rack=plain(2);
     // Dark, until somebody puts a server in it.
-    put(rack,new THREE.PlaneGeometry(.7,.36),matte(0x8d979c),0,1.55,-.004).castShadow=false;
+    put(rack,new THREE.PlaneGeometry(.7,.36),matte(0x8d979c,SMOOTH),0,1.55,-.004).castShadow=false;
     plate.canvas=picture(1024,480,()=>{});
     plate.shows="?";
     panel(rack,plate.canvas,.64,.3,0,1.55,.004);
     // The only empty place in all these racks, with rails, and a lamp that asks.
-    put(rack,new THREE.PlaneGeometry(.62,.17),matte(0x040506),0,SLOT_HIGH,-DEEP+.004).castShadow=false;
-    for (const s of [-1,1]) put(rack,new THREE.BoxGeometry(.012,.02,DEEP),matte(0xcbd2d5,{roughness:.35,metalness:.3}),s*.246,SLOT_HIGH,-DEEP/2);
-    for (const y of [-.09,.09]) put(rack,new THREE.BoxGeometry(.62,.008,.02),matte(0xe0b03e),0,SLOT_HIGH+y,-DEEP+.012);
+    put(rack,new THREE.PlaneGeometry(.62,.17),matte(0x040506,SMOOTH),0,SLOT_HIGH,-DEEP+.004).castShadow=false;
+    for (const s of [-1,1]) put(rack,new THREE.BoxGeometry(.012,.02,DEEP),matte(0xcbd2d5,SMOOTH),s*.246,SLOT_HIGH,-DEEP/2).castShadow=false;
+    for (const y of [-.09,.09]) put(rack,new THREE.BoxGeometry(.62,.008,.02),matte(0xe0b03e,SMOOTH),0,SLOT_HIGH+y,-DEEP+.012).castShadow=false;
     put(rack,new THREE.CircleGeometry(.011,18),ASKS,.345,SLOT_HIGH,.003).castShadow=false;
-    return rack;
+    return weld(rack);
   },
   "snake-rack"() {
-    const rack=plain(1), metal=matte(0x8b959b,{roughness:.4,metalness:.3});
+    const rack=plain(1), metal=matte(0x8b959b,SMOOTH), lamp=new THREE.MeshBasicMaterial({color:0xffa04a});
     put(rack,new THREE.BoxGeometry(.7,.1,OUT+DEEP),metal,0,SHELF-.05,(OUT-DEEP)/2);
-    for (const x of [-.36,.36]) put(rack,new THREE.BoxGeometry(.015,.03,OUT+DEEP),matte(0xc9d0d3),x,SHELF-.05,(OUT-DEEP)/2);
-    for (let i=0;i<3;i++) put(rack,new THREE.BoxGeometry(.014,.014,.004),new THREE.MeshBasicMaterial({color:0xffa04a}),-.3+.035*i,SHELF-.05,OUT+.002);
-    return rack;
+    for (const x of [-.36,.36]) put(rack,new THREE.BoxGeometry(.015,.03,OUT+DEEP),matte(0xc9d0d3,SMOOTH),x,SHELF-.05,(OUT-DEEP)/2);
+    for (let i=0;i<3;i++) put(rack,new THREE.BoxGeometry(.014,.014,.004),lamp,-.3+.035*i,SHELF-.05,OUT+.002).castShadow=false;
+    return weld(rack);
   },
   /** Three racks wide, with a name, a screen, and a note. */
   "trail-rack"() {

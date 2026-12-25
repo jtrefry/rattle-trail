@@ -61,7 +61,7 @@ export function burdenInView(scene: THREE.Scene,load: string | null | undefined,
   // It stays level while the player looks up, and comes along when they look around.
   const yaw=Math.atan2(-camera.matrixWorld.elements[8]!,-camera.matrixWorld.elements[10]!);
   turn.setFromAxisAngle(hand.set(0,1,0),yaw);
-  object.position.set(.006*Math.sin(time*5.2)*sway,-.44-.014*Math.abs(Math.sin(time*5.2))*sway,.5).applyQuaternion(turn).add(camera.position);
+  object.position.set(.006*Math.sin(time*5.2)*sway,-.33-.014*Math.abs(Math.sin(time*5.2))*sway,.62).applyQuaternion(turn).add(camera.position);
   object.quaternion.copy(turn);
   if (into) { object.position.lerp(into.at,into.share); object.quaternion.slerp(into.turn,into.share); }
   held.say("busy",time);

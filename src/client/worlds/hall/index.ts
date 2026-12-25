@@ -52,18 +52,20 @@ export const hall: Painter={
       for (const y of [.22,.62]) put(one,new THREE.BoxGeometry(.6,.03,.5),steel,0,y,0);
       for (const x of [-.29,.29]) for (const z of [-.23,.23]) {
         put(one,new THREE.CylinderGeometry(.013,.013,.95,8),steel,x,.52,z);
-        put(one,new THREE.SphereGeometry(.045,10,8),matte(0x1c2226),x,.045,z);
+        put(one,new THREE.SphereGeometry(.045,10,8),matte(0x1c2226,{roughness:.4,metalness:.3}),x,.045,z);
       }
       // A few more to go.
+      const server=rackServer();
+      server.say("off",0);
       for (let i=0;i<4;i++) {
-        const server=rackServer();
-        server.object.position.set(.012*(i%3)-.01,.28+(i>1 ? .4 : 0)+.09*(i%2),.01*(i%2));
-        server.object.rotation.y=Math.PI/2+.03*(i%2 ? 1 : -1);
-        server.say("off",0);
-        one.add(server.object);
+        const next=server.object.clone();
+        next.position.set(.012*(i%3)-.01,.28+(i>1 ? .4 : 0)+.09*(i%2),.01*(i%2));
+        next.rotation.y=Math.PI/2+.03*(i%2 ? 1 : -1);
+        one.add(next);
       }
-      one.userData.fixed=true;
-      return one;
+      const whole=weld(one);
+      whole.userData.fixed=true;
+      return whole;
     },
     box() {
       const one=new THREE.Group(), card=matte(0xb98d5c);
@@ -151,11 +153,8 @@ function build({realm,group,sound,phone}: Stage) {
   });
   for (const map of [tiles,over]) map.wrapS=THREE.RepeatWrapping;
   strip(room,2*WALL,new THREE.MeshBasicMaterial({map:over,toneMapped:false}),0,CEILING,0,Math.PI/2);
-  const long=2*REACH*WIDE, run=(shape: THREE.BufferGeometry,look: THREE.Material,y: number,z: number)=>{
-    const mesh=put(room,shape,look,0,y,z);
-    mesh.castShadow=mesh.frustumCulled=false;
-    return mesh;
-  };
+  // What runs along the whole hall is drawn all at once.
+  const long=2*REACH*WIDE, pipes=new THREE.Group(), run=(shape: THREE.BufferGeometry,color: number,y: number,z: number)=>{ put(pipes,shape,matte(color,{roughness:.45}),0,y,z).castShadow=false; };
   for (const side of [-1,1]) {
     // Where the drawing stops there is only haze, and more hall behind it.
     const end=put(room,new THREE.PlaneGeometry(2*WALL,CEILING),new THREE.MeshBasicMaterial({color:WHITE,toneMapped:false}),side*(REACH*WIDE-1),CEILING/2,0);
@@ -164,13 +163,17 @@ function build({realm,group,sound,phone}: Stage) {
     const wall=strip(room,CEILING-HIGH,matte(0xf0f3f3,{roughness:.5}),0,(HIGH+CEILING)/2,side*WALL,0);
     if (side>0) wall.rotation.y=Math.PI;
     // The fiber runs along the top, in yellow, as it always does.
-    run(new THREE.BoxGeometry(long,.1,.16),matte(0xe3b23a,{roughness:.5}),HIGH+.14,side*(WALL-.2));
+    run(new THREE.BoxGeometry(long,.1,.16),0xe3b23a,HIGH+.14,side*(WALL-.2));
     // Cold water goes one way, and comes back warm the other way.
-    for (const [away,color] of [[.52,0x4f86a8],[.72,0xb0604a]] as const) run(new THREE.CylinderGeometry(.055,.055,long,10,1,true).rotateZ(Math.PI/2),matte(color,{roughness:.45}),CEILING-.16,side*(WALL-away));
-    for (const away of [1.06,1.34]) run(new THREE.BoxGeometry(long,.05,.02),matte(0xaab3b8,{roughness:.4,metalness:.3}),CEILING-.3,side*(WALL-away));
+    for (const [away,color] of [[.52,0x4f86a8],[.72,0xb0604a]] as const) run(new THREE.CylinderGeometry(.055,.055,long,10,1,true).rotateZ(Math.PI/2),color,CEILING-.16,side*(WALL-away));
+    for (const away of [1.06,1.34]) run(new THREE.BoxGeometry(long,.05,.02),0xaab3b8,CEILING-.3,side*(WALL-away));
+  }
+  for (const node of [...weld(pipes).children]) {
+    node.frustumCulled=false;
+    room.add(node);
   }
   // Only as far as the haze lets anybody see them. What repeats in each bay: hangers, the rungs of the cable trays, and the cables on them.
-  const steel=matte(0xaab3b8,{roughness:.4,metalness:.3}), fittings=new THREE.Group(), bays=phone ? 16 : 28;
+  const steel=matte(0xaab3b8,{roughness:.4,metalness:.3}), fittings=new THREE.Group(), small=new THREE.Group(), bays=phone ? 16 : 28;
   for (const side of [-1,1]) {
     for (let i=0;i<8;i++) put(fittings,new THREE.BoxGeometry(.03,.02,.28),steel,-BAY/2+.6*i,CEILING-.31,side*(WALL-1.2));
     for (const x of [-1.2,1.2]) {
@@ -186,7 +189,7 @@ function build({realm,group,sound,phone}: Stage) {
     put(fittings,limb([[.9*side,CEILING-.27,side*(WALL-1.12)],[1.2*side,CEILING-.3,side*(WALL-.8)],[1.22*side,HIGH+.16,side*(WALL-.36)],[1.2*side,HIGH-.02,side*(WALL-.04)]],.02,.02,4,7),matte(0x3d7fb5)).castShadow=false;
   }
   for (const node of weld(fittings).children) {
-    const {geometry,material}=node as THREE.Mesh, all=swarm(room,geometry,material as THREE.Material,bays);
+    const {geometry,material}=node as THREE.Mesh, all=swarm(small,geometry,material as THREE.Material,bays);
     for (let i=0;i<bays;i++) all.place(i,(i-bays/2)*BAY,0,0);
   }
   // The floor is polished every night, by something. Below it is everything once more, upside down.
@@ -195,6 +198,9 @@ function build({realm,group,sound,phone}: Stage) {
   group.add(under);
   const image=room.clone();
   under.add(image);
+  // On a phone, the floor leaves out what is too small to miss.
+  room.add(small);
+  if (!phone) image.add(small.clone());
   const polished=new THREE.MeshStandardMaterial({map:tiles,roughness:.32,transparent:true});
   polished.onBeforeCompile=shader=>{
     // The flatter somebody looks at it, the more it shows.
@@ -204,10 +210,14 @@ function build({realm,group,sound,phone}: Stage) {
 
   const most=4*REACH+4, lights=rackLights(), seeds=new THREE.InstancedBufferAttribute(new Float32Array(most),1);
   lights.shape.setAttribute("seed",seeds);
+  // Every light has two triangles. On a phone, half of the lights are enough for the floor.
+  const mirrored=lights.shape.clone();
+  mirrored.setAttribute("seed",seeds);
+  if (phone) mirrored.setDrawRange(0,6*Math.floor(mirrored.index!.count/12));
   const many=(shape: THREE.BufferGeometry,look: THREE.Material)=>{
     const mesh=new THREE.InstancedMesh(shape,look,most);
     // The floor shows a few more: plain ones, below those that are not.
-    const twin=new THREE.InstancedMesh(shape,look,most);
+    const twin=new THREE.InstancedMesh(shape===lights.shape ? mirrored : shape,look,most);
     twin.instanceMatrix=mesh.instanceMatrix;
     mesh.frustumCulled=twin.frustumCulled=false;
     group.add(mesh);

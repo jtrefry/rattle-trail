@@ -7,7 +7,7 @@
 //
 // Most of the lights down there blink as they please. Watch the others.
 import * as THREE from "three";
-import { matte, put } from "../props.ts";
+import { matte, put, weld } from "../props.ts";
 import { HIGH, WIDE } from "./racks.ts";
 
 /** How many racks it takes the place of. */
@@ -107,7 +107,7 @@ const pane=(middle: number,haze: [number, number],white: number)=>new THREE.Shad
 
 /** It stands in the wall as a rack does: its front at z = 0. `middle` is how far east it is. */
 export function windowRack(middle: number,haze: [number, number],white: number): THREE.Object3D {
-  const all=new THREE.Group(), frame=matte(0xe4eaec,{roughness:.5}), seal=matte(0x1c2327);
+  const all=new THREE.Group(), frame=matte(0xe4eaec,{roughness:.5}), seal=matte(0x1c2327,{roughness:.5});
   const glass=put(all,new THREE.PlaneGeometry(LONG,HEAD-SILL),pane(middle,haze,white),0,(HEAD+SILL)/2,-.05);
   glass.castShadow=glass.receiveShadow=false;
   put(all,new THREE.PlaneGeometry(LONG,SILL),frame,0,SILL/2,0).castShadow=false;
@@ -119,5 +119,5 @@ export function windowRack(middle: number,haze: [number, number],white: number):
     for (const side of [-.055,.055]) put(all,new THREE.BoxGeometry(.018,HEAD-SILL,.03),seal,x+side,(HEAD+SILL)/2,-.035).castShadow=false;
   }
   for (const y of [SILL+.03,HEAD-.01]) put(all,new THREE.BoxGeometry(LONG,.02,.03),seal,0,y,-.035).castShadow=false;
-  return all;
+  return weld(all);
 }

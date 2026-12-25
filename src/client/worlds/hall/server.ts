@@ -4,18 +4,20 @@
 // One server, as wide as every rack here is made for. The robot has a great
 // many of them, the trolley has a few, and once in a while a hiker has one.
 import * as THREE from "three";
-import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { picture } from "../ink.ts";
 import { speck } from "../painter.ts";
 import { matte, put, weld } from "../props.ts";
 
 /** Half its width, half its height, and half its length, in meters. */
 export const SIZE={wide:.235,high:.044,long:.27};
-let front: THREE.CanvasTexture | null=null, top: THREE.CanvasTexture | null=null;
+const METAL={roughness:.42,metalness:.22};
+let front: THREE.MeshStandardMaterial | null=null, top: THREE.MeshStandardMaterial | null=null;
 
 /** Drives, a row of small holes, and a label that somebody wrote by hand. */
 function face() {
-  return front??=picture(1024,192,pen=>{
+  return picture(1024,192,pen=>{
     const box=(color: string,x: number,y: number,w: number,h: number)=>{ pen.fillStyle=color; pen.fillRect(x,y,w,h); };
     box("#1b2125",0,0,1024,192);
     for (let i=0;i<8;i++) {
@@ -37,7 +39,7 @@ function face() {
 }
 
 function lid() {
-  return top??=picture(512,512,pen=>{
+  return picture(512,512,pen=>{
     pen.fillStyle="#a9b2b6"; pen.fillRect(0,0,512,512);
     for (let i=0;i<900;i++) { pen.fillStyle=`rgba(${speck(i,1)>.5 ? "255,255,255" : "60,70,76"},${.03+.05*speck(i,2)})`; pen.fillRect(512*speck(i,3),512*speck(i,4),30+90*speck(i,5),1.4); }
     pen.strokeStyle="#6d787e"; pen.lineWidth=3;
@@ -53,23 +55,26 @@ function lid() {
 /** Its front looks along -z, so whoever pushes it in sees the lights. It lies with its middle at y = 0. */
 export function rackServer() {
   const object=new THREE.Group(), body=new THREE.Group(), {wide,high,long}=SIZE;
-  const steel=matte(0x9aa4a9,{roughness:.42,metalness:.25}), dark=matte(0x23292d,{roughness:.5});
+  const steel=matte(0x9aa4a9,METAL), dark=matte(0x23292d,METAL);
   put(body,new RoundedBoxGeometry(wide*2-.03,high*2-.006,long*2-.02,2,.006),steel,0,0,.008);
   // The rails it slides on, and two handles.
   for (const s of [-1,1]) {
-    put(body,new THREE.BoxGeometry(.012,.022,long*1.7),matte(0xcbd2d5,{roughness:.35,metalness:.3}),s*(wide-.012),0,.03);
+    put(body,new THREE.BoxGeometry(.012,.022,long*1.7),matte(0xcbd2d5,METAL),s*(wide-.012),0,.03);
     const handle=new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[0,-.026,0],[0,-.024,-.024],[0,0,-.031],[0,.024,-.024],[0,.026,0]].map(p=>new THREE.Vector3(...p as [number, number, number]))),14,.0052,8);
     put(body,handle,steel,s*(wide-.014),0,-long+.004);
   }
   put(body,new RoundedBoxGeometry(wide*2,high*2,.018,2,.005),dark,0,0,-long+.01);
   object.add(weld(body));
-  const plate=put(object,new THREE.PlaneGeometry(wide*2-.05,high*2-.014),new THREE.MeshStandardMaterial({map:face(),roughness:.5}),0,0,-long-.0005);
+  const plate=put(object,new THREE.PlaneGeometry(wide*2-.05,high*2-.014),front??=new THREE.MeshStandardMaterial({map:face(),roughness:.5}),0,0,-long-.0005);
   plate.rotation.y=Math.PI;
-  const cover=put(object,new THREE.PlaneGeometry(wide*2-.05,long*2-.05),new THREE.MeshStandardMaterial({map:lid(),roughness:.45}),0,high-.0022,.01);
+  const cover=put(object,new THREE.PlaneGeometry(wide*2-.05,long*2-.05),top??=new THREE.MeshStandardMaterial({map:lid(),roughness:.45}),0,high-.0022,.01);
   cover.rotation.set(-Math.PI/2,0,Math.PI);
   plate.castShadow=cover.castShadow=false;
   const glow=new THREE.MeshBasicMaterial({color:0x59f08f,toneMapped:false}), warm=new THREE.MeshBasicMaterial({color:0xffb04a,toneMapped:false}), lamp=new THREE.CylinderGeometry(.0052,.0052,.004,10).rotateX(Math.PI/2);
-  for (let i=0;i<3;i++) put(object,lamp,i ? glow : warm,wide-.068,.024-.024*i,-long-.001).castShadow=false;
+  // Two green ones on its front, and one on its lid, so that whoever has it in their arms can see how it is.
+  const green=mergeGeometries([lamp,lamp.clone().translate(0,-.024,0),new THREE.CylinderGeometry(.009,.009,.004,14).translate(.17-wide+.068,high+.001,.131+long)]);
+  put(object,green,glow,wide-.068,0,-long-.001).castShadow=false;
+  put(object,lamp,warm,wide-.068,.024,-long-.001).castShadow=false;
   return {object,
     /** What its lights say: "on", "off", "busy" for one that blinks, and "bad". */
     say(what: "on" | "off" | "busy" | "bad",time: number) {

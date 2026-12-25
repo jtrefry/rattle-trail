@@ -27,7 +27,7 @@ export function sleeper(edge: number) {
   body.add(head);
 
   tail.position.copy(path.getPoint(1));
-  const straw=matte(0xd9bd86,{roughness:.42}), rattle=new THREE.Group();
+  const straw=matte(0xd9bd86,{roughness:.5}), rattle=new THREE.Group();
   for (let i=0;i<8;i++) {
     // Each ring grips the one below it.
     const wide=.044-.0032*i;
@@ -64,8 +64,8 @@ export function sleeper(edge: number) {
 }
 
 /** The head of a rattlesnake: wide at the jaw, with a brow over each eye, so that it always looks as if it minds. */
-function face(head: THREE.Group) {
-  const tan=new THREE.MeshStandardMaterial({map:mask(),roughness:.6}), lid=matte(0x9c8054,{roughness:.6});
+function face(whole: THREE.Group) {
+  const head=new THREE.Group(), tan=new THREE.MeshStandardMaterial({map:mask(),roughness:.6}), lid=matte(0x9c8054);
   const rings: [number, number, number, number][]=[[-.085,-.012,.034,.026],[-.05,-.006,.045,.03],[-.015,0,.0635,.035],[.012,.002,.0625,.036],[.045,.001,.05,.0335],[.075,-.003,.0385,.028],[.095,-.006,.0315,.0225],[.106,-.008,.022,.015],[.109,-.0085,.01,.007]];
   put(head,loft(rings.map(([z,y,wide,high])=>({at:[0,y,z],wide,high,square:1.35})),{around:32}),tan);
   for (const s of [-1,1]) {
@@ -86,13 +86,15 @@ function face(head: THREE.Group) {
     const one=new THREE.Group();
     one.position.set(s*.0445,.0125,.043);
     one.rotation.y=s*(Math.PI/2-.35);
-    put(one,new THREE.SphereGeometry(.0128,20,14).rotateY(-Math.PI/2),ball,0,0,0).castShadow=false;
-    const halves=[1,-1].map(up=>put(one,new THREE.SphereGeometry(.0142,20,8,0,2*Math.PI,0,Math.PI/2).rotateX(up>0 ? .1 : Math.PI-.1),lid,0,0,0));
-    head.add(one);
+    put(one,new THREE.SphereGeometry(.0128,20,14).rotateY(-Math.PI/2),ball).castShadow=false;
+    const halves=[1,-1].map(up=>put(one,new THREE.SphereGeometry(.0142,20,8,0,2*Math.PI,0,Math.PI/2).rotateX(up>0 ? .1 : Math.PI-.1),lid));
+    for (const half of halves) half.castShadow=false;
+    whole.add(one);
     return halves;
   });
   // The maker's mark, which every snake here carries somewhere.
   for (let i=0;i<5;i++) put(head,new THREE.BoxGeometry(.006,.004,.044),matte(0xd97757),0,.0345,-.004).rotation.y=i*Math.PI/5;
+  whole.add(weld(head));
   return {eye(open: number) {
     // Only the one on the side of the hall.
     lids[0]![0]!.rotation.x=-1.15*open;

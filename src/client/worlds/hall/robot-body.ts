@@ -44,6 +44,9 @@ function paint() {
   return new THREE.MeshStandardMaterial({map,roughness:.38});
 }
 
+/** Everything on it that is not painted white. One kind of surface for all of them, so that each limb is drawn at once. */
+const trim=(color: number)=>matte(color,{roughness:.48,metalness:.12});
+
 /** Its face: dark glass, two eyes, and a line that moves when it talks. */
 function glass() {
   const uniforms={gaze:{value:new THREE.Vector2()},open:{value:new THREE.Vector2(1,1)},lid:{value:0},talk:{value:0},read:{value:-1},time:{value:0},tint:{value:new THREE.Color(0x8ff0e0)}};
@@ -89,7 +92,7 @@ export interface Arm {
 /** It faces +z and stands on y = 0. */
 export function robotBody() {
   const object=new THREE.Group(), trunk=new THREE.Group(), head=new THREE.Group();
-  const white=paint(), rubber=matte(0x23282b,{roughness:.75}), gray=matte(0x6f7a80,{roughness:.45,metalness:.2}), pale=matte(0xb8c0c3,{roughness:.35,metalness:.25}), orange=matte(0xe0702a,{roughness:.55}), brass=matte(0xb98f4a,{roughness:.35,metalness:.35});
+  const white=paint(), rubber=trim(0x23282b), gray=trim(0x66727a), pale=trim(0xb8c0c3), orange=trim(0xe0702a), brass=trim(0xb98f4a);
   trunk.position.y=TRUNK;
   object.add(trunk);
 
@@ -110,10 +113,10 @@ export function robotBody() {
   object.add(weld(low));
   // The links lie in a loop, and go round as it rolls.
   const link=new THREE.Group();
-  put(link,loft([[-.0195,.055,.0055],[-.016,.061,.0085],[.016,.061,.0085],[.0195,.055,.0055]].map(([z,wide,high]): Ring=>({at:[0,0,z!],wide:wide!,high:high!,square:2.6})),{around:12}),rubber);
-  put(link,loft([[-.006,.05,.004],[0,.052,.009],[.006,.05,.004]].map(([z,wide,high]): Ring=>({at:[0,.009,z!],wide:wide!,high:high!,square:2.6})),{around:10}),rubber);
+  put(link,loft([[-.0195,.055,.0055],[-.016,.061,.0085],[.016,.061,.0085],[.0195,.055,.0055]].map(([z,wide,high]): Ring=>({at:[0,0,z!],wide:wide!,high:high!,square:2.6})),{around:8}),rubber);
+  put(link,loft([[-.006,.05,.004],[0,.052,.009],[.006,.05,.004]].map(([z,wide,high]): Ring=>({at:[0,.009,z!],wide:wide!,high:high!,square:2.6})),{around:6}),rubber);
   const links=new THREE.InstancedMesh((weld(link).children[0] as THREE.Mesh).geometry,rubber,TRACK.links*2), one=new THREE.Object3D();
-  links.castShadow=links.receiveShadow=true;
+  links.receiveShadow=true;
   links.frustumCulled=false;
   object.add(links);
   const rolled=[NaN,NaN];
@@ -150,7 +153,7 @@ export function robotBody() {
   for (const [x,y] of [[-.105,.17],[.105,.17],[-.105,.435],[.105,.435]] as const) put(shell,new THREE.SphereGeometry(.0085,12,8),pale,x,y,-.172);
   // Where it is plugged in at night. A cable goes from here to the small of its back.
   const coil=Array.from({length:70},(_,i)=>{ const t=i/69, a=t*2*Math.PI*9; return new V(.128+.018*Math.cos(a)*Math.min(1,t*8,8-8*t),.12+.2*t-.05*Math.sin(Math.PI*t),-.17-.022*Math.sin(Math.PI*t)+.018*Math.sin(a)*Math.min(1,t*8,8-8*t)); });
-  put(shell,cord(coil,.0052,{steps:260,around:6}),rubber);
+  put(shell,cord(coil,.0052,{steps:170,around:5}),rubber);
   // A belt loop on its left hip, for the wrench.
   put(shell,cord([new V(.212,.2,.085),new V(.246,.198,.092),new V(.246,.168,.092),new V(.212,.166,.085)],.006,{steps:12}),brass);
   const plate=picture(512,256,pen=>{
@@ -160,22 +163,23 @@ export function robotBody() {
   const sign=put(shell,new THREE.PlaneGeometry(.082,.041),new THREE.MeshStandardMaterial({map:plate,roughness:.6}),-.092,.374,.1868);
   sign.rotation.set(-.075,0,0);
   sign.castShadow=false;
+  put(shell,new THREE.TorusGeometry(.021,.0045,10,28),pale,.088,.374,.1855).rotation.set(-.075,0,0);
   trunk.add(weld(shell));
   // One small lamp over its middle, which goes slowly brighter and darker, all day.
   const heart=new THREE.MeshBasicMaterial({color:0x8ff0e0,toneMapped:false});
-  put(trunk,new THREE.TorusGeometry(.021,.0045,10,28),pale,.088,.374,.1855).rotation.set(-.075,0,0);
   put(trunk,new THREE.CircleGeometry(.0185,24),heart,.088,.374,.1872).rotation.set(-.075,0,0);
+  trunk.children.at(-1)!.castShadow=false;
 
   // ---- Its neck and its head ----
-  const folds=new THREE.InstancedMesh(new THREE.TorusGeometry(.0485,.0125,10,28).rotateX(Math.PI/2),rubber,8);
-  folds.castShadow=folds.receiveShadow=true;
+  const folds=new THREE.InstancedMesh(new THREE.TorusGeometry(.0485,.0125,8,24).rotateX(Math.PI/2),rubber,8);
+  folds.receiveShadow=true;
   folds.frustumCulled=false;
   trunk.add(folds,head);
   const skull=new THREE.Group(), box=(z: number,wide: number,high: number)=>({at:[0,0,z] as [number, number, number],wide,high,square:3.1});
   put(skull,loft([box(-.118,.07,.045),box(-.114,.105,.068),box(-.095,.137,.089),box(-.04,.159,.103),box(.045,.166,.107),box(.092,.164,.105),box(.106,.156,.098)],{around:56}),white);
   // A rubber edge, all round the glass.
   const edge=Array.from({length:48},(_,i)=>{ const a=i/48*2*Math.PI, soft=(value: number)=>Math.sign(value)*Math.abs(value)**(1/3.1); return new V(.1475*soft(Math.cos(a)),.0905*soft(Math.sin(a)),.1075); });
-  put(skull,new THREE.TubeGeometry(new THREE.CatmullRomCurve3(edge,true),96,.0095,8,true),rubber);
+  put(skull,new THREE.TubeGeometry(new THREE.CatmullRomCurve3(edge,true),72,.0095,6,true),rubber);
   for (const s of [-1,1]) {
     put(skull,loft([[.155,.05],[.176,.052],[.186,.046],[.19,.03]].map(([x,wide]): Ring=>({at:[s*x!,-.004,-.012],wide:wide!,high:wide!})),{around:28}),gray);
     put(skull,loft([[.186,.027],[.196,.025],[.199,.014]].map(([x,wide]): Ring=>({at:[s*x!,-.004,-.012],wide:wide!,high:wide!})),{around:20}),orange);
@@ -195,11 +199,23 @@ export function robotBody() {
   put(brow,loft(Array.from({length:21},(_,i): Ring=>{ const a=(i/20-.5)*2.9; return {at:[.1705*Math.sin(a)/Math.max(.0001,Math.max(Math.abs(Math.sin(a)),.62))*.62*1.45,.052*Math.cos(a)**.5-.008,.098],wide:.005+(i%20 ? .001 : -.002),high:.034,square:2.2}; }),{around:12,up:[0,0,1]}),orange);
   head.add(brow);
   // A spring, with a ball on it that is always a little late.
-  const spring=new THREE.Group(), wire=put(spring,cord(Array.from({length:60},(_,i)=>{ const a=i/59*2*Math.PI*6; return new V(.0085*Math.cos(a),.075*i/59,.0085*Math.sin(a)); }),.0019,{steps:220,around:5}),pale), knob=put(spring,new THREE.SphereGeometry(.0165,20,14),orange,0,.088,0);
+  const spring=new THREE.Group(), wire=put(spring,cord(Array.from({length:60},(_,i)=>{ const a=i/59*2*Math.PI*6; return new V(.0085*Math.cos(a),.075*i/59,.0085*Math.sin(a)); }),.0019,{steps:130,around:4}),pale), knob=put(spring,new THREE.SphereGeometry(.0165,20,14),orange,0,.088,0);
   spring.position.set(.128,.088,-.045);
   head.add(spring);
 
   // ---- Its arms ----
+  // All six fingers are the same two pieces.
+  const inner=new THREE.Group(), outer=new THREE.Group();
+  put(inner,loft([[-.006,.0095,.0095],[0,.0115,.0115],[.034,.0098,.0102],[.046,.0088,.0088]].map(([z,wide,high]): Ring=>({at:[0,0,z!],wide:wide!,high:high!,square:1.4})),{around:12}),pale);
+  put(inner,loft([[-.0115,.0092],[.0115,.0092]].map(([k,wide]): Ring=>({at:[k!,0,.046],wide:wide!,high:wide!})),{around:12}),brass);
+  put(outer,loft([[.004,.008,.0085],[.014,.0098,.0102],[.034,.0092,.0092],[.0435,.0062,.0062],[.046,.002,.002]].map(([z,wide,high]): Ring=>({at:[0,0,z!],wide:wide!,high:high!,square:1.2})),{around:12}),rubber);
+  const [inners,outers]=[inner,outer].map(piece=>{
+    const {geometry,material}=weld(piece).children[0] as THREE.Mesh, six=new THREE.InstancedMesh(geometry,material,6);
+    six.receiveShadow=true;
+    six.frustumCulled=false;
+    trunk.add(six);
+    return six;
+  }) as [THREE.InstancedMesh, THREE.InstancedMesh];
   const arms=[-1,1].map(s=>{
     const upper=new THREE.Group(), fore=new THREE.Group(), wrist=new THREE.Group();
     trunk.add(upper);
@@ -225,13 +241,10 @@ export function robotBody() {
     wrist.add(weld(palm));
     // Two fingers above and a thumb below, each with two joints and a soft tip.
     const fingers=[[-.021,.02,1],[.021,.02,1],[0,-.02,-1]].map(([x,y,way])=>{
-      const root=new THREE.Group(), tip=new THREE.Group(), a=new THREE.Group(), b=new THREE.Group();
+      const root=new THREE.Group(), tip=new THREE.Group();
       root.position.set(x!,y!,.05);
-      put(a,loft([[-.006,.0095,.0095],[0,.0115,.0115],[.034,.0098,.0102],[.046,.0088,.0088]].map(([z,wide,high]): Ring=>({at:[0,0,z!],wide:wide!,high:high!,square:1.4})),{around:12}),pale);
-      put(a,loft([[-.0115,.0092],[.0115,.0092]].map(([k,wide]): Ring=>({at:[k!,0,.046],wide:wide!,high:wide!})),{around:12}),brass);
-      put(b,loft([[.004,.008,.0085],[.014,.0098,.0102],[.034,.0092,.0092],[.0435,.0062,.0062],[.046,.002,.002]].map(([z,wide,high]): Ring=>({at:[0,0,z!],wide:wide!,high:high!,square:1.2})),{around:12}),rubber);
       tip.position.z=.046;
-      tip.add(weld(b)); root.add(weld(a),tip); wrist.add(root);
+      root.add(tip); wrist.add(root);
       return {root,tip,way:way!};
     });
     const arm: Arm & { side: number }={side:s,to:new V(s*.3,.13,.16),turn:new Q(),grip:.05,points:0};
@@ -277,6 +290,8 @@ export function robotBody() {
       tip.rotation.x=up*(two*(1-straight)*(1-curled)+1.75*curled);
     });
   }
+  // Its shadow is that of its body and its arms. Nobody can tell a finger in it.
+  for (const small of [spring,brow,spanner,...arms.map(({wrist})=>wrist)]) small.traverse(node=>{ node.castShadow=false; });
   let wobble=0, shake=0, wasYaw=0, wasPitch=0;
   return {object,trunk,head,arms: arms.map(({arm})=>arm),wrench:spanner,
     /** The end of the right hand, for a tool to be put in. */
@@ -307,6 +322,13 @@ export function robotBody() {
       one.scale.setScalar(1);
       folds.instanceMatrix.needsUpdate=true;
       arms.forEach(reach);
+      trunk.updateWorldMatrix(true,true);
+      const back=basis.copy(trunk.matrixWorld).invert();
+      arms.forEach(({fingers},hand)=>fingers.forEach(({root,tip},i)=>{
+        inners.setMatrixAt(3*hand+i,one.matrix.multiplyMatrices(back,root.matrixWorld));
+        outers.setMatrixAt(3*hand+i,one.matrix.multiplyMatrices(back,tip.matrixWorld));
+      }));
+      inners.instanceMatrix.needsUpdate=outers.instanceMatrix.needsUpdate=true;
       // The ball on its spring stays behind whenever the head moves.
       const jolt=((yaw-wasYaw)*1.6+(pitch-wasPitch))/Math.max(dt,.004);
       wasYaw=yaw; wasPitch=pitch;

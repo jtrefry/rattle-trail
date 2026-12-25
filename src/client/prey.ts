@@ -80,7 +80,7 @@ export function mouseAt({x,z}: Pick<Food, "x" | "z">,ground: Ground): Prey {
       animal.object.updateWorldMatrix(true,true);
       animal.attachments.head!.getWorldPosition(head);
       way.set(Math.sin(animal.heading),0,Math.cos(animal.heading));
-      object.worldToLocal(snack.position.copy(head).addScaledVector(way,.046).setY(head.y-.03));
+      object.worldToLocal(snack.position.copy(head).addScaledVector(way,.036).setY(head.y-.034));
       snack.rotation.set(0,animal.heading,Math.PI/2+.2);
     }
   }};
