@@ -343,9 +343,11 @@ function makeDome() {
 const gritty: THREE.Material["onBeforeCompile"]=shader=>{
   shader.uniforms.grain={value:grain()};
   shader.fragmentShader="uniform sampler2D grain;\n"+shader.fragmentShader.replace("#include <color_fragment>",`#include <color_fragment>
-    float far=smoothstep(8.,46.,length(vViewPosition));
+    float away=length(vViewPosition),far=smoothstep(8.,46.,away);
     float grit=.5*texture2D(grain,vBumpMapUv*3.).r+.5*mix(texture2D(grain,vBumpMapUv*13.).r,.5,far);
-    diffuseColor.rgb*=.5+grit;`);
+    diffuseColor.rgb*=.5+grit;`)
+    // Far off, one pixel holds many bumps, and would show only one of them.
+    .replace("#include <normal_fragment_maps>","normal=perturbNormalArb(-vViewPosition,normal,dHdxy_fwd()*(1.-.92*smoothstep(4.,22.,away)),faceDirection);");
 };
 
 function makeTile(i: number,j: number,painter: Painter,trails: [number, number, number, number][],bumps: THREE.Texture) {

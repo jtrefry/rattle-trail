@@ -405,7 +405,7 @@ pub fn things() -> Vec<Thing> {
     let mut grow = |seed: u32, kind: &'static str, count: u32, over: Area, wide: f64, sizes: (f64, f64)| {
         out.extend(scatter(&Scatter { seed, kind, count, over, wide, sizes }, &TRAILS, &keep, 3.6));
     };
-    grow(61, "moss-tree", 190, Area::around(QUIET, 42.0, 42.0), 0.5, (0.7, 1.4));
+    grow(61, "moss-tree", 130, Area::around(QUIET, 42.0, 42.0), 0.5, (0.9, 1.7));
     grow(62, "moss", 260, Area::around(QUIET, 44.0, 44.0), 0.0, (0.6, 1.5));
     grow(63, "shard", 130, Area::around(SHARDS, 30.0, 26.0), 0.4, (0.5, 1.7));
     grow(64, "ear-tree", 80, Area::around(at(60.0, 0.0), 215.0, 125.0), 0.35, (0.7, 1.3));
@@ -422,6 +422,8 @@ pub fn things() -> Vec<Thing> {
 fn keep() -> Vec<Pt> {
     let mut out = vec![CAMP, at(0.0, -6.0), OVERLOOK, at(518.0, -66.0)];
     out.extend(VENTS);
+    // The pond by the ring, and the view across it to the giant.
+    out.extend((0..8).flat_map(|step| (0..4).map(move |row| at(6.0 + 6.0 * f64::from(step), -26.0 + 7.0 * f64::from(row)))));
     out.extend(MOMENTS.iter().filter_map(|moment| if let At::Here(at) = moment.at { Some(at) } else { None }));
     for i in 0..60i32 {
         let (turn, away) = (f64::from(i) * 2.4, 2.6 * f64::from(i).sqrt());

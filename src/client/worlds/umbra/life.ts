@@ -7,7 +7,9 @@ import { ringsOf } from "../../../snake-model/rattle.ts";
 import type { SkinnedPart, TrailAnimal } from "../../animal.ts";
 import { rise, speck } from "../painter.ts";
 import type { Companion, Creature, Now, Source } from "../painter.ts";
-import { lump, put } from "../props.ts";
+import { limb, lump, put, rock, weld } from "../props.ts";
+import { blades } from "../cover.ts";
+import { dish, paint } from "./land.ts";
 import { clock, cry, heard, shade, X } from "./waves.ts";
 
 /** A vent blows once in each beat, for this long. The breath runs east at a walk. As on the server. */
@@ -31,25 +33,36 @@ const HERD=3;
 let born=0;
 /** Tall, thin, and gentle. It taps the ground to see where it is. */
 export function tapper(): Creature {
-  const object=new THREE.Group(), body=new THREE.Group(), own=born++%HERD;
-  const shell=heard(0xb9a48c,{roughness:.6}), limb=heard(0x5d4c57), LEGS=8;
-  put(body,lump(.42,71,.12,3),shell,0,2.5,0).scale.set(.8,.7,1.5);
-  for (let i=0;i<4;i++) put(body,new THREE.TorusGeometry(.3-.03*Math.abs(i-1.5),.03,5,16),limb,0,2.5,-.36+.24*i).scale.y=.85;
+  const object=new THREE.Group(), body=new THREE.Group(), own=born++%HERD, LEGS=8;
+  const shell=paint({roughness:.55}), limbs=paint({roughness:.7}), skin=heard(0x5d4c57);
+  const trunk=new THREE.Group();
+  put(trunk,rock(.42,71+own,{color:0x8a7468,top:0xd8c4a4,cut:.2,detail:3}),shell,0,2.5,0).scale.set(.78,.62,1.5);
+  // Plates down its back, each one over the next, and a fringe that hangs and feels the air.
+  for (let i=0;i<7;i++) {
+    const along=-.52+.17*i, wide=.37*Math.sqrt(1-(along/.72)**2);
+    const plate=put(trunk,dish(wide,.42,i,0xe6d2b0,0x8f6f62),paint({side:THREE.DoubleSide,roughness:.5}),0,2.78+.1*(1-(along/.6)**2),along);
+    plate.rotation.x=Math.PI-.35;
+    for (const side of [-1,1]) put(trunk,blades({count:3,tall:.24+.12*speck(i,own),wide:.016,spread:.05,lean:.2,root:0x7a6058,tip:0xe0a890,seed:i+3}).rotateX(Math.PI),limbs,side*wide*.8,2.42,along);
+  }
+  body.add(weld(trunk));
   // No eyes: two wide dishes that turn, to hear with.
   const ears=[-1,1].map(side=>{
-    const ear=put(body,new THREE.SphereGeometry(.26,14,8,0,Math.PI*2,0,1.1),heard(0xd9c7ae,{side:THREE.DoubleSide,roughness:.5}),side*.27,2.75,.55);
-    ear.rotation.set(-1.2,0,-side*.5);
+    const ear=new THREE.Group();
+    put(ear,dish(.34,.55,own+side+3,0x8a4a50,0xf0cdb0),paint({side:THREE.DoubleSide,roughness:.5},1.3)).rotation.x=1.15;
+    put(ear,new THREE.SphereGeometry(.05,8,6),skin,0,.05,.1);
+    ear.position.set(side*.25,2.76,.6);
+    body.add(ear);
     return ear;
   });
   const legs=Array.from({length:LEGS},(_,i)=>{
-    const side=i%2 ? 1 : -1, row=Math.floor(i/2)-1.5, leg=new THREE.Group();
+    const side=i%2 ? 1 : -1, row=Math.floor(i/2)-1.5, leg=new THREE.Group(), whole=new THREE.Group();
     leg.position.set(side*.22,2.45,.3*row);
     leg.rotation.y=side*-.38*row;
-    const upper=put(leg,new THREE.CylinderGeometry(.025,.04,1.35,6),limb,side*.55,.35,0);
-    upper.rotation.z=side*-1.0;
-    const lower=put(leg,new THREE.CylinderGeometry(.03,.012,3.15,6),limb,side*1.3,-.86,0);
-    lower.rotation.z=side*.13;
-    put(leg,new THREE.SphereGeometry(.05,8,6),shell,side*1.5,-2.42,0);
+    // Up to a knee higher than its back, and down to a small hard foot.
+    put(whole,limb([[0,0,0],[side*.5,.42,0],[side*1.02,.72,0]],.05,.034,6,5),skin);
+    put(whole,limb([[side*1.02,.72,0],[side*1.24,-.4,0],[side*1.38,-1.5,0],[side*1.5,-2.42,0]],.034,.014,6,8),skin);
+    for (const [x,y,wide] of [[1.02,.72,.062],[1.31,-.95,.036],[1.5,-2.42,.05]] as const) put(whole,rock(wide,i+5,{color:0xb09880,top:0xe6d2b0,detail:1}),shell,side*x,y,0);
+    leg.add(weld(whole));
     object.add(leg);
     return leg;
   });
@@ -75,12 +88,12 @@ export function tapper(): Creature {
 
 /** As big as a sofa, and covered in fur that eats sound. In the dark it is a hole in the picture. */
 export function hush(): Creature {
-  const object=new THREE.Group(), DAY=new THREE.Color(0x4a4058), GONE=new THREE.Color(0x000000);
+  const object=new THREE.Group();
   // Plain fur, and not `heard`: sound does not come back from it.
-  const fur=new THREE.MeshStandardMaterial({color:DAY,roughness:1}), body=new THREE.Group();
-  put(body,lump(.75,81,.12,3),fur,0,.72,-.15).scale.set(1,.85,1.55);
-  put(body,lump(.42,82,.1,2),fur,0,.8,1.05);
-  const many=420, hairs=new THREE.InstancedMesh(new THREE.ConeGeometry(.045,.42,4),fur,many), hair=new THREE.Object3D(), out=new THREE.Vector3();
+  const fur=new THREE.MeshStandardMaterial({vertexColors:true,side:THREE.DoubleSide,roughness:1}), body=new THREE.Group();
+  put(body,rock(.75,81,{color:0x2c2438,top:0x4c4260,cut:0,detail:3}),fur,0,.72,-.15).scale.set(1,.85,1.55);
+  put(body,rock(.42,82,{color:0x2c2438,top:0x4c4260,cut:0,detail:2}),fur,0,.8,1.05);
+  const many=700, hairs=new THREE.InstancedMesh(blades({count:5,tall:.42,wide:.05,spread:.1,lean:.25,root:0x2c2438,tip:0x9c8cb4,seed:4}),fur,many), hair=new THREE.Object3D(), out=new THREE.Vector3();
   for (let i=0;i<many;i++) {
     const up=1-1.5*speck(i,31), turn=i*2.4, wide=Math.sqrt(Math.max(0,1-up*up));
     out.set(wide*Math.sin(turn),up,wide*Math.cos(turn));
@@ -88,15 +101,18 @@ export function hush(): Creature {
     hair.position.set(out.x*(front ? .42 : .76),(front ? .8 : .72)+out.y*(front ? .42 : .64),(front ? 1.05 : -.15)+out.z*(front ? .42 : 1.15));
     // It all lies back a little.
     hair.quaternion.setFromUnitVectors(UP,out.add(new THREE.Vector3(0,.15,-.7)).normalize());
+    hair.scale.setScalar(front ? .6 : .8+.6*speck(i,33));
     hair.updateMatrix();
     hairs.setMatrixAt(i,hair.matrix);
   }
   body.add(hairs);
+  // Four short paws, wide enough to make no sound.
+  for (const [x,z] of [[-.45,.6],[.45,.6],[-.5,-.8],[.5,-.8]] as const) put(body,rock(.2,83,{color:0x2c2438,top:0x5a4e70,cut:.3,detail:1}),fur,x,.1,z).scale.set(1,.7,1.3);
   const eyes=[-.16,.16].map(x=>put(body,new THREE.SphereGeometry(.035,8,6),new THREE.MeshStandardMaterial({color:0xe8d6a0,roughness:.2}),x,.9,1.47));
   object.add(body);
   return {object,move(now) {
     const dark=shade(now);
-    fur.color.copy(DAY).lerp(GONE,dark);
+    fur.color.setScalar(1-dark);
     // It shuts its eyes in the dark. They would only give it away.
     for (const eye of eyes) eye.visible=dark<.5;
     body.scale.y=1+.025*Math.sin(now.time*1.3);

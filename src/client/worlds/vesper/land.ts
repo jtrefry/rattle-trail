@@ -7,7 +7,7 @@ import * as THREE from "three";
 import { blades, leaves } from "../cover.ts";
 import { faceWest, noise, rise, speck } from "../painter.ts";
 import type { Cover, Model } from "../painter.ts";
-import { foliage, limb, lump, matte, painted, put, rock } from "../props.ts";
+import { crystal, foliage, limb, lump, matte, painted, put, rock } from "../props.ts";
 
 const model=(fill: (group: THREE.Group)=>void): Model=>()=>{ const group=new THREE.Group(); fill(group); return group; };
 const small=(shape: THREE.BufferGeometry): Model=>()=>new THREE.Group().add(new THREE.Mesh(shape,painted()));
@@ -85,25 +85,12 @@ export const redRock=(seed: number): Model=>model(one=>{
   put(one,rock(.26,seed*5+3,{color:0x8a4029,top:0xd08a5c,detail:1}),painted(),-.9*wide,.06,-.7);
 });
 
-/** A six-sided crystal, clear at the tip and full of old air at the root. */
-function crystal(wide: number,tall: number): THREE.BufferGeometry {
-  const shape=new THREE.CylinderGeometry(wide*.82,wide,tall,6,3), at=shape.attributes.position!, shades=new Float32Array(3*at.count), root=new THREE.Color(0x3f6fa8), tip=new THREE.Color(0xeaf8ff), shade=new THREE.Color();
-  for (let i=0;i<at.count;i++) {
-    const v=at.getY(i)/tall+.5;
-    if (v>.98) at.setXYZ(i,at.getX(i)*.12+wide*.2,at.getY(i)+wide*.9,at.getZ(i)*.12);
-    shade.copy(root).lerp(tip,v**1.4);
-    shades.set([shade.r,shade.g,shade.b],3*i);
-  }
-  shape.setAttribute("color",new THREE.BufferAttribute(shades,3));
-  shape.computeVertexNormals();
-  return shape.translate(0,tall*.42,0);
-}
 const frozen=()=>painted({roughness:.14,emissive:0x16324e,emissiveIntensity:.6});
 
 export const ice=(seed: number): Model=>model(one=>{
   for (let i=0;i<7;i++) {
     const turn=i*2.4+seed, tall=(i ? .5 : 1.4)+1.1*speck(i,seed+2), out=i ? .5+.25*speck(i,seed) : 0;
-    put(one,crystal(.13+.12*speck(i,seed+3),tall),frozen(),out*Math.sin(turn),0,out*Math.cos(turn)).rotation.set(.5*Math.cos(turn)*Number(i>0),i,-.5*Math.sin(turn)*Number(i>0));
+    put(one,crystal(.13+.12*speck(i,seed+3),tall,0x3f6fa8,0xeaf8ff),frozen(),out*Math.sin(turn),0,out*Math.cos(turn)).rotation.set(.5*Math.cos(turn)*Number(i>0),i,-.5*Math.sin(turn)*Number(i>0));
   }
   put(one,rock(.62,seed+60,{color:0x8fb0d4,top:0xf2faff,cut:.4,detail:2}),painted(),.1,-.12,.1).scale.y=.5;
 });

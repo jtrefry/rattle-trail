@@ -7,6 +7,7 @@
 import * as THREE from "three";
 import { rise } from "../painter.ts";
 import type { Now, Stage } from "../painter.ts";
+import { grained } from "../props.ts";
 
 /** The server's middle of Umbra. */
 export const X=15000;
@@ -55,18 +56,24 @@ const SHOW=`
   }
   totalEmissiveRadiance+=waveTint*(.12+diffuseColor.rgb)*heardNow*echo;`;
 
+/** Make any material answer. `echo` is how well. */
+export const echoes=(echo: number)=>(shader: THREE.WebGLProgramParametersWithUniforms)=>{
+  Object.assign(shader.uniforms,seen,{echo:{value:echo}});
+  shader.fragmentShader=`uniform vec4 waveAt[${MOST}];uniform float waveLoud[${MOST}];uniform vec3 waveTint;uniform float echo;\n`
+    +shader.fragmentShader.replace("#include <emissivemap_fragment>","#include <emissivemap_fragment>"+SHOW);
+};
+
 const surfaces=new Map<string, THREE.MeshStandardMaterial>();
 /** A plain material that lights up where a sound touches it. `echo` is how well it answers. */
 export function heard(color: number,extras: THREE.MeshStandardMaterialParameters={},echo=1): THREE.MeshStandardMaterial {
   const key=color+JSON.stringify(extras)+echo;
   const known=surfaces.get(key);
   if (known) return known;
-  const surface=new THREE.MeshStandardMaterial({color,roughness:.9,...extras});
-  surface.onBeforeCompile=shader=>{
-    Object.assign(shader.uniforms,seen,{echo:{value:echo}});
-    shader.fragmentShader=`uniform vec4 waveAt[${MOST}];uniform float waveLoud[${MOST}];uniform vec3 waveTint;uniform float echo;\n`
-      +shader.fragmentShader.replace("#include <emissivemap_fragment>","#include <emissivemap_fragment>"+SHOW);
-  };
+  const surface=new THREE.MeshStandardMaterial({color,roughness:.9,...extras}), answers=echoes(echo), smooth=surface.roughness<.4;
+  surface.onBeforeCompile=shader=>{ answers(shader); if (!smooth) grained(shader); };
+  surface.customProgramCacheKey=()=>"heard"+smooth;
+  surface.userData.extras=extras;
+  surface.userData.white=()=>heard(0xffffff,{...extras,vertexColors:true},echo);
   surfaces.set(key,surface);
   return surface;
 }

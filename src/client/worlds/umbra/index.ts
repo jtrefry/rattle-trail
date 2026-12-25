@@ -7,14 +7,15 @@
 import * as THREE from "three";
 import { faceWest, hills, noise, rise, speck } from "../painter.ts";
 import type { Now, Painter, Stage } from "../painter.ts";
-import { lump, matte, put } from "../props.ts";
-import { buildConcert, ROCK } from "./concert.ts";
+import { limb, lump, matte, put, rock } from "../props.ts";
+import { buildConcert } from "./concert.ts";
 import { finds } from "./finds.ts";
+import { cover, dusk, mossy, paint, plants, pondward, ROCK, shards, SHARDS } from "./land.ts";
 import { beatRattles, hush, lightRattle, mock, tapper, vent } from "./life.ts";
 import { buildSky, starward, sunward } from "./sky.ts";
 import { cry, heard, makeEars, makeWaves, QUIET, shade, X } from "./waves.ts";
 
-const OVERLOOK={x:X+510,z:-60}, SHARDS={x:X+101,z:-94}, CLIFF=-206;
+const OVERLOOK={x:X+510,z:-60}, CLIFF=-206;
 
 function height(x: number,z: number) {
   const east=x-X, rock=Math.hypot(x-ROCK.x,z-ROCK.z), top=Math.hypot(x-OVERLOOK.x,z-OVERLOOK.z);
@@ -23,10 +24,11 @@ function height(x: number,z: number) {
   // The Concert Ground is a bowl, with a step for each row.
   const bowl=rock<32 ? 1.9*rise(4,26,rock)+.35*Math.floor(THREE.MathUtils.clamp((rock-5)/3,0,4)) : 3.3*(1-rise(32,52,rock));
   const climb=15*rise(350,496,east), cliff=19*rise(0,15,CLIFF-east);
-  return roll+bowl+climb+cliff+(rock<1 ? .6 : 0);
+  const pond=pondward(x,z);
+  return roll*rise(1.1,2.2,pond)-.7*(1-rise(.7,1.12,pond))+bowl+climb+cliff+(rock<1 ? .6 : 0);
 }
 
-const ASH=new THREE.Color(0x9189a3), LICHEN=new THREE.Color(0xa99a63), MOSS=new THREE.Color(0x3f6b58), GLASS=new THREE.Color(0x65719f), BASALT=new THREE.Color(0x4f4b68), WORN=new THREE.Color(0xa99daf);
+const ASH=new THREE.Color(0x9189a3), LICHEN=new THREE.Color(0xa99a63), MOSS=new THREE.Color(0x46605e), GLASS=new THREE.Color(0x65719f), BASALT=new THREE.Color(0x4f4b68), WORN=new THREE.Color(0xa99daf);
 
 const sky=new THREE.Color(), horizon=new THREE.Color(), bounce=new THREE.Color(), sun=new THREE.Color(), night=new THREE.Color();
 const fade=(into: THREE.Color,day: number,dark: number,share: number)=>into.setHex(day).lerp(night.setHex(dark),share);
@@ -62,63 +64,21 @@ export const umbra: Painter={
       lamp,
     };
   },
+  cover:cover(),
   models:{
-    "ear-tree"() {
-      const tree=new THREE.Group(), stalk=heard(0x7c6a78), leaf=heard(0xb8705f,{side:THREE.DoubleSide,roughness:.7},1.3), pale=heard(0xe0b79a,{side:THREE.DoubleSide});
-      put(tree,new THREE.CylinderGeometry(.07,.2,4.4,7),stalk,0,2.2,0);
-      // Its leaves are dishes. They have nothing to look at, so they listen.
-      for (let i=0;i<6;i++) {
-        const turn=i*2.4, up=2.1+.48*i, size=.95-.08*i, arm=new THREE.Group();
-        arm.position.y=up;
-        arm.rotation.y=turn;
-        put(arm,new THREE.CylinderGeometry(.025,.05,.7,5),stalk,0,.12,.32).rotation.x=1.2;
-        const dish=put(arm,new THREE.SphereGeometry(size*.8,14,6,0,Math.PI*2,0,1),leaf,0,.3+.37*size,.62+.71*size);
-        dish.rotation.x=-2.05;
-        put(arm,new THREE.SphereGeometry(size*.1,7,5),pale,0,.34+.12*size,.62+.35*size);
-        tree.add(arm);
-      }
-      return tree;
-    },
-    "moss-tree"() {
-      const tree=new THREE.Group();
-      put(tree,new THREE.CylinderGeometry(.24,.36,3,8),heard(0x3b3444,{},.35),0,1.5,0);
-      mossy(tree);
-      return tree;
-    },
+    ...plants,
     "face-tree":faceTree,
-    moss() {
-      const one=new THREE.Group();
-      for (let i=0;i<3;i++) put(one,lump(.34-.07*i,i+60,.18,1),heard(0x4f8069,{roughness:1},.3),.42*Math.sin(i*2.4),.05,.42*Math.cos(i*2.4)).scale.y=.6;
-      return one;
-    },
-    shard:()=>shards(.34,0x8fa0e6),
     oldest() {
-      const one=shards(.6,0x5f7a9a);
+      const one=shards(.7,0x1f3a58,0xa8e0f0,3,11);
       one.scale.set(1.3,1.7,1.3);
       return one;
     },
     striker() {
       const one=new THREE.Group(), glass=heard(0xa9b8ff,{roughness:.1,emissive:0x2c3a9a,emissiveIntensity:.5},1.8);
-      put(one,lump(.5,24,.15),heard(0x6b6478),0,.05,0).scale.y=.6;
+      put(one,rock(.55,24,{color:0x5c5674,top:0xa094ac,detail:2}),paint(),0,.05,0).scale.y=.6;
       for (const side of [-1,1]) {
         const shard=put(one,new THREE.CylinderGeometry(.015,.07,.5,6),glass,side*.14,.4,0);
         shard.rotation.set(1.3,side*.6,0);
-      }
-      return one;
-    },
-    stone() { const one=new THREE.Group(); put(one,lump(.9,4),heard(0x7d7590),0,.3,0); return one; },
-    column() {
-      const one=new THREE.Group(), look=heard(0x565170,{flatShading:true});
-      [[0,0,2.4],[.62,.36,1.7],[-.6,.4,1.2],[.05,-.7,.8]].forEach(([x,z,tall])=>put(one,new THREE.CylinderGeometry(.36,.38,tall!,6),look,x!,tall!/2-.2,z!));
-      return one;
-    },
-    // Shy little lights. They shine only when something is loud.
-    lamplighter() {
-      const one=new THREE.Group(), stem=heard(0x6a5f70), bulb=heard(0xf2dca0,{roughness:.4},4);
-      for (let i=0;i<4;i++) {
-        const x=.16*Math.sin(i*2.4), z=.16*Math.cos(i*2.4), tall=.3+.2*speck(i,51);
-        put(one,new THREE.CylinderGeometry(.008,.014,tall,4),stem,x,tall/2,z).castShadow=false;
-        put(one,new THREE.SphereGeometry(.05,7,5),bulb,x,tall+.03,z).castShadow=false;
       }
       return one;
     },
@@ -179,17 +139,11 @@ function turned(object: THREE.Object3D) {
   return holder;
 }
 
-function mossy(tree: THREE.Group) {
-  const moss=heard(0x44755f,{roughness:1},.3), deep=heard(0x335a50,{roughness:1},.3);
-  for (let i=0;i<7;i++) put(tree,lump(.95-.07*i,i+30,.16,1),i%2 ? moss : deep,.6*Math.sin(i*2.4),2.5+.33*i,.6*Math.cos(i*2.4)).scale.y=.62;
-  // It hangs down, too.
-  for (let i=0;i<6;i++) put(tree,new THREE.ConeGeometry(.13,1.1+.5*speck(i,8),6),moss,.75*Math.sin(i*1.05),2.1,.75*Math.cos(i*1.05)).rotation.x=Math.PI;
-}
-
 /** They are knots. */
 function faceTree() {
   const tree=new THREE.Group(), bark=heard(0x4d4356,{},.8), knot=heard(0xcdbfae,{},4), hole=matte(0x07060c);
-  put(tree,new THREE.CylinderGeometry(.42,.6,3.4,12),bark,0,1.7,0);
+  put(tree,new THREE.CylinderGeometry(.42,.6,3.4,16),bark,0,1.7,0);
+  for (let i=0;i<6;i++) put(tree,limb([[0,.9,0],[.65*Math.sin(i*1.05),.2,.65*Math.cos(i*1.05)],[1.5*Math.sin(i*1.05+.2),-.12,1.5*Math.cos(i*1.05+.2)]],.2,.05,5,5),bark).castShadow=false;
   mossy(tree);
   for (let i=0;i<13;i++) {
     const turn=i*2.4, up=.45+.2*i, out=.6-.18*up/3.4, face=new THREE.Group();
@@ -206,20 +160,21 @@ function faceTree() {
   return tree;
 }
 
-function shards(wide: number,color: number) {
-  const one=new THREE.Group(), glass=heard(color,{roughness:.12,flatShading:true,emissive:0x1b2560,emissiveIntensity:.5},2.2);
-  for (let i=0;i<6;i++) {
-    const tall=(i ? .5 : 1.7)+1.1*speck(i,61), turn=i*2.4, away=i ? wide*.9 : 0;
-    const shard=put(one,new THREE.CylinderGeometry(.01,wide*(i ? .3 : .45),tall,6),glass,away*Math.sin(turn),tall*.42,away*Math.cos(turn));
-    if (i) shard.rotation.set(.45*Math.cos(turn),turn,-.45*Math.sin(turn));
-  }
-  return one;
-}
-
 /** One pipe of the Organ: a hollow column with a lip, as if somebody had cut it. Nobody did. */
 function pipe(door: boolean) {
   const one=new THREE.Group(), stone=heard(door ? 0xb7a6b4 : 0x8a8098,{side:THREE.DoubleSide,roughness:.75},1.3), dark=matte(0x0a0810), tall=door ? 5 : 7.5;
-  put(one,new THREE.CylinderGeometry(.78,.9,tall,14,1,true),stone,0,tall/2,0);
+  const tube=new THREE.CylinderGeometry(.78,.9,tall,18,14,true), at=tube.attributes.position!, shades=new Float32Array(3*at.count), low=new THREE.Color(0x4f4860), high=new THREE.Color(door ? 0xd0bccc : 0xb0a4bc), shade=new THREE.Color();
+  for (let i=0;i<at.count;i++) {
+    // It grew a ring at a time, as a stalagmite does, and it was never quite straight.
+    const x=at.getX(i), y=at.getY(i), z=at.getZ(i), turn=Math.atan2(x,z), k=1+.05*Math.sin(y*5.3)+.05*noise(turn*2,y*.8);
+    at.setXYZ(i,x*k+.05*Math.sin(y*.9),y,z*k);
+    shade.copy(low).lerp(high,.45+.35*Math.sin(y*5.3)+.4*noise(turn*2+4,y*1.7));
+    shades.set([shade.r,shade.g,shade.b],3*i);
+  }
+  tube.setAttribute("color",new THREE.BufferAttribute(shades,3));
+  tube.computeVertexNormals();
+  put(one,tube,paint({side:THREE.DoubleSide,roughness:.75},1.3),0,tall/2,0);
+  for (let i=0;i<5;i++) put(one,rock(.34+.2*speck(i,3),i+70,{color:0x5c5674,top:0xa094ac,detail:1}),paint(),1.05*Math.sin(i*1.3+2.4),.05,1.05*Math.cos(i*1.3+2.4));
   put(one,new THREE.CircleGeometry(.76,14),dark,0,tall-.35,0).rotation.x=-Math.PI/2;
   put(one,new THREE.TorusGeometry(.8,.1,7,18),stone,0,tall,0).rotation.x=Math.PI/2;
   for (const up of [.18,.62]) put(one,new THREE.TorusGeometry(.87-.06*up,.05,6,18),stone,0,tall*up,0).rotation.x=Math.PI/2;
@@ -298,7 +253,8 @@ function build(stage: Stage) {
     waves(now);
     concert.tick(now);
     beatRattles(now);
-    sky(now,horizon);
+    dusk.value=shade(now);
+    sky(now);
   };
 }
 

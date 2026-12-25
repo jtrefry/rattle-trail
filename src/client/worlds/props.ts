@@ -55,7 +55,7 @@ const ease=(t: number)=>t*t*(3-2*t);
 
 type Compiled=Parameters<THREE.Material["onBeforeCompile"]>[0];
 /** Lay the grain on a model, from whichever side its surface faces. */
-function grained(shader: Compiled) {
+export function grained(shader: Compiled) {
   shader.uniforms.grain={value:grain()};
   shader.vertexShader="varying vec3 grainAt,grainUp;\n"+shader.vertexShader.replace("#include <begin_vertex>","#include <begin_vertex>\ngrainAt=position;grainUp=normal;");
   shader.fragmentShader="uniform sampler2D grain;varying vec3 grainAt,grainUp;\n"+shader.fragmentShader.replace("#include <color_fragment>",`#include <color_fragment>
@@ -69,7 +69,8 @@ function grained(shader: Compiled) {
 /**
  * The same model in as few pieces as it can be, so that many of them draw
  * quickly. Plain materials that differ only in color become one, and the
- * color goes into the shape. A material with `userData.alone` is left as it is.
+ * color goes into the shape. A material with `userData.alone` is left as it is,
+ * and one with `userData.white` says itself what it looks like without a color.
  */
 export function weld(model: THREE.Object3D): THREE.Group {
   const kinds=new Map<string, { material: THREE.Material; first: THREE.Mesh; parts: THREE.BufferGeometry[] }>(), whole=new THREE.Group();
@@ -88,7 +89,7 @@ export function weld(model: THREE.Object3D): THREE.Group {
       whole.add(copy);
       return;
     }
-    const look=plain ? painted({...extras,vertexColors:true}) : material;
+    const look=plain ? (material.userData.white as (() => THREE.Material) | undefined)?.() ?? painted({...extras,vertexColors:true}) : material;
     const key=[look.uuid,mesh.castShadow,mesh.receiveShadow,mesh.renderOrder].join();
     const kind=kinds.get(key) ?? {material:look,first:mesh,parts:[]};
     kind.parts.push(colored(geometry,mesh.matrixWorld,plain ? material.color : null));
@@ -238,6 +239,23 @@ export function limb(points: [x: number, y: number, z: number][],thick: number,t
   }
   shape.computeVertexNormals();
   return shape;
+}
+
+/** A six-sided crystal that stands on the ground, dark at the root and clear at the tip. */
+export function crystal(wide: number,tall: number,root: number,tip: number): THREE.BufferGeometry {
+  const shape=new THREE.CylinderGeometry(wide*.82,wide,tall,6,3), at=shape.attributes.position!, shades=new Float32Array(3*at.count), dark=new THREE.Color(root), clear=new THREE.Color(tip), shade=new THREE.Color();
+  for (let i=0;i<at.count;i++) {
+    const v=Math.max(0,at.getY(i)/tall+.5);
+    // The end is cut to a point, a little to one side, as crystals are.
+    if (v>.98) at.setXYZ(i,at.getX(i)*.12+wide*.2,at.getY(i)+wide*.9,at.getZ(i)*.12);
+    shade.copy(dark).lerp(clear,v**1.4);
+    shades.set([shade.r,shade.g,shade.b],3*i);
+  }
+  shape.setAttribute("color",new THREE.BufferAttribute(shades,3));
+  // Without the end that is in the ground, so that it may lean.
+  shape.setIndex([...shape.index!.array].slice(0,-18));
+  shape.computeVertexNormals();
+  return shape.translate(0,tall*.42,0);
 }
 
 /** Stone in layers, from bottom to top, with the grain of old weather. Give it any shape that is fine enough. */

@@ -7,11 +7,10 @@
 import * as THREE from "three";
 import { rise, speck } from "../painter.ts";
 import type { Now, Stage } from "../painter.ts";
-import { clock, heard, shade, X } from "./waves.ts";
+import { ROCK } from "./land.ts";
+import { clock, heard, shade } from "./waves.ts";
 import type { Cry } from "./waves.ts";
 
-/** The one bare rock. */
-export const ROCK={x:X+300.75,z:60.75};
 /** How long a beat is, in seconds: 80 to the minute, like all of the game's music. */
 const BEAT=.75;
 /** Seconds that a wrong note costs. */
