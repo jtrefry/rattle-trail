@@ -453,6 +453,9 @@ impl Game {
             })
             .collect();
         there.raw("scenes", &array(&scenes));
+        if let Some(last) = self.signatures.iter().rev().find(|one| one.world == world.id) {
+            there.str("signed", &last.name);
+        }
         there.bool("haven", world.haven(at));
         if let Some(fallen) = player.run.fallen.as_ref().filter(|fallen| world.holds(pt(fallen.x, fallen.z))) {
             there.point("fallen", pt(fallen.x, fallen.z));
@@ -629,6 +632,14 @@ mod tests {
         game.pass_ring(1, "valley");
         let player = game.player(1).unwrap();
         assert!(player.trip.is_none() && of(player.b.at).id == "valley");
+    }
+
+    #[test]
+    fn there_is_a_mark_even_where_no_square_nearby_is_open() {
+        // Past the far edge of the ground, no square is near.
+        let land = named("gray").unwrap().site().unwrap().land();
+        let (near, far) = (land.home(pt(3500.0, 900.0), WARM), land.home(pt(3500.0, 1800.0), WARM));
+        assert!(near.is_finite() && far > near);
     }
 
     #[test]

@@ -223,7 +223,11 @@ impl Land {
             let home = field.get(cell).copied().unwrap_or(f64::INFINITY);
             best = best.min(home + dist(self.middle(cell), at) * pace);
         }
-        best
+        if best.is_finite() {
+            return best;
+        }
+        // Caught well inside ground that has shut: go by the nearest way out.
+        field.iter().enumerate().fold(f64::INFINITY, |least, (cell, home)| least.min(home + dist(self.middle(cell), at) * pace))
     }
 }
 

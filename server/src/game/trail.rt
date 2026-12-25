@@ -261,6 +261,7 @@ impl Game {
             rings_open: false,
             scenes: Vec::new(),
             parcels: Vec::new(),
+            signatures: Vec::new(),
             luck: Rng::replay(1),
             board: Vec::new(),
             board_changed: false,
@@ -857,7 +858,7 @@ impl Game {
             || now < player.b.stun_until
             || (now < player.uncoil_until && !moving)
             || (now < player.kit.busy && !moving)
-            || (player.carry.is_some() && !moving && kind != "staff")
+            || (player.carry.is_some() && !moving && kind != "staff" && kind != "act")
         {
             return;
         }

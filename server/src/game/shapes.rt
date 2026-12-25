@@ -646,6 +646,8 @@ struct There {
     /// Which sources of air are full, for this player.
     full: Vec<f64>,
     scenes: Vec<Scene>,
+    /// The last name that somebody left here.
+    signed: Option<String>,
     /// Nothing bites here, and the air is free.
     haven: bool,
     /// Where this player's finds lie, from a bad end.
