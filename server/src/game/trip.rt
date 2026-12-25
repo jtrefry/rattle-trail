@@ -494,18 +494,21 @@ impl Game {
         }
         self.margin(key, "airless");
         self.trip_ends(key, "air");
-        self.fall(key, at);
+        let left = self.fall(key, at, "you");
         let home = named("valley").and_then(|valley| arrival(valley, of(at).id)).map(|at| self.room_for(key, at));
         if let Some(player) = self.player_mut(key) {
             player.trip = None;
             player.arrive(home.unwrap_or(at), now);
         }
-        self.recount(key, "You wake in the valley", "Somebody carried you home. The best of what you found is in your pack. The rest is where you fell.", "");
+        self.recount(key, "You wake in the valley", &format!("Somebody carried you home.{left}"), "");
     }
 
-    /// Leave most of a satchel where its hiker fell, and bank the best.
-    pub fn fall(&mut self, key: Key, at: Pt) {
-        let Some(player) = self.player_mut(key) else { return };
+    /// Leave most of a satchel where its hiker fell, and bank the best. Returns
+    /// what became of it all, to tell whoever `who` is: "you", or "they" for
+    /// the hiker of somebody who is a snake now.
+    pub fn fall(&mut self, key: Key, at: Pt, who: &str) -> String {
+        let Some(player) = self.player_mut(key) else { return String::new() };
+        let gathered = !player.run.bundle.is_empty();
         let keep = (player.run.satchel.len() as f64 * player.run.kept_share()).ceil() as usize;
         player.run.satchel.sort_by(|a, b| b.rarity.cmp(&a.rarity));
         let left = player.run.satchel.split_off(keep.min(player.run.satchel.len()));
@@ -514,16 +517,25 @@ impl Game {
         // What falls on a ledge ends up at its foot, where anybody can walk.
         let at = of(at).ledge_at(at).map_or(at, |ledge| ledge.foot);
         let account = player.account.clone();
+        let mut told = String::new();
+        if keep > 0 {
+            told.push_str(&format!(" The best of what {who} found is safe."));
+        }
         if !left.is_empty() {
             let mut profile = self.profile(&account);
-            profile.fallen = Some(Fallen {
-                x: round(at.x),
-                z: round(at.z),
-                finds: left.iter().map(|find| find.id.to_owned()).collect(),
-            });
+            let mut finds: Vec<String> = left.iter().map(|find| find.id.to_owned()).collect();
+            // What still lay where they fell before is with it from now on.
+            let before = profile.fallen.take().map_or(Vec::new(), |fallen| fallen.finds);
+            told.push_str(&format!(" The rest is where {who} fell{}.", if before.is_empty() { "" } else { ", with what was left there before" }));
+            finds.extend(before);
+            profile.fallen = Some(Fallen { x: round(at.x), z: round(at.z), finds });
             self.keep_profile(&account, &profile);
         }
+        if gathered {
+            told.push_str(" What was gathered for the pot is lost. It grows again.");
+        }
         self.bank(key, "Brought home");
+        told
     }
 
     /// Pick up what was left where this player fell.
@@ -544,8 +556,9 @@ impl Game {
         // What does not fit stays where it is.
         let finds: Vec<String> = rest.iter().map(|find| find.id.to_owned()).collect();
         profile.fallen = if finds.is_empty() { None } else { Some(Fallen { finds, ..fallen }) };
+        let all = profile.fallen.is_none();
         self.keep_profile(&account, &profile);
-        self.notice(key, "Here is what you dropped");
+        self.notice(key, if all { "Here is what you dropped" } else { "Here is some of what you dropped. The rest stays where it is" });
     }
 
     // ---- A dropped connection ----
@@ -595,7 +608,7 @@ impl Game {
         player.run.satchel = kept.finds.iter().filter_map(|id| find_by(id)).collect();
         player.run.nerve = kept.nerve;
         if late {
-            self.fall(key, at);
+            let left = self.fall(key, at, if hiker { "you" } else { "they" });
             // What they had found as a snake is not at the hiker's feet.
             if let Some(player) = self.player_mut(key) {
                 player.run.satchel = crawler;
@@ -605,9 +618,9 @@ impl Game {
                 if let Some(player) = self.player_mut(key) {
                     player.trade_places();
                 }
-                return self.recount(key, "Your hiker is home", "Your hiker was away for a while, and somebody carried them home. The best of what they found is safe.", "");
+                return self.recount(key, "Your hiker is home", &format!("Your hiker was away for a while, and somebody carried them home.{left}"), "");
             }
-            return self.recount(key, "You wake in the valley", "You were away for a while, and somebody carried you home. The best of what you found is safe.", "");
+            return self.recount(key, "You wake in the valley", &format!("You were away for a while, and somebody carried you home.{left}"), "");
         }
         self.go_on(key, kept, beside);
     }
@@ -1160,10 +1173,44 @@ mod tests {
         walk(&mut game, 2900.0, 0.0, 5);
         assert_eq!(game.player(1).unwrap().run.satchel.len(), room);
         assert_eq!(game.profile("aa").fallen.unwrap().finds.len(), 2);
+        assert!(heard(&game, "The rest stays where it is"));
         game.player_mut(1).unwrap().run.satchel.clear();
         walk(&mut game, 2900.0, 0.0, 5);
         assert_eq!(game.player(1).unwrap().run.satchel.len(), 2);
         assert!(game.profile("aa").fallen.is_none());
+    }
+
+    fn heard(game: &Game, words: &str) -> bool {
+        game.outbox.iter().any(|effect| matches!(effect, crate::game::state::Effect::Send(1, text) if text.contains(words)))
+    }
+
+    #[test]
+    fn a_second_fall_loses_nothing_of_the_first_and_each_says_what_is_left() {
+        let mut game = gray();
+        let jay = find_by("jay").unwrap();
+        for (x, found, lies, says) in [
+            (2900.0, 0, 0, "Somebody carried you home.\""),
+            (2900.0, 1, 0, "The best of what you found is safe.\""),
+            (2900.0, 4, 3, "The rest is where you fell.\""),
+            (2880.0, 0, 3, "Somebody carried you home.\""),
+            (2880.0, 4, 6, "The rest is where you fell, with what was left there before.\""),
+        ] {
+            game.player_mut(1).unwrap().b.at = RING;
+            game.pass_ring(1, "gray");
+            let player = game.player_mut(1).unwrap();
+            player.run.satchel = vec![jay; found];
+            player.b.at = pt(x, 0.0);
+            player.trip.as_mut().unwrap().air = 0.0;
+            game.outbox.clear();
+            game.faint(1);
+            assert!(heard(&game, says), "{found} at {x}");
+            assert_eq!(game.profile("aa").fallen.map_or(0, |fallen| fallen.finds.len()), lies, "{found} at {x}");
+        }
+        assert_eq!(game.profile("aa").fallen.unwrap().x, 2880.0);
+        // What was gathered for the pot does not go without a word either.
+        let player = game.player_mut(1).unwrap();
+        player.run.bundle.push("kite-thread");
+        assert!(game.fall(1, pt(2880.0, 0.0), "you").contains("gathered for the pot is lost"));
     }
 
     #[test]

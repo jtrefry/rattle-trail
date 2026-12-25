@@ -1271,17 +1271,22 @@ impl Game {
         choices.first().map(|(find, _)| *find)
     }
 
-    /// Put a find in the satchel.
+    /// Put a find in the satchel. One that does not fit goes home by itself:
+    /// see `given.rt`.
     pub fn pick_up(&mut self, key: Key, find: &'static Find, at: Pt, night: bool) {
         let Some(player) = self.player_mut(key) else { return };
         let room = player.room();
-        if player.run.satchel.len() >= room {
-            return;
-        }
+        let fits = player.run.satchel.len() < room;
         let held = player.run.satchel.iter().any(|other| other.id == find.id);
-        player.run.satchel.push(find);
+        if fits {
+            player.run.satchel.push(find);
+        }
         let (account, full) = (player.account.clone(), player.run.satchel.len() >= room);
         let known = held || self.profile(&account).finds.contains_key(find.id);
+        let home = if fits { None } else { self.collect(key, &[find]) };
+        if !fits && home.is_none() {
+            return;
+        }
         let mut out = Out::new();
         out.str("type", "find");
         out.str("id", find.id);
@@ -1289,11 +1294,16 @@ impl Game {
         out.num("rarity", find.rarity as f64);
         out.bool("new", !known);
         out.flag("full", full);
+        if let Some(home) = &home {
+            out.raw("home", &home.paid_json());
+        }
         self.send(key, out.finish());
         if full {
             self.margin(key, "full");
         }
-        self.tip(key, "find");
+        if fits {
+            self.tip(key, "find");
+        }
         let mut deeds: Vec<(&str, f64)> = vec![("find", 1.0)];
         if find.rarity >= 2 {
             deeds.push(("rare", 1.0));
@@ -1308,6 +1318,9 @@ impl Game {
             deeds.push(("night-find", 1.0));
         }
         self.deed(key, &deeds, Pay::default(), "");
+        if let Some(home) = home {
+            self.pay_for(key, home, 1.0);
+        }
     }
 
     /// Bank the satchel at its full worth.
@@ -1319,9 +1332,12 @@ impl Game {
     pub fn spill(&mut self, key: Key, why: &str) {
         let Some(player) = self.player_mut(key) else { return };
         let keep = player.run.kept_share();
-        player.run.bundle.clear();
+        let gathered = !std::mem::take(&mut player.run.bundle).is_empty();
         player.run.nerve = 1.0;
         self.settle(key, keep, why);
+        if gathered {
+            self.notice(key, "What you had gathered for the pot is lost. It grows again");
+        }
     }
 
     fn settle(&mut self, key: Key, keep: f64, why: &str) {
@@ -1334,54 +1350,16 @@ impl Game {
         }
         let mut held = std::mem::take(&mut player.run.satchel);
         let nerve = std::mem::replace(&mut player.run.nerve, 1.0);
-        let lens = if player.run.packed("lens") { 2.0 } else { 1.0 };
-        let account = player.account.clone();
         let carried = held.len();
         // The best of it is the last to be dropped.
         held.sort_by(|a, b| b.rarity.cmp(&a.rarity));
         held.truncate((carried as f64 * keep).ceil() as usize);
-        let mut profile = self.profile(&account);
-        let mut worth = Pay::default();
-        let mut mined = 0.0;
-        let mut rows = Vec::new();
-        for find in &held {
-            let seen = profile.finds.or_insert(find.id.to_owned(), 0.0);
-            let new = *seen == 0.0;
-            *seen += 1.0;
-            let xp = FIND_XP.get(find.rarity).copied().unwrap_or(0.0);
-            // A first of its kind is what the journal is for.
-            worth.xp += if new { xp * 2.0 } else { xp };
-            worth.amber += FIND_AMBER.get(find.rarity).copied().unwrap_or(0.0) * lens;
-            if matches!(find.place, Place::Mine) {
-                mined += 1.0;
-            }
-            let mut out = Out::new();
-            out.str("id", find.id);
-            out.str("name", find.name);
-            out.num("rarity", find.rarity as f64);
-            out.flag("new", new);
-            rows.push(out.finish());
-        }
-        let mut finished = Vec::new();
-        for set in sets() {
-            if has(&profile.pets, set.pet) || !set.finds.iter().all(|find| profile.finds.contains_key(find.id)) {
-                continue;
-            }
-            profile.pets.push(set.pet.to_owned());
-            profile.pet = set.pet.to_owned();
-            let mut out = Out::new();
-            out.str("type", "set");
-            out.str("name", set.name);
-            out.str("pet", set.pet);
-            out.str("petName", set.pet_name);
-            finished.push(out.finish());
-        }
-        self.keep_profile(&account, &profile);
-        let worth = pay(round(worth.xp * nerve), round(worth.amber * nerve));
+        let Some(kept) = self.collect(key, &held) else { return };
+        let worth = kept.worth(nerve);
         let mut out = Out::new();
         out.str("type", "bank");
         out.str("why", why);
-        out.raw("finds", &array(&rows));
+        out.raw("finds", &array(&kept.rows));
         out.num("lost", carried.saturating_sub(held.len()) as f64);
         out.num("nerve", nerve);
         out.num("xp", worth.xp);
@@ -1392,16 +1370,7 @@ impl Game {
         } else {
             self.tip(key, "bank");
         }
-        let count = held.len() as f64;
-        let mut deeds = vec![("bank", count), ("mine-find", mined)];
-        if nerve >= 2.0 {
-            deeds.push(("nerve-bank", 1.0));
-        }
-        self.deed(key, &deeds, worth, "");
-        for set in finished {
-            self.send(key, set);
-            self.deed(key, &[("set", 1.0)], pay(600.0, 250.0), "Collection complete");
-        }
+        self.pay_for(key, kept, nerve);
     }
 
     /// A bite that only just missed.

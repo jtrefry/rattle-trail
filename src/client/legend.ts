@@ -116,15 +116,18 @@ export function setupLegend({audio,book,atlas,turns,playing}: Tools) {
     case "gain":
       if (message.why==="Close call!") audio.closeCall();
       earned.xp+=message.xp; earned.amber+=message.amber;
-      toast(message.why==="Close call!" ? "scare" : "",message.why,worth(message) || "Nerve up");
+      toast(message.why==="Close call!" ? "scare" : "",message.why,worth(message) || "Paid in thanks");
       return true;
-    case "find":
+    case "find": {
       earned.finds++;
       if (!earned.best || message.rarity>earned.best.rarity) earned.best=message;
       audio.found(message.rarity);
-      toast("rarity-"+message.rarity,message.name,(message.new ? "New · " : "")+RARITY[message.rarity]+(message.full ? " · Pack full" : ""),message.id);
-      if (message.rarity>=3) moment("rarity-"+message.rarity,RARITY[message.rarity]+" find",message.name,"Get it somewhere safe");
+      const {home}=message, alone="No room, so it went home by itself";
+      if (home) { earned.xp+=home.xp; earned.amber+=home.amber; }
+      toast("rarity-"+message.rarity,message.name,(message.new ? "New · " : "")+RARITY[message.rarity]+(home ? " · "+alone+" · "+worth(home) : message.full ? " · Pack full" : ""),message.id);
+      if (message.rarity>=3) moment("rarity-"+message.rarity,RARITY[message.rarity]+" find",message.name,home ? alone : "Get it somewhere safe");
       return true;
+    }
     case "bank": {
       earned.xp+=message.xp; earned.amber+=message.amber;
       const fresh=message.finds.filter(find=>find.new).length;
@@ -221,11 +224,12 @@ export function setupLegend({audio,book,atlas,turns,playing}: Tools) {
       $("satchel").setAttribute("aria-label",mine.satchel.length+" finds carried");
     }
     const full=mine.satchel.length>=mine.room;
-    setText($("satchel-note"),!mine.satchel.length ? "No finds yet · Look for glints" :
+    setText($("satchel-note"),!mine.room ? "All kit · No room for finds" : !mine.satchel.length ? "No finds yet · Look for glints" :
       full ? "Pack full · "+mine.bank : mine.bank);
     $("satchel-note").classList.toggle("full",full);
     // Say why a find stays on the ground, which otherwise looks like a fault.
-    if (full && performance.now()-lastFull>8000 && mine.glints.some(([,x,z])=>Math.hypot(x-you.x,z-you.z)<1.7)) {
+    const lying=[...mine.glints.map(([,x,z])=>({x,z})),...(you.there?.fallen ? [you.there.fallen] : [])];
+    if (full && performance.now()-lastFull>8000 && lying.some(({x,z})=>Math.hypot(x-you.x,z-you.z)<1.7)) {
       lastFull=performance.now();
       if (mine.satchel.length) toast("lost","Your pack is full",mine.bank+", and there is room again");
       else toast("lost","Your pack is all kit","There is no room for a find. Pack less next time");

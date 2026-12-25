@@ -45,6 +45,7 @@ flowchart LR
 - **A tip goes last,** after everything that has just happened. It goes by itself, and is read once in a player's life: their record remembers it, whatever screen they play on. It is about the world they are in, and a test looks for the valley's words in the tips of the others. **Show the tips again**, in How to play, begins over.
 - **One that cannot be drawn never stops the picture.** Whatever goes wrong with one hiker or one snake stays with them: they lose their things, or stand still, the console says why once, and three seconds later they get another chance (`src/client/spare.ts`).
 - **The same news twice is one card** with a number on it. Everybody who speaks has one card.
+- **If too many cards come at once,** a note about a creature goes first, then a few points or old words. The card of a find stays.
 - **On a far world the panel has three things:** the place, the bites, and the pack, slot by slot. The sprint bar is there only while it fills. The first page of the journal has the rest: what the finds are worth, points, rank, amber, and the time out.
 - **On a far world all of it together covers less than a sixth of a screen of 1000 by 625.**
 

@@ -138,6 +138,17 @@ test("the same news is one card with a number, and what people say is not",()=>{
   assert.deepEqual(cards.tick(2000,false),[]);
 });
 
+test("a find keeps its card, however much else happens at once",()=>{
+  const cards=createCards(4,1000), titles=()=>cards.tick(0,false).map(one=>one.title);
+  cards.add("rarity-2","Pinch of stardust","No room, so it went home by itself");
+  cards.add("note","Looker","It looks.");
+  for (const one of ["Great event","Fallen star","Picked in time","Close by"]) cards.add("",one,"+4 XP");
+  assert.deepEqual(titles(),["Close by","Picked in time","Fallen star","Pinch of stardust"]);
+  for (const one of ["Ada","Ben","Cat"]) cards.add("say",one,"Hello!");
+  cards.add("note","Looker","It looks.");
+  assert.deepEqual(titles(),["Cat","Ben","Ada","Pinch of stardust"]);
+});
+
 test("a note about a creature does not wait until there is another one",()=>{
   const cards=createCards(4,1000);
   cards.add("note","Looker","It looks."); cards.add("","Picked in time","+4 XP"); cards.add("say","Ada","Hello!");

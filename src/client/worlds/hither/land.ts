@@ -5,6 +5,7 @@
 // once, and the tide cut them off at the foot before it stopped.
 import * as THREE from "three";
 import { blades, frond, leaves } from "../cover.ts";
+import { melts } from "../melts.ts";
 import { hills, noise, rise, speck } from "../painter.ts";
 import type { Cover, Model } from "../painter.ts";
 import { foliage, limb, matte, painted, put, rock, swarm } from "../props.ts";
@@ -155,8 +156,8 @@ export const plants: Record<string, Model | Model[]>={
   willow:[1,2,3].map(seed=>model(one=>{ willow(one,seed); })),
   stone:[stone(1),stone(2),stone(3)],
   pool:[puddle(1),puddle(4)],
-  tower:[model(one=>tower(one,1,20)),model(one=>tower(one,2,15)),model(one=>tower(one,3,25))],
-  "lagoon-tower":model(one=>tower(one,5,20)),
+  tower:[model(one=>tower(one,1,20)),model(one=>tower(one,2,15)),model(one=>tower(one,3,25))].map(melts),
+  "lagoon-tower":melts(model(one=>tower(one,5,20))),
   // One tree got there first, and has had it to itself.
   islet:model(one=>{
     put(one,rock(1.9,61,{color:0x5c6c74,top:0x4f8c78,cut:.4,detail:3}),painted(),0,.35,0).scale.set(1.15,.62,1);

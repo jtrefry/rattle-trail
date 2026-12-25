@@ -52,6 +52,7 @@ import { underfoot } from "./worlds/painter.ts";
 import { JUMP_MS } from "./height.ts";
 import { catchUp, setClock, trailTime } from "./clock.ts";
 import { hearLasting } from "./lasting.ts";
+import { leaving } from "./leaving.ts";
 import { hearVoice, setupVoices } from "./voices.ts";
 import { localSnake, normalizeLook, LOOK_COLORS, LOOK_BODIES, LOOK_CLOTH, LOOK_HAIRS, LOOK_SKINS } from "../look.ts";
 
@@ -451,9 +452,7 @@ $("resume").onclick = () => $("menu").close();
 $("leave").onclick = () => {
   letGo();
   routeTarget=null;
-  $("depart-detail").textContent=role==="hiker" && !you?.drill
-    ? "Reach an eastern gate to save your crossing points and clues. Leaving now ends this run."
-    : "Your saved collection and banked points stay at camp.";
+  $("depart-detail").textContent=leaving(you);
   $("depart").showModal();
 };
 for (const [here,there] of [["menu-morph","morph-btn"],["menu-leave","leave"]] as const) $(here).onclick=()=>{ $("menu").close(); $(there).click(); };

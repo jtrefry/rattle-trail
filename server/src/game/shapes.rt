@@ -561,6 +561,14 @@ struct Found {
     new: bool,
     /// The satchel is full now.
     full: Option<bool>,
+    /// There was no room for it, so it went home by itself, and paid this.
+    home: Option<SentHome>,
+}
+
+#[derive(Schema)]
+struct SentHome {
+    xp: f64,
+    amber: f64,
 }
 
 #[derive(Schema)]

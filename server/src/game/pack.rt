@@ -387,12 +387,12 @@ impl Game {
             }
             !used
         });
-        // Without room for it, it waits at camp.
-        stow(&mut player.run.pack, item.id);
+        let fits = stow(&mut player.run.pack, item.id);
         let mut profile = self.profile(account);
         *profile.stores.or_insert(item.id.to_owned(), 0.0) += 1.0;
         self.keep_profile(account, &profile);
-        self.notice(key, &format!("You made one: {}", item.name));
+        let waits = if fits { "" } else { ". Your pack is full, so it waits at camp" };
+        self.notice(key, &format!("You made one: {}{waits}", item.name));
         self.deed(key, &[("brew", 1.0)], pay(20.0, 0.0), "");
     }
 

@@ -431,10 +431,10 @@ impl Game {
         }
         let here = self.adrift.iter().any(|one| mine(one) && of(one.to).is(of(at)));
         self.adrift.retain(|one| !mine(one));
-        if let Some(player) = self.player_mut(key) {
-            stow(&mut player.run.pack, "sunshade");
-        }
-        if here {
+        let fits = self.player_mut(key).map_or(false, |player| stow(&mut player.run.pack, "sunshade"));
+        if !fits {
+            self.notice(key, "Your pack is full, so your sunshade went to camp without you");
+        } else if here {
             self.notice(key, "You have your sunshade back. It looks refreshed.");
         }
     }
@@ -467,9 +467,12 @@ impl Game {
     }
 
     fn give_back(&mut self, owner: Key, key: Key) {
-        if self.player_mut(owner).map_or(false, |player| stow(&mut player.run.pack, "sunshade")) {
-            self.notice(owner, "Your sunshade comes back, with a friend attached");
-        }
+        let fits = self.player_mut(owner).map_or(false, |player| stow(&mut player.run.pack, "sunshade"));
+        self.notice(owner, if fits {
+            "Your sunshade comes back, with a friend attached"
+        } else {
+            "Your sunshade comes back, with a friend attached. Your pack is full, so it waits at camp"
+        });
         self.thank(key, owner, "You caught a sunshade");
     }
 
@@ -488,6 +491,7 @@ impl Game {
         }
         if self.player_mut(key).map_or(false, |player| !player.run.packed("sunshade") && stow(&mut player.run.pack, "sunshade")) {
             self.adrift.retain(|one| one.id != id);
+            self.notice(owner, "Somebody has found your sunshade, and needed one. There is another at camp");
             return self.notice(key, "A sunshade, going spare");
         }
         if self.brings(key).is_some() {
@@ -867,6 +871,35 @@ mod tests {
                 game.join(1, "Ann", &json::from_str("{\"role\":\"hiker\",\"start\":1}").unwrap(), known);
                 assert!(game.player(1).unwrap().run.packed("sunshade"));
             }
+        }
+    }
+
+    #[test]
+    fn a_sunshade_comes_back_to_a_full_pack_with_a_word_about_where_it_went() {
+        // Found by its owner, brought by a friend, or used by a stranger.
+        for (who, away, words) in [(1, 0.0, "so your sunshade went to camp"), (2, 5.0, "so it waits at camp"), (2, 60.0, "Somebody has found your sunshade")] {
+            let mut game = gray(&["Ann", "Bee"]);
+            for key in [1, 2] {
+                put(&mut game, key, 20.0, 5.0);
+            }
+            pack(&mut game, 1, &["sunshade"]);
+            weather(&mut game, true);
+            gear(&mut game, 1, "sunshade", 1.0);
+            wait(&mut game, 12.0);
+            let (to, id) = (game.adrift[0].to, game.adrift[0].id);
+            let full = ["tank"; SLOTS];
+            pack(&mut game, 1, &full);
+            game.player_mut(1).unwrap().b.at = pt(to.x + away, to.z);
+            game.outbox.clear();
+            if who == 1 {
+                game.find_gear(1);
+            } else {
+                game.player_mut(2).unwrap().b.at = to;
+                gear(&mut game, 2, "adrift", id);
+            }
+            assert!(told(&game, 1, words), "{words}");
+            assert!(!game.lost_to_wind(1));
+            assert_eq!(game.player(1).unwrap().run.pack, full);
         }
     }
 

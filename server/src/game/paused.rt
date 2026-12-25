@@ -266,14 +266,12 @@ impl Game {
         if !short {
             return self.notice(key, "Forms change at a camp, so you start at this one. What you found is with you");
         }
-        let found = !player.away.satchel.is_empty();
         player.trade_places();
-        self.fall(key, at);
+        let left = self.fall(key, at, "they");
         if let Some(player) = self.player_mut(key) {
             player.trade_places();
         }
-        let rest = if found { " The best of what they found is safe. The rest lies where they stood." } else { "" };
-        self.recount(key, "Your hiker ran out of air", &format!("There was not enough for the way back, and somebody carried them to camp.{rest}"), "");
+        self.recount(key, "Your hiker ran out of air", &format!("There was not enough for the way back, and somebody carried them to camp.{left}"), "");
     }
 
     /// Whoever was carried somewhere never chose to walk home from there, so

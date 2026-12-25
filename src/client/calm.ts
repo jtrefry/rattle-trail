@@ -109,6 +109,9 @@ export interface Card {
 /** A note is about a creature that is there now. Later it would be beside another one. */
 const NOTE_WAITS=8000;
 
+/** What goes first if there are too many: a note about a creature, then a few points, or old words. Never a find that somebody was given. */
+const small=({kind}: Card)=>kind==="note" ? 2 : kind==="" || kind==="say" ? 1 : 0;
+
 /** Cards at the side, the newest first. The same news twice is one card with a number on it. */
 export function createCards(most=4,ms=4500) {
   let cards: Card[]=[], last=0;
@@ -121,7 +124,11 @@ export function createCards(most=4,ms=4500) {
       card.many++;
       // Long enough to read.
       card.ms=Math.max(ms,55*(title.length+detail.length));
-      cards=[card,...cards.filter(one=>one!==card)].slice(0,most);
+      cards=[card,...cards.filter(one=>one!==card)];
+      while (cards.length>most) {
+        const least=Math.max(...cards.map(small));
+        cards.splice(cards.findLastIndex(one=>small(one)===least),1);
+      }
     },
     /** The cards to show now. While they are `held`, only what somebody says is, and with `none` not even that. The others do not grow old. */
     tick(now: number,held: boolean,none=false): Card[] {

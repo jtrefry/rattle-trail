@@ -482,22 +482,10 @@ impl Game {
             return;
         }
         omen.share(key, |share| share.paid = true);
-        self.keep_or_send(key, about.gift, at);
-        self.deed(key, &[("omen", 1.0)], pay(150.0, 40.0), "Great event");
-    }
-
-    /// Give a player a find of an event. A full pack is no reason to lose it.
-    fn keep_or_send(&mut self, key: Key, gift: &str, at: Pt) {
-        let Some(find) = sky_find(gift) else { return };
-        let Some(player) = self.player(key) else { return };
-        if player.run.satchel.len() < player.room() {
-            return self.pick_up(key, find, at, false);
+        if let Some(find) = sky_find(about.gift) {
+            self.pick_up(key, find, at, false);
         }
-        let account = player.account.clone();
-        let mut profile = self.profile(&account);
-        *profile.finds.or_insert(find.id.to_owned(), 0.0) += 1.0;
-        self.keep_profile(&account, &profile);
-        self.notice(key, "Your pack is full, so your prize went home without you");
+        self.deed(key, &[("omen", 1.0)], pay(150.0, 40.0), "Great event");
     }
 
     /// Whether a lost season makes it mild here, whatever the year is doing.
@@ -809,8 +797,11 @@ mod tests {
         let room = game.player(1).unwrap().room();
         game.player_mut(1).unwrap().run.satchel = vec![sky_find("hummer").unwrap(); room];
         let at = game.player(1).unwrap().b.at;
-        game.keep_or_send(1, "lampword", at);
+        game.begin_omen(Kind::Far(Wonder::Lamps), at);
+        let mut omen = game.omen.take().unwrap();
+        game.move_on(Wonder::Lamps, &mut omen, 1, at, Wonder::Lamps.about().need);
         assert_eq!(game.profile("player-1").finds.get("lampword"), Some(&1.0));
+        assert_eq!(told(&mut game, 1, "find"), 1);
     }
 
     #[test]

@@ -684,7 +684,8 @@ impl Game {
                 }
             }
             Gives::Signature => self.sign(key, world),
-            Gives::Item(_) | Gives::Nothing => {}
+            Gives::Item(item) => self.give_item(key, item),
+            Gives::Nothing => {}
         }
         if first {
             self.deed(key, &[("learn", 1.0)], moment.worth(), "");

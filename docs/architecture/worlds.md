@@ -121,7 +121,7 @@ Moment {
 - `hold` is how many seconds to stay. `when` lists what must be so. `When::Beside(&PLACES, 9.0)` is for something that a creature only does at certain places.
 - `says` goes in the journal. `wobble` is a note in the margin, in another hand.
 - `hint` shows in the journal before it happens. A secret with no hint does not show that it exists.
-- `gives` is an ingredient, a find, something for the pack, air, or a way to somewhere else.
+- `gives` is an ingredient, a find, something for the pack, air, or a way to somewhere else. A full pack loses none of it: see [going there and back](#going-there-and-back).
 - `scene` is how long everybody in the world can watch it, and `steps` is what happens in that time. `tells("home", 21.0)` says and gives what the moment has at that second, when the player has seen it, and never before. `Does::Lifts` takes hikers up or down.
 - A step can do more than tell. `Does::Slides(to, seconds)` takes whoever's scene it is along the ground, `Does::Takes` takes the snake from their staff, and `Does::Greets` is told only to those who got there first.
 - `when` can ask how high somebody is with `When::High(20.0)`. `When::Whistled` never comes true by itself: a world's own rule calls `game.befall(key, world, id, at)` when it has happened.
@@ -355,6 +355,8 @@ The same shares belong in `ground.shares`, so that the ground changes with what 
 
 **Something thin has two sides.** `letThrough` lights a leaf from behind. `share` names a picture of where it is thin, as the square root of how much light comes through, because a packed picture loses its faintest shades first: Sail Wood's leaves are black in the middle and burn at the edge. `narrow` keeps the light to those who look toward the sun, and `round` says how much of it is left where something else is in the way.
 
+**Something tall in front of a planet melts.** The haze has the color of the empty sky, so a far tower would cut a pale piece out of the other world. `melts(model)` in `melts.ts` lets what is behind it through as far as the haze has it.
+
 **4. Give it air.** In `light(now)`, `horizon` is the color of the distance toward the sun, `lee` the color away from it, `glow` the air round the sun, and `mist` how low the haze lies. `fillFrom` and `fillColor` say where the soft light comes from. Hills, clouds and water in `vista.ts` fade into the same sky. `wind` moves everything at once, and `push(at)` from `wind.ts` gives a shader the same gusts.
 
 **5. Keep it quick.** Hang a simple model on `userData.far`, and a phone draws that one from 16 meters away, or nearer for something smaller than usual. A tree in Sail Wood has 563 triangles near, 230 from 22 meters and 171 from 40 meters on a phone. The simple one needs every part of the other that sticks out, such as roots and limbs, or people see them appear. These can be set beside it: `plainFrom` is another distance than 16 (or 44) meters, `farther` is a third one that is drawn from `faintFrom` on, `casts` is a still simpler one that only throws the shadow, and `shadeTo` lets everything that near throw one, also what is drawn simply. Without `shadeTo`, only what is drawn in full throws a shadow. Whatever is very small for its distance is left out. `phone` in `painter.ts` says whether this is one, so a model can be simpler there from the start. **A phone may draw 200,000 triangles in any view, and the player alone is about 40,000 of them.** High sees the most, so measure there. A material belongs to `clad`, `bark` or `stony`, so that all who wear it draw together and it goes when its picture goes.
@@ -433,12 +435,20 @@ A practice server can start at any moment of any world's year, with `TRAIL_AT="v
 
 `trip.rt` has the rules of a visit. A hiker carries two tanks, and can pack more. Running takes twice the air, and so does ground that is hot, cold, or foul, unless the pack has the answer. Within 10 meters of a camp or a ring the air is free, nothing bites, and a player can change form.
 
-- **Out of air:** you wake in the valley with the best of your finds. The rest lies where you fell, and can be fetched.
+- **Out of air:** you wake in the valley, and the best of your finds is safe. The rest lies where you fell, and can be fetched. If something still lay where you fell before, it lies there too from then on. The words say which of these is so.
 - **Dropped connection:** the trip waits ten minutes, and nobody breathes meanwhile. The bites, the troubles, and what a medicine is doing wait with it, for a hiker and for a snake.
 - **Coming back in another form:** forms change at a camp or a ring only, so it starts at the camp of that world, with what is theirs. If the hiker was the one who was out, they need the air for the way back. Without it they ran out, as anybody would, and the rest of their finds lies where they stood.
 - **Home through the ring:** everything carried is banked.
 
 `pack.rt` has what fits in a pack, medicines, tonics, and what players leave for each other.
+
+**Nobody loses what they are given, and nothing goes without a word.** `given.rt` has the one rule for a full pack:
+
+- A find goes home by itself. It is in the collection at once, and is paid for, but without the nerve of somebody who carries it out. So it is with the prize of a great event, a find that a story gives, and what comes out of a seam.
+- Anything else waits at camp: a coat that somebody gave them, a medicine from the stove, a sunshade that a friend brought back. With room for it, it is in the pack at once.
+- A glint on the trail, and what lies where somebody fell, are not given yet. They stay where they are, and the page says why.
+
+So give a find with `pick_up`, and a thing for the pack with `give_item`. Both tell the player where it went.
 
 ## Players together
 

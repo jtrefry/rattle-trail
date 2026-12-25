@@ -1857,6 +1857,13 @@ export interface Found {
   new: boolean;
   /** The satchel is full now. */
   full?: boolean | null;
+  /** There was no room for it, so it went home by itself, and paid this. */
+  home?: SentHome | null;
+}
+
+export interface SentHome {
+  xp: number;
+  amber: number;
 }
 
 export interface Banked {
@@ -2350,7 +2357,8 @@ const types: Record<string, Shape> = {
   Warning: {"type":"object","properties":{"type":{"type":"string","enum":["warning"]},"distant":{"anyOf":[{"type":"boolean"},{"type":"null"}]},"sector":{"anyOf":[{"type":"number"},{"type":"null"}]}},"required":["type"]},
   Gift: {"type":"object","properties":{"type":{"type":"string","enum":["gift"]},"amber":{"type":"number"},"days":{"type":"number"}},"required":["type","amber","days"]},
   Gain: {"type":"object","properties":{"type":{"type":"string","enum":["gain"]},"why":{"type":"string"},"xp":{"type":"number"},"amber":{"type":"number"}},"required":["type","why","xp","amber"]},
-  Found: {"type":"object","properties":{"type":{"type":"string","enum":["find"]},"id":{"type":"string"},"name":{"type":"string"},"rarity":{"type":"number"},"new":{"type":"boolean"},"full":{"anyOf":[{"type":"boolean"},{"type":"null"}]}},"required":["type","id","name","rarity","new"]},
+  Found: {"type":"object","properties":{"type":{"type":"string","enum":["find"]},"id":{"type":"string"},"name":{"type":"string"},"rarity":{"type":"number"},"new":{"type":"boolean"},"full":{"anyOf":[{"type":"boolean"},{"type":"null"}]},"home":{"anyOf":[{"$ref":"SentHome"},{"type":"null"}]}},"required":["type","id","name","rarity","new"]},
+  SentHome: {"type":"object","properties":{"xp":{"type":"number"},"amber":{"type":"number"}},"required":["xp","amber"]},
   Banked: {"type":"object","properties":{"type":{"type":"string","enum":["bank"]},"why":{"type":"string"},"finds":{"type":"array","items":{"$ref":"BankedFind"}},"lost":{"type":"number"},"nerve":{"type":"number"},"xp":{"type":"number"},"amber":{"type":"number"}},"required":["type","why","finds","lost","nerve","xp","amber"]},
   BankedFind: {"type":"object","properties":{"id":{"type":"string"},"name":{"type":"string"},"rarity":{"type":"number"},"new":{"anyOf":[{"type":"boolean"},{"type":"null"}]}},"required":["id","name","rarity"]},
   ContractDone: {"type":"object","properties":{"type":{"type":"string","enum":["contract"]},"text":{"type":"string"},"xp":{"type":"number"},"amber":{"type":"number"}},"required":["type","text","xp","amber"]},

@@ -426,7 +426,7 @@ There is one at a time in the whole game, where somebody is. A far world has its
 
 - Each gives a find that comes from nowhere else. All six make the collection *You Had to Be There*, and the Front Row, three beetles who follow you and clap.
 - None begins near somebody with less than 100 seconds of air to spare. One ends 10 seconds after everybody has left its world.
-- A full pack does not lose the prize. It goes to the journal by itself.
+- A full pack does not lose the prize, here or in the valley. It goes to the journal by itself, and is paid for.
 - The line at the top says in words all that can be seen or heard: which way, which stone is lit, and how close the humming is.
 
 A trail day lasts 29 minutes, which does not divide a real day, so the light is different each evening at the same hour. Night finds appear only after dark. On the live trail a snake hunts other players and prey. The only computer hiker, Rowan, is in local practice.
