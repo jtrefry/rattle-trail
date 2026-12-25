@@ -542,13 +542,15 @@ mod tests {
     fn another_form_starts_at_the_camp_and_gains_nothing() {
         for world in WORLDS.iter().filter(|world| world.far.is_some()) {
             let camp = arrival(world, "").unwrap();
-            for stopped in [true, false] {
+            // A stop, a reload or a lost connection, and a stop during that.
+            for (left, stopped) in [(false, true), (true, false), (true, true)] {
                 let back = |mut game: Game, role: &str| {
-                    if stopped {
-                        game = stop(game, 1.0);
-                    } else {
+                    if left {
                         game.leave(1);
                         game.now += 60_000.0;
+                    }
+                    if stopped {
+                        game = stop(game, 1.0);
                     }
                     join(&mut game, 1, "Ann", role);
                     game
@@ -607,8 +609,7 @@ mod tests {
         game.now += 11.0 * 60_000.0;
         join(&mut game, 1, "Ann", "snake");
         assert!(of(at(&game, 1)).far.is_none(), "{:?}", at(&game, 1));
-        let said: Vec<String> = game.outbox.iter().map(|one| format!("{one:?}").chars().take(160).collect()).collect();
-        assert!(told(&game, 1, "Your hiker was away for a while"), "{said:?}");
+        assert!(told(&game, 1, "Your hiker was away for a while"));
         let kept = game.profile("Ann");
         assert!(kept.finds.values().sum::<f64>() + kept.fallen.map_or(0.0, |fallen| fallen.finds.len() as f64) >= 2.0);
         assert!(game.player(1).unwrap().away.satchel.is_empty());

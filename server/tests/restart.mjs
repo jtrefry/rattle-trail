@@ -57,9 +57,10 @@ async function player(name) {
       socket.onmessage=({data})=>{ const message=JSON.parse(data); if (message.type==="view") view=message; else notes.push(message); };
       socket.onclose=({code})=>{ closed=code; };
       await until("a socket",()=>socket.readyState===1);
-      say({type:"join",role,name,start:1,snakeId:role==="snake" ? SNAKE.id : "local"});
+      say({type:"join",role,name,start:1,snakeId:role==="snake" && one.owns ? SNAKE.id : "local"});
       await until("a view",()=>view?.you);
     },
+    drop() { socket.close(); },
     async walk(x,z,near=.4) {
       await until(`${name} at ${x}, ${z}`,()=>{
         const {you}=view, away=Math.hypot(x-you.x,z-you.z);
@@ -97,6 +98,7 @@ try {
   await snake.ring("gray");
   await stop("SIGTERM");
   giveSnake();
+  snake.owns=true;
   await run();
   await Promise.all([out.join(),home.join(),snake.join()]);
   await until("a snake",()=>{ snake.say({type:"morph",role:"snake",snakeId:SNAKE.id}); return snake.you.role==="snake"; });
@@ -121,6 +123,14 @@ try {
     console.log(signal+": everybody is where they were");
   }
   assert.deepEqual(JSON.parse(readFileSync(join(records,"paused.json"))).length,3);
+  // A form changes at a camp only, also by going and coming back.
+  assert.ok(apart(out.you,{x:3000,z:0})>30);
+  out.drop();
+  await until("the end of the socket",()=>out.closed);
+  await out.join("snake");
+  assert.equal(out.you.role,"snake");
+  assert.ok(apart(out.you,{x:3000,z:0})<4,`a snake ${apart(out.you,{x:3000,z:0})} m from the camp`);
+  console.log("another form starts at the camp");
 } catch (error) {
   console.error(error,"\n"+log.split("\n").slice(-12).join("\n"));
   process.exitCode=1;
