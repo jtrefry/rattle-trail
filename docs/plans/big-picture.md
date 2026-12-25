@@ -108,6 +108,7 @@ Planets with two suns are real, and three of Jupiter's moons do keep time with e
 - **Standard snakes are the natives.** They have the adaptations. Like the wild snakes in the valley today, they wait in set places, each with its own look, so no world is ever empty.
 - **A player's snake is a visitor from Earth, and keeps its own body.** It plays differently from the natives, and not as a weaker copy: it uses warm rocks, springs, and sheltered paths that natives ignore.
 - **One thing does change: its shade.** Real rattlesnakes can turn lighter in heat and darker in cold. So a visiting snake slowly pales in Vesper's west and deepens in its east, with every trait still showing.
+  - *How it is built:* it takes about 100 seconds from its own color to the palest or the darkest, and as long back. Heat lifts dark colors most and cold takes most from light ones, so markings keep at least half of their contrast. Rattle, eyes, fangs and mouth do not turn. Where no lamp reaches there is a faint light on the skin of every snake, as eyes that are used to the dark would find, so its pattern can still be told, and its rattle is always the brightest part of it. `node tools/stage/snakes.mjs` lays six very different snakes side by side in the brightest and the darkest places.
 - **They make room.** As more players come as snakes, fewer standard ones stir. One already in sight never vanishes.
 
 ### What each rattle does
@@ -138,6 +139,8 @@ Planets with two suns are real, and three of Jupiter's moons do keep time with e
 ### Giants
 
 A cold-blooded animal can grow larger where it is warmer. The largest snake known, *Titanoboa*, was about 13 meters long and lived in a very hot rainforest. A big body also keeps its heat longer, so a snake that makes its own can grow large in the cold. **So a giant is a very old snake,** 15 meters at most, and never a magic one. Old Thunder, in the valley, is the one exception, and there is a reason. It is strong and hard to turn, and its size is also its weakness.
+
+*How it is built:* a giant lies in the same whole coil as anybody else, and always finishes it, whoever makes it rattle or strike meanwhile. Its body is as high as a hiker's hip, so even at rest it holds its head a little over its own coil and keeps watch. `test/coil.test.mjs` builds one of each size and looks.
 
 ## Do all portals start on Earth?
 

@@ -16,8 +16,8 @@ import { holding } from "../../src/client/worlds/surfaces.ts";
 /** Where the camera stands: `yaw` in degrees from north by way of east, `pitch` upward, and `up` above the ground. */
 export interface Look { x: number; z: number; yaw?: number; pitch?: number; up?: number; phase?: number; dials?: number[]; time?: number; fov?: number; there?: Partial<There>; snakes?: Partial<View["snakes"][number]>[] }
 
-/** A snake that lies coiled on the ground. `shade` is how pale the heat has made it, or, below zero, how dark the cold. */
-export interface Lying { look: Traits; x: number; z: number; turn?: number; shade?: number }
+/** A snake that lies coiled on the ground. A giant has a `size` in its look. `shade` is how pale the heat has made it, or, below zero, how dark the cold. */
+export interface Lying { look: Traits & { size?: number }; x: number; z: number; turn?: number; shade?: number }
 
 const canvas=document.querySelector("canvas")!;
 const renderer=new THREE.WebGLRenderer({canvas,antialias:true,preserveDrawingBuffer:true});

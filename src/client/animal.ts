@@ -45,7 +45,7 @@ export interface SnakeRig extends SnakeMotion {
   pz: ArrayLike<number>;
   TL: number;
   state: { contacts: { contact: boolean; position: THREE.Vector3 }[] };
-  layer: SnakeMotion["layer"] & { coiled: boolean };
+  input: { look: THREE.Vector3 | null };
   reset(at: THREE.Vector3, heading: number): void;
 }
 

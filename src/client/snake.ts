@@ -7,13 +7,13 @@
 // https://github.com/majidmanzarpour/threejs-procedural-animals
 
 import * as THREE from "three";
-import { followCrawl, advanceSnakeRig, catchUp } from "./motion.ts";
+import { followCrawl, advanceSnakeRig, catchUp, rested, settle, windingOf } from "./motion.ts";
 import { paintSnakeSkin, raiseTongue, youthOf } from "./snake-skin.ts";
 import { createAnimal, setWorkerFactory } from "procedural-animals";
 import type { CreateAnimalOptions } from "procedural-animals";
 import type { SkinnedPart, TrailAnimal } from "./animal.ts";
 import type { SnakeSeen } from "./api.ts";
-import type { Crawler } from "./motion.ts";
+import type { Crawler, Winding } from "./motion.ts";
 import type { Traits } from "./snake-skin.ts";
 import { trailTime } from "./clock.ts";
 import { ringCount } from "../snake-model/rattle.ts";
@@ -104,10 +104,25 @@ export async function createTrailSnake(look: Traits & { stance?: string; size?: 
   raiseTongue(animal);
   if ((traits.stance || "coil") === "coil") {
     animal.play("coil");
+    keepWatch(animal, options.position?.x ?? 0, options.position?.z ?? 0, options.heading || 0);
     // A snake first seen must already be coiled, not stretched out and winding.
-    if (options.onTrail) for (let i=0; i<120; i++) animal.update(.05);
+    if (options.onTrail) rested(animal);
   }
   return animal;
+}
+
+/**
+ * Whoever is longer than this, in meters, keeps watch even at rest. A hiker looks
+ * down on a usual snake. A giant's body is as high as a hiker's hip, and its head
+ * would be lost behind it, so it holds that a little over its own coil.
+ */
+const GIANT = 6;
+
+function keepWatch(animal: TrailAnimal, x: number, z: number, heading: number) {
+  const {TL,input} = animal.motion;
+  if (TL < GIANT) return;
+  input.look ??= new THREE.Vector3();
+  input.look.set(x+Math.sin(heading)*TL/2,animal.position.y,z+Math.cos(heading)*TL/2);
 }
 
 /** Shows a snake paler or darker than it is at home, from -1 to 1. */
@@ -125,6 +140,8 @@ export interface SnakeActor extends Partial<Crawler> {
   lastZ?: number;
   motion?: string | null;
   strikeId?: number;
+  /** What is left of its coil, if it struck before that was done. */
+  winding?: Winding | null;
   /** Seconds the drawn snake has been far from its real place. */
   astray?: number;
   /** The shade it is drawn in. The trail says a new one every few seconds. */
@@ -167,6 +184,7 @@ export function poseTrailSnake(actor: SnakeActor, person: SnakePose, dt: number)
     if (actor.strikeId!==person.jumpUntil) {
       actor.strikeId=person.jumpUntil;
       actor.motion="strike";
+      actor.winding=windingOf(animal);
       animal.stop();
       animal.play("stand");
       const target=new THREE.Vector3(x+Math.sin(heading)*2,animal.position.y+.24,z+Math.cos(heading)*2);
@@ -176,15 +194,15 @@ export function poseTrailSnake(actor: SnakeActor, person: SnakePose, dt: number)
     if (actor.motion !== "rattle") {
       actor.motion = "rattle";
       animal.stop();
-      if (animal.motion && animal.motion.layer) animal.motion.layer.coiled = false;
-      animal.play("sit");
+      settle(animal,"sit",windingOf(animal) ?? actor.winding);
+      actor.winding = null;
     }
   } else if (coiled) {
     if (actor.motion !== "coil") {
       actor.motion = "coil";
       animal.stop();
-      if (animal.motion && animal.motion.layer) animal.motion.layer.coiled = false;
-      animal.play("coil");
+      settle(animal,"coil",windingOf(animal) ?? actor.winding);
+      actor.winding = null;
     }
   } else if (moving) {
     if (actor.motion === "coil" || actor.motion === "rattle") {
@@ -201,6 +219,7 @@ export function poseTrailSnake(actor: SnakeActor, person: SnakePose, dt: number)
     actor.motion = "rest";
     animal.stop();
   }
+  keepWatch(animal,x,z,heading);
   if (coiled || striking) animal.stop();
   else animal.follow(followPos,followVel,{heading});
   advanceSnakeRig(animal,dt,striking,coiled);

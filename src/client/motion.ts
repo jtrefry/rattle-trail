@@ -1,14 +1,21 @@
 // Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
+/** The way that a head goes as it winds the body into a coil, and how far it has got. */
+export interface Winding { done: boolean; x: number; z: number }
+
 /** The parts of an animated snake that the game steers. The package does not type them. */
 export interface SnakeMotion {
   speed: number;
   velocity: { set(x: number, y: number, z: number): unknown };
-  layer: { holdsStill(): boolean; postures: { target: number; w: number }[] };
+  layer: { coiled: boolean; holdsStill(): boolean; postures: { target: number; w: number; script?: Winding | null }[] };
+  /** The coil that it is winding just now. */
+  script: Winding | null;
   /** The head's place on the ground, and the snake's length. */
   leader: { x: number; z: number };
   TL: number;
+  /** What it looks at, if anything. */
+  input: { look: { set(x: number, y: number, z: number): unknown } | null };
   /** One step of the crawl, without posing the body. */
   locomote(dt: number): void;
 }
@@ -48,6 +55,32 @@ export function followCrawl(actor: Crawler, dt: number, instant: boolean) {
     actor.crawlX=approach(actor.crawlX!,actor.guideX,dt,.07);
     actor.crawlZ=approach(actor.crawlZ!,actor.guideZ,dt,.07);
   }
+}
+
+interface Coiler { motion: SnakeMotion; play(posture: string): unknown }
+
+/** The coil that a snake has not finished yet. */
+export const windingOf = ({motion}: Coiler) => motion.layer.postures.find(({script}) => script && !script.done)?.script ?? null;
+
+/**
+ * Lie in a coil, or sit up and rattle in one. A giant needs ten seconds to wind
+ * itself up, and whoever comes by in that time makes it rattle, or strike. It
+ * finishes its coil all the same: each posture takes over what is `left` of it.
+ */
+export function settle(animal: Coiler,posture: "coil" | "sit",left: Winding | null = windingOf(animal)) {
+  const {motion}=animal, {layer}=motion;
+  const goesOn=left && !left.done && Math.hypot(left.x-motion.leader.x,left.z-motion.leader.z)<.02*motion.TL ? left : null;
+  for (const before of layer.postures) if (before.script===goesOn) before.script=null;
+  layer.coiled=Boolean(goesOn);
+  animal.play(posture);
+  const now=layer.postures.at(-1);
+  if (goesOn && now) now.script=motion.script=goesOn;
+}
+
+/** Let time pass for a snake that nobody has seen yet, until it lies as it means to. */
+export function rested(animal: {motion: SnakeMotion, update(dt: number): void}) {
+  const soon=120, most=1200;
+  for (let i=0; i<soon || i<most && animal.motion.script; i++) animal.update(.05);
 }
 
 /**
