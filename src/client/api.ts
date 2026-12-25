@@ -593,7 +593,7 @@ export interface Proof {
 }
 
 /** What a player asks the trail to do. */
-export type ToTrail = Join | { type: "heartbeat" } | Move | Strike | Fish | Train | Equip | Claim | Bond | { type: "cancelBond" } | Ascend | { type: "descend" } | { type: "cover" } | { type: "crouch" } | { type: "jump" } | { type: "climb" } | { type: "rattle" } | { type: "hide" } | { type: "coil" } | { type: "hunt" } | { type: "pick" } | { type: "shaft" } | { type: "torch" } | { type: "mine" } | { type: "staff" } | { type: "sweep" } | { type: "kin" } | { type: "finish" } | { type: "players" } | Morph | Say | Through | Act | Treat | Brew | Brew2 | Take | Play | MoveClock;
+export type ToTrail = Join | { type: "heartbeat" } | Move | Strike | Fish | Train | Equip | Claim | Bond | { type: "cancelBond" } | Ascend | { type: "descend" } | { type: "cover" } | { type: "crouch" } | { type: "jump" } | { type: "climb" } | { type: "rattle" } | { type: "hide" } | { type: "coil" } | { type: "hunt" } | { type: "pick" } | { type: "shaft" } | { type: "torch" } | { type: "mine" } | { type: "staff" } | { type: "sweep" } | { type: "kin" } | { type: "finish" } | { type: "players" } | Morph | Say | Through | Packing | Packing2 | Act | Treat | Brew | Brew2 | Take | Play | MoveClock;
 
 export interface Join {
   type: "join";
@@ -677,6 +677,22 @@ export interface Through {
   to: string;
 }
 
+export interface Packing {
+  type: "outfit";
+  /** The world on the other side. */
+  to: string;
+  /** The ids of what to take. Without it, the last kit for that world. */
+  pack?: Array<string> | null;
+}
+
+export interface Packing2 {
+  type: "setOut";
+  /** The world on the other side. */
+  to: string;
+  /** The ids of what to take. Without it, the last kit for that world. */
+  pack?: Array<string> | null;
+}
+
 export interface Act {
   type: "act";
   id: string;
@@ -721,7 +737,7 @@ export interface MoveClock {
 }
 
 /** What the trail tells a player. */
-export type ToPlayer = Welcome | View | Refusal | { type: "full" } | Notice | Struck | Warning | Gift | Gain | Found | Banked | ContractDone | FeatDone | Mastery | RankUp | SetDone | Tasks | OmenBegins | OmenOver | Players | Biter2 | Tale | Vial | Clock;
+export type ToPlayer = Welcome | View | Refusal | { type: "full" } | Notice | Struck | Warning | Gift | Gain | Found | Banked | ContractDone | FeatDone | Mastery | RankUp | SetDone | Tasks | OmenBegins | OmenOver | Players | Biter2 | Tale | Vial | Clock | Outfit | Noise;
 
 export interface Welcome {
   type: "welcome";
@@ -836,6 +852,7 @@ export interface You {
   ring?: Array<Door> | null;
   parcels?: Array<Parcel> | null;
   chance?: Chance | null;
+  health?: Health | null;
   there?: There | null;
   atFinish: boolean;
   finished: boolean;
@@ -991,6 +1008,42 @@ export interface Chance {
   done?: number | null;
 }
 
+/** How a hiker is. It is left out when all is well. */
+export interface Health {
+  ails: Array<Ail>;
+  /** Medicines that still show on the body, by the item's id. */
+  worn: Array<string>;
+  /** When they coughed last. */
+  coughedAt?: number | null;
+  care?: Care | null;
+  sip?: Sip | null;
+}
+
+export interface Ail {
+  kind: Trouble;
+  /** From 1 to 0. */
+  left: number;
+  /** What is making it better: `shade`, `warm`, `fresh`, or `camp`. */
+  eased?: string | null;
+}
+
+export type Trouble = "bite" | "burn" | "chill" | "cough";
+
+/** A medicine in this hiker's hands, half on. */
+export interface Care {
+  what: string;
+  /** The patient's id. It may be their own. */
+  whom: string;
+  since: number;
+  until: number;
+}
+
+/** A tonic just sipped, and its side effect for ten seconds. */
+export interface Sip {
+  id: string;
+  at: number;
+}
+
 /** The far world around a player, now. `Realm` has what never changes. */
 export interface There {
   id: string;
@@ -1142,6 +1195,7 @@ export interface Hiker {
   flair?: Flair | null;
   /** Only hikers are told. */
   says?: Said | null;
+  health?: Health | null;
 }
 
 /** A snake on the trail, a player's or wild. */
@@ -1428,7 +1482,51 @@ export interface Clock {
   now: number;
 }
 
-export interface Health {
+/** The Outfitter's counter: what is packed for a world, what else there is, and how the last hikers got on. */
+export interface Outfit {
+  type: "outfit";
+  to: string;
+  name: string;
+  /** Nobody chooses for a first trip. It comes packed. */
+  first: boolean;
+  /** This is the last kit for that world, back again. */
+  again: boolean;
+  /** What the Outfitter has to say. */
+  says: string;
+  pack: Array<string>;
+  /** These work for the whole run, and stay in the pack. */
+  charms: Array<string>;
+  /** The names of what the last kit had, and the shelf has no more of. */
+  short: Array<string>;
+  /** Slots filled, with the two tanks that everybody has. */
+  used: number;
+  /** Finds in the pack now, and how many this kit leaves room for. */
+  finds: number;
+  room: number;
+  shelf: Pack;
+  others: Array<Hiked>;
+}
+
+/** Somebody's trip. Never whose. */
+export interface Hiked {
+  pack: Array<string>;
+  how: string;
+  /** What the Outfitter thinks of it. */
+  says: string;
+  home: boolean;
+  minutesAgo: number;
+  yours?: boolean | null;
+}
+
+/** Something that only snakes are told of: a cough, and where. */
+export interface Noise {
+  type: "noise";
+  what: string;
+  x: number;
+  z: number;
+}
+
+export interface Health2 {
   ok: boolean;
 }
 
@@ -1481,7 +1579,7 @@ export interface Routes {
   /** All-time points, from the API */
   "GET /api/totals": { body: undefined; answer: unknown };
   /** Whether the API answers */
-  "GET /api/health": { body: undefined; answer: Health };
+  "GET /api/health": { body: undefined; answer: Health2 };
 }
 
 /** Every WebSocket route, with the messages it takes and sends. */
@@ -1556,7 +1654,7 @@ const types: Record<string, Shape> = {
   Offer: {"type":"object","properties":{"error":{"anyOf":[{"type":"string"},{"type":"null"}]},"code":{"anyOf":[{"type":"string"},{"type":"null"}]},"expires":{"anyOf":[{"type":"number"},{"type":"null"}]},"mine":{"anyOf":[{"type":"boolean"},{"type":"null"}]},"outgoing":{"anyOf":[{"type":"string"},{"type":"null"}]},"incoming":{"anyOf":[{"$ref":"Life"},{"type":"null"}]}},"required":[]},
   Proofs: {"type":"object","properties":{"commitments":{"type":"array","items":{"type":"string"}},"reveals":{"type":"array","items":{"$ref":"Proof"}}},"required":["commitments","reveals"]},
   Proof: {"type":"object","properties":{"version":{"type":"integer"},"id":{"type":"string"},"seed":{"type":"string"},"x":{"type":"number"},"z":{"type":"number"},"commitment":{"type":"string"}},"required":["version","id","seed","x","z","commitment"]},
-  ToTrail: {"anyOf":[{"$ref":"Join"},{"type":"object","properties":{"type":{"type":"string","enum":["heartbeat"]}},"required":["type"]},{"$ref":"Move"},{"$ref":"Strike"},{"$ref":"Fish"},{"$ref":"Train"},{"$ref":"Equip"},{"$ref":"Claim"},{"$ref":"Bond"},{"type":"object","properties":{"type":{"type":"string","enum":["cancelBond"]}},"required":["type"]},{"$ref":"Ascend"},{"type":"object","properties":{"type":{"type":"string","enum":["descend"]}},"required":["type"]},{"type":"object","properties":{"type":{"type":"string","enum":["cover"]}},"required":["type"]},{"type":"object","properties":{"type":{"type":"string","enum":["crouch"]}},"required":["type"]},{"type":"object","properties":{"type":{"type":"string","enum":["jump"]}},"required":["type"]},{"type":"object","properties":{"type":{"type":"string","enum":["climb"]}},"required":["type"]},{"type":"object","properties":{"type":{"type":"string","enum":["rattle"]}},"required":["type"]},{"type":"object","properties":{"type":{"type":"string","enum":["hide"]}},"required":["type"]},{"type":"object","properties":{"type":{"type":"string","enum":["coil"]}},"required":["type"]},{"type":"object","properties":{"type":{"type":"string","enum":["hunt"]}},"required":["type"]},{"type":"object","properties":{"type":{"type":"string","enum":["pick"]}},"required":["type"]},{"type":"object","properties":{"type":{"type":"string","enum":["shaft"]}},"required":["type"]},{"type":"object","properties":{"type":{"type":"string","enum":["torch"]}},"required":["type"]},{"type":"object","properties":{"type":{"type":"string","enum":["mine"]}},"required":["type"]},{"type":"object","properties":{"type":{"type":"string","enum":["staff"]}},"required":["type"]},{"type":"object","properties":{"type":{"type":"string","enum":["sweep"]}},"required":["type"]},{"type":"object","properties":{"type":{"type":"string","enum":["kin"]}},"required":["type"]},{"type":"object","properties":{"type":{"type":"string","enum":["finish"]}},"required":["type"]},{"type":"object","properties":{"type":{"type":"string","enum":["players"]}},"required":["type"]},{"$ref":"Morph"},{"$ref":"Say"},{"$ref":"Through"},{"$ref":"Act"},{"$ref":"Treat"},{"$ref":"Brew"},{"$ref":"Brew2"},{"$ref":"Take"},{"$ref":"Play"},{"$ref":"MoveClock"}]},
+  ToTrail: {"anyOf":[{"$ref":"Join"},{"type":"object","properties":{"type":{"type":"string","enum":["heartbeat"]}},"required":["type"]},{"$ref":"Move"},{"$ref":"Strike"},{"$ref":"Fish"},{"$ref":"Train"},{"$ref":"Equip"},{"$ref":"Claim"},{"$ref":"Bond"},{"type":"object","properties":{"type":{"type":"string","enum":["cancelBond"]}},"required":["type"]},{"$ref":"Ascend"},{"type":"object","properties":{"type":{"type":"string","enum":["descend"]}},"required":["type"]},{"type":"object","properties":{"type":{"type":"string","enum":["cover"]}},"required":["type"]},{"type":"object","properties":{"type":{"type":"string","enum":["crouch"]}},"required":["type"]},{"type":"object","properties":{"type":{"type":"string","enum":["jump"]}},"required":["type"]},{"type":"object","properties":{"type":{"type":"string","enum":["climb"]}},"required":["type"]},{"type":"object","properties":{"type":{"type":"string","enum":["rattle"]}},"required":["type"]},{"type":"object","properties":{"type":{"type":"string","enum":["hide"]}},"required":["type"]},{"type":"object","properties":{"type":{"type":"string","enum":["coil"]}},"required":["type"]},{"type":"object","properties":{"type":{"type":"string","enum":["hunt"]}},"required":["type"]},{"type":"object","properties":{"type":{"type":"string","enum":["pick"]}},"required":["type"]},{"type":"object","properties":{"type":{"type":"string","enum":["shaft"]}},"required":["type"]},{"type":"object","properties":{"type":{"type":"string","enum":["torch"]}},"required":["type"]},{"type":"object","properties":{"type":{"type":"string","enum":["mine"]}},"required":["type"]},{"type":"object","properties":{"type":{"type":"string","enum":["staff"]}},"required":["type"]},{"type":"object","properties":{"type":{"type":"string","enum":["sweep"]}},"required":["type"]},{"type":"object","properties":{"type":{"type":"string","enum":["kin"]}},"required":["type"]},{"type":"object","properties":{"type":{"type":"string","enum":["finish"]}},"required":["type"]},{"type":"object","properties":{"type":{"type":"string","enum":["players"]}},"required":["type"]},{"$ref":"Morph"},{"$ref":"Say"},{"$ref":"Through"},{"$ref":"Packing"},{"$ref":"Packing2"},{"$ref":"Act"},{"$ref":"Treat"},{"$ref":"Brew"},{"$ref":"Brew2"},{"$ref":"Take"},{"$ref":"Play"},{"$ref":"MoveClock"}]},
   Join: {"type":"object","properties":{"type":{"type":"string","enum":["join"]},"name":{"type":"string"},"role":{"$ref":"Role"},"start":{"type":"number"},"snakeId":{"type":"string"}},"required":["type","name","role","start","snakeId"]},
   Role: {"type":"string","enum":["hiker","snake"]},
   Move: {"type":"object","properties":{"type":{"type":"string","enum":["move"]},"x":{"type":"number"},"z":{"type":"number"},"sprint":{"anyOf":[{"type":"boolean"},{"type":"null"}]}},"required":["type","x","z"]},
@@ -1570,6 +1668,8 @@ const types: Record<string, Shape> = {
   Morph: {"type":"object","properties":{"type":{"type":"string","enum":["morph"]},"role":{"$ref":"Role"},"snakeId":{"type":"string"}},"required":["type","role","snakeId"]},
   Say: {"type":"object","properties":{"type":{"type":"string","enum":["say"]},"phrase":{"type":"string"}},"required":["type","phrase"]},
   Through: {"type":"object","properties":{"type":{"type":"string","enum":["ring"]},"to":{"type":"string"}},"required":["type","to"]},
+  Packing: {"type":"object","properties":{"type":{"type":"string","enum":["outfit"]},"to":{"type":"string"},"pack":{"anyOf":[{"type":"array","items":{"type":"string"}},{"type":"null"}]}},"required":["type","to"]},
+  Packing2: {"type":"object","properties":{"type":{"type":"string","enum":["setOut"]},"to":{"type":"string"},"pack":{"anyOf":[{"type":"array","items":{"type":"string"}},{"type":"null"}]}},"required":["type","to"]},
   Act: {"type":"object","properties":{"type":{"type":"string","enum":["act"]},"id":{"type":"string"}},"required":["type","id"]},
   Treat: {"type":"object","properties":{"type":{"type":"string","enum":["treat"]},"what":{"type":"string"},"whom":{"type":"string"}},"required":["type","what","whom"]},
   Brew: {"type":"object","properties":{"type":{"type":"string","enum":["brew"]},"what":{"type":"string"}},"required":["type","what"]},
@@ -1577,10 +1677,10 @@ const types: Record<string, Shape> = {
   Take: {"type":"object","properties":{"type":{"type":"string","enum":["take"]},"id":{"type":"number"}},"required":["type","id"]},
   Play: {"type":"object","properties":{"type":{"type":"string","enum":["play"]},"what":{"type":"string"},"value":{"type":"number"}},"required":["type","what","value"]},
   MoveClock: {"type":"object","properties":{"type":{"type":"string","enum":["clock"]},"world":{"type":"string"},"phase":{"type":"number"}},"required":["type","world","phase"]},
-  ToPlayer: {"anyOf":[{"$ref":"Welcome"},{"$ref":"View"},{"$ref":"Refusal"},{"type":"object","properties":{"type":{"type":"string","enum":["full"]}},"required":["type"]},{"$ref":"Notice"},{"$ref":"Struck"},{"$ref":"Warning"},{"$ref":"Gift"},{"$ref":"Gain"},{"$ref":"Found"},{"$ref":"Banked"},{"$ref":"ContractDone"},{"$ref":"FeatDone"},{"$ref":"Mastery"},{"$ref":"RankUp"},{"$ref":"SetDone"},{"$ref":"Tasks"},{"$ref":"OmenBegins"},{"$ref":"OmenOver"},{"$ref":"Players"},{"$ref":"Biter2"},{"$ref":"Tale"},{"$ref":"Vial"},{"$ref":"Clock"}]},
+  ToPlayer: {"anyOf":[{"$ref":"Welcome"},{"$ref":"View"},{"$ref":"Refusal"},{"type":"object","properties":{"type":{"type":"string","enum":["full"]}},"required":["type"]},{"$ref":"Notice"},{"$ref":"Struck"},{"$ref":"Warning"},{"$ref":"Gift"},{"$ref":"Gain"},{"$ref":"Found"},{"$ref":"Banked"},{"$ref":"ContractDone"},{"$ref":"FeatDone"},{"$ref":"Mastery"},{"$ref":"RankUp"},{"$ref":"SetDone"},{"$ref":"Tasks"},{"$ref":"OmenBegins"},{"$ref":"OmenOver"},{"$ref":"Players"},{"$ref":"Biter2"},{"$ref":"Tale"},{"$ref":"Vial"},{"$ref":"Clock"},{"$ref":"Outfit"},{"$ref":"Noise"}]},
   Welcome: {"type":"object","properties":{"type":{"type":"string","enum":["welcome"]},"id":{"type":"string"},"now":{"type":"number"},"sight":{"type":"number"},"cabinDrill":{"type":"boolean"}},"required":["type","id","now","sight","cabinDrill"]},
   View: {"type":"object","properties":{"type":{"type":"string","enum":["view"]},"you":{"$ref":"You"},"sky":{"anyOf":[{"type":"number"},{"type":"null"}]},"omen":{"anyOf":[{"$ref":"Omen"},{"type":"null"}]},"playing":{"$ref":"Playing"},"dust":{"type":"array","items":{"type":"string"}},"canFork":{"type":"boolean"},"canFling":{"type":"boolean"},"canLatch":{"type":"boolean"},"fish":{"type":"array","items":{"$ref":"FishSeen"}},"signal":{"anyOf":[{"$ref":"Signal"},{"type":"null"}]},"tracks":{"type":"array","items":{"$ref":"Track"}},"trainer":{"anyOf":[{"$ref":"TrainerSeen"},{"type":"null"}]},"hikers":{"type":"array","items":{"$ref":"Hiker"}},"snakes":{"type":"array","items":{"$ref":"SnakeSeen"}},"newborns":{"type":"array","items":{"$ref":"NewbornSeen"}},"gems":{"type":"array","items":{"$ref":"Gem"}},"food":{"type":"array","items":{"$ref":"Food"}}},"required":["type","you","playing","dust","canFork","canFling","canLatch","fish","tracks","hikers","snakes","newborns","gems","food"]},
-  You: {"type":"object","properties":{"id":{"type":"string"},"name":{"type":"string"},"role":{"$ref":"Role"},"morphedAt":{"anyOf":[{"type":"number"},{"type":"null"}]},"morphUntil":{"anyOf":[{"type":"number"},{"type":"null"}]},"x":{"type":"number"},"z":{"type":"number"},"facingX":{"type":"number"},"facingZ":{"type":"number"},"stance":{"$ref":"Stance"},"water":{"anyOf":[{"$ref":"Water"},{"type":"null"}]},"jumping":{"type":"boolean"},"jumpUntil":{"type":"number"},"up":{"anyOf":[{"type":"number"},{"type":"null"}]},"climbing":{"type":"boolean"},"bites":{"type":"number"},"stagger":{"anyOf":[{"$ref":"Stagger"},{"type":"null"}]},"bitten":{"anyOf":[{"$ref":"Bitten"},{"type":"null"}]},"healed":{"anyOf":[{"type":"number"},{"type":"null"}]},"score":{"type":"number"},"total":{"type":"number"},"scoreSaved":{"anyOf":[{"type":"boolean"},{"type":"null"}]},"bonus":{"type":"number"},"help":{"type":"number"},"claimPoints":{"anyOf":[{"type":"number"},{"type":"null"}]},"biteCredits":{"anyOf":[{"type":"number"},{"type":"null"}]},"honors":{"anyOf":[{"type":"array","items":{"type":"string"}},{"type":"null"}]},"journal":{"anyOf":[{"$ref":"Progress"},{"type":"null"}]},"look":{"anyOf":[{"$ref":"Look"},{"type":"null"}]},"snake":{"anyOf":[{"$ref":"Snake"},{"type":"null"}]},"kit":{"anyOf":[{"$ref":"Kit"},{"type":"null"}]},"line":{"anyOf":[{"$ref":"Line"},{"type":"null"}]},"cellar":{"anyOf":[{"$ref":"Cellar"},{"type":"null"}]},"stowed":{"anyOf":[{"type":"boolean"},{"type":"null"}]},"says":{"anyOf":[{"$ref":"Said"},{"type":"null"}]},"cabinDrill":{"type":"boolean"},"drill":{"type":"boolean"},"carrying":{"anyOf":[{"type":"string"},{"type":"null"}]},"carriedBy":{"anyOf":[{"type":"string"},{"type":"null"}]},"flashAt":{"anyOf":[{"type":"number"},{"type":"null"}]},"sweepUntil":{"anyOf":[{"type":"number"},{"type":"null"}]},"staffUntil":{"anyOf":[{"type":"number"},{"type":"null"}]},"stunUntil":{"anyOf":[{"type":"number"},{"type":"null"}]},"attempted":{"anyOf":[{"type":"boolean"},{"type":"null"}]},"boostUntil":{"anyOf":[{"type":"number"},{"type":"null"}]},"recoverUntil":{"anyOf":[{"type":"number"},{"type":"null"}]},"uncoilUntil":{"anyOf":[{"type":"number"},{"type":"null"}]},"safeUntil":{"anyOf":[{"type":"number"},{"type":"null"}]},"spawnUntil":{"type":"number"},"cooldownMs":{"type":"number"},"stamina":{"anyOf":[{"$ref":"Stamina"},{"type":"null"}]},"bond":{"anyOf":[{"$ref":"Bonding"},{"type":"null"}]},"latched":{"type":"boolean"},"hollow":{"anyOf":[{"$ref":"Spot"},{"type":"null"}]},"passageUntil":{"anyOf":[{"type":"number"},{"type":"null"}]},"nextPassage":{"anyOf":[{"type":"number"},{"type":"null"}]},"pick":{"type":"boolean"},"torch":{"type":"boolean"},"lit":{"type":"boolean"},"miningUntil":{"type":"number"},"strikes":{"type":"object","additionalProperties":{"type":"number"}},"collected":{"type":"array","items":{"type":"string"}},"nestEdge":{"type":"boolean"},"claimedId":{"anyOf":[{"type":"string"},{"type":"null"}]},"claimedForm":{"anyOf":[{"type":"string"},{"type":"null"}]},"firstForm":{"anyOf":[{"type":"boolean"},{"type":"null"}]},"guide":{"$ref":"Guide"},"legend":{"anyOf":[{"$ref":"Standing"},{"type":"null"}]},"flair":{"anyOf":[{"$ref":"Flair"},{"type":"null"}]},"ring":{"anyOf":[{"type":"array","items":{"$ref":"Door"}},{"type":"null"}]},"parcels":{"anyOf":[{"type":"array","items":{"$ref":"Parcel"}},{"type":"null"}]},"chance":{"anyOf":[{"$ref":"Chance"},{"type":"null"}]},"there":{"anyOf":[{"$ref":"There"},{"type":"null"}]},"atFinish":{"type":"boolean"},"finished":{"type":"boolean"},"clean":{"type":"boolean"}},"required":["id","name","role","x","z","facingX","facingZ","stance","jumping","jumpUntil","climbing","bites","score","total","bonus","help","cabinDrill","drill","spawnUntil","cooldownMs","latched","pick","torch","lit","miningUntil","strikes","collected","nestEdge","guide","atFinish","finished","clean"]},
+  You: {"type":"object","properties":{"id":{"type":"string"},"name":{"type":"string"},"role":{"$ref":"Role"},"morphedAt":{"anyOf":[{"type":"number"},{"type":"null"}]},"morphUntil":{"anyOf":[{"type":"number"},{"type":"null"}]},"x":{"type":"number"},"z":{"type":"number"},"facingX":{"type":"number"},"facingZ":{"type":"number"},"stance":{"$ref":"Stance"},"water":{"anyOf":[{"$ref":"Water"},{"type":"null"}]},"jumping":{"type":"boolean"},"jumpUntil":{"type":"number"},"up":{"anyOf":[{"type":"number"},{"type":"null"}]},"climbing":{"type":"boolean"},"bites":{"type":"number"},"stagger":{"anyOf":[{"$ref":"Stagger"},{"type":"null"}]},"bitten":{"anyOf":[{"$ref":"Bitten"},{"type":"null"}]},"healed":{"anyOf":[{"type":"number"},{"type":"null"}]},"score":{"type":"number"},"total":{"type":"number"},"scoreSaved":{"anyOf":[{"type":"boolean"},{"type":"null"}]},"bonus":{"type":"number"},"help":{"type":"number"},"claimPoints":{"anyOf":[{"type":"number"},{"type":"null"}]},"biteCredits":{"anyOf":[{"type":"number"},{"type":"null"}]},"honors":{"anyOf":[{"type":"array","items":{"type":"string"}},{"type":"null"}]},"journal":{"anyOf":[{"$ref":"Progress"},{"type":"null"}]},"look":{"anyOf":[{"$ref":"Look"},{"type":"null"}]},"snake":{"anyOf":[{"$ref":"Snake"},{"type":"null"}]},"kit":{"anyOf":[{"$ref":"Kit"},{"type":"null"}]},"line":{"anyOf":[{"$ref":"Line"},{"type":"null"}]},"cellar":{"anyOf":[{"$ref":"Cellar"},{"type":"null"}]},"stowed":{"anyOf":[{"type":"boolean"},{"type":"null"}]},"says":{"anyOf":[{"$ref":"Said"},{"type":"null"}]},"cabinDrill":{"type":"boolean"},"drill":{"type":"boolean"},"carrying":{"anyOf":[{"type":"string"},{"type":"null"}]},"carriedBy":{"anyOf":[{"type":"string"},{"type":"null"}]},"flashAt":{"anyOf":[{"type":"number"},{"type":"null"}]},"sweepUntil":{"anyOf":[{"type":"number"},{"type":"null"}]},"staffUntil":{"anyOf":[{"type":"number"},{"type":"null"}]},"stunUntil":{"anyOf":[{"type":"number"},{"type":"null"}]},"attempted":{"anyOf":[{"type":"boolean"},{"type":"null"}]},"boostUntil":{"anyOf":[{"type":"number"},{"type":"null"}]},"recoverUntil":{"anyOf":[{"type":"number"},{"type":"null"}]},"uncoilUntil":{"anyOf":[{"type":"number"},{"type":"null"}]},"safeUntil":{"anyOf":[{"type":"number"},{"type":"null"}]},"spawnUntil":{"type":"number"},"cooldownMs":{"type":"number"},"stamina":{"anyOf":[{"$ref":"Stamina"},{"type":"null"}]},"bond":{"anyOf":[{"$ref":"Bonding"},{"type":"null"}]},"latched":{"type":"boolean"},"hollow":{"anyOf":[{"$ref":"Spot"},{"type":"null"}]},"passageUntil":{"anyOf":[{"type":"number"},{"type":"null"}]},"nextPassage":{"anyOf":[{"type":"number"},{"type":"null"}]},"pick":{"type":"boolean"},"torch":{"type":"boolean"},"lit":{"type":"boolean"},"miningUntil":{"type":"number"},"strikes":{"type":"object","additionalProperties":{"type":"number"}},"collected":{"type":"array","items":{"type":"string"}},"nestEdge":{"type":"boolean"},"claimedId":{"anyOf":[{"type":"string"},{"type":"null"}]},"claimedForm":{"anyOf":[{"type":"string"},{"type":"null"}]},"firstForm":{"anyOf":[{"type":"boolean"},{"type":"null"}]},"guide":{"$ref":"Guide"},"legend":{"anyOf":[{"$ref":"Standing"},{"type":"null"}]},"flair":{"anyOf":[{"$ref":"Flair"},{"type":"null"}]},"ring":{"anyOf":[{"type":"array","items":{"$ref":"Door"}},{"type":"null"}]},"parcels":{"anyOf":[{"type":"array","items":{"$ref":"Parcel"}},{"type":"null"}]},"chance":{"anyOf":[{"$ref":"Chance"},{"type":"null"}]},"health":{"anyOf":[{"$ref":"Health"},{"type":"null"}]},"there":{"anyOf":[{"$ref":"There"},{"type":"null"}]},"atFinish":{"type":"boolean"},"finished":{"type":"boolean"},"clean":{"type":"boolean"}},"required":["id","name","role","x","z","facingX","facingZ","stance","jumping","jumpUntil","climbing","bites","score","total","bonus","help","cabinDrill","drill","spawnUntil","cooldownMs","latched","pick","torch","lit","miningUntil","strikes","collected","nestEdge","guide","atFinish","finished","clean"]},
   Stance: {"type":"string","enum":["stand","crouch","coil","crawl"]},
   Water: {"type":"string","enum":["wade","swim"]},
   Stagger: {"type":"object","properties":{"at":{"type":"number"},"duration":{"type":"number"},"side":{"type":"number"},"force":{"type":"number"}},"required":["at","duration","side","force"]},
@@ -1600,6 +1700,11 @@ const types: Record<string, Shape> = {
   Door: {"type":"object","properties":{"to":{"type":"string"},"name":{"type":"string"},"open":{"type":"boolean"}},"required":["to","name","open"]},
   Parcel: {"type":"object","properties":{"id":{"type":"number"},"x":{"type":"number"},"z":{"type":"number"},"what":{"type":"string"},"name":{"type":"string"}},"required":["id","x","z","what","name"]},
   Chance: {"type":"object","properties":{"id":{"type":"string"},"act":{"type":"string"},"done":{"anyOf":[{"type":"number"},{"type":"null"}]}},"required":["id","act"]},
+  Health: {"type":"object","properties":{"ails":{"type":"array","items":{"$ref":"Ail"}},"worn":{"type":"array","items":{"type":"string"}},"coughedAt":{"anyOf":[{"type":"number"},{"type":"null"}]},"care":{"anyOf":[{"$ref":"Care"},{"type":"null"}]},"sip":{"anyOf":[{"$ref":"Sip"},{"type":"null"}]}},"required":["ails","worn"]},
+  Ail: {"type":"object","properties":{"kind":{"$ref":"Trouble"},"left":{"type":"number"},"eased":{"anyOf":[{"type":"string"},{"type":"null"}]}},"required":["kind","left"]},
+  Trouble: {"type":"string","enum":["bite","burn","chill","cough"]},
+  Care: {"type":"object","properties":{"what":{"type":"string"},"whom":{"type":"string"},"since":{"type":"number"},"until":{"type":"number"}},"required":["what","whom","since","until"]},
+  Sip: {"type":"object","properties":{"id":{"type":"string"},"at":{"type":"number"}},"required":["id","at"]},
   There: {"type":"object","properties":{"id":{"type":"string"},"phase":{"type":"number"},"dials":{"type":"array","items":{"type":"number"}},"creatures":{"type":"array","items":{"type":"array","prefixItems":[{"type":"number"},{"type":"number"}]}},"full":{"type":"array","items":{"type":"number"}},"scenes":{"type":"array","items":{"$ref":"Scene"}},"marks":{"type":"array","items":{"$ref":"Mark"}},"acts":{"type":"array","items":{"$ref":"Doable"}},"signed":{"anyOf":[{"type":"string"},{"type":"null"}]},"haven":{"type":"boolean"},"fallen":{"anyOf":[{"$ref":"Spot"},{"type":"null"}]},"gauge":{"anyOf":[{"$ref":"Gauge"},{"type":"null"}]}},"required":["id","phase","dials","creatures","full","scenes","marks","acts","haven"]},
   Scene: {"type":"object","properties":{"id":{"type":"string"},"x":{"type":"number"},"z":{"type":"number"},"age":{"type":"number"},"lasts":{"type":"number"},"mine":{"type":"boolean"}},"required":["id","x","z","age","lasts","mine"]},
   Mark: {"type":"object","properties":{"kind":{"type":"string"},"which":{"type":"number"},"x":{"type":"number"},"z":{"type":"number"},"value":{"type":"number"}},"required":["kind","which","x","z","value"]},
@@ -1612,7 +1717,7 @@ const types: Record<string, Shape> = {
   Signal: {"type":"object","properties":{"sector":{"type":"number"},"fresh":{"type":"boolean"}},"required":["sector","fresh"]},
   Track: {"type":"object","properties":{"id":{"type":"string"},"kind":{"type":"string"},"x":{"type":"number"},"z":{"type":"number"},"fresh":{"type":"boolean"},"direction":{"anyOf":[{"type":"string"},{"type":"null"}]}},"required":["id","kind","x","z","fresh"]},
   TrainerSeen: {"type":"object","properties":{"mode":{"type":"string"},"bites":{"type":"number"}},"required":["mode","bites"]},
-  Hiker: {"type":"object","properties":{"id":{"type":"string"},"name":{"type":"string"},"morphedAt":{"anyOf":[{"type":"number"},{"type":"null"}]},"x":{"type":"number"},"z":{"type":"number"},"stance":{"$ref":"Stance"},"water":{"anyOf":[{"$ref":"Water"},{"type":"null"}]},"sprinting":{"type":"boolean"},"jumping":{"type":"boolean"},"jumpUntil":{"type":"number"},"up":{"anyOf":[{"type":"number"},{"type":"null"}]},"bites":{"type":"number"},"fallAge":{"anyOf":[{"type":"number"},{"type":"null"}]},"stagger":{"anyOf":[{"$ref":"Stagger"},{"type":"null"}]},"bitten":{"anyOf":[{"$ref":"Bitten"},{"type":"null"}]},"carrying":{"anyOf":[{"type":"string"},{"type":"null"}]},"sweepUntil":{"anyOf":[{"type":"number"},{"type":"null"}]},"line":{"anyOf":[{"$ref":"Line"},{"type":"null"}]},"kit":{"anyOf":[{"$ref":"Kit"},{"type":"null"}]},"pick":{"type":"boolean"},"miningUntil":{"type":"number"},"look":{"$ref":"Look"},"flair":{"anyOf":[{"$ref":"Flair"},{"type":"null"}]},"says":{"anyOf":[{"$ref":"Said"},{"type":"null"}]}},"required":["id","name","x","z","stance","sprinting","jumping","jumpUntil","bites","pick","miningUntil","look"]},
+  Hiker: {"type":"object","properties":{"id":{"type":"string"},"name":{"type":"string"},"morphedAt":{"anyOf":[{"type":"number"},{"type":"null"}]},"x":{"type":"number"},"z":{"type":"number"},"stance":{"$ref":"Stance"},"water":{"anyOf":[{"$ref":"Water"},{"type":"null"}]},"sprinting":{"type":"boolean"},"jumping":{"type":"boolean"},"jumpUntil":{"type":"number"},"up":{"anyOf":[{"type":"number"},{"type":"null"}]},"bites":{"type":"number"},"fallAge":{"anyOf":[{"type":"number"},{"type":"null"}]},"stagger":{"anyOf":[{"$ref":"Stagger"},{"type":"null"}]},"bitten":{"anyOf":[{"$ref":"Bitten"},{"type":"null"}]},"carrying":{"anyOf":[{"type":"string"},{"type":"null"}]},"sweepUntil":{"anyOf":[{"type":"number"},{"type":"null"}]},"line":{"anyOf":[{"$ref":"Line"},{"type":"null"}]},"kit":{"anyOf":[{"$ref":"Kit"},{"type":"null"}]},"pick":{"type":"boolean"},"miningUntil":{"type":"number"},"look":{"$ref":"Look"},"flair":{"anyOf":[{"$ref":"Flair"},{"type":"null"}]},"says":{"anyOf":[{"$ref":"Said"},{"type":"null"}]},"health":{"anyOf":[{"$ref":"Health"},{"type":"null"}]}},"required":["id","name","x","z","stance","sprinting","jumping","jumpUntil","bites","pick","miningUntil","look"]},
   SnakeSeen: {"type":"object","properties":{"id":{"type":"string"},"morphedAt":{"anyOf":[{"type":"number"},{"type":"null"}]},"threat":{"anyOf":[{"type":"number"},{"type":"null"}]},"lungeIn":{"anyOf":[{"type":"number"},{"type":"null"}]},"name":{"anyOf":[{"type":"string"},{"type":"null"}]},"x":{"type":"number"},"z":{"type":"number"},"facingX":{"type":"number"},"facingZ":{"type":"number"},"stance":{"$ref":"Stance"},"jumping":{"type":"boolean"},"jumpUntil":{"type":"number"},"up":{"anyOf":[{"type":"number"},{"type":"null"}]},"hidden":{"type":"boolean"},"rattled":{"type":"boolean"},"eating":{"type":"boolean"},"carriedBy":{"anyOf":[{"type":"string"},{"type":"null"}]},"flungAt":{"anyOf":[{"type":"number"},{"type":"null"}]},"flingFrom":{"anyOf":[{"$ref":"Spot"},{"type":"null"}]},"distinction":{"anyOf":[{"type":"string"},{"type":"null"}]},"flair":{"anyOf":[{"$ref":"Flair"},{"type":"null"}]},"shade":{"anyOf":[{"type":"number"},{"type":"null"}]},"stage":{"anyOf":[{"$ref":"Stage"},{"type":"null"}]},"ageDays":{"anyOf":[{"type":"number"},{"type":"null"}]},"palette":{"anyOf":[{"type":"string"},{"type":"null"}]},"pattern":{"anyOf":[{"type":"string"},{"type":"null"}]},"markSeed":{"anyOf":[{"type":"number"},{"type":"null"}]},"rare":{"anyOf":[{"type":"string"},{"type":"null"}]},"contrast":{"anyOf":[{"type":"string"},{"type":"null"}]},"belly":{"anyOf":[{"type":"string"},{"type":"null"}]},"eye":{"anyOf":[{"type":"string"},{"type":"null"}]},"tailBand":{"anyOf":[{"type":"string"},{"type":"null"}]},"rattleCount":{"anyOf":[{"type":"number"},{"type":"null"}]},"build":{"anyOf":[{"type":"string"},{"type":"null"}]},"hue":{"anyOf":[{"type":"number"},{"type":"null"}]},"headMark":{"anyOf":[{"type":"string"},{"type":"null"}]},"homage":{"anyOf":[{"type":"string"},{"type":"null"}]},"temperament":{"anyOf":[{"type":"string"},{"type":"null"}]},"pupil":{"anyOf":[{"type":"string"},{"type":"null"}]},"birthplace":{"anyOf":[{"type":"string"},{"type":"null"}]},"fangs":{"anyOf":[{"type":"string"},{"type":"null"}]},"epic":{"anyOf":[{"type":"string"},{"type":"null"}]},"finish":{"anyOf":[{"type":"string"},{"type":"null"}]},"size":{"anyOf":[{"type":"number"},{"type":"null"}]}},"required":["id","x","z","facingX","facingZ","stance","jumping","jumpUntil","hidden","rattled","eating"]},
   NewbornSeen: {"type":"object","properties":{"id":{"type":"string"},"x":{"type":"number"},"z":{"type":"number"},"traits":{"$ref":"Traits"},"stage":{"$ref":"Stage"},"bornAt":{"type":"number"},"unclaimed":{"type":"boolean"},"inReach":{"type":"boolean"},"glow":{"type":"boolean"}},"required":["id","x","z","traits","stage","bornAt","unclaimed","inReach","glow"]},
   Traits: {"type":"object","properties":{"lineage":{"anyOf":[{"type":"string"},{"type":"null"}]},"palette":{"anyOf":[{"type":"string"},{"type":"null"}]},"pattern":{"anyOf":[{"type":"string"},{"type":"null"}]},"markSeed":{"anyOf":[{"type":"number"},{"type":"null"}]},"rare":{"anyOf":[{"type":"string"},{"type":"null"}]},"contrast":{"anyOf":[{"type":"string"},{"type":"null"}]},"belly":{"anyOf":[{"type":"string"},{"type":"null"}]},"eye":{"anyOf":[{"type":"string"},{"type":"null"}]},"tailBand":{"anyOf":[{"type":"string"},{"type":"null"}]},"rattleCount":{"anyOf":[{"type":"number"},{"type":"null"}]},"build":{"anyOf":[{"type":"string"},{"type":"null"}]},"hue":{"anyOf":[{"type":"number"},{"type":"null"}]},"headMark":{"anyOf":[{"type":"string"},{"type":"null"}]},"homage":{"anyOf":[{"type":"string"},{"type":"null"}]},"temperament":{"anyOf":[{"type":"string"},{"type":"null"}]},"pupil":{"anyOf":[{"type":"string"},{"type":"null"}]},"birthplace":{"anyOf":[{"type":"string"},{"type":"null"}]},"fangs":{"anyOf":[{"type":"string"},{"type":"null"}]},"epic":{"anyOf":[{"type":"string"},{"type":"null"}]}},"required":[]},
@@ -1643,7 +1748,10 @@ const types: Record<string, Shape> = {
   Tale: {"type":"object","properties":{"type":{"type":"string","enum":["tale"]},"title":{"type":"string"},"text":{"type":"string"},"wobble":{"anyOf":[{"type":"string"},{"type":"null"}]}},"required":["type","title","text"]},
   Vial: {"type":"object","properties":{"type":{"type":"string","enum":["vial"]},"id":{"type":"string"},"name":{"type":"string"}},"required":["type","id","name"]},
   Clock: {"type":"object","properties":{"type":{"type":"string","enum":["clock"]},"now":{"type":"number"}},"required":["type","now"]},
-  Health: {"type":"object","properties":{"ok":{"type":"boolean"}},"required":["ok"]},
+  Outfit: {"type":"object","properties":{"type":{"type":"string","enum":["outfit"]},"to":{"type":"string"},"name":{"type":"string"},"first":{"type":"boolean"},"again":{"type":"boolean"},"says":{"type":"string"},"pack":{"type":"array","items":{"type":"string"}},"charms":{"type":"array","items":{"type":"string"}},"short":{"type":"array","items":{"type":"string"}},"used":{"type":"number"},"finds":{"type":"number"},"room":{"type":"number"},"shelf":{"$ref":"Pack"},"others":{"type":"array","items":{"$ref":"Hiked"}}},"required":["type","to","name","first","again","says","pack","charms","short","used","finds","room","shelf","others"]},
+  Hiked: {"type":"object","properties":{"pack":{"type":"array","items":{"type":"string"}},"how":{"type":"string"},"says":{"type":"string"},"home":{"type":"boolean"},"minutesAgo":{"type":"number"},"yours":{"anyOf":[{"type":"boolean"},{"type":"null"}]}},"required":["pack","how","says","home","minutesAgo"]},
+  Noise: {"type":"object","properties":{"type":{"type":"string","enum":["noise"]},"what":{"type":"string"},"x":{"type":"number"},"z":{"type":"number"}},"required":["type","what","x","z"]},
+  Health2: {"type":"object","properties":{"ok":{"type":"boolean"}},"required":["ok"]},
 };
 
 const answers: Partial<Record<keyof Routes, Shape>> = {
@@ -1670,7 +1778,7 @@ const answers: Partial<Record<keyof Routes, Shape>> = {
   "GET /spawn-proofs": {"$ref":"Proofs"},
   "GET /api/season": {},
   "GET /api/totals": {},
-  "GET /api/health": {"$ref":"Health"},
+  "GET /api/health": {"$ref":"Health2"},
 };
 
 const sends: Record<keyof Sockets, Shape> = {

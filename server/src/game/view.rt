@@ -81,6 +81,9 @@ fn hiker_json(p: &Player, carrying: Option<&str>, heard: bool, now: f64) -> Stri
         out.raw("line", &line_json(line, now));
     }
     out.raw("kit", &kit_json(&p.kit));
+    if let Some(health) = p.health.to_json(now) {
+        out.raw("health", &health);
+    }
     if let Some(stagger) = p.foot.stagger {
         if p.foot.bites >= 3 {
             out.num("fallAge", now - stagger.at);
@@ -334,6 +337,9 @@ impl Game {
         out.time("safeUntil", p.safe_until);
         if hiker {
             out.raw("kit", &kit_json(&p.kit));
+            if let Some(health) = p.health.to_json(now) {
+                out.raw("health", &health);
+            }
         }
         out.bool("drill", p.drill);
         if let Some(line) = &p.line {

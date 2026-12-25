@@ -9,6 +9,7 @@ pub mod clock;
 pub mod fishing;
 pub mod goods;
 pub mod ground;
+pub mod health;
 pub mod height;
 pub mod journal;
 pub mod land;
@@ -19,6 +20,7 @@ pub mod moments;
 pub mod morph;
 pub mod omens;
 pub mod out;
+pub mod outfitter;
 pub mod pack;
 pub mod passages;
 #[cfg(test)]

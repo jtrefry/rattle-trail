@@ -189,7 +189,7 @@ pub static TONICS: [Tonic; 6] = [
         id: "feather",
         name: "Feather Tonic",
         world: "plume",
-        effect: "For ten seconds, your hair stands straight up.",
+        effect: "For ten seconds, your hat floats just above your head.",
         needs: &[
             Ingredient { find: "jay", ..thing("jay-feather", "A blue jay's feather", "Along the valley's trails, where the jays quarrel.") },
             thing("bell-dust", "Bell dust", "It falls in Bell Hollow, only as the light line crosses, on the chime."),
@@ -201,7 +201,7 @@ pub static TONICS: [Tonic; 6] = [
         id: "frost",
         name: "Frost Tonic",
         world: "thaw",
-        effect: "For ten seconds, you leave frost on everything you touch.",
+        effect: "For ten seconds, everybody else seems to move in slow motion. To them, you look extremely busy.",
         needs: &[
             thing("honey", "Wild honey", "Bees have a hollow log in the valley. Go slowly, and stay low."),
             thing("black-sap", "Black sap", "Sail trees bleed only on the dark side of the trunk."),
@@ -213,7 +213,7 @@ pub static TONICS: [Tonic; 6] = [
         id: "eclipse",
         name: "Eclipse Tonic",
         world: "umbra",
-        effect: "For ten seconds, everybody hears what you are humming.",
+        effect: "For ten seconds, you hear your own knees.",
         needs: &[
             thing("holed-stone", "A river stone with a hole in it", "The river makes one in a thousand. Look where it runs slowest."),
             thing("cloud-water", "Cloud water", "Above Plume's fog, a leaf can hold a piece of the sky."),
@@ -225,7 +225,7 @@ pub static TONICS: [Tonic; 6] = [
         id: "twin",
         name: "Twin Tonic",
         world: "hither",
-        effect: "For ten seconds, you have two shadows, and one of them is late.",
+        effect: "For ten seconds, you have an extra shadow, and it is not doing what you do.",
         needs: &[
             thing("torn-leaf", "One leaf, torn in half", "The two halves must be from the same leaf, in the valley."),
             thing("umbra-spark", "A spark from Umbra", "Something in the dark there strikes a light. Be quiet, and be close."),
@@ -292,39 +292,6 @@ impl Player {
 }
 
 impl Game {
-    /// Use a medicine, on oneself or on a hiker close by.
-    pub fn treat(&mut self, key: Key, what: &str, whom: &str) {
-        let Some(item) = item_by(what).filter(|item| matches!(item.kind, Use::Medicine)) else { return };
-        let Some(player) = self.player(key).filter(|player| player.hiker() && player.run.packed(what)) else { return };
-        let at = player.b.at;
-        let friend = self.players.iter().find(|other| {
-            other.id == whom && other.key != key && other.hiker() && !other.finished && dist(other.b.at, at) < 3.0
-        });
-        let patient = friend.map_or(key, |friend| friend.key);
-        let Some(player) = self.player_mut(patient) else { return };
-        let helped = match what {
-            "antivenom" if player.foot.bites > 0 && player.foot.bites < 3 => {
-                player.foot.bites = player.foot.bites.saturating_sub(1);
-                player.healed = player.healed.saturating_add(1);
-                true
-            }
-            "antivenom" => false,
-            _ => player.trip.as_mut().map_or(false, |trip| trip.cure(what)),
-        };
-        if !helped {
-            return self.notice(key, "There is nothing for it to help with");
-        }
-        self.spend(key, item.id);
-        if what == "antivenom" {
-            self.margin(key, "antivenom");
-        }
-        self.notice(patient, &format!("{} helps", item.name));
-        if patient != key {
-            self.margin(key, "treated");
-            self.thank(key, patient, "You treated a friend");
-        }
-    }
-
     /// Take one item out of a player's pack, and off their shelf at camp.
     pub fn spend(&mut self, key: Key, id: &str) {
         let Some(player) = self.player_mut(key) else { return };

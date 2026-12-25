@@ -13,6 +13,7 @@ use json::{FromJson, ToJson};
 use super::activity::Activity;
 use super::balance::{Footing, Stride};
 use super::ground::{Role, Water};
+use super::health::Health;
 use super::height::Lift;
 use super::worlds::valley::sweep_zone;
 use super::legend::{Renown, Run};
@@ -22,6 +23,7 @@ use super::records::{Journal, Life};
 use super::shapes::ToPlayer;
 use super::moments::{Scene, Signature};
 use super::morph::Away;
+use super::outfitter::Outing;
 use super::pack::Parcel;
 use super::snake::{Newborn, Proof, SnakeInfo, Stage};
 use super::store::Store;
@@ -451,6 +453,10 @@ pub struct Player {
     pub diary: Diary,
     /// Air, on a far world.
     pub trip: Option<Trip>,
+    /// What ails them, and what is being done about it.
+    pub health: Health,
+    /// How this trip is going, for the Outfitter to tell.
+    pub outing: Option<Outing>,
 }
 
 impl Player {

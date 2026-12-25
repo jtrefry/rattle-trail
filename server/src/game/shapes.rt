@@ -90,6 +90,10 @@ pub enum ToTrail {
     say(Say),
     /// Go through the stone ring here.
     ring(Through),
+    /// Ask the Outfitter what to pack for a world, or try another kit.
+    outfit(Packing),
+    /// Pack this, and go through the ring.
+    setOut(Packing),
     /// Do what the button of a moment says.
     act(Act),
     /// Use a medicine, on oneself or on a hiker close by.
@@ -124,6 +128,14 @@ struct MoveClock {
 struct Through {
     /// The world on the other side.
     to: String,
+}
+
+#[derive(Schema)]
+struct Packing {
+    /// The world on the other side.
+    to: String,
+    /// The ids of what to take. Without it, the last kit for that world.
+    pack: Option<Vec<String>>,
 }
 
 #[derive(Schema)]
@@ -259,6 +271,54 @@ pub enum ToPlayer {
     tale(Tale),
     vial(Vial),
     clock(Clock),
+    outfit(Outfit),
+    noise(Noise),
+}
+
+#[derive(Schema)]
+/// The Outfitter's counter: what is packed for a world, what else there is,
+/// and how the last hikers got on.
+pub struct Outfit {
+    to: String,
+    name: String,
+    /// Nobody chooses for a first trip. It comes packed.
+    first: bool,
+    /// This is the last kit for that world, back again.
+    again: bool,
+    /// What the Outfitter has to say.
+    says: String,
+    pack: Vec<String>,
+    /// These work for the whole run, and stay in the pack.
+    charms: Vec<String>,
+    /// The names of what the last kit had, and the shelf has no more of.
+    short: Vec<String>,
+    /// Slots filled, with the two tanks that everybody has.
+    used: f64,
+    /// Finds in the pack now, and how many this kit leaves room for.
+    finds: f64,
+    room: f64,
+    shelf: Pack,
+    others: Vec<Hiked>,
+}
+
+#[derive(Schema)]
+/// Somebody's trip. Never whose.
+struct Hiked {
+    pack: Vec<String>,
+    how: String,
+    /// What the Outfitter thinks of it.
+    says: String,
+    home: bool,
+    minutesAgo: f64,
+    yours: Option<bool>,
+}
+
+#[derive(Schema)]
+/// Something that only snakes are told of: a cough, and where.
+struct Noise {
+    what: String,
+    x: f64,
+    z: f64,
 }
 
 #[derive(Schema)]
@@ -631,11 +691,58 @@ struct You {
     ring: Option<Vec<Door>>,
     parcels: Option<Vec<Parcel>>,
     chance: Option<Chance>,
+    health: Option<Health>,
     there: Option<There>,
     atFinish: bool,
     finished: bool,
     /// Finished without a bite.
     clean: bool,
+}
+
+#[derive(Schema)]
+/// How a hiker is. It is left out when all is well.
+struct Health {
+    ails: Vec<Ail>,
+    /// Medicines that still show on the body, by the item's id.
+    worn: Vec<String>,
+    /// When they coughed last.
+    coughedAt: Option<f64>,
+    care: Option<Care>,
+    sip: Option<Sip>,
+}
+
+#[derive(Schema)]
+struct Ail {
+    kind: Trouble,
+    /// From 1 to 0.
+    left: f64,
+    /// What is making it better: `shade`, `warm`, `fresh`, or `camp`.
+    eased: Option<String>,
+}
+
+#[derive(Schema)]
+enum Trouble {
+    bite,
+    burn,
+    chill,
+    cough,
+}
+
+#[derive(Schema)]
+/// A medicine in this hiker's hands, half on.
+struct Care {
+    what: String,
+    /// The patient's id. It may be their own.
+    whom: String,
+    since: f64,
+    until: f64,
+}
+
+#[derive(Schema)]
+/// A tonic just sipped, and its side effect for ten seconds.
+struct Sip {
+    id: String,
+    at: f64,
 }
 
 #[derive(Schema)]
@@ -952,6 +1059,7 @@ struct Hiker {
     flair: Option<Flair>,
     /// Only hikers are told.
     says: Option<Said>,
+    health: Option<Health>,
 }
 
 #[derive(Schema)]

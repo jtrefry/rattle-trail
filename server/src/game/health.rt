@@ -1,0 +1,989 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+//! What goes wrong with a hiker, and everything that puts it right.
+//!
+//! There are four troubles. Each has a medicine that ends it in seconds, and
+//! a free way that takes longer: shade, warmth, fresh air, or a rest by the
+//! fire. A friend's hands are quicker than your own. A trouble fades by
+//! itself in the end, so forgetting a medicine is never the end of a trip.
+
+use json::{FromJson, ToJson};
+
+use super::balance::running;
+use super::out::{array, strings, Out};
+use super::state::{Game, Key, Player};
+use super::trip::SIP;
+use super::util::{dist, Pt};
+use super::worlds::{of, Air, Far, Site, World, HAVEN};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Trouble {
+    /// [`super::balance::Footing`] counts these, since three end a run.
+    Bite,
+    /// Too much light: red skin, and eyes that see mostly white.
+    Burn,
+    /// A deep chill makes every breath cost more.
+    Chill,
+    /// Bad air makes a hiker cough, and snakes hear that.
+    Cough,
+}
+
+impl Trouble {
+    pub fn id(self) -> &'static str {
+        match self {
+            Trouble::Bite => "bite",
+            Trouble::Burn => "burn",
+            Trouble::Chill => "chill",
+            Trouble::Cough => "cough",
+        }
+    }
+
+    pub fn medicine(self) -> &'static str {
+        match self {
+            Trouble::Bite => "antivenom",
+            Trouble::Burn => "salve",
+            Trouble::Chill => "wrap",
+            Trouble::Cough => "breath",
+        }
+    }
+
+    fn by_id(id: &str) -> Option<Trouble> {
+        [Trouble::Burn, Trouble::Chill, Trouble::Cough].into_iter().find(|trouble| trouble.id() == id)
+    }
+
+    fn for_medicine(id: &str) -> Option<Trouble> {
+        [Trouble::Bite, Trouble::Burn, Trouble::Chill, Trouble::Cough].into_iter().find(|trouble| trouble.medicine() == id)
+    }
+
+    /// What this air does to whoever stays in it.
+    fn of_air(air: Air) -> Option<Trouble> {
+        match air {
+            Air::Hot => Some(Trouble::Burn),
+            Air::Cold => Some(Trouble::Chill),
+            Air::Foul => Some(Trouble::Cough),
+            Air::Fair | Air::Shut => None,
+        }
+    }
+
+    fn begins(self) -> &'static str {
+        match self {
+            Trouble::Bite => "",
+            Trouble::Burn => "Too much light. Your skin is hot, and everything has gone pale. Rest in some shade",
+            Trouble::Chill => "The cold is in your bones, and you breathe faster. Find something warm, or somebody",
+            Trouble::Cough => "You breathed that in, and now you cough. Snakes can hear it. Find fresh air",
+        }
+    }
+
+    fn passes(self) -> &'static str {
+        match self {
+            Trouble::Bite => "The fire, the kettle, and a sit-down. One bite no longer counts",
+            Trouble::Burn => "The light is only light again",
+            Trouble::Chill => "You can feel your fingers again",
+            Trouble::Cough => "That was the last of the cough",
+        }
+    }
+
+    fn treated(self) -> &'static str {
+        match self {
+            Trouble::Bite => "The bandage holds. One bite no longer counts",
+            Trouble::Burn => "Cool as a cellar. You can see again",
+            Trouble::Chill => "Warm, all the way through",
+            Trouble::Cough => "It smells of mint and old libraries. The cough stops",
+        }
+    }
+}
+
+/// Seconds in bad air before it leaves a mark.
+const EXPOSED: f64 = 20.0;
+/// Seconds until a trouble has gone: by the free way, at a camp or at home,
+/// and with nothing done about it.
+const FREE_WAY: f64 = 25.0;
+const AT_CAMP: f64 = 8.0;
+const ALONE: f64 = 150.0;
+/// Seconds of sitting by the kettle at Base Camp that take away a bite, and
+/// how near the fire that is.
+const KETTLE: f64 = 30.0;
+const BY_THE_FIRE: f64 = 6.0;
+/// Seconds that a medicine takes, by your own hands and by a friend's.
+const OWN_HANDS: f64 = 5.0;
+const FRIENDS_HANDS: f64 = 2.0;
+/// How near to a friend that is, and how far a step spoils it.
+const ARM: f64 = 3.0;
+const STEP: f64 = 1.0;
+/// Milliseconds that a medicine stays on, and keeps its trouble away.
+const WORN_MS: f64 = 180_000.0;
+/// Milliseconds from one cough to the next, at the least, and the most more.
+const COUGH_MS: f64 = 6000.0;
+const COUGH_MORE: u32 = 3000;
+/// How far wild snakes hear a cough: near ones come, and others answer.
+const COMES: f64 = 9.0;
+const ANSWERS: f64 = 26.0;
+/// How far a snake player hears one.
+const CARRIES: f64 = 45.0;
+/// How long a tonic's side effect lasts. The page has the same number.
+pub const EFFECT_MS: f64 = 10_000.0;
+
+/// Animals to stand under, and to stand close to, and from how far.
+const SHADY: [(&str, f64); 3] = [("pacer", 4.6), ("hauler", 4.0), ("drifter", 6.0)];
+const WARM: [(&str, f64); 7] = [
+    ("pacer", 4.6),
+    ("embers", 6.0),
+    ("hauler", 4.6),
+    ("snowherd", 4.6),
+    ("tapper", 3.4),
+    ("looker", 3.6),
+    ("walker", 4.0),
+];
+/// Things that are always warm.
+const WARM_THINGS: [(&str, f64); 2] = [("spring", 9.0), ("kettle", 3.0)];
+/// How close is under a friend's sunshade, and close enough to share warmth.
+const UNDER: f64 = 2.2;
+const HUDDLE: f64 = 1.8;
+
+#[derive(Clone, Debug)]
+struct Ail {
+    what: Trouble,
+    /// From 1 to 0.
+    left: f64,
+    /// What is making it better now, if anything is.
+    eased: Option<&'static str>,
+}
+
+/// A medicine on its way, in the hands of the player who holds it.
+#[derive(Clone, Debug)]
+struct Care {
+    what: Trouble,
+    whom: Key,
+    /// The patient's id, for the page.
+    id: String,
+    since: f64,
+    until: f64,
+    from: Pt,
+    bites: u32,
+}
+
+/// How a hiker is.
+#[derive(Clone, Debug, Default)]
+pub struct Health {
+    ails: Vec<Ail>,
+    /// Medicines still on, and until when.
+    worn: Vec<(Trouble, f64)>,
+    care: Option<Care>,
+    /// The bad air they are standing in, and for how many seconds.
+    exposed: Option<(Trouble, f64)>,
+    /// Seconds beside the kettle. It takes away one bite in each trip.
+    rest: f64,
+    rested: bool,
+    coughed_at: f64,
+    next_cough: f64,
+    stepped_at: f64,
+    /// The tonic they sipped last, and when.
+    sip: Option<(&'static str, f64)>,
+    /// This is the first trip of all, on which there is only air to learn.
+    gentle: bool,
+}
+
+/// A trouble that waits for somebody whose connection dropped.
+#[derive(Clone, Debug, FromJson, ToJson)]
+pub struct Waiting {
+    what: String,
+    left: f64,
+}
+
+impl Health {
+    pub fn has(&self, what: Trouble) -> bool {
+        self.ails.iter().any(|ail| ail.what == what)
+    }
+
+    pub fn names(&self) -> Vec<String> {
+        self.ails.iter().map(|ail| ail.what.id().to_owned()).collect()
+    }
+
+    /// A trip begins with this sip, or without one.
+    pub fn set_out(&mut self, tonic: &'static str, gentle: bool, now: f64) {
+        self.sip = if tonic.is_empty() { None } else { Some((tonic, now)) };
+        self.gentle = gentle;
+        self.rested = false;
+        self.rest = 0.0;
+        self.exposed = None;
+        self.care = None;
+        self.stepped_at = now;
+    }
+
+    pub fn gentle(&self) -> bool {
+        self.gentle
+    }
+
+    fn wears(&self, what: Trouble, now: f64) -> bool {
+        self.worn.iter().any(|(other, until)| *other == what && *until > now)
+    }
+
+    /// Start a trouble, or start it again.
+    fn begin(&mut self, what: Trouble, now: f64) {
+        self.ails.retain(|ail| ail.what != what);
+        self.ails.push(Ail { what, left: 1.0, eased: None });
+        if matches!(what, Trouble::Cough) {
+            self.next_cough = now + 1500.0;
+        }
+    }
+
+    /// Whether anything here changes by itself from one moment to the next.
+    fn unsettled(&self, now: f64) -> bool {
+        !self.ails.is_empty()
+            || self.care.is_some()
+            || self.exposed.is_some()
+            || self.rest > 0.0
+            || self.sip.map_or(false, |(_, at)| now - at < EFFECT_MS)
+    }
+
+    pub fn waiting(&self) -> Vec<Waiting> {
+        self.ails.iter().map(|ail| Waiting { what: ail.what.id().to_owned(), left: ail.left }).collect()
+    }
+
+    pub fn resume(&mut self, waiting: &[Waiting], now: f64) {
+        for one in waiting {
+            if let Some(what) = Trouble::by_id(&one.what) {
+                self.begin(what, now);
+                if let Some(ail) = self.ails.last_mut() {
+                    ail.left = one.left.max(0.0).min(1.0);
+                }
+            }
+        }
+    }
+
+    /// What the page draws on this hiker. Nothing, if all is well.
+    pub fn to_json(&self, now: f64) -> Option<String> {
+        let mut ails: Vec<String> = self
+            .ails
+            .iter()
+            .map(|ail| {
+                let mut out = Out::new();
+                out.str("kind", ail.what.id());
+                out.place("left", ail.left);
+                out.opt_str("eased", ail.eased);
+                out.finish()
+            })
+            .collect();
+        if self.rest > 0.0 {
+            let mut out = Out::new();
+            out.str("kind", Trouble::Bite.id());
+            out.place("left", 1.0 - self.rest / KETTLE);
+            out.str("eased", "camp");
+            ails.push(out.finish());
+        }
+        let worn: Vec<String> =
+            self.worn.iter().filter(|(_, until)| *until > now).map(|(what, _)| what.medicine().to_owned()).collect();
+        let sip = self.sip.filter(|(_, at)| now - at < EFFECT_MS);
+        if ails.is_empty() && worn.is_empty() && sip.is_none() && self.care.is_none() {
+            return None;
+        }
+        let mut out = Out::new();
+        out.raw("ails", &array(&ails));
+        out.raw("worn", &strings(&worn));
+        if self.has(Trouble::Cough) {
+            out.time("coughedAt", self.coughed_at);
+        }
+        if let Some(care) = &self.care {
+            let mut hands = Out::new();
+            hands.str("what", care.what.medicine());
+            hands.str("whom", &care.id);
+            hands.num("since", care.since);
+            hands.num("until", care.until);
+            out.raw("care", &hands.finish());
+        }
+        if let Some((id, at)) = sip {
+            let mut sipped = Out::new();
+            sipped.str("id", id);
+            sipped.num("at", at);
+            out.raw("sip", &sipped.finish());
+        }
+        Some(out.finish())
+    }
+}
+
+// ---- What helps ----
+
+/// Whether it is dark here, by each world's own clock.
+fn dark(far: &Far, site: Site, at: Pt, now: f64) -> bool {
+    let first = site.dials(now).first().copied().unwrap_or(0.0);
+    match site {
+        // East of the line where the light ends.
+        Site::Vesper => at.x - far.camp.x > first,
+        Site::Umbra => first > 0.5,
+        // How high the suns are.
+        Site::Hither | Site::Yon => first < 0.0,
+        _ => false,
+    }
+}
+
+fn beside_animal(far: &Far, site: Site, at: Pt, now: f64, which: &[(&str, f64)]) -> bool {
+    far.creatures.iter().enumerate().any(|(i, creature)| {
+        which.iter().any(|(id, reach)| *id == creature.id && dist(site.creature(i, now), at) < *reach)
+    })
+}
+
+impl Game {
+    /// Whether something stands between this place and the light: a rock, a
+    /// tree, an animal, a sunshade, or the world itself.
+    pub fn shaded(&self, at: Pt) -> bool {
+        let now = self.now;
+        let world = of(at);
+        let (Some(far), Some(site)) = (world.far, world.site()) else { return false };
+        // On Vesper the sun never moves, so shade is always to the east.
+        let low = matches!(site, Site::Vesper);
+        let shadow = |spot: Pt, wide: f64| {
+            let (dx, dz) = (at.x - spot.x, at.z - spot.z);
+            if low { dx > 0.0 && dx < wide + 7.0 && dz.abs() < wide + 0.7 } else { dist(spot, at) < wide + 1.8 }
+        };
+        dark(far, site, at, now)
+            || beside_animal(far, site, at, now, &SHADY)
+            || self.players.iter().any(|other| {
+                other.hiker() && !other.finished && other.run.packed("sunshade") && dist(other.b.at, at) < UNDER
+            })
+            || site.land().things.iter().any(|thing| thing.wide >= 0.4 && shadow(thing.at, thing.wide))
+    }
+
+    /// Whether there is warmth here: an animal, hot ground, or a friend who
+    /// is not cold.
+    pub fn warmed(&self, key: Key, at: Pt) -> bool {
+        let now = self.now;
+        let world = of(at);
+        let (Some(far), Some(site)) = (world.far, world.site()) else { return false };
+        beside_animal(far, site, at, now, &WARM)
+            || matches!(site.air(at, Some(now)), Air::Hot)
+            || site.land().things.iter().any(|thing| {
+                WARM_THINGS.iter().any(|(kind, reach)| *kind == thing.kind && dist(thing.at, at) < *reach)
+            })
+            || self.players.iter().any(|other| {
+                other.key != key
+                    && other.hiker()
+                    && !other.finished
+                    && !other.health.has(Trouble::Chill)
+                    && dist(other.b.at, at) < HUDDLE
+            })
+    }
+
+    /// Whether the air here is good and stays good, as at a height or beside
+    /// a source of it.
+    fn fresh(&self, player: &Player) -> bool {
+        let at = player.b.at;
+        let world = of(at);
+        let (Some(far), Some(site)) = (world.far, world.site()) else { return true };
+        player.b.up(self.now) > 2.0
+            || !matches!(site.air(at, None), Air::Foul | Air::Shut)
+            || far.sources.iter().any(|source| dist(*source, at) < SIP + 1.0)
+    }
+
+    /// What the air here is like for this hiker, with what is in the pack and
+    /// what is beside them.
+    pub fn felt(&self, player: &Player) -> Air {
+        let at = player.b.at;
+        let Some(site) = of(at).site() else { return Air::Fair };
+        match player.kit().feels(site.air(at, Some(self.now))) {
+            Air::Hot if self.shaded(at) => Air::Fair,
+            Air::Cold if self.warmed(player.key, at) => Air::Fair,
+            other => other,
+        }
+    }
+
+    /// The free way that is helping against `what` here, if one is.
+    fn eased(&self, player: &Player, what: Trouble) -> Option<&'static str> {
+        let at = player.b.at;
+        let world = of(at);
+        if world.far.is_none() || world.haven(at) {
+            return Some("camp");
+        }
+        if running(player.stride, self.now) {
+            return None;
+        }
+        match what {
+            Trouble::Bite => None,
+            Trouble::Burn => Some("shade").filter(|_| self.shaded(at)),
+            Trouble::Chill => Some("warm").filter(|_| self.warmed(player.key, at)),
+            Trouble::Cough => Some("fresh").filter(|_| self.fresh(player)),
+        }
+    }
+
+    // ---- Time passes ----
+
+    /// Everybody who is unwell, or was a moment ago. True while the clock has
+    /// to go on.
+    pub fn tend_health(&mut self) -> bool {
+        let now = self.now;
+        let mut busy = false;
+        for key in self.keys() {
+            let unsettled = self.player(key).map_or(false, |p| p.hiker() && !p.finished && p.health.unsettled(now));
+            if unsettled {
+                busy = true;
+                self.mend(key);
+            }
+        }
+        busy
+    }
+
+    /// Let the moment since the last one pass for this hiker.
+    pub fn mend(&mut self, key: Key) {
+        let now = self.now;
+        let Some(player) = self.player(key).filter(|player| player.hiker()) else { return };
+        let seconds = ((now - player.health.stepped_at) / 1000.0).max(0.0).min(10.0);
+        let at = player.b.at;
+        let world = of(at);
+        let air = Trouble::of_air(self.felt(player)).filter(|_| !world.haven(at) && player.trip.is_some());
+        let eased: Vec<Option<&'static str>> = player.health.ails.iter().map(|ail| self.eased(player, ail.what)).collect();
+        let still = now - player.b.moved_at.unwrap_or(0.0) > 1500.0;
+        let kettle = world.far.map_or(false, |far| far.breathes && dist(far.camp, at) < BY_THE_FIRE.min(HAVEN));
+        let sore = player.foot.bites > 0 && player.foot.bites < 3 && kettle && !player.health.rested;
+        let cared = player.health.care.as_ref().filter(|care| care.whom == key).map(|care| care.what);
+
+        let Some(player) = self.player_mut(key) else { return };
+        let health = &mut player.health;
+        health.stepped_at = now;
+        health.worn.retain(|(_, until)| *until > now);
+        let mut passed: Vec<Trouble> = Vec::new();
+        let mut begun = None;
+
+        for (ail, eased) in health.ails.iter_mut().zip(eased) {
+            ail.eased = eased;
+            let lasts = match eased {
+                Some("camp") => AT_CAMP,
+                Some(_) => FREE_WAY,
+                None => ALONE,
+            };
+            // It gets no better in the air that did it, or half way into a bandage.
+            if air != Some(ail.what) && cared != Some(ail.what) {
+                ail.left -= seconds / lasts;
+            }
+            if ail.left <= 0.0 {
+                passed.push(ail.what);
+            }
+        }
+        health.ails.retain(|ail| ail.left > 0.0);
+
+        health.exposed = match (air, health.exposed) {
+            (Some(what), Some((before, so_far))) if what == before => Some((what, so_far + seconds)),
+            (Some(what), _) => Some((what, seconds)),
+            (None, _) => None,
+        };
+        if let Some((what, _)) = health.exposed.filter(|(_, so_far)| *so_far >= EXPOSED) {
+            health.exposed = Some((what, 0.0));
+            // Heat and cold wait until later trips.
+            let spared = health.gentle && !matches!(what, Trouble::Cough);
+            if !spared && !health.wears(what, now) {
+                if !health.has(what) {
+                    begun = Some(what);
+                }
+                health.begin(what, now);
+            }
+        }
+
+        if !sore {
+            health.rest = 0.0;
+        } else if still {
+            health.rest += seconds;
+        }
+        if health.rest >= KETTLE {
+            health.rest = 0.0;
+            health.rested = true;
+            player.foot.bites = player.foot.bites.saturating_sub(1);
+            player.healed = player.healed.saturating_add(1);
+            passed.push(Trouble::Bite);
+        }
+
+        let coughs = player.health.has(Trouble::Cough) && now >= player.health.next_cough;
+        if coughs {
+            player.health.coughed_at = now;
+        }
+        for what in &passed {
+            self.notice(key, what.passes());
+        }
+        if let Some(what) = begun {
+            self.notice(key, what.begins());
+            self.met_trouble(key, what);
+        }
+        if coughs {
+            let wait = COUGH_MS + self.rng.drawf(COUGH_MORE);
+            if let Some(player) = self.player_mut(key) {
+                player.health.next_cough = now + wait;
+            }
+            self.cough(key);
+        }
+        self.tend_care(key);
+        if coughs || begun.is_some() || !passed.is_empty() {
+            self.mark_stale();
+        }
+        if self.player(key).map_or(false, |player| player.health.unsettled(now)) {
+            self.clock = true;
+        }
+    }
+
+    /// Give this hiker a trouble, whatever its cause. False if a medicine or
+    /// a first trip keeps it away.
+    pub fn afflict(&mut self, key: Key, what: Trouble) -> bool {
+        let now = self.now;
+        let Some(player) = self.player_mut(key).filter(|p| p.hiker() && !p.finished && p.trip.is_some()) else { return false };
+        if player.health.gentle || player.health.wears(what, now) || matches!(what, Trouble::Bite) {
+            return false;
+        }
+        let new = !player.health.has(what);
+        player.health.begin(what, now);
+        if new {
+            self.notice(key, what.begins());
+            self.met_trouble(key, what);
+        }
+        self.clock = true;
+        self.mark_stale();
+        true
+    }
+
+    /// White light over a whole world. It burns everybody who is in no shade.
+    pub fn flare(&mut self, world: &World) {
+        for key in self.keys() {
+            let open = self.player(key).map_or(false, |player| {
+                let at = player.b.at;
+                std::ptr::eq(of(at), world) && !world.haven(at) && !self.shaded(at)
+            });
+            if open {
+                self.afflict(key, Trouble::Burn);
+            }
+        }
+    }
+
+    // ---- A cough ----
+
+    /// Snakes hear a cough. Hunters close by come for it, and the nearest one
+    /// further off gives itself away.
+    fn cough(&mut self, key: Key) {
+        let now = self.now;
+        let Some(player) = self.player(key) else { return };
+        let at = player.b.at;
+        let world = of(at);
+        let safe = player.protected(now);
+        let mut answers: Option<(Pt, f64)> = None;
+        let mut comes = Vec::new();
+        for spot in self.snake_sites(player) {
+            let away = dist(spot.at, at);
+            if safe || away > ANSWERS || self.actor_at(player, &spot.id).is_some() {
+                continue;
+            }
+            if away < COMES && spot.pursues {
+                comes.push(spot.clone());
+            } else if answers.map_or(true, |(_, best)| away < best) {
+                answers = Some((spot.at, away));
+            }
+        }
+        for spot in &comes {
+            let wild = self.stir(key, spot);
+            if let Some(actor) = self.actor_mut(wild) {
+                actor.target = Some(key);
+                actor.b.face = Pt { x: at.x - actor.b.at.x, z: at.z - actor.b.at.z };
+            }
+            self.warn_near(key, wild);
+        }
+        if let (Some((from, _)), true) = (answers, comes.is_empty()) {
+            self.warn(key, Some(from));
+        }
+        let mut out = Out::new();
+        out.str("type", "noise");
+        out.str("what", Trouble::Cough.id());
+        out.place("x", at.x);
+        out.place("z", at.z);
+        let message = out.finish();
+        for other in self.keys() {
+            let hears = self.player(other).map_or(false, |p| {
+                !p.hiker() && !p.finished && dist(p.b.at, at) < CARRIES && std::ptr::eq(of(p.b.at), world)
+            });
+            if hears {
+                self.send(other, message.clone());
+            }
+        }
+    }
+
+    // ---- Medicines ----
+
+    /// Begin to use a medicine, on oneself or on a hiker close by.
+    pub fn treat(&mut self, key: Key, what: &str, whom: &str) {
+        let now = self.now;
+        let Some(trouble) = Trouble::for_medicine(what) else { return };
+        let Some(player) = self.player(key) else { return };
+        if !player.hiker() || player.finished || !player.run.packed(what) || player.health.care.is_some() {
+            return;
+        }
+        let at = player.b.at;
+        let other = !whom.is_empty() && whom != player.id;
+        let patient = if other {
+            let near = self.players.iter().find(|p| p.id == whom && p.hiker() && !p.finished && dist(p.b.at, at) < ARM);
+            let Some(patient) = near else { return self.notice(key, "Come closer, and hold still together") };
+            patient
+        } else {
+            player
+        };
+        if !patient.suffers(trouble) {
+            return self.notice(key, "There is nothing for it to help with");
+        }
+        let (whom, id) = (patient.key, patient.id.clone());
+        let bites = player.foot.bites;
+        let lasts = if whom == key { OWN_HANDS } else { FRIENDS_HANDS };
+        let Some(player) = self.player_mut(key) else { return };
+        player.health.care =
+            Some(Care { what: trouble, whom, id, since: now, until: now + lasts * 1000.0, from: at, bites });
+        self.clock = true;
+        self.mark_stale();
+    }
+
+    /// Go on with a medicine that is half on, drop it, or be done.
+    fn tend_care(&mut self, key: Key) {
+        let now = self.now;
+        let Some(helper) = self.player(key) else { return };
+        let Some(care) = helper.health.care.clone() else { return };
+        let there = self.player(care.whom).map_or(false, |p| p.hiker() && !p.finished && dist(p.b.at, helper.b.at) < ARM);
+        let steady = now >= helper.b.jump_until && helper.foot.bites <= care.bites && dist(helper.b.at, care.from) < STEP;
+        let packed = helper.run.packed(care.what.medicine());
+        if there && steady && packed && now < care.until {
+            return;
+        }
+        if let Some(helper) = self.player_mut(key) {
+            helper.health.care = None;
+        }
+        self.mark_stale();
+        if !there || !steady {
+            return self.notice(key, "That takes a moment of holding still");
+        }
+        let Some(patient) = self.player_mut(care.whom).filter(|p| packed && p.suffers(care.what)) else { return };
+        patient.relieve(care.what, now);
+        self.spend(key, care.what.medicine());
+        self.notice(care.whom, care.what.treated());
+        if matches!(care.what, Trouble::Bite) {
+            self.margin(key, "antivenom");
+        }
+        if care.whom != key {
+            self.margin(key, "treated");
+            self.thank(key, care.whom, "You treated a friend");
+        }
+    }
+}
+
+impl Player {
+    /// Whether this trouble is there to be treated.
+    pub fn suffers(&self, what: Trouble) -> bool {
+        match what {
+            Trouble::Bite => self.foot.bites > 0 && self.foot.bites < 3,
+            _ => self.health.has(what),
+        }
+    }
+
+    /// The medicine is on: its trouble is over, and stays away for a while.
+    fn relieve(&mut self, what: Trouble, now: f64) {
+        if matches!(what, Trouble::Bite) {
+            self.foot.bites = self.foot.bites.saturating_sub(1);
+            self.healed = self.healed.saturating_add(1);
+        }
+        self.health.ails.retain(|ail| ail.what != what);
+        self.health.worn.retain(|(other, _)| *other != what);
+        self.health.worn.push((what, now + WORN_MS));
+        self.health.exposed = None;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::game::state::Stance;
+    use crate::game::store::Store;
+    use crate::game::trail::Known;
+    use crate::game::trip::TANK;
+    use crate::game::util::{pt, Rng};
+    use crate::game::worlds::named;
+
+    /// Players 1 and up, side by side in the empty world, where it is cold
+    /// south of z = 50. They have nothing against that.
+    fn gray(players: u32) -> Game {
+        let mut game = Game::new(true, 1_800_000_000_000.0, Rng::replay(5), Store::memory());
+        game.legends = true;
+        game.rings_open = true;
+        for key in 1..=players {
+            let data = json::from_str("{\"role\":\"hiker\",\"start\":1}").unwrap();
+            game.join(key, &format!("account{key}"), &data, Known::default());
+            let player = game.player_mut(key).unwrap();
+            player.spawn_until = 0.0;
+            player.b.at = named("valley").unwrap().rings[0].at;
+            game.pass_ring(key, "gray");
+            put(&mut game, key, 100.0, -30.0);
+            let player = game.player_mut(key).unwrap();
+            player.run.pack = Vec::new();
+            player.safe_until = 0.0;
+        }
+        game
+    }
+
+    fn put(game: &mut Game, key: Key, x: f64, z: f64) {
+        game.player_mut(key).unwrap().b.at = pt(3000.0 + x, z);
+    }
+
+    fn wait(game: &mut Game, seconds: u32) {
+        for _ in 0..seconds * 10 {
+            game.now += 100.0;
+            // Nobody runs out of air in these.
+            for key in game.keys() {
+                game.fill(key, TANK);
+                game.breathe(key);
+            }
+            game.tend_health();
+        }
+    }
+
+    fn has(game: &Game, key: Key, what: Trouble) -> bool {
+        game.player(key).unwrap().health.has(what)
+    }
+
+    fn give(game: &mut Game, key: Key, item: &str) {
+        game.player_mut(key).unwrap().run.pack.push(item.to_owned());
+    }
+
+    fn id(game: &Game, key: Key) -> String {
+        game.player(key).unwrap().id.clone()
+    }
+
+    #[test]
+    fn cold_ground_gives_a_chill_and_a_coat_answers_it() {
+        let mut game = gray(2);
+        give(&mut game, 2, "coat");
+        put(&mut game, 1, 100.0, 80.0);
+        put(&mut game, 2, 140.0, 80.0);
+        wait(&mut game, 15);
+        assert!(!has(&game, 1, Trouble::Chill));
+        wait(&mut game, 6);
+        assert!(has(&game, 1, Trouble::Chill) && !has(&game, 2, Trouble::Chill));
+        // It stays as long as the cold does.
+        wait(&mut game, 200);
+        assert!(has(&game, 1, Trouble::Chill));
+        // The page is told, and so is everybody near.
+        game.send_view(1);
+        let seen = game.player(1).unwrap().health.to_json(game.now).unwrap();
+        assert!(seen.contains("\"kind\":\"chill\""), "{seen}");
+    }
+
+    #[test]
+    fn a_chill_costs_air_and_the_others_do_not() {
+        let mut spent = Vec::new();
+        for what in [None, Some(Trouble::Chill), Some(Trouble::Burn), Some(Trouble::Cough)] {
+            let mut game = gray(1);
+            if let Some(what) = what {
+                assert!(game.afflict(1, what));
+            }
+            let before = game.player(1).unwrap().trip.as_ref().unwrap().air;
+            for _ in 0..10 {
+                game.now += 1000.0;
+                game.breathe(1);
+            }
+            spent.push(before - game.player(1).unwrap().trip.as_ref().unwrap().air);
+        }
+        assert!((spent[0] - 10.0).abs() < 0.01 && (spent[1] - 15.0).abs() < 0.01, "{spent:?}");
+        assert_eq!((spent[2], spent[3]), (spent[0], spent[0]));
+    }
+
+    #[test]
+    fn each_medicine_ends_its_own_trouble_and_no_other() {
+        for what in [Trouble::Burn, Trouble::Chill, Trouble::Cough] {
+            let mut game = gray(1);
+            for item in ["antivenom", "salve", "wrap", "breath"] {
+                give(&mut game, 1, item);
+            }
+            game.afflict(1, what);
+            for other in ["antivenom", "salve", "wrap", "breath"] {
+                if other != what.medicine() {
+                    game.treat(1, other, "");
+                    wait(&mut game, 6);
+                    assert!(has(&game, 1, what), "{other} helped with {what:?}");
+                    assert!(game.player(1).unwrap().run.packed(other), "{other} was wasted");
+                }
+            }
+            game.treat(1, what.medicine(), "");
+            wait(&mut game, 6);
+            assert!(!has(&game, 1, what) && !game.player(1).unwrap().run.packed(what.medicine()));
+            // It keeps that trouble away for a while.
+            assert!(!game.afflict(1, what));
+            wait(&mut game, 181);
+            assert!(game.afflict(1, what));
+        }
+    }
+
+    #[test]
+    fn antivenom_takes_away_one_bite() {
+        let mut game = gray(1);
+        give(&mut game, 1, "antivenom");
+        game.treat(1, "antivenom", "");
+        assert!(game.player(1).unwrap().health.care.is_none());
+        game.player_mut(1).unwrap().foot.bites = 2;
+        game.treat(1, "antivenom", "");
+        wait(&mut game, 6);
+        let player = game.player(1).unwrap();
+        assert!(player.foot.bites == 1 && player.healed == 1 && !player.run.packed("antivenom"));
+    }
+
+    #[test]
+    fn a_friends_hands_are_quicker() {
+        let took = |friend: bool| {
+            let mut game = gray(2);
+            put(&mut game, 2, 102.0, -30.0);
+            let helper = if friend { 2 } else { 1 };
+            give(&mut game, helper, "wrap");
+            game.afflict(1, Trouble::Chill);
+            // Two metres apart is not a huddle, so nothing else helps.
+            let whom = id(&game, 1);
+            game.treat(helper, "wrap", &whom);
+            let from = game.now;
+            while has(&game, 1, Trouble::Chill) {
+                game.now += 100.0;
+                game.tend_health();
+                assert!(game.now - from < 10_000.0);
+            }
+            game.now - from
+        };
+        assert_eq!((took(false), took(true)), (5000.0, 2000.0));
+    }
+
+    #[test]
+    fn a_step_away_a_jump_or_a_bite_spoils_it_and_wastes_nothing() {
+        for spoil in ["walk", "jump", "bite", "leave"] {
+            let mut game = gray(2);
+            put(&mut game, 2, 102.0, -30.0);
+            give(&mut game, 2, "salve");
+            game.afflict(1, Trouble::Burn);
+            let whom = id(&game, 1);
+            game.treat(2, "salve", &whom);
+            wait(&mut game, 1);
+            match spoil {
+                "walk" => put(&mut game, 2, 104.5, -30.0),
+                "jump" => game.player_mut(2).unwrap().b.jump_until = game.now + 600.0,
+                "bite" => game.bite_player(2, 900.0, None),
+                _ => put(&mut game, 1, 90.0, -30.0),
+            }
+            wait(&mut game, 4);
+            assert!(has(&game, 1, Trouble::Burn) && game.player(2).unwrap().run.packed("salve"), "{spoil}");
+        }
+    }
+
+    #[test]
+    fn each_trouble_passes_by_its_free_way_and_much_later_alone() {
+        // Beside the tree, under the walker, beside the well.
+        let places: [(Trouble, &str, fn(f64) -> Pt); 3] = [
+            (Trouble::Burn, "shade", |_| pt(3041.0, 8.8)),
+            (Trouble::Chill, "warm", |now| of(pt(3000.0, 0.0)).site().unwrap().creature(0, now)),
+            (Trouble::Cough, "fresh", |_| pt(3080.0, 2.0)),
+        ];
+        for (what, way, place) in places {
+            for (helped, least, most) in [(true, 24, 26), (false, 148, 152)] {
+                // The empty world's air is always good, so a cough only clears.
+                if matches!(what, Trouble::Cough) && !helped {
+                    continue;
+                }
+                let mut game = gray(1);
+                game.afflict(1, what);
+                let mut seconds = 0;
+                while has(&game, 1, what) {
+                    if helped {
+                        game.player_mut(1).unwrap().b.at = place(game.now);
+                    }
+                    wait(&mut game, 1);
+                    seconds += 1;
+                    if helped && seconds == 5 {
+                        let seen = game.player(1).unwrap().health.to_json(game.now).unwrap();
+                        assert!(seen.contains(&format!("\"eased\":\"{way}\"")), "{seen}");
+                    }
+                }
+                assert!(seconds >= least && seconds <= most, "{what:?} took {seconds}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_friend_close_by_is_warm_and_a_friends_sunshade_is_shade() {
+        let mut game = gray(2);
+        put(&mut game, 1, 100.0, 80.0);
+        put(&mut game, 2, 101.0, 80.0);
+        give(&mut game, 2, "coat");
+        wait(&mut game, 30);
+        assert!(!has(&game, 1, Trouble::Chill));
+        put(&mut game, 2, 105.0, 80.0);
+        assert!(!game.shaded(game.player(1).unwrap().b.at));
+        put(&mut game, 2, 101.0, 80.0);
+        give(&mut game, 2, "sunshade");
+        assert!(game.shaded(game.player(1).unwrap().b.at));
+    }
+
+    #[test]
+    fn resting_by_the_kettle_takes_away_one_bite_in_each_trip() {
+        let mut game = gray(1);
+        game.player_mut(1).unwrap().foot.bites = 2;
+        put(&mut game, 1, 2.0, 0.0);
+        wait(&mut game, 25);
+        assert_eq!(game.player(1).unwrap().foot.bites, 2);
+        wait(&mut game, 8);
+        assert_eq!(game.player(1).unwrap().foot.bites, 1);
+        wait(&mut game, 60);
+        assert_eq!(game.player(1).unwrap().foot.bites, 1);
+    }
+
+    #[test]
+    fn a_flare_burns_whoever_is_in_no_shade_and_nobody_on_a_first_trip() {
+        let mut game = gray(3);
+        // Beside the tree, in the open, and on a first trip.
+        put(&mut game, 1, 41.0, 8.8);
+        put(&mut game, 2, 120.0, -30.0);
+        put(&mut game, 3, 130.0, -30.0);
+        game.player_mut(3).unwrap().health.gentle = true;
+        let world = named("gray").unwrap();
+        game.flare(world);
+        let burned: Vec<bool> = (1..=3).map(|key| has(&game, key, Trouble::Burn)).collect();
+        assert_eq!(burned, [false, true, false]);
+    }
+
+    #[test]
+    fn snakes_hear_a_cough() {
+        let mut game = gray(2);
+        let snake = json::from_str("{\"role\":\"snake\",\"start\":1}").unwrap();
+        game.join(3, "snake", &snake, Known::default());
+        let den = of(pt(3000.0, 0.0)).site().unwrap().land().dens[0].at;
+        put(&mut game, 1, den.x - 3000.0, den.z + 8.0);
+        put(&mut game, 2, den.x - 3000.0, den.z - 100.0);
+        put(&mut game, 3, den.x - 2970.0, den.z + 8.0);
+        wait(&mut game, 1);
+        game.outbox.clear();
+        assert!(game.wild.is_empty());
+        game.afflict(1, Trouble::Cough);
+        wait(&mut game, 3);
+        let sent = |game: &Game, key: Key, kind: &str| {
+            let kind = format!("\"type\":\"{kind}\"");
+            game.outbox.iter().any(|effect| matches!(effect, crate::game::state::Effect::Send(to, text) if *to == key && text.contains(&kind)))
+        };
+        // The wild one gives itself away, or comes. The player is told where.
+        assert!(sent(&game, 1, "warning"), "the wild snake said nothing");
+        assert!(sent(&game, 3, "noise") && !sent(&game, 1, "noise") && !sent(&game, 2, "noise"));
+    }
+
+    #[test]
+    fn a_sip_is_seen_for_ten_seconds() {
+        let mut game = gray(1);
+        let now = game.now;
+        game.player_mut(1).unwrap().health.set_out("dusk", false, now);
+        assert!(game.player(1).unwrap().health.to_json(now + 9000.0).unwrap().contains("\"sip\":{\"id\":\"dusk\""));
+        assert!(game.player(1).unwrap().health.to_json(now + 10_500.0).is_none());
+    }
+
+    #[test]
+    fn a_dropped_connection_cures_nobody() {
+        let mut game = gray(1);
+        put(&mut game, 1, 100.0, -30.0);
+        game.afflict(1, Trouble::Chill);
+        wait(&mut game, 30);
+        let left = game.player(1).unwrap().health.waiting()[0].left;
+        game.leave(1);
+        game.now += 60_000.0;
+        let data = json::from_str("{\"role\":\"hiker\",\"start\":1}").unwrap();
+        game.join(1, "account1", &data, Known::default());
+        let player = game.player(1).unwrap();
+        assert!(player.health.has(Trouble::Chill) && player.health.waiting()[0].left == left && left < 0.9);
+        assert!(!matches!(player.b.stance, Stance::Coil));
+    }
+}

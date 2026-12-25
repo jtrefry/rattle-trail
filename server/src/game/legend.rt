@@ -25,6 +25,7 @@ use super::ground::{blocked, in_water, on_trail, Role};
 use super::journal::{journal_json, next_step};
 use super::moments::Holding;
 use super::out::{array, as_num, num_in, quoted, str_in, text_of, Out};
+use super::outfitter::{kits_in, kits_json};
 use super::pack::{ingredient_by, item_by, pack_json, put_in_cases, stow, unstow, vials_json, Use, TONICS};
 use super::shapes::Legend;
 use super::state::{Game, Key, Player};
@@ -148,6 +149,8 @@ pub struct Profile {
     helped: Counts,
     /// What was left where this player last fell.
     pub fallen: Option<Fallen>,
+    /// What went along to each world the last time.
+    pub kits: Vec<(String, Vec<String>)>,
     /// Fields that a newer server saved. This one keeps them for it.
     unknown: Vec<(String, Value)>,
 }
@@ -229,6 +232,7 @@ impl Profile {
             visits: counts_in(value, "visits"),
             helped: counts_in(value, "helped"),
             fallen: value.get("fallen").and_then(|fallen| json::from_value(fallen).ok()),
+            kits: kits_in(value),
             unknown: Profile::unknown_in(value),
         }
     }
@@ -286,6 +290,7 @@ impl Profile {
         out.raw("visits", &counts_json(&self.visits));
         out.raw("helped", &counts_json(&self.helped));
         out.raw("fallen", &text_of(&json::to_value(&self.fallen)));
+        out.raw("kits", &kits_json(&self.kits));
         out.finish()
     }
 

@@ -11,12 +11,14 @@ use json::{FromJson, ToJson, Value};
 use super::activity::Activity;
 use super::balance::{stride, Footing};
 use super::fishing::{check_pan, stock};
+use super::health::Health;
 use super::legend::{pay, Run};
 use super::ground::{blocked, in_water, on_trail, resolve_move, swims, water_mode, Role, Water};
 use super::worlds::valley::{cabin_zone, is_finish, near_climb, river, CABINS, CAVES, LOGS, PORCH_EDGE, RIVER_LOGS, RIVER_ROCKS, STARTS, STUMPS};
 use super::look::{Look, CLOTH};
 use super::morph::Away;
 use super::out::{num_in, str_in, Out};
+use super::outfitter::kit_in;
 use super::records::{self, boosted, Event};
 use super::shapes::{Proofs, Status};
 use super::shelter::{cellar_action, crawl_inside, emerge, equip, exit_passage, take_cover, Below};
@@ -742,6 +744,8 @@ impl Game {
             run: Run::default(),
             diary: Diary::default(),
             trip: None,
+            health: Health::default(),
+            outing: None,
         };
         let playing = player.snake.as_ref().filter(|snake| snake.individual()).map(|snake| snake.id.clone());
         if let (true, Some(id)) = (self.practice, playing) {
@@ -981,6 +985,8 @@ impl Game {
             }
             "finish" => self.finish(key),
             "ring" => self.pass_ring(key, str_in(data, "to")),
+            "outfit" => self.outfit(key, str_in(data, "to"), kit_in(data)),
+            "setOut" => self.set_out(key, str_in(data, "to"), &kit_in(data).unwrap_or_default()),
             "play" => self.play_with(key, str_in(data, "what"), num_in(data, "value")),
             "clock" if practice => self.set_clock(str_in(data, "world"), num_in(data, "phase")),
             "act" => self.act_on(key, str_in(data, "id")),
@@ -1769,7 +1775,7 @@ impl Game {
     }
 
     /// Tell a listener which quarter a rattle came from. `None` is their own.
-    fn warn(&mut self, listener: Key, from: Option<Pt>) {
+    pub fn warn(&mut self, listener: Key, from: Option<Pt>) {
         let Some(at) = self.player(listener).map(|player| player.b.at) else { return };
         let mut out = Out::new();
         out.str("type", "warning");
@@ -2207,6 +2213,7 @@ impl Game {
     /// End a run at the third bite.
     pub fn fail_run(&mut self, key: Key, by_player: bool) {
         let practice = self.practice;
+        self.trip_ends(key, "bites");
         self.spill(key, "Three bites");
         let Some(player) = self.player_mut(key) else { return };
         player.finished = true;
@@ -2334,7 +2341,7 @@ impl Game {
     pub fn fast_tick(&mut self) {
         let now = self.now;
         self.play_scenes();
-        let busy = self.tend_worlds();
+        let busy = self.tend_worlds() | self.tend_health();
         let mut updates: Vec<Key> = self.omen_step();
         for key in self.keys() {
             let Some(player) = self.player(key) else { continue };
