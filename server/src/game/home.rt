@@ -7,7 +7,7 @@
 //! world's. All of it opens with the rings.
 
 use super::land::Thing;
-use super::moments::{Moment, Scene};
+use super::moments::{Kind, Moment, Scene};
 use super::out::{array, quoted, Out};
 use super::state::{Game, Key, Player};
 use super::util::round;
@@ -38,6 +38,7 @@ impl Game {
                 out.num("lasts", scene.moment.scene);
                 out.bool("mine", scene.whose.contains(&key));
                 out.str("by", &scene.by);
+                out.flag("ending", scene.moment.kind == Kind::Ending);
                 out.finish()
             })
             .collect();
@@ -167,6 +168,21 @@ mod tests {
             game.now += 3000.0;
             game.play_scenes();
             assert!(knows(&game));
+        }
+    }
+
+    /// The page keeps the screen clear for an ending, and for nothing else.
+    #[test]
+    fn only_the_end_of_a_story_says_that_it_is_one() {
+        let valley = named("valley").unwrap();
+        for (id, ends) in [("drawer", false), ("ending", true)] {
+            let moment = valley.moments.iter().find(|moment| moment.id == id).unwrap();
+            let mut game = visitors(true);
+            let at = game.spot_of(valley, moment);
+            game.befall(1, valley, id, at);
+            let seen = game.scenes_json(valley, 1);
+            assert!(seen.contains(&format!("\"{id}\"")), "{seen}");
+            assert_eq!(seen.contains("\"ending\":true"), ends, "{seen}");
         }
     }
 

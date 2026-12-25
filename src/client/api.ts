@@ -1516,6 +1516,8 @@ export interface Scene {
   mine: boolean;
   /** The name of whoever began it. */
   by: string;
+  /** The end of a story. Nothing on the screen may cover it. */
+  ending?: boolean | null;
 }
 
 /** One thing that players changed, such as a bell that rings. */
@@ -2305,7 +2307,7 @@ const types: Record<string, Shape> = {
   Carried: {"type":"object","properties":{"id":{"type":"string"},"look":{"anyOf":[{"type":"string"},{"type":"null"}]},"much":{"anyOf":[{"type":"number"},{"type":"null"}]},"on":{"anyOf":[{"type":"boolean"},{"type":"null"}]},"pull":{"anyOf":[{"type":"number"},{"type":"null"}]},"holds":{"anyOf":[{"type":"array","items":{"type":"string"}},{"type":"null"}]}},"required":["id"]},
   Climb: {"type":"object","properties":{"ledge":{"type":"string"},"how":{"anyOf":[{"type":"string"},{"type":"null"}]},"throws":{"anyOf":[{"type":"boolean"},{"type":"null"}]}},"required":["ledge"]},
   There: {"type":"object","properties":{"id":{"type":"string"},"phase":{"type":"number"},"dials":{"type":"array","items":{"type":"number"}},"creatures":{"type":"array","items":{"type":"array","prefixItems":[{"type":"number"},{"type":"number"},{"type":"number"}]}},"full":{"type":"array","items":{"type":"number"}},"scenes":{"type":"array","items":{"$ref":"Scene"}},"known":{"type":"array","items":{"type":"string"}},"marks":{"type":"array","items":{"$ref":"Mark"}},"acts":{"type":"array","items":{"$ref":"Doable"}},"ropes":{"type":"array","items":{"$ref":"Rope"}},"caches":{"type":"array","items":{"$ref":"Cache"}},"wind":{"type":"array","prefixItems":[{"type":"number"},{"type":"number"}]},"signed":{"anyOf":[{"type":"string"},{"type":"null"}]},"haven":{"type":"boolean"},"fallen":{"anyOf":[{"$ref":"Spot"},{"type":"null"}]},"gauge":{"anyOf":[{"$ref":"Gauge"},{"type":"null"}]}},"required":["id","phase","dials","creatures","full","scenes","known","marks","acts","ropes","caches","wind","haven"]},
-  Scene: {"type":"object","properties":{"id":{"type":"string"},"x":{"type":"number"},"z":{"type":"number"},"age":{"type":"number"},"lasts":{"type":"number"},"mine":{"type":"boolean"},"by":{"type":"string"}},"required":["id","x","z","age","lasts","mine","by"]},
+  Scene: {"type":"object","properties":{"id":{"type":"string"},"x":{"type":"number"},"z":{"type":"number"},"age":{"type":"number"},"lasts":{"type":"number"},"mine":{"type":"boolean"},"by":{"type":"string"},"ending":{"anyOf":[{"type":"boolean"},{"type":"null"}]}},"required":["id","x","z","age","lasts","mine","by"]},
   Mark: {"type":"object","properties":{"kind":{"type":"string"},"which":{"type":"number"},"x":{"type":"number"},"z":{"type":"number"},"value":{"type":"number"}},"required":["kind","which","x","z","value"]},
   Rope: {"type":"object","properties":{"ledge":{"type":"string"},"look":{"anyOf":[{"type":"string"},{"type":"null"}]}},"required":["ledge"]},
   Cache: {"type":"object","properties":{"ledge":{"type":"string"},"item":{"type":"string"},"look":{"type":"string"}},"required":["ledge","item","look"]},

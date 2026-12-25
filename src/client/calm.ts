@@ -17,6 +17,9 @@ export function inDanger(you: You,view: View): boolean {
   return view.snakes.some(one=>!one.carriedBy && near(you,one.rattled || one.lungeIn!=null ? 12 : 8,one));
 }
 
+/** Whether the end of a story is going on before their eyes. Whoever is part of it may be far from where it began by now. */
+export const seesAnEnd=(you: You)=>Boolean((you.there ?? you.home)?.scenes.some(one=>one.ending && (one.mine || near(you,40,one))));
+
 /** Danger, and the moment after it: a snake that steps back is still a snake. */
 export function createCalm(after=1500) {
   let until=0;
@@ -33,11 +36,18 @@ export interface Message {
   ms: number;
   /** A tip lets everything else go first. */
   late?: boolean;
+  /** It is about what somebody is looking at, so it does not wait for anything. */
+  now?: boolean;
   /** Whether it is still true. News of an event that is over is not news. */
   still?(): boolean;
+  /** Every frame, how much of its time is over, from 0 to 1. */
+  go?(share: number): void;
   /** It was up for long enough to be read, or somebody said they have. */
   read?(): void;
 }
+
+/** Two that come this close together are about the same thing, in milliseconds. */
+const TOGETHER=1000;
 
 /** Messages that share one place on the screen, and take turns there. */
 export function createTurns() {
@@ -46,27 +56,35 @@ export function createTurns() {
   const end=()=>{ up?.erase(); up=null; };
   return {
     say(message: Message) {
-      const at=message.late ? -1 : waiting.findIndex(one=>one.late);
+      // Whoever reads the next thing is done with the last one, unless they are still there after it.
+      if (message.now && up?.now && seen>TOGETHER) {
+        waiting.unshift(message,up);
+        end();
+        return;
+      }
+      const at=message.late ? -1 : waiting.findIndex(message.now ? one=>!one.now : one=>one.late);
       waiting.splice(at<0 ? waiting.length : at,0,message);
     },
-    /** Every frame. While it is `held`, nothing is shown, and what was comes back later. */
+    /** Every frame. While it is `held`, only what cannot wait is shown, and what was up comes back later. */
     tick(now: number,held: boolean) {
       // A page that slept, or that was behind a dialog, has not been read.
       seen+=Math.max(0,Math.min(1500,now-last));
       last=now;
       if (up) {
-        const message=up, over=message.still?.()===false, done=seen>=message.ms*(held ? .7 : 1);
-        if (over || done || held) end();
+        const message=up, first=waiting.findIndex(one=>!one.now), waits=!message.now && (held || Boolean(waiting[0]?.now));
+        const over=!message.now && message.still?.()===false, done=seen>=message.ms*(waits ? .7 : 1);
+        if (over || done || waits) end();
         if (done) message.read?.();
-        else if (held && !over) waiting.unshift(message);
+        else if (waits && !over) waiting.splice(first<0 ? waiting.length : first,0,message);
       }
-      while (!up && !held && waiting.length) {
+      while (!up && waiting.length && (!held || waiting[0]!.now)) {
         const message=waiting.shift()!;
         if (message.still?.()===false) continue;
         up=message;
         seen=0;
         message.draw();
       }
+      up?.go?.(seen/up.ms);
     },
     /** Somebody has read it. */
     next() {
@@ -83,7 +101,13 @@ export function createTurns() {
 export type Turns = ReturnType<typeof createTurns>;
 
 /** A card at the side: what was just gained, or said. */
-export interface Card { kind: string; title: string; detail: string; find?: string; many: number; ms: number; }
+export interface Card {
+  kind: string; title: string; detail: string; find?: string; many: number; ms: number;
+  /** How long it is worth waiting for, in milliseconds. */
+  waits: number;
+}
+/** A note is about a creature that is there now. Later it would be beside another one. */
+const NOTE_WAITS=8000;
 
 /** Cards at the side, the newest first. The same news twice is one card with a number on it. */
 export function createCards(most=4,ms=4500) {
@@ -91,7 +115,7 @@ export function createCards(most=4,ms=4500) {
   return {
     add(kind: string,title: string,detail: string,find?: string) {
       const say=kind==="say", same=!say && cards.find(one=>one.kind===kind && one.title===title && one.detail===detail);
-      const card=same || {kind,title,detail,find,many:0,ms};
+      const card=same || {kind,title,detail,find,many:0,ms,waits:kind==="note" ? NOTE_WAITS : Infinity};
       // One card for each hiker, so that a talkative one never fills the screen.
       if (say) cards=cards.filter(one=>one.kind!==kind || one.title!==title);
       card.many++;
@@ -99,13 +123,13 @@ export function createCards(most=4,ms=4500) {
       card.ms=Math.max(ms,55*(title.length+detail.length));
       cards=[card,...cards.filter(one=>one!==card)].slice(0,most);
     },
-    /** The cards to show now. While they are `held`, only what somebody says is, and the others do not grow old. */
-    tick(now: number,held: boolean): Card[] {
+    /** The cards to show now. While they are `held`, only what somebody says is, and with `none` not even that. The others do not grow old. */
+    tick(now: number,held: boolean,none=false): Card[] {
       const gone=Math.max(0,Math.min(1500,now-last));
       last=now;
-      const shown=held ? cards.filter(one=>one.kind==="say").slice(0,1) : cards;
-      for (const card of shown) card.ms-=gone;
-      cards=cards.filter(one=>one.ms>0);
+      const shown=none ? [] : held ? cards.filter(one=>one.kind==="say").slice(0,1) : cards;
+      for (const card of cards) if (shown.includes(card)) card.ms-=gone; else card.waits-=gone;
+      cards=cards.filter(one=>one.ms>0 && one.waits>0);
       return shown.filter(one=>one.ms>0);
     },
     clear() { cards=[]; },

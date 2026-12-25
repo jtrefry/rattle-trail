@@ -5,7 +5,7 @@
 // what is in front of them.
 import assert from "node:assert/strict";
 import test from "node:test";
-import {createCalm,createCards,createTurns,inDanger} from "../src/client/calm.ts";
+import {createCalm,createCards,createTurns,inDanger,seesAnEnd} from "../src/client/calm.ts";
 import {packNote,slotsOf} from "../src/client/far-panel.ts";
 
 const you=(more={})=>({role:"hiker",id:"me",x:0,z:0,...more});
@@ -79,6 +79,46 @@ test("news that is no longer true is never shown",()=>{
   assert.deepEqual(wait(100),["-event","after"]);
 });
 
+test("the words of a story are there at once, whatever else is up, and in danger too",()=>{
+  const {say,wait}=stage();
+  say("rank"); say("tip",{late:true});
+  assert.deepEqual(wait(300),["rank"]);
+  say("letter",{now:true});
+  assert.deepEqual(wait(100),["-rank","letter"]);
+  assert.deepEqual(wait(500,true),[]);
+  assert.deepEqual(wait(500,true),["-letter","letter read"]);
+  say("stone",{now:true});
+  assert.deepEqual(wait(1200,true),["stone","-stone","stone read"]);
+  // The rest waited.
+  assert.deepEqual(wait(1100),["rank","-rank","rank read","tip"]);
+});
+
+test("the next thing that somebody reads takes the place of the last, which comes back only to whoever is still there",()=>{
+  for (const stays of [true,false]) {
+    const {say,wait}=stage();
+    let there=true;
+    say("first",{now:true,ms:3000,still:()=>there});
+    assert.deepEqual(wait(1500),["first"]);
+    there=stays;
+    say("second",{now:true});
+    assert.deepEqual(wait(1000),["-first","second"]);
+    assert.deepEqual(wait(100),stays ? ["-second","second read","first"] : ["-second","second read"]);
+  }
+  // Two at once are about the same thing, and take turns.
+  const {say,wait}=stage();
+  say("one",{now:true}); say("two",{now:true});
+  assert.deepEqual(wait(1200),["one","-one","one read","two"]);
+});
+
+test("the end of a story is for whoever is part of it, and for whoever stands near",()=>{
+  const at=(scene,where={x:0,z:0})=>you({...where,there:{scenes:[{id:"up",x:0,z:0,mine:false,...scene}]}});
+  assert.equal(seesAnEnd(at({ending:true},{x:30,z:0})),true);
+  assert.equal(seesAnEnd(at({ending:true},{x:90,z:0})),false);
+  assert.equal(seesAnEnd(at({ending:true,mine:true},{x:90,z:0})),true);
+  assert.equal(seesAnEnd(at({mine:true})),false);
+  assert.equal(seesAnEnd(you()),false);
+});
+
 test("time behind a dialog does not count as reading",()=>{
   const {turns,say,log}=stage();
   say("one",{ms:4000});
@@ -96,6 +136,14 @@ test("the same news is one card with a number, and what people say is not",()=>{
   assert.deepEqual(cards.tick(500,true).map(one=>one.title),["Ada"]);
   assert.deepEqual(cards.tick(1000,false).map(one=>one.title),["Ben","Picked in time"]);
   assert.deepEqual(cards.tick(2000,false),[]);
+});
+
+test("a note about a creature does not wait until there is another one",()=>{
+  const cards=createCards(4,1000);
+  cards.add("note","Looker","It looks."); cards.add("","Picked in time","+4 XP"); cards.add("say","Ada","Hello!");
+  assert.deepEqual(cards.tick(0,true,true),[]);
+  for (let now=1000;now<=9000;now+=1000) assert.deepEqual(cards.tick(now,true,true),[]);
+  assert.deepEqual(cards.tick(9100,false).map(one=>one.title),["Ada","Picked in time"]);
 });
 
 test("the panel shows eight slots: what is packed, the finds by threes, and room",()=>{

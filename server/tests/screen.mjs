@@ -41,10 +41,11 @@ const first=`{ const Real=WebSocket; window.WebSocket=class extends Real {
 window.tell=message=>{ const event=new MessageEvent("message",{data:JSON.stringify(message)}); event.own=true; window.trail.dispatchEvent(event); };`;
 
 const over=(a,b)=>a.left<b.right-1 && b.left<a.right-1 && a.top<b.bottom-1 && b.top<a.bottom-1;
+const where=box=>[box.left,box.top,box.right,box.bottom].map(Math.round).join(" ");
 /** No box covers another, none is cut off, and none is too small for its words. */
 function apart(all,width,height,name,text="") {
   for (const [i,box] of all.entries()) {
-    for (const other of all.slice(i+1)) assert.ok(!over(box,other),`${name}: ${box.name} covers ${other.name}: ${text}`);
+    for (const other of all.slice(i+1)) assert.ok(!over(box,other),`${name}: ${box.name} (${where(box)}) covers ${other.name} (${where(other)}): ${text}`);
     assert.ok(!box.spills,`${name}: the words run out of ${box.name}: ${text}`);
     assert.ok(box.left>=0 && box.top>=0 && box.right<=width && box.bottom<=height,`${name}: ${box.name} is cut off: ${text}`);
   }
@@ -65,7 +66,8 @@ const SIZES=[[1440,900],[1000,625],[390,844,true],[844,390,true],[667,375,true],
 const NEWS=[
   {type:"rank",rank:4,title:"Scout",newTitle:true,amber:50},
   {type:"feat",name:"Pathfinder",grade:"Bronze",text:"new stretches of ground walked",count:500,xp:40,amber:10},
-  {type:"tale",title:"Letters",text:"The forest breathes in, and for a moment nothing here weighs anything at all. Then it breathes out, and everybody looks at somebody else, as if that was them.",wobble:"we knew"},
+  // As long as a story gets.
+  {type:"tale",title:"Letters",text:"You sit. You do not move, not even your nose. The forest breathes in, and for a moment nothing here weighs anything at all, and neither do you. Then it breathes out, slowly, and everybody looks at somebody else, as if that was them. The ground is faintly warm, and it hums, and it stops when you look down.",wobble:"we knew. you held on to the right rock"},
   {type:"contract",text:"Every bell has its own air, says the Outfitter, who never gets out. Breathe from 2, and compare.",xp:60,amber:15},
   {type:"tip",id:"vesper",title:"The sun stays where it is",text:"West of here you burn, and east of here you freeze. Everything alive is in the strip between, and so should you be."},
   {type:"biter",owner:null,snake:{palette:"brown",pattern:"diamond"}},
@@ -76,6 +78,8 @@ const MESSAGES=6;
 /** These run in the page, and change what the server says. Somebody is out on a full screen: a bite, finds, an event, and in the valley a torch. */
 const BUSY=`const you=view.you, at=you.legend;
   you.bites=1;
+  // A real one may come by, and that is another test.
+  view.snakes=[];
   at.satchel=[0,1,2,3,4,0,1]; at.nerve=1.6;
   view.omen=you.there
     ? {kind:"sails",name:"Loose Sails",left:65000,x:you.x,z:you.z,got:1,need:5,held:0,motes:[[1,you.x+9,you.z-9,0,0]],tells:[]}
@@ -90,11 +94,13 @@ const LOW=`you.there.gauge.air=70;`;
 /** At a ring that leads to many worlds, beside a friend who has been to all of them. */
 const RING=`you.ring=["Vesper","Plume","Thaw","Umbra","Hither","Yon"].map((name,i)=>({to:name.toLowerCase(),name,open:i<5,here:i%3,kit:true}));
   you.company={id:"friend",name:"Juniper Wells",part:"guide",tied:false};`;
+/** The end of a story, before their eyes. */
+const END=`(you.there ?? (you.home ??= {known:[],scenes:[]})).scenes.push({id:"the end",x:you.x,z:you.z,age:1,lasts:90,mine:true,by:"",ending:true});`;
 const messages=all=>all.filter(({name})=>/^(moment|tip|biter)$/.test(name));
 
 let errors=()=>[];
 try {
-  const page=await open(await serve(target,{WORLDS:"on"}),{pictures,first,minutes:12});
+  const page=await open(await serve(target,{WORLDS:"on"}),{pictures,first,minutes:16});
   errors=()=>page.errors;
   // A message slides in, and that is over in no time. In the same breath, so that no other comes in between.
   const see=()=>until("a card that is still",()=>page.run(`["moment","tip","biter"].some(id=>document.getElementById(id).getAnimations().some(one=>one.playState==="running")) ? null : (${boxes})()`));
@@ -110,6 +116,25 @@ try {
     await swap();
     apart(await see(),width,height,name+", the other hand",text);
     await swap();
+  }
+
+  /** Tell all the news where only a story cannot wait. It comes at once, one part after another, and leaves `clear` alone. */
+  async function aside(name,picture,clear,touch) {
+    const [width,height]=await page.run("[innerWidth,innerHeight]"), parts=new Set();
+    for (const news of NEWS) await tell(news);
+    let now=await until("the story, "+name,async()=>{ const all=await see(); return messages(all).length ? all : null; });
+    await page.picture(picture);
+    for (;messages(now).length;now=await see()) {
+      const text=await page.run(`document.getElementById("moment").innerText`);
+      parts.add(text);
+      assert.deepEqual(messages(now).map(({name})=>name),["moment"],`${name}: everything but the story waits`);
+      assert.deepEqual(now.filter(box=>over(box,clear)).map(({name})=>name),[],`${name}: this has to be clear: ${text}`);
+      apart(now,width,height,name,text);
+      if (touch) await otherHand(name,text);
+      for (let i=0;i<2;i++) { await page.run("window.ahead+=1400"); await wait(100); }
+    }
+    assert.ok(parts.size>=3,`${name}: only ${parts.size} parts of the story came`);
+    return now;
   }
 
   /** Look at one place on every screen, in calm and in each of its dangers. */
@@ -137,6 +162,7 @@ try {
       }
       // Every message in its turn, and not only the first.
       const told=new Set();
+      await page.run("void (window.gained=0)");
       while (messages(busy).length) {
         const text=await page.run(`["moment","tip","biter"].map(id=>document.getElementById(id)).find(one=>!one.hidden)?.textContent`);
         told.add(text);
@@ -151,7 +177,7 @@ try {
         busy=await see();
       }
       // On a small screen what was gained has waited for them.
-      if (width<=800 || height<=500) await until("what was gained",async()=>(await see()).some(({name})=>/^toast/.test(name)));
+      if (width<=800 || height<=500) await until("what was gained",()=>page.run("window.gained>0"));
       apart(await see(),width,height,name,"after the last message");
       assert.ok(told.size>=MESSAGES,`${name}: only ${told.size} messages came`);
       if (where!=="valley") {
@@ -161,10 +187,8 @@ try {
       }
       await change(BUSY+RING);
       await until("the ring",()=>page.run(`document.querySelectorAll("#doors .stone").length===6`));
-      for (const news of NEWS) await tell(news);
-      await wait(300);
+      if (width<=800 || height<=500) await aside(name+", at a ring",`${where}-${width}-ring-story`,{left:0,right:0,top:0,bottom:0},touch);
       const ring=await see();
-      if (width<=800 || height<=500) assert.equal(messages(ring).length,0,`${name}: messages wait while somebody picks a stone`);
       await page.picture(`${where}-${width}-ring`);
       apart(ring,width,height,name+", at a ring");
       if (touch) await otherHand(name+", at a ring");
@@ -172,17 +196,21 @@ try {
       for (const [what,code] of Object.entries(dangers)) {
         await change(BUSY+code);
         await danger(true);
-        for (const news of NEWS) await tell(news);
-        await wait(300);
-        const tense=await see();
+        const tense=await aside(`${name}, with a ${what}`,`${where}-${width}-${what}-story`,middle,touch);
         await page.picture(`${where}-${width}-${what}`);
         assert.deepEqual(tense.filter(box=>over(box,middle)).map(({name})=>name),[],`${name}: the middle has to be clear with a ${what}`);
-        assert.equal(messages(tense).length,0,`${name}: messages wait for a ${what}`);
+        apart(tense,width,height,`${name}, with a ${what}`);
         if (touch) await otherHand(`${name}, with a ${what}`);
         await change(BUSY);
         await danger(false);
         await until("what waited",async()=>messages(await see()).length===1);
       }
+      await change(BUSY+END);
+      await until("the end of a story",()=>page.run(`document.getElementById("play").classList.contains("finale")`));
+      const end=await aside(name+", at the end of a story",`${where}-${width}-end`,{left:0,right:0,top:0,bottom:0},touch);
+      assert.deepEqual(end.filter(({name})=>/^(toast|omen|gauge)/.test(name)).map(({name})=>name),[],`${name}: nothing covers the end of a story`);
+      await change(BUSY);
+      await until("what waited for the end",async()=>messages(await see()).length===1);
     }
   }
 
@@ -193,6 +221,8 @@ try {
   await page.click("start");
   await page.shown("play");
   await until("a view",()=>page.run("Boolean(window.view)"));
+  // A card is gone again soon, and a busy machine may not look in time.
+  await page.run(`void new MutationObserver(all=>{ window.gained+=all.reduce((sum,one)=>sum+one.addedNodes.length,0); }).observe(document.getElementById("toasts"),{childList:true})`);
   await measure("valley",{snake:SNAKE});
 
   // On foot to the ring, and through the gray to the evening.

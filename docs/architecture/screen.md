@@ -22,6 +22,7 @@ flowchart LR
 | `server/src/game/tips.rt` | Every tip, when it matters, and who has read it |
 | `src/client/sights.ts` | What somebody looks at: under the mouse, under a finger, or in front of them |
 | `server/src/game/looks.rt` | Its name, and one line about it |
+| `src/client/told.ts` | The words of a story, one part after another |
 | `public/calm.css` | Where everything goes, on a wide screen and on a phone |
 | `server/src/page/play.rt` | The parts themselves. `news` has the column |
 | `server/tests/screen.mjs` | Measures all of it in headless Chrome |
@@ -36,6 +37,8 @@ flowchart LR
 - **Whoever arrives can see.** The camera turns to where there is room behind them (`roomy` in `src/client/world.ts`).
 - **At a ring on a phone, messages wait too.** The choices need the room. With one choice there is room for both.
 - **How to make a find safe is said in one place.** `how_to_bank` in `server/src/game/legend.rt` says it, for a hiker or a snake, at home or away. The panel, the journal, and a full pack all repeat its words.
+- **The words of a story do not wait.** They are about what somebody is looking at, so they come there and then: before all other messages, and also in danger, at the end of a story, and at a ring on a phone. There they are at the side, or on an upright phone in a strip under the gauge. A long story comes in parts of at most 120 letters, and the journal has all of it (`src/client/told.ts`). The next thing somebody reads takes their place, and they come back after it only to whoever is still there. A small note about a creature waits eight seconds at most.
+- **Nothing covers the end of a story.** The server says which scene is one (`ending`). For whoever is part of it, or within 40 meters, the cards, the tips, and the event wait until it is over, and the gauge is there only when it matters.
 - **Messages wait.** What was cut off comes back, unless it was nearly read. News of an event that is over, or of another world, is dropped.
 - **A tip goes last,** after everything that has just happened. It goes by itself, and is read once in a player's life: their record remembers it, whatever screen they play on. It is about the world they are in, and a test looks for the valley's words in the tips of the others. **Show the tips again**, in How to play, begins over.
 - **One that cannot be drawn never stops the picture.** Whatever goes wrong with one hiker or one snake stays with them: they lose their things, or stand still, the console says why once, and three seconds later they get another chance (`src/client/spare.ts`).

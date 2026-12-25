@@ -36,7 +36,7 @@ import { setupLegend } from "./legend.ts";
 import { setupGuide } from "./guide.ts";
 import { setupSights } from "./sights.ts";
 import { makeSpare } from "./spare.ts";
-import { createCalm, createTurns, inDanger } from "./calm.ts";
+import { createCalm, createTurns, inDanger, seesAnEnd } from "./calm.ts";
 import { drawFarPanel } from "./far-panel.ts";
 import { setupTalk } from "./talk.ts";
 import { hands, keyed, setupMoves } from "./keys.ts";
@@ -1572,15 +1572,18 @@ function fly(now: You, finger: ReturnType<typeof pad.way>, time: number) {
 /** What the screen says now, over the trail. Behind a dialog it all waits. */
 function say(you: You) {
   if (document.querySelector("dialog[open]")) return;
-  const now=performance.now(), danger=calm(now,inDanger(you,view));
-  play.classList.toggle("careful",danger);
+  const now=performance.now(), danger=calm(now,inDanger(you,view)), end=seesAnEnd(you);
   // On a phone the choices at a ring need the room, so everything else comes after them.
-  const held=danger || (small.matches && !$("doors").hidden && $("doors").childElementCount>1);
-  turns.tick(now,held);
+  const held=danger || (small.matches && !$("doors").hidden && $("doors").childElementCount>1), aside=held || end;
+  play.classList.toggle("careful",danger);
+  play.classList.toggle("finale",end);
+  play.classList.toggle("aside",aside);
+  turns.tick(now,aside);
   // There a message has the room of the cards as well, so they wait for it, and a name waits for them all.
-  const message=[$("moment"),$("tip"),$("biter")].some(one=>!one.hidden);
-  legend.drawCards(now,held || (small.matches && message));
-  names.tick(now,you.there?.id ?? "valley",you,world?.yaw() ?? 0,held,message || (small.matches && $("toasts").childElementCount>0));
+  // What a story says is at the side while the rest waits, and that is where the cards are on a wide screen.
+  const told=!$("moment").hidden, message=told || !$("tip").hidden || !$("biter").hidden;
+  legend.drawCards(now,end || (small.matches && (held || message)),aside && told);
+  names.tick(now,you.there?.id ?? "valley",you,world?.yaw() ?? 0,held,message || end || (small.matches && $("toasts").childElementCount>0));
 }
 
 const picture=makeSpare();

@@ -59,6 +59,17 @@ test("a tip about a world goes when somebody leaves it, unread",()=>{
   assert.deepEqual(sent,[{type:"read",tips:["nerve"]}]);
 });
 
+test("a tip that waited for its turn in one world is not shown in the next",t=>{
+  const {guide,where,title}=open(), heard=performance.now();
+  where.world="gray";
+  guide.hear(tip("nerve","Your nerve is rising"));
+  assert.equal(title(),"Your nerve is rising");
+  guide.hear({...tip("gray","Somebody chose this gray"),world:"gray"});
+  where.world="hither";
+  t.mock.method(performance,"now",()=>heard+5000);
+  for (let i=0;i<100;i++) assert.notEqual(title(),"Somebody chose this gray");
+});
+
 test("what a browser remembered is told once, and not shown again",()=>{
   const memory=new Map([["trail-tips",'["hiker","bank"]']]);
   const {guide,sent,title}=open({getItem:key=>memory.get(key) ?? null,removeItem:key=>memory.delete(key)});

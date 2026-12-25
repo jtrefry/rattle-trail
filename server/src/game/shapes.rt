@@ -1090,6 +1090,8 @@ struct Scene {
     mine: bool,
     /// The name of whoever began it.
     by: String,
+    /// The end of a story. Nothing on the screen may cover it.
+    ending: Option<bool>,
 }
 
 #[derive(Schema)]

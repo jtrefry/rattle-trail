@@ -48,6 +48,14 @@
 #tip button,#biter button { flex-shrink:0; min-height:44px; color:#19221c; background:var(--gold); border:0; font-weight:800; pointer-events:auto }
 #biter button { background:#ffb48f }
 
+/* Whoever reads something has its words there and then, one part after another.
+   In danger, at the end of a story, and at a ring on a phone they are at the side. */
+#moment.tale .part:not(.now) { display:none }
+#play.aside #moment { --edge-in:clamp(10px,2vw,24px); position:absolute; top:0; right:var(--edge-in); width:min(270px,calc(25vw - var(--edge-in) - 2px)); padding:.4rem .75rem .55rem; border-left:3px solid var(--rare); text-align:left }
+#play.aside #moment.tale>span,#play.aside #moment .wobble { margin:0; font-size:.86rem; line-height:1.35 }
+/* Nothing else covers the end of a story. The gauge comes back when it matters. */
+#play.finale :is(#omen,#gauge:not(.near,.short)) { display:none }
+
 /* What was just gained, or said. */
 #toasts { grid-column:3; grid-row:1 / span 9; justify-self:end; display:grid; gap:6px; width:min(250px,100%); padding-right:clamp(10px,2vw,24px) }
 .toast { display:flex; align-items:center; gap:.6rem; padding:.45rem .7rem; border-left:3px solid var(--rare,#ffb656); border-radius:4px; background:var(--glass); font-size:.78rem; transition:opacity .4s }
@@ -101,7 +109,7 @@
 }
 @media(min-width:980px) and (min-height:501px) and (max-height:760px) {
   #play.far #above { top:20px } #play.far #stats { max-width:225px }
-  #play.far #gauge { position:relative; left:min(0px,calc(50vw - 612px)); width:276px; padding:7px 8px } #play.far #toasts { margin-top:56px }
+  #play.far #gauge { position:relative; left:min(0px,calc(50vw - 612px)); width:276px; padding:7px 8px } #play.far #toasts { margin-top:56px } #play.far.aside #moment { top:56px }
 }
 @media(min-width:801px) and (max-width:920px) and (min-height:501px) { #play.far #above { top:132px } }
 
@@ -126,6 +134,8 @@
   #play:has(:is(#moment,#tip,#biter):not([hidden])) :is(#omen-note,#slots,#balance,#protection,#stamina.full) { display:none }
   #moment { padding:.4rem .9rem .5rem } #moment.tale>span { font-size:.95rem; line-height:1.35 } #moment .wobble { margin-top:.2rem }
   .toast:nth-child(n+3) { display:none }
+  /* There is no side, so it is a strip under the gauge, in place of the event. */
+  #play.aside #moment { position:static; justify-self:center; width:calc(100vw - 2*var(--edge-in)) } #play.aside:has(#moment:not([hidden])) #omen { display:none }
   #status:not(:empty) { padding:6px 13px; font-size:.92rem }
   /* In danger the medicine is beside the ring for walking, so that the rest stays below the middle. */
   .careful #guide { left:10px; right:10px; width:auto; max-width:none; transform:none } .careful #status { margin-bottom:0 }
@@ -145,6 +155,8 @@
   /* However long its lines get, the panel ends where the news begins. */
   #play #stats,#play.far #stats { max-width:calc(50vw - 173px - clamp(10px,2vw,24px)) }
   #play #toasts { margin-top:62px }
+  #play.aside:has(#moment:not([hidden])) #care-acts button:nth-child(n+2) { display:none }
+  #play.aside #moment { top:54px; padding:.25rem .6rem .35rem } #play.aside #moment.tale>span,#play.aside #moment .wobble { font-size:.8rem; line-height:1.3 }
   /* A friend's offer, and what stands above the stones, share a row. */
   #doors.many .along { grid-area:1/2/2/-1 } #doors.many .along+p { grid-area:1/1/2/2 }
   #doors.many .along small { position:absolute; width:1px; height:1px; overflow:hidden } #doors.many p { margin:0; font-size:.82rem; align-self:center }
@@ -166,9 +178,13 @@
   #play #above { grid-template-columns:min(245px,38vw) minmax(0,1fr) 76px; column-gap:0 }
   #play #toasts { grid-column:2; grid-row:auto; justify-self:center; margin-top:0; padding:0 }
   #torch { width:56px; padding:5px 2px; font-size:.74rem; line-height:1.2; white-space:normal }
+  /* That button is under the menu, and makes way for a story: there is no gauge beside the menu where there is a torch. */
+  #play.aside:has(#moment:not([hidden])) #omen { display:none }
+  #play.aside:has(#moment:not([hidden])) #torch { position:absolute; top:0; right:calc(100% + 6px) }
+  #play.aside #moment.tale>span,#play.aside #moment .wobble { font-size:.76rem; line-height:1.25 }
   #play:has(:is(#moment,#tip,#biter):not([hidden])) #toasts { display:none }
   /* The ring for walking is as high as the news, so on the right it needs a column. */
-  #play.right-pad #above { grid-template-columns:min(245px,38vw) minmax(0,1fr) 160px }
+  #play.right-pad #above { grid-template-columns:min(245px,38vw) minmax(0,1fr) 160px } #play.right-pad.aside #moment { width:calc(156px - clamp(10px,2vw,24px)) }
   /* The medicine is over the ring for walking, in place of what it is for and of the pack. */
   #play:has(#care-acts button) #slots,#play:has(#doors.many:not([hidden])) #omen-note { display:none }
   #doors.many button { padding:4px 7px; font-size:.8rem } #doors.many small { font-size:.62rem }

@@ -4,11 +4,11 @@
 // What a player builds up, as the page shows it: the trail's own readouts,
 // news of finds and ranks, and its pages in the journal. The server decides all of it.
 import { drawing } from "./book/drawings.ts";
-import { wobbly } from "./handwriting.ts";
 import { createCards } from "./calm.ts";
 import type { Card, Turns } from "./calm.ts";
 import { sayOut } from "./gauge.ts";
 import { omenLine } from "./omens.ts";
+import { story } from "./told.ts";
 import { longestBoards, longestRules } from "./longest.ts";
 import { versions } from "./gear/shelf.ts";
 import type { createAudio } from "./audio.ts";
@@ -45,7 +45,6 @@ export function setupLegend({audio,book,atlas,turns,playing}: Tools) {
   let lastTell=0, lastFull=-Infinity, event=0;
   /** The run as it was last seen, for the journal. */
   let run: You | null=null;
-  const small=matchMedia("(max-width:800px),(max-height:500px)");
 
   /** Notes in the margins, by the page they are on. Nobody ever sees one arrive: new ones wait until the book is opened again. */
   let margins: Legend["margins"]=[], opening=false;
@@ -72,8 +71,8 @@ export function setupLegend({audio,book,atlas,turns,playing}: Tools) {
   const cards=createCards(), drawn=new Map<Card, HTMLElement>();
   const toast=cards.add;
   /** Put the cards at the side as they should be now. A card that stays is not drawn again. */
-  function drawCards(now: number,held: boolean) {
-    const shown=cards.tick(now,held && small.matches);
+  function drawCards(now: number,held: boolean,none=false) {
+    const shown=cards.tick(now,held,none);
     for (const [card,node] of drawn) if (!shown.includes(card)) { node.remove(); drawn.delete(card); }
     shown.toReversed().forEach(card=>{
       let node=drawn.get(card);
@@ -88,16 +87,16 @@ export function setupLegend({audio,book,atlas,turns,playing}: Tools) {
   }
 
   /** Something bigger, for the middle of the screen, when there is time for it. */
-  function moment(kind: string,small: string,title: string,detail: string,wobble="",still?: () => boolean) {
+  function moment(kind: string,small: string,title: string,detail: string,still?: () => boolean) {
     turns.say({
       draw() {
         $("moment").className=kind;
-        $("moment").replaceChildren(make("small","",small),...(title ? [make("strong","",title)] : []),make("span","",detail),...(wobble ? [wobbly(wobble)] : []));
+        $("moment").replaceChildren(make("small","",small),...(title ? [make("strong","",title)] : []),make("span","",detail));
         $("moment").hidden=false;
       },
       erase() { $("moment").hidden=true; },
       // Long enough to read.
-      ms:Math.max(3600,1600+55*(title.length+detail.length+wobble.length)),
+      ms:Math.max(3600,1600+55*(title.length+detail.length)),
       still,
     });
   }
@@ -158,11 +157,11 @@ export function setupLegend({audio,book,atlas,turns,playing}: Tools) {
       moment("rarity-4","Collection complete · "+message.name,message.petName,"A new companion walks with you");
       return true;
     case "tale": {
-      // Meeting somebody is a small thing, and happens often. Whatever else is told is longer than a toast, and waits its turn.
+      // Meeting somebody is a small thing, and happens often. Whatever else is told is longer than a toast.
       if (message.quiet) toast("note",message.title,message.text);
       else {
         audio.found(1);
-        moment("tale",message.title,"",message.text,message.wobble ?? "");
+        turns.say(story(message.title,message.text,message.wobble ?? "",()=>run));
       }
       learn();
       return true;
@@ -175,7 +174,7 @@ export function setupLegend({audio,book,atlas,turns,playing}: Tools) {
     case "omen": {
       audio.omen();
       const mine=++event, world=here;
-      moment("omen","Great event",message.name,message.text,"",()=>mine===event && here===world);
+      moment("omen","Great event",message.name,message.text,()=>mine===event && here===world);
       return true;
     }
     case "omenOver":
