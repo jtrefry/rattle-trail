@@ -492,6 +492,29 @@ mod tests {
         }
     }
 
+    /// A hiker changes form at camp or by a ring, and no creature passes one.
+    #[test]
+    fn nobody_becomes_a_snake_in_the_middle_and_both_go_on() {
+        for (world, _, site, i, ride) in rides() {
+            assert!(!hours(world).any(|now| world.haven(site.creature(ride.which, now))), "{}: {i}", world.id);
+            if i > 0 {
+                continue;
+            }
+            let (mut game, _) = beside(world.id, i, world.phase(START));
+            game.practice = false;
+            say(&mut game, 1, ALONG);
+            say(&mut game, 2, ALONG);
+            wait(&mut game, 1, 2);
+            let snake = json::from_str("{\"type\":\"morph\",\"role\":\"snake\",\"snakeId\":\"7\"}").unwrap();
+            let owned = json::from_str("{\"id\":\"7\",\"stage\":\"adult\",\"palette\":\"gold\"}").unwrap();
+            game.morph(1, &snake, Some(owned));
+            for key in [1, 2] {
+                let player = game.player(key).unwrap();
+                assert!(player.hiker() && player.along.is_some(), "{}: {key}", world.id);
+            }
+        }
+    }
+
     #[test]
     fn letting_go_in_the_air_ends_softly_on_open_ground() {
         let (mut game, _) = beside("plume", 0, 0.3);
