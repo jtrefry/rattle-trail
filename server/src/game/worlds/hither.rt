@@ -19,10 +19,11 @@ use std::f64::consts::TAU;
 const X: f64 = 18000.0;
 /// One day here, which is one day there. They turn together.
 pub const YEAR: f64 = 27.0 * 60_000.0;
-/// The sine of how high the suns stand at noon.
-const NOON: f64 = 0.84;
 /// The two suns circle each other, and stand at most this many degrees apart.
 const APART: f64 = 15.0;
+/// How long one hides behind the other, as a share of the way they swing. Both
+/// worlds hold their breath for a minute, and a minute needs this much.
+const HIDES: f64 = 0.25;
 /// While they are closer than this, they cast one shadow between them.
 pub const MERGED: f64 = 2.0;
 /// A garden breathes out this often while it is awake.
@@ -44,15 +45,18 @@ fn turns(now: f64) -> f64 {
     now / YEAR
 }
 
-/// The sine of how high the suns stand, below zero at night.
+/// How high the suns stand: 1 at noon, 0 at sunrise and sunset, and -1 at
+/// midnight. At noon they pass behind the other world.
 pub fn height(now: f64) -> f64 {
-    NOON * (TAU * turns(now)).sin()
+    (TAU * turns(now)).sin()
 }
 
 /// How far apart the suns are, in degrees along their path. They pass each
-/// other six times a day: always at noon, and at midnight, and between.
+/// other three times a day: in the morning, at noon, where nobody can see it,
+/// and in the afternoon.
 pub fn gap(now: f64) -> f64 {
-    APART * (3.0 * TAU * turns(now)).cos()
+    let swing = (3.0 * TAU * turns(now)).cos();
+    APART * swing.signum() * (swing.abs() - HIDES).max(0.0) / (1.0 - HIDES)
 }
 
 /// Whether a garden has filled since it was `used`. Its flowers come from the
@@ -329,7 +333,7 @@ pub fn creature(which: usize, now: f64) -> Pt {
     let roam = height(now).max(0.0);
     let turn = TAU * turns(now) * 6.0;
     let (x, z) = if which == 0 { (250.0, -42.0) } else { (352.0, -30.0) };
-    at(x + 22.0 * roam * turn.cos(), z + 14.0 * roam * turn.sin())
+    at(x + 18.0 * roam * turn.cos(), z + 12.0 * roam * turn.sin())
 }
 
 #[cfg(test)]
@@ -373,6 +377,6 @@ mod tests {
         for noon in [0.25, 0.75] {
             assert!(gap(noon * YEAR).abs() < 1e-6);
         }
-        assert!(height(0.25 * YEAR) > 0.8 && yon::dials(0.75 * YEAR)[0] > 0.8);
+        assert!(height(0.25 * YEAR) > 0.99 && yon::dials(0.75 * YEAR)[0] > 0.99);
     }
 }

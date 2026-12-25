@@ -40,6 +40,8 @@ export interface Painter {
   companions?: Record<string, () => Companion>;
   /** The music here. */
   music?: Place;
+  /** Which way somebody faces when they arrive, and how far they look up, in radians. For a world with something to see at once. */
+  gaze?: [turn: number, up: number];
   /** Anything else. It runs once, and what it returns runs for each frame. */
   build?(stage: Stage): (now: Now) => void;
 }
@@ -103,6 +105,8 @@ export interface Light {
   haze: [near: number, far: number];
   /** The lamp a hiker carries, from 0 to 1. */
   lamp?: number;
+  /** From 0 to 1, how much of the color has gone out of everything. */
+  drain?: number;
 }
 
 export interface Creature {

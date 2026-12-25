@@ -11,14 +11,14 @@ import { archShape, pool, ranges } from "../vista.ts";
 import { HITHER, noticeStone } from "../hither/index.ts";
 import { garden, slowPost } from "../hither/life.ts";
 import { SERPENT } from "../hither/sign.ts";
-import { camp, light, raise } from "../hither/sky.ts";
+import { camp, GAZE, light, raise } from "../hither/sky.ts";
 import { archFoot, cover, leanTree, spire, STRATA, stone } from "./land.ts";
 
 /** The server's middle of Yon. */
 const X=21000;
 const MIRROR={x:X+160,z:0,wide:56}, POST={x:X+470,z:-20}, DIAL={x:X+146,z:22};
 /** The arch stands where the other world is, for whoever has just come through the ring. The brine lies between. */
-const ARCH={x:X+48,z:-13.6,wide:18,high:27,thick:2.8}, BRINE={x:X+25,z:-12,level:-.14};
+const ARCH={x:X+48,z:-7.6,wide:21,high:36,thick:2.8}, BRINE={x:X+25,z:-12,level:-.14};
 
 const DUST=new THREE.Color(0xc08a45), STRAW=new THREE.Color(0xd9b25e), SALT=new THREE.Color(0xe6eff2);
 
@@ -105,6 +105,7 @@ export const yon: Painter={
   creatures:{"slow-post":slowPost},
   // Dry gold over whatever they were born with.
   finishes:{yon:{dark:0x8a4a0c,light:0xffd56a,share:.65}},
+  gaze:GAZE,
   build,
 };
 

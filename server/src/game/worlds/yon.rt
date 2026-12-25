@@ -133,7 +133,7 @@ static MOMENTS: [Moment; 7] = [
     Moment {
         range: 4.0,
         hold: 2.0,
-        when: &[When::Hiker, When::Dial(0, 0.3, 1.0), When::Dial(1, -MERGED, MERGED)],
+        when: &[When::Hiker, When::Dial(0, 0.3, 0.9), When::Dial(1, -MERGED, MERGED)],
         says: "The two suns meet, and your two shadows close up into one. The Mirror goes gray and still. For one second there is another shadow beside yours, and it is not joined to anybody. It has a rattle. It has dropped something.",
         gives: Gives::Find("twodial"),
         scene: 5.0,
@@ -176,8 +176,8 @@ pub fn things() -> Vec<Thing> {
         thing("mirror-sign", at(166.0, -24.0), 0.0),
         thing("dial-stone", at(146.0, 22.0), 0.0),
         // A great arch stands over the trail. The other world hangs in it.
-        thing("arch-foot", at(48.0, -31.6), 3.6),
-        thing("arch-foot", at(48.0, 4.4), 3.6),
+        thing("arch-foot", at(48.0, -28.6), 3.6),
+        thing("arch-foot", at(48.0, 13.4), 3.6),
     ];
     let keep = keep();
     let mut grow = |seed: u32, kind: &'static str, count: u32, over: Area, wide: f64, sizes: (f64, f64)| {
@@ -273,9 +273,10 @@ mod tests {
     fn a_third_shadow_has_a_moment_to_be_seen_in_every_day() {
         let seconds = (0..1620).filter(|second| {
             let dials = dials(f64::from(*second) * 1000.0);
-            dials[0] > 0.3 && dials[1].abs() < MERGED
+            dials[0] > 0.3 && dials[0] < 0.9 && dials[1].abs() < MERGED
         });
-        // Three times, for about twenty-three seconds each.
-        assert!((60..80).contains(&seconds.count()));
+        // In the morning and in the afternoon, for a minute each. At noon both
+        // suns are behind the other world, and nobody has a shadow at all.
+        assert!((115..125).contains(&seconds.count()));
     }
 }

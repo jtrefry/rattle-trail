@@ -353,7 +353,11 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound, rings: bool
       finally { scene.add(hiker); }
       return;
     }
-    far.enter(you);
+    const gaze = far.enter(you);
+    if (gaze && viewMode === "follow") {
+      targetYaw = yaw + Math.atan2(Math.sin(gaze[0]-yaw),Math.cos(gaze[0]-yaw));
+      targetPitch = clampPitch(-gaze[1]);
+    }
     if (state) syncActors(scene, actors, avatars, clips, state, dt, frame, shadow, gear,camera);
     const indoor = mineAt(you.x);
     forest.paintInterior(you,state.view);

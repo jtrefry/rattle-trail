@@ -106,8 +106,8 @@ A lamp by the valley's ring. Sometimes it blinks. If you blink back, somebody, s
 
 One draft, shared between two worlds.
 
-- **The day.** `height` in `server/src/game/worlds/hither.rt` says how high the suns stand. Yon's is the same number with a minus sign. The suns meet at noon, and twice more in each day, and then there is one shadow.
-- **Where the other world hangs.** Low in the east, so that everybody sees it without bending their neck. So the suns pass behind it soon after sunrise, and not at noon. It looks 28 degrees wide, where the true number is 12.
+- **The day.** `height` in `server/src/game/worlds/hither.rt` says how high the suns stand. Yon's is the same number with a minus sign. The suns come up on the left of the other world, pass behind it at noon, and go down on its right. They meet once in the morning and once in the afternoon. For a minute there is one plain shadow, and the color goes out of everything.
+- **Where the other world hangs.** 19 degrees up, over the trail, so that everybody sees it without bending their neck. It hides the suns every noon, so the suns never stand higher than 19 degrees either. Their light is always long, and both shadows are always easy to see. It looks 28 degrees wide, where the true number is 12: at 12, nobody could tell a picture made of lights from one light. Whoever arrives is turned to face it.
 - **Air.** Each garden was planted by the other world, and keeps the hours of home. It breathes out every minute and a half all night, and holds one breath all day. The Slate is cold at night, and the Mirror is hot by day. Pack a coat for Hither, and a canteen for Yon.
 - **Places.** The Slate, the Tide Stairs, and a Post Office on Hither. The Mirror, the Lean, and a Post Office on Yon. The gardens stand for the two orchards.
 - **The way across.** The ring at each Post Office leads to the other world, and on to the hallway. Once you have been, the ring at each camp leads across too.

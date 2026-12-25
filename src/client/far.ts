@@ -68,8 +68,8 @@ export function createFar(lights: Lights,sound: Sound,still: boolean) {
   }
 
   return {
-    /** Before anything is drawn: which ground everybody stands on. */
-    enter(you: You) {
+    /** Before anything is drawn: which ground everybody stands on. Whoever has just arrived is told where to look, if there is a place for it. */
+    enter(you: You): Painter["gaze"] {
       if (you.there) fetchWorld(you.there.id);
       const here=you.there && next?.id===you.there.id ? next.world : null;
       underfoot.height=you.there ? PAINTERS[you.there.id]?.height ?? (()=>0) : null;
@@ -79,6 +79,7 @@ export function createFar(lights: Lights,sound: Sound,still: boolean) {
         shown?.hide();
         shown=here;
         shown?.show();
+        if (here && you.there) return PAINTERS[you.there.id]?.gaze;
       }
       // Home again, and not beside a ring that could lead back.
       if (!you.there && !you.ring && next) letGo();
@@ -248,6 +249,11 @@ function buildWorld(realm: Realm,painter: Painter,lights: Lights,sound: Sound,st
   }
 
   const fog=scene.fog as THREE.Fog, tint=new THREE.Color();
+  /** Take the color out of the whole picture, and of nothing that is written over it. */
+  function fade(drain: number) {
+    const style=renderer.domElement.style, filter=drain>.01 ? "saturate("+(1-.9*drain).toFixed(2)+")" : "";
+    if (style.filter!==filter) style.filter=filter;
+  }
   function shine(light: Light,focus: THREE.Vector3,camera: THREE.PerspectiveCamera,snake: boolean) {
     sun.visible=true;
     sun.color.set(light.sun);
@@ -267,6 +273,7 @@ function buildWorld(realm: Realm,painter: Painter,lights: Lights,sound: Sound,st
       lamp.position.set(focus.x,focus.y+.7,focus.z);
       lamp.intensity=(snake ? 1.8 : 6)*light.lamp;
     }
+    fade(light.drain ?? 0);
     const far=Math.max(180,light.haze[1]*1.4);
     if (camera.far!==far) { camera.far=far; camera.updateProjectionMatrix(); }
   }
@@ -279,6 +286,7 @@ function buildWorld(realm: Realm,painter: Painter,lights: Lights,sound: Sound,st
     show() { group.visible=true; placedAt=null; phase=NaN; dials.length=0; cover?.again(); },
     hide() {
       group.visible=false;
+      fade(0);
       ambient.color.set(0xdaebff);
       ambient.groundColor.set(0x957150);
     },

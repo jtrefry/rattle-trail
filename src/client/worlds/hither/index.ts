@@ -12,7 +12,7 @@ import { finds } from "./finds.ts";
 import { cover, LAGOON, lagoonward, lilies, plants, STOOD, stands } from "./land.ts";
 import { garden, looker, postSnail } from "./life.ts";
 import { HOOP, SERPENT, ZIGZAG } from "./sign.ts";
-import { camp, light, raise } from "./sky.ts";
+import { camp, GAZE, light, raise } from "./sky.ts";
 import type { Face } from "./sky.ts";
 
 /** The server's middle of Hither. */
@@ -87,6 +87,7 @@ export const hither: Painter={
   finds,
   // Wet blue slate over whatever they were born with.
   finishes:{hither:{dark:0x123a66,light:0x8fd4ea,share:.65}},
+  gaze:GAZE,
   build,
 };
 

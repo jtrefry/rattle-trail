@@ -4,8 +4,9 @@
 // What Hither and Yon both see when they look up: each other, and two suns.
 //
 // The other world never moves, because the two always show each other the same
-// face. The suns go round behind it once a day. Everything here follows from
-// `sunAt`, and from which of the two worlds you stand on.
+// face. The suns come up on its left, pass behind it at noon, and go down on
+// its right. Everything here follows from `sunAt`, and from which of the two
+// worlds you stand on.
 import * as THREE from "three";
 import { rise, speck } from "../painter.ts";
 import type { Light, Now, Stage } from "../painter.ts";
@@ -28,51 +29,57 @@ export interface Weather {
 }
 
 const DEGREE=Math.PI/180;
-/** How far along their path the suns pass behind the other world, from sunrise. */
-const CROSSING=16*DEGREE;
 /** Half of how wide the other world looks. Really it would be 6 degrees. */
 const HALF_WIDE=14*DEGREE;
 
-// The suns come up a little north of east, go over to the south, and set in the west.
-const NORTH=18*DEGREE, STEEP=57*DEGREE;
-const SUNRISE=new THREE.Vector3(Math.cos(NORTH),0,-Math.sin(NORTH));
-const NOON=new THREE.Vector3(Math.sin(NORTH)*Math.cos(STEEP),Math.sin(STEEP),Math.cos(NORTH)*Math.cos(STEEP));
+/** How high the other world hangs, and how far north of the way the trail goes. The suns never stand higher. */
+const HIGH=19*DEGREE, NORTH=9*DEGREE;
+
+/** Which way the other world is, always. It is where the suns are at noon. */
+export const TWIN=new THREE.Vector3(Math.cos(HIGH)*Math.cos(NORTH),Math.sin(HIGH),-Math.cos(HIGH)*Math.sin(NORTH));
+const SUNRISE=new THREE.Vector3(-Math.sin(NORTH),0,-Math.cos(NORTH));
+
+/** For whoever arrives: turned to face the other world, and looking up at it a little. */
+export const GAZE: [turn: number, up: number]=[Math.atan2(-TWIN.x,-TWIN.z),.17];
 
 /** Which way a sun is, once the day has turned this far from its sunrise. */
-const sunAt=(turned: number,into: THREE.Vector3)=>into.copy(SUNRISE).multiplyScalar(Math.cos(turned)).addScaledVector(NOON,Math.sin(turned));
-
-/** Which way the other world is, always. */
-export const TWIN=sunAt(CROSSING,new THREE.Vector3());
+const sunAt=(turned: number,into: THREE.Vector3)=>into.copy(SUNRISE).multiplyScalar(Math.cos(turned)).addScaledVector(TWIN,Math.sin(turned));
 
 /** The hour, as either world tells it. Yon's morning is Hither's evening. */
 function hour({there}: Now) {
   const turned=2*Math.PI*(there.phase+(there.id==="yon" ? .5 : 0));
   const [height=0,gap=0]=there.dials;
-  const off=Math.abs(Math.atan2(Math.sin(turned-CROSSING),Math.cos(turned-CROSSING)));
+  // How far the suns are from the middle of the other world.
+  const off=Math.acos(Math.sin(turned));
   return {
     turned,height,gap:gap*DEGREE,
     /** From 0 at night to 1 in full day. */
-    day:rise(-.04,.3,height),
+    day:rise(-.05,.35,height),
     /** How much of the suns the other world hides. */
     hidden:1-rise(HALF_WIDE*.8,HALF_WIDE*1.12,off),
     /** How much of the other world is lit, from new to full. */
-    full:(1-Math.cos(turned-CROSSING))/2,
+    full:(1-Math.sin(turned))/2,
+    /** From 0 to 1, how far one sun has gone behind the other. */
+    merged:1-rise(.4,4,Math.abs(gap)),
   };
 }
+
+/** How much color goes out of a world while one sun is behind the other. */
+const drained=(time: ReturnType<typeof hour>)=>time.merged*time.day*(1-time.hidden);
 
 const colors={sun:new THREE.Color(),sky:new THREE.Color(),horizon:new THREE.Color(),bounce:new THREE.Color()};
 const scratch=new THREE.Color(), way=new THREE.Vector3();
 
 /** The light on either world: the white sun by day, and the other world by night. */
 export function light(now: Now,{day,dayEdge,dusk,duskEdge,night,nightEdge,bounce,shine}: Weather): Light {
-  const time=hour(now), up=time.day*(1-.93*time.hidden), low=1-rise(.05,.42,Math.abs(time.height));
+  const time=hour(now), up=time.day*(1-.93*time.hidden), low=1-rise(.06,.5,Math.abs(time.height));
   const blend=(into: THREE.Color,dark: number,bright: number,edge: number)=>
-    into.setHex(dark).lerp(scratch.setHex(bright),up).lerp(scratch.setHex(edge),.75*low*(1-time.hidden)*rise(-.4,.1,time.height));
+    into.setHex(dark).lerp(scratch.setHex(bright),up).lerp(scratch.setHex(edge),.75*low*(1-time.hidden)*rise(-.5,.12,time.height));
   const sunny=time.day>.04;
   sunAt(time.turned,way);
   return {
     sun:sunny ? colors.sun.setHex(0xdce9ff) : colors.sun.setHex(shine),
-    strength:sunny ? .1+2*up : .35+1.1*time.full,
+    strength:sunny ? .1+2.7*up : .35+1.1*time.full,
     // At night the light comes from the other world, raised a little so that shadows are not a mile long.
     from:sunny ? [way.x,Math.max(.16,way.y),way.z] : [TWIN.x,.6,TWIN.z],
     sky:blend(colors.sky,night,day,dusk),
@@ -81,6 +88,7 @@ export function light(now: Now,{day,dayEdge,dusk,duskEdge,night,nightEdge,bounce
     bounce:colors.bounce.setHex(bounce).multiplyScalar(.35+.65*up),
     haze:[30,150],
     lamp:.7*(1-up),
+    drain:drained(time),
   };
 }
 
@@ -219,7 +227,7 @@ export function raise({sky,group}: Stage,face: Face) {
     sunny.value.copy(way);
     second.position.set(way.x,Math.max(.16,way.y),way.z).normalize().multiplyScalar(34).add(now.focus);
     second.target.position.copy(now.focus);
-    second.intensity=2.1*up;
+    second.intensity=2.4*up*(1-drained(time));
     // It needs one shadow map even at night, or nothing at all can be drawn.
     second.shadow.autoUpdate=up>.02 || !second.shadow.map;
 
