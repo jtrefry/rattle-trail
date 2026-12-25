@@ -8,6 +8,8 @@
 import * as THREE from "three";
 import { speck } from "./painter.ts";
 import type { Cover, Now, Painter } from "./painter.ts";
+import { herd } from "./herd.ts";
+import type { Sight } from "./herd.ts";
 import { grain, weld } from "./props.ts";
 
 /** Squares are looked at again each time the player has gone this far, in meters. */
@@ -50,13 +52,12 @@ export function growCover(layers: Cover[],height: Painter["height"],onTrail: (x:
     const reach=far*(phone ? PHONE.reach : 1), most=Math.ceil(Math.PI*(reach/apart+2)**2/models.length), look=sprouting(one);
     const kinds=models.map(model=>{
       const mesh=new THREE.InstancedMesh((weld(model()).children[0] as THREE.Mesh).geometry,look,most);
-      mesh.frustumCulled=false;
       mesh.receiveShadow=true;
       mesh.count=0;
       mesh.setColorAt(0,new THREE.Color(1,1,1));
       mesh.geometry.setAttribute("seen",new THREE.InstancedBufferAttribute(new Float32Array(most),1));
       group.add(mesh);
-      return mesh;
+      return {mesh,herd:herd(mesh)};
     });
     const known=new Map<string, Sprout | null>();
     /** What grows in one square, or nothing. */
@@ -77,10 +78,13 @@ export function growCover(layers: Cover[],height: Painter["height"],onTrail: (x:
   return {
     /** Forget where the player was. */
     again() { x=NaN; },
-    follow({focus,time}: Now) {
+    follow({focus,time}: Now,sight: Sight,turned: boolean) {
       breeze.value=time;
       middle.value.copy(focus);
-      if (Math.hypot(focus.x-x,focus.z-z)<STEP) return;
+      if (Math.hypot(focus.x-x,focus.z-z)<STEP) {
+        if (turned) for (const {kinds} of all) for (const {herd} of kinds) herd.show(sight);
+        return;
+      }
       x=focus.x; z=focus.z;
       for (const {kinds,known,sprout,apart,reach,most} of all) {
         const counts=kinds.map(()=>0), wide=reach+STEP;
@@ -89,12 +93,12 @@ export function growCover(layers: Cover[],height: Painter["height"],onTrail: (x:
           if (Math.hypot(i*apart-x,j*apart-z)>wide) continue;
           const one=sprout(i,j);
           if (!one || counts[one.which]!>=most || Math.hypot(one.x-x,one.z-z)>one.seen+STEP) continue;
-          const mesh=kinds[one.which]!, n=counts[one.which]!++;
+          const {mesh}=kinds[one.which]!, n=counts[one.which]!++;
           mesh.setMatrixAt(n,matrix.compose(spot.set(one.x,one.y,one.z),turn.setFromAxisAngle(up,one.turn),size.setScalar(one.size)));
           mesh.geometry.attributes.seen!.setX(n,one.seen);
           mesh.setColorAt(n,tint.setRGB(.82+.36*one.tint,.84+.3*one.tint,.86+.22*(1-one.tint)));
         }
-        kinds.forEach((mesh,k)=>{ mesh.count=counts[k]!; mesh.instanceMatrix.needsUpdate=true; mesh.instanceColor!.needsUpdate=mesh.geometry.attributes.seen!.needsUpdate=true; });
+        kinds.forEach(({herd},k)=>{ herd.settle(counts[k]!); herd.show(sight); });
       }
     },
   };

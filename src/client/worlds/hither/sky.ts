@@ -10,6 +10,7 @@ import * as THREE from "three";
 import { rise, speck } from "../painter.ts";
 import type { Light, Now, Stage } from "../painter.ts";
 import { matte, put } from "../props.ts";
+import { SHEER } from "../vista.ts";
 import { SERPENT } from "./sign.ts";
 
 /** One of the two worlds, as seen from the other. */
@@ -122,13 +123,6 @@ const mirrored=planetPaint+`
     float near=max(0.,dot(way,sun)),second=max(0.,dot(way,sunny));
     return color+day*(1.-hidden)*(vec3(1.,.97,.9)*(1.6*smoothstep(.9994,.9999,near)+.3*pow(near,160.))+vec3(1.,.5,.2)*(smoothstep(.999,.9997,second)+.2*pow(second,90.)));
   }`;
-
-/**
- * For anything in the sky that can be seen through. Things marked transparent
- * are drawn last, over every hill and tree. These blend without the mark, so
- * they are drawn first, and the ground covers them.
- */
-const SHEER={transparent:false,blending:THREE.CustomBlending,fog:false,depthWrite:false,depthTest:false} as const;
 
 /** Something in the sky is drawn in order, behind everything on the ground. */
 function hang<T extends THREE.Mesh | THREE.Points>(object: T,order: number): T {

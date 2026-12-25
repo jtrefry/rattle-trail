@@ -12,16 +12,18 @@ import { PAINTERS } from "./worlds/index.ts";
 import { noise, speck, toLine, underfoot } from "./worlds/painter.ts";
 import type { Air, Creature, Light, Model, Now, Painter, Sound, Source } from "./worlds/painter.ts";
 import { growCover } from "./worlds/cover.ts";
+import { herd, makeSight } from "./worlds/herd.ts";
+import type { Herd } from "./worlds/herd.ts";
 import { airWell, campTent, grain, lump, matte, put, stoneRing, weld } from "./worlds/props.ts";
 
 /** A square of ground, in meters, and into how many parts its shape and its picture divide. */
 const TILE=48, CELLS=32, DOTS=96;
 /** Things are placed again each time the player has gone this far. */
 const STEP=8;
-/** Only what is this near the player casts a shadow. */
-const SHADE=40;
 /** Phones draw less. */
 const phone=matchMedia("(pointer:coarse)").matches;
+/** Only what is this near the player casts a shadow. */
+const SHADE=phone ? 24 : 40;
 
 interface Spot { x: number; z: number }
 
@@ -86,7 +88,7 @@ export function createFar(lights: Lights,sound: Sound,still: boolean) {
 /** Many copies of one model, of which those near the player are drawn. */
 interface Crowd {
   at: Realm["things"][number]["at"];
-  parts: { mesh: THREE.InstancedMesh; local: THREE.Matrix4 }[];
+  parts: { mesh: THREE.InstancedMesh; herd: Herd; local: THREE.Matrix4 }[];
   reach: number;
   /** All of them face the same way. */
   fixed: boolean;
@@ -200,16 +202,10 @@ function buildWorld(realm: Realm,painter: Painter,lights: Lights,sound: Sound,st
       put(true);
       one.near=n;
       put(false);
-      for (const {mesh} of parts) {
-        mesh.count=n;
-        mesh.instanceMatrix.needsUpdate=true;
-        if (mesh.instanceColor) mesh.instanceColor.needsUpdate=true;
-        mesh.boundingSphere=null;
-      }
+      for (const {herd} of parts) { herd.settle(n,one.near); herd.show(sight); }
     }
   }
-  const tone=new THREE.Color();
-  const part=new THREE.Matrix4();
+  const tone=new THREE.Color(), part=new THREE.Matrix4(), sight=makeSight();
 
   // ---- Its clock ----
 
@@ -266,8 +262,10 @@ function buildWorld(realm: Realm,painter: Painter,lights: Lights,sound: Sound,st
       shine(light,focus,camera,you.role==="snake");
       sky.position.set(camera.position.x,0,camera.position.z);
       lay(focus,reach,tiles.size<9 ? 9 : 1);
+      const turned=sight.follow(camera);
+      if (turned) for (const {parts} of crowds) for (const {herd} of parts) herd.show(sight);
       place(focus,reach);
-      cover?.follow(now);
+      cover?.follow(now,sight,turned);
       const heard=ringHears(you,view);
       rings.forEach(({glow},i)=>{
         const [x,z]=realm.rings[i]!;
@@ -310,6 +308,7 @@ function crowd(kind: string,at: Crowd["at"],model: Model,parent: THREE.Object3D)
     const many=new THREE.InstancedMesh(mesh.geometry,mesh.material,Math.max(1,at.length));
     let all=0;
     many.count=0;
+    if (at.length>3) many.setColorAt(0,new THREE.Color(1,1,1));
     many.name=kind;
     many.castShadow=mesh.castShadow;
     many.receiveShadow=mesh.receiveShadow;
@@ -317,7 +316,7 @@ function crowd(kind: string,at: Crowd["at"],model: Model,parent: THREE.Object3D)
     many.onBeforeShadow=()=>{ all=many.count; many.count=one.near; };
     many.onAfterShadow=()=>{ many.count=all; };
     parent.add(many);
-    one.parts.push({mesh:many,local:mesh.matrixWorld.clone()});
+    one.parts.push({mesh:many,herd:herd(many),local:mesh.matrixWorld.clone()});
   }
   return one;
 }

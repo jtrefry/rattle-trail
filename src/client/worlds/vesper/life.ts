@@ -3,9 +3,9 @@
 
 // Everything alive on Vesper that is not a snake.
 import * as THREE from "three";
-import { rise, speck } from "../painter.ts";
+import { noise, rise, speck } from "../painter.ts";
 import type { Companion, Creature, Source } from "../painter.ts";
-import { lump, matte, put } from "../props.ts";
+import { foliage, limb, lump, matte, painted, put } from "../props.ts";
 
 /** A bell that swells with air when the light passes, and folds once it is empty. */
 export function breathBell(object: THREE.Object3D): Source {
@@ -23,26 +23,43 @@ export function breathBell(object: THREE.Object3D): Source {
 
 /** A walking tent with six legs and no hurry at all. */
 export function pacer(): Creature {
-  const object=new THREE.Group(), hide=matte(0x6e4a52), dark=matte(0x452c38);
-  const body=new THREE.Group();
-  put(body,lump(2.1,51,.1,3),hide,0,4.5,0).scale.set(.95,.62,1.55);
-  // A sail along its back, for the light.
-  for (let i=0;i<7;i++) {
-    const fin=put(body,new THREE.CircleGeometry(.95-.13*Math.abs(i-3),12),matte(0x1d1620,{side:THREE.DoubleSide}),0,5.75-.1*Math.abs(i-3),-1.9+.63*i);
-    fin.rotation.y=Math.PI/2;
+  const object=new THREE.Group(), body=new THREE.Group(), hide=painted(), dark=matte(0x452c38), horn=matte(0xcdb6a4,{roughness:.6});
+  put(body,hided(lump(2.1,51,.1,5).scale(.95,.62,1.55)),hide,0,4.5,0);
+  // A sail along its back, for the light, with a bone in each fin.
+  for (let i=0;i<9;i++) {
+    const tall=1.5-.24*Math.abs(i-4), z=-2.2+.55*i;
+    put(body,fin(tall),painted({side:THREE.DoubleSide,roughness:.5}),0,5.45-.09*Math.abs(i-4),z);
+    put(body,new THREE.CylinderGeometry(.018,.05,tall*1.05,5),horn,0,5.4-.09*Math.abs(i-4)+tall/2,z-.12).rotation.x=-.16;
   }
+  // Plates down each side, and moss that got on and never got off.
+  for (const side of [-1,1]) for (let i=0;i<6;i++) {
+    const plate=put(body,new THREE.SphereGeometry(.42,9,5,0,2*Math.PI,0,1.2),dark,side*(1.55-.07*(i-2.5)**2),5.05-.05*(i-2.5)**2,-1.9+.76*i);
+    plate.scale.set(.5,.5,.9);
+    plate.rotation.z=-side*1;
+  }
+  for (let i=0;i<7;i++) put(body,foliage(.34,i+3,0x3a1822,0xb84a4c,{flat:.4,cards:8}),painted({side:THREE.DoubleSide}),1.5*(speck(i,4)-.5),5.66-.2*Math.abs(speck(i,4)-.5),3*(speck(i,5)-.5)).castShadow=false;
   const head=new THREE.Group();
-  put(head,new THREE.CylinderGeometry(.28,.5,2,9),hide,0,-.4,.6).rotation.x=1.05;
-  put(head,lump(.5,52,.1),hide,0,-.95,1.55).scale.set(.8,.75,1.35);
-  for (const x of [-.3,.3]) put(head,new THREE.SphereGeometry(.075,8,6),matte(0xffd9a0,{emissive:0xffa050,emissiveIntensity:.8}),x,-.78,1.85);
+  put(head,limb([[0,.35,-.5],[0,.1,.3],[0,-.5,1],[0,-.9,1.4]],.62,.3,9),matte(0x6e4a52));
+  put(head,hided(lump(.5,52,.1,3).scale(.8,.75,1.35)),hide,0,-.95,1.6);
+  put(head,lump(.3,54,.08).scale(.9,.55,1),matte(0x8f6466),0,-1.12,2.08);
+  for (const side of [-1,1]) {
+    put(head,new THREE.SphereGeometry(.095,10,8),matte(0xffd9a0,{emissive:0xffa050,emissiveIntensity:.8}),side*.31,-.78,1.86);
+    put(head,new THREE.SphereGeometry(.14,10,6,0,2*Math.PI,0,1.3),dark,side*.28,-.74,1.82).rotation.z=-side*.7;
+    // It feels its way with these.
+    put(head,limb([[side*.14,-1.1,2.3],[side*.3,-1.5,2.55],[side*.36,-2.1,2.5]],.04,.012,4),dark).castShadow=false;
+    put(head,limb([[side*.3,-.6,1.5],[side*.65,-.3,1.3],[side*.8,.1,.9]],.09,.02,5),horn);
+  }
   head.position.set(0,4.6,2.7);
   body.add(head);
+  put(body,limb([[0,4.5,-2.9],[0,4.1,-3.8],[.1,3.4,-4.4]],.45,.08,7),matte(0x6e4a52));
   object.add(body);
   const legs=Array.from({length:6},(_,i)=>{
     const leg=new THREE.Group(), side=i%2 ? 1 : -1;
-    put(leg,new THREE.CylinderGeometry(.34,.24,2.3,8),hide,side*.25,-1.05,0).rotation.z=side*.2;
-    put(leg,new THREE.CylinderGeometry(.24,.3,2.2,8),dark,side*.47,-3.05,0);
-    leg.position.set(side*1.35,4.1,-1.9+1.9*Math.floor(i/2));
+    put(leg,limb([[0,.2,0],[side*.34,-1.1,.1],[side*.5,-2.2,-.05]],.42,.24,8),matte(0x6e4a52));
+    put(leg,new THREE.SphereGeometry(.29,9,7),horn,side*.52,-2.15,.06).scale.set(1,.8,1.1);
+    put(leg,limb([[side*.5,-2.2,-.05],[side*.52,-3.2,-.02],[side*.52,-4.05,0]],.23,.27,8),dark);
+    for (let k=-1;k<=1;k++) put(leg,new THREE.ConeGeometry(.1,.3,5),horn,side*.52+.17*k,-4.02,.3).rotation.x=1.35;
+    leg.position.set(side*1.3,4.1,-1.9+1.9*Math.floor(i/2));
     object.add(leg);
     return leg;
   });
@@ -53,6 +70,35 @@ export function pacer(): Creature {
     body.position.y=.07*stride*4*Math.sin(time*3.4);
     head.rotation.x=.12*Math.sin(time*.5);
   }};
+}
+
+/** Skin in the colors of the evening: dark on top, warm underneath, in bands. */
+function hided(shape: THREE.BufferGeometry) {
+  const at=shape.attributes.position!, shades=new Float32Array(3*at.count), top=new THREE.Color(0x3c2430), side=new THREE.Color(0x7d525a), under=new THREE.Color(0xc08a78), shade=new THREE.Color();
+  shape.computeBoundingBox();
+  const {min,max}=shape.boundingBox!;
+  for (let i=0;i<at.count;i++) {
+    const up=(at.getY(i)-min.y)/(max.y-min.y), band=rise(-.1,.35,Math.sin(at.getZ(i)*4.4+1.6*noise(at.getX(i)*1.4,up*3)));
+    shade.copy(under).lerp(side,rise(.1,.45,up)).lerp(top,rise(.5,.85,up)*(.35+.65*band));
+    shades.set([shade.r,shade.g,shade.b],3*i);
+  }
+  shape.setAttribute("color",new THREE.BufferAttribute(shades,3));
+  return shape;
+}
+
+/** One black fin, red where the light comes through. */
+function fin(tall: number) {
+  const shape=new THREE.CircleGeometry(.5,12), at=shape.attributes.position!, shades=new Float32Array(3*at.count), black=new THREE.Color(0x1a1218), wine=new THREE.Color(0x8c3430), shade=new THREE.Color();
+  for (let i=0;i<at.count;i++) {
+    const x=at.getX(i), y=at.getY(i)+.5;
+    shade.copy(black).lerp(wine,.8*rise(.3,.5,Math.hypot(x,y-.5)));
+    shades.set([shade.r,shade.g,shade.b],3*i);
+    // It leans back, and comes to a point.
+    at.setXYZ(i,0,y*tall,-x*(1.25-.7*y)-.25*y*y);
+  }
+  shape.setAttribute("color",new THREE.BufferAttribute(shades,3));
+  shape.computeVertexNormals();
+  return shape;
 }
 
 /** A cloud of night moths that glow with the heat they keep. */

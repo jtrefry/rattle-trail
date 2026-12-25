@@ -7,6 +7,13 @@ import * as THREE from "three";
 import { hills, noise, speck } from "./painter.ts";
 import type { Air, Painter } from "./painter.ts";
 
+/**
+ * For anything in the sky that can be seen through. Things marked transparent
+ * are drawn last, over every hill and tree. These blend without the mark, so
+ * they are drawn first, and the ground covers them.
+ */
+export const SHEER={transparent:false,blending:THREE.CustomBlending,fog:false,depthWrite:false,depthTest:false} as const;
+
 // ---- Land in the distance ----
 
 export interface Range {

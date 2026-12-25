@@ -366,6 +366,10 @@ pub fn things() -> Vec<Thing> {
         thing("cup", at(252.0, 20.0), 0.0),
         thing("kite", at(-160.0, -46.0), 0.5),
         thing("sail-tree", at(-85.0, 41.5), 0.45),
+        // The oldest sails of all stand round the lake, between the ring and the sun.
+        Thing { size: 2.7, ..thing("sail-tree", at(-24.0, -28.0), 1.2) },
+        Thing { size: 2.2, ..thing("sail-tree", at(-66.0, -31.0), 1.0) },
+        Thing { size: 3.0, ..thing("sail-tree", at(-79.0, -5.0), 1.3) },
     ];
     let keep = keep();
     let mut grow = |seed: u32, kind: &'static str, count: u32, over: Area, wide: f64, sizes: (f64, f64)| {
@@ -379,8 +383,8 @@ pub fn things() -> Vec<Thing> {
     grow(16, "stone", 150, Area::around(CAMP, 300.0, 210.0), 0.8, (0.5, 1.6));
     grow(17, "red-rock", 170, Area::around(at(-450.0, 0.0), 165.0, 215.0), 1.1, (0.6, 2.4));
     grow(18, "ice-tree", 70, Area::around(at(190.0, -80.0), 60.0, 50.0), 0.4, (0.7, 1.4));
-    grow(19, "ice", 170, Area::around(at(450.0, 0.0), 165.0, 215.0), 0.9, (0.6, 2.2));
-    grow(20, "tuft", 500, Area::around(CAMP, 240.0, 210.0), 0.0, (0.6, 1.4));
+    grow(20, "ice-tree", 60, Area::around(at(400.0, 0.0), 200.0, 200.0), 0.4, (0.7, 1.6));
+    grow(19, "ice", 230, Area::around(at(450.0, 0.0), 165.0, 215.0), 0.9, (0.6, 2.2));
     out
 }
 
