@@ -25,10 +25,12 @@ function fading() {
   if (fade) return fade;
   const canvas=document.createElement("canvas"), pen=canvas.getContext("2d")!, light=pen.createRadialGradient(32,32,1,32,32,32);
   canvas.width=canvas.height=64;
-  for (const [part,much] of [[0,.85],[.12,.4],[.4,.12],[1,0]] as const) light.addColorStop(part,`rgba(255,214,140,${much})`);
+  for (const [part,much] of [[0,.9],[.12,.5],[.4,.16],[1,0]] as const) light.addColorStop(part,`rgba(255,190,96,${much})`);
   pen.fillStyle=light;
   pen.fillRect(0,0,64,64);
-  return fade=new THREE.CanvasTexture(canvas);
+  fade=new THREE.CanvasTexture(canvas);
+  fade.colorSpace=THREE.SRGBColorSpace;
+  return fade;
 }
 /** Round the lamp, and on the ground below it. In daylight neither can be seen. */
 const shines={map:undefined as THREE.Texture | undefined,blending:THREE.AdditiveBlending,depthWrite:false,transparent:true};
@@ -55,6 +57,7 @@ interface Standing {
   light: THREE.Mesh;
   /** From 0 to 1, as it is set down, and back when somebody takes it. */
   there: number;
+  at: readonly [x: number, z: number];
 }
 
 function build(parcel: Parcel): Standing {
@@ -68,7 +71,7 @@ function build(parcel: Parcel): Standing {
   halo??=new THREE.SpriteMaterial({...shines,fog:false,opacity:.75});
   pool??=new THREE.MeshBasicMaterial({...shines,opacity:.3,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
   const shine=new THREE.Sprite(halo), below=new THREE.Mesh(new THREE.CircleGeometry(1.1,24).rotateX(-Math.PI/2),pool);
-  shine.scale.setScalar(.62);
+  shine.scale.setScalar(.8);
   light.add(shine);
   below.position.y=.05;
   object.add(below);
@@ -91,7 +94,7 @@ function build(parcel: Parcel): Standing {
   object.add(what);
   // Each one stands its own way round.
   object.rotation.y=parcel.id*2.4;
-  return {parcel,object,flag:spots,light,there:0};
+  return {parcel,object,flag:spots,light,there:0,at:[parcel.x,parcel.z]};
 }
 
 /** The pennant: a long triangle that swings from the cane, and ripples to its end. */
@@ -109,13 +112,19 @@ function wave(flag: THREE.BufferAttribute,time: number,own: number) {
 export function drawLeft(scene: THREE.Scene,ground: (x: number,z: number) => number) {
   const all=new Map<number, Standing>();
   return (parcels: Parcel[],time: number,dt: number)=>{
+    const now=new Set(parcels.map(one=>one.id));
+    // Several left at one place stand round the first of them.
+    const beside=(one: Parcel)=>{
+      const before=parcels.filter(other=>other.id<one.id && Math.hypot(other.x-one.x,other.z-one.z)<.6).length;
+      return [one.x+.72*Math.sqrt(before)*Math.sin(before*2.4),one.z+.72*Math.sqrt(before)*Math.cos(before*2.4)] as const;
+    };
     for (const parcel of parcels) if (!all.has(parcel.id)) {
       const one=build(parcel);
+      one.at=beside(parcel);
       one.flag.needsUpdate=true;
       scene.add(one.object);
       all.set(parcel.id,one);
     }
-    const now=new Set(parcels.map(one=>one.id));
     for (const [id,one] of all) {
       const stays=now.has(id);
       one.there=approach(one.there,stays ? 1 : 0,dt,stays ? .16 : .09);
@@ -125,7 +134,7 @@ export function drawLeft(scene: THREE.Scene,ground: (x: number,z: number) => num
         all.delete(id);
         continue;
       }
-      const {x,z}=one.parcel;
+      const [x,z]=one.at;
       one.object.position.set(x,ground(x,z)-.01,z);
       one.object.scale.setScalar(Math.max(.02,one.there));
       wave(one.flag,time,id*1.7);
