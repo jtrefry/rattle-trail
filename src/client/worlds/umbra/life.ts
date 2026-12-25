@@ -182,8 +182,8 @@ export function mock(): Companion {
 // ---- The light in a rattle ----
 
 /** Every rattle here shines by the same light, on the same beat. */
-const shine=new THREE.MeshBasicMaterial({vertexColors:true,transparent:true,depthWrite:false,fog:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
-const halo=new THREE.PointsMaterial({map:SOFT,color:0x2dffb4,size:1.5,transparent:true,depthWrite:false,fog:false,blending:THREE.AdditiveBlending});
+const shine=new THREE.MeshBasicMaterial({vertexColors:true,transparent:true,depthWrite:false,fog:false,toneMapped:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
+const halo=new THREE.PointsMaterial({map:SOFT,color:0x2dffb4,size:1.3,toneMapped:false,transparent:true,depthWrite:false,fog:false,blending:THREE.AdditiveBlending});
 
 export function beatRattles(now: Now) {
   const dark=shade(now), beat=now.still ? .5 : 1-(clock(now)/.75)%1;

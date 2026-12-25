@@ -56,7 +56,7 @@ export const umbra: Painter={
       sky:fade(sky,0x4f63a6,0x02030a,dark),
       horizon:fade(horizon,0xc7bfdd,0x060812,dark),
       // Snakes feel warmth, so the dark is a little less dark for them.
-      fill:1.15*(1-dark)+(snake ? .5 : .3)*dark,
+      fill:1.15*(1-dark)+(snake ? .5 : .45)*dark,
       bounce:fade(bounce,0x8c7f96,0x0c1024,dark),
       haze:[30-14*dark,140-40*dark],
       lamp,
@@ -248,6 +248,7 @@ function somebody() {
   put(one,new THREE.CapsuleGeometry(.24,.55,6,14),line,0,.95,0);
   put(one,new THREE.BoxGeometry(.36,.3,.3),line,0,1.65,0);
   put(one,new THREE.BoxGeometry(.5,.05,.42),line,0,1.82,.05);
+  put(one,new THREE.BoxGeometry(.34,.3,.3),line,0,.36,0);
   for (const x of [-.24,.24]) put(one,new THREE.CylinderGeometry(.2,.2,.1,18),line,x,.2,0).rotation.z=Math.PI/2;
   put(one,new THREE.CapsuleGeometry(.055,.5,4,8),line,.38,1.3,.1).rotation.z=-.9;
   put(one,new THREE.CapsuleGeometry(.055,.5,4,8),line,-.34,.95,.05).rotation.z=-.25;
