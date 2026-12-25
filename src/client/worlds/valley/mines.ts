@@ -274,10 +274,10 @@ export const seam: Build=(at,{forest,sound})=>{
 
 /** They all shine. One of them hums. */
 export const hummingCrystal: Build=(at,{sound})=>{
-  const object=new THREE.Group(), clear=new THREE.MeshPhysicalMaterial({vertexColors:true,roughness:.12,clearcoat:1,emissive:0x1f5f86,emissiveIntensity:.5,transparent:true,opacity:.94});
+  const object=new THREE.Group(), clear=new THREE.MeshPhysicalMaterial({vertexColors:true,roughness:.12,clearcoat:1,emissive:0x1f5f86,emissiveIntensity:.3,transparent:true,opacity:.94});
   const own=clear.clone(), shards=Array.from({length:13},(_,i)=>{
     const turn=i*2.39996, out=i ? .09+.028*Math.sqrt(i)*3 : 0, tall=i ? .2+.34*speck(i,1)*(1-out*.8) : .5;
-    const shard=put(object,crystal(.028+.03*speck(i,2),tall,0x27506d,0xd3f0ff),i ? clear : own,out*Math.sin(turn),-.02,out*Math.cos(turn));
+    const shard=put(object,crystal(.028+.03*speck(i,2),tall,0x1d4460,0x9ccfe8),i ? clear : own,out*Math.sin(turn),-.02,out*Math.cos(turn));
     shard.rotation.set(out*1.5*Math.cos(turn),turn,-out*1.5*Math.sin(turn));
     return shard;
   });
@@ -294,8 +294,8 @@ export const hummingCrystal: Build=(at,{sound})=>{
     const [x,y,z]=toHands(at,now,scene,up,.55);
     one.position.set(x+shiver,y-.02,z);
     one.scale.setScalar(scene ? 1-.75*rise(3.4,4.4,scene.age) : 1);
-    own.emissiveIntensity=.8+.35*Math.sin(now.time*5)+2.2*loud;
-    now.lamp(at.x+x,at.y+.5+.8*y,at.z+z+.25,0x8fd4ff,1.4+4*loud);
+    own.emissiveIntensity=.7+.3*Math.sin(now.time*5)+1.9*loud;
+    now.lamp(at.x+x+.3,at.y+.95+.8*y,at.z+z+.5,0x8fd4ff,.8+2.4*loud);
     // The hum, as rings that go out from it.
     wave.forEach((ring,i)=>{
       const t=(now.time*.45+i/3)%1;

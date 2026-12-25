@@ -10,10 +10,11 @@ import type { Now } from "../painter.ts";
 import { matte, put, weld } from "../props.ts";
 import { PAGES } from "./pages.ts";
 import { sleeper } from "./sleeper.ts";
+import { SWEEP, swept, WAVE, WIDE } from "./wave.ts";
 import { picture, write } from "../ink.ts";
 
 /** One rack, in meters. */
-export const WIDE=.8, HIGH=2.7;
+export const HIGH=2.7;
 /** How deep the servers stand behind the frame. */
 const DEEP=.09;
 /** Plain racks come in this many kinds. */
@@ -30,14 +31,14 @@ const FACE=320, TALL=1080;
 let faces: THREE.MeshStandardMaterial | null=null;
 /** Every kind of rack, side by side in one picture, so that they all draw together. */
 export function rackLook() {
-  return faces??=new THREE.MeshStandardMaterial({roughness:.55,metalness:.15,map:picture(FACE*KINDS,TALL,pen=>{
+  return faces??=swept(new THREE.MeshStandardMaterial({roughness:.55,metalness:.15,map:picture(FACE*KINDS,TALL,pen=>{
     for (let kind=0;kind<KINDS;kind++) {
       pen.save();
       pen.translate(kind*FACE,0);
       drawRack(pen,kind);
       pen.restore();
     }
-  })});
+  })}));
 }
 
 function drawRack(pen: CanvasRenderingContext2D,kind: number) {
@@ -129,9 +130,6 @@ export function rackShape(kind: number) {
   return shape;
 }
 
-/** Light that runs down the hall: where it began, how far it has come, and how much of it there is, from 0 to 1. */
-export const WAVE={value:new THREE.Vector4(0,0,0,0)};
-
 /** The small lights of one rack. Which are lit, and when, follows from each rack's own `seed`. */
 export function rackLights() {
   const spots: number[]=[], corners: number[]=[], which: number[]=[], index: number[]=[];
@@ -148,28 +146,30 @@ export function rackLights() {
   const look=new THREE.ShaderMaterial({
     fog:true,uniforms:{...THREE.UniformsUtils.clone(THREE.UniformsLib.fog),time:{value:0},wave:WAVE},
     // Far away they stay about as wide as a dot of the screen, so they never flicker out.
-    vertexShader:`attribute vec2 corner; attribute float which, seed; uniform float time; uniform vec4 wave; varying vec3 tint;
+    vertexShader:`attribute vec2 corner; attribute float which, seed; uniform float time; varying vec3 tint; varying float shown;
+      ${SWEEP}
       #include <fog_pars_vertex>
       float roll(float n){ return fract(sin(n*12.9898+seed*78.233)*43758.5453); }
       void main(){
         vec4 mvPosition=viewMatrix*modelMatrix*instanceMatrix*vec4(position,1.);
-        float size=max(.007,-mvPosition.z*.0011);
+        // The end of the story: all dark, and then rack by rack from one of them, both ways.
+        float at=(modelMatrix*instanceMatrix*vec4(position,1.)).x, crest=max(0.,swept(at,0.,1.)-1.);
+        float size=max(.007,-mvPosition.z*.0011)*(1.+1.7*crest);
         mvPosition=viewMatrix*modelMatrix*instanceMatrix*vec4(position+vec3(corner*size,0.),1.);
         float kind=roll(which+.5), busy=roll(which+9.);
         float lit=busy<.45 ? 1. : step(.35,fract(time*(.3+1.4*busy)+roll(which+3.)));
         tint=(kind<.62 ? vec3(.25,1.,.5) : kind<.93 ? vec3(.3,.65,1.) : vec3(1.,.6,.15))*(.12+.95*lit);
-        // The end of the story: all dark, and then rack by rack from one of them, both ways.
-        float gone=wave.y-abs((modelMatrix*instanceMatrix*vec4(position,1.)).x-wave.x);
-        float full=smoothstep(0.,1.6,gone), crest=full*exp(-max(gone,0.)*.16);
-        tint=mix(tint,mix(vec3(.012),tint*.2+vec3(.45,1.15,.8)*(.55+1.5*crest),full),wave.z);
+        tint=mix(tint,tint*.2+vec3(.45,1.15,.8)*(.55+2.2*crest),wave.z);
+        shown=min(1.,swept(at,.015,0.));
         gl_Position=projectionMatrix*mvPosition;
         #include <fog_vertex>
       }`,
-    fragmentShader:`varying vec3 tint;
+    fragmentShader:`varying vec3 tint; varying float shown;
       #include <fog_pars_fragment>
       void main(){ gl_FragColor=vec4(tint,1.);
         #include <colorspace_fragment>
         #include <fog_fragment>
+        gl_FragColor.rgb*=shown;
       }`,
   });
   return {shape,look};

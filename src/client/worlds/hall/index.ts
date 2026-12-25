@@ -11,11 +11,12 @@ import { LOAD } from "../../burden.ts";
 import { rise, speck } from "../painter.ts";
 import type { Now, Painter, Stage } from "../painter.ts";
 import { limb, matte, put, swarm, weld } from "../props.ts";
-import { ASKS, drawScreen, drawSlot, HIGH, KINDS, oddRacks, rackLights, rackLook, rackShape, shelfSnake, SLOT_HIGH, stickNotes, takes, TANGLED, WAVE, WIDE } from "./racks.ts";
+import { ASKS, drawScreen, drawSlot, HIGH, KINDS, oddRacks, rackLights, rackLook, rackShape, shelfSnake, SLOT_HIGH, stickNotes, takes, TANGLED } from "./racks.ts";
 import { playing } from "../scene.ts";
 import { picture } from "../ink.ts";
 import { hearRobot, robot } from "./robot.ts";
 import { rackServer, SIZE } from "./server.ts";
+import { reached, swept, WAVE, WIDE } from "./wave.ts";
 import { ACROSS, beat, windowRack } from "./window.ts";
 
 /** Racks stand this far from the middle, and the ceiling this high. */
@@ -108,11 +109,9 @@ export const hall: Painter={
 function lamps(now: Now) {
   const scene=playing(now,"slot");
   if (!scene) return 1;
-  const near=Math.abs(now.focus.x-scene.x)/PACE;
-  return 1-.86*rise(0,.35,scene.age)*(1-rise(.2+near,1.5+near,scene.since("lights")));
+  const near=Math.abs(now.focus.x-scene.x);
+  return 1-.86*rise(0,.35,scene.age)*(1-rise(near+.6,near+7,reached(scene.since("lights"))));
 }
-/** How fast the light runs down the hall, in meters each second. */
-const PACE=17;
 
 /** Every camp has a fire. This one is behind the racks, in a box, and nobody mentions it. */
 function camp() {
@@ -154,15 +153,15 @@ function build({realm,group,sound,phone}: Stage) {
     for (const i of [1,4]) { pen.fillStyle="#ffffff"; pen.fillRect(i*128+10,3*128,108,3*128); }
   });
   for (const map of [tiles,over]) map.wrapS=THREE.RepeatWrapping;
-  strip(room,2*WALL,new THREE.MeshBasicMaterial({map:over,toneMapped:false}),0,CEILING,0,Math.PI/2);
+  strip(room,2*WALL,swept(new THREE.MeshBasicMaterial({map:over,toneMapped:false})),0,CEILING,0,Math.PI/2);
   // What runs along the whole hall is drawn all at once.
   const long=2*REACH*WIDE, pipes=new THREE.Group(), run=(shape: THREE.BufferGeometry,color: number,y: number,z: number)=>{ put(pipes,shape,matte(color,{roughness:.45}),0,y,z).castShadow=false; };
   for (const side of [-1,1]) {
     // Where the drawing stops there is only haze, and more hall behind it.
-    const end=put(room,new THREE.PlaneGeometry(2*WALL,CEILING),new THREE.MeshBasicMaterial({color:WHITE,toneMapped:false}),side*(REACH*WIDE-1),CEILING/2,0);
+    const end=put(room,new THREE.PlaneGeometry(2*WALL,CEILING),swept(new THREE.MeshBasicMaterial({color:WHITE,toneMapped:false})),side*(REACH*WIDE-1),CEILING/2,0);
     end.rotation.y=-side*Math.PI/2;
     end.castShadow=false;
-    const wall=strip(room,CEILING-HIGH,matte(0xf0f3f3,{roughness:.5}),0,(HIGH+CEILING)/2,side*WALL,0);
+    const wall=strip(room,CEILING-HIGH,swept(matte(0xf0f3f3,{roughness:.5})),0,(HIGH+CEILING)/2,side*WALL,0);
     if (side>0) wall.rotation.y=Math.PI;
     // The fiber runs along the top, in yellow, as it always does.
     run(new THREE.BoxGeometry(long,.1,.16),0xe3b23a,HIGH+.14,side*(WALL-.2));
@@ -171,6 +170,7 @@ function build({realm,group,sound,phone}: Stage) {
     for (const away of [1.06,1.34]) run(new THREE.BoxGeometry(long,.05,.02),0xaab3b8,CEILING-.3,side*(WALL-away));
   }
   for (const node of [...weld(pipes).children]) {
+    (node as THREE.Mesh).material=swept((node as THREE.Mesh).material as THREE.Material);
     node.frustumCulled=false;
     room.add(node);
   }
@@ -191,7 +191,7 @@ function build({realm,group,sound,phone}: Stage) {
     put(fittings,limb([[.9*side,CEILING-.27,side*(WALL-1.12)],[1.2*side,CEILING-.3,side*(WALL-.8)],[1.22*side,HIGH+.16,side*(WALL-.36)],[1.2*side,HIGH-.02,side*(WALL-.04)]],.02,.02,4,7),matte(0x3d7fb5)).castShadow=false;
   }
   for (const node of weld(fittings).children) {
-    const {geometry,material}=node as THREE.Mesh, all=swarm(small,geometry,material as THREE.Material,bays);
+    const {geometry,material}=node as THREE.Mesh, all=swarm(small,geometry,swept(material as THREE.Material),bays);
     for (let i=0;i<bays;i++) all.place(i,(i-bays/2)*BAY,0,0);
   }
   // The floor is polished every night, by something. Below it is everything once more, upside down.
@@ -208,7 +208,7 @@ function build({realm,group,sound,phone}: Stage) {
     // The flatter somebody looks at it, the more it shows.
     shader.fragmentShader=shader.fragmentShader.replace("#include <opaque_fragment>","diffuseColor.a=mix(.46,.93,pow(abs(dot(normalize(vViewPosition),normal)),.42));\n#include <opaque_fragment>");
   };
-  strip(room,2*WALL,polished,0,.02,0,-Math.PI/2);
+  strip(room,2*WALL,swept(polished),0,.02,0,-Math.PI/2);
 
   const most=4*REACH+4, lights=rackLights(), seeds=new THREE.InstancedBufferAttribute(new Float32Array(most),1);
   lights.shape.setAttribute("seed",seeds);
@@ -304,13 +304,13 @@ function build({realm,group,sound,phone}: Stage) {
     ASKS.color.setHex(ending || there.known.includes("slot") ? 0x59f08f : 0xffb04a).multiplyScalar(ending || now.still || time*1.3%1<.55 ? 1 : .15);
     // One light comes on, and then all of them, and then a name.
     const runs=ending ? ending.since("lights") : -1;
-    WAVE.value.set(slotX,Math.max(0,runs)*PACE,ending ? Math.max(rise(0,.25,ending.age)*ending.ending(3),0) : 0,0);
+    WAVE.value.set(slotX,reached(runs),ending ? Math.max(rise(0,.25,ending.age)*ending.ending(3),0) : 0,0);
     drawSlot(ending ? ending.since("name")>0 ? ending.by : "" : there.signed ?? "");
     if (ending) {
       const steps=[ending.age,runs,ending.since("name")], notes=[523,698,880,1047,1397];
       if (rang<1 && steps[0]!>0) { rang=1; sound.tone(150,.09,.16,"square",95); sound.rustle(.05,.2,1300); sound.tone(60,1.1,.1,"sine",31,.05); }
-      // A note for each rack that lights, as far as anybody can hear them.
-      while (rang>=1 && rang<26 && runs>(rang-1)*.17) { const k=rang-1; sound.tone(notes[k%5]!*(k%10>4 ? 2 : 1)/2,.5,.036*(1-k/30),"triangle"); rang++; }
+      // A note for every other rack that lights, as far as anybody can hear them.
+      while (rang>=1 && rang<26 && reached(runs)>(rang-1)*2*WIDE+.01) { const k=rang-1; sound.tone(notes[k%5]!*(k%10>4 ? 2 : 1)/2,.5,.036*(1-k/30),"triangle"); rang++; }
       if (rang<30 && steps[2]!>0) { rang=30; for (const [i,hz] of [349,440,523,698,880].entries()) sound.tone(hz,1.6,.034,"triangle",hz,.13*i); }
     } else rang=0;
 

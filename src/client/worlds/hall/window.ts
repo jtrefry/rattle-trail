@@ -8,7 +8,8 @@
 // Most of the lights down there blink as they please. Watch the others.
 import * as THREE from "three";
 import { matte, put, weld } from "../props.ts";
-import { HIGH, WIDE } from "./racks.ts";
+import { HIGH } from "./racks.ts";
+import { WIDE } from "./wave.ts";
 
 /** How many racks it takes the place of. */
 export const ACROSS=11;

@@ -20,7 +20,7 @@ import type { Build, Setting } from "./setting.ts";
 
 const V=THREE.Vector3;
 /** From the burrow, past whoever stands by the log, to the seats. */
-const WAY=[[44.3,37.0],[45.5,37.02],[46.5,36.93],[48,36.86],[49.4,36.8],[50.4,36.4],[50.9,35.5],[51,34.4]].map(([x,z])=>new V(x,0,z));
+const WAY=[[44.8,37.0],[46.0,37.02],[46.75,36.93],[48,36.86],[49.4,36.8],[50.4,36.4],[50.9,35.5],[51,34.4]].map(([x,z])=>new V(x,0,z));
 const path=new THREE.CatmullRomCurve3(WAY,false,"centripetal"), LONG=path.getLength();
 const PACE=.74;
 
@@ -124,6 +124,18 @@ function seats({forest,ground}: Setting,at: THREE.Vector3) {
   }
   pebbles.castShadow=pebbles.receiveShadow=true;
   object.add(pebbles);
+  // They pull the grass out of it, so that everybody can see the drum.
+  const blade=new THREE.Matrix4(), none=new THREE.Matrix4().makeScale(0,0,0);
+  for (const tuft of forest.surface.getObjectByName("grass")?.children ?? []) {
+    if (!(tuft instanceof THREE.InstancedMesh)) continue;
+    for (let i=0;i<tuft.count;i++) {
+      tuft.getMatrixAt(i,blade);
+      const {12:x,14:z}=blade.elements;
+      if (((x!-51.08)/1.36)**2+((z!-33.3)/1.08)**2>1) continue;
+      tuft.setMatrixAt(i,none);
+      tuft.instanceMatrix.needsUpdate=true;
+    }
+  }
   // A music stand of twigs, with a leaf on it. The leaf is upside down.
   const stand=new THREE.Group(), twigs=carpentry(stand,sawnPine(0x6b4a2d));
   twigs.finish();
@@ -137,8 +149,17 @@ function seats({forest,ground}: Setting,at: THREE.Vector3) {
   hole.scale.set(1.05,.95,1);
   put(mouth,loft(Array.from({length:29},(_,i): Ring=>{ const t=i/28*2*Math.PI, r=1+.07*Math.sin(3*t)+.05*Math.sin(5*t+1); return {at:[.31*Math.cos(t)*r,.17+.28*Math.sin(t)*r,.01-.05*Math.sin(t)],wide:.075+.03*speck(i%28,3),high:.07}; }),{around:10,open:true,up:[0,0,1]}),earth);
   for (let i=0;i<5;i++) put(mouth,loft(Array.from({length:7},(_,k): Ring=>{ const t=k/6; return {at:[(i-2)*.14+.1*Math.sin(t*4+i),.52-.1*Math.abs(i-2)*.6-.5*t*t*(.4+.3*speck(i,6)),.03+.09*t],wide:.021*(1.1-t),high:.021*(1.1-t)}; }),{around:8,up:[1,0,0]}),bark);
+  // The bank that it goes into. It comes down again behind, to the river.
+  const mound=new THREE.SphereGeometry(1,36,24), lumps=mound.attributes.position!, moss=mound.attributes.uv!;
+  for (let i=0;i<lumps.count;i++) {
+    const x=lumps.getX(i), y=lumps.getY(i), z=lumps.getZ(i), n=1+.07*Math.sin(5*x+3*z)+.05*Math.cos(7*z-4*x+3*y);
+    lumps.setXYZ(i,.82*x*n,-.12+.78*y*n,Math.min(-.015-.06*speck(i,4),-.34+.8*z*n));
+    moss.setXY(i,.36*x+.1,.3*z+.2*y);
+  }
+  mound.computeVertexNormals();
+  put(mouth,mound,standardSurface(maps.ground,{color:0xb9b48c,bumpScale:.1}));
   rest(mouth,1,.8,.01).position.z=.25;
-  place(mouth,45.32,37.02).rotation.y=Math.PI/2;
+  place(mouth,45.82,37.02).rotation.y=Math.PI/2;
   return object;
 }
 
@@ -149,7 +170,7 @@ export const concertGround: Build=(place,setting)=>{
   kit.visible=false;
   // Under the ground beside the burrow, up to its mouth, and then as the valley is.
   const seatAt=(x: number,z: number)=>BAND.find(({seat,high})=>high && Math.hypot(seat[0]-x,seat[1]-z)<.13)?.high ?? 0;
-  const floor=(x: number,z: number)=>ground(x,z)-(x<45.62 && z>36 ? Math.min(1.1,(45.62-x)*1.25) : 0)+seatAt(x,z);
+  const floor=(x: number,z: number)=>ground(x,z)-(x<46.12 && z>36 ? Math.min(1.1,(46.12-x)*1.25) : 0)+seatAt(x,z);
   let band: (Animal | null)[]=[], asked=false, played=0, was="";
   const spot=new V(), next=new V(), speed=new V(), eye=new V();
   const hide=()=>{ for (const one of band) if (one) one.object.visible=false; kit.visible=false; was=""; };
@@ -157,7 +178,7 @@ export const concertGround: Build=(place,setting)=>{
     if (asked) return;
     asked=true;
     band=BAND.map(()=>null);
-    BAND.forEach(({make},i)=>void make({ground:floor,position:new V(44.3,0,37),heading:Math.PI/2}).then(one=>{ one.object.visible=false; world.add(one.object); band[i]=one; }).catch(error=>console.error("Somebody from the band is missing",error)));
+    BAND.forEach(({make},i)=>void make({ground:floor,position:new V(44.8,0,37),heading:Math.PI/2}).then(one=>{ one.object.visible=false; world.add(one.object); band[i]=one; }).catch(error=>console.error("Somebody from the band is missing",error)));
   }
   /** Where one of them is, `t` seconds after the first set out, and whether they walk. */
   function walk(who: Player,t: number,nod: number,home: number,out: THREE.Vector3) {

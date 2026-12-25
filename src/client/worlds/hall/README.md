@@ -4,6 +4,7 @@ Straight ahead is more hallway. So is straight behind.
 
 - `index.ts`: the room, the light, and what stands in it. Start at `build`, where the two ends of the hall are made to match.
 - `racks.ts`: the racks, their small lights, and the few that are not like the others.
+- `wave.ts`: the light that runs down the hall, once.
 - `window.ts`: what is outside the one window, which is more.
 - `robot.ts`: the robot, and what it is doing. It only works here. `robot-body.ts` is what it is made of.
 - `server.ts`: one server. There are a great many. Somebody has to carry the last one, and `src/client/burden.ts` puts it in their arms.

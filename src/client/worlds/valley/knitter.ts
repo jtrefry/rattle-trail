@@ -304,6 +304,8 @@ export const bush: Build=(at,setting)=>{
   const coat=foldedCoat(), stick=carvedStaff();
   coat.visible=stick.visible=false;
   setting.scene.add(coat,stick);
+  setting.warm(coat);
+  setting.warm(stick);
   const flames=Array.from({length:7},(_,i)=>{ const one=makeFlame({open:true}), a=i*2.39996, far=i ? .14+.17*speck(i,8) : 0; one.position.set(far*Math.sin(a),0,far*Math.cos(a)); one.scale.setScalar(.01); object.add(one); return one; });
   // Clods that fall in as the ground goes.
   const clods=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1,1),standardSurface(forest.maps.dirt,{color:0x7a6550}),46), clod=new THREE.Object3D();
