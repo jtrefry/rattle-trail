@@ -14,7 +14,7 @@ import { playing } from "../scene.ts";
 import { play } from "./band.ts";
 import { haze } from "./moments.ts";
 import { BEAT } from "./score.ts";
-import { cry, echoes, heard, shade, X } from "./waves.ts";
+import { cry, echoes, shade, X } from "./waves.ts";
 
 /** The small moon, the middle one, and the great one: how large its stone is, its color in the sky, its note, and its vent. As in `organ.rt` and `sky.ts`. */
 export const MOONS=[
@@ -53,17 +53,23 @@ const stones: (THREE.MeshStandardMaterial | undefined)[]=[];
 function glowing(which: number): THREE.MeshStandardMaterial {
   const known=stones[which];
   if (known) return known;
-  const wide=96, dots=new Uint8Array(4*wide*wide), base=new THREE.Color(MOONS[which]!.color), deep=base.clone().multiplyScalar(.34), shade=new THREE.Color();
-  for (let i=0;i<wide*wide;i++) {
-    shade.copy(base).lerp(deep,face(which,2*(i%wide+.5)/wide-1,2*(Math.floor(i/wide)+.5)/wide-1)[1]).convertLinearToSRGB();
-    dots.set([255*shade.r,255*shade.g,255*shade.b,255],4*i);
-  }
-  const map=new THREE.DataTexture(dots,wide,wide);
-  map.colorSpace=THREE.SRGBColorSpace;
-  map.magFilter=THREE.LinearFilter;
-  map.minFilter=THREE.LinearMipmapLinearFilter;
-  map.generateMipmaps=map.needsUpdate=true;
-  const look=new THREE.MeshStandardMaterial({map,emissiveMap:map,emissive:0xffffff,emissiveIntensity:0,roughness:.86});
+  // The stones that hold it have a color of their own: they use a corner of the same picture, which is white by day and never shines.
+  const wide=96, base=new THREE.Color(MOONS[which]!.color), deep=base.clone().multiplyScalar(.34), shade=new THREE.Color();
+  const [map,shines]=[1,0].map(corner=>{
+    const dots=new Uint8Array(4*wide*wide);
+    for (let i=0;i<wide*wide;i++) {
+      const x=2*(i%wide+.5)/wide-1, y=2*(Math.floor(i/wide)+.5)/wide-1;
+      if (Math.hypot(x,y)>1.12) shade.setScalar(corner); else shade.copy(base).lerp(deep,face(which,x,y)[1]).convertLinearToSRGB();
+      dots.set([255*shade.r,255*shade.g,255*shade.b,255],4*i);
+    }
+    const one=new THREE.DataTexture(dots,wide,wide);
+    one.colorSpace=THREE.SRGBColorSpace;
+    one.magFilter=THREE.LinearFilter;
+    one.minFilter=THREE.LinearFilter;
+    one.needsUpdate=true;
+    return one;
+  });
+  const look=new THREE.MeshStandardMaterial({map:map!,emissiveMap:shines!,vertexColors:true,emissive:0xffffff,emissiveIntensity:0,roughness:.86});
   look.onBeforeCompile=echoes(1.4);
   look.customProgramCacheKey=()=>"moon";
   return stones[which]=look;
@@ -90,7 +96,11 @@ export function moonStone(which: number): THREE.Group {
   disc.rotation.x=-.2;
   one.add(disc);
   // Two stones hold it where it is.
-  for (const side of [-1,1]) put(one,rock(.24+.12*wide,which*5+side+60,{color:0x5c5674,top:0xa094ac,detail:2}),heard(0xffffff,{vertexColors:true},1),side*.55*wide,.04,.02).scale.y=.8;
+  for (const side of [-1,1]) {
+    const stone=rock(.24+.12*wide,which*5+side+60,{color:0x5c5674,top:0xa094ac,detail:2}), corners=stone.attributes.position!.count;
+    stone.setAttribute("uv",new THREE.BufferAttribute(new Float32Array(2*corners).fill(.01),2));
+    put(one,stone,look,side*.55*wide,.04,.02).scale.y=.8;
+  }
   return one;
 }
 

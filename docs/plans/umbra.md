@@ -32,7 +32,7 @@ These were decided while building it:
 - **In the Quiet every trunk has knots,** and whoever claps is looked at from all of them at once.
 - **The Organ is played with boots.** Three vents lie in front of it, each with a moon of stone. The order is small, middle, great, and a chalk slate beside the trail shows it: the moons cross the giant, with a boot under each. Everybody's feet count, so that friends can play it together. A moon that is right shines and hums until the Organ plays, or forgets after ninety seconds. A wrong one gives a sour note, and it begins again.
 - **The Organ asks, and its last pipe answers.** It plays a tune, and knocks *shave and a haircut* on its own pipes. The last pipe gives the *two bits* by opening. There is no button.
-- **A lamplighter is a lantern.** Each paper husk has a seed inside, and a sound that passes lights the seed for two seconds.
+- **A lamplighter is a lantern.** Each paper husk has a seed inside, and a sound that passes lights the seed for two seconds. Whoever has watched them can sing to one in the dark, with the lamp out: it lights up with all of its neighbors, and the ground lies in warm light until the song is over.
 
 ## The true idea: your eyes do not see the world, your brain builds it
 

@@ -493,8 +493,8 @@ function crowd(kind: string,at: Crowd["at"],model: Model,parent: THREE.Object3D)
       herded.customDepthMaterial=shadow;
       herded.onBeforeShadow=()=>{ all=herded.count; herded.count=one.near; };
       herded.onAfterShadow=()=>{ herded.count=all; };
-      // Only its shadow can be seen.
-      if (into===one.casts) { herded.onBeforeRender=()=>{ all=herded.count; herded.count=0; }; herded.onAfterRender=()=>{ herded.count=all; }; }
+      // Only its shadow can be seen, or only the shadows of those that are behind the player.
+      if (herded.castShadow) { herded.onBeforeRender=()=>{ all=herded.count; if (into===one.casts || herded.userData.unseen) herded.count=0; }; herded.onAfterRender=()=>{ herded.count=all; }; }
       if (airy || into!==one.parts) herded.raycast=()=>{};
       parent.add(herded);
       into.push({mesh:herded,herd:herd(herded),local:mesh.matrixWorld.clone()});

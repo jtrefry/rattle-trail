@@ -57,8 +57,10 @@ export function herd(mesh: THREE.InstancedMesh) {
     /** Draw those that can be seen. */
     show(sight: Sight) {
       let n=0;
+      mesh.userData.unseen=true;
       for (let i=0;i<count;i++) {
-        if (i>=always && !sight.sees(places[3*i]!,places[3*i+1]!,places[3*i+2]!)) continue;
+        if (sight.sees(places[3*i]!,places[3*i+1]!,places[3*i+2]!)) mesh.userData.unseen=false;
+        else if (i>=always) continue;
         for (const {drawn,all,size} of each) for (let k=0;k<size;k++) drawn.array[n*size+k]=all[i*size+k]!;
         n++;
       }
