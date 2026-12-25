@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 // Builds the browser code. The snake's shape comes from src/snake-model.
+import {realpathSync} from "node:fs";
 import {fileURLToPath} from "node:url";
 import {build,context} from "esbuild";
 
@@ -13,7 +14,8 @@ export const ourSnake={name:"our-snake",setup(task) {
   // With "?own" it is the package's file even where we have one instead.
   task.onResolve({filter:/^animal:/},({path})=>{
     const [file,own]=path.slice(7).split("?");
-    return {path:here("node_modules/procedural-animals/src/"+file),suffix:own ? "?own" : ""};
+    // Its real path, as for every other file. A second copy would go in if node_modules is a link.
+    return {path:realpathSync(here("node_modules/procedural-animals/src/"+file)),suffix:own ? "?own" : ""};
   });
   task.onLoad({filter:/procedural-animals\/src\/species\/snake\/(sculpt|regions)\.js$/},({path,suffix})=>suffix ? null : {
     contents:`export * from "./src/snake-model/${path.split("/").at(-1).replace(".js",".ts")}";`,resolveDir:here(".")});
