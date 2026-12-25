@@ -5,6 +5,7 @@
 
 pub mod activity;
 pub mod balance;
+pub mod book;
 pub mod clock;
 pub mod fishing;
 pub mod found;

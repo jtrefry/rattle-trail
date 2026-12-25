@@ -481,6 +481,10 @@ pub struct Run {
     pub bundle: Vec<&'static str>,
     /// The moment this player is staying for.
     pub holding: Option<Holding>,
+    /// How often they have done each thing, on any run.
+    pub tally: Counts,
+    /// When they last met somebody new for the journal.
+    pub met_at: f64,
     /// A snake has kept them company already.
     pub warmed: bool,
     pub shown: Shown,
@@ -518,6 +522,8 @@ impl Default for Run {
             pack: Vec::new(),
             bundle: Vec::new(),
             holding: None,
+            tally: Counts::new(),
+            met_at: 0.0,
             warmed: false,
             shown: Shown::default(),
             flair: String::new(),
@@ -1085,6 +1091,7 @@ impl Game {
         if new_ground {
             self.deed(key, &[("ground", 1.0)], pay(1.0, 0.0), "");
             self.reach_landmark(key, at);
+            self.reach_place(key);
         }
         for glint in picked {
             self.pick_up(key, glint.find, glint.at, night);
@@ -1460,6 +1467,7 @@ fn dress(player: &mut Player, profile: &Profile) {
     player.run.known = profile.known.clone();
     player.run.visits = profile.visits.clone();
     player.run.found = profile.finds.clone();
+    player.run.tally = profile.tally.clone();
     player.run.fallen = profile.fallen.clone();
     let level = player.snake.as_ref().map(|snake| {
         let id = if snake.id.is_empty() { "local" } else { snake.id.as_str() };

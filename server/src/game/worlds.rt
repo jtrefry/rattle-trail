@@ -20,6 +20,7 @@ pub mod valley;
 pub mod vesper;
 pub mod yon;
 
+use super::book::Pages;
 use super::goods::Set;
 use super::land::{Land, Thing};
 use super::lasting::Sort;
@@ -75,6 +76,8 @@ pub struct World {
     pub moments: &'static [Moment],
     /// What players can plant, build, or leave here. See `lasting.rt`.
     pub lasting: &'static [Sort],
+    /// What the journal says of it, in `worlds/NAME/pages.rt`.
+    pub pages: Option<&'static Pages>,
     /// What a world has if its air cannot be breathed.
     pub far: Option<&'static Far>,
 }

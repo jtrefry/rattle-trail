@@ -6,6 +6,8 @@
 //!
 //! What the two share is in `hither.rt`: start there, at `height`.
 
+pub mod pages;
+
 use super::hither::{filled, gap, height, MERGED, ONE_OF_EACH, YEAR};
 use super::{Air, Area, Creature, Den, Door, Far, Place, Ring, Site, Walls, World};
 use crate::game::land::{scatter, thing, Scatter, Thing};
@@ -49,6 +51,7 @@ pub static WORLD: World = World {
     gravity: 0.96,
     moments: &MOMENTS,
     lasting: &[],
+    pages: Some(&pages::PAGES),
     far: Some(&Far {
         camp: CAMP,
         breathes: true,

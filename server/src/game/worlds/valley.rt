@@ -5,6 +5,8 @@
 //! which draws the same map in the browser: change both together.
 //! `tests/map.mjs` compares them.
 
+pub mod pages;
+
 use std::sync::OnceLock;
 
 use super::mines::mines;
@@ -184,6 +186,7 @@ pub static WORLD: World = World {
     gravity: 1.0,
     moments: &MOMENTS,
     lasting: &LASTING,
+    pages: Some(&pages::PAGES),
     far: None,
 };
 

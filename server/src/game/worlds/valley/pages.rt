@@ -1,0 +1,281 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+//! What the journal says of the valley: home, which every other page is
+//! compared with.
+
+use crate::game::book::{body, seen, understood, watched, Being, Body, Life, Pages, Shape, Spin};
+use crate::game::moments::{Moment, When};
+
+/// After the sun has gone, and before it thinks of coming back.
+const AFTER_DARK: When = When::Phase(0.70, 0.95);
+
+pub static PAGES: Pages = Pages {
+    line: "It is where the hot water is, and the rattlesnakes know your boots.",
+    beside: &[
+        ("The sun looks", "as wide as your thumbnail, at arm's length", "that is this one"),
+        ("A year is", "365 days", "this is home"),
+        ("You weigh", "what you weigh", "nobody is asking"),
+        ("The air is", "free", "you could look a little more grateful"),
+    ],
+    star: "One yellow sun, one gray Moon, and a planet that leans over a little, so that summer has to take turns. It took us six other worlds to notice how odd this is.",
+    real: "All of it. This is the page that the other pages are true or stretched against.",
+    bent: "A day here takes twenty-nine minutes. You have things to do.",
+    bring: &[
+        ("Boots", "because everybody here is about ankle high"),
+        ("A lamp", "for the mines, and for after dark"),
+        ("Good manners", "because you are the one who is passing through"),
+    ],
+    sky: "The one you know.",
+    air: "Free, and all round you. You will miss it.",
+    danger: "Rattlesnakes, who would like you to go round.",
+    hours: &[
+        (0.0, "It is early. The good rocks are still cold, and nobody is on them yet."),
+        (0.25, "It is the middle of the day."),
+        (0.55, "It is evening. The rocks are warm, and taken."),
+        (0.70, "It is night. The Moon is up, and so is everybody with a rattle."),
+        (0.95, "It is nearly morning."),
+    ],
+    story: ("The Mitten Problem", "What does a rattlesnake want with a mitten?"),
+    wobble: "you live here too? since when",
+    places: &[
+        ("pine-ridge", "The way in for people who like a view with their worry."),
+        ("cedar-run", "The way in for people who have read the leaflet."),
+        ("miners-bend", "The way in for people who were told not to."),
+        ("three-forks", "Three trails meet here. Nobody has ever regretted the one they took, because nobody goes back to check."),
+        ("west-cabin", "A stove, a cup, a hatch in the floor, and a porch that no snake will cross. It is a matter of honor."),
+        ("east-cabin", "Just like the other one, but with the river behind you. That is worth a chair by the fire."),
+        ("echo-cave", "Say something. It says it back, a little wiser."),
+        ("bat-cave", "The bats are asleep. They would like that to go on."),
+        ("bear-cave", "There is no bear. There is a nest, and it is better made than your bed."),
+        ("north-ford", "The river, where it is only as deep as your second thoughts."),
+        ("middle-ford", "The way across that everybody takes. The snakes know that everybody takes it."),
+        ("south-ford", "The quiet way across. The trout would like you to use one of the others."),
+        ("far-north", "The wind lives here. It is only a small corner, but it gets a lot out of it."),
+        ("far-middle", "It is halfway. It has been halfway for as long as anybody can remember."),
+        ("far-south", "A bend, on its own. It says that it prefers it."),
+        ("north-gate", "A gold gate, and a bench, and an ache in both legs."),
+        ("sunrise-gate", "The gate that the sun comes up through. It does this every day, and people still clap."),
+        ("south-gate", "The last gate. Somebody has worn the bench smooth by being glad to sit on it."),
+    ],
+    lives: LIVES,
+    system: SYSTEM,
+};
+
+const LIVES: &[Life] = &[
+    Life {
+        id: "diamondback",
+        name: "Diamondbacks",
+        kind: Being::Snake,
+        model: "diamondback",
+        needs: &[("hunt", "mouse"), ("wait beside", "pine")],
+        steps: &[
+            Moment { range: 9.0, ..seen("diamondback-1", "Diamondbacks", "diamondback", "Brown, coiled, and already looking at you. The noise is for you as well.") },
+            Moment {
+                range: 9.0,
+                hold: 4.0,
+                says: "It does not want to bite you. That is its dinner, and you are far too big for it. It wants you to go round, and the rattle is how it asks.",
+                hint: "Watch one from where it cannot reach.",
+                wobble: "we do the apologizing. you stood on us",
+                ..watched("diamondback-2", "Diamondbacks", "diamondback")
+            },
+            Moment {
+                hold: 3.0,
+                when: &[When::Holding("")],
+                says: "On the staff it weighs about as much as a full kettle, and it is a good deal calmer than you are. It feels the ground through its jaw. Walk softly, and you are weather. Run, and you are lunch with boots on.",
+                hint: "Lift one on the walking stick, and carry it for a moment.",
+                ..understood("diamondback-3", "Diamondbacks", "diamondback")
+            },
+        ],
+    },
+    Life {
+        id: "mouse",
+        name: "Deer mice",
+        kind: Being::Creature,
+        model: "mouse",
+        needs: &[("eat the seed of", "pine")],
+        steps: &[
+            Moment { range: 4.5, ..seen("mouse-1", "Deer mice", "mouse", "It stops dead when you look at it. It thinks that this works.") },
+            Moment {
+                range: 4.5,
+                hold: 6.0,
+                when: &[When::Still],
+                says: "It washes its whiskers whenever it is worried. It has very clean whiskers.",
+                hint: "Keep still near one until it forgets about you.",
+                ..watched("mouse-2", "Deer mice", "mouse")
+            },
+            Moment {
+                range: 4.5,
+                hold: 6.0,
+                when: &[When::Crouched],
+                says: "Mice go where the seeds are, and snakes go where the mice are, and you were about to go there too. Where there are mice, look twice.",
+                hint: "Get down to where a mouse lives, and look at it from there.",
+                ..understood("mouse-3", "Deer mice", "mouse")
+            },
+        ],
+    },
+    Life {
+        id: "lizard",
+        name: "Fence lizards",
+        kind: Being::Creature,
+        model: "lizard",
+        needs: &[],
+        steps: &[
+            Moment { range: 4.5, ..seen("lizard-1", "Fence lizards", "lizard", "A small gray lizard, doing press-ups on a log. It is not for exercise. It is for you to see.") },
+            Moment {
+                range: 4.5,
+                hold: 6.0,
+                when: &[When::Still],
+                says: "It is as warm as whatever it is lying on, and no warmer. So it has strong opinions about where to lie, and it is always right.",
+                hint: "Keep still near one until it forgets about you.",
+                ..watched("lizard-2", "Fence lizards", "lizard")
+            },
+            Moment {
+                range: 4.5,
+                hold: 6.0,
+                when: &[When::Crouched, When::Phase(0.0, 0.7)],
+                says: "The best stone at midday is the best stone for everybody. Before you sit on it, ask yourself who else likes to be warm.",
+                hint: "In the daytime, get down low beside one, and put a hand on what it is lying on.",
+                ..understood("lizard-3", "Fence lizards", "lizard")
+            },
+        ],
+    },
+    Life { id: "frog", name: "Bullfrogs", kind: Being::Creature, model: "frog", needs: &[("tell on", "diamondback")], steps: &[] },
+    Life {
+        id: "trout",
+        name: "Trout",
+        kind: Being::Creature,
+        model: "trout",
+        needs: &[],
+        steps: &[
+            seen("trout-1", "Trout", "trout", "A long shadow in the river, facing upstream, and going nowhere on purpose."),
+            Moment {
+                hold: 8.0,
+                when: &[When::Still],
+                says: "It keeps its nose to the current and lets the river bring its dinner. It has been swimming all day, and it has not gone a yard.",
+                hint: "Keep still in the shallows of the river.",
+                ..watched("trout-2", "Trout", "trout")
+            },
+            Moment {
+                hold: 2.0,
+                when: &[When::Did("fish", 1.0)],
+                says: "A splash scares one of them, and that one tells the rest. The best hiker at a river is the one who has been there so long that they have stopped being news.",
+                hint: "Land a fish, and then come back and stand in the river. They will have heard about it.",
+                ..understood("trout-3", "Trout", "trout")
+            },
+        ],
+    },
+    Life {
+        id: "pine",
+        name: "Ponderosa pines",
+        kind: Being::Plant,
+        model: "pine",
+        needs: &[],
+        steps: &[
+            Moment { range: 4.0, ..seen("pine-1", "Ponderosa pines", "pine", "A big, orange, patient tree. Put your nose to the bark. Go on. Nobody is looking.") },
+            Moment {
+                range: 4.0,
+                hold: 6.0,
+                says: "It smells of vanilla. Nobody asked it to. The bark is as thick as your arm, so a fire can go by underneath, and the tree only has to stand there.",
+                hint: "Stay beside one, and take your time.",
+                ..watched("pine-2", "Ponderosa pines", "pine")
+            },
+            Moment {
+                range: 4.0,
+                hold: 4.0,
+                when: &[When::Crouched],
+                says: "Dry needles, a warm trunk, and a good view of the trail. If you were a rattlesnake, you would never leave. Go round the side with the sun on it.",
+                hint: "Get down by the roots, and think like somebody shorter.",
+                ..understood("pine-3", "Ponderosa pines", "pine")
+            },
+        ],
+    },
+    Life {
+        id: "thunder",
+        name: "Old Thunder",
+        kind: Being::Snake,
+        model: "thunder",
+        needs: &[],
+        steps: &[
+            Moment { range: 24.0, ..seen("thunder-1", "Old Thunder", "thunder", "You took it for a hill. It is taking you for something, too.") },
+            Moment {
+                range: 20.0,
+                hold: 8.0,
+                says: "It has outgrown its skin again. It is itchy, it is cross, and it is only awake for a few minutes. Everybody has mornings like that.",
+                hint: "The next time that it is awake, stay near. Not too near.",
+                ..watched("thunder-2", "Old Thunder", "thunder")
+            },
+            Moment {
+                range: 20.0,
+                hold: 4.0,
+                when: &[When::Did("omen", 1.0)],
+                says: "The ground is red before it strikes, and never after. It is the only snake in the valley that tells you exactly where. That is what good manners look like at that size.",
+                hint: "See a great event through to the end. Then go and find it again.",
+                wobble: "grandmother is a light sleeper",
+                ..understood("thunder-3", "Old Thunder", "thunder")
+            },
+        ],
+    },
+    Life {
+        id: "stag",
+        name: "The Ghost Stag",
+        kind: Being::Creature,
+        model: "stag",
+        needs: &[],
+        steps: &[
+            Moment { range: 20.0, ..seen("stag-1", "The Ghost Stag", "stag", "A stag, with the trees showing through it. It nodded first, so really you have to nod back.") },
+            Moment {
+                range: 12.0,
+                hold: 10.0,
+                says: "It walks the old trail, and not the new one. There is sixty years between them, and about a yard.",
+                hint: "The next time that it is out, walk beside it.",
+                ..watched("stag-2", "The Ghost Stag", "stag")
+            },
+            Moment {
+                range: 12.0,
+                hold: 4.0,
+                when: &[When::Did("omen", 1.0), When::Crouched],
+                says: "It leaves no tracks at all. You check, very carefully, and then you see that it is checking yours.",
+                hint: "Look at the ground where it has just been.",
+                ..understood("stag-3", "The Ghost Stag", "stag")
+            },
+        ],
+    },
+    Life {
+        id: "bee",
+        name: "Honeybees",
+        kind: Being::Creature,
+        model: "honey",
+        needs: &[],
+        steps: &[
+            Moment { range: 6.0, ..seen("bee-1", "Honeybees", "honey", "A hollow stump, humming to itself, in several thousand voices.") },
+            Moment {
+                range: 5.0,
+                hold: 8.0,
+                when: &[When::Still],
+                says: "When one of them finds flowers, she comes home and dances the way there. Nobody laughs. They just go.",
+                hint: "Keep still beside the hum.",
+                ..watched("bee-2", "Honeybees", "honey")
+            },
+            Moment {
+                range: 5.0,
+                hold: 5.0,
+                when: &[AFTER_DARK, When::Crouched],
+                says: "At night they are all at home, and all awake, and the whole stump is as warm as a hand. It is forty thousand of them, keeping one another company.",
+                hint: "Come back after dark, and get down close.",
+                ..understood("bee-3", "Honeybees", "honey")
+            },
+        ],
+    },
+];
+
+const SYSTEM: &[Body] = &[
+    Body { size: 2.4, paint: ("#f2c14e", "#b9782a"), line: "Yellow, reliable, and never once late.", ..body("sun", "The Sun", Shape::Sun, "") },
+    Body { away: 4.6, size: 0.35, turns: 0.0114, starts: 0.6, line: "Small, bare, and always in a hurry.", paint: ("#b9a78f", "#5f5446"), ..body("mercury", "Mercury", Shape::World, "sun") },
+    Body { away: 6.7, size: 0.7, turns: 0.0045, starts: 0.2, line: "It looks lovely from here. It would melt your boots.", paint: ("#e6cf9a", "#927443"), ..body("venus", "Venus", Shape::World, "sun") },
+    Body { away: 9.4, size: 0.75, turns: 0.0027, starts: 0.9, spin: Spin::Day(0.95, 0.70), paint: ("#6fa3b8", "#2d4a4f"), ..body("valley", "Home", Shape::World, "sun") },
+    Body { away: 1.7, size: 0.24, turns: 0.036, starts: 0.1, line: "It has only ever shown us the one side. We have stopped asking.", paint: ("#d6d2c6", "#6b685f"), ..body("moon", "The Moon", Shape::Moon, "valley") },
+    Body { away: 12.6, size: 0.5, turns: 0.0015, starts: 0.4, line: "Red, cold, and nobody there but robots. They seem happy.", paint: ("#c9694a", "#622f22"), ..body("mars", "Mars", Shape::World, "sun") },
+    Body { away: 17.4, size: 1.9, turns: 0.00023, starts: 0.75, line: "It catches the comets that were meant for us. Say thank you.", paint: ("#d9b48a", "#8a5a3f"), ..body("jupiter", "Jupiter", Shape::Giant, "sun") },
+    Body { away: 23.0, size: 1.6, turns: 0.0001, starts: 0.05, line: "It is the one that everybody can draw.", paint: ("#e3cf9f", "#8f7748"), ..body("saturn", "Saturn", Shape::Giant, "sun") },
+];

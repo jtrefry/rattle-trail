@@ -8,6 +8,8 @@
 //! top. The roots of the great trees stand above the fog, so they are the
 //! roads, and `dry` says how far from one it is safe to stray. Start there.
 
+pub mod pages;
+
 use super::{near_line, Air, Area, Creature, Den, Door, Far, Place, Ring, Site, Walls, World};
 use crate::game::goods::{find, Place as Where, Set};
 use crate::game::land::{scatter, thing, Scatter, Thing};
@@ -95,6 +97,7 @@ pub static WORLD: World = World {
     gravity: 0.51,
     moments: &MOMENTS,
     lasting: &[],
+    pages: Some(&pages::PAGES),
     far: Some(&Far {
         camp: CAMP,
         breathes: true,

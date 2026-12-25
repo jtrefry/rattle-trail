@@ -1,0 +1,807 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+//! The journal, on the server: how a world describes its own pages, how a
+//! player comes to know who lives there, and which words they are sent.
+//!
+//! The words belong to the worlds: `worlds/NAME/pages.rt`. A page is only ever
+//! sent what this player has found. Of the rest it hears that something is
+//! there, and of a secret with no hint not even that.
+//!
+//! `docs/architecture/journal.md` says how to add to it.
+
+use super::goods::LANDMARKS;
+use super::legend::{pay, Profile};
+use super::moments::{moment, At, Gives, Kind, Moment, When};
+use super::out::{array, Out};
+use super::pack::TONICS;
+use super::shapes::Book;
+use super::state::{Game, Key, Player};
+use super::util::{dist, Pt};
+use super::worlds::valley::{pine_pocket, river};
+use super::worlds::{of, World, WORLDS};
+use std::f64::consts::TAU;
+
+/// Everything the journal says of a world.
+pub struct Pages {
+    /// One sentence, as a hiker would say it to a friend.
+    pub line: &'static str,
+    /// Compared with home: of what, here, and there.
+    pub beside: &'static [(&'static str, &'static str, &'static str)],
+    /// Its star, and why the world is like this.
+    pub star: &'static str,
+    /// What is real science, and where we bent it.
+    pub real: &'static str,
+    pub bent: &'static str,
+    /// What to pack, and why.
+    pub bring: &'static [(&'static str, &'static str)],
+    /// For somebody at the ring, who has not gone yet.
+    pub sky: &'static str,
+    pub air: &'static str,
+    pub danger: &'static str,
+    /// What its clock says, from each share of its year on. The first is at 0.
+    pub hours: &'static [(f64, &'static str)],
+    /// Its story, and the question it asks.
+    pub story: (&'static str, &'static str),
+    pub wobble: &'static str,
+    /// A line for each of its places, by the place's id.
+    pub places: &'static [(&'static str, &'static str)],
+    pub lives: &'static [Life],
+    /// Its star, and all that goes round it.
+    pub system: &'static [Body],
+}
+
+/// A creature, a plant, or a kind of snake. There are three steps in knowing
+/// one: seen, watched, and understood. Each is a moment, called `ID-1`,
+/// `ID-2`, and `ID-3`, and tells its own words.
+pub struct Life {
+    pub id: &'static str,
+    pub name: &'static str,
+    pub kind: Being,
+    /// What the page draws, and what somebody has to be near: a creature or a
+    /// kind of thing by its name, a snake by its finish, or one of `NEARBY`.
+    pub model: &'static str,
+    /// Who it depends on, and how, such as `("eats", "bell")`.
+    pub needs: &'static [(&'static str, &'static str)],
+    /// The steps that are not among the world's own moments. One that is
+    /// there, with the same id, takes the place of one here.
+    pub steps: &'static [Moment],
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Being {
+    Creature,
+    Plant,
+    Snake,
+}
+
+/// Names for what stands in no list of its own.
+pub const NEARBY: [&str; 9] = ["source", "giant", "diamondback", "mouse", "lizard", "trout", "pine", "thunder", "stag"];
+
+/// A star, a planet, or a moon.
+#[derive(Clone, Copy)]
+pub struct Body {
+    pub id: &'static str,
+    pub name: &'static str,
+    /// What a hiker would say of it. A world that has pages needs none.
+    pub line: &'static str,
+    pub shape: Shape,
+    /// What it goes round, by its id. The middle of a system goes round nothing.
+    pub around: &'static str,
+    /// How far out, and how wide, as the map draws them.
+    pub away: f64,
+    pub size: f64,
+    /// How often it goes round in one year of this world's clock, and where
+    /// it is when that begins, from 0 to 1.
+    pub turns: f64,
+    pub starts: f64,
+    /// How stretched its path is, and when it is nearest, from 0 to 1.
+    pub stretch: f64,
+    pub nearest: f64,
+    /// How the light falls on it.
+    pub spin: Spin,
+    /// Its two colors.
+    pub paint: (&'static str, &'static str),
+}
+
+#[derive(Clone, Copy, PartialEq)]
+pub enum Shape {
+    Sun,
+    World,
+    /// Striped, and very large.
+    Giant,
+    Moon,
+}
+
+/// Where the ring stands on a world, so that its map can show the hour there.
+#[derive(Clone, Copy, PartialEq)]
+pub enum Spin {
+    /// Nobody has a ring there.
+    Free,
+    /// Always the same side toward what it goes round. The ring is this share
+    /// of the way round from the middle of that side.
+    Locked(f64),
+    /// It has days: the ring sees the sun come up, and go down, at these
+    /// shares of the clock.
+    Day(f64, f64),
+}
+
+/// The plainest body, for a system to change what it needs to.
+pub const fn body(id: &'static str, name: &'static str, shape: Shape, around: &'static str) -> Body {
+    Body {
+        id,
+        name,
+        line: "",
+        shape,
+        around,
+        away: 0.0,
+        size: 1.0,
+        turns: 0.0,
+        starts: 0.0,
+        stretch: 0.0,
+        nearest: 0.0,
+        spin: Spin::Free,
+        paint: ("#c9b48a", "#6d5b3f"),
+    }
+}
+
+const fn step(id: &'static str, name: &'static str, step: u32, model: &'static str, range: f64) -> Moment {
+    Moment { at: At::Any(model), range, shown: model, ..moment(id, Kind::Life(name, step), Pt { x: 0.0, z: 0.0 }) }
+}
+
+/// The first step: somebody has come near enough to look at it.
+pub const fn seen(id: &'static str, name: &'static str, model: &'static str, says: &'static str) -> Moment {
+    Moment { says, ..step(id, name, 1, model, 7.0) }
+}
+
+/// The second: they stay, and see it do what it does.
+pub const fn watched(id: &'static str, name: &'static str, model: &'static str) -> Moment {
+    Moment { hold: 8.0, ..step(id, name, 2, model, 6.0) }
+}
+
+/// The third: they use what they have learned.
+pub const fn understood(id: &'static str, name: &'static str, model: &'static str) -> Moment {
+    step(id, name, 3, model, 5.0)
+}
+
+impl World {
+    /// Everything that can happen here: its own moments, and then the steps
+    /// in knowing who lives here that no moment of its own is about.
+    pub fn every(&self) -> impl Iterator<Item = &'static Moment> {
+        let own = self.moments;
+        let lives: &'static [Life] = self.pages.map_or(&[], |pages| pages.lives);
+        own.iter().chain(
+            lives.iter().flat_map(|life| life.steps.iter()).filter(move |step| !own.iter().any(|moment| moment.id == step.id)),
+        )
+    }
+
+    /// One step in knowing somebody who lives here.
+    pub fn step_of(&self, life: &Life, step: u32) -> Option<&'static Moment> {
+        let id = format!("{}-{step}", life.id);
+        self.every().find(|moment| moment.id == id)
+    }
+
+    /// Whether anybody can meet it here yet.
+    pub fn has(&self, model: &str) -> bool {
+        let Some(far) = self.far else { return true };
+        let things = |site: super::worlds::Site| site.land().things.iter().any(|thing| thing.kind == model);
+        far.creatures.iter().any(|creature| creature.id == model)
+            || far.finishes.iter().any(|(_, finish)| *finish == model)
+            || (model == "source" && !far.sources.is_empty())
+            || (model == "giant" && far.dens.iter().any(|den| den.size >= GIANT))
+            || self.site().map_or(false, things)
+    }
+}
+
+/// A snake this many times as long as the valley's is the only one of its kind.
+const GIANT: f64 = 3.0;
+/// Between meeting one kind of life and the next.
+const MEETING_MS: f64 = 9000.0;
+/// Nobody can make out a thing on the ground from farther away than this.
+const IN_SIGHT: f64 = 16.0;
+
+impl Game {
+    /// What is near enough to look at, by the names that `Life::model` uses,
+    /// the nearest first.
+    pub fn around(&self, player: &Player) -> Vec<(&'static str, Pt)> {
+        let (at, world) = (player.b.at, of(player.b.at));
+        let mut near: Vec<(&'static str, Pt)> = Vec::new();
+        for (_, actor) in &self.actors {
+            let size = actor.spot.size;
+            let finish = of(actor.spot.at).finish_at(actor.spot.at);
+            let name = if size >= GIANT { "giant" } else if finish.is_empty() { "diamondback" } else { finish };
+            near.push((name, actor.b.at));
+        }
+        match (world.far, world.site()) {
+            (Some(far), Some(site)) => {
+                let creatures = far.creatures.iter().enumerate();
+                near.extend(creatures.map(|(i, creature)| (creature.id, site.creature(i, self.now))));
+                near.extend(far.sources.iter().map(|source| ("source", *source)));
+                let things = site.land().things.iter().filter(|thing| dist(thing.at, at) < IN_SIGHT);
+                near.extend(things.map(|thing| (thing.kind, thing.at)));
+            }
+            _ => {
+                near.extend(self.food.iter().map(|prey| (prey.kind, prey.at)));
+                near.extend(pine_pocket(at).map(|spot| ("pine", spot)));
+                if river(at) {
+                    near.push(("trout", at));
+                }
+                if let Some((name, spot)) = self.great_beast() {
+                    near.push((name, spot));
+                }
+                let growing = world.moments.iter().filter(|moment| matches!(moment.gives, Gives::Ingredient(_)));
+                near.extend(growing.filter_map(|moment| match (moment.gives, moment.at) {
+                    (Gives::Ingredient(id), At::Here(spot)) => Some((id, spot)),
+                    _ => None,
+                }));
+            }
+        }
+        // Of two that are as near as each other, the first one listed.
+        near.sort_by(|a, b| dist(a.1, at).total_cmp(&dist(b.1, at)));
+        near
+    }
+
+    /// The next step in knowing somebody who is near, if this player could
+    /// have it now. The nearest first, and what needs no button before that.
+    pub fn lesson(&self, player: &Player, world: &'static World) -> Option<(&'static Moment, Pt)> {
+        let next = |life: &'static Life| {
+            let mut steps = (1..=3).filter_map(|step| world.step_of(life, step));
+            steps.find(|step| !player.knows(&step.name_in(world)))
+        };
+        // Meeting everybody at once would be rude, and hard to read.
+        let soon = self.now - player.run.met_at < MEETING_MS;
+        let left: Vec<&'static Moment> = world
+            .pages?
+            .lives
+            .iter()
+            .filter_map(next)
+            .filter(|step| matches!(step.at, At::Any(_)) && !(soon && matches!(step.kind, Kind::Life(_, 1))))
+            .collect();
+        if left.is_empty() {
+            return None;
+        }
+        let around = self.around(player);
+        let here = |step: &'static Moment| {
+            let At::Any(model) = step.at else { return None };
+            let (_, spot) = around.iter().find(|(name, _)| *name == model)?;
+            self.ready(player, world, step, *spot).then_some((step, *spot))
+        };
+        let mut ready: Vec<(&'static Moment, Pt)> = left.into_iter().filter_map(here).collect();
+        ready.sort_by(|a, b| dist(a.1, player.b.at).total_cmp(&dist(b.1, player.b.at)));
+        let begun = |step: &Moment| player.run.holding.as_ref().map_or(false, |holding| holding.id == step.id);
+        let first = ready.iter().find(|(step, _)| begun(step)).or_else(|| ready.iter().find(|(step, _)| step.act.is_empty()));
+        first.or_else(|| ready.first()).copied()
+    }
+
+    /// Somebody has looked at one of the lives of the world they are in, from
+    /// farther away than their feet would tell. It is in their journal now.
+    pub fn look_at(&mut self, key: Key, life: &str) {
+        let Some(player) = self.player(key).filter(|player| player.about()) else { return };
+        let world = of(player.b.at);
+        let Some(life) = world.pages.and_then(|pages| pages.lives.iter().find(|one| one.id == life)) else { return };
+        let Some(first) = world.step_of(life, 1).filter(|step| !player.knows(&step.name_in(world))) else { return };
+        let spot = match first.at {
+            At::Any(model) => self.around(player).into_iter().find(|(name, _)| *name == model).map(|(_, at)| at),
+            _ => Some(self.spot_of(world, first)),
+        };
+        let at = player.b.at;
+        let near = spot.filter(|spot| dist(*spot, at) <= first.range.max(IN_SIGHT) * 2.0);
+        let ready = near.map_or(false, |spot| {
+            self.player(key).map_or(false, |player| first.when.iter().all(|when| self.holds_now(player, world, first, spot, *when)))
+        });
+        if let (true, Some(spot)) = (ready, near) {
+            self.grant(key, world, first, spot);
+        }
+    }
+
+    /// Somebody may have come to a place on a far world for the first time.
+    pub fn reach_place(&mut self, key: Key) {
+        let Some(player) = self.player(key) else { return };
+        let (at, world) = (player.b.at, of(player.b.at));
+        let Some(place) = world.far.and_then(|far| far.places.iter().find(|place| dist(place.at, at) <= place.range)) else { return };
+        let name = place_name(world, place.id);
+        if player.knows(&name) {
+            return;
+        }
+        let account = player.account.clone();
+        let mut profile = self.profile(&account);
+        if !profile.known.contains(&name) {
+            profile.known.push(name);
+            self.keep_profile(&account, &profile);
+            self.deed(key, &[("landmark", 1.0)], pay(40.0, 10.0), &format!("Discovered {}", place.name));
+        }
+    }
+
+    /// Everything one player has found out.
+    pub fn book_json(&mut self, account: &str) -> String {
+        let profile = self.profile(account);
+        let far = self.rings_open;
+        let mut out = Out::new();
+        out.time("now", self.now);
+        out.raw("worlds", &array(&PATH.iter().filter_map(|id| super::worlds::named(id)).filter_map(|world| page(world, &profile, far)).collect::<Vec<_>>()));
+        // There is always one more, until there is not.
+        let left = far && PATH.iter().filter_map(|id| super::worlds::named(id)).any(|world| world.far.is_some() && !open_to(world, &profile));
+        out.bool("more", left);
+        self.written::<Book>(out.finish())
+    }
+}
+
+/// The worlds in the order most people reach them. The mines are the valley's.
+pub const PATH: [&str; 8] = ["valley", "vesper", "plume", "thaw", "umbra", "hither", "yon", "hall"];
+
+fn visited(world: &World, profile: &Profile) -> bool {
+    world.far.is_none() || profile.has_seen(world.id)
+}
+
+/// Whether a player has been there, or has what opens the way. The last ring
+/// keeps its secret until somebody has gone through it.
+pub fn open_to(world: &World, profile: &Profile) -> bool {
+    let brewed = |tonic: &str| profile.tonics.iter().any(|id| id == tonic);
+    let door = || {
+        WORLDS.iter().flat_map(|from| from.rings.iter()).flat_map(|ring| ring.doors.iter())
+            .any(|door| door.to == world.id && !door.shortcut && !door.tonic.is_empty() && brewed(door.tonic))
+    };
+    visited(world, profile) || (world.id != "hall" && door())
+}
+
+/// How far a player has come in knowing somebody: 0 for not met yet.
+pub fn steps_known(world: &World, life: &Life, profile: &Profile) -> u32 {
+    let known = |step: &u32| profile.known.iter().any(|name| *name == format!("{}/{}-{step}", world.id, life.id));
+    (1..=3).filter(known).max().unwrap_or(0)
+}
+
+fn texts(rows: &[(&str, &str)], keys: (&str, &str)) -> String {
+    let rows: Vec<String> = rows
+        .iter()
+        .map(|(a, b)| {
+            let mut out = Out::new();
+            out.str(keys.0, a);
+            out.str(keys.1, b);
+            out.finish()
+        })
+        .collect();
+    array(&rows)
+}
+
+fn life_json(world: &World, life: &Life, lives: &[Life], profile: &Profile) -> String {
+    let step = steps_known(world, life, profile);
+    let mut out = Out::new();
+    out.str("kind", match life.kind {
+        Being::Creature => "creature",
+        Being::Plant => "plant",
+        Being::Snake => "snake",
+    });
+    out.num("step", f64::from(step));
+    if step > 0 {
+        out.str("id", life.id);
+        out.str("name", life.name);
+        out.str("model", life.model);
+        let told: Vec<&Moment> = (1..=step).filter_map(|n| world.step_of(life, n)).collect();
+        out.raw("says", &super::out::strings(&told.iter().map(|moment| moment.says.to_owned()).collect::<Vec<_>>()));
+        if let Some(moment) = told.iter().rev().find(|moment| !moment.wobble.is_empty()) {
+            out.str("wobble", moment.wobble);
+        }
+        // Who it depends on is part of how it lives, so it comes with watching.
+        let needs = life.needs.iter().filter(|_| step > 1).map(|(how, id)| {
+            let mut out = Out::new();
+            out.str("how", how);
+            if let Some(other) = lives.iter().find(|other| other.id == *id).filter(|other| steps_known(world, other, profile) > 0) {
+                out.str("id", other.id);
+                out.str("name", other.name);
+            }
+            out.finish()
+        });
+        out.raw("needs", &array(&needs.collect::<Vec<_>>()));
+    }
+    // What to do for the next step.
+    if let Some(next) = world.step_of(life, step.saturating_add(1)).filter(|next| step > 0 && !next.hint.is_empty()) {
+        out.str("hint", next.hint);
+    }
+    out.finish()
+}
+
+fn entry(moment: &Moment, known: bool) -> String {
+    let mut out = Out::new();
+    out.bool("known", known);
+    let text = if known { moment.says } else { moment.hint };
+    if !text.is_empty() {
+        out.str("text", text);
+    }
+    if known && !moment.wobble.is_empty() {
+        out.str("wobble", moment.wobble);
+    }
+    if matches!(moment.kind, Kind::Ending) {
+        out.bool("ending", true);
+    }
+    out.finish()
+}
+
+/// What a player may know of the moments of these kinds.
+fn entries(world: &World, profile: &Profile, wanted: impl Fn(Kind) -> bool) -> String {
+    let rows: Vec<String> = world
+        .moments
+        .iter()
+        .filter(|moment| wanted(moment.kind))
+        .map(|moment| (moment, profile.known.contains(&moment.name_in(world))))
+        // A secret nobody has a hint of does not show that it exists.
+        .filter(|(moment, known)| *known || !matches!(moment.kind, Kind::Secret | Kind::Trace) || !moment.hint.is_empty())
+        .map(|(moment, known)| entry(moment, known))
+        .collect();
+    array(&rows)
+}
+
+/// The places of a world, by id and name. The valley's are its landmarks.
+fn places_of(world: &World) -> Vec<(&'static str, &'static str)> {
+    match world.far {
+        Some(far) => far.places.iter().map(|place| (place.id, place.name)).collect(),
+        None => LANDMARKS.iter().map(|mark| (mark.id, mark.name)).collect(),
+    }
+}
+
+fn page(world: &'static World, profile: &Profile, far: bool) -> Option<String> {
+    let pages = world.pages?;
+    if world.far.is_some() && !(far && open_to(world, profile)) {
+        return None;
+    }
+    let been = visited(world, profile);
+    let mut out = Out::new();
+    out.str("id", world.id);
+    out.str("name", world.name);
+    out.bool("home", world.far.is_none());
+    out.bool("visited", been);
+    out.num("year", world.year);
+    out.str("line", pages.line);
+    out.str("sky", pages.sky);
+    out.str("air", pages.air);
+    out.str("danger", pages.danger);
+    out.raw("bring", &texts(pages.bring, ("what", "why")));
+    let hours: Vec<String> = pages
+        .hours
+        .iter()
+        .map(|(from, says)| {
+            let mut out = Out::new();
+            out.num("from", *from);
+            out.str("says", says);
+            out.finish()
+        })
+        .collect();
+    out.raw("hours", &array(&hours));
+    out.raw("system", &array(&pages.system.iter().map(|body| body_json(body, been)).collect::<Vec<_>>()));
+    if been {
+        let mut full = Out::new();
+        let beside: Vec<String> = pages
+            .beside
+            .iter()
+            .map(|(what, here, home)| {
+                let mut out = Out::new();
+                out.str("what", what);
+                out.str("here", here);
+                out.str("home", home);
+                out.finish()
+            })
+            .collect();
+        full.raw("beside", &array(&beside));
+        full.str("star", pages.star);
+        full.str("real", pages.real);
+        full.str("bent", pages.bent);
+        if !pages.wobble.is_empty() {
+            full.str("wobble", pages.wobble);
+        }
+        let places = places_of(world);
+        let found: Vec<(&str, &str)> = places.iter().filter(|(id, _)| profile.found_place(world, id)).copied().collect();
+        let rows: Vec<String> = found
+            .iter()
+            .map(|(id, name)| {
+                let mut out = Out::new();
+                out.str("id", id);
+                out.str("name", name);
+                out.str("line", pages.places.iter().find(|(place, _)| place == id).map_or("", |(_, line)| *line));
+                out.finish()
+            })
+            .collect();
+        full.raw("places", &array(&rows));
+        full.num("unseen", places.len().saturating_sub(found.len()) as f64);
+        let lives: Vec<String> =
+            pages.lives.iter().filter(|life| world.has(life.model)).map(|life| life_json(world, life, pages.lives, profile)).collect();
+        full.raw("lives", &array(&lives));
+        full.str("story", pages.story.0);
+        full.str("question", pages.story.1);
+        full.raw("pieces", &entries(world, profile, |kind| matches!(kind, Kind::Story | Kind::Ending)));
+        full.raw("growing", &entries(world, profile, |kind| matches!(kind, Kind::Growing)));
+        full.raw("traces", &entries(world, profile, |kind| matches!(kind, Kind::Trace)));
+        full.raw("secrets", &entries(world, profile, |kind| matches!(kind, Kind::Secret)));
+        out.raw("full", &full.finish());
+    }
+    Some(out.finish())
+}
+
+fn body_json(body: &Body, been: bool) -> String {
+    let mut out = Out::new();
+    out.str("id", body.id);
+    out.str("name", body.name);
+    if been && !body.line.is_empty() {
+        out.str("line", body.line);
+    }
+    out.str("shape", match body.shape {
+        Shape::Sun => "sun",
+        Shape::World => "world",
+        Shape::Giant => "giant",
+        Shape::Moon => "moon",
+    });
+    if !body.around.is_empty() {
+        out.str("around", body.around);
+    }
+    out.num("away", body.away);
+    out.num("size", body.size);
+    out.num("turns", body.turns);
+    out.num("starts", body.starts);
+    out.num("stretch", body.stretch);
+    out.num("nearest", body.nearest);
+    match body.spin {
+        Spin::Free => {}
+        Spin::Locked(from) => out.num("locked", from),
+        Spin::Day(up, down) => out.raw("day", &format!("[{up},{down}]")),
+    }
+    out.str("light", body.paint.0);
+    out.str("dark", body.paint.1);
+    out.finish()
+}
+
+impl Profile {
+    /// Whether this player has stood in a place. The valley's are kept apart.
+    pub fn found_place(&self, world: &World, id: &str) -> bool {
+        if world.far.is_none() {
+            return self.places.iter().any(|place| place == id);
+        }
+        self.known.iter().any(|name| *name == place_name(world, id))
+    }
+}
+
+/// How a journal remembers a place.
+pub fn place_name(world: &World, id: &str) -> String {
+    format!("{}/at-{id}", world.id)
+}
+
+/// Where a body is, seen from what it goes round: how far round, from 0 to 1,
+/// and how far out. `clock` is how many of its world's years have passed. The
+/// page works it out the same way, in `src/client/book/sky.ts`.
+pub fn where_is(body: &Body, clock: f64) -> (f64, f64) {
+    let mean = body.turns * clock + body.starts;
+    if body.stretch == 0.0 {
+        return (mean - mean.floor(), body.away);
+    }
+    // Kepler's sum: it moves fastest when it is nearest.
+    let from = TAU * (body.turns * (clock - body.nearest));
+    let mut around = from;
+    for _ in 0..8 {
+        around -= (around - body.stretch * around.sin() - from) / (1.0 - body.stretch * around.cos()).max(0.1);
+    }
+    let turned = 2.0 * ((1.0 + body.stretch).sqrt() * (around / 2.0).sin()).atan2((1.0 - body.stretch).sqrt() * (around / 2.0).cos());
+    let place = body.starts + body.turns * body.nearest + turned / TAU;
+    (place - place.floor(), body.away * (1.0 - body.stretch * around.cos()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::game::store::Store;
+    use crate::game::util::Rng;
+    use crate::game::worlds::named;
+    use json::Value;
+
+    /// Lives whose words are ready before their world is. Take a name out
+    /// when its world has it: the journal then has a page for it by itself.
+    const NOT_THERE_YET: [&str; 15] = [
+        "vesper/shadeling",
+        "vesper/beetle",
+        "vesper/singer",
+        "plume/skipper",
+        "thaw/dashling",
+        "thaw/threes",
+        "thaw/old-slow",
+        "umbra/mock",
+        "umbra/chorus",
+        "hither/blueback",
+        "hither/heliotrope",
+        "hither/noon-singer",
+        "hither/regular",
+        "yon/goldback",
+        "yon/regular",
+    ];
+
+    fn all() -> Vec<(&'static World, &'static Pages)> {
+        PATH.iter().filter_map(|id| named(id)).filter_map(|world| world.pages.map(|pages| (world, pages))).collect()
+    }
+
+    fn camp() -> Game {
+        let mut game = Game::new(false, 1.8e12, Rng::replay(5), Store::memory());
+        game.legends = true;
+        game.rings_open = true;
+        game
+    }
+
+    #[test]
+    fn every_life_has_three_steps_and_leans_on_somebody_real() {
+        let mut waiting = Vec::new();
+        for (world, pages) in all() {
+            for life in pages.lives {
+                let name = format!("{}/{}", world.id, life.id);
+                let steps = (1..=3).filter(|step| world.step_of(life, *step).is_some()).count();
+                assert_eq!(steps, if life.id == "regular" { 1 } else { 3 }, "{name}");
+                for (step, moment) in (1..=3).filter_map(|step| world.step_of(life, step).map(|moment| (step, moment))) {
+                    assert!(moment.kind == Kind::Life(life.name, step), "{name}-{step} has another name");
+                    assert!(step == 1 || !moment.hint.is_empty(), "{name}-{step} has no hint");
+                }
+                for (_, other) in life.needs {
+                    let known = pages.lives.iter().any(|one| one.id == *other) || named(world.id).map_or(false, |world| world.has(other));
+                    assert!(known, "{name} needs {other}, and nobody is called that");
+                }
+                if !world.has(life.model) {
+                    waiting.push(name);
+                }
+            }
+        }
+        assert_eq!(waiting, NOT_THERE_YET);
+    }
+
+    #[test]
+    fn every_place_has_a_line_and_the_clock_always_says_something() {
+        for (world, pages) in all() {
+            for (id, _) in places_of(world) {
+                assert!(pages.places.iter().any(|(place, _)| *place == id), "{}: {id}", world.id);
+            }
+            assert_eq!(pages.hours[0].0, 0.0, "{}", world.id);
+            assert!(pages.hours.windows(2).all(|pair| pair[0].0 < pair[1].0), "{}", world.id);
+        }
+    }
+
+    /// Plain words, short enough to read on a phone, and not one margin note
+    /// too many: a joke in every margin is not a joke.
+    #[test]
+    fn the_words_keep_to_the_rules() {
+        let (mut pages_with, mut pages_all) = (0, 0);
+        for (world, pages) in all() {
+            let mut texts = vec![pages.line, pages.star, pages.real, pages.bent, pages.sky, pages.air, pages.danger, pages.wobble];
+            texts.extend(pages.places.iter().map(|(_, line)| *line));
+            texts.extend(pages.hours.iter().map(|(_, says)| *says));
+            texts.extend(pages.system.iter().map(|body| body.line));
+            for life in pages.lives {
+                let steps: Vec<&Moment> = (1..=3).filter_map(|step| world.step_of(life, step)).collect();
+                texts.extend(steps.iter().flat_map(|step| [step.says, step.hint, step.wobble]));
+                pages_all += 1;
+                pages_with += usize::from(steps.iter().any(|step| !step.wobble.is_empty()));
+                for step in steps {
+                    assert_eq!(step.wobble, step.wobble.to_lowercase(), "{}/{}", world.id, step.id);
+                }
+            }
+            for text in texts {
+                assert!(text.len() <= 420, "{}: too long to read: {text}", world.id);
+                assert!(!text.contains(['\u{2013}', '\u{2014}']), "{}: {text}", world.id);
+            }
+        }
+        assert!(pages_with * 3 <= pages_all, "{pages_with} margin notes on {pages_all} pages");
+    }
+
+    /// The page is somebody's own machine, so whatever it is sent is found.
+    #[test]
+    fn a_new_player_is_sent_nothing_that_they_have_not_found() {
+        let mut game = camp();
+        let text = game.book_json("aa");
+        for (world, pages) in all() {
+            for life in pages.lives {
+                for moment in (1..=3).filter_map(|step| world.step_of(life, step)) {
+                    assert!(!text.contains(moment.says), "{}/{}", world.id, moment.id);
+                }
+            }
+            for moment in world.moments.iter().filter(|moment| moment.hint.is_empty() || !matches!(moment.kind, Kind::Story | Kind::Ending)) {
+                assert!(!text.contains(moment.says), "{}/{}", world.id, moment.id);
+            }
+            assert!(world.far.is_none() || !text.contains(&crate::game::out::quoted(world.name)), "{} is named", world.id);
+        }
+        assert!(text.contains("\"more\":true"));
+    }
+
+    fn rows(value: &Value) -> Option<&Vec<Value>> {
+        if let Value::Array(rows) = value { Some(rows) } else { None }
+    }
+
+    #[test]
+    fn a_page_fills_as_somebody_plays() {
+        let mut game = camp();
+        let mut profile = game.profile("aa");
+        let vesper = named("vesper").unwrap();
+        profile.tonics.push("dusk".to_owned());
+        game.keep_profile("aa", &profile);
+        let read = |game: &mut Game| -> Value { json::from_str(&game.book_json("aa")).unwrap() };
+        let page = |book: &Value| book.get("worlds").and_then(rows).and_then(|worlds| worlds.get(1).cloned()).unwrap();
+        // The tonic is ready: they may read what they need at the ring.
+        let ready = page(&read(&mut game));
+        assert_eq!(ready.get("id").and_then(Value::as_str), Some("vesper"));
+        assert!(ready.get("full").is_none());
+        profile.visits.insert("vesper".to_owned(), 1.0);
+        let bell = vesper.pages.unwrap().lives.iter().position(|life| life.id == "bell").unwrap();
+        for step in 0..=3 {
+            if step > 0 {
+                profile.known.push(format!("vesper/bell-{step}"));
+            }
+            game.keep_profile("aa", &profile);
+            let full = page(&read(&mut game)).get("full").cloned().unwrap();
+            let lives = full.get("lives").and_then(rows).unwrap();
+            let there = vesper.pages.unwrap().lives.iter().take(bell).filter(|life| vesper.has(life.model)).count();
+            assert_eq!(crate::game::out::as_num(lives[there].get("step")), Some(f64::from(step)));
+            assert_eq!(lives[there].get("name").is_some(), step > 0);
+            assert_eq!(lives[there].get("hint").is_some(), step == 1 || step == 2);
+        }
+    }
+
+    fn body(world: &str, id: &str) -> &'static Body {
+        named(world).unwrap().pages.unwrap().system.iter().find(|body| body.id == id).unwrap()
+    }
+
+    fn dial(world: &str, which: usize, clock: f64) -> f64 {
+        let world = named(world).unwrap();
+        // Long enough ago to be round, so that the clock begins at nought.
+        world.site().unwrap().dials(world.year * (1000.0 + clock))[which]
+    }
+
+    /// Which way one body is from another, as a share of a turn, with the
+    /// middle of the system between them.
+    fn toward(world: &str, from: &str, to: &str, clock: f64) -> f64 {
+        let place = |id: &str| {
+            let (mut x, mut z, mut id) = (0.0, 0.0, id);
+            while let Some(one) = named(world).unwrap().pages.unwrap().system.iter().find(|body| body.id == id) {
+                let (turn, away) = where_is(one, clock);
+                x += away * (TAU * turn).cos();
+                z += away * (TAU * turn).sin();
+                id = one.around;
+            }
+            (x, z)
+        };
+        let (a, b) = (place(from), place(to));
+        let turn = (b.1 - a.1).atan2(b.0 - a.0) / TAU;
+        turn - turn.floor()
+    }
+
+    fn apart(a: f64, b: f64) -> f64 {
+        let gap = a - b;
+        (gap - gap.round()).abs()
+    }
+
+    /// The star map moves by the same clock as the worlds do, and shows what
+    /// a player there would see.
+    #[test]
+    fn the_sky_agrees_with_every_world() {
+        for step in 0..400 {
+            let clock = f64::from(step) / 400.0;
+            let sunward = |world: &str, from: &str, sun: &str| toward(world, from, sun, clock);
+            // The edge of Vesper's light goes east as its sun rocks that way.
+            let (turned, _) = where_is(body("vesper", "vesper"), clock);
+            let rocked = turned - clock - (turned - clock).round();
+            let line = dial("vesper", 0, clock);
+            assert!(line.abs() < 20.0 || rocked * line > 0.0, "Vesper at {clock}: {rocked} {line}");
+            // Thaw's light is what its distance says.
+            let thaw = body("thaw", "thaw");
+            let near = thaw.away / where_is(thaw, clock).1;
+            assert!((dial("thaw", 2, clock) - 0.905 * near * near).abs() < 0.01, "Thaw at {clock}: {near}");
+            // Umbra is dark when the giant is in front of its sun, and never else.
+            let hidden = apart(sunward("umbra", "umbra", "early"), sunward("umbra", "umbra", "stripe"));
+            let shade = dial("umbra", 0, clock);
+            assert!(shade < 1.0 || hidden < 0.12, "Umbra at {clock}: dark, and the giant is {hidden} away");
+            assert!(hidden > 0.02 || shade == 1.0, "Umbra at {clock}: light, and behind the giant");
+            // A sister hums as she crosses the giant's face.
+            let across = |sister: &str| {
+                let near = where_is(body("umbra", sister), clock).0 - where_is(body("umbra", "umbra"), clock).0;
+                (TAU * near).cos() > 0.9
+            };
+            let humming = ["slow", "even", "quick"].iter().filter(|sister| across(sister)).count();
+            assert_eq!(humming as f64, dial("umbra", 1, clock), "Umbra at {clock}");
+            // Yon hides the suns from Hither in the middle of Hither's day, and
+            // the suns hide each other whenever the dial says so.
+            let noon = apart(sunward("hither", "hither", "two-suns"), sunward("hither", "hither", "yon"));
+            assert!((noon < 0.02) == (apart(clock, 0.25) < 0.02) || (0.015..0.03).contains(&noon), "Hither at {clock}: {noon}");
+            let suns = apart(sunward("hither", "pair", "milk"), sunward("hither", "pair", "marmalade"));
+            let gap = dial("hither", 1, clock).abs();
+            assert!((gap == 0.0) == (suns < 0.008) || (0.004..0.02).contains(&suns), "Hither at {clock}: {suns} {gap}");
+        }
+    }
+}

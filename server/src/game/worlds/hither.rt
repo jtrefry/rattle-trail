@@ -8,6 +8,8 @@
 //! is the same number with a minus sign. The flowers that make air on each
 //! world came from the other one, and still keep the hours of home.
 
+pub mod pages;
+
 use super::{Air, Area, Creature, Den, Door, Far, Place, Ring, Site, Walls, World};
 use crate::game::goods::{find, Place as Where, Set};
 use crate::game::land::{scatter, thing, Scatter, Thing};
@@ -93,6 +95,7 @@ pub static WORLD: World = World {
     gravity: 0.96,
     moments: &MOMENTS,
     lasting: &[],
+    pages: Some(&pages::PAGES),
     far: Some(&Far {
         camp: CAMP,
         breathes: true,

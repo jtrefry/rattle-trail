@@ -60,6 +60,7 @@ pub static WORLD: World = World {
         },
     ],
     lasting: &[],
+    pages: None,
     far: None,
 };
 

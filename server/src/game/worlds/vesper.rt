@@ -8,6 +8,8 @@
 //! east, and `line` says where it is. The bells, the heat, the ice trees and
 //! the Pacers all follow from that, so start there.
 
+pub mod pages;
+
 use super::{Air, Area, Creature, Den, Door, Far, Place, Ring, Site, Walls, World};
 use crate::game::goods::{find, Place as Where, Set};
 use crate::game::land::{scatter, thing, Scatter, Thing};
@@ -77,6 +79,7 @@ pub static WORLD: World = World {
     gravity: 1.04,
     moments: &MOMENTS,
     lasting: &LASTING,
+    pages: Some(&pages::PAGES),
     far: Some(&Far {
         camp: at(0.0, 0.0),
         breathes: true,

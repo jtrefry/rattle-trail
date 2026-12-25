@@ -8,6 +8,8 @@
 //! `frozen` answers it, and the cold, the ice roads, the deep water, the air
 //! in the ice and everything asleep all follow from that. Start there.
 
+pub mod pages;
+
 use super::{near_line, Air, Area, Creature, Den, Door, Far, Place, Ring, Site, Walls, World};
 use crate::game::goods::{find, Place as Where, Set};
 use crate::game::land::{scatter, thing, Scatter, Thing};
@@ -89,6 +91,7 @@ pub static WORLD: World = World {
     gravity: 0.92,
     moments: &MOMENTS,
     lasting: &[],
+    pages: Some(&pages::PAGES),
     far: Some(&Far {
         camp: CAMP,
         breathes: true,

@@ -21,6 +21,7 @@ BUILDS = [
             "accounts-tests",
             "game-activity-tests",
             "game-balance-tests",
+            "game-book-tests",
             "game-found-tests",
             "game-goods-tests",
             "game-guests-tests",
@@ -90,6 +91,7 @@ BUILDS = [
         unproved_tests = [
             "game-activity-tests",
             "game-balance-tests",
+            "game-book-tests",
             "game-found-tests",
             "game-goods-tests",
             "game-guests-tests",

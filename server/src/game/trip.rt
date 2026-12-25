@@ -106,6 +106,17 @@ impl Trip {
         }
     }
 
+    /// When they last breathed from a source, by its place in the world's list.
+    pub fn used_at(&self, source: usize) -> f64 {
+        self.used.iter().find(|(other, _)| *other == source).map_or(0.0, |(_, when)| *when)
+    }
+
+    /// They take the breath that a source has for them.
+    pub fn breathe_from(&mut self, source: usize, now: f64) {
+        self.used.retain(|(other, _)| *other != source);
+        self.used.push((source, now));
+    }
+
     /// Leave out this much time, in which nobody breathed.
     pub fn skip(&mut self, skipped: f64) {
         self.breathed_at += skipped;
@@ -353,10 +364,9 @@ impl Game {
         let mut drank = false;
         if let Some(site) = world.site() {
             for (i, source) in far.sources.iter().enumerate() {
-                let used = trip.used.iter().find(|(other, _)| *other == i).map_or(0.0, |(_, when)| *when);
+                let used = trip.used_at(i);
                 if dist(*source, at) < SIP && trip.air < trip.most - 5.0 && site.full(i, used, now) {
-                    trip.used.retain(|(other, _)| *other != i);
-                    trip.used.push((i, now));
+                    trip.breathe_from(i, now);
                     trip.air = (trip.air + far.gulp).min(trip.most);
                     drank = true;
                 }

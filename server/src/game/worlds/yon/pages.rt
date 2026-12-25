@@ -1,0 +1,177 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+//! What the journal says of Yon.
+
+use crate::game::book::{seen, understood, watched, Being, Life, Pages};
+use crate::game::moments::{Moment, When};
+use crate::game::worlds::hither::pages::SYSTEM;
+
+/// The suns are up on the other world, and not here.
+const NIGHT: When = When::Dial(0, -1.0, 0.0);
+
+pub static PAGES: Pages = Pages {
+    line: "It is the same as next door, only high, and dry, and gold, and everybody is asleep at the wrong time.",
+    beside: &[
+        ("In the sky is", "Hither, with rain on it", "the Moon"),
+        ("Noon is", "at midnight, if you ask next door", "at noon"),
+        ("A word takes", "a fifth of a second to get across", "no time that you would notice"),
+        ("The air is", "dry enough to hear", "damp, compared"),
+    ],
+    star: "Yon is the other half of the pair. Hold two balls at arm's length, tie them together, and turn round: that is the two of them, once a day. The suns take turns at being in front.",
+    real: "Everything on Hither's page is true from this end too. Astronauts who have seen Earth from outside say that it changed them. This is the closest that we could get you to it on foot.",
+    bent: "It is a planet wide, and we made it a morning's walk. Nobody on Yon has complained.",
+    bring: &[
+        ("Canteen", "for the Mirror, by day"),
+        ("Seeds from Hither", "because they do better here, and somebody has to carry them"),
+        ("A lamp", "to answer with"),
+    ],
+    sky: "Two suns, and Hither, hanging in the east with rain on it.",
+    air: "Gardens from the other side. They are awake when Hither is.",
+    danger: "Dry heat on the Mirror. The second shift works nights, and one of them is very large.",
+    hours: &[
+        (0.0, "The suns are going down. Somebody is waking up under every stone."),
+        (0.15, "It is the middle of the night. It is noon on Hither, and you can see it from here."),
+        (0.35, "It is late in the night. The post is on its way back."),
+        (0.5, "The suns are coming up. The night shift is going home, and is not saying good morning."),
+        (0.6, "It is day, and gold, and hot on the Mirror."),
+    ],
+    story: ("Pen Pals", "What happens if you introduce them?"),
+    wobble: "they started it. we have it in writing. it is on the back of theirs",
+    places: &[
+        ("mirror", "A salt flat, as smooth as a plate. Whatever Hither writes in light, you can read here, the wrong way round."),
+        ("lean", "Every tree here has grown toward the other world. It is a whole forest trying to hear what the neighbors are saying."),
+        ("orchard-of-yours", "Trees from Hither, a long way from home, and doing very well, thank you."),
+        ("yon-post", "The Post Office. The opening hours are the other ones."),
+    ],
+    lives: LIVES,
+    system: SYSTEM,
+};
+
+const LIVES: &[Life] = &[
+    Life { id: "post", name: "Slow post", kind: Being::Creature, model: "slow-post", needs: &[("carries the seed of", "garden")], steps: &[] },
+    Life {
+        id: "goldback",
+        name: "Goldbacks",
+        kind: Being::Creature,
+        model: "goldback",
+        needs: &[("feed among", "garden")],
+        steps: &[
+            seen("goldback-1", "Goldbacks", "goldback", "A flock of something gold, in the orange half of a shadow. You have seen this joke before, in blue."),
+            Moment {
+                says: "The white sun's shadow is lit by the orange one, so that is where they sit. Their cousins on Hither took the other half. It is the only thing the two worlds ever agreed on.",
+                hint: "Watch where they sit, and where they never do.",
+                ..watched("goldback-2", "Goldbacks", "goldback")
+            },
+            Moment {
+                hold: 8.0,
+                when: &[When::Still],
+                says: "Let your orange shadow lie across them, and keep still. They come in under it, one at a time, like people who have heard good things about a restaurant.",
+                hint: "You have an orange shadow too. Lend it to them.",
+                ..understood("goldback-3", "Goldbacks", "goldback")
+            },
+        ],
+    },
+    Life {
+        id: "lean-tree",
+        name: "Leaning trees",
+        kind: Being::Plant,
+        model: "lean-tree",
+        needs: &[("came as seed by", "post")],
+        steps: &[
+            seen("lean-tree-1", "Leaning trees", "lean-tree", "The whole tree is leaning, like somebody in the back row."),
+            Moment {
+                says: "It grew up by the light of the neighbors. At night Hither is as bright as fourteen hundred moons, and a tree will grow toward whatever it is given.",
+                hint: "Look at what it is leaning toward.",
+                ..watched("lean-tree-2", "Leaning trees", "lean-tree")
+            },
+            Moment {
+                act: "Lean the same way",
+                hold: 3.0,
+                when: &[When::Hiker],
+                says: "They all lean east, and they have never been wrong. It is the only compass in the world that needs watering.",
+                hint: "Try it yourself.",
+                ..understood("lean-tree-3", "Leaning trees", "lean-tree")
+            },
+        ],
+    },
+    Life {
+        id: "garden",
+        name: "Gardens from Hither",
+        kind: Being::Plant,
+        model: "source",
+        needs: &[("came as seed by", "post")],
+        steps: &[
+            seen("garden-1", "Gardens from Hither", "source", "Blue flowers in a gold place, planted in rows, by somebody who had to guess where you would walk."),
+            Moment {
+                when: &[When::Full],
+                says: "It is still on Hither's time. When it is day up there, it breathes out down here, and it has not noticed that it moved.",
+                hint: "Sit by a full one for a while.",
+                ..watched("garden-2", "Gardens from Hither", "source")
+            },
+            Moment {
+                when: &[When::Breathed],
+                says: "One breath to last all day, and one every minute and a half at night. Somebody you will never meet did that for you. The usual way to thank them is to plant one back.",
+                hint: "Breathe from one.",
+                ..understood("garden-3", "Gardens from Hither", "source")
+            },
+        ],
+    },
+    Life {
+        id: "second-shift",
+        name: "The second shift",
+        kind: Being::Snake,
+        model: "yon",
+        needs: &[("used to carry the letters for", "post")],
+        steps: &[
+            Moment { range: 14.0, ..seen("second-shift-1", "The second shift", "yon", "Gold, dry, and up very late, or very early, depending on which of you is right.") },
+            Moment {
+                range: 13.0,
+                hold: 5.0,
+                says: "It works by the light of the other world, and that is a great deal of light. It can see you perfectly well. You are the one who is squinting.",
+                hint: "Watch one from where it cannot reach.",
+                ..watched("second-shift-2", "The second shift", "yon")
+            },
+            Moment {
+                hold: 4.0,
+                when: &[When::Holding("yon")],
+                says: "It is the same snake as next door, with other colors and the same opinions. It hunts by night, so cross the open ground by day, and take your water with you.",
+                hint: "Carry one on the staff for a moment.",
+                ..understood("second-shift-3", "The second shift", "yon")
+            },
+        ],
+    },
+    Life {
+        id: "commuter",
+        name: "The one with two homes",
+        kind: Being::Snake,
+        model: "giant",
+        needs: &[("sleeps against", "lean-tree")],
+        steps: &[
+            Moment { range: 26.0, ..seen("commuter-1", "The one with two homes", "giant", "Fifteen meters long, gold at this end, and very cross about the walk.") },
+            Moment {
+                range: 24.0,
+                hold: 6.0,
+                says: "It has a place on each world, and it has never got the whole of itself into either one. It has not slept well since before there were rings.",
+                hint: "Keep it in sight for a while. From far away.",
+                ..watched("commuter-2", "The one with two homes", "giant")
+            },
+            Moment {
+                range: 26.0,
+                hold: 5.0,
+                when: &[When::Still, NIGHT],
+                says: "It works nights here and days there, so it is always tired, and it dozes off in the middle of being angry. Give it a quiet moment, and it will take it. Then go round by the head.",
+                hint: "Do nothing at all, somewhere near it, at night.",
+                ..understood("commuter-3", "The one with two homes", "giant")
+            },
+        ],
+    },
+    Life {
+        id: "regular",
+        name: "The Regular",
+        kind: Being::Snake,
+        model: "deckchair",
+        needs: &[],
+        steps: &[seen("regular-1", "The Regular", "deckchair", "On Yon: another deckchair. It is empty too. This one is not warm, so you have just missed it.")],
+    },
+];

@@ -9,6 +9,8 @@
 //! that you did, because there is a note on each side of the far end, and
 //! nobody reads both without going a very long way.
 
+pub mod pages;
+
 use super::{Air, Area, Creature, Door, Far, Ring, Site, Walls, World};
 use crate::game::land::{thing, Thing};
 use crate::game::moments::{moment, Gives, Kind, Moment, When};
@@ -56,6 +58,7 @@ pub static WORLD: World = World {
     gravity: 1.0,
     moments: &MOMENTS,
     lasting: &[],
+    pages: Some(&pages::PAGES),
     far: Some(&Far {
         camp: CAMP,
         breathes: false,

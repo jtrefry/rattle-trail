@@ -354,6 +354,8 @@ struct Tale {
     text: String,
     /// A note in the margin, in another hand.
     wobble: Option<String>,
+    /// For the edge of the screen, and not for the middle.
+    quiet: Option<bool>,
 }
 
 #[derive(Schema)]
@@ -1885,6 +1887,159 @@ struct Offer {
 pub struct Proofs {
     commitments: Vec<String>,
     reveals: Vec<Proof>,
+}
+
+// ---- The journal ----
+
+#[derive(Schema)]
+/// What one player has found out. A page is never sent what they have not.
+pub struct Book {
+    /// The server's clock, for the star map.
+    now: f64,
+    worlds: Vec<Planet>,
+    /// There is at least one more world to find a way to.
+    more: bool,
+}
+
+#[derive(Schema)]
+/// A world that this player has a way to. They read `full` when they have been.
+struct Planet {
+    id: String,
+    name: String,
+    home: bool,
+    visited: bool,
+    /// How long its clock takes to come round, in milliseconds.
+    year: f64,
+    line: String,
+    sky: String,
+    air: String,
+    danger: String,
+    bring: Vec<Bring>,
+    hours: Vec<Hour>,
+    /// Its star, and all that goes round it, the middle one first.
+    system: Vec<Body>,
+    full: Option<PlanetPage>,
+}
+
+#[derive(Schema)]
+struct Bring {
+    what: String,
+    why: String,
+}
+
+#[derive(Schema)]
+/// What its clock says, from this share of the year on.
+struct Hour {
+    from: f64,
+    says: String,
+}
+
+#[derive(Schema)]
+struct PlanetPage {
+    beside: Vec<Beside>,
+    star: String,
+    real: String,
+    bent: String,
+    wobble: Option<String>,
+    places: Vec<Seen>,
+    /// How many of its places this player has not been to.
+    unseen: f64,
+    lives: Vec<Being>,
+    story: String,
+    question: String,
+    pieces: Vec<Piece>,
+    growing: Vec<Piece>,
+    traces: Vec<Piece>,
+    secrets: Vec<Piece>,
+}
+
+#[derive(Schema)]
+/// Something here, and the same thing at home.
+struct Beside {
+    what: String,
+    here: String,
+    home: String,
+}
+
+#[derive(Schema)]
+struct Seen {
+    id: String,
+    name: String,
+    line: String,
+}
+
+#[derive(Schema)]
+/// Somebody who lives here. Until they are met there is only the kind.
+struct Being {
+    kind: BeingKind,
+    /// 0 not met, 1 seen, 2 watched, 3 understood.
+    step: f64,
+    id: Option<String>,
+    name: Option<String>,
+    /// What to draw.
+    model: Option<String>,
+    /// What each step told.
+    says: Option<Vec<String>>,
+    wobble: Option<String>,
+    needs: Option<Vec<Need>>,
+    /// How to take the next step.
+    hint: Option<String>,
+}
+
+#[derive(Schema)]
+enum BeingKind {
+    creature,
+    plant,
+    snake,
+}
+
+#[derive(Schema)]
+/// Who it depends on. Whoever is not met yet has no name here.
+struct Need {
+    how: String,
+    id: Option<String>,
+    name: Option<String>,
+}
+
+#[derive(Schema)]
+struct Piece {
+    known: bool,
+    /// What happened, or a hint of what could.
+    text: Option<String>,
+    wobble: Option<String>,
+    /// The end of the story.
+    ending: Option<bool>,
+}
+
+#[derive(Schema)]
+/// A star, a planet, or a moon. `where_is` in `book.rt` says how it moves.
+struct Body {
+    id: String,
+    name: String,
+    line: Option<String>,
+    shape: BodyShape,
+    around: Option<String>,
+    away: f64,
+    size: f64,
+    turns: f64,
+    starts: f64,
+    stretch: f64,
+    nearest: f64,
+    /// It keeps one side toward what it goes round, and the ring is this far
+    /// round from the middle of that side.
+    locked: Option<f64>,
+    /// When the ring sees its sun come up, and go down.
+    day: Option<(f64, f64)>,
+    light: String,
+    dark: String,
+}
+
+#[derive(Schema)]
+enum BodyShape {
+    sun,
+    world,
+    giant,
+    moon,
 }
 
 #[cfg(test)]

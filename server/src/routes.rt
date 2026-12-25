@@ -18,7 +18,7 @@ use web::SignedIn;
 use crate::accounts::{self, Player};
 use crate::game::look::Look;
 use crate::game::out::{text_of, Out};
-use crate::game::shapes::{Legend, Proofs, Realm, SnakeStory, Status, Swapped, ToPlayer, ToTrail};
+use crate::game::shapes::{Book, Legend, Proofs, Realm, SnakeStory, Status, Swapped, ToPlayer, ToTrail};
 use crate::game::story::story_json;
 use crate::game::swaps::Request;
 use crate::game::trip::world_json;
@@ -65,6 +65,8 @@ web::routes! { App {
     PUT "/look" => save_look,
     /// What the player has built up, and everything there is to find
     GET "/legend" => legend,
+    /// The journal's own pages: every world and life that the player has found
+    GET "/book" => book,
     /// Spend, learn, or wear something at camp
     POST "/legend" => legend_act,
     /// The player's snakes and records
@@ -228,6 +230,10 @@ fn leaders(SignedIn(id): Player, State(app): State<App>) -> Result<Json<Leaders>
 
 fn legend(SignedIn(id): Player, State(app): State<App>) -> JsonText<Legend> {
     JsonText::trusted(app.world.with(|game| game.legend_json(&id)))
+}
+
+fn book(SignedIn(id): Player, State(app): State<App>) -> JsonText<Book> {
+    JsonText::trusted(app.world.with(|game| game.book_json(&id)))
 }
 
 fn far_world(_: Player, Path(id): Path<String>, State(app): State<App>) -> Result<JsonText<Realm>, HttpError> {

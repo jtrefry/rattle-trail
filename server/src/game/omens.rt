@@ -173,6 +173,15 @@ impl Omen {
     }
 }
 
+impl Game {
+    /// The great animal that is about now, and where, by its name in the
+    /// journal.
+    pub fn great_beast(&self) -> Option<(&'static str, Pt)> {
+        let omen = self.omen.as_ref().filter(|omen| matches!(omen.kind, Kind::Stag | Kind::Thunder))?;
+        Some((omen.kind.id(), omen.at))
+    }
+}
+
 /// Whether a player is where events happen.
 fn abroad(player: &Player) -> bool {
     let world = of(player.b.at);

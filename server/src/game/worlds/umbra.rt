@@ -8,6 +8,8 @@
 //! dark it is. `breath` says how far through its beat a vent is: the ground
 //! breathes out, and a hiker who walks east in time meets every breath.
 
+pub mod pages;
+
 use super::{Air, Area, Creature, Den, Door, Far, Place, Ring, Site, Walls, World};
 use crate::game::goods::{find, Place as Where, Set};
 use crate::game::land::{scatter, thing, Scatter, Thing};
@@ -137,6 +139,7 @@ pub static WORLD: World = World {
     gravity: 0.85,
     moments: &MOMENTS,
     lasting: &[],
+    pages: Some(&pages::PAGES),
     far: Some(&Far {
         camp: CAMP,
         breathes: true,

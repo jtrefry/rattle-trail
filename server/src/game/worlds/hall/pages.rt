@@ -1,0 +1,77 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+//! What the journal says of the last place there is. Nobody is sent a word of
+//! it who has not been there.
+
+use crate::game::book::{seen, understood, watched, Being, Life, Pages};
+use crate::game::moments::{Moment, When};
+
+pub static PAGES: Pages = Pages {
+    line: "White, quiet, cool, and very clean, and you are still in your boots.",
+    beside: &[
+        ("In the sky is", "no sky", "the sky"),
+        ("A day is", "somebody else's business", "24 hours"),
+        ("The way back is", "the way on", "the way back"),
+    ],
+    star: "This page of the star map is blank. You have looked at both sides of it.",
+    real: "Keep walking in a straight line round any planet, and you come back to where you began. Nobody tells the planet that it has done anything odd.",
+    bent: "You would have to ask somebody who works here.",
+    bring: &[("Nothing", "and that is the strangest thing about it")],
+    sky: "There is a ceiling.",
+    air: "Good. Filtered, if anything.",
+    danger: "None. It takes a while to get used to.",
+    hours: &[(0.0, "It is always this time of day here.")],
+    story: ("Somebody has been here just before you", "Who?"),
+    wobble: "you met the robot. he never lets me hold the server",
+    places: &[],
+    lives: LIVES,
+    system: &[],
+};
+
+const LIVES: &[Life] = &[
+    Life {
+        id: "robot",
+        name: "The robot",
+        kind: Being::Creature,
+        model: "robot",
+        needs: &[("works round", "sleeper")],
+        steps: &[
+            Moment { when: &[When::After("hello")], ..seen("robot-1", "The robot", "robot", "It puts servers into racks. It is not strictly a living thing. It would not want you to make a fuss about it, either way.") },
+            Moment {
+                when: &[When::After("hello-again")],
+                says: "It is always in the same place, and it turns out that you are too. The hall is perfectly straight. Both of these things are true.",
+                hint: "You could always keep walking.",
+                ..watched("robot-2", "The robot", "robot")
+            },
+            Moment {
+                when: &[When::After("hold-this")],
+                says: "People could have had it easy, and they walked all the way here because it was hard. It is impressed. It would rather that you did not mention it.",
+                hint: "It has not run out of things to say yet.",
+                ..understood("robot-3", "The robot", "robot")
+            },
+        ],
+    },
+    Life {
+        id: "sleeper",
+        name: "The one on the warm server",
+        kind: Being::Snake,
+        model: "snake-rack",
+        needs: &[],
+        steps: &[
+            seen("sleeper-1", "The one on the warm server", "snake-rack", "A rattlesnake, asleep, with its rattle over the edge. It got here first."),
+            Moment {
+                says: "It is the warmest spot in the hall, and there are a great many spots. Nobody can explain how it knew.",
+                hint: "Let it sleep, for a while.",
+                ..watched("sleeper-2", "The one on the warm server", "snake-rack")
+            },
+            Moment {
+                hold: 8.0,
+                when: &[When::Still],
+                says: "The robot has given up asking about it. So, now, have you.",
+                hint: "Let it sleep, and keep still, too.",
+                ..understood("sleeper-3", "The one on the warm server", "snake-rack")
+            },
+        ],
+    },
+];

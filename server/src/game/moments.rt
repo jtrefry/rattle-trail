@@ -16,7 +16,7 @@ use super::pack::ingredient_by;
 use super::wear::found_in;
 use super::state::{Game, Key, Player, SnakeRef, Stance};
 use super::util::{dist, pt, Pt};
-use super::worlds::{of, World};
+use super::worlds::{of, Air, World};
 
 pub struct Moment {
     /// Its name in this world. Journals remember it, so never change it.
@@ -94,6 +94,8 @@ pub enum At {
     Here(Pt),
     /// Beside a creature, by its place in the world's list.
     With(usize),
+    /// Beside the nearest of these, by a name that `Life::model` could use.
+    Any(&'static str),
 }
 
 /// What must be so for a moment to happen.
@@ -136,6 +138,17 @@ pub enum When {
     Open,
     /// Somebody else has left their name in this world.
     Signed,
+    /// They have not taken a step for a while.
+    Still,
+    /// It is as hot or as cold as this where they stand.
+    Feels(Air),
+    /// The nearest source of air is full, for them.
+    Full,
+    /// They have just breathed from a source.
+    Breathed,
+    /// They have done this at least so many times, on any run: a name that
+    /// `Game::deed` counts.
+    Did(&'static str, f64),
 }
 
 #[derive(Clone, Copy)]
@@ -209,6 +222,11 @@ pub struct Signature {
 /// Signatures in every world together. The oldest goes first.
 const MOST_SIGNED: usize = 50;
 
+/// Nobody who has moved within this many milliseconds is keeping still.
+const STILL_MS: f64 = 1200.0;
+/// A breath is news for this long.
+const BREATH_MS: f64 = 15_000.0;
+
 /// A moment that a player is staying for.
 #[derive(Clone)]
 pub struct Holding {
@@ -266,8 +284,9 @@ impl Game {
         match (moment.at, world.site()) {
             (At::Here(at), _) => at,
             (At::With(which), Some(site)) => site.creature(which, self.now),
-            // Nobody is ever here.
-            (At::With(_), None) => pt(-9999.0, -9999.0),
+            // Nobody is ever here. Where the nearest of its kind is depends on
+            // who asks: see `Game::lesson`.
+            (At::With(_), None) | (At::Any(_), _) => pt(-9999.0, -9999.0),
         }
     }
 
@@ -307,12 +326,26 @@ impl Game {
             When::Visits(count) => player.run.visits.get(world.id).copied().unwrap_or(0.0) >= count,
             When::Open => self.rings_open,
             When::Signed => self.signatures.iter().any(|one| one.world == world.id && one.from != player.account),
+            When::Still => player.b.moved_at.map_or(true, |moved| self.now - moved > STILL_MS),
+            When::Feels(air) => world.site().map_or(false, |site| site.air(player.b.at, Some(self.now)) == air),
+            When::Full => self.nearest_source(player, world).map_or(false, |(full, _)| full),
+            When::Breathed => self.nearest_source(player, world).map_or(false, |(_, used)| used > 0.0 && self.now - used < BREATH_MS),
+            When::Did(deed, count) => player.run.tally.get(deed).copied().unwrap_or(0.0) >= count,
         }
     }
 
+    /// Whether the source of air nearest to a player is full, and when they
+    /// last breathed from it.
+    fn nearest_source(&self, player: &Player, world: &'static World) -> Option<(bool, f64)> {
+        let (far, site, trip) = (world.far?, world.site()?, player.trip.as_ref()?);
+        let away = |source: &Pt| dist(*source, player.b.at);
+        let (which, _) = far.sources.iter().enumerate().min_by(|a, b| away(a.1).total_cmp(&away(b.1)))?;
+        let used = trip.used_at(which);
+        Some((site.full(which, used, self.now), used))
+    }
+
     /// Whether this can happen to this player where they stand.
-    fn ready(&self, player: &Player, world: &'static World, moment: &Moment) -> bool {
-        let spot = self.spot_of(world, moment);
+    pub fn ready(&self, player: &Player, world: &'static World, moment: &Moment, spot: Pt) -> bool {
         if dist(player.b.at, spot) > moment.range {
             return false;
         }
@@ -325,11 +358,15 @@ impl Game {
             && moment.when.iter().all(|when| self.holds_now(player, world, moment, spot, *when))
     }
 
-    /// The moment a player could have now. One with a button waits for it.
-    fn waiting(&self, key: Key) -> Option<(&'static World, &'static Moment)> {
+    /// The moment a player could have now, and where it is. One with a button
+    /// waits for it. What the world itself has to tell comes before a lesson.
+    fn waiting(&self, key: Key) -> Option<(&'static World, &'static Moment, Pt)> {
         let player = self.player(key).filter(|player| player.about())?;
         let world = of(player.b.at);
-        world.moments.iter().find(|moment| self.ready(player, world, moment)).map(|moment| (world, moment))
+        let mut own = world.moments.iter().map(|moment| (moment, self.spot_of(world, moment)));
+        let ready = own.find(|(moment, spot)| self.ready(player, world, moment, *spot));
+        let (moment, spot) = ready.or_else(|| self.lesson(player, world))?;
+        Some((world, moment, spot))
     }
 
     /// Follow a player: start, go on with, or finish whatever they are at.
@@ -340,7 +377,7 @@ impl Game {
         let now = self.now;
         let found = self.waiting(key);
         let Some(player) = self.player_mut(key) else { return };
-        let Some((world, moment)) = found else {
+        let Some((world, moment, spot)) = found else {
             player.run.holding = None;
             return;
         };
@@ -355,7 +392,7 @@ impl Game {
         if now - since >= moment.hold * 1000.0 {
             player.run.holding = None;
             if !self.slips_away(key, moment) {
-                self.happen(key, world, moment);
+                self.happen(key, world, moment, spot);
             }
         }
     }
@@ -363,7 +400,7 @@ impl Game {
     /// The button of a moment was pressed.
     pub fn act_on(&mut self, key: Key, id: &str) {
         let now = self.now;
-        let Some((_, moment)) = self.waiting(key).filter(|(_, moment)| moment.id == id) else { return };
+        let Some((_, moment, _)) = self.waiting(key).filter(|(_, moment, _)| moment.id == id) else { return };
         if let Some(player) = self.player_mut(key) {
             player.run.holding = Some(Holding { id: moment.id, since: now });
         }
@@ -384,11 +421,10 @@ impl Game {
         self.store.put_list("signatures", &self.signatures);
     }
 
-    fn happen(&mut self, key: Key, world: &'static World, moment: &'static Moment) {
+    fn happen(&mut self, key: Key, world: &'static World, moment: &'static Moment, at: Pt) {
         if self.no_venom(key, moment) {
             return;
         }
-        let at = self.spot_of(world, moment);
         let waits = moment.steps.iter().any(|step| matches!(step.does, Does::Tells));
         // It is happening already. Whoever comes in time is told with the
         // others, and whoever comes late is told now: they can see it too.
@@ -405,7 +441,7 @@ impl Game {
         }
         if moment.scene > 0.0 {
             // Those who are here and could have begun it share it.
-            let shares = |player: &&Player| player.key == key || (waits && player.about() && self.ready(player, world, moment));
+            let shares = |player: &&Player| player.key == key || (waits && player.about() && self.ready(player, world, moment, at));
             let whose: Vec<Key> = self.players.iter().filter(shares).map(|player| player.key).collect();
             for key in &whose {
                 self.breathe_easy(moment, *key);
@@ -478,7 +514,11 @@ impl Game {
             *profile.stores.or_insert(item.to_owned(), 0.0) += 1.0;
         }
         self.keep_profile(&account, &profile);
-        self.recount(key, moment.title(), moment.says, moment.wobble);
+        let quiet = matches!(moment.kind, Kind::Life(_, 1));
+        self.say_so(key, moment.title(), moment.says, moment.wobble, quiet);
+        if let Some(player) = self.player_mut(key).filter(|_| quiet) {
+            player.run.met_at = now;
+        }
         match moment.gives {
             Gives::Ingredient(id) => self.take_home(key, id),
             Gives::Find(id) => {
@@ -513,6 +553,11 @@ impl Game {
 
     /// Say something to one player, in the page's quiet way.
     pub fn recount(&mut self, key: Key, title: &str, text: &str, wobble: &str) {
+        self.say_so(key, title, text, wobble, false);
+    }
+
+    /// The same. With `quiet`, it is a note at the edge of the screen.
+    fn say_so(&mut self, key: Key, title: &str, text: &str, wobble: &str, quiet: bool) {
         if text.is_empty() {
             return;
         }
@@ -523,12 +568,13 @@ impl Game {
         if !wobble.is_empty() {
             out.str("wobble", wobble);
         }
+        out.flag("quiet", quiet);
         self.send(key, out.finish());
     }
 
     /// What a player could do here, as a field of `you`.
     pub fn chance_json(&self, player: &Player) -> Option<String> {
-        let (_, moment) = self.waiting(player.key)?;
+        let (_, moment, _) = self.waiting(player.key)?;
         let held = player.run.holding.as_ref().filter(|holding| holding.id == moment.id);
         // Something that happens by itself is not given away.
         if moment.act.is_empty() {
@@ -547,7 +593,9 @@ impl Game {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::game::omens::Kind as Omen;
     use crate::game::pack::{Ingredient, TONICS};
+    use crate::game::state::Spot;
     use crate::game::store::Store;
     use crate::game::trail::Known;
     use crate::game::trip::Trip;
@@ -557,8 +605,8 @@ mod tests {
     #[test]
     fn every_moment_has_a_name_of_its_own_and_asks_for_one_that_exists() {
         for world in WORLDS {
-            let mut ids: Vec<&str> = world.moments.iter().map(|moment| moment.id).collect();
-            for moment in world.moments {
+            let mut ids: Vec<&str> = world.every().map(|moment| moment.id).collect();
+            for moment in world.every() {
                 for when in moment.when {
                     if let When::After(id) | When::During(id) = when {
                         assert!(ids.contains(id), "{}: {id}", world.id);
@@ -610,7 +658,7 @@ mod tests {
         player.trip = world.far.map(|_| Trip::new(0.0, 1.8e12));
         player.run.pack.push("jar".to_owned());
         // They have had every other moment, so that none is in the way.
-        for other in world.moments.iter().filter(|other| other.id != moment.id) {
+        for other in world.every().filter(|other| other.id != moment.id) {
             player.run.known.push(other.name_in(world));
             if let Gives::Ingredient(id) = other.gives {
                 player.run.steeped.push(id.to_owned());
@@ -639,6 +687,9 @@ mod tests {
                     held = Some(finish);
                 }
                 When::AirUnder(least) => player.trip.as_mut().unwrap().air = least - 1.0,
+                When::Did(deed, count) => {
+                    player.run.tally.insert(deed.to_owned(), count);
+                }
                 When::Visits(count) => {
                     player.run.visits.insert(world.id.to_owned(), count);
                 }
@@ -647,9 +698,9 @@ mod tests {
         }
         if let Some(finish) = held {
             // It takes a snake of this world, so there must be one.
-            let land = world.site().unwrap().land();
-            let den = land.dens.iter().find(|den| world.finish_at(den.at) == finish).unwrap();
-            let snake = SnakeRef::Wild(game.stir(1, den));
+            let dens = world.site().map_or(&game.sites, |site| &site.land().dens);
+            let den = dens.iter().find(|den| world.holds(den.at) && world.finish_at(den.at) == finish).unwrap().clone();
+            let snake = SnakeRef::Wild(game.stir(1, &den));
             game.player_mut(1).unwrap().carry = Some(snake);
             let body = game.body_mut(snake).unwrap();
             body.carried_by = Some(1);
@@ -661,6 +712,46 @@ mod tests {
             game.signatures.push(Signature { world: world.id.to_owned(), from: "bb".to_owned(), name: "Bee".to_owned() });
         }
         game
+    }
+
+    /// Everywhere in this world that somebody could go for a moment.
+    fn haunts(game: &mut Game, world: &'static World, moment: &Moment) -> Vec<Pt> {
+        let At::Any(model) = moment.at else { return vec![game.spot_of(world, moment)] };
+        match model {
+            "stag" => game.begin_omen(Omen::Stag, pt(60.0, 40.0)),
+            "thunder" => game.begin_omen(Omen::Thunder, pt(60.0, 40.0)),
+            _ => {}
+        }
+        if let Some((_, at)) = game.great_beast().filter(|(name, _)| *name == model) {
+            return vec![at];
+        }
+        // A snake is only there once somebody has come near its den.
+        let dens = world.site().map_or(&game.sites, |site| &site.land().dens);
+        let looks = |den: &&Spot| match model {
+            _ if !world.holds(den.at) => false,
+            "giant" => den.size >= 3.0,
+            "diamondback" => world.far.is_none(),
+            _ => den.size < 3.0 && !model.is_empty() && world.finish_at(den.at) == model,
+        };
+        let dens: Vec<Spot> = dens.iter().filter(looks).cloned().collect();
+        if let Some(den) = dens.first() {
+            game.stir(1, den);
+            return vec![den.at];
+        }
+        let far = world.far.map_or(&[][..], |far| far.sources);
+        let things = world.site().map_or(&[][..], |site| &site.land().things[..]);
+        let creatures = world.far.map_or(&[][..], |far| far.creatures).iter().position(|creature| creature.id == model);
+        let mut all: Vec<Pt> = things.iter().filter(|thing| thing.kind == model).map(|thing| thing.at).collect();
+        all.extend(far.iter().filter(|_| model == "source"));
+        all.extend(creatures.map(|which| world.site().unwrap().creature(which, game.now)));
+        if world.far.is_none() {
+            // The river, for trout.
+            all.push(pt(40.0, 50.0));
+            all.extend(world.moments.iter().filter(|other| other.id == model).map(|other| game.spot_of(world, other)));
+            all.extend(game.food.iter().filter(|prey| prey.kind == model).map(|prey| prey.at));
+            all.extend(crate::game::worlds::valley::pine_pocket(pt(20.0, 40.0)));
+        }
+        all
     }
 
     #[test]
@@ -686,7 +777,10 @@ mod tests {
     #[test]
     fn every_moment_can_happen() {
         for world in WORLDS {
-            for moment in world.moments {
+            for moment in world.every() {
+                if matches!(moment.at, At::Any(model) if !world.has(model)) {
+                    continue; // Nobody can meet it yet.
+                }
                 let name = moment.name_in(world);
                 let mut game = somebody(world, moment);
                 let mut day = 0;
@@ -703,14 +797,24 @@ mod tests {
                             game.scenes.push(Scene { world, moment: during, at: pt(0.0, 0.0), start: game.now, whose: Vec::new(), begun: 0 });
                         }
                     }
-                    let mut stay = |game: &mut Game| {
-                        let spot = game.spot_of(world, moment);
+                    let which = day as usize;
+                    let stay = |game: &mut Game| {
+                        let spots = haunts(game, world, moment);
+                        let spot = spots[which % spots.len()];
                         for player in &mut game.players {
-                            player.b.at = spot;
+                            // Just beside it, even if it stands in a wall.
+                            player.b.at = world.keep_in(pt(spot.x + 0.5, spot.z));
                         }
+                        let breathed = moment.when.contains(&When::Breathed);
+                        let far = world.far.map_or(&[][..], |far| far.sources);
+                        if let Some(source) = far.iter().position(|source| breathed && *source == spot) {
+                            let now = game.now;
+                            game.player_mut(1).unwrap().trip.as_mut().unwrap().breathe_from(source, now);
+                        }
+                        spot
                     };
-                    stay(&mut game);
-                    if !game.ready(game.player(1).unwrap(), world, moment) {
+                    let spot = stay(&mut game);
+                    if !game.ready(game.player(1).unwrap(), world, moment, spot) {
                         continue;
                     }
                     // As the page asks for it, and not as this file would.
@@ -789,7 +893,7 @@ mod tests {
         let world = crate::game::worlds::named("gray").unwrap();
         let mut game = somebody(world, &LATE);
         game.player_mut(1).unwrap().b.at = pt(3000.0, 0.0);
-        game.happen(1, world, &LATE);
+        game.happen(1, world, &LATE, pt(3000.0, 0.0));
         let mut heights = Vec::new();
         for second in 0..12 {
             game.play_scenes();
@@ -855,7 +959,8 @@ mod tests {
             game.rings_open = open;
             game.now = crate::game::legend::SKY_MS * 0.8;
             game.player_mut(1).unwrap().b.at = crate::game::worlds::valley::RING;
-            assert_eq!(game.ready(game.player(1).unwrap(), &crate::game::worlds::valley::WORLD, ring), open);
+            let at = crate::game::worlds::valley::RING;
+            assert_eq!(game.ready(game.player(1).unwrap(), &crate::game::worlds::valley::WORLD, ring, at), open);
         }
     }
 
