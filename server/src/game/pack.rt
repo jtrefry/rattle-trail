@@ -432,15 +432,14 @@ impl Game {
     pub fn take_parcel(&mut self, key: Key, id: f64) {
         let Some(player) = self.player(key).filter(|player| player.hiker()) else { return };
         let at = player.b.at;
-        let Some(index) = self.parcels.iter().position(|parcel| parcel.id == id && dist(parcel.at(), at) < REACH) else { return };
-        let Some(parcel) = self.parcels.get(index).cloned() else { return };
+        let Some(parcel) = self.parcels.iter().find(|parcel| parcel.id == id && dist(parcel.at(), at) < REACH).cloned() else { return };
         if parcel.what != "tank" {
             let room = self.player_mut(key).map_or(false, |player| stow(&mut player.run.pack, &parcel.what));
             if !room {
                 return self.notice(key, "Your pack has no room for it");
             }
         }
-        self.parcels.remove(index);
+        self.parcels.retain(|parcel| parcel.id != id);
         if parcel.what == "tank" {
             self.lend_air(key, super::trip::TANK);
         } else {
@@ -461,7 +460,7 @@ impl Game {
         let rows: Vec<String> = self
             .parcels
             .iter()
-            .filter(|parcel| dist(parcel.at(), at) < 40.0 && std::ptr::eq(of(parcel.at()), of(at)))
+            .filter(|parcel| dist(parcel.at(), at) < 40.0 && of(parcel.at()).is(of(at)))
             .map(|parcel| {
                 let mut out = Out::new();
                 out.num("id", parcel.id);

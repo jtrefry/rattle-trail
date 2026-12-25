@@ -357,6 +357,10 @@ pub struct Link {
 }
 
 impl World {
+    pub fn is(&self, other: &World) -> bool {
+        self.id == other.id
+    }
+
     pub fn holds(&self, at: Pt) -> bool {
         self.ground.holds(at)
     }
@@ -425,7 +429,7 @@ pub fn of(at: Pt) -> &'static World {
 
 /// Whether a walk could lead from one point to the other.
 pub fn together(a: Pt, b: Pt) -> bool {
-    std::ptr::eq(of(a), of(b))
+    of(a).is(of(b))
 }
 
 // ---- Tools for laying out a world ----

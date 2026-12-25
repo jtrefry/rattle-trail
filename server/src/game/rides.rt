@@ -240,7 +240,7 @@ impl Game {
             let taken = |place: &usize| {
                 self.players.iter().any(|other| {
                     let along = other.along.as_ref().map_or(false, |along| along.ride == i && along.place == *place);
-                    along && std::ptr::eq(of(other.b.at), world)
+                    along && of(other.b.at).is(world)
                 })
             };
             if let Some(place) = (0..ride.places.len()).find(|place| !taken(place)) {

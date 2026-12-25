@@ -544,7 +544,7 @@ impl Game {
         for key in self.keys() {
             let open = self.player(key).map_or(false, |player| {
                 let at = player.b.at;
-                std::ptr::eq(of(at), world) && !world.haven(at) && !self.shaded(at)
+                of(at).is(world) && !world.haven(at) && !self.shaded(at)
             });
             if open {
                 self.afflict(key, Trouble::Burn);
@@ -594,7 +594,7 @@ impl Game {
         let message = out.finish();
         for other in self.keys() {
             let hears = self.player(other).map_or(false, |p| {
-                !p.hiker() && !p.finished && dist(p.b.at, at) < CARRIES && std::ptr::eq(of(p.b.at), world)
+                !p.hiker() && !p.finished && dist(p.b.at, at) < CARRIES && of(p.b.at).is(world)
             });
             if hears {
                 self.send(other, message.clone());

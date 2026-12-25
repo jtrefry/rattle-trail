@@ -69,7 +69,7 @@ impl Game {
 
     fn holds(&self, rope: &Rope) -> bool {
         match (self.player(rope.guest).and_then(beside), self.player(rope.guide).and_then(beside)) {
-            (Some(one), Some(other)) => std::ptr::eq(one, other),
+            (Some(one), Some(other)) => one.at == other.at,
             _ => false,
         }
     }
@@ -89,7 +89,7 @@ impl Game {
         self.players.iter().find(|other| {
             other.key != guest.key
                 && other.account != guest.account
-                && beside(other).map_or(false, |there| std::ptr::eq(there, ring))
+                && beside(other).map_or(false, |there| there.at == ring.at)
                 && has_finished(|name| other.knows(name))
                 && could_take(other, guest, ring, self.practice)
                 && self.rope_of(other.key).is_none()
