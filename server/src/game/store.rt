@@ -23,6 +23,9 @@ pub struct Store {
     /// Records on disk that could not be read. They are never written over,
     /// so whatever they hold is still there to repair.
     broken: Dict<String, ()>,
+    /// Rows of a list that this server cannot read, such as those of a newer
+    /// one. They are written back as they were.
+    unread: Dict<String, Vec<Value>>,
 }
 
 /// Keys hold accounts and ids. Anything else in a file name is an error.
@@ -37,7 +40,7 @@ fn file_name(key: &str) -> Option<String> {
 impl Store {
     /// A store that forgets everything, for tests.
     pub fn memory() -> Store {
-        Store { dir: None, cache: Dict::new(), changed: Dict::new(), broken: Dict::new() }
+        Store { dir: None, cache: Dict::new(), changed: Dict::new(), broken: Dict::new(), unread: Dict::new() }
     }
 
     /// Whether anything outlives the program.
@@ -47,7 +50,7 @@ impl Store {
 
     pub fn open(dir: PathBuf) -> io::Result<Store> {
         fs::create_dir_all(&dir)?;
-        Ok(Store { dir: Some(dir), cache: Dict::new(), changed: Dict::new(), broken: Dict::new() })
+        Ok(Store { dir: Some(dir), ..Store::memory() })
     }
 
     fn load(&mut self, key: &str) -> Option<Value> {
@@ -71,19 +74,49 @@ impl Store {
         }
     }
 
-    pub fn get<T: FromJson>(&mut self, key: &str) -> Option<T> {
+    fn held(&mut self, key: &str) -> Option<&Value> {
         if !self.cache.contains_key(key) {
             let loaded = self.load(key);
             self.cache.insert(key.to_owned(), loaded);
         }
-        let value = self.cache.get(key)?.as_ref()?;
+        self.cache.get(key)?.as_ref()
+    }
+
+    /// The record at `key`. One of another shape, such as a newer server's, is
+    /// put aside under a name of its own before anything takes its place.
+    pub fn get<T: FromJson>(&mut self, key: &str) -> Option<T> {
+        let value = self.held(key)?;
         match json::from_value(value) {
             Ok(value) => Some(value),
             Err(error) => {
                 log(&format!("store: {key} at {}: {}", error.path(), error.message()));
+                let value = value.clone();
+                self.put(&format!("aside:{key}"), &value);
                 None
             }
         }
+    }
+
+    /// The list at `key`. A row that cannot be read is no reason to lose the
+    /// others, or that row.
+    pub fn list<T: FromJson>(&mut self, key: &str) -> Vec<T> {
+        let Some(Value::Array(rows)) = self.held(key) else { return Vec::new() };
+        let (mut read, mut unread) = (Vec::new(), Vec::new());
+        for row in rows {
+            match json::from_value(row) {
+                Ok(row) => read.push(row),
+                Err(_) => unread.push(row.clone()),
+            }
+        }
+        self.unread.insert(key.to_owned(), unread);
+        read
+    }
+
+    /// Save a list that was read with [`Store::list`].
+    pub fn put_list<T: ToJson>(&mut self, key: &str, list: &[T]) {
+        let mut rows = self.unread.get(key).cloned().unwrap_or_default();
+        rows.extend(list.iter().map(json::to_value));
+        self.put(key, &Value::Array(rows));
     }
 
     pub fn put<T: ToJson>(&mut self, key: &str, value: &T) {
@@ -164,6 +197,24 @@ mod tests {
         write_batch(&dir, &store.take_changes()).unwrap();
         assert!(store.take_changes().is_empty());
         assert_eq!(Store::open(dir.clone()).unwrap().get::<f64>("total:a"), Some(2.0));
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn what_a_newer_server_wrote_is_kept() {
+        let dir = folder("newer");
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(dir.join("list.json"), "[1,{\"what\":\"new\"},2]").unwrap();
+        fs::write(dir.join("one.json"), "{\"what\":\"new\"}").unwrap();
+        let mut store = Store::open(dir.clone()).unwrap();
+        assert_eq!(store.list::<f64>("list"), [1.0, 2.0]);
+        store.put_list("list", &[2.0, 3.0]);
+        assert_eq!(store.get::<f64>("one"), None);
+        store.put("one", &7.0);
+        write_batch(&dir, &store.take_changes()).unwrap();
+        let read = |name: &str| fs::read_to_string(dir.join(name)).unwrap();
+        assert_eq!(read("list.json"), "[{\"what\":\"new\"},2,3]");
+        assert_eq!((read("one.json"), read("aside.one.json")), ("7".to_owned(), "{\"what\":\"new\"}".to_owned()));
         fs::remove_dir_all(&dir).unwrap();
     }
 

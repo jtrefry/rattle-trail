@@ -364,7 +364,7 @@ impl Game {
     }
 
     pub fn load_signatures(&mut self) {
-        self.signatures = self.store.get("signatures").unwrap_or_default();
+        self.signatures = self.store.list("signatures");
     }
 
     fn sign(&mut self, key: Key, world: &World) {
@@ -374,8 +374,7 @@ impl Game {
         self.signatures.push(one);
         let extra = self.signatures.len().saturating_sub(MOST_SIGNED);
         self.signatures = self.signatures.split_off(extra.min(self.signatures.len()));
-        let signatures = self.signatures.clone();
-        self.store.put("signatures", &signatures);
+        self.store.put_list("signatures", &self.signatures);
     }
 
     fn happen(&mut self, key: Key, world: &'static World, moment: &'static Moment) {

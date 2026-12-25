@@ -11,8 +11,10 @@
 //! All of it is decided here. The browser is told, and never asked.
 
 
+use std::sync::OnceLock;
+
 use axum::Dict;
-use json::Value;
+use json::{Map, Value};
 
 use super::goods::{
     self, catalogue, contract_by, landmark_at, mastery, rank_of, sets, title, ware_by, Contract,
@@ -100,6 +102,15 @@ impl Task {
     }
 }
 
+/// What the record `legend:ACCOUNT` may hold: the fields of the first release.
+/// That server drops any field it does not know, and it comes back if a newer
+/// one is not healthy. So everything newer is in `journey:ACCOUNT`, which it
+/// never touches. Add nothing here.
+const FIRST: [&str; 18] = [
+    "xp", "amber", "finds", "pets", "places", "perks", "wares", "trail", "pet", "snakes", "tally", "day", "week",
+    "weekXp", "days", "gift", "tasks", "charm",
+];
+
 /// Everything one account has built up. A field missing from a saved profile
 /// starts at zero, so older profiles stay readable.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -137,6 +148,8 @@ pub struct Profile {
     helped: Counts,
     /// What was left where this player last fell.
     pub fallen: Option<Fallen>,
+    /// Fields that a newer server saved. This one keeps them for it.
+    unknown: Vec<(String, Value)>,
 }
 
 fn counts_in(value: &Value, key: &str) -> Counts {
@@ -215,9 +228,32 @@ impl Profile {
             visits: counts_in(value, "visits"),
             helped: counts_in(value, "helped"),
             fallen: value.get("fallen").and_then(|fallen| json::from_value(fallen).ok()),
+            unknown: Profile::unknown_in(value),
         }
     }
 
+    fn unknown_in(value: &Value) -> Vec<(String, Value)> {
+        static KNOWN: OnceLock<Value> = OnceLock::new();
+        let known = KNOWN.get_or_init(|| json::from_str(&Profile::default().to_json()).unwrap_or(Value::Null));
+        let Value::Object(fields) = value else { return Vec::new() };
+        let new = |name: &str| known.get(name).is_none() && !FIRST.contains(&name);
+        fields.iter().filter(|(name, _)| new(name)).map(|(name, value)| (name.clone(), value.clone())).collect()
+    }
+
+    /// The profile as it is saved, in two records: the fields of the first
+    /// release, and all the others.
+    fn records(&self) -> (Value, Value) {
+        let (mut first, mut journey) = (Map::new(), Map::new());
+        if let Ok(Value::Object(fields)) = json::from_str(&self.to_json()) {
+            for (name, value) in fields {
+                if FIRST.contains(&name.as_str()) { first.push((name, value)) } else { journey.push((name, value)) }
+            }
+        }
+        journey.extend(self.unknown.iter().cloned());
+        (Value::Object(first), Value::Object(journey))
+    }
+
+    /// Every field, always: one that is left out would look unknown.
     pub fn to_json(&self) -> String {
         let mut tasks = Counts::new();
         for task in &self.tasks {
@@ -248,9 +284,7 @@ impl Profile {
         out.raw("known", &super::out::strings(&self.known));
         out.raw("visits", &counts_json(&self.visits));
         out.raw("helped", &counts_json(&self.helped));
-        if let Some(fallen) = &self.fallen {
-            out.raw("fallen", &text_of(&json::to_value(fallen)));
-        }
+        out.raw("fallen", &text_of(&json::to_value(&self.fallen)));
         out.finish()
     }
 
@@ -546,17 +580,22 @@ impl Game {
     // ---- Profiles ----
 
     pub fn profile(&mut self, account: &str) -> Profile {
-        let saved: Option<Value> = self.store.get(&format!("legend:{account}"));
-        let mut profile = saved.map_or(Profile::default(), |saved| Profile::read(&saved));
+        let mut saved = Map::new();
+        for record in ["journey", "legend"] {
+            if let Some(Value::Object(fields)) = self.store.get(&format!("{record}:{account}")) {
+                saved.extend(fields);
+            }
+        }
+        let mut profile = Profile::read(&Value::Object(saved));
         profile.turn_over(account, self.now);
         profile
     }
 
     /// Save a profile, and show it to its player.
     pub fn keep_profile(&mut self, account: &str, profile: &Profile) {
-        if let Ok(value) = json::from_str(&profile.to_json()) {
-            self.store.put(&format!("legend:{account}"), &value);
-        }
+        let (first, journey) = profile.records();
+        self.store.put(&format!("journey:{account}"), &journey);
+        self.store.put(&format!("legend:{account}"), &first);
         let tasks = profile.tasks_json();
         let mut told = Vec::new();
         for player in self.players.iter_mut().filter(|player| player.account == account) {
@@ -1487,6 +1526,30 @@ mod tests {
         // A charm from before there was a pack is packed.
         let old = Profile::read(&json::from_str("{\"charm\":\"clover\"}").unwrap());
         assert_eq!((old.pack, old.stores.get("clover")), (vec!["clover".to_string()], Some(&1.0)));
+    }
+
+    /// The first release writes `legend:ACCOUNT` whole, and keeps only the
+    /// fields it knows. A newer server's record may hold more than ours does.
+    #[test]
+    fn going_back_a_release_and_forward_again_loses_nothing() {
+        let mut game = trail("hiker");
+        let mut profile = game.profile(ME);
+        profile.xp = 40.0;
+        profile.tonics.push("dusk".to_owned());
+        profile.known.push("vesper/seats".to_owned());
+        profile.stores.insert("clover".to_owned(), 2.0);
+        profile.unknown.push(("moons".to_owned(), json::from_str("[1,2]").unwrap()));
+        game.keep_profile(ME, &profile);
+        let first: Value = game.store.get(&format!("legend:{ME}")).unwrap();
+        let Value::Object(fields) = &first else { panic!() };
+        assert!(fields.iter().all(|(name, _)| FIRST.contains(&name.as_str())));
+
+        // The first release pays 10 more, and leaves out whatever is not its own.
+        let back = json::to_string(&first).unwrap().replace("\"xp\":40", "\"xp\":50,\"charm\":\"clover\"");
+        game.store.put(&format!("legend:{ME}"), &json::from_str(&back).unwrap());
+        let again = game.profile(ME);
+        assert_eq!((again.xp, &again.tonics, &again.known), (50.0, &profile.tonics, &profile.known));
+        assert_eq!((again.stores.get("clover"), &again.unknown), (Some(&3.0), &profile.unknown));
     }
 
     #[test]

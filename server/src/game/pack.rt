@@ -342,7 +342,7 @@ impl Game {
     // ---- Parcels ----
 
     pub fn load_parcels(&mut self) {
-        self.parcels = self.store.get("parcels").unwrap_or_default();
+        self.parcels = self.store.list("parcels");
     }
 
     fn keep_parcels(&mut self) {
@@ -350,8 +350,7 @@ impl Game {
         self.parcels.retain(|parcel| now - parcel.since < PARCEL_MS);
         let extra = self.parcels.len().saturating_sub(MOST_PARCELS);
         self.parcels = self.parcels.split_off(extra.min(self.parcels.len()));
-        let parcels = self.parcels.clone();
-        self.store.put("parcels", &parcels);
+        self.store.put_list("parcels", &self.parcels);
     }
 
     /// Leave something here for whoever comes next.

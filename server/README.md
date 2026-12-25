@@ -48,6 +48,18 @@ node tests/map.mjs bazel-bin/trail_replay
 - `tests/map.mjs` checks that the browser's map (`src/layout.ts`, `src/mines.ts`) and the server's agree at 230,000 points.
 - `tests/load.mjs` crowds a practice trail and reports how long players wait to see their own steps. Give it a list of far worlds, and the players go through the rings and spread out over those.
 
+## What is saved
+
+Each record is one JSON file in `DATA_DIR`, named by its key. Most hold one account's things, such as `look:ACCOUNT`.
+
+A release that is not healthy is replaced by the last one, which then writes to the same files. So a new server must leave nothing where an old one would lose it:
+
+- **A record's shape never changes.** An older server refuses a record with a field it does not know. Put a new thing in a record of its own.
+- **A profile is two records.** `legend:ACCOUNT` holds the fields of the first release, which drops any other. `journey:ACCOUNT` holds everything newer. Add a field to `Profile` in `legend.rt`, and it goes to the right one.
+- **What this server cannot read, it keeps.** Unknown fields of a profile and unknown rows of a list are written back as they were. A whole record of another shape is put aside under `aside:KEY`.
+
+`tests/rollback.mjs OLD NEW` proves it with two real servers and the real `deploy/update.sh`, all in one folder on your machine: it goes forward, back, and forward, and compares everything.
+
 ## Run
 
 ```
