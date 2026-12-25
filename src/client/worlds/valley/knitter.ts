@@ -304,12 +304,12 @@ export const bush: Build=(at,setting)=>{
   const coat=foldedCoat(), stick=carvedStaff();
   coat.visible=stick.visible=false;
   setting.scene.add(coat,stick);
-  const flames=Array.from({length:7},(_,i)=>{ const one=makeFlame(), a=i*2.39996, far=i ? .14+.17*speck(i,8) : 0; one.position.set(far*Math.sin(a),0,far*Math.cos(a)); one.scale.setScalar(.01); object.add(one); return one; });
+  const flames=Array.from({length:7},(_,i)=>{ const one=makeFlame({open:true}), a=i*2.39996, far=i ? .14+.17*speck(i,8) : 0; one.position.set(far*Math.sin(a),0,far*Math.cos(a)); one.scale.setScalar(.01); object.add(one); return one; });
   // Clods that fall in as the ground goes.
   const clods=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1,1),standardSurface(forest.maps.dirt,{color:0x7a6550}),46), clod=new THREE.Object3D();
   clods.castShadow=true;
   here.add(clods);
-  const puffs=new THREE.InstancedMesh(new THREE.PlaneGeometry(1,1),new THREE.MeshBasicMaterial({color:0xb9a284,transparent:true,opacity:.0,depthWrite:false,map:softDot()}),16);
+  const puffs=new THREE.InstancedMesh(new THREE.PlaneGeometry(1,1),new THREE.MeshBasicMaterial({color:0x9a8263,transparent:true,opacity:.0,depthWrite:false,map:softDot()}),34);
   puffs.frustumCulled=false;
   object.add(puffs);
 
@@ -402,7 +402,7 @@ export const bush: Build=(at,setting)=>{
     clear(open>.02);
     below.object.visible=open>.02;
     const fire=scene ? rise(0,.7,scene.since("burn"))*(1-rise(3.2,4.9,scene.since("burn"))) : 0;
-    flames.forEach((one,i)=>{ one.visible=fire>.01; const big=Math.max(.01,fire*(1.9-.13*i)*(.8+.4*speck(i,3))); one.scale.setScalar(big); one.position.y=.178*big-.03+(i>4 ? .3*fire : 0); });
+    flames.forEach((one,i)=>{ one.visible=fire>.01; const big=Math.max(.01,fire*(1.9-.13*i)*(.8+.4*speck(i,3))); one.scale.setScalar(big); one.position.y=.178*big-.07+(i>4 ? .3*fire : 0); });
     if (fire>0) {
       now.lamp(at.x,at.y+.9,at.z,0xff9a3c,16*fire*(now.still ? 1 : .85+.15*Math.sin(now.time*17)));
       if ((crackled-=now.dt)<0) { crackled=.05+.11*speck(Math.floor(now.time*20),2); sound.rustle(.04+.05*speck(Math.floor(now.time*20),3),.12*fire,900+2600*speck(Math.floor(now.time*20),4)); }
@@ -422,15 +422,17 @@ export const bush: Build=(at,setting)=>{
       }
       clods.instanceMatrix.needsUpdate=true;
       for (let i=0;i<puffs.count;i++) {
-        const t=THREE.MathUtils.clamp((fall-1.4*speck(i,6))/3.4,0,1), turn=i*2.4;
-        clod.position.set(.8*Math.sin(turn)*(.3+t),.25+.9*t*speck(i,7),1.0+1.1*Math.cos(turn)*(.3+t));
+        // Dust, all along where the ground falls in, and not one cloud in the middle.
+        const t=THREE.MathUtils.clamp((fall-2.2*speck(i,6))/2.8,0,1), out=1+.35*t;
+        clod.position.set((i%2 ? 1 : -1)*(.35+.85*speck(i,8))*out,.12+.75*t*(.4+speck(i,7)),(1.9*speck(i,9)-.1)*out);
         clod.quaternion.copy(now.camera.quaternion);
-        clod.scale.setScalar(.5+1.5*t);
+        clod.rotateZ(i+t);
+        clod.scale.setScalar(t>0 && t<1 ? (.22+.8*Math.sqrt(t))*(1-rise(.6,1,t)) : 0);
         clod.updateMatrix();
         puffs.setMatrixAt(i,clod.matrix);
       }
       puffs.instanceMatrix.needsUpdate=true;
-      (puffs.material as THREE.MeshBasicMaterial).opacity=.34*rise(0,.4,fall)*(1-rise(1.5,5,fall));
+      (puffs.material as THREE.MeshBasicMaterial).opacity=.3*rise(0,.4,fall)*(1-rise(3.6,5.4,fall));
       if (heard!=="stair") { heard="stair"; for (let i=0;i<7;i++) { sound.rustle(.5,.13,180+60*i,.28*i); sound.tone(70-4*i,.3,.1,"sine",42,.3*i); } }
     } else if (!scene) heard="";
     if (open>.4) {

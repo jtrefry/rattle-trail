@@ -54,15 +54,20 @@ export function playing({there,realm}: Stage,id: string): Play | null {
 
 type Scenes=There["scenes"];
 
-/** Views come a few times a second. This makes the ages in them go on evenly between two of them. */
+/** Views come a few times a second, and sometimes one is late. This makes the ages in them go on evenly, and never back. */
 export function evenly() {
-  const ages=new Map<string, number>();
+  const ages=new Map<string, { shown: number; told: number }>();
   return (scenes: Scenes,dt: number): Scenes=>{
     for (const id of ages.keys()) if (!scenes.some(one=>one.id===id)) ages.delete(id);
     return scenes.map(one=>{
-      const was=ages.get(one.id), late=was===undefined ? 0 : one.age-was;
-      const age=was===undefined || Math.abs(late)>1 ? one.age : was+dt+Math.max(0,late-dt)*Math.min(1,dt*2);
-      ages.set(one.id,age);
+      const was=ages.get(one.id);
+      let age=one.age;
+      // One that is told to be younger than it was has begun again.
+      if (was && one.age>was.told-.5) {
+        const late=one.age-was.shown;
+        if (late<1) age=Math.min(one.lasts,was.shown+dt+Math.max(0,late-dt)*Math.min(1,dt*2));
+      }
+      ages.set(one.id,{shown:age,told:one.age});
       return {...one,age};
     });
   };

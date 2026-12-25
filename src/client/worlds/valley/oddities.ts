@@ -4,6 +4,7 @@
 // Things in the valley that are not quite as they should be: a leaflet from
 // next week, a river stone with a number, and the back of the last sign.
 import * as THREE from "three";
+import { waterSurface } from "../../../layout.ts";
 import { standardSurface } from "../../maps.ts";
 import { signFace } from "../../waymarks.ts";
 import { picture, write } from "../ink.ts";
@@ -12,7 +13,7 @@ import type { Ring } from "../loft.ts";
 import { rise, speck } from "../painter.ts";
 import { matte, put } from "../props.ts";
 import { playing } from "../scene.ts";
-import { rest } from "./setting.ts";
+import { beginner, rest } from "./setting.ts";
 import type { Build } from "./setting.ts";
 
 /** Next Tuesday, whenever that is. Never today. */
@@ -126,22 +127,18 @@ export const mailbox: Build=(at,{forest,scene})=>{
   }};
 };
 
-/** An ordinary river stone at the North Ford. */
-export const numberedStone: Build=(_,{forest,sound})=>{
-  const object=new THREE.Group(), hinge=new THREE.Group(), stone=new THREE.Group(), wide=.34;
-  // The far edge stays on the ground when it is lifted.
-  hinge.position.set(-wide*.8,.02,0);
-  stone.position.set(wide*.8,0,0);
-  hinge.add(stone);
-  object.add(hinge);
-  const shape=new THREE.SphereGeometry(1,40,24), at=shape.attributes.position!;
-  for (let i=0;i<at.count;i++) {
-    const x=at.getX(i), y=at.getY(i), z=at.getZ(i), n=1+.06*Math.sin(3*x+2*z)+.04*Math.cos(5*z-2*x);
-    at.setXYZ(i,x*n*wide,Math.max(-.05,y*.17*n+.1),z*n*wide*.74);
+/** An ordinary river stone at the North Ford. It lies on the bed of the river, beside the rock that people step on. */
+export const numberedStone: Build=(at,{forest,sound})=>{
+  const object=new THREE.Group(), stone=new THREE.Group(), wide=.3, V=THREE.Vector3, water=(waterSurface(at.x,at.z) ?? at.y)-at.y;
+  object.add(stone);
+  const shape=new THREE.SphereGeometry(1,40,24), points=shape.attributes.position!;
+  for (let i=0;i<points.count;i++) {
+    const x=points.getX(i), y=points.getY(i), z=points.getZ(i), n=1+.06*Math.sin(3*x+2*z)+.04*Math.cos(5*z-2*x);
+    points.setXYZ(i,x*n*wide,Math.max(-.05,y*.17*n+.1),z*n*wide*.74);
   }
   shape.computeVertexNormals();
-  put(stone,shape,standardSurface(forest.maps.rock,{color:0xa39c8c,bumpScale:.06,roughness:.7}));
-  const plate=new THREE.Mesh(new THREE.PlaneGeometry(.17,.085),new THREE.MeshStandardMaterial({metalness:.55,roughness:.35,map:picture(512,256,pen=>{
+  put(stone,shape,standardSurface(forest.maps.rock,{color:0xa39c8c,bumpScale:.06,roughness:.42}));
+  const plate=new THREE.Mesh(new THREE.PlaneGeometry(.21,.105),new THREE.MeshStandardMaterial({metalness:.3,roughness:.4,emissive:0xffffff,emissiveIntensity:.12,map:picture(512,256,pen=>{
     const shine=pen.createLinearGradient(0,0,512,256);
     shine.addColorStop(0,"#cfd2cd"); shine.addColorStop(.5,"#f3f4ef"); shine.addColorStop(1,"#b9bdb8");
     pen.fillStyle=shine; pen.fillRect(0,0,512,256);
@@ -152,29 +149,65 @@ export const numberedStone: Build=(_,{forest,sound})=>{
     for (const [x,y] of [[26,26],[486,26],[26,230],[486,230]]) { pen.beginPath(); pen.arc(x!,y!,5,0,7); pen.fill(); }
   })}));
   plate.rotation.x=Math.PI/2;
-  plate.rotation.z=Math.PI/2;
   plate.position.y=-.0515;
   stone.add(plate);
   rest(object,wide*2.5,wide*2);
-  // What it was lying on: damp earth, and one surprised beetle.
-  const damp=put(object,new THREE.CircleGeometry(wide*.72,24).rotateX(-Math.PI/2),new THREE.MeshStandardMaterial({color:0x2d231a,roughness:.75}),0,.02,0);
-  damp.castShadow=false;
+  // Water runs off it, and a whirligig beetle that lived there goes round and round.
+  const drops=new THREE.InstancedMesh(new THREE.SphereGeometry(.0052,8,6),new THREE.MeshStandardMaterial({color:0xcfeef2,roughness:.05,transparent:true,opacity:.6}),26), drop=new THREE.Object3D();
+  drops.frustumCulled=false;
+  object.add(drops);
+  const rings=Array.from({length:3},()=>put(object,new THREE.RingGeometry(.93,1,48).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:0xe9fbff,transparent:true,opacity:0,depthWrite:false}),0,water+.012,0));
   const beetle=new THREE.Group(), shell=new THREE.MeshStandardMaterial({color:0x1d2622,roughness:.22,metalness:.3});
-  put(beetle,new THREE.SphereGeometry(.012,12,8),shell).scale.set(.8,.6,1.25);
-  put(beetle,new THREE.SphereGeometry(.0065,8,6),shell,0,0,.016);
-  beetle.position.set(.05,.03,.04);
+  put(beetle,new THREE.SphereGeometry(.02,14,10),shell).scale.set(.75,.55,1.25);
+  put(beetle,new THREE.SphereGeometry(.0105,10,8),shell,0,0,.026);
   object.add(beetle);
-  let heard=false;
+  for (const one of [...rings,drops,beetle]) one.castShadow=false;
+  const lying=new THREE.Quaternion(), shown=new THREE.Quaternion(), basis=new THREE.Matrix4(), to=new V(-.7,.3,-.7), up=new V(), across=new V();
+  let heard="";
   return {object,move(now) {
-    const scene=playing(now,"serial"), up=scene ? scene.through("lift",1.3)*(1-scene.through("down",.7)) : 0;
-    hinge.rotation.z=1.72*up;
-    damp.visible=beetle.visible=up>.02;
-    const walk=scene ? Math.max(0,scene.since("lift")-1.2) : 0;
-    beetle.position.x=.05+.05*Math.min(walk,3.2);
-    beetle.rotation.y=Math.PI/2+.3*Math.sin(walk*5);
-    const thud=scene!==null && scene.since("down")>.55;
-    if (thud && !heard) sound.tone(86,.16,.16,"sine",50);
-    heard=thud;
+    const scene=playing(now,"serial"), high=scene ? scene.through("lift",1.5)*(1-scene.through("down",.9)) : 0, t=scene ? scene.since("lift") : -1, back=scene ? scene.since("down") : -1;
+    if (scene) {
+      // Whoever lifts it sees what is underneath.
+      const who=beginner(now,scene);
+      if (who) to.set(who.x-at.x,0,who.z-at.z).normalize().setY(.42).normalize();
+      up.set(0,1,0).addScaledVector(to,-to.y).normalize();
+      across.crossVectors(up,to);
+      basis.makeBasis(across,to.clone().negate(),up);
+      shown.setFromRotationMatrix(basis);
+    }
+    const turn=rise(.35,1,high);
+    stone.quaternion.slerpQuaternions(lying,shown,turn);
+    stone.position.set(-.06*to.x*turn,(water+.13)*high+.012*Math.sin(now.time*2.1)*turn*(now.still ? 0 : 1),-.06*to.z*turn);
+    // Drops, for as long as it is wet.
+    drops.visible=t>.7 && t<6;
+    if (drops.visible) {
+      for (let i=0;i<drops.count;i++) {
+        const every=.55+.1*speck(i,2), begins=.8+speck(i,3)*(1+.16*i), age=(t-begins)%every, y=stone.position.y-.1-4.9*age*age;
+        const there=t>begins && t-begins<2.6 && y>water && high>.8;
+        drop.position.set(stone.position.x+(speck(i,4)-.5)*wide*1.3,y,stone.position.z+(speck(i,5)-.5)*wide*1.3);
+        drop.scale.setScalar(there ? .6+.8*speck(i,6) : 0);
+        drop.updateMatrix();
+        drops.setMatrixAt(i,drop.matrix);
+      }
+      drops.instanceMatrix.needsUpdate=true;
+    }
+    // It comes out of the water with a ring, and goes in again with a bigger one.
+    rings.forEach((ring,i)=>{
+      const since=(back>=0 ? back-.45 : t-.55)-.22*i, big=THREE.MathUtils.clamp(since/1.8,0,1);
+      ring.visible=since>0 && big<1;
+      ring.scale.setScalar(.2+(back>=0 ? 1.3 : .8)*big);
+      (ring.material as THREE.MeshBasicMaterial).opacity=.5*(1-big)*(1-.25*i);
+    });
+    beetle.visible=t>.9 && t<8.5;
+    if (beetle.visible) {
+      const round=(now.still ? 1.2 : 5.5)*(t-.9), far=.16+.05*(t-.9), way=Math.atan2(to.x,to.z);
+      beetle.position.set(-.12*to.x+far*Math.sin(round)+.09*(t-.9)*Math.cos(way),water+.012,-.12*to.z+far*Math.cos(round)-.09*(t-.9)*Math.sin(way));
+      beetle.rotation.y=round+Math.PI/2;
+      beetle.scale.setScalar(1-rise(7.6,8.4,t));
+    }
+    const part=!scene ? "" : back>.45 ? "in" : t>.55 ? "out" : "";
+    if (part!==heard && part) { sound.rustle(.3,part==="in" ? .2 : .12,part==="in" ? 700 : 1500); if (part==="in") sound.tone(150,.14,.16,"sine",70); }
+    heard=part;
   }};
 };
 
