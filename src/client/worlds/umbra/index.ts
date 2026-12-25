@@ -20,7 +20,7 @@ import { buildMoments, DOOR, knot, KNOTS, mood, smallRoom, TALL, tube } from "./
 import { barked, mossy, trunkBark } from "./moss.ts";
 import { buildOrgan, moonStone } from "./organ.ts";
 import { buildSong } from "./song.ts";
-import { beatRattles, fourthBeat, hush, lightRattle, mock, tapper, vent } from "./life.ts";
+import { beatRattles, fourthBeat, halos, hush, lightRattle, mock, tapper, vent } from "./life.ts";
 import { buildSky, starward, sunward } from "./sky.ts";
 import { heard, makeEars, makeWaves, QUIET, shade, X } from "./waves.ts";
 
@@ -200,7 +200,7 @@ function build(stage: Stage) {
   // The only lamp for miles.
   const lamp=new THREE.PointLight(0xffc27a,0,22,1.2);
   lamp.position.set(X+3.4,height(X+3.4,-3.2)+2.7,-3.2);
-  group.add(lamp);
+  group.add(lamp,halos);
   return (now: Now)=>{
     listener.now=now;
     ears(now);

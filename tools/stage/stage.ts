@@ -43,12 +43,12 @@ const there=(id: string,{phase=0,dials=[],there: more={}}: Partial<Look>): There
 const stage={
   /** Go to a world, or home with null. True once it is ready to be drawn. */
   enter(id: string | null) { far.enter(you(id ? there(id,{}) : null,0,0)); return Boolean(far.realm()) || !id; },
-  /** Lay snakes down, in place of those that were there. */
+  /** Lay snakes down, in place of those that were there. A phone gets those that a phone has. */
   async lay(snakes: Lying[]) {
     for (const {animal} of lying.splice(0)) { scene.remove(animal.object); animal.dispose(); }
     for (const {look,x,z,turn=0,shade=0} of snakes) {
       const ground=(x: number,z: number)=>underfoot.height?.(x,z) ?? 0;
-      const animal=await createTrailSnake(look,{quality:"medium",onTrail:true,ground,water:()=>null,position:new THREE.Vector3(x,ground(x,z),z),heading:turn});
+      const animal=await createTrailSnake(look,{onTrail:true,ground,water:()=>null,position:new THREE.Vector3(x,ground(x,z),z),heading:turn});
       shadeSnake(animal,shade);
       scene.add(animal.object);
       lying.push({animal,x,z});
@@ -60,6 +60,7 @@ const stage={
     camera.fov=fov;
     camera.updateProjectionMatrix();
     for (let i=0;i<frames;i++) {
+      for (const {animal} of lying) animal.render.update({dt:1/60});
       far.enter(you(now,x,z));
       far.move(you(now,x,z),1/60);
       focus.set(x,(underfoot.height?.(x,z) ?? 0)+up,z);
@@ -87,6 +88,12 @@ const stage={
   },
   /** What the graphics card holds, and what the last picture cost. */
   cost:()=>({pictures:renderer.info.memory.textures,shapes:renderer.info.memory.geometries,held:holding(),calls:renderer.info.render.calls,triangles:renderer.info.render.triangles}),
+  /** What the snakes alone cost in the last picture, with their shadows. */
+  weight() {
+    const cost=(on: boolean)=>{ for (const {animal} of lying) animal.object.visible=on; renderer.render(scene,camera); const {calls,triangles}=renderer.info.render; return {calls,triangles}; };
+    const none=cost(false), all=cost(true);
+    return {calls:all.calls-none.calls,triangles:all.triangles-none.triangles};
+  },
   /** What has the most triangles of all that is in the picture, with how many of it are drawn. Shadows come on top of that. */
   costly(most=30) {
     /** Its own name, or that of the nearest thing it is a part of. */
@@ -94,7 +101,7 @@ const stage={
     const all: [triangles: number, line: string][]=[], picture=new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
     scene.traverseVisible(one=>{
       if (!(one instanceof THREE.Mesh) || one.frustumCulled && !picture.intersectsObject(one)) return;
-      const {index,attributes}=one.geometry as THREE.BufferGeometry, each=(index ?? attributes.position!).count/3, many=one instanceof THREE.InstancedMesh ? one.count : 1;
+      const {index,attributes,drawRange}=one.geometry as THREE.BufferGeometry, each=Math.min((index ?? attributes.position!).count,drawRange.count)/3, many=one instanceof THREE.InstancedMesh ? one.count : 1;
       all.push([each*many,`  ${Math.round(each*many)} triangles: ${many} of ${named(one)} with ${Math.round(each)}${one.castShadow ? ", and a shadow" : ""}`]);
     });
     return all.sort((a,b)=>b[0]-a[0]).slice(0,most).map(([,line])=>line);

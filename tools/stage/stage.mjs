@@ -33,7 +33,7 @@ export async function asking(server) {
  */
 export async function openStage({realm,phone=false,width=phone ? 390 : 1440,height=phone ? 844 : 900,lost=[],before=()=>{},args=[],company=false}) {
   const {outputFiles:[script]}=await build({entryPoints:[join(root,`tools/stage/${company ? "company" : "stage"}.ts`)],bundle:true,format:"esm",write:false,logLevel:"warning",plugins:[ourSnake]});
-  const files=await serve(async path=>(await before(path),path==="/") ? '<style>body{margin:0}canvas{display:block;width:100vw;height:100vh}</style><canvas></canvas><script type="module" src="/stage.js"></script>'
+  const files=await serve(async path=>(await before(path),path==="/") ? '<meta name="viewport" content="width=device-width"><style>body{margin:0}canvas{display:block;width:100vw;height:100vh}</style><canvas></canvas><script type="module" src="/stage.js"></script>'
     : path==="/stage.js" ? script.contents : path.startsWith("/worlds/") ? JSON.stringify(await realm(path.slice(8)))
     : lost.includes(path) ? null : from(join(root,"public"),path));
   const page=await openPage(files.url,{width,height,phone,args});

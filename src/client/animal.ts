@@ -6,8 +6,6 @@ import type * as THREE from "three";
 import type { Animal } from "procedural-animals";
 import type { SnakeMotion } from "./motion.ts";
 
-type Rgb = { value: { setRGB(r: number, g: number, b: number): unknown } };
-
 export type SkinnedPart = THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
 
 /** The rig: where its parts start, and how its tongue moves. */
@@ -49,12 +47,18 @@ export interface SnakeRig extends SnakeMotion {
   reset(at: THREE.Vector3, heading: number): void;
 }
 
+/** An eye: how it turns and looks. `r` is half its width. */
+export type Eye = THREE.Mesh<THREE.SphereGeometry, THREE.Material> & { userData: { r: number } };
+
 export type TrailAnimal = Omit<Animal, "motion" | "render"> & {
   motion: SnakeRig;
   render: {
     skeleton: THREE.Skeleton;
+    shells: THREE.Mesh;
+    fins: THREE.Mesh;
+    eyes: Eye[];
     update(step?: { dt?: number; time?: number; motion?: { state: { eyelid: number }; input: { look: THREE.Vector3 | null } } }): unknown;
     setEyeLook(look: object): void;
-    eyeUniforms: Record<"uIrisIn" | "uIrisMid" | "uIrisHi" | "uIrisOut", Rgb>;
+    eyeUniforms: { uPupil: { value: number } };
   };
 };

@@ -9,7 +9,7 @@
 // face has plates instead: a row along each lip, one over each eye, and
 // uneven ones between them.
 
-import type { ShaderMaterial } from "three";
+import type { ShaderMaterial, Texture } from "three";
 import { TONGUE } from "./mouth.ts";
 import { blackness, DUSK, SHADE } from "./shade.ts";
 
@@ -25,6 +25,17 @@ uniform vec3 uRattleLook; // two rattles: how far apart, and how they lean; gold
 uniform vec3 uRows[${ROWS + 1}];
 uniform vec2 uFang; // which kind of fang, and where they start
 uniform vec4 uRowsAt; // where the neck is, where the rows start, one step, the head's length
+uniform sampler2D uMapUnder; // the map of the skin (map.ts), and in its last number how far away the edge of a marking is
+uniform sampler2D uMapOver; // the colors of the markings on it, and in its last number how much of the dot they cover
+uniform vec4 uMapAt; // the head's share of the map, the length of the head and of the body, and how far the map can tell
+uniform vec2 uPupilAt; // how wide the pupil is, and 1 if it is a slit
+uniform vec4 uGlow; // the light in the rattle, and how much it covers
+// Where two versions of a snake take turns, each is drawn on a part of the dots: the new one above 0, the old one below.
+uniform float uFade;
+vec3 gUnder, gOver; float gAway, gRing = 0.0, gCover = 0.0, gFar = 0.0;
+vec3 rowAt(float s, out float q) { q = clamp((s - uRowsAt.y) / uRowsAt.z, 0.0, ${ROWS - 1}.99); int i = int(q); return mix(uRows[i], uRows[i + 1], fract(q)); }
+vec2 onMap(float s, float turn) { return vec2(s < 0.0 ? uMapAt.x * (1.0 + s / uMapAt.y) : uMapAt.x + (1.0 - uMapAt.x) * s / uMapAt.z, turn / 6.2831853 + 0.5); }
+float edgeAt(float a) { return (a * 2.0 - 1.0) * uMapAt.w; }
 // The nearest of a set of uneven cells: how deep inside it, its number, and the way from its middle.
 float plates(vec3 p, out float id, out vec3 from) {
   vec3 cell = floor(p), f = p - cell; float a = 9.0, b = 9.0;
@@ -55,13 +66,43 @@ const MOUTH = `
     }
 `;
 
+// Every dot first asks which version it is for, and then the map for its colors.
+const START = `
+  if (uFade != 0.0) {
+    float grain = fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(0.06711056, 0.00583715))));
+    if (uFade > 0.0 ? grain >= uFade : grain < -uFade) discard;
+  }
+  gUnder = vTint.rgb; gOver = vPat.rgb; gAway = vCoat.x;
+  bool mapped = abs(vCoat.y - 2.0) < 0.5;
+  vec2 mapX = vec2(0.0), mapY = vec2(0.0);
+  if (mapped) {
+    float s = uRowsAt.x - vRest.z, q; vec3 row = rowAt(s, q);
+    vec2 at = onMap(s, atan(vCoat.z, vRest.y - row.z));
+    // Under the belly the map begins again. That is no step.
+    mapX = dFdx(at); mapY = dFdy(at); mapX.y -= floor(mapX.y + 0.5); mapY.y -= floor(mapY.y + 0.5);
+    vec4 under = textureGrad(uMapUnder, at, mapX, mapY);
+    vec4 over = textureGrad(uMapOver, at, mapX, mapY);
+    gUnder = under.rgb; gOver = over.rgb; gAway = edgeAt(under.a); gCover = over.a;
+    // Once a dot of the screen is wider than a few of the map, no edge can be told any more.
+    vec2 dots = vec2(textureSize(uMapUnder, 0)); gFar = smoothstep(1.5, 4.0, max(length(mapX * dots), length(mapY * dots)));
+  }
+`;
+
+// An eye that is only a few dots wide: its iris, darker at the rim, and its pupil.
+const EYE = `
+  if (vCoat.y > 2.5) {
+    vec2 q = vPat.xy / 0.8; float r = length(q), pupil = uPupilAt.x, soft = max(fwidth(r), 0.02);
+    float slit = length(vec2(abs(q.x) + (0.86 - pupil * pupil) / (2.0 * pupil), q.y)) - (0.86 + pupil * pupil) / (2.0 * pupil), edge = uPupilAt.y > 0.5 ? slit : r - pupil;
+    painted = 1.0; mat = 2.0;
+    eyeAlb = mix(mix(vTint.rgb * mix(0.62, 1.0, smoothstep(0.36, 0.62, r)), vTint.rgb * 0.3, smoothstep(0.78, 0.96, r)), vec3(0.0025), smoothstep(soft, -soft, edge));
+  } else `;
+
 const SCALES = `
     if (uRowsAt.w > 0.0 && vPat.a < 0.0) {${MOUTH}      // Paler and drier where it meets the lip.
       float lip = smoothstep(-0.5, 0.0, vPat.a); alb = mix(alb, vec3(0.62, 0.46, 0.40), 0.6 * lip); gCoat *= 1.0 - lip;
     } else if (uRowsAt.w > 0.0) {
       float s = uRowsAt.x - vRest.z, L = uRowsAt.w, l = -s / L, h = vRest.y / L, ax = abs(vRest.x) / L;
-      float q = clamp((s - uRowsAt.y) / uRowsAt.z, 0.0, ${ROWS - 1}.99); int qi = int(q);
-      vec3 row = mix(uRows[qi], uRows[qi + 1], fract(q));
+      float q; vec3 row = rowAt(s, q);
       float ang = atan(vRest.x, vRest.y - row.z), gl = surf.x > 0.0 ? surf.x : 0.3;
       bool jaw = surf.w < -1.0, chin = l > 0.0 && (jaw || (l < 0.30 && h < 0.03));
       float e, id, size = Nr.y > 0.62 ? 0.040 : 0.058; vec3 from; vec3 mir = vec3(vRest.x < 0.0 ? -1.0 : 1.0, 1.0, 1.0), mid = vec3(ax, h, l);
@@ -102,12 +143,11 @@ const SCALES = `
         } else {
         id = hash12(to * 2.0 + 40.0); float shade = smoothstep(0.17, 0.0, over), rim = smoothstep(0.1, 0.02, edge) * smoothstep(0.3, 0.6, at.y);
         // One color for the whole scale: the marking as it is at the scale's middle.
-        vec2 gx = dFdx(g), gy = dFdy(g), go = to - g; float det = gx.x * gy.y - gx.y * gy.x;
-        if (abs(det) > 1e-9 && fd > 0.0) {
-          vec2 px = clamp(vec2(go.x * gy.y - go.y * gy.x, go.y * gx.x - go.x * gx.y) / det, -60.0, 60.0);
-          float whole = smoothstep(wide * 0.3, -wide * 0.3, vCoat.x + dot(px, vec2(dFdx(vCoat.x), dFdy(vCoat.x)))) * max(vPat.a, 0.0);
+        if (mapped && fd > 0.0) {
+          vec2 middle = onMap(s + (to.y - g.y) * 1.6 * wide, to.x * ${TURN}); vec4 under = textureGrad(uMapUnder, middle, mapX, mapY);
+          float whole = smoothstep(wide * 0.3, -wide * 0.3, edgeAt(under.a)) * max(vPat.a, 0.0);
           // The small emblems on the head keep their own outline.
-          alb = mix(alb, mix(vTint.rgb, vPat.rgb, whole), 0.85 * fd * smoothstep(0.05, -0.05, l));
+          alb = mix(alb, mix(under.rgb, textureGrad(uMapOver, middle, mapX, mapY).rgb, whole), 0.85 * fd * smoothstep(0.05, -0.05, l));
         }
         float ridge = smoothstep(0.17, 0.0, abs(at.x)) * smoothstep(0.05, 0.3, at.y) * smoothstep(2.0, 1.4, abs(ang)), grain = streak(vRest, Tr, 9.0 / wide, 7.0);
         alb *= mix(1.0, (0.8 + 0.34 * id) * (1.0 - 0.72 * shade) * (0.8 + 0.3 * smoothstep(0.1, 0.8, at.y)) * (0.9 + 0.2 * grain) * (1.0 + 0.22 * ridge), fd);
@@ -186,6 +226,8 @@ const HORN = `
       horn = mix(horn, horn * 1.32 + vec3(0.030, 0.024, 0.014), crest * (0.45 + 0.4 * cloud));
       float gap = max(n > 0.5 || uRattle.w < 1.5 ? smoothstep(0.17, 0.02, t) : 0.0, button ? 0.0 : smoothstep(0.70, 0.96, t)), groove = smoothstep(0.20, 0.02, abs(y)) * smoothstep(0.25, 0.42, abs(p.x));
       alb = horn * (1.0 - 0.90 * gap) * (1.0 - 0.50 * groove);
+      // Dark in each groove and bright on each ring, so that they can be counted.
+      gRing = 0.12 + 0.88 * sin(3.14159 * t);
       vec3 out_ = vec3(0.0, 0.0, cos((t + 0.035 * cloud) * 58.0) * 0.09 * fd2) + vec3(0.0, fine - 0.5, fine - 0.5) * 0.34 * fd2;
       pert = vec3(dot(out_, Tr), dot(out_, Br), 0.0);
       gRough = mix(0.44 + 0.20 * cloud, 0.24 + 0.12 * cloud, gold) + 0.2 * gap; gCoat = mix(0.07, 0.3, gold) * (1.0 - gap); gWrap = 0.18;
@@ -213,10 +255,8 @@ export interface Measures {
   light: number;
 }
 
-/** Gives a snake these scales. `half` is its half width at even steps from
- * `first` to `last`, measured from the back of the head towards the tail. `line`
- * is the height the rows turn around at the same steps. */
-export function setScales(material: ShaderMaterial, { neck, long, half, line, first, last, rattle, fangs, light }: Measures) {
+/** The rows of scales as the shader has them, three numbers at each of its steps: half the width there, which row it is, and the height they turn around. */
+function rowsOf({ long, half, line, first, last }: Pick<Measures, "long" | "half" | "line" | "first" | "last">) {
   const step = (last - first) / ROWS, rows = new Float32Array((ROWS + 1) * 3);
   const slot = (s: number) => Math.min(half.length - 1, Math.max(0, Math.round((s - first) / (last - first) * (half.length - 1)))), widthAt = (s: number) => half[slot(s)];
   for (let i = 0, along = 0; i <= ROWS; i++) {
@@ -229,6 +269,23 @@ export function setScales(material: ShaderMaterial, { neck, long, half, line, fi
     }
     rows[i * 3 + 1] = along;
   }
+  return { step, rows };
+}
+
+/** The height that the skin turns around, `s` behind the head, exactly as the shader works it out. */
+export function lineOf(measures: Pick<Measures, "long" | "half" | "line" | "first" | "last">) {
+  const { step, rows } = rowsOf(measures);
+  return (s: number) => {
+    const q = Math.min(ROWS - .01, Math.max(0, (s - measures.first) / step)), i = Math.floor(q);
+    return rows[i * 3 + 2] + (rows[i * 3 + 5] - rows[i * 3 + 2]) * (q - i);
+  };
+}
+
+/** Gives a snake these scales. `half` is its half width at even steps from
+ * `first` to `last`, measured from the back of the head towards the tail. `line`
+ * is the height the rows turn around at the same steps. */
+export function setScales(material: ShaderMaterial, { neck, long, half, line, first, last, rattle, fangs, light }: Measures) {
+  const { step, rows } = rowsOf({ long, half, line, first, last });
   material.uniforms.uRows = { value: rows };
   material.uniforms.uShade = { value: 0 };
   material.uniforms.uBlack = { value: blackness(light) };
@@ -250,6 +307,17 @@ export function setScales(material: ShaderMaterial, { neck, long, half, line, fi
   put("    // keratin (hoof, horn, beak, claw)", HORN + "    // keratin (hoof, horn, beak, claw)");
   put("  } else if (mat < 6.5) {", "    }\n  } else if (mat < 6.5) {");
   put("  vec3 col;\n  if (gHair > 0.5) {", DUSK + "  vec3 col;\n  if (gHair > 0.5) {");
-  put("void main() {", NAMES + SHADE + "bool isRattle = false;\nvoid main() {");
+  put("void main() {", NAMES + SHADE + "bool isRattle = false;\nvoid main() {" + START);
+  put("  vec3 base = vTint.rgb;", "  vec3 base = gUnder;");
+  put("max(fwidth(vCoat.x), 0.0011)", "max(fwidth(gAway), 0.0011)");
+  put("smoothstep(pw, -pw, vCoat.x + jitS)", "mix(smoothstep(pw, -pw, gAway + jitS), gCover, gFar)");
+  put("mix(base, vPat.rgb, spot)", "mix(base, gOver, spot)");
+  put("  if (uPaintEyes > 0.5) {", EYE + "if (uPaintEyes > 0.5) {");
+  put("  #include <fog_fragment>\n}", "  #include <fog_fragment>\n  if (gRing * uGlow.a > 0.0) gl_FragColor.rgb = mix(gl_FragColor.rgb, linearToOutputTexel(vec4(uGlow.rgb * gRing, 1.0)).rgb, uGlow.a);\n}");
   material.needsUpdate = true;
+}
+
+/** Gives a snake its map. `head` is the share of the map that its head takes, and `reach` how far from an edge the map can tell, for a body `unit` meters long. */
+export function setMap(material: ShaderMaterial, { long, last }: Measures, under: Texture, over: Texture, { head, reach, unit }: { head: number; reach: number; unit: number }) {
+  Object.assign(material.uniforms, { uMapUnder: { value: under }, uMapOver: { value: over }, uMapAt: { value: [head, long, last, reach * last / unit] }, uPupilAt: { value: [.3, 1] }, uGlow: { value: [0, 0, 0, 0] }, uFade: { value: 0 } });
 }

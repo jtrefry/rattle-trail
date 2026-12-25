@@ -13,7 +13,8 @@ const { createTrailSnake, poseTrailSnake }=await import("../src/client/snake.ts"
 setWorkerFactory(()=>null);
 
 const SIZES=[.7,1,1.5,2.2,3,3.8,4.6];
-const lay=size=>createTrailSnake({stage:"adult",markSeed:7,rattleCount:9,size,stance:"coil"},{quality:"low",onTrail:true,ground:()=>0,water:()=>null,position:new THREE.Vector3(),heading:0});
+/** The light one is what a phone has. */
+const lay=(size,quality="light")=>createTrailSnake({stage:"adult",markSeed:7,rattleCount:9,size,stance:"coil"},{quality,onTrail:true,ground:()=>0,water:()=>null,position:new THREE.Vector3(),heading:0});
 
 /** How far its widest reaches from its middle, in lengths of the snake, and how often it goes round. */
 function coil({motion}) {
@@ -38,12 +39,12 @@ const whole=(animal,what,at={x:0,z:0})=>{
 };
 
 test("a snake of every size lies in a whole coil when it is first seen",async()=>{
-  for (const size of SIZES) whole(await lay(size),"size "+size);
+  for (const size of SIZES) for (const quality of ["light","low"]) whole(await lay(size,quality),`size ${size}, ${quality}`);
 });
 
 test("a giant holds its head and its rattle over its own coil, where a hiker can see them from any side",async()=>{
-  for (const size of SIZES.filter(size=>size>2)) {
-    const animal=await lay(size), actor={animal,targetX:0,targetZ:0};
+  for (const size of SIZES.filter(size=>size>2)) for (const quality of ["light","low"]) {
+    const animal=await lay(size,quality), actor={animal,targetX:0,targetZ:0};
     const look=what=>{
       const {head,rattle,coil}=heights(animal);
       assert.ok(head>coil,`size ${size}, ${what}: its head is ${head.toFixed(2)} m up, and its coil ${coil.toFixed(2)}`);

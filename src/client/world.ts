@@ -1398,6 +1398,7 @@ function ensureTrailSnake(scene: THREE.Scene, actor: Drawn, person: Person) {
   const look = { ...person, stance: person.stance || "coil" };
   createTrailSnake(look, {
     quality: snakeQuality(person, Boolean(person.self)),
+    first: Boolean(person.self),
     ground: (x, z) => actor.swims ? 0 : actor.deck ?? snakeGround(x, z),
     water: (x, z) => actor.swims || actor.deck != null ? null : snakeWater(x, z),
     position: new THREE.Vector3(person.x, 0, person.z),

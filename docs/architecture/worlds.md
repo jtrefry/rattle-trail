@@ -369,6 +369,14 @@ crowd.draw(now);
 
 For the one that everybody looks at, `star(stage,look,meters)` builds the same snake as those on the trail, and `play(doing,now)` gives it the same orders as `crowd.put`. A snake that somebody can hold is built with `createTrailSnake` in `snake.ts`.
 
+### How one snake is made
+
+1. **`snake-build.ts` asks for it.** Two workers build snakes, and stay a while for the next one. A player's own snake goes first, and whoever was here a moment ago is remembered.
+2. **`snake-model/worker.ts` builds it,** and does all the slow work: `light.ts` makes the lighter versions, and `map.ts` paints the skin.
+3. **`snake-levels.ts` draws it,** each time with the version that fits how wide it is on the screen.
+
+Leave out `quality` and a phone gets a light snake, and a computer a whole one. All versions are ranges in one list of faces, so whatever moves the corners of a snake, such as ribs that spread, moves them in every version. To light up a rattle, set `uGlow` on its skin, as Umbra does. That costs nothing more to draw.
+
 ## A few that everybody looks at
 
 `star.ts` is for a snake that crawls and coils as they do. Where it has to lie along a staff, or round another one, `posed.ts` lays the game's own snake along any line: `await posed(traits,{x,z})`, then for each frame `snake.pose({line,looks,rattles,gape},now.time,now.dt)`. A line says where the body is so many meters behind the head, and which way its back is there. `threaded` makes one through points, and `between` goes from one line to another, head first.

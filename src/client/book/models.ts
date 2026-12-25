@@ -33,7 +33,7 @@ export interface Sitter {
 const SNAKE: Traits={palette:"honey",pattern:"diamond",rattleCount:7,markSeed:41,stage:"adult"};
 
 async function snake(finish: string): Promise<Sitter> {
-  const animal=await createTrailSnake({...SNAKE,finish},{quality:"medium",ground:()=>0,water:()=>null,position:new THREE.Vector3(),heading:.5});
+  const animal=await createTrailSnake({...SNAKE,finish},{ground:()=>0,water:()=>null,position:new THREE.Vector3(),heading:.5});
   // Wait until it lies as it means to.
   for (let i=0;i<180;i++) animal.update(1/30);
   animal.play("sit");

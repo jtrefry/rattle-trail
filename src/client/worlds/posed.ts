@@ -52,11 +52,10 @@ type Rig=TrailAnimal["motion"] & {
 export async function posed(look: Traits,middle: { x: number; z: number }): Promise<Posed> {
   // Only when a scene asks for one, because it needs a whole browser, and the lines do not.
   const {createTrailSnake}=await import("../snake.ts");
-  const animal=await createTrailSnake({...look,stance:"crawl"},{quality:"medium",onTrail:true,ground:()=>-50,position:new THREE.Vector3(middle.x,-50,middle.z)});
+  const animal=await createTrailSnake({...look,stance:"crawl"},{onTrail:true,ground:()=>-50,position:new THREE.Vector3(middle.x,-50,middle.z)});
   const rig=animal.motion as Rig, {N}=rig, spots=Array.from({length:N+1},()=>new THREE.Vector3()), backs=spots.map(()=>new THREE.Vector3());
   const ahead=new THREE.Vector3(), side=new THREE.Vector3(), up=new THREE.Vector3(), before=new THREE.Vector3(), head=new THREE.Vector3();
   let now: Pose | null=null, time=0;
-  animal.object.traverse(part=>{ part.frustumCulled=false; });
   rig.solveBody=()=>{
     if (!now) return;
     const {line,looks,rattles=0,gape=0}=now;

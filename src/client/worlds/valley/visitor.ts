@@ -21,7 +21,7 @@ export function visitor({scene,sound}: Setting,look: Traits,{size,floor}: { size
     ready() {
       if (actor || building) return;
       building=true;
-      createTrailSnake({...look,size,stance:"stretch"},{quality:"medium",ground:floor,onTrail:true}).then(animal=>{
+      createTrailSnake({...look,size,stance:"stretch"},{ground:floor,onTrail:true}).then(animal=>{
         animal.object.visible=false;
         scene.add(animal.object);
         actor={animal,targetX:0,targetZ:0,visible:false};

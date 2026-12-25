@@ -10,10 +10,12 @@ import * as THREE from "three";
 import { windUp } from "./coil.ts";
 import { keepWatch, raiseRattle } from "./giant.ts";
 import { followCrawl, advanceSnakeRig, catchUp, rested, settle, windingOf } from "./motion.ts";
-import { paintSnakeSkin, raiseTongue, youthOf } from "./snake-skin.ts";
-import { createAnimal, setWorkerFactory } from "procedural-animals";
+import { builtSnake, setCrew } from "./snake-build.ts";
+import { drawByWidth } from "./snake-levels.ts";
+import { paintSnakeSkin, raiseTongue, skinOf, washOf, youthOf } from "./snake-skin.ts";
+import { Animal, loadSpecies, setWorkerFactory } from "procedural-animals";
 import type { CreateAnimalOptions } from "procedural-animals";
-import type { SkinnedPart, TrailAnimal } from "./animal.ts";
+import type { TrailAnimal } from "./animal.ts";
 import type { SnakeSeen } from "./api.ts";
 import type { Crawler, Winding } from "./motion.ts";
 import type { Traits } from "./snake-skin.ts";
@@ -30,23 +32,30 @@ const animalWorkerPolicy = window.trustedTypes && window.trustedTypes.createPoli
   })
   : null;
 
-setWorkerFactory(() => new Worker(animalWorkerPolicy ? animalWorkerPolicy.createScriptURL("/animal-worker.js") : "/animal-worker.js"));
+const worker = () => typeof Worker === "undefined" ? null : new Worker(animalWorkerPolicy ? animalWorkerPolicy.createScriptURL("/animal-worker.js") : "/animal-worker.js");
+setWorkerFactory(worker as () => Worker);
+setCrew(worker);
 
 const GIRTH: Record<string, number> = { slender: 0.86, medium: 1, heavy: 1.16, stout: 1.28 };
 const followPos = new THREE.Vector3();
 const followVel = new THREE.Vector3();
 
 
-export function snakeLookKey(person: Traits | null | undefined) {
-  const look = person || {};
-  return [
-    look.palette, look.hue, look.pattern, look.contrast, look.build, look.headMark,
-    look.belly, look.eye, look.tailBand, look.markSeed, look.rare, look.homage,
-    look.rattleCount, look.stage, look.pupil, look.fangs, look.finish,
-  ].join(":");
-}
+/** Only what decides how a snake looks, and nothing else that is known about it. */
+const marksOf = ({ palette, hue, pattern, contrast, build, headMark, belly, eye, tailBand, markSeed, rare, homage, rattleCount, stage, pupil, fangs, finish }: Traits): Traits =>
+  ({ palette, hue, pattern, contrast, build, headMark, belly, eye, tailBand, markSeed, rare, homage, rattleCount, stage, pupil, fangs, finish });
 
-export function snakeQuality(person: Traits, self: boolean) {
+export const snakeLookKey = (person: Traits | null | undefined) => Object.values(marksOf(person || {})).join(":");
+
+/** The package's types do not say that somebody else may hand over the shape. */
+type Hatched = new (species: object, shape: object, options: Pick<CreateAnimalOptions, "ground" | "water" | "position" | "heading">) => TrailAnimal;
+
+/** How finely a snake is built. A phone gets a light one, which looks the same on it, and is built in a fraction of the time. */
+export type SnakeQuality = "light" | "low" | "medium" | "high" | "hero";
+const handheld = () => globalThis.matchMedia?.("(pointer: coarse)").matches ?? false;
+
+export function snakeQuality(person: Traits, self: boolean): SnakeQuality {
+  if (handheld()) return "light";
   if (person.stage === "newborn") return "medium";
   if (self) return "high";
   return "medium";
@@ -72,27 +81,23 @@ export function stageOf(stage: string | null | undefined): keyof typeof TRAIL_SI
   return stage === "newborn" || stage === "juvenile" ? stage : "adult";
 }
 
-export async function createTrailSnake(look: Traits & { stance?: string; size?: number | null } | null, options: Pick<CreateAnimalOptions, "quality" | "ground" | "water" | "position" | "heading"> & { onTrail?: boolean }): Promise<TrailAnimal> {
+export async function createTrailSnake(look: Traits & { stance?: string; size?: number | null } | null, options: Pick<CreateAnimalOptions, "ground" | "water" | "position" | "heading"> & { quality?: SnakeQuality; onTrail?: boolean; first?: boolean }): Promise<TrailAnimal> {
   const traits = look || {};
   const seed = Math.max(1, Number(traits.markSeed) || 1);
   const stage = traits.stage || "adult";
   const young = AGES[stage];
-  const animal = await createAnimal("snake", ({
+  const quality = options.quality || (handheld() ? "light" : "medium"), light = quality === "light";
+  const made = await builtSnake({ task: "snake", whole: !light, look: marksOf(traits), finish: washOf(traits), options: {
     variant: "rattlesnake",
     seed,
     age: stage === "adult" ? "adult" : "juvenile",
-    quality: options.quality || "medium",
-    ground: options.ground,
-    water: options.water,
-    position: options.position,
-    heading: options.heading || 0,
-    castShadow: true,
-    receiveShadow: true,
+    quality: light ? "low" : quality,
     overrides: {
       // Both young ages use the juvenile rig. Match the game's growth stages
       // and keep the original seeded size variation on the adult diamondback.
       ...(young ? { size: young.size, youth: youthOf(traits) } : {}),
       ...(options.onTrail ? { size: TRAIL_SIZE[stageOf(stage)] * (traits.size ?? 1) * (young ? 1 : .95 + seed * 7919 % 101 / 1000) } : {}),
+      ...(light ? { light } : {}),
       rattleSegs: ringCount({ ...traits, stage }),
       fangs: traits.fangs,
       rattleSplit: traits.rare === "splitRattle",
@@ -101,8 +106,10 @@ export async function createTrailSnake(look: Traits & { stance?: string; size?: 
         seed,
       },
     },
-  }) as CreateAnimalOptions) as TrailAnimal;
-  paintSnakeSkin(animal, traits);
+  } }, options.first);
+  const animal = new (Animal as unknown as Hatched)(await loadSpecies("snake"), made, { ground: options.ground, water: options.water, position: options.position, heading: options.heading || 0 });
+  paintSnakeSkin(animal, traits, made);
+  drawByWidth(animal, made.versions, light);
   raiseTongue(animal);
   raiseRattle(animal);
   if ((traits.stance || "coil") === "coil") {
@@ -115,9 +122,7 @@ export async function createTrailSnake(look: Traits & { stance?: string; size?: 
 }
 
 /** Shows a snake paler or darker than it is at home, from -1 to 1. */
-export function shadeSnake(animal: TrailAnimal, shade: number) {
-  animal.object.traverse(part => { if (part.name === "base") setShade((part as SkinnedPart).material, shade); });
-}
+export const shadeSnake = (animal: TrailAnimal, shade: number) => setShade(skinOf(animal).material, shade);
 
 /** A snake that is drawn. `animal` is missing until it is built. */
 export interface SnakeActor extends Partial<Crawler> {
