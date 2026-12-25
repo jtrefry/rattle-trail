@@ -443,11 +443,16 @@ pub fn things() -> Vec<Thing> {
         Thing { size: 3.0, ..thing("sail-tree", at(-79.0, -5.0), 1.3) },
     ];
     let (keep, roads) = (keep(), roads(Site::Vesper, &WORLD));
+    out.extend(wall(&keep).into_iter().filter(|thing| !in_the_way(&roads, thing)));
     let mut grow = |seed: u32, kind: &'static str, count: u32, over: Area, wide: f64, sizes: (f64, f64)| {
         let grown = scatter(&Scatter { seed, kind, count, over, wide, sizes }, &TRAILS, &keep, 4.0);
-        out.extend(grown.into_iter().filter(|thing| !in_the_way(&roads, thing)));
+        for thing in grown {
+            if !in_the_way(&roads, &thing) && out.iter().all(|other| !same_light(other, &thing)) {
+                out.push(thing);
+            }
+        }
     };
-    grow(11, "sail-tree", 170, Area::around(at(-106.0, 45.0), 46.0, 42.0), 0.3, (0.8, 1.45));
+    grow(11, "sail-tree", 230, Area::around(at(-106.0, 45.0), 46.0, 42.0), 0.3, (0.8, 1.45));
     grow(12, "sail-tree", 60, Area::around(CAMP, 190.0, 200.0), 0.45, (0.6, 1.1));
     grow(13, "bell", 150, Area::around(HOLLOW, 24.0, 18.0), 0.0, (0.5, 1.2));
     grow(14, "bell", 60, Area::around(CAMP, 230.0, 60.0), 0.0, (0.4, 0.8));
@@ -457,8 +462,16 @@ pub fn things() -> Vec<Thing> {
     grow(18, "ice-tree", 70, Area::around(at(190.0, -80.0), 60.0, 50.0), 0.4, (0.7, 1.4));
     grow(20, "ice-tree", 60, Area::around(at(400.0, 0.0), 200.0, 200.0), 0.4, (0.7, 1.6));
     grow(19, "ice", 230, Area::around(at(450.0, 0.0), 165.0, 215.0), 0.9, (0.6, 2.2));
-    out.extend(wall(&keep).into_iter().filter(|thing| !in_the_way(&roads, thing)));
     out
+}
+
+/// Whether two sail-trees stand so nearly side by side that the leaf of one
+/// would grow through the leaf of the other.
+fn same_light(one: &Thing, other: &Thing) -> bool {
+    one.kind == "sail-tree"
+        && other.kind == "sail-tree"
+        && (one.at.x - other.at.x).abs() < 0.5 * (one.size + other.size)
+        && (one.at.z - other.at.z).abs() < 2.5 * (one.size + other.size)
 }
 
 /// The edge of Sail Wood that looks at the camp. Leaves that all want the
@@ -474,14 +487,17 @@ fn wall(keep: &[Pt]) -> Vec<Thing> {
             let z = 9.0 + 4.6 * f64::from(tree) + aside + 1.1 * (roll.next() - 0.5);
             // It bends away toward the sun at its far end.
             let bend = (z - 20.0).max(0.0);
-            let spot = at(-58.5 - 0.0035 * bend * bend - 4.4 * deep + 1.4 * (roll.next() - 0.5), z);
+            let spot = at(-58.5 - 0.0035 * bend * bend - 4.4 * deep + 0.3 * (roll.next() - 0.5), z);
             // Each row looks over the one in front of it.
             let size = if small { 0.45 + 0.2 * roll.next() } else { 0.92 + 0.26 * deep + 0.3 * roll.next() };
             let turn = roll.next() * TAU;
-            let open = !near_line(&TRAILS, spot.x, spot.z, 4.4) && keep.iter().all(|one| dist(*one, spot) > 3.4);
-            if open {
-                // No wider than its bark, so that somebody can slip through.
-                out.push(Thing { size, turn, ..thing("sail-tree", spot, 0.3 * size) });
+            // No wider than its bark, so that somebody can slip through.
+            let tree = |step: f64| Thing { size, turn, ..thing("sail-tree", pt(spot.x + step, spot.z), 0.3 * size) };
+            // A step forward or back, until its leaf grows through nobody else's.
+            let free = |step: &f64| out.iter().all(|other| !same_light(other, &tree(*step)));
+            let tree = tree([0.0, 0.8, -0.8, 1.4, -1.4, -2.0, -2.6].into_iter().find(free).unwrap_or(0.0));
+            if !near_line(&TRAILS, tree.at.x, tree.at.z, 4.4) && keep.iter().all(|one| dist(*one, tree.at) > 3.4) {
+                out.push(tree);
             }
         }
     }

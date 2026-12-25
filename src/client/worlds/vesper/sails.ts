@@ -71,10 +71,10 @@ const canvas=()=>clad("vesper-sail-cut","sail",map=>{
 interface Sail { /** Where it is tied, how tall and how wide it is, and which of the three pictures it wears. */ at: readonly [x: number, y: number, z: number]; tall: number; wide: number; which: number }
 
 /** How wide a sail is at this height, as a share of its widest, from 0 at the foot to 1 at the tip. A little more than the leaf in the picture. */
-const broad=(v: number)=>Math.min(1,.12+1.02*Math.sin(Math.PI*Math.min(1,.04+.93*v))**.62)*rise(-.05,.03,v);
+const broad=(v: number)=>Math.min(1,.2+1.02*Math.sin(Math.PI*Math.min(1,.04+.93*v))**.62)*rise(-.15,.03,v);
 
 /** How far a leaf stands from where it is tied, this far up it and this far out, in meters. It is cupped to hold the light. */
-const cup=({tall,wide}: Sail,up: number,out: number)=>.07*tall*up*up-.75*out*out/wide;
+const cup=({tall,wide}: Sail,up: number,out: number)=>.07*tall*up*up-.5*out*out/wide;
 
 function sail(one: Sail,across: number,up: number): THREE.BufferGeometry {
   const {at:[x,y,z],tall,wide,which}=one;
@@ -83,7 +83,9 @@ function sail(one: Sail,across: number,up: number): THREE.BufferGeometry {
     // More of it near the foot, where it is round.
     const s=2*spots.getX(i), v=(spots.getY(i)+.5)**1.5, half=.5*broad(v), out=s*half*wide;
     const crease=.05*wide*noise(v*4+which*7,s*2+x)*Math.abs(s);
-    spots.setXYZ(i,x+cup(one,v,out)+crease,y+tall*v,z+out);
+    // The picture ends flat at the foot. A leaf runs down into its stalk.
+    const drawn=2.2*Math.min(.16,Math.abs(out)/wide)**2*(1-v)**6;
+    spots.setXYZ(i,x+cup(one,v,out)+crease,y+tall*(v+drawn),z+out);
     uv.setXY(i,(which+.5-.986*s*half)/3,.004+.992*v);
     tied.set([x,y,z,tall],4*i);
   }
@@ -173,7 +175,7 @@ function build({trunk,top,bow,foot,tall,wide,which}: Tree,seed: number,fine: boo
 export const sailTree=(seed: number): Model=>()=>{
   const one=TREES[seed-1]!, tree=build(one,seed,true);
   // They all look at the sun, and no two of them quite agree where it is.
-  tree.userData.fixed=.24;
+  tree.userData.fixed=.16;
   tree.userData.far=build(one,seed,false);
   return tree;
 };

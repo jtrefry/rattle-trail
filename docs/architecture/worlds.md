@@ -331,11 +331,11 @@ const far=(x: number,z: number)=>rise(200,230,x-middle+20*noise(x/30,z/30));
 
 The same shares belong in `ground.shares`, so that the ground changes with what stands on it. A layer costs nothing where its share is 0.
 
-**Something thin has two sides.** `letThrough` lights a leaf from behind. `share` names a picture of where it is thin: Sail Wood's leaves are black in the middle and burn at the edge. `narrow` keeps the light to those who look toward the sun, and `round` says how much of it is left where something else is in the way.
+**Something thin has two sides.** `letThrough` lights a leaf from behind. `share` names a picture of where it is thin, as the square root of how much light comes through, because a packed picture loses its faintest shades first: Sail Wood's leaves are black in the middle and burn at the edge. `narrow` keeps the light to those who look toward the sun, and `round` says how much of it is left where something else is in the way.
 
 **4. Give it air.** In `light(now)`, `horizon` is the color of the distance toward the sun, `lee` the color away from it, `glow` the air round the sun, and `mist` how low the haze lies. `fillFrom` and `fillColor` say where the soft light comes from. Hills, clouds and water in `vista.ts` fade into the same sky. `wind` moves everything at once, and `push(at)` from `wind.ts` gives a shader the same gusts.
 
-**5. Keep it quick.** Hang a simple model on `userData.far`, and a phone draws that one from 16 meters away. A tree in Sail Wood has 800 triangles near and 130 far on a phone. Whatever is very small for its distance is left out. `phone` in `painter.ts` says whether this is one, so a model can be simpler there from the start. **A phone may draw 200,000 triangles in any view, and the player alone is about 40,000 of them.** High sees the most, so measure there. A material belongs to `clad`, `bark` or `stony`, so that all who wear it draw together and it goes when its picture goes.
+**5. Keep it quick.** Hang a simple model on `userData.far`, and a phone draws that one from 16 meters away, or nearer for something smaller than usual. A tree in Sail Wood has 624 triangles near and 130 far on a phone. Whatever is very small for its distance is left out. `phone` in `painter.ts` says whether this is one, so a model can be simpler there from the start. **A phone may draw 200,000 triangles in any view, and the player alone is about 40,000 of them.** High sees the most, so measure there. A material belongs to `clad`, `bark` or `stony`, so that all who wear it draw together and it goes when its picture goes.
 
 **6. Look at it.** The stage stands you anywhere, at any hour, without playing:
 

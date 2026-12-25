@@ -14,7 +14,7 @@ const SAIL=`
   /** Three leaves side by side. The rib of each stands straight in the middle of its third, because it is tied to a pole. */
   vec2 sail(vec2 at){
     float n=floor(at.x*3.),x=fract(at.x*3.)-.5,y;
-    if(n<1.){y=mix(.092,.975,at.y);return vec2(.166-.014*y+x*.284,y);}
+    if(n<1.){y=mix(.092,.975,at.y);return vec2(.166-.014*y+x*.304,y);}
     if(n<2.){y=mix(.135,.945,at.y);return vec2(.496-.014*y+x*.258,y);}
     y=mix(.118,.995,at.y);return vec2(.866-.09*y+x*.35,y);
   }
@@ -128,11 +128,12 @@ export default {
       vec2 p=sail(at),v=veins(p);
       return vec4(vec3(.5+1.4*(light(textureLod(leaf,p,1.).rgb)-light(textureLod(leaf,p,5.).rgb))+.14*(cloudy(at*vec2(1.5,1.),vec2(18.),2.)-.5)),1.);}`},
   // How much light comes through: hardly any in the middle, and most near the edge, between the veins.
-  "sail-share":{size:[1152,768],good:.74,scans:{leaf:"LeafSet018@2k"},paint:`${SAIL}
+  // The root of it, because it fades to nothing, and packing a picture loses the faintest shades first.
+  "sail-share":{size:[1152,768],good:.93,scans:{leaf:"LeafSet018@2k"},paint:`${SAIL}
     vec4 paint(vec2 at){
       vec2 p=sail(at),v=veins(p);float age=cloudy(at*vec2(1.5,1.),vec2(9.),3.);
       float share=pow(thin(p),4.6)*(.35+1.3*age);
-      return vec4(vec3(clamp(share*(1.-.85*v.x)*(1.-.7*v.y),0.,1.)),1.);}`},
+      return vec4(vec3(sqrt(clamp(share*(1.-.85*v.x)*(1.-.7*v.y),0.,1.))),1.);}`},
 
   // Small plants, black as the sails are, and what flowers in the dusk.
   "plants-cut":{size:[2048,1024],good:.8,cells:[

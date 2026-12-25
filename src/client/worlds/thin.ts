@@ -12,7 +12,7 @@ export interface Through {
   /** The color of the light that comes through, and how much of it there is: 0 is a stone, and 1 is a petal. */
   color: number;
   much: number;
-  /** A picture of where it comes through. Without one, wherever the leaf is lightest. */
+  /** A picture of where it comes through: the root of how much. Without one, wherever the leaf is lightest. */
   share?: string;
   /** How much of that is also seen from the sunny side, from 0 to 1. */
   both?: number;
@@ -31,7 +31,7 @@ export function letThrough<T extends THREE.Material>(material: T,{color,much,sha
     shader.fragmentShader=`uniform vec3 throughColor;uniform vec3 throughHow;${share ? "uniform sampler2D throughShare;" : ""}\n`+shader.fragmentShader.replace("#include <lights_fragment_begin>",`#include <lights_fragment_begin>
       #if NUM_DIR_LIGHTS > 0
       {
-        float open_=${share ? "texture2D(throughShare,vMapUv).r" : "smoothstep(.0,.4,max(diffuseColor.r,max(diffuseColor.g,diffuseColor.b)))*.97+.03"};
+        float open_=${share ? "pow(texture2D(throughShare,vMapUv).r,2.)" : "smoothstep(.0,.4,max(diffuseColor.r,max(diffuseColor.g,diffuseColor.b)))*.97+.03"};
         float toward=max(0.,dot(-geometryViewDir,directLight.direction));
         reflectedLight.directDiffuse+=mix(directLight.color,directionalLights[0].color,throughHow.y)*throughColor*open_*mix(throughHow.x,1.,pow(toward,throughHow.z));
       }
