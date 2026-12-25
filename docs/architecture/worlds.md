@@ -128,6 +128,7 @@ These files hold what worlds share, so a new one starts with it:
 | `herd.ts` | Many copies of one shape, of which only those in view are drawn |
 | `surfaces.ts` | Pictures of ground, rock, bark, leaves and skins, one world at a time |
 | `scene.ts` | Where a scene has got to. `playing(now,"home")` gives its age, and `through("doors",3)` goes from 0 to 1 in the three seconds after a step begins |
+| `parade.ts` | Many rattlesnakes for a scene. A few hundred cost about as much as one that plays. See [below](#many-snakes-at-once) |
 | `vista.ts` | What is far off: mountain ranges, clouds, and still water that mirrors a sky |
 
 A `Finish` is how native snakes look. It lies over a snake's own colors and never hides its pattern. Every snake keeps its rattle, and it can always be seen and heard.
@@ -138,6 +139,29 @@ Four things to keep in mind:
 - A page opens on a phone too. Share materials through `matte`, and let `weld`, `cover`, and `herd` do their work. Aim for less than 200,000 triangles in view on a phone. `stage.phone` says when it is one.
 - Nothing may hide a snake. Cover lies flat round every snake and find near the player, and Plume's fog thins in front of them. Both read `plain` in `cover.ts`, and so should anything new that could get in the way.
 - Color is never the only sign. The gauge says it in words, and in how the hiker breathes.
+
+## Many snakes at once
+
+An ending may need a hundred snakes. `parade.ts` draws them as one crowd, each with its own colors and its rattle. Every part of a snake goes where its head went before it, so there is only one thing to say: which line it follows, and how far along it the head is.
+
+```ts
+const looks=Array.from({length:40},(_,i)=>stranger(i,"thaw"));   // or the traits of real ones
+const crowd=parade(stage,looks,{middle:{x,z}});                   // about where they will be
+const ways=looks.map((_,i)=>overland(height,[[x,z+i],[x+9,z+i,"coil"],[x+20,z]]));
+
+// For each frame. `play` comes from `scene.ts`, so somebody who arrives late sees the same.
+ways.forEach((way,i)=>{
+  const at=Math.min(way.rests[0],.8*play.since("march"));
+  crowd.put(i,{way,at,neck:.5*play.through("listen",1),looks:rock,rattles:play.through("rattle",.5),tail:.3});
+});
+crowd.draw(now);
+```
+
+- **Lines:** `overland` lies on the ground, and winds up at a stop marked `coil`. `way.rests` says how far along the head is then. `climb` goes round a trunk, and `through` goes through the air. `join` puts them one after another.
+- **Bearing:** `neck` and `tail` are how high it holds its head and its rattle. `looks` is a point it looks at. `rattles`, `glow`, `gape`, `flat` and `winds` do what they say.
+- Whoever is not `put` in a frame is not there. The closest few are drawn in full, and `head(i,out)` says where a head is, for a sound or a light.
+
+A snake that somebody can hold, or that has a name, is better built with `createTrailSnake` in `snake.ts`.
 
 ## Any moment of any year
 

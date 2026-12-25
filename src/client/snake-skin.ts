@@ -30,7 +30,7 @@ type Put = (distance: number, color: THREE.Color) => void;
 type Colors = ReturnType<typeof colorsOf>;
 
 // Body, markings, and the thin edge around each marking.
-const PALETTES: Record<string, [number, number, number]> = {
+export const PALETTES: Record<string, [number, number, number]> = {
   sand: [0xd9ab62, 0x7a3d1a, 0xfff0c8], rust: [0xc8481a, 0x35100a, 0xffc27a],
   olive: [0x8a9a35, 0x2a300f, 0xe6ea96], slate: [0x4f7db0, 0x141f3c, 0xcfe4fa],
   cream: [0xf0deb4, 0xb0561f, 0x5a2410], charcoal: [0x4b4d56, 0x08080b, 0xd8dce6],
@@ -53,7 +53,7 @@ const smooth = (a: number, b: number, x: number) => { const t = clamp((x - a) / 
 export const youthOf = (look: Traits) => ({ newborn: 1, juvenile: .45 } as Record<string, number>)[look.stage!] || 0;
 
 /** The colors one snake is painted with. */
-function colorsOf(look: Traits) {
+export function colorsOf(look: Traits) {
   let [body, mark, edge] = (PALETTES[look.palette!] || PALETTES.sand!).map(linear) as [THREE.Color, THREE.Color, THREE.Color];
   const shift = ((Number(look.hue) || 0) - 4.5) / 4.5;
   for (const color of [body, mark, edge]) color.offsetHSL(shift * .022, 0, 0);
