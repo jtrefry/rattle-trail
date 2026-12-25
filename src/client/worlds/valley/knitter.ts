@@ -19,7 +19,7 @@ import { playing } from "../scene.ts";
 import type { Play } from "../scene.ts";
 import { dug, FLOOR, rim, ROOM, STAIR, STEPS, TOP, TREAD, weeds } from "./pit.ts";
 import { carvedStaff } from "./staff.ts";
-import { softDot } from "./setting.ts";
+import { beginner, softDot } from "./setting.ts";
 import type { Build, Now, Setting } from "./setting.ts";
 import { visitor } from "./visitor.ts";
 import { ball, cloth, CREAM, mitten, patterned, RED, wool, YARNS } from "./wool.ts";
@@ -374,7 +374,7 @@ export const bush: Build=(at,setting)=>{
     if (now.away<9 && busy>.5 && (clicked-=now.dt)<0) { clicked=.29; sound.tone(3900+500*speck(Math.floor(t*4),1),.022,.007*(1-now.away/9),"sine",3400); }
   }
   /** Whoever a scene is for: this player if they had a part in it, and otherwise the hiker who began it. */
-  const catcher=(now: Now,scene: Play)=>scene.mine ? now.you : now.view.hikers.find(({name})=>name===scene.by) ?? {x:at.x,z:at.z-1.5};
+  const catcher=(now: Now,scene: Play)=>beginner(now,scene) ?? {x:at.x,z:at.z-1.5};
 
   function thrown(now: Now,scene: Play,step: "coat" | "stick",one: THREE.Object3D,take: number) {
     const since=scene.since(step), t=since/take;

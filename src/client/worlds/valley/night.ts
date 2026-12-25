@@ -55,7 +55,7 @@ export const bullfrog: Build=(at,setting)=>{
   }};
 };
 
-const GLINTS=260;
+const RAYS=60, TOGETHER=11, GLINTS=RAYS*TOGETHER;
 /** The bell in the tower. The mine draws it, and it swings here. */
 export const bell: Build=(at,{scene: world,forest,sound})=>{
   const object=new THREE.Group(), spots=new Float32Array(3*GLINTS), begins=new Float32Array(GLINTS), tints=new Float32Array(3*GLINTS);
@@ -63,10 +63,10 @@ export const bell: Build=(at,{scene: world,forest,sound})=>{
   shape.setAttribute("position",new THREE.BufferAttribute(spots,3));
   shape.setAttribute("begins",new THREE.BufferAttribute(begins,1));
   shape.setAttribute("tint",new THREE.BufferAttribute(tints,3));
-  const look=new THREE.ShaderMaterial({transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,uniforms:{age:{value:0},tall:{value:900}},
-    vertexShader:`attribute float begins;attribute vec3 tint;uniform float age,tall;varying vec4 shine;
-      void main(){float t=age-begins;float on=t<0.?0.:min(t/.04,1.)*(exp(-t*2.6)+.16*exp(-t*.35));shine=vec4(tint,on);
-        vec4 seen=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*seen;gl_PointSize=min(90.,tall*(.05+.17*on)/-seen.z);}`,
+  const look=new THREE.ShaderMaterial({transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,uniforms:{age:{value:0},fade:{value:1},tall:{value:900}},
+    vertexShader:`attribute float begins;attribute vec3 tint;uniform float age,fade,tall;varying vec4 shine;
+      void main(){float t=age-begins;float on=t<0.?0.:min(t/.04,1.)*fade*(exp(-t*1.7)+.42*exp(-t*.1)*(.62+.38*sin(t*5.+begins*40.)));shine=vec4(tint,on);
+        vec4 seen=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*seen;gl_PointSize=min(90.,tall*(.09+.34*on)/-seen.z);}`,
     fragmentShader:`varying vec4 shine;void main(){vec2 p=gl_PointCoord*2.-1.;float r=length(p);
         float star=exp(-r*r*14.)+.55*exp(-abs(p.x)*26.-p.y*p.y*3.)+.55*exp(-abs(p.y)*26.-p.x*p.x*3.);
         gl_FragColor=vec4(shine.rgb*star*shine.a*1.7*(1.-smoothstep(.8,1.,r)),1.);}`});
@@ -77,39 +77,48 @@ export const bell: Build=(at,{scene: world,forest,sound})=>{
   // D minor, high up, as glass is. Few at first, then all of them, then few.
   const NOTES=[1174.7,1396.9,1568,1760,2093,2349.3,2793.8,3136,3520,4186];
   const notes=Array.from({length:GLINTS},(_,i)=>{ const u=(i+.5)/GLINTS; begins[i]=4+17.5*(u<.5 ? .5*(2*u)**.62 : 1-.5*(2-2*u)**.62); return NOTES[Math.floor(speck(i,3)*NOTES.length)]!; });
-  const ray=new THREE.Raycaster(), from=new THREE.Vector3(), way=new THREE.Vector3(), color=new THREE.Color();
-  let laid=0, played=GLINTS, rung=false;
-  /** Each glint is on the rock, a few of them found in each frame. */
-  const lay=(eye: THREE.Vector3)=>{
-    for (let k=0;k<6 && laid<GLINTS;k++,laid++) {
-      const turn=laid*2.39996, high=speck(laid,1)*1.5-.42;
-      way.set(Math.sin(turn),high,Math.cos(turn)).normalize();
-      from.copy(eye).setY(eye.y+1.2);
-      ray.set(from,way); ray.far=70;
-      const hit=ray.intersectObject(forest.pickTarget,true)[0], far=hit ? hit.distance-.12 : 24+20*speck(laid,2);
-      from.addScaledVector(way,far).toArray(spots,3*laid);
-      color.setHSL(.5+.14*speck(laid,4),.75,.72).lerp(new THREE.Color(0xffe2a6),speck(laid,5)<.2 ? .8 : 0).toArray(tints,3*laid);
+  const ray=new THREE.Raycaster(), from=new THREE.Vector3(at.x,at.y+3.2,at.z+2.6), way=new THREE.Vector3(), aside=new THREE.Vector3(), spot=new THREE.Vector3(), color=new THREE.Color(), warm=new THREE.Color(0xffe2a6);
+  let laid=0, wait=0, played=GLINTS, rung=false;
+  /** To find the rock takes long, so it is done once for each few of them, and long before anybody rings. */
+  const lay=()=>{
+    // Most of them are down the stair, where whoever pulls the rope looks. The others are all round.
+    const down=laid%3>0, turn=down ? Math.PI+.85*(speck(laid,6)-.5) : laid*2.39996, high=down ? .62*speck(laid,1)-.3 : 1.5*speck(laid,1)-.42;
+    way.set(Math.sin(turn),high,Math.cos(turn)).normalize();
+    ray.set(from,way); ray.far=60;
+    const far=(ray.intersectObject(forest.pickTarget,true)[0]?.distance ?? 24+20*speck(laid,2))*.97;
+    aside.set(Math.cos(turn),0,-Math.sin(turn));
+    for (let k=0;k<TOGETHER;k++) {
+      // Every ring of them is spread over the whole time, so no one place goes first.
+      const i=k*RAYS+laid;
+      spot.copy(from).addScaledVector(way,far*(1-.4*speck(i,7)**2)).addScaledVector(aside,far*.1*(speck(i,8)-.5)).setY(spot.y+far*.08*(speck(i,9)-.5)).toArray(spots,3*i);
+      color.setHSL(.5+.14*speck(i,4),.75,.72).lerp(warm,speck(i,5)<.2 ? .8 : 0).toArray(tints,3*i);
     }
     shape.attributes.position!.needsUpdate=shape.attributes.tint!.needsUpdate=true;
+    laid++;
   };
   return {object,reach:80,leave() { glints.visible=false; },move(now) {
     const scene=playing(now,"midnight"), hung=forest.pickTarget.getObjectByName("bell");
     const age=scene?.age ?? 99;
     if (hung) { hung.rotation.x=.3*Math.sin(age*2.35+.4)*Math.exp(-age*.2)*(age<20 ? 1 : 0); }
     glints.visible=scene!==null && mineAt(now.you.x)!==null;
-    if (!scene) { rung=false; laid=0; played=GLINTS; return; }
+    if (laid<RAYS && now.away<30 && --wait<0) { wait=scene ? 0 : 5; lay(); }
+    if (!scene) { rung=false; played=GLINTS; return; }
     if (!rung) {
       rung=true;
       played=begins.findIndex(begin=>begin>age);
       if (played<0) played=GLINTS;
       if (age<2) for (const [i,hz] of [164,329,394,498,693,927].entries()) for (const delay of [0,2.6]) sound.tone(hz,5.2-i*.5,(delay ? .025 : .085)/(1+i),"sine",hz,delay);
     }
-    lay(now.focus);
     look.uniforms.age!.value=age;
+    look.uniforms.fade!.value=1-rise(20,27,age);
+    // The rock itself shimmers while they ring.
+    now.lamp(from.x,from.y,from.z-9,0xa9dcff,9*rise(4,11,age)*(1-rise(18,24,age))*(now.still ? 1 : .85+.15*Math.sin(age*9)*Math.sin(age*5.3)));
+    // All of them can be seen, and one in three can be heard: together they are hundreds.
     while (played<GLINTS && begins[played]!<=age) {
+      if (played%3) { played++; continue; }
       const far=.35+.65*rise(4,13,age), hz=notes[played]!;
       sound.tone(hz,1.1,.011*far*(.5+speck(played,6)),"sine",hz);
-      if (played%3===0) sound.tone(hz*2.76,.5,.0035*far,"sine",hz*2.76);
+      if (played%9===0) sound.tone(hz*2.76,.5,.0035*far,"sine",hz*2.76);
       played++;
     }
   }};

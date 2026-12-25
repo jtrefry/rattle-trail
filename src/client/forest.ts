@@ -27,7 +27,6 @@ import { applyEnvironment, makeWorldMaps, mulberry32, standardSurface } from "./
 import { createAnimal } from "procedural-animals";
 import { cellarRoom, trapdoor } from "./cellar.ts";
 import { logWalls, sawnPine } from "./timber.ts";
-import { makeLizard } from "./lizard.ts";
 import { buildMine, torchModel } from "./underground.ts";
 import { MINES, mineAt, mineFloor, veinAt } from "../mines.ts";
 import { underfoot } from "./worlds/painter.ts";
@@ -38,7 +37,7 @@ import { cookstove } from "./range.ts";
 import { makePick } from "./pickaxe.ts";
 import { addWildlife, addWildflowers } from "./scenery.ts";
 import type { Animal } from "procedural-animals";
-import type { Food, View, You } from "./api.ts";
+import type { View, You } from "./api.ts";
 import type { WorldMaps } from "./maps.ts";
 import type { BuiltMine } from "./underground.ts";
 import { trailTime } from "./clock.ts";
@@ -1170,26 +1169,6 @@ function makeVein(maps: WorldMaps,color: number) {
   gem.visible = false;
   frame.add(gem);
   return frame;
-}
-
-export function preyMesh(item: Food) {
-  if (item.kind === "lizard") return makeLizard();
-  const group = new THREE.Group();
-  const fur = new THREE.MeshStandardMaterial({ color: 0x8d7352, roughness: 0.82 });
-  const body = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 6), fur);
-  body.scale.set(1.15, 0.7, 1.5);
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), fur);
-  head.position.set(0, 0.02, 0.1);
-  const earL = new THREE.Mesh(new THREE.SphereGeometry(0.025, 6, 6), fur);
-  earL.position.set(-0.03, 0.06, 0.1);
-  const earR = earL.clone();
-  earR.position.x = 0.03;
-  const tail = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.012, 0.16, 5), fur);
-  tail.rotation.x = Math.PI / 2;
-  tail.position.set(0, 0.02, -0.14);
-  group.add(body, head, earL, earR, tail);
-  group.castShadow = true;
-  return group;
 }
 
 // Each bullfrog sits on a low, partly submerged stone. Use the same

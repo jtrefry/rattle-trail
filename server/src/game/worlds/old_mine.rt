@@ -3,7 +3,7 @@
 
 //! The Old mine, as `src/mines.ts` draws it: change both together.
 
-use std::f64::consts::PI;
+use std::f64::consts::{FRAC_PI_2, PI};
 
 use super::mines::{ground, way_in, way_out, Shaft, Survey};
 use super::{Link, Walls, World};
@@ -38,7 +38,7 @@ pub static WORLD: World = World {
             gives: Gives::Item("canteen"),
             scene: 5.0,
             steps: &[step("take", 0.0), tells("taken", 1.0)],
-            ..moment("canteen", Kind::Trace, Pt { x: ORIGIN + 40.7, z: 34.9 })
+            ..moment("canteen", Kind::Trace, Pt { x: ORIGIN + 37.4, z: 35.3 })
         },
         Moment {
             act: "Ring the bell",
@@ -61,7 +61,8 @@ pub static WORLD: World = World {
 };
 
 pub static THINGS: [Thing; 3] = [
-    thing("canteen", Pt { x: ORIGIN + 40.7, z: 36.3 }, 0.0),
+    // On the pillar in the middle of the stope, where the lamp by the water finds it.
+    Thing { turn: -FRAC_PI_2, ..thing("canteen", Pt { x: ORIGIN + 37.0, z: 35.3 }, 0.0) },
     thing("bell", Pt { x: ORIGIN + 105.0, z: -44.4 }, 0.0),
     Thing { turn: PI, ..thing("back-soon", Pt { x: ORIGIN + 70.0, z: -78.4 }, 0.0) },
 ];

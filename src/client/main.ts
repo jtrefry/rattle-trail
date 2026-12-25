@@ -1207,7 +1207,8 @@ function fieldAction(you: You, world: World, now: number) {
   if (!you.line && (["claim","shaft","mine","claim-gem"] as const).some(id=>!$(id).hidden)) return;
   if(you.z<0) {
     const place=mineAt(you.x)?.cells.find(c=>c.high && c.name && Math.hypot(you.x-c.x,you.z-c.z)<3.8);
-    if(place?.name==="Bell tower" && now-bellAt>3500) {
+    // Around midnight something answers it, and that has a button of its own.
+    if(place?.name==="Bell tower" && !you.chance && now-bellAt>3500) {
       offer("bell","Ring the bell");
       return "Bell tower · Pull the rope";
     }

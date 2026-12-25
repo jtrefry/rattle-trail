@@ -21,6 +21,7 @@ import { burdenInView, poseBurden } from "./burden.ts";
 import { seatSnake, releasePose, carryMotion, carryTool, workTime, workCamera } from "./bushcraft.ts";
 import { makePick } from "./pickaxe.ts";
 import { placeTracks } from "./tracks.ts";
+import { preyIn } from "./prey.ts";
 import { addWaymarks } from "./waymarks.ts";
 import { insideCabin, cabinCamera } from "./cabin-view.ts";
 import { approach, turnToward, dragPitch } from "./motion.ts";
@@ -49,11 +50,11 @@ import { stoneRing } from "./worlds/props.ts";
 import type { Sound } from "./worlds/painter.ts";
 import { underfoot } from "./worlds/painter.ts";
 import { valleyStories } from "./worlds/valley/index.ts";
-import { createForest, groundHeight, preyMesh, inTheDark } from "./forest.ts";
+import { createForest, groundHeight, inTheDark } from "./forest.ts";
 import type { GLTF } from "three/addons/loaders/GLTFLoader.js";
 import type { RiverGear } from "./angler.ts";
 import type { Cue, Painter } from "./worlds/painter.ts";
-import type { Gem, Hiker, Home, Look, NewbornSeen, SnakeSeen, View, You } from "./api.ts";
+import type { Hiker, Home, Look, NewbornSeen, SnakeSeen, View, You } from "./api.ts";
 import type { Traits } from "./snake-skin.ts";
 import { createTrailSnake, disposeTrailSnake, poseTrailSnake, snakeHeadFocus, snakeLookKey, snakeQuality, stageOf, TRAIL_GROWTH, TRAIL_SIZE } from "./snake.ts";
 import { CLAIM, dangerSign, floatHeart, friendSign, placeSign, removeSign, showWindup } from "./signs.ts";
@@ -214,6 +215,7 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(wha
 
   const forest = createForest(scene, renderer);
   const gear=riverGear(forest.surface,groundHeight) as RiverGear;
+  const prey=preyIn(scene,groundHeight);
   gear.floor=floorHeight;
   addWaymarks(scene, groundHeight);
 
@@ -493,7 +495,10 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(wha
       if (Math.abs(by)+Math.abs(up)<.01) asked=undefined;
     }
     bodies.packs.begin(you.there,camera);
-    if (state) syncActors(scene, actors, avatars, clips, state, dt, frame, shadow, gear,camera,bodies,far.seat,far.cast);
+    if (state) {
+      syncActors(scene, actors, avatars, clips, state, dt, frame, shadow, gear,camera,bodies,far.seat,far.cast);
+      prey(state.view.food ?? [],state.you,{time:frame,dt,still:reduceMotion});
+    }
     if (you) {
       const sharing=[you,...state.view.hikers].flatMap(({id,hose})=>hose?.gives ? [[actors.get(id),actors.get(hose.to)] as const] : []);
       joinTanks(sharing.flatMap(([giver,taker])=>giver && taker ? [[giver,taker] as [Actor, Actor]] : []),
@@ -1172,8 +1177,6 @@ function syncActors(scene: THREE.Scene, actors: Actors, avatars: Avatars, clips:
   placeTracks(scene, actors, state.view.tracks || [], groundHeight);
   placeDangers(scene, actors, state.view.snakes || []);
   placeUnclaimed(scene, actors, state.view.newborns || [],dt,frame,camera,CLAIM[state.you?.role==="snake" ? "snake" : "hiker"]);
-  placeProps(scene, actors, "food", state.view.food || [], preyMesh, frame);
-  placeProps(scene, actors, "gem", state.view.gems || [], (item: Gem) => gemMesh(item.found));
 }
 
 /** Ring each snake that can bite, at the distance the server bites from. */
@@ -1309,40 +1312,6 @@ function placeUnclaimed(scene: THREE.Scene, actors: Actors, items: NewbornSeen[]
     if (id.startsWith("prop-newborn-") && !seen.has(id)) {
       removeSign(actor.sign,scene);
       disposeTrailSnake(actor, scene);
-      actors.delete(id);
-    }
-  }
-}
-
-function placeProps<T extends { id: string; x: number; z: number; kind?: string }>(scene: THREE.Scene, actors: Actors, prefix: string, items: T[], factory: (item: T) => THREE.Object3D, frame = 0) {
-  const seen = new Set();
-  for (const item of items) {
-    const id = `prop-${prefix}-${item.id}`;
-    seen.add(id);
-    let actor: Drawn | null | undefined = actors.get(id);
-    if (!actor) {
-      actor = { group: factory(item) };
-      if (item.kind === "lizard") {
-        const {x,z} = item;
-        const h = groundHeight(x,z);
-        // Sample the neighboring terrain vertices to follow the bank slope.
-        const dx = groundHeight(x+.4,z)-groundHeight(x-.4,z);
-        const dz = groundHeight(x,z+.4)-groundHeight(x,z-.4);
-        const normal = new THREE.Vector3(-dx,.8,-dz).normalize();
-        actor.group.position.set(x,h+.002,z);
-        actor.group.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),normal);
-        actor.group.rotateY(-.9);
-      }
-      actors.set(id, actor);
-      scene.add(actor.group);
-    }
-    if (item.kind === "lizard") actor.group.userData.pose(reduceMotion ? 0 : frame);
-    else if (prefix === "gem") actor.group.visible = false;
-    else actor.group.position.set(item.x, groundHeight(item.x, item.z) + 0.05, item.z);
-  }
-  for (const [id, actor] of actors) {
-    if (id.startsWith(`prop-${prefix}-`) && !seen.has(id)) {
-      scene.remove(actor.group);
       actors.delete(id);
     }
   }
@@ -2016,29 +1985,6 @@ function addRare(group: THREE.Object3D, look: SnakeLook) {
     crest.position.set(0, 0.06, -0.12);
     group.add(crest);
   }
-}
-
-function gemMesh(found: boolean) {
-  const group = new THREE.Group();
-  const mesh = new THREE.Mesh(
-    new THREE.OctahedronGeometry(0.22, 0),
-    new THREE.MeshStandardMaterial({
-      color: found ? 0xffe27a : 0x8fd0ea,
-      roughness: 0.12,
-      metalness: 0.55,
-      emissive: found ? 0x8a6a18 : 0x000000,
-      emissiveIntensity: found ? 0.45 : 0,
-    }),
-  );
-  mesh.position.y = 0.28;
-  mesh.castShadow = true;
-  group.add(mesh);
-  if (found) {
-    const glow = new THREE.PointLight(0xffe6a0, 1.4, 3.2, 2);
-    glow.position.y = 0.35;
-    group.add(glow);
-  }
-  return group;
 }
 
 function poseHikerPick(actor: Drawn, person: Person) {

@@ -13,8 +13,8 @@ import type { Ring } from "../loft.ts";
 import { speck } from "../painter.ts";
 import { put } from "../props.ts";
 
-/** Where on the body, in meters of the animal it was made from, and what color it has there. */
-type Paint=(at: { x: number; y: number; z: number; behind: number; over: number },tint: THREE.Color) => void;
+/** Where on the body, in meters of the animal it was made from, how far it faces up there, and what color it has. */
+type Paint=(at: { x: number; y: number; z: number; behind: number; over: number; up: number },tint: THREE.Color) => void;
 
 /** Give a body other colors. `behind` and `over` are how far a place is from the tip of the nose. */
 function repaint(animal: Animal,size: number,paint: Paint) {
@@ -30,7 +30,7 @@ function repaint(animal: Animal,size: number,paint: Paint) {
       const tip={y:spots.getY(nose)/size,z:spots.getZ(nose)/size};
       for (let i=0;i<spots.count;i++) {
         const x=spots.getX(i)/size, y=spots.getY(i)/size, z=spots.getZ(i)/size;
-        paint({x,y,z,behind:tip.z-z,over:y-tip.y},tint.setRGB(own.getX(i),own.getY(i),own.getZ(i)));
+        paint({x,y,z,behind:tip.z-z,over:y-tip.y,up:geometry.attributes.normal?.getY(i) ?? 0},tint.setRGB(own.getX(i),own.getY(i),own.getZ(i)));
         own.setXYZ(i,tint.r,tint.g,tint.b);
       }
       done.set(coat,own);
@@ -114,6 +114,21 @@ export async function toad({seed=3,...options}: Options): Promise<Animal> {
     const bump=speck(Math.round(x*210),Math.round(z*210+Math.round(y*90)));
     tint.lerp(y>.02 ? clay : belly,.8);
     if (y>.02 && bump>.8) tint.lerp(wart,.75);
+  });
+  return animal;
+}
+
+/** A deer mouse: all ears and eyes, brown above, and white below, as if it had been dipped. A large one, so that a snake can find it. */
+export async function mouse({seed=4,...options}: Options): Promise<Animal> {
+  const size=1.35, animal=await createAnimal("rat",{...shared,...options,quality:"medium",variant:"agouti",sex:"female",age:"juvenile",seed,overrides:{size,tail:1.12,tailThick:.72,ear:1.7,earWidth:1.3,muzzle:.86,whisker:1.2}});
+  const fawn=new THREE.Color(0xcf9862), dusk=new THREE.Color(0x7a553a), white=new THREE.Color(0xf1e9da), pink=new THREE.Color(0xd9a08c);
+  repaint(animal,size,({x,y,z,behind,over,up},tint)=>{
+    if (behind<.004) return void tint.copy(pink);
+    // The tail has two sides as well, and its line runs as straight as the other.
+    if (z<-.085) return void tint.copy(dusk).lerp(white,1-soft(up,-.35,.1));
+    const side=Math.abs(x), line=.037+.004*soft(behind,.05,.02), ragged=.0022*(speck(Math.round(z*600),x<0 ? 1 : 2)-.5);
+    const back=1-soft(side,.003,.024);
+    tint.lerp(fawn,.7).lerp(dusk,.75*back*soft(behind,.02,.05)).lerp(white,.94*(1-soft(y+ragged,line-.002,line+.002)));
   });
   return animal;
 }

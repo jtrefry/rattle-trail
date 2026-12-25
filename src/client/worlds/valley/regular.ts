@@ -8,7 +8,7 @@ import { sawnPine } from "../../timber.ts";
 import { rise, speck } from "../painter.ts";
 import { put } from "../props.ts";
 import { playing } from "../scene.ts";
-import { softDot } from "./setting.ts";
+import { beginner, softDot } from "./setting.ts";
 import type { Build } from "./setting.ts";
 import { visitor } from "./visitor.ts";
 
@@ -91,7 +91,7 @@ export const regular: Build=(at,setting)=>{
     if (scene.since("up")<0) { drop.visible=false; return snake.hide(); }
 
     // Up, toward the stove, round to you, one bite, back a little, and home by the same board.
-    const who=scene.mine ? now.you : now.view.hikers.find(({name})=>name===scene.by) ?? {x:at.x,z:at.z};
+    const who=beginner(now,scene) ?? {x:at.x,z:at.z};
     const foot=new THREE.Vector3(who.x,0,who.z), hole=new THREE.Vector3(BOARD.x-.38,0,BOARD.z), by=new THREE.Vector3(19.62,0,16.36), toward=foot.clone().sub(by), far=Math.max(.05,toward.length()-.2);
     if (toward.lengthSq()<.02) toward.set(.3,0,1);
     toward.normalize();

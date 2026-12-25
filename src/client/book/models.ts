@@ -6,7 +6,7 @@
 // drawing is ever stale.
 import * as THREE from "three";
 import type { There, View, You } from "../api.ts";
-import { preyMesh } from "../forest.ts";
+import { makeLizard } from "../lizard.ts";
 import { companions, stagModel, thunderModel } from "../marvels.ts";
 import { trout } from "../scenery.ts";
 import { createTrailSnake } from "../snake.ts";
@@ -15,6 +15,7 @@ import { FAR_COMPANIONS, FINISHES, PAINTERS } from "../worlds/index.ts";
 import type { Now, Source } from "../worlds/painter.ts";
 import { season } from "../worlds/thaw/seasons.ts";
 import { foliage, limb, matte, put } from "../worlds/props.ts";
+import { mouse as deerMouse } from "../worlds/valley/bodies.ts";
 
 /** What stands still for its picture, and how to put it away again. */
 export interface Sitter {
@@ -117,19 +118,12 @@ function stag() {
   return group;
 }
 
-/** On the trail it is gone before anybody sees its whiskers. */
-function mouse() {
-  const one=preyMesh({id:"",x:0,z:0,kind:"mouse"}), pink=matte(0xd9a08c), dark=matte(0x17100b,{roughness:.2});
-  put(one,new THREE.SphereGeometry(.009,8,6),pink,0,.018,.151);
-  for (const side of [-1,1]) {
-    put(one,new THREE.SphereGeometry(.0095,8,6),dark,.034*side,.034,.128);
-    put(one,new THREE.SphereGeometry(.017,8,6),pink,.036*side,.062,.108).scale.z=.4;
-    for (const z of [.075,-.06]) put(one,new THREE.SphereGeometry(.02,7,5),pink,.055*side,-.052,z).scale.set(.8,.45,1.5);
-    for (let i=0;i<3;i++) put(one,limb([[.014*side,.012,.14],[.06*side,.012+.016*(i-1),.15-.01*i]],.0016,.0007,3),dark);
-  }
-  // A longer tail than a trail has room for.
-  put(one,limb([[0,.02,-.2],[.03,-.01,-.29],[-.02,-.04,-.37],[.05,-.045,-.44]],.009,.003,5),pink);
-  return one;
+/** At its seed, as it is for whoever is quiet. */
+async function mouse(): Promise<Sitter> {
+  const one=await deerMouse({ground:()=>0,position:new THREE.Vector3(),heading:0});
+  void one.play("eat",{loop:true});
+  for (let i=0;i<30;i++) one.update(.05);
+  return {object:one.object,done:()=>one.dispose()};
 }
 
 /** Those who are best seen from the side. */
@@ -139,7 +133,7 @@ const ASIDE: Record<string, THREE.Vector3>={
 };
 
 const VALLEY: Record<string, () => THREE.Object3D>={
-  mouse,lizard:()=>preyMesh({id:"",x:0,z:0,kind:"lizard"}),
+  lizard:makeLizard,
   frog:()=>companions.frog!(new THREE.Texture()).group,trout,pine,honey:hive,thunder,stag,
 };
 
@@ -163,7 +157,7 @@ export const isSnake=(model: string)=>model==="diamondback" || model==="giant" |
 
 /** Whether somebody goes by this name in a world. A test asks for everybody that the server's pages name. */
 export function canSit(world: string,model: string): boolean {
-  if (world==="valley") return isSnake(model) || model in VALLEY;
+  if (world==="valley") return isSnake(model) || model==="mouse" || model in VALLEY;
   const painter=PAINTERS[world];
   return Boolean(painter && (isSnake(model) || (model==="source" ? painter.source : painter.creatures?.[model] ?? painter.models[model])));
 }
@@ -176,6 +170,7 @@ export async function sitter(world: string,model: string): Promise<Sitter | null
 
 async function called(world: string,model: string): Promise<Sitter | null> {
   if (model==="diamondback") return snake("");
+  if (model==="mouse") return mouse();
   if (world==="valley") return VALLEY[model] ? {object:VALLEY[model]()} : null;
   const painter=PAINTERS[world];
   if (!painter) return null;

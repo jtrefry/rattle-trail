@@ -8,7 +8,7 @@ import type { Home, Look, View, You } from "../../api.ts";
 import type { createForest } from "../../forest.ts";
 import { picture } from "../ink.ts";
 import type { Sound } from "../painter.ts";
-import type { Stage } from "../scene.ts";
+import type { Play, Stage } from "../scene.ts";
 
 export type Forest=ReturnType<typeof createForest>;
 
@@ -56,6 +56,16 @@ export interface Setting {
   still: boolean;
   /** Somebody with a body like a hiker's. Null until the bodies have come. */
   person(look: Partial<Look>): Actor | null;
+}
+
+/** Whoever began a scene, wherever they are now. */
+export const beginner=({you,view}: Now,{mine,by}: Play)=>mine ? you : view.hikers.find(({name})=>name===by);
+/** Up from where it was, and over to the hands of whoever takes it: all the way when `much` is 1. */
+export function toHands(at: Spot,now: Now,scene: Play | null,much: number,high=.5): [x: number, y: number, z: number] {
+  const who=scene && beginner(now,scene);
+  if (!who) return [0,high*much,0];
+  const x=who.x-at.x, z=who.z-at.z, share=much*Math.min(.65,.6/Math.max(.1,Math.hypot(x,z)));
+  return [x*share,high*much,z*share];
 }
 
 export type Build=(at: Spot,setting: Setting) => Prop;

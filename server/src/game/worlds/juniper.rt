@@ -38,7 +38,7 @@ pub static WORLD: World = World {
             gives: Gives::Item("lamp"),
             scene: 8.0,
             steps: &[step("shake", 0.2), step("light", 1.6), tells("lit", 2.4), step("take", 6.0)],
-            ..moment("lamp", Kind::Trace, Pt { x: ORIGIN + 49.0, z: 93.6 })
+            ..moment("lamp", Kind::Trace, Pt { x: ORIGIN + 50.2, z: 93.4 })
         },
         Moment {
             range: 9.0,
@@ -80,7 +80,7 @@ const fn arrow(x: f64, z: f64, turn: f64) -> Thing {
 }
 
 pub static THINGS: [Thing; 19] = [
-    thing("lamp", Pt { x: ORIGIN + 49.0, z: 94.6 }, 0.0),
+    thing("lamp", Pt { x: ORIGIN + 50.7, z: 94.2 }, 0.0),
     // Straight, white, and thin. No mine has one of these.
     Thing { turn: PI, ..thing("seam", Pt { x: ORIGIN + 70.0, z: -82.0 }, 0.0) },
     arrow(41.3, 12.9, -2.68),

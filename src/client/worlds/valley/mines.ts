@@ -13,12 +13,12 @@ import type { Ring } from "../loft.ts";
 import { rise, speck } from "../painter.ts";
 import { crystal, matte, put } from "../props.ts";
 import { playing } from "../scene.ts";
-import { rest } from "./setting.ts";
+import { rest, toHands } from "./setting.ts";
 import type { Build, Forest, Now, Spot } from "./setting.ts";
 
 const ray=new THREE.Raycaster();
 
-/** Where the rock is, from `at` along `turn`. Null while its mine is not built. */
+/** Where the rock is, from `at` along `turn`. Null while its mine is not built. It takes long: ask once. */
 function rockFrom({pickTarget}: Forest,at: Spot,high: number) {
   ray.set(new THREE.Vector3(at.x,at.y+high,at.z),new THREE.Vector3(Math.sin(at.turn),0,Math.cos(at.turn)));
   ray.far=9;
@@ -41,10 +41,10 @@ function marked(object: THREE.Object3D,forest: Forest,at: Spot,high: number,size
     if (done) return done;
     done=paint(forest,at,high,size,look);
     if (done) {
-      done.mark.position.set(-at.x,-at.y,-at.z);
-      // The thing may face another way than the world does.
+      // Its corners are where the rock is. The thing it belongs to stands somewhere, and may face another way.
       const world=new THREE.Group();
       world.rotation.y=-object.rotation.y;
+      world.position.copy(object.position).negate().applyAxisAngle(object.up,world.rotation.y);
       world.add(done.mark);
       object.add(world);
     }
@@ -68,7 +68,7 @@ export const canteen: Build=(at,{forest})=>{
   put(hung,loft([[0,.029],[.004,.031],[.03,.031],[.034,.028]].map(([y,wide]): Ring=>({at:[0,-.175+y!,0],wide:wide!,high:wide!})),{up:[0,0,1]}),matte(0x2b2925,{roughness:.6}));
   put(hung,cord([[-.136,-.33,0],[-.11,-.2,.004],[-.05,-.07,.008],[0,.004,.01],[.05,-.07,.008],[.11,-.2,.004],[.136,-.33,0]].map(p=>new THREE.Vector3(...p as [number, number, number])),.0085,{steps:40}),strap).scale.z=1.6;
   for (const x of [-1,1]) put(hung,new THREE.TorusGeometry(.016,.004,6,16),steel,x*.137,-.33,0);
-  const words=marked(object,forest,at,1.02,[1.15,.52],new THREE.MeshStandardMaterial({...OVER,roughness:1,map:picture(1024,460,pen=>{
+  const words=marked(object,forest,{...at,z:at.z-.12},1.02,[.74,.4],new THREE.MeshStandardMaterial({...OVER,roughness:1,map:picture(1024,460,pen=>{
     pen.textAlign="center"; pen.lineJoin="round"; pen.lineCap="round";
     const lines=["THIRSTY WORK.","TAKE IT.","BRING IT BACK."];
     lines.forEach((line,i)=>[...line].forEach((letter,k)=>{
@@ -82,10 +82,14 @@ export const canteen: Build=(at,{forest})=>{
       pen.restore();
     }));
   })}));
+  let placed=false;
   return {object,move(now) {
-    const wall=words(), scene=playing(now,"canteen"), taken=now.known("canteen");
-    if (wall) object.position.set(wall.at.x-.02,at.y+1.75,wall.at.z+(Math.cos(at.turn)>0 ? -.07 : .07));
-    if (wall && wall.mark.parent) wall.mark.parent.position.set(at.x-object.position.x,at.y-object.position.y,at.z-object.position.z);
+    const scene=playing(now,"canteen"), taken=now.known("canteen");
+    if (!placed) {
+      const rock=rockFrom(forest,at,1.8);
+      if (rock) { placed=true; object.position.copy(rock.at).addScaledVector(new THREE.Vector3(Math.sin(at.turn),0,Math.cos(at.turn)),-.1); object.rotation.y=at.turn+Math.PI; }
+    }
+    if (placed) words();
     const lift=scene ? scene.through("take",.9) : 0;
     hung.visible=scene ? scene.age<1.5 : !taken;
     // Off its nail, out toward whoever takes it, and gone into their hands.
@@ -97,7 +101,7 @@ export const canteen: Build=(at,{forest})=>{
 
 /** BACK IN FIVE MINUTES, on a chain between two nails. */
 export const backSoon: Build=(at,{forest})=>{
-  const object=new THREE.Group(), hung=new THREE.Group(), iron=matte(0x6b655b,{metalness:.75,roughness:.45});
+  const object=new THREE.Group(), hung=new THREE.Group(), iron=matte(0x8d867a,{metalness:.35,roughness:.5});
   const board=carpentry(hung,sawnPine(0x8d6a48));
   board.box(board.wood,0,-.36,0,.74,.4,.035);
   for (const x of [-1,1]) board.box(board.iron,x*.3,-.18,.0,.03,.05,.045);
@@ -113,7 +117,7 @@ export const backSoon: Build=(at,{forest})=>{
   face.position.set(0,-.36,.0185);
   hung.add(face);
   // Two chains, a link at a time.
-  const link=new THREE.TorusGeometry(.017,.0045,6,14).scale(.7,1,1), chain=new THREE.InstancedMesh(link,iron,18), place=new THREE.Object3D();
+  const link=new THREE.TorusGeometry(.021,.006,6,14).scale(.7,1,1), chain=new THREE.InstancedMesh(link,iron,18), place=new THREE.Object3D();
   for (let i=0;i<18;i++) {
     const side=i<9 ? -1 : 1, t=(i%9+.5)/9;
     place.position.set(side*.3*(1-t),-.17+.2*t,0);
@@ -166,7 +170,8 @@ export const lamp: Build=(at,{sound})=>{
     const scene=playing(now,"lamp"), lit=scene ? rise(0,.5,scene.since("light")) : 0, take=scene ? scene.through("take",1.2) : 0;
     one.visible=scene ? take<1 : !now.known("lamp");
     const shake=scene ? Math.max(0,1-Math.abs(scene.since("shake")-.65)/.65) : 0, swing=now.still ? 0 : Math.sin((scene?.age ?? 0)*26)*shake;
-    one.position.set(.03*swing,.441+.16*Math.min(1,shake*1.4)*(1-take)+.5*take,.5*take);
+    const [x,y,z]=toHands(at,now,scene,take);
+    one.position.set(x+.03*swing,.441+.16*Math.min(1,shake*1.4)*(1-take)+y,z);
     one.rotation.z=.5*swing;
     one.scale.setScalar(1-.45*take);
     flame.visible=lit>0;
@@ -181,16 +186,17 @@ const arrows=new Map<string, THREE.MeshBasicMaterial>();
 function glowing(left: boolean,which: number) {
   const key=left+" "+which%3;
   let one=arrows.get(key);
-  if (!one) arrows.set(key,one=new THREE.MeshBasicMaterial({...OVER,color:0xffffff,blending:THREE.AdditiveBlending,opacity:0,map:picture(512,256,pen=>{
+  if (!one) arrows.set(key,one=new THREE.MeshBasicMaterial({...OVER,color:0xffffff,blending:THREE.AdditiveBlending,opacity:0,map:picture(1024,512,pen=>{
+    pen.scale(2,2);
     if (left) { pen.translate(512,0); pen.scale(-1,1); }
     pen.lineCap="round";
     // A finger, dipped once and drawn along the wall three times.
     const stroke=(points: number[][],wide: number,seed: number)=>{
-      for (let k=0;k<150;k++) {
-        const t=k/149*(points.length-1), i=Math.min(points.length-2,Math.floor(t)), u=t-i, [ax,ay]=points[i]!, [bx,by]=points[i+1]!;
-        const x=ax!+(bx!-ax!)*u, y=ay!+(by!-ay!)*u+5*Math.sin(t*4+seed), dry=1-.55*(k/149), r=wide*(.8+.35*speck(k,seed+which%3));
+      for (let k=0;k<64;k++) {
+        const t=k/63*(points.length-1), i=Math.min(points.length-2,Math.floor(t)), u=t-i, [ax,ay]=points[i]!, [bx,by]=points[i+1]!;
+        const x=ax!+(bx!-ax!)*u, y=ay!+(by!-ay!)*u+5*Math.sin(t*4+seed), dry=1-.55*(k/63), r=wide*(.8+.35*speck(k,seed+which%3));
         const glow=pen.createRadialGradient(x,y,1,x,y,r);
-        glow.addColorStop(0,`rgba(120,255,196,${.19*dry})`); glow.addColorStop(.45,`rgba(64,214,160,${.12*dry})`); glow.addColorStop(1,"rgba(20,110,90,0)");
+        glow.addColorStop(0,`rgba(120,255,196,${.4*dry})`); glow.addColorStop(.45,`rgba(64,214,160,${.26*dry})`); glow.addColorStop(1,"rgba(20,110,90,0)");
         pen.fillStyle=glow; pen.fillRect(x-r,y-r,2*r,2*r);
       }
     };
@@ -233,20 +239,23 @@ export const seam: Build=(at,{forest,sound})=>{
   dust.setAttribute("position",new THREE.BufferAttribute(spots,3));
   const air=new THREE.Points(dust,new THREE.PointsMaterial({color:0xdcecff,size:.013,transparent:true,opacity:.5,depthWrite:false,blending:THREE.AdditiveBlending}));
   air.frustumCulled=false;
-  object.add(blink,air);
+  const world=new THREE.Group();
+  world.add(blink,air);
+  object.add(world);
   let next=0;
   return {object,reach:40,move(now) {
     const wall=mark();
     if (!wall) return;
-    const out=[-Math.sin(at.turn),-Math.cos(at.turn)] as const, side=[Math.cos(at.turn),-Math.sin(at.turn)] as const, dim=now.you.lit ? .55 : 1;
+    const out=[-Math.sin(at.turn),-Math.cos(at.turn)] as const, side=[Math.cos(at.turn),-Math.sin(at.turn)] as const, dim=now.you.lit ? .7 : 1;
     const x=wall.at.x-at.x, z=wall.at.z-at.z;
+    world.rotation.y=-object.rotation.y;
     // Two short, one long: the same small light as on every rack.
     const beat=now.still ? 1 : [1,0,1,0,0,1,1,1,0,0,0,0][Math.floor(now.time*4)%12]!;
     blink.position.set(x+out[0]*.09,1.52,z+out[1]*.09);
     blink.rotation.y=at.turn+Math.PI;
     (blink.material as THREE.MeshBasicMaterial).opacity=.15+.85*beat;
     shine.opacity=dim*(.9+.05*Math.sin(now.time*2));
-    now.lamp(at.x+x+out[0]*.35,at.y+1.4,at.z+z+out[1]*.35,0xcfe4ff,2.2*dim);
+    now.lamp(at.x+x+out[0]*1.5,at.y+1.5,at.z+z+out[1]*1.5,0xcfe4ff,1.9*dim);
     for (let i=0;i<motes;i++) {
       // Cool air comes out low, falls, and spreads over the floor.
       const t=((now.time*.09*(.6+.8*speck(i,1))+speck(i,2))%1), far=2.6*t, spread=(speck(i,3)-.5)*(.1+1.7*t);
@@ -282,14 +291,15 @@ export const hummingCrystal: Build=(at,{sound})=>{
   return {object,move(now) {
     const scene=playing(now,"crystal"), loud=scene ? rise(0,1.2,scene.age)*scene.ending(1) : 0, up=scene ? rise(2,3.2,scene.age) : 0;
     const shiver=now.still ? 0 : Math.sin(now.time*61)*(.0012+.003*loud);
-    one.position.set(shiver,-.02+.55*up,.5*up);
+    const [x,y,z]=toHands(at,now,scene,up,.55);
+    one.position.set(x+shiver,y-.02,z);
     one.scale.setScalar(scene ? 1-.75*rise(3.4,4.4,scene.age) : 1);
     own.emissiveIntensity=.8+.35*Math.sin(now.time*5)+2.2*loud;
-    now.lamp(at.x,at.y+.5+.4*up,at.z+.25,0x8fd4ff,1.4+4*loud);
+    now.lamp(at.x+x,at.y+.5+.8*y,at.z+z+.25,0x8fd4ff,1.4+4*loud);
     // The hum, as rings that go out from it.
     wave.forEach((ring,i)=>{
       const t=(now.time*.45+i/3)%1;
-      ring.position.set(0,.3+.55*up,.5*up);
+      ring.position.set(x,.3+y,z);
       ring.quaternion.copy(now.camera.quaternion);
       ring.scale.setScalar(.06+(.2+.75*loud)*t);
       (ring.material as THREE.MeshBasicMaterial).opacity=(1-t)*(.12+.5*loud);

@@ -1,7 +1,7 @@
 // Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import test from "node:test";
 
 const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
@@ -16,7 +16,8 @@ test("everything that stands in the valley and its mines is drawn",()=>{
 });
 
 test("every scene there is played by something",()=>{
-  const files=["bodies","concert","deer","growing","knitter","mines","mittens","night","oddities","regular","stones"].map(name=>read(`src/client/worlds/valley/${name}.ts`)).join("\n");
+  const folder=new URL("../src/client/worlds/valley/",import.meta.url);
+  const files=readdirSync(folder).filter(name=>name.endsWith(".ts")).map(name=>readFileSync(new URL(name,folder),"utf8")).join("\n");
   const played=new Set([...files.matchAll(/playing\(\w+,\s*"([a-z0-9-]+)"\)/g)].map(found=>found[1]));
   for (const [place,text] of PLACES) for (const moment of text.split(/\n    Moment \{\n/).slice(1)) {
     if (!/\n\s+scene: /.test("\n"+moment)) continue;
