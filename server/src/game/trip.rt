@@ -177,10 +177,6 @@ impl Game {
             return;
         }
         if !opens(player, door) {
-            let brewed = player.run.tonics.iter().any(|id| id == door.tonic);
-            if brewed || door.tonic.is_empty() {
-                return self.notice(key, "The ring is cold. It only knows the way for people who have been there");
-            }
             let need = tonic_by(door.tonic).map_or("", |tonic| tonic.name);
             return self.notice(key, &format!("The ring is cold. It is waiting for something: {need}"));
         }
@@ -830,6 +826,31 @@ mod tests {
         walk(&mut game, 2900.0, 0.0, 5);
         game.settle_dens();
         assert!(game.wild.is_empty());
+    }
+
+    #[test]
+    fn a_player_who_is_a_snake_bites_out_there_as_at_home() {
+        let mut game = gray();
+        let data = json::from_str("{\"role\":\"snake\",\"start\":1,\"snakeId\":\"local\"}").unwrap();
+        game.join(2, "bb", &data, Known::default());
+        let say = |game: &mut Game, text: &str| {
+            // A strike that misses is not soon ready again.
+            game.now += 20_000.0;
+            game.message(2, &json::from_str(text).unwrap());
+        };
+        for (x, bites) in [(3002.0, 0.0), (3040.0, 1.0)] {
+            for (key, west) in [(1, 0.0), (2, 0.8)] {
+                let player = game.player_mut(key).unwrap();
+                player.b.at = pt(x - west, 2.0);
+                player.b.face = pt(1.0, 0.0);
+                player.safe_until = 0.0;
+                player.spawn_until = 0.0;
+            }
+            // In camp nothing bites, and that holds for players too.
+            say(&mut game, "{\"type\":\"strike\",\"dx\":1,\"dz\":0}");
+            assert_eq!(f64::from(game.player(1).unwrap().foot.bites), bites);
+            assert_eq!(game.player(2).unwrap().score, 50.0 * bites);
+        }
     }
 
     #[test]

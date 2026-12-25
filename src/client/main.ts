@@ -983,7 +983,7 @@ function applyView(data: View) {
     if (previous?.id===you.id && previous.honors && previous.honors.length<you.honors.length)
       notice("New distinction · "+you.honors.at(-1));
   }
-  $("banked").hidden=!practice || you.drill;
+  $("banked").hidden=!practice || you.drill || Boolean(you.there);
   if (practice && !you.drill) {
     const current=you.journal || myJournal;
     $("banked").textContent=(you.bonus ? "+"+you.bonus+"% · " : "")+
