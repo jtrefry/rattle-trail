@@ -4,7 +4,7 @@
 //! The trail's own saved state: the world, totals, and practice records.
 //!
 //! Everything read stays in memory. A write goes to memory at once and to
-//! disk from [`Store::flush`], which the server calls outside the game lock.
+//! disk from [`write_batch`], which the server calls outside the game lock.
 
 use std::fs::{self, File};
 use std::io::{self, Write};
@@ -15,6 +15,8 @@ use json::{FromJson, ToJson, Value};
 
 /// Changed records, to write in order.
 pub type Batch = Vec<(String, String)>;
+/// A batch that is being written. It is there only after a crash.
+const UNFINISHED: &str = "unfinished.json";
 
 pub struct Store {
     dir: Option<PathBuf>,
@@ -57,6 +59,7 @@ impl Store {
 
     pub fn open(dir: PathBuf) -> io::Result<Store> {
         fs::create_dir_all(&dir)?;
+        finish_batch(&dir)?;
         Ok(Store { dir: Some(dir), ..Store::memory() })
     }
 
@@ -127,7 +130,11 @@ impl Store {
     }
 
     pub fn put<T: ToJson>(&mut self, key: &str, value: &T) {
-        self.cache.insert(key.to_owned(), Some(json::to_value(value)));
+        let value = json::to_value(value);
+        if self.held(key) == Some(&value) {
+            return;
+        }
+        self.cache.insert(key.to_owned(), Some(value));
         self.changed.insert(key.to_owned(), ());
     }
 
@@ -162,21 +169,53 @@ impl Store {
     }
 }
 
-/// Write `batch` under `dir`. Each file is replaced whole, so a crash leaves
-/// the old record or the new one.
+/// Replace a file whole, so a crash leaves the old one or the new one.
+fn write_whole(dir: &PathBuf, name: &str, text: &str) -> io::Result<()> {
+    let part = dir.join(format!("{name}.part"));
+    let mut file = File::create(&part)?;
+    file.write_all(text.as_bytes())?;
+    file.sync_all()?;
+    fs::rename(&part, dir.join(name))
+}
+
+/// Write `batch` under `dir`, all of it or nothing. A find on its way from a
+/// pack to a journal is in two records, and a crash between them must neither
+/// lose it nor make two of it. So the whole batch is on disk first, and
+/// [`Store::open`] finishes what a crash has cut short.
 pub fn write_batch(dir: &PathBuf, batch: &Batch) -> io::Result<()> {
-    for (key, text) in batch {
-        let Some(name) = file_name(key) else {
-            log(&format!("store: refused key {key}"));
-            continue;
-        };
-        let part = dir.join(format!("{name}.part"));
-        let mut file = File::create(&part)?;
-        file.write_all(text.as_bytes())?;
-        file.sync_all()?;
-        fs::rename(&part, dir.join(name))?;
+    let whole = batch.len() > 1;
+    if whole {
+        write_whole(dir, UNFINISHED, &super::out::text_of(&json::to_value(batch)))?;
     }
-    Ok(())
+    for (key, text) in batch {
+        match file_name(key) {
+            Some(name) => write_whole(dir, &name, text)?,
+            None => log(&format!("store: refused key {key}")),
+        }
+    }
+    if whole { fs::remove_file(dir.join(UNFINISHED)) } else { Ok(()) }
+}
+
+/// Write what is left of a batch that a crash cut short.
+fn finish_batch(dir: &PathBuf) -> io::Result<()> {
+    let path = dir.join(UNFINISHED);
+    let Ok(text) = fs::read_to_string(&path) else { return Ok(()) };
+    let begun = fs::metadata(&path)?.modified()?;
+    let Some(batch) = json::from_str(&text).ok().and_then(|value| json::from_value::<Batch>(&value).ok()) else {
+        log("store: the unfinished batch is not JSON, so it stays where it is");
+        return Ok(());
+    };
+    for (key, text) in &batch {
+        let Some(name) = file_name(key) else { continue };
+        // A younger file is from this batch, or from a server that came after
+        // it and knew nothing of it.
+        let younger = fs::metadata(dir.join(&name)).and_then(|file| file.modified()).map_or(false, |when| when > begun);
+        if !younger {
+            write_whole(dir, &name, text)?;
+        }
+    }
+    log(&format!("store: finished a batch of {} records", batch.len()));
+    fs::remove_file(&path)
 }
 
 #[cfg(test)]
@@ -204,6 +243,31 @@ mod tests {
         write_batch(&dir, &store.take_changes()).unwrap();
         assert!(store.take_changes().is_empty());
         assert_eq!(Store::open(dir.clone()).unwrap().get::<f64>("total:a"), Some(2.0));
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_batch_that_a_crash_cut_short_is_finished_and_nothing_younger_is_lost() {
+        let dir = folder("crash");
+        fs::create_dir_all(&dir).unwrap();
+        let read = |name: &str| fs::read_to_string(dir.join(name)).unwrap();
+        let batch: Batch = ["a", "b", "c"].map(|key| (key.to_owned(), "2".to_owned())).into_iter().collect();
+        write_batch(&dir, &["a", "b", "c"].map(|key| (key.to_owned(), "1".to_owned())).into_iter().collect()).unwrap();
+        assert!(!dir.join(UNFINISHED).exists());
+        std::thread::sleep(std::time::Duration::from_millis(30));
+        // It died after the first of three. An older server ran, and changed the last.
+        write_whole(&dir, UNFINISHED, &crate::game::out::text_of(&json::to_value(&batch))).unwrap();
+        std::thread::sleep(std::time::Duration::from_millis(30));
+        write_whole(&dir, "a.json", "2").unwrap();
+        write_whole(&dir, "c.json", "3").unwrap();
+        let mut store = Store::open(dir.clone()).unwrap();
+        assert_eq!((read("a.json"), read("b.json"), read("c.json")), ("2".to_owned(), "2".to_owned(), "3".to_owned()));
+        assert!(!dir.join(UNFINISHED).exists());
+        // What is saved already is not written again.
+        store.put("b", &5.0);
+        assert_eq!(store.take_changes().len(), 1);
+        store.put("b", &5.0);
+        assert!(store.take_changes().is_empty());
         fs::remove_dir_all(&dir).unwrap();
     }
 

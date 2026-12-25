@@ -40,6 +40,7 @@ use super::snake::{Newborn, Proof, SnakeInfo, Stage};
 use super::store::Store;
 use super::story::Diary;
 use super::swaps::Swap;
+use super::paused::Paused;
 use super::trip::Trip;
 use super::util::{pt, Pt, Rng};
 use super::worlds::{of, Kept};
@@ -638,6 +639,10 @@ pub struct Game {
     pub signatures: Vec<Signature>,
     /// What players planted, built, and left.
     pub lasting: Lasting,
+    /// Who was playing when the last server stopped, and has yet to come back.
+    pub paused: Vec<Paused>,
+    /// When this server started, or 0 if nobody said so.
+    pub opened_at: f64,
     /// Who was the first to understand each creature.
     pub firsts: Vec<First>,
     /// Dens of far worlds whose snakes have made room for players, by world.

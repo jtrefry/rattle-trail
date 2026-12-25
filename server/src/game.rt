@@ -40,6 +40,7 @@ pub mod outfitter;
 pub mod outdoors;
 pub mod pack;
 pub mod passages;
+pub mod paused;
 #[cfg(test)]
 mod path;
 pub mod records;

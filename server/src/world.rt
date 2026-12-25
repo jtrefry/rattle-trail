@@ -39,6 +39,10 @@ const FRAME: Duration = Duration::from_millis(50);
 const GUEST_SECONDS: u64 = 400 * 24 * 60 * 60;
 /// The same for an account with a passkey, which can sign in again.
 const SAVED_SECONDS: u64 = 30 * 24 * 60 * 60;
+/// What a socket closes with when the server stops, so that the page comes
+/// back by itself, and how long that may take to say.
+const RESTART: u16 = 1012;
+const GOODBYE: Duration = Duration::from_millis(300);
 /// Account versions remembered at once.
 const MOST_VERSIONS: usize = 100_000;
 
@@ -148,8 +152,9 @@ pub struct World {
     pub api: Remote,
     game: Mutex<Game>,
     sockets: Mutex<Dict<Key, Arc<Outgoing>>>,
-    /// Held while writing, so an older record never lands on a newer one.
-    disk: Mutex<()>,
+    /// Held while writing, so an older record never lands on a newer one. True
+    /// once the trail has closed: nothing that happens after that is saved.
+    disk: Mutex<bool>,
     errands: Watched<VecDeque<Errand>>,
 }
 
@@ -175,6 +180,7 @@ impl World {
         game.load_firsts();
         game.load_longest();
         game.load_found();
+        game.load_paused();
         if let Some((world, phase)) = &config.at {
             game.set_clock(world, *phase);
         }
@@ -185,7 +191,7 @@ impl World {
             api: Remote::new(&config.api_url, &config.api_key),
             game: Mutex::new(game),
             sockets: Mutex::new(Dict::new()),
-            disk: Mutex::new(()),
+            disk: Mutex::new(false),
             errands: Watched::new(VecDeque::new()),
             config,
         }))
@@ -250,8 +256,29 @@ impl World {
 
     /// Write every change to disk now.
     pub fn save(&self) -> std::io::Result<()> {
-        let _turn = self.disk.lock();
-        let batch = self.with(|game| game.store.take_changes());
+        let closed = self.disk.lock();
+        if *closed { Ok(()) } else { self.write() }
+    }
+
+    /// Save the trail for the last time, with everybody who is on it, and tell
+    /// them. Whoever leaves after this left because the server did.
+    pub fn close(&self) -> std::io::Result<()> {
+        let mut closed = self.disk.lock();
+        let written = self.write();
+        *closed = true;
+        drop(closed);
+        for socket in self.sockets.lock().values() {
+            socket.push(|unsent| unsent.close = Some((RESTART, "the trail stops for a moment")));
+        }
+        pause(GOODBYE);
+        written
+    }
+
+    fn write(&self) -> std::io::Result<()> {
+        let batch = self.with(|game| {
+            game.pause_everybody();
+            game.store.take_changes()
+        });
         let written = write_batch(&self.config.data_dir, &batch);
         if written.is_err() {
             self.with(|game| game.store.retry(&batch));

@@ -60,6 +60,8 @@ A release that is not healthy is replaced by the last one, which then writes to 
 - **Other things have a record of their own.** `story:SNAKE` is what a snake has done, `margins:ACCOUNT` is what somebody with a pencil has noticed about a player, and `firsts` is who was first to understand each creature. A server that does not know them leaves them alone.
 - **What this server cannot read, it keeps.** Unknown fields of a profile and unknown rows of a list are written back as they were. A whole record of another shape is put aside under `aside:KEY`.
 
+**Nobody loses a run because the server stops.** Once a second, `paused` gets a row for everybody who is playing: the place, the pack, the finds, the air, the bites, the nerve, both forms. It is written in the same step as everything else that changed, and a step with more than one record goes to `unfinished.json` first. So a crash loses one second at most, and a find is always in one place, never in two or none. At a polite stop the server saves once more, and then closes every socket with code 1012, on which the page waits and joins again. Whoever joins next goes on from their row (`paused.rt`). A dropped connection is not a stop: it costs what it always did. `tests/restart.mjs SERVER` proves it with a real stop and a real kill.
+
 `tests/rollback.mjs OLD NEW` proves it with two real servers and the real `deploy/update.sh`, all in one folder on your machine: it goes forward, back, and forward, and compares everything.
 
 ## Run

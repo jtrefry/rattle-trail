@@ -179,6 +179,13 @@ The page is told once when somebody arrives, and with each change. A world's pai
 
 To see something old, stop the practice server, make its `since` smaller in `lasting.json`, and start it again.
 
+### When the server stops
+
+Everybody who is playing is written down once a second, in `paused.rt`, and goes on from there after a stop or a crash. So whatever a rule puts on a player that they would miss belongs in `Paused`: a find, a thing from the pack, how much air is left, a bite. Give a new field a default, or older rows are refused.
+
+- **Not where they were in the middle of something.** Whoever was on a creature, on a rope, in the air, or held up by a scene stands on the ground close by. `go_on` in `trip.rt` finds the spot, and a test tries it for every creature, ledge, and moment of every world.
+- **Not what belongs to the hour.** Great events, scenes, glints, and wild snakes start again.
+
 ### Voices that carry
 
 An echo, a whisper, and a lamp each take a phrase to somewhere else. `voices.rt` lists the ways that one can go, and `src/client/voices.ts` puts the words where it arrives.

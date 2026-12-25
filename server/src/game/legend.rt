@@ -698,7 +698,9 @@ impl Game {
         let gift = if profile.gift > 0.0 && profile.gift != today { 15.0 + 2.0 * profile.days.min(30.0) } else { 0.0 };
         profile.gift = today;
         profile.amber += gift;
-        if !drill {
+        // Whoever goes on after a stop has used up their charm already.
+        let paused = self.take_paused(key);
+        if !drill && paused.is_none() {
             let mut pack = profile.pack.clone();
             // What only the far worlds need is no weight in the valley.
             let open = self.rings_open;
@@ -720,7 +722,10 @@ impl Game {
             out.num("days", profile.days);
             self.send(key, out.finish());
         }
-        self.resume_trip(key);
+        match paused {
+            Some(row) => self.unpause(key, row),
+            None => self.resume_trip(key),
+        }
         self.give_thanks(key);
     }
 

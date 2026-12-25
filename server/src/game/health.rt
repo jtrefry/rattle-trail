@@ -12,6 +12,7 @@ use json::{FromJson, ToJson};
 
 use super::balance::running;
 use super::out::{array, strings, Out};
+use super::pack::tonic_by;
 use super::rides::Gift;
 use super::state::{Game, Key, Player};
 use super::trip::SIP;
@@ -190,7 +191,36 @@ pub struct Waiting {
     left: f64,
 }
 
+/// The medicines and the tonic of somebody whose trail has stopped. Times are
+/// in milliseconds, and stand still with it.
+#[derive(Clone, Debug, Default, PartialEq, FromJson, ToJson)]
+pub struct Dosed {
+    /// What is still on, and for how much longer.
+    worn: Vec<(String, f64)>,
+    rested: bool,
+    /// The last tonic, and how long ago that was.
+    sip: Option<(String, f64)>,
+    gentle: bool,
+}
+
 impl Health {
+    pub fn dosed(&self, now: f64) -> Dosed {
+        Dosed {
+            worn: self.worn.iter().filter(|(_, until)| *until > now).map(|(what, until)| (what.id().to_owned(), until - now)).collect(),
+            rested: self.rested,
+            sip: self.sip.map(|(tonic, at)| (tonic.to_owned(), now - at)),
+            gentle: self.gentle,
+        }
+    }
+
+    pub fn dose_again(&mut self, dosed: &Dosed, now: f64) {
+        self.worn = dosed.worn.iter().filter_map(|(id, left)| Some((Trouble::by_id(id)?, now + left))).collect();
+        self.rested = dosed.rested;
+        self.sip = dosed.sip.as_ref().and_then(|(id, ago)| Some((tonic_by(id)?.id, now - ago)));
+        self.gentle = dosed.gentle;
+        self.stepped_at = now;
+    }
+
     pub fn has(&self, what: Trouble) -> bool {
         self.ails.iter().any(|ail| ail.what == what)
     }

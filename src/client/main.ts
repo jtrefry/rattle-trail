@@ -753,13 +753,26 @@ async function start() {
   socket.addEventListener("error", () => {
     showGateError("This network cannot play Rattle Trail.");
   });
-  socket.addEventListener("close", () => {
+  socket.addEventListener("close", ({code}) => {
     if (socket !== trail?.socket) return;
     clearInterval(heartbeat);
-    if (!play.hidden && !you?.finished) returnToCamp("Connection lost. Start a new run when ready.");
+    const playing=!play.hidden && !you?.finished;
+    if (playing) returnToCamp(code===RESTART ? "The trail stops for a moment. It keeps your place, and you go on by yourself." : "Connection lost. Start again when ready.");
     $("start").disabled = false;
     $("start").textContent = startLabel();
+    if (playing && code===RESTART) goOn();
   });
+}
+
+/** What the server closes a socket with when it stops to start again. */
+const RESTART=1012;
+/** Wait for the server, and go on as soon as it is there. Whoever does something else meanwhile is left alone. */
+async function goOn() {
+  for (let tries=0;tries<40;tries++) {
+    await new Promise(done=>setTimeout(done,1500));
+    if (gate.hidden || trail || $("gate-error").hidden || document.querySelector("dialog[open]")) return;
+    if (await api("GET /config").then(()=>true,()=>false)) return start();
+  }
 }
 
 /** Act on one message from the trail. */

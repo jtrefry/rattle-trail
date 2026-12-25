@@ -493,12 +493,17 @@ impl Game {
 
     /// Somebody leaves. What the wind took from them is in their pack again.
     pub fn drop_adrift(&mut self, key: Key) {
-        if self.adrift.iter().any(|one| one.owner == key) {
+        if self.lost_to_wind(key) {
             self.adrift.retain(|one| one.owner != key);
             if let Some(player) = self.player_mut(key) {
                 stow(&mut player.run.pack, "sunshade");
             }
         }
+    }
+
+    /// Whether the wind has this hiker's sunshade.
+    pub fn lost_to_wind(&self, key: Key) -> bool {
+        self.adrift.iter().any(|one| one.owner == key)
     }
 
     /// The sunshades that lie or tumble about within sight.

@@ -278,6 +278,8 @@ impl Game {
             adrift: Vec::new(),
             signatures: Vec::new(),
             lasting: Lasting::default(),
+            paused: Vec::new(),
+            opened_at: 0.0,
             firsts: Vec::new(),
             empty: Dict::new(),
             ropes: Vec::new(),

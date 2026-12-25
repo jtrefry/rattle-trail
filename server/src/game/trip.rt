@@ -12,6 +12,7 @@ use json::{FromJson, Schema, ToJson};
 use super::goods::find_by;
 use super::guests::ends_it;
 use super::health::{Trouble, Waiting};
+use super::ground::blocked;
 use super::height::Lift;
 use super::home::{known_json, number, scenes_laid, things_laid};
 use super::kit::{Felt, Shade};
@@ -22,7 +23,7 @@ use super::names::on;
 use super::out::{array, Out};
 use super::outfitter::Outing;
 use super::pack::{ingredient_by, put_in_cases, tonic_by};
-use super::rides::Gift;
+use super::rides::{footing, Gift};
 use super::state::{Game, Key, Player, Stance};
 use super::util::{dist, pt, round, Pt};
 use super::worlds::{named, of, Act, Air, Door, World, WORLDS};
@@ -62,16 +63,16 @@ pub struct Trip {
 
 /// A trip kept for somebody whose connection dropped.
 #[derive(Clone, FromJson, ToJson)]
-struct Kept {
-    x: f64,
-    z: f64,
+pub struct Kept {
+    pub x: f64,
+    pub z: f64,
     air: f64,
     most: f64,
-    since: f64,
+    pub since: f64,
     nerve: f64,
     finds: Vec<String>,
     bundle: Vec<String>,
-    pack: Vec<String>,
+    pub pack: Vec<String>,
     /// How they were, and how the trip has gone. An older record has neither.
     ails: Option<Vec<Waiting>>,
     outing: Option<Outing>,
@@ -80,9 +81,9 @@ struct Kept {
 /// Who brought them, and how long they have been out. The last release does
 /// not know these, so they are a record of their own.
 #[derive(Clone, FromJson, ToJson)]
-struct KeptWatch {
+pub struct KeptWatch {
     /// `since` of the trip this belongs to.
-    since: f64,
+    pub since: f64,
     guide: Option<String>,
     watch: Watch,
 }
@@ -120,6 +121,15 @@ impl Trip {
     pub fn breathe_from(&mut self, source: usize, now: f64) {
         self.used.retain(|(other, _)| *other != source);
         self.used.push((source, now));
+    }
+
+    /// The sources they have emptied, and when, to save them.
+    pub fn emptied(&self) -> Vec<(f64, f64)> {
+        self.used.iter().map(|(source, when)| (*source as f64, *when)).collect()
+    }
+
+    pub fn empty_again(&mut self, emptied: &[(f64, f64)]) {
+        self.used = emptied.iter().map(|(source, when)| (*source as usize, *when)).collect();
     }
 
     /// Leave out this much time, in which nobody breathed.
@@ -501,24 +511,11 @@ impl Game {
         if player.finished || player.drill || of(player.b.at).far.is_none() {
             return false;
         }
+        let (kept, watch) = player.kept(now);
         if !player.hiker() {
             player.trade_places();
         }
-        let ids = |finds: &[&'static super::goods::Find]| finds.iter().map(|find| find.id.to_owned()).collect();
-        let kept = Kept {
-            x: player.b.at.x,
-            z: player.b.at.z,
-            air: player.trip.as_ref().map_or(0.0, |trip| trip.air),
-            most: player.trip.as_ref().map_or(0.0, |trip| trip.most),
-            since: now,
-            nerve: player.run.nerve,
-            finds: ids(&player.run.satchel),
-            bundle: player.run.bundle.iter().map(|id| (*id).to_owned()).collect(),
-            pack: player.run.pack.clone(),
-            ails: Some(player.health.waiting()),
-            outing: player.outing.take(),
-        };
-        let watch = player.trip.as_ref().map(|trip| KeptWatch { since: now, guide: trip.guide.clone(), watch: trip.watch.clone() });
+        player.outing = None;
         player.run.satchel.clear();
         let account = player.account.clone();
         self.store.put(&format!("trip:{account}"), &Some(kept));
@@ -537,15 +534,28 @@ impl Game {
         let beside = self.store.get::<Option<KeptWatch>>(&watched).flatten().filter(|beside| beside.since == kept.since);
         self.store.put(&watched, &None::<KeptWatch>);
         let at = pt(kept.x, kept.z);
-        let at = of(at).ledge_at(at).map_or(at, |ledge| ledge.foot);
         let Some(player) = self.player_mut(key) else { return };
         player.run.satchel = kept.finds.iter().filter_map(|id| find_by(id)).collect();
         player.run.nerve = kept.nerve;
-        if !self.rings_open || now - kept.since > WAITS_MS || of(at).far.is_none() {
+        // Nobody could come back while the server was not there.
+        let away = now - kept.since.max(self.opened_at);
+        if !self.rings_open || away > WAITS_MS || of(at).far.is_none() {
             self.fall(key, at);
             return self.recount(key, "You wake in the valley", "You were away for a while, and somebody carried you home. The best of what you found is safe.", "");
         }
+        self.go_on(key, kept, beside);
+    }
+
+    /// Put a player back where a trip was kept, with everything but the finds.
+    /// Whoever was in the air, on a creature or on a ledge stands beneath it.
+    pub fn go_on(&mut self, key: Key, kept: Kept, beside: Option<KeptWatch>) {
+        let now = self.now;
+        let at = pt(kept.x, kept.z);
+        let world = of(at);
+        let at = world.ledge_at(at).map_or(at, |ledge| ledge.foot);
         let Some(player) = self.player_mut(key) else { return };
+        let near = footing(world, at, player.role, now);
+        let at = if blocked(near, player.role) { arrival(world, "").unwrap_or(near) } else { near };
         player.run.bundle = kept.bundle.iter().filter_map(|id| ingredient_by(id)).map(|thing| thing.id).collect();
         player.run.pack = kept.pack;
         put_in_cases(&mut player.run.pack);
@@ -821,6 +831,26 @@ pub fn world_json(world: &'static World) -> Option<String> {
 }
 
 impl Player {
+    /// What a trip is, to go on with it later. The finds are those of the hiker,
+    /// also while they are a snake.
+    pub fn kept(&self, now: f64) -> (Kept, Option<KeptWatch>) {
+        let (satchel, nerve) = if self.hiker() { (&self.run.satchel, self.run.nerve) } else { (&self.away.satchel, self.away.nerve) };
+        let kept = Kept {
+            x: self.b.at.x,
+            z: self.b.at.z,
+            air: self.trip.as_ref().map_or(0.0, |trip| trip.air),
+            most: self.trip.as_ref().map_or(0.0, |trip| trip.most),
+            since: now,
+            nerve,
+            finds: satchel.iter().map(|find| find.id.to_owned()).collect(),
+            bundle: self.run.bundle.iter().map(|id| (*id).to_owned()).collect(),
+            pack: self.run.pack.clone(),
+            ails: Some(self.health.waiting()),
+            outing: self.outing.clone(),
+        };
+        (kept, self.trip.as_ref().map(|trip| KeptWatch { since: now, guide: trip.guide.clone(), watch: trip.watch.clone() }))
+    }
+
     /// Step out somewhere else, in peace.
     pub fn arrive(&mut self, at: Pt, now: f64) {
         self.b.at = at;

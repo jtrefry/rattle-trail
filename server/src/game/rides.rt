@@ -124,7 +124,7 @@ impl Ride {
 }
 
 /// The nearest place to `at` where somebody can stand now.
-fn footing(world: &World, at: Pt, role: Role, now: f64) -> Pt {
+pub fn footing(world: &World, at: Pt, role: Role, now: f64) -> Pt {
     let open = |at: &Pt| world.holds(*at) && !world.shut_now(*at, now) && !blocked(*at, role);
     // Rings of twelve places, each a little farther out.
     let ring = |k: i32| {
