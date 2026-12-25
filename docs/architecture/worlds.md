@@ -124,6 +124,7 @@ Moment {
 - `gives` is an ingredient, a find, something for the pack, air, or a way to somewhere else.
 - `scene` is how long everybody in the world can watch it, and `steps` is what happens in that time. `tells("home", 21.0)` says and gives what the moment has at that second, when the player has seen it, and never before. `Does::Lifts` takes hikers up or down.
 - An ending begins with full tanks for everybody whose ending it is, so nobody faints in the middle of it. Whoever presses the button of a scene that is happening already joins it. It never begins twice.
+- A scene that begins by itself waits while the player is in another one that is still going on close by (`WATCHED` in `moments.rt`), so nobody has to look at two things at once.
 - `shown` names the thing or creature that the player is looking at, if there is no scene. A test finds words that say something happens when nothing does.
 
 An `id` is saved with every player who had that moment. Never change one.
@@ -226,6 +227,7 @@ These files hold what worlds share, so a new one starts with it:
 | `ground.ts`, `clad.ts`, `thin.ts` | What the pictures lie on: the ground, bark and stone, and leaves that light comes through. See [below](#how-a-world-gets-its-look) |
 | `haze.ts`, `wind.ts` | The air of a world, and the wind that moves all of it |
 | `scene.ts` | Where a scene has got to. `playing(now,"home")` gives its age, and `through("doors",3)` goes from 0 to 1 in the three seconds after a step begins |
+| `still.ts` | For a moment about something that stands still, such as notes on a stone. As the words arrive, the view steps to one side once, so that nobody looks at their own back |
 | `parade.ts` | Many rattlesnakes for a scene. A few hundred cost about as much as one that plays. See [below](#many-snakes-at-once) |
 | `star.ts` | One rattlesnake with a part to play, with every scale. It takes the same orders as those in `parade.ts`, and it can `wear` something small on its head |
 | `cup.ts` | One snake, one cup, one drop: the snake goes down from the staff by itself, bites, and goes home. A world says what falls into the cup |

@@ -4,7 +4,7 @@
 // The handle of the big lamp. Whoever flashes it is seen to pull it, and so
 // nobody has to stand in the light.
 import * as THREE from "three";
-import { matte, put } from "../props.ts";
+import { matte, put, weld } from "../props.ts";
 import type { Now, Stage } from "../painter.ts";
 import { nearestTo } from "./faraway.ts";
 import { HANDLE } from "./places.ts";
@@ -20,9 +20,10 @@ export interface Handle {
 }
 
 export function handle({group,height,cast}: Stage,middle: { x: number; z: number }): Handle {
-  const bar=new THREE.Group(), at={x:middle.x+HANDLE.x,z:middle.z+HANDLE.z}, grip={x:.12,y:0,z:.42};
-  put(bar,new THREE.CylinderGeometry(.018,.022,.46,7).rotateZ(Math.PI/2).translate(-.2,0,0),matte(0x3b4146,{metalness:.5,roughness:.45}));
-  put(bar,new THREE.SphereGeometry(.055,12,9),matte(0xb03a2c,{roughness:.4}),-.44,0,0);
+  const parts=new THREE.Group(), at={x:middle.x+HANDLE.x,z:middle.z+HANDLE.z}, grip={x:.12,y:0,z:.42};
+  put(parts,new THREE.CylinderGeometry(.018,.022,.46,7).rotateZ(Math.PI/2).translate(-.2,0,0),matte(0x3b4146)).castShadow=false;
+  put(parts,new THREE.SphereGeometry(.055,12,9),matte(0xb03a2c),-.44,0,0).castShadow=false;
+  const bar=weld(parts);
   bar.position.set(at.x,height(middle.x,middle.z)+HANDLE.high,at.z);
   group.add(bar);
   let most=0, firm=0;

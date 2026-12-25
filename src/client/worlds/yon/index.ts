@@ -8,6 +8,7 @@ import { hills, noise, rise, speck } from "../painter.ts";
 import type { Now, Painter, Stage } from "../painter.ts";
 import { layered, matte, painted, put } from "../props.ts";
 import { archShape, pool, ranges } from "../vista.ts";
+import { lookPast } from "../still.ts";
 import { garden, slowPost } from "../hither/life.ts";
 import { bedsOf, greenDots, keepersOf } from "../hither/gardens.ts";
 import { handle } from "../hither/handle.ts";
@@ -123,7 +124,7 @@ function build(stage: Stage) {
   const brine=pool(height,{west:X+2,east:X+50,north:-24,south:0,level:BRINE.level,deep:0x4d6a5c,rough:.05,air,
     heavens:sky.heavens.replace("vec3 heavens(","vec3 above(")+behindArch+"vec3 heavens(vec3 from,vec3 way,vec3 color){return arched(from,way,above(from,way,color));}",uniforms:sky.uniforms});
   group.add(brine.mesh);
-  const third=thirdShadow(stage), post=mail(stage,{x:X+463,z:-10.8}), serve=counter(stage);
+  const third=thirdShadow(stage), post=mail(stage,{x:X+463,z:-10.8}), serve=counter(stage), look=lookPast(stage,{replies:"notes",unsent:"stump"});
   silver(stage);
   const introduce=penPals(stage,sky.theirs,POST,null), bar=handle(stage,{x:X,z:0}), flash=bigLamp(stage,{x:X,z:0},"yon",bar);
   const lamps=lightLamps(stage,"yon",bar), dots=greenDots(stage,"yon");
@@ -142,5 +143,6 @@ function build(stage: Stage) {
     third(now);
     post(now);
     serve(now);
+    look(now);
   };
 }

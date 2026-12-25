@@ -22,6 +22,7 @@ import { garden, looker, makesRoom, postSnail } from "./life.ts";
 import { noticeStone } from "./notes.ts";
 import { nestStone, penPals } from "./penpals.ts";
 import { HOOP, SERPENT, ZIGZAG } from "./sign.ts";
+import { lookPast } from "../still.ts";
 import { camp, GAZE, light, raise } from "./sky.ts";
 
 /** The server's middle of Hither. */
@@ -108,7 +109,7 @@ function build(stage: Stage) {
 
   const sown=crop(stage,SERPENT_BED,SERPENT), bar=handle(stage,{x:X,z:0}), flash=bigLamp(stage,{x:X,z:0},"hither",bar);
   const introduce=penPals(stage,sky.theirs,POST,NEST), lamps=lightLamps(stage,"hither",bar), dots=greenDots(stage,"hither");
-  const sleep=lateShift(stage,CURTAIN), over=ceiling(stage,STAIRS,SEA,GAZE), room=makesRoom(stage);
+  const sleep=lateShift(stage,CURTAIN), over=ceiling(stage,STAIRS,SEA,GAZE), room=makesRoom(stage), look=lookPast(stage,{complaints:"notes",family:"family-stone"});
   return (now: Now)=>{
     sky.follow(now);
     drift(now.time);
@@ -123,5 +124,6 @@ function build(stage: Stage) {
     dots(now);
     bar.follow(now);
     room(now);
+    look(now);
   };
 }

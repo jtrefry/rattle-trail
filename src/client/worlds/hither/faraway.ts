@@ -154,6 +154,8 @@ export function faraway(page: THREE.Object3D,wide: number,{glance,sound,cast}: S
   const field=(dots: typeof HOOP,color: number,every: number)=>fieldOf(dots.map((at,i)=>({at,color,turn:i*every})),15);
   const next=field(HOOP,GOLD,0), sownThere=field(SERPENT,BLUE,1);
   page.add(next.object,sownThere.object);
+  /** Turn the player toward it. On an upright phone the words come down further, so they look higher up. */
+  const look=(up: number,upright: number,aside=0)=>glance(turn,innerWidth<innerHeight ? upright : up,aside);
   let before=-1, seen="";
   /** Whether this many seconds after a step have just gone by, for whoever is part of it. */
   const just=(play: Play,step: string,after: number)=>play.since(step)>=after && before>=0 && play.since(step)-(play.age-before)<after;
@@ -185,7 +187,7 @@ export function faraway(page: THREE.Object3D,wide: number,{glance,sound,cast}: S
       waves.object.scale.set(5.2,5.2*Math.max(.01,comes),1);
       waves.wave(time,rise(.5,1.1,lamp.since("waves"))*out);
       if (lamp.mine && !home) {
-        if (just(lamp,"flash",.5)) glance(turn,.3);
+        if (just(lamp,"flash",.5)) look(.3,.42);
         for (const from of [0,1.15,2.3]) if (just(lamp,"answer",from+.02)) sound.tone(1180,.5,.022,"sine",1170);
         if (just(lamp,"waves",.1)) { sound.tone(784,.35,.02,"triangle"); sound.tone(1046,.6,.02,"triangle",1046,.16); }
       }
@@ -199,7 +201,7 @@ export function faraway(page: THREE.Object3D,wide: number,{glance,sound,cast}: S
       one.wave(time+i*.37,rise(.5,1,age));
       one.blink(Math.sin(time*.7+i*2.1)>.985 ? 1 : 0);
     });
-    if (wave?.mine && just(wave,"beside",2.4)) glance(turn,.43);
+    if (wave?.mine && just(wave,"beside",2.4)) look(.43,.63);
     // Whoever stands nearest to the Looker is the one who waved.
     if (wave && here==="hither") {
       const first=nearestTo(now,wave,12), much=rise(0,.4,wave.age)*wave.ending(1.5)*(wave.age<3.6 || wave.age>6 ? 1 : .82);
@@ -214,7 +216,7 @@ export function faraway(page: THREE.Object3D,wide: number,{glance,sound,cast}: S
       watcher.wave(0,0);
       // First it answers. After that they do it both at once, as they have every night.
       watcher.blink(Math.max(blinks(looks.since("back")),blinks(looks.since("always")-.8),blinks(looks.since("always")-6)));
-      if (looks.mine && just(looks,"blinks",1.7)) glance(turn,.47,-.09);
+      if (looks.mine && just(looks,"blinks",1.7)) look(.47,.63,-.09);
       if (just(looks,"back",.4)) sound.tone(392,.5,.02,"sine",370);
     }
 
@@ -222,7 +224,7 @@ export function faraway(page: THREE.Object3D,wide: number,{glance,sound,cast}: S
     if (sown && here==="hither") {
       const age=sown.since("next");
       next.show(age>0 ? 1 : 0,Math.max(flashes(age,still),rise(3.3,4,age))*sown.ending(4),time);
-      if (sown.mine && just(sown,"next",-.6)) glance(turn,.2);
+      if (sown.mine && just(sown,"next",-.6)) look(.2,.45);
       if (just(sown,"next",.05)) { sound.tone(988,.9,.025,"sine"); sound.tone(1318,1.1,.018,"sine",1318,.1); }
     } else next.show(0,0,time);
     if (sown && here==="yon") sownThere.show(Math.max(0,sown.since("up"))*4.6,sown.ending(4),time);
