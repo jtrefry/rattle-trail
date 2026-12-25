@@ -1,9 +1,216 @@
 // Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
-// How the hallway looks. Not built yet.
+// How the hallway looks: white, straight, and full of small lights.
 // `server/src/game/worlds/hall.rt` says what is in it.
-import { gray } from "../gray/index.ts";
-import type { Painter } from "../painter.ts";
+//
+// Only the hundred meters around the player are ever drawn. The room moves
+// along with them, one bay at a time, and looks the same after each step.
+import * as THREE from "three";
+import { speck } from "../painter.ts";
+import type { Now, Painter, Stage } from "../painter.ts";
+import { matte, put } from "../props.ts";
+import { drawScreen, drawSlot, HIGH, KINDS, oddRacks, picture, rackLights, rackLook, rackShape, shelfSnake, takes, TANGLED, WIDE } from "./racks.ts";
+import { robot } from "./robot.ts";
 
-export const hall: Painter={...gray,models:{},creatures:{}};
+/** Racks stand this far from the middle, and the ceiling this high. */
+const WALL=3.6, CEILING=3.3;
+/** Six racks make a bay, and the pictures on the floor and ceiling fit one exactly. */
+const BAY=6*WIDE;
+/** How many racks each way are drawn. The haze hides the rest. */
+const REACH=138;
+const HAZE: [number, number]=[14,104];
+const WHITE=0xe6ecee;
+
+export const hall: Painter={
+  height:()=>0,
+  // The floor that `build` lays covers this.
+  soil(_x,_z,color) { color.setHex(0xc9cfd1); },
+  trail:0xc9cfd1,
+  light:()=>({
+    sun:0xffffff,strength:1.5,from:[5,30,4],
+    sky:WHITE,horizon:WHITE,fill:2.1,bounce:0xb9c2c6,
+    haze:HAZE,
+  }),
+  music:"mine",
+  camp,
+  creatures:{robot},
+  models:{
+    ...oddRacks,
+    // Drawn as a creature, because it moves. This is only where not to walk.
+    robot:()=>new THREE.Group(),
+    trolley() {
+      const one=new THREE.Group(), steel=matte(0xaab3b8,{roughness:.4,metalness:.3});
+      for (const y of [.22,.62]) put(one,new THREE.BoxGeometry(.6,.03,.5),steel,0,y,0);
+      for (const x of [-.29,.29]) for (const z of [-.23,.23]) {
+        put(one,new THREE.CylinderGeometry(.013,.013,.95,8),steel,x,.52,z);
+        put(one,new THREE.SphereGeometry(.045,10,8),matte(0x1c2226),x,.045,z);
+      }
+      // A few more to go.
+      for (let i=0;i<4;i++) put(one,new THREE.BoxGeometry(.5,.08,.44),matte(i%2 ? 0x6a747a : 0x7c858a),.01*(i%3),.28+(i>1 ? .4 : 0)+.09*(i%2),0);
+      one.userData.fixed=true;
+      return one;
+    },
+    box() {
+      const one=new THREE.Group(), card=matte(0xb98d5c);
+      put(one,new THREE.BoxGeometry(.8,.5,.6),card,0,.25,0);
+      for (const side of [-1,1]) put(one,new THREE.BoxGeometry(.8,.012,.27),card,0,.53,side*.4).rotation.x=side*.5;
+      const label=picture(640,400,pen=>{
+        pen.fillStyle="#f6f4ee"; pen.fillRect(0,0,640,400);
+        pen.fillStyle="#26221c"; pen.textBaseline="top";
+        pen.font="700 44px system-ui,sans-serif"; pen.fillText("FROM: NEW JERSEY",28,26);
+        pen.fillRect(28,88,584,5);
+        pen.font="600 42px system-ui,sans-serif"; pen.fillText("CONTENTS: ONE DESERT",28,112);
+        for (let i=0;i<44;i++) pen.fillRect(28+8*i,190,2+4*speck(i,6),92);
+        pen.fillText("THIS WAY UP",28,316);
+        // Corrected by hand.
+        pen.strokeStyle="#26221c"; pen.lineWidth=12;
+        pen.beginPath(); pen.moveTo(520,200); pen.lineTo(520,356); pen.moveTo(480,316); pen.lineTo(520,360); pen.lineTo(560,316); pen.stroke();
+        pen.strokeStyle="#c23b2e"; pen.lineWidth=9;
+        pen.beginPath(); pen.moveTo(592,350); pen.lineTo(592,196); pen.moveTo(566,224); pen.lineTo(592,192); pen.lineTo(618,224); pen.stroke();
+      });
+      // It faces the hall.
+      put(one,new THREE.PlaneGeometry(.52,.325),new THREE.MeshStandardMaterial({map:label,roughness:.8}),0,.27,-.303).rotation.y=Math.PI;
+      one.userData.fixed=true;
+      return one;
+    },
+    "clean-square"() {
+      const one=new THREE.Group();
+      const clean=put(one,new THREE.PlaneGeometry(.7,.6),matte(0xffffff,{roughness:.2}),0,.024,0);
+      clean.rotation.x=-Math.PI/2;
+      clean.castShadow=false;
+      one.userData.fixed=true;
+      return one;
+    },
+  },
+  build,
+};
+
+/** Every camp has a fire. This one is behind the racks, in a box, and nobody mentions it. */
+function camp() {
+  const object=new THREE.Group();
+  put(object,new THREE.BoxGeometry(1,2,.8),matte(0x59636a),1.6,1,-3.4).castShadow=false;
+  return object;
+}
+
+/** A long flat strip that comes along with the player. */
+function strip(parent: THREE.Object3D,wide: number,material: THREE.Material,x: number,y: number,z: number,tilt: number) {
+  const long=2*REACH*WIDE, shape=new THREE.PlaneGeometry(long,wide), uv=shape.attributes.uv!;
+  for (let i=0;i<uv.count;i++) uv.setX(i,uv.getX(i)*long/BAY);
+  const mesh=put(parent,shape,material,x,y,z);
+  mesh.rotation.x=tilt;
+  mesh.castShadow=false;
+  mesh.frustumCulled=false;
+  return mesh;
+}
+
+function build({realm,group,sound}: Stage) {
+  const room=new THREE.Group();
+  group.add(room);
+  const tiles=picture(768,1152,pen=>{
+    // Six tiles along and nine across, each a little different.
+    for (let i=0;i<6;i++) for (let j=0;j<9;j++) {
+      const shade=214+Math.round(10*speck(i,j));
+      pen.fillStyle=`rgb(${shade-4},${shade},${shade+1})`; pen.fillRect(i*128,j*128,128,128);
+      pen.fillStyle="#9aa4a8"; pen.fillRect(i*128,j*128,128,2); pen.fillRect(i*128,j*128,2,128);
+      // Cool air comes up through some of them.
+      if ((i*2+j)%9===4) for (let u=0;u<10;u++) for (let v=0;v<10;v++) { pen.fillStyle="#77838a"; pen.beginPath(); pen.arc(i*128+14+11*u,j*128+14+11*v,3,0,7); pen.fill(); }
+    }
+  });
+  const over=picture(768,1152,pen=>{
+    pen.fillStyle="#cdd5d8"; pen.fillRect(0,0,768,1152);
+    pen.fillStyle="#b3bdc1";
+    for (let i=0;i<6;i++) pen.fillRect(i*128,0,2,1152);
+    for (let j=0;j<9;j++) pen.fillRect(0,j*128,768,2);
+    // Two lights in each bay.
+    for (const i of [1,4]) { pen.fillStyle="#ffffff"; pen.fillRect(i*128+10,3*128,108,3*128); }
+  });
+  for (const map of [tiles,over]) map.wrapS=THREE.RepeatWrapping;
+  strip(room,2*WALL,new THREE.MeshStandardMaterial({map:tiles,roughness:.32}),0,.02,0,-Math.PI/2);
+  strip(room,2*WALL,new THREE.MeshBasicMaterial({map:over,toneMapped:false}),0,CEILING,0,Math.PI/2);
+  for (const side of [-1,1]) {
+    // Where the drawing stops there is only haze, and more hall behind it.
+    const end=put(room,new THREE.PlaneGeometry(2*WALL,CEILING),new THREE.MeshBasicMaterial({color:WHITE,toneMapped:false}),side*(REACH*WIDE-1),CEILING/2,0);
+    end.rotation.y=-side*Math.PI/2;
+    end.castShadow=false;
+    const wall=strip(room,CEILING-HIGH,matte(0xf0f3f3),0,(HIGH+CEILING)/2,side*WALL,0);
+    if (side>0) wall.rotation.y=Math.PI;
+    // The fiber runs along the top, in yellow, as it always does.
+    const duct=put(room,new THREE.BoxGeometry(2*REACH*WIDE,.1,.16),matte(0xe3b23a,{roughness:.6}),0,HIGH+.14,side*(WALL-.2));
+    duct.castShadow=false;
+    duct.frustumCulled=false;
+  }
+
+  const most=4*REACH+4, lights=rackLights(), seeds=new THREE.InstancedBufferAttribute(new Float32Array(most),1);
+  lights.shape.setAttribute("seed",seeds);
+  const many=(shape: THREE.BufferGeometry,look: THREE.Material)=>{
+    const mesh=new THREE.InstancedMesh(shape,look,most);
+    mesh.frustumCulled=false;
+    group.add(mesh);
+    return mesh;
+  };
+  const racks=Array.from({length:KINDS},(_,kind)=>many(rackShape(kind),rackLook())), sparks=many(lights.shape,lights.look);
+
+  // Where a rack that is not like the others stands, there is no plain one.
+  const middle=realm.camp.x, around=Math.round((realm.loops ?? 0)/WIDE);
+  const round=(i: number)=>((i%around)+around)%around;
+  const odd=new Set<string>();
+  const find=(kind: string)=>realm.things.find(one=>one.kind===kind)!.at[0]!;
+  for (const kind of Object.keys(oddRacks)) {
+    const [x,z]=find(kind), first=Math.round((x-middle)/WIDE)-(takes(kind)-1)/2;
+    for (let i=0;i<takes(kind);i++) odd.add(round(first+i)+(z<0 ? "north" : "south"));
+  }
+
+  const place=new THREE.Matrix4(), north=new THREE.Matrix4(), south=new THREE.Matrix4().makeRotationY(Math.PI);
+  /** Stand every rack near the bay `at`. What each is depends on where it is in the round, so both ends of the hall agree. */
+  function stock(at: number) {
+    const counts=racks.map(()=>0);
+    let n=0;
+    for (let i=6*at-REACH;i<=6*at+REACH;i++) for (const side of ["north","south"]) {
+      const own=round(i);
+      if (odd.has(own+side)) continue;
+      const seed=speck(own,side==="north" ? 1 : 2), kind=seed<.05 ? TANGLED : Math.floor(speck(own,side==="north" ? 3 : 4)*TANGLED);
+      place.copy(side==="north" ? north : south).setPosition(middle+i*WIDE,0,side==="north" ? -WALL : WALL);
+      racks[kind]!.setMatrixAt(counts[kind]!++,place);
+      sparks.setMatrixAt(n,place);
+      seeds.setX(n++,seed);
+    }
+    racks.forEach((mesh,kind)=>{ mesh.count=counts[kind]!; mesh.instanceMatrix.needsUpdate=true; });
+    sparks.count=n;
+    sparks.instanceMatrix.needsUpdate=seeds.needsUpdate=true;
+  }
+
+  const snake=shelfSnake(), [snakeX,snakeZ]=find("snake-rack"), bed=new THREE.Group();
+  bed.position.set(snakeX,0,snakeZ);
+  bed.add(snake.object);
+  group.add(bed);
+
+  let bay=NaN, seconds=0, hummed=0, spoke="";
+  return (now: Now)=>{
+    const {focus,dt,there,time}=now;
+    const next=Math.round((focus.x-middle)/BAY);
+    if (next!==bay) {
+      bay=next;
+      room.position.x=middle+bay*BAY;
+      stock(bay);
+    }
+    seconds+=dt;
+    lights.look.uniforms.time!.value=time;
+    drawScreen(now,seconds);
+    snake.tick(now,sound,Math.hypot(focus.x-snakeX,focus.z-snakeZ));
+
+    const lit=there.scenes.find(one=>one.id==="slot");
+    drawSlot(there.signed ?? "");
+
+    // Four low notes that take turns, each before the last has gone: one even hum.
+    if (seconds-hummed>.6) {
+      hummed=seconds;
+      sound.tone([87.3,130.8,87.9,174.6][Math.floor(seconds/.6)%4]!,5,.007,"sine");
+    }
+    // It clicks before it speaks.
+    const line=there.scenes.find(one=>one.id!=="slot")?.id ?? "";
+    if (line!==spoke && line) for (const [i,hz] of [620,830,740].entries()) sound.tone(hz,.09,.02,"triangle",hz*1.05,.1*i);
+    if (lit && spoke!=="slot") for (const [i,hz] of [349,440,523,698].entries()) sound.tone(hz,.8,.03,"triangle",hz,.14*i);
+    spoke=lit ? "slot" : line;
+  };
+}
