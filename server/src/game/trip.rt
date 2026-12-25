@@ -555,6 +555,7 @@ impl Game {
                     out.str("name", if open { named(door.to).map_or("", |world| world.name) } else { "?" });
                     out.bool("open", open);
                     out.num("here", self.how_many_on(door.to));
+                    out.flag("kit", open && self.leaving(player.key, door.to).is_some());
                     out.finish()
                 })
                 .collect();

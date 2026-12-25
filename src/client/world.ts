@@ -31,6 +31,7 @@ import { createEyesight } from "./eyesight.ts";
 import { createInView } from "./in-view.ts";
 import { learn, relax } from "./limbs.ts";
 import type { Limbs } from "./limbs.ts";
+import type { Point } from "../layout.ts";
 import { placeMarks, skinMarks } from "./marks.ts";
 import { createPuffs } from "./puffs.ts";
 import { createSips } from "./sips.ts";
@@ -238,6 +239,8 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(wha
   const eyesight = createEyesight(scene,reduceMotion), inView = createInView(scene,reduceMotion);
   /** A small noise of somebody's own, for whoever is near enough. */
   function hear(what: Noise, at: THREE.Vector3, person: Patient) {
+    // A snake hears a cough from much farther, and with its whole body.
+    if (what==="cough" && snakePlayer) return;
     const {gain,pan} = heardFrom({x:camera.position.x,z:camera.position.z},at,yaw,NOISES[what]);
     sound.body(what,person.self ? .85 : .8*gain,person.self ? 0 : pan,Boolean(person.look?.body.startsWith("Female")));
     // On Umbra a sound can be seen, whoever made it.
@@ -633,6 +636,13 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(wha
     realm: far.realm,
     /** Get ready to draw the world this player is in. */
     enter: far.enter,
+    /** A snake has heard something: where it came from, as rings through the ground. */
+    noise({x,z}: Point) {
+      const at=new THREE.Vector3(x,floorHeight(x,z)+.08,z), {gain,pan}=heardFrom({x:camera.position.x,z:camera.position.z},at,yaw,45);
+      for (const [to,lasts] of [[3,1.2],[7,2.2],[12,3.4]] as const) puffs.ripple({at,flat:true,from:.4,to,color:0xd9f27a,alpha:.95,lasts});
+      puffs.ripple({at:at.clone().setY(at.y+1.3),flat:false,from:.3,to:2.4,color:0xd9f27a,alpha:.9,lasts:2.4});
+      sound.body("cough",.25+.7*gain,pan,false);
+    },
     /** Somebody is about to go to this far world. */
     expect: far.expect,
     /** Just over someone's head, in pixels, or null if that is out of the picture. */

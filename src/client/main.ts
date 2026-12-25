@@ -626,6 +626,7 @@ window.addEventListener("keydown", (event) => {
   if (key==="h" && !event.repeat && !$("hatch").hidden) return $("hatch").click();
   if (key === "t" && !event.repeat) return ($("torch").hidden ? $("lamp-btn") : $("torch")).click();
   if (key === "u" && !event.repeat) return $("sunshade-btn").click();
+  if (key === "g" && !event.repeat) return document.querySelector<HTMLElement>("#care-acts button")?.click();
   if (key === "x" && !event.repeat && !$("morph-btn").hidden) return $("morph-btn").click();
   if (key === "m") return $("map-btn").click();
   if (key === "j" && you.legend) return $("journal-btn").click();
@@ -789,6 +790,8 @@ function hear(data: ToPlayer) {
   if (data.type === "players") return profiles.hearPlayers(data);
   if (data.type === "biter") return showBiter(data);
   if (data.type === "notice") notice(data.message);
+  if (data.type === "noise") world?.noise(data);
+  if (data.type === "outfit") far.outfit(data);
   if (data.type === "view") applyView(data);
 }
 

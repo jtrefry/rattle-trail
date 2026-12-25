@@ -10,11 +10,13 @@ interface Tools {
   send(message: ToTrail): void;
   /** Ask for a world before anybody is in it. */
   expect(world: string): void;
+  /** Pack for a world that has no air, before going there. */
+  pack(world: string): void;
 }
 
 const people=(many: number)=>many ? many+(many===1 ? " person " : " people ") : "nobody ";
 
-export function setupDoors({send,expect}: Tools) {
+export function setupDoors({send,expect,pack}: Tools) {
   function button(words: string,note: string,key: string,name: string,act: () => void) {
     const node=document.createElement("button");
     node.type="button";
@@ -31,10 +33,10 @@ export function setupDoors({send,expect}: Tools) {
   function stones(doors: NonNullable<You["ring"]>,friend: string) {
     // With many ways to go, the words that they share stand above them once.
     const many=doors.length>3;
-    const row=doors.map(({to,name,open,here},i)=>{
-      const home=to==="valley", way=many ? name : home ? "Go home to the valley" : "Step through to "+name;
+    const row=doors.map(({to,name,open,here,kit},i)=>{
+      const home=to==="valley", way=many ? name : home ? "Go home to the valley" : (kit ? "Pack for " : "Step through to ")+name;
       const stone=button(open ? way : "A cold stone",people(here)+(open ? "there now" : "on the other side"),i<9 ? String(i+1) : "","stone"+(open ? " open" : ""),
-        ()=>{ expect(to); send({type:"ring",to}); });
+        ()=>{ expect(to); if (kit) pack(to); else send({type:"ring",to}); });
       stone.classList.toggle("lively",here>0);
       // Whoever is about to go there needs it drawn.
       stone.onpointerenter=stone.onfocus=()=>{ if (open) expect(to); };

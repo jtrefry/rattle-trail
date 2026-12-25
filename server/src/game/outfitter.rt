@@ -231,7 +231,7 @@ impl Game {
 
     /// The door this player could take from the valley to a world that needs
     /// a kit.
-    fn leaving(&self, key: Key, to: &str) -> Option<&'static World> {
+    pub fn leaving(&self, key: Key, to: &str) -> Option<&'static World> {
         let player = self.player(key).filter(|player| player.hiker() && !player.finished && !player.drill)?;
         let here = of(player.b.at);
         let door = here.ring_at(player.b.at)?.doors.iter().find(|door| door.to == to)?;

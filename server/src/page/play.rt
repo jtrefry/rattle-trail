@@ -156,6 +156,11 @@ fn guide(page: &mut Html) {
         });
         part.element_text("div", &[("id", "status"), ("role", "status")], "");
         part.element_text("p", &[("id", "left-by"), ("hidden", "")], "");
+        part.element("div", &[("id", "care"), ("role", "group"), ("aria-label", "How you feel"), ("hidden", "")], |part| {
+            part.element_text("div", &[("id", "ails"), ("role", "status")], "");
+            part.element_text("div", &[("id", "care-now"), ("role", "status"), ("hidden", "")], "");
+            part.element_text("div", &[("id", "care-acts")], "");
+        });
         part.element("div", &[("id", "actions")], |part| {
             part.element("button", &[("id", "fish"), ("hidden", "")], |button| {
                 button.element_text("span", &[], "");

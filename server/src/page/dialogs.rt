@@ -10,6 +10,7 @@ use crate::game::roster::MOST_PLAYERS;
 /// The dialogs of a run.
 pub fn on_the_trail(page: &mut Html) {
     bag(page);
+    outfitter(page);
     menu(page);
     depart(page);
     result(page);
@@ -45,6 +46,33 @@ fn bag(page: &mut Html) {
         dialog.element_text("h3", &[], "Supplies");
         dialog.element_text("div", &[("id", "supplies")], "");
         dialog.element_text("p", &[("id", "bag-help")], "");
+    });
+}
+
+/// The Outfitter's counter, by the ring: what goes along, and what went along
+/// with the last hikers.
+fn outfitter(page: &mut Html) {
+    page.element("dialog", &[("id", "outfitter"), ("aria-labelledby", "outfitter-title"), ("aria-describedby", "outfitter-says")], |dialog| {
+        close(dialog, "Leave the counter");
+        dialog.element_text("small", &[], "The Outfitter, by the ring");
+        dialog.element_text("h2", &[("id", "outfitter-title")], "");
+        dialog.element_text("p", &[("id", "outfitter-says")], "");
+        dialog.element("div", &[("class", "bar")], |bar| {
+            bar.element_text("p", &[("id", "outfitter-note")], "");
+            bar.element_text("button", &[("type", "button"), ("id", "outfitter-last"), ("hidden", "")], "Pack as last time");
+        });
+        dialog.element_text("ul", &[("id", "outfitter-slots"), ("aria-label", "In your pack")], "");
+        dialog.element_text("p", &[("id", "outfitter-room"), ("role", "status")], "");
+        dialog.element_text("p", &[("id", "outfitter-short"), ("hidden", "")], "");
+        dialog.element_text("button", &[("type", "button"), ("id", "outfitter-go"), ("class", "primary")], "");
+        dialog.element("div", &[("id", "outfitter-counter")], |counter| {
+            counter.element_text("ul", &[("id", "outfitter-shelf"), ("aria-label", "On the shelf")], "");
+            counter.element("section", &[], |told| {
+                told.element_text("h3", &[], "What the last hikers packed");
+                told.element_text("p", &[("id", "outfitter-nobody"), ("hidden", "")], "Nobody has been lately. Somebody has to be first, and you are standing nearest.");
+                told.element_text("ol", &[("id", "outfitter-others")], "");
+            });
+        });
     });
 }
 

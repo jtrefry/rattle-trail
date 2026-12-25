@@ -506,16 +506,49 @@ dialog>.close~h2,dialog>.close~small,dialog>.close~.folio { padding-right:44px }
 }
 
 /* Far worlds: the air gauge, what a ring offers, and the pack. */
-#gauge { top:clamp(10px,2vw,24px); z-index:3; left:50%; transform:translateX(-50%); width:min(330px,calc(100vw - 20px)); padding:10px 14px; text-align:center; border:1px solid #fff2d324; border-radius:8px; background:var(--glass); pointer-events:none }
+#gauge { top:76px; z-index:3; left:50%; transform:translateX(-50%); width:min(330px,calc(100vw - 20px)); padding:10px 14px; text-align:center; border:1px solid #fff2d324; border-radius:8px; background:var(--glass); pointer-events:none }
 #gauge-bar { position:relative; height:13px; margin-bottom:6px; border-radius:3px; background:#fce8c131; outline:1px solid #fff2d355 }
 #gauge-air { height:100%; border-radius:3px; background:#8fe0cf; transition:width .2s linear }
 #gauge-home { position:absolute; top:-5px; bottom:-5px; width:4px; margin-left:-2px; border-radius:2px; background:var(--cream); box-shadow:0 0 0 2px #0b1e1c }
 #gauge-words { display:block; font-size:1rem } #gauge-numbers { font-size:.82rem; color:#d5e2d9; font-variant-numeric:tabular-nums }
 #gauge.near { border-color:var(--gold) } #gauge.near #gauge-air { background:var(--gold) } #gauge.near #gauge-words { color:var(--gold) }
 #gauge.short { border-color:#ff7a5a; background:#3d1410ee } #gauge.short #gauge-air { background:#ff7a5a } #gauge.short #gauge-words { color:#ffb09a }
-@media(max-width:1424px) { #gauge { top:76px } }
-@media(min-width:801px) and (max-width:1180px) { #gauge { top:132px } }
+/* What is happening goes below the air, and a tip above how somebody feels. */
+@media(min-width:801px) and (min-height:621px) { #play:has(#gauge:not([hidden])) #omen { top:172px } }
+@media(min-width:801px) and (max-width:1224px) { #gauge { top:132px } #play:has(#gauge:not([hidden])) #omen { top:228px } }
+@media(min-width:571px) { #play:has(#care:not([hidden])) #tip { bottom:42% } }
 @media(max-width:800px) { #gauge { padding:7px 10px } #gauge-bar { height:10px } #play:has(#gauge:not([hidden])) #stats { margin-top:calc(clamp(10px,2vw,24px) + 148px) } }
+/* How a hiker feels, what helps, and the hands that are busy with it. */
+#care { display:grid; justify-items:center; gap:8px; margin-bottom:8px } #ails,#care-acts { display:flex; flex-wrap:wrap; justify-content:center; gap:7px }
+.ail { position:relative; overflow:hidden; display:flex; align-items:center; gap:9px; max-width:min(400px,94vw); padding:7px 13px 9px 10px; border:1px solid #ffb09a88; border-radius:8px; background:#2b1512ee; text-align:left }
+.ail svg { flex:none; width:25px; fill:none; stroke:#ffc9b4; stroke-width:1.9; stroke-linecap:round; stroke-linejoin:round } .ail b { display:block; font-size:.92rem; line-height:1.2 } .ail em { display:block; font:560 .82rem/1.3 system-ui; color:#ffd9cb }
+.ail i { position:absolute; left:0; bottom:0; width:calc(100%*var(--left,1)); height:3px; background:#ff9d7c; transition:width .3s linear }
+.ail.eased { border-color:#8fe0cf99; background:#12302cee } .ail.eased svg { stroke:#b4f0e2 } .ail.eased em { color:#c9f2e8 } .ail.eased i { background:#8fe0cf }
+#care-acts button { color:#19221c; background:#8fe0cf; border:0; font-weight:800 } #care-acts button:hover { background:#b4f0e2 }
+#care-now { position:relative; overflow:hidden; min-width:min(270px,90vw); padding:9px 16px 13px; border:1px solid #8fe0cf99; border-radius:8px; background:var(--glass) } #care-now strong,#care-now em { display:block } #care-now em { font:560 .85rem/1.3 system-ui; color:#c9f2e8 }
+#care-now i { position:absolute; left:0; bottom:0; width:100%; height:5px; background:#8fe0cf; transform-origin:left; animation:tending 1s linear both } @keyframes tending { from { transform:scaleX(0) } }
+
+/* The Outfitter's counter. */
+#outfitter { width:min(940px,96vw); scrollbar-width:thin; scrollbar-color:#fff2d355 transparent; background:linear-gradient(#16302bf7,#0b201ef9) } #outfitter>small { float:none; font-size:.67rem } #outfitter h2 { margin:.1em 0 .25em; font-size:clamp(1.7rem,5vw,2.6rem) } #outfitter.first { width:min(660px,96vw) }
+#outfitter-counter { display:grid; grid-template-columns:3fr 2fr; gap:1.1rem } .first #outfitter-counter { grid-template-columns:1fr }
+#outfitter h3 { margin:0 0 .5rem; color:#b6c9bd; font:650 .72rem system-ui; letter-spacing:.14em; text-transform:uppercase }
+#outfitter ul,#outfitter ol { margin:0; padding:0; list-style:none } #outfitter .icon { flex:none; width:26px; height:26px; fill:none; stroke:currentColor; stroke-width:1.5; stroke-linecap:round; stroke-linejoin:round }
+#outfitter-says { font-size:1.08rem; color:#ffdca8 } #outfitter .bar { justify-content:space-between; min-height:44px; font-size:.88rem; color:#c6d6cb }
+#outfitter #outfitter-slots { display:grid; grid-template-columns:repeat(8,1fr); gap:6px; margin-top:.3rem }
+#outfitter-slots li { display:grid; justify-items:center; align-content:center; gap:3px; min-height:72px; padding:6px 3px; border:1.5px solid var(--gold); border-radius:6px; color:var(--cream); background:#ffb65622; text-align:center; font:620 .72rem/1.15 system-ui; overflow-wrap:anywhere }
+#outfitter-slots .fixed { border-color:#fff2d355; background:#fff2d314 } #outfitter-slots .open { border:1.5px dashed #fff2d350; color:#b6c9bd; background:none }
+#outfitter-room { margin:.6rem 0 0; font-size:.88rem; color:#c6d6cb } #outfitter-room.over { color:#ffb09a; font-weight:700 } #outfitter-short { margin-top:.4rem; font-size:.88rem; color:#ffd9a8 } #outfitter-go { margin:.9rem 0 1.1rem }
+#outfitter #outfitter-shelf { display:grid; grid-template-columns:repeat(auto-fill,minmax(238px,1fr)); gap:7px } #outfitter-shelf li { display:flex; gap:5px }
+#outfitter-shelf button { flex:1; display:grid; grid-template-columns:26px 1fr auto; gap:1px 10px; align-content:start; align-items:start; padding:9px 11px; text-align:left } #outfitter-shelf .icon { grid-row:1/3 } #outfitter-shelf strong { font-size:.92rem }
+#outfitter-shelf em { grid-area:2/2/3/4; font:520 .8rem/1.35 system-ui; color:#c6d6cb } #outfitter-shelf button small { font:700 .74rem/1.5 system-ui; letter-spacing:0; text-transform:none; text-align:right }
+#outfitter-shelf .packed button { border-color:var(--gold); background:#ffb6561f } #outfitter-shelf .packed button small::before { content:"\2713  " } #outfitter-shelf button:disabled { cursor:default; opacity:.55 } #outfitter-shelf .plus { flex:none; display:block; width:44px; padding:0; text-align:center; font-size:1.3rem }
+#outfitter-nobody { color:#c6d6cb } #outfitter-others { display:grid; gap:8px } #outfitter-others li { padding:10px 13px; border-left:3px solid #ff9d7c; border-radius:0 6px 6px 0; background:#fff2d30d } #outfitter-others .home { border-color:#8fe0cf }
+#outfitter-others small::first-letter { text-transform:uppercase } #outfitter-others small { float:right; margin-left:10px; color:#b6c9bd; font:600 .76rem/1.5 system-ui; letter-spacing:0; text-transform:none } #outfitter-others q { font-style:italic; color:#ffdca8 } .kit-row { display:flex; flex-wrap:wrap; gap:7px; margin-bottom:4px } #outfitter-others p { font-size:.9rem } #outfitter-others q { display:block; font-size:.88rem } #outfitter-others button { margin-top:7px; padding:.45em .8em; font-size:.8rem }
+/* On a small screen, the others come first, side by side. */
+@media(max-width:800px) { #outfitter-counter { grid-template-columns:minmax(0,1fr) } #outfitter-counter section { order:-1 } #outfitter #outfitter-others { display:flex; overflow-x:auto; scroll-snap-type:x proximity } #outfitter-others li { flex:0 0 min(270px,80%); scroll-snap-align:start } }
+@media(max-width:560px) { #outfitter #outfitter-slots { grid-template-columns:repeat(4,1fr) } #outfitter-slots li { min-height:62px } }
+@media(prefers-reduced-motion:reduce) { .ail i { transition:none } #care-now i { animation-timing-function:steps(5) } }
+
 #doors,#acts { display:flex; flex-wrap:wrap; justify-content:center; align-items:stretch; gap:8px }
 #doors { max-width:min(720px,100vw - 24px); margin-inline:auto; gap:6px } #doors p { flex-basis:100%; margin:0; font-weight:680; text-shadow:0 1px 3px #000,0 0 12px #000 }
 #doors button { display:grid; grid-template-columns:1fr auto; gap:0 10px; align-items:center; padding:7px 12px; text-align:left }

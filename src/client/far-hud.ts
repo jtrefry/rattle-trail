@@ -5,8 +5,10 @@
 import { atRange, RING } from "../layout.ts";
 import type { createAudio } from "./audio.ts";
 import type { Doable, Packable, Realm, ToTrail, View, You } from "./api.ts";
+import { setupCare, TROUBLES } from "./care.ts";
 import { $ } from "./dom.ts";
 import { sayCompany } from "./company.ts";
+import { setupOutfitter } from "./outfitter.ts";
 import { setupDoors } from "./doors.ts";
 import { clock, drawGauge, worry } from "./gauge.ts";
 import { ringHears } from "./far.ts";
@@ -40,7 +42,7 @@ export function setupFar({send,audio,realm,expect,item}: Tools) {
     if (text && words.textContent!==text) words.textContent=text;
   }
 
-  const drawDoors=setupDoors({send,expect});
+  const care=setupCare(send), outfitter=setupOutfitter(send), drawDoors=setupDoors({send,expect,pack:outfitter.visit});
 
   /** The kind of thing to leave whose choices are shown. */
   let choosing="";
@@ -94,12 +96,17 @@ export function setupFar({send,audio,realm,expect,item}: Tools) {
   }
 
   /** The hiker close enough to help, if there is one. */
-  const friend=()=>seen?.hikers.find(one=>one.id!==now?.id && Math.hypot(one.x-now!.x,one.z-now!.z)<3);
+  function friend() {
+    const near=(seen?.hikers ?? []).filter(one=>one.id!==now?.id && one.bites<3 && Math.hypot(one.x-now!.x,one.z-now!.z)<3);
+    // Whoever needs it most is first.
+    return near.sort((a,b)=>(b.health?.ails.length ?? 0)-(a.health?.ails.length ?? 0))[0];
+  }
 
   function drawPack(you: You) {
     const pack=you.legend?.pack ?? [], other=friend(), stove=atRange(you) && !you.there;
     const spare=you.there?.gauge && you.there.gauge.air>you.there.gauge.tank+10;
-    const key=JSON.stringify([pack,you.legend?.bundle,other?.id,stove,spare,Boolean(you.there)]);
+    const ails=(one: { health?: You["health"] } | undefined)=>one?.health?.ails.map(ail=>TROUBLES[ail.kind].medicine) ?? [];
+    const key=JSON.stringify([pack,you.legend?.bundle,other?.id,ails(you),ails(other),stove,spare,Boolean(you.there)]);
     if ($("carried").dataset.key===key) return;
     $("carried").dataset.key=key;
     const rows=[...new Set(pack)].map(id=>{
@@ -110,12 +117,13 @@ export function setupFar({send,audio,realm,expect,item}: Tools) {
         const node=document.createElement("button");
         node.type="button";
         node.textContent=text;
-        node.onclick=()=>send(message);
+        // It takes a moment of holding still, and that is worth seeing.
+        node.onclick=()=>{ if (message.type==="treat") $("bag").close(); send(message); };
         row.append(node);
       };
       if (kind?.kind==="medicine") {
-        button("Use",{type:"treat",what:id,whom:""});
-        if (other) button("Give to "+other.name,{type:"treat",what:id,whom:other.id});
+        if (ails(you).includes(id)) button("Use",{type:"treat",what:id,whom:""});
+        if (other && ails(other).includes(id)) button("Give to "+other.name,{type:"treat",what:id,whom:other.id});
         button("Leave here",{type:"leave",what:id});
       }
       return row;
@@ -145,6 +153,8 @@ export function setupFar({send,audio,realm,expect,item}: Tools) {
   }
 
   return {
+    /** What the Outfitter answers. */
+    outfit:outfitter.hear,
     /** Follow a new view. */
     watch(you: You,view: View) {
       now=you; seen=view;
@@ -155,7 +165,9 @@ export function setupFar({send,audio,realm,expect,item}: Tools) {
       label("take",parcel && "Take "+(parcel.what==="tank" ? "the tank" : item(parcel.what)?.name ?? "it")+" · from "+parcel.name);
       $("stir").hidden=!(you.role==="hiker" && !you.there && !you.cellar && atRange(you) && you.legend?.bundle.length);
       drawDoors(you);
+      if (you.there || !you.ring || you.role!=="hiker") outfitter.leave();
       drawActs(you);
+      care.watch(you,view,friend());
       nameLeft(you);
       drawGear(you);
       drawPack(you);

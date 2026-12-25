@@ -7,7 +7,8 @@
 import type { Gauge } from "./api.ts";
 import { $ } from "./dom.ts";
 
-const AILS: Record<string, string>={burn:"Burned eyes · Air runs faster",chill:"Deep chill · Air runs faster",cough:"Coughing · Air runs faster"};
+/** Of the troubles, only a chill eats air. The others have words of their own, in `care.ts`. */
+const AILS: Record<string, string>={chill:"Deep chill · Air runs faster"};
 /** What keeps it from being worse. */
 const RELIEF: Record<string, string>={own:"Shade of your own",friend:"In a friend's shade",stands:"In the shade",lamp:"Cold ground · The lamp takes the edge off"};
 const HARSH: Record<string, string>={hot:"Hot ground · Air runs twice as fast",cold:"Cold ground · Air runs twice as fast",foul:"Bad air · Yours runs twice as fast"};
