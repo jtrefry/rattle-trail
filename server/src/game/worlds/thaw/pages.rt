@@ -153,7 +153,7 @@ const LIVES: &[Life] = &[
         name: "Larches",
         kind: Being::Plant,
         model: "larch",
-        needs: &[("stand on what is held by", "old-slow")],
+        needs: &[("would slide down the hill without", "old-slow")],
         steps: &[
             seen("larch-1", "Larches", "larch", "A tall, thin, patient sort of tree. It has seen a lot of weather, and it has been polite about all of it."),
             Moment {
@@ -199,9 +199,9 @@ const LIVES: &[Life] = &[
         name: "The night shift",
         kind: Being::Snake,
         model: "thaw",
-        needs: &[("count", "hauler"), ("look in on", "clink")],
+        needs: &[("counts", "hauler"), ("looks in on", "clink")],
         steps: &[
-            Moment { range: 14.0, ..seen("night-shift-1", "The night shift", "thaw", "A rattlesnake in a pale winter coat. It looks like somebody with a torch and a list.") },
+            Moment { range: 14.0, ..seen("night-shift-1", "The night shift", "thaw", "A rattlesnake in a pale winter coat. It looks like somebody with a lamp and a list.") },
             Moment {
                 range: 13.0,
                 hold: 5.0,

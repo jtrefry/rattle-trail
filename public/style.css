@@ -43,6 +43,8 @@ h2 { font-size:3rem; line-height:1.2; letter-spacing:.025em; overflow-wrap:anywh
 .primary span { font-size:1.65rem; line-height:1 }
 .primary:hover,#actions button:hover { background:#ffd086 }
 details { margin-top:1em }
+/* Without a script there is nothing to press but the field journal. */
+@media(scripting:none) { #sign,.how-open,.music { display:none } }
 #no-passkey { margin-top:.6em; padding:.75em; background:var(--ink); border:1px solid #eeaa6555 }
 #no-passkey p { margin:0 }
 #gate-error { color:#ffca96; padding:.75em; background:var(--ink); border:1px solid #eeaa6555 }
@@ -182,7 +184,7 @@ dialog>.close~h2,dialog>.close~small,dialog>.close~.folio { padding-right:44px }
 @media(max-width:800px) {
   #gate { background-attachment:scroll; background-position:70% center }
   .panel { margin:2rem auto; padding:1.35rem; background:#051b1ada; border-radius:12px }
-  h1 { font-size:5.5rem }
+  h1 { font-size:min(5.5rem,19vw) }
   .intro { font-size:1.05rem }
   .panel:has(#outfit:not([hidden])) { margin:1rem auto; padding:1rem; width:min(556px,96vw); border-radius:5px }
   #player-name { font-size:2.25rem }

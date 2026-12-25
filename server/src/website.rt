@@ -16,6 +16,7 @@ use web::{Assets, Html};
 use crate::game::book::{places_of, place_name, Life, Pages, PATH};
 use crate::game::found::Found;
 use crate::game::guests::ends_it;
+use crate::game::ties::who_leans_on;
 use crate::game::longest::clock;
 use crate::game::names::someone;
 use crate::game::state::Game;
@@ -69,6 +70,13 @@ impl<'a> News<'a> {
         (1..=3).any(|step| self.took(world, life, step) > 0.0)
     }
 
+    /// Hither and Yon speak of each other, and it is a surprise that there are
+    /// two. Until somebody has been there, the other one is only next door.
+    fn quiet(&self, page: Html) -> Html {
+        let unfound = PATH.iter().filter_map(|id| named(id)).filter(|world| self.world(world.id).is_none());
+        Html::trusted(&unfound.fold(page.into_string(), |text, world| next_door(&text, world.name)))
+    }
+
     /// The name of a picture, or nothing until somebody has taken it.
     fn picture(&self, name: String) -> String {
         if self.pictures.path(&format!("{name}.webp")).is_some() { name } else { String::new() }
@@ -97,6 +105,28 @@ fn lives(world: &'static World, pages: &'static Pages) -> impl Iterator<Item = &
 /// `1 hiker`, or `12 hikers`.
 fn hikers(many: f64) -> String {
     if many == 1.0 { "1 hiker".to_owned() } else { format!("{} hikers", many as i64) }
+}
+
+/// Say "next door" wherever a page names this world. "On Yon" loses its "on".
+fn next_door(text: &str, name: &str) -> String {
+    let in_word = |letter: char| letter.is_alphanumeric();
+    let mut pieces = text.split(name);
+    let mut out = pieces.next().unwrap_or("").to_owned();
+    for piece in pieces {
+        if out.ends_with(in_word) || piece.starts_with(in_word) {
+            out.push_str(name);
+        } else {
+            let first = out.ends_with("On ") || out.trim_end().ends_with(|letter: char| matches!(letter, '.' | '?' | '>' | '"'));
+            // "On Yon's page" is on it all the same.
+            let kept = if piece.starts_with('\'') || piece.starts_with("&#") { None } else { out.strip_suffix("On ").or_else(|| out.strip_suffix("on ")) };
+            if let Some(kept) = kept {
+                out = kept.to_owned();
+            }
+            out.push_str(if first { "Next door" } else { "next door" });
+        }
+        out.push_str(piece);
+    }
+    out
 }
 
 /// What a world's clock says at this moment.
@@ -154,17 +184,13 @@ fn life_page(news: &News, id: &str, who: &str) -> Option<LifePage> {
     let own = known(life).iter().filter_map(|(how, whom)| {
         let other = lives(world, pages).find(|other| other.id == *whom)?;
         let who = Some((news.card_of(world, other).path, someone(other.name))).filter(|_| news.met(world, other));
-        // Somebody who is one of a kind "holds", and the rest of them "hold".
-        let one = how.split(' ').next().map_or(false, |verb| verb.ends_with('s'));
-        Some(Tie { before: format!("{} {how} ", if one { "It" } else { "They" }), who, after: String::new() })
+        Some(Tie { before: format!("{} ", life.does(how)), who, after: String::new() })
     });
-    let back = lives(world, pages).filter(|other| other.id != life.id && news.met(world, other)).flat_map(|other| {
-        let path = news.card_of(world, other).path;
-        known(other).iter().filter(|(_, whom)| *whom == life.id).map(move |(how, _)| Tie {
-            before: String::new(),
-            who: Some((path.clone(), other.name.to_owned())),
-            after: format!(" {how} them"),
-        })
+    let told_of = |other: &Life| world.has(other.model) && news.met(world, other) && !known(other).is_empty();
+    let back = who_leans_on(life, known(life), pages.lives).filter(|(other, _)| told_of(other)).map(|(other, how)| Tie {
+        before: String::new(),
+        who: Some((news.card_of(world, other).path, other.name.to_owned())),
+        after: format!(" {}", life.has_done(how)),
     });
     let others = lives(world, pages).filter(|other| other.id != life.id && news.met(world, other));
     Some(LifePage {
@@ -172,6 +198,7 @@ fn life_page(news: &News, id: &str, who: &str) -> Option<LifePage> {
         world: news.card(world, pages),
         home: world.far.is_none(),
         kind: life.kind,
+        one: life.is_one(),
         seen: seen.map_or("", |step| step.says),
         watched: watched.map(|step| step.says),
         wobble: [seen, watched].into_iter().flatten().map(|step| step.wobble).find(|wobble| !wobble.is_empty()).unwrap_or(""),
@@ -218,15 +245,15 @@ impl App {
 }
 
 pub fn journal(State(app): State<App>) -> Response {
-    app.show(app.news().map(|news| crate::page::website::front(&app.site(), &front(&news))))
+    app.show(app.news().map(|news| news.quiet(crate::page::website::front(&app.site(), &front(&news)))))
 }
 
 pub fn world(State(app): State<App>, Path(id): Path<String>) -> Response {
-    app.show(app.news().and_then(|news| world_page(&news, &id)).map(|page| crate::page::website::world(&app.site(), &page)))
+    app.show(app.news().and_then(|news| Some(news.quiet(crate::page::website::world(&app.site(), &world_page(&news, &id)?)))))
 }
 
 pub fn life(State(app): State<App>, Path((id, who)): Path<(String, String)>) -> Response {
-    app.show(app.news().and_then(|news| life_page(&news, &id, &who)).map(|page| crate::page::website::life(&app.site(), &page)))
+    app.show(app.news().and_then(|news| Some(news.quiet(crate::page::website::life(&app.site(), &life_page(&news, &id, &who)?)))))
 }
 
 /// The pictures on these pages, made by `tools/pictures`.
@@ -286,12 +313,12 @@ mod tests {
     /// Everything that a reader could open, as one text.
     fn everything(news: &News) -> String {
         let site = Site { origin: "https://example.com", style: "/journal.css" };
-        let mut all = crate::page::website::front(&site, &front(news)).into_string();
+        let mut all = news.quiet(crate::page::website::front(&site, &front(news))).into_string();
         for (at, pages) in news.worlds() {
-            all.push_str(crate::page::website::world(&site, &world_page(news, at.id).unwrap()).as_str());
+            all.push_str(news.quiet(crate::page::website::world(&site, &world_page(news, at.id).unwrap())).as_str());
             for life in pages.lives {
                 if let Some(page) = life_page(news, at.id, life.id) {
-                    all.push_str(crate::page::website::life(&site, &page).as_str());
+                    all.push_str(news.quiet(crate::page::website::life(&site, &page)).as_str());
                 }
             }
         }
@@ -321,14 +348,86 @@ mod tests {
     #[test]
     fn who_depends_on_whom_is_told_from_both_sides() {
         let none = Assets::new("/x");
-        let news = news(&none, &["vesper", "vesper/pacer-1", "vesper/pacer-2", "vesper/bell-1"]);
+        let news = news(&none, &["vesper", "vesper/pacer-1", "vesper/pacer-2", "vesper/bell-1", "vesper/shadeling-1", "vesper/shadeling-2"]);
         let told = |who: &str| -> Vec<String> {
             let name = |tie: &Tie| tie.who.as_ref().map_or("?", |(_, name)| name).to_owned();
             life_page(&news, "vesper", who).unwrap().ties.iter().map(|tie| format!("{}{}{}", tie.before, name(tie), tie.after)).collect()
         };
+        // Nobody has drawn a Shadeling yet, so there is no page to lead to.
         assert_eq!(told("pacer"), ["They eat breath-bells", "They walk with ?"]);
         assert_eq!(told("bell"), ["Pacers eat them"]);
-        assert_eq!([someone("The old trees"), someone("Old Slow"), someone("The Ghost Stag")], ["the old trees", "Old Slow", "the Ghost Stag"]);
+        // Those two lean on each other, and one line on a page says enough.
+        let both = super::tests::news(&none, &["vesper", "vesper/pacer-1", "vesper/pacer-2", "vesper/bell-1", "vesper/bell-2"]);
+        assert_eq!(life_page(&both, "vesper", "bell").unwrap().ties.len(), 1);
+        let news = super::tests::news(&none, &["valley/pine-1", "valley/mouse-1", "valley/mouse-2"]);
+        let pine = life_page(&news, "valley", "pine").unwrap();
+        assert_eq!(pine.ties.iter().map(|tie| tie.after.as_str()).collect::<Vec<_>>(), [" eat their seed"]);
+    }
+
+    #[test]
+    fn every_link_leads_to_a_page() {
+        let none = Assets::new("/x");
+        let mut names: Vec<String> = Vec::new();
+        for world in PATH.iter().filter_map(|id| named(id)) {
+            names.push(world.id.to_owned());
+            names.extend(world.every().map(|moment| moment.name_in(world)));
+        }
+        let news = news(&none, &names.iter().map(String::as_str).collect::<Vec<_>>());
+        let told = everything(&news);
+        let mut links = 0;
+        for path in told.split("href=\"/journal/").skip(1).filter_map(|rest| rest.split('"').next()) {
+            let there = match path.split_once('/') {
+                Some((world, life)) => life_page(&news, world, life).is_some(),
+                None => world_page(&news, path).is_some(),
+            };
+            assert!(there, "/journal/{path}");
+            links += 1;
+        }
+        assert!(links > 100, "{links}");
+    }
+
+    /// Everything about one world, before anybody has been to the others.
+    #[test]
+    fn no_page_names_a_world_that_nobody_has_found() {
+        let none = Assets::new("/x");
+        let far = || PATH.iter().filter_map(|id| named(id)).filter(|world| world.far.is_some());
+        for world in far().filter(|world| !ends_it(world)).map(Some).chain([None]) {
+            let mut names: Vec<String> = world.into_iter().map(|world| world.id.to_owned()).collect();
+            for at in world.into_iter().chain(named("valley")) {
+                names.extend(at.every().map(|moment| moment.name_in(at)));
+                names.extend(places_of(at).iter().map(|(id, _)| place_name(at, id)));
+            }
+            let told = everything(&news(&none, &names.iter().map(String::as_str).collect::<Vec<_>>()));
+            for other in far().filter(|other| world.map_or(true, |world| other.id != world.id)) {
+                let words = told.split(|letter: char| !letter.is_alphanumeric());
+                assert!(!words.into_iter().any(|word| word == other.name), "{} is named", other.name);
+            }
+        }
+        let said = |text: &str| next_door(text, "Yon");
+        assert_eq!(said("<p>On Yon it is day. Yon pulls. Is it noon on Yon?"), "<p>Next door it is day. Next door pulls. Is it noon next door?");
+        assert_eq!(said("It is on Yon's time, beyond Yonder."), "It is on next door's time, beyond Yonder.");
+    }
+
+    /// Not even whoever was the first to understand somebody, and agreed to
+    /// have their name in the journal of everybody who plays.
+    #[test]
+    fn no_page_names_a_player() {
+        let mut game = Game::new(true, 1.8e12, crate::game::util::Rng::replay(5), crate::game::store::Store::memory());
+        game.legends = true;
+        game.rings_open = true;
+        let data = json::from_str("{\"role\":\"hiker\",\"start\":1}").unwrap();
+        game.join(1, "aa", &data, crate::game::trail::Known { name: Some("Quillfeather".to_owned()), ..Default::default() });
+        let vesper = named("vesper").unwrap();
+        game.found_world(vesper);
+        for step in 1..=3 {
+            let pages = vesper.pages.unwrap();
+            game.found_moment(vesper, vesper.step_of(&pages.lives[0], step).unwrap());
+        }
+        game.first_to_find(1, vesper, "Pacers");
+        game.answer_first("aa", true, "vesper/Pacers").unwrap();
+        let none = Assets::new("/x");
+        let told = everything(&News::of(&game, &none));
+        assert!(told.contains("One hiker knows the third thing about them") && !told.contains("Quillfeather"));
     }
 
     /// Even when somebody has found all of it.

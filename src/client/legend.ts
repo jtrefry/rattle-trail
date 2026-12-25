@@ -7,9 +7,9 @@ import { findPicture } from "./finds.ts";
 import { wobbly } from "./handwriting.ts";
 import { createCards } from "./calm.ts";
 import type { Card, Turns } from "./calm.ts";
-import { clock } from "./gauge.ts";
+import { sayOut } from "./gauge.ts";
 import { omenLine } from "./omens.ts";
-import { longestBoards } from "./longest.ts";
+import { longestBoards, longestRules } from "./longest.ts";
 import { versions } from "./gear/shelf.ts";
 import type { createAudio } from "./audio.ts";
 import { api } from "./api.ts";
@@ -285,7 +285,7 @@ export function setupLegend({audio,book,atlas,turns,playing}: Tools) {
       if (!playing() || !run?.there || !mine) return [];
       const held=mine.satchel.length, gauge=run.there.gauge;
       const lines=[["Finds carried",held ? count(held)+", worth ×"+mine.nerve.toFixed(2) : "None yet"],["This run",count(run.score)+" pts"],["Rank",mine.rank+" · "+mine.title],["Amber",count(mine.amber)],
-        ...(gauge?.out && !run.there.haven ? [["Out for",clock(gauge.out)]] : [])];
+        ...(gauge && !run.there.haven && sayOut(gauge) ? [["Out for",sayOut(gauge)]] : [])];
       return [make("dl","facts","",...lines.map(([name,value])=>make("div","","",make("dt","",name),make("dd","",value))))];
     },
     today() {
@@ -380,7 +380,7 @@ export function setupLegend({audio,book,atlas,turns,playing}: Tools) {
     {id:"crafts",title:"Crafts",about:data.points>0 ? data.points+" to spend" : "One for each rank",words:pages.craft},
     {id:"feats",title:"Feats",about:"What you do again and again",words:pages.feats},
     {id:"ranks",title:"Ranks",about:data.title+", rank "+data.rank,words:pages.legends},
-    ...(data.longest?.length ? [{id:"longest",title:"Longest time out",about:"On two tanks, and home again",words:()=>longestBoards(data.longest!)}] : []),
+    ...(data.longest?.length ? [{id:"longest",title:"Longest time out",about:"On two tanks, and home again",plate:()=>longestRules(data.longest!),words:()=>longestBoards(data.longest!)}] : []),
   ]));
   async function open(section?: SectionId,leaf?: string) {
     opening=true;

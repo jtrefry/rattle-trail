@@ -10,7 +10,7 @@ import { $ } from "./dom.ts";
 import { sayCompany } from "./company.ts";
 import { atCounter, setupOutfitter, smallTalk } from "./outfitter.ts";
 import { setupDoors } from "./doors.ts";
-import { clock, drawGauge, worry } from "./gauge.ts";
+import { drawGauge, sayOut, worry } from "./gauge.ts";
 import { ringHears } from "./far.ts";
 import { nameLeft } from "./lasting.ts";
 import { directionArrow } from "./navigation.ts";
@@ -229,7 +229,7 @@ export function setupFar({send,audio,realm,expect,look,item,say}: Tools) {
       // A guide or a guest who is out of sight is somewhere, and this says where.
       const friend=you.company, far=friend?.at ? Math.hypot(friend.at.x-you.x,friend.at.z-you.z) : 0;
       const beside=friend?.at && far>12 ? " · "+friend.name+" "+directionArrow(Math.atan2(you.x-friend.at.x,you.z-friend.at.z)-yaw)+" "+Math.round(far)+" m" : "";
-      const out=you.there?.gauge?.out, since=out && !you.there!.haven ? " · Out for "+clock(out) : "";
+      const gauge=you.there?.gauge, out=gauge && !you.there!.haven && sayOut(gauge), since=out ? " · Out for "+out : "";
       const climb=you.flight?.climb ?? 0;
       const high=you.up!>1 && Math.round(you.up!)+" m up"+(climb>.5 ? ", rising" : climb<-4 ? ", falling" : "");
       if (away<10 && !high) return "At camp"+beside;

@@ -140,7 +140,7 @@ const LIVES: &[Life] = &[
         name: "Blue willows",
         kind: Being::Plant,
         model: "willow",
-        needs: &[("drink from what is held up by", "garden")],
+        needs: &[("would wash away without", "garden")],
         steps: &[
             seen("willow-1", "Blue willows", "willow", "A tree that has let its hair down, all of it, and all of it blue."),
             Moment {
@@ -162,7 +162,7 @@ const LIVES: &[Life] = &[
         name: "The day shift",
         kind: Being::Snake,
         model: "hither",
-        needs: &[("keep out of the way of", "looker")],
+        needs: &[("keeps out of the way of", "looker")],
         steps: &[
             Moment { range: 14.0, ..seen("day-shift-1", "The day shift", "hither", "Blue, like slate in the rain, and very punctual.") },
             Moment {

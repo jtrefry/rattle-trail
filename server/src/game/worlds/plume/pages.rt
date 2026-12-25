@@ -22,7 +22,7 @@ pub static PAGES: Pages = Pages {
         ("Tanks", "for the fog, and only for the fog"),
         ("Lamp", "because the air here will hardly let a torch burn"),
         ("Rope", "for whoever is behind you"),
-        ("Nothing you would mind losing", "because the skippers like it too"),
+        ("Nothing you would mind losing", "because somebody up there will like it too"),
     ],
     sky: "Green light, a long way up. There is a sky over it, for those who climb.",
     air: "Foul in the fog on the floor. Above it, you can take your mask off.",

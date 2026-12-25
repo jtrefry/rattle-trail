@@ -186,7 +186,7 @@ static MOMENTS: [Moment; 8] = [
         range: 16.0,
         says: "A snail as big as a suitcase, with a letter strapped to its shell. It is hurrying. You would have to know snails.",
         shown: "slow-post",
-        ..moment("post-1", Kind::Life("Slow post", 1), CAMP)
+        ..moment("post-1", Kind::Life("The slow post", 1), CAMP)
     },
     Moment {
         at: At::With(0),
@@ -197,7 +197,7 @@ static MOMENTS: [Moment; 8] = [
         wobble: "nobody ever said thank you. just mentioning it",
         hint: "Walk with the snail for a while. Slower. Slower than that.",
         shown: "slow-post",
-        ..moment("post-2", Kind::Life("Slow post", 2), CAMP)
+        ..moment("post-2", Kind::Life("The slow post", 2), CAMP)
     },
     Moment {
         at: At::With(0),
@@ -209,7 +209,7 @@ static MOMENTS: [Moment; 8] = [
         scene: 15.0,
         steps: &[step("takes", 0.4), step("receipt", 3.2), tells("posted", 7.6)],
         gives: Gives::Find("mirrorsalt"),
-        ..moment("post-3", Kind::Life("Slow post", 3), CAMP)
+        ..moment("post-3", Kind::Life("The slow post", 3), CAMP)
     },
 ];
 

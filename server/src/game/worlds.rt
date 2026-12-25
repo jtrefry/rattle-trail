@@ -256,6 +256,11 @@ impl Site {
         }
     }
 
+    /// Whether some of its air is good, away from camp.
+    pub fn clears(self) -> bool {
+        matches!(self, Site::Plume)
+    }
+
     /// How many meters over the ground here good air begins, if bad air lies
     /// under it.
     pub fn fog(self, at: Pt, now: f64) -> f64 {

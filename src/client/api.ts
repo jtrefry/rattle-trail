@@ -303,6 +303,8 @@ export interface Needed {
 export interface LongestBoard {
   id: string;
   name: string;
+  /** Some of its air is good, and the watch waits there. */
+  clear?: boolean | null;
   /** The reader's own best, in seconds. */
   yours?: number | null;
   rows: Array<LongestRow>;
@@ -513,11 +515,15 @@ export interface Being {
 
 export type BeingKind = "creature" | "plant" | "snake";
 
-/** Who it depends on, named as inside a sentence. Whoever is not met yet has no name here. */
+/** Who it depends on. Whoever is not met yet has no name here. */
 export interface Need {
+  /** The sentence up to the other's name: `They eat`. */
   how: string;
   id?: string | null;
+  /** The name as it stands inside a sentence. */
   name?: string | null;
+  /** For the other's own page, after this one's name: `eat them`. */
+  back?: string | null;
 }
 
 export interface Piece {
@@ -1547,8 +1553,10 @@ export interface Gauge {
   ails: Array<string>;
   /** `hot`, `cold`, or `foul`, while that eats air. */
   harsh: string;
-  /** How long they have been out, while it can still go on the board. */
+  /** How long they have been out on their tanks. None at camp. */
   out?: number | null;
+  /** Why that does not go up, or not on the board: `clear` air, `still` feet, or air that somebody `helped` them to. */
+  waits?: string | null;
   /** The air is good here, and no tank is used. */
   clear: boolean;
   /** Meters up to good air, from the middle of a fog. */
@@ -2172,7 +2180,7 @@ const types: Record<string, Shape> = {
   Version: {"type":"object","properties":{"id":{"type":"string"},"item":{"type":"string"},"name":{"type":"string"},"text":{"type":"string"},"have":{"type":"boolean"},"worn":{"type":"boolean"},"price":{"anyOf":[{"type":"number"},{"type":"null"}]},"rank":{"anyOf":[{"type":"number"},{"type":"null"}]}},"required":["id","item","name","text","have","worn"]},
   Tonic: {"type":"object","properties":{"id":{"type":"string"},"name":{"type":"string"},"have":{"type":"boolean"},"effect":{"type":"string"},"needs":{"type":"array","items":{"$ref":"Needed"}}},"required":["id","name","have","effect","needs"]},
   Needed: {"type":"object","properties":{"name":{"type":"string"},"hint":{"type":"string"},"have":{"type":"boolean"}},"required":["name","hint","have"]},
-  LongestBoard: {"type":"object","properties":{"id":{"type":"string"},"name":{"type":"string"},"yours":{"anyOf":[{"type":"number"},{"type":"null"}]},"rows":{"type":"array","items":{"$ref":"LongestRow"}}},"required":["id","name","rows"]},
+  LongestBoard: {"type":"object","properties":{"id":{"type":"string"},"name":{"type":"string"},"clear":{"anyOf":[{"type":"boolean"},{"type":"null"}]},"yours":{"anyOf":[{"type":"number"},{"type":"null"}]},"rows":{"type":"array","items":{"$ref":"LongestRow"}}},"required":["id","name","rows"]},
   LongestRow: {"type":"object","properties":{"name":{"type":"string"},"seconds":{"type":"number"},"self":{"anyOf":[{"type":"boolean"},{"type":"null"}]}},"required":["name","seconds"]},
   Margin: {"type":"object","properties":{"id":{"type":"string"},"page":{"type":"string"},"text":{"type":"string"}},"required":["id","page","text"]},
   Met: {"type":"object","properties":{"id":{"type":"string"},"bites":{"type":"number"},"at":{"type":"number"},"place":{"type":"string"},"owner":{"type":"string"},"snake":{"$ref":"SnakeProfile"}},"required":["id","bites","at","place","owner","snake"]},
@@ -2193,7 +2201,7 @@ const types: Record<string, Shape> = {
   Seen: {"type":"object","properties":{"id":{"type":"string"},"name":{"type":"string"},"line":{"type":"string"}},"required":["id","name","line"]},
   Being: {"type":"object","properties":{"kind":{"$ref":"BeingKind"},"step":{"type":"number"},"id":{"anyOf":[{"type":"string"},{"type":"null"}]},"name":{"anyOf":[{"type":"string"},{"type":"null"}]},"model":{"anyOf":[{"type":"string"},{"type":"null"}]},"says":{"anyOf":[{"type":"array","items":{"type":"string"}},{"type":"null"}]},"wobble":{"anyOf":[{"type":"string"},{"type":"null"}]},"needs":{"anyOf":[{"type":"array","items":{"$ref":"Need"}},{"type":"null"}]},"hint":{"anyOf":[{"type":"string"},{"type":"null"}]}},"required":["kind","step"]},
   BeingKind: {"type":"string","enum":["creature","plant","snake"]},
-  Need: {"type":"object","properties":{"how":{"type":"string"},"id":{"anyOf":[{"type":"string"},{"type":"null"}]},"name":{"anyOf":[{"type":"string"},{"type":"null"}]}},"required":["how"]},
+  Need: {"type":"object","properties":{"how":{"type":"string"},"id":{"anyOf":[{"type":"string"},{"type":"null"}]},"name":{"anyOf":[{"type":"string"},{"type":"null"}]},"back":{"anyOf":[{"type":"string"},{"type":"null"}]}},"required":["how"]},
   Piece: {"type":"object","properties":{"known":{"type":"boolean"},"text":{"anyOf":[{"type":"string"},{"type":"null"}]},"wobble":{"anyOf":[{"type":"string"},{"type":"null"}]},"ending":{"anyOf":[{"type":"boolean"},{"type":"null"}]}},"required":["known"]},
   CampAct: {"type":"object","properties":{"act":{"type":"string"},"id":{"type":"string"}},"required":["act","id"]},
   Status: {"type":"object","properties":{"local":{"type":"boolean"},"collection":{"type":"array","items":{"$ref":"Snake"}},"snakes":{"anyOf":[{"type":"number"},{"type":"null"}]},"found":{"anyOf":[{"type":"array","items":{"type":"string"}},{"type":"null"}]},"records":{"anyOf":[{"type":"array","items":{"$ref":"Life"}},{"type":"null"}]},"clues":{"anyOf":[{"type":"array","items":{"type":"string"}},{"type":"null"}]},"offer":{"anyOf":[{"$ref":"Share"},{"type":"null"}]},"help":{"anyOf":[{"$ref":"Share"},{"type":"null"}]},"journal":{"anyOf":[{"$ref":"Progress"},{"type":"null"}]},"rankings":{"anyOf":[{"$ref":"Rankings"},{"type":"null"}]},"lastBite":{"anyOf":[{"$ref":"Biter"},{"type":"null"}]}},"required":["local","collection"]},
@@ -2301,7 +2309,7 @@ const types: Record<string, Shape> = {
   Mark: {"type":"object","properties":{"kind":{"type":"string"},"which":{"type":"number"},"x":{"type":"number"},"z":{"type":"number"},"value":{"type":"number"}},"required":["kind","which","x","z","value"]},
   Rope: {"type":"object","properties":{"ledge":{"type":"string"},"look":{"anyOf":[{"type":"string"},{"type":"null"}]}},"required":["ledge"]},
   Cache: {"type":"object","properties":{"ledge":{"type":"string"},"item":{"type":"string"},"look":{"type":"string"}},"required":["ledge","item","look"]},
-  Gauge: {"type":"object","properties":{"air":{"type":"number"},"most":{"type":"number"},"home":{"type":"number"},"tank":{"type":"number"},"ails":{"type":"array","items":{"type":"string"}},"harsh":{"type":"string"},"out":{"anyOf":[{"type":"number"},{"type":"null"}]},"clear":{"type":"boolean"},"over":{"anyOf":[{"type":"number"},{"type":"null"}]},"relief":{"anyOf":[{"type":"string"},{"type":"null"}]}},"required":["air","most","home","tank","ails","harsh","clear"]},
+  Gauge: {"type":"object","properties":{"air":{"type":"number"},"most":{"type":"number"},"home":{"type":"number"},"tank":{"type":"number"},"ails":{"type":"array","items":{"type":"string"}},"harsh":{"type":"string"},"out":{"anyOf":[{"type":"number"},{"type":"null"}]},"waits":{"anyOf":[{"type":"string"},{"type":"null"}]},"clear":{"type":"boolean"},"over":{"anyOf":[{"type":"number"},{"type":"null"}]},"relief":{"anyOf":[{"type":"string"},{"type":"null"}]}},"required":["air","most","home","tank","ails","harsh","clear"]},
   HomeNow: {"type":"object","properties":{"scenes":{"type":"array","items":{"$ref":"Scene"}},"known":{"type":"array","items":{"type":"string"}}},"required":["scenes","known"]},
   Omen: {"type":"object","properties":{"kind":{"$ref":"OmenKind"},"name":{"type":"string"},"left":{"type":"number"},"x":{"type":"number"},"z":{"type":"number"},"got":{"type":"number"},"need":{"type":"number"},"held":{"type":"number"},"motes":{"type":"array","items":{"type":"array","prefixItems":[{"type":"number"},{"type":"number"},{"type":"number"},{"type":"number"},{"type":"number"}]}},"tells":{"type":"array","items":{"type":"array","prefixItems":[{"type":"number"},{"type":"number"},{"type":"number"}]}}},"required":["kind","name","left","x","z","got","need","held","motes","tells"]},
   Playing: {"type":"object","properties":{"hikers":{"type":"number"},"snakes":{"type":"number"}},"required":["hikers","snakes"]},

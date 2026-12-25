@@ -7,6 +7,7 @@
 
 use super::book::{homes, place_name, set_is_open, steps_known, Life, PATH};
 use super::goods::{find_by, sets, Find, Set};
+use super::guests::has_finished;
 use super::legend::Profile;
 use super::moments::{Gives, Kind, Moment, When};
 use super::names::{on, on_first, within};
@@ -79,6 +80,17 @@ pub fn next(profile: &Profile, far: bool) -> Next {
         .or_else(|| worlds().find_map(|world| hinted(world, profile)))
         .or_else(|| collection(profile, far))
         .unwrap_or(Next::Finished)
+}
+
+/// What to say after the next step, to somebody who has been to the end and
+/// has not taken a new hiker anywhere yet. Nothing else says that they can.
+pub fn also(profile: &Profile, far: bool) -> &'static str {
+    let guided = profile.tally.get("guide").copied().unwrap_or(0.0) >= 1.0;
+    if far && !guided && has_finished(|name| profile.known.iter().any(|known| known == name)) {
+        " You have been to the end, so you can be a guide now. Stand at the ring in the valley with somebody new, and they can tie on to you."
+    } else {
+        ""
+    }
 }
 
 /// Whether a player has come here through a ring they can use again.
@@ -261,6 +273,16 @@ impl Next {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn whoever_has_been_to_the_end_hears_that_they_can_guide_until_they_have() {
+        let mut profile = Game::new(true, 1.8e12, Rng::replay(5), Store::memory()).profile("aa");
+        assert_eq!(also(&profile, true), "");
+        profile.known.push("hall/slot".to_owned());
+        assert!(also(&profile, true).contains("you can be a guide") && also(&profile, false).is_empty());
+        profile.tally.insert("guide".to_owned(), 1.0);
+        assert_eq!(also(&profile, true), "");
+    }
     use crate::game::book::open_to;
     use crate::game::state::Game;
     use crate::game::store::Store;

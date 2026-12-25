@@ -1,0 +1,100 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+//! Who depends on whom, as sentences. A world's pages say it once, such as
+//! `("eat the seed of", "pine")` for deer mice. Both ends of it are read, in
+//! the journal and on the website: "They eat the seed of ponderosa pines" on
+//! the page of the mice, and "Deer mice eat their seed" on that of the pines.
+
+use super::book::Life;
+
+/// Those whose name is for one, or for one thing. Everybody else is "they".
+const ONE: [&str; 16] = [
+    "commuter", "day-shift", "low-note", "moss-tree", "night-shift", "old-air", "old-garden", "old-glass",
+    "old-slow", "post", "regular", "robot", "second-shift", "sleeper", "stag", "thunder",
+];
+impl Life {
+    pub fn is_one(&self) -> bool {
+        ONE.contains(&self.id)
+    }
+
+    /// `it` or `them`, for whatever is done to it.
+    pub fn them(&self) -> &'static str {
+        if self.is_one() { "it" } else { "them" }
+    }
+
+    /// The start of its own sentence, up to the other's name: "They eat".
+    pub fn does(&self, how: &str) -> String {
+        format!("{} {how}", if self.is_one() { "It" } else { "They" })
+    }
+
+    /// The end of a sentence about what somebody else does to it, after their
+    /// name: "eat them", and "eat their seed" for "eat the seed of".
+    pub fn has_done(&self, how: &str) -> String {
+        let belongs = how.strip_suffix(" of").and_then(|how| how.rsplit_once(" the "));
+        match belongs {
+            Some((does, part)) => format!("{does} {} {part}", if self.is_one() { "its" } else { "their" }),
+            None => format!("{how} {}", self.them()),
+        }
+    }
+}
+
+/// Whoever leans on `life`, and how. `told` is what its page says already of
+/// whom it needs, so that two who lean on each other are not there twice.
+pub fn who_leans_on(
+    life: &'static Life,
+    told: &'static [(&'static str, &'static str)],
+    lives: &'static [Life],
+) -> impl Iterator<Item = (&'static Life, &'static str)> {
+    let others = lives.iter().filter(move |other| other.id != life.id && !told.iter().any(|(_, whom)| *whom == other.id));
+    others.filter_map(move |other| other.needs.iter().find(|(_, whom)| *whom == life.id).map(|(how, _)| (other, *how)))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::game::names::someone;
+    use crate::game::worlds::{named, WORLDS};
+
+    fn lives() -> impl Iterator<Item = (&'static [Life], &'static Life)> {
+        WORLDS.into_iter().filter_map(|world| world.pages).flat_map(|pages| pages.lives.iter().map(move |life| (pages.lives, life)))
+    }
+
+    /// Every sentence that a page could have about these two.
+    fn told(world: &str, who: &str) -> Vec<String> {
+        let lives = named(world).unwrap().pages.unwrap().lives;
+        let life = lives.iter().find(|life| life.id == who).unwrap();
+        let other = |id: &str| lives.iter().find(|life| life.id == id);
+        let own = life.needs.iter().filter_map(|(how, whom)| Some(format!("{} {}", life.does(how), someone(other(whom)?.name))));
+        own.chain(who_leans_on(life, life.needs, lives).map(|(other, how)| format!("{} {}", other.name, life.has_done(how)))).collect()
+    }
+
+    #[test]
+    fn it_is_plain_english_from_both_ends() {
+        assert_eq!(told("valley", "mouse"), ["They eat the seed of ponderosa pines", "Diamondbacks hunt them"]);
+        assert_eq!(told("valley", "pine"), ["Diamondbacks wait beside them", "Deer mice eat their seed"]);
+        assert_eq!(told("vesper", "pacer")[..2], ["They eat breath-bells", "They walk with Embers"]);
+        assert_eq!(told("umbra", "moss-tree"), ["It hides Hushes"]);
+        assert_eq!(told("yon", "post"), ["It carries the seed of gardens from Hither", "Leaning trees came here as seed with it", "The second shift did the job before it"]);
+        assert_eq!(told("thaw", "clink"), ["Haulers step round their beds", "The night shift looks in on them"]);
+    }
+
+    #[test]
+    fn verbs_fit_whoever_they_are_about_and_nobody_is_named_twice() {
+        for (all, life) in lives() {
+            for (how, _) in life.needs {
+                let verb = how.split(' ').next().unwrap();
+                assert!(verb == "did" || verb.ends_with('s') == life.is_one(), "{} {how}", life.name);
+            }
+            let own = life.needs.iter().map(|(_, whom)| *whom);
+            let mut others: Vec<&str> = own.chain(who_leans_on(life, life.needs, all).map(|(other, _)| other.id)).collect();
+            let many = others.len();
+            others.sort();
+            others.dedup();
+            assert_eq!(others.len(), many, "{} names somebody twice", life.name);
+        }
+        for id in ONE {
+            assert!(lives().any(|(_, life)| life.id == id), "nobody is called {id}");
+        }
+    }
+}

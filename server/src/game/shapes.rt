@@ -1127,8 +1127,11 @@ struct Gauge {
     ails: Vec<String>,
     /// `hot`, `cold`, or `foul`, while that eats air.
     harsh: String,
-    /// How long they have been out, while it can still go on the board.
+    /// How long they have been out on their tanks. None at camp.
     out: Option<f64>,
+    /// Why that does not go up, or not on the board: `clear` air, `still`
+    /// feet, or air that somebody `helped` them to.
+    waits: Option<String>,
     /// The air is good here, and no tank is used.
     clear: bool,
     /// Meters up to good air, from the middle of a fog.
@@ -2200,11 +2203,15 @@ enum BeingKind {
 }
 
 #[derive(Schema)]
-/// Who it depends on, named as inside a sentence. Whoever is not met yet has no name here.
+/// Who it depends on. Whoever is not met yet has no name here.
 struct Need {
+    /// The sentence up to the other's name: `They eat`.
     how: String,
     id: Option<String>,
+    /// The name as it stands inside a sentence.
     name: Option<String>,
+    /// For the other's own page, after this one's name: `eat them`.
+    back: Option<String>,
 }
 
 #[derive(Schema)]

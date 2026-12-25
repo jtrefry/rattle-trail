@@ -13,12 +13,22 @@ function make(tag: string,name: string,text: string,...children: Node[]) {
   return node;
 }
 
+/** What counts. It says so before anybody is out there, and the clock beside the map says the same. */
+export function longestRules(boards: LongestBoard[]): HTMLElement[] {
+  const clear=boards.filter(board=>board.clear).map(board=>board.name);
+  return [
+    make("p","line","How long can you stay out on your two tanks, and still come home?"),
+    make("p","","The watch starts when you leave the free air of a camp or a ring, and stops when you are back in it. Then go home through the ring, or nobody writes it down."),
+    make("p","","Air that you find out there is fair. A third tank is not, and nor is air from somebody else. If you stand still for half a minute, so does the watch."),
+    ...clear.map(name=>make("p","",`On ${name} the watch runs only in the fog. Clear air is free, so it waits while you are up there, and goes on when you come down.`)),
+  ];
+}
+
 /** One board for each world that this player has seen and somebody has a time on. */
 export function longestBoards(boards: LongestBoard[]): HTMLElement[] {
   const empty=boards.filter(board=>!board.rows.length).map(board=>board.name), last=empty.at(-1);
   const names=empty.length>1 ? empty.slice(0,-1).join(", ")+" or "+last : last;
   return [
-    make("p","","Air that you find out there counts. An extra tank, or air from somebody else, does not. Neither does standing still."),
     ...boards.filter(board=>board.rows.length).map(({name,yours,rows})=>make("section","board longest","",
       make("header","","",make("h4","",name),make("span","",yours ? "Your longest: "+clock(yours) : "You are not on it yet")),
       make("ol","","",...rows.map(row=>make("li",row.self ? "self" : "","",make("span","",row.name+(row.self ? " (you)" : "")),make("b","",clock(row.seconds))))))),

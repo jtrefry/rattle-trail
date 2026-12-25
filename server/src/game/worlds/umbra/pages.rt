@@ -18,7 +18,7 @@ pub static PAGES: Pages = Pages {
         ("You see by", "whatever makes a noise", "light, mostly"),
     ],
     star: "Umbra is not a planet. It is a moon, and the striped giant over the hills is what it goes round. Once in every turn the giant stands in front of the sun, and the light goes out like a lamp.",
-    real: "Three of Jupiter's moons keep time just like the three sisters: four turns, to two, to one. That pull squeezes the ground, and squeezed ground breathes. People can learn to find their way by echoes, and the part of the brain that they use for it is the part for seeing.",
+    real: "Umbra has three sister moons, and they keep time: one goes round four times, one twice, and one once. Three of Jupiter's moons do just that. The pull squeezes the ground, and squeezed ground breathes. People can learn to find their way by echoes in about ten weeks, and the part of the brain that they use for it is the part for seeing.",
     bent: "Real dark would last three hours, and sound does not really draw with light. That is us, lending you ten weeks of practice.",
     bring: &[
         ("Lamp", "for the day, and for the Quiet"),

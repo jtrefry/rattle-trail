@@ -58,6 +58,8 @@ pub struct LifePage {
     pub world: Card,
     pub home: bool,
     pub kind: Being,
+    /// It is "it", and everybody else is "they".
+    pub one: bool,
     pub seen: &'static str,
     pub watched: Option<&'static str>,
     pub wobble: &'static str,
@@ -228,7 +230,11 @@ pub fn front(site: &Site, front: &Front) -> Html {
             if front.more {
                 paper.element_text("p", &[("class", "more")], "There is more than this. Nobody has been there yet.");
             }
-            invite(paper, "Somebody has to go first", "A world gets its page when a hiker has stood on it. The other pages are blank, and waiting.");
+            if front.more {
+                invite(paper, "Somebody has to go first", "A world gets its page when a hiker has stood on it. The other pages are blank, and waiting.");
+            } else {
+                invite(paper, "Somebody walked to all of these", "Not one of these pages was written at home. It is your turn, and the snakes have been told.");
+            }
         });
     })
 }
@@ -346,11 +352,13 @@ pub fn life(site: &Site, page: &LifePage) -> Html {
     let meta = Meta { title: &title, about: page.seen, path: &page.card.path, picture: Some((&page.card, false)) };
     let kind = match page.kind {
         Being::Creature => "Lives on",
-        Being::Plant => "Grows on",
+        // Or only stands there, such as ice.
+        Being::Plant => "Found on",
         Being::Snake => "A rattlesnake of",
     };
     // Nobody lives on a valley.
     let kind = if page.home { kind.replace(" on", " in") } else { kind.to_owned() };
+    let (them, they) = if page.one { ("it", "It is out there now, and it has") } else { ("them", "They are out there now, and they have") };
     let place = if page.home { "the valley" } else { page.world.name };
     sheet(site, &meta, "life", |main| {
         main.element("div", &[("class", "paper")], |paper| {
@@ -373,8 +381,8 @@ pub fn life(site: &Site, page: &LifePage) -> Html {
                         if page.third {
                             let told = match page.understood_by as i64 {
                                 0 => "Nobody yet. You could be the first.".to_owned(),
-                                1 => "One hiker knows the third thing about them. It is not on this page, because you have to be there.".to_owned(),
-                                many => format!("{many} hikers know the third thing about them. It is not on this page, because you have to be there."),
+                                1 => format!("One hiker knows the third thing about {them}. That is not on this page, because you have to be there."),
+                                many => format!("{many} hikers know the third thing about {them}. That is not on this page, because you have to be there."),
                             };
                             list.element_text("dt", &[], "Understood").element_text("dd", &[("class", "untold")], &told);
                         }
@@ -403,7 +411,7 @@ pub fn life(site: &Site, page: &LifePage) -> Html {
                     });
                 });
             }
-            invite(paper, "Meet them yourself", "They are out there now, and they have not read any of this.");
+            invite(paper, &format!("Meet {them} yourself"), &format!("{they} not read any of this."));
             if !page.others.is_empty() {
                 section(paper, "others", &format!("Also {} {place}", if page.home { "in" } else { "on" }), |part| {
                     prints(part, &page.others, false, 0);

@@ -228,16 +228,18 @@ export function setupAtlas({book,way,notes,first,kinds}: Tools) {
 
   function needed(at: Planet,{lives}: PlanetPage,being: Being) {
     const page=(id: string)=>lives.findIndex(one=>one.id===id);
-    const row=(words: string,id: string | null | undefined,name: string | null | undefined)=>{
-      const index=id ? page(id) : -1, other=lives[index];
-      if (!other) return make("li","","",make("span","",words+" "),make("strong","",name ?? "somebody you have not met"));
+    /** A sentence with somebody's name in it. It leads to their page, if there is one. */
+    const row=(before: string,id: string | null | undefined,name: string,after: string)=>{
+      const index=id ? page(id) : -1, other=lives[index], words=()=>[new Text(before),make("strong","",name),new Text(after)];
+      if (!other) return make("li","","",make("span","","",...words()));
       const go=button("",()=>book.open("life",leafOf(at.id,other,index)));
-      go.append(portrait(at.id,other,96,80),make("span","","",new Text(words+" "),make("strong","",name ?? other.name!)));
+      go.append(portrait(at.id,other,96,80),make("span","","",...words()));
       return make("li","","",go);
     };
-    const own=(being.needs ?? []).map(({how,id,name}: Need)=>row("They "+how,id,name));
-    // Whoever is not met is not told of, not even here.
-    const back=lives.flatMap(other=>other.id && other.id!==being.id ? (other.needs ?? []).filter(need=>need.id===being.id).map(need=>row(`${other.name} ${need.how}`,other.id,"them")) : []);
+    const needs=being.needs ?? [], own=needs.map(({how,id,name}: Need)=>row(how+" ",id,name ?? "somebody you have not met",""));
+    // Whoever is not met is not told of, not even here. Two who lean on each other are told of once.
+    const back=lives.filter(other=>other.id!==being.id && !needs.some(({id})=>id && id===other.id)).flatMap(other=>
+      (other.needs ?? []).filter(need=>need.back && need.id===being.id).map(need=>row("",other.id,other.name!," "+need.back)));
     return own.length+back.length ? [make("h4","","Who depends on whom"),make("ul","web","",...own,...back)] : [];
   }
 
@@ -249,7 +251,7 @@ export function setupAtlas({book,way,notes,first,kinds}: Tools) {
     return {id,title:being.name!,about:dots(step)+" "+STEPS[step-1],group:at.name,
       stamp:()=>portrait(at.id,being,132,108),note:step===3 ? being.wobble ?? undefined : undefined,
       plate:()=>[make("div","sitting","",portrait(at.id,being,560,480)),make("p","tally",step===1 ? "Drawn in a hurry, from what you saw." : step===2 ? "Drawn from life. It wants color." : "Drawn from life.")],
-      words:()=>[make("p","where",{creature:"Lives "+inOrOn(at.name),plant:"Grows "+inOrOn(at.name),snake:"A rattlesnake of "+within(at.name)}[being.kind]),
+      words:()=>[make("p","where",{creature:"Lives "+inOrOn(at.name),plant:"Found "+inOrOn(at.name),snake:"A rattlesnake of "+within(at.name)}[being.kind]),
         make("ol","learned","",...STEPS.map((name,i)=>make("li",i<step ? "" : "missing","",make("strong","",name),
           make("p","",i<step ? being.says?.[i] ?? "" : i===step ? being.hint ?? "There is more to know." : "Later.")))),
         ...needed(at,full,being),...first(at.id,being.name!),

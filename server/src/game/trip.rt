@@ -242,25 +242,24 @@ impl Game {
             self.go_through(key, here, door, None);
             return;
         };
+        // Nobody leaves a guest behind without saying so.
+        if named(door.to).map_or(true, ends_it) {
+            return self.notice(key, "That ring takes one at a time. Untie first");
+        }
         let name = |game: &Game, key: Key| game.player(key).map_or(String::new(), |player| player.name.clone());
         let (guide, theirs) = (self.player(key).map(|player| player.account.clone()), name(self, guest));
         if self.player(guest).map_or(false, |player| player.carry.is_some() || player.line.is_some()) {
             return self.notice(key, &format!("{theirs} has both hands full. Wait, or untie"));
         }
-        let alone = named(door.to).map_or(true, ends_it);
         let own = self.player(guest).map_or(false, |player| opens(player, door));
         self.tie_on(key, "");
         if !self.go_through(key, here, door, None) {
             return;
         }
-        if alone {
-            return self.notice(guest, "The rope comes back empty. That ring takes one at a time");
-        }
-        let mine = name(self, key);
         if own {
             self.go_through(guest, here, door, None);
         } else if self.go_through(guest, here, door, guide) {
-            self.greet_guest(guest, &mine);
+            self.greet_guest(guest, key);
         }
     }
 
@@ -313,7 +312,7 @@ impl Game {
         if let Some(trip) = home {
             self.came_home(key, &trip.watch);
             if let Some(guide) = &trip.guide {
-                self.guest_home(key, guide, trip.watch.total);
+                self.guest_home(key, guide, &trip.watch);
             }
         }
         if let Some(tonic) = tonic_by(door.tonic).filter(|_| arrived) {
@@ -351,6 +350,7 @@ impl Game {
         let Some(player) = self.player(key) else { return };
         let felt = self.felt(player);
         let (chilled, mark) = (player.health.has(Trouble::Chill), player.way_home(at));
+        let guided = self.guided(player);
         let Some(player) = self.player_mut(key) else { return };
         let spare = haven && hiker && !finished && player.two_tanks();
         let Some(trip) = player.trip.as_mut() else { return };
@@ -368,15 +368,13 @@ impl Game {
             }
             return self.fetch(key);
         }
+        let (before, since) = (trip.air, trip.breathed_at);
         if given {
             // The air is good as it is, so this much time costs nothing.
             trip.breathed_at = now;
         }
-        let (before, since) = (trip.air, trip.breathed_at);
         trip.breathe(now, felt, chilled);
-        if trip.air < before {
-            trip.watch.run(at, (now - since) / 1000.0);
-        }
+        trip.watch.run(at, ((now - since) / 1000.0).max(0.0).min(10.0), trip.air < before, guided);
         let mut drank = false;
         if let Some(site) = world.site() {
             for (i, source) in far.sources.iter().enumerate() {
@@ -574,10 +572,13 @@ impl Game {
         let at = player.b.at;
         let world = of(at);
         if let Some(ring) = world.ring_at(at) {
+            let with_guest = self.tied_to(player.key).is_some();
             let doors: Vec<String> = ring
                 .doors
                 .iter()
                 .filter(|door| leads(door, self.practice) && (!door.shortcut || opens(player, door)))
+                // The last ring takes no guest, so nobody with one is asked to choose it.
+                .filter(|door| !with_guest || !named(door.to).map_or(false, ends_it))
                 .map(|door| {
                     let mut out = Out::new();
                     out.str("to", door.to);
@@ -686,7 +687,10 @@ impl Game {
                 _ => "",
             };
             gauge.str("harsh", harsh);
-            gauge.opt_num("out", trip.watch.counting().map(f64::floor));
+            if !world.haven(at) {
+                gauge.num("out", trip.watch.seconds.floor());
+                gauge.opt_str("waits", trip.watch.stopped(felt.air == Air::Clear || player.given(Gift::Air)));
+            }
             // What keeps it from being worse.
             let shaded = matches!(player.kit().feels(site.air(at, Some(self.now))), Air::Hot) && harsh.is_empty();
             gauge.opt_str("relief", match self.shade_over(player.key).filter(|_| shaded) {

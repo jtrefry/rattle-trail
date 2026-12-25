@@ -51,6 +51,10 @@ fn sign_in(page: &mut Html, journal: bool) {
             button.text(" ");
             button.element_text("span", &[], "→");
         });
+        form.element("noscript", &[], |part| {
+            let read = if journal { " The field journal needs nothing, and the snakes in it hold still." } else { "" };
+            part.element_text("p", &[("class", "intro")], &format!("The trail needs JavaScript, and it is off in this browser.{read}"));
+        });
         form.element("div", &[("class", "bar")], |part| {
             part.element_text(
                 "button",

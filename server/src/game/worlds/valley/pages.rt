@@ -13,13 +13,13 @@ const AFTER_DARK: When = When::Phase(0.70, 0.95);
 pub static PAGES: Pages = Pages {
     line: "It is where the hot water is, and the rattlesnakes know your boots.",
     beside: &[
-        ("The sun looks", "as wide as your thumbnail, at arm's length", "that is this one"),
+        ("The sun looks", "as wide as a pea, at arm's length", "that is this one"),
         ("A year is", "365 days", "this is home"),
         ("You weigh", "what you weigh", "nobody is asking"),
         ("The air is", "free", "you could look a little more grateful"),
     ],
-    star: "One yellow sun, one gray Moon, and a planet that leans over a little, so that summer has to take turns. It took us six other worlds to notice how odd this is.",
-    real: "All of it. This is the page that the other pages are true or stretched against.",
+    star: "One yellow sun, one gray Moon, and a planet that leans over a little, so that summer has to take turns. You have to go away to notice how odd this is.",
+    real: "All of it. You can go outside and check.",
     bent: "A day here takes twenty-nine minutes. You have things to do.",
     bring: &[
         ("Boots", "because everybody here is about ankle high"),
@@ -227,7 +227,7 @@ const LIVES: &[Life] = &[
             Moment {
                 range: 12.0,
                 hold: 10.0,
-                says: "It walks the old trail, and not the new one. There is sixty years between them, and about a yard.",
+                says: "It walks the old trail, and not the new one. There are sixty years between them, and about a yard.",
                 hint: "The next time that it is out, walk beside it.",
                 ..watched("stag-2", "The Ghost Stag", "stag")
             },

@@ -29,6 +29,10 @@ export function advice({air,home,clear}: Gauge): string {
 
 export const clock=(seconds: number)=>Math.floor(seconds/60)+":"+String(Math.floor(seconds%60)).padStart(2,"0");
 
+const WAITS: Record<string, string>={clear:", stopped in clear air",still:", stopped while you stand",helped:", on more than two tanks"};
+/** The watch for the longest time out, and why it stands still if it does. Nothing at home. */
+export const sayOut=({out,waits}: Gauge)=>out==null ? "" : clock(out)+(waits ? WAITS[waits] ?? "" : "");
+
 export function drawGauge(gauge: Gauge | null | undefined) {
   $("gauge").hidden=!gauge;
   if (!gauge) return;

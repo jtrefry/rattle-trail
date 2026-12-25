@@ -10,7 +10,7 @@ use crate::game::worlds::Air;
 pub static PAGES: Pages = Pages {
     line: "It is always sunset there, and if you walk one way you burn, and if you walk the other way you freeze.",
     beside: &[
-        ("The sun looks", "4.4 times as wide", "as wide as your thumbnail, at arm's length"),
+        ("The sun looks", "4.4 times as wide", "as wide as a pea, at arm's length"),
         ("A year is", "13 days", "365 days"),
         ("A day is", "not something they have", "24 hours"),
         ("You weigh", "a very little more", "what you weigh"),
@@ -119,7 +119,7 @@ const LIVES: &[Life] = &[
         name: "Mirror beetles",
         kind: Being::Creature,
         model: "mirror-beetle",
-        needs: &[("drink where", "pacer")],
+        needs: &[("drink from the footprints of", "pacer")],
         steps: &[
             seen("beetle-1", "Mirror beetles", "mirror-beetle", "A drop of silver, with legs. You can see your face in it, and your face looks hot."),
             Moment {
@@ -165,7 +165,7 @@ const LIVES: &[Life] = &[
         name: "Breath-bells",
         kind: Being::Plant,
         model: "source",
-        needs: &[("have their seed spread by", "pacer")],
+        needs: &[("trust their seed to", "pacer")],
         steps: &[
             seen("bell-1", "Breath-bells", "source", "Round, glassy, and about knee high. It smells like the day after rain."),
             Moment {
@@ -257,7 +257,7 @@ const LIVES: &[Life] = &[
         name: "Dark-side rattlesnakes",
         kind: Being::Snake,
         model: "vesper-dark",
-        needs: &[("hunt whatever warms", "ember")],
+        needs: &[("find their dinner under", "ember")],
         steps: &[
             Moment { range: 14.0, ..seen("dark-side-1", "Dark-side rattlesnakes", "vesper-dark", "First a low hum. Then a ring of melted frost. Then the reason for both.") },
             Moment {

@@ -26,7 +26,7 @@ use super::ground::{blocked, in_water, on_trail, Role};
 use super::lasting::Shown;
 use super::moments::Holding;
 use super::names::within;
-use super::next::next;
+use super::next::{also, next};
 use super::omens::stage;
 use super::out::{array, as_num, num_in, quoted, str_in, text_of, Out};
 use super::outfitter::{kits_in, kits_json};
@@ -981,7 +981,8 @@ impl Game {
         }
         let step = next(&profile, self.rings_open);
         let live = self.players.iter().find(|player| player.account == account && player.about());
-        out.str("next", &step.text(&profile, live.map_or(AT_HOME, how_to_bank)));
+        let told = step.text(&profile, live.map_or(AT_HOME, how_to_bank));
+        out.str("next", &format!("{told}{}", also(&profile, self.rings_open)));
         if !step.page().is_empty() {
             out.str("nextPage", &step.page());
         }

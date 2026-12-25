@@ -5,10 +5,14 @@
 //! and came home again.
 //!
 //! The watch runs from the edge of one free air to the edge of the next, and
-//! only while the tanks are being used. It stops for somebody who only
-//! stands there, or a chair would win. Extra tanks, a friend's hose, or a
-//! tank that somebody left are all good ideas, and none of them counts here.
-//! What the world itself gives does: reading that is the whole skill.
+//! only while the tanks are being used. So on Plume it runs in the fog, and
+//! waits while somebody is in the clear air over it. It also stops for
+//! somebody who only stands there, or a chair would win. A third tank, a
+//! friend's hose, or a tank that somebody left are all good ideas, and none
+//! of them counts here. What the world itself gives does: reading that is the
+//! whole skill.
+//!
+//! The same watch knows how much of a walk a guest had, for `guests.rt`.
 
 use json::{FromJson, Schema, ToJson};
 
@@ -39,9 +43,12 @@ pub struct Best {
 /// The watch that runs while a hiker is away from free air.
 #[derive(Clone, Debug, PartialEq, FromJson, ToJson)]
 pub struct Watch {
-    /// Seconds since the last free air, and on this whole trip.
+    /// Seconds on the tanks since the last free air.
     pub seconds: f64,
-    pub total: f64,
+    /// Seconds of walking away from camp on this whole trip, in any air, and
+    /// how many of those were beside the guide who brought them.
+    pub walked: f64,
+    pub guided: f64,
     pub bests: Vec<Best>,
     /// They had more air than two tanks at some time on this trip.
     pub helped: bool,
@@ -52,24 +59,42 @@ pub struct Watch {
 
 impl Watch {
     pub fn new(helped: bool) -> Watch {
-        Watch { seconds: 0.0, total: 0.0, bests: Vec::new(), helped, x: 0.0, z: 0.0, still: 0.0 }
+        Watch { seconds: 0.0, walked: 0.0, guided: 0.0, bests: Vec::new(), helped, x: 0.0, z: 0.0, still: 0.0 }
     }
 
-    /// This many more seconds went by here, on the tanks.
-    pub fn run(&mut self, at: Pt, seconds: f64) {
+    /// This many more seconds went by here, away from camp.
+    pub fn run(&mut self, at: Pt, seconds: f64, on_tanks: bool, guided: bool) {
         if dist(at, pt(self.x, self.z)) > STILL {
             (self.x, self.z, self.still) = (at.x, at.z, 0.0);
         }
         self.still += seconds;
-        if self.still <= PAUSE {
+        if self.waits() {
+            return;
+        }
+        self.walked += seconds;
+        if on_tanks {
             self.seconds += seconds;
-            self.total += seconds;
+        }
+        if guided {
+            self.guided += seconds;
         }
     }
 
-    /// The time to show while they are out: only one that can still count.
-    pub fn counting(&self) -> Option<f64> {
-        (!self.helped && self.seconds >= LEAST).then_some(self.seconds)
+    /// Whether it has stopped, because they have.
+    fn waits(&self) -> bool {
+        self.still > PAUSE
+    }
+
+    /// Why the time on it does not go up, or else why it does not count. The
+    /// page has the words for each.
+    pub fn stopped(&self, clear: bool) -> Option<&'static str> {
+        if clear {
+            Some("clear")
+        } else if self.waits() {
+            Some("still")
+        } else {
+            self.helped.then_some("helped")
+        }
     }
 
     /// Back at free air. Keep the time if it is the longest here.
@@ -99,6 +124,8 @@ pub struct Longest {
 pub struct LongestBoard {
     id: String,
     name: String,
+    /// Some of its air is good, and the watch waits there.
+    clear: Option<bool>,
     /// The reader's own best, in seconds.
     yours: Option<f64>,
     rows: Vec<LongestRow>,
@@ -143,7 +170,7 @@ impl Game {
         let longest = watch.bests.iter().filter(|best| best.seconds >= LEAST);
         if watch.helped {
             if let Some(best) = longest.max_by(|a, b| a.seconds.total_cmp(&b.seconds)) {
-                self.notice(key, &format!("Out for {}. The board counts only two tanks", clock(best.seconds)));
+                self.notice(key, &format!("Out for {}. The board is for two tanks, and nobody else's air", clock(best.seconds)));
             }
             return;
         }
@@ -221,6 +248,7 @@ impl Game {
                 let mut out = Out::new();
                 out.str("id", world.id);
                 out.str("name", world.name);
+                out.flag("clear", world.site().map_or(false, |site| site.clears()));
                 out.opt_num("yours", profile.longest.get(world.id).copied());
                 out.raw("rows", &array(&rows));
                 out.finish()
@@ -238,6 +266,7 @@ mod tests {
     use crate::game::trail::Known;
     use crate::game::util::Rng;
     use crate::game::worlds::valley::RING;
+    use crate::game::worlds::Air;
 
     fn trail(store: Store) -> Game {
         let mut game = Game::new(true, 1.8e12, Rng::replay(5), store);
@@ -313,13 +342,62 @@ mod tests {
         let mut game = trail(Store::memory());
         join(&mut game, 1, "ann");
         game.player_mut(1).unwrap().run.pack = vec!["tank".to_owned()];
-        assert!(outing(&mut game, 1, 100, true, |_| ()).contains("counts only two tanks"));
+        assert!(outing(&mut game, 1, 100, true, |_| ()).contains("The board is for two tanks"));
         game.player_mut(1).unwrap().run.pack.clear();
         outing(&mut game, 1, 100, true, |game| game.lend_air(1, 30.0));
         assert!(times(&game).is_empty());
         // What the world gives does.
         outing(&mut game, 1, 100, true, |game| game.fill(1, 30.0));
         assert_eq!(times(&game).len(), 1);
+    }
+
+    /// Over the fog on Plume the watch waits, and it goes on in the fog.
+    #[test]
+    fn on_plume_only_the_fog_counts_and_the_clock_says_so() {
+        let plume = named("plume").unwrap();
+        let camp = plume.far.unwrap().camp;
+        // Somewhere near the camp that the fog never leaves.
+        let foggy = |at: Pt| (0..50).all(|part| plume.site().unwrap().air(at, Some(plume.year * f64::from(part) / 50.0)) == Air::Foul);
+        let fog = (0..400)
+            .map(|i| pt(camp.x + 15.0 + 5.0 * f64::from(i % 20), camp.z - 50.0 + 5.0 * f64::from(i / 20)))
+            .find(|at| (0..6).all(|step| foggy(pt(at.x + 5.0 * f64::from(step), at.z))))
+            .unwrap();
+        let high = plume.rings.iter().map(|ring| ring.at).fold(camp, |a, b| if b.x > a.x { b } else { a });
+        let mut game = trail(Store::memory());
+        join(&mut game, 1, "ann");
+        let mut profile = game.profile("ann");
+        profile.tonics.push("feather".to_owned());
+        game.keep_profile("ann", &profile);
+        // The first trip there comes with a third tank, and the clock says so.
+        for third in [true, false] {
+            game.player_mut(1).unwrap().b.at = RING;
+            game.set_out(1, "plume", &[]);
+            assert_eq!(game.player(1).unwrap().trip.as_ref().unwrap().watch.stopped(false).is_some(), third);
+            if third {
+                let home = plume.rings.iter().find(|ring| ring.doors.iter().any(|door| door.to == "valley")).unwrap();
+                game.player_mut(1).unwrap().b.at = home.at;
+                game.pass_ring(1, "valley");
+            }
+        }
+        let mut out = |from: Pt, seconds: i32| {
+            for i in 0..seconds {
+                game.now += 1000.0;
+                game.player_mut(1).unwrap().b.at = pt(from.x + 5.0 * f64::from(i % 6), from.z);
+                game.breathe(1);
+            }
+            let mut view = Out::new();
+            game.trip_fields(&mut view, game.player(1).unwrap());
+            let view = view.finish();
+            let clock = view.split("\"out\":").nth(1).unwrap().to_owned();
+            (clock.split(',').next().unwrap().trim_end_matches('}').parse::<f64>().unwrap(), view.contains("\"waits\":\"clear\""))
+        };
+        let (first, waits) = out(fog, 40);
+        assert!(first >= 39.0 && !waits, "{first}");
+        assert_eq!(out(pt(high.x - 60.0, high.z), 90), (first, true));
+        let (more, waits) = out(fog, 40);
+        assert!(more >= first + 39.0 && !waits, "{more}");
+        let profile = game.profile("ann");
+        assert!(game.longest_json("ann", &profile).contains("\"id\":\"plume\",\"name\":\"Plume\",\"clear\":true"));
     }
 
     #[test]

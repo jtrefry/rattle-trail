@@ -5,6 +5,9 @@
 //! hallway. There is only a test here. It knows no world by name and has no
 //! shortcuts: whatever it does, it does with the page's own messages. The one
 //! thing it leaves out is the walking, and so the air.
+//!
+//! `server/tests/finished.mjs` keeps what this player has at the end, so that
+//! somebody can go on with it in a browser.
 
 #[cfg(test)]
 mod tests {
@@ -12,8 +15,8 @@ mod tests {
     use crate::game::height::Lift;
     use crate::game::moments::{At, Does, Gives, Kind, Moment, When};
     use crate::game::pack::{Ingredient, TONICS};
-    use crate::game::state::{Cover, Game, SnakeRef, Spot, Stance};
-    use crate::game::store::Store;
+    use crate::game::state::{Cover, Game, Key, SnakeRef, Spot, Stance};
+    use crate::game::store::{write_batch, Store};
     use crate::game::trail::Known;
     use crate::game::util::{dist, pt, Pt, Rng};
     use crate::game::worlds::valley::{at_range, CABINS};
@@ -24,12 +27,16 @@ mod tests {
     const PATIENCE: f64 = 34.0;
     const WALK: f64 = 3.4;
 
-    fn newcomer() -> Game {
-        let mut game = Game::new(false, 1.8e12, Rng::replay(5), Store::memory());
+    fn newcomer(account: &str, store: Store, now: f64) -> Game {
+        let mut game = Game::new(false, now, Rng::replay(5), store);
         game.legends = true;
         game.rings_open = true;
-        game.join(1, "aa", &json::from_str("{\"role\":\"hiker\",\"start\":1}").unwrap(), Known::default());
+        come_in(&mut game, 1, account);
         game
+    }
+
+    fn come_in(game: &mut Game, key: Key, account: &str) {
+        game.join(key, account, &json::from_str("{\"role\":\"hiker\",\"start\":1}").unwrap(), Known::default());
     }
 
     fn ask(game: &mut Game, text: &str) {
@@ -268,33 +275,109 @@ mod tests {
         game.pick_up(1, find, at, false);
     }
 
-    #[test]
-    fn a_new_player_can_get_all_the_way_to_the_slot_in_the_hallway() {
-        let mut game = newcomer();
+    /// Brew each tonic, go where it leads, and hear every story to its end.
+    fn go_all_the_way(game: &mut Game) {
+        let account = game.player(1).unwrap().account.clone();
         for tonic in &TONICS {
             for thing in tonic.needs {
-                gather(&mut game, thing);
+                gather(game, thing);
                 // One thing at a time, home and back, as somebody careful would.
-                brew(&mut game);
-                assert!(game.profile("aa").steeped.iter().any(|id| id == thing.id), "{} is not in the pot", thing.id);
+                brew(game);
+                assert!(game.profile(&account).steeped.iter().any(|id| id == thing.id), "{} is not in the pot", thing.id);
             }
             assert!(game.player(1).unwrap().run.tonics.iter().any(|id| id == tonic.id), "no {} came of it", tonic.name);
             let world = WORLDS.into_iter().find(|world| world.id == tonic.world).unwrap();
-            travel(&mut game, world);
+            travel(game, world);
         }
         // Every story can be read to its end, and the last of them is here.
         for world in WORLDS.into_iter().filter(|world| world.open) {
             for moment in world.moments.iter().filter(|moment| matches!(moment.kind, Kind::Story | Kind::Trace | Kind::Ending)) {
                 if !matches!(moment.at, At::With(_)) || world.far.is_some() {
-                    have(&mut game, world, moment);
+                    have(game, world, moment);
                 }
             }
         }
         assert!(game.player(1).unwrap().knows("hall/slot"));
+    }
+
+    #[test]
+    fn a_new_player_can_get_all_the_way_to_the_slot_in_the_hallway() {
+        let mut game = newcomer("aa", Store::memory(), 1.8e12);
+        go_all_the_way(&mut game);
         // And all of it is still there tomorrow.
         game.leave(1);
         let profile = game.profile("aa");
         assert_eq!(profile.tonics.len(), TONICS.len());
         assert!(profile.known.iter().any(|name| name == "hall/slot"));
+    }
+
+    /// Two who walk side by side, by the messages that a page sends, from
+    /// where they are to `x` meters from the camp.
+    fn walk_together(game: &mut Game, x: f64) {
+        let camp = place(game).far.unwrap().camp;
+        for _ in 0..400 {
+            game.now += 100.0;
+            let mut there = true;
+            for (key, z) in [(1, 0.0), (2, 1.5)] {
+                let at = game.player(key).unwrap().b.at;
+                let (dx, dz) = (camp.x + x - at.x, camp.z + 6.0 + z - at.z);
+                let far = dx.hypot(dz);
+                there = there && far < 0.5;
+                let step = (0.3 / far.max(0.3)).min(1.0);
+                game.message(key, &json::from_str(&format!("{{\"type\":\"move\",\"x\":{},\"z\":{}}}", at.x + dx * step, at.z + dz * step)).unwrap());
+            }
+            if there {
+                return;
+            }
+        }
+        panic!("they never got to {x}");
+    }
+
+    /// Nobody gave this guide anything. They have been everywhere themselves.
+    #[test]
+    fn whoever_got_all_the_way_can_take_a_new_hiker_along() {
+        let mut game = newcomer("aa", Store::memory(), 1.8e12);
+        go_all_the_way(&mut game);
+        travel(&mut game, WORLDS[0]);
+        come_in(&mut game, 2, "bb");
+        let ring = WORLDS[0].rings[0].at;
+        stand(&mut game, ring);
+        game.player_mut(2).unwrap().b.at = ring;
+        // The new hiker ties on, and the guide picks the stone.
+        let guide = game.player(1).unwrap().id.clone();
+        game.message(2, &json::from_str(&format!("{{\"type\":\"tie\",\"whom\":\"{guide}\"}}")).unwrap());
+        ask(&mut game, "{\"type\":\"ring\",\"to\":\"vesper\"}");
+        assert!([1, 2].iter().all(|key| of(game.player(*key).unwrap().b.at).id == "vesper"));
+        // Out along the trail and back, for more than a minute.
+        for x in [20.0, 45.0, 20.0, 45.0, 20.0, 45.0, 20.0, 45.0, 20.0, 45.0, 20.0, 45.0, 12.0, 0.0] {
+            walk_together(&mut game, x);
+        }
+        let home = place(&game).rings.iter().find(|ring| ring.doors.iter().any(|door| door.to == "valley")).unwrap().at;
+        for key in [2, 1] {
+            game.player_mut(key).unwrap().b.at = home;
+            game.message(key, &json::from_str("{\"type\":\"ring\",\"to\":\"valley\"}").unwrap());
+        }
+        let mut paid = |account: &str, deed: &str| game.profile(account).tally.get(deed).copied();
+        assert_eq!((paid("aa", "guide"), paid("bb", "guest")), (Some(1.0), Some(1.0)));
+        // The guest has seen it, and has still to earn the way there.
+        let guest = game.profile("bb");
+        assert!(guest.has_seen("vesper") && !guest.visits.contains_key("vesper") && guest.tonics.is_empty());
+    }
+
+    /// For somebody who wants to be that player in a browser. It does nothing
+    /// until `FINISHED` names an account, and `KEPT_IN` the folder with what a
+    /// practice server saved of it.
+    #[test]
+    fn a_whole_journey_can_be_kept_for_a_practice_server() {
+        let Ok(account) = std::env::var("FINISHED") else { return };
+        let dir = std::path::PathBuf::from(std::env::var("KEPT_IN").unwrap());
+        // Long enough ago that all of it is in the past.
+        let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_millis() as f64;
+        let mut game = newcomer(&account, Store::open(dir.clone()).unwrap(), now - 400.0 * 86_400_000.0);
+        go_all_the_way(&mut game);
+        travel(&mut game, WORLDS[0]);
+        assert!(game.now < now, "the journey takes too long");
+        game.leave(1);
+        write_batch(&dir, &game.store.take_changes()).unwrap();
     }
 }

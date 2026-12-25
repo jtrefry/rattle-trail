@@ -13,11 +13,18 @@ pub fn within(name: &str) -> String {
     name.strip_prefix("The ").map_or_else(|| name.to_owned(), |rest| format!("the {rest}"))
 }
 
-/// Somebody who lives there: "the robot", "bullfrogs", but "Old Slow" and
-/// "Dot the Shadeling". Most of them are kinds, and a kind has no capital.
+/// Kinds that the game made up. They keep their capital, as in "Under a Pacer
+/// it is warm", so that nobody takes them for an everyday word.
+const MADE_UP: [&str; 16] = [
+    "Bluebacks", "Clinks", "Dashlings", "Drifters", "Embers", "Goldbacks", "Haulers", "Hushes", "Lamplighters",
+    "Lookers", "Mocks", "Pacers", "Shadelings", "Skippers", "Snowherds", "Tappers",
+];
+
+/// Somebody who lives there: "the robot", "bullfrogs", but "Old Slow",
+/// "Pacers", and "Dot the Shadeling". Other kinds have no capital.
 pub fn someone(name: &str) -> String {
     let own = name.split(' ').nth(1).map_or(false, |word| word == "the" || word.starts_with(char::is_uppercase));
-    if own || name.starts_with("The ") {
+    if own || name.starts_with("The ") || MADE_UP.contains(&name) {
         return within(name);
     }
     let mut letters = name.chars();
@@ -72,6 +79,14 @@ mod tests {
     }
 
     #[test]
+    fn whatever_the_game_made_up_lives_somewhere() {
+        let lives = || WORLDS.into_iter().filter_map(|world| world.pages).flat_map(|pages| pages.lives);
+        for name in MADE_UP {
+            assert!(lives().any(|life| life.name == name), "nobody is called {name}");
+        }
+    }
+
+    #[test]
     fn a_kind_has_no_capital_and_somebody_has() {
         for (name, inside) in [
             ("The robot", "the robot"),
@@ -82,6 +97,8 @@ mod tests {
             ("Gardens from Hither", "gardens from Hither"),
             ("Old Slow", "Old Slow"),
             ("Dot the Shadeling", "Dot the Shadeling"),
+            ("Pacers", "Pacers"),
+            ("The Threes and the Fives", "the Threes and the Fives"),
         ] {
             assert_eq!(someone(name), inside);
         }

@@ -19,7 +19,7 @@ pub static PAGES: Pages = Pages {
         ("The air is", "dry enough to hear", "damp, compared"),
     ],
     star: "Yon is the other half of the pair. Hold two balls at arm's length, tie them together, and turn round: that is the two of them, once a day. The suns take turns at being in front.",
-    real: "Everything on Hither's page is true from this end too. Astronauts who have seen Earth from outside say that it changed them. This is the closest that we could get you to it on foot.",
+    real: "Pluto and its biggest moon really do hold each other like this, face to face, so neither ever rises or sets for the other. Astronauts who have seen Earth from outside say that it changed them. This is the closest that we could get you to it on foot.",
     bent: "It is a planet wide, and we made it a morning's walk. Nobody on Yon has complained.",
     bring: &[
         ("Canteen", "for the Mirror, by day"),
@@ -49,7 +49,7 @@ pub static PAGES: Pages = Pages {
 };
 
 const LIVES: &[Life] = &[
-    Life { id: "post", name: "Slow post", kind: Being::Creature, model: "slow-post", needs: &[("carries the seed of", "garden")], steps: &[] },
+    Life { id: "post", name: "The slow post", kind: Being::Creature, model: "slow-post", needs: &[("carries the seed of", "garden")], steps: &[] },
     Life {
         id: "goldback",
         name: "Goldbacks",
@@ -77,7 +77,7 @@ const LIVES: &[Life] = &[
         name: "Leaning trees",
         kind: Being::Plant,
         model: "lean-tree",
-        needs: &[("came as seed by", "post")],
+        needs: &[("came here as seed with", "post")],
         steps: &[
             seen("lean-tree-1", "Leaning trees", "lean-tree", "The whole tree is leaning, like somebody in the back row."),
             Moment {
@@ -100,7 +100,7 @@ const LIVES: &[Life] = &[
         name: "Gardens from Hither",
         kind: Being::Plant,
         model: "source",
-        needs: &[("came as seed by", "post")],
+        needs: &[("came here as seed with", "post")],
         steps: &[
             seen("garden-1", "Gardens from Hither", "source", "Blue flowers in a gold place, planted in rows, by somebody who had to guess where you would walk."),
             Moment {
@@ -122,7 +122,7 @@ const LIVES: &[Life] = &[
         name: "The second shift",
         kind: Being::Snake,
         model: "yon",
-        needs: &[("used to carry the letters for", "post")],
+        needs: &[("did the job before", "post")],
         steps: &[
             Moment { range: 14.0, ..seen("second-shift-1", "The second shift", "yon", "Gold, dry, and up very late, or very early, depending on which of you is right.") },
             Moment {

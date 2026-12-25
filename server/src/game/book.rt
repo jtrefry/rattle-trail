@@ -62,7 +62,8 @@ pub struct Life {
     /// What the page draws, and what somebody has to be near: a creature or a
     /// kind of thing by its name, a snake by its finish, or one of `NEARBY`.
     pub model: &'static str,
-    /// Who it depends on, and how, such as `("eats", "bell")`.
+    /// Who it depends on, and how, such as `("eat", "bell")`. `ties.rt` makes
+    /// sentences of it.
     pub needs: &'static [(&'static str, &'static str)],
     /// The steps that are not among the world's own moments. One that is
     /// there, with the same id, takes the place of one here.
@@ -395,14 +396,17 @@ fn life_json(world: &World, life: &Life, lives: &[Life], profile: &Profile) -> S
             out.str("wobble", moment.wobble);
         }
         // Who it depends on is part of how it lives, so it comes with watching.
-        let needs = life.needs.iter().filter(|_| step > 1).map(|(how, id)| {
+        // Somebody can lean on a rock too, and a rock has no page.
+        let needs = life.needs.iter().filter(|_| step > 1).filter_map(|(how, id)| {
+            let other = lives.iter().find(|other| other.id == *id)?;
             let mut out = Out::new();
-            out.str("how", how);
-            if let Some(other) = lives.iter().find(|other| other.id == *id).filter(|other| steps_known(world, other, profile) > 0) {
+            out.str("how", &life.does(how));
+            if steps_known(world, other, profile) > 0 {
                 out.str("id", other.id);
                 out.str("name", &someone(other.name));
+                out.str("back", &other.has_done(how));
             }
-            out.finish()
+            Some(out.finish())
         });
         out.raw("needs", &array(&needs.collect::<Vec<_>>()));
     }

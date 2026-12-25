@@ -21,10 +21,13 @@ flowchart LR
 
 - **Only what somebody has found.** A world has a page once a player has been there, a creature once a player has met it, and a place is listed once a player has stood in it. Anything else is a 404, exactly like an address that was never real. The valley always has a page, because everybody starts there.
 - **Nothing that is better in person.** A page has the first two steps in knowing a creature, never the third. Who depends on whom comes with the second step, as in a player's own journal. It has a story's name and its question, never a piece of the answer. Secrets, endings, and the last world are never on the website, and neither is the snake in the deckchair.
-- **Nobody by name.** `found.rt` counts how many players found a thing, each of them once, and keeps no names.
+- **No other world by name** until somebody has been there. Hither and Yon speak of each other, so each says "next door" of the other while that one is not found (`quiet` in `website.rt`).
+- **Nobody by name.** `found.rt` counts how many players found a thing, each of them once, and keeps no names. Whoever was the first to understand a creature may put their name in the journal of the game, and it is not here either.
 - **Nothing at all while `WORLDS` is off.**
 
-A test in `website.rt` reads every page with everything found, and looks for each secret in it.
+Tests in `website.rt` read every page, with everything found and with one world found, and look for each secret, each other world, and the name of a player who agreed to be named.
+
+"Who depends on whom" comes from `needs` in a world's `pages.rt`, such as `("eat the seed of", "pine")` for deer mice. `ties.rt` makes sentences of it for both pages, here and in the journal: "They eat the seed of ponderosa pines", and "Deer mice eat their seed".
 
 ## Add a page
 
@@ -37,6 +40,6 @@ node tools/pictures/take.mjs vesper-pacer
 
 The tool starts a practice server of its own, walks through the rings, puts a camera there, and writes `public/journal/vesper-pacer.webp` and a small one. `vesper` is the wide picture of that world, `vesper-` is everybody on it, and no name at all takes every picture there is. The tool says who is not there yet. Without a picture, the page is there and has none.
 
-Look at what you took before you keep it: creatures walk, and fog moves, so the same shot is a little different each time. A snake's rattle has to be in the picture. Take a world's pictures again when the way it is drawn changes.
+Look at what you took before you keep it, and keep nothing that is poor: a page looks better with no picture. Then say in `shots.mjs` why it has none. Pictures change by themselves, too: creatures walk, and fog moves, so the same shot is a little different each time. A snake's rattle has to be in the picture. Take a world's pictures again when the way it is drawn changes.
 
 Search engines find the pages through `/sitemap.xml`. Only the real trail has a `/robots.txt` that lets them in.

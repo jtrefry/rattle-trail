@@ -11,17 +11,24 @@
 //! A guest sees the world, and keeps what they carry home. They earn no way
 //! back, and no snake there gives them venom, because the next tonic would
 //! be a way on. So the journey is still theirs to make. Both are paid when
-//! the guest gets home, a few times a day, and only for a real walk.
+//! the guest gets home, a few times a day, and only for a real walk that the
+//! two of them had together.
 
-use super::legend::{pay, Profile};
+use super::legend::pay;
+use super::longest::Watch;
 use super::moments::{Gives, Kind, Moment};
 use super::out::Out;
 use super::state::{Game, Key, Player};
 use super::trip::{leads, opens};
+use super::util::dist;
 use super::worlds::{named, of, Ring, World, WORLDS};
 
-/// A walk shorter than this, in seconds away from free air, pays nobody.
+/// A walk shorter than this, in seconds away from camp beside the guide, pays
+/// nobody. Nor does one that was mostly alone.
 const REAL_WALK: f64 = 60.0;
+const MOSTLY: f64 = 0.5;
+/// Beside each other: near enough to see what the other one points at.
+const BESIDE: f64 = 25.0;
 /// Guests that pay a guide each day, and trips that pay a guest.
 const PAID_A_DAY: f64 = 5.0;
 /// The same two people are paid together this often in a day.
@@ -120,15 +127,28 @@ impl Game {
         self.rope_of(guide).filter(|rope| rope.guide == guide).map(|rope| rope.guest)
     }
 
-    /// Say where a new guest is, and whose guest.
-    pub fn greet_guest(&mut self, guest: Key, guide: &str) {
-        let Some(world) = self.player(guest).map(|player| of(player.b.at).name) else { return };
+    /// Say where a new guest is, and whose guest. The guide hears what a
+    /// guide is for.
+    pub fn greet_guest(&mut self, guest: Key, with: Key) {
+        let Some((name, world)) = self.player(guest).map(|player| (player.name.clone(), of(player.b.at).name)) else { return };
+        let Some(guide) = self.player(with).map(|player| player.name.clone()) else { return };
         self.recount(
             guest,
             &format!("A guest on {world}"),
             &format!("One sip from {guide}'s vial, and you are through. The ring here always takes you home. To come back without a guide, you brew a tonic of your own."),
             "nobody asked us if we wanted guests",
         );
+        self.notice(with, &format!("Stay beside {name}. You are both thanked at home, for a walk together"));
+    }
+
+    /// Whether this guest is out on a walk with the guide who brought them. A
+    /// guide who waits at camp is not on it.
+    pub fn guided(&self, guest: &Player) -> bool {
+        let Some(guide) = guest.trip.as_ref().and_then(|trip| trip.guide.as_deref()) else { return false };
+        let world = of(guest.b.at);
+        self.players.iter().any(|other| {
+            other.account == guide && other.key != guest.key && other.hiker() && !other.finished && dist(other.b.at, guest.b.at) <= BESIDE && !world.haven(other.b.at)
+        })
     }
 
     /// Venom is the way on, so a snake gives a guest none. True if that is
@@ -147,28 +167,45 @@ impl Game {
         true
     }
 
-    /// A guest is home. Both are paid, if they truly went somewhere.
-    pub fn guest_home(&mut self, key: Key, guide: &str, walked: f64) {
+    /// A guest is home. Both are paid, if they truly went somewhere together.
+    /// If not, both are told why.
+    pub fn guest_home(&mut self, key: Key, guide: &str, watch: &Watch) {
         let Some((account, name)) = self.player(key).map(|player| (player.account.clone(), player.name.clone())) else { return };
-        if walked < REAL_WALK {
-            return self.notice(key, "Home already? A guide is thanked for a real walk");
-        }
         let with = self.players.iter().find(|player| player.account == guide).map(|player| player.key);
+        let short = if watch.walked < REAL_WALK {
+            "Thanks are for a real walk, a minute or more"
+        } else if watch.guided < REAL_WALK.max(watch.walked * MOSTLY) {
+            "Thanks are for a walk together, and most of that one was alone"
+        } else {
+            ""
+        };
+        if !short.is_empty() {
+            self.notice(key, &format!("Home again. {short}"));
+            if let Some(with) = with {
+                self.notice(with, &format!("{name} is home. {short}"));
+            }
+            return;
+        }
         let mut mine = self.profile(&account);
         let mut theirs = self.profile(guide);
-        let pair = mine.help(guide) <= PAID_A_PAIR && theirs.help(&account) <= PAID_A_PAIR;
-        let paid = |profile: &mut Profile, count: &str| profile.help(count) <= PAID_A_DAY && pair;
-        let (for_guest, for_guide) = (paid(&mut mine, GUESTED), paid(&mut theirs, GUIDED));
+        let (one, other) = (mine.help(guide), theirs.help(&account));
+        let pair = one <= PAID_A_PAIR && other <= PAID_A_PAIR;
+        // A walk that these two are not paid for uses up nothing of the day.
+        let for_guest = pair && mine.help(GUESTED) <= PAID_A_DAY;
+        let for_guide = pair && theirs.help(GUIDED) <= PAID_A_DAY;
         self.keep_profile(&account, &mine);
         self.keep_profile(guide, &theirs);
+        let limit = if pair { format!("{PAID_A_DAY} walks like this are thanked in a day") } else { "The same two are thanked twice in a day".to_owned() };
         if for_guest {
             self.deed(key, &[("guest", 1.0)], pay(80.0, 15.0), "Home again, with a guide");
+        } else {
+            self.notice(key, &format!("Home again. {limit}, so this one was for the walk"));
         }
         let Some(with) = with else { return };
         if for_guide {
             self.deed(with, &[("guide", 1.0)], pay(150.0, 30.0), &format!("You showed {name} the way, and home again"));
         } else {
-            self.notice(with, &format!("{name} is home. That is all the thanks there is today"));
+            self.notice(with, &format!("{name} is home. {limit}, so this one was for the walk"));
         }
     }
 
@@ -273,16 +310,28 @@ mod tests {
         of(game.player(key).unwrap().b.at).id
     }
 
-    /// Walk a guest about for this many seconds, and back to the ring.
-    fn walk(game: &mut Game, seconds: i32) {
+    /// Walk a guest about for this many seconds, and back to the ring. The
+    /// guide is this many meters farther out, or waits at camp.
+    fn stroll(game: &mut Game, seconds: i32, guide: Option<f64>) {
         let camp = of(game.player(GUEST).unwrap().b.at).far.unwrap().camp;
         for i in 0..=seconds {
             game.now += 1000.0;
-            game.player_mut(GUEST).unwrap().b.at = pt(camp.x + 20.0 + 5.0 * f64::from(i % 6), camp.z);
+            let at = pt(camp.x + 20.0 + 5.0 * f64::from(i % 6), camp.z);
+            game.player_mut(GUEST).unwrap().b.at = at;
+            game.player_mut(GUIDE).unwrap().b.at = guide.map_or(camp, |away| pt(at.x + away, at.z));
             game.breathe(GUEST);
         }
         game.player_mut(GUEST).unwrap().b.at = pt(camp.x, camp.z - 4.0);
         game.breathe(GUEST);
+    }
+
+    fn walk(game: &mut Game, seconds: i32) {
+        stroll(game, seconds, Some(3.0));
+    }
+
+    /// What a player was told since the last time.
+    fn heard(game: &Game, key: Key, words: &str) -> bool {
+        game.outbox.iter().any(|effect| matches!(effect, Effect::Send(to, text) if *to == key && text.contains(words)))
     }
 
     fn paid(game: &mut Game) -> (bool, bool) {
@@ -350,12 +399,60 @@ mod tests {
         assert!(game.ropes.is_empty());
     }
 
+    /// Only being out together is guiding, whatever the air is like.
+    #[test]
+    fn a_guide_is_paid_for_the_walk_and_not_for_the_ring() {
+        // Beside them, at camp the whole time, and off on a walk of their own.
+        for (guide, together) in [(Some(3.0), true), (Some(24.0), true), (None, false), (Some(60.0), false)] {
+            let mut game = ring();
+            tie(&mut game);
+            go(&mut game, GUIDE, "vesper");
+            stroll(&mut game, 100, guide);
+            go(&mut game, GUEST, "valley");
+            let told = [GUIDE, GUEST].map(|key| heard(&game, key, "most of that one was alone"));
+            assert_eq!((told, paid(&mut game)), ([!together; 2], (together, together)), "{guide:?}");
+        }
+        // Most of it, and not all.
+        for (first, then, together) in [(80, 40, true), (80, 120, false), (40, 20, false)] {
+            let mut game = ring();
+            tie(&mut game);
+            go(&mut game, GUIDE, "vesper");
+            stroll(&mut game, first, Some(3.0));
+            stroll(&mut game, then, None);
+            go(&mut game, GUEST, "valley");
+            assert_eq!(paid(&mut game), (together, together), "{first} and {then}");
+        }
+        // Over the fog on Plume, nobody uses any air. It is still a walk.
+        let mut game = ring();
+        tie(&mut game);
+        go(&mut game, GUIDE, "plume");
+        let high = named("plume").unwrap().rings.iter().map(|ring| ring.at).fold(RING, |a, b| if b.x > a.x { b } else { a });
+        for i in 0..100 {
+            game.now += 1000.0;
+            for key in [GUIDE, GUEST] {
+                game.player_mut(key).unwrap().b.at = pt(high.x - 60.0 + 5.0 * f64::from(i % 6), high.z);
+            }
+            game.breathe(GUEST);
+        }
+        let watch = &game.player(GUEST).unwrap().trip.as_ref().unwrap().watch;
+        assert_eq!((watch.seconds, watch.walked > 90.0, watch.guided > 90.0), (0.0, true, true));
+    }
+
     #[test]
     fn the_last_ring_takes_no_guest() {
         for tied in [true, false] {
             let mut game = ring();
             if tied {
                 tie(&mut game);
+                // It is not among the stones, and nobody is left behind by mistake.
+                let mut seen = Out::new();
+                game.trip_fields(&mut seen, game.player(GUIDE).unwrap());
+                let seen = seen.finish();
+                assert!(seen.contains("\"to\":\"yon\"") && !seen.contains("\"to\":\"hall\""));
+                go(&mut game, GUIDE, "hall");
+                assert_eq!((world(&game, GUIDE), world(&game, GUEST)), ("valley", "valley"));
+                assert!(heard(&game, GUIDE, "Untie first") && game.tied_to(GUIDE).is_some());
+                say(&mut game, GUIDE, "{\"type\":\"tie\",\"whom\":\"\"}");
                 go(&mut game, GUIDE, "hall");
                 assert_eq!((world(&game, GUIDE), world(&game, GUEST)), ("hall", "valley"));
                 continue;
@@ -394,6 +491,8 @@ mod tests {
         assert_eq!(trip(80), (true, true));
         // The same two again.
         assert_eq!(trip(80), (false, false));
+        assert_eq!(trip(80), (false, false));
+        assert_eq!((game.profile("aa").help(GUIDED), game.profile("bb").help(GUESTED)), (3.0, 3.0));
         game.now += 86_400_000.0;
         for key in [GUIDE, GUEST] {
             game.player_mut(key).unwrap().seen_at = game.now;
@@ -413,7 +512,7 @@ mod tests {
         game.join(GUEST, "bb", &data, Known::default());
         let trip = game.player(GUEST).unwrap().trip.as_ref().unwrap();
         assert_eq!(trip.guide.as_deref(), Some("aa"));
-        assert!(trip.watch.total >= 60.0);
+        assert!(trip.watch.walked >= 60.0 && trip.watch.guided >= 60.0);
     }
 
     #[test]
