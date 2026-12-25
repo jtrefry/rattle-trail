@@ -63,4 +63,4 @@ Each world's folder opens with a short note: what is here, where to start readin
 
 ## When secrets appear
 
-A world's code is merged before it is published, so readers may know a secret a little before anybody can do it. That is fine: they get to be first through the door. Until a world is being built, its secrets stay in the private planning file.
+A world's code is merged before it is published, so readers may know a secret a little before anybody can do it. That is fine: they get to be first through the door. The plans for them are in this repository too, and nothing links to them.

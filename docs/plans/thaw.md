@@ -1,6 +1,6 @@
 # Thaw, where time comes in sizes
 
-Status: a proposal. Nothing here is built, and names can change. It follows [the universe](universe.md) and [the big picture](big-picture.md). Its secrets are in the private file until it is built.
+Status: a proposal. Nothing here is built, and names can change. It follows [the universe](universe.md) and [the big picture](big-picture.md).
 
 ![Map of Thaw in two halves, winter and summer: the same ten places, frozen on one side and in flower on the other.](../images/maps/thaw.svg)
 

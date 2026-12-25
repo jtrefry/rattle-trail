@@ -1,6 +1,6 @@
 # Umbra, where you see with your ears
 
-Status: a proposal. Nothing here is built, and names can change. It follows [the universe](universe.md) and [the big picture](big-picture.md). Its secrets are in the private file until it is built.
+Status: a proposal. Nothing here is built, and names can change. It follows [the universe](universe.md) and [the big picture](big-picture.md).
 
 ![Map of Umbra under a huge striped planet, with three small moons, breathing vents, and a spiral galaxy that appears in the dark.](../images/maps/umbra.svg)
 

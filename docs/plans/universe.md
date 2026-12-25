@@ -2,7 +2,7 @@
 
 Status: a proposal. Nothing here is built, and names can change.
 
-These are the rules every world follows. The first world is [Vesper](vesper.md). Secrets are in a private file while we plan. Once a world is built, they are [in the code](code-secrets.md) for anyone who looks.
+These are the rules every world follows. The first world is [Vesper](vesper.md). Secrets are not on these pages, but they are [in this repository](code-secrets.md), for anyone who looks.
 
 ## The idea
 
@@ -117,7 +117,7 @@ A world is ready to build when its page answers all of these:
 13. What it sends back to the valley
 14. Its story: one funny question, five pieces, and an ending you do
 15. Its journal pages, by the rules in [stories](stories.md)
-16. At least ten secrets, in the private file
+16. At least ten secrets
 
 ## The other worlds
 

@@ -1,6 +1,6 @@
 # Hither and Yon, where you are somebody else's sky
 
-Status: a proposal. Nothing here is built, and names can change. It follows [the universe](universe.md) and [the big picture](big-picture.md). Its secrets are in the private file until it is built.
+Status: a proposal. Nothing here is built, and names can change. It follows [the universe](universe.md) and [the big picture](big-picture.md).
 
 ![Two worlds facing each other: Hither above and Yon below, five places on each, and two suns.](../images/maps/twins.svg)
 

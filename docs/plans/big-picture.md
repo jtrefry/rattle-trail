@@ -31,7 +31,7 @@ If a feature does not fit a row of that table, we do not build it.
 
 ## The story
 
-Somebody has been to every world just before you, and the last ring shows who. The outline is in [stories](stories.md#the-one-story). Until the last world is built, its answer is in the private file.
+Somebody has been to every world just before you, and the last ring shows who. The outline is in [stories](stories.md#the-one-story). The answer is not on this page. It is somewhere in this repository.
 
 ## The worlds
 

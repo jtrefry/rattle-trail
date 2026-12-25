@@ -1,6 +1,6 @@
 # Stories, and the journal that tells them
 
-Status: a proposal. Nothing here is built. It goes with [the big picture](big-picture.md). Each story's question is here. The answers are in a private file until each world is built, and then in the code for anyone who looks.
+Status: a proposal. Nothing here is built. It goes with [the big picture](big-picture.md). Each story's question is here. The answers are in this repository, for anyone who looks.
 
 ## How a story works
 

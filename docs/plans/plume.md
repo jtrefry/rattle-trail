@@ -1,6 +1,6 @@
 # Plume, where the air is an ocean
 
-Status: a proposal. Nothing here is built, and names can change. It follows [the universe](universe.md) and [the big picture](big-picture.md). Its secrets are in the private file until it is built.
+Status: a proposal. Nothing here is built, and names can change. It follows [the universe](universe.md) and [the big picture](big-picture.md).
 
 ![Side view of Plume: a dark fog floor, giant trunks rising through three layers of forest, and open sky where great slow animals swim.](../images/maps/plume.svg)
 
