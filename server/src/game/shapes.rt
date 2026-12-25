@@ -639,6 +639,7 @@ struct You {
     jumpUntil: f64,
     /// Meters above the ground, if it is not a jump.
     up: Option<f64>,
+    along: Option<Along>,
     climbing: bool,
     bites: f64,
     stagger: Option<Stagger>,
@@ -811,7 +812,8 @@ struct There {
     phase: f64,
     /// Numbers that change with its clock. Its own file says what they are.
     dials: Vec<f64>,
-    creatures: Vec<(f64, f64)>,
+    /// Where each is, and how far above the ground.
+    creatures: Vec<(f64, f64, f64)>,
     /// Which sources of air are full, for this player.
     full: Vec<f64>,
     scenes: Vec<Scene>,
@@ -900,10 +902,34 @@ pub struct Realm {
     sources: Vec<(f64, f64)>,
     places: Vec<PlaceSeen>,
     creatures: Vec<String>,
+    rides: Vec<Ride>,
     scenes: Vec<SceneLaid>,
     /// The valley's is 1.
     gravity: f64,
     things: Vec<Things>,
+}
+
+#[derive(Schema)]
+/// A creature that lets people come along.
+struct Ride {
+    /// Its place in the list of creatures.
+    which: f64,
+    /// What to say while it lasts.
+    says: String,
+    /// Where there is room: meters to its left, and ahead of its middle.
+    places: Vec<(f64, f64)>,
+    /// Whoever goes along hangs in the air, and does not walk.
+    hangs: bool,
+    /// `shade`, `warmth`, `air`, `speed`, `path`, or `light`.
+    gives: Vec<String>,
+}
+
+#[derive(Schema)]
+/// Who goes along with a creature: which of the world's rides, and which
+/// place beside it.
+struct Along {
+    ride: f64,
+    place: f64,
 }
 
 #[derive(Schema)]
@@ -1077,6 +1103,7 @@ struct Hiker {
     jumpUntil: f64,
     /// Meters above the ground, if it is not a jump.
     up: Option<f64>,
+    along: Option<Along>,
     bites: f64,
     fallAge: Option<f64>,
     stagger: Option<Stagger>,
@@ -1117,6 +1144,7 @@ struct SnakeSeen {
     jumpUntil: f64,
     /// Meters above the ground, if it is not a jump.
     up: Option<f64>,
+    along: Option<Along>,
     hidden: bool,
     rattled: bool,
     eating: bool,

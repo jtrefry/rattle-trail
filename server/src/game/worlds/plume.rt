@@ -12,6 +12,7 @@ use super::{near_line, Air, Area, Creature, Den, Door, Far, Place, Ring, Site, W
 use crate::game::goods::{find, Place as Where, Set};
 use crate::game::land::{scatter, thing, Scatter, Thing};
 use crate::game::moments::{moment, At, Gives, Kind, Moment, When};
+use crate::game::rides::{in_the_way, roads, Gift, Ride};
 use crate::game::util::{dist, Pt};
 use std::f64::consts::TAU;
 
@@ -64,6 +65,18 @@ fn wind(now: f64) -> f64 {
     (TAU * breaths(now)).sin()
 }
 
+/// It combs the air as it goes, so the air behind it is clean. Its tail
+/// streams out there, and there is enough of it for four.
+const DRIFTER: Ride = Ride {
+    which: 0,
+    act: "Ride its wake",
+    says: "In the Drifter's wake",
+    reach: 11.0,
+    places: &[(0.0, -7.0), (1.3, -8.2), (-1.3, -8.2), (0.0, -9.6)],
+    hangs: Some(1.6),
+    gives: &[Gift::Air, Gift::Speed],
+};
+
 pub static WORLD: World = World {
     id: "plume",
     name: "Plume",
@@ -98,6 +111,7 @@ pub static WORLD: World = World {
             Creature { id: "drifter", name: "A Drifter" },
             Creature { id: "snowherd", name: "A Snowherd" },
         ],
+        rides: &[DRIFTER, Ride { which: 1, ..DRIFTER }],
         dens: &[
             // The floor. They have landed, and would like you to have seen it.
             Den { at: at(-372.0, -30.0), hunts: true, size: 1.0 },
@@ -388,9 +402,10 @@ pub fn things() -> Vec<Thing> {
         thing("cup", at(-106.0, 22.0), 0.0),
     ];
     out.extend(hollow_trunk());
-    let keep = keep();
+    let (keep, roads) = (keep(), roads(Site::Plume, &WORLD));
     let mut grow = |seed: u32, kind: &'static str, count: u32, over: Area, wide: f64, sizes: (f64, f64), clear: f64| {
-        out.extend(scatter(&Scatter { seed, kind, count, over, wide, sizes }, &ROOTS, &keep, clear));
+        let grown = scatter(&Scatter { seed, kind, count, over, wide, sizes }, &ROOTS, &keep, clear);
+        out.extend(grown.into_iter().filter(|thing| !in_the_way(&roads, thing)));
     };
     let floor = Area { west: X - 580.0, east: X + 222.0, north: -190.0, south: 190.0 };
     let roof = Area { west: X + 250.0, east: X + 590.0, north: -190.0, south: 190.0 };
@@ -469,13 +484,30 @@ pub fn full(source: usize, used: f64, now: f64) -> bool {
     now - (since - since.floor()) * BREATH > used
 }
 
+/// How often the Drifters have been round, which is once in each breath. They
+/// graze while the forest breathes in, hardly moving, and when it breathes
+/// out they let the warm wind take them.
+fn rounds(now: f64) -> f64 {
+    const GRAZING: f64 = 0.2;
+    let whole = breaths(now).floor();
+    let part = breaths(now) - whole;
+    let glided = if part < 0.5 { 0.5 - 0.5 * (TAU * part).cos() } else { 1.0 };
+    whole + GRAZING * part + (1.0 - GRAZING) * glided
+}
+
+/// How high above the ground a Drifter swims. It keeps clear of the fog.
+pub fn high(which: usize, now: f64) -> f64 {
+    if which > 1 { 0.0 } else { 6.0 + 8.0 * (0.5 - 0.5 * (TAU * breaths(now)).cos()) }
+}
+
 /// The Drifters swim round and round between the trunks. A Snowherd goes up
 /// and down one furrow, from the end of the root to the far side of the snow.
 pub fn creature(which: usize, now: f64) -> Pt {
     let turn = TAU * now / DAY;
+    let round = TAU * rounds(now);
     match which {
-        0 => at(40.0 + 150.0 * turn.cos(), 54.0 * turn.sin()),
-        1 => at(-215.0 - 105.0 * turn.cos(), 14.0 + 62.0 * turn.sin()),
+        0 => at(40.0 + 150.0 * round.cos(), -14.0 + 74.0 * round.sin()),
+        1 => at(-215.0 - 105.0 * round.cos(), 14.0 + 62.0 * round.sin()),
         _ => {
             let away = 0.5 - 0.5 * (turn * 8.0).cos();
             at(-356.0 - 78.0 * away, -7.0 - 10.0 * away)

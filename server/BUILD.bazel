@@ -32,6 +32,7 @@ BUILDS = [
             "game-morph-tests",
             "game-pack-tests",
             "game-records-tests",
+            "game-rides-tests",
             "game-shapes-tests",
             "game-store-tests",
             "game-talk-tests",
@@ -92,6 +93,7 @@ BUILDS = [
             "game-morph-tests",
             "game-pack-tests",
             "game-records-tests",
+            "game-rides-tests",
             "game-shapes-tests",
             "game-store-tests",
             "game-talk-tests",
@@ -129,7 +131,7 @@ BUILDS = [
 
 rattle_test(
     name = "trail_server_test",
-    size = "small",
+    size = "medium",
     crate = ":trail_server",
     proved = False,
 )

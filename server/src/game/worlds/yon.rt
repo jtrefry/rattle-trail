@@ -59,6 +59,7 @@ pub static WORLD: World = World {
         sources: &GARDENS,
         gulp: 40.0,
         creatures: &[Creature { id: "slow-post", name: "The slow post" }],
+        rides: &[],
         dens: &[
             // The night shift. It has just got off to sleep.
             Den { at: at(84.0, 26.0), hunts: true, size: 1.0 },

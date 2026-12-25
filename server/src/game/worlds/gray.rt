@@ -63,6 +63,7 @@ pub static WORLD: World = World {
         sources: &[Pt { x: X + 80.0, z: 0.0 }],
         gulp: 60.0,
         creatures: &[Creature { id: "walker", name: "A walker" }],
+        rides: &[],
         dens: &[Den { at: Pt { x: X + 60.0, z: 10.0 }, hunts: true, size: 1.0 }],
         finishes: &[],
         set: None,

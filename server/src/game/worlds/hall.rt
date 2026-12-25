@@ -62,6 +62,7 @@ pub static WORLD: World = World {
         sources: &[],
         gulp: 0.0,
         creatures: &[Creature { id: "robot", name: "The robot" }],
+        rides: &[],
         dens: &[],
         finishes: &[],
         set: None,

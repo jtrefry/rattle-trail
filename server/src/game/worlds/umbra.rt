@@ -12,6 +12,7 @@ use super::{Air, Area, Creature, Den, Door, Far, Place, Ring, Site, Walls, World
 use crate::game::goods::{find, Place as Where, Set};
 use crate::game::land::{scatter, thing, Scatter, Thing};
 use crate::game::moments::{moment, At, Gives, Kind, Moment, When};
+use crate::game::rides::{in_the_way, roads, Gift, Ride};
 use crate::game::util::Pt;
 use std::f64::consts::{PI, TAU};
 
@@ -107,6 +108,17 @@ fn breath(x: f64, now: f64) -> f64 {
     (beats - beats.floor()) * BEAT
 }
 
+/// On either side of one, a little back, where its taps light the ground.
+const TAPPER: Ride = Ride {
+    which: 0,
+    act: "Walk with the herd",
+    says: "With the Tappers",
+    reach: 7.0,
+    places: &[(2.0, -0.6), (-2.0, -0.6)],
+    hangs: None,
+    gives: &[Gift::Light],
+};
+
 pub static WORLD: World = World {
     id: "umbra",
     name: "Umbra",
@@ -142,6 +154,7 @@ pub static WORLD: World = World {
             Creature { id: "tapper", name: "A Tapper" },
             Creature { id: "hush", name: "A Hush" },
         ],
+        rides: &[TAPPER, Ride { which: 1, ..TAPPER }, Ride { which: 2, ..TAPPER }],
         dens: &[
             Den { at: at(-110.0, 12.0), hunts: true, size: 1.0 },
             Den { at: at(-158.0, -54.0), hunts: false, size: 1.0 },
@@ -438,9 +451,10 @@ pub fn things() -> Vec<Thing> {
         out.push(pipe);
     }
     out.extend(seats().into_iter().map(|at| thing("hollow", at, 0.0)));
-    let keep = keep();
+    let (keep, roads) = (keep(), roads(Site::Umbra, &WORLD));
     let mut grow = |seed: u32, kind: &'static str, count: u32, over: Area, wide: f64, sizes: (f64, f64)| {
-        out.extend(scatter(&Scatter { seed, kind, count, over, wide, sizes }, &TRAILS, &keep, 3.6));
+        let grown = scatter(&Scatter { seed, kind, count, over, wide, sizes }, &TRAILS, &keep, 3.6);
+        out.extend(grown.into_iter().filter(|thing| !in_the_way(&roads, thing)));
     };
     grow(61, "moss-tree", 130, Area::around(QUIET, 42.0, 42.0), 0.5, (0.9, 1.7));
     grow(62, "moss", 260, Area::around(QUIET, 44.0, 44.0), 0.0, (0.6, 1.5));
@@ -510,7 +524,7 @@ pub fn creature(which: usize, now: f64) -> Pt {
     }
     // Each is a little behind the one before, and to one side.
     let behind = turn - 0.045 * which as f64;
-    at(178.0 + 105.0 * (behind * 2.0).sin(), -30.0 + 16.0 * (behind * 3.0).cos() + 4.0 * which as f64)
+    at(178.0 + 105.0 * (behind * 2.0).sin(), -40.0 + 15.0 * (behind * 3.0).cos() + 4.0 * which as f64)
 }
 
 #[cfg(test)]

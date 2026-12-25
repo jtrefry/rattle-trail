@@ -12,6 +12,7 @@ use super::{Air, Area, Creature, Den, Door, Far, Place, Ring, Site, Walls, World
 use crate::game::goods::{find, Place as Where, Set};
 use crate::game::land::{scatter, thing, Scatter, Thing};
 use crate::game::moments::{moment, At, Gives, Kind, Moment, When};
+use crate::game::rides::{in_the_way, roads, Gift, Ride};
 use crate::game::util::{dist, Pt};
 use std::f64::consts::{PI, TAU};
 
@@ -59,6 +60,17 @@ const fn minutes(from: f64, to: f64) -> When {
 }
 const WHILE_FROZEN: When = minutes(FREEZE, BREAK);
 
+/// One behind the other, in its footprints, and out of the wind.
+const HAULER: Ride = Ride {
+    which: 0,
+    act: "Walk in its footprints",
+    says: "In the Hauler's footprints",
+    reach: 8.0,
+    places: &[(0.0, -3.2), (0.3, -4.5), (-0.3, -5.8), (0.0, -7.1)],
+    hangs: None,
+    gives: &[Gift::Path, Gift::Warmth],
+};
+
 pub static WORLD: World = World {
     id: "thaw",
     name: "Thaw",
@@ -94,6 +106,7 @@ pub static WORLD: World = World {
             Creature { id: "clink", name: "A Clink" },
             Creature { id: "mound", name: "The Long Mound" },
         ],
+        rides: &[HAULER, Ride { which: 1, ..HAULER }],
         dens: &[
             Den { at: at(-66.0, 42.0), hunts: false, size: 1.0 },
             Den { at: at(-196.0, -26.0), hunts: true, size: 1.0 },
@@ -390,10 +403,10 @@ pub fn things() -> Vec<Thing> {
         Thing { size: 1.35, ..thing("larch", at(-58.0, -23.0), 0.5) },
     ];
     out.extend(CUPS.iter().map(|at| thing("cup", *at, 0.0)));
-    let keep = keep();
+    let (keep, roads) = (keep(), roads(Site::Thaw, &WORLD));
     let mut grow = |seed: u32, kind: &'static str, count: u32, over: Area, wide: f64, sizes: (f64, f64)| {
-        let all = scatter(&Scatter { seed, kind, count, over, wide, sizes }, &TRAILS, &keep, 4.0);
-        out.extend(all.into_iter().filter(|thing| !lake(thing.at)));
+        let grown = scatter(&Scatter { seed, kind, count, over, wide, sizes }, &TRAILS, &keep, 4.0);
+        out.extend(grown.into_iter().filter(|thing| !lake(thing.at) && !in_the_way(&roads, thing)));
     };
     grow(31, "larch", 150, Area::around(at(-60.0, 0.0), 250.0, 150.0), 0.4, (0.7, 1.4));
     grow(32, "larch", 120, Area::around(at(320.0, 0.0), 130.0, 150.0), 0.4, (0.7, 1.5));
@@ -501,7 +514,7 @@ pub fn creature(which: usize, now: f64) -> Pt {
             } else {
                 // All summer they graze on the west side.
                 let turn = 2.0 * TAU * share(minute - BREAK, FREEZE - BREAK);
-                at(54.0 - 34.0 * turn.sin(), z - 26.0 * (1.0 - turn.cos()))
+                at(54.0 - 26.0 * turn.sin(), z - 26.0 * (1.0 - turn.cos()))
             }
         }
         2 => {

@@ -23,6 +23,7 @@ pub mod yon;
 use super::goods::Set;
 use super::land::{Land, Thing};
 use super::moments::Moment;
+use super::rides::Ride;
 use super::state::{Game, Key};
 use super::util::{clamp, dist, pt, Pt};
 use mines::Shaft;
@@ -86,6 +87,8 @@ pub struct Far {
     pub sources: &'static [Pt],
     pub gulp: f64,
     pub creatures: &'static [Creature],
+    /// Which of them let people come along.
+    pub rides: &'static [Ride],
     pub dens: &'static [Den],
     /// How a snake looks here: the first area that holds it.
     pub finishes: &'static [(Area, &'static str)],
@@ -261,6 +264,14 @@ impl Site {
             Site::Hither => hither::creature(which, now),
             Site::Yon => yon::creature(which, now),
             Site::Hall => hall::creature(which, now),
+        }
+    }
+
+    /// How far above the ground a creature is, in meters.
+    pub fn high(self, which: usize, now: f64) -> f64 {
+        match self {
+            Site::Plume => plume::high(which, now),
+            _ => 0.0,
         }
     }
 

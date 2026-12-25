@@ -103,6 +103,7 @@ pub static WORLD: World = World {
         sources: &GARDENS,
         gulp: 40.0,
         creatures: &[Creature { id: "looker", name: "A Looker" }, Creature { id: "looker", name: "A Looker" }],
+        rides: &[],
         dens: &[
             // The day shift. It would rather be left alone to work.
             Den { at: at(118.0, 34.0), hunts: false, size: 1.0 },

@@ -750,6 +750,7 @@ impl Game {
             trip: None,
             health: Health::default(),
             outing: None,
+            along: None,
         };
         let playing = player.snake.as_ref().filter(|snake| snake.individual()).map(|snake| snake.id.clone());
         if let (true, Some(id)) = (self.practice, playing) {
@@ -813,6 +814,7 @@ impl Game {
     pub fn leave(&mut self, key: Key) {
         self.end_story(key);
         // Somebody who drops out of a far world can come back to it.
+        self.let_go(key);
         self.keep_trip(key);
         self.spill(key, "Left on the trail");
         if let Some(player) = self.player_mut(key) {
@@ -855,8 +857,14 @@ impl Game {
             self.update_staff(holder, kind == "jumpBite" || kind == "strike");
             return self.send_view(key);
         }
+        self.go_along();
         self.update_staff(key, false);
         if kind == "heartbeat" {
+            if self.player(key).map_or(false, |player| player.along.is_some()) {
+                // They are on the move, without a step of their own.
+                self.breathe(key);
+                self.follow_moments(key);
+            }
             let bond = self.player(key).and_then(|player| player.bond.as_ref()).map(|bond| bond.id.clone());
             if let Some(id) = bond {
                 if self.eligible(key, "snake", &id) {
@@ -953,6 +961,9 @@ impl Game {
                 player.b.stance =
                     if matches!(player.b.stance, Stance::Crouch) { Stance::Stand } else { Stance::Crouch };
             }
+            "jump" if player.ride().map_or(false, |ride| ride.hangs.is_some()) => {
+                self.steps_out(key);
+            }
             "jump" if player.hiker() && !matches!(player.b.water, Some(Water::Swim)) && now >= player.b.jump_until => {
                 player.b.stance = Stance::Stand;
                 player.jump(of(player.b.at).gravity, now);
@@ -1037,6 +1048,9 @@ impl Game {
             player.bond = None;
             if player.line.is_some() {
                 self.release(Angler::Player(key));
+            }
+            if self.steps_out(key) {
+                return;
             }
         }
         let Some(player) = self.player_mut(key) else { return };
@@ -1254,6 +1268,7 @@ impl Game {
         let bitten = by.and_then(|snake| self.snake_id(snake)).map(|id| (id.to_owned(), now));
         self.release_staff(key);
         self.release(Angler::Player(key));
+        self.let_go(key);
         let Some(at) = self.player(key).map(|player| player.b.at) else { return };
         self.noise(at, true);
         self.shaken(key);
@@ -1641,7 +1656,7 @@ impl Game {
     pub fn check_ambush(&mut self, key: Key) {
         let now = self.now;
         let Some(player) = self.player(key) else { return };
-        if player.finished || player.protected(now) {
+        if player.finished || player.let_be(now) {
             return;
         }
         for spot in self.snake_sites(player).clone() {
@@ -1665,7 +1680,7 @@ impl Game {
                 if !trodden && !a.hiding && a.target != Some(key) {
                     // Never move one chase once for every hiker nearby.
                     let busy = a.target.and_then(|target| self.player(target)).map_or(false, |target| {
-                        !target.finished && !target.protected(now) && near(target.b.at, b.at, 10.0)
+                        !target.finished && !target.let_be(now) && near(target.b.at, b.at, 10.0)
                     });
                     if busy {
                         continue;
@@ -2373,7 +2388,7 @@ impl Game {
                     continue;
                 }
                 self.follow_to_porch(key);
-            } else if player.hiker() && !player.protected(now) && self.hunted(player) {
+            } else if player.hiker() && !player.let_be(now) && self.hunted(player) {
                 let drill = player.drill;
                 self.check_ambush(key);
                 let at = self.player(key).map_or(at, |player| player.b.at);

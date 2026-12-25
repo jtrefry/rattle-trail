@@ -29,6 +29,7 @@ pub mod passages;
 #[cfg(test)]
 mod path;
 pub mod records;
+pub mod rides;
 pub mod room;
 pub mod roster;
 pub mod shade;

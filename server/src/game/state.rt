@@ -23,6 +23,7 @@ use super::longest::Longest;
 use super::look::Look;
 use super::omens::{Kind, Omen};
 use super::records::{Journal, Life};
+use super::rides::Along;
 use super::shapes::ToPlayer;
 use super::moments::{Scene, Signature};
 use super::morph::Away;
@@ -460,6 +461,8 @@ pub struct Player {
     pub health: Health,
     /// How this trip is going, for the Outfitter to tell.
     pub outing: Option<Outing>,
+    /// The creature they go along with.
+    pub along: Option<Along>,
 }
 
 impl Player {
@@ -483,6 +486,12 @@ impl Player {
     /// Whether nothing on the ground can bite this player.
     pub fn protected(&self, now: f64) -> bool {
         self.sheltered(now) || self.aloft(now)
+    }
+
+    /// Whether wild snakes let this player be. A large creature shakes the
+    /// ground, and they do not argue with it, or with its company.
+    pub fn let_be(&self, now: f64) -> bool {
+        self.protected(now) || self.along.is_some()
     }
 
     pub fn collected(&self, id: &str) -> bool {

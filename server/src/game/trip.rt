@@ -12,15 +12,17 @@ use json::{FromJson, Schema, ToJson};
 use super::goods::find_by;
 use super::guests::ends_it;
 use super::health::{Trouble, Waiting};
+use super::height::Lift;
 use super::land::{Kit, HARSH};
 use super::legend::pay;
 use super::longest::Watch;
 use super::out::{array, Out};
 use super::outfitter::Outing;
 use super::pack::{ingredient_by, put_in_cases, tonic_by};
+use super::rides::Gift;
 use super::state::{Game, Key, Player, Stance};
 use super::util::{dist, pt, round, Pt};
-use super::worlds::{named, of, Air, Door, World, WORLDS};
+use super::worlds::{named, of, Act, Air, Door, World, WORLDS};
 
 /// Seconds of air in one tank. Everybody sets out with two.
 pub const TANK: f64 = 150.0;
@@ -125,6 +127,18 @@ impl Trip {
 }
 
 impl Player {
+    /// Seconds of air to walk home from `at`, as the gauge marks them. It is
+    /// always a little too many.
+    pub fn way_home(&self, at: Pt) -> f64 {
+        let Some(site) = of(at).site() else { return 0.0 };
+        let kit = self.kit();
+        let need = site.land().home(at, kit);
+        // Whoever has no coat may catch a chill on the way, if any of it is
+        // cold. The mark counts that before it happens.
+        let cold = !kit.coat && !self.health.gentle() && site.land().home(at, Kit { coat: true, ..kit }) < need - 0.5;
+        need * if self.health.has(Trouble::Chill) || cold { CHILLED } else { 1.0 } * 1.04 + 2.0
+    }
+
     /// What this player packed against bad air.
     pub fn kit(&self) -> Kit {
         Kit { canteen: self.run.packed("canteen"), coat: self.run.packed("coat") }
@@ -288,13 +302,13 @@ impl Game {
         }
         let at = player.b.at;
         let hiker = player.hiker();
-        let kit = player.kit();
+        let given = player.given(Gift::Air);
         let haven = world.haven(at);
         let finished = player.finished;
         self.mend(key);
         let Some(player) = self.player(key) else { return };
         let felt = self.felt(player);
-        let (chilled, gentle) = (player.health.has(Trouble::Chill), player.health.gentle());
+        let (chilled, mark) = (player.health.has(Trouble::Chill), player.way_home(at));
         let Some(player) = self.player_mut(key) else { return };
         let Some(trip) = player.trip.as_mut() else { return };
         if !hiker || finished {
@@ -307,6 +321,10 @@ impl Game {
             trip.air = trip.most;
             trip.home = 0.0;
             return self.fetch(key);
+        }
+        if given {
+            // The air is good as it is, so this much time costs nothing.
+            trip.breathed_at = now;
         }
         let (before, since) = (trip.air, trip.breathed_at);
         trip.breathe(now, felt, chilled);
@@ -324,20 +342,17 @@ impl Game {
                     drank = true;
                 }
             }
-            let need = site.land().home(at, kit);
-            // Whoever has no coat may catch a chill on the way, if any of it is
-            // cold. The mark counts that before it happens.
-            let cold = !kit.coat && !gentle && site.land().home(at, Kit { coat: true, ..kit }) < need - 0.5;
-            trip.home = need * if chilled || cold { CHILLED } else { 1.0 } * 1.04 + 2.0;
         }
+        trip.home = mark;
         let out = trip.air <= 0.0;
         if drank {
             self.notice(key, "You breathe in, and the gauge climbs");
         }
         self.fetch(key);
         if out {
-            self.faint(key);
+            return self.faint(key);
         }
+        self.mind_the_mark(key);
     }
 
     /// Give a hiker air, up to what their tanks hold.
@@ -539,7 +554,7 @@ impl Game {
         };
         there.raw("dials", &numbers(site.dials(self.now)));
         let creatures: Vec<String> =
-            (0..far.creatures.len()).map(|i| site.creature(i, self.now)).map(|at| numbers(vec![at.x, at.z])).collect();
+            (0..far.creatures.len()).map(|i| (site.creature(i, self.now), site.high(i, self.now))).map(|(at, up)| numbers(vec![at.x, at.z, up])).collect();
         there.raw("creatures", &array(&creatures));
         let used = |i: usize| {
             player.trip.as_ref().and_then(|trip| trip.used.iter().find(|(other, _)| *other == i)).map_or(0.0, |(_, when)| *when)
@@ -577,7 +592,12 @@ impl Game {
             })
             .collect();
         there.raw("marks", &array(&marks));
-        let acts: Vec<String> = if player.about() { site.acts(self, player.key) } else { Vec::new() }
+        let mut acts: Vec<Act> = Vec::new();
+        if player.about() {
+            acts.extend(self.company_act(player));
+            acts.extend(site.acts(self, player.key));
+        }
+        let acts: Vec<String> = acts
             .iter()
             .map(|act| {
                 let mut out = Out::new();
@@ -632,8 +652,11 @@ impl Game {
     /// Use something that only the world around this player has.
     pub fn play_with(&mut self, key: Key, what: &str, value: f64) {
         let Some(player) = self.player(key).filter(|player| player.about() && value.is_finite()) else { return };
-        if let Some(site) = of(player.b.at).site() {
-            site.play(self, key, what, value);
+        let Some(site) = of(player.b.at).site() else { return };
+        match what {
+            // These are the same in every world, so no world may use the words.
+            "along" => self.join_creature(key),
+            _ => site.play(self, key, what, value),
         }
     }
 
@@ -694,6 +717,16 @@ pub fn world_json(world: &World) -> Option<String> {
         out.finish()
     });
     out.raw("scenes", &list(scenes.collect()));
+    let rides = far.rides.iter().map(|ride| {
+        let mut out = Out::new();
+        out.num("which", ride.which as f64);
+        out.str("says", ride.says);
+        out.raw("places", &list(ride.places.iter().map(|(left, ahead)| array(&[number(*left), number(*ahead)])).collect()));
+        out.bool("hangs", ride.hangs.is_some());
+        out.raw("gives", &list(ride.gives.iter().map(|gift| super::out::quoted(gift.name())).collect()));
+        out.finish()
+    });
+    out.raw("rides", &list(rides.collect()));
     out.num("gravity", world.gravity);
     out.raw("creatures", &list(far.creatures.iter().map(|creature| super::out::quoted(creature.id)).collect()));
     let mut kinds: Vec<(&str, Vec<String>)> = Vec::new();
@@ -720,6 +753,9 @@ impl Player {
         self.b.at = at;
         self.b.moved_at = Some(now);
         self.b.water = None;
+        if self.along.take().is_some() {
+            self.b.lift = Lift::Ground;
+        }
         self.active = Some(at);
         self.stride = None;
         self.pursuers.clear();

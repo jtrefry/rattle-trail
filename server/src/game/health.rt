@@ -12,6 +12,7 @@ use json::{FromJson, ToJson};
 
 use super::balance::running;
 use super::out::{array, strings, Out};
+use super::rides::Gift;
 use super::state::{Game, Key, Player};
 use super::trip::SIP;
 use super::util::{dist, Pt};
@@ -381,8 +382,9 @@ impl Game {
         let at = player.b.at;
         let Some(site) = of(at).site() else { return Air::Fair };
         match player.kit().feels(site.air(at, Some(self.now))) {
-            Air::Hot if self.shaded(at) => Air::Fair,
-            Air::Cold if self.warmed(player.key, at) => Air::Fair,
+            Air::Hot if player.given(Gift::Shade) || self.shaded(at) => Air::Fair,
+            Air::Cold if player.given(Gift::Warmth) || self.warmed(player.key, at) => Air::Fair,
+            Air::Foul if player.given(Gift::Air) => Air::Fair,
             other => other,
         }
     }
@@ -399,8 +401,8 @@ impl Game {
         }
         match what {
             Trouble::Bite => None,
-            Trouble::Burn => Some("shade").filter(|_| self.shaded(at)),
-            Trouble::Chill => Some("warm").filter(|_| self.warmed(player.key, at)),
+            Trouble::Burn => Some("shade").filter(|_| player.given(Gift::Shade) || self.shaded(at)),
+            Trouble::Chill => Some("warm").filter(|_| player.given(Gift::Warmth) || self.warmed(player.key, at)),
             Trouble::Cough => Some("fresh").filter(|_| self.fresh(player)),
         }
     }
@@ -637,7 +639,9 @@ impl Game {
         let Some(helper) = self.player(key) else { return };
         let Some(care) = helper.health.care.clone() else { return };
         let there = self.player(care.whom).map_or(false, |p| p.hiker() && !p.finished && dist(p.b.at, helper.b.at) < ARM);
-        let steady = now >= helper.b.jump_until && helper.foot.bites <= care.bites && dist(helper.b.at, care.from) < STEP;
+        // Under a creature everybody moves together, and hands stay steady.
+        let stays = helper.along.is_some() || dist(helper.b.at, care.from) < STEP;
+        let steady = now >= helper.b.jump_until && helper.foot.bites <= care.bites && stays;
         let packed = helper.run.packed(care.what.medicine());
         if there && steady && packed && now < care.until {
             return;

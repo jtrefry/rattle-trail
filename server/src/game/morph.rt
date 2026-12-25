@@ -183,6 +183,7 @@ impl Game {
         self.release(Angler::Trainer(key));
         self.release_latched(SnakeRef::Player(key));
         self.end_story(key);
+        self.let_go(key);
         let practice = self.practice;
         let store = &mut self.store;
         let life = match &snake {

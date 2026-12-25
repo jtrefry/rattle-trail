@@ -34,6 +34,9 @@ pub enum Lift {
         since: f64,
         lasts: f64,
     },
+    /// Something that says each moment how high they are, such as a creature
+    /// that flies.
+    Held(f64),
 }
 
 /// How long a jump lasts, in milliseconds.
@@ -46,6 +49,7 @@ impl Lift {
     pub fn up(self, now: f64) -> f64 {
         match self {
             Lift::Ground => 0.0,
+            Lift::Held(up) => up,
             Lift::Jump { since, gravity } => {
                 let part = clamp((now - since) / jump_ms(gravity), 0.0, 1.0);
                 4.0 * JUMP_HIGH / gravity.max(0.1) * part * (1.0 - part)

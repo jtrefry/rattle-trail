@@ -11,6 +11,7 @@ use super::worlds::mines::{mine_at, veins, MINE_HITS};
 use super::out::{array, quoted, strings, Out};
 use super::passages::fissures;
 use super::records::Life;
+use super::rides::along_json;
 use super::shelter::exit_passage;
 use super::shapes::ToPlayer;
 use super::snake::{wild_looks, Stage};
@@ -101,6 +102,7 @@ fn hiker_json(p: &Player, carrying: Option<&str>, tied: Option<&str>, heard: boo
     out.bool("jumping", now < p.b.jump_until);
     out.num("jumpUntil", p.b.jump_until);
     height(&mut out, &p.b, now);
+    along_json(&mut out, p);
     out.opt_str("water", p.b.water.map(|water| water.name()));
     out.bool("pick", p.pick);
     out.num("miningUntil", p.mining_until);
@@ -172,6 +174,7 @@ fn snake_json(p: &Player, carried_by: Option<&str>, threat: Option<f64>, now: f6
     out.str("id", &p.id);
     out.str("name", &p.name);
     body_fields(&mut out, &p.b, carried_by, now);
+    along_json(&mut out, p);
     out.bool("hidden", p.b.hidden);
     out.time("morphedAt", p.morphed_at);
     out.bool("eating", p.eaten_at.map_or(false, |at| at > now - 1200.0));
@@ -394,6 +397,7 @@ impl Game {
         out.bool("climbing", now < p.climb_until);
         out.num("jumpUntil", p.b.jump_until);
         height(&mut out, &p.b, now);
+        along_json(&mut out, p);
         out.place("facingX", p.b.face.x);
         out.place("facingZ", p.b.face.z);
         out.opt_str("water", p.b.water.map(|water| water.name()));
@@ -447,7 +451,7 @@ impl Game {
             if other.spawn_until > now
                 || other.key == me.key
                 || (other.finished && !down)
-                || !near(at, other.b.at, if other.hiker() && !self.together_out(me, other) { sight } else { SNAKE_SIGHT })
+                || !near(at, other.b.at, if other.hiker() && other.along.is_none() && !self.together_out(me, other) { sight } else { SNAKE_SIGHT })
             {
                 continue;
             }
@@ -498,7 +502,7 @@ impl Game {
             out.bool("hidden", false);
             out.bool("eating", false);
             // No ring shows a snake behind the rock.
-            if me.hiker() && !me.protected(now) && near(at, b.at, RING) && (!below || clear_path(at, b.at)) {
+            if me.hiker() && !me.let_be(now) && near(at, b.at, RING) && (!below || clear_path(at, b.at)) {
                 let threat = actor.map_or(Some(threat_of(spot)), |actor| actor.threat(now));
                 if let Some(threat) = threat {
                     out.num("threat", threat);
@@ -526,6 +530,7 @@ impl Game {
         if self.player(key).is_none() {
             return;
         }
+        self.go_along();
         self.update_staff(key, false);
         self.advance_fishing();
         // Dust still hangs at a crack in the view that shows its snake out.
