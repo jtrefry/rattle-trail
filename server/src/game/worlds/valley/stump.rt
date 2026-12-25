@@ -42,7 +42,7 @@ impl Game {
             return;
         }
         let by = player.name.clone();
-        self.scenes.push(Scene { world, moment, at: AT, start: self.now, whose: Vec::new(), by, begun: 0 });
+        self.scenes.push(Scene { world, moment, at: AT, start: self.now, whose: Vec::new(), by, begun: 0, slid: self.now });
         self.clock = true;
         self.mark_stale();
     }

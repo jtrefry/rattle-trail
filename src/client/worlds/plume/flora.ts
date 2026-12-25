@@ -17,13 +17,21 @@ const canopy=painted({side:TWO,emissive:0x3c5a16,emissiveIntensity:.34});
 const sunny=painted({side:TWO,emissive:0x1d3a0c,emissiveIntensity:.3});
 
 const model=(fill: (group: THREE.Group) => void): Model=>()=>{ const group=new THREE.Group(); fill(group); return group; };
+/** One with a simpler one to draw from far away. */
+const plainer=(fill: (group: THREE.Group,near: boolean) => void): Model=>()=>{
+  const group=new THREE.Group(), far=new THREE.Group();
+  fill(group,true);
+  fill(far,false);
+  group.userData.far=far;
+  return group;
+};
 const small=(shape: THREE.BufferGeometry): Model=>()=>new THREE.Group().add(new THREE.Mesh(shape,painted()));
 
 const WOOD=new THREE.Color(0x7a5a3c), GROOVE=new THREE.Color(0x33241a), MOSSY=new THREE.Color(0x5f7a30);
 
 /** A trunk from under the ground up, with a foot that spreads out, furrows in its bark, and moss as high as the damp climbs. */
-export function column(high: number,foot: number,top: number,seed: number,around=20): THREE.BufferGeometry {
-  const shape=new THREE.CylinderGeometry(1,1,high+3,around,11,true), at=shape.attributes.position!, shades=new Float32Array(3*at.count), shade=new THREE.Color();
+export function column(high: number,foot: number,top: number,seed: number,around=20,rows=11): THREE.BufferGeometry {
+  const shape=new THREE.CylinderGeometry(1,1,high+3,around,rows,true), at=shape.attributes.position!, shades=new Float32Array(3*at.count), shade=new THREE.Color();
   for (let i=0;i<at.count;i++) {
     // More rings near the ground, where people look.
     const share=Math.max(0,(at.getY(i)+high/2+1.5)/(high+3))**1.7, up=share*(high+3)-3, turn=Math.atan2(at.getX(i),at.getZ(i));
@@ -40,10 +48,10 @@ export function column(high: number,foot: number,top: number,seed: number,around
 }
 
 /** Roots that stand out like walls, as tall trees on thin soil need. */
-function buttresses(tree: THREE.Group,foot: number,seed: number,count=5) {
+function buttresses(tree: THREE.Group,foot: number,seed: number,count=5,around=5,steps=6) {
   for (let i=0;i<count;i++) {
     const turn=6.283*(i+.6*speck(i,seed))/count, out=foot*(1.5+.8*speck(i,seed+1)), sway=.4*(speck(i,seed+2)-.5), way=(far: number,up: number,aside=0): [number, number, number]=>[far*Math.sin(turn+aside),up,far*Math.cos(turn+aside)];
-    put(tree,limb([way(foot*.35,foot*1.9),way(foot*.98,foot*.55),way(out,.25,sway),way(out*1.6,-.5,sway*1.6)],foot*.24,foot*.07,5,6),matte(0x5f4730));
+    put(tree,limb([way(foot*.35,foot*1.9),way(foot*.98,foot*.55),way(out,.25,sway),way(out*1.6,-.5,sway*1.6)],foot*.24,foot*.07,around,steps),matte(0x5f4730));
   }
 }
 
@@ -67,19 +75,20 @@ function spray(radius: number,seed: number,dark: number,bright: number,sag=.2,po
 const GREENS=[[0x24401a,0x86ac3c],[0x1e3a20,0x5f9436],[0x2f4a18,0xa3b848]] as const;
 
 /** Boughs in tiers, each with a floor of leaves: a forest on top of a forest. */
-function tiers(tree: THREE.Group,from: number,count: number,gap: number,long: number,seed: number) {
+function tiers(tree: THREE.Group,from: number,count: number,gap: number,long: number,seed: number,points=13) {
   for (let tier=0;tier<count;tier++) for (let k=0;k<4;k++) {
     const turn=k*1.57+tier*.8+.5*speck(k,seed+tier), up=from+gap*tier+3*speck(k,tier+seed), reach=long*(.65+.55*speck(tier,k+seed));
     const way=(far: number,high: number): [number, number, number]=>[Math.sin(turn)*far,high,Math.cos(turn)*far];
-    put(tree,limb([way(0,up-.8),way(reach*.5,up+.5),way(reach,up+.2)],.5,.1,5,4),matte(0x5a422c)).castShadow=false;
-    for (let j=0;j<3;j++) {
+    put(tree,limb([way(0,up-.8),way(reach*.5,up+.5),way(reach,up+.2)],.5,.1,points>7 ? 5 : 3,points>7 ? 4 : 2),matte(0x5a422c)).castShadow=false;
+    // Far away one of them does for three.
+    for (let j=points>7 ? 0 : 1;j<(points>7 ? 3 : 2);j++) {
       const out=reach*(.5+.3*j), side=(j-1)*2.6, green=GREENS[(j+k+seed)%3]!;
-      const leaf=put(tree,spray(3.4+1.8*speck(k+j,tier+seed),tier*17+k*5+j+seed*31,green[0],green[1]),canopy,Math.sin(turn)*out+Math.cos(turn)*side,up+1.1+.7*j-.6*(j%2),Math.cos(turn)*out-Math.sin(turn)*side);
+      const leaf=put(tree,spray((3.4+1.8*speck(k+j,tier+seed))*(points>7 ? 1 : 1.55),tier*17+k*5+j+seed*31,green[0],green[1],.2,points),canopy,Math.sin(turn)*out+Math.cos(turn)*side,up+1.1+.7*j-.6*(j%2),Math.cos(turn)*out-Math.sin(turn)*side);
       leaf.rotation.set(.24*(speck(j,k+seed)-.5),turn,.24*(speck(k,j+seed)-.5));
       leaf.castShadow=leaf.receiveShadow=false;
     }
     // Moss and vines hang from them, straight down.
-    for (let j=0;j<2;j++) put(tree,new THREE.ConeGeometry(.1+.16*j,3+5*speck(k+j*3,tier+20+seed),4,1,true),matte(j ? 0x4d6424 : 0x74863a,{side:TWO}),Math.sin(turn)*reach*(.45+.35*j),up-1.8,Math.cos(turn)*reach*(.45+.35*j)).rotation.x=Math.PI;
+    for (let j=0;j<2 && points>7;j++) put(tree,new THREE.ConeGeometry(.1+.16*j,3+5*speck(k+j*3,tier+20+seed),4,1,true),matte(j ? 0x4d6424 : 0x74863a,{side:TWO}),Math.sin(turn)*reach*(.45+.35*j),up-1.8,Math.cos(turn)*reach*(.45+.35*j)).rotation.x=Math.PI;
   }
 }
 
@@ -112,10 +121,11 @@ function slab(): THREE.Group {
 /** The flat fungus that gives Lantern Shelf its name. */
 const glowing=matte(0xf0b565,{side:TWO,emissive:0xff9a34,emissiveIntensity:.85}), gills=matte(0xffdc9c,{side:TWO,emissive:0xffb84e,emissiveIntensity:1.2}), lamplit=matte(0xe8b878,{emissive:0xff9a34,emissiveIntensity:.7});
 
-const trunk=(seed: number): Model=>model(tree=>{
-  put(tree,column(54,2.9,1.3,seed),bark);
-  buttresses(tree,2.9,seed);
-  tiers(tree,19+seed,3,10+seed*.5,9,seed);
+const trunk=(seed: number): Model=>plainer((tree,near)=>{
+  put(tree,near ? column(54,2.9,1.3,seed) : column(54,2.9,1.3,seed,8,6),bark);
+  buttresses(tree,2.9,seed,5,near ? 5 : 3,near ? 6 : 3);
+  tiers(tree,19+seed,3,10+seed*.5,9,seed,near ? 13 : 7);
+  if (!near) return;
   shelves(tree,2.9,seed,3+2*seed);
   if (seed%2) for (let i=0;i<2;i++) {
     // Something always climbs.
@@ -141,14 +151,14 @@ const fern=(seed: number): Model=>model(one=>{
 });
 
 /** Where a tree comes out into the sun: domes of leaves, one of them in flower. */
-const crown=(seed: number): Model=>model(tree=>{
+const crown=(seed: number): Model=>plainer((tree,near)=>{
   const [dark,bright]=([[0x2c5a24,0x9cc850],[0x235030,0x74b45a],[0x3c5c20,0xc4cc58]] as const)[seed-1]!;
-  put(tree,limb([[0,-1,0],[.2,1.6,.1],[-.1,3.4,-.1],[.1,4.6,0]],.55,.2,7),matte(0x5f4730));
+  put(tree,limb([[0,-1,0],[.2,1.6,.1],[-.1,3.4,-.1],[.1,4.6,0]],.55,.2,near ? 7 : 4,near ? 12 : 3),matte(0x5f4730));
   for (let i=0;i<8;i++) {
     const turn=i*2.4+seed, out=i ? 1.7*Math.sqrt(1-i/9)+.3 : 0, up=2.5+.42*i, wide=1.75-.13*i;
-    put(tree,limb([[0,up-1.2,0],[out*.6*Math.sin(turn),up-.5,out*.6*Math.cos(turn)],[out*Math.sin(turn),up,out*Math.cos(turn)]],.13,.05,4,3),matte(0x5f4730)).castShadow=false;
-    put(tree,foliage(wide,i+seed*9,dark,bright,{flat:.58,cards:22,long:.4,detail:1}),sunny,out*Math.sin(turn),up,out*Math.cos(turn));
-    if (seed===3) for (let k=0;k<5;k++) {
+    if (near) put(tree,limb([[0,up-1.2,0],[out*.6*Math.sin(turn),up-.5,out*.6*Math.cos(turn)],[out*Math.sin(turn),up,out*Math.cos(turn)]],.13,.05,4,3),matte(0x5f4730)).castShadow=false;
+    put(tree,foliage(wide,i+seed*9,dark,!near && seed===3 ? 0xd8c890 : bright,{flat:.58,cards:near ? 22 : 7,long:near ? .4 : .6,detail:near ? 1 : 0}),sunny,out*Math.sin(turn),up,out*Math.cos(turn));
+    if (near && seed===3) for (let k=0;k<5;k++) {
       const way=k*2.4+i, far=wide*.62*Math.sqrt(speck(i,k+2));
       put(tree,leaves({count:5,long:.26,wide:.18,rise:.4,root:0xfff0b0,tip:0xf6a8cc,seed:k}),leafy,out*Math.sin(turn)+far*Math.sin(way),up+.52*Math.sqrt(wide*wide-far*far),out*Math.cos(turn)+far*Math.cos(way)).castShadow=false;
     }
@@ -156,19 +166,24 @@ const crown=(seed: number): Model=>model(tree=>{
 });
 
 /** A twig that got through the roof. */
-const sprig=(seed: number): Model=>model(one=>{
+const sprig=(seed: number): Model=>plainer((one,near)=>{
   const tall=.7+.3*seed;
-  put(one,limb([[0,-.1,0],[.06,tall*.5,.03],[-.02,tall,-.02]],.03,.012,4,4),matte(0x6a5030));
-  put(one,leaves({count:10,long:.34,wide:.2,rise:.42,from:.2,to:tall,belly:.55,root:0x2c5a24,tip:seed===2 ? 0xd8b850 : 0x9cc850,seed}),leafy).castShadow=false;
-  if (seed===3) put(one,leaves({count:7,long:.2,wide:.12,rise:.5,from:tall,belly:.6,root:0xffd878,tip:0xf09ac0}),leafy).castShadow=false;
+  put(one,limb([[0,-.1,0],[.06,tall*.5,.03],[-.02,tall,-.02]],.03,.012,near ? 4 : 3,near ? 4 : 1),matte(0x6a5030));
+  put(one,leaves({count:near ? 10 : 4,long:.34,wide:.2,rise:.42,from:.2,to:tall,belly:.55,root:0x2c5a24,tip:seed===2 ? 0xd8b850 : 0x9cc850,seed}),leafy).castShadow=false;
+  if (near && seed===3) put(one,leaves({count:7,long:.2,wide:.12,rise:.5,from:tall,belly:.6,root:0xffd878,tip:0xf09ac0}),leafy).castShadow=false;
 });
 
 export const flora: Record<string, Model | Model[]>={
   trunk:[trunk(1),trunk(2),trunk(3),trunk(4)],
   tower:model(tree=>{
-    put(tree,column(74,5.4,3.2,5,26),bark);
+    // Whoever goes up beside it comes out over the top of it.
+    put(tree,column(47,5.4,1.7,5,26),bark);
     buttresses(tree,5.4,9,7);
-    tiers(tree,24,4,13,15,5);
+    tiers(tree,11,4,6.6,9.6,5);
+    for (let i=0;i<9;i++) {
+      const turn=i*2.4, out=i ? 1.4+.42*i : 0;
+      put(tree,foliage(3.4-.16*i,i+61,0x2c5a24,i%3 ? 0x9cc850 : 0xc4cc58,{flat:.62,cards:26,long:.5,detail:1}),sunny,out*Math.sin(turn),45.6-.62*i,out*Math.cos(turn)).castShadow=false;
+    }
     // The groove goes round and round, and up.
     const path=Array.from({length:90},(_,i)=>new THREE.Vector3((5.3-.022*i)*Math.sin(i*.42),.5+.42*i,(5.3-.022*i)*Math.cos(i*.42)));
     put(tree,new THREE.TubeGeometry(new THREE.CatmullRomCurve3(path),180,.16,4),matte(0xb08a5c)).castShadow=false;

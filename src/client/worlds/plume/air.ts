@@ -8,10 +8,12 @@ import { rise, speck } from "../painter.ts";
 import type { Now, Stage } from "../painter.ts";
 import { leaves, plain } from "../cover.ts";
 import { foliage, lump, matte, painted, put, rock, swarm, weld } from "../props.ts";
+import { playing } from "../scene.ts";
 import { ranges } from "../vista.ts";
 import { FALL, HOLLOW, ROOF, UPDRAFT, VINES, X, floor, height, ridge } from "./ground.ts";
 import { drifterBody } from "./life.ts";
 import { daylight, outside, sunHigh } from "./light.ts";
+import { onPurpose } from "./purpose.ts";
 import { roads } from "./sky.ts";
 import { well } from "./well.ts";
 
@@ -19,7 +21,7 @@ type Part=(now: Now) => void;
 
 /** Everything in the air. Each part moves itself. */
 export function air(stage: Stage): Part {
-  const parts=[fog,motes,slowFall,updraft,halfway,risingDrifters,treetops,well,heavens,song,roads].map(part=>part(stage));
+  const parts=[fog,motes,slowFall,updraft,halfway,risingDrifters,treetops,well,heavens,song,roads,onPurpose].map(part=>part(stage));
   return now=>{ for (const part of parts) part(now); };
 }
 
@@ -218,13 +220,23 @@ function halfway({group}: Stage): Part {
 }
 
 /** At dawn, and at the end of the story, every Drifter on Plume goes up into the light. */
-function risingDrifters({group}: Stage): Part {
+function risingDrifters({group,height}: Stage): Part {
   const count=70, swarms=(weld(drifterBody(false)).children as THREE.Mesh<THREE.BufferGeometry, THREE.Material>[]).map(({geometry,material})=>swarm(group,geometry,material,count));
-  return ({there,focus})=>{
-    const scene=there.scenes.find(one=>one.id==="up"), year=1380;
-    const age=scene ? scene.age : there.phase<.06 ? there.phase*year : -1;
+  const base=height(UPDRAFT.x,UPDRAFT.z);
+  return now=>{
+    const {there,focus}=now, play=playing(now,"up"), year=1380;
+    const age=play ? play.since("drifters") : there.phase<.06 ? there.phase*year : -1;
     for (const {mesh} of swarms) mesh.visible=age>=0 && focus.x>ROOF;
     if (age<0 || focus.x<=ROOF) return;
+    if (play) {
+      // They come up out of the leaves, all round whoever is up there, and stay as long as the others do.
+      const goes=1-play.ending(16);
+      for (let i=0;i<count;i++) {
+        const near=i<22, way=2.4*i+age*.012*(i%2 ? 1 : -1), out=(near ? 15+30*speck(i,2) : 48+110*speck(i,2))+70*goes*goes, late=(near ? 7 : 12)*speck(i,3), up=rise(0,24,age-late);
+        for (const {place} of swarms) place(i,UPDRAFT.x+out*Math.sin(way),base-7+up*(37+24*speck(i,4))+.8*Math.sin(age*.3+i),UPDRAFT.z+out*Math.cos(way),(.55+.45*speck(i,5))*rise(0,3,age-late)*play.ending(2),way+1.4*(i%2 ? 1 : -1));
+      }
+      return;
+    }
     for (let i=0;i<count;i++) {
       const way=6.28*speck(i,1), out=26+120*speck(i,2), y=2+(age-14*speck(i,3))*(.5+.6*speck(i,4));
       for (const {place} of swarms) place(i,X+400+out*Math.sin(way),y,out*Math.cos(way),y<4 ? 0 : .55+.4*speck(i,5),way);
@@ -236,12 +248,16 @@ function risingDrifters({group}: Stage): Part {
 function treetops({group,sky,air}: Stage): Part {
   const step=19, places: [number, number][]=[];
   for (let x=ROOF+50;x<X+780;x+=step) for (let z=-360;z<=360;z+=step) if (Math.abs(z)>202 || x>X+602) places.push([x,z]);
-  const tops=swarm(group,lump(8.1,140,.2,1),matte(0x4f8a3a),places.length);
-  places.forEach(([x,z],i)=>tops.place(i,x,floor(Math.min(x,X+600),z)-4+1.6*speck(i,1),z,.86+.3*speck(i,2)));
+  // Round for whoever walks along the edge, and plainer behind that.
+  const edge=([x,z]: [number, number])=>Math.abs(z)<245 && x<X+650, leaf=matte(0x4f8a3a), rows=[places.filter(edge),places.filter(one=>!edge(one))].map((all,which)=>{
+    const tops=swarm(group,lump(8.1,140,.2,1-which),leaf,all.length);
+    all.forEach(([x,z],i)=>tops.place(i,x,floor(Math.min(x,X+600),z)-4+1.6*speck(i,1),z,.86+.3*speck(i,2)));
+    return tops.mesh;
+  });
   const beyond=new THREE.Group();
   sky.add(beyond);
   ranges(beyond,air,[{seed:41,high:13,kind:"hills",shade:.82},{seed:77,high:8,kind:"hills",shade:.62},{seed:15,high:4,kind:"hills",shade:.42}]);
-  return ({focus})=>{ tops.mesh.visible=beyond.visible=focus.x>ROOF; };
+  return ({focus})=>{ for (const one of [...rows,beyond]) one.visible=focus.x>ROOF; };
 }
 
 /** The sun and the stars, for whoever has come far enough up to see them. */

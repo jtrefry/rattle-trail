@@ -26,7 +26,8 @@ const WIDTHS=[[0,.0092],[.04,.0105],[.2,.019],[.46,.0265],[.7,.0238],[.86,.016],
 /** The belly is flat, so the middle of the body lies this much of its half width above the ground. */
 const LOW=.62;
 /** It winds this many times along its length, and this far to each side, for its length. */
-const WAVES=2.3, SWING=.052;
+export const WAVES=2.3;
+const SWING=.052;
 
 // ---- The lines they follow ----
 

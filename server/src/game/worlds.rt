@@ -378,6 +378,7 @@ impl Site {
     pub fn play(self, game: &mut Game, key: Key, what: &str, value: f64) {
         match self {
             Site::Gray => gray::play(game, key, what, value),
+            Site::Plume if what == "staff-door" => plume::door::go_through(game, key),
             Site::Plume => glide::play(game, key, self, what, value),
             _ => {}
         }
@@ -388,7 +389,11 @@ impl Site {
     pub fn acts(self, game: &Game, key: Key) -> Vec<Act> {
         match self {
             Site::Gray => gray::acts(game, key),
-            Site::Plume => glide::acts(game, key, self),
+            Site::Plume => {
+                let mut acts = glide::acts(game, key, self);
+                acts.extend(plume::door::acts(game, key));
+                acts
+            }
             _ => Vec::new(),
         }
     }

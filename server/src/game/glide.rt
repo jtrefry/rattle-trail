@@ -340,6 +340,7 @@ impl Player {
         self.b.flight = None;
         self.b.lift = Lift::Ground;
         self.perch = None;
+        self.held_up = None;
         self.leaf = false;
     }
 
@@ -381,8 +382,8 @@ pub fn acts(game: &Game, key: Key, site: Site) -> Vec<Act> {
     if player.along.is_some() || player.shelf().is_some() || player.climbs().is_some() {
         return Vec::new();
     }
-    if player.b.up(now) > REACH {
-        return vec![act("float-down", 0, "Float down")];
+    if player.off_the_ground(now) {
+        return if player.floats(now) { vec![act("float-down", 0, "Float down")] } else { Vec::new() };
     }
     let at = player.b.at;
     let mut out = Vec::new();
@@ -442,10 +443,7 @@ pub fn play(game: &mut Game, key: Key, site: Site, what: &str, value: f64) {
                 flight.wing = Wing::Nothing;
             }
         }
-        "float-down" => {
-            let seconds = player.b.up(now) / GLIDE.down;
-            player.b.carry_to(0.0, seconds, now);
-        }
+        "float-down" => player.float_down(now),
         _ => return,
     }
     game.clock = true;
@@ -598,7 +596,7 @@ pub mod tests {
     const SITE: Site = Site::Plume;
 
     /// Noon and midnight on the world that has air to glide on.
-    fn hour(share: f64) -> f64 {
+    pub fn hour(share: f64) -> f64 {
         named("plume").unwrap().year * (1.3e9 + share).round() + named("plume").unwrap().year * share
     }
 

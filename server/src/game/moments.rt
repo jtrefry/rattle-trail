@@ -16,6 +16,7 @@ use super::kit::TOO_BRIGHT;
 use super::pack::ingredient_by;
 use super::wear::found_in;
 use super::state::{Game, Key, Player, SnakeRef, Stance};
+use super::terrain::rise;
 use super::util::{dist, pt, Pt};
 use super::worlds::{of, Air, World};
 
@@ -66,6 +67,12 @@ pub enum Does {
     /// Everybody whose scene it is goes up to this height, in meters, in this
     /// many seconds. They can still walk and look.
     Lifts(f64, f64),
+    /// Everybody whose scene it is is taken to here from where it began, in
+    /// this many seconds. They can still walk.
+    Slides(Pt, f64),
+    /// Told only to those who are down there to see it. The others were late,
+    /// and can try again.
+    Greets,
     /// The wild snake on their staff goes where the scene needs it, and the
     /// page draws it from here on.
     Takes,
@@ -158,6 +165,8 @@ pub enum When {
     Full,
     /// They have just breathed from a source.
     Breathed,
+    /// They are at least this high above the ground, in meters.
+    High(f64),
     /// They have done this at least so many times, on any run: a name that
     /// `Game::deed` counts.
     Did(&'static str, f64),
@@ -212,6 +221,8 @@ pub struct Scene {
     pub by: String,
     /// How many of its steps have begun.
     pub begun: usize,
+    /// When it last took anybody anywhere.
+    pub slid: f64,
 }
 
 impl Scene {
@@ -242,6 +253,8 @@ const MOST_SIGNED: usize = 50;
 
 /// Nobody who has moved within this many milliseconds is keeping still.
 const STILL_MS: f64 = 1200.0;
+/// How close to be to see what comes down, in meters.
+const NEARBY: f64 = 16.0;
 /// A breath is news for this long.
 const BREATH_MS: f64 = 15_000.0;
 
@@ -356,6 +369,7 @@ impl Game {
             When::Beside(places, range) => places.iter().any(|place| dist(*place, player.b.at) <= range),
             When::Full => self.nearest_source(player, world).map_or(false, |(full, _)| full),
             When::Breathed => self.nearest_source(player, world).map_or(false, |(_, used)| used > 0.0 && self.now - used < BREATH_MS),
+            When::High(least) => player.b.up(self.now) >= least,
             When::Did(deed, count) => player.run.tally.get(deed).copied().unwrap_or(0.0) >= count,
         }
     }
@@ -399,11 +413,14 @@ impl Game {
     /// comes before a lesson.
     fn open_to(&self, key: Key, button: bool) -> Option<(&'static World, &'static Moment, Pt)> {
         let player = self.player(key).filter(|player| player.about())?;
-        let world = of(player.b.at);
-        let is_asked = |moment: &Moment| moment.act.is_empty() != button;
-        let mut own = world.moments.iter().filter(|moment| is_asked(moment)).map(|moment| (moment, self.spot_of(world, moment)));
+        let (world, high) = (of(player.b.at), player.off_the_ground(self.now));
+        // What is on the ground waits for whoever is high above it.
+        let within = |moment: &Moment| {
+            moment.act.is_empty() != button && (!high || moment.when.iter().any(|when| matches!(when, When::High(_))))
+        };
+        let mut own = world.moments.iter().filter(|moment| within(moment)).map(|moment| (moment, self.spot_of(world, moment)));
         let ready = own.find(|(moment, spot)| self.ready(player, world, moment, *spot));
-        let (moment, spot) = ready.or_else(|| self.lesson(player, world).filter(|(moment, _)| is_asked(moment)))?;
+        let (moment, spot) = ready.or_else(|| self.lesson(player, world).filter(|(moment, _)| within(moment)))?;
         Some((world, moment, spot))
     }
 
@@ -505,7 +522,7 @@ impl Game {
                 self.breathe_easy(moment, *key);
             }
             let by = self.player(key).map(|player| player.name.clone()).unwrap_or_default();
-            self.scenes.push(Scene { world, moment, at, start: self.now, whose, by, begun: 0 });
+            self.scenes.push(Scene { world, moment, at, start: self.now, whose, by, begun: 0, slid: self.now });
             self.clock = true;
             self.mark_stale();
         }
@@ -541,17 +558,51 @@ impl Game {
                 match does {
                     Does::Nothing => {}
                     Does::Tells => self.grant(key, world, moment, at),
-                    Does::Lifts(to, seconds) => {
-                        if let Some(player) = self.player_mut(key) {
-                            player.b.carry_to(to, seconds, now);
-                        }
-                    }
+                    Does::Lifts(to, seconds) => self.lift(key, moment, at, (to, seconds), until),
+                    Does::Slides(..) => {}
+                    Does::Greets => self.greet(key, world, moment, at),
                     Does::Takes => self.hand_over(key, until),
                 }
             }
             self.mark_stale();
         }
+        self.slide_along();
         self.scenes.retain(|scene| now < scene.until());
+    }
+
+    /// It arrives, and whoever is on the ground there was first.
+    fn greet(&mut self, key: Key, world: &'static World, moment: &'static Moment, at: Pt) {
+        let now = self.now;
+        if self.player(key).map_or(false, |player| player.b.up(now) < 0.1 && dist(player.b.at, at) < NEARBY) {
+            self.grant(key, world, moment, at);
+        } else {
+            self.notice(key, "It was there first");
+        }
+    }
+
+    /// Take whoever a scene moves a little further.
+    fn slide_along(&mut self) {
+        let now = self.now;
+        let mut moves: Vec<(Key, Pt)> = Vec::new();
+        for scene in self.scenes.iter_mut() {
+            for step in scene.moment.steps {
+                let Does::Slides(to, seconds) = step.does else { continue };
+                let share = |time: f64| rise(0.0, seconds, (time - scene.start) / 1000.0 - step.from);
+                let part = share(now) - share(scene.slid);
+                if part > 0.0 {
+                    let by = pt((to.x - scene.at.x) * part, (to.z - scene.at.z) * part);
+                    moves.extend(scene.whose.iter().map(|key| (*key, by)));
+                }
+            }
+            scene.slid = now;
+        }
+        for (key, by) in moves {
+            let Some(player) = self.player_mut(key) else { continue };
+            let world = of(player.b.at);
+            player.b.at = world.keep_in(pt(player.b.at.x + by.x, player.b.at.z + by.z));
+            player.stale = true;
+            self.clock = true;
+        }
     }
 
     /// The moment is a player's own from here on.
@@ -655,6 +706,7 @@ impl Game {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::game::height::Lift;
     use crate::game::omens::Kind as Omen;
     use crate::game::land::Thing;
     use crate::game::pack::{Ingredient, TONICS};
@@ -751,6 +803,7 @@ mod tests {
                     held = Some(finish);
                 }
                 When::AirUnder(least) => player.trip.as_mut().unwrap().air = least - 1.0,
+                When::High(least) => player.b.lift = Lift::Held(least),
                 When::Did(deed, count) => {
                     player.run.tally.insert(deed.to_owned(), count);
                 }
@@ -858,7 +911,7 @@ mod tests {
                         if let When::During(id) = when {
                             let during = world.moments.iter().find(|other| other.id == *id).unwrap();
                             game.scenes.clear();
-                            game.scenes.push(Scene { world, moment: during, at: pt(0.0, 0.0), start: game.now, whose: Vec::new(), by: String::new(), begun: 0 });
+                            game.scenes.push(Scene { world, moment: during, at: pt(0.0, 0.0), start: game.now, whose: Vec::new(), by: String::new(), begun: 0, slid: game.now });
                         }
                     }
                     if moment.when.contains(&When::TipsHat) {

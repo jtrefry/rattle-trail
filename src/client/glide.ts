@@ -202,6 +202,17 @@ export function poseFlyer(actor: Actor & { sail?: Sail | null },sky: Sky,time: n
   actor.sail?.ease(.1+.05*Math.sin(time*5+own)-.1*slow+.03*Math.sin(time*13));
 }
 
+/** Held up by nothing but warm air. The legs hang, and each goes its own way. So do the arms, with nothing in the hands. */
+export function poseFloat(actor: Actor,time: number) {
+  const body=limbs(actor), beat=time*1.1+actor.group.id;
+  if (!body) return;
+  tilt(body.spine,new THREE.Vector3(1,0,0).applyQuaternion(actor.group.quaternion),-.08);
+  legsTo(actor,body,side=>[.2+.22*side*Math.sin(beat),.5-.2*side*Math.sin(beat+.7),.55]);
+  if (actor.tool) return;
+  for (const [side,s] of [["L",1],["R",-1]] as const)
+    gripAt(actor,side,new THREE.Vector3(s*(.58+.05*Math.sin(beat*.8)),1.24+.1*Math.sin(beat+s),.16+.1*Math.cos(beat*.7+s)));
+}
+
 /** On the ground a leaf is carried as an ant would: overhead, folded, and on edge. */
 export function poseCarrier(actor: Actor & { sail?: Sail | null },time: number) {
   actor.group.updateMatrixWorld(true);

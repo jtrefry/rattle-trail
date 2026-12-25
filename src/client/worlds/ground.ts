@@ -14,6 +14,7 @@ import { rework } from "../rework.ts";
 import { noise, toLine } from "./painter.ts";
 import type { Painter } from "./painter.ts";
 import { grain } from "./props.ts";
+import { bothWays } from "./squares.ts";
 import { stack, surface } from "./surfaces.ts";
 
 /** One picture that lies on the ground. */
@@ -114,6 +115,7 @@ export function makeSoil(painter: Painter & { ground: Ground },cells: number,hol
   /** Build one square. `trails` and `shades` may be more than touch it. */
   function tile(i: number,j: number,trails: readonly (readonly [number, number, number, number])[],shades: readonly Shade[]) {
     const x0=i*TILE, z0=j*TILE, shape=new THREE.PlaneGeometry(TILE,TILE,cells,cells).rotateX(-Math.PI/2);
+    bothWays(shape,cells);
     const at=shape.attributes.position!, normal=shape.attributes.normal!, side=TILE/cells, way=new THREE.Vector3(), slope=new Float32Array(at.count), tint=new Float32Array(3*at.count), color=new THREE.Color();
     for (let n=0;n<at.count;n++) {
       const x=at.getX(n)+x0+TILE/2, z=at.getZ(n)+z0+TILE/2;

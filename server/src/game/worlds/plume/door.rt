@@ -1,0 +1,74 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+//! The door halfway up the Hollow Trunk, at a height that nobody passes
+//! slowly. It says STAFF ONLY. Behind it, for whoever hangs there while the
+//! wind stands still, is the top of the ladder at Topmost.
+
+use super::{at, HOLLOW};
+use crate::game::height::Lift;
+use crate::game::state::{Game, Key, Player};
+use crate::game::util::{dist, Pt};
+use crate::game::worlds::Act;
+
+/// In front of it, and how close to be.
+const DOOR: Pt = Pt { x: HOLLOW.x, z: HOLLOW.z + 4.6 };
+const REACH: f64 = 2.6;
+/// How high somebody has to hang to get in, in meters.
+const HIGH: f64 = 9.0;
+/// The foot of the ladder, how high it goes, and how long that takes.
+const LADDER: Pt = at(430.0, -15.4);
+const RUNGS: f64 = 4.6;
+const CLIMBS_MS: f64 = 4200.0;
+
+fn open(player: &Player, now: f64) -> bool {
+    player.held_up.is_some() && player.b.up(now) > HIGH && dist(player.b.at, DOOR) < REACH
+}
+
+pub fn acts(game: &Game, key: Key) -> Option<Act> {
+    game.player(key).filter(|player| open(player, game.now))?;
+    Some(Act { what: "staff-door", value: 0.0, words: "Go through the door".to_owned() })
+}
+
+/// They come out where the staff does.
+pub fn go_through(game: &mut Game, key: Key) {
+    let now = game.now;
+    let Some(player) = game.player_mut(key).filter(|player| open(player, now)) else { return };
+    player.grounded();
+    player.b.at = LADDER;
+    player.b.moved_at = Some(now);
+    player.active = Some(LADDER);
+    player.b.lift = Lift::Carried { from: RUNGS, to: 0.0, since: now, lasts: CLIMBS_MS };
+    game.clock = true;
+    game.notice(key, "It comes out at the top of the ladder. Of course it does.");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::game::glide::tests::{game, hour, pass, say};
+
+    #[test]
+    fn the_door_is_open_to_whoever_hangs_halfway_and_to_nobody_else() {
+        let mut game = game("hiker", HOLLOW);
+        // Between one breath and the next.
+        game.now = hour(0.125);
+        let press = |game: &mut Game| say(game, 1, "{\"type\":\"play\",\"what\":\"staff-door\",\"value\":0}");
+        press(&mut game);
+        assert_eq!(game.player(1).unwrap().b.at, HOLLOW);
+        for _ in 0..12 {
+            game.tick();
+            pass(&mut game, 1.0);
+        }
+        assert!(game.player(1).unwrap().b.up(game.now) > HIGH, "{}", game.player(1).unwrap().b.up(game.now));
+        assert!(acts(&game, 1).is_none(), "it is in the wall, and not in the middle");
+        game.player_mut(1).unwrap().b.at = DOOR;
+        assert!(acts(&game, 1).is_some());
+        press(&mut game);
+        let player = game.player(1).unwrap();
+        assert_eq!(player.b.at, LADDER);
+        assert!(player.b.up(game.now) > 4.0);
+        pass(&mut game, 5.0);
+        assert_eq!(game.player(1).unwrap().b.up(game.now), 0.0);
+    }
+}

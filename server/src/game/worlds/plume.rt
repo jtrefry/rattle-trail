@@ -9,6 +9,7 @@
 //! roads, and `dry` says how far from one it is safe to stray. Start there.
 //! `sky.rt` has the columns of air, and everything there is to jump from.
 
+pub mod door;
 mod sky;
 
 pub use sky::{fog, ground, tall, warmth, wet, LOFT};
@@ -18,7 +19,7 @@ pub mod pages;
 use super::{near_line, Air, Area, Creature, Den, Door, Far, Place, Ring, Site, Walls, World};
 use crate::game::goods::{find, Place as Where, Set};
 use crate::game::land::{scatter, thing, Scatter, Thing};
-use crate::game::moments::{moment, At, Gives, Kind, Moment, When};
+use crate::game::moments::{moment, step, takes, tells, At, Does, Gives, Kind, Moment, Step, When};
 use crate::game::outdoors::{CALM, Ledge, Outdoors};
 use crate::game::rides::{in_the_way, roads, Gift, Ride};
 use crate::game::util::{dist, Pt};
@@ -237,6 +238,7 @@ static MOMENTS: [Moment; 23] = [
         when: &[When::Hiker],
         says: "Snake-shaped dents in the snow, in rows. The first is deep, and upside down, and somebody has put a fence of pebbles round it. After that they get neater. The last one has posed.",
         hint: "Something keeps landing in the Snowfields.",
+        shown: "landings",
         ..moment("landings", Kind::Story, at(-384.0, 14.0))
     },
     Moment {
@@ -244,6 +246,7 @@ static MOMENTS: [Moment; 23] = [
         when: &[When::Hiker],
         says: "Two lists. WAYS DOWN has 4,112 entries, each with a drawing. WAYS UP has one: CLIMBING (SLOW). Below it is a great deal of empty bark, kept very clean, in case.",
         hint: "Somebody keeps records on the bark of the Hollow Trunk.",
+        shown: "tally",
         ..moment("tally", Kind::Story, at(-161.0, 40.0))
     },
     Moment {
@@ -251,6 +254,7 @@ static MOMENTS: [Moment; 23] = [
         says: "Three flat stones for three judges, and three scores: 9, 9, and 4. The 4 has been there the longest. It is from the jumper's mother.",
         wobble: "she has since raised it to a 5",
         hint: "Just east of Base Camp, there are three good seats, and they all look up.",
+        shown: "scores",
         ..moment("scores", Kind::Story, at(38.0, 6.0))
     },
     Moment {
@@ -258,6 +262,7 @@ static MOMENTS: [Moment; 23] = [
         when: &[When::Hiker],
         says: "A groove goes round and round the trunk, polished by a great many bellies. The sign says: WAIT FOR THE ONE IN FRONT. NO PUSHING. PUSHED DOES NOT COUNT.",
         hint: "At Lantern Shelf, there is a queue.",
+        shown: "queue",
         ..moment("queue", Kind::Story, at(150.0, -44.0))
     },
     Moment {
@@ -265,6 +270,7 @@ static MOMENTS: [Moment; 23] = [
         when: &[When::Hiker],
         says: "Under it is a very small parachute, neatly packed. FOR EMERGENCIES, says the label. And below that, in the same hand: There are no emergencies. There is only on purpose.",
         hint: "There is a deckchair at Topmost, close to the edge.",
+        shown: "deckchair",
         ..moment("deckchair", Kind::Story, CHAIR)
     },
     Moment {
@@ -276,13 +282,31 @@ static MOMENTS: [Moment; 23] = [
             When::After("tally"),
             When::After("deckchair"),
             When::Holding("plume-glider"),
-            When::Dial(1, 0.3, 1.01),
+            // Warm air climbs all day, and every one of them needs it.
+            When::Dial(2, 0.5, 1.01),
         ],
-        says: "Warm wind climbs beside the trunk. You both step into it, and nothing falls. You go up, past the leaves, past the sun on the leaves. The snake has gone quite stiff. At the top it looks down, and clears its throat, and tells the whole forest: \"On purpose.\" Far below, thousands of rattlesnakes look up, for the first time. From here you can see every treetop. They are in rows.",
+        says: "Warm wind climbs beside the trunk. You both step into it, and nothing falls. You go up, past the leaves, past the sun on the leaves. The snake goes quite stiff. At the top it looks down, and clears its throat, and tells the whole forest: \"On purpose.\" Far below, every rattlesnake looks up, for the first time. Then they step into the wind, one after another. From here you can see every treetop. They are in rows.",
         wobble: "on purpose",
-        hint: "Beside the tallest tree, when the forest breathes out, the wind is warm and goes the other way. Do not go alone. Bring a snake.",
-        gives: Gives::Way(at(414.0, 7.0)),
-        scene: 60.0,
+        hint: "Beside the tallest tree the wind goes the other way. It is warm, and it climbs for as long as the sun does. Do not go alone. Bring a snake.",
+        scene: 110.0,
+        steps: &[
+            // The page draws the snake from here on. It has a part.
+            takes("yours", 0.0),
+            Step { name: "lift", from: 0.0, does: Does::Lifts(40.0, 25.0) },
+            step("leaves", 4.0),
+            step("branches", 9.0),
+            step("stiff", 13.0),
+            step("sun", 17.0),
+            step("above", 25.0),
+            step("says", 31.0),
+            step("look", 34.0),
+            step("rise", 39.0),
+            step("own", 46.0),
+            step("drifters", 49.0),
+            tells("told", 60.0),
+            // They have somewhere to be.
+            step("away", 92.0),
+        ],
         ..moment("up", Kind::Ending, UPDRAFT)
     },
     // Secrets.
@@ -292,7 +316,14 @@ static MOMENTS: [Moment; 23] = [
         when: &[When::Dial(1, -0.2, 0.2)],
         says: "Between one breath and the next, the wind in the trunk stands still, and so does everything in it. Hats. A boot. A small, patient snake. You hang there too, exactly halfway, beside a door that everybody else goes past too fast to see. It says STAFF ONLY.",
         wobble: "i have been here since tuesday. it is fine",
-        scene: 20.0,
+        scene: 30.0,
+        steps: &[
+            step("still", 0.0),
+            Step { name: "hang", from: 1.0, does: Does::Lifts(13.0, 6.0) },
+            tells("door", 8.5),
+            // The forest has made up its mind.
+            Step { name: "down", from: 24.0, does: Does::Lifts(0.0, 5.0) },
+        ],
         ..moment("halfway", Kind::Secret, HOLLOW)
     },
     Moment {
@@ -300,15 +331,31 @@ static MOMENTS: [Moment; 23] = [
         hold: 40.0,
         when: &[When::Hiker, When::Crouched],
         says: "You keep still for so long that the snowherds decide you are a crop. You are patted down, very gently, and turned to face the light. You have been moved into a row.",
+        scene: 26.0,
+        steps: &[
+            step("come", 0.0),
+            step("pat", 6.0),
+            step("turn", 9.5),
+            Step { name: "move", from: 12.0, does: Does::Slides(at(-362.4, -10.4), 6.0) },
+            tells("row", 19.0),
+        ],
         ..moment("crop", Kind::Secret, at(-366.0, -8.0))
     },
     Moment {
+        // Five notes, one after another, for as long as the button takes.
         act: "Whistle it back",
         range: 12.0,
         hold: 8.0,
         when: &[When::Hiker, When::Dial(1, -1.01, -0.25)],
         says: "You whistle the vines their own five notes. They pass it up the tree, and the whole forest forgets where it was, and breathes out in the middle of breathing in. For one minute, everything that was falling goes home.",
-        scene: 60.0,
+        scene: 70.0,
+        steps: &[
+            step("tune", 0.0),
+            step("turns", 4.0),
+            Step { name: "rises", from: 6.0, does: Does::Lifts(7.0, 9.0) },
+            tells("told", 14.0),
+            Step { name: "falls", from: 62.0, does: Does::Lifts(0.0, 6.0) },
+        ],
         ..moment("wrong-breath", Kind::Secret, VINES)
     },
     Moment {
@@ -316,18 +363,23 @@ static MOMENTS: [Moment; 23] = [
         hold: 3.0,
         when: &[When::Crouched],
         says: "Moss, ferns, a small clearing. In the clearing is a tiny tent, a tiny ring of stones, and a tiny deckchair. The whole garden rises a little, and sinks again. It is breathing in its sleep.",
+        scene: 14.0,
+        steps: &[step("look", 0.0), step("breathes", 2.0), step("sinks", 5.5), tells("told", 8.0)],
         ..moment("tiny-camp", Kind::Secret, at(228.0, 105.0))
     },
     Moment {
         act: "Drop a pebble, and race it down",
-        when: &[When::Hiker],
-        says: "You let go of it, and jump. In air this thick you are the better shape. You land by the Slow Fall, dust off your knees, and have time to say hello to it as it arrives.",
-        gives: Gives::Way(at(304.0, 58.0)),
-        ..moment("race", Kind::Secret, at(438.0, 14.0))
+        when: &[When::Hiker, When::High(20.0)],
+        says: "You let go of it, and jump. In air this thick you are the better shape. You land, dust off your knees, and have time to say hello to it as it arrives.",
+        scene: 13.0,
+        // Whoever is down there first has won.
+        steps: &[step("drops", 0.0), Step { name: "hello", from: 6.5, does: Does::Greets }],
+        ..moment("race", Kind::Secret, at(394.0, -9.4))
     },
     Moment {
         act: "Touch the ladder",
         says: "A ladder, leaning on nothing, at the very top of everything. There is nowhere it could have come from, and nothing up there to mend. The third rung is still warm.",
+        shown: "ladder",
         ..moment("ladder", Kind::Trace, at(430.0, -17.0))
     },
     // The living things.
@@ -335,6 +387,8 @@ static MOMENTS: [Moment; 23] = [
         at: At::With(0),
         range: 30.0,
         says: "What you took for the ceiling rolls over, and goes back to sleep. It is as big as a bus. It is a good deal lighter than you are.",
+        scene: 9.0,
+        steps: &[step("rolls", 0.0), tells("sleeps", 5.0)],
         ..moment("drifter-1", Kind::Life("Drifters", 1), CAMP)
     },
     Moment {
@@ -343,6 +397,8 @@ static MOMENTS: [Moment; 23] = [
         hold: 12.0,
         when: &[When::After("drifter-1"), When::Dial(1, -1.01, -0.1)],
         says: "It sinks when the forest breathes in, with its mouth open, combing the air for spores. It is swallowing the weather.",
+        scene: 14.0,
+        steps: &[step("opens", 0.0), step("swallows", 3.0), tells("told", 7.0)],
         hint: "Stand under one while the forest breathes in.",
         ..moment("drifter-2", Kind::Life("Drifters", 2), CAMP)
     },
@@ -352,6 +408,7 @@ static MOMENTS: [Moment; 23] = [
         hold: 20.0,
         when: &[When::After("drifter-2")],
         says: "Walk in its wake, and you can feel it pull you along. High means the fog is coming up behind you. Low means the floor is clear. It is the best weather forecast on Plume.",
+        shown: "drifter",
         wobble: "we told it which way. it is not a listener",
         hint: "There are two. Keep up with the other one, and watch how high it swims.",
         ..moment("drifter-3", Kind::Life("Drifters", 3), CAMP)
@@ -360,6 +417,7 @@ static MOMENTS: [Moment; 23] = [
         at: At::With(2),
         range: 16.0,
         says: "A crab as wide as a table, sweeping the snow into heaps. It has no eyes. It has never needed them, and it has never missed a bit.",
+        shown: "snowherd",
         ..moment("snowherd-1", Kind::Life("Snowherds", 1), CAMP)
     },
     Moment {
@@ -368,6 +426,8 @@ static MOMENTS: [Moment; 23] = [
         hold: 8.0,
         when: &[When::After("snowherd-1"), When::Crouched],
         says: "It is farming. Everything that dies above comes down here as snow, and out of the heaps grow pale things that it eats. It pats each heap twice.",
+        scene: 11.0,
+        steps: &[step("pats", 0.0), step("eats", 3.6), tells("told", 7.0)],
         hint: "Get down low beside a Snowherd, and watch it work.",
         ..moment("snowherd-2", Kind::Life("Snowherds", 2), CAMP)
     },
@@ -377,6 +437,7 @@ static MOMENTS: [Moment; 23] = [
         hold: 18.0,
         when: &[When::After("snowherd-2")],
         says: "All its furrows meet at the end of the great root. So nobody has to be lost in the fog: find a furrow, and follow it to where the others are.",
+        shown: "snowherd",
         hint: "Walk along with one. See where its furrow goes.",
         ..moment("snowherd-3", Kind::Life("Snowherds", 3), CAMP)
     },
@@ -388,6 +449,8 @@ static MOMENTS: [Moment; 23] = [
         when: &[When::Hiker, When::Dial(1, 0.3, 1.01)],
         says: "The wind holds the drops up, as big as blueberries, and quite undecided. One rolls onto your leaf. It has never touched anything before, and it shivers.",
         gives: Gives::Ingredient("cloud-water"),
+        scene: 8.0,
+        steps: &[step("floats", 0.0), step("rolls", 1.6), tells("lands", 3.6)],
         ..moment("cloud-water", Kind::Growing, FALL)
     },
     Moment {
@@ -396,6 +459,8 @@ static MOMENTS: [Moment; 23] = [
         when: &[When::Hiker, When::Dial(1, 0.25, 1.01)],
         says: "The forest breathes out, and the vines let go of a seed on a long thread. It hums one note, and drifts about until it finds the wind with the same one. You happen to be standing in it.",
         gives: Gives::Ingredient("singing-seed"),
+        scene: 12.0,
+        steps: &[step("lets", 0.0), step("drifts", 1.5), tells("finds", 7.5)],
         ..moment("singing-seed", Kind::Growing, VINES)
     },
     Moment {
@@ -404,6 +469,8 @@ static MOMENTS: [Moment; 23] = [
         when: &[When::Hiker, When::Holding("plume-glider")],
         says: "It bites the cup once, and lets one green drop fall. It watches the drop all the way down. It gives it a 7.",
         gives: Gives::Ingredient("glider-venom"),
+        scene: 8.0,
+        steps: &[step("bites", 0.0), step("drop", 2.2), tells("score", 3.6)],
         ..moment("top-cup", Kind::Growing, at(330.0, 24.0))
     },
     Moment {
@@ -412,6 +479,8 @@ static MOMENTS: [Moment; 23] = [
         when: &[When::Hiker, When::Holding("plume-glider")],
         says: "It bites the cup, still a little out of breath from landing. One green drop. It hopes that you saw the landing.",
         gives: Gives::Ingredient("glider-venom"),
+        scene: 8.0,
+        steps: &[step("bites", 0.0), step("drop", 2.2), tells("score", 3.6)],
         ..moment("floor-cup", Kind::Growing, at(-106.0, 22.0))
     },
 ];

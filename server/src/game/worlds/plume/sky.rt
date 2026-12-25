@@ -142,7 +142,7 @@ pub fn tall(thing: &Thing) -> f64 {
     thing.size
         * match thing.kind {
             "trunk" => 54.0,
-            "tower" => 74.0,
+            "tower" => 47.0,
             "queue" => 46.0,
             "bark" => 29.0,
             "longbranch" => 27.0,

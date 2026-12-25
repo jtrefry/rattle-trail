@@ -26,6 +26,16 @@ export interface Play {
   ending(seconds: number): number;
 }
 
+/** Say what to do as a step begins, or so many seconds later, and it is done once. Whoever comes too late for it has missed it. */
+export function cues() {
+  const done=new Set<string>();
+  return (scene: Play | null,step: string,then: () => void,late=0)=>{
+    if (!scene) { done.clear(); return; }
+    const since=scene.since(step)-late, name=step+late;
+    if (since>=0 && since<1.2 && !done.has(name)) { done.add(name); then(); }
+  };
+}
+
 /** What can be seen now, and how each scene goes. The far worlds and the valley have the same. */
 export interface Stage { there: Pick<There, "scenes">; realm: Pick<Realm, "scenes"> }
 

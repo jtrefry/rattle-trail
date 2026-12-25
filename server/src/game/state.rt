@@ -15,6 +15,7 @@ use super::balance::{Footing, Stride};
 use super::firsts::First;
 use super::found::Found;
 use super::glide::{Flight, Launch, Perched};
+use super::lifted::Holds;
 use super::ground::{Role, Water};
 use super::health::Health;
 use super::guests::Rope;
@@ -490,6 +491,8 @@ pub struct Player {
     pub leaf: bool,
     /// Up on something to step off from, or on the way there.
     pub perch: Option<Perched>,
+    /// What a scene does to them, while it has them off the ground.
+    pub held_up: Option<Holds>,
 }
 
 impl Player {

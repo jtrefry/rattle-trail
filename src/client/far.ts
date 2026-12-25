@@ -15,6 +15,7 @@ import { PAINTERS } from "./worlds/index.ts";
 import { noise, speck, toLine, underfoot } from "./worlds/painter.ts";
 import type { Air, Creature, Cue, Light, Model, Now, Painter, Sound, Source, Stage } from "./worlds/painter.ts";
 import { makeSoil, TILE } from "./worlds/ground.ts";
+import { bothWays, drawPlainly, PLAINLY } from "./worlds/squares.ts";
 import type { Shade } from "./worlds/ground.ts";
 import { breathe, breatheHome, AIR, HEAVEN } from "./worlds/haze.ts";
 import { evenly } from "./worlds/scene.ts";
@@ -245,7 +246,10 @@ function buildWorld(realm: Realm,painter: Painter,lights: Lights,sound: Sound,st
     wanted.sort((a,b)=>a[0]-b[0]);
     // Some that are no longer wanted are kept, because players turn back. Nobody can see those.
     const near=new Set(wanted.map(([,i,j])=>i+","+j));
-    for (const [key,{mesh}] of tiles) mesh.visible=near.has(key);
+    for (const [key,{mesh}] of tiles) {
+      mesh.visible=near.has(key);
+      if (mesh.visible) drawPlainly(mesh.geometry,Math.hypot(mesh.position.x-at.x,mesh.position.z-at.z)>PLAINLY);
+    }
     for (const [,i,j] of wanted) if (!tiles.has(i+","+j)) {
       if (most--<=0) break;
       tile(i,j);
@@ -527,6 +531,7 @@ const earth=(holes: THREE.Vector3[]): THREE.Material["onBeforeCompile"]=>shader=
 function makeTile(i: number,j: number,painter: Painter,trails: [number, number, number, number][],bumps: THREE.Texture,soil: THREE.Material["onBeforeCompile"]) {
   const x0=i*TILE, z0=j*TILE;
   const shape=new THREE.PlaneGeometry(TILE,TILE,CELLS,CELLS);
+  bothWays(shape,CELLS);
   shape.rotateX(-Math.PI/2);
   const at=shape.attributes.position!, normal=shape.attributes.normal!, side=TILE/CELLS, way=new THREE.Vector3();
   const lies=(x: number,z: number)=>painter.height(x,z)-(painter.under?.(x,z) ?? 0);

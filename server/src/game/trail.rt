@@ -767,6 +767,7 @@ impl Game {
             hold: Hold::default(),
             leaf: false,
             perch: None,
+            held_up: None,
         };
         let playing = player.snake.as_ref().filter(|snake| snake.individual()).map(|snake| snake.id.clone());
         if let (true, Some(id)) = (self.practice, playing) {
@@ -910,6 +911,7 @@ impl Game {
                 "fly" => self.lean(key, num_in(data, "lean"), num_in(data, "pull")),
                 "jump" => self.step_off(key),
                 "play" => self.play_with(key, str_in(data, "what"), num_in(data, "value")),
+                "act" => self.act_on(key, str_in(data, "id")),
                 "strike" | "jumpBite" => self.strike(key, num_in(data, "dx"), num_in(data, "dz")),
                 _ => return,
             }
@@ -999,7 +1001,7 @@ impl Game {
             "jump" if player.ride().map_or(false, |ride| ride.hangs.is_some()) => {
                 self.steps_out(key);
             }
-            "jump" if player.hiker() && !matches!(player.b.water, Some(Water::Swim)) && now >= player.b.jump_until && player.climbs().is_none() => {
+            "jump" if player.hiker() && !matches!(player.b.water, Some(Water::Swim)) && now >= player.b.jump_until && player.climbs().is_none() && !player.off_the_ground(now) => {
                 self.asked(key, "jump", 1.0);
                 let Some(player) = self.player_mut(key) else { return };
                 player.b.stance = Stance::Stand;
@@ -2432,7 +2434,7 @@ impl Game {
     pub fn fast_tick(&mut self) {
         let now = self.now;
         self.play_scenes();
-        let busy = self.tend_worlds() | self.tend_health() | self.tend_hoses() | self.tend_moments();
+        let busy = self.tend_worlds() | self.tend_health() | self.tend_hoses() | self.tend_moments() | self.mind_lifted();
         let mut updates: Vec<Key> = self.omen_step();
         for key in self.keys() {
             let Some(player) = self.player(key) else { continue };

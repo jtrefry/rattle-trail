@@ -71,7 +71,7 @@ import { buildStall } from "./worlds/valley/stall.ts";
 import { climber, leapt } from "./height.ts";
 import { makeLook, poseHang, stepIn, stepOff } from "./company.ts";
 import type { Going, Seat } from "./company.ts";
-import { branchAt, carrySail, follower, letFall, lightness, openAir, poseCarrier, poseClimber, poseFlyer, poseGlider, poseLeap, poseRoll, settleGlider, slingSail } from "./glide.ts";
+import { branchAt, carrySail, follower, letFall, lightness, openAir, poseCarrier, poseClimber, poseFloat, poseFlyer, poseGlider, poseLeap, poseRoll, settleGlider, slingSail } from "./glide.ts";
 import type { Glider, Sail, Sky } from "./glide.ts";
 import { drawRopes } from "./rope.ts";
 import { makeHoses } from "./hose.ts";
@@ -133,6 +133,8 @@ interface Drawn extends Glider {
   sky?: Sky | null;
   follow?: ReturnType<typeof follower>;
   sail?: Sail | null;
+  /** Off the ground, and nothing under them. */
+  floats?: boolean;
   /** When they last came down, by the page's own clock. */
   touched?: number;
   /** Its last pose was laid over all others, so it is the first to go. */
@@ -409,9 +411,9 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(wha
   let soar = 0, lastWay: number | null = null, levelPitch: number | null = null, looked = -Infinity;
   const turned = (angle: number) => Math.atan2(Math.sin(angle), Math.cos(angle));
   /** In the air the view goes where the flight goes. A drag still looks about, and after a while it comes back. */
-  function followFlight(sky: Sky | null, branch: ReturnType<typeof branchAt>, climbed: number, dt: number) {
+  function followFlight(sky: Sky | null, branch: ReturnType<typeof branchAt>, climbed: number, floats: boolean, dt: number) {
     const up = Boolean(sky || branch);
-    soar = approach(soar, up ? 1 : 0, dt, .5);
+    soar = approach(soar, up || floats ? 1 : 0, dt, .5);
     if (up && levelPitch === null) {
       levelPitch = targetPitch;
       if (viewMode === "follow") targetPitch = clampPitch(sky ? .3 : .12);
@@ -528,7 +530,7 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(wha
     const focusZ = self ? self.crawlZ ?? actorZ(self) : you ? you.z : 6;
     const sky = self?.sky ?? null;
     letFall(dt);
-    followFlight(sky, you.climbed != null ? branchAt(underfoot, focusX, focusZ) : null, you.climbed ?? 0, dt);
+    followFlight(sky, you.climbed != null ? branchAt(underfoot, focusX, focusZ) : null, you.climbed ?? 0, Boolean(self?.floats), dt);
     air.begin();
     for (const [id, one] of actors) if (one.sky && id !== you.id) air.shade(one.sky, 0, one.animal ? .8 : 1.5, camera.position);
     if (sky) air.own(sky, camera.position, dt);
@@ -1034,6 +1036,7 @@ function syncActors(scene: THREE.Scene, actors: Actors, avatars: Avatars, clips:
       if (cue?.turn) actor.group.quaternion.copy(cue.turn);
     }
     const led = person.role !== "snake" ? stepIn(actor,seatOf(person.along),(x,z)=>hikerBodyHeight(x,z,{...person,water}),dt) : null;
+    actor.floats=!sky && led==null && !person.climb && person.climbed==null && !person.jumping && person.bites<3 && (person.up ?? 0)>1.2;
     if (person.role === "snake") {
       if (actor.animal) {
         // Keep the displayed pose independent of the ground solver while held.
@@ -1095,7 +1098,7 @@ function syncActors(scene: THREE.Scene, actors: Actors, avatars: Avatars, clips:
       restoreBalance(actor);
       restoreCrouch(actor);
       if (led == null ? remain > .03 : led > .04) actor.lastMove = frame;
-      const moving = frame-actor.lastMove! < .18;
+      const moving = frame-actor.lastMove! < .18 && !actor.floats;
       const run = moving && sprinting && !water && person.stance === "stand";
       actor.stride = approach(actor.stride!,moving ? 1 : 0,dt,.056);
       actor.sprint = approach(actor.sprint!,run ? 1 : 0,dt,.065);
@@ -1139,6 +1142,7 @@ function syncActors(scene: THREE.Scene, actors: Actors, avatars: Avatars, clips:
       troubles.pose(actor,patient,actors.get(patient.health?.care?.whom ?? "") ?? null,treated,dt,frame,person.self ? bodies.eyes : null);
       sips.pose(actor,patient,dt,frame,free,bodies.light,state.you.there?.id ?? "valley",person.self ? bodies.eyes : null);
       poseHang(actor,reduceMotion ? 0 : frame);
+      if (able && actor.floats) { poseFloat(actor,time); actor.late=true; }
       carrySail(actor,scene,Boolean(person.leaf) && !actor.fallen);
       if (person.along) slingSail(actor);
       else if (able && busy) {

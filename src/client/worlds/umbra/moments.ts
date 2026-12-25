@@ -9,8 +9,7 @@ import { noise, rise, speck } from "../painter.ts";
 import type { Now, Stage } from "../painter.ts";
 import { overland, parade, stranger } from "../parade.ts";
 import { limb, put, rock } from "../props.ts";
-import { playing } from "../scene.ts";
-import type { Play } from "../scene.ts";
+import { cues, playing } from "../scene.ts";
 import { hush, play } from "./band.ts";
 import { byRattle, tutti, youngest } from "./concert.ts";
 import { clear, shards } from "./glass.ts";
@@ -19,15 +18,6 @@ import { clock, cry, heard, shade, X } from "./waves.ts";
 /** What a scene does to all of the light, from 0 to 1. `index.ts` reads it. */
 export const mood={rain:0};
 
-/** Say what to do as a step begins, once. Whoever comes later than that has missed it. */
-function cues() {
-  const done=new Set<string>();
-  return (scene: Play | null,step: string,then: () => void,late=0)=>{
-    if (!scene) { done.clear(); return; }
-    const since=scene.since(step)-late, name=step+late;
-    if (since>=0 && since<1.2 && !done.has(name)) { done.add(name); then(); }
-  };
-}
 /** Up at once, and down again: a thing seen for `seconds`. */
 const glimpse=(since: number,seconds: number)=>since<0 ? 0 : rise(0,.07,since)*(1-rise(seconds-.12,seconds+.12,since));
 /** Light drawn on the dark: it adds itself to what is there. */
