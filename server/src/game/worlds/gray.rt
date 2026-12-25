@@ -1,0 +1,80 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+//! An empty world, for tests and for copying. It is the least a far world can
+//! be: a camp, one trail, one tree, one well of air, one snake, and one thing
+//! to notice. Nothing outside this file knows what is in it, and only
+//! practice on your own machine has a ring that leads here.
+//!
+//! Start at `WORLD`. The functions under it are the few things that are
+//! easier to work out than to list.
+
+use super::{Air, Area, Creature, Den, Door, Far, Place, Ring, Site, Walls, World};
+use crate::game::land::{thing, Thing};
+use crate::game::moments::{moment, Kind, Moment, When};
+use crate::game::util::{pt, Pt};
+
+/// Its middle, far from every other world.
+const X: f64 = 3000.0;
+const YEAR: f64 = 10.0 * 60_000.0;
+
+pub static WORLD: World = World {
+    id: "gray",
+    name: "The gray world",
+    ground: Area { west: X - 200.0, east: X + 200.0, north: -100.0, south: 100.0 },
+    walls: Walls::Open(Site::Gray),
+    cave: false,
+    trails: &[(X, 0.0, X + 150.0, 0.0)],
+    links: &[],
+    rings: &[Ring { at: Pt { x: X, z: -6.0 }, doors: &[Door { tonic: "", to: "valley", shortcut: false }] }],
+    year: YEAR,
+    moments: &[Moment {
+        act: "Read the stone",
+        when: &[When::Hiker],
+        says: "Somebody has written: nothing to see here.",
+        ..moment("stone", Kind::Secret, Pt { x: X + 100.0, z: 4.0 })
+    }],
+    far: Some(&Far {
+        camp: Pt { x: X, z: 0.0 },
+        breathes: true,
+        loops: None,
+        places: &[Place { id: "gray-stone", name: "The stone", at: Pt { x: X + 100.0, z: 4.0 }, range: 5.0 }],
+        sources: &[Pt { x: X + 80.0, z: 0.0 }],
+        gulp: 60.0,
+        creatures: &[Creature { id: "walker", name: "A walker" }],
+        dens: &[Den { at: Pt { x: X + 60.0, z: 10.0 }, hunts: true, size: 1.0 }],
+        finishes: &[],
+        set: None,
+        glints: &[],
+    }),
+};
+
+pub fn things() -> Vec<Thing> {
+    vec![thing("stone", pt(X + 100.0, 6.0), 1.0), thing("tree", pt(X + 40.0, 8.0), 0.5)]
+}
+
+/// The far end is a drop, and the south is always cold.
+pub fn air(at: Pt, _now: Option<f64>) -> Air {
+    if at.x > X + 180.0 {
+        Air::Shut
+    } else if at.z > 50.0 {
+        Air::Cold
+    } else {
+        Air::Fair
+    }
+}
+
+pub fn dials(_now: f64) -> Vec<f64> {
+    Vec::new()
+}
+
+/// The well fills again in a minute.
+pub fn full(_source: usize, used: f64, now: f64) -> bool {
+    now - used > 60_000.0
+}
+
+/// The walker goes round and round.
+pub fn creature(_which: usize, now: f64) -> Pt {
+    let turn = now / 20_000.0;
+    pt(X - 40.0 + 10.0 * turn.cos(), 10.0 * turn.sin())
+}

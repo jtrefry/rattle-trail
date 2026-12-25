@@ -167,7 +167,9 @@ impl World {
         game.coalesce = true;
         game.legends = true;
         game.luck = Rng::system();
+        game.rings_open = config.worlds;
         game.load_board();
+        game.load_parcels();
         Ok(Arc::new(World {
             sessions,
             passkeys,

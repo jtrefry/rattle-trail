@@ -234,7 +234,9 @@ impl Game {
 
     /// Where wild snakes wait for this player.
     pub fn snake_sites<'a>(&'a self, player: &'a Player) -> &'a Vec<Spot> {
-        if !player.drill {
+        if let Some(site) = of(player.b.at).site() {
+            &site.land().dens
+        } else if !player.drill {
             &self.sites
         } else if player.training_sites.is_empty() {
             hides()

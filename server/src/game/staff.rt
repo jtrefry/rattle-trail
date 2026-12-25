@@ -172,6 +172,9 @@ impl Game {
                 };
             }
             self.release_staff(key);
+            if stove && matches!(snake, SnakeRef::Wild(_)) {
+                self.take_home(key, "valley-venom");
+            }
             self.notice(key, message);
             self.tell(snake, "Released · Return to cover");
             return;

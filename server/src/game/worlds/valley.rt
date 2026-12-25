@@ -8,8 +8,9 @@
 use std::sync::OnceLock;
 
 use super::mines::mines;
-use super::{juniper, near_circle, near_line, of, old_mine, Area, Clumps, Mulberry, Walls, World};
+use super::{juniper, near_circle, near_line, of, old_mine, Area, Clumps, Door, Mulberry, Ring, Walls, World};
 use crate::game::ground::{blocked as shut, Role, Water};
+use crate::game::legend::SKY_MS;
 use crate::game::util::{pt, Pt};
 
 const MIN_X: f64 = -120.0;
@@ -23,7 +24,25 @@ pub static WORLD: World = World {
     cave: false,
     trails: &TRAILS,
     links: &[old_mine::WAY_IN, juniper::WAY_IN],
+    rings: &[Ring { at: RING, doors: &DOORS }],
+    year: SKY_MS,
+    moments: &[],
+    far: None,
 };
+
+/// A ring of old stones by the middle trailhead. Nothing in it is taller than
+/// a boot, so it stops nobody. It has never done anything, except hum.
+pub const RING: Pt = Pt { x: -114.0, z: 47.0 };
+const DOORS: [Door; 8] = [
+    Door { tonic: "dusk", to: "vesper", shortcut: false },
+    Door { tonic: "feather", to: "plume", shortcut: false },
+    Door { tonic: "frost", to: "thaw", shortcut: true },
+    Door { tonic: "eclipse", to: "umbra", shortcut: true },
+    Door { tonic: "twin", to: "hither", shortcut: true },
+    Door { tonic: "twin", to: "yon", shortcut: true },
+    Door { tonic: "last", to: "hall", shortcut: true },
+    Door { tonic: "", to: "gray", shortcut: false },
+];
 
 pub const STARTS: [Pt; 3] = [Pt { x: -114.0, z: 10.0 }, Pt { x: -114.0, z: 40.0 }, Pt { x: -114.0, z: 70.0 }];
 pub const FINISHES: [Pt; 3] = [Pt { x: 194.0, z: 10.0 }, Pt { x: 194.0, z: 40.0 }, Pt { x: 194.0, z: 70.0 }];
@@ -288,6 +307,30 @@ pub fn pine_pocket(at: Pt) -> Option<Pt> {
         .iter()
         .map(|tree| pt(tree.at.x + 0.28 * tree.scale + 0.38, tree.at.z))
         .find(|spot| !shut(*spot, Role::Snake))
+}
+
+/// Where something lost would come to rest: under a pine, at a bend in a
+/// trail, or by a bank, a stump, a cave, or a porch.
+pub fn haunts() -> &'static Vec<Pt> {
+    static HAUNTS: OnceLock<Vec<Pt>> = OnceLock::new();
+    HAUNTS.get_or_init(|| {
+        let mut spots: Vec<Pt> = TRAILS.iter().map(|(x, z, _, _)| pt(*x, *z)).collect();
+        let beside = |at: &Pt| pt(at.x + 1.1, at.z + 0.9);
+        spots.extend(STUMPS.iter().chain(LOGS.iter()).map(beside));
+        spots.extend(CAVES.iter().map(|cave| pt(cave.x + 0.4, cave.z + 1.8)));
+        spots.extend(CABINS.iter().map(|cabin| pt(cabin.x + 3.4, cabin.z + 1.0)));
+        for z in [12.0, 24.0, 33.0, 46.0, 56.0, 70.0] {
+            spots.push(pt(33.4, z));
+            spots.push(pt(46.6, z));
+        }
+        for i in 0..40i32 {
+            for j in 0..10i32 {
+                spots.extend(pine_pocket(pt(MIN_X + 4.0 + f64::from(i) * 8.0, 4.0 + f64::from(j) * 8.0)));
+            }
+        }
+        spots.retain(|spot| !shut(*spot, Role::Hiker) && !in_water(*spot));
+        spots
+    })
 }
 
 /// What a mover of this radius cannot pass.

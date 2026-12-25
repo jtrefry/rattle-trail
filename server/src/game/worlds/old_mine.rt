@@ -5,6 +5,7 @@
 
 use super::mines::{ground, way_in, way_out, Shaft, Survey};
 use super::{Link, Walls, World};
+use crate::game::legend::SKY_MS;
 use crate::game::util::Pt;
 
 /// The entrance in the valley, and the foot of the ladder below.
@@ -20,6 +21,10 @@ pub static WORLD: World = World {
     cave: true,
     trails: &[],
     links: &[way_out(FOOT, TOP)],
+    rings: &[],
+    year: SKY_MS,
+    moments: &[],
+    far: None,
 };
 
 pub const WAY_IN: Link = way_in(TOP, FOOT);

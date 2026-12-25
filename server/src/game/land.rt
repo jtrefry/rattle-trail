@@ -1,0 +1,237 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+//! Open ground on a far world: what stands on it, and the way home.
+
+use super::util::{dist, pt, Pt};
+use super::state::{Cover, Spot};
+use super::worlds::{near_line, Air, Area, Clumps, Den, Mulberry, Site, World};
+
+/// One thing that stands in a world, drawn by its kind.
+#[derive(Clone)]
+pub struct Thing {
+    pub kind: &'static str,
+    pub at: Pt,
+    /// Nothing passes within this many meters of the middle. At zero it is
+    /// only to look at.
+    pub wide: f64,
+    pub size: f64,
+    pub turn: f64,
+}
+
+pub fn thing(kind: &'static str, at: Pt, wide: f64) -> Thing {
+    Thing { kind, at, wide, size: 1.0, turn: 0.0 }
+}
+
+/// Seconds of air to walk a meter: on a trail, and off it. The pace is a
+/// hiker's own, a little slowed, since nobody walks a perfect line.
+const ON_TRAIL: f64 = 1.0 / 5.2;
+const OFF_TRAIL: f64 = 1.0 / 3.2;
+/// What bad ground does to air.
+pub const HARSH: f64 = 2.0;
+const TRAIL_WIDTH: f64 = 1.2;
+/// The way home is worked out on squares this wide.
+const CELL: f64 = 4.0;
+/// Things are looked up by squares this wide.
+const SQUARE: f64 = 6.0;
+
+pub struct Land {
+    pub things: Vec<Thing>,
+    /// The solid ones, by every square they touch.
+    solid: Vec<Vec<(Pt, f64)>>,
+    /// The snakes that wait here.
+    pub dens: Vec<Spot>,
+    ground: Area,
+    columns: usize,
+    /// Seconds of air from each cell to the camp: for a hiker with the answer
+    /// to every kind of air, and for one without.
+    fair: Vec<f64>,
+    harsh: Vec<f64>,
+}
+
+/// The square a point is in, and how many columns of them there are.
+fn square(ground: &Area, at: Pt) -> usize {
+    let across = |span: f64| (span / SQUARE).max(0.0) as usize;
+    let columns = across(ground.east - ground.west).saturating_add(1);
+    across(at.z - ground.north).saturating_mul(columns).saturating_add(across(at.x - ground.west))
+}
+
+impl Land {
+    pub fn survey(site: Site, world: &World) -> Land {
+        let things = site.things();
+        let last = square(&world.ground, pt(world.ground.east, world.ground.south));
+        let mut solid: Vec<Vec<(Pt, f64)>> = vec![Vec::new(); last.saturating_add(1)];
+        for thing in things.iter().filter(|thing| thing.wide > 0.0) {
+            // Every square that somebody brushing past it could be in.
+            let reach = thing.wide + 0.5;
+            let steps = (reach / SQUARE).ceil() as i32;
+            let mut touched: Vec<usize> = Vec::new();
+            for i in -steps..=steps {
+                for j in -steps..=steps {
+                    let part = |k: i32| reach * f64::from(k) / f64::from(steps.max(1));
+                    let index = square(&world.ground, world.keep_in(pt(thing.at.x + part(i), thing.at.z + part(j))));
+                    if !touched.contains(&index) {
+                        touched.push(index);
+                    }
+                }
+            }
+            for index in touched {
+                if let Some(square) = solid.get_mut(index) {
+                    square.push((thing.at, thing.wide));
+                }
+            }
+        }
+        let dens = world.far.map_or(Vec::new(), |far| {
+            let spot = |(i, den): (usize, &Den)| {
+                let mut spot = Spot::new(format!("{}-den-{i}", world.id), den.at, Cover::Rock, den.hunts);
+                spot.hidden = true;
+                spot.reach = Some(4.0 + den.size);
+                spot.warning = Some(700.0);
+                spot.size = den.size;
+                spot
+            };
+            far.dens.iter().enumerate().map(spot).collect()
+        });
+        let ground = world.ground;
+        let columns = ((ground.east - ground.west) / CELL).ceil() as usize;
+        let mut land = Land { things, solid, dens, ground, columns, fair: Vec::new(), harsh: Vec::new() };
+        if let Some(far) = world.far {
+            land.fair = land.way_home(site, world, far.camp, 1.0);
+            land.harsh = land.way_home(site, world, far.camp, HARSH);
+        }
+        land
+    }
+
+    /// Whether something solid is in the way of a mover this wide.
+    pub fn blocked(&self, at: Pt, radius: f64) -> bool {
+        self.solid
+            .get(square(&self.ground, at))
+            .map_or(false, |near| near.iter().any(|(spot, wide)| dist(*spot, at) < wide + radius))
+    }
+
+    fn middle(&self, cell: usize) -> Pt {
+        let columns = self.columns.max(1);
+        let (column, row) = (cell.checked_rem(columns).unwrap_or(0), cell.checked_div(columns).unwrap_or(0));
+        pt(self.ground.west + (column as f64 + 0.5) * CELL, self.ground.north + (row as f64 + 0.5) * CELL)
+    }
+
+    fn cell(&self, at: Pt) -> usize {
+        let column = ((at.x - self.ground.west) / CELL).max(0.0) as usize;
+        let row = ((at.z - self.ground.north) / CELL).max(0.0) as usize;
+        row.saturating_mul(self.columns).saturating_add(column.min(self.columns.saturating_sub(1)))
+    }
+
+    /// The eight cells around one, and how far each is.
+    fn beside(&self, cell: usize) -> impl Iterator<Item = (usize, f64)> {
+        let (columns, count) = (self.columns.max(1), self.fair.len().max(self.harsh.len()));
+        let column = cell.checked_rem(columns).unwrap_or(0) as i64;
+        let row = cell.checked_div(columns).unwrap_or(0) as i64;
+        let width = columns as i64;
+        (0..9i64).filter_map(move |k| {
+            let (dx, dz) = (k % 3 - 1, k / 3 - 1);
+            let (x, z) = (column.saturating_add(dx), row.saturating_add(dz));
+            if k == 4 || x < 0 || x >= width || z < 0 {
+                return None;
+            }
+            let other = usize::try_from(z.saturating_mul(width).saturating_add(x)).ok()?;
+            let far = if dx != 0 && dz != 0 { CELL * 1.415 } else { CELL };
+            if count == 0 || other < count { Some((other, far)) } else { None }
+        })
+    }
+
+    /// Seconds of air from every cell to `camp`, spreading out from there.
+    /// Ground that is ever shut counts as shut, and slow ground as slow, so
+    /// what this says is never too little.
+    fn way_home(&self, site: Site, world: &World, camp: Pt, harsh: f64) -> Vec<f64> {
+        let rows = ((self.ground.south - self.ground.north) / CELL).ceil() as usize;
+        let count = rows.saturating_mul(self.columns);
+        let toll: Vec<f64> = (0..count).map(|cell| self.toll(site, world, self.middle(cell), harsh)).collect();
+        let mut home = vec![f64::INFINITY; count];
+        let first = self.cell(camp);
+        if let Some(start) = home.get_mut(first) {
+            *start = 0.0;
+        }
+        let mut edge = vec![first];
+        while !edge.is_empty() {
+            let mut next = Vec::new();
+            for cell in &edge {
+                let from = home.get(*cell).copied().unwrap_or(f64::INFINITY);
+                let here = toll.get(*cell).copied().unwrap_or(f64::INFINITY);
+                for (other, far) in self.beside(*cell) {
+                    let there = toll.get(other).copied().unwrap_or(f64::INFINITY);
+                    let cost = from + far * here.max(there);
+                    if let Some(best) = home.get_mut(other).filter(|best| cost < **best - 1e-6) {
+                        *best = cost;
+                        next.push(other);
+                    }
+                }
+            }
+            next.sort();
+            next.dedup();
+            edge = next;
+        }
+        home
+    }
+
+    /// Seconds of air for each meter in a cell, or infinity if it is shut.
+    fn toll(&self, site: Site, world: &World, at: Pt, harsh: f64) -> f64 {
+        let mut worst = 0.0f64;
+        for k in 0..9i32 {
+            let part = pt(at.x + f64::from(k % 3 - 1) * CELL * 0.45, at.z + f64::from(k / 3 - 1) * CELL * 0.45);
+            let pace = if near_line(world.trails, part.x, part.z, TRAIL_WIDTH) { ON_TRAIL } else { OFF_TRAIL };
+            worst = worst.max(match site.air(part, None) {
+                Air::Shut => return f64::INFINITY,
+                Air::Fair => pace,
+                _ => pace * harsh,
+            });
+        }
+        // A tree or two is walked around. A wall is not.
+        if self.blocked(at, 1.2) { worst * 1.6 } else { worst }
+    }
+
+    /// Seconds of air to walk home from `at`, never too few.
+    pub fn home(&self, at: Pt, ready: bool) -> f64 {
+        let field = if ready { &self.fair } else { &self.harsh };
+        let here = self.cell(at);
+        let pace = OFF_TRAIL * if ready { 1.0 } else { HARSH };
+        let mut best = f64::INFINITY;
+        for (cell, _) in self.beside(here).chain(std::iter::once((here, 0.0))) {
+            let home = field.get(cell).copied().unwrap_or(f64::INFINITY);
+            best = best.min(home + dist(self.middle(cell), at) * pace);
+        }
+        best
+    }
+}
+
+/// Scatter things of one kind over an area: the same ones every time, never
+/// on a trail or within `clear` of any `keep` place, and never so close
+/// together that they make a wall.
+pub struct Scatter {
+    pub seed: u32,
+    pub kind: &'static str,
+    pub count: u32,
+    pub over: Area,
+    pub wide: f64,
+    /// The smallest and the largest.
+    pub sizes: (f64, f64),
+}
+
+pub fn scatter(what: &Scatter, trails: &[(f64, f64, f64, f64)], keep: &[Pt], clear: f64) -> Vec<Thing> {
+    let mut roll = Mulberry { state: what.seed };
+    let mut clumps = Clumps::default();
+    let mut out = Vec::new();
+    for _ in 0..what.count {
+        let at = pt(
+            what.over.west + roll.next() * (what.over.east - what.over.west),
+            what.over.north + roll.next() * (what.over.south - what.over.north),
+        );
+        let size = what.sizes.0 + roll.next() * (what.sizes.1 - what.sizes.0);
+        let turn = roll.next() * std::f64::consts::TAU;
+        let wide = what.wide * size;
+        let open = !near_line(trails, at.x, at.z, TRAIL_WIDTH + 0.8 + wide) && keep.iter().all(|spot| dist(*spot, at) > clear + wide);
+        if open && (wide == 0.0 || clumps.plant(at, wide)) {
+            out.push(Thing { kind: what.kind, at, wide, size, turn });
+        }
+    }
+    out
+}

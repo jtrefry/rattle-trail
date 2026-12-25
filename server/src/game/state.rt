@@ -18,11 +18,15 @@ use super::look::Look;
 use super::omens::{Kind, Omen};
 use super::records::{Journal, Life};
 use super::shapes::ToPlayer;
+use super::moments::Scene;
 use super::morph::Away;
+use super::pack::Parcel;
 use super::snake::{Newborn, Proof, SnakeInfo, Stage};
 use super::store::Store;
 use super::swaps::Swap;
+use super::trip::Trip;
 use super::util::{pt, Pt, Rng};
+use super::worlds::of;
 
 /// Names a player or a wild snake for as long as it is on the trail.
 pub type Key = u32;
@@ -142,6 +146,8 @@ pub struct Spot {
     pub region: String,
     pub source: String,
     pub rotate_at: f64,
+    /// How many times as long as a snake of the valley.
+    pub size: f64,
 }
 
 impl Spot {
@@ -160,6 +166,7 @@ impl Spot {
             porch: None,
             region: String::new(),
             rotate_at: 0.0,
+            size: 1.0,
         }
     }
 }
@@ -435,6 +442,8 @@ pub struct Player {
     pub stale: bool,
     /// What this run is carrying and risking.
     pub run: Run,
+    /// Air, on a far world.
+    pub trip: Option<Trip>,
 }
 
 impl Player {
@@ -452,7 +461,7 @@ impl Player {
 
     /// Whether this player's snake is under a hiker's spell of safety.
     pub fn protected(&self, now: f64) -> bool {
-        sweep_zone(self.b.at) || self.safe_until > now || self.spawn_until > now
+        sweep_zone(self.b.at) || of(self.b.at).haven(self.b.at) || self.safe_until > now || self.spawn_until > now
     }
 
     pub fn collected(&self, id: &str) -> bool {
@@ -554,6 +563,11 @@ pub struct Game {
     /// Finds, ranks, and great events. Off in the recorded sessions, which
     /// check the older rules alone.
     pub legends: bool,
+    /// The way to the far worlds. Off until they are ready for everybody.
+    pub rings_open: bool,
+    /// What everybody can see happening, and what was left for others.
+    pub scenes: Vec<Scene>,
+    pub parcels: Vec<Parcel>,
     /// Chance for all of those, apart from `rng`, so they change no other draw.
     pub luck: Rng,
     pub board: Vec<Renown>,

@@ -214,6 +214,19 @@ impl Game {
         true
     }
 
+    /// Send the snakes of far worlds back to their dens once nobody is near.
+    pub fn settle_dens(&mut self) {
+        let away: Vec<_> = self
+            .actors
+            .iter()
+            .filter(|(_, actor)| of(actor.spot.at).far.is_some() && actor.b.carried_by.is_none() && !self.watched(actor.b.at))
+            .map(|(key, _)| *key)
+            .collect();
+        for key in away {
+            self.remove_actor(key);
+        }
+    }
+
     /// Retire spent and surplus ambushes out of sight, and fill the gaps.
     pub fn balance_wild(&mut self) {
         let now = self.now;

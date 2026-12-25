@@ -7,16 +7,21 @@
 //!
 //! `docs/architecture/worlds.md` says how to add one.
 
+pub mod gray;
 pub mod juniper;
 pub mod mines;
 pub mod old_mine;
 pub mod valley;
 
-use super::util::{clamp, pt, Pt};
+use super::goods::Set;
+use super::land::{Land, Thing};
+use super::moments::Moment;
+use super::util::{clamp, dist, pt, Pt};
 use mines::Shaft;
+use std::sync::OnceLock;
 
 /// All of them. The first is where a point belongs if no other world has it.
-pub static WORLDS: [&World; 3] = [&valley::WORLD, &old_mine::WORLD, &juniper::WORLD];
+pub static WORLDS: [&World; 4] = [&valley::WORLD, &old_mine::WORLD, &juniper::WORLD, &gray::WORLD];
 
 pub struct World {
     /// Its name in records and messages. Never change it.
@@ -29,8 +34,76 @@ pub struct World {
     pub cave: bool,
     /// Trail segments, as `(x1, z1, x2, z2)`.
     pub trails: &'static [(f64, f64, f64, f64)],
-    /// The ways out of it.
+    /// The ways out of it that are always open.
     pub links: &'static [Link],
+    /// The stone rings that stand in it.
+    pub rings: &'static [Ring],
+    /// How long its sky takes to come round, in milliseconds. No two worlds
+    /// share a length, and none divides a day, so each evening is different.
+    pub year: f64,
+    /// Everything that can happen here once: its story, its secrets, and
+    /// what grows in it.
+    pub moments: &'static [Moment],
+    /// What a world has if its air cannot be breathed.
+    pub far: Option<&'static Far>,
+}
+
+/// A world on the other side of a ring.
+pub struct Far {
+    /// The middle of its camp, where the air is free and nothing bites.
+    pub camp: Pt,
+    /// Whether a hiker has to bring air.
+    pub breathes: bool,
+    /// Walk this many meters along x, and you are back where you began.
+    pub loops: Option<f64>,
+    pub places: &'static [Place],
+    /// Where its air is. Each of these gives `gulp` seconds.
+    pub sources: &'static [Pt],
+    pub gulp: f64,
+    pub creatures: &'static [Creature],
+    pub dens: &'static [Den],
+    /// How a snake looks here: the first area that holds it.
+    pub finishes: &'static [(Area, &'static str)],
+    /// Its own collection, and where each of the six can lie.
+    pub set: Option<&'static Set>,
+    pub glints: &'static [(usize, Pt)],
+}
+
+/// A place worth reaching, by name.
+pub struct Place {
+    pub id: &'static str,
+    pub name: &'static str,
+    pub at: Pt,
+    pub range: f64,
+}
+
+pub struct Creature {
+    pub id: &'static str,
+    pub name: &'static str,
+}
+
+/// Where a wild snake waits.
+pub struct Den {
+    pub at: Pt,
+    /// It gives chase, where another would hold its ground.
+    pub hunts: bool,
+    /// How many times as long as a snake of the valley.
+    pub size: f64,
+}
+
+/// A stone ring. Going through one always comes out at the next world's camp.
+pub struct Ring {
+    pub at: Pt,
+    pub doors: &'static [Door],
+}
+
+/// One world that a ring can lead to.
+pub struct Door {
+    /// The tonic that opens it. An empty one is always open: it leads home.
+    pub tonic: &'static str,
+    pub to: &'static str,
+    /// It opens only for somebody who has been there by the long way.
+    pub shortcut: bool,
 }
 
 /// What stands in a world.
@@ -38,6 +111,74 @@ pub struct World {
 pub enum Walls {
     Valley,
     Mine(Shaft),
+    Open(Site),
+}
+
+/// Every world that is open ground, for the few things that are code and not
+/// description. Each match below asks the world's own file.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Site {
+    Gray,
+}
+
+/// What it is like to stand somewhere.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Air {
+    /// Nobody can stand here: deep water, or a drop.
+    Shut,
+    Fair,
+    /// These use up air twice as fast, unless the pack has the answer.
+    Hot,
+    Cold,
+    Foul,
+}
+
+impl Site {
+    /// Everything that stands in it, in the order the browser draws it.
+    pub fn things(self) -> Vec<Thing> {
+        match self {
+            Site::Gray => gray::things(),
+        }
+    }
+
+    /// What it is like at `at`. With no time given, the worst it ever gets,
+    /// so that the way home can never lie.
+    pub fn air(self, at: Pt, now: Option<f64>) -> Air {
+        match self {
+            Site::Gray => gray::air(at, now),
+        }
+    }
+
+    /// Numbers that change with the clock alone, for the browser to draw and
+    /// for moments to wait for. Each world's file says what they are.
+    pub fn dials(self, now: f64) -> Vec<f64> {
+        match self {
+            Site::Gray => gray::dials(now),
+        }
+    }
+
+    /// Whether a source of air has filled again since it was `used`.
+    pub fn full(self, source: usize, used: f64, now: f64) -> bool {
+        match self {
+            Site::Gray => gray::full(source, used, now),
+        }
+    }
+
+    /// Where a creature is now.
+    pub fn creature(self, which: usize, now: f64) -> Pt {
+        match self {
+            Site::Gray => gray::creature(which, now),
+        }
+    }
+
+    /// What was worked out once from all of that.
+    pub fn land(self) -> &'static Land {
+        static GRAY: OnceLock<Land> = OnceLock::new();
+        let (land, world) = match self {
+            Site::Gray => (&GRAY, &gray::WORLD),
+        };
+        land.get_or_init(|| Land::survey(self, world))
+    }
 }
 
 #[derive(Clone, Copy)]
@@ -80,6 +221,54 @@ impl World {
     pub fn link_at(&self, at: Pt) -> Option<&'static Link> {
         self.links.iter().find(|link| link.from.holds(at))
     }
+}
+
+impl World {
+    pub fn site(&self) -> Option<Site> {
+        match self.walls {
+            Walls::Open(site) => Some(site),
+            _ => None,
+        }
+    }
+
+    /// Whether nobody can stand at `at` just now.
+    pub fn shut_now(&self, at: Pt, now: f64) -> bool {
+        self.site().map_or(false, |site| matches!(site.air(at, Some(now)), Air::Shut))
+    }
+
+    /// How far through its year this world is, from 0 to 1.
+    pub fn phase(&self, now: f64) -> f64 {
+        let turns = now / self.year.max(1.0);
+        turns - turns.floor()
+    }
+
+    /// The ring that `at` is beside.
+    pub fn ring_at(&self, at: Pt) -> Option<&'static Ring> {
+        self.rings.iter().find(|ring| dist(ring.at, at) < RING_REACH)
+    }
+
+    /// Nothing bites here, and a player may change form.
+    pub fn haven(&self, at: Pt) -> bool {
+        self.far.map_or(false, |far| {
+            dist(far.camp, at) < HAVEN || self.rings.iter().any(|ring| dist(ring.at, at) < HAVEN)
+        })
+    }
+
+    /// How a snake looks at `at`, over its own colors. Empty in the valley.
+    pub fn finish_at(&self, at: Pt) -> &'static str {
+        let Some(far) = self.far else { return "" };
+        far.finishes.iter().find(|(area, _)| area.holds(at)).map_or("", |(_, finish)| *finish)
+    }
+}
+
+/// How close to stand to a ring to use it.
+const RING_REACH: f64 = 3.6;
+/// The safe ground around a ring or a camp.
+pub const HAVEN: f64 = 10.0;
+
+/// A world by its id.
+pub fn named(id: &str) -> Option<&'static World> {
+    WORLDS.iter().copied().find(|world| world.id == id)
 }
 
 /// The world a point is in.

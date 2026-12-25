@@ -9,6 +9,7 @@
 
 use super::out::{array, Out};
 use super::util::{dist, pt, Pt};
+use super::worlds::WORLDS;
 
 /// Where a find lies.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -23,6 +24,8 @@ pub enum Place {
     Night,
     /// Only from the trail's great events.
     Sky,
+    /// In set places on a far world.
+    Far,
 }
 
 impl Place {
@@ -36,6 +39,7 @@ impl Place {
             Place::Cabin => "Around the cabins",
             Place::Night => "In the open, after dark",
             Place::Sky => "Earned in the trail's great events",
+            Place::Far => "Beyond a ring, where it belongs",
         }
     }
 }
@@ -59,12 +63,12 @@ pub struct Set {
 
 pub const RARITIES: [&str; 5] = ["common", "uncommon", "rare", "epic", "legendary"];
 /// What one find is worth when banked, before nerve.
-pub const FIND_XP: [f64; 5] = [8.0, 18.0, 45.0, 110.0, 300.0];
-pub const FIND_AMBER: [f64; 5] = [2.0, 4.0, 10.0, 25.0, 80.0];
+pub const FIND_XP: [f64; 5] = [24.0, 54.0, 135.0, 330.0, 900.0];
+pub const FIND_AMBER: [f64; 5] = [6.0, 12.0, 30.0, 75.0, 240.0];
 /// How likely each rarity is, before luck.
 pub const ODDS: [f64; 5] = [58.0, 27.0, 11.0, 3.4, 0.6];
 
-const fn find(id: &'static str, name: &'static str, rarity: usize, place: Place) -> Find {
+pub const fn find(id: &'static str, name: &'static str, rarity: usize, place: Place) -> Find {
     Find { id, name, rarity, place }
 }
 
@@ -211,9 +215,14 @@ pub const SETS: [Set; 10] = [
     },
 ];
 
-pub fn finds() -> impl Iterator<Item = &'static Find> {
+/// Every collection: the valley's, then each far world's own.
+pub fn sets() -> impl Iterator<Item = &'static Set> {
     static ALL: [Set; 10] = SETS;
-    ALL.iter().flat_map(|set| set.finds.iter())
+    ALL.iter().chain(WORLDS.iter().filter_map(|world| world.far?.set))
+}
+
+pub fn finds() -> impl Iterator<Item = &'static Find> {
+    sets().flat_map(|set| set.finds.iter())
 }
 
 pub fn find_by(id: &str) -> Option<&'static Find> {
@@ -365,31 +374,31 @@ const fn job(
 
 /// A day has one contract from each group.
 pub const EASY: [Contract; 5] = [
-    job("pick-8", "Pick up 8 finds", "find", 8.0, 60.0, 15.0),
-    job("walk-60", "Explore 60 new stretches of ground", "ground", 60.0, 60.0, 15.0),
-    job("bank-6", "Bank 6 finds", "bank", 6.0, 60.0, 15.0),
-    job("mark-3", "Pass 3 landmarks", "landmark", 3.0, 60.0, 15.0),
-    job("wood-5", "Find 5 things off the trail", "wild-find", 5.0, 60.0, 15.0),
+    job("pick-8", "The Outfitter's shelves are bare. Find 3 things for them.", "find", 3.0, 60.0, 15.0),
+    job("walk-60", "Nobody has checked the paths since the rain. Walk 60 new stretches.", "ground", 60.0, 60.0, 15.0),
+    job("bank-6", "A museum has written, politely. Bring 3 finds home for it.", "bank", 3.0, 60.0, 15.0),
+    job("mark-3", "The map has smudged. Pass 3 landmarks, and say if they are still there.", "landmark", 3.0, 60.0, 15.0),
+    job("wood-5", "Something good is always just off the path. Find 2 things there.", "wild-find", 2.0, 60.0, 15.0),
 ];
 pub const STEADY: [Contract; 5] = [
-    job("rare-2", "Pick up 2 rare finds or better", "rare", 2.0, 110.0, 25.0),
-    job("cross-1", "Finish a crossing as a hiker", "cross", 1.0, 110.0, 25.0),
-    job("water-4", "Find 4 things by the water", "water-find", 4.0, 110.0, 25.0),
-    job("bite-3", "Land 3 bites on hikers as a snake", "bite", 3.0, 110.0, 25.0),
-    job("close-2", "Survive 2 close calls", "close", 2.0, 110.0, 25.0),
+    job("rare-2", "A collector will not say what they are looking for. Pick up a rare find.", "rare", 1.0, 110.0, 25.0),
+    job("cross-1", "Someone at the far gate is waiting for news. Cross the valley on foot.", "cross", 1.0, 110.0, 25.0),
+    job("water-4", "The river moved in the night. Find 2 things it left behind.", "water-find", 2.0, 110.0, 25.0),
+    job("bite-3", "Hikers have been stepping on tails. Land 3 bites as a snake.", "bite", 3.0, 110.0, 25.0),
+    job("close-2", "The Outfitter bets you jump. Survive 2 close calls and prove it.", "close", 2.0, 110.0, 25.0),
 ];
 pub const BOLD: [Contract; 5] = [
-    job("nerve-2", "Bank a satchel with nerve at 2 or more", "nerve-bank", 1.0, 180.0, 40.0),
-    job("clean-1", "Make a clean crossing", "clean", 1.0, 180.0, 40.0),
-    job("omen-1", "Take part in a great event", "omen", 1.0, 180.0, 40.0),
-    job("mine-4", "Bring 4 finds out of the mines", "mine-find", 4.0, 180.0, 40.0),
-    job("night-4", "Pick up 4 finds after dark", "night-find", 4.0, 180.0, 40.0),
+    job("nerve-2", "They say you turn back too soon. Bank a pack with nerve at 2 or more.", "nerve-bank", 1.0, 180.0, 40.0),
+    job("clean-1", "There is a bet on at camp. Cross the valley without a bite.", "clean", 1.0, 180.0, 40.0),
+    job("omen-1", "The sky has been strange. Be there for a great event.", "omen", 1.0, 180.0, 40.0),
+    job("mine-4", "A miner left things below, and is too old to go. Bring 2 finds out of a mine.", "mine-find", 2.0, 180.0, 40.0),
+    job("night-4", "Some things only show themselves after dark. Pick up 2 finds at night.", "night-find", 2.0, 180.0, 40.0),
 ];
 pub const WEEKLY: [Contract; 4] = [
-    job("week-bank", "Bank 80 finds this week", "bank", 80.0, 900.0, 200.0),
-    job("week-ground", "Explore 600 stretches of ground this week", "ground", 600.0, 900.0, 200.0),
-    job("week-omen", "Take part in 5 great events this week", "omen", 5.0, 900.0, 200.0),
-    job("week-rare", "Pick up 20 rare finds or better this week", "rare", 20.0, 900.0, 200.0),
+    job("week-bank", "The museum has built a new wing. Bring home 25 finds this week.", "bank", 25.0, 900.0, 200.0),
+    job("week-ground", "The whole map needs drawing again. Walk 600 new stretches this week.", "ground", 600.0, 900.0, 200.0),
+    job("week-omen", "An astronomer cannot leave her chair. See 5 great events for her this week.", "omen", 5.0, 900.0, 200.0),
+    job("week-rare", "The collector is getting impatient. Pick up 6 rare finds this week.", "rare", 6.0, 900.0, 200.0),
 ];
 
 pub fn contract_by(id: &str) -> Option<&'static Contract> {
@@ -476,9 +485,9 @@ pub fn mastery(xp: f64) -> f64 {
 }
 
 /// The catalogue for the browser. `price` is what this player pays.
-pub fn catalogue(price: impl Fn(&Ware) -> f64) -> String {
-    let sets: Vec<String> = SETS
-        .iter()
+pub fn catalogue(far: bool, price: impl Fn(&Ware) -> f64) -> String {
+    let sets: Vec<String> = sets()
+        .take(if far { usize::MAX } else { SETS.len() })
         .map(|set| {
             let finds: Vec<String> = set
                 .finds
@@ -584,9 +593,9 @@ mod tests {
     #[test]
     fn every_id_names_one_thing() {
         let mut ids: Vec<&str> = finds().map(|find| find.id).collect();
-        ids.extend(SETS.iter().map(|set| set.id));
+        ids.extend(sets().map(|set| set.id));
         ids.extend(WARES.iter().map(|ware| ware.id));
-        assert_eq!(finds().count(), 60);
+        assert!(finds().count() >= 60);
         let count = ids.len();
         ids.sort();
         ids.dedup();

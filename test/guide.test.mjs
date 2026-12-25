@@ -60,5 +60,5 @@ test("the page has every part the guide uses, and says what the server does",()=
   assert.match(page,/from 1 up to 3 times/);
   assert.match(legend,/3\.0 \+ 0\.5 \* self\.perk\("nerve"\)/);
   assert.match(page,/only a quarter of them are saved/);
-  assert.match(legend,/let keep = 0\.25 \+/);
+  assert.match(legend,/fn kept_share[^}]+0\.25 \+/);
 });

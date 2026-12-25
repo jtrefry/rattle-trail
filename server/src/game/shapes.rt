@@ -20,6 +20,7 @@ use super::look::Look;
 use super::records::Life;
 use super::snake::Proof;
 use super::state::Game;
+use super::trip::Fallen;
 
 impl Game {
     /// `text`, which is the JSON of a `T`. A test or a replay looks, and stops
@@ -87,6 +88,47 @@ pub enum ToTrail {
     morph(Morph),
     /// Say one of the listed phrases to the hikers in sight.
     say(Say),
+    /// Go through the stone ring here.
+    ring(Through),
+    /// Do what the button of a moment says.
+    act(Act),
+    /// Use a medicine, on oneself or on a hiker close by.
+    treat(Treat),
+    /// Put things in the pot at a cabin stove.
+    brew(Brew),
+    /// Leave something for whoever comes next.
+    leave(Brew),
+    /// Take what somebody left.
+    take(Take),
+}
+
+#[derive(Schema)]
+struct Through {
+    /// The world on the other side.
+    to: String,
+}
+
+#[derive(Schema)]
+struct Act {
+    id: String,
+}
+
+#[derive(Schema)]
+struct Treat {
+    what: String,
+    /// The hiker's id. Empty is oneself.
+    whom: String,
+}
+
+#[derive(Schema)]
+struct Brew {
+    /// An item's id, or `tonic` for whatever was gathered.
+    what: String,
+}
+
+#[derive(Schema)]
+struct Take {
+    id: f64,
 }
 
 #[derive(Schema)]
@@ -196,6 +238,24 @@ pub enum ToPlayer {
     omenOver(OmenOver),
     players(Players),
     biter(Biter),
+    tale(Tale),
+    vial(Vial),
+}
+
+#[derive(Schema)]
+/// Something noticed, for the journal.
+struct Tale {
+    title: String,
+    text: String,
+    /// A note in the margin, in another hand.
+    wobble: Option<String>,
+}
+
+#[derive(Schema)]
+/// A tonic is finished.
+struct Vial {
+    id: String,
+    name: String,
 }
 
 #[derive(Schema)]
@@ -536,10 +596,120 @@ struct You {
     guide: Guide,
     legend: Option<Standing>,
     flair: Option<Flair>,
+    /// Where the ring beside this player can lead.
+    ring: Option<Vec<Door>>,
+    parcels: Option<Vec<Parcel>>,
+    chance: Option<Chance>,
+    there: Option<There>,
     atFinish: bool,
     finished: bool,
     /// Finished without a bite.
     clean: bool,
+}
+
+#[derive(Schema)]
+struct Door {
+    to: String,
+    name: String,
+    open: bool,
+}
+
+#[derive(Schema)]
+/// Something a player left for others.
+struct Parcel {
+    id: f64,
+    x: f64,
+    z: f64,
+    what: String,
+    name: String,
+}
+
+#[derive(Schema)]
+/// Something this player could do here.
+struct Chance {
+    id: String,
+    /// The words on its button.
+    act: String,
+    /// How far along it is, from 0 to 1, once begun.
+    done: Option<f64>,
+}
+
+#[derive(Schema)]
+/// The far world around a player, now. `Realm` has what never changes.
+struct There {
+    id: String,
+    /// How far through its year it is, from 0 to 1.
+    phase: f64,
+    /// Numbers that change with its clock. Its own file says what they are.
+    dials: Vec<f64>,
+    creatures: Vec<(f64, f64)>,
+    /// Which sources of air are full, for this player.
+    full: Vec<f64>,
+    scenes: Vec<Scene>,
+    /// Nothing bites here, and the air is free.
+    haven: bool,
+    /// Where this player's finds lie, from a bad end.
+    fallen: Option<Spot>,
+    gauge: Option<Gauge>,
+}
+
+#[derive(Schema)]
+/// Something everybody can watch.
+struct Scene {
+    id: String,
+    x: f64,
+    z: f64,
+    age: f64,
+    lasts: f64,
+}
+
+#[derive(Schema)]
+/// All in seconds.
+struct Gauge {
+    air: f64,
+    most: f64,
+    /// What it takes to walk home. Never too little.
+    home: f64,
+    tank: f64,
+    /// `burn`, `chill`, or `cough`.
+    ails: Vec<String>,
+    /// `hot`, `cold`, or `foul`, while that eats air.
+    harsh: String,
+}
+
+#[derive(Schema)]
+/// Everything about a far world that never changes.
+pub struct Realm {
+    id: String,
+    name: String,
+    /// West, east, north, and south.
+    ground: Vec<f64>,
+    year: f64,
+    camp: Spot,
+    breathes: bool,
+    loops: Option<f64>,
+    trails: Vec<(f64, f64, f64, f64)>,
+    rings: Vec<(f64, f64)>,
+    sources: Vec<(f64, f64)>,
+    places: Vec<PlaceSeen>,
+    creatures: Vec<String>,
+    things: Vec<Things>,
+}
+
+#[derive(Schema)]
+/// Everything of one kind that stands in a far world.
+struct Things {
+    kind: String,
+    /// For each: x, z, how wide it is to walk into, size, and turn.
+    at: Vec<(f64, f64, f64, f64, f64)>,
+}
+
+#[derive(Schema)]
+struct PlaceSeen {
+    id: String,
+    name: String,
+    at: Spot,
+    range: f64,
 }
 
 #[derive(Schema)]
@@ -667,7 +837,9 @@ struct Standing {
     room: f64,
     /// Finds in sight: id, x, z, rarity, and which one.
     glints: Vec<(f64, f64, f64, f64, String)>,
-    charm: Option<String>,
+    pack: Vec<String>,
+    /// What was gathered for the pot.
+    bundle: Vec<String>,
 }
 
 #[derive(Schema)]
@@ -756,6 +928,10 @@ struct SnakeSeen {
     birthplace: Option<String>,
     fangs: Option<String>,
     epic: Option<String>,
+    /// How its world colors it, over its own markings.
+    finish: Option<String>,
+    /// How many times as long as a snake of the valley.
+    size: Option<f64>,
 }
 
 #[derive(Schema)]
@@ -992,6 +1168,81 @@ pub struct Legend {
     legends: Vec<Renowned>,
     week: Vec<Renowned>,
     omen: Forecast,
+    pack: Pack,
+    vials: Option<Vec<Tonic>>,
+    journal: Vec<Page>,
+    /// The one thing to do next.
+    next: String,
+}
+
+#[derive(Schema)]
+struct Pack {
+    slots: f64,
+    used: f64,
+    items: Vec<Packable>,
+}
+
+#[derive(Schema)]
+struct Packable {
+    id: String,
+    name: String,
+    text: String,
+    kind: ItemKind,
+    have: f64,
+    packed: f64,
+}
+
+#[derive(Schema)]
+enum ItemKind {
+    charm,
+    medicine,
+    gear,
+}
+
+#[derive(Schema)]
+struct Tonic {
+    id: String,
+    name: String,
+    have: bool,
+    effect: String,
+    needs: Vec<Needed>,
+}
+
+#[derive(Schema)]
+struct Needed {
+    name: String,
+    hint: String,
+    have: bool,
+}
+
+#[derive(Schema)]
+/// The journal's page for one world.
+struct Page {
+    id: String,
+    name: String,
+    entries: Vec<Entry>,
+}
+
+#[derive(Schema)]
+struct Entry {
+    kind: EntryKind,
+    /// A creature's name.
+    name: Option<String>,
+    /// How well it is known: seen, watched, and understood.
+    step: Option<f64>,
+    known: bool,
+    /// What happened, or a hint of what could.
+    text: Option<String>,
+    wobble: Option<String>,
+}
+
+#[derive(Schema)]
+enum EntryKind {
+    story,
+    secret,
+    trace,
+    life,
+    growing,
 }
 
 #[derive(Schema)]
@@ -1016,7 +1267,6 @@ struct Profile {
     wares: Vec<String>,
     trail: String,
     pet: String,
-    charm: String,
     snakes: Counts,
     tally: Counts,
     day: f64,
@@ -1025,6 +1275,14 @@ struct Profile {
     days: f64,
     gift: f64,
     tasks: Counts,
+    stores: Counts,
+    pack: Vec<String>,
+    tonics: Vec<String>,
+    steeped: Vec<String>,
+    known: Vec<String>,
+    visits: Counts,
+    helped: Counts,
+    fallen: Option<Fallen>,
 }
 
 #[derive(Schema)]

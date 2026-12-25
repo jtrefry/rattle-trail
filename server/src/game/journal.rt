@@ -1,0 +1,119 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+//! The journal: what a player has met, in their own words and in somebody
+//! else's, and the one next step on its first page.
+
+use super::legend::Profile;
+use super::moments::{Kind, Moment};
+use super::out::{array, Out};
+use super::pack::TONICS;
+use super::worlds::{named, World, WORLDS};
+
+/// The worlds in the order most people reach them.
+const PATH: [&str; 8] = ["valley", "vesper", "plume", "thaw", "umbra", "hither", "yon", "hall"];
+
+fn section(kind: Kind) -> &'static str {
+    match kind {
+        Kind::Story | Kind::Ending => "story",
+        Kind::Secret => "secret",
+        Kind::Trace => "trace",
+        Kind::Life(..) => "life",
+        Kind::Growing => "growing",
+    }
+}
+
+fn entry(moment: &Moment, known: bool) -> String {
+    let mut out = Out::new();
+    out.str("kind", section(moment.kind));
+    if let Kind::Life(name, step) = moment.kind {
+        out.str("name", name);
+        out.num("step", f64::from(step));
+    }
+    out.bool("known", known);
+    if known {
+        out.str("text", moment.says);
+        if !moment.wobble.is_empty() {
+            out.str("wobble", moment.wobble);
+        }
+    } else if !moment.hint.is_empty() {
+        out.str("text", moment.hint);
+    }
+    out.finish()
+}
+
+fn page(world: &World, profile: &Profile) -> String {
+    let rows: Vec<String> = world
+        .moments
+        .iter()
+        // A secret nobody has a hint of does not show that it exists.
+        .map(|moment| (moment, profile.known.contains(&moment.name_in(world))))
+        .filter(|(moment, known)| *known || !matches!(moment.kind, Kind::Secret | Kind::Trace) || !moment.hint.is_empty())
+        .map(|(moment, known)| entry(moment, known))
+        .collect();
+    let mut out = Out::new();
+    out.str("id", world.id);
+    out.str("name", world.name);
+    out.raw("entries", &array(&rows));
+    out.finish()
+}
+
+/// A page for the valley, and one for each world this player has reached.
+pub fn journal_json(profile: &Profile, far: bool) -> String {
+    let pages: Vec<String> = WORLDS
+        .iter()
+        .filter(|world| !world.moments.is_empty())
+        .filter(|world| world.far.is_none() || (far && profile.visits.contains_key(world.id)))
+        .map(|world| page(world, profile))
+        .collect();
+    array(&pages)
+}
+
+/// The one thing to do next, in plain words.
+pub fn next_step(profile: &Profile, far: bool) -> String {
+    let done = |deed: &str| profile.tally.get(deed).copied().unwrap_or(0.0);
+    let plain = if done("find") < 1.0 {
+        "Walk a trail, and look for a glint at the foot of a pine."
+    } else if done("bank") < 1.0 {
+        "Carry what you found to a cabin, or out through a far gate."
+    } else if done("cross") < 1.0 {
+        "Cross the valley, from the west trailheads to a gate in the east."
+    } else if done("landmark") < 6.0 {
+        "The caves and fords have names. Go and see them."
+    } else {
+        ""
+    };
+    if !plain.is_empty() {
+        return plain.to_owned();
+    }
+    if far {
+        // The next tonic that is not finished, and the first thing it lacks.
+        for tonic in &TONICS {
+            if profile.tonics.iter().any(|id| id == tonic.id) {
+                if !profile.visits.contains_key(tonic.world) {
+                    let name = named(tonic.world).map_or("somewhere new", |world| world.name);
+                    return format!("The {} is ready. Take it to a ring, and see {name}.", tonic.name);
+                }
+                continue;
+            }
+            let owned = |find: &str| !find.is_empty() && profile.finds.contains_key(find);
+            let missing = tonic.needs.iter().find(|thing| !profile.steeped.iter().any(|id| id == thing.id) && !owned(thing.find));
+            return match missing {
+                Some(thing) => format!("For the {}: {}. {}", tonic.name, thing.name, thing.hint),
+                None => format!("Everything for the {} is waiting. Stir the pot at a cabin stove.", tonic.name),
+            };
+        }
+    }
+    for world in PATH.iter().filter_map(|id| named(id)) {
+        let open = world.far.is_none() || (far && profile.visits.contains_key(world.id));
+        let left = world.moments.iter().find(|moment| {
+            matches!(moment.kind, Kind::Story | Kind::Ending)
+                && !moment.hint.is_empty()
+                && !profile.known.contains(&moment.name_in(world))
+        });
+        if let Some(moment) = left.filter(|_| open) {
+            return moment.hint.to_owned();
+        }
+    }
+    "Go wherever you like. Somebody is always just ahead.".to_owned()
+}

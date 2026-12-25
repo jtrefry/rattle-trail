@@ -379,6 +379,7 @@ impl Game {
             out.raw("look", &p.look.text());
         }
         out.fields(&self.legend_fields(p));
+        self.trip_fields(&mut out, p);
         out.fields(&p.run.flair);
         out.num("cooldownMs", (p.b.cooldown_until - now).max(0.0));
         out.bool("atFinish", p.at_finish);
@@ -484,6 +485,13 @@ impl Game {
                 }
             }
             out.fields(&wild_looks(&spot.id));
+            let finish = of(b.at).finish_at(spot.at);
+            if !finish.is_empty() {
+                out.str("finish", finish);
+            }
+            if spot.size != 1.0 {
+                out.num("size", spot.size);
+            }
             seen.push(out.finish());
         }
         seen

@@ -1,0 +1,405 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+//! Things that can happen in a world, once for each player: a piece of its
+//! story, a secret, something that grows only there. A world lists them, and
+//! these rules decide when one happens.
+
+use super::goods::find_by;
+use super::ground::Role;
+use super::legend::{is_night, pay, Pay};
+use super::out::Out;
+use super::pack::ingredient_by;
+use super::state::{Game, Key, Player, SnakeRef, Stance};
+use super::util::{dist, pt, Pt};
+use super::worlds::{of, World};
+
+pub struct Moment {
+    /// Its name in this world. Journals remember it, so never change it.
+    pub id: &'static str,
+    pub kind: Kind,
+    pub at: At,
+    pub range: f64,
+    /// The words on the button. With none, being there is enough.
+    pub act: &'static str,
+    /// Seconds to stay before it happens.
+    pub hold: f64,
+    /// All of these must be so.
+    pub when: &'static [When],
+    /// What the player is told, and what their journal then says.
+    pub says: &'static str,
+    /// A note in the margin, in another hand.
+    pub wobble: &'static str,
+    /// What the journal says until it happens. With none, only that
+    /// something is missing.
+    pub hint: &'static str,
+    pub gives: Gives,
+    /// Seconds that everybody in the world can watch it for.
+    pub scene: f64,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Kind {
+    /// One piece of the world's story, or its end.
+    Story,
+    Ending,
+    Secret,
+    /// Something somebody left behind.
+    Trace,
+    /// A step in knowing a creature: 1 seen, 2 watched, 3 understood.
+    Life(&'static str, u32),
+    /// Something to take, as often as it is needed.
+    Growing,
+}
+
+#[derive(Clone, Copy)]
+pub enum At {
+    Here(Pt),
+    /// Beside a creature, by its place in the world's list.
+    With(usize),
+}
+
+/// What must be so for a moment to happen.
+#[derive(Clone, Copy)]
+pub enum When {
+    /// The world's year is between these shares of the way through. The end
+    /// may be smaller than the start, to go past the turn of the year.
+    Phase(f64, f64),
+    /// One of the world's dials is between these.
+    Dial(usize, f64, f64),
+    /// This player has had another of the world's moments.
+    After(&'static str),
+    /// Another moment can be seen in the world now.
+    During(&'static str),
+    Lit,
+    Unlit,
+    Crouched,
+    Hiker,
+    Snake,
+    /// This many players are in range, this one among them.
+    Together(usize),
+    Alone,
+    /// This is in the player's pack.
+    Packed(&'static str),
+    /// They carry this ingredient.
+    Carrying(&'static str),
+    /// They hold a snake on the staff, and it looks like this.
+    Holding(&'static str),
+    /// They have less than this many seconds of air.
+    AirUnder(f64),
+    /// They have come through this many times.
+    Visits(f64),
+}
+
+#[derive(Clone, Copy)]
+pub enum Gives {
+    Nothing,
+    /// Something for a tonic.
+    Ingredient(&'static str),
+    /// A treasure, by its id.
+    Find(&'static str),
+    /// Something for the pack.
+    Item(&'static str),
+    /// Seconds of air.
+    Air(f64),
+    /// Somewhere else in the same world.
+    Way(Pt),
+}
+
+/// The plainest moment, for a world to change what it needs to.
+pub const fn moment(id: &'static str, kind: Kind, at: Pt) -> Moment {
+    Moment {
+        id,
+        kind,
+        at: At::Here(at),
+        range: 3.0,
+        act: "",
+        hold: 0.0,
+        when: &[],
+        says: "",
+        wobble: "",
+        hint: "",
+        gives: Gives::Nothing,
+        scene: 0.0,
+    }
+}
+
+/// Something that everybody in a world can see for a while.
+pub struct Scene {
+    pub world: &'static str,
+    pub id: &'static str,
+    pub at: Pt,
+    pub start: f64,
+    pub until: f64,
+}
+
+/// A moment that a player is staying for.
+#[derive(Clone)]
+pub struct Holding {
+    pub id: &'static str,
+    pub since: f64,
+}
+
+impl Moment {
+    pub fn name_in(&self, world: &World) -> String {
+        format!("{}/{}", world.id, self.id)
+    }
+
+    /// What it pays, once. Secrets pay little: they are in the open for
+    /// anybody who reads this.
+    fn worth(&self) -> Pay {
+        match self.kind {
+            Kind::Story => pay(60.0, 10.0),
+            Kind::Ending => pay(400.0, 100.0),
+            Kind::Secret => pay(25.0, 5.0),
+            Kind::Trace => pay(40.0, 0.0),
+            Kind::Life(_, step) => pay(20.0 * f64::from(step), 0.0),
+            Kind::Growing => Pay::default(),
+        }
+    }
+
+    fn title(&self) -> &'static str {
+        match self.kind {
+            Kind::Story => "A piece of the story",
+            Kind::Ending => "The end of the story",
+            Kind::Secret => "A secret",
+            Kind::Trace => "Somebody was here",
+            Kind::Life(name, _) => name,
+            Kind::Growing => "Taken with care",
+        }
+    }
+}
+
+pub fn between(value: f64, from: f64, to: f64) -> bool {
+    if from <= to { value >= from && value < to } else { value >= from || value < to }
+}
+
+impl Player {
+    pub fn knows(&self, name: &str) -> bool {
+        self.run.known.iter().any(|other| other == name)
+    }
+
+    fn about(&self) -> bool {
+        !self.finished && !self.drill && self.cellar.is_none() && self.hollow.is_none() && self.passage.is_none()
+    }
+}
+
+impl Game {
+    fn spot_of(&self, world: &World, moment: &Moment) -> Pt {
+        match (moment.at, world.site()) {
+            (At::Here(at), _) => at,
+            (At::With(which), Some(site)) => site.creature(which, self.now),
+            // Nobody is ever here.
+            (At::With(_), None) => pt(-9999.0, -9999.0),
+        }
+    }
+
+    fn holds_now(&self, player: &Player, world: &'static World, moment: &Moment, spot: Pt, when: When) -> bool {
+        let near = || {
+            self.players.iter().filter(|other| other.about() && dist(other.b.at, spot) <= moment.range.max(3.0)).count()
+        };
+        match when {
+            When::Phase(from, to) => between(world.phase(self.now), from, to),
+            When::Dial(which, from, to) => world
+                .site()
+                .and_then(|site| site.dials(self.now).get(which).copied())
+                .map_or(false, |value| between(value, from, to)),
+            When::After(id) => player.knows(&format!("{}/{id}", world.id)),
+            When::During(id) => {
+                self.scenes.iter().any(|scene| scene.world == world.id && scene.id == id && self.now < scene.until)
+            }
+            When::Lit => player.lit || player.run.packed("lamp"),
+            When::Unlit => !player.lit,
+            When::Crouched => matches!(player.b.stance, Stance::Crouch | Stance::Coil),
+            When::Hiker => player.hiker(),
+            When::Snake => matches!(player.role, Role::Snake),
+            When::Together(count) => near() >= count,
+            When::Alone => near() <= 1,
+            When::Packed(item) => player.run.packed(item),
+            When::Carrying(id) => player.run.bundle.contains(&id),
+            When::Holding(finish) => match player.carry {
+                Some(SnakeRef::Wild(key)) => {
+                    self.actor(key).map_or(false, |actor| of(actor.spot.at).finish_at(actor.spot.at) == finish)
+                }
+                _ => false,
+            },
+            When::AirUnder(least) => player.trip.as_ref().map_or(false, |trip| trip.air < least),
+            When::Visits(count) => player.run.visits.get(world.id).copied().unwrap_or(0.0) >= count,
+        }
+    }
+
+    /// Whether this can happen to this player where they stand.
+    fn ready(&self, player: &Player, world: &'static World, moment: &Moment) -> bool {
+        let spot = self.spot_of(world, moment);
+        if dist(player.b.at, spot) > moment.range {
+            return false;
+        }
+        let wanted = match moment.gives {
+            Gives::Ingredient(id) => self.rings_open && player.run.needs(id),
+            _ => !player.knows(&moment.name_in(world)),
+        };
+        wanted
+            && !(moment.scene > 0.0 && self.scenes.iter().any(|scene| scene.world == world.id && scene.id == moment.id))
+            && moment.when.iter().all(|when| self.holds_now(player, world, moment, spot, *when))
+    }
+
+    /// The moment a player could have now. One with a button waits for it.
+    fn waiting(&self, key: Key) -> Option<(&'static World, &'static Moment)> {
+        let player = self.player(key).filter(|player| player.about())?;
+        let world = of(player.b.at);
+        world.moments.iter().find(|moment| self.ready(player, world, moment)).map(|moment| (world, moment))
+    }
+
+    /// Follow a player: start, go on with, or finish whatever they are at.
+    pub fn follow_moments(&mut self, key: Key) {
+        if !self.legends {
+            return;
+        }
+        let now = self.now;
+        let found = self.waiting(key);
+        let Some(player) = self.player_mut(key) else { return };
+        let Some((world, moment)) = found else {
+            player.run.holding = None;
+            return;
+        };
+        let since = match &player.run.holding {
+            Some(holding) if holding.id == moment.id => holding.since,
+            _ if !moment.act.is_empty() => return player.run.holding = None,
+            _ => {
+                player.run.holding = Some(Holding { id: moment.id, since: now });
+                now
+            }
+        };
+        if now - since >= moment.hold * 1000.0 {
+            player.run.holding = None;
+            self.happen(key, world, moment);
+        }
+    }
+
+    /// The button of a moment was pressed.
+    pub fn act_on(&mut self, key: Key, id: &str) {
+        let now = self.now;
+        let Some((_, moment)) = self.waiting(key).filter(|(_, moment)| moment.id == id) else { return };
+        if let Some(player) = self.player_mut(key) {
+            player.run.holding = Some(Holding { id: moment.id, since: now });
+        }
+        self.follow_moments(key);
+    }
+
+    fn happen(&mut self, key: Key, world: &'static World, moment: &'static Moment) {
+        let now = self.now;
+        let spot = self.spot_of(world, moment);
+        let Some(account) = self.player(key).map(|player| player.account.clone()) else { return };
+        let name = moment.name_in(world);
+        let mut profile = self.profile(&account);
+        let first = !profile.known.contains(&name);
+        if first {
+            profile.known.push(name);
+        }
+        if let Gives::Item(item) = moment.gives {
+            *profile.stores.or_insert(item.to_owned(), 0.0) += 1.0;
+        }
+        self.keep_profile(&account, &profile);
+        self.recount(key, moment.title(), moment.says, moment.wobble);
+        if moment.scene > 0.0 {
+            self.scenes.push(Scene { world: world.id, id: moment.id, at: spot, start: now, until: now + moment.scene * 1000.0 });
+        }
+        match moment.gives {
+            Gives::Ingredient(id) => self.take_home(key, id),
+            Gives::Find(id) => {
+                if let Some(find) = find_by(id) {
+                    self.pick_up(key, find, spot, is_night(now));
+                }
+            }
+            Gives::Air(seconds) => self.fill(key, seconds),
+            Gives::Way(to) => {
+                if let Some(player) = self.player_mut(key) {
+                    player.b.at = to;
+                    player.b.moved_at = Some(now);
+                }
+            }
+            Gives::Item(_) | Gives::Nothing => {}
+        }
+        if first {
+            self.deed(key, &[("learn", 1.0)], moment.worth(), "");
+        }
+    }
+
+    /// Take something for the pot, if this player still needs it.
+    pub fn take_home(&mut self, key: Key, id: &'static str) {
+        let open = self.rings_open;
+        let Some(player) = self.player_mut(key).filter(|player| open && player.run.needs(id)) else { return };
+        player.run.bundle.push(id);
+        if let Some(thing) = ingredient_by(id) {
+            self.notice(key, &format!("{}. Bring it to a cabin stove.", thing.name));
+        }
+    }
+
+    /// Say something to one player, in the page's quiet way.
+    pub fn recount(&mut self, key: Key, title: &str, text: &str, wobble: &str) {
+        if text.is_empty() {
+            return;
+        }
+        let mut out = Out::new();
+        out.str("type", "tale");
+        out.str("title", title);
+        out.str("text", text);
+        if !wobble.is_empty() {
+            out.str("wobble", wobble);
+        }
+        self.send(key, out.finish());
+    }
+
+    /// What a player could do here, as a field of `you`.
+    pub fn chance_json(&self, player: &Player) -> Option<String> {
+        let (_, moment) = self.waiting(player.key)?;
+        let held = player.run.holding.as_ref().filter(|holding| holding.id == moment.id);
+        // Something that happens by itself is not given away.
+        if moment.act.is_empty() {
+            return None;
+        }
+        let mut out = Out::new();
+        out.str("id", moment.id);
+        out.str("act", moment.act);
+        if let Some(holding) = held {
+            out.num("done", ((self.now - holding.since) / (moment.hold * 1000.0).max(1.0)).min(1.0));
+        }
+        Some(out.finish())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::game::worlds::WORLDS;
+
+    #[test]
+    fn every_moment_has_a_name_of_its_own_and_asks_for_one_that_exists() {
+        for world in WORLDS {
+            let mut ids: Vec<&str> = world.moments.iter().map(|moment| moment.id).collect();
+            for moment in world.moments {
+                for when in moment.when {
+                    if let When::After(id) | When::During(id) = when {
+                        assert!(ids.contains(id), "{}: {id}", world.id);
+                    }
+                }
+                assert!(!moment.says.is_empty(), "{}/{} says nothing", world.id, moment.id);
+                if let Gives::Ingredient(id) = moment.gives {
+                    assert!(ingredient_by(id).is_some(), "{id}");
+                }
+                if let Gives::Find(id) = moment.gives {
+                    assert!(find_by(id).is_some(), "{id}");
+                }
+            }
+            let count = ids.len();
+            ids.sort();
+            ids.dedup();
+            assert_eq!(ids.len(), count, "{}", world.id);
+        }
+    }
+
+    #[test]
+    fn a_share_of_a_year_may_go_past_its_end() {
+        assert!(between(0.95, 0.9, 0.1) && between(0.05, 0.9, 0.1) && !between(0.5, 0.9, 0.1));
+    }
+}

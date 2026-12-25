@@ -80,6 +80,7 @@ pub fn blocked_with(at: Pt, role: Role, jump: bool, climb: bool) -> bool {
     match worlds::of(at).walls {
         Walls::Valley => valley::blocked(at, snake, radius, jump, climb),
         Walls::Mine(mine) => mine.survey().blocked(at.x, at.z, radius),
+        Walls::Open(site) => site.land().blocked(at, radius),
     }
 }
 
@@ -87,7 +88,7 @@ pub fn blocked_with(at: Pt, role: Role, jump: bool, climb: bool) -> bool {
 pub fn water_mode(at: Pt) -> Option<Water> {
     match worlds::of(at).walls {
         Walls::Valley => valley::water_mode(at),
-        Walls::Mine(_) => None,
+        Walls::Mine(_) | Walls::Open(_) => None,
     }
 }
 

@@ -258,6 +258,9 @@ impl Game {
             recent_starts: vec![Vec::new(); 3],
             clock: false,
             legends: false,
+            rings_open: false,
+            scenes: Vec::new(),
+            parcels: Vec::new(),
             luck: Rng::replay(1),
             board: Vec::new(),
             board_changed: false,
@@ -731,6 +734,7 @@ impl Game {
             biters: Vec::new(),
             stale: false,
             run: Run::default(),
+            trip: None,
         };
         let playing = player.snake.as_ref().filter(|snake| snake.individual()).map(|snake| snake.id.clone());
         if let (true, Some(id)) = (self.practice, playing) {
@@ -790,6 +794,8 @@ impl Game {
 
     /// Take a player off the trail. Whatever they held goes free.
     pub fn leave(&mut self, key: Key) {
+        // Somebody who drops out of a far world can come back to it.
+        self.keep_trip(key);
         self.spill(key, "Left on the trail");
         if let Some(player) = self.player_mut(key) {
             player.trade_places();
@@ -914,7 +920,9 @@ impl Game {
             "move" => {
                 self.move_player(key, to, data.get("sprint").and_then(Value::as_bool) == Some(true));
                 self.update_staff(key, false);
+                self.breathe(key);
                 self.trek(key);
+                self.follow_moments(key);
                 if self.player(key).map_or(false, |player| player.at_finish) {
                     self.finish(key);
                 } else if self.player(key).map_or(false, Player::hiker) {
@@ -961,6 +969,12 @@ impl Game {
                 self.claim_here(key, str_in(data, "kind"), id, false);
             }
             "finish" => self.finish(key),
+            "ring" => self.pass_ring(key, str_in(data, "to")),
+            "act" => self.act_on(key, str_in(data, "id")),
+            "treat" => self.treat(key, str_in(data, "what"), str_in(data, "whom")),
+            "brew" => self.brew(key, str_in(data, "what")),
+            "leave" => self.leave_parcel(key, str_in(data, "what")),
+            "take" => self.take_parcel(key, num_in(data, "id")),
             _ => {}
         }
         // A snake is safe with what it carries once it is out of sight.
@@ -1076,6 +1090,14 @@ impl Game {
             player.b.at = end;
         }
         player.note_progress();
+        // Some ground is open only at times, and only the clock knows when.
+        if world.shut_now(player.b.at, now) && !world.shut_now(from, now) {
+            let slide = [pt(player.b.at.x, from.z), pt(from.x, player.b.at.z)];
+            player.b.at = slide.into_iter().find(|to| !world.shut_now(*to, now) && !blocked(*to, player.role)).unwrap_or(from);
+        }
+        if let Some(trip) = player.trip.as_mut() {
+            trip.running = sprint;
+        }
         let at = player.b.at;
         let travel = dist(at, from);
         let strayed = player.active.map_or(0.0, |mark| dist(at, mark));
@@ -2220,6 +2242,8 @@ impl Game {
             }
         }
         self.balance_wild();
+        self.breathe_all();
+        self.settle_dens();
         self.drift();
         self.wander_unclaimed();
         for key in self.keys() {

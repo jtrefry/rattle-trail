@@ -21,6 +21,8 @@ pub struct Config {
     /// Where players open the page, such as `https://example.com`. Passkeys
     /// belong to this host for good.
     pub origin: String,
+    /// Open the stone ring, and the worlds beyond it. Off unless `WORLDS=on`.
+    pub worlds: bool,
 }
 
 fn text(name: &str) -> String {
@@ -69,6 +71,7 @@ impl Config {
             api_key,
             session_key,
             origin,
+            worlds: text("WORLDS") == "on",
         })
     }
 

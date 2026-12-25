@@ -15,29 +15,37 @@ use axum::Dict;
 use json::Value;
 
 use super::goods::{
-    self, catalogue, contract_by, landmark_at, mastery, rank_of, title, ware_by, Contract,
+    self, catalogue, contract_by, landmark_at, mastery, rank_of, sets, title, ware_by, Contract,
     Find, Kind, Place, Ware, BOLD, EASY, FEATS, FEAT_AMBER, FEAT_STEPS, FEAT_XP, FIND_AMBER, FIND_XP,
-    ODDS, PERKS, PERK_LEVELS, SETS, STEADY, WEEKLY,
+    ODDS, PERKS, PERK_LEVELS, STEADY, WEEKLY,
 };
 use super::ground::{blocked, in_water, on_trail, Role};
-use super::worlds::valley::{cabin_zone, CABINS, CAVES};
-use super::out::{array, as_num, num_in, quoted, str_in, Out};
+use super::journal::{journal_json, next_step};
+use super::moments::Holding;
+use super::out::{array, as_num, num_in, quoted, str_in, text_of, Out};
+use super::pack::{ingredient_by, item_by, pack_json, slots, vials_json, Use, SLOTS, TONICS};
 use super::shapes::Legend;
 use super::state::{Game, Key, Player};
 use super::tracking::clear_path;
 use super::util::{dist, pt, round, Pt};
-use super::worlds::of;
+use super::trip::Fallen;
+use super::worlds::valley::{cabin_zone, haunts, CABINS, CAVES, FINISHES, STARTS};
+use super::worlds::{of, Far};
 
 pub const DAY_MS: f64 = 86_400_000.0;
 /// One turn of the trail's own sky, from dawn to dawn.
 pub const SKY_MS: f64 = 24.0 * 60_000.0;
 const NIGHT: (f64, f64) = (0.70, 0.95);
-/// A satchel holds this many finds.
-pub const SATCHEL: usize = 24;
 /// Finds lying around one player.
 const MOST_GLINTS: usize = 8;
 /// Exploring is counted in squares this wide, in meters.
 const SQUARE: f64 = 8.0;
+/// Finds owed for each new square. One crossing turns up about five.
+const OWED: f64 = 0.13;
+/// How near a likely spot must be to where a find would have lain.
+const HAUNT: f64 = 9.0;
+/// The most of one thing that a shelf at camp keeps from the trader.
+const MOST_KEPT: f64 = 6.0;
 const GLINT_SIGHT: f64 = 24.0;
 const REACH: f64 = 1.7;
 const BOARD: usize = 100;
@@ -103,7 +111,6 @@ pub struct Profile {
     pub wares: Vec<String>,
     pub trail: String,
     pub pet: String,
-    pub charm: String,
     pub snakes: Counts,
     pub tally: Counts,
     pub day: f64,
@@ -113,6 +120,21 @@ pub struct Profile {
     /// The last day the camp gave its welcome gift.
     pub gift: f64,
     pub tasks: Vec<Task>,
+    /// What waits on the shelf at camp, by how many.
+    pub stores: Counts,
+    /// What goes along on the next run.
+    pub pack: Vec<String>,
+    pub tonics: Vec<String>,
+    /// What is already in the pot.
+    pub steeped: Vec<String>,
+    /// Moments this player has had, as `world/moment`.
+    pub known: Vec<String>,
+    /// Times through the ring to each world.
+    pub visits: Counts,
+    /// Who was helped today, and how often.
+    helped: Counts,
+    /// What was left where this player last fell.
+    pub fallen: Option<Fallen>,
 }
 
 fn counts_in(value: &Value, key: &str) -> Counts {
@@ -157,6 +179,14 @@ impl Profile {
         for (id, count) in counts_in(value, "tasks") {
             tasks.push(Task { id, count });
         }
+        let mut stores = counts_in(value, "stores");
+        let mut pack = list_in(value, "pack");
+        // Before there was a pack, a charm was carried by itself.
+        let charm = str_in(value, "charm");
+        if !charm.is_empty() {
+            *stores.or_insert(charm.to_owned(), 0.0) += 1.0;
+            pack.push(charm.to_owned());
+        }
         Profile {
             xp: amount(value, "xp"),
             amber: amount(value, "amber"),
@@ -167,7 +197,6 @@ impl Profile {
             wares: list_in(value, "wares"),
             trail: str_in(value, "trail").to_owned(),
             pet: str_in(value, "pet").to_owned(),
-            charm: str_in(value, "charm").to_owned(),
             snakes: counts_in(value, "snakes"),
             tally: counts_in(value, "tally"),
             day: amount(value, "day"),
@@ -176,6 +205,14 @@ impl Profile {
             days: amount(value, "days"),
             gift: amount(value, "gift"),
             tasks,
+            stores,
+            pack,
+            tonics: list_in(value, "tonics"),
+            steeped: list_in(value, "steeped"),
+            known: list_in(value, "known"),
+            visits: counts_in(value, "visits"),
+            helped: counts_in(value, "helped"),
+            fallen: value.get("fallen").and_then(|fallen| json::from_value(fallen).ok()),
         }
     }
 
@@ -194,7 +231,6 @@ impl Profile {
         out.raw("wares", &super::out::strings(&self.wares));
         out.str("trail", &self.trail);
         out.str("pet", &self.pet);
-        out.str("charm", &self.charm);
         out.raw("snakes", &counts_json(&self.snakes));
         out.raw("tally", &counts_json(&self.tally));
         out.num("day", self.day);
@@ -203,7 +239,60 @@ impl Profile {
         out.num("days", self.days);
         out.num("gift", self.gift);
         out.raw("tasks", &counts_json(&tasks));
+        out.raw("stores", &counts_json(&self.stores));
+        out.raw("pack", &super::out::strings(&self.pack));
+        out.raw("tonics", &super::out::strings(&self.tonics));
+        out.raw("steeped", &super::out::strings(&self.steeped));
+        out.raw("known", &super::out::strings(&self.known));
+        out.raw("visits", &counts_json(&self.visits));
+        out.raw("helped", &counts_json(&self.helped));
+        if let Some(fallen) = &self.fallen {
+            out.raw("fallen", &text_of(&json::to_value(fallen)));
+        }
         out.finish()
+    }
+
+    /// Take one of something off the shelf. The last one leaves the pack too.
+    pub fn use_up(&mut self, id: &str) {
+        let left = (self.stores.get(id).copied().unwrap_or(0.0) - 1.0).max(0.0);
+        self.stores.insert(id.to_owned(), left);
+        let mut kept = 0.0;
+        self.pack.retain(|item| {
+            kept += if item == id { 1.0 } else { 0.0 };
+            item != id || kept <= left
+        });
+    }
+
+    /// Whether another of this could be packed.
+    fn may_pack(&self, id: &str) -> bool {
+        let Some(item) = item_by(id) else { return false };
+        let packed = self.pack.iter().filter(|other| *other == id).count();
+        let owned = match item.kind {
+            // Gear is free. Only tanks are worth more than one.
+            Use::Gear => packed == 0 || id == "tank",
+            _ => packed as f64 + 1.0 <= self.stores.get(id).copied().unwrap_or(0.0),
+        };
+        let mut pack = self.pack.clone();
+        pack.push(id.to_owned());
+        owned && slots(&pack) <= SLOTS
+    }
+
+    /// Put what was brought into the pot, and whatever the collection holds
+    /// that will do as well.
+    pub fn steep(&mut self, brought: &[&'static str]) {
+        for thing in TONICS.iter().flat_map(|tonic| tonic.needs.iter()) {
+            let owned = !thing.find.is_empty() && self.finds.contains_key(thing.find);
+            if (owned || brought.contains(&thing.id)) && !has(&self.steeped, thing.id) {
+                self.steeped.push(thing.id.to_owned());
+            }
+        }
+    }
+
+    /// Count helping somebody. Returns how often that was today.
+    pub fn help(&mut self, whom: &str) -> f64 {
+        let times = self.helped.or_insert(whom.to_owned(), 0.0);
+        *times += 1.0;
+        *times
     }
 
     pub fn rank(&self) -> f64 {
@@ -241,6 +330,7 @@ impl Profile {
             }
             self.day = day;
             self.days += 1.0;
+            self.helped.clear();
         }
         if self.week != week {
             self.tasks.retain(|task| !WEEKLY.iter().any(|job| job.id == task.id));
@@ -289,13 +379,26 @@ pub struct Run {
     pub glints: Vec<Glint>,
     next_glint: u32,
     squares: Vec<(i32, i32)>,
+    /// Set places a far find was already laid in.
+    found_at: Vec<Pt>,
     /// Landmarks reached. Each counts once in a run.
     reached: Vec<&'static str>,
     /// Finds owed for ground explored. One is placed for each whole one.
     owed: f64,
     /// Copies from the profile, so that movement never reads it.
     pub perks: Counts,
-    pub charm: String,
+    pub tonics: Vec<String>,
+    steeped: Vec<String>,
+    pub known: Vec<String>,
+    pub visits: Counts,
+    pub fallen: Option<Fallen>,
+    /// What came along, and what was gathered for the pot.
+    pub pack: Vec<String>,
+    pub bundle: Vec<&'static str>,
+    /// The moment this player is staying for.
+    pub holding: Option<Holding>,
+    /// A snake has kept them company already.
+    pub warmed: bool,
     /// Written once whenever the profile changes: what others see of this
     /// player, and what they see of themselves.
     pub flair: String,
@@ -313,10 +416,19 @@ impl Default for Run {
             glints: Vec::new(),
             next_glint: 0,
             squares: Vec::new(),
+            found_at: Vec::new(),
             reached: Vec::new(),
             owed: 0.0,
             perks: Counts::new(),
-            charm: String::new(),
+            tonics: Vec::new(),
+            steeped: Vec::new(),
+            known: Vec::new(),
+            visits: Counts::new(),
+            fallen: None,
+            pack: Vec::new(),
+            bundle: Vec::new(),
+            holding: None,
+            warmed: false,
             flair: String::new(),
             standing: String::new(),
             tasks: String::new(),
@@ -329,6 +441,20 @@ impl Default for Run {
 impl Run {
     pub fn perk(&self, id: &str) -> f64 {
         self.perks.get(id).copied().unwrap_or(0.0)
+    }
+
+    pub fn packed(&self, id: &str) -> bool {
+        has(&self.pack, id)
+    }
+
+    /// Whether this would still help some tonic along.
+    pub fn needs(&self, id: &str) -> bool {
+        !self.bundle.contains(&id) && !has(&self.steeped, id)
+    }
+
+    /// The share of a satchel that a bad end leaves.
+    pub fn kept_share(&self) -> f64 {
+        0.25 + 0.15 * self.perk("pockets")
     }
 
     fn most_nerve(&self) -> f64 {
@@ -379,7 +505,7 @@ fn suits(place: Place, at: Pt, night: bool) -> bool {
     };
     match place {
         Place::Mine => below,
-        Place::Sky => false,
+        Place::Sky | Place::Far => false,
         _ if below => false,
         Place::Cave => beside(&CAVES, 9.0),
         Place::Cabin => beside(&CABINS, 11.0),
@@ -388,6 +514,27 @@ fn suits(place: Place, at: Pt, night: bool) -> bool {
         Place::Wood => !on_trail(at),
         Place::Night => night,
     }
+}
+
+/// How far `at` is from the nearest safe place.
+fn from_safety(at: Pt) -> f64 {
+    let world = of(at);
+    if world.cave {
+        return 60.0;
+    }
+    match world.far {
+        Some(far) => dist(far.camp, at),
+        None => CABINS.iter().chain(&STARTS).chain(&FINISHES).fold(f64::INFINITY, |least, safe| least.min(dist(*safe, at))),
+    }
+}
+
+/// The likely spot nearest to `at` in the valley, if one is near.
+fn haunt(at: Pt) -> Option<Pt> {
+    haunts()
+        .iter()
+        .copied()
+        .filter(|spot| dist(*spot, at) < HAUNT)
+        .min_by(|a, b| dist(*a, at).total_cmp(&dist(*b, at)))
 }
 
 impl Game {
@@ -432,11 +579,17 @@ impl Game {
         profile.gift = today;
         profile.amber += gift;
         if !drill {
-            let charm = std::mem::take(&mut profile.charm);
+            let mut pack = profile.pack.clone();
+            // What only the far worlds need is no weight in the valley.
+            let open = self.rings_open;
+            pack.retain(|id| item_by(id).map_or(false, |item| open || !matches!(item.kind, Use::Gear)));
+            for charm in pack.iter().filter(|id| item_by(id).map_or(false, |item| matches!(item.kind, Use::Charm))) {
+                profile.use_up(charm);
+            }
             if let Some(player) = self.player_mut(key) {
-                player.run.nerve = if charm == "trailmix" { 1.5 } else { 1.0 };
-                player.run.charm = charm;
-                player.run.owed = 3.0;
+                player.run.pack = pack;
+                player.run.nerve = if player.run.packed("trailmix") { 1.5 } else { 1.0 };
+                player.run.owed = 1.0;
             }
         }
         self.keep_profile(&account, &profile);
@@ -447,6 +600,7 @@ impl Game {
             out.num("days", profile.days);
             self.send(key, out.finish());
         }
+        self.resume_trip(key);
     }
 
     /// Count a deed: pay for it, and move every contract and feat it touches.
@@ -674,7 +828,13 @@ impl Game {
         out.raw("mastery", &counts_json(&stars));
         out.raw("contracts", &profile.tasks_json());
         out.raw("profile", &profile.to_json());
-        out.raw("goods", &catalogue(|ware| profile.price(ware)));
+        out.raw("goods", &catalogue(self.rings_open, |ware| profile.price(ware)));
+        out.raw("pack", &pack_json(&profile, self.rings_open));
+        if self.rings_open {
+            out.raw("vials", &vials_json(&profile.tonics, &profile.steeped));
+        }
+        out.raw("journal", &journal_json(&profile, self.rings_open));
+        out.str("next", &next_step(&profile, self.rings_open));
         out.raw("legends", &self.board_json(account, false));
         out.raw("week", &self.board_json(account, true));
         out.raw("omen", &self.omen_forecast());
@@ -704,22 +864,45 @@ impl Game {
                 if profile.rank() < ware.rank {
                     return Err("The trader keeps this for a higher rank.");
                 }
-                if has(&profile.wares, id) || profile.charm == id {
+                if has(&profile.wares, id) || profile.stores.get(id).copied().unwrap_or(0.0) >= MOST_KEPT {
                     return Err("You already have this.");
-                }
-                if matches!(ware.kind, Kind::Charm) && !profile.charm.is_empty() {
-                    return Err("One charm at a time. Use the one you have first.");
                 }
                 if profile.amber < price {
                     return Err("You need more amber.");
                 }
                 profile.amber -= price;
                 if matches!(ware.kind, Kind::Charm) {
-                    profile.charm = id.to_owned();
+                    *profile.stores.or_insert(id.to_owned(), 0.0) += 1.0;
+                    if profile.may_pack(id) {
+                        profile.pack.push(id.to_owned());
+                    }
                 } else {
                     profile.wares.push(id.to_owned());
                     profile.trail = id.to_owned();
                 }
+            }
+            "pack" => {
+                let gear = item_by(id).map_or(false, |item| matches!(item.kind, Use::Gear));
+                if !profile.may_pack(id) || (gear && !self.rings_open) {
+                    return Err("There is no room for that, or no more of it.");
+                }
+                profile.pack.push(id.to_owned());
+            }
+            "unpack" => {
+                if let Some(index) = profile.pack.iter().position(|item| item == id) {
+                    if index < profile.pack.len() {
+                        profile.pack.remove(index);
+                    }
+                }
+            }
+            "trade" => {
+                let spare = goods::find_by(id).filter(|find| find.rarity <= 1);
+                let count = profile.finds.get(id).copied().unwrap_or(0.0);
+                if spare.is_none() || count < 4.0 {
+                    return Err("The Outfitter takes three spares of one common find, and leaves you the best one.");
+                }
+                profile.finds.insert(id.to_owned(), count - 3.0);
+                *profile.stores.or_insert("antivenom".to_owned(), 0.0) += 1.0;
             }
             "trail" => {
                 if !id.is_empty() && !has(&profile.wares, id) {
@@ -757,11 +940,13 @@ impl Game {
         let new_ground = !player.run.squares.contains(&here);
         if new_ground {
             player.run.squares.push(here);
-            player.run.owed = (player.run.owed + 0.36).min(5.0);
+            player.run.owed = (player.run.owed + OWED).min(3.0);
+            // Nerve is what it takes to go on, so it grows with the way back.
+            player.run.embolden(0.03 * (from_safety(at) / 60.0).min(1.5), night);
         }
         player.run.glints.retain(|glint| dist(glint.at, at) < 60.0);
         let reach = REACH + 0.6 * player.run.perk("reach");
-        let room = SATCHEL.saturating_sub(player.run.satchel.len());
+        let room = player.room().saturating_sub(player.run.satchel.len());
         let mut picked: Vec<Glint> = Vec::new();
         for glint in &player.run.glints {
             if picked.len() < room && dist(glint.at, at) <= reach && clear_path(at, glint.at) {
@@ -810,10 +995,13 @@ impl Game {
         }
         let (at, face, role) = (player.b.at, player.b.face, player.role);
         let world = of(at);
+        if let Some(far) = world.far {
+            return self.lay_far(key, far, at);
+        }
         let small = player.newborn();
         let lucky = 1.0
             + 0.35 * player.run.perk("luck")
-            + if player.run.charm == "clover" { 1.5 } else { 0.0 }
+            + if player.run.packed("clover") { 1.5 } else { 0.0 }
             + 0.25 * (player.run.nerve - 1.0);
         let ahead = face.z.atan2(face.x);
         for _ in 0..6 {
@@ -826,6 +1014,8 @@ impl Game {
                 13.0 + self.luck.drawf(1300) / 100.0
             };
             let spot = pt(at.x + gap * (ahead + turn).cos(), at.z + gap * (ahead + turn).sin());
+            // Things lie where they would: under a pine, at a bend, by a bank.
+            let spot = if world.cave || small { spot } else { haunt(spot).unwrap_or(spot) };
             let apart = |player: &Player| player.run.glints.iter().all(|glint| dist(glint.at, spot) > 4.0);
             // Behind rock it would only be a rumor.
             if !world.holds(spot) || (world.cave && !clear_path(at, spot)) || blocked(spot, Role::Hiker) || blocked(spot, role) || in_water(spot) {
@@ -843,6 +1033,20 @@ impl Game {
             }
             return;
         }
+    }
+
+    /// A far world's own collection lies in set places.
+    fn lay_far(&mut self, key: Key, far: &'static Far, at: Pt) {
+        let Some(set) = far.set else { return };
+        let Some(player) = self.player_mut(key) else { return };
+        let taken = |spot: Pt, player: &Player| player.run.found_at.iter().any(|other| dist(*other, spot) < 1.0);
+        let next = far.glints.iter().find(|(_, spot)| dist(*spot, at) < 45.0 && !taken(*spot, player));
+        let Some((find, spot)) = next.and_then(|(which, spot)| set.finds.get(*which).map(|find| (find, *spot))) else { return };
+        player.run.owed -= 1.0;
+        player.run.found_at.push(spot);
+        player.run.next_glint = player.run.next_glint.wrapping_add(1);
+        let id = player.run.next_glint;
+        player.run.glints.push(Glint { id, find, at: spot });
     }
 
     fn choose_find(&mut self, at: Pt, lucky: f64, night: bool) -> Option<&'static Find> {
@@ -870,13 +1074,13 @@ impl Game {
     /// Put a find in the satchel.
     pub fn pick_up(&mut self, key: Key, find: &'static Find, at: Pt, night: bool) {
         let Some(player) = self.player_mut(key) else { return };
-        if player.run.satchel.len() >= SATCHEL {
+        let room = player.room();
+        if player.run.satchel.len() >= room {
             return;
         }
         let held = player.run.satchel.iter().any(|other| other.id == find.id);
         player.run.satchel.push(find);
-        player.run.embolden(0.05 * (find.rarity as f64).max(1.0), night);
-        let (account, full) = (player.account.clone(), player.run.satchel.len() >= SATCHEL);
+        let (account, full) = (player.account.clone(), player.run.satchel.len() >= room);
         let known = held || self.profile(&account).finds.contains_key(find.id);
         let mut out = Out::new();
         out.str("type", "find");
@@ -910,7 +1114,8 @@ impl Game {
     /// Lose part of the satchel, and all of the nerve.
     pub fn spill(&mut self, key: Key, why: &str) {
         let Some(player) = self.player_mut(key) else { return };
-        let keep = 0.25 + 0.15 * player.run.perk("pockets");
+        let keep = player.run.kept_share();
+        player.run.bundle.clear();
         player.run.nerve = 1.0;
         self.settle(key, keep, why);
     }
@@ -925,7 +1130,7 @@ impl Game {
         }
         let mut held = std::mem::take(&mut player.run.satchel);
         let nerve = std::mem::replace(&mut player.run.nerve, 1.0);
-        let lens = if player.run.charm == "lens" { 2.0 } else { 1.0 };
+        let lens = if player.run.packed("lens") { 2.0 } else { 1.0 };
         let account = player.account.clone();
         let carried = held.len();
         // The best of it is the last to be dropped.
@@ -954,7 +1159,7 @@ impl Game {
             rows.push(out.finish());
         }
         let mut finished = Vec::new();
-        for set in &SETS {
+        for set in sets() {
             if has(&profile.pets, set.pet) || !set.finds.iter().all(|find| profile.finds.contains_key(find.id)) {
                 continue;
             }
@@ -1000,7 +1205,7 @@ impl Game {
         if player.drill || player.finished || !player.hiker() {
             return;
         }
-        let double = if player.run.charm == "whistle" { 2.0 } else { 1.0 };
+        let double = if player.run.packed("whistle") { 2.0 } else { 1.0 };
         player.run.embolden(0.25 * double, night);
         self.deed(key, &[("close", 1.0)], pay(15.0 * double, 0.0), "Close call!");
     }
@@ -1095,11 +1300,11 @@ impl Game {
         out.fields(&player.run.standing);
         out.num("nerve", player.run.nerve);
         out.raw("satchel", &array(&satchel));
-        out.num("room", SATCHEL as f64);
+        out.num("room", player.room() as f64);
+        out.raw("pack", &super::out::strings(&player.run.pack));
+        let bundle: Vec<String> = player.run.bundle.iter().filter_map(|id| ingredient_by(id)).map(|thing| thing.name.to_owned()).collect();
+        out.raw("bundle", &super::out::strings(&bundle));
         out.raw("glints", &array(&glints));
-        if !player.run.charm.is_empty() {
-            out.str("charm", &player.run.charm);
-        }
         let mut all = Out::new();
         all.raw("legend", &out.finish());
         all.into_fields()
@@ -1117,6 +1322,11 @@ fn top(rows: &[Renown], score: impl Fn(&Renown) -> f64) -> Vec<Renown> {
 fn dress(player: &mut Player, profile: &Profile) {
     let (rank, into, cost) = rank_of(profile.xp);
     player.run.perks = profile.perks.clone();
+    player.run.tonics = profile.tonics.clone();
+    player.run.steeped = profile.steeped.clone();
+    player.run.known = profile.known.clone();
+    player.run.visits = profile.visits.clone();
+    player.run.fallen = profile.fallen.clone();
     let level = player.snake.as_ref().map(|snake| {
         let id = if snake.id.is_empty() { "local" } else { snake.id.as_str() };
         mastery(profile.snakes.get(id).copied().unwrap_or(0.0))
@@ -1142,6 +1352,7 @@ fn dress(player: &mut Player, profile: &Profile) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::game::pack::FINDS_PER_SLOT;
     use crate::game::omens;
     use crate::game::state::Effect;
     use crate::game::store::Store;
@@ -1149,6 +1360,7 @@ mod tests {
     use crate::game::util::Rng;
 
     const START: f64 = 1_800_000_000_000.0;
+    const SATCHEL: usize = SLOTS * FINDS_PER_SLOT;
     const ME: &str = "aa";
 
     fn trail(role: &str) -> Game {
@@ -1191,7 +1403,7 @@ mod tests {
             }
         }
         let run = &game.player(1).unwrap().run;
-        assert!(run.satchel.len() >= 3, "{}", run.satchel.len());
+        assert!(run.satchel.len() >= 1, "{}", run.satchel.len());
         assert!(run.nerve > 1.0);
         let (held, laid) = (run.satchel.len(), run.next_glint);
         for _ in 0..500 {
@@ -1213,17 +1425,17 @@ mod tests {
         profile.tasks.clear();
         game.keep_profile(ME, &profile);
         game.player_mut(1).unwrap().run.nerve = 2.0;
-        game.player_mut(1).unwrap().run.charm = "lens".to_string();
+        game.player_mut(1).unwrap().run.pack = vec!["lens".to_string()];
         game.bank(1, "test");
         let profile = game.profile(ME);
         assert_eq!(profile.finds.get("jay"), Some(&1.0));
-        // Eight, twice for a first, twice for nerve.
-        assert_eq!(profile.xp, 32.0);
-        assert_eq!(profile.amber, 8.0);
+        // Twenty-four, twice for a first, twice for nerve.
+        assert_eq!(profile.xp, 96.0);
+        assert_eq!(profile.amber, 24.0);
         let run = &game.player(1).unwrap().run;
         assert!(run.satchel.is_empty() && run.nerve == 1.0);
         game.bank(1, "again");
-        assert_eq!(game.profile(ME).xp, 32.0);
+        assert_eq!(game.profile(ME).xp, 96.0);
     }
 
     #[test]
@@ -1243,7 +1455,7 @@ mod tests {
     fn a_full_set_brings_its_companion_once() {
         let mut game = trail("hiker");
         for _ in 0..2 {
-            for find in &SETS[0].finds {
+            for find in &goods::SETS[0].finds {
                 game.pick_up(1, find, pt(-90.0, 40.0), false);
             }
             game.bank(1, "test");
@@ -1266,6 +1478,9 @@ mod tests {
         assert_eq!(again.to_json(), text);
         assert_eq!(Profile::read(&json::from_str("{\"xp\":7}").unwrap()).xp, 7.0);
         assert_eq!(Profile::read(&json::from_str("{\"amber\":null}").unwrap()).amber, 0.0);
+        // A charm from before there was a pack is packed.
+        let old = Profile::read(&json::from_str("{\"charm\":\"clover\"}").unwrap());
+        assert_eq!((old.pack, old.stores.get("clover")), (vec!["clover".to_string()], Some(&1.0)));
     }
 
     #[test]
@@ -1300,7 +1515,7 @@ mod tests {
         assert!(game.legend_act(ME, "buy", "embers").is_ok());
         assert!(game.legend_act(ME, "buy", "embers").is_err());
         assert!(game.legend_act(ME, "buy", "trailmix").is_ok());
-        assert!(game.legend_act(ME, "buy", "clover").is_err());
+        assert!(game.legend_act(ME, "pack", "trailmix").is_err());
         for _ in 0..3 {
             assert!(game.legend_act(ME, "learn", "luck").is_ok());
         }
@@ -1311,7 +1526,8 @@ mod tests {
         game.leave(1);
         join(&mut game, 1, ME, "hiker");
         assert_eq!(game.player(1).unwrap().run.nerve, 1.5);
-        assert_eq!(game.profile(ME).charm, "");
+        assert_eq!(game.profile(ME).stores.get("trailmix"), Some(&0.0));
+        assert!(game.profile(ME).pack.is_empty());
     }
 
     #[test]

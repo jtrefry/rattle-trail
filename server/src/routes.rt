@@ -11,15 +11,17 @@ use std::sync::Arc;
 
 use axum::http::HeaderMap;
 use axum::ws::WebSocketUpgrade;
-use axum::{with, Answered, HttpError, Json, JsonText, Moment, State, With};
+use axum::{with, Answered, HttpError, Json, JsonText, Moment, Path, State, With};
 use json::{FromJson, Schema, ToJson, Value};
 use web::SignedIn;
 
 use crate::accounts::{self, Player};
 use crate::game::look::Look;
 use crate::game::out::{text_of, Out};
-use crate::game::shapes::{Legend, Proofs, Status, Swapped, ToPlayer, ToTrail};
+use crate::game::shapes::{Legend, Proofs, Realm, Status, Swapped, ToPlayer, ToTrail};
 use crate::game::swaps::Request;
+use crate::game::trip::world_json;
+use crate::game::worlds::named;
 use crate::pages::{self, Pages};
 use crate::world::World;
 
@@ -68,6 +70,8 @@ web::routes! { App {
     GET "/account" => account_status,
     /// The best hikers and snakes of all time
     GET "/leaders" => leaders,
+    /// A far world, as it always is. Only while the rings are open
+    GET "/worlds/{id}" => far_world,
     /// Trade snakes, in practice only
     POST "/practice-swap" => practice_swap,
     /// Proofs that births were fair
@@ -208,6 +212,11 @@ fn leaders(SignedIn(id): Player, State(app): State<App>) -> Result<Json<Leaders>
 
 fn legend(SignedIn(id): Player, State(app): State<App>) -> JsonText<Legend> {
     JsonText::trusted(app.world.with(|game| game.legend_json(&id)))
+}
+
+fn far_world(_: Player, Path(id): Path<String>, State(app): State<App>) -> Result<JsonText<Realm>, HttpError> {
+    let world = named(&id).filter(|_| app.world.config.worlds);
+    world.and_then(world_json).map(JsonText::trusted).ok_or_else(|| HttpError::not_found("not found"))
 }
 
 #[derive(FromJson, Schema)]
