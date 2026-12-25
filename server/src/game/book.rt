@@ -357,7 +357,7 @@ pub fn set_is_open(set: &Set, profile: &Profile, far: bool) -> bool {
 /// How far a player has come in knowing somebody: 0 for not met yet.
 pub fn steps_known(world: &World, life: &Life, profile: &Profile) -> u32 {
     let known = |step: &u32| profile.known.iter().any(|name| *name == format!("{}/{}-{step}", world.id, life.id));
-    (1..=3).filter(known).max().unwrap_or(0)
+    [3, 2, 1].into_iter().find(known).unwrap_or(0)
 }
 
 fn texts(rows: &[(&str, &str)], keys: (&str, &str)) -> String {

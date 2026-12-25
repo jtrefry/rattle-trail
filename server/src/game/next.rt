@@ -59,7 +59,11 @@ pub fn next(profile: &Profile, far: bool) -> Next {
     }
     let worlds = || PATH.iter().filter_map(|id| named(id)).filter(|world| world.far.is_none() || (far && been(world, profile)));
     // They have just come somewhere, so look around before going on.
-    let fresh = worlds().last().filter(|world| {
+    let mut newest = None;
+    for world in worlds() {
+        newest = Some(world);
+    }
+    let fresh = newest.filter(|world: &&World| {
         !world.moments.iter().any(|moment| matches!(moment.kind, Kind::Story) && knows(world, moment, profile))
     });
     let first = fresh.and_then(|world| story(world, profile));
@@ -201,6 +205,12 @@ fn on(world: &World) -> String {
     if named.starts_with("the ") { format!("in {named}") } else { format!("on {named}") }
 }
 
+/// The same at the start of a sentence.
+fn on_first(world: &World) -> String {
+    let named = within(world.name);
+    if named.starts_with("the ") { format!("In {named}") } else { format!("On {named}") }
+}
+
 impl Next {
     /// In plain words.
     pub fn text(self, profile: &Profile) -> String {
@@ -209,9 +219,7 @@ impl Next {
             if world.far.is_none() || hint.contains(world.name.trim_start_matches("The ")) {
                 return hint.to_owned();
             }
-            let on = on(world);
-            let (first, rest) = on.split_at(1);
-            format!("{}{rest}: {hint}", first.to_uppercase())
+            format!("{}: {hint}", on_first(world))
         };
         match self {
             Next::Find => "Walk a trail, and look for a glint at the foot of a pine.".to_owned(),
