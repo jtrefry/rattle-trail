@@ -511,15 +511,14 @@ impl Game {
         if player.finished || player.drill || of(player.b.at).far.is_none() {
             return false;
         }
-        let (kept, watch) = player.kept(now);
+        let row = player.paused(now);
         if !player.hiker() {
             player.trade_places();
         }
         player.outing = None;
         player.run.satchel.clear();
-        let account = player.account.clone();
-        self.store.put(&format!("trip:{account}"), &Some(kept));
-        self.store.put(&format!("watch:{account}"), &watch);
+        player.away.satchel.clear();
+        self.keep_left(row);
         true
     }
 
@@ -533,17 +532,27 @@ impl Game {
         self.store.put(&saved, &None::<Kept>);
         let beside = self.store.get::<Option<KeptWatch>>(&watched).flatten().filter(|beside| beside.since == kept.since);
         self.store.put(&watched, &None::<KeptWatch>);
+        let crawler = self.forget_left(key, kept.since);
         let at = pt(kept.x, kept.z);
         let Some(player) = self.player_mut(key) else { return };
         player.run.satchel = kept.finds.iter().filter_map(|id| find_by(id)).collect();
         player.run.nerve = kept.nerve;
-        // Nobody could come back while the server was not there.
-        let away = now - kept.since.max(self.opened_at);
-        if !self.rings_open || away > WAITS_MS || of(at).far.is_none() {
+        if self.too_late(&kept) {
             self.fall(key, at);
+            // What they had found as a snake is not at the hiker's feet.
+            if let Some(player) = self.player_mut(key) {
+                player.run.satchel = crawler;
+            }
+            self.spill(key, "Left on the trail");
             return self.recount(key, "You wake in the valley", "You were away for a while, and somebody carried you home. The best of what you found is safe.", "");
         }
         self.go_on(key, kept, beside);
+    }
+
+    /// Nobody could come back while the server was not there.
+    pub fn too_late(&self, kept: &Kept) -> bool {
+        let away = self.now - kept.since.max(self.opened_at);
+        !self.rings_open || away > WAITS_MS || of(pt(kept.x, kept.z)).far.is_none()
     }
 
     /// Put a player back where a trip was kept, with everything but the finds.

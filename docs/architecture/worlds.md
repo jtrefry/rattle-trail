@@ -368,7 +368,7 @@ A practice server can start at any moment of any world's year, with `TRAIL_AT="v
 `trip.rt` has the rules of a visit. A hiker carries two tanks, and can pack more. Running takes twice the air, and so does ground that is hot, cold, or foul, unless the pack has the answer. Within 10 meters of a camp or a ring the air is free, nothing bites, and a player can change form.
 
 - **Out of air:** you wake in the valley with the best of your finds. The rest lies where you fell, and can be fetched.
-- **Dropped connection:** the trip waits ten minutes, and nobody breathes meanwhile.
+- **Dropped connection:** the trip waits ten minutes, and nobody breathes meanwhile. The bites, the troubles, and what a medicine is doing wait with it, for a hiker and for a snake.
 - **Home through the ring:** everything carried is banked.
 
 `pack.rt` has what fits in a pack, medicines, tonics, and what players leave for each other.

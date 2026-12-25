@@ -103,7 +103,7 @@ fn finds(ids: &[String]) -> Vec<&'static Find> {
 }
 
 impl Player {
-    fn paused(&self, now: f64) -> Paused {
+    pub fn paused(&self, now: f64) -> Paused {
         let here = Form { score: self.score, nerve: self.run.nerve, finds: ids(&self.run.satchel) };
         let away = Form { score: self.away.score, nerve: self.away.nerve, finds: ids(&self.away.satchel) };
         let (hiker, crawler) = if self.hiker() { (here, away) } else { (away, here) };
@@ -244,10 +244,11 @@ impl Game {
     }
 
     /// Whoever was carried somewhere never chose to walk home from there, so
-    /// they have the air to do it, or are home already.
+    /// they have the air to do it, or are home already. Not for a dropped
+    /// connection, or a reload would be as good as a tank.
     fn set_down(&mut self, key: Key) {
         let now = self.now;
-        let Some(player) = self.player_mut(key) else { return };
+        let Some(player) = self.player_mut(key).filter(|player| player.hiker()) else { return };
         let need = player.way_home(player.b.at) + TO_LOOK_AROUND;
         let camp = arrival(of(player.b.at), "");
         let Some(trip) = player.trip.as_mut() else { return };
@@ -262,15 +263,29 @@ impl Game {
     /// valley in their other form starts where that form starts, with all they
     /// had. On a far world both walk the same ground.
     pub fn unpause(&mut self, key: Key, row: Paused) {
+        let (now, open) = (self.now, self.rings_open);
+        let Some(player) = self.player_mut(key) else { return };
+        let same = row.snake != player.hiker();
+        let world = of(pt(row.trip.x, row.trip.z));
+        let far = world.far.is_some();
+        if world.id != row.world || (far && !open) || !(same || far) {
+            player.take_back(&row, now);
+            return self.notice(key, "The trail stopped while you were out. What you carried is still yours");
+        }
+        let carried = row.carried;
+        self.go_on_with(key, row);
+        if carried {
+            self.set_down(key);
+        }
+        self.notice(key, "The trail stopped for a moment. You are where you were, with everything you had");
+    }
+
+    /// Put somebody back where they were, just as they were: also what bit
+    /// them, and what a medicine or a tonic does. Nobody gets well by going.
+    pub fn go_on_with(&mut self, key: Key, row: Paused) {
         let now = self.now;
         let Some(player) = self.player_mut(key) else { return };
         player.take_back(&row, now);
-        let same = row.snake != player.hiker();
-        let at = pt(row.trip.x, row.trip.z);
-        let there = of(at).id == row.world && (self.rings_open || of(at).far.is_none());
-        if !there || !same && of(at).far.is_none() {
-            return self.notice(key, "The trail stopped while you were out. What you carried is still yours");
-        }
         let (lamp, sunshade, leaf) = (row.lamp, row.sunshade, row.leaf);
         self.go_on(key, row.trip, row.watch);
         let Some(player) = self.player_mut(key) else { return };
@@ -281,10 +296,6 @@ impl Game {
         if let Some(trip) = player.trip.as_mut() {
             trip.empty_again(&row.emptied);
         }
-        if row.carried {
-            self.set_down(key);
-        }
-        let Some(player) = self.player_mut(key) else { return };
         // A hatchling stays near wherever it is.
         let at = player.b.at;
         if player.newborn() {
@@ -293,7 +304,41 @@ impl Game {
             }
         }
         player.b.water = water_mode(at);
-        self.notice(key, "The trail stopped for a moment. You are where you were, with everything you had");
+    }
+
+    /// Keep the trip of somebody who drops out of a far world. The last
+    /// release reads `trip` and `watch`, which are less than all of it.
+    pub fn keep_left(&mut self, row: Paused) {
+        let account = row.account.clone();
+        self.store.put(&format!("trip:{account}"), &Some(row.trip.clone()));
+        self.store.put(&format!("watch:{account}"), &row.watch.clone());
+        self.store.put(&format!("left:{account}"), &Some(row));
+    }
+
+    /// The trip that this player dropped out of, if it is not too late to go
+    /// on with it, in either form.
+    pub fn take_left(&mut self, key: Key) -> Option<Paused> {
+        let account = self.player(key).filter(|player| !player.drill)?.account.clone();
+        let kept = self.store.get::<Option<Kept>>(&format!("trip:{account}")).flatten()?;
+        let row = self.store.get::<Option<Paused>>(&format!("left:{account}")).flatten()?;
+        // An older server may have kept another trip since.
+        if row.trip.since != kept.since || self.too_late(&kept) {
+            return None;
+        }
+        self.store.put(&format!("trip:{account}"), &None::<Kept>);
+        self.store.put(&format!("watch:{account}"), &None::<KeptWatch>);
+        self.store.put(&format!("left:{account}"), &None::<Paused>);
+        Some(row)
+    }
+
+    /// Nobody goes on with this trip any more. What they had found on it as a
+    /// snake, which `trip` does not say.
+    pub fn forget_left(&mut self, key: Key, since: f64) -> Vec<&'static Find> {
+        let Some(player) = self.player(key) else { return Vec::new() };
+        let left = format!("left:{}", player.account);
+        let Some(row) = self.store.get::<Option<Paused>>(&left).flatten() else { return Vec::new() };
+        self.store.put(&left, &None::<Paused>);
+        if row.trip.since == since { finds(&row.crawler.finds) } else { Vec::new() }
     }
 }
 
@@ -370,6 +415,11 @@ mod tests {
         player.kit.rod = true;
         player.collected = vec!["amethyst".to_owned()];
         player.strikes = vec![("vein".to_owned(), 3)];
+        // They cough, took something for it, and drank something before that.
+        let ails: Value = json::from_str(r#"[{"what":"cough","left":0.5}]"#).unwrap();
+        let dosed: Value = json::from_str(r#"{"worn":[["chill",60000]],"rested":true,"sip":["dusk",9000],"gentle":true}"#).unwrap();
+        player.health.resume(&json::from_value::<Vec<crate::game::health::Waiting>>(&ails).unwrap(), now);
+        player.health.dose_again(&json::from_value::<Dosed>(&dosed).unwrap(), now);
         game
     }
 
@@ -391,6 +441,58 @@ mod tests {
         join(&mut game, 1, "Ann", "hiker");
         same(&all_of(&game, 1), &was);
         assert_eq!(at(&game, 1), place);
+    }
+
+    #[test]
+    fn dropping_out_of_a_far_world_heals_nobody_and_costs_nothing() {
+        for role in ["hiker", "snake"] {
+            let mut game = laden();
+            if role == "snake" {
+                let player = game.player_mut(1).unwrap();
+                player.trade_places();
+                player.role = Role::Snake;
+                player.snake = Some(crate::game::snake::SnakeInfo::local());
+            }
+            let (was, place) = (all_of(&game, 1), at(&game, 1));
+            // A reload, a bad connection for a while, and a stop during it.
+            for minutes in [0.0, 9.0, 0.5] {
+                game.leave(1);
+                assert!(game.players.is_empty());
+                game.now += minutes * 60_000.0;
+                if minutes == 0.5 {
+                    game = stop(game, 30.0);
+                }
+                join(&mut game, 1, "Ann", role);
+                same(&all_of(&game, 1), &was);
+                assert_eq!(at(&game, 1), place);
+                assert_eq!(game.player(1).unwrap().foot.bites, 2);
+            }
+        }
+    }
+
+    #[test]
+    fn a_run_through_the_valley_ends_with_its_connection_and_the_next_begins_well() {
+        let mut game = laden();
+        let player = game.player_mut(1).unwrap();
+        (player.trip, player.b.at) = (None, pt(-60.0, 40.0));
+        game.leave(1);
+        join(&mut game, 1, "Ann", "hiker");
+        let player = game.player(1).unwrap();
+        // It costs the way and most of the finds, so nobody does it to get well.
+        assert_eq!((player.foot.bites, player.run.satchel.len(), player.score), (0, 0, 0.0));
+        assert!(player.b.at.x < -100.0);
+    }
+
+    #[test]
+    fn a_reload_does_not_use_up_another_charm() {
+        let mut game = laden();
+        let mut profile = game.profile("Ann");
+        profile.stores.insert("clover".to_owned(), 3.0);
+        profile.pack = vec!["clover".to_owned()];
+        game.keep_profile("Ann", &profile);
+        game.leave(1);
+        join(&mut game, 1, "Ann", "hiker");
+        assert_eq!(game.profile("Ann").stores.get("clover").copied(), Some(3.0));
     }
 
     #[test]
@@ -469,6 +571,7 @@ mod tests {
         let left = game.profile("aa").stores.get("clover").copied();
         let player = game.player_mut(1).unwrap();
         player.b.at = pt(-60.0, 40.0);
+        player.foot.bites = 1;
         player.run.satchel = finds(&["jay".to_owned()]);
         (player.score, player.furthest, player.crawled, player.kit.cuts) = (77.0, -60.0, 12.0, 2);
         player.kit.meal = Some((Species::Salmon, true));
@@ -558,7 +661,6 @@ mod tests {
                     let act = game.ledge_acts(1).into_iter().find(|act| act.what == "ledge-rope").unwrap();
                     ask(&mut game, 1, &format!("{{\"type\":\"play\",\"what\":\"ledge-rope\",\"value\":{}}}", act.value));
                     wait(&mut game, seconds);
-                    game.player_mut(1).unwrap().run.pack = vec!["rope".to_owned()];
                     stands(game, 12.0, &format!("on {}", ledge.id));
                 }
             }

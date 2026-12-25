@@ -646,7 +646,8 @@ mod tests {
         let shade = game.player(1).unwrap().diary.shade;
         assert!((shade - 0.5).abs() < 0.03, "{shade}");
         let story = game.story("s1");
-        assert_eq!((story.worlds.get("valley"), story.worlds.get("vesper")), (Some(&2.0), Some(&1.0)));
+        // It is still out there, so neither counts again.
+        assert_eq!((story.worlds.get("valley"), story.worlds.get("vesper")), (Some(&1.0), Some(&1.0)));
     }
 
     #[test]

@@ -835,9 +835,9 @@ impl Game {
         self.end_story(key);
         self.take_off(key);
         // Somebody who drops out of a far world can come back to it.
-        self.let_go(key);
         self.drop_adrift(key);
         self.keep_trip(key);
+        self.let_go(key);
         self.spill(key, "Left on the trail");
         if let Some(player) = self.player_mut(key) {
             player.trade_places();
