@@ -366,6 +366,7 @@ function limb(points: number[][],widths: number[],material: THREE.Material,flat=
   geometry.computeVertexNormals();
   return new THREE.Mesh(geometry,material);
 }
+// No picture on the website yet: valley-stag. See NOT_YET in tools/pictures/shots.mjs.
 /** The Ghost Stag, with the trees showing through it. */
 export function stagModel() {
   const group=new THREE.Group(), legs=[], ghost=spirit();
@@ -391,6 +392,7 @@ export function stagModel() {
   return {group,legs,ghost};
 }
 
+// No picture on the website yet: valley-thunder. See NOT_YET in tools/pictures/shots.mjs.
 /** Old Thunder, who is mostly coil. */
 export function thunderModel() {
   const group=new THREE.Group();

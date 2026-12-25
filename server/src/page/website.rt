@@ -183,15 +183,26 @@ fn section(page: &mut Html, class: &str, title: &str, body: impl FnOnce(&mut Htm
     });
 }
 
+/// What stands on the card of somebody who has no picture yet, in turn.
+const NO_PICTURE: [&str; 5] = [
+    "The picture did not come out",
+    "It moved",
+    "This one is mostly thumb",
+    "You had to be there",
+    "The lens was foggy. So was the photographer",
+];
+
 /// Cards as pictures that somebody has stuck in.
 fn prints(page: &mut Html, cards: &[Card], wide: bool, empty: usize) {
+    let mut missing = 0usize;
     page.element("ul", &[("class", if wide { "prints wide" } else { "prints" })], |list| {
         for card in cards {
             list.element("li", &[], |item| {
                 item.element("a", &[("href", &card.path)], |link| {
                     picture(link, card, wide, if wide { "(min-width: 760px) 460px, 92vw" } else { "(min-width: 760px) 300px, 46vw" }, false);
                     if card.picture.is_empty() {
-                        link.element_text("i", &[], "The picture did not come out");
+                        link.element_text("i", &[], NO_PICTURE.iter().copied().nth(missing % NO_PICTURE.len()).unwrap_or(""));
+                        missing = missing.saturating_add(1);
                     }
                     link.element_text("strong", &[], card.name);
                     link.element_text("span", &[], card.line);
@@ -227,7 +238,7 @@ pub fn front(site: &Site, front: &Front) -> Html {
             paper.element_text(
                 "p",
                 &[("class", "lede")],
-                "In the valley there is a ring of stones, and it is not only stones. This is what hikers have found on the other side so far, with corrections in the margin by the snakes.",
+                "In the valley there is a ring of stones, and it is not only stones. This is the valley, and what hikers have found beyond the ring so far, with corrections in the margin by the snakes.",
             );
             prints(paper, &front.worlds, true, 0);
             if front.more {

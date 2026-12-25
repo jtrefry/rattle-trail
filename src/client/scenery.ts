@@ -86,6 +86,7 @@ const fishBody = () => [
 ];
 const fishTail = () => [fan([[0,0,0], [0,0.092,-0.179], [0,0,-0.141], [0,-0.092,-0.179]], 0xc86b43)];
 
+// No picture on the website yet: valley-trout. See NOT_YET in tools/pictures/shots.mjs.
 /** One trout, for a picture. */
 export function trout() {
   const one = new THREE.Group();

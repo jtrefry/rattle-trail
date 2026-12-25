@@ -40,6 +40,7 @@ export function dish(size: number,deep: number,seed: number,dark: number,bright:
   return faceted(spots,shades,faces);
 }
 
+// No picture on the website yet: umbra-ear-tree. See NOT_YET in tools/pictures/shots.mjs.
 const EARS=[[0x5a2c34,0xd8907a],[0x3f2a48,0xb088b8],[0x5c3a28,0xe0b080]] as const;
 const earTree=(seed: number,fine=true): Model=>model(tree=>{
   if (fine) tree.userData.far=earTree(seed,false)();

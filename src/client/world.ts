@@ -229,6 +229,7 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(wha
   sun.shadow.camera.right = 22;
   sun.shadow.camera.top = 22;
   sun.shadow.camera.bottom = -22;
+  // No picture on the website yet: plume-glider. See NOT_YET in tools/pictures/shots.mjs.
   sun.shadow.bias = -0.0008;
   scene.add(sun);
   scene.add(sun.target);

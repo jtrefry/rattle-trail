@@ -15,8 +15,8 @@ const WORLDS=[
   {world:"vesper",phase:.02,eye:at("vesper",-15,-3,1.9),look:at("vesper",-60,-15,4.5),lens:44,hikers:[[36,10,275]]},
   {world:"plume",phase:.3,eye:at("plume",0,-9,1.7),look:at("plume",4,-40,3.4),lens:46,hikers:[[-2,20,10]]},
   {world:"thaw",phase:.25,eye:at("thaw",-3.5,-9,1.7),look:at("thaw",-40,-30,4),lens:46,hikers:[[28,14,300]]},
-  {world:"umbra",phase:.6,eye:at("umbra",4,-9,1.7),look:at("umbra",40,-18,5.5),lens:46,hikers:[[-28,7,76]]},
-  {world:"hither",phase:.47,eye:at("hither",3,-7.5,1.7),look:at("hither",40,-14,4),lens:46,hikers:[[-28,5,80]]},
+  {world:"umbra",phase:.6,eye:at("umbra",70,-94.5,1.2),look:at("umbra",101,-94,4.8),lens:48,hikers:[[-20,-2.6,95]]},
+  {world:"hither",phase:.47,eye:at("hither",10,-9.5,1.7),look:at("hither",46,-16,4),lens:46,hikers:[[-27,5,80]]},
   {world:"yon",phase:.965,eye:at("yon",4.4,-5,1.7),look:at("yon",44,-11,4.5),lens:46,hikers:[[-32,4,81]]},
 ].map(shot=>({name:shot.world,size:"world",...shot}));
 
@@ -35,7 +35,7 @@ const LIVES=[
   snake("valley-diamondback",[-12,17,.25],{},{sky:.42}),
   {name:"valley-mouse",world:"valley",look:[18,22,.16],eye:[16.6,20.6,.42],lens:30,wait:7000,prey:[["mouse",-.35,-.2]],
     snakes:[{x:.95,z:.6,facingX:-.8,facingZ:-.6,stage:"adult",rattleCount:7}],sky:.42},
-  {name:"valley-lizard",world:"valley",look:[48,38,.05],eye:[47.5,38.75,.3],lens:28,prey:[["lizard",0,0]],sky:.42},
+  {name:"valley-lizard",world:"valley",look:[48,38,.06],eye:[47.72,38.42,.17],lens:26,prey:[["lizard",0,0]],sky:.42},
   {name:"valley-frog",world:"valley",look:[48,17,.45],eye:[48.9,16.1,.95],lens:32,sky:.42},
   {name:"valley-trout",world:"valley",look:[40,33,.3],eye:[42.2,30.6,2.4],lens:40,trout:5,sky:.42},
   {name:"valley-pine",world:"valley",look:[-24,14,7],eye:[-33,11,1.2],lens:62,sky:.42},
@@ -66,7 +66,7 @@ const LIVES=[
   life("plume-pod","source",{which:6,away:5.2,up:1.2,aim:1.65,from:40,lens:44,phase:.21}),
   life("plume-leaf","leaf",{away:5,up:1.7,aim:.3,from:40,lens:42}),
   snake("plume-glider",at("plume",-92,28,.3),{finish:"plume-glider"},{}),
-  snake("plume-old-garden",at("plume",222,118,1.4),{finish:"plume-old",size:4.6},{away:11,up:1.7,lens:46}),
+  snake("plume-old-garden",at("plume",258,60,1.4),{finish:"plume-old",size:4.6},{from:200,away:11,up:1.9,lens:46}),
 
   life("thaw-hauler","hauler",{away:9.5,up:1.4,aim:1.6,from:200,lens:42}),
   life("thaw-clink","clink",{away:4,up:.8,aim:.4,from:200,lens:36}),
@@ -82,12 +82,12 @@ const LIVES=[
   life("umbra-hush","hush",{away:7,up:1.5,aim:1.4,from:120,lens:46}),
   life("umbra-mock","mock",{away:3,up:.9,aim:.5,from:270,lens:36}),
   life("umbra-chorus","chorus",{away:4.5,up:1.2,aim:.6,from:270,lens:40}),
-  life("umbra-lamplighter","lamplighter",{away:2.3,up:1,aim:.5,from:250,lens:38,phase:.6}),
+  life("umbra-lamplighter","lamplighter",{away:2,up:.8,aim:.45,from:250,lens:38,phase:.15}),
   life("umbra-moss-tree","moss-tree",{which:4,away:12,up:1.6,aim:3.4,from:270,lens:46}),
   life("umbra-ear-tree","ear-tree",{which:3,away:9,up:1.5,aim:2.4,from:250,lens:46}),
   life("umbra-vent","source",{away:3.6,up:1.1,aim:.3,from:270,lens:38,phase:.62}),
   snake("umbra-critic",at("umbra",150,-28,.3),{finish:"umbra"},{from:270,phase:.6}),
-  snake("umbra-low-note",at("umbra",398,58,1.4),{finish:"umbra",size:4.6},{from:270,away:11,up:1.7,lens:46,phase:.6}),
+  snake("umbra-low-note",at("umbra",398,58,1.8),{finish:"umbra",size:4.6},{from:270,away:9,up:2.6,lens:50,phase:.6}),
 
   life("hither-looker","looker",{away:5.6,up:1.3,aim:1,from:70,lens:40}),
   life("hither-blueback","blueback",{away:4,up:1.1,aim:.5,from:250,lens:38}),
@@ -108,14 +108,27 @@ const LIVES=[
 export const SHOTS=[...WORLDS,...LIVES];
 
 /**
- * Whoever has no picture yet, and why. A page looks better with none than with
- * a poor one. Once the model is better, take the picture, look at it, and take
- * the name off this list.
+ * Whoever has no picture yet: the file with the model, and why. A page looks
+ * better with none than with a poor one. The model itself has a line that says
+ * so. Whoever makes a better model takes that line out, and then the test asks
+ * for the picture: take it by name, look hard at it, and take the name off
+ * this list.
  */
 export const NOT_YET={
-  "plume-pod":"three plain balls on sticks",
-  "plume-leaf":"it hangs over the ground, with its shadow somewhere else",
-  "plume-old-garden":"a pile of green discs, and a stack of beads for a rattle",
-  "thaw-old-air":"a smooth blue ball",
-  "umbra-lamplighter":"plain balls on sticks",
+  "valley-trout":["src/client/scenery.ts","smooth shapes with a paper tail"],
+  "valley-stag":["src/client/marvels.ts","rings and tubes of light, and no stag yet"],
+  "valley-thunder":["src/client/marvels.ts","a smooth dome with a pattern on it, and a ball for a head"],
+  "vesper-ember":["src/client/worlds/vesper/life.ts","flat yellow pentagons"],
+  "vesper-kite":["src/client/worlds/vesper/land.ts","a flat board with steps cut into it"],
+  "vesper-ice-tree":["src/client/worlds/vesper/land.ts","a bent pipe with bent pipes on it"],
+  "plume-comb":["src/client/worlds/plume/flora.ts","a flat fan of orange plastic"],
+  "plume-vine":["src/client/worlds/plume/flora.ts","green pipes, with black boxes for holes and a ball over each"],
+  "plume-snowherd":["src/client/worlds/plume/life.ts","a loaf on bent sticks"],
+  "plume-glider":["src/client/world.ts","the model is good, but its coil throws no shadow, so it hangs in the air. See sun.shadow.bias"],
+  "thaw-giant-flower":["src/client/worlds/thaw/land.ts","folded paper bells, over paper petals"],
+  "umbra-vent":["src/client/worlds/umbra/life.ts","dark lumps, with balls for mussels"],
+  "umbra-ear-tree":["src/client/worlds/umbra/land.ts","copper plates with a ball in each"],
+  "hither-garden":["src/client/worlds/hither/life.ts","flat paper stars on straight sticks"],
+  "yon-garden":["src/client/worlds/hither/life.ts","flat paper stars on straight sticks"],
+  "yon-post":["src/client/worlds/hither/life.ts","a crumpled bag for a shell, and balls for eyes"],
 };

@@ -238,6 +238,7 @@ export const flora: Record<string, Model | Model[]>={
       for (let k=0;k<6;k++) { const turn=k*2.4+i, out=wide*(.2+.12*k); put(one,new THREE.SphereGeometry(.05*wide+.02,6,4),matte(0xfff0cc),aside+out*Math.sin(turn),up-.36*wide+.55*Math.sqrt(wide*wide-out*out),out*Math.cos(turn)).castShadow=false; }
     });
   })),
+  // No picture on the website yet: plume-vine. See NOT_YET in tools/pictures/shots.mjs.
   vine:model(one=>{
     // Hollow stems of different lengths, as in an organ.
     for (let i=0;i<5;i++) {
@@ -251,6 +252,7 @@ export const flora: Record<string, Model | Model[]>={
     const seed=matte(0xfff3cf,{emissive:0xffd676,emissiveIntensity:.5});
     put(one,new THREE.SphereGeometry(.09,9,7),seed,.34*Math.sin(5.04),4.25,.34*Math.cos(5.04));
   }),
+  // No picture on the website yet: plume-comb. See NOT_YET in tools/pictures/shots.mjs.
   comb:model(one=>{
     // A fan that sifts the wind, as a barnacle does the sea.
     const rib=matte(0xc56a4e), web=matte(0xe39a72,{side:TWO,transparent:true,opacity:.55});

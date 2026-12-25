@@ -234,7 +234,7 @@ const LIVES: &[Life] = &[
         model: "vesper-sun",
         needs: &[("wait in the shade of", "sail-tree")],
         steps: &[
-            Moment { range: 14.0, ..seen("sun-side-1", "Sun-side rattlesnakes", "vesper-sun", "Slim, pale, and walking sideways, so that only two small pieces of it are ever on hot sand.") },
+            Moment { range: 14.0, ..seen("sun-side-1", "Sun-side rattlesnakes", "vesper-sun", "Slim, pale, and always going sideways. That way, hardly any of the snake is ever on hot sand.") },
             Moment {
                 range: 13.0,
                 hold: 5.0,

@@ -219,6 +219,7 @@ export const plants: Record<string, Model | Model[]>={
   larch:kinds(larch(1),larch(3),larch(2)),
   "thin-larch":thinLarch,
   boulder:kinds(boulder(1),boulder(2),boulder(3)),
+  // No picture on the website yet: thaw-giant-flower. See NOT_YET in tools/pictures/shots.mjs.
   "giant-flower":GIANTS.map(fill=>model(one=>{ seasonal(one,leafy,fill); },true)),
   flowers:[flowers(0),flowers(1),flowers(2),flowers(3)],
   fern:[fern(1),fern(5)],

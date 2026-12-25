@@ -38,8 +38,8 @@ cd server && bazel build //:trail_server_unproved && cd ..
 node tools/pictures/take.mjs vesper-pacer
 ```
 
-The tool starts a practice server of its own, walks through the rings, puts a camera there, and writes `public/journal/vesper-pacer.webp` and a small one. `vesper` is the wide picture of that world, `vesper-` is everybody on it, and no name at all takes every picture there is. The tool says who is not there yet. Without a picture, the page is there all the same, and its card says that the picture did not come out.
+The tool starts a practice server of its own, walks through the rings, puts a camera there, and writes `public/journal/vesper-pacer.webp` and a small one. `vesper` is the wide picture of that world, `vesper-` is everybody on it, and no name at all takes every picture there is. The tool says who is not there yet. Without a picture, the page is there all the same, and its card has an excuse in place of it.
 
-Look at what you took before you keep it, and keep nothing that is poor: a page looks better with no picture. `NOT_YET` in `shots.mjs` has the names of those who wait for a better model, and why, and a test holds to it. Pictures change by themselves, too: creatures walk, and fog moves, so the same shot is a little different each time. A snake's rattle has to be in the picture. Take a world's pictures again when the way it is drawn changes.
+Look at what you took before you keep it, and keep nothing that is poor: a page looks better with no picture. `NOT_YET` in `shots.mjs` has the names of those who wait for a better model, and why. Each of those models has a line that says so. Whoever makes a better one takes that line out, and `test/website.test.mjs` then asks for the picture. Pictures change by themselves, too: creatures walk, and fog moves, so the same shot is a little different each time. A snake's rattle has to be in the picture. Take a world's pictures again when the way it is drawn changes.
 
 Search engines find the pages through `/sitemap.xml`. Only the real trail has a `/robots.txt` that lets them in.

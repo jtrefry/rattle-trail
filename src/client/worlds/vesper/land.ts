@@ -25,6 +25,7 @@ const nearAndFar=(fill: (group: THREE.Group,fine: boolean)=>void): Model=>()=>{
 };
 const small=(shape: THREE.BufferGeometry): Model=>()=>new THREE.Group().add(new THREE.Mesh(shape,painted()));
 
+// No picture on the website yet: vesper-kite. See NOT_YET in tools/pictures/shots.mjs.
 /** An animal like a sheet of paper, on a string that it made itself. */
 export const kite: Model=()=>{
   const all=new THREE.Group(), skin=painted({side:THREE.DoubleSide,roughness:.5}), wing=new THREE.BufferGeometry(), spots: number[]=[], shades: number[]=[], faces: number[]=[];
@@ -95,6 +96,7 @@ export const ice=(seed: number): Model=>model(one=>{
   put(one,rock(.62,seed+60,{color:0x8fb0d4,top:0xf2faff,cut:.4,detail:2}),painted(),.1,-.12,.1).scale.y=.5;
 });
 
+// No picture on the website yet: vesper-ice-tree. See NOT_YET in tools/pictures/shots.mjs.
 /** The wind grew them, so every branch leans to the west. */
 export const iceTree=(seed: number): Model=>()=>{
   const tree=new THREE.Group(), look=frozen(), clear=matte(0xc4e4f6,{roughness:.1,emissive:0x2a4c66,emissiveIntensity:.5});

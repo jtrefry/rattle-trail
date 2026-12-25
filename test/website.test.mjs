@@ -16,10 +16,22 @@ test("every world and everybody on it has a place for the camera",()=>{
   assert.deepEqual(SHOTS.map(shot=>shot.name).sort(),wanted);
 });
 
-test("whoever waits for a better model has no picture",()=>{
-  for (const [name,why] of Object.entries(NOT_YET)) {
+test("whoever waits for a better model has no picture, and the model says so",()=>{
+  for (const [name,[file,why]] of Object.entries(NOT_YET)) {
     assert.ok(SHOTS.some(shot=>shot.name===name) && why,name);
+    const said=readFileSync(at(file),"utf8").split("\n").some(line=>line.includes("No picture on the website yet: ") && line.includes(name));
+    assert.ok(said,`Is there a better model of ${name} in ${file}? Then run node tools/pictures/take.mjs ${name}, look hard at its picture, and take the name off NOT_YET in tools/pictures/shots.mjs. If not, put the line back`);
     assert.ok(!existsSync(at(`public/journal/${name}.webp`)) && !existsSync(at(`public/journal/${name}-small.webp`)),name+" has a picture. If it is a good one, take the name off NOT_YET");
+  }
+});
+
+test("everybody else with a model has a picture",()=>{
+  // Whoever has no model at all has no page either. The server's own test keeps that list.
+  const list=/NOT_THERE_YET: \[&str; \d+\] = \[([^\]]*)\]/.exec(readFileSync(at("server/src/game/book.rt"),"utf8"))[1];
+  const nobody=new Set([...list.matchAll(/"([\w-]+)\/([\w-]+)"/g)].map(([,world,life])=>`${world}-${life}`));
+  assert.ok(nobody.size || list.trim()==="");
+  for (const {name} of SHOTS) {
+    if (!(name in NOT_YET) && !nobody.has(name)) assert.ok(existsSync(at(`public/journal/${name}.webp`)),`Run node tools/pictures/take.mjs ${name}, and look hard at its picture. If it is a poor one, say in NOT_YET in tools/pictures/shots.mjs why there is none`);
   }
 });
 

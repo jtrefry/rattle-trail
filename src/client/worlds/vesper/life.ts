@@ -87,6 +87,7 @@ function fin(tall: number) {
   return shape;
 }
 
+// No picture on the website yet: vesper-ember. See NOT_YET in tools/pictures/shots.mjs.
 /** A cloud of night moths that glow with the heat they keep. */
 export function embers(): Creature {
   const count=60, object=new THREE.Group(), matrix=new THREE.Matrix4(), turn=new THREE.Quaternion(), way=new THREE.Euler(), spot=new THREE.Vector3(), size=new THREE.Vector3();

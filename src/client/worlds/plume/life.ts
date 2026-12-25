@@ -164,6 +164,7 @@ function shell() {
   return shape;
 }
 
+// No picture on the website yet: plume-snowherd. See NOT_YET in tools/pictures/shots.mjs.
 /** A blind crab, as wide as a table, that sweeps. It pushes a heap in front of it, unless it has come for something else. */
 export function snowherd({heap=true}={}): Creature & { object: THREE.Group; move(now: Now,pace: number): void; pats(much: number): void } {
   const object=new THREE.Group(), body=new THREE.Group(), trunk=new THREE.Group(), leg=matte(0xa58f78), bristle=matte(0xf2ead6);

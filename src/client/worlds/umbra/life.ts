@@ -254,6 +254,7 @@ export function hush(): Creature {
 }
 const UP=new THREE.Vector3(0,1,0);
 
+// No picture on the website yet: umbra-vent. See NOT_YET in tools/pictures/shots.mjs.
 /** A crack that breathes, and the chorus stones round it, which open just before it does. */
 export function vent(): Source {
   const object=new THREE.Group(), still=new THREE.Group(), LIDS=6, rock=heard(0x6b6478), shell=heard(0xe3cfc0), inside=heard(0xd9798a,{emissive:0x8a2f45,emissiveIntensity:.5});

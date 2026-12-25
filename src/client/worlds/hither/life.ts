@@ -18,6 +18,7 @@ import { oneSided } from "../ink.ts";
 /** Which way to turn, and to look up, to see the other world. */
 const HOMEWARD=Math.atan2(TWIN.x,TWIN.z), UPWARD=Math.asin(TWIN.y);
 
+// No picture on the website yet: hither-garden, yon-garden. See NOT_YET in tools/pictures/shots.mjs.
 /** Flowers from the other world. When they have air, every one of them faces home. */
 export function garden(petal: number,heart: number): Source & { show(full: boolean,now: Pick<Now, "dt" | "time">): void } {
   const object=new THREE.Group(), rest=new THREE.Group(), stalk=matte(0x4f6b4a), leaf=painted({side:THREE.DoubleSide}), shine=painted({side:THREE.DoubleSide,emissive:petal,emissiveIntensity:.22,roughness:.55});
@@ -240,6 +241,7 @@ function receipt(pen: Pen) {
   at(pen,80,1180,.95,-.12,()=>stamp(pen,INK.hither));
 }
 
+// No picture on the website yet: yon-post. See NOT_YET in tools/pictures/shots.mjs.
 /** Give it a seed, and it will do this properly. */
 export function slowPost(): Creature {
   const {object,crawl,eyes,neck}=snail(1.15), LONG=1.9;
