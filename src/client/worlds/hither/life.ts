@@ -7,6 +7,11 @@ import { rise, speck } from "../painter.ts";
 import type { Companion, Creature, Source } from "../painter.ts";
 import { blades, leaves } from "../cover.ts";
 import { limb, lump, matte, painted, put, rock, weld } from "../props.ts";
+import { playing } from "../scene.ts";
+import type { Play } from "../scene.ts";
+import { blinks, nearestTo } from "./faraway.ts";
+import { arrow, at, INK, lines, paper, picture, planet, scrawl, stamp } from "./paper.ts";
+import type { Pen } from "./paper.ts";
 import { TWIN } from "./sky.ts";
 
 /** Which way to turn, and to look up, to see the other world. */
@@ -74,21 +79,24 @@ export function looker(): Creature {
   put(body,new THREE.CylinderGeometry(.19,.4,.85,16),skin,0,1.58,.03);
   pelt(body,420,[0,.95,0],[.48,.63,.53],.17,way=>way.z>.55 && way.y>-.75 ? "front" : "back");
   pelt(body,120,[0,1.58,.03],[.3,.42,.3],.15,way=>way.z>.5 ? "front" : "back");
-  object.add(body);
-  const feet=[-.24,.24].map(x=>{ const foot=put(object,lump(.17,83,.1),dark,x,.14,.16); foot.scale.set(.9,.6,1.5); return foot; });
+  // It moves over inside of where the server says that it is.
+  const whole=new THREE.Group();
+  object.add(whole);
+  whole.add(body);
+  const feet=[-.24,.24].map(x=>{ const foot=put(whole,lump(.17,83,.1),dark,x,.14,.16); foot.scale.set(.9,.6,1.5); return foot; });
   const arms=[-1,1].map(side=>{
     const arm=new THREE.Group();
     put(arm,new THREE.CapsuleGeometry(.07,.45,4,8),skin,0,-.26,0);
     pelt(arm,46,[0,-.26,0],[.08,.32,.08],.12,()=>"back");
     for (const x of [-.04,0,.04]) put(arm,new THREE.CapsuleGeometry(.016,.07,3,6),dark,x,-.6,.02);
     arm.position.set(side*.47,1.3,.08);
-    object.add(arm);
+    whole.add(arm);
     return arm;
   });
   const head=new THREE.Group();
   put(head,new THREE.SphereGeometry(.35,18,14),skin,0,.12,0).scale.set(1.16,.9,.93);
   pelt(head,230,[0,.12,0],[.4,.31,.32],.12,way=>way.z>.52 ? "none" : "back");
-  for (const x of [-.19,.19]) {
+  const lids=[-.19,.19].map(x=>{
     // Each eye sits in a dish of short feathers, which gathers light as a dish does.
     const dish=leaves({count:26,long:.27,wide:.06,rise:.13,root:0xf4f2ff,tip:0x6a7090,seed:x>0 ? 2 : 5}).rotateX(Math.PI/2);
     put(head,dish,fur,x,.16,.27).castShadow=false;
@@ -98,20 +106,48 @@ export function looker(): Creature {
     put(head,new THREE.SphereGeometry(.03,8,6),matte(0xffffff,{emissive:0xffffff,emissiveIntensity:.8}),x+.035,.215,.425);
     // Tufts above, for whoever thinks that they are ears.
     for (let i=0;i<5;i++) put(head,lock(.26-.03*i,DARK,0xe4e6f2),fur,x*(1.3+.14*i),.38-.03*i,-.02).rotation.z=-x*(1.6+.7*i);
-  }
+    const lid=put(head,new THREE.SphereGeometry(.194,22,12,0,2*Math.PI,0,1.5).scale(1,1.2,1),matte(0x9aa2c4,{roughness:1}),x,.16,.243);
+    lid.castShadow=false;
+    return lid;
+  });
   put(head,rock(.05,3,{color:0x2a2c38,top:0x50546a,cut:0,detail:1}),painted(),0,.03,.36).scale.set(.8,1.3,1);
   head.position.set(0,1.95,.08);
   head.rotation.order="YXZ";
-  object.add(head);
-  return {object,move({there,time,dt},pace) {
-    const night=1-rise(-.05,.1,there.dials[0] ?? 0), wave=there.scenes.some(one=>one.id==="wave");
+  whole.add(head);
+  // The way it moves over, and on which side of it somebody stands.
+  const away=new THREE.Vector3(), local=new THREE.Vector3();
+  let beside=1;
+  return {object,move(now,pace) {
+    const {there,time,dt}=now, night=1-rise(-.05,.1,there.dials[0] ?? 0), {x,z}=object.position, about=(play: Play | null)=>play && Math.hypot(play.x-x,play.z-z)<9 ? play : null;
+    const wave=playing(now,"wave"), room=about(playing(now,"looker-2")), friend=about(playing(now,"looker-3"));
     // At night the whole animal turns to face the other world.
     if (night>.5) object.rotation.y+=Math.sin(HOMEWARD-object.rotation.y)*Math.min(1,dt*1.5);
-    head.rotation.x=-UPWARD*night+.05*Math.sin(time*.7+object.position.x);
-    head.rotation.y=(1-night)*.5*Math.sin(time*.4);
-    const stride=Math.min(1,pace/.5);
+    // Somebody stands beside it. It looks round, moves over, pats the ground there, and goes back to looking.
+    const over=room ? room.through("room",2.2)*room.ending(3) : 0, sees=room ? rise(0,.5,room.since("room"))*(1-rise(5.6,6.8,room.since("room"))) : 0, pats=room ? rise(2.3,2.8,room.since("room"))*(1-rise(5,5.7,room.since("room"))) : 0;
+    if (room && room.since("room")<.1) {
+      const by=nearestTo(now,{x,z},9);
+      away.set(by ? x-by.x : 0,0,by ? z-by.z : 0);
+      if (away.length()<.1) away.set(1,0,0);
+      away.normalize();
+      beside=local.copy(away).applyAxisAngle(UP,-object.rotation.y).x<0 ? 1 : 0;
+    }
+    whole.position.copy(local.copy(away).applyAxisAngle(UP,-object.rotation.y)).multiplyScalar(.95*over);
+    const shuffles=room ? Math.sin(Math.PI*Math.min(1,Math.max(0,room.since("room")/2.2))) : 0;
+    whole.rotation.z=.05*shuffles*Math.sin(time*9);
+    const toYou=Math.atan2(-local.x,-local.z);
+    head.rotation.x=-UPWARD*night*(1-sees)+.24*sees+.05*Math.sin(time*.7+x);
+    head.rotation.y=THREE.MathUtils.lerp((1-night)*.5*Math.sin(time*.4),Math.max(-1.3,Math.min(1.3,toYou)),sees);
+    // Now and then it blinks. When it means something by it, it blinks twice, and slowly.
+    const shut=Math.max(now.still ? 0 : rise(.988,.997,Math.sin(time*.53+x)),friend ? Math.max(blinks(friend.since("blinks")),blinks(friend.since("always")-3),blinks(friend.since("always")-7.5)) : 0);
+    for (const lid of lids) lid.rotation.x=-1.15+2.35*shut;
+    const stride=Math.max(Math.min(1,pace/.5),shuffles);
     feet.forEach((foot,i)=>{ foot.position.z=.16+.2*stride*Math.sin(time*5+i*Math.PI); foot.position.y=.14+.08*stride*Math.max(0,Math.cos(time*5+i*Math.PI)); });
-    arms.forEach((arm,i)=>{ arm.rotation.z=(i ? 1 : -1)*(.12+(wave && i ? 2.5+.35*Math.sin(time*6) : 0)); });
+    // The one nearest to whoever waved is the first to see it.
+    const waves=wave ? rise(0,.7,wave.since("beside")-(about(wave) ? 0 : .8))*wave.ending(1.5) : 0;
+    arms.forEach((arm,i)=>{
+      const pat=i===beside ? pats : 0;
+      arm.rotation.z=(i ? 1 : -1)*(.12+(i ? waves*(2.5+.35*Math.sin(time*6)) : 0)+pat*(.62+.2*Math.abs(Math.sin(time*5))));
+    });
   }};
 }
 
@@ -158,7 +194,7 @@ function snail(wide: number) {
     return eye;
   });
   object.scale.setScalar(wide);
-  return {object,crawl(time: number,moving: boolean) {
+  return {object,eyes,neck,crawl(time: number,moving: boolean) {
     const push=moving ? .05*Math.sin(time*3) : 0;
     foot.scale.y=1+push;
     neck.position.z=.62+push;
@@ -166,9 +202,74 @@ function snail(wide: number) {
   }};
 }
 
+/** What it says for one seed: more than anybody needs to know, and a stamp. */
+function receipt(pen: Pen) {
+  paper(pen,0,0,160,1280,"#fbf7ea");
+  at(pen,80,64,.7,0,()=>planet(pen,INK.yon)); at(pen,80,156,1,Math.PI,()=>arrow(pen,42,INK.plain,6)); at(pen,80,238,.7,0,()=>planet(pen,INK.hither));
+  pen.fillStyle="#8a5a2a"; pen.beginPath(); pen.ellipse(56,322,18,11,-.5,0,7); pen.fill();
+  scrawl(pen,"x 1",88,334,30,INK.plain);
+  lines(pen,20,380,120,17,28,INK.plain,31);
+  pen.fillStyle=INK.plain; for (let i=0;i<30;i++) pen.fillRect(20+4*i,880,1+2.6*speck(i,3),70);
+  lines(pen,20,990,120,4,26,INK.plain,55);
+  at(pen,80,1180,.95,-.12,()=>stamp(pen,INK.hither));
+}
+
+/** Give it a seed, and it will do this properly. */
 export function slowPost(): Creature {
-  const {object,crawl}=snail(1.15);
-  return {object,move({time},pace) { crawl(time,pace>.05); }};
+  const {object,crawl,eyes,neck}=snail(1.15), LONG=1.9;
+  const seed=new THREE.Group(), husk=put(seed,new THREE.SphereGeometry(.06,12,9),matte(0x9a6230,{roughness:.4,emissive:0xffb84a,emissiveIntensity:.35}),0,0,0);
+  husk.scale.set(.75,.62,1.25);
+  put(seed,new THREE.ConeGeometry(.018,.05,6),matte(0xbfe08a),0,.012,.085).rotation.x=Math.PI/2;
+  const strip=new THREE.PlaneGeometry(.26,LONG,1,36).translate(0,-LONG/2,0), rest=strip.attributes.position!.clone(), spots=strip.attributes.position!;
+  let slip: THREE.Mesh | null=null, near=1;
+  const hand=new THREE.Vector3(), face=new THREE.Vector3(0,.55,1.02), shell=new THREE.Vector3(.02,1.09,.02), from=new THREE.Vector3(), slot=new THREE.Vector3();
+  seed.visible=false;
+  object.add(seed);
+  return {object,move(now,pace) {
+    const {time,still}=now, given=playing(now,"post-3");
+    crawl(time,pace>.05);
+    neck.rotation.z=0;
+    seed.visible=false;
+    if (slip) slip.visible=false;
+    if (!given) return;
+    slip??=(()=>{ const one=put(object,strip,new THREE.MeshStandardMaterial({map:picture(160,1280,receipt),side:THREE.DoubleSide,roughness:.8,emissive:0xffffff,emissiveIntensity:.08}),0,0,0); one.castShadow=false; return one; })();
+    const takes=given.since("takes"), prints=given.since("receipt"), by=nearestTo(now,object.position,8);
+    if (by) hand.set(by.x,object.position.y+1.12,by.z); else object.localToWorld(hand.set(1,1,1));
+    from.copy(hand);
+    object.worldToLocal(from);
+    // It turns the side with the drawer in it to them.
+    if (given.age<.6) near=from.x<0 ? -1 : 1;
+    slot.set(.27*near,.98,-.1);
+    // Both eyes go to whoever has something for it.
+    const looks=rise(0,.4,given.age)*(1-rise(given.lasts-2,given.lasts-1,given.age)), side=Math.max(-1,Math.min(1,from.x));
+    for (const [i,eye] of eyes.entries()) eye.rotation.z=THREE.MathUtils.lerp(-(i ? 1 : -1)*.3,-.85*side,looks*(1-.6*rise(1.3,2,takes)*(1-rise(2.4,3,takes))));
+    neck.rotation.z=-.35*side*looks;
+    // Very gently: to its face, to be looked at, and then up beside the letter.
+    if (takes>0 && given.ending(1)>0) {
+      const comes=rise(0,1.1,takes), up=rise(1.7,2.6,takes);
+      seed.visible=true;
+      seed.position.lerpVectors(from,face,comes).lerp(shell,up);
+      seed.position.y+=.3*Math.sin(Math.PI*up)+.22*Math.sin(Math.PI*comes);
+      seed.rotation.set(0,still ? 0 : takes*2*(1-up),.3*Math.sin(takes*5)*(1-up));
+      seed.scale.setScalar(1.25*given.ending(1));
+    }
+    // It prints, and it goes on printing. Then it tears off, and goes to the hand that gave.
+    if (prints>0) {
+      const out=Math.min(1,Math.floor(prints/.09)*.09/2.1), torn=rise(2.4,2.6,prints), goes=rise(2.6,4,prints), curl=1.5*(1-goes)+.5*Math.sin(prints*3)*goes;
+      slip.visible=goes<1;
+      slip.position.copy(slot).lerp(from,goes);
+      slip.position.y+=.32*Math.sin(Math.PI*goes)-.05*torn;
+      slip.rotation.set(0,near*Math.PI/2+(still ? 0 : 2.4*goes),0);
+      slip.scale.setScalar(1-.75*rise(.7,1,goes));
+      for (let i=0;i<spots.count;i++) {
+        // What has not come out yet waits in the slot. What has goes over the edge of the shell, and curls up at its end.
+        const down=-rest.getY(i), shown=Math.max(0,down-LONG*(1-out)), bend=Math.min(1,shown/.3), end=Math.max(0,shown-1);
+        spots.setXYZ(i,rest.getX(i),-shown*bend*(1-.32*end)+.03*bend,.3*bend*(1-bend*.45)+.22*end*curl+.02*Math.sin(shown*9+prints*6)*(still ? 0 : 1));
+      }
+      spots.needsUpdate=true;
+      strip.computeVertexNormals();
+    }
+  }};
 }
 
 /** A very small one, who keeps up somehow. */

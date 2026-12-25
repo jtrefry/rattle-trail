@@ -11,9 +11,10 @@ pub mod pages;
 use super::hither::{filled, gap, height, MERGED, ONE_OF_EACH, YEAR};
 use super::{Air, Area, Creature, Den, Door, Far, Place, Ring, Site, Walls, World};
 use crate::game::land::{scatter, thing, Scatter, Thing};
-use crate::game::moments::{moment, At, Gives, Kind, Moment, When};
+use crate::game::moments::{moment, step, tells, At, Gives, Kind, Moment, When};
 use crate::game::outdoors::{CALM, Ledge, Outdoors};
 use crate::game::util::{dist, pt, Pt};
+use std::f64::consts::TAU;
 
 /// Its middle, far from every other world. The other world hangs in the east.
 const X: f64 = 21000.0;
@@ -139,6 +140,7 @@ static MOMENTS: [Moment; 8] = [
         when: &[When::Hiker],
         says: "A flat stone, covered in notes. The top one says: THANK YOU FOR YOUR LETTER, DOWN THERE. We have checked, and it is you. Please turn your world off in the evenings. Some of us work nights. P.S. Are you eating?",
         hint: "Somebody on Yon answers every letter. Look where the trail ends.",
+        shown: "notes",
         ..moment("replies", Kind::Story, at(476.0, -27.0))
     },
     Moment {
@@ -147,6 +149,7 @@ static MOMENTS: [Moment; 8] = [
         says: "Letters that were never sent. DEAR SIR OR MADAM is crossed out, and so is DEAR NEIGHBOR. The last one says: Dear You. It is so bright here when you are up. I have stopped minding. I look for your light first thing.",
         wobble: "those are private",
         hint: "Every tree in the Lean has grown toward Hither. One of them had help.",
+        shown: "stump",
         ..moment("unsent", Kind::Story, at(372.0, -54.0))
     },
     // Secrets.
@@ -155,6 +158,8 @@ static MOMENTS: [Moment; 8] = [
         when: &[When::Hiker],
         says: "It arrives at once, since it did not have far to go. It is your own letter, in your own hand. Somebody has read it, and has written an answer underneath.",
         wobble: "you are doing better than you think. drink some water",
+        scene: 18.0,
+        steps: &[step("post", 0.0), step("shakes", 1.4), step("arrives", 3.4), tells("read", 6.5)],
         ..moment("to-yourself", Kind::Secret, at(463.0, -12.0))
     },
     Moment {
@@ -163,7 +168,8 @@ static MOMENTS: [Moment; 8] = [
         when: &[When::Hiker, When::Dial(0, 0.3, 0.9), When::Dial(1, -MERGED, MERGED)],
         says: "The two suns meet, and your two shadows close up into one. The Mirror goes gray and still. For one second there is another shadow beside yours, and it is not joined to anybody. It has a rattle. It has dropped something.",
         gives: Gives::Find("twodial"),
-        scene: 5.0,
+        scene: 9.0,
+        steps: &[step("gray", 0.0), step("third", 1.0), tells("drops", 3.0)],
         ..moment("third-shadow", Kind::Secret, at(146.0, 22.0))
     },
     // The living things.
@@ -171,6 +177,7 @@ static MOMENTS: [Moment; 8] = [
         at: At::With(0),
         range: 16.0,
         says: "A snail as big as a suitcase, with a letter strapped to its shell. It is hurrying. You would have to know snails.",
+        shown: "slow-post",
         ..moment("post-1", Kind::Life("Slow post", 1), CAMP)
     },
     Moment {
@@ -178,9 +185,10 @@ static MOMENTS: [Moment; 8] = [
         range: 5.0,
         hold: 14.0,
         when: &[When::After("post-1")],
-        says: "It goes to the ring, and stops, and turns round, and goes back for more. It never goes through. Somebody else has to do that part. For a very long time, it was the rattlesnakes.",
+        says: "Two silver lines run along the trail, one for each way. At the ring they make a loop, worn smooth, a step away from the stones. It has thought about it there every day, and it never goes through. Somebody else has to do that part. For a very long time, it was the rattlesnakes.",
         wobble: "nobody ever said thank you. just mentioning it",
         hint: "Walk with the snail for a while. Slower. Slower than that.",
+        shown: "slow-post",
         ..moment("post-2", Kind::Life("Slow post", 2), CAMP)
     },
     Moment {
@@ -190,6 +198,8 @@ static MOMENTS: [Moment; 8] = [
         when: &[When::After("post-2"), When::Hiker],
         says: "It takes the seed, very gently, and gives you a receipt. So that is where the gardens come from. The air you breathed on the way here was posted, a long time ago, by a stranger. It gets there. It always gets there.",
         hint: "The snail has room for one more thing.",
+        scene: 15.0,
+        steps: &[step("takes", 0.4), step("receipt", 3.2), tells("posted", 6.0)],
         gives: Gives::Find("mirrorsalt"),
         ..moment("post-3", Kind::Life("Slow post", 3), CAMP)
     },
@@ -248,12 +258,16 @@ pub fn full(_source: usize, used: f64, now: f64) -> bool {
     filled(used, now, 0.0)
 }
 
-/// The slow post goes to the ring and back once a day, beside the trail.
+/// The slow post goes to the ring and back once a day, beside the trail. It
+/// keeps to one side going, and to the other coming back, so what it leaves
+/// behind is two lines, and a loop where it turns round. `silver` in
+/// `src/client/worlds/yon/post.ts` draws them, and must agree.
 pub fn creature(_which: usize, now: f64) -> Pt {
     let day = now / YEAR;
-    let there = 1.0 - (2.0 * (day - day.floor()) - 1.0).abs();
+    let part = day - day.floor();
+    let there = 1.0 - (2.0 * part - 1.0).abs();
     let spot = along(12.0 + there * 450.0);
-    pt(spot.x, spot.z + 2.6)
+    pt(spot.x, spot.z + 2.6 - 0.35 * (12.0 * (TAU * part).sin()).clamp(-1.0, 1.0))
 }
 
 /// The place this many meters along the trail, or its end.

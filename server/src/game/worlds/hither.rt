@@ -202,6 +202,7 @@ static MOMENTS: [Moment; 12] = [
         when: &[When::Hiker],
         says: "A flat stone, covered in notes. The top one says: TO WHOM IT MAY CONCERN, UP THERE. You are upside down. We thought that somebody should tell you. Please do not get up. Yours, the right way up.",
         hint: "Somebody on Hither writes a lot of letters. Look where the trail ends.",
+        shown: "notes",
         ..moment("complaints", Kind::Story, at(466.0, 1.0))
     },
     Moment {
@@ -209,6 +210,7 @@ static MOMENTS: [Moment; 12] = [
         when: &[When::Hiker],
         says: "Two hundred shed skins, sewn into one curtain. On the dark side of it are rows of small round beds. A sign says: DAY SHIFT ASLEEP. THE NEIGHBORS LEAVE THEIR WORLD ON ALL NIGHT.",
         hint: "Near the camp on Hither, somebody has hung up a very long curtain.",
+        shown: "curtain",
         ..moment("curtain", Kind::Story, at(38.0, 17.0))
     },
     Moment {
@@ -216,6 +218,7 @@ static MOMENTS: [Moment; 12] = [
         says: "A family has been measured against this stone, longest at the top, for as long as there has been a stone. Half of the marks stop on the same evening. Beside them is one word, MOVED, and an arrow. It points at the sky.",
         wobble: "they took the good rock",
         hint: "Above the Tide Stairs is a stone that a family has leaned on.",
+        shown: "family-stone",
         ..moment("family", Kind::Story, at(364.0, 62.0))
     },
     // Nobody can take a snake through a ring, so nobody goes through. It has no
@@ -248,7 +251,8 @@ static MOMENTS: [Moment; 12] = [
         range: 8.0,
         when: &[When::Hiker, When::Dial(0, -1.0, 0.0)],
         says: "You wave, for no reason, at nobody. Beside you, the Lookers put up a foot each, and wave as well. Then, on the other world, very small, so do theirs.",
-        scene: 14.0,
+        scene: 18.0,
+        steps: &[step("wave", 0.0), step("beside", 1.2), step("there", 5.0), tells("waved", 8.5)],
         ..moment("wave", Kind::Secret, CAMP)
     },
     Moment {
@@ -257,6 +261,8 @@ static MOMENTS: [Moment; 12] = [
         hold: 5.0,
         when: &[When::Hiker, When::Crouched],
         says: "Now the other world is below you, enormous, with weather on it, and you are the one hanging from the ceiling. Your hat falls off. Up.",
+        scene: 16.0,
+        steps: &[step("over", 0.0), step("hat", 5.0), tells("below", 7.5)],
         ..moment("ceiling", Kind::Secret, STAIRS)
     },
     // The Mirror on Yon shows which of the three beds to sow. Nothing here does.
@@ -266,6 +272,7 @@ static MOMENTS: [Moment; 12] = [
         when: &[When::Hiker, When::Crouched],
         says: "You press seeds into the bed that has the shape you saw on the Mirror. They come up at once, and they glow. Far over your head, something flashes: the next shape. This conversation began long before you got here, and it is going very well.",
         scene: 60.0,
+        steps: &[step("sown", 0.0), step("up", 1.2), step("next", 15.0), tells("answered", 20.0)],
         ..moment("sown", Kind::Secret, SERPENT_BED)
     },
     // Whoever does the repairs. It is night on Yon while it is day here.
@@ -273,7 +280,8 @@ static MOMENTS: [Moment; 12] = [
         act: "Flash the lamp",
         when: &[When::Hiker, When::Dial(0, 0.1, 1.0)],
         says: "You flash the big lamp, and feel silly. On the dark side of the other world, a light flashes back. Somebody is standing beside it, with a toolbox, waving. You look for them on the list of players. They are not on it.",
-        scene: 30.0,
+        scene: 32.0,
+        steps: &[step("flash", 0.0), step("answer", 4.5), step("waves", 8.5), tells("toolbox", 11.0)],
         ..moment("lamp", Kind::Trace, LAMP)
     },
     // The living things.
@@ -281,6 +289,7 @@ static MOMENTS: [Moment; 12] = [
         at: At::With(0),
         range: 22.0,
         says: "It is as tall as a door, and it has the roundest eyes you have ever seen. They are not looking at you.",
+        shown: "looker",
         ..moment("looker-1", Kind::Life("Lookers", 1), CAMP)
     },
     Moment {
@@ -290,6 +299,8 @@ static MOMENTS: [Moment; 12] = [
         when: &[When::After("looker-1")],
         says: "You stand beside it, and look where it is looking. After a while, it moves over to make room.",
         hint: "Stand beside a Looker for a while.",
+        scene: 12.0,
+        steps: &[step("room", 0.3), tells("made", 3.2)],
         ..moment("looker-2", Kind::Life("Lookers", 2), CAMP)
     },
     Moment {
@@ -300,6 +311,8 @@ static MOMENTS: [Moment; 12] = [
         says: "Each one watches one other Looker, on the other world, and that one watches back. They have never missed a night. If you are lost after dark, walk the way they are facing: it is east, and so is the Post Office.",
         wobble: "we asked what they talk about. they said shh",
         hint: "Find the other Looker at night, and see what it sees.",
+        scene: 20.0,
+        steps: &[step("blinks", 0.5), step("back", 4.0), tells("always", 8.0)],
         ..moment("looker-3", Kind::Life("Lookers", 3), CAMP)
     },
 ];
@@ -345,6 +358,11 @@ fn keep() -> Vec<Pt> {
     // Nothing stands in the lagoon, or between the ring and the other world.
     let lagoon = (0..13).flat_map(|step| (0..5).map(move |row| at(4.0 + 8.0 * f64::from(step), -34.0 + 8.0 * f64::from(row))));
     let mut out = vec![CAMP, at(0.0, -6.0), LAMP, POST, NEST, at(160.0, -36.0), at(178.0, 16.0)];
+    // Somebody stands beside a Looker all night, and wants to see what it sees.
+    out.extend((0..2).flat_map(|which| {
+        let looker = creature(which, 0.75 * YEAR);
+        [looker, pt(looker.x + 5.0, looker.z), pt(looker.x + 10.0, looker.z - 1.5)]
+    }));
     out.extend(lagoon);
     out.extend(GARDENS);
     out.extend(MOMENTS.iter().filter_map(|moment| if let At::Here(at) = moment.at { Some(at) } else { None }));

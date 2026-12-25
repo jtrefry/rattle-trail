@@ -872,7 +872,7 @@ mod tests {
     }
 
     /// Worlds whose words still say more than a player can see.
-    const TOLD: [&str; 9] = ["valley", "old-mine", "juniper", "vesper", "plume", "thaw", "hither", "yon", "hall"];
+    const TOLD: [&str; 7] = ["valley", "old-mine", "juniper", "vesper", "plume", "thaw", "hall"];
     /// Words for something that happens, and not for something that is there.
     const HAPPENING: [&str; 39] = [
         "opens", "open,", "begins", "begin", "falls", "looks up", "rolls", "wakes", "blows", "stands up", "lets go", "comes up", "comes down",

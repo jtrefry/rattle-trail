@@ -4,13 +4,18 @@
 // How Hither looks: wet, mild, and blue, with a sea that never goes home.
 // `server/src/game/worlds/hither.rt` says what is where.
 import * as THREE from "three";
-import { hills, noise, rise, speck } from "../painter.ts";
+import { hills, noise, rise } from "../painter.ts";
 import type { Now, Painter, Stage } from "../painter.ts";
 import { lump, matte, put } from "../props.ts";
 import { clouds, pool, ranges } from "../vista.ts";
+import { ceiling } from "./ceiling.ts";
+import { BED, crop } from "./crop.ts";
 import { finds } from "./finds.ts";
-import { cover, LAGOON, lagoonward, lilies, NEST, plants, STOOD, stands } from "./land.ts";
+import { cover, CURTAIN, LAGOON, lagoonward, lilies, NEST, plants, STOOD, stands } from "./land.ts";
+import { curtain, familyStone, lateShift } from "./family.ts";
+import { bigLamp } from "./lamp.ts";
 import { garden, looker, postSnail } from "./life.ts";
+import { noticeStone } from "./notes.ts";
 import { nestStone, penPals } from "./penpals.ts";
 import { HOOP, SERPENT, ZIGZAG } from "./sign.ts";
 import { camp, GAZE, light, raise } from "./sky.ts";
@@ -28,7 +33,7 @@ const slate=(x: number,z: number)=>1-rise(SLATE.wide-7,SLATE.wide+1,Math.hypot(x
 
 function height(x: number,z: number) {
   const roll=1.5*hills(x/34,z/34)+.25*noise(x/6,z/6);
-  const calm=rise(6,24,Math.hypot(x-X,z))*rise(8,22,Math.hypot(x-POST.x,z-POST.z))*rise(9,20,Math.hypot(x-STAIRS.x,z-STAIRS.z))*(1-slate(x,z));
+  const calm=rise(6,24,Math.hypot(x-X,z))*rise(8,22,Math.hypot(x-POST.x,z-POST.z))*rise(9,20,Math.hypot(x-STAIRS.x,z-STAIRS.z))*rise(4.6,14,Math.hypot(x-CURTAIN.x,z-CURTAIN.z-1))*(1-slate(x,z));
   const lagoon=lagoonward(x,z);
   // The land goes down under the sea in the south. The stairs go with it.
   return roll*calm*rise(1.1,2.1,lagoon)-.75*(1-rise(.72,1.12,lagoon))-.24*Math.max(0,z-STAIRS.z-1.2);
@@ -48,20 +53,9 @@ export const hither: Painter={
   ledges:{bottles:{shape:"sink",layers:[0xefe6cc,0xdccfb0,0xc6c2a8,0xe4dbbc],thick:.5,top:0xf4eed8}},
   models:{
     ...plants,
-    notes:()=>noticeStone(0x5f6d7c),
+    notes:noticeStone(true),
     curtain,
-    "family-stone"() {
-      const one=new THREE.Group(), pale=matte(0xd4e2e6);
-      put(one,new THREE.BoxGeometry(1.7,2.5,.4),matte(0x566370),0,1.2,0);
-      // Half of the marks stop at one line.
-      for (let i=0;i<9;i++) {
-        const gone=i%2===1, tall=gone ? .75 : 1.85-.05*i;
-        for (let k=0;k<tall/.16;k++) put(one,new THREE.BoxGeometry(.1,.022,.02),pale,-.68+.15*i,.2+.16*k,.21);
-      }
-      put(one,new THREE.BoxGeometry(.045,.5,.02),pale,.73,1.75,.21);
-      put(one,new THREE.ConeGeometry(.11,.2,3),pale,.73,2.08,.21);
-      return one;
-    },
+    "family-stone":familyStone,
     stairs() {
       const one=new THREE.Group(), slab=matte(0x8fa2a8);
       for (let i=0;i<10;i++) put(one,new THREE.BoxGeometry(8-.2*(i%3),.5,1.55),slab,.1*(i%2),-.34-.36*i,1.7+1.5*i);
@@ -85,41 +79,10 @@ export const hither: Painter={
   build,
 };
 
-/** A stone where anybody may leave a note, and everybody has. */
-export function noticeStone(color: number) {
-  const one=new THREE.Group();
-  put(one,new THREE.BoxGeometry(2.6,1.9,.3),matte(color),0,1.05,0);
-  put(one,new THREE.BoxGeometry(3,.22,.6),matte(color),0,.1,0);
-  for (let i=0;i<17;i++) {
-    const note=put(one,new THREE.BoxGeometry(.3+.1*speck(i,2),.24+.1*speck(i,3),.012),matte([0xf5ecd2,0xe7dcc0,0xdfe8ea][i%3]!),-1+.4*(i%6)+.1*speck(i,5),1.6-.42*Math.floor(i/6),.16+.006*(i%4));
-    note.rotation.z=.3*(speck(i,6)-.5);
-    for (let k=0;k<3;k++) put(one,new THREE.BoxGeometry(.18,.014,.004),matte(0x4a4a55),note.position.x,note.position.y+.06-.05*k,note.position.z+.01);
-  }
-  return one;
-}
-
-/** Two hundred shed skins, to keep the neighbors' light out. */
-function curtain() {
-  const one=new THREE.Group(), pole=matte(0x55483a);
-  for (const x of [-3.2,0,3.2]) put(one,new THREE.CylinderGeometry(.06,.08,2.7,7),pole,x,1.35,0);
-  put(one,new THREE.CylinderGeometry(.03,.03,6.6,6),pole,0,2.6,0).rotation.z=Math.PI/2;
-  for (let i=0;i<30;i++) {
-    const skin=put(one,new THREE.BoxGeometry(.21,2.2+.2*speck(i,2),.03),matte([0xcfd8cf,0xb9c9c9,0xe0dcc6,0xa9bcc2][i%4]!,{roughness:.6}),-3.1+.214*i,1.45,.07*Math.sin(i*1.3));
-    skin.rotation.y=.35*Math.sin(i*1.3);
-    for (let k=0;k<5;k++) put(one,new THREE.OctahedronGeometry(.055),matte(0x78908f),skin.position.x,.65+.4*k,skin.position.z+.02).scale.z=.35;
-  }
-  // The beds are on the dark side of it.
-  for (let i=0;i<8;i++) {
-    const nest=put(one,new THREE.TorusGeometry(.32,.09,6,18),matte(0x7d6a4e),-2.5+1.6*(i%4),.08,1.1+1.05*Math.floor(i/4));
-    nest.rotation.x=Math.PI/2;
-  }
-  return one;
-}
-
 /** A bed for seeds, marked out in white stones. */
 function bed(shape: typeof SERPENT) {
   const one=new THREE.Group(), white=matte(0xd6dde0);
-  shape.forEach(([x,y],i)=>put(one,lump(.13,i%5+1,.25,1),white,3.6*x,.05,-3.6*y));
+  shape.forEach(([x,y],i)=>put(one,lump(.13,i%5+1,.25,1),white,BED*x,.05,-BED*y));
   return one;
 }
 
@@ -136,23 +99,18 @@ function build(stage: Stage) {
   water.receiveShadow=true;
   group.add(water);
 
-  // What comes up in the right bed.
-  const crop=new THREE.Group(), glow=matte(0x9dffcf,{emissive:0x4dffb0,emissiveIntensity:1.6});
-  for (const [x,y] of SERPENT) {
-    put(crop,new THREE.ConeGeometry(.07,.5,5),glow,3.6*x,.25,-3.6*y).castShadow=false;
-    put(crop,new THREE.SphereGeometry(.1,8,6),glow,3.6*x,.55,-3.6*y).castShadow=false;
-  }
-  crop.position.set(SERPENT_BED.x,height(SERPENT_BED.x,SERPENT_BED.z),SERPENT_BED.z);
-  group.add(crop);
+  const sown=crop(stage,SERPENT_BED,SERPENT), flash=bigLamp(stage,{x:X,z:0},"hither");
   const introduce=penPals(stage,sky.theirs,POST,NEST);
+  const sleep=lateShift(stage,CURTAIN), over=ceiling(stage,STAIRS,SEA,GAZE);
   return (now: Now)=>{
     sky.follow(now);
     drift(now.time);
     lagoon.flow(now.time);
     water.position.y=SEA+.06*Math.sin(now.time*.5);
-    const {scenes}=now.there, sown=scenes.find(one=>one.id==="sown");
-    crop.visible=Boolean(sown);
-    if (sown) crop.scale.y=Math.max(.01,rise(0,5,sown.age)*(1-rise(sown.lasts-5,sown.lasts,sown.age)));
+    sown(now);
+    flash(now);
     introduce(now);
+    sleep(now);
+    over(now);
   };
 }

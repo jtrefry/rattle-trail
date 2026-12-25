@@ -287,6 +287,12 @@ export function poseGear(actor: Actor,p: Hiker,gear: RiverGear) {
   points.needsUpdate=true;
 }
 
+/** Put the free hand here, from the feet up, for somebody who faces z. `share` is how far it has got, from 0 to 1. */
+export function giveHand(actor: Actor,to: {x: number,y: number,z: number},share: number) {
+  const hand=actor.group.getObjectByName("Bip01_L_Hand");
+  if (hand && share>0) gripAt(actor,"L",actor.group.worldToLocal(hand.getWorldPosition(new V())).lerp(to,share));
+}
+
 /** How far the staff slides forward through both hands when it is held out, in meters. */
 export const REACH=.42;
 /** Hold the staff out in front, with both hands. `share` is how far they have got with it, from 0 to 1. */

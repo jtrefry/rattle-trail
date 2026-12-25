@@ -16,7 +16,7 @@ import { mineAt, veinAt } from "../mines.ts";
 import { animateFire } from "./flame.ts";
 import { torchModel } from "./underground.ts";
 import { dress } from "./wardrobe.ts";
-import { holdOut, riverGear, poseGear, restoreGrip } from "./angler.ts";
+import { giveHand, holdOut, riverGear, poseGear, restoreGrip } from "./angler.ts";
 import { seatSnake, releasePose, carryMotion, carryTool, workTime, workCamera } from "./bushcraft.ts";
 import { makePick } from "./pickaxe.ts";
 import { placeTracks } from "./tracks.ts";
@@ -695,6 +695,7 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(wha
     poseEyesPick(you, viewMode, camera, drive, heldPick);
     stepChips(scene, chips, you, dt);
     showLeaps(actors,state,camera);
+    if (far.rolled) camera.rotateZ(far.rolled);
     if (self?.hacking && viewMode==="eyes") camera.rotateX(-.055*self.hacking);
     puffs.tick(dt*pace,camera,renderer.domElement.height,Math.min(1,.25+.3*ambient.intensity+.25*(sun.visible ? sun.intensity : 0)));
     inView.show(you.role==="hiker" ? you : null,camera,viewMode==="eyes",frame);
@@ -1105,6 +1106,12 @@ function syncActors(scene: THREE.Scene, actors: Actors, avatars: Avatars, clips:
       const rolls = able && !busy && poseRoll(actor,person.rolledAt ? (trailTime()-person.rolledAt)/1000 : -1,reduceMotion);
       if (able && !busy && !rolls && person.jumping) poseLeap(actor,leapt(person),lightness(underfoot.gravity));
       const free = !busy && !actor.tool && !patient.health?.care && !treated;
+      if (cue?.hand && actor.mixer && !actor.fallen) giveHand(actor,cue.hand,cue.steady ?? 1);
+      const crown=cue?.head && actor.group.getObjectByName("Bip01_Head");
+      if (cue?.head && crown) {
+        crown.updateWorldMatrix(true,false);
+        cue.head.copy(crown.matrixWorld);
+      }
       troubles.pose(actor,patient,actors.get(patient.health?.care?.whom ?? "") ?? null,treated,dt,frame,person.self ? bodies.eyes : null);
       sips.pose(actor,patient,dt,frame,free,bodies.light,state.you.there?.id ?? "valley",person.self ? bodies.eyes : null);
       poseHang(actor,reduceMotion ? 0 : frame);

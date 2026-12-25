@@ -8,16 +8,19 @@ import { hills, noise, rise, speck } from "../painter.ts";
 import type { Now, Painter, Stage } from "../painter.ts";
 import { layered, matte, painted, put } from "../props.ts";
 import { archShape, pool, ranges } from "../vista.ts";
-import { noticeStone } from "../hither/index.ts";
 import { garden, slowPost } from "../hither/life.ts";
+import { bigLamp } from "../hither/lamp.ts";
+import { noticeStone } from "../hither/notes.ts";
 import { penPals } from "../hither/penpals.ts";
 import { SERPENT } from "../hither/sign.ts";
 import { camp, GAZE, light, raise } from "../hither/sky.ts";
+import { boxPost, counter, mail, silver, stump } from "./post.ts";
+import { thirdShadow } from "./shadow.ts";
 import { archFoot, cover, leanTree, spire, STRATA, stone } from "./land.ts";
 
 /** The server's middle of Yon. */
 const X=21000;
-const MIRROR={x:X+160,z:0,wide:56}, POST={x:X+470,z:-20}, DIAL={x:X+146,z:22};
+const MIRROR={x:X+160,z:0,wide:56}, POST={x:X+470,z:-20};
 /** The arch stands where the other world is, for whoever has just come through the ring. The brine lies between. */
 const ARCH={x:X+48,z:-7.6,wide:21,high:36,thick:2.8}, BRINE={x:X+25,z:-12,level:-.14};
 
@@ -66,25 +69,9 @@ export const yon: Painter={
     spire:[spire(1,6.2),spire(2,8.6),spire(3,4.4),spire(4,7.2)],
     stone:[stone(1),stone(2),stone(3),stone(4)],
     "arch-foot":archFoot,
-    notes:()=>noticeStone(0xa9794c),
-    postbox() {
-      const one=new THREE.Group(), red=matte(0xa8323a,{roughness:.5});
-      put(one,new THREE.CylinderGeometry(.06,.08,1.1,8),matte(0x5f4a38),0,.55,0);
-      put(one,new THREE.BoxGeometry(.5,.42,.62),red,0,1.25,0);
-      put(one,new THREE.CylinderGeometry(.25,.25,.62,18,1,false,-Math.PI/2,Math.PI),red,0,1.46,0).rotation.x=-Math.PI/2;
-      put(one,new THREE.BoxGeometry(.32,.035,.02),matte(0x1f1512),0,1.38,-.32);
-      return one;
-    },
-    stump() {
-      const one=new THREE.Group(), bark=matte(0x7a5638,{side:THREE.DoubleSide});
-      put(one,new THREE.CylinderGeometry(.62,.8,1.1,14,1,true,.45,2*Math.PI-.9),bark,0,.5,0);
-      for (let i=0;i<22;i++) {
-        const letter=put(one,new THREE.BoxGeometry(.3,.012,.2),matte(i%4 ? 0xf3ead2 : 0xdfe8ea),.75*(speck(i,1)-.5),.12+.022*i,.75*(speck(i,2)-.5));
-        letter.rotation.set(.3*(speck(i,3)-.5),i*1.7,.3*(speck(i,4)-.5));
-      }
-      for (let i=0;i<3;i++) put(one,new THREE.BoxGeometry(.3,.012,.2),matte(0xf3ead2),.5*(i-1),.05,1.1+.2*(i%2)).rotation.y=i*1.1;
-      return one;
-    },
+    notes:noticeStone(false),
+    postbox:boxPost,
+    stump,
     // Too bright to be salt, and too neat to be an accident.
     "mirror-sign"() {
       const one=new THREE.Group(), bright=matte(0xffffff,{emissive:0xffe3a0,emissiveIntensity:1.1,metalness:.4,roughness:.1});
@@ -129,27 +116,20 @@ function build(stage: Stage) {
   const brine=pool(height,{west:X+2,east:X+50,north:-24,south:0,level:BRINE.level,deep:0x4d6a5c,rough:.05,air,
     heavens:sky.heavens.replace("vec3 heavens(","vec3 above(")+behindArch+"vec3 heavens(vec3 from,vec3 way,vec3 color){return arched(from,way,above(from,way,color));}",uniforms:sky.uniforms});
   group.add(brine.mesh);
-  // Nobody casts it.
-  const third=new THREE.Group(), ink=new THREE.MeshBasicMaterial({color:0x1a1410,transparent:true,opacity:0,depthWrite:false});
-  for (const [x,y] of SERPENT) {
-    const dot=new THREE.Mesh(new THREE.CircleGeometry(.2,12),ink);
-    dot.rotation.x=-Math.PI/2;
-    dot.position.set(1.9*x,0,-1.9*y);
-    third.add(dot);
-  }
-  third.position.set(DIAL.x+.6,yon.height(DIAL.x,DIAL.z)+.13,DIAL.z+1.9);
-  stage.group.add(third);
-  const introduce=penPals(stage,sky.theirs,POST,null);
+  const third=thirdShadow(stage), post=mail(stage,{x:X+463,z:-10.8}), serve=counter(stage);
+  silver(stage);
+  const introduce=penPals(stage,sky.theirs,POST,null), flash=bigLamp(stage,{x:X,z:0},"yon");
   return (now: Now)=>{
     sky.follow(now);
     introduce(now);
+    flash(now);
     brine.flow(now.time);
     // It is taller than the haze is deep, so it has to go by itself.
     const seen=1-rise(85,140,Math.abs(now.focus.x-ARCH.x));
     arch.visible=seen>0;
     archLook.opacity=seen;
-    const scene=now.there.scenes.find(one=>one.id==="third-shadow");
-    third.visible=Boolean(scene);
-    if (scene) ink.opacity=.6*rise(0,.8,scene.age)*(1-rise(3.6,4.8,scene.age));
+    third(now);
+    post(now);
+    serve(now);
   };
 }

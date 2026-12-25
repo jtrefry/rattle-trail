@@ -202,6 +202,8 @@ export interface Stage {
   cast: Cue[];
   /** Turn the player toward something, and up at it, once. They can look away at any time. In radians, as `gaze`. */
   glance(turn: number, up: number): void;
+  /** Turn the whole view over, by this much, in radians. A world says so again for each frame. */
+  roll(turn: number): void;
 }
 
 /** Small sounds. A frequency of 0 is a soft rush of air. */
@@ -228,7 +230,11 @@ export interface Cue {
   faces?: { x: number; z: number };
   /** They hold a staff out with both hands, and where it is gets written here. Its fork is at the top. */
   staff?: THREE.Matrix4;
-  /** How far they are from carrying it to holding it out, from 0 to 1. Without this, they hold it out. */
+  /** Their free hand is here, from their feet up, and they face z. */
+  hand?: { x: number; y: number; z: number };
+  /** Where their head is gets written here, for a hat. */
+  head?: THREE.Matrix4;
+  /** How far they have got with the staff or the hand, from 0 to 1. Without this, all the way. */
   steady?: number;
   /** Once, when they are first drawn: what else they wear and carry. */
   dress?(object: THREE.Object3D): void;

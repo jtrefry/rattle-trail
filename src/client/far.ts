@@ -123,6 +123,8 @@ export function createFar(lights: Lights,sound: Sound,still: boolean) {
     },
     /** Who plays a part in a scene here. */
     get cast(): readonly Cue[] { return shown?.cast ?? []; },
+    /** How far a scene has turned the view over. */
+    get rolled() { return shown?.rolled ?? 0; },
     /** Where a scene has just asked the player to look, once. */
     glanced() { const to=shown?.glance; if (shown) shown.glance=undefined; return to; },
     realm:()=>shown?.realm ?? null,
@@ -196,7 +198,7 @@ function buildWorld(realm: Realm,painter: Painter,lights: Lights,sound: Sound,st
   /** Nothing grows on a ledge, or over a hole. */
   const cover=painter.cover && growCover(painter.cover.map(one=>({...one,where:(x: number,z: number,trail: number)=>nearLedge(realm.ledges,x,z) ? 0 : one.where(x,z,trail)})),height,onTrail,(x,z)=>realm.rings.some(ring=>Math.hypot(x-ring[0],z-ring[1])<2.7),x=>nearest(x,(west+east)/2),things,phone);
   const cast: Cue[]=[];
-  const stage: Stage={realm,group,sky,height,sound,phone,air:dome.air,cast,glance:(turn,up)=>{ world.glance=[turn,up]; }};
+  const stage: Stage={realm,group,sky,height,sound,phone,air:dome.air,cast,glance:(turn,up)=>{ world.glance=[turn,up]; },roll:turn=>{ world.rolled=turn; }};
   const live=painter.build?.(stage), events=makeEvents(stage);
 
   // ---- The ground, a square at a time ----
@@ -345,13 +347,13 @@ function buildWorld(realm: Realm,painter: Painter,lights: Lights,sound: Sound,st
   group.visible=false;
   const world={
     realm, ground, cast, height, dip:dipping(realm.ledges),
-    glance:undefined as Painter["gaze"],
+    glance:undefined as Painter["gaze"], rolled:0,
     /** What the camera must not go through. */
     solid:[things,ledges.solid] as THREE.Object3D[],
     show() { WIND.blows.value.set(...painter.wind ?? CALM); group.visible=true; placedAt=null; phase=NaN; dials.length=0; cover?.again(); },
     hide() {
       group.visible=false;
-      cast.length=0;
+      cast.length=world.rolled=0;
       fade(0);
       breatheHome();
       ambient.position.set(0,1,0);
@@ -411,7 +413,7 @@ function buildWorld(realm: Realm,painter: Painter,lights: Lights,sound: Sound,st
       bag.visible=Boolean(there.fallen);
       if (there.fallen) bag.position.set(there.fallen.x,height(there.fallen.x,there.fallen.z),there.fallen.z);
       ledges.draw(there,id=>[you,...view.hikers].some(one=>one.climb?.ledge===id && one.climb.throws),dt);
-      cast.length=0;
+      cast.length=world.rolled=0;
       live?.(now);
       events(now);
     },

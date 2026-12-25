@@ -127,6 +127,8 @@ export function opening(group: THREE.Group,at: THREE.Vector3,sky: Heavens): Open
       (floor.material as THREE.ShaderMaterial).uniforms.reach!.value=wide;
       touch.value=touched;
       moved.value=time;
+      // It has moved in this frame, and nobody has said so yet.
+      camera.updateMatrixWorld();
       lens.hole.value.set(at.x-camera.position.x,level-camera.position.y,at.z-camera.position.z,wide);
       lens.lens.value.set(p[0]!,p[5]!,p[10]!,p[14]!);
       lens.spun.value.setFromMatrix4(camera.matrixWorld);
