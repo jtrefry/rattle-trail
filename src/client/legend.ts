@@ -11,7 +11,7 @@ import type { createAudio } from "./audio.ts";
 import { api } from "./api.ts";
 import type { CampAct, Contract, Entry, EntryKind, Found, Legend, Packable, Renowned, ToPlayer, View, You } from "./api.ts";
 import { $, button, make, setText } from "./dom.ts";
-import type { Book, Leaf } from "./book/leaf.ts";
+import type { Book, Leaf, SectionId } from "./book/leaf.ts";
 import { SECTIONS } from "./book/leaf.ts";
 import { unknown } from "./book/marks.ts";
 
@@ -36,8 +36,14 @@ export function setupLegend({audio,book,playing}: {audio: Audio, book: Book, pla
   let earned: Earned={xp:0,amber:0,finds:0,best:null,ranks:0};
   let lastTell=0, lastFull=-Infinity;
 
+  /** Notes in the margins, by the page they are on. Nobody ever sees one arrive: new ones wait until the book is opened again. */
+  let margins: Legend["margins"]=[], opening=false;
+  const notes=(page: string)=>new Map(margins.filter(note=>note.page===page).map(({id,text})=>[id,text]));
+
   async function ask(body?: CampAct) {
     data=body ? await api("POST /legend",body) : await api("GET /legend");
+    if (opening || !book.isOpen) margins=data.margins;
+    opening=false;
     tasks=data.contracts.filter(task=>task.world===here);
     drawCamp();
     drawTasks();
@@ -248,7 +254,7 @@ export function setupLegend({audio,book,playing}: {audio: Audio, book: Book, pla
   }
 
   /** What a world's page says of some kinds of things. */
-  const notes=(page: Legend["journal"][number],...kinds: EntryKind[])=>KINDS.filter(([kind])=>kinds.includes(kind)).flatMap(([kind,title])=>{
+  const kinds=(page: Legend["journal"][number],...shown: EntryKind[])=>KINDS.filter(([kind])=>shown.includes(kind)).flatMap(([kind,title])=>{
     const list=page.entries.filter(one=>one.kind===kind);
     return list.length ? [make("h4","",title),make("ul","","",...list.map(entry))] : [];
   });
@@ -360,27 +366,30 @@ export function setupLegend({audio,book,playing}: {audio: Audio, book: Book, pla
   /** Nothing is written before the first answer. */
   const once=(leaves: () => Leaf[])=>()=>data ? leaves() : [];
   book.add("today",once(()=>[{id:"next",title:"Next",plate:()=>[make("div","next","",make("p","",data.next))],words:pages.today}]));
-  book.add("worlds",once(()=>data.journal.map(page=>({id:page.id,title:page.name,words:()=>notes(page,"growing","trace","secret")}))));
-  book.add("life",once(()=>data.journal.map(page=>({id:page.id,title:page.name,words:()=>notes(page,"life")}))));
-  book.add("stories",once(()=>data.journal.map(page=>({id:page.id,title:page.name,words:()=>notes(page,"story")}))));
-  book.add("vials",once(()=>data.vials?.length ? [{id:"tonics",title:"The tonic box",words:pages.vials}] : []));
-  book.add("finds",once(()=>[{id:"collections",title:"Collections",words:pages.finds}]));
+  book.add("worlds",once(()=>data.journal.map(page=>({id:page.id,title:page.name,note:[...notes(page.id).values()],words:()=>kinds(page,"growing","trace","secret")}))));
+  book.add("life",once(()=>data.journal.map(page=>({id:page.id,title:page.name,words:()=>kinds(page,"life")}))));
+  book.add("stories",once(()=>data.journal.map(page=>({id:page.id,title:page.name,words:()=>kinds(page,"story")}))));
+  book.add("vials",once(()=>data.vials?.length ? [{id:"tonics",title:"The tonic box",note:[...notes("vials").values()],words:pages.vials}] : []));
+  book.add("finds",once(()=>[{id:"collections",title:"Collections",note:[...notes("treasures").values()],words:pages.finds}]));
   book.add("camp",once(()=>[
-    {id:"pack",title:"Pack",about:data.pack.used+" of "+data.pack.slots+" slots",words:pages.pack},
+    {id:"pack",title:"Pack",about:data.pack.used+" of "+data.pack.slots+" slots",note:[...notes("pack").values()],words:pages.pack},
     {id:"requests",title:"Requests",about:asking().filter(task=>task.count<task.need).length+" to answer",words:pages.contracts},
     {id:"crafts",title:"Crafts",about:data.points>0 ? data.points+" to spend" : "One for each rank",words:pages.craft},
     {id:"feats",title:"Feats",about:"What you do again and again",words:pages.feats},
     {id:"ranks",title:"Ranks",about:data.title+", rank "+data.rank,words:pages.legends},
     ...(data.longest?.length ? [{id:"longest",title:"Longest time out",about:"On two tanks, and home again",words:()=>longestBoards(data.longest!)}] : []),
   ]));
-  async function open() {
-    book.open();
+  async function open(section?: SectionId,leaf?: string) {
+    opening=true;
+    book.open(section,leaf);
     try { await ask(); } catch (error) { book.say((error as Error).message); }
   }
-  $("open-journal").onclick=$("journal-btn").onclick=open;
+  $("open-journal").onclick=$("journal-btn").onclick=()=>open();
 
   return {
-    hear, hud, open, toast,
+    hear, hud, open, toast, notes,
+    /** What the server last said, once it has. */
+    data:()=>data as Legend | null,
     refresh:()=>ask().catch(()=>{}),
     begin() {
       earned={xp:0,amber:0,finds:0,best:null,ranks:0};

@@ -17,6 +17,8 @@ interface Den {
   /** The player, while on the trail. */
   you(): You | null;
   send(message: ToTrail): void;
+  /** Open the page of one of them in the journal. */
+  story(snake: string): void;
 }
 
 const STANDARD = { loaner:true, id:"", stage:"adult" } as Partial<Snake> as Snake;
@@ -27,7 +29,7 @@ const special = (snake: Snake) => snake.epic ? "Epic "+words(snake.epic) : snake
 /** What to call a number of snakes. */
 export const countOf = (count: number) => `${count} snake${count===1 ? "" : "s"}`;
 
-export function setupDen({ snakes, refresh, you, send }: Den) {
+export function setupDen({ snakes, refresh, you, send, story }: Den) {
   /** On the trail, an owner can become the standard snake, too. */
   const shown = (): Snake[] => you() && snakes().length ? [...snakes(),{ ...STANDARD }] : snakes();
 
@@ -38,7 +40,10 @@ export function setupDen({ snakes, refresh, you, send }: Den) {
 
   function inspect(at: number) {
     const now = you(), list = shown();
-    openSnakes(list,at,now ? snake => {
+    openSnakes(list,at,snake => {
+      for (const id of ["portrait","den","menu"] as const) $(id).close();
+      story(snake.id);
+    },now ? snake => {
       const id = snake.id || "";
       const already = now.role==="snake" && (now.snake?.id || "local")===(id || "local");
       return already ? null : () => become("snake",id);

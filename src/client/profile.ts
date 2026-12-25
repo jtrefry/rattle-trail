@@ -11,7 +11,7 @@ import { $ } from "./dom.ts";
 const OFFER = 14000;
 
 type Fields = Partial<SnakeProfile>;
-interface Page { name: string; about: string; picture: string | null; facts: [string, string][]; become?: (() => void) | null }
+interface Page { name: string; about: string; picture: string | null; facts: [string, string][]; become?: (() => void) | null; story?: () => void }
 
 /** A trait's name as words: "goldenHour" is "golden hour". */
 export function words(name: string) {
@@ -31,7 +31,7 @@ export function pictureOf(snake: Fields) {
 }
 
 /** What makes it special comes first, then how it looks. */
-function snakeFacts(snake: Fields): [string, string][] {
+export function snakeFacts(snake: Fields): [string, string][] {
   const { epic, rare, stage, ageDays } = snake;
   const facts: [string, string | null | undefined][] = [
     ["Epic",epic && title(epic)],
@@ -69,6 +69,8 @@ function draw() {
   $("portrait-owner").textContent = page?.about ?? "";
   $("portrait-morph").hidden = !page?.become;
   $("portrait-morph").onclick = page?.become ?? null;
+  $("portrait-story").hidden = !page?.story;
+  $("portrait-story").onclick = page?.story ?? null;
   const image = $("portrait-picture");
   image.hidden = !page?.picture;
   image.removeAttribute("src");
@@ -103,9 +105,9 @@ export function openSnake(snake: Fields, about: string) {
   open([snakePage(snake,about)],false);
 }
 
-/** Flip through the player's own snakes. `become` gives what turns them into one, if anything can. */
-export function openSnakes<S extends Fields>(snakes: S[], start: number, become?: (snake: S) => (() => void) | null) {
-  open(snakes.map(snake=>({ ...snakePage(snake,snake.loaner ? "Free to play" : "Your snake"), become:become?.(snake) })),false,start);
+/** Flip through the player's own snakes. `become` gives what turns them into one, if anything can, and `story` opens its page in the journal. */
+export function openSnakes<S extends Fields>(snakes: S[], start: number, story: (snake: S) => void, become?: (snake: S) => (() => void) | null) {
+  open(snakes.map(snake=>({ ...snakePage(snake,snake.loaner ? "Free to play" : "Your snake"), become:become?.(snake), ...(snake.loaner ? {} : {story:()=>story(snake)}) })),false,start);
 }
 
 let everyone: Players | null = null;

@@ -35,9 +35,10 @@ export interface Leaf {
   stamp?(): Node;
   /** The left side: mostly one large drawing. Without it, the words have both sides. */
   plate?(): Node[];
-  words(): Node[];
-  /** A note in the margin, by somebody else. It appears when you come back. */
-  note?: string;
+  /** The right side. `noted` is true when somebody comes back, for notes of its own among the words. */
+  words(noted: boolean): Node[];
+  /** Notes in the margin, by somebody else. They appear when you come back. */
+  note?: string | string[];
   /** Called when the leaf lies open. What it returns is called when it is turned. */
   opened?(): () => void;
 }

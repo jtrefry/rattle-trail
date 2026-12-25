@@ -1699,7 +1699,8 @@ impl Game {
         if player.finished || player.sheltered(now) || player.along.is_some() {
             return;
         }
-        for spot in self.snake_sites(player).clone() {
+        let spots: Vec<Spot> = self.snake_sites(player).cloned().collect();
+        for spot in spots {
             let mut spot = spot;
             if spot.perch.is_some() {
                 match self.swoop(key, &spot) {

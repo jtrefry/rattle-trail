@@ -157,6 +157,36 @@ mod tests {
         }
     }
 
+    /// A den that made room is empty for everybody: nobody sees a snake in it,
+    /// and nobody is bitten by one.
+    #[test]
+    fn an_empty_den_shows_nobody_and_bites_nobody() {
+        let mut game = trail();
+        arrive(&mut game, 1, "hiker", "vesper");
+        arrive(&mut game, 50, "snake", "vesper");
+        game.make_room();
+        let vesper = named("vesper").unwrap();
+        let empty = vesper.site().unwrap().land().dens.iter().find(|spot| game.made_room(spot)).unwrap();
+        let hiker = game.player_mut(1).unwrap();
+        hiker.b.at = empty.at;
+        hiker.safe_until = 0.0;
+        for _ in 0..40 {
+            game.check_ambush(1);
+            game.now += 250.0;
+        }
+        let hiker = game.player(1).unwrap();
+        assert!(game.snake_sites(hiker).all(|spot| spot.id != empty.id));
+        assert!(game.stirred(empty).is_none());
+        assert_eq!(hiker.foot.bites, 0);
+        // The same spot, once its snake is home, is as dangerous as ever.
+        game.empty.clear();
+        for _ in 0..40 {
+            game.check_ambush(1);
+            game.now += 250.0;
+        }
+        assert!(game.stirred(empty).is_some());
+    }
+
     #[test]
     fn none_in_sight_ever_vanishes_or_appears() {
         let mut game = trail();

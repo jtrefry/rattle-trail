@@ -68,6 +68,8 @@ pub struct Diary {
     pub turned_at: f64,
     /// They have been told that a native made room for them.
     pub greeted: bool,
+    /// Kinds of native snakes seen up close in this run.
+    pub kinds: Vec<&'static str>,
     /// Meters crawled since the story was last saved.
     pub crawled: f64,
     /// What the shelter it is in has seen so far.
@@ -221,6 +223,7 @@ impl Game {
             } else {
                 self.follow_story(key);
             }
+            self.meet_kinds(key);
         }
     }
 

@@ -259,6 +259,7 @@ fn portrait(page: &mut Html) {
             part.element_text("button", &[("id", "show-bite"), ("hidden", "")], "Last bite");
         });
         dialog.element_text("button", &[("id", "portrait-morph"), ("class", "primary"), ("hidden", "")], "Become this snake");
+        dialog.element_text("button", &[("id", "portrait-story"), ("type", "button"), ("hidden", "")], "Read its life story");
         dialog.void("img", &[("id", "portrait-picture"), ("alt", ""), ("width", "1536"), ("height", "1536")]);
         dialog.element("div", &[("id", "portrait-pages")], |part| {
             part.element_text("button", &[("id", "portrait-back"), ("aria-label", "Previous")], "←");

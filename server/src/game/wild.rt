@@ -206,7 +206,6 @@ impl Game {
         let player = self.player(key)?;
         let now = self.now;
         self.snake_sites(player)
-            .iter()
             .find(|spot| {
                 if !matches!(spot.cover, Cover::River) {
                     return false;
@@ -233,9 +232,10 @@ impl Game {
             .cloned()
     }
 
-    /// Where wild snakes wait for this player.
-    pub fn snake_sites<'a>(&'a self, player: &'a Player) -> &'a Vec<Spot> {
-        if let Some(site) = of(player.b.at).site() {
+    /// Where wild snakes wait for this player. A den whose snake has made room
+    /// for a visitor is not one of them.
+    pub fn snake_sites<'a>(&'a self, player: &'a Player) -> impl Iterator<Item = &'a Spot> + 'a {
+        let spots = if let Some(site) = of(player.b.at).site() {
             &site.land().dens
         } else if !player.drill {
             &self.sites
@@ -243,7 +243,8 @@ impl Game {
             hides()
         } else {
             &player.training_sites
-        }
+        };
+        spots.iter().filter(|spot| !self.made_room(spot))
     }
 
     /// The cabin drill's snake follows to the edge of the porch and stops,

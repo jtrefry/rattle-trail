@@ -1667,10 +1667,14 @@ pub struct Legend {
     margins: Vec<Margin>,
     /// Snakes that have bitten this player, the last one first.
     met: Vec<Met>,
+    /// Kinds of snakes of far worlds that this player has met.
+    kinds: Vec<String>,
 }
 
 #[derive(Schema)]
 struct Margin {
+    /// Which note it is, for the page to put it beside what it answers.
+    id: String,
     /// `snakes`, `vials`, `treasures`, `pack`, a world, or `snake:ID`.
     page: String,
     text: String,

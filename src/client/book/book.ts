@@ -59,9 +59,9 @@ export function createBook(): Book {
   // ---- One opening ----
 
   function lay(section: SectionId,leaf: Leaf) {
-    const title=make("h3","",leaf.title), words=make("div","sheet","",title,...leaf.words());
+    const title=make("h3","",leaf.title), words=make("div","sheet","",title,...leaf.words(noted));
     title.tabIndex=-1;
-    if (leaf.note && noted) words.append(wobbly(leaf.note));
+    if (noted) words.append(...[leaf.note ?? []].flat().map(wobbly));
     const plate=leaf.plate?.();
     const spread=make("div",`spread ${section}${leaf.blank ? " blank" : ""}`,"",
       ...(plate ? [make("div","side left","",make("div","sheet","",...plate)),make("div","side right","",words)] : [make("div","side whole","",words)]));

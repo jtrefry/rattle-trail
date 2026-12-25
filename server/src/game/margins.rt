@@ -10,10 +10,11 @@
 use json::Value;
 
 use super::legend::{amount, counts_in, counts_json, Counts};
-use super::out::{array, str_in, text_of, Out};
+use super::out::{array, str_in, strings, text_of, Out};
 use super::state::{Game, Key, SnakeRef, Stance};
 use super::store::strange;
 use super::story::place_name;
+use super::trail::SIGHT;
 use super::util::dist;
 use super::worlds::of;
 
@@ -100,6 +101,8 @@ struct Margins {
     /// Notes already written: which one, on which page, and when.
     notes: Vec<(String, String, f64)>,
     met: Vec<Met>,
+    /// Kinds of snakes of far worlds that this player has seen up close.
+    kinds: Vec<String>,
     /// Fields of a newer server, kept as they were.
     unknown: Vec<(String, Value)>,
 }
@@ -126,7 +129,8 @@ impl Margins {
             did: counts_in(value, "did"),
             notes: rows(value, "notes").iter().map(note).collect(),
             met: rows(value, "met").iter().map(met).collect(),
-            unknown: strange(value, &["did", "notes", "met"]),
+            kinds: rows(value, "kinds").iter().filter_map(Value::as_str).map(str::to_owned).collect(),
+            unknown: strange(value, &["did", "notes", "met", "kinds"]),
         }
     }
 
@@ -147,6 +151,7 @@ impl Margins {
         out.raw("did", &counts_json(&self.did));
         out.raw("notes", &array(&notes));
         out.raw("met", &array(&met));
+        out.raw("kinds", &strings(&self.kinds));
         for (name, value) in &self.unknown {
             out.raw(name, &text_of(value));
         }
@@ -246,6 +251,35 @@ impl Game {
         }
     }
 
+    /// Whoever comes close to a snake of a far world has met its kind.
+    pub fn meet_kinds(&mut self, key: Key) {
+        let Some(player) = self.player(key).filter(|player| player.about()) else { return };
+        let (at, world) = (player.b.at, of(player.b.at));
+        if world.far.is_none() {
+            return;
+        }
+        let mut new = Vec::new();
+        for spot in self.snake_sites(player) {
+            let lies = self.actor_at(player, &spot.id).and_then(|wild| self.actor(wild)).map_or(spot.at, |actor| actor.b.at);
+            let kind = world.finish_at(spot.at);
+            if dist(lies, at) < SIGHT && !kind.is_empty() && !player.diary.kinds.contains(&kind) && !new.contains(&kind) {
+                new.push(kind);
+            }
+        }
+        if new.is_empty() {
+            return;
+        }
+        let Some(player) = self.player_mut(key) else { return };
+        player.diary.kinds.extend(new.iter().copied());
+        let Some((account, _)) = self.journal_of(key) else { return };
+        let mut margins = self.margins(&account);
+        new.retain(|kind| !margins.kinds.iter().any(|known| known == kind));
+        if !new.is_empty() {
+            margins.kinds.extend(new.into_iter().map(str::to_owned));
+            self.keep_margins(&account, &margins);
+        }
+    }
+
     /// Remember who bit this hiker. The third time from one snake gets a note.
     pub fn meet(&mut self, key: Key, by: SnakeRef) {
         let now = self.now;
@@ -291,6 +325,7 @@ impl Game {
             .filter_map(|(id, page, _)| ANSWERS.iter().find(|answer| answer.id == id).map(|answer| (page, answer)))
             .map(|(page, answer)| {
                 let mut out = Out::new();
+                out.str("id", answer.id);
                 out.str("page", page);
                 out.str("text", answer.says);
                 out.finish()
@@ -300,6 +335,7 @@ impl Game {
         let mut out = Out::new();
         out.raw("margins", &array(&notes));
         out.raw("met", &array(&met));
+        out.raw("kinds", &strings(&margins.kinds));
         out.into_fields()
     }
 }
@@ -370,6 +406,19 @@ mod tests {
         game.player_mut(1).unwrap().b.at = named("vesper").unwrap().far.unwrap().camp;
         game.margin(1, "airless");
         assert!(says(&mut game, "aa", "vesper", "the mark was right"));
+    }
+
+    #[test]
+    fn a_kind_is_met_by_coming_close() {
+        let mut game = trail();
+        let vesper = named("vesper").unwrap();
+        let den = vesper.site().unwrap().land().dens.first().unwrap().at;
+        for (away, met) in [(60.0, false), (10.0, true)] {
+            game.player_mut(1).unwrap().b.at = pt(den.x + away, den.z);
+            game.live_stories();
+            assert_eq!(game.margins("aa").kinds == ["vesper-sun"], met, "{away}");
+        }
+        assert!(game.margins("bb").kinds.is_empty());
     }
 
     #[test]

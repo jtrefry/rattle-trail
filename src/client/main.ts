@@ -27,6 +27,7 @@ import { cabinZone, sweepZone, gateRefuge, logMouth, CABINS, atRange, refuge, ST
 import { VEINS, MINES, MINE_HITS, RAIL_END, mineAt, entranceAt, nearExit, veinAt } from "../mines.ts";
 import { createBook } from "./book/book.ts";
 import { patterns } from "./book/patterns.ts";
+import { addSnakes } from "./book/snakes.ts";
 import { setupLegend } from "./legend.ts";
 import { setupGuide } from "./guide.ts";
 import { setupTalk } from "./talk.ts";
@@ -254,7 +255,7 @@ $("portrait-button").onclick=()=>{
   openSnake(snake,"Your snake");
 };
 const profiles=setupProfiles(()=>{ letGo(); send({type:"players"}); },()=>you?.id ?? "");
-const den=setupDen({snakes:()=>specimens,refresh:()=>loadCollection(),you:()=>play.hidden ? null : you,send});
+const den=setupDen({snakes:()=>specimens,refresh:()=>loadCollection(),you:()=>play.hidden ? null : you,send,story:id=>{ void legend.open("snakes","own-"+id); }});
 $("life-button").onclick=()=>inspect(records.get($("snake-choice").value)!);
 setupSwaps({selection:()=>$("snake-choice").value,record:id=>records.get(id!),refresh:loadCollection});
 for (const option of ["hiker", "snake"] as const) {
@@ -308,7 +309,7 @@ $("map-btn").onclick = () => {
 };
 /** What this player knows of the six patterns: on the trail, and at camp. */
 const known = (): Player => you?.guide ? you : {guide:{owned:foundForms,clues:savedLeads,earned:myJournal?.leads ?? [],hints:{},pressure:0},collected:[]};
-book.add("snakes",() => [{
+addSnakes(book,{owned:()=>specimens,data:legend.data,notes:legend.notes,patterns:() => ({
   id:"patterns", title:"The six patterns", about:known().guide.owned.length + " of " + GUIDE.length + " found",
   words:() => [make("p","","Hikers claim newborns, and snakes bond with them. Clues come from points, and from stones that somebody mined."), patterns({...known(),practice,role,charted:false,view:lineage => specimens.some(snake => snake.lineage===lineage) ? () => {
       book.close();
@@ -316,8 +317,8 @@ book.add("snakes",() => [{
       $("snake").click();
     } : undefined}),
   ],
-}]);
-$("snake-journal").onclick = $("journal").onclick = () => book.open("snakes","patterns");
+})});
+$("snake-journal").onclick = $("journal").onclick = () => legend.open("snakes","patterns");
 function showNotes(player: Player) {
   const notes = $("field-notes");
   notes.hidden = !player.guide;

@@ -3,9 +3,13 @@
 import * as THREE from "three";
 import type { TrailAnimal } from "./animal.ts";
 import type { Traits } from "./snake-skin.ts";
-import { createTrailSnake, snakeLookKey, snakeQuality } from "./snake.ts";
+import { createTrailSnake, shadeSnake, snakeLookKey, snakeQuality } from "./snake.ts";
 
-export function createSnakePreview(canvas: HTMLCanvasElement, message: HTMLElement) {
+/** How long a snake takes to turn once by itself, in seconds. */
+const ONCE = 40;
+
+/** One snake to look at. It turns when dragged, and with `turns` by itself and with the arrow keys, too. */
+export function createSnakePreview(canvas: HTMLCanvasElement, message: HTMLElement, turns = false) {
   const scene = new THREE.Scene();
   const renderer = new THREE.WebGLRenderer({canvas,antialias:true,alpha:true});
   renderer.setPixelRatio(Math.min(2,window.devicePixelRatio || 1.5));
@@ -28,14 +32,22 @@ export function createSnakePreview(canvas: HTMLCanvasElement, message: HTMLEleme
   floor.rotation.x = -Math.PI/2;
   scene.add(floor);
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
-  let snake: TrailAnimal | null = null, currentKey: string | null = null, revision=0, frame=0, last=0, angle=0.6, pitch=.38, aspect=1;
+  let snake: TrailAnimal | null = null, currentKey: string | null = null, revision=0, frame=0, last=0, angle=0.6, pitch=.38, aspect=1, shade=0, wanted=0;
 
   function render(now: number) {
     frame = 0;
     if (!canvas.clientWidth || !snake) return;
     const delta = Math.min(.05,(now-last)/1000);
     last = now;
-    if (!reduced.matches) snake.update(delta);
+    if (!reduced.matches) {
+      snake.update(delta);
+      if (turns && canvas !== document.activeElement && !canvas.matches(":active")) angle += delta*2*Math.PI/ONCE;
+    }
+    if (shade !== wanted) {
+      const step = reduced.matches ? 2 : delta*.8;
+      shade += THREE.MathUtils.clamp(wanted-shade,-step,step);
+      shadeSnake(snake,shade);
+    }
     // Fit the *posed* spine in camera space. The alert coil extends the
     // snout far beyond the ground contacts, especially when viewed side-on.
     camera.position.setFromSphericalCoords(3,Math.PI/2-pitch,angle);
@@ -77,8 +89,21 @@ export function createSnakePreview(canvas: HTMLCanvasElement, message: HTMLEleme
     pitch = THREE.MathUtils.clamp(pitch+event.movementY*.008,.06,1.36);
     refresh();
   };
+  if (turns) canvas.onkeydown = event => {
+    const by = ({ArrowLeft:[-.2,0],ArrowRight:[.2,0],ArrowUp:[0,.12],ArrowDown:[0,-.12]} as Record<string, [number, number]>)[event.key];
+    if (!by) return;
+    event.preventDefault();
+    angle += by[0];
+    pitch = THREE.MathUtils.clamp(pitch+by[1],.06,1.36);
+    refresh();
+  };
 
   return {
+    /** Paler or darker than it is at home, from -1 to 1. */
+    shade(to: number) {
+      wanted = to;
+      refresh();
+    },
     async show(look: Traits) {
       const key = snakeLookKey(look);
       if (currentKey === key) return resize();
@@ -99,6 +124,7 @@ export function createSnakePreview(canvas: HTMLCanvasElement, message: HTMLEleme
         });
         if (ticket !== revision) return next.dispose();
         snake = next;
+        shade = 0;
         // Let the original simulation finish winding the body before framing it.
         for (let i=0;i<180;i++) snake.update(1/30);
         snake.play("sit");
