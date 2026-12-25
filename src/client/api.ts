@@ -1588,8 +1588,6 @@ export interface Lasting {
 
 export interface LastingKind {
   kind: string;
-  /** What to say of it, before the name of who left it. */
-  told: string;
   /** Milliseconds until one is full grown, or 0. */
   grows: number;
   things: Array<LastingThing>;
@@ -1598,6 +1596,8 @@ export interface LastingKind {
 export interface LastingThing {
   /** Which of the choices it is. */
   what: string;
+  /** What to say of it, before the name of who left it. */
+  told: string;
   /** Its place among the spots of its kind. */
   spot: number;
   x: number;
@@ -1885,8 +1885,8 @@ const types: Record<string, Shape> = {
   Vial: {"type":"object","properties":{"type":{"type":"string","enum":["vial"]},"id":{"type":"string"},"name":{"type":"string"}},"required":["type","id","name"]},
   Clock: {"type":"object","properties":{"type":{"type":"string","enum":["clock"]},"now":{"type":"number"}},"required":["type","now"]},
   Lasting: {"type":"object","properties":{"type":{"type":"string","enum":["lasting"]},"world":{"type":"string"},"kinds":{"type":"array","items":{"$ref":"LastingKind"}}},"required":["type","world","kinds"]},
-  LastingKind: {"type":"object","properties":{"kind":{"type":"string"},"told":{"type":"string"},"grows":{"type":"number"},"things":{"type":"array","items":{"$ref":"LastingThing"}}},"required":["kind","told","grows","things"]},
-  LastingThing: {"type":"object","properties":{"what":{"type":"string"},"spot":{"type":"number"},"x":{"type":"number"},"z":{"type":"number"},"since":{"type":"number"},"name":{"type":"string"},"mine":{"type":"boolean"}},"required":["what","spot","x","z","since","name","mine"]},
+  LastingKind: {"type":"object","properties":{"kind":{"type":"string"},"grows":{"type":"number"},"things":{"type":"array","items":{"$ref":"LastingThing"}}},"required":["kind","grows","things"]},
+  LastingThing: {"type":"object","properties":{"what":{"type":"string"},"told":{"type":"string"},"spot":{"type":"number"},"x":{"type":"number"},"z":{"type":"number"},"since":{"type":"number"},"name":{"type":"string"},"mine":{"type":"boolean"}},"required":["what","told","spot","x","z","since","name","mine"]},
   Outfit: {"type":"object","properties":{"type":{"type":"string","enum":["outfit"]},"to":{"type":"string"},"name":{"type":"string"},"first":{"type":"boolean"},"again":{"type":"boolean"},"says":{"type":"string"},"pack":{"type":"array","items":{"type":"string"}},"charms":{"type":"array","items":{"type":"string"}},"short":{"type":"array","items":{"type":"string"}},"used":{"type":"number"},"finds":{"type":"number"},"room":{"type":"number"},"shelf":{"$ref":"Pack"},"others":{"type":"array","items":{"$ref":"Hiked"}}},"required":["type","to","name","first","again","says","pack","charms","short","used","finds","room","shelf","others"]},
   Hiked: {"type":"object","properties":{"pack":{"type":"array","items":{"type":"string"}},"how":{"type":"string"},"says":{"type":"string"},"home":{"type":"boolean"},"minutesAgo":{"type":"number"},"yours":{"anyOf":[{"type":"boolean"},{"type":"null"}]}},"required":["pack","how","says","home","minutesAgo"]},
   Noise: {"type":"object","properties":{"type":{"type":"string","enum":["noise"]},"what":{"type":"string"},"x":{"type":"number"},"z":{"type":"number"}},"required":["type","what","x","z"]},
