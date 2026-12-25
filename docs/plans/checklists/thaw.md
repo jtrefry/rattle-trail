@@ -22,8 +22,8 @@ The plan is [Thaw](../thaw.md).
 |---|---|---|---|---|
 | TH-11 | **Base Camp** | A snow house, then a meadow with the kettle still in it | todo | |
 | TH-12 | **The Booming Lake** | A road that sings and cracks, then deep water with things moving in it | todo | |
-| TH-13 | **The Blue Stair** | Layers of old blue ice, lit from within, that you climb down through time. Then a waterfall | todo | |
-| TH-14 | **The Sleepers** | Rows of small frozen animals put away tidily, then empty beds | todo | |
+| TH-13 | **The Blue Stair** | Layers of old blue ice, lit from within, that you climb down through time. Then a waterfall | built | proof/TH-13-stair.png (down on foot in winter), TH-13-stair-mouth.png, TH-13-stair-up.png, TH-13-stair-summer.png and TH-13-waterfall.png (down on foot in summer)  |
+| TH-14 | **The Sleepers** | Rows of small frozen animals put away tidily, then empty beds | built | proof/TH-14-asleep.png, TH-14-waking.png, TH-14-empty.png: one place on foot, from winter to summer  |
 | TH-15 | **Relay Rock** | A wall of marks, then a crowd reading it | todo | |
 | TH-16 | **The Warm Spring** | The only green for a mile, with everybody in it, being polite. Then far too hot | todo | |
 | TH-17 | **Old Slow** | A gray cushion of moss. It has moved since last year, by a measured amount | todo | |
@@ -48,27 +48,27 @@ The plan is [Thaw](../thaw.md).
 |---|---|---|---|---|
 | TH-41 | **Under the snow** | The rattle rides above the snow and cuts along like a fin. It comes for warmth. A thrown warm stone draws it off, and rock stops it | todo | |
 | TH-42 | **In summer** | They shed the pale skin, which stays on the ground, and lie in the flowers in full color | todo | |
-| TH-43 | **The giant** | Asleep, until the ending | todo | |
-| TH-44 | **The Regular** | In the Warm Spring, with a small towel on its head | todo | |
+| TH-43 | **The giant** | Asleep, until the ending | built | proof/TH-70-stakes.png (asleep in winter, a little nearer each year), proof/S-9-thaw-1.png and -2.png (awake at the bell)  |
+| TH-44 | **The Regular** | In the Warm Spring, with a small towel on its head | built | proof/TH-44-regular.png, played in winter  |
 
 ## Story: The Night Shift
 
 | | What | It passes when | State | Proof |
 |---|---|---|---|---|
-| TH-51 | **The five pieces** | Straws, log, towel, long bed, and bell, each there to look at | todo | |
-| TH-52 | **The ending** | All five steps in [the finish line](../finish-line.md#the-endings-on-screen) | todo | |
+| TH-51 | **The five pieces** | Straws, log, towel, long bed, and bell, each there to look at | built | proof/TH-51-straws.png, TH-51-log.png, TH-44-regular.png (the towel), TH-51-longbed.png, TH-51-bell.png, each played on foot  |
+| TH-52 | **The ending** | All five steps in [the finish line](../finish-line.md#the-endings-on-screen) | built | proof/S-9-thaw-1.png, -2.png, -3.png (all five steps, on foot, twice), S-9-thaw-friend.png (somebody who did not ring), S-9-thaw-phone.png (touch), S-9-thaw-gray-still.png (gray, less motion)  |
 
 ## Secrets, by their names on the secrets page
 
 | | What | It passes when | State | Proof |
 |---|---|---|---|---|
-| TH-61 | **T1** | The marks can be read from the bottom up, and you add yours | todo | |
+| TH-61 | **T1** | The marks can be read from the bottom up, and you add yours | built | proof/TH-61-rock.png, played in winter: the lines on the rock, and the answer cut below them  |
 | TH-62 | **T2** | Next year the stone hiker stands there, and young ones wave | todo | |
 | TH-63 | **T3** | In the fifteenth year both sing, and it is one song | todo | |
-| TH-64 | **T4** | The oldest layer gives a breath of campfire, with smoke you can see | todo | |
+| TH-64 | **T4** | The oldest layer gives a breath of campfire, with smoke you can see | built | proof/TH-64-campfire.png, played in winter: the smoke comes out of the block and can be seen  |
 | TH-65 | **T5** | After a whole year, Old Slow has moved to make you comfortable | todo | |
-| TH-66 | **T6** | The crack opens behind you, and from above it is a signature | todo | |
-| TH-67 | **T7** | The clink wakes in the kettle, and everybody knows | todo | |
+| TH-66 | **T6** | The crack opens behind you, and from above it is a signature | built | proof/TH-66-signature.png, played: the crack is the name of whoever ran  |
+| TH-67 | **T7** | The clink wakes in the kettle, and everybody knows | built | proof/TH-67-kettle.png, played in winter  |
 | TH-68 | **T8** | You bury, and draw a map that a stranger can use. Another waits next year | todo | |
 | TH-69 | **T9** | Ten hold hands, and the hunting stops | todo | |
 | TH-70 | **T10** | It is nearer each year, by a measured amount, up to the fifth | todo | |
@@ -80,7 +80,7 @@ The plan is [Thaw](../thaw.md).
 | TH-81 | **The first flower, and Thaw venom** | A race against the water, with others running too | todo | |
 | TH-82 | **Six finds** and Ping the Clink | Some only in winter and some only in summer | todo | |
 | TH-83 | **The Frost Tonic** | It snows in the vial, and turns to flowers in the hand. Side effect: everybody else seems slow | todo | |
-| TH-84 | **The robot's tracks** | In this year's snow, and in the oldest ice | todo | |
+| TH-84 | **The robot's tracks** | In this year's snow, and in the oldest ice | built | proof/TH-84-tracks-old-ice.png (in the oldest ice), and the same tracks in this year's snow on the way there  |
 | TH-85 | **A patch in the valley** on Thaw's year, and a clink on a cabin shelf | Both follow Thaw's clock | todo | |
 | TH-86 | **As a snake: be a shark** | Travel under the snow with only the rattle showing | todo | |
 

@@ -35,7 +35,7 @@ The plan is [Hither and Yon](../twins.md). Two worlds, one list.
 |---|---|---|---|---|
 | TW-31 | **Heliotropes** | Turn to the other world, and droop when nobody is there | todo | |
 | TW-32 | **Bluebacks and Goldbacks** | Hide in one color of shadow, and settle round you if yours falls on them | todo | |
-| TW-33 | **Lookers** | Watch the twin all night. Stand beside one, and it moves over | todo | |
+| TW-33 | **Lookers** | Watch the twin all night. Stand beside one, and it moves over | built | S-9-hither-looker-2.png, S-9-hither-looker-3.png: it moves over, and it looks up all night  |
 | TW-34 | **Slow post** | Give a snail something, and it arrives at the other Post Office | todo | |
 | TW-35 | **Noon singers** | Sing only while the shadow passes, on both worlds | todo | |
 | TW-36 | **How they fit** | A seed can be followed from one world, by snail and by hand, to a garden on the other | todo | |
@@ -52,19 +52,19 @@ The plan is [Hither and Yon](../twins.md). Two worlds, one list.
 
 | | What | It passes when | State | Proof |
 |---|---|---|---|---|
-| TW-51 | **The five pieces** | Notes with stamps, a curtain, a family picture, replies, and one never sent, each there to look at | todo | |
-| TW-52 | **The ending** | All five steps in [the finish line](../finish-line.md#the-endings-on-screen) | todo | |
+| TW-51 | **The five pieces** | Notes with stamps, a curtain, a family picture, replies, and one never sent, each there to look at | built | S-9-hither-notes.png, S-9-hither-curtain-1.png, S-9-hither-family.png, S-9-yon-notes.png, S-9-yon-stump.png: each stands there, and the view steps past your own back to it  |
+| TW-52 | **The ending** | All five steps in [the finish line](../finish-line.md#the-endings-on-screen) | built | S-9-hither-ending-for-real.png (keys) and S-9-yon-ending-for-real.png (touch), the same minute played by one and watched by another on the other world, with a real snake on a real staff  |
 
 ## Secrets, by their names on the secrets page
 
 | | What | It passes when | State | Proof |
 |---|---|---|---|---|
-| TW-61 | **H1** | The lookers wave, and then very small ones on the other world | todo | |
-| TW-62 | **H2** | A third shadow for one second, with a rattle | todo | |
+| TW-61 | **H1** | The lookers wave, and then very small ones on the other world | built | S-9-hither-wave.png, S-9-hither-wave-1.png to -4.png  |
+| TW-62 | **H2** | A third shadow for one second, with a rattle | built | S-9-yon-shadow.png, S-9-yon-shadow-phone.png. Three seconds, and not one: docs/plans/twins.md says why  |
 | TW-63 | **H3** | Two players walk one path, and flowers open step for step on both worlds | todo | |
-| TW-64 | **H4** | The letter comes back, answered, in a wobbly hand | todo | |
+| TW-64 | **H4** | The letter comes back, answered, in a wobbly hand | built | S-9-yon-postbox.png, S-9-yon-postbox-phone.png  |
 | TW-65 | **H5** | You sow the shape, and the Mirror shows the next | todo | |
-| TW-66 | **H6** | The view turns over, and your hat falls up | todo | |
+| TW-66 | **H6** | The view turns over, and your hat falls up | built | S-9-hither-ceiling.png, and S-9-hither-ceiling-phone.png on an upright phone with less motion  |
 | TW-67 | **H7** | Two trees grow from one leaf, and lean closer each year | todo | |
 | TW-68 | **H8** | The whole Slate is lit, and both shifts come out and meet | todo | |
 | TW-69 | **H9** | Both chairs, never both empty, and one still warm | todo | |
@@ -76,7 +76,7 @@ The plan is [Hither and Yon](../twins.md). Two worlds, one list.
 |---|---|---|---|---|
 | TW-81 | **Six finds** and their companion | Three on each world | todo | |
 | TW-82 | **The Twin Tonic** | Two colors that change places when you look away. Side effect: an extra shadow that does not do what you do | todo | |
-| TW-83 | **Somebody by the lamp waves back** | Seen on the other world, and not on the list of players | todo | |
+| TW-83 | **Somebody by the lamp waves back** | Seen on the other world, and not on the list of players | built | S-9-hither-lamp-phone.png by touch, S-9-yon-lamp-for-real.png seen by a second player on Yon, S-9-hither-lamp-beside.png; left in the middle by a reload and by running  |
 | TW-84 | **A lamp by the valley's ring** | It blinks. Blink back, and somebody on the twins sees it | todo | |
 | TW-85 | **Drawing on the sky** | A picture sown on the Slate is seen overhead from Yon, by another player | todo | |
 | TW-86 | **As a snake: work nights** | Each world is best at a different hour, and the sky says which | todo | |
