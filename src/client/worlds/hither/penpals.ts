@@ -243,14 +243,14 @@ export function penPals(stage: Stage,theirs: Heavens,post: Place,nest: Place | n
       toward.normalize();
       across.set(-toward.z,0,toward.x);
       // A little to one side, so that nobody has to look through their own head.
-      if (home && (play.mine || holder===you.id) && play.age<2) stage.glance(Math.atan2(-toward.x,-toward.z)+.5,-.42);
+      if (home && (play.mine || holder===you.id) && play.age<2) stage.glance(Math.atan2(-toward.x,-toward.z),-.42,.5);
     }
     const {age}=play, {time}=now, since=play.since, watching=Math.hypot(now.focus.x-post.x,now.focus.z-post.z)<16;
     if (before>=0 && watching) hear(play);
     const just=(step: string,after=0)=>watching && since(step)>=after && since(step)-(age-before)<after;
     if (just("lights")) stage.glance(Math.atan2(-TWIN.x,-TWIN.z),.2);
     // They are on their way down, and it is worth watching where to.
-    if (home && just("settle",4)) stage.glance(Math.atan2(now.focus.x-nest.x,now.focus.z-nest.z)-.42,-.36);
+    if (home && just("settle",4)) stage.glance(Math.atan2(now.focus.x-nest.x,now.focus.z-nest.z),-.36,-.42);
     before=Math.max(before,age);
 
     const closes=home ? since("lights")+2 : since("lights")-4;

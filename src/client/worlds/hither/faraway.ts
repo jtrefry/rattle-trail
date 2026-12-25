@@ -199,7 +199,7 @@ export function faraway(page: THREE.Object3D,wide: number,{glance,sound,cast}: S
       one.wave(time+i*.37,rise(.5,1,age));
       one.blink(Math.sin(time*.7+i*2.1)>.985 ? 1 : 0);
     });
-    if (wave?.mine && just(wave,"beside",2.4)) glance(turn,.38);
+    if (wave?.mine && just(wave,"beside",2.4)) glance(turn,.43);
     // Whoever stands nearest to the Looker is the one who waved.
     if (wave && here==="hither") {
       const first=nearestTo(now,wave,12), much=rise(0,.4,wave.age)*wave.ending(1.5)*(wave.age<3.6 || wave.age>6 ? 1 : .82);
@@ -214,7 +214,7 @@ export function faraway(page: THREE.Object3D,wide: number,{glance,sound,cast}: S
       watcher.wave(0,0);
       // First it answers. After that they do it both at once, as they have every night.
       watcher.blink(Math.max(blinks(looks.since("back")),blinks(looks.since("always")-.8),blinks(looks.since("always")-6)));
-      if (looks.mine && just(looks,"blinks",1.7)) glance(turn-.09,.4);
+      if (looks.mine && just(looks,"blinks",1.7)) glance(turn,.47,-.09);
       if (just(looks,"back",.4)) sound.tone(392,.5,.02,"sine",370);
     }
 

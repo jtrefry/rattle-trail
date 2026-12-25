@@ -108,7 +108,7 @@ export function mail({group,height,sound,glance}: Stage,where: { x: number; z: n
     if (before<0 || play.age<before-1) {
       before=play.age<1 ? 0 : play.age;
       // A little to one side, so that nobody has to look through their own head.
-      if (play.mine && !before) glance(Math.atan2(now.you.x-where.x,now.you.z-where.z)+.5,.13);
+      if (play.mine && !before) glance(Math.atan2(now.you.x-where.x,now.you.z-where.z),.13,.5);
     }
     const {still}=now, posts=play.since("post"), shakes=play.since("shakes"), out=play.since("arrives"), step=play.age-before, at=(since: number,after: number)=>since>=after && since-step<after;
     before=Math.max(before,play.age);

@@ -4,7 +4,7 @@
 // Everything alive on Hither and Yon that is not a snake.
 import * as THREE from "three";
 import { rise, speck } from "../painter.ts";
-import type { Companion, Creature, Now, Source } from "../painter.ts";
+import type { Companion, Creature, Now, Source, Stage } from "../painter.ts";
 import { blades, leaves } from "../cover.ts";
 import { limb, lump, matte, painted, put, rock, weld } from "../props.ts";
 import { playing } from "../scene.ts";
@@ -19,27 +19,43 @@ const HOMEWARD=Math.atan2(TWIN.x,TWIN.z), UPWARD=Math.asin(TWIN.y);
 
 /** Flowers from the other world. When they have air, every one of them faces home. */
 export function garden(petal: number,heart: number): Source & { show(full: boolean,now: Pick<Now, "dt" | "time">): void } {
-  const object=new THREE.Group(), still=new THREE.Group(), stalk=matte(0x4f6b4a), leaf=painted({side:THREE.DoubleSide}), shine=painted({side:THREE.DoubleSide,emissive:petal,emissiveIntensity:.22,roughness:.55});
-  const heads=Array.from({length:6},(_,i)=>{
+  const object=new THREE.Group(), rest=new THREE.Group(), stalk=matte(0x4f6b4a), leaf=painted({side:THREE.DoubleSide}), shine=painted({side:THREE.DoubleSide,emissive:petal,emissiveIntensity:.22,roughness:.55});
+  // Many gardens are in sight at once, so each is drawn in a few pieces: all that stands still, and six of one flower.
+  const spots=Array.from({length:6},(_,i)=>{
     const turn=i*2.4, out=i ? .35+.55*speck(i,31) : 0, tall=.75+.75*speck(i,32), x=out*Math.sin(turn), z=out*Math.cos(turn);
-    put(still,limb([[x*.6,0,z*.6],[x*.75+.05,tall*.5,z*.75],[x,tall,z]],.03,.016,5,6),stalk);
-    put(still,leaves({count:4,long:.34,wide:.1,rise:.3,from:.05,to:tall*.55,root:0x2f5a44,tip:0x8fb878,seed:i}).translate(x*.72,0,z*.72),leaf).castShadow=false;
-    // A long row of petals, a short row in front of it, and a heart full of seeds.
-    const flower=new THREE.Group(), head=new THREE.Group();
-    put(flower,leaves({count:13,long:.36,wide:.12,rise:.12,root:petal,tip:heart,seed:i}).rotateX(Math.PI/2),shine);
-    put(flower,leaves({count:9,long:.21,wide:.1,rise:.34,root:heart,tip:petal,seed:i+9}).rotateX(Math.PI/2),shine,0,0,.02);
-    put(flower,new THREE.SphereGeometry(.1,10,8),matte(heart,{emissive:heart,emissiveIntensity:.7}),0,0,.04).scale.z=.55;
-    for (let k=0;k<14;k++) put(flower,new THREE.OctahedronGeometry(.014),stalk,.024*Math.sqrt(k)*Math.sin(k*2.4),.024*Math.sqrt(k)*Math.cos(k*2.4),.095-.0022*k);
-    head.add(weld(flower));
-    head.position.set(x,tall,z);
-    head.rotation.order="YXZ";
-    head.rotation.y=HOMEWARD+.25*(speck(i,33)-.5);
-    object.add(head);
-    return head;
+    put(rest,limb([[x*.6,0,z*.6],[x*.75+.05,tall*.5,z*.75],[x,tall,z]],.03,.016,5,6),stalk);
+    put(rest,leaves({count:4,long:.34,wide:.1,rise:.3,from:.05,to:tall*.55,root:0x2f5a44,tip:0x8fb878,seed:i}).translate(x*.72,0,z*.72),leaf).castShadow=false;
+    return new THREE.Vector3(x,tall,z);
   });
-  for (let i=0;i<8;i++) put(still,rock(.19,i+70,{color:0x666c6a,top:0xa8b0a0,detail:1}),painted(),1.15*Math.sin(i*.785),.04,1.15*Math.cos(i*.785));
-  // Only the heads move, so the rest is drawn in one go.
-  object.add(weld(still));
+  for (let i=0;i<8;i++) put(rest,rock(.19,i+70,{color:0x666c6a,top:0xa8b0a0,detail:1}),painted(),1.15*Math.sin(i*.785),.04,1.15*Math.cos(i*.785));
+  object.add(weld(rest));
+  // A long row of petals, a short row in front of it, and a heart full of seeds.
+  const flower=new THREE.Group();
+  put(flower,leaves({count:13,long:.36,wide:.12,rise:.12,root:petal,tip:heart,seed:1}).rotateX(Math.PI/2),shine);
+  put(flower,leaves({count:9,long:.21,wide:.1,rise:.34,root:heart,tip:petal,seed:10}).rotateX(Math.PI/2),shine,0,0,.02);
+  put(flower,new THREE.SphereGeometry(.1,10,8),matte(heart,{emissive:heart,emissiveIntensity:.7}),0,0,.04).scale.z=.55;
+  for (let k=0;k<14;k++) put(flower,new THREE.OctahedronGeometry(.014),stalk,.024*Math.sqrt(k)*Math.sin(k*2.4),.024*Math.sqrt(k)*Math.cos(k*2.4),.095-.0022*k);
+  const parts=weld(flower).children.map(child=>{
+    const {geometry,material,castShadow}=child as THREE.Mesh, all=new THREE.InstancedMesh(geometry,material,spots.length);
+    all.castShadow=castShadow;
+    all.receiveShadow=true;
+    object.add(all);
+    return all;
+  });
+  const head=new THREE.Object3D();
+  head.rotation.order="YXZ";
+  /** Turn every flower home, as far as it is awake. */
+  const turnHome=(awake: number,time: number)=>{
+    spots.forEach((spot,i)=>{
+      head.position.copy(spot);
+      head.rotation.set(THREE.MathUtils.lerp(1.15,-UPWARD,awake)+.05*Math.sin(time*1.3+i),HOMEWARD+.25*(speck(i,33)-.5),i*1.7);
+      head.scale.setScalar(.6+.4*awake);
+      head.updateMatrix();
+      for (const part of parts) part.setMatrixAt(i,head.matrix);
+    });
+    for (const part of parts) part.instanceMatrix.needsUpdate=true;
+  };
+  turnHome(0,0);
   // Good air shimmers, as it does everywhere.
   const column=new THREE.CylinderGeometry(.7,1,2.6,18,1,true), up=column.attributes.position!;
   // It fades to nothing at the top.
@@ -50,10 +66,7 @@ export function garden(petal: number,heart: number): Source & { show(full: boole
   let awake=-1;
   return {object,show(full,{dt,time}) {
     awake=awake<0 ? Number(full) : awake+(Number(full)-awake)*Math.min(1,dt*1.5);
-    heads.forEach((head,i)=>{
-      head.rotation.x=THREE.MathUtils.lerp(1.15,-UPWARD,awake)+.05*Math.sin(time*1.3+i);
-      head.scale.setScalar(.6+.4*awake);
-    });
+    turnHome(awake,time);
     shimmer.visible=awake>.05;
     shimmer.material.opacity=awake*(.07+.02*Math.sin(time*1.7));
   }};
@@ -151,6 +164,16 @@ export function looker(): Creature {
       arm.rotation.z=(i ? 1 : -1)*(.12+(i ? waves*(2.5+.35*Math.sin(time*6)) : 0)+pat*(.62+.2*Math.abs(Math.sin(time*5))));
     });
   }};
+}
+
+/** Whoever a Looker makes room for is turned toward it, or they would miss it. */
+export function makesRoom({glance}: Stage) {
+  let seen=false;
+  return (now: Now)=>{
+    const play=playing(now,"looker-2");
+    if (play?.mine && !seen && play.age<1) glance(Math.atan2(now.you.x-play.x,now.you.z-play.z),-.05,-.6);
+    seen=Boolean(play);
+  };
 }
 
 const UP=new THREE.Vector3(0,1,0);

@@ -204,7 +204,7 @@ function buildWorld(realm: Realm,painter: Painter,lights: Lights,sound: Sound,st
   /** Nothing grows on a ledge, or over a hole. */
   const cover=painter.cover && growCover(painter.cover.map(one=>({...one,where:(x: number,z: number,trail: number)=>nearLedge(realm.ledges,x,z) ? 0 : one.where(x,z,trail)})),height,onTrail,(x,z)=>realm.rings.some(ring=>Math.hypot(x-ring[0],z-ring[1])<2.7),x=>nearest(x,(west+east)/2),things,phone);
   const cast: Cue[]=[];
-  const stage: Stage={realm,group,sky,height,sound,phone,air:dome.air,cast,glance:(turn,up)=>{ world.glance=[turn,up]; },roll:turn=>{ world.rolled=turn; }};
+  const stage: Stage={realm,group,sky,height,sound,phone,air:dome.air,cast,glance:(turn,up,aside=0)=>{ world.glance=[turn+aside*Math.min(1,.25+.75*innerWidth/innerHeight),up]; },roll:turn=>{ world.rolled=turn; }};
   const live=painter.build?.(stage), events=makeEvents(stage);
 
   // ---- The ground, a square at a time ----

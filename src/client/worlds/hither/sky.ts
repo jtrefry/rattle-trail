@@ -10,7 +10,7 @@
 import * as THREE from "three";
 import { rise, speck } from "../painter.ts";
 import type { Light, Now, Stage } from "../painter.ts";
-import { limb, matte, put, tent } from "../props.ts";
+import { limb, matte, put, tent, weld } from "../props.ts";
 import { playing } from "../scene.ts";
 import { SHEER } from "../vista.ts";
 import { HANDLE, LAMP } from "./places.ts";
@@ -294,5 +294,6 @@ export function camp(canvas: number): THREE.Object3D {
   // It is worked from here, by a cord, so that nobody has to stand in the light.
   put(all,new THREE.CylinderGeometry(.05,.07,1.25,8),iron,HANDLE.x,.6,HANDLE.z);
   put(all,limb([[HANDLE.x,1.2,HANDLE.z],[HANDLE.x+.02,1.12,HANDLE.z+1.4],[LAMP.x-.34,LAMP.high,LAMP.z-.88]],.012,.012,4,12),iron).castShadow=false;
-  return all;
+  // Nothing in it moves, so it is drawn in a few pieces.
+  return weld(all);
 }

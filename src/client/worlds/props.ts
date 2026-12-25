@@ -322,7 +322,7 @@ export function campTent(): THREE.Object3D {
   const lamp=put(camp,new THREE.SphereGeometry(.17,12,9),new THREE.MeshStandardMaterial({color:0xffdda0,emissive:0xffb656,emissiveIntensity:2.6}),3.4,2.62,-3.2);
   lamp.castShadow=false;
   put(camp,new THREE.BoxGeometry(.9,.55,.6),wood,4.2,.28,-2.3).rotation.y=.4;
-  return camp;
+  return weld(camp);
 }
 
 /** Cloth over a pole, tied down on both sides, and a bed that somebody meant to come back to. */

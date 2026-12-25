@@ -39,7 +39,7 @@ export function thirdShadow({group,height,sound,glance}: Stage) {
     if (before<0 || play.age<before-1) { before=play.age<1 ? 0 : play.age; foot=nearestTo(now,play,8) ?? play; foot={x:foot.x,z:foot.z};
       // With the light behind them, everybody can see what lies in front of their feet.
       sunward(now,sun);
-      if (play.mine && !before) glance(Math.atan2(sun.x,sun.z)-.2,-.42);
+      if (play.mine && !before) glance(Math.atan2(sun.x,sun.z),-.42,-.2);
     }
     const third=play.since("third"), drops=play.since("drops"), step=play.age-before, at=(since: number,after: number)=>since>=after && since-step<after, {still}=now;
     before=Math.max(before,play.age);

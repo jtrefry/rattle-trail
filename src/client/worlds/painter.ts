@@ -200,8 +200,8 @@ export interface Stage {
   phone: boolean;
   /** Who plays a part in a scene. A world writes this again for each frame. */
   cast: Cue[];
-  /** Turn the player toward something, and up at it, once. They can look away at any time. In radians, as `gaze`. */
-  glance(turn: number, up: number): void;
+  /** Turn the player toward something, and up at it, once. They can look away at any time. In radians, as `gaze`. `aside` looks past it, and less so on a narrow screen. */
+  glance(turn: number, up: number, aside?: number): void;
   /** Turn the whole view over, by this much, in radians. A world says so again for each frame. */
   roll(turn: number): void;
 }

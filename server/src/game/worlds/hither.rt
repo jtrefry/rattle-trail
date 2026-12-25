@@ -232,7 +232,8 @@ static MOMENTS: [Moment; 12] = [
         wobble: "they took the good rock",
         hint: "Above the Tide Stairs is a stone that a family has leaned on.",
         shown: "family-stone",
-        ..moment("family", Kind::Story, at(364.0, 62.0))
+        range: 2.4,
+        ..moment("family", Kind::Story, at(365.4, 58.8))
     },
     // Nobody can take a snake through a ring, so nobody goes through. It has no
     // button, because both hands are on the staff.
@@ -340,7 +341,8 @@ pub fn things() -> Vec<Thing> {
         thing("notes", at(466.0, -0.5), 0.0),
         thing("nest", NEST, 0.0),
         thing("curtain", at(38.0, 19.0), 0.0),
-        thing("family-stone", at(364.0, 60.5), 0.5),
+        // Its face is to the trail, and to the suns until the afternoon.
+        Thing { turn: 2.44, ..thing("family-stone", at(364.0, 60.5), 0.5) },
         thing("stairs", STAIRS, 0.0),
         // Old reefs round the lagoon, and one tree in it. Whoever comes
         // through the ring sees the other world between them.

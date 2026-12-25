@@ -330,7 +330,7 @@ A scene may ask something of a hiker, or bring somebody who is not a player. A w
 - `{id,extra:{look,x,z}}` is somebody who is on no list. `dress(object)` runs once, for a cap or a toolbox. `height` and `turn` let them stand where nobody can.
 - `faces` turns either of them toward a point.
 
-`stage.glance(turn,up)` turns the player's view slowly toward something, once. It stops for whoever looks elsewhere, so nobody loses the view. `stage.roll(turn)` turns the whole view over for this one frame. Give it back at once to anybody who moves, and never turn it slowly for `now.still`. `sound.shake(loud,side,speed)` is one shake of a rattle, from the left or the right.
+`stage.glance(turn,up,aside)` turns the player's view slowly toward something, once, or a little past it, so that they do not stand in front of it. It stops for whoever looks elsewhere, so nobody loses the view. `stage.roll(turn)` turns the whole view over for this one frame. Give it back at once to anybody who moves, and never turn it slowly for `now.still`. `sound.shake(loud,side,speed)` is one shake of a rattle, from the left or the right.
 
 A scene can be seen from another world too: `overhead` in `worlds.rt` names the one that hangs over this one. Its scenes come as `hither/introduced`, with the same steps. In the rules, `takes("hands",1.5)` is the second when a scene takes the snake that a hiker holds.
 

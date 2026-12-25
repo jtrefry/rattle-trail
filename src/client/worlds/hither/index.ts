@@ -17,7 +17,7 @@ import { bedsOf, greenDots, keepersOf } from "./gardens.ts";
 import { handle } from "./handle.ts";
 import { bigLamp } from "./lamp.ts";
 import { lightLamps } from "./lamps.ts";
-import { garden, looker, postSnail } from "./life.ts";
+import { garden, looker, makesRoom, postSnail } from "./life.ts";
 import { noticeStone } from "./notes.ts";
 import { nestStone, penPals } from "./penpals.ts";
 import { HOOP, SERPENT, ZIGZAG } from "./sign.ts";
@@ -106,7 +106,7 @@ function build(stage: Stage) {
 
   const sown=crop(stage,SERPENT_BED,SERPENT), bar=handle(stage,{x:X,z:0}), flash=bigLamp(stage,{x:X,z:0},"hither",bar);
   const introduce=penPals(stage,sky.theirs,POST,NEST), lamps=lightLamps(stage,"hither",bar), dots=greenDots(stage,"hither");
-  const sleep=lateShift(stage,CURTAIN), over=ceiling(stage,STAIRS,SEA,GAZE);
+  const sleep=lateShift(stage,CURTAIN), over=ceiling(stage,STAIRS,SEA,GAZE), room=makesRoom(stage);
   return (now: Now)=>{
     sky.follow(now);
     drift(now.time);
@@ -120,5 +120,6 @@ function build(stage: Stage) {
     lamps(now);
     dots(now);
     bar.follow(now);
+    room(now);
   };
 }
