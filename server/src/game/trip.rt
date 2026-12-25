@@ -209,7 +209,7 @@ fn ends_it_for(player: &Player, door: &Door) -> bool {
 }
 
 /// Where somebody comes out in `world`.
-fn arrival(world: &World, from: &str) -> Option<Pt> {
+pub fn arrival(world: &World, from: &str) -> Option<Pt> {
     let back = world.rings.iter().find(|ring| ring.doors.iter().any(|door| door.to == from));
     let middle = match (world.far, back.or(world.rings.first())) {
         (Some(far), _) => far.camp,

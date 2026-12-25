@@ -706,6 +706,8 @@ async function openSession() {
 }
 
 async function start() {
+  const snake=was;
+  was=undefined;
   const error = $("gate-error");
   error.hidden = true;
   audio.unlock();
@@ -735,7 +737,7 @@ async function start() {
       name: $("name").value,
       role,
       start: Number($("start-point").value),
-      snakeId: $("snake-choice").value,
+      snakeId: snake ?? $("snake-choice").value,
     };
     send(join);
     let ping=0;
@@ -760,17 +762,20 @@ async function start() {
     const playing=!play.hidden && !you?.finished;
     // Without a word from the server, it crashed or the network did.
     const gone=playing && (code===RESTART || code===1006);
+    const snake=you?.snake?.id;
     if (playing) returnToCamp(code===RESTART ? "The trail stops for a moment, and keeps your place. No need to press anything." : gone ? "Lost the trail. Looking for it. No need to press anything." : "Connection lost. Start again when ready.");
     $("start").disabled = false;
     $("start").textContent = startLabel();
-    if (gone) goOn();
+    if (gone) goOn(snake);
   });
 }
 
 /** What the server closes a socket with when it stops to start again. */
 const RESTART=1012;
+/** The snake that somebody was when the server went away. The list at the camp may not have it. */
+let was: string | undefined;
 /** Wait for the server, and go on as soon as it is there. Whoever does something else meanwhile is left alone. */
-async function goOn() {
+async function goOn(snake?: string) {
   const words=$("gate-error").textContent;
   let tries=0;
   while (tries<200) {
@@ -779,7 +784,10 @@ async function goOn() {
     if (document.hidden) continue;
     tries++;
     if (gate.hidden || trail || $("gate-error").hidden || $("gate-error").textContent!==words || document.querySelector("dialog[open]")) return;
-    if (await api("GET /config").then(()=>true,()=>false)) return start();
+    if (await api("GET /config").then(()=>true,()=>false)) {
+      was=snake;
+      return start();
+    }
   }
   showGateError("The trail is still away. Try again in a while.");
 }

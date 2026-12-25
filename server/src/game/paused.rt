@@ -19,13 +19,16 @@ use super::ground::water_mode;
 use super::health::Dosed;
 use super::pack::stow;
 use super::state::{Game, Key, Player, Species};
-use super::trip::{Kept, KeptWatch};
+use super::trip::{arrival, Kept, KeptWatch};
 use super::util::pt;
 use super::worlds::of;
 
 /// A row waits as long as a guest's cookie does. After that nobody can come
 /// back for it.
 const WAITS_MS: f64 = 400.0 * 24.0 * 60.0 * 60_000.0;
+
+/// Seconds of air beyond the way home, for whoever a stop set down.
+const TO_LOOK_AROUND: f64 = 15.0;
 
 /// What one form of a player has earned and found.
 #[derive(Clone, Debug, PartialEq, FromJson, ToJson)]
@@ -76,6 +79,8 @@ pub struct Paused {
     sunshade: bool,
     /// A great leaf to fly with, in their hands or over them.
     leaf: bool,
+    /// In the air, on a creature, or held up by a scene.
+    carried: bool,
     camping: Camping,
     furthest: f64,
     crawled: f64,
@@ -119,6 +124,7 @@ impl Player {
             lamp: self.gear.lamp,
             sunshade: self.gear.open,
             leaf: self.leaf,
+            carried: self.airborne() || self.along.is_some() || self.held_up.is_some(),
             camping: Camping {
                 cuts: self.kit.cuts,
                 tools: self.kit.tools,
@@ -237,8 +243,24 @@ impl Game {
         (at < self.paused.len()).then(|| self.paused.remove(at))
     }
 
-    /// Go on as if the server had never stopped. Whoever comes back in their
-    /// other form starts where that form starts, with all they had.
+    /// Whoever was carried somewhere never chose to walk home from there, so
+    /// they have the air to do it, or are home already.
+    fn set_down(&mut self, key: Key) {
+        let now = self.now;
+        let Some(player) = self.player_mut(key) else { return };
+        let need = player.way_home(player.b.at) + TO_LOOK_AROUND;
+        let camp = arrival(of(player.b.at), "");
+        let Some(trip) = player.trip.as_mut() else { return };
+        if need <= trip.most {
+            trip.air = trip.air.max(need);
+        } else if let Some(camp) = camp {
+            player.arrive(camp, now);
+        }
+    }
+
+    /// Go on as if the server had never stopped. Whoever comes back to the
+    /// valley in their other form starts where that form starts, with all they
+    /// had. On a far world both walk the same ground.
     pub fn unpause(&mut self, key: Key, row: Paused) {
         let now = self.now;
         let Some(player) = self.player_mut(key) else { return };
@@ -246,7 +268,7 @@ impl Game {
         let same = row.snake != player.hiker();
         let at = pt(row.trip.x, row.trip.z);
         let there = of(at).id == row.world && (self.rings_open || of(at).far.is_none());
-        if !same || !there {
+        if !there || !same && of(at).far.is_none() {
             return self.notice(key, "The trail stopped while you were out. What you carried is still yours");
         }
         let (lamp, sunshade, leaf) = (row.lamp, row.sunshade, row.leaf);
@@ -259,6 +281,10 @@ impl Game {
         if let Some(trip) = player.trip.as_mut() {
             trip.empty_again(&row.emptied);
         }
+        if row.carried {
+            self.set_down(key);
+        }
+        let Some(player) = self.player_mut(key) else { return };
         // A hatchling stays near wherever it is.
         let at = player.b.at;
         if player.newborn() {
@@ -279,6 +305,7 @@ mod tests {
     use crate::game::ground::{blocked, Role};
     use crate::game::kit::testing::*;
     use crate::game::moments::Moment;
+    use crate::game::rides::footing;
     use crate::game::store::{write_batch, Store};
     use crate::game::trail::Known;
     use crate::game::util::{dist, Pt, Rng};
@@ -414,12 +441,20 @@ mod tests {
         same(&all_of(&game, 1), &was);
         assert_eq!(at(&game, 1), place);
         assert!(!game.player(1).unwrap().hiker());
-        // Whoever would rather be a hiker now has everything, at the start.
+        // Whoever would rather be a hiker now is one there, with everything.
         let mut game = stop(game, 3.0);
         join(&mut game, 1, "Ann", "hiker");
+        assert_eq!(at(&game, 1), place);
         let player = game.player(1).unwrap();
         assert_eq!((player.run.satchel.len(), player.away.satchel.len(), player.score), (2, 1, 120.0));
-        assert!(of(player.b.at).far.is_none() && player.trip.is_none() && player.run.packed("wrap"));
+        assert!(player.trip.is_some() && player.run.packed("wrap"));
+        // In the valley a hiker starts at a trailhead.
+        let player = game.player_mut(1).unwrap();
+        (player.trip, player.b.at) = (None, pt(-60.0, 40.0));
+        let mut game = stop(game, 3.0);
+        join(&mut game, 1, "Ann", "snake");
+        let player = game.player(1).unwrap();
+        assert!(player.b.at.x > 0.0 && player.away.satchel.len() == 2 && player.run.packed("wrap"));
     }
 
     #[test]
@@ -448,7 +483,7 @@ mod tests {
 
     /// Where somebody stands after a stop: on open ground, close to where
     /// they were, and with their finds.
-    fn stands(game: Game, near: f64, what: &str) {
+    fn stands(game: Game, near: f64, what: &str) -> Game {
         let (was, world) = (at(&game, 1), of(at(&game, 1)));
         let leaf = game.player(1).unwrap().leaf;
         let mut game = stop(game, 1.0);
@@ -460,6 +495,19 @@ mod tests {
         assert!(player.b.up(game.now) == 0.0 && !player.airborne() && player.along.is_none() && player.climbs().is_none(), "{what}");
         assert_eq!(player.run.satchel.len(), 2, "{what}");
         assert!(player.run.packed("rope") && player.leaf == leaf, "{what}");
+        game
+    }
+
+    /// The same for somebody who was carried there, with next to no air left.
+    fn gets_home(mut game: Game, near: f64, what: &str) {
+        let trip = game.player_mut(1).unwrap().trip.as_mut().unwrap();
+        (trip.air, trip.most) = (3.0, 300.0);
+        let camp = of(at(&game, 1)).far.unwrap().camp;
+        let far = dist(at(&game, 1), camp);
+        let game = stands(game, near.max(far), what);
+        let player = game.player(1).unwrap();
+        let home = dist(player.b.at, camp) < 12.0;
+        assert!(home || player.trip.as_ref().unwrap().air > player.way_home(player.b.at) + 10.0, "{what}: too little air");
     }
 
     /// Ann, with a rope, at a place on another world.
@@ -477,13 +525,30 @@ mod tests {
         for world in WORLDS {
             let (Some(far), Some(site)) = (world.far, world.site()) else { continue };
             // On a creature, all through a year.
-            for ride in far.rides {
+            for (i, ride) in far.rides.iter().enumerate() {
+                let mut rode = 0;
                 for hour in 0..12 {
                     let now = 1_800_000_000_000.0 + world.year * f64::from(hour) / 12.0;
-                    let mut game = over(site.creature(ride.which, now));
-                    game.now = now;
-                    stands(game, 30.0, &format!("on a creature of {}", world.id));
+                    let ground = |game: &Game| footing(world, site.creature(ride.which, game.now), Role::Hiker, game.now);
+                    let what = format!("on a creature of {}", world.id);
+                    let ride = || {
+                        let mut game = over(world.far.unwrap().camp);
+                        game.now = now;
+                        let at = ground(&game);
+                        let player = game.player_mut(1).unwrap();
+                        (player.b.at, player.leaf) = (at, false);
+                        player.trip.as_mut().unwrap().skip(now - 1_800_000_000_000.0);
+                        ask(&mut game, 1, &format!("{{\"type\":\"play\",\"what\":\"along\",\"value\":{i}}}"));
+                        wait(&mut game, 2.0);
+                        game
+                    };
+                    stands(ride(), 30.0, &what);
+                    if ride().player(1).unwrap().along.is_some() {
+                        rode += 1;
+                        gets_home(ride(), 30.0, &what);
+                    }
                 }
+                assert!(rode > 0, "nobody rode {i} on {}", world.id);
             }
             // On a rope, on its way up or down, and on the ledge.
             for ledge in world.outdoors().ledges {
@@ -515,7 +580,7 @@ mod tests {
             let mut game = over(at);
             let now = game.now;
             game.player_mut(1).unwrap().b.flight = Some(Flight::new(Wing::Leaf, 60.0, 0.0, now));
-            stands(game, 900.0, &format!("over {at:?}"));
+            gets_home(game, 30.0, &format!("over {at:?}"));
         }
     }
 

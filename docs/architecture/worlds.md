@@ -183,7 +183,7 @@ To see something old, stop the practice server, make its `since` smaller in `las
 
 Everybody who is playing is written down once a second, in `paused.rt`, and goes on from there after a stop or a crash. So whatever a rule puts on a player that they would miss belongs in `Paused`: a find, a thing from the pack, how much air is left, a bite. A new field has to be an `Option`, or older rows are refused.
 
-- **Not where they were in the middle of something.** Whoever was on a creature, on a rope, in the air, or held up by a scene stands on the ground close by. `go_on` in `trip.rt` finds the spot, and a test tries it for every creature, ledge, and moment of every world.
+- **Not where they were in the middle of something.** Whoever was on a creature, on a rope, in the air, or held up by a scene stands on the ground close by. `go_on` in `trip.rt` finds the spot, and a test tries it for every creature, ledge, and moment of every world. Whoever was carried there never chose to walk home from it, so they get the air to do it, or stand at the camp.
 - **Not what belongs to the hour.** Great events, scenes, glints, and wild snakes start again.
 
 ### Voices that carry
