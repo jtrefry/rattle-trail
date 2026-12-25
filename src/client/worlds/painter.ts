@@ -12,8 +12,8 @@ import type { Place } from "../music.ts";
 export interface Painter {
   /** How high the ground is. It is only for show: the server's world is flat. */
   height(x: number, z: number): number;
-  /** Set `color` to the color of the ground. */
-  soil(x: number, z: number, color: THREE.Color): void;
+  /** Set `color` to the color of the ground. A world without it lays a floor of its own. */
+  soil?(x: number, z: number, color: THREE.Color): void;
   /** The color of a trail. */
   trail: number;
   /** How the light is now. */

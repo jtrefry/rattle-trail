@@ -16,7 +16,7 @@ export const WIDE=.8, HIGH=2.7;
 /** How deep the servers stand behind the frame. */
 const DEEP=.09;
 /** Plain racks come in this many kinds. */
-export const KINDS=6;
+export const KINDS=8;
 /** Lights on each rack. */
 const LIGHTS=16;
 
@@ -87,8 +87,31 @@ function drawRack(pen: CanvasRenderingContext2D,kind: number) {
         box("#717c83",32+w*k+w*.62,y+7,2,high-14);
       }
     } else for (let v=0;v<Math.floor((high-6)/6);v++) for (let k=0;k<42;k++) box("#0d1012",34+6*k+(v%2)*3,y+5+6*v,3.4,3.4);
+    // Somebody wrote on every one of them what it is for.
+    box("#cfd6d8",22,y+3,13,5);
+    if (units>1 && speck(i,kind+20)<.3) {
+      box("#0c1a1c",FACE-92,y+8,58,16);
+      for (let k=0;k<7;k++) box(kind%2 ? "#ffb656" : "#5fe0c8",FACE-88+7*k,y+12,4+speck(k,i)*2,8);
+    }
     y+=units*25;
   }
+  if (kind===1) {
+    // Behind a door of dark glass, with a blue light inside.
+    const inside=pen.createLinearGradient(0,0,0,TALL);
+    inside.addColorStop(0,"#2f8fc870"); inside.addColorStop(.5,"#12384a60"); inside.addColorStop(1,"#2f8fc868");
+    pen.fillStyle=inside; pen.fillRect(12,8,FACE-24,TALL-60);
+    pen.fillStyle="#ffffff10"; pen.beginPath(); pen.moveTo(60,8); pen.lineTo(150,8); pen.lineTo(FACE-40,TALL-52); pen.lineTo(FACE-150,TALL-52); pen.fill();
+    box("#aab3b8",FACE-26,480,6,120);
+  }
+  if (kind===3) {
+    // Half of it is still to come.
+    box("#07090a",16,560,FACE-32,330);
+    for (const x of [24,FACE-32]) for (let k=0;k<16;k++) box("#4c565c",x,570+20*k,7,9);
+    pen.lineWidth=5; pen.strokeStyle="#3d7fb5";
+    pen.beginPath(); pen.moveTo(210,556); pen.bezierCurveTo(230,680,150,700,170,800); pen.stroke();
+    box("#c9d0d3",162,798,16,24);
+  }
+  if (kind===5) for (let k=0;k<9;k++) { box("#59636a",16,40+112*k,FACE-32,3); for (let u=0;u<4;u++) box("#8b959b",44+66*u,58+112*k,34,5); }
   box("#171c1f",0,TALL-46,FACE,46);
   if (kind===TANGLED) {
     pen.lineWidth=5;

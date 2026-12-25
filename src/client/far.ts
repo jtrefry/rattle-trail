@@ -155,6 +155,7 @@ function buildWorld(realm: Realm,painter: Painter,lights: Lights,sound: Sound,st
   }
   /** Build what is missing near the player, nearest first, and let go of what is far. */
   function lay(at: Spot,reach: number,most: number) {
+    if (!painter.soil) return;
     const wanted: [away: number, i: number, j: number][]=[];
     const spread=Math.ceil(reach/TILE), ci=Math.floor(at.x/TILE), cj=Math.floor(at.z/TILE);
     for (let i=ci-spread;i<=ci+spread;i++) for (let j=cj-spread;j<=cj+spread;j++) {
@@ -368,7 +369,7 @@ function makeTile(i: number,j: number,painter: Painter,trails: [number, number, 
   for (let v=0;v<DOTS;v++) for (let u=0;u<DOTS;u++) {
     // The edge dots of two squares lie on the same line.
     const x=x0+TILE*u/(DOTS-1), z=z0+TILE*(1-v/(DOTS-1)), n=4*(v*DOTS+u);
-    painter.soil(x,z,color);
+    painter.soil?.(x,z,color);
     let away=Infinity;
     for (const trail of near) away=Math.min(away,toLine(x,z,trail));
     if (away<2.5) color.lerp(worn,.85*(1-THREE.MathUtils.smoothstep(away+.45*noise(x*.7,z*.7),.6,2)));

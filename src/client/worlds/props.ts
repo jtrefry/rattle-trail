@@ -362,22 +362,3 @@ export function airWell(color=0x9fe8da): Source {
     shimmer.scale.y=1+.08*Math.sin(time*1.1);
   }};
 }
-
-/** Hills on the horizon, for the sky. Set its color for each frame, a little darker than the haze. */
-export function skyline(high: number, seed: number, rough=1): THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial> {
-  const around=180, points: number[]=[], faces: number[]=[];
-  for (let i=0;i<=around;i++) {
-    const turn=2*Math.PI*i/around, x=140*Math.sin(turn), z=140*Math.cos(turn);
-    // Taken from a circle in the noise, so that the two ends meet.
-    const top=high*Math.max(.08,.45+.75*hills(seed+rough*3*Math.sin(turn),seed-rough*3*Math.cos(turn),4));
-    points.push(x,-8,z, x,top,z);
-    if (i<around) faces.push(2*i,2*i+1,2*i+2, 2*i+1,2*i+3,2*i+2);
-  }
-  const shape=new THREE.BufferGeometry();
-  shape.setAttribute("position",new THREE.Float32BufferAttribute(points,3));
-  shape.setIndex(faces);
-  const mesh=new THREE.Mesh(shape,new THREE.MeshBasicMaterial({side:THREE.DoubleSide,fog:false,depthWrite:false,depthTest:false}));
-  mesh.renderOrder=-17;
-  mesh.frustumCulled=false;
-  return mesh;
-}

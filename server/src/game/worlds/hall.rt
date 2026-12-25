@@ -203,6 +203,8 @@ pub fn things() -> Vec<Thing> {
     // The racks to the south look the other way.
     let wall = |kind, x: f64, turn: f64| Thing { turn, ..thing(kind, at(x, if turn > 0.0 { WALL } else { -WALL }), 0.0) };
     vec![
+        // Eleven racks wide, beside the ring.
+        wall("window", -8.0, 0.0),
         wall("robot-rack", 9.6, 0.0),
         wall("slot-rack", 14.4, 0.0),
         wall("snake-rack", 24.0, 0.0),

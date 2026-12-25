@@ -9,9 +9,10 @@
 import * as THREE from "three";
 import { speck } from "../painter.ts";
 import type { Now, Painter, Stage } from "../painter.ts";
-import { matte, put } from "../props.ts";
+import { limb, matte, put, swarm, weld } from "../props.ts";
 import { drawScreen, drawSlot, HIGH, KINDS, oddRacks, picture, rackLights, rackLook, rackShape, shelfSnake, takes, TANGLED, WIDE } from "./racks.ts";
 import { robot } from "./robot.ts";
+import { ACROSS, beat, windowRack } from "./window.ts";
 
 /** Racks stand this far from the middle, and the ceiling this high. */
 const WALL=3.6, CEILING=3.3;
@@ -24,8 +25,6 @@ const WHITE=0xe6ecee;
 
 export const hall: Painter={
   height:()=>0,
-  // The floor that `build` lays covers this.
-  soil(_x,_z,color) { color.setHex(0xc9cfd1); },
   trail:0xc9cfd1,
   light:()=>({
     sun:0xffffff,strength:1.5,from:[5,30,4],
@@ -39,6 +38,8 @@ export const hall: Painter={
     ...oddRacks,
     // Drawn as a creature, because it moves. This is only where not to walk.
     robot:()=>new THREE.Group(),
+    // Drawn by `build`, because the floor shows it too.
+    window:()=>new THREE.Group(),
     trolley() {
       const one=new THREE.Group(), steel=matte(0xaab3b8,{roughness:.4,metalness:.3});
       for (const y of [.22,.62]) put(one,new THREE.BoxGeometry(.6,.03,.5),steel,0,y,0);
@@ -104,7 +105,7 @@ function strip(parent: THREE.Object3D,wide: number,material: THREE.Material,x: n
   return mesh;
 }
 
-function build({realm,group,sound}: Stage) {
+function build({realm,group,sound,phone}: Stage) {
   const room=new THREE.Group();
   group.add(room);
   const tiles=picture(768,1152,pen=>{
@@ -126,39 +127,86 @@ function build({realm,group,sound}: Stage) {
     for (const i of [1,4]) { pen.fillStyle="#ffffff"; pen.fillRect(i*128+10,3*128,108,3*128); }
   });
   for (const map of [tiles,over]) map.wrapS=THREE.RepeatWrapping;
-  strip(room,2*WALL,new THREE.MeshStandardMaterial({map:tiles,roughness:.32}),0,.02,0,-Math.PI/2);
   strip(room,2*WALL,new THREE.MeshBasicMaterial({map:over,toneMapped:false}),0,CEILING,0,Math.PI/2);
+  const long=2*REACH*WIDE, run=(shape: THREE.BufferGeometry,look: THREE.Material,y: number,z: number)=>{
+    const mesh=put(room,shape,look,0,y,z);
+    mesh.castShadow=mesh.frustumCulled=false;
+    return mesh;
+  };
   for (const side of [-1,1]) {
     // Where the drawing stops there is only haze, and more hall behind it.
     const end=put(room,new THREE.PlaneGeometry(2*WALL,CEILING),new THREE.MeshBasicMaterial({color:WHITE,toneMapped:false}),side*(REACH*WIDE-1),CEILING/2,0);
     end.rotation.y=-side*Math.PI/2;
     end.castShadow=false;
-    const wall=strip(room,CEILING-HIGH,matte(0xf0f3f3),0,(HIGH+CEILING)/2,side*WALL,0);
+    const wall=strip(room,CEILING-HIGH,matte(0xf0f3f3,{roughness:.5}),0,(HIGH+CEILING)/2,side*WALL,0);
     if (side>0) wall.rotation.y=Math.PI;
     // The fiber runs along the top, in yellow, as it always does.
-    const duct=put(room,new THREE.BoxGeometry(2*REACH*WIDE,.1,.16),matte(0xe3b23a,{roughness:.6}),0,HIGH+.14,side*(WALL-.2));
-    duct.castShadow=false;
-    duct.frustumCulled=false;
+    run(new THREE.BoxGeometry(long,.1,.16),matte(0xe3b23a,{roughness:.5}),HIGH+.14,side*(WALL-.2));
+    // Cold water goes one way, and comes back warm the other way.
+    for (const [away,color] of [[.52,0x4f86a8],[.72,0xb0604a]] as const) run(new THREE.CylinderGeometry(.055,.055,long,10,1,true).rotateZ(Math.PI/2),matte(color,{roughness:.45}),CEILING-.16,side*(WALL-away));
+    for (const away of [1.06,1.34]) run(new THREE.BoxGeometry(long,.05,.02),matte(0xaab3b8,{roughness:.4,metalness:.3}),CEILING-.3,side*(WALL-away));
   }
+  // Only as far as the haze lets anybody see them. What repeats in each bay: hangers, the rungs of the cable trays, and the cables on them.
+  const steel=matte(0xaab3b8,{roughness:.4,metalness:.3}), fittings=new THREE.Group(), bays=phone ? 16 : 28;
+  for (const side of [-1,1]) {
+    for (let i=0;i<8;i++) put(fittings,new THREE.BoxGeometry(.03,.02,.28),steel,-BAY/2+.6*i,CEILING-.31,side*(WALL-1.2));
+    for (const x of [-1.2,1.2]) {
+      put(fittings,new THREE.BoxGeometry(.03,.03,1),steel,x,CEILING-.34,side*(WALL-.95));
+      for (const away of [.44,1.42]) put(fittings,new THREE.CylinderGeometry(.008,.008,.36,3,1,true),steel,x,CEILING-.17,side*(WALL-away));
+    }
+    for (let k=0;k<5;k++) {
+      // A cable lies in the tray as it was thrown there, and ends each bay where the next one begins.
+      const lies=(x: number)=>[x,CEILING-.275+.012*(k%2),side*(WALL-1.1-.05*k-.018*Math.sin(2*Math.PI*x/BAY+k))] as [number, number, number];
+      put(fittings,limb([-.5,-.25,0,.25,.5].map(x=>lies(x*BAY)),.014,.014,3,5),matte([0x3d7fb5,0x4c9a6a,0xd8a531,0x2b3338,0xc9d0d3][k]!));
+    }
+    // One of them goes down into a rack.
+    put(fittings,limb([[.9*side,CEILING-.27,side*(WALL-1.12)],[1.2*side,CEILING-.3,side*(WALL-.8)],[1.22*side,HIGH+.16,side*(WALL-.36)],[1.2*side,HIGH-.02,side*(WALL-.04)]],.02,.02,4,7),matte(0x3d7fb5)).castShadow=false;
+  }
+  for (const node of weld(fittings).children) {
+    const {geometry,material}=node as THREE.Mesh, all=swarm(room,geometry,material as THREE.Material,bays);
+    for (let i=0;i<bays;i++) all.place(i,(i-bays/2)*BAY,0,0);
+  }
+  // The floor is polished every night, by something. Below it is everything once more, upside down.
+  const under=new THREE.Group();
+  under.scale.y=-1;
+  group.add(under);
+  const image=room.clone();
+  under.add(image);
+  const polished=new THREE.MeshStandardMaterial({map:tiles,roughness:.32,transparent:true});
+  polished.onBeforeCompile=shader=>{
+    // The flatter somebody looks at it, the more it shows.
+    shader.fragmentShader=shader.fragmentShader.replace("#include <opaque_fragment>","diffuseColor.a=mix(.46,.93,pow(abs(dot(normalize(vViewPosition),normal)),.42));\n#include <opaque_fragment>");
+  };
+  strip(room,2*WALL,polished,0,.02,0,-Math.PI/2);
 
   const most=4*REACH+4, lights=rackLights(), seeds=new THREE.InstancedBufferAttribute(new Float32Array(most),1);
   lights.shape.setAttribute("seed",seeds);
   const many=(shape: THREE.BufferGeometry,look: THREE.Material)=>{
     const mesh=new THREE.InstancedMesh(shape,look,most);
-    mesh.frustumCulled=false;
+    // The floor shows a few more: plain ones, below those that are not.
+    const twin=new THREE.InstancedMesh(shape,look,most);
+    twin.instanceMatrix=mesh.instanceMatrix;
+    mesh.frustumCulled=twin.frustumCulled=false;
     group.add(mesh);
-    return mesh;
+    under.add(twin);
+    return {mesh,twin};
   };
   const racks=Array.from({length:KINDS},(_,kind)=>many(rackShape(kind),rackLook())), sparks=many(lights.shape,lights.look);
 
   // Where a rack that is not like the others stands, there is no plain one.
   const middle=realm.camp.x, around=Math.round((realm.loops ?? 0)/WIDE);
   const round=(i: number)=>((i%around)+around)%around;
-  const odd=new Set<string>();
+  const odd=new Map<string, string>();
   const find=(kind: string)=>realm.things.find(one=>one.kind===kind)!.at[0]!;
-  for (const kind of Object.keys(oddRacks)) {
-    const [x,z]=find(kind), first=Math.round((x-middle)/WIDE)-(takes(kind)-1)/2;
-    for (let i=0;i<takes(kind);i++) odd.add(round(first+i)+(z<0 ? "north" : "south"));
+  for (const kind of [...Object.keys(oddRacks),"window"]) {
+    const [x,z]=find(kind), many=kind==="window" ? ACROSS : takes(kind), first=Math.round((x-middle)/WIDE)-(many-1)/2;
+    for (let i=0;i<many;i++) odd.set(round(first+i)+(z<0 ? "north" : "south"),kind);
+  }
+  const [glassX,glassZ]=find("window");
+  for (const parent of [group,under]) {
+    const glass=windowRack(glassX,HAZE,WHITE);
+    glass.position.set(glassX,0,glassZ);
+    parent.add(glass);
   }
 
   const place=new THREE.Matrix4(), north=new THREE.Matrix4(), south=new THREE.Matrix4().makeRotationY(Math.PI);
@@ -166,18 +214,21 @@ function build({realm,group,sound}: Stage) {
   function stock(at: number) {
     const counts=racks.map(()=>0);
     let n=0;
-    for (let i=6*at-REACH;i<=6*at+REACH;i++) for (const side of ["north","south"]) {
-      const own=round(i);
-      if (odd.has(own+side)) continue;
-      const seed=speck(own,side==="north" ? 1 : 2), kind=seed<.05 ? TANGLED : Math.floor(speck(own,side==="north" ? 3 : 4)*TANGLED);
-      place.copy(side==="north" ? north : south).setPosition(middle+i*WIDE,0,side==="north" ? -WALL : WALL);
-      racks[kind]!.setMatrixAt(counts[kind]!++,place);
-      sparks.setMatrixAt(n,place);
-      seeds.setX(n++,seed);
+    for (const plain of [true,false]) {
+      for (let i=6*at-REACH;i<=6*at+REACH;i++) for (const side of ["north","south"]) {
+        const own=round(i), other=odd.get(own+side);
+        if (plain===Boolean(other) || other==="window") continue;
+        const seed=speck(own,side==="north" ? 1 : 2), kind=seed<.05 ? TANGLED : Math.floor(speck(own,side==="north" ? 3 : 4)*TANGLED);
+        place.copy(side==="north" ? north : south).setPosition(middle+i*WIDE,0,side==="north" ? -WALL : WALL);
+        racks[kind]!.mesh.setMatrixAt(counts[kind]!++,place);
+        sparks.mesh.setMatrixAt(n,place);
+        seeds.setX(n++,seed);
+      }
+      racks.forEach(({mesh,twin},kind)=>{ (plain ? mesh : twin).count=counts[kind]!; });
+      (plain ? sparks.mesh : sparks.twin).count=n;
     }
-    racks.forEach((mesh,kind)=>{ mesh.count=counts[kind]!; mesh.instanceMatrix.needsUpdate=true; });
-    sparks.count=n;
-    sparks.instanceMatrix.needsUpdate=seeds.needsUpdate=true;
+    for (const {mesh} of [...racks,sparks]) mesh.instanceMatrix.needsUpdate=true;
+    seeds.needsUpdate=true;
   }
 
   const snake=shelfSnake(), [snakeX,snakeZ]=find("snake-rack"), bed=new THREE.Group();
@@ -191,11 +242,11 @@ function build({realm,group,sound}: Stage) {
     const next=Math.round((focus.x-middle)/BAY);
     if (next!==bay) {
       bay=next;
-      room.position.x=middle+bay*BAY;
+      room.position.x=image.position.x=middle+bay*BAY;
       stock(bay);
     }
     seconds+=dt;
-    lights.look.uniforms.time!.value=time;
+    lights.look.uniforms.time!.value=beat.value=time;
     drawScreen(now,seconds);
     snake.tick(now,sound,Math.hypot(focus.x-snakeX,focus.z-snakeZ));
 
