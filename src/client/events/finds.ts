@@ -8,7 +8,6 @@ import { matte, painted, put } from "../worlds/props.ts";
 import { leaves } from "../worlds/cover.ts";
 import { sail } from "../worlds/vesper/land.ts";
 import { hummer } from "./hum.ts";
-import { letter } from "./letters.ts";
 
 const make=(fill: (group: THREE.Group) => void)=>()=>{ const group=new THREE.Group(); fill(group); return group; };
 
@@ -40,11 +39,14 @@ export const finds: Record<string, () => THREE.Object3D>={
   }),
   hummer:make(group=>{ const one=hummer(); one.scale.setScalar(.52); one.position.y=-.1; group.add(one); }),
   lateletter:make(group=>{
-    const one=letter(.32);
+    put(group,new THREE.BoxGeometry(.32,.21,.012),matte(0xf6eeda));
+    for (let i=0;i<9;i++) for (const y of [-.1,.1]) put(group,new THREE.BoxGeometry(.024,.013,.015),matte(i%2 ? 0xd9952f : 0x3f6fb8),-.144+.036*i,y,0).rotation.z=.4;
+    put(group,new THREE.BoxGeometry(.05,.062,.004),matte(0x3f6fb8),.11,.05,.008);
+    put(group,new THREE.CircleGeometry(.017,14),matte(0xf0c46a),.11,.05,.0105);
     // Two postmarks, one from each side.
-    for (const [x,y,color] of [[.02,.05,0x33507a],[.05,-.035,0xa8552a]] as const) put(one,new THREE.TorusGeometry(.03,.004,5,20),matte(color),x,y,.03);
-    one.rotation.set(-.15,.2,.1);
-    group.add(one);
+    for (const [x,y,color] of [[.045,.05,0x33507a],[.075,-.02,0xa8552a]] as const) put(group,new THREE.TorusGeometry(.03,.0035,5,20),matte(color),x,y,.008);
+    for (const [y,wide] of [[.01,.13],[-.02,.1],[-.05,.12]] as const) put(group,new THREE.BoxGeometry(wide,.007,.003),matte(0x4a5a7a),-.13+wide/2,y,.007);
+    group.rotation.set(-.15,.2,.1);
   }),
   lampword:make(group=>{
     const brass=matte(0xc9953e,{metalness:.55,roughness:.35});

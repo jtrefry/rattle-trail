@@ -11,7 +11,8 @@ const goods=readFileSync(new URL("../server/src/game/goods.rt",import.meta.url),
 const listed=text=>[...text.matchAll(/^\s+find\("([\w-]+)", /gm)].map(found=>found[1]);
 const ids=listed(goods);
 const folder=new URL("../server/src/game/worlds/",import.meta.url);
-const far=readdirSync(folder).flatMap(file=>listed(readFileSync(new URL(file,folder),"utf8")));
+// What each far world has, and what their great events give.
+const far=[...readdirSync(folder).map(file=>new URL(file,folder)),new URL("../server/src/game/wonders.rt",import.meta.url)].flatMap(file=>listed(readFileSync(file,"utf8")));
 
 test("every find has a look of its own",()=>{
   assert.equal(ids.length,60);

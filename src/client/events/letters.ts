@@ -33,7 +33,7 @@ function envelope() {
   }
   return front;
 }
-export function letter(wide=.62) {
+function letter(wide=.62) {
   const one=new THREE.Group(), paper=new THREE.MeshStandardMaterial({map:envelope(),roughness:.8,side:THREE.DoubleSide,emissive:0xfff2d8,emissiveMap:envelope(),emissiveIntensity:.35});
   const sheet=put(one,new THREE.PlaneGeometry(wide,wide*.66,4,1),paper), at=sheet.geometry.attributes.position!;
   // A little bent, as a letter that has fallen this far would be.
