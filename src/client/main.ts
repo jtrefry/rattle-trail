@@ -41,7 +41,7 @@ import { directionArrow, updateCompass, drawMap, drawPlayer, recordSurvey } from
 import { drawRealm, setupFar } from "./far-hud.ts";
 import { makeSteps } from "./company.ts";
 import { PAINTERS } from "./worlds/index.ts";
-import { setClock, trailTime } from "./clock.ts";
+import { catchUp, setClock, trailTime } from "./clock.ts";
 import { hearLasting } from "./lasting.ts";
 import { hearVoice, setupVoices } from "./voices.ts";
 import { localSnake, normalizeLook, LOOK_COLORS, LOOK_BODIES, LOOK_CLOTH, LOOK_HAIRS, LOOK_SKINS } from "../look.ts";
@@ -934,6 +934,7 @@ function applyView(data: View) {
   if (role==="snake" && data.signal?.fresh && !view.signal?.fresh && world)
     audio.rattle(null,world.yaw(),true);
   you = data.you;
+  catchUp(data);
   if (changed) takeForm(you);
   if (lifted(previous)!==lifted(you)) {
     refreshHint();
