@@ -133,7 +133,7 @@ pub fn veer(world: &World, at: Pt, way: f64, dt: f64) -> f64 {
     let goal = pt(along.x - 0.3 * end.out.x, along.z - 0.3 * end.out.z);
     let turn = (goal.x * heads.z - goal.z * heads.x).atan2(dot(goal, heads));
     let most = VEERS * near(&end) * dt;
-    way + turn.clamp(-most, most)
+    way + clamp(turn, -most, most)
 }
 
 impl Player {

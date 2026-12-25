@@ -101,3 +101,4 @@ The plan is [Umbra](../umbra.md).
 | UM-913 | **Six snakes side by side** | In the darkest and the brightest light, at the usual distance, each can be picked out from its picture, and every rattle can be seen | todo | |
 | UM-914 | **The big moment** | The one on [Umbra's page](../umbra.md#the-big-moment), played as it is written there, and seen in a strip of frames | todo | |
 | UM-915 | **A picture worth sharing** | A stranger shown one picture asks where it is | todo | |
+| UM-921 | **The vents close up** | Dark blobs with brown discs. They meet the art standard from 2 meters | todo | |

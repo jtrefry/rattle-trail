@@ -80,7 +80,7 @@ The plan is [Thaw](../thaw.md).
 | TH-81 | **The first flower, and Thaw venom** | A race against the water, with others running too | todo | |
 | TH-82 | **Six finds** and Ping the Clink | Some only in winter and some only in summer | todo | |
 | TH-83 | **The Frost Tonic** | It snows in the vial, and turns to flowers in the hand. Side effect: everybody else seems slow | todo | |
-| TH-84 | **The robot's tracks** | In this year's snow, and in the oldest ice | built | proof/TH-84-tracks-old-ice.png (in the oldest ice), and the same tracks in this year's snow on the way there  |
+| TH-84 | **The robot's tracks** | In this year's snow, and in the oldest ice | built | proof/TH-84-tracks-old-ice.png (in the old ice at the foot of the Blue Stair) and TH-84-tracks-snow.png (the same tracks in this year's snow on the way there), both on foot  |
 | TH-85 | **A patch in the valley** on Thaw's year, and a clink on a cabin shelf | Both follow Thaw's clock | todo | |
 | TH-86 | **As a snake: be a shark** | Travel under the snow with only the rattle showing | todo | |
 
@@ -103,3 +103,4 @@ The plan is [Thaw](../thaw.md).
 | TH-913 | **Six snakes side by side** | In the darkest and the brightest light, at the usual distance, each can be picked out from its picture, and every rattle can be seen | todo | |
 | TH-914 | **The big moment** | The one on [Thaw's page](../thaw.md#the-big-moment), played as it is written there, and seen in a strip of frames | todo | |
 | TH-915 | **A picture worth sharing** | A stranger shown one picture asks where it is | todo | |
+| TH-921 | **The larches and the smallest tree** | Seen while reviewing S-4: from 2 meters a grown larch is smooth green lumps with loose flat diamonds, and in summer the smallest tree lies flat under the flowers. Both meet the art standard, and the smallest tree can be found in every season | todo | |

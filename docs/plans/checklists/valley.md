@@ -60,3 +60,6 @@ Home must be worth coming back to, and it starts every story. The plan is [phase
 | VA-63 | **A gift from each world** stands or happens in the valley | Vesper's green ripple and sail tree, Plume's drifting seed, Thaw's patch with its own year and the clink on the shelf, Umbra's bigger Echo cave, and the lamp of the twins | todo | |
 | VA-64 | **Beside the old valley** | Pictures from 20 spots, before and after. Nothing is worse, and anything new matches | todo | |
 | VA-65 | **On a phone, and as a snake** | A whole crossing each way, by touch | todo | |
+| VA-66 | **The valley's older animals close up** | The trout is a flat fish with a triangle for a tail, on top of the water. Old Thunder's rattle is a stack of balls. The Ghost Stag is see-through ovals and tubes from behind. All meet the art standard from 2 meters | todo | |
+| VA-67 | **The valley on a phone** | It draws up to 2.2 million triangles and 690 calls at 390 by 844. Without looking any worse, it comes as close as it can to the limit for the other worlds, and is smooth on a phone of today | todo | |
+| VA-68 | **Three bites in a few seconds by a cave** | Nobody is bitten three times before they can move | todo | |

@@ -101,3 +101,4 @@ The plan is [Plume](../plume.md). Gliding is the heart of it, so build that firs
 | PL-913 | **Six snakes side by side** | In the darkest and the brightest light, at the usual distance, each can be picked out from its picture, and every rattle can be seen | todo | |
 | PL-914 | **The big moment** | The one on [Plume's page](../plume.md#the-big-moment), played as it is written there, and seen in a strip of frames | todo | |
 | PL-915 | **A picture worth sharing** | A stranger shown one picture asks where it is | todo | |
+| PL-921 | **The comb close up** | A flat fan with rods. It meets the art standard from 2 meters | todo | |

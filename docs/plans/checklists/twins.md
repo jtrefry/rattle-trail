@@ -100,3 +100,7 @@ The plan is [Hither and Yon](../twins.md). Two worlds, one list.
 | TW-913 | **Six snakes side by side** | In the darkest and the brightest light, at the usual distance, each can be picked out from its picture, and every rattle can be seen | todo | |
 | TW-914 | **The big moment** | The one on [the twins' page](../twins.md#the-big-moment), played as it is written there, and seen in a strip of frames | todo | |
 | TW-915 | **A picture worth sharing** | A stranger shown one picture asks where it is | todo | |
+| TW-921 | **The water by Hither's camp** | Seen from (18041, -1), looking east at night: it ends in a hard straight edge and a corner in the grass. It has a shore all round | todo | |
+| TW-922 | **The big lamps from behind** | A plain gray egg stands right by each camp. They look like lamps from every side | todo | |
+| TW-923 | **Garden beds** | Flat brown discs, and on Yon two stalks grow beside the disc. They look like earth that somebody dug | todo | |
+| TW-924 | **The Post Office on Yon** | A cylinder for a neck, and black balls for eyes. It meets the art standard from 2 meters | todo | |
