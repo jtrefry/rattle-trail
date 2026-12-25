@@ -19,11 +19,11 @@ const HOMEWARD=Math.atan2(TWIN.x,TWIN.z), UPWARD=Math.asin(TWIN.y);
 
 /** Flowers from the other world. When they have air, every one of them faces home. */
 export function garden(petal: number,heart: number): Source & { show(full: boolean,now: Pick<Now, "dt" | "time">): void } {
-  const object=new THREE.Group(), stalk=matte(0x4f6b4a), leaf=painted({side:THREE.DoubleSide}), shine=painted({side:THREE.DoubleSide,emissive:petal,emissiveIntensity:.22,roughness:.55});
+  const object=new THREE.Group(), still=new THREE.Group(), stalk=matte(0x4f6b4a), leaf=painted({side:THREE.DoubleSide}), shine=painted({side:THREE.DoubleSide,emissive:petal,emissiveIntensity:.22,roughness:.55});
   const heads=Array.from({length:6},(_,i)=>{
     const turn=i*2.4, out=i ? .35+.55*speck(i,31) : 0, tall=.75+.75*speck(i,32), x=out*Math.sin(turn), z=out*Math.cos(turn);
-    put(object,limb([[x*.6,0,z*.6],[x*.75+.05,tall*.5,z*.75],[x,tall,z]],.03,.016,5,6),stalk);
-    put(object,leaves({count:4,long:.34,wide:.1,rise:.3,from:.05,to:tall*.55,root:0x2f5a44,tip:0x8fb878,seed:i}).translate(x*.72,0,z*.72),leaf).castShadow=false;
+    put(still,limb([[x*.6,0,z*.6],[x*.75+.05,tall*.5,z*.75],[x,tall,z]],.03,.016,5,6),stalk);
+    put(still,leaves({count:4,long:.34,wide:.1,rise:.3,from:.05,to:tall*.55,root:0x2f5a44,tip:0x8fb878,seed:i}).translate(x*.72,0,z*.72),leaf).castShadow=false;
     // A long row of petals, a short row in front of it, and a heart full of seeds.
     const flower=new THREE.Group(), head=new THREE.Group();
     put(flower,leaves({count:13,long:.36,wide:.12,rise:.12,root:petal,tip:heart,seed:i}).rotateX(Math.PI/2),shine);
@@ -37,7 +37,9 @@ export function garden(petal: number,heart: number): Source & { show(full: boole
     object.add(head);
     return head;
   });
-  for (let i=0;i<8;i++) put(object,rock(.19,i+70,{color:0x666c6a,top:0xa8b0a0,detail:1}),painted(),1.15*Math.sin(i*.785),.04,1.15*Math.cos(i*.785));
+  for (let i=0;i<8;i++) put(still,rock(.19,i+70,{color:0x666c6a,top:0xa8b0a0,detail:1}),painted(),1.15*Math.sin(i*.785),.04,1.15*Math.cos(i*.785));
+  // Only the heads move, so the rest is drawn in one go.
+  object.add(weld(still));
   // Good air shimmers, as it does everywhere.
   const column=new THREE.CylinderGeometry(.7,1,2.6,18,1,true), up=column.attributes.position!;
   // It fades to nothing at the top.

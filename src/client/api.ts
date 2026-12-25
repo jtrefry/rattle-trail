@@ -1306,6 +1306,8 @@ export interface Standing {
   pack: Array<string>;
   /** What was gathered for the pot. */
   bundle: Array<string>;
+  /** The worlds whose seeds are in a pocket. */
+  seeds?: Array<string> | null;
 }
 
 /** What others see of a player's rank. */
@@ -1459,7 +1461,7 @@ export interface There {
   dials: Array<number>;
   /** Where each is, and how far above the ground. */
   creatures: Array<[number, number, number]>;
-  /** Which sources of air are full, for this player. */
+  /** Which sources of air are full, for this player. From 100 on, these are the gardens that players planted, by their bed. */
   full: Array<number>;
   scenes: Array<Scene>;
   /** Which of its moments this player has had. */
@@ -1970,6 +1972,8 @@ export interface LastingThing {
   name: string;
   /** This player left it. */
   mine: boolean;
+  /** How many strangers it has helped. */
+  helped: number;
 }
 
 /** An echo, a whisper, or a flash of a lamp, on its way. */
@@ -2238,7 +2242,7 @@ const types: Record<string, Shape> = {
   Bonding: {"type":"object","properties":{"id":{"type":"string"},"ms":{"type":"number"},"duration":{"type":"number"}},"required":["id","ms","duration"]},
   Guide: {"type":"object","properties":{"owned":{"type":"array","items":{"type":"string"}},"earned":{"type":"array","items":{"type":"string"}},"clues":{"type":"array","items":{"type":"string"}},"hints":{"type":"object","additionalProperties":{"$ref":"Hint"}},"pressure":{"type":"number"}},"required":["owned","earned","clues","hints","pressure"]},
   Hint: {"type":"object","properties":{"habitat":{"anyOf":[{"type":"string"},{"type":"null"}]},"hint":{"anyOf":[{"type":"string"},{"type":"null"}]},"pattern":{"type":"string"}},"required":["pattern"]},
-  Standing: {"type":"object","properties":{"rank":{"type":"number"},"title":{"type":"string"},"into":{"type":"number"},"cost":{"type":"number"},"amber":{"type":"number"},"nerve":{"type":"number"},"satchel":{"type":"array","items":{"type":"number"}},"room":{"type":"number"},"glints":{"type":"array","items":{"type":"array","prefixItems":[{"type":"number"},{"type":"number"},{"type":"number"},{"type":"number"},{"type":"string"}]}},"pack":{"type":"array","items":{"type":"string"}},"bundle":{"type":"array","items":{"type":"string"}}},"required":["rank","title","into","cost","amber","nerve","satchel","room","glints","pack","bundle"]},
+  Standing: {"type":"object","properties":{"rank":{"type":"number"},"title":{"type":"string"},"into":{"type":"number"},"cost":{"type":"number"},"amber":{"type":"number"},"nerve":{"type":"number"},"satchel":{"type":"array","items":{"type":"number"}},"room":{"type":"number"},"glints":{"type":"array","items":{"type":"array","prefixItems":[{"type":"number"},{"type":"number"},{"type":"number"},{"type":"number"},{"type":"string"}]}},"pack":{"type":"array","items":{"type":"string"}},"bundle":{"type":"array","items":{"type":"string"}},"seeds":{"anyOf":[{"type":"array","items":{"type":"string"}},{"type":"null"}]}},"required":["rank","title","into","cost","amber","nerve","satchel","room","glints","pack","bundle"]},
   Flair: {"type":"object","properties":{"rank":{"type":"number"},"title":{"type":"string"},"trail":{"type":"string"},"pet":{"type":"string"},"mastery":{"anyOf":[{"type":"number"},{"type":"null"}]}},"required":["rank","title","trail","pet"]},
   Door: {"type":"object","properties":{"to":{"type":"string"},"name":{"type":"string"},"open":{"type":"boolean"},"here":{"type":"number"},"kit":{"anyOf":[{"type":"boolean"},{"type":"null"}]}},"required":["to","name","open","here"]},
   Company: {"type":"object","properties":{"id":{"type":"string"},"name":{"type":"string"},"part":{"$ref":"Part"},"tied":{"type":"boolean"},"at":{"anyOf":[{"$ref":"Spot"},{"type":"null"}]}},"required":["id","name","part","tied"]},
@@ -2301,7 +2305,7 @@ const types: Record<string, Shape> = {
   Clock: {"type":"object","properties":{"type":{"type":"string","enum":["clock"]},"now":{"type":"number"}},"required":["type","now"]},
   Lasting: {"type":"object","properties":{"type":{"type":"string","enum":["lasting"]},"world":{"type":"string"},"kinds":{"type":"array","items":{"$ref":"LastingKind"}}},"required":["type","world","kinds"]},
   LastingKind: {"type":"object","properties":{"kind":{"type":"string"},"grows":{"type":"number"},"things":{"type":"array","items":{"$ref":"LastingThing"}}},"required":["kind","grows","things"]},
-  LastingThing: {"type":"object","properties":{"what":{"type":"string"},"told":{"type":"string"},"spot":{"type":"number"},"x":{"type":"number"},"z":{"type":"number"},"since":{"type":"number"},"name":{"type":"string"},"mine":{"type":"boolean"}},"required":["what","told","spot","x","z","since","name","mine"]},
+  LastingThing: {"type":"object","properties":{"what":{"type":"string"},"told":{"type":"string"},"spot":{"type":"number"},"x":{"type":"number"},"z":{"type":"number"},"since":{"type":"number"},"name":{"type":"string"},"mine":{"type":"boolean"},"helped":{"type":"number"}},"required":["what","told","spot","x","z","since","name","mine","helped"]},
   FarVoice: {"type":"object","properties":{"type":{"type":"string","enum":["carried"]},"how":{"$ref":"Carries"},"world":{"type":"string"},"words":{"type":"string"},"from":{"$ref":"Spot"},"to":{"$ref":"Spot"},"after":{"type":"number"},"waited":{"type":"number"}},"required":["type","how","world","words","from","to","after","waited"]},
   Carries: {"type":"string","enum":["echo","whisper","lamp"]},
   Outfit: {"type":"object","properties":{"type":{"type":"string","enum":["outfit"]},"to":{"type":"string"},"name":{"type":"string"},"first":{"type":"boolean"},"again":{"type":"boolean"},"says":{"type":"string"},"pack":{"type":"array","items":{"type":"string"}},"charms":{"type":"array","items":{"type":"string"}},"short":{"type":"array","items":{"type":"string"}},"used":{"type":"number"},"finds":{"type":"number"},"room":{"type":"number"},"shelf":{"$ref":"Pack"},"others":{"type":"array","items":{"$ref":"Hiked"}}},"required":["type","to","name","first","again","says","pack","charms","short","used","finds","room","shelf","others"]},
