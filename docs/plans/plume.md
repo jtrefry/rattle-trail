@@ -124,6 +124,8 @@ Pale green, and the bubbles in it go down. **Side effect:** for ten seconds, you
 - *Whistle it back:* five vines, five notes, and a button for each. The fog stays where the air says it is, also when everything else rises. A joke must never cost anybody their air.
 - *The row:* a whole minute, crouched, on the spot where a plant is missing.
 - *The tiny camp:* the garden grows on the skin of the real snake, and goes where it goes. It holds its breath while you look.
+- *The whistle vines* are a cane with knots, holes with lips, and a golden trumpet on each stem, because a player who follows the sound walks right up to them. The five that sing are the same plant, only larger. Far away a plainer one is drawn.
+- *The stalk of a great leaf* is short and bends up. A long one hung down between the hiker's back and whoever looked from behind.
 - *The cups:* whoever carries a snake sees the balloon and the judge's card before anything begins. The snake is the same one all the way, from the arms to the cup.
 - *The singing seed:* it is seen first, and lost after. Without a jar it fades in the hand, and with one it comes along. So nobody has to read why there is nothing in the pack.
 - *The Drifters and the Snowherd:* the view turns to them once as they begin. A crab that works in the fog is seen from just above it.

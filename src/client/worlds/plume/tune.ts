@@ -6,13 +6,17 @@
 // out by mistake: for a minute everything that sinks, rises.
 // `server/src/game/worlds/plume/tune.rt` counts the notes.
 import * as THREE from "three";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { rise, speck } from "../painter.ts";
 import type { Now, Stage } from "../painter.ts";
 import { parade, stranger, through } from "../parade.ts";
-import { limb, matte, put, swarm, weld } from "../props.ts";
+import { matte, put, swarm } from "../props.ts";
 import { cues, playing } from "../scene.ts";
-import { blade, fallenLeaf, leafy, smallLeaf } from "../leaf.ts";
+import { fallenLeaf, leafy, smallLeaf } from "../leaf.ts";
 import { VINES, height } from "./ground.ts";
+import { stem, trumpet } from "./vine.ts";
+import { clad } from "../surfaces.ts";
+import { cutOut, EDGES } from "../thin.ts";
 
 const V=THREE.Vector3;
 /** Down, as they sing it while the forest breathes in: C, A, G, F, D. */
@@ -23,32 +27,17 @@ const PIPES=NOTES.map((_,i)=>{ const turn=Math.PI+(i-2)*.42; return {x:MIDDLE.x+
 /** The longest that anything rises before it is above the leaves. */
 const HIGH=34;
 
-/** A flower to sing through: a narrow throat, and a wide lip in five waves. */
-function trumpet() {
-  const shape=new THREE.LatheGeometry([[.1,0],[.115,.1],[.14,.2],[.19,.3],[.29,.38],[.41,.41],[.44,.39]].map(([x,y])=>new THREE.Vector2(x!,y!)),30), at=shape.attributes.position!;
-  for (let i=0;i<at.count;i++) {
-    const x=at.getX(i), y=at.getY(i), z=at.getZ(i), out=rise(.15,.42,Math.hypot(x,z)), wave=Math.cos(5*Math.atan2(x,z));
-    at.setXYZ(i,x*(1+.13*out*wave),y-.07*out*(1-wave),z*(1+.13*out*wave));
-  }
-  shape.computeVertexNormals();
-  return shape;
-}
-
+/** One of the five. It leans to its own side, and its holes look at whoever stands in the middle. */
 function pipe(tall: number,i: number) {
-  const one=new THREE.Group(), green=matte(i%2 ? 0x8fae5a : 0x7a9a4c,{roughness:.45}), dark=matte(0x55683a), lean=(i-2)*.09;
-  put(one,limb([[0,-.2,0],[lean*.4,tall*.35,.05],[lean*1.2,tall*.72,-.03],[lean*1.6,tall,.1]],.17,.12,12,18),green);
-  for (let k=1;k<5;k++) { const ring=put(one,new THREE.TorusGeometry(.165-.008*k,.022,6,18),dark,lean*(.3*k),tall*k/5,.03); ring.rotation.x=Math.PI/2; }
-  // Three holes, as a flute has.
-  for (let k=0;k<3;k++) put(one,new THREE.SphereGeometry(.036,8,6),matte(0x1c2412),lean*(.95+.13*k),tall*(.6+.08*k),.13).castShadow=false;
-  // Two leaves hang from it, and tremble when it sings.
-  for (const side of [-1,1]) put(one,blade({wide:.3,long:1,up:.5,arch:1.7,fold:.3,color:0xb8dc88}),leafy(),lean*.8+side*.1,tall*.5,0).rotation.y=side*1.25;
-  return {one:weld(one),mouth:new V(lean*1.6,tall,.1)};
+  const {parts,mouth}=stem({tall,wide:.15,way:0,lean:.1,color:i%2 ? 0xb4cc7c : 0x94b868,holes:3,leaves:3,seed:i},true), one=new THREE.Group();
+  put(one,mergeGeometries(parts),leafy());
+  return {one,mouth};
 }
 
 export function tune(stage: Stage) {
   const {group,sound,phone}=stage, cue=cues(), all=new THREE.Group(), line=new V();
   const pipes=PIPES.map(({x,z,tall},i)=>{
-    const {one,mouth}=pipe(tall,i), own=new THREE.Group(), lit=matte(0xffe9a8,{emissive:0xffc850,emissiveIntensity:.2,roughness:.4,side:THREE.DoubleSide});
+    const {one,mouth}=pipe(tall,i), own=new THREE.Group(), lit=clad("plume-leaf-cut","bell"+i,map=>cutOut(new THREE.MeshStandardMaterial({map,vertexColors:true,emissive:0xffc850,emissiveMap:map,emissiveIntensity:.2,roughness:.5,...EDGES})));
     own.position.set(x,height(x,z),z);
     own.rotation.y=Math.atan2(MIDDLE.x-x,MIDDLE.z-z);
     // A bell at the top. It is dark until it sings.

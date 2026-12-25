@@ -27,7 +27,8 @@ import { herd, makeSight } from "./worlds/herd.ts";
 import type { Herd } from "./worlds/herd.ts";
 import type { Sight } from "./sights.ts";
 import { makeEvents } from "./events/index.ts";
-import { airWell, campTent, grain, lump, matte, put, stoneRing, weld } from "./worlds/props.ts";
+import { campTent } from "./worlds/camp.ts";
+import { airWell, grain, lump, matte, put, stoneRing, weld } from "./worlds/props.ts";
 
 /** Into how many parts the shape and the picture of a square of ground divide. */
 const CELLS=32, DOTS=96;

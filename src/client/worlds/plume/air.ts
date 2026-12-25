@@ -8,6 +8,7 @@ import { rise, speck } from "../painter.ts";
 import type { Now, Stage } from "../painter.ts";
 import { leaves, plain } from "../cover.ts";
 import { dots } from "../dots.ts";
+import { leafy, smallLeaf } from "../leaf.ts";
 import { foliage, lump, matte, painted, put, rock, swarm, weld } from "../props.ts";
 import { playing } from "../scene.ts";
 import { ranges } from "../vista.ts";
@@ -182,7 +183,7 @@ function slowFall({group}: Stage): Part {
 /** Warm wind beside the tallest tree. It can be seen by what it carries. */
 function updraft({group}: Stage): Part {
   const base=height(UPDRAFT.x,UPDRAFT.z), high=44;
-  const leaves=swarm(group,new THREE.CircleGeometry(.2,5),matte(0xc9a24a,{side:THREE.DoubleSide,emissive:0x6b4a10,emissiveIntensity:.4}),150);
+  const leaves=swarm(group,smallLeaf(.5),leafy(),150);
   let climbed=0;
   return now=>{
     const blows=Math.max(0,wind(now));
@@ -191,8 +192,9 @@ function updraft({group}: Stage): Part {
     climbed+=seconds(now)*3.4*blows;
     for (let i=0;i<150;i++) {
       // With no wind they lie about on the ground.
-      const rises=wrap(speck(i,1)*high+climbed,high)*rise(0,.25,blows), out=.8+1.9*speck(i,2), way=6.28*speck(i,3)+rises*.35;
-      leaves.place(i,UPDRAFT.x+out*Math.sin(way),base+.1+rises,UPDRAFT.z+out*Math.cos(way),.6+.8*speck(i,4),way*3);
+      const up=rise(0,.25,blows), rises=wrap(speck(i,1)*high+climbed,high)*up, out=(.8+1.9*speck(i,2))*(1.9-.9*up), way=6.28*speck(i,3)+rises*.35;
+      const x=UPDRAFT.x+out*Math.sin(way), z=UPDRAFT.z+out*Math.cos(way);
+      leaves.place(i,x,up>0 ? base+.1+rises : height(x,z)+.04+.05*speck(i,5),z,.6+.8*speck(i,4),way*3,up*2.4*Math.sin(way*2+i));
     }
   };
 }

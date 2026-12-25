@@ -271,13 +271,25 @@ function streamers({group,height,phone}: Stage,columns: Columns) {
   }));
   const place=new THREE.Matrix4(), turn=new THREE.Quaternion(), up=new THREE.Vector3(0,1,0);
   const compose=({x,y,z,turn: way,size}: typeof spots[number])=>place.compose(new THREE.Vector3(x,y,z),turn.setFromAxisAngle(up,way),new THREE.Vector3(size,size,size));
-  const plants=(weld((flora.vine as Model)()).children as THREE.Mesh[]).map(({geometry,material})=>{
+  // Those close by with everything on them, and the others plainer.
+  const vine=(flora.vine as Model)(), [fine,plain]=[vine,vine.userData.far as THREE.Object3D].map((whole,k)=>(weld(whole).children as THREE.Mesh[]).map(({geometry,material})=>{
     const many=new THREE.InstancedMesh(geometry,material,spots.length);
-    spots.forEach((spot,i)=>many.setMatrixAt(i,compose(spot)));
-    many.castShadow=!phone;
+    many.castShadow=!phone && !k;
+    many.frustumCulled=false;
     group.add(many);
     return many;
-  });
+  })) as [THREE.InstancedMesh[], THREE.InstancedMesh[]];
+  const FINE=phone ? 9 : 26, sorted=new THREE.Vector2(1e9,0);
+  /** Look again who is close, each time the player has gone a few meters. */
+  function sort({focus}: Now) {
+    if (Math.hypot(sorted.x-focus.x,sorted.y-focus.z)<3) return;
+    sorted.set(focus.x,focus.z);
+    for (const many of [...fine,...plain]) many.count=0;
+    for (const spot of spots) {
+      const away=Math.hypot(spot.x-focus.x,spot.z-focus.z);
+      if (away<170) for (const many of away<FINE ? fine : plain) { many.setMatrixAt(many.count++,compose(spot)); many.instanceMatrix.needsUpdate=true; }
+    }
+  }
   // Three ribbons for each, from its tallest stems.
   const strips: number[]=[], roots: number[]=[], sides: number[]=[], faces: number[]=[], cells=10;
   spots.forEach((spot,s)=>{
@@ -330,7 +342,8 @@ function streamers({group,height,phone}: Stage,columns: Columns) {
     uniforms.light!.value=.25+.6*daylight(now);
     const near=columns.some(([x,z])=>Math.hypot(x-now.focus.x,z-now.focus.z)<150);
     ribbons.visible=near;
-    for (const many of plants) many.visible=near;
+    if (near) sort(now);
+    for (const many of [...fine,...plain]) many.visible=near && many.count>0;
   };
 }
 

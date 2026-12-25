@@ -128,14 +128,16 @@ export function put(parent: THREE.Object3D, geometry: THREE.BufferGeometry, mate
   return mesh;
 }
 
-const spot=new THREE.Vector3(), turned=new THREE.Quaternion(), size=new THREE.Vector3(), matrix=new THREE.Matrix4(), up=new THREE.Vector3(0,1,0);
+const spot=new THREE.Vector3(), turned=new THREE.Quaternion(), tipped=new THREE.Quaternion(), size=new THREE.Vector3(), matrix=new THREE.Matrix4(), up=new THREE.Vector3(0,1,0), right=new THREE.Vector3(1,0,0);
 /** Many copies of one shape that move by themselves. `place` moves one of them. */
 export function swarm(parent: THREE.Object3D,shape: THREE.BufferGeometry,material: THREE.Material,count: number) {
   const mesh=new THREE.InstancedMesh(shape,material,count);
   mesh.frustumCulled=false;
   parent.add(mesh);
-  return {mesh,place(i: number,x: number,y: number,z: number,scale=1,facing=0) {
-    mesh.setMatrixAt(i,matrix.compose(spot.set(x,y,z),turned.setFromAxisAngle(up,facing),size.setScalar(scale)));
+  return {mesh,place(i: number,x: number,y: number,z: number,scale=1,facing=0,tips=0) {
+    turned.setFromAxisAngle(up,facing);
+    if (tips) turned.multiply(tipped.setFromAxisAngle(right,tips));
+    mesh.setMatrixAt(i,matrix.compose(spot.set(x,y,z),turned,size.setScalar(scale)));
     mesh.instanceMatrix.needsUpdate=true;
   }};
 }
@@ -311,19 +313,6 @@ export function venomCup(stone: THREE.Material=matte(0x81756c),cup: THREE.Materi
   put(one,lump(.4,17,.18),stone,0,.2,0);
   put(one,new THREE.CylinderGeometry(.13,.09,.16,14,1,true),cup,0,.62,0);
   return one;
-}
-
-/** A tent, a lamp on a pole, and a crate to sit on. */
-export function campTent(): THREE.Object3D {
-  const camp=new THREE.Group(), wood=matte(0x6e5036), home=tent(0xc9a468);
-  home.position.set(-4.4,0,-2.4);
-  home.rotation.y=.7;
-  camp.add(home);
-  put(camp,new THREE.CylinderGeometry(.05,.07,2.6,7),wood,3.4,1.3,-3.2);
-  const lamp=put(camp,new THREE.SphereGeometry(.17,12,9),new THREE.MeshStandardMaterial({color:0xffdda0,emissive:0xffb656,emissiveIntensity:2.6}),3.4,2.62,-3.2);
-  lamp.castShadow=false;
-  put(camp,new THREE.BoxGeometry(.9,.55,.6),wood,4.2,.28,-2.3).rotation.y=.4;
-  return weld(camp);
 }
 
 /** Cloth over a pole, tied down on both sides, and a bed that somebody meant to come back to. */

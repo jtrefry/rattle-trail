@@ -218,6 +218,8 @@ export function poseCarrier(actor: Actor & { sail?: Sail | null },time: number) 
   actor.group.updateMatrixWorld(true);
   const stride=actor.stride ?? 0;
   holdSail(actor,new THREE.Vector3(0,2-.3*(actor.crouch ?? 0)+.02*stride*Math.sin(time*9),.1),-.02+.05*stride*Math.sin(time*4.5));
+  // Most of it is in front, where it hides nobody.
+  actor.sail?.object.translateZ(.95);
   actor.sail?.ease(1.46+(.02+.05*stride)*Math.sin(time*(3+6*stride)));
 }
 

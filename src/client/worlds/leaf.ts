@@ -11,7 +11,7 @@ import { cutOut, EDGES, letThrough } from "./thin.ts";
 
 /** Where each part is in the picture: x, y, wide, and high, from the lower left corner. See `tools/surfaces/plume.mjs`. */
 type Cell=readonly [number, number, number, number];
-const GREAT: Cell=[0,0,.5,1], STALK: Cell=[.75,0,.25,.5];
+export const GREAT: Cell=[0,0,.5,1], STALK: Cell=[.75,0,.25,.5];
 export const SMALL: Cell=[.75,.5,.25,.5], POD: Cell=[.5,0,.25,1];
 export const LEAF_PICTURES=["plume-leaf-cut","plume-leaf-bump","plume-leaf-share"];
 
@@ -85,11 +85,12 @@ const RIB=0xf0cf94;
 const parts=()=>({
   sides:[half(1),half(-1)] as const,
   ribs:[
-    stalk([[0,-.155,1.9],[0,-.02,1],[0,.0,0],[0,-.05,-1],[0,-.16,-1.95],[0,-.36,-2.55],[.03,-.5,-2.8]],.016,.055,{around:7,steps:18,color:RIB}),
+    // Its stalk is short and bends up, so that it never hangs down between a hiker's back and whoever looks from behind.
+    stalk([[0,-.155,1.9],[0,-.02,1],[0,.0,0],[0,-.05,-1],[0,-.14,-1.95],[0,-.12,-2.25],[.03,-.03,-2.46]],.016,.042,{around:7,steps:18,color:RIB}),
     // Two strong side ribs, where the hands go.
     ...([-1,1] as const).map(side=>stalk([[0,-.01,-.62],[side*.3,-.075,-.05],[side*.66,-.15,.42],[side*.98,-.24,.78]],.036,.012,{around:6,steps:9,color:RIB})),
     // Where it let go of the tree, the stalk ends in a knuckle.
-    stalk([[.02,-.47,-2.72],[.035,-.53,-2.86],[.04,-.55,-2.93]],.055,.085,{around:7,steps:3,color:0xa8784c}),
+    stalk([[.025,-.055,-2.41],[.04,.01,-2.52],[.05,.05,-2.58]],.044,.066,{around:7,steps:3,color:0xa8784c}),
   ],
 });
 let shapes: ReturnType<typeof parts> | undefined;

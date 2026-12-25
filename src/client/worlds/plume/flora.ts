@@ -9,6 +9,7 @@ import { hills, noise, rise, speck } from "../painter.ts";
 import type { Cover, Model } from "../painter.ts";
 import { faceted, foliage, limb, lump, matte, painted, put, rock, weld } from "../props.ts";
 import { ROOF, SNOW, stray } from "./ground.ts";
+import { whistleVine } from "./vine.ts";
 
 const TWO=THREE.DoubleSide;
 const bark=painted({roughness:.95});
@@ -239,19 +240,7 @@ export const flora: Record<string, Model | Model[]>={
     });
   })),
   // No picture on the website yet: plume-vine. See NOT_YET in tools/pictures/shots.mjs.
-  vine:model(one=>{
-    // Hollow stems of different lengths, as in an organ.
-    for (let i=0;i<5;i++) {
-      const turn=i*1.26, tall=1.5+.62*i, x=.34*Math.sin(turn), z=.34*Math.cos(turn), pipe=matte(i%2 ? 0x9db562 : 0x7f9a4e,{side:TWO,roughness:.45});
-      put(one,new THREE.CylinderGeometry(.1,.07,tall,9,1,true),pipe,x,tall/2,z);
-      for (let k=1;k<4;k++) put(one,new THREE.TorusGeometry(.095,.014,4,10),matte(0x5f7038),x,tall*k/4,z).rotation.x=Math.PI/2;
-      put(one,new THREE.TorusGeometry(.115,.03,6,12),matte(0xe9dc9a),x,tall,z).rotation.x=Math.PI/2;
-      put(one,new THREE.BoxGeometry(.06,.05,.1),matte(0x1f1c12),x*1.28,tall*.62,z*1.28).rotation.y=turn;
-    }
-    put(one,leaves({count:9,long:.8,wide:.24,rise:.45,out:.2,root:0x3c5a24,tip:0xa8c460}),leafy);
-    const seed=matte(0xfff3cf,{emissive:0xffd676,emissiveIntensity:.5});
-    put(one,new THREE.SphereGeometry(.09,9,7),seed,.34*Math.sin(5.04),4.25,.34*Math.cos(5.04));
-  }),
+  vine:whistleVine,
   // No picture on the website yet: plume-comb. See NOT_YET in tools/pictures/shots.mjs.
   comb:model(one=>{
     // A fan that sifts the wind, as a barnacle does the sea.

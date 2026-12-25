@@ -1562,6 +1562,7 @@ let flights = 0;
 let steered = "", steeredAt = 0;
 /** Lean and pull, as long as somebody is in the air. True if they are, or up on a branch: there nobody walks. */
 function fly(now: You, finger: ReturnType<typeof pad.way>, time: number) {
+  pad.fly(Boolean(now.flight));
   if (now.flight) {
     const ask = steering(keys,finger);
     if (ask.lean || ask.pull) routeTarget = null;
