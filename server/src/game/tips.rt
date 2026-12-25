@@ -153,7 +153,7 @@ impl Game {
 
 #[cfg(test)]
 mod tests {
-    use super::super::out::Effect;
+    use super::super::state::Effect;
     use super::super::store::Store;
     use super::super::trail::Known;
     use super::super::util::Rng;
@@ -180,7 +180,10 @@ mod tests {
         std::mem::take(&mut game.outbox)
             .into_iter()
             .filter_map(|effect| match effect {
-                Effect::Send(_, text) => json::from_str::<Value>(&text).ok(),
+                Effect::Send(_, text) => {
+                    let message: Value = json::from_str(&text).ok()?;
+                    Some(message)
+                }
                 _ => None,
             })
             .filter(|message| message.get("type").and_then(Value::as_str) == Some("tip"))

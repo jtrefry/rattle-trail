@@ -129,11 +129,11 @@ export function cover(salt: Share,wet: Share,edge: Share): Cover[] {
   // Salt that has crept up out of the cracks.
   const crust=(seed: number): Model=>small(rock(.24,seed,{color:0xdfe6ea,top:0xffffff,cut:.8,detail:1}).scale(1.5,.42,.8));
   return [
-    {models:[crust(3),crust(8)],apart:.62,reach:34,sizes:[.6,1.3],where:(x,z,trail)=>swept(x,z)*rise(1,2,trail)*rise(.6,1,salt(x,z))*rise(.45,.8,edge(x,z))},
-    {models:[grass(1,.5),grass(2,.62),grass(3,.38),ear],apart:.5,reach:32,sway:.32,sizes:[.6,1.5],where:(x,z,trail)=>dry(x,z)*aside(trail)*rise(-.55,.3,noise(x/9,z/9)+.35*noise(x/2.3,z/2.3))},
-    {models:[cushion(1,0x6f6a3a,0xc9bd6c),cushion(4,0x74603a,0xd0a860),cushion(8,0x5a6b58,0xa9c09a)],apart:1.9,reach:34,sizes:[.6,2],where:(x,z,trail)=>.42*dry(x,z)*rise(1.2,3,trail)},
-    {models:[star],apart:.8,reach:24,sway:.25,sizes:[.7,1.4],where:(x,z,trail)=>dry(x,z)*rise(.9,1.8,trail)*rise(.12,.5,noise(x/6+30,z/6))},
-    {models:[pebble(1),pebble(5),pebble(9),fossil],apart:1.1,reach:22,sizes:[.5,1.7],where:(x,z,trail)=>.5*swept(x,z)*(1-rise(.2,.7,salt(x,z)))*rise(.7,1.3,trail)},
-    {models:[crystal],apart:1.4,reach:28,sizes:[.5,1.8],where:(x,z,trail)=>swept(x,z)*rise(1.2,2.4,trail)*Math.max(.4*rise(.6,1,salt(x,z)),rise(.04,.12,wet(x,z))*(1-rise(.2,.4,wet(x,z))))},
+    {is:"crust",models:[crust(3),crust(8)],apart:.62,reach:34,sizes:[.6,1.3],where:(x,z,trail)=>swept(x,z)*rise(1,2,trail)*rise(.6,1,salt(x,z))*rise(.45,.8,edge(x,z))},
+    {is:"grass",models:[grass(1,.5),grass(2,.62),grass(3,.38),ear],apart:.5,reach:32,sway:.32,sizes:[.6,1.5],where:(x,z,trail)=>dry(x,z)*aside(trail)*rise(-.55,.3,noise(x/9,z/9)+.35*noise(x/2.3,z/2.3))},
+    {is:"cushion",models:[cushion(1,0x6f6a3a,0xc9bd6c),cushion(4,0x74603a,0xd0a860),cushion(8,0x5a6b58,0xa9c09a)],apart:1.9,reach:34,sizes:[.6,2],where:(x,z,trail)=>.42*dry(x,z)*rise(1.2,3,trail)},
+    {is:"star",models:[star],apart:.8,reach:24,sway:.25,sizes:[.7,1.4],where:(x,z,trail)=>dry(x,z)*rise(.9,1.8,trail)*rise(.12,.5,noise(x/6+30,z/6))},
+    {is:"pebble",models:[pebble(1),pebble(5),pebble(9),fossil],apart:1.1,reach:22,sizes:[.5,1.7],where:(x,z,trail)=>.5*swept(x,z)*(1-rise(.2,.7,salt(x,z)))*rise(.7,1.3,trail)},
+    {is:"crystal",models:[crystal],apart:1.4,reach:28,sizes:[.5,1.8],where:(x,z,trail)=>swept(x,z)*rise(1.2,2.4,trail)*Math.max(.4*rise(.6,1,salt(x,z)),rise(.04,.12,wet(x,z))*(1-rise(.2,.4,wet(x,z))))},
   ];
 }

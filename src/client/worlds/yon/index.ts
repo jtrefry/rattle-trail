@@ -11,7 +11,7 @@ import { archShape, pool, ranges } from "../vista.ts";
 import { garden, slowPost } from "../hither/life.ts";
 import { bedsOf, greenDots, keepersOf } from "../hither/gardens.ts";
 import { handle } from "../hither/handle.ts";
-import { bigLamp } from "../hither/lamp.ts";
+import { bigLamp, LAMP } from "../hither/lamp.ts";
 import { lightLamps } from "../hither/lamps.ts";
 import { noticeStone } from "../hither/notes.ts";
 import { penPals } from "../hither/penpals.ts";
@@ -97,6 +97,7 @@ export const yon: Painter={
   // Dry gold over whatever they were born with.
   finishes:{yon:{dark:0x8a4a0c,light:0xffd56a,share:.65}},
   gaze:GAZE,
+  sights:[["arch",ARCH.x,ARCH.z,ARCH.high,ARCH.wide],["brine",X+26,BRINE.z,.2,40],["big-lamp",X+LAMP.x,LAMP.z,LAMP.high,1.2]],
   build,
 };
 

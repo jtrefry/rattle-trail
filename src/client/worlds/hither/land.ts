@@ -204,14 +204,14 @@ export function cover(slate: Share): Cover[] {
   const crust=(seed: number,dark: number,bright: number): Model=>many(add=>add(leaves({count:8,long:.17,wide:.14,rise:.04,belly:.7,root:dark,tip:bright,seed})));
   const patch=(x: number,z: number,wide: number,shift: number)=>noise(x/wide+shift,z/wide);
   return [
-    {models:[grass(1,.42,0x1b524e,0x86cfae),grass(2,.56,0x1f5a5c,0x9adcc8),grass(3,.32,0x24584a,0xb0dc9c)],apart:.46,reach:30,sway:.3,sizes:[.6,1.5],where:(x,z,trail)=>land(x,z)*rise(.8,2.2,trail)*rise(-.6,.25,patch(x,z,9,0)+.35*patch(x,z,2.3,9))},
-    {models:[rush(1),rush(5)],apart:.75,reach:34,sway:.3,sizes:[.7,1.5],where:(x,z,trail)=>rise(1.4,3,trail)*(.85*shore(x,z)*rise(-.1,.35,patch(x,z,4,70))+.6*land(x,z)*rise(.25,.5,patch(x,z,11,40)))},
-    {models:[fern(1),fern(3)],apart:1.4,reach:28,sway:.12,sizes:[.7,1.6],where:(x,z,trail)=>.75*land(x,z)*rise(1.6,3,trail)*rise(.02,.4,patch(x,z,8,-30))},
-    {models:[gold(1),gold(3)],apart:.75,reach:26,sway:.22,sizes:[.8,1.5],where:(x,z,trail)=>.9*land(x,z)*rise(.9,1.9,trail)*rise(.16,.5,patch(x,z,6,30))},
-    {models:[bell(1,0x3b56c8,0xc4d4ff),bell(4,0x8a5ad0,0xecd4ff),bell(7,0x2c8cc0,0xd4fbff)],apart:.8,reach:26,sway:.2,sizes:[.8,1.7],where:(x,z,trail)=>.85*land(x,z)*rise(.9,2,trail)*rise(.16,.5,patch(x,z,6,-60))},
-    {models:[clover(1),clover(4),moss(3,0x1f5048,0x74b090),moss(7,0x2a5548,0x90b888)],apart:.85,reach:22,sizes:[.5,1.4],where:(x,z,trail)=>.7*land(x,z)*rise(.7,1.6,trail)},
-    {models:[pebble(1),pebble(6)],apart:1.2,reach:22,sizes:[.5,1.8],where:(x,z,trail)=>.5*rise(.94,1.06,lagoonward(x,z))*rise(.6,1.3,trail)*(1-.6*rise(.4,.8,slate(x,z)))},
-    {models:[shells,pebble(9)],apart:.9,reach:24,sizes:[.6,1.4],where:(x,z)=>.7*rise(78,86,z+4*noise(x/8,z/8))},
-    {models:[crust(1,0x4a6a70,0xa8ccc0),crust(5,0x6a6448,0xd8c888),crust(8,0x35506a,0x88b0d0)],apart:.8,reach:26,sizes:[.5,1.8],where:(x,z,trail)=>rise(.6,1.4,trail)*rise(.5,.9,slate(x,z))*rise(-.1,.45,hills(x/6,z/6))},
+    {is:"grass",models:[grass(1,.42,0x1b524e,0x86cfae),grass(2,.56,0x1f5a5c,0x9adcc8),grass(3,.32,0x24584a,0xb0dc9c)],apart:.46,reach:30,sway:.3,sizes:[.6,1.5],where:(x,z,trail)=>land(x,z)*rise(.8,2.2,trail)*rise(-.6,.25,patch(x,z,9,0)+.35*patch(x,z,2.3,9))},
+    {is:"rush",models:[rush(1),rush(5)],apart:.75,reach:34,sway:.3,sizes:[.7,1.5],where:(x,z,trail)=>rise(1.4,3,trail)*(.85*shore(x,z)*rise(-.1,.35,patch(x,z,4,70))+.6*land(x,z)*rise(.25,.5,patch(x,z,11,40)))},
+    {is:"fern",models:[fern(1),fern(3)],apart:1.4,reach:28,sway:.12,sizes:[.7,1.6],where:(x,z,trail)=>.75*land(x,z)*rise(1.6,3,trail)*rise(.02,.4,patch(x,z,8,-30))},
+    {is:"gold",models:[gold(1),gold(3)],apart:.75,reach:26,sway:.22,sizes:[.8,1.5],where:(x,z,trail)=>.9*land(x,z)*rise(.9,1.9,trail)*rise(.16,.5,patch(x,z,6,30))},
+    {is:"bell",models:[bell(1,0x3b56c8,0xc4d4ff),bell(4,0x8a5ad0,0xecd4ff),bell(7,0x2c8cc0,0xd4fbff)],apart:.8,reach:26,sway:.2,sizes:[.8,1.7],where:(x,z,trail)=>.85*land(x,z)*rise(.9,2,trail)*rise(.16,.5,patch(x,z,6,-60))},
+    {is:"clover",models:[clover(1),clover(4),moss(3,0x1f5048,0x74b090),moss(7,0x2a5548,0x90b888)],apart:.85,reach:22,sizes:[.5,1.4],where:(x,z,trail)=>.7*land(x,z)*rise(.7,1.6,trail)},
+    {is:"pebbles",models:[pebble(1),pebble(6)],apart:1.2,reach:22,sizes:[.5,1.8],where:(x,z,trail)=>.5*rise(.94,1.06,lagoonward(x,z))*rise(.6,1.3,trail)*(1-.6*rise(.4,.8,slate(x,z)))},
+    {is:"shells",models:[shells,pebble(9)],apart:.9,reach:24,sizes:[.6,1.4],where:(x,z)=>.7*rise(78,86,z+4*noise(x/8,z/8))},
+    {is:"crust",models:[crust(1,0x4a6a70,0xa8ccc0),crust(5,0x6a6448,0xd8c888),crust(8,0x35506a,0x88b0d0)],apart:.8,reach:26,sizes:[.5,1.8],where:(x,z,trail)=>rise(.6,1.4,trail)*rise(.5,.9,slate(x,z))*rise(-.1,.45,hills(x/6,z/6))},
   ];
 }

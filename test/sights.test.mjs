@@ -1,0 +1,63 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+import assert from "node:assert/strict";
+import {readFileSync, readdirSync} from "node:fs";
+import test from "node:test";
+import * as THREE from "three";
+import {sightAhead,sightAt} from "../src/client/sights.ts";
+
+const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
+const tree={what:"pine",x:0,y:0,z:-10,tall:9,wide:2.6,rank:0}, fern={what:"fern",x:.4,y:0,z:-5,tall:.8,wide:1,rank:1};
+const place={what:"place/three-forks",x:0,y:0,z:-6,tall:6,wide:10,rank:2};
+
+/** Somebody at the middle of everything, looking north. */
+function eyes() {
+  const camera=new THREE.PerspectiveCamera(60,2,.1,200);
+  camera.position.set(0,1.6,0);
+  camera.updateMatrixWorld();
+  return camera;
+}
+
+test("what the pointer is on is what gets a name",()=>{
+  const at=(x,y,all)=>sightAt([x,y],all,eyes(),800,400,5)?.what;
+  // High up in the picture there is only the tree.
+  assert.equal(at(400,80,[tree,fern,place]),"pine");
+  assert.equal(at(425,315,[fern,place]),"fern");
+  assert.equal(at(425,315,[place]),"place/three-forks");
+  assert.equal(at(20,80,[tree,fern]),undefined);
+  // There is only sky over a lake.
+  const lake={what:"lake",x:0,y:0,z:-20,tall:.2,wide:30,rank:1};
+  assert.equal(at(400,250,[lake]),"lake");
+  assert.equal(at(400,120,[lake]),undefined);
+  // Nothing behind the camera can be pointed at.
+  assert.equal(at(400,80,[{...tree,z:10}]),undefined);
+});
+
+test("facing something is enough, if it is close",()=>{
+  const from={x:0,z:0};
+  assert.equal(sightAhead(from,0,[{...tree,z:-6},fern])?.what,"pine");
+  assert.equal(sightAhead(from,0,[{...tree,z:-30}]),null);
+  assert.equal(sightAhead(from,Math.PI,[{...tree,z:-6}]),null);
+  assert.equal(sightAhead(from,0,[{...fern,z:-2}])?.what,"fern");
+  // Nobody faces a place. They walk into it.
+  assert.equal(sightAhead(from,0,[place]),null);
+});
+
+test("everything that the page grows or sets out by itself has a name",()=>{
+  const looks=read("server/src/game/looks.rt");
+  const words=world=>looks.slice(looks.indexOf("static "+world.toUpperCase()+":"),looks.indexOf("];",looks.indexOf("static "+world.toUpperCase()+":")));
+  const anywhere=words("anywhere");
+  for (const world of ["vesper","plume","thaw","umbra","hither","yon"]) {
+    const folder="src/client/worlds/"+world+"/";
+    const kinds=readdirSync(new URL("../"+folder,import.meta.url)).filter(file=>file.endsWith(".ts")).flatMap(file=>{
+      const code=read(folder+file), set=/^  sights:\[(.*)\],$/m.exec(code)?.[1] ?? "";
+      return [...code.matchAll(/\{is:"([\w-]+)"/g),...set.matchAll(/\["([\w-]+)"/g)].map(match=>match[1]);
+    });
+    assert.ok(kinds.length>5,world);
+    for (const kind of kinds) assert.ok((words(world)+anywhere).includes('("'+kind+'",'),world+": "+kind);
+  }
+  const pages=read("server/src/game/worlds/valley/pages.rt")+read("server/src/game/worlds/valley.rt");
+  for (const [,kind] of read("src/client/worlds/valley/sights.ts").matchAll(/at\("([\w-]+)"/g))
+    assert.ok((words("valley")+words("mines")+anywhere).includes('("'+kind+'",') || pages.includes('model: "'+kind+'"'),"valley: "+kind);
+});

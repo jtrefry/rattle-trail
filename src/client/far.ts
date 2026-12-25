@@ -25,6 +25,7 @@ import { buildLedges, dipping, holes, ledgePictures, levelled, nearLedge } from 
 import { growCover } from "./worlds/cover.ts";
 import { herd, makeSight } from "./worlds/herd.ts";
 import type { Herd } from "./worlds/herd.ts";
+import type { Sight } from "./sights.ts";
 import { makeEvents } from "./events/index.ts";
 import { airWell, campTent, grain, lump, matte, put, stoneRing, weld } from "./worlds/props.ts";
 
@@ -131,6 +132,7 @@ export function createFar(lights: Lights,sound: Sound,still: boolean) {
     /** Where a scene has just asked the player to look, once. */
     glanced() { const to=shown?.glance; if (shown) shown.glance=undefined; return to; },
     realm:()=>shown?.realm ?? null,
+    sights:(at: Spot,there: There)=>shown?.sights(at,there) ?? [],
     get ground() { return shown?.ground ?? null; },
     get solid() { return shown?.solid ?? []; },
   };
@@ -147,6 +149,10 @@ interface Crowd {
   reach: number;
   /** From this far away it is too small to see, if it is of its usual size. */
   small: number;
+  /** What it is, how high it stands, and how wide. */
+  kind: string;
+  tall: number;
+  wide: number;
   /** The dark spots under one of them. */
   foot: Shade[];
   /** Which way one faces, by the turn that the server gave it. */
@@ -178,7 +184,10 @@ function buildWorld(realm: Realm,painter: Painter,lights: Lights,sound: Sound,st
   };
 
   const rings=realm.rings.map(([x,z])=>{ const ring=stoneRing(); stand(ring.object,x,z); return ring; });
-  stand(painter.camp?.() ?? campTent(),realm.camp.x,realm.camp.z);
+  // The tent, the lamp, and whatever else there is stand round the middle of the camp, and not on it.
+  const camp=stand(painter.camp?.() ?? campTent(),realm.camp.x,realm.camp.z);
+  camp.updateWorldMatrix(true,true);
+  const pitched=camp.children.map(part=>new THREE.Box3().setFromObject(part)).filter(box=>!box.isEmpty());
   const flame=makeFlame();
   stand(flame,realm.camp.x+1.6,realm.camp.z-3.4);
   flame.position.y+=.35;
@@ -187,7 +196,7 @@ function buildWorld(realm: Realm,painter: Painter,lights: Lights,sound: Sound,st
     const creature: Creature=painter.creatures?.[id]?.() ?? {object:new THREE.Group()};
     group.add(creature.object);
     partCreature(creature.object);
-    return {creature,stroll:makeStroll()};
+    return {is:id,creature,stroll:makeStroll(),...room(new THREE.Box3().setFromObject(creature.object))};
   });
   const company=makeCompany(realm.rides,creatures.map(one=>one.creature),group);
   const bag=fallenPack();
@@ -400,6 +409,21 @@ function buildWorld(realm: Realm,painter: Painter,lights: Lights,sound: Sound,st
         if (one) one.stroll.step(one.creature.object,{x:nearest(x,you.x),z,up},height,dt,pace);
       });
     },
+    /** Everything near a point that somebody could look at. */
+    sights({x,z}: Spot,there: There): Sight[] {
+      const near=(sx: number,sz: number,most: number)=>Math.hypot(sx-x,sz-z)<most, all=cover?.sights(x,z,9) ?? [];
+      const add=(what: string,sx: number,sz: number,tall: number,wide: number,most=40,rank=0)=>{ const at=nearest(sx,x); if (near(at,sz,most)) all.push({what,x:at,y:height(at,sz),z:sz,tall,wide,rank}); };
+      for (const {kind,at,tall,wide} of crowds) for (const [sx,sz,,size] of at) add(kind,sx,sz,tall*size,wide*size,Math.max(40,12*tall*size));
+      for (const {is,creature: {object},tall,wide} of creatures) if (near(object.position.x,object.position.z,60)) all.push({what:is,x:object.position.x,y:object.position.y,z:object.position.z,tall,wide,rank:0});
+      for (const [what,sx,sz,tall,wide] of painter.sights ?? []) add(what,sx,sz,tall,wide,40+wide,tall<1 ? 1 : 0);
+      for (const [sx,sz] of realm.sources) add("source",sx,sz,1,1.4);
+      for (const [sx,sz] of realm.rings) add("ring",sx,sz,2.4,5);
+      for (const {foot} of realm.ledges) add("ledge",foot.x,foot.z,3,3);
+      for (const {min,max} of pitched) if (max.y-min.y>.4) add("camp",(min.x+max.x)/2,(min.z+max.z)/2,max.y-min.y,Math.min(4,max.x-min.x));
+      for (const {id,at,range} of realm.places) add("place/"+id,at.x,at.z,6,2*range,160,2);
+      const far=painter.sees?.(there) ?? Infinity;
+      return all.filter(one=>near(one.x,one.z,far));
+    },
     seat:({ride,place}: Along)=>company.seat(ride,place,creatures[realm.rides[ride]?.which ?? -1]?.stroll.pace ?? 0),
     draw(you: You,raw: There,view: View,focus: THREE.Vector3,camera: THREE.PerspectiveCamera,dt: number,time: number) {
       const there=smooth(raw,dt);
@@ -447,11 +471,14 @@ export const ringHears=(you: You,view: View)=>
 export const glowing=(away: number,heard: boolean,time: number)=>
   (heard ? 2.2 : .35)*Math.max(0,1-away/(heard ? 26 : 9))*(1+.25*Math.sin(time*(heard ? 9 : 1.6)));
 
+/** How much room a model takes, for whoever looks at it. What is drawn elsewhere has none of its own, and is as large as a person. */
+const room=(box: THREE.Box3)=>box.isEmpty() ? {tall:1.7,wide:1} : {tall:Math.max(.25,box.max.y),wide:Math.max(.25,(box.max.x-box.min.x+box.max.z-box.min.z)/2)};
+
 function crowd(kind: string,at: Crowd["at"],model: Model,parent: THREE.Object3D): Crowd {
   const whole=weld(model()), {far,fixed}=whole.userData as { far?: THREE.Object3D; fixed?: boolean | number };
   whole.updateMatrixWorld(true);
   const box=new THREE.Box3().setFromObject(whole);
-  const one: Crowd={at,parts:[],plain:[],casts:[],near:0,foot:footing(whole),facing:fixed===undefined ? turn=>turn : turn=>Number(fixed===true ? 0 : fixed)*(turn/Math.PI-1),reach:box.isEmpty() ? 0 : Math.max(-box.min.x,box.max.x,-box.min.z,box.max.z),small:TINY*box.getSize(new THREE.Vector3()).length()};
+  const one: Crowd={at,kind,...room(box),parts:[],plain:[],casts:[],near:0,foot:footing(whole),facing:fixed===undefined ? turn=>turn : turn=>Number(fixed===true ? 0 : fixed)*(turn/Math.PI-1),reach:box.isEmpty() ? 0 : Math.max(-box.min.x,box.max.x,-box.min.z,box.max.z),small:TINY*box.getSize(new THREE.Vector3()).length()};
   const many=(meshes: THREE.Object3D[],into: Part[])=>{
     for (const mesh of meshes as THREE.Mesh<THREE.BufferGeometry, THREE.Material>[]) {
       const herded=new THREE.InstancedMesh(mesh.geometry,mesh.material,Math.max(1,at.length)), {airy,shadow}=mesh.material.userData as { airy?: boolean; shadow?: THREE.Material };

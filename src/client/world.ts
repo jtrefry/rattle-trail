@@ -54,6 +54,10 @@ import type { Sound } from "./worlds/painter.ts";
 import { underfoot } from "./worlds/painter.ts";
 import { valleyStories } from "./worlds/valley/index.ts";
 import { createForest, groundHeight, inTheDark } from "./forest.ts";
+import type { Marked } from "./worlds/valley/sights.ts";
+import { valleySights } from "./worlds/valley/sights.ts";
+import { sightAt } from "./sights.ts";
+import type { Sight } from "./sights.ts";
 import type { GLTF } from "three/addons/loaders/GLTFLoader.js";
 import type { RiverGear } from "./angler.ts";
 import type { Cue, Painter } from "./worlds/painter.ts";
@@ -258,6 +262,7 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(wha
   const stall = buildStall({parent:forest.surface,ground:groundHeight,open:home!==null,still:reduceMotion,light:at=>forest.lantern(at),
     person:look=>avatars.size===2 && clips.m ? makeActor({look:look as Look},avatars,clips,false) : null});
   const person = (look: Partial<Look>) => avatars.has(normalizeLook(look).body) && clips.f ? makeActor({look:look as Look},avatars,clips,false) : null;
+  const valley = valleySights(groundHeight,forest,home?.things ?? []);
   const stories = home && valleyStories(home,{forest,scene,ground:floorHeight,sound,still:reduceMotion,person});
   const puffs = createPuffs(scene,reduceMotion);
   const waves = createGroundWaves(scene,(x,z) => floorHeight(x,z),reduceMotion);
@@ -769,6 +774,16 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(wha
     },
     /** Somebody is about to go to this far world. */
     expect: far.expect,
+    /** Everything near the player that they could look at. */
+    sights(you: You,view: View,places: Marked[]): Sight[] {
+      const snakes=view.snakes.flatMap(({id,size=1,finish,hidden})=>{
+        const group=!hidden && id!==you.id && actors.get(id)?.group, wide=size ?? 1;
+        return group ? [{what:wide>=3 ? "giant" : finish ?? "diamondback",x:group.position.x,y:group.position.y,z:group.position.z,tall:.4*wide,wide:1.3*wide,rank:0}] : [];
+      });
+      return [...snakes,...(you.there ? far.sights(you,you.there) : valley(you,view,places))];
+    },
+    /** Which of them is drawn at a point of the canvas. */
+    sightAt:(point: readonly [number, number],sights: Sight[],spread: number)=>sightAt(point,sights,camera,canvas.clientWidth,canvas.clientHeight,spread),
     /** Just over someone's head, in pixels, or null if that is out of the picture. */
     above(id: string) {
       const group = actors.get(id)?.group;

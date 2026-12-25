@@ -9,13 +9,14 @@ import * as THREE from "three";
 import { speck } from "./painter.ts";
 import type { Cover, Model, Now, Painter } from "./painter.ts";
 import { herd } from "./herd.ts";
-import type { Sight } from "./herd.ts";
+import type { Sight as Seen } from "./herd.ts";
 import { grain, weld } from "./props.ts";
 import { surface } from "./surfaces.ts";
 import { cutOut, EDGES, letThrough, sheets } from "./thin.ts";
 import type { Cut } from "./thin.ts";
 import type { Shade } from "./ground.ts";
 import { shy } from "./shy.ts";
+import type { Sight } from "../sights.ts";
 import { WIND, WINDY } from "./wind.ts";
 import { rework } from "../rework.ts";
 import { partLeaves } from "../part.ts";
@@ -84,7 +85,8 @@ export function growCover(layers: Cover[],height: Painter["height"],onTrail: (x:
     const {models,apart,where,sizes,reach: far=26,fixed=false}=one;
     const reach=far*(phone ? PHONE.reach : 1), most=Math.ceil(Math.PI*(reach/apart+2)**2/models.length);
     const shapes=models.map(model=>(weld(model()).children[0] as THREE.Mesh).geometry);
-    const tall=Math.max(...shapes.map(shape=>{ shape.computeBoundingBox(); return shape.boundingBox!.max.y; }))*sizes[1], leaf=sprouting(one,tall<HIDES);
+    const boxes=shapes.map(shape=>{ shape.computeBoundingBox(); return shape.boundingBox!; });
+    const tall=Math.max(...boxes.map(box=>box.max.y))*sizes[1], leaf=sprouting(one,tall<HIDES);
     const kinds=shapes.map(shape=>{
       const mesh=new THREE.InstancedMesh(shape,leaf,most);
       mesh.receiveShadow=true;
@@ -107,7 +109,7 @@ export function growCover(layers: Cover[],height: Painter["height"],onTrail: (x:
       known.set(key,one);
       return one;
     }
-    return {kinds,known,sprout,apart,reach,most,shade:one.shade,grown:one.grown,out:true};
+    return {is:one.is,boxes,kinds,known,sprout,apart,reach,most,shade:one.shade,grown:one.grown,out:true};
   });
 
   const matrix=new THREE.Matrix4(), turn=new THREE.Quaternion(), up=new THREE.Vector3(0,1,0), spot=new THREE.Vector3(), size=new THREE.Vector3(), tint=new THREE.Color();
@@ -124,9 +126,20 @@ export function growCover(layers: Cover[],height: Painter["height"],onTrail: (x:
         return spots;
       });
     },
+    /** What grows within so many meters of a point, for whoever looks at it. */
+    sights(x: number,z: number,wide: number): Sight[] {
+      return all.flatMap(({is,boxes,sprout,apart,out})=>{
+        const found: Sight[]=[];
+        if (out) for (let i=Math.floor((x-wide)/apart);i<=(x+wide)/apart;i++) for (let j=Math.floor((z-wide)/apart);j<=(z+wide)/apart;j++) {
+          const one=sprout(i,j), box=one && boxes[one.which];
+          if (box && Math.hypot(one.x-x,one.z-z)<wide) found.push({what:is,x:one.x,y:one.y,z:one.z,tall:box.max.y*one.size,wide:(box.max.x-box.min.x)*one.size,rank:1});
+        }
+        return found;
+      });
+    },
     /** Forget where the player was. */
     again() { x=NaN; },
-    follow(now: Now,sight: Sight,turned: boolean) {
+    follow(now: Now,sight: Seen,turned: boolean) {
       const {focus}=now;
       find(now,height);
       middle.value.copy(focus);

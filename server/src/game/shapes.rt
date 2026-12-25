@@ -120,6 +120,14 @@ pub enum ToTrail {
     omen(Begin),
     /// They have read these tips.
     read(Reading),
+    /// Ask for the name of what they are looking at.
+    look(Looking),
+}
+
+#[derive(Schema)]
+struct Looking {
+    /// What the page draws there, or a place as `place/ID`.
+    what: String,
 }
 
 #[derive(Schema)]
@@ -306,6 +314,7 @@ pub enum ToPlayer {
     biter(Biter),
     tale(Tale),
     tip(Tip),
+    name(Name),
     vial(Vial),
     clock(Clock),
     lasting(Lasting),
@@ -383,6 +392,16 @@ struct Tip {
     id: String,
     title: String,
     text: String,
+}
+
+#[derive(Schema)]
+/// The name of what somebody is looking at, and one line about it.
+struct Name {
+    what: String,
+    name: String,
+    line: String,
+    /// There are better words for it, once they have met it.
+    more: bool,
 }
 
 #[derive(Schema)]

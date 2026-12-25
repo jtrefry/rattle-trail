@@ -27,6 +27,7 @@ pub mod legend;
 pub mod lifted;
 pub mod longest;
 pub mod look;
+pub mod looks;
 pub mod margins;
 pub mod moments;
 pub mod morph;

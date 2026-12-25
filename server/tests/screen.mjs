@@ -12,7 +12,7 @@ const [target,pictures]=process.argv.slice(2);
 
 /** Runs in the page: everything over the trail that somebody can see, one box each. */
 function boxes() {
-  const parts="#stats,#gauge,#omen,#moment,#tip,#biter,.toast,#tools>button,#hint,#status,#left-by,#guide button,.ail,#care-now,#fangs,#bond-meter,#views,#talk-toggle,#pad,#speech span";
+  const parts="#stats,#gauge,#omen,#moment,#tip,#biter,.toast,#tools>button,#hint,#sight,#status,#left-by,#guide button,.ail,#care-now,#fangs,#bond-meter,#views,#talk-toggle,#pad,#speech span";
   return [...document.querySelectorAll(parts)].filter(node=>node.getClientRects().length && getComputedStyle(node).visibility==="visible" && (node.id!=="status" || node.textContent)).map(node=>{
     const {left,top,right,bottom}=node.getBoundingClientRect();
     return {name:node.id || node.className,left,top,right,bottom};
@@ -93,10 +93,12 @@ try {
       const busy=await see(), panels=busy.filter(({name})=>!/^toast|^(moment|tip|biter)$/.test(name));
       const cover=share(panels,width,height);
       console.log(`${name}: ${(100*cover).toFixed(1)}% covered`);
-      if (width===1000) assert.ok(cover<most,`${name}: ${cover} of the screen is covered`);
       await page.picture(`${where}-${width}-news`);
+      if (width===1000) assert.ok(cover<most,`${name}: ${cover} of the screen is covered`);
       for (const [i,box] of busy.entries()) for (const other of busy.slice(i+1))
         assert.ok(!over(box,other),`${name}: ${box.name} covers ${other.name}`);
+      // On a wide screen the hiker is in the middle, with their head at two fifths of the way down.
+      if (width>=1000) for (const box of messages(busy)) assert.ok(box.bottom<=height*.4,`${name}: ${box.name} covers the hiker`);
       for (const box of busy) assert.ok(box.left>=0 && box.top>=0 && box.right<=width && box.bottom<=height,`${name}: ${box.name} is cut off`);
       for (const [what,code] of Object.entries(dangers)) {
         await change(BUSY+code);

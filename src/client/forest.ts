@@ -179,7 +179,7 @@ export function createForest(scene: THREE.Scene, renderer: THREE.WebGLRenderer) 
   surface.add(terrain);
   const water = buildWater(maps);
   surface.add(water);
-  const { grassShader, stands } = addForest(surface, maps);
+  const { grassShader, stands, flowers } = addForest(surface, maps);
   const cabins = addBuildings(surface, maps);
   const frogs = addAmbiance(surface,maps);
   addCliffDressing(surface, maps);
@@ -192,7 +192,9 @@ export function createForest(scene: THREE.Scene, renderer: THREE.WebGLRenderer) 
   } as ForestState;
   scene.fog!.color.set(SPRING_SKY);
   return {
-    terrain, cabins, maps, lights, frogs,
+    terrain, cabins, maps, lights, frogs, flowers,
+    /** Where the bluebirds are now. */
+    birds:state.wildlife.flock,
     cellar:cellarRoom(sawnPine(0xaf906e),standardSurface(maps.rock,{color:0x968d81})),
     get pickTarget() { return active?.group || terrain; },
     surface,
@@ -739,7 +741,7 @@ function addForest(scene: THREE.Object3D, maps: WorldMaps) {
     new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }),
     blades.length,
   );
-  addWildflowers(scene, blades, groundHeight);
+  const flowers = addWildflowers(scene, blades, groundHeight);
   blades.forEach((spot, index) => {
     dummy.position.set(spot.x, groundHeight(spot.x, spot.z), spot.z);
     dummy.scale.set(1, spot.scale, 1);
@@ -831,7 +833,7 @@ function addForest(scene: THREE.Object3D, maps: WorldMaps) {
     scene.add(mesh);
   }
 
-  return { stands, grassShader };
+  return { stands, grassShader, flowers };
 }
 
 function addCliffDressing(scene: THREE.Object3D, maps: WorldMaps) {

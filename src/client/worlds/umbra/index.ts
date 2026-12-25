@@ -51,6 +51,8 @@ export const umbra: Painter={
     color.multiplyScalar(grain);
   },
   trail:0xcfc4c9,
+  // In the dark there is only what is within reach of a hand, until a sound finds the rest.
+  sees:({dials:[dark=0]})=>dark>.6 ? 6 : Infinity,
   light(now) {
     const dark=shade(now), snake=now.you.role==="snake";
     // Eyes that have a lamp in front of them see what is near, and little else.

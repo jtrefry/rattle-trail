@@ -167,6 +167,10 @@ fn guide(page: &mut Html) {
         part.element("div", &[("id", "bond-meter"), ("hidden", "")], |part| {
             part.element_text("span", &[], "");
         });
+        part.element("p", &[("id", "sight"), ("role", "status"), ("hidden", "")], |part| {
+            part.element_text("strong", &[], "");
+            part.element_text("span", &[], "");
+        });
         part.element_text("div", &[("id", "status"), ("role", "status")], "");
         part.element_text("p", &[("id", "left-by"), ("hidden", "")], "");
         part.element("div", &[("id", "care"), ("role", "group"), ("aria-label", "How you feel"), ("hidden", "")], |part| {

@@ -32,6 +32,7 @@ import { patterns } from "./book/patterns.ts";
 import { addSnakes } from "./book/snakes.ts";
 import { setupLegend } from "./legend.ts";
 import { setupGuide } from "./guide.ts";
+import { setupSights } from "./sights.ts";
 import { createCalm, createTurns, inDanger } from "./calm.ts";
 import { drawFarPanel } from "./far-panel.ts";
 import { setupTalk } from "./talk.ts";
@@ -144,6 +145,8 @@ const far = setupFar({
 });
 const legend = setupLegend({audio,book,atlas,turns,playing:()=>!play.hidden});
 const lessons = setupGuide(turns,send);
+/** The names of what the player looks at. */
+const names = setupSights({canvas,send,sights:()=>world && you ? world.sights(you,view,legend.landmarks()) : [],at:(point,all,spread)=>world?.sightAt(point,all,spread) ?? null});
 const talk = setupTalk(send,(name,text)=>legend.toast("say",name,text));
 const carried = setupVoices((name,text)=>legend.toast("say",name,text));
 fillLookChoices();
@@ -780,6 +783,7 @@ function hear(data: ToPlayer) {
     talk.clear();
     carried.clear();
     lessons.begin();
+    names.clear();
     forgetBite();
     messageUntil=0;
     $("training").hidden = !practice || role!=="snake";
@@ -802,6 +806,7 @@ function hear(data: ToPlayer) {
     frameId = requestAnimationFrame(frame);
   }
   lessons.hear(data);
+  names.hear(data);
   if (legend.hear(data)) return;
   if (data.type==="strike" && role==="snake") {
     if (data.outcome==="bite") notice("You landed a bite! · " + data.bites + "/3 bites");
@@ -1490,6 +1495,7 @@ function say(you: You) {
   play.classList.toggle("careful",danger);
   turns.tick(now,danger);
   legend.drawCards(now,danger);
+  names.tick(now,you.there?.id ?? "valley",you,world?.yaw() ?? 0,danger,!$("moment").hidden || !$("tip").hidden);
 }
 
 function frame() {

@@ -872,6 +872,9 @@ impl Game {
         if kind == "read" {
             return self.tips_read(key, data);
         }
+        if kind == "look" {
+            return self.name_it(key, str_in(data, "what"));
+        }
         if kind == "say" {
             return self.say(key, str_in(data, "phrase"));
         }

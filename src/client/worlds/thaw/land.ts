@@ -262,17 +262,17 @@ export function cover(): Cover[] {
   const winter: Pick<Cover,"grown" | "also">={grown:season.snow,also:shader=>soon(shader,"min(grown,1.-sprung(root.xz-MIDDLE,0.))")}, summer: Pick<Cover,"grown" | "also">={grown:season.bloom,also:shader=>soon(shader,"max(grown,sprung(root.xz-MIDDLE,10.))")};
   return [
     // ---- All year ----
-    {models:kinds(grass(1,.42,0x8a6a40,0xe0c890),grass(2,.6,0x7a5c3a,0xd0b070),grass(5,.3,0x94784e,0xf0dca8)),apart:.85,reach:32,sway:.35,sizes:[.6,1.6],where:(x,z,trail)=>land(x,z)*walked(trail)*Math.max(.75*rise(-.1,.5,patch(x,z,8,0)),.9*shore(x,z))},
-    {models:[willow(1),willow(5)],apart:1.7,reach:32,sizes:[.7,1.8],where:(x,z,trail)=>.6*land(x,z)*walked(trail)*rise(0,.45,patch(x,z,10,40))},
-    {models:[stones(1),stones(7)],apart:1.5,reach:24,sizes:[.6,2],where:(x,z,trail)=>.45*land(x,z)*rise(.6,1.3,trail)},
+    {is:"hay",models:kinds(grass(1,.42,0x8a6a40,0xe0c890),grass(2,.6,0x7a5c3a,0xd0b070),grass(5,.3,0x94784e,0xf0dca8)),apart:.85,reach:32,sway:.35,sizes:[.6,1.6],where:(x,z,trail)=>land(x,z)*walked(trail)*Math.max(.75*rise(-.1,.5,patch(x,z,8,0)),.9*shore(x,z))},
+    {is:"willow",models:[willow(1),willow(5)],apart:1.7,reach:32,sizes:[.7,1.8],where:(x,z,trail)=>.6*land(x,z)*walked(trail)*rise(0,.45,patch(x,z,10,40))},
+    {is:"pebbles",models:[stones(1),stones(7)],apart:1.5,reach:24,sizes:[.6,2],where:(x,z,trail)=>.45*land(x,z)*rise(.6,1.3,trail)},
     // ---- Winter ----
-    {models:kinds(feathers(1),feathers(4),feathers(9)),apart:.62,reach:24,glow:.18,...winter,sizes:[.6,1.9],where:(x,z,trail)=>.8*rise(0,.8,rillward(x,z))*rise(3.4,5.4,stairward(x,z))*rise(5.6,6.6,Math.hypot(x-SPRING.x,z-SPRING.z))*rise(.7,1.8,trail)*rise(-.15,.5,patch(x,z,6,-30)+.3*noise(x*1.3,z*1.3))},
-    {models:[white(hummock(3)),white(hummock(8))],apart:2,reach:32,...winter,sizes:[.6,2.6],where:(x,z,trail)=>.6*land(x,z)*rise(1.4,3,trail)},
+    {is:"hoar",models:kinds(feathers(1),feathers(4),feathers(9)),apart:.62,reach:24,glow:.18,...winter,sizes:[.6,1.9],where:(x,z,trail)=>.8*rise(0,.8,rillward(x,z))*rise(3.4,5.4,stairward(x,z))*rise(5.6,6.6,Math.hypot(x-SPRING.x,z-SPRING.z))*rise(.7,1.8,trail)*rise(-.15,.5,patch(x,z,6,-30)+.3*noise(x*1.3,z*1.3))},
+    {is:"hummock",models:[white(hummock(3)),white(hummock(8))],apart:2,reach:32,...winter,sizes:[.6,2.6],where:(x,z,trail)=>.6*land(x,z)*rise(1.4,3,trail)},
     // ---- Summer ----
-    {models:kinds(grass(7,.38,0x35602c,0x9cc858),grass(8,.52,0x2f5a2a,0x7fb048,13),grass(9,.28,0x4a6f2c,0xc0d868)),apart:phone ? .64 : .55,reach:30,sway:.45,...summer,sizes:[.7,1.6],where:(x,z,trail)=>.9*land(x,z)*walked(trail)*rise(-.7,.1,patch(x,z,9,12))},
-    {models:[bloom(1,0xffffff,0xffffff,6,.34),bloom(3,0xf0c030,0xfff080,7,.28)],fixed:true,apart:.75,reach:30,sway:.35,...summer,sizes:[.9,1.9],where:(x,z,trail)=>.9*land(x,z)*walked(trail)*rise(0,.4,patch(x,z,11,70))},
-    {models:[bloom(5,0xc03a78,0xf890c0,5,.36),bloom(6,0x9a3ab0,0xe0a0f8,5,.3)],fixed:true,apart:.75,reach:30,sway:.35,...summer,sizes:[.9,1.9],where:(x,z,trail)=>.9*land(x,z)*walked(trail)*rise(0,.4,patch(x,z,11,-70))},
-    {models:[bloom(8,0x3a48c0,0x90a0ff,5,.42),bloom(10,0xe05028,0xffa868,5,.38)],fixed:true,apart:.75,reach:30,sway:.35,...summer,sizes:[.9,2],where:(x,z,trail)=>.9*land(x,z)*walked(trail)*rise(.05,.45,hills(x/13+9,z/13-40))},
-    {models:kinds(lichen(2,0x5a6a38,0xb8c070),lichen(6,0x7a4a34,0xd89a58),lichen(9,0x4a6a50,0xa8d0a0)),apart:1.3,reach:26,...summer,sizes:[.6,2],where:(x,z,trail)=>.6*land(x,z)*rise(.8,2,trail)},
+    {is:"grass",models:kinds(grass(7,.38,0x35602c,0x9cc858),grass(8,.52,0x2f5a2a,0x7fb048,13),grass(9,.28,0x4a6f2c,0xc0d868)),apart:phone ? .64 : .55,reach:30,sway:.45,...summer,sizes:[.7,1.6],where:(x,z,trail)=>.9*land(x,z)*walked(trail)*rise(-.7,.1,patch(x,z,9,12))},
+    {is:"daisies",models:[bloom(1,0xffffff,0xffffff,6,.34),bloom(3,0xf0c030,0xfff080,7,.28)],fixed:true,apart:.75,reach:30,sway:.35,...summer,sizes:[.9,1.9],where:(x,z,trail)=>.9*land(x,z)*walked(trail)*rise(0,.4,patch(x,z,11,70))},
+    {is:"pinks",models:[bloom(5,0xc03a78,0xf890c0,5,.36),bloom(6,0x9a3ab0,0xe0a0f8,5,.3)],fixed:true,apart:.75,reach:30,sway:.35,...summer,sizes:[.9,1.9],where:(x,z,trail)=>.9*land(x,z)*walked(trail)*rise(0,.4,patch(x,z,11,-70))},
+    {is:"bells",models:[bloom(8,0x3a48c0,0x90a0ff,5,.42),bloom(10,0xe05028,0xffa868,5,.38)],fixed:true,apart:.75,reach:30,sway:.35,...summer,sizes:[.9,2],where:(x,z,trail)=>.9*land(x,z)*walked(trail)*rise(.05,.45,hills(x/13+9,z/13-40))},
+    {is:"lichen",models:kinds(lichen(2,0x5a6a38,0xb8c070),lichen(6,0x7a4a34,0xd89a58),lichen(9,0x4a6a50,0xa8d0a0)),apart:1.3,reach:26,...summer,sizes:[.6,2],where:(x,z,trail)=>.6*land(x,z)*rise(.8,2,trail)},
   ];
 }

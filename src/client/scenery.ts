@@ -64,6 +64,7 @@ export function addWildflowers(scene: THREE.Object3D, blades: Blade[], groundHei
     flowers.setMatrixAt(i, dummy.matrix);
     flowers.setColorAt(i, color.set(kind < 0.32 ? 0xffbb37 : kind < 0.65 ? 0xc295ff : 0xfffdf0));
   });
+  return spots;
 }
 
 function fan(points: number[][], color: number) {
@@ -110,6 +111,7 @@ export function addWildlife(scene: THREE.Object3D, groundHeight: Ground, minX: n
   const shoal=new Map<number, FishSeen & {at: number}>();
   const salmonColor=new THREE.Color(0xffb296),troutColor=new THREE.Color(0xbeefff);
   let last=0;
+  const flock=Array.from({length:birdCount},()=>new THREE.Vector3());
   const fish = batch(scene, fishBody(), FISH_COUNT);
   const tails = batch(scene, fishTail(), fish.count);
   const dummy = new THREE.Object3D();
@@ -129,6 +131,7 @@ export function addWildlife(scene: THREE.Object3D, groundHeight: Ground, minX: n
       const z = 9 + ((i * 23) % 62) + 6 * Math.cos(a);
       const y = 3.4 + (i % 4) * 1.9 + Math.sin(2 * a) * 0.6;
       dummy.position.set(x, y + groundHeight(x, z), z);
+      flock[i]!.copy(dummy.position);
       dummy.rotation.set(-0.17 * Math.cos(2 * a), a + Math.PI / 2, 0.24, "YXZ");
       dummy.updateMatrix();
       birds.setMatrixAt(i, dummy.matrix);
@@ -173,5 +176,8 @@ export function addWildlife(scene: THREE.Object3D, groundHeight: Ground, minX: n
     for (const mesh of moving) mesh.instanceMatrix.needsUpdate = true;
   }
   animate(0);
-  return animate;
+  return Object.assign(animate,{
+    /** Where the birds are now. */
+    flock:flock as readonly THREE.Vector3[],
+  });
 }

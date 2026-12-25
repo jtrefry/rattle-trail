@@ -159,6 +159,7 @@ export const vesper: Painter={
     "vesper-sun":{dark:0xa8764a,light:0xfff1d6,share:.62},
     "vesper-dark":{dark:0x0c1022,light:0x6d7fae,share:.6},
   },
+  sights:[["lake",LAKE.x,LAKE.z,.2,46]],
   build,
 };
 

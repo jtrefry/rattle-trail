@@ -54,6 +54,12 @@
 .toast.say { --rare:#a9ddca } .toast.say span { color:var(--cream); font-size:.87rem }
 .toast canvas { width:40px; height:40px; flex-shrink:0 }
 
+/* The name of what somebody looks at: small, and gone again soon. */
+#sight:not([hidden]) { display:block; width:fit-content; max-width:min(430px,92vw); margin:0 auto .5rem; padding:5px 14px 6px; border-radius:12px; background:#0b1e1cc4; text-align:center; font-size:.86rem; line-height:1.35; color:#e6dcc4; pointer-events:none }
+#sight strong { display:block; color:var(--cream) }
+.careful #sight { display:none!important }
+@media(max-width:800px),(max-height:500px) { #play:has(:is(#moment,#tip,#biter):not([hidden])) #sight { display:none } }
+
 /* While somebody has to see what is in front of them. What people say is in the cards. */
 #play.careful #speech { visibility:hidden }
 
@@ -77,9 +83,17 @@
   /* Nothing else is at the bottom here, so what to do now can be lower. */
   #play.far #guide:not(:has(#doors:not([hidden]))) { bottom:clamp(10px,2vw,24px) }
 }
-/* The valley's buttons can take two rows, and its panel is wide. */
-@media(min-width:801px) and (max-width:1224px) and (min-height:501px) { #play:not(.far) #above { --wide:340px; top:132px } }
-@media(min-width:801px) and (max-width:1000px) and (min-height:501px) { #play:not(.far) #above { grid-template-columns:320px var(--wide) 1fr } }
+/* Here the valley's buttons are in one row as well, and the menu has the others. Its panel is wide. */
+@media(min-width:801px) and (max-width:1224px) and (min-height:501px) { #players-btn,#leave,#morph-btn { display:none } }
+@media(min-width:801px) and (max-width:1000px) and (min-height:501px) { #play:not(.far) #above { --wide:min(440px,calc(100vw - 520px)); grid-template-columns:270px var(--wide) 1fr } }
+/* On a low screen every line counts: nothing may reach down to the hiker's head. On a far world the air is beside the buttons. */
+@media(min-width:801px) and (min-height:501px) and (max-height:760px) {
+  #tip:not([hidden]),#biter:not([hidden]) { padding:.45rem .8rem } #tip span { font-size:.82rem; line-height:1.35; display:block } #moment.tale { padding:.35rem 1rem .5rem } #moment.tale>span { font-size:.92rem } #moment .wobble { margin-top:.15rem }
+}
+@media(min-width:980px) and (min-height:501px) and (max-height:760px) {
+  #play.far #above { top:20px } #play.far #stats { max-width:225px }
+  #play.far #gauge { position:relative; left:min(0px,calc(50vw - 612px)); width:276px; padding:7px 8px } #play.far #toasts { margin-top:56px }
+}
 @media(min-width:801px) and (max-width:920px) and (min-height:501px) { #play.far #above { top:132px } }
 
 /* On a smaller screen the requests are in the journal, and danger folds the valley's panel. */

@@ -20,6 +20,8 @@ flowchart LR
 | `src/client/calm.ts` | When there is danger, whose turn it is, and the cards at the side |
 | `src/client/far-panel.ts` | The panel on a far world |
 | `server/src/game/tips.rt` | Every tip, when it matters, and who has read it |
+| `src/client/sights.ts` | What somebody looks at: under the mouse, under a finger, or in front of them |
+| `server/src/game/looks.rt` | Its name, and one line about it |
 | `public/calm.css` | Where everything goes, on a wide screen and on a phone |
 | `server/src/page/play.rt` | The parts themselves. `news` has the column |
 | `server/tests/screen.mjs` | Measures all of it in headless Chrome |
@@ -32,6 +34,14 @@ flowchart LR
 - **The same news twice is one card** with a number on it. Everybody who speaks has one card.
 - **On a far world the panel has three things:** the place, the bites, and the pack, slot by slot. The sprint bar is there only while it fills. The first page of the journal has the rest: what the finds are worth, points, rank, amber, and the time out.
 - **On a far world all of it together covers less than a sixth of a screen of 1000 by 625.**
+
+## The name of a thing
+
+Look at something, and its name appears over what there is to do, with one line about it: `sights.ts` finds it, and asks the server once. The words of whoever lives in a world come from its journal, and looking is one way to meet them. All the rest has its words in `looks.rt`, a table for each world. The server is silent about whatever is still to be found: a place that nobody has shown this player, or a creature whose time has not come. A test there fails if anything that stands in a world has no name, or if a name gives one of the journal's away. A test of the page does the same for what the page grows by itself: give each `Cover` an `is`.
+
+A name is small, stays for six seconds, and is never there in danger. Facing the same kind of thing again says nothing for two minutes. The mouse and a finger always get an answer, and a name that comes by itself waits until a message is gone.
+
+Somebody new who is too far away to meet is "Something new", and the line says to go closer. If there are plain words in `looks.rt` for a life in the journal, such as "A tall pine", a player gets those until they have met it.
 
 ## Say something new
 

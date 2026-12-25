@@ -30,6 +30,8 @@ export interface Painter {
   trail: number;
   /** How the light is now. */
   light(now: Now): Light;
+  /** How far somebody can make out what a thing is, in meters, where that is not as far as it is drawn. */
+  sees?(there: There): number;
   /** Which way the wind blows, east and south, and how hard: 1 is a fresh wind. See `wind.ts`. */
   wind?: readonly [east: number, south: number];
   /** A model for each kind of thing, or a few of them to choose from. They stand on the ground at y = 0. */
@@ -54,6 +56,8 @@ export interface Painter {
   lasting?: Record<string, Keeper>;
   /** The music here. */
   music?: Place;
+  /** What `build` sets out that somebody may look at, and that is not at a place with a name of its own. See `sights.ts`. */
+  sights?: (readonly [what: string, x: number, z: number, tall: number, wide: number])[];
   /** Which way somebody faces when they arrive, and how far they look up, in radians. For a world with something to see at once. */
   gaze?: [turn: number, up: number];
   /** Anything else. It runs once, and what it returns runs for each frame. */
@@ -71,6 +75,8 @@ export type Model=() => THREE.Object3D;
 
 /** Small growth that fills the ground near the player. It is only for show, so the page makes it up. */
 export interface Cover {
+  /** What it is, for whoever looks at it. Its name is in `looks.rt`. */
+  is: string;
   /** Its shapes. Each is drawn in one piece, so only its colors may differ. */
   models: Model[];
   /** The picture that it is cut out of, such as `vesper-plants-cut`. Its models come from `cut` in `cover.ts`. */

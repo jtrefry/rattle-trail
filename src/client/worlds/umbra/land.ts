@@ -180,14 +180,14 @@ export function cover(): Cover[] {
   const buds=(seed: number,color: number): Model=>many(add=>{ for (let i=0;i<5;i++) { const turn=i*2.4+seed, out=.05+.1*speck(i,seed), tall=.1+.24*speck(i,seed+1), x=out*Math.sin(turn), z=out*Math.cos(turn); add(blades({count:1,tall,wide:.014,spread:0,lean:.02,root:0x2c3a50,tip:color,seed:1}).translate(x,0,z)); add(new THREE.OctahedronGeometry(.026,0).translate(x,tall,z),color); } });
   const patch=(x: number,z: number,wide: number,shift: number)=>noise(x/wide+shift,z/wide);
   return [
-    {models:[reeds(1,0x4a3a50,0xc89aa0),reeds(3,0x5a4a3c,0xd8c090,.36),reeds(6,0x3c3a5c,0xa0a0d0,.62)],also:loud,apart:.72,reach:30,sway:.25,sizes:[.6,1.7],where:(x,z,trail)=>Math.max(.8*plain(x,z)*walked(trail)*rise(-.2,.45,patch(x,z,8,0)),.9*shore(x,z))},
-    {models:[cups(1,0x7a3a48,0xf0b0a0),cups(4,0x4a3a70,0xc0a8e8),cups(8,0x6a5030,0xe8d098)],also:loud,apart:.95,reach:26,sizes:[.5,1.8],where:(x,z,trail)=>.7*plain(x,z)*rise(.8,1.8,trail)*rise(-.2,.4,patch(x,z,6,30))},
-    {models:[fans(2,0x6a2f40,0xe89080),fans(5,0x3a4a70,0x90b8e0)],also:loud,apart:1.6,reach:30,sizes:[.7,2.2],where:(x,z,trail)=>.7*plain(x,z)*walked(trail)*rise(0,.45,patch(x,z,10,-20))},
-    {models:[crust(1,0x6a5e3c,0xc4b27c),crust(4,0x5a5074,0xa8a0c8),crust(7,0x5e4440,0xb88c78)],also:loud,apart:1.05,reach:24,sizes:[.5,1.7],where:(x,z,trail)=>.65*plain(x,z)*rise(.7,2,trail)*rise(-.3,.4,hills(x/21+40,z/21,3))},
-    {models:[pebbles(1),pebbles(6)],also:loud,apart:1.15,reach:22,sizes:[.5,1.9],where:(x,z,trail)=>.5*land(x,z)*(1-quiet(x,z))*rise(.6,1.2,trail)},
-    {models:[splinters(1,0x5a648c,0xf4f8ff),splinters(4,0x6a5a8c,0xfaf0ff)],also:shader=>{ loud(shader); glinting(shader); },apart:1.15,reach:28,sizes:[.6,2],where:(x,z,trail)=>.9*glassy(x,z)*walked(trail)+.12*plain(x,z)*walked(trail)*rise(.2,.5,patch(x,z,7,80))},
-    {models:[star(12,0x1c3a35,0x6c9a84),star(15,0x26443a,0x94a870),star(18,0x20403e,0x5c9088),fans(9,0x1c3a35,0x7ca890)],also:dull,apart:.62,reach:24,sizes:[.7,2.2],where:(x,z,trail)=>.9*quiet(x,z)*rise(.7,1.8,trail)},
+    {is:"reeds",models:[reeds(1,0x4a3a50,0xc89aa0),reeds(3,0x5a4a3c,0xd8c090,.36),reeds(6,0x3c3a5c,0xa0a0d0,.62)],also:loud,apart:.72,reach:30,sway:.25,sizes:[.6,1.7],where:(x,z,trail)=>Math.max(.8*plain(x,z)*walked(trail)*rise(-.2,.45,patch(x,z,8,0)),.9*shore(x,z))},
+    {is:"cups",models:[cups(1,0x7a3a48,0xf0b0a0),cups(4,0x4a3a70,0xc0a8e8),cups(8,0x6a5030,0xe8d098)],also:loud,apart:.95,reach:26,sizes:[.5,1.8],where:(x,z,trail)=>.7*plain(x,z)*rise(.8,1.8,trail)*rise(-.2,.4,patch(x,z,6,30))},
+    {is:"fans",models:[fans(2,0x6a2f40,0xe89080),fans(5,0x3a4a70,0x90b8e0)],also:loud,apart:1.6,reach:30,sizes:[.7,2.2],where:(x,z,trail)=>.7*plain(x,z)*walked(trail)*rise(0,.45,patch(x,z,10,-20))},
+    {is:"crust",models:[crust(1,0x6a5e3c,0xc4b27c),crust(4,0x5a5074,0xa8a0c8),crust(7,0x5e4440,0xb88c78)],also:loud,apart:1.05,reach:24,sizes:[.5,1.7],where:(x,z,trail)=>.65*plain(x,z)*rise(.7,2,trail)*rise(-.3,.4,hills(x/21+40,z/21,3))},
+    {is:"pebbles",models:[pebbles(1),pebbles(6)],also:loud,apart:1.15,reach:22,sizes:[.5,1.9],where:(x,z,trail)=>.5*land(x,z)*(1-quiet(x,z))*rise(.6,1.2,trail)},
+    {is:"splinters",models:[splinters(1,0x5a648c,0xf4f8ff),splinters(4,0x6a5a8c,0xfaf0ff)],also:shader=>{ loud(shader); glinting(shader); },apart:1.15,reach:28,sizes:[.6,2],where:(x,z,trail)=>.9*glassy(x,z)*walked(trail)+.12*plain(x,z)*walked(trail)*rise(.2,.5,patch(x,z,7,80))},
+    {is:"dullmoss",models:[star(12,0x1c3a35,0x6c9a84),star(15,0x26443a,0x94a870),star(18,0x20403e,0x5c9088),fans(9,0x1c3a35,0x7ca890)],also:dull,apart:.62,reach:24,sizes:[.7,2.2],where:(x,z,trail)=>.9*quiet(x,z)*rise(.7,1.8,trail)},
     // These have a light of their own, and stand wherever the water is near.
-    {models:[buds(1,0x58e0c0),buds(4,0x7098ff),buds(7,0xc080ff)],also:lit,apart:.8,reach:34,sway:.2,sizes:[.8,2],where:(x,z,trail)=>.85*shore(x,z)+.3*plain(x,z)*walked(trail)*rise(.15,.5,patch(x,z,9,55))},
+    {is:"buds",models:[buds(1,0x58e0c0),buds(4,0x7098ff),buds(7,0xc080ff)],also:lit,apart:.8,reach:34,sway:.2,sizes:[.8,2],where:(x,z,trail)=>.85*shore(x,z)+.3*plain(x,z)*walked(trail)*rise(.15,.5,patch(x,z,9,55))},
   ];
 }

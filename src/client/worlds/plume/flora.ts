@@ -335,18 +335,18 @@ export function cover(): Cover[] {
   const rosette=(seed: number,dark: number,bright: number,count=7): Model=>small(leaves({count,long:.36,wide:.23,rise:.32,to:.16,belly:.55,root:dark,tip:bright,seed}));
   return [
     // ---- Below ----
-    {models:[moss(1,0x3c5420,0x9cb848,.45),moss(4,0x2f4a24,0x74963c,.35),moss(9,0x54601e,0xc4c058,.5)],apart:.85,reach:30,sizes:[.5,2],where:(x,z,trail)=>.75*below(x,z)*breathes(x,z)*rise(.8,2,trail)*rise(-.45,.3,noise(x/6,z/6))},
-    {models:[tiny(1,0x2c4a1c,0x8fb84a),tiny(3,0x3f5420,0xb0b850),tiny(7,0x24401e,0x6fa044)],apart:.8,reach:28,sway:.3,sizes:[.6,1.9],where:(x,z,trail)=>.8*below(x,z)*breathes(x,z)*walked(trail)*rise(-.3,.4,noise(x/7+30,z/7))},
-    {models:[litter(1,0x7a4a22,0x8f6a2c),litter(5,0x6a3420,0x9a7a34,0x5a4024),litter(8,0x4f6428)],apart:.6,reach:20,sizes:[.6,1.5],where:(x,z,trail)=>.5*below(x,z)*rise(0,1.5,trail+.6)},
-    {models:[twig(1),twig(3)],apart:1.5,reach:22,sizes:[.6,1.7],where:(x,z,trail)=>.5*below(x,z)*rise(.5,1.4,trail)},
-    {models:[caps(1,5,0x9a4a2c,0xe09a5c,.2),caps(4,3,0xd8c8a0,0xfff4d8,.3),caps(8,7,0x8a6a9a,0xd8b0e0,.14)],apart:1.3,reach:26,glow:.12,sizes:[.7,1.9],where:(x,z,trail)=>.6*below(x,z)*breathes(x,z)*rise(.7,1.6,trail)*rise(-.1,.5,noise(x/5-20,z/5))},
+    {is:"moss",models:[moss(1,0x3c5420,0x9cb848,.45),moss(4,0x2f4a24,0x74963c,.35),moss(9,0x54601e,0xc4c058,.5)],apart:.85,reach:30,sizes:[.5,2],where:(x,z,trail)=>.75*below(x,z)*breathes(x,z)*rise(.8,2,trail)*rise(-.45,.3,noise(x/6,z/6))},
+    {is:"tiny",models:[tiny(1,0x2c4a1c,0x8fb84a),tiny(3,0x3f5420,0xb0b850),tiny(7,0x24401e,0x6fa044)],apart:.8,reach:28,sway:.3,sizes:[.6,1.9],where:(x,z,trail)=>.8*below(x,z)*breathes(x,z)*walked(trail)*rise(-.3,.4,noise(x/7+30,z/7))},
+    {is:"litter",models:[litter(1,0x7a4a22,0x8f6a2c),litter(5,0x6a3420,0x9a7a34,0x5a4024),litter(8,0x4f6428)],apart:.6,reach:20,sizes:[.6,1.5],where:(x,z,trail)=>.5*below(x,z)*rise(0,1.5,trail+.6)},
+    {is:"twig",models:[twig(1),twig(3)],apart:1.5,reach:22,sizes:[.6,1.7],where:(x,z,trail)=>.5*below(x,z)*rise(.5,1.4,trail)},
+    {is:"caps",models:[caps(1,5,0x9a4a2c,0xe09a5c,.2),caps(4,3,0xd8c8a0,0xfff4d8,.3),caps(8,7,0x8a6a9a,0xd8b0e0,.14)],apart:1.3,reach:26,glow:.12,sizes:[.7,1.9],where:(x,z,trail)=>.6*below(x,z)*breathes(x,z)*rise(.7,1.6,trail)*rise(-.1,.5,noise(x/5-20,z/5))},
     // These shine for themselves, and mark the edge of the good air.
-    {models:[caps(12,6,0x1c7a6a,0x5ce0c0,.24),caps(15,4,0x2468a0,0x70c8f0,.34)],apart:1.1,reach:34,glow:.8,sizes:[.6,1.8],where:(x,z,trail)=>.7*below(x,z)*rise(2,4,trail)*rise(5,8,stray(x,z))*(1-rise(11,19,stray(x,z)))*rise(-.1,.4,noise(x/7+60,z/7))},
-    {models:[star(1,0xfff6e0,0xf0c040),star(4,0xc8d8ff,0xfff0a0)],apart:.9,reach:24,sway:.4,sizes:[.7,1.6],where:(x,z,trail)=>.7*below(x,z)*breathes(x,z)*walked(trail)*rise(.15,.55,noise(x/6-70,z/6))},
+    {is:"glowcaps",models:[caps(12,6,0x1c7a6a,0x5ce0c0,.24),caps(15,4,0x2468a0,0x70c8f0,.34)],apart:1.1,reach:34,glow:.8,sizes:[.6,1.8],where:(x,z,trail)=>.7*below(x,z)*rise(2,4,trail)*rise(5,8,stray(x,z))*(1-rise(11,19,stray(x,z)))*rise(-.1,.4,noise(x/7+60,z/7))},
+    {is:"star",models:[star(1,0xfff6e0,0xf0c040),star(4,0xc8d8ff,0xfff0a0)],apart:.9,reach:24,sway:.4,sizes:[.7,1.6],where:(x,z,trail)=>.7*below(x,z)*breathes(x,z)*walked(trail)*rise(.15,.55,noise(x/6-70,z/6))},
     // ---- Above ----
-    {models:[rosette(1,0x1f4a22,0x7fb848),rosette(3,0x2a5a24,0xa8d058,5),rosette(6,0x1c4430,0x58a058),rosette(9,0x3c5c20,0xd4c850,6)],apart:.52,reach:27,sway:.25,sizes:[.6,1.7],where:(x,z,trail)=>.85*roof(x)*rise(.5,1.7,trail)*rise(-.7,.1,noise(x/9,z/9))},
-    {models:[star(7,0xf6a8cc,0xffe080),star(11,0xffffff,0xf0a040),star(14,0xf0c040,0xc05020)],apart:.8,reach:28,sway:.4,sizes:[1,2.4],where:(x,z,trail)=>.7*roof(x)*walked(trail)*rise(.05,.5,noise(x/11+10,z/11))},
-    {models:[tiny(11,0x2c5a24,0xa8d058)],apart:1.2,reach:26,sway:.3,sizes:[.9,2.2],where:(x,z,trail)=>.5*roof(x)*walked(trail)},
-    {models:[twig(5)],apart:1.6,reach:20,sizes:[.8,1.6],where:x=>.4*roof(x)},
+    {is:"rosette",models:[rosette(1,0x1f4a22,0x7fb848),rosette(3,0x2a5a24,0xa8d058,5),rosette(6,0x1c4430,0x58a058),rosette(9,0x3c5c20,0xd4c850,6)],apart:.52,reach:27,sway:.25,sizes:[.6,1.7],where:(x,z,trail)=>.85*roof(x)*rise(.5,1.7,trail)*rise(-.7,.1,noise(x/9,z/9))},
+    {is:"star",models:[star(7,0xf6a8cc,0xffe080),star(11,0xffffff,0xf0a040),star(14,0xf0c040,0xc05020)],apart:.8,reach:28,sway:.4,sizes:[1,2.4],where:(x,z,trail)=>.7*roof(x)*walked(trail)*rise(.05,.5,noise(x/11+10,z/11))},
+    {is:"tiny",models:[tiny(11,0x2c5a24,0xa8d058)],apart:1.2,reach:26,sway:.3,sizes:[.9,2.2],where:(x,z,trail)=>.5*roof(x)*walked(trail)},
+    {is:"twig",models:[twig(5)],apart:1.6,reach:20,sizes:[.8,1.6],where:x=>.4*roof(x)},
   ];
 }
