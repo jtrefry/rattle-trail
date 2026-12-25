@@ -132,7 +132,8 @@ export function setupFar({send,audio,realm,item}: Tools) {
     /** The way to camp, or the place this is. */
     meters(you: You,yaw: number) {
       const world=realm();
-      if (!world) return "";
+      // Where there is no end, nothing gives that away.
+      if (!world || world.loops) return "";
       const place=world.places.find(one=>Math.hypot(you.x-one.at.x,you.z-one.at.z)<one.range);
       const dx=near(world,world.camp.x,you.x)-you.x, dz=world.camp.z-you.z, away=Math.hypot(dx,dz);
       if (away<10) return "At camp";

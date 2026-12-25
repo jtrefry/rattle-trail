@@ -56,6 +56,7 @@ export function createFar(lights: Lights,sound: Sound,still: boolean) {
     enter(you: You) {
       const next=you.there ? find(you.there.id) : null;
       underfoot.height=you.there ? PAINTERS[you.there.id]?.height ?? (()=>0) : null;
+      underfoot.loops=next?.realm.loops ?? 0;
       if (next===shown) return;
       shown?.hide();
       shown=next;

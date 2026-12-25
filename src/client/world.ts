@@ -32,6 +32,7 @@ import { createMarvels } from "./marvels.ts";
 import { createFar, glowing, ringHears } from "./far.ts";
 import { stoneRing } from "./worlds/props.ts";
 import type { Sound } from "./worlds/painter.ts";
+import { underfoot } from "./worlds/painter.ts";
 import { valleyProps } from "./worlds/valley/index.ts";
 import { clearing, createForest, groundHeight, preyMesh, inTheDark } from "./forest.ts";
 import type { GLTF } from "three/addons/loaders/GLTFLoader.js";
@@ -714,6 +715,12 @@ function syncActors(scene: THREE.Scene, actors: Actors, avatars: Avatars, clips:
       actor.targetZ=THREE.MathUtils.lerp(person.flingFrom.z,person.z,t);
     }
     if (person.role === "snake") ensureTrailSnake(scene, actor, person);
+    // In a world that comes round to itself, go on from the other end.
+    const round=underfoot.loops, over=actor.targetX-actor.group.position.x;
+    if (round && Math.abs(over)>round/2) {
+      actor.group.position.x+=Math.sign(over)*round;
+      if (actor.aimX!=null) actor.aimX+=Math.sign(over)*round;
+    }
     const dx = actor.targetX - actorX(actor);
     const dz = actor.targetZ - actorZ(actor);
     const remain = Math.hypot(dx, dz);

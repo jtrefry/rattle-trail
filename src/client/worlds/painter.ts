@@ -121,8 +121,8 @@ export interface Sound {
   rustle(seconds: number, loud: number, pitch: number, delay?: number): void;
 }
 
-/** The ground of the far world that is on the page, or null in the valley. */
-export const underfoot: { height: Painter["height"] | null } = { height: null };
+/** The ground of the far world that is on the page, or null in the valley, and how far it is round if it has no end. */
+export const underfoot: { height: Painter["height"] | null; loops: number } = { height: null, loops: 0 };
 
 // ---- Tools for writing one ----
 

@@ -1,6 +1,6 @@
 # Vesper, where the sun never sets
 
-Status: a proposal. Nothing here is built, and names can change. It follows the rules in [the universe](universe.md). No spoilers here.
+Status: the first version is built. Not yet: the flare, the river, the Glass Flats, the Furnace Gate, and four of the six creatures. Names can change. It follows the rules in [the universe](universe.md). No spoilers here.
 
 ![Outline map of Vesper: a hot desert under a huge red sun in the west, a narrow living band in the middle with Base Camp, and frozen dark in the east.](../images/maps/vesper.svg)
 
