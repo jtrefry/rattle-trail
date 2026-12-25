@@ -114,6 +114,6 @@ One draft, shared between two worlds.
 - **Living things.** Lookers on Hither, and the slow post on Yon.
 - **Snakes.** Wet blue slate on Hither, and dry gold on Yon, where the giant lives.
 - ***Pen Pals*.** Three pieces on Hither, two on Yon, and the ending at Hither's Post Office. Nobody can carry a snake through a ring, so nobody goes through: you hold it out at arm's length.
-- **Finds.** All six lie on Hither. Two of them can also be earned on Yon.
+- **Finds.** Three lie on each world. On Hither: a Blueback's feather, a shell, and a letter to Up There. On Yon: a Goldback's feather, salt from the Mirror, and a sundial with two hands. The last two can also be earned there. It is one collection, so whoever found all six on Hither, when they all lay there, still has all six.
 
 **Still to build:** Bluebacks and Goldbacks, noon singers, the Regular's deckchairs, and everything that needs a player on each side.

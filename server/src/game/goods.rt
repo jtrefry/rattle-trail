@@ -215,10 +215,13 @@ pub const SETS: [Set; 10] = [
     },
 ];
 
-/// Every collection: the valley's, then each far world's own.
+/// Every collection: the valley's, then each far world's own. Two worlds may
+/// share one, and it is still one collection.
 pub fn sets() -> impl Iterator<Item = &'static Set> {
     static ALL: [Set; 10] = SETS;
-    ALL.iter().chain(WORLDS.iter().filter_map(|world| world.far?.set))
+    let far = || WORLDS.iter().filter_map(|world| world.far?.set);
+    let first = move |(which, set): (usize, &'static Set)| far().take(which).all(|other| other.id != set.id).then_some(set);
+    ALL.iter().chain(far().enumerate().filter_map(first))
 }
 
 pub fn finds() -> impl Iterator<Item = &'static Find> {

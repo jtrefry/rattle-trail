@@ -1545,6 +1545,24 @@ mod tests {
         assert_eq!((again.stores.get("clover"), &again.unknown), (Some(&3.0), &profile.unknown));
     }
 
+    /// All six of the twins' finds once lay on Hither. Three of them moved to
+    /// Yon, and whoever had one still has it.
+    #[test]
+    fn a_find_that_moved_to_another_world_is_still_found() {
+        let mut game = trail("hiker");
+        let saved = "{\"finds\":{\"blueback\":1,\"goldback\":2,\"mirrorsalt\":1,\"highshell\":1,\"twodial\":1}}";
+        let saved: Value = json::from_str(saved).unwrap();
+        game.store.put(&format!("legend:{ME}"), &saved);
+        for id in ["blueback", "goldback", "mirrorsalt", "highshell", "twodial"] {
+            assert!(goods::find_by(id).is_some() && game.profile(ME).finds.contains_key(id), "{id}");
+        }
+        // The last one brings the companion, once.
+        game.pick_up(1, goods::find_by("oldpost").unwrap(), pt(18500.0, 34.0), false);
+        game.bank(1, "test");
+        assert_eq!(game.profile(ME).pets, ["postsnail"]);
+        assert_eq!(game.profile(ME).finds.get("goldback"), Some(&2.0));
+    }
+
     #[test]
     fn contracts_pay_once_and_change_with_the_day() {
         let mut game = trail("hiker");

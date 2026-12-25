@@ -6,7 +6,7 @@
 //!
 //! What the two share is in `hither.rt`: start there, at `height`.
 
-use super::hither::{filled, gap, height, MERGED, YEAR};
+use super::hither::{filled, gap, height, MERGED, ONE_OF_EACH, YEAR};
 use super::{Air, Area, Creature, Den, Door, Far, Place, Ring, Site, Walls, World};
 use crate::game::land::{scatter, thing, Scatter, Thing};
 use crate::game::moments::{moment, At, Gives, Kind, Moment, When};
@@ -69,9 +69,16 @@ pub static WORLD: World = World {
             Den { at: at(290.0, 84.0), hunts: true, size: 4.6 },
         ],
         finishes: &[(Area { west: X - 140.0, east: X + 550.0, north: -150.0, south: 150.0 }, "yon")],
-        // The collection lies on Hither. Two of its six can be earned here.
-        set: None,
-        glints: &[],
+        // A Goldback's feather, salt from the Mirror, and what the third shadow
+        // drops. The last two can also be earned.
+        set: Some(&ONE_OF_EACH),
+        glints: &[
+            (1, at(70.0, -34.0)),
+            (1, at(342.0, -62.0)),
+            (2, at(128.0, -40.0)),
+            (2, at(198.0, 34.0)),
+            (4, at(500.0, 18.0)),
+        ],
     }),
 };
 
@@ -192,6 +199,7 @@ fn keep() -> Vec<Pt> {
     out.extend(MOMENTS.iter().filter_map(|moment| if let At::Here(at) = moment.at { Some(at) } else { None }));
     if let Some(far) = WORLD.far {
         out.extend(far.dens.iter().map(|den| den.at));
+        out.extend(far.glints.iter().map(|(_, at)| *at));
     }
     out
 }
@@ -238,6 +246,22 @@ fn along(mut meters: f64) -> Pt {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::game::goods::sets;
+    use crate::game::worlds::hither;
+
+    #[test]
+    fn three_finds_lie_on_each_world_and_they_are_one_collection() {
+        let lying = |world: &World| {
+            let far = world.far.unwrap();
+            let mut ids: Vec<&str> = far.glints.iter().map(|(which, _)| far.set.unwrap().finds[*which].id).collect();
+            ids.sort();
+            ids.dedup();
+            ids
+        };
+        assert_eq!(lying(&hither::WORLD), ["blueback", "highshell", "oldpost"]);
+        assert_eq!(lying(&WORLD), ["goldback", "mirrorsalt", "twodial"]);
+        assert_eq!(sets().filter(|set| set.id == "twins").count(), 1);
+    }
 
     #[test]
     fn the_post_gets_there_and_never_goes_through() {

@@ -112,13 +112,8 @@ pub static WORLD: World = World {
         glints: &[
             (0, at(56.0, 22.0)),
             (0, at(276.0, -34.0)),
-            (1, at(150.0, -52.0)),
-            (1, at(330.0, 44.0)),
-            (2, at(206.0, 12.0)),
-            (2, at(98.0, -40.0)),
             (3, at(352.0, 90.0)),
             (3, at(398.0, 92.0)),
-            (4, at(420.0, -48.0)),
             (5, at(500.0, 34.0)),
         ],
     }),
@@ -148,8 +143,9 @@ static GARDENS: [Pt; 10] = [
     at(424.0, 4.0),
 ];
 
-/// Two of these can also be earned on Yon.
-static ONE_OF_EACH: Set = Set {
+/// One collection for both worlds. A Blueback's feather, a shell from the sea,
+/// and a letter to Up There lie here. The other three lie on Yon.
+pub static ONE_OF_EACH: Set = Set {
     id: "twins",
     name: "One of Each",
     pet: "postsnail",
