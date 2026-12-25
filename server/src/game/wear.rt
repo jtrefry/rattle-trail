@@ -120,8 +120,9 @@ pub fn versions_json(profile: &Profile, price: impl Fn(f64) -> f64) -> String {
 mod tests {
     use super::*;
     use crate::game::goods::{finds, WARES};
+    use crate::game::kit::testing::*;
     use crate::game::pack::{item_by, Use, ITEMS};
-    use crate::game::worlds::named;
+    use crate::game::worlds::{named, valley::RING};
 
     #[test]
     fn everything_in_a_pack_has_a_nicer_version_for_amber() {
@@ -157,5 +158,36 @@ mod tests {
         assert_eq!(profile.worn, ["tank-painted", "mask-mended"]);
         profile.put_on(mended);
         assert_eq!(profile.worn, ["tank-painted"]);
+    }
+
+    /// Go home and out again with this on, walk for a minute, and say what is
+    /// left of the air, and how much there was.
+    fn air_with(worn: &[String]) -> (f64, f64) {
+        let mut game = gray(&["Ann"]);
+        game.player_mut(1).unwrap().b.at = named("gray").unwrap().rings[0].at;
+        game.pass_ring(1, "valley");
+        assert!(game.player(1).unwrap().trip.is_none());
+        let player = game.player_mut(1).unwrap();
+        player.b.at = RING;
+        let account = player.account.clone();
+        let mut profile = game.profile(&account);
+        profile.worn = worn.to_vec();
+        game.keep_profile(&account, &profile);
+        game.pass_ring(1, "gray");
+        put(&mut game, 1, 120.0, 0.0);
+        wait(&mut game, 60.0);
+        let player = game.player(1).unwrap();
+        assert_eq!(player.run.worn, worn);
+        let trip = player.trip.as_ref().unwrap();
+        (trip.air, trip.most)
+    }
+
+    #[test]
+    fn no_version_of_anything_adds_air() {
+        let plain = air_with(&[]);
+        assert!(plain.0 < plain.1);
+        for version in &VERSIONS {
+            assert_eq!(air_with(&[version.id.to_owned()]), plain, "{}", version.id);
+        }
     }
 }
