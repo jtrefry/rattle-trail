@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 import { api, connect } from "./api.ts";
-import type { Connection, Join, Leaders, Life, Look, Progress, Ranked, RankedSnake, Rankings, Role, Snake, NewbornSeen, SnakeSeen, Status, ToPlayer, ToTrail, View, You } from "./api.ts";
+import type { Connection, Home, Join, Leaders, Life, Look, Progress, Ranked, RankedSnake, Rankings, Role, Snake, NewbornSeen, SnakeSeen, Status, ToPlayer, ToTrail, View, You } from "./api.ts";
 import { $, make } from "./dom.ts";
 import type { Cell } from "../mines.ts";
 import type { Point } from "../layout.ts";
@@ -130,6 +130,8 @@ api("GET /config").then(async settings => {
 
 /** The ways to other worlds are open. */
 let rings = false;
+/** What stands in the valley for its stories. Null while the ways are shut. */
+let home: Home | null = null;
 const book = createBook();
 /** Messages for the middle of the screen take turns, and wait for a calm moment. */
 const turns = createTurns(), calm = createCalm();
@@ -708,6 +710,7 @@ async function start() {
     }
     $("start").textContent = "Opening trail…";
     if (role === "hiker") await saveLook(true);
+    if (rings && !home) home = await api("GET /home").catch(failing("The trail could not be laid out. Try again."));
   } catch (err) {
     showGateError((err as Error).message || "The trail could not open. Try again.");
     return;
@@ -785,7 +788,7 @@ function hear(data: ToPlayer) {
     you = { id: data.id } as You;
     gate.hidden = true;
     play.hidden = false;
-    if (!world) world = createWorld(canvas,audio,rings);
+    if (!world) world = createWorld(canvas,audio,home);
     you.role = role;
     setView("follow");
     if(data.cabinDrill) world.faceMine();

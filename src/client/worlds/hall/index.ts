@@ -7,11 +7,15 @@
 // Only the hundred meters around the player are ever drawn. The room moves
 // along with them, one bay at a time, and looks the same after each step.
 import * as THREE from "three";
-import { speck } from "../painter.ts";
+import { LOAD } from "../../burden.ts";
+import { rise, speck } from "../painter.ts";
 import type { Now, Painter, Stage } from "../painter.ts";
 import { limb, matte, put, swarm, weld } from "../props.ts";
-import { drawScreen, drawSlot, HIGH, KINDS, oddRacks, picture, rackLights, rackLook, rackShape, shelfSnake, takes, TANGLED, WIDE } from "./racks.ts";
-import { robot } from "./robot.ts";
+import { ASKS, drawScreen, drawSlot, HIGH, KINDS, oddRacks, rackLights, rackLook, rackShape, shelfSnake, SLOT_HIGH, stickNotes, takes, TANGLED, WAVE, WIDE } from "./racks.ts";
+import { playing } from "../scene.ts";
+import { picture } from "../ink.ts";
+import { hearRobot, robot } from "./robot.ts";
+import { rackServer, SIZE } from "./server.ts";
 import { ACROSS, beat, windowRack } from "./window.ts";
 
 /** Racks stand this far from the middle, and the ceiling this high. */
@@ -26,11 +30,14 @@ const WHITE=0xe6ecee;
 export const hall: Painter={
   height:()=>0,
   trail:0xc9cfd1,
-  light:()=>({
-    sun:0xffffff,strength:1.5,from:[5,30,4],
-    sky:WHITE,horizon:WHITE,fill:2.1,bounce:0xb9c2c6,
-    haze:HAZE,
-  }),
+  light:now=>{
+    const lit=lamps(now), gray=new THREE.Color(WHITE).multiplyScalar(.12+.88*lit);
+    return {
+      sun:0xffffff,strength:1.5*lit,from:[5,30,4],
+      sky:gray,horizon:gray,fill:.35+1.75*lit,bounce:0xb9c2c6,
+      haze:HAZE,
+    };
+  },
   music:"mine",
   camp,
   creatures:{robot},
@@ -48,7 +55,13 @@ export const hall: Painter={
         put(one,new THREE.SphereGeometry(.045,10,8),matte(0x1c2226),x,.045,z);
       }
       // A few more to go.
-      for (let i=0;i<4;i++) put(one,new THREE.BoxGeometry(.5,.08,.44),matte(i%2 ? 0x6a747a : 0x7c858a),.01*(i%3),.28+(i>1 ? .4 : 0)+.09*(i%2),0);
+      for (let i=0;i<4;i++) {
+        const server=rackServer();
+        server.object.position.set(.012*(i%3)-.01,.28+(i>1 ? .4 : 0)+.09*(i%2),.01*(i%2));
+        server.object.rotation.y=Math.PI/2+.03*(i%2 ? 1 : -1);
+        server.say("off",0);
+        one.add(server.object);
+      }
       one.userData.fixed=true;
       return one;
     },
@@ -86,6 +99,16 @@ export const hall: Painter={
   },
   build,
 };
+
+/** How bright the lamps overhead are: out at the click of the last server, and on again as the light runs by. */
+function lamps(now: Now) {
+  const scene=playing(now,"slot");
+  if (!scene) return 1;
+  const near=Math.abs(now.focus.x-scene.x)/PACE;
+  return 1-.86*rise(0,.35,scene.age)*(1-rise(.2+near,1.5+near,scene.since("lights")));
+}
+/** How fast the light runs down the hall, in meters each second. */
+const PACE=17;
 
 /** Every camp has a fire. This one is behind the racks, in a box, and nobody mentions it. */
 function camp() {
@@ -236,7 +259,14 @@ function build({realm,group,sound,phone}: Stage) {
   bed.add(snake.object);
   group.add(bed);
 
-  let bay=NaN, seconds=0, hummed=0, spoke="";
+  hearRobot(sound);
+  // The last one, in the only place there was for it.
+  const last=rackServer(), [slotX,slotZ]=find("slot-rack"), into={at:new THREE.Vector3(),turn:new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),Math.PI),share:0};
+  last.object.quaternion.copy(into.turn);
+  group.add(last.object);
+  const inside=(share: number,at: THREE.Vector3)=>at.set(slotX,SLOT_HIGH,slotZ-SIZE.long+.012+.42*(1-share));
+
+  let bay=NaN, seconds=0, hummed=0, rang=0;
   return (now: Now)=>{
     const {focus,dt,there,time}=now;
     const next=Math.round((focus.x-middle)/BAY);
@@ -248,20 +278,34 @@ function build({realm,group,sound,phone}: Stage) {
     seconds+=dt;
     lights.look.uniforms.time!.value=beat.value=time;
     drawScreen(now,seconds);
-    snake.tick(now,sound,Math.hypot(focus.x-snakeX,focus.z-snakeZ));
 
-    const lit=there.scenes.find(one=>one.id==="slot");
-    drawSlot(there.signed ?? "");
+    stickNotes(there.known);
+    // While you push, it is still in your hands. It is the rack's from the click on.
+    const ending=playing(now,"slot"), done=now.you.chance?.id==="slot" ? now.you.chance.done ?? 0 : 0;
+    snake.tick(now,sound,Math.hypot(focus.x-snakeX,focus.z-snakeZ),ending ? ending.through("eye",.6)*ending.ending(1.5) : 0,there.known.includes("slot"));
+    into.share=rise(0,.3,done);
+    inside(.9*rise(.25,1,done),into.at);
+    LOAD.into=done>0 ? into : null;
+    last.object.visible=ending!==null || there.known.includes("slot");
+    inside(ending ? (ending.mine ? .9 : 0)+(ending.mine ? .1 : 1)*rise(0,ending.mine ? .09 : .5,ending.age) : 1,last.object.position);
+    last.say(ending && ending.since("lights")<0 ? "off" : "on",time);
+    ASKS.color.setHex(ending || there.known.includes("slot") ? 0x59f08f : 0xffb04a).multiplyScalar(ending || now.still || time*1.3%1<.55 ? 1 : .15);
+    // One light comes on, and then all of them, and then a name.
+    const runs=ending ? ending.since("lights") : -1;
+    WAVE.value.set(slotX,Math.max(0,runs)*PACE,ending ? Math.max(rise(0,.25,ending.age)*ending.ending(3),0) : 0,0);
+    drawSlot(ending ? ending.since("name")>0 ? ending.by : "" : there.signed ?? "");
+    if (ending) {
+      const steps=[ending.age,runs,ending.since("name")], notes=[523,698,880,1047,1397];
+      if (rang<1 && steps[0]!>0) { rang=1; sound.tone(150,.09,.16,"square",95); sound.rustle(.05,.2,1300); sound.tone(60,1.1,.1,"sine",31,.05); }
+      // A note for each rack that lights, as far as anybody can hear them.
+      while (rang>=1 && rang<26 && runs>(rang-1)*.17) { const k=rang-1; sound.tone(notes[k%5]!*(k%10>4 ? 2 : 1)/2,.5,.036*(1-k/30),"triangle"); rang++; }
+      if (rang<30 && steps[2]!>0) { rang=30; for (const [i,hz] of [349,440,523,698,880].entries()) sound.tone(hz,1.6,.034,"triangle",hz,.13*i); }
+    } else rang=0;
 
     // Four low notes that take turns, each before the last has gone: one even hum.
-    if (seconds-hummed>.6) {
+    if (seconds-hummed>.6 && !(ending && runs<1)) {
       hummed=seconds;
       sound.tone([87.3,130.8,87.9,174.6][Math.floor(seconds/.6)%4]!,5,.007,"sine");
     }
-    // It clicks before it speaks.
-    const line=there.scenes.find(one=>one.id!=="slot")?.id ?? "";
-    if (line!==spoke && line) for (const [i,hz] of [620,830,740].entries()) sound.tone(hz,.09,.02,"triangle",hz*1.05,.1*i);
-    if (lit && spoke!=="slot") for (const [i,hz] of [349,440,523,698].entries()) sound.tone(hz,.8,.03,"triangle",hz,.14*i);
-    spoke=lit ? "slot" : line;
   };
 }

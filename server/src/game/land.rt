@@ -19,7 +19,7 @@ pub struct Thing {
     pub turn: f64,
 }
 
-pub fn thing(kind: &'static str, at: Pt, wide: f64) -> Thing {
+pub const fn thing(kind: &'static str, at: Pt, wide: f64) -> Thing {
     Thing { kind, at, wide, size: 1.0, turn: 0.0 }
 }
 

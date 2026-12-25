@@ -10,6 +10,7 @@ import type { Now } from "../painter.ts";
 import { matte, put } from "../props.ts";
 import { PAGES } from "./pages.ts";
 import { sleeper } from "./sleeper.ts";
+import { picture, write } from "../ink.ts";
 
 /** One rack, in meters. */
 export const WIDE=.8, HIGH=2.7;
@@ -19,31 +20,6 @@ const DEEP=.09;
 export const KINDS=8;
 /** Lights on each rack. */
 const LIGHTS=16;
-
-/** A picture drawn with a pen. */
-export function picture(wide: number,high: number,draw: (pen: CanvasRenderingContext2D)=>void) {
-  const canvas=document.createElement("canvas");
-  canvas.width=wide; canvas.height=high;
-  draw(canvas.getContext("2d")!);
-  const map=new THREE.CanvasTexture(canvas);
-  map.colorSpace=THREE.SRGBColorSpace;
-  map.anisotropy=8;
-  return map;
-}
-
-/** Words on a sheet of paper or a screen, wrapped to fit. Returns where the next line goes. */
-export function write(pen: CanvasRenderingContext2D,text: string,x: number,y: number,wide: number,line: number) {
-  for (const part of text.split("\n")) {
-    let row="";
-    for (const word of part.split(" ")) {
-      if (row && pen.measureText(row+" "+word).width>wide) { pen.fillText(row,x,y); y+=line; row=word; }
-      else row=row ? row+" "+word : word;
-    }
-    pen.fillText(row,x,y);
-    y+=line;
-  }
-  return y;
-}
 
 // ---- Plain racks ----
 
@@ -153,6 +129,9 @@ export function rackShape(kind: number) {
   return shape;
 }
 
+/** Light that runs down the hall: where it began, how far it has come, and how much of it there is, from 0 to 1. */
+export const WAVE={value:new THREE.Vector4(0,0,0,0)};
+
 /** The small lights of one rack. Which are lit, and when, follows from each rack's own `seed`. */
 export function rackLights() {
   const spots: number[]=[], corners: number[]=[], which: number[]=[], index: number[]=[];
@@ -167,9 +146,9 @@ export function rackLights() {
   shape.setAttribute("which",new THREE.Float32BufferAttribute(which,1));
   shape.setIndex(index);
   const look=new THREE.ShaderMaterial({
-    fog:true,uniforms:{...THREE.UniformsUtils.clone(THREE.UniformsLib.fog),time:{value:0}},
+    fog:true,uniforms:{...THREE.UniformsUtils.clone(THREE.UniformsLib.fog),time:{value:0},wave:WAVE},
     // Far away they stay about as wide as a dot of the screen, so they never flicker out.
-    vertexShader:`attribute vec2 corner; attribute float which, seed; uniform float time; varying vec3 tint;
+    vertexShader:`attribute vec2 corner; attribute float which, seed; uniform float time; uniform vec4 wave; varying vec3 tint;
       #include <fog_pars_vertex>
       float roll(float n){ return fract(sin(n*12.9898+seed*78.233)*43758.5453); }
       void main(){
@@ -179,6 +158,10 @@ export function rackLights() {
         float kind=roll(which+.5), busy=roll(which+9.);
         float lit=busy<.45 ? 1. : step(.35,fract(time*(.3+1.4*busy)+roll(which+3.)));
         tint=(kind<.62 ? vec3(.25,1.,.5) : kind<.93 ? vec3(.3,.65,1.) : vec3(1.,.6,.15))*(.12+.95*lit);
+        // The end of the story: all dark, and then rack by rack from one of them, both ways.
+        float gone=wave.y-abs((modelMatrix*instanceMatrix*vec4(position,1.)).x-wave.x);
+        float full=smoothstep(0.,1.6,gone), crest=full*exp(-max(gone,0.)*.16);
+        tint=mix(tint,mix(vec3(.012),tint*.2+vec3(.45,1.15,.8)*(.55+1.5*crest),full),wave.z);
         gl_Position=projectionMatrix*mvPosition;
         #include <fog_vertex>
       }`,
@@ -211,7 +194,9 @@ function paper(parent: THREE.Object3D,text: string,{x=0,y=1.45,wide=.34,high=.34
     pen.textBaseline="top";
     write(pen,text,34,66,450,size*1.28);
   });
-  panel(parent,map,wide,high,x,y).rotation.z=lean;
+  const sheet=panel(parent,map,wide,high,x,y);
+  sheet.rotation.z=lean;
+  return sheet;
 }
 
 function plain(kind=1) {
@@ -242,6 +227,13 @@ None of this was here before. I hope you liked it. Mind the snake.`;
 /** How far a server is pulled out for the snake, and how high. */
 const OUT=.62, SHELF=1;
 
+/** Where the empty slot is, and the small lamp beside it. */
+export const SLOT_HIGH=1.14, ASKS=new THREE.MeshBasicMaterial({color:0xffb04a,toneMapped:false});
+/** The notes about a coffee machine, on both sides. Somebody adds one each time round. */
+const STUCK: { sheet: THREE.Object3D; after: string }[]=[];
+const later=(sheet: THREE.Object3D,after: string)=>{ STUCK.push({sheet,after}); };
+export function stickNotes(known: string[]) { for (const {sheet,after} of STUCK) sheet.visible=known.includes(after); }
+
 export const oddRacks={
   /** The one the robot is working on. */
   "robot-rack"() {
@@ -252,10 +244,15 @@ export const oddRacks={
   "slot-rack"() {
     const rack=plain(2);
     // Dark, until somebody puts a server in it.
-    put(rack,new THREE.PlaneGeometry(.7,.36),matte(0x8d979c),0,1.3,-.004).castShadow=false;
+    put(rack,new THREE.PlaneGeometry(.7,.36),matte(0x8d979c),0,1.55,-.004).castShadow=false;
     plate.canvas=picture(1024,480,()=>{});
     plate.shows="?";
-    panel(rack,plate.canvas,.64,.3,0,1.3,.004);
+    panel(rack,plate.canvas,.64,.3,0,1.55,.004);
+    // The only empty place in all these racks, with rails, and a lamp that asks.
+    put(rack,new THREE.PlaneGeometry(.62,.17),matte(0x040506),0,SLOT_HIGH,-DEEP+.004).castShadow=false;
+    for (const s of [-1,1]) put(rack,new THREE.BoxGeometry(.012,.02,DEEP),matte(0xcbd2d5,{roughness:.35,metalness:.3}),s*.246,SLOT_HIGH,-DEEP/2);
+    for (const y of [-.09,.09]) put(rack,new THREE.BoxGeometry(.62,.008,.02),matte(0xe0b03e),0,SLOT_HIGH+y,-DEEP+.012);
+    put(rack,new THREE.CircleGeometry(.011,18),ASKS,.345,SLOT_HIGH,.003).castShadow=false;
     return rack;
   },
   "snake-rack"() {
@@ -300,15 +297,15 @@ export const oddRacks={
   "east-notes"() {
     const rack=plain(0);
     paper(rack,"COFFEE\nMACHINE\nBROKEN",{y:1.72,size:78,lean:-.04});
-    paper(rack,"NOBODY HERE DRINKS COFFEE",{x:.03,y:1.34,size:64,color:"#a8dcec",lean:.03});
-    paper(rack,"I liked the smell.",{x:-.06,y:1.03,wide:.24,high:.2,size:62,color:"#f4b9c6",lean:-.05});
+    later(paper(rack,"NOBODY HERE DRINKS COFFEE",{x:.03,y:1.34,size:64,color:"#a8dcec",lean:.03}),"hello-again");
+    later(paper(rack,"I liked the smell.",{x:-.06,y:1.03,wide:.24,high:.2,size:62,color:"#f4b9c6",lean:-.05}),"other-way");
     return rack;
   },
   "west-notes"() {
     const rack=plain(1);
     paper(rack,"WHO MOVED THE COFFEE MACHINE?",{y:1.72,size:64,lean:.04});
-    paper(rack,"IT WAS IN THE WAY",{x:-.04,y:1.34,size:74,color:"#a8dcec",lean:-.03});
-    paper(rack,"SORRY",{x:.05,y:1.03,wide:.24,high:.2,size:90,color:"#a8dcec",lean:.05});
+    later(paper(rack,"IT WAS IN THE WAY",{x:-.04,y:1.34,size:74,color:"#a8dcec",lean:-.03}),"hello-again");
+    later(paper(rack,"SORRY",{x:.05,y:1.03,wide:.24,high:.2,size:90,color:"#a8dcec",lean:.05}),"other-way");
     return rack;
   },
 };

@@ -280,7 +280,7 @@ export function faceted(spots: number[],shades: number[],faces: number[]): THREE
   return shape;
 }
 
-const RING_STONES=11;
+export const RING_STONES=11;
 /** A ring of standing stones, the same on every world. `glow` is what lights up when it hears a rattle. */
 export function stoneRing() {
   const parts=new THREE.Group(), glow=new THREE.MeshStandardMaterial({color:0x2b2620,emissive:0xffb656,emissiveIntensity:0,roughness:.6});

@@ -71,12 +71,13 @@ fn bitten(out: &mut Out, bitten: &Option<(String, f64)>, now: f64) {
 }
 
 /// `heard` is for a reader who hears what this hiker says.
-fn hiker_json(p: &Player, carrying: Option<&str>, tied: Option<&str>, gear: &str, heard: bool, now: f64) -> String {
+fn hiker_json(p: &Player, carrying: Option<&str>, load: Option<&str>, tied: Option<&str>, gear: &str, heard: bool, now: f64) -> String {
     let mut out = Out::new();
     if let Some(words) = p.saying(now).filter(|_| heard) {
         out.raw("says", &words);
     }
     out.opt_str("carrying", carrying);
+    out.opt_str("load", load);
     out.opt_str("tied", tied);
     out.time("sweepUntil", p.sweep_until);
     if let Some(line) = &p.line {
@@ -318,6 +319,7 @@ impl Game {
         out.flag("stowed", p.stowed);
         out.bool("cabinDrill", p.cabin_drill);
         out.opt_str("carrying", self.carried_id(p));
+        out.opt_str("load", self.load_of(p));
         out.time("sweepUntil", p.sweep_until);
         out.time("staffUntil", p.staff_until);
         if p.b.carried_by.is_some() {
@@ -484,7 +486,7 @@ impl Game {
                 if let Some(hose) = self.hose_json(other) {
                     gear.raw("hose", &hose);
                 }
-                hikers.push(hiker_json(other, self.carried_id(other), self.id_of(tied), &gear.into_fields(), me.hiker(), now));
+                hikers.push(hiker_json(other, self.carried_id(other), self.load_of(other), self.id_of(tied), &gear.into_fields(), me.hiker(), now));
             } else {
                 let ready = now >= other.b.cooldown_until
                     && now >= other.b.jump_until

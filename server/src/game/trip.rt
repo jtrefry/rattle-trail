@@ -13,6 +13,7 @@ use super::goods::find_by;
 use super::guests::ends_it;
 use super::health::{Trouble, Waiting};
 use super::height::Lift;
+use super::home::{known_json, number, scenes_laid, things_laid};
 use super::kit::{Felt, Shade};
 use super::land::{Kit, HARSH};
 use super::legend::pay;
@@ -588,6 +589,9 @@ impl Game {
         if let Some(chance) = self.chance_json(player) {
             out.raw("chance", &chance);
         }
+        if world.far.is_none() {
+            out.raw("home", &self.home_now(world, player));
+        }
         let (Some(far), Some(site)) = (world.far, world.site()) else { return };
         let mut there = Out::new();
         there.str("id", world.id);
@@ -606,23 +610,8 @@ impl Game {
         let full: Vec<String> =
             (0..far.sources.len()).filter(|i| site.full(*i, used(*i), self.now)).map(|i| i.to_string()).collect();
         there.raw("full", &array(&full));
-        let above = site.overhead().map(|other| other.id);
-        let scenes: Vec<String> = self
-            .scenes
-            .iter()
-            .filter(|scene| (scene.world.id == world.id || above == Some(scene.world.id)) && self.now < scene.until())
-            .map(|scene| {
-                let mut out = Out::new();
-                out.str("id", &scene.name_from(world));
-                out.num("x", scene.at.x);
-                out.num("z", scene.at.z);
-                out.num("age", (self.now - scene.start) / 1000.0);
-                out.num("lasts", scene.moment.scene);
-                out.bool("mine", scene.whose.contains(&player.key));
-                out.finish()
-            })
-            .collect();
-        there.raw("scenes", &array(&scenes));
+        there.raw("scenes", &self.scenes_json(world, player.key));
+        there.raw("known", &known_json(world, player));
         let marks: Vec<String> = site
             .marks(self, player.key)
             .iter()
@@ -755,7 +744,6 @@ impl Game {
 /// Everything about a far world that never changes, for the browser to draw.
 pub fn world_json(world: &'static World) -> Option<String> {
     let (far, site) = (world.far?, world.site()?);
-    let number = |value: f64| (round(value * 100.0) / 100.0).to_string();
     let spot = |at: &Pt| format!("[{},{}]", number(at.x), number(at.z));
     let list = |rows: Vec<String>| array(&rows);
     let mut out = Out::new();
@@ -779,15 +767,8 @@ pub fn world_json(world: &'static World) -> Option<String> {
         out.finish()
     });
     out.raw("places", &list(places.collect()));
-    let stage = |stage: &'static World| stage.moments.iter().filter(|moment| moment.scene > 0.0).map(move |moment| (stage, moment));
-    let scenes = stage(world).chain(site.overhead().into_iter().flat_map(stage)).map(|(stage, moment)| {
-        let mut out = Out::new();
-        out.str("id", &moment.name_from(stage, world));
-        let steps = moment.steps.iter().map(|step| format!("[{},{}]", super::out::quoted(step.name), number(step.from)));
-        out.raw("steps", &list(steps.collect()));
-        out.finish()
-    });
-    out.raw("scenes", &list(scenes.collect()));
+    let stage = |stage: &'static World| stage.moments.iter().map(move |moment| (moment.name_from(stage, world), moment));
+    out.raw("scenes", &scenes_laid(stage(world).chain(site.overhead().into_iter().flat_map(stage))));
     let rides = far.rides.iter().map(|ride| {
         let mut out = Out::new();
         out.num("which", ride.which as f64);
@@ -803,21 +784,7 @@ pub fn world_json(world: &'static World) -> Option<String> {
     if let Some(loft) = site.loft() {
         out.raw("loft", &loft.to_json());
     }
-    let mut kinds: Vec<(&str, Vec<String>)> = Vec::new();
-    for thing in &site.land().things {
-        let at = array(&[thing.at.x, thing.at.z, thing.wide, thing.size, thing.turn].map(number));
-        match kinds.iter_mut().find(|(kind, _)| *kind == thing.kind) {
-            Some((_, rows)) => rows.push(at),
-            None => kinds.push((thing.kind, vec![at])),
-        }
-    }
-    let things = kinds.iter().map(|(kind, rows)| {
-        let mut out = Out::new();
-        out.str("kind", kind);
-        out.raw("at", &array(rows));
-        out.finish()
-    });
-    out.raw("things", &list(things.collect()));
+    out.raw("things", &things_laid(world.things()));
     let ledges = far.outdoors.ledges.iter().map(|ledge| {
         let mut out = Out::new();
         out.str("id", ledge.id);

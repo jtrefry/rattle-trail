@@ -6,7 +6,8 @@ import { STARTS, FINISHES, SIGNS } from "../layout.ts";
 import type { Point } from "../layout.ts";
 import type { Ground } from "./actor.ts";
 
-function signFace(text: string, width: number) {
+/** Words on a painted board. */
+export function signFace(text: string, width: number) {
   const canvas = document.createElement("canvas");
   canvas.width = 768;
   canvas.height = 160;

@@ -17,6 +17,7 @@ import { animateFire } from "./flame.ts";
 import { torchModel } from "./underground.ts";
 import { dress } from "./wardrobe.ts";
 import { giveHand, holdOut, riverGear, poseGear, restoreGrip } from "./angler.ts";
+import { burdenInView, poseBurden } from "./burden.ts";
 import { seatSnake, releasePose, carryMotion, carryTool, workTime, workCamera } from "./bushcraft.ts";
 import { makePick } from "./pickaxe.ts";
 import { placeTracks } from "./tracks.ts";
@@ -47,12 +48,12 @@ import { clearing } from "./part.ts";
 import { stoneRing } from "./worlds/props.ts";
 import type { Sound } from "./worlds/painter.ts";
 import { underfoot } from "./worlds/painter.ts";
-import { valleyProps } from "./worlds/valley/index.ts";
+import { valleyStories } from "./worlds/valley/index.ts";
 import { createForest, groundHeight, preyMesh, inTheDark } from "./forest.ts";
 import type { GLTF } from "three/addons/loaders/GLTFLoader.js";
 import type { RiverGear } from "./angler.ts";
 import type { Cue, Painter } from "./worlds/painter.ts";
-import type { Gem, Hiker, Look, NewbornSeen, SnakeSeen, View, You } from "./api.ts";
+import type { Gem, Hiker, Home, Look, NewbornSeen, SnakeSeen, View, You } from "./api.ts";
 import type { Traits } from "./snake-skin.ts";
 import { createTrailSnake, disposeTrailSnake, poseTrailSnake, snakeHeadFocus, snakeLookKey, snakeQuality, stageOf, TRAIL_GROWTH, TRAIL_SIZE } from "./snake.ts";
 import { CLAIM, dangerSign, floatHeart, friendSign, placeSign, removeSign, showWindup } from "./signs.ts";
@@ -181,8 +182,8 @@ interface Bodies {
 /** How far the view from behind can tilt up, in radians. */
 const LOOK_UP = -0.9;
 
-/** `sound` is for what the far worlds do by themselves, and `rings` is whether there is a way to them. */
-export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(what: Noise, gain: number, pan: number, female: boolean): void }, rings: boolean) {
+/** `sound` is for what the worlds do by themselves, and `home` is what stands here for a story, if there is a way to the others. */
+export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(what: Noise, gain: number, pan: number, female: boolean): void }, home: Home | null) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -234,7 +235,7 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(wha
     ground:(x,z)=>waterSurface(x,z) ?? floorHeight(x,z)});
   const far = createFar({scene,sun,ambient,lamp:fire,renderer},sound,reduceMotion);
   // Cold, until a snake rattles beside it.
-  const ring = rings ? stoneRing() : null;
+  const ring = home && stoneRing();
   if (ring) {
     ring.object.position.set(RING.x,groundHeight(RING.x,RING.z)-.05,RING.z);
     forest.surface.add(ring.object);
@@ -243,13 +244,14 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(wha
     (x,z)=>(underfoot.height ?? groundHeight)(x,z),reduceMotion);
   const lieAbout = drawLeft(scene,(x,z)=>(underfoot.height ?? groundHeight)(x,z));
   const joinTanks = makeHoses(scene);
-  const nearProps = valleyProps(forest.surface,scene,floorHeight);
   const heldPick = makePick();
   heldPick.visible = false;
   scene.add(heldPick);
   const { avatars, clips } = models();
-  const stall = buildStall({parent:forest.surface,ground:groundHeight,open:rings,still:reduceMotion,light:at=>forest.lantern(at),
+  const stall = buildStall({parent:forest.surface,ground:groundHeight,open:home!==null,still:reduceMotion,light:at=>forest.lantern(at),
     person:look=>avatars.size===2 && clips.m ? makeActor({look:look as Look},avatars,clips,false) : null});
+  const person = (look: Partial<Look>) => avatars.has(normalizeLook(look).body) && clips.f ? makeActor({look:look as Look},avatars,clips) : null;
+  const stories = home && valleyStories(home,{forest,scene,ground:floorHeight,sound,still:reduceMotion,person});
   const puffs = createPuffs(scene,reduceMotion);
   const bodies: Bodies = {
     puffs,
@@ -680,8 +682,9 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(wha
       camera.far=180;
       camera.updateProjectionMatrix();
     }
-    nearProps(focusX,focusZ);
     if (outside) stall.follow({x:focusX,z:focusZ},you.role==="hiker" ? [{id:you.id,x:focusX,z:focusZ},...state.view.hikers] : state.view.hikers,frame,dt);
+    burdenInView(scene,you.load,viewMode==="eyes",camera,reduceMotion ? 0 : frame,dt);
+    stories?.draw({you,view:state.view,focus,camera,dt,frame});
     growLasting(you,state.view,focus,frame,dt);
     if (ring) ring.glow.emissiveIntensity=glowing(Math.hypot(RING.x-focusX,RING.z-focusZ),ringHears(you,state.view),reduceMotion ? 0 : frame);
     // Without a torch a mine is barely visible. The eyes take a moment to lose the light.
@@ -1136,8 +1139,9 @@ function syncActors(scene: THREE.Scene, actors: Actors, avatars: Avatars, clips:
         }
         actor.late=true;
       }
-      const full = busy || Boolean(patient.health?.care || treated || person.line || person.carrying || person.kit?.busy!>trailTime() || actor.torchGrip);
+      const full = busy || Boolean(patient.health?.care || treated || person.load || person.line || person.carrying || person.kit?.busy!>trailTime() || actor.torchGrip);
       bodies.packs.wear(actor,person,full,water === "swim",dt,frame);
+      poseBurden(actor,(person as Person & Hiker).load,reduceMotion ? 0 : frame,person.self===true);
     }
   }
   // Both hands and rig attachments must be posed before seating the head.

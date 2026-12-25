@@ -222,6 +222,18 @@ These files hold what worlds share, so a new one starts with it:
 | `posed.ts` | One of the game's own snakes, laid along any line. See [below](#a-few-that-everybody-looks-at) |
 | `vista.ts` | What is far off: mountain ranges, clouds, and still water that mirrors a sky |
 
+### At home
+
+The valley and its two mines have no `Painter`. They were drawn before there were worlds, and a rock in them never moves for a story. What their moments need is laid over them:
+
+- Their `.rt` files list `THINGS`, as a far world does. `GET /home` sends all of them once, with the steps of every scene, and only while the rings are open. A page that gets no answer draws the valley as it always was.
+- `src/client/worlds/valley/index.ts` has one entry for each kind of thing: a function that gives an `object`, and a `move` that runs while the player is near. It is built when somebody first comes near, so the valley opens as fast as before.
+- `you.home` has the scenes that can be seen now and which moments of this place the player has had. `playing(now,"gift")` works on it as it does in a far world.
+
+The map stays the same for the rules. Where a story needs a hole in the ground, as in `pit.ts`, the ground is only not drawn there.
+
+A player may also carry something heavy. `load` in the world's `.rt` file says what, `trail.rt` slows them down, and `src/client/burden.ts` puts it in their arms.
+
 A `Finish` is how native snakes look. It lies over a snake's own colors and never hides its pattern. Every snake keeps its rattle, and it can always be seen and heard.
 
 A scene has sounds, too. `stage.sound` has `tone` and `rustle` for small ones. `play` takes samples that were worked out before, with a place from left to right and a moment to begin, which is what an instrument needs. `hush` makes the music step back for some seconds. `umbra/band.ts` builds a whole band on these.

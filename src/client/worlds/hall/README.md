@@ -5,8 +5,9 @@ Straight ahead is more hallway. So is straight behind.
 - `index.ts`: the room, the light, and what stands in it. Start at `build`, where the two ends of the hall are made to match.
 - `racks.ts`: the racks, their small lights, and the few that are not like the others.
 - `window.ts`: what is outside the one window, which is more.
-- `robot.ts`: the robot. It only works here.
-- `sleeper.ts`: a rattlesnake, asleep.
+- `robot.ts`: the robot, and what it is doing. It only works here. `robot-body.ts` is what it is made of.
+- `server.ts`: one server. There are a great many. Somebody has to carry the last one, and `src/client/burden.ts` puts it in their arms.
+- `sleeper.ts`: a rattlesnake, asleep. Mostly.
 - `pages.ts`: real pages of the code that runs the trail, for a screen.
 - `server/src/game/worlds/hall.rt`: what is true here. Start there at `LENGTH`.
 
@@ -29,5 +30,7 @@ The hall is 3,264 meters round: ten minutes at a walk, or a little less for some
 | Two boards of notes about a coffee machine | 1,232 each way |
 
 The robot counts rounds by the coffee notes. One hangs on each side of the far end, and each has something new to read after each round. Nobody reads both without going round, or walking farther than that.
+
+The server it hands over is the one that never stays lit. It is heavy: whoever carries it walks slowly, and cannot run. When it clicks into its slot the hall goes dark, one light comes on, and then all of them, rack by rack, both ways, until they are out of sight. Then the name. The robot reads it twice.
 
 The last name put in the slot stays there, for everybody. Once there is one, the robot has something to say about it.

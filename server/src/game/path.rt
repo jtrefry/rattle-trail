@@ -208,8 +208,12 @@ mod tests {
                 }
             }
             game.follow_moments(1);
-            // Some words wait for a step of their scene.
-            game.play_scenes();
+            // Then stay, and see it happen.
+            let tells = moment.steps.iter().filter(|step| matches!(step.does, Does::Tells)).map(|step| step.from);
+            for _ in 0..tells.fold(0.0, f64::max).ceil() as u32 {
+                game.now += 1000.0;
+                game.play_scenes();
+            }
             let had = match moment.gives {
                 Gives::Ingredient(id) => !game.player(1).unwrap().run.needs(id),
                 _ => game.player(1).unwrap().knows(&name),

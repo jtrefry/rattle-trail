@@ -4,8 +4,10 @@
 // A rattlesnake asleep on a warm server. The tail hangs over the front edge,
 // because that is where the tail wanted to be.
 import * as THREE from "three";
-import { matte, put } from "../props.ts";
-import { picture } from "./racks.ts";
+import { picture } from "../ink.ts";
+import { cord, loft } from "../loft.ts";
+import type { Ring } from "../loft.ts";
+import { matte, put, weld } from "../props.ts";
 import type { Now, Sound } from "../painter.ts";
 
 const RINGS=170, SIDES=12, GIRTH=.05;
@@ -19,32 +21,36 @@ export function sleeper(edge: number) {
   const path=coil(edge);
   put(body,skin(path),new THREE.MeshStandardMaterial({map:pattern(),roughness:.62}));
 
-  const head=new THREE.Group(), tan=matte(0xb99b6d), dark=matte(0x4d3a26);
+  const head=new THREE.Group(), {eye}=face(head);
   head.position.copy(path.getPoint(0));
-  put(head,new THREE.SphereGeometry(.062,16,12),tan,0,0,0).scale.set(1.12,.6,1);
-  put(head,new THREE.SphereGeometry(.045,14,10),tan,0,-.006,.05).scale.set(.95,.6,1.25);
-  for (const x of [-1,1]) {
-    // Closed, or as closed as they get: snakes have no eyelids.
-    put(head,new THREE.SphereGeometry(.0125,8,6),dark,x*.047,.012,.05).scale.y=.35;
-    put(head,new THREE.BoxGeometry(.008,.01,.075),matte(0xe9d7ae),x*.055,-.004,.03).rotation.y=-x*.3;
-  }
-  // The maker's mark, which every snake here carries somewhere.
-  for (let i=0;i<5;i++) put(head,new THREE.BoxGeometry(.006,.004,.044),matte(0xd97757),0,.038,-.004).rotation.y=i*Math.PI/5;
   head.rotation.y=.5;
   body.add(head);
 
   tail.position.copy(path.getPoint(1));
-  const straw=matte(0xd9bd86,{roughness:.5}), seam=matte(0x8a6b3c);
+  const straw=matte(0xd9bd86,{roughness:.42}), rattle=new THREE.Group();
   for (let i=0;i<8;i++) {
+    // Each ring grips the one below it.
     const wide=.044-.0032*i;
-    put(tail,new THREE.SphereGeometry(wide,12,8),straw,0,-.02-.034*i,0).scale.set(1,.55,.62);
-    put(tail,new THREE.CylinderGeometry(wide*.62,wide*.62,.01,10),seam,0,-.037-.034*i,0);
+    put(rattle,loft([[0,.5],[-.004,.86],[-.012,1],[-.022,.9],[-.028,.62],[-.036,.56]].map(([y,k]): Ring=>({at:[0,-.004-.034*i+y!,0],wide:wide*k!,high:wide*.62*k!,square:1.2})),{around:16,up:[0,0,1]}),straw);
   }
+  tail.add(weld(rattle));
 
   // Its own clock, so that it is heard by people who asked for less motion too.
-  let clock=0, dreamt=0;
-  return {object,tick({time,dt,still}: Now,sound: Sound,away: number) {
+  const rest=head.position.y;
+  let clock=0, dreamt=0, awake=0, looked=0, near=false;
+  /** With `look`, from 0 to 1, it opens one eye. */
+  return {object,tick({time,dt,still}: Now,sound: Sound,away: number,look: number,knows: boolean) {
     clock+=dt;
+    // Since the lights came on, it also opens an eye for whoever comes by. Once.
+    if (knows && away<3.4 && !near) looked=5;
+    near=away<(near ? 5 : 3.4);
+    looked=Math.max(0,looked-dt);
+    const wants=Math.max(look,Math.min(1,looked,(5-looked)*2)), woke=wants>.05 && awake<=.05;
+    awake+=(wants-awake)*Math.min(1,dt*(wants>awake ? 5 : 1.6));
+    eye(awake);
+    head.position.y=rest+.016*awake;
+    head.rotation.set(-.1*awake,.5+.18*awake,.06*awake);
+    if (woke) clock=DREAM*Math.ceil(clock/DREAM);
     const breath=1+.035*Math.sin(time*1.1);
     body.scale.set(1,breath,1);
     const since=clock%DREAM, shaking=since<SHAKE;
@@ -55,6 +61,71 @@ export function sleeper(edge: number) {
     const loud=.05*Math.max(0,1-away/16)**2;
     if (loud>.0005) for (let i=0;i<20;i++) sound.rustle(.035,loud*(1-i/26),5200+300*(i%3),i*.05);
   }};
+}
+
+/** The head of a rattlesnake: wide at the jaw, with a brow over each eye, so that it always looks as if it minds. */
+function face(head: THREE.Group) {
+  const tan=new THREE.MeshStandardMaterial({map:mask(),roughness:.6}), lid=matte(0x9c8054,{roughness:.6});
+  const rings: [number, number, number, number][]=[[-.085,-.012,.034,.026],[-.05,-.006,.045,.03],[-.015,0,.0635,.035],[.012,.002,.0625,.036],[.045,.001,.05,.0335],[.075,-.003,.0385,.028],[.095,-.006,.0315,.0225],[.106,-.008,.022,.015],[.109,-.0085,.01,.007]];
+  put(head,loft(rings.map(([z,y,wide,high])=>({at:[0,y,z],wide,high,square:1.35})),{around:32}),tan);
+  for (const s of [-1,1]) {
+    // A dark band from the eye to the jaw, between two pale ones, and the line of its mouth.
+    const flat=(points: [number, number, number][],lift: number,wide: number,color: number)=>
+      put(head,loft(points.map(([z,x,y],i): Ring=>({at:[s*x,y+lift,z],wide:.0022,high:wide*Math.sin(Math.PI*(.06+.88*i/(points.length-1)))**.6})),{around:10}),matte(color));
+    const cheek: [number, number, number][]=[[.036,.0495,.008],[.022,.0585,.006],[.006,.0635,.003],[-.012,.0648,0],[-.032,.0585,-.004],[-.05,.0468,-.007],[-.068,.0402,-.01]];
+    flat(cheek,0,.0088,0x4d3a26); flat(cheek,.0105,.0024,0xeadcb6); flat(cheek,-.0105,.0024,0xeadcb6);
+    put(head,cord([[0,-.0165,.1075],[.017,-.017,.1015],[.0335,-.0175,.078],[.0455,-.016,.046],[.0575,-.015,.012],[.0595,-.0125,-.02]].map(([x,y,z])=>new THREE.Vector3(s*x!,y!,z!)),.0013,{steps:30}),matte(0x4a3820));
+    // The brow, a nostril, and the pit that feels how warm you are.
+    put(head,loft([[.008,.0012],[.012,.0045],[.02,.008],[.034,.0094],[.05,.0088],[.062,.0055],[.068,.0012]].map(([z,wide]): Ring=>({at:[s*(.0425-.16*(z!-.036)),.0215-.06*(z!-.036),z!],wide:wide!,high:wide!*.62})),{around:14}),lid);
+    put(head,new THREE.SphereGeometry(.0042,8,6),matte(0x1a130c),s*.0385,.002,.076);
+    put(head,new THREE.SphereGeometry(.0028,8,6),matte(0x1a130c),s*.0225,.004,.1);
+  }
+  // Snakes have no eyelids. This one was told that, too.
+  const ball=new THREE.MeshStandardMaterial({map:slit(),emissiveMap:slit(),emissive:0xffb648,emissiveIntensity:0,roughness:.12});
+  const lids=[-1,1].map(s=>{
+    const one=new THREE.Group();
+    one.position.set(s*.0445,.0125,.043);
+    one.rotation.y=s*(Math.PI/2-.35);
+    put(one,new THREE.SphereGeometry(.0128,20,14).rotateY(-Math.PI/2),ball,0,0,0).castShadow=false;
+    const halves=[1,-1].map(up=>put(one,new THREE.SphereGeometry(.0142,20,8,0,2*Math.PI,0,Math.PI/2).rotateX(up>0 ? .1 : Math.PI-.1),lid,0,0,0));
+    head.add(one);
+    return halves;
+  });
+  // The maker's mark, which every snake here carries somewhere.
+  for (let i=0;i<5;i++) put(head,new THREE.BoxGeometry(.006,.004,.044),matte(0xd97757),0,.0345,-.004).rotation.y=i*Math.PI/5;
+  return {eye(open: number) {
+    // Only the one on the side of the hall.
+    lids[0]![0]!.rotation.x=-1.15*open;
+    lids[0]![1]!.rotation.x=.75*open;
+    ball.emissiveIntensity=1.5*open;
+  }};
+}
+
+/** Scales, in rows, all a little different. */
+function mask() {
+  const map=picture(256,256,pen=>{
+    pen.fillStyle="#b99b6d"; pen.fillRect(0,0,256,256);
+    for (let y=0;y<32;y++) for (let x=0;x<32;x++) {
+      const tone=((x*7+y*13)%11)/11;
+      pen.fillStyle=`rgba(${tone>.5 ? "240,222,180" : "84,62,36"},${.1+.16*Math.abs(tone-.5)})`;
+      pen.beginPath(); pen.ellipse(8*x+(y%2 ? 4 : 0)+4,8*y+4,3.4,4.4,0,0,7); pen.fill();
+    }
+  });
+  map.wrapS=map.wrapT=THREE.RepeatWrapping;
+  map.repeat.set(3.2,5.5);
+  return map;
+}
+
+/** An eye with a slit in it, seen from in front of it in the middle of the picture. */
+let eyes: THREE.CanvasTexture | null=null;
+function slit() {
+  return eyes??=picture(256,128,pen=>{
+    pen.fillStyle="#5a3a10"; pen.fillRect(0,0,256,128);
+    const iris=pen.createRadialGradient(128,64,4,128,64,36);
+    iris.addColorStop(0,"#ffe9a8"); iris.addColorStop(.6,"#e39a2c"); iris.addColorStop(1,"#5a3a10");
+    pen.fillStyle=iris; pen.fillRect(80,16,96,96);
+    pen.fillStyle="#000"; pen.beginPath(); pen.ellipse(128,64,5,33,0,0,7); pen.fill();
+  });
 }
 
 /** From the head in the middle, round and round, and over the edge. */

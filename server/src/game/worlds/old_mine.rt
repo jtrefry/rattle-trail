@@ -3,10 +3,13 @@
 
 //! The Old mine, as `src/mines.ts` draws it: change both together.
 
+use std::f64::consts::PI;
+
 use super::mines::{ground, way_in, way_out, Shaft, Survey};
 use super::{Link, Walls, World};
 use crate::game::legend::SKY_MS;
-use crate::game::moments::{moment, Gives, Kind, Moment, When};
+use crate::game::land::{thing, Thing};
+use crate::game::moments::{moment, step, tells, Gives, Kind, Moment, When};
 use crate::game::util::Pt;
 
 /// The entrance in the valley, and the foot of the ladder below.
@@ -33,17 +36,22 @@ pub static WORLD: World = World {
             says: "A canteen on a nail, still full. Under it, scratched in the rock: THIRSTY WORK. TAKE IT. BRING IT BACK.",
             hint: "A miner left something hanging in the Flooded stope.",
             gives: Gives::Item("canteen"),
+            scene: 5.0,
+            steps: &[step("take", 0.0), tells("taken", 1.0)],
             ..moment("canteen", Kind::Trace, Pt { x: ORIGIN + 40.7, z: 34.9 })
         },
         Moment {
             act: "Ring the bell",
             when: &[When::Hiker, When::Phase(0.77, 0.89)],
             says: "You ring it once. Then, a very long way off, hundreds of small glass bells answer.",
+            scene: 28.0,
+            steps: &[step("ring", 0.0), step("answer", 4.0), tells("bells", 7.5), step("fade", 21.0)],
             ..moment("midnight", Kind::Secret, Pt { x: ORIGIN + 105.0, z: -42.0 })
         },
         Moment {
             act: "Read the sign",
             says: "A small sign on a chain: BACK IN FIVE MINUTES. The paint is very old.",
+            shown: "back-soon",
             ..moment("back-soon", Kind::Trace, Pt { x: ORIGIN + 70.0, z: -77.0 })
         },
     ],
@@ -51,6 +59,12 @@ pub static WORLD: World = World {
     pages: None,
     far: None,
 };
+
+pub static THINGS: [Thing; 3] = [
+    thing("canteen", Pt { x: ORIGIN + 40.7, z: 36.3 }, 0.0),
+    thing("bell", Pt { x: ORIGIN + 105.0, z: -44.4 }, 0.0),
+    Thing { turn: PI, ..thing("back-soon", Pt { x: ORIGIN + 70.0, z: -78.4 }, 0.0) },
+];
 
 pub const WAY_IN: Link = way_in(TOP, FOOT);
 

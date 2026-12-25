@@ -155,10 +155,17 @@ export function heights(mine: Mine,group: THREE.Object3D,lamps: Lamp[],rng: Rand
       for(const s of [-1,1]) bar(.32,6,.32,wood,1.55*s,y+3,-2.4);
       bar(3.7,.32,.38,wood,0,y+6,-2.4);
       const bell=new THREE.LatheGeometry([[0,2.9],[.42,2.8],[.61,2.5],[.73,1.5],[1.14,1.1],[1.2,.99],[1,.94],[.55,1.48],[.36,2.48],[0,2.55]].map(p=>new THREE.Vector2(...p)),32);
-      add(bell,bronze,0,y+2.75,-2.4);
-      add(new THREE.SphereGeometry(.2,12,8),iron,0,y+3.5,-2.4);
-      bar(.09,1.5,.09,iron,0,y+4.2,-2.4);
-      bar(.047,2.65,.047,wood,0,y+2.25,-2.4);
+      // The bell hangs by itself, so that it can swing.
+      const hung=new THREE.Group();
+      hung.name="bell";
+      hung.position.set(cell.x,y+5.65,cell.z-2.4);
+      for (const [shape,look,down] of [[bell,bronze,2.9],[new THREE.SphereGeometry(.2,12,8),iron,2.15],[new THREE.BoxGeometry(.09,1.5,.09),iron,1.45],[new THREE.BoxGeometry(.047,2.65,.047),wood,3.4]] as const) {
+        const part=new THREE.Mesh(shape,look);
+        part.position.y=-down;
+        part.castShadow=part.receiveShadow=true;
+        hung.add(part);
+      }
+      group.add(hung);
     }
     if(symbol==="K" && !pale) {
       // A surveyor's plane table, brass telescope and paper chart.

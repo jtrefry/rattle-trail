@@ -203,6 +203,8 @@ pub struct Scene {
     pub start: f64,
     /// Whose scene it is: whoever began it, and everybody who could have.
     pub whose: Vec<Key>,
+    /// The name of whoever began it.
+    pub by: String,
     /// How many of its steps have begun.
     pub begun: usize,
 }
@@ -361,6 +363,11 @@ impl Game {
         Some((site.full(which, used, self.now), used))
     }
 
+    /// What a player has in both arms, where they are now.
+    pub fn load_of(&self, player: &Player) -> Option<&'static str> {
+        of(player.b.at).site().and_then(|site| site.load(self, player))
+    }
+
     /// Whether this can happen to this player where they stand.
     pub fn ready(&self, player: &Player, world: &'static World, moment: &Moment, spot: Pt) -> bool {
         if dist(player.b.at, spot) > moment.range {
@@ -388,7 +395,7 @@ impl Game {
 
     /// Follow a player: start, go on with, or finish whatever they are at.
     pub fn follow_moments(&mut self, key: Key) {
-        if !self.legends {
+        if !self.rings_open {
             return;
         }
         let now = self.now;
@@ -480,7 +487,8 @@ impl Game {
             for key in &whose {
                 self.breathe_easy(moment, *key);
             }
-            self.scenes.push(Scene { world, moment, at, start: self.now, whose, begun: 0 });
+            let by = self.player(key).map(|player| player.name.clone()).unwrap_or_default();
+            self.scenes.push(Scene { world, moment, at, start: self.now, whose, by, begun: 0 });
             self.clock = true;
             self.mark_stale();
         }
@@ -632,6 +640,7 @@ impl Game {
 mod tests {
     use super::*;
     use crate::game::omens::Kind as Omen;
+    use crate::game::land::Thing;
     use crate::game::pack::{Ingredient, TONICS};
     use crate::game::state::Spot;
     use crate::game::store::Store;
@@ -832,7 +841,7 @@ mod tests {
                         if let When::During(id) = when {
                             let during = world.moments.iter().find(|other| other.id == *id).unwrap();
                             game.scenes.clear();
-                            game.scenes.push(Scene { world, moment: during, at: pt(0.0, 0.0), start: game.now, whose: Vec::new(), begun: 0 });
+                            game.scenes.push(Scene { world, moment: during, at: pt(0.0, 0.0), start: game.now, whose: Vec::new(), by: String::new(), begun: 0 });
                         }
                     }
                     let which = day as usize;
@@ -873,7 +882,7 @@ mod tests {
     }
 
     /// Worlds whose words still say more than a player can see.
-    const TOLD: [&str; 7] = ["valley", "old-mine", "juniper", "vesper", "plume", "thaw", "hall"];
+    const TOLD: [&str; 3] = ["vesper", "plume", "thaw"];
     /// Words for something that happens, and not for something that is there.
     const HAPPENING: [&str; 39] = [
         "opens", "open,", "begins", "begin", "falls", "looks up", "rolls", "wakes", "blows", "stands up", "lets go", "comes up", "comes down",
@@ -899,7 +908,8 @@ mod tests {
                     if kind == "ledge" {
                         return world.ledge_at(at).is_some();
                     }
-                    world.site().map_or(false, |site| site.land().things.iter().any(|thing| thing.kind == kind && dist(thing.at, at) < moment.range + 4.0))
+                    let here = |thing: &Thing| thing.kind == kind && dist(thing.at, at) < moment.range + 4.0;
+                    world.things().iter().any(here)
                 };
                 let creature = |kind: &str| {
                     let At::With(which) = moment.at else { return false };

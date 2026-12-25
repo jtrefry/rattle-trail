@@ -5,8 +5,7 @@
 // the end of a story, or a secret. The server says which steps it has and when
 // each one begins. A world's own folder draws them, with this.
 import { rise } from "./painter.ts";
-import type { Now } from "./painter.ts";
-import type { Realm } from "../api.ts";
+import type { Realm, There } from "../api.ts";
 
 export interface Play {
   /** Where it happens. */
@@ -17,6 +16,8 @@ export interface Play {
   lasts: number;
   /** This player began it, or could have. */
   mine: boolean;
+  /** The name of whoever began it. */
+  by: string;
   /** Seconds since a step began. Below zero until it has. */
   since(step: string): number;
   /** From 0 when a step begins to 1 this many seconds later, starting and stopping gently. */
@@ -25,8 +26,11 @@ export interface Play {
   ending(seconds: number): number;
 }
 
+/** What can be seen now, and how each scene goes. The far worlds and the valley have the same. */
+export interface Stage { there: Pick<There, "scenes">; realm: Pick<Realm, "scenes"> }
+
 /** The scene called `id`, if it can be seen now. */
-export function playing({there,realm}: Pick<Now,"there"> & { realm: Realm },id: string): Play | null {
+export function playing({there,realm}: Stage,id: string): Play | null {
   const scene=there.scenes.find(one=>one.id===id);
   if (!scene) return null;
   const steps=realm.scenes.find(one=>one.id===id)?.steps ?? [], {age,lasts}=scene;
@@ -36,4 +40,20 @@ export function playing({there,realm}: Pick<Now,"there"> & { realm: Realm },id: 
     return age-begins;
   };
   return {...scene,since,through:(step,seconds)=>rise(0,seconds,since(step)),ending:seconds=>1-rise(lasts-seconds,lasts,age)};
+}
+
+type Scenes=There["scenes"];
+
+/** Views come a few times a second. This makes the ages in them go on evenly between two of them. */
+export function evenly() {
+  const ages=new Map<string, number>();
+  return (scenes: Scenes,dt: number): Scenes=>{
+    for (const id of ages.keys()) if (!scenes.some(one=>one.id===id)) ages.delete(id);
+    return scenes.map(one=>{
+      const was=ages.get(one.id), late=was===undefined ? 0 : one.age-was;
+      const age=was===undefined || Math.abs(late)>1 ? one.age : was+dt+Math.max(0,late-dt)*Math.min(1,dt*2);
+      ages.set(one.id,age);
+      return {...one,age};
+    });
+  };
 }

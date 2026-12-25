@@ -29,7 +29,7 @@ use super::moments::Moment;
 use super::rides::Ride;
 use super::out::Out;
 use super::outdoors::Outdoors;
-use super::state::{Game, Key};
+use super::state::{Game, Key, Player};
 use super::util::{clamp, dist, pt, Pt};
 use mines::Shaft;
 use std::sync::OnceLock;
@@ -329,6 +329,14 @@ impl Site {
         }
     }
 
+    /// What somebody has in both arms here, which makes them slow.
+    pub fn load(self, game: &Game, player: &Player) -> Option<&'static str> {
+        match self {
+            Site::Hall => hall::load(game, player),
+            _ => None,
+        }
+    }
+
     /// Whether a source of air has filled again since it was `used`.
     pub fn full(self, source: usize, used: f64, now: f64) -> bool {
         match self {
@@ -482,6 +490,16 @@ impl World {
         match self.walls {
             Walls::Open(site) => Some(site),
             _ => None,
+        }
+    }
+
+    /// Everything that stands here, and that the page draws by its kind.
+    pub fn things(&self) -> &'static [Thing] {
+        match self.walls {
+            Walls::Valley => &valley::THINGS,
+            Walls::Mine(Shaft::OldMine) => &old_mine::THINGS,
+            Walls::Mine(Shaft::Juniper) => &juniper::THINGS,
+            Walls::Open(site) => &site.land().things,
         }
     }
 

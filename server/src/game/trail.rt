@@ -150,6 +150,9 @@ fn in_cover(at: Pt) -> bool {
         || (!on_trail(at) && !in_water(at))
 }
 
+/// How much of their pace somebody keeps with both arms full.
+const LOADED: f64 = 0.58;
+
 fn walk_limit(from: Pt, crouched: bool, to: Pt) -> f64 {
     if of(from).cave {
         return if crouched { 0.32 } else { 0.65 };
@@ -1058,8 +1061,10 @@ impl Game {
 
     fn move_player(&mut self, key: Key, to: Pt, sprint: bool) {
         let now = self.now;
+        let loaded = self.player(key).and_then(|player| self.load_of(player)).is_some();
         let Some(player) = self.player_mut(key) else { return };
         let hiker = player.hiker();
+        let loaded = hiker && loaded;
         if now < player.foot.stumble_until || (!hiker && now < player.b.jump_until) || player.passage.is_some() {
             return;
         }
@@ -1101,6 +1106,7 @@ impl Game {
         let mut step = None;
         let max = if hiker {
             let sprint = sprint
+                && !loaded
                 && matches!(player.b.stance, Stance::Stand)
                 && !was_wet
                 && !in_water(to)
@@ -1108,7 +1114,7 @@ impl Game {
                 && now >= player.climb_until;
             let next = stride(player.stride, now, sprint, player.kit.fed_until > now);
             step = Some(next);
-            walk_limit(from, matches!(player.b.stance, Stance::Crouch), to) * next.scale * sail
+            walk_limit(from, matches!(player.b.stance, Stance::Crouch), to) * next.scale * sail * if loaded { LOADED } else { 1.0 }
         } else {
             if gap < 0.001 {
                 return;

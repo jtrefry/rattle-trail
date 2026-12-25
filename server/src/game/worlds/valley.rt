@@ -7,36 +7,41 @@
 
 pub mod pages;
 
+use std::f64::consts::FRAC_PI_2;
 use std::sync::OnceLock;
 
 use super::mines::mines;
 use super::{juniper, near_circle, near_line, of, old_mine, Area, Clumps, Door, Mulberry, Ring, Walls, World};
 use crate::game::ground::{blocked as shut, Role, Water};
+use crate::game::land::{thing, Thing};
 use crate::game::lasting::{sort, Sort, Spots};
 use crate::game::legend::{DAY_MS, SKY_MS};
-use crate::game::moments::{moment, Gives, Kind, Moment, When};
+use crate::game::moments::{moment, step, tells, Gives, Kind, Moment, When};
 use crate::game::util::{pt, Pt};
 
 const MIN_X: f64 = -120.0;
 const MAX_X: f64 = 200.0;
 
 /// The Mitten Problem, some secrets, and what a tonic can use. The browser
-/// draws the props in `src/client/worlds/valley/index.ts`.
+/// draws what stands there, and each step, in `src/client/worlds/valley/`.
 static MOMENTS: [Moment; 19] = [
     Moment {
         act: "Read the notice",
         when: &[When::Hiker],
         says: "LOST: one red mitten, left hand. This is the ninth. I am not angry. I would just like to know.",
         hint: "Somebody has pinned a notice to the sign at Three Forks.",
-        ..moment("notice", Kind::Story, Pt { x: -76.0, z: 38.6 })
+        shown: "notice",
+        ..moment("notice", Kind::Story, Pt { x: -76.8, z: 38.6 })
     },
     Moment {
         act: "Open the drawer",
-        range: 1.4,
+        range: 1.1,
         when: &[When::Hiker],
         says: "A drawer full of mittens. All right hands. Somebody has stopped buying them in pairs, and started being sarcastic.",
         hint: "The West Bank cabin has a drawer nobody closes properly.",
-        ..moment("drawer", Kind::Story, Pt { x: 17.9, z: 17.2 })
+        scene: 9.0,
+        steps: &[step("open", 0.0), tells("full", 1.4)],
+        ..moment("drawer", Kind::Story, Pt { x: 18.1, z: 17.3 })
     },
     Moment {
         act: "Follow the thread",
@@ -44,43 +49,64 @@ static MOMENTS: [Moment; 19] = [
         says: "A red thread goes in at one end of the log. It does not come out of the other.",
         wobble: "we have never seen that thread before",
         hint: "There is a red thread on the grass near Echo cave, and it leads to a hollow log.",
+        shown: "thread",
         ..moment("thread", Kind::Story, Pt { x: 14.6, z: 33.9 })
     },
     Moment {
         act: "Look inside",
+        range: 1.3,
         when: &[When::After("thread")],
         says: "A nest, and very tidy. It is lined with mittens. Every thumb has been tucked in, so that nobody catches on it.",
-        hint: "Something in Bear cave has been sleeping on something soft.",
-        ..moment("nest", Kind::Story, Pt { x: 70.0, z: 54.6 })
+        hint: "Something in Bear cave has been sleeping on something soft. It is a short climb.",
+        shown: "nest",
+        ..moment("nest", Kind::Story, NEST)
     },
     Moment {
         act: "Hold up your lamp",
         when: &[When::Hiker, When::Owns("lamp")],
-        says: "The dead bush burns away over a stair. Below, an old woman is knitting something very long. \"They get cold,\" she says. \"So do you. That is why I make two.\" She gives you a coat, and tells you to mind your ankles.",
+        says: "The dead bush burns away over a stair. Below, an old woman is knitting something very long. \"They get cold,\" she says. \"So do you. That is why I make two.\" She throws you a coat, and then a stick with a snake carved round it, and tells you to mind your ankles.",
         wobble: "she is very good. please do not tell the others",
         hint: "One bush on the northern trail is dead, and all the others are green. It would burn well.",
         gives: Gives::Item("coat"),
-        ..moment("knitter", Kind::Story, Pt { x: -61.0, z: 18.0 })
+        scene: 34.0,
+        steps: &[
+            step("burn", 0.4),
+            step("stair", 5.0),
+            step("look", 9.0),
+            step("coat", 12.5),
+            step("stick", 15.5),
+            tells("caught", 17.0),
+            step("knit", 21.0),
+        ],
+        ..moment("knitter", Kind::Story, Pt { x: -61.0, z: 15.8 })
     },
     Moment {
         act: "Leave a pair of mittens",
+        range: 1.3,
         when: &[When::After("knitter"), When::After("nest"), When::Phase(0.7, 0.95)],
-        says: "You leave two mittens at the edge of the nest, on purpose. Something in the dark goes very still.",
+        says: "You leave two mittens at the edge of the nest, on purpose. Something in the dark goes very still. Then it takes one, and not the other.",
         hint: "Take a pair of mittens to the nest in Bear cave after dark, and leave them there on purpose.",
-        ..moment("gift", Kind::Story, Pt { x: 70.0, z: 54.6 })
+        scene: 20.0,
+        steps: &[step("lay", 0.2), step("still", 2.5), step("come", 5.0), step("take", 9.0), tells("gone", 12.0)],
+        ..moment("gift", Kind::Story, NEST)
     },
     Moment {
         act: "Look at what is left",
+        range: 1.3,
         when: &[When::After("gift"), When::Phase(0.0, 0.4)],
         says: "One mitten is gone. The other is still here, and it is not empty. Inside is a shed rattle, seven rings long, polished. It is payment, and it is more than fair.",
         wobble: "one is enough. we do not have hands",
         hint: "Go back to Bear cave in the morning.",
-        ..moment("ending", Kind::Ending, Pt { x: 70.0, z: 54.6 })
+        scene: 14.0,
+        steps: &[step("tip", 0.3), step("out", 1.6), tells("payment", 3.4)],
+        ..moment("ending", Kind::Ending, NEST)
     },
     Moment {
         act: "Open the mailbox",
         when: &[When::Hiker],
         says: "A leaflet from the Outfitter: every tank half price, one day only. It is dated next Tuesday. It has your name on it.",
+        scene: 12.0,
+        steps: &[step("open", 0.0), step("out", 0.7), tells("read", 2.6)],
         ..moment("mailbox", Kind::Secret, Pt { x: 54.8, z: 48.4 })
     },
     Moment {
@@ -88,18 +114,23 @@ static MOMENTS: [Moment; 19] = [
         hold: 60.0,
         says: "A vole, two quail, a toad and a very old raccoon walk past in single file. The raccoon has a drum. None of them looks at you, but the toad nods.",
         wobble: "third tuesday of every month. bring a chair",
-        ..moment("concert", Kind::Secret, Pt { x: 48.0, z: 37.4 })
+        scene: 80.0,
+        steps: &[step("march", 0.0), step("nod", 8.0), tells("passed", 11.5), step("play", 21.0), step("bow", 57.5), step("home", 62.0)],
+        ..moment("concert", Kind::Secret, Pt { x: 48.0, z: 37.6 })
     },
     Moment {
         act: "Look under the stone",
         when: &[When::Crouched],
         says: "It is an ordinary river stone. Underneath, very small and very neat, is a serial number.",
+        scene: 9.0,
+        steps: &[step("lift", 0.0), tells("number", 1.8), step("down", 7.0)],
         ..moment("serial", Kind::Secret, NORTH_FORD)
     },
     // How the pond's frogs live.
     Moment {
         range: 9.0,
         says: "It looks like a stone that has been disappointed by something.",
+        shown: "bullfrog",
         ..moment("frog-1", Kind::Life("Bullfrogs", 1), POND)
     },
     Moment {
@@ -108,6 +139,7 @@ static MOMENTS: [Moment; 19] = [
         when: &[When::After("frog-1"), When::Crouched],
         says: "It has not moved. Neither have you. It is better at this than you are.",
         hint: "Get down low by the south pond, and wait with them.",
+        shown: "bullfrog",
         ..moment("frog-2", Kind::Life("Bullfrogs", 2), POND)
     },
     Moment {
@@ -117,6 +149,8 @@ static MOMENTS: [Moment; 19] = [
         says: "They all stop calling at the same moment. That means a snake. A quiet pond is the best warning in the valley.",
         wobble: "they tell on us. every single time",
         hint: "Listen to the south pond after dark.",
+        scene: 18.0,
+        steps: &[step("call", 0.0), step("hush", 5.0), step("snake", 5.6), tells("quiet", 9.0)],
         ..moment("frog-3", Kind::Life("Bullfrogs", 3), POND)
     },
     // For the pot.
@@ -126,6 +160,8 @@ static MOMENTS: [Moment; 19] = [
         when: &[When::Hiker, When::Crouched],
         says: "The bees look at you. You look at the bees. Everybody stays calm, and you come away with honey.",
         gives: Gives::Ingredient("honey"),
+        scene: 6.0,
+        steps: &[step("comb", 0.0), tells("honey", 1.6)],
         ..moment("honey", Kind::Growing, Pt { x: 12.0, z: 15.3 })
     },
     Moment {
@@ -134,6 +170,8 @@ static MOMENTS: [Moment; 19] = [
         when: &[When::Hiker],
         says: "Nine hundred and ninety-nine stones. Then one with a hole right through it. The river must have been so pleased with itself.",
         gives: Gives::Ingredient("holed-stone"),
+        scene: 7.0,
+        steps: &[step("lift", 0.0), tells("hole", 1.8)],
         ..moment("holed-stone", Kind::Growing, Pt { x: 35.6, z: 73.0 })
     },
     Moment {
@@ -142,7 +180,9 @@ static MOMENTS: [Moment; 19] = [
         when: &[When::Hiker],
         says: "One leaf, torn once, slowly. Two halves. One of them already seems farther away.",
         gives: Gives::Ingredient("torn-leaf"),
-        ..moment("torn-leaf", Kind::Growing, Pt { x: 53.0, z: 25.4 })
+        scene: 7.0,
+        steps: &[step("tear", 0.0), tells("halves", 2.0)],
+        ..moment("torn-leaf", Kind::Growing, Pt { x: 54.4, z: 25.2 })
     },
     Moment {
         act: "Pour from all five vials, and wait",
@@ -152,6 +192,17 @@ static MOMENTS: [Moment; 19] = [
         says: "Something comes up through the floor, looks at the pot, and looks at you. It is a rattlesnake, not a big one. It bites you, once, gently, and leaves a single drop. It has never bitten anyone before. It looks sorry.",
         wobble: "sorry",
         gives: Gives::Ingredient("regular-venom"),
+        scene: 24.0,
+        steps: &[
+            step("board", 0.0),
+            step("up", 1.2),
+            step("pot", 5.0),
+            step("you", 7.5),
+            step("bite", 10.0),
+            step("drop", 11.2),
+            tells("sorry", 13.5),
+            step("down", 18.0),
+        ],
         ..moment("regular", Kind::Growing, Pt { x: 19.7, z: 16.6 })
     },
     // Two more things to notice.
@@ -160,15 +211,49 @@ static MOMENTS: [Moment; 19] = [
         hold: 5.0,
         when: &[When::Open, When::Phase(0.72, 0.93)],
         says: "With nobody talking, you can hear them: eleven stones, all humming one low note. It stops when you step back.",
+        scene: 14.0,
+        steps: &[step("hum", 0.0), tells("low", 4.0)],
         ..moment("ring-hum", Kind::Secret, RING)
     },
     Moment {
         act: "Read the back of the sign",
         when: &[When::Hiker],
         says: "On the front: FINISH. On the back, in the same paint: FINISHED? ARE YOU SURE?",
+        shown: "finish-sign",
         ..moment("finish-sign", Kind::Secret, Pt { x: 168.2, z: 38.0 })
     },
 ];
+
+/// What stands there for all of that. Nothing here is in anybody's way.
+pub static THINGS: [Thing; 17] = [
+    thing("notice", Pt { x: -76.0, z: 37.6 }, 0.0),
+    // Beside the hatch, and never on it.
+    Thing { turn: FRAC_PI_2, ..thing("chest", Pt { x: 17.24, z: 17.42 }, 0.0) },
+    thing("thread", Pt { x: 14.6, z: 33.9 }, 0.0),
+    thing("nest", Pt { x: 70.05, z: 55.3 }, 0.0),
+    thing("bush", Pt { x: -61.0, z: 17.3 }, 0.0),
+    Thing { turn: 0.5, ..thing("mailbox", Pt { x: 54.8, z: 47.4 }, 0.0) },
+    thing("numbered-stone", Pt { x: 40.9, z: 18.9 }, 0.0),
+    thing("stage", Pt { x: 51.0, z: 33.0 }, 0.0),
+    // A loose board by the stove, and who comes up through it.
+    thing("regular", Pt { x: 19.7, z: 16.6 }, 0.0),
+    // The two that live at the south pond.
+    thing("bullfrog", Pt { x: 16.2, z: 56.0 }, 0.0),
+    thing("bullfrog", Pt { x: 22.6, z: 60.0 }, 0.0),
+    thing("finish-sign", Pt { x: 167.0, z: 38.0 }, 0.0),
+    // What the stones do when nobody is talking.
+    thing("ring", RING, 0.0),
+    // It walks up and down here, and always the same way.
+    thing("deer", Pt { x: 95.4, z: 37.0 }, 0.0),
+    // What grows here for the pot.
+    thing("hive", Pt { x: 12.0, z: 14.0 }, 0.0),
+    thing("shingle", Pt { x: 35.6, z: 73.0 }, 0.0),
+    thing("halving", Pt { x: 55.1, z: 25.6 }, 0.0),
+];
+
+/// Before the doorstep of the cave, at the top of the climb. From the trail
+/// there is nothing to see.
+const NEST: Pt = Pt { x: 70.6, z: 56.9 };
 const NORTH_FORD: Pt = Pt { x: 40.0, z: 18.0 };
 const POND: Pt = Pt { x: 20.0, z: 58.0 };
 

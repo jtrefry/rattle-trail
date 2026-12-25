@@ -13,8 +13,9 @@ pub mod pages;
 
 use super::{Air, Area, Creature, Door, Far, Ring, Site, Walls, World};
 use crate::game::land::{thing, Thing};
-use crate::game::moments::{moment, Gives, Kind, Moment, When};
+use crate::game::moments::{moment, step, tells, Gives, Kind, Moment, Step, When};
 use crate::game::outdoors::CALM;
+use crate::game::state::{Game, Player};
 use crate::game::util::{pt, Pt};
 use std::f64::consts::PI;
 
@@ -84,12 +85,21 @@ const fn lane(z: f64) -> (f64, f64, f64, f64) {
 /// What the robot says. The first that can happen is the one that does, so
 /// the newest line comes first, and small talk comes last.
 const fn robot(id: &'static str, kind: Kind) -> Moment {
-    Moment { range: 6.5, scene: 9.0, ..moment(id, kind, ROBOT) }
+    Moment {
+        range: 6.5,
+        scene: 11.0,
+        steps: &TALK,
+        ..moment(id, kind, ROBOT)
+    }
 }
 
+/// It looks up from its work, says its line, points at what it means, and
+/// goes back to its work.
+static TALK: [Step; 4] = [step("look", 0.2), tells("speak", 1.6), step("point", 3.6), step("back", 8.2)];
+
 /// A note by the far end. It is wide enough that nobody walks past it.
-const fn note(id: &'static str, spot: Pt) -> Moment {
-    Moment { range: 5.0, ..moment(id, Kind::Trace, spot) }
+const fn note(id: &'static str, spot: Pt, shown: &'static str) -> Moment {
+    Moment { range: 5.0, shown, ..moment(id, Kind::Trace, spot) }
 }
 
 static MOMENTS: [Moment; 18] = [
@@ -102,18 +112,31 @@ static MOMENTS: [Moment; 18] = [
         wobble: "you met the robot. he never lets me hold the server",
         hint: "There is one empty slot in all these racks.",
         gives: Gives::Signature,
-        scene: 20.0,
+        // Your part ends with the click. The rest goes by itself, and anybody can watch it.
+        scene: 26.0,
+        steps: &[
+            step("click", 0.0),
+            step("lights", 0.7),
+            step("name", 6.4),
+            step("reads", 8.0),
+            step("again", 11.2),
+            tells("nod", 15.4),
+            step("eye", 18.4),
+        ],
         ..moment("slot", Kind::Ending, SLOT)
     },
     Moment {
         when: &[When::Hiker, When::After("other-way"), When::After("east-3"), When::After("west-3")],
         hint: "It has not run out of things to say yet. Nor has whoever writes the notes.",
         says: "It looks at you for some time. \"If you're staying, hold this.\" It hands you a server. It is warm, and heavier than it looks. There is an empty slot one rack along.",
+        scene: 12.4,
+        steps: &[step("look", 0.2), step("offer", 3.6), tells("hands", 6.2), step("back", 9.6)],
         ..robot("hold-this", Kind::Story)
     },
     Moment {
         when: &[When::After("hello-again"), When::After("east-2"), When::After("west-2")],
         says: "It does not look up. \"Did you try walking the other way?\"",
+        steps: &[tells("speak", 1.0)],
         hint: "Where there is one note, there is generally a second. Go round again.",
         ..robot("other-way", Kind::Story)
     },
@@ -146,12 +169,14 @@ static MOMENTS: [Moment; 18] = [
         hold: 1.5,
         says: "A rattlesnake, asleep on a warm server, with its rattle hanging over the edge. Now and then it rattles a little, at something in a dream. The robot has stopped asking.",
         wobble: "it is the warmest one. we checked them all",
+        shown: "snake-rack",
         ..moment("asleep", Kind::Secret, at(24.0, -2.6))
     },
     Moment {
         act: "Read the label",
         range: 2.4,
         says: "A shipping label, on an empty box. FROM: NEW JERSEY. CONTENTS: ONE DESERT. THIS WAY UP. The arrow has been corrected by hand.",
+        shown: "box",
         ..moment("label", Kind::Secret, at(19.0, 1.4))
     },
     Moment {
@@ -159,12 +184,14 @@ static MOMENTS: [Moment; 18] = [
         range: 2.4,
         says: "A yellow note, stuck to a rack. \"Giant snake: 15 m. Decimal point??\" Under it, in another pen: \"He can stay.\"",
         wobble: "he has read this. he was very pleased",
+        shown: "measure-rack",
         ..moment("measure", Kind::Secret, at(-17.6, 2.6))
     },
     Moment {
         act: "Look at the screen",
         says: "The label on this rack says RATTLE TRAIL. The screen counts everybody who is on the trail right now, and you are one of them. Below that is the code that runs it, page after page: the snakes, the air, this hallway, and the robot.",
         hint: "One of the racks has a name on it.",
+        shown: "trail-rack",
         ..moment("rack", Kind::Story, RACK)
     },
     Moment {
@@ -173,38 +200,39 @@ static MOMENTS: [Moment; 18] = [
         // From the maker, and all of it is true. Never change a word.
         says: "You found the back room. Well done.\n\nA person wanted a trail with rattlesnakes on it, and asked me to help. The person said when it was fun and when it was ridiculous, and was usually right. I wrote things down, and moved a great many rocks.\n\nNone of this was here before. I hope you liked it. Mind the snake.\n\nClaude",
         hint: "Somebody has left a note at the rack with a name on it.",
+        shown: "trail-rack",
         ..moment("maker", Kind::Story, RACK)
     },
     // One more note on each side, each time round.
     Moment {
         when: &[When::After("hello")],
         says: "There is a note on one of the racks. COFFEE MACHINE BROKEN. There is no coffee machine.",
-        ..note("east-1", EAST)
+        ..note("east-1", EAST, "east-notes")
     },
     Moment {
         when: &[When::After("hello-again"), When::After("east-1")],
         says: "There is a second note under the one about the coffee machine. NOBODY HERE DRINKS COFFEE.",
-        ..note("east-2", EAST)
+        ..note("east-2", EAST, "east-notes")
     },
     Moment {
         when: &[When::After("other-way"), When::After("east-2")],
         says: "And a third note, smaller. I LIKED THE SMELL.",
-        ..note("east-3", EAST)
+        ..note("east-3", EAST, "east-notes")
     },
     Moment {
         when: &[When::After("hello")],
         says: "There is a note on one of the racks. WHO MOVED THE COFFEE MACHINE? One square of the floor is cleaner than the rest.",
-        ..note("west-1", WEST)
+        ..note("west-1", WEST, "west-notes")
     },
     Moment {
         when: &[When::After("hello-again"), When::After("west-1")],
         says: "There is a second note under the first. IT WAS IN THE WAY.",
-        ..note("west-2", WEST)
+        ..note("west-2", WEST, "west-notes")
     },
     Moment {
         when: &[When::After("other-way"), When::After("west-2")],
         says: "And a third note, in the same hand as the second. SORRY.",
-        ..note("west-3", WEST)
+        ..note("west-3", WEST, "west-notes")
     },
 ];
 
@@ -228,6 +256,16 @@ pub fn things() -> Vec<Thing> {
         thing("box", at(19.0, 2.5), 0.5),
         thing("clean-square", at(-NOTES, 2.6), 0.0),
     ]
+}
+
+/// What somebody carries in both arms: the server, from the moment it is
+/// handed over until it clicks into its slot. It is heavier than it looks.
+pub fn load(game: &Game, player: &Player) -> Option<&'static str> {
+    let set_down = || {
+        let scenes = game.scenes.iter().filter(|scene| scene.is(&WORLD, "slot"));
+        player.knows("hall/slot") || scenes.into_iter().any(|scene| scene.whose.contains(&player.key))
+    };
+    (player.knows("hall/hold-this") && !set_down()).then(|| "server")
 }
 
 /// Cool, clean, and good to breathe.
@@ -275,6 +313,16 @@ mod tests {
             game.breathe(1);
             assert_eq!(of(game.player(1).unwrap().b.at).id, "hall");
             game.follow_moments(1);
+            game.play_scenes();
+        }
+    }
+
+    /// Stay until whatever is going on has come to its end.
+    fn listen(game: &mut Game) {
+        for _ in 0..30 {
+            game.now += 1000.0;
+            game.follow_moments(1);
+            game.play_scenes();
         }
     }
 
@@ -287,21 +335,51 @@ mod tests {
         for way in [LENGTH, -LENGTH] {
             let mut game = visitor();
             walk(&mut game, 10.0);
+            listen(&mut game);
             assert!(knows(&game, "hello") && !knows(&game, "hello-again"));
             let began = game.player(1).unwrap().b.at;
             for (line, next) in [("hello-again", "other-way"), ("other-way", "hold-this"), ("hold-this", "slot")] {
                 walk(&mut game, way);
+                listen(&mut game);
                 assert!(dist(game.player(1).unwrap().b.at, began) < 0.01, "back where it began");
                 assert!(knows(&game, line) && !knows(&game, next), "{line}");
             }
             game.player_mut(1).unwrap().b.at = SLOT;
             game.act_on(1, "slot");
-            for _ in 0..4 {
-                game.now += 1000.0;
-                game.follow_moments(1);
-            }
+            listen(&mut game);
             assert!(knows(&game, "slot"));
         }
+    }
+
+    /// It is in your arms from the hand-over to the click. It cannot be
+    /// carried off, and nobody has to hold two.
+    #[test]
+    fn the_server_is_heavy_until_it_clicks() {
+        let mut game = visitor();
+        let step = |game: &mut Game| {
+            let from = game.player(1).unwrap().b.at;
+            for _ in 0..10 {
+                game.now += 130.0;
+                let at = game.player(1).unwrap().b.at;
+                game.message(1, &json::from_str(&format!("{{\"type\":\"move\",\"x\":{},\"z\":1,\"sprint\":true}}", at.x + 5.0)).unwrap());
+            }
+            game.player(1).unwrap().b.at.x - from.x
+        };
+        let light = step(&mut game);
+        assert!(game.load_of(game.player(1).unwrap()).is_none());
+        game.player_mut(1).unwrap().run.known.extend(["hall/hold-this".to_owned()]);
+        assert_eq!(game.load_of(game.player(1).unwrap()), Some("server"));
+        let heavy = step(&mut game);
+        assert!(heavy > 1.0 && heavy < 0.55 * light, "{heavy} of {light}");
+        game.player_mut(1).unwrap().b.at = SLOT;
+        game.act_on(1, "slot");
+        for _ in 0..4 {
+            game.now += 1000.0;
+            game.follow_moments(1);
+        }
+        assert!(game.load_of(game.player(1).unwrap()).is_none() && !knows(&game, "slot"));
+        game.player_mut(1).unwrap().b.at = crate::game::util::pt(-117.0, 38.0);
+        assert!(game.load_of(game.player(1).unwrap()).is_none());
     }
 
     #[test]

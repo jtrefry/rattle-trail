@@ -16,9 +16,10 @@ use json::{FromJson, Schema, ToJson, Value};
 use web::SignedIn;
 
 use crate::accounts::{self, Player};
+use crate::game::home::home_json;
 use crate::game::look::Look;
 use crate::game::out::{text_of, Out};
-use crate::game::shapes::{Book, Legend, Proofs, Realm, SnakeStory, Status, Swapped, ToPlayer, ToTrail};
+use crate::game::shapes::{Book, Home, Legend, Proofs, Realm, SnakeStory, Status, Swapped, ToPlayer, ToTrail};
 use crate::game::story::story_json;
 use crate::game::swaps::Request;
 use crate::game::trip::world_json;
@@ -76,6 +77,8 @@ web::routes! { App {
     GET "/snakes/{id}" => snake_story,
     /// The best hikers and snakes of all time
     GET "/leaders" => leaders,
+    /// What stands in the valley and its mines for their stories. Only while the rings are open
+    GET "/home" => home,
     /// A far world, as it always is. Only while the rings are open
     GET "/worlds/{id}" => far_world,
     /// Trade snakes, in practice only
@@ -245,6 +248,13 @@ fn legend(SignedIn(id): Player, State(app): State<App>) -> JsonText<Legend> {
 
 fn book(SignedIn(id): Player, State(app): State<App>) -> JsonText<Book> {
     JsonText::trusted(app.world.with(|game| game.book_json(&id)))
+}
+
+fn home(_: Player, State(app): State<App>) -> Result<JsonText<Home>, HttpError> {
+    if !app.world.config.worlds {
+        return Err(HttpError::not_found("The rings are shut."));
+    }
+    Ok(JsonText::trusted(home_json()))
 }
 
 fn far_world(_: Player, Path(id): Path<String>, State(app): State<App>) -> Result<JsonText<Realm>, HttpError> {

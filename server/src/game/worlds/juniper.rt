@@ -3,10 +3,13 @@
 
 //! The Juniper mine, as `src/mines.ts` draws it: change both together.
 
+use std::f64::consts::PI;
+
 use super::mines::{ground, way_in, way_out, Shaft, Survey};
 use super::{Link, Walls, World};
 use crate::game::legend::SKY_MS;
-use crate::game::moments::{moment, Gives, Kind, Moment, When};
+use crate::game::land::{thing, Thing};
+use crate::game::moments::{moment, step, tells, Gives, Kind, Moment, When};
 use crate::game::util::Pt;
 
 /// The entrance in the valley, and the foot of the ladder below.
@@ -33,21 +36,25 @@ pub static WORLD: World = World {
             says: "A brass lamp behind the pump. You shake it, out of habit. It lights.",
             hint: "Look behind the machine in the Pump house.",
             gives: Gives::Item("lamp"),
+            scene: 8.0,
+            steps: &[step("shake", 0.2), step("light", 1.6), tells("lit", 2.4), step("take", 6.0)],
             ..moment("lamp", Kind::Trace, Pt { x: ORIGIN + 49.0, z: 93.6 })
         },
         Moment {
-            range: 5.0,
+            range: 9.0,
             hold: 6.0,
             when: &[When::Unlit],
             says: "With the torch out, faint arrows glow on the wall. Somebody else was lost here. The arrows go round in a circle.",
-            ..moment("arrows", Kind::Secret, Pt { x: ORIGIN + 63.0, z: -28.0 })
+            shown: "arrow",
+            ..moment("arrows", Kind::Secret, Pt { x: ORIGIN + 74.1, z: 19.8 })
         },
         Moment {
             range: 6.0,
             hold: 8.0,
             when: &[When::Unlit],
             says: "In the dark there is a hum, very even, and a breath of cool, clean air. It does not smell like a mine at all.",
-            ..moment("hum", Kind::Secret, Pt { x: ORIGIN + 70.0, z: -77.0 })
+            shown: "seam",
+            ..moment("hum", Kind::Secret, Pt { x: ORIGIN + 70.0, z: -82.0 })
         },
         Moment {
             act: "Take the one that hums",
@@ -56,6 +63,8 @@ pub static WORLD: World = World {
             when: &[When::Hiker],
             says: "They all shine. Only one hums. You hum back, and it comes away in your hand.",
             gives: Gives::Ingredient("crystal"),
+            scene: 7.0,
+            steps: &[step("hum", 0.0), tells("loose", 2.4)],
             ..moment("crystal", Kind::Growing, Pt { x: ORIGIN + 16.1, z: 38.6 })
         },
     ],
@@ -63,6 +72,35 @@ pub static WORLD: World = World {
     pages: None,
     far: None,
 };
+
+/// An arrow glows on the wall that `turn` faces, and points to the next one in
+/// the list. The last points to the first, all the way round one loop.
+const fn arrow(x: f64, z: f64, turn: f64) -> Thing {
+    Thing { turn, ..thing("arrow", Pt { x: ORIGIN + x, z }, 0.0) }
+}
+
+pub static THINGS: [Thing; 19] = [
+    thing("lamp", Pt { x: ORIGIN + 49.0, z: 94.6 }, 0.0),
+    // Straight, white, and thin. No mine has one of these.
+    Thing { turn: PI, ..thing("seam", Pt { x: ORIGIN + 70.0, z: -82.0 }, 0.0) },
+    arrow(41.3, 12.9, -2.68),
+    arrow(48.3, 13.5, -2.70),
+    arrow(55.3, 15.8, -2.80),
+    arrow(62.3, 18.3, -2.83),
+    arrow(74.1, 19.8, 2.07),
+    arrow(73.2, 27.5, 2.14),
+    arrow(66.2, 46.9, 2.17),
+    arrow(65.9, 52.8, 2.02),
+    arrow(63.0, 57.4, -0.01),
+    arrow(56.0, 56.7, 0.0),
+    arrow(49.0, 55.9, 0.0),
+    arrow(42.0, 55.7, 0.0),
+    arrow(30.9, 45.3, -1.55),
+    arrow(31.2, 37.1, -1.58),
+    arrow(38.2, 25.7, -1.96),
+    arrow(39.1, 19.0, -1.93),
+    thing("humming-crystal", Pt { x: ORIGIN + 15.4, z: 37.4 }, 0.0),
+];
 
 pub const WAY_IN: Link = way_in(TOP, FOOT);
 

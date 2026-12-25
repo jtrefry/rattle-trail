@@ -703,6 +703,8 @@ struct You {
     cabinDrill: bool,
     drill: bool,
     carrying: Option<String>,
+    /// What is in both arms, and slows them down.
+    load: Option<String>,
     carriedBy: Option<String>,
     flashAt: Option<f64>,
     sweepUntil: Option<f64>,
@@ -752,6 +754,8 @@ struct You {
     climb: Option<Climb>,
     heavedAt: Option<f64>,
     there: Option<There>,
+    /// What there is to see in the valley and its mines.
+    home: Option<HomeNow>,
     atFinish: bool,
     finished: bool,
     /// Finished without a bite.
@@ -977,6 +981,8 @@ struct There {
     /// Which sources of air are full, for this player.
     full: Vec<f64>,
     scenes: Vec<Scene>,
+    /// Which of its moments this player has had.
+    known: Vec<String>,
     /// What players have changed here.
     marks: Vec<Mark>,
     /// What this player can do here just now: send one back with `play`.
@@ -1040,6 +1046,24 @@ struct Scene {
     lasts: f64,
     /// This player began it, or could have.
     mine: bool,
+    /// The name of whoever began it.
+    by: String,
+}
+
+#[derive(Schema)]
+/// The stories of the valley and its mines, now. `Home` has what never changes.
+struct HomeNow {
+    scenes: Vec<Scene>,
+    /// Which moments of this place this player has had.
+    known: Vec<String>,
+}
+
+#[derive(Schema)]
+/// What stands in the valley and its mines for their stories. The page has the
+/// map itself.
+pub struct Home {
+    things: Vec<Things>,
+    scenes: Vec<SceneLaid>,
 }
 
 #[derive(Schema)]
@@ -1181,7 +1205,7 @@ struct Hose {
 }
 
 #[derive(Schema)]
-/// Everything of one kind that stands in a far world.
+/// Everything of one kind that stands in a world.
 struct Things {
     kind: String,
     /// For each: x, z, how wide it is to walk into, size, and turn.
@@ -1361,6 +1385,8 @@ struct Hiker {
     stagger: Option<Stagger>,
     bitten: Option<Bitten>,
     carrying: Option<String>,
+    /// What is in both arms, and slows them down.
+    load: Option<String>,
     /// The id of the guide this hiker is tied on to.
     tied: Option<String>,
     sweepUntil: Option<f64>,

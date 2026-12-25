@@ -32,6 +32,7 @@ import { buildMine, torchModel } from "./underground.ts";
 import { MINES, mineAt, mineFloor, veinAt } from "../mines.ts";
 import { underfoot } from "./worlds/painter.ts";
 import { partLeaves } from "./part.ts";
+import { diggable, pitHeight } from "./worlds/valley/pit.ts";
 import type { Mine } from "../mines.ts";
 import { cookstove } from "./range.ts";
 import { makePick } from "./pickaxe.ts";
@@ -74,6 +75,12 @@ const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").match
 
 export function groundHeight(x: number, z: number) {
   if (underfoot.height) return underfoot.height(x,z);
+  const ground = naturalHeight(x,z);
+  return pitHeight(x,z,ground) ?? ground;
+}
+
+/** The ground as it was before anybody dug in it. */
+export function naturalHeight(x: number, z: number) {
   if (x < MIN_X - 100) return z<0 && mineAt(x) ? mineFloor(mineAt(x)!,x,z) : 0;
   if (MINES.some(m => Math.abs(x-m.x)<2.6 && Math.abs(z-m.z)<3)) return 0;
   if (inRiver(x, z)) return -0.62;
@@ -181,7 +188,7 @@ export function createForest(scene: THREE.Scene, renderer: THREE.WebGLRenderer) 
   } as ForestState;
   scene.fog!.color.set(SPRING_SKY);
   return {
-    terrain, cabins,
+    terrain, cabins, maps, lights, frogs,
     cellar:cellarRoom(sawnPine(0xaf906e),standardSurface(maps.rock,{color:0x968d81})),
     get pickTarget() { return active?.group || terrain; },
     surface,
@@ -329,6 +336,7 @@ function buildTerrain(maps: WorldMaps) {
         float wear = smoothstep(0.08, 0.95, vGroundMasks.x + (pathColor.g - 0.2) * 0.84);
         diffuseColor.rgb = mix(diffuseColor.rgb, pathColor * vec3(0.85,0.74,0.63), wear);
         diffuseColor.rgb *= 1.0 - vGroundMasks.y;`);
+    diggable(shader);
   };
   const mesh = new THREE.Mesh(geometry, material);
   mesh.position.set(centerX, 0, 40);
@@ -981,14 +989,18 @@ function cave(scene: THREE.Object3D, maps: WorldMaps, x: number, z: number) {
   group.add(brow);
   const chamber = new THREE.Mesh(new THREE.BoxGeometry(2.35, 1.95, 2.9), dark);
   chamber.position.set(0, 0.95, -0.4);
+  chamber.name = "dark";
   chamber.receiveShadow = true;
   group.add(chamber);
   const mouth = new THREE.Mesh(new THREE.CircleGeometry(0.78, 20), dark);
   mouth.position.set(0, 0.9, 1.32);
+  mouth.name = "dark";
   group.add(mouth);
   const recess = new THREE.Mesh(new THREE.CylinderGeometry(0.82, 0.9, 1.1, 12, 1, true), dark);
   recess.rotation.x = Math.PI / 2;
   recess.position.set(0, 0.9, 0.85);
+  recess.name = "dark";
+  group.name = "cave";
   group.add(recess);
   group.position.set(x, y, z);
   scene.add(group);

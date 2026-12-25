@@ -16,6 +16,7 @@ pub mod ground;
 pub mod guests;
 pub mod health;
 pub mod height;
+pub mod home;
 pub mod hose;
 pub mod kit;
 pub mod land;

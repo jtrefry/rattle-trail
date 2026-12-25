@@ -17,6 +17,7 @@ import type { Air, Creature, Cue, Light, Model, Now, Painter, Sound, Source, Sta
 import { makeSoil, TILE } from "./worlds/ground.ts";
 import type { Shade } from "./worlds/ground.ts";
 import { breathe, breatheHome, AIR, HEAVEN } from "./worlds/haze.ts";
+import { evenly } from "./worlds/scene.ts";
 import { CALM, WIND } from "./worlds/wind.ts";
 import { gather, keepOnly, nearer } from "./worlds/surfaces.ts";
 import { buildLedges, dipping, holes, ledgePictures, levelled, nearLedge } from "./worlds/ledge.ts";
@@ -297,21 +298,14 @@ function buildWorld(realm: Realm,painter: Painter,lights: Lights,sound: Sound,st
   // ---- Its clock ----
 
   let phase=NaN;
-  const dials: number[]=[];
+  const dials: number[]=[], scenes=evenly();
   /** The last view, moved on to this moment. */
   function smooth(there: There,dt: number): There {
     const gap=((there.phase-phase)%1+1.5)%1-.5;
     phase=Number.isNaN(phase) || Math.abs(gap)>.05 ? there.phase : (phase+dt*1000/realm.year+gap*Math.min(1,dt*2)+1)%1;
     const share=1-Math.exp(-dt/.35);
     there.dials.forEach((value,i)=>{ dials[i]=dials[i]==null || Math.abs(value-dials[i])>60 ? value : dials[i]+(value-dials[i])*share; });
-    return {...there,phase,dials:[...dials],scenes:there.scenes.map(one=>({...one,age:aged(one,dt)}))};
-  }
-  const ages=new Map<string, number>();
-  /** The age of a scene goes on evenly between two views. */
-  function aged({id,age}: There["scenes"][number],dt: number) {
-    const was=ages.get(id), next=was===undefined || Math.abs(age-was)>1 ? age : was+dt+Math.max(0,age-was-dt)*Math.min(1,dt*2);
-    ages.set(id,next);
-    return next;
+    return {...there,phase,dials:[...dials],scenes:scenes(there.scenes,dt)};
   }
 
   const fog=scene.fog as THREE.Fog, tint=new THREE.Color();
