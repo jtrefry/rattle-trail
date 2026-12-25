@@ -11,6 +11,7 @@ use json::{FromJson, ToJson};
 use super::legend::{pay, Profile};
 use super::moments::Gives;
 use super::out::{array, Out};
+use super::setdown::days_left;
 use super::state::{Game, Key, Player};
 use super::util::{dist, pt, round, Pt};
 use super::worlds::{of, World, WORLDS};
@@ -281,7 +282,7 @@ pub struct Parcel {
 
 /// Parcels in every world together. The oldest goes first.
 const MOST_PARCELS: usize = 200;
-const PARCEL_MS: f64 = 7.0 * 86_400_000.0;
+pub const PARCEL_MS: f64 = 7.0 * 86_400_000.0;
 pub const REACH: f64 = 2.6;
 
 impl Parcel {
@@ -326,11 +327,14 @@ impl Game {
         if from.account == to.account {
             return;
         }
-        let (account, friend) = (from.account.clone(), to.account.clone());
+        let (account, friend, name) = (from.account.clone(), to.account.clone(), to.name.clone());
         let mut profile = self.profile(&account);
         let kind = profile.help(&friend) <= THANKS;
         self.keep_profile(&account, &profile);
-        self.deed(helper, &[("help", 1.0)], if kind { pay(35.0, 8.0) } else { pay(0.0, 0.0) }, why);
+        self.deed(helper, &[("help", 1.0)], if kind { pay(35.0, 8.0) } else { pay(0.0, 0.0) }, if kind { why } else { "" });
+        if !kind {
+            self.notice(helper, &format!("{why}. {name} has paid you three times today, so this one is kindness"));
+        }
     }
 
     /// Put whatever a player has brought into the pot, and see what it makes.
@@ -415,10 +419,15 @@ impl Game {
         let now = self.now;
         let Some(account) = self.player(key).filter(|player| player.hiker()).map(|player| player.account.clone()) else { return };
         if self.parcels.iter().filter(|parcel| parcel.from == account).count() >= LEFT_AT_ONCE {
-            return self.notice(key, "You have left eight things already. Give somebody time to find them");
+            return self.notice(key, "You have left eight things already. Take one back, or give somebody time to find them");
         }
+        if let Some(why) = self.player(key).and_then(|player| self.no_place(player, what)) {
+            return self.notice(key, why);
+        }
+        // Nobody can kneel and walk on with a creature.
+        self.let_go(key);
+        let Some(at) = self.put_down_at(key) else { return };
         let Some(player) = self.player_mut(key) else { return };
-        let at = player.b.at;
         if what == "tank" {
             if !player.leave_tank() {
                 return self.notice(key, "You need the air you have");
@@ -442,7 +451,7 @@ impl Game {
         self.parcels.push(parcel);
         self.keep_parcels();
         self.deed(key, &[("leave", 1.0)], pay(0.0, 0.0), "");
-        self.notice(key, "Left here, for whoever needs it");
+        self.notice(key, "Left here, for whoever needs it. It waits for seven days");
     }
 
     /// Pick up a parcel within reach.
@@ -451,7 +460,10 @@ impl Game {
         let at = player.b.at;
         let Some(parcel) = self.parcels.iter().find(|parcel| parcel.id == id && dist(parcel.at(), at) < REACH).cloned() else { return };
         if parcel.what == "tank" {
-            if !self.player_mut(key).map_or(false, |player| player.take_tank(player.account == parcel.from)) {
+            let own = self.player(key).map_or(false, |player| player.account == parcel.from);
+            // Air is free at a camp, so nobody could need one there: its owner takes it out of the way.
+            let idle = own && of(parcel.at()).haven(parcel.at());
+            if !self.player_mut(key).map_or(false, |player| player.take_tank(own)) && !idle {
                 return self.notice(key, "Your own tanks are nearly full. Leave it for somebody who needs it");
             }
         } else {
@@ -490,6 +502,7 @@ impl Game {
                 out.str("what", &parcel.what);
                 out.str("name", &parcel.name);
                 out.bool("own", parcel.from == player.account);
+                out.num("days", days_left(parcel.since, self.now));
                 out.finish()
             })
             .collect();

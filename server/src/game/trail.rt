@@ -1014,10 +1014,12 @@ impl Game {
                 self.follow_moments(key);
             }
             "jump" if player.ride().map_or(false, |ride| ride.hangs.is_some()) => {
-                self.steps_out(key);
+                self.let_go(key);
             }
             "jump" if player.hiker() && !matches!(player.b.water, Some(Water::Swim)) && now >= player.b.jump_until && player.climbs().is_none() && !player.off_the_ground(now) => {
                 self.asked(key, "jump", 1.0);
+                // Whoever walks with a creature jumps out of its company.
+                self.let_go(key);
                 let Some(player) = self.player_mut(key) else { return };
                 player.b.stance = Stance::Stand;
                 player.jump(of(player.b.at).gravity, now);

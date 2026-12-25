@@ -5,7 +5,8 @@
 //! one JSON line per event. `tests/golden.mjs` compares recorded sessions.
 //!
 //! `trail_replay map` instead prints what the map says at a grid of points,
-//! for `tests/map.mjs`.
+//! for `tests/map.mjs`. `trail_replay worlds` prints what a page is told about
+//! each far world whose name it reads, for `tests/ways.mjs`.
 
 #![dialect(Rust)]
 #![never_panics]
@@ -21,21 +22,41 @@ use game::state::{Effect, Game, Key};
 use game::store::Store;
 use game::swaps::Request;
 use game::trail::Known;
+use game::trip::world_json;
 use game::util::{pt, Rng};
 use game::worlds::mines::{at_mouth, vein_at};
-use game::worlds::of;
+use game::worlds::{named, of};
 use axum::log;
 use json::Value;
 
 fn main() {
-    let map = axum::argument(1).as_deref() == Some("map");
+    let what = axum::argument(1);
     let mut text = String::new();
     if io::stdin().read_to_string(&mut text).is_err() {
         log(&format!("cannot read the session"));
         std::process::exit(1);
     }
-    let out = if map { map_text(&text) } else { replay(&text) };
+    let out = match what.as_deref() {
+        Some("map") => map_text(&text),
+        Some("worlds") => worlds_text(&text),
+        _ => replay(&text),
+    };
     let _ = io::stdout().write_all(out.as_bytes());
+}
+
+/// Two lines for each of these worlds: everything about it that never changes,
+/// and what its dials say at two hundred even times through its year.
+fn worlds_text(names: &str) -> String {
+    let mut out = String::new();
+    for world in names.lines().filter_map(named) {
+        let (Some(told), Some(site)) = (world_json(world), world.site()) else { continue };
+        let dials = |i: i32| array(&site.dials(f64::from(i) / 200.0 * world.year).iter().map(|value| value.to_string()).collect::<Vec<_>>());
+        out.push_str(&told);
+        out.push('\n');
+        out.push_str(&array(&(0..200i32).map(dials).collect::<Vec<_>>()));
+        out.push('\n');
+    }
+    out
 }
 
 /// Read lines of `x z dx dz`, and print the map's answers at each.

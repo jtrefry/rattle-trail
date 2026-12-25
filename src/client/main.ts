@@ -43,6 +43,7 @@ import { setupTalk } from "./talk.ts";
 import { hands, keyed, setupMoves } from "./keys.ts";
 import { hunted } from "./ambush.ts";
 import { setupPad } from "./pad.ts";
+import { onF } from "./press.ts";
 import { steering } from "./glide.ts";
 import { directionArrow, updateCompass, drawMap, drawPlayer, recordSurvey } from "./navigation.ts";
 import { drawRealm, realmKey, setupFar } from "./far-hud.ts";
@@ -697,7 +698,7 @@ window.addEventListener("keydown", (event) => {
   if (key === "x" && !event.repeat && !$("morph-btn").hidden) return $("morph-btn").click();
   if (key === "m") return $("map-btn").click();
   if (key === "j" && you.legend) return $("journal-btn").click();
-  if (key === "f" && !event.repeat) return document.querySelector<HTMLElement>("#actions button:not([hidden]), #acts button, #doors .along")?.click();
+  if (key === "f" && !event.repeat) return onF()?.click();
   if (/^[1-9]$/.test(key) && !event.repeat && !$("doors").hidden) return document.querySelectorAll<HTMLElement>("#doors .stone")[Number(key)-1]?.click();
   if (["w", "a", "s", "d", "arrowup", "arrowdown", "arrowleft", "arrowright", " ", "c", "e", "+", "=", "-", "0"].includes(key)) {
     event.preventDefault();

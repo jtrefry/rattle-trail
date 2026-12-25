@@ -956,6 +956,8 @@ struct Parcel {
     name: String,
     /// This player left it.
     own: bool,
+    /// How many more days it waits here.
+    days: f64,
 }
 
 #[derive(Schema)]
@@ -1261,6 +1263,11 @@ struct Ride {
     places: Vec<(f64, f64)>,
     /// Whoever goes along hangs in the air, and does not walk.
     hangs: bool,
+    /// Whoever goes along comes after it, where it walked.
+    follows: bool,
+    /// Where it is at even times through one year of its world, and how high
+    /// above the ground. The first is where the year begins.
+    way: Vec<(f64, f64, f64)>,
     /// `shade`, `warmth`, `air`, `speed`, `path`, or `light`.
     gives: Vec<String>,
 }
@@ -1271,6 +1278,8 @@ struct Ride {
 struct Along {
     ride: f64,
     place: f64,
+    /// They had too little air to walk home, and it brings them nearer.
+    nearer: bool,
 }
 
 #[derive(Schema)]

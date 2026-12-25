@@ -10,12 +10,13 @@ import { $ } from "./dom.ts";
 import { sayCompany } from "./company.ts";
 import { atCounter, setupOutfitter, smallTalk } from "./outfitter.ts";
 import { setupDoors } from "./doors.ts";
-import { drawGauge, sayOut, worry } from "./gauge.ts";
+import { clock, drawGauge, sayOut, worry } from "./gauge.ts";
 import { ringHears } from "./far.ts";
 import { nameLeft } from "./lasting.ts";
 import { keyed } from "./keys.ts";
 import { called } from "./names.ts";
 import { directionArrow } from "./navigation.ts";
+import { showF } from "./press.ts";
 import { toLine } from "./worlds/painter.ts";
 import { drawOn } from "./draw-on.ts";
 
@@ -71,8 +72,8 @@ export function setupFar({send,audio,realm,expect,look,item,say}: Tools) {
   function drawActs(you: You) {
     // Where a voice carries, the button only opens the phrases: nobody can say anything else.
     const speak=()=>$("talk-toggle").click();
-    const plays=(type: "play" | "gear",list: Doable[] = [])=>list.map(({what,value,words})=>({words,press:what==="speak" ? speak : ()=>send({type,what,value})}));
-    const chat=atCounter(you), acts=[...plays("play",you.there?.acts),...plays("gear",you.handy ?? []),...offers(you)];
+    const plays=(type: "play" | "gear",list: Doable[] = [])=>list.map(({what,value,words})=>({words,kind:what==="air" ? value ? "shares urgent" : "shares" : "",press:what==="speak" ? speak : ()=>send({type,what,value})}));
+    const chat=atCounter(you), acts: { words: string; press(): void; kind?: string }[]=[...plays("play",you.there?.acts),...plays("gear",you.handy ?? []),...offers(you)];
     if (chat) acts.push({words:"Talk to the Outfitter",press:()=>{ if (now) say(smallTalk(now)); }});
     const key=JSON.stringify([you.there?.acts,you.handy,you.leaves,choosing,chat]);
     $("acts").hidden=!acts.length;
@@ -80,11 +81,12 @@ export function setupFar({send,audio,realm,expect,look,item,say}: Tools) {
     $("acts").dataset.key=key;
     // A button keeps its place while its words change, so a finger that is on its way still finds it.
     const old=[...$("acts").children] as HTMLButtonElement[];
-    $("acts").replaceChildren(...acts.map(({words,press},i)=>{
+    $("acts").replaceChildren(...acts.map(({words,press,kind},i)=>{
       const button=old[i] ?? document.createElement("button");
       button.type="button";
       button.textContent=words+" ";
-      if (!i) button.append(Object.assign(document.createElement("kbd"),{textContent:"F"}));
+      if (!i || kind) button.append(Object.assign(document.createElement("kbd"),{textContent:"F"}));
+      button.className=kind ?? "";
       button.onclick=press;
       return button;
     }));
@@ -130,7 +132,7 @@ export function setupFar({send,audio,realm,expect,look,item,say}: Tools) {
         node.type="button";
         node.textContent=text;
         // It takes a moment of holding still, and that is worth seeing.
-        node.onclick=()=>{ if (message.type==="treat") $("bag").close(); send(message); };
+        node.onclick=()=>{ if (message.type!=="brew") $("bag").close(); send(message); };
         row.append(node);
       };
       if (kind?.kind==="medicine") {
@@ -144,11 +146,12 @@ export function setupFar({send,audio,realm,expect,look,item,say}: Tools) {
       const node=document.createElement("button");
       node.type="button";
       node.textContent=text;
-      node.onclick=()=>send(message);
+      // The answer comes under the bag, so the bag makes way for it.
+      node.onclick=()=>{ if (message.type==="leave") $("bag").close(); send(message); };
       return node;
     };
     const more: HTMLElement[]=[];
-    if (spare) more.push(extra("Leave a tank of air here",{type:"leave",what:"tank"}));
+    if (spare) more.push(extra("Leave a tank here · "+clock(gauge.tank)+" of your air",{type:"leave",what:"tank"}));
     if (stove) {
       const medicines=["antivenom",...(item("salve") ? ["salve","wrap","breath"] : [])];
       const note=document.createElement("p");
@@ -176,7 +179,7 @@ export function setupFar({send,audio,realm,expect,look,item,say}: Tools) {
       $("chance").style.setProperty("--done",String(chance?.done ?? 0));
       const parcel=parcelNear();
       const what=parcel && (parcel.what==="tank" ? "tank" : item(parcel.what)?.name.toLowerCase() ?? "thing");
-      label("take",parcel && (parcel.own ? "Take back your "+what : "Take the "+what+" · from "+called(parcel.name,"another hiker")));
+      label("take",parcel && (parcel.own ? "Take back your "+what+" · It waits "+parcel.days+(parcel.days===1 ? " more day" : " more days") : "Take the "+what+" · from "+called(parcel.name,"another hiker")));
       $("stir").hidden=!(you.role==="hiker" && !you.there && !you.cellar && atRange(you) && you.legend?.bundle.length);
       doors.draw(you);
       outfitter.rope(you.company?.tied && you.company.part==="guest" ? called(you.company.name) : "");
@@ -184,6 +187,7 @@ export function setupFar({send,audio,realm,expect,look,item,say}: Tools) {
       drawActs(you);
       care.watch(you,view,friend());
       nameLeft(you);
+      showF();
       drawGear(you);
       drawPack(you);
       const world=realm();

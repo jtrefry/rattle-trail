@@ -59,6 +59,8 @@ const PACER: Ride = Ride {
     reach: 6.0,
     places: &[(0.0, 0.9), (0.45, -0.8), (-0.45, -0.8), (0.0, 2.4)],
     hangs: None,
+    wide: 2.1,
+    follows: None,
     gives: &[Gift::Shade, Gift::Warmth],
 };
 
@@ -435,7 +437,7 @@ pub fn things() -> Vec<Thing> {
         thing("tracks", at(-258.0, 52.0), 0.0),
         thing("cup", at(-240.0, -20.0), 0.0),
         thing("cup", at(252.0, 20.0), 0.0),
-        thing("kite", at(-160.0, -46.0), 0.5),
+        thing("kite", at(-160.0, -40.0), 0.5),
         thing("sail-tree", at(-85.0, 41.5), 0.45),
         // The oldest sails of all stand round the lake, between the ring and the sun.
         Thing { size: 2.7, ..thing("sail-tree", at(-24.0, -28.0), 1.2) },
@@ -557,7 +559,11 @@ pub fn full(source: usize, used: f64, now: f64) -> bool {
 pub fn creature(which: usize, now: f64) -> Pt {
     let turn = TAU * turns(now);
     match which {
-        0 => at(line(now), 34.0 + 16.0 * (turn * 3.0).sin()),
+        0 => {
+            // A little to the north where a bell stands in the way.
+            let x = line(now);
+            at(x, 34.0 + 16.0 * (turn * 3.0).sin() - 4.0 * (-((x + 205.0) / 12.0).powi(2)).exp())
+        }
         1 => at(line(now), -52.0 + 14.0 * (turn * 2.0).cos()),
         _ => at(330.0 + 26.0 * (turn * 4.0).sin(), -16.0 + 18.0 * (turn * 5.0).cos()),
     }

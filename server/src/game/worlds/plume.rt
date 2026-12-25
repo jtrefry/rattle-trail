@@ -84,6 +84,9 @@ const DRIFTER: Ride = Ride {
     reach: 11.0,
     places: &[(0.75, -7.0), (-0.75, -7.4), (2.0, -8.4), (-2.0, -8.8)],
     hangs: Some(1.6),
+    // With its fins out.
+    wide: 4.7,
+    follows: None,
     gives: &[Gift::Air, Gift::Speed],
 };
 

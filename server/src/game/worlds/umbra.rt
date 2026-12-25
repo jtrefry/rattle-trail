@@ -89,6 +89,8 @@ const TAPPER: Ride = Ride {
     reach: 7.0,
     places: &[(2.0, -0.6), (-2.0, -0.6)],
     hangs: None,
+    wide: 1.8,
+    follows: None,
     gives: &[Gift::Light],
 };
 
@@ -719,9 +721,10 @@ pub fn creature(which: usize, now: f64) -> Pt {
     if which == 3 {
         return at(204.0 + 22.0 * (turn * 5.0).sin(), 92.0 + 24.0 * (turn * 4.0).cos());
     }
-    // Each is a little behind the one before, and to one side.
+    // Each is a little behind the one before, and far enough to one side that
+    // their feet never meet. The middle one steps over the vent on their way.
     let behind = turn - 0.045 * which as f64;
-    at(178.0 + 105.0 * (behind * 2.0).sin(), -40.0 + 15.0 * (behind * 3.0).cos() + 4.0 * which as f64)
+    at(178.0 + 105.0 * (behind * 2.0).sin(), -40.0 + 15.0 * (turn * 3.0).cos() + 4.6 * which as f64)
 }
 
 #[cfg(test)]

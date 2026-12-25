@@ -23,6 +23,8 @@ const FLOW: f64 = 10.0;
 const WORTH: f64 = 12.0;
 /// What a giver keeps beyond the way home.
 const SPARE: f64 = 15.0;
+/// Whoever has less than this beyond the way home needs air now.
+const NEEDS: f64 = 60.0;
 /// Seconds of air that earn a thank you.
 const KIND: f64 = 5.0;
 
@@ -91,7 +93,8 @@ impl Game {
         best
     }
 
-    /// The button that joins two tanks.
+    /// The button that joins two tanks. Its number is 1 if somebody needs the
+    /// air soon, and then it comes before every other button.
     pub fn hose_act(&self, player: &Player) -> Option<Act> {
         let (other, gives) = self.sharer(player)?;
         let name = called(&other.name, NEIGHBOR);
@@ -102,7 +105,9 @@ impl Game {
         } else {
             format!("Share {name}'s air")
         };
-        Some(Act { what: "air", value: 0.0, words })
+        let taker = if gives { other } else { player };
+        let needs = air(taker).map_or(false, |air| air - taker.way_home(taker.b.at) < NEEDS);
+        Some(Act { what: "air", value: if needs { 1.0 } else { 0.0 }, words })
     }
 
     pub fn join_hose(&mut self, key: Key) {

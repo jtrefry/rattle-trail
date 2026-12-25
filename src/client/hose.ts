@@ -43,7 +43,13 @@ function rubber(flow: { value: number }) {
     shader.vertexShader="varying vec2 on;\n"+shader.vertexShader.replace("#include <uv_vertex>","#include <uv_vertex>\non=uv;");
     shader.fragmentShader="varying vec2 on;\nuniform float flow;\n"+shader.fragmentShader.replace("#include <color_fragment>",`#include <color_fragment>
       float rib=.82+.18*sin(on.y*420.);
-      float head=fract(on.y*7.+.5*abs(fract(on.x*2.)-.5)-flow*7.);
+      // An arrow is drawn for whoever looks: its point is in the middle of the
+      // side they see. Painted all round, it would point back from some sides.
+      vec3 at=-vViewPosition, over=normalize(vNormal), across=dFdx(at), down=dFdy(at);
+      vec3 one=cross(down,over), two=cross(over,across);
+      vec3 along=normalize(sign(dot(across,one))*(dFdx(on.y)*one+dFdy(on.y)*two)+vec3(0.,0.,1e-7));
+      float side=abs(dot(over,normalize(cross(along,normalize(vViewPosition))+vec3(1e-7,0.,0.))));
+      float head=fract(on.y*7.+.42*side-flow*7.);
       float arrow=smoothstep(.0,.05,head)*(1.-smoothstep(.2,.25,head));
       diffuseColor.rgb=mix(diffuseColor.rgb*rib,vec3(.6,.86,.74),arrow*.85);`).replace("#include <emissivemap_fragment>",`#include <emissivemap_fragment>
       totalEmissiveRadiance+=vec3(.6,.86,.74)*arrow*.22;`);

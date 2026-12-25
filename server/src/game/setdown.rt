@@ -1,0 +1,150 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+//! Where a hiker puts something down for whoever comes next.
+//!
+//! It stands an arm's length in front of them. If something is in the way
+//! there, it stands beside them. It never stands where nobody could use it:
+//! at a camp the air is free, and nobody looks up on a ledge.
+
+use super::ground::blocked;
+use super::pack::PARCEL_MS;
+use super::state::{Game, Key, Player};
+use super::util::{dist, pt, Pt};
+use super::worlds::of;
+
+/// What two things left here keep between them, in meters.
+const APART: f64 = 0.7;
+/// Where to try: how far out, and how many degrees from straight ahead. The
+/// first is an arm's length in front.
+const TRIES: [(f64, f64); 11] = [
+    (0.95, 0.0),
+    (0.95, 45.0),
+    (0.95, -45.0),
+    (0.95, 90.0),
+    (0.95, -90.0),
+    (0.95, 135.0),
+    (0.95, -135.0),
+    (0.95, 180.0),
+    (1.7, 22.0),
+    (1.7, -22.0),
+    (1.7, 60.0),
+];
+
+/// A day, in milliseconds.
+const DAY: f64 = 86_400_000.0;
+
+/// How many days something waits, from when it was left. The last one counts.
+pub fn days_left(since: f64, now: f64) -> f64 {
+    ((PARCEL_MS - (now - since)) / DAY).ceil().max(1.0)
+}
+
+impl Game {
+    /// Why this player cannot leave a tank or a medicine where they are.
+    pub fn no_place(&self, player: &Player, what: &str) -> Option<&'static str> {
+        let (at, now) = (player.b.at, self.now);
+        let hangs = player.ride().map_or(false, |ride| ride.hangs.is_some());
+        if hangs || player.airborne() || player.climbs().is_some() || player.off_the_ground(now) {
+            return Some("Both feet on the ground first");
+        }
+        if player.shelf().map_or(false, |ledge| ledge.high > 0.0) {
+            return Some("Nobody would look for it up here. Leave it where people walk");
+        }
+        if what == "tank" && of(at).haven(at) {
+            return Some("Everybody has air here. Leave it out there, where somebody will need it");
+        }
+        None
+    }
+
+    /// Where it stands once they have put it down.
+    pub fn put_down_at(&self, key: Key) -> Option<Pt> {
+        let player = self.player(key)?;
+        let (at, ahead, world, now) = (player.b.at, player.b.face, of(player.b.at), self.now);
+        let long = ahead.x.hypot(ahead.z);
+        let ahead = if long > 0.01 { pt(ahead.x / long, ahead.z / long) } else { pt(0.0, 1.0) };
+        let there = |(away, turn): &(f64, f64)| {
+            let (sin, cos) = turn.to_radians().sin_cos();
+            pt(at.x + away * (ahead.x * cos - ahead.z * sin), at.z + away * (ahead.z * cos + ahead.x * sin))
+        };
+        let open = |spot: &Pt| {
+            world.holds(*spot)
+                && !world.shut_now(*spot, now)
+                && !blocked(*spot, player.role)
+                && !world.haven(*spot)
+                && self.parcels.iter().all(|parcel| dist(parcel.at(), *spot) >= APART)
+        };
+        TRIES.iter().map(there).find(open).or_else(|| TRIES.first().map(there))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::game::pack::LEFT_AT_ONCE;
+    use crate::game::state::Effect;
+    use crate::game::store::Store;
+    use crate::game::trail::Known;
+    use crate::game::trip::Trip;
+    use crate::game::util::Rng;
+    use crate::game::worlds::named;
+
+    /// A hiker so many meters from the camp on Vesper, with full tanks.
+    fn out_there(meters: f64) -> Game {
+        let mut game = Game::new(true, 1.8e12, Rng::replay(5), Store::memory());
+        game.legends = true;
+        game.rings_open = true;
+        game.join(1, "aa", &json::from_str("{\"role\":\"hiker\",\"start\":1}").unwrap(), Known::default());
+        let (camp, now) = (named("vesper").unwrap().far.unwrap().camp, game.now);
+        let player = game.player_mut(1).unwrap();
+        player.b.at = pt(camp.x + meters, 0.0);
+        player.trip = Some(Trip::new(0.0, now));
+        game
+    }
+
+    fn said(game: &mut Game) -> String {
+        let sent = std::mem::take(&mut game.outbox);
+        sent.into_iter().filter_map(|effect| if let Effect::Send(1, text) = effect { Some(text) } else { None }).collect()
+    }
+
+    #[test]
+    fn it_stands_in_front_of_them_and_the_next_one_beside_it() {
+        let mut game = out_there(60.0);
+        game.player_mut(1).unwrap().b.face = pt(1.0, 0.0);
+        let at = game.player(1).unwrap().b.at;
+        for _ in 0..LEFT_AT_ONCE {
+            game.player_mut(1).unwrap().trip.as_mut().unwrap().air = 290.0;
+            game.leave_parcel(1, "tank");
+        }
+        let spots: Vec<Pt> = game.parcels.iter().map(|parcel| parcel.at()).collect();
+        assert!(spots[0].x > at.x + 0.8 && (spots[0].z - at.z).abs() < 0.1, "{spots:?}");
+        for (i, spot) in spots.iter().enumerate() {
+            assert!(dist(*spot, at) > 0.8 && dist(*spot, at) < 1.8, "{spots:?}");
+            assert!(spots.iter().take(i).all(|other| dist(*other, *spot) > 0.6), "{spots:?}");
+        }
+        assert!(said(&mut game).contains("It waits for seven days"));
+    }
+
+    #[test]
+    fn no_tank_is_left_at_a_camp_and_an_old_one_goes_back_to_its_owner() {
+        let mut game = out_there(60.0);
+        game.leave_parcel(1, "tank");
+        let camp = named("vesper").unwrap().far.unwrap().camp;
+        // One from the days when that was possible.
+        (game.parcels[0].x, game.parcels[0].z) = (camp.x, camp.z);
+        let player = game.player_mut(1).unwrap();
+        player.b.at = camp;
+        *player.trip.as_mut().unwrap() = Trip::new(0.0, 0.0);
+        said(&mut game);
+        game.leave_parcel(1, "tank");
+        assert_eq!(game.parcels.len(), 1);
+        assert!(said(&mut game).contains("Everybody has air here"));
+        let id = game.parcels[0].id;
+        game.take_parcel(1, id);
+        assert!(game.parcels.is_empty(), "the owner has it back");
+    }
+
+    #[test]
+    fn the_days_that_it_waits_are_counted_down() {
+        assert_eq!([0.0, 0.5, 1.0, 6.5, 6.99].map(|gone| days_left(0.0, gone * DAY)), [7.0, 7.0, 6.0, 1.0, 1.0]);
+    }
+}

@@ -163,6 +163,8 @@ export function makeSteps() {
 export function sayCompany(world: Realm | null | undefined,along: Along | null | undefined) {
   const ride=along && world?.rides[along.ride];
   if (!ride) return "";
+  // Whoever was short of air holds on for one reason only.
+  if (along!.nearer) return ride.says+" · It goes your way · Any step ends it";
   const gives=ride.gives.map(one=>GIFTS[one]).filter(Boolean).join(", ");
   return ride.says+" · "+gives.charAt(0).toUpperCase()+gives.slice(1)+" · Any step ends it";
 }

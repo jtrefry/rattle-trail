@@ -72,8 +72,11 @@ const HAULER: Ride = Ride {
     act: "Walk in its footprints",
     says: "In the Hauler's footprints",
     reach: 8.0,
-    places: &[(0.0, -3.9), (0.3, -5.1), (-0.3, -6.3), (0.0, -7.5)],
+    // On its left feet, and on its right ones.
+    places: &[(0.5, -3.9), (-0.5, -5.1), (0.5, -6.3), (-0.5, -7.5)],
     hangs: None,
+    wide: 1.7,
+    follows: Some(1.08),
     gives: &[Gift::Path, Gift::Warmth],
 };
 
@@ -516,7 +519,7 @@ static BITES: &[Step] = &[
     tells("seen", 8.0),
     step("home", 9.6),
 ];
-/// Beds right on the line that the Haulers walk in winter. They step round
+/// Beds right beside the lane that the Haulers walk in winter. They step round
 /// each of them. The ice in the middle is no place to sleep.
 static IN_THE_WAY: [Pt; 7] = [
     at(58.0, -6.5),
@@ -686,30 +689,61 @@ fn mound(crept: f64) -> Pt {
     at(427.0 - 9.0 * crept, -36.0 + 10.0 * crept)
 }
 
+/// The west and the east end of the Haulers' lane over the lake, how wide they
+/// turn at the ends, and how wide their round in the grass is.
+const WEST: f64 = 42.0;
+const EAST: f64 = 228.0;
+const LANE: f64 = -9.0;
+const TURNS: f64 = 10.0;
+const GRAZES: f64 = 22.0;
+/// How much later the second Hauler comes by, in milliseconds.
+const BEHIND: f64 = 20_000.0;
+
+/// Where the first Hauler is. All winter it goes over the lake and back on one
+/// long round, and all summer on a small one in the grass on the west side.
+/// It never stops, and it is ashore whenever the ice comes or goes.
+fn haulers(now: f64) -> Pt {
+    let minute = minute(now);
+    if frozen(now) {
+        let since = if minute >= FREEZE { minute - FREEZE } else { minute + YEAR - FREEZE };
+        let (x, z) = round(4.0 * since / (YEAR - FREEZE + BREAK), EAST - WEST, TURNS);
+        // Wide round every bed, and round the old ice, but only on the lane.
+        let lane = (1.0 + z / TURNS).clamp(0.0, 1.0);
+        let aside = |spot: &Pt, wide: f64, long: f64| wide * (-((X + WEST + x - spot.x) / long).powi(2)).exp();
+        let beds = IN_THE_WAY.iter().map(|bed| aside(bed, 2.5, 3.2)).fold(0.0, f64::max);
+        let ice = BLOCKS.iter().filter(|block| (block.z - LANE).abs() < 3.0).map(|block| aside(block, 4.4, 6.5)).fold(0.0, f64::max);
+        at(WEST + x, LANE + z - lane * beds.max(ice))
+    } else {
+        let (x, z) = round(10.0 * (minute - BREAK) / (FREEZE - BREAK), 0.0, GRAZES);
+        at(WEST + x, LANE + z)
+    }
+}
+
+/// A round of two straight ways and two half circles, after so many turns: how
+/// far east and south of where it begins. It goes east first, and back farther north.
+fn round(turns: f64, long: f64, wide: f64) -> (f64, f64) {
+    let bend = PI * wide;
+    let gone = (turns - turns.floor()) * 2.0 * (long + bend);
+    if gone < long {
+        (gone, 0.0)
+    } else if gone < long + bend {
+        let turn = (gone - long) / wide;
+        (long + wide * turn.sin(), wide * (turn.cos() - 1.0))
+    } else if gone < 2.0 * long + bend {
+        (2.0 * long + bend - gone, -2.0 * wide)
+    } else {
+        let turn = (gone - 2.0 * long - bend) / wide;
+        (-wide * turn.sin(), -wide * (1.0 + turn.cos()))
+    }
+}
+
 pub fn creature(which: usize, now: f64) -> Pt {
     let minute = minute(now);
     let thawed = ((minute - BREAK) / (FREEZE - BREAK)).clamp(0.0, 1.0);
     match which {
-        0 | 1 => {
-            // The second keeps a few steps behind, on the same line, and there
-            // is time for both to come ashore at the end of each half.
-            let behind = if which == 1 { 0.35 } else { 0.0 };
-            let share = |since: f64, long: f64| ((since - behind) / (long - 0.7)).clamp(0.0, 1.0);
-            let z = -9.0 + 6.0 * behind;
-            if frozen(now) {
-                // Twice over the lake and back.
-                let since = if minute >= FREEZE { minute - FREEZE } else { minute + YEAR - FREEZE };
-                let turn = 2.0 * TAU * share(since, YEAR - FREEZE + BREAK);
-                let x = 142.0 - 88.0 * turn.cos();
-                // Wide round every bed.
-                let aside = |bed: &Pt| 2.5 * (-((x - bed.x) / 2.4).powi(2)).exp();
-                at(x, z - IN_THE_WAY.iter().map(aside).fold(0.0, |most: f64, one| most.max(one)))
-            } else {
-                // All summer they graze on the west side.
-                let turn = 2.0 * TAU * share(minute - BREAK, FREEZE - BREAK);
-                at(54.0 - 26.0 * turn.sin(), z - 26.0 * (1.0 - turn.cos()))
-            }
-        }
+        // The second walks in the footprints of the first.
+        0 => haulers(now),
+        1 => haulers(now - BEHIND),
         2 => {
             // Frozen to the spot all winter, and all over the place in summer.
             let (hop, turn) = (13.0 * (PI * thawed).sin(), 6.0 * TAU * thawed);
