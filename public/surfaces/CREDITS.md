@@ -11,3 +11,21 @@ Each is named after its world, such as `vesper-sand.webp`. Those that end in `-b
 |---|---|
 | `umbra-cliff`, `umbra-cliff-bump` | [Marble Cliff 01](https://polyhaven.com/a/marble_cliff_01) by Poly Haven, CC0, made cooler in color |
 | `umbra-seat`, `umbra-seat-bump` | [Rock Boulder Dry](https://polyhaven.com/a/rock_boulder_dry) by Poly Haven, CC0, made cooler in color |
+| `vesper-crust.webp` | `tools/surfaces/vesper.mjs`, from [burned_ground_01](https://polyhaven.com/a/burned_ground_01) (CC0) |
+| `vesper-crust-bump.webp` | `tools/surfaces/vesper.mjs`, from [burned_ground_01](https://polyhaven.com/a/burned_ground_01) (CC0) |
+| `vesper-litter.webp` | `tools/surfaces/vesper.mjs`, from [forest_leaves_03](https://polyhaven.com/a/forest_leaves_03), [dry_decay_leaves](https://polyhaven.com/a/dry_decay_leaves) (CC0) |
+| `vesper-litter-bump.webp` | `tools/surfaces/vesper.mjs`, from [forest_leaves_03](https://polyhaven.com/a/forest_leaves_03) (CC0) |
+| `vesper-sand.webp` | `tools/surfaces/vesper.mjs`, from [gravelly_sand](https://polyhaven.com/a/gravelly_sand) (CC0) |
+| `vesper-sand-bump.webp` | `tools/surfaces/vesper.mjs`, from [gravelly_sand](https://polyhaven.com/a/gravelly_sand) (CC0) |
+| `vesper-frost.webp` | `tools/surfaces/vesper.mjs`, from [snow_03](https://polyhaven.com/a/snow_03) (CC0) |
+| `vesper-frost-bump.webp` | `tools/surfaces/vesper.mjs`, from [snow_03](https://polyhaven.com/a/snow_03) (CC0) |
+| `vesper-trail.webp` | `tools/surfaces/vesper.mjs`, from [rocky_trail](https://polyhaven.com/a/rocky_trail), [gravelly_sand](https://polyhaven.com/a/gravelly_sand) (CC0) |
+| `vesper-trail-bump.webp` | `tools/surfaces/vesper.mjs`, from [rocky_trail](https://polyhaven.com/a/rocky_trail) (CC0) |
+| `vesper-bark.webp` | `tools/surfaces/vesper.mjs`, from [japanese_sycamore](https://polyhaven.com/a/japanese_sycamore) (CC0) |
+| `vesper-bark-bump.webp` | `tools/surfaces/vesper.mjs`, from [japanese_sycamore](https://polyhaven.com/a/japanese_sycamore) (CC0) |
+| `vesper-rock.webp` | `tools/surfaces/vesper.mjs`, from [lichen_rock](https://polyhaven.com/a/lichen_rock) (CC0) |
+| `vesper-rock-bump.webp` | `tools/surfaces/vesper.mjs`, from [lichen_rock](https://polyhaven.com/a/lichen_rock) (CC0) |
+| `vesper-sail-cut.webp` | `tools/surfaces/vesper.mjs`, from [LeafSet018](https://ambientcg.com/view?id=LeafSet018) (CC0) |
+| `vesper-sail-bump.webp` | `tools/surfaces/vesper.mjs`, from [LeafSet018](https://ambientcg.com/view?id=LeafSet018) (CC0) |
+| `vesper-sail-share.webp` | `tools/surfaces/vesper.mjs`, from [LeafSet018](https://ambientcg.com/view?id=LeafSet018) (CC0) |
+| `vesper-plants-cut.webp` | `tools/surfaces/vesper.mjs`, from [fern_02](https://polyhaven.com/a/fern_02), [anthurium_botany_01](https://polyhaven.com/a/anthurium_botany_01), [calathea_orbifolia_01](https://polyhaven.com/a/calathea_orbifolia_01), [wild_rooibos_bush](https://polyhaven.com/a/wild_rooibos_bush), [flower_heliophila](https://polyhaven.com/a/flower_heliophila), [grass_medium_02](https://polyhaven.com/a/grass_medium_02), [flower_stinkkruid](https://polyhaven.com/a/flower_stinkkruid) (CC0) |
