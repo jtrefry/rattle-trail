@@ -1472,6 +1472,8 @@ export async function createPreview(canvas: HTMLCanvasElement) {
     if (field === "pack") angle = 2.86;
     if (field === "body" || field === "skin" || field === "shirt") angle = 0.35;
     draw();
+    // On a busy graphics card, the first picture of something new can miss a part of it.
+    setTimeout(draw,250);
   };
 }
 

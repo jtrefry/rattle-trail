@@ -527,6 +527,8 @@ export function takePicture(id: string, build: () => THREE.Object3D, size = SIZE
     camera.position.set(around.center.x,around.center.y+.9,around.center.z+3);
     camera.lookAt(around.center);
     camera.updateProjectionMatrix();
+    // Twice, because on a busy graphics card the first picture of something new can miss a part of it.
+    renderer.render(scene,camera);
     renderer.render(scene,camera);
     scene.remove(model);
     paper.drawImage(renderer.domElement,0,0);

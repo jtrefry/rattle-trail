@@ -704,7 +704,7 @@ impl Game {
     pub fn play_with(&mut self, key: Key, what: &str, value: f64) {
         let Some(player) = self.player(key).filter(|player| player.about() && value.is_finite()) else { return };
         let site = of(player.b.at).site();
-        if self.leave_lasting(key, what, value) || self.flash(key, what) {
+        if self.leave_lasting(key, what, value) || self.swap_for_jar(key, what, value) || self.flash(key, what) {
             return;
         }
         if what.starts_with("ledge-") {

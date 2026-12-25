@@ -310,9 +310,11 @@ export function medicine(look=""): Thing {
   if (look==="case-fiddle") {
     // For a very small fiddle.
     const half=[[0,.088],[.016,.087],[.021,.07],[.02,.05],[.034,.034],[.041,.014],[.032,-.006],[.033,-.018],[.05,-.036],[.055,-.06],[.04,-.082],[0,-.09]] as [number, number][], line=new THREE.SplineCurve([...half,...half.slice(1,-1).reverse().map(([x,y])=>[-x!,y!])].map(([x,y])=>new THREE.Vector2(x,y))).getPoints(44).slice(0,-2).map(({x,y}): [number, number]=>[x,y]);
-    pieces.push({shape:smooth(cut(line,.042)),of:LEATHER,color:0x3a2a30,size:.13},{shape:at(cut(line.map(([x,y]): [number, number]=>[x*1.03,y*1.02]),.004),0,0,.006),of:METAL,color:gold,size:.1});
-    for (const y of [.03,-.05]) pieces.push({shape:at(box(.012,.018,.006),.044,y,.022),of:METAL,color:gold});
-    pieces.push({shape:bent([[-.015,.09,0],[-.012,.108,0],[.012,.108,0],[.015,.09,0]],.004,{steps:10,round:5}),of:LEATHER,color:0x3a2a30});
+    pieces.push({shape:smooth(cut(line,.042)),of:LEATHER,color:0x8a4038,size:.13},{shape:at(cut(line.map(([x,y]): [number, number]=>[x*1.34,y*1.17]),.003),0,0,.004),of:METAL,color:gold,size:.1});
+    // A gold line on its lid, as on the good ones.
+    pieces.push({shape:bent(line.filter((_,i)=>i%2===0).map(([x,y]): Point=>[x*.8,y*.87-.002,.0338]),.0016,{steps:60,round:4,closed:true}),of:METAL,color:gold});
+    for (const y of [.03,-.05]) pieces.push({shape:at(box(.014,.02,.012),y>0 ? .047 : .066,y,.004),of:METAL,color:gold});
+    pieces.push({shape:bent([[-.015,.09,0],[-.012,.108,0],[.012,.108,0],[.015,.09,0]],.004,{steps:10,round:5}),of:LEATHER,color:0x5a2c28});
     return {pieces};
   }
   const tin=look==="case-butterfly", of=tin ? ENAMEL : LEATHER, color=tin ? 0xe7d7a4 : 0xa0683e;

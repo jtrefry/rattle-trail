@@ -216,6 +216,7 @@ impl Game {
                 out.raw("choices", &strings(if open && words.len() > 1 { &words } else { &[] }));
                 Some(out.finish())
             })
+            .chain(self.room_json(player))
             .collect();
         (!offers.is_empty()).then(|| array(&offers))
     }

@@ -10,7 +10,7 @@ use super::ground::{blocked, Role};
 use super::legend::Glint;
 use super::moments::{Gives, Moment};
 use super::out::{array, strings, Out};
-use super::pack::{ingredient_by, lives, stow, unstow, FINDS_PER_SLOT};
+use super::pack::{ingredient_by, item_by, lives, stow, unstow, Item, FINDS_PER_SLOT};
 use super::rides::Gift;
 use super::state::{Game, Key, Player, Stance};
 use super::util::{dist, pt, Pt};
@@ -38,6 +38,10 @@ const HAND_OVER: f64 = 8.0;
 const MEET: f64 = 3.0;
 /// How far from the middle of a camp its spare jars stand.
 const SHELF: f64 = 6.0;
+/// What a full pack could do without, to make room for a jar, the least
+/// missed first, and how many of them are offered.
+const SPARE: [&str; 6] = ["rope", "lamp", "sunshade", "case", "canteen", "coat"];
+const OFFERED: usize = 3;
 /// The page is told no more often than this that a jar is missing.
 const REMIND_MS: f64 = 9_000.0;
 
@@ -126,6 +130,15 @@ impl Player {
     fn lacks_jar(&self) -> bool {
         let (all, full) = self.jars();
         full.len() >= all
+    }
+
+    /// Their pack with a jar in the place of `id`. A case with something in it
+    /// is not spare.
+    fn with_jar_for(&self, id: &str) -> Option<Vec<String>> {
+        let mut pack = self.run.pack.clone();
+        unstow(&mut pack, id);
+        let one_less = pack.len().saturating_add(1) == self.run.pack.len();
+        (one_less && stow(&mut pack, "jar")).then_some(pack)
     }
 
     /// Put everything away, as on the way through a ring.
@@ -222,10 +235,58 @@ impl Game {
 
     /// Whether a jar stands here that this hiker lacks and could carry.
     fn jar_waits(&self, player: &Player) -> bool {
+        let mut fuller = player.run.pack.clone();
+        self.jars_stand(player) && stow(&mut fuller, "jar") && player.room() >= player.run.satchel.len().saturating_add(FINDS_PER_SLOT)
+    }
+
+    /// Whether this hiker lacks a jar, and stands where there are some.
+    fn jars_stand(&self, player: &Player) -> bool {
         let at = player.b.at;
         let shelf = at_range(at) || of(at).far.map_or(false, |far| far.breathes && dist(far.camp, at) < SHELF);
-        let mut fuller = player.run.pack.clone();
-        self.rings_open && shelf && player.lacks_jar() && stow(&mut fuller, "jar") && player.room() >= player.run.satchel.len().saturating_add(FINDS_PER_SLOT)
+        self.rings_open && shelf && player.lacks_jar()
+    }
+
+    /// What somebody with a full pack could leave by the jars, if they could
+    /// use one on this world.
+    fn spares(&self, player: &Player) -> Vec<&'static Item> {
+        let wanted = |moment: &Moment| matches!(moment.gives, Gives::Ingredient(id) if lives(id) && player.run.needs(id));
+        if !self.jars_stand(player) || self.jar_waits(player) || !of(player.b.at).moments.iter().any(wanted) {
+            return Vec::new();
+        }
+        SPARE.iter().filter(|id| player.with_jar_for(id).is_some()).filter_map(|id| item_by(id)).take(OFFERED).collect()
+    }
+
+    /// The same as a choice for the page: see [`Game::swap_for_jar`].
+    pub fn room_json(&self, player: &Player) -> Option<String> {
+        let words: Vec<String> = self.spares(player).iter().map(|item| format!("Leave the {}", item.name.to_lowercase())).collect();
+        if words.is_empty() {
+            return None;
+        }
+        let mut out = Out::new();
+        out.str("what", "jar");
+        out.bool("open", true);
+        out.str("words", "Make room for a jar");
+        out.raw("choices", &strings(&words));
+        Some(out.finish())
+    }
+
+    /// Leave the one that was chosen, and take a jar. True if it was for this.
+    pub fn swap_for_jar(&mut self, key: Key, what: &str, choice: f64) -> bool {
+        if what != "jar" {
+            return false;
+        }
+        let Some(player) = self.player(key) else { return true };
+        let spares = self.spares(player);
+        let Some((_, item)) = spares.iter().enumerate().find(|(i, _)| *i as f64 == choice) else { return true };
+        let Some(pack) = player.with_jar_for(item.id) else { return true };
+        if let Some(player) = self.player_mut(key) {
+            if item.id == "sunshade" {
+                player.put_away();
+            }
+            player.run.pack = pack;
+        }
+        self.notice(key, &format!("A clean jar, with holes in the lid. The {} goes home without you", item.name.to_lowercase()));
+        true
     }
 
     fn take_jar(&mut self, key: Key) {
@@ -268,7 +329,7 @@ impl Game {
             player.gear.reminded_at = now;
             let none = player.jars().0 == 0;
             self.notice(key, if none {
-                "It goes dark in your hand. A jar would keep it: there is one by every stove, and in every camp."
+                "It fades in your hand. A jar would keep it: there is one by every stove, and in every camp."
             } else {
                 "Your jar is taken, and these two would not get on"
             });
@@ -647,8 +708,7 @@ pub mod testing {
 mod tests {
     use super::testing::*;
     use super::*;
-    use crate::game::moments::At;
-    use crate::game::pack::{item_by, SLOTS, TONICS};
+    use crate::game::pack::{SLOTS, TONICS};
     use crate::game::worlds::WORLDS;
 
     /// Whoever writes a flare or a storm needs only this.
@@ -876,7 +936,7 @@ mod tests {
     #[test]
     fn what_lives_or_glows_needs_a_jar() {
         let alive: Vec<&str> = TONICS.iter().flat_map(|tonic| tonic.needs).filter(|thing| thing.lives).map(|thing| thing.id).collect();
-        assert_eq!(alive, ["foxfire", "moonflower", "singing-seed", "umbra-spark", "first-flower", "ember-glow"].map(|id| alive.iter().copied().find(|other| *other == id).unwrap()).len().min(6).eq(&6).then(|| alive.clone()).unwrap());
+        assert_eq!(alive.len(), 6, "{alive:?}");
         for world in WORLDS {
             for moment in world.moments {
                 let Gives::Ingredient(id) = moment.gives else { continue };
@@ -893,7 +953,6 @@ mod tests {
                 // One thing to a jar.
                 let other = alive.iter().copied().find(|other| *other != id).unwrap();
                 assert!(game.goes_out(1, other));
-                let _ = At::Here(pt(0.0, 0.0));
             }
         }
     }
@@ -913,6 +972,22 @@ mod tests {
         put(&mut game, 1, 30.0, 2.0);
         gear(&mut game, 1, "jar", 1.0);
         assert!(!game.player(1).unwrap().run.packed("jar"));
+    }
+
+    #[test]
+    fn a_full_pack_leaves_one_thing_at_camp_for_a_jar() {
+        let mut game = gray(&["Ann"]);
+        game.player_mut(1).unwrap().b.at = crate::game::worlds::named("thaw").unwrap().far.unwrap().camp;
+        pack(&mut game, 1, &["tank", "tank", "coat", "case", "salve", "lamp", "rope"]);
+        assert!(game.gear_acts(1).is_empty());
+        let offer = game.leaves_json(game.player(1).unwrap()).unwrap();
+        // Nobody leaves their air, or a case with something in it.
+        assert!(offer.contains("[\"Leave the rope\",\"Leave the lamp\",\"Leave the coat\"]"), "{offer}");
+        for (choice, left) in [(7.0, true), (1.0, false), (1.0, false)] {
+            ask(&mut game, 1, &format!("{{\"type\":\"play\",\"what\":\"jar\",\"value\":{choice}}}"));
+            let run = &game.player(1).unwrap().run;
+            assert_eq!((run.packed("lamp"), run.packed("jar"), run.pack.len()), (left, !left, 7));
+        }
     }
 
     #[test]
