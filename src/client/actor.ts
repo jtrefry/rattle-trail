@@ -11,6 +11,7 @@ import type { Limbs } from "./limbs.ts";
 import type { Marks } from "./marks.ts";
 import type { Sipped } from "./sips.ts";
 import type { Feels } from "./troubles.ts";
+import type { Worn } from "./gear/wear.ts";
 
 /** Height of the ground, or of a floor, at a place. */
 export type Ground = (x: number, z: number) => number;
@@ -29,8 +30,12 @@ export interface Actor extends Omit<SnakeActor, "group" | "targetX" | "targetZ">
   stride?: number;
   sprint?: number;
   armDrive?: number;
+  /** Meters above the ground. */
+  up?: number;
   /** How high above the ground they stand, on the shelf of a ledge. */
   shelf?: number;
+  /** What they carry, as it is drawn on them. */
+  worn?: Worn | null;
   /** What is in their hands. */
   tool?: THREE.Object3D | null;
   heldPick?: THREE.Object3D;
@@ -43,7 +48,6 @@ export interface Actor extends Omit<SnakeActor, "group" | "targetX" | "targetZ">
   tackle?: { group: THREE.Group; wire: THREE.Line; float: THREE.Object3D; wave: THREE.Object3D } | null;
   lastLine?: Line | null;
   lineAt?: number;
-  /** Where a carried snake was before it was lifted to the fork. */
   /** What their skin shows, and how they feel. */
   marks?: Marks;
   feels?: Feels;
@@ -51,5 +55,6 @@ export interface Actor extends Omit<SnakeActor, "group" | "targetX" | "targetZ">
   hacking?: number;
   /** The tonic that is doing something to them. */
   sipped?: Sipped | null;
+  /** Where a carried snake was before it was lifted to the fork. */
   restPose?: { root: THREE.Object3D; pos: THREE.Vector3; rotation: THREE.Quaternion } | null;
 }

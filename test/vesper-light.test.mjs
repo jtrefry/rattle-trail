@@ -12,11 +12,11 @@ import { light, starry, sunHigh } from "../src/client/worlds/vesper/light.ts";
 const X=6000, HOURS=[0,.25,.75], FAR=600;
 /** The light for somebody this far east of the middle, with everything that shows its color as three numbers. */
 function seen(east,phase,scenes=[]) {
-  const {sun,strength,from,sky,horizon,lee,glow,bounce,fill,fillFrom,fillColor,lamp}=light({there:{dials:DIALS.vesper(phase),scenes},focus:{x:X+east}},X);
+  const {sun,strength,from,sky,horizon,lee,glow,bounce,fill,fillFrom,fillColor,gloom}=light({there:{dials:DIALS.vesper(phase),scenes},focus:{x:X+east}},X);
   const colors=Object.fromEntries(Object.entries({sky,horizon,lee,glow,bounce,fillColor}).map(([name,color])=>[name,new THREE.Color(color).toArray()]));
   // What the sun gives to each way that something may face, so that a color or a way that jumps while it gives nothing is no step.
   const way=new THREE.Vector3(...from).normalize().toArray(), given=way.flatMap(much=>new THREE.Color(sun).multiplyScalar(strength*much).toArray());
-  return {...colors,given,fill:[fill,...fillFrom],lamp:[lamp]};
+  return {...colors,given,fill:[fill,...fillFrom],gloom:[gloom]};
 }
 
 test("the light of Vesper has no step, wherever somebody walks",()=>{

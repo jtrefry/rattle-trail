@@ -11,14 +11,6 @@ Each is named after its world, such as `vesper-sand.webp`. Those that end in `-b
 |---|---|
 | `umbra-cliff`, `umbra-cliff-bump` | [Marble Cliff 01](https://polyhaven.com/a/marble_cliff_01) by Poly Haven, CC0, made cooler in color |
 | `umbra-seat`, `umbra-seat-bump` | [Rock Boulder Dry](https://polyhaven.com/a/rock_boulder_dry) by Poly Haven, CC0, made cooler in color |
-| `kit-gear.webp` | `tools/surfaces/kit.mjs`, from [rough_linen](https://polyhaven.com/a/rough_linen), [caban](https://polyhaven.com/a/caban), [brown_leather](https://polyhaven.com/a/brown_leather), [oak_veneer_01](https://polyhaven.com/a/oak_veneer_01), [curly_teddy_natural](https://polyhaven.com/a/curly_teddy_natural), [LeafSet018](https://ambientcg.com/view?id=LeafSet018) (CC0) |
-| `kit-gear-bump.webp` | `tools/surfaces/kit.mjs`, from [rough_linen](https://polyhaven.com/a/rough_linen), [caban](https://polyhaven.com/a/caban), [brown_leather](https://polyhaven.com/a/brown_leather), [oak_veneer_01](https://polyhaven.com/a/oak_veneer_01), [curly_teddy_natural](https://polyhaven.com/a/curly_teddy_natural), [LeafSet018](https://ambientcg.com/view?id=LeafSet018) (CC0) |
-| `kit-rock.webp` | `tools/surfaces/kit.mjs`, from [rock_face](https://polyhaven.com/a/rock_face) (CC0) |
-| `kit-rock-bump.webp` | `tools/surfaces/kit.mjs`, from [rock_face](https://polyhaven.com/a/rock_face) (CC0) |
-| `kit-ice.webp` | `tools/surfaces/kit.mjs`, from [Ice003](https://ambientcg.com/view?id=Ice003) (CC0) |
-| `kit-ice-bump.webp` | `tools/surfaces/kit.mjs`, from [Ice003](https://ambientcg.com/view?id=Ice003) (CC0) |
-| `kit-bark.webp` | `tools/surfaces/kit.mjs`, from [pine_bark](https://polyhaven.com/a/pine_bark) (CC0) |
-| `kit-bark-bump.webp` | `tools/surfaces/kit.mjs`, from [pine_bark](https://polyhaven.com/a/pine_bark) (CC0) |
 | `vesper-crust.webp` | `tools/surfaces/vesper.mjs`, from [burned_ground_01](https://polyhaven.com/a/burned_ground_01) (CC0) |
 | `vesper-crust-bump.webp` | `tools/surfaces/vesper.mjs`, from [burned_ground_01](https://polyhaven.com/a/burned_ground_01) (CC0) |
 | `vesper-litter.webp` | `tools/surfaces/vesper.mjs`, from [forest_leaves_03](https://polyhaven.com/a/forest_leaves_03), [dry_decay_leaves](https://polyhaven.com/a/dry_decay_leaves) (CC0) |
@@ -37,3 +29,11 @@ Each is named after its world, such as `vesper-sand.webp`. Those that end in `-b
 | `vesper-sail-bump.webp` | `tools/surfaces/vesper.mjs`, from [LeafSet018](https://ambientcg.com/view?id=LeafSet018) (CC0) |
 | `vesper-sail-share.webp` | `tools/surfaces/vesper.mjs`, from [LeafSet018](https://ambientcg.com/view?id=LeafSet018) (CC0) |
 | `vesper-plants-cut.webp` | `tools/surfaces/vesper.mjs`, from [fern_02](https://polyhaven.com/a/fern_02), [anthurium_botany_01](https://polyhaven.com/a/anthurium_botany_01), [calathea_orbifolia_01](https://polyhaven.com/a/calathea_orbifolia_01), [wild_rooibos_bush](https://polyhaven.com/a/wild_rooibos_bush), [flower_heliophila](https://polyhaven.com/a/flower_heliophila), [grass_medium_02](https://polyhaven.com/a/grass_medium_02), [flower_stinkkruid](https://polyhaven.com/a/flower_stinkkruid) (CC0) |
+| `kit-gear.webp` | `tools/surfaces/kit.mjs`, from [rough_linen](https://polyhaven.com/a/rough_linen), [caban](https://polyhaven.com/a/caban), [brown_leather](https://polyhaven.com/a/brown_leather), [oak_veneer_01](https://polyhaven.com/a/oak_veneer_01), [curly_teddy_natural](https://polyhaven.com/a/curly_teddy_natural), [LeafSet018](https://ambientcg.com/view?id=LeafSet018) (CC0) |
+| `kit-gear-bump.webp` | `tools/surfaces/kit.mjs`, from [rough_linen](https://polyhaven.com/a/rough_linen), [caban](https://polyhaven.com/a/caban), [brown_leather](https://polyhaven.com/a/brown_leather), [oak_veneer_01](https://polyhaven.com/a/oak_veneer_01), [curly_teddy_natural](https://polyhaven.com/a/curly_teddy_natural), [LeafSet018](https://ambientcg.com/view?id=LeafSet018) (CC0) |
+| `kit-rock.webp` | `tools/surfaces/kit.mjs`, from [rock_face](https://polyhaven.com/a/rock_face) (CC0) |
+| `kit-rock-bump.webp` | `tools/surfaces/kit.mjs`, from [rock_face](https://polyhaven.com/a/rock_face) (CC0) |
+| `kit-bark.webp` | `tools/surfaces/kit.mjs`, from [pine_bark](https://polyhaven.com/a/pine_bark) (CC0) |
+| `kit-bark-bump.webp` | `tools/surfaces/kit.mjs`, from [pine_bark](https://polyhaven.com/a/pine_bark) (CC0) |
+| `kit-ice.webp` | `tools/surfaces/kit.mjs`, from [Ice003](https://ambientcg.com/view?id=Ice003) (CC0) |
+| `kit-ice-bump.webp` | `tools/surfaces/kit.mjs`, from [Ice003](https://ambientcg.com/view?id=Ice003) (CC0) |

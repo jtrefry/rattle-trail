@@ -39,6 +39,6 @@ export function light(now: Now): Light {
     fill:2.3+.6*day*(1-.5*up)+.25*deep,
     bounce:bounce(up,day),
     haze:[THREE.MathUtils.lerp(THREE.MathUtils.lerp(12,60,up),.5,deep),THREE.MathUtils.lerp(far,24,deep)],
-    lamp:Math.max(1-rise(.1,.6,day),.5*deep),
+    gloom:Math.max(1-rise(.1,.6,day),.5*deep),
   };
 }

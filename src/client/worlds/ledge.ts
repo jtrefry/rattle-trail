@@ -5,6 +5,7 @@
 // hole as deep as one. The server says where each is, how wide, and how high.
 // A world says what it is made of. `server/src/game/rope.rt` has the rules.
 import * as THREE from "three";
+import { lying } from "../gear/alone.ts";
 import type { Ledge, There } from "../api.ts";
 import { noise, speck } from "./painter.ts";
 import type { Painter } from "./painter.ts";
@@ -315,15 +316,16 @@ function hanging(ledge: Ledge) {
   // Out from the middle: where it hangs, and where it is tied.
   const hangs=up ? wide+.56 : wide-.2, tied=up ? wide-1.5 : wide+2.05, edge=up ? wide+.22 : wide+.12;
   const v=(out: number,y: number,x=0)=>new THREE.Vector3(x,y,out);
-  const over=[v(tied,top+.13),v((tied+edge)/2,top+.09,.05),v(edge,top+.075),v(hangs-(up ? .06 : -.08),top-.06),v(hangs,top-.4)];
+  // Tied to one side of where people step off it.
+  const aside=.6, over=[v(tied,top+.13,aside),v((tied+edge)/2,top+.09,aside*.55),v(edge,top+.075),v(hangs-(up ? .06 : -.08),top-.06),v(hangs,top-.4)];
   const down=Array.from({length:Math.ceil(long/1.4)},(_,i)=>v(hangs+(up ? .03 : -.03)*Math.sin(i*2.1),top-.4-(long-.55)*(i+1)/Math.ceil(long/1.4),.05*Math.sin(i*1.7)));
   const low=top-long, spare=Array.from({length:22},(_,i)=>{ const a=i*.62, r=.2+.07*Math.sin(i*1.9); return v(hangs+(up ? .34 : -.36)+r*Math.sin(a),low+.03+.008*i,.1+r*Math.cos(a)); });
   const rope=new THREE.Mesh(ropeShape([...over,...down,...spare]),ropeStuff());
   rope.castShadow=true;
   group.add(rope);
-  const wood=matte(0x6e5036), peg=put(group,new THREE.CylinderGeometry(.022,.035,.42,8),wood,0,top+.1,tied-(up ? .05 : -.05));
+  const wood=matte(0x6e5036), peg=put(group,new THREE.CylinderGeometry(.022,.035,.42,8),wood,aside,top+.1,tied-(up ? .05 : -.05));
   peg.rotation.x=up ? -.35 : .35;
-  for (let i=0;i<3;i++) put(group,new THREE.TorusGeometry(.036,.013,6,14),rope.material,0,top+.115+.022*i,tied-(up ? .05 : -.05)).rotation.x=Math.PI/2;
+  for (let i=0;i<3;i++) put(group,new THREE.TorusGeometry(.036,.013,6,14),rope.material,aside,top+.115+.022*i,tied-(up ? .05 : -.05)).rotation.x=Math.PI/2;
   const all=rope.geometry.index!.count;
   return {group,rope,thrown:1,
     /** How much of it has come out of the hand that throws it: up from the foot of a rock, or down from the edge of a hole. */
@@ -335,7 +337,7 @@ function hanging(ledge: Ledge) {
 
 /** Everything about the ledges of the world that is on the page. */
 export function buildLedges(ledges: readonly Ledge[],painter: Painter,stand: (object: THREE.Object3D,x: number,z: number) => THREE.Object3D) {
-  const solid=new THREE.Group(), ropes=new Map<string, ReturnType<typeof hanging>>();
+  const solid=new THREE.Group(), ropes=new Map<string, ReturnType<typeof hanging>>(), left=new Map<string, THREE.Object3D>();
   for (const ledge of ledges) {
     const look=painter.ledges?.[ledge.id];
     if (!look) { console.warn("Nothing draws the ledge "+ledge.id); continue; }
@@ -360,6 +362,18 @@ export function buildLedges(ledges: readonly Ledge[],painter: Painter,stand: (ob
         one.pay(one.thrown);
         one.rope.material=ropeStuff(look ?? "");
       }
+      // What somebody left on the flat stone, until this player has it too.
+      for (const {ledge: id,item,look} of there.caches) {
+        const ledge=ledges.find(other=>other.id===id);
+        if (!ledge || left.has(id)) continue;
+        const one=lying(item,look), box=new THREE.Box3().setFromObject(one);
+        one.position.y=ledge.high+.13-box.min.y;
+        one.rotation.y=2.2;
+        const whole=new THREE.Group();
+        whole.add(one);
+        left.set(id,stand(whole,ledge.shelf.x,ledge.shelf.z));
+      }
+      for (const [id,one] of left) one.visible=there.caches.some(cache=>cache.ledge===id);
       for (const [id,{group}] of ropes) group.visible=there.ropes.some(one=>one.ledge===id);
     },
   };

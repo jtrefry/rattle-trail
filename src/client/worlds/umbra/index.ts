@@ -48,8 +48,8 @@ export const umbra: Painter={
   trail:0xcfc4c9,
   light(now) {
     const dark=shade(now), snake=now.you.role==="snake";
-    // A packed lamp still works here. It shows you less than a clap would.
-    const lamp=now.you.legend?.pack.includes("lamp") ? rise(.3,1,dark) : 0;
+    // Eyes that have a lamp in front of them see what is near, and little else.
+    const lamp=now.you.gear?.some(one=>one.id==="lamp" && one.on) ? dark : 0;
     const from=dark<.9 ? sunward(now) : starward;
     return {
       sun:fade(sun,0xffeed2,0x7f9cff,rise(.6,1,dark)),
@@ -58,10 +58,9 @@ export const umbra: Painter={
       sky:fade(sky,0x4f63a6,0x02030a,dark),
       horizon:fade(horizon,0xc7bfdd,0x060812,dark),
       // Snakes feel warmth, so the dark is a little less dark for them.
-      fill:1.15*(1-dark)+(snake ? .5 : .45)*dark,
+      fill:1.15*(1-dark)+(snake ? .5 : .45)*dark*(1-.45*lamp),
       bounce:fade(bounce,0x8c7f96,0x0c1024,dark),
-      haze:[30-14*dark,140-40*dark],
-      lamp,
+      haze:[30-14*dark-8*lamp,140-40*dark-45*lamp],
     };
   },
   cover:cover(),

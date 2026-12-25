@@ -1415,7 +1415,7 @@ export interface Carried {
   look?: string | null;
   /** How many, if it is not one. For finds, how many slots they fill. */
   much?: number | null;
-  /** A lamp that is lit, a sunshade that is open, or a mask on a face. */
+  /** A lamp that is lit, a sunshade that is open, a mask on a face, a coat that is worn, or a rope that hangs at a ledge. */
   on?: boolean | null;
   /** From 0 to 1, how close the wind is to taking it. */
   pull?: number | null;

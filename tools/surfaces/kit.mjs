@@ -42,7 +42,7 @@ const HIGH=`
     if(n==2)return .25+.7*texture(hide_high,p*.7).r;
     if(n==3)return .5+.35*(even(oak,p*vec2(.55,.8),1.5)-1.);
     if(n==4||n==14)return .6-.16*scratched(p,3.)-.25*rise(.12,.05,grains(p,vec2(7.),4.).x)*step(.8,grains(p,vec2(7.),4.).z);
-    if(n==5)return .7-.35*rise(.6,.63,.6*cloudy(p,vec2(5.),2.)+.45*cloudy(p,vec2(17.),4.)-.02)-.1*scratched(p,6.);
+    if(n==5)return .7-.35*rise(.665,.69,.6*cloudy(p,vec2(5.),2.)+.45*cloudy(p,vec2(17.),4.)-.02)-.1*scratched(p,6.);
     if(n==6)return .15+.75*braid(p,7.).x*(.8+.2*soft(p,vec2(90.,20.),1.));
     if(n==7)return .15+.7*stitches(p,vec2(11.,14.))+.1*soft(p,vec2(70.),3.);
     if(n==8){vec2 q=vec2(p.x+p.y,p.x-p.y)*3.,f=abs(fract(q)-.5);float d=.5-max(f.x,f.y);return .15+.7*pow(clamp(d*3.4,0.,1.),.5)+.12*(texture(linen_high,p).r-.5);}
@@ -64,7 +64,7 @@ export default {
       if(n==3)return vec3(.72*even(oak,p*vec2(.55,.8),1.7)*(.82+.32*worn));
       // Metal that has been in a pack: scratches shine, and corners are dark.
       if(n==4){vec3 g=grains(p,vec2(7.),4.);return vec3((.66+.34*scratched(p,3.))*(.8+.35*worn)*(1.-.45*rise(.13,.05,g.x)*step(.8,g.z)));}
-      if(n==5){float chip=rise(.6,.63,.6*cloudy(p,vec2(5.),2.)+.45*cloudy(p,vec2(17.),4.)-.02);return mix(vec3(.82*(.86+.25*worn)*(1.-.12*scratched(p,6.))),vec3(.3,.25,.22)*(.7+.6*worn),chip);}
+      if(n==5){float chip=rise(.665,.69,.6*cloudy(p,vec2(5.),2.)+.45*cloudy(p,vec2(17.),4.)-.02);return mix(vec3(.82*(.86+.25*worn)*(1.-.12*scratched(p,6.))),vec3(.3,.25,.22)*(.7+.6*worn),chip);}
       if(n==6){vec2 b=braid(p,7.);return vec3((.36+.52*b.x)*(.84+.32*b.y)*(.86+.28*soft(p,vec2(90.,20.),1.)));}
       if(n==7)return vec3((.36+.56*stitches(p,vec2(11.,14.)))*(.86+.28*soft(p,vec2(70.),3.)));
       if(n==8)return vec3(.74*even(linen,p,1.2)*(.55+.55*height(8,p)));

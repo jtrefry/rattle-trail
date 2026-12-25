@@ -7,12 +7,11 @@
 // https://github.com/microsoft/Microsoft-Rocketbox
 
 import * as THREE from "three";
-import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { clone as cloneSkinned } from "three/addons/utils/SkeletonUtils.js";
 import { CABINS, RING, waterMode, waterSurface } from "../layout.ts";
-import { LOOK_BODIES, LOOK_COLORS, lookKey, normalizeLook } from "../look.ts";
+import { LOOK_BODIES, lookKey, normalizeLook } from "../look.ts";
 import { mineAt, veinAt } from "../mines.ts";
 import { animateFire } from "./flame.ts";
 import { torchModel } from "./underground.ts";
@@ -35,6 +34,7 @@ import type { Point } from "../layout.ts";
 import { placeMarks, skinMarks } from "./marks.ts";
 import { createPuffs } from "./puffs.ts";
 import { createSips } from "./sips.ts";
+import { atTheWall, createGear, fit } from "./gear/wear.ts";
 import { createTroubles } from "./troubles.ts";
 import type { Patient } from "./troubles.ts";
 import { heardFrom } from "./body-audio.ts";
@@ -44,7 +44,7 @@ import { collapseClip } from "./collapse.ts";
 import { createMarvels } from "./marvels.ts";
 import { createFar, glowing, ringHears } from "./far.ts";
 import { clearing } from "./part.ts";
-import { stoneRing, weld } from "./worlds/props.ts";
+import { stoneRing } from "./worlds/props.ts";
 import type { Sound } from "./worlds/painter.ts";
 import { underfoot } from "./worlds/painter.ts";
 import { valleyProps } from "./worlds/valley/index.ts";
@@ -118,8 +118,7 @@ interface Drawn extends Glider {
   leap?: Leap | null;
   /** The strike already shown, by when it ends. */
   shownStrike?: number;
-  /** Meters above the ground, and what follows it there. */
-  up?: number;
+  /** What follows them up and down. */
   climb?: ReturnType<typeof climber>;
   /** The creature they go along with, or have just left. */
   going?: Going | null;
@@ -168,6 +167,8 @@ interface Bodies {
   puffs: ReturnType<typeof createPuffs>;
   troubles: ReturnType<typeof createTroubles>;
   sips: ReturnType<typeof createSips>;
+  /** What they carry. */
+  packs: ReturnType<typeof createGear>;
   /** Where the sun is, from whoever plays. */
   light: THREE.Vector3;
   /** The camera, while it is in the player's own head. */
@@ -247,6 +248,7 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(wha
     puffs,
     troubles: createTroubles(puffs,reduceMotion,(what,at,person)=>hear(what,at,person)),
     sips: createSips({scene,puffs,still:reduceMotion,ground:floorHeight,noise:(what,at,person)=>hear(what,at,person)}),
+    packs: createGear(scene,reduceMotion,window.matchMedia("(pointer: coarse)").matches),
     light: new THREE.Vector3(1,1,0),
     eyes: null,
   };
@@ -266,6 +268,8 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(wha
   let yaw = -Math.PI / 2;
   let pitch = 0.28;
   let targetYaw = yaw;
+  /** The view turned to the rope when they took hold of it. */
+  let onRope = false;
   let targetPitch = pitch;
   let viewMode = "eyes";
   let zoom = 1;
@@ -476,7 +480,15 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(wha
       targetPitch += up*share;
       if (Math.abs(by)+Math.abs(up)<.01) asked=undefined;
     }
+    bodies.packs.begin(you.there,camera);
     if (state) syncActors(scene, actors, avatars, clips, state, dt, frame, shadow, gear,camera,bodies,far.seat,far.cast);
+    const wall = viewMode === "high" ? null : atTheWall(you);
+    if (wall != null && !onRope) {
+      // Look at the rope with their own eyes, or over their shoulder, and not through the rock.
+      const off = Math.atan2(Math.sin(yaw-wall-Math.PI),Math.cos(yaw-wall-Math.PI)), most = viewMode === "eyes" ? 0 : .95;
+      targetYaw = yaw-off+THREE.MathUtils.clamp(off,-most,most);
+    }
+    onRope = wall != null;
     const indoor = mineAt(you.x);
     forest.paintInterior(you,state.view);
     const self = you && actors.get(you.id);
@@ -536,6 +548,7 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(wha
       focus.lerp(headFocus, close);
     }
     if (you.hollow) focus.y+=.42;
+    if (wall != null && viewMode === "eyes") focus.sub(new THREE.Vector3(.3*Math.sin(wall),0,.3*Math.cos(wall)));
     const nextNear = snakeView && zoom > 2 ? 0.006 : 0.05;
     if (camera.near !== nextNear) {
       camera.near = nextNear;
@@ -670,6 +683,7 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(wha
     if (self?.hacking && viewMode==="eyes") camera.rotateX(-.055*self.hacking);
     puffs.tick(dt*pace,camera,renderer.domElement.height,Math.min(1,.25+.3*ambient.intensity+.25*(sun.visible ? sun.intensity : 0)));
     inView.show(you.role==="hiker" ? you : null,camera,viewMode==="eyes",frame);
+    bodies.packs.finish({you,there:Boolean(you.there),adrift:you.adrift ?? [],eyes:viewMode==="eyes" && you.role==="hiker",camera,bright:lit(sun)+lit(ambient),pace:self?.armDrive ?? 0,dt,time:frame});
     const plain=renderer.toneMappingExposure;
     eyesight.show(self?.feels?.burn ?? 0,self?.feels?.chill ?? 0,camera,renderer,frame);
     renderer.render(scene, camera);
@@ -790,6 +804,9 @@ function hikerBodyHeight(x: number, z: number, person: Person) {
 
 /** How long a player takes to change form. */
 const MORPH_MS = 650;
+/** How bright a light is, from 0 up. */
+const lit = (light: THREE.Light) => light.visible ? light.intensity*(.21*light.color.r+.72*light.color.g+.07*light.color.b) : 0;
+
 /** Hikers who have just become snakes. */
 const leaving = new Set<THREE.Object3D>();
 function sinkAway(scene: THREE.Scene, dt: number) {
@@ -919,6 +936,7 @@ function syncActors(scene: THREE.Scene, actors: Actors, avatars: Avatars, clips:
       const aim=person.line || (person.kit?.busy!>trailTime() && person.kit!.target) || care;
       if (aim) actor.heading=Math.atan2(aim.x-pos.x,aim.z-pos.z);
       else if (cue?.faces && remain<.03) actor.heading=Math.atan2(cue.faces.x-pos.x,cue.faces.z-pos.z);
+      actor.heading=atTheWall(person) ?? actor.heading;
       if (care?.step) {
         // A helper is drawn within arm's reach of whoever they help.
         actor.near = approach(actor.near ?? 0,care.step,dt,.12);
@@ -1082,6 +1100,8 @@ function syncActors(scene: THREE.Scene, actors: Actors, avatars: Avatars, clips:
         }
         actor.late=true;
       }
+      const full = busy || Boolean(patient.health?.care || treated || person.line || person.carrying || person.kit?.busy!>trailTime() || actor.torchGrip);
+      bodies.packs.wear(actor,person,full,water === "swim",dt,frame);
     }
   }
   // Both hands and rig attachments must be posed before seating the head.
@@ -1379,71 +1399,15 @@ function makeActor(person: Partial<Person>, avatars: Avatars, clips: Clips): Dra
   const limbs: Limbs = { group: model };
   learn(limbs,model);
   placeMarks(marks,limbs);
+  const worn = fit(limbs,model,name,look.pack);
   const height = person.look && person.look.height ? person.look.height / 100 : 1;
   model.scale.setScalar(height);
   const group = new THREE.Group();
   group.add(model);
-  const pack = backpack(look.pack,name.startsWith("Female"));
-  model.add(pack);
-  const spine = findBone(model, "Bip01 Spine2");
-  if (spine) spine.attach(pack);
   const mixer = new THREE.AnimationMixer(model);
-  const actor: Drawn = { ...limbs, group, mixer, marks, balanceBones:balanceBones(model), idle: null, walk: null, moving: false, avatar: name, lookKey: lookKey(person.look) };
+  const actor: Drawn = { ...limbs, group, mixer, marks, worn, balanceBones:balanceBones(model), idle: null, walk: null, moving: false, avatar: name, lookKey: lookKey(person.look) };
   bindClips(actor, clips);
   return actor;
-}
-
-const packMap = new THREE.TextureLoader().load("/pack.webp");
-packMap.colorSpace = THREE.SRGBColorSpace;
-function backpack(color: string,female: boolean) {
-  const pack = new THREE.Group();
-  const fabric = new THREE.MeshStandardMaterial({ color: new THREE.Color(LOOK_COLORS[color]).lerp(new THREE.Color(0xffffff),0.15), map:packMap, roughness:0.85 });
-  const strap = new THREE.MeshStandardMaterial({ color: 0x513831 });
-  const buckle = new THREE.MeshStandardMaterial({ color: 0xdaad65, metalness:0.45 });
-  const canvas = new THREE.MeshStandardMaterial({ color: 0xab7644, roughness:0.92 });
-  function add(geometry: THREE.BufferGeometry, material: THREE.Material, x: number, y: number, z: number) {
-    const mesh = new THREE.Mesh(geometry, material);
-    mesh.position.set(x,y,z);
-    mesh.castShadow = true;
-    pack.add(mesh);
-    return mesh;
-  }
-  function pocket(w: number,h: number,d: number,x: number,y: number,z: number,material: THREE.Material) {
-    add(new RoundedBoxGeometry(w,h,d,3,Math.min(w,h,d)*0.35),material,x,y,z);
-  }
-  pocket(0.35,0.45,0.21,0,1.20,-0.18,fabric);
-  const roll = new THREE.CylinderGeometry(0.068,0.068,0.49,24);
-  add(roll,canvas,0,1.46,-0.18).rotation.z = Math.PI/2;
-  for (const sign of [-1,1]) {
-    const x = 0.108*sign;
-    const shoulder = female ? 1.47 : 1.546;
-    const chest = female ? .105 : .145;
-    const path = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(x,1.22,-0.28), new THREE.Vector3(x,1.36,-0.272),
-      new THREE.Vector3(x,1.44,-0.255), new THREE.Vector3(x,1.53,-0.18),
-      new THREE.Vector3(x,shoulder,-0.074),new THREE.Vector3(x,shoulder-.026,.034),
-      new THREE.Vector3(x,1.36,chest-.01),new THREE.Vector3(x,1.245,chest),
-      new THREE.Vector3(1.24*x,1.13,.073),new THREE.Vector3(1.36*x,1.08,-.11),
-    ]);
-    const ribbon = new THREE.TubeGeometry(path,44,.021,10);
-    const pos = ribbon.attributes.position;
-    for (let k=0;k<pos.count;k++) {
-      const center = path.getPointAt(Math.floor(k/11)/44);
-      pos.setY(k,center.y+(pos.getY(k)-center.y)*.38);
-      pos.setZ(k,center.z+(pos.getZ(k)-center.z)*.38);
-    }
-    ribbon.computeVertexNormals();
-    add(ribbon,strap,0,0,0);
-    pocket(.042,.026,.018,x,1.26,chest+.003,buckle);
-    pocket(.029,.012,.02,x,1.26,chest+.004,strap);
-    pocket(0.043,0.035,0.024,x,1.28,-0.277,buckle);
-    pocket(0.083,0.19,0.125,sign*0.186,1.135,-0.173,fabric);
-    for (const r of [0.022,0.042,0.061]) {
-      add(new THREE.TorusGeometry(r,0.003,5,18),strap,sign*0.246,1.46,-0.18).rotation.y = Math.PI/2;
-    }
-  }
-  // Its many small parts become one for each cloth, which is much quicker to draw.
-  return weld(pack);
 }
 
 export async function createPreview(canvas: HTMLCanvasElement) {
@@ -2028,11 +1992,6 @@ function gemMesh(found: boolean) {
     group.add(glow);
   }
   return group;
-}
-
-function findBone(root: THREE.Object3D, name: string) {
-  if (!root) return null;
-  return root.getObjectByName(name) || root.getObjectByName(name.replace(/ /g, "_"));
 }
 
 function poseHikerPick(actor: Drawn, person: Person) {

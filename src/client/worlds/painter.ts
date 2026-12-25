@@ -142,8 +142,8 @@ export interface Light {
   mist?: number;
   /** How far away things are built, in meters, where that is not as far as the haze. */
   reach?: number;
-  /** The lamp a hiker carries, from 0 to 1. */
-  lamp?: number;
+  /** How dark it is for whoever walks here, from 0 to 1. */
+  gloom?: number;
   /** From 0 to 1, how much of the color has gone out of everything. */
   drain?: number;
 }

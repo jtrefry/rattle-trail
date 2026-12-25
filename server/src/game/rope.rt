@@ -106,7 +106,7 @@ impl Ledge {
 
 impl Game {
     /// Whether a rope hangs from this ledge, and whose it is.
-    fn rope_on(&self, ledge: &Ledge) -> Option<&Player> {
+    pub fn rope_on(&self, ledge: &Ledge) -> Option<&Player> {
         let there = |player: &&Player| player.shelf().or(player.climbs()).map_or(false, |other| other.id == ledge.id);
         let mut all = self.players.iter().filter(there);
         // One left in a hole stays until everybody is out.

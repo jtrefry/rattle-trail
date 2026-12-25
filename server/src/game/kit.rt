@@ -419,6 +419,12 @@ impl Game {
         }
     }
 
+    /// Whether it is cold enough here to put a coat on.
+    fn coated(&self, player: &Player) -> bool {
+        let at = player.b.at;
+        of(at).site().map_or(false, |site| matches!(site.air(at, Some(self.now)), Air::Cold)) && !self.mild(at)
+    }
+
     /// Everything this hiker has with them, for the page to draw on them.
     fn gear_json(&self, player: &Player) -> String {
         let away = of(player.b.at).far.is_some();
@@ -452,6 +458,9 @@ impl Game {
                 "mask" => player.trip.is_some() && !of(player.b.at).haven(player.b.at),
                 "sunshade" => player.gear.open,
                 "lamp" => player.gear.lamp,
+                "coat" => self.coated(player),
+                // It hangs at the ledge, and not on their back.
+                "rope" => player.shelf().or(player.climbs()).and_then(|ledge| self.rope_on(ledge)).map_or(false, |owner| owner.key == player.key),
                 _ => false,
             });
             if id == "sunshade" && player.gear.pull > 0.0 {

@@ -106,7 +106,7 @@ export function light(now: Pick<Now,"there">,over=false): Light {
     fill:.75+.45*up,
     bounce:colors.bounce.setHex(bounce).multiplyScalar(.35+.65*up),
     haze:[30,150],
-    lamp:.7*(1-up),
+    gloom:.7*(1-up),
     drain:drained(time),
   };
 }

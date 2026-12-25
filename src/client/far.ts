@@ -312,7 +312,7 @@ function buildWorld(realm: Realm,painter: Painter,lights: Lights,sound: Sound,st
     const style=renderer.domElement.style, filter=drain>.01 ? "saturate("+(1-.9*drain).toFixed(2)+")" : "";
     if (style.filter!==filter) style.filter=filter;
   }
-  function shine(light: Light,focus: THREE.Vector3,camera: THREE.PerspectiveCamera,snake: boolean) {
+  function shine(light: Light,focus: THREE.Vector3,camera: THREE.PerspectiveCamera,lit: boolean) {
     sun.visible=true;
     sun.color.set(light.sun);
     sun.intensity=light.strength;
@@ -328,9 +328,10 @@ function buildWorld(realm: Realm,painter: Painter,lights: Lights,sound: Sound,st
     scene.environmentIntensity=.16*light.fill;
     renderer.toneMappingExposure=1.08;
     breathe(light,dome.air);
-    if (light.lamp) {
+    // Eyes get used to the dark. For more than this, there is a lamp to pack.
+    if (light.gloom && !lit) {
       lamp.position.set(focus.x,focus.y+.7,focus.z);
-      lamp.intensity=(snake ? 1.8 : 6)*light.lamp;
+      lamp.intensity=1.8*light.gloom;
     }
     fade(light.drain ?? 0);
     const far=Math.max(180,light.haze[1]*1.4);
@@ -382,7 +383,7 @@ function buildWorld(realm: Realm,painter: Painter,lights: Lights,sound: Sound,st
       const now: Now={realm,there,you,view,focus,camera,time:still ? 0 : time,dt,still};
       const light=painter.light(now), reach=light.reach ?? light.haze[1];
       WIND.breeze.value=now.time;
-      shine(light,focus,camera,you.role==="snake");
+      shine(light,focus,camera,Boolean(you.gear?.some(one=>one.id==="lamp" && one.on)));
       sky.position.set(camera.position.x,0,camera.position.z);
       lay(focus,reach,tiles.size<9 ? 9 : 1);
       const turned=sight.follow(camera);
