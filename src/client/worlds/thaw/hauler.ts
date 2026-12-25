@@ -16,6 +16,7 @@ import { limb, lump, matte, put } from "../props.ts";
 import { playing } from "../scene.ts";
 import { grows, isFrozen, lakeward, phone, season, X } from "./seasons.ts";
 import { steam } from "./steam.ts";
+import { coatOf, whole } from "./whole.ts";
 
 // ---- Wool ----
 
@@ -114,7 +115,7 @@ function load() {
   return shape;
 }
 
-function coat(): Lock[] {
+function locksOf(): Lock[] {
   const locks: Lock[]=[], many=phone ? 620 : 2600;
   for (let i=0;i<many;i++) {
     // Thicker low down, where it hangs longest: a skirt that brushes the snow.
@@ -148,7 +149,7 @@ function trunk(skin: THREE.Material) {
   shape.setAttribute("position",spots);
   shape.setIndex(faces);
   const mesh=new THREE.Mesh(shape,skin), tip=new THREE.Vector3();
-  mesh.castShadow=true;
+  mesh.castShadow=!phone;
   mesh.frustumCulled=false;
   /** `curl` rolls it forward and up, `aside` lets it swing, and `reach` holds it out. */
   return {mesh,tip,bend(curl: number,aside: number,reach: number) {
@@ -176,13 +177,13 @@ const STRIDE=2, STANDS=.68;
 const FEET=[[-.52,1.02,0],[.52,1.02,.5],[-.55,-1.08,.75],[.55,-1.08,.25]] as const;
 
 export function hauler(): Creature {
-  const object=new THREE.Group(), body=new THREE.Group(), head=new THREE.Group(), swing={value:0}, fleece=woolly(swing), dark=matte(0x5a3a24,{roughness:1}), skin=matte(0x6d5648,{roughness:.85}), horn=matte(0xe4d6b8,{roughness:.38});
+  const object=new THREE.Group(), body=new THREE.Group(), head=new THREE.Group(), swing={value:0}, fleece=woolly(swing), dark=matte(0x5a3a24,{roughness:1}), skin=matte(0x6d5648,{roughness:.85}), coat=coatOf(), horn=matte(0xe4d6b8,{roughness:.38});
   put(body,hide(),dark);
-  const fell=put(body,wool(coat()),fleece);
+  const tail=Array.from({length:14},(_,i)=>({x:.05*(speck(i,1)-.5),y:1.98-.02*i,z:-1.98,nx:speck(i,2)-.5,ny:.1,nz:-1,long:.8,wide:.045,seed:i+1700,tone:.5}));
+  const fell=put(body,wool([...locksOf(),...tail]),fleece);
   fell.castShadow=false;
   // Snow stays on its back, because its wool lets no warmth out.
   put(body,load(),grows(season.snow,{color:0xf3f8fd}),0,2.7,0).castShadow=false;
-  put(body,mergeGeometries([wool(Array.from({length:14},(_,i)=>({x:.05*(speck(i,1)-.5),y:1.98-.02*i,z:-1.98,nx:speck(i,2)-.5,ny:.1,nz:-1,long:.8,wide:.045,seed:i+1700,tone:.5})))]),fleece).castShadow=false;
 
   // The head: a high dome, a bare face, two small eyes that have seen forty winters, and no glasses.
   put(head,lump(.5,64,.05,4).scale(.92,1.02,.98),dark,0,.12,.08);
@@ -198,8 +199,9 @@ export function hauler(): Creature {
     tusk.computeVertexNormals();
     put(head,tusk,horn);
   }
+  whole(head,coat);
   put(head,wool(mane()),fleece).castShadow=false;
-  const ears=[-1,1].map(side=>{ const ear=new THREE.Group(); put(ear,lump(.2,68,.05,3).scale(1,.72,.3),dark,side*.16,0,0); put(ear,lump(.13,68,.05,2).scale(1,.7,.2),matte(0xa8806a),side*.17,-.01,.045); ear.position.set(side*.42,.26,.02); head.add(ear); return {ear,side}; });
+  const ears=[-1,1].map(side=>{ const ear=new THREE.Group(); put(ear,lump(.2,68,.05,3).scale(1,.72,.3),dark,side*.16,0,0); put(ear,lump(.13,68,.05,2).scale(1,.7,.2),matte(0xa8806a),side*.17,-.01,.045); whole(ear,coat).castShadow=!phone; ear.position.set(side*.42,.26,.02); head.add(ear); return {ear,side}; });
   const nose=trunk(skin);
   head.add(nose.mesh);
   head.position.set(0,2.42,1.92);
@@ -209,11 +211,13 @@ export function hauler(): Creature {
   const legs=FEET.map(([x,z,turn])=>{
     const leg=new THREE.Group(), front=z>0;
     put(leg,new THREE.CylinderGeometry(front ? .27 : .3,.215,1.36,12,3),dark,0,-.7,0);
-    put(leg,wool(Array.from({length:phone ? 16 : 34},(_,i)=>{ const a=2*Math.PI*speck(i,1); return {x:.25*Math.sin(a),y:-.25-.75*speck(i,2),z:.25*Math.cos(a),nx:Math.sin(a),ny:.2,nz:Math.cos(a),long:.42,wide:phone ? .09 : .06,seed:i+1800,tone:.18+.25*speck(i,3)}; })),fleece).castShadow=false;
+    // On a phone the skirt hides the rest of it.
+    if (!phone) put(leg,wool(Array.from({length:34},(_,i)=>{ const a=2*Math.PI*speck(i,1); return {x:.25*Math.sin(a),y:-.25-.75*speck(i,2),z:.25*Math.cos(a),nx:Math.sin(a),ny:.2,nz:Math.cos(a),long:.42,wide:.06,seed:i+1800,tone:.18+.25*speck(i,3)}; })),fleece).castShadow=false;
     // A wide round foot, so that a hill can walk on snow.
     const foot=new THREE.Group();
     put(foot,new THREE.CylinderGeometry(.25,.31,.17,16),matte(0x4a382c),0,.085,.02);
     for (const a of [-.62,-.2,.2,.62]) put(foot,new THREE.SphereGeometry(.065,8,6).scale(1,.9,.55),horn,.29*Math.sin(a),.06,.02+.29*Math.cos(a));
+    whole(foot,coat).castShadow=!phone;
     leg.add(foot);
     object.add(leg);
     return {leg,foot,x,z,turn};

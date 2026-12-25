@@ -14,6 +14,7 @@ The whole year here takes 47 minutes. Half of it is winter, and then everything 
 - `hauler.ts`: two hills of wool, and the footprints they leave.
 - `life.ts`: the Clinks. They were in the middle of a word.
 - `steam.ts`: steam, smoke, and breath.
+- `whole.ts`: how an animal of thirty parts becomes one of five, so that a phone can draw the whole pond.
 - `sleepers.ts`: everybody who is asleep, and what they do when they are not.
 - `ending.ts`: one mound, a bell, and what happens if you ring it.
 - `outlook.ts`: how far one sees from the high rocks.

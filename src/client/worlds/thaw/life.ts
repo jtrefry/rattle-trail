@@ -9,11 +9,12 @@ import { rise, speck } from "../painter.ts";
 import type { Companion, Creature, Now } from "../painter.ts";
 import { limb, lump, matte, put } from "../props.ts";
 import { playing } from "../scene.ts";
-import { isFrozen } from "./seasons.ts";
+import { isFrozen, phone } from "./seasons.ts";
+import { coatOf, whole } from "./whole.ts";
 
 /** One frog, without the crowd. It is cut off in the middle of a word whenever it freezes, so its mouth is made to open. */
 export function frog() {
-  const group=new THREE.Group(), skin=new THREE.MeshStandardMaterial({color:0x5c9a3c,roughness:.35}), body=new THREE.Group(), head=new THREE.Group(), jaw=new THREE.Group();
+  const group=new THREE.Group(), coat=coatOf(), skin=new THREE.MeshStandardMaterial({color:0x5c9a3c}), body=new THREE.Group(), head=new THREE.Group(), jaw=new THREE.Group();
   put(body,lump(.16,66,.06),skin,0,.15,0).scale.set(1,.8,1.15);
   put(body,new THREE.SphereGeometry(.1,12,8),matte(0xe9e6b8),0,.15,.1).scale.set(1,.9,.75);
   for (const side of [-1,1]) {
@@ -38,18 +39,23 @@ export function frog() {
     const arm=new THREE.Group();
     put(arm,limb([[0,0,0],[side*.035,-.07,.02],[side*.02,-.16,.05]],.026,.02,6,4),skin);
     for (let k=-1;k<=1;k++) put(arm,new THREE.SphereGeometry(.014,6,5),skin,side*.02+.022*k,-.165,.068);
+    whole(arm,coat,skin).castShadow=false;
     arm.position.set(side*.1,.18,.1);
-    body.add(arm);
     return arm;
   });
+  // On a phone only its body throws a shadow. It is most of the frog.
+  whole(body,coat,skin); body.add(...arms);
+  for (const part of [head,jaw]) { const {position}=part, at=position.clone(); position.set(0,0,0); whole(part,coat,skin).castShadow=part===head && !phone; position.copy(at); }
   group.add(body,head,jaw);
   const thawed=new THREE.Color(0x5c9a3c), glass=new THREE.Color(0xa6dbe6);
   return {group,
     /** 1 is hard as glass. */
     freeze(hard: number) {
-      skin.color.copy(thawed).lerp(glass,.72*hard);
-      skin.roughness=.4-.36*hard;
+      coat.tint.value.copy(thawed).lerp(glass,.72*hard);
+      coat.rough.value=.4-.36*hard;
     },
+    /** How much light of its own it has, for whoever sits in a wall. */
+    glow(light: number) { coat.light.value=light; },
     /** How far its mouth is open, from 0 to 1. */
     speak(open: number) { head.rotation.x=-.42*open; jaw.rotation.x=.4*open; },
     /** Where it looks, in radians to the side and up, and how far it has lifted its arms, from 0 to 1. */
@@ -88,6 +94,8 @@ export function clink(): Creature {
   };
   return {object,move(now) {
     const {time}=now, hard=isFrozen() ? 1 : 0, warmed=playing(now,"clink-2"), glad=playing(now,"clink-3");
+    // Whichever way it was going, this is how it sits when the frost has it.
+    if (hard) object.rotation.y=0;
     frogs.forEach(({group,freeze,speak,look},i)=>{
       const home=homes[i]!;
       freeze(hard);

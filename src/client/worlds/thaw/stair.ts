@@ -114,11 +114,11 @@ function kept(): { object: THREE.Object3D; wide: number }[] {
   put(boot,limb([[0,.2,0],[0,.02,0],[.02,-.12,.02],[.17,-.16,.04]],.1,.075,10,8),matte(0xb0623a)); put(boot,new THREE.BoxGeometry(.32,.035,.17),matte(0x5a3a26),.08,-.235,.03); put(boot,new THREE.TorusGeometry(.1,.025,6,16).rotateX(Math.PI/2),matte(0xe9dcc0),0,.21,0);
   put(paper,new THREE.ConeGeometry(.2,.5,3,1).scale(1,1,.16),matte(0xf6f0df),0,0,0).rotation.z=-1.2;
   for (let i=0;i<8;i++) put(rattle,new THREE.SphereGeometry(.13-.011*i,14,9).scale(1,.52,.72),matte(i%2 ? 0xa07a48 : 0xdcc08a,{roughness:.5}),.1*i-.35,.04*Math.sin(i*.7),0).rotation.z=Math.PI/2;
-  word.freeze(1); word.speak(.8); word.group.scale.setScalar(1.25); word.group.position.y=-.22;
+  word.freeze(1); word.speak(.8); word.glow(.5); word.group.scale.setScalar(1.25); word.group.position.y=-.22;
   const held=new THREE.Group().add(word.group);
   // Daylight comes to them through the wall.
   const seen=(one: THREE.Object3D,wide: number)=>({object:lamplit(one,.5),wide});
-  return [seen(held,.42),seen(petal,.44),seen(paper,.4),seen(boot,.42),seen(glasses,.62),seen(rattle,.6)];
+  return [{object:held,wide:.42},seen(petal,.44),seen(paper,.4),seen(boot,.42),seen(glasses,.62),seen(rattle,.6)];
 }
 
 // ---- The oldest ice, and the log ----
@@ -466,7 +466,7 @@ export function snowTracks({group,height}: Stage) {
 export const rubble: Model[]=[1,2,3].map(seed=>()=>{
   const parts=new THREE.Group(), shine=painted({roughness:.22,emissive:0x1d6fa4,emissiveIntensity:.3}), low=new THREE.Color(0x3f9fd0), top=new THREE.Color(0xe4f5fb), shade=new THREE.Color();
   for (let i=0;i<3;i++) {
-    const tall=(i ? .9 : 1.9)*(.7+.7*speck(i,seed)), wide=.42+.35*speck(seed,i+4), turned=new THREE.BoxGeometry(wide,tall,wide*(.45+.4*speck(i,seed+6)),2,4,2), shape=turned.toNonIndexed(), at=shape.attributes.position!, shades=new Float32Array(3*at.count);
+    const tall=(i ? .9 : 1.9)*(.7+.7*speck(i,seed)), wide=.42+.35*speck(seed,i+4), turned=new THREE.BoxGeometry(wide,tall,wide*(.45+.4*speck(i,seed+6)),phone ? 1 : 2,phone ? 2 : 4,phone ? 1 : 2), shape=turned.toNonIndexed(), at=shape.attributes.position!, shades=new Float32Array(3*at.count);
     for (let n=0;n<at.count;n++) {
       const x=at.getX(n), y=at.getY(n), z=at.getZ(n), up=y/tall+.5, thin=1-.42*up*speck(i+3,seed);
       const px=x*thin+.12*noise(y*1.6+seed*5,z*2+i*4)+.2*up*wide*(speck(seed,i)-.5), pz=z*thin+.12*noise(y*1.5+i*7,x*2+seed*3);
@@ -475,7 +475,10 @@ export const rubble: Model[]=[1,2,3].map(seed=>()=>{
     }
     shape.setAttribute("color",new THREE.BufferAttribute(shades,3));
     shape.computeVertexNormals();
-    put(parts,shape,shine,(i ? .55 : 0)*Math.sin(i*2.6+seed),0,(i ? .5 : 0)*Math.cos(i*2.6+seed)).rotation.set(.5*(speck(i,seed)-.5),i*1.3+seed,.55*(speck(i,seed+3)-.5));
+    // On a phone the wall of ice behind it is dark enough.
+    const piece=put(parts,shape,shine,(i ? .55 : 0)*Math.sin(i*2.6+seed),0,(i ? .5 : 0)*Math.cos(i*2.6+seed));
+    piece.castShadow=!phone;
+    piece.rotation.set(.5*(speck(i,seed)-.5),i*1.3+seed,.55*(speck(i,seed+3)-.5));
   }
   return weld(parts);
 });

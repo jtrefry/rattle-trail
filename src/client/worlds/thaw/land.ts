@@ -209,7 +209,7 @@ const ICE=painted({roughness:.1,emissive:0x134a70,emissiveIntensity:.5});
 /** Old ice, pushed up and broken: pale where the air is in it, and blue where it is not. */
 const blueIce=(seed: number): Model=>model(one=>{
   for (let i=0;i<5;i++) {
-    const tall=.9+1.7*speck(i,seed+2), turn=i*2.2+seed, shape=rock(.6,seed*9+i,{color:0x2f86c4,top:0xe4f6ff,cut:.95,detail:2}).scale(.9,tall,.7);
+    const tall=.9+1.7*speck(i,seed+2), turn=i*2.2+seed, shape=rock(.6,seed*9+i,{color:0x2f86c4,top:0xe4f6ff,cut:.95,detail:phone ? 1 : 2}).scale(.9,tall,.7);
     const slab=put(one,shape,ICE,.6*Math.sin(turn),tall*.35,.6*Math.cos(turn));
     slab.rotation.set(.3*Math.cos(turn),i,-.3*Math.sin(turn));
   }
