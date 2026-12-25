@@ -36,6 +36,7 @@ BUILDS = [
             "game-wild-tests",
             "game-wildlife-tests",
             "game-worlds-hall-tests",
+            "game-worlds-thaw-tests",
             "game-worlds-vesper-tests",
             "page-tests",
             "world-tests",
@@ -77,6 +78,7 @@ BUILDS = [
             "game-wild-tests",
             "game-wildlife-tests",
             "game-worlds-hall-tests",
+            "game-worlds-thaw-tests",
             "game-worlds-vesper-tests",
         ],
         deps = [

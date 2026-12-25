@@ -635,6 +635,14 @@ mod tests {
     }
 
     #[test]
+    fn there_is_a_mark_even_where_no_square_nearby_is_open() {
+        // Past the far edge of the ground, no square is near.
+        let land = named("gray").unwrap().site().unwrap().land();
+        let (near, far) = (land.home(pt(3500.0, 900.0), WARM), land.home(pt(3500.0, 1800.0), WARM));
+        assert!(near.is_finite() && far > near);
+    }
+
+    #[test]
     fn the_mark_never_lies() {
         let land = named("gray").unwrap().site().unwrap().land();
         for (x, z) in [(3150.0, 0.0), (3100.0, 40.0), (2850.0, -60.0), (3050.0, 90.0)] {
