@@ -276,6 +276,7 @@ impl Game {
             lasting: Lasting::default(),
             empty: Dict::new(),
             ropes: Vec::new(),
+            hoses: Vec::new(),
             longest: Vec::new(),
             found: Found::new(),
             luck: Rng::replay(1),
@@ -820,6 +821,7 @@ impl Game {
     /// Take a player off the trail. Whatever they held goes free.
     pub fn leave(&mut self, key: Key) {
         self.end_story(key);
+        self.take_off(key);
         // Somebody who drops out of a far world can come back to it.
         self.let_go(key);
         self.drop_adrift(key);
@@ -2383,7 +2385,7 @@ impl Game {
     pub fn fast_tick(&mut self) {
         let now = self.now;
         self.play_scenes();
-        let busy = self.tend_worlds() | self.tend_health();
+        let busy = self.tend_worlds() | self.tend_health() | self.tend_hoses();
         let mut updates: Vec<Key> = self.omen_step();
         for key in self.keys() {
             let Some(player) = self.player(key) else { continue };

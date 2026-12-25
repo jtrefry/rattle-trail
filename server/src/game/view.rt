@@ -400,6 +400,9 @@ impl Game {
         out.num("jumpUntil", p.b.jump_until);
         height(&mut out, &p.b, now);
         along_json(&mut out, p);
+        if let Some(hose) = self.hose_json(p) {
+            out.raw("hose", &hose);
+        }
         out.place("facingX", p.b.face.x);
         out.place("facingZ", p.b.face.z);
         out.opt_str("water", p.b.water.map(|water| water.name()));
@@ -468,6 +471,9 @@ impl Game {
                 let tied = self.rope_of(other.key).filter(|rope| rope.guest == other.key).map(|rope| rope.guide);
                 let mut gear = Out::new();
                 self.gear_fields(&mut gear, other);
+                if let Some(hose) = self.hose_json(other) {
+                    gear.raw("hose", &hose);
+                }
                 hikers.push(hiker_json(other, self.carried_id(other), self.id_of(tied), &gear.into_fields(), me.hiker(), now));
             } else {
                 let ready = now >= other.b.cooldown_until

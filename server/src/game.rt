@@ -13,6 +13,7 @@ pub mod ground;
 pub mod guests;
 pub mod health;
 pub mod height;
+pub mod hose;
 pub mod journal;
 pub mod kit;
 pub mod land;

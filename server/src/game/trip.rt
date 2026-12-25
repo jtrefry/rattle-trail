@@ -625,6 +625,7 @@ impl Game {
         there.raw("wind", &numbers(vec![wind.x, wind.z]));
         let mut acts: Vec<Act> = Vec::new();
         if player.about() {
+            acts.extend(self.hose_act(player));
             acts.extend(self.company_act(player));
             acts.extend(site.acts(self, player.key));
         }
@@ -699,6 +700,7 @@ impl Game {
         match what {
             // These are the same in every world, so no world may use the words.
             "along" => self.join_creature(key),
+            "air" => self.join_hose(key),
             _ => site.play(self, key, what, value),
         }
     }
