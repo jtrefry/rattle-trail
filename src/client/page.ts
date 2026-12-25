@@ -128,6 +128,7 @@ export interface Ids {
   "leave": HTMLButtonElement;
   "guide": HTMLDivElement;
   "bond-meter": HTMLDivElement;
+  "sight": HTMLParagraphElement;
   "status": HTMLDivElement;
   "left-by": HTMLParagraphElement;
   "care": HTMLDivElement;

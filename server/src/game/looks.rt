@@ -24,7 +24,10 @@ type Other = (&'static str, &'static str, &'static str);
 const NEW: (&str, &str) = ("Something new", "Go a little closer, and see what it is.");
 
 /// What stands on more than one world. A world's own words come first.
-static ANYWHERE: [Other; 9] = [
+static ANYWHERE: [Other; 11] = [
+    // On both twins, where seeds from the other one do well.
+    ("garden-bed", "A bed of good soil", "Dug, raked, and left for somebody. A seed that came a long way would like it here."),
+    ("seed-crate", "A crate of seeds", "They sulk here. They are waiting for somebody who is going somewhere."),
     ("camp", "Camp", "A tent, a kettle, and as much air as you like. The Outfitter is paid by the breath, and has never sent a bill."),
     ("ring", "A stone ring", "Old stones, standing in a circle, in case somebody comes. Somebody did."),
     ("source", "Good air", "Stand here, and breathe in. Your tanks will do the same."),

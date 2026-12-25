@@ -42,7 +42,8 @@ function underground(mine: Mine): Sight[] {
     const open=(dx: number,dz: number)=>tunnelOpen(mine,i+dx,j+dz), along=open(0,1) || open(0,-1), cross=open(1,0) || open(-1,0);
     for (const [dx,dz] of [[0,1],[0,-1],[1,0],[-1,0]] as const) if (!open(dx,dz)) {
       const wall=cavePoint(mine,x+dx*CELL/2,z+dz*CELL/2);
-      add("rock-wall",wall.x,wall.z,5,CELL,2);
+      // Behind everything else, and before the chamber that it is a wall of. Nobody is told of it for only facing it.
+      add("rock-wall",wall.x,wall.z,5,CELL,1.5);
     }
     // A seam is there to be found, and the page about it says so.
     if (name && !mine.veins.some(vein=>vein.name===name)) add(chamber(name),point.x,point.z,5,CELL,2);
