@@ -240,7 +240,7 @@ impl Game {
             }
         }
         let (at, _) = best?;
-        (at < self.paused.len()).then(|| self.paused.remove(at))
+        if at < self.paused.len() { Some(self.paused.remove(at)) } else { None }
     }
 
     /// Whoever was carried somewhere never chose to walk home from there, so
