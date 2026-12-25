@@ -13,7 +13,7 @@ import type { Star } from "../star.ts";
 import { writing } from "../writing.ts";
 import { mossy } from "./land.ts";
 import { frog } from "./life.ts";
-import { season, SPRING } from "./seasons.ts";
+import { phone, season, SPRING } from "./seasons.ts";
 
 const WOOD=0x6b4e38, STONE=0x7b8088, SNOW=0xf0f6fd;
 
@@ -97,7 +97,7 @@ export const straws: Model=()=>{
 export const longBed: Model=()=>{
   const one=new THREE.Group(), parts=new THREE.Group(), LONG=15;
   // Moss, tucked in all round, and pressed flat in the middle by somebody long who winds.
-  const across=20, along=190, bed=new THREE.PlaneGeometry(LONG+1.5,3.1,along,across).rotateX(-Math.PI/2), at=bed.attributes.position!;
+  const across=phone ? 12 : 20, along=phone ? 84 : 190, bed=new THREE.PlaneGeometry(LONG+1.5,3.1,along,across).rotateX(-Math.PI/2), at=bed.attributes.position!;
   for (let i=0;i<at.count;i++) {
     const x=at.getX(i), z=at.getZ(i), end=1-rise(LONG/2-.5,LONG/2+.75,Math.abs(x)), out=Math.abs(z)/1.55;
     const rim=rise(.5,.74,out)*(1-rise(.8,1,out)), tuft=noise(x*2.1,z*2.1)+.45*noise(x*6,z*6), lies=1-rise(.16,.44,Math.abs(z-.36*Math.sin(x*1.35)));

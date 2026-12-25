@@ -45,8 +45,8 @@ export function cupBite(stage: Stage,id: string,at: { x: number; z: number },loo
     const scene=playing(now,id);
     if (!scene) {
       if (way) { way=null; leaves(); bead.visible=false; }
-      // Whoever is carried near the cup now may be the one that bites it. It takes a moment to build, so begin early.
-      const near=Math.hypot(now.focus.x-at.x,now.focus.z-at.z)<20, held=near ? now.view.snakes?.find(one=>one.carriedBy && Math.hypot(one.x-at.x,one.z-at.z)<9) : null;
+      // Whoever is carried near the cup now may be the one that bites it. On a slow machine it takes ten seconds to build, so begin at the den.
+      const near=Math.hypot(now.focus.x-at.x,now.focus.z-at.z)<40, held=near ? now.view.snakes?.find(one=>one.carriedBy && Math.hypot(one.x-at.x,one.z-at.z)<30) : null;
       if (held) {
         traits=held; from={x:held.x,z:held.z}; idle=now.time;
         if (whose!==held.id) { leaves(); whose=held.id; snake=star(stage,held,1.55); }
