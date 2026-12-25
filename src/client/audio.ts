@@ -12,6 +12,8 @@ import type { Choice, Place } from "./music.ts";
 import type { You } from "./api.ts";
 import { trailTime } from "./clock.ts";
 import type { Cue, Heard, Reactions } from "./hiker-audio.ts";
+import { noiseSamples } from "./body-audio.ts";
+import type { Noise } from "./body-audio.ts";
 
 /** The sounds one hiker is making. */
 interface Track extends Reactions {
@@ -193,6 +195,15 @@ export function createAudio() {
       }
     },
     tone, rustle,
+    /** A small noise of somebody's own, from 0 to 1, and from the left at -1 to the right at 1. */
+    body(what: Noise,gain: number,pan: number,female: boolean) {
+      if (muted || gain<.01) return;
+      const audio=ensure(), samples=noiseSamples(what,female), source=audio.createBufferSource();
+      source.buffer=audio.createBuffer(1,samples.length,HIKER_RATE);
+      source.buffer.copyToChannel(samples,0);
+      source.connect(new GainNode(audio,{gain})).connect(new StereoPannerNode(audio,{pan})).connect(audio.destination);
+      source.start();
+    },
     /** How a hiker breathes from a tank: 0 is easy, 1 is nearly out. Null is without one. */
     breathe(worry: number | null) {
       if (muted || (worry==null && !far)) return;

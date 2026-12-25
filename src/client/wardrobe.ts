@@ -3,6 +3,8 @@
 import * as THREE from "three";
 import { LOOK_COLORS } from "../look.ts";
 import type { Look } from "./api.ts";
+import { rememberRest, showMarks } from "./marks.ts";
+import type { Marks } from "./marks.ts";
 
 /** Where one panel of clothing lies in the atlas, and what it is. */
 interface Panel {
@@ -174,6 +176,7 @@ const hairShader = `
   }
 `;
 const face = `
+  float cheek = 0.;
   if (vPanel < .5) {
     float coverage = texture2D(scalp, vMapUv).r;
     vec3 skin = diffuseColor.rgb * skinTone / vec3(.612,.365,.228);
@@ -183,6 +186,7 @@ const face = `
     float tie = female && vMapUv.y < .19 && abs(vMapUv.x-.5) > .40 ?
       1.-smoothstep(.003,.016,diffuseColor.r) : 0.;
     diffuseColor.rgb = mix(tinted,diffuseColor.rgb,tie);
+    cheek = 1.-coverage;
   } else if (vPanel < 1.5) {
     diffuseColor.rgb = shadeHair(diffuseColor.rgb,1.);
   } else {
@@ -191,13 +195,15 @@ const face = `
 `;
 const hair = `diffuseColor.rgb = shadeHair(diffuseColor.rgb,1.);`;
 
-export function dress(material: THREE.MeshStandardMaterial, mesh: THREE.Mesh, look: Look) {
+/** `model` is the whole body, before it has moved. */
+export function dress(material: THREE.MeshStandardMaterial, mesh: THREE.Mesh, look: Look, marks: Marks, model: THREE.Object3D) {
   const female = look.body === "Female_Adult_01";
   const body = /body/i.test(material.name);
   const strands = /opacity|hair/i.test(material.name);
+  const source = mesh.geometry;
+  mesh.geometry = source.clone();
+  rememberRest(mesh,model,source);
   if (!strands) {
-    const source = mesh.geometry;
-    mesh.geometry = source.clone();
     mesh.geometry.setAttribute("panel", new THREE.BufferAttribute(
       bodyPanels(source.index!,source.attributes.uv as THREE.BufferAttribute,female,!body),1));
     material.transparent = false;
@@ -222,14 +228,13 @@ export function dress(material: THREE.MeshStandardMaterial, mesh: THREE.Mesh, lo
       shader.vertexShader = "attribute float panel; varying float vPanel;\n" +
         shader.vertexShader.replace("#include <begin_vertex>","#include <begin_vertex>\nvPanel = panel;");
     }
-    const marker = "#include <map_fragment>";
-    if (!shader.fragmentShader.includes(marker)) throw Error("Missing hiker texture shader");
+    showMarks(shader,marks,code,body ? "vPanel<.5?1.:0." : strands ? "0." : "cheek");
     shader.fragmentShader = `
       uniform vec3 skinTone, shirtTone, pantsTone, hairTone, bootTone;
       const bool female = ${female};
       ${scalp ? "uniform sampler2D scalp;" : ""}
       ${!body ? hairShader : ""}
       ${!strands ? "varying float vPanel;" : ""}
-    ` + shader.fragmentShader.replace(marker,marker+"\n"+code);
+    ` + shader.fragmentShader;
   };
 }

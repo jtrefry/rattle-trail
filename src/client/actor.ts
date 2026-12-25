@@ -7,6 +7,10 @@ import type { Line } from "./api.ts";
 import type { SnakeActor } from "./snake.ts";
 import type { Leaner } from "./stagger.ts";
 import type { Croucher } from "./crouch.ts";
+import type { Limbs } from "./limbs.ts";
+import type { Marks } from "./marks.ts";
+import type { Sipped } from "./sips.ts";
+import type { Feels } from "./troubles.ts";
 
 /** Height of the ground, or of a floor, at a place. */
 export type Ground = (x: number, z: number) => number;
@@ -16,7 +20,7 @@ export type Tool = "staff" | "axe" | "knife" | "rod";
 /** A bone, and how the animation left it. */
 export type Rest = [bone: THREE.Object3D, rest: THREE.Quaternion];
 
-export interface Actor extends Omit<SnakeActor, "group" | "targetX" | "targetZ">, Leaner, Croucher {
+export interface Actor extends Omit<SnakeActor, "group" | "targetX" | "targetZ">, Leaner, Croucher, Limbs {
   targetX?: number;
   targetZ?: number;
   mixer?: THREE.AnimationMixer | null;
@@ -27,6 +31,7 @@ export interface Actor extends Omit<SnakeActor, "group" | "targetX" | "targetZ">
   armDrive?: number;
   /** What is in their hands. */
   tool?: THREE.Object3D | null;
+  heldPick?: THREE.Object3D;
   grip?: Rest[] | null;
   torchGrip?: THREE.Vector3 | null;
   flax?: THREE.InstancedMesh;
@@ -37,5 +42,12 @@ export interface Actor extends Omit<SnakeActor, "group" | "targetX" | "targetZ">
   lastLine?: Line | null;
   lineAt?: number;
   /** Where a carried snake was before it was lifted to the fork. */
+  /** What their skin shows, and how they feel. */
+  marks?: Marks;
+  feels?: Feels;
+  /** How far a cough throws them, from 0 to 1. */
+  hacking?: number;
+  /** The tonic that is doing something to them. */
+  sipped?: Sipped | null;
   restPose?: { root: THREE.Object3D; pos: THREE.Vector3; rotation: THREE.Quaternion } | null;
 }

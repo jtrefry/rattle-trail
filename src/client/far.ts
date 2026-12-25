@@ -96,10 +96,10 @@ export function createFar(lights: Lights,sound: Sound,still: boolean) {
       if (shown) nearer(PAINTERS[id]?.pictures ?? []);
       else fetchWorld(id);
     },
-    /** Draw the world around the player. False if they are in the valley. */
-    draw(you: You,view: View,focus: THREE.Vector3,camera: THREE.PerspectiveCamera,dt: number,time: number) {
+    /** Draw the world around the player. False if they are in the valley. `pace` is how fast its creatures seem to go. */
+    draw(you: You,view: View,focus: THREE.Vector3,camera: THREE.PerspectiveCamera,dt: number,time: number,pace=1) {
       if (!you.there) return false;
-      if (shown) shown.draw(you,you.there,view,focus,camera,dt,time);
+      if (shown) shown.draw(you,you.there,view,focus,camera,dt,time,pace);
       else {
         (lights.scene.fog as THREE.Fog).far=12;
         lights.scene.background=(lights.scene.fog as THREE.Fog).color;
@@ -342,7 +342,7 @@ function buildWorld(realm: Realm,painter: Painter,lights: Lights,sound: Sound,st
         if (one instanceof THREE.InstancedMesh) one.dispose();
       });
     },
-    draw(you: You,raw: There,view: View,focus: THREE.Vector3,camera: THREE.PerspectiveCamera,dt: number,time: number) {
+    draw(you: You,raw: There,view: View,focus: THREE.Vector3,camera: THREE.PerspectiveCamera,dt: number,time: number,pace: number) {
       const there=smooth(raw,dt);
       const now: Now={realm,there,you,view,focus,camera,time:still ? 0 : time,dt,still};
       const light=painter.light(now), reach=light.haze[1];
@@ -363,7 +363,7 @@ function buildWorld(realm: Realm,painter: Painter,lights: Lights,sound: Sound,st
       there.creatures.forEach(([cx,z],i)=>{
         const one=creatures[i]!, x=nearest(cx,focus.x);
         if (Number.isNaN(one.x) || Math.hypot(x-one.x,z-one.z)>40) { one.x=x; one.z=z; }
-        const share=1-Math.exp(-dt/.5), dx=(x-one.x)*share, dz=(z-one.z)*share, went=Math.hypot(dx,dz);
+        const share=1-Math.exp(-dt*pace*pace/.5), dx=(x-one.x)*share, dz=(z-one.z)*share, went=Math.hypot(dx,dz);
         one.x+=dx; one.z+=dz;
         one.pace+=((dt ? went/dt : 0)-one.pace)*Math.min(1,dt*3);
         const object=one.creature.object;

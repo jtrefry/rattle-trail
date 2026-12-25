@@ -27,6 +27,18 @@ import { approach, turnToward, dragPitch } from "./motion.ts";
 import { balanceBones, restoreBalance, showStagger } from "./stagger.ts";
 import { poseCrouch, restoreCrouch } from "./crouch.ts";
 import { runClip } from "./run.ts";
+import { createEyesight } from "./eyesight.ts";
+import { createInView } from "./in-view.ts";
+import { learn, relax } from "./limbs.ts";
+import type { Limbs } from "./limbs.ts";
+import { placeMarks, skinMarks } from "./marks.ts";
+import { createPuffs } from "./puffs.ts";
+import { createSips } from "./sips.ts";
+import { createTroubles } from "./troubles.ts";
+import type { Patient } from "./troubles.ts";
+import { heardFrom } from "./body-audio.ts";
+import { cry } from "./worlds/umbra/waves.ts";
+import type { Noise } from "./body-audio.ts";
 import { collapseClip } from "./collapse.ts";
 import { createMarvels } from "./marvels.ts";
 import { createFar, glowing, ringHears } from "./far.ts";
@@ -86,11 +98,12 @@ interface Drawn extends Actor {
   fall?: THREE.AnimationAction;
   contact?: THREE.Object3D;
   planted?: THREE.Vector3 | null;
+  /** How far they are drawn from where they stand, to reach whom they help. */
+  near?: number;
   heading?: number;
   aimX?: number;
   aimZ?: number;
   lastMove?: number;
-  heldPick?: THREE.Object3D;
   seated?: boolean;
   snakePending?: boolean;
   snakeFailed?: boolean;
@@ -128,11 +141,25 @@ type Chips = THREE.Mesh<THREE.BufferGeometry, THREE.Material>[] & { stamp: numbe
 
 const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
+/** How far each noise of a body carries, in meters. A cough goes farther than anybody would like. */
+const NOISES: Record<Noise, number> = {cough:26,teeth:9,rattle:22,knee:16,wrap:7,better:7,gulp:6};
+
+/** What is laid over the animation of a hiker: their troubles, and whatever they drank. */
+interface Bodies {
+  puffs: ReturnType<typeof createPuffs>;
+  troubles: ReturnType<typeof createTroubles>;
+  sips: ReturnType<typeof createSips>;
+  /** Where the sun is, from whoever plays. */
+  light: THREE.Vector3;
+  /** The camera, while it is in the player's own head. */
+  eyes: THREE.Camera | null;
+}
+
 /** How far the view from behind can tilt up, in radians. */
 const LOOK_UP = -0.9;
 
 /** `sound` is for what the far worlds do by themselves, and `rings` is whether there is a way to them. */
-export function createWorld(canvas: HTMLCanvasElement, sound: Sound, rings: boolean) {
+export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(what: Noise, gain: number, pan: number, female: boolean): void }, rings: boolean) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -196,8 +223,25 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound, rings: bool
   heldPick.visible = false;
   scene.add(heldPick);
   const { avatars, clips } = models();
+  const puffs = createPuffs(scene,reduceMotion);
+  const bodies: Bodies = {
+    puffs,
+    troubles: createTroubles(puffs,reduceMotion,(what,at,person)=>hear(what,at,person)),
+    sips: createSips({scene,puffs,still:reduceMotion,ground:floorHeight,noise:(what,at,person)=>hear(what,at,person)}),
+    light: new THREE.Vector3(1,1,0),
+    eyes: null,
+  };
+  const eyesight = createEyesight(scene,reduceMotion), inView = createInView(scene,reduceMotion);
+  /** A small noise of somebody's own, for whoever is near enough. */
+  function hear(what: Noise, at: THREE.Vector3, person: Patient) {
+    const {gain,pan} = heardFrom({x:camera.position.x,z:camera.position.z},at,yaw,NOISES[what]);
+    sound.body(what,person.self ? .85 : .8*gain,person.self ? 0 : pan,Boolean(person.look?.body.startsWith("Female")));
+    // On Umbra a sound can be seen, whoever made it.
+    if (far.realm()?.id==="umbra") cry(at.x,at.z,NOISES[what],what==="cough" ? 1 : .6);
+  }
 
   let gloom = 0;
+  let slowed = 0;
   let yaw = -Math.PI / 2;
   let pitch = 0.28;
   let targetYaw = yaw;
@@ -349,7 +393,7 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound, rings: bool
     const you = state && state.you;
     if (you.cellar) {
       const local={...you,x:you.cellar.x,z:you.cellar.z};
-      syncActors(scene,actors,avatars,clips,{you:local,view:{} as View},dt,frame,shadow,gear,camera);
+      syncActors(scene,actors,avatars,clips,{you:local,view:{} as View},dt,frame,shadow,gear,camera,bodies);
       const hiker=actors.get(you.id)!.group;
       hiker.visible=true;
       forest.cellar.add(hiker);
@@ -365,7 +409,9 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound, rings: bool
       targetYaw = yaw + Math.atan2(Math.sin(gaze[0]-yaw),Math.cos(gaze[0]-yaw));
       targetPitch = clampPitch(-gaze[1]);
     }
-    if (state) syncActors(scene, actors, avatars, clips, state, dt, frame, shadow, gear,camera);
+    bodies.light.copy(sun.position).sub(sun.target.position);
+    bodies.eyes = viewMode === "eyes" ? camera : null;
+    if (state) syncActors(scene, actors, avatars, clips, state, dt, frame, shadow, gear,camera,bodies);
     const indoor = mineAt(you.x);
     forest.paintInterior(you,state.view);
     const self = you && actors.get(you.id);
@@ -518,7 +564,10 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound, rings: bool
       return actor && {x:actorX(actor),z:actorZ(actor),
         heading:actor.animal ? Math.atan2(...facing(id,state) as [number, number]) : actor.group.rotation.y};
     }});
-    if (!far.draw(you,state.view,focus,camera,dt,frame) && camera.far!==180) {
+    // Whoever drank the Frost Tonic sees the whole world take its time.
+    const pace=you.role==="hiker" ? bodies.sips.world(you) : 1;
+    slowed+=dt*pace;
+    if (!far.draw(you,state.view,focus,camera,dt,slowed,pace) && camera.far!==180) {
       camera.far=180;
       camera.updateProjectionMatrix();
     }
@@ -540,7 +589,13 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound, rings: bool
     poseEyesPick(you, viewMode, camera, drive, heldPick);
     stepChips(scene, chips, you, dt);
     showLeaps(actors,state,camera);
+    if (self?.hacking && viewMode==="eyes") camera.rotateX(-.055*self.hacking);
+    puffs.tick(dt*pace,camera,renderer.domElement.height,Math.min(1,.25+.3*ambient.intensity+.25*(sun.visible ? sun.intensity : 0)));
+    inView.show(you.role==="hiker" ? you : null,camera,viewMode==="eyes",frame);
+    const plain=renderer.toneMappingExposure;
+    eyesight.show(self?.feels?.burn ?? 0,self?.feels?.chill ?? 0,camera,renderer,frame);
     renderer.render(scene, camera);
+    renderer.toneMappingExposure=plain;
   }
 
   function pick(clientX: number, clientY: number) {
@@ -663,11 +718,12 @@ function sinkAway(scene: THREE.Scene, dt: number) {
   }
 }
 
-function syncActors(scene: THREE.Scene, actors: Actors, avatars: Avatars, clips: Clips, state: State, dt: number, frame: number, shadow: THREE.Mesh, gear: RiverGear, camera: THREE.Camera) {
+function syncActors(scene: THREE.Scene, actors: Actors, avatars: Avatars, clips: Clips, state: State, dt: number, frame: number, shadow: THREE.Mesh, gear: RiverGear, camera: THREE.Camera, bodies: Bodies) {
   const seen = new Set();
   sinkAway(scene,dt);
   gear.update(state.you?.kit);
-  const people: Person[] = [];
+  const {troubles, sips} = bodies;
+  let people: Person[] = [];
   if (state.you) {
     const self = { ...state.you as Partial<You>, self: true } as Person;
     if (self.role === "snake") {
@@ -682,6 +738,9 @@ function syncActors(scene: THREE.Scene, actors: Actors, avatars: Avatars, clips:
     if (state.you && snake.id === state.you.id) continue;
     people.push({ ...snake, role: "snake" } as Person);
   }
+  const me = state.you?.role === "hiker" ? people[0]! as Patient : null;
+  people = sips.follow(people as (Person & Patient)[],me,dt);
+  const hikers = people.filter(person=>person.role !== "snake") as (Person & Patient)[];
   for (const person of people) {
     seen.add(person.id);
     let actor: Drawn | null | undefined = actors.get(person.id);
@@ -728,6 +787,7 @@ function syncActors(scene: THREE.Scene, actors: Actors, avatars: Avatars, clips:
       actor.planted=null;
     }
     releasePose(actor);
+    relax(actor);
     actor.targetX = person.x;
     actor.targetZ = person.z;
     if (person.flingFrom && trailTime()-person.flungAt<620) {
@@ -757,9 +817,17 @@ function syncActors(scene: THREE.Scene, actors: Actors, avatars: Avatars, clips:
       pos.x = snap ? person.x : approach(pos.x,actor.aimX,dt,.052);
       pos.z = snap ? person.z : approach(pos.z,actor.aimZ,dt,.052);
       if (!snap && remain > .015) actor.heading = Math.atan2(dx,dz);
-      const aim=person.line || (person.kit?.busy!>trailTime() && person.kit!.target);
+      const care = troubles.faces(person as Patient,hikers);
+      const aim=person.line || (person.kit?.busy!>trailTime() && person.kit!.target) || care;
       if (aim) actor.heading=Math.atan2(aim.x-pos.x,aim.z-pos.z);
-      if (aim && !person.line && ["chop","cut"].includes(person.kit!.job!)) {
+      if (care?.step) {
+        // A helper is drawn within arm's reach of whoever they help.
+        actor.near = approach(actor.near ?? 0,care.step,dt,.12);
+        actor.planted=pos.clone();
+        pos.x+=Math.sin(actor.heading!)*actor.near;
+        pos.z+=Math.cos(actor.heading!)*actor.near;
+      } else actor.near=0;
+      if (aim && aim!==care && !person.line && ["chop","cut"].includes(person.kit!.job!)) {
         // A short step plants the forward foot within arm's reach. Restore
         // the interpolated root before applying the next movement snapshot.
         const t=workTime(person.kit!);
@@ -857,9 +925,9 @@ function syncActors(scene: THREE.Scene, actors: Actors, avatars: Avatars, clips:
       actor.idle.setEffectiveWeight(1-actor.stride);
       actor.walk.setEffectiveWeight(actor.stride*(1-actor.sprint));
       actor.run!.setEffectiveWeight(actor.stride*actor.sprint);
-      actor.mixer!.timeScale = water === "swim" ? .55 : water === "wade" ? .7 : 1;
+      actor.mixer!.timeScale = (water === "swim" ? .55 : water === "wade" ? .7 : 1)*sips.pace(person as Patient,me);
       actor.mixer!.update(dt);
-      actor.crouch = approach(actor.crouch || 0,person.stance === "crouch" && water !== "swim" ? 1 : 0,dt,.09);
+      actor.crouch = approach(actor.crouch || 0,(person.stance === "crouch" || troubles.kneels(person as Patient)) && water !== "swim" ? 1 : 0,dt,.09);
       poseCrouch(actor);
       showStagger(actor,person,trailTime(),reduceMotion);
     }
@@ -867,7 +935,11 @@ function syncActors(scene: THREE.Scene, actors: Actors, avatars: Avatars, clips:
       actor.armDrive=carryMotion(actor);
       actor.torchGrip=null;
       poseHikerPick(actor,person);
-      poseGear(actor,person as Person & Hiker,gear);
+      const patient = person as Patient, treated = Boolean(troubles.faces(patient,hikers)) && !patient.health?.care;
+      poseGear(actor,troubles.emptied(patient,treated) as Person & Hiker,gear);
+      const free = !actor.tool && !patient.health?.care && !treated;
+      troubles.pose(actor,patient,actors.get(patient.health?.care?.whom ?? "") ?? null,treated,dt,frame,person.self ? bodies.eyes : null);
+      sips.pose(actor,patient,dt,frame,free,bodies.light,state.you.there?.id ?? "valley",person.self ? bodies.eyes : null);
     }
   }
   // Both hands and rig attachments must be posed before seating the head.
@@ -1135,7 +1207,8 @@ function makeActor(person: Partial<Person>, avatars: Avatars, clips: Clips): Dra
   const name = look.body;
   const source = avatars.get(name);
   if (!source) return { group: missing.has(name) ? fallbackHiker() : new THREE.Group(), mixer: null, fallback: true, lookKey: lookKey(person.look) };
-  const model = cloneSkinned(source.scene);
+  const model = cloneSkinned(source.scene), marks = skinMarks();
+  model.updateMatrixWorld(true);
   model.traverse((part) => {
     const child = part as THREE.Mesh;
     if (!child.isMesh) return;
@@ -1145,12 +1218,15 @@ function makeActor(person: Partial<Person>, avatars: Avatars, clips: Clips): Dra
     const cloned = materials.map((material) => {
       const next = material.clone() as THREE.MeshStandardMaterial;
       if (next.map) next.map.colorSpace = THREE.SRGBColorSpace;
-      dress(next, child, look);
+      dress(next, child, look, marks, model);
       return next;
     });
     child.material = Array.isArray(child.material) ? cloned : cloned[0]!;
   });
   model.rotation.y = 0;
+  const limbs: Limbs = { group: model };
+  learn(limbs,model);
+  placeMarks(marks,limbs);
   const height = person.look && person.look.height ? person.look.height / 100 : 1;
   model.scale.setScalar(height);
   const group = new THREE.Group();
@@ -1160,7 +1236,7 @@ function makeActor(person: Partial<Person>, avatars: Avatars, clips: Clips): Dra
   const spine = findBone(model, "Bip01 Spine2");
   if (spine) spine.attach(pack);
   const mixer = new THREE.AnimationMixer(model);
-  const actor: Drawn = { group, mixer, balanceBones:balanceBones(model), idle: null, walk: null, moving: false, avatar: name, lookKey: lookKey(person.look) };
+  const actor: Drawn = { ...limbs, group, mixer, marks, balanceBones:balanceBones(model), idle: null, walk: null, moving: false, avatar: name, lookKey: lookKey(person.look) };
   bindClips(actor, clips);
   return actor;
 }
