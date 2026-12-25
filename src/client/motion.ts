@@ -32,6 +32,10 @@ export interface SnakeMotion {
   bodyLen: number;
   P: { lift: Float32Array | Float64Array; /** How far each part bends to the side, in radians. */ dyaw: Float32Array | Float64Array };
   affect: Float32Array | Float64Array;
+  /** Where its joints are, east of the middle of the world. */
+  px: Float32Array | Float64Array;
+  /** Lay each part of the body on top of whatever it lies across. */
+  selfContact(): void;
   /** What it looks at, if anything. */
   input: { look: { set(x: number, y: number, z: number): unknown } | null };
   /** One step of the crawl, without posing the body. */

@@ -38,7 +38,7 @@ export interface SnakeRig extends SnakeMotion {
   bindTip: THREE.Matrix4;
   solveTongue(...now: unknown[]): void;
   /** The posed spine, and the length of the snake. */
-  px: ArrayLike<number>;
+  px: Float32Array | Float64Array;
   py: ArrayLike<number>;
   pz: ArrayLike<number>;
   TL: number;

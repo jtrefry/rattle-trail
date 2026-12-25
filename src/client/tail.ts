@@ -10,17 +10,17 @@ import type { SnakeMotion, Winding } from "./motion.ts";
 
 const {smoothstep}=THREE.MathUtils;
 
-/** How much of its length stands up at the end, and how high the last of it is, in lengths of the snake. */
+/** How much of its length stands up at the end, and how high the last of it is, in lengths of the snake. With more than a sixth of it in the air, too little of its coil would be left on the ground. */
 interface Hold { long: number; high: number }
 const HOLDS={
   /** Beside its coil, at rest. */
-  up:{long:.14,high:.066},
+  up:{long:.13,high:.066},
   /** Shaking it at somebody. */
-  buzz:{long:.17,high:.084},
+  buzz:{long:.15,high:.084},
   /** Out of whatever it hides in. */
-  hidden:{long:.2,high:.11},
+  hidden:{long:.15,high:.095},
   /** Straight up, over the hot sand of Vesper. */
-  high:{long:.25,high:.155},
+  high:{long:.17,high:.125},
 } satisfies Record<string, Hold>;
 export type HoldName = keyof typeof HOLDS;
 
@@ -42,6 +42,16 @@ const settled=(winding?: Winding | null) => winding && !winding.done ? smoothste
 export function raiseRattle({motion}: {motion: SnakeMotion},finish?: string | null): Tail {
   const {layer,TL,P,affect,sig,bodyLen}=motion, sun=finish==="vesper-sun";
   const tail: Tail={hold:sun ? "high" : "up",up:false,always:sun,shakes:false,calm:false};
+  // Where two parts of the body lie across each other, the rig lays the front one on top. A rattle that stands
+  // up beside the next turn of the coil is no part to lie on, or the whole coil would climb up after it.
+  const contact=motion.selfContact.bind(motion);
+  let stands=sig.length;
+  motion.selfContact=() => {
+    const from=stands, away=motion.px.slice(from);
+    for (let i=from; i<sig.length; i++) motion.px[i]=1e6+i*TL;
+    contact();
+    motion.px.set(away,from);
+  };
   const pose=layer.update.bind(layer), now={...HOLDS[tail.hold],shake:0,up:0};
   let time=0;
   layer.update=dt => {
@@ -56,9 +66,11 @@ export function raiseRattle({motion}: {motion: SnakeMotion},finish?: string | nu
     now.up=Math.max(lies,now.up-(tail.up ? 0 : dt*2.5));
     const up=tail.always ? 1 : Math.max(0,now.up);
     const {often,far}=tail.calm ? SWAYS : SHAKES, side=now.shake*far*Math.sin(time*often*2*Math.PI);
+    stands=sig.length;
     for (let i=sig.length-1; i>=0; i--) {
       const end=1-(bodyLen-sig[i]!)/(now.long*TL);
       if (end<=0) break;
+      if (up*end>.25) stands=i;
       P.lift[i]=Math.max(P.lift[i]!,up*now.high*TL*end*end);
       affect[i]=Math.max(affect[i]!,up*end);
       if (i<P.dyaw.length) P.dyaw[i]!+=up*side*smoothstep(end,.45,1);

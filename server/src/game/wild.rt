@@ -408,6 +408,11 @@ impl Actor {
             self.b.jump_until = now + 500.0;
             return Step::Bite;
         }
+        // Nobody unwinds fifteen meters for a hiker who has stepped back.
+        if spot.giant() && ((gap > LUNGE && self.aim.is_none()) || called > spot.patience) {
+            self.lie_low();
+            return Step::Wait;
+        }
         let limit = if !underground {
             4.5
         } else if spot.pursues {
@@ -428,11 +433,7 @@ impl Actor {
         if called < 500.0 {
             return Step::Wait;
         }
-        // A giant is as wide as a cabin's porch. It coils at arm's length, and
-        // its bite comes out of the coil, which stays where it is.
-        let giant = spot.giant();
-        let commit = if giant { LUNGE - 0.2 } else { COMMIT };
-        if gap > commit && self.aim.is_none() {
+        if gap > COMMIT && self.aim.is_none() && !spot.giant() {
             self.b.stance = Stance::Crawl;
             let ahead = pt(at.x + face.x * 0.75, at.z + face.z * 0.75);
             let cut_off = underground && now - moved_at < 260.0 && clear_path(self.b.at, ahead);
@@ -446,7 +447,9 @@ impl Actor {
         if now - since < spot.windup {
             return Step::Wait;
         }
-        let lands = if giant {
+        // The neck of a giant is longer than its red ring is wide. It bites out
+        // of its coil, which stays where it is.
+        let lands = if spot.giant() {
             self.b.face = pt(aim.x - self.b.at.x, aim.z - self.b.at.z);
             aim
         } else {

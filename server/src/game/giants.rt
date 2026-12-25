@@ -11,12 +11,13 @@ use super::book::GIANT;
 use super::state::{Actor, Game, Key, Player, Spot, Stance};
 use super::tracking::clear_path;
 use super::util::{dist, pt, Pt};
+use super::wild::LUNGE;
 use super::worlds::of;
 
 /// From this near, a giant looks at whoever comes, in meters.
 const LOOKS: f64 = 14.0;
-/// It goes for a hiker who is this near. Farther out, it only warns them.
-pub const GOES: f64 = 4.4;
+/// It goes for a hiker inside its red ring. Farther out, it only warns them.
+pub const GOES: f64 = LUNGE;
 /// It keeps its rattle going with a new shake this often.
 const SHAKES_MS: f64 = 1500.0;
 /// Those who hear it are told again after this long.
@@ -254,7 +255,7 @@ mod tests {
         pass(&mut game, 4.0);
         assert_eq!(game.player(1).unwrap().foot.bites, 1);
         let bit = giant(&game, &den).unwrap();
-        assert!(matches!(bit.b.stance, Stance::Coil) && dist(bit.b.at, den.at) < 2.5, "{:?}", bit.b.at);
+        assert!(matches!(bit.b.stance, Stance::Coil) && bit.b.at == den.at, "{:?}", bit.b.at);
         // The hiker steps back and stays in sight.
         stand(&mut game, &den, way, 9.0);
         pass(&mut game, 20.0);

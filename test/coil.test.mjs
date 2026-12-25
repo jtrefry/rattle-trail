@@ -85,11 +85,30 @@ test("a coiled snake of every size holds up its rattle, and a hiker sees it from
       assert.ok(sides.filter(share=>share>.4).length>=11,`size ${size}, seed ${seed}, ${what}: from the sides it shows ${sides}`);
     };
     pose({});
-    look("at rest",finish ? .15 : .055);
+    look("at rest",finish ? .11 : .055);
     pose({rattled:true});
     look("rattling",finish ? .1 : .07);
     pose({hidden:true});
     look("hidden",.09);
+  }
+});
+
+/** The share of its body that lies on the ground. */
+const lying=({motion:{py,r,TL}})=>Array.from(py).filter((up,i)=>up-r[i]<.012*TL).length/py.length;
+
+test("a raised rattle leaves the coil on the ground, however it turns",async()=>{
+  for (const size of [1,4.6]) for (const seed of [7,31]) for (const finish of [undefined,"vesper-sun"]) {
+    const animal=await lay(size,"light",{markSeed:seed,finish}), actor={animal,targetX:0,targetZ:0};
+    const look=(what,least)=>{
+      const share=lying(animal), {x,z}=coil(animal);
+      assert.ok(share>least,`size ${size}, ${finish}, ${what}: only ${share.toFixed(2)} of it is on the ground`);
+      assert.ok(Math.hypot(x,z)<.13*animal.motion.TL,`size ${size}, ${finish}, ${what}: it lies ${Math.hypot(x,z).toFixed(2)} m beside its place`);
+    };
+    look("at rest",.6);
+    for (const turn of [0,2.5,-1]) {
+      for (let i=0;i<480;i++) poseTrailSnake(actor,{facingX:Math.sin(turn),facingZ:Math.cos(turn),jumping:false,jumpUntil:0,stance:"coil",rattled:true},1/60);
+      look("turned by "+turn,.45);
+    }
   }
 });
 
