@@ -8,6 +8,7 @@
 
 use json::{FromJson, ToJson};
 
+use super::names::called;
 use super::legend::{pay, Profile};
 use super::moments::Gives;
 use super::out::{array, Out};
@@ -483,7 +484,7 @@ impl Game {
         }
         self.keep_parcels();
         let own = self.player(key).map_or(false, |player| player.account == parcel.from);
-        self.notice(key, &if own { "Just where you left it".to_owned() } else { format!("{} left this, for whoever needed it", parcel.name) });
+        self.notice(key, &if own { "Just where you left it".to_owned() } else { format!("{} left this, for whoever needed it", called(&parcel.name, "Another hiker")) });
         self.thank_for(&parcel, key);
     }
 
