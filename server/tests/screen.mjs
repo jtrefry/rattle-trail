@@ -67,6 +67,9 @@ const BUSY=`const you=view.you, at=you.legend;
 const SNAKE=`view.snakes.push({id:"near",x:you.x+3,z:you.z-3,facingX:-1,facingZ:1,stance:"coil",jumping:false,jumpUntil:0,hidden:false,rattled:true,eating:false,palette:"brown",pattern:"diamond",stage:"adult",rattleCount:7});
   view.canFork=true;`;
 const LOW=`you.there.gauge.air=70;`;
+/** At a ring that leads to many worlds, beside a friend who has been to all of them. */
+const RING=`you.ring=["Vesper","Plume","Thaw","Umbra","Hither","Yon"].map((name,i)=>({to:name.toLowerCase(),name,open:i<5,here:i%3,kit:true}));
+  you.company={id:"friend",name:"Juniper Wells",part:"guide",tied:false};`;
 const messages=all=>all.filter(({name})=>/^(moment|tip|biter)$/.test(name));
 
 let errors=()=>[];
@@ -100,6 +103,17 @@ try {
       // On a wide screen the hiker is in the middle, with their head at two fifths of the way down.
       if (width>=1000) for (const box of messages(busy)) assert.ok(box.bottom<=height*.4,`${name}: ${box.name} covers the hiker`);
       for (const box of busy) assert.ok(box.left>=0 && box.top>=0 && box.right<=width && box.bottom<=height,`${name}: ${box.name} is cut off`);
+      await change(BUSY+RING);
+      await until("the ring",()=>page.run(`document.querySelectorAll("#doors .stone").length===6`));
+      for (const news of NEWS) await tell(news);
+      await wait(300);
+      const ring=await see();
+      if (width<=800 || height<=500) assert.equal(messages(ring).length,0,`${name}: messages wait while somebody picks a stone`);
+      await page.picture(`${where}-${width}-ring`);
+      for (const [i,box] of ring.entries()) for (const other of ring.slice(i+1))
+        assert.ok(!over(box,other),`${name}, at a ring: ${box.name} covers ${other.name}`);
+      for (const box of ring) assert.ok(box.left>=0 && box.top>=0 && box.right<=width && box.bottom<=height,`${name}, at a ring: ${box.name} is cut off`);
+      await change(BUSY);
       for (const [what,code] of Object.entries(dangers)) {
         await change(BUSY+code);
         await danger(true);

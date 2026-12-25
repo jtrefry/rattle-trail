@@ -29,6 +29,8 @@ flowchart LR
 ## Rules
 
 - **In danger the middle is clear.** Danger is air of less than 20 seconds more than the way home takes, a snake within 8 meters, or one that rattles or is about to lunge within 12. A snake player is busy while a hiker is within 8 meters. It lasts a second and a half longer than its cause. The middle is the middle half of the width and the middle third of the height.
+- **At a ring on a phone, messages wait too.** The choices need the room. With one choice there is room for both.
+- **How to make a find safe is said in one place.** `how_to_bank` in `server/src/game/legend.rt` says it, for a hiker or a snake, at home or away. The panel, the journal, and a full pack all repeat its words.
 - **Messages wait.** What was cut off comes back, unless it was nearly read. News of an event that is over, or of another world, is dropped.
 - **A tip goes last,** after everything that has just happened. It goes by itself, and is read once in a player's life: their record remembers it, whatever screen they play on. It is about the world they are in, and a test looks for the valley's words in the tips of the others. **Show the tips again**, in How to play, begins over.
 - **The same news twice is one card** with a number on it. Everybody who speaks has one card.

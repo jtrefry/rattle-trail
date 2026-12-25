@@ -196,8 +196,8 @@ fn beside(world: &World, ring: &Ring) -> &'static str {
 }
 
 impl Next {
-    /// In plain words.
-    pub fn text(self, profile: &Profile) -> String {
+    /// In plain words. `bank` is how they make a find safe where they are.
+    pub fn text(self, profile: &Profile, bank: &str) -> String {
         // A hint is written to be read on its own world's page.
         let there = |world: &World, hint: &str| {
             if world.far.is_none() || hint.contains(world.name.trim_start_matches("The ")) {
@@ -207,7 +207,7 @@ impl Next {
         };
         match self {
             Next::Find => "Walk a trail, and look for a glint at the foot of a pine.".to_owned(),
-            Next::Bank => "Carry what you found to a cabin, or out through a far gate.".to_owned(),
+            Next::Bank => format!("What you find is yours for good once it is safe. {bank}."),
             Next::Cross => "Cross the valley, from the west trailheads to a gate in the east.".to_owned(),
             Next::Craft => "You have learned something. Choose what, under trail craft.".to_owned(),
             Next::Look if profile.places.is_empty() => "The caves and fords have names. Go and see them.".to_owned(),
@@ -344,7 +344,7 @@ mod tests {
         let mut told = Vec::new();
         loop {
             let step = next(&profile, far);
-            let text = step.text(&profile);
+            let text = step.text(&profile, "Bank it");
             assert!(!text.is_empty() && text.len() < 260, "{text}");
             for world in WORLDS.iter().filter(|world| world.far.is_some() && !open_to(world, &profile)) {
                 assert!(!text.contains(world.name) && !step.page().contains(world.id), "{} is named too early: {text}", world.name);

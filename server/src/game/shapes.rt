@@ -1390,6 +1390,8 @@ struct Standing {
     /// The rarity of each find carried.
     satchel: Vec<f64>,
     room: f64,
+    /// How they make their finds safe where they are, in so many words.
+    bank: String,
     /// Finds in sight: id, x, z, rarity, and which one.
     glints: Vec<(f64, f64, f64, f64, String)>,
     pack: Vec<String>,

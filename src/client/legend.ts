@@ -222,14 +222,12 @@ export function setupLegend({audio,book,atlas,turns,playing}: Tools) {
     }
     const full=mine.satchel.length>=mine.room;
     setText($("satchel-note"),!mine.satchel.length ? "No finds yet · Look for glints" :
-      full ? "Pack full · Bank it" :
-      you.there ? "Carry it home through the ring" :
-      you.role==="hiker" ? "Bank at a cabin or gate" : "Hide or slip into a log to bank");
+      full ? "Pack full · "+mine.bank : mine.bank);
     $("satchel-note").classList.toggle("full",full);
     // Say why a find stays on the ground, which otherwise looks like a fault.
     if (full && performance.now()-lastFull>8000 && mine.glints.some(([,x,z])=>Math.hypot(x-you.x,z-you.z)<1.7)) {
       lastFull=performance.now();
-      toast("lost","Your pack is full",you.role==="hiker" ? "Bank at a cabin or an east gate to make room" : "Hide in cover or slip into a log to make room");
+      toast("lost","Your pack is full",mine.bank+", and there is room again");
     }
     const omen=view.omen && omenLine(view.omen,you,yaw);
     $("omen").hidden=!omen;

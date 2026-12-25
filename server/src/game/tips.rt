@@ -50,7 +50,7 @@ static TIPS: [Tip; 21] = [
     Tip { role: HIKER, ..tip("hiker", "arrive", Where::Valley, "Look for glints", "A glint is a find above a glowing ring. More appear as you reach new ground. Walk over one to put it in your pack. It is yours for good once you bank it.") },
     Tip { role: SNAKE, ..tip("snake", "arrive", Where::Anywhere, "Hunt from cover", "Hide in the brush and wait. When a hiker comes close, press Space or tap Bite. Walk over glints to collect finds too.") },
     Tip { role: HIKER, ..tip("find-hiker", "find", Where::Valley, "In your pack", "Step inside a cabin or reach an east gate to bank it. There is a cabin on each side of the river.") },
-    Tip { role: SNAKE, ..tip("find-snake", "find", Where::Valley, "In your pack", "Press Hide in cover, or F at a hollow log, to bank it.") },
+    Tip { role: SNAKE, ..tip("find-snake", "find", Where::Anywhere, "In your pack", "Press Hide in cover to bank it. At home a hollow log will do as well: press F there.") },
     tip("bank", "bank", Where::Valley, "Safely banked", "These finds are yours for good. Open your journal to see your collections."),
     tip("nerve", "nerve", Where::Anywhere, "Your nerve is rising", "The longer you carry your finds, the more they are worth: up to three times as much."),
     Tip { role: HIKER, ..tip("warning", "warning", Where::Anywhere, "That rattle is a snake", "Look for the coil, and step aside when it strikes.") },
@@ -59,7 +59,7 @@ static TIPS: [Tip; 21] = [
     tip("rank", "rank", Where::Anywhere, "You ranked up", "You have a craft point. Spend it in the journal, under Camp. It helps from your next run."),
     // What every far world has in common.
     Tip { role: HIKER, ..tip("air", "air", Where::Far, "This is your air", "The mark on the bar is the way home. While the bar is longer than that, you can walk back.") },
-    tip("find-far", "find", Where::Far, "In your pack", "It is yours for good once you have carried it home through the ring."),
+    Tip { role: HIKER, ..tip("find-far", "find", Where::Far, "In your pack", "It is yours for good once you have carried it home through the ring.") },
     Tip { role: HIKER, ..tip("bite-far", "bite", Where::Far, "Snakebite", "The third bite sends you home. A quarter of your finds go with you, and the rest wait where you fell.") },
     // The one thing that is different about each.
     tip("vesper", "arrive", Where::On("vesper"), "The sun stays where it is", "West of here you burn, and east of here you freeze. Everything alive is in the strip between, and so should you be."),

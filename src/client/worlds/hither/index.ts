@@ -15,8 +15,9 @@ import { cover, CURTAIN, LAGOON, lagoonward, lilies, NEST, plants, STOOD, stands
 import { curtain, familyStone, lateShift } from "./family.ts";
 import { bedsOf, greenDots, keepersOf } from "./gardens.ts";
 import { handle } from "./handle.ts";
-import { bigLamp, LAMP } from "./lamp.ts";
+import { bigLamp } from "./lamp.ts";
 import { lightLamps } from "./lamps.ts";
+import { LAMP } from "./places.ts";
 import { garden, looker, makesRoom, postSnail } from "./life.ts";
 import { noticeStone } from "./notes.ts";
 import { nestStone, penPals } from "./penpals.ts";

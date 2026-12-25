@@ -23,10 +23,11 @@ export function slotsOf(finds: number[],room: number): ("packed" | number[])[] {
   return Array.from({length:SLOTS},(_,i)=>i<packed ? "packed" as const : finds.slice((i-packed)*EACH,(i-packed+1)*EACH));
 }
 
-export function packNote(finds: number,room: number,seeds: string[]=[]): string {
+/** What is in the pack. `bank` is how to make it safe here, and `seeds` are the worlds that its seeds are from. */
+export function packNote(finds: number,room: number,bank: string,seeds: string[]=[]): string {
   if (!room && !finds) return "All kit · No room for finds";
   // What is left to do with it comes first.
-  if (finds>=room) return "Pack full · Carry it home";
+  if (finds>=room) return "Pack full · "+bank;
   if (seeds.length) return "Seeds from "+seeds.join(" and ");
   return finds ? finds+(finds===1 ? " find" : " finds")+" · Room for "+(room-finds) : "No finds yet · Room for "+room;
 }
@@ -44,12 +45,12 @@ export function drawFarPanel(you: You,world: Realm | null) {
     }
   }
   if (!mine) return;
-  const key=[mine.room,...mine.satchel,...mine.seeds ?? []].join();
+  const key=[mine.room,mine.bank,...mine.satchel,...mine.seeds ?? []].join();
   if ($("slot-row").dataset.key===key) return;
   $("slot-row").dataset.key=key;
   $("slot-row").replaceChildren(...slotsOf(mine.satchel,mine.room).map(slot=>
     slot==="packed" ? make("i","packed") : make("i","","",...slot.map(rarity=>make("b","rarity-"+rarity)))));
-  setText($("slot-note"),packNote(mine.satchel.length,mine.room,mine.seeds ?? []));
+  setText($("slot-note"),packNote(mine.satchel.length,mine.room,mine.bank,mine.seeds ?? []));
   // It is only on the screen while there is something to do about it.
   $("slot-note").className=mine.satchel.length>=mine.room ? "full" : mine.seeds?.length ? "" : "aloud";
 }

@@ -136,7 +136,7 @@ let rings = false;
 let home: Home | null = null;
 const book = createBook();
 /** Messages for the middle of the screen take turns, and wait for a calm moment. */
-const turns = createTurns(), calm = createCalm();
+const turns = createTurns(), calm = createCalm(), small = matchMedia("(max-width:800px),(max-height:500px)");
 const atlas = setupAtlas({book,way:to=>far.way(to),notes:page=>legend.notes(page),first:(world,name)=>legend.first(world,name),kinds:()=>legend.data()?.kinds ?? []});
 const far = setupFar({
   send,audio,realm:()=>world?.realm() ?? null,expect:id=>world?.expect(id),item:id=>legend.item(id),
@@ -1493,9 +1493,11 @@ function say(you: You) {
   if (document.querySelector("dialog[open]")) return;
   const now=performance.now(), danger=calm(now,inDanger(you,view));
   play.classList.toggle("careful",danger);
-  turns.tick(now,danger);
-  legend.drawCards(now,danger);
-  names.tick(now,you.there?.id ?? "valley",you,world?.yaw() ?? 0,danger,!$("moment").hidden || !$("tip").hidden);
+  // On a phone the choices at a ring need the room, so everything else comes after them.
+  const held=danger || (small.matches && !$("doors").hidden && $("doors").childElementCount>1);
+  turns.tick(now,held);
+  legend.drawCards(now,held);
+  names.tick(now,you.there?.id ?? "valley",you,world?.yaw() ?? 0,held,!$("moment").hidden || !$("tip").hidden || !$("biter").hidden);
 }
 
 function frame() {
