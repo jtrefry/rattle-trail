@@ -16,7 +16,7 @@ mod tests {
     use crate::game::trail::Known;
     use crate::game::util::{dist, pt, Pt, Rng};
     use crate::game::worlds::valley::{at_range, CABINS};
-    use crate::game::worlds::{of, World, WORLDS};
+    use crate::game::worlds::{of, Door, World, WORLDS};
 
     /// How long a snake stays on a staff, and how fast a hiker walks where
     /// there is no trail.
@@ -86,7 +86,9 @@ mod tests {
                 stand(game, pt((shaft.from.west + shaft.from.east) / 2.0, (shaft.from.north + shaft.from.south) / 2.0));
                 ask(game, "{\"type\":\"shaft\"}");
             } else {
-                let ring = step[0].rings.iter().find(|ring| ring.doors.iter().any(|door| door.to == step[1].id)).unwrap();
+                let visits = &game.player(1).unwrap().run.visits;
+                let leads = |door: &Door| door.to == step[1].id && (!door.shortcut || visits.contains_key(door.to));
+                let ring = step[0].rings.iter().find(|ring| ring.doors.iter().any(leads)).unwrap();
                 stand(game, ring.at);
                 ask(game, &format!("{{\"type\":\"ring\",\"to\":\"{}\"}}", step[1].id));
             }
@@ -148,6 +150,16 @@ mod tests {
                 let first = world.moments.iter().find(|other| other.id == *id).unwrap();
                 have(game, world, first);
             }
+            if let When::Owns(item) | When::Packed(item) = when {
+                // Somebody gives it away, or the trader has it.
+                let giver = WORLDS.into_iter().find_map(|other| {
+                    let gives = |moment: &&'static Moment| matches!(moment.gives, Gives::Item(id) if id == *item);
+                    other.moments.iter().find(gives).map(|moment| (other, moment))
+                });
+                if let Some((other, moment)) = giver {
+                    have(game, other, moment);
+                }
+            }
             if let When::Visits(count) = when {
                 while game.player(1).unwrap().run.visits.get(world.id).copied().unwrap_or(0.0) < *count {
                     travel(game, WORLDS[0]);
@@ -199,7 +211,9 @@ mod tests {
             };
             if had {
                 if game.player(1).unwrap().carry.is_some() {
+                    game.now += 2000.0;
                     ask(game, "{\"type\":\"staff\"}");
+                    assert!(game.player(1).unwrap().carry.is_none(), "it would not let go");
                 }
                 return;
             }

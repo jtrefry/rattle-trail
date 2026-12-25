@@ -68,7 +68,7 @@ pub fn filled(used: f64, now: f64, dusk: f64) -> bool {
 pub static WORLD: World = World {
     id: "hither",
     name: "Hither",
-    open: false,
+    open: true,
     ground: Area { west: X - 140.0, east: X + 540.0, north: -150.0, south: 98.0 },
     walls: Walls::Open(Site::Hither),
     cave: false,

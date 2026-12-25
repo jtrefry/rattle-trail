@@ -28,7 +28,7 @@ const POST: Pt = at(470.0, -20.0);
 pub static WORLD: World = World {
     id: "yon",
     name: "Yon",
-    open: false,
+    open: true,
     ground: Area { west: X - 140.0, east: X + 550.0, north: -150.0, south: 150.0 },
     walls: Walls::Open(Site::Yon),
     cave: false,

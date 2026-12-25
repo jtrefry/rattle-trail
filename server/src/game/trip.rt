@@ -177,6 +177,10 @@ impl Game {
             return;
         }
         if !opens(player, door) {
+            let brewed = player.run.tonics.iter().any(|id| id == door.tonic);
+            if brewed || door.tonic.is_empty() {
+                return self.notice(key, "The ring is cold. It only knows the way for people who have been there");
+            }
             let need = tonic_by(door.tonic).map_or("", |tonic| tonic.name);
             return self.notice(key, &format!("The ring is cold. It is waiting for something: {need}"));
         }

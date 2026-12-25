@@ -44,7 +44,7 @@ const WEST: Pt = at(-NOTES, 0.0);
 pub static WORLD: World = World {
     id: "hall",
     name: "The hallway",
-    open: false,
+    open: true,
     ground: Area { west: X - LENGTH / 2.0 - SPARE, east: X + LENGTH / 2.0 + SPARE, north: -HALF, south: HALF },
     walls: Walls::Open(Site::Hall),
     cave: false,
