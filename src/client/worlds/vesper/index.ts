@@ -53,7 +53,7 @@ export const vesper: Painter={
     shares(x,z,steep,share) {
       const east=x-X+22*noise(x/30,z/30), mild=rise(-300,-170,east)*(1-rise(120,230,east)), trees=wood(x,z), rough=noise(x/5.3,z/5.3)+.5*noise(x/1.9,z/1.9);
       // Sand gathers where it is flat, and leaves lie wherever a tree has dropped them.
-      share[1]=mild*rise(-.35,.45,.8*noise(x/13+5,z/13)+.45*rough+1.2*steep+.25*trees);
+      share[1]=mild*rise(-.62,.22,.8*noise(x/13+5,z/13)+.45*rough+1.2*steep+.25*trees);
       share[2]=1.5*mild*(trees*rise(-.7,.35,rough)+.8*rise(.35,.8,noise(x/17-9,z/17)+.3*rough));
       share[3]=1.6*rise(90,240,east+38*rough)+2*glassy(x,z);
       share[0]=.25+.75*(1-mild)*(1-rise(110,230,east));
@@ -62,7 +62,7 @@ export const vesper: Painter={
   // The pictures have their own colors. This is what the place does to them.
   soil(x,z,color) {
     const east=x-X+22*noise(x/30,z/30), away=Math.hypot(x-STAIR.x,z-STAIR.z), water=wet(x,z), ice=glassy(x,z);
-    color.setScalar(.98).lerp(WARM,rise(110,330,-east));
+    color.setScalar(.86).lerp(WARM,rise(110,330,-east));
     if (away<STEPS*STEP_WIDE) color.setHex(away%STEP_WIDE<.22 ? 0x6b4030 : 0xe09a70);
     if (water) color.lerp(MUD,rise(-.05,.3,water));
     if (ice) color.lerp(GLASS,ice);
