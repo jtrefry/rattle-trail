@@ -7,7 +7,7 @@
 import * as THREE from "three";
 import { rise, speck } from "../painter.ts";
 import type { Now, Stage } from "../painter.ts";
-import { ROCK } from "./land.ts";
+import { buildBowl, ROCK } from "./bowl.ts";
 import { clock, heard, shade } from "./waves.ts";
 import type { Cry } from "./waves.ts";
 
@@ -23,34 +23,24 @@ const PIECE=[D,F,A,A, G,F,G,A, F,E,D,E, F,A,HIGH_D,HIGH_D, C,A,G,A, B,A,G];
 const PAUSE=5;
 const REST_OF_IT=[E, F,E,D,A, D/2];
 
-/** Four rows, with a way in from the north. */
-const SEATS=[8,11,14,17].flatMap((many,row)=>Array.from({length:many},(_,i)=>{
-  const turn=.42+(2*Math.PI-.84)*(i+.5*(row%2))/(many-.5)+Math.PI, away=6.3+3*row;
-  return {x:ROCK.x+away*Math.sin(turn),z:ROCK.z+away*Math.cos(turn),turn};
-}));
-
-/** Many of one shape, one at each seat. */
-function atEachSeat(geometry: THREE.BufferGeometry,material: THREE.Material,each=1) {
-  const mesh=new THREE.InstancedMesh(geometry,material,SEATS.length*each);
-  mesh.frustumCulled=false;
-  return mesh;
-}
-
-export function buildConcert({group,height,sound}: Stage) {
-  const worn=new THREE.Group(), players=new THREE.Group(), spot=new THREE.Object3D(), tint=new THREE.Color();
-  const dents=atEachSeat(new THREE.CircleGeometry(.42,18),heard(0x4a4254)), rims=atEachSeat(new THREE.TorusGeometry(.44,.06,5,18),heard(0xa79bae));
-  worn.add(dents,rims);
+export function buildConcert(stage: Stage) {
+  const {group,height,sound}=stage, SEATS=buildBowl(stage);
+  /** Many of one shape, one at each seat. */
+  function atEachSeat(geometry: THREE.BufferGeometry,material: THREE.Material,each=1) {
+    const mesh=new THREE.InstancedMesh(geometry,material,Math.max(1,SEATS.length*each));
+    mesh.frustumCulled=false;
+    return mesh;
+  }
+  const players=new THREE.Group(), spot=new THREE.Object3D(), tint=new THREE.Color();
   const RINGS=5, coils=[.34,.25,.16].map(wide=>atEachSeat(new THREE.TorusGeometry(wide,.085,7,18),heard(0xffffff,{roughness:.7})));
   const necks=atEachSeat(new THREE.CylinderGeometry(.05,.075,.5,7),heard(0xffffff,{roughness:.7})), heads=atEachSeat(new THREE.SphereGeometry(.1,10,8),heard(0xffffff,{roughness:.7}));
   const glow=new THREE.MeshBasicMaterial({color:0xffffff,fog:false}), rattles=atEachSeat(new THREE.SphereGeometry(1,8,6),glow,RINGS);
   players.add(...coils,necks,heads,rattles);
-  group.add(worn,players);
+  group.add(players);
   SEATS.forEach(({x,z},i)=>{
     spot.position.set(x,height(x,z)+.06,z);
     spot.rotation.set(-Math.PI/2,0,0);
     spot.updateMatrix();
-    dents.setMatrixAt(i,spot.matrix);
-    rims.setMatrixAt(i,spot.matrix);
     coils.forEach((coil,k)=>{
       spot.position.y=height(x,z)+.12+.12*k;
       spot.updateMatrix();
@@ -70,7 +60,6 @@ export function buildConcert({group,height,sound}: Stage) {
     tick(now: Now) {
       const dark=shade(now), away=Math.hypot(now.focus.x-ROCK.x,now.focus.z-ROCK.z);
       players.visible=dark>.05 && away<130;
-      worn.visible=away<130;
       if (!players.visible) return;
       const encore=now.there.scenes.find(one=>one.id==="encore");
       const offended=!encore && performance.now()/1000-offendedAt<OFFENDED;

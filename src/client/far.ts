@@ -397,11 +397,12 @@ function makeTile(i: number,j: number,painter: Painter,trails: [number, number, 
   const shape=new THREE.PlaneGeometry(TILE,TILE,CELLS,CELLS);
   shape.rotateX(-Math.PI/2);
   const at=shape.attributes.position!, normal=shape.attributes.normal!, side=TILE/CELLS, way=new THREE.Vector3();
+  const lies=(x: number,z: number)=>painter.height(x,z)-(painter.under?.(x,z) ?? 0);
   for (let n=0;n<at.count;n++) {
     const x=at.getX(n)+x0+TILE/2, z=at.getZ(n)+z0+TILE/2;
-    at.setY(n,painter.height(x,z));
+    at.setY(n,lies(x,z));
     // From the world and not from this square, so that no seam shows.
-    way.set(painter.height(x-side,z)-painter.height(x+side,z),2*side,painter.height(x,z-side)-painter.height(x,z+side)).normalize();
+    way.set(lies(x-side,z)-lies(x+side,z),2*side,lies(x,z-side)-lies(x,z+side)).normalize();
     normal.setXYZ(n,way.x,way.y,way.z);
   }
   shape.computeBoundingSphere();

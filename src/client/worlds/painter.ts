@@ -12,6 +12,8 @@ import type { Place } from "../music.ts";
 export interface Painter {
   /** How high the ground is. It is only for show: the server's world is flat. */
   height(x: number, z: number): number;
+  /** How far under that the loose ground lies, where `build` has laid something else to walk on. */
+  under?(x: number, z: number): number;
   /** Set `color` to the color of the ground. A world without it lays a floor of its own. */
   soil?(x: number, z: number, color: THREE.Color): void;
   /** The pictures it is covered in, by the names of the files in `public/surfaces/`. See `surfaces.ts`. */

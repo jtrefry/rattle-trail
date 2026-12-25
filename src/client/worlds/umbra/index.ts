@@ -10,7 +10,8 @@ import type { Now, Painter, Stage } from "../painter.ts";
 import { limb, matte, put, rock, venomCup } from "../props.ts";
 import { buildConcert } from "./concert.ts";
 import { finds } from "./finds.ts";
-import { cover, dusk, mossy, paint, plants, pondward, ROCK, shards, SHARDS } from "./land.ts";
+import { bowl, ROCK, under } from "./bowl.ts";
+import { cover, dusk, mossy, paint, plants, pondward, shards, SHARDS } from "./land.ts";
 import { beatRattles, hush, lightRattle, mock, tapper, vent } from "./life.ts";
 import { buildSky, starward, sunward } from "./sky.ts";
 import { cry, heard, makeEars, makeWaves, QUIET, shade, X } from "./waves.ts";
@@ -21,11 +22,9 @@ function height(x: number,z: number) {
   const east=x-X, rock=Math.hypot(x-ROCK.x,z-ROCK.z), top=Math.hypot(x-OVERLOOK.x,z-OVERLOOK.z);
   const calm=rise(6,18,Math.hypot(east,z))*rise(20,36,rock)*rise(7,20,top);
   const roll=2.1*hills(east/48,z/48)*calm;
-  // The Concert Ground is a bowl, with a step for each row.
-  const bowl=rock<32 ? 1.9*rise(4,26,rock)+.35*Math.floor(THREE.MathUtils.clamp((rock-5)/3,0,4)) : 3.3*(1-rise(32,52,rock));
   const climb=15*rise(350,496,east), cliff=19*rise(0,15,CLIFF-east);
   const pond=pondward(x,z);
-  return roll*rise(1.1,2.2,pond)-.7*(1-rise(.7,1.12,pond))+bowl+climb+cliff+(rock<1 ? .6 : 0);
+  return roll*rise(1.1,2.2,pond)-.7*(1-rise(.7,1.12,pond))+bowl(x,z)+climb+cliff;
 }
 
 const ASH=new THREE.Color(0x9189a3), LICHEN=new THREE.Color(0xa99a63), MOSS=new THREE.Color(0x46605e), GLASS=new THREE.Color(0x65719f), BASALT=new THREE.Color(0x4f4b68), WORN=new THREE.Color(0xa99daf);
@@ -34,7 +33,8 @@ const sky=new THREE.Color(), horizon=new THREE.Color(), bounce=new THREE.Color()
 const fade=(into: THREE.Color,day: number,dark: number,share: number)=>into.setHex(day).lerp(night.setHex(dark),share);
 
 export const umbra: Painter={
-  height,
+  height, under,
+  pictures:["umbra-seat","umbra-seat-bump","umbra-cliff","umbra-cliff-bump"],
   soil(x,z,color) {
     const east=x-X, grain=1+.24*hills(x/4,z/4);
     color.copy(ASH).lerp(LICHEN,.75*rise(.12,.4,hills(x/21+40,z/21,3)));
@@ -42,7 +42,7 @@ export const umbra: Painter={
     color.lerp(MOSS,1-rise(30,42,Math.hypot(x-QUIET.x,z-QUIET.z)+6*noise(x/7,z/7)));
     color.lerp(GLASS,1-rise(20,32,Math.hypot(x-SHARDS.x,z-SHARDS.z)+5*noise(x/6,z/6)));
     const rock=Math.hypot(x-ROCK.x,z-ROCK.z);
-    if (rock<24) color.lerp(WORN,1-rise(18,24,rock)).multiplyScalar(rock>5 && (rock-5)%3<.4 ? .72 : 1);
+    if (rock<34) color.lerp(WORN,.7*(1-rise(20,34,rock+4*noise(x/4,z/4))));
     color.multiplyScalar(grain);
   },
   trail:0xcfc4c9,
@@ -84,11 +84,9 @@ export const umbra: Painter={
     },
     pipe:()=>pipe(false),
     "door-pipe":()=>pipe(true),
-    rock() {
-      const one=new THREE.Group();
-      put(one,new THREE.CylinderGeometry(1.2,1.42,1.3,22),heard(0xc9bfcc,{roughness:.55},1.4),0,-.66,0);
-      return one;
-    },
+    // The bowl draws these itself: see `bowl.ts`.
+    rock:()=>new THREE.Group(),
+    hollow:()=>new THREE.Group(),
     notices() {
       const one=new THREE.Group(), slate=heard(0x35313f,{},1.2), chalk=heard(0xe8e2d2,{},2);
       [[-.75,1.05,-.12],[0,1.3,.02],[.75,.95,.14]].forEach(([x,tall,lean],k)=>{

@@ -45,6 +45,41 @@ const QUIET: Pt = at(208.0, 98.0);
 const ROCK: Pt = at(300.75, 60.75);
 const OVERLOOK: Pt = at(510.0, -60.0);
 
+/// The Concert Ground: how many hollows each row has, how far out the first
+/// row is, and how far it is from one row to the next. People walk in from
+/// the north, so there are none within this much of it, in radians.
+const ROWS: [i32; 4] = [12, 17, 22, 27];
+const FIRST: f64 = 6.3;
+const ROW: f64 = 2.9;
+const DOOR: f64 = 0.42;
+/// Behind them stands a shell of stone: which way its middle is, half its
+/// length in radians, and how far its foot is from the rock.
+const SHELL: (f64, f64, f64) = (-0.62, 1.6, 22.0);
+
+/// Every place at the Concert Ground, row by row.
+fn seats() -> Vec<Pt> {
+    let mut out = Vec::new();
+    for (row, count) in (0i32..).zip(ROWS) {
+        let away = FIRST + ROW * f64::from(row);
+        for i in 0..count {
+            let turn = (PI - DOOR) * (2.0 * (f64::from(i) + 0.5) / f64::from(count.max(1)) - 1.0);
+            out.push(Pt { x: ROCK.x + away * turn.sin(), z: ROCK.z + away * turn.cos() });
+        }
+    }
+    out
+}
+
+/// Whether the great shell stands here. It is high in the middle and comes
+/// down at both ends.
+fn in_shell(at: Pt) -> bool {
+    let (middle, half, foot) = SHELL;
+    let (dx, dz) = (at.x - ROCK.x, at.z - ROCK.z);
+    let (away, turn) = (dx.hypot(dz), dx.atan2(dz) - middle);
+    let end = 1.0 - turn.sin().atan2(turn.cos()).abs() / half;
+    let tall = 1.0 - (1.0 - (end / 0.62).min(1.0)).powf(2.2);
+    end > 0.03 && away > foot && away < foot + 3.0 + 5.0 * tall
+}
+
 /// Seconds since this turn began.
 fn hour(now: f64) -> f64 {
     let turns = now / (TURN * 1000.0);
@@ -402,6 +437,7 @@ pub fn things() -> Vec<Thing> {
         pipe.size = 1.6 - along.abs() * 0.075;
         out.push(pipe);
     }
+    out.extend(seats().into_iter().map(|at| thing("hollow", at, 0.0)));
     let keep = keep();
     let mut grow = |seed: u32, kind: &'static str, count: u32, over: Area, wide: f64, sizes: (f64, f64)| {
         out.extend(scatter(&Scatter { seed, kind, count, over, wide, sizes }, &TRAILS, &keep, 3.6));
@@ -426,7 +462,7 @@ fn keep() -> Vec<Pt> {
     // The pond by the ring, and the view across it to the giant.
     out.extend((0..8).flat_map(|step| (0..4).map(move |row| at(6.0 + 6.0 * f64::from(step), -26.0 + 7.0 * f64::from(row)))));
     out.extend(MOMENTS.iter().filter_map(|moment| if let At::Here(at) = moment.at { Some(at) } else { None }));
-    for i in 0..60i32 {
+    for i in 0..170i32 {
         let (turn, away) = (f64::from(i) * 2.4, 2.6 * f64::from(i).sqrt());
         out.push(Pt { x: ROCK.x + away * turn.sin(), z: ROCK.z + away * turn.cos() });
     }
@@ -440,6 +476,9 @@ fn keep() -> Vec<Pt> {
 /// Mild, but for the high ground, which freezes while the sun is out. With no
 /// time given, as if it always were.
 pub fn air(at: Pt, now: Option<f64>) -> Air {
+    if in_shell(at) {
+        return Air::Shut;
+    }
     let dark = now.map_or(true, |now| shade(now) > 0.5);
     if dark && at.x - X > HIGH {
         Air::Cold

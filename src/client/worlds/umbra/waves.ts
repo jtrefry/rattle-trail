@@ -8,6 +8,7 @@ import * as THREE from "three";
 import { rise } from "../painter.ts";
 import type { Now, Stage } from "../painter.ts";
 import { grained } from "../props.ts";
+import { surface } from "../surfaces.ts";
 
 /** The server's middle of Umbra. */
 export const X=15000;
@@ -76,6 +77,14 @@ export function heard(color: number,extras: THREE.MeshStandardMaterialParameters
   surface.userData.white=()=>heard(0xffffff,{...extras,vertexColors:true},echo);
   surfaces.set(key,surface);
   return surface;
+}
+
+/** The same, covered in one of this world's pictures, with its bumps. `also` is anything more for its shader. */
+export function clad(picture: string,extras: THREE.MeshStandardMaterialParameters={},echo=1,also?: (shader: THREE.WebGLProgramParametersWithUniforms) => void): THREE.MeshStandardMaterial {
+  const look=new THREE.MeshStandardMaterial({map:surface(picture),normalMap:surface(picture+"-bump",{data:true}),roughness:.9,...extras}), answers=echoes(echo);
+  look.onBeforeCompile=shader=>{ answers(shader); also?.(shader); };
+  look.customProgramCacheKey=()=>"clad"+(also ?? "");
+  return look;
 }
 
 // ---- The rings ----

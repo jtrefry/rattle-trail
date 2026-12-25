@@ -8,6 +8,7 @@ import { blades, leaves } from "../cover.ts";
 import { hills, noise, rise, speck } from "../painter.ts";
 import type { Cover, Model } from "../painter.ts";
 import { crystal, faceted, foliage, limb, put, rock } from "../props.ts";
+import { ROCK } from "./bowl.ts";
 import { echoes, heard, QUIET, X } from "./waves.ts";
 
 const TWO=THREE.DoubleSide;
@@ -15,8 +16,6 @@ const TWO=THREE.DoubleSide;
 export const paint=(extras: THREE.MeshStandardMaterialParameters={},echo=1)=>heard(0xffffff,{vertexColors:true,...extras},echo);
 const model=(fill: (group: THREE.Group) => void): Model=>()=>{ const group=new THREE.Group(); fill(group); return group; };
 
-/** The one bare rock, in the middle of the Concert Ground. */
-export const ROCK={x:X+300.75,z:60.75};
 export const SHARDS={x:X+101,z:-94};
 /** Still water between the ring and the giant. No wind blows here that is not somebody's breath. */
 export const POND={x:X+27,z:-15.5,level:-.18};
@@ -167,7 +166,7 @@ export function cover(): Cover[] {
     shader.fragmentShader="uniform float dusk;\n"+shader.fragmentShader.replace("#include <emissivemap_fragment>","#include <emissivemap_fragment>\ntotalEmissiveRadiance+=diffuseColor.rgb*diffuseColor.rgb*1.5*dusk;");
   };
   /** Not in the water, and not where the snakes sit. */
-  const land=(x: number,z: number)=>rise(.94,1.06,pondward(x,z))*rise(18,23,Math.hypot(x-ROCK.x,z-ROCK.z)), walked=(trail: number)=>rise(.9,2.2,trail);
+  const land=(x: number,z: number)=>rise(.94,1.06,pondward(x,z))*rise(23,29,Math.hypot(x-ROCK.x,z-ROCK.z)), walked=(trail: number)=>rise(.9,2.2,trail);
   const shore=(x: number,z: number)=>rise(.9,1,pondward(x,z))*(1-rise(1.15,1.7,pondward(x,z)));
   const quiet=(x: number,z: number)=>1-rise(30,46,Math.hypot(x-QUIET.x,z-QUIET.z)), glassy=(x: number,z: number)=>1-rise(20,36,Math.hypot(x-SHARDS.x,z-SHARDS.z));
   const plain=(x: number,z: number)=>land(x,z)*(1-quiet(x,z))*(1-.8*glassy(x,z));
