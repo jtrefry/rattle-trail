@@ -6,6 +6,7 @@ import {readFileSync, readdirSync} from "node:fs";
 import test from "node:test";
 import * as THREE from "three";
 import {sightAhead,sightAt} from "../src/client/sights.ts";
+import {valleySights} from "../src/client/worlds/valley/sights.ts";
 import {MINES} from "../src/mines.ts";
 
 const chamber=name=>name.toLowerCase().replaceAll(" ","-");
@@ -35,6 +36,22 @@ test("what the pointer is on is what gets a name",()=>{
   assert.equal(at(400,120,[lake]),undefined);
   // Nothing behind the camera can be pointed at.
   assert.equal(at(400,80,[{...tree,z:10}]),undefined);
+});
+
+test("down in a mine the walls are rock, the way out is daylight, and the rest is the room",()=>{
+  const mine=MINES[1], {x,z}=mine.exit, camera=new THREE.PerspectiveCamera(60,1.6,.1,200);
+  const sights=valleySights(()=>0,{frogs:[],flowers:[],birds:[]},[])({x,z:z-1},{},[]);
+  const at=(px,py,turn)=>{
+    camera.position.set(x,2.4,z-1+(turn ? -3.4 : 3.4));
+    camera.rotation.y=turn;
+    camera.updateMatrixWorld();
+    return sightAt([px,py],sights,camera,1440,900,9)?.what;
+  };
+  assert.equal(at(1200,320,0),"rock-wall");
+  assert.equal(at(240,320,0),"rock-wall");
+  assert.equal(at(720,700,0),"rails");
+  assert.equal(at(720,420,Math.PI),"daylight");
+  assert.ok(sights.some(one=>one.what==="shaft-entrance"));
 });
 
 test("facing something is enough, if it is close",()=>{

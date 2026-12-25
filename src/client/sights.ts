@@ -17,7 +17,7 @@ export interface Sight {
   z: number;
   tall: number;
   wide: number;
-  /** 0 for a thing or a creature. What grows everywhere, 1, comes after those, and a whole place, 2, comes last. */
+  /** 0 for a thing or a creature. What grows everywhere, 1, comes after those, and a whole place, 2, comes last. A room comes after its own walls. */
   rank: number;
 }
 

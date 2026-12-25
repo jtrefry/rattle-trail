@@ -97,7 +97,7 @@ export function setupLegend({audio,book,atlas,turns,playing}: Tools) {
       },
       erase() { $("moment").hidden=true; },
       // Long enough to read.
-      ms:Math.max(3600,1600+55*(detail.length+wobble.length)),
+      ms:Math.max(3600,1600+55*(title.length+detail.length+wobble.length)),
       still,
     });
   }

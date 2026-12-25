@@ -46,9 +46,12 @@ function underground(mine: Mine): Sight[] {
       add("rock-wall",wall.x,wall.z,5,CELL,1.5);
     }
     // A seam is there to be found, and the page about it says so.
-    if (name && !mine.veins.some(vein=>vein.name===name)) add(chamber(name),point.x,point.z,5,CELL,2);
+    if (name && !mine.veins.some(vein=>vein.name===name)) add(chamber(name),point.x,point.z,5,CELL,3);
     if (cave) continue;
-    add("rails",x,z,.3,2,1);
+    for (const step of [-2.4,0,2.4]) {
+      if (open(0,Math.sign(step))) add("rails",x,z+step,.3,2.4,1);
+      if (step && open(Math.sign(step),0)) add("rails",x+step,z,.3,2.4,1);
+    }
     if (!large && !narrow && along!==cross) for (const side of [-2.85,2.85]) add("timbers",x+(along ? side : 0),z+(along ? 0 : side),4.7,.8,1);
     if (!narrow && ((i+j)%2===0 || name)) add("mine-lamp",x+(along ? 2.04 : 0),z+(along ? 0 : 2.04),.7,.6,0,3);
   }

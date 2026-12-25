@@ -32,6 +32,8 @@ const first=`{ const Real=WebSocket; window.WebSocket=class extends Real {
     window.tell(message);
   }); }
 }; }
+/** The page's own clock, which can be hurried. */
+{ const real=performance.now.bind(performance); window.ahead=0; performance.now=()=>real()+window.ahead; }
 window.tell=message=>{ const event=new MessageEvent("message",{data:JSON.stringify(message)}); event.own=true; window.trail.dispatchEvent(event); };`;
 
 const over=(a,b)=>a.left<b.right-1 && b.left<a.right-1 && a.top<b.bottom-1 && b.top<a.bottom-1;
@@ -56,6 +58,8 @@ const NEWS=[
   {type:"biter",owner:null,snake:{palette:"brown",pattern:"diamond"}},
   ...Array.from({length:6},()=>({type:"gain",why:"Sail caught",xp:18,amber:5})),
 ];
+/** How many of these take turns in one place. */
+const MESSAGES=6;
 /** These run in the page, and change what the server says. Somebody is out on a full screen: a bite, finds, an event, and in the valley a torch. */
 const BUSY=`const you=view.you, at=you.legend;
   you.bites=1;
@@ -83,6 +87,9 @@ try {
   const change=code=>page.run(`void (window.change=view=>{ ${code} })`);
   const danger=on=>until(on ? "danger" : "calm",()=>page.run(`document.getElementById("play").classList.contains("careful")===${on}`));
 
+  /** It slides in, and that is over in no time. */
+  const still=()=>page.run(`["moment","tip","biter"].every(id=>!document.getElementById(id).getAnimations().some(one=>one.playState==="running"))`);
+
   /** Look at one place on every screen, in calm and in each of its dangers. */
   async function measure(where,dangers,most=1) {
     for (const [width,height,touch] of SIZES) {
@@ -92,20 +99,31 @@ try {
       await danger(false);
       for (const news of NEWS) await tell(news);
       await until("one message",async()=>messages(await see()).length===1);
+      await until("a card that is still",still);
       // By then somebody has read how to help what ails them.
-      // It slides in. That is over in no time.
-      await until("a card that is still",()=>page.run(`["moment","tip","biter"].every(id=>!document.getElementById(id).getAnimations().some(one=>one.playState==="running"))`));
       await until("names only",()=>page.run(`!document.querySelector("#ails .ail:not(.brief)")`));
-      const busy=await see(), panels=busy.filter(({name})=>!/^toast|^(moment|tip|biter)$/.test(name));
+      let busy=await see();
+      const panels=busy.filter(({name})=>!/^toast|^(moment|tip|biter)$/.test(name));
       const cover=share(panels,width,height);
       console.log(`${name}: ${(100*cover).toFixed(1)}% covered`);
       await page.picture(`${where}-${width}-news`);
       if (width===1000) assert.ok(cover<most,`${name}: ${cover} of the screen is covered`);
-      for (const [i,box] of busy.entries()) for (const other of busy.slice(i+1))
-        assert.ok(!over(box,other),`${name}: ${box.name} covers ${other.name}`);
-      // On a wide screen the hiker is in the middle, with their head at two fifths of the way down.
-      if (width>=1000) for (const box of messages(busy)) assert.ok(box.bottom<=height*.4,`${name}: ${box.name} covers the hiker`);
-      for (const box of busy) assert.ok(box.left>=0 && box.top>=0 && box.right<=width && box.bottom<=height,`${name}: ${box.name} is cut off`);
+      // Every message in its turn, and not only the first.
+      const told=new Set();
+      while (messages(busy).length) {
+        const text=await page.run(`["moment","tip","biter"].map(id=>document.getElementById(id)).find(one=>!one.hidden)?.textContent`);
+        told.add(text);
+        for (const [i,box] of busy.entries()) for (const other of busy.slice(i+1))
+          assert.ok(!over(box,other),`${name}: ${box.name} covers ${other.name}: ${text}`);
+        // On a wide screen the hiker is in the middle, with their head at two fifths of the way down.
+        if (width>=1000) for (const box of messages(busy)) assert.ok(box.bottom<=height*.4,`${name}: this covers the hiker: ${text}`);
+        for (const box of busy) assert.ok(box.left>=0 && box.top>=0 && box.right<=width && box.bottom<=height,`${name}: ${box.name} is cut off: ${text}`);
+        await page.run("window.ahead+=1400");
+        await wait(100);
+        await until("a card that is still",still);
+        busy=await see();
+      }
+      assert.ok(told.size>=MESSAGES,`${name}: only ${told.size} messages came`);
       await change(BUSY+RING);
       await until("the ring",()=>page.run(`document.querySelectorAll("#doors .stone").length===6`));
       for (const news of NEWS) await tell(news);
