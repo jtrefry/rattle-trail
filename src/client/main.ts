@@ -32,6 +32,7 @@ import { setupPad } from "./pad.ts";
 import { directionArrow, updateCompass, drawMap, drawPlayer, recordSurvey } from "./navigation.ts";
 import { drawRealm, setupFar } from "./far-hud.ts";
 import { PAINTERS } from "./worlds/index.ts";
+import { setClock, trailTime } from "./clock.ts";
 import { localSnake, normalizeLook, LOOK_COLORS, LOOK_BODIES, LOOK_CLOTH, LOOK_HAIRS, LOOK_SKINS } from "../look.ts";
 
 /** The choosers `fillLookChoices` adds to the page. */
@@ -118,7 +119,7 @@ api("GET /config").then(async settings => {
 
 /** The ways to other worlds are open. */
 let rings = false;
-const far = setupFar({send,audio,realm:()=>world?.realm() ?? null,item:id=>legend.item(id)});
+const far = setupFar({send,audio,realm:()=>world?.realm() ?? null,expect:id=>world?.expect(id),item:id=>legend.item(id)});
 const legend = setupLegend({audio,playing:()=>!play.hidden});
 const lessons = setupGuide();
 const talk = setupTalk(send,(name,text)=>legend.toast("say",name,text));
@@ -268,7 +269,7 @@ function aimAtVein() {
   if (target) world.faceMine({x:you.x-target.x,z:you.z-target.z});
 }
 $("mine").onclick = () => {
-  if (!you || Date.now() < you.miningUntil) return;
+  if (!you || trailTime() < you.miningUntil) return;
   aimAtVein();
   send({ type:"mine" });
 };
@@ -382,7 +383,7 @@ const glyphs: Record<string, string>={
 function fillBag() {
   if (!you) return;
   const kit=you.kit!, slots=$("gear-slots");
-  const locked=Boolean(you.carrying || you.line || kit.busy>Date.now() || you.miningUntil>Date.now());
+  const locked=Boolean(you.carrying || you.line || kit.busy>trailTime() || you.miningUntil>trailTime());
   const items=tools({kit,pick:you.pick});
   const key=JSON.stringify([items,kit.hand,locked]);
   if (slots.dataset.key!==key) {
@@ -655,7 +656,7 @@ window.addEventListener("keydown", (event) => {
   if (key === "x" && !event.repeat && !$("morph-btn").hidden) return $("morph-btn").click();
   if (key === "m") return $("map-btn").click();
   if (key === "j" && you.legend) return $("journal-btn").click();
-  if (key === "f" && !event.repeat) return document.querySelector<HTMLElement>("#actions button:not([hidden])")?.click();
+  if (key === "f" && !event.repeat) return document.querySelector<HTMLElement>("#actions button:not([hidden]), #acts button")?.click();
   if (["w", "a", "s", "d", "arrowup", "arrowdown", "arrowleft", "arrowright", " ", "c", "e", "+", "=", "-", "0"].includes(key)) {
     event.preventDefault();
   }
@@ -769,7 +770,9 @@ function hear(data: ToPlayer) {
     $("full").showModal();
     return;
   }
+  if (data.type === "clock") return setClock(data.now);
   if (data.type === "welcome") {
+    setClock(data.now);
     surveyed.clear();
     legend.begin();
     talk.clear();
@@ -789,7 +792,7 @@ function hear(data: ToPlayer) {
     if(data.cabinDrill) world.faceMine();
     else world.faceEast();
     world.resetZoom();
-    runStarted = Date.now();
+    runStarted = trailTime();
     runEnded = resultAfter = 0;
     showControls();
     running = true;
@@ -1025,7 +1028,7 @@ function applyView(data: View) {
   } else $("balance").hidden=true;
   if (bitten) notice("Snakebite · " + you.bites + " of 3");
   if (you.finished && !runEnded) {
-    runEnded=Date.now();
+    runEnded=trailTime();
     $("fish").hidden=true;
     letGo();
     if (you.bites>=3) {
@@ -1063,7 +1066,7 @@ function showResult(you: You, world: World) {
 
 function notice(text: string) {
   statusEl.textContent = text;
-  messageUntil = Date.now() + 2400;
+  messageUntil = trailTime() + 2400;
 }
 
 function showStamina(you: You, now: number) {
@@ -1072,9 +1075,9 @@ function showStamina(you: You, now: number) {
   const elapsed = now-staminaAt;
   const active = running && !locked && elapsed < MAX_STEP_MS && (keys.has("shift") || pad.running())
     && (routeTarget || pad.way() || ["w","a","s","d","arrowup","arrowleft","arrowright","arrowdown"].some(k=>keys.has(k)));
-  const charge = active ? Math.max(0,ms-elapsed*(you.kit?.fedUntil!>Date.now() ? .5 : 1)) : recover(ms,elapsed);
+  const charge = active ? Math.max(0,ms-elapsed*(you.kit?.fedUntil!>trailTime() ? .5 : 1)) : recover(ms,elapsed);
   const waiting = locked && charge < SPRINT_MS;
-  const remaining = waiting ? (1-charge/SPRINT_MS)*RECOVERY_MS : charge+Math.min(charge,Math.max(0,(you.kit?.fedUntil || 0)-Date.now())/2);
+  const remaining = waiting ? (1-charge/SPRINT_MS)*RECOVERY_MS : charge+Math.min(charge,Math.max(0,(you.kit?.fedUntil || 0)-trailTime())/2);
   const text = waiting ? "Recover" : "Sprint";
   if ($("stamina-label").textContent !== text) $("stamina-label").textContent = text;
   $("stamina").classList.toggle("spent",waiting);
@@ -1090,8 +1093,8 @@ $("fish").onclick=()=>{
   const yaw=world!.yaw();
   routeTarget=null;
   if (job==="bell") {
-    if(Date.now()-bellAt>3500) {
-      bellAt=Date.now();
+    if(trailTime()-bellAt>3500) {
+      bellAt=trailTime();
       audio.bell();
       notice("The bell echoes across the chasm");
     }
@@ -1248,7 +1251,7 @@ function fieldAction(you: You, world: World, now: number) {
 }
 
 function guide(you: You, world: World) {
-  const now = Date.now();
+  const now = trailTime();
   $("mine").disabled = now < you.miningUntil;
   $("claim-gem").disabled = now < you.miningUntil;
   const mine = mineAt(you.x);
@@ -1470,7 +1473,7 @@ function frame() {
     const hiker = you.role === "hiker";
     const sprint = keys.has("shift") || pad.running();
     // Two taps give a snake one burst. It would start another as soon as it could.
-    if (!hiker && pad.running() && you.boostUntil! > Date.now()) pad.walk();
+    if (!hiker && pad.running() && you.boostUntil! > trailTime()) pad.walk();
     const stepDue = now - lastStepAt >= (hiker ? STEP_MS : 120);
     if (routeTarget && stepDue) {
       lastStepAt = now;

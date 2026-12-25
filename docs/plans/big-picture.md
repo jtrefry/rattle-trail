@@ -303,7 +303,7 @@ An earlier version of this page asked for a small first version of each world. T
 |---|---|---|---|
 | 25 minutes | 26 | 27 | 47 |
 
-The valley's own day is 24 minutes, and has this fault now.
+The valley's own day is 29 minutes. It was 24, and had this fault.
 
 ## The phases
 

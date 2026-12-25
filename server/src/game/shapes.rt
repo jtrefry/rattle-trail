@@ -100,6 +100,24 @@ pub enum ToTrail {
     leave(Brew),
     /// Take what somebody left.
     take(Take),
+    /// Something that only one world has, such as tapping on its ice.
+    play(Play),
+    /// Move the clock on. Only in practice.
+    clock(MoveClock),
+}
+
+#[derive(Schema)]
+struct Play {
+    what: String,
+    /// Which one, or how much.
+    value: f64,
+}
+
+#[derive(Schema)]
+struct MoveClock {
+    /// Go to the next time that this world is this far through its year, from 0 to 1.
+    world: String,
+    phase: f64,
 }
 
 #[derive(Schema)]
@@ -240,6 +258,13 @@ pub enum ToPlayer {
     biter(Biter),
     tale(Tale),
     vial(Vial),
+    clock(Clock),
+}
+
+#[derive(Schema)]
+/// The practice clock moved.
+struct Clock {
+    now: f64,
 }
 
 #[derive(Schema)]
@@ -331,6 +356,8 @@ struct Playing {
 #[derive(Schema)]
 struct Welcome {
     id: String,
+    /// The trail's own time, in Unix milliseconds. A browser's may be wrong.
+    now: f64,
     /// How far this player sees, in meters.
     sight: f64,
     cabinDrill: bool,
@@ -539,6 +566,8 @@ struct You {
     water: Option<Water>,
     jumping: bool,
     jumpUntil: f64,
+    /// Meters above the ground, if it is not a jump.
+    up: Option<f64>,
     climbing: bool,
     bites: f64,
     stagger: Option<Stagger>,
@@ -646,6 +675,10 @@ struct There {
     /// Which sources of air are full, for this player.
     full: Vec<f64>,
     scenes: Vec<Scene>,
+    /// What players have changed here.
+    marks: Vec<Mark>,
+    /// What this player can do here just now: send one back with `play`.
+    acts: Vec<Doable>,
     /// The last name that somebody left here.
     signed: Option<String>,
     /// Nothing bites here, and the air is free.
@@ -656,13 +689,43 @@ struct There {
 }
 
 #[derive(Schema)]
+/// One thing that players changed, such as a bell that rings.
+struct Mark {
+    kind: String,
+    /// Which one of its kind.
+    which: f64,
+    x: f64,
+    z: f64,
+    /// How much, how high, or how far along. Its world's file says.
+    value: f64,
+}
+
+#[derive(Schema)]
+struct Doable {
+    what: String,
+    value: f64,
+    /// The words on its button.
+    words: String,
+}
+
+#[derive(Schema)]
 /// Something everybody can watch.
 struct Scene {
     id: String,
     x: f64,
     z: f64,
+    /// Seconds since it began, and how many it takes.
     age: f64,
     lasts: f64,
+    /// This player began it, or could have.
+    mine: bool,
+}
+
+#[derive(Schema)]
+/// A scene as it always goes: each step, and the second it begins.
+struct SceneLaid {
+    id: String,
+    steps: Vec<(String, f64)>,
 }
 
 #[derive(Schema)]
@@ -695,6 +758,9 @@ pub struct Realm {
     sources: Vec<(f64, f64)>,
     places: Vec<PlaceSeen>,
     creatures: Vec<String>,
+    scenes: Vec<SceneLaid>,
+    /// The valley's is 1.
+    gravity: f64,
     things: Vec<Things>,
 }
 
@@ -867,6 +933,8 @@ struct Hiker {
     sprinting: bool,
     jumping: bool,
     jumpUntil: f64,
+    /// Meters above the ground, if it is not a jump.
+    up: Option<f64>,
     bites: f64,
     fallAge: Option<f64>,
     stagger: Option<Stagger>,
@@ -902,6 +970,8 @@ struct SnakeSeen {
     stance: Stance,
     jumping: bool,
     jumpUntil: f64,
+    /// Meters above the ground, if it is not a jump.
+    up: Option<f64>,
     hidden: bool,
     rattled: bool,
     eating: bool,

@@ -15,11 +15,13 @@ interface Tools {
   send(message: ToTrail): void;
   audio: ReturnType<typeof createAudio>;
   realm(): Realm | null;
+  /** Ask for a world before anybody is in it. */
+  expect(world: string): void;
   /** Every kind of thing that can be packed, by its id. */
   item(id: string): Packable | undefined;
 }
 
-export function setupFar({send,audio,realm,item}: Tools) {
+export function setupFar({send,audio,realm,expect,item}: Tools) {
   let now: You | null=null, seen: View | null=null;
   /** Places this player has stood in since the page opened. */
   const reached=new Set<string>();
@@ -45,7 +47,27 @@ export function setupFar({send,audio,realm,item}: Tools) {
       button.type="button";
       button.textContent=door.open ? (door.to==="valley" ? "Go home to the valley" : "Step through to "+door.name) : "A cold stone";
       button.className=door.open ? "open" : "";
-      button.onclick=()=>send({type:"ring",to:door.to});
+      // Whoever is about to go there needs it drawn.
+      button.onpointerenter=button.onfocus=()=>{ if (door.open) expect(door.to); };
+      button.onclick=()=>{ expect(door.to); send({type:"ring",to:door.to}); };
+      return button;
+    }));
+  }
+
+  /** What only this world lets a player do. */
+  function drawActs(you: You) {
+    const acts=you.there?.acts ?? [], key=JSON.stringify(acts);
+    $("acts").hidden=!acts.length;
+    if ($("acts").dataset.key===key) return;
+    $("acts").dataset.key=key;
+    // A button keeps its place while its words change, so a finger that is on its way still finds it.
+    const old=[...$("acts").children] as HTMLButtonElement[];
+    $("acts").replaceChildren(...acts.map(({what,value,words},i)=>{
+      const button=old[i] ?? document.createElement("button");
+      button.type="button";
+      button.textContent=words+" ";
+      if (!i) button.append(Object.assign(document.createElement("kbd"),{textContent:"F"}));
+      button.onclick=()=>send({type:"play",what,value});
       return button;
     }));
   }
@@ -112,6 +134,7 @@ export function setupFar({send,audio,realm,item}: Tools) {
       label("take",parcel && "Take "+(parcel.what==="tank" ? "the tank" : item(parcel.what)?.name ?? "it")+" · from "+parcel.name);
       $("stir").hidden=!(you.role==="hiker" && !you.there && !you.cellar && atRange(you) && you.legend?.bundle.length);
       drawDoors(you);
+      drawActs(you);
       drawPack(you);
       const world=realm();
       for (const place of world?.places ?? []) if (Math.hypot(you.x-place.at.x,you.z-place.at.z)<place.range) reached.add(place.id);

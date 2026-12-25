@@ -4,6 +4,7 @@
 //! The page and its files.
 
 use std::io;
+use std::path;
 
 use axum::http::{HeaderMap, Response};
 use axum::{with, Path, State, With};
@@ -33,12 +34,15 @@ pub struct Pages {
     avatars: Assets,
     animations: Assets,
     music: Assets,
+    surfaces: Assets,
 }
 
 impl Pages {
     pub fn load(config: &Config) -> io::Result<Pages> {
         let dir = &config.public_dir;
-        let root = if config.local() { Assets::load_live("/assets", dir)? } else { Assets::load_dir("/assets", dir)? };
+        // While working on the page, a file that changed is read again.
+        let load = |at: &str, from: &path::Path| if config.local() { Assets::load_live(at, from) } else { Assets::load_dir(at, from) };
+        let root = load("/assets", dir)?;
         let path = |name: &str| {
             root.path(name).ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, format!("{name} is missing")))
         };
@@ -48,6 +52,7 @@ impl Pages {
             avatars: Assets::load_dir("/avatars", &dir.join("avatars"))?,
             animations: Assets::load_dir("/animations", &dir.join("animations"))?,
             music: Assets::load_dir("/music", &dir.join("music"))?,
+            surfaces: load("/surfaces", &dir.join("surfaces"))?,
         })
     }
 }
@@ -75,6 +80,11 @@ pub fn animation(State(app): State<App>, Path(file): Path<String>, headers: Head
 
 pub fn music(State(app): State<App>, Path(file): Path<String>, headers: HeaderMap) -> Response {
     app.pages.music.respond_plain(&file, A_DAY, &headers)
+}
+
+/// The pictures of a far world, such as its ground and its leaves.
+pub fn surface(State(app): State<App>, Path(file): Path<String>, headers: HeaderMap) -> Response {
+    app.pages.surfaces.respond_plain(&file, A_DAY, &headers)
 }
 
 /// A file by its plain name. A script must match the game that starts it.

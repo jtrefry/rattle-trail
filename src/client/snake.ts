@@ -15,6 +15,7 @@ import type { TrailAnimal } from "./animal.ts";
 import type { SnakeSeen } from "./api.ts";
 import type { Crawler } from "./motion.ts";
 import type { Traits } from "./snake-skin.ts";
+import { trailTime } from "./clock.ts";
 import { ringCount } from "../snake-model/rattle.ts";
 
 const animalWorkerPolicy = window.trustedTypes && window.trustedTypes.createPolicy
@@ -128,7 +129,7 @@ export type SnakePose = Pick<SnakeSeen, "facingX" | "facingZ" | "jumping" | "jum
 export function poseTrailSnake(actor: SnakeActor, person: SnakePose, dt: number) {
   const animal = actor.animal;
   if (!animal) return;
-  const striking=person.jumping && person.jumpUntil>Date.now();
+  const striking=person.jumping && person.jumpUntil>trailTime();
   followCrawl(actor as Crawler,dt,false);
   const x = actor.crawlX!;
   const z = actor.crawlZ!;

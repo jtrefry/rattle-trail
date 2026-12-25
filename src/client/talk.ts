@@ -4,6 +4,7 @@
 // What hikers say to each other: the buttons, the bubbles, and the log. The
 // phrases are the page's own, and the trail knows no others.
 import type { Said, ToTrail, View, You } from "./api.ts";
+import { trailTime } from "./clock.ts";
 import { $ } from "./dom.ts";
 
 /** How long the trail makes a hiker wait between phrases. */
@@ -71,7 +72,7 @@ export function setupTalk(send: (message: ToTrail) => void,log: (name: string,te
     /** Take what the last view says. */
     watch(you: You,hikers: View["hikers"]) {
       // A hiker who has just arrived is hidden, so nobody would hear.
-      box.hidden = you.role!=="hiker" || Boolean(you.cellar) || you.finished || Date.now()<you.spawnUntil;
+      box.hidden = you.role!=="hiker" || Boolean(you.cellar) || you.finished || trailTime()<you.spawnUntil;
       if (box.hidden) open(false);
       note(you.id,"You",you.says);
       for (const hiker of hikers) note(hiker.id,hiker.name,hiker.says);

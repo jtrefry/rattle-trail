@@ -37,6 +37,7 @@ import type { Animal } from "procedural-animals";
 import type { Food, View, You } from "./api.ts";
 import type { WorldMaps } from "./maps.ts";
 import type { BuiltMine } from "./underground.ts";
+import { trailTime } from "./clock.ts";
 import type { Point, Spot as Plant } from "../layout.ts";
 
 /** Many copies of one plant or stone. */
@@ -204,7 +205,7 @@ export function createForest(scene: THREE.Scene, renderer: THREE.WebGLRenderer) 
     tick(frame: number) {
       tickForest(state, frame);
       for (const c of cabins) {
-        const cooking=(p: Pick<You, "x" | "z" | "kit">)=>p.kit?.cooking!>Date.now() && Math.abs(p.x-c.x)<2.1 && Math.abs(p.z-c.z)<1.75;
+        const cooking=(p: Pick<You, "x" | "z" | "kit">)=>p.kit?.cooking!>trailTime() && Math.abs(p.x-c.x)<2.1 && Math.abs(p.z-c.z)<1.75;
         c.range(cooking(state.observer) || state.others.some(cooking),frame);
       }
     },
@@ -1278,7 +1279,7 @@ function paintInterior(scene: THREE.Scene,you: You,view: View,active: BuiltMine 
     return;
   }
   for (const {vein,deposit} of active.deposits) {
-    const pending = you.miningUntil - Date.now() > 800 && veinAt(you.x,you.z) === vein;
+    const pending = you.miningUntil - trailTime() > 800 && veinAt(you.x,you.z) === vein;
     const found = !pending && view.gems.some(gem => gem.id === vein.id);
     const hits = found ? 4 : Math.max(0,(you.strikes[vein.id] || 0) - Number(pending));
     const rock = deposit.getObjectByName("mine-rock")!;

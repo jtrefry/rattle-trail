@@ -52,6 +52,7 @@ pub static WORLD: World = World {
     links: &[],
     rings: &[Ring { at: at(-8.0, 0.0), doors: &[Door { tonic: "", to: "valley", shortcut: false }] }],
     year: 13.0 * 60_000.0,
+    gravity: 1.0,
     moments: &MOMENTS,
     far: Some(&Far {
         camp: CAMP,

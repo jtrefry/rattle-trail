@@ -135,6 +135,7 @@ export interface Ids {
   "shaft": HTMLButtonElement;
   "mine": HTMLButtonElement;
   "claim-gem": HTMLButtonElement;
+  "acts": HTMLDivElement;
   "doors": HTMLDivElement;
   "field-tools": HTMLDivElement;
   "staff": HTMLButtonElement;

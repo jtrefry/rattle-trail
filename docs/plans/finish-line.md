@@ -50,17 +50,19 @@ The valley looks finished because it uses real surface pictures: `bark.webp`, `m
 
 ## Checking without a graphics card
 
-The build machine draws the same picture as a graphics card, only slowly. So it can check nearly everything:
+The build machine had no graphics card when this was written. It has one now, so the page is played there at full speed, as a player would. The heading stays, because the checklists link to it.
 
 | To check | Do this |
 |---|---|
-| How it looks | Draw one frame at 1440 by 900, and one at 390 by 844 |
-| How it moves | Stop the page's clock and step it by a fixed amount, such as 1/10 second. Save a strip of 8 to 12 frames, and look at them in a row |
-| Whether it will be fast | Count triangles, draw calls, and texture memory in the worst spots, and compare them with the valley's |
-| Sound | Render it to a file. Check that it plays when it should, its loudness against the valley's sounds, that it never clips, and its notes. Look at its picture (a spectrogram) |
-| Waiting for a clock | Start the practice server at a chosen moment. The rules run at their true speed |
+| How it looks | Stand there and look, at 1440 by 900 and at 390 by 844 |
+| How it moves | Play it with the keys, and watch it as it happens. Save a strip of 8 to 12 frames of real play. Stop the page's clock and step it only where a slower look is clearer |
+| Whether it is fast | Measure frames per second in the worst spots, with one Chrome open and nothing heavy running. Then count triangles, draw calls, and texture memory too: the card is much faster than a phone, so the limits for phones still hold |
+| Sound | Record it to a file. Check that it plays when it should, its loudness against the valley's sounds, that it never clips, and its notes. Look at its picture (a spectrogram) |
+| Waiting for a clock | Move the practice clock: `TRAIL_AT="vesper 0.25"`, or the message `clock`. The rules run at their true speed |
 
-**Only four things need a person or a graphics card,** and they are never a reason to leave a row unbuilt: real frame rate, feel on a real phone, how sounds seem to an ear, and whether it is fun. They go in the report as a short list to try.
+First make sure that the page is drawn by the card: the renderer's name says NVIDIA, and not SwiftShader.
+
+**Only three things need a person,** and they are never a reason to leave a row unbuilt: feel on a real phone, how sounds seem to an ear, and whether it is fun. They go in the report as a short list to try.
 
 ## Playing it for real
 

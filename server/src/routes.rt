@@ -91,6 +91,8 @@ web::routes! { App {
     GET "/animations/{file}" public => pages::animation,
     /// Music: the loops made by tools/music
     GET "/music/{file}" public => pages::music,
+    /// The pictures that a far world is covered in
+    GET "/surfaces/{file}" public => pages::surface,
     GET "/{file}" public => pages::plain,
 } }
 

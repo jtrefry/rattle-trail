@@ -5,6 +5,7 @@
 //! so a changed client learns nothing more.
 
 use super::balance::{running, stamina_json};
+use super::height::Lift;
 use super::fishing::{check_pan, line_json, near_fishing};
 use super::worlds::mines::{mine_at, veins, MINE_HITS};
 use super::out::{array, quoted, strings, Out};
@@ -95,6 +96,7 @@ fn hiker_json(p: &Player, carrying: Option<&str>, heard: bool, now: f64) -> Stri
     out.str("stance", p.b.stance.name());
     out.bool("jumping", now < p.b.jump_until);
     out.num("jumpUntil", p.b.jump_until);
+    height(&mut out, &p.b, now);
     out.opt_str("water", p.b.water.map(|water| water.name()));
     out.bool("pick", p.pick);
     out.num("miningUntil", p.mining_until);
@@ -133,7 +135,16 @@ fn trainer_json(h: &Trainer, now: f64) -> String {
     out.finish()
 }
 
+/// The page works a jump out by itself. Any other height it is told.
+fn height(out: &mut Out, b: &Body, now: f64) {
+    let up = b.up(now);
+    if up > 0.0 && !matches!(b.lift, Lift::Jump { .. }) {
+        out.place("up", up);
+    }
+}
+
 fn body_fields(out: &mut Out, b: &Body, carried_by: Option<&str>, now: f64) {
+    height(out, b, now);
     out.place("x", b.at.x);
     out.place("z", b.at.z);
     out.opt_str("carriedBy", carried_by);
@@ -372,6 +383,7 @@ impl Game {
         out.bool("jumping", now < p.b.jump_until);
         out.bool("climbing", now < p.climb_until);
         out.num("jumpUntil", p.b.jump_until);
+        height(&mut out, &p.b, now);
         out.place("facingX", p.b.face.x);
         out.place("facingZ", p.b.face.z);
         out.opt_str("water", p.b.water.map(|water| water.name()));

@@ -168,7 +168,7 @@ mod tests {
             }
         }
         travel(game, world);
-        let year = world.year.max(24.0 * 60_000.0);
+        let year = world.year.max(crate::game::legend::SKY_MS);
         for _ in 0..3000 {
             game.now += year / 3000.0;
             let spot = game.spot_of(world, moment);

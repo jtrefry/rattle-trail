@@ -14,6 +14,8 @@ export interface Painter {
   height(x: number, z: number): number;
   /** Set `color` to the color of the ground. A world without it lays a floor of its own. */
   soil?(x: number, z: number, color: THREE.Color): void;
+  /** The pictures it is covered in, by the names of the files in `public/surfaces/`. See `surfaces.ts`. */
+  pictures?: string[];
   /** The color of a trail. */
   trail: number;
   /** How the light is now. */
@@ -67,6 +69,8 @@ export interface Cover {
 
 /** One moment in a far world. */
 export interface Now {
+  /** What never changes about this world. */
+  realm: Realm;
   /** The newest view, with its clock and its dials made smooth. */
   there: There;
   you: You;
@@ -155,8 +159,8 @@ export interface Sound {
   rustle(seconds: number, loud: number, pitch: number, delay?: number): void;
 }
 
-/** The ground of the far world that is on the page, or null in the valley, and how far it is round if it has no end. */
-export const underfoot: { height: Painter["height"] | null; loops: number } = { height: null, loops: 0 };
+/** The ground of the far world that is on the page, or null in the valley, how far it is round if it has no end, and how hard it pulls. */
+export const underfoot: { height: Painter["height"] | null; loops: number; gravity: number } = { height: null, loops: 0, gravity: 1 };
 
 // ---- Tools for writing one ----
 

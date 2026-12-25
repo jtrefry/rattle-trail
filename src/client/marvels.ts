@@ -10,6 +10,7 @@ import type { Ground } from "./actor.ts";
 import type { Flair, Omen, OmenKind, View, You } from "./api.ts";
 import { FAR_COMPANIONS } from "./worlds/index.ts";
 import type { Companion } from "./worlds/painter.ts";
+import { trailTime } from "./clock.ts";
 import type { Point } from "../layout.ts";
 
 /** Where someone is drawn, and which way they face. */
@@ -680,7 +681,7 @@ export function createMarvels(scene: THREE.Scene,{sun,ambient,renderer,lamp,grou
       if (!morphedAt || morphs.get(id)===morphedAt) continue;
       morphs.set(id,morphedAt);
       // Someone seen for the first time may have changed long ago.
-      if (still || Date.now()-morphedAt>2500) continue;
+      if (still || trailTime()-morphedAt>2500) continue;
       for (const [height,color,count] of [[.15,0xffd58c,46],[.8,0xffb656,40],[1.4,0xa6ffc6,26]] as const)
         pool.burst(x,ground(x,z)+height,z,color,count,2.2);
     }

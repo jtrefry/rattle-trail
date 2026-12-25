@@ -33,8 +33,10 @@ use super::worlds::valley::{cabin_zone, haunts, CABINS, CAVES, FINISHES, STARTS}
 use super::worlds::{of, Far};
 
 pub const DAY_MS: f64 = 86_400_000.0;
-/// One turn of the trail's own sky, from dawn to dawn.
-pub const SKY_MS: f64 = 24.0 * 60_000.0;
+/// One turn of the trail's own sky, from dawn to dawn: 29 minutes and a
+/// little. A real day holds 49.62 of these, so somebody who always plays at
+/// seven finds another light on each evening of the week.
+pub const SKY_MS: f64 = 29.0 * 60_000.0 + 1300.0;
 const NIGHT: (f64, f64) = (0.70, 0.95);
 /// Finds lying around one player.
 const MOST_GLINTS: usize = 8;

@@ -11,6 +11,7 @@ import { makeFlame } from "./flame.ts";
 import { PAINTERS } from "./worlds/index.ts";
 import { noise, speck, toLine, underfoot } from "./worlds/painter.ts";
 import type { Air, Creature, Light, Model, Now, Painter, Sound, Source } from "./worlds/painter.ts";
+import { gather, keepOnly, nearer } from "./worlds/surfaces.ts";
 import { growCover } from "./worlds/cover.ts";
 import { herd, makeSight } from "./worlds/herd.ts";
 import type { Herd } from "./worlds/herd.ts";
@@ -39,35 +40,53 @@ interface Lights {
 export type Far=ReturnType<typeof createFar>;
 
 export function createFar(lights: Lights,sound: Sound,still: boolean) {
-  const built=new Map<string, ReturnType<typeof buildWorld> | "coming">();
+  /** The world on the page, or on its way. Only one is ever kept, and it goes when nobody is in it. */
+  let next: { id: string; world: ReturnType<typeof buildWorld> | null } | null=null;
   let shown: ReturnType<typeof buildWorld> | null=null;
 
-  /** What is known of the world the player is in, once it has arrived. */
-  function find(id: string) {
-    const known=built.get(id);
-    if (known) return known==="coming" ? null : known;
+  /** Ask for a world, before anybody is there. */
+  function fetchWorld(id: string) {
     const painter=PAINTERS[id];
-    built.set(id,"coming");
-    if (painter) api("GET /worlds/{id}",undefined,{path:{id}}).then(realm=>{
-      built.set(id,buildWorld(realm,painter,lights,sound,still));
+    if (!painter || next?.id===id) return;
+    next?.world?.discard();
+    keepOnly(painter.pictures ?? []);
+    const coming: NonNullable<typeof next>={id,world:null};
+    next=coming;
+    Promise.all([api("GET /worlds/{id}",undefined,{path:{id}}),gather(painter.pictures ?? [])]).then(([realm])=>{
+      if (next===coming) coming.world=buildWorld(realm,painter,lights,sound,still);
     }).catch(error=>{
       // Ask again: without its world a player would walk in the dark.
       console.error(error);
-      setTimeout(()=>built.delete(id),2000);
+      setTimeout(()=>{ if (next===coming) next=null; },2000);
     });
-    return null;
+  }
+  /** Nobody is there anymore. */
+  function letGo() {
+    next?.world?.discard();
+    next=null;
+    keepOnly([]);
   }
 
   return {
     /** Before anything is drawn: which ground everybody stands on. */
     enter(you: You) {
-      const next=you.there ? find(you.there.id) : null;
+      if (you.there) fetchWorld(you.there.id);
+      const here=you.there && next?.id===you.there.id ? next.world : null;
       underfoot.height=you.there ? PAINTERS[you.there.id]?.height ?? (()=>0) : null;
-      underfoot.loops=next?.realm.loops ?? 0;
-      if (next===shown) return;
-      shown?.hide();
-      shown=next;
-      shown?.show();
+      underfoot.loops=here?.realm.loops ?? 0;
+      underfoot.gravity=here?.realm.gravity ?? 1;
+      if (here!==shown) {
+        shown?.hide();
+        shown=here;
+        shown?.show();
+      }
+      // Home again, and not beside a ring that could lead back.
+      if (!you.there && !you.ring && next) letGo();
+    },
+    /** Somebody is about to go there: ask for it now. The world they are still in stays, so its pictures only come nearer. */
+    expect(id: string) {
+      if (shown) nearer(PAINTERS[id]?.pictures ?? []);
+      else fetchWorld(id);
     },
     /** Draw the world around the player. False if they are in the valley. */
     draw(you: You,view: View,focus: THREE.Vector3,camera: THREE.PerspectiveCamera,dt: number,time: number) {
@@ -218,7 +237,14 @@ function buildWorld(realm: Realm,painter: Painter,lights: Lights,sound: Sound,st
     phase=Number.isNaN(phase) || Math.abs(gap)>.05 ? there.phase : (phase+dt*1000/realm.year+gap*Math.min(1,dt*2)+1)%1;
     const share=1-Math.exp(-dt/.35);
     there.dials.forEach((value,i)=>{ dials[i]=dials[i]==null || Math.abs(value-dials[i])>60 ? value : dials[i]+(value-dials[i])*share; });
-    return {...there,phase,dials:[...dials]};
+    return {...there,phase,dials:[...dials],scenes:there.scenes.map(one=>({...one,age:aged(one,dt)}))};
+  }
+  const ages=new Map<string, number>();
+  /** The age of a scene goes on evenly between two views. */
+  function aged({id,age}: There["scenes"][number],dt: number) {
+    const was=ages.get(id), next=was===undefined || Math.abs(age-was)>1 ? age : was+dt+Math.max(0,age-was-dt)*Math.min(1,dt*2);
+    ages.set(id,next);
+    return next;
   }
 
   const fog=scene.fog as THREE.Fog, tint=new THREE.Color();
@@ -256,9 +282,24 @@ function buildWorld(realm: Realm,painter: Painter,lights: Lights,sound: Sound,st
       ambient.color.set(0xdaebff);
       ambient.groundColor.set(0x957150);
     },
+    /** Free everything that the graphics card holds of it. What other worlds share is simply sent there again. */
+    discard() {
+      this.hide();
+      scene.remove(group);
+      group.traverse(one=>{
+        const mesh=one as THREE.Mesh;
+        mesh.geometry?.dispose();
+        for (const look of [mesh.material ?? []].flat()) {
+          for (const value of Object.values(look)) if (value instanceof THREE.Texture) value.dispose();
+          for (const {value} of Object.values((look as THREE.ShaderMaterial).uniforms ?? {})) if (value instanceof THREE.Texture) value.dispose();
+          look.dispose();
+        }
+        if (one instanceof THREE.InstancedMesh) one.dispose();
+      });
+    },
     draw(you: You,raw: There,view: View,focus: THREE.Vector3,camera: THREE.PerspectiveCamera,dt: number,time: number) {
       const there=smooth(raw,dt);
-      const now: Now={there,you,view,focus,camera,time:still ? 0 : time,dt,still};
+      const now: Now={realm,there,you,view,focus,camera,time:still ? 0 : time,dt,still};
       const light=painter.light(now), reach=light.haze[1];
       shine(light,focus,camera,you.role==="snake");
       sky.position.set(camera.position.x,0,camera.position.z);

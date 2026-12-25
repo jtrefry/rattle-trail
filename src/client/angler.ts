@@ -7,6 +7,7 @@ import { IMPACT, BANKS, CAST_MS, REEL_MS } from "../fishing.ts";
 import { waterSurface } from "../layout.ts";
 import type { Point } from "../layout.ts";
 import type { Actor, Ground, Tool } from "./actor.ts";
+import { trailTime } from "./clock.ts";
 import type { Hiker, Kit, You } from "./api.ts";
 
 type Spot = [x: number, y: number, z: number];
@@ -147,7 +148,7 @@ export function riverGear(scene: THREE.Object3D,ground: Ground) {
     new THREE.MeshBasicMaterial({color:0xfff4ce,transparent:true,opacity:.66,depthWrite:false}));
   return {
     ground,
-    update(kit: Kit | null | undefined,now=Date.now()) {
+    update(kit: Kit | null | undefined,now=trailTime()) {
       for (const {bank,hatchet,cutter,tree,plants,butt,debris} of sites) {
         hatchet.visible=cutter.visible=!kit?.tools;
         const t=kit?.job ? workTime(kit,now)-IMPACT : 1;
@@ -186,10 +187,10 @@ export function restoreGrip(actor: Actor) {
 }
 
 export function poseGear(actor: Actor,p: Hiker,gear: RiverGear) {
-  const kit=p.kit, remaining=kit?.busy!-Date.now();
+  const kit=p.kit, remaining=kit?.busy!-trailTime();
   const job=remaining>0 && kit!.job;
   const line=p.line;
-  const sweep=(Date.now()-(p.sweepUntil!-12000))/580;
+  const sweep=(trailTime()-(p.sweepUntil!-12000))/580;
   const sweeping=sweep>=0 && sweep<1;
   const idle=p.water || p.stance==="crouch" || (p as Partial<You>).cellar || kit?.hand==="empty" || kit?.hand==="pick"
     ? null : kit?.hand;

@@ -540,7 +540,7 @@ dialog>.close~h2,dialog>.close~small,dialog>.close~.folio { padding-right:44px }
 @media(max-width:1424px) { #gauge { top:76px } }
 @media(min-width:801px) and (max-width:1180px) { #gauge { top:132px } }
 @media(max-width:800px) { #gauge { padding:7px 10px } #gauge-bar { height:10px } #play:has(#gauge:not([hidden])) #stats { margin-top:calc(clamp(10px,2vw,24px) + 148px) } }
-#doors { display:flex; flex-wrap:wrap; justify-content:center; gap:8px } #doors .open { color:#19221c; background:#cfb4ff; border:0; font-weight:800 } #doors .open:hover { background:#e2d2ff }
+#doors,#acts { display:flex; flex-wrap:wrap; justify-content:center; gap:8px } #doors .open { color:#19221c; background:#cfb4ff; border:0; font-weight:800 } #doors .open:hover { background:#e2d2ff }
 #chance { background:linear-gradient(90deg,#fff2d3 calc(100%*var(--done,0)),transparent 0) no-repeat,var(--gold) }
 #carried { display:grid; gap:7px; font-size:.88rem } #carried>div { display:flex; flex-wrap:wrap; gap:7px; align-items:center } #carried strong { flex:1 1 8rem } #carried p { margin:0; font-size:.84rem; color:#b6c9bd }
 /* The journal's notes. */

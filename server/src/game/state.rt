@@ -12,6 +12,7 @@ use json::{FromJson, ToJson};
 use super::activity::Activity;
 use super::balance::{Footing, Stride};
 use super::ground::{Role, Water};
+use super::height::Lift;
 use super::worlds::valley::sweep_zone;
 use super::legend::{Renown, Run};
 use super::look::Look;
@@ -26,7 +27,7 @@ use super::store::Store;
 use super::swaps::Swap;
 use super::trip::Trip;
 use super::util::{pt, Pt, Rng};
-use super::worlds::of;
+use super::worlds::{of, Kept};
 
 /// Names a player or a wild snake for as long as it is on the trail.
 pub type Key = u32;
@@ -76,6 +77,7 @@ pub struct Body {
     pub water: Option<Water>,
     pub moved_at: Option<f64>,
     pub jump_until: f64,
+    pub lift: Lift,
     pub cooldown_until: f64,
     pub stun_until: f64,
     pub rattled_at: Option<f64>,
@@ -101,6 +103,7 @@ impl Body {
             water: None,
             moved_at: None,
             jump_until: 0.0,
+            lift: Lift::Ground,
             cooldown_until: 0.0,
             stun_until: 0.0,
             rattled_at: None,
@@ -459,9 +462,14 @@ impl Player {
         matches!(self.role, Role::Hiker)
     }
 
-    /// Whether this player's snake is under a hiker's spell of safety.
-    pub fn protected(&self, now: f64) -> bool {
+    /// Whether nothing may bite this player where they are.
+    pub fn sheltered(&self, now: f64) -> bool {
         sweep_zone(self.b.at) || of(self.b.at).haven(self.b.at) || self.safe_until > now || self.spawn_until > now
+    }
+
+    /// Whether nothing on the ground can bite this player.
+    pub fn protected(&self, now: f64) -> bool {
+        self.sheltered(now) || self.aloft(now)
     }
 
     pub fn collected(&self, id: &str) -> bool {
@@ -524,6 +532,8 @@ pub struct Game {
     pub practice: bool,
     /// The time this call happens at, in Unix milliseconds.
     pub now: f64,
+    /// How far the clock of a practice trail is ahead of the real one.
+    pub ahead: f64,
     pub rng: Rng,
     pub store: Store,
     pub outbox: Vec<Effect>,
@@ -567,6 +577,8 @@ pub struct Game {
     pub rings_open: bool,
     /// What everybody can see happening, and what was left for others.
     pub scenes: Vec<Scene>,
+    /// What players have changed in each far world.
+    pub kept: Kept,
     pub parcels: Vec<Parcel>,
     /// Names that players have left in a world.
     pub signatures: Vec<Signature>,

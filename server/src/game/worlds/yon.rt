@@ -45,6 +45,7 @@ pub static WORLD: World = World {
         },
     ],
     year: YEAR,
+    gravity: 0.96,
     moments: &MOMENTS,
     far: Some(&Far {
         camp: CAMP,

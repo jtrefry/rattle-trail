@@ -78,6 +78,7 @@ pub static WORLD: World = World {
         Ring { at: TOP, doors: &[Door { tonic: "eclipse", to: "umbra", shortcut: false }] },
     ],
     year: DAY,
+    gravity: 0.51,
     moments: &MOMENTS,
     far: Some(&Far {
         camp: CAMP,

@@ -151,7 +151,7 @@ A glint is a find lying on the trail, floating above a glowing ring. More appear
 - Your pack has eight slots. Charms, medicines, and what you find share them. Cook two common finds into a medicine at a cabin stove, or leave one on the trail for somebody else.
 - Every few minutes something happens to everybody: a starfall, a ghost stag, an amber rush, or the giant rattler Old Thunder. Follow the arrow at the top of the screen.
 - Stay within 9 meters of the **Ghost Stag** for 40 seconds, all at once or in parts. It walks only while somebody is near. It pays a little every 10 seconds, then gives you a tuft of spirit fur, or about one time in eleven its legendary antler.
-- Night falls every 24 minutes. Some things are found only then.
+- Night falls every 29 minutes. Some things are found only then.
 
 Press **J** for the camp journal. **How to play**, at camp and in the menu, explains the game, and tips appear once each as you play. The rules are in [the plan](plans/rattle-trail.md#finds-nerve-and-ranks).
 

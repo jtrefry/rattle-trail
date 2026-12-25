@@ -54,6 +54,7 @@ A `World` says where its ground is, and `worlds::of(at)` finds the world a point
 | `ground`, `trails` | Where anybody may stand, and where a hiker walks fastest |
 | `rings`, `links` | The ways out. A `Door` names the tonic that opens it. A `shortcut` opens only for somebody who has been there the long way |
 | `year` | How long its sky takes to come round. No two are alike, and none divides a day |
+| `gravity` | How hard it pulls. Every jump begins at the same speed, so half the pull is twice as high and twice as long |
 | `moments` | Its story, secrets, creatures to know, and things to gather |
 | `far` | Only for a world with air of its own: camp, places, sources of air, creatures, dens, the look of its snakes, its collection, and where that lies |
 
@@ -68,6 +69,15 @@ The few things that are easier to work out than to list are functions, one for e
 | `creature(which, now)` | Where a creature is |
 
 They depend on the clock alone, so nothing has to be saved or sent between players, and a test can ask about any hour.
+
+A few things do not follow from the clock, because players change them: which bells ring, or who holds a string. For those, a world has its own `Kept`, and four more functions. `gray` shows them with a stone that counts.
+
+| Function | What it does |
+|---|---|
+| `acts(game, key)` | What this player can do here just now. Each is a button on the page, and the first has the key F |
+| `play(game, key, what, value)` | They pressed it. Both words come from a page, so check them again |
+| `tend(game)` | Go on with it: twice a second, and ten times while this answers true |
+| `marks(game, key)` | What has changed, for the page to draw |
 
 These are a `match`, not function pointers, because Rattle proves that the server never panics, and it cannot see through a pointer in a `static`.
 
@@ -89,7 +99,8 @@ Moment {
 - `says` goes in the journal. `wobble` is a note in the margin, in another hand.
 - `hint` shows in the journal before it happens. A secret with no hint does not show that it exists.
 - `gives` is an ingredient, a find, something for the pack, air, or a way to somewhere else.
-- `scene` is how long everybody in the world can watch it. The page draws it.
+- `scene` is how long everybody in the world can watch it, and `steps` is what happens in that time. `tells("home", 21.0)` says and gives what the moment has at that second, when the player has seen it, and never before. `Does::Lifts` takes hikers up or down.
+- `shown` names the thing or creature that the player is looking at, if there is no scene. A test finds words that say something happens when nothing does.
 
 An `id` is saved with every player who had that moment. Never change one.
 
@@ -104,6 +115,7 @@ The server decides everything. The page only draws, so a world may look like any
 - `models` with one entry for each kind of thing the server lists, standing at y = 0. An entry may be a list, and then each place takes one of them, so that no two trees side by side need be alike
 - `cover` for the grass, moss, flowers, and pebbles that fill the ground between those things. The server does not know of it
 - `creatures`, `source`, `camp`, and `finishes`, if the plain ones will not do
+- `pictures` for the files in `public/surfaces/` that it is covered in. The world waits for them, and lets go of them when nobody is there
 - `build(stage)` for anything else. What it returns runs for every frame
 
 These files hold what worlds share, so a new one starts with it:
@@ -114,6 +126,8 @@ These files hold what worlds share, so a new one starts with it:
 | `props.ts` | Rocks, crystals, limbs, leaves, layered stone, a tent, a stone ring. `weld` makes one mesh of a model with many parts, and `grain` gives any surface a texture without a picture to load |
 | `cover.ts` | Grass, leaves, and fronds, and the squares of ground they grow on. Only the squares near the player are drawn |
 | `herd.ts` | Many copies of one shape, of which only those in view are drawn |
+| `surfaces.ts` | Pictures of ground, rock, bark, leaves and skins, one world at a time |
+| `scene.ts` | Where a scene has got to. `playing(now,"home")` gives its age, and `through("doors",3)` goes from 0 to 1 in the three seconds after a step begins |
 | `vista.ts` | What is far off: mountain ranges, clouds, and still water that mirrors a sky |
 
 A `Finish` is how native snakes look. It lies over a snake's own colors and never hides its pattern. Every snake keeps its rattle, and it can always be seen and heard.
@@ -124,6 +138,12 @@ Four things to keep in mind:
 - A page opens on a phone too. Share materials through `matte`, and let `weld`, `cover`, and `herd` do their work. Aim for less than 200,000 triangles in view on a phone. `stage.phone` says when it is one.
 - Nothing may hide a snake. Cover lies flat round every snake and find near the player, and Plume's fog thins in front of them. Both read `plain` in `cover.ts`, and so should anything new that could get in the way.
 - Color is never the only sign. The gauge says it in words, and in how the hiker breathes.
+
+## Any moment of any year
+
+`trailTime()` in `src/client/clock.ts` is the trail's own time. Compare it, and never `Date.now()`, with anything that the server gave a time to.
+
+A practice server can start at any moment of any world's year, with `TRAIL_AT="vesper 0.25"`, and the message `{type:"clock",world,phase}` moves it on later. The live server refuses both. The clock only goes forward, and nobody uses air for the time that was left out.
 
 ## Going there and back
 

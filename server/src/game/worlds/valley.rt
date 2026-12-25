@@ -180,6 +180,7 @@ pub static WORLD: World = World {
     links: &[old_mine::WAY_IN, juniper::WAY_IN],
     rings: &[Ring { at: RING, doors: &DOORS }],
     year: SKY_MS,
+    gravity: 1.0,
     moments: &MOMENTS,
     far: None,
 };

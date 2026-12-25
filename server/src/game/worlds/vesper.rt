@@ -60,6 +60,7 @@ pub static WORLD: World = World {
         Ring { at: at(540.0, 60.0), doors: &[Door { tonic: "frost", to: "thaw", shortcut: false }] },
     ],
     year: SWING,
+    gravity: 1.04,
     moments: &MOMENTS,
     far: Some(&Far {
         camp: at(0.0, 0.0),

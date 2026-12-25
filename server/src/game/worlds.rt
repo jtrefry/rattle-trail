@@ -23,6 +23,7 @@ pub mod yon;
 use super::goods::Set;
 use super::land::{Land, Thing};
 use super::moments::Moment;
+use super::state::{Game, Key};
 use super::util::{clamp, dist, pt, Pt};
 use mines::Shaft;
 use std::sync::OnceLock;
@@ -63,6 +64,8 @@ pub struct World {
     /// How long its sky takes to come round, in milliseconds. No two worlds
     /// share a length, and none divides a day, so each evening is different.
     pub year: f64,
+    /// How hard it pulls. The valley is 1.
+    pub gravity: f64,
     /// Everything that can happen here once: its story, its secrets, and
     /// what grows in it.
     pub moments: &'static [Moment],
@@ -150,6 +153,32 @@ pub enum Site {
     Hall,
 }
 
+/// What players have done in the worlds that have rules of their own, such as
+/// which bells ring. Each world's file says what it keeps. It is gone when the
+/// server starts again; `Parcel` is for what must last.
+#[derive(Default)]
+pub struct Kept {
+    pub gray: gray::Kept,
+}
+
+/// One thing that players changed, for the page to draw.
+pub struct Mark {
+    pub kind: &'static str,
+    /// Which one of its kind.
+    pub which: usize,
+    pub at: Pt,
+    /// How much, how high, or how far along. Its world's file says.
+    pub value: f64,
+}
+
+/// Something that a player can do in one world alone.
+pub struct Act {
+    pub what: &'static str,
+    pub value: f64,
+    /// The words on its button.
+    pub words: String,
+}
+
 /// What it is like to stand somewhere.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Air {
@@ -232,6 +261,40 @@ impl Site {
             Site::Hither => hither::creature(which, now),
             Site::Yon => yon::creature(which, now),
             Site::Hall => hall::creature(which, now),
+        }
+    }
+
+    /// A player did something that only this world has. `what` and `value`
+    /// come from a page, so the world's file checks them, and how near it is.
+    pub fn play(self, game: &mut Game, key: Key, what: &str, value: f64) {
+        match self {
+            Site::Gray => gray::play(game, key, what, value),
+            _ => {}
+        }
+    }
+
+    /// What this player can do here just now, beside what moments offer. Each
+    /// is a button on the page, and comes back to `play`.
+    pub fn acts(self, game: &Game, key: Key) -> Vec<Act> {
+        match self {
+            Site::Gray => gray::acts(game, key),
+            _ => Vec::new(),
+        }
+    }
+
+    /// Go on with what players began here: twice a second while anybody is in
+    /// this world, and ten times for as long as this answers true.
+    pub fn tend(self, _game: &mut Game) -> bool {
+        match self {
+            _ => false,
+        }
+    }
+
+    /// What players have changed here, as this one sees it.
+    pub fn marks(self, game: &Game, _key: Key) -> Vec<Mark> {
+        match self {
+            Site::Gray => gray::marks(game),
+            _ => Vec::new(),
         }
     }
 
@@ -435,4 +498,29 @@ fn segment_distance(x: f64, z: f64, x1: f64, z1: f64, x2: f64, z2: f64) -> f64 {
     let len = if len == 0.0 { 1.0 } else { len };
     let t = 0f64.max(1f64.min(((x - x1) * dx + (z - z1) * dz) / len));
     (x - (x1 + dx * t)).hypot(z - (z1 + dz * t))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Somebody who plays at the same hour every evening finds another light
+    /// than the evening before, and in the valley than all that week.
+    #[test]
+    fn no_year_divides_a_day_and_no_two_are_alike() {
+        const DAY: f64 = 86_400_000.0;
+        let open = |world: &&&World| world.far.is_some() && world.id != "gray" || world.id == "valley";
+        let years: Vec<(&str, f64)> = WORLDS.iter().filter(open).map(|world| (world.id, world.year)).collect();
+        for (id, year) in &years {
+            for evening in 1..=if *id == "valley" { 7 } else { 2 } {
+                let turns = f64::from(evening) * DAY / year;
+                assert!((turns - turns.round()).abs() > 0.08, "{id} looks the same after {evening} days");
+            }
+        }
+        for (i, (id, year)) in years.iter().enumerate() {
+            // The twins turn round each other, so they share theirs.
+            let twins = |other: &str| [*id, other].iter().all(|id| ["hither", "yon"].contains(id));
+            assert!(years.iter().skip(i + 1).all(|(other, their)| their != year || twins(other)), "{id}");
+        }
+    }
 }

@@ -38,6 +38,39 @@ pub struct Moment {
     pub gives: Gives,
     /// Seconds that everybody in the world can watch it for.
     pub scene: f64,
+    /// What happens in that time, in order. The words are told at the step
+    /// that says so, and never before the thing itself can be seen.
+    pub steps: &'static [Step],
+    /// Without a scene, the thing or the creature that a player is looking
+    /// at, by its kind. If words say that something happens, it needs a scene.
+    pub shown: &'static str,
+}
+
+/// One step of a scene. The page draws it.
+pub struct Step {
+    pub name: &'static str,
+    /// Seconds from the start.
+    pub from: f64,
+    pub does: Does,
+}
+
+/// What the rules do when a step begins.
+#[derive(Clone, Copy)]
+pub enum Does {
+    Nothing,
+    /// Say what the moment says, and give what it gives.
+    Tells,
+    /// Everybody whose scene it is goes up to this height, in meters, in this
+    /// many seconds. They can still walk and look.
+    Lifts(f64, f64),
+}
+
+pub const fn step(name: &'static str, from: f64) -> Step {
+    Step { name, from, does: Does::Nothing }
+}
+
+pub const fn tells(name: &'static str, from: f64) -> Step {
+    Step { name, from, does: Does::Tells }
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -133,16 +166,31 @@ pub const fn moment(id: &'static str, kind: Kind, at: Pt) -> Moment {
         hint: "",
         gives: Gives::Nothing,
         scene: 0.0,
+        steps: &[],
+        shown: "",
     }
 }
 
 /// Something that everybody in a world can see for a while.
 pub struct Scene {
-    pub world: &'static str,
-    pub id: &'static str,
+    pub world: &'static World,
+    pub moment: &'static Moment,
     pub at: Pt,
     pub start: f64,
-    pub until: f64,
+    /// Whose scene it is: whoever began it, and everybody who could have.
+    pub whose: Vec<Key>,
+    /// How many of its steps have begun.
+    pub begun: usize,
+}
+
+impl Scene {
+    pub fn until(&self) -> f64 {
+        self.start + self.moment.scene * 1000.0
+    }
+
+    pub fn is(&self, world: &World, id: &str) -> bool {
+        self.world.id == world.id && self.moment.id == id
+    }
 }
 
 /// A name that somebody left in a world.
@@ -203,7 +251,8 @@ impl Player {
         self.run.known.iter().any(|other| other == name)
     }
 
-    fn about(&self) -> bool {
+    /// Out in the open, and able to do things there.
+    pub fn about(&self) -> bool {
         !self.finished && !self.drill && self.cellar.is_none() && self.hollow.is_none() && self.passage.is_none()
     }
 }
@@ -230,7 +279,7 @@ impl Game {
                 .map_or(false, |value| between(value, from, to)),
             When::After(id) => player.knows(&format!("{}/{id}", world.id)),
             When::During(id) => {
-                self.scenes.iter().any(|scene| scene.world == world.id && scene.id == id && self.now < scene.until)
+                self.scenes.iter().any(|scene| scene.is(world, id) && self.now < scene.until())
             }
             When::Lit => player.lit || player.run.packed("lamp"),
             When::Unlit => !player.lit,
@@ -267,7 +316,7 @@ impl Game {
             _ => !player.knows(&moment.name_in(world)),
         };
         wanted
-            && !(moment.scene > 0.0 && self.scenes.iter().any(|scene| scene.world == world.id && scene.id == moment.id))
+            && !(moment.scene > 0.0 && self.scenes.iter().any(|scene| scene.is(world, moment.id)))
             && moment.when.iter().all(|when| self.holds_now(player, world, moment, spot, *when))
     }
 
@@ -330,8 +379,55 @@ impl Game {
     }
 
     fn happen(&mut self, key: Key, world: &'static World, moment: &'static Moment) {
+        let at = self.spot_of(world, moment);
+        let waits = moment.steps.iter().any(|step| matches!(step.does, Does::Tells));
+        if moment.scene > 0.0 {
+            // Those who are here and could have begun it share it.
+            let shares = |player: &&Player| player.key == key || (waits && player.about() && self.ready(player, world, moment));
+            let whose = self.players.iter().filter(shares).map(|player| player.key).collect();
+            self.scenes.push(Scene { world, moment, at, start: self.now, whose, begun: 0 });
+            self.clock = true;
+            self.mark_stale();
+        }
+        if !waits {
+            self.grant(key, world, moment, at);
+        }
+    }
+
+    /// Begin each step of each scene whose time has come.
+    pub fn play_scenes(&mut self) {
         let now = self.now;
-        let spot = self.spot_of(world, moment);
+        let mut due = Vec::new();
+        for scene in self.scenes.iter_mut() {
+            while let Some(step) = scene.moment.steps.get(scene.begun).filter(|step| now >= scene.start + step.from * 1000.0) {
+                scene.begun = scene.begun.saturating_add(1);
+                due.push((scene.world, scene.moment, scene.at, scene.whose.clone(), step.does));
+            }
+        }
+        for (world, moment, at, whose, does) in due {
+            for key in whose {
+                // Only for those who are still there to see it.
+                if !self.player(key).map_or(false, |player| of(player.b.at).id == world.id) {
+                    continue;
+                }
+                match does {
+                    Does::Nothing => {}
+                    Does::Tells => self.grant(key, world, moment, at),
+                    Does::Lifts(to, seconds) => {
+                        if let Some(player) = self.player_mut(key) {
+                            player.b.carry_to(to, seconds, now);
+                        }
+                    }
+                }
+            }
+            self.mark_stale();
+        }
+        self.scenes.retain(|scene| now < scene.until());
+    }
+
+    /// The moment is a player's own from here on.
+    fn grant(&mut self, key: Key, world: &'static World, moment: &'static Moment, spot: Pt) {
+        let now = self.now;
         let Some(account) = self.player(key).map(|player| player.account.clone()) else { return };
         let name = moment.name_in(world);
         let mut profile = self.profile(&account);
@@ -344,9 +440,6 @@ impl Game {
         }
         self.keep_profile(&account, &profile);
         self.recount(key, moment.title(), moment.says, moment.wobble);
-        if moment.scene > 0.0 {
-            self.scenes.push(Scene { world: world.id, id: moment.id, at: spot, start: now, until: now + moment.scene * 1000.0 });
-        }
         match moment.gives {
             Gives::Ingredient(id) => self.take_home(key, id),
             Gives::Find(id) => {
@@ -564,8 +657,9 @@ mod tests {
                     game.now = 1.8e12 + world.year * f64::from(day) / 3000.0;
                     for when in moment.when {
                         if let When::During(id) = when {
+                            let during = world.moments.iter().find(|other| other.id == *id).unwrap();
                             game.scenes.clear();
-                            game.scenes.push(Scene { world: world.id, id, at: pt(0.0, 0.0), start: game.now, until: f64::INFINITY });
+                            game.scenes.push(Scene { world, moment: during, at: pt(0.0, 0.0), start: game.now, whose: Vec::new(), begun: 0 });
                         }
                     }
                     let mut stay = |game: &mut Game| {
@@ -580,9 +674,10 @@ mod tests {
                     }
                     // As the page asks for it, and not as this file would.
                     game.message(1, &json::from_str(&format!("{{\"type\":\"act\",\"id\":\"{}\"}}", moment.id)).unwrap());
-                    for _ in 0..(moment.hold * 2.0) as u32 + 2 {
+                    for _ in 0..((moment.hold + moment.scene) * 2.0) as u32 + 2 {
                         game.follow_moments(1);
                         game.now += 500.0;
+                        game.play_scenes();
                         stay(&mut game);
                     }
                     if game.profile("a1").known.contains(&name) {
@@ -594,6 +689,75 @@ mod tests {
         }
     }
 
+    /// Worlds whose words still say more than a player can see.
+    const TOLD: [&str; 10] = ["valley", "old-mine", "juniper", "vesper", "plume", "thaw", "umbra", "hither", "yon", "hall"];
+    /// Words for something that happens, and not for something that is there.
+    const HAPPENING: [&str; 39] = [
+        "opens", "open,", "begins", "begin", "falls", "looks up", "rolls", "wakes", "blows", "stands up", "lets go", "comes up", "comes down",
+        "turns", "goes out", "rises", "answers", "lights up", "climbs", "bites", "crosses", "chooses", "leaves", "stops", "starts",
+        "jumps", "nods", "waves", "adds", "appears", "bleed", "bows", "drops", "plays", "sings", "breaks", "cracks", "slides", "pour",
+    ];
+
+    #[test]
+    fn nothing_is_told_that_cannot_be_seen() {
+        let mut told = Vec::new();
+        for world in WORLDS {
+            for moment in world.moments {
+                for pair in moment.steps.windows(2) {
+                    assert!(pair[0].from <= pair[1].from, "{}/{} goes back", world.id, moment.id);
+                }
+                let last = moment.steps.last().map_or(0.0, |step| step.from);
+                assert!(last < moment.scene || moment.steps.is_empty(), "{}/{} ends early", world.id, moment.id);
+                if TOLD.contains(&world.id) || !moment.steps.is_empty() {
+                    continue;
+                }
+                let near = |kind: &str| {
+                    let At::Here(at) = moment.at else { return false };
+                    world.site().map_or(false, |site| site.land().things.iter().any(|thing| thing.kind == kind && dist(thing.at, at) < moment.range + 4.0))
+                };
+                let creature = |kind: &str| {
+                    let At::With(which) = moment.at else { return false };
+                    world.far.and_then(|far| far.creatures.get(which)).map_or(false, |creature| creature.id == kind)
+                };
+                let there = !moment.shown.is_empty() && (near(moment.shown) || creature(moment.shown));
+                let happens = HAPPENING.iter().find(|word| moment.says.to_lowercase().contains(*word));
+                if !there || happens.is_some() {
+                    told.push(format!("{}/{} ({})", world.id, moment.id, happens.unwrap_or(&"nothing to look at")));
+                }
+            }
+        }
+        assert!(told.is_empty(), "told and not shown: {told:#?}");
+    }
+
+    /// The words come when the thing itself has been seen, and never before.
+    #[test]
+    fn a_scene_goes_step_by_step_and_tells_when_it_says_so() {
+        static LATE: Moment = Moment {
+            says: "It happened.",
+            scene: 10.0,
+            steps: &[
+                Step { name: "up", from: 1.0, does: Does::Lifts(5.0, 2.0) },
+                tells("seen", 6.0),
+                Step { name: "down", from: 8.0, does: Does::Lifts(0.0, 1.0) },
+            ],
+            ..moment("late", Kind::Secret, Pt { x: 3000.0, z: 0.0 })
+        };
+        let world = crate::game::worlds::named("gray").unwrap();
+        let mut game = somebody(world, &LATE);
+        game.player_mut(1).unwrap().b.at = pt(3000.0, 0.0);
+        game.happen(1, world, &LATE);
+        let mut heights = Vec::new();
+        for second in 0..12 {
+            game.play_scenes();
+            let knows = game.profile("a1").known.contains(&LATE.name_in(world));
+            assert_eq!(knows, second >= 6, "second {second}");
+            heights.push(game.player(1).unwrap().b.up(game.now).round() as i32);
+            assert_eq!(game.scenes.is_empty(), second >= 10, "second {second}");
+            game.now += 1000.0;
+        }
+        assert_eq!(heights, [0, 0, 3, 5, 5, 5, 5, 5, 5, 0, 0, 0]);
+    }
+
     /// A server without the far worlds has nothing in it that needs them.
     #[test]
     fn a_closed_ring_does_not_hum() {
@@ -601,7 +765,7 @@ mod tests {
         for open in [true, false] {
             let mut game = somebody(&crate::game::worlds::valley::WORLD, ring);
             game.rings_open = open;
-            game.now = 24.0 * 60_000.0 * 0.8;
+            game.now = crate::game::legend::SKY_MS * 0.8;
             game.player_mut(1).unwrap().b.at = crate::game::worlds::valley::RING;
             assert_eq!(game.ready(game.player(1).unwrap(), &crate::game::worlds::valley::WORLD, ring), open);
         }

@@ -9,14 +9,16 @@
 //! Start at `WORLD`. The functions under it are the few things that are
 //! easier to work out than to list.
 
-use super::{Air, Area, Creature, Den, Door, Far, Place, Ring, Site, Walls, World};
+use super::{Act, Air, Area, Creature, Den, Door, Far, Mark, Place, Ring, Site, Walls, World};
 use crate::game::land::{thing, Thing};
 use crate::game::moments::{moment, Kind, Moment, When};
-use crate::game::util::{pt, Pt};
+use crate::game::state::{Game, Key};
+use crate::game::util::{dist, pt, Pt};
 
 /// Its middle, far from every other world.
 const X: f64 = 3000.0;
 const YEAR: f64 = 10.0 * 60_000.0;
+const STONE: Pt = Pt { x: X + 100.0, z: 6.0 };
 
 /// Its ring goes everywhere, so that any world can be tried without a tonic.
 static DOORS: [Door; 8] = [
@@ -45,10 +47,12 @@ pub static WORLD: World = World {
     links: &[],
     rings: &[Ring { at: Pt { x: X, z: -6.0 }, doors: &DOORS }],
     year: YEAR,
+    gravity: 1.0,
     moments: &[Moment {
         act: "Read the stone",
         when: &[When::Hiker],
         says: "Somebody has written: nothing to see here.",
+        shown: "stone",
         ..moment("stone", Kind::Secret, Pt { x: X + 100.0, z: 4.0 })
     }],
     far: Some(&Far {
@@ -67,7 +71,7 @@ pub static WORLD: World = World {
 };
 
 pub fn things() -> Vec<Thing> {
-    vec![thing("stone", pt(X + 100.0, 6.0), 1.0), thing("tree", pt(X + 40.0, 8.0), 0.5)]
+    vec![thing("stone", STONE, 1.0), thing("tree", pt(X + 40.0, 8.0), 0.5)]
 }
 
 /// The far end is a drop, and the south is always cold.
@@ -90,8 +94,62 @@ pub fn full(_source: usize, used: f64, now: f64) -> bool {
     now - used > 60_000.0
 }
 
+/// How many times each stone has been pressed.
+#[derive(Default)]
+pub struct Kept {
+    pressed: f64,
+}
+
+fn at_stone(game: &Game, key: Key) -> bool {
+    game.player(key).map_or(false, |player| player.hiker() && dist(player.b.at, STONE) < 4.0)
+}
+
+pub fn acts(game: &Game, key: Key) -> Vec<Act> {
+    if !at_stone(game, key) {
+        return Vec::new();
+    }
+    vec![Act { what: "press", value: 0.0, words: "Press the stone".to_owned() }]
+}
+
+/// It does nothing, and it counts.
+pub fn play(game: &mut Game, key: Key, what: &str, _value: f64) {
+    if what == "press" && at_stone(game, key) {
+        game.kept.gray.pressed += 1.0;
+        game.mark_stale();
+    }
+}
+
+pub fn marks(game: &Game) -> Vec<Mark> {
+    vec![Mark { kind: "pressed", which: 0, at: STONE, value: game.kept.gray.pressed }]
+}
+
 /// The walker goes round and round.
 pub fn creature(_which: usize, now: f64) -> Pt {
     let turn = now / 20_000.0;
     pt(X - 40.0 + 10.0 * turn.cos(), 10.0 * turn.sin())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::game::state::Stance;
+    use crate::game::store::Store;
+    use crate::game::trail::Known;
+    use crate::game::util::Rng;
+
+    #[test]
+    fn a_stone_counts_only_the_hand_that_is_on_it() {
+        let mut game = Game::new(true, 1.8e12, Rng::replay(3), Store::memory());
+        let hiker = json::from_str("{\"role\":\"hiker\",\"start\":1}").unwrap();
+        game.join(1, "aa", &hiker, Known::default());
+        let press = json::from_str("{\"type\":\"play\",\"what\":\"press\",\"value\":0}").unwrap();
+        for (x, counted) in [(20.0, 0.0), (2.0, 1.0), (2.0, 2.0)] {
+            let body = &mut game.player_mut(1).unwrap().b;
+            body.at = pt(STONE.x - x, STONE.z);
+            body.stance = Stance::Stand;
+            assert_eq!(acts(&game, 1).len(), usize::from(x < 4.0));
+            game.message(1, &press);
+            assert_eq!(marks(&game).first().unwrap().value, counted);
+        }
+    }
 }

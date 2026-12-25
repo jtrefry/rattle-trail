@@ -25,6 +25,7 @@ pub static WORLD: World = World {
     links: &[way_out(FOOT, TOP)],
     rings: &[],
     year: SKY_MS,
+    gravity: 1.0,
     moments: &[
         Moment {
             act: "Take the canteen",

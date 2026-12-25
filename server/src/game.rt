@@ -5,9 +5,11 @@
 
 pub mod activity;
 pub mod balance;
+pub mod clock;
 pub mod fishing;
 pub mod goods;
 pub mod ground;
+pub mod height;
 pub mod journal;
 pub mod land;
 pub mod legend;

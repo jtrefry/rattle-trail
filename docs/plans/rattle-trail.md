@@ -413,7 +413,7 @@ This is the reason to come back. The rules are in `server/src/game/legend.rt`, t
 | Old Thunder | Gather a giant rattler's 12 scales, and leave the ground that glows red |
 | Amber Rush | Gather as much as you can in two minutes |
 
-A trail day lasts 24 minutes. Night finds appear only after dark. On the live trail a snake hunts other players and prey. The only computer hiker, Rowan, is in local practice.
+A trail day lasts 29 minutes, which does not divide a real day, so the light is different each evening at the same hour. Night finds appear only after dark. On the live trail a snake hunts other players and prey. The only computer hiker, Rowan, is in local practice.
 
 Limits that hold for all of this:
 

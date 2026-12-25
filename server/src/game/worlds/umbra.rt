@@ -86,6 +86,7 @@ pub static WORLD: World = World {
         Ring { at: OVERLOOK, doors: &[Door { tonic: "twin", to: "hither", shortcut: false }] },
     ],
     year: TURN * 1000.0,
+    gravity: 0.85,
     moments: &MOMENTS,
     far: Some(&Far {
         camp: CAMP,

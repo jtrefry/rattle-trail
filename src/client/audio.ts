@@ -10,6 +10,7 @@ import { makeFarAudio } from "./far-audio.ts";
 import { createMusic } from "./music.ts";
 import type { Choice, Place } from "./music.ts";
 import type { You } from "./api.ts";
+import { trailTime } from "./clock.ts";
 import type { Cue, Heard, Reactions } from "./hiker-audio.ts";
 
 /** The sounds one hiker is making. */
@@ -171,7 +172,7 @@ export function createAudio() {
     },
     hikers(listener: You,others: Heard[],world: World) {
       frame++;
-      const now=Date.now();
+      const now=trailTime();
       function update(person: Heard) {
         let track=hikers.get(person.id);
         if (!track) {
@@ -211,7 +212,7 @@ export function createAudio() {
       lastPlace = place;
       if (waterLevel(you)>0) water ||= makeWaterAudio(ensure());
       water?.update(you,moved);
-      const staggering=you.stagger && Date.now()-you.stagger.at<you.stagger.duration;
+      const staggering=you.stagger && trailTime()-you.stagger.at<you.stagger.duration;
       if (moved && !you.water && !staggering && now > nextStep) {
         nextStep = now + (you.stamina?.running ? 285 : 360);
         rustle(.15,.045,650);

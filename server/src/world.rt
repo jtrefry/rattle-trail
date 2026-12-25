@@ -171,6 +171,9 @@ impl World {
         game.load_board();
         game.load_parcels();
         game.load_signatures();
+        if let Some((world, phase)) = &config.at {
+            game.set_clock(world, *phase);
+        }
         Ok(Arc::new(World {
             sessions,
             passkeys,
@@ -203,7 +206,7 @@ impl World {
     /// Run `act` on the trail as of now, and send whatever it says to.
     pub fn with<T>(&self, act: impl FnOnce(&mut Game) -> T) -> T {
         let mut game = self.game.lock();
-        game.now = now_ms();
+        game.now = now_ms() + game.ahead;
         let out = act(&mut game);
         let effects = std::mem::take(&mut game.outbox);
         let scores = std::mem::take(&mut game.new_scores);

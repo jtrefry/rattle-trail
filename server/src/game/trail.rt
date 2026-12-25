@@ -34,7 +34,7 @@ use super::util::{clamp, dist, pt, round, sign, Pt, Rng};
 use super::wild::training_hiker;
 use super::wildlife::mine_drill;
 use super::worlds::mines::{at_mouth, mines, vein_at, veins, MINE_HITS};
-use super::worlds::of;
+use super::worlds::{of, Kept};
 
 pub const SIGHT: f64 = 14.0;
 /// How far off a snake is drawn, in the open and underground. None ever
@@ -228,6 +228,7 @@ impl Game {
         let mut game = Game {
             practice,
             now,
+            ahead: 0.0,
             rng,
             store,
             outbox: Vec::new(),
@@ -260,6 +261,7 @@ impl Game {
             legends: false,
             rings_open: false,
             scenes: Vec::new(),
+            kept: Kept::default(),
             parcels: Vec::new(),
             signatures: Vec::new(),
             luck: Rng::replay(1),
@@ -754,6 +756,7 @@ impl Game {
         let mut out = Out::new();
         out.str("type", "welcome");
         out.str("id", &self.player(key).map_or(String::new(), |p| p.id.clone()));
+        out.num("now", self.now);
         out.num("sight", SIGHT);
         out.bool("cabinDrill", cabin_drill);
         self.send(key, out.finish());
@@ -936,7 +939,7 @@ impl Game {
             }
             "jump" if player.hiker() && !matches!(player.b.water, Some(Water::Swim)) && now >= player.b.jump_until => {
                 player.b.stance = Stance::Stand;
-                player.b.jump_until = now + 700.0;
+                player.jump(of(player.b.at).gravity, now);
             }
             "climb" if player.hiker() && near_climb(player.b.at) => {
                 player.b.stance = Stance::Stand;
@@ -971,6 +974,8 @@ impl Game {
             }
             "finish" => self.finish(key),
             "ring" => self.pass_ring(key, str_in(data, "to")),
+            "play" => self.play_with(key, str_in(data, "what"), num_in(data, "value")),
+            "clock" if practice => self.set_clock(str_in(data, "world"), num_in(data, "phase")),
             "act" => self.act_on(key, str_in(data, "id")),
             "treat" => self.treat(key, str_in(data, "what"), str_in(data, "whom")),
             "brew" => self.brew(key, str_in(data, "what")),
@@ -1423,7 +1428,8 @@ impl Game {
             let gap = dist(hiker.b.at, at);
             if gap <= best
                 && hiker.foot.bites < 3
-                && !hiker.protected(now)
+                && !hiker.sheltered(now)
+                && player.b.level_with(&hiker.b, now)
                 && Game::can_strike(player, face, coiled, hiker.b.at)
             {
                 best = gap;
@@ -2305,6 +2311,8 @@ impl Game {
     /// Ten times a second while a chase or a training session is on.
     pub fn fast_tick(&mut self) {
         let now = self.now;
+        self.play_scenes();
+        let busy = self.tend_worlds();
         let mut updates: Vec<Key> = self.omen_step();
         for key in self.keys() {
             let Some(player) = self.player(key) else { continue };
@@ -2349,7 +2357,7 @@ impl Game {
                 updates.push(key);
             }
         }
-        self.clock = !updates.is_empty() || self.omen.is_some();
+        self.clock = busy || !updates.is_empty() || self.omen.is_some() || !self.scenes.is_empty();
         for key in updates {
             self.send_view(key);
         }

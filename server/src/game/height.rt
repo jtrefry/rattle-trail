@@ -1,0 +1,131 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+//! How high above the ground somebody is, and what gravity does about it.
+//!
+//! It is zero almost everywhere. A jump leaves the ground at the same speed
+//! on every world, so its time and its height both divide by gravity.
+
+use super::state::{Body, Player};
+use super::util::clamp;
+
+/// How long a jump lasts where gravity is 1, in milliseconds.
+pub const JUMP_MS: f64 = 700.0;
+/// How high it goes there, in meters. It follows from the time: g t² / 8.
+const JUMP_HIGH: f64 = 0.6;
+/// A snake on the ground cannot reach anybody this far above it.
+pub const OUT_OF_REACH: f64 = 1.5;
+
+/// What holds somebody up.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub enum Lift {
+    /// The ground.
+    #[default]
+    Ground,
+    Jump {
+        since: f64,
+        gravity: f64,
+    },
+    /// Something that takes them from one height to another in its own time,
+    /// such as warm wind, a rope, or a long drift down.
+    Carried {
+        from: f64,
+        to: f64,
+        since: f64,
+        lasts: f64,
+    },
+}
+
+/// How long a jump lasts, in milliseconds.
+pub fn jump_ms(gravity: f64) -> f64 {
+    JUMP_MS / gravity.max(0.1)
+}
+
+impl Lift {
+    /// Meters above the ground at `now`.
+    pub fn up(self, now: f64) -> f64 {
+        match self {
+            Lift::Ground => 0.0,
+            Lift::Jump { since, gravity } => {
+                let part = clamp((now - since) / jump_ms(gravity), 0.0, 1.0);
+                4.0 * JUMP_HIGH / gravity.max(0.1) * part * (1.0 - part)
+            }
+            Lift::Carried { from, to, since, lasts } => {
+                let part = clamp((now - since) / lasts.max(1.0), 0.0, 1.0);
+                // It starts and stops gently.
+                from + (to - from) * part * part * (3.0 - 2.0 * part)
+            }
+        }
+    }
+}
+
+impl Body {
+    /// Meters above the ground.
+    pub fn up(&self, now: f64) -> f64 {
+        self.lift.up(now)
+    }
+
+    /// Whether something at this height could touch somebody at that one.
+    pub fn level_with(&self, other: &Body, now: f64) -> bool {
+        (self.up(now) - other.up(now)).abs() <= OUT_OF_REACH
+    }
+
+    /// Go from this height to another in `seconds`.
+    pub fn carry_to(&mut self, to: f64, seconds: f64, now: f64) {
+        self.lift = Lift::Carried { from: self.up(now), to, since: now, lasts: seconds * 1000.0 };
+    }
+}
+
+impl Player {
+    /// Leave the ground, as high as this world lets anybody.
+    pub fn jump(&mut self, gravity: f64, now: f64) {
+        self.b.jump_until = now + jump_ms(gravity);
+        self.b.lift = Lift::Jump { since: now, gravity };
+    }
+
+    /// Whether nothing on the ground can reach this player.
+    pub fn aloft(&self, now: f64) -> bool {
+        self.b.up(now) > OUT_OF_REACH
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::game::worlds::WORLDS;
+
+    fn highest(gravity: f64) -> f64 {
+        let jump = Lift::Jump { since: 0.0, gravity };
+        (0..=5000).map(|ms| jump.up(f64::from(ms))).fold(0.0, f64::max)
+    }
+
+    #[test]
+    fn a_jump_on_each_world_is_as_high_and_as_long_as_its_gravity_says() {
+        for world in WORLDS {
+            let g = world.gravity;
+            assert!(g > 0.1 && g < 1.3, "{} pulls {g}", world.id);
+            // The same push from the ground: the speed that both follow from.
+            let (seconds, meters) = (jump_ms(g) / 1000.0, highest(g));
+            assert!((4.0 * meters / seconds - 4.0 * JUMP_HIGH / 0.7).abs() < 0.01, "{}", world.id);
+            let jump = Lift::Jump { since: 0.0, gravity: g };
+            assert!(jump.up(jump_ms(g) - 1.0) > 0.0 && jump.up(jump_ms(g)) == 0.0, "{}", world.id);
+        }
+    }
+
+    #[test]
+    fn a_jump_on_plume_is_twice_as_long_and_twice_as_high() {
+        let plume = crate::game::worlds::named("plume").unwrap().gravity;
+        assert!((jump_ms(plume) - 1372.5).abs() < 1.0);
+        assert!(highest(plume) / highest(1.0) > 1.9);
+    }
+
+    #[test]
+    fn whoever_is_carried_up_stays_there_until_they_are_let_down() {
+        let mut body = Body::new(crate::game::util::pt(0.0, 0.0), crate::game::state::Stance::Stand);
+        body.carry_to(40.0, 25.0, 0.0);
+        assert!((body.up(12_500.0) - 20.0).abs() < 0.01);
+        assert_eq!(body.up(60_000.0), 40.0);
+        body.carry_to(0.0, 5.0, 60_000.0);
+        assert!(body.up(62_000.0) > 10.0 && body.up(65_000.0) == 0.0 && body.up(99_000.0) == 0.0);
+    }
+}

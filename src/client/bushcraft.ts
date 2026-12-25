@@ -3,6 +3,7 @@
 import * as THREE from "three";
 import { ACTION_MS, IMPACT } from "../fishing.ts";
 import type { Actor, Ground } from "./actor.ts";
+import { trailTime } from "./clock.ts";
 import type { Kit } from "./api.ts";
 
 const V=THREE.Vector3,Q=THREE.Quaternion;
@@ -168,7 +169,7 @@ function thread(actor: Actor,right: THREE.Vector3,left: THREE.Vector3,t: number,
   strands.instanceMatrix.needsUpdate=true;
 }
 
-export function workTime(kit: Kit,now=Date.now()) {
+export function workTime(kit: Kit,now=trailTime()) {
   return 1-(kit.busy-now)/ACTION_MS[kit.job as keyof typeof ACTION_MS];
 }
 
