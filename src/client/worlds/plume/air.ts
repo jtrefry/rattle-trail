@@ -6,16 +6,19 @@
 import * as THREE from "three";
 import { rise, speck } from "../painter.ts";
 import type { Now, Stage } from "../painter.ts";
-import { lump, matte, put } from "../props.ts";
+import { leaves } from "../cover.ts";
+import { foliage, lump, matte, painted, put, rock, swarm, weld } from "../props.ts";
+import { ranges } from "../vista.ts";
 import { FALL, HOLLOW, ROOF, UPDRAFT, VINES, X, floor, height, ridge } from "./ground.ts";
 import { drifterBody } from "./life.ts";
 import { daylight, outside, sunHigh } from "./light.ts";
+import { well } from "./well.ts";
 
 type Part=(now: Now) => void;
 
 /** Everything in the air. Each part moves itself. */
 export function air(stage: Stage): Part {
-  const parts=[fog,motes,slowFall,updraft,halfway,risingDrifters,treetops,heavens,song].map(part=>part(stage));
+  const parts=[fog,motes,slowFall,updraft,halfway,risingDrifters,treetops,well,heavens,song].map(part=>part(stage));
   return now=>{ for (const part of parts) part(now); };
 }
 
@@ -27,40 +30,39 @@ function wind({there}: Now) {
 const seconds=({still,dt}: Now)=>still ? 0 : dt;
 const wrap=(x: number,size: number)=>((x%size)+size)%size;
 
-const spot=new THREE.Vector3(), turn=new THREE.Quaternion(), size=new THREE.Vector3(), matrix=new THREE.Matrix4(), up=new THREE.Vector3(0,1,0);
-/** Many copies of one shape. `place` moves one of them. */
-function swarm(parent: THREE.Object3D,shape: THREE.BufferGeometry,material: THREE.Material,count: number) {
-  const mesh=new THREE.InstancedMesh(shape,material,count);
-  mesh.frustumCulled=false;
-  parent.add(mesh);
-  return {mesh,place(i: number,x: number,y: number,z: number,scale=1,facing=0) {
-    mesh.setMatrixAt(i,matrix.compose(spot.set(x,y,z),turn.setFromAxisAngle(up,facing),size.setScalar(scale)));
-    mesh.instanceMatrix.needsUpdate=true;
-  }};
-}
-
-/** Three thin sheets, one over the other, so that the edge is soft. */
-function fog({group}: Stage): Part {
+/** Thin sheets, one over the other, so that the edge is soft. */
+function fog({group,phone}: Stage): Part {
   const side=168, cells=42, shape=new THREE.PlaneGeometry(side,side,cells,cells), sheets=new THREE.Group();
   shape.rotateX(-Math.PI/2);
   const uniforms={tint:{value:new THREE.Color()},drift:{value:0}};
   const material=new THREE.ShaderMaterial({
     transparent:true,depthWrite:false,side:THREE.DoubleSide,uniforms,
-    vertexShader:"varying vec3 at;void main(){vec4 w=modelMatrix*vec4(position,1.);at=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}",
-    fragmentShader:`uniform vec3 tint;uniform float drift;varying vec3 at;
+    vertexShader:`uniform float drift;varying vec3 at;varying float swell;
+      void main(){
+        vec4 w=modelMatrix*vec4(position,1.);
+        // Billows. They only ever stand higher than the true edge, so nobody trusts them too far.
+        swell=sin(w.x*.21+drift*9.+1.7*sin(w.z*.13-drift*5.))*sin(w.z*.19-drift*7.+1.3*sin(w.x*.11));
+        w.y+=.3+.3*swell;
+        at=w.xyz;
+        gl_Position=projectionMatrix*viewMatrix*w;
+      }`,
+    fragmentShader:`uniform vec3 tint;uniform float drift;varying vec3 at;varying float swell;
       float hash(vec2 p){return fract(sin(dot(p,vec2(12.99,78.23)))*4375.5);}
       float soft(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);}
       void main(){
         float east=at.x-${X}.;
         vec2 p=vec2(east,at.z)*.11+at.y*.7;
-        float curl=.6*soft(p+drift)+.4*soft(p*2.7-drift*1.6), away=distance(at,cameraPosition);
-        float thick=(.34+.5*curl)*(1.-smoothstep(${ROOF-X-9}.,${ROOF-X+3}.,east))*smoothstep(.2,2.4,away)*(1.-smoothstep(34.,80.,away));
-        gl_FragColor=vec4(tint*(.75+.5*curl),thick);
+        // It rolls: one slow wave moves the next, and the tops of them catch the light.
+        vec2 roll=vec2(soft(p*.7+drift),soft(p*.7+9.-drift*.8));
+        float curl=.5*soft(p+1.7*roll)+.3*soft(p*2.6+2.*roll-drift*1.6)+.2*soft(p*6.1+drift*2.), away=distance(at,cameraPosition);
+        float lit=curl-.5*soft(p+1.7*roll+vec2(.35,.22))-.25;
+        float thick=(.2+.85*smoothstep(.25,.75,curl))*(1.-smoothstep(${ROOF-X-9}.,${ROOF-X+3}.,east))*smoothstep(.2,2.4,away)*(1.-smoothstep(34.,80.,away));
+        gl_FragColor=vec4(tint*(.5+.6*curl+1.1*lit+.12*swell),thick);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,
   });
-  for (let i=0;i<3;i++) {
+  for (let i=0;i<(phone ? 2 : 3);i++) {
     const sheet=new THREE.Mesh(shape,material);
     sheet.position.y=-.3*i;
     sheet.renderOrder=4-i;
@@ -68,7 +70,7 @@ function fog({group}: Stage): Part {
     sheets.add(sheet);
   }
   group.add(sheets);
-  const night=new THREE.Color(0x2c3324), day=new THREE.Color(0xcdb968), spots=shape.attributes.position!, cell=side/cells;
+  const night=new THREE.Color(0x3d5a50), day=new THREE.Color(0xc8c67e), spots=shape.attributes.position!, cell=side/cells;
   let laid="";
   return now=>{
     // It moves on by whole cells, so the sheet never seems to slide.
@@ -125,13 +127,21 @@ function slowFall({group}: Stage): Part {
   const base=height(FALL.x,FALL.z), high=26, water=matte(0xbfe6f4,{transparent:true,opacity:.75,roughness:.05,emissive:0x4f9fc0,emissiveIntensity:.35});
   const pool=put(group,new THREE.CircleGeometry(4.6,30),matte(0x3f7f94,{transparent:true,opacity:.8,roughness:.08,emissive:0x1c4a5a,emissiveIntensity:.4}),FALL.x,base+.16,FALL.z);
   pool.rotation.x=-Math.PI/2;
-  for (let i=0;i<17;i++) put(group,lump(.5+.35*speck(i,2),i+120,.25,1),matte(0x6b7a4c),FALL.x+4.8*Math.sin(i*.37),base+.05,FALL.z+4.8*Math.cos(i*.37));
+  const rim=new THREE.Group();
+  for (let i=0;i<17;i++) {
+    const x=4.8*Math.sin(i*.37), z=4.8*Math.cos(i*.37), wide=.45+.5*speck(i,2);
+    put(rim,rock(wide,i+120,{color:0x5f5a4c,top:0x7a9a3c,detail:2}),painted(),x,.05,z);
+    put(rim,foliage(.3+.3*speck(i,3),i+140,0x2f5220,0xa4cc54,{flat:.6,cards:12}),painted({side:THREE.DoubleSide}),x*1.09,.25+wide*.4,z*1.09);
+    if (i%3===0) put(rim,leaves({count:9,long:.7,wide:.2,rise:.55,root:0x2c5a24,tip:0x9cc850,seed:i}),painted({side:THREE.DoubleSide}),x*1.2,.1,z*1.2);
+  }
+  rim.position.set(FALL.x,base,FALL.z);
+  group.add(weld(rim));
   // The branch it comes from, far overhead, and the first of the water, still in one piece.
   const branch=put(group,new THREE.CylinderGeometry(.5,1.5,34,9),matte(0x57412e),FALL.x-5,base+high+.8,FALL.z+15);
   branch.rotation.set(1.42,0,.3);
   put(group,new THREE.CylinderGeometry(.5,.16,9,10,1,true),water,FALL.x,base+high-4.5,FALL.z);
   // A veil of the smallest drops, too fine to count.
-  put(group,new THREE.CylinderGeometry(.35,2.3,high,20,1,true),matte(0xcdeaf2,{transparent:true,opacity:.08,side:THREE.DoubleSide,depthWrite:false,emissive:0x6fa8bc,emissiveIntensity:.5}),FALL.x,base+high/2,FALL.z).castShadow=false;
+  put(group,new THREE.CylinderGeometry(.35,2.3,high,20,1,true),matte(0xcdeaf2,{transparent:true,opacity:.16,side:THREE.DoubleSide,depthWrite:false,emissive:0x6fa8bc,emissiveIntensity:.5}),FALL.x,base+high/2,FALL.z).castShadow=false;
   const count=300, drops=swarm(group,new THREE.SphereGeometry(.15,9,7),water,count);
   let fallen=0;
   return now=>{
@@ -194,8 +204,7 @@ function halfway({group}: Stage): Part {
 
 /** At dawn, and at the end of the story, every Drifter on Plume goes up into the light. */
 function risingDrifters({group}: Stage): Part {
-  const count=70, [gas,belly]=drifterBody(false).children as THREE.Mesh<THREE.BufferGeometry, THREE.Material>[];
-  const swarms=[gas!,belly!].map(mesh=>{ mesh.updateMatrix(); return swarm(group,mesh.geometry.clone().applyMatrix4(mesh.matrix),mesh.material,count); });
+  const count=70, swarms=(weld(drifterBody(false)).children as THREE.Mesh<THREE.BufferGeometry, THREE.Material>[]).map(({geometry,material})=>swarm(group,geometry,material,count));
   return ({there,focus})=>{
     const scene=there.scenes.find(one=>one.id==="up"), year=1380;
     const age=scene ? scene.age : there.phase<.06 ? there.phase*year : -1;
@@ -209,12 +218,15 @@ function risingDrifters({group}: Stage): Part {
 }
 
 /** The sea of leaves goes on past where anybody can walk. From the top you can see how it was planted. */
-function treetops({group}: Stage): Part {
-  const step=15, places: [number, number][]=[];
+function treetops({group,sky,air}: Stage): Part {
+  const step=19, places: [number, number][]=[];
   for (let x=ROOF+50;x<X+780;x+=step) for (let z=-360;z<=360;z+=step) if (Math.abs(z)>202 || x>X+602) places.push([x,z]);
-  const tops=swarm(group,lump(6.4,140,.16,1),matte(0x4f8a3a),places.length);
-  places.forEach(([x,z],i)=>tops.place(i,x,floor(Math.min(x,X+600),z)-3+.8*speck(i,1),z,.92+.16*speck(i,2)));
-  return ({focus})=>{ tops.mesh.visible=focus.x>ROOF; };
+  const tops=swarm(group,lump(8.1,140,.2,1),matte(0x4f8a3a),places.length);
+  places.forEach(([x,z],i)=>tops.place(i,x,floor(Math.min(x,X+600),z)-4+1.6*speck(i,1),z,.86+.3*speck(i,2)));
+  const beyond=new THREE.Group();
+  sky.add(beyond);
+  ranges(beyond,air,[{seed:41,high:13,kind:"hills",shade:.82},{seed:77,high:8,kind:"hills",shade:.62},{seed:15,high:4,kind:"hills",shade:.42}]);
+  return ({focus})=>{ tops.mesh.visible=beyond.visible=focus.x>ROOF; };
 }
 
 /** The sun and the stars, for whoever has come far enough up to see them. */

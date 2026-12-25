@@ -45,6 +45,9 @@ const TOWER: Pt = at(356.0, -20.0);
 const UPDRAFT: Pt = at(352.0, -10.0);
 const GIANT: Pt = at(222.0, 118.0);
 const CHAIR: Pt = at(408.0, 13.0);
+/// Where a giant fell, long ago, and let the light in. It stands north of the
+/// ring, so it is the first thing that anybody sees here.
+const STUMP: Pt = at(10.0, -62.0);
 
 /// How many times the forest has breathed.
 fn breaths(now: f64) -> f64 {
@@ -369,6 +372,10 @@ static MOMENTS: [Moment; 22] = [
 pub fn things() -> Vec<Thing> {
     let mut out = vec![
         thing("tower", TOWER, 6.0),
+        thing("stump", STUMP, 5.4),
+        // Two old trees, one on each side of the light.
+        Thing { size: 1.6, ..thing("trunk", at(-27.0, -40.0), 5.0) },
+        Thing { size: 1.45, ..thing("trunk", at(41.0, -47.0), 4.6) },
         thing("landings", at(-384.0, 16.0), 0.0),
         thing("tally", at(-160.0, 42.0), 0.4),
         thing("scores", at(38.0, 8.0), 0.0),
@@ -428,6 +435,8 @@ fn keep() -> Vec<Pt> {
         out.extend(far.dens.iter().map(|den| den.at));
         out.extend(far.glints.iter().map(|(_, at)| *at));
     }
+    // Nothing stands between the ring and the light.
+    out.extend((0..5).flat_map(|row| (0..5).map(move |step| at(12.0 * f64::from(step) - 22.0 + 2.0 * f64::from(row), -26.0 - 12.0 * f64::from(row)))));
     // Room to look up at the water.
     out.extend([at(290.0, 48.0), at(310.0, 48.0), at(300.0, 38.0), at(300.0, 58.0)]);
     for step in 0..120 {

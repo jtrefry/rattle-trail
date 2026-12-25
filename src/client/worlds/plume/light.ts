@@ -22,8 +22,8 @@ function shade(...hexes: [number, number, number, number]) {
   const into=new THREE.Color(), above=new THREE.Color();
   return (up: number,day: number)=>into.copy(low).lerp(lowDay,day).lerp(above.copy(high).lerp(highDay,day),up);
 }
-const sun=shade(0x7f98b8,0xffe3a0,0x9fb8e8,0xfff0cf), sky=shade(0x0d1a16,0x3c5528,0x101f42,0x4fa4d6);
-const horizon=shade(0x1c2a28,0x8c9058,0x2b3c5c,0xdcebd6), bounce=shade(0x2a2a1e,0xa08a58,0x24361f,0x6f9a48);
+const sun=shade(0x7f98b8,0xffe3a0,0x9fb8e8,0xfff0cf), sky=shade(0x1b3a38,0x3c5528,0x101f42,0x4fa4d6);
+const horizon=shade(0x2c4a48,0x9aa066,0x2b3c5c,0xdcebd6), bounce=shade(0x3a4438,0xa08a58,0x24361f,0x6f9a48);
 const MURK=new THREE.Color(0xa8954c), MURK_NIGHT=new THREE.Color(0x262b1e), murk=new THREE.Color();
 
 export function light(now: Now): Light {
@@ -32,11 +32,11 @@ export function light(now: Now): Light {
   const far=THREE.MathUtils.lerp(90+30*day,200,up);
   return {
     sun:sun(up,day),
-    strength:(.7+1.9*day+.9*up*day)*(1-.55*deep),
+    strength:(1.15+1.45*day+.9*up*day)*(1-.55*deep),
     from:[-16+30*up,16+16*high,10],
     sky:sky(up,day).lerp(murk,deep*.85),
     horizon:horizon(up,day).lerp(murk,deep),
-    fill:1.15+1.5*day*(1-.5*up)+.25*deep,
+    fill:2.3+.6*day*(1-.5*up)+.25*deep,
     bounce:bounce(up,day),
     haze:[THREE.MathUtils.lerp(THREE.MathUtils.lerp(12,60,up),.5,deep),THREE.MathUtils.lerp(far,24,deep)],
     lamp:Math.max(1-rise(.1,.6,day),.5*deep),

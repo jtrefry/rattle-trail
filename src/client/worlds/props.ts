@@ -127,6 +127,18 @@ export function put(parent: THREE.Object3D, geometry: THREE.BufferGeometry, mate
   return mesh;
 }
 
+const spot=new THREE.Vector3(), turned=new THREE.Quaternion(), size=new THREE.Vector3(), matrix=new THREE.Matrix4(), up=new THREE.Vector3(0,1,0);
+/** Many copies of one shape that move by themselves. `place` moves one of them. */
+export function swarm(parent: THREE.Object3D,shape: THREE.BufferGeometry,material: THREE.Material,count: number) {
+  const mesh=new THREE.InstancedMesh(shape,material,count);
+  mesh.frustumCulled=false;
+  parent.add(mesh);
+  return {mesh,place(i: number,x: number,y: number,z: number,scale=1,facing=0) {
+    mesh.setMatrixAt(i,matrix.compose(spot.set(x,y,z),turned.setFromAxisAngle(up,facing),size.setScalar(scale)));
+    mesh.instanceMatrix.needsUpdate=true;
+  }};
+}
+
 /** An uneven ball of about this radius: a clump of leaves, a cushion of moss. Every `seed` is another one. */
 export function lump(radius: number, seed=1, rough=.32, detail=2): THREE.BufferGeometry {
   const shape=ball(radius,detail), at=shape.attributes.position!;
@@ -244,12 +256,12 @@ const RING_STONES=11;
 /** A ring of standing stones, the same on every world. `glow` is what lights up when it hears a rattle. */
 export function stoneRing() {
   const object=new THREE.Group(), glow=new THREE.MeshStandardMaterial({color:0x2b2620,emissive:0xffb656,emissiveIntensity:0,roughness:.6});
-  const stone=matte(0x655f54), flat=matte(0x5c564a);
+  const stone=painted(), flat=matte(0x5c564a);
   for (let i=0;i<RING_STONES;i++) {
     const turn=2*Math.PI*i/RING_STONES, tall=1.3+.5*speck(i,3);
-    const rock=put(object,lump(.5,i+1,.3),stone,3*Math.sin(turn),tall*.42,3*Math.cos(turn));
-    rock.scale.set(.75,tall,.5);
-    rock.rotation.y=turn;
+    const slab=put(object,rock(.52,i+1,{color:0x655f54,top:0x8f8a76,cut:.42,detail:3}),stone,3*Math.sin(turn),tall*.42,3*Math.cos(turn));
+    slab.scale.set(.75,tall,.5);
+    slab.rotation.y=turn;
     // A line carved in each, like a row of scales.
     for (let k=0;k<3;k++) put(object,new THREE.OctahedronGeometry(.075),glow,2.71*Math.sin(turn),tall*(.35+.17*k),2.71*Math.cos(turn)).scale.set(1,1.4,1);
   }

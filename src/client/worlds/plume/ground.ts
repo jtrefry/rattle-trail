@@ -20,7 +20,7 @@ const ROOTS: [number, number, number, number][]=([
 ] as const).map(([a,b,c,d])=>[X+a,b,X+c,d]);
 
 /** How far a point is from the nearest high ground, in meters. */
-function stray(x: number,z: number) {
+export function stray(x: number,z: number) {
   let away=Math.hypot(x-HOLLOW.x,z-HOLLOW.z);
   for (const root of ROOTS) away=Math.min(away,toLine(x,z,root));
   return away;

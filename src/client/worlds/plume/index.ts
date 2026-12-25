@@ -10,7 +10,7 @@ import { rise } from "../painter.ts";
 import type { Painter } from "../painter.ts";
 import { air } from "./air.ts";
 import { finds } from "./finds.ts";
-import { flora } from "./flora.ts";
+import { cover, flora } from "./flora.ts";
 import { height, soil } from "./ground.ts";
 import { breathPod, drifter, flit, snowherd } from "./life.ts";
 import { light } from "./light.ts";
@@ -22,6 +22,7 @@ export const plume: Painter={
   trail:0xb99468,
   light,
   models:{...flora,...story},
+  cover:cover(),
   source:breathPod,
   creatures:{drifter,snowherd},
   companions:{flit},
