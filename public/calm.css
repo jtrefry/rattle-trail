@@ -149,6 +149,7 @@
   #play { --ring:140px }
   #play #above { grid-template-columns:min(245px,38vw) minmax(0,1fr) 76px; column-gap:0 }
   #play #toasts { grid-column:2; grid-row:auto; justify-self:center; margin-top:0; padding:0 }
+  #torch { width:56px; padding:5px 2px; font-size:.74rem; line-height:1.2; white-space:normal }
   #play:has(:is(#moment,#tip,#biter):not([hidden])) #toasts { display:none }
   /* The medicine is over the ring for walking, in place of what it is for. */
   #doors.many button { padding:4px 7px; font-size:.8rem } #doors.many small { font-size:.62rem }

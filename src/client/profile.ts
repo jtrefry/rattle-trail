@@ -130,7 +130,8 @@ function showRole(role: "snakes" | "hikers", me: string) {
 /** The last snake that bit this player. The server keeps it with the account. */
 let last: Omit<Biter, "type"> | null = null;
 
-const kindOf = (snake: SnakeProfile) => `${words(snake.palette || "")} ${words(snake.pattern || "")} diamondback`.trim();
+/** "brown striped diamondback". One with diamonds needs no other word for that. */
+export const kindOf = (snake: Fields) => [words(snake.palette || ""),snake.pattern==="diamond" ? "" : words(snake.pattern || ""),"diamondback"].filter(Boolean).join(" ");
 
 function bitePage({ owner, snake }: Omit<Biter, "type">): Page {
   if (!owner) return { ...snakePage(snake,"Wild snake · Last to bite you"), name:`Wild ${kindOf(snake)}` };

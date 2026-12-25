@@ -5,6 +5,7 @@
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import test from "node:test";
+import {kindOf} from "../src/client/profile.ts";
 
 const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
 const api=read("api/src/traits.rt");
@@ -17,4 +18,10 @@ test("the game can paint every trait",()=>{
       if (trait==="plain") continue;
       assert.ok(new RegExp(`\\b${trait}\\b`).test(painter),`${list}: ${trait}`);
     }
+});
+
+test("a wild snake is named by its colors and its pattern, and never by its diamonds twice",()=>{
+  assert.equal(kindOf({palette:"brown",pattern:"diamond"}),"brown diamondback");
+  assert.equal(kindOf({palette:"goldenHour",pattern:"striped"}),"golden hour striped diamondback");
+  assert.equal(kindOf({}),"diamondback");
 });

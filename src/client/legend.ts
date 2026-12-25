@@ -289,7 +289,8 @@ export function setupLegend({audio,book,atlas,turns,playing}: Tools) {
       return [make("dl","facts","",...lines.map(([name,value])=>make("div","","",make("dt","",name),make("dd","",value))))];
     },
     today() {
-      const hours=atlas.hours(), row=(name: string,text: string,go: () => void)=>{
+      // Whoever stands there can look up.
+      const hours=atlas.hours().filter(({id})=>!playing() || id!==run?.there?.id), row=(name: string,text: string,go: () => void)=>{
         const link=make("button","","",make("span","","",make("strong","",name),make("span","",text)));
         link.type="button";
         link.onclick=go;

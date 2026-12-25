@@ -93,6 +93,8 @@ try {
       for (const news of NEWS) await tell(news);
       await until("one message",async()=>messages(await see()).length===1);
       // By then somebody has read how to help what ails them.
+      // It slides in. That is over in no time.
+      await until("a card that is still",()=>page.run(`["moment","tip","biter"].every(id=>!document.getElementById(id).getAnimations().some(one=>one.playState==="running"))`));
       await until("names only",()=>page.run(`!document.querySelector("#ails .ail:not(.brief)")`));
       const busy=await see(), panels=busy.filter(({name})=>!/^toast|^(moment|tip|biter)$/.test(name));
       const cover=share(panels,width,height);
