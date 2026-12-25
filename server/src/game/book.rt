@@ -777,6 +777,25 @@ mod tests {
         (gap - gap.round()).abs()
     }
 
+    /// Turns, starts, stretch, nearest, away and the clock, and then where
+    /// that body is. `test/sky.test.mjs` holds the page to the same table.
+    const PLACES: [([f64; 6], f64, f64); 6] = [
+        ([1.0, 0.0, 0.12, 0.0, 9.0, 0.1], 0.12542, 8.1783),
+        ([1.0, 0.0, 0.12, 0.0, 9.0, 0.65], 0.62176, 9.7110),
+        ([1.0, 0.5, 0.25, 0.7447, 10.0, 0.2], 0.71691, 12.4369),
+        ([1.0, 0.5, 0.25, 0.7447, 10.0, 0.75], 0.25382, 7.5025),
+        ([1.02, 0.4, 0.0, 0.0, 6.4, 2.3], 0.74600, 6.4000),
+        ([0.42, 0.62, 0.0, 0.0, 14.5, 1234.5], 0.11000, 14.5000),
+    ];
+
+    #[test]
+    fn a_body_is_where_the_page_draws_it() {
+        for ([turns, starts, stretch, nearest, away, clock], round, out) in PLACES {
+            let (turn, far) = where_is(&Body { turns, starts, stretch, nearest, away, ..super::body("one", "One", Shape::World, "") }, clock);
+            assert!((turn - round).abs() < 1e-4 && (far - out).abs() < 1e-3, "{turn} {far} at {clock}");
+        }
+    }
+
     /// The star map moves by the same clock as the worlds do, and shows what
     /// a player there would see.
     #[test]

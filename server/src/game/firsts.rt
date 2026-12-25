@@ -94,11 +94,12 @@ impl Game {
     pub fn firsts_json(&self, account: &str, profile: &Profile) -> String {
         let mut rows = Vec::new();
         for world in WORLDS {
-            for moment in world.moments {
-                let Kind::Life(name, 1) = moment.kind else { continue };
-                if !profile.known.contains(&moment.name_in(world)) {
+            for life in world.pages.iter().flat_map(|pages| pages.lives) {
+                let met = world.step_of(life, 1).map_or(false, |step| profile.known.contains(&step.name_in(world)));
+                if !met {
                     continue;
                 }
+                let name = life.name;
                 let creature = creature_in(world, name);
                 let Some(first) = self.firsts.iter().find(|first| first.creature == creature) else { continue };
                 let mine = first.from == account;

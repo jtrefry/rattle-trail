@@ -25,6 +25,7 @@ import { fissureAt } from "../passages.ts";
 import { tools, cabinName, nearHatch } from "../pack.ts";
 import { cabinZone, sweepZone, gateRefuge, logMouth, CABINS, atRange, refuge, STARTS, FINISHES } from "../layout.ts";
 import { VEINS, MINES, MINE_HITS, RAIL_END, mineAt, entranceAt, nearExit, veinAt } from "../mines.ts";
+import { setupAtlas } from "./book/atlas.ts";
 import { createBook } from "./book/book.ts";
 import { patterns } from "./book/patterns.ts";
 import { addSnakes } from "./book/snakes.ts";
@@ -126,10 +127,14 @@ api("GET /config").then(async settings => {
 
 /** The ways to other worlds are open. */
 let rings = false;
-const far = setupFar({send,audio,realm:()=>world?.realm() ?? null,expect:id=>world?.expect(id),item:id=>legend.item(id),
-  say:words=>{ notice(words,7000); world?.nod(); }});
 const book = createBook();
-const legend = setupLegend({audio,book,playing:()=>!play.hidden});
+const atlas = setupAtlas({book,way:to=>far.way(to),notes:page=>legend.notes(page),first:(world,name)=>legend.first(world,name),kinds:()=>legend.data()?.kinds ?? []});
+const far = setupFar({
+  send,audio,realm:()=>world?.realm() ?? null,expect:id=>world?.expect(id),item:id=>legend.item(id),
+  look:to=>atlas.look(to),
+  say:words=>{ notice(words,7000); world?.nod(); },
+});
+const legend = setupLegend({audio,book,atlas,playing:()=>!play.hidden});
 const lessons = setupGuide();
 const talk = setupTalk(send,(name,text)=>legend.toast("say",name,text));
 fillLookChoices();
@@ -310,7 +315,7 @@ $("map-btn").onclick = () => {
 };
 /** What this player knows of the six patterns: on the trail, and at camp. */
 const known = (): Player => you?.guide ? you : {guide:{owned:foundForms,clues:savedLeads,earned:myJournal?.leads ?? [],hints:{},pressure:0},collected:[]};
-addSnakes(book,{owned:()=>specimens,data:legend.data,notes:legend.notes,patterns:() => ({
+addSnakes(book,{owned:()=>specimens,data:legend.data,worlds:atlas.reached,notes:legend.notes,patterns:() => ({
   id:"patterns", title:"The six patterns", about:known().guide.owned.length + " of " + GUIDE.length + " found",
   words:() => [make("p","","Hikers claim newborns, and snakes bond with them. Clues come from points, and from stones that somebody mined."), patterns({...known(),practice,role,charted:false,view:lineage => specimens.some(snake => snake.lineage===lineage) ? () => {
       book.close();

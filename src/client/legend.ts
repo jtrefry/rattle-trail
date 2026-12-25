@@ -10,12 +10,13 @@ import { longestBoards } from "./longest.ts";
 import { versions } from "./gear/shelf.ts";
 import type { createAudio } from "./audio.ts";
 import { api } from "./api.ts";
-import type { CampAct, Contract, Entry, EntryKind, Found, Legend, Packable, Renowned, ToPlayer, View, You } from "./api.ts";
+import type { CampAct, Contract, Found, Legend, Packable, Renowned, ToPlayer, View, You } from "./api.ts";
 import { $, button, make, setText } from "./dom.ts";
 import type { Book, Leaf, SectionId } from "./book/leaf.ts";
 import { firstToFind, question } from "./book/firsts.ts";
 import { SECTIONS } from "./book/leaf.ts";
-import { unknown } from "./book/marks.ts";
+import type { setupAtlas } from "./book/atlas.ts";
+import { RARITY, setupTreasures } from "./book/treasures.ts";
 
 type Audio = ReturnType<typeof createAudio>;
 
@@ -28,11 +29,11 @@ interface Earned {
   ranks: number;
 }
 
-export const RARITY=["Common","Uncommon","Rare","Epic","Legendary"];
-
 const count=(value: number)=>Math.floor(value).toLocaleString("en-US");
 
-export function setupLegend({audio,book,playing}: {audio: Audio, book: Book, playing: () => boolean}) {
+interface Tools { audio: Audio; book: Book; atlas: ReturnType<typeof setupAtlas>; playing: () => boolean }
+
+export function setupLegend({audio,book,atlas,playing}: Tools) {
   // Nothing here is drawn before the first answer.
   let data: Legend=null!, busy=false, tasks: Contract[]=[], here="valley";
   let earned: Earned={xp:0,amber:0,finds:0,best:null,ranks:0};
@@ -50,6 +51,12 @@ export function setupLegend({audio,book,playing}: {audio: Audio, book: Book, pla
     drawCamp();
     drawTasks();
     return data;
+  }
+
+  /** Something new is in the journal. */
+  function learn() {
+    ask().catch(()=>{});
+    atlas.ask();
   }
 
   // ---- News ----
@@ -146,13 +153,13 @@ export function setupLegend({audio,book,playing}: {audio: Audio, book: Book, pla
         audio.found(1);
         moment("tale",message.title,"",message.text,message.wobble ?? "");
       }
-      ask().catch(()=>{});
+      learn();
       return true;
     }
     case "vial":
       audio.fanfare();
       moment("rarity-4","It is ready",message.name,"Take it to a ring of stones");
-      ask().catch(()=>{});
+      learn();
       return true;
     case "omen":
       audio.omen();
@@ -247,57 +254,27 @@ export function setupLegend({audio,book,playing}: {audio: Audio, book: Book, pla
     } finally { busy=false; }
   }
 
-  const KINDS: [EntryKind, string][]=[["story","The story"],["life","Life here"],["growing","What grows here"],["trace","Somebody was here"],["secret","Secrets"]];
-  function entry(one: Entry) {
-    const text=one.known ? one.text ?? "" : one.text ? one.text : one.kind==="life" ? "Not met yet." : "Something is missing here.";
-    const row=make("li",one.known ? "" : "missing",(one.name ? one.name+(one.step ? " "+"●".repeat(one.step)+"○".repeat(3-one.step) : "")+" · " : "")+text);
-    if (one.wobble) row.append(wobbly(one.wobble));
-    return row;
-  }
-
-  /** What a world's page says of some kinds of things. */
-  const kinds=(page: Legend["journal"][number],...shown: EntryKind[])=>KINDS.filter(([kind])=>shown.includes(kind)).flatMap(([kind,title])=>{
-    const list=page.entries.filter(one=>one.kind===kind);
-    return list.length ? [make("h4","",title),make("ul","","",...list.map(entry))] : [];
-  });
-  /** Who was the first to understand each creature of a world. */
-  const firsts=(world: string)=>data.firsts.filter(first=>first.world===world).map(first=>
-    make("div","","",make("h4","",first.creature),firstToFind(first,act)));
-
   const pages={
+    /** On the left, what to do. On the right, what others are doing meanwhile, and what is in the book. */
+    next() {
+      const [section,leaf]=(data.nextPage ?? "").split("/"), open=data.contracts.filter(task=>task.count<task.need);
+      const show=SECTIONS.find(({id})=>id===section);
+      return [make("h4","","Next"),make("div","next","",make("p","",data.next),...(show ? [button("Show me",()=>book.open(show.id,leaf ?? ""))] : [])),
+        ...(data.omen.now ? [make("p","",`Happening in the valley now: ${data.omen.now}.`)] : []),
+        make("h4","","Today's requests"),
+        ...(open.length ? [make("ul","notes","",...open.slice(0,4).map(task=>make("li","","",new Text(task.text+" "),make("b","",`${count(task.count)} of ${count(task.need)}`))))] : [make("p","","All answered. The board is grateful, in its way.")]),
+        ...(open.length>4 ? [button(`And ${open.length-4} more`,()=>book.open("camp","requests"))] : [])];
+    },
     today() {
-      const ends=SECTIONS.slice(1).map(({id,name,line})=>{
-        const row=make("button","","",make("span","","",make("strong","",name),make("span","",line)));
-        row.type="button";
-        row.onclick=()=>book.open(id);
-        return make("li","","",row);
-      });
-      return [...data.firsts.filter(first=>first.mine && first.answer==="asked").map(first=>question(first,act)),make("ol","contents","",...ends)];
-    },
-    vials() {
-      return [make("ul","vials","",...data.vials!.map(vial=>{
-        const got=vial.needs.filter(one=>one.have).length;
-        const item=make("li",vial.have ? "have" : "","",make("h4","",vial.name+(vial.have ? "" : " · "+got+" of "+vial.needs.length)));
-        if (vial.have) item.append(make("p","","It opens a ring."));
-        else item.append(...vial.needs.map(one=>make("p",one.have ? "done" : "",(one.have ? "✓ " : "")+one.name+(one.have ? "" : ": "+one.hint))));
-        return item;
-      }))];
-    },
-    finds() {
-      const {finds,pets,pet}=data.profile;
-      return data.goods.sets.map(set=>{
-        const have=set.finds.filter(find=>find.id).length, owned=pets.includes(set.pet);
-        const head=make("header","","",make("h4","",set.name),make("span","",have+"/6"));
-        const cells=set.finds.map(find=>{
-          const seen=find.id ? finds[find.id] ?? 0 : 0;
-          const cell=make("div","find rarity-"+find.rarity+(seen ? "" : " unknown"),"",find.id ? findPicture(find.id) : unknown(),
-            make("strong","",find.name ?? "Not found yet"),make("span","",seen ? RARITY[find.rarity]+" · ×"+count(seen) : find.hint));
-          return cell;
-        });
-        const foot=make("footer","","",make("span","",(owned ? "" : "Finish the set: ")+set.petName));
-        if (owned) foot.append(button(pet===set.pet ? "Walking with you" : "Call",()=>act("pet",pet===set.pet ? "" : set.pet),false,pet===set.pet));
-        return make("section","set"+(owned ? " complete" : ""),"",head,make("div","finds","",...cells),foot);
-      });
+      const hours=atlas.hours(), row=(name: string,text: string,go: () => void)=>{
+        const link=make("button","","",make("span","","",make("strong","",name),make("span","",text)));
+        link.type="button";
+        link.onclick=go;
+        return make("li","","",link);
+      };
+      return [...data.firsts.filter(first=>first.mine && first.answer==="asked").map(first=>question(first,act)),
+        ...(hours.length ? [make("h4","","Meanwhile, elsewhere"),make("ol","contents","",...hours.map(({id,name,says})=>row(name,says,()=>book.open("stars",id))))] : []),
+        make("h4","","In this book"),make("ol","contents","",...SECTIONS.slice(1).map(({id,name,line})=>row(name,line,()=>book.open(id))))];
     },
     contracts() {
       const hours=Math.max(1,Math.ceil(data.dayEnds/3600000)), asked=asking();
@@ -370,12 +347,8 @@ export function setupLegend({audio,book,playing}: {audio: Audio, book: Book, pla
 
   /** Nothing is written before the first answer. */
   const once=(leaves: () => Leaf[])=>()=>data ? leaves() : [];
-  book.add("today",once(()=>[{id:"next",title:"Next",plate:()=>[make("div","next","",make("p","",data.next))],words:pages.today}]));
-  book.add("worlds",once(()=>data.journal.map(page=>({id:page.id,title:page.name,note:[...notes(page.id).values()],words:()=>kinds(page,"growing","trace","secret")}))));
-  book.add("life",once(()=>data.journal.map(page=>({id:page.id,title:page.name,words:()=>[...kinds(page,"life"),...firsts(page.id)]}))));
-  book.add("stories",once(()=>data.journal.map(page=>({id:page.id,title:page.name,words:()=>kinds(page,"story")}))));
-  book.add("vials",once(()=>data.vials?.length ? [{id:"tonics",title:"The tonic box",note:[...notes("vials").values()],words:pages.vials}] : []));
-  book.add("finds",once(()=>[{id:"collections",title:"Collections",note:[...notes("treasures").values()],words:pages.finds}]));
+  book.add("today",once(()=>[{id:"next",title:"Today",plate:pages.next,words:pages.today}]));
+  setupTreasures({book,notes,data:()=>data,call:pet=>{ act("pet",pet); }});
   book.add("camp",once(()=>[
     {id:"pack",title:"Pack",about:data.pack.used+" of "+data.pack.slots+" slots",note:[...notes("pack").values()],words:pages.pack},
     {id:"versions",title:"Nicer versions",about:"Of everything you carry",words:()=>versions(data,act)},
@@ -388,7 +361,7 @@ export function setupLegend({audio,book,playing}: {audio: Audio, book: Book, pla
   async function open(section?: SectionId,leaf?: string) {
     opening=true;
     book.open(section,leaf);
-    try { await ask(); } catch (error) { book.say((error as Error).message); }
+    try { await Promise.all([ask(),atlas.ask()]); } catch (error) { book.say((error as Error).message); }
   }
   $("open-journal").onclick=$("journal-btn").onclick=()=>open();
 
@@ -396,7 +369,9 @@ export function setupLegend({audio,book,playing}: {audio: Audio, book: Book, pla
     hear, hud, open, toast, notes,
     /** What the server last said, once it has. */
     data:()=>data as Legend | null,
-    refresh:()=>ask().catch(()=>{}),
+    /** What the page of a creature says of whoever was the first to understand it. */
+    first:(world: string,creature: string)=>data?.firsts.filter(one=>one.world===world && one.creature===creature).map(one=>firstToFind(one,act)) ?? [],
+    refresh:learn,
     begin() {
       earned={xp:0,amber:0,finds:0,best:null,ranks:0};
       moments.length=0;

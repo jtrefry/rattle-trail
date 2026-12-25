@@ -7,7 +7,7 @@
 import { $, make, setText } from "../dom.ts";
 import { wobbly } from "../handwriting.ts";
 import { SECTIONS } from "./leaf.ts";
-import type { Book, Leaf, SectionId } from "./leaf.ts";
+import type { Book, Cover, Leaf, SectionId } from "./leaf.ts";
 import { sign, unknown } from "./marks.ts";
 
 /** The leaves this browser has turned away from. A note is there when you come back. */
@@ -27,7 +27,7 @@ function readBefore(): Set<string> {
 export function createBook(): Book {
   const book=$("journal-book"), paper=$("journal-page"), tabs=$("journal-tabs");
   const given=new Map<SectionId, (() => Leaf[])[]>(SECTIONS.map(({id})=>[id,[]]));
-  const read=readBefore();
+  const covers=new Map<SectionId, () => Cover>(), read=readBefore();
   let at: Place={section:"today",leaf:""}, noted=false, close=()=>{}, finish=()=>{};
 
   // ---- What is in it ----
@@ -39,17 +39,20 @@ export function createBook(): Book {
   }
 
   function contents(section: SectionId,leaves: Leaf[]): Leaf {
-    const {name,line}=SECTIONS.find(({id})=>id===section)!, met=leaves.filter(leaf=>!leaf.blank).length;
-    return {id:"",title:name,
-      plate:()=>[make("div","frontispiece","",sign(section),make("p","",line),
+    const {name,line}=SECTIONS.find(({id})=>id===section)!, met=leaves.filter(leaf=>!leaf.blank).length, {plate=[],note}=covers.get(section)?.() ?? {};
+    const row=(leaf: Leaf)=>{
+      const link=make("button",leaf.blank ? "blank" : "","",make("span","stamp","",leaf.blank ? unknown() : leaf.stamp?.() ?? sign(section)),
+        make("span","","",make("strong","",leaf.title),make("span","",leaf.about ?? "")));
+      link.type="button";
+      link.onclick=()=>go({section,leaf:leaf.id},"key");
+      return make("li","","",link);
+    };
+    const groups=[...new Set(leaves.map(leaf=>leaf.group))];
+    return {id:"",title:name,note,
+      plate:()=>plate.length ? [...plate,make("p","line",line)] : [make("div","frontispiece","",sign(section),make("p","",line),
         make("p","tally",met===leaves.length ? "" : `${met} of ${leaves.length} so far`))],
-      words:()=>leaves.length ? [make("ol","contents","",...leaves.map(leaf=>{
-        const row=make("button",leaf.blank ? "blank" : "","",make("span","stamp","",leaf.blank ? unknown() : leaf.stamp?.() ?? sign(section)),
-          make("span","","",make("strong","",leaf.title),make("span","",leaf.about ?? "")));
-        row.type="button";
-        row.onclick=()=>go({section,leaf:leaf.id},"key");
-        return make("li","","",row);
-      }))] : [make("p","","Nothing here yet. It fills up as you walk.")],
+      words:()=>leaves.length ? groups.flatMap(group=>[...(group ? [make("h4","",group)] : []),
+        make("ol","contents","",...leaves.filter(leaf=>leaf.group===group).map(row))]) : [make("p","","Nothing here yet. It fills up as you walk.")],
     };
   }
 
@@ -59,12 +62,12 @@ export function createBook(): Book {
   // ---- One opening ----
 
   function lay(section: SectionId,leaf: Leaf) {
-    const title=make("h3","",leaf.title), words=make("div","sheet","",title,...leaf.words(noted));
+    const title=make("h3","",leaf.title), plate=leaf.plate?.(), words=make("div","sheet","",...(plate ? [] : [title]),...leaf.words(noted));
     title.tabIndex=-1;
     if (noted) words.append(...[leaf.note ?? []].flat().map(wobbly));
-    const plate=leaf.plate?.();
-    const spread=make("div",`spread ${section}${leaf.blank ? " blank" : ""}`,"",
-      ...(plate ? [make("div","side left","",make("div","sheet","",...plate)),make("div","side right","",words)] : [make("div","side whole","",words)]));
+    const spread=make("div",leaf.blank ? "spread blank" : "spread","",
+      ...(plate ? [make("div","side left","",make("div","sheet","",title,...plate)),make("div","side right","",words)] : [make("div","side whole","",words)]));
+    spread.dataset.section=section;
     spread.dataset.leaf=leaf.id;
     return spread;
   }
@@ -164,6 +167,8 @@ export function createBook(): Book {
   book.addEventListener("keydown",event=>{
     if (event.ctrlKey || event.metaKey || event.altKey) return;
     if (event.key.toLowerCase()==="j") { event.stopPropagation(); return book.close(); }
+    // As on the trail, F does what is at hand.
+    if (event.key.toLowerCase()==="f" && !event.repeat) return paper.querySelector<HTMLElement>(".through")?.click();
     if (keeps(event.target)) return;
     if (event.key==="ArrowRight" || event.key==="ArrowLeft") {
       event.preventDefault();
@@ -193,11 +198,13 @@ export function createBook(): Book {
     finish();
     const was=paper.querySelector<HTMLElement>(".spread")!, held=was.contains(document.activeElement) ? document.activeElement as HTMLElement : null;
     const buttons=(spread: HTMLElement)=>[...spread.querySelectorAll<HTMLElement>("button,a,h3,[tabindex]")];
-    const place=held ? buttons(was).indexOf(held) : -1, tops=[...was.querySelectorAll(".sheet")].map(sheet=>sheet.scrollTop);
+    // On a phone the whole spread scrolls, and on a wide screen each sheet does.
+    const scrolls=(spread: HTMLElement)=>[spread,...spread.querySelectorAll(".sheet")];
+    const place=held ? buttons(was).indexOf(held) : -1, tops=scrolls(was).map(one=>one.scrollTop);
     const {spread,opened}=draw();
     paper.replaceChildren(spread);
     opened();
-    if (spread.dataset.leaf===was.dataset.leaf) spread.querySelectorAll(".sheet").forEach((sheet,i)=>{ sheet.scrollTop=tops[i] ?? 0; });
+    if (spread.dataset.leaf===was.dataset.leaf) scrolls(spread).forEach((one,i)=>{ one.scrollTop=tops[i] ?? 0; });
     if (!held) return;
     const list=buttons(spread), same=list[place];
     (same && same.textContent===held.textContent ? same : list.find(one=>one.textContent===held.textContent) ?? same ?? spread.querySelector("h3")!).focus({preventScroll:true});
@@ -212,7 +219,10 @@ export function createBook(): Book {
   });
 
   return {
-    add:(section,leaves)=>{ given.get(section)!.push(leaves); },
+    add(section,leaves,cover) {
+      given.get(section)!.push(leaves);
+      if (cover) covers.set(section,cover);
+    },
     open(section,leaf="") {
       const to=section ? {section,leaf} : at;
       if (!book.open) book.showModal();

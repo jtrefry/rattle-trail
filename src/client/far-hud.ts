@@ -22,13 +22,15 @@ interface Tools {
   realm(): Realm | null;
   /** Ask for a world before anybody is in it. */
   expect(world: string): void;
+  /** Open the star map at a world. Returns whether there is one. */
+  look(world: string): boolean;
   /** Every kind of thing that can be packed, by its id. */
   item(id: string): Packable | undefined;
   /** Somebody by the ring says this to the player. */
   say(words: string): void;
 }
 
-export function setupFar({send,audio,realm,expect,item,say}: Tools) {
+export function setupFar({send,audio,realm,expect,look,item,say}: Tools) {
   let now: You | null=null, seen: View | null=null;
   /** When the snake overhead may be heard again. */
   let shaken=0;
@@ -46,7 +48,7 @@ export function setupFar({send,audio,realm,expect,item,say}: Tools) {
     if (text && words.textContent!==text) words.textContent=text;
   }
 
-  const care=setupCare(send), outfitter=setupOutfitter(send), drawDoors=setupDoors({send,expect,pack:outfitter.visit});
+  const care=setupCare(send), outfitter=setupOutfitter(send), doors=setupDoors({send,expect,pack:outfitter.visit,look});
 
   /** The kind of thing to leave whose choices are shown. */
   let choosing="";
@@ -158,6 +160,7 @@ export function setupFar({send,audio,realm,expect,item,say}: Tools) {
   }
 
   return {
+    way:doors.way,
     /** What the Outfitter answers. */
     outfit:outfitter.hear,
     /** Follow a new view. */
@@ -169,7 +172,7 @@ export function setupFar({send,audio,realm,expect,item,say}: Tools) {
       const parcel=parcelNear();
       label("take",parcel && "Take "+(parcel.what==="tank" ? "the tank" : item(parcel.what)?.name ?? "it")+" · from "+parcel.name);
       $("stir").hidden=!(you.role==="hiker" && !you.there && !you.cellar && atRange(you) && you.legend?.bundle.length);
-      drawDoors(you);
+      doors.draw(you);
       if (you.there || !you.ring || you.role!=="hiker") outfitter.leave();
       drawActs(you);
       care.watch(you,view,friend());

@@ -23,6 +23,8 @@ interface Known {
   owned(): Snake[];
   /** What the server last said, once it has. */
   data(): Legend | null;
+  /** The worlds that they have been to. */
+  worlds(): { id: string; name: string }[];
   /** The notes that somebody has written on one page, by what each answers. */
   notes(page: string): Map<string, string>;
   /** The leaf of the six patterns of the valley. */
@@ -69,7 +71,7 @@ function createPlate() {
   };
 }
 
-export function addSnakes(book: Book,{owned,data,notes,patterns}: Known) {
+export function addSnakes(book: Book,{owned,data,worlds,notes,patterns}: Known) {
   const plate=createPlate();
   const stories=new Map<string, {page: SnakeStory | null, at: number, trouble: string}>();
   let shade: {snake: string, world: string, to: number}={snake:"",world:"",to:0};
@@ -126,7 +128,7 @@ export function addSnakes(book: Book,{owned,data,notes,patterns}: Known) {
   function mine(snake: Snake): Leaf {
     const name=snakeName(snake), story=stories.get(snake.id), page=story?.page;
     return {
-      id:"own-"+snake.id, title:name, note:page?.wobble,
+      id:"own-"+snake.id, title:name, group:"Your own", note:page?.wobble,
       about:snake.epic ? "Epic "+words(snake.epic) : snake.rare ? "Rare "+words(snake.rare) : words([snake.palette,snake.pattern].filter(Boolean).join(" ")),
       ...(pictureOf(snake) ? {stamp:()=>{ const small=make("img"); small.src=pictureOf(snake)!; small.alt=""; small.loading="lazy"; return small; }} : {}),
       plate:()=>[...plate.lay(shade.snake===snake.id && shade.to ? `As it was on ${page?.worlds.find(({id})=>id===shade.world)?.name}, in the ${shade.to>0 ? "heat" : "cold"}.` : "In its own colors."),traits(snake)],
@@ -151,7 +153,7 @@ export function addSnakes(book: Book,{owned,data,notes,patterns}: Known) {
     const look=capital(words([snake.palette,snake.pattern].filter(Boolean).join(" ") || "western diamondback"));
     const answers=[...notes("snake:"+id).values()];
     return {
-      id:"met-"+id, title:look, about:"Bit you "+times(bites), note:answers,
+      id:"met-"+id, title:look, group:"Those that bit you", about:"Bit you "+times(bites), note:answers,
       plate:()=>[...plate.lay(owner ? `Played by ${owner}.` : "Wild. It has no idea who you are."),traits(snake)],
       opened:()=>{ plate.show(snake,look); return ()=>{}; },
       words:()=>[
@@ -164,17 +166,17 @@ export function addSnakes(book: Book,{owned,data,notes,patterns}: Known) {
   // ---- The kinds of other worlds ----
 
   book.add("snakes",()=>{
-    const reached=new Set(data()?.journal.map(page=>page.id));
+    const reached=new Set(worlds().map(({id})=>id));
     return KINDS.filter(kind=>reached.has(kind.world) && FINISHES[kind.finish]).map(kind=>data()!.kinds.includes(kind.finish) ? native(kind) : {
-      id:"kind-"+kind.finish, title:"Somebody lives there", blank:true, about:"Not met yet",
+      id:"kind-"+kind.finish, title:"Somebody lives there", group:"On other worlds", blank:true, about:"Not met yet",
       plate:()=>[make("div","frontispiece missing","",sign("snakes"))],
       words:()=>[make("p","missing","There are tracks. Go and see whose.")],
     });
   });
   function native({finish,world,name,began,became,rattle,cost,note}: Kind): Leaf {
-    const home=data()!.journal.find(page=>page.id===world)!.name;
+    const home=worlds().find(({id})=>id===world)!.name;
     return {
-      id:"kind-"+finish, title:name, about:"Lives on "+home, note,
+      id:"kind-"+finish, title:name, group:"On other worlds", about:"Lives on "+home, note,
       plate:()=>plate.lay("Each has its own pattern under this, as everywhere."),
       opened:()=>{ plate.show({...localSnake(),finish},name); return ()=>{}; },
       words:()=>([["It began as",began],["What it became",became],["What the rattle is for",rattle],["What it cannot do",cost]] as const)

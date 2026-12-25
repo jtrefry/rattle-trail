@@ -1,6 +1,6 @@
 # Stories, and the journal that tells them
 
-Status: a first draft is built. Every story can be played to its end, but most of it is read and not seen. The star map and the pages for each planet, creature, and snake are not built. [The finish line](finish-line.md) says what each ending must show. It goes with [the big picture](big-picture.md). Each story's question is here. The answers are in this repository, for anyone who looks.
+Status: a first draft is built. Every story can be played to its end, but most of it is read and not seen. The journal has all seven sections, the star map, and a page for each planet, creature, and snake: [how it works](../architecture/journal.md). [The finish line](finish-line.md) says what each ending must show. It goes with [the big picture](big-picture.md). Each story's question is here. The answers are in this repository, for anyone who looks.
 
 ## How a story works
 

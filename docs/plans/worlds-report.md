@@ -88,8 +88,8 @@ Each world's own page says what was left out. The larger gaps:
 
 - **Nobody has listened to any of it.** Every sound was made by numbers alone.
 - **Never run on a real phone,** or on any graphics chip.
-- **The valley:** the snake field guide is still separate from the journal. Dusty and wet finishes on valley snakes are not built.
-- **Everywhere:** no star map, no pages for planets and creatures, no sharing air by a hose, and no board for each world.
+- **The valley:** dusty and wet finishes on valley snakes are not built.
+- **Everywhere:** no sharing air by a hose, and no board for each world.
 - **Plume:** no gliding from branch to branch, and no higher jump.
 - **Thaw:** skating is a button. "Five years" for one secret means five visits.
 - **Hither and Yon:** nothing that needs a player on each side, and all six finds lie on Hither.

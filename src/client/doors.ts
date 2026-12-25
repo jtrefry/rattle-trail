@@ -12,11 +12,20 @@ interface Tools {
   expect(world: string): void;
   /** Pack for a world that has no air, before going there. */
   pack(world: string): void;
+  /** Open the star map at a world, for somebody who may go there. Returns whether there is one. */
+  look(world: string): boolean;
 }
 
 const people=(many: number)=>many ? many+(many===1 ? " person " : " people ") : "nobody ";
 
-export function setupDoors({send,expect,pack}: Tools) {
+export function setupDoors({send,expect,pack,look}: Tools) {
+  let now: You | null=null;
+  /** The way through to a world, if it is open from here, and what its button says. */
+  function way(to: string) {
+    const door=now?.role==="hiker" ? now.ring?.find(one=>one.to===to && one.open) : undefined;
+    return door ? {words:(door.kit ? "Pack for " : "Step through to ")+door.name,go() { expect(to); if (door.kit) pack(to); else send({type:"ring",to}); }} : null;
+  }
+
   function button(words: string,note: string,key: string,name: string,act: () => void) {
     const node=document.createElement("button");
     node.type="button";
@@ -36,7 +45,8 @@ export function setupDoors({send,expect,pack}: Tools) {
     const row=doors.map(({to,name,open,here,kit},i)=>{
       const home=to==="valley", way=many ? name : home ? "Go home to the valley" : (kit ? "Pack for " : "Step through to ")+name;
       const stone=button(open ? way : "A cold stone",people(here)+(open ? "there now" : "on the other side"),i<9 ? String(i+1) : "","stone"+(open ? " open" : ""),
-        ()=>{ expect(to); if (kit) pack(to); else send({type:"ring",to}); });
+        // Home needs no map, and somebody in trouble has no time for one. A cold stone says what it wants.
+        ()=>{ if (home || !open || !look(to)) { expect(to); if (kit) pack(to); else send({type:"ring",to}); } });
       stone.classList.toggle("lively",here>0);
       // Whoever is about to go there needs it drawn.
       stone.onpointerenter=stone.onfocus=()=>{ if (open) expect(to); };
@@ -58,7 +68,8 @@ export function setupDoors({send,expect,pack}: Tools) {
   }
 
   /** Draw what this player can do at the ring. */
-  return (you: You)=>{
+  function draw(you: You) {
+    now=you;
     const box=$("doors"), doors=you.role==="hiker" ? you.ring ?? [] : [], key=JSON.stringify([doors,you.company?.at ? null : you.company]);
     box.hidden=!doors.length;
     if (box.dataset.key===key) return;
@@ -68,5 +79,6 @@ export function setupDoors({send,expect,pack}: Tools) {
     box.replaceChildren(...choices(you));
     // The number of people changes under somebody's finger, or their tab key.
     if (focus>=0) box.querySelectorAll("button")[focus]?.focus();
-  };
+  }
+  return {draw,way};
 }

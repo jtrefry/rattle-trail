@@ -20,8 +20,8 @@ export const SECTIONS = [
 export type SectionId = typeof SECTIONS[number]["id"];
 
 /**
- * One opening of the book. On a wide screen the plate lies on the left and the
- * words on the right. On a phone they are one page, with the plate on top.
+ * One opening of the book. On a wide screen the title and the plate lie on the
+ * left, and the words on the right. On a phone they are one page, in that order.
  */
 export interface Leaf {
   /** Links, the bookmark, and the notes use it, so it stays the same forever. */
@@ -29,11 +29,13 @@ export interface Leaf {
   title: string;
   /** A few words under its name in the contents of its section. */
   about?: string;
+  /** Leaves of one group stand under its name in the contents. */
+  group?: string;
   /** Not met yet. It is an empty outline, and says no more than that. */
   blank?: boolean;
   /** The small picture beside its name in the contents. */
   stamp?(): Node;
-  /** The left side: mostly one large drawing. Without it, the words have both sides. */
+  /** The left side, under the title: mostly one large drawing. Without it, the words have both sides. */
   plate?(): Node[];
   /** The right side. `noted` is true when somebody comes back, for notes of its own among the words. */
   words(noted: boolean): Node[];
@@ -43,9 +45,15 @@ export interface Leaf {
   opened?(): () => void;
 }
 
+/** What is on a contents page besides the contents. */
+export interface Cover {
+  plate?: Node[];
+  note?: string[];
+}
+
 export interface Book {
-  /** Put leaves in a section, after those that are there. It is asked again each time, so leaves are never stale. */
-  add(section: SectionId, leaves: () => Leaf[]): void;
+  /** Put leaves in a section, after those that are there. It is asked again each time, so leaves are never stale. `cover` is for the contents page. */
+  add(section: SectionId, leaves: () => Leaf[], cover?: () => Cover): void;
   /** Open the book, at a section or at one leaf. Without either, where it was left. */
   open(section?: SectionId, leaf?: string): void;
   close(): void;

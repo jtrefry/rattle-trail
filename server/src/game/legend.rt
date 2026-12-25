@@ -22,7 +22,6 @@ use super::goods::{
     ODDS, PERKS, PERK_LEVELS, STEADY, WEEKLY,
 };
 use super::ground::{blocked, in_water, on_trail, Role};
-use super::journal::journal_json;
 use super::lasting::Shown;
 use super::moments::Holding;
 use super::next::next;
@@ -949,7 +948,6 @@ impl Game {
             out.raw("vials", &vials_json(&profile.tonics, &profile.steeped));
             out.raw("longest", &self.longest_json(account, &profile));
         }
-        out.raw("journal", &journal_json(&profile, self.rings_open));
         let step = next(&profile, self.rings_open);
         out.str("next", &step.text(&profile));
         if !step.page().is_empty() {

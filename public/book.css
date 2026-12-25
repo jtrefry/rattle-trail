@@ -61,10 +61,11 @@
 #journal-page button[aria-pressed=true],#journal-page button[aria-pressed=true]:hover:not(:disabled) { color:var(--paper); background:var(--green); border-color:var(--green) }
 #journal-page .wobble { margin:1rem 0 0 1.4rem; color:var(--red) }
 
-.frontispiece { display:grid; place-content:center; justify-items:center; min-height:100%; text-align:center } .frontispiece .strokes { width:min(220px,40vh); height:auto; stroke-width:.8 } #journal-page .frontispiece p { max-width:22em; font-size:1.25rem; font-style:italic } #journal-page .tally { font-style:normal; font-size:1rem; color:var(--soft) }
+.frontispiece { display:grid; place-content:center; justify-items:center; text-align:center } .frontispiece .strokes { width:min(220px,40vh); height:auto; stroke-width:.8 } #journal-page .frontispiece p { max-width:22em; font-size:1.25rem; font-style:italic } #journal-page .tally { font-style:normal; font-size:1rem; color:var(--soft) }
 .contents { display:grid; grid-template-columns:repeat(auto-fill,minmax(210px,1fr)); gap:.15rem 1rem }
 #journal-page .contents button { display:flex; align-items:center; gap:.8rem; width:100%; min-height:72px; padding:.35rem .5rem; text-align:left; border:0; border-radius:8px; background:none } #journal-page .contents button:hover { background:#fff8 }
 .contents strong,.contents span span { display:block } .contents strong { font-size:1.08rem } .contents span span { font-size:.9rem; font-weight:450; color:var(--soft) }
+#journal-page .icon { fill:none; stroke:currentColor; stroke-width:1.3; stroke-linecap:round; stroke-linejoin:round } .stamp .icon { width:40px; height:40px } .frontispiece .icon { width:min(200px,36vh); height:auto; stroke-width:.7; justify-self:center }
 .stamp { flex:none; width:64px; height:60px; display:grid; place-items:center } .stamp .strokes { width:44px; height:44px; stroke-width:1.3 } .stamp canvas,.stamp img { max-width:100%; max-height:100% }
 .unknown { stroke:var(--soft); stroke-width:1.6; stroke-dasharray:5 4 } #journal-page .blank strong { color:var(--soft); font-style:italic }
 .next { padding:.2rem 0 1rem } #journal-page .next p { font-size:1.45rem; line-height:1.35; font-style:italic }
@@ -91,17 +92,51 @@
 .patterns { display:grid; gap:0 } #journal-page .patterns li { padding:.6rem 0; background:var(--rule) 0 100% repeat-x } .patterns strong { display:block } .patterns .inspect { float:right }
 #journal-page .missing { color:var(--soft); font-style:italic }
 
+/* The star map, and what is written beside it. */
+.sky { position:relative; border:1.6px solid var(--pen); border-radius:14px 5px 12px 6px / 6px 12px 5px 14px; overflow:hidden; background:radial-gradient(circle at 50% 45%,#fff8,#0000 70%) }
+.orrery { display:block; width:100%; height:min(470px,51vh); touch-action:pan-y; cursor:grab; outline-offset:-5px!important } .orrery:active { cursor:grabbing }
+.holding { display:flex; align-items:center; gap:.5rem; margin:.7rem 0 .2rem } #journal-page .holding button { min-height:44px; min-width:44px } .holding button:nth-child(3) { flex:none; min-width:11.5em!important }
+.holding input { flex:1; min-width:60px; padding:0; border:0; background:none; height:44px; accent-color:var(--red) }
+#journal-page .hour { margin:.3rem 0 0; font-style:italic } #journal-page .holding+.hour { min-height:4.5em } #journal-page .lead { font-size:1.2rem; line-height:1.4 } #journal-page .line { text-align:center; font-style:italic; font-size:1.15rem }
+#journal-page .through { display:block; width:100%; min-height:54px; margin:0 0 1rem; font-size:1.2rem; color:var(--paper); background:var(--green); border-color:var(--green) } #journal-page .through:hover { background:#24483a }
+.bodies { display:grid; gap:.2rem } #journal-page .bodies button { display:block; width:100%; min-height:48px; text-align:left; border-color:transparent; background:none } #journal-page .bodies button:hover { background:#fff8 } #journal-page .bodies [aria-pressed=true] { color:var(--pen); background:#fff8; border-color:var(--red) }
+.bodies strong,.bodies span { display:block } .bodies span { font-weight:450; color:var(--soft) }
+.chart svg { display:block; width:100%; height:auto; max-height:70vh } .chart .way { fill:none; stroke:var(--soft); stroke-width:1.2; stroke-dasharray:1 6; stroke-linecap:round } .chart .way.unsure { opacity:.6 } .chart .far { fill:var(--soft); opacity:.45 }
+.chart .pen { fill:none; stroke:var(--pen); stroke-width:1.1; stroke-linecap:round } .chart .unsure { fill:none; stroke:var(--soft); stroke-width:1.2; stroke-dasharray:4 4 } .chart text { text-anchor:middle; font-family:var(--book); fill:var(--pen) } .chart .name { font-size:14px; font-weight:700 } .chart .small { font-size:11px; font-style:italic; fill:var(--soft) }
+.chart .target { fill:transparent; cursor:pointer } .chart .target:hover { fill:#fff6 }
+.globe { display:block; width:min(300px,40vh); height:min(300px,40vh); margin:0 auto .6rem; aspect-ratio:1 } .stamp .globe { width:52px; height:52px; margin:0 }
+
+/* Drawings from the models. The paper shows through the paint. */
+.sketch { display:block; max-width:100%; height:auto; mix-blend-mode:multiply; opacity:.28 } .sketch.drawn { opacity:1; animation:drawn .5s } @keyframes drawn { from { opacity:.28 } }
+.sitting { display:grid; place-items:center; min-height:min(52vh,420px) } .sitting .sketch { width:100% } .sitting .unknown { width:min(260px,34vh); height:auto; stroke-width:.7; stroke-dasharray:3 2.5 } .sitting.small { min-height:0 } .sitting.small .sketch { width:min(100%,340px) } .sitting.small .unknown { width:150px }
+#journal-page .sitting+.tally,#journal-page .where { color:var(--soft); font-style:italic; text-align:center } #journal-page .where { text-align:left; margin:-.4rem 0 .6rem }
+.folk { display:grid; grid-template-columns:repeat(auto-fill,minmax(112px,1fr)); gap:.4rem } #journal-page .folk button { display:flex; flex-direction:column; align-items:center; justify-content:flex-end; gap:.1rem; width:100%; height:100%; min-height:138px; padding:.3rem; border:0; background:none; border-radius:10px } #journal-page .folk button:hover { background:#fff8 }
+.folk strong { line-height:1.15 } .folk button>span { font-size:.85rem; font-weight:450; color:var(--soft) } .folk .unknown { width:76px; height:84px } .folk .sketch { width:112px }
+.learned { counter-reset:step } #journal-page .learned li { position:relative; padding:.1rem 0 .7rem 1.9rem } .learned li::before { content:""; position:absolute; left:.15rem; top:.45rem; width:.85rem; height:.85rem; border:1.6px solid var(--pen); border-radius:52% 46% 55% 45%; background:var(--pen) } .learned li.missing::before { background:none; border-style:dashed; border-color:var(--soft) } .learned p { margin:.1rem 0!important }
+.web { display:grid; gap:.1rem } #journal-page .web button { display:flex; align-items:center; gap:.7rem; width:100%; min-height:64px; padding:.2rem .4rem; text-align:left; border:0; background:none; border-radius:8px; font-weight:450 } #journal-page .web button:hover { background:#fff8 } .web .sketch { width:76px; flex:none } #journal-page .web>li { padding:.3rem .4rem }
+.beside { width:100%; border-collapse:collapse; font-size:1rem; line-height:1.4 } .beside th,.beside td { padding:.4rem .5rem .4rem 0; text-align:left; vertical-align:top; font-weight:450 } .beside thead th { font-style:italic; color:var(--soft) } .beside tbody tr { background:var(--rule) 0 0 repeat-x } .beside td:nth-child(2) { font-weight:700 }
+.places dt { font-weight:700; margin-top:.6rem } .places dd { margin:0; line-height:1.5 }
+#journal-page .notes li { padding:.45rem 0 } #journal-page .notes li+li { background:var(--rule) 0 0 repeat-x } .recipe .done strong { color:var(--green) }
+#journal-page .question { font-size:1.2rem; font-style:italic } #journal-page blockquote { margin:.6rem 0 .8rem; padding-left:1rem; border-left:3px solid var(--red); font-size:1.06rem; line-height:1.5 }
+#journal-page .story li { position:relative; padding:0 0 1rem 1.7rem } .story li::before { content:""; position:absolute; left:.2rem; top:.55rem; width:.6rem; height:.6rem; border:1.5px solid var(--pen); border-radius:50%; background:var(--pen) } .story li::after { content:""; position:absolute; left:.55rem; top:1.5rem; bottom:-.3rem; border-left:1.4px dashed var(--soft) } .story li:last-child::after { display:none } .story .missing::before { background:none; border-style:dashed; border-color:var(--soft) } .story .ending::before { border-radius:0; transform:rotate(45deg) }
+.frontispiece .trail { width:min(380px,90%)!important; stroke-width:1.1!important; stroke-dasharray:2.5 2.5; color:var(--soft) } .trail .got { stroke-dasharray:none; stroke:var(--pen); stroke-width:1.5 }
+.bottle { stroke:var(--pen) } #journal-page .patterns+p { margin-top:1rem }
+
 /* One page at a time: the plate on top, and the words under it. `book.ts` asks for the same width. */
+/* On the left the title is on top, and a drawing on its own has the middle of what is left. */
+@media(min-width:901px) { .left .sheet { display:flex; flex-direction:column } .left .sheet>* { flex:none } .left .sheet>button { align-self:flex-start } .left .sheet>.frontispiece { flex:1 0 auto } }
 @media(max-width:900px) {
   #journal-book { width:100vw; height:100dvh; margin:0; padding:6px 0 0; border:0; border-radius:0 }
   #journal-book[open] { grid-template:auto auto minmax(0,1fr) auto / minmax(0,1fr) auto; grid-template-areas:"tabs tabs" "say say" "page page" "turn close" }
   #journal-tabs { flex-direction:row; gap:1px; padding:0 3px }
-  #journal-tabs button,#journal-tabs [aria-current] { flex:1 1 0; width:auto; margin:0; flex-direction:column; justify-content:center; gap:1px; min-height:50px; padding:.2rem 0; border-radius:8px 8px 0 0; font-size:.69rem; font-family:system-ui,sans-serif; background:var(--tint); box-shadow:none } #journal-tabs [aria-current] { background:var(--paper) }
+  #journal-tabs button,#journal-tabs [aria-current] { flex:1 1 0; width:auto; margin:0; flex-direction:column; justify-content:center; gap:1px; min-height:50px; padding:.2rem 0; border-radius:8px 8px 0 0; font-size:.76rem; letter-spacing:-.01em; background:var(--tint); box-shadow:none } #journal-tabs [aria-current] { background:var(--paper) }
   #journal-tabs .strokes { width:22px; height:22px } #journal-tabs span { display:none } #journal-tabs .short { display:block }
   #journal-message { margin:.4rem .8rem }
-  .spread { display:block; overflow:auto; overscroll-behavior:contain; background:var(--grain),var(--paper) }
-  .side { background:none; box-shadow:none } .sheet { position:static; overflow:visible; padding:1.1rem 1.15rem .4rem } .left+.right .sheet { padding:.2rem 1.15rem 1.6rem }
-  .whole .sheet { grid-template-columns:minmax(0,1fr) }
+  .spread { overflow:auto; overscroll-behavior:contain; background:var(--grain),var(--paper) }
+  /* One column, with its title at the top, and then the way through for somebody at a ring. */
+  .spread { display:flex; flex-direction:column; padding:1.1rem 1.15rem 1.6rem } .side,.sheet,.whole .sheet { display:contents }
+  #journal-page h3 { order:-2 } #journal-page .through { order:-1 } .spread>*,.sheet>* { flex:none } .sheet>button:not(.through) { align-self:flex-start }
+  .orrery { height:42dvh } .holding { flex-wrap:wrap } .holding input { flex-basis:100% } #journal-page .holding+.hour { min-height:6em } .sitting { min-height:0 } .globe { width:min(240px,32dvh); height:min(240px,32dvh) }
   .frontispiece { min-height:0 } .frontispiece .strokes { width:96px }
   #journal-turn { gap:0; margin:0; justify-content:space-between } #journal-turn p { min-width:0; font-size:.92rem } #journal-turn button { width:72px; height:50px } #journal-book>.close { margin:0; width:60px; height:50px; border-left:1px solid #f3dcae33; border-radius:0 }
   .going.on,.spread.back { transform-origin:left; animation:turn-away .4s ease-in both } .spread.back { animation:turn-away .4s ease-in reverse both } .going.on .right,.going.on .right .sheet,.going.on .whole { animation:none }

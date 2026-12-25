@@ -111,7 +111,6 @@ export interface Legend {
   vials?: Array<Tonic> | null;
   /** A board for each far world that this player has seen. */
   longest?: Array<LongestBoard> | null;
-  journal: Array<Page>;
   /** The one thing to do next. */
   next: string;
   /** The journal's page that says more of it, as `section/leaf`. */
@@ -311,27 +310,6 @@ export interface LongestRow {
   seconds: number;
   self?: boolean | null;
 }
-
-/** The journal's page for one world. */
-export interface Page {
-  id: string;
-  name: string;
-  entries: Array<Entry>;
-}
-
-export interface Entry {
-  kind: EntryKind;
-  /** A creature's name. */
-  name?: string | null;
-  /** How well it is known: seen, watched, and understood. */
-  step?: number | null;
-  known: boolean;
-  /** What happened, or a hint of what could. */
-  text?: string | null;
-  wobble?: string | null;
-}
-
-export type EntryKind = "story" | "secret" | "trace" | "life" | "growing";
 
 export interface Margin {
   /** Which note it is, for the page to put it beside what it answers. */
@@ -2060,7 +2038,7 @@ const types: Record<string, Shape> = {
   Signed: {"type":"object","properties":{"id":{"type":"string"},"clientData":{"type":"string"},"authenticatorData":{"type":"string"},"signature":{"type":"string"}},"required":["id","clientData","authenticatorData","signature"]},
   Unwanted: {"type":"object","properties":{"id":{"type":"string"},"pass":{"anyOf":[{"type":"string"},{"type":"null"}]}},"required":["id"]},
   Look: {"type":"object","properties":{"body":{"type":"string"},"height":{"type":"integer"},"skin":{"type":"string"},"hair":{"type":"string"},"shirt":{"type":"string"},"pants":{"type":"string"},"boots":{"type":"string"},"pack":{"type":"string"}},"required":["body","height","skin","hair","shirt","pants","boots","pack"]},
-  Legend: {"type":"object","properties":{"rank":{"type":"number"},"title":{"type":"string"},"into":{"type":"number"},"cost":{"type":"number"},"points":{"type":"number"},"sky":{"type":"number"},"skyMs":{"type":"number"},"dayEnds":{"type":"number"},"mastery":{"type":"object","additionalProperties":{"type":"number"}},"contracts":{"type":"array","items":{"$ref":"Contract"}},"profile":{"$ref":"Profile"},"goods":{"$ref":"Goods"},"legends":{"type":"array","items":{"$ref":"Renowned"}},"week":{"type":"array","items":{"$ref":"Renowned"}},"omen":{"$ref":"Forecast"},"pack":{"$ref":"Pack"},"versions":{"anyOf":[{"type":"array","items":{"$ref":"Version"}},{"type":"null"}]},"vials":{"anyOf":[{"type":"array","items":{"$ref":"Tonic"}},{"type":"null"}]},"longest":{"anyOf":[{"type":"array","items":{"$ref":"LongestBoard"}},{"type":"null"}]},"journal":{"type":"array","items":{"$ref":"Page"}},"next":{"type":"string"},"nextPage":{"anyOf":[{"type":"string"},{"type":"null"}]},"margins":{"type":"array","items":{"$ref":"Margin"}},"met":{"type":"array","items":{"$ref":"Met"}},"kinds":{"type":"array","items":{"type":"string"}},"firsts":{"type":"array","items":{"$ref":"First"}}},"required":["rank","title","into","cost","points","sky","skyMs","dayEnds","mastery","contracts","profile","goods","legends","week","omen","pack","journal","next","margins","met","kinds","firsts"]},
+  Legend: {"type":"object","properties":{"rank":{"type":"number"},"title":{"type":"string"},"into":{"type":"number"},"cost":{"type":"number"},"points":{"type":"number"},"sky":{"type":"number"},"skyMs":{"type":"number"},"dayEnds":{"type":"number"},"mastery":{"type":"object","additionalProperties":{"type":"number"}},"contracts":{"type":"array","items":{"$ref":"Contract"}},"profile":{"$ref":"Profile"},"goods":{"$ref":"Goods"},"legends":{"type":"array","items":{"$ref":"Renowned"}},"week":{"type":"array","items":{"$ref":"Renowned"}},"omen":{"$ref":"Forecast"},"pack":{"$ref":"Pack"},"versions":{"anyOf":[{"type":"array","items":{"$ref":"Version"}},{"type":"null"}]},"vials":{"anyOf":[{"type":"array","items":{"$ref":"Tonic"}},{"type":"null"}]},"longest":{"anyOf":[{"type":"array","items":{"$ref":"LongestBoard"}},{"type":"null"}]},"next":{"type":"string"},"nextPage":{"anyOf":[{"type":"string"},{"type":"null"}]},"margins":{"type":"array","items":{"$ref":"Margin"}},"met":{"type":"array","items":{"$ref":"Met"}},"kinds":{"type":"array","items":{"type":"string"}},"firsts":{"type":"array","items":{"$ref":"First"}}},"required":["rank","title","into","cost","points","sky","skyMs","dayEnds","mastery","contracts","profile","goods","legends","week","omen","pack","next","margins","met","kinds","firsts"]},
   Contract: {"type":"object","properties":{"id":{"type":"string"},"text":{"type":"string"},"count":{"type":"number"},"need":{"type":"number"},"xp":{"type":"number"},"amber":{"type":"number"},"weekly":{"type":"boolean"},"world":{"type":"string"},"place":{"type":"string"}},"required":["id","text","count","need","xp","amber","weekly","world","place"]},
   Profile: {"type":"object","properties":{"xp":{"type":"number"},"amber":{"type":"number"},"finds":{"type":"object","additionalProperties":{"type":"number"}},"pets":{"type":"array","items":{"type":"string"}},"places":{"type":"array","items":{"type":"string"}},"perks":{"type":"object","additionalProperties":{"type":"number"}},"wares":{"type":"array","items":{"type":"string"}},"trail":{"type":"string"},"pet":{"type":"string"},"snakes":{"type":"object","additionalProperties":{"type":"number"}},"tally":{"type":"object","additionalProperties":{"type":"number"}},"day":{"type":"number"},"week":{"type":"number"},"weekXp":{"type":"number"},"days":{"type":"number"},"gift":{"type":"number"},"tasks":{"type":"object","additionalProperties":{"type":"number"}},"stores":{"type":"object","additionalProperties":{"type":"number"}},"pack":{"type":"array","items":{"type":"string"}},"tonics":{"type":"array","items":{"type":"string"}},"steeped":{"type":"array","items":{"type":"string"}},"worn":{"type":"array","items":{"type":"string"}},"known":{"type":"array","items":{"type":"string"}},"visits":{"type":"object","additionalProperties":{"type":"number"}},"guested":{"type":"object","additionalProperties":{"type":"number"}},"farTasks":{"type":"object","additionalProperties":{"type":"number"}},"farDay":{"type":"number"},"farWeek":{"type":"number"},"longest":{"type":"object","additionalProperties":{"type":"number"}},"helped":{"type":"object","additionalProperties":{"type":"number"}},"fallen":{"anyOf":[{"$ref":"Fallen"},{"type":"null"}]},"kits":{"type":"object","additionalProperties":{"type":"array","items":{"type":"string"}}}},"required":["xp","amber","finds","pets","places","perks","wares","trail","pet","snakes","tally","day","week","weekXp","days","gift","tasks","stores","pack","tonics","steeped","worn","known","visits","guested","farTasks","farDay","farWeek","longest","helped","kits"]},
   Fallen: {"type":"object","properties":{"x":{"type":"number"},"z":{"type":"number"},"finds":{"type":"array","items":{"type":"string"}}},"required":["x","z","finds"]},
@@ -2082,9 +2060,6 @@ const types: Record<string, Shape> = {
   Needed: {"type":"object","properties":{"name":{"type":"string"},"hint":{"type":"string"},"have":{"type":"boolean"}},"required":["name","hint","have"]},
   LongestBoard: {"type":"object","properties":{"id":{"type":"string"},"name":{"type":"string"},"yours":{"anyOf":[{"type":"number"},{"type":"null"}]},"rows":{"type":"array","items":{"$ref":"LongestRow"}}},"required":["id","name","rows"]},
   LongestRow: {"type":"object","properties":{"name":{"type":"string"},"seconds":{"type":"number"},"self":{"anyOf":[{"type":"boolean"},{"type":"null"}]}},"required":["name","seconds"]},
-  Page: {"type":"object","properties":{"id":{"type":"string"},"name":{"type":"string"},"entries":{"type":"array","items":{"$ref":"Entry"}}},"required":["id","name","entries"]},
-  Entry: {"type":"object","properties":{"kind":{"$ref":"EntryKind"},"name":{"anyOf":[{"type":"string"},{"type":"null"}]},"step":{"anyOf":[{"type":"number"},{"type":"null"}]},"known":{"type":"boolean"},"text":{"anyOf":[{"type":"string"},{"type":"null"}]},"wobble":{"anyOf":[{"type":"string"},{"type":"null"}]}},"required":["kind","known"]},
-  EntryKind: {"type":"string","enum":["story","secret","trace","life","growing"]},
   Margin: {"type":"object","properties":{"id":{"type":"string"},"page":{"type":"string"},"text":{"type":"string"}},"required":["id","page","text"]},
   Met: {"type":"object","properties":{"id":{"type":"string"},"bites":{"type":"number"},"at":{"type":"number"},"place":{"type":"string"},"owner":{"type":"string"},"snake":{"$ref":"SnakeProfile"}},"required":["id","bites","at","place","owner","snake"]},
   SnakeProfile: {"type":"object","properties":{"lineage":{"anyOf":[{"type":"string"},{"type":"null"}]},"pictures":{"anyOf":[{"type":"array","items":{"type":"string"}},{"type":"null"}]},"loaner":{"anyOf":[{"type":"boolean"},{"type":"null"}]},"distinction":{"anyOf":[{"type":"string"},{"type":"null"}]},"stage":{"anyOf":[{"$ref":"Stage"},{"type":"null"}]},"ageDays":{"anyOf":[{"type":"number"},{"type":"null"}]},"palette":{"anyOf":[{"type":"string"},{"type":"null"}]},"pattern":{"anyOf":[{"type":"string"},{"type":"null"}]},"markSeed":{"anyOf":[{"type":"number"},{"type":"null"}]},"rare":{"anyOf":[{"type":"string"},{"type":"null"}]},"contrast":{"anyOf":[{"type":"string"},{"type":"null"}]},"belly":{"anyOf":[{"type":"string"},{"type":"null"}]},"eye":{"anyOf":[{"type":"string"},{"type":"null"}]},"tailBand":{"anyOf":[{"type":"string"},{"type":"null"}]},"rattleCount":{"anyOf":[{"type":"number"},{"type":"null"}]},"build":{"anyOf":[{"type":"string"},{"type":"null"}]},"hue":{"anyOf":[{"type":"number"},{"type":"null"}]},"headMark":{"anyOf":[{"type":"string"},{"type":"null"}]},"homage":{"anyOf":[{"type":"string"},{"type":"null"}]},"temperament":{"anyOf":[{"type":"string"},{"type":"null"}]},"pupil":{"anyOf":[{"type":"string"},{"type":"null"}]},"birthplace":{"anyOf":[{"type":"string"},{"type":"null"}]},"fangs":{"anyOf":[{"type":"string"},{"type":"null"}]},"epic":{"anyOf":[{"type":"string"},{"type":"null"}]},"finish":{"anyOf":[{"type":"string"},{"type":"null"}]}},"required":[]},

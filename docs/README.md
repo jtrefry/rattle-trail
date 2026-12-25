@@ -15,4 +15,5 @@ This folder holds the Rattle Trail plan and architecture notes.
 - [plans/plume.md](plans/plume.md), [plans/thaw.md](plans/thaw.md), [plans/umbra.md](plans/umbra.md), [plans/twins.md](plans/twins.md): the later worlds
 - [plans/worlds-report.md](plans/worlds-report.md): what was built of all this, how it was checked, and what is left
 - [architecture/](architecture/README.md): system layout
+- [architecture/journal.md](architecture/journal.md): how the journal works, and how to add a page, a creature, or a star system to it
 - [architecture/network.md](architecture/network.md): how the live test trail is connected

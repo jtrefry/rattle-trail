@@ -1659,7 +1659,6 @@ pub struct Legend {
     vials: Option<Vec<Tonic>>,
     /// A board for each far world that this player has seen.
     longest: Option<Vec<LongestBoard>>,
-    journal: Vec<Page>,
     /// The one thing to do next.
     next: String,
     /// The journal's page that says more of it, as `section/leaf`.
@@ -1798,36 +1797,6 @@ struct Needed {
     name: String,
     hint: String,
     have: bool,
-}
-
-#[derive(Schema)]
-/// The journal's page for one world.
-struct Page {
-    id: String,
-    name: String,
-    entries: Vec<Entry>,
-}
-
-#[derive(Schema)]
-struct Entry {
-    kind: EntryKind,
-    /// A creature's name.
-    name: Option<String>,
-    /// How well it is known: seen, watched, and understood.
-    step: Option<f64>,
-    known: bool,
-    /// What happened, or a hint of what could.
-    text: Option<String>,
-    wobble: Option<String>,
-}
-
-#[derive(Schema)]
-enum EntryKind {
-    story,
-    secret,
-    trace,
-    life,
-    growing,
 }
 
 #[derive(Schema)]

@@ -4,26 +4,38 @@ One book holds everything a player has found out, and everything they have built
 
 ```mermaid
 flowchart LR
+    world["worlds/NAME/pages.rt<br/>the words of a world"]
+    server["GET /book<br/>only what a player has found"]
     words["Your module<br/>describes leaves"]
     frame["book/book.ts<br/>tabs, contents, turning"]
     paper["public/book.css<br/>paper and ink"]
+    world --> server --> words
     words -->|"book.add(section, leaves)"| frame
     paper --> frame
     classDef box fill:none,stroke:#64748b,stroke-width:1.5px
-    class words,frame,paper box
+    class world,server,words,frame,paper box
 ```
 
 | File | What it holds |
 |---|---|
+| `server/src/game/worlds/NAME/pages.rt` | Every word that the journal says of a world: its page, who lives there, and its star system |
+| `server/src/game/book.rt` | What a world's pages are made of, how somebody gets to know a creature, and `GET /book` |
+| `server/src/game/next.rt` | The one next step on the first page |
 | `server/src/page/book.rt` | The dialog: its tabs, its page, and the corners that turn it |
 | `src/client/book/leaf.ts` | The sections, and how a leaf is described |
 | `src/client/book/book.ts` | The frame. It never knows what is written on a leaf |
 | `src/client/book/marks.ts` | Small marks drawn with one pen, such as the signs on the tabs |
+| `src/client/book/atlas.ts` | The star map, the worlds, those who live there, and the stories |
+| `src/client/book/sky.ts` | Where every sun, planet, and moon is at a moment, and what hour it is there |
+| `src/client/book/orrery.ts`, `stars.ts` | The star map: how it is drawn, and how it is held |
+| `src/client/book/ink.ts`, `models.ts` | Drawings, made from the game's own models |
+| `src/client/book/treasures.ts` | Vials, medicines, collections, and companions |
+| `src/client/book/snakes.ts` | The rattlesnakes |
 | `public/book.css` | How paper, ink, buttons, and lists look in it |
 
 ## Add a leaf
 
-A **leaf** is one opening of the book: a plate on the left, mostly one large drawing, and words on the right. On a phone they are one page, with the plate on top. Describe it, and give it to a section:
+A **leaf** is one opening of the book: a title and a plate on the left, mostly one large drawing, and words on the right. On a phone they are one page, in that order. Describe it, and give it to a section:
 
 ```ts
 import { make } from "./dom.ts";
@@ -47,16 +59,17 @@ book.add("snakes",()=>owned.map(snake=>({
 | `id` | Links, the bookmark, and the notes use it, so it stays the same forever |
 | `title` | The heading. Focus goes to it when the leaf opens, so a screen reader starts there |
 | `about` | A few words under its name in the contents |
+| `group` | A heading in the contents, for all leaves that have the same one |
 | `blank` | Somebody not met yet: an empty outline in the contents. Give away nothing else |
 | `stamp` | The small picture in the contents. Without one, it has its section's sign |
-| `plate` | The left sheet. Without one, the words have both, in two columns |
+| `plate` | The left sheet, under the title. Without one, the words have both, in two columns |
 | `words` | The right sheet |
-| `note` | A wobbly note in the margin. It is not there the first time: it appears when somebody comes back |
+| `note` | Wobbly notes in the margin, one or more. They are not there the first time: they appear when somebody comes back |
 | `opened` | Called when the leaf lies open. Start a moving drawing here, and return how to stop it |
 
 What the frame does for every leaf:
 
-- **The contents of the section,** as soon as it has more than one leaf.
+- **The contents of the section,** as soon as it has more than one leaf. A third argument to `add` puts something beside them: the star map has a chart of every sun there.
 - **Turning.** The corners, the left and right arrows, a swipe, and 1 to 9 for the sections. J or Escape closes it. A drawing that wants the arrows for itself has `data-keys` on it, and keeps swipes too.
 - **Focus.** With a key or a link it goes to the heading. With the corner buttons it stays, and the new page is read aloud.
 - **`book.refresh()`** draws the open leaf again after news, with the same button in hand and the same line at the top.
@@ -64,3 +77,46 @@ What the frame does for every leaf:
 - **`book.say(text)`** writes one line above the page, such as why something could not be bought.
 
 Use `make`, `button`, and `setText` from `dom.ts`. Sub-headings are `h4`. Lists, rows (`.row`), and buttons already look right on paper.
+
+## Write about a world
+
+Everything the journal says of a world is in its `pages.rt`, as one `Pages`. The compiler asks for each part, so a new world cannot forget one. `worlds/vesper/pages.rt` is a good one to read first.
+
+**Who lives there** is a list of `Life`. There are three steps in knowing somebody, and each is an ordinary [moment](worlds.md#moments) called `ID-1`, `ID-2`, and `ID-3`:
+
+| Step | Earned by | Drawn |
+|---|---|---|
+| Seen | Being near, or looking at it | In pencil |
+| Watched | Being there while it does what it does | In ink |
+| Understood | Using what you learned | In watercolor |
+
+- **Write the steps beside the words,** with `At::Any(model)` for somebody who is in many places. A moment with the same id in the world's own list takes its place, so a step can be moved there when it needs more than this.
+- **`model`** is what the page draws, and what a player has to be near. It is the name of a creature or a model in the world's painter, or the finish of a snake. A test draws up everybody that the pages name.
+- **`needs`** says who depends on whom. The page draws both ends of it, once both are met.
+- **Words can wait for a model.** `NOT_THERE_YET` in the tests of `book.rt` lists lives that have words, and cannot be met yet. The server leaves them out of every page. When your world has the model, the test fails until you take the name off that list.
+
+**Its star system** is a list of `Body`. `turns` is how often each goes round in one year of that world's clock, and `spin` is how the light falls where the ring stands. The game's sky and the star map read the same clock. One table of places is checked twice, by `a_body_is_where_the_page_draws_it` on the server and by `test/sky.test.mjs` on the page, so the two cannot drift apart. If you change a sky, change its `Body` too.
+
+**What a player is sent.** `GET /book` holds only what they have found. Of the rest it says that something is there, with its hint, and of a secret with no hint not even that. `a_new_player_is_sent_nothing_that_they_have_not_found` reads the whole answer, and looks in it for every word that should not be there yet.
+
+## Draw somebody
+
+```ts
+sketch("vesper/pacer",560,480,3,()=>sitter("vesper","pacer"));
+```
+
+It returns a canvas at once, with a pen mark on it. The drawing follows as soon as somebody can see it. The last arguments are the hand (1 for pencil, 2 for ink, 3 for watercolor) and whoever sits for it. Drawings are made on the page from the models that walk about in the world, so they are never out of date and there is nothing to download. One small renderer, in `studio.ts`, makes them all, and each is kept until the page closes.
+
+`sitter` finds a model by its world and name. Most need nothing. `ASIDE` in `models.ts` turns somebody who looks better from another side.
+
+## Say what to do next
+
+`next.rt` goes through what a player could do, from the first find to the last ending, and stops at the first that is left. `Next::page()` is the leaf that says more about it, as `section/leaf`, and becomes the button *Show me*. A test plays from a new player to a finished one, and there is a next step at each point on the way.
+
+## Names, outside the book
+
+The words for a creature, a plant, or a place are in one table each, for everybody who needs them:
+
+- `Life::name`, and `says` of the moment `ID-1`, for a name that appears when somebody looks at it. `Game::look_at(key, life)` puts it in their journal, after checking that they are near enough to see it.
+- `Pages::places` has a line for each place, by the place's id.
+- A public page for a world or a creature reads the same `Pages`. Leave out secrets, and the last piece of a story.
