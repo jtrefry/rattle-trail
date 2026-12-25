@@ -293,9 +293,7 @@ impl World {
     pub fn link_at(&self, at: Pt) -> Option<&'static Link> {
         self.links.iter().find(|link| link.from.holds(at))
     }
-}
 
-impl World {
     pub fn site(&self) -> Option<Site> {
         match self.walls {
             Walls::Open(site) => Some(site),

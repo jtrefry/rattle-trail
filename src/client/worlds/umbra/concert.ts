@@ -24,7 +24,7 @@ const PAUSE=5;
 const REST_OF_IT=[E, F,E,D,A, D/2];
 
 /** Four rows, with a way in from the north. */
-export const SEATS=[8,11,14,17].flatMap((many,row)=>Array.from({length:many},(_,i)=>{
+const SEATS=[8,11,14,17].flatMap((many,row)=>Array.from({length:many},(_,i)=>{
   const turn=.42+(2*Math.PI-.84)*(i+.5*(row%2))/(many-.5)+Math.PI, away=6.3+3*row;
   return {x:ROCK.x+away*Math.sin(turn),z:ROCK.z+away*Math.cos(turn),turn};
 }));

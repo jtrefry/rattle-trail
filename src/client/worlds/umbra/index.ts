@@ -7,7 +7,7 @@
 import * as THREE from "three";
 import { faceWest, hills, noise, rise, speck } from "../painter.ts";
 import type { Now, Painter, Stage } from "../painter.ts";
-import { limb, lump, matte, put, rock } from "../props.ts";
+import { limb, matte, put, rock, venomCup } from "../props.ts";
 import { buildConcert } from "./concert.ts";
 import { finds } from "./finds.ts";
 import { cover, dusk, mossy, paint, plants, pondward, ROCK, shards, SHARDS } from "./land.ts";
@@ -116,12 +116,7 @@ export const umbra: Painter={
       return faceWest(turned(one));
     },
     pupil() { const one=smallSnake(0x9cb98a,0x3f5f43,false); one.scale.setScalar(.6); return turned(one); },
-    cup() {
-      const one=new THREE.Group();
-      put(one,lump(.4,17,.18),heard(0x6b6478),0,.2,0);
-      put(one,new THREE.CylinderGeometry(.13,.09,.16,14,1,true),heard(0xd8dde4,{side:THREE.DoubleSide,metalness:.5,roughness:.35},3),0,.62,0);
-      return one;
-    },
+    cup:()=>venomCup(heard(0x6b6478),heard(0xd8dde4,{side:THREE.DoubleSide,metalness:.5,roughness:.35},3)),
   },
   source:vent,
   creatures:{tapper,hush},

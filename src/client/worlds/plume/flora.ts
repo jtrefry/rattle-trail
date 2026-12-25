@@ -6,7 +6,7 @@ import * as THREE from "three";
 import { blades, frond, leaves } from "../cover.ts";
 import { hills, noise, rise, speck } from "../painter.ts";
 import type { Cover, Model } from "../painter.ts";
-import { foliage, limb, lump, matte, painted, put, rock, weld } from "../props.ts";
+import { faceted, foliage, limb, lump, matte, painted, put, rock, weld } from "../props.ts";
 import { ROOF, SNOW, stray } from "./ground.ts";
 
 const TWO=THREE.DoubleSide;
@@ -61,12 +61,7 @@ function spray(radius: number,seed: number,dark: number,bright: number,sag=.2,po
     const here=1+2*i, next=1+2*((i+1)%points);
     faces.push(0,here,next, here,here+1,next);
   }
-  const shape=new THREE.BufferGeometry();
-  shape.setAttribute("position",new THREE.Float32BufferAttribute(spots,3));
-  shape.setAttribute("color",new THREE.Float32BufferAttribute(shades,3));
-  shape.setIndex(faces);
-  shape.computeVertexNormals();
-  return shape;
+  return faceted(spots,shades,faces);
 }
 
 const GREENS=[[0x24401a,0x86ac3c],[0x1e3a20,0x5f9436],[0x2f4a18,0xa3b848]] as const;

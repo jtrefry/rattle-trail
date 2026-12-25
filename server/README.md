@@ -46,7 +46,7 @@ node tests/map.mjs bazel-bin/trail_replay
 - `tests/connected.mjs API SERVER` runs the server with the real API.
 - `tests/page.mjs SERVER` plays the page in headless Chrome, as a hiker and as a snake. Any script error fails it. It also takes the address of a running local practice, such as `http://localhost:8787`. Set `CHROME_BIN` if Chrome is outside its default location.
 - `tests/map.mjs` checks that the browser's map (`src/layout.ts`, `src/mines.ts`) and the server's agree at 230,000 points.
-- `tests/load.mjs` crowds a practice trail and reports how long players wait to see their own steps.
+- `tests/load.mjs` crowds a practice trail and reports how long players wait to see their own steps. Give it a list of far worlds, and the players go through the rings and spread out over those.
 
 ## Run
 

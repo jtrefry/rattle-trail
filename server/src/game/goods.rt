@@ -372,7 +372,8 @@ const fn job(
     Contract { id, text, deed, need, xp, amber }
 }
 
-/// A day has one contract from each group.
+/// A day has one contract from each group. Profiles remember the ids, so an id
+/// stays as it is even when the count it names has changed.
 pub const EASY: [Contract; 5] = [
     job("pick-8", "The Outfitter's shelves are bare. Find 3 things for them.", "find", 3.0, 60.0, 15.0),
     job("walk-60", "Nobody has checked the paths since the rain. Walk 60 new stretches.", "ground", 60.0, 60.0, 15.0),

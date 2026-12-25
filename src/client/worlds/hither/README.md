@@ -4,6 +4,7 @@ Each of these two worlds is the other one's sky. This is the wet, blue one. The 
 
 - `index.ts`: the ground of Hither, and everything that stands on it.
 - `sky.ts`: what both worlds see when they look up. The other world, two suns, and so two shadows. Start here.
+- `land.ts`: old reefs, now towers, with a lagoon between them, and everything green.
 - `life.ts`: the gardens, the Lookers, and the slow post.
 - `sign.ts`: a shape that is drawn in three places, very far apart.
 - `finds.ts`: six small things, one of each.

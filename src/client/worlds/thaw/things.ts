@@ -6,7 +6,7 @@
 import * as THREE from "three";
 import { faceWest, speck } from "../painter.ts";
 import type { Painter, Source } from "../painter.ts";
-import { lump, matte, put } from "../props.ts";
+import { lump, matte, put, venomCup } from "../props.ts";
 import { plants } from "./land.ts";
 import { bunch, grows, isFrozen, season } from "./seasons.ts";
 
@@ -162,12 +162,7 @@ export const models: Painter["models"]={
     soft(one,bunch(flower(0,0,.42,.75,0xfff6fb,7)),grows(season.first,{vertexColors:true,side:THREE.DoubleSide,emissive:0x5a4a55}));
     return one;
   },
-  cup() {
-    const one=new THREE.Group();
-    put(one,lump(.4,17,.18),matte(STONE),0,.2,0);
-    put(one,new THREE.CylinderGeometry(.13,.09,.16,14,1,true),matte(0xd9e4ea,{side:THREE.DoubleSide}),0,.62,0);
-    return one;
-  },
+  cup:()=>venomCup(matte(STONE),matte(0xd9e4ea,{side:THREE.DoubleSide})),
 };
 
 /** A block of old ice. While it has air for this player it fizzes. In summer it is a puddle. */

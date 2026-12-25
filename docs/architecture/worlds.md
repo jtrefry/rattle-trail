@@ -27,7 +27,7 @@ Far worlds are closed unless the server runs with `WORLDS=on`. With it off, the 
 | File | What it holds |
 |---|---|
 | `server/src/game/worlds/NAME.rt` | Everything that is true: the ground, trails, air, creatures, snakes, story, and secrets, with its tests |
-| `src/client/worlds/NAME/index.ts` | Everything that is seen: the shape and color of the ground, the light, and a model for each kind of thing |
+| `src/client/worlds/NAME/index.ts` | Everything that is seen: the shape and color of the ground, the light, and a model for each kind of thing. Most worlds have a few files beside it, such as `land.ts` for what grows and `life.ts` for what walks |
 | `src/client/worlds/NAME/README.md` | A short note: what is here, where to start reading, and that something in it is hidden |
 | `docs/plans/NAME.md` | The plan it was made from |
 
@@ -99,18 +99,30 @@ The server decides everything. The page only draws, so a world may look like any
 
 `src/client/far.ts` builds the ground, the things, and the creatures near the player, and lets go of what is far. A world's own folder gives it a `Painter`, described in `src/client/worlds/painter.ts`:
 
-- `height` and `soil` for the ground, and `trail` for the color of a path
+- `height` and `soil` for the ground, and `trail` for the color of a path. A world without `soil`, such as the hallway, lays a floor of its own
 - `light(now)` for the sun, sky, and haze
-- `models` with one entry for each kind of thing the server lists, standing at y = 0
+- `models` with one entry for each kind of thing the server lists, standing at y = 0. An entry may be a list, and then each place takes one of them, so that no two trees side by side need be alike
+- `cover` for the grass, moss, flowers, and pebbles that fill the ground between those things. The server does not know of it
 - `creatures`, `source`, `camp`, and `finishes`, if the plain ones will not do
 - `build(stage)` for anything else. What it returns runs for every frame
 
+These files hold what worlds share, so a new one starts with it:
+
+| File in `src/client/worlds/` | What it is for |
+|---|---|
+| `painter.ts` | What a world gives, and noise to shape its ground with |
+| `props.ts` | Rocks, crystals, limbs, leaves, layered stone, a tent, a stone ring. `weld` makes one mesh of a model with many parts, and `grain` gives any surface a texture without a picture to load |
+| `cover.ts` | Grass, leaves, and fronds, and the squares of ground they grow on. Only the squares near the player are drawn |
+| `herd.ts` | Many copies of one shape, of which only those in view are drawn |
+| `vista.ts` | What is far off: mountain ranges, clouds, and still water that mirrors a sky |
+
 A `Finish` is how native snakes look. It lies over a snake's own colors and never hides its pattern. Every snake keeps its rattle, and it can always be seen and heard.
 
-Three things to keep in mind:
+Four things to keep in mind:
 
 - `now.time` stands still for anyone who asked for less motion, so anything that sways should use it. `now.phase` and the dials go on, because they say what is true.
-- A page opens on a phone too. Share materials through `matte`, and keep what is near the player under about 150,000 triangles.
+- A page opens on a phone too. Share materials through `matte`, and let `weld`, `cover`, and `herd` do their work. Aim for less than 200,000 triangles in view on a phone. `stage.phone` says when it is one.
+- Nothing may hide a snake. Cover lies flat round every snake and find near the player, and Plume's fog thins in front of them. Both read `plain` in `cover.ts`, and so should anything new that could get in the way.
 - Color is never the only sign. The gauge says it in words, and in how the hiker breathes.
 
 ## Going there and back

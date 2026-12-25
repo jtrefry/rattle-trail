@@ -323,7 +323,7 @@ impl Game {
         let account = player.account.clone();
         let room = player.room().saturating_sub(player.run.satchel.len());
         let mut finds: Vec<_> = fallen.finds.iter().filter_map(|id| find_by(id)).collect();
-        finds.truncate(room);
+        let rest = finds.split_off(room.min(finds.len()));
         if finds.is_empty() {
             return;
         }
@@ -331,7 +331,9 @@ impl Game {
             player.run.satchel.extend(finds);
         }
         let mut profile = self.profile(&account);
-        profile.fallen = None;
+        // What does not fit stays where it is.
+        let finds: Vec<String> = rest.iter().map(|find| find.id.to_owned()).collect();
+        profile.fallen = if finds.is_empty() { None } else { Some(Fallen { finds, ..fallen }) };
         self.keep_profile(&account, &profile);
         self.notice(key, "Here is what you dropped");
     }
@@ -769,8 +771,15 @@ mod tests {
         assert_eq!(game.profile("aa").fallen.unwrap().finds.len(), 3);
         game.player_mut(1).unwrap().b.at = RING;
         game.pass_ring(1, "gray");
+        // With room for one more, the other two stay where they fell.
+        let room = game.player(1).unwrap().room();
+        game.player_mut(1).unwrap().run.satchel = vec![find_by("jay").unwrap(); room - 1];
         walk(&mut game, 2900.0, 0.0, 5);
-        assert_eq!(game.player(1).unwrap().run.satchel.len(), 3);
+        assert_eq!(game.player(1).unwrap().run.satchel.len(), room);
+        assert_eq!(game.profile("aa").fallen.unwrap().finds.len(), 2);
+        game.player_mut(1).unwrap().run.satchel.clear();
+        walk(&mut game, 2900.0, 0.0, 5);
+        assert_eq!(game.player(1).unwrap().run.satchel.len(), 2);
         assert!(game.profile("aa").fallen.is_none());
     }
 

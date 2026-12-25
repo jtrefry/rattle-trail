@@ -7,7 +7,7 @@ import * as THREE from "three";
 import { blades, leaves } from "../cover.ts";
 import { hills, noise, rise, speck } from "../painter.ts";
 import type { Cover, Model } from "../painter.ts";
-import { crystal, foliage, limb, put, rock } from "../props.ts";
+import { crystal, faceted, foliage, limb, put, rock } from "../props.ts";
 import { echoes, heard, QUIET, X } from "./waves.ts";
 
 const TWO=THREE.DoubleSide;
@@ -34,12 +34,7 @@ export function dish(size: number,deep: number,seed: number,dark: number,bright:
     shades.push(shade.r,shade.g,shade.b);
     if (j<rows && i<around) { const a=j*(around+1)+i, b=a+around+1; faces.push(a,b,a+1, b,b+1,a+1); }
   }
-  const shape=new THREE.BufferGeometry();
-  shape.setAttribute("position",new THREE.Float32BufferAttribute(spots,3));
-  shape.setAttribute("color",new THREE.Float32BufferAttribute(shades,3));
-  shape.setIndex(faces);
-  shape.computeVertexNormals();
-  return shape;
+  return faceted(spots,shades,faces);
 }
 
 const EARS=[[0x5a2c34,0xd8907a],[0x3f2a48,0xb088b8],[0x5c3a28,0xe0b080]] as const;
@@ -72,12 +67,7 @@ function mantle(radius: number,high: number,drop: number,seed: number,dark: numb
     shades.push(shade.r,shade.g,shade.b);
     if (j<4 && i<around) { const a=j*(around+1)+i, b=a+around+1; faces.push(a,b,a+1, b,b+1,a+1); }
   }
-  const shape=new THREE.BufferGeometry();
-  shape.setAttribute("position",new THREE.Float32BufferAttribute(spots,3));
-  shape.setAttribute("color",new THREE.Float32BufferAttribute(shades,3));
-  shape.setIndex(faces);
-  shape.computeVertexNormals();
-  return shape;
+  return faceted(spots,shades,faces);
 }
 /** One mantle over another. Sound goes in, and does not come out. */
 export function mossy(tree: THREE.Group,seed=0) {

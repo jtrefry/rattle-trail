@@ -270,6 +270,16 @@ export function layered(shape: THREE.BufferGeometry,colors: number[],thick: numb
   return shape;
 }
 
+/** A shape from its corners, a color for each, and which three make a face. */
+export function faceted(spots: number[],shades: number[],faces: number[]): THREE.BufferGeometry {
+  const shape=new THREE.BufferGeometry();
+  shape.setAttribute("position",new THREE.Float32BufferAttribute(spots,3));
+  shape.setAttribute("color",new THREE.Float32BufferAttribute(shades,3));
+  shape.setIndex(faces);
+  shape.computeVertexNormals();
+  return shape;
+}
+
 const RING_STONES=11;
 /** A ring of standing stones, the same on every world. `glow` is what lights up when it hears a rattle. */
 export function stoneRing() {
@@ -292,6 +302,14 @@ export function stoneRing() {
     cut.castShadow=false;
   }
   return {object,glow};
+}
+
+/** A cup on a stone, where a snake is asked for one drop of venom. */
+export function venomCup(stone: THREE.Material=matte(0x81756c),cup: THREE.Material=matte(0xd9cbb4,{side:THREE.DoubleSide})): THREE.Object3D {
+  const one=new THREE.Group();
+  put(one,lump(.4,17,.18),stone,0,.2,0);
+  put(one,new THREE.CylinderGeometry(.13,.09,.16,14,1,true),cup,0,.62,0);
+  return one;
 }
 
 /** A tent, a lamp on a pole, and a crate to sit on. */
@@ -320,12 +338,7 @@ export function tent(color: number): THREE.Group {
       shades.push(shade.r,shade.g,shade.b);
       if (i<across && j<down) { const a=j*(across+1)+i, b=a+across+1; faces.push(a,b,a+1, b,b+1,a+1); }
     }
-    const shape=new THREE.BufferGeometry();
-    shape.setAttribute("position",new THREE.Float32BufferAttribute(spots,3));
-    shape.setAttribute("color",new THREE.Float32BufferAttribute(shades,3));
-    shape.setIndex(faces);
-    shape.computeVertexNormals();
-    put(one,shape,painted({side:THREE.DoubleSide}));
+    put(one,faceted(spots,shades,faces),painted({side:THREE.DoubleSide}));
   };
   // It sags between its poles, and is pulled out wherever a rope holds it.
   const sag=(u: number)=>high-.09*Math.sin(Math.PI*u);

@@ -19,8 +19,6 @@ interface Tools {
   item(id: string): Packable | undefined;
 }
 
-export type FarHud=ReturnType<typeof setupFar>;
-
 export function setupFar({send,audio,realm,item}: Tools) {
   let now: You | null=null, seen: View | null=null;
   /** Places this player has stood in since the page opened. */

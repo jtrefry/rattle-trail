@@ -4,7 +4,7 @@
 // What the rattlesnakes of Plume have left lying about, and one ladder.
 import * as THREE from "three";
 import { faceWest, speck } from "../painter.ts";
-import { lump, matte, put, weld } from "../props.ts";
+import { lump, matte, put, weld, venomCup } from "../props.ts";
 import { column } from "./flora.ts";
 
 const wood=matte(0x9a7146), pale=matte(0xecdcb8), dark=matte(0x3a2c20), cream=matte(0xf3ead2);
@@ -116,12 +116,7 @@ export const story: Record<string, () => THREE.Object3D>={
     one.rotation.x=-.28;
     return faceWest(weld(one));
   },
-  cup() {
-    const one=new THREE.Group();
-    put(one,lump(.4,17,.18),matte(0x81756c),0,.2,0);
-    put(one,new THREE.CylinderGeometry(.13,.09,.16,14,1,true),matte(0xd9cbb4,{side:THREE.DoubleSide}),0,.62,0);
-    return one;
-  },
+  cup:venomCup,
 };
 
 /** A 9 or a 4, in straight strokes. */

@@ -1,6 +1,6 @@
 # Stories, and the journal that tells them
 
-Status: a proposal. Nothing here is built. It goes with [the big picture](big-picture.md). Each story's question is here. The answers are in this repository, for anyone who looks.
+Status: every story can be played to its end, and the journal's notes tell them. The star map and the pages for each planet, creature, and snake are not built. It goes with [the big picture](big-picture.md). Each story's question is here. The answers are in this repository, for anyone who looks.
 
 ## How a story works
 

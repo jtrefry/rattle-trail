@@ -1,6 +1,6 @@
 # Rewards
 
-Status: a proposal. Nothing here is built. It goes with [the universe](universe.md) and [Vesper](vesper.md).
+Status: a first version is built: fewer finds that are worth more, the pack, medicines, tonics, nerve, and one score. [The report](worlds-report.md) says what is left. It goes with [the universe](universe.md) and [Vesper](vesper.md).
 
 ## The whole game in one line
 

@@ -1,6 +1,6 @@
 # The big picture
 
-Status: a proposal. Nothing here is built. It ties together [the universe](universe.md), [rewards](rewards.md), and [Vesper](vesper.md). Where they disagree, this page wins.
+Status: phase 1 and a first version of every world are built. [The report](worlds-report.md) says what is not in them yet. It ties together [the universe](universe.md), [rewards](rewards.md), and [Vesper](vesper.md). Where they disagree, this page wins.
 
 ## What is settled, and what is not
 

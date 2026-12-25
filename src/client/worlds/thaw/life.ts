@@ -138,7 +138,7 @@ export function ping(): Companion {
 }
 
 /** Fifteen meters of rattlesnake: a long coil, a raised neck, and a rattle that stands clear. */
-export function oversleeper() {
+function oversleeper() {
   const group=new THREE.Group(), points: THREE.Vector3[]=[];
   // Nine meters of it lie in the coil. The rest is neck and tail.
   points.push(new THREE.Vector3(2.35,1,-.9),new THREE.Vector3(2.1,.45,-.55));

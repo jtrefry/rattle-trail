@@ -1,6 +1,6 @@
 # Secrets in the code
 
-Status: a proposal. Nothing here is built. It goes with [stories](stories.md) and [the big picture](big-picture.md).
+Status: each world has its folder and its note, and every secret and ending is in the code in plain words. The page for readers is not built. It goes with [stories](stories.md) and [the big picture](big-picture.md).
 
 Rattle Trail is a showcase for the Rattle language, for `rattle-web`, which runs the trail server, and for `rattle-tiny-api`, which runs the records service. **We want people to read the code, so we hide things in it.** Looking for secrets there is part of the game, and not cheating.
 

@@ -7,7 +7,7 @@
 import * as THREE from "three";
 import { hills, noise, rise, speck } from "../painter.ts";
 import type { Now, Painter, Stage } from "../painter.ts";
-import { lump, matte, put } from "../props.ts";
+import { lump, matte, put, venomCup } from "../props.ts";
 import { pool, ranges, SHEER } from "../vista.ts";
 import { finds } from "./finds.ts";
 import { cover, ice, iceTree, kite, redRock, sailTree, stone } from "./land.ts";
@@ -157,12 +157,7 @@ export const vesper: Painter={
       put(one,lump(2.4,41,.12),matte(0xb8734a),2.6,-.2,0).scale.set(1.3,.75,1.9);
       return one;
     },
-    cup() {
-      const one=new THREE.Group();
-      put(one,lump(.4,17,.18),matte(0x81756c),0,.2,0);
-      put(one,new THREE.CylinderGeometry(.13,.09,.16,14,1,true),matte(0xd9cbb4,{side:THREE.DoubleSide}),0,.62,0);
-      return one;
-    },
+    cup:venomCup,
   },
   cover:cover(X,wet,glassy),
   source:()=>breathBell(bell(.42)),
