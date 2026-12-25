@@ -309,7 +309,7 @@ function buildWorld(realm: Realm,painter: Painter,lights: Lights,sound: Sound,st
     sun.color.set(light.sun);
     sun.intensity=light.strength;
     sun.position.set(...light.from).normalize().multiplyScalar(34).add(focus);
-    ambient.color.set(light.sky).lerp(tint.set(0xffffff),.35);
+    if (light.fillColor===undefined) ambient.color.set(light.sky).lerp(tint.set(0xffffff),.35); else ambient.color.set(light.fillColor);
     ambient.position.set(...light.fillFrom ?? [0,1,0]);
     ambient.groundColor.set(light.bounce);
     ambient.intensity=light.fill;

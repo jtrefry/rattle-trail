@@ -53,6 +53,8 @@ const LOOK={
   lee:ramp([[-300,0x000103],[-190,0x04050e],[-90,0x0a0b1e],[0,0x17142e],[110,0x2b2140],[270,0x5c4256],[470,0xb0907e],[720,0xf4e4d0]]),
   glow:ramp([[-150,0x000000],[-60,0x4a100a],[20,0xb03614],[130,0xc85a28],[330,0xe89a5c],[720,0xffffff]]),
   bounce:ramp([[-300,0x010102],[-100,0x0c0c1a],[0,0x34222e],[110,0x583a40],[300,0x9a6a58],[720,0xffe8cc]]),
+  // From the west, where the sky burns, for as long as it does.
+  west:ramp([[-300,0x8a94aa],[-190,0x959eb1],[-90,0xa098aa],[-10,0xb89c9c],[90,0xc6aaa0],[270,0xd0b8a6],[470,0xdcc8b8],[720,0xfff2e2]]),
   face:ramp([[-120,0xc81a04],[0,0xff3a10],[110,0xff5a1c],[260,0xff863c],[470,0xffd0a0],[720,0xffffff]]),
   fill:dim([-300,.03],[-190,.22],[-90,1.1],[0,2.6],[110,3.3],[300,3.3],[720,3.6]),
 };
@@ -68,7 +70,7 @@ export function light(now: Now,middle: number): Light {
     from:stars>0 ? [-14,30,10] : [way.x,way.y,way.z],
     sky:LOOK.sky(meters),horizon:LOOK.horizon(meters),lee:LOOK.lee(meters),glow:LOOK.glow(meters),bounce:LOOK.bounce(meters),
     disc:sunWay(meters,at).toArray(),
-    fill:LOOK.fill(meters),fillFrom:[-1.1*rise(-120,40,meters),1,0],
+    fill:LOOK.fill(meters),fillColor:LOOK.west(meters),fillFrom:[-1.1*rise(-120,40,meters),1,0],
     haze:[24,138],mist:.6,
     lamp:1-rise(-130,-15,meters),
   };

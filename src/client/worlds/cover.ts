@@ -63,7 +63,7 @@ function sprouting({sway=0,glow=0,grown={value:1},picture,tint=0xffffff,through,
       .replace("#include <emissivemap_fragment>","#include <emissivemap_fragment>\ntotalEmissiveRadiance+=diffuseColor.rgb*glow;");
   });
   if (picture && through) letThrough(leaf,through);
-  if (picture) partLeaves(leaf,low);
+  if (picture) partLeaves(leaf,low ? "low" : "leaf");
   // Two that differ only in `also` must not share a program.
   if (also) rework(leaf,"also"+also,also);
   return leaf;

@@ -132,8 +132,9 @@ export interface Light {
   /** Light from everywhere: how strong, and its color from below. */
   fill: number;
   bounce: number | THREE.Color;
-  /** Where the light from everywhere is strongest. Without it, straight above. */
+  /** Where the light from everywhere is strongest, and its color there. Without them, straight above, and nearly the color of the sky. */
   fillFrom?: [x: number, y: number, z: number];
+  fillColor?: number | THREE.Color;
   /** Where the haze begins and where it hides everything, in meters, and how low it lies, from 0 to 1. */
   haze: [near: number, far: number];
   mist?: number;

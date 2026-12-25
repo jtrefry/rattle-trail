@@ -16,10 +16,10 @@ interface Wear {
   deep?: number;
 }
 
-/** For trunks, roots and limbs, whose shape says where it is in the picture. See `limb` in `props.ts`. With `parts`, limbs that come between the camera and the player dissolve, as leaves do. */
+/** For trunks, roots and limbs, whose shape says where it is in the picture. See `limb` in `props.ts`. With `parts`, limbs that cross the player dissolve, as leaves do. */
 export const bark=(name: string,{color=0xffffff,roughness=.8,deep=1,parts=false}: Wear & { parts?: boolean }={})=>clad(name,"bark"+[color,roughness,deep,parts],map=>{
   const look=new THREE.MeshStandardMaterial({map,normalMap:surface(name+"-bump"),normalScale:new THREE.Vector2(deep,deep),color,roughness,vertexColors:true});
-  return parts ? partLeaves(look) : look;
+  return parts ? partLeaves(look,"limb") : look;
 });
 
 /**

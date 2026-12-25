@@ -135,7 +135,7 @@ The server decides everything. The page only draws, so a world may look like any
 
 `src/client/far.ts` builds the ground, the things, and the creatures near the player, and lets go of what is far. A world's own folder gives it a `Painter`, described in `src/client/worlds/painter.ts`:
 
-- `height` and `soil` for the ground, and `trail` for the color of a path. A world without `soil`, such as the hallway, lays a floor of its own
+- `height`, `ground` and `soil` for the ground, and `trail` for the color of a path that has no picture. A world without `soil`, such as the hallway, lays a floor of its own
 - `light(now)` for the sun, sky, and haze
 - `models` with one entry for each kind of thing the server lists, standing at y = 0. An entry may be a list, and then each place takes one of them, so that no two trees side by side need be alike
 - `cover` for the grass, moss, flowers, and pebbles that fill the ground between those things. The server does not know of it
@@ -153,6 +153,8 @@ These files hold what worlds share, so a new one starts with it:
 | `../events/` | The great events of the far worlds: how each looks and sounds. `../omens.ts` says them in words, and `wonders.rt` has the rules |
 | `herd.ts` | Many copies of one shape, of which only those in view are drawn |
 | `surfaces.ts` | Pictures of ground, rock, bark, leaves and skins, one world at a time |
+| `ground.ts`, `clad.ts`, `thin.ts` | What the pictures lie on: the ground, bark and stone, and leaves that light comes through. See [below](#how-a-world-gets-its-look) |
+| `haze.ts`, `wind.ts` | The air of a world, and the wind that moves all of it |
 | `scene.ts` | Where a scene has got to. `playing(now,"home")` gives its age, and `through("doors",3)` goes from 0 to 1 in the three seconds after a step begins |
 | `parade.ts` | Many rattlesnakes for a scene. A few hundred cost about as much as one that plays. See [below](#many-snakes-at-once) |
 | `star.ts` | One rattlesnake with a part to play, with every scale. It takes the same orders as those in `parade.ts` |
@@ -166,6 +168,50 @@ Four things to keep in mind:
 - A page opens on a phone too. Share materials through `matte`, and let `weld`, `cover`, and `herd` do their work. Aim for less than 200,000 triangles in view on a phone. `stage.phone` says when it is one.
 - Nothing may hide a snake. Cover lies flat round every snake and find near the player, and Plume's fog thins in front of them. Both read `plain` in `cover.ts`, and so should anything new that could get in the way.
 - Color is never the only sign. The gauge says it in words, and in how the hiker breathes.
+
+## How a world gets its look
+
+The valley is covered in pictures of real moss, bark and leaves. So is every far world, each in its own. **Vesper's Sail Wood is the one to copy.** Read `vesper/index.ts` from the top, then `vesper/sails.ts`.
+
+**1. Make the pictures.** `tools/surfaces/NAME.mjs` has a recipe for each: a few lines that turn a public scan into something that grew here. See [its README](../../tools/surfaces/README.md). They go to `public/surfaces/NAME-*.webp`, at most 3 MB for a world. The end of a name says what it is: `-bump` for heights, `-cut` for plants with nothing round them, `-share` for how much light comes through. Then list them:
+
+```ts
+pictures:["sand","sand-bump","bark","bark-bump","plants-cut"].map(name=>"vesper-"+name),
+```
+
+The way there waits for them. One that is lost is gray, and keeps nobody out. When somebody leaves, all of them go.
+
+**2. Lay the ground.** Up to four pictures and a trail. You say how much of each lies at a point. `ground.ts` does the rest: stones stick out of sand, trails have worn edges, nothing is seen to repeat, and it is dark under whatever stands there.
+
+```ts
+ground:{
+  layers:[{picture:"vesper-sand",size:3.6},{picture:"vesper-litter",size:2.3,deep:1.2}],   // meters wide, and how deep the bumps are
+  trail:{picture:"vesper-trail",size:2.7},
+  shares(x,z,steep,share) { share[0]=1-steep; share[1]=wood(x,z); },
+},
+soil(x,z,color) { color.setScalar(1).lerp(WARM,west(x)); },                              // only a tint now
+```
+
+**3. Dress what stands on it.**
+
+| For | Use |
+|---|---|
+| Trunks, roots, limbs | `limb` with `bark("vesper-bark")`. Give a tree roots, or it stands on the ground like a chair |
+| Stones | `rock` with `stony("vesper-rock",{size:2.2})`. No two look alike, because the picture stays where the world is |
+| Leaves, wings, sails | A material in `clad(..)`, with `cutOut`, `EDGES`, and `letThrough(leaf,{color,much})` for the sun behind it. `partLeaves` keeps them off the player |
+| Small plants | `cover` with `picture`, and `cut({at,tall,wide})` for where each is in it. `through` lets light in, `shade` darkens the ground, `sway` gives it to the wind |
+
+**4. Give it air.** In `light(now)`, `horizon` is the color of the distance toward the sun, `lee` the color away from it, `glow` the air round the sun, and `mist` how low the haze lies. `fillFrom` and `fillColor` say where the soft light comes from. Hills, clouds and water in `vista.ts` fade into the same sky. `wind` moves everything at once, and `push(at)` from `wind.ts` gives a shader the same gusts.
+
+**5. Keep it quick.** Hang a simple model on `userData.far`, and a phone draws that one from 22 meters away. A tree in Sail Wood has about 1,400 triangles near and 300 far. A material belongs to `clad`, `bark` or `stony`, so that all who wear it draw together and it goes when its picture goes.
+
+**6. Look at it.** The stage stands you anywhere, at any hour, without playing:
+
+```sh
+node tools/stage/stage.mjs http://localhost:8787 vesper /tmp/look wall:5925,40,275,3,.09 --phone --costs
+```
+
+That is a name, x, z, which way to look, how far up, and the moment. Then put it beside the valley. If somebody can tell which was made first, it is not done.
 
 ## Many snakes at once
 
