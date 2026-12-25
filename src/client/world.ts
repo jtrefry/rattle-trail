@@ -582,7 +582,8 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(wha
       lookDir.set(-Math.sin(yaw)*Math.cos(gaze),Math.sin(gaze),-Math.cos(yaw)*Math.cos(gaze));
       camera.position.copy(eye);
     } else {
-      const minDist = snakeView ? (0.28 - 0.242 * close) * grown : 0.42;
+      // In the air whatever is in the way is passed in a moment, so the view stays far enough to steer by.
+      const minDist = snakeView ? (0.28 - 0.242 * close) * grown : 0.42 + 2.6 * soar;
 
       const farDist = (viewMode === "trail" ? (snakeView ? 9 : 16) : (hatchling ? 0.59 * grown : snakeView ? 1.45 * grown : 4.25) * (1 + .8 * soar)) / zoom;
       const fallView=self?.fallen && !reduceMotion ? THREE.MathUtils.smoothstep(self.fall!.time,0,1.6) : 0;
@@ -1087,7 +1088,7 @@ function syncActors(scene: THREE.Scene, actors: Actors, avatars: Avatars, clips:
       const since=frame-(actor.touched ?? -9), eased=(leapt(person)-1)*2.2, light=lightness(underfoot.gravity);
       // Knees give a little when somebody comes down from high up.
       const soft=Math.max(since<.7 ? .75*Math.sin(Math.PI*since/.7) : 0,eased>0 && eased<1 ? .55*light*Math.sin(Math.PI*eased) : 0);
-      actor.crouch = approach(actor.crouch || 0,(person.stance === "crouch" || troubles.kneels(person as Patient)) && water !== "swim" ? 1 : sky ? 0 : Math.max(soft,pulling(person,actor.group.position) ? .3 : 0),dt,.09);
+      actor.crouch = approach(actor.crouch || 0,(person.stance === "crouch" || winded(person) || troubles.kneels(person as Patient)) && water !== "swim" ? 1 : sky ? 0 : Math.max(soft,pulling(person,actor.group.position) ? .3 : 0),dt,.09);
       poseCrouch(actor);
       showStagger(actor,person,trailTime(),reduceMotion);
     }
@@ -1335,6 +1336,12 @@ function placeProps<T extends { id: string; x: number; z: number; kind?: string 
       actors.delete(id);
     }
   }
+}
+
+/** After a long fall they roll, and then need a moment on one knee. */
+function winded({rolledAt}: Person) {
+  const age=rolledAt ? (trailTime()-rolledAt)/1000 : -1;
+  return age>.45 && age<2.6;
 }
 
 function actorX(actor: Drawn) {

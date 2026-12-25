@@ -58,8 +58,12 @@ export function board(parent: THREE.Object3D,x: number,z: number,turn: number) {
 function perchEnd(parent: THREE.Object3D,up: number,from: number,out: number,thick: number) {
   for (let i=0;i<3;i++) put(parent,new THREE.CylinderGeometry(thick*(1.06-.05*i),thick*(1.06-.05*i),.22,14,1,true),pale,0,up-thick,from+(out-from)*(.45+.2*i)).rotation.x=Math.PI/2;
   put(parent,new THREE.CylinderGeometry(.62,.5,.12,18),matte(0xd9b47c,{roughness:.35}),0,up-.05,out);
-  // A strip of leaf, to see the wind by.
-  put(parent,limb([[.4,up-.1,out-.5],[.45,up+.9,out-.5],[.42,up+1.8,out-.5]],.03,.02,5,5),dark);
+  // A strip of leaf on a stick, to see the wind by. It points the way off.
+  put(parent,limb([[.44,up-.1,out-.5],[.49,up+.9,out-.5],[.46,up+1.75,out-.5]],.026,.018,5,5),pale);
+  const strip=new THREE.PlaneGeometry(1.1,.2,10,1), at=strip.attributes.position!;
+  for (let i=0;i<at.count;i++) { const far=at.getX(i)/1.1+.5; at.setXYZ(i,.46+.1*Math.sin(far*6),up+1.62-.22*far*far+at.getY(i)*(1-.75*far),out-.5+1.05*far); }
+  strip.computeVertexNormals();
+  put(parent,strip,matte(0xe8892e,{side:THREE.DoubleSide,emissive:0x7a3408,emissiveIntensity:.5}));
 }
 
 /** A tree with one long branch, `up` meters above the ground, that ends `out` meters from its middle. */
