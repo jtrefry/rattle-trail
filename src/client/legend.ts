@@ -349,7 +349,8 @@ export function setupLegend({audio,playing}: {audio: Audio, playing: () => boole
           const owned=wares.includes(ware.id);
           return row(ware.name,ware.text,button(owned ? (trail===ware.id ? "Wearing" : "Wear") : data.rank<ware.rank ? "Rank "+ware.rank : count(ware.price)+" amber",
             ()=>owned ? act("trail",trail===ware.id ? "" : ware.id) : act("buy",ware.id),!owned && (data.rank<ware.rank || amber<ware.price),owned ? trail===ware.id : undefined));
-        })];
+        }),
+        make("p","","\u201cHave a nice session,\u201d says the Outfitter. Then: \u201cSeason. Have a nice season.\u201d")];
     },
     feats() {
       const {tally,places}=data.profile;
