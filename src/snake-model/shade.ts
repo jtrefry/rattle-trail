@@ -31,9 +31,13 @@ vec3 shaded(vec3 color) {
 `;
 
 /** In faint light, a dark snake takes in more of it, or a black one would lose
- * its markings at dusk. And however dark it is, the rattle can be seen. */
+ * its markings at dusk. Where no lamp reaches there is still a little light on
+ * the skin, as eyes that are used to the dark would find, so its pattern shows.
+ * And however dark it is, the rattle can be seen. */
 export const DUSK = `
   float gloom = 1.0 - smoothstep(0.06, 0.24, lum(irr) + lum(gDirect) / max(lum(alb), 0.01)), more = 1.0 + 7.0 * uBlack * gloom;
+  float toward = clamp(dot(N, V), 0.0, 1.0);
+  irr = max(irr, vec3(0.056, 0.058, 0.066) * gloom * (0.2 + 0.8 * toward * toward));
   irr *= more; fill *= more; gDirect *= more;
   if (isRattle) irr = max(irr, vec3(0.42, 0.37, 0.30) * gloom);
 `;
