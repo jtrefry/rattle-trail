@@ -94,6 +94,7 @@ export const thaw: Painter={
     };
   },
   models,
+  ledges:{"old-mask":{shape:"crack",layers:[0xffffff,0xdff1f8,0xb9dcea,0x9ccbe0],thick:.7,top:0xf4fbff}},
   cover:cover(),
   source:airBlock,
   camp:snowHouse,

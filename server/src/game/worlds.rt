@@ -25,6 +25,8 @@ use super::land::{Land, Thing};
 use super::lasting::Sort;
 use super::moments::Moment;
 use super::rides::Ride;
+use super::out::Out;
+use super::outdoors::Outdoors;
 use super::state::{Game, Key};
 use super::util::{clamp, dist, pt, Pt};
 use mines::Shaft;
@@ -98,6 +100,8 @@ pub struct Far {
     /// Its own collection, and where each of the six can lie.
     pub set: Option<&'static Set>,
     pub glints: &'static [(usize, Pt)],
+    /// Its wind, its shade, and its ledges.
+    pub outdoors: Outdoors,
 }
 
 /// A place worth reaching, by name.
@@ -183,6 +187,16 @@ pub struct Act {
     pub value: f64,
     /// The words on its button.
     pub words: String,
+}
+
+impl Act {
+    pub fn to_json(&self) -> String {
+        let mut out = Out::new();
+        out.str("what", self.what);
+        out.num("value", self.value);
+        out.str("words", &self.words);
+        out.finish()
+    }
 }
 
 /// What it is like to stand somewhere.

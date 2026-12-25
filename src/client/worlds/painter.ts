@@ -5,12 +5,13 @@
 // ground, its light, and a model for each thing that stands in it. The server
 // says where everything is. `docs/architecture/worlds.md` says how to add one.
 import * as THREE from "three";
-import type { Realm, There, View, You } from "../api.ts";
+import type { Ledge, Realm, There, View, You } from "../api.ts";
 import type { TrailAnimal } from "../animal.ts";
 import type { Keeper } from "../lasting.ts";
 import type { Place } from "../music.ts";
 import type { Ground } from "./ground.ts";
 import type { Through } from "./thin.ts";
+import type { LedgeLook } from "./ledge.ts";
 
 export interface Painter {
   /** How high the ground is. It is only for show: the server's world is flat. */
@@ -31,6 +32,8 @@ export interface Painter {
   wind?: readonly [east: number, south: number];
   /** A model for each kind of thing, or a few of them to choose from. They stand on the ground at y = 0. */
   models: Record<string, Model | Model[]>;
+  /** What each of its ledges is made of, by the server's name for it. See `ledge.ts`. */
+  ledges?: Record<string, LedgeLook>;
   /** What grows on the ground between them. */
   cover?: Cover[];
   /** A model for each creature, facing +z. */
@@ -198,8 +201,12 @@ export interface Sound {
   rustle(seconds: number, loud: number, pitch: number, delay?: number): void;
 }
 
-/** The ground of the far world that is on the page, or null in the valley, how far it is round if it has no end, and how hard it pulls. */
-export const underfoot: { height: Painter["height"] | null; loops: number; gravity: number } = { height: null, loops: 0, gravity: 1 };
+/**
+ * The ground of the far world that is on the page, or null in the valley, how
+ * far its holes go down below that, its ledges, how far it is round if it has no
+ * end, and how hard it pulls.
+ */
+export const underfoot: { height: Painter["height"] | null; dip: Painter["height"]; ledges: readonly Ledge[]; loops: number; gravity: number } = { height: null, dip: () => 0, ledges: [], loops: 0, gravity: 1 };
 
 // ---- Tools for writing one ----
 

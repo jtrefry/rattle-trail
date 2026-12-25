@@ -143,6 +143,8 @@ export interface Ids {
   "sweep": HTMLButtonElement;
   "hatch": HTMLButtonElement;
   "kin": HTMLButtonElement;
+  "lamp-btn": HTMLButtonElement;
+  "sunshade-btn": HTMLButtonElement;
   "fangs": HTMLDivElement;
   "snake-controls": HTMLDivElement;
   "coil": HTMLButtonElement;

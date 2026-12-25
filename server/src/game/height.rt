@@ -25,6 +25,8 @@ pub enum Lift {
     Jump {
         since: f64,
         gravity: f64,
+        /// What it began on, and ends on: the ground, or a ledge.
+        from: f64,
     },
     /// Something that takes them from one height to another in its own time,
     /// such as warm wind, a rope, or a long drift down.
@@ -50,9 +52,9 @@ impl Lift {
         match self {
             Lift::Ground => 0.0,
             Lift::Held(up) => up,
-            Lift::Jump { since, gravity } => {
+            Lift::Jump { since, gravity, from } => {
                 let part = clamp((now - since) / jump_ms(gravity), 0.0, 1.0);
-                4.0 * JUMP_HIGH / gravity.max(0.1) * part * (1.0 - part)
+                from + 4.0 * JUMP_HIGH / gravity.max(0.1) * part * (1.0 - part)
             }
             Lift::Carried { from, to, since, lasts } => {
                 let part = clamp((now - since) / lasts.max(1.0), 0.0, 1.0);
@@ -81,15 +83,16 @@ impl Body {
 }
 
 impl Player {
-    /// Leave the ground, as high as this world lets anybody.
+    /// Leave what they stand on, as high as this world lets anybody.
     pub fn jump(&mut self, gravity: f64, now: f64) {
         self.b.jump_until = now + jump_ms(gravity);
-        self.b.lift = Lift::Jump { since: now, gravity };
+        let from = self.shelf().map_or(0.0, |ledge| ledge.high);
+        self.b.lift = Lift::Jump { since: now, gravity, from };
     }
 
     /// Whether nothing on the ground can reach this player.
     pub fn aloft(&self, now: f64) -> bool {
-        self.b.up(now) > OUT_OF_REACH
+        self.b.up(now).abs() > OUT_OF_REACH
     }
 }
 
@@ -99,7 +102,7 @@ mod tests {
     use crate::game::worlds::WORLDS;
 
     fn highest(gravity: f64) -> f64 {
-        let jump = Lift::Jump { since: 0.0, gravity };
+        let jump = Lift::Jump { since: 0.0, gravity, from: 0.0 };
         (0..=5000).map(|ms| jump.up(f64::from(ms))).fold(0.0, f64::max)
     }
 
@@ -111,7 +114,7 @@ mod tests {
             // The same push from the ground: the speed that both follow from.
             let (seconds, meters) = (jump_ms(g) / 1000.0, highest(g));
             assert!((4.0 * meters / seconds - 4.0 * JUMP_HIGH / 0.7).abs() < 0.01, "{}", world.id);
-            let jump = Lift::Jump { since: 0.0, gravity: g };
+            let jump = Lift::Jump { since: 0.0, gravity: g, from: 0.0 };
             assert!(jump.up(jump_ms(g) - 1.0) > 0.0 && jump.up(jump_ms(g)) == 0.0, "{}", world.id);
         }
     }

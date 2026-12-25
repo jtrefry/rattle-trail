@@ -155,10 +155,16 @@ pub struct Ingredient {
     pub hint: &'static str,
     /// A find of the valley that already counts as this.
     pub find: &'static str,
+    /// It lives or glows, and only a jar brings it home that way.
+    pub lives: bool,
 }
 
 const fn thing(id: &'static str, name: &'static str, hint: &'static str) -> Ingredient {
-    Ingredient { id, name, hint, find: "" }
+    Ingredient { id, name, hint, find: "", lives: false }
+}
+
+const fn alive(id: &'static str, name: &'static str, hint: &'static str) -> Ingredient {
+    Ingredient { lives: true, ..thing(id, name, hint) }
 }
 
 pub struct Tonic {
@@ -179,8 +185,8 @@ pub static TONICS: [Tonic; 6] = [
         world: "vesper",
         effect: "For ten seconds, you rattle when you walk.",
         needs: &[
-            Ingredient { find: "foxfire", ..thing("foxfire", "Living foxfire", "Something glows deep in a cave. It fades if you shine a light on it.") },
-            Ingredient { find: "moonflower", ..thing("moonflower", "A moonflower", "It opens in the grass after dark, and closes if you run at it.") },
+            Ingredient { find: "foxfire", ..alive("foxfire", "Living foxfire", "Something glows deep in a cave. It fades if you shine a light on it.") },
+            Ingredient { find: "moonflower", ..alive("moonflower", "A moonflower", "It opens in the grass after dark, and closes if you run at it.") },
             thing("crystal", "A humming crystal", "Down in the mines, the right one hums."),
             thing("valley-venom", "A drop of valley venom", "Carry a rattlesnake to the cup by a cabin stove, and strike a bargain."),
         ],
@@ -205,7 +211,7 @@ pub static TONICS: [Tonic; 6] = [
         needs: &[
             thing("honey", "Wild honey", "Bees have a hollow log in the valley. Go slowly, and stay low."),
             thing("black-sap", "Black sap", "Sail trees bleed only on the dark side of the trunk."),
-            thing("ember-glow", "An Ember's glow", "Stand quite still in the cold until one chooses you."),
+            alive("ember-glow", "An Ember's glow", "Stand quite still in the cold until one chooses you."),
             thing("dark-venom", "A drop of dark-side venom", "The snake that hums. It would like to be warm."),
         ],
     },
@@ -217,7 +223,7 @@ pub static TONICS: [Tonic; 6] = [
         needs: &[
             thing("holed-stone", "A river stone with a hole in it", "The river makes one in a thousand. Look where it runs slowest."),
             thing("cloud-water", "Cloud water", "Above Plume's fog, a leaf can hold a piece of the sky."),
-            thing("singing-seed", "A singing seed", "Plume's vines let one go when the forest breathes out."),
+            alive("singing-seed", "A singing seed", "Plume's vines let one go when the forest breathes out."),
             thing("glider-venom", "A drop of glider venom", "It only ever comes down. Be there when it does."),
         ],
     },
@@ -228,8 +234,8 @@ pub static TONICS: [Tonic; 6] = [
         effect: "For ten seconds, you have an extra shadow, and it is not doing what you do.",
         needs: &[
             thing("torn-leaf", "One leaf, torn in half", "The two halves must be from the same leaf, in the valley."),
-            thing("umbra-spark", "A spark from Umbra", "Something in the dark there strikes a light. Be quiet, and be close."),
-            thing("first-flower", "Thaw's first flower", "It opens on the first day of spring, and on no other."),
+            alive("umbra-spark", "A spark from Umbra", "Something in the dark there strikes a light. Be quiet, and be close."),
+            alive("first-flower", "Thaw's first flower", "It opens on the first day of spring, and on no other."),
             thing("umbra-venom", "A drop of Umbra venom", "Its rattle glows, so at least you will see it coming."),
             thing("thaw-venom", "A drop of Thaw venom", "The two drops do not get along."),
         ],
@@ -245,6 +251,11 @@ pub static TONICS: [Tonic; 6] = [
 
 pub fn tonic_by(id: &str) -> Option<&'static Tonic> {
     TONICS.iter().find(|tonic| tonic.id == id)
+}
+
+/// Whether this must be carried in a jar.
+pub fn lives(id: &str) -> bool {
+    ingredient_by(id).map_or(false, |thing| thing.lives)
 }
 
 pub fn ingredient_by(id: &str) -> Option<&'static Ingredient> {
@@ -524,7 +535,7 @@ pub fn vials_json(tonics: &[String], steeped: &[String]) -> String {
                 .map(|thing| {
                     let mut out = Out::new();
                     out.str("name", thing.name);
-                    out.str("hint", thing.hint);
+                    out.str("hint", &if thing.lives { format!("{} It wants a jar.", thing.hint) } else { thing.hint.to_owned() });
                     out.bool("have", has(steeped, thing.id));
                     out.finish()
                 })

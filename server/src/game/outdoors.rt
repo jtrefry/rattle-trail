@@ -1,0 +1,186 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+//! What a world has ready for the things in a pack: wind for a sunshade,
+//! shade that stands there already, and ledges for a rope.
+//!
+//! It is all description. `kit.rt` and `rope.rt` are the rules, and they never
+//! ask which world this is.
+
+use super::util::{dist, pt, Pt};
+use super::worlds::{Site, World};
+
+pub struct Outdoors {
+    /// Where the wind goes, in meters a second along x and z.
+    pub wind: Pt,
+    /// How many times as hard it blows in a gust.
+    pub gusts: f64,
+    /// The way to a sun that stands low, as a vector of length 1. Zero is a
+    /// sun overhead, or none.
+    pub sun: Pt,
+    /// Creatures that are big enough to stand under, and from how far. Every
+    /// thing with a solid middle gives shade as well.
+    pub shady: &'static [(&'static str, f64)],
+    pub ledges: &'static [Ledge],
+}
+
+/// No wind, no sun, and nothing to climb.
+pub const CALM: Outdoors =
+    Outdoors { wind: Pt { x: 0.0, z: 0.0 }, gusts: 1.0, sun: Pt { x: 0.0, z: 0.0 }, shady: &[], ledges: &[] };
+
+/// A shelf that nobody can reach with their hands: up a rock, or down a hole.
+pub struct Ledge {
+    pub id: &'static str,
+    pub name: &'static str,
+    /// Where somebody stands to throw a rope, on the ground that all can walk.
+    pub foot: Pt,
+    /// The middle of the shelf, and how far from it there is to walk.
+    pub shelf: Pt,
+    pub wide: f64,
+    /// Meters above the ground. A hole goes below it.
+    pub high: f64,
+}
+
+impl Ledge {
+    /// A step along the way from the foot to the shelf.
+    fn toward(&self, from_middle: f64) -> Pt {
+        let gap = dist(self.foot, self.shelf).max(0.1);
+        let part = from_middle / gap;
+        pt(self.shelf.x + (self.foot.x - self.shelf.x) * part, self.shelf.z + (self.foot.z - self.shelf.z) * part)
+    }
+
+    /// Where a climber hangs: in front of the rock, or inside the hole.
+    pub fn wall(&self) -> Pt {
+        self.toward(if self.high > 0.0 { self.wide + 0.75 } else { self.wide - 0.45 })
+    }
+
+    /// Where somebody stands who has just come over the edge.
+    pub fn brink(&self) -> Pt {
+        self.toward(self.wide - 0.9)
+    }
+
+    /// Whether this is a point of the shelf.
+    pub fn holds(&self, at: Pt) -> bool {
+        dist(at, self.shelf) <= self.wide
+    }
+
+    /// Stay on the shelf, a finger's width from the edge, so that rounding
+    /// never puts anybody over it.
+    pub fn keep_on(&self, at: Pt) -> Pt {
+        let (away, most) = (dist(at, self.shelf), self.wide - 0.01);
+        if away <= most {
+            return at;
+        }
+        let part = most / away.max(0.1);
+        pt(self.shelf.x + (at.x - self.shelf.x) * part, self.shelf.z + (at.z - self.shelf.z) * part)
+    }
+}
+
+/// How long it is from one gust to the next, and how long one lasts.
+const GUST_EVERY: f64 = 47_000.0;
+const GUST_LASTS: f64 = 6_000.0;
+
+impl Outdoors {
+    /// From 0 to 1, how far the wind is into a gust.
+    fn gust(now: f64) -> f64 {
+        let turns = now / GUST_EVERY;
+        let into = (turns - turns.floor()) * GUST_EVERY / GUST_LASTS;
+        if into < 1.0 { (into * std::f64::consts::PI).sin() } else { 0.0 }
+    }
+
+    /// The wind now, in meters a second.
+    pub fn wind_at(&self, now: f64) -> Pt {
+        let hard = 1.0 + (self.gusts - 1.0) * Outdoors::gust(now);
+        pt(self.wind.x * hard, self.wind.z * hard)
+    }
+}
+
+impl World {
+    pub fn outdoors(&self) -> &'static Outdoors {
+        static NONE: Outdoors = CALM;
+        self.far.map_or(&NONE, |far| &far.outdoors)
+    }
+
+    /// The ledge whose shelf this is.
+    pub fn ledge_at(&self, at: Pt) -> Option<&'static Ledge> {
+        self.outdoors().ledges.iter().find(|ledge| ledge.holds(at))
+    }
+
+    /// Whether it is dark here, by this world's own clock.
+    fn dark_at(&self, at: Pt, now: f64) -> bool {
+        let (Some(far), Some(site)) = (self.far, self.site()) else { return false };
+        let first = site.dials(now).first().copied().unwrap_or(0.0);
+        match site {
+            // East of the line where the light ends.
+            Site::Vesper => at.x - far.camp.x > first,
+            Site::Umbra => first > 0.5,
+            // How high the suns are.
+            Site::Hither | Site::Yon => first < 0.0,
+            _ => false,
+        }
+    }
+
+    /// What stands between this place and the light, if anything does: the
+    /// world itself, an animal, a rock or a tree, or a ledge.
+    pub fn shade_at(&self, at: Pt, now: f64) -> Option<&'static str> {
+        let (far, site) = (self.far?, self.site()?);
+        if self.dark_at(at, now) {
+            return Some("dark");
+        }
+        let sun = far.outdoors.sun;
+        let low = sun != pt(0.0, 0.0);
+        // Under a high sun, shade is close by. Under a low one it is a long
+        // strip on the far side.
+        let covers = |spot: Pt, wide: f64, long: f64| {
+            let (dx, dz) = (at.x - spot.x, at.z - spot.z);
+            let behind = -(dx * sun.x + dz * sun.z);
+            let aside = (dx * sun.z - dz * sun.x).abs();
+            if low { behind > 0.0 && behind < wide + long && aside < wide + 0.7 } else { dist(spot, at) < wide + 1.8 }
+        };
+        let creature = far.creatures.iter().enumerate().find(|(i, one)| {
+            let reach = far.outdoors.shady.iter().find(|(id, _)| *id == one.id).map_or(0.0, |(_, reach)| *reach);
+            reach > 0.0 && dist(site.creature(*i, now), at) < reach
+        });
+        let ledge = far.outdoors.ledges.iter().find(|ledge| ledge.high > 0.0 && covers(ledge.shelf, ledge.wide, ledge.high * 2.0));
+        creature
+            .map(|(_, one)| one.id)
+            .or(ledge.map(|_| "ledge"))
+            .or_else(|| site.land().things.iter().find(|thing| thing.wide >= 0.4 && covers(thing.at, thing.wide, 7.0)).map(|thing| thing.kind))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::game::ground::{blocked, Role};
+    use crate::game::worlds::{Air, WORLDS};
+
+    #[test]
+    fn every_ledge_can_be_walked_to_and_not_onto() {
+        for world in WORLDS {
+            for ledge in world.outdoors().ledges {
+                let site = world.site().unwrap();
+                assert!(world.holds(ledge.foot) && !blocked(ledge.foot, Role::Hiker), "{}: its foot is shut", ledge.id);
+                assert!(site.air(ledge.foot, None) != Air::Shut, "{}: its foot is shut at times", ledge.id);
+                let kit = crate::game::land::Kit { canteen: true, coat: true };
+                assert!(site.land().home(ledge.foot, kit) < 280.0, "{} is too far from home", ledge.id);
+                assert!(ledge.high.abs() >= 3.0, "{} could be climbed", ledge.id);
+                // Nobody on the ground gets onto the shelf, or falls into the hole.
+                for i in 0..200 {
+                    let (turn, away) = (f64::from(i) * 0.7, ledge.wide * f64::from(i) / 200.0);
+                    let spot = pt(ledge.shelf.x + turn.cos() * away, ledge.shelf.z + turn.sin() * away);
+                    assert!(blocked(spot, Role::Hiker) && blocked(spot, Role::Snake), "{} is open at {spot:?}", ledge.id);
+                    assert!(site.air(spot, None) != Air::Shut, "{} is no place to stand", ledge.id);
+                }
+                assert!(ledge.holds(ledge.brink()) && dist(ledge.foot, ledge.shelf) > ledge.wide + 0.6, "{}", ledge.id);
+            }
+        }
+    }
+
+    #[test]
+    fn a_gust_comes_and_goes() {
+        let windy = Outdoors { wind: pt(-4.0, 0.0), gusts: 3.0, ..CALM };
+        assert_eq!(windy.wind_at(30_000.0).x, -4.0);
+        assert!((windy.wind_at(3_000.0).x + 12.0).abs() < 0.01);
+    }
+}

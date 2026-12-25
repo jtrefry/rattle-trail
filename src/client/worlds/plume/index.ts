@@ -21,6 +21,7 @@ export const plume: Painter={
   soil,
   trail:0xb99468,
   light,
+  ledges:{"high-root":{shape:"stump",layers:[0x8a6a4c,0x96765a,0x7d6046],thick:1.9,top:0xe0bd92}},
   models:{...flora,...story},
   cover:cover(),
   source:breathPod,

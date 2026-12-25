@@ -17,6 +17,7 @@ export const gray: Painter={
     sky:0x7c868c,horizon:0xa9afb1,fill:1.1,bounce:0x6b6b6b,
     haze:[25,110],
   }),
+  ledges:{"gray-block":{shape:"mesa",layers:[0x8a8e90,0x74787a,0x9da1a3],top:0xa9adaf},"gray-hole":{shape:"sink",layers:[0x8a8e90,0x74787a,0x9da1a3],top:0xa9adaf}},
   models:{
     stone() {
       const stone=new THREE.Group();

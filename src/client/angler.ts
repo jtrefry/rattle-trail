@@ -192,7 +192,7 @@ export function poseGear(actor: Actor,p: Hiker,gear: RiverGear) {
   const line=p.line;
   const sweep=(trailTime()-(p.sweepUntil!-12000))/580;
   const sweeping=sweep>=0 && sweep<1;
-  const idle=p.water || p.stance==="crouch" || (p as Partial<You>).cellar || kit?.hand==="empty" || kit?.hand==="pick"
+  const idle=p.water || p.climb?.how || p.stance==="crouch" || (p as Partial<You>).cellar || kit?.hand==="empty" || kit?.hand==="pick"
     ? null : kit?.hand;
   const tool=job==="twist" ? null : line || job==="craft" ? "rod" : job==="chop" ? "axe" :
     job==="cut" ? "knife" : p.carrying || sweeping ? "staff" : idle;
@@ -224,7 +224,7 @@ export function poseGear(actor: Actor,p: Hiker,gear: RiverGear) {
     actor.tool!.rotation.set(1.23,0,-.08,"YXZ");
     return;
   }
-  if (tool==="staff" && !sweeping) return plantStick(actor,actor.tool!,gear.floor);
+  if (tool==="staff" && !sweeping) return plantStick(actor,actor.tool!,(x,z)=>gear.floor(x,z)+(actor.shelf ?? 0));
   if (!line && !sweeping) return carryTool(actor,actor.tool!);
   const arm=group.getObjectByName("Bip01_R_UpperArm")!;
   const elbow=group.getObjectByName("Bip01_R_Forearm")!;

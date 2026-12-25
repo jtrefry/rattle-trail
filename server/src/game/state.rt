@@ -17,6 +17,7 @@ use super::ground::{Role, Water};
 use super::health::Health;
 use super::guests::Rope;
 use super::height::Lift;
+use super::kit::{Adrift, Gear};
 use super::worlds::valley::sweep_zone;
 use super::lasting::Lasting;
 use super::legend::{Renown, Run};
@@ -30,6 +31,7 @@ use super::moments::{Scene, Signature};
 use super::morph::Away;
 use super::outfitter::Outing;
 use super::pack::Parcel;
+use super::rope::Hold;
 use super::snake::{Newborn, Proof, SnakeInfo, Stage};
 use super::store::Store;
 use super::story::Diary;
@@ -464,6 +466,10 @@ pub struct Player {
     pub outing: Option<Outing>,
     /// The creature they go along with.
     pub along: Option<Along>,
+    /// What is out of the pack.
+    pub gear: Gear,
+    /// The ledge this player is on, or climbs.
+    pub hold: Hold,
 }
 
 impl Player {
@@ -603,6 +609,8 @@ pub struct Game {
     /// What players have changed in each far world.
     pub kept: Kept,
     pub parcels: Vec<Parcel>,
+    /// The sunshades that the wind has.
+    pub adrift: Vec<Adrift>,
     /// Names that players have left in a world.
     pub signatures: Vec<Signature>,
     /// What players planted, built, and left.

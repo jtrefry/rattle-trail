@@ -12,6 +12,7 @@ use super::{near_line, Air, Area, Creature, Den, Door, Far, Place, Ring, Site, W
 use crate::game::goods::{find, Place as Where, Set};
 use crate::game::land::{scatter, thing, Scatter, Thing};
 use crate::game::moments::{moment, At, Gives, Kind, Moment, When};
+use crate::game::outdoors::{CALM, Ledge, Outdoors};
 use crate::game::rides::{in_the_way, roads, Gift, Ride};
 use crate::game::util::{dist, Pt};
 use std::f64::consts::TAU;
@@ -146,6 +147,7 @@ pub static WORLD: World = World {
             (4, at(-430.0, -40.0)),
             (5, at(462.0, 24.0)),
         ],
+        outdoors: Outdoors { wind: Pt { x: 1.2, z: 0.6 }, gusts: 2.0, shady: &[("drifter", 6.0)], ledges: &LEDGES, ..CALM },
     }),
 };
 
@@ -199,7 +201,28 @@ static WINDFALLS: Set = Set {
     ],
 };
 
-static MOMENTS: [Moment; 22] = [
+/// A shelf fungus on an old stump, above the fog. See [`Ledge`].
+static LEDGES: [Ledge; 1] = [Ledge {
+    id: "high-root",
+    name: "The High Root",
+    foot: at(-128.0, 29.6),
+    shelf: at(-128.0, 35.4),
+    wide: 3.2,
+    high: 6.5,
+}];
+
+static MOMENTS: [Moment; 23] = [
+    // What somebody left on the ledge. Only a rope gets there.
+    Moment {
+        act: "Uncoil it",
+        when: &[When::Hiker],
+        says: "A rope, braided out of kite thread. It weighs about as much as a letter, and it goes on for as long as any other rope. The far end is tied in a very small bow.",
+        wobble: "bow is mine. the rest is somebody else",
+        hint: "East of the Hollow Trunk, a shelf grows out of a stump, too high to reach. Something is coiled up there.",
+        range: 2.6,
+        shown: "ledge",
+        ..moment("high-root", Kind::Trace, at(-128.0, 35.4))
+    },
     // On Purpose.
     Moment {
         act: "Look at the dents",
@@ -451,6 +474,7 @@ fn keep() -> Vec<Pt> {
     if let Some(far) = WORLD.far {
         out.extend(far.dens.iter().map(|den| den.at));
         out.extend(far.glints.iter().map(|(_, at)| *at));
+        out.extend(far.outdoors.ledges.iter().flat_map(|ledge| [ledge.foot, ledge.shelf]));
     }
     // Nothing stands between the ring and the light.
     out.extend((0..5).flat_map(|row| (0..5).map(move |step| at(12.0 * f64::from(step) - 22.0 + 2.0 * f64::from(row), -26.0 - 12.0 * f64::from(row)))));

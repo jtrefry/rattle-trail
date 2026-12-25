@@ -223,7 +223,7 @@ impl Game {
     /// The nearest creature that would have this player along, and the first
     /// free place beside it, by their places in the world's list.
     fn company(&self, player: &Player) -> Option<(usize, usize)> {
-        if player.along.is_some() || player.line.is_some() || player.b.latched.is_some() || player.b.carried_by.is_some() {
+        if player.along.is_some() || player.line.is_some() || player.b.latched.is_some() || player.b.carried_by.is_some() || player.shelf().or(player.climbs()).is_some() {
             return None;
         }
         let world = of(player.b.at);

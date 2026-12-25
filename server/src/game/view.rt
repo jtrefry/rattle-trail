@@ -20,7 +20,7 @@ use super::tracking::{clear_path, evidence, hint_json, pressure, scent};
 use super::trail::SNAKE_SIGHT;
 use super::util::{dist, Pt};
 use super::wild::threat_of;
-use super::worlds::of;
+use super::worlds::{of, Act};
 
 /// How close a hiker comes before the ring around a snake shows.
 const RING: f64 = 12.0;
@@ -71,7 +71,7 @@ fn bitten(out: &mut Out, bitten: &Option<(String, f64)>, now: f64) {
 }
 
 /// `heard` is for a reader who hears what this hiker says.
-fn hiker_json(p: &Player, carrying: Option<&str>, tied: Option<&str>, heard: bool, now: f64) -> String {
+fn hiker_json(p: &Player, carrying: Option<&str>, tied: Option<&str>, gear: &str, heard: bool, now: f64) -> String {
     let mut out = Out::new();
     if let Some(words) = p.saying(now).filter(|_| heard) {
         out.raw("says", &words);
@@ -109,6 +109,7 @@ fn hiker_json(p: &Player, carrying: Option<&str>, tied: Option<&str>, heard: boo
     out.raw("look", &p.look.text());
     out.time("morphedAt", p.morphed_at);
     out.fields(&p.run.flair);
+    out.fields(gear);
     bitten(&mut out, &p.bitten, now);
     out.finish()
 }
@@ -144,8 +145,9 @@ fn trainer_json(h: &Trainer, now: f64) -> String {
 /// The page works a jump out by itself. Any other height it is told.
 fn height(out: &mut Out, b: &Body, now: f64) {
     let up = b.up(now);
-    if up > 0.0 && !matches!(b.lift, Lift::Jump { .. }) {
-        out.place("up", up);
+    let told = if let Lift::Jump { from, .. } = b.lift { from } else { up };
+    if told != 0.0 {
+        out.place("up", told);
     }
 }
 
@@ -406,6 +408,13 @@ impl Game {
         }
         out.fields(&self.legend_fields(p));
         self.trip_fields(&mut out, p);
+        if hiker {
+            self.gear_fields(&mut out, p);
+            let acts: Vec<String> = self.gear_acts(p.key).iter().map(Act::to_json).collect();
+            if !acts.is_empty() {
+                out.raw("handy", &array(&acts));
+            }
+        }
         out.fields(&p.run.flair);
         out.num("cooldownMs", (p.b.cooldown_until - now).max(0.0));
         out.bool("atFinish", p.at_finish);
@@ -457,7 +466,9 @@ impl Game {
             }
             if other.hiker() {
                 let tied = self.rope_of(other.key).filter(|rope| rope.guest == other.key).map(|rope| rope.guide);
-                hikers.push(hiker_json(other, self.carried_id(other), self.id_of(tied), me.hiker(), now));
+                let mut gear = Out::new();
+                self.gear_fields(&mut gear, other);
+                hikers.push(hiker_json(other, self.carried_id(other), self.id_of(tied), &gear.into_fields(), me.hiker(), now));
             } else {
                 let ready = now >= other.b.cooldown_until
                     && now >= other.b.jump_until

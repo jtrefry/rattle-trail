@@ -13,6 +13,7 @@ use super::goods::find_by;
 use super::guests::ends_it;
 use super::health::{Trouble, Waiting};
 use super::height::Lift;
+use super::kit::{Felt, Shade};
 use super::land::{Kit, HARSH};
 use super::legend::pay;
 use super::longest::Watch;
@@ -30,6 +31,8 @@ pub const TANK: f64 = 150.0;
 const RUNNING: f64 = 2.0;
 /// A deep chill makes every breath cost this much more.
 const CHILLED: f64 = 1.5;
+/// What cold does to air beside a lamp. It is only a little warmth.
+const EASED: f64 = 1.5;
 /// How close to stand to a source of air.
 pub const SIP: f64 = 2.4;
 /// Air waits this long for somebody whose connection dropped.
@@ -118,15 +121,15 @@ impl Trip {
     }
 
     /// Breathe since the last breath, in air that feels like this.
-    fn breathe(&mut self, now: f64, felt: Air, chilled: bool) {
+    fn breathe(&mut self, now: f64, felt: Felt, chilled: bool) {
         let seconds = ((now - self.breathed_at) / 1000.0).max(0.0).min(10.0);
         self.breathed_at = now;
         let mut rate = 1.0;
         if self.running {
             rate *= RUNNING;
         }
-        if matches!(felt, Air::Hot | Air::Cold | Air::Foul) {
-            rate *= HARSH;
+        if matches!(felt.air, Air::Hot | Air::Cold | Air::Foul) {
+            rate *= if felt.eased { EASED } else { HARSH };
         }
         if chilled {
             rate *= CHILLED;
@@ -141,10 +144,13 @@ impl Player {
     pub fn way_home(&self, at: Pt) -> f64 {
         let Some(site) = of(at).site() else { return 0.0 };
         let kit = self.kit();
-        let need = site.land().home(at, kit);
+        // From a ledge it begins at the foot, and with getting there.
+        let ledge = self.shelf().or(self.climbs());
+        let (from, off) = ledge.map_or((at, 0.0), |ledge| (ledge.foot, ledge.way_off()));
+        let need = site.land().home(from, kit) + off;
         // Whoever has no coat may catch a chill on the way, if any of it is
         // cold. The mark counts that before it happens.
-        let cold = !kit.coat && !self.health.gentle() && site.land().home(at, Kit { coat: true, ..kit }) < need - 0.5;
+        let cold = !kit.coat && !self.health.gentle() && site.land().home(from, Kit { coat: true, ..kit }) + off < need - 0.5;
         need * if self.health.has(Trouble::Chill) || cold { CHILLED } else { 1.0 } * 1.04 + 2.0
     }
 
@@ -316,6 +322,7 @@ impl Game {
         let hiker = player.hiker();
         let given = player.given(Gift::Air);
         let haven = world.haven(at);
+        let Some(player) = self.player_mut(key) else { return };
         let finished = player.finished;
         self.mend(key);
         let Some(player) = self.player(key) else { return };
@@ -421,6 +428,8 @@ impl Game {
         let left = player.run.satchel.split_off(keep.min(player.run.satchel.len()));
         player.run.nerve = 1.0;
         player.run.bundle.clear();
+        // What falls on a ledge ends up at its foot, where anybody can walk.
+        let at = of(at).ledge_at(at).map_or(at, |ledge| ledge.foot);
         let account = player.account.clone();
         if !left.is_empty() {
             let mut profile = self.profile(&account);
@@ -502,6 +511,7 @@ impl Game {
         let beside = self.store.get::<Option<KeptWatch>>(&watched).flatten().filter(|beside| beside.since == kept.since);
         self.store.put(&watched, &None::<KeptWatch>);
         let at = pt(kept.x, kept.z);
+        let at = of(at).ledge_at(at).map_or(at, |ledge| ledge.foot);
         let Some(player) = self.player_mut(key) else { return };
         player.run.satchel = kept.finds.iter().filter_map(|id| find_by(id)).collect();
         player.run.nerve = kept.nerve;
@@ -557,6 +567,7 @@ impl Game {
         if let Some(leaves) = self.leaves_json(player) {
             out.raw("leaves", &leaves);
         }
+        out.raw("adrift", &self.adrift_json(at));
         if let Some(chance) = self.chance_json(player) {
             out.raw("chance", &chance);
         }
@@ -608,6 +619,10 @@ impl Game {
             })
             .collect();
         there.raw("marks", &array(&marks));
+        there.raw("ropes", &self.ropes_json(far.outdoors.ledges));
+        there.raw("caches", &self.caches_json(player, world));
+        let wind = far.outdoors.wind_at(self.now);
+        there.raw("wind", &numbers(vec![wind.x, wind.z]));
         let mut acts: Vec<Act> = Vec::new();
         if player.about() {
             acts.extend(self.company_act(player));
@@ -615,13 +630,8 @@ impl Game {
         }
         let acts: Vec<String> = acts
             .iter()
-            .map(|act| {
-                let mut out = Out::new();
-                out.str("what", act.what);
-                out.num("value", act.value);
-                out.str("words", &act.words);
-                out.finish()
-            })
+            .chain(self.ledge_acts(player.key).iter())
+            .map(Act::to_json)
             .collect();
         there.raw("acts", &array(&acts));
         if let Some(last) = self.signatures.iter().rev().find(|one| one.world == world.id) {
@@ -638,7 +648,8 @@ impl Game {
             gauge.place("home", trip.home);
             gauge.num("tank", TANK);
             gauge.raw("ails", &super::out::strings(&player.health.names()));
-            let harsh = match self.felt(player) {
+            let felt = self.felt(player);
+            let harsh = match felt.air {
                 Air::Hot => "hot",
                 Air::Cold => "cold",
                 Air::Foul => "foul",
@@ -646,6 +657,14 @@ impl Game {
             };
             gauge.str("harsh", harsh);
             gauge.opt_num("out", trip.watch.counting().map(f64::floor));
+            // What keeps it from being worse.
+            let shaded = matches!(player.kit().feels(site.air(at, Some(self.now))), Air::Hot) && harsh.is_empty();
+            gauge.opt_str("relief", match self.shade_over(player.key).filter(|_| shaded) {
+                Some(Shade::Own) => Some("own"),
+                Some(Shade::Friend) => Some("friend"),
+                Some(Shade::Stands(_)) => Some("stands"),
+                None => felt.eased.then_some("lamp"),
+            });
             there.raw("gauge", &gauge.finish());
         }
         out.raw("there", &there.finish());
@@ -673,6 +692,9 @@ impl Game {
         if self.leave_lasting(key, what, value) {
             return;
         }
+        if what.starts_with("ledge-") {
+            return self.use_ledge(key, what, value);
+        }
         let Some(site) = site else { return };
         match what {
             // These are the same in every world, so no world may use the words.
@@ -683,7 +705,7 @@ impl Game {
 
     /// Whether any world with somebody in it needs the fast clock.
     pub fn tend_worlds(&mut self) -> bool {
-        let mut busy = false;
+        let mut busy = self.tend_ropes() | self.tend_gear();
         for world in WORLDS {
             let Some(site) = world.site() else { continue };
             if self.players.iter().any(|player| of(player.b.at).id == world.id) {
@@ -765,6 +787,17 @@ pub fn world_json(world: &World) -> Option<String> {
         out.finish()
     });
     out.raw("things", &list(things.collect()));
+    let ledges = far.outdoors.ledges.iter().map(|ledge| {
+        let mut out = Out::new();
+        out.str("id", ledge.id);
+        out.str("name", ledge.name);
+        out.point("foot", ledge.foot);
+        out.point("shelf", ledge.shelf);
+        out.num("wide", ledge.wide);
+        out.num("high", ledge.high);
+        out.finish()
+    });
+    out.raw("ledges", &list(ledges.collect()));
     Some(out.finish())
 }
 
@@ -784,6 +817,8 @@ impl Player {
         self.safe_until = now + 8000.0;
         self.run.glints.clear();
         self.run.holding = None;
+        self.put_away();
+        self.stand_down();
     }
 }
 

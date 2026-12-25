@@ -65,6 +65,7 @@ export const umbra: Painter={
     };
   },
   cover:cover(),
+  ledges:{"quiet-shelf":{shape:"columns",layers:[0x857c8e,0x958c9c,0x746b7e],top:0xb9b0c0}},
   models:{
     ...plants,
     "face-tree":faceTree,

@@ -622,7 +622,8 @@ window.addEventListener("keydown", (event) => {
   }
   if (key==="i" && !event.repeat && !$("bag-btn").hidden) return $("bag-btn").click();
   if (key==="h" && !event.repeat && !$("hatch").hidden) return $("hatch").click();
-  if (key === "t" && !event.repeat) return $("torch").click();
+  if (key === "t" && !event.repeat) return ($("torch").hidden ? $("lamp-btn") : $("torch")).click();
+  if (key === "u" && !event.repeat) return $("sunshade-btn").click();
   if (key === "x" && !event.repeat && !$("morph-btn").hidden) return $("morph-btn").click();
   if (key === "m") return $("map-btn").click();
   if (key === "j" && you.legend) return $("journal-btn").click();

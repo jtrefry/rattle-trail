@@ -13,6 +13,7 @@ use crate::game::goods::{find, Place as Where, Set};
 use crate::game::land::{scatter, thing, Scatter, Thing};
 use crate::game::lasting::{sort, Sort, Spots};
 use crate::game::moments::{moment, At, Gives, Kind, Moment, When};
+use crate::game::outdoors::{Ledge, Outdoors};
 use crate::game::rides::{in_the_way, roads, Gift, Ride};
 use crate::game::util::{pt, Pt};
 use std::f64::consts::{PI, TAU};
@@ -125,6 +126,14 @@ pub static WORLD: World = World {
             (4, at(300.0, 100.0)),
             (5, at(580.0, 20.0)),
         ],
+        outdoors: Outdoors {
+            // From the cold side to the hot one, along the ground.
+            wind: Pt { x: -4.0, z: 0.0 },
+            gusts: 3.2,
+            sun: Pt { x: -0.995, z: -0.1 },
+            shady: &[("pacer", 4.6)],
+            ledges: &LEDGES,
+        },
     }),
 };
 
@@ -198,7 +207,28 @@ static LASTING: [Sort; 1] = [Sort {
 
 const CROSSING: f64 = 26.0;
 
-static MOMENTS: [Moment; 23] = [
+/// A table of red rock south of the trail, as high as a house. See [`Ledge`].
+static LEDGES: [Ledge; 1] = [Ledge {
+    id: "high-shelf",
+    name: "The High Shelf",
+    foot: at(-255.0, 38.6),
+    shelf: at(-255.0, 44.4),
+    wide: 3.4,
+    high: 7.0,
+}];
+
+static MOMENTS: [Moment; 24] = [
+    // What somebody left on the ledge. Only a rope gets there.
+    Moment {
+        act: "Unfold it",
+        when: &[When::Hiker],
+        says: "A sunshade, sewn from one fallen sail. The stitches are small and even. Somebody sat up here for a long time, looking at a sun that never moves, and made the one thing they needed to stop.",
+        wobble: "good view. no mice",
+        hint: "South of the trail in the west there is a red rock with a flat top. Something black is folded on it.",
+        range: 2.6,
+        shown: "ledge",
+        ..moment("high-shelf", Kind::Trace, at(-255.0, 44.4))
+    },
     // The Bet.
     Moment {
         act: "Look at the hollows",
@@ -435,6 +465,7 @@ fn keep() -> Vec<Pt> {
     if let Some(far) = WORLD.far {
         out.extend(far.dens.iter().map(|den| den.at));
         out.extend(far.glints.iter().map(|(_, at)| *at));
+        out.extend(far.outdoors.ledges.iter().flat_map(|ledge| [ledge.foot, ledge.shelf]));
     }
     out
 }

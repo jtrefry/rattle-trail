@@ -31,7 +31,7 @@ const far=createFar({scene,sun,ambient,lamp,renderer},{tone() {},rustle() {}},fa
 const focus=new THREE.Vector3(), way=new THREE.Vector3();
 
 const you=(there: There | null,x: number,z: number)=>({id:"nobody",name:"",role:"hiker",x,z,facingX:0,facingZ:1,stance:"stand",there,snake:null} as unknown as You);
-const there=(id: string,{phase=0,dials=[],there: more={}}: Partial<Look>): There=>({id,phase,dials,creatures:far.realm()?.creatures.map(()=>[0,1e5]) ?? [],full:[],scenes:[],marks:[],acts:[],haven:false,...more});
+const there=(id: string,{phase=0,dials=[],there: more={}}: Partial<Look>): There=>({id,phase,dials,creatures:far.realm()?.creatures.map(()=>[0,1e5]) ?? [],full:[],scenes:[],marks:[],acts:[],ropes:[],caches:[],wind:[0,0],haven:false,...more});
 
 const stage={
   /** Go to a world, or home with null. True once it is ready to be drawn. */

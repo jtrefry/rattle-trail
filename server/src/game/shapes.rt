@@ -107,6 +107,9 @@ pub enum ToTrail {
     leave(Brew),
     /// Take what somebody left.
     take(Take),
+    /// Use something from the pack: `lamp` and `sunshade` with 1 for on and 0
+    /// for off, or one of the `handy` acts.
+    gear(Play),
     /// Something that only one world has, such as tapping on its ice.
     play(Play),
     /// Move the clock on. Only in practice.
@@ -718,8 +721,15 @@ struct You {
     parcels: Option<Vec<Parcel>>,
     /// What this player could plant or leave here for good.
     leaves: Option<Vec<Leavable>>,
+    /// Sunshades that the wind took.
+    adrift: Option<Vec<Adrift>>,
     chance: Option<Chance>,
     health: Option<Health>,
+    /// What this player's own hands could do here: send one back with `gear`.
+    handy: Option<Vec<Doable>>,
+    gear: Option<Vec<Carried>>,
+    climb: Option<Climb>,
+    heavedAt: Option<f64>,
     there: Option<There>,
     atFinish: bool,
     finished: bool,
@@ -802,6 +812,44 @@ enum Part {
 }
 
 #[derive(Schema)]
+/// Something a hiker has with them, to draw on them.
+struct Carried {
+    /// An item, or `satchel` for the finds.
+    id: String,
+    /// The nicer version, if it is not the plain one.
+    look: Option<String>,
+    /// How many, if it is not one. For finds, how many slots they fill.
+    much: Option<f64>,
+    /// A lamp that is lit, a sunshade that is open, or a mask on a face.
+    on: Option<bool>,
+    /// From 0 to 1, how close the wind is to taking it.
+    pull: Option<f64>,
+    /// What lives or glows in the jars.
+    holds: Option<Vec<String>>,
+}
+
+#[derive(Schema)]
+/// Somebody on a ledge, or on their way.
+struct Climb {
+    ledge: String,
+    /// `rope`, `slide`, or `float`, until they are there.
+    how: Option<String>,
+    /// They are still throwing the rope.
+    throws: Option<bool>,
+}
+
+#[derive(Schema)]
+struct Adrift {
+    id: f64,
+    from: Spot,
+    to: Spot,
+    /// Seconds since the wind took it, and how many it tumbles.
+    age: f64,
+    lasts: f64,
+    look: Option<String>,
+}
+
+#[derive(Schema)]
 /// Something a player left for others.
 struct Parcel {
     id: f64,
@@ -881,6 +929,10 @@ struct There {
     marks: Vec<Mark>,
     /// What this player can do here just now: send one back with `play`.
     acts: Vec<Doable>,
+    ropes: Vec<Rope>,
+    caches: Vec<Cache>,
+    /// Where the wind goes, in meters a second along x and z.
+    wind: (f64, f64),
     /// The last name that somebody left here.
     signed: Option<String>,
     /// Nothing bites here, and the air is free.
@@ -908,6 +960,21 @@ struct Doable {
     value: f64,
     /// The words on its button.
     words: String,
+}
+
+#[derive(Schema)]
+/// Something that somebody left on a ledge, and this player has not taken.
+struct Cache {
+    ledge: String,
+    item: String,
+    look: String,
+}
+
+#[derive(Schema)]
+/// A rope that hangs from a ledge.
+struct Rope {
+    ledge: String,
+    look: Option<String>,
 }
 
 #[derive(Schema)]
@@ -944,6 +1011,9 @@ struct Gauge {
     harsh: String,
     /// How long they have been out, while it can still go on the board.
     out: Option<f64>,
+    /// What keeps it from being worse: a sunshade of their `own` or a
+    /// `friend`'s, a shadow that `stands` there, or a `lamp`.
+    relief: Option<String>,
 }
 
 #[derive(Schema)]
@@ -967,6 +1037,20 @@ pub struct Realm {
     /// The valley's is 1.
     gravity: f64,
     things: Vec<Things>,
+    ledges: Vec<Ledge>,
+}
+
+#[derive(Schema)]
+/// A shelf that only a rope reaches.
+struct Ledge {
+    id: String,
+    name: String,
+    foot: Spot,
+    /// The middle of the shelf, how far from it there is to walk, and how high
+    /// it is. A hole goes below the ground.
+    shelf: Spot,
+    wide: f64,
+    high: f64,
 }
 
 #[derive(Schema)]
@@ -1179,6 +1263,9 @@ struct Hiker {
     miningUntil: f64,
     look: Look,
     flair: Option<Flair>,
+    gear: Option<Vec<Carried>>,
+    climb: Option<Climb>,
+    heavedAt: Option<f64>,
     /// Only hikers are told.
     says: Option<Said>,
     health: Option<Health>,
@@ -1480,6 +1567,7 @@ pub struct Legend {
     week: Vec<Renowned>,
     omen: Forecast,
     pack: Pack,
+    versions: Option<Vec<Version>>,
     vials: Option<Vec<Tonic>>,
     /// A board for each far world that this player has seen.
     longest: Option<Vec<LongestBoard>>,
@@ -1566,6 +1654,21 @@ enum ItemKind {
 }
 
 #[derive(Schema)]
+/// A nicer version of something in the pack.
+struct Version {
+    id: String,
+    /// What it is a version of.
+    item: String,
+    name: String,
+    text: String,
+    have: bool,
+    worn: bool,
+    /// Missing for one that was found.
+    price: Option<f64>,
+    rank: Option<f64>,
+}
+
+#[derive(Schema)]
 struct Tonic {
     id: String,
     name: String,
@@ -1648,6 +1751,7 @@ struct Profile {
     pack: Vec<String>,
     tonics: Vec<String>,
     steeped: Vec<String>,
+    worn: Vec<String>,
     known: Vec<String>,
     visits: Counts,
     guested: Counts,

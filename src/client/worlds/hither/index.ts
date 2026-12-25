@@ -53,6 +53,7 @@ export const hither: Painter={
     day:0x4f94c8,dayEdge:0xa4d2e2, dusk:0x6a5a94,duskEdge:0xf0a383, night:0x0a1230,nightEdge:0x24365c,
     bounce:0x4a7a72,shine:0xffdca0,
   }),
+  ledges:{bottles:{shape:"sink",layers:[0xefe6cc,0xdccfb0,0xc6c2a8,0xe4dbbc],thick:.5,top:0xf4eed8}},
   models:{
     ...plants,
     notes:()=>noticeStone(0x5f6d7c),

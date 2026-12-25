@@ -8,6 +8,8 @@ import type { Gauge } from "./api.ts";
 import { $ } from "./dom.ts";
 
 const AILS: Record<string, string>={burn:"Burned eyes · Air runs faster",chill:"Deep chill · Air runs faster",cough:"Coughing · Air runs faster"};
+/** What keeps it from being worse. */
+const RELIEF: Record<string, string>={own:"Shade of your own",friend:"In a friend's shade",stands:"In the shade",lamp:"Cold ground · The lamp takes the edge off"};
 const HARSH: Record<string, string>={hot:"Hot ground · Air runs twice as fast",cold:"Cold ground · Air runs twice as fast",foul:"Bad air · Yours runs twice as fast"};
 
 /** How close it is, from 0 with air to spare to 1 with none. */
@@ -34,8 +36,8 @@ export function drawGauge(gauge: Gauge | null | undefined) {
   $("gauge-home").hidden=!home;
   $("gauge").className=home && air<home ? "short" : home && air-home<20 ? "near" : "";
   if ($("gauge-words").textContent!==words) $("gauge-words").textContent=words;
-  const trouble=[...gauge.ails.map(ail=>AILS[ail]),HARSH[gauge.harsh]].find(Boolean);
-  const numbers=trouble ?? "Air "+clock(air)+" · Home "+clock(home);
+  const relief=RELIEF[gauge.relief ?? ""], trouble=[...gauge.ails.map(ail=>AILS[ail]),gauge.harsh && (relief ?? HARSH[gauge.harsh])].find(Boolean);
+  const numbers=trouble || (relief ? relief+" · " : "")+"Air "+clock(air)+" · Home "+clock(home);
   if ($("gauge-numbers").textContent!==numbers) $("gauge-numbers").textContent=numbers;
   const bar=$("gauge-bar");
   bar.setAttribute("aria-valuemax",String(Math.round(most)));

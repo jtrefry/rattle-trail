@@ -11,7 +11,9 @@ use super::goods::find_by;
 use super::ground::Role;
 use super::legend::{is_night, pay, Pay};
 use super::out::Out;
+use super::kit::TOO_BRIGHT;
 use super::pack::ingredient_by;
+use super::wear::found_in;
 use super::state::{Game, Key, Player, SnakeRef, Stance};
 use super::util::{dist, pt, Pt};
 use super::worlds::{of, World};
@@ -283,8 +285,8 @@ impl Game {
             When::During(id) => {
                 self.scenes.iter().any(|scene| scene.is(world, id) && self.now < scene.until())
             }
-            When::Lit => player.lit || player.run.packed("lamp"),
-            When::Unlit => !player.lit,
+            When::Lit => player.shines(),
+            When::Unlit => !player.shines() && !self.light_near(spot, TOO_BRIGHT),
             When::Crouched => matches!(player.b.stance, Stance::Crouch | Stance::Coil),
             When::Hiker => player.hiker(),
             When::Snake => matches!(player.role, Role::Snake),
@@ -352,7 +354,9 @@ impl Game {
         };
         if now - since >= moment.hold * 1000.0 {
             player.run.holding = None;
-            self.happen(key, world, moment);
+            if !self.slips_away(key, moment) {
+                self.happen(key, world, moment);
+            }
         }
     }
 
@@ -462,8 +466,13 @@ impl Game {
         let mut profile = self.profile(&account);
         let first = !profile.known.contains(&name);
         if first {
+            // Whoever finds a nicer version of something puts it on.
+            let version = found_in(&name);
             profile.known.push(name);
             self.found_moment(world, moment);
+            if let Some(version) = version {
+                profile.put_on(version);
+            }
         }
         if let Gives::Item(item) = moment.gives {
             *profile.stores.or_insert(item.to_owned(), 0.0) += 1.0;
@@ -576,7 +585,8 @@ mod tests {
             for moment in world.moments {
                 let At::Here(at) = moment.at else { continue };
                 assert!(world.holds(at), "{}/{} is outside", world.id, moment.id);
-                let mut open = false;
+                // Somebody with a rope stands there.
+                let mut open = world.ledge_at(at).is_some();
                 for i in 0..200 {
                     let (turn, away) = (f64::from(i) * 0.7, moment.range * 0.9 * f64::from(i) / 200.0);
                     open = open || !crate::game::ground::blocked(pt(at.x + turn.cos() * away, at.z + turn.sin() * away), Role::Hiker);
@@ -598,6 +608,7 @@ mod tests {
         }
         let player = game.player_mut(1).unwrap();
         player.trip = world.far.map(|_| Trip::new(0.0, 1.8e12));
+        player.run.pack.push("jar".to_owned());
         // They have had every other moment, so that none is in the way.
         for other in world.moments.iter().filter(|other| other.id != moment.id) {
             player.run.known.push(other.name_in(world));
@@ -743,6 +754,9 @@ mod tests {
                 }
                 let near = |kind: &str| {
                     let At::Here(at) = moment.at else { return false };
+                    if kind == "ledge" {
+                        return world.ledge_at(at).is_some();
+                    }
                     world.site().map_or(false, |site| site.land().things.iter().any(|thing| thing.kind == kind && dist(thing.at, at) < moment.range + 4.0))
                 };
                 let creature = |kind: &str| {

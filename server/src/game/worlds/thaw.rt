@@ -12,6 +12,7 @@ use super::{near_line, Air, Area, Creature, Den, Door, Far, Place, Ring, Site, W
 use crate::game::goods::{find, Place as Where, Set};
 use crate::game::land::{scatter, thing, Scatter, Thing};
 use crate::game::moments::{moment, step, tells, At, Gives, Kind, Moment, When};
+use crate::game::outdoors::{CALM, Ledge, Outdoors};
 use crate::game::rides::{in_the_way, roads, Gift, Ride};
 use crate::game::util::{dist, pt, Pt};
 use std::f64::consts::{PI, TAU};
@@ -132,6 +133,7 @@ pub static WORLD: World = World {
             (4, at(-270.0, -70.0)),
             (5, at(440.0, 14.0)),
         ],
+        outdoors: Outdoors { wind: Pt { x: 3.0, z: 1.6 }, gusts: 3.4, shady: &[("hauler", 4.0)], ledges: &LEDGES, ..CALM },
     }),
 };
 
@@ -250,7 +252,28 @@ static KEEPSAKES: Set = Set {
     ],
 };
 
-static MOMENTS: [Moment; 21] = [
+/// A crack in the glacier, and its floor of clean blue ice. See [`Ledge`].
+static LEDGES: [Ledge; 1] = [Ledge {
+    id: "old-mask",
+    name: "The Blue Crack",
+    foot: at(-236.0, -45.4),
+    shelf: at(-236.0, -51.0),
+    wide: 3.0,
+    high: -7.0,
+}];
+
+static MOMENTS: [Moment; 22] = [
+    // What somebody left on the ledge. Only a rope gets there.
+    Moment {
+        act: "Pick up the mask",
+        when: &[When::Hiker],
+        says: "A mask, half in the ice. The strap has been mended eleven times, in eleven colors, by somebody who kept coming back. It still fits a face. It fits yours.",
+        wobble: "eleven years. eleven colors",
+        hint: "A little east of the Blue Stair the ice is cracked right through. There are colors at the bottom.",
+        range: 2.6,
+        shown: "ledge",
+        ..moment("old-mask", Kind::Trace, at(-236.0, -51.0))
+    },
     // The Night Shift.
     Moment {
         act: "Look at the straws",
@@ -497,6 +520,7 @@ fn keep() -> Vec<Pt> {
     if let Some(far) = WORLD.far {
         out.extend(far.dens.iter().map(|den| den.at));
         out.extend(far.glints.iter().map(|(_, at)| *at));
+        out.extend(far.outdoors.ledges.iter().flat_map(|ledge| [ledge.foot, ledge.shelf]));
     }
     out
 }

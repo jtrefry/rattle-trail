@@ -12,6 +12,7 @@
 use super::{Air, Area, Creature, Door, Far, Ring, Site, Walls, World};
 use crate::game::land::{thing, Thing};
 use crate::game::moments::{moment, Gives, Kind, Moment, When};
+use crate::game::outdoors::CALM;
 use crate::game::util::{pt, Pt};
 use std::f64::consts::PI;
 
@@ -68,6 +69,7 @@ pub static WORLD: World = World {
         finishes: &[],
         set: None,
         glints: &[],
+        outdoors: CALM,
     }),
 };
 

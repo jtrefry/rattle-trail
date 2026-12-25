@@ -225,6 +225,12 @@ mod tests {
 
     /// Get something for the pot from wherever this player can go.
     fn gather(game: &mut Game, thing: &Ingredient) {
+        if thing.lives {
+            // There is a jar by every stove.
+            travel(game, WORLDS[0]);
+            stand(game, pt(CABINS[0].x + 1.35, CABINS[0].z - 0.55));
+            ask(game, "{\"type\":\"gear\",\"what\":\"jar\",\"value\":1}");
+        }
         if thing.id == "valley-venom" {
             travel(game, WORLDS[0]);
             let stove = pt(CABINS[0].x + 1.35, CABINS[0].z - 0.55);

@@ -10,9 +10,11 @@ import { openStage } from "../tools/stage/stage.mjs";
 
 const at=id=>id==="vesper" ? 6000 : 15000;
 /** A world with only its ground, its sky, and what grows by itself. */
-const realm=id=>({id,name:id,ground:[at(id)-640,at(id)+640,-240,240],year:1e6,camp:{x:at(id),z:0},breathes:false,trails:[],rings:[],sources:[],places:[],creatures:[],rides:[],scenes:[],gravity:1,things:[]});
+const realm=id=>({id,name:id,ground:[at(id)-640,at(id)+640,-240,240],year:1e6,camp:{x:at(id),z:0},breathes:false,trails:[],rings:[],sources:[],places:[],creatures:[],rides:[],scenes:[],gravity:1,things:[],ledges:[]});
 const SMALL={width:160,height:100,realm}, look=id=>[id,{x:at(id)-60,z:40,yaw:270},12];
 const held=stage=>stage.run("stage.cost()");
+/** Its own pictures, and those of its ledge, which every world shares. */
+const belongs=id=>name=>name.startsWith(id+"-") || name.startsWith("kit-");
 
 test("only one far world's pictures are held, and none at home",{timeout:240000},async()=>{
   const stage=await openStage(SMALL);
@@ -24,12 +26,12 @@ test("only one far world's pictures are held, and none at home",{timeout:240000}
       await stage.enter("vesper");
       await stage.draw(...look("vesper"));
       const there=await held(stage);
-      assert.ok(there.held.length>10 && there.held.every(name=>name.startsWith("vesper-")),there.held.join());
+      assert.ok(there.held.length>10 && there.held.every(belongs("vesper")),there.held.join());
       assert.ok(there.pictures>=there.held.length-6,"the pictures were not sent to the card");
       // Straight on to another world, as through a ring that leads there.
       await stage.enter("umbra");
       await stage.draw(...look("umbra"));
-      assert.ok((await held(stage)).held.every(name=>name.startsWith("umbra-")));
+      assert.ok((await held(stage)).held.every(belongs("umbra")));
       await stage.enter(null);
       const home=await held(stage);
       assert.deepEqual(home.held,[]);

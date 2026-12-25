@@ -429,10 +429,12 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(wha
     const grown = snakeView ? TRAIL_GROWTH[stageOf(you.snake?.stage)] : 1;
     snakePlayer = Boolean(snakeView);
     shadow.visible = viewMode !== "eyes" && !snakeView && !you?.water && !self?.fallen;
-    shadow.position.set(focusX,floorHeight(focusX,focusZ)+0.027,focusZ);
+    // On a ledge it lies on the shelf.
+    const shelf=self?.shelf ?? 0, over=Math.max(0,(self?.up ?? 0)-shelf);
+    shadow.position.set(focusX,floorHeight(focusX,focusZ)+shelf+0.027,focusZ);
     // It spreads and fades under somebody who leaves the ground.
-    shadow.scale.setScalar(1+(self?.up ?? 0)*.7);
-    (shadow.material as THREE.ShaderMaterial).uniforms.dark!.value=.54/(1+(self?.up ?? 0)**2);
+    shadow.scale.setScalar(1+Math.min(3,over)*.7);
+    (shadow.material as THREE.ShaderMaterial).uniforms.dark!.value=.54/(1+over**2);
     const close = snakeClose();
     const cabin = forest.cabins.find(c=>insideCabin(c,focusX,focusZ));
     const reveal = cabin && viewMode !== "eyes";
@@ -522,7 +524,7 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(wha
     for (const home of forest.cabins) home.sections.roof.visible = !(reveal && home===cabin);
     const surface = waterSurface(camera.position.x, camera.position.z);
     const clearance = snakeView ? 0.08 - 0.062 * close : 0.45;
-    const floor = surface != null ? surface + (snakeView ? 0.04 : 0.12) : groundHeight(camera.position.x, camera.position.z) + clearance;
+    const floor = surface != null ? surface + (snakeView ? 0.04 : 0.12) : groundHeight(camera.position.x, camera.position.z) + underfoot.dip(camera.position.x, camera.position.z) + clearance;
     if (camera.position.y < floor) camera.position.y = floor;
     const look=viewMode==="eyes" ? eye.clone().add(lookDir) : focus.clone();
     // An upright phone has buttons over the lower third, so aim under the snake.
@@ -852,6 +854,7 @@ function syncActors(scene: THREE.Scene, actors: Actors, avatars: Avatars, clips:
     }
     // A snake's leap is its own animation.
     actor.climb ??= climber();
+    actor.shelf=person.climb && !person.climb.how ? underfoot.ledges.find(one=>one.id===person.climb!.ledge)?.high ?? 0 : 0;
     const hop = actor.up = person.bites>=3 ? 0 : actor.climb(person.role==="snake" ? {up:person.up} : person,dt);
     const water = person.water || waterMode(actor.group.position.x, actor.group.position.z);
     const snakeWater = person.role === "snake" ? waterSurface(person.x, person.z) : null;

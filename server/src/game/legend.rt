@@ -30,6 +30,7 @@ use super::out::{array, as_num, num_in, quoted, str_in, text_of, Out};
 use super::outfitter::{kits_in, kits_json};
 use super::pack::{ingredient_by, item_by, pack_json, put_in_cases, stow, unstow, vials_json, Use, TONICS};
 use super::requests::{asked_by, is_weekly, Errands};
+use super::wear::{version_by, versions_json, Got};
 use super::shapes::Legend;
 use super::state::{Game, Key, Player};
 use super::tracking::clear_path;
@@ -160,6 +161,8 @@ pub struct Profile {
     pub tonics: Vec<String>,
     /// What is already in the pot.
     pub steeped: Vec<String>,
+    /// The nicer versions of things that are in use.
+    pub worn: Vec<String>,
     /// Moments this player has had, as `world/moment`.
     pub known: Vec<String>,
     /// Times through the ring to each world.
@@ -255,6 +258,7 @@ impl Profile {
             pack,
             tonics: list_in(value, "tonics"),
             steeped: list_in(value, "steeped"),
+            worn: list_in(value, "worn"),
             known: list_in(value, "known"),
             visits: counts_in(value, "visits"),
             guested: counts_in(value, "guested"),
@@ -318,6 +322,7 @@ impl Profile {
         out.raw("pack", &super::out::strings(&self.pack));
         out.raw("tonics", &super::out::strings(&self.tonics));
         out.raw("steeped", &super::out::strings(&self.steeped));
+        out.raw("worn", &super::out::strings(&self.worn));
         out.raw("known", &super::out::strings(&self.known));
         out.raw("visits", &counts_json(&self.visits));
         out.raw("guested", &counts_json(&self.guested));
@@ -394,7 +399,11 @@ impl Profile {
     }
 
     fn price(&self, ware: &Ware) -> f64 {
-        round(ware.price * (1.0 - 0.06 * self.perk("haggler")))
+        self.haggled(ware.price)
+    }
+
+    fn haggled(&self, amber: f64) -> f64 {
+        round(amber * (1.0 - 0.06 * self.perk("haggler")))
     }
 
     fn count(&mut self, deed: &str, by: f64) -> (f64, f64) {
@@ -436,6 +445,8 @@ pub struct Glint {
     pub id: u32,
     pub find: &'static Find,
     pub at: Pt,
+    /// It stays, since this player saw it and went to get a jar.
+    pub waits: bool,
 }
 
 /// What a player is carrying and risking on this run.
@@ -456,6 +467,8 @@ pub struct Run {
     pub perks: Counts,
     pub tonics: Vec<String>,
     pub steeped: Vec<String>,
+    /// The nicer versions of things that are in use.
+    pub worn: Vec<String>,
     /// What is on the shelf at camp, and how many.
     pub stores: Dict<String, f64>,
     pub known: Vec<String>,
@@ -496,6 +509,7 @@ impl Default for Run {
             perks: Counts::new(),
             tonics: Vec::new(),
             steeped: Vec::new(),
+            worn: Vec::new(),
             stores: Dict::new(),
             known: Vec::new(),
             visits: Counts::new(),
@@ -917,6 +931,9 @@ impl Game {
         out.raw("goods", &catalogue(self.rings_open, |ware| profile.price(ware)));
         out.raw("pack", &pack_json(&profile, self.rings_open));
         if self.rings_open {
+            out.raw("versions", &versions_json(&profile, |amber| profile.haggled(amber)));
+        }
+        if self.rings_open {
             out.raw("vials", &vials_json(&profile.tonics, &profile.steeped));
             out.raw("longest", &self.longest_json(account, &profile));
         }
@@ -946,6 +963,26 @@ impl Game {
                 *profile.perks.or_insert(id.to_owned(), 0.0) += 1.0;
             }
             "unlearn" => profile.perks.clear(),
+            "buy" if version_by(id).is_some() => {
+                let Some(version) = version_by(id).filter(|version| matches!(version.got, Got::Sold(..)) && !profile.owns(version)) else {
+                    return Err("You already have this.");
+                };
+                let Got::Sold(amber, rank) = version.got else { return Err("The trader has no such thing.") };
+                let price = profile.haggled(amber);
+                if profile.rank() < rank {
+                    return Err("The trader keeps this for a higher rank.");
+                }
+                if profile.amber < price {
+                    return Err("You need more amber.");
+                }
+                profile.amber -= price;
+                profile.wares.push(id.to_owned());
+                profile.put_on(version);
+            }
+            "wear" => {
+                let Some(version) = version_by(id).filter(|version| profile.owns(version)) else { return Err("You do not have this yet.") };
+                profile.put_on(version);
+            }
             "buy" => {
                 let Some(ware) = ware_by(id) else { return Err("The trader has no such thing.") };
                 let price = profile.price(ware);
@@ -1026,7 +1063,7 @@ impl Game {
             // Nerve is what it takes to go on, so it grows with the way back.
             player.run.embolden(0.03 * (from_safety(at) / 60.0).min(1.5), night);
         }
-        player.run.glints.retain(|glint| dist(glint.at, at) < 60.0);
+        player.run.glints.retain(|glint| glint.waits || dist(glint.at, at) < 60.0);
         let reach = REACH + 0.6 * player.run.perk("reach");
         let room = player.room().saturating_sub(player.run.satchel.len());
         let mut picked: Vec<Glint> = Vec::new();
@@ -1034,6 +1071,11 @@ impl Game {
             if picked.len() < room && dist(glint.at, at) <= reach && clear_path(at, glint.at) {
                 picked.push(glint.clone());
             }
+        }
+        picked.retain(|glint| !self.too_bright_to_hold(key, glint));
+        let Some(player) = self.player_mut(key) else { return };
+        for glint in player.run.glints.iter_mut().filter(|glint| dist(glint.at, at) <= reach) {
+            glint.waits = true;
         }
         player.run.glints.retain(|glint| !picked.iter().any(|other| other.id == glint.id));
         let bankable = !player.run.satchel.is_empty() && player.hiker() && cabin_zone(at).is_some();
@@ -1046,6 +1088,7 @@ impl Game {
         }
         for glint in picked {
             self.pick_up(key, glint.find, glint.at, night);
+            self.jar_up(key, glint.find.id);
         }
         if bankable {
             self.bank(key, "Banked at the cabin");
@@ -1111,7 +1154,7 @@ impl Game {
                 player.run.owed -= 1.0;
                 player.run.next_glint = player.run.next_glint.wrapping_add(1);
                 let id = player.run.next_glint;
-                player.run.glints.push(Glint { id, find, at: spot });
+                player.run.glints.push(Glint { id, find, at: spot, waits: false });
             }
             return;
         }
@@ -1128,7 +1171,7 @@ impl Game {
         player.run.found_at.push(spot);
         player.run.next_glint = player.run.next_glint.wrapping_add(1);
         let id = player.run.next_glint;
-        player.run.glints.push(Glint { id, find, at: spot });
+        player.run.glints.push(Glint { id, find, at: spot, waits: false });
     }
 
     fn choose_find(&mut self, at: Pt, lucky: f64, night: bool) -> Option<&'static Find> {
@@ -1412,6 +1455,7 @@ fn dress(player: &mut Player, profile: &Profile) {
     player.run.perks = profile.perks.clone();
     player.run.tonics = profile.tonics.clone();
     player.run.steeped = profile.steeped.clone();
+    player.run.worn = profile.worn.clone();
     player.run.stores = profile.stores.clone();
     player.run.known = profile.known.clone();
     player.run.visits = profile.visits.clone();

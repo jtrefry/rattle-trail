@@ -4,7 +4,7 @@
 // What a player can do at a ring, on a far world, and with their pack.
 import { atRange, RING } from "../layout.ts";
 import type { createAudio } from "./audio.ts";
-import type { Packable, Realm, ToTrail, View, You } from "./api.ts";
+import type { Doable, Packable, Realm, ToTrail, View, You } from "./api.ts";
 import { $ } from "./dom.ts";
 import { setupDoors } from "./doors.ts";
 import { clock, drawGauge, worry } from "./gauge.ts";
@@ -55,10 +55,11 @@ export function setupFar({send,audio,realm,expect,item}: Tools) {
     return [...pick,{words:"Not now",press:()=>choose("")}];
   }
 
-  /** What only this world lets a player do, and what they could leave here. */
+  /** What only this place lets a player do, what their own hands could do, and what they could leave here. */
   function drawActs(you: You) {
-    const acts=[...(you.there?.acts ?? []).map(({what,value,words})=>({words,press:()=>send({type:"play",what,value})})),...offers(you)];
-    const key=JSON.stringify([you.there?.acts,you.leaves,choosing]);
+    const plays=(type: "play" | "gear",list: Doable[] = [])=>list.map(({what,value,words})=>({words,press:()=>send({type,what,value})}));
+    const acts=[...plays("play",you.there?.acts),...plays("gear",you.handy ?? []),...offers(you)];
+    const key=JSON.stringify([you.there?.acts,you.handy,you.leaves,choosing]);
     $("acts").hidden=!acts.length;
     if ($("acts").dataset.key===key) return;
     $("acts").dataset.key=key;
@@ -72,6 +73,23 @@ export function setupFar({send,audio,realm,expect,item}: Tools) {
       button.onclick=press;
       return button;
     }));
+  }
+
+  /** What can be out of the pack: a lamp, and a sunshade. */
+  const TAKEN_OUT=[
+    ["lamp","lamp-btn","Light the lamp · T","Put out the lamp · T"],
+    ["sunshade","sunshade-btn","Open the sunshade · U","Close the sunshade · U"],
+  ] as const;
+  for (const [what,id] of TAKEN_OUT) $(id).onclick=()=>send({type:"gear",what,value:$(id).getAttribute("aria-pressed")==="true" ? 0 : 1});
+  function drawGear(you: You) {
+    for (const [what,id,off,on] of TAKEN_OUT) {
+      const one=you.role==="hiker" && !you.cellar ? you.gear?.find(other=>other.id===what) : undefined, button=$(id);
+      button.hidden=!one || Boolean(you.climb?.how);
+      button.setAttribute("aria-pressed",String(Boolean(one?.on)));
+      const words=one?.on ? on : off;
+      if (button.textContent!==words) button.textContent=words;
+      button.classList.toggle("pulls",(one?.pull ?? 0)>.35);
+    }
   }
 
   /** The hiker close enough to help, if there is one. */
@@ -138,6 +156,7 @@ export function setupFar({send,audio,realm,expect,item}: Tools) {
       drawDoors(you);
       drawActs(you);
       nameLeft(you);
+      drawGear(you);
       drawPack(you);
       const world=realm();
       for (const place of world?.places ?? []) if (Math.hypot(you.x-place.at.x,you.z-place.at.z)<place.range) reached.add(place.id);

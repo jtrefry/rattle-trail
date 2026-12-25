@@ -12,6 +12,7 @@ use super::{Air, Area, Creature, Den, Door, Far, Place, Ring, Site, Walls, World
 use crate::game::goods::{find, Place as Where, Set};
 use crate::game::land::{scatter, thing, Scatter, Thing};
 use crate::game::moments::{moment, At, Gives, Kind, Moment, When};
+use crate::game::outdoors::{CALM, Ledge, Outdoors};
 use crate::game::rides::{in_the_way, roads, Gift, Ride};
 use crate::game::util::Pt;
 use std::f64::consts::{PI, TAU};
@@ -184,6 +185,7 @@ pub static WORLD: World = World {
             (4, at(448.0, -62.0)),
             (5, at(540.0, -92.0)),
         ],
+        outdoors: Outdoors { ledges: &LEDGES, ..CALM },
     }),
 };
 
@@ -237,7 +239,28 @@ static KEEPSAKES: Set = Set {
 const DARK: When = When::Dial(0, 0.9, 1.1);
 const LIGHT: When = When::Dial(0, -0.1, 0.1);
 
-static MOMENTS: [Moment; 22] = [
+/// Old columns with a flat top, over everybody's head and out of the noise. See [`Ledge`].
+static LEDGES: [Ledge; 1] = [Ledge {
+    id: "quiet-shelf",
+    name: "The Quiet Shelf",
+    foot: at(330.0, -18.0),
+    shelf: at(330.0, -23.8),
+    wide: 3.2,
+    high: 6.0,
+}];
+
+static MOMENTS: [Moment; 23] = [
+    // What somebody left on the ledge. Only a rope gets there.
+    Moment {
+        act: "Open the case",
+        when: &[When::Hiker],
+        says: "A fiddle case, for a very small fiddle. There is no fiddle. There are three soft places in it, just the right size for three medicines, and a note: PLAY SOMETHING.",
+        wobble: "it was a good fiddle. ask the third row",
+        hint: "Past the turning for the Concert Ground, some columns are flat on top. Somebody has left their luggage there.",
+        range: 2.6,
+        shown: "ledge",
+        ..moment("quiet-shelf", Kind::Trace, at(330.0, -23.8))
+    },
     // The Critics.
     Moment {
         act: "Look at the hollows",
@@ -484,6 +507,7 @@ fn keep() -> Vec<Pt> {
     if let Some(far) = WORLD.far {
         out.extend(far.dens.iter().map(|den| den.at));
         out.extend(far.glints.iter().map(|(_, at)| *at));
+        out.extend(far.outdoors.ledges.iter().flat_map(|ledge| [ledge.foot, ledge.shelf]));
     }
     out
 }

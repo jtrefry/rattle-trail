@@ -62,6 +62,7 @@ export const yon: Painter={
     day:0x3f78b8,dayEdge:0xf2ddb0, dusk:0x7a4f7c,duskEdge:0xff9a5c, night:0x0f0d2a,nightEdge:0x382f55,
     bounce:0xb5854a,shine:0x9fd0ff,
   }),
+  ledges:{"long-step":{shape:"block",layers:[0xe9dcc6,0xd6c2a6,0xf2e8d6,0xc9b093],thick:.8,top:0xf6eee0}},
   models:{
     "lean-tree":[leanTree(1),leanTree(2),leanTree(3)],
     spire:[spire(1,6.2),spire(2,8.6),spire(3,4.4),spire(4,7.2)],

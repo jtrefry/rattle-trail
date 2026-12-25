@@ -10,6 +10,7 @@ use super::hither::{filled, gap, height, MERGED, ONE_OF_EACH, YEAR};
 use super::{Air, Area, Creature, Den, Door, Far, Place, Ring, Site, Walls, World};
 use crate::game::land::{scatter, thing, Scatter, Thing};
 use crate::game::moments::{moment, At, Gives, Kind, Moment, When};
+use crate::game::outdoors::{CALM, Ledge, Outdoors};
 use crate::game::util::{dist, pt, Pt};
 
 /// Its middle, far from every other world. The other world hangs in the east.
@@ -81,6 +82,7 @@ pub static WORLD: World = World {
             (2, at(198.0, 34.0)),
             (4, at(500.0, 18.0)),
         ],
+        outdoors: Outdoors { wind: Pt { x: -2.4, z: 0.4 }, gusts: 2.2, ledges: &LEDGES, ..CALM },
     }),
 };
 
@@ -107,7 +109,27 @@ static GARDENS: [Pt; 10] = [
     at(424.0, -50.0),
 ];
 
-static MOMENTS: [Moment; 7] = [
+/// A block of pale stone that comes up to nobody's knee. See [`Ledge`].
+static LEDGES: [Ledge; 1] = [Ledge {
+    id: "long-step",
+    name: "The Long Step",
+    foot: at(276.0, -28.6),
+    shelf: at(276.0, -34.4),
+    wide: 3.2,
+    high: 6.5,
+}];
+
+static MOMENTS: [Moment; 8] = [
+    // What somebody left on the ledge. Only a rope gets there.
+    Moment {
+        act: "Turn it over",
+        when: &[When::Hiker],
+        says: "A jar, standing on its lid. You turn it the right way up. The label is now upside down. You think about where you are, and turn it back.",
+        hint: "North of the trail stands a pale block, like one step of a stair for somebody very large. Glass shines on top.",
+        range: 2.6,
+        shown: "ledge",
+        ..moment("long-step", Kind::Trace, at(276.0, -34.4))
+    },
     // Pen Pals. The rest of it is on Hither, with the ending.
     Moment {
         act: "Read the notes",
@@ -202,6 +224,7 @@ fn keep() -> Vec<Pt> {
     if let Some(far) = WORLD.far {
         out.extend(far.dens.iter().map(|den| den.at));
         out.extend(far.glints.iter().map(|(_, at)| *at));
+        out.extend(far.outdoors.ledges.iter().flat_map(|ledge| [ledge.foot, ledge.shelf]));
     }
     out
 }

@@ -202,6 +202,8 @@ fn guide(page: &mut Html) {
             part.element_text("button", &[("id", "sweep"), ("hidden", "")], "Fling snakes · R");
             part.element_text("button", &[("id", "hatch"), ("hidden", "")], "Descend to basement · H");
             part.element_text("button", &[("id", "kin"), ("hidden", "")], "Call kin · B");
+            part.element_text("button", &[("type", "button"), ("id", "lamp-btn"), ("hidden", ""), ("aria-pressed", "false")], "Light the lamp · T");
+            part.element_text("button", &[("type", "button"), ("id", "sunshade-btn"), ("hidden", ""), ("aria-pressed", "false")], "Open the sunshade · U");
         });
         part.element("div", &[("id", "fangs"), ("hidden", "")], |part| {
             part.element_text("span", &[("aria-hidden", "true")], "◥　◤");

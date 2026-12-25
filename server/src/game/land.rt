@@ -86,15 +86,17 @@ impl Land {
         let things = site.things();
         let last = square(&world.ground, pt(world.ground.east, world.ground.south));
         let mut solid: Vec<Vec<(Pt, f64)>> = vec![Vec::new(); last.saturating_add(1)];
-        for thing in things.iter().filter(|thing| thing.wide > 0.0) {
+        // Nobody walks onto a ledge, or off the edge of a hole.
+        let ledges = world.outdoors().ledges.iter().map(|ledge| (ledge.shelf, ledge.wide + 0.4));
+        for (at, wide) in things.iter().filter(|thing| thing.wide > 0.0).map(|thing| (thing.at, thing.wide)).chain(ledges) {
             // Every square that somebody brushing past it could be in.
-            let reach = thing.wide + 0.5;
+            let reach = wide + 0.5;
             let steps = (reach / SQUARE).ceil() as i32;
             let mut touched: Vec<usize> = Vec::new();
             for i in 0i32.saturating_sub(steps)..=steps {
                 for j in 0i32.saturating_sub(steps)..=steps {
                     let part = |k: i32| reach * f64::from(k) / f64::from(steps.max(1));
-                    let index = square(&world.ground, world.keep_in(pt(thing.at.x + part(i), thing.at.z + part(j))));
+                    let index = square(&world.ground, world.keep_in(pt(at.x + part(i), at.z + part(j))));
                     if !touched.contains(&index) {
                         touched.push(index);
                     }
@@ -102,7 +104,7 @@ impl Land {
             }
             for index in touched {
                 if let Some(square) = solid.get_mut(index) {
-                    square.push((thing.at, thing.wide));
+                    square.push((at, wide));
                 }
             }
         }

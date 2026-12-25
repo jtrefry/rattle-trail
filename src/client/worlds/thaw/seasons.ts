@@ -3,6 +3,7 @@
 
 // The year on Thaw. Nothing is built twice: the snow, the lake, and every
 // leaf read a few shared numbers, and grow or go by themselves.
+import { overHole } from "../ledge.ts";
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { hills, noise, rise } from "../painter.ts";
@@ -199,7 +200,8 @@ export function snowfield({group,height,realm}: Stage) {
     for (let i=0;i<at.count;i++) {
       const px=flat.getX(i)+cx, pz=flat.getZ(i)+cz;
       at.setXYZ(i,px-X,height(px,pz),pz);
-      lasts.setX(i,melts(px,pz));
+      // None over the crack in the ice.
+      lasts.setX(i,overHole(realm.ledges,px,pz) ? 2 : melts(px,pz));
     }
     at.needsUpdate=lasts.needsUpdate=true;
     shape.computeVertexNormals();

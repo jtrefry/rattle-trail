@@ -12,6 +12,7 @@ use super::{Air, Area, Creature, Den, Door, Far, Place, Ring, Site, Walls, World
 use crate::game::goods::{find, Place as Where, Set};
 use crate::game::land::{scatter, thing, Scatter, Thing};
 use crate::game::moments::{moment, At, Gives, Kind, Moment, When};
+use crate::game::outdoors::{CALM, Ledge, Outdoors};
 use crate::game::util::{dist, pt, Pt};
 use std::f64::consts::TAU;
 
@@ -122,6 +123,7 @@ pub static WORLD: World = World {
             (3, at(398.0, 92.0)),
             (5, at(500.0, 34.0)),
         ],
+        outdoors: Outdoors { wind: Pt { x: 0.0, z: -2.6 }, gusts: 2.2, ledges: &LEDGES, ..CALM },
     }),
 };
 
@@ -166,7 +168,28 @@ pub static ONE_OF_EACH: Set = Set {
     ],
 };
 
-static MOMENTS: [Moment; 11] = [
+/// A round hole in the old reef, dry since the last tide that mattered. See [`Ledge`].
+static LEDGES: [Ledge; 1] = [Ledge {
+    id: "bottles",
+    name: "The Blue Hole",
+    foot: at(236.0, -34.0),
+    shelf: at(236.0, -39.8),
+    wide: 3.2,
+    high: -6.0,
+}];
+
+static MOMENTS: [Moment; 12] = [
+    // What somebody left on the ledge. Only a rope gets there.
+    Moment {
+        act: "Take the bottles",
+        when: &[When::Hiker],
+        says: "Two copper bottles on a shelf of old coral, with their straps still done up. Somebody went down here when it was full of water. The dents are from something that wanted to know what they were.",
+        wobble: "not guilty",
+        hint: "East of the Slate the old reef has a round hole in it. Copper turns green, and something down there has.",
+        range: 2.6,
+        shown: "ledge",
+        ..moment("bottles", Kind::Trace, at(236.0, -39.8))
+    },
     // Pen Pals. Two more pieces are on Yon.
     Moment {
         act: "Read the notes",
@@ -311,6 +334,7 @@ fn keep() -> Vec<Pt> {
     if let Some(far) = WORLD.far {
         out.extend(far.dens.iter().map(|den| den.at));
         out.extend(far.glints.iter().map(|(_, at)| *at));
+        out.extend(far.outdoors.ledges.iter().flat_map(|ledge| [ledge.foot, ledge.shelf]));
     }
     out
 }

@@ -125,8 +125,7 @@ const CARRIES: f64 = 45.0;
 /// How long a tonic's side effect lasts. The page has the same number.
 pub const EFFECT_MS: f64 = 10_000.0;
 
-/// Animals to stand under, and to stand close to, and from how far.
-const SHADY: [(&str, f64); 3] = [("pacer", 4.6), ("hauler", 4.0), ("drifter", 6.0)];
+/// Animals to stand close to, and from how far.
 const WARM: [(&str, f64); 7] = [
     ("pacer", 4.6),
     ("embers", 6.0),
@@ -138,8 +137,7 @@ const WARM: [(&str, f64); 7] = [
 ];
 /// Things that are always warm.
 const WARM_THINGS: [(&str, f64); 2] = [("spring", 9.0), ("kettle", 3.0)];
-/// How close is under a friend's sunshade, and close enough to share warmth.
-const UNDER: f64 = 2.2;
+/// How close is close enough to share warmth.
 const HUDDLE: f64 = 1.8;
 
 #[derive(Clone, Debug)]
@@ -305,19 +303,6 @@ impl Health {
 
 // ---- What helps ----
 
-/// Whether it is dark here, by each world's own clock.
-fn dark(far: &Far, site: Site, at: Pt, now: f64) -> bool {
-    let first = site.dials(now).first().copied().unwrap_or(0.0);
-    match site {
-        // East of the line where the light ends.
-        Site::Vesper => at.x - far.camp.x > first,
-        Site::Umbra => first > 0.5,
-        // How high the suns are.
-        Site::Hither | Site::Yon => first < 0.0,
-        _ => false,
-    }
-}
-
 fn beside_animal(far: &Far, site: Site, at: Pt, now: f64, which: &[(&str, f64)]) -> bool {
     far.creatures.iter().enumerate().any(|(i, creature)| {
         which.iter().any(|(id, reach)| *id == creature.id && dist(site.creature(i, now), at) < *reach)
@@ -325,26 +310,6 @@ fn beside_animal(far: &Far, site: Site, at: Pt, now: f64, which: &[(&str, f64)])
 }
 
 impl Game {
-    /// Whether something stands between this place and the light: a rock, a
-    /// tree, an animal, a sunshade, or the world itself.
-    pub fn shaded(&self, at: Pt) -> bool {
-        let now = self.now;
-        let world = of(at);
-        let (Some(far), Some(site)) = (world.far, world.site()) else { return false };
-        // On Vesper the sun never moves, so shade is always to the east.
-        let low = matches!(site, Site::Vesper);
-        let shadow = |spot: Pt, wide: f64| {
-            let (dx, dz) = (at.x - spot.x, at.z - spot.z);
-            if low { dx > 0.0 && dx < wide + 7.0 && dz.abs() < wide + 0.7 } else { dist(spot, at) < wide + 1.8 }
-        };
-        dark(far, site, at, now)
-            || beside_animal(far, site, at, now, &SHADY)
-            || self.players.iter().any(|other| {
-                other.hiker() && !other.finished && other.run.packed("sunshade") && dist(other.b.at, at) < UNDER
-            })
-            || site.land().things.iter().any(|thing| thing.wide >= 0.4 && shadow(thing.at, thing.wide))
-    }
-
     /// Whether there is warmth here: an animal, hot ground, or a friend who
     /// is not cold.
     pub fn warmed(&self, key: Key, at: Pt) -> bool {
@@ -376,20 +341,6 @@ impl Game {
             || far.sources.iter().any(|source| dist(*source, at) < SIP + 1.0)
     }
 
-    /// What the air here is like for this hiker, with what is in the pack and
-    /// what is beside them.
-    pub fn felt(&self, player: &Player) -> Air {
-        let at = player.b.at;
-        let Some(site) = of(at).site() else { return Air::Fair };
-        match player.kit().feels(site.air(at, Some(self.now))) {
-            Air::Hot | Air::Cold if self.mild(at) => Air::Fair,
-            Air::Hot if player.given(Gift::Shade) || self.shaded(at) => Air::Fair,
-            Air::Cold if player.given(Gift::Warmth) || self.warmed(player.key, at) => Air::Fair,
-            Air::Foul if player.given(Gift::Air) => Air::Fair,
-            other => other,
-        }
-    }
-
     /// The free way that is helping against `what` here, if one is.
     fn eased(&self, player: &Player, what: Trouble) -> Option<&'static str> {
         let at = player.b.at;
@@ -402,7 +353,7 @@ impl Game {
         }
         match what {
             Trouble::Bite => None,
-            Trouble::Burn => Some("shade").filter(|_| player.given(Gift::Shade) || self.shaded(at)),
+            Trouble::Burn => Some("shade").filter(|_| self.shade_over(player.key).is_some()),
             Trouble::Chill => Some("warm").filter(|_| player.given(Gift::Warmth) || self.warmed(player.key, at)),
             Trouble::Cough => Some("fresh").filter(|_| self.fresh(player)),
         }
@@ -432,7 +383,8 @@ impl Game {
         let seconds = ((now - player.health.stepped_at) / 1000.0).max(0.0).min(10.0);
         let at = player.b.at;
         let world = of(at);
-        let air = Trouble::of_air(self.felt(player)).filter(|_| !world.haven(at) && player.trip.is_some());
+        let felt = self.felt(player);
+        let air = Trouble::of_air(felt.air).filter(|_| !world.haven(at) && player.trip.is_some());
         let eased: Vec<Option<&'static str>> = player.health.ails.iter().map(|ail| self.eased(player, ail.what)).collect();
         let still = now - player.b.moved_at.unwrap_or(0.0) > 1500.0;
         let kettle = world.far.map_or(false, |far| far.breathes && dist(far.camp, at) < BY_THE_FIRE.min(HAVEN));
@@ -464,7 +416,9 @@ impl Game {
         health.ails.retain(|ail| ail.left > 0.0);
 
         health.exposed = match (air, health.exposed) {
-            (Some(what), Some((before, so_far))) if what == before => Some((what, so_far + seconds)),
+            (Some(what), Some((before, so_far))) if what == before => {
+                Some((what, so_far + if felt.eased { seconds / 2.0 } else { seconds }))
+            }
             (Some(what), _) => Some((what, seconds)),
             (None, _) => None,
         };
@@ -544,7 +498,7 @@ impl Game {
         for key in self.keys() {
             let open = self.player(key).map_or(false, |player| {
                 let at = player.b.at;
-                of(at).is(world) && !world.haven(at) && !self.shaded(at)
+                of(at).is(world) && !world.haven(at) && self.shade_over(key).is_none()
             });
             if open {
                 self.afflict(key, Trouble::Burn);
@@ -911,10 +865,12 @@ mod tests {
         wait(&mut game, 30);
         assert!(!has(&game, 1, Trouble::Chill));
         put(&mut game, 2, 105.0, 80.0);
-        assert!(!game.shaded(game.player(1).unwrap().b.at));
+        assert!(game.shade_over(1).is_none());
         put(&mut game, 2, 101.0, 80.0);
         give(&mut game, 2, "sunshade");
-        assert!(game.shaded(game.player(1).unwrap().b.at));
+        assert!(game.shade_over(1).is_none());
+        game.use_gear(2, "sunshade", 1.0);
+        assert!(game.shade_over(1).is_some());
     }
 
     #[test]

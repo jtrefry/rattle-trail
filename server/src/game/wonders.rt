@@ -821,6 +821,6 @@ mod tests {
         assert!(!game.mild(at));
         game.begin_omen(Kind::Far(Wonder::Spring), at);
         assert!(game.mild(at) && !game.mild(pt(at.x + 60.0, at.z)));
-        assert_eq!(game.felt(game.player(1).unwrap()), Air::Fair);
+        assert_eq!(game.felt(game.player(1).unwrap()).air, Air::Fair);
     }
 }

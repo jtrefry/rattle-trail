@@ -1,0 +1,161 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+//! Nicer versions of what everybody packs. Some are for amber, and some lie
+//! where somebody left them. They work exactly as the plain ones do: nobody
+//! gets more air, more room, or more shade by being rich.
+
+use super::legend::{Profile, Run};
+use super::out::{array, Out};
+
+pub struct Version {
+    /// Its name in records. Never change it.
+    pub id: &'static str,
+    /// The thing it is a version of: an item, or the satchel for finds.
+    pub item: &'static str,
+    pub name: &'static str,
+    pub text: &'static str,
+    pub got: Got,
+}
+
+/// How somebody comes to have one.
+#[derive(Clone, Copy)]
+pub enum Got {
+    /// So much amber, from this rank on.
+    Sold(f64, f64),
+    /// The moment, as `world/moment`, in which it is found.
+    Found(&'static str),
+}
+
+const fn sold(id: &'static str, item: &'static str, name: &'static str, price: f64, rank: f64, text: &'static str) -> Version {
+    Version { id, item, name, text, got: Got::Sold(price, rank) }
+}
+
+const fn found(id: &'static str, item: &'static str, name: &'static str, moment: &'static str, text: &'static str) -> Version {
+    Version { id, item, name, text, got: Got::Found(moment) }
+}
+
+pub static VERSIONS: [Version; 20] = [
+    sold("mask-brass", "mask", "Brass mask", 400.0, 6.0, "Polished by somebody who expected to be photographed."),
+    found("mask-mended", "mask", "The mended mask", "thaw/old-mask", "The strap has been mended eleven times, in eleven colors."),
+    sold("tank-painted", "tank", "Painted tanks", 350.0, 5.0, "A small mountain range, done by hand. The air in it is ordinary."),
+    found("tank-diver", "tank", "Diver's bottles", "hither/bottles", "Copper, and dented by something curious. They hold exactly as much as yours."),
+    sold("canteen-enamel", "canteen", "Enamel canteen", 120.0, 2.0, "Blue, with white specks. One of the specks is a star."),
+    found("canteen-mine", "canteen", "The miner's canteen", "old-mine/canteen", "THIRSTY WORK. BRING IT BACK. Nobody has said when."),
+    sold("coat-patched", "coat", "Patched coat", 600.0, 9.0, "Every patch has a story. The Outfitter tells you three, and will not discuss the elbow."),
+    found("coat-knitted", "coat", "The knitter's coat", "valley/knitter", "She made two. The other one is much longer, and has no sleeves."),
+    found("coat-ice", "coat", "The coat from the ice", "vesper/thaw-coat", "Very old, very blue, and exactly your size."),
+    sold("sunshade-striped", "sunshade", "Striped parasol", 200.0, 3.0, "Made for a beach. It is trying its best."),
+    found("sunshade-sail", "sunshade", "Sail-leaf sunshade", "vesper/high-shelf", "Sewn from a fallen black leaf. It still leans toward the sun."),
+    sold("lamp-lighthouse", "lamp", "Lighthouse lamp", 500.0, 7.0, "A real lens, from a very small lighthouse. It shines farther than the plain one."),
+    found("lamp-brass", "lamp", "The pump house lamp", "juniper/lamp", "You shook it, out of habit. It has been lit ever since."),
+    sold("rope-red", "rope", "Red rope", 150.0, 2.0, "The same length as the others. It says so on the label, twice."),
+    found("rope-kite", "rope", "Kite-thread rope", "plume/high-root", "Braided by somebody with a great many evenings."),
+    sold("case-butterfly", "case", "Butterfly tin", 180.0, 3.0, "It held biscuits. It smells as if it still does."),
+    found("case-fiddle", "case", "Fiddle case", "umbra/quiet-shelf", "For a very small fiddle, or three medicines."),
+    sold("jar-blue", "jar", "Blue glass jar", 160.0, 2.0, "Whatever is in it seems to be under the sea."),
+    found("jar-yon", "jar", "The jar from Yon", "yon/long-step", "The lid is at the bottom. On Yon, this is the right way up."),
+    sold("pack-quilted", "satchel", "Quilted pack", 250.0, 4.0, "Three finds to a slot, like any other. They look more comfortable."),
+];
+
+pub fn version_by(id: &str) -> Option<&'static Version> {
+    VERSIONS.iter().find(|version| version.id == id)
+}
+
+/// The version that is found in this moment.
+pub fn found_in(moment: &str) -> Option<&'static Version> {
+    VERSIONS.iter().find(|version| matches!(version.got, Got::Found(name) if name == moment))
+}
+
+impl Profile {
+    pub fn owns(&self, version: &Version) -> bool {
+        match version.got {
+            Got::Sold(..) => self.wares.iter().any(|id| id == version.id),
+            Got::Found(moment) => self.known.iter().any(|name| name == moment),
+        }
+    }
+
+    /// Use this version from now on, or the plain one again if it is in use.
+    pub fn put_on(&mut self, version: &Version) {
+        let on = self.worn.iter().any(|id| id == version.id);
+        self.worn.retain(|id| version_by(id).map_or(true, |other| other.item != version.item));
+        if !on {
+            self.worn.push(version.id.to_owned());
+        }
+    }
+}
+
+impl Run {
+    /// Which version of this somebody uses, or nothing for the plain one.
+    pub fn worn_as(&self, item: &str) -> &str {
+        self.worn.iter().find(|id| version_by(id).map_or(false, |version| version.item == item)).map_or("", String::as_str)
+    }
+}
+
+/// Every version, and what this player has of them, for the journal.
+pub fn versions_json(profile: &Profile, price: impl Fn(f64) -> f64) -> String {
+    let rows: Vec<String> = VERSIONS
+        .iter()
+        // One that lies somewhere out there is a surprise until then.
+        .filter(|version| matches!(version.got, Got::Sold(..)) || profile.owns(version))
+        .map(|version| {
+            let mut out = Out::new();
+            out.str("id", version.id);
+            out.str("item", version.item);
+            out.str("name", version.name);
+            out.str("text", version.text);
+            out.bool("have", profile.owns(version));
+            out.bool("worn", profile.worn.iter().any(|id| id == version.id));
+            if let Got::Sold(amber, rank) = version.got {
+                out.num("price", price(amber));
+                out.num("rank", rank);
+            }
+            out.finish()
+        })
+        .collect();
+    array(&rows)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::game::goods::{finds, WARES};
+    use crate::game::pack::{item_by, Use, ITEMS};
+    use crate::game::worlds::named;
+
+    #[test]
+    fn everything_in_a_pack_has_a_nicer_version_for_amber() {
+        let gear = ITEMS.iter().filter(|item| matches!(item.kind, Use::Gear | Use::Worn)).map(|item| item.id);
+        for id in gear.chain(["satchel"]) {
+            assert!(VERSIONS.iter().any(|version| version.item == id && matches!(version.got, Got::Sold(..))), "{id}");
+        }
+    }
+
+    #[test]
+    fn every_version_has_an_id_of_its_own_and_a_way_to_get_it() {
+        let mut others: Vec<&str> = WARES.iter().map(|ware| ware.id).collect();
+        others.extend(finds().map(|find| find.id));
+        others.extend(ITEMS.iter().map(|item| item.id));
+        for version in &VERSIONS {
+            assert!(!others.contains(&version.id), "two things are {}", version.id);
+            others.push(version.id);
+            assert!(version.item == "satchel" || item_by(version.item).is_some(), "{}", version.id);
+            if let Got::Found(name) = version.got {
+                let (world, moment) = name.split_once('/').unwrap();
+                assert!(named(world).unwrap().moments.iter().any(|other| other.id == moment), "{name} is nowhere");
+            }
+        }
+    }
+
+    #[test]
+    fn one_version_of_each_thing_is_worn_at_a_time() {
+        let mut profile = Profile::default();
+        let [brass, mended, painted] = ["mask-brass", "mask-mended", "tank-painted"].map(|id| version_by(id).unwrap());
+        profile.put_on(brass);
+        profile.put_on(painted);
+        profile.put_on(mended);
+        assert_eq!(profile.worn, ["tank-painted", "mask-mended"]);
+        profile.put_on(mended);
+        assert_eq!(profile.worn, ["tank-painted"]);
+    }
+}

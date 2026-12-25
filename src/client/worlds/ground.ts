@@ -48,14 +48,15 @@ const SHARES=96, WEAR=192;
 /** How far those pictures reach over the edge of the square, in meters, so that no seam shows. */
 const OVER=1, ACROSS=TILE+2*OVER;
 
-/** Everything that the squares of one world share. `cells` is into how many parts the shape of one divides. */
-export function makeSoil(painter: Painter & { ground: Ground },cells: number) {
+/** Everything that the squares of one world share. `cells` is into how many parts the shape of one divides. Nothing is drawn over the hole, which is x, z and how wide. */
+export function makeSoil(painter: Painter & { ground: Ground },cells: number,hole=new THREE.Vector3(0,0,-1)) {
   const {ground,soil,under}=painter, all=[...ground.layers,ground.trail], count=ground.layers.length;
   const height=(x: number,z: number)=>painter.height(x,z)-(under?.(x,z) ?? 0);
   const uniforms={
     ...Object.fromEntries(all.map(({picture},i)=>["skin"+i,{value:surface(picture)}])),
     reliefs:{value:stack(all.map(({picture})=>picture+"-bump"))},
     grain:{value:grain()},
+    hole:{value:hole},
     /** For each picture, how many times it goes into a meter, and how deep its bumps are. */
     lay:{value:all.map(({size,deep=1})=>new THREE.Vector2(1/size,deep))},
   };
@@ -63,7 +64,7 @@ export function makeSoil(painter: Painter & { ground: Ground },cells: number) {
     Object.assign(shader.uniforms,uniforms,own);
     shader.vertexShader="varying vec2 flatAt;varying vec2 tileAt;\n"+shader.vertexShader.replace("#include <begin_vertex>",`#include <begin_vertex>
       flatAt=(modelMatrix*vec4(position,1.)).xz;tileAt=(uv*${TILE}.+${OVER}.)/${ACROSS}.;`);
-    shader.fragmentShader=`varying vec2 flatAt,tileAt;uniform sampler2D grain,shares,wear;uniform highp sampler2DArray reliefs;uniform vec2 lay[${all.length}];
+    shader.fragmentShader=`varying vec2 flatAt,tileAt;uniform sampler2D grain,shares,wear;uniform vec3 hole;uniform highp sampler2DArray reliefs;uniform vec2 lay[${all.length}];
       ${all.map((_,i)=>`uniform sampler2D skin${i};`).join("")}
       vec3 leaning;float shaded;
       /** Two pieces of the same picture, from two places in it, and where one gives way to the other. */
@@ -72,6 +73,7 @@ export function makeSoil(painter: Painter & { ground: Ground },cells: number) {
       vec4 relief(Piece p,int which,vec2 dx,vec2 dy){return mix(textureGrad(reliefs,vec3(p.a,which),dx,dy),textureGrad(reliefs,vec3(p.b,which),dx,dy),p.t);}
       `+shader.fragmentShader
       .replace("#include <color_fragment>",`
+        if(distance(flatAt,hole.xy)<hole.z)discard;
         vec4 share=texture2D(shares,tileAt+.02*(texture2D(grain,flatAt*.13).rg-.5));
         vec2 worn=texture2D(wear,tileAt).rg;
         float roll=texture2D(grain,flatAt*.0137).r*.7+texture2D(grain,flatAt*.0531).r*.3,most=0.;

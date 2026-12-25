@@ -135,6 +135,8 @@ details { margin-top:1em }
 #tools #leave:hover,#depart-confirm:hover { background:#873f2b }
 #protection { font-size:.79rem; color:#addfc8; margin-top:.38rem }
 #field-tools:has(button:not([hidden])) { margin:.4rem auto }
+/* The wind has nearly got it. */
+#sunshade-btn.pulls { outline:3px dashed var(--gold); outline-offset:3px }
 #fangs { margin:.4rem auto; background:#101f1e; color:var(--cream); padding:.7em 1em; border-radius:5px }
 #fangs span { display:inline-block; transform:scaleY(.45); transform-origin:top; color:var(--gold) }
 #fangs.open { background:var(--gold); color:#182620 }

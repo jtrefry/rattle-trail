@@ -29,6 +29,8 @@ export interface Actor extends Omit<SnakeActor, "group" | "targetX" | "targetZ">
   stride?: number;
   sprint?: number;
   armDrive?: number;
+  /** How high above the ground they stand, on the shelf of a ledge. */
+  shelf?: number;
   /** What is in their hands. */
   tool?: THREE.Object3D | null;
   heldPick?: THREE.Object3D;

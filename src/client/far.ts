@@ -16,6 +16,7 @@ import type { Shade } from "./worlds/ground.ts";
 import { breathe, breatheHome, AIR, HEAVEN } from "./worlds/haze.ts";
 import { CALM, WIND } from "./worlds/wind.ts";
 import { gather, keepOnly, nearer } from "./worlds/surfaces.ts";
+import { buildLedges, dipping, holes, ledgePictures, levelled, nearLedge } from "./worlds/ledge.ts";
 import { growCover } from "./worlds/cover.ts";
 import { herd, makeSight } from "./worlds/herd.ts";
 import type { Herd } from "./worlds/herd.ts";
@@ -34,6 +35,9 @@ const SHADE=phone ? 24 : 40;
 const PLAIN=phone ? 22 : 44;
 
 interface Spot { x: number; z: number }
+
+/** Every picture that a world is drawn with, its ledges too. */
+const pictures=(painter?: Painter)=>[...painter?.pictures ?? [],...ledgePictures(Object.values(painter?.ledges ?? {}))];
 
 /** The lights and the sky that every world shares. */
 interface Lights {
@@ -56,10 +60,10 @@ export function createFar(lights: Lights,sound: Sound,still: boolean) {
     const painter=PAINTERS[id];
     if (!painter || next?.id===id) return;
     next?.world?.discard();
-    keepOnly(painter.pictures ?? []);
+    keepOnly(pictures(painter));
     const coming: NonNullable<typeof next>={id,world:null};
     next=coming;
-    Promise.all([api("GET /worlds/{id}",undefined,{path:{id}}),gather(painter.pictures ?? [])]).then(([realm])=>{
+    Promise.all([api("GET /worlds/{id}",undefined,{path:{id}}),gather(pictures(painter))]).then(([realm])=>{
       if (next===coming) coming.world=buildWorld(realm,painter,lights,sound,still);
     }).catch(error=>{
       // Ask again: without its world a player would walk in the dark.
@@ -79,7 +83,9 @@ export function createFar(lights: Lights,sound: Sound,still: boolean) {
     enter(you: You): Painter["gaze"] {
       if (you.there) fetchWorld(you.there.id);
       const here=you.there && next?.id===you.there.id ? next.world : null;
-      underfoot.height=you.there ? PAINTERS[you.there.id]?.height ?? (()=>0) : null;
+      underfoot.height=you.there ? here?.height ?? PAINTERS[you.there.id]?.height ?? (()=>0) : null;
+      underfoot.dip=here?.dip ?? (()=>0);
+      underfoot.ledges=here?.realm.ledges ?? [];
       underfoot.loops=here?.realm.loops ?? 0;
       underfoot.gravity=here?.realm.gravity ?? 1;
       if (here!==shown) {
@@ -93,7 +99,7 @@ export function createFar(lights: Lights,sound: Sound,still: boolean) {
     },
     /** Somebody is about to go there: ask for it now. The world they are still in stays, so its pictures only come nearer. */
     expect(id: string) {
-      if (shown) nearer(PAINTERS[id]?.pictures ?? []);
+      if (shown) nearer(pictures(PAINTERS[id]));
       else fetchWorld(id);
     },
     /** Draw the world around the player. False if they are in the valley. `pace` is how fast its creatures seem to go. */
@@ -134,7 +140,7 @@ function buildWorld(realm: Realm,painter: Painter,lights: Lights,sound: Sound,st
   const group=new THREE.Group(), sky=new THREE.Group(), ground=new THREE.Group(), things=new THREE.Group();
   group.add(sky,ground,things);
   scene.add(group);
-  const height=painter.height, [west,east,north,south]=realm.ground as [number, number, number, number];
+  const height=levelled(painter.height,realm.ledges), [west,east,north,south]=realm.ground as [number, number, number, number];
   const length=realm.loops ?? 0;
   /** The nearest copy of a place, in a world that comes round to itself. */
   const nearest=(x: number,by: number)=>length ? x+length*Math.round((by-x)/length) : x;
@@ -169,22 +175,27 @@ function buildWorld(realm: Realm,painter: Painter,lights: Lights,sound: Sound,st
     const all=Array.isArray(models) ? models : [models];
     return all.map((model,which)=>crowd(kind,at.filter(([x,z])=>Math.floor(all.length*speck(Math.round(x*9),Math.round(z*9)))===which),model,things));
   });
+  const ledges=buildLedges(realm.ledges,painter,(object,x,z)=>stand(object,x,z));
+  group.add(ledges.solid);
   const onTrail=(x: number,z: number)=>realm.trails.reduce((least,[a,b,c,d])=>{ const by=nearest((a+c)/2,x)-(a+c)/2; return Math.min(least,toLine(x,z,[a+by,b,c+by,d])); },Infinity);
-  const cover=painter.cover && growCover(painter.cover,height,onTrail,x=>nearest(x,(west+east)/2),things,phone);
+  /** Nothing grows on a ledge, or over a hole. */
+  const cover=painter.cover && growCover(painter.cover.map(one=>({...one,where:(x: number,z: number,trail: number)=>nearLedge(realm.ledges,x,z) ? 0 : one.where(x,z,trail)})),height,onTrail,x=>nearest(x,(west+east)/2),things,phone);
   const stage: Stage={realm,group,sky,height,sound,phone,air:dome.air};
   const live=painter.build?.(stage), events=makeEvents(stage);
 
   // ---- The ground, a square at a time ----
 
-  const tiles=new Map<string, { mesh: THREE.Mesh; free(): void }>(), pictured=painter.ground && makeSoil({...painter,ground:painter.ground},phone ? 26 : 40);
+  const left=holes(realm.ledges), tiles=new Map<string, { mesh: THREE.Mesh; free(): void }>();
+  const pictured=painter.ground && makeSoil({...painter,height,ground:painter.ground},phone ? 26 : 40,left[0]);
   const bumps=grain().clone();
   bumps.repeat.setScalar(TILE/6);
+  const soil=earth(left);
   function tile(i: number,j: number) {
     const middle=(i+.5)*TILE, trails=realm.trails.map(one=>{
       const shift=nearest((one[0]+one[2])/2,middle)-(one[0]+one[2])/2;
       return [one[0]+shift,one[1],one[2]+shift,one[3]] as [number, number, number, number];
     });
-    const one=pictured ? pictured.tile(i,j,trails,shades(i,j)) : makeTile(i,j,painter,trails,bumps);
+    const one=pictured ? pictured.tile(i,j,trails,shades(i,j)) : makeTile(i,j,{...painter,height},trails,bumps,soil);
     tiles.set(i+","+j,one);
     ground.add(one.mesh);
   }
@@ -313,9 +324,9 @@ function buildWorld(realm: Realm,painter: Painter,lights: Lights,sound: Sound,st
 
   group.visible=false;
   return {
-    realm, ground,
+    realm, ground, height, dip:dipping(realm.ledges),
     /** What the camera must not go through. */
-    solid:[things] as THREE.Object3D[],
+    solid:[things,ledges.solid] as THREE.Object3D[],
     show() { WIND.blows.value.set(...painter.wind ?? CALM); group.visible=true; placedAt=null; phase=NaN; dials.length=0; cover?.again(); },
     hide() {
       group.visible=false;
@@ -374,6 +385,7 @@ function buildWorld(realm: Realm,painter: Painter,lights: Lights,sound: Sound,st
       });
       bag.visible=Boolean(there.fallen);
       if (there.fallen) bag.position.set(there.fallen.x,height(there.fallen.x,there.fallen.z),there.fallen.z);
+      ledges.draw(there,id=>[you,...view.hikers].some(one=>one.climb?.ledge===id && one.climb.throws),dt);
       live?.(now);
       events(now);
     },
@@ -457,10 +469,13 @@ function makeDome() {
   return {mesh,air};
 }
 
-/** Grit and small stones, for whoever looks down. Both sizes fit a square a whole number of times, so no seam shows. */
-const gritty: THREE.Material["onBeforeCompile"]=shader=>{
+/** Grit and small stones, for whoever looks down. Both sizes fit a square a whole number of times, so no seam shows. No ground is drawn over a hole. */
+const earth=(holes: THREE.Vector3[]): THREE.Material["onBeforeCompile"]=>shader=>{
   shader.uniforms.grain={value:grain()};
-  shader.fragmentShader="uniform sampler2D grain;\n"+shader.fragmentShader.replace("#include <color_fragment>",`#include <color_fragment>
+  shader.uniforms.hole={value:holes[0] ?? new THREE.Vector3(0,0,-1)};
+  shader.vertexShader="varying vec2 groundAt;\n"+shader.vertexShader.replace("#include <begin_vertex>","#include <begin_vertex>\ngroundAt=(modelMatrix*vec4(position,1.)).xz;");
+  shader.fragmentShader="uniform sampler2D grain;uniform vec3 hole;varying vec2 groundAt;\n"+shader.fragmentShader.replace("#include <color_fragment>",`#include <color_fragment>
+    if(distance(groundAt,hole.xy)<hole.z)discard;
     float away=length(vViewPosition),far=smoothstep(8.,46.,away);
     float grit=.5*texture2D(grain,vBumpMapUv*3.).r+.5*mix(texture2D(grain,vBumpMapUv*13.).r,.5,far);
     diffuseColor.rgb*=.5+grit;`)
@@ -468,7 +483,7 @@ const gritty: THREE.Material["onBeforeCompile"]=shader=>{
     .replace("#include <normal_fragment_maps>","normal=perturbNormalArb(-vViewPosition,normal,dHdxy_fwd()*(1.-.92*smoothstep(4.,22.,away)),faceDirection);");
 };
 
-function makeTile(i: number,j: number,painter: Painter,trails: [number, number, number, number][],bumps: THREE.Texture) {
+function makeTile(i: number,j: number,painter: Painter,trails: [number, number, number, number][],bumps: THREE.Texture,soil: THREE.Material["onBeforeCompile"]) {
   const x0=i*TILE, z0=j*TILE;
   const shape=new THREE.PlaneGeometry(TILE,TILE,CELLS,CELLS);
   shape.rotateX(-Math.PI/2);
@@ -505,7 +520,7 @@ function makeTile(i: number,j: number,painter: Painter,trails: [number, number, 
   map.offset.setScalar(.5/DOTS);
   map.needsUpdate=true;
   const look=new THREE.MeshStandardMaterial({map,bumpMap:bumps,bumpScale:1.4,roughness:.95});
-  look.onBeforeCompile=gritty;
+  look.onBeforeCompile=soil;
   const mesh=new THREE.Mesh(shape,look);
   mesh.position.set(x0+TILE/2,0,z0+TILE/2);
   mesh.receiveShadow=true;

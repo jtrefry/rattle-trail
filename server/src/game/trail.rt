@@ -15,6 +15,7 @@ use super::health::Health;
 use super::found::Found;
 use super::lasting::Lasting;
 use super::legend::{pay, Run};
+use super::kit::Gear;
 use super::ground::{blocked, in_water, on_trail, resolve_move, swims, water_mode, Role, Water};
 use super::worlds::valley::{cabin_zone, is_finish, near_climb, river, CABINS, CAVES, LOGS, PORCH_EDGE, RIVER_LOGS, RIVER_ROCKS, STARTS, STUMPS};
 use super::look::{Look, CLOTH};
@@ -22,6 +23,7 @@ use super::morph::Away;
 use super::out::{num_in, str_in, Out};
 use super::outfitter::kit_in;
 use super::records::{self, boosted, Event};
+use super::rope::Hold;
 use super::shapes::{Proofs, Status};
 use super::shelter::{cellar_action, crawl_inside, emerge, equip, exit_passage, take_cover, Below};
 use super::snake::{
@@ -269,6 +271,7 @@ impl Game {
             scenes: Vec::new(),
             kept: Kept::default(),
             parcels: Vec::new(),
+            adrift: Vec::new(),
             signatures: Vec::new(),
             lasting: Lasting::default(),
             empty: Dict::new(),
@@ -753,6 +756,8 @@ impl Game {
             health: Health::default(),
             outing: None,
             along: None,
+            gear: Gear::default(),
+            hold: Hold::default(),
         };
         let playing = player.snake.as_ref().filter(|snake| snake.individual()).map(|snake| snake.id.clone());
         if let (true, Some(id)) = (self.practice, playing) {
@@ -817,6 +822,7 @@ impl Game {
         self.end_story(key);
         // Somebody who drops out of a far world can come back to it.
         self.let_go(key);
+        self.drop_adrift(key);
         self.keep_trip(key);
         self.spill(key, "Left on the trail");
         if let Some(player) = self.player_mut(key) {
@@ -951,6 +957,7 @@ impl Game {
                 self.mind_ropes();
                 self.follow_requests(key);
                 self.breathe(key);
+                self.find_gear(key);
                 self.trek(key);
                 self.follow_moments(key);
                 if self.player(key).map_or(false, |player| player.at_finish) {
@@ -967,7 +974,7 @@ impl Game {
             "jump" if player.ride().map_or(false, |ride| ride.hangs.is_some()) => {
                 self.steps_out(key);
             }
-            "jump" if player.hiker() && !matches!(player.b.water, Some(Water::Swim)) && now >= player.b.jump_until => {
+            "jump" if player.hiker() && !matches!(player.b.water, Some(Water::Swim)) && now >= player.b.jump_until && player.climbs().is_none() => {
                 self.asked(key, "jump", 1.0);
                 let Some(player) = self.player_mut(key) else { return };
                 player.b.stance = Stance::Stand;
@@ -1016,6 +1023,7 @@ impl Game {
             "treat" => self.treat(key, str_in(data, "what"), str_in(data, "whom")),
             "brew" => self.brew(key, str_in(data, "what")),
             "leave" => self.leave_parcel(key, str_in(data, "what")),
+            "gear" => self.use_gear(key, str_in(data, "what"), num_in(data, "value")),
             "take" => self.take_parcel(key, num_in(data, "id")),
             _ => {}
         }
@@ -1031,6 +1039,10 @@ impl Game {
         let Some(player) = self.player_mut(key) else { return };
         let hiker = player.hiker();
         if now < player.foot.stumble_until || (!hiker && now < player.b.jump_until) || player.passage.is_some() {
+            return;
+        }
+        // Both hands are on the rope.
+        if player.climbs().is_some() {
             return;
         }
         let from = player.b.at;
@@ -1059,6 +1071,7 @@ impl Game {
                 return;
             }
         }
+        let sail = self.player(key).map_or(1.0, |player| self.sails(player, from, to));
         let Some(player) = self.player_mut(key) else { return };
         player.active.get_or_insert(from);
         let indoors = cabin_zone(from).is_some();
@@ -1073,7 +1086,7 @@ impl Game {
                 && now >= player.climb_until;
             let next = stride(player.stride, now, sprint, player.kit.fed_until > now);
             step = Some(next);
-            walk_limit(from, matches!(player.b.stance, Stance::Crouch), to) * next.scale
+            walk_limit(from, matches!(player.b.stance, Stance::Crouch), to) * next.scale * sail
         } else {
             if gap < 0.001 {
                 return;
@@ -1124,8 +1137,10 @@ impl Game {
         }
         let Some(player) = self.player_mut(key) else { return };
         let goal = player.nest_step(next);
-        let end =
-            resolve_move(from, goal, player.role, now < player.b.jump_until, now < player.climb_until);
+        let end = match player.shelf() {
+            Some(ledge) => ledge.keep_on(goal),
+            None => resolve_move(from, goal, player.role, now < player.b.jump_until, now < player.climb_until),
+        };
         if let Some(step) = step {
             let moved = dist(end, from) > 0.0001;
             player.stride = Some(if moved { step } else { stride(player.stride, now, false, false) });
@@ -1875,7 +1890,7 @@ impl Game {
         if CAVES.iter().any(|cave| near(player.b.at, *cave, 4.0)) {
             CAVE_SIGHT
         } else if of(player.b.at).cave {
-            if player.lit { 13.0 } else { CAVE_SIGHT }
+            if player.shines() { 13.0 } else { CAVE_SIGHT }
         } else {
             SIGHT
         }

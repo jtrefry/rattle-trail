@@ -12,6 +12,7 @@
 use super::{Act, Air, Area, Creature, Den, Door, Far, Mark, Place, Ring, Site, Walls, World};
 use crate::game::land::{thing, Thing};
 use crate::game::moments::{moment, Kind, Moment, When};
+use crate::game::outdoors::{Ledge, Outdoors};
 use crate::game::state::{Game, Key};
 use crate::game::util::{dist, pt, Pt};
 
@@ -69,19 +70,38 @@ pub static WORLD: World = World {
         finishes: &[],
         set: None,
         glints: &[],
+        outdoors: Outdoors {
+            wind: pt_west(4.0),
+            gusts: 3.2,
+            sun: pt_west(1.0),
+            shady: &[("walker", 1.8)],
+            ledges: &LEDGES,
+        },
     }),
 };
+
+const fn pt_west(long: f64) -> Pt {
+    Pt { x: -long, z: 0.0 }
+}
+
+/// One to go up, and one to go down.
+static LEDGES: [Ledge; 2] = [
+    Ledge { id: "gray-block", name: "The block", foot: Pt { x: X + 30.0, z: -24.0 }, shelf: Pt { x: X + 30.0, z: -30.0 }, wide: 3.0, high: 5.0 },
+    Ledge { id: "gray-hole", name: "The hole", foot: Pt { x: X + 60.0, z: -24.0 }, shelf: Pt { x: X + 60.0, z: -30.0 }, wide: 3.0, high: -5.0 },
+];
 
 pub fn things() -> Vec<Thing> {
     vec![thing("stone", STONE, 1.0), thing("tree", pt(X + 40.0, 8.0), 0.5)]
 }
 
-/// The far end is a drop, and the south is always cold.
+/// The far end is a drop, the south is always cold, and the north is hot.
 pub fn air(at: Pt, _now: Option<f64>) -> Air {
     if at.x > X + 180.0 {
         Air::Shut
     } else if at.z > 50.0 {
         Air::Cold
+    } else if at.z < -70.0 {
+        Air::Hot
     } else {
         Air::Fair
     }
