@@ -145,12 +145,15 @@ export function setupAtlas({book,way,notes,first,kinds}: Tools) {
       }))];
   }
 
-  function list(title: string,pieces: Piece[],missing: string) {
-    return pieces.length ? [make("h4","",title),make("ul","notes","",...pieces.map(({known,text,wobble})=>{
-      const row=make("li",known ? "" : "missing",text ?? missing);
+  /** What is known, and the hints. Those with no hint have one line for all of them. */
+  function list(title: string,pieces: Piece[],missing: (many: string) => string) {
+    const silent=pieces.filter(piece=>!piece.text).length;
+    return pieces.length ? [make("h4","",title),make("ul","notes","",...pieces.flatMap(({known,text,wobble})=>{
+      if (!text) return [];
+      const row=make("li",known ? "" : "missing",text);
       if (known && wobble) row.append(wobbly(wobble));
-      return row;
-    }))] : [];
+      return [row];
+    }),...(silent ? [make("li","missing",missing((silent<pieces.length ? "And " : "")+plural(silent,silent<pieces.length ? "more thing" : "thing")))] : []))] : [];
   }
 
   function worldLeaf(at: Planet): Leaf {
@@ -172,9 +175,9 @@ export function setupAtlas({book,way,notes,first,kinds}: Tools) {
         ...bring(at),...folk(at,full),...soFar(at,full),
         ...(full.places.length || full.unseen ? [make("h4","","Where you have been"),make("dl","places","",...full.places.flatMap(({name,line})=>[make("dt","",name),make("dd","",line)])),
           ...(full.unseen ? [make("p","missing",full.places.length ? plural(full.unseen,"place")+" you have not found." : "Nowhere yet. There "+(full.unseen===1 ? "is 1 place" : "are "+full.unseen+" places")+" to find.")] : [])] : []),
-        ...list("What grows from what you did",full.growing,"Nothing yet."),
-        ...list("Somebody was here",full.traces,"Something was left here, and you have not found it."),
-        ...list("Not in any guide",full.secrets,"There is something else."),
+        ...list("What there is to gather",full.growing,many=>`${many} that you have not gathered.`),
+        ...list("Somebody was here",full.traces,many=>`${many} left here, and you have not found ${many.includes("things") ? "them" : "it"}.`),
+        ...list("Not in any guide",full.secrets,many=>`${many} that nobody has told you about.`),
       ] : [...through(at),...lines(at),...bring(at),...(at.system.length ? [link("See it on the star map","stars",at.id)] : []),
         make("p","missing","The rest of this page is empty. Somebody has to go.")],
     };
