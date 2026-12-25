@@ -229,7 +229,7 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(wha
   shadow.rotation.x = -Math.PI/2;
   scene.add(shadow);
   const torch = torchModel();
-  const fire = new THREE.PointLight(0xffb454,0,14,1.6);
+  const flame = new THREE.Color(0xffb454), fire = new THREE.PointLight(flame,0,14,1.6);
   scene.add(torch,fire);
   const marvels = createMarvels(scene,{sun,ambient,renderer,lamp:fire,still:reduceMotion,
     ground:(x,z)=>waterSurface(x,z) ?? floorHeight(x,z)});
@@ -645,6 +645,7 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(wha
     const flicker = reduceMotion ? 1 : 1+0.07*Math.sin(19*frame)+0.045*Math.cos(27*frame);
     animateFire(reduceMotion ? 0 : frame);
     torch.visible = Boolean(mineAt(you.x) && you.lit && !self?.fallen);
+    fire.color.copy(flame);
     fire.intensity = torch.visible ? (viewMode==="eyes" ? 13 : 7.8)*flicker : 0;
     const drive=reduceMotion ? 0 : self?.armDrive || 0;
     if (torch.visible) {

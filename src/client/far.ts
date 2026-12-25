@@ -334,8 +334,9 @@ function buildWorld(realm: Realm,painter: Painter,lights: Lights,sound: Sound,st
     scene.environmentIntensity=.16*light.fill;
     renderer.toneMappingExposure=1.08;
     breathe(light,dome.air);
-    // Eyes get used to the dark. For more than this, there is a lamp to pack.
+    // Eyes get used to the dark, and lose its colors. For more than this, there is a lamp to pack.
     if (light.gloom && !lit) {
+      lamp.color.set(0xa9c0e6);
       lamp.position.set(focus.x,focus.y+.7,focus.z);
       lamp.intensity=1.8*light.gloom;
     }
@@ -344,13 +345,23 @@ function buildWorld(realm: Realm,painter: Painter,lights: Lights,sound: Sound,st
     if (camera.far!==far) { camera.far=far; camera.updateProjectionMatrix(); }
   }
 
+  // The least wind there was so far, and how many times harder it blows now.
+  let calmest=Infinity, gust=1;
+  /** What bends in the wind bends more in a gust, which also takes sunshades. */
+  function blow([east,south]: There["wind"],dt: number) {
+    const hard=Math.hypot(east,south);
+    calmest=Math.min(calmest,hard);
+    gust+=((calmest>0 ? hard/calmest : 1)-gust)*Math.min(1,dt*2);
+    WIND.blows.value.set(...painter.wind ?? CALM).multiplyScalar(1+.6*(gust-1));
+  }
+
   group.visible=false;
   const world={
     realm, ground, cast, height, dip:dipping(realm.ledges),
     glance:undefined as Painter["gaze"], rolled:0,
     /** What the camera must not go through. */
     solid:[things,ledges.solid] as THREE.Object3D[],
-    show() { WIND.blows.value.set(...painter.wind ?? CALM); group.visible=true; placedAt=null; phase=NaN; dials.length=0; cover?.again(); },
+    show() { calmest=Infinity; gust=1; WIND.blows.value.set(...painter.wind ?? CALM); group.visible=true; placedAt=null; phase=NaN; dials.length=0; cover?.again(); },
     hide() {
       group.visible=false;
       cast.length=world.rolled=0;
@@ -389,6 +400,7 @@ function buildWorld(realm: Realm,painter: Painter,lights: Lights,sound: Sound,st
       const now: Now={realm,there,you,view,focus,camera,time:still ? 0 : time,dt,still};
       const light=painter.light(now), reach=light.reach ?? light.haze[1];
       WIND.breeze.value=now.time;
+      if (!still) blow(raw.wind,dt);
       shine(light,focus,camera,Boolean(you.gear?.some(one=>one.id==="lamp" && one.on)));
       sky.position.set(camera.position.x,0,camera.position.z);
       lay(focus,reach,tiles.size<9 ? 9 : 1);
