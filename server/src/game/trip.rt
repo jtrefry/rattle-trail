@@ -580,7 +580,7 @@ impl Game {
         if let Some(company) = self.company_json(player) {
             out.raw("company", &company);
         }
-        out.raw("parcels", &self.parcels_json(at));
+        out.raw("parcels", &self.parcels_json(player));
         if let Some(leaves) = self.leaves_json(player) {
             out.raw("leaves", &leaves);
         }

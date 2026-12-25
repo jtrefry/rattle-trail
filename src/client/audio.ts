@@ -241,6 +241,11 @@ export function createAudio() {
       if (muted || (fast<=0 && !far)) return;
       (far ||= makeFarAudio(ensure())).wind(fast);
     },
+    /** Air goes through a hose that this hiker holds. */
+    flow(on: boolean) {
+      if (muted || (!on && !far)) return;
+      (far ||= makeFarAudio(ensure())).flow(on);
+    },
     /** A stone ring, from 0 to 1. */
     hum(loud: number) {
       if (muted || (loud<=0 && !far)) return;

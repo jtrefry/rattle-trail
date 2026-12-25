@@ -44,6 +44,9 @@ export interface Actor extends Omit<SnakeActor, "group" | "targetX" | "targetZ">
   flax?: THREE.InstancedMesh;
   /** Where the staff stands on the trail. */
   plant?: { last: THREE.Vector3; tip: THREE.Vector3; phase: number } | null;
+  /** Where a hose joins their tank. `hose.ts` fits it. */
+  valve?: THREE.Object3D | null;
+  crouch?: number;
   /** The cast line, and when it last changed. */
   tackle?: { group: THREE.Group; wire: THREE.Line; float: THREE.Object3D; wave: THREE.Object3D } | null;
   lastLine?: Line | null;

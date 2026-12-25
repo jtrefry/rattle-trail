@@ -880,6 +880,8 @@ struct Parcel {
     z: f64,
     what: String,
     name: String,
+    /// This player left it.
+    own: bool,
 }
 
 #[derive(Schema)]

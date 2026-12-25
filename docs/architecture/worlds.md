@@ -67,6 +67,7 @@ The few things that are easier to work out than to list are functions, one for e
 | `dials(now)` | Numbers the page needs to draw the hour: how high the sun is, how deep the snow |
 | `full(source, used, now)` | Whether a source of air has filled again |
 | `creature(which, now)` | Where a creature is |
+| `high(which, now)` | How far above the ground it is, for one that flies |
 
 They depend on the clock alone, so nothing has to be saved or sent between players, and a test can ask about any hour.
 
@@ -79,6 +80,8 @@ A few things do not follow from the clock, because players change them: which be
 | `tend(game)` | Go on with it: twice a second, and ten times while this answers true |
 | `marks(game, key)` | What has changed, for the page to draw |
 | `felt(game)` | The dials again, with what players have done about them. On Umbra an ending calls the sun back early. The page and the rules for moments read this one |
+
+Two words are taken in every world, and never reach a world's `play`: `along`, to go along with a creature, and `air`, to share air by a hose.
 
 These are a `match`, not function pointers, because Rattle proves that the server never panics, and it cannot see through a pointer in a `static`.
 
@@ -124,6 +127,29 @@ Moment {
 - `shown` names the thing or creature that the player is looking at, if there is no scene. A test finds words that say something happens when nothing does.
 
 An `id` is saved with every player who had that moment. Never change one.
+
+### Going along with a creature
+
+`rides.rt` moves whoever goes along, ends it, and keeps them safe. A world says the rest, in `rides`:
+
+```rust
+Ride {
+    which: 0,
+    act: "Walk under the Pacer",
+    says: "Under the Pacer",
+    reach: 6.0,
+    places: &[(0.0, 0.9), (0.45, -0.8), (-0.45, -0.8), (0.0, 2.4)],
+    hangs: None,
+    gives: &[Gift::Shade, Gift::Warmth],
+}
+```
+
+- `places` are meters to the creature's left, and ahead of its middle. There is room for one hiker in each.
+- `hangs` is for a creature that flies: how many meters below it they hang.
+- `gives` is what it does for them. A rule that must know asks `player.given(Gift::Shade)`.
+- **Its path must be safe for a whole year of the world,** on ground that holds, and near enough to walk home from. The tests in `rides.rt` go along with every creature at every hour. Plant nothing where it walks: `scatter`, then leave out whatever is `in_the_way(&roads(site, &WORLD), thing)`.
+
+On the page, `src/client/company.ts` puts the hiker beside the creature as it is drawn, with the camera and the feet in step. A painter that draws a creature with something to hold on to returns it as `tail`.
 
 ### Things that last
 
@@ -304,6 +330,10 @@ A practice server can start at any moment of any world's year, with `TRAIL_AT="v
 - A guest gets home as everybody does, but no way back. Their visit counts under `guested` and not under `visits`, so no shortcut opens, and there is no pay for first steps. They cannot take a tonic's ingredient from there.
 - The last ring refuses a guest, even one with the vial in hand. The rope comes back empty.
 - Both are paid when the guest is home after a minute of real walking, and the guide is still playing. The most for one day is five times each, and twice for the same two people. Two tabs of one account cannot tie on to each other.
+
+**Sharing air** is in `hose.rt`, and drawn by `src/client/hose.ts`. It comes off by itself as soon as one of the two is too far away, bitten three times, a snake, or on no trip. `leave` takes it off before a player is gone, so that the giver is thanked all the same.
+
+**What players leave** for each other is in `pack.rt`, and drawn by `src/client/left.ts`. The thanks for it are in `thanks.rt`. They wait in the store until whoever left it comes back.
 
 **How many are there:** each stone shows how many people are on its world. A person in two tabs counts once, and nothing says who.
 

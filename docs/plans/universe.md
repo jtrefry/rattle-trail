@@ -96,8 +96,8 @@ These rules are the same on every world. The numbers are in [`kit.rt`](../../ser
 **You can make it last.** This is what a good explorer learns:
 
 - **Every world has a natural source of air**, and finding it is the first skill you learn there.
-- **Share.** Stand together and pass the hose. It takes from one and gives to the other, and it is the kindest thing one player can do for another.
-- **Cache a tank.** Leave one on the trail for the way back. Other people can find it. Most will leave it.
+- **Share.** Stand together and pass the hose. It takes from one and gives to the other, and it is the kindest thing one player can do for another. It stops by itself while the giver can still walk home, with 15 seconds to spare.
+- **Cache a tank.** Leave one on the trail for the way back. Other people can find it. Most will leave it. Only somebody with room for half of it can take it, and one player can have eight things lying about at once. Whoever left it is thanked when it is taken, or when they next come back.
 - **Base Camp is free.** The air close to the ring always fills your tank.
 
 **If it runs out,** nobody dies. The edges go dark, the mask pulls its cord, and you wake up in the valley on your back beside the ring. You keep the best few of your finds, by the same rule as three bites. **The rest stay in your pack where you fell**, and are still there on your next trip, if you can reach them.

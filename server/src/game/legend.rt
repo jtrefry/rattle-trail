@@ -699,6 +699,7 @@ impl Game {
             self.send(key, out.finish());
         }
         self.resume_trip(key);
+        self.give_thanks(key);
     }
 
     /// Count a deed: pay for it, and move every contract and feat it touches.

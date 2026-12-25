@@ -290,7 +290,9 @@ impl Parcel {
 }
 
 /// The least it takes to be thanked for helping, each day, by one person.
-const THANKS: f64 = 3.0;
+pub const THANKS: f64 = 3.0;
+/// How many things one player can have lying about, waiting for somebody.
+pub const LEFT_AT_ONCE: usize = 8;
 
 impl Player {
     /// How many finds the pack holds with what is in it now.
@@ -410,10 +412,16 @@ impl Game {
     /// Leave something here for whoever comes next.
     pub fn leave_parcel(&mut self, key: Key, what: &str) {
         let now = self.now;
-        let Some(player) = self.player_mut(key).filter(|player| player.hiker()) else { return };
+        let Some(account) = self.player(key).filter(|player| player.hiker()).map(|player| player.account.clone()) else { return };
+        if self.parcels.iter().filter(|parcel| parcel.from == account).count() >= LEFT_AT_ONCE {
+            return self.notice(key, "You have left eight things already. Give somebody time to find them");
+        }
+        let Some(player) = self.player_mut(key) else { return };
         let at = player.b.at;
         if what == "tank" {
-            let Some(trip) = player.trip.as_mut().filter(|trip| trip.air > super::trip::TANK + 10.0) else {
+            // What is left must do for the way home, because a stranger may take the rest.
+            let least = super::trip::TANK + 10.0 + player.way_home(at);
+            let Some(trip) = player.trip.as_mut().filter(|trip| trip.air > least) else {
                 return self.notice(key, "You need the air you have");
             };
             trip.air -= super::trip::TANK;
@@ -444,7 +452,13 @@ impl Game {
         let Some(player) = self.player(key).filter(|player| player.hiker()) else { return };
         let at = player.b.at;
         let Some(parcel) = self.parcels.iter().find(|parcel| parcel.id == id && dist(parcel.at(), at) < REACH).cloned() else { return };
-        if parcel.what != "tank" {
+        if parcel.what == "tank" {
+            // Without room for half of it, most of the air would be lost.
+            let room = self.player(key).and_then(|player| player.trip.as_ref()).map_or(0.0, |trip| trip.most - trip.air);
+            if room < super::trip::TANK / 2.0 {
+                return self.notice(key, "Your own tanks are nearly full. Leave it for somebody who needs it");
+            }
+        } else {
             let room = self.player_mut(key).map_or(false, |player| stow(&mut player.run.pack, &parcel.what));
             if !room {
                 return self.notice(key, "Your pack has no room for it");
@@ -460,14 +474,14 @@ impl Game {
             self.keep_profile(&account, &profile);
         }
         self.keep_parcels();
-        self.notice(key, &format!("{} left this", parcel.name));
-        if let Some(helper) = self.players.iter().find(|player| player.account == parcel.from).map(|player| player.key) {
-            self.thank(helper, key, "Somebody needed what you left");
-        }
+        let own = self.player(key).map_or(false, |player| player.account == parcel.from);
+        self.notice(key, &if own { "Just where you left it".to_owned() } else { format!("{} left this, for whoever needed it", parcel.name) });
+        self.thank_for(&parcel, key);
     }
 
     /// The parcels in sight, as a field of a view.
-    pub fn parcels_json(&self, at: Pt) -> String {
+    pub fn parcels_json(&self, player: &Player) -> String {
+        let at = player.b.at;
         let rows: Vec<String> = self
             .parcels
             .iter()
@@ -479,6 +493,7 @@ impl Game {
                 out.num("z", parcel.z);
                 out.str("what", &parcel.what);
                 out.str("name", &parcel.name);
+                out.bool("own", parcel.from == player.account);
                 out.finish()
             })
             .collect();

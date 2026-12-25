@@ -53,6 +53,7 @@ pub mod swaps;
 pub mod swoop;
 pub mod talk;
 pub mod terrain;
+pub mod thanks;
 pub mod tracking;
 pub mod trail;
 pub mod trip;

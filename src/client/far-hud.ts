@@ -111,7 +111,7 @@ export function setupFar({send,audio,realm,expect,look,item,say}: Tools) {
 
   function drawPack(you: You) {
     const pack=you.legend?.pack ?? [], other=friend(), stove=atRange(you) && !you.there;
-    const spare=you.there?.gauge && you.there.gauge.air>you.there.gauge.tank+10;
+    const gauge=you.there?.gauge, spare=gauge && gauge.air>gauge.tank+10+gauge.home;
     const ails=(one: { health?: You["health"] } | undefined)=>one?.health?.ails.map(ail=>TROUBLES[ail.kind].medicine) ?? [];
     const key=JSON.stringify([pack,you.legend?.bundle,other?.id,ails(you),ails(other),stove,spare,Boolean(you.there)]);
     if ($("carried").dataset.key===key) return;
@@ -170,7 +170,8 @@ export function setupFar({send,audio,realm,expect,look,item,say}: Tools) {
       label("chance",chance ? chance.act : undefined);
       $("chance").style.setProperty("--done",String(chance?.done ?? 0));
       const parcel=parcelNear();
-      label("take",parcel && "Take "+(parcel.what==="tank" ? "the tank" : item(parcel.what)?.name ?? "it")+" · from "+parcel.name);
+      const what=parcel && (parcel.what==="tank" ? "tank" : item(parcel.what)?.name.toLowerCase() ?? "thing");
+      label("take",parcel && (parcel.own ? "Take back your "+what : "Take the "+what+" · from "+parcel.name));
       $("stir").hidden=!(you.role==="hiker" && !you.there && !you.cellar && atRange(you) && you.legend?.bundle.length);
       doors.draw(you);
       if (you.there || !you.ring || you.role!=="hiker") outfitter.leave();
@@ -196,14 +197,19 @@ export function setupFar({send,audio,realm,expect,look,item,say}: Tools) {
         audio.shake(.03+.4*(1-Math.min(1,gap/HEARD))**2,Math.sin(yaw-Math.atan2(you.x-glider.x,you.z-glider.z)));
       }
       audio.wind(you.flight ? Math.hypot(you.flight.ahead,you.flight.climb) : 0);
+      audio.flow(Boolean(you.hose));
       const world=realm(), rings=you.there ? (world?.rings ?? []) : you.ring ? [[RING.x,RING.z] as const] : [];
       const away=Math.min(Infinity,...rings.map(([x,z])=>Math.hypot(you.x-x,you.z-z)));
       audio.hum(Math.max(0,1-away/16)*(seen && ringHears(you,seen) ? 1 : .22));
     },
-    quiet() { audio.breathe(null); audio.hum(0); audio.wind(0); $("gauge").hidden=true; },
+    quiet() { audio.breathe(null); audio.hum(0); audio.wind(0); audio.flow(false); $("gauge").hidden=true; },
     reached,
-    /** Whoever carries this player along, and how to stop. */
-    company:(you: You)=>sayCompany(realm(),you.along),
+    /** Whoever carries this player along or shares air with them, and how that ends. */
+    company(you: You) {
+      const {hose}=you, friend=hose && seen?.hikers.find(one=>one.id===hose.to)?.name;
+      if (hose) return hose.gives ? "Your air goes to "+(friend ?? "a friend")+" · Stay close" : (friend ?? "A friend")+" shares air with you · Stay close";
+      return sayCompany(realm(),you.along);
+    },
     /** What a hiker should know about a rattle. */
     rattles(you: You,view: View) {
       if (you.role!=="hiker") return "";

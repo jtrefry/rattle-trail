@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: MIT
 
 // Sounds that go on for as long as they are needed: a hiker breathing from a
-// tank, the hum of a stone ring, and the air that goes by in a glide.
+// tank, air that goes through a hose, the hum of a stone ring, and the air that
+// goes by in a glide.
 
 export function makeFarAudio(ctx: AudioContext) {
   const noise=ctx.createBuffer(1,ctx.sampleRate*2,ctx.sampleRate), data=noise.getChannelData(0);
@@ -10,6 +11,7 @@ export function makeFarAudio(ctx: AudioContext) {
   let breath: { source: AudioBufferSourceNode; band: BiquadFilterNode; level: GainNode } | null=null;
   let hum: { voices: OscillatorNode[]; level: GainNode } | null=null;
   let rush: { source: AudioBufferSourceNode; band: BiquadFilterNode; level: GainNode } | null=null;
+  let hiss: { sources: AudioScheduledSourceNode[]; level: GainNode } | null=null;
   let turn=0, last=0;
 
   function startNoise() {
@@ -60,6 +62,30 @@ export function makeFarAudio(ctx: AudioContext) {
       rush.level.gain.setTargetAtTime(Math.min(.16,.007*fast)*gust,ctx.currentTime,.2);
       rush.band.frequency.setTargetAtTime(260+55*fast*gust,ctx.currentTime,.2);
     },
+    /** Air goes across from one tank to another: a click of the valve, and a soft hiss that comes and goes. */
+    flow(on: boolean) {
+      const now=ctx.currentTime;
+      if (on===Boolean(hiss)) return;
+      const click=new AudioBufferSourceNode(ctx,{buffer:noise}), ring=new BiquadFilterNode(ctx,{type:"bandpass",frequency:on ? 2600 : 1700,Q:9}), knock=new GainNode(ctx,{gain:.5});
+      knock.gain.exponentialRampToValueAtTime(.001,now+.07);
+      click.connect(ring).connect(knock).connect(ctx.destination);
+      click.start(now,Math.random(),.08);
+      if (!on) {
+        hiss!.level.gain.setTargetAtTime(0,now,.06);
+        for (const source of hiss!.sources) source.stop(now+.5);
+        hiss=null;
+        return;
+      }
+      const source=new AudioBufferSourceNode(ctx,{buffer:noise,loop:true}), high=new BiquadFilterNode(ctx,{type:"bandpass",frequency:4200,Q:.7}), level=new GainNode(ctx,{gain:0});
+      // It swells as often as the hose is seen to.
+      const swell=new OscillatorNode(ctx,{frequency:1.65}), much=new GainNode(ctx,{gain:.009});
+      source.connect(high).connect(level).connect(ctx.destination);
+      swell.connect(much).connect(level.gain);
+      level.gain.setTargetAtTime(.02,now+.05,.12);
+      source.start(now+.05);
+      swell.start(now+.05);
+      hiss={sources:[source,swell],level};
+    },
     /** From 0 to 1. */
     hum(loud: number) {
       if (loud<=0) {
@@ -70,6 +96,6 @@ export function makeFarAudio(ctx: AudioContext) {
       hum??=startHum();
       hum.level.gain.setTargetAtTime(.05*loud,ctx.currentTime,.5);
     },
-    silence() { this.breathe(null); this.hum(0); this.wind(0); },
+    silence() { this.breathe(null); this.hum(0); this.wind(0); this.flow(false); },
   };
 }

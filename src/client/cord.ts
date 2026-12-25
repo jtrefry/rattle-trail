@@ -9,8 +9,8 @@ const LONG=20, ROUND=7;
 
 export interface Cord {
   mesh: THREE.Mesh<THREE.BufferGeometry, THREE.Material>;
-  /** Lay it along a line. `at` sets `out` to the point this far along it, from 0 to 1. */
-  lay(at: (along: number,out: THREE.Vector3) => void): void;
+  /** Lay it along a line. `at` sets `out` to the point this far along it, from 0 to 1. It may be as `thick` as it is now. */
+  lay(at: (along: number,out: THREE.Vector3) => void,thick?: (along: number) => number): void;
 }
 
 /** `thick` is how far it is from the middle to the skin, in meters, all the way along. */
@@ -32,14 +32,14 @@ export function makeCord(look: THREE.Material,thick: (along: number) => number):
   mesh.frustumCulled=false;
   const line=Array.from({length:LONG+1},()=>new THREE.Vector3());
   const way=new THREE.Vector3(), side=new THREE.Vector3(), over=new THREE.Vector3(), out=new THREE.Vector3();
-  return {mesh,lay(at) {
+  return {mesh,lay(at,now=thick) {
     line.forEach((point,i)=>at(i/LONG,point));
     line.forEach((point,i)=>{
       way.copy(line[Math.min(LONG,i+1)]!).sub(line[Math.max(0,i-1)]!).normalize();
       // Any direction across it will do, if the next one is nearly the same.
       side.set(Math.abs(way.y)>.94 ? 1 : 0,Math.abs(way.y)>.94 ? 0 : 1,0).cross(way).normalize();
       over.crossVectors(way,side);
-      const wide=thick(i/LONG);
+      const wide=now(i/LONG);
       for (let k=0;k<=ROUND;k++) {
         const turn=2*Math.PI*k/ROUND, n=i*(ROUND+1)+k;
         out.copy(side).multiplyScalar(Math.cos(turn)).addScaledVector(over,Math.sin(turn));

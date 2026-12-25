@@ -1310,6 +1310,8 @@ export interface Parcel {
   z: number;
   what: string;
   name: string;
+  /** This player left it. */
+  own: boolean;
 }
 
 /** Send its `what` back with `play`, and the number of a choice, or 0. */
@@ -2164,7 +2166,7 @@ const types: Record<string, Shape> = {
   Door: {"type":"object","properties":{"to":{"type":"string"},"name":{"type":"string"},"open":{"type":"boolean"},"here":{"type":"number"},"kit":{"anyOf":[{"type":"boolean"},{"type":"null"}]}},"required":["to","name","open","here"]},
   Company: {"type":"object","properties":{"id":{"type":"string"},"name":{"type":"string"},"part":{"$ref":"Part"},"tied":{"type":"boolean"},"at":{"anyOf":[{"$ref":"Spot"},{"type":"null"}]}},"required":["id","name","part","tied"]},
   Part: {"type":"string","enum":["guide","guest"]},
-  Parcel: {"type":"object","properties":{"id":{"type":"number"},"x":{"type":"number"},"z":{"type":"number"},"what":{"type":"string"},"name":{"type":"string"}},"required":["id","x","z","what","name"]},
+  Parcel: {"type":"object","properties":{"id":{"type":"number"},"x":{"type":"number"},"z":{"type":"number"},"what":{"type":"string"},"name":{"type":"string"},"own":{"type":"boolean"}},"required":["id","x","z","what","name","own"]},
   Leavable: {"type":"object","properties":{"what":{"type":"string"},"open":{"type":"boolean"},"words":{"type":"string"},"choices":{"type":"array","items":{"type":"string"}}},"required":["what","open","words","choices"]},
   Adrift: {"type":"object","properties":{"id":{"type":"number"},"from":{"$ref":"Spot"},"to":{"$ref":"Spot"},"age":{"type":"number"},"lasts":{"type":"number"},"look":{"anyOf":[{"type":"string"},{"type":"null"}]}},"required":["id","from","to","age","lasts"]},
   Chance: {"type":"object","properties":{"id":{"type":"string"},"act":{"type":"string"},"done":{"anyOf":[{"type":"number"},{"type":"null"}]}},"required":["id","act"]},

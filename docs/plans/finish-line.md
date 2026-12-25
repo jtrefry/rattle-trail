@@ -115,6 +115,11 @@ The first build left these out because the plan described the fun and not the ru
 
 Some creatures carry a player: under a Pacer, behind a Drifter, in a Hauler's footprints, among Tappers. Within reach, one button starts it, and any step ends it. The player moves with the creature, and gets what it gives: shade, warmth, speed, a safe path, or light.
 
+- **It never takes anybody too far.** A creature lets go while there is still air to walk home, and does not take somebody whose air is too short for its way.
+- **It never goes through anything.** Nothing solid grows where a creature walks.
+- **In a herd, a friend joins the one that already has company.** A Drifter takes only hikers with free hands.
+- **Its path stays near home,** so the paths are a little shorter than they were: a Drifter goes round once for each breath of the forest, and Haulers graze in a loop 26 meters wide each way in summer.
+
 ### The flare, on Vesper
 
 - It comes by the clock, twice in each swing of the light, at uneven moments, so that anybody can work it out and nobody has to be told.
@@ -133,7 +138,7 @@ What a player plants, builds, carves, or leaves is kept with the world, by the s
 
 ### Sharing air
 
-Two hikers within 2 meters, one button. Air flows from the fuller tank to the emptier until they are equal, or one steps away. Both see the hose. It pays the giver, with the daily limit for each pair.
+Two hikers within 2 meters, one button. Air flows from the fuller tank to the emptier until they are equal, or one steps away. Both see the hose. It pays the giver, with the daily limit for each pair. The button is there when one has at least 12 seconds more air than the other, and five seconds that go across earn the thanks. **It never takes what the giver needs to walk home, and 15 seconds more.** Then it stops by itself, and says why.
 
 ### Echoes, whispers, and lamps
 

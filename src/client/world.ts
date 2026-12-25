@@ -70,6 +70,9 @@ import type { Going, Seat } from "./company.ts";
 import { branchAt, carrySail, follower, letFall, lightness, openAir, poseCarrier, poseClimber, poseFlyer, poseGlider, poseLeap, poseRoll, settleGlider, slingSail } from "./glide.ts";
 import type { Glider, Sail, Sky } from "./glide.ts";
 import { drawRopes } from "./rope.ts";
+import { makeHoses } from "./hose.ts";
+import type { Actor } from "./actor.ts";
+import { drawLeft } from "./left.ts";
 import type { SnakePose } from "./snake.ts";
 
 /** What is drawn: the player, and what they see. */
@@ -239,6 +242,8 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(wha
   }
   const growLasting = drawLasting(scene,world=>world==="valley" ? VALLEY_KEEPERS : PAINTERS[world]?.lasting ?? {},
     (x,z)=>(underfoot.height ?? groundHeight)(x,z),reduceMotion);
+  const lieAbout = drawLeft(scene,(x,z)=>(underfoot.height ?? groundHeight)(x,z));
+  const joinTanks = makeHoses(scene);
   const nearProps = valleyProps(forest.surface,scene,floorHeight);
   const heldPick = makePick();
   heldPick.visible = false;
@@ -485,6 +490,12 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(wha
     }
     bodies.packs.begin(you.there,camera);
     if (state) syncActors(scene, actors, avatars, clips, state, dt, frame, shadow, gear,camera,bodies,far.seat,far.cast);
+    if (you) {
+      const sharing=[you,...state.view.hikers].flatMap(({id,hose})=>hose?.gives ? [[actors.get(id),actors.get(hose.to)] as const] : []);
+      joinTanks(sharing.flatMap(([giver,taker])=>giver && taker ? [[giver,taker] as [Actor, Actor]] : []),
+        (x,z)=>(underfoot.height ?? groundHeight)(x,z),reduceMotion ? 0 : frame,dt);
+      lieAbout(you.parcels ?? [],reduceMotion ? 0 : frame,dt);
+    }
     const wall = viewMode === "high" ? null : atTheWall(you);
     if (wall != null && !onRope) {
       // Look at the rope with their own eyes, or over their shoulder, and not through the rock.
