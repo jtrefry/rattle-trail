@@ -222,7 +222,8 @@ export const sailTree=(seed: number): Model=>()=>{
   tree.userData.fixed=.16;
   tree.userData.far=build(one,seed,"far");
   tree.userData.casts=build(one,seed,"shade");
-  tree.userData.shadeTo=27;
+  // The light reaches 35 meters. A trunk that begins to throw a shadow nearer than that would draw a line over the ground at once.
+  tree.userData.shadeTo=phone ? 33 : 40;
   if (phone) Object.assign(tree.userData,{plainFrom:22,farther:build(one,seed,"farther"),faintFrom:40});
   return tree;
 };
