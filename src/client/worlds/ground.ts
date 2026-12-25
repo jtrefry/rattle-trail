@@ -43,13 +43,13 @@ export interface Shade { x: number; z: number; wide: number; dark: number }
 
 /** A square of ground, in meters. */
 export const TILE=48;
-/** Into how many parts its shape divides, the shares of its pictures, and its trails and shadows. */
-const CELLS=40, SHARES=96, WEAR=192;
+/** Into how many parts the shares of its pictures divide, and its trails and shadows. */
+const SHARES=96, WEAR=192;
 /** How far those pictures reach over the edge of the square, in meters, so that no seam shows. */
 const OVER=1, ACROSS=TILE+2*OVER;
 
-/** Everything that the squares of one world share. */
-export function makeSoil(painter: Painter & { ground: Ground }) {
+/** Everything that the squares of one world share. `cells` is into how many parts the shape of one divides. */
+export function makeSoil(painter: Painter & { ground: Ground },cells: number) {
   const {ground,soil,under}=painter, all=[...ground.layers,ground.trail], count=ground.layers.length;
   const height=(x: number,z: number)=>painter.height(x,z)-(under?.(x,z) ?? 0);
   const uniforms={
@@ -111,8 +111,8 @@ export function makeSoil(painter: Painter & { ground: Ground }) {
 
   /** Build one square. `trails` and `shades` may be more than touch it. */
   function tile(i: number,j: number,trails: readonly (readonly [number, number, number, number])[],shades: readonly Shade[]) {
-    const x0=i*TILE, z0=j*TILE, shape=new THREE.PlaneGeometry(TILE,TILE,CELLS,CELLS).rotateX(-Math.PI/2);
-    const at=shape.attributes.position!, normal=shape.attributes.normal!, side=TILE/CELLS, way=new THREE.Vector3(), slope=new Float32Array(at.count), tint=new Float32Array(3*at.count), color=new THREE.Color();
+    const x0=i*TILE, z0=j*TILE, shape=new THREE.PlaneGeometry(TILE,TILE,cells,cells).rotateX(-Math.PI/2);
+    const at=shape.attributes.position!, normal=shape.attributes.normal!, side=TILE/cells, way=new THREE.Vector3(), slope=new Float32Array(at.count), tint=new Float32Array(3*at.count), color=new THREE.Color();
     for (let n=0;n<at.count;n++) {
       const x=at.getX(n)+x0+TILE/2, z=at.getZ(n)+z0+TILE/2;
       at.setY(n,height(x,z));
@@ -129,9 +129,9 @@ export function makeSoil(painter: Painter & { ground: Ground }) {
 
     const share=[0,0,0,0], lies=new Uint8Array(4*SHARES*SHARES);
     for (let v=0;v<SHARES;v++) for (let u=0;u<SHARES;u++) {
-      const east=ACROSS*(u+.5)/SHARES-OVER, south=ACROSS*(1-(v+.5)/SHARES)-OVER, n=4*(v*SHARES+u), cell=(meters: number)=>THREE.MathUtils.clamp(Math.round(meters/side),0,CELLS);
+      const east=ACROSS*(u+.5)/SHARES-OVER, south=ACROSS*(1-(v+.5)/SHARES)-OVER, n=4*(v*SHARES+u), cell=(meters: number)=>THREE.MathUtils.clamp(Math.round(meters/side),0,cells);
       share.fill(0);
-      ground.shares(x0+east,z0+south,slope[cell(south)*(CELLS+1)+cell(east)]!,share);
+      ground.shares(x0+east,z0+south,slope[cell(south)*(cells+1)+cell(east)]!,share);
       const sum=Math.max(.001,share[0]!+share[1]!+share[2]!+share[3]!);
       for (let k=0;k<4;k++) lies[n+k]=255*Math.max(0,share[k]!)/sum;
     }

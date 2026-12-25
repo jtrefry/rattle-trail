@@ -84,7 +84,7 @@ export function growCover(layers: Cover[],height: Painter["height"],onTrail: (x:
       mesh.receiveShadow=true;
       // The camera goes through it.
       mesh.raycast=()=>{};
-      mesh.count=0;
+      mesh.name="cover"; mesh.count=0;
       mesh.setColorAt(0,new THREE.Color(1,1,1));
       mesh.geometry.setAttribute("seen",new THREE.InstancedBufferAttribute(new Float32Array(most),1));
       group.add(mesh);

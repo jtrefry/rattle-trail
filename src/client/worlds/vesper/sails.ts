@@ -108,11 +108,11 @@ function build({trunk,top,bow,sails}: Tree,seed: number,fine: boolean): THREE.Gr
   const tree=new THREE.Group(), wood: THREE.BufferGeometry[]=[], roll=(use: number)=>speck(use,seed*31);
   /** Where the trunk is at this height. */
   const mast=(y: number): [number, number, number]=>[-.05*Math.sin(y*.9)-.02*y,y,bow*Math.sin(Math.PI*Math.min(1,y/top)*.9)*.9];
-  wood.push(silver([[0,-.35,0],mast(top*.12),mast(top*.3),mast(top*.55),mast(top*.8),mast(top)],trunk,.035,fine ? 7 : 4,fine ? 11 : 5));
+  wood.push(silver([[0,-.35,0],mast(top*.12),mast(top*.3),mast(top*.55),mast(top*.8),mast(top)],trunk,.035,fine ? 7 : 4,fine ? 10 : 5));
   // Roots, that hold on to a planet where the wind never stops.
-  if (fine) for (let i=0;i<6;i++) {
-    const turn=i*1.05+.5*roll(i), bend=turn+(roll(i+50)-.5)*1.5, long=(.8+.9*roll(i+9))*trunk*4.6, x=Math.sin(turn), z=Math.cos(turn);
-    wood.push(silver([[.1*trunk*x,trunk*3.2,.1*trunk*z],[trunk*1.15*x,trunk*1.05,trunk*1.15*z],[long*.55*x,.1*trunk,long*.55*z],[long*(.4*x+.6*Math.sin(bend)),-.12,long*(.4*z+.6*Math.cos(bend))]],trunk*.62,.03,4,5));
+  if (fine) for (let i=0;i<5;i++) {
+    const turn=i*1.257+.5*roll(i), bend=turn+(roll(i+50)-.5)*1.5, long=(.8+.9*roll(i+9))*trunk*4.6, x=Math.sin(turn), z=Math.cos(turn);
+    wood.push(silver([[.1*trunk*x,trunk*3.2,.1*trunk*z],[trunk*1.15*x,trunk*1.05,trunk*1.15*z],[long*.55*x,.1*trunk,long*.55*z],[long*(.4*x+.6*Math.sin(bend)),-.12,long*(.4*z+.6*Math.cos(bend))]],trunk*.64,.03,4,4));
   }
   for (const {at:[x,y,z],tall,wide} of sails) {
     // The foot of the leaf.
@@ -121,12 +121,12 @@ function build({trunk,top,bow,sails}: Tree,seed: number,fine: boolean): THREE.Gr
     // Its own pole, if the trunk is not in front of it.
     const pole=(v: number): [number, number, number]=>Math.abs(z-mast(y)[2])>.6 ? [x-.16-.02*tall*v,y+tall*v*.94,z] : mast(y+tall*v);
     if (Math.abs(z-mast(y)[2])>.6) wood.push(silver([[x-.04,y+.05,z],pole(.3),pole(.7),pole(1)],trunk*.36,.02,fine ? 5 : 3,fine ? 6 : 3));
-    const pairs=fine ? 6 : 3;
+    const pairs=fine ? Math.round(1+wide) : wide>2.5 ? 3 : 2;
     for (let i=0;i<pairs;i++) for (const side of [-1,1]) {
       const v=.05+.68*(i+.35*roll(i*7+side+3))/pairs, end=Math.min(.97,v+.2+.1*roll(i+side*3+40)), foot=pole(v), out=side*.43*wide*broad(end)*(.8+.3*roll(i*5+side+70));
       // It sets out sideways, and then remembers where the light is.
       const tip: [number, number, number]=[foot[0]-.34-.25*roll(i+side*11+90),y+tall*end,z+out], mid: [number, number, number]=[foot[0]-.3,y+tall*(v*.62+end*.38)-.12,foot[2]+(tip[2]-foot[2])*(.5+.12*roll(i+side*5+33))];
-      wood.push(silver([foot,mid,tip],trunk*(.31-.03*i),.01,3,fine ? 5 : 2));
+      wood.push(silver([foot,mid,tip],trunk*(.31-.03*i),.01,3,fine ? 4 : 2));
       if (!fine) continue;
       // Twigs, most of them bare for ever.
       const twig=(share: number,climb: number,long: number)=>{
@@ -134,7 +134,7 @@ function build({trunk,top,bow,sails}: Tree,seed: number,fine: boolean): THREE.Gr
         wood.push(silver([a,[a[0]-.16*long,a[1]+climb*.5,a[2]+side*long*.6],[a[0]-.1*long,a[1]+climb*1.2,a[2]+side*long*.85]],trunk*.1,.006,3,2));
       };
       twig(-.06,.7*tall/6,.32*wide/4);
-      if (i%2) twig(.3,-.22*tall/6,.5*wide/4);
+      if (i%2 && wide>3.5) twig(.3,-.22*tall/6,.5*wide/4);
     }
   }
   // Branches that lost their leaves, low down.

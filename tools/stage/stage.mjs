@@ -5,7 +5,8 @@
 // for whoever paints a world, and for the tests that look at one.
 //   node tools/stage/stage.mjs SERVER WORLD FOLDER NAME:X,Z,YAW[,PITCH[,PHASE[,UP]]]...
 // SERVER is a practice server that runs, such as http://localhost:8787, and is
-// asked only what stands where. `--size 390x844` is a phone.
+// asked only what stands where. `--phone` draws what a phone does, and `--costs`
+// says which things have the most triangles.
 import {mkdirSync,writeFileSync} from "node:fs";
 import {join} from "node:path";
 import {fileURLToPath} from "node:url";
@@ -25,12 +26,12 @@ export async function asking(server) {
 }
 
 /** Open a stage. `realm(id)` says what stands in a world, as `GET /worlds/{id}` does, and `lost` names files that must not be found. */
-export async function openStage({realm,width=1440,height=900,lost=[],args=[]}) {
+export async function openStage({realm,phone=false,width=phone ? 390 : 1440,height=phone ? 844 : 900,lost=[],args=[]}) {
   const {outputFiles:[script]}=await build({entryPoints:[join(root,"tools/stage/stage.ts")],bundle:true,format:"iife",write:false,logLevel:"warning",plugins:[ourSnake]});
   const files=await serve(async path=>path==="/" ? '<style>body{margin:0}canvas{display:block;width:100vw;height:100vh}</style><canvas></canvas><script src="/stage.js"></script>'
     : path==="/stage.js" ? script.contents : path.startsWith("/worlds/") ? JSON.stringify(await realm(path.slice(8)))
     : lost.includes(path) ? null : from(join(root,"public"),path));
-  const page=await openPage(files.url,{width,height,args});
+  const page=await openPage(files.url,{width,height,phone,args});
   while (!await page.run("Boolean(window.stage)")) await new Promise(resolve=>setTimeout(resolve,50));
   return {...page,
     close() { page.close(); files.close(); },
@@ -41,9 +42,8 @@ export async function openStage({realm,width=1440,height=900,lost=[],args=[]}) {
 }
 
 if (process.argv[1]===fileURLToPath(import.meta.url)) {
-  const words=process.argv.slice(2), at=words.indexOf("--size"), [width,height]=at<0 ? [1440,900] : words.splice(at,2)[1].split("x").map(Number);
-  const [server,world,folder,...spots]=words;
-  const stage=await openStage({width,height,realm:await asking(server)});
+  const has=word=>process.argv.includes(word), [server,world,folder,...spots]=process.argv.slice(2).filter(word=>!word.startsWith("--"));
+  const stage=await openStage({phone:has("--phone"),realm:await asking(server)});
   mkdirSync(folder,{recursive:true});
   await stage.enter(world);
   for (const spot of spots) {
@@ -52,6 +52,7 @@ if (process.argv[1]===fileURLToPath(import.meta.url)) {
     writeFileSync(join(folder,name+".png"),await stage.picture());
     const {calls,triangles,pictures}=await stage.run("stage.cost()");
     console.log(`${name}: ${calls} calls, ${triangles} triangles, ${pictures} pictures`);
+    if (has("--costs")) console.log((await stage.run("stage.costly()")).join("\n"));
   }
   if (stage.errors.length) console.log([...new Set(stage.errors)].join("\n"));
   stage.close();

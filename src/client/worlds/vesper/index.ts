@@ -22,7 +22,7 @@ const X=6000;
 const STAIR={x:X-420,z:-50}, STEPS=9, STEP_WIDE=1.5, ICE={x:X+420,z:60};
 /** Where the melted ice comes to rest, between the ring and the sun. */
 const LAKE={x:X-42,z:-15,level:-.22}, WOOD={x:X-95,z:45};
-const WARM=new THREE.Color(1.5,1.12,.86), GLASS=new THREE.Color(0x3e6f86), MUD=new THREE.Color(0x4a3438);
+const WARM=new THREE.Color(1.35,1.02,.8), GLASS=new THREE.Color(0x3e6f86), MUD=new THREE.Color(0x4a3438);
 
 /** From 0 on dry land to 1 in the lake. */
 const wet=(x: number,z: number)=>1-rise(.7,1.12,Math.hypot((x-LAKE.x)/31,(z-LAKE.z)/11.5)+.18*noise(x/6,z/6));
@@ -61,7 +61,7 @@ export const vesper: Painter={
   // The pictures have their own colors. This is what the place does to them.
   soil(x,z,color) {
     const east=x-X+22*noise(x/30,z/30), away=Math.hypot(x-STAIR.x,z-STAIR.z), water=wet(x,z), ice=glassy(x,z);
-    color.setScalar(1.3).lerp(WARM,rise(110,330,-east));
+    color.setScalar(1.12).lerp(WARM,rise(110,330,-east));
     if (away<STEPS*STEP_WIDE) color.setHex(away%STEP_WIDE<.22 ? 0x6b4030 : 0xe09a70);
     if (water) color.lerp(MUD,rise(-.05,.3,water));
     if (ice) color.lerp(GLASS,ice);
@@ -81,10 +81,12 @@ export const vesper: Painter={
     seats() {
       const one=new THREE.Group(), dent=matte(0x3f2f2c);
       for (let row=0;row<5;row++) for (let k=0;k<9;k++) {
-        const seat=put(one,new THREE.CircleGeometry(.3,16),dent,-1.6+.85*row,.06,(k-4)*.8+.2*(row%2));
+        const seat=put(one,new THREE.CircleGeometry(.3,11),dent,-1.6+.85*row,.06,(k-4)*.8+.2*(row%2));
         seat.rotation.x=-Math.PI/2;
         seat.castShadow=false;
-        put(one,new THREE.TorusGeometry(.31,.05,5,16),matte(0x8a6a55),seat.position.x,.05,seat.position.z).rotation.x=Math.PI/2;
+        const rim=put(one,new THREE.TorusGeometry(.31,.05,4,11),matte(0x8a6a55),seat.position.x,.05,seat.position.z);
+        rim.rotation.x=Math.PI/2;
+        rim.castShadow=false;
       }
       put(one,new THREE.SphereGeometry(.07,9,7),matte(0xf1e6d4),-1.6,.1,0);
       return one;

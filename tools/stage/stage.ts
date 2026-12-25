@@ -49,7 +49,7 @@ const stage={
       camera.updateMatrixWorld();
       sun.target.position.copy(focus);
       sun.target.updateMatrixWorld();
-      far.draw(you(now,x,z),{snakes} as unknown as View,focus,camera,1/60,time+i/60);
+      far.draw(you(now,x,z),{snakes,hikers:[],newborns:[],gems:[],food:[],fish:[],tracks:[],dust:[],playing:{hikers:1,snakes:0}} as unknown as View,focus,camera,1/60,time+i/60);
     }
     renderer.render(scene,camera);
   },
@@ -66,6 +66,16 @@ const stage={
   },
   /** What the graphics card holds, and what the last picture cost. */
   cost:()=>({pictures:renderer.info.memory.textures,shapes:renderer.info.memory.geometries,held:holding(),calls:renderer.info.render.calls,triangles:renderer.info.render.triangles}),
+  /** What has the most triangles, with how many of it are drawn. Shadows come on top of that. */
+  costly() {
+    const all: [triangles: number, line: string][]=[];
+    scene.traverseVisible(one=>{
+      if (!(one instanceof THREE.Mesh)) return;
+      const {index,attributes}=one.geometry as THREE.BufferGeometry, each=(index ?? attributes.position!).count/3, many=one instanceof THREE.InstancedMesh ? one.count : 1;
+      all.push([each*many,`  ${Math.round(each*many)} triangles: ${many} of ${one.name || one.parent?.name || one.geometry.type} with ${Math.round(each)}${one.castShadow ? ", and a shadow" : ""}`]);
+    });
+    return all.sort((a,b)=>b[0]-a[0]).slice(0,30).map(([,line])=>line);
+  },
   realm:far.realm,
 };
 export type Stage=typeof stage;

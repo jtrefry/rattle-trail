@@ -31,7 +31,7 @@ const phone=matchMedia("(pointer:coarse)").matches;
 /** Only what is this near the player casts a shadow. */
 const SHADE=phone ? 24 : 40;
 /** From this far on, a simpler model does. */
-const PLAIN=phone ? 26 : 44;
+const PLAIN=phone ? 22 : 44;
 
 interface Spot { x: number; z: number }
 
@@ -176,7 +176,7 @@ function buildWorld(realm: Realm,painter: Painter,lights: Lights,sound: Sound,st
 
   // ---- The ground, a square at a time ----
 
-  const tiles=new Map<string, { mesh: THREE.Mesh; free(): void }>(), pictured=painter.ground && makeSoil({...painter,ground:painter.ground});
+  const tiles=new Map<string, { mesh: THREE.Mesh; free(): void }>(), pictured=painter.ground && makeSoil({...painter,ground:painter.ground},phone ? 26 : 40);
   const bumps=grain().clone();
   bumps.repeat.setScalar(TILE/6);
   function tile(i: number,j: number) {

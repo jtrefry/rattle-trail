@@ -26,8 +26,8 @@ export async function serve(find) {
 /** A file in a folder, for `serve`. Nothing outside the folder can be asked for. */
 export const from=(folder,path)=>/^\/[\w./-]+$/.test(path) && !path.includes("..") && existsSync(join(folder,path)) ? readFileSync(join(folder,path)) : null;
 
-/** Open a page. `run` works something out in it, `picture` takes one, and `errors` has what went wrong. */
-export async function openPage(url,{width=1440,height=900,args=[]}={}) {
+/** Open a page. `run` works something out in it, `picture` takes one, and `errors` has what went wrong. A `phone` is touched, and has no mouse. */
+export async function openPage(url,{width=1440,height=900,phone=false,args=[]}={}) {
   const profile=mkdtempSync(join(tmpdir(),"page-"));
   const program=process.env.CHROME || process.env.CHROME_BIN || (process.platform==="darwin" ? MAC : "google-chrome");
   const chrome=spawn(program,["--headless","--no-first-run","--hide-scrollbars","--disable-background-timer-throttling","--enable-unsafe-swiftshader",
@@ -55,7 +55,8 @@ export async function openPage(url,{width=1440,height=900,args=[]}={}) {
   const send=(method,params={})=>new Promise(resolve=>{ waiting.set(++count,resolve); socket.send(JSON.stringify({id:count,method,params})); });
   await send("Runtime.enable");
   await send("Page.enable");
-  await send("Emulation.setDeviceMetricsOverride",{width,height,deviceScaleFactor:1,mobile:false});
+  await send("Emulation.setDeviceMetricsOverride",{width,height,deviceScaleFactor:1,mobile:phone});
+  if (phone) await send("Emulation.setTouchEmulationEnabled",{enabled:true});
   await send("Page.navigate",{url});
   return {errors,send,close:stop,
     async run(expression) {

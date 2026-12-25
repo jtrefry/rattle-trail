@@ -165,9 +165,9 @@ export function pool(height: Painter["height"],{west,east,north,south,level,deep
   shape.setAttribute("depth",new THREE.Float32BufferAttribute(depths,1));
   shape.setIndex(faces);
   const mesh=new THREE.Mesh(shape,new THREE.ShaderMaterial({
-    transparent:true,depthWrite:false,uniforms:{...AIR,...uniforms,top:air.top,haze:air.haze,time,deep:{value:new THREE.Color(deep)},chop,outline:{value:land?.line ?? null},shades:{value:land?.shades ?? new THREE.Vector4()}},
+    transparent:true,depthWrite:false,uniforms:{...AIR,...uniforms,top:air.top,low:air.low,haze:air.haze,time,deep:{value:new THREE.Color(deep)},chop,outline:{value:land?.line ?? null},shades:{value:land?.shades ?? new THREE.Vector4()}},
     vertexShader:"attribute float depth;varying float under;varying vec3 at;varying vec2 flatAt;void main(){under=depth;flatAt=position.xz;vec4 w=modelMatrix*vec4(position,1.);at=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}",
-    fragmentShader:`${HEAVEN}uniform vec3 top,deep;uniform vec2 haze;uniform float time,chop;uniform highp sampler2D outline;uniform vec4 shades;varying float under;varying vec3 at;varying vec2 flatAt;
+    fragmentShader:`${HEAVEN}uniform vec3 top,low,deep;uniform vec2 haze;uniform float time,chop;uniform highp sampler2D outline;uniform vec4 shades;varying float under;varying vec3 at;varying vec2 flatAt;
       float hash(vec2 p){return fract(sin(dot(p,vec2(12.99,78.23)))*4375.5);}
       float soft(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);}
       ${heavens ?? "vec3 heavens(vec3 from,vec3 way,vec3 color){return color;}"}
@@ -180,13 +180,13 @@ export function pool(height: Painter["height"],{west,east,north,south,level,deep
         vec2 slope=chop*(vec2(soft(p)-soft(p+vec2(.35,0.)),soft(p)-soft(p+vec2(0.,.35)))+.45*vec2(soft(q)-soft(q+vec2(.35,0.)),soft(q)-soft(q+vec2(0.,.35))));
         vec3 way=reflect(look,normalize(vec3(slope.x,1.,slope.y)));
         way.y=abs(way.y);
-        vec3 low=heaven(normalize(vec3(look.x,0.,look.z))),color=heavens(at,way,heaven(way));
+        vec3 shore=heaven(normalize(vec3(look.x,0.,look.z))),color=heavens(at,way,heaven(way));
         ${land ? `vec4 over=texture2D(outline,vec2(atan(way.x,-way.z)/6.28318,.5))-way.y/max(.001,length(way.xz));
-        for (int i=0;i<4;i++) if (shades[i]>0.) color=mix(color,mix(low*shades[i],top*.8,.2),smoothstep(0.,.006,over[i]));` : ""}
+        for (int i=0;i<4;i++) if (shades[i]>0.) color=mix(color,mix(shore*shades[i],top*.8,.2),smoothstep(0.,.006,over[i]));` : ""}
         // The more steeply somebody looks down, the more they see of the water.
         float glance=.12+.88*pow(1.-clamp(-look.y,0.,1.),4.);
-        color=mix(deep*(low+top)*.7,color,glance);
-        color=mix(color,low,smoothstep(haze.x,haze.y,away));
+        color=mix(deep*(shore+top)*.7,color,glance);
+        color=mix(color,shore,smoothstep(haze.x,haze.y,away));
         gl_FragColor=vec4(color,smoothstep(0.,.1,under)*(.55+.45*glance));
         #include <tonemapping_fragment>
         #include <colorspace_fragment>

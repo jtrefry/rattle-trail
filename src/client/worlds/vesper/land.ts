@@ -152,7 +152,7 @@ export function cover(middle: number,wet: Share,glassy: Share,wood: Share): Cove
   const walked=(trail: number)=>rise(.9,2.3,trail);
   const moss=(seed: number,dark: number,bright: number,flat=.5): Model=>small(foliage(.22,seed,dark,bright,{flat,cards:8,long:.24}));
   const pebbles=(seed: number,color: number,top: number): Model=>model(one=>{
-    for (let i=0;i<4;i++) one.add(new THREE.Mesh(rock(.1-.018*i,seed+i,{color,top,detail:1}).scale(1,.6,1).translate(.2*Math.sin(i*2.1+seed),.0,.2*Math.cos(i*2.1+seed)),painted()));
+    for (let i=0;i<3;i++) one.add(new THREE.Mesh(rock(.1-.022*i,seed+i,{color,top,detail:i ? 0 : 1}).scale(1,.6,1).translate(.2*Math.sin(i*2.1+seed),.0,.2*Math.cos(i*2.1+seed)),painted()));
   });
   // Thick leaves that hold on to their water, and a flower that nobody has to wait for.
   const succulent=(seed: number,flower: boolean): Model=>model(one=>{
