@@ -13,6 +13,8 @@ pub mod pages;
 use super::{near_line, Air, Area, Creature, Den, Door, Far, Place, Ring, Site, Walls, World};
 use crate::game::goods::{find, Place as Where, Set};
 use crate::game::land::{scatter, thing, Scatter, Thing};
+use crate::game::lasting::{sort, Sort, Spots};
+use crate::game::legend::DAY_MS;
 use crate::game::moments::{moment, step, tells, At, Gives, Kind, Moment, When};
 use crate::game::outdoors::{CALM, Ledge, Outdoors};
 use crate::game::rides::{in_the_way, roads, Gift, Ride};
@@ -90,7 +92,7 @@ pub static WORLD: World = World {
     year: YEAR * MINUTE,
     gravity: 0.92,
     moments: &MOMENTS,
-    lasting: &[],
+    lasting: &LASTING,
     pages: Some(&pages::PAGES),
     far: Some(&Far {
         camp: CAMP,
@@ -461,6 +463,31 @@ static MOMENTS: [Moment; 22] = [
         ..moment("thaw-cup-west", Kind::Growing, CUPS[1])
     },
 ];
+/// Beds for seeds, in the meadow by the camp.
+const GROVE: [Pt; 8] = [
+    at(-16.0, 9.0),
+    at(-25.0, 14.5),
+    at(-34.5, 9.5),
+    at(-14.0, 19.5),
+    at(-31.0, 24.0),
+    at(-43.5, 15.0),
+    at(-21.0, 29.0),
+    at(-42.0, 28.0),
+];
+static LASTING: [Sort; 1] = [Sort {
+    choices: &[("larch", "A larch"), ("rowan", "A rowan"), ("willow", "The smallest tree there is")],
+    // From when the larches turn until the ground is hard.
+    when: &[When::Hiker, minutes(38.0, FREEZE)],
+    each: 3,
+    again: false,
+    grows: DAY_MS,
+    told: "{}, planted by",
+    says: "You push it in with your thumb, and pat the ground. It has to sleep through a winter first. Real ones do.",
+    waits: "A bed for a tree. Seeds go in when the larches turn gold.",
+    enough: "Three trees are a wood. This bed is for somebody else's.",
+    ..sort("grove", "Plant a seed", Spots::At(&GROVE))
+}];
+
 const FIRST_FLOWER: Pt = at(86.0, 14.0);
 const CUPS: [Pt; 2] = [at(238.0, 14.0), at(-206.0, -10.0)];
 
@@ -484,6 +511,7 @@ pub fn things() -> Vec<Thing> {
         Thing { size: 1.35, ..thing("larch", at(-58.0, -23.0), 0.5) },
     ];
     out.extend(CUPS.iter().map(|at| thing("cup", *at, 0.0)));
+    out.extend(GROVE.iter().map(|at| thing("seed-bed", *at, 0.0)));
     // They all lie with their noses to the mound.
     out.extend(sleepers().map(|spot| Thing { turn: (X + 422.0 - spot.x).atan2(-30.0 - spot.z), ..thing("sleeper", spot, 0.0) }));
     let (keep, roads) = (keep(), roads(Site::Thaw, &WORLD));
@@ -519,6 +547,7 @@ fn keep() -> Vec<Pt> {
     out.extend((0..6).map(|i| at(409.0 + 6.0 * (f64::from(i) * PI / 3.0).cos(), -34.0 + 6.0 * (f64::from(i) * PI / 3.0).sin())));
     out.push(TUCKED);
     out.extend(BLOCKS);
+    out.extend(GROVE);
     out.extend(MOMENTS.iter().filter_map(|moment| if let At::Here(at) = moment.at { Some(at) } else { None }));
     if let Some(far) = WORLD.far {
         out.extend(far.dens.iter().map(|den| den.at));

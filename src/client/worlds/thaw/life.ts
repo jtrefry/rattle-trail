@@ -89,7 +89,8 @@ export function hauler(): Creature {
   }};
 }
 
-function frog() {
+/** One frog, without the crowd. */
+export function frog() {
   const group=new THREE.Group(), skin=new THREE.MeshStandardMaterial({color:0x5c9a3c,roughness:.35});
   put(group,lump(.16,66,.06),skin,0,.15,0).scale.set(1,.8,1.15);
   put(group,lump(.12,67,.05),skin,0,.27,.1).scale.set(1.15,.7,1);

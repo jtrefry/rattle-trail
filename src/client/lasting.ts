@@ -114,13 +114,14 @@ export function speaking(place: Left[]): Left | undefined {
   return [...place].sort((a,b)=>b.since-a.since)[Math.floor(trailTime()/TURN)%place.length];
 }
 
-/** Say whose the nearest thing is, for somebody who stands beside it. */
+/** Say whose the nearest thing is, for somebody who stands beside it, or what an empty place for one is waiting for. */
 export function nameLeft(you: You) {
   const here=lasting.world===(you.there?.id ?? "valley") && !you.cellar ? lasting.all : [];
   const away=(one: Left)=>Math.hypot(one.x-you.x,one.z-you.z);
   const near=here.filter(one=>away(one)<READ).sort((a,b)=>away(a)-away(b))[0];
   const one=near && speaking(here.filter(other=>other.kind===near.kind && other.x===near.x && other.z===near.z));
-  const line=$("left-by"), text=one ? one.told+" "+(one.mine ? "you" : one.name)+", "+ago(ageOf(one)) : "";
+  const empty=you.leaves?.find(other=>!other.open)?.words ?? "";
+  const line=$("left-by"), text=one ? one.told+" "+(one.mine ? "you" : one.name)+", "+ago(ageOf(one)) : empty;
   line.hidden=!text;
   if (line.textContent!==text) line.textContent=text;
 }

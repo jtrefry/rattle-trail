@@ -868,7 +868,9 @@ struct Parcel {
 /// Send its `what` back with `play`, and the number of a choice, or 0.
 struct Leavable {
     what: String,
-    /// The words on its button.
+    /// Whether it can be left now.
+    open: bool,
+    /// The words on its button. If it is not open, this says why not.
     words: String,
     /// The words for each choice, if there is one.
     choices: Vec<String>,

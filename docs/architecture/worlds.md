@@ -114,14 +114,16 @@ static LASTING: [Sort; 1] = [Sort {
     choices: &[("larch", "A larch"), ("birch", "A birch")],
     when: &[When::Hiker, When::Phase(0.6, 0.9)],
     grows: DAY_MS,
-    told: "A tree, planted by",
+    told: "{}, planted by",
     says: "You press it into the wet ground.",
+    waits: "A bed for a tree. Seeds go in when summer ends.",
     ..sort("snow-tree", "Plant a seed", Spots::At(&MEADOW))
 }];
 ```
 
 - **Nobody types.** The page sends the number of a choice, and `lasting.rt` saves the choice's id. A name for a choice, a sort, or a spot is forever: add new ones at the end.
-- **Each spot holds one.** When all are taken, the oldest makes room. `each` is how many one player may have, and `again` lets their next one take the place of their oldest.
+- **Each spot holds one.** When all are taken, the oldest makes room. `each` is how many one player may have, and `again` lets their next one take the place of their oldest. Leave it off for something that grows, or a second seed would dig up a tree.
+- **An empty spot can speak.** `waits` is what it says at the wrong time, and `enough` is for somebody who has as many as they may. Draw something there, such as a bed or a board, so that people come close enough to read it.
 - **Growth is age.** `Left::grown` goes from 0 to 1 in the time that `grows` says, whether or not anybody is there. The page works it out by itself from `trailTime()`.
 - **The button, the name beside it, and the save come with it.** A rule that needs more, such as a garden that gives air, can read `game.lasting.of(sort)` and call `put_lasting`.
 

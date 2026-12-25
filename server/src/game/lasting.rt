@@ -44,6 +44,10 @@ pub struct Sort {
     pub told: &'static str,
     /// What the player is told when they leave one.
     pub says: &'static str,
+    /// What an empty spot says to a hiker when this is not the time for it,
+    /// and to one who has as many as they may.
+    pub waits: &'static str,
+    pub enough: &'static str,
     /// Other worlds where it can be seen from.
     pub seen: &'static [&'static str],
 }
@@ -77,7 +81,7 @@ pub const fn sort(id: &'static str, act: &'static str, spots: Spots) -> Sort {
     Sort {
         id,
         spots,
-        reach: 2.6,
+        reach: 3.2,
         act,
         choices: &[("plain", "")],
         when: &[When::Hiker],
@@ -86,6 +90,8 @@ pub const fn sort(id: &'static str, act: &'static str, spots: Spots) -> Sort {
         grows: 0.0,
         told: "",
         says: "",
+        waits: "",
+        enough: "",
         seen: &[],
     }
 }
@@ -171,15 +177,20 @@ impl Game {
         self.lasting.all = self.store.list("lasting");
     }
 
-    /// Where a player could leave one of these now.
-    fn spot_open(&self, player: &Player, world: &'static World, sort: &Sort) -> Option<usize> {
+    /// Where a player could leave one of these now. If they cannot, but stand
+    /// at a spot for it, this is what the spot has to say.
+    fn spot_open(&self, player: &Player, world: &'static World, sort: &Sort) -> Result<usize, &'static str> {
         let at = player.b.at;
-        let mine = self.lasting.of(sort).filter(|left| left.from == player.account).count();
-        if !player.about() || (mine >= sort.each && !sort.again) {
-            return None;
+        let spot = self.lasting.spot_for(sort, at).filter(|_| player.about()).ok_or("")?;
+        if !player.hiker() {
+            return Err("");
         }
-        let spot = self.lasting.spot_for(sort, at)?;
-        sort.when.iter().all(|when| self.holds_now(player, world, &ASKS, at, *when)).then_some(spot)
+        let mine = self.lasting.of(sort).filter(|left| left.from == player.account).count();
+        if mine >= sort.each && !sort.again {
+            return Err(sort.enough);
+        }
+        let ready = sort.when.iter().all(|when| self.holds_now(player, world, &ASKS, at, *when));
+        if ready { Ok(spot) } else { Err(sort.waits) }
     }
 
     /// What this player could leave where they stand, for the page's buttons.
@@ -188,14 +199,21 @@ impl Game {
         let offers: Vec<String> = world
             .lasting
             .iter()
-            .filter(|sort| self.spot_open(player, world, sort).is_some())
-            .map(|sort| {
+            .filter_map(|sort| {
                 let words: Vec<String> = sort.choices.iter().map(|(_, words)| (*words).to_owned()).collect();
+                let (open, act) = match self.spot_open(player, world, sort) {
+                    Ok(_) => (true, sort.act),
+                    Err(why) => (false, why),
+                };
+                if act.is_empty() {
+                    return None;
+                }
                 let mut out = Out::new();
                 out.str("what", sort.id);
-                out.str("words", sort.act);
-                out.raw("choices", &strings(if words.len() > 1 { &words } else { &[] }));
-                out.finish()
+                out.bool("open", open);
+                out.str("words", act);
+                out.raw("choices", &strings(if open && words.len() > 1 { &words } else { &[] }));
+                Some(out.finish())
             })
             .collect();
         (!offers.is_empty()).then(|| array(&offers))
@@ -208,7 +226,7 @@ impl Game {
         let world = of(player.b.at);
         let Some(sort) = world.lasting.iter().find(|sort| sort.id == what) else { return false };
         let chosen = sort.choices.iter().enumerate().find(|(i, _)| *i as f64 == choice).map(|(_, (id, _))| *id);
-        let (Some(spot), Some(chosen)) = (self.spot_open(player, world, sort), chosen) else { return true };
+        let (Ok(spot), Some(chosen)) = (self.spot_open(player, world, sort), chosen) else { return true };
         let (account, name) = (player.account.clone(), player.name.clone());
         self.put_lasting(sort, spot, chosen, &account, &name);
         self.deed(key, &[("plant", 1.0)], super::legend::Pay::default(), "");

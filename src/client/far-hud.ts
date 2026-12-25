@@ -48,7 +48,7 @@ export function setupFar({send,audio,realm,expect,item}: Tools) {
   let choosing="";
   /** What a player could plant or leave here for good. One button, and then what it could be. */
   function offers(you: You): { words: string; press(): void }[] {
-    const leaves=you.leaves ?? [], open=leaves.find(one=>one.what===choosing);
+    const leaves=(you.leaves ?? []).filter(one=>one.open), open=leaves.find(one=>one.what===choosing);
     const choose=(what: string)=>{ choosing=what; if (now) drawActs(now); };
     if (!open) {
       choosing="";

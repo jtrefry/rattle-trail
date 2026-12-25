@@ -1265,7 +1265,9 @@ export interface Parcel {
 /** Send its `what` back with `play`, and the number of a choice, or 0. */
 export interface Leavable {
   what: string;
-  /** The words on its button. */
+  /** Whether it can be left now. */
+  open: boolean;
+  /** The words on its button. If it is not open, this says why not. */
   words: string;
   /** The words for each choice, if there is one. */
   choices: Array<string>;
@@ -2096,7 +2098,7 @@ const types: Record<string, Shape> = {
   Company: {"type":"object","properties":{"id":{"type":"string"},"name":{"type":"string"},"part":{"$ref":"Part"},"tied":{"type":"boolean"},"at":{"anyOf":[{"$ref":"Spot"},{"type":"null"}]}},"required":["id","name","part","tied"]},
   Part: {"type":"string","enum":["guide","guest"]},
   Parcel: {"type":"object","properties":{"id":{"type":"number"},"x":{"type":"number"},"z":{"type":"number"},"what":{"type":"string"},"name":{"type":"string"}},"required":["id","x","z","what","name"]},
-  Leavable: {"type":"object","properties":{"what":{"type":"string"},"words":{"type":"string"},"choices":{"type":"array","items":{"type":"string"}}},"required":["what","words","choices"]},
+  Leavable: {"type":"object","properties":{"what":{"type":"string"},"open":{"type":"boolean"},"words":{"type":"string"},"choices":{"type":"array","items":{"type":"string"}}},"required":["what","open","words","choices"]},
   Adrift: {"type":"object","properties":{"id":{"type":"number"},"from":{"$ref":"Spot"},"to":{"$ref":"Spot"},"age":{"type":"number"},"lasts":{"type":"number"},"look":{"anyOf":[{"type":"string"},{"type":"null"}]}},"required":["id","from","to","age","lasts"]},
   Chance: {"type":"object","properties":{"id":{"type":"string"},"act":{"type":"string"},"done":{"anyOf":[{"type":"number"},{"type":"null"}]}},"required":["id","act"]},
   Health: {"type":"object","properties":{"ails":{"type":"array","items":{"$ref":"Ail"}},"worn":{"type":"array","items":{"type":"string"}},"coughedAt":{"anyOf":[{"type":"number"},{"type":"null"}]},"care":{"anyOf":[{"$ref":"Care"},{"type":"null"}]},"sip":{"anyOf":[{"$ref":"Sip"},{"type":"null"}]}},"required":["ails","worn"]},

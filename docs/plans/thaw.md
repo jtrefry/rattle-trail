@@ -22,7 +22,9 @@ Status: a first draft is built, about half of this page. **All of this page gets
 - **Secrets:** T1, T4, T6, T7, and T10. T10 counts five visits, and not five different years.
 - **To bring home:** six finds, Ping the Clink, the first flower, and Thaw venom.
 
-Still to build: planting, Old Slow, the Drift Halls, the Counting Tree, the Threes and the Fives, Dashlings, real skating, and snakes that hunt under the snow.
+- **Planting.** Eight beds lie in the meadow behind the camp. Seeds go in while the larches are gold, sleep through the winter, and are up after the Break. They grow only in summer, for a day of real time. Then there is a swing on each, and a Clink on the swing, which has always just got off. The smallest tree there is has the smallest swing there is.
+
+Still to build: Old Slow, the Drift Halls, the Counting Tree, the Threes and the Fives, Dashlings, real skating, and snakes that hunt under the snow.
 
 ## The true idea: everything lives at its own speed
 

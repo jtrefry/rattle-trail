@@ -6,6 +6,7 @@ The whole year here takes 47 minutes. Half of it is winter, and then everything 
 - `index.ts`: the ground, the light, and the list of everything else.
 - `sky.ts`: the glacier, the tarn, and the ice in the air that draws a ring round the sun.
 - `land.ts`: the trees, the stones, and a meadow that is there for half the year.
+- `grove.ts`: the trees that players plant, from a seed to a swing.
 - `things.ts`: what somebody has put somewhere.
 - `life.ts`: the Haulers and the Clinks.
 - `sleepers.ts`: everybody who is asleep, and what they do when they are not.

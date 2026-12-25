@@ -9,6 +9,7 @@ import { hills, noise, rise, speck } from "../painter.ts";
 import type { Now, Painter, Stage } from "../painter.ts";
 import { matte, put } from "../props.ts";
 import { finds } from "./finds.ts";
+import { seedBed, THAW_KEEPERS } from "./grove.ts";
 import { mound, nightShift } from "./ending.ts";
 import { clink, hauler, ping } from "./life.ts";
 import { outlook } from "./outlook.ts";
@@ -93,7 +94,8 @@ export const thaw: Painter={
       reach:14*Math.round(Math.max(far,140*rise(0,.2,clear))/14),
     };
   },
-  models,
+  models:{...models,"seed-bed":seedBed},
+  lasting:THAW_KEEPERS,
   ledges:{"old-mask":{shape:"crack",layers:[0xffffff,0xdff1f8,0xb9dcea,0x9ccbe0],thick:.7,top:0xf4fbff}},
   cover:cover(),
   source:airBlock,
