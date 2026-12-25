@@ -25,8 +25,8 @@ export const POND={x:X+27,z:-15.5,level:-.18};
 export const pondward=(x: number,z: number)=>Math.hypot((x-POND.x)/20,(z-POND.z)/10)+.17*noise(x/5,z/5);
 
 /** A leaf made to hear with: a dish, ribbed inside, with a pale rim that is never quite round. */
-export function dish(size: number,deep: number,seed: number,dark: number,bright: number): THREE.BufferGeometry {
-  const around=18, rows=5, spots: number[]=[], shades: number[]=[], faces: number[]=[], low=new THREE.Color(dark), high=new THREE.Color(bright), shade=new THREE.Color();
+export function dish(size: number,deep: number,seed: number,dark: number,bright: number,fine=true): THREE.BufferGeometry {
+  const around=fine ? 18 : 9, rows=fine ? 5 : 2, spots: number[]=[], shades: number[]=[], faces: number[]=[], low=new THREE.Color(dark), high=new THREE.Color(bright), shade=new THREE.Color();
   for (let j=0;j<=rows;j++) for (let i=0;i<=around;i++) {
     const out=j/rows, turn=2*Math.PI*(i%around)/around, frill=1+out*out*(.09*Math.sin(turn*3+seed)+.05*Math.sin(turn*7+seed*2)), wide=size*out*frill;
     const rib=Math.max(0,Math.cos(turn*around/2));
@@ -39,17 +39,19 @@ export function dish(size: number,deep: number,seed: number,dark: number,bright:
 }
 
 const EARS=[[0x5a2c34,0xd8907a],[0x3f2a48,0xb088b8],[0x5c3a28,0xe0b080]] as const;
-const earTree=(seed: number): Model=>model(tree=>{
+const earTree=(seed: number,fine=true): Model=>model(tree=>{
+  if (fine) tree.userData.far=earTree(seed,false)();
   const [dark,bright]=EARS[seed-1]!, tall=[4.4,5.6,3.2][seed-1]!, stalk=heard(0x6f5f6e), sway=.3*(seed-2);
   const trunk=(up: number): [number, number, number]=>[sway*Math.sin(up*.7),up,.2*Math.sin(up*.9+seed)];
-  put(tree,limb([trunk(-.3),trunk(tall*.35),trunk(tall*.7),trunk(tall)],.21,.05,8,9),stalk);
-  for (let i=0;i<4;i++) put(tree,limb([[0,.4,0],[.35*Math.sin(i*1.6),.08,.35*Math.cos(i*1.6)],[.8*Math.sin(i*1.6+.3),-.1,.8*Math.cos(i*1.6+.3)]],.1,.03,5,4),stalk).castShadow=false;
+  put(tree,limb([trunk(-.3),trunk(tall*.35),trunk(tall*.7),trunk(tall)],.21,.05,fine ? 8 : 4,fine ? 9 : 5),stalk);
+  if (fine) for (let i=0;i<4;i++) put(tree,limb([[0,.4,0],[.35*Math.sin(i*1.6),.08,.35*Math.cos(i*1.6)],[.8*Math.sin(i*1.6+.3),-.1,.8*Math.cos(i*1.6+.3)]],.1,.03,5,4),stalk).castShadow=false;
   for (let i=0;i<7+seed;i++) {
     // They have nothing to look at, so they listen, each of them somewhere else.
     const turn=i*2.4+seed, up=tall*(.42+.075*i*(8/(7+seed))), size=(.86-.06*i)*(.8+.4*speck(i,seed)), long=.45+.35*speck(i,seed+2), [x,,z]=trunk(up), ex=x+long*Math.sin(turn), ez=z+long*Math.cos(turn);
-    put(tree,limb([[x,up-.15,z],[(x+ex)/2,up+.05,(z+ez)/2],[ex,up+.12,ez]],.05,.03,5,4),stalk).castShadow=false;
-    const ear=put(tree,dish(size,.5,i+seed*5,dark,bright),paint({side:TWO,roughness:.7},1.3),ex,up+.12,ez);
+    put(tree,limb([[x,up-.15,z],[(x+ex)/2,up+.05,(z+ez)/2],[ex,up+.12,ez]],.05,.03,fine ? 5 : 2,fine ? 4 : 3),stalk).castShadow=false;
+    const ear=put(tree,dish(size,.5,i+seed*5,dark,bright,fine),paint({side:TWO,roughness:.7},1.3),ex,up+.12,ez);
     ear.rotation.set(1.1-.5*speck(i,seed+3),turn,0,"YXZ");
+    if (!fine) continue;
     // What it hears runs down a small bone in the middle.
     const way=new THREE.Vector3(0,1,0).applyEuler(ear.rotation), bone=put(tree,new THREE.SphereGeometry(size*.13,7,5),heard(0xf0cfae),ex+way.x*size*.32,up+.12+way.y*size*.32,ez+way.z*size*.32);
     bone.castShadow=false;
@@ -58,36 +60,38 @@ const earTree=(seed: number): Model=>model(tree=>{
 
 const BARK=0x4d4356;
 /** Moss laid over a bough, as wide as it can reach, with a hem of long and short strands. */
-function mantle(radius: number,high: number,drop: number,seed: number,dark: number,bright: number): THREE.BufferGeometry {
-  const around=30, spots: number[]=[], shades: number[]=[], faces: number[]=[], low=new THREE.Color(dark), tip=new THREE.Color(bright), shade=new THREE.Color();
-  for (let j=0;j<=4;j++) for (let i=0;i<=around;i++) {
+function mantle(radius: number,high: number,drop: number,seed: number,dark: number,bright: number,fine: boolean): THREE.BufferGeometry {
+  const around=fine ? 30 : 14, profile=[[0,1,.75],[.5,.88,.6],[.88,.45,.35],[1,0,.15]].slice(fine ? 0 : 1), last=profile.length, spots: number[]=[], shades: number[]=[], faces: number[]=[], low=new THREE.Color(dark), tip=new THREE.Color(bright), shade=new THREE.Color();
+  for (let j=0;j<=last;j++) for (let i=0;i<=around;i++) {
     const n=i%around, turn=2*Math.PI*n/around, bulge=1+.16*Math.sin(turn*3+seed)+.09*Math.sin(turn*5+seed*3);
-    const [out,up,light]=([[0,1,.75],[.5,.88,.6],[.88,.45,.35],[1,0,.15],[n%2 ? .97 : 1.03,n%2 ? -.12 : -(.5+speck(n,seed)),1]] as const)[j]!;
-    spots.push(radius*out*bulge*Math.sin(turn),(j<4 ? high*up+.1*high*Math.sin(turn*4+seed)*out : drop*up),radius*out*bulge*Math.cos(turn));
+    const [out,up,light]=(profile[j] ?? [n%2 ? .97 : 1.03,n%2 ? -.12 : -(.5+speck(n,seed)),1]) as [number, number, number];
+    spots.push(radius*out*bulge*Math.sin(turn),(j<last ? high*up+.1*high*Math.sin(turn*4+seed)*out : drop*up),radius*out*bulge*Math.cos(turn));
     shade.copy(low).lerp(tip,Math.max(0,Math.min(1,light+.3*(speck(n,seed+j)-.5))));
     shades.push(shade.r,shade.g,shade.b);
-    if (j<4 && i<around) { const a=j*(around+1)+i, b=a+around+1; faces.push(a,b,a+1, b,b+1,a+1); }
+    if (j<last && i<around) { const a=j*(around+1)+i, b=a+around+1; faces.push(a,b,a+1, b,b+1,a+1); }
   }
   return faceted(spots,shades,faces);
 }
 /** One mantle over another. Sound goes in, and does not come out. */
-export function mossy(tree: THREE.Group,seed=0) {
+export function mossy(tree: THREE.Group,seed=0,fine=true) {
   const soft=paint({side:TWO,roughness:1},.3);
   for (let i=0;i<5;i++) {
     const wide=1.5-.2*i, out=i<4 ? .62-.07*i : 0;
-    put(tree,mantle(wide,.62,1.15-.12*i,i+seed,0x1d2f36,i%3===1 ? 0x98a284 : 0x78988f),soft,out*Math.sin(i*2.4+seed),2.35+.46*i,out*Math.cos(i*2.4+seed)).rotation.set(.12*Math.cos(i*2.4+seed),0,-.12*Math.sin(i*2.4+seed));
+    put(tree,mantle(wide,.62,1.15-.12*i,i+seed,0x1d2f36,i%3===1 ? 0x98a284 : 0x78988f,fine),soft,out*Math.sin(i*2.4+seed),2.35+.46*i,out*Math.cos(i*2.4+seed)).rotation.set(.12*Math.cos(i*2.4+seed),0,-.12*Math.sin(i*2.4+seed));
   }
   // A few strands nearly reach the ground.
-  for (let i=0;i<5;i++) put(tree,blades({count:4,tall:1.5+.7*speck(i,seed+9),wide:.05,spread:.16,lean:.04,root:0x4a6a68,tip:0xb0c0a4,seed:i}).rotateX(Math.PI),soft,1.15*Math.sin(i*1.26+seed),2.4,1.15*Math.cos(i*1.26+seed)).castShadow=false;
+  if (fine) for (let i=0;i<5;i++) put(tree,blades({count:4,tall:1.5+.7*speck(i,seed+9),wide:.05,spread:.16,lean:.04,root:0x4a6a68,tip:0xb0c0a4,seed:i}).rotateX(Math.PI),soft,1.15*Math.sin(i*1.26+seed),2.4,1.15*Math.cos(i*1.26+seed)).castShadow=false;
 }
-const mossTree=(seed: number): Model=>model(tree=>{
-  put(tree,limb([[0,-.2,0],[.12*seed,1.2,.1],[-.08,2.4,0],[0,3.4,.1]],.4,.2,9),heard(BARK,{},.35));
-  for (let i=0;i<5;i++) put(tree,limb([[0,.7,0],[.5*Math.sin(i*1.3+seed),.16,.5*Math.cos(i*1.3+seed)],[1.2*Math.sin(i*1.3+seed),-.12,1.2*Math.cos(i*1.3+seed)]],.16,.04,5,4),heard(BARK,{},.35)).castShadow=false;
-  mossy(tree,seed*7);
+const mossTree=(seed: number,fine=true): Model=>model(tree=>{
+  if (fine) tree.userData.far=mossTree(seed,false)();
+  put(tree,limb([[0,-.2,0],[.12*seed,1.2,.1],[-.08,2.4,0],[0,3.4,.1]],.4,.2,fine ? 9 : 3,fine ? 6 : 5),heard(BARK,{},.35));
+  if (fine) for (let i=0;i<5;i++) put(tree,limb([[0,.7,0],[.5*Math.sin(i*1.3+seed),.16,.5*Math.cos(i*1.3+seed)],[1.2*Math.sin(i*1.3+seed),-.12,1.2*Math.cos(i*1.3+seed)]],.16,.04,5,4),heard(BARK,{},.35)).castShadow=false;
+  mossy(tree,seed*7,fine);
 });
 
-const cushion=(seed: number): Model=>model(one=>{
-  for (let i=0;i<4;i++) put(one,foliage(.36-.06*i,i+seed*9,0x1c3a35,i%2 ? 0x64917c : 0x8c9c68,{flat:.6,cards:22,long:.16}),paint({side:TWO,roughness:1},.3),.42*Math.sin(i*2.4+seed),.05,.42*Math.cos(i*2.4+seed)).castShadow=false;
+const cushion=(seed: number,fine=true): Model=>model(one=>{
+  if (fine) one.userData.far=cushion(seed,false)();
+  for (let i=0;i<4;i++) put(one,foliage(.36-.06*i,i+seed*9,0x1c3a35,i%2 ? 0x64917c : 0x8c9c68,{flat:.6,cards:fine ? 22 : 0,long:.16,detail:fine ? 1 : 0}),paint({side:TWO,roughness:1},.3),.42*Math.sin(i*2.4+seed),.05,.42*Math.cos(i*2.4+seed)).castShadow=false;
 });
 
 const stone=(seed: number): Model=>model(one=>{

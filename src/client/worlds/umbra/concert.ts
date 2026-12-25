@@ -82,7 +82,7 @@ function toSeat(height: Stage["height"],{x,z,turn,away}: Seat,row: number,seed: 
 }
 
 export function buildConcert(stage: Stage) {
-  const {group,height,phone}=stage, {seats,rock}=buildBowl(stage), top=new THREE.Vector3(ROCK.x,height(ROCK.x,ROCK.z)+.5,ROCK.z);
+  const {group,height,phone}=stage, {seats,rock,from}=buildBowl(stage), top=new THREE.Vector3(ROCK.x,height(ROCK.x,ROCK.z)+.5,ROCK.z);
   notes.many.value=phone ? 7 : NOTES;
   const rowOf=({away}: Seat)=>Math.round((away-rowAt(0))/(rowAt(1)-rowAt(0)));
   const players: Player[]=seats.map((seat,i)=>({seat,way:toSeat(height,seat,rowOf(seat),i),
@@ -172,6 +172,7 @@ export function buildConcert(stage: Stage) {
 
   return {
     tick(now: Now) {
+      from(now.focus);
       const dark=shade(now), hour=clock(now), {focus,dt,time,still}=now, away=Math.hypot(focus.x-ROCK.x,focus.z-ROCK.z);
       const encore=playing(now,"encore");
       const evening=hour>DUSK-24 && hour<DAWN+46;

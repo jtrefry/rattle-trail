@@ -149,6 +149,11 @@ function faceTree() {
   put(tree,limb([[0,-.2,0],[.02,.9,0],[0,2.1,0],[.05,3.4,0]],.66,.4,18,14),bark);
   for (let i=0;i<7;i++) { const turn=i*.9; put(tree,limb([[.3*Math.sin(turn),.5,.3*Math.cos(turn)],[.75*Math.sin(turn),.14,.75*Math.cos(turn)],[1.6*Math.sin(turn+.2),-.14,1.6*Math.cos(turn+.2)]],.2,.05,6,6),bark).castShadow=false; }
   mossy(tree);
+  // From far away it has a trunk, and moss, and nothing to hide.
+  const far=new THREE.Group();
+  put(far,limb([[0,-.2,0],[.02,.9,0],[0,2.1,0],[.05,3.4,0]],.66,.4,4,7),bark);
+  mossy(far,0,false);
+  tree.userData.far=far;
   for (let i=0;i<KNOTS;i++) {
     const {up,turn,size,out}=knot(i), one=new THREE.Group();
     // Where a bough once was, the bark has closed over it, ring after ring.

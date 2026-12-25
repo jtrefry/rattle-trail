@@ -149,7 +149,7 @@ function pieces() {
 
 const range=(count: number)=>Array.from({length:count},(_,i)=>i);
 
-function steps(phone: boolean) {
+function steps(fine: 0 | 1 | 2) {
   const all=pieces(), full=FULL;
   // The floor, and the way in, and the walk behind the last row.
   all.sheet([.01,1,1.6,2.4,3.3,4.1,tread(0)-.1].map(away=>range(41).map(i=>all.corner(away,Math.PI*(i/20-1),{...away<WIDE ? {y:0,way:[0,1,0] as [number, number, number]} : {},shine:.35*rise(1.3,3,away),dark:.62+.38*rise(1.2,2.4,away)}))));
@@ -159,14 +159,14 @@ function steps(phone: boolean) {
   for (let row=0;row<ROWS;row++) {
     const own=seats.filter(seat=>Math.abs(seat.away-FIRST-ROW*row)<.5), half=full/Math.max(1,own.length), base=STEP*row;
     // The edge of the step, rounded off by everybody who ever slid over it.
-    const count=Math.ceil(2*full*tread(row)/.42);
+    const count=Math.ceil(2*full*tread(row)/(fine ? .42 : 1.3));
     all.sheet([[-.2,0,.45],[-.1,.06,.5],[-.07,.5,.72],[-.01,.86,.98],[.1,1,1],[.24,.97,1]].map(([by,up,dark],k)=>range(count+1).map(i=>{
       const turn=full*(2*i/count-1), arc=turn*tread(row), rough=(.09*noise(arc*1.1,row*7)+.05*noise(arc*3.3,k*.8+row))*(k<4 ? 1 : .2), steep=k===0 ? .9 : k<3 ? .15 : k===3 ? .75 : 1;
       const x=Math.sin(turn), z=Math.cos(turn), off=.05*noise((ROCK.x+tread(row)*x)/2.2,(ROCK.z+tread(row)*z)/2.2)*rise(3,6,tread(row));
       return all.corner(tread(row)+by!+rough,turn,{y:base+STEP*up!+off-(k===5 ? .03 : 0),way:[-x*Math.sqrt(1-steep*steep),steep,-z*Math.sqrt(1-steep*steep)],dark:dark!,tall:up!*STEP,shine:k>2 ? .55*rise(-.1,.5,noise(arc*.9,row*3+.5)) : 0});
     })));
     // A piece of the step for each hollow: rings in it, and then out to the edges of the piece.
-    const around=phone ? 14 : 20, rings=phone ? [.16,.36,.54,HOLLOW,.72] : [.1,.22,.36,.48,.56,HOLLOW,.72], near=.12-EDGE, far=ROW-EDGE-.14;
+    const around=[8,14,20][fine]!, rings=[[.36,HOLLOW],[.16,.36,.54,HOLLOW,.72],[.1,.22,.36,.48,.56,HOLLOW,.72]][fine]!, near=.12-EDGE, far=ROW-EDGE-.14;
     for (const {turn,away} of own) {
       const wide=half*away, place=(across: number,out: number,shine: number)=>all.corner(away+out,turn+across/away,{shine,seat:[across,out],dark:1-.16*(1-rise(.2,HOLLOW,Math.hypot(across,out)))});
       const middle=place(0,0,1), lines=rings.map(d=>range(around+1).map(i=>{ const way=2*Math.PI*i/around; return place(d*Math.sin(way),d*Math.cos(way),1-rise(HOLLOW-.02,.76,d)); }));
@@ -208,11 +208,12 @@ const polished=({top,low}: Air)=>(shader: THREE.WebGLProgramParametersWithUnifor
 };
 
 /** Build the place where it is. The server says where the hollows are. */
-export function buildBowl({realm,group,height,phone,air}: Stage): { seats: Seat[]; rock: THREE.MeshStandardMaterial } {
+export function buildBowl({realm,group,height,phone,air}: Stage): { seats: Seat[]; rock: THREE.MeshStandardMaterial; from(focus: THREE.Vector3): void } {
   const at=realm.things.find(({kind})=>kind==="hollow")?.at ?? [];
   seats=at.map(([x,z])=>({x,z,turn:Math.atan2(x-ROCK.x,z-ROCK.z),away:Math.hypot(x-ROCK.x,z-ROCK.z)}));
-  const floor=put(group,steps(phone),clad("umbra-seat",{vertexColors:true,roughness:.92},1.3,shader=>{ polished(air)(shader); noted(shader); }));
-  floor.castShadow=false;
+  // Whoever is far away sees steps, and not what is worn into them.
+  const worn=clad("umbra-seat",{vertexColors:true,roughness:.92},1.3,shader=>{ polished(air)(shader); noted(shader); }), floor=put(group,steps(phone ? 1 : 2),worn), plain=put(group,steps(0),worn);
+  floor.castShadow=plain.castShadow=false;
   put(group,shell(height),clad("umbra-cliff",{vertexColors:true,side:THREE.DoubleSide,roughness:.86},1.2,noted));
   // Nobody has ever sat on this one. Its edges are as sharp as the day it broke.
   const warm=clad("umbra-cliff",{vertexColors:true,emissive:0x7a3c1c,emissiveIntensity:0},1.6);
@@ -222,5 +223,8 @@ export function buildBowl({realm,group,height,phone,air}: Stage): { seats: Seat[
   const ways=new Float32Array(2*spots.count);
   for (let i=0;i<spots.count;i++) ways.set([(spots.getX(i)+.6*spots.getY(i))/2.6,(spots.getZ(i)+spots.getY(i))/2.6],2*i);
   bare.geometry.setAttribute("uv",new THREE.BufferAttribute(ways,2));
-  return {seats,rock:warm};
+  return {seats,rock:warm,from(focus) {
+    floor.visible=Math.hypot(focus.x-ROCK.x,focus.z-ROCK.z)<(phone ? 42 : 80);
+    plain.visible=!floor.visible;
+  }};
 }

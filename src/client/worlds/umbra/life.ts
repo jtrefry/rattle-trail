@@ -271,26 +271,27 @@ const UP=new THREE.Vector3(0,1,0);
 
 /** A crack that breathes, and the chorus stones round it, which open just before it does. */
 export function vent(): Source {
-  const object=new THREE.Group(), rock=heard(0x6b6478), shell=heard(0xe3cfc0,{roughness:.45}), inside=heard(0xd9798a,{emissive:0x8a2f45,emissiveIntensity:.5});
+  const object=new THREE.Group(), still=new THREE.Group(), LIDS=6, rock=heard(0x6b6478), shell=heard(0xe3cfc0,{roughness:.45}), inside=heard(0xd9798a,{emissive:0x8a2f45,emissiveIntensity:.5});
   for (let i=0;i<8;i++) {
     const turn=2*Math.PI*i/8;
-    put(object,lump(.3+.12*speck(i,41),i+40,.3,1),rock,.72*Math.sin(turn),.05,.72*Math.cos(turn));
+    put(still,lump(.3+.12*speck(i,41),i+40,.3,1),rock,.72*Math.sin(turn),.05,.72*Math.cos(turn));
   }
   const throat=put(object,new THREE.CircleGeometry(.5,18),new THREE.MeshBasicMaterial({color:0x05040a}),0,.09,0);
   throat.rotation.x=-Math.PI/2;
-  const lids=Array.from({length:6},(_,i)=>{
-    const turn=2*Math.PI*(i+.5)/6, one=new THREE.Group();
+  for (let i=0;i<LIDS;i++) {
+    const turn=2*Math.PI*(i+.5)/LIDS, one=new THREE.Group();
     put(one,new THREE.SphereGeometry(.15,10,6,0,Math.PI*2,Math.PI/2,Math.PI/2),shell).scale.y=.6;
     put(one,new THREE.CircleGeometry(.13,12),inside,0,.005,0).rotation.x=-Math.PI/2;
-    const hinge=new THREE.Group();
-    hinge.position.z=-.15;
-    put(hinge,new THREE.SphereGeometry(.15,10,6,0,Math.PI*2,0,Math.PI/2),shell,0,0,.15).scale.y=.7;
-    one.add(hinge);
     one.position.set(.95*Math.sin(turn),.3,.95*Math.cos(turn));
     one.rotation.y=turn+Math.PI;
-    object.add(one);
-    return hinge;
-  });
+    still.add(one);
+  }
+  // All of them hinge at the back, and all of them are one mesh.
+  const lids=new THREE.InstancedMesh(new THREE.SphereGeometry(.15,10,6,0,Math.PI*2,0,Math.PI/2).scale(1,.7,1).translate(0,0,.15),shell,LIDS), lid=new THREE.Object3D();
+  lid.rotation.order="YXZ";
+  lids.castShadow=true;
+  lids.frustumCulled=false;
+  object.add(weld(still),lids);
   const PUFFS=9, breath=new THREE.SpriteMaterial({map:SOFT,color:0xbfeee6,transparent:true,depthWrite:false});
   const puffs=Array.from({length:PUFFS},()=>{
     const puff=new THREE.Sprite(breath);
@@ -304,7 +305,14 @@ export function vent(): Source {
     blew=blowing;
     // They open a few seconds before the breath, and shut when it is over.
     const open=blowing ? 1-rise(BLOWS-1.5,BLOWS,since) : rise(BEAT-4,BEAT-1,since);
-    for (const lid of lids) lid.rotation.x=-1.5*open;
+    for (let i=0;i<LIDS;i++) {
+      const turn=2*Math.PI*(i+.5)/LIDS;
+      lid.position.set(1.1*Math.sin(turn),.3,1.1*Math.cos(turn));
+      lid.rotation.set(-1.5*open,turn+Math.PI,0);
+      lid.updateMatrix();
+      lids.setMatrixAt(i,lid.matrix);
+    }
+    lids.instanceMatrix.needsUpdate=true;
     breath.opacity=(full ? .5 : .1)*rise(0,.6,since)*(1-rise(BLOWS-2,BLOWS,since));
     puffs.forEach((puff,i)=>{
       const up=(i/PUFFS+now.time*.35)%1;
