@@ -29,6 +29,7 @@ These were decided while building it:
 - **For whoever plays without sound,** each note is a ring of light on the stone round the snake that played it. What is missing can be seen too.
 - **The shards keep a sound** for two to five seconds. It runs up and down inside them as light, and comes out as a note with a ring of its own.
 - **Tappers tap in turn,** one on each beat, and leave the fourth for somebody.
+- **In the Quiet every trunk has knots,** and whoever claps is looked at from all of them at once.
 
 ## The true idea: your eyes do not see the world, your brain builds it
 

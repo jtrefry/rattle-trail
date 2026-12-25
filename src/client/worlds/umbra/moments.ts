@@ -5,10 +5,11 @@
 // watches. Most of them can be heard as well as seen, and none has to be read.
 // `umbra.rt` says when each step begins, and `concert.ts` has the great one.
 import * as THREE from "three";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { noise, rise, speck } from "../painter.ts";
 import type { Now, Stage } from "../painter.ts";
 import { overland, parade, stranger } from "../parade.ts";
-import { limb, put, rock } from "../props.ts";
+import { limb, put, rock, weld } from "../props.ts";
 import { cues, playing } from "../scene.ts";
 import { hush, play } from "./band.ts";
 import { byRattle, tutti, youngest } from "./concert.ts";
@@ -31,15 +32,42 @@ const TREE={x:X+225.6,z:111};
 export const knot=(i: number)=>({up:.42+.115*i,turn:i*2.4,size:.7+.55*speck(i,61),out:.63-.052*(.42+.115*i)});
 export const KNOTS=19;
 
-function faces({group,height}: Stage) {
-  const tree=new THREE.Group(), white=shining(0xeaf4ff), dark=new THREE.MeshBasicMaterial({color:0x04060c,transparent:true,depthWrite:false}), pupils: THREE.Mesh[]=[];
+/** Every trunk round it, as `mossTree` in `land.ts` bends them, and where on it a face is: up, and round from the side of whoever claps. */
+const LOOKS=[[.62,-.5],[.95,.55],[1.3,-.15],[1.62,.75],[1.95,-.7]] as const;
+/** The rest of the wood has knots as well, and they were watching, too. */
+function audience({realm,group,height,phone}: Stage,white: THREE.Material,dark: THREE.Material) {
+  const trunks=realm.things.find(({kind})=>kind==="moss-tree")?.at.filter(([x,z])=>Math.hypot(x-TREE.x,z-TREE.z)<(phone ? 13 : 19)) ?? [], many=trunks.length*LOOKS.length;
+  const eye=(size: number,shift: number)=>[-.082,.082].map(x=>new THREE.CircleGeometry(size,14).scale(1,1.15,1).translate(x,.055,shift));
+  const set=(shape: THREE.BufferGeometry,look: THREE.Material)=>{ const all=new THREE.InstancedMesh(shape,look,many); all.frustumCulled=false; group.add(all); return all; };
+  const round=new THREE.TorusGeometry(.038,.012,5,14).scale(1,1.3,1).translate(0,-.11,.012);
+  const lit=set(mergeGeometries([...eye(.056,.012),round])!,white), pupils=set(mergeGeometries(eye(.026,.016))!,dark);
+  const rings=set(mergeGeometries([.04,.085].map(wide=>new THREE.TorusGeometry(wide,.013,4,12)))!,heard(0x8d7c78,{},3));
+  const spot=new THREE.Object3D(), middle=new THREE.Vector3(), up=new THREE.Vector3(0,1,0);
+  trunks.forEach(([x,z,,size,turn],t)=>LOOKS.forEach(([high,round],k)=>{
+    const bend=1+Math.floor(2*speck(Math.round(x*9),Math.round(z*9))), way=Math.atan2(TREE.x-1.6-x,TREE.z-1-z)+round+.5*(speck(t,k+63)-.5), y=high+.2*speck(k,t+64);
+    // Where the middle of a bent trunk is, at this height.
+    middle.set(y<1.2 ? .12*bend*(y+.2)/1.4 : .12*bend+(-.08-.12*bend)*(y-1.2)/1.2,0,y<1.2 ? .1*(y+.2)/1.4 : .1-.1*(y-1.2)/1.2).applyAxisAngle(up,turn).multiplyScalar(size);
+    const out=size*(.415-.2*(y+.2)/3.6);
+    spot.position.set(x+middle.x+out*Math.sin(way),height(x,z)+size*y,z+middle.z+out*Math.cos(way));
+    spot.rotation.set(0,way,0);
+    spot.scale.setScalar(size*(.85+.5*speck(k,t+65)));
+    spot.updateMatrix();
+    for (const all of [lit,pupils,rings]) all.setMatrixAt(t*LOOKS.length+k,spot.matrix);
+  }));
+  lit.renderOrder=3;
+  pupils.renderOrder=4;
+  return (seen: boolean,near: boolean)=>{ lit.visible=pupils.visible=seen; rings.visible=near; };
+}
+
+function faces(stage: Stage) {
+  const {group,height}=stage, tree=new THREE.Group(), white=shining(0xeaf4ff), dark=new THREE.MeshBasicMaterial({color:0x04060c,transparent:true,depthWrite:false}), drawn=new THREE.Group(), looks: { face: THREE.Object3D; at: THREE.Vector3 }[]=[];
   tree.position.set(TREE.x,height(TREE.x,TREE.z),TREE.z);
   for (let i=0;i<KNOTS;i++) {
     const {up,turn,size,out}=knot(i), face=new THREE.Group(), kind=Math.floor(4*speck(i,62));
     for (const x of [-.082,.082]) {
       // Each eye is wide open. You did clap.
       put(face,new THREE.CircleGeometry(.056,20),white,x,.055,.012).scale.y=1.15;
-      pupils.push(put(face,new THREE.CircleGeometry(.024,14),dark,x,.055,.016));
+      looks.push({face,at:new THREE.Vector3(x,.055,.016)});
       const brow=put(face,new THREE.TorusGeometry(.07,.009,5,14,Math.PI*.7),white,x,.078,.012);
       brow.rotation.z=Math.PI*.15+(x<0 ? .22 : -.22);
     }
@@ -50,25 +78,32 @@ function faces({group,height}: Stage) {
     face.scale.setScalar(size*1.25);
     face.position.set((out+.03)*Math.sin(turn),up,(out+.03)*Math.cos(turn));
     face.rotation.y=turn;
-    tree.add(face);
+    face.updateMatrix();
+    drawn.add(face);
   }
+  const pupils=new THREE.InstancedMesh(new THREE.CircleGeometry(.024,14),dark,looks.length), spot=new THREE.Matrix4();
+  pupils.frustumCulled=false;
+  tree.add(weld(drawn),pupils);
   tree.traverse(one=>{ one.castShadow=one.receiveShadow=false; one.renderOrder=3; });
+  pupils.renderOrder=4;
   group.add(tree);
-  const cue=cues(), eye=new THREE.Vector3(), own=new THREE.Vector3(), away=pupils.map(one=>one.position.clone());
+  const wood=audience(stage,white,dark), cue=cues(), eye=new THREE.Vector3(), own=new THREE.Vector3();
   return (now: Now)=>{
     const scene=playing(now,"faces");
     cue(scene,"clap",()=>{ cry(scene!.x,scene!.z,12,1.7,"clap"); play("sigh",3,.5,TREE,{loud:.1,delay:.1,rate:1.5}); });
     cue(scene,"again",()=>cry(scene!.x,scene!.z,12,1.7,"clap"));
     const seen=scene ? glimpse(scene.since("clap")-.06,.62) : 0;
     tree.visible=seen>.01;
+    wood(tree.visible,Math.hypot(now.focus.x-TREE.x,now.focus.z-TREE.z)<60);
     if (!tree.visible) return;
     white.opacity=.95*seen; dark.opacity=seen;
     // All of them look at whoever did that.
-    pupils.forEach((one,i)=>{
-      one.parent!.worldToLocal(eye.copy(now.camera.position));
-      own.copy(eye).normalize().multiplyScalar(.026);
-      one.position.copy(away[i]!).add(own.setZ(0));
+    tree.worldToLocal(eye.copy(now.camera.position));
+    looks.forEach(({face,at},i)=>{
+      own.copy(eye).applyMatrix4(spot.copy(face.matrix).invert()).normalize().multiplyScalar(.026);
+      pupils.setMatrixAt(i,spot.makeTranslation(at.x+own.x,at.y+own.y,at.z).premultiply(face.matrix));
     });
+    pupils.instanceMatrix.needsUpdate=true;
   };
 }
 
@@ -161,6 +196,17 @@ export function tube(door: boolean,tall: number): { wall: THREE.BufferGeometry; 
   }
   return {wall,loose};
 }
+/** The light that falls out of a door: as wide as the door at first, then wider, and weaker toward its sides and its end. */
+function spilled(ground: (x: number,z: number) => number): THREE.BufferGeometry {
+  const shape=new THREE.PlaneGeometry(1,1,12,14), at=shape.attributes.position!, shades=new Float32Array(3*at.count);
+  for (let i=0;i<at.count;i++) {
+    const out=at.getY(i)+.5, side=2*at.getX(i), x=.8+4.6*out, z=side*(.5+1.5*out), left=(1-side*side)**1.5*(1-out)**1.6;
+    at.setXYZ(i,x,ground(x,z),z);
+    shades.fill(left,3*i,3*i+3);
+  }
+  shape.setAttribute("color",new THREE.BufferAttribute(shades,3));
+  return shape;
+}
 function door({group,height}: Stage) {
   const whole=new THREE.Group(), hinge=new THREE.Group();
   whole.position.set(DOOR.x,height(DOOR.x,DOOR.z),DOOR.z);
@@ -172,8 +218,8 @@ function door({group,height}: Stage) {
   hinge.position.set(px,.02,pz);
   whole.add(hinge);
   // Light on the ground in front of it, and the breath that comes out.
-  const warm=shining(0xffb468,0), spill=put(whole,new THREE.CircleGeometry(3.2,24,-.42,.84),warm,.8,.06,0);
-  spill.geometry.rotateX(-Math.PI/2);
+  const warm=shining(0xffb468,0), spill=put(whole,spilled((x,z)=>height(DOOR.x+x,DOOR.z+z)-whole.position.y+.05),warm);
+  warm.vertexColors=true;
   const glow=new THREE.MeshBasicMaterial({color:0xffd9a0,fog:false,toneMapped:false}), lamp=put(whole,new THREE.SphereGeometry(.055,12,10),glow,-.42,1.62,.1);
   const mist=new THREE.SpriteMaterial({map:haze(),color:0xffe6c4,transparent:true,depthWrite:false}), puffs=Array.from({length:8},()=>{ const one=new THREE.Sprite(mist); whole.add(one); return one; });
   for (const one of [spill,lamp]) one.castShadow=one.receiveShadow=false;
@@ -198,7 +244,7 @@ function door({group,height}: Stage) {
     // Each knock and each answer makes it jump a little.
     const jumps=scene ? KNOCK.concat(ANSWER.map(at=>at+1.8)).reduce((sum,at)=>sum+.02*glimpse(scene.age-at,.1),0) : 0;
     hinge.rotation.y=-1.9*open+jumps;
-    warm.opacity=.3*open*(.35+.65*shade(now));
+    warm.opacity=.45*open*(.35+.65*shade(now));
     spill.visible=lamp.visible=open>.01;
     mist.opacity=.2*open;
     puffs.forEach((one,i)=>{
