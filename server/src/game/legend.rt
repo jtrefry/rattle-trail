@@ -15,7 +15,7 @@ use std::sync::OnceLock;
 use axum::Dict;
 use json::{Map, Value};
 
-use super::book::set_is_open;
+use super::book::{place_name, set_is_open};
 use super::goods::{
     self, catalogue, contract_by, landmark_at, mastery, rank_of, sets, title, ware_by, Contract,
     Find, Kind, Place, Ware, BOLD, EASY, FEATS, FEAT_AMBER, FEAT_STEPS, FEAT_XP, FIND_AMBER, FIND_XP,
@@ -36,7 +36,7 @@ use super::state::{Game, Key, Player};
 use super::tracking::clear_path;
 use super::trip::Fallen;
 use super::util::{dist, pt, round, Pt};
-use super::worlds::{of, Far};
+use super::worlds::{named, of, Far};
 use super::worlds::valley::{cabin_zone, haunts, CABINS, CAVES, FINISHES, STARTS};
 
 pub const DAY_MS: f64 = 86_400_000.0;
@@ -1129,6 +1129,9 @@ impl Game {
         }
         profile.places.push(mark.id.to_owned());
         self.keep_profile(&account, &profile);
+        if let Some(valley) = named("valley") {
+            self.found_place(place_name(valley, mark.id));
+        }
         self.deed(key, &[("landmark", 1.0)], pay(40.0, 10.0), &format!("Discovered {}", mark.name));
     }
 

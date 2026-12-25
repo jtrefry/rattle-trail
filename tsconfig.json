@@ -21,7 +21,8 @@
   "include": [
     "src",
     "tools/air-gauge/*.ts",
-    "tools/stage/*.ts"
+    "tools/stage/*.ts",
+    "tools/pictures/*.ts"
   ],
   "exclude": [
     "src/spawn-proof.ts",

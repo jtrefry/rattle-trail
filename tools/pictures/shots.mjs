@@ -1,0 +1,108 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+// Every picture on the website's pages: which world, which moment of its year,
+// and where the camera stands. studio.ts says what each word means.
+// A name is the world's, or WORLD-LIFE for somebody who lives there.
+const X={vesper:6000,plume:9000,thaw:12000,umbra:15000,hither:18000,yon:21000};
+/** A point in a world, from its ring: east, south, and meters up. */
+const at=(world,x,z,up)=>[X[world]+x,z,up];
+
+const WORLDS=[
+  // Somebody is on the trail first.
+  {world:"valley",sky:.3,look:[-22.6,14.6,.55],eye:[-20,15.7,.5],lens:42,wait:7000,hikers:[[-4.9,-1.2,108]],
+    snakes:[{x:.2,z:-.42,facingX:1,facingZ:.05,stage:"adult",rattleCount:10}]},
+  {world:"vesper",phase:.02,eye:at("vesper",-15,-3,1.9),look:at("vesper",-60,-15,4.5),lens:44,hikers:[[36,8.5,275]]},
+  {world:"plume",phase:.3,eye:at("plume",0,-9,1.7),look:at("plume",4,-40,3.4),lens:46,hikers:[[-2,20,10]]},
+  {world:"thaw",phase:.25,eye:at("thaw",-3.5,-9,1.7),look:at("thaw",-40,-30,4),lens:46,hikers:[[28,14,300]]},
+  {world:"umbra",phase:.6,eye:at("umbra",4,-9,1.7),look:at("umbra",40,-18,5.5),lens:46,hikers:[[-28,7,76]]},
+  {world:"hither",phase:.47,eye:at("hither",3,-7.5,1.7),look:at("hither",40,-14,4),lens:46,hikers:[[-28,5,80]]},
+  {world:"yon",phase:.965,eye:at("yon",4.4,-5,1.7),look:at("yon",44,-11,4.5),lens:46,hikers:[[-32,4,81]]},
+].map(shot=>({name:shot.world,size:"world",...shot}));
+
+/** The time of its year at which most of a world is seen best. */
+const LIGHT={vesper:.02,plume:.3,thaw:.25,umbra:.15,hither:.47,yon:.965};
+/** Somebody who lives there, where the game has put them. */
+const life=(name,of,shot)=>{ const world=name.split("-")[0]; return {name,world,phase:LIGHT[world],of,...shot}; };
+/** A snake, put there for the picture: coiled, a little to the left, with its rattle up. */
+const snake=(name,look,looks,shot)=>{
+  const world=name.split("-")[0], {from=30,away=2.6,up=.7}=shot, turn=from*Math.PI/180, left=.13*away;
+  return {name,world,phase:LIGHT[world],lens:34,wait:looks.size ? 14000 : 7000,look,eye:[look[0]+Math.sin(turn)*away,look[1]-Math.cos(turn)*away,up],
+    snakes:[{x:Math.cos(turn)*left,z:Math.sin(turn)*left,facingX:Math.sin(turn-.55),facingZ:-Math.cos(turn-.55),stage:"adult",rattleCount:9,...looks}],...shot};
+};
+
+const LIVES=[
+  snake("valley-diamondback",[-12,17,.25],{},{sky:.42}),
+  {name:"valley-mouse",world:"valley",look:[18,22,.16],eye:[16.6,20.6,.42],lens:30,wait:7000,prey:[["mouse",-.35,-.2]],
+    snakes:[{x:.95,z:.6,facingX:-.8,facingZ:-.6,stage:"adult",rattleCount:7}],sky:.42},
+  {name:"valley-lizard",world:"valley",look:[48,38,.05],eye:[47.5,38.75,.3],lens:28,prey:[["lizard",0,0]],sky:.42},
+  {name:"valley-frog",world:"valley",look:[48,17,.45],eye:[48.9,16.1,.95],lens:32,sky:.42},
+  {name:"valley-trout",world:"valley",look:[40,33,.3],eye:[42.2,30.6,2.4],lens:40,trout:5,sky:.42},
+  {name:"valley-pine",world:"valley",look:[-24,14,7],eye:[-33,11,1.2],lens:62,sky:.42},
+  {name:"valley-thunder",world:"valley",look:[-15,30,2],eye:[-14.6,18,1.5],lens:52,legend:"thunder",sky:.56,wait:6000},
+  {name:"valley-stag",world:"valley",look:[-15,28,1.6],eye:[-14.4,21.5,1.4],lens:46,legend:"stag",sky:.8,wait:6000},
+  {name:"valley-bee",world:"valley",look:[12,15.3,.8],eye:[13.6,13.6,1.2],lens:40,sky:.42},
+
+  life("vesper-pacer","pacer",{away:15,up:1.7,aim:2.6,from:70,lens:40}),
+  life("vesper-ember","embers",{away:10,up:1.5,aim:1.5,from:250,lens:40}),
+  life("vesper-kite","kite",{away:12,up:1.6,aim:5,from:90,lens:52}),
+  life("vesper-shadeling","shadeling",{away:2.4,up:.5,aim:.2,from:60,lens:32}),
+  life("vesper-beetle","mirror-beetle",{away:2,up:.6,aim:.1,from:60,lens:30}),
+  life("vesper-singer","singer",{away:10,up:2.6,aim:0,from:60,lens:44}),
+  life("vesper-bell","source",{away:3.4,up:.9,aim:.4,from:90,lens:38}),
+  life("vesper-sail-tree","sail-tree",{away:15,up:1.6,aim:4,from:80,lens:48}),
+  life("vesper-ice-tree","ice-tree",{phase:.26,away:8,up:1.4,aim:2,from:90,lens:44}),
+  snake("vesper-sun-side",at("vesper",-262,-34,.3),{finish:"vesper-sun"},{from:80}),
+  snake("vesper-dark-side",at("vesper",128,30,.3),{finish:"vesper-dark"},{from:80,phase:.26}),
+  snake("vesper-old-glass",at("vesper",-350,96,1.4),{finish:"vesper-sun",size:4.6},{from:70,away:11,up:1.7,lens:44,hikers:[[-6,-2,90]]}),
+
+  life("plume-drifter","drifter",{away:19,up:2,aim:0,from:40,lens:46}),
+  life("plume-snowherd","snowherd",{away:6,up:1.5,aim:.9,from:40,lens:46}),
+  life("plume-skipper","skipper",{away:4,up:1,aim:.5,from:40,lens:38}),
+  life("plume-comb","comb",{away:3.4,up:1,aim:.8,from:40,lens:42}),
+  life("plume-vine","vine",{away:9,up:1.6,aim:3.4,from:40,lens:48}),
+  {name:"plume-trunk",world:"plume",phase:.3,look:at("plume",-27,-40,8.5),eye:at("plume",-13,-17,1.4),lens:62,hikers:[[8,8,315]]},
+  life("plume-lantern","lantern",{away:6.5,up:1.1,aim:1.7,from:40,lens:46,phase:.7}),
+  life("plume-pod","source",{away:5.5,up:1.4,aim:1.8,from:40,lens:44}),
+  life("plume-leaf","leaf",{away:5,up:1.7,aim:.3,from:40,lens:42}),
+  snake("plume-glider",at("plume",-92,28,.3),{finish:"plume-glider"},{}),
+  snake("plume-old-garden",at("plume",222,118,1.4),{finish:"plume-old",size:4.6},{away:11,up:1.7,lens:46}),
+
+  life("thaw-hauler","hauler",{away:9.5,up:1.4,aim:1.6,from:200,lens:42}),
+  life("thaw-clink","clink",{away:4,up:.8,aim:.4,from:200,lens:36}),
+  life("thaw-dashling","dashling",{away:2.6,up:.6,aim:.2,from:200,lens:34,phase:.7}),
+  life("thaw-threes","threes",{away:2.2,up:.7,aim:.2,from:200,lens:34,phase:.7}),
+  life("thaw-old-slow","old-slow",{away:4.4,up:1.2,aim:.4,from:200,lens:38}),
+  life("thaw-giant-flower","giant-flower",{away:4.6,up:.9,aim:1.8,from:200,lens:50,phase:.7}),
+  life("thaw-larch","larch",{away:14,up:1.6,aim:5,from:200,lens:50}),
+  life("thaw-old-air","source",{which:1,away:4.6,up:1.3,aim:.5,from:200,lens:40}),
+  snake("thaw-night-shift",at("thaw",262,-30,.3),{finish:"thaw"},{from:200}),
+
+  life("umbra-tapper","tapper",{away:9,up:1.6,aim:2.6,from:270,lens:44}),
+  life("umbra-hush","hush",{away:7,up:1.5,aim:1.4,from:120,lens:46}),
+  life("umbra-mock","mock",{away:3,up:.9,aim:.5,from:270,lens:36}),
+  life("umbra-chorus","chorus",{away:4.5,up:1.2,aim:.6,from:270,lens:40}),
+  life("umbra-lamplighter","lamplighter",{away:2.3,up:1,aim:.5,from:250,lens:38,phase:.6}),
+  life("umbra-moss-tree","moss-tree",{which:4,away:12,up:1.6,aim:3.4,from:270,lens:46}),
+  life("umbra-ear-tree","ear-tree",{which:3,away:9,up:1.5,aim:2.4,from:250,lens:46}),
+  life("umbra-vent","source",{away:3.6,up:1.1,aim:.3,from:270,lens:38,phase:.62}),
+  snake("umbra-critic",at("umbra",150,-28,.3),{finish:"umbra"},{from:270,phase:.6}),
+  snake("umbra-low-note",at("umbra",398,58,1.4),{finish:"umbra",size:4.6},{from:270,away:11,up:1.7,lens:46,phase:.6}),
+
+  life("hither-looker","looker",{away:5.6,up:1.3,aim:1,from:70,lens:40}),
+  life("hither-blueback","blueback",{away:4,up:1.1,aim:.5,from:250,lens:38}),
+  life("hither-heliotrope","heliotrope",{away:3.4,up:1.1,aim:.7,from:250,lens:42}),
+  life("hither-noon-singer","noon-singer",{away:2.4,up:.8,aim:.4,from:250,lens:34}),
+  life("hither-garden","source",{away:3.8,up:1.1,aim:.4,from:250,lens:40,phase:.7}),
+  life("hither-willow","willow",{away:11,up:1.6,aim:3,from:250,lens:48}),
+  snake("hither-day-shift",at("hither",118,34,.3),{finish:"hither"},{from:250}),
+
+  life("yon-post","slow-post",{away:4.2,up:1.3,aim:.9,from:250,lens:40}),
+  life("yon-goldback","goldback",{away:4,up:1.1,aim:.5,from:250,lens:38}),
+  life("yon-lean-tree","lean-tree",{away:9,up:1.5,aim:2.4,from:250,lens:46}),
+  life("yon-garden","source",{away:3.8,up:1.1,aim:.4,from:250,lens:40,phase:.25}),
+  snake("yon-second-shift",at("yon",84,26,.3),{finish:"yon"},{from:250}),
+  snake("yon-commuter",at("yon",290,84,1.4),{finish:"yon",size:4.6},{from:250,away:11,up:1.7,lens:46}),
+];
+
+export const SHOTS=[...WORLDS,...LIVES];

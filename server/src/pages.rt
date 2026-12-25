@@ -35,6 +35,10 @@ pub struct Pages {
     animations: Assets,
     music: Assets,
     surfaces: Assets,
+    /// The pictures of worlds and creatures, for the website's own pages, and
+    /// the address of those pages' style sheet.
+    pub found: Assets,
+    pub website: String,
 }
 
 impl Pages {
@@ -47,18 +51,20 @@ impl Pages {
             root.path(name).ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, format!("{name} is missing")))
         };
         Ok(Pages {
-            index: page(&[&path("style.css")?, &path("book.css")?], &path("game.js")?),
+            website: path("journal.css")?,
+            index: page(&[&path("style.css")?, &path("book.css")?], &path("game.js")?, &config.origin, config.worlds),
             root,
             avatars: Assets::load_dir("/avatars", &dir.join("avatars"))?,
             animations: Assets::load_dir("/animations", &dir.join("animations"))?,
             music: Assets::load_dir("/music", &dir.join("music"))?,
             surfaces: load("/surfaces", &dir.join("surfaces"))?,
+            found: load("/journal/pictures", &dir.join("journal"))?,
         })
     }
 }
 
 /// Models and pictures change rarely, so a day-old copy is fine.
-const A_DAY: &str = "public, max-age=86400";
+pub const A_DAY: &str = "public, max-age=86400";
 
 /// Always checked for a newer one, since it names the hashed files.
 pub fn index(State(app): State<App>) -> With<Html> {

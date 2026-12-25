@@ -76,6 +76,7 @@ BUILDS = [
             "game-worlds-vesper-tests",
             "game-worlds-yon-tests",
             "page-tests",
+            "website-tests",
             "world-tests",
         ],
         deps = [

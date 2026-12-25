@@ -306,8 +306,9 @@ impl Game {
         let account = player.account.clone();
         let mut profile = self.profile(&account);
         if !profile.known.contains(&name) {
-            profile.known.push(name);
+            profile.known.push(name.clone());
             self.keep_profile(&account, &profile);
+            self.found_place(name);
             self.deed(key, &[("landmark", 1.0)], pay(40.0, 10.0), &format!("Discovered {}", place.name));
         }
     }
@@ -441,7 +442,7 @@ fn entries(world: &World, profile: &Profile, wanted: impl Fn(Kind) -> bool) -> S
 }
 
 /// The places of a world, by id and name. The valley's are its landmarks.
-fn places_of(world: &World) -> Vec<(&'static str, &'static str)> {
+pub fn places_of(world: &World) -> Vec<(&'static str, &'static str)> {
     match world.far {
         Some(far) => far.places.iter().map(|place| (place.id, place.name)).collect(),
         None => LANDMARKS.iter().map(|mark| (mark.id, mark.name)).collect(),

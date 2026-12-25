@@ -24,6 +24,7 @@ use crate::game::swaps::Request;
 use crate::game::trip::world_json;
 use crate::game::worlds::named;
 use crate::pages::{self, Pages};
+use crate::website;
 use crate::world::World;
 
 /// Game messages are short. A longer one is not from the game.
@@ -98,6 +99,16 @@ web::routes! { App {
     GET "/music/{file}" public => pages::music,
     /// The pictures that a far world is covered in
     GET "/surfaces/{file}" public => pages::surface,
+    /// The website's field journal: what players have found between them
+    GET "/journal" public => website::journal,
+    /// A page for each world that somebody has found
+    GET "/journal/{world}" public => website::world,
+    /// The pictures on those pages, made by tools/pictures
+    GET "/journal/pictures/{file}" public => website::picture,
+    /// A page for each creature that somebody has met
+    GET "/journal/{world}/{life}" public => website::life,
+    GET "/sitemap.xml" public => website::sitemap,
+    GET "/robots.txt" public => website::robots,
     GET "/{file}" public => pages::plain,
 } }
 

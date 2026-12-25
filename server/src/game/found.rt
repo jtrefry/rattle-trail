@@ -13,8 +13,8 @@ use super::moments::{Kind, Moment};
 use super::state::Game;
 use super::worlds::World;
 
-/// Players by what they found: a world's id, or `world/moment` for a step in
-/// knowing a creature.
+/// Players by what they found: a world's id, `world/moment` for a step in
+/// knowing a creature, or `world/at-place`.
 pub type Found = Dict<String, f64>;
 
 impl Game {
@@ -32,6 +32,12 @@ impl Game {
     /// Somebody stands on this world for the first time.
     pub fn found_world(&mut self, world: &World) {
         self.note_found(world.id.to_owned());
+    }
+
+    /// Somebody stood in this place for the first time. The name is from
+    /// `place_name`.
+    pub fn found_place(&mut self, name: String) {
+        self.note_found(name);
     }
 
     /// Somebody had this moment for the first time.
