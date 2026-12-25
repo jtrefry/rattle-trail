@@ -6,11 +6,14 @@ import { windUp } from "./coil.ts";
 /** The way that a head goes as it winds the body into a coil: how far it has got, of how much, and how it bends. */
 export interface Winding { done: boolean; x: number; z: number; psi: number; u: number; total: number; k0: number; kappa(u: number): number }
 
+/** A strike that is going on: how it fades in and out, and when each part of it is over, in its own seconds. */
+export interface Strike { name: string; fade: number; dur: number; T: { cock: number; hold: number; hit: number; stay: number; back: number; end: number } }
+
 /** The parts of an animated snake that the game steers. The package does not type them. */
 export interface SnakeMotion {
   speed: number;
   velocity: { set(x: number, y: number, z: number): unknown };
-  layer: { coiled: boolean; holdsStill(): boolean; update(dt: number): void; postures: { target: number; w: number; script?: Winding | null }[] };
+  layer: { coiled: boolean; holdsStill(): boolean; update(dt: number): void; postures: { name: string; target: number; w: number; script?: Winding | null }[]; oneshots: Strike[] };
   /** The coil that it is winding just now. */
   script: Winding | null;
   /** The head's place on the ground, and the snake's length. */
@@ -20,10 +23,14 @@ export interface SnakeMotion {
   /** The line on the ground that the body lies on. Its newest points are at the head. */
   trail: { x: Float64Array; z: Float64Array; o: number; n: number; ver: number };
   TL: number;
+  /** Where the body lies on the ground, joint by joint from the head back, and which way each part goes. */
+  gx: ArrayLike<number>;
+  gz: ArrayLike<number>;
+  byaw: ArrayLike<number>;
   /** Its joints, from the head back: how far along each one is, how high it is lifted, and how much that moves it. */
   sig: ArrayLike<number>;
   bodyLen: number;
-  P: { lift: Float32Array | Float64Array };
+  P: { lift: Float32Array | Float64Array; /** How far each part bends to the side, in radians. */ dyaw: Float32Array | Float64Array };
   affect: Float32Array | Float64Array;
   /** What it looks at, if anything. */
   input: { look: { set(x: number, y: number, z: number): unknown } | null };
@@ -114,7 +121,8 @@ export function dragPitch(mode: string,deltaY: number) {
 // The rig normally coasts after stop() and holds the body still for a
 // 1.9-second strike. Stop the residual velocity and fit the animation
 // into the game's 850 ms lock. The motion solver caps steps at 50 ms.
-export function advanceSnakeRig(animal: {motion: SnakeMotion, update(dt: number): void},dt: number,striking: boolean,coiled: boolean) {
+// `hurry` is how much faster than usual it lies down.
+export function advanceSnakeRig(animal: {motion: SnakeMotion, update(dt: number): void},dt: number,striking: boolean,coiled: boolean,hurry=1) {
   const motion=animal.motion;
   const unfolding=!coiled && !striking && motion.layer.holdsStill();
   if (striking || coiled || unfolding) {
@@ -128,7 +136,7 @@ export function advanceSnakeRig(animal: {motion: SnakeMotion, update(dt: number)
       if (!pose.target) pose.w=Math.max(0,pose.w-dt*6);
     }
   }
-  const elapsed=Math.min(dt,.1)*(striking ? 2.25 : 1);
+  const elapsed=Math.min(dt,.1)*(striking ? 2.25 : hurry);
   const steps=Math.max(1,Math.ceil(elapsed/.05));
   for (let i=0;i<steps;i++) animal.update(elapsed/steps);
 }

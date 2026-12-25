@@ -362,6 +362,9 @@ impl Game {
             out.raw("line", &line_json(line, now));
         }
         out.bool("latched", p.b.latched.is_some());
+        if p.b.hidden {
+            out.bool("hidden", true);
+        }
         if let Some(log) = p.hollow {
             out.point("hollow", log);
         }
@@ -470,7 +473,8 @@ impl Game {
             if other.passage.is_some() {
                 continue;
             }
-            if other.cellar.is_some() || other.cabin_drill || me.cabin_drill || other.hollow.is_some() {
+            // A snake in a hollow log looks out of it at one end, and its rattle at the other.
+            if other.cellar.is_some() || other.cabin_drill || me.cabin_drill {
                 continue;
             }
             // Keep a fall visible for a moment, with no target to hit.
@@ -612,7 +616,7 @@ impl Game {
         }
         out.raw("playing", &self.playing_json());
         out.raw("dust", &array(&dust));
-        out.bool("canFork", self.fork_target(key).is_some());
+        out.bool("canFork", self.fork_target(key).is_some() || self.giant_in_reach(key));
         out.bool("canFling", !self.sweep_targets(key).is_empty());
         out.raw("fish", &array(&if near_fishing(at) { self.visible_fish(at) } else { Vec::new() }));
         let can_latch = !me.hiker()

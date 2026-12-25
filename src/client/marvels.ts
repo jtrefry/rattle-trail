@@ -25,7 +25,7 @@ interface Person {
   id: string;
   self?: boolean;
   flair?: Flair | null;
-  hidden?: boolean;
+  hidden?: boolean | null;
   carriedBy?: string | null;
   role?: string;
   hollow?: unknown;

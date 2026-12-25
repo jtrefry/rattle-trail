@@ -17,6 +17,7 @@ pub mod firsts;
 pub mod fishing;
 pub mod found;
 pub mod gardens;
+pub mod giants;
 pub mod given;
 pub mod glide;
 pub mod goods;

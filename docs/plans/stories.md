@@ -103,6 +103,8 @@ Nobody in the game ever mentions it.
 
 *How it is built:* there are 24 notes that answer something a player did, all in one table, `ANSWERS` in `margins.rt`: what somebody has to do, how often, which page it goes to, and what it says. Each waits until the player has left that page and come back. A snake that has bitten you gets a page of its own, and at its third bite the note. A journal keeps the twelve snakes that bit most.
 
+*How rare they are:* there is never more than one note on an open page, and none on the first visit. When several belong to one page they take turns: a new one comes first, and then the one of longest ago. One that somebody has read already comes back only after three pages with none. So with many notes to find there are more of them at first, and later about one page in four has one (`src/client/book/notes.ts`).
+
 Who is writing is a mystery the player can work out.
 
 ![Two pages of the journal. The star map shows Vesper close to its red star, with its light and dark halves. The snake page shows one snake, its own traits, the world it is on, and a wobbly note in the margin.](../images/maps/journal.svg)

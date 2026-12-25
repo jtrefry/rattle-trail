@@ -4,11 +4,16 @@
 import * as THREE from "three";
 import { rework } from "./rework.ts";
 
+/** How many small holes there can be at once: a rattle and a crown for each of the nearest snakes. */
+export const PEEKS=4;
+
 /** How far the player is from the camera, and the size of the picture. `body` is where they are in
  *  it, from its middle, and how much of its height their own height and width are worth. `nook` is
  *  a place that something keeps clear of branches by going in and out of it: its middle, and how
- *  wide it is. */
-export const clearing={reach:{value:0},screen:{value:new THREE.Vector2(1,1)},body:{value:new THREE.Vector4(0,0,4,2)},nook:{value:new THREE.Vector4(0,0,0,0)}};
+ *  wide it is. Each of `peeks` is a spot of the picture where whatever grows before a snake lets it
+ *  show: where, how far away the snake is, and how wide. `hiding.ts` sets them. */
+export const clearing={reach:{value:0},screen:{value:new THREE.Vector2(1,1)},body:{value:new THREE.Vector4(0,0,4,2)},nook:{value:new THREE.Vector4(0,0,0,0)},
+  peeks:{value:Array.from({length:PEEKS},()=>new THREE.Vector4(0,0,0,0))}};
 
 const point=new THREE.Vector3();
 /** Where in the picture somebody is who has to stay in sight. `half` is half their width and height, in meters. */
@@ -66,11 +71,12 @@ export function partCreature(creature: THREE.Object3D) {
  *  player. What somebody built stays whole for whoever looks with their own
  *  eyes. */
 export function partLeaves<T extends THREE.Material>(material: T,what: "leaf" | "limb" | "low" | "built" | "beast"="leaf"): T {
-  const open=what==="leaf" || what==="limb", grown=what!=="beast";
+  const open=what==="leaf" || what==="limb", grown=what!=="beast", hides=open || what==="low";
   return rework(material,"part-"+what,shader=>{
     shader.uniforms.uReach=clearing.reach;
     shader.uniforms.uScreen=clearing.screen;
     if (open) shader.uniforms.uNook=clearing.nook;
+    if (hides) shader.uniforms.uPeeks=clearing.peeks;
     if (grown) {
       shader.uniforms.uBody=clearing.body;
       shader.vertexShader="varying vec3 vLeaf;\n"+shader.vertexShader.replace("#include <project_vertex>",`#include <project_vertex>
@@ -86,12 +92,13 @@ export function partLeaves<T extends THREE.Material>(material: T,what: "leaf" | 
     const before=grown ? "(1.-smoothstep(1.,1.5,length((off-uBody.xy)*uBody.zw)))*(1.-smoothstep(uReach-.12,uReach+.12,away))"
       : "(1.-smoothstep(.2,.42,length(off)))*(1.-smoothstep(uReach-.2,uReach+.9,away))";
     const lens=what==="low" ? "1.-smoothstep(.35,.8,away)" : what==="leaf" ? "1.-smoothstep(1.1,1.8,away)" : grown ? "1.-smoothstep(.45,1.1,away)" : "1.-smoothstep(.7,1.5,away)";
-    shader.fragmentShader=`uniform float uReach;uniform vec2 uScreen;${open ? "uniform vec4 uNook;" : ""}${grown ? "uniform vec4 uBody;varying vec3 vLeaf;\n"+LEAFY : ""}\n`+shader.fragmentShader.replace("#include <clipping_planes_fragment>",`#include <clipping_planes_fragment>
+    shader.fragmentShader=`uniform float uReach;uniform vec2 uScreen;${open ? "uniform vec4 uNook;" : ""}${hides ? `uniform vec4 uPeeks[${PEEKS}];` : ""}${grown ? "uniform vec4 uBody;varying vec3 vLeaf;\n"+LEAFY : ""}\n`+shader.fragmentShader.replace("#include <clipping_planes_fragment>",`#include <clipping_planes_fragment>
       {
         float away=1./gl_FragCoord.w;
         vec2 off=(gl_FragCoord.xy/uScreen-.5)*vec2(uScreen.x/uScreen.y,1.);
         float gone=${what==="low" ? lens : `${open ? "" : "step(.01,uReach)*"}max(${lens},${before}*step(.01,uReach))`};
         ${open ? "gone=max(gone,1.-smoothstep(uNook.w*.8,uNook.w+.001,distance(vLeaf,uNook.xyz)));" : ""}
+        ${hides ? `for (int i=0;i<${PEEKS};i++) if (away<uPeeks[i].z) gone=max(gone,1.1-1.1*smoothstep(uPeeks[i].w*.6,uPeeks[i].w,length(off-uPeeks[i].xy)));` : ""}
         if (gone>0.) { if (gone*1.02>${grown ? "leafy(vLeaf)" : "fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))"}) discard; }
       }`);
   });

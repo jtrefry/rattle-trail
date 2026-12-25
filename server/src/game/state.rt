@@ -226,6 +226,8 @@ pub struct Actor {
     pub rest_until: f64,
     /// On its way back to its den, or up to its branch, whoever is near.
     pub homing: bool,
+    /// When a giant last let everybody near it know.
+    pub warned_at: f64,
 }
 
 /// Wild snakes by the id of their spot, in the order they stirred.

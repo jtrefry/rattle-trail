@@ -4,6 +4,7 @@
 //! Open ground on a far world: what stands on it, and the way home.
 
 use super::camps::pitched;
+use super::giants::GOES;
 use super::util::{dist, pt, Pt};
 use super::state::{Cover, Spot};
 use super::worlds::{near_line, Air, Area, Clumps, Den, Mulberry, Site, World};
@@ -131,9 +132,9 @@ impl Land {
             let spot = |(i, den): (usize, &Den)| {
                 let mut spot = Spot::new(format!("{}-den-{i}", world.id), den.at, Cover::Rock, den.hunts);
                 spot.hidden = true;
-                spot.reach = Some(4.0 + den.size);
                 spot.warning = Some(700.0);
                 spot.size = den.size;
+                spot.reach = Some(if spot.giant() { GOES } else { 4.0 + den.size });
                 spot
             };
             far.dens.iter().enumerate().map(spot).collect()

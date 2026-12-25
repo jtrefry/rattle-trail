@@ -195,7 +195,17 @@ mod tests {
         write_batch(&folder, &game.store.take_changes()).unwrap();
         let mut game = trail(Store::open(folder.clone()).unwrap());
         assert_eq!(game.firsts.len(), 1);
-        assert_eq!((game.firsts[0].name.as_str(), game.firsts[0].answer.as_str()), ("Heron", "yes"));
+        // They have come back as Hiker1. A page shows the name of today, and
+        // the next time it is another one.
+        assert_eq!((game.firsts[0].name.as_str(), game.firsts[0].answer.as_str()), ("Hiker1", "yes"));
+        let data = json::from_str("{\"role\":\"hiker\",\"start\":1,\"name\":\"Kestrel\"}").unwrap();
+        game.leave(1);
+        game.join(1, "aa", &data, Known::default());
+        understand(&mut game, 2);
+        for reader in ["aa", "bb"] {
+            let read = page(&mut game, reader);
+            assert!(read.contains("Kestrel") && !read.contains("Hiker1") && !read.contains("Heron"), "{read}");
+        }
         // Nobody can be first a second time.
         understand(&mut game, 2);
         assert_eq!(game.firsts.len(), 1);

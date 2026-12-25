@@ -8,6 +8,7 @@ import { speck } from "./worlds/painter.ts";
 export function wobbly(text: string): HTMLElement {
   const note=document.createElement("p"), plain=document.createElement("span"), drawn=document.createElement("span");
   note.className="wobble";
+  note.dataset.says=text;
   plain.className="aloud";
   plain.textContent=text;
   drawn.setAttribute("aria-hidden","true");

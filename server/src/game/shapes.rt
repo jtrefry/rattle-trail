@@ -794,6 +794,8 @@ struct You {
     stamina: Option<Stamina>,
     bond: Option<Bonding>,
     latched: bool,
+    /// True for a snake that hides. Its rattle and its crown show all the same.
+    hidden: Option<bool>,
     /// The hollow log the player is in.
     hollow: Option<Spot>,
     passageUntil: Option<f64>,

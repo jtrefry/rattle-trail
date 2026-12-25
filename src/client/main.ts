@@ -46,6 +46,7 @@ import { hunted } from "./ambush.ts";
 import { setupPad } from "./pad.ts";
 import { nameHand, useHand } from "./press.ts";
 import { steering } from "./glide.ts";
+import { makeTicks } from "./hiding.ts";
 import { directionArrow, updateCompass, drawMap, drawPlayer, recordSurvey } from "./navigation.ts";
 import { drawRealm, realmKey, setupFar } from "./far-hud.ts";
 import { makeSteps } from "./company.ts";
@@ -124,6 +125,7 @@ let runEnded = 0;
 let resultAfter = 0;
 let routeTarget: Point | null | undefined;
 const mayStep = makeSteps();
+const ticks = makeTicks();
 let messageUntil = 0;
 /** When `keepMessage` last looked at the message. */
 let lookedAt = 0;
@@ -1495,7 +1497,7 @@ function guide(you: You, world: World) {
   const snake = role === "snake";
   if (snake) {
     const wait=Math.ceil((you.cooldownMs-(performance.now()-staminaAt))/1000);
-    const status=now<you.uncoilUntil! ? "Uncoiling" : you.carriedBy ? "Held" : wait>0 ? wait+" s cooldown" : now<you.jumpUntil ? "Striking" : you.stance==="coil" ? "360° bite" : "Forward bite";
+    const status=you.hidden && !(wait>0) && now>=you.jumpUntil ? "Hidden" : now<you.uncoilUntil! ? "Uncoiling" : you.carriedBy ? "Held" : wait>0 ? wait+" s cooldown" : now<you.jumpUntil ? "Striking" : you.stance==="coil" ? "360° bite" : "Forward bite";
     const stats=(you.there ? "" : you.score+" pts　 ")+you.stance+"　 "+status;
     if ($("stats-row").textContent!==stats) $("stats-row").textContent=stats;
   }
@@ -1507,6 +1509,11 @@ function guide(you: You, world: World) {
   if (you.cellar) meters="From "+cabinName(you.cellar.home)+" · 1 west, 2 east";
   legend.hud(you,view,world.yaw());
   far.tick(you,world!.yaw());
+  const tick=ticks.hear(you,view.snakes,world.yaw(),performance.now()/1000);
+  if (tick) {
+    audio.tick(tick.side,.05+.16*tick.near);
+    if (now>=messageUntil) notice(tick.words,1700);
+  }
   audio.ambience(you,mine || you.cellar || you.there ? 0 : 20);
   const here = you.finished || you.cellar ? "camp" : you.there ? PAINTERS[you.there.id]?.music ?? "mine" : mine ? "mine" : isNight(view.sky) ? "night" : "day";
   audio.place(here);
@@ -1536,7 +1543,7 @@ function guide(you: You, world: World) {
   $("protection").textContent=safe;
   const contextual=fieldAction(you,world,now);
   if (you.there && now>=messageUntil) {
-    const text=far.company(you) || (you.there.haven ? far.haven(you,world.yaw()) : far.rattles(you,view));
+    const text=far.company(you) || (you.there.haven ? far.haven(you,world.yaw()) : far.rattles(you,view) || (you.hidden ? HIDES : ""));
     if (statusEl.textContent!==text) statusEl.textContent=text;
     return;
   }
@@ -1572,6 +1579,7 @@ function guide(you: You, world: World) {
     text = you.legend ? hunted(you,view,world.yaw()) || traitLine(view) : view.trainer ? "Rowan · " + view.trainer.mode + " · " + view.trainer.bites + "/3 bites"+hands(" · Esc to reset","") : traitLine(view);
     if (!you.legend && view.trainer?.bites===1) text="Rowan · 1/3 bites · Unsteady footing";
     if (!you.legend && view.trainer?.bites===2) text="Rowan · 2/3 bites · Losing balance";
+    if (you.hidden) text=HIDES;
     if (you.nestEdge) text = "Edge of your nest · Turn back or follow the boundary";
     if (!you.legend && view.trainer?.bites===3) text = "Practice complete · "+hands("Esc to reset Rowan","The menu resets Rowan");
     if (view.signal) text=view.newborns.length ? "Newborn nearby · Look for the heart" : "Follow the scent arrow";
@@ -1596,6 +1604,9 @@ function guide(you: You, world: World) {
   if (sign && statusEl.textContent!==text) signUntil=now+2500;
   if (statusEl.textContent !== text) statusEl.textContent = text;
 }
+
+/** What a snake that hides should know. */
+const HIDES="Hidden · Only your rattle and your crown show, and it ticks";
 
 function traitLine(data: View) {
   if (!you) return "";

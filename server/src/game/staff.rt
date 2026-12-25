@@ -95,7 +95,7 @@ impl Game {
         for spot in self.snake_sites(p) {
             match self.actor_at(p, &spot.id).and_then(|key| self.actor(key).map(|a| (key, a))) {
                 Some((wild, a)) => {
-                    if (a.b.hidden && !of(a.b.at).cave) || !free(&a.b) {
+                    if (a.b.hidden && !of(a.b.at).cave) || !free(&a.b) || spot.giant() {
                         continue;
                     }
                     // One on its way home lets itself be lifted again.
@@ -106,7 +106,7 @@ impl Game {
                     }
                 }
                 None => {
-                    if (spot.hidden && !of(spot.at).cave) || spot.porch.is_some() {
+                    if (spot.hidden && !of(spot.at).cave) || spot.porch.is_some() || spot.giant() {
                         continue;
                     }
                     if fits(spot.at, spot.hidden, true, 0.0, range) {
@@ -217,6 +217,9 @@ impl Game {
             Some(Catch::Snake(snake)) => snake,
             Some(Catch::Spot(spot)) => SnakeRef::Wild(self.stir(key, &spot)),
             None => {
+                if self.lift_giant(key) {
+                    return;
+                }
                 let hint = if shelter {
                     "Wait for a guard at the edge"
                 } else {

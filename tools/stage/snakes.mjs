@@ -27,6 +27,7 @@ export const PLACES={
   "vesper-heat":{world:"vesper",x:5656,z:-10,phase:.72,shade:1},
   "vesper-dusk":{world:"vesper",x:6330,z:-20,phase:.8,shade:-1},
   "umbra-dark":{world:"umbra",x:15012,z:24,phase:.5,dials:[1,0,1e4],shade:-1},
+  "umbra-unlit":{world:"umbra",x:15012,z:24,phase:.5,dials:[1,0,1e4],shade:-1,away:9},
   "vesper-cold":{world:"vesper",x:6330,z:-20,phase:.95,shade:-1},
   // Too far for the lamp of whoever looks at them, as when a hiker first comes near.
   "vesper-unlit":{world:"vesper",x:6330,z:-20,phase:.95,shade:-1,away:9},

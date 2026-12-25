@@ -1,7 +1,7 @@
 // Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
-import { forestAudio, playRattle, warningMix, distantMix } from "./forest-audio.ts";
+import { forestAudio, playRattle, playTick, warningMix, distantMix } from "./forest-audio.ts";
 import { makeWaterAudio, waterLevel } from "./water-audio.ts";
 import { HIKER_RATE, reactionMix, reactionSamples, syncReaction } from "./hiker-audio.ts";
 import { ACTION_MS, IMPACT } from "../fishing.ts";
@@ -268,6 +268,8 @@ export function createAudio() {
       forest ||= forestAudio(ensure());
       forest.tick(Boolean(you.water) || waterLevel(you)>.25,mineDistance<4);
     },
+    /** One ring of a hidden snake's rattle knocks against the next. `side` is from -1, left, to 1. */
+    tick(side: number,gain: number) { if (!muted) playTick(ensure(),side,gain); },
     rattle(sector: number | null,yaw: number,distant=false) {
       const now = performance.now();
       // A far echo must never mask a nearby strike warning.

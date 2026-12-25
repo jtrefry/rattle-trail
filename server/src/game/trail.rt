@@ -651,6 +651,13 @@ impl Game {
         b.hidden = !hiker;
         b.water = water_mode(start);
         b.moved_at = Some(now);
+        // On the live trail only the account can say who this is.
+        let called = if self.practice { Some(str_in(data, "name").to_owned()) } else { known.name };
+        // What already stands in the book follows them, whatever they were
+        // called when they earned it.
+        if let Some(called) = called.as_ref().filter(|called| !called.is_empty()) {
+            self.named(account, &clean_name(called));
+        }
         let store = &mut self.store;
         let life = match &snake {
             Some(snake) if self.practice && snake.individual() => Some(records::life(store, snake)),
@@ -659,12 +666,7 @@ impl Game {
         let player = Player {
             key,
             id,
-            // On the live trail only the account can say who this is.
-            name: clean_name(&if self.practice {
-                str_in(data, "name").to_owned()
-            } else {
-                known.name.unwrap_or_default()
-            }),
+            name: clean_name(&called.unwrap_or_default()),
             role,
             account: account.to_owned(),
             b,
@@ -1850,10 +1852,7 @@ impl Game {
                         continue;
                     }
                     if let Some(a) = wild.and_then(|wild| self.actor_mut(wild)) {
-                        a.target = None;
-                        a.aim = None;
-                        a.b.hidden = true;
-                        a.hiding = true;
+                        a.lie_low();
                     }
                 }
             }
@@ -2461,6 +2460,7 @@ impl Game {
             }
         }
         self.balance_wild();
+        self.clock |= self.watch_hikers();
         self.make_room();
         self.breathe_all();
         self.turn_shades();
@@ -2528,7 +2528,7 @@ impl Game {
     pub fn fast_tick(&mut self) {
         let now = self.now;
         self.play_scenes();
-        let busy = self.tend_worlds() | self.tend_health() | self.tend_hoses() | self.tend_moments() | self.mind_lifted() | self.crawl_home();
+        let busy = self.tend_worlds() | self.tend_health() | self.tend_hoses() | self.tend_moments() | self.mind_lifted() | self.watch_hikers() | self.crawl_home();
         let mut updates: Vec<Key> = self.omen_step();
         for key in self.keys() {
             let Some(player) = self.player(key) else { continue };
@@ -3005,6 +3005,30 @@ mod tests {
             let Some(Value::Array(snakes)) = view.get("snakes") else { panic!("snakes") };
             assert_eq!(snakes.len(), usize::from(seen));
             assert_eq!(snakes.first().map_or(false, |snake| snake.get("threat").is_some()), ring);
+        }
+    }
+
+    /// Its rattle lies in one end of the log, and its crown in the other.
+    #[test]
+    fn a_snake_in_a_hollow_log_is_seen_and_its_ring_only_from_near() {
+        let log = LOGS[1];
+        let mut game = beside_a_snake(pt(-60.0, 40.0), false);
+        snake_joins(&mut game);
+        game.sites.clear();
+        game.now += 60_000.0;
+        let now = game.now;
+        let snake = game.player_mut(2).unwrap();
+        snake.b.at = pt(log.x + 1.92, log.z);
+        super::super::shelter::take_cover(snake, now);
+        snake.spawn_until = 0.0;
+        assert!(snake.hollow.is_some() && snake.b.hidden);
+        for (gap, ring) in [(12.0, false), (3.0, true)] {
+            game.player_mut(1).unwrap().b.at = pt(log.x, log.z + gap);
+            let view = last_view(&mut game);
+            let Some(Value::Array(snakes)) = view.get("snakes") else { panic!("snakes") };
+            assert_eq!(snakes.len(), 1, "{gap} m");
+            assert_eq!(snakes[0].get("hidden").and_then(Value::as_bool), Some(true));
+            assert_eq!(snakes[0].get("threat").is_some(), ring);
         }
     }
 

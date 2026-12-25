@@ -10,7 +10,7 @@ use std::sync::OnceLock;
 use super::ground::{blocked, in_water, Role};
 use super::worlds::valley::STARTS;
 use super::snake::Stage;
-use super::state::{Cover, Game, Rider, Spot};
+use super::state::{Cover, Game, Rider, Spot, Stance};
 use super::trail::SNAKE_SIGHT;
 use super::util::{dist, pt, round, Pt, Rng};
 use super::wild::hides;
@@ -22,6 +22,10 @@ const FLOOR: usize = 4;
 /// No wild snake waits this close to a trailhead, so a hike never starts with
 /// one in the way.
 const OPEN_TRAIL: f64 = 30.0;
+/// How long a snake of a far world rests after it has bitten, and how long it
+/// lies stretched out before it coils up, in milliseconds.
+const RESTS_MS: f64 = 8500.0;
+const IDLES_MS: f64 = 1500.0;
 
 /// Every place a wild snake may wait. The first junction of each mine is
 /// beyond its protected landing.
@@ -216,7 +220,24 @@ impl Game {
     }
 
     /// Send the snakes of far worlds back to their dens once nobody is near.
+    /// While somebody is, one that has bitten, or was put down somewhere,
+    /// coils up where it is and is a threat again after a rest.
     pub fn settle_dens(&mut self) {
+        let now = self.now;
+        for (_, actor) in self.actors.iter_mut() {
+            let idle = actor.b.moved_at.map_or(true, |moved| now - moved > IDLES_MS);
+            if of(actor.spot.at).far.is_none() || actor.spot.perch.is_some() || actor.homing {
+                continue;
+            }
+            if actor.b.jump_until > 0.0 && now > actor.b.jump_until + RESTS_MS {
+                actor.b.jump_until = 0.0;
+                actor.returning = false;
+                actor.lie_low();
+            } else if matches!(actor.b.stance, Stance::Crawl) && idle && actor.at_ease(now) {
+                actor.returning = false;
+                actor.lie_low();
+            }
+        }
         let away: Vec<_> = self
             .actors
             .iter()
@@ -271,10 +292,7 @@ impl Game {
                     // A spectator cannot keep a spent ambush harmless.
                     actor.b.jump_until = 0.0;
                     actor.rest_until = 0.0;
-                    actor.target = None;
-                    actor.hiding = true;
-                    actor.b.hidden = true;
-                    actor.aim = None;
+                    actor.lie_low();
                     actor.b.rattled_at = Some(now);
                     if let Some(spot) = self.sites.iter_mut().find(|s| s.id == id) {
                         spot.rotate_at = now;

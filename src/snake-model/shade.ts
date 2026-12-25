@@ -17,6 +17,8 @@ const HEAT = .5, COLD = .55;
 const DARK = .12;
 // Nothing gets lighter than this.
 const LIGHTEST = .92;
+// In less light than this, a black snake takes in several times as much.
+const FAINT = .2;
 
 /** The same curve for the skin shader. */
 export const SHADE = `
@@ -30,16 +32,18 @@ vec3 shaded(vec3 color) {
 }
 `;
 
-/** In faint light, a dark snake takes in more of it, or a black one would lose
- * its markings at dusk. Where no lamp reaches there is still a little light on
- * the skin, as eyes that are used to the dark would find, so its pattern shows.
- * And however dark it is, the rattle can be seen. */
+/** Where no lamp reaches there is still a little light on the skin, as eyes that
+ * are used to the dark would find, so its pattern shows. It only fills up what is
+ * missing: with a lamp nearby, a snake is as light as before or lighter. The
+ * rattle never has less light than a reader needs. And in faint light a dark
+ * snake takes in more of it, or a black one would lose its markings at dusk. */
 export const DUSK = `
-  float gloom = 1.0 - smoothstep(0.06, 0.24, lum(irr) + lum(gDirect) / max(lum(alb), 0.01)), more = 1.0 + 7.0 * uBlack * gloom;
   float toward = clamp(dot(N, V), 0.0, 1.0);
-  irr = max(irr, vec3(0.056, 0.058, 0.066) * gloom * (0.2 + 0.8 * toward * toward));
+  vec3 least = isRattle ? vec3(0.46, 0.41, 0.34) : vec3(0.186, 0.192, 0.216) * (0.3 + 0.7 * toward * toward);
+  vec3 got = irr + gDirect / max(lum(alb), 0.01);
+  irr += least * clamp(1.0 - lum(got) / lum(least), 0.0, 1.0);
+  float lit = max(lum(got), lum(least)) / ${FAINT.toFixed(2)}, more = 1.0 + 7.0 * uBlack / (1.0 + lit * lit);
   irr *= more; fill *= more; gDirect *= more;
-  if (isRattle) irr = max(irr, vec3(0.42, 0.37, 0.30) * gloom);
 `;
 
 /** How much lighter or darker one linear color gets, as a factor for all three

@@ -7,6 +7,7 @@
 import { $, make, setText } from "../dom.ts";
 import { wobbly } from "../handwriting.ts";
 import { SECTIONS, sections } from "./leaf.ts";
+import { oneNote } from "./notes.ts";
 import type { Book, Cover, Leaf, SectionId } from "./leaf.ts";
 import { sign, unknown } from "./marks.ts";
 
@@ -29,7 +30,7 @@ function readBefore(): Set<string> {
 export function createBook(): Book {
   const book=$("journal-book"), paper=$("journal-page"), tabs=$("journal-tabs");
   const given=new Map<SectionId, (() => Leaf[])[]>(SECTIONS.map(({id})=>[id,[]]));
-  const covers=new Map<SectionId, () => Cover>(), read=readBefore();
+  const covers=new Map<SectionId, () => Cover>(), read=readBefore(), margin=oneNote();
   let at: Place={section:"today",leaf:""}, noted=false, close=()=>{}, finish=()=>{};
 
   // ---- What is in it ----
@@ -70,6 +71,7 @@ export function createBook(): Book {
       ...(plate ? [make("div","side left","",make("div","sheet","",title,...plate)),make("div","side right","",words)] : [make("div","side whole","",words)]));
     spread.dataset.section=section;
     spread.dataset.leaf=leaf.id;
+    margin.thin(section+"/"+leaf.id,spread,noted);
     return spread;
   }
 
@@ -126,6 +128,7 @@ export function createBook(): Book {
     const forward=way(to)>0, was=paper.querySelector<HTMLElement>(".spread:not(.going)");
     if (to.section!==at.section || to.leaf!==at.leaf) {
       leave();
+      margin.turn();
       noted=read.has(to.section+"/"+to.leaf);
     }
     at=to;
@@ -232,6 +235,7 @@ export function createBook(): Book {
     close();
     close=()=>{};
     leave();
+    margin.turn();
     paper.replaceChildren();
   });
 

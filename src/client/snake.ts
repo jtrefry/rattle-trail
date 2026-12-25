@@ -7,8 +7,8 @@
 // https://github.com/majidmanzarpour/threejs-procedural-animals
 
 import * as THREE from "three";
-import { windUp } from "./coil.ts";
-import { keepWatch, raiseRattle } from "./giant.ts";
+import { turnCoil, windUp } from "./coil.ts";
+import { drawBack, isGiant, keepWatch, strikeOut } from "./giant.ts";
 import { followCrawl, advanceSnakeRig, catchUp, rested, settle, windingOf } from "./motion.ts";
 import { builtSnake, setCrew } from "./snake-build.ts";
 import { drawByWidth } from "./snake-levels.ts";
@@ -19,6 +19,8 @@ import type { TrailAnimal } from "./animal.ts";
 import type { SnakeSeen } from "./api.ts";
 import type { Crawler, Winding } from "./motion.ts";
 import type { Traits } from "./snake-skin.ts";
+import { raiseRattle } from "./tail.ts";
+import type { Tail } from "./tail.ts";
 import { trailTime } from "./clock.ts";
 import { animalWorker } from "./workers.ts";
 import { ringCount } from "../snake-model/rattle.ts";
@@ -73,6 +75,9 @@ export function stageOf(stage: string | null | undefined): keyof typeof TRAIL_SI
   return stage === "newborn" || stage === "juvenile" ? stage : "adult";
 }
 
+/** What each snake does with its rattle just now. */
+const tails = new WeakMap<TrailAnimal, Tail>();
+
 export async function createTrailSnake(look: Traits & { stance?: string; size?: number | null } | null, options: Pick<CreateAnimalOptions, "ground" | "water" | "position" | "heading"> & { quality?: SnakeQuality; onTrail?: boolean; first?: boolean }): Promise<TrailAnimal> {
   const traits = look || {};
   const seed = Math.max(1, Number(traits.markSeed) || 1);
@@ -103,7 +108,7 @@ export async function createTrailSnake(look: Traits & { stance?: string; size?: 
   paintSnakeSkin(animal, traits, made);
   drawByWidth(animal, made.versions, light);
   raiseTongue(animal);
-  raiseRattle(animal);
+  tails.set(animal,raiseRattle(animal,traits.finish));
   if ((traits.stance || "coil") === "coil") {
     animal.play("coil");
     const x = options.position?.x ?? 0, z = options.position?.z ?? 0;
@@ -132,10 +137,15 @@ export interface SnakeActor extends Partial<Crawler> {
   astray?: number;
   /** The shade it is drawn in. The trail says a new one every few seconds. */
   shade?: number;
+  /** The end of a hollow log that it looks out of. */
+  through?: number | null;
 }
 
-/** What a snake is doing. */
-export type SnakePose = Pick<SnakeSeen, "facingX" | "facingZ" | "jumping" | "jumpUntil"> & Partial<Pick<SnakeSeen, "stance" | "rattled" | "shade">>;
+/** What a snake is doing. `prey` is what it strikes at, if anybody knows, and `calm` is for somebody who asked for less motion. */
+export type SnakePose = Pick<SnakeSeen, "facingX" | "facingZ" | "jumping" | "jumpUntil"> & Partial<Pick<SnakeSeen, "stance" | "rattled" | "shade" | "hidden">> & { prey?: THREE.Vector3 | null; calm?: boolean };
+
+/** Whether it already sits up in its coil. */
+const sits = ({motion}: TrailAnimal) => motion.layer.postures.some(({name,target}) => name==="sit" && target>0);
 
 export function poseTrailSnake(actor: SnakeActor, person: SnakePose, dt: number) {
   const animal = actor.animal;
@@ -158,14 +168,22 @@ export function poseTrailSnake(actor: SnakeActor, person: SnakePose, dt: number)
   followVel.set(dt > 0 ? dx / dt : 0, 0, dt > 0 ? dz / dt : 0);
   const heading = Math.atan2(person.facingX || 0, person.facingZ ?? 1);
   const moving = followVel.lengthSq() > .0025;
-  const coiled = (person.stance || "coil") === "coil" && !striking;
+  const lies = (person.stance || "coil") === "coil", coiled = lies && !striking;
+  const giant = isGiant(animal), tail = tails.get(animal);
+  if (tail) {
+    tail.up = lies;
+    tail.shakes = Boolean(person.rattled);
+    tail.calm = Boolean(person.calm);
+    tail.hold = tail.always ? "high" : person.hidden ? "hidden" : person.rattled ? "buzz" : "up";
+  }
   // Only a real relocation warrants rebuilding the spine. The rig's head
   // can lag the server while coiling and must never trigger a reset.
   if (Math.hypot(dx,dz)>8) {
     animal.motion.reset(followPos, heading);
     actor.motion = null;
   }
-  if (!striking && actor.motion==="strike") animal.stopAction("strike");
+  const struck = !striking && actor.motion==="strike";
+  if (struck) animal.stopAction("strike");
   if (striking) {
     if (actor.strikeId!==person.jumpUntil) {
       actor.strikeId=person.jumpUntil;
@@ -173,14 +191,17 @@ export function poseTrailSnake(actor: SnakeActor, person: SnakePose, dt: number)
       actor.winding=windingOf(animal);
       animal.stop();
       animal.play("stand");
-      const target=new THREE.Vector3(x+Math.sin(heading)*2,animal.position.y+.24,z+Math.cos(heading)*2);
+      const target=person.prey ?? new THREE.Vector3(x+Math.sin(heading)*2,animal.position.y+(giant ? .95 : .24),z+Math.cos(heading)*2);
       animal.play("strike",{target});
+      if (giant) strikeOut(animal.motion);
     }
   } else if (person.rattled && coiled) {
     if (actor.motion !== "rattle") {
       actor.motion = "rattle";
-      animal.stop();
-      settle(animal,"sit",windingOf(animal) ?? actor.winding);
+      if (!sits(animal)) {
+        animal.stop();
+        settle(animal,"sit",windingOf(animal) ?? actor.winding);
+      }
       actor.winding = null;
     }
   } else if (coiled) {
@@ -205,10 +226,16 @@ export function poseTrailSnake(actor: SnakeActor, person: SnakePose, dt: number)
     actor.motion = "rest";
     animal.stop();
   }
+  if (struck && giant) drawBack(animal.motion);
   keepWatch(animal,x,z,heading);
   if (coiled || striking) animal.stop();
   else animal.follow(followPos,followVel,{heading});
-  windUp(animal.motion,x,z,()=>advanceSnakeRig(animal,dt,striking,coiled));
+  // Whoever hides has no seven seconds to lie down in. A giant cannot hurry.
+  const hurry = person.hidden && animal.motion.script && !giant ? 2.6 : 1;
+  windUp(animal.motion,x,z,()=>advanceSnakeRig(animal,dt,striking,coiled,hurry));
+  // One that was disturbed goes on with its coil where it left it.
+  const whole = !animal.motion.script && (actor.winding?.done ?? true);
+  if (lies && whole) turnCoil(animal.motion,x,z,heading,dt,striking);
   if (coiled || striking || animal.motion.layer.holdsStill()) actor.astray = 0;
   else {
     // A head cannot back up. One that stays behind is put where it belongs.
