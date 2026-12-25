@@ -34,6 +34,8 @@ const TUMBLES: f64 = 6.5;
 /// How close to pick one up, and how close its owner is to be handed it.
 const GRAB: f64 = 1.8;
 const HAND_OVER: f64 = 8.0;
+/// How close to come to somebody whose sunshade one carries.
+const MEET: f64 = 3.0;
 /// How far from the middle of a camp its spare jars stand.
 const SHELF: f64 = 6.0;
 /// The page is told no more often than this that a jar is missing.
@@ -65,9 +67,16 @@ pub struct Adrift {
     /// Where it comes to rest.
     to: Pt,
     since: f64,
+    /// Who has it on their pack, and brings it back.
+    with: Option<Key>,
 }
 
 impl Adrift {
+    /// Whether it lies there for anybody to pick up.
+    fn lies(&self, now: f64) -> bool {
+        self.with.is_none() && self.rests(now)
+    }
+
     /// How many seconds it tumbles.
     fn lasts(&self) -> f64 {
         dist(self.from, self.to) / TUMBLES
@@ -198,7 +207,8 @@ impl Game {
         let Some(player) = self.player(key).filter(|player| player.hiker() && player.about() && player.carry.is_none()) else { return Vec::new() };
         let (at, now) = (player.b.at, self.now);
         let mut acts = Vec::new();
-        for one in self.adrift.iter().filter(|one| one.owner != key && one.rests(now) && dist(one.to, at) < GRAB) {
+        let laden = self.brings(key).is_some() && player.run.packed("sunshade");
+        for one in self.adrift.iter().filter(|one| !laden && one.owner != key && one.lies(now) && dist(one.to, at) < GRAB) {
             let name = self.player(one.owner).map_or("somebody", |owner| owner.name.as_str());
             acts.push(Act { what: "adrift", value: one.id, words: format!("Pick up {name}'s sunshade") });
         }
@@ -317,6 +327,7 @@ impl Game {
         for key in gone {
             self.blow_away(key);
         }
+        self.bring_back();
         let moving = self.adrift.iter().any(|one| !one.rests(now));
         if busy || moving {
             self.mark_stale();
@@ -330,7 +341,7 @@ impl Game {
         let (at, look) = (player.b.at, player.run.worn_as("sunshade").to_owned());
         let Some(to) = landing(at, of(at).outdoors().wind_at(now)) else { return };
         let id = self.adrift.iter().fold(0.0f64, |most, one| most.max(one.id)) + 1.0;
-        self.adrift.push(Adrift { id, owner: key, look, from: at, to, since: now });
+        self.adrift.push(Adrift { id, owner: key, look, from: at, to, since: now, with: None });
         if let Some(player) = self.player_mut(key) {
             player.put_away();
             unstow(&mut player.run.pack, "sunshade");
@@ -343,7 +354,7 @@ impl Game {
     pub fn find_gear(&mut self, key: Key) {
         let now = self.now;
         let Some(at) = self.player(key).map(|player| player.b.at) else { return };
-        let mine = |one: &Adrift| one.owner == key && ((one.rests(now) && dist(one.to, at) < GRAB) || !of(one.to).is(of(at)));
+        let mine = |one: &Adrift| one.owner == key && ((one.lies(now) && dist(one.to, at) < GRAB) || !of(one.to).is(of(at)));
         if !self.adrift.iter().any(mine) {
             return;
         }
@@ -357,24 +368,65 @@ impl Game {
         }
     }
 
-    /// Pick up a sunshade that belongs to somebody else.
+    /// The sunshade that this hiker brings back to somebody.
+    fn brings(&self, key: Key) -> Option<&Adrift> {
+        self.adrift.iter().find(|one| one.with == Some(key))
+    }
+
+    /// Whoever brings a sunshade back hands it over when the two meet. If
+    /// they leave, it lies where they were.
+    fn bring_back(&mut self) {
+        let mut met = Vec::new();
+        for one in self.adrift.iter_mut() {
+            let Some(key) = one.with else { continue };
+            let place = |key: Key| self.players.iter().find(|player| player.key == key && player.hiker() && player.about()).map(|player| player.b.at);
+            let Some(at) = place(key) else {
+                one.with = None;
+                continue;
+            };
+            (one.from, one.to) = (at, at);
+            if place(one.owner).map_or(false, |owner| dist(owner, at) < MEET) {
+                met.push((one.id, one.owner, key));
+            }
+        }
+        for (id, owner, key) in met {
+            self.adrift.retain(|one| one.id != id);
+            self.give_back(owner, key);
+        }
+    }
+
+    fn give_back(&mut self, owner: Key, key: Key) {
+        if self.player_mut(owner).map_or(false, |player| stow(&mut player.run.pack, "sunshade")) {
+            self.notice(owner, "Your sunshade comes back, with a friend attached");
+        }
+        self.thank(key, owner, "You caught a sunshade");
+    }
+
+    /// Pick up a sunshade that belongs to somebody else. Its owner gets it
+    /// if they are near. Whoever has one already ties it on, to bring it back,
+    /// and whoever has none may as well use it.
     fn catch(&mut self, key: Key, id: f64) {
         let now = self.now;
         let Some(at) = self.player(key).map(|player| player.b.at) else { return };
-        let loose = |one: &&Adrift| one.id == id && one.rests(now) && dist(one.to, at) < GRAB;
+        let loose = |one: &&Adrift| one.id == id && one.lies(now) && dist(one.to, at) < GRAB;
         let Some(owner) = self.adrift.iter().find(loose).map(|one| one.owner) else { return };
-        let near = self.player(owner).map_or(false, |owner| dist(owner.b.at, at) < HAND_OVER);
-        let whose = if near { owner } else { key };
-        if !self.player_mut(whose).map_or(false, |player| !player.run.packed("sunshade") && stow(&mut player.run.pack, "sunshade")) {
-            return self.notice(key, "You have one, and no third hand");
-        }
-        self.adrift.retain(|one| one.id != id);
+        let near = self.player(owner).filter(|owner| dist(owner.b.at, at) < HAND_OVER).is_some();
         if near && owner != key {
-            self.notice(owner, "Your sunshade comes back, with a friend attached");
-            self.thank(key, owner, "You caught a sunshade");
-        } else {
-            self.notice(key, "A sunshade, going spare");
+            self.adrift.retain(|one| one.id != id);
+            return self.give_back(owner, key);
         }
+        if self.player_mut(key).map_or(false, |player| !player.run.packed("sunshade") && stow(&mut player.run.pack, "sunshade")) {
+            self.adrift.retain(|one| one.id != id);
+            return self.notice(key, "A sunshade, going spare");
+        }
+        if self.brings(key).is_some() {
+            return self.notice(key, "You have two, and no fourth hand");
+        }
+        if let Some(one) = self.adrift.iter_mut().find(|one| one.id == id) {
+            one.with = Some(key);
+        }
+        let name = self.player(owner).map_or("somebody", |owner| owner.name.as_str());
+        self.notice(key, &format!("You have {name}'s sunshade. Bring it to them, before they get any redder"));
     }
 
     /// Somebody leaves. What the wind took from them is in their pack again.
@@ -392,7 +444,7 @@ impl Game {
         let rows: Vec<String> = self
             .adrift
             .iter()
-            .filter(|one| dist(one.to, at) < 60.0 || dist(one.from, at) < 60.0)
+            .filter(|one| one.with.is_none() && (dist(one.to, at) < 60.0 || dist(one.from, at) < 60.0))
             .map(|one| {
                 let mut out = Out::new();
                 out.num("id", one.id);
@@ -483,6 +535,14 @@ impl Game {
             let mut out = Out::new();
             out.str("id", "vials");
             out.raw("holds", &strings(&player.run.tonics));
+            rows.push(out.finish());
+        }
+        if let Some(one) = self.brings(player.key) {
+            let mut out = Out::new();
+            out.str("id", "spare");
+            if !one.look.is_empty() {
+                out.str("look", &one.look);
+            }
             rows.push(out.finish());
         }
         array(&rows)
@@ -731,6 +791,40 @@ mod tests {
                 assert!(game.player(1).unwrap().run.packed("sunshade"));
             }
         }
+    }
+
+    #[test]
+    fn whoever_has_a_sunshade_brings_a_second_one_back_on_their_pack() {
+        let mut game = gray(&["Ann", "Bee"]);
+        for (key, x) in [(1, 20.0), (2, 25.0)] {
+            pack(&mut game, key, &["sunshade"]);
+            put(&mut game, key, x, 5.0);
+        }
+        weather(&mut game, true);
+        gear(&mut game, 1, "sunshade", 1.0);
+        wait(&mut game, 12.0);
+        weather(&mut game, false);
+        let (to, id) = (game.adrift[0].to, game.adrift[0].id);
+        put(&mut game, 1, 60.0, 5.0);
+        let pick = |game: &mut Game| {
+            game.player_mut(2).unwrap().b.at = to;
+            gear(game, 2, "adrift", id);
+            wait(game, 0.2);
+        };
+        pick(&mut game);
+        let shown = |game: &Game| game.gear_json(game.player(2).unwrap()).contains("spare");
+        assert!(shown(&game) && game.adrift_json(to) == "[]" && !game.player(1).unwrap().run.packed("sunshade"));
+        // If that friend leaves the trail, it lies where they were.
+        game.player_mut(2).unwrap().finished = true;
+        wait(&mut game, 0.2);
+        assert!(!shown(&game) && game.adrift[0].to == to);
+        game.player_mut(2).unwrap().finished = false;
+        pick(&mut game);
+        let there = game.player(1).unwrap().b.at;
+        game.player_mut(2).unwrap().b.at = pt(there.x + 2.0, there.z);
+        wait(&mut game, 0.2);
+        assert!(game.adrift.is_empty() && !shown(&game));
+        assert!([1, 2].iter().all(|key| game.player(*key).unwrap().run.packed("sunshade")));
     }
 
     #[test]

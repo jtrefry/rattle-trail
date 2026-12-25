@@ -9,7 +9,7 @@ import { lying } from "../gear/alone.ts";
 import type { Ledge, There } from "../api.ts";
 import { noise, speck, underfoot } from "./painter.ts";
 import type { Painter } from "./painter.ts";
-import { lump, matte, put, rock, weld } from "./props.ts";
+import { matte, put, rock, weld } from "./props.ts";
 import { surface } from "./surfaces.ts";
 
 /** What each is covered in. The pictures are almost gray, and every world gives them its own colors. */
@@ -170,7 +170,10 @@ function model(ledge: Ledge,look: LedgeLook): THREE.Group {
     if (ice) cracks(add,wide,side,seed); else corals(whole,ledge,seed,side);
   }
   // The flat stone that things are left on.
-  if (icy) put(whole,lump(.34,seed,.12).scale(1,.3,1),stone,0,high+.04,0);
+  if (icy) add(round(5,(turn,row)=>{
+    const [out,up]=[[.46,-.04],[.43,.06],[.37,.11],[.25,.127],[.12,.129],[0,.129]][row]!;
+    return [out!*(1+.09*noise(2*Math.sin(turn)+seed,2*Math.cos(turn))),high+up!];
+  },(color,_,y)=>{ color.copy(top).multiplyScalar(.8+4*Math.max(0,y-high)); },true));
   else put(whole,rock(.36,seed+40,{color:look.layers[0]!,top:look.top,cut:.3,detail:3}),matte(0xffffff,{vertexColors:true}),0,high-.03,0).scale.set(1,.42,1);
   return whole;
 }

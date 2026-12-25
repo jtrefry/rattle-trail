@@ -155,6 +155,9 @@ function dressed(body: Body,rows: readonly Carried[],where: Where): Shapes {
       // Both hands are busy, so the pack holds it up.
       const open=sunshade(look);
       put({pieces:[...open.pieces,...open.cloth]},back,-.05,1.2,-.07,[.06,0,-.02]);
+    } else if (id==="spare") {
+      // A friend's sunshade, tied across the top of the pack until they are found.
+      put(folded(look),back,.03,1.455,-.33,[.06,0,Math.PI/2+.12]);
     } else if (id==="lamp" && where.lamp!=="hand") {
       if (where.lamp==="chest") put(lamp(look,true),back,.12,spot.shoulder-.18,spot.front+more+.052);
       else put(lamp(look,where.lamp==="lit"),back,-.166,1.14,-.318,[0,.5,0]);
