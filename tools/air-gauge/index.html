@@ -1,0 +1,43 @@
+<!doctype html>
+<!-- Copyright 2026 James Trefry • SPDX-License-Identifier: MIT -->
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Air gauge test</title>
+<link rel="icon" href="data:,">
+<style>
+  * { box-sizing:border-box }
+  body { margin:0; overflow:hidden; background:#26292c; color:#f2efe6; font:16px/1.4 system-ui,sans-serif }
+  canvas { position:fixed; inset:0; width:100%; height:100%; touch-action:none }
+  .panel { position:fixed; padding:.8rem 1rem; background:#14181be0; border-radius:6px }
+  #gauge { left:50%; bottom:1.2rem; transform:translateX(-50%); width:min(30rem,92vw) }
+  #bar { position:relative; height:1.4rem; margin:.4rem 0; border:2px solid #f2efe6; border-radius:4px; overflow:hidden }
+  #air { height:100%; background:#8fd0c4 }
+  #gauge.near #air { background:#e8b64c }
+  #gauge.short #air { background:repeating-linear-gradient(45deg,#e5735c 0 .5rem,#a94431 .5rem 1rem) }
+  #mark { position:absolute; top:0; bottom:0; width:4px; margin-left:-2px; background:#fff; box-shadow:0 0 0 2px #14181b }
+  #words { display:flex; justify-content:space-between; font-weight:700 }
+  #help { left:1rem; top:1rem; max-width:19rem; font-size:.9rem }
+  #help p { margin:.3rem 0 }
+  #note { left:50%; top:40%; transform:translate(-50%,-50%); text-align:center; max-width:90vw }
+  button { font:inherit; font-weight:700; padding:.5rem .9rem; color:#14181b; background:#e8b64c; border:0; border-radius:4px; cursor:pointer }
+  :focus-visible { outline:3px solid #fff; outline-offset:2px }
+  [hidden] { display:none!important }
+</style>
+<canvas id="view" aria-label="A flat gray world with a ring in the middle"></canvas>
+<details id="help" class="panel" open>
+  <summary><b>Can you still get home?</b></summary>
+  <p>The bar is your air. The white mark is the way home.</p>
+  <p>WASD or arrows to walk, Shift to run, drag to look. On a phone, hold the lower half to walk.</p>
+  <p>F at a glowing bell: breathe. Bells fill when the edge of the light passes over them.</p>
+  <p>The far ends are too hot or too cold: air goes twice as fast.</p>
+  <button id="sound" type="button" aria-pressed="false">Breathing sound</button>
+</details>
+<div id="note" class="panel" role="status" hidden></div>
+<div id="gauge" class="panel">
+  <div id="words"><span id="advice" role="status"></span><span id="numbers"></span></div>
+  <div id="bar" role="meter" aria-label="Air" aria-valuemin="0" aria-valuemax="100"><div id="air"></div><div id="mark"></div></div>
+  <button id="bell" type="button" hidden>Breathe from the bell (F)</button>
+</div>
+<script type="module" src="page.js"></script>
+</html>

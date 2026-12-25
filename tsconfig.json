@@ -19,7 +19,8 @@
     "types": []
   },
   "include": [
-    "src"
+    "src",
+    "tools/air-gauge/*.ts"
   ],
   "exclude": [
     "src/spawn-proof.ts",
