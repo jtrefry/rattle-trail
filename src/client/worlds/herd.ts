@@ -64,6 +64,8 @@ export function herd(mesh: THREE.InstancedMesh) {
       }
       mesh.count=n;
       mesh.visible=n>0;
+      // Where they all are is remembered for whoever looks for them, such as the camera, which must not end up in a trunk.
+      mesh.boundingSphere=null;
       for (const {drawn,size} of each) { drawn.clearUpdateRanges(); drawn.addUpdateRange(0,n*size); drawn.needsUpdate=n>0; }
     },
   };

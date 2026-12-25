@@ -43,7 +43,7 @@ import { collapseClip } from "./collapse.ts";
 import { createMarvels } from "./marvels.ts";
 import { createFar, glowing, ringHears } from "./far.ts";
 import { clearing } from "./part.ts";
-import { stoneRing } from "./worlds/props.ts";
+import { stoneRing, weld } from "./worlds/props.ts";
 import type { Sound } from "./worlds/painter.ts";
 import { underfoot } from "./worlds/painter.ts";
 import { valleyProps } from "./worlds/valley/index.ts";
@@ -1293,7 +1293,8 @@ function backpack(color: string,female: boolean) {
       add(new THREE.TorusGeometry(r,0.003,5,18),strap,sign*0.246,1.46,-0.18).rotation.y = Math.PI/2;
     }
   }
-  return pack;
+  // Its many small parts become one for each cloth, which is much quicker to draw.
+  return weld(pack);
 }
 
 export async function createPreview(canvas: HTMLCanvasElement) {

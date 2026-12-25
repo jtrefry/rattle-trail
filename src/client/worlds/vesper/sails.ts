@@ -152,7 +152,7 @@ function build({trunk,top,bow,sails}: Tree,seed: number,fine: boolean): THREE.Gr
     const y=top*(.1+.07*i+.04*roll(i+20)), side=i%2 ? 1 : -1, foot=mast(y), long=.6+.7*roll(i+30);
     wood.push(silver([foot,[foot[0]-.25*long,y+.1,foot[2]+side*.55*long],[foot[0]-.3*long,y+.1+.5*long,foot[2]+side*.95*long]],trunk*.24,.01,3,4));
   }
-  put(tree,mergeGeometries(wood),bark("vesper-bark",{roughness:.7}));
+  put(tree,mergeGeometries(wood),bark("vesper-bark",{roughness:.7,parts:true}));
   put(tree,mergeGeometries(sails.map(one=>sail(one,fine ? 6 : 4,fine ? 8 : 4))),canvas());
   return tree;
 }

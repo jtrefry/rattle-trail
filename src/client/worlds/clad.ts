@@ -4,6 +4,7 @@
 // Models that wear a picture: trunks in their bark, and stones. The color that
 // a shape brings goes over the picture, so white leaves it as it is.
 import * as THREE from "three";
+import { partLeaves } from "../part.ts";
 import { rework } from "../rework.ts";
 import { clad, surface } from "./surfaces.ts";
 
@@ -15,9 +16,11 @@ interface Wear {
   deep?: number;
 }
 
-/** For trunks, roots and limbs, whose shape says where it is in the picture. See `limb` in `props.ts`. */
-export const bark=(name: string,{color=0xffffff,roughness=.8,deep=1}: Wear={})=>clad(name,"bark"+[color,roughness,deep],map=>
-  new THREE.MeshStandardMaterial({map,normalMap:surface(name+"-bump"),normalScale:new THREE.Vector2(deep,deep),color,roughness,vertexColors:true}));
+/** For trunks, roots and limbs, whose shape says where it is in the picture. See `limb` in `props.ts`. With `parts`, limbs that come between the camera and the player dissolve, as leaves do. */
+export const bark=(name: string,{color=0xffffff,roughness=.8,deep=1,parts=false}: Wear & { parts?: boolean }={})=>clad(name,"bark"+[color,roughness,deep,parts],map=>{
+  const look=new THREE.MeshStandardMaterial({map,normalMap:surface(name+"-bump"),normalScale:new THREE.Vector2(deep,deep),color,roughness,vertexColors:true});
+  return parts ? partLeaves(look) : look;
+});
 
 /**
  * For stones, and anything else that stays where it is. The picture is laid on
