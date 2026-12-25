@@ -20,7 +20,7 @@ use super::health::Dosed;
 use super::pack::stow;
 use super::state::{Game, Key, Player, Species};
 use super::longest::Watch;
-use super::trip::{arrival, Kept, KeptWatch};
+use super::trip::{Kept, KeptWatch};
 use super::util::pt;
 use super::worlds::of;
 
@@ -253,9 +253,9 @@ impl Game {
     /// way like anybody: a snake needs none, and is no way out of trouble.
     fn start_at_camp(&mut self, key: Key, walks: bool) {
         let now = self.now;
+        let Some(at) = self.player(key).map(|player| player.b.at) else { return };
+        let Some(camp) = self.camp_for(key, at) else { return };
         let Some(player) = self.player_mut(key) else { return };
-        let at = player.b.at;
-        let Some(camp) = arrival(of(at), "") else { return };
         let short = walks && player.trip.as_ref().map_or(false, |trip| trip.air < player.walk_home(at));
         player.arrive(camp, now);
         player.leaf = false;
@@ -281,9 +281,9 @@ impl Game {
     /// connection, or a reload would be as good as a tank.
     fn set_down(&mut self, key: Key) {
         let now = self.now;
+        let camp = self.player(key).and_then(|player| self.camp_for(key, player.b.at));
         let Some(player) = self.player_mut(key) else { return };
         let need = player.walk_home(player.b.at) + TO_LOOK_AROUND;
-        let camp = arrival(of(player.b.at), "");
         let Some(trip) = player.trip.as_mut() else { return };
         if need <= trip.most {
             trip.air = trip.air.max(need);
@@ -398,6 +398,7 @@ mod tests {
     use crate::game::rides::footing;
     use crate::game::store::{write_batch, Store};
     use crate::game::trail::Known;
+    use crate::game::trip::arrival;
     use crate::game::util::{dist, Pt, Rng};
     use crate::game::worlds::{named, WORLDS};
 
@@ -766,6 +767,20 @@ mod tests {
         player.b.at = at;
         (player.trip.as_mut().unwrap().air, player.trip.as_mut().unwrap().most) = (9000.0, 9000.0);
         game
+    }
+
+    #[test]
+    fn two_who_are_brought_to_one_camp_do_not_stand_inside_each_other() {
+        for world in WORLDS.iter().filter(|world| world.far.is_some()) {
+            let camp = arrival(world, "").unwrap();
+            // Somebody is standing there already.
+            let mut game = over(pt(camp.x + 40.0, camp.z));
+            game.join(2, "b", &json::from_str("{\"role\":\"hiker\",\"start\":1}").unwrap(), Known::default());
+            game.player_mut(2).unwrap().b.at = camp;
+            game.start_at_camp(1, false);
+            let apart = dist(at(&game, 1), camp);
+            assert!(apart >= 1.4 && apart < 8.0, "{}: {apart}", world.id);
+        }
     }
 
     #[test]

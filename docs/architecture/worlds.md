@@ -457,7 +457,7 @@ To try it, make somebody who has been to the end: `node server/tests/finished.mj
 
 **What players leave** for each other is in `pack.rt`, and drawn by `src/client/left.ts`. The thanks for it are in `thanks.rt`. They wait in the store until whoever left it comes back.
 
-**Where people come out:** `room_for` in `trip.rt` gives everybody who comes through a ring a place of their own, on the free side of the camp.
+**Where people come out:** `room_for` in `trip.rt` gives everybody who comes through a ring, or who is brought to a camp or home to the valley, a place of their own on the free side of the ring.
 
 **How many are there:** each stone shows how many people are on its world. A person in two tabs counts once, and nothing says who.
 

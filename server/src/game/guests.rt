@@ -639,6 +639,23 @@ mod tests {
                 assert!(there.iter().skip(i + 1).all(|other| dist(*one, *other) >= 1.4), "{to}: {there:?}");
                 assert!(!blocked(*one, Role::Hiker));
             }
+            if to == "hall" {
+                continue;
+            }
+            // And the same at home, when they all come back.
+            let back: Vec<Key> = game.players.iter().map(|player| player.key).collect();
+            for key in &back {
+                let camp = named(to).unwrap().far.unwrap().camp;
+                game.player_mut(*key).unwrap().b.at = named(to).unwrap().rings.first().map_or(camp, |ring| ring.at);
+            }
+            for key in &back {
+                go(&mut game, *key, "valley");
+            }
+            let home: Vec<Pt> = game.players.iter().map(|player| player.b.at).collect();
+            assert!(game.players.iter().all(|player| of(player.b.at).id == "valley"));
+            for (i, one) in home.iter().enumerate() {
+                assert!(home.iter().skip(i + 1).all(|other| dist(*one, *other) >= 1.4), "home: {home:?}");
+            }
         }
     }
 

@@ -217,10 +217,11 @@ fn ends_it_for(player: &Player, door: &Door) -> bool {
 
 /// Where people stand who came through a ring, east and south of the first of
 /// them. The tent, the lamp, and the fire are all on the other side.
-const STANDS: [(f64, f64); 20] = [
+const STANDS: [(f64, f64); 29] = [
     (0.0, 0.0), (1.5, -0.3), (-1.5, -0.3), (0.8, 1.4), (-0.8, 1.4), (2.3, 1.1), (-2.3, 1.1), (0.0, 2.8),
     (1.6, 2.7), (-1.6, 2.7), (3.1, 2.3), (-3.1, 2.3), (0.8, 4.2), (-0.8, 4.2), (2.4, 4.0), (-2.4, 4.0),
-    (3.7, -0.3), (-3.7, -0.3), (5.2, -0.3), (-5.2, -0.3),
+    (3.7, -0.3), (-3.7, -0.3), (5.2, -0.3), (-5.2, -0.3), (4.7, 1.3), (-4.7, 1.3), (4.0, 3.8), (-4.0, 3.8),
+    (0.0, 5.7), (1.7, 5.6), (-1.7, 5.6), (3.3, 5.4), (-3.3, 5.4),
 ];
 /// How near to somebody else nobody wants to stand.
 const ELBOWS: f64 = 1.4;
@@ -253,6 +254,11 @@ impl Game {
             }
         }
         best.0
+    }
+
+    /// Where a player stands who is brought to the camp of the world that `at` is in.
+    pub fn camp_for(&self, key: Key, at: Pt) -> Option<Pt> {
+        arrival(of(at), "").map(|camp| self.room_for(key, camp))
     }
 
     /// Whether this ring would open for this player, and leads somewhere.
@@ -619,9 +625,10 @@ impl Game {
         let at = pt(kept.x, kept.z);
         let world = of(at);
         let at = world.ledge_at(at).map_or(at, |ledge| ledge.foot);
+        let camp = self.camp_for(key, at);
         let Some(player) = self.player_mut(key) else { return };
         let near = footing(world, at, player.role, now);
-        let at = if blocked(near, player.role) { arrival(world, "").unwrap_or(near) } else { near };
+        let at = if blocked(near, player.role) { camp.unwrap_or(near) } else { near };
         player.run.bundle = kept.bundle.iter().filter_map(|id| ingredient_by(id)).map(|thing| thing.id).collect();
         player.run.pack = kept.pack;
         put_in_cases(&mut player.run.pack);
