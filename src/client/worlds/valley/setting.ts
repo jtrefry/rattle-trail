@@ -55,7 +55,7 @@ export interface Setting {
   sound: Sound;
   still: boolean;
   /** Make ready to draw something, also what is still hidden. Then the first frame of a scene is no slower than the others. */
-  warm(object: THREE.Object3D): void;
+  warm(object: THREE.Object3D): Promise<unknown>;
   /** Somebody with a body like a hiker's. Null until the bodies have come. */
   person(look: Partial<Look>): Actor | null;
 }

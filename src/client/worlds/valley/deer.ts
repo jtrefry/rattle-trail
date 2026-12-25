@@ -20,7 +20,7 @@ export function deerAt(t: number) {
   return {x:a[0]+(b[0]-a[0])*part,z:a[1]+(b[1]-a[1])*part,heading:Math.atan2(b[0]-a[0],b[1]-a[1]),walks:part<1};
 }
 
-export const deer: Build=(_,{scene,ground})=>{
+export const deer: Build=(_,{scene,ground,warm})=>{
   const object=new THREE.Group(), at=new THREE.Vector3(), speed=new THREE.Vector3();
   let animal: Animal | null=null, asked=false, seen=false;
   return {object,reach:75,move(now) {
@@ -28,7 +28,7 @@ export const deer: Build=(_,{scene,ground})=>{
       asked=true;
       const {x,z,heading}=deerAt(trailTime()/1000);
       createAnimal("deer",{variant:"summer",sex:"female",seed:4,quality:"low",ground,position:new THREE.Vector3(x,0,z),heading,castShadow:true,receiveShadow:true})
-        .then(one=>{ animal=one; scene.add(one.object); }).catch(error=>console.error("Could not build the deer",error));
+        .then(async one=>{ await warm(one.object); animal=one; scene.add(one.object); }).catch(error=>console.error("Could not build the deer",error));
     }
     if (!animal) return;
     const {x,z,heading,walks}=deerAt(trailTime()/1000), next=deerAt(trailTime()/1000+.5);

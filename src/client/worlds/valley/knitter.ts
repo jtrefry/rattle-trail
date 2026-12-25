@@ -310,8 +310,8 @@ export const bush: Build=(at,setting)=>{
   const coat=foldedCoat(), stick=carvedStaff();
   coat.visible=stick.visible=false;
   setting.scene.add(coat,stick);
-  setting.warm(coat);
-  setting.warm(stick);
+  void setting.warm(coat);
+  void setting.warm(stick);
   const flames=Array.from({length:7},(_,i)=>{ const one=makeFlame({open:true}), a=i*2.39996, far=i ? .14+.17*speck(i,8) : 0; one.position.set(far*Math.sin(a),0,far*Math.cos(a)); one.scale.setScalar(.01); object.add(one); return one; });
   // Clods that fall in as the ground goes.
   const clods=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1,1),standardSurface(forest.maps.dirt,{color:0x7a6550}),46), clod=new THREE.Object3D();
@@ -324,13 +324,18 @@ export const bush: Build=(at,setting)=>{
   let she: ReturnType<typeof herself>=null, clicked=0, crackled=0, heard="", glance=0, rests: [THREE.Object3D, THREE.Quaternion][]=[];
   const hipsAt=new V();
 
+  /** She is at home before anybody opens the stair, so that nothing has to be made while they look. */
+  function settle() {
+    if (she) return;
+    she=herself(setting);
+    if (!she) return;
+    rocker.add(she.group,she.skirt);
+    void setting.warm(rocker);
+  }
+
   /** She rocks, she knits, and she looks up when somebody comes. */
   function live(now: Now,scene: Play | null) {
-    if (!she) {
-      she=herself(setting);
-      if (!she) return;
-      rocker.add(she.group,she.skirt);
-    }
+    if (!she) return;
     const {actor,group,neck,head,hips,spine}=she, t=now.time, rock=.035*Math.sin(t*1.15);
     rocker.rotation.x=rock;
     for (const [bone,was] of rests) bone.quaternion.copy(was);
@@ -398,7 +403,7 @@ export const bush: Build=(at,setting)=>{
 
   return {object,reach:48,leave() { dug.value=0; clear(false); guest.hide(); coat.visible=stick.visible=false; },move(now) {
     const scene=playing(now,"knitter"), known=now.known("knitter");
-    if (now.away<26) guest.ready();
+    if (now.away<26) { guest.ready(); settle(); }
     const burn=scene ? THREE.MathUtils.clamp(scene.since("burn")/4.6,0,1) : 0, stays=known || (scene!==null && scene.mine && scene.since("caught")>0);
     // For anybody who only watched, the ground closes again, and the bush is back.
     const open=scene ? scene.through("stair",3.2)*(stays ? 1 : scene.ending(2.4)) : known ? 1 : 0;

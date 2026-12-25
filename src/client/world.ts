@@ -280,7 +280,7 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(wha
     person:look=>avatars.size===2 && clips.m ? makeActor({look:look as Look},avatars,clips,false) : null});
   const person = (look: Partial<Look>) => avatars.has(normalizeLook(look).body) && clips.f ? makeActor({look:look as Look},avatars,clips,false) : null;
   const valley = valleySights(groundHeight,forest,home?.things ?? []);
-  const stories = home && valleyStories(home,{forest,scene,ground:floorHeight,sound,still:reduceMotion,person,warm:object=>void renderer.compileAsync(object,camera,scene)});
+  const stories = home && valleyStories(home,{forest,scene,ground:floorHeight,sound,still:reduceMotion,person,warm:object=>renderer.compileAsync(object,camera,scene)});
   const puffs = createPuffs(scene,reduceMotion);
   const waves = createGroundWaves(scene,(x,z) => floorHeight(x,z),reduceMotion);
   const bodies: Bodies = {

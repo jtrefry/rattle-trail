@@ -46,7 +46,7 @@ export function valleyStories(home: Home,setting: Omit<Setting, "home">) {
     if (!object.rotation.y) object.rotation.y=at.turn;
     // The mines are far to the west of the woods, and the woods are not drawn there.
     (at.x>-200 ? forest.surface : scene).add(object);
-    setting.warm(object);
+    void setting.warm(object);
     return one.prop=prop;
   }
 

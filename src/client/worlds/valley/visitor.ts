@@ -14,7 +14,7 @@ import type { Traits } from "../../snake-skin.ts";
 import type { Now, Setting } from "./setting.ts";
 
 /** Its size is a share of a grown snake's, and `floor` is what it lies on. */
-export function visitor({scene,sound}: Setting,look: Traits,{size,floor}: { size: number; floor: Ground }) {
+export function visitor({scene,sound,warm}: Setting,look: Traits,{size,floor}: { size: number; floor: Ground }) {
   let actor: (SnakeActor & Crawler) | null=null, building=false, shaken=0, until=0;
   return {
     /** Build it, before anybody can see it. */
@@ -24,6 +24,7 @@ export function visitor({scene,sound}: Setting,look: Traits,{size,floor}: { size
       createTrailSnake({...look,size,stance:"stretch"},{ground:floor,onTrail:true}).then(animal=>{
         animal.object.visible=false;
         scene.add(animal.object);
+        void warm(animal.object);
         actor={animal,targetX:0,targetZ:0,visible:false};
       }).catch(error=>console.error("A snake did not come",error));
     },

@@ -177,7 +177,7 @@ export const concertGround: Build=(place,setting)=>{
     if (asked) return;
     asked=true;
     band=BAND.map(()=>null);
-    BAND.forEach(({make},i)=>void make({ground:floor,position:new V(44.8,0,37),heading:Math.PI/2}).then(one=>{ one.object.visible=false; world.add(one.object); band[i]=one; }).catch(error=>console.error("Somebody from the band is missing",error)));
+    BAND.forEach(({make},i)=>void make({ground:floor,position:new V(44.8,0,37),heading:Math.PI/2}).then(one=>{ one.object.visible=false; world.add(one.object); void setting.warm(one.object); band[i]=one; }).catch(error=>console.error("Somebody from the band is missing",error)));
   }
   /** Where one of them is, `t` seconds after the first set out, and whether they walk. */
   function walk(who: Player,t: number,nod: number,home: number,out: THREE.Vector3) {
