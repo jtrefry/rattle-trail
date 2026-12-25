@@ -212,7 +212,7 @@ static THAW: [Other; 36] = [
     ("threes", "A hum", "Some insects are coming up. They have been counting."),
 ];
 
-static UMBRA: [Other; 25] = [
+static UMBRA: [Other; 29] = [
     ("echo-wall", "A smooth, curved wall", "It keeps nothing for itself. Whatever you say to it, you get back."),
     ("whisper-seat", "A stone seat", "One of a pair. The other is much too far away to talk to. You would think."),
     ("hush", "A large, soft animal", "As big as a sofa, and walking about. It makes no sound at all."),
@@ -223,6 +223,10 @@ static UMBRA: [Other; 25] = [
     ("oldest", "The oldest crystal", "It has kept something for longer than all the others."),
     ("striker", "Two loose shards", "They knock together very well. In the dark they do more than that."),
     ("door-pipe", "The last pipe", "It is a little apart from the others, and a little out of the wind."),
+    ("small-moon", "A small stone moon", "It has all of its holes. Somebody has put it beside a vent, and that was no accident."),
+    ("middle-moon", "A stone moon", "It is the size between the other two. It stands beside a vent, and waits for its turn."),
+    ("great-moon", "A great stone moon", "It hums the lowest of the three. In the sky, it is also the one that takes its time."),
+    ("moons-cross", "A slate", "Three moons go past the giant, one after the other. Under each of them is a boot."),
     ("label", "The lamp", "The only lamp for miles. There is a label on it."),
     ("pipe", "Stone pipes", "As tall as a church. The ground breathes, and they do the rest."),
     ("hollow", "Hollows in the stone", "Round, smooth, and about the size of a snake that is comfortable."),
