@@ -455,6 +455,7 @@ dialog>.close~h2,dialog>.close~small,dialog>.close~.folio { padding-right:44px }
    have the other side. The menu swaps the sides. */
 #hand { display:none }
 @media(pointer:coarse) {
+  #acts kbd { display:none }
   #hand { display:block }
   #play { --edge:clamp(10px,2vw,24px); --ring:160px }
   #pad { display:grid; place-items:center; left:var(--edge); bottom:var(--edge); width:var(--ring); height:var(--ring); border:2px solid #fff2d355; border-radius:50%; background:var(--glass); touch-action:none }

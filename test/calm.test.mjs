@@ -105,4 +105,5 @@ test("the panel shows eight slots: what is packed, the finds by threes, and room
   assert.equal(packNote(0,12),"No finds yet · Room for 12");
   assert.equal(packNote(1,12),"1 find · Room for 11");
   assert.equal(packNote(12,12),"Pack full · Carry it home");
+  assert.equal(packNote(0,0),"All kit · No room for finds");
 });

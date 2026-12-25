@@ -24,6 +24,7 @@ export function slotsOf(finds: number[],room: number): ("packed" | number[])[] {
 }
 
 export function packNote(finds: number,room: number): string {
+  if (!room && !finds) return "All kit · No room for finds";
   if (finds>=room) return "Pack full · Carry it home";
   return finds ? finds+(finds===1 ? " find" : " finds")+" · Room for "+(room-finds) : "No finds yet · Room for "+room;
 }

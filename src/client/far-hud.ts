@@ -89,16 +89,17 @@ export function setupFar({send,audio,realm,expect,look,item,say}: Tools) {
 
   /** What can be out of the pack: a lamp, and a sunshade. */
   const TAKEN_OUT=[
-    ["lamp","lamp-btn","Light the lamp · T","Put out the lamp · T"],
-    ["sunshade","sunshade-btn","Open the sunshade · U","Close the sunshade · U"],
-  ] as const;
+    ["lamp","lamp-btn","Light the lamp","Put out the lamp"," · T"],
+    ["sunshade","sunshade-btn","Open the sunshade","Close the sunshade"," · U"],
+  ] as const, fingers=matchMedia("(pointer:coarse)").matches;
   for (const [what,id] of TAKEN_OUT) $(id).onclick=()=>send({type:"gear",what,value:$(id).getAttribute("aria-pressed")==="true" ? 0 : 1});
   function drawGear(you: You) {
-    for (const [what,id,off,on] of TAKEN_OUT) {
+    for (const [what,id,off,on,key] of TAKEN_OUT) {
       const one=you.role==="hiker" && !you.cellar ? you.gear?.find(other=>other.id===what) : undefined, button=$(id);
-      button.hidden=!one || Boolean(you.climb?.how);
+      // Neither while there is something to choose: that needs the room.
+      button.hidden=!one || Boolean(you.climb?.how) || Boolean(choosing);
       button.setAttribute("aria-pressed",String(Boolean(one?.on)));
-      const words=one?.on ? on : off;
+      const words=(one?.on ? on : off)+(fingers ? "" : key);
       if (button.textContent!==words) button.textContent=words;
       button.classList.toggle("pulls",(one?.pull ?? 0)>.35);
     }

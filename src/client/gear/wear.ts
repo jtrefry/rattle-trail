@@ -59,8 +59,8 @@ interface Shapes { solid: THREE.BufferGeometry; panes: THREE.BufferGeometry | nu
 
 /** The strengths of a lamp: how bright, and how far it reaches. */
 const LIGHT={"":[7,12],"lamp-lighthouse":[11,19],"lamp-brass":[7.5,12.5]} as Record<string, [number, number]>;
-/** From here on, in meters, nobody can see how round a thing is. */
-const AFAR=13;
+/** From here on, in meters, nobody can see how round a thing is. A phone shows it smaller. */
+const AFAR=13, AFAR_ON_A_PHONE=7;
 /** How many shapes are kept for hikers who look the same, or who look away and back. */
 const KEPT=48;
 
@@ -376,8 +376,8 @@ export function createGear(scene: THREE.Scene,still: boolean,phone: boolean) {
       }
       const group=actor.group, far=group.position.distanceTo(eye);
       // A little more than it takes to come near, so that nobody flickers between the two.
-      worn.afar=far>AFAR+(worn.afar ? -1 : 1);
-      shaped(worn,rows,where,worn.afar ? .35 : phone ? .6 : 1);
+      worn.afar=far>(phone ? AFAR_ON_A_PHONE : AFAR)+(worn.afar ? -1 : 1);
+      shaped(worn,rows,where,worn.afar ? .35 : phone ? .45 : 1);
 
       const low=.36*(actor.crouch || 0), drive=actor.armDrive || 0, run=(actor.stride || 0)*(actor.sprint || 0);
       const canopy=held(worn,"shade",where.shade==="hand" ? shade!.look ?? "" : null,look=>alone(sunshade(look)),group);
@@ -453,11 +453,8 @@ export function createGear(scene: THREE.Scene,still: boolean,phone: boolean) {
         // High and a little back, so that only its rim is in sight.
         inEyes.shade.position.set(-.36,-.34+.02*lagged,-.28);
         inEyes.shade.rotation.set(.2-.25*pull+shake*Math.sin(time*31),0,-.2+shake*Math.sin(time*23+1));
-        if (floats) {
-          // Straight overhead, at the end of both arms.
-          inEyes.shade.position.set(.02,.2,-.5);
-          inEyes.shade.rotation.set(-.08+(still ? 0 : .05*Math.sin(time*1.9)),0,still ? 0 : .06*Math.sin(time*1.3));
-        }
+        // The air under it has it now.
+        if (floats && !still) { inEyes.shade.rotation.x+=.05*Math.sin(time*1.9); inEyes.shade.rotation.z+=.06*Math.sin(time*1.3); }
       }
       if (inEyes.lamp) {
         // Below the middle of the picture, whichever way it looks.
