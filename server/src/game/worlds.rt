@@ -454,8 +454,9 @@ impl Area {
         Area { west: at.x - half_x, east: at.x + half_x, north: at.z - half_z, south: at.z + half_z }
     }
 
+    /// Its edges are part of it, because that is where walkers are stopped.
     pub fn holds(&self, at: Pt) -> bool {
-        at.x > self.west && at.x < self.east && at.z >= self.north && at.z <= self.south
+        at.x >= self.west && at.x <= self.east && at.z >= self.north && at.z <= self.south
     }
 }
 
@@ -645,6 +646,16 @@ mod tests {
 
     /// Somebody who plays at the same hour every evening finds another light
     /// than the evening before, and in the valley than all that week.
+    #[test]
+    fn nobody_can_walk_off_the_edge_of_a_world() {
+        for world in WORLDS {
+            let Area { west, east, north, south } = world.ground;
+            for to in [pt(west - 9.0, 0.0), pt(east + 9.0, 0.0), pt(west - 9.0, north - 9.0), pt(east + 9.0, south + 9.0)] {
+                assert!(of(world.keep_in(to)).is(world), "{} lets go of a walker at {} {}", world.id, to.x, to.z);
+            }
+        }
+    }
+
     #[test]
     fn no_year_divides_a_day_and_no_two_are_alike() {
         const DAY: f64 = 86_400_000.0;

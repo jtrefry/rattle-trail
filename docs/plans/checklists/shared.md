@@ -26,6 +26,10 @@ Do these first. Every world uses them.
 | F-18 | **The valley's mouse is a very rough model close up** | It passes the art standard for creatures from two meters | todo | |
 | F-19 | **Each trip to a far world and back leaves about 12 small pictures in memory,** probably those of the hikers' skeletons | Ten trips there and back end with the pictures that one trip ends with, and a test with hikers in it checks this | todo | |
 | F-20 | **The Cedar Run sign reads backwards from behind** | No sign in any world can be seen with its words backwards | todo | |
+| F-21 | **You can walk off the west edge of Vesper into an empty green plain,** with no ring, no air gauge, and no way out but leaving the game | A test walks over every edge of every world, and nobody leaves it. In play, each end of a world stops you and looks like an end | todo | |
+| F-22 | **On Vesper with a find, the journal says to carry it to a cabin, and the panel says to carry it home** | Both say the same, and it is true for the world you are on | todo | |
+| F-23 | **Behind the Outfitter's stall there is a flat green void** | From behind the stall, in every direction, there is ground, forest, or sky | todo | |
+| F-24 | **"Nobody has ever understood the The robot before"** | A test puts every name into every sentence that uses names, and none says "the The" | todo | |
 
 ## Rules that did not exist
 
