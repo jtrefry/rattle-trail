@@ -377,7 +377,12 @@ impl Game {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::game::worlds::WORLDS;
+    use crate::game::pack::{Ingredient, TONICS};
+    use crate::game::store::Store;
+    use crate::game::trail::Known;
+    use crate::game::trip::Trip;
+    use crate::game::util::Rng;
+    use crate::game::worlds::{Door, WORLDS};
 
     #[test]
     fn every_moment_has_a_name_of_its_own_and_asks_for_one_that_exists() {
@@ -417,6 +422,138 @@ mod tests {
                 }
                 assert!(open, "nobody can get to {}/{}", world.id, moment.id);
             }
+        }
+    }
+
+    /// A hiker for whom all of this is so, except what only the clock can change.
+    fn somebody(world: &'static World, moment: &Moment) -> Game {
+        let mut game = Game::new(true, 1.8e12, Rng::replay(5), Store::memory());
+        game.legends = true;
+        game.rings_open = true;
+        let people = moment.when.iter().map(|when| if let When::Together(count) = when { *count } else { 1 }).max();
+        for key in 1..=people.unwrap_or(1) as Key {
+            let data = json::from_str("{\"role\":\"hiker\",\"start\":1}").unwrap();
+            game.join(key, &format!("a{key}"), &data, Known::default());
+        }
+        let player = game.player_mut(1).unwrap();
+        player.trip = world.far.map(|_| Trip::new(0.0, 1.8e12));
+        // They have had every other moment, so that none is in the way.
+        for other in world.moments.iter().filter(|other| other.id != moment.id) {
+            player.run.known.push(other.name_in(world));
+            if let Gives::Ingredient(id) = other.gives {
+                player.run.steeped.push(id.to_owned());
+            }
+        }
+        if let Gives::Ingredient(id) = moment.gives {
+            player.run.steeped.retain(|other| other != id);
+        }
+        for when in moment.when {
+            match *when {
+                When::Lit => player.lit = true,
+                When::Unlit => player.lit = false,
+                When::Crouched => player.b.stance = Stance::Crouch,
+                When::Snake => player.role = Role::Snake,
+                When::Packed(item) => player.run.pack.push(item.to_owned()),
+                When::Owns(item) => {
+                    player.run.stores.insert(item.to_owned(), 1.0);
+                }
+                When::Vial(tonic) => player.run.tonics.push(tonic.to_owned()),
+                When::Carrying(id) => player.run.bundle.push(id),
+                When::AirUnder(least) => player.trip.as_mut().unwrap().air = least - 1.0,
+                When::Visits(count) => {
+                    player.run.visits.insert(world.id.to_owned(), count);
+                }
+                _ => {}
+            }
+        }
+        game
+    }
+
+    #[test]
+    fn every_moment_can_happen() {
+        for world in WORLDS {
+            for moment in world.moments {
+                let name = moment.name_in(world);
+                if let Some(finish) = moment.when.iter().find_map(|when| if let When::Holding(finish) = when { Some(finish) } else { None }) {
+                    // It takes a snake of this world, so there must be one.
+                    let far = world.far.unwrap();
+                    assert!(far.dens.iter().any(|den| world.finish_at(den.at) == *finish), "{name}: no {finish}");
+                    continue;
+                }
+                let mut game = somebody(world, moment);
+                let mut day = 0;
+                let happened = loop {
+                    if day >= 3000 {
+                        break false;
+                    }
+                    day += 1;
+                    game.now = 1.8e12 + world.year * f64::from(day) / 3000.0;
+                    for when in moment.when {
+                        if let When::During(id) = when {
+                            game.scenes.clear();
+                            game.scenes.push(Scene { world: world.id, id, at: pt(0.0, 0.0), start: game.now, until: f64::INFINITY });
+                        }
+                    }
+                    let mut stay = |game: &mut Game| {
+                        let spot = game.spot_of(world, moment);
+                        for player in &mut game.players {
+                            player.b.at = spot;
+                        }
+                    };
+                    stay(&mut game);
+                    if !game.ready(game.player(1).unwrap(), world, moment) {
+                        continue;
+                    }
+                    game.act_on(1, moment.id);
+                    for _ in 0..(moment.hold * 2.0) as u32 + 2 {
+                        game.follow_moments(1);
+                        game.now += 500.0;
+                        stay(&mut game);
+                    }
+                    if game.profile("a1").known.contains(&name) {
+                        break true;
+                    }
+                };
+                assert!(happened, "{name} can never happen");
+            }
+        }
+    }
+
+    /// Whoever has done all there is to do in the worlds they can reach can
+    /// always go on to the next one.
+    #[test]
+    fn every_open_world_can_be_reached_from_the_valley() {
+        let mut reached: Vec<&'static World> = WORLDS.into_iter().filter(|world| world.far.is_none()).collect();
+        let mut tonics: Vec<&str> = Vec::new();
+        loop {
+            let count = (reached.len(), tonics.len());
+            let have = |thing: &Ingredient| {
+                let grows = |world: &&'static World| {
+                    world.moments.iter().any(|moment| matches!(moment.gives, Gives::Ingredient(id) if id == thing.id))
+                };
+                // The valley's own drop comes from the cup by a stove.
+                find_by(thing.find).is_some() || thing.id == "valley-venom" || reached.iter().any(grows)
+            };
+            let brewed: Vec<&str> = TONICS.iter().filter(|tonic| tonic.needs.iter().all(have)).map(|tonic| tonic.id).collect();
+            tonics = brewed;
+            for world in WORLDS.into_iter().filter(|world| world.open && world.far.is_some()) {
+                let door = |from: &&'static World| {
+                    let mut doors = from.rings.iter().flat_map(|ring| ring.doors.iter());
+                    doors.any(|door| door.to == world.id && !door.shortcut && (door.tonic.is_empty() || tonics.contains(&door.tonic)))
+                };
+                if !reached.iter().any(|other| other.id == world.id) && reached.iter().any(door) {
+                    reached.push(world);
+                }
+            }
+            if (reached.len(), tonics.len()) == count {
+                break;
+            }
+        }
+        for world in WORLDS.into_iter().filter(|world| world.open) {
+            assert!(reached.iter().any(|other| other.id == world.id), "nobody can get to {}: {tonics:?}", world.id);
+            // And from each of them there is a way straight home.
+            let home = |door: &Door| door.to == "valley" && door.tonic.is_empty();
+            assert!(world.far.is_none() || world.rings.iter().any(|ring| ring.doors.iter().any(home)), "{}", world.id);
         }
     }
 

@@ -388,7 +388,7 @@ pub struct Run {
     /// Copies from the profile, so that movement never reads it.
     pub perks: Counts,
     pub tonics: Vec<String>,
-    steeped: Vec<String>,
+    pub steeped: Vec<String>,
     /// What is on the shelf at camp, and how many.
     pub stores: Dict<String, f64>,
     pub known: Vec<String>,
