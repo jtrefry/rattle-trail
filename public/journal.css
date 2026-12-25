@@ -54,7 +54,10 @@ footer { max-width:1120px; margin:0 auto; padding:0 1.25rem 3rem; color:#c9c1a5;
 
 @media (max-width:760px) {
   body { font-size:1.06rem } article { grid-template-columns:1fr } .places dl { columns:1 } header { padding-inline:1rem }
-  .prints:not(.wide) { grid-template-columns:1fr 1fr; gap:.9rem } .prints strong { font-size:1.08rem } .hero img { height:52vh } .hero div { position:static; padding-top:1rem; background:none }
+  .prints:not(.wide) { grid-template-columns:1fr 1fr; gap:.9rem } .prints strong { font-size:1.08rem } .hero img { height:52vh }
+  /* The hiker and the snake stand far apart, and the snake has to be whole. */
+  .hero img[src$="/valley.webp"] { object-position:78% }
+  .hero div { position:static; padding-top:1rem; background:none }
   th,td { padding-right:.6rem; overflow-wrap:anywhere } tbody th { width:27% }
 }
 @media (max-width:400px) { nav { gap:.8rem } .trail { font-size:1.1rem } .play { padding:.5rem .8rem } }
