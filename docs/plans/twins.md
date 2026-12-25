@@ -1,6 +1,6 @@
 # Hither and Yon, where you are somebody else's sky
 
-Status: a proposal. Nothing here is built, and names can change. It follows [the universe](universe.md) and [the big picture](big-picture.md).
+Status: a first version of both worlds is built. What is in it is under [What is built](#what-is-built). The rest is a proposal, and names can change. It follows [the universe](universe.md) and [the big picture](big-picture.md).
 
 ![Two worlds facing each other: Hither above and Yon below, five places on each, and two suns.](../images/maps/twins.svg)
 
@@ -101,3 +101,19 @@ Two colors that never mix, and change places when you are not looking. **Side ef
 ## What it sends home
 
 A lamp by the valley's ring. Sometimes it blinks. If you blink back, somebody, somewhere, gets a very nice surprise.
+
+## What is built
+
+One first version, shared between two worlds.
+
+- **The day.** `height` in `server/src/game/worlds/hither.rt` says how high the suns stand. Yon's is the same number with a minus sign. The suns meet at noon, and twice more in each day, and then there is one shadow.
+- **Where the other world hangs.** Low in the east, so that everybody sees it without bending their neck. So the suns pass behind it soon after sunrise, and not at noon. It looks 28 degrees wide, where the true number is 12.
+- **Air.** Each garden was planted by the other world, and keeps the hours of home. It breathes out every minute and a half all night, and holds one breath all day. The Slate is cold at night, and the Mirror is hot by day. Pack a coat for Hither, and a canteen for Yon.
+- **Places.** The Slate, the Tide Stairs, and a Post Office on Hither. The Mirror, the Lean, and a Post Office on Yon. The gardens stand for the two orchards.
+- **The way across.** The ring at each Post Office leads to the other world, and on to the hallway. Once you have been, the ring at each camp leads across too.
+- **Living things.** Lookers on Hither, and the slow post on Yon.
+- **Snakes.** Wet blue slate on Hither, and dry gold on Yon, where the giant lives.
+- ***Pen Pals*.** Three pieces on Hither, two on Yon, and the ending at Hither's Post Office. Nobody can carry a snake through a ring, so nobody goes through: you hold it out at arm's length.
+- **Finds.** All six lie on Hither. Two of them can also be earned on Yon.
+
+**Left for later:** Bluebacks and Goldbacks, noon singers, the Regular's deckchairs, and everything that needs a player on each side.
