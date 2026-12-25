@@ -7,7 +7,7 @@ import * as THREE from "three";
 import { blades, leaves } from "../cover.ts";
 import { hills, noise, rise, speck } from "../painter.ts";
 import type { Cover, Model } from "../painter.ts";
-import { crystal, foliage, limb, put, rock, weld } from "../props.ts";
+import { crystal, foliage, limb, put, rock } from "../props.ts";
 import { echoes, heard, QUIET, X } from "./waves.ts";
 
 const TWO=THREE.DoubleSide;
@@ -168,7 +168,7 @@ export const dusk={value:0};
 
 export function cover(): Cover[] {
   const small=(shape: THREE.BufferGeometry): Model=>()=>new THREE.Group().add(new THREE.Mesh(shape,paint()));
-  const many=(fill: (add: (shape: THREE.BufferGeometry) => void) => void): Model=>()=>{ const one=new THREE.Group(); fill(shape=>one.add(new THREE.Mesh(shape,paint()))); return weld(one); };
+  const many=(fill: (add: (shape: THREE.BufferGeometry,color?: number) => void) => void): Model=>()=>{ const one=new THREE.Group(); fill((shape,color)=>one.add(new THREE.Mesh(shape,color===undefined ? paint() : heard(color)))); return one; };
   const loud=echoes(1.5), dull=echoes(.3);
   /** It answers a sound, and in the dark it also has a little light of its own. */
   const lit: Cover["also"]=shader=>{
@@ -192,7 +192,7 @@ export function cover(): Cover[] {
   const star=(seed: number,dark: number,bright: number): Model=>small(blades({count:11,tall:.11,wide:.035,spread:.2,lean:.6,root:dark,tip:bright,seed}));
   const pebbles=(seed: number): Model=>many(add=>{ for (let i=0;i<3;i++) add(rock(.12-.025*i,seed+i,{color:0x6a6280,top:0xb8acc0,detail:i ? 0 : 1}).translate(.19*Math.sin(i*2.1+seed),.02,.19*Math.cos(i*2.1+seed))); });
   const splinters=(seed: number,root: number,tip: number): Model=>many(add=>{ for (let i=0;i<4;i++) { const turn=i*2.4+seed; add(crystal(.03+.02*speck(i,seed),.16+.24*speck(i,seed+1),root,tip).rotateX(.5*Math.cos(turn)).rotateZ(-.5*Math.sin(turn)).translate(.07*Math.sin(turn),0,.07*Math.cos(turn))); } });
-  const buds=(seed: number,color: number): Model=>many(add=>{ for (let i=0;i<5;i++) { const turn=i*2.4+seed, out=.05+.1*speck(i,seed), tall=.1+.24*speck(i,seed+1), x=out*Math.sin(turn), z=out*Math.cos(turn); add(blades({count:1,tall,wide:.014,spread:0,lean:.02,root:0x2c3a50,tip:color,seed:1}).translate(x,0,z)); add(new THREE.OctahedronGeometry(.026,0).translate(x,tall,z).setAttribute("color",solid(24,color))); } });
+  const buds=(seed: number,color: number): Model=>many(add=>{ for (let i=0;i<5;i++) { const turn=i*2.4+seed, out=.05+.1*speck(i,seed), tall=.1+.24*speck(i,seed+1), x=out*Math.sin(turn), z=out*Math.cos(turn); add(blades({count:1,tall,wide:.014,spread:0,lean:.02,root:0x2c3a50,tip:color,seed:1}).translate(x,0,z)); add(new THREE.OctahedronGeometry(.026,0).translate(x,tall,z),color); } });
   const patch=(x: number,z: number,wide: number,shift: number)=>noise(x/wide+shift,z/wide);
   return [
     {models:[reeds(1,0x4a3a50,0xc89aa0),reeds(3,0x5a4a3c,0xd8c090,.36),reeds(6,0x3c3a5c,0xa0a0d0,.62)],also:loud,apart:.72,reach:30,sway:.25,sizes:[.6,1.7],where:(x,z,trail)=>Math.max(.8*plain(x,z)*walked(trail)*rise(-.2,.45,patch(x,z,8,0)),.9*shore(x,z))},
@@ -205,8 +205,4 @@ export function cover(): Cover[] {
     // These have a light of their own, and stand wherever the water is near.
     {models:[buds(1,0x58e0c0),buds(4,0x7098ff),buds(7,0xc080ff)],also:lit,apart:.8,reach:34,sway:.2,sizes:[.8,2],where:(x,z,trail)=>.85*shore(x,z)+.3*plain(x,z)*walked(trail)*rise(.15,.5,patch(x,z,9,55))},
   ];
-}
-function solid(count: number,color: number) {
-  const {r,g,b}=new THREE.Color(color);
-  return new THREE.Float32BufferAttribute(Array.from({length:count},()=>[r,g,b]).flat(),3);
 }

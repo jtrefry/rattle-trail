@@ -296,23 +296,54 @@ export function stoneRing() {
 
 /** A tent, a lamp on a pole, and a crate to sit on. */
 export function campTent(): THREE.Object3D {
-  const camp=new THREE.Group(), canvas=matte(0xc9a468,{side:THREE.DoubleSide}), wood=matte(0x6e5036);
-  const tent=new THREE.Group();
-  const side=new THREE.PlaneGeometry(3.2,2.3);
-  for (const turn of [-1,1]) {
-    const sheet=put(tent,side,canvas,.72*turn,.88,0);
-    sheet.rotation.set(0,Math.PI/2,0);
-    sheet.rotateX(-.67*turn);
-  }
-  put(tent,new THREE.CylinderGeometry(.04,.04,3.5,6),wood,0,1.78,0).rotation.x=Math.PI/2;
-  tent.position.set(-4.4,0,-2.4);
-  tent.rotation.y=.7;
-  camp.add(tent);
+  const camp=new THREE.Group(), wood=matte(0x6e5036), home=tent(0xc9a468);
+  home.position.set(-4.4,0,-2.4);
+  home.rotation.y=.7;
+  camp.add(home);
   put(camp,new THREE.CylinderGeometry(.05,.07,2.6,7),wood,3.4,1.3,-3.2);
   const lamp=put(camp,new THREE.SphereGeometry(.17,12,9),new THREE.MeshStandardMaterial({color:0xffdda0,emissive:0xffb656,emissiveIntensity:2.6}),3.4,2.62,-3.2);
   lamp.castShadow=false;
   put(camp,new THREE.BoxGeometry(.9,.55,.6),wood,4.2,.28,-2.3).rotation.y=.4;
   return camp;
+}
+
+/** Cloth over a pole, tied down on both sides, and a bed that somebody meant to come back to. */
+export function tent(color: number): THREE.Group {
+  const one=new THREE.Group(), wood=matte(0x6e5036), rope=matte(0xd8c9a4), long=3.2, high=1.8, wide=1.45;
+  const cloth=(at: (u: number,v: number)=>[x: number, y: number, z: number],across: number,down: number)=>{
+    const spots: number[]=[], shades: number[]=[], faces: number[]=[], shade=new THREE.Color();
+    for (let j=0;j<=down;j++) for (let i=0;i<=across;i++) {
+      const u=i/across, v=j/down;
+      spots.push(...at(u,v));
+      // Bleached along the top, muddy at the hem, with a seam between one width and the next.
+      shade.setHex(color).multiplyScalar(1.12-.34*v**3-(i%3===0 ? .13 : 0));
+      shades.push(shade.r,shade.g,shade.b);
+      if (i<across && j<down) { const a=j*(across+1)+i, b=a+across+1; faces.push(a,b,a+1, b,b+1,a+1); }
+    }
+    const shape=new THREE.BufferGeometry();
+    shape.setAttribute("position",new THREE.Float32BufferAttribute(spots,3));
+    shape.setAttribute("color",new THREE.Float32BufferAttribute(shades,3));
+    shape.setIndex(faces);
+    shape.computeVertexNormals();
+    put(one,shape,painted({side:THREE.DoubleSide}));
+  };
+  // It sags between its poles, and is pulled out wherever a rope holds it.
+  const sag=(u: number)=>high-.09*Math.sin(Math.PI*u);
+  for (const side of [-1,1]) cloth((u,v)=>[side*wide*(v-.13*Math.sin(Math.PI*v)*(.6+.4*Math.sin(3*Math.PI*u)**2)),sag(u)*(1-v)+.05*v*(1+Math.cos(6*Math.PI*u)),long*(u-.5)],12,5);
+  cloth((u,v)=>[wide*(2*u-1)*v,high*(1-v)+.04,-long/2+.12*Math.sin(Math.PI*u)*v],6,4);
+  for (const z of [-long/2,long/2]) put(one,new THREE.CylinderGeometry(.035,.045,high+.15,7),wood,0,high/2,z);
+  const line=(a: [number, number, number],b: [number, number, number])=>put(one,limb([a,[(a[0]+b[0])/2,(a[1]+b[1])/2-.04,(a[2]+b[2])/2],b],.012,.012,3,3),rope).castShadow=false;
+  for (const z of [-1.5,0,1.5]) for (const side of [-1,1]) {
+    line([side*wide,.1,z],[side*(wide+.7),.03,z*1.12]);
+    put(one,new THREE.CylinderGeometry(.018,.028,.26,5),wood,side*(wide+.72),.08,z*1.12).rotation.z=-side*.5;
+  }
+  for (const side of [-1,1]) line([0,high+.04,side*long/2],[0,.03,side*(long/2+1.3)]);
+  // A mat, a rolled blanket with two straps, and a pillow.
+  put(one,new THREE.BoxGeometry(.95,.07,2.2),matte(0x7d6a58),.1,.05,-.1);
+  put(one,new THREE.CapsuleGeometry(.17,.62,5,12),matte(0xa8503c),.1,.24,.75).rotation.z=Math.PI/2;
+  for (const x of [-.12,.32]) put(one,new THREE.TorusGeometry(.176,.014,5,14),wood,x,.24,.75).rotation.y=Math.PI/2;
+  put(one,lump(.22,18,.1),matte(0xe4dcc8),.1,.16,-.85).scale.set(1.4,.5,.8);
+  return one;
 }
 
 /** A low ring of stones with air shimmering out of it. */

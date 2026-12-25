@@ -263,6 +263,10 @@ static MOMENTS: [Moment; 11] = [
 ];
 const SERPENT_BED: Pt = at(196.0, -36.0);
 
+fn tower(x: f64, z: f64, size: f64) -> Thing {
+    Thing { size, turn: x, ..thing("lagoon-tower", at(x, z), 4.0 * size) }
+}
+
 pub fn things() -> Vec<Thing> {
     let mut out = vec![
         thing("notes", at(466.0, -0.5), 0.0),
@@ -272,6 +276,13 @@ pub fn things() -> Vec<Thing> {
         thing("ring-bed", at(160.0, -36.0), 0.0),
         thing("serpent-bed", SERPENT_BED, 0.0),
         thing("zigzag-bed", at(178.0, 16.0), 0.0),
+        // Old reefs round the lagoon, and one tree in it. Whoever comes
+        // through the ring sees the other world between them.
+        thing("islet", at(30.0, -13.5), 2.0),
+        tower(41.0, -31.5, 0.92),
+        tower(72.0, -52.0, 1.3),
+        tower(110.0, -46.0, 1.1),
+        tower(100.0, 27.0, 1.2),
     ];
     let keep = keep();
     let mut grow = |seed: u32, kind: &'static str, count: u32, over: Area, wide: f64, sizes: (f64, f64)| {
@@ -280,16 +291,18 @@ pub fn things() -> Vec<Thing> {
     // Nothing tall grows on the Slate.
     grow(31, "willow", 90, Area { west: X - 130.0, east: X + 118.0, north: -140.0, south: 70.0 }, 0.4, (0.7, 1.3));
     grow(32, "willow", 120, Area { west: X + 244.0, east: X + 530.0, north: -140.0, south: 72.0 }, 0.4, (0.7, 1.4));
+    grow(37, "tower", 26, Area { west: X - 130.0, east: X + 530.0, north: -140.0, south: 74.0 }, 4.4, (0.6, 1.3));
     grow(33, "stone", 110, Area { west: X - 130.0, east: X + 530.0, north: -140.0, south: 80.0 }, 0.7, (0.4, 1.4));
     grow(34, "pool", 70, Area { west: X - 130.0, east: X + 530.0, north: -140.0, south: 66.0 }, 0.0, (0.7, 1.8));
-    grow(35, "reed", 700, Area { west: X - 130.0, east: X + 120.0, north: -90.0, south: 82.0 }, 0.0, (0.6, 1.3));
-    grow(36, "reed", 800, Area { west: X + 238.0, east: X + 530.0, north: -90.0, south: 82.0 }, 0.0, (0.6, 1.3));
     out
 }
 
 /// Where nothing may grow: every place somebody has to stand.
 fn keep() -> Vec<Pt> {
+    // Nothing stands in the lagoon, or between the ring and the other world.
+    let lagoon = (0..13).flat_map(|step| (0..5).map(move |row| at(4.0 + 8.0 * f64::from(step), -34.0 + 8.0 * f64::from(row))));
     let mut out = vec![CAMP, at(0.0, -6.0), LAMP, POST, at(160.0, -36.0), at(178.0, 16.0)];
+    out.extend(lagoon);
     out.extend(GARDENS);
     out.extend(MOMENTS.iter().filter_map(|moment| if let At::Here(at) = moment.at { Some(at) } else { None }));
     if let Some(far) = WORLD.far {

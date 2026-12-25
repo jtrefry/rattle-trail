@@ -7,7 +7,9 @@ import * as THREE from "three";
 import { hills, noise, rise, speck } from "../painter.ts";
 import type { Now, Painter, Stage } from "../painter.ts";
 import { lump, matte, put } from "../props.ts";
+import { clouds, pool, ranges } from "../vista.ts";
 import { finds } from "./finds.ts";
+import { cover, LAGOON, lagoonward, lilies, plants, STOOD, stands } from "./land.ts";
 import { garden, looker, postSnail } from "./life.ts";
 import { HOOP, SERPENT, ZIGZAG } from "./sign.ts";
 import { camp, light, raise } from "./sky.ts";
@@ -32,8 +34,9 @@ const slate=(x: number,z: number)=>1-rise(SLATE.wide-7,SLATE.wide+1,Math.hypot(x
 function height(x: number,z: number) {
   const roll=1.5*hills(x/34,z/34)+.25*noise(x/6,z/6);
   const calm=rise(6,24,Math.hypot(x-X,z))*rise(8,22,Math.hypot(x-POST.x,z-POST.z))*rise(9,20,Math.hypot(x-STAIRS.x,z-STAIRS.z))*(1-slate(x,z));
+  const lagoon=lagoonward(x,z);
   // The land goes down under the sea in the south. The stairs go with it.
-  return roll*calm-.24*Math.max(0,z-STAIRS.z-1.2);
+  return roll*calm*rise(1.1,2.1,lagoon)-.75*(1-rise(.72,1.12,lagoon))-.24*Math.max(0,z-STAIRS.z-1.2);
 }
 
 export const hither: Painter={
@@ -51,38 +54,7 @@ export const hither: Painter={
     bounce:0x4a7a72,shine:0xffdca0,
   }),
   models:{
-    willow() {
-      const tree=new THREE.Group(), bark=matte(0x4d5a63);
-      put(tree,new THREE.CylinderGeometry(.14,.3,3.4,8),bark,0,1.7,0);
-      put(tree,lump(1.15,41,.3),matte(0x3d8c93,{roughness:.75}),0,3.9,0).scale.set(1.25,.62,1.25);
-      // Everything hangs, as if it were listening.
-      for (let i=0;i<14;i++) {
-        const turn=i*2.4, out=.8+.65*speck(i,1), long=1.3+1.3*speck(i,2);
-        const frond=put(tree,new THREE.ConeGeometry(.17,long,5),matte(i%3 ? 0x4aa3a0 : 0x76c4b4,{roughness:.7}),out*Math.sin(turn),3.75-long/2,out*Math.cos(turn));
-        frond.rotation.x=Math.PI;
-        frond.castShadow=i%2===0;
-      }
-      return tree;
-    },
-    stone() { const one=new THREE.Group(); put(one,lump(.85,5),matte(0x667681),0,.28,0); return one; },
-    pool() {
-      const one=new THREE.Group();
-      const water=put(one,new THREE.CircleGeometry(1,22),matte(0x3f86ad,{roughness:.06,metalness:.35}),0,.09,0);
-      water.rotation.x=-Math.PI/2;
-      water.scale.set(1.3,.8,1);
-      water.castShadow=false;
-      for (let i=0;i<11;i++) put(one,lump(.15,i+3,.3,1),matte(0x5f6f74),1.32*Math.sin(i*.571),.05,.84*Math.cos(i*.571));
-      return one;
-    },
-    reed() {
-      const one=new THREE.Group();
-      for (let i=0;i<5;i++) {
-        const blade=put(one,new THREE.ConeGeometry(.03,.75+.4*speck(i,4),4),matte(i%2 ? 0x5fa79a : 0x86bfa4),.13*Math.sin(i*2.4),.38,.13*Math.cos(i*2.4));
-        blade.rotation.set(.22*Math.cos(i*2.4),0,-.22*Math.sin(i*2.4));
-        blade.castShadow=false;
-      }
-      return one;
-    },
+    ...plants,
     notes:()=>noticeStone(0x5f6d7c),
     curtain,
     "family-stone"() {
@@ -107,6 +79,7 @@ export const hither: Painter={
     "serpent-bed":()=>bed(SERPENT),
     "zigzag-bed":()=>bed(ZIGZAG),
   },
+  cover:cover(slate),
   camp:()=>camp(0x7fa9b8),
   source:()=>garden(0xf0b13c,0xfff0b8),
   creatures:{looker},
@@ -156,7 +129,12 @@ function bed(shape: typeof SERPENT) {
 }
 
 function build(stage: Stage) {
-  const {group}=stage, sky=raise(stage,YON);
+  const {group,air}=stage, sky=raise(stage,YON), drift=clouds(stage.sky,air,.5);
+  const land=ranges(stage.sky,air,[{seed:73,high:17,kind:"peaks",shade:.78,gap:1.41},{seed:28,high:9,kind:"peaks",shade:.6,gap:1.41},{seed:52,high:4,kind:"hills",shade:.46}]);
+  const lagoon=pool(height,{west:LAGOON.x-28,east:LAGOON.x+28,north:LAGOON.z-16,south:LAGOON.z+16,level:LAGOON.level,deep:0x1c5a66,rough:.05,air,land,
+    heavens:sky.heavens.replace("vec3 heavens(","vec3 above(")+STOOD+"vec3 heavens(vec3 from,vec3 way,vec3 color){return stood(from,way,above(from,way,color));}",uniforms:{...sky.uniforms,...stands}});
+  group.add(lagoon.mesh);
+  lilies(stage);
   const water=new THREE.Mesh(new THREE.PlaneGeometry(1100,420),matte(0x2f7396,{roughness:.12,metalness:.3}));
   water.rotation.x=-Math.PI/2;
   water.position.set(X+200,SEA,STAIRS.z+215);
@@ -178,6 +156,8 @@ function build(stage: Stage) {
   group.add(crop,pair);
   return (now: Now)=>{
     sky.follow(now);
+    drift(now.time);
+    lagoon.flow(now.time);
     water.position.y=SEA+.06*Math.sin(now.time*.5);
     const {scenes}=now.there, sown=scenes.find(one=>one.id==="sown");
     crop.visible=Boolean(sown);

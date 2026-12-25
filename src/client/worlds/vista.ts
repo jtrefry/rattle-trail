@@ -6,6 +6,7 @@
 import * as THREE from "three";
 import { hills, noise, speck } from "./painter.ts";
 import type { Air, Painter } from "./painter.ts";
+import { grain } from "./props.ts";
 
 /**
  * For anything in the sky that can be seen through. Things marked transparent
@@ -93,6 +94,36 @@ export function ranges(sky: THREE.Object3D,air: Air,all: Range[]): Outline {
   line.wrapS=THREE.RepeatWrapping;
   line.needsUpdate=true;
   return {line,shades};
+}
+
+// ---- Weather ----
+
+/** Thin cloud, high up, that drifts. `share` is how much of the sky it covers, from 0 to 1. */
+export function clouds(sky: THREE.Object3D,air: Air,share: number) {
+  const time={value:0};
+  const mesh=new THREE.Mesh(new THREE.SphereGeometry(149,28,10,0,2*Math.PI,0,Math.PI/2),new THREE.ShaderMaterial({
+    ...SHEER,side:THREE.BackSide,uniforms:{top:air.top,low:air.low,grain:{value:grain()},time,share:{value:share}},
+    vertexShader:"varying vec3 at;void main(){at=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
+    fragmentShader:`uniform vec3 top,low;uniform sampler2D grain;uniform float time,share;varying vec3 at;
+      void main(){
+        vec3 way=normalize(at);
+        // They lie flat, so they crowd together toward the horizon.
+        vec2 p=way.xz/(max(0.,way.y)+.16);
+        float large=texture2D(grain,p*vec2(.021,.034)+time*.00012).r,small=texture2D(grain,p*vec2(.083,.12)+.12*large-time*.0002).r,fine=texture2D(grain,p*.41+.05*small).r;
+        float thick=.56*large+.3*small+.14*fine;
+        float seen=smoothstep(.74-.5*share,1.02-.5*share,thick)*smoothstep(0.,.13,way.y);
+        float bright=max(low.r,max(low.g,low.b));
+        vec3 color=mix(low,vec3(bright),.5)*(1.12-.3*smoothstep(.5,.9,thick))+top*.12;
+        gl_FragColor=vec4(color,.85*seen);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`,
+  }));
+  // Before anything in space, and behind every hill.
+  mesh.renderOrder=-17.5;
+  mesh.frustumCulled=false;
+  sky.add(mesh);
+  return (seconds: number)=>{ time.value=seconds; };
 }
 
 // ---- Still water ----

@@ -9,7 +9,7 @@
 import * as THREE from "three";
 import { rise, speck } from "../painter.ts";
 import type { Light, Now, Stage } from "../painter.ts";
-import { matte, put } from "../props.ts";
+import { matte, put, tent } from "../props.ts";
 import { SHEER } from "../vista.ts";
 import { SERPENT } from "./sign.ts";
 
@@ -256,17 +256,10 @@ function stars() {
 
 /** Each camp has a tent, and a lamp large enough to be seen from another planet. */
 export function camp(canvas: number): THREE.Object3D {
-  const all=new THREE.Group(), cloth=matte(canvas,{side:THREE.DoubleSide}), wood=matte(0x5f4a38), iron=matte(0x3b4146,{metalness:.5,roughness:.45});
-  const tent=new THREE.Group();
-  for (const side of [-1,1]) {
-    const sheet=put(tent,new THREE.PlaneGeometry(3.2,2.3),cloth,.72*side,.88,0);
-    sheet.rotation.set(0,Math.PI/2,0);
-    sheet.rotateX(-.67*side);
-  }
-  put(tent,new THREE.CylinderGeometry(.04,.04,3.5,6),wood,0,1.78,0).rotation.x=Math.PI/2;
-  tent.position.set(-4.4,0,-1.4);
-  tent.rotation.y=.7;
-  all.add(tent);
+  const all=new THREE.Group(), iron=matte(0x3b4146,{metalness:.5,roughness:.45}), home=tent(canvas);
+  home.position.set(-4.4,0,-1.4);
+  home.rotation.y=.7;
+  all.add(home);
   // The lamp is a dish and a flame, on three legs, aimed at the neighbors.
   const lamp=new THREE.Group();
   for (let i=0;i<3;i++) {
