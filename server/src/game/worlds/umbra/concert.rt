@@ -247,6 +247,21 @@ mod tests {
         }
     }
 
+    /// Whoever is there when they stop is told, wherever they stand, and
+    /// whatever else there is to look at.
+    #[test]
+    fn everybody_in_the_bowl_hears_where_they_stop() {
+        for (away, stance) in [(0.0, Stance::Crouch), (3.4, Stance::Stand), (14.0, Stance::Stand), (20.0, Stance::Stand)] {
+            let mut game = listener(away, dusk(30.0));
+            game.player_mut(1).unwrap().b.stance = stance;
+            for _ in 0..700 {
+                game.now += 100.0;
+                game.breathe_all();
+            }
+            assert!(game.player(1).unwrap().knows("umbra/stop"), "not at {away} meters");
+        }
+    }
+
     #[test]
     fn nobody_walks_through_the_shell_and_there_is_a_way_round_it() {
         let site = WORLD.site().unwrap();

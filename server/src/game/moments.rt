@@ -382,25 +382,35 @@ impl Game {
             && moment.when.iter().all(|when| self.holds_now(player, world, moment, spot, *when))
     }
 
-    /// The moment a player could have now, and where it is. One with a button
-    /// waits for it. What the world itself has to tell comes before a lesson.
+    /// The moment with a button that a player could have now, and where it is.
     pub fn waiting(&self, key: Key) -> Option<(&'static World, &'static Moment, Pt)> {
+        self.open_to(key, true)
+    }
+
+    /// The first moment a player could have now, of those with a button or of
+    /// those that happen by themselves. What the world itself has to tell
+    /// comes before a lesson.
+    fn open_to(&self, key: Key, button: bool) -> Option<(&'static World, &'static Moment, Pt)> {
         let player = self.player(key).filter(|player| player.about())?;
         let world = of(player.b.at);
-        let mut own = world.moments.iter().map(|moment| (moment, self.spot_of(world, moment)));
+        let is_asked = |moment: &Moment| moment.act.is_empty() != button;
+        let mut own = world.moments.iter().filter(|moment| is_asked(moment)).map(|moment| (moment, self.spot_of(world, moment)));
         let ready = own.find(|(moment, spot)| self.ready(player, world, moment, *spot));
-        let (moment, spot) = ready.or_else(|| self.lesson(player, world))?;
+        let (moment, spot) = ready.or_else(|| self.lesson(player, world).filter(|(moment, _)| is_asked(moment)))?;
         Some((world, moment, spot))
     }
 
-    /// Follow a player: start, go on with, or finish whatever they are at.
+    /// Follow a player: start, go on with, or finish whatever they are at. A
+    /// button that nobody has pressed does not keep anything from happening.
     pub fn follow_moments(&mut self, key: Key) {
         // The stories of the valley come with the rings.
         if !self.rings_open && self.player(key).map_or(true, |player| of(player.b.at).far.is_none()) {
             return;
         }
         let now = self.now;
-        let found = self.waiting(key);
+        let held = self.player(key).and_then(|player| player.run.holding.as_ref()).map(|holding| holding.id);
+        let pressed = self.open_to(key, true).filter(|(_, moment, _)| held == Some(moment.id));
+        let found = pressed.or_else(|| self.open_to(key, false));
         let Some(player) = self.player_mut(key) else { return };
         let Some((world, moment, spot)) = found else {
             player.run.holding = None;
@@ -408,7 +418,6 @@ impl Game {
         };
         let since = match &player.run.holding {
             Some(holding) if holding.id == moment.id => holding.since,
-            _ if !moment.act.is_empty() => return player.run.holding = None,
             _ => {
                 player.run.holding = Some(Holding { id: moment.id, since: now });
                 now
@@ -623,10 +632,6 @@ impl Game {
     pub fn chance_json(&self, player: &Player) -> Option<String> {
         let (_, moment, _) = self.waiting(player.key)?;
         let held = player.run.holding.as_ref().filter(|holding| holding.id == moment.id);
-        // Something that happens by itself is not given away.
-        if moment.act.is_empty() {
-            return None;
-        }
         let mut out = Out::new();
         out.str("id", moment.id);
         out.str("act", moment.act);
