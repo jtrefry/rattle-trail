@@ -21,7 +21,7 @@ The plan is [Vesper](../vesper.md). This world sets the standard for the others.
 | | What | It passes when | State | Proof |
 |---|---|---|---|---|
 | VE-11 | **Base Camp** | Ring, free air, kettle, tent, the Regular's deckchair, and a board where hikers leave marks | todo | |
-| VE-12 | **Sail Wood** | A black wall from one side, and bare silver poles from the other | todo | |
+| VE-12 | **Sail Wood** | A black wall from one side, and bare silver poles from the other | built | proof/VE-12-beside.png (eight pairs beside the valley), VE-12-west.png, VE-12-east.png, VE-12-snakes.png, VE-12-phone.png; phone 390x844 at most 182,012 triangles and 147 calls  |
 | VE-13 | **The Sunstair** | A tower of rock at least 20 meters high, seen from the camp, with steps too even to be natural. You climb it step by step, and see more of the sun with each | todo | |
 | VE-14 | **Glass Flats** | Green glass that light passes through. It rings underfoot, and bright spots of focused light creep across it | todo | |
 | VE-15 | **Furnace Gate** | Two red pillars, and beyond them only light | todo | |
