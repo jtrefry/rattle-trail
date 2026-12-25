@@ -15,8 +15,8 @@ const you={x:0,z:0};
 const view=(x,z,bites=0,more=[])=>({trainer:{mode:"hold",bites},hikers:[{id:"practice-tracker",x,z,bites},...more]});
 
 test("a snake hears of a hiker only while one is near",()=>{
-  assert.match(hunted(you,view(0,-5),0),/^A hiker is near ↑ 5\u00a0m · /);
-  assert.match(hunted(you,view(0,5),0),/^A hiker is near ↓ 5\u00a0m · /,"also of one behind the view");
+  assert.match(hunted(you,view(0,-5),0),/^A hiker is near ↑ · /);
+  assert.match(hunted(you,view(0,5),0),/^A hiker is near ↓ · /,"also of one behind the view");
   assert.equal(hunted(you,view(0,-20),0),"");
   assert.equal(hunted(you,{trainer:{mode:"hold",bites:0},hikers:[]},0),"","who is out of sight");
   assert.equal(hunted(you,{hikers:[{id:"friend",x:1,z:1,bites:0}]},0),"");

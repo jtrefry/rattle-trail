@@ -165,7 +165,8 @@
   #play:has(:is(#moment,#tip,#biter):not([hidden])) #toasts { display:none }
   /* The ring for walking is as high as the news, so on the right it needs a column. */
   #play.right-pad #above { grid-template-columns:min(245px,38vw) minmax(0,1fr) 160px }
-  /* The medicine is over the ring for walking, in place of what it is for. */
+  /* The medicine is over the ring for walking, in place of what it is for and of the pack. */
+  #play:has(#care-acts button) #slots,#play:has(#doors.many:not([hidden])) #omen-note { display:none }
   #doors.many button { padding:4px 7px; font-size:.8rem } #doors.many small { font-size:.62rem }
   #play #guide { left:165px; right:213px } #play.right-pad #guide { left:213px; right:165px }
   #play #care-acts,#play.careful #care-now { left:-152px; right:auto; bottom:152px; width:204px } #play #care-acts { justify-content:flex-start } #care:has(#care-acts button) #ails { display:none }
