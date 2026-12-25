@@ -20,7 +20,8 @@
   },
   "include": [
     "src",
-    "tools/air-gauge/*.ts"
+    "tools/air-gauge/*.ts",
+    "tools/stage/*.ts"
   ],
   "exclude": [
     "src/spawn-proof.ts",

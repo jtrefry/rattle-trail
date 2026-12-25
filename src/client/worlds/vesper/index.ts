@@ -62,7 +62,7 @@ export const vesper: Painter={
   // The pictures have their own colors. This is what the place does to them.
   soil(x,z,color) {
     const east=x-X+22*noise(x/30,z/30), away=Math.hypot(x-STAIR.x,z-STAIR.z), water=wet(x,z), ice=glassy(x,z);
-    color.setScalar(1.12).lerp(WARM,rise(110,330,-east));
+    color.setScalar(.98).lerp(WARM,rise(110,330,-east));
     if (away<STEPS*STEP_WIDE) color.setHex(away%STEP_WIDE<.22 ? 0x6b4030 : 0xe09a70);
     if (water) color.lerp(MUD,rise(-.05,.3,water));
     if (ice) color.lerp(GLASS,ice);

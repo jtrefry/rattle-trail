@@ -16,10 +16,11 @@ interface Wear {
   deep?: number;
 }
 
-/** For trunks, roots and limbs, whose shape says where it is in the picture. See `limb` in `props.ts`. With `parts`, limbs that cross the player dissolve, as leaves do. */
+/** For trunks, roots and limbs, whose shape says where it is in the picture. See `limb` in `props.ts`. With `parts`, whatever crosses the player dissolves, and the camera goes through it. That is for bare limbs, which would have it jump back and forth. */
 export const bark=(name: string,{color=0xffffff,roughness=.8,deep=1,parts=false}: Wear & { parts?: boolean }={})=>clad(name,"bark"+[color,roughness,deep,parts],map=>{
   const look=new THREE.MeshStandardMaterial({map,normalMap:surface(name+"-bump"),normalScale:new THREE.Vector2(deep,deep),color,roughness,vertexColors:true});
-  return parts ? partLeaves(look,"limb") : look;
+  if (parts) { partLeaves(look,"limb"); look.userData.airy=true; }
+  return look;
 });
 
 /**

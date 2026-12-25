@@ -19,7 +19,7 @@ export function partLeaves<T extends THREE.Material>(material: T,what: "leaf" | 
       {
         float away=1./gl_FragCoord.w;
         vec2 off=(gl_FragCoord.xy/uScreen-.5)*vec2(uScreen.x/uScreen.y,1.);
-        float middle=1.-smoothstep(${what==="limb" ? ".16,.36" : ".34,.72"},length(off));
+        float middle=1.-smoothstep(${what==="limb" ? ".2,.42" : ".34,.72"},length(off));
         float gone=${what==="low" ? "1.-smoothstep(.35,.8,away)" : "max(1.-smoothstep(.7,1.5,away),middle*(1.-smoothstep(uReach-.2,uReach+.9,away))*step(.01,uReach))"};
         if (gone>fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))) discard;
       }`);
