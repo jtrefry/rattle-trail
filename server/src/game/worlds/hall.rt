@@ -85,6 +85,17 @@ const fn note(id: &'static str, spot: Pt) -> Moment {
 }
 
 static MOMENTS: [Moment; 18] = [
+    // The slot is close to the robot, so it comes before all talk.
+    Moment {
+        act: "Slide the server in",
+        hold: 3.0,
+        when: &[When::Hiker, When::After("hold-this")],
+        says: "It clicks. One light comes on, and then all of them, and then your name. The robot reads it twice. \"Most people stop at the first planet,\" it says, to the rack. Then: \"Well, go on then.\"",
+        wobble: "you met the robot. he never lets me hold the server",
+        hint: "There is one empty slot in all these racks.",
+        scene: 20.0,
+        ..moment("slot", Kind::Ending, SLOT)
+    },
     Moment {
         when: &[When::Hiker, When::After("other-way"), When::After("east-3"), When::After("west-3")],
         says: "It looks at you for some time. \"If you're staying, hold this.\" It hands you a server. It is warm, and heavier than it looks. There is an empty slot one rack along.",
@@ -113,19 +124,10 @@ static MOMENTS: [Moment; 18] = [
     },
     Moment {
         act: "Ask who made all this",
+        range: 3.5,
         when: &[When::After("hello")],
         says: "\"I only work here,\" says the robot. It points its wrench down the hall, at a rack with a name on it.",
         ..robot("who", Kind::Secret)
-    },
-    Moment {
-        act: "Slide the server in",
-        hold: 3.0,
-        when: &[When::Hiker, When::After("hold-this")],
-        says: "It clicks. One light comes on, and then all of them, and then your name. The robot reads it twice. \"Most people stop at the first planet,\" it says, to the rack. Then: \"Well, go on then.\"",
-        wobble: "you met the robot. he never lets me hold the server",
-        hint: "There is one empty slot in all these racks.",
-        scene: 20.0,
-        ..moment("slot", Kind::Ending, SLOT)
     },
     // Things that somebody left out.
     Moment {
@@ -278,6 +280,13 @@ mod tests {
                 assert!(dist(game.player(1).unwrap().b.at, began) < 0.01, "back where it began");
                 assert!(knows(&game, line) && !knows(&game, next), "{line}");
             }
+            game.player_mut(1).unwrap().b.at = SLOT;
+            game.act_on(1, "slot");
+            for _ in 0..4 {
+                game.now += 1000.0;
+                game.follow_moments(1);
+            }
+            assert!(knows(&game, "slot"));
         }
     }
 
