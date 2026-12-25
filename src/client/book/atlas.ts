@@ -165,7 +165,7 @@ export function setupAtlas({book,way,notes,first,kinds}: Tools) {
       words:()=>full ? [
         ...through(at),...lines(at),
         ...(middle ? [make("h4","","Its sun, and who else is there")] : []),make("p","",full.star),
-        ...(others.length ? [make("p","",(others.length===1 ? "The only neighbor is " : "The neighbors are ")+names(others.map(body=>body.name))+".")] : []),
+        ...(others.length ? [make("p","",(others.length===1 ? "The only neighbor is " : "The neighbors are ")+names(others.map(body=>body.name.replace(/^The /,"the ")))+".")] : []),
         ...(at.system.length ? [link("See it on the star map","stars",at.id)] : []),
         ...(full.real || full.bent ? [make("h4","","What is true, and what we stretched")] : []),
         ...(full.real ? [make("p","","",make("strong","","True. "),new Text(full.real))] : []),...(full.bent ? [make("p","","",make("strong","","Stretched. "),new Text(full.bent))] : []),

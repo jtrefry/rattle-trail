@@ -17,6 +17,8 @@ const still=matchMedia("(prefers-reduced-motion:reduce)");
 const single=matchMedia("(max-width:900px)");
 
 interface Place { section: SectionId; leaf: string }
+/** How much of a page each key reads on. */
+const READS: Record<string, number>={ArrowDown:.15,ArrowUp:-.15,PageDown:.85,PageUp:-.85};
 /** Who asked for a page decides where the focus goes. */
 type Asked="key" | "button";
 
@@ -164,6 +166,15 @@ export function createBook(): Book {
 
   // A drawing that moves by itself, such as the star map, keeps the arrows.
   const keeps=(target: EventTarget | null)=>(target as Element | null)?.closest("input,select,textarea,[data-keys]");
+  /** Read on, or back: the sheet in hand while there is more of it that way, and then the other. */
+  function readOn(by: number) {
+    const spread=paper.querySelector<HTMLElement>(".spread")!, held=document.activeElement?.closest<HTMLElement>(".sheet");
+    const more=(sheet: HTMLElement)=>by>0 ? sheet.scrollHeight-sheet.clientHeight-sheet.scrollTop>1 : sheet.scrollTop>0;
+    const sheet=[...(held ? [held] : []),...spread.querySelectorAll<HTMLElement>(".sheet"),spread].find(more);
+    sheet?.scrollBy({top:by,behavior:still.matches ? "auto" : "smooth"});
+    return Boolean(sheet);
+  }
+
   book.addEventListener("keydown",event=>{
     if (event.ctrlKey || event.metaKey || event.altKey) return;
     if (event.key.toLowerCase()==="j") { event.stopPropagation(); return book.close(); }
@@ -174,6 +185,8 @@ export function createBook(): Book {
       event.preventDefault();
       step(event.key==="ArrowRight" ? 1 : -1,"key");
     }
+    const lines=READS[event.key];
+    if (lines && readOn(lines*paper.clientHeight)) event.preventDefault();
     const section=SECTIONS[Number(event.key)-1];
     if (section) go({section:section.id,leaf:""},"key");
   });

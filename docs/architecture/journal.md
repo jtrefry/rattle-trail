@@ -70,7 +70,7 @@ book.add("snakes",()=>owned.map(snake=>({
 What the frame does for every leaf:
 
 - **The contents of the section,** as soon as it has more than one leaf. A third argument to `add` puts something beside them: the star map has a chart of every sun there.
-- **Turning.** The corners, the left and right arrows, a swipe, and 1 to 9 for the sections. J or Escape closes it. A drawing that wants the arrows for itself has `data-keys` on it, and keeps swipes too.
+- **Turning.** The corners, the left and right arrows, a swipe, and 1 to 9 for the sections. Up, down, Page Up, and Page Down read on, first the left sheet and then the right. J or Escape closes it. A drawing that wants the arrows for itself has `data-keys` on it, and keeps swipes too.
 - **Focus.** With a key or a link it goes to the heading. With the corner buttons it stays, and the new page is read aloud.
 - **`book.refresh()`** draws the open leaf again after news, with the same button in hand and the same line at the top.
 - **`book.open("snakes","patterns")`** opens at one leaf, from anywhere in the game.
