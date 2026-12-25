@@ -87,7 +87,7 @@ export function steering(keys: Set<string>,finger: { x: number; y: number } | nu
 /** The branch that somebody is on, or on the way up to. */
 export function branchAt(realm: Pick<Realm,"loft"> | null,x: number,z: number): (Branch & { way: number }) | null {
   let best: Branch | null=null, least=Infinity;
-  for (const one of realm?.loft?.launches ?? []) {
+  for (const one of [...realm?.loft?.launches ?? [],...realm?.loft?.perches ?? []]) {
     // Anywhere between the foot and the tip.
     const dx=one.tip.x-one.foot.x, dz=one.tip.z-one.foot.z, t=THREE.MathUtils.clamp(((x-one.foot.x)*dx+(z-one.foot.z)*dz)/(dx*dx+dz*dz || 1),0,1);
     const away=Math.hypot(x-one.foot.x-dx*t,z-one.foot.z-dz*t);
@@ -163,12 +163,13 @@ export function poseFlyer(actor: Actor & { sail?: Sail | null },sky: Sky,time: n
   const {group}=actor, slow=1-rise(5,8,sky.ahead), own=group.id;
   group.position.y=sky.high;
   if (sky.wing==="bark") {
-    // Both arms and both legs round it, and down.
-    swing(group,.1,sky.way,.03*Math.sin(time*11),new THREE.Vector3(0,1,0));
+    // Both arms and both legs round it, and down. Near the ground both feet push off from it.
+    const push=rise(.5,4,-sky.ahead);
+    swing(group,.1-.3*push,sky.way,.03*Math.sin(time*11)*(1-push),new THREE.Vector3(0,1,0));
     const body=limbs(actor);
     if (!body) return;
-    legsTo(actor,body,side=>[.95+.05*side*Math.sin(time*9),1.25,-.2]);
-    for (const [side,x] of [["L",.3],["R",-.3]] as const) gripAt(actor,side,new THREE.Vector3(x,1.5+.03*Math.sin(time*10+x*9),.5));
+    legsTo(actor,body,side=>[.95-.5*push+.05*side*Math.sin(time*9),1.25-.95*push,-.2]);
+    for (const [side,x] of [["L",.3],["R",-.3]] as const) gripAt(actor,side,new THREE.Vector3(x*(1+1.1*push),1.5-.1*push+.03*Math.sin(time*10+x*9),.5-.15*push));
     slingSail(actor);
     return;
   }

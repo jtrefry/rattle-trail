@@ -30,6 +30,8 @@ interface Tools {
 
 export function setupFar({send,audio,realm,expect,item,say}: Tools) {
   let now: You | null=null, seen: View | null=null;
+  /** When the snake overhead may be heard again. */
+  let shaken=0;
   /** Places this player has stood in since the page opened. */
   const reached=new Set<string>();
 
@@ -178,11 +180,18 @@ export function setupFar({send,audio,realm,expect,item,say}: Tools) {
       for (const place of world?.places ?? []) if (Math.hypot(you.x-place.at.x,you.z-place.at.z)<place.range) reached.add(place.id);
     },
     /** Every frame: the gauge, and the sounds that go on. */
-    tick(you: You) {
+    tick(you: You,yaw: number) {
       const gauge=you.role==="hiker" ? you.there?.gauge : null;
       drawGauge(gauge && !you.there!.haven ? gauge : null);
       // Where the air is good, the mask comes off.
       audio.breathe(gauge && !gauge.clear && !you.there!.haven ? worry(gauge) : null);
+      // A snake in the air rattles all the way down, louder the nearer it is.
+      const glider=you.role==="hiker" ? overhead(you,seen) : null;
+      if (glider && performance.now()>shaken) {
+        const gap=distance(glider,you);
+        shaken=performance.now()+420;
+        audio.shake(.03+.4*(1-Math.min(1,gap/HEARD))**2,Math.sin(yaw-Math.atan2(you.x-glider.x,you.z-glider.z)));
+      }
       audio.wind(you.flight ? Math.hypot(you.flight.ahead,you.flight.climb) : 0);
       const world=realm(), rings=you.there ? (world?.rings ?? []) : you.ring ? [[RING.x,RING.z] as const] : [];
       const away=Math.min(Infinity,...rings.map(([x,z])=>Math.hypot(you.x-x,you.z-z)));
@@ -192,6 +201,13 @@ export function setupFar({send,audio,realm,expect,item,say}: Tools) {
     reached,
     /** Whoever carries this player along, and how to stop. */
     company:(you: You)=>sayCompany(realm(),you.along),
+    /** What a hiker should know about a rattle. */
+    rattles(you: You,view: View) {
+      if (you.role!=="hiker") return "";
+      const glider=overhead(you,view);
+      if (glider) return glider.flight ? "A rattle overhead · Move, or get higher" : "A rattle in the trees · Look up";
+      return view.snakes.some(one=>one.rattled) ? "A rattle nearby" : "";
+    },
     /** The way to camp, or the place this is. */
     meters(you: You,yaw: number) {
       const world=realm();
@@ -210,6 +226,15 @@ export function setupFar({send,audio,realm,expect,item,say}: Tools) {
       return directionArrow(Math.atan2(-dx,-dz)-yaw)+" "+Math.round(away)+" m to camp · "+(high || (place ? place.name : trail ? "On trail" : "Off trail"))+since+beside;
     },
   };
+}
+
+/** How far a glide can be heard, as the server has it. */
+const HEARD=45;
+const distance=(one: { x: number; z: number; up?: number | null },other: typeof one)=>Math.hypot(one.x-other.x,one.z-other.z,(one.up ?? 0)-(other.up ?? 0));
+/** The nearest snake that comes down through the air, or is about to. */
+function overhead(you: You,view: View | null) {
+  const [first]=(view?.snakes ?? []).filter(one=>one.id!==you.id && !one.carriedBy && (one.flight || one.rattled && (one.up ?? 0)>3)).sort((a,b)=>distance(a,you)-distance(b,you));
+  return first && distance(first,you)<HEARD ? first : null;
 }
 
 /** The nearest copy of `x`, in a world that comes round to itself. */

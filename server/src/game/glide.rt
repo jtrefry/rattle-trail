@@ -20,8 +20,9 @@ pub struct Loft {
     pub launches: &'static [Launch],
     /// Where great leaves come down, to be picked up.
     pub leaves: &'static [Pt],
-    /// Where snakes wait that come down through the air. See `swoop.rt`.
-    pub perches: &'static [Perch],
+    /// Where wild snakes wait that come down through the air. See `swoop.rt`.
+    /// A snake that somebody plays can climb these too.
+    pub perches: &'static [Launch],
 }
 
 /// Air that climbs by day, and sinks by night.
@@ -34,6 +35,7 @@ pub struct Column {
 }
 
 /// Somewhere high to step off from.
+#[derive(Debug)]
 pub struct Launch {
     /// Where to stand to go up, and where that leads.
     pub foot: Pt,
@@ -44,15 +46,6 @@ pub struct Launch {
     pub act: &'static str,
     /// The wind goes up here, so it takes a leaf and no climbing.
     pub wind: bool,
-}
-
-/// A branch that a wild snake lies on.
-#[derive(Debug)]
-pub struct Perch {
-    /// The foot of its tree, on the side that the branch is on.
-    pub foot: Pt,
-    pub tip: Pt,
-    pub up: f64,
 }
 
 /// What the columns of a world do just now.
@@ -85,6 +78,10 @@ const FALLS: f64 = 24.0;
 const PULL: f64 = 9.8;
 /// Down a trunk, with both arms round it.
 const SLIDES: f64 = 5.0;
+/// This close to the ground they kick off from the bark, to land clear of the
+/// roots, which stand out like walls.
+const KICKS_AT: f64 = 5.0;
+const KICKS: f64 = 5.0;
 /// Up to a branch: a hiker, a snake, and the wind.
 const HAND_OVER_HAND: f64 = 3.0;
 const COILS: f64 = 2.0;
@@ -230,7 +227,8 @@ impl Flight {
         };
         match self.wing {
             Wing::Bark => {
-                self.ahead = 0.0;
+                // They face the bark, so away from it is backward.
+                self.ahead = if self.high - site.ground(*at) < KICKS_AT { -KICKS } else { 0.0 };
                 self.climb = -SLIDES;
             }
             Wing::Nothing => {
@@ -257,6 +255,8 @@ impl Flight {
                 return None;
             }
         }
+        // With their back to something else, they only slide.
+        let next = if self.wing == Wing::Bark && (site.land().blocked(next, 0.6) || site.wet(next)) { *at } else { next };
         *at = next;
         let ground = site.ground(next);
         if self.high > ground {
@@ -303,6 +303,13 @@ pub fn fly(b: &mut Body, site: Site, now: f64) -> Option<f64> {
     landed
 }
 
+impl Loft {
+    /// Everything that can be climbed. The launches come first.
+    fn branch(&self, index: usize) -> Option<&'static Launch> {
+        self.launches.iter().chain(self.perches).nth(index)
+    }
+}
+
 impl Launch {
     /// Where somebody is who has gone this share of the way, and how high.
     fn along(&self, share: f64) -> (Pt, f64) {
@@ -340,7 +347,7 @@ impl Player {
     /// on their way.
     pub fn climbed(&self, now: f64) -> Option<f64> {
         let perch = self.perch?;
-        let launch = of(self.b.at).site()?.loft()?.launches.get(perch.launch)?;
+        let launch = of(self.b.at).site()?.loft()?.branch(perch.launch)?;
         let share = ((now - perch.since) / launch.takes(self.hiker()).max(1.0)).clamp(0.0, 1.0);
         Some(if perch.down { 1.0 - share } else { share })
     }
@@ -348,7 +355,7 @@ impl Player {
     /// The launch they are at the end of.
     fn poised(&self, now: f64) -> Option<&'static Launch> {
         let perch = self.perch.filter(|perch| !perch.down)?;
-        let launch = of(self.b.at).site()?.loft()?.launches.get(perch.launch)?;
+        let launch = of(self.b.at).site()?.loft()?.branch(perch.launch)?;
         if now - perch.since >= launch.takes(self.hiker()) { Some(launch) } else { None }
     }
 }
@@ -378,7 +385,8 @@ pub fn acts(game: &Game, key: Key, site: Site) -> Vec<Act> {
     }
     let at = player.b.at;
     let mut out = Vec::new();
-    for (i, launch) in loft.launches.iter().enumerate() {
+    let open_to = if hiker { 0 } else { loft.perches.len() };
+    for (i, launch) in loft.launches.iter().chain(loft.perches.iter().take(open_to)).enumerate() {
         let open = !launch.wind || (player.leaf && site.warmth(now).climbs > 0.3);
         if dist(launch.foot, at) < REACH && open && player.carry.is_none() {
             out.push(act("climb", i, launch.act));
@@ -412,7 +420,7 @@ pub fn play(game: &mut Game, key: Key, site: Site, what: &str, value: f64) {
         }
         "put-down" => player.leaf = false,
         "climb" => {
-            let Some(launch) = site.loft().and_then(|loft| loft.launches.get(value as usize)) else { return };
+            let Some(launch) = site.loft().and_then(|loft| loft.branch(value as usize)) else { return };
             player.b.at = launch.foot;
             player.b.stance = if player.hiker() { Stance::Stand } else { Stance::Crawl };
             player.b.hidden = false;
@@ -507,7 +515,7 @@ impl Game {
             return player.b.carry_to(0.0, 1.0, now);
         }
         if let Some(perch) = player.perch {
-            let Some(launch) = site.loft().and_then(|loft| loft.launches.get(perch.launch)) else { return player.grounded() };
+            let Some(launch) = site.loft().and_then(|loft| loft.branch(perch.launch)) else { return player.grounded() };
             let share = ((now - perch.since) / launch.takes(hiker).max(1.0)).clamp(0.0, 1.0);
             let (at, up) = launch.along(if perch.down { 1.0 - share } else { share });
             player.b.at = at;
@@ -691,6 +699,8 @@ pub mod tests {
             fly(&mut b, SITE, later)
         });
         assert_eq!(landed, Some(5.0));
+        // Out past the roots, where there is room to turn round.
+        assert!(dist(b.at, trunk.at) > trunk.wide + 4.0);
         assert!(b.flight.is_none() && b.up(later) == 0.0 && !SITE.land().blocked(b.at, 0.45));
     }
 
@@ -870,6 +880,20 @@ pub mod tests {
             pass(&mut game, 0.1);
         }
         assert_eq!(game.player(1).unwrap().b.up(game.now), 0.0);
+    }
+
+    #[test]
+    fn the_bare_trees_are_for_snakes_only() {
+        let perch = SITE.loft().unwrap().perches.first().unwrap();
+        assert!(acts(&game("hiker", perch.foot), 1, SITE).iter().all(|act| act.what != "climb"));
+        let mut game = game("snake", perch.foot);
+        choose(&mut game, 1, "climb");
+        pass(&mut game, 20.0);
+        let player = game.player(1).unwrap();
+        assert!(player.b.up(game.now) == perch.up && dist(player.b.at, perch.tip) < 0.01);
+        choose(&mut game, 1, "step-off");
+        pass(&mut game, 3.0);
+        assert!(game.player(1).unwrap().b.flight.unwrap().wing == Wing::Ribs);
     }
 
     #[test]

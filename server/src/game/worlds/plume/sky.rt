@@ -9,7 +9,7 @@
 
 use super::super::{near_line, segment_distance};
 use super::{at, dry, wind, CAMP, DAY, FALL, HOLLOW, ROOF, ROOTS, TOP, X};
-use crate::game::glide::{Column, Launch, Loft, Perch, Warmth};
+use crate::game::glide::{Column, Launch, Loft, Warmth};
 use crate::game::land::{thing, Thing};
 use crate::game::terrain::{hills, rise};
 use crate::game::util::{dist, Pt};
@@ -72,16 +72,15 @@ const LAUNCHES: [Launch; 5] = [
     LAST_BRANCH.launch(2.6, "Climb to the last branch"),
 ];
 
-const fn perch(x: f64, z: f64, way: (f64, f64), up: f64) -> Perch {
-    let snag = Bough { from: at(x, z), way, out: SNAG.1, up };
-    Perch { foot: snag.along(SNAG.0), tip: snag.along(SNAG.1), up }
+const fn perch(x: f64, z: f64, way: (f64, f64), up: f64) -> Launch {
+    Bough { from: at(x, z), way, out: SNAG.1, up }.launch(SNAG.0, "Wind up the bare tree")
 }
 /// How far the foot of a snag and the end of its branch are from its middle,
 /// and how high the one is that is drawn. The others are larger or smaller.
 const SNAG: (f64, f64, f64) = (1.5, 4.4, 15.0);
 
 /// Where they wait who are about to jump, as soon as somebody is looking.
-const PERCHES: [Perch; 6] = [
+const PERCHES: [Launch; 6] = [
     perch(206.0, -36.0, (-0.27, 0.96), 15.0),
     perch(138.0, 6.0, (-0.15, -0.99), 14.0),
     perch(-134.0, -4.0, (0.0, 1.0), 14.0),
@@ -91,7 +90,7 @@ const PERCHES: [Perch; 6] = [
 ];
 
 /// The middle of the tree that a perch is on.
-fn trunk(perch: &Perch) -> Pt {
+fn trunk(perch: &Launch) -> Pt {
     let back = SNAG.0 / (SNAG.1 - SNAG.0);
     Pt { x: perch.foot.x + (perch.foot.x - perch.tip.x) * back, z: perch.foot.z + (perch.foot.z - perch.tip.z) * back }
 }

@@ -788,7 +788,7 @@ function hear(data: ToPlayer) {
   }
   if (data.type === "warning" && world) {
     if (audio.rattle(data.sector ?? null,world.yaw(),data.distant ?? false) && role==="hiker") {
-      notice(data.distant ? "Amethyst · A distant rattle" : "A rattle nearby");
+      notice(data.distant ? "Amethyst · A distant rattle" : you && far.rattles(you,view) || "A rattle nearby");
       if (!data.distant) audio.hunted();
     }
   }
@@ -1263,7 +1263,7 @@ function guide(you: You, world: World) {
   }
   if (you.cellar) meters="From "+cabinName(you.cellar.home)+" · 1 west, 2 east";
   legend.hud(you,view,world.yaw());
-  far.tick(you);
+  far.tick(you,world!.yaw());
   lessons.watch(you);
   audio.ambience(you,mine || you.cellar || you.there ? 0 : 20);
   const here = you.finished || you.cellar ? "camp" : you.there ? PAINTERS[you.there.id]?.music ?? "mine" : mine ? "mine" : isNight(view.sky) ? "night" : "day";
@@ -1294,7 +1294,7 @@ function guide(you: You, world: World) {
   $("protection").textContent=safe;
   const contextual=fieldAction(you,world,now);
   if (you.there && now>=messageUntil) {
-    const text=far.company(you) || (you.there.haven ? "Nothing bites here · Free air" : view.snakes.some(one=>one.rattled) ? "A rattle nearby" : "");
+    const text=far.company(you) || (you.there.haven ? "Nothing bites here · Free air" : far.rattles(you,view));
     if (statusEl.textContent!==text) statusEl.textContent=text;
     return;
   }

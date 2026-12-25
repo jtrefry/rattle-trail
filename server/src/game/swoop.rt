@@ -232,9 +232,9 @@ impl Game {
 mod tests {
     use super::*;
     use crate::game::glide::tests::{enter, game, pass};
-    use crate::game::glide::Perch;
+    use crate::game::glide::Launch;
 
-    fn perch() -> &'static Perch {
+    fn perch() -> &'static Launch {
         &Site::Plume.loft().unwrap().perches[2]
     }
 

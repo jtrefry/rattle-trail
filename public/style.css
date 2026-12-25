@@ -514,6 +514,8 @@ dialog>.close~h2,dialog>.close~small,dialog>.close~.folio { padding-right:44px }
 #gauge.near { border-color:var(--gold) } #gauge.near #gauge-air { background:var(--gold) } #gauge.near #gauge-words { color:var(--gold) }
 #gauge.clear #gauge-words { color:#bff5e6 } #gauge.clear #gauge-air { opacity:.55 }
 #gauge.short { border-color:#ff7a5a; background:#3d1410ee } #gauge.short #gauge-air { background:#ff7a5a } #gauge.short #gauge-words { color:#ffb09a }
+/* On a phone it lies under what a player can do, and never over it. */
+@media(max-width:800px),(max-height:620px) { #play:has(#omen:not([hidden])) #guide { margin-bottom:66px } }
 /* What is happening goes below the air, and a tip above how somebody feels. */
 @media(min-width:801px) and (min-height:621px) { #play:has(#gauge:not([hidden])) #omen { top:172px } }
 @media(min-width:801px) and (max-width:1224px) { #gauge { top:132px } #play:has(#gauge:not([hidden])) #omen { top:228px } }

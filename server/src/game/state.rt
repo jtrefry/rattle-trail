@@ -14,7 +14,7 @@ use super::activity::Activity;
 use super::balance::{Footing, Stride};
 use super::firsts::First;
 use super::found::Found;
-use super::glide::{Flight, Perch, Perched};
+use super::glide::{Flight, Launch, Perched};
 use super::ground::{Role, Water};
 use super::health::Health;
 use super::guests::Rope;
@@ -172,7 +172,7 @@ pub struct Spot {
     /// How many times as long as a snake of the valley.
     pub size: f64,
     /// The branch it waits on, if it comes down through the air.
-    pub perch: Option<&'static Perch>,
+    pub perch: Option<&'static Launch>,
 }
 
 impl Spot {
