@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 300" role="img" aria-label="Outline map of What a hiker sees"><style>.line{fill:none;stroke:#4a4036;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.wall{fill:none;stroke:#4a4036;stroke-width:3.5;stroke-linejoin:round}.trail{fill:none;stroke:#a5673f;stroke-width:3;stroke-dasharray:8 6;stroke-linecap:round;stroke-linejoin:round}
+.thin{fill:none;stroke:#a89a86;stroke-width:1.3}.water{fill:#d5e4e6;stroke:#4f8089;stroke-width:2;stroke-linejoin:round}.wl{fill:none;stroke:#4f8089;stroke-width:2}
+.dot{fill:#4a4036}.num{fill:#fbf7ec;font:700 13px system-ui,sans-serif}.lab{fill:#2f2822;font:600 15px system-ui,sans-serif;paint-order:stroke;stroke:#fbf7ec;stroke-width:4px;stroke-linejoin:round}
+.note{fill:#6d5f50;font:italic 13px system-ui,sans-serif;paint-order:stroke;stroke:#fbf7ec;stroke-width:4px}.h{fill:#2f2822;font:700 22px system-ui,sans-serif}</style><rect width="960" height="300" rx="10" fill="#fbf7ec"/><text class="h" x="28" y="40">What a hiker sees</text><text class="note" x="28" y="61">The question is never how much is left. It is how much you need to get home</text><rect class="line" x="40" y="95" width="560" height="30" rx="8"/>
+<rect x="42" y="97" width="434" height="26" rx="7" fill="#7fb3a4"/>
+<rect x="42" y="97" width="122" height="26" rx="7" fill="#4a4036" fill-opacity=".28"/>
+<path class="wall" d="M164 88V132"/>
+<text class="lab" x="625" y="110">Air 3:55, home 1:05</text>
+<text class="note" x="625" y="129" text-anchor="start">Plenty. Go and look at that</text>
+<rect class="line" x="40" y="165" width="560" height="30" rx="8"/>
+<rect x="42" y="167" width="200" height="26" rx="7" fill="#e0ad4c"/>
+<rect x="42" y="167" width="161" height="26" rx="7" fill="#4a4036" fill-opacity=".28"/>
+<path class="wall" d="M203 158V202"/>
+<text class="lab" x="625" y="180">Air 1:50, home 1:27</text>
+<text class="note" x="625" y="199" text-anchor="start">Turn around soon</text>
+<rect class="line" x="40" y="235" width="560" height="30" rx="8"/>
+<rect x="42" y="237" width="111" height="26" rx="7" fill="#d2694a"/>
+<rect x="42" y="237" width="183" height="26" rx="7" fill="#4a4036" fill-opacity=".28"/>
+<path class="wall" d="M225 228V272"/>
+<text class="lab" x="625" y="250">Air 1:00, home 1:40</text>
+<text class="note" x="625" y="269" text-anchor="start">Not enough: find a bell, or a friend</text>
+<text class="note" x="60" y="86" text-anchor="start">The mark is the way home. It moves as you walk</text></svg>

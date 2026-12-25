@@ -1,0 +1,103 @@
+# Hither and Yon, where you are somebody else's sky
+
+Status: a proposal. Nothing here is built, and names can change. It follows [the universe](universe.md) and [the big picture](big-picture.md).
+
+![Two worlds facing each other: Hither above and Yon below, five places on each, and two suns.](../images/maps/twins.svg)
+
+**In one sentence:** "There is another planet hanging over your head, with people on it, and they are waving."
+
+## The true idea: there is no up
+
+Look at the twin. Somebody there is looking up at *you*. They are not upside down, and neither are you. **Every place is the middle of its own sky, and part of someone else's.** Astronauts who see Earth from outside often say it changed them. This is the nearest we can get to handing you that.
+
+## Your first minute
+
+There is a planet where the sky should be. It has weather. You can see rain falling *up* onto it.
+
+You lift a hand to shade your eyes, and see that you have two shadows. One is blue. The other is orange.
+
+Down here, up there, a tiny light goes on, and off, and on again. It is not a star. Somebody has seen you arrive.
+
+## The one difference
+
+| | Hither and Yon | Compare |
+|---|---|---|
+| Distance apart | 60,000 km | The Moon is 384,000 km from us |
+| How wide the other looks | About 12 degrees | Our Moon is half a degree |
+| Its light at night | About 1,400 full moons | Bright enough to read by |
+| One day | About 30 hours, played as 27 minutes | 24 hours |
+| Time for light to cross | A fifth of a second | You see them as they were a blink ago |
+| Gravity | 0.96 | 1 |
+
+- **They always show each other the same face,** so the other world never rises or sets. It hangs in one place, and goes from new to full and back every day.
+- **Noon on one is midnight on the other.**
+- **Two suns, one white and one orange,** and so two shadows. Each shadow is lit by the *other* sun. So the white sun's shadow is orange, and the orange sun's shadow is blue beside it. **A shadow was never black. It is only the light that is left.**
+
+**What we stretch:** two worlds this close, round two suns, could last only if they orbit far out. And real eyes could not see anything smaller than about 17 km on the other world. Ours can see a field.
+
+## What is always moving
+
+**The merging.** The suns circle each other, so your two shadows open and close like scissors. When one sun hides behind the other, they become one, the colors drain out, and for one minute everything has a single, plain black shadow. Flowers that open only then, open then. Both worlds hold their breath.
+
+And every noon, the twin crosses the suns, and its shadow, with its red edge, sweeps over you. That edge is every sunset on the other world, all at once.
+
+## Air
+
+**Neither world's plants do well in their own soil.** Seeds from Hither thrive on Yon, and seeds from Yon on Hither. A garden makes a pocket of good air. So the air you breathe was planted by somebody on the other side, for a stranger. All you can do about it is plant some back.
+
+## Ten places
+
+| | Hither: mild, wet, and blue | | Yon: high, dry, and gold |
+|---|---|---|---|
+| 1 | **Base Camp**, with a very large lamp | 6 | **Base Camp**, with another |
+| 2 | **The Slate**, a dark plain where glowing plants can be sown in rows | 7 | **The Mirror**, a salt flat that flashes messages |
+| 3 | **The Orchard of Theirs** | 8 | **The Orchard of Theirs** |
+| 4 | **Tide Stairs**. The twin pulls the sea, and it never goes home | 9 | **The Lean**, where every tree has grown toward the other world |
+| 5 | **The Post Office** | 10 | **The Post Office** |
+
+## Packing
+
+Seeds. Everything else is lighter than you think, and seeds are heavier than they look.
+
+## The living things
+
+| Creature | What it does | What a hiker can do with it |
+|---|---|---|
+| **Heliotropes** | Flowers that turn to face the other world, and not the suns | They droop when nobody is there |
+| **Bluebacks and Goldbacks** | One flock on each world. Each hides only in one color of shadow | Stand so that yours falls on them, and they will settle round you |
+| **Lookers** | Calm, tall, round-eyed animals that watch the twin all night | Stand beside one. It will move over |
+| **Slow post** | Snails that carry seeds to the ring, and never go through | Give one something. It gets there |
+| **Noon singers** | Birds that sing only while the twin's shadow passes | On the other world it is midnight, and they hear nothing. But their own birds sing then too |
+
+**How they fit:** each world grows the other's seeds, the snails bring them to the ring, and somebody has to carry them through. For a very long time, that was the rattlesnakes. They have mentioned this.
+
+## The rattlesnakes
+
+One family, split long ago. **Hither's hunt by day and Yon's by twinlight.** Each evening, there is a rattle from every stone as the shift changes. Look up: if it is noon there, it is midnight here.
+
+- **The giant** has one end of its territory on each world, and is cross about the walk.
+- **The Regular** has a deckchair on both. You have never caught it on the way between.
+
+## What you can do only here
+
+- **Draw with light on the Slate,** in rows of glowing plants, and somebody on another planet sees it over their head. The shapes are chosen from a set, so nobody can write anything unkind in the sky
+- Send a seed to a stranger, and see, tomorrow, a green dot
+- Do anything that needs two: flash and answer, open and hold, plant and water
+- Alone? Everything waits. You can be both ends of the conversation
+- As a snake: work nights
+
+## The big moment
+
+You have been alone on Yon for ten minutes. You plant what you brought, because there is nothing else to do with it. You flash the lamp, feeling silly.
+
+Over your head, on the dark side of another planet, one light comes on. Then six. Then a whole field of them, slowly, in rows, by people you have never met.
+
+It is a picture of a rattlesnake.
+
+## The Twin Tonic
+
+Two colors that never mix, and change places when you are not looking. **Side effect:** for ten seconds, you have an extra shadow, and it is not doing what you do.
+
+## What it sends home
+
+A lamp by the valley's ring. Sometimes it blinks. If you blink back, somebody, somewhere, gets a very nice surprise.

@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 480" role="img" aria-label="Outline map of The worlds"><style>.line{fill:none;stroke:#4a4036;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.wall{fill:none;stroke:#4a4036;stroke-width:3.5;stroke-linejoin:round}.trail{fill:none;stroke:#a5673f;stroke-width:3;stroke-dasharray:8 6;stroke-linecap:round;stroke-linejoin:round}
+.thin{fill:none;stroke:#a89a86;stroke-width:1.3}.water{fill:#d5e4e6;stroke:#4f8089;stroke-width:2;stroke-linejoin:round}.wl{fill:none;stroke:#4f8089;stroke-width:2}
+.dot{fill:#4a4036}.num{fill:#fbf7ec;font:700 13px system-ui,sans-serif}.lab{fill:#2f2822;font:600 15px system-ui,sans-serif;paint-order:stroke;stroke:#fbf7ec;stroke-width:4px;stroke-linejoin:round}
+.note{fill:#6d5f50;font:italic 13px system-ui,sans-serif;paint-order:stroke;stroke:#fbf7ec;stroke-width:4px}.h{fill:#2f2822;font:700 22px system-ui,sans-serif}</style><rect width="960" height="480" rx="10" fill="#fbf7ec"/><text class="h" x="28" y="40">The worlds</text><text class="note" x="28" y="61">Two roads out from home, and they meet</text><path class="trail" d="M136 222L228 166"/>
+<path class="line" d="M228 166L216 167"/>
+<path class="line" d="M228 166L222 176"/>
+<path class="trail" d="M136 272L228 330"/>
+<path class="line" d="M228 330L222 320"/>
+<path class="line" d="M228 330L216 329"/>
+<path class="trail" d="M322 145L418 145"/>
+<path class="line" d="M418 145L407 139"/>
+<path class="line" d="M418 145L407 151"/>
+<path class="trail" d="M322 350L418 350"/>
+<path class="line" d="M418 350L407 344"/>
+<path class="line" d="M418 350L407 356"/>
+<path class="trail" d="M512 145L618 145"/>
+<path class="line" d="M618 145L607 139"/>
+<path class="line" d="M618 145L607 151"/>
+<path class="trail" d="M512 350L618 350"/>
+<path class="line" d="M618 350L607 344"/>
+<path class="line" d="M618 350L607 356"/>
+<path class="trail" d="M712 168L800 226"/>
+<path class="line" d="M800 226L794 215"/>
+<path class="line" d="M800 226L788 225"/>
+<path class="trail" d="M712 328L800 270"/>
+<path class="line" d="M800 270L788 271"/>
+<path class="line" d="M800 270L794 281"/>
+<path class="line" d="M665 235V303"/>
+<path class="line" d="M665 235l-6 9M665 235l6 9M665 303l-6 -9M665 303l6 -9"/>
+<text class="note" x="735" y="252" text-anchor="middle">in each</text>
+<text class="note" x="735" y="268" text-anchor="middle">other's sky</text>
+<circle cx="95" cy="247" r="42" fill="#8fb08a" stroke="#4a4036" stroke-width="2.5"/>
+<text class="lab" x="95" y="309" text-anchor="middle">Earth</text>
+<text class="note" x="95" y="327" text-anchor="middle">Snakes</text>
+<circle cx="275" cy="145" r="42" fill="#cfe3c0" stroke="#4a4036" stroke-width="2.5"/>
+<text class="lab" x="275" y="207" text-anchor="middle">Plume</text>
+<text class="note" x="275" y="225" text-anchor="middle">Height</text>
+<circle cx="275" cy="350" r="42" fill="#e39a63" stroke="#4a4036" stroke-width="2.5"/>
+<path d="M275 308A42 42 0 0 1 275 392Z" fill="#8a86b0"/>
+<text class="lab" x="275" y="412" text-anchor="middle">Vesper</text>
+<text class="note" x="275" y="430" text-anchor="middle">Light</text>
+<circle cx="465" cy="145" r="42" fill="#6a6382" stroke="#4a4036" stroke-width="2.5"/>
+<text class="lab" x="465" y="207" text-anchor="middle">Umbra</text>
+<text class="note" x="465" y="225" text-anchor="middle">Sound</text>
+<circle cx="465" cy="350" r="42" fill="#cfe2ec" stroke="#4a4036" stroke-width="2.5"/>
+<path d="M465 308A42 42 0 0 1 465 392Z" fill="#b9d39a"/>
+<text class="lab" x="465" y="412" text-anchor="middle">Thaw</text>
+<text class="note" x="465" y="430" text-anchor="middle">Seasons</text>
+<circle cx="665" cy="145" r="42" fill="#d9a9b8" stroke="#4a4036" stroke-width="2.5"/>
+<text class="lab" x="665" y="207" text-anchor="middle">Hither</text>
+<text class="note" x="665" y="225" text-anchor="middle">Each other</text>
+<circle cx="665" cy="350" r="42" fill="#a9c4d9" stroke="#4a4036" stroke-width="2.5"/>
+<text class="lab" x="665" y="412" text-anchor="middle">Yon</text>
+<text class="note" x="665" y="430" text-anchor="middle">Each other</text>
+<circle cx="848" cy="248" r="42" fill="#2f2822" stroke="#4a4036" stroke-width="2.5"/>
+<text class="lab" x="848" y="310" text-anchor="middle">The Last Ring</text>
+<text class="note" x="848" y="328" text-anchor="middle">Everything</text>
+<text x="848" y="258" text-anchor="middle" style="font:700 28px system-ui" fill="#fbf7ec">?</text>
+<text class="note" x="480" y="462" text-anchor="middle">Under each name is what that world teaches you to read. Once you have walked a road, your vial opens it straight from Earth</text><text class="note" x="128" y="150" text-anchor="middle">After Vesper</text></svg>
