@@ -5724,12 +5724,14 @@ fromRock=position-vec3(${(ya+300.75).toFixed(2)},1.,60.75);`),t.fragmentShader=`
         reflectedLight.directDiffuse+=mix(directLight.color,directionalLights[0].color,throughHow.y)*throughColor*open_*mix(throughHow.x,1.,pow(toward,throughHow.z));
       }
       #endif`)})}function _d({at:[t,e,n,o],wide:a,tall:r,sheets:s=2,bend:i=.12,sunk:c=.02,parts:l=On?[2,1]:[3,2]}){let h=[],f=[],u=[],d=[],[p,g]=l;for(let b=0;b<s;b++){let y=Math.PI*b/s+.3,x=Math.cos(y),w=Math.sin(y),E=h.length/3,M=b%2?-1:1;for(let v=0;v<=g;v++)for(let T=0;T<=p;T++){let k=2*T/p-1,R=v/g,S=.5*a*k,H=M*i*a*(k*k-.3)*(.35+.65*R),_=S*x+H*w,A=-S*w+H*x;h.push(_,R*r-c-.05*r*k*k*R,A);let z=Math.hypot(1.5*_/a,.45+.5*R,1.5*A/a);if(f.push(1.5*_/a/z,(.45+.5*R)/z,1.5*A/a/z),u.push(t+n*(.5+.5*k*.985),e+o*(.004+.992*R)),T<p&&v<g){let C=E+v*(p+1)+T,L=C+p+1;d.push(C,C+1,L,C+1,L+1,L)}}}let m=new Lt;return m.setAttribute("position",new ut(h,3)),m.setAttribute("normal",new ut(f,3)),m.setAttribute("uv",new ut(u,2)),m.setIndex(d),m}var bi,ei,cu=Qe(()=>{"use strict";vt();Y0();fn();p0();bi={side:Mt,alphaTest:.42,alphaToCoverage:!0,blending:wp,blendSrc:wm,blendDst:ym,blendSrcAlpha:ym,blendDstAlpha:wm},ei=t=>ga(t,"cut",e=>{e.fragmentShader=e.fragmentShader.replace("#include <map_fragment>",`#include <map_fragment>
-diffuseColor.rgb/=max(sampledDiffuseColor.a,.05);`).replace("#include <alphatest_fragment>",`{
+diffuseColor.rgb/=max(sampledDiffuseColor.a,.05);`).replace("#include <alphatest_fragment>",`#ifdef USE_ALPHATEST
+    {
       float holds=length(fwidth(vMapUv*vec2(textureSize(map,0)))),a=diffuseColor.a;
       float dots=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
       diffuseColor.a=mix(smoothstep(alphaTest,alphaTest+fwidth(a),a),min(1.,a*(1.15+.9*(1.-a)*(dots-.5))),smoothstep(1.3,3.2,holds));
       if (diffuseColor.a<.06) discard;
-    }`)})});var Wi,nW,Qh,v1=Qe(()=>{"use strict";vt();Wi={blows:{value:new Pt(.5,.2)},breeze:{value:0}},nW=[.5,.2],Qh=`
+    }
+    #endif`)})});var Wi,nW,Qh,v1=Qe(()=>{"use strict";vt();Wi={blows:{value:new Pt(.5,.2)},breeze:{value:0}},nW=[.5,.2],Qh=`
   uniform vec2 blows;uniform float breeze;
   vec2 push(vec2 at){
     vec2 way=normalize(blows+vec2(1e-4,0.));

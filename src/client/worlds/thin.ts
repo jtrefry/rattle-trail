@@ -58,12 +58,15 @@ export const EDGES={
  */
 export const cutOut=<T extends THREE.Material>(material: T): T=>rework(material,"cut",shader=>{
   shader.fragmentShader=shader.fragmentShader.replace("#include <map_fragment>","#include <map_fragment>\ndiffuseColor.rgb/=max(sampledDiffuseColor.a,.05);")
-    .replace("#include <alphatest_fragment>",`{
+    // What is see-through all over, as a skin is, has no edge to cut.
+    .replace("#include <alphatest_fragment>",`#ifdef USE_ALPHATEST
+    {
       float holds=length(fwidth(vMapUv*vec2(textureSize(map,0)))),a=diffuseColor.a;
       float dots=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
       diffuseColor.a=mix(smoothstep(alphaTest,alphaTest+fwidth(a),a),min(1.,a*(1.15+.9*(1.-a)*(dots-.5))),smoothstep(1.3,3.2,holds));
       if (diffuseColor.a<.06) discard;
-    }`);
+    }
+    #endif`);
 });
 
 export interface Cut {
