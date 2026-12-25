@@ -7,7 +7,7 @@ import * as THREE from "three";
 import { waterSurface } from "../../../layout.ts";
 import { standardSurface } from "../../maps.ts";
 import { signFace } from "../../waymarks.ts";
-import { picture, write } from "../ink.ts";
+import { oneSided, picture, write } from "../ink.ts";
 import { loft } from "../loft.ts";
 import type { Ring } from "../loft.ts";
 import { rise, speck } from "../painter.ts";
@@ -81,7 +81,7 @@ export const mailbox: Build=(at,{forest,scene})=>{
   box.add(flag);
   rest(object,.42);
 
-  const paper=new THREE.Mesh(new THREE.PlaneGeometry(.298,.4,1,12),new THREE.MeshStandardMaterial({roughness:.9,side:THREE.DoubleSide,emissive:0x2a2418}));
+  const paper=new THREE.Mesh(new THREE.PlaneGeometry(.298,.4,1,12),oneSided(new THREE.MeshStandardMaterial({roughness:.9,emissive:0x2a2418})));
   const flat=(paper.geometry as THREE.BufferGeometry).attributes.position!, high=Array.from({length:flat.count},(_,i)=>flat.getY(i));
   paper.visible=false;
   scene.add(paper);

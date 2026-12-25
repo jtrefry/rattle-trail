@@ -13,6 +13,7 @@ import { blinks, nearestTo } from "./faraway.ts";
 import { arrow, at, INK, lines, paper, picture, planet, scrawl, stamp } from "./paper.ts";
 import type { Pen } from "./paper.ts";
 import { TWIN } from "./sky.ts";
+import { oneSided } from "../ink.ts";
 
 /** Which way to turn, and to look up, to see the other world. */
 const HOMEWARD=Math.atan2(TWIN.x,TWIN.z), UPWARD=Math.asin(TWIN.y);
@@ -257,7 +258,7 @@ export function slowPost(): Creature {
     seed.visible=false;
     if (slip) slip.visible=false;
     if (!given) return;
-    slip??=(()=>{ const one=put(object,strip,new THREE.MeshStandardMaterial({map:picture(160,1280,receipt),side:THREE.DoubleSide,roughness:.8,emissive:0xffffff,emissiveIntensity:.08}),0,0,0); one.castShadow=false; return one; })();
+    slip??=(()=>{ const one=put(object,strip,oneSided(new THREE.MeshStandardMaterial({map:picture(160,1280,receipt),roughness:.8,emissive:0xffffff,emissiveIntensity:.08})),0,0,0); one.castShadow=false; return one; })();
     const takes=given.since("takes"), prints=given.since("receipt"), by=nearestTo(now,object.position,8);
     if (by) hand.set(by.x,object.position.y+1.12,by.z); else object.localToWorld(hand.set(1,1,1));
     from.copy(hand);

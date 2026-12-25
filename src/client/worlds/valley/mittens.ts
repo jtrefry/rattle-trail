@@ -6,7 +6,7 @@
 import * as THREE from "three";
 import { carpentry } from "../../cellar.ts";
 import { sawnPine } from "../../timber.ts";
-import { picture, write } from "../ink.ts";
+import { oneSided, picture, write } from "../ink.ts";
 import { loft } from "../loft.ts";
 import { rise, speck } from "../painter.ts";
 import { matte, put } from "../props.ts";
@@ -27,7 +27,7 @@ function sheet(wide: number,high: number,map: THREE.Texture,curl=.02) {
     at.setZ(i,curl*(Math.max(0,Math.abs(u)-.55)**2*2.4*(v<0 ? 1.8 : .5)+Math.max(0,-v-.5)**2*1.6));
   }
   shape.computeVertexNormals();
-  return new THREE.Mesh(shape,new THREE.MeshStandardMaterial({map,roughness:.95,side:THREE.DoubleSide,envMapIntensity:.4}));
+  return new THREE.Mesh(shape,oneSided(new THREE.MeshStandardMaterial({map,roughness:.95,envMapIntensity:.4})));
 }
 
 /** Nailed to the post of the sign at Three Forks, under the board. The post faces west. */

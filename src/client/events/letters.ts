@@ -7,6 +7,7 @@ import { rise } from "../worlds/painter.ts";
 import { limb, lump, matte, put } from "../worlds/props.ts";
 import { counter, flock, pillar, sparks } from "./stage.ts";
 import type { Maker } from "./stage.ts";
+import { oneSided } from "../worlds/ink.ts";
 
 /** How high the bag hangs, and how long a letter takes from there, in milliseconds. */
 const HIGH=30, FALLS=5000;
@@ -34,7 +35,7 @@ function envelope() {
   return front;
 }
 function letter(wide=.62) {
-  const one=new THREE.Group(), paper=new THREE.MeshStandardMaterial({map:envelope(),roughness:.8,side:THREE.DoubleSide,emissive:0xfff2d8,emissiveMap:envelope(),emissiveIntensity:.35});
+  const one=new THREE.Group(), paper=oneSided(new THREE.MeshStandardMaterial({map:envelope(),roughness:.8,emissive:0xfff2d8,emissiveMap:envelope(),emissiveIntensity:.35}));
   const sheet=put(one,new THREE.PlaneGeometry(wide,wide*.66,4,1),paper), at=sheet.geometry.attributes.position!;
   // A little bent, as a letter that has fallen this far would be.
   for (let i=0;i<at.count;i++) at.setZ(i,.09*wide*Math.cos(at.getX(i)*5/wide));

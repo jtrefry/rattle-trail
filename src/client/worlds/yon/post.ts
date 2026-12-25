@@ -8,6 +8,7 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { rise, speck } from "../painter.ts";
 import type { Now, Stage } from "../painter.ts";
 import { limb, lump, matte, put } from "../props.ts";
+import { oneSided } from "../ink.ts";
 import { playing } from "../scene.ts";
 import { nearestTo } from "../hither/faraway.ts";
 import { arrow, at, heart, INK, lines, paper, picture, planet, scrawl, snake } from "../hither/paper.ts";
@@ -73,12 +74,12 @@ export function mail({group,height,sound,glance}: Stage,where: { x: number; z: n
   put(envelope,new THREE.BoxGeometry(.24,.15,.008),cream); put(envelope,new THREE.BoxGeometry(.05,.05,.012),matte(RED),.08,.04,0);
   const side=(draw: (pen: Pen) => void,high: number)=>{
     const map=picture(512,high,draw);
-    return new THREE.MeshStandardMaterial({map,emissiveMap:map,emissive:0xffffff,emissiveIntensity:.42,roughness:.9,side:THREE.DoubleSide,transparent:true});
+    return new THREE.MeshStandardMaterial({map,emissiveMap:map,emissive:0xffffff,emissiveIntensity:.42,roughness:.9,transparent:true});
   };
   let page: { sheet: THREE.Group; low: THREE.Group; ink: THREE.Mesh; shown: { value: number } } | null=null;
   /** The pictures are drawn once somebody comes near, and never before. */
   function unfold() {
-    const sheet=new THREE.Group(), low=new THREE.Group(), front=side(letter,720), shown={value:0}, answer=side(reply,360);
+    const sheet=new THREE.Group(), low=new THREE.Group(), front=oneSided(side(letter,720)), shown={value:0}, answer=side(reply,360);
     const half=(top: boolean)=>{ const shape=new THREE.PlaneGeometry(.72,.506,1,1), uv=shape.attributes.uv!; for (let i=0;i<uv.count;i++) uv.setY(i,.5*uv.getY(i)+(top ? .5 : 0)); return shape.translate(0,top ? .253 : -.253,0); };
     const upper=new THREE.Mesh(half(true),front), lower=new THREE.Mesh(half(false),front);
     // It is written in rows, from the left to the right, while somebody looks.
@@ -202,7 +203,7 @@ export function stump() {
   put(one,wall.clone().scale(.93,1,.93),inside,0,.58,0).castShadow=false;
   for (let i=0;i<5;i++) { const turn=1+i*1.1; put(one,limb([[.6*Math.sin(turn),.2,.6*Math.cos(turn)],[.95*Math.sin(turn),.09,.95*Math.cos(turn)],[1.35*Math.sin(turn+.2),-.06,1.35*Math.cos(turn+.2)]],.13,.04,7),bark); }
   // Two that did not work, and between them the one that did.
-  const map=picture(1024,1024,drafts), ink=new THREE.MeshStandardMaterial({map,roughness:.9,side:THREE.DoubleSide}), sheets: THREE.BufferGeometry[]=[];
+  const map=picture(1024,1024,drafts), ink=oneSided(new THREE.MeshStandardMaterial({map,roughness:.9})), sheets: THREE.BufferGeometry[]=[];
   const sheet=(wide: number,high: number,[u,v,w,h]: number[],turn: number,lean: number,x: number,y: number,z: number)=>{
     const shape=new THREE.PlaneGeometry(wide,high,5,4), uv=shape.attributes.uv!, spot=shape.attributes.position!;
     for (let i=0;i<uv.count;i++) { spot.setZ(i,.05*Math.sin(3*spot.getX(i)/wide+x*9)); uv.setXY(i,u!+w!*uv.getX(i),v!+h!*uv.getY(i)); }

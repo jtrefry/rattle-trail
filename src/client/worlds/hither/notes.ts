@@ -10,6 +10,7 @@ import { faceWest, noise, speck } from "../painter.ts";
 import { layered, painted, put } from "../props.ts";
 import { arrow, at, heart, INK, lines, paper, picture, planet, scrawl, snake, stamp } from "./paper.ts";
 import type { Pen } from "./paper.ts";
+import { oneSided } from "../ink.ts";
 
 /** The notice takes the left half of the picture, and eight small notes the right half. */
 const SIDE=1024, NOTICE={wide:512,high:640};
@@ -105,7 +106,7 @@ export const noticeStone=(home: boolean)=>()=>{
     pin(-1.2+.465*(i%6)+.09*(speck(i,5)-.5),1.86-.43*row+.08*(speck(i,7)-.5),.46,.375,.34*(speck(i,6)-.5),.004+.003*(i%5),[512+256*(which%2)+6,256*Math.floor(which/2)+6,244,200]);
   }
   pin(.04,1.13,1.04,1.3,home ? -.035 : .03,.07,[0,0,NOTICE.wide,NOTICE.high]);
-  const board=put(one,mergeGeometries(sheets),new THREE.MeshStandardMaterial({map,roughness:.85,side:THREE.DoubleSide}));
+  const board=put(one,mergeGeometries(sheets),oneSided(new THREE.MeshStandardMaterial({map,roughness:.85})));
   board.castShadow=false;
   // So that nobody has to look for a way to hold it up: one good stone, and one thorn in each note.
   put(one,mergeGeometries([[-.4,1.72],[.46,1.7]].map(([x,y])=>new THREE.ConeGeometry(.018,.09,5).rotateX(Math.PI/2).translate(x!,y!,.285))),painted().clone(),0,0,0).castShadow=false;

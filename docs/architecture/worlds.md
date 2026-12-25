@@ -242,11 +242,12 @@ A `Finish` is how native snakes look. It lies over a snake's own colors and neve
 
 A scene has sounds, too. `stage.sound` has `tone` and `rustle` for small ones. `play` takes samples that were worked out before, with a place from left to right and a moment to begin, which is what an instrument needs. `hush` makes the music step back for some seconds. `umbra/band.ts` builds a whole band on these.
 
-Four things to keep in mind:
+Five things to keep in mind:
 
 - `now.time` stands still for anyone who asked for less motion, so anything that sways should use it. `now.phase` and the dials go on, because they say what is true.
 - A page opens on a phone too. Share materials through `matte`, and let `weld`, `cover`, and `herd` do their work. Aim for less than 200,000 triangles in view on a phone. `stage.phone` says when it is one.
 - Nothing may hide a snake. Cover lies flat round every snake and find near the player, and Plume's fog thins in front of them. Both read `plain` in `cover.ts`, and so should anything new that could get in the way.
+- Words are never seen the wrong way round. A sheet of paper gets its look from `oneSided` in `worlds/ink.ts`, and is blank behind. A painted board comes from `signFace` in `waymarks.ts`, and has a bare wooden back.
 - Color is never the only sign. The gauge says it in words, and in how the hiker breathes.
 
 ## How a world gets its look
