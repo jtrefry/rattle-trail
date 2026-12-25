@@ -1,0 +1,199 @@
+# Vesper, where the sun never sets
+
+Status: a proposal. Nothing here is built, and names can change. It follows the rules in [the universe](universe.md). No spoilers here: its secrets are in a private file.
+
+![Outline map of Vesper: a hot desert under a huge red sun in the west, a narrow living band in the middle with Base Camp, and frozen dark in the east.](../images/maps/vesper.svg)
+
+**In one sentence:** "It is always sunset there, and if you walk one way you burn, and if you walk the other way you freeze."
+
+## The true idea: time is a place
+
+At home, you wait for evening. Here, you walk to it. It is always noon over there and always midnight over there, and every hour of the day is somewhere you can stand. It is true on Earth too: it is always sunset *somewhere*, and the sunset is moving at the speed of the turning world. Afterward, evening looks less like something that happens, and more like something you are being carried through.
+
+## Your first minute
+
+You step out of the ring into evening. The sun is on the horizon, dark red, and more than four times as wide as ours. It is beautiful, so you wait for it to go down.
+
+It does not go down.
+
+Your shadow is thirty meters long. Every tree is black on one side and bare on the other. A warm glow lies to the west, and to the east there are stars. The wind has not stopped since you arrived. Your mask says five minutes.
+
+## The one difference
+
+Vesper always keeps the same face to its sun, as the Moon does to Earth. One side is noon forever, and the other is midnight forever. Life holds on in the thin ring between.
+
+| | Vesper | Earth |
+|---|---|---|
+| Sun | Small, cool, and red | Yellow-white |
+| How wide the sun looks | About 4.4 times ours | 1 |
+| Year | About 13 days | 365 days |
+| Gravity | 1.04 | 1 |
+| Light and heat from the sun | About 0.9 | 1 |
+| Day | None | 24 hours |
+
+The air is thick enough to walk in, but has too little oxygen. So you need a mask, and not a spacesuit. Worlds like this may be common, because small red suns are the most common kind and hold their planets close.
+
+**What we stretch:** the real distance from desert to ice would be thousands of kilometers. Ours is a walk.
+
+## What is always moving
+
+**The light line.** Vesper's orbit is slightly stretched, so its sun rocks slowly up and down on the horizon. This is real, and it would happen. The edge of the light sweeps west, then east, and back, about once every 25 minutes.
+
+It changes everything as it passes:
+
+- **When light arrives,** ice melts, streams run, frost flowers open, and night animals run for the dark.
+- **When dark arrives,** pools freeze into bridges, desert flowers dare to open, and things that glow wake up.
+
+The same path is a stream, then a road, then a stream. Hikers learn to **walk with the line**, staying in the good light as it moves. Get it wrong, and you are on the far side of a river that was not there.
+
+**The flare.** Small red suns have tempers. Now and then Vesper's flashes white. You get half a minute of warning, if you know the signs: the animals know first. Get into shade, any shade, or you are burned and dazzled until you use a salve or rest. Then the sky fills with green and violet light, and for two minutes the whole Band is in bloom. The worst thing on Vesper comes just before the best.
+
+**The wind** always blows along the ground from the cold side to the hot. So you always know which way is which, even with your eyes shut.
+
+## The Dusk Tonic
+
+A round vial, orange at the top and violet at the bottom, with a line of light between them that never keeps still. Vesper's air is thin and its flares are blinding. One sip, and your blood holds more air and your eyes can bear the glare. You still need the mask.
+
+**To brew it, bring four things to a cabin stove:**
+
+| Ingredient | Where | The adventure |
+|---|---|---|
+| **Foxfire** | Deep in a cave | It fades if you shine a light on it, so go in without one |
+| **A moonflower** | Open ground, after dark | It is open only at night, and closes if you run at it |
+| **A crystal** | Down in the mines | The right one hums |
+| **A drop of venom** | A rattlesnake | Carry one to the cup by the stove, politely |
+
+**Side effect:** for ten seconds, you rattle when you walk.
+
+## Packing for it
+
+Eight slots, two of them tanks to start with. The question is **which side**:
+
+| Going | You want | Because |
+|---|---|---|
+| West, into the light | Canteen, sunshade, sun salve | It is dry, and there is no shade but yours |
+| East, into the dark | Coat, lamp, ember wrap | It is cold, and the best things there glow |
+| Both, in one trip | Everything, and no room to bring it home | Someone will try. Good luck |
+
+**Better: go with a friend who packed for the other side.**
+
+## Where the air is
+
+**Breath-bells.** Round, glassy plants, about knee high, that swell with oxygen. Cup one, breathe in, and it fills a quarter of a tank with a soft chime. It takes a while to fill again.
+
+They only fill **when the light line passes over them**. So the air on Vesper moves with the light, and so do good explorers. A fresh row of bells is a road. An empty row means that somebody was just here.
+
+## The places
+
+| | Place | What is there |
+|---|---|---|
+| 1 | **Base Camp** | The ring, free air, a kettle, and a board where hikers leave marks for each other |
+| 2 | **Sail Wood** | Tall trees with one huge black leaf each, all facing the sun. Walk west and it is a black wall. Turn round, and it is bare silver poles |
+| 3 | **Sunstair** | A tower of rock with steps too even to be natural. The higher you climb, the more of the sun you see |
+| 4 | **Glass Flats** | Sand that flares have melted into green glass. It rings when you walk on it, and it focuses light |
+| 5 | **Furnace Gate** | Two red pillars, and beyond them only light. As far west as anyone has come back from |
+| 6 | **Where the River Ends** | A river runs from the ice toward the sun, gets smaller and smaller, and stops. Everything thirsty is here |
+| 7 | **Bell Hollow** | Hundreds of breath-bells in a bowl of rock. When the line crosses, they chime from one end to the other |
+| 8 | **Frost Orchard** | Trees made of ice, grown by the wind, a little different each time |
+| 9 | **Listening Ice** | A frozen lake, clear as a window. Put your ear to it |
+| 10 | **The Long Dark** | No sun at all, and more stars than you have ever seen. Everything alive here makes its own light |
+
+## The living things
+
+Each one follows from the light, and each is useful to somebody paying attention.
+
+| Creature | What it does | What a hiker can do with it |
+|---|---|---|
+| **Pacers** | Huge, slow, six-legged grazers, like walking tents. They have followed the light line back and forth all their lives | Walk underneath. It is shade in a flare, warmth in the cold, and out of the wind. They always know where the line is going |
+| **Mooring kites** | Flat animals that hang in the wind on a thread tied to a rock. They have never landed | They all fold up at once, half a minute before a flare |
+| **Shadelings** | Small, shy things that can only live in shadow. They race from one to the next | One may move into *your* shadow. It will come with you, and point at things |
+| **Embers** | Night moths that glow and hunt for warmth | Stand still and they settle on you like a coat. Run, and they leave, and take the warmth with them |
+| **Mirror beetles** | Polished like silver, to throw the heat away | Follow the flashes to water |
+| **Under-ice singers** | Nobody has seen one. Only heard | They go quiet when something heavy walks above |
+
+**How they fit:** bells feed on the passing light. Pacers graze on bells and scatter their seed. Shadelings live under Pacers. Embers follow the warmth that Pacers leave behind. Snakes follow everybody.
+
+## What you can do only here
+
+- **Walk with the light** and stay out twice as long as your tanks allow.
+- **Carry one side to the other.** A block of ice taken west is water for everybody, if you hurry. A sun-baked stone taken east is a campfire, until it cools.
+- **Make the sun rise.** On a world where it never does, climb the Sunstair as the line comes in.
+- **Travel under a Pacer,** with whoever else had the same idea.
+- **Build shade together.** In a flare, four sunshades make a roof.
+- **As a snake:** bask in the west until you are full of heat, then spend it hunting in the east, where hikers are the only warm things in the dark and your heat pits can find them. Or stay in the Band, in a hiker's very long shadow.
+
+## The rattlesnakes
+
+Their story is [*The Bet*](stories.md#vesper-the-bet): the two sides have not spoken since they sat down to watch the sunset.
+
+How they came to be this way, and the rules for all of them, are in [the big picture](big-picture.md#the-rattlesnakes).
+
+- **Sun-side snakes** are slim, with pale, reflecting scales. They sidewind, so that only two short stretches of the body touch the hot sand. They wait in shade, because everything on the sun side has to come to shade sooner or later.
+- **Dark-side snakes** are thick, and make their own heat by shivering the muscles of the rattle. You hear a low hum before you see anything, and the frost around them is melted. Shivering takes food, so they are always hungry.
+- **The giant** is a very old sun-side snake, 15 meters long, that lives by the warm rocks at the edge of the Glass Flats. **Lead it into the cold, and it slows down,** but not at once: a body that big holds its heat for minutes. So it is a long chase, and you need to know how far you can go. Even slow, it can still bite.
+- **The Regular** has a deckchair at Base Camp. It is facing the wrong way, toward the stars.
+
+## The big moment
+
+You are on the Sunstair, low on air. The kites fold. Everyone on the steps turns round and presses into the shadow of the rock, strangers shoulder to shoulder, and the world goes white.
+
+Then the color comes back, and the sky is on fire from edge to edge, and far below you, all along the Band, every bell on Vesper opens at once.
+
+You have two minutes of air. You stay for one of them.
+
+## What it sends home
+
+- **The valley sees the flares.** When Vesper's sun flashes, a faint green light ripples over the valley at night, and hikers who have never been there ask what it was.
+- **A sail tree by the ring.** The first seed carried home in a jar is planted there. Its black leaf turns to face the ring, and not the sun.
+- **Ingredients** for the next tonics:
+
+| Ingredient | For | The adventure |
+|---|---|---|
+| **Bell dust** | Plume | Be standing in Bell Hollow as the line crosses. It falls only on the chime |
+| **Kite thread** | Plume | Give a kite a better rock to tie to, and it leaves you the old thread |
+| **Black sap** | Thaw | Sail trees bleed only on the dark side of the trunk, so carry it out before the light finds it |
+| **An Ember's glow** | Thaw | Stand quite still in the cold until one chooses you |
+
+- **A new collection:** the Vesper set of six finds, from both sides and the Band. Its companion is a Shadeling, which lives in your shadow and is shy.
+
+## A trip, start to finish
+
+A first guess at timing, to be tested:
+
+| Minutes | What happens |
+|---|---|
+| 0 | Pack, set the vial in the ring, sip, and step through |
+| 0 to 1 | Base Camp and Sail Wood. Free air close by |
+| 1 to 2 | Pick a side. The mark on the gauge starts to climb |
+| 2 to 3 | About half your air, and the first real choice |
+| 3 to 5 | Turn back, or find bells and go deeper |
+| 5 | Without bells or friends, you are done |
+| 20 or more | What a good explorer can manage, walking with the light |
+
+Vesper is about 1,200 m from the Furnace Gate to the Long Dark, nearly four times the valley. The reasons are in [the big picture](big-picture.md#the-numbers-that-decide-whether-it-works).
+
+## How to build it
+
+It starts as a separate place in the same world on the same server, as the mines do now.
+
+The valley's [rewards](rewards.md) are rebuilt before any of this opens, but the first test can come sooner.
+
+1. **A bare test:** flat ground, the light line, wind, cold and hot, and the air gauge with its mark. No art. **If racing your air home is not exciting here, stop and fix it.**
+2. **The Band:** Base Camp, Sail Wood, Bell Hollow, breath-bells, and Pacers. This is enough to open to players.
+3. **The west,** with the flare, the Glass Flats, and the giant.
+4. **The east,** with Embers and the ice.
+5. **The Sunstair** and the deeper secrets.
+
+**Hardest parts:**
+
+- **The way home** must be worked out from the real path, including rivers that freeze and thaw, and it must never lie. If unsure, it says you need more.
+- **The browser and the server must agree** where the light line is, because it decides what is water and what is ground. The line should follow from the clock alone, so both can work it out.
+- **New animals.** Six kinds is a lot of modeling. Pacers and bells come first.
+- **Nobody may be trapped.** When a river thaws there is always another way round, if a longer one.
+
+## To decide
+
+- Is five minutes of air the right first trip?
+- When a tank runs out, how many finds should a hiker keep, and how many wait where they fell?
+- Can players who are not friends take air from a cached tank?
+- Does the drop of venom come from any snake, or only one you caught yourself?

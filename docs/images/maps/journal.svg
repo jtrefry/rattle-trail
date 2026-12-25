@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 480" role="img" aria-label="Outline map of The journal"><style>.line{fill:none;stroke:#4a4036;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.wall{fill:none;stroke:#4a4036;stroke-width:3.5;stroke-linejoin:round}.trail{fill:none;stroke:#a5673f;stroke-width:3;stroke-dasharray:8 6;stroke-linecap:round;stroke-linejoin:round}
+.thin{fill:none;stroke:#a89a86;stroke-width:1.3}.water{fill:#d5e4e6;stroke:#4f8089;stroke-width:2;stroke-linejoin:round}.wl{fill:none;stroke:#4f8089;stroke-width:2}
+.dot{fill:#4a4036}.num{fill:#fbf7ec;font:700 13px system-ui,sans-serif}.lab{fill:#2f2822;font:600 15px system-ui,sans-serif;paint-order:stroke;stroke:#fbf7ec;stroke-width:4px;stroke-linejoin:round}
+.note{fill:#6d5f50;font:italic 13px system-ui,sans-serif;paint-order:stroke;stroke:#fbf7ec;stroke-width:4px}.h{fill:#2f2822;font:700 22px system-ui,sans-serif}</style><rect width="960" height="480" rx="10" fill="#fbf7ec"/><text class="h" x="28" y="40">The journal</text><text class="note" x="28" y="61">A star map page, and a page for one snake</text><rect x="28" y="76" width="444" height="344" rx="10" fill="#fffdf6" stroke="#4a4036" stroke-width="2"/>
+<rect x="488" y="76" width="444" height="344" rx="10" fill="#fffdf6" stroke="#4a4036" stroke-width="2"/>
+<text class="lab" x="48" y="106" text-anchor="start" style="">Vesper and its star</text>
+<circle cx="120" cy="222" r="34" fill="#c8502f"/>
+<text class="note" x="120" y="276" text-anchor="middle">A small red star</text>
+<path d="M206 195A90 90 0 0 1 206 249" fill="none" stroke="#9a8d7c" stroke-width="1.5" stroke-dasharray="4 5"/>
+<path d="M267 191A150 150 0 0 1 267 253" fill="none" stroke="#9a8d7c" stroke-width="1.5" stroke-dasharray="4 5"/>
+<path d="M345 153A235 235 0 0 1 345 291" fill="none" stroke="#9a8d7c" stroke-width="1.5" stroke-dasharray="4 5"/>
+<circle cx="210" cy="222" r="7" fill="#b9a48c" stroke="#4a4036"/>
+<circle cx="270" cy="222" r="19" fill="#e39a63" stroke="#4a4036" stroke-width="2"/><path d="M270 203A19 19 0 0 1 270 241Z" fill="#5a5470"/>
+<circle cx="355" cy="222" r="12" fill="none" stroke="#4a4036" stroke-dasharray="4 4"/>
+<text class="lab" x="270" y="180" text-anchor="middle" style="">Vesper</text>
+<text class="note" x="210" y="250" text-anchor="middle">Too hot</text>
+<text class="note" x="355" y="252" text-anchor="middle">Not yet known</text>
+<text class="note" x="52" y="318" text-anchor="start">Sun in the sky</text>
+<text class="lab" x="180" y="318" text-anchor="start" style="font-size:14px">4.4 times as wide as ours</text>
+<text class="note" x="52" y="342" text-anchor="start">A year</text>
+<text class="lab" x="180" y="342" text-anchor="start" style="font-size:14px">13 days</text>
+<text class="note" x="52" y="366" text-anchor="start">You feel</text>
+<text class="lab" x="180" y="366" text-anchor="start" style="font-size:14px">A little heavier</text>
+<text class="note" x="52" y="390" text-anchor="start">A day</text>
+<text class="lab" x="180" y="390" text-anchor="start" style="font-size:14px">There isn't one</text>
+<text class="lab" x="508" y="106" text-anchor="start" style="">Your snake</text>
+<path d="M530 200C570 140 610 140 640 190S710 245 750 195S820 150 850 175" fill="none" stroke="#4a4036" stroke-width="29" stroke-linecap="round"/><path d="M530 200C570 140 610 140 640 190S710 245 750 195S820 150 850 175" fill="none" stroke="#c98f4e" stroke-width="25" stroke-linecap="round"/><path d="M530 200C570 140 610 140 640 190S710 245 750 195S820 150 850 175" fill="none" stroke="#6b3f22" stroke-width="13" stroke-dasharray="13 13"/>
+<ellipse cx="862" cy="180" rx="24" ry="16" transform="rotate(22 862 180)" fill="#c98f4e" stroke="#4a4036" stroke-width="2"/><circle cx="868" cy="176" r="3" fill="#2f2822"/>
+<ellipse cx="526" cy="212" rx="9" ry="6" fill="#e6d3a8" stroke="#4a4036" stroke-width="1.5"/>
+<ellipse cx="523" cy="221" rx="8" ry="6" fill="#e6d3a8" stroke="#4a4036" stroke-width="1.5"/>
+<ellipse cx="520" cy="230" rx="7" ry="6" fill="#e6d3a8" stroke="#4a4036" stroke-width="1.5"/>
+<ellipse cx="517" cy="239" rx="6" ry="6" fill="#e6d3a8" stroke="#4a4036" stroke-width="1.5"/>
+<ellipse cx="514" cy="248" rx="5" ry="6" fill="#e6d3a8" stroke="#4a4036" stroke-width="1.5"/>
+<text class="note" x="512" y="288" text-anchor="start">Now on</text>
+<text class="lab" x="630" y="288" text-anchor="start" style="font-size:14px">Vesper, the sun side</text>
+<text class="note" x="512" y="312" text-anchor="start">Pattern</text>
+<text class="lab" x="630" y="312" text-anchor="start" style="font-size:14px">Diamonds, its own markings</text>
+<text class="note" x="512" y="336" text-anchor="start">Rattle</text>
+<text class="lab" x="630" y="336" text-anchor="start" style="font-size:14px">5</text>
+<text class="note" x="512" y="360" text-anchor="start">Has surprised</text>
+<text class="lab" x="630" y="360" text-anchor="start" style="font-size:14px">14 hikers</text>
+<text x="700" y="398" text-anchor="middle" transform="rotate(-2 700 398)" style="font:italic 17px 'Bradley Hand','Segoe Print','Comic Sans MS',cursive" fill="#9a3f24">fifteen. one was very polite about it</text></svg>

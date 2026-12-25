@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 480" role="img" aria-label="Outline map of Thaw"><style>.line{fill:none;stroke:#4a4036;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.wall{fill:none;stroke:#4a4036;stroke-width:3.5;stroke-linejoin:round}.trail{fill:none;stroke:#a5673f;stroke-width:3;stroke-dasharray:8 6;stroke-linecap:round;stroke-linejoin:round}
+.thin{fill:none;stroke:#a89a86;stroke-width:1.3}.water{fill:#d5e4e6;stroke:#4f8089;stroke-width:2;stroke-linejoin:round}.wl{fill:none;stroke:#4f8089;stroke-width:2}
+.dot{fill:#4a4036}.num{fill:#fbf7ec;font:700 13px system-ui,sans-serif}.lab{fill:#2f2822;font:600 15px system-ui,sans-serif;paint-order:stroke;stroke:#fbf7ec;stroke-width:4px;stroke-linejoin:round}
+.note{fill:#6d5f50;font:italic 13px system-ui,sans-serif;paint-order:stroke;stroke:#fbf7ec;stroke-width:4px}.h{fill:#2f2822;font:700 22px system-ui,sans-serif}</style><rect width="960" height="480" rx="10" fill="#fbf7ec"/><text class="h" x="28" y="40">Thaw</text><text class="note" x="28" y="61">One valley, twice: deep winter on the left, high summer on the right</text><rect x="20" y="76" width="460" height="380" fill="#e3edf2" fill-opacity="1"/>
+<rect x="480" y="76" width="460" height="380" fill="#cfe0ab" fill-opacity="1"/>
+<path class="thin" d="M480 76V456"/>
+<text class="note" x="34" y="98" text-anchor="start">Winter: 23 minutes</text>
+<text class="note" x="926" y="98" text-anchor="end">Summer: 12 minutes</text>
+<path d="M150 250Q230 200 320 245T330 330Q240 370 165 330T150 250Z" fill="#f7fbfd" stroke="#4f8089" stroke-width="2"/>
+<path class="line" d="M300 140Q370 90 450 140"/>
+<path class="thin" d="M180 280l40 12 22 -20 45 25 30 -8"/>
+<path d="M610 250Q690 200 780 245T790 330Q700 370 625 330T610 250Z" fill="#9cc4d0" stroke="#4f8089" stroke-width="2"/>
+<path class="line" d="M760 140Q830 90 910 140"/>
+<circle cx="862" cy="409" r="3.5" fill="#e9b949"/>
+<circle cx="891" cy="410" r="3.5" fill="#d9698a"/>
+<circle cx="669" cy="402" r="3.5" fill="#e9b949"/>
+<circle cx="735" cy="383" r="3.5" fill="#d9698a"/>
+<circle cx="682" cy="390" r="3.5" fill="#e9b949"/>
+<circle cx="876" cy="421" r="3.5" fill="#d9698a"/>
+<circle cx="665" cy="416" r="3.5" fill="#e9b949"/>
+<circle cx="578" cy="432" r="3.5" fill="#8a6fc0"/>
+<circle cx="848" cy="389" r="3.5" fill="#e9b949"/>
+<circle cx="816" cy="404" r="3.5" fill="#e9b949"/>
+<circle cx="649" cy="397" r="3.5" fill="#e9b949"/>
+<circle cx="695" cy="400" r="3.5" fill="#e9b949"/>
+<circle cx="793" cy="381" r="3.5" fill="#e9b949"/>
+<circle cx="522" cy="438" r="3.5" fill="#d9698a"/>
+<circle cx="686" cy="426" r="3.5" fill="#e9b949"/>
+<circle cx="792" cy="392" r="3.5" fill="#e9b949"/>
+<circle cx="606" cy="434" r="3.5" fill="#d9698a"/>
+<circle cx="558" cy="387" r="3.5" fill="#d9698a"/>
+<circle cx="528" cy="401" r="3.5" fill="#8a6fc0"/>
+<circle cx="846" cy="399" r="3.5" fill="#8a6fc0"/>
+<circle cx="520" cy="449" r="3.5" fill="#e9b949"/>
+<circle cx="798" cy="411" r="3.5" fill="#e9b949"/>
+<circle cx="518" cy="395" r="3.5" fill="#8a6fc0"/>
+<circle cx="649" cy="432" r="3.5" fill="#8a6fc0"/>
+<circle cx="602" cy="441" r="3.5" fill="#d9698a"/>
+<circle cx="623" cy="436" r="3.5" fill="#e9b949"/>
+<circle class="dot" cx="70" cy="410" r="12"/><text class="num" x="70" y="414.5" text-anchor="middle">1</text>
+<text class="lab" x="88" y="415" text-anchor="start">Snow house</text>
+<circle class="dot" cx="235" cy="300" r="12"/><text class="num" x="235" y="304.5" text-anchor="middle">2</text>
+<text class="lab" x="235" y="329" text-anchor="middle">The Booming Lake</text>
+<circle class="dot" cx="75" cy="180" r="12"/><text class="num" x="75" y="184.5" text-anchor="middle">3</text>
+<text class="lab" x="93" y="185" text-anchor="start">The Blue Stair</text>
+<circle class="dot" cx="250" cy="410" r="12"/><text class="num" x="250" y="414.5" text-anchor="middle">4</text>
+<text class="lab" x="268" y="415" text-anchor="start">The Sleepers</text>
+<circle class="dot" cx="330" cy="375" r="12"/><text class="num" x="330" y="379.5" text-anchor="middle">8</text>
+<text class="lab" x="348" y="380" text-anchor="start">The Drift Halls</text>
+<circle class="dot" cx="370" cy="145" r="12"/><text class="num" x="370" y="149.5" text-anchor="middle">10</text>
+<text class="lab" x="370" y="174" text-anchor="middle">The Long Mound</text>
+<circle class="dot" cx="75" cy="320" r="12"/><text class="num" x="75" y="324.5" text-anchor="middle">6</text>
+<text class="lab" x="75" y="349" text-anchor="middle">Warm Spring</text>
+<circle class="dot" cx="560" cy="180" r="12"/><text class="num" x="560" y="184.5" text-anchor="middle">5</text>
+<text class="lab" x="578" y="185" text-anchor="start">Relay Rock</text>
+<circle class="dot" cx="700" cy="410" r="12"/><text class="num" x="700" y="414.5" text-anchor="middle">7</text>
+<text class="lab" x="718" y="415" text-anchor="start">Old Slow</text>
+<circle class="dot" cx="535" cy="355" r="12"/><text class="num" x="535" y="359.5" text-anchor="middle">9</text>
+<text class="lab" x="535" y="384" text-anchor="middle">Counting Tree</text>
+<text class="note" x="695" y="295" text-anchor="middle">Deep water</text>
+<text class="note" x="830" y="165" text-anchor="middle">Is it nearer?</text></svg>

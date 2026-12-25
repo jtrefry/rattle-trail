@@ -1,0 +1,111 @@
+# Thaw, where time comes in sizes
+
+Status: a proposal. Nothing here is built, and names can change. It follows [the universe](universe.md) and [the big picture](big-picture.md). Its secrets are in the private file until it is built.
+
+![Map of Thaw in two halves, winter and summer: the same ten places, frozen on one side and in flower on the other.](../images/maps/thaw.svg)
+
+**In one sentence:** "The whole planet freezes and flowers in less than an hour, and everything there lives at a different speed."
+
+## The true idea: everything lives at its own speed
+
+A mayfly has one day. A pine that was alive before the pyramids is still putting out needles. They share a planet and can hardly notice each other. **Thaw puts them all in one valley, and lets you visit every speed.** Afterward, a hill looks like something slow, and not something still.
+
+## Your first minute
+
+White. No wind. The sun is small and high, like a coin. Your breath falls as glitter. Under your boots, very deep, something goes *boom*, and the sound runs away across the ice.
+
+You think: nothing lives here. You are standing on eleven thousand animals.
+
+## The one difference
+
+Thaw's path round its sun is stretched, so **the whole world has winter at once.**
+
+| | Farthest | Nearest |
+|---|---|---|
+| Sunlight, compared with Earth | 0.58 | 1.61 |
+| How wide the sun looks | 1 | 1.67 times as wide |
+
+A planet moves slowest when it is farthest out. So winter takes **half the year**, and high summer only a **quarter**. One year here is 47 minutes of play:
+
+| Season | Minutes | What happens |
+|---|---|---|
+| **Deep winter** | 23 | Lakes are roads. Everything is under the snow |
+| **The Break** | 6 | The ice goes, all at once, very loudly |
+| **High summer** | 12 | Everything that wants to live, does it now |
+| **The Laying Down** | 6 | Everybody gets ready, and leaves something for next year |
+
+**What we stretch:** a real year like this would last months, and oceans would soften the seasons.
+
+## What is always moving
+
+**The year.** And what you do in one is there in the next. Plant a seed in the Laying Down, and there is a sapling after the Break. Come back tomorrow, and it is a tree, with somebody's swing on it.
+
+## Air
+
+**Old air, locked in ice.** Snow traps air as it packs down, and on Earth we read ancient skies from bubbles in ice. Warm a blue block, and it fizzes, and gives you a breath of a summer from long before there were hikers. Each layer smells different. Summer has no ice, so in the season when it is easiest to walk, it is hardest to breathe.
+
+## Ten places
+
+| | Place | Winter | Summer |
+|---|---|---|---|
+| 1 | **Base Camp** | A snow house | A flower meadow, with the kettle still in it |
+| 2 | **The Booming Lake** | A road that sings | Deep, and full of things you walked over |
+| 3 | **The Blue Stair** | Layers of old ice. Climb down through time | A waterfall |
+| 4 | **The Sleepers** | Rows of small frozen animals, put away tidily | Empty beds |
+| 5 | **Relay Rock** | A wall of marks | A crowd, reading it |
+| 6 | **The Warm Spring** | The only green for a mile. Everybody is here, being polite | Far too hot |
+| 7 | **Old Slow** | A gray cushion of moss | The same. It has moved a hand's width since people learned to write |
+| 8 | **The Drift Halls** | Tunnels under the snow, blue with daylight | Nothing at all |
+| 9 | **The Counting Tree** | Bare | Full, but only in some years |
+| 10 | **The Long Mound** | A mound under the snow | Is it nearer? Yon's ring stands beside it |
+
+## Packing, and what to bring home
+
+A coat and a warm stone in winter. A canteen and more tanks in summer, when there is no ice to breathe. The hard trip is the one that crosses from one to the other.
+
+| Ingredient | For | The adventure |
+|---|---|---|
+| **A first flower** | Hither and Yon | The very first one to open in the Break, before the water reaches it. Everybody is running |
+
+## The living things
+
+| Creature | Its speed | What a hiker can do with it |
+|---|---|---|
+| **Dashlings** | Born, grown up, and gone in one summer. They write what they learned on Relay Rock, for children they will never meet | Read it. They have been leaving directions, for a very long time. Add something |
+| **Clinks** | Frogs that freeze hard as glass, and wake in the Break. On Earth, wood frogs really do this | Warm one in your coat in midwinter. It wakes, very confused, and knows where the thin ice is |
+| **The Threes and the Fives** | Two singing insects. One comes out every third year, and the other every fifth | They meet only once in fifteen years. Be there |
+| **Haulers** | Big, woolly, and slow. They remember forty winters | They cross the ice by the one safe path. Walk in the footprints |
+| **Old Slow** | A moss ten thousand years old. It thinks the seasons are a flicker | Sit on it for a full year. It notices |
+
+**How they fit:** haulers scrape the snow and find the Sleepers' beds, and step round them. Dashlings eat the summer and feed the soil. The soil feeds the moss. The moss holds the hillside up. Nobody here has met everybody.
+
+## The rattlesnakes
+
+They shiver to stay warm, and hunt under the snow, where it is far milder than the air above. **The rattle rides above the surface and cuts along like a fin.** Throw a warm stone, or stand on rock.
+
+In summer they shed a pale winter skin for full color, and lie in flowers taller than you are.
+
+- **The giant** is asleep. For now.
+- **The Regular** is in the Warm Spring, with a small towel on its head.
+
+## What you can do only here
+
+- Leave a thing in one year and find what it became in the next
+- Climb down the Blue Stair, and breathe older and older skies
+- Skate
+- Hear a whole lake crack from one end to the other, while you are in the middle
+- As a snake: be a shark
+
+## The big moment
+
+The last minute of winter. Everybody goes to the high rocks, hikers and haulers and one or two snakes who are off duty. It is silent. Somewhere, one drop falls.
+
+Then the entire lake goes at once, with a noise like the end of the world, and behind the noise is green, running up the valley faster than you can.
+
+## The Frost Tonic
+
+White, and it snows inside the vial. In the hand, very slowly, it turns to flowers. **Side effect:** for ten seconds, everybody else seems to move in slow motion. To them, you look extremely busy.
+
+## What it sends home
+
+A patch in the valley that keeps Thaw's year, and not ours. A clink on a cabin shelf, that wakes at odd times and is always surprised.

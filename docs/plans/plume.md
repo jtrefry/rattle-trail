@@ -1,0 +1,104 @@
+# Plume, where the air is an ocean
+
+Status: a proposal. Nothing here is built, and names can change. It follows [the universe](universe.md) and [the big picture](big-picture.md). Its secrets are in the private file until it is built.
+
+![Side view of Plume: a dark fog floor, giant trunks rising through three layers of forest, and open sky where great slow animals swim.](../images/maps/plume.svg)
+
+**In one sentence:** "The trees are as tall as towers, and there are whales in the branches."
+
+## The true idea: you live at the bottom of an ocean
+
+Air has weight. It flows, it has tides and currents, and it holds things up. In 1644 Torricelli wrote that we live at the bottom of an ocean of air. On Earth it is so thin that we forget. **On Plume, nobody could.** Afterward, you will look at a bird and see it swimming.
+
+## Your first minute
+
+You step out into brown twilight and thick fog. Something like snow is falling, slowly, and it is warm. You jump, from habit, to shake it off, and you go up twice as high as you meant to, and come down like a leaf.
+
+Then you look up. The snow is falling from a forest, which is growing on top of a forest, which is growing on top of a forest. Far above, in green light, something the size of a bus rolls over and goes back to sleep.
+
+## The one difference
+
+| | Plume | Earth |
+|---|---|---|
+| Gravity | 0.51 | 1 |
+| Air pressure | 2.5 times | 1 |
+| Share of oxygen | About 8% | 21% |
+| Falling flat out | 24 m/s | 54 m/s |
+| How high you jump | Twice as high | 1 |
+| Tallest possible tree | About 245 m | About 125 m |
+
+- **You can breathe, but a torch will hardly burn.** Lungs care how much oxygen there is. Fire also cares how much other gas is in the way. So bring a lamp. (Sources differ on exactly where a flame gives up, so this is partly a stretch.)
+- **Trees stop growing when they cannot lift water any higher.** Half the gravity, twice the tree.
+- **Holding on to a leaf of five square meters, you land at 7 m/s,** like jumping off a garden wall. So the way down is to let go.
+
+**What we stretch:** 245 m is the limit, and here every old tree reaches it.
+
+## What is always moving
+
+**The breathing of the forest.** Warm air climbs the trunks by day, and cool air pours down them at night. These columns are the roads. Everything that floats rises in the morning and sinks in the evening, as the sea's small creatures do in ours. Go with it, or wait twelve minutes.
+
+## Air
+
+Heavy bad air from rotting leaves pools in the still hollows of the floor. **Down there, you need the mask. Above the fog, you can take it off.** So air is not a distance here. It is a height, and the gauge shows how far *up* you must go.
+
+## Ten places
+
+| | Place | What is there |
+|---|---|---|
+| 1 | **Base Camp** | On a root like a hillside, half out of the fog |
+| 2 | **The Snowfields** | Where everything that dies above comes down, softly, for ever. Pale gardens feed on it |
+| 3 | **The Hollow Trunk** | A dead tree with a wind inside that goes all the way up |
+| 4 | **Lantern Shelf** | Fungus as wide as a street, one above the other |
+| 5 | **The Reef** | The middle forest. A thousand kinds of life, all holding on, all waving in the current |
+| 6 | **Rain Lake** | A lake in the fork of a tree, 120 m up, with fish that have never touched the ground |
+| 7 | **The Slow Fall** | A waterfall that breaks into drops as big as blueberries, and takes half a minute to land |
+| 8 | **The Nursery** | Where drifters hang their young, like washing |
+| 9 | **The Crossing** | The one gap too wide to jump without a leaf |
+| 10 | **Topmost** | Above everything: sun, wind, and Umbra's ring |
+
+## Packing, and what to bring home
+
+Bring a lamp and rope. Tanks are only for the fog, and the best things on the floor are deep in it: **on Plume the risk is down, not out.**
+
+| Ingredient | For | The adventure |
+|---|---|---|
+| **Cloud water** | Umbra | Catch it in the air at the Slow Fall, before it has ever touched anything |
+| **A singing seed** | Umbra | It hums the note of the wind that will carry it. Be in the right wind, and it comes to your hand |
+
+## The living things
+
+| Creature | What it does | What a hiker can do with it |
+|---|---|---|
+| **Drifters** | Bus-sized, gas-filled grazers that comb the air for spores. The lightest big animals there could be | Ride the wake of one. It pulls you along, and it does not mind |
+| **Combs** | Fans that grip a branch and filter the wind, as barnacles do the sea | They all close when something big swims near |
+| **Skippers** | Little hunters that swim through air with four broad fins | They fly in to steal shiny things. They leave something in exchange, always |
+| **Snowherds** | Blind crabs that sweep the falling snow into heaps, and farm it | Follow the furrows, and you will not get lost in fog |
+| **Whistle vines** | Hollow stems, tuned by the wind | The note tells you which way the air is moving, before you jump |
+
+**How they fit:** light feeds the top, the top feeds the Reef, and all of it falls to feed the floor. The floor feeds the roots. A drifter that dies lands gently, takes a week to do it, and becomes a town.
+
+## The rattlesnakes
+
+They spread their ribs, and swim down through the air. The rattle streams behind to keep them straight, so **you hear a glide before you see it, from above, getting louder.** They can only come down. Get higher.
+
+- **The giant** is a warm-weather snake that has lived in the Reef for so long that a garden grows on it. You will walk along it before you know.
+- **The Regular** has a very small parachute, neatly packed. It has never been seen to use it.
+
+## What you can do only here
+
+- Step off a branch 200 m up, holding a leaf, and enjoy it
+- Steer from one rising column to the next, and cross the map without touching the ground
+- Be the bait, the lookout, and the leaf-holder: three friends can carry a fourth who is out of air up out of the fog
+- As a snake: fall on people. Politely
+
+## The big moment
+
+You come out at Topmost, into sun, with your mask off for the first time in an hour. The forest rolls away below like a green sea. It *is* a sea. The sun comes up, the warm air starts to climb, and all at once every drifter on Plume rises past you out of the leaves, hundreds, silent, into the first light.
+
+## The Feather Tonic
+
+Pale green, and the bubbles in it go down. **Side effect:** for ten seconds, your hat floats just above your head.
+
+## What it sends home
+
+A seed on a long thread, which drifts over the valley and never quite lands. And on still mornings, for anyone who has been there, dust in a sunbeam looks different.

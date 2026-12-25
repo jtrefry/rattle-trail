@@ -1,0 +1,111 @@
+# Umbra, where you see with your ears
+
+Status: a proposal. Nothing here is built, and names can change. It follows [the universe](universe.md) and [the big picture](big-picture.md). Its secrets are in the private file until it is built.
+
+![Map of Umbra under a huge striped planet, with three small moons, breathing vents, and a spiral galaxy that appears in the dark.](../images/maps/umbra.svg)
+
+**In one sentence:** "The sun goes out, and you clap your hands, and you can see."
+
+## The true idea: your eyes do not see the world, your brain builds it
+
+People can learn to find their way by clicking the tongue and listening, sighted people too. In one study, after ten weeks, the part of the brain that handles *sight* had begun to answer to echoes. **What you see is a model, and it will take any information it can get.** On Umbra you will feel it happen to you.
+
+## Your first minute
+
+A striped planet hangs over the hills, twenty times as wide as our Moon. It is the most beautiful thing you have ever seen. The sun slides behind it.
+
+It does not get dim. It goes *out*.
+
+You stand quite still. Then a stone falls somewhere, and for half a second you **see** it: a ring of pale light spreading over the ground, up a wall, round a pillar, along something with a great many legs that is standing next to you.
+
+## The one difference
+
+Umbra is a moon. Its planet is about 20 times as wide in the sky as our Moon, and once in every turn it hides the sun.
+
+| | Umbra |
+|---|---|
+| One turn | 101 hours, played as 26 minutes |
+| Dark | About 3 hours in reality. We make it 6 minutes |
+| In the sky | The giant, three sister moons, and in the dark, a spiral galaxy, coiled from one horizon toward the other |
+
+**In the dark, every sound draws what it touches.** A footstep shows a few meters. A clap shows a room. A shout shows a canyon, and tells everything in the canyon where you are.
+
+**What we stretch:** how long the dark lasts, how bright the galaxy is, and drawing sound as light. That last one is our way of lending you ten weeks of practice.
+
+## What is always moving
+
+**The moons' music.** The three sisters keep strict time with each other: one goes round four times while the next goes round twice and the last goes round once. Three of Jupiter's moons do exactly this. Each pulls on the rock as it passes, and makes the ground hum its own note.
+
+Two notes often sound together. **All three never do.** Moons locked like this can never all gather in the same part of the sky. So the world hums a chord that is always missing one note. Everything that lives here has noticed.
+
+## Air
+
+The same pull squeezes the ground, and it **breathes**: vents blow out good air on a slow beat. Learn the rhythm, and you go from breath to breath like stepping stones. Miss a beat, and you wait for the next one with your lungs full.
+
+## Ten places
+
+| | Place | What is there |
+|---|---|---|
+| 1 | **Base Camp** | The only lamp for miles |
+| 2 | **The Organ** | A cliff of stone pipes that the vents play |
+| 3 | **Whisper Bowl** | Two seats, a hundred meters apart. Whisper in one, and it is heard in the other |
+| 4 | **The Quiet** | A forest of soft moss that swallows all sound. In the dark, you can see nothing here at all |
+| 5 | **Shard Field** | Crystals that keep a sound, and give it back later |
+| 6 | **The Long Echo** | A canyon. Shout, and count |
+| 7 | **The Concert Ground** | A ring of worn places, facing one bare rock |
+| 8 | **Steam Steps** | Vents, in order, if you have the beat |
+| 9 | **The Deaf Pool** | Water so still that a sound draws the whole ceiling in it |
+| 10 | **The Overlook** | The highest point, for the galaxy. Hither's ring is here |
+
+## Packing, and what to bring home
+
+A lamp for the light half, and nothing that rattles, except one thing that does: a tin cup is the best torch on Umbra.
+
+| Ingredient | For | The adventure |
+|---|---|---|
+| **A spark** | Hither and Yon | Two shards struck together, in the dark, on the beat. It lasts one second. Catch it in a jar |
+
+## The living things
+
+| Creature | What it does | What a hiker can do with it |
+|---|---|---|
+| **Tappers** | Tall, thin, many-legged, and gentle. They tap the ground as they walk, to see | Walk with a herd. They light the way for each other, and for you |
+| **Hushes** | Soft, slow hunters covered in fur that eats sound. In the dark, they are a hole in the picture | **Look for what is missing** |
+| **Mocks** | Small flyers that repeat what they hear, a little wrong | Teach one a noise. Later, and far away, it will make it at just the right time. Or the wrong one |
+| **Lamplighters** | They glow only when it is loud | Sing |
+| **Chorus stones** | Shellfish on the rocks that all open on the beat of a vent, just before it blows | Watch them, and you never miss a breath |
+
+**How they fit:** tappers make sound, lamplighters feed by it, mocks carry it away, and hushes hunt in the gaps. The most dangerous thing on Umbra is a silence with an edge.
+
+## The rattlesnakes
+
+They feel your footsteps through the jaw. **The rattle glows,** from living light kept in its hollow segments, and they shake it in time. In the dark you see a slow constellation of rattles, all on the beat, and you can count every segment.
+
+Stand still. Or throw a stone, and let them see that instead.
+
+- **The giant** has the lowest rattle on Umbra. You do not hear it. Your ribs do.
+- **The Regular** has a program, and is following along.
+
+## What you can do only here
+
+- Build a map out of applause
+- Turn your lamp off on purpose, because you can see farther without it
+- Play a canyon like an instrument, with one friend at each end
+- Hear, if you listen long enough, which note is missing
+- As a snake: keep time, and wait for somebody who cannot
+
+## The big moment
+
+The last edge of sun goes. Every hiker on Umbra has learned by now to be quiet, so there is no light at all, and no sound.
+
+And your eyes open, all the way, as they never do at home. It was there the whole time. A galaxy, four hundred billion suns, standing over you in perfect silence.
+
+Then one snake starts.
+
+## The Eclipse Tonic
+
+Quite black, until you shake it. Then you can see everything in the vial. **Side effect:** for ten seconds you hear your own knees.
+
+## What it sends home
+
+Anyone who has been there can clap in the valley's caves, and see. And Echo cave turns out to be much bigger than anybody thought.

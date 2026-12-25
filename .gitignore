@@ -4,3 +4,4 @@ dist/
 /Rattle-Trail.zip
 .env*
 __pycache__/
+/docs/plans/private/

@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 480" role="img" aria-label="Outline map of Vesper"><style>.line{fill:none;stroke:#4a4036;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.wall{fill:none;stroke:#4a4036;stroke-width:3.5;stroke-linejoin:round}.trail{fill:none;stroke:#a5673f;stroke-width:3;stroke-dasharray:8 6;stroke-linecap:round;stroke-linejoin:round}
+.thin{fill:none;stroke:#a89a86;stroke-width:1.3}.water{fill:#d5e4e6;stroke:#4f8089;stroke-width:2;stroke-linejoin:round}.wl{fill:none;stroke:#4f8089;stroke-width:2}
+.dot{fill:#4a4036}.num{fill:#fbf7ec;font:700 13px system-ui,sans-serif}.lab{fill:#2f2822;font:600 15px system-ui,sans-serif;paint-order:stroke;stroke:#fbf7ec;stroke-width:4px;stroke-linejoin:round}
+.note{fill:#6d5f50;font:italic 13px system-ui,sans-serif;paint-order:stroke;stroke:#fbf7ec;stroke-width:4px}.h{fill:#2f2822;font:700 22px system-ui,sans-serif}</style><rect width="960" height="480" rx="10" fill="#fbf7ec"/><text class="h" x="28" y="40">Vesper</text><text class="note" x="28" y="61">The sun never sets. The line of light moves instead</text><rect x="20" y="80" width="190" height="330" fill="#f3cf9b"/>
+<rect x="210" y="80" width="170" height="330" fill="#f7dfb9"/>
+<rect x="380" y="80" width="200" height="330" fill="#f3e3d3"/>
+<rect x="580" y="80" width="170" height="330" fill="#d9dde8"/>
+<rect x="750" y="80" width="190" height="330" fill="#b9c4da"/>
+<circle class="line" cx="20" cy="245" r="60"/>
+<path d="M20 185A60 60 0 0 1 20 305Z" fill="#c8502f"/>
+
+
+
+<path class="wl" d="M400 84C385 170 415 300 398 406"/>
+<path class="wl" d="M560 84C545 170 575 300 558 406"/>
+<path class="trail" d="M480 245C420 225 330 260 250 235S130 215 85 240"/>
+<path class="trail" d="M480 245C560 270 640 215 720 245S850 265 900 235"/>
+<path class="trail" d="M480 245C470 190 440 160 425 135M480 245C500 310 470 340 455 365M660 236L650 135M730 247L745 350M250 235L225 140M300 246L290 350"/>
+<path class="wl" d="M860 330C790 345 720 300 640 318S500 310 430 318S350 312 322 318"/>
+<circle class="dot" cx="480" cy="245" r="12"/><text class="num" x="480" y="249.5" text-anchor="middle">1</text>
+<text class="lab" x="480" y="274" text-anchor="middle">Base Camp</text>
+<circle class="dot" cx="425" cy="133" r="12"/><text class="num" x="425" y="137.5" text-anchor="middle">2</text>
+<text class="lab" x="443" y="138" text-anchor="start">Sail Wood</text>
+<circle class="dot" cx="225" cy="138" r="12"/><text class="num" x="225" y="142.5" text-anchor="middle">3</text>
+<text class="lab" x="243" y="143" text-anchor="start">Sunstair</text>
+<circle class="dot" cx="290" cy="352" r="12"/><text class="num" x="290" y="356.5" text-anchor="middle">4</text>
+<text class="lab" x="308" y="357" text-anchor="start">Glass Flats</text>
+<circle class="dot" cx="85" cy="240" r="12"/><text class="num" x="85" y="244.5" text-anchor="middle">5</text>
+<text class="lab" x="85" y="269" text-anchor="middle">Furnace Gate</text>
+<circle class="dot" cx="322" cy="318" r="12"/><text class="num" x="322" y="322.5" text-anchor="middle">6</text>
+<text class="lab" x="304" y="323" text-anchor="end">Where the River Ends</text>
+<circle class="dot" cx="455" cy="367" r="12"/><text class="num" x="455" y="371.5" text-anchor="middle">7</text>
+<text class="lab" x="473" y="372" text-anchor="start">Bell Hollow</text>
+<circle class="dot" cx="650" cy="133" r="12"/><text class="num" x="650" y="137.5" text-anchor="middle">8</text>
+<text class="lab" x="668" y="138" text-anchor="start">Frost Orchard</text>
+<circle class="dot" cx="745" cy="352" r="12"/><text class="num" x="745" y="356.5" text-anchor="middle">9</text>
+<text class="lab" x="763" y="357" text-anchor="start">Listening Ice</text>
+<circle class="dot" cx="900" cy="235" r="12"/><text class="num" x="900" y="239.5" text-anchor="middle">10</text>
+<text class="lab" x="882" y="240" text-anchor="end">The Long Dark</text>
+<text class="note" x="115" y="432" text-anchor="middle">Hot, dry, too bright</text>
+<text class="note" x="480" y="432" text-anchor="middle">The Band: where nearly everything lives</text>
+<text class="note" x="845" y="432" text-anchor="middle">Cold, dark, full of stars</text>
+<path class="wl" d="M405 452H555M405 452l9 -5M405 452l9 5M555 452l-9 -5M555 452l-9 5"/>
+<text class="note" x="480" y="470" text-anchor="middle">The light line swings between the blue lines</text><path class="thin" style="stroke:#6d5f50" d="M560 97H500M500 97l9 -5M500 97l9 5"/><path class="thin" style="stroke:#6d5f50" d="M740 97H680M680 97l9 -5M680 97l9 5"/><path class="thin" style="stroke:#6d5f50" d="M920 97H860M860 97l9 -5M860 97l9 5"/><text class="note" x="830" y="101" text-anchor="middle">Wind</text></svg>

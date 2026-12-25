@@ -1,0 +1,103 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 480" role="img" aria-label="Outline map of Plume"><style>.line{fill:none;stroke:#4a4036;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.wall{fill:none;stroke:#4a4036;stroke-width:3.5;stroke-linejoin:round}.trail{fill:none;stroke:#a5673f;stroke-width:3;stroke-dasharray:8 6;stroke-linecap:round;stroke-linejoin:round}
+.thin{fill:none;stroke:#a89a86;stroke-width:1.3}.water{fill:#d5e4e6;stroke:#4f8089;stroke-width:2;stroke-linejoin:round}.wl{fill:none;stroke:#4f8089;stroke-width:2}
+.dot{fill:#4a4036}.num{fill:#fbf7ec;font:700 13px system-ui,sans-serif}.lab{fill:#2f2822;font:600 15px system-ui,sans-serif;paint-order:stroke;stroke:#fbf7ec;stroke-width:4px;stroke-linejoin:round}
+.note{fill:#6d5f50;font:italic 13px system-ui,sans-serif;paint-order:stroke;stroke:#fbf7ec;stroke-width:4px}.h{fill:#2f2822;font:700 22px system-ui,sans-serif}</style><rect width="960" height="480" rx="10" fill="#fbf7ec"/><text class="h" x="28" y="40">Plume</text><text class="note" x="28" y="61">Seen from the side. The higher you go, the better the air</text><rect x="20" y="76" width="920" height="104" fill="#dcebd8" fill-opacity="1"/>
+<rect x="20" y="180" width="920" height="140" fill="#bcd6ae" fill-opacity="1"/>
+<rect x="20" y="320" width="920" height="136" fill="#b7a98c" fill-opacity="1"/>
+<path d="M116 456Q133.0 400 135.83333333333334 150H164.16666666666666Q167.0 400 184 456Z" fill="#8c7458" stroke="#4a4036" stroke-width="2"/>
+<path d="M356 456Q378.0 400 381.6666666666667 84H418.3333333333333Q422.0 400 444 456Z" fill="#8c7458" stroke="#4a4036" stroke-width="2"/>
+<path d="M604 456Q622.0 400 625.0 140H655.0Q658.0 400 676 456Z" fill="#8c7458" stroke="#4a4036" stroke-width="2"/>
+<path d="M820 456Q835.0 400 837.5 170H862.5Q865.0 400 880 456Z" fill="#8c7458" stroke="#4a4036" stroke-width="2"/>
+<ellipse cx="120" cy="200" rx="60" ry="22" fill="#7fa86f" fill-opacity=".75"/>
+<ellipse cx="190" cy="240" rx="50" ry="18" fill="#7fa86f" fill-opacity=".75"/>
+<ellipse cx="370" cy="190" rx="62" ry="22" fill="#7fa86f" fill-opacity=".75"/>
+<ellipse cx="450" cy="230" rx="60" ry="22" fill="#7fa86f" fill-opacity=".75"/>
+<ellipse cx="620" cy="200" rx="56" ry="20" fill="#7fa86f" fill-opacity=".75"/>
+<ellipse cx="690" cy="250" rx="50" ry="18" fill="#7fa86f" fill-opacity=".75"/>
+<ellipse cx="840" cy="210" rx="52" ry="19" fill="#7fa86f" fill-opacity=".75"/>
+<path d="M241 120Q285 86 325 120Q285 146 241 120M323 120l18 -12v24Z" fill="#fbf7ec" stroke="#4a4036" stroke-width="2"/>
+<path d="M696 112Q740 78 780 112Q740 138 696 112M778 112l18 -12v24Z" fill="#fbf7ec" stroke="#4a4036" stroke-width="2"/>
+<circle cx="271" cy="368" r="1.8" fill="#fbf7ec"/>
+<circle cx="135" cy="422" r="1.8" fill="#fbf7ec"/>
+<circle cx="435" cy="391" r="1.8" fill="#fbf7ec"/>
+<circle cx="188" cy="341" r="1.8" fill="#fbf7ec"/>
+<circle cx="98" cy="332" r="1.8" fill="#fbf7ec"/>
+<circle cx="441" cy="400" r="1.8" fill="#fbf7ec"/>
+<circle cx="326" cy="432" r="1.8" fill="#fbf7ec"/>
+<circle cx="813" cy="337" r="1.8" fill="#fbf7ec"/>
+<circle cx="257" cy="396" r="1.8" fill="#fbf7ec"/>
+<circle cx="579" cy="376" r="1.8" fill="#fbf7ec"/>
+<circle cx="313" cy="429" r="1.8" fill="#fbf7ec"/>
+<circle cx="206" cy="435" r="1.8" fill="#fbf7ec"/>
+<circle cx="138" cy="363" r="1.8" fill="#fbf7ec"/>
+<circle cx="249" cy="333" r="1.8" fill="#fbf7ec"/>
+<circle cx="878" cy="412" r="1.8" fill="#fbf7ec"/>
+<circle cx="856" cy="363" r="1.8" fill="#fbf7ec"/>
+<circle cx="849" cy="364" r="1.8" fill="#fbf7ec"/>
+<circle cx="228" cy="351" r="1.8" fill="#fbf7ec"/>
+<circle cx="347" cy="367" r="1.8" fill="#fbf7ec"/>
+<circle cx="672" cy="441" r="1.8" fill="#fbf7ec"/>
+<circle cx="779" cy="439" r="1.8" fill="#fbf7ec"/>
+<circle cx="898" cy="442" r="1.8" fill="#fbf7ec"/>
+<circle cx="411" cy="341" r="1.8" fill="#fbf7ec"/>
+<circle cx="895" cy="407" r="1.8" fill="#fbf7ec"/>
+<circle cx="375" cy="415" r="1.8" fill="#fbf7ec"/>
+<circle cx="427" cy="394" r="1.8" fill="#fbf7ec"/>
+<circle cx="284" cy="352" r="1.8" fill="#fbf7ec"/>
+<circle cx="283" cy="390" r="1.8" fill="#fbf7ec"/>
+<circle cx="316" cy="341" r="1.8" fill="#fbf7ec"/>
+<circle cx="867" cy="440" r="1.8" fill="#fbf7ec"/>
+<circle cx="590" cy="437" r="1.8" fill="#fbf7ec"/>
+<circle cx="337" cy="330" r="1.8" fill="#fbf7ec"/>
+<circle cx="328" cy="403" r="1.8" fill="#fbf7ec"/>
+<circle cx="751" cy="442" r="1.8" fill="#fbf7ec"/>
+<circle cx="349" cy="438" r="1.8" fill="#fbf7ec"/>
+<circle cx="813" cy="395" r="1.8" fill="#fbf7ec"/>
+<circle cx="229" cy="382" r="1.8" fill="#fbf7ec"/>
+<circle cx="463" cy="406" r="1.8" fill="#fbf7ec"/>
+<circle cx="325" cy="385" r="1.8" fill="#fbf7ec"/>
+<circle cx="492" cy="350" r="1.8" fill="#fbf7ec"/>
+<circle cx="268" cy="369" r="1.8" fill="#fbf7ec"/>
+<circle cx="295" cy="434" r="1.8" fill="#fbf7ec"/>
+<circle cx="846" cy="335" r="1.8" fill="#fbf7ec"/>
+<circle cx="113" cy="335" r="1.8" fill="#fbf7ec"/>
+<circle cx="503" cy="410" r="1.8" fill="#fbf7ec"/>
+<circle cx="317" cy="396" r="1.8" fill="#fbf7ec"/>
+<circle cx="577" cy="412" r="1.8" fill="#fbf7ec"/>
+<circle cx="512" cy="419" r="1.8" fill="#fbf7ec"/>
+<circle cx="381" cy="348" r="1.8" fill="#fbf7ec"/>
+<circle cx="719" cy="355" r="1.8" fill="#fbf7ec"/>
+<circle cx="98" cy="382" r="1.8" fill="#fbf7ec"/>
+<circle cx="237" cy="411" r="1.8" fill="#fbf7ec"/>
+<circle cx="677" cy="386" r="1.8" fill="#fbf7ec"/>
+<circle cx="312" cy="353" r="1.8" fill="#fbf7ec"/>
+<circle cx="394" cy="385" r="1.8" fill="#fbf7ec"/>
+<circle cx="794" cy="405" r="1.8" fill="#fbf7ec"/>
+<circle cx="358" cy="411" r="1.8" fill="#fbf7ec"/>
+<circle cx="601" cy="355" r="1.8" fill="#fbf7ec"/>
+<circle cx="361" cy="342" r="1.8" fill="#fbf7ec"/>
+<circle cx="889" cy="337" r="1.8" fill="#fbf7ec"/>
+<text class="note" x="34" y="96" text-anchor="start">Open sky</text>
+<text class="note" x="34" y="306" text-anchor="start">The Reef</text>
+<text class="note" x="34" y="446" text-anchor="start">Fog: wear the mask</text>
+<circle class="dot" cx="250" cy="410" r="12"/><text class="num" x="250" y="414.5" text-anchor="middle">1</text>
+<text class="lab" x="268" y="415" text-anchor="start">Base Camp</text>
+<circle class="dot" cx="520" cy="425" r="12"/><text class="num" x="520" y="429.5" text-anchor="middle">2</text>
+<text class="lab" x="538" y="430" text-anchor="start">The Snowfields</text>
+<circle class="dot" cx="640" cy="365" r="12"/><text class="num" x="640" y="369.5" text-anchor="middle">3</text>
+<text class="lab" x="658" y="370" text-anchor="start">The Hollow Trunk</text>
+<circle class="dot" cx="150" cy="345" r="12"/><text class="num" x="150" y="349.5" text-anchor="middle">4</text>
+<text class="lab" x="168" y="350" text-anchor="start">Lantern Shelf</text>
+<circle class="dot" cx="250" cy="215" r="12"/><text class="num" x="250" y="219.5" text-anchor="middle">5</text>
+<text class="lab" x="268" y="220" text-anchor="start">The Reef</text>
+<circle class="dot" cx="640" cy="215" r="12"/><text class="num" x="640" y="219.5" text-anchor="middle">6</text>
+<text class="lab" x="658" y="220" text-anchor="start">Rain Lake</text>
+<circle class="dot" cx="850" cy="290" r="12"/><text class="num" x="850" y="294.5" text-anchor="middle">7</text>
+<text class="lab" x="832" y="295" text-anchor="end">The Slow Fall</text>
+<circle class="dot" cx="480" cy="165" r="12"/><text class="num" x="480" y="169.5" text-anchor="middle">8</text>
+<text class="lab" x="498" y="170" text-anchor="start">The Nursery</text>
+<circle class="dot" cx="280" cy="275" r="12"/><text class="num" x="280" y="279.5" text-anchor="middle">9</text>
+<text class="lab" x="298" y="280" text-anchor="start">The Crossing</text>
+<circle class="dot" cx="400" cy="92" r="12"/><text class="num" x="400" y="96.5" text-anchor="middle">10</text>
+<text class="lab" x="418" y="97" text-anchor="start">Topmost</text></svg>
