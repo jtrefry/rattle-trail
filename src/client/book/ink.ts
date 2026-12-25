@@ -139,7 +139,9 @@ function filled(room: THREE.WebGLRenderer,scene: THREE.Scene,camera: THREE.Camer
 }
 
 function draw(who: Sitter,hand: Hand,into: HTMLCanvasElement,look: Look) {
-  const {scene,page,sheet,camera}=atDesk(), wide=into.width, high=into.height, room=studio(wide,high);
+  // A small one is drawn large and then made smaller, or a thread would fall between two dots.
+  const fine=Math.min(into.width,into.height)<200 ? 2.5 : 1, wide=into.width*fine, high=into.height*fine;
+  const {scene,page,sheet,camera}=atDesk(), room=studio(wide,high);
   scene.add(who.object);
   const {center,radius}=ball(who);
   camera.position.copy(center).addScaledVector(who.eye ?? EYE,radius*3);
@@ -163,11 +165,11 @@ function draw(who: Sitter,hand: Hand,into: HTMLCanvasElement,look: Look) {
   uniforms.depths!.value=target.depthTexture;
   uniforms.size!.value.set(wide,high);
   uniforms.hand!.value=hand;
-  uniforms.pen!.value=Math.max(.85,Math.min(wide,high)/340);
+  uniforms.pen!.value=Math.max(.85*fine,Math.min(wide,high)/340);
   room.setRenderTarget(null);
   room.clear();
   room.render(page,camera);
-  into.getContext("2d")!.drawImage(room.domElement,0,0);
+  into.getContext("2d")!.drawImage(room.domElement,0,0,into.width,into.height);
   target.depthTexture?.dispose();
   target.dispose();
 }
