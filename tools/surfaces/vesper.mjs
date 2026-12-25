@@ -78,9 +78,9 @@ export default {
   trail:{size:GROUND,good:.64,scans:{stones:"rocky_trail",ground:"gravelly_sand"},paint:`vec4 paint(vec2 at){
     vec3 c=texture(stones,at).rgb;float l=light(c),wide=light(textureLod(stones,at,6.).rgb),fine=l/wide;
     float gray=rise(.02,.1,c.b-c.r+.17);
-    vec3 grit=mix(hex(0xa98c7a),hex(0x7f7480),gray)*pow(fine,1.35);
+    vec3 grit=mix(hex(0xccb09c),hex(0x9a8e98),gray)*pow(fine,1.35);
     float sunk=rise(.35,.6,cloudy(at,vec2(4.),7.));
-    vec3 dust=hex(0xb79c8a)*pow(light(texture(ground,at).rgb)/light(textureLod(ground,at,6.).rgb),1.6);
+    vec3 dust=hex(0xdcc2ae)*pow(light(texture(ground,at).rgb)/light(textureLod(ground,at,6.).rgb),1.6);
     return vec4(mix(grit,dust,sunk*.7)*(.5+.5*texture(stones_shade,at).r),1.);}`},
   "trail-bump":{size:BUMP,good:.88,scans:{stones:"rocky_trail"},paint:high("stones")},
 
@@ -116,9 +116,9 @@ export default {
     vec4 paint(vec2 at){
       vec2 p=sail(at);float edge=thin(p),age=cloudy(at*vec2(1.5,1.),vec2(6.),3.),worn=rise(.55,.8,cloudy(at*vec2(1.5,1.),vec2(26.,40.),6.));
       vec2 v=veins(p);
-      vec3 c=mix(hex(0x0b0709),hex(0x24161b),age*.8+.2*worn);
+      vec3 c=mix(hex(0x171014),hex(0x3a262e),age*.75+.25*worn);
       c=mix(c,hex(0x46242a),edge*.7);
-      c=mix(c,hex(0x7a4242),v.y*.55);
+      c=mix(c,hex(0x9a5a56),v.y*.6);
       c=mix(c,hex(0x060405),v.x*.7);
       // The rib is the color of the pole that it is tied to.
       c=mix(c,hex(0x7d6f72),rise(.012,.003,abs(fract(at.x*3.)-.5))*rise(1.,.2,at.y)*.6);
@@ -131,7 +131,7 @@ export default {
   "sail-share":{size:[1152,768],good:.74,scans:{leaf:"LeafSet018@2k"},paint:`${SAIL}
     vec4 paint(vec2 at){
       vec2 p=sail(at),v=veins(p);float age=cloudy(at*vec2(1.5,1.),vec2(9.),3.);
-      float share=pow(thin(p),2.1)*(.8+.4*age)+.02+.13*rise(.55,.85,age);
+      float share=pow(thin(p),2.9)*(.8+.4*age)+.008+.07*rise(.55,.85,age);
       return vec4(vec3(clamp(share*(1.-.85*v.x)*(1.-.7*v.y),0.,1.)),1.);}`},
 
   // Small plants, black as the sails are, and what flowers in the dusk.
@@ -148,13 +148,14 @@ export default {
     vec4 d=texture(drawn,at);vec3 c=d.rgb/max(d.a,.02);float l=light(c);
     vec2 cell=floor(at*vec2(4.,2.));float which=cell.x+4.*(1.-cell.y),up=fract(at.y*2.);
     float mess=soft(at,vec2(48.,24.),3.);
-    vec3 low=hex(0x0c070a),mid=hex(0x3d1a22),top=hex(0xa4483c);
-    if(which==1.){mid=hex(0x472026);top=hex(0xb65a44);}
-    if(which==2.){low=hex(0x120a0f);mid=hex(0x431c28);top=hex(0xa8505a);}
-    if(which==3.){mid=hex(0x261420);top=hex(0x8c4650);}
-    if(which==4.){low=hex(0x140c10);mid=hex(0x5a3434);top=hex(0xc98b66);}
-    if(which==5.||which==7.){low=hex(0x101216);mid=hex(0x4a4a52);top=hex(0xb9b6b4);}
-    if(which==6.){low=hex(0x2a1614);mid=hex(0x8a4f3a);top=hex(0xf0c08c);}
+    vec3 low=hex(0x160b0f),mid=hex(0x6e2a33),top=hex(0xe07a5c);
+    if(which==1.){mid=hex(0x7c3a38);top=hex(0xeea070);}
+    if(which==2.){low=hex(0x140b11);mid=hex(0x4e2433);top=hex(0xc0686a);}
+    if(which==3.){low=hex(0x140b12);mid=hex(0x47263a);top=hex(0xb4687a);}
+    // The silver bush keeps its leaves pale. It is the only one that is never in a hurry.
+    if(which==4.){low=hex(0x2a2428);mid=hex(0x8c8286);top=hex(0xe8dcd4);}
+    if(which==5.||which==7.){low=hex(0x1c2024);mid=hex(0x6c7674);top=hex(0xc8d0c4);}
+    if(which==6.){low=hex(0x4a2a22);mid=hex(0xb8764e);top=hex(0xffdca0);}
     vec3 leaf=ramp(rise(.04,.62,l)*(.85+.3*mess),low,mid,top);
     // Petals are the only thing that is not a leaf: pale, or yellow.
     float petal=which==5.?rise(.5,.72,l)*(1.-rise(.1,.25,c.g-c.b)):which==7.?rise(.12,.3,c.r-c.b)*rise(.3,.5,l):0.;

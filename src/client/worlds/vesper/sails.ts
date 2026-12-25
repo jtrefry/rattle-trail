@@ -108,11 +108,11 @@ function build({trunk,top,bow,sails}: Tree,seed: number,fine: boolean): THREE.Gr
   const tree=new THREE.Group(), wood: THREE.BufferGeometry[]=[], roll=(use: number)=>speck(use,seed*31);
   /** Where the trunk is at this height. */
   const mast=(y: number): [number, number, number]=>[-.05*Math.sin(y*.9)-.02*y,y,bow*Math.sin(Math.PI*Math.min(1,y/top)*.9)*.9];
-  wood.push(silver([[0,-.35,0],mast(top*.12),mast(top*.3),mast(top*.55),mast(top*.8),mast(top)],trunk,.035,fine ? 8 : 4,fine ? 14 : 5));
+  wood.push(silver([[0,-.35,0],mast(top*.12),mast(top*.3),mast(top*.55),mast(top*.8),mast(top)],trunk,.035,fine ? 7 : 4,fine ? 11 : 5));
   // Roots, that hold on to a planet where the wind never stops.
   if (fine) for (let i=0;i<6;i++) {
     const turn=i*1.05+.5*roll(i), bend=turn+(roll(i+50)-.5)*1.5, long=(.8+.9*roll(i+9))*trunk*4.6, x=Math.sin(turn), z=Math.cos(turn);
-    wood.push(silver([[.1*trunk*x,trunk*3.2,.1*trunk*z],[trunk*1.15*x,trunk*1.05,trunk*1.15*z],[long*.55*x,.1*trunk,long*.55*z],[long*(.4*x+.6*Math.sin(bend)),-.12,long*(.4*z+.6*Math.cos(bend))]],trunk*.62,.03,5,6));
+    wood.push(silver([[.1*trunk*x,trunk*3.2,.1*trunk*z],[trunk*1.15*x,trunk*1.05,trunk*1.15*z],[long*.55*x,.1*trunk,long*.55*z],[long*(.4*x+.6*Math.sin(bend)),-.12,long*(.4*z+.6*Math.cos(bend))]],trunk*.62,.03,4,5));
   }
   for (const {at:[x,y,z],tall,wide} of sails) {
     // The foot of the leaf.
@@ -124,25 +124,26 @@ function build({trunk,top,bow,sails}: Tree,seed: number,fine: boolean): THREE.Gr
     const pairs=fine ? 6 : 3;
     for (let i=0;i<pairs;i++) for (const side of [-1,1]) {
       const v=.05+.68*(i+.35*roll(i*7+side+3))/pairs, end=Math.min(.97,v+.2+.1*roll(i+side*3+40)), foot=pole(v), out=side*.43*wide*broad(end)*(.8+.3*roll(i*5+side+70));
-      const tip: [number, number, number]=[foot[0]-.34-.25*roll(i+side*11+90),y+tall*end,z+out], mid: [number, number, number]=[foot[0]-.3,y+tall*(v*.42+end*.58)-.1,foot[2]+(tip[2]-foot[2])*.5];
-      wood.push(silver([foot,mid,tip],trunk*(.32-.03*i),.012,fine ? 4 : 3,fine ? 5 : 2));
+      // It sets out sideways, and then remembers where the light is.
+      const tip: [number, number, number]=[foot[0]-.34-.25*roll(i+side*11+90),y+tall*end,z+out], mid: [number, number, number]=[foot[0]-.3,y+tall*(v*.62+end*.38)-.12,foot[2]+(tip[2]-foot[2])*(.5+.12*roll(i+side*5+33))];
+      wood.push(silver([foot,mid,tip],trunk*(.31-.03*i),.01,3,fine ? 5 : 2));
       if (!fine) continue;
       // Twigs, most of them bare for ever.
-      const twig=(share: number,rise_: number,long: number)=>{
-        const a: [number, number, number]=[foot[0]+(mid[0]-foot[0])*share*2,foot[1]+(mid[1]-foot[1])*share*2,foot[2]+(mid[2]-foot[2])*share*2];
-        wood.push(silver([a,[a[0]-.16*long,a[1]+rise_*.55,a[2]+side*long*.5],[a[0]-.1*long,a[1]+rise_*1.15,a[2]+side*long*.8]],trunk*.12,.008,3,3));
+      const twig=(share: number,climb: number,long: number)=>{
+        const a: [number, number, number]=[mid[0],mid[1]+(tip[1]-mid[1])*share,mid[2]+(tip[2]-mid[2])*share];
+        wood.push(silver([a,[a[0]-.16*long,a[1]+climb*.5,a[2]+side*long*.6],[a[0]-.1*long,a[1]+climb*1.2,a[2]+side*long*.85]],trunk*.1,.006,3,2));
       };
-      twig(.32,.5*tall/6,.55*wide/4);
-      if (i%2) twig(.47,-.3*tall/6,.6*wide/4);
+      twig(-.06,.7*tall/6,.32*wide/4);
+      if (i%2) twig(.3,-.22*tall/6,.5*wide/4);
     }
   }
-  // Two branches that lost their leaves, low down.
+  // Branches that lost their leaves, low down.
   if (fine) for (let i=0;i<3;i++) {
-    const y=top*(.1+.07*i+.04*roll(i+20)), side=i%2 ? 1 : -1, foot=mast(y), long=.7+.8*roll(i+30);
-    wood.push(silver([foot,[foot[0]-.25*long,y+.18,foot[2]+side*.5*long],[foot[0]-.3*long,y+.1+.4*long,foot[2]+side*long]],trunk*.26,.012,4,4));
+    const y=top*(.1+.07*i+.04*roll(i+20)), side=i%2 ? 1 : -1, foot=mast(y), long=.6+.7*roll(i+30);
+    wood.push(silver([foot,[foot[0]-.25*long,y+.1,foot[2]+side*.55*long],[foot[0]-.3*long,y+.1+.5*long,foot[2]+side*.95*long]],trunk*.24,.01,3,4));
   }
   put(tree,mergeGeometries(wood),bark("vesper-bark",{roughness:.7}));
-  put(tree,mergeGeometries(sails.map(one=>sail(one,fine ? 8 : 4,fine ? 9 : 4))),canvas());
+  put(tree,mergeGeometries(sails.map(one=>sail(one,fine ? 6 : 4,fine ? 8 : 4))),canvas());
   return tree;
 }
 

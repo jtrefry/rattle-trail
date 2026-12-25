@@ -52,8 +52,9 @@ const LOOK={
   horizon:ramp([[-300,0x000103],[-190,0x060815],[-95,0x240d18],[-20,0x7c2a20],[70,0xb84a28],[200,0xcf6a34],[330,0xe89a5c],[500,0xffd8a8],[720,0xfffaf0]]),
   lee:ramp([[-300,0x000103],[-190,0x04050e],[-90,0x0a0b1e],[0,0x17142e],[110,0x2b2140],[270,0x5c4256],[470,0xb0907e],[720,0xf4e4d0]]),
   glow:ramp([[-150,0x000000],[-60,0x4a100a],[20,0xb03614],[130,0xc85a28],[330,0xe89a5c],[720,0xffffff]]),
-  bounce:ramp([[-300,0x010102],[-100,0x0c0c18],[0,0x3a2024],[110,0x6a3c30],[300,0xa8704e],[720,0xffe8cc]]),
-  fill:dim([-300,.03],[-190,.2],[-90,.9],[0,2],[110,2.5],[300,2.7],[720,3.4]),
+  bounce:ramp([[-300,0x010102],[-100,0x0c0c1a],[0,0x34222e],[110,0x583a40],[300,0x9a6a58],[720,0xffe8cc]]),
+  face:ramp([[-120,0xc81a04],[0,0xff3a10],[110,0xff5a1c],[260,0xff863c],[470,0xffd0a0],[720,0xffffff]]),
+  fill:dim([-300,.03],[-190,.22],[-90,1.1],[0,2.6],[110,3.3],[300,3.3],[720,3.6]),
 };
 
 const from=new THREE.Vector3(), STARLIGHT=new THREE.Color(0x8fa6e0);
@@ -72,5 +73,5 @@ export function light(now: Now,middle: number): Light {
   };
 }
 /** The colors of the sun's own face, and how many stars can be seen. */
-export const faceOf=(meters: number)=>LOOK.sun(meters);
+export const faceOf=(meters: number)=>LOOK.face(meters);
 export const starry=(meters: number)=>1-rise(-190,-10,meters);

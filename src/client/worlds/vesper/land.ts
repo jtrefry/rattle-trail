@@ -65,6 +65,22 @@ export const stone=(seed: number): Model=>model(one=>{
   one.userData.far=new THREE.Group().add(new THREE.Mesh(rock(.9,seed*4,{color:0xe8dcd8,top:0xffffff,cut:.65,detail:2}).scale(1,.6+.12*seed,1).translate(0,.25,0),skin()));
 });
 
+/** Somebody cut it square, stood it on end, and then could not think of anything to write. */
+export const blankStone: Model=model(one=>{
+  const shape=new THREE.BoxGeometry(.55,2.9,1.5,4,14,9), at=shape.attributes.position!, shades=new Float32Array(3*at.count);
+  for (let i=0;i<at.count;i++) {
+    const x=at.getX(i), y=at.getY(i), z=at.getZ(i), worn=.05*noise(y*2.1+x*3,z*2.3)+.025*noise(y*6,z*6+x*9);
+    // The edges went first, as edges do.
+    const edge=1-.07*rise(.6,1,Math.max(Math.abs(z)/.75,Math.abs(y)/1.45))*Math.abs(x)/.275;
+    at.setXYZ(i,(x+Math.sign(x)*worn)*edge,y*(1-.03*z*z),z*(1-.05*rise(.7,1.4,y)));
+    shades.fill(.62+.55*rise(-1.4,-.3,y),3*i,3*i+3);
+  }
+  shape.setAttribute("color",new THREE.BufferAttribute(shades,3));
+  shape.computeVertexNormals();
+  put(one,shape,stony("vesper-rock",{size:1.9,color:0xd8d0cc,deep:.8}),0,1.25,0);
+  for (let i=0;i<5;i++) put(one,rock(.16+.05*speck(i,2),i+70,{color:0xb8aca8,top:0xffffff,detail:2}),skin(),.55*(speck(i,3)-.5)+(i%2 ? .42 : -.42),.03,1.7*(speck(i,4)-.5));
+});
+
 const BEDS=[0xffb090,0xc88068,0xffd0a8,0xd89078,0xffe0c0];
 export const redRock=(seed: number): Model=>model(one=>{
   // Fins, tables, and one that is nearly an arch.
@@ -135,8 +151,8 @@ export function cover(middle: number,wet: Share,glassy: Share,wood: Share): Cove
   const cold=(x: number,z: number)=>rise(110,210,x-middle+20*noise(x/30,z/30));
   const walked=(trail: number)=>rise(.9,2.3,trail);
   const moss=(seed: number,dark: number,bright: number,flat=.5): Model=>small(foliage(.22,seed,dark,bright,{flat,cards:8,long:.24}));
-  const pebbles=(seed: number,color: number): Model=>model(one=>{
-    for (let i=0;i<4;i++) one.add(new THREE.Mesh(rock(.1-.018*i,seed+i,{color,top:color,detail:1}).translate(.2*Math.sin(i*2.1+seed),.02,.2*Math.cos(i*2.1+seed)),painted()));
+  const pebbles=(seed: number,color: number,top: number): Model=>model(one=>{
+    for (let i=0;i<4;i++) one.add(new THREE.Mesh(rock(.1-.018*i,seed+i,{color,top,detail:1}).scale(1,.6,1).translate(.2*Math.sin(i*2.1+seed),.0,.2*Math.cos(i*2.1+seed)),painted()));
   });
   // Thick leaves that hold on to their water, and a flower that nobody has to wait for.
   const succulent=(seed: number,flower: boolean): Model=>model(one=>{
@@ -156,18 +172,18 @@ export function cover(middle: number,wet: Share,glassy: Share,wood: Share): Cove
   const under=(x: number,z: number)=>.35+.65*wood(x,z);
   return [
     // Straw, which is all that is left of the last time the line stood still.
-    {picture:PICTURE,through:{color:0xffa060,much:.5},models:[plant("straw",.62),plant("straw",.44,{sheets:3})],apart:.55,reach:34,sway:.3,sizes:[.6,1.45],where:(x,z,trail)=>.85*mild(x,z)*(1-rise(.25,.5,wet(x,z)))*walked(trail)*patch(x,z,7,1)},
+    {picture:PICTURE,through:{color:0xffa060,much:.5},models:[plant("straw",.74,{sheets:3}),plant("straw",.5,{sheets:3})],apart:.42,reach:36,sway:.3,sizes:[.55,1.5],where:(x,z,trail)=>.9*mild(x,z)*(1-rise(.25,.5,wet(x,z)))*walked(trail)*patch(x,z,7,1)},
     {picture:PICTURE,through:EMBER,models:[plant("fern",.5),plant("frond",.46)],apart:.95,reach:30,sway:.16,shade:.55,sizes:[.6,1.7],where:(x,z,trail)=>.85*mild(x,z)*dry(x,z)*walked(trail)*patch(x,z,9,2)*under(x,z)},
     {picture:PICTURE,through:EMBER,models:[plant("paddle",.6),plant("hood",.85)],apart:1.7,reach:34,sway:.1,shade:.6,sizes:[.55,1.5],where:(x,z,trail)=>.75*mild(x,z)*dry(x,z)*rise(1.2,2.8,trail)*patch(x,z,8,3)*under(x,z)},
-    {picture:PICTURE,through:{color:0xd06a40,much:.3},models:[plant("bush",.95,{sheets:3})],apart:2.6,reach:44,sway:.05,shade:.75,sizes:[.6,1.6],where:(x,z,trail)=>.6*mild(x,z)*dry(x,z)*rise(1.6,3.4,trail)*patch(x,z,14,4)},
+    {picture:PICTURE,through:{color:0xd06a40,much:.3},models:[plant("bush",.95,{sheets:3})],apart:2.2,reach:52,sway:.05,shade:.75,sizes:[.6,1.6],where:(x,z,trail)=>.6*mild(x,z)*dry(x,z)*rise(1.6,3.4,trail)*patch(x,z,12,4)},
     {picture:PICTURE,through:{color:0xffd8b0,much:.3},models:[plant("flower",.42),plant("button",.34)],apart:1.05,reach:26,sway:.25,sizes:[.6,1.4],where:(x,z,trail)=>.6*mild(x,z)*dry(x,z)*walked(trail)*patch(x,z,6,5,.05,.5)},
     {picture:"vesper-sail-cut",tint:0xffe8e0,through:{color:0xff5a28,much:.25,share:"vesper-sail-share"},models:[fallen(1,.42),fallen(5,.3),fallen(9,.6)],apart:.62,reach:24,sizes:[.5,1.5],where:(x,z,trail)=>.55*wood(x,z)*rise(.5,1.6,trail)*dry(x,z)},
-    {models:[lamp],apart:1.5,reach:36,glow:.55,sizes:[.7,1.7],where:(x,z,trail)=>.6*mild(x,z)*dry(x,z)*rise(1,2,trail)*rise(.1,.45,noise(x/10-30,z/10))},
+    {models:[lamp],apart:1.5,reach:36,glow:.55,sizes:[.7,1.7],where:(x,z,trail)=>.45*mild(x,z)*dry(x,z)*rise(1,2,trail)*rise(.2,.55,noise(x/8-30,z/8)+.5*noise(x/2.2,z/2.2))},
     {models:[succulent(1,false),succulent(3,true),succulent(6,false)],apart:1.2,reach:28,sizes:[.6,1.7],where:(x,z,trail)=>.7*hot(x,z)*walked(trail)*rise(-.1,.45,noise(x/9,z/9))},
     {picture:PICTURE,tint:0xffe0b0,through:{color:0xffd090,much:.8},models:[plant("straw",.5),plant("bush",.5)],apart:.8,reach:28,sway:.3,sizes:[.6,1.4],where:(x,z,trail)=>.9*hot(x,z)*walked(trail)*patch(x,z,8,6)},
     {models:[feather(1),feather(4),feather(8)],apart:.72,reach:28,sizes:[.6,1.8],where:(x,z,trail)=>cold(x,z)*dry(x,z)*walked(trail)*rise(-.4,.4,noise(x/8,z/8))},
     {models:[moss(12,0x7f97bf,0xf4f9ff,.35)],apart:1.6,reach:32,sizes:[.8,3],where:(x,z,trail)=>.6*cold(x,z)*dry(x,z)*rise(1.2,3,trail)},
-    {models:[pebbles(1,0x2e2626),pebbles(6,0x4a3f3d)],apart:1.1,reach:20,shade:.24,sizes:[.4,1.7],where:(x,z,trail)=>.55*(1-cold(x,z))*(1-rise(.4,.8,wet(x,z)))*rise(.6,1.2,trail)},
-    {models:[pebbles(3,0x5a6684)],apart:1.4,reach:22,shade:.24,sizes:[.5,1.8],where:(x,z,trail)=>.5*cold(x,z)*dry(x,z)*rise(.6,1.2,trail)},
+    {models:[pebbles(1,0x4a3c3a,0x8a7468),pebbles(6,0x6a5652,0xb89a8a)],apart:1.1,reach:20,shade:.24,sizes:[.4,1.7],where:(x,z,trail)=>.55*(1-cold(x,z))*(1-rise(.4,.8,wet(x,z)))*rise(.6,1.2,trail)},
+    {models:[pebbles(3,0x5a6684,0xc8d8ee)],apart:1.4,reach:22,shade:.24,sizes:[.5,1.8],where:(x,z,trail)=>.5*cold(x,z)*dry(x,z)*rise(.6,1.2,trail)},
   ];
 }

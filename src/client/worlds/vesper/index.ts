@@ -9,9 +9,10 @@ import { hills, noise, rise, speck } from "../painter.ts";
 import type { Now, Painter, Stage } from "../painter.ts";
 import { lump, matte, put, venomCup } from "../props.ts";
 import { AIR, HEAVEN } from "../haze.ts";
-import { pool, ranges, SHEER } from "../vista.ts";
+import { clouds, pool, ranges, SHEER } from "../vista.ts";
+import { drift } from "./drift.ts";
 import { finds } from "./finds.ts";
-import { cover, ice, iceTree, kite, redRock, stone } from "./land.ts";
+import { blankStone, cover, ice, iceTree, kite, redRock, stone } from "./land.ts";
 import { faceOf, light, lightHigh, starry, sunny, sunWay } from "./light.ts";
 import { breathBell, embers, pacer, shadeling } from "./life.ts";
 import { pose, sailTree } from "./sails.ts";
@@ -21,7 +22,7 @@ const X=6000;
 const STAIR={x:X-420,z:-50}, STEPS=9, STEP_WIDE=1.5, ICE={x:X+420,z:60};
 /** Where the melted ice comes to rest, between the ring and the sun. */
 const LAKE={x:X-42,z:-15,level:-.22}, WOOD={x:X-95,z:45};
-const WARM=new THREE.Color(1.25,.92,.7), GLASS=new THREE.Color(0x3e6f86), MUD=new THREE.Color(0x4a3438);
+const WARM=new THREE.Color(1.5,1.12,.86), GLASS=new THREE.Color(0x3e6f86), MUD=new THREE.Color(0x4a3438);
 
 /** From 0 on dry land to 1 in the lake. */
 const wet=(x: number,z: number)=>1-rise(.7,1.12,Math.hypot((x-LAKE.x)/31,(z-LAKE.z)/11.5)+.18*noise(x/6,z/6));
@@ -60,7 +61,7 @@ export const vesper: Painter={
   // The pictures have their own colors. This is what the place does to them.
   soil(x,z,color) {
     const east=x-X+22*noise(x/30,z/30), away=Math.hypot(x-STAIR.x,z-STAIR.z), water=wet(x,z), ice=glassy(x,z);
-    color.setRGB(1,1,1).lerp(WARM,rise(110,330,-east));
+    color.setScalar(1.3).lerp(WARM,rise(110,330,-east));
     if (away<STEPS*STEP_WIDE) color.setHex(away%STEP_WIDE<.22 ? 0x6b4030 : 0xe09a70);
     if (water) color.lerp(MUD,rise(-.05,.3,water));
     if (ice) color.lerp(GLASS,ice);
@@ -124,7 +125,7 @@ export const vesper: Painter={
     },
     // It faces the wrong way: toward the stars.
     deckchair:()=>deckchair(1),
-    "blank-stone"() { const one=new THREE.Group(); put(one,new THREE.BoxGeometry(.55,2.5,1.5),matte(0x8f8378),0,1.25,0); return one; },
+    "blank-stone":blankStone,
     "mitten-nest"() {
       const one=new THREE.Group();
       for (let i=0;i<41;i++) {
@@ -192,7 +193,8 @@ const inTheLake=`uniform vec3 face,sunAt;uniform float strength;
     return mix(top*.12,color,smoothstep(shore*.8,shore,way.y));
   }`;
 
-function build({sky,group,air}: Stage) {
+function build(stage: Stage) {
+  const {sky,group,air}=stage;
   // The sun, more than four times as wide as ours. Its foot is lost in the haze.
   const disc=new THREE.Mesh(new THREE.CircleGeometry(12,64),new THREE.ShaderMaterial({
     ...SHEER,uniforms:{...AIR,tint:{value:new THREE.Color(0xff8a4a)}},
@@ -230,6 +232,7 @@ function build({sky,group,air}: Stage) {
   // The Listening Ice is as flat as the lake, and holds as much sky.
   const mirror=pool(height,{west:ICE.x-46,east:ICE.x+46,north:ICE.z-46,south:ICE.z+46,level:-.02,deep:0x1d5a78,rough:.012,air,heavens:inTheLake,uniforms:lakeLight});
   group.add(lake.mesh,mirror.mesh);
+  const small=drift(stage,wood), drifting=clouds(sky,air,.34);
   // The second chair, for whoever turned the first.
   const second=deckchair(1);
   second.position.set(X+6,height(X+6,3.4),3.4);
@@ -239,11 +242,13 @@ function build({sky,group,air}: Stage) {
     // It is 12 meters from edge to middle and 140 away: about as wide as five of ours. It looks back at the middle, wherever the sky is.
     sunWay(meters,disc.position).multiplyScalar(139);
     disc.lookAt(sky.position);
-    disc.material.uniforms.tint!.value.copy(faceOf(meters)).multiplyScalar(3.2);
+    disc.material.uniforms.tint!.value.copy(faceOf(meters)).multiplyScalar(2.4);
     lakeLight.sunAt.value.copy(disc.position).normalize();
     lakeLight.strength.value=rise(-130,-20,meters);
     pose.value.set(.9*lightHigh(meters),1-rise(-120,-25,meters));
     lake.flow(now.time);
+    drifting(now.time);
+    small(now,faceOf(meters),rise(-70,30,meters));
     stars.material.opacity=starry(meters);
     second.visible=now.there.scenes.some(one=>one.id==="second-chair");
   };

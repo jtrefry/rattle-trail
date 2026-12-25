@@ -117,8 +117,9 @@ interface Part { mesh: THREE.InstancedMesh; herd: Herd; local: THREE.Matrix4 }
 interface Crowd {
   at: Realm["things"][number]["at"];
   parts: Part[];
-  /** The simpler ones, for those that are far away. */
+  /** The simpler ones, for those that are far away, and for the shadows of those that are near. */
   plain: Part[];
+  casts: Part[];
   reach: number;
   /** The dark spots under one of them. */
   foot: Shade[];
@@ -241,6 +242,7 @@ function buildWorld(realm: Realm,painter: Painter,lights: Lights,sound: Sound,st
       one.near=near.length;
       fill(one.parts,[...near,...rest],near.length,spots.length>3,facing);
       fill(plain,far,0,spots.length>3,facing);
+      fill(one.casts,near,near.length,false,facing);
     }
   }
   type Bands=[near: Placed[], rest: Placed[], far: Placed[]];
@@ -390,27 +392,30 @@ function crowd(kind: string,at: Crowd["at"],model: Model,parent: THREE.Object3D)
   const whole=weld(model()), {far,fixed}=whole.userData as { far?: THREE.Object3D; fixed?: boolean | number };
   whole.updateMatrixWorld(true);
   const box=new THREE.Box3().setFromObject(whole);
-  const one: Crowd={at,parts:[],plain:[],near:0,foot:footing(whole),facing:fixed===undefined ? turn=>turn : turn=>Number(fixed===true ? 0 : fixed)*(turn/Math.PI-1),reach:box.isEmpty() ? 0 : Math.max(-box.min.x,box.max.x,-box.min.z,box.max.z)};
+  const one: Crowd={at,parts:[],plain:[],casts:[],near:0,foot:footing(whole),facing:fixed===undefined ? turn=>turn : turn=>Number(fixed===true ? 0 : fixed)*(turn/Math.PI-1),reach:box.isEmpty() ? 0 : Math.max(-box.min.x,box.max.x,-box.min.z,box.max.z)};
   const many=(meshes: THREE.Object3D[],into: Part[])=>{
     for (const mesh of meshes as THREE.Mesh<THREE.BufferGeometry, THREE.Material>[]) {
-      const herded=new THREE.InstancedMesh(mesh.geometry,mesh.material,Math.max(1,at.length));
+      const herded=new THREE.InstancedMesh(mesh.geometry,mesh.material,Math.max(1,at.length)), {airy,shadow}=mesh.material.userData as { airy?: boolean; shadow?: THREE.Material };
       let all=0;
       herded.count=0;
-      if (at.length>3) herded.setColorAt(0,new THREE.Color(1,1,1));
+      if (at.length>3 && into!==one.casts) herded.setColorAt(0,new THREE.Color(1,1,1));
       herded.name=kind;
-      herded.castShadow=mesh.castShadow && into===one.parts;
+      // A simple model throws nearly the same shadow, and is drawn much faster.
+      herded.castShadow=mesh.castShadow && into===(far ? one.casts : one.parts);
       herded.receiveShadow=mesh.receiveShadow;
       herded.renderOrder=mesh.renderOrder;
-      herded.customDepthMaterial=mesh.material.userData.shadow as THREE.Material | undefined;
+      herded.customDepthMaterial=shadow;
       herded.onBeforeShadow=()=>{ all=herded.count; herded.count=one.near; };
       herded.onAfterShadow=()=>{ herded.count=all; };
-      if (mesh.material.userData.airy) herded.raycast=()=>{};
+      // Only its shadow can be seen.
+      if (into===one.casts) { herded.onBeforeRender=()=>{ all=herded.count; herded.count=0; }; herded.onAfterRender=()=>{ herded.count=all; }; }
+      if (airy || into!==one.parts) herded.raycast=()=>{};
       parent.add(herded);
       into.push({mesh:herded,herd:herd(herded),local:mesh.matrixWorld.clone()});
     }
   };
   many(whole.children,one.parts);
-  if (far) many(weld(far).children,one.plain);
+  if (far) { const simple=weld(far).children; many(simple,one.plain); many(simple,one.casts); }
   return one;
 }
 
