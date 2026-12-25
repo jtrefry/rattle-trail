@@ -478,6 +478,8 @@ pub struct Player {
     pub health: Health,
     /// How this trip is going, for the Outfitter to tell.
     pub outing: Option<Outing>,
+    /// What was still in their bag when they last came home.
+    pub leftover: Vec<String>,
     /// The creature they go along with.
     pub along: Option<Along>,
     /// What is out of the pack.

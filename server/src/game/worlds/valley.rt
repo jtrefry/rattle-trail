@@ -190,9 +190,10 @@ pub static WORLD: World = World {
     far: None,
 };
 
-/// Where a seed from Vesper can stand: round the ring, and clear of the pines.
+/// Where a seed from Vesper can stand: round the ring, and clear of the pines
+/// and the stall.
 const GROVE: [Pt; 4] =
-    [Pt { x: -110.3, z: 43.8 }, Pt { x: -118.4, z: 45.4 }, Pt { x: -111.5, z: 52.2 }, Pt { x: -117.0, z: 42.7 }];
+    [Pt { x: -110.3, z: 43.8 }, Pt { x: -113.6, z: 42.6 }, Pt { x: -111.5, z: 52.2 }, Pt { x: -117.0, z: 42.7 }];
 static LASTING: [Sort; 1] = [Sort {
     when: &[When::Hiker, When::Open, When::Found("sailseed")],
     again: false,
@@ -205,6 +206,9 @@ static LASTING: [Sort; 1] = [Sort {
 /// A ring of old stones by the middle trailhead. Nothing in it is taller than
 /// a boot, so it stops nobody. It has never done anything, except hum.
 pub const RING: Pt = Pt { x: -114.0, z: 47.0 };
+/// The Outfitter's stall beside it, and which way it looks: at the ring.
+const STALL: Pt = Pt { x: -117.91, z: 45.95 };
+const AHEAD: Pt = Pt { x: 0.966, z: 0.259 };
 const DOORS: [Door; 8] = [
     Door { tonic: "dusk", to: "vesper", shortcut: false },
     Door { tonic: "feather", to: "plume", shortcut: false },
@@ -506,6 +510,13 @@ pub fn haunts() -> &'static Vec<Pt> {
     })
 }
 
+/// The counter, and the place behind it.
+fn in_stall(x: f64, z: f64, radius: f64) -> bool {
+    let (dx, dz) = (x - STALL.x, z - STALL.z);
+    let (front, side) = (dx * AHEAD.x + dz * AHEAD.z, dx * AHEAD.z - dz * AHEAD.x);
+    side.abs() < 1.2 + radius && front < 0.26 + radius && front > -1.45 - radius
+}
+
 /// What a mover of this radius cannot pass.
 pub fn blocked(at: Pt, snake: bool, radius: f64, jump: bool, climb: bool) -> bool {
     let Pt { x, z } = at;
@@ -520,6 +531,7 @@ pub fn blocked(at: Pt, snake: bool, radius: f64, jump: bool, climb: bool) -> boo
     if CABINS.iter().any(|cabin| in_cabin_wall(x, z, *cabin, radius))
         || CAVES.iter().any(|cave| in_cave_wall(x, z, *cave, radius))
         || in_mine_wall(x, z, radius)
+        || in_stall(x, z, radius)
         || SIGNS.iter().any(|(px, pz)| near_circle(x, z, *px, *pz, radius + 0.13))
     {
         return true;

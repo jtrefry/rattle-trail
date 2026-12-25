@@ -126,7 +126,8 @@ api("GET /config").then(async settings => {
 
 /** The ways to other worlds are open. */
 let rings = false;
-const far = setupFar({send,audio,realm:()=>world?.realm() ?? null,expect:id=>world?.expect(id),item:id=>legend.item(id)});
+const far = setupFar({send,audio,realm:()=>world?.realm() ?? null,expect:id=>world?.expect(id),item:id=>legend.item(id),
+  say:words=>{ notice(words,7000); world?.nod(); }});
 const book = createBook();
 const legend = setupLegend({audio,book,playing:()=>!play.hidden});
 const lessons = setupGuide();
@@ -795,7 +796,10 @@ function hear(data: ToPlayer) {
   if (data.type === "biter") return showBiter(data);
   if (data.type === "notice") notice(data.message);
   if (data.type === "noise") world?.noise(data);
-  if (data.type === "outfit") far.outfit(data);
+  if (data.type === "outfit") {
+    far.outfit(data);
+    world?.chalk(data);
+  }
   if (data.type === "view") applyView(data);
 }
 
@@ -1052,9 +1056,9 @@ function showResult(you: You, world: World) {
   }
 }
 
-function notice(text: string) {
+function notice(text: string,ms=2400) {
   statusEl.textContent = text;
-  messageUntil = trailTime() + 2400;
+  messageUntil = trailTime() + ms;
 }
 
 function showStamina(you: You, now: number) {

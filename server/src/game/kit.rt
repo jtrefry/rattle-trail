@@ -455,7 +455,7 @@ impl Game {
             }
             out.flag("on", match id {
                 // Where the air is free, everybody has a face.
-                "mask" => player.trip.is_some() && !of(player.b.at).haven(player.b.at),
+                "mask" => player.trip.is_some() && !of(player.b.at).haven(player.b.at) && self.felt(player).air != Air::Clear,
                 "sunshade" => player.gear.open,
                 "lamp" => player.gear.lamp,
                 "coat" => self.coated(player),

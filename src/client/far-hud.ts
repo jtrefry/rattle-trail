@@ -8,7 +8,7 @@ import type { Doable, Packable, Realm, ToTrail, View, You } from "./api.ts";
 import { setupCare, TROUBLES } from "./care.ts";
 import { $ } from "./dom.ts";
 import { sayCompany } from "./company.ts";
-import { setupOutfitter } from "./outfitter.ts";
+import { atCounter, setupOutfitter, smallTalk } from "./outfitter.ts";
 import { setupDoors } from "./doors.ts";
 import { clock, drawGauge, worry } from "./gauge.ts";
 import { ringHears } from "./far.ts";
@@ -24,9 +24,11 @@ interface Tools {
   expect(world: string): void;
   /** Every kind of thing that can be packed, by its id. */
   item(id: string): Packable | undefined;
+  /** Somebody by the ring says this to the player. */
+  say(words: string): void;
 }
 
-export function setupFar({send,audio,realm,expect,item}: Tools) {
+export function setupFar({send,audio,realm,expect,item,say}: Tools) {
   let now: You | null=null, seen: View | null=null;
   /** Places this player has stood in since the page opened. */
   const reached=new Set<string>();
@@ -61,8 +63,9 @@ export function setupFar({send,audio,realm,expect,item}: Tools) {
   /** What only this place lets a player do, what their own hands could do, and what they could leave here. */
   function drawActs(you: You) {
     const plays=(type: "play" | "gear",list: Doable[] = [])=>list.map(({what,value,words})=>({words,press:()=>send({type,what,value})}));
-    const acts=[...plays("play",you.there?.acts),...plays("gear",you.handy ?? []),...offers(you)];
-    const key=JSON.stringify([you.there?.acts,you.handy,you.leaves,choosing]);
+    const chat=atCounter(you), acts=[...plays("play",you.there?.acts),...plays("gear",you.handy ?? []),...offers(you)];
+    if (chat) acts.push({words:"Talk to the Outfitter",press:()=>{ if (now) say(smallTalk(now)); }});
+    const key=JSON.stringify([you.there?.acts,you.handy,you.leaves,choosing,chat]);
     $("acts").hidden=!acts.length;
     if ($("acts").dataset.key===key) return;
     $("acts").dataset.key=key;

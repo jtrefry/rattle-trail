@@ -122,26 +122,28 @@ impl Told {
     fn remark(&self) -> &'static str {
         let packed = |id: &str| self.pack.iter().any(|item| item == id);
         let ended = self.end.as_str();
+        // Two on the board who did the same thing do not hear the same words.
+        let or = |one: &'static str, other: &'static str| if self.minutes % 2.0 < 1.0 { one } else { other };
         if self.met(Trouble::Chill) && !packed("coat") {
-            "There was a coat. It was on the counter."
+            or("There was a coat. It was on the counter.", "I said cold. I said it twice, and pointed at the coats.")
         } else if self.met(Trouble::Burn) && !packed("canteen") && !packed("sunshade") {
-            "I did hold up the sunshade. I waved it."
+            or("I did hold up the sunshade. I waved it.", "They came back a different color. It suited them.")
         } else if self.met(Trouble::Cough) && !packed("breath") {
-            "One pouch of leaves. It weighs nothing."
+            or("One pouch of leaves. It weighs nothing.", "You could hear them through the ring.")
         } else if ended == "air" && !packed("tank") {
-            "One more tank would have done it."
+            or("One more tank would have done it.", "Tanks are free. I do not know how to say it louder.")
         } else if ended == "air" {
-            "The mark is not a suggestion."
+            or("The mark is not a suggestion.", "They wanted to see one more thing. They always do.")
         } else if ended == "bites" && !packed("antivenom") {
-            "They rattled. They always rattle."
+            or("They rattled. They always rattle.", "The snake was very surprised too.")
         } else if ended == "bites" {
             "The bandage only works if you open it."
         } else if ended == "home" && self.finds == 0.0 {
-            "A walk is a walk."
+            or("A walk is a walk.", "Looking is free.")
         } else if ended == "home" && self.finds >= 9.0 {
-            "They could hardly lift it. Good."
+            or("They could hardly lift it. Good.", "I had to hold the ring open with my foot.")
         } else if ended == "home" {
-            "Sensible. I have no notes."
+            or("Sensible. I have no notes.", "Home before the kettle boiled.")
         } else {
             "They did not come back this way. They waved, though."
         }
@@ -208,6 +210,17 @@ fn gather(profile: &Profile, kept: &[String], wanted: &[String]) -> Bag {
     bag
 }
 
+/// The first bag for this world. What they chose themselves goes along. What
+/// they only brought home from the last one stays at the counter, but nobody
+/// takes a medicine away from anybody.
+fn first_bag(profile: &Profile, player: &Player, world: &World) -> Bag {
+    let untouched = player.run.pack == player.leftover;
+    let along = |id: &&String| !untouched || item_by(id).map_or(false, |item| matches!(item.kind, Use::Medicine));
+    let mut wanted: Vec<String> = chosen(&player.run.pack).iter().filter(along).cloned().collect();
+    wanted.extend(advice(world.id).map_or(&[] as &[&str], |one| one.kit).iter().map(|id| (*id).to_owned()));
+    gather(profile, &player.charms(), &wanted)
+}
+
 /// What the first kit for this world has, and this hiker does not.
 fn missing(player: &Player, world: &World) -> Vec<String> {
     let kit = advice(world.id).map_or(&[] as &[&str], |one| one.kit);
@@ -240,9 +253,9 @@ impl Game {
         Some(world).filter(|_| ready)
     }
 
-    /// Pack a bag for somebody who is leaving for the first time, and leave
-    /// anything they thought of themselves in it. Whoever comes by another
-    /// ring finds what they lack at the camp.
+    /// Pack a bag for somebody who is leaving for the first time. Whoever
+    /// comes by another ring keeps what they have, and finds what they lack
+    /// at the camp.
     pub fn pack_first(&mut self, key: Key, world: &World) {
         let Some(player) = self.player(key) else { return };
         let (account, far) = (player.account.clone(), of(player.b.at).far.is_some());
@@ -251,7 +264,7 @@ impl Game {
         let mut missing = missing(player, world);
         // Air cannot be sent ahead. There is a ring for that, and a camp.
         missing.retain(|id| !far || id != "tank");
-        let pack = gather(&profile, &player.run.pack, &missing).pack;
+        let pack = if far { gather(&profile, &player.run.pack, &missing).pack } else { first_bag(&profile, player, world).pack };
         // What they found already comes first.
         if player.run.satchel.len() > room_beside(&pack) {
             return;
@@ -279,15 +292,13 @@ impl Game {
         let again = !first && wanted.is_none() && last.is_some();
         let advice = advice(world.id);
         let ready = || advice.map_or(Vec::new(), |one| one.kit.iter().map(|id| (*id).to_owned()).collect());
-        let wanted = match (first, wanted, last) {
-            (true, _, _) => [chosen(&player.run.pack), missing(player, world)].concat(),
-            (_, Some(wanted), _) => wanted,
-            (_, None, Some(last)) => last,
-            // They went before anybody wrote kits down.
-            (_, None, None) => ready(),
-        };
         let charms = player.charms();
-        let Bag { pack, short, full } = gather(&profile, &charms, &wanted);
+        let Bag { pack, short, full } = match (first, wanted.or(last)) {
+            (true, _) => first_bag(&profile, player, world),
+            (_, Some(kit)) => gather(&profile, &charms, &kit),
+            // They went before anybody wrote kits down.
+            (_, None) => gather(&profile, &charms, &ready()),
+        };
         let used = slots(&pack).saturating_add(ALWAYS);
         let pack = chosen(&pack);
         let mut out = Out::new();
@@ -321,7 +332,7 @@ impl Game {
         let pack = if profile.visits.contains_key(world.id) {
             gather(&profile, &player.charms(), wanted).pack
         } else {
-            gather(&profile, &player.run.pack, &missing(player, world)).pack
+            first_bag(&profile, player, world).pack
         };
         if player.run.satchel.len() > room_beside(&pack) {
             return self.notice(key, "Your finds need that room. Leave something here, or bank them at a cabin first");
@@ -360,6 +371,9 @@ impl Game {
         let now = self.now;
         let Some(player) = self.player_mut(key) else { return };
         let Some(outing) = player.outing.take() else { return };
+        if end == "home" {
+            player.leftover = player.run.pack.clone();
+        }
         if now - outing.since < SHORTEST {
             return;
         }
@@ -501,7 +515,9 @@ mod tests {
     fn a_first_trip_comes_packed() {
         for ask in [true, false] {
             let mut game = at_ring(Store::memory(), 1.8e12);
-            game.player_mut(1).unwrap().run.pack = kit(&["clover"]);
+            // The lamp and the empty case are left from another world.
+            game.player_mut(1).unwrap().run.pack = kit(&["clover", "lamp", "case"]);
+            game.player_mut(1).unwrap().leftover = kit(&["clover", "lamp", "case"]);
             game.outfit(1, "gray", None);
             let shown = counter(&game);
             assert_eq!(shown.get("first"), Some(&Value::Bool(true)));
@@ -511,6 +527,24 @@ mod tests {
             assert_eq!(of(game.player(1).unwrap().b.at).id, "gray");
             assert_eq!(pack(&game), ["clover", "canteen", "coat"]);
         }
+    }
+
+    #[test]
+    fn a_first_bag_keeps_the_medicines_that_somebody_carries() {
+        let mut game = at_ring(Store::memory(), 1.8e12);
+        let mut profile = game.profile("aa");
+        profile.stores.insert("wrap".to_owned(), 1.0);
+        game.keep_profile("aa", &profile);
+        game.player_mut(1).unwrap().run.pack = kit(&["rope", "case", "wrap"]);
+        // They put the rope in themselves.
+        game.outfit(1, "gray", None);
+        assert_eq!(list(&counter(&game), "pack"), ["rope", "wrap", "case", "canteen", "coat"]);
+        // They only came home with it.
+        game.player_mut(1).unwrap().leftover = kit(&["rope", "case", "wrap"]);
+        game.outfit(1, "gray", None);
+        assert_eq!(list(&counter(&game), "pack"), ["wrap", "case", "canteen", "coat"]);
+        game.set_out(1, "gray", &[]);
+        assert_eq!(pack(&game), ["wrap", "case", "canteen", "coat"]);
     }
 
     #[test]

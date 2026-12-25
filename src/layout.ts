@@ -142,6 +142,14 @@ export function refuge(p: Point) {
 /** The ring of flat stones by the Cedar Run trailhead. `worlds/valley.rt` has the same. */
 export const RING: Point = { x: -114, z: 47 };
 
+/** The Outfitter's stall beside it, which looks at the ring. `ahead` is the way it looks. */
+export const STALL = { x: -117.91, z: 45.95, turn: 1.309, ahead: [.966, .259] as const };
+function inStall(x: number, z: number, radius: number) {
+  const dx = x - STALL.x, dz = z - STALL.z, [east, south] = STALL.ahead;
+  const front = dx * east + dz * south, side = dx * south - dz * east;
+  return Math.abs(side) < 1.2 + radius && front < .26 + radius && front > -1.45 - radius;
+}
+
 export function atRange(p: Point) {
   const c=refuge(p);
   return c && Math.hypot(p.x-c.x-1.35,p.z-c.z+.55)<1.55;
@@ -296,7 +304,7 @@ export function blocked(x: number, z: number, role: Role, opts: Moves = {}): boo
   }
   if (CABINS.some((cabin) => inCabinWall(x, z, cabin, radius))) return true;
   if (CAVES.some((cave) => inCaveWall(x, z, cave, radius))) return true;
-  if (inMineWall(x, z, radius)) return true;
+  if (inMineWall(x, z, radius) || inStall(x, z, radius)) return true;
   if (SIGNS.some(([px,pz]) => nearCircle(x,z,px,pz,radius+0.13))) return true;
   for (const gate of [...STARTS,...FINISHES]) {
     const px = gate.x + ((STARTS as Point[]).includes(gate) ? 6 : 0);

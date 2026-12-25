@@ -28,6 +28,9 @@ export const TROUBLES: Record<Trouble, Words>={
 };
 const byMedicine=(id: string)=>Object.values(TROUBLES).find(one=>one.medicine===id);
 
+/** Whose hands are on this player now. */
+const helping=(you: You,view: View)=>view.hikers.find(one=>one.id!==you.id && one.health?.care?.whom===you.id);
+
 /** Whom each medicine in the pack could help now: the player first, and then whoever is beside them. */
 export function treatments(you: You,near: View["hikers"][number] | undefined): { what: string; whom: string; words: string }[] {
   const pack=you.legend?.pack ?? [], found: ReturnType<typeof treatments>=[];
@@ -77,8 +80,9 @@ export function setupCare(send: (message: ToTrail) => void) {
     return ails.length+(cold ? 1 : 0);
   }
 
-  function buttons(you: You,near: View["hikers"][number] | undefined) {
-    const offers=treatments(you,near), key=JSON.stringify(offers), box=$("care-acts");
+  function buttons(you: You,view: View,near: View["hikers"][number] | undefined) {
+    // Nothing to do for somebody who is being looked after.
+    const offers=helping(you,view) ? [] : treatments(you,near), key=JSON.stringify(offers), box=$("care-acts");
     if (box.dataset.key!==key) {
       box.dataset.key=key;
       box.replaceChildren(...offers.map(({what,whom,words},i)=>{
@@ -94,7 +98,7 @@ export function setupCare(send: (message: ToTrail) => void) {
 
   /** Somebody's hands are busy, and both have to hold still. */
   function going(you: You,view: View) {
-    const own=you.health?.care, helper=view.hikers.find(one=>one.id!==you.id && one.health?.care?.whom===you.id), care=own ?? helper?.health?.care, box=$("care-now");
+    const own=you.health?.care, helper=helping(you,view), care=own ?? helper?.health?.care, box=$("care-now");
     const now=trailTime(), on=Boolean(care && now<care.until);
     box.hidden=!on;
     if (!care || !on) { delete box.dataset.key; return false; }
@@ -113,7 +117,7 @@ export function setupCare(send: (message: ToTrail) => void) {
     /** Follow a new view. `near` is the hiker close enough to help. */
     watch(you: You,view: View,near: View["hikers"][number] | undefined) {
       const hiker=you.role==="hiker" && !you.finished;
-      const some=hiker ? [chips(you,view,near),buttons(you,near),going(you,view)].some(Boolean) : false;
+      const some=hiker ? [chips(you,view,near),buttons(you,view,near),going(you,view)].some(Boolean) : false;
       $("care").hidden=!some;
     },
   };

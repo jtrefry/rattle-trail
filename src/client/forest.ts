@@ -5,6 +5,8 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import {
   MIN_X,
+  RING,
+  STALL,
   MAX_X,
   HOLLOW_LOGS,
   LOGS,
@@ -189,6 +191,14 @@ export function createForest(scene: THREE.Scene, renderer: THREE.WebGLRenderer) 
         const cooking=(p: Pick<You, "x" | "z" | "kit">)=>p.kit?.cooking!>trailTime() && Math.abs(p.x-c.x)<2.1 && Math.abs(p.z-c.z)<1.75;
         c.range(cooking(state.observer) || state.others.some(cooking),frame);
       }
+    },
+    /** Light one lantern outside, where it hangs. It goes out with the next view. */
+    lantern(at: THREE.Vector3) {
+      if (active) return;
+      const light=lights[0]!;
+      light.position.copy(at);
+      light.color.setHex(0xffb664);
+      light.intensity=4.5;
     },
     /** Turn a mine's lamps down to a share of their light. */
     dimLamps(share: number) {
@@ -665,7 +675,10 @@ function addForest(scene: THREE.Object3D, maps: WorldMaps) {
   scene.add(rockMesh);
 
   const clearOfCabins = (p: Point)=>!CABINS.some(c=>Math.abs(p.x-c.x)<2.8 && p.z-c.z> -2.3 && p.z-c.z<3.35);
-  const shrubs = brush.filter(p => !inPond(p.x,p.z) && clearOfCabins(p));
+  // By the ring, where people stand and look about, the edge of the valley grows over. A bush is in nobody's way.
+  const hedge = mulberry32(1187);
+  const edge = Array.from({length:34},(_,i)=>({x:MIN_X+.35+1.1*hedge()*hedge(),z:RING.z-19+38*(i+hedge())/34,kind:hedge(),scale:1.5+1.1*hedge()}));
+  const shrubs = [...brush.filter(p => !inPond(p.x,p.z) && clearOfCabins(p)),...edge.filter(p => Math.abs(p.z-STALL.z)>1.9)];
   plantLayers(scene,stands,shrubs.filter(p => p.kind < 0.6),maps.understory,0,1.35,0.86,-0.07,false);
   plantLayers(scene,stands,shrubs.filter(p => p.kind >= 0.6),maps.understory,2,1.24,0.97,-0.05,false);
   const brushMaterial = partLeaves(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));

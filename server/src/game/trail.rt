@@ -758,6 +758,7 @@ impl Game {
             trip: None,
             health: Health::default(),
             outing: None,
+            leftover: Vec::new(),
             along: None,
             gear: Gear::default(),
             hold: Hold::default(),

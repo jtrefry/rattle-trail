@@ -63,6 +63,7 @@ import { trailTime } from "./clock.ts";
 import { drawLasting } from "./lasting.ts";
 import { PAINTERS } from "./worlds/index.ts";
 import { VALLEY_KEEPERS } from "./worlds/valley/grove.ts";
+import { buildStall } from "./worlds/valley/stall.ts";
 import { climber, leapt } from "./height.ts";
 import { makeLook, poseHang, stepIn, stepOff } from "./company.ts";
 import type { Going, Seat } from "./company.ts";
@@ -243,6 +244,8 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(wha
   heldPick.visible = false;
   scene.add(heldPick);
   const { avatars, clips } = models();
+  const stall = buildStall({parent:forest.surface,ground:groundHeight,open:rings,still:reduceMotion,light:at=>forest.lantern(at),
+    person:look=>avatars.size===2 && clips.m ? makeActor({look:look as Look},avatars,clips,false) : null});
   const puffs = createPuffs(scene,reduceMotion);
   const bodies: Bodies = {
     puffs,
@@ -663,6 +666,7 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(wha
       camera.updateProjectionMatrix();
     }
     nearProps(focusX,focusZ);
+    if (outside) stall.follow({x:focusX,z:focusZ},you.role==="hiker" ? [{id:you.id,x:focusX,z:focusZ},...state.view.hikers] : state.view.hikers,frame,dt);
     growLasting(you,state.view,focus,frame,dt);
     if (ring) ring.glow.emissiveIntensity=glowing(Math.hypot(RING.x-focusX,RING.z-focusZ),ringHears(you,state.view),reduceMotion ? 0 : frame);
     // Without a torch a mine is barely visible. The eyes take a moment to lose the light.
@@ -711,6 +715,10 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(wha
     realm: far.realm,
     /** Get ready to draw the world this player is in. */
     enter: far.enter,
+    /** Write the last kits on the Outfitter's board. */
+    chalk: stall.write,
+    /** The Outfitter has just said something. */
+    nod: stall.nod,
     /** A snake has heard something: where it came from, as rings through the ground. */
     noise({x,z}: Point) {
       const at=new THREE.Vector3(x,floorHeight(x,z)+.08,z), {gain,pan}=heardFrom({x:camera.position.x,z:camera.position.z},at,yaw,45);
@@ -1362,7 +1370,7 @@ function ensureTrailSnake(scene: THREE.Scene, actor: Drawn, person: Person) {
   });
 }
 
-function makeActor(person: Partial<Person>, avatars: Avatars, clips: Clips): Drawn {
+function makeActor(person: Partial<Person>, avatars: Avatars, clips: Clips, carries=true): Drawn {
   if (person.role === "snake") {
     const scale = TRAIL_SIZE[stageOf(person.stage)] * (person.stage === "newborn" || person.stage === "juvenile" ? 1 : person.build === "stout" ? 1.2 : person.build === "slender" ? 0.85 : 1);
     return {
@@ -1399,7 +1407,8 @@ function makeActor(person: Partial<Person>, avatars: Avatars, clips: Clips): Dra
   const limbs: Limbs = { group: model };
   learn(limbs,model);
   placeMarks(marks,limbs);
-  const worn = fit(limbs,model,name,look.pack);
+  // Whoever stays behind a counter carries nothing.
+  const worn = carries ? fit(limbs,model,name,look.pack) : null;
   const height = person.look && person.look.height ? person.look.height / 100 : 1;
   model.scale.setScalar(height);
   const group = new THREE.Group();

@@ -5,7 +5,8 @@
 // again before anybody asks, a first trip comes packed, and the last hikers'
 // kits lie beside it, with how they got on. The rules are in
 // `server/src/game/outfitter.rt`.
-import type { Hiked, Outfit, Packable, ToTrail } from "./api.ts";
+import { STALL } from "../layout.ts";
+import type { Hiked, Outfit, Packable, ToTrail, You } from "./api.ts";
 import { $ } from "./dom.ts";
 import { icon } from "./icons.ts";
 import { ago } from "./lasting.ts";
@@ -13,6 +14,27 @@ import { ago } from "./lasting.ts";
 const make=<K extends keyof HTMLElementTagNameMap>(tag: K,name="",text="",...inside: Node[])=>{ const node=document.createElement(tag); node.className=name; node.textContent=text; node.append(...inside); return node; };
 /** A case holds three medicines, and a slot three finds. */
 const THREE=3;
+
+/** For somebody who has no way to go yet, and for everybody else. */
+const HOW_TO=[
+  "The ring opens for a tonic. There is a pot on the stove in either cabin, and your journal says what goes in",
+  "One stone for each world, and one tonic for each stone. Bring me a tonic, and you are as good as packed",
+  "A first trip comes packed. Nobody has ever packed right for a first trip",
+];
+const SMALL_TALK=[
+  "Have I been there? I have a counter",
+  "The board is what the last ones took. The little house means that they came home",
+  "I serve everybody. Some of them have no pockets",
+  "Air is the only thing here that nobody has ever brought back",
+  "If it is hot, take the canteen. If it is cold, take the coat. If it is quiet, take a friend",
+];
+let talked=0;
+/** What the Outfitter has to say, to whoever stands at the counter. */
+export function smallTalk(you: You) {
+  const lines=you.ring?.some(door=>door.kit) ? SMALL_TALK : HOW_TO;
+  return "\u201c"+lines[talked++%lines.length]+"\u201d";
+}
+export const atCounter=(you: You)=>you.role==="hiker" && !you.there && !you.cellar && Math.hypot(you.x-STALL.x,you.z-STALL.z)<1.9;
 
 export function setupOutfitter(send: (message: ToTrail) => void) {
   const sheet=$("outfitter");
@@ -41,7 +63,8 @@ export function setupOutfitter(send: (message: ToTrail) => void) {
     for (const id of pack) {
       if (id==="case") {
         const inside=doses.splice(0,THREE);
-        boxes.push(make("li","","",icon("case"),make("span","",inside.length ? inside.map(named).join(", ") : "Empty case")));
+        const many=inside.length>1;
+        boxes.push(make("li",many ? "many" : "","",...(many ? [make("div","","",...inside.map(one=>icon(one,named(one))))] : [icon("case")]),make("span","",many ? inside.length+" medicines" : inside[0] ? named(inside[0]) : "Empty case")));
       } else if (kind(id)!=="medicine") boxes.push(make("li","","",icon(id),make("span","",named(id))));
     }
     while (boxes.length<shelf.slots) boxes.push(make("li","open","",icon("finds"),make("span","","3 finds")));
@@ -50,16 +73,16 @@ export function setupOutfitter(send: (message: ToTrail) => void) {
 
   /** Something on the shelf. One tap packs it, and one tap takes it out. */
   function ware(one: Packable) {
-    const row=make("li",one.packed ? "packed" : ""), more=one.have>one.packed, button=make("button","","",icon(one.id),make("strong","",one.name),make("em","",one.text));
+    const row=make("li",one.packed ? "packed" : ""), more=one.have>one.packed, several=Boolean(one.packed) && more && (one.kind==="medicine" || ["tank","jar"].includes(one.id)), button=make("button","","",icon(one.id),make("strong","",one.name),make("em","",one.text));
     button.type="button";
     button.dataset.ware=one.id;
     button.setAttribute("aria-pressed",String(one.packed>0));
     button.disabled=!one.packed && !more;
     button.onclick=()=>one.packed ? remove(one.id) : add(one.id);
-    const note=one.packed ? (one.packed>1 ? one.packed+" packed" : "Packed") : more ? (one.kind==="medicine" ? one.have+" at camp" : "") : "None at camp. It is brewed at a cabin stove";
+    const note=one.packed ? (several ? String(one.packed) : one.packed>1 ? one.packed+" packed" : "Packed") : more ? (one.kind==="medicine" ? one.have+" at camp" : "") : "None at camp. It is brewed at a cabin stove";
     button.append(make("small","",note));
     row.append(button);
-    if (one.packed && more && (one.kind==="medicine" || ["tank","jar"].includes(one.id))) {
+    if (several) {
       const plus=make("button","plus","+");
       plus.type="button";
       plus.dataset.ware=one.id+"+";

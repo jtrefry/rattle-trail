@@ -18,9 +18,21 @@ const DRAWN: Record<string, string>={
   salve:"M4 11c0-1.7 3.5-3 8-3s8 1.3 8 3-3.5 3-8 3-8-1.3-8-3zM4 11v5c0 1.7 3.5 3 8 3s8-1.3 8-3v-5M9 11c1-1 2 .5 3 0s2-1 3 0M12 5V3M7 5.5 6 4M17 5.5 18 4",
   wrap:"M4 6c5 3 11 3 16 0v4c-5 3-11 3-16 0zM8 11.5V21h4v-9M12 17h4v-5.5M9 21v1.5M11 21v1.5M13.5 17v1.5M15 17v1.5",
   breath:"M8 12h8c2 2 3 4 3 6 0 2-2 3-7 3s-7-1-7-3c0-2 1-4 3-6zM8.5 12h7M12 11C11 8 11 5 12 2.5c1.5 2.5 1.5 5.5 0 8.5zM10 11C8 10 6.5 8 6 5.5c2.5 1 4 3 4 5.5zM14 11c2-1 3.5-3 4-5.5-2.5 1-4 3-4 5.5z",
+  home:"M3.5 12 12 4l8.5 8M6 10v10h12V10M10 20v-6h4v6",
+  lost:"M4 8c3-3 5 3 8 0s5 3 8 0M4 14c3-3 5 3 8 0s5 3 8 0M9 19h6",
   finds:"M12 3l6 6-6 12L6 9zM6 9h12M12 3l-2.5 6L12 21l2.5-12z",
 };
 const PLAIN="M5 9c4 2 10 2 14 0l1 9c0 2-3 3-8 3s-8-1-8-3zM9 9c-1-3 0-5 3-5s4 2 3 5";
+
+/** The same drawing in chalk, `wide` pixels wide, with its corner at `x` and `y`. */
+export function chalk(ink: CanvasRenderingContext2D,id: string,x: number,y: number,wide: number) {
+  ink.save();
+  ink.translate(x,y);
+  ink.scale(wide/24,wide/24);
+  ink.lineCap=ink.lineJoin="round";
+  ink.stroke(new Path2D(DRAWN[id] ?? PLAIN));
+  ink.restore();
+}
 
 /** A drawing of a thing. `name` is for whoever cannot see it; without one it says nothing. */
 export function icon(id: string,name="") {
