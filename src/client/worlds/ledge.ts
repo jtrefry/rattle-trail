@@ -120,21 +120,23 @@ function model(ledge: Ledge,look: LedgeLook): THREE.Group {
     ...(icy ? {roughness:.28,emissive:0x1c5f8c,emissiveIntensity:.16} : {roughness:.94}),
   });
   const lay=layering(look,seed), top=new THREE.Color(look.top), wall=(turn: number,k=1)=>1-THREE.MathUtils.smoothstep(from(turn,side),.06*k,.17*k);
+  // A block is square with round corners, and everything else is round.
+  const outline=(turn: number)=>look.shape==="block" ? (Math.abs(Math.cos(turn-side))**3.4+Math.abs(Math.sin(turn-side))**3.4)**(-1/3.4) : 1;
   const floor=(y: number,reach: number)=>round(9,(turn,row)=>{
-    const out=reach*(1-row/9);
-    return [out*(1+.012*Math.sin(5*turn+seed)),y+.025*noise(out*Math.sin(turn)*1.7+seed,out*Math.cos(turn)*1.7)];
+    const out=reach*outline(turn)*(1-row/9);
+    // Its edge turns down a little, into the rock.
+    return [out*(1+.012*Math.sin(5*turn+seed)),y-(row ? 0 : .05)+.025*noise(out*Math.sin(turn)*1.7+seed,out*Math.cos(turn)*1.7)];
   },(color,turn,_,out)=>{ color.copy(top).multiplyScalar(.86+.2*noise(out*Math.sin(turn)*.8+seed,out*Math.cos(turn)*.8)); },true);
   const add=(shape: THREE.BufferGeometry,material: THREE.Material=stone)=>put(whole,shape,material);
 
   if (look.shape==="columns") columns(add,ledge,look,seed,side);
   else if (high>0) {
-    const rows=Math.round(high*4), reach=wide+.36, square=look.shape==="block" ? 3.4 : 0, tree=look.shape==="stump";
+    const rows=Math.round(high*4), reach=wide+.36, square=look.shape==="block", tree=look.shape==="stump";
     const body: Ring=(turn,row)=>{
-      // The last ring lies under the floor, so that no gap shows.
-      if (row>rows) return [wide-.5,high-.03];
+      // The last ring lies well under the floor, so that no gap shows, and it never comes through.
+      if (row>rows) return [wide-.3,high-.3];
       const v=row/rows, y=high*Math.min(1,v*1.02), near=wall(turn);
-      let out=reach;
-      if (square) { const a=turn-side; out*=(Math.abs(Math.cos(a))**square+Math.abs(Math.sin(a))**square)**(-1/square); }
+      let out=reach*outline(turn);
       // Old roots spread at the bottom of a tree, and a rock is wider than its shade.
       const spread=tree ? .5*(1-v)**4*(.5+.5*Math.sin(turn*7+seed)) : .34*(1-v)**2;
       const rough=tree ? .09*Math.sin(turn*31+3*noise(turn*4,y*.5))+.07*noise(turn*9,y*.6+seed) : .2*noise(3.1*Math.sin(turn)+seed,3.1*Math.cos(turn)+y*.55)+.16*(HARD(y,thick,seed)-.5)+(y>high-thick*1.5 ? .12 : 0);
@@ -143,8 +145,12 @@ function model(ledge: Ledge,look: LedgeLook): THREE.Group {
       const left=Math.max(0,1-(high-y)/(square ? .1 : .22));
       return [out-.2*left*left,y];
     };
-    add(round(rows+1,body,(color,turn,y)=>lay(color,turn,y,.35*Math.max(0,1-y/1.1))));
-    add(floor(high,reach-.16));
+    add(round(rows+1,body,(color,turn,y)=>{
+      lay(color,turn,y,.35*Math.max(0,1-y/1.1));
+      // Dust from the top lies over the edge.
+      color.lerp(top,.9*THREE.MathUtils.smoothstep(y,high-.2-.15*noise(4*turn,seed),high));
+    }));
+    add(floor(high,reach-.1));
     if (tree) brackets(add,ledge,look,side,seed);
     else for (let i=0;i<9;i++) {
       // What has fallen off it, everywhere but in the way.

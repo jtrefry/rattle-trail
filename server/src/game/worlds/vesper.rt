@@ -214,8 +214,8 @@ const CROSSING: f64 = 26.0;
 static LEDGES: [Ledge; 1] = [Ledge {
     id: "high-shelf",
     name: "The High Shelf",
-    foot: at(-255.0, 38.6),
-    shelf: at(-255.0, 44.4),
+    foot: at(-255.0, 30.2),
+    shelf: at(-255.0, 36.0),
     wide: 3.4,
     high: 7.0,
 }];
@@ -230,7 +230,7 @@ static MOMENTS: [Moment; 24] = [
         hint: "South of the trail in the west there is a red rock with a flat top. Something black is folded on it.",
         range: 2.6,
         shown: "ledge",
-        ..moment("high-shelf", Kind::Trace, at(-255.0, 44.4))
+        ..moment("high-shelf", Kind::Trace, at(-255.0, 36.0))
     },
     // The Bet.
     Moment {
