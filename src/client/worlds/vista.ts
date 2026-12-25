@@ -12,9 +12,10 @@ import { AIR, HEAVEN } from "./haze.ts";
 /**
  * For anything in the sky that can be seen through. Things marked transparent
  * are drawn last, over every hill and tree. These blend without the mark, so
- * they are drawn first, and the ground covers them.
+ * they are drawn first, and the ground covers them. They leave the alpha of
+ * the picture alone, or the page would shine through it.
  */
-export const SHEER={transparent:false,blending:THREE.CustomBlending,fog:false,depthWrite:false,depthTest:false} as const;
+export const SHEER={transparent:false,blending:THREE.CustomBlending,blendSrcAlpha:THREE.ZeroFactor,blendDstAlpha:THREE.OneFactor,fog:false,depthWrite:false,depthTest:false} as const;
 
 // ---- Land in the distance ----
 

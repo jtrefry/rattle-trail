@@ -53,15 +53,16 @@ const stage={
     }
     renderer.render(scene,camera);
   },
-  /** How bright the picture is, from 0 to 1, in rows of the same height from the top down. */
+  /** How bright the picture is, its middle dot and its brightest, from 0 to 1, in rows of the same height from the top down. */
   bright(rows=3) {
     const gl=renderer.getContext(), {width,height}=canvas, dots=new Uint8Array(4*width*height);
     gl.readPixels(0,0,width,height,gl.RGBA,gl.UNSIGNED_BYTE,dots);
     return Array.from({length:rows},(_,row)=>{
-      let sum=0;
+      const all: number[]=[];
       const first=Math.floor(height*(rows-1-row)/rows)*width, last=Math.floor(height*(rows-row)/rows)*width;
-      for (let i=4*first;i<4*last;i+=4) sum+=.2126*dots[i]!+.7152*dots[i+1]!+.0722*dots[i+2]!;
-      return sum/(last-first)/255;
+      for (let i=4*first;i<4*last;i+=4) all.push((.2126*dots[i]!+.7152*dots[i+1]!+.0722*dots[i+2]!)/255);
+      all.sort((a,b)=>a-b);
+      return {mean:all.reduce((sum,one)=>sum+one,0)/all.length,middle:all[all.length>>1]!,most:all.at(-1)!};
     });
   },
   /** What the graphics card holds, and what the last picture cost. */

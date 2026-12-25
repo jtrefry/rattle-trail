@@ -29,8 +29,10 @@ export const from=(folder,path)=>/^\/[\w./-]+$/.test(path) && !path.includes("..
 /** Open a page. `run` works something out in it, `picture` takes one, and `errors` has what went wrong. A `phone` is touched, and has no mouse. */
 export async function openPage(url,{width=1440,height=900,phone=false,args=[]}={}) {
   const profile=mkdtempSync(join(tmpdir(),"page-"));
+  // A graphics card is a hundred times faster than none, and headless Chrome has to be told about one.
+  const card=existsSync("/proc/driver/nvidia/version") ? ["--use-angle=gl-egl","--ignore-gpu-blocklist","--enable-gpu"] : ["--enable-unsafe-swiftshader"];
   const program=process.env.CHROME || process.env.CHROME_BIN || (process.platform==="darwin" ? MAC : "google-chrome");
-  const chrome=spawn(program,["--headless","--no-first-run","--hide-scrollbars","--disable-background-timer-throttling","--enable-unsafe-swiftshader",
+  const chrome=spawn(program,["--headless","--no-first-run","--hide-scrollbars","--disable-background-timer-throttling",...card,
     `--window-size=${width},${height}`,"--remote-debugging-port=0","--user-data-dir="+profile,...args,"about:blank"],{stdio:"ignore"});
   const stop=()=>{ chrome.kill("SIGKILL"); try { rmSync(profile,{recursive:true,force:true,maxRetries:5,retryDelay:100}); } catch {} };
   // Even if this program stops early, take Chrome with it.

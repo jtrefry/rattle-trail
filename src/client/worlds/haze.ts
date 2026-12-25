@@ -57,12 +57,12 @@ Object.assign(UniformsLib.fog,shared);
 
 const color=new THREE.Color();
 /** The air is like this now. */
-export function breathe({sky,horizon,lee=horizon,glow=0,from,mist=0,haze}: Light,air: Air) {
+export function breathe({sky,horizon,lee=horizon,glow=0,from,disc=from,mist=0,haze}: Light,air: Air) {
   shared.airTop.value.set(air.top.value.set(sky));
   shared.airLow.value.set(air.low.value.set(horizon));
   shared.airLee.value.set(color.set(lee));
   shared.airGlow.value.set(color.set(glow));
-  shared.airSun.value.set({x:from[0],y:from[1],z:from[2]});
+  shared.airSun.value.set({x:disc[0],y:disc[1],z:disc[2]});
   Object.assign(shared.airMist.value,{x:1,y:mist});
   air.haze.value.set(...haze);
 }

@@ -123,8 +123,9 @@ export interface Light {
   sky: number | THREE.Color;
   horizon: number | THREE.Color;
   lee?: number | THREE.Color;
-  /** How bright the air is round the sun, and its color. */
+  /** How bright the air is round the sun, its color, and the way to it, if the light does not come from quite there. */
   glow?: number | THREE.Color;
+  disc?: [x: number, y: number, z: number];
   /** Light from everywhere: how strong, and its color from below. */
   fill: number;
   bounce: number | THREE.Color;

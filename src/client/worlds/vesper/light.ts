@@ -57,7 +57,7 @@ const LOOK={
   fill:dim([-300,.03],[-190,.22],[-90,1.1],[0,2.6],[110,3.3],[300,3.3],[720,3.6]),
 };
 
-const from=new THREE.Vector3(), STARLIGHT=new THREE.Color(0x8fa6e0);
+const from=new THREE.Vector3(), at=new THREE.Vector3(), STARLIGHT=new THREE.Color(0x8fa6e0);
 export function light(now: Now,middle: number): Light {
   const meters=sunny(now,middle), strength=LOOK.strength(meters), way=toward(lightHigh(meters),from);
   // Long after the sun has gone, and when it gives no light at all, the stars take its place.
@@ -67,6 +67,7 @@ export function light(now: Now,middle: number): Light {
     strength:stars || strength,
     from:stars>0 ? [-14,30,10] : [way.x,way.y,way.z],
     sky:LOOK.sky(meters),horizon:LOOK.horizon(meters),lee:LOOK.lee(meters),glow:LOOK.glow(meters),bounce:LOOK.bounce(meters),
+    disc:sunWay(meters,at).toArray(),
     fill:LOOK.fill(meters),fillFrom:[-1.1*rise(-120,40,meters),1,0],
     haze:[24,138],mist:.6,
     lamp:1-rise(-130,-15,meters),
