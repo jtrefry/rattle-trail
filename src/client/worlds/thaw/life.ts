@@ -121,7 +121,7 @@ export function oversleeper() {
       const n=i*(sides+1)+k;
       spot.fromBufferAttribute(at,n).sub(middle).multiplyScalar(thick).add(middle);
       at.setXYZ(n,spot.x,spot.y,spot.z);
-      const diamond=Math.abs((s*24)%1-.5)+Math.abs(k/sides-.5);
+      const diamond=Math.abs((s*24)%1-.5)+Math.abs((2*k/sides)%1-.5);
       shade.setHex(diamond<.36 ? 0x34465e : diamond<.46 ? 0xffffff : 0xb4c8d8);
       shade.toArray(colors,n*3);
     }
