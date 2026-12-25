@@ -15,6 +15,7 @@ import { surface } from "./surfaces.ts";
 import { cutOut, EDGES, letThrough, sheets } from "./thin.ts";
 import type { Cut } from "./thin.ts";
 import type { Shade } from "./ground.ts";
+import { shy } from "./shy.ts";
 import { WIND, WINDY } from "./wind.ts";
 import { rework } from "../rework.ts";
 import { partLeaves } from "../part.ts";
@@ -42,7 +43,7 @@ function sprouting({sway=0,glow=0,grown={value:1},picture,tint=0xffffff,through,
   const leaf=picture
     ? cutOut(new THREE.MeshLambertMaterial({map:surface(picture),color:tint,...EDGES}))
     : new THREE.MeshStandardMaterial({vertexColors:true,side:THREE.DoubleSide,roughness:.85});
-  rework(leaf,"cover"+(picture ? "-cut" : ""),shader=>{
+  rework(leaf,"cover"+(picture ? "-cut" : "")+(glow ? "-shy" : ""),shader=>{
     Object.assign(shader.uniforms,WIND,{middle,plain,sway:{value:sway},glow:{value:glow},grown,grain:{value:grain()}});
     shader.vertexShader=WINDY+"attribute float seen;uniform float sway,grown;uniform vec3 middle;uniform vec4 plain[8];varying vec2 grainAt;varying float faint;\n"+shader.vertexShader.replace("#include <begin_vertex>",`#include <begin_vertex>
       vec3 root=(modelMatrix*instanceMatrix*vec4(0.,0.,0.,1.)).xyz;
@@ -61,6 +62,7 @@ function sprouting({sway=0,glow=0,grown={value:1},picture,tint=0xffffff,through,
       // Leaves are thin. Lit from behind they are as bright as from in front.
       .replace("#include <normal_fragment_begin>","#include <normal_fragment_begin>\nnormal=normalize(vNormal);")
       .replace("#include <emissivemap_fragment>","#include <emissivemap_fragment>\ntotalEmissiveRadiance+=diffuseColor.rgb*glow;");
+    if (glow) shy(shader);
   });
   if (picture && through) letThrough(leaf,through);
   if (picture) partLeaves(leaf,low ? "low" : "leaf");

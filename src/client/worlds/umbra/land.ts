@@ -8,6 +8,7 @@ import { blades, leaves } from "../cover.ts";
 import { hills, noise, rise, speck } from "../painter.ts";
 import type { Cover, Model } from "../painter.ts";
 import { faceted, foliage, limb, put, rock } from "../props.ts";
+import { shy } from "../shy.ts";
 import { ROCK } from "./bowl.ts";
 import { clear, glinting, shards, splinter } from "./glass.ts";
 import { echoes, heard, QUIET, X } from "./waves.ts";
@@ -122,7 +123,7 @@ const column=(seed: number): Model=>model(one=>{
 
 /** Shy little lights. They shine only when something is loud. */
 const lamplighter=(seed: number): Model=>model(one=>{
-  const stem=heard(0x6a5f70), bulb=heard(0xf2dca0,{roughness:.4},4), hood=paint({side:TWO},1.6);
+  const stem=heard(0x6a5f70), bulb=heard(0xf2dca0,{roughness:.4},4,true), hood=paint({side:TWO},1.6);
   for (let i=0;i<4+seed;i++) {
     const turn=i*2.4+seed, out=.09+.13*speck(i,seed), x=out*Math.sin(turn), z=out*Math.cos(turn), tall=.28+.32*speck(i,seed+51), lean=.12;
     put(one,limb([[x,0,z],[x*1.2,tall*.7,z*1.2],[x*(1+lean*4),tall,z*(1+lean*4)]],.012,.007,3,4),stem);
@@ -149,11 +150,12 @@ export function cover(): Cover[] {
   const small=(shape: THREE.BufferGeometry): Model=>()=>new THREE.Group().add(new THREE.Mesh(shape,paint()));
   const many=(fill: (add: (shape: THREE.BufferGeometry,color?: number) => void) => void): Model=>()=>{ const one=new THREE.Group(); fill((shape,color)=>one.add(new THREE.Mesh(shape,color===undefined ? paint() : heard(color)))); return one; };
   const loud=echoes(1.5), dull=echoes(.3);
-  /** It answers a sound, and in the dark it also has a little light of its own. */
+  /** It answers a sound, and in the dark it also has a little light of its own, if there is no lamp near. */
   const lit: Cover["also"]=shader=>{
     loud(shader);
     shader.uniforms.dusk=dusk;
     shader.fragmentShader="uniform float dusk;\n"+shader.fragmentShader.replace("#include <emissivemap_fragment>","#include <emissivemap_fragment>\ntotalEmissiveRadiance+=diffuseColor.rgb*diffuseColor.rgb*1.5*dusk;");
+    shy(shader);
   };
   /** Not in the water, and not where the snakes sit. */
   const land=(x: number,z: number)=>rise(.94,1.06,pondward(x,z))*rise(23,29,Math.hypot(x-ROCK.x,z-ROCK.z)), walked=(trail: number)=>rise(.9,2.2,trail);

@@ -12,21 +12,28 @@ use super::height::Lift;
 use super::out::{array, Out};
 use super::outdoors::Ledge;
 use super::state::{Game, Key, Player, Stance};
-use super::util::{dist, pt};
+use super::util::{dist, pt, Pt};
 use super::wear::found_in;
 use super::worlds::{of, Act, World};
 
 /// How close to its foot, or to its edge, somebody can use a ledge.
 const REACH: f64 = 2.6;
-/// Throwing a rope up, and stepping over the edge.
+/// Walking up to it, in meters a second. Then throwing it, or taking hold.
+const WALK: f64 = 2.6;
 const THROW_MS: f64 = 1_100.0;
-const STEP_MS: f64 = 650.0;
+const GRIP_MS: f64 = 250.0;
 /// Climbing a rope, and going down one, in meters a second.
 const CLIMB: f64 = 0.8;
 const LOWER: f64 = 1.5;
 /// Sliding down on the seat of one's trousers, and floating on a sunshade.
 const SLIDE: f64 = 3.6;
 const FLOAT: f64 = 1.3;
+/// Over this much of the way to the edge, a body comes in over it.
+const OVER: f64 = 0.95;
+/// How far behind each other two people use one rope, in time.
+const BEHIND_MS: f64 = 2_600.0;
+/// Whoever pulled goes on for a moment, and does not go over the edge.
+const STAYS_MS: f64 = 2_500.0;
 /// What is left of a climb after one good pull from above, and how soon the
 /// next can come.
 const PULL: f64 = 0.62;
@@ -49,8 +56,15 @@ pub struct Way {
     /// Toward the shelf, or back to the foot.
     to_shelf: bool,
     how: How,
+    /// Where they were, and when they set out.
+    from: Pt,
     since: f64,
+    /// When they stand at the rope, when they have hold of it, and when they
+    /// are there.
+    comes: f64,
+    starts: f64,
     until: f64,
+    throws: bool,
     /// The last one to pull, and when.
     pulled: Option<(Key, f64)>,
 }
@@ -97,6 +111,30 @@ impl Player {
     }
 }
 
+impl Way {
+    /// Where they are now: walking up to it, on it, or coming over the edge.
+    fn at(&self, up: f64, now: f64) -> Pt {
+        let ledge = self.ledge;
+        let above = if ledge.high > 0.0 { ledge.brink() } else { ledge.rim() };
+        let rising = (ledge.high > 0.0) == self.to_shelf;
+        if now < self.comes {
+            let to = if self.how == How::Float || rising { ledge.wall() } else { above };
+            return between(self.from, to, (now - self.since) / (self.comes - self.since).max(1.0));
+        }
+        if self.how == How::Float {
+            return between(ledge.wall(), ledge.foot, (now - self.starts) / (self.until - self.starts).max(1.0));
+        }
+        let part = (1.0 - (ledge.high.max(0.0) - up) / OVER).max(0.0).min(1.0);
+        between(ledge.wall(), above, part * part * (3.0 - 2.0 * part))
+    }
+}
+
+/// A point on the way from one to another, for a part from 0 to 1.
+fn between(from: Pt, to: Pt, part: f64) -> Pt {
+    let part = part.max(0.0).min(1.0);
+    pt(from.x + (to.x - from.x) * part, from.z + (to.z - from.z) * part)
+}
+
 impl Ledge {
     /// Seconds of air from the shelf to the foot, with time to look round.
     pub fn way_off(&self) -> f64 {
@@ -107,19 +145,35 @@ impl Ledge {
 impl Game {
     /// Whether a rope hangs from this ledge, and whose it is.
     pub fn rope_on(&self, ledge: &Ledge) -> Option<&Player> {
-        let there = |player: &&Player| player.shelf().or(player.climbs()).map_or(false, |other| other.id == ledge.id);
+        let there = |player: &&Player| match player.hold {
+            // Still on their way to it, with the rope on their back.
+            Hold::Going(way) if way.throws && self.now < way.comes => false,
+            Hold::Going(way) => way.ledge.id == ledge.id,
+            _ => player.shelf().map_or(false, |other| other.id == ledge.id),
+        };
         let mut all = self.players.iter().filter(there);
         // One left in a hole stays until everybody is out.
         all.clone().find(|player| player.run.packed("rope")).or_else(|| all.next().filter(|_| ledge.high < 0.0))
     }
 
+    /// Whether somebody can go this way now, with nobody in their way.
+    fn rope_free(&self, ledge: &Ledge, to_shelf: bool) -> bool {
+        self.players.iter().all(|other| match other.hold {
+            Hold::Going(way) if way.ledge.id == ledge.id && way.how != How::Float => {
+                way.to_shelf == to_shelf && self.now >= way.starts + BEHIND_MS
+            }
+            _ => true,
+        })
+    }
+
     /// Whoever climbs this rope toward the end that `player` stands at.
     fn climber_for(&self, player: &Player, ledge: &Ledge) -> Option<&Player> {
         let above = if ledge.high > 0.0 { player.shelf().is_some() } else { player.shelf().is_none() };
-        self.players.iter().filter(|other| above && other.key != player.key).find(|other| match other.hold {
-            Hold::Going(way) => way.ledge.id == ledge.id && way.how == How::Rope && way.to_shelf == (ledge.high > 0.0),
+        let coming = |other: &&Player| match other.hold {
+            Hold::Going(way) => way.ledge.id == ledge.id && way.how == How::Rope && way.to_shelf == (ledge.high > 0.0) && self.now >= way.starts,
             _ => false,
-        })
+        };
+        self.players.iter().filter(|other| above && other.key != player.key).find(coming)
     }
 
     /// What this player could do at a ledge. The first is the likeliest.
@@ -141,10 +195,15 @@ impl Game {
         if let Some(climber) = self.climber_for(player, ledge) {
             acts.push(act("ledge-pull", &format!("Pull {} up", climber.name)));
         }
-        let rope = self.rope_on(ledge);
+        // Whoever still has the rope in their hands does not go anywhere.
+        if self.now - player.gear.heaved_at < STAYS_MS {
+            return acts;
+        }
+        let (rope, free) = (self.rope_on(ledge), self.rope_free(ledge, player.shelf().is_none()));
         if player.shelf().is_none() {
             let own = player.run.packed("rope");
             match rope {
+                _ if !free => {}
                 Some(owner) if owner.key != key => {
                     acts.push(act("ledge-rope", &format!("Climb {} {}'s rope", if up { "up" } else { "down" }, owner.name)));
                 }
@@ -153,13 +212,13 @@ impl Game {
             }
             return acts;
         }
-        if rope.is_some() {
+        if rope.is_some() && free {
             acts.push(act("ledge-rope", if up { "Climb down" } else { "Climb out" }));
         }
         if up && player.gear.open {
             acts.push(act("ledge-float", "Step off, and float"));
         }
-        if up {
+        if up && free {
             acts.push(act("ledge-slide", "Slide down"));
         }
         acts
@@ -202,21 +261,25 @@ impl Game {
             How::Slide => SLIDE,
             How::Float => FLOAT,
         };
-        let wait = if to_shelf && !thrown { THROW_MS } else { STEP_MS };
+        let from = player.b.at;
+        let mut way = Way { ledge, to_shelf, how, from, since: now, comes: now, starts: now, until: now, throws: to_shelf && !thrown, pulled: None };
+        // Not a millisecond has gone by, so this is where the walk leads.
+        way.comes = now + dist(from, way.at(player.b.up(now), now)) / WALK * 1000.0;
+        way.starts = way.comes + if way.throws { THROW_MS } else { GRIP_MS };
         let lasts = ledge.high.abs() / speed * 1000.0;
+        way.until = way.starts + lasts;
         // A sunshade needs a hand, and so does a rope.
         if how == How::Rope {
             player.put_away();
         }
         player.b.stance = Stance::Stand;
         player.b.moved_at = Some(now);
-        player.b.at = ledge.wall();
         // They face the wall: ahead of them on a rock, and behind them in a hole.
         let toward = pt(ledge.shelf.x - ledge.foot.x, ledge.shelf.z - ledge.foot.z);
         let gap = toward.x.hypot(toward.z).max(0.1) * if ledge.high > 0.0 { 1.0 } else { -1.0 };
         player.b.face = pt(toward.x / gap, toward.z / gap);
-        player.b.lift = Lift::Carried { from: player.b.up(now), to: if to_shelf { ledge.high } else { 0.0 }, since: now + wait, lasts };
-        player.hold = Hold::Going(Way { ledge, to_shelf, how, since: now, until: now + wait + lasts, pulled: None });
+        player.b.lift = Lift::Carried { from: player.b.up(now), to: if to_shelf { ledge.high } else { 0.0 }, since: way.starts, lasts };
+        player.hold = Hold::Going(way);
         self.clock = true;
         self.mark_stale();
     }
@@ -227,7 +290,7 @@ impl Game {
         let Some(climber) = self.player(key).and_then(|player| self.climber_for(player, ledge)).map(|climber| climber.key) else { return };
         let Some(climber) = self.player_mut(climber) else { return };
         let Hold::Going(way) = &mut climber.hold else { return };
-        let ready = way.pulled.map_or(true, |(_, at)| now - at >= PULL_MS) && now >= way.since + STEP_MS;
+        let ready = way.pulled.map_or(true, |(_, at)| now - at >= PULL_MS) && now >= way.starts;
         if !ready {
             return;
         }
@@ -254,11 +317,7 @@ impl Game {
                 player.stand_down();
                 continue;
             }
-            if way.how == How::Float {
-                let part = ((now - way.since) / (way.until - way.since).max(1.0)).max(0.0).min(1.0);
-                let (from, to) = (way.ledge.wall(), way.ledge.foot);
-                player.b.at = pt(from.x + (to.x - from.x) * part, from.z + (to.z - from.z) * part);
-            }
+            player.b.at = way.at(player.b.up(now), now);
             if now < way.until {
                 continue;
             }
@@ -267,7 +326,7 @@ impl Game {
                 player.b.at = way.ledge.brink();
                 player.hold = Hold::On(way.ledge);
             } else {
-                player.b.at = way.ledge.foot;
+                player.b.at = if way.how == How::Float { way.ledge.foot } else { way.ledge.rim() };
                 player.stand_down();
             }
             if let Some((helper, _)) = way.pulled {
@@ -291,8 +350,13 @@ impl Game {
         let mut out = Out::new();
         out.str("ledge", ledge.id);
         if let Hold::Going(way) = player.hold {
-            out.str("how", way.how.name());
-            out.flag("throws", way.how == How::Rope && self.now < way.since + STEP_MS && way.to_shelf);
+            // Until then they only walk, on the ground or on the shelf.
+            if self.now >= way.comes {
+                out.str("how", way.how.name());
+                out.flag("throws", way.throws && self.now < way.starts);
+            } else if way.to_shelf {
+                return None;
+            }
         }
         Some(out.finish())
     }
@@ -346,6 +410,20 @@ mod tests {
         ask(game, key, &format!("{{\"type\":\"move\",\"x\":{},\"z\":{}}}", at.x + dx, at.z + dz));
     }
 
+    /// Wait until somebody is where the rope takes them. Nobody is there at
+    /// once, and nobody is suddenly somewhere else.
+    fn arrive(game: &mut Game, key: Key) {
+        let mut waited = 0.0;
+        while let Some(before) = game.player(key).filter(|player| player.climbs().is_some()).map(|player| player.b.at) {
+            wait(game, 0.1);
+            waited += 0.1;
+            let went = dist(game.player(key).unwrap().b.at, before);
+            assert!(went < 0.6, "{went} m at once");
+            assert!(waited < 20.0, "still on the way");
+        }
+        assert!(waited > 1.0);
+    }
+
     /// Up or down every ledge there is, round its shelf, and back.
     #[test]
     fn a_rope_goes_up_or_down_every_ledge_and_back() {
@@ -354,7 +432,8 @@ mod tests {
                 let mut game = gray(&["Ann"]);
                 pack(&mut game, 1, &["rope"]);
                 let player = game.player_mut(1).unwrap();
-                player.b.at = ledge.foot;
+                // From as far away as the rope still reaches.
+                player.b.at = pt(ledge.foot.x + 2.0, ledge.foot.z);
                 player.trip.as_mut().unwrap().most = 9000.0;
                 player.trip.as_mut().unwrap().air = 9000.0;
                 act(&mut game, 1, "ledge-rope");
@@ -362,7 +441,7 @@ mod tests {
                 assert!(game.ledge_acts(1).is_empty());
                 step(&mut game, 1, 3.0, 0.0);
                 ask(&mut game, 1, "{\"type\":\"jump\"}");
-                wait(&mut game, ledge.high.abs() / CLIMB + 2.0);
+                arrive(&mut game, 1);
                 let up = |game: &Game| game.player(1).unwrap().b.up(game.now);
                 assert_eq!(up(&game), ledge.high, "{}", ledge.id);
                 for (dx, dz) in [(1.0, 0.0), (0.0, 1.0), (-1.0, 0.0), (0.0, -1.0)] {
@@ -381,9 +460,10 @@ mod tests {
                 game.now += 5000.0;
                 assert_eq!(up(&game), ledge.high);
                 act(&mut game, 1, "ledge-rope");
-                wait(&mut game, ledge.high.abs() / CLIMB + 2.0);
+                arrive(&mut game, 1);
                 let player = game.player(1).unwrap();
-                assert!(player.shelf().is_none() && player.b.up(game.now) == 0.0 && player.b.at == ledge.foot);
+                assert!(player.shelf().is_none() && player.b.up(game.now) == 0.0 && player.b.at == ledge.rim());
+                assert!(game.ledge_acts(1).iter().any(|act| act.what == "ledge-rope"), "{}: too far to go again", ledge.id);
             }
         }
     }
@@ -403,27 +483,34 @@ mod tests {
 
     #[test]
     fn a_friend_above_pulls_up_one_below() {
-        let slow = 5.0 / CLIMB + 0.7;
+        let slow = 5.0 / CLIMB;
         for (x, up) in [(30.0, true), (60.0, false)] {
             let mut game = gray(&["Ann", "Bee"]);
             pack(&mut game, 1, &["rope"]);
             put(&mut game, 1, x, -24.0);
             put(&mut game, 2, x, -24.0);
             act(&mut game, 1, "ledge-rope");
-            wait(&mut game, 9.0);
+            arrive(&mut game, 1);
             // Bee has no rope, and climbs up Ann's, or stays above the hole.
             let (climber, puller) = if up { (2, 1) } else { (1, 2) };
             assert!(game.ledge_acts(puller).iter().all(|act| act.what != "ledge-pull"));
             act(&mut game, climber, "ledge-rope");
+            // Nobody goes the other way on a rope that is in use.
+            assert!(game.ledge_acts(puller).iter().all(|act| act.what == "ledge-look"));
+            while !game.ledge_acts(puller).iter().any(|act| act.what == "ledge-pull") {
+                wait(&mut game, 0.1);
+            }
             let mut took = 0.0;
             while game.player(climber).unwrap().climbs().is_some() {
+                act(&mut game, puller, "ledge-pull");
                 wait(&mut game, 0.8);
                 took += 0.8;
-                if game.player(climber).unwrap().climbs().is_some() {
-                    act(&mut game, puller, "ledge-pull");
-                }
             }
             assert!(took < slow * 0.65, "{took} s with help, and {slow} s without");
+            // One pull too many does not take them over the edge.
+            assert!(game.ledge_acts(puller).is_empty());
+            wait(&mut game, 2.6);
+            assert!(!game.ledge_acts(puller).is_empty());
             assert_eq!(game.player(climber).unwrap().shelf().is_some(), up);
             assert!(told(&game, puller, "You pulled"));
         }
@@ -440,7 +527,7 @@ mod tests {
                     put(&mut game, key, x, -24.0);
                 }
                 act(&mut game, 1, "ledge-rope");
-                wait(&mut game, 9.0);
+                arrive(&mut game, 1);
                 act(&mut game, 2, "ledge-rope");
                 wait(&mut game, when);
                 game.leave(1);
@@ -457,6 +544,26 @@ mod tests {
                 assert!(dist(game.player(2).unwrap().b.at, before) > 0.1);
             }
         }
+    }
+
+    /// Two may use one rope, one behind the other.
+    #[test]
+    fn a_second_one_waits_for_a_little_room_on_the_rope() {
+        let mut game = gray(&["Ann", "Bee"]);
+        pack(&mut game, 1, &["rope"]);
+        for key in [1, 2] {
+            put(&mut game, key, 30.0, -24.0);
+        }
+        act(&mut game, 1, "ledge-rope");
+        assert!(game.ledge_acts(2).is_empty());
+        while game.ledge_acts(2).is_empty() {
+            wait(&mut game, 0.1);
+        }
+        assert!(game.player(1).unwrap().climbs().is_some());
+        act(&mut game, 2, "ledge-rope");
+        wait(&mut game, 1.0);
+        let up = |key| game.player(key).unwrap().b.up(game.now);
+        assert!(up(1) - up(2) > 1.8);
     }
 
     #[test]
@@ -488,7 +595,7 @@ mod tests {
         };
         let below = home(&mut game);
         act(&mut game, 1, "ledge-rope");
-        wait(&mut game, 9.0);
+        arrive(&mut game, 1);
         assert!(home(&mut game) >= below + 5.0 / LOWER);
     }
 
@@ -498,9 +605,11 @@ mod tests {
         pack(&mut game, 1, &["rope", "sunshade"]);
         put(&mut game, 1, 30.0, -24.0);
         act(&mut game, 1, "ledge-rope");
-        wait(&mut game, 9.0);
+        arrive(&mut game, 1);
         weather(&mut game, false);
         gear(&mut game, 1, "sunshade", 1.0);
+        // Not even a gust takes it from somebody who hangs from it.
+        weather(&mut game, true);
         act(&mut game, 1, "ledge-float");
         wait(&mut game, 2.0);
         let player = game.player(1).unwrap();

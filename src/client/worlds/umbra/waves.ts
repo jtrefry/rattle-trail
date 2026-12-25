@@ -8,6 +8,7 @@ import * as THREE from "three";
 import { rise } from "../painter.ts";
 import type { Now, Stage } from "../painter.ts";
 import { grained } from "../props.ts";
+import { shy } from "../shy.ts";
 import { surface } from "../surfaces.ts";
 import { ears, play } from "./band.ts";
 
@@ -69,16 +70,16 @@ export const echoes=(echo: number)=>(shader: THREE.WebGLProgramParametersWithUni
 };
 
 const surfaces=new Map<string, THREE.MeshStandardMaterial>();
-/** A plain material that lights up where a sound touches it. `echo` is how well it answers. */
-export function heard(color: number,extras: THREE.MeshStandardMaterialParameters={},echo=1): THREE.MeshStandardMaterial {
-  const key=color+JSON.stringify(extras)+echo;
+/** A plain material that lights up where a sound touches it. `echo` is how well it answers. One that is `timid` does not, near a lamp. */
+export function heard(color: number,extras: THREE.MeshStandardMaterialParameters={},echo=1,timid=false): THREE.MeshStandardMaterial {
+  const key=color+JSON.stringify(extras)+echo+timid;
   const known=surfaces.get(key);
   if (known) return known;
   const surface=new THREE.MeshStandardMaterial({color,roughness:.9,...extras}), answers=echoes(echo), smooth=surface.roughness<.4;
-  surface.onBeforeCompile=shader=>{ answers(shader); if (!smooth) grained(shader); };
-  surface.customProgramCacheKey=()=>"heard"+smooth;
+  surface.onBeforeCompile=shader=>{ answers(shader); if (!smooth) grained(shader); if (timid) shy(shader); };
+  surface.customProgramCacheKey=()=>"heard"+smooth+timid;
   surface.userData.extras=extras;
-  surface.userData.white=()=>heard(0xffffff,{...extras,vertexColors:true},echo);
+  surface.userData.white=()=>heard(0xffffff,{...extras,vertexColors:true},echo,timid);
   surfaces.set(key,surface);
   return surface;
 }

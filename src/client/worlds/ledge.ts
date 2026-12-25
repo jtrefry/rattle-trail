@@ -7,7 +7,7 @@
 import * as THREE from "three";
 import { lying } from "../gear/alone.ts";
 import type { Ledge, There } from "../api.ts";
-import { noise, speck } from "./painter.ts";
+import { noise, speck, underfoot } from "./painter.ts";
 import type { Painter } from "./painter.ts";
 import { lump, matte, put, rock, weld } from "./props.ts";
 import { surface } from "./surfaces.ts";
@@ -308,6 +308,8 @@ export function ropeShape(points: THREE.Vector3[],thick=.017,each=.1): THREE.Buf
 export const ROPES: Record<string, number>={"":0xc9ae7c,"rope-red":0xb23a2c,"rope-kite":0xe9ead8};
 export const ropeStuff=(look="")=>matte(ROPES[look] ?? ROPES[""]!,{roughness:.95});
 
+/** A rope leaves the hand that throws it after so long, and flies for so long, in seconds. */
+const THROWN=.52, FLIES=.45;
 /** One rope over the edge of a ledge, tied to a peg, with some to spare at the bottom. */
 function hanging(ledge: Ledge) {
   const {wide,high,foot,shelf}=ledge, group=new THREE.Group(), side=Math.atan2(foot.x-shelf.x,foot.z-shelf.z);
@@ -326,12 +328,31 @@ function hanging(ledge: Ledge) {
   const wood=matte(0x6e5036), peg=put(group,new THREE.CylinderGeometry(.022,.035,.42,8),wood,aside,top+.1,tied-(up ? .05 : -.05));
   peg.rotation.x=up ? -.35 : .35;
   for (let i=0;i<3;i++) put(group,new THREE.TorusGeometry(.036,.013,6,14),rope.material,aside,top+.115+.022*i,tied-(up ? .05 : -.05)).rotation.x=Math.PI/2;
-  const all=rope.geometry.index!.count;
-  return {group,rope,thrown:1,
+  const all=rope.geometry.index!.count, each=6*4*STRANDS;
+  // How much of it lies between the peg and where it hangs down.
+  const whole=new THREE.CatmullRomCurve3([...over,...down,...spare],false,"centripetal").getLengths(400), lies=whole[Math.round(400*(over.length-1)/(over.length+down.length+spare.length-1))]!/whole[400]!;
+  let led: THREE.Mesh | null=null;
+  return {group,rope,thrown:FLIES,
     /** How much of it has come out of the hand that throws it: up from the foot of a rock, or down from the edge of a hole. */
     pay(share: number) {
-      const some=3*Math.round(all*Math.min(1,share)/3);
+      const some=3*Math.round(all*Math.max(0,Math.min(1,share))/3);
       rope.geometry.setDrawRange(up ? all-some : 0,some);
+    },
+    /** While somebody pulls, it goes from the peg through their hands, and tight from there over the edge. */
+    lead(hands: THREE.Vector3[] | undefined) {
+      if (!hands) { if (led) led.visible=false; return; }
+      const [front,rear]=hands.map(hand=>group.worldToLocal(hand.clone())) as [THREE.Vector3, THREE.Vector3], back=up ? -1 : 1;
+      const slack=v(rear.z+.3*back,top+.04,rear.x+.12), past=(front.z-edge)*back<.12;
+      const shape=ropeShape([over[0]!,v((tied+slack.z)/2,top+.045,(aside+slack.x)/2+.12),slack,rear,front,...past ? [] : [over[2]!],over[3]!,over[4]!]);
+      if (!led) {
+        led=new THREE.Mesh(shape,rope.material);
+        led.castShadow=true;
+        group.add(led);
+      } else { led.geometry.dispose(); led.geometry=shape; }
+      led.material=rope.material;
+      led.visible=true;
+      const from=each*Math.round(all*lies/each);
+      rope.geometry.setDrawRange(from,all-from);
     }};
 }
 
@@ -357,10 +378,11 @@ export function buildLedges(ledges: readonly Ledge[],painter: Painter,stand: (ob
           one.group.visible=false;
         }
         if (!one) continue;
-        if (!one.group.visible) one.thrown=thrown(id) ? 0 : 1;
-        one.thrown=Math.min(1,one.thrown+dt/.6);
-        one.pay(one.thrown);
+        if (!one.group.visible) one.thrown=thrown(id) ? -THROWN : FLIES;
+        one.thrown=Math.min(FLIES,one.thrown+dt);
+        one.pay(one.thrown/FLIES);
         one.rope.material=ropeStuff(look ?? "");
+        one.lead(underfoot.hauled.get(id));
       }
       // What somebody left on the flat stone, until this player has it too.
       for (const {ledge: id,item,look} of there.caches) {

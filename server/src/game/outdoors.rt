@@ -59,6 +59,12 @@ impl Ledge {
         self.toward(self.wide - 0.9)
     }
 
+    /// Where somebody stands on the ground who comes from it, or is about to
+    /// go: a step from the wall of a rock, or at the rim of a hole.
+    pub fn rim(&self) -> Pt {
+        self.toward(self.wide + 0.95)
+    }
+
     /// Whether this is a point of the shelf.
     pub fn holds(&self, at: Pt) -> bool {
         dist(at, self.shelf) <= self.wide
@@ -172,6 +178,7 @@ mod tests {
                     assert!(blocked(spot, Role::Hiker) && blocked(spot, Role::Snake), "{} is open at {spot:?}", ledge.id);
                     assert!(site.air(spot, None) != Air::Shut, "{} is no place to stand", ledge.id);
                 }
+                assert!(!blocked(ledge.rim(), Role::Hiker) && site.air(ledge.rim(), None) != Air::Shut, "{}: nobody can stand at its rim", ledge.id);
                 assert!(ledge.holds(ledge.brink()) && dist(ledge.foot, ledge.shelf) > ledge.wide + 0.6, "{}", ledge.id);
             }
         }

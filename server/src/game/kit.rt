@@ -289,6 +289,12 @@ impl Game {
             if outdoors.wind == pt(0.0, 0.0) || player.given(Gift::Warmth) {
                 continue;
             }
+            // Whoever hangs from it with both hands does not let go of it.
+            if player.climbs().is_some() {
+                player.gear.pull = 0.0;
+                player.gear.was = None;
+                continue;
+            }
             busy = true;
             let (was, since) = player.gear.was.unwrap_or((player.b.at, now));
             let passed = (now - since) / 1000.0;

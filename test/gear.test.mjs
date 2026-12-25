@@ -6,8 +6,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import * as THREE from "three";
 import { made } from "../src/client/gear/stuff.ts";
 import * as things from "../src/client/gear/things.ts";
+import { feared, frighten } from "../src/client/worlds/shy.ts";
 
 const {canteen,coil,folded,headstraps,jar,lamp,mask,medicine,rolled,satchel,sunshade,tank}=things;
 const DRAWN={mask,tank,canteen,coat:rolled,sunshade:folded,lamp,rope:coil,case:medicine,jar};
@@ -43,4 +45,24 @@ test("a full pack is light enough for a phone, and lighter from afar",()=>{
   const afar=pack();
   things.rounder(1);
   assert.ok(near<16000 && phone<11000 && afar<8000,[near,phone,afar].join());
+});
+
+test("living light goes dark near a lamp, and dares again only after a while",()=>{
+  const camera=new THREE.PerspectiveCamera(), at=new THREE.Vector3(3,1,0), lamp=()=>feared()[0];
+  frighten([],camera,.1);
+  assert.equal(lamp(),0);
+  for (let i=0;i<6;i++) frighten([at],camera,.1);
+  assert.equal(lamp(),1);
+  // Somebody walks with it, and it is still the same lamp.
+  for (let i=0;i<20;i++) { at.x+=.4; frighten([at],camera,.1); }
+  assert.equal(lamp(),1);
+  assert.deepEqual(feared().slice(1),[0,0,0]);
+  frighten([],camera,.5);
+  assert.ok(lamp()>.8,"it waits");
+  for (let i=0;i<30;i++) frighten([],camera,.1);
+  assert.equal(lamp(),0);
+  // More lamps than it can be shy of at once.
+  for (let i=0;i<9;i++) frighten(Array.from({length:7},(_,k)=>new THREE.Vector3(9*k,0,0)),camera,.1);
+  assert.deepEqual(feared(),[1,1,1,1]);
+  for (let i=0;i<40;i++) frighten([],camera,.1);
 });

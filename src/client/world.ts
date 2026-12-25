@@ -34,7 +34,7 @@ import type { Point } from "../layout.ts";
 import { placeMarks, skinMarks } from "./marks.ts";
 import { createPuffs } from "./puffs.ts";
 import { createSips } from "./sips.ts";
-import { atTheWall, createGear, fit } from "./gear/wear.ts";
+import { atTheRope, atTheWall, createGear, fit, pulling } from "./gear/wear.ts";
 import { createTroubles } from "./troubles.ts";
 import type { Patient } from "./troubles.ts";
 import { heardFrom } from "./body-audio.ts";
@@ -496,7 +496,7 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(wha
         (x,z)=>(underfoot.height ?? groundHeight)(x,z),reduceMotion ? 0 : frame,dt);
       lieAbout(you.parcels ?? [],reduceMotion ? 0 : frame,dt);
     }
-    const wall = viewMode === "high" ? null : atTheWall(you);
+    const wall = viewMode === "high" || you.climb?.throws ? null : atTheWall(you);
     if (wall != null && !onRope) {
       // Look at the rope with their own eyes, or over their shoulder, and not through the rock.
       const off = Math.atan2(Math.sin(yaw-wall-Math.PI),Math.cos(yaw-wall-Math.PI)), most = viewMode === "eyes" ? 0 : .95;
@@ -956,7 +956,7 @@ function syncActors(scene: THREE.Scene, actors: Actors, avatars: Avatars, clips:
       const aim=person.line || (person.kit?.busy!>trailTime() && person.kit!.target) || care;
       if (aim) actor.heading=Math.atan2(aim.x-pos.x,aim.z-pos.z);
       else if (cue?.faces && remain<.03) actor.heading=Math.atan2(cue.faces.x-pos.x,cue.faces.z-pos.z);
-      actor.heading=atTheWall(person) ?? actor.heading;
+      actor.heading=atTheRope(person,pos) ?? actor.heading;
       if (care?.step) {
         // A helper is drawn within arm's reach of whoever they help.
         actor.near = approach(actor.near ?? 0,care.step,dt,.12);
@@ -1084,7 +1084,7 @@ function syncActors(scene: THREE.Scene, actors: Actors, avatars: Avatars, clips:
       const since=frame-(actor.touched ?? -9), eased=(leapt(person)-1)*2.2, light=lightness(underfoot.gravity);
       // Knees give a little when somebody comes down from high up.
       const soft=Math.max(since<.7 ? .75*Math.sin(Math.PI*since/.7) : 0,eased>0 && eased<1 ? .55*light*Math.sin(Math.PI*eased) : 0);
-      actor.crouch = approach(actor.crouch || 0,(person.stance === "crouch" || troubles.kneels(person as Patient)) && water !== "swim" ? 1 : sky ? 0 : soft,dt,.09);
+      actor.crouch = approach(actor.crouch || 0,(person.stance === "crouch" || troubles.kneels(person as Patient)) && water !== "swim" ? 1 : sky ? 0 : Math.max(soft,pulling(person,actor.group.position) ? .3 : 0),dt,.09);
       poseCrouch(actor);
       showStagger(actor,person,trailTime(),reduceMotion);
     }

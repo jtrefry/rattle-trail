@@ -247,6 +247,8 @@ export const underfoot: {
   /** How far its holes go down below that. */
   dip: Painter["height"];
   ledges: readonly Ledge[];
+  /** Where the hands are that pull a rope up, by its ledge: the front one first. */
+  hauled: Map<string, THREE.Vector3[]>;
   /** How far it is round, if it has no end. */
   loops: number;
   /** How hard it pulls. */
@@ -254,7 +256,7 @@ export const underfoot: {
   /** The ground, or the top of a fog that hides it. */
   top: Painter["height"] | null;
   loft: Realm["loft"];
-} = { height: null, dip: () => 0, ledges: [], loops: 0, gravity: 1, top: null, loft: null };
+} = { height: null, dip: () => 0, ledges: [], hauled: new Map(), loops: 0, gravity: 1, top: null, loft: null };
 
 // ---- Tools for writing one ----
 

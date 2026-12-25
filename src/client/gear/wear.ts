@@ -8,12 +8,13 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import type { Actor } from "../actor.ts";
-import type { Adrift, Carried, Climb, There } from "../api.ts";
+import type { Adrift, Carried, Climb, Ledge, There } from "../api.ts";
 import { gripAt } from "../bushcraft.ts";
 import { hang, lean, reach } from "../limbs.ts";
 import type { Limbs } from "../limbs.ts";
 import { trailTime } from "../clock.ts";
 import { underfoot } from "../worlds/painter.ts";
+import { frighten } from "../worlds/shy.ts";
 import { coat, cutOf, follows, measure, tied } from "./coat.ts";
 import type { Body, Pull } from "./coat.ts";
 import { alone } from "./alone.ts";
@@ -47,6 +48,9 @@ export interface Worn {
   /** How long somebody has been on the rope, in seconds. */
   hung: number;
   swing: number;
+  /** How much their hands are on a rope that they pull, and how far they lean back with it, from 0 to 1. */
+  grip: number;
+  heave: number;
 }
 /** Whom it draws, whether that is the player or somebody else. */
 export interface Wearer { gear?: Carried[] | null; climb?: Climb | null; heavedAt?: number | null; self?: boolean; stance?: string }
@@ -70,7 +74,7 @@ export function fit(limbs: Limbs,model: THREE.Object3D,name: string,color: strin
   const skeleton=new THREE.Skeleton(body.names.map(one=>limbs.bones!.get(one) as THREE.Bone),body.names.map(one=>limbs.pins!.get(one)!.clone().invert()));
   const pack=backpack(color,body.female);
   hang(limbs,"Spine2",pack);
-  return {body,skeleton,model,color,pack,packed:"",key:"",parts:[],shade:null,lamp:null,wick:null,afar:false,hung:0,swing:0};
+  return {body,skeleton,model,color,pack,packed:"",key:"",parts:[],shade:null,lamp:null,wick:null,afar:false,hung:0,swing:0,grip:0,heave:0};
 }
 
 // ---- Where each thing goes ----
@@ -188,55 +192,104 @@ function glow() {
   one.scale.setScalar(.7);
   return one;
 }
-/** Which way somebody on a rope looks: at the wall. */
+/** How long hands stay on a rope after a pull, in milliseconds. Another one comes before that. */
+const HANGS_ON=1100;
+/** How far past the edge a rope hangs. */
+const HANGS=.38;
+/** Where a rope goes over the edge, and which way it goes from there. */
+function edgeOf({shelf,foot,wide,high}: Ledge) {
+  const far=Math.hypot(foot.x-shelf.x,foot.z-shelf.z), x=(foot.x-shelf.x)/far, z=(foot.z-shelf.z)/far, by=high>0 ? 1 : -1;
+  return {at:new V(shelf.x+x*(wide+.2),0,shelf.z+z*(wide+.2)),x:x*by,z:z*by};
+}
+/** The ledge where somebody pulls up a friend now. */
+function hauls({heavedAt,climb}: Wearer,at: THREE.Vector3): Ledge | null {
+  if (!heavedAt || climb?.how || trailTime()-heavedAt>HANGS_ON) return null;
+  return underfoot.ledges.find(one=>climb ? one.id===climb.ledge : one.high<0 && Math.hypot(one.foot.x-at.x,one.foot.z-at.z)<3) ?? null;
+}
+/** Whether somebody pulls at a rope, so that their knees bend. */
+export const pulling=(person: Wearer,at: THREE.Vector3)=>Boolean(hauls(person,at));
+/** Which way somebody looks who climbs a rope, or pulls one: at the wall, or over the edge. */
+export function atTheRope(person: Wearer,at: THREE.Vector3): number | null {
+  const ledge=hauls(person,at);
+  if (!ledge) return atTheWall(person);
+  const edge=edgeOf(ledge), x=edge.at.x-at.x, z=edge.at.z-at.z;
+  // Close to it, or with it behind them, they look the way the rope goes.
+  return x*edge.x+z*edge.z<.7 ? Math.atan2(edge.x,edge.z) : Math.atan2(x,z);
+}
+/** Which way somebody on a rope looks: at the wall. With a sunshade they look out, at where they are going. */
 export function atTheWall({climb}: Wearer): number | null {
   const ledge=climb?.how ? underfoot.ledges.find(one=>one.id===climb.ledge) : null;
   if (!ledge) return null;
-  const by=ledge.high>0 ? 1 : -1;
+  // Whoever throws one down a hole looks into it, and turns round to climb.
+  const by=climb!.how==="float" ? -1 : ledge.high>0 || climb!.throws ? 1 : -1;
   return Math.atan2(by*(ledge.shelf.x-ledge.foot.x),by*(ledge.shelf.z-ledge.foot.z));
 }
 
 // ---- Hands and feet ----
 
-/** Hand over hand, with both feet on the wall. A hand that holds stays where it is while its hiker goes by. `top` is how far above the feet the rope goes over the edge. */
-function climbs(actor: Actor,how: string,throwing: boolean,since: number,top: number) {
+/** How high the hands are that somebody hangs from. */
+const FLOATS=1.86;
+
+/** Both hands on a rope, and back with it. `much` is how far they have got hold of it, and `heave` how far back they lean. */
+function heaves(actor: Actor,ledge: Ledge | null,much: number,heave: number,tall: number) {
+  lean(actor,"Spine",(.3-.62*heave)*much);
+  lean(actor,"Head",(-.1+.35*heave)*much);
+  // One foot goes ahead, against the edge.
+  lean(actor,"L_Thigh",-.42*much);
+  lean(actor,"R_Thigh",.3*much);
+  lean(actor,"R_Calf",.3*much);
+  const front=new V(.05,(.92+.1*heave)*tall,(.58-.27*heave)*tall), rear=new V(-.04,(.98+.1*heave)*tall,(.3-.22*heave)*tall);
+  reach(actor,"L",front,{along:[-.35,-.25,.9],palm:[-.9,.25,-.2],curl:1,elbow:[.9,-.7,-.3]},much);
+  reach(actor,"R",rear,{along:[.35,-.25,.9],palm:[.9,.25,.2],curl:1,elbow:[-.9,-.7,-.3]},much);
+  if (!ledge || much<.6) return;
+  actor.group.updateWorldMatrix(true,false);
+  // The rope goes through the closed fingers, a little in front of each wrist.
+  underfoot.hauled.set(ledge.id,[front,rear].map(hand=>actor.group.localToWorld(hand.add(new V(0,-.03,.075)))));
+}
+/** Hand over hand, with both feet on the wall. A hand that holds stays where it is while its hiker goes by. `top` is how far above the feet the rope goes over the edge, and `out` how far they are from where it hangs. */
+function climbs(actor: Actor,how: string,throws: number,since: number,top: number,off: number) {
   const up=actor.up ?? 0, tall=(actor.mixer?.getRoot() as THREE.Object3D | undefined)?.scale.x ?? 1;
-  if (throwing) {
-    // Round once, and up.
+  if (throws) {
+    // Round once, and up, or down.
     const t=Math.min(1,since/1.05), round=smoothstep(t,0,.45), go=smoothstep(t,.45,.72);
-    reach(actor,"R",new V(-.3-.05*Math.sin(round*6.28),(1.02+.24*round-.1*Math.sin(round*6.28)+.62*go)*tall,(-.12*Math.sin(round*6.28)+.12+.36*go)*tall),{along:[.1,.7,.7],palm:[.5,-.2,.8],curl:1-go});
+    reach(actor,"R",new V(-.3-.05*Math.sin(round*6.28),(1.02+.24*round-.1*Math.sin(round*6.28)+(throws>0 ? .62 : -.3)*go)*tall,(-.12*Math.sin(round*6.28)+.12+.36*go)*tall),{along:[.1,.7,.7],palm:[.5,-.2,.8],curl:1-go});
     reach(actor,"L",new V(.22,1.12*tall,.3),{along:[-.6,.2,.7],palm:[-.4,.8,.2],curl:.8});
     lean(actor,"Spine",-.1+.24*go);
     return;
   }
   // Near the edge the rope lies flat, so they bend over it and put a knee up.
-  const over=1-smoothstep(top,.1,1.35);
+  const kneels=smoothstep(top,.1,.5), over=(1-smoothstep(top,.55,1.35))*kneels;
   /** A place on the rope, this high above the feet, or on the edge if that is lower. */
-  const rope=(out: number,high: number,ahead: number)=>{ const cut=Math.max(0,high*tall-top); return new V(out*.035,high*tall-cut,ahead*tall+Math.min(.5,cut*.55)); };
-  const holds=(side: "L" | "R",out: number,at: THREE.Vector3,curl: number)=>reach(actor,side,at,{along:[-.2*out,.42-.5*over,.88],palm:[-out,-.4*over,.15],curl,elbow:[out,-1+.8*over,-.1]});
+  const rope=(out: number,high: number,ahead: number)=>{
+    const cut=Math.max(0,high*tall-top), hangs=Math.max(-.1,off-.03+(ahead-.165))*tall;
+    return new V(out*.035,high*tall-cut+.05*over,cut ? Math.max(hangs+Math.min(.5,cut*.55),.36*over) : hangs);
+  };
+  // Once they stand, they let go of it.
+  const lets=smoothstep(top,.12,.4);
+  const holds=(side: "L" | "R",out: number,at: THREE.Vector3,curl: number)=>reach(actor,side,at,{along:[-.2*out,.42-.5*over,.88],palm:[-out,-.4*over,.15],curl,elbow:[out,-1+.8*over,-.1]},lets);
   if (how==="rope") {
     lean(actor,"Spine",.02+.85*over);
     for (const [side,out,late] of [["L",1,0],["R",-1,.5]] as const) {
       const part=((up/1.1+late)%1+1)%1, still=part<.78, high=still ? 1-part/.78 : (part-.78)/.22;
       const step=.5+.5*Math.sin((up/1.1+late)*2*Math.PI);
-      lean(actor,side+"_Thigh",-.62-.62*step-.35*over,0,out*.16);
-      lean(actor,side+"_Calf",.75+.55*step+.3*over);
-      lean(actor,side+"_Foot",-.1);
+      lean(actor,side+"_Thigh",(-.62-.62*step-.35*over)*kneels,0,out*.16*kneels);
+      lean(actor,side+"_Calf",(.75+.55*step+.45*over)*kneels);
+      lean(actor,side+"_Foot",-.1*kneels);
       holds(side,out,rope(out,1.24+.62*smoothstep(high,0,1),still ? .165 : .24),still ? 1 : .45);
     }
-    lean(actor,"Head",-.22-.4*over);
+    lean(actor,"Head",-.22*lets-.4*over);
   } else if (how==="slide") {
     lean(actor,"Spine",.7*over);
     for (const [side,out,high] of [["L",1,1.72],["R",-1,1.52]] as const) {
-      lean(actor,side+"_Thigh",-.5-.7*over,0,-out*.05);
-      lean(actor,side+"_Calf",.85+.5*over);
+      lean(actor,side+"_Thigh",(-.5-.7*over)*kneels,0,-out*.05*kneels);
+      lean(actor,side+"_Calf",(.85+.5*over)*kneels);
       holds(side,out,rope(out,high,.165),1);
     }
-    lean(actor,"Head",.3-.5*over);
+    lean(actor,"Head",.3*lets-.5*over);
   } else {
-    // There is nothing to hold, and no hurry.
+    // Both hands on the handle, and no hurry.
     for (const [side,out] of [["L",1],["R",-1]] as const) {
-      reach(actor,side,new V(out*.56,1.42*tall,.12),{along:[out,.25,.2],palm:[0,-1,0],curl:.1,elbow:[out*.6,-.6,-.6]});
+      reach(actor,side,new V(out*.03,FLOATS+(out>0 ? 0 : -.12),.12),{along:[-.5*out,.5,.7],palm:[-out,-.1,.2],curl:1,elbow:[out,-.2,.3]});
       lean(actor,side+"_Thigh",-.32-.08*out,0,out*.07);
       lean(actor,side+"_Calf",.5);
     }
@@ -298,15 +351,15 @@ export function createGear(scene: THREE.Scene,still: boolean,phone: boolean) {
 
   return {
     /** The start of a picture: where it is seen from, and which way the wind blows on whoever holds something up. */
-    begin(there: There | null | undefined,camera: THREE.Camera) { burning.length=0; eye.copy(camera.position); wind.set(there?.wind?.[0] ?? 0,0,there?.wind?.[1] ?? 0); },
+    begin(there: There | null | undefined,camera: THREE.Camera) { burning.length=0; underfoot.hauled.clear(); eye.copy(camera.position); wind.set(there?.wind?.[0] ?? 0,0,there?.wind?.[1] ?? 0); },
 
     /** Put on a hiker what they carry, and give their hands something to do. `busy` is whether both have something better to do. */
     wear(actor: Actor,person: Wearer,busy: boolean,swims: boolean,dt: number,time: number) {
       const worn=actor.worn;
       if (!worn) return;
-      const rows=person.gear ?? [], has=(id: string)=>rows.find(one=>one.id===id), climb=person.climb, how=climb?.how, hands=!busy && !how && !actor.fallen && !swims;
+      const rows=person.gear ?? [], has=(id: string)=>rows.find(one=>one.id===id), climb=person.climb, how=climb?.how, haul=actor.fallen || swims ? null : hauls(person,actor.group.position), hands=!busy && !how && !haul && !actor.fallen && !swims;
       const shade=has("sunshade"), light=has("lamp"), coats=Boolean(has("coat")?.on), open=Boolean(shade?.on);
-      const where: Where={coat:coats,shade:open ? hands ? "hand" : "pack" : "",lamp:!light ? "" : !light.on ? "pack" : hands && !open ? "hand" : actor.fallen ? "lit" : "chest"};
+      const where: Where={coat:coats,shade:open ? hands || how==="float" ? "hand" : "pack" : "",lamp:!light ? "" : !light.on ? "pack" : hands && !open ? "hand" : actor.fallen ? "lit" : "chest"};
       const quilted=has("satchel")?.look==="pack-quilted", packed=(coats ? "coat " : "")+(quilted ? "quilted" : "");
       if (worn.packed!==packed) {
         worn.pack.removeFromParent();
@@ -322,7 +375,10 @@ export function createGear(scene: THREE.Scene,still: boolean,phone: boolean) {
 
       const low=.36*(actor.crouch || 0), drive=actor.armDrive || 0, run=(actor.stride || 0)*(actor.sprint || 0);
       const canopy=held(worn,"shade",where.shade==="hand" ? shade!.look ?? "" : null,look=>alone(sunshade(look)),group);
-      if (canopy) {
+      if (canopy && how==="float") {
+        canopy.position.set(0,FLOATS-.02,.17);
+        canopy.rotation.set(-.06,0,still ? 0 : .05*Math.sin(time*1.9));
+      } else if (canopy) {
         // It leans over the head and a little into the wind, and shakes when the wind has nearly got it.
         const pull=shade!.pull ?? 0, blows=group.worldToLocal(wind.clone().add(group.position)).multiplyScalar(.1), shake=still ? 0 : pull*pull*.11;
         const grip=gripAt(actor,"L",new V(.27+blows.x*pull*.3,1.2-low+.02*run-.018*drive+.05*pull,.3+blows.z*pull*.3-.03*drive));
@@ -356,16 +412,15 @@ export function createGear(scene: THREE.Scene,still: boolean,phone: boolean) {
         worn.wick.position.set(0,-.17,0);
       }
 
-      if (how) climbs(actor,how,Boolean(climb!.throws),worn.hung+=dt,Math.max(0,underfoot.ledges.find(one=>one.id===climb!.ledge)?.high ?? 0)-(actor.up ?? 0)+.08);
+      if (how) {
+        const ledge=underfoot.ledges.find(one=>one.id===climb!.ledge), edge=ledge && edgeOf(ledge), off=edge ? (group.position.x-edge.at.x)*edge.x+(group.position.z-edge.at.z)*edge.z-HANGS : .2;
+        climbs(actor,how,climb!.throws ? Math.sign(ledge?.high ?? 1) : 0,worn.hung+=dt,Math.max(0,ledge?.high ?? 0)-(actor.up ?? 0)+.08,off);
+      }
       else {
         worn.hung=0;
-        const since=person.heavedAt ? trailTime()-person.heavedAt : Infinity;
-        if (since>=0 && since<620 && !actor.fallen) {
-          const t=since/620, back=smoothstep(t,0,.6)*(1-.4*smoothstep(t,.75,1)), tall=worn.model.scale.x;
-          for (const [side,out,late] of [["L",1,.0],["R",-1,.12]] as const) reach(actor,side,new V(out*.05,(.92+.14*back)*tall,.56-.4*back+late),{along:[-.3*out,.2,.9],palm:[-out,.1,0],curl:1});
-          lean(actor,"Spine",.3-.5*back);
-          for (const side of ["L","R"]) { lean(actor,side+"_Thigh",-.42); lean(actor,side+"_Calf",.6); }
-        }
+        worn.grip+=((haul ? 1 : 0)-worn.grip)*Math.min(1,dt*10);
+        worn.heave+=((haul && trailTime()-person.heavedAt!<430 ? 1 : 0)-worn.heave)*Math.min(1,dt*7);
+        if (worn.grip>.02) heaves(actor,haul,worn.grip,worn.heave,worn.model.scale.x);
       }
       if (worn.wick) { group.updateWorldMatrix(true,false); burning.push({at:worn.wick.getWorldPosition(new V()),look:lit ?? "",self:Boolean(person.self)}); }
     },
@@ -403,6 +458,7 @@ export function createGear(scene: THREE.Scene,still: boolean,phone: boolean) {
       }
 
       burning.sort((a,b)=>a.at.distanceToSquared(camera.position)-b.at.distanceToSquared(camera.position));
+      frighten(burning.map(one=>one.at),camera,dt);
       const lamps=there || burning.length>0, share=1/(1+1.8*bright);
       halo?.color.setScalar(share);
       lights.forEach((one,i)=>{

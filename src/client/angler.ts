@@ -8,6 +8,7 @@ import { waterSurface } from "../layout.ts";
 import type { Point } from "../layout.ts";
 import type { Actor, Ground, Tool } from "./actor.ts";
 import { trailTime } from "./clock.ts";
+import { pulling } from "./gear/wear.ts";
 import type { Hiker, Kit, You } from "./api.ts";
 
 type Spot = [x: number, y: number, z: number];
@@ -193,7 +194,7 @@ export function poseGear(actor: Actor,p: Hiker,gear: RiverGear) {
   const line=p.line;
   const sweep=(trailTime()-(p.sweepUntil!-12000))/580;
   const sweeping=sweep>=0 && sweep<1;
-  const idle=p.water || p.climb?.how || p.stance==="crouch" || (p as Partial<You>).cellar || kit?.hand==="empty" || kit?.hand==="pick"
+  const idle=p.water || p.climb?.how || pulling(p,actor.group.position) || p.stance==="crouch" || (p as Partial<You>).cellar || kit?.hand==="empty" || kit?.hand==="pick"
     ? null : kit?.hand;
   const tool=job==="twist" ? null : line || job==="craft" ? "rod" : job==="chop" ? "axe" :
     job==="cut" ? "knife" : p.carrying || sweeping ? "staff" : idle;
