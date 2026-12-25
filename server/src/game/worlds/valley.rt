@@ -247,7 +247,7 @@ pub static THINGS: [Thing; 17] = [
     thing("deer", Pt { x: 95.4, z: 37.0 }, 0.0),
     // What grows here for the pot.
     thing("hive", Pt { x: 12.0, z: 14.0 }, 0.0),
-    thing("shingle", Pt { x: 35.6, z: 73.0 }, 0.0),
+    thing("shingle", Pt { x: 35.1, z: 72.0 }, 0.0),
     thing("halving", Pt { x: 55.1, z: 25.6 }, 0.0),
 ];
 

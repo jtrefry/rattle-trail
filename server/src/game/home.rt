@@ -169,4 +169,29 @@ mod tests {
             assert!(knows(&game));
         }
     }
+
+    /// Whoever stands still sends nothing, and it happens to them all the same.
+    #[test]
+    fn it_happens_to_whoever_stands_and_waits() {
+        let valley = named("valley").unwrap();
+        for (id, waits, pressed) in [("holed-stone", 8.0, true), ("concert", 60.0, false)] {
+            let mut game = visitors(true);
+            let moment = valley.moments.iter().find(|moment| moment.id == id).unwrap();
+            let player = game.player_mut(1).unwrap();
+            player.b.at = moment.at;
+            if pressed {
+                game.act_on(1, id);
+            } else {
+                game.tick();
+            }
+            let mut waited = 0.0;
+            while game.scenes.is_empty() && waited < 100.0 {
+                game.now += 100.0;
+                waited += 0.1;
+                assert!(game.clock, "{id} stops after {waited}");
+                game.fast_tick();
+            }
+            assert!((waited - waits).abs() < 0.3, "{id} took {waited}");
+        }
+    }
 }

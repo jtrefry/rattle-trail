@@ -8,7 +8,8 @@ The forest itself is older than this folder, and lives in `src/client/forest.ts`
 - `mittens.ts` and `den.ts`: a notice, a drawer, a red thread, and what is asleep in Bear cave.
 - `knitter.ts` and `pit.ts`: a dead bush, the stair under it, and who lives at the bottom. `staff.ts` and `wool.ts` are what she gives away.
 - `concert.ts`, `bodies.ts`: five seats, a burrow, and a raccoon with a drum. Bring a chair.
-- `growing.ts`: honey, a stone with a hole in it, and a leaf that is two leaves. `regular.ts` has the last ingredient, which bites.
+- `growing.ts`: a stone with a hole in it, and a leaf that is two leaves. `regular.ts` has the last ingredient, which bites.
+- `hive.ts`: the log with the bees, and the honey in it.
 - `oddities.ts`, `deer.ts`, `stones.ts`, `night.ts`: a mailbox, a numbered stone, a deer that has been seen before, a ring that hums, and frogs.
 - `mines.ts`: arrows that show only in the dark, a bell that is answered, and a lamp somebody left on.
 - `visitor.ts`: a rattlesnake that belongs to a story and not to the game. It bites nobody, but one.

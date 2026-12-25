@@ -7,6 +7,7 @@ import { IMPACT, BANKS, CAST_MS, REEL_MS } from "../fishing.ts";
 import { waterSurface } from "../layout.ts";
 import type { Point } from "../layout.ts";
 import type { Actor, Ground, Tool } from "./actor.ts";
+import { carve } from "./worlds/valley/staff.ts";
 import { trailTime } from "./clock.ts";
 import { pulling } from "./gear/wear.ts";
 import type { Hiker, Kit, You } from "./api.ts";
@@ -147,6 +148,7 @@ export function riverGear(scene: THREE.Object3D,ground: Ground) {
   const cord=new THREE.LineBasicMaterial({color:0xf7efce,transparent:true,opacity:.87});
   const ring=new THREE.Mesh(new THREE.RingGeometry(.94,1,36).rotateX(-Math.PI/2),
     new THREE.MeshBasicMaterial({color:0xfff4ce,transparent:true,opacity:.66,depthWrite:false}));
+  let carved: THREE.Object3D | undefined;
   return {
     ground,
     update(kit: Kit | null | undefined,now=trailTime()) {
@@ -179,6 +181,8 @@ export function riverGear(scene: THREE.Object3D,ground: Ground) {
       }
     },
     axe,knife,staff,rod,bobber,ring,cord,
+    /** The staff of whoever has met the carver. Nobody else needs it built. */
+    get carved() { return carved??=carve(staff); },
   };
 }
 
@@ -202,7 +206,8 @@ export function poseGear(actor: Actor,p: Hiker,gear: RiverGear) {
     actor.plant=null;
     if (actor.tool) actor.tool.scale.y=1;
   }
-  if (actor.tool && actor.tool.name!==tool) {
+  const made=tool==="staff" && p.carved ? "carved" : tool;
+  if (actor.tool && actor.tool.userData.made!==made) {
     actor.group.remove(actor.tool);
     actor.tool=null;
   }
@@ -215,8 +220,9 @@ export function poseGear(actor: Actor,p: Hiker,gear: RiverGear) {
   if ((!tool && job!=="twist") || !actor.mixer || actor.fallen) return;
   const group=actor.group;
   if (tool && !actor.tool) {
-    actor.tool=gear[tool as Tool].clone();
+    actor.tool=gear[made as Tool | "carved"].clone();
     actor.tool!.name=tool;
+    actor.tool!.userData={made};
     group.add(actor.tool!);
   }
   if (["chop","cut","twist","craft"].includes(job as string))

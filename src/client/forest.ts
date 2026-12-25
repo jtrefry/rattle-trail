@@ -791,6 +791,7 @@ function addForest(scene: THREE.Object3D, maps: WorldMaps) {
   for (const log of LOGS.concat(RIVER_LOGS)) {
     const hollow=HOLLOW_LOGS.includes(log);
     const mesh = new THREE.Mesh(logGeometry(hollow), logMat);
+    mesh.name="log";
     const y=waterSurface(log.x,log.z) ?? groundHeight(log.x,log.z);
     mesh.position.set(log.x,y+(inRiver(log.x,log.z) ? .11 : .31),log.z);
     mesh.rotation.z=Math.atan((groundHeight(log.x+1.3,log.z)-groundHeight(log.x-1.3,log.z))/2.6);

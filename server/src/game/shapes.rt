@@ -753,6 +753,8 @@ struct You {
     gear: Option<Vec<Carried>>,
     climb: Option<Climb>,
     heavedAt: Option<f64>,
+    /// Their staff has a snake carved round it.
+    carved: Option<bool>,
     there: Option<There>,
     /// What there is to see in the valley and its mines.
     home: Option<HomeNow>,
@@ -1404,6 +1406,8 @@ struct Hiker {
     gear: Option<Vec<Carried>>,
     climb: Option<Climb>,
     heavedAt: Option<f64>,
+    /// Their staff has a snake carved round it.
+    carved: Option<bool>,
     /// Only hikers are told.
     says: Option<Said>,
     health: Option<Health>,

@@ -1,12 +1,11 @@
 // Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
-// What grows at home that a tonic needs: honey, a stone with a hole in it, and
-// a leaf in two halves. Each is a thing to look at before it is a thing to take.
+// What grows at home that a tonic needs: a stone with a hole in it, and a leaf in
+// two halves. The honey has a log of its own, in hive.ts. Each is a thing to look at before it is a thing to take.
 import * as THREE from "three";
-import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { mergeVertices } from "three/addons/utils/BufferGeometryUtils.js";
 import { standardSurface } from "../../maps.ts";
-import { picture } from "../ink.ts";
 import { loft } from "../loft.ts";
 import type { Ring } from "../loft.ts";
 import { rise, speck } from "../painter.ts";
@@ -15,127 +14,59 @@ import { playing } from "../scene.ts";
 import { rest } from "./setting.ts";
 import type { Build } from "./setting.ts";
 
-/** Wild bees in the hollow log near Echo cave. The log lies along x. */
-export const hive: Build=(_,{sound,forest})=>{
-  const object=new THREE.Group(), side=512;
-  const cells=picture(side,side,pen=>{
-    pen.fillStyle="#8d5a14"; pen.fillRect(0,0,side,side);
-    const step=side/8;
-    for (let i=-1;i<=9;i++) for (let j=-1;j<=10;j++) {
-      const x=(i+(j%2 ? .5 : 0))*step, y=j*step*.87, full=speck((i+8)%8,(j+16)%8), glow=pen.createRadialGradient(x,y-6,2,x,y,step*.52);
-      glow.addColorStop(0,full>.4 ? "#ffcf5c" : "#6d3e0a"); glow.addColorStop(1,full>.4 ? "#d98f1c" : "#3d2005");
-      pen.fillStyle=glow; pen.beginPath();
-      for (let k=0;k<6;k++) pen.lineTo(x+step*.52*Math.sin(k*Math.PI/3),y+step*.52*Math.cos(k*Math.PI/3));
-      pen.closePath(); pen.fill(); pen.strokeStyle="#f0b545"; pen.lineWidth=5; pen.stroke();
-    }
-  });
-  cells.wrapS=cells.wrapT=THREE.RepeatWrapping;
-  cells.repeat.setScalar(9);
-  const wax=new THREE.MeshPhysicalMaterial({map:cells,bumpMap:cells,bumpScale:1.4,roughness:.3,color:0xffe0a8,emissive:0x3a1d02,clearcoat:.5});
-  // The log has a split along its top on this side, and the combs hang in it.
-  const split=put(object,loft([[-.62,.05,.02],[-.42,.17,.05],[0,.21,.06],[.38,.16,.05],[.58,.04,.02]].map(([x,wide,high]): Ring=>({at:[x!,0,0],wide:wide!,high:high!})),{around:18}),new THREE.MeshStandardMaterial({color:0x140c06,roughness:1}),0,.55,.2);
-  split.rotation.x=.95;
-  split.castShadow=false;
-  const lip=put(object,loft(Array.from({length:25},(_,i): Ring=>{
-    const t=i/24*2*Math.PI, r=1+.09*Math.sin(5*t);
-    return {at:[.63*Math.cos(t)*r,.2*Math.sin(t)*r,.03],wide:.035+.014*speck(i%24,2),high:.03};
-  }),{around:8,open:true,up:[0,0,1]}),standardSurface(forest.maps.bark,{color:0xd8b48a,bumpScale:.2}),0,.55,.2);
-  lip.rotation.x=.95-Math.PI/2;
-  const combs=Array.from({length:6},(_,i)=>{
-    const deep=.1+.07*Math.sin((i+.7)/6.4*Math.PI), comb=put(object,loft([[0,.02,.013],[.012,deep*.72,.017],[.05,deep,.019],[.1,deep*.9,.018],[.145,deep*.55,.014],[.16,.02,.006]].map(([y,wide,high]): Ring=>({at:[0,-y!*(1+deep*3),0],wide:wide!,high:high!})),{up:[1,0,0],around:22}),wax,-.41+.165*i,.655,.27);
-    comb.rotation.y=.16*(speck(i,4)-.5);
-    comb.rotation.x=-.5;
-    return comb;
-  });
-  const gold=new THREE.MeshPhysicalMaterial({color:0xf3a51c,roughness:.08,transmission:0,clearcoat:1,emissive:0x6b3200,transparent:true,opacity:.88});
-  const drip=put(object,loft([[0,.004],[.05,.0055],[.1,.007],[.128,.013],[.142,.009],[.148,.001]].map(([y,wide]): Ring=>({at:[0,-y!,0],wide:wide!,high:wide!})),{up:[1,0,0],around:12}),gold,0,.44,.35);
-  // Bees: a striped body, and two wings that are only a blur.
-  const body=loft([[-.0105,.001],[-.008,.0034],[-.003,.0045],[.002,.0036],[.004,.0025],[.007,.0036],[.0095,.0024],[.0115,.0005]].map(([z,wide]): Ring=>({at:[0,0,z!],wide:wide!,high:wide!})),{around:9});
-  const shades=new Float32Array(3*body.attributes.position!.count), spots=body.attributes.position!;
-  for (let i=0;i<spots.count;i++) { const z=spots.getZ(i), dark=z>.004 ? .35 : Math.sin(z*1500)>.1 ? .08 : 1; shades.set([.95*dark,.6*dark,.12*dark],3*i); }
-  body.setAttribute("color",new THREE.BufferAttribute(shades,3));
-  const count=34, bees=new THREE.InstancedMesh(body,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.7}),count);
-  const pair=mergeGeometries([-1,1].map(s=>new THREE.CircleGeometry(.0065,8).scale(1,.55,1).rotateX(-Math.PI/2).translate(s*.0075,.004,.001)));
-  const wings=new THREE.InstancedMesh(pair,new THREE.MeshBasicMaterial({color:0xe9f1f5,transparent:true,opacity:.4,side:THREE.DoubleSide,depthWrite:false}),count);
-  bees.frustumCulled=wings.frustumCulled=false;
-  object.add(bees,wings);
-  const place=new THREE.Object3D(), next=new THREE.Vector3();
-  const fly=(i: number,t: number,calm: number,out: THREE.Vector3)=>{
-    const a=speck(i,1)*7, pace=.6+.7*speck(i,2);
-    if (i%3===0) return out.set(-.42+.84*speck(i,5)+.05*Math.sin(t*.3*pace+a),.56+.05*Math.sin(t*.4*pace+a*2),.33+.02*Math.sin(a));
-    const wide=(.35+.75*speck(i,3))*calm;
-    return out.set(wide*Math.sin(t*pace+a),.75+.3*speck(i,4)+.16*Math.sin(t*1.7*pace+a),.35+wide*.7*Math.cos(t*pace*.83+a));
-  };
-  let next1=0;
-  return {object,move(now) {
-    const scene=playing(now,"honey"), out=scene ? scene.through("comb",1.4) : 0, back=scene ? rise(.3,1,1-scene.ending(1.6)) : 0;
-    const taken=combs[3]!, up=out*(1-back);
-    taken.position.set(.085+.05*up,.655+.24*up,.27+.38*up);
-    taken.rotation.set(-.5+.25*up,.3*up,.35*up);
-    drip.position.set(taken.position.x,taken.position.y-.215,taken.position.z+.05*(1-up));
-    const run=now.still ? .6 : .35+.65*((now.time*.23)%1);
-    drip.scale.set(1,run*(1+up),1);
-    // They watch you. They stay calm if you do.
-    const calm=now.you.stance==="crouch" ? .55 : 1;
-    for (let i=0;i<count;i++) {
-      fly(i,now.time,calm,place.position); fly(i,now.time+.05,calm,next);
-      place.rotation.set(0,now.still ? i : Math.atan2(next.x-place.position.x,next.z-place.position.z),0);
-      place.scale.setScalar(1.9);
-      place.updateMatrix();
-      bees.setMatrixAt(i,place.matrix);
-      if (!now.still && i%3) place.scale.x*=.55+.6*Math.abs(Math.sin(now.time*70+i));
-      place.updateMatrix();
-      wings.setMatrixAt(i,place.matrix);
-    }
-    bees.instanceMatrix.needsUpdate=wings.instanceMatrix.needsUpdate=true;
-    if (now.away<6 && (next1-=now.dt)<0) {
-      next1=.42;
-      sound.tone(212+14*speck(Math.floor(now.time*9),1),.5,.016*(1-now.away/6),"sawtooth",205);
-    }
-  }};
-};
-
-/** A heap of flat stones by the south of the river. One of them has a hole. */
+/** A bar of shingle at the west edge of the river, and one stone in it with a hole. */
 export const shingle: Build=(at,{forest,ground})=>{
-  const object=new THREE.Group(), count=210, pebble=new THREE.SphereGeometry(1,14,9);
-  const spots=pebble.attributes.position!;
-  for (let i=0;i<spots.count;i++) { const x=spots.getX(i), z=spots.getZ(i), n=1+.09*Math.sin(3*x+z*2)+.05*Math.cos(4*z); spots.setXYZ(i,x*n,spots.getY(i)*.42,z*n*.8); }
-  pebble.computeVertexNormals();
-  const look=standardSurface(forest.maps.rock,{color:0xffffff,bumpScale:.05,roughness:.62});
-  const heap=new THREE.InstancedMesh(pebble,look,count), place=new THREE.Object3D(), shade=new THREE.Color();
+  const object=new THREE.Group(), count=430, wide=.95, long=1.25;
+  // It stands a hand above the water in the middle, and goes under all round.
+  const high=(x: number,z: number)=>{ const out=Math.hypot(x/wide,z/long); return -.06+.025*Math.sin(x*7+z*3)-.6*THREE.MathUtils.smoothstep(out,.45,1.15); };
+  const level=(x: number,z: number)=>Math.max(high(x,z),ground(at.x+x,at.z+z)-.02)-at.y;
+  const rings=new THREE.RingGeometry(.001,1.12,36,10).rotateX(-Math.PI/2), spots=rings.attributes.position!, uvs=rings.attributes.uv!;
+  for (let i=0;i<spots.count;i++) { const x=spots.getX(i)*wide, z=spots.getZ(i)*long; spots.setXYZ(i,x,high(x,z)-at.y-.012,z); uvs.setXY(i,x*.8,z*.8); }
+  rings.computeVertexNormals();
+  put(object,rings,standardSurface(forest.maps.dirt,{color:0xb9b2a6})).castShadow=false;
+  // Flat, because the river made them.
+  const pebble=new THREE.IcosahedronGeometry(1,2), corners=pebble.attributes.position!;
+  for (let i=0;i<corners.count;i++) { const x=corners.getX(i), z=corners.getZ(i), n=1+.09*Math.sin(3*x+z*2)+.05*Math.cos(4*z); corners.setXYZ(i,x*n,corners.getY(i)*.42,z*n*.8); }
+  const smooth=mergeVertices(pebble.deleteAttribute("normal").deleteAttribute("uv"),1e-4), skin: number[]=[], body=smooth.attributes.position!;
+  for (let i=0;i<body.count;i++) skin.push(.3+body.getX(i)*.09,.4+body.getZ(i)*.09);
+  smooth.setAttribute("uv",new THREE.Float32BufferAttribute(skin,2));
+  smooth.computeVertexNormals();
+  const heap=new THREE.InstancedMesh(smooth,standardSurface(forest.maps.rock,{color:0xffffff,bumpScale:.05,roughness:.55}),count), place=new THREE.Object3D(), shade=new THREE.Color();
   const lay=(i: number,open: number)=>{
-    const turn=i*2.39996, out=Math.sqrt((i+.5)/count), x=out*.72*Math.sin(turn), z=out*.55*Math.cos(turn), size=.036+.035*speck(i,1);
+    const turn=i*2.39996, out=Math.sqrt((i+.5)/count), x=out*wide*1.02*Math.sin(turn), z=out*long*1.02*Math.cos(turn), size=(.05+.045*speck(i,1)**2)*(1.15-.2*out);
     // The ones in the middle roll away to both sides.
-    const mid=Math.max(0,1-out/.45), push=open*mid*.32*(x<0 ? -1 : 1);
-    place.position.set(x+push,ground(at.x+x,at.z+z)-at.y+.012+.115*Math.max(0,1-out*1.05)*(1-open*mid*.75)+.012*speck(i,4),z);
-    place.rotation.set((speck(i,2)-.5)*.7,turn+push*4,(speck(i,3)-.5)*.7+push*5);
+    const mid=Math.max(0,1-out/.36), push=open*mid*.3*(x<0 ? -1 : 1);
+    place.position.set(x+push,level(x+push,z)+.012+.05*mid*(1-open)+.012*speck(i,4),z);
+    place.rotation.set((speck(i,2)-.5)*.6,turn+push*4,(speck(i,3)-.5)*.6+push*5);
     place.scale.setScalar(size);
     place.updateMatrix();
     heap.setMatrixAt(i,place.matrix);
   };
-  for (let i=0;i<count;i++) { lay(i,0); heap.setColorAt(i,shade.setHSL(.07+.06*speck(i,5),.05+.14*speck(i,6),.5+.32*speck(i,7))); }
+  for (let i=0;i<count;i++) { lay(i,0); heap.setColorAt(i,shade.setHSL(.07+.07*speck(i,5),.08+.22*speck(i,6),.5+.4*speck(i,7)).multiplyScalar(1.7)); }
   heap.castShadow=heap.receiveShadow=true;
+  heap.frustumCulled=false;
   object.add(heap);
-  rest(object,1.9,1.5,.008);
   // Worn right through, and smooth all the way round.
-  const ring=put(object,loft(Array.from({length:33},(_,i): Ring=>{
-    const t=i/32*2*Math.PI, fat=.021+.006*Math.sin(t*2+1)+.004*Math.sin(t*3);
-    return {at:[.044*Math.cos(t)*(1+.1*Math.sin(t*2)),.036*Math.sin(t),0],wide:fat*.62,high:fat};
-  }),{open:true,around:14,up:[0,0,1]}),standardSurface(forest.maps.rock,{color:0xe3d8c4,bumpScale:.03,roughness:.45}));
+  const ring=put(object,loft(Array.from({length:41},(_,i): Ring=>{
+    const t=i/40*2*Math.PI, fat=.033+.009*Math.sin(t*2+1)+.006*Math.sin(t*3);
+    return {at:[.066*Math.cos(t)*(1+.1*Math.sin(t*2)),.054*Math.sin(t),0],wide:fat*.62,high:fat};
+  }),{open:true,around:16,up:[0,0,1]}),standardSurface(forest.maps.rock,{color:0xe3d8c4,bumpScale:.03,roughness:.45}));
+  const crest=level(0,0);
   let was=-1;
-  return {object,move(now) {
+  return {object,reach:40,move(now) {
     const scene=playing(now,"holed-stone"), open=scene ? scene.through("lift",1.7)*scene.ending(1.4) : 0;
     if (open!==was) {
       was=open;
-      for (let i=0;i<count*.3;i++) lay(i,open);
+      for (let i=0;i<count*.14;i++) lay(i,open);
       heap.instanceMatrix.needsUpdate=true;
     }
-    const up=scene ? rise(1,2.2,scene.since("lift"))*scene.ending(1.2) : 0;
+    const up=scene ? rise(.8,2.2,scene.since("lift"))*scene.ending(1.2) : 0;
     ring.visible=scene!==null;
-    ring.position.set(0,.05+.34*up,.02);
-    // It turns until the light comes through it.
-    ring.rotation.y=now.still ? .4 : 2.6*up+Math.sin(now.time*.9)*.35;
-    if (up>.6) now.lamp(at.x,at.y+.55,at.z+.35,0xffe3b0,1.1*up);
+    ring.position.set(0,crest-.02+.46*up,.02);
+    // It turns until the light comes through it, and there it stays.
+    const face=Math.atan2(now.camera.position.x-at.x,now.camera.position.z-at.z);
+    ring.rotation.y=face+(now.still ? .35 : (1-up)*3+.45*Math.sin(now.time*.9));
+    if (up>.6) now.lamp(at.x,at.y+crest+.75,at.z+.35,0xffe3b0,1.1*up);
   }};
 };
 

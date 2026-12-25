@@ -472,6 +472,8 @@ impl Game {
         if let Some(climb) = self.climb_json(player) {
             out.raw("climb", &climb);
         }
+        // Somebody in the valley carves, and gives a staff to whoever finds them.
+        out.flag("carved", self.rings_open && player.knows("valley/knitter"));
         if self.now - player.gear.heaved_at < 1500.0 {
             out.num("heavedAt", player.gear.heaved_at);
         }

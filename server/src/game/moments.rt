@@ -395,7 +395,8 @@ impl Game {
 
     /// Follow a player: start, go on with, or finish whatever they are at.
     pub fn follow_moments(&mut self, key: Key) {
-        if !self.rings_open {
+        // The stories of the valley come with the rings.
+        if !self.rings_open && self.player(key).map_or(true, |player| of(player.b.at).far.is_none()) {
             return;
         }
         let now = self.now;
