@@ -93,8 +93,8 @@ function body() {
 test("each trouble shows on the body, also when it is the only thing wrong",()=>{
   const quiet={emit(){},ripple(){}}, camera=new THREE.PerspectiveCamera();
   /** Where the hands and the head end up, and what is on the skin. */
-  const after=(health,bites,still)=>{
-    const actor=body(), troubles=createTroubles(quiet,still,()=>{}), person={id:"them",x:0,z:0,bites,health};
+  const after=(health,bites,still,gear=[])=>{
+    const actor=body(), troubles=createTroubles(quiet,still,()=>{}), person={id:"them",x:0,z:0,bites,health,gear};
     for (let i=0;i<40;i++) { relax(actor); troubles.pose(actor,person,null,false,.05,i*.05,camera); }
     actor.group.updateMatrixWorld(true);
     const {frost,burn,bitten}=actor.marks;
@@ -106,6 +106,10 @@ test("each trouble shows on the body, also when it is the only thing wrong",()=>
     assert.ok(poses[1].skin[2]>.9,"a bite has its mark");
     assert.ok(after(null,2,still).skin[3]>.9,"and so has the second one");
     assert.ok(poses[2].skin[0]>.5 && poses[3].skin[1]>.5);
+    // Whoever has a lamp in the left hand holds their chest with the right.
+    const across=(pose,hand)=>pose.at[hand==="L" ? 0 : 3], lamp=after(sick("cough"),0,still,[{id:"lamp",on:true}]);
+    assert.ok(Math.abs(across(poses[4],"L"))<.2 && across(poses[4],"R")<-.4);
+    assert.ok(Math.abs(across(lamp,"R"))<.2 && across(lamp,"L")>.4);
     // Nobody needs the colors: no two of them stand alike.
     poses.forEach((one,i)=>poses.slice(0,i).forEach((other,j)=>assert.ok(Math.hypot(...one.at.map((at,k)=>at-other.at[k]))>.1,`${i} looks like ${j}`)));
   }

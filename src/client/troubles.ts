@@ -207,8 +207,10 @@ export function createTroubles(puffs: Puffs,still: boolean,noise: (what: Noise,a
 
       // ---- Which arms are free, and what they do ----
       const busy=person.kit?.busy ? person.kit.busy>now : false;
+      // A burning lamp and an open sunshade are always in the left hand.
+      const lit=person.gear?.some(one=>one.on && (one.id==="lamp" || one.id==="sunshade"));
       // A patient keeps their arms out of the way.
-      const right=!care && !treated && !busy && !person.line && !person.carrying && !actor.tool && !actor.heldPick?.visible, left=!care && !treated && !busy && !person.line && !person.carrying && !actor.torchGrip;
+      const right=!care && !treated && !busy && !person.line && !person.carrying && !actor.tool && !actor.heldPick?.visible, left=!care && !treated && !busy && !person.line && !person.carrying && !actor.torchGrip && !lit;
       const swims=person.water==="swim", stride=actor.stride ?? 0, run=stride*(actor.sprint ?? 0), afoot=!person.jumping && !swims && !treated;
       const burst=health?.coughedAt ? (now-health.coughedAt)/1000 : Infinity, hacking=burst>=0 && burst<COUGHING;
       const hug=ease("hug",afoot && chill && !hacking ? 1-.45*run : 0,.18);
@@ -266,7 +268,11 @@ export function createTroubles(puffs: Puffs,still: boolean,noise: (what: Noise,a
         const side=right ? "R" : "L", out=right ? -1 : 1, brow=actor.group.worldToLocal(feels.temple.getWorldPosition(new V()));
         hand(actor,side,brow.add(new V(out*.135,-.005+shake,.045)),[-out*.95,.17,.26],[0,-.96,-.25],shade,.06,[out*1.2,-.45,.35]);
       }
-      if (chest && left) hand(actor,"L",whereIs(actor,"Spine2")!.add(new V(.075,.05,.19)),[-.93,.32,.05],[0,.05,-1],chest,.12);
+      if (chest && (left || right)) {
+        // The left hand, unless it has something to hold.
+        const out=left ? 1 : -1;
+        hand(actor,left ? "L" : "R",whereIs(actor,"Spine2")!.add(new V(.075*out,.05,.19)),[-.93*out,.32,.05],[0,.05,-1],chest,.12);
+      }
       if (leg && right) {
         const knee=whereIs(actor,"R_Calf")!.lerp(whereIs(actor,"R_Thigh")!,.34);
         hand(actor,"R",knee.add(new V(-.03,.055,.10)),[.25,-.8,.45],[.1,-.35,-.9],leg*Math.min(1,bite),.35,[-1,-.1,-.5]);
