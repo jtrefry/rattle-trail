@@ -19,7 +19,7 @@ use super::lifted::Holds;
 use super::worlds::plume::tune::Tune;
 use super::ground::{Role, Water};
 use super::health::Health;
-use super::guests::Rope;
+use super::guests::{Loose, Rope};
 use super::hose::Hose;
 use super::height::Lift;
 use super::kit::{Adrift, Gear};
@@ -654,6 +654,7 @@ pub struct Game {
     pub empty: Dict<String, Vec<String>>,
     /// Guests who are tied on to a guide, beside a ring.
     pub ropes: Vec<Rope>,
+    pub loose: Vec<Loose>,
     /// Hikers who share their air.
     pub hoses: Vec<Hose>,
     /// The longest times out on each far world, the longest first.

@@ -64,6 +64,7 @@ fn outfitter(page: &mut Html) {
         dialog.element_text("ul", &[("id", "outfitter-slots"), ("aria-label", "In your pack")], "");
         dialog.element_text("p", &[("id", "outfitter-room"), ("role", "status")], "");
         dialog.element_text("p", &[("id", "outfitter-short"), ("hidden", "")], "");
+        dialog.element_text("p", &[("id", "outfitter-rope"), ("role", "status"), ("hidden", "")], "");
         dialog.element_text("button", &[("type", "button"), ("id", "outfitter-go"), ("class", "primary")], "");
         dialog.element("div", &[("id", "outfitter-counter")], |counter| {
             counter.element_text("ul", &[("id", "outfitter-shelf"), ("aria-label", "On the shelf")], "");

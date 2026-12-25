@@ -45,7 +45,7 @@ import { hunted } from "./ambush.ts";
 import { setupPad } from "./pad.ts";
 import { steering } from "./glide.ts";
 import { directionArrow, updateCompass, drawMap, drawPlayer, recordSurvey } from "./navigation.ts";
-import { drawRealm, setupFar } from "./far-hud.ts";
+import { drawRealm, realmKey, setupFar } from "./far-hud.ts";
 import { makeSteps } from "./company.ts";
 import { PAINTERS } from "./worlds/index.ts";
 import { underfoot } from "./worlds/painter.ts";
@@ -333,7 +333,7 @@ $("map-btn").onclick = () => {
     $("field-notes").hidden=true;
     drawRealm($("chart"),realm,you,id=>far.reached.has(id) || legend.places().includes(id),(ctx,x,z)=>drawPlayer(ctx,x,z,yaw));
     $("map-title").textContent=realm.name;
-    $("map-note").textContent="You’re the white arrow. The gold circle is the ring home. Air is where the green dots are.";
+    $("map-note").textContent=realmKey(realm);
     return $("map").showModal();
   }
   drawMap($("chart"), you, world!.yaw(), surveyed, you.legend ? legend.landmarks() : [], view.omen ?? null);
@@ -1176,7 +1176,8 @@ function showResult(you: You, world: World) {
   }
 }
 
-function notice(text: string,ms=2400) {
+/** Whatever takes longer to read stays longer. */
+function notice(text: string,ms=Math.max(2400,55*text.length)) {
   statusEl.textContent = text;
   messageUntil = trailTime() + ms;
 }

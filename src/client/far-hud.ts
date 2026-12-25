@@ -179,6 +179,7 @@ export function setupFar({send,audio,realm,expect,look,item,say}: Tools) {
       label("take",parcel && (parcel.own ? "Take back your "+what : "Take the "+what+" · from "+called(parcel.name,"another hiker")));
       $("stir").hidden=!(you.role==="hiker" && !you.there && !you.cellar && atRange(you) && you.legend?.bundle.length);
       doors.draw(you);
+      outfitter.rope(you.company?.tied && you.company.part==="guest" ? called(you.company.name) : "");
       if (you.there || !you.ring || you.role!=="hiker") outfitter.leave();
       drawActs(you);
       care.watch(you,view,friend());
@@ -253,6 +254,10 @@ function overhead(you: You,view: View | null) {
 /** The nearest copy of `x`, in a world that comes round to itself. */
 export const near=(world: Realm,x: number,by: number)=>world.loops ? x+world.loops*Math.round((by-x)/world.loops) : x;
 
+const homeRing=({rings,camp}: Realm)=>[...rings].sort((a,b)=>Math.hypot(a[0]-camp.x,a[1]-camp.z)-Math.hypot(b[0]-camp.x,b[1]-camp.z))[0];
+/** What the marks on that map mean. */
+export const realmKey=(world: Realm)=>"You’re the white arrow. The gold circle by the camp is the ring home. "+(world.rings.length>1 ? "The broken one is a ring that leads on from here. " : "")+"Air is where the green dots are.";
+
 /** The map of a far world: its trails, its rings, and the places this player knows. */
 export function drawRealm(canvas: HTMLCanvasElement,world: Realm,you: You,known: (id: string) => boolean,mark: (ctx: CanvasRenderingContext2D,x: number,z: number) => void) {
   const [west,east,north,south]=world.ground as [number, number, number, number];
@@ -279,8 +284,14 @@ export function drawRealm(canvas: HTMLCanvasElement,world: Realm,you: You,known:
     name(met ? place.name : "?",x(place.at.x),z(place.at.z));
   }
   ctx.lineWidth=5;
-  ctx.strokeStyle=ctx.fillStyle="#ffb656";
-  for (const [px,pz] of world.rings) { ctx.beginPath(); ctx.arc(x(px),z(pz),12,0,7); ctx.stroke(); }
+  for (const ring of world.rings) {
+    const [px,pz]=ring, home=ring===homeRing(world);
+    ctx.strokeStyle=home ? "#ffb656" : "#cfb4ff";
+    ctx.setLineDash(home ? [] : [7,6]);
+    ctx.beginPath(); ctx.arc(x(px),z(pz),12,0,7); ctx.stroke();
+  }
+  ctx.setLineDash([]);
+  ctx.fillStyle="#ffb656";
   name("Camp",x(world.camp.x),z(world.camp.z)+54);
   if (you.there?.fallen) { ctx.fillStyle="#ff9f82"; ctx.beginPath(); ctx.arc(x(you.there.fallen.x),z(you.there.fallen.z),9,0,7); ctx.fill(); name("What you dropped",x(you.there.fallen.x),z(you.there.fallen.z)); }
   mark(ctx,x(you.x),z(you.z));

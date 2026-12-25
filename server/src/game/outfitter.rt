@@ -21,7 +21,7 @@ use super::worlds::{named, of, World};
 pub const ALWAYS: usize = 2;
 /// How many trips to each world the Outfitter remembers, and the shortest
 /// one worth telling, in milliseconds.
-const REMEMBERED: usize = 5;
+const REMEMBERED: usize = 4;
 const SHORTEST: f64 = 20_000.0;
 
 /// What the Outfitter packs for a first trip, and what they say about it.
@@ -278,6 +278,41 @@ impl Game {
         }
         if far && !told.is_empty() {
             self.notice(key, &format!("The Outfitter sent this ahead to the camp: {told}"));
+        }
+    }
+
+    /// Pack for a guest, who does not know where they are going until they are
+    /// there. It is what they took last time, if they have been there by
+    /// themselves, and else what the Outfitter would say. That is never a third
+    /// tank: they did not ask for one, and the board is for two.
+    pub fn pack_guest(&mut self, key: Key, world: &World) {
+        let Some(player) = self.player(key) else { return };
+        let (account, home) = (player.account.clone(), of(player.b.at).far.is_none());
+        if !world.far.map_or(false, |far| far.breathes) {
+            return;
+        }
+        let profile = self.profile(&account);
+        let Some(player) = self.player(key) else { return };
+        let last = profile.kits.iter().find(|(id, _)| id == world.id && profile.visits.contains_key(world.id)).map(|(_, kit)| kit.clone());
+        let kit = last.unwrap_or_else(|| advice(world.id).map_or(Vec::new(), |one| one.kit.iter().filter(|id| **id != "tank").map(|id| (*id).to_owned()).collect()));
+        let medicine = |id: &&String| item_by(id).map_or(false, |item| matches!(item.kind, Use::Medicine));
+        // Far from the counter, they keep what they have, and the kit is sent after them.
+        let kept: Vec<String> = if home { player.charms() } else { player.run.pack.clone() };
+        let wanted: Vec<String> = player.run.pack.iter().filter(medicine).filter(|_| home).cloned().chain(kit).collect();
+        // What they found already comes first.
+        let mut pack = kept.clone();
+        for id in &wanted {
+            let fuller = gather(&profile, &pack, &[id.clone()]).pack;
+            if player.run.satchel.len() <= room_beside(&fuller) {
+                pack = fuller;
+            }
+        }
+        let new: Vec<String> = chosen(&pack).iter().filter(|id| *id != "case" && !(player.run.packed(id) && !home)).filter_map(|id| item_by(id)).map(|item| item.name.to_lowercase()).collect();
+        if let Some(player) = self.player_mut(key) {
+            player.run.pack = pack;
+        }
+        if !new.is_empty() {
+            self.notice(key, &format!("The Outfitter packed for you: {}", new.join(", ")));
         }
     }
 

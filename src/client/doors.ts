@@ -59,20 +59,23 @@ export function setupDoors({send,expect,pack,look}: Tools) {
   }
 
   /** Tying on to a guide, or being one, and the stones. */
-  function choices({company,ring}: You) {
-    const doors=ring ?? [];
-    // Out on a far world there is nothing to tie on to.
-    if (!company || company.at) return stones(doors,"");
-    const {id,part,tied}=company, name=called(company.name), first=called(company.name,"The hiker beside you");
-    if (part==="guide") return tied ? [say(first+" picks the stone, and you both go"),untie()] :
-      [button("Go along with "+name,first+" has been to the end, and can take you through","F","along",()=>send({type:"tie",whom:id})),...stones(doors,"")];
-    return tied ? [...stones(doors,name),untie()] : [say("If "+name+" ties on to you, you are the guide"),...stones(doors,"")];
+  function choices({company,offers,ring}: You) {
+    const doors=ring ?? [], first=(name: string)=>called(name,"The hiker beside you");
+    if (company?.tied) return company.part==="guide" ? [say(first(company.name)+" picks the stone, and you both go. The Outfitter packs for you"),untie()] :
+      [...stones(doors,called(company.name)),untie()];
+    const guides=(offers ?? []).filter(one=>one.part==="guide"), guests=(offers ?? []).filter(one=>one.part==="guest").map(one=>called(one.name));
+    return [
+      ...guides.filter(one=>!one.taken).map(({id,name},i)=>button("Go along with "+called(name),first(name)+" has been to the end, and can take you through",i ? "" : "F","along",()=>send({type:"tie",whom:id}))),
+      ...guides.filter(one=>one.taken).map(({name})=>say(first(name)+" is a guide, and has somebody on the rope already. One at a time")),
+      ...(guests.length ? [say("If "+guests.join(" or ")+" ties on to you, you are the guide")] : []),
+      ...stones(doors,""),
+    ];
   }
 
   /** Draw what this player can do at the ring. */
   function draw(you: You) {
     now=you;
-    const box=$("doors"), doors=you.role==="hiker" ? you.ring ?? [] : [], key=JSON.stringify([doors,you.company?.at ? null : you.company]);
+    const box=$("doors"), doors=you.role==="hiker" ? you.ring ?? [] : [], key=JSON.stringify([doors,you.offers,you.company?.at ? null : you.company]);
     box.hidden=!doors.length;
     if (box.dataset.key===key) return;
     box.dataset.key=key;

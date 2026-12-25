@@ -94,7 +94,7 @@ pub enum ToTrail {
     /// Ask the Outfitter what to pack for a world, or try another kit.
     outfit(Packing),
     /// Pack this, and go through the ring.
-    setOut(Packing),
+    setOut(Leaving),
     /// Tie on to a guide beside a ring, or untie.
     tie(Tie),
     /// Do what the button of a moment says.
@@ -174,6 +174,16 @@ struct Packing {
     to: String,
     /// The ids of what to take. Without it, the last kit for that world.
     pack: Option<Vec<String>>,
+}
+
+#[derive(Schema)]
+struct Leaving {
+    /// The world on the other side.
+    to: String,
+    /// The ids of what to take.
+    pack: Vec<String>,
+    /// The page has said that nobody is on the rope any more.
+    alone: Option<bool>,
 }
 
 #[derive(Schema)]
@@ -778,6 +788,8 @@ struct You {
     /// Where the ring beside this player can lead.
     ring: Option<Vec<Door>>,
     company: Option<Company>,
+    /// Everybody at this ring who could take them along, or go with them.
+    offers: Option<Vec<Ropemate>>,
     parcels: Option<Vec<Parcel>>,
     /// What this player could plant or leave here for good.
     leaves: Option<Vec<Leavable>>,
@@ -859,7 +871,17 @@ struct Door {
 }
 
 #[derive(Schema)]
-/// Somebody to go through a ring with, or who came along.
+/// Somebody at the same ring, to tie on to, or who could tie on.
+struct Ropemate {
+    id: String,
+    name: String,
+    part: Part,
+    /// They have somebody on the rope already.
+    taken: bool,
+}
+
+#[derive(Schema)]
+/// Whoever is on the same rope, or came along.
 struct Company {
     id: String,
     name: String,

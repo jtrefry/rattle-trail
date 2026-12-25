@@ -42,6 +42,8 @@ export function setupOutfitter(send: (message: ToTrail) => void) {
   /** What somebody has just asked for, and what of that had no room. */
   let asked="", refused="";
   const count=(pack: string[] | undefined,id: string)=>pack?.filter(one=>one===id).length ?? 0;
+  /** Whoever is tied on to this player, and whoever was when the counter was last looked at. */
+  let guest="", missed="", rests=0;
 
   const named=(id: string)=>shown?.shelf.items.find(one=>one.id===id)?.name ?? (id==="tank" ? "Extra tank" : id);
   /** Ask for another kit. The counter answers with what fits. */
@@ -112,6 +114,18 @@ export function setupOutfitter(send: (message: ToTrail) => void) {
     return card;
   }
 
+  /** Who goes along. A guide whose guest has gone is asked before they leave alone. */
+  function drawRope() {
+    if (!shown) return;
+    const lost=!guest && Boolean(missed);
+    $("outfitter-rope").hidden=!guest && !lost;
+    $("outfitter-rope").textContent=guest ? guest.charAt(0).toUpperCase()+guest.slice(1)+" is on the rope, and goes with you. I pack for guests myself." : lost ? "There is nobody on the rope any more. Close this to wait for your guest." : "";
+    $("outfitter-rope").classList.toggle("over",lost);
+    $("outfitter-go").textContent=lost ? "Go alone to "+shown.name : "Step through to "+shown.name+(guest ? " with "+guest : "");
+    // A finger on its way to one question does not answer another.
+    $("outfitter-go").disabled=shown.finds>shown.room || performance.now()<rests;
+  }
+
   function draw(data: Outfit) {
     refused=asked && count(data.pack,asked)<=count(shown?.pack,asked) ? asked : "";
     asked="";
@@ -134,19 +148,18 @@ export function setupOutfitter(send: (message: ToTrail) => void) {
     const again=focus && ($("outfitter-shelf").querySelector<HTMLElement>(`[data-ware="${focus}"]`) ?? $("outfitter-shelf").querySelector<HTMLElement>(`[data-ware="${focus.replace("+","")}"]`));
     if (again) again.focus({preventScroll:true});
     $("outfitter-last").hidden=data.first || !last || JSON.stringify([...last].sort())===JSON.stringify([...data.pack].sort());
-    $("outfitter-go").disabled=over;
-    $("outfitter-go").textContent="Step through to "+data.name;
+    drawRope();
     $("outfitter-others").replaceChildren(...data.others.map(trip));
     $("outfitter-nobody").hidden=data.others.length>0;
   }
 
   $("outfitter-go").onclick=()=>{
     if (!shown) return;
-    send({type:"setOut",to:shown.to,pack:shown.pack});
+    send({type:"setOut",to:shown.to,pack:shown.pack,alone:!guest && Boolean(missed)});
     sheet.close();
   };
   $("outfitter-last").onclick=()=>{ if (last) ask(last); };
-  sheet.addEventListener("close",()=>{ shown=null; last=null; });
+  sheet.addEventListener("close",()=>{ shown=null; last=null; missed=""; });
 
   return {
     /** Go to the counter, to pack for a world. */
@@ -160,6 +173,13 @@ export function setupOutfitter(send: (message: ToTrail) => void) {
         sheet.scrollTop=0;
         $("outfitter-go").focus();
       } else if (!shown || shown.to===data.to) draw(data);
+    },
+    /** Somebody is on the rope, by this name, or nobody is. */
+    rope(name: string) {
+      if (name===guest) return;
+      if (sheet.open && !name) { missed=guest; rests=performance.now()+900; setTimeout(drawRope,1000); }
+      guest=name;
+      drawRope();
     },
     /** The ring is out of reach, or the player is through it. */
     leave() { if (sheet.open) sheet.close(); },

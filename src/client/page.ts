@@ -195,6 +195,7 @@ export interface Ids {
   "outfitter-slots": HTMLUListElement;
   "outfitter-room": HTMLParagraphElement;
   "outfitter-short": HTMLParagraphElement;
+  "outfitter-rope": HTMLParagraphElement;
   "outfitter-go": HTMLButtonElement;
   "outfitter-counter": HTMLDivElement;
   "outfitter-shelf": HTMLUListElement;

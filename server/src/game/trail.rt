@@ -285,6 +285,7 @@ impl Game {
             firsts: Vec::new(),
             empty: Dict::new(),
             ropes: Vec::new(),
+            loose: Vec::new(),
             hoses: Vec::new(),
             longest: Vec::new(),
             found: Found::new(),
@@ -858,6 +859,7 @@ impl Game {
             .map_or(Vec::new(), |player| player.encounters.iter().map(|(_, actor)| *actor).collect());
         self.players.retain(|player| player.key != key);
         self.actors.retain(|(actor, _)| !drill.contains(actor));
+        self.mind_ropes();
     }
 
     // ---- Messages ----
@@ -1052,9 +1054,21 @@ impl Game {
                 self.claim_here(key, str_in(data, "kind"), id, false);
             }
             "finish" => self.finish(key),
-            "ring" => self.pass_ring(key, str_in(data, "to")),
+            "ring" => {
+                if !self.asks_first(key) {
+                    self.pass_ring(key, str_in(data, "to"));
+                }
+            }
             "outfit" => self.outfit(key, str_in(data, "to"), kit_in(data)),
-            "setOut" => self.set_out(key, str_in(data, "to"), &kit_in(data).unwrap_or_default()),
+            "setOut" => {
+                // The page has asked them already, if it says that they go alone.
+                if data.get("alone").and_then(Value::as_bool) == Some(true) {
+                    self.goes_alone(key);
+                }
+                if !self.asks_first(key) {
+                    self.set_out(key, str_in(data, "to"), &kit_in(data).unwrap_or_default());
+                }
+            }
             "tie" => self.tie_on(key, str_in(data, "whom")),
             "play" => self.play_with(key, str_in(data, "what"), num_in(data, "value")),
             "clock" if practice => self.set_clock(str_in(data, "world"), num_in(data, "phase")),

@@ -20,7 +20,7 @@ mod tests {
     use crate::game::trail::Known;
     use crate::game::util::{dist, pt, Pt, Rng};
     use crate::game::worlds::plume::tune::Tune;
-    use crate::game::worlds::valley::{at_range, CABINS};
+    use crate::game::worlds::valley::{at_range, CABINS, FINISHES};
     use crate::game::worlds::{of, Door, World, WORLDS};
 
     /// How long a snake stays on a staff, and how fast a hiker walks where
@@ -278,9 +278,23 @@ mod tests {
         game.pick_up(1, find, at, false);
     }
 
-    /// Brew each tonic, go where it leads, and hear every story to its end.
+    /// Walk through a gate on the far side of the valley, and begin again.
+    fn cross_the_valley(game: &mut Game, account: &str) {
+        let gate = FINISHES[0];
+        stand(game, pt(gate.x - 0.2, gate.z));
+        game.now += 1000.0;
+        ask(game, &format!("{{\"type\":\"move\",\"x\":{},\"z\":{}}}", gate.x + 1.0, gate.z));
+        assert!(game.player(1).unwrap().finished, "the gate did not let them out");
+        game.leave(1);
+        game.now += 60_000.0;
+        come_in(game, 1, account);
+    }
+
+    /// Cross the valley, as everybody does first. Then brew each tonic, go
+    /// where it leads, and hear every story to its end.
     fn go_all_the_way(game: &mut Game) {
         let account = game.player(1).unwrap().account.clone();
+        cross_the_valley(game, &account);
         for tonic in &TONICS {
             for thing in tonic.needs {
                 gather(game, thing);
@@ -352,7 +366,7 @@ mod tests {
         ask(&mut game, "{\"type\":\"ring\",\"to\":\"vesper\"}");
         assert!([1, 2].iter().all(|key| of(game.player(*key).unwrap().b.at).id == "vesper"));
         // Out along the trail and back, for more than a minute.
-        for x in [20.0, 45.0, 20.0, 45.0, 20.0, 45.0, 20.0, 45.0, 20.0, 45.0, 20.0, 45.0, 12.0, 0.0] {
+        for x in [60.0, 120.0, 160.0, 120.0, 60.0, 12.0, 0.0] {
             walk_together(&mut game, x);
         }
         let home = place(&game).rings.iter().find(|ring| ring.doors.iter().any(|door| door.to == "valley")).unwrap().at;
@@ -365,11 +379,13 @@ mod tests {
         // The guest has seen it, and has still to earn the way there.
         let guest = game.profile("bb");
         assert!(guest.has_seen("vesper") && !guest.visits.contains_key("vesper") && guest.tonics.is_empty());
+        // The guide has done all that a day in the valley asks first.
+        assert!(["find", "bank", "cross"].iter().all(|deed| game.profile("aa").tally.contains_key(*deed)));
     }
 
     /// For somebody who wants to be that player in a browser. It does nothing
-    /// until `FINISHED` names an account, and `KEPT_IN` the folder with what a
-    /// practice server saved of it.
+    /// until `FINISHED` names an account, and `KEPT_IN` a folder with what a
+    /// practice server saved of it, and of nobody else.
     #[test]
     fn a_whole_journey_can_be_kept_for_a_practice_server() {
         let Ok(account) = std::env::var("FINISHED") else { return };

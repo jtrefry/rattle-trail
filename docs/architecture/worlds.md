@@ -443,18 +443,22 @@ A practice server can start at any moment of any world's year, with `TRAIL_AT="v
 
 **Guides and guests** are in `guests.rt`. Somebody who has been to the end can take one new hiker through any ring but the last.
 
-- The guest ties on (F, or the button), because nobody goes anywhere that they did not ask to go. The guide picks the stone. Walking 4 meters apart unties them.
+- The guest ties on (F, or the button), because nobody goes anywhere that they did not ask to go. The guide picks the stone. Everybody at the ring sees each guide there, and which of them has a guest already.
+- The rope reaches 8 meters from the ring. When it comes off, both are told. A guide who would then leave alone is asked first: by the counter if it is open (`alone` in `setOut`), and by the ring if not.
+- The Outfitter packs for a guest, who cannot know where the guide will go: what the advice for that world says, and never a third tank.
 - A guest gets home as everybody does, but no way back. Their visit counts under `guested` and not under `visits`, so no shortcut opens, and there is no pay for first steps. They cannot take a tonic's ingredient from there.
 - The last ring refuses a guest, even one with the vial in hand, and a guide with somebody on the rope. Its stone is not in their list.
-- Both are paid when the guest is home and the guide is still playing, if it was a walk together: a minute or more of real walking, in any air, with the guide within 25 meters for at least half of it. The most for one day is five times each, and twice for the same two people. If there is no pay, both are told why. Two tabs of one account cannot tie on to each other.
+- Both are paid when the guest is home and the guide is still playing, if it was a walk together, with the guide within 25 meters for at least half of it. A walk is a minute or more on the watch, in any air (see the longest time out), or three things that the guide has shown. A guest has been shown whatever they meet or come to for the first time while the guide is beside them. The most for one day is five times each, and twice for the same two people. If there is no pay, both are told why. Two tabs of one account cannot tie on to each other.
 - Until they have guided somebody, the journal's next step tells a hiker who has been to the end that they can.
 
-To try it, make somebody who has been to the end: `node server/tests/finished.mjs FOLDER` plays the whole journey by the game's own rules, and saves it for a practice server. The file says how.
+To try it, make somebody who has been to the end: `node server/tests/finished.mjs FOLDER` plays the whole journey by the game's own rules, and saves it for a practice server. Everybody else's records in that folder stay as they are. The file says how.
 
 **Sharing air** is in `hose.rt`, and drawn by `src/client/hose.ts`. It comes off by itself as soon as one of the two is too far away, bitten three times, a snake, or on no trip. `leave` takes it off before a player is gone, so that the giver is thanked all the same.
 
 **What players leave** for each other is in `pack.rt`, and drawn by `src/client/left.ts`. The thanks for it are in `thanks.rt`. They wait in the store until whoever left it comes back.
 
+**Where people come out:** `room_for` in `trip.rt` gives everybody who comes through a ring a place of their own, on the free side of the camp.
+
 **How many are there:** each stone shows how many people are on its world. A person in two tabs counts once, and nothing says who.
 
-**The longest time out** is in `longest.rt`: seconds on two tanks between one breath of free air and the next, and then home through a ring. Clear air is free as well, but it is no camp, so on Plume the watch waits above the fog, and goes on when the hiker is back in it. A source on the world is fair. An extra tank, a tank from somebody else, and a snake for company are not, so anything new that gives a hiker air from another player calls `lend_air` and not `fill`. The watch stops for somebody who stays within 4 meters for 30 seconds. The gauge carries the time as `out`, and in `waits` why it stands still or does not count, and the panel says both. The boards are in the journal under Camp, with the names that players have chosen, like the other boards.
+**The longest time out** is in `longest.rt`: seconds on two tanks between one breath of free air and the next, and then home through a ring. Clear air is free as well, but it is no camp, so on Plume the watch waits above the fog, and goes on when the hiker is back in it. A source on the world is fair. An extra tank, a tank from somebody else, and a snake for company are not, so anything new that gives a hiker air from another player calls `lend_air` and not `fill`. The watch needs new ground: every square of 10 meters is new on the way out, and once more on the way home, and buys 10 seconds. After 30 seconds without any, it stops until there is some. So a real walk counts whole, also a slow one, and pacing in front of the tent does not. The gauge carries the time as `out`, and in `waits` why it stands still or does not count, and the panel says both. The boards are in the journal under Camp, with the names that players have chosen, like the other boards.

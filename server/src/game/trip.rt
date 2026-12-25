@@ -12,7 +12,7 @@ use json::{FromJson, Schema, ToJson};
 use super::goods::find_by;
 use super::guests::ends_it;
 use super::health::{Trouble, Waiting};
-use super::ground::blocked;
+use super::ground::{blocked, Role};
 use super::height::Lift;
 use super::home::{known_json, number, scenes_laid, things_laid};
 use super::kit::{Felt, Shade};
@@ -215,6 +215,16 @@ fn ends_it_for(player: &Player, door: &Door) -> bool {
     player.trip.as_ref().map_or(false, |trip| trip.guide.is_some()) && named(door.to).map_or(false, ends_it)
 }
 
+/// Where people stand who came through a ring, east and south of the first of
+/// them. The tent, the lamp, and the fire are all on the other side.
+const STANDS: [(f64, f64); 20] = [
+    (0.0, 0.0), (1.5, -0.3), (-1.5, -0.3), (0.8, 1.4), (-0.8, 1.4), (2.3, 1.1), (-2.3, 1.1), (0.0, 2.8),
+    (1.6, 2.7), (-1.6, 2.7), (3.1, 2.3), (-3.1, 2.3), (0.8, 4.2), (-0.8, 4.2), (2.4, 4.0), (-2.4, 4.0),
+    (3.7, -0.3), (-3.7, -0.3), (5.2, -0.3), (-5.2, -0.3),
+];
+/// How near to somebody else nobody wants to stand.
+const ELBOWS: f64 = 1.4;
+
 /// Where somebody comes out in `world`.
 pub fn arrival(world: &World, from: &str) -> Option<Pt> {
     let back = world.rings.iter().find(|ring| ring.doors.iter().any(|door| door.to == from));
@@ -227,6 +237,24 @@ pub fn arrival(world: &World, from: &str) -> Option<Pt> {
 }
 
 impl Game {
+    /// A place for `key` at a camp where the first one stands at `first`, and
+    /// where nobody else is standing. In a great crowd it is the emptiest one.
+    pub fn room_for(&self, key: Key, first: Pt) -> Pt {
+        let mut best = (first, -1.0);
+        for (east, south) in STANDS {
+            let at = pt(first.x + east, first.z + south);
+            if !of(first).holds(at) || blocked(at, Role::Hiker) {
+                continue;
+            }
+            let near = |other: &Player| if other.key == key { f64::INFINITY } else { dist(other.b.at, at) };
+            let room = self.players.iter().map(near).fold(ELBOWS, f64::min);
+            if room > best.1 {
+                best = (at, room);
+            }
+        }
+        best.0
+    }
+
     /// Whether this ring would open for this player, and leads somewhere.
     pub fn may_open(&self, player: &Player, door: &Door) -> bool {
         self.rings_open && leads(door, self.practice) && opens(player, door)
@@ -269,9 +297,15 @@ impl Game {
             return self.notice(key, &format!("{theirs} has both hands full. Wait, or untie"));
         }
         let own = self.player(guest).map_or(false, |player| opens(player, door));
-        self.tie_on(key, "");
+        self.take_off_rope(key);
         if !self.go_through(key, here, door, None) {
             return;
+        }
+        // The guide packs at the counter, and so nobody has asked the guest.
+        // On a first trip with a tonic of their own, the bag comes packed.
+        let been = self.player(guest).map_or(false, |player| player.run.visits.contains_key(door.to));
+        if let Some(world) = named(door.to).filter(|_| been || !own) {
+            self.pack_guest(guest, world);
         }
         if own {
             self.go_through(guest, here, door, None);
@@ -301,12 +335,13 @@ impl Game {
         }
         let breathes = world.far.map_or(false, |far| far.breathes);
         self.trip_ends(key, if world.far.is_some() { world.id } else { "home" });
-        if breathes && (first || arrived) {
+        if breathes && guide.is_none() && (first || arrived) {
             self.pack_first(key, world);
         }
         if breathes {
             self.trip_begins(key, world, here.far.is_none());
         }
+        let at = self.room_for(key, at);
         let Some(player) = self.player_mut(key) else { return false };
         let tanks = player.run.pack.iter().filter(|item| *item == "tank").count() as f64;
         let before = player.trip.take();
@@ -319,8 +354,7 @@ impl Game {
             }
             _ => home = before,
         }
-        // A guest comes out beside their guide, and not inside them.
-        player.arrive(if guide.is_some() { pt(at.x + 1.4, at.z) } else { at }, now);
+        player.arrive(at, now);
         player.health.set_out(door.tonic, gentle, now);
         self.clock = true;
         if world.far.is_none() {
@@ -455,7 +489,7 @@ impl Game {
         self.margin(key, "airless");
         self.trip_ends(key, "air");
         self.fall(key, at);
-        let home = named("valley").and_then(|valley| arrival(valley, of(at).id));
+        let home = named("valley").and_then(|valley| arrival(valley, of(at).id)).map(|at| self.room_for(key, at));
         if let Some(player) = self.player_mut(key) {
             player.trip = None;
             player.arrive(home.unwrap_or(at), now);
@@ -637,6 +671,9 @@ impl Game {
         }
         if let Some(company) = self.company_json(player) {
             out.raw("company", &company);
+        }
+        if let Some(offers) = self.offers_json(player) {
+            out.raw("offers", &offers);
         }
         out.raw("parcels", &self.parcels_json(player));
         if let Some(leaves) = self.leaves_json(player) {

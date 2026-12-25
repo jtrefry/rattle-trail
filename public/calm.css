@@ -165,7 +165,7 @@
   #play.aside:has(#moment:not([hidden])) #care-acts button:nth-child(n+2) { display:none }
   #play.aside #moment { top:54px; padding:.25rem .6rem .35rem } #play.aside #moment.tale>span,#play.aside #moment .wobble { font-size:.8rem; line-height:1.3 }
   /* A friend's offer, and what stands above the stones, share a row. */
-  #doors.many .along { grid-area:1/2/2/-1 } #doors.many .along+p { grid-area:1/1/2/2 }
+  #doors.many .along:first-child { grid-area:1/2/2/-1 } #doors.many .along:first-child+p { grid-area:1/1/2/2 }
   #doors.many .along small { position:absolute; width:1px; height:1px; overflow:hidden } #doors.many p { margin:0; font-size:.82rem; align-self:center }
   #doors button { padding:4px 10px; font-size:.86rem } #doors small { font-size:.66rem }
   .toast:nth-child(n+3) { display:none }

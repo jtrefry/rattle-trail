@@ -11,6 +11,7 @@ use super::curtain::begins_here;
 use super::goods::find_by;
 use super::ground::Role;
 use super::legend::{is_night, pay, Pay};
+use super::names::someone;
 use super::out::Out;
 use super::kit::TOO_BRIGHT;
 use super::pack::ingredient_by;
@@ -687,6 +688,9 @@ impl Game {
         }
         if first {
             self.deed(key, &[("learn", 1.0)], moment.worth(), "");
+        }
+        if let (true, Kind::Life(creature, 1)) = (first, moment.kind) {
+            self.shown(key, &someone(creature));
         }
     }
 

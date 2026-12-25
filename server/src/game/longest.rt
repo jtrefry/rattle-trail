@@ -6,11 +6,11 @@
 //!
 //! The watch runs from the edge of one free air to the edge of the next, and
 //! only while the tanks are being used. So on Plume it runs in the fog, and
-//! waits while somebody is in the clear air over it. It also stops for
-//! somebody who only stands there, or a chair would win. A third tank, a
-//! friend's hose, or a tank that somebody left are all good ideas, and none
-//! of them counts here. What the world itself gives does: reading that is the
-//! whole skill.
+//! waits while somebody is in the clear air over it. It also needs new
+//! ground: a chair does not win, and nor does walking up and down in front of
+//! one. A third tank, a friend's hose, or a tank that somebody left are all
+//! good ideas, and none of them counts here. What the world itself gives
+//! does: reading that is the whole skill.
 //!
 //! The same watch knows how much of a walk a guest had, for `guests.rt`.
 
@@ -20,7 +20,7 @@ use super::legend::Profile;
 use super::names::within;
 use super::out::{array, Out};
 use super::state::{Game, Key};
-use super::util::{dist, pt, round, Pt};
+use super::util::{round, Pt};
 use super::worlds::{named, WORLDS};
 
 /// Times shorter than this, in seconds, are not worth a line.
@@ -28,10 +28,17 @@ const LEAST: f64 = 60.0;
 /// Lines kept for each world, and lines shown.
 const KEPT: usize = 50;
 const SHOWN: usize = 10;
-/// The watch stops for somebody who has stayed within this many meters for
-/// this many seconds.
-const STILL: f64 = 4.0;
+/// Ground is counted in squares of this many meters. Each new one is worth
+/// as many seconds as a slow walk over it takes.
+const SQUARE: f64 = 10.0;
+const WORTH: f64 = 10.0;
+/// The watch stops after this many seconds that brought no new ground.
 const PAUSE: f64 = 30.0;
+/// A square is new on the way out, and once more on the way home. So it can
+/// come back when this many others have been new since.
+const SINCE: usize = 6;
+/// Squares that a watch remembers. That is a walk of three kilometers.
+const REMEMBERED: usize = 300;
 
 /// The longest time somebody was out in one world on this trip.
 #[derive(Clone, Debug, PartialEq, FromJson, ToJson)]
@@ -49,25 +56,50 @@ pub struct Watch {
     /// how many of those were beside the guide who brought them.
     pub walked: f64,
     pub guided: f64,
+    /// Things and places that this guide was the first to show them.
+    pub shown: Option<f64>,
     pub bests: Vec<Best>,
     /// They had more air than two tanks at some time on this trip.
     pub helped: bool,
+    /// The square they are in.
     x: f64,
     z: f64,
+    /// The squares that were new, in the order in which they came.
+    ground: Option<Vec<(f64, f64)>>,
+    /// Seconds without new ground, less what new ground was worth.
     still: f64,
 }
 
 impl Watch {
     pub fn new(helped: bool) -> Watch {
-        Watch { seconds: 0.0, walked: 0.0, guided: 0.0, bests: Vec::new(), helped, x: 0.0, z: 0.0, still: 0.0 }
+        Watch { seconds: 0.0, walked: 0.0, guided: 0.0, shown: None, bests: Vec::new(), helped, x: 0.0, z: 0.0, ground: None, still: 0.0 }
+    }
+
+    /// Whether they get somewhere by being here, and not only to and fro.
+    fn is_new(&mut self, at: Pt) -> bool {
+        let here = ((at.x / SQUARE).floor(), (at.z / SQUARE).floor());
+        if here == (self.x, self.z) {
+            return false;
+        }
+        (self.x, self.z) = here;
+        let mut ground = self.ground.take().unwrap_or_default();
+        let new = ground.iter().filter(|square| **square == here).count() < 2 && !ground.iter().rev().take(SINCE).any(|square| *square == here);
+        if new {
+            if ground.len() >= REMEMBERED {
+                ground = ground.split_off(1.min(ground.len()));
+            }
+            ground.push(here);
+        }
+        self.ground = Some(ground);
+        new
     }
 
     /// This many more seconds went by here, away from camp.
     pub fn run(&mut self, at: Pt, seconds: f64, on_tanks: bool, guided: bool) {
-        if dist(at, pt(self.x, self.z)) > STILL {
-            (self.x, self.z, self.still) = (at.x, at.z, 0.0);
+        if self.is_new(at) {
+            self.still = (self.still - WORTH).max(0.0);
         }
-        self.still += seconds;
+        self.still = (self.still + seconds).min(PAUSE);
         if self.waits() {
             return;
         }
@@ -80,9 +112,9 @@ impl Watch {
         }
     }
 
-    /// Whether it has stopped, because they have.
+    /// Whether it has stopped, because they get nowhere.
     fn waits(&self) -> bool {
-        self.still > PAUSE
+        self.still >= PAUSE
     }
 
     /// Why the time on it does not go up, or else why it does not count. The
@@ -264,7 +296,7 @@ mod tests {
     use crate::game::state::Effect;
     use crate::game::store::{write_batch, Store};
     use crate::game::trail::Known;
-    use crate::game::util::Rng;
+    use crate::game::util::{pt, Rng};
     use crate::game::worlds::valley::RING;
     use crate::game::worlds::Air;
 
@@ -282,6 +314,11 @@ mod tests {
         game.player_mut(key).unwrap().spawn_until = 0.0;
     }
 
+    /// How far out somebody is who walks out for half of this time, and back.
+    fn there_and_back(second: i32, of: i32) -> f64 {
+        20.0 + 2.2 * f64::from(second.min(of - second))
+    }
+
     /// Out through the ring, `seconds` away from camp, and home. `between` is
     /// what happens once they are out there.
     fn outing(game: &mut Game, key: Key, seconds: i32, moving: bool, between: impl Fn(&mut Game)) -> String {
@@ -289,7 +326,7 @@ mod tests {
         game.pass_ring(key, "gray");
         for i in 0..seconds {
             game.now += 1000.0;
-            let x = if moving { 3020.0 + 5.0 * f64::from(i % 8) } else { 3020.0 };
+            let x = if moving { 3000.0 + there_and_back(i, seconds) } else { 3020.0 };
             game.player_mut(key).unwrap().b.at = pt(x, 0.0);
             game.breathe(key);
             if i == 10 {
@@ -360,7 +397,7 @@ mod tests {
         let foggy = |at: Pt| (0..50).all(|part| plume.site().unwrap().air(at, Some(plume.year * f64::from(part) / 50.0)) == Air::Foul);
         let fog = (0..400)
             .map(|i| pt(camp.x + 15.0 + 5.0 * f64::from(i % 20), camp.z - 50.0 + 5.0 * f64::from(i / 20)))
-            .find(|at| (0..6).all(|step| foggy(pt(at.x + 5.0 * f64::from(step), at.z))))
+            .find(|at| (0..20).all(|step| foggy(pt(at.x + 3.0 * f64::from(step), at.z))))
             .unwrap();
         let high = plume.rings.iter().map(|ring| ring.at).fold(camp, |a, b| if b.x > a.x { b } else { a });
         let mut game = trail(Store::memory());
@@ -379,10 +416,11 @@ mod tests {
                 game.pass_ring(1, "valley");
             }
         }
-        let mut out = |from: Pt, seconds: i32| {
+        // A walk there and back, `step` meters each second.
+        let mut out = |from: Pt, seconds: i32, step: f64| {
             for i in 0..seconds {
                 game.now += 1000.0;
-                game.player_mut(1).unwrap().b.at = pt(from.x + 5.0 * f64::from(i % 6), from.z);
+                game.player_mut(1).unwrap().b.at = pt(from.x + step * f64::from(i.min(seconds - i)), from.z);
                 game.breathe(1);
             }
             let mut view = Out::new();
@@ -391,13 +429,57 @@ mod tests {
             let clock = view.split("\"out\":").nth(1).unwrap().to_owned();
             (clock.split(',').next().unwrap().trim_end_matches('}').parse::<f64>().unwrap(), view.contains("\"waits\":\"clear\""))
         };
-        let (first, waits) = out(fog, 40);
+        let (first, waits) = out(fog, 40, 3.0);
         assert!(first >= 39.0 && !waits, "{first}");
-        assert_eq!(out(pt(high.x - 60.0, high.z), 90), (first, true));
-        let (more, waits) = out(fog, 40);
-        assert!(more >= first + 39.0 && !waits, "{more}");
+        assert_eq!(out(pt(high.x - 60.0, high.z), 90, 0.5), (first, true));
+        // Some of this ground is not new any more.
+        let (more, waits) = out(fog, 40, 3.0);
+        assert!(more >= first + 30.0 && !waits, "{more}");
         let profile = game.profile("ann");
         assert!(game.longest_json("ann", &profile).contains("\"id\":\"plume\",\"name\":\"Plume\",\"clear\":true"));
+    }
+
+    /// What a watch says after somebody has been at `at(second)` for so long.
+    fn timed(seconds: i32, at: impl Fn(f64) -> Pt) -> f64 {
+        let mut watch = Watch::new(false);
+        for second in 0..seconds {
+            watch.run(at(f64::from(second)), 1.0, true, false);
+        }
+        watch.seconds
+    }
+
+    #[test]
+    fn whoever_walks_to_and_fro_gets_nowhere() {
+        // How far they go before they turn, from wherever they begin.
+        for wide in [3.0, 5.0, 8.0] {
+            for from in 0..40 {
+                let from = 3015.0 + f64::from(from) * 0.5;
+                let pace = |second: f64| pt(from + wide * (second * 3.0 / wide * 0.5).sin().abs(), 4.0);
+                assert!(timed(240, pace) < 45.0, "{wide} from {from}: {}", timed(240, pace));
+            }
+        }
+        // Round and round a tent is no better.
+        let round_and_round = |second: f64| pt(3030.0 + 5.0 * (second * 0.6).cos(), 30.0 + 5.0 * (second * 0.6).sin());
+        assert!(timed(300, round_and_round) < LEAST, "{}", timed(300, round_and_round));
+    }
+
+    #[test]
+    fn a_real_walk_counts_all_of_it() {
+        let trail = |out: f64| pt(3012.0 + out, 0.3 * out);
+        // Out and home by the same trail, at three speeds: at a walk, at a
+        // run, and as slowly as somebody who listens at every step.
+        for (speed, seconds) in [(3.4, 240), (5.6, 200), (1.2, 280)] {
+            let half = f64::from(seconds) / 2.0;
+            let walk = |second: f64| trail(speed * second.min(2.0 * half - second));
+            assert_eq!(timed(seconds, walk), f64::from(seconds), "{speed} m a second");
+        }
+        // They stop three times, for as long as it takes to meet somebody.
+        let looks = |second: f64| trail(3.4 * ((second / 60.0).floor() * 40.0 + (second % 60.0).min(40.0)));
+        assert_eq!(timed(180, looks), 180.0);
+        // Whoever sits down has stopped, and goes on with the first new step.
+        let sits = |second: f64| trail(3.4 * (second.min(60.0) + (second - 160.0).max(0.0)));
+        let time = timed(220, sits);
+        assert!((140.0..160.0).contains(&time), "{time}");
     }
 
     #[test]

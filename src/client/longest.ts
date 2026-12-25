@@ -19,7 +19,8 @@ export function longestRules(boards: LongestBoard[]): HTMLElement[] {
   return [
     make("p","line","How long can you stay out on your two tanks, and still come home?"),
     make("p","","The watch starts when you leave the free air of a camp or a ring, and stops when you are back in it. Then go home through the ring, or nobody writes it down."),
-    make("p","","Air that you find out there is fair. A third tank is not, and nor is air from somebody else. If you stand still for half a minute, so does the watch."),
+    make("p","","Air that you find out there is fair. A third tank is not, and nor is air from somebody else."),
+    make("p","","The watch runs while you get somewhere. All ground is new on the way out, and once more on the way home. After half a minute without any, the watch stops until you walk on. Walking up and down in front of the tent is only standing still, with extra steps."),
     ...clear.map(name=>make("p","",`On ${name} the watch runs only in the fog. Clear air is free, so it waits while you are up there, and goes on when you come down.`)),
   ];
 }

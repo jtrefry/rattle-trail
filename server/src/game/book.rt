@@ -314,6 +314,7 @@ impl Game {
             self.keep_profile(&account, &profile);
             self.found_place(name);
             self.deed(key, &[("landmark", 1.0)], pay(40.0, 10.0), &format!("Discovered {}", within(place.name)));
+            self.shown(key, &within(place.name));
         }
     }
 
