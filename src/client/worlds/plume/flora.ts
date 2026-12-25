@@ -3,7 +3,7 @@
 
 // Trees as tall as towers, and everything that holds on to them.
 import * as THREE from "three";
-import { blades, leaves } from "../cover.ts";
+import { blades, frond, leaves } from "../cover.ts";
 import { hills, noise, rise, speck } from "../painter.ts";
 import type { Cover, Model } from "../painter.ts";
 import { foliage, limb, lump, matte, painted, put, rock, weld } from "../props.ts";
@@ -128,26 +128,6 @@ const trunk=(seed: number): Model=>model(tree=>{
     put(tree,limb(path,.17,.06,4,26),matte(0x5d6a30)).castShadow=false;
   }
 });
-
-/** A frond with leaflets in pairs, as a fern has. It rises, bows, and hangs. */
-function frond(long: number,high: number,wide: number,pairs: number,dark: number,bright: number): THREE.BufferGeometry {
-  const spots: number[]=[], ways: number[]=[], shades: number[]=[], faces: number[]=[], low=new THREE.Color(dark), tip=new THREE.Color(bright), shade=new THREE.Color();
-  const along=(t: number)=>[long*(t*.55+.45*t*t),high*(1.9*t-1.15*t*t)] as const;
-  for (let i=0;i<pairs;i++) for (const side of [-1,1]) {
-    const t=.12+.88*i/pairs, [z,y]=along(t), [nz,ny]=along(t+1.05/pairs), out=wide*Math.sin(Math.PI*Math.min(1,t*.85+.14)), first=spots.length/3;
-    spots.push(0,y,z, 0,ny,nz, side*out,y-.22*out,z+.55*out);
-    ways.push(-side*.25,1,-.2, -side*.25,1,-.2, side*.25,1,.1);
-    for (const k of [.1,.25,1]) { shade.copy(low).lerp(tip,Math.min(1,.7*k+.3*t)); shades.push(shade.r,shade.g,shade.b); }
-    faces.push(first,first+1,first+2);
-  }
-  const shape=new THREE.BufferGeometry();
-  shape.setAttribute("position",new THREE.Float32BufferAttribute(spots,3));
-  shape.setAttribute("normal",new THREE.Float32BufferAttribute(ways,3));
-  shape.setAttribute("color",new THREE.Float32BufferAttribute(shades,3));
-  shape.setIndex(faces);
-  shape.normalizeNormals();
-  return shape;
-}
 
 const leafy=painted({side:TWO,roughness:.7});
 const FERNS=[[0x2c4a1c,0x8fb84a,.95,.62,.26,9],[0x24401e,0x6fa044,1.3,.9,.2,11],[0x3f4a1c,0xc0b04a,.7,.42,.3,7]] as const;

@@ -7,15 +7,15 @@
 import * as THREE from "three";
 import { hills, noise, rise, speck } from "../painter.ts";
 import type { Now, Painter, Stage } from "../painter.ts";
-import { matte, put, skyline } from "../props.ts";
+import { matte, put } from "../props.ts";
 import { finds } from "./finds.ts";
 import { clink, hauler, mound, ping } from "./life.ts";
-import { follow, isFrozen, LAKE, lakeSheet, lakeward, season, snowfield, SPRING, STAIR, untilBreak, X } from "./seasons.ts";
+import { follow, isFrozen, LAKE, lakeSheet, lakeward, season, snowfield, SPRING, STAIR, SUN, tarnward, untilBreak, X } from "./seasons.ts";
+import { cover, leafy } from "./land.ts";
+import { skies } from "./sky.ts";
 import { airBlock, models, snowHouse } from "./things.ts";
 
 const PIT=15, FLOOR=5, DOWN=4.5, LAYERS=7;
-/** The sun does not set here. It only comes and goes. */
-const SUN=new THREE.Vector3(-.5,.55,.62).normalize();
 
 /** How far down the Blue Stair somebody is: 0 at the rim, 1 on its floor. */
 const under=(x: number,z: number)=>THREE.MathUtils.clamp((PIT-Math.hypot(x-STAIR.x,z-STAIR.z))/(PIT-FLOOR),0,1);
@@ -27,7 +27,9 @@ function height(x: number,z: number) {
   // Flat wherever somebody has to stand still, and level at the shore.
   const calm=rise(5,18,Math.hypot(x-X,z))*rise(1,1.45,lakeward(x,z))*rise(9,20,Math.hypot(x-SPRING.x,z-SPRING.z))
     *rise(PIT,PIT+16,Math.hypot(x-STAIR.x,z-STAIR.z))*rise(11,22,Math.hypot(x-X-288,z-54))*rise(6,26,Math.hypot(x-X-416,z+20));
-  return roll*calm;
+  // The tarn lies in a level hollow of its own.
+  const tarn=tarnward(x,z);
+  return roll*calm*rise(1.1,2,tarn)-.6*(1-rise(.72,1.12,tarn));
 }
 
 const GRASS=new THREE.Color(0x5f8145), MOSS=new THREE.Color(0x8a9f56), EARTH=new THREE.Color(0x6a5638);
@@ -57,7 +59,7 @@ const palette=(winter: number,summer: number,gold: number)=>{
   const [cold,warm,late,out]=[winter,summer,gold,0].map(hex=>new THREE.Color(hex)) as [THREE.Color, THREE.Color, THREE.Color, THREE.Color];
   return ()=>out.copy(warm).lerp(late,rise(38,43,season.minute)).lerp(cold,season.snow.value);
 };
-const sunTone=palette(0xf4f1ff,0xfff0cc,0xffc87a), skyTone=palette(0x6fa3dc,0x2f86d8,0x6f86b4), rimTone=palette(0xcfe3f5,0xcde6ea,0xf0c890), bounceTone=palette(0xb9cce0,0x6f9440,0x9a7a40);
+const sunTone=palette(0xffeeda,0xfff0cc,0xffc87a), skyTone=palette(0x3d78c4,0x2f86d8,0x6f86b4), rimTone=palette(0xc2d8ef,0xcde6ea,0xf0c890), bounceTone=palette(0xb9cce0,0x6f9440,0x9a7a40);
 const mix=THREE.MathUtils.lerp;
 
 export const thaw: Painter={
@@ -67,14 +69,15 @@ export const thaw: Painter={
     follow(now);
     const {light,snow:{value:snow}}=season;
     return {
-      sun:sunTone(),strength:1.7+.9*light,from:[30*SUN.x,30*SUN.y,30*SUN.z],
+      sun:sunTone(),strength:1.9+1.1*light,from:[30*SUN.x,30*SUN.y,30*SUN.z],
       sky:skyTone(),horizon:rimTone(),
-      fill:mix(1.05,1.25,snow),bounce:bounceTone(),
+      fill:mix(1.05,1,snow),bounce:bounceTone(),
       // The air is full of small ice in winter.
       haze:[mix(40,16,snow),mix(140,98,snow)],
     };
   },
   models,
+  cover:cover(),
   source:airBlock,
   camp:snowHouse,
   creatures:{hauler,clink,mound},
@@ -86,16 +89,9 @@ export const thaw: Painter={
 };
 
 function build(stage: Stage) {
-  const {sky,group,sound}=stage;
+  const {group,sound}=stage;
   const snow=snowfield(stage), lake=lakeSheet(stage);
-  const ridge=skyline(24,57,1.6);
-  sky.add(ridge);
-  // It looks two thirds wider in summer than in winter, because it is that much nearer.
-  const disc=new THREE.Mesh(new THREE.CircleGeometry(4,40),new THREE.MeshBasicMaterial({color:0xfffbea,fog:false,depthWrite:false,depthTest:false,toneMapped:false}));
-  disc.renderOrder=-18;
-  disc.position.copy(SUN).multiplyScalar(140);
-  disc.lookAt(0,0,0);
-  sky.add(disc);
+  const heavens=skies(stage), green=new THREE.Color(0xffffff), gold=new THREE.Color(1.9,1.05,.42);
   const wheels=tracks(stage);
   const falls=blueStair(stage), dust=glitter(group), steam=mist(group);
   // Whoever is in the kettle.
@@ -107,8 +103,9 @@ function build(stage: Stage) {
   return (now: Now)=>{
     snow(now.focus);
     lake();
-    ridge.material.color.copy(rimTone()).lerp(skyTone(),.35);
-    disc.scale.setScalar(Math.sqrt(season.light/.905));
+    heavens(now);
+    // Larches are the only needle trees that turn.
+    leafy.color.copy(green).lerp(gold,rise(38,42,season.minute));
     falls(now);
     wheels.visible=season.snow.value>.9;
     dust(now);

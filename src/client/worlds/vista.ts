@@ -23,15 +23,21 @@ export interface Range {
   kind: "hills" | "mesas" | "peaks";
   /** Its color, as a share of the horizon's: 1 is lost in the haze, and 0 is black. */
   shade: number;
-  /** From 0 to 1, how much of its top is snow. */
-  snow?: number;
+  /** How far down the snow comes: none at 0, and all of it at 1. It may change with the season. */
+  snow?: { value: number };
   /** Lower toward one side, in radians from north, so that something can be seen there. */
   gap?: number;
 }
 
+/** The outline of up to four ranges, for water to have in it: how steeply somebody must look up to see over each. */
+export interface Outline { line: THREE.DataTexture; shades: THREE.Vector4 }
+const TURNS=1024;
+
 /** Several ranges, one behind the other, the farthest first. They belong in the sky. */
-export function ranges(sky: THREE.Object3D,air: Air,all: Range[]) {
-  all.forEach(({seed,high,kind,shade,snow=0,gap},order)=>{
+export function ranges(sky: THREE.Object3D,air: Air,all: Range[]): Outline {
+  const slopes=new Float32Array(4*TURNS), shades=new THREE.Vector4();
+  all.forEach(({seed,high,kind,shade,snow={value:0},gap},order)=>{
+    shades.setComponent(order,shade);
     const around=kind==="hills" ? 240 : 720, points: number[]=[], tops: number[]=[], faces: number[]=[];
     for (let i=0;i<=around;i++) {
       const turn=2*Math.PI*i/around, x=Math.sin(turn), z=-Math.cos(turn);
@@ -58,17 +64,21 @@ export function ranges(sky: THREE.Object3D,air: Air,all: Range[]) {
     shape.setAttribute("tall",new THREE.Float32BufferAttribute(tops,1));
     shape.setIndex(faces);
     const mesh=new THREE.Mesh(shape,new THREE.ShaderMaterial({
-      side:THREE.DoubleSide,depthWrite:false,depthTest:false,uniforms:{top:air.top,low:air.low,shade:{value:shade},snow:{value:snow},high:{value:high}},
+      side:THREE.DoubleSide,depthWrite:false,depthTest:false,uniforms:{top:air.top,low:air.low,shade:{value:shade},snow,high:{value:high},rugged:{value:kind==="peaks" ? 1 : 0}},
       vertexShader:"attribute float tall;varying float up,crest;varying vec3 at;void main(){up=position.y;crest=tall;at=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
-      fragmentShader:`uniform vec3 top,low;uniform float shade,snow,high;varying float up,crest;varying vec3 at;
+      fragmentShader:`uniform vec3 top,low;uniform float shade,snow,high,rugged;varying float up,crest;varying vec3 at;
         float hash(vec2 p){return fract(sin(dot(p,vec2(12.99,78.23)))*4375.5);}
         float soft(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);}
         void main(){
           // Haze gathers at its foot. Gullies run down its face.
           float gully=soft(vec2(atan(at.x,at.z)*90.,up*.35)), foot=1.-smoothstep(-2.,high*.55,up);
           vec3 color=mix(low*shade,top*.8,.22)*(.86+.28*gully);
-          float cap=smoothstep(.5,.62,up/high+.3*(gully-.5))*snow;
-          color=mix(color,mix(low,vec3(1.),.45),cap*(.6+.4*gully));
+          // Snow comes down the gullies first. One side of each ridge has the sun.
+          float line=1.02-1.1*snow,cap=smoothstep(line,line+.1,up/high+.3*(gully-.5))*step(.001,snow);
+          vec2 face=vec2(atan(at.x,at.z)*34.+up*.22,up*.16);
+          float lit=smoothstep(-.12,.16,soft(face)-soft(face+vec2(.7,.25))+.4*(soft(face*3.1)-soft(face*3.1+vec2(.7,.25))));
+          color*=mix(1.,.78+.4*lit,rugged);
+          color=mix(color,mix(mix(top,low,.55)*.92,mix(low,vec3(1.),.7),mix(.6,lit,rugged)),cap*.94);
           gl_FragColor=vec4(mix(color,low,foot*.72),1.);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
@@ -77,7 +87,12 @@ export function ranges(sky: THREE.Object3D,air: Air,all: Range[]) {
     mesh.renderOrder=-17+order/10;
     mesh.frustumCulled=false;
     sky.add(mesh);
+    for (let i=0;i<TURNS;i++) slopes[4*i+order]=points[6*Math.round(i*around/TURNS)+4]!/140;
   });
+  const line=new THREE.DataTexture(slopes,TURNS,1,THREE.RGBAFormat,THREE.FloatType);
+  line.wrapS=THREE.RepeatWrapping;
+  line.needsUpdate=true;
+  return {line,shades};
 }
 
 // ---- Still water ----
@@ -90,6 +105,8 @@ export interface Pool {
   /** How rough it is: 0 is a mirror. */
   rough: number;
   air: Air;
+  /** What stands behind it. */
+  land?: Outline;
   /**
    * What stands in the sky, in GLSL: `vec3 heavens(vec3 from, vec3 way, vec3 color)`
    * gives the color seen from a point on the water along a line. Without it there is only sky.
@@ -99,7 +116,7 @@ export interface Pool {
 }
 
 /** Water with the sky in it. It draws nothing twice: the sky is worked out for each line of sight. */
-export function pool(height: Painter["height"],{west,east,north,south,level,deep,rough,air,heavens,uniforms={}}: Pool) {
+export function pool(height: Painter["height"],{west,east,north,south,level,deep,rough,air,land,heavens,uniforms={}}: Pool) {
   const cell=1.5, across=Math.ceil((east-west)/cell), down=Math.ceil((south-north)/cell), spots: number[]=[], depths: number[]=[], faces: number[]=[];
   for (let j=0;j<=down;j++) for (let i=0;i<=across;i++) {
     const x=west+i*cell, z=north+j*cell;
@@ -110,14 +127,14 @@ export function pool(height: Painter["height"],{west,east,north,south,level,deep
     const a=j*(across+1)+i, b=a+across+1;
     if (Math.max(depths[a]!,depths[a+1]!,depths[b]!,depths[b+1]!)>0) faces.push(a,b,a+1, b,b+1,a+1);
   }
-  const shape=new THREE.BufferGeometry(), time={value:0};
+  const shape=new THREE.BufferGeometry(), time={value:0}, chop={value:rough};
   shape.setAttribute("position",new THREE.Float32BufferAttribute(spots,3));
   shape.setAttribute("depth",new THREE.Float32BufferAttribute(depths,1));
   shape.setIndex(faces);
   const mesh=new THREE.Mesh(shape,new THREE.ShaderMaterial({
-    transparent:true,depthWrite:false,uniforms:{...uniforms,top:air.top,low:air.low,haze:air.haze,time,deep:{value:new THREE.Color(deep)},chop:{value:rough}},
+    transparent:true,depthWrite:false,uniforms:{...uniforms,top:air.top,low:air.low,haze:air.haze,time,deep:{value:new THREE.Color(deep)},chop,outline:{value:land?.line ?? null},shades:{value:land?.shades ?? new THREE.Vector4()}},
     vertexShader:"attribute float depth;varying float under;varying vec3 at;varying vec2 flatAt;void main(){under=depth;flatAt=position.xz;vec4 w=modelMatrix*vec4(position,1.);at=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}",
-    fragmentShader:`uniform vec3 top,low,deep;uniform vec2 haze;uniform float time,chop;varying float under;varying vec3 at;varying vec2 flatAt;
+    fragmentShader:`uniform vec3 top,low,deep;uniform vec2 haze;uniform float time,chop;uniform highp sampler2D outline;uniform vec4 shades;varying float under;varying vec3 at;varying vec2 flatAt;
       float hash(vec2 p){return fract(sin(dot(p,vec2(12.99,78.23)))*4375.5);}
       float soft(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);}
       ${heavens ?? "vec3 heavens(vec3 from,vec3 way,vec3 color){return color;}"}
@@ -131,6 +148,8 @@ export function pool(height: Painter["height"],{west,east,north,south,level,deep
         vec3 way=reflect(look,normalize(vec3(slope.x,1.,slope.y)));
         way.y=abs(way.y);
         vec3 color=heavens(at,way,mix(low,top,smoothstep(.02,.62,way.y)));
+        ${land ? `vec4 over=texture2D(outline,vec2(atan(way.x,-way.z)/6.28318,.5))-way.y/max(.001,length(way.xz));
+        for (int i=0;i<4;i++) if (shades[i]>0.) color=mix(color,mix(low*shades[i],top*.8,.2),smoothstep(0.,.006,over[i]));` : ""}
         // The more steeply somebody looks down, the more they see of the water.
         float glance=.12+.88*pow(1.-clamp(-look.y,0.,1.),4.);
         color=mix(deep*(low+top)*.7,color,glance);
@@ -142,7 +161,7 @@ export function pool(height: Painter["height"],{west,east,north,south,level,deep
   }));
   mesh.position.set(west,level,north);
   mesh.renderOrder=1;
-  return {mesh,flow(seconds: number) { time.value=seconds; }};
+  return {mesh,rough:chop,flow(seconds: number) { time.value=seconds; }};
 }
 
 /** A great arch of stone, from (0, 0, -wide) to (0, 0, wide). */

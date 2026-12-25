@@ -7,10 +7,17 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { hills, noise, rise } from "../painter.ts";
 import type { Now, Stage } from "../painter.ts";
+import { grain } from "../props.ts";
 
 /** The server's middle of Thaw. */
 export const X=12000;
 export const LAKE={x:X+148,z:-16}, STAIR={x:X-290,z:-40}, SPRING={x:X-136,z:36};
+/** A small lake left behind by the ice, between the ring and the sun. */
+export const TARN={x:X-31,z:-30,level:-.2};
+/** How far out in it a point is: 0 in the middle, 1 at the shore. */
+export const tarnward=(x: number,z: number)=>Math.hypot((x-TARN.x)/21,(z-TARN.z)/11.5)+.14*noise(x/5,z/5);
+/** The sun does not set here. It only comes and goes. It stands in the northwest. */
+export const SUN=new THREE.Vector3(-.79,.41,-.46).normalize();
 /** The minute of the year when the ice goes, and when it is back. `frozen` in thaw.rt has the same two. */
 const YEAR=47, BREAK=23, FREEZE=45;
 
@@ -68,6 +75,8 @@ export function grows(by: { value: number },look: THREE.MeshStandardMaterialPara
 export function bunch(parts: [shape: THREE.BufferGeometry, color: number][]): THREE.BufferGeometry {
   return mergeGeometries(parts.map(([shape,color])=>{
     const plain=shape.index ? shape.toNonIndexed() : shape, {r,g,b}=new THREE.Color(color);
+    // Some shapes come with a place for a picture, and some do not. None here has one.
+    plain.deleteAttribute("uv");
     const shades=new Float32Array(plain.attributes.position!.count*3);
     for (let i=0;i<shades.length;i+=3) shades.set([r,g,b],i);
     plain.setAttribute("color",new THREE.BufferAttribute(shades,3));
@@ -104,16 +113,25 @@ export function snowfield({group,height,realm}: Stage) {
       float away=99.;
       for (int i=0;i<${trails.length};i++) { vec2 a=trails[i].xy, b=trails[i].zw-a; away=min(away,length(p-a-b*clamp(dot(p-a,b)/dot(b,b),0.,1.))); }
       return 1.-smoothstep(.6,1.5,away+.16*sin(p.x*2.6+p.y));
-    }\n`;
-  const material=located(new THREE.MeshStandardMaterial({roughness:.82,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1}),{snow:season.snow,trails:{value:trails}},head,`
+    }
+    uniform sampler2D grain;
+    float hash(vec2 p) { return fract(sin(dot(p,vec2(12.99,78.23)))*4375.5); }
+    float soft(vec2 p) { vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y); }
+    float carved(vec2 p) { vec2 q=vec2(p.x*.5+p.y*.86,p.x*.86-p.y*.5); float s=soft(q*vec2(.35,1.3)+soft(q*.4)*2.); return abs(fract(s*3.)-.35)*.5+.5*soft(q*vec2(1.1,3.2)); }\n`;
+  const material=located(new THREE.MeshStandardMaterial({roughness:.82,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1}),{snow:season.snow,trails:{value:trails},grain:{value:grain()}},head,`
     float ragged=late+.05*sin(spot.x*1.9+2.*sin(spot.z*1.3))*sin(spot.z*2.3);
     float left=snow-ragged;
     if (left<=0.) discard;
     float path=beaten(spot.xz);
-    // The wind draws small waves across it.
-    float wave=sin(spot.x*1.1+spot.z*2.4+3.*sin(spot.z*.23)+2.*sin(spot.x*.31));
-    diffuseColor.rgb=mix(vec3(.90,.94,.99),vec3(1.,1.,1.),.5+.5*wave);
-    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.52,.62,.74),.75*path);
+    // The wind cuts it into long low steps, steep on the side it comes from. They catch the sun, or stand in their own shadow.
+    float cut=carved(spot.xz),lean=cut-carved(spot.xz+vec2(-.16,-.09)),far=1.-smoothstep(20.,60.,length(vViewPosition));
+    float crisp=.5*(texture2D(grain,spot.xz*.35).r+texture2D(grain,spot.xz*1.9).r)-.5;
+    diffuseColor.rgb=mix(vec3(.70,.82,.97),vec3(1.,.985,.96),clamp(.62+2.6*lean*(.35+.65*far)+.5*crisp*far,0.,1.));
+    // Here and there one flat crystal looks straight at you.
+    vec2 grit=floor(spot.xz*34.);
+    float wink=fract(sin(dot(grit,vec2(12.99,78.23)))*4375.5+dot(cameraPosition.xz,vec2(.31,.27)));
+    diffuseColor.rgb+=1.6*step(.9965,wink)*far;
+    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.50,.62,.78)*(1.+.7*crisp),.75*path);
     // Wet at the edge.
     diffuseColor.rgb*=mix(.72,1.,smoothstep(0.,.05,left));`,"attribute float lasts;\n","late=lasts;");
   const mesh=new THREE.Mesh(shape,material);
@@ -146,7 +164,7 @@ function melts(x: number,z: number) {
   const spring=Math.min(1,Math.hypot(x-LAKE.x,z-LAKE.z)/340);
   const day=THREE.MathUtils.clamp(.78-.5*spring+.42*hills(x/8,z/8,3),.04,.93);
   // The wind keeps the ice clear, and the spring keeps its bank green.
-  const bare=Math.max(1-rise(1,1.1,lakeward(x,z)),1-rise(13.5,15.5,Math.hypot(x-STAIR.x,z-STAIR.z)),1-rise(11,19,Math.hypot(x-SPRING.x,z-SPRING.z)+4*noise(x/5,z/5)));
+  const bare=Math.max(1-rise(1,1.1,lakeward(x,z)),1-rise(.9,1.02,tarnward(x,z)),1-rise(13.5,15.5,Math.hypot(x-STAIR.x,z-STAIR.z)),1-rise(11,19,Math.hypot(x-SPRING.x,z-SPRING.z)+4*noise(x/5,z/5)));
   return day+(2.2-day)*bare;
 }
 

@@ -5,13 +5,12 @@
 // with `grows`, and comes and goes without being asked.
 import * as THREE from "three";
 import { faceWest, speck } from "../painter.ts";
-import type { Source } from "../painter.ts";
+import type { Painter, Source } from "../painter.ts";
 import { lump, matte, put } from "../props.ts";
+import { plants } from "./land.ts";
 import { bunch, grows, isFrozen, season } from "./seasons.ts";
 
-const SNOW=0xeef5fc, WOOD=0x6b4e38, STONE=0x7b8088, ICE=0xb5dcee, OLD_ICE=0x7db9d8;
-const snowy=grows(season.snow,{color:SNOW,roughness:.8});
-const leafy=grows(season.bloom,{vertexColors:true,side:THREE.DoubleSide},.35);
+const WOOD=0x6b4e38, STONE=0x7b8088;
 const ice=(color: number,opacity=.88)=>matte(color,{roughness:.12,transparent:true,opacity,emissive:0x123c5c,emissiveIntensity:.3});
 
 /** One flower: a stem, some leaves, and a head of petals that looks at the sun. */
@@ -32,70 +31,8 @@ function soft(group: THREE.Group,shape: THREE.BufferGeometry,material: THREE.Mat
   return mesh;
 }
 
-export const models: Record<string, () => THREE.Object3D>={
-  larch() {
-    const tree=new THREE.Group(), needles: [THREE.BufferGeometry, number][]=[], load: THREE.BufferGeometry[]=[];
-    put(tree,new THREE.CylinderGeometry(.05,.24,6.4,8),matte(WOOD),0,3.2,0);
-    for (let i=0;i<15;i++) {
-      const up=1.7+.31*i, long=2.1-.115*i, turn=i*2.4;
-      const branch=put(tree,new THREE.CylinderGeometry(.015,.05,long,5),matte(WOOD),.45*long*Math.sin(turn),up-.06*long,.45*long*Math.cos(turn));
-      branch.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),new THREE.Vector3(Math.sin(turn),-.14,Math.cos(turn)).normalize());
-      const x=.6*long*Math.sin(turn), z=.6*long*Math.cos(turn);
-      needles.push([lump(.44*long,i+3,.4,1).scale(1,.42,1).translate(x,up-.12,z),i%3 ? 0x7fae45 : 0x98bf52]);
-      load.push(new THREE.IcosahedronGeometry(.26*long,1).scale(1,.24,1).translate(x*.9,up+.03,z*.9));
-    }
-    put(tree,bunch(needles),leafy).castShadow=false;
-    put(tree,bunch(load.map(one=>[one,SNOW])),grows(season.snow,{vertexColors:true})).castShadow=false;
-    return tree;
-  },
-  boulder() {
-    const one=new THREE.Group();
-    put(one,lump(1,5,.3),matte(STONE),0,.35,0).scale.set(1.1,.95,.95);
-    put(one,lump(.86,6,.15).scale(1.05,.35,.92).translate(0,1.02,0),snowy);
-    return one;
-  },
-  "giant-flower"() {
-    const one=new THREE.Group();
-    soft(one,bunch([
-      ...flower(0,0,2.7,1.25,0xef6f5e,7),...flower(.5,.35,2.1,1,0xf3a7c4,6),...flower(-.45,.3,1.6,.9,0xf7e3a1,6),
-      ...[0,1,2,3].map((i): [THREE.BufferGeometry, number]=>[new THREE.CircleGeometry(.5,6).scale(.4,1.3,1).translate(0,.6,0).rotateX(.7).rotateY(i*1.6),0x5f9440]),
-    ]),leafy);
-    return one;
-  },
-  flowers() {
-    const one=new THREE.Group(), colors=[0xf4f0ff,0xe2679a,0xf5cf4b,0x7f7be0];
-    soft(one,bunch(colors.flatMap((color,i)=>flower(.42*Math.sin(i*2.1),.42*Math.cos(i*2.1),.3+.14*speck(i,4),.42,color,4))),leafy);
-    return one;
-  },
-  fern() {
-    const one=new THREE.Group();
-    // The spring keeps these green all year.
-    const fronds=Array.from({length:7},(_,i): [THREE.BufferGeometry, number]=>[new THREE.CircleGeometry(.4,5).scale(.3,1.3,1).translate(0,.45,0).rotateX(.75).rotateY(i*.9),i%2 ? 0x3f8a4a : 0x5da552]);
-    soft(one,bunch(fronds),matte(0xffffff,{vertexColors:true,side:THREE.DoubleSide}));
-    return one;
-  },
-  seedhead() {
-    const one=new THREE.Group(), stalks: [THREE.BufferGeometry, number][]=[];
-    for (let i=0;i<4;i++) {
-      const x=.2*Math.sin(i*2.4), z=.2*Math.cos(i*2.4), tall=.6+.4*speck(i,8);
-      stalks.push([new THREE.CylinderGeometry(.01,.016,tall,3,1,true).translate(x,tall/2,z),0x8a6b45],[new THREE.IcosahedronGeometry(.06,0).translate(x,tall,z),0x6e4a2c]);
-    }
-    soft(one,bunch(stalks),matte(0xffffff,{vertexColors:true}));
-    return one;
-  },
-  drift() {
-    const one=new THREE.Group();
-    put(one,lump(1.6,12,.18,3).scale(1.5,.3,.8),snowy).castShadow=false;
-    return faceWest(one);
-  },
-  "blue-ice"() {
-    const one=new THREE.Group();
-    for (let i=0;i<4;i++) {
-      const tall=1.2+1.9*speck(i,2), turn=i*2.2, slab=put(one,lump(.62,i+90,.2,1).scale(1,tall,.8),ice(i%2 ? ICE : OLD_ICE,.93),.55*Math.sin(turn),tall*.4,.55*Math.cos(turn));
-      slab.rotation.set(.2*Math.cos(turn),i,-.2*Math.sin(turn));
-    }
-    return one;
-  },
+export const models: Painter["models"]={
+  ...plants,
   "oldest-ice"() {
     const one=new THREE.Group();
     put(one,lump(.75,33,.22),ice(0x1c5f9c,.8),0,.35,0).scale.set(1.25,.9,1);

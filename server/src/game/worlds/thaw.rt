@@ -384,6 +384,9 @@ pub fn things() -> Vec<Thing> {
         thing("kettle", KETTLE, 0.0),
         thing("flat-stone", at(392.0, 8.0), 0.0),
         thing("first-flower", FIRST_FLOWER, 0.0),
+        // Two old larches, one on each side of the tarn.
+        Thing { size: 1.5, ..thing("larch", at(-22.0, -47.0), 0.6) },
+        Thing { size: 1.35, ..thing("larch", at(-58.0, -23.0), 0.5) },
     ];
     out.extend(CUPS.iter().map(|at| thing("cup", *at, 0.0)));
     let keep = keep();
@@ -407,6 +410,8 @@ pub fn things() -> Vec<Thing> {
 /// Where nothing may grow: every place somebody has to stand.
 fn keep() -> Vec<Pt> {
     let mut out = vec![CAMP, at(0.0, -6.0), FAR_RING, SPRING, STAIR, BEDS, at(284.0, 44.0), at(290.0, 56.0), at(298.0, 66.0), at(286.0, 66.0)];
+    // The tarn by the ring, and the view across it to the glacier.
+    out.extend((0..7).flat_map(|row| (0..4).map(move |step| at(-10.0 - 9.0 * f64::from(row), -14.0 - 5.0 * f64::from(row) - 6.0 * f64::from(step) + 6.0))));
     // The steps of the Blue Stair, and the whole way of the mound.
     out.extend((0..12).map(|i| (f64::from(i) * PI / 6.0).sin_cos()).map(|(z, x)| at(-290.0 + 9.0 * x, -40.0 + 9.0 * z)));
     out.extend((0..5).map(|i| mound(f64::from(i) / 4.0)));

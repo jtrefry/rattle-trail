@@ -70,7 +70,7 @@ export function growCover(layers: Cover[],height: Painter["height"],onTrail: (x:
       known.set(key,one);
       return one;
     }
-    return {kinds,known,sprout,apart,reach,most};
+    return {kinds,known,sprout,apart,reach,most,grown:one.grown,out:true};
   });
 
   const matrix=new THREE.Matrix4(), turn=new THREE.Quaternion(), up=new THREE.Vector3(0,1,0), spot=new THREE.Vector3(), size=new THREE.Vector3(), tint=new THREE.Color();
@@ -81,12 +81,16 @@ export function growCover(layers: Cover[],height: Painter["height"],onTrail: (x:
     follow({focus,time}: Now,sight: Sight,turned: boolean) {
       breeze.value=time;
       middle.value.copy(focus);
-      if (Math.hypot(focus.x-x,focus.z-z)<STEP) {
-        if (turned) for (const {kinds} of all) for (const {herd} of kinds) herd.show(sight);
-        return;
+      const stays=Math.hypot(focus.x-x,focus.z-z)<STEP;
+      for (const layer of all) {
+        // Out of season it is nothing, and nothing is quick to draw.
+        const out=!layer.grown || layer.grown.value>.02, changed=out!==layer.out;
+        layer.out=out;
+        if (stays && (turned || changed)) for (const {mesh,herd} of layer.kinds) if (out) herd.show(sight); else mesh.visible=false;
       }
+      if (stays) return;
       x=focus.x; z=focus.z;
-      for (const {kinds,known,sprout,apart,reach,most} of all) {
+      for (const {kinds,known,sprout,apart,reach,most,out} of all) {
         const counts=kinds.map(()=>0), wide=reach+STEP;
         if (known.size>most*12) known.clear();
         for (let i=Math.floor((x-wide)/apart);i<=(x+wide)/apart;i++) for (let j=Math.floor((z-wide)/apart);j<=(z+wide)/apart;j++) {
@@ -98,7 +102,7 @@ export function growCover(layers: Cover[],height: Painter["height"],onTrail: (x:
           mesh.geometry.attributes.seen!.setX(n,one.seen);
           mesh.setColorAt(n,tint.setRGB(.82+.36*one.tint,.84+.3*one.tint,.86+.22*(1-one.tint)));
         }
-        kinds.forEach(({herd},k)=>{ herd.settle(counts[k]!); herd.show(sight); });
+        kinds.forEach(({mesh,herd},k)=>{ herd.settle(counts[k]!); if (out) herd.show(sight); else mesh.visible=false; });
       }
     },
   };
@@ -165,6 +169,20 @@ export function leaves({count,long,wide,rise,from=0,to=from,root,tip,belly=.45,o
       shades.push(shade.r,shade.g,shade.b);
     }
     faces.push(first,first+2,first+1, first,first+3,first+2, first+1,first+2,first+4, first+2,first+3,first+4);
+  }
+  return shaped(spots,ways,shades,faces);
+}
+
+/** A frond with leaflets in pairs, as a fern has. It rises, bows, and hangs. */
+export function frond(long: number,high: number,wide: number,pairs: number,dark: number,bright: number): THREE.BufferGeometry {
+  const spots: number[]=[], ways: number[]=[], shades: number[]=[], faces: number[]=[], low=new THREE.Color(dark), tip=new THREE.Color(bright), shade=new THREE.Color();
+  const along=(t: number)=>[long*(t*.55+.45*t*t),high*(1.9*t-1.15*t*t)] as const;
+  for (let i=0;i<pairs;i++) for (const side of [-1,1]) {
+    const t=.12+.88*i/pairs, [z,y]=along(t), [nz,ny]=along(t+1.05/pairs), out=wide*Math.sin(Math.PI*Math.min(1,t*.85+.14)), first=spots.length/3;
+    spots.push(0,y,z, 0,ny,nz, side*out,y-.22*out,z+.55*out);
+    ways.push(-side*.25,1,-.2, -side*.25,1,-.2, side*.25,1,.1);
+    for (const k of [.1,.25,1]) { shade.copy(low).lerp(tip,Math.min(1,.7*k+.3*t)); shades.push(shade.r,shade.g,shade.b); }
+    faces.push(first,first+1,first+2);
   }
   return shaped(spots,ways,shades,faces);
 }

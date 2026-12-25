@@ -1,0 +1,225 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+// What grows on Thaw, and what lies there until it does. Half of this is only
+// here in winter, and the other half has been waiting for it to end.
+import * as THREE from "three";
+import { blades, frond, leaves } from "../cover.ts";
+import { hills, noise, rise, speck } from "../painter.ts";
+import type { Cover, Model } from "../painter.ts";
+import { foliage, limb, lump, matte, painted, put, rock, weld } from "../props.ts";
+import { grows, lakeward, season, SPRING, STAIR, SUN, tarnward } from "./seasons.ts";
+
+const TWO=THREE.DoubleSide;
+const snowy=grows(season.snow,{vertexColors:true,roughness:.8});
+/** Needles and petals. In the Laying Down every one of them turns to gold: `seasons.ts` does the color. */
+export const leafy=grows(season.bloom,{vertexColors:true,side:TWO},.3);
+
+const model=(fill: (group: THREE.Group) => void,fixed=false): Model=>()=>{ const group=new THREE.Group(); fill(group); group.userData.fixed=fixed; return group; };
+/** Many painted pieces as one, which comes and goes with the season. */
+function seasonal(parent: THREE.Object3D,look: THREE.Material,fill: (group: THREE.Group) => void) {
+  const parts=new THREE.Group();
+  fill(parts);
+  const one=put(parent,(weld(parts).children[0] as THREE.Mesh).geometry,look);
+  one.castShadow=false;
+  return one;
+}
+
+/** Which way flowers look, for something that looks up. */
+const toSun=new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),SUN.clone().add(new THREE.Vector3(0,.35,0)).normalize());
+
+/** A crust of snow in the exact shape of whatever is under it. */
+function crust(shape: THREE.BufferGeometry,thick: number): THREE.BufferGeometry {
+  const snow=shape.clone(), at=snow.attributes.position!, way=snow.attributes.normal!, shades=new Float32Array(3*at.count);
+  for (let i=0;i<at.count;i++) {
+    const lies=rise(.15,.6,way.getY(i)), soft=.6+.4*noise(at.getX(i)*3,at.getZ(i)*3);
+    at.setXYZ(i,at.getX(i)*(.94+.08*lies),at.getY(i)-.12*(1-lies)+thick*lies*soft,at.getZ(i)*(.94+.08*lies));
+    shades.set([.9+.06*lies,.94+.04*lies,.99],3*i);
+  }
+  snow.setAttribute("color",new THREE.BufferAttribute(shades,3));
+  snow.computeVertexNormals();
+  return snow;
+}
+
+/** A larch: the one needle tree that lets go of its needles, so that the snow has less to hold. */
+const larch=(seed: number): Model=>model(tree=>{
+  const tall=[6.6,8.2,5][seed-1]!, bow=.25*(speck(seed,3)-.5)*seed, bark=matte([0x6b4e3a,0x5c463a,0x7a5a42][seed-1]!);
+  const trunk=(up: number): [number, number, number]=>[bow*Math.sin(up*.5),up,bow*.6*Math.cos(up*.4)];
+  put(tree,limb([trunk(-.3),trunk(tall*.3),trunk(tall*.65),trunk(tall)],.26,.03,8,9),bark);
+  for (let i=0;i<4;i++) put(tree,limb([[0,.5,0],[.3*Math.sin(i*1.6),.12,.3*Math.cos(i*1.6)],[.72*Math.sin(i*1.6+.2),-.1,.72*Math.cos(i*1.6+.2)]],.12,.03,5,4),bark).castShadow=false;
+  const count=seed===3 ? 13 : 20, boughs=Array.from({length:count},(_,i)=>{
+    const share=i/count, up=tall*(.2+.76*share), long=tall*(.33-.27*share)*(.75+.5*speck(i,seed)), turn=i*2.4+seed, [x,,z]=trunk(up);
+    const way=(far: number,lift: number): [number, number, number]=>[x+far*long*Math.sin(turn),up+lift*long,z+far*long*Math.cos(turn)];
+    return {long,turn,i,line:[way(0,0),way(.4,-.02),way(.78,-.14),way(1,-.07)],way};
+  });
+  for (const {line,long,way,i} of boughs) {
+    put(tree,limb(line,.045,.012,4,5),bark).castShadow=i%2===0;
+    // Twigs hang straight down, with small cones on them.
+    for (let k=0;k<3;k++) {
+      const [x,y,z]=way(.42+.24*k,-.05-.05*k);
+      put(tree,new THREE.ConeGeometry(.014,.3+.25*long*speck(k,i),3).rotateX(Math.PI).translate(x,y-.18,z),bark).castShadow=false;
+      if ((i+k)%4===0) put(tree,new THREE.OctahedronGeometry(.05).scale(1,1.4,1).translate(x,y+.03,z),matte(0x8a6242)).castShadow=false;
+    }
+  }
+  seasonal(tree,leafy,parts=>{
+    for (const {long,way,i} of boughs) for (let k=0;k<2;k++) put(parts,foliage(long*(.34-.06*k),i*2+k+seed*40,0x3f6a2c,i%3 ? 0x9cc450 : 0xb8d468,{flat:.42,cards:9,long:.42,detail:0}).translate(...way(.5+.36*k,-.07)),painted());
+  });
+  seasonal(tree,snowy,parts=>{
+    for (const {long,way,i} of boughs) put(parts,limb([way(.12,.05),way(.45,.03),way(.78,-.08),way(.98,-.03)],.045+.03*long,.03,5,4),matte(i%2 ? 0xf2f7fd : 0xe4eefa));
+  });
+});
+
+const boulder=(seed: number): Model=>model(one=>{
+  const [wide,high]=([[1.15,.95],[1.5,.6],[.8,1.4]] as const)[seed-1]!;
+  const shape=rock(1,seed*6+5,{color:0x74767e,top:0xa8aaa6,layers:seed===2 ? [0x5c5e66,0x74767c,0x6a655f,0x888a8c] : undefined,thick:.24,cut:.6,detail:3}).scale(wide,high,1).translate(0,.35,0);
+  shape.computeVertexNormals();
+  put(one,shape,painted());
+  const small=rock(.36,seed+40,{color:0x5c5e66,top:0x8c8e8c,cut:.6,detail:1}).translate(-wide-.1,.08,.5);
+  put(one,small,painted());
+  // Lichen, in rings. It has been here since the ice went the first time.
+  for (let i=0;i<5;i++) {
+    const turn=i*2.4+seed, y=.3+.5*speck(i,seed), far=.9*Math.sqrt(Math.max(.1,1-(y-.35)**2/high**2));
+    put(one,new THREE.CircleGeometry(.1+.12*speck(i,seed+4),7).rotateY(turn).translate(wide*far*Math.sin(turn),y,far*Math.cos(turn)),matte(i%2 ? 0xd08a3c : 0xa8b06a,{side:TWO})).castShadow=false;
+  }
+  seasonal(one,snowy,parts=>{ put(parts,crust(shape,.2),painted()); put(parts,crust(small,.1),painted()); });
+});
+
+/** A head of petals that looks at the sun. `cup` is how far it closes, from 0 flat to 1. */
+function head(parts: THREE.Group,x: number,y: number,z: number,wide: number,petals: number,root: number,tip: number,cup=.3,heart=0xf6c945) {
+  const bloom=leaves({count:petals,long:wide,wide:wide*(petals>9 ? .32 : .72),rise:cup,belly:.62,root,tip,seed:petals+Math.round(x*7)}).applyQuaternion(toSun).translate(x,y,z);
+  put(parts,bloom,painted());
+  if (petals>4 && petals<10) put(parts,leaves({count:petals,long:wide*.62,wide:wide*.45,rise:Math.min(1,cup+.25),belly:.6,root,tip,seed:petals+3}).applyQuaternion(toSun).translate(x,y,z),painted());
+  put(parts,new THREE.IcosahedronGeometry(wide*.2,1).scale(1,.6,1).translate(0,wide*.1,0).applyQuaternion(toSun).translate(x,y,z),matte(heart));
+}
+
+const GIANTS: ((parts: THREE.Group) => void)[]=[
+  // Poppies, as wide as a hat.
+  parts=>([[0,0,2.7,.62,0xc8281c,0xff7a48],[.55,.35,2.1,.5,0xd84a20,0xffa04c],[-.5,.3,1.5,.4,0xc8281c,0xff8a5c]] as const).forEach(([x,z,tall,wide,root,tip],i)=>{
+    put(parts,limb([[x*.3,0,z*.3],[x*.9,tall*.5,z],[x,tall,z]],.04,.025,4,5),matte(0x55843a));
+    head(parts,x,tall,z,wide,6,root,tip,.42,0x2c2430);
+    put(parts,leaves({count:5,long:.7,wide:.2,rise:.5,root:0x2f5a2a,tip:0x8cb850,seed:i}).translate(x*.3,0,z*.3),painted());
+  }),
+  // Bells on a tall stem, one over the other.
+  parts=>{
+    put(parts,limb([[0,0,0],[.12,1.3,.05],[.02,2.7,0]],.05,.02,5,6),matte(0x5f8a48));
+    for (let i=0;i<11;i++) {
+      const turn=i*2.4, up=1+.155*i, out=.26-.012*i;
+      put(parts,leaves({count:5,long:.36-.014*i,wide:.17,rise:-.62,belly:.7,root:0x4a4ac0,tip:0xb0a8ff,seed:i}).translate(out*Math.sin(turn),up+.05,out*Math.cos(turn)),painted());
+    }
+    put(parts,leaves({count:8,long:.9,wide:.26,rise:.42,to:.5,root:0x2c5a34,tip:0x78b060,seed:4}),painted());
+  },
+  // Great daisies, with a heart as gold as the sun.
+  parts=>([[0,0,2.2,.6],[-.6,.2,1.7,.48],[.45,-.35,1.3,.42]] as const).forEach(([x,z,tall,wide],i)=>{
+    put(parts,limb([[x*.3,0,z*.3],[x,tall*.55,z],[x,tall,z]],.035,.022,4,5),matte(0x5f8a3c));
+    head(parts,x,tall,z,wide,15,0xffe8f4,i===1 ? 0xf6b8dc : 0xffffff,.12,0xf0a820);
+    put(parts,leaves({count:4,long:.6,wide:.22,rise:.4,to:tall*.5,root:0x35602c,tip:0x92bc58,seed:i+9}).translate(x*.4,.1,z*.4),painted());
+  }),
+];
+const SMALL: [root: number, tip: number, petals: number, cup: number][][]=[
+  [[0xf6f0ff,0xffffff,6,.3],[0xe2c0f0,0xf6e6ff,5,.5]],[[0xc03a78,0xf890c0,5,.35],[0xa82a60,0xf070a8,5,.5]],[[0xe8a020,0xffe060,8,.25],[0xf0c030,0xfff090,8,.3]],[[0x4a48b8,0x9c98f8,5,.4],[0x3a58c0,0x8cb0ff,5,.45]],
+];
+const flowers=(which: number): Model=>model(one=>{
+  seasonal(one,leafy,parts=>{
+    for (let i=0;i<5;i++) {
+      const turn=i*2.4+which, out=.16+.32*speck(i,which), x=out*Math.sin(turn), z=out*Math.cos(turn), tall=.24+.24*speck(i,which+4), [root,tip,petals,cup]=SMALL[which]![i%2]!;
+      put(parts,blades({count:1,tall,wide:.022,spread:0,lean:.05,root:0x3f6a2c,tip:0x8cb850}).translate(x,0,z),painted());
+      put(parts,leaves({count:petals,long:.13,wide:.09,rise:cup,belly:.6,root,tip,seed:i}).applyQuaternion(toSun).translate(x,tall*.97,z),painted());
+    }
+    put(parts,leaves({count:7,long:.26,wide:.1,rise:.4,root:0x2f5a2a,tip:0x8cb850,seed:which}),painted());
+  });
+},true);
+
+const fern=(seed: number): Model=>model(one=>{
+  // The spring keeps these green all year.
+  for (let i=0;i<9;i++) put(one,frond(.6+.5*speck(i,seed),.55+.3*speck(i,seed+3),.2,7,0x1f5a34,i%3 ? 0x6fc060 : 0xa8d870),painted({side:TWO})).rotation.y=i*2.4;
+  for (const node of one.children) node.castShadow=false;
+});
+
+/** Last summer, dry, and still standing. */
+const seedhead=(seed: number): Model=>model(one=>{
+  for (let i=0;i<5;i++) {
+    const turn=i*2.4+seed, out=.1+.16*speck(i,seed), x=out*Math.sin(turn), z=out*Math.cos(turn), tall=.6+.5*speck(i,seed+8), lean=.12*(speck(i,seed+2)-.3);
+    put(one,limb([[x,0,z],[x+lean*.4,tall*.6,z],[x+lean,tall,z]],.014,.008,3,3),matte(0x9a7a4e));
+    if (seed===1) put(one,leaves({count:9,long:.13,wide:.03,rise:.5,root:0x7a5a38,tip:0xd8c090,seed:i}).translate(x+lean,tall,z),painted({side:TWO}));
+    else if (seed===2) put(one,new THREE.OctahedronGeometry(.07,1).scale(1,1.5,1).translate(x+lean,tall,z),matte(0x6e4a2c));
+    else put(one,blades({count:5,tall:.34,wide:.03,spread:.02,lean:.35,root:0xa8844e,tip:0xe8d4a0,seed:i}).translate(x+lean,tall*.8,z),painted({side:TWO}));
+  }
+  for (const node of one.children) node.castShadow=false;
+  // Each head wears a small hat of snow.
+  seasonal(one,snowy,parts=>{ for (let i=0;i<5;i++) { const turn=i*2.4+seed, out=.1+.16*speck(i,seed), tall=.6+.5*speck(i,seed+8), lean=.12*(speck(i,seed+2)-.3); put(parts,new THREE.OctahedronGeometry(.055,1).scale(1.1,.6,1.1).translate(out*Math.sin(turn)+lean,tall+.07,out*Math.cos(turn)),matte(0xf4f9ff)); } });
+});
+
+/** Snow that the wind has cut: a long back, a sharp crest, and a hollow behind it. */
+const drift=(seed: number): Model=>model(one=>{
+  const long=26, across=12, shape=new THREE.PlaneGeometry(2,2,long,across).rotateX(-Math.PI/2), at=shape.attributes.position!, shades=new Float32Array(3*at.count);
+  for (let i=0;i<at.count;i++) {
+    const u=at.getX(i), v=at.getZ(i), body=Math.max(0,1-u*u)*Math.max(0,1-v*v), crest=v+.28*Math.sin(u*2.4+seed);
+    const high=body*(crest<0 ? rise(-1,0,crest) : 1-.95*rise(0,.42,crest))*(1+.25*noise(u*4+seed,v*5));
+    at.setXYZ(i,u*2.6,.62*high-.05,v*1.25+.3*body*Math.sin(u*2+seed));
+    shades.set([.86+.14*high,.92+.08*high,1],3*i);
+  }
+  shape.setAttribute("color",new THREE.BufferAttribute(shades,3));
+  shape.computeVertexNormals();
+  put(one,shape,snowy).castShadow=false;
+},true);
+
+const ICE=painted({roughness:.1,emissive:0x134a70,emissiveIntensity:.5});
+/** Old ice, pushed up and broken: pale where the air is in it, and blue where it is not. */
+const blueIce=(seed: number): Model=>model(one=>{
+  for (let i=0;i<5;i++) {
+    const tall=.9+1.7*speck(i,seed+2), turn=i*2.2+seed, shape=rock(.6,seed*9+i,{color:0x2f86c4,top:0xe4f6ff,cut:.95,detail:2}).scale(.9,tall,.7);
+    const slab=put(one,shape,ICE,.6*Math.sin(turn),tall*.35,.6*Math.cos(turn));
+    slab.rotation.set(.3*Math.cos(turn),i,-.3*Math.sin(turn));
+  }
+});
+
+export const plants: Record<string, Model | Model[]>={
+  larch:[larch(1),larch(2),larch(3)],
+  boulder:[boulder(1),boulder(2),boulder(3)],
+  "giant-flower":GIANTS.map(fill=>model(one=>{ seasonal(one,leafy,fill); },true)),
+  flowers:[flowers(0),flowers(1),flowers(2),flowers(3)],
+  fern:[fern(1),fern(5)],
+  seedhead:[seedhead(1),seedhead(2),seedhead(3)],
+  drift:[drift(1),drift(3)],
+  "blue-ice":[blueIce(1),blueIce(2),blueIce(3)],
+};
+
+/** The small things, by season: frost and dry grass, and then a meadow. */
+export function cover(): Cover[] {
+  const small=(shape: THREE.BufferGeometry): Model=>()=>new THREE.Group().add(new THREE.Mesh(shape,painted()));
+  const land=(x: number,z: number)=>rise(1,1.06,lakeward(x,z))*rise(.92,1.08,tarnward(x,z))*rise(14,17,Math.hypot(x-STAIR.x,z-STAIR.z))*rise(5,7,Math.hypot(x-SPRING.x,z-SPRING.z));
+  const walked=(trail: number)=>rise(.9,2.2,trail), shore=(x: number,z: number)=>1-rise(1.1,1.7,tarnward(x,z));
+  const grass=(seed: number,tall: number,root: number,tip: number,count=11): Model=>small(blades({count,tall,wide:.028,spread:.16,lean:.32,root,tip,seed}));
+  const bloom=(seed: number,root: number,tip: number,petals: number,tall: number): Model=>model(one=>{
+    for (let i=0;i<4;i++) {
+      const turn=i*2.4+seed, out=.05+.16*speck(i,seed), x=out*Math.sin(turn), z=out*Math.cos(turn), high=tall*(.6+.6*speck(i,seed+1));
+      one.add(new THREE.Mesh(blades({count:1,tall:high,wide:.018,spread:0,lean:.05,root:0x3f6a2c,tip:0x8cb850}).translate(x,0,z),painted()),new THREE.Mesh(leaves({count:petals,long:.066,wide:.05,rise:.35,belly:.6,root,tip,seed:i}).applyQuaternion(toSun).translate(x,high*.96,z),painted()));
+    }
+    one.add(new THREE.Mesh(leaves({count:5,long:.18,wide:.07,rise:.35,root:0x2f5a2a,tip:0x8cb850,seed}),painted()));
+  });
+  /** Frost grows on everything that stands still, a feather at a time. */
+  const feathers=(seed: number): Model=>small(blades({count:14,tall:.17,wide:.035,spread:.16,lean:.55,droop:.1,root:0x9cc0e4,tip:0xffffff,seed}));
+  const willow=(seed: number): Model=>model(one=>{
+    // A willow as tall as a boot. Its twigs are red all winter.
+    for (let i=0;i<7;i++) { const turn=i*2.4+seed, long=.3+.3*speck(i,seed); one.add(new THREE.Mesh(limb([[0,0,0],[.4*long*Math.sin(turn),.5*long,.4*long*Math.cos(turn)],[.7*long*Math.sin(turn),long,.7*long*Math.cos(turn)]],.012,.005,3,3),matte(i%3 ? 0xa8442c : 0xc87838))); }
+  });
+  const stones=(seed: number): Model=>model(one=>{ for (let i=0;i<3;i++) one.add(new THREE.Mesh(rock(.13-.03*i,seed+i,{color:0x74767e,top:0xb8bab8,detail:i ? 0 : 1}).translate(.2*Math.sin(i*2.1+seed),.03,.2*Math.cos(i*2.1+seed)),painted())); });
+  const lichen=(seed: number,dark: number,bright: number): Model=>small(foliage(.2,seed,dark,bright,{flat:.45,cards:9,long:.25}));
+  const hummock=(seed: number): Model=>small(lump(.3,seed,.2,1).scale(1.5,.32,1)), white=(one: Model): Model=>()=>{ const made=one(); for (const node of made.children) (node as THREE.Mesh).material=matte(0xf2f8ff); return made; };
+  const patch=(x: number,z: number,wide: number,shift: number)=>noise(x/wide+shift,z/wide);
+  return [
+    // ---- All year ----
+    {models:[grass(1,.42,0x8a6a40,0xe0c890),grass(2,.6,0x7a5c3a,0xd0b070),grass(5,.3,0x94784e,0xf0dca8)],apart:.85,reach:32,sway:.35,sizes:[.6,1.6],where:(x,z,trail)=>land(x,z)*walked(trail)*Math.max(.75*rise(-.1,.5,patch(x,z,8,0)),.9*shore(x,z))},
+    {models:[willow(1),willow(5)],apart:1.7,reach:32,sizes:[.7,1.8],where:(x,z,trail)=>.6*land(x,z)*walked(trail)*rise(0,.45,patch(x,z,10,40))},
+    {models:[stones(1),stones(7)],apart:1.5,reach:24,sizes:[.6,2],where:(x,z,trail)=>.45*land(x,z)*rise(.6,1.3,trail)},
+    // ---- Winter ----
+    {models:[feathers(1),feathers(4),feathers(9)],apart:.62,reach:24,glow:.18,grown:season.snow,sizes:[.6,1.9],where:(x,z,trail)=>.8*rise(14,17,Math.hypot(x-STAIR.x,z-STAIR.z))*rise(.7,1.8,trail)*rise(-.15,.5,patch(x,z,6,-30)+.3*noise(x*1.3,z*1.3))},
+    {models:[white(hummock(3)),white(hummock(8))],apart:2,reach:32,grown:season.snow,sizes:[.6,2.6],where:(x,z,trail)=>.6*land(x,z)*rise(1.4,3,trail)},
+    // ---- Summer ----
+    {models:[grass(7,.38,0x35602c,0x9cc858),grass(8,.52,0x2f5a2a,0x7fb048,13),grass(9,.28,0x4a6f2c,0xc0d868)],apart:.55,reach:30,sway:.45,grown:season.bloom,sizes:[.7,1.6],where:(x,z,trail)=>.9*land(x,z)*walked(trail)*rise(-.7,.1,patch(x,z,9,12))},
+    {models:[bloom(1,0xffffff,0xffffff,6,.34),bloom(3,0xf0c030,0xfff080,7,.28)],fixed:true,apart:.75,reach:30,sway:.35,grown:season.bloom,sizes:[.9,1.9],where:(x,z,trail)=>.9*land(x,z)*walked(trail)*rise(0,.4,patch(x,z,11,70))},
+    {models:[bloom(5,0xc03a78,0xf890c0,5,.36),bloom(6,0x9a3ab0,0xe0a0f8,5,.3)],fixed:true,apart:.75,reach:30,sway:.35,grown:season.bloom,sizes:[.9,1.9],where:(x,z,trail)=>.9*land(x,z)*walked(trail)*rise(0,.4,patch(x,z,11,-70))},
+    {models:[bloom(8,0x3a48c0,0x90a0ff,5,.42),bloom(10,0xe05028,0xffa868,5,.38)],fixed:true,apart:.75,reach:30,sway:.35,grown:season.bloom,sizes:[.9,2],where:(x,z,trail)=>.9*land(x,z)*walked(trail)*rise(.05,.45,hills(x/13+9,z/13-40))},
+    {models:[lichen(2,0x5a6a38,0xb8c070),lichen(6,0x7a4a34,0xd89a58),lichen(9,0x4a6a50,0xa8d0a0)],apart:1.3,reach:26,grown:season.bloom,sizes:[.6,2],where:(x,z,trail)=>.6*land(x,z)*rise(.8,2,trail)},
+  ];
+}
