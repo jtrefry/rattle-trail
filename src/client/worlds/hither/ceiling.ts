@@ -55,7 +55,7 @@ export function ceiling({group,cast,sound,height,glance,roll}: Stage,stairs: { x
     if (play.age-(falls-was)<.05 && dizzy) { sound.tone(196,2.8,.03,"sine",98); sound.rustle(2.6,.02,500); }
 
     // ---- The hat ----
-    if (upright() && dizzy && was<.2 && falls>=.2) glance(turn,.1,-.97);
+    if (upright() && dizzy && was<.2 && falls>=.2) glance(turn,.1,-1.4);
     const out=play.ending(1);
     hat.visible=play.age>.1 && out>0;
     hat.scale.setScalar((1.12+.07*Math.max(0,Math.min(6,(falls-.9)/BOUNCE)))*out);
