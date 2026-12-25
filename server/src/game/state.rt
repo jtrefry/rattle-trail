@@ -11,7 +11,8 @@ use json::{FromJson, ToJson};
 
 use super::activity::Activity;
 use super::balance::{Footing, Stride};
-use super::layout::{sweep_zone, Role, Water};
+use super::ground::{Role, Water};
+use super::worlds::valley::sweep_zone;
 use super::legend::{Renown, Run};
 use super::look::Look;
 use super::omens::{Kind, Omen};

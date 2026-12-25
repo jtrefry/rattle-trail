@@ -8,7 +8,8 @@
 
 use json::Value;
 
-use super::layout::{blocked, cabin_zone, gate_refuge, water_mode, Role, FINISHES, STARTS};
+use super::ground::{blocked, water_mode, Role};
+use super::worlds::valley::{cabin_zone, gate_refuge, FINISHES, STARTS};
 use super::goods::Find;
 use super::records;
 use super::snake::{SnakeInfo, Stage};

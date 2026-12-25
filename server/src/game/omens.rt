@@ -8,12 +8,12 @@
 //! amber lie there for each player, and Old Thunder pays everyone who helped.
 
 use super::goods::{open_ground, sky_find, OPEN_GROUND};
-use super::layout::{blocked, in_water, Role};
+use super::ground::{blocked, in_water, Role};
 use super::legend::{is_night, pay};
-use super::mines::mine_index;
 use super::out::{array, quoted, Out};
 use super::state::{Game, Key, Player};
 use super::util::{dist, pt, round, Pt};
+use super::worlds::{of, Walls};
 
 const FIRST_MS: f64 = 100_000.0;
 const REST_MS: f64 = 270_000.0;
@@ -134,7 +134,7 @@ fn abroad(player: &Player) -> bool {
         && !player.finished
         && player.cellar.is_none()
         && player.b.carried_by.is_none()
-        && mine_index(player.b.at.x).is_none()
+        && matches!(of(player.b.at).walls, Walls::Valley)
 }
 
 fn clear_ground(at: Pt) -> bool {

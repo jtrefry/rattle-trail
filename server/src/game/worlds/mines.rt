@@ -1,12 +1,13 @@
 // Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
-//! The two mines. Mirrors `src/mines.ts`, which draws them in the browser:
-//! change both together. `tests/map.mjs` compares them.
+//! How a mine is cut from its survey. Mirrors `src/mines.ts`, which draws them
+//! in the browser: change both together. `tests/map.mjs` compares them.
 
 use std::sync::OnceLock;
 
-use super::util::{pt, Pt};
+use super::{juniper, old_mine, Area, Link, Walls};
+use crate::game::util::{pt, round, Pt};
 
 pub const CELL: f64 = 7.0;
 pub const MINE_HITS: u32 = 4;
@@ -96,7 +97,7 @@ impl Mine {
     }
 
     fn column(&self, x: f64) -> i64 {
-        super::util::round((x - self.origin) / CELL) as i64
+        round((x - self.origin) / CELL) as i64
     }
 
     pub fn blocked(&self, x: f64, z: f64, radius: f64) -> bool {
@@ -107,7 +108,7 @@ impl Mine {
             }
         }
         let Pt { x, z } = self.survey_point(x, z);
-        let row = |z: f64| super::util::round(z / CELL) as i64;
+        let row = |z: f64| round(z / CELL) as i64;
         for dx in [-radius, radius] {
             for dz in [-radius, radius] {
                 if !self.open(self.column(x + dx), row(z + dz)) {
@@ -150,100 +151,61 @@ impl Mine {
         self.veins.iter().any(|v| z < v.z + 1.06 && z > v.z - 0.8 && (x - v.x).abs() < 1.5)
     }
 
-    /// Standing by the way out.
-    pub fn near_exit(&self, at: Pt) -> bool {
-        (at.x - self.exit.x).hypot(at.z - self.exit.z) < 3.3
-    }
 }
 
 fn longitudinal(x: f64) -> f64 {
     4.3 * (x / 8.6).sin() + 1.6 * (x / 3.9).cos()
 }
 
-const WEST_UPPER: [&str; 11] = [
-    "   .     .       .",
-    "   S     S       S",
-    "   S     S       S",
-    "  ........F.    ...",
-    "  .....       .....",
-    "  ...A..BBBBB..D...",
-    "    ..         ..",
-    "     S         S",
-    "     S         S",
-    "    .... ... ....",
-    "       ...K...",
-];
-const EAST_UPPER: [&str; 12] = [
-    "      .        .",
-    "      S        S",
-    "      S        S",
-    "   .......     ...",
-    "   ..  .      ...",
-    "   ..A..BBBBB..D...",
-    "   ..           ..",
-    "   S             S",
-    "   S             S",
-    "  ...    ...    ...",
-    "  ...    .K.    ...",
-    "    .............",
-];
-const OLD_MINE: [&str; 17] = [
-    "  2       1       3  ",
-    "  .       .       .  ",
-    "  ....... . .......  ",
-    "  .   . . . .   . .  ",
-    "  .  ... ...   ... . ",
-    "  ...P....L.....C... ",
-    "     ... ...   ... . ",
-    "      .   .     .  . ",
-    "  ......... .......  ",
-    "  .   .   . .   .    ",
-    " ...  .   . .  ...   ",
-    " .H.............W.   ",
-    " ...      .    ...   ",
-    "  .       .     .    ",
-    "  ................   ",
-    "          .          ",
-    "          E          ",
-];
-const JUNIPER: [&str; 17] = [
-    "     5          6   ",
-    "     .          .   ",
-    "  ......... .....   ",
-    "  .  .    . .   .   ",
-    " ... .    . .  ...  ",
-    " .C...    ......P.  ",
-    " ... .    .    ...  ",
-    "  .  .    .     .   ",
-    "  .  .........  .   ",
-    "  .       .  .  .   ",
-    "  .   4   . ... .   ",
-    "  .   .   ...H...   ",
-    " .... ... . ... .   ",
-    " .W....L...  .  .   ",
-    " .... ... .  ....   ",
-    "          .         ",
-    "          E         ",
-];
-/// Column, row, and radius of each stone island.
-const WEST_ISLANDS: [(f64, f64, f64); 7] = [
-    (6.0, 4.0, 1.52), (6.0, 5.0, 1.32), (9.0, 5.0, 1.47), (15.0, 4.0, 1.7),
-    (3.0, -5.0, 1.69), (4.0, -6.0, 1.45), (16.0, -6.0, 1.8),
-];
-const EAST_ISLANDS: [(f64, f64, f64); 8] = [
-    (1.0, 5.0, 1.48), (2.0, 4.0, 1.6), (15.0, 5.0, 1.46), (16.0, 4.0, 1.36),
-    (3.0, -5.0, 1.58), (15.0, -5.0, 1.8), (3.0, -11.0, 1.55), (16.0, -11.0, 1.68),
-];
+/// Which mine, for a world whose walls are one.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Shaft {
+    OldMine,
+    Juniper,
+}
 
-fn survey(
-    name: &'static str,
-    at: Pt,
-    origin: f64,
-    lower: &[&str],
-    upper: &[&str],
-    stones: &[(u8, &str)],
-    islands: &[(f64, f64, f64)],
-) -> Mine {
+impl Shaft {
+    pub fn survey(self) -> &'static Mine {
+        let [old, juniper] = mines();
+        match self {
+            Shaft::OldMine => old,
+            Shaft::Juniper => juniper,
+        }
+    }
+}
+
+/// What a mine's own file says about it.
+pub struct Survey {
+    pub name: &'static str,
+    /// Its entrance in the valley.
+    pub at: Pt,
+    pub origin: f64,
+    /// The rows from the railhead down to the entrance.
+    pub lower: &'static [&'static str],
+    /// The rows above the railhead, from it upward.
+    pub upper: &'static [&'static str],
+    pub stones: &'static [(u8, &'static str)],
+    /// Column, row, and radius of each stone island.
+    pub islands: &'static [(f64, f64, f64)],
+}
+
+/// All the rock a mine is cut from.
+pub const fn ground(origin: f64) -> Area {
+    Area { west: origin - CELL, east: origin + 22.0 * CELL, north: -200.0, south: 200.0 }
+}
+
+/// From the entrance in the valley, down.
+pub const fn way_in(top: Pt, foot: Pt) -> Link {
+    Link { from: Area { west: top.x - 2.0, east: top.x + 2.0, north: top.z, south: top.z + 4.5 }, to: foot }
+}
+
+/// Back up from the foot of the ladder.
+pub const fn way_out(foot: Pt, top: Pt) -> Link {
+    Link { from: Area::around(foot, 3.3, 3.3), to: Pt { x: top.x, z: top.z + 3.5 } }
+}
+
+fn dig(survey: &'static Survey) -> Mine {
+    let Survey { name, at, origin, lower, upper, stones, islands } = *survey;
     let mut rows: Vec<Vec<u8>> = vec![Vec::new(); 12];
     for (above, row) in upper.iter().enumerate() {
         if let Some(slot) = rows.get_mut(11usize.saturating_sub(above)) {
@@ -343,46 +305,20 @@ fn survey(
 /// The Old mine, then the Juniper mine.
 pub fn mines() -> &'static [Mine; 2] {
     static MINES: OnceLock<[Mine; 2]> = OnceLock::new();
-    MINES.get_or_init(|| {
-        [
-            survey(
-                "Old mine",
-                pt(64.0, 62.0),
-                -500.0,
-                &OLD_MINE,
-                &WEST_UPPER,
-                &[(b'1', "Turquoise"), (b'2', "Amethyst"), (b'3', "Amber")],
-                &WEST_ISLANDS,
-            ),
-            survey(
-                "Juniper mine",
-                pt(-50.0, 60.0),
-                -750.0,
-                &JUNIPER,
-                &EAST_UPPER,
-                &[(b'4', "Malachite"), (b'5', "Sapphire"), (b'6', "Rose quartz")],
-                &EAST_ISLANDS,
-            ),
-        ]
-    })
+    MINES.get_or_init(|| [dig(&old_mine::SURVEY), dig(&juniper::SURVEY)])
 }
 
-/// Which mine `x` lies under, if any.
-pub fn mine_index(x: f64) -> Option<usize> {
-    mines().iter().position(|mine| x >= mine.origin - CELL && x < mine.origin + 22.0 * CELL)
+/// The mine that `at` is down, if any.
+pub fn mine_at(at: Pt) -> Option<&'static Mine> {
+    match super::of(at).walls {
+        Walls::Mine(shaft) => Some(shaft.survey()),
+        _ => None,
+    }
 }
 
-pub fn mine_at(x: f64) -> Option<&'static Mine> {
-    mine_index(x).and_then(|index| mines().get(index))
-}
-
-pub fn underground(x: f64) -> bool {
-    mine_index(x).is_some()
-}
-
-/// The mine whose surface entrance is at `at`.
-pub fn entrance_at(at: Pt) -> Option<&'static Mine> {
-    mines().iter().find(|mine| (at.x - mine.x).abs() < 2.0 && at.z >= mine.z && at.z <= mine.z + 4.5)
+/// Whether `at` is at the mouth of a mine in the valley.
+pub fn at_mouth(at: Pt) -> bool {
+    !super::of(at).cave && super::of(at).link_at(at).map_or(false, |link| super::of(link.to).cave)
 }
 
 /// Every seam, in the order the browser lists them.

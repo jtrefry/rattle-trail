@@ -5,7 +5,7 @@
 
 use std::sync::OnceLock;
 
-use super::mines::{mines, CELL};
+use super::worlds::mines::{mines, CELL};
 use super::util::{pt, sign, Pt};
 
 /// One face of a crack between two mine passages.

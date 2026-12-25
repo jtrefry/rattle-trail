@@ -604,7 +604,7 @@ mod tests {
 
     #[test]
     fn every_landmark_can_be_reached() {
-        use crate::game::layout::{blocked, Role};
+        use crate::game::ground::{blocked, Role};
         for mark in LANDMARKS {
             let near = (0..40).any(|i| {
                 let angle = f64::from(i) * 0.7;

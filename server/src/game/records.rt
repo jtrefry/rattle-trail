@@ -7,7 +7,7 @@
 
 use json::{FromJson, Schema, ToJson, Value};
 
-use super::layout::Role;
+use super::ground::Role;
 use super::out::{array, strings, text_of, Out};
 use super::snake::{lead_for, Newborn, SnakeInfo};
 use super::store::Store;

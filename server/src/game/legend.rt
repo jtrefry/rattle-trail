@@ -19,13 +19,14 @@ use super::goods::{
     Find, Kind, Place, Ware, BOLD, EASY, FEATS, FEAT_AMBER, FEAT_STEPS, FEAT_XP, FIND_AMBER, FIND_XP,
     ODDS, PERKS, PERK_LEVELS, SETS, STEADY, WEEKLY,
 };
-use super::layout::{blocked, cabin_zone, in_water, on_trail, Role, CABINS, CAVES};
-use super::mines::mine_index;
+use super::ground::{blocked, in_water, on_trail, Role};
+use super::worlds::valley::{cabin_zone, CABINS, CAVES};
 use super::out::{array, as_num, num_in, quoted, str_in, Out};
 use super::shapes::Legend;
 use super::state::{Game, Key, Player};
 use super::tracking::clear_path;
 use super::util::{dist, pt, round, Pt};
+use super::worlds::of;
 
 pub const DAY_MS: f64 = 86_400_000.0;
 /// One turn of the trail's own sky, from dawn to dawn.
@@ -368,7 +369,7 @@ fn square(at: Pt) -> (i32, i32) {
 
 /// Whether a find of this kind could lie here.
 fn suits(place: Place, at: Pt, night: bool) -> bool {
-    let below = mine_index(at.x).is_some();
+    let below = of(at).cave;
     let beside = |spots: &[Pt], range: f64| spots.iter().any(|spot| dist(*spot, at) < range);
     let wet = || {
         (0..8).any(|i| {
@@ -808,7 +809,7 @@ impl Game {
             return;
         }
         let (at, face, role) = (player.b.at, player.b.face, player.role);
-        let below = mine_index(at.x);
+        let world = of(at);
         let small = player.newborn();
         let lucky = 1.0
             + 0.35 * player.run.perk("luck")
@@ -819,23 +820,15 @@ impl Game {
             let turn = (self.luck.drawf(2001) / 1000.0 - 1.0) * if small { 3.1 } else { 1.25 };
             let gap = if small {
                 2.0 + self.luck.drawf(400) / 100.0
-            } else if below.is_some() {
+            } else if world.cave {
                 5.0 + self.luck.drawf(900) / 100.0
             } else {
                 13.0 + self.luck.drawf(1300) / 100.0
             };
             let spot = pt(at.x + gap * (ahead + turn).cos(), at.z + gap * (ahead + turn).sin());
             let apart = |player: &Player| player.run.glints.iter().all(|glint| dist(glint.at, spot) > 4.0);
-            let fits = if below.is_some() {
-                mine_index(spot.x) == below && clear_path(at, spot)
-            } else {
-                mine_index(spot.x).is_none()
-                    && spot.x > -118.0
-                    && spot.x < 198.0
-                    && spot.z > 2.0
-                    && spot.z < 78.0
-            };
-            if !fits || blocked(spot, Role::Hiker) || blocked(spot, role) || in_water(spot) {
+            // Behind rock it would only be a rumor.
+            if !world.holds(spot) || (world.cave && !clear_path(at, spot)) || blocked(spot, Role::Hiker) || blocked(spot, role) || in_water(spot) {
                 continue;
             }
             if self.player(key).map_or(true, |player| !apart(player)) {
@@ -897,7 +890,7 @@ impl Game {
         if find.rarity >= 2 {
             deeds.push(("rare", 1.0));
         }
-        if !on_trail(at) && mine_index(at.x).is_none() {
+        if !on_trail(at) && !of(at).cave {
             deeds.push(("wild-find", 1.0));
         }
         if suits(Place::Water, at, night) {
@@ -1437,7 +1430,7 @@ mod tests {
             for i in -60..60_i32 {
                 for j in 0..120_i32 {
                     let (x, z) = (mine + f64::from(i), f64::from(j));
-                    if mine_index(x).is_none() || blocked(pt(x, z), Role::Hiker) {
+                    if !of(pt(x, z)).cave || blocked(pt(x, z), Role::Hiker) {
                         continue;
                     }
                     step_to(&mut game, x, z);

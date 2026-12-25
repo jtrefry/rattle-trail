@@ -3,7 +3,8 @@
 
 //! Tools in hand, the cabins' cellars, and the cover snakes slip into.
 
-use super::layout::{blocked, log_mouth, refuge, water_mode, Role, CABINS};
+use super::ground::{blocked, water_mode, Role};
+use super::worlds::valley::{log_mouth, refuge, CABINS};
 use super::passages::{fissure_at, fissures, TRANSIT_MS};
 use super::state::{Cellar, Passage, Player, Stance};
 use super::util::{pt, sign, Pt};

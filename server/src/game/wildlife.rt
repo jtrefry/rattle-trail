@@ -7,13 +7,15 @@
 use std::f64::consts::PI;
 use std::sync::OnceLock;
 
-use super::layout::{blocked, in_water, Role, STARTS};
-use super::mines::{mine_at, mines, underground, Mine, CELL};
+use super::ground::{blocked, in_water, Role};
+use super::worlds::valley::STARTS;
 use super::snake::Stage;
 use super::state::{Cover, Game, Rider, Spot};
 use super::trail::SNAKE_SIGHT;
 use super::util::{dist, pt, round, Pt, Rng};
 use super::wild::hides;
+use super::worlds::mines::{mine_at, mines, Mine, CELL};
+use super::worlds::of;
 
 const TARGET: usize = 12;
 const FLOOR: usize = 4;
@@ -46,7 +48,7 @@ pub fn cover() -> &'static Vec<Spot> {
 
 /// Use each part of the trail once before doubling up.
 fn region(spot: &Spot) -> String {
-    if let Some(mine) = mine_at(spot.at.x) {
+    if let Some(mine) = mine_at(spot.at) {
         return mine.name.to_owned();
     }
     match spot.cover {
@@ -65,7 +67,7 @@ pub fn mine_drill(mine: &'static Mine, rng: &mut Rng) -> Vec<Spot> {
     for (i, kind) in [Cover::Gallery, Cover::Cavern, Cover::Ledge].into_iter().enumerate() {
         let picks: Vec<&Spot> = cover()
             .iter()
-            .filter(|s| s.cover == kind && mine_at(s.at.x).map_or(false, |m| m.name == mine.name))
+            .filter(|s| s.cover == kind && mine_at(s.at).map_or(false, |m| m.name == mine.name))
             .collect();
         let count = u32::try_from(picks.len()).unwrap_or(0);
         let index = usize::try_from(rng.draw(count)).unwrap_or(0);
@@ -143,10 +145,10 @@ impl Game {
             !self.sites.iter().any(|o| gallery(o) == gallery(s) && o.region == region(s))
         };
         let galleries = only(&choices, |s| gallery(s) && open(s));
-        let deep = only(&choices, |s| underground(s.at.x) && !gallery(s) && open(s));
+        let deep = only(&choices, |s| of(s.at).cave && !gallery(s) && open(s));
         // Keep surface cover even when snake players reduce the budget.
-        let surface = only(&choices, |s| !underground(s.at.x));
-        let below = self.sites.iter().filter(|s| underground(s.at.x)).count();
+        let surface = only(&choices, |s| !of(s.at).cave);
+        let below = self.sites.iter().filter(|s| of(s.at).cave).count();
         let candidates = if !galleries.is_empty() {
             galleries
         } else if !deep.is_empty() && below < desired / 2 {
@@ -196,7 +198,7 @@ impl Game {
         spot.source = base.id.clone();
         spot.region = region(base);
         spot.hidden = true;
-        let near = if underground(at.x) {
+        let near = if of(at).cave {
             4.6
         } else if !matches!(base.cover, Cover::None) {
             3.0
@@ -219,7 +221,7 @@ impl Game {
         let rank = |s: &Spot| {
             if matches!(s.cover, Cover::Gallery) {
                 2
-            } else if underground(s.at.x) {
+            } else if of(s.at).cave {
                 0
             } else {
                 1
@@ -269,7 +271,7 @@ impl Game {
             if self.sites.len() <= desired && now < spot.rotate_at {
                 continue;
             }
-            let below = self.sites.iter().filter(|s| underground(s.at.x)).count();
+            let below = self.sites.iter().filter(|s| of(s.at).cave).count();
             if self.sites.len() > desired && rank == 0 && below <= desired / 2 {
                 continue;
             }

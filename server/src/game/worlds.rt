@@ -1,0 +1,179 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+//! Every place in the game is a world, and every world is a description: how
+//! far its ground goes, what stands on it, and the ways out. A rule asks the
+//! world that a point is in, and never where that world lies.
+//!
+//! `docs/architecture/worlds.md` says how to add one.
+
+pub mod juniper;
+pub mod mines;
+pub mod old_mine;
+pub mod valley;
+
+use super::util::{clamp, pt, Pt};
+use mines::Shaft;
+
+/// All of them. The first is where a point belongs if no other world has it.
+pub static WORLDS: [&World; 3] = [&valley::WORLD, &old_mine::WORLD, &juniper::WORLD];
+
+pub struct World {
+    /// Its name in records and messages. Never change it.
+    pub id: &'static str,
+    pub name: &'static str,
+    /// Where anyone may stand. No two worlds share ground.
+    pub ground: Area,
+    pub walls: Walls,
+    /// Rock overhead: dark without a lamp, and too narrow to pass a snake.
+    pub cave: bool,
+    /// Trail segments, as `(x1, z1, x2, z2)`.
+    pub trails: &'static [(f64, f64, f64, f64)],
+    /// The ways out of it.
+    pub links: &'static [Link],
+}
+
+/// What stands in a world.
+#[derive(Clone, Copy)]
+pub enum Walls {
+    Valley,
+    Mine(Shaft),
+}
+
+#[derive(Clone, Copy)]
+pub struct Area {
+    pub west: f64,
+    pub east: f64,
+    pub north: f64,
+    pub south: f64,
+}
+
+impl Area {
+    pub const fn around(at: Pt, half_x: f64, half_z: f64) -> Area {
+        Area { west: at.x - half_x, east: at.x + half_x, north: at.z - half_z, south: at.z + half_z }
+    }
+
+    pub fn holds(&self, at: Pt) -> bool {
+        at.x > self.west && at.x < self.east && at.z >= self.north && at.z <= self.south
+    }
+}
+
+/// A way from one world into another.
+pub struct Link {
+    /// Stand here to use it.
+    pub from: Area,
+    /// Where it comes out.
+    pub to: Pt,
+}
+
+impl World {
+    pub fn holds(&self, at: Pt) -> bool {
+        self.ground.holds(at)
+    }
+
+    /// The nearest place to `at` where anyone may stand.
+    pub fn keep_in(&self, at: Pt) -> Pt {
+        pt(clamp(at.x, self.ground.west, self.ground.east), clamp(at.z, self.ground.north, self.ground.south))
+    }
+
+    /// The way out that `at` is beside.
+    pub fn link_at(&self, at: Pt) -> Option<&'static Link> {
+        self.links.iter().find(|link| link.from.holds(at))
+    }
+}
+
+/// The world a point is in.
+pub fn of(at: Pt) -> &'static World {
+    WORLDS.iter().copied().find(|world| world.holds(at)).unwrap_or(&valley::WORLD)
+}
+
+/// Whether a walk could lead from one point to the other.
+pub fn together(a: Pt, b: Pt) -> bool {
+    std::ptr::eq(of(a), of(b))
+}
+
+// ---- Tools for laying out a world ----
+
+/// The browser's seeded generator, so both sides plant the same forest.
+pub struct Mulberry {
+    pub state: u32,
+}
+
+impl Mulberry {
+    pub fn next(&mut self) -> f64 {
+        self.state = self.state.wrapping_add(0x6d2b_79f5);
+        let state = self.state;
+        let mut next = (state ^ (state >> 15)).wrapping_mul(1 | state);
+        next = next.wrapping_add((next ^ (next >> 7)).wrapping_mul(61 | next)) ^ next;
+        f64::from(next ^ (next >> 14)) / 4_294_967_296.0
+    }
+}
+
+/// A gap this wide lets a hiker through with room to spare.
+const GAP: f64 = 1.1;
+/// The longest wall that trees and rocks may make together, corner to corner.
+const CLUMP: f64 = 5.0;
+
+struct Planted {
+    at: Pt,
+    size: f64,
+    clump: usize,
+}
+
+/// Left, near, right and far.
+type Edges = (f64, f64, f64, f64);
+
+/// Trees and rocks too close to walk between, together. A new one that would
+/// make a clump too long is not planted, so off the trail there is always a
+/// way around. The browser plants the same forest.
+#[derive(Default)]
+pub struct Clumps {
+    spots: Vec<Planted>,
+    boxes: Vec<Edges>,
+}
+
+impl Clumps {
+    pub fn plant(&mut self, at: Pt, size: f64) -> bool {
+        let mut edges: Edges = (at.x - size, at.z - size, at.x + size, at.z + size);
+        let mut joined: Vec<usize> = Vec::new();
+        for spot in &self.spots {
+            let gap = (at.x - spot.at.x).hypot(at.z - spot.at.z) - size - spot.size;
+            if gap < GAP && !joined.contains(&spot.clump) {
+                joined.push(spot.clump);
+            }
+        }
+        for clump in &joined {
+            let Some((left, near, right, far)) = self.boxes.get(*clump).copied() else { continue };
+            edges = (edges.0.min(left), edges.1.min(near), edges.2.max(right), edges.3.max(far));
+        }
+        if !joined.is_empty() && (edges.2 - edges.0).hypot(edges.3 - edges.1) > CLUMP {
+            return false;
+        }
+        let clump = self.boxes.len();
+        self.boxes.push(edges);
+        for spot in &mut self.spots {
+            if joined.contains(&spot.clump) {
+                spot.clump = clump;
+            }
+        }
+        self.spots.push(Planted { at, size, clump });
+        true
+    }
+}
+
+pub fn near_circle(x: f64, z: f64, cx: f64, cz: f64, reach: f64) -> bool {
+    (x - cx).hypot(z - cz) < reach
+}
+
+/// Whether a point is within `width` of any of these segments.
+pub fn near_line(lines: &[(f64, f64, f64, f64)], x: f64, z: f64, width: f64) -> bool {
+    lines.iter().any(|(x1, z1, x2, z2)| segment_distance(x, z, *x1, *z1, *x2, *z2) < width)
+}
+
+fn segment_distance(x: f64, z: f64, x1: f64, z1: f64, x2: f64, z2: f64) -> f64 {
+    let (dx, dz) = (x2 - x1, z2 - z1);
+    let len = dx * dx + dz * dz;
+    let len = if len == 0.0 { 1.0 } else { len };
+    let t = 0f64.max(1f64.min(((x - x1) * dx + (z - z1) * dz) / len));
+    (x - (x1 + dx * t)).hypot(z - (z1 + dz * t))
+}

@@ -11,13 +11,9 @@ use super::activity::Activity;
 use super::balance::{stride, Footing};
 use super::fishing::{check_pan, stock};
 use super::legend::{pay, Run};
-use super::layout::{
-    blocked, cabin_zone, in_water, is_finish, near_climb, on_trail, resolve_move, river, swims,
-    water_mode, Role, Water, CABINS, CAVES, LOGS, MAX_X, MIN_X, PORCH_EDGE, RIVER_LOGS, RIVER_ROCKS,
-    STARTS, STUMPS,
-};
+use super::ground::{blocked, in_water, on_trail, resolve_move, swims, water_mode, Role, Water};
+use super::worlds::valley::{cabin_zone, is_finish, near_climb, river, CABINS, CAVES, LOGS, PORCH_EDGE, RIVER_LOGS, RIVER_ROCKS, STARTS, STUMPS};
 use super::look::{Look, CLOTH};
-use super::mines::{entrance_at, mine_at, mine_index, mines, underground, vein_at, veins, MINE_HITS};
 use super::morph::Away;
 use super::out::{num_in, str_in, Out};
 use super::records::{self, boosted, Event};
@@ -37,6 +33,8 @@ use super::tracking::{clear_path, place_snake, pressure, safe_nest, wander};
 use super::util::{clamp, dist, pt, round, sign, Pt, Rng};
 use super::wild::training_hiker;
 use super::wildlife::mine_drill;
+use super::worlds::mines::{at_mouth, mines, vein_at, veins, MINE_HITS};
+use super::worlds::of;
 
 pub const SIGHT: f64 = 14.0;
 /// How far off a snake is drawn, in the open and underground. None ever
@@ -134,7 +132,7 @@ fn rattle_wait(rng: &mut Rng) -> f64 {
 fn in_cover(at: Pt) -> bool {
     let any = |spots: &[Pt], range: f64| spots.iter().any(|spot| dist(at, *spot) < range);
     any(&CAVES, 3.2)
-        || underground(at.x)
+        || of(at).cave
         || any(&CABINS, 3.4)
         || any(&STUMPS, 1.6)
         || LOGS.iter().take(5).any(|log| dist(at, *log) < 1.8)
@@ -144,7 +142,7 @@ fn in_cover(at: Pt) -> bool {
 }
 
 fn walk_limit(from: Pt, crouched: bool, to: Pt) -> f64 {
-    if underground(from.x) {
+    if of(from).cave {
         return if crouched { 0.32 } else { 0.65 };
     }
     let swims = |at: Pt| matches!(water_mode(at), Some(Water::Swim));
@@ -949,7 +947,7 @@ impl Game {
                 }
             }
             "hunt" => self.hunt(key),
-            "pick" if player.hiker() && entrance_at(player.b.at).is_some() => {
+            "pick" if player.hiker() && at_mouth(player.b.at) => {
                 player.kit.hand = "pick";
                 player.pick = true;
                 player.torch = true;
@@ -986,15 +984,11 @@ impl Game {
             }
             return;
         }
-        let below = mine_index(from.x);
-        let to = if below.is_some() {
-            to
-        } else {
-            pt(clamp(to.x, MIN_X + 1.0, MAX_X - 1.0), clamp(to.z, 1.0, 79.0))
-        };
-        if !to.x.is_finite() || !to.z.is_finite() || (below.is_some() && mine_index(to.x) != below) {
+        if !to.x.is_finite() || !to.z.is_finite() {
             return;
         }
+        let world = of(from);
+        let to = world.keep_in(to);
         let gap = dist(to, from);
         let reeling = player.line.as_ref().map_or(false, |line| line.reel > 0.0);
         if reeling || player.b.latched.is_some() || now < player.kit.busy {
@@ -1066,10 +1060,7 @@ impl Game {
             player.foot = foot;
             if let Some(sway) = sway {
                 let bent = sway.bend(pt(next.x - from.x, next.z - from.z));
-                next = pt(from.x + bent.x, from.z + bent.z);
-                if below.is_none() {
-                    next = pt(clamp(next.x, MIN_X + 1.0, MAX_X - 1.0), clamp(next.z, 1.0, 79.0));
-                }
+                next = world.keep_in(pt(from.x + bent.x, from.z + bent.z));
             }
         }
         let Some(player) = self.player_mut(key) else { return };
@@ -1158,9 +1149,10 @@ impl Game {
     fn use_shaft(&mut self, key: Key) {
         let now = self.now;
         let Some(player) = self.player_mut(key) else { return };
-        let at = player.b.at;
-        if let Some(mine) = mine_at(at.x).filter(|mine| mine.near_exit(at)) {
-            player.b.at = pt(mine.x, mine.z + 3.5);
+        let world = of(player.b.at);
+        let Some(link) = world.link_at(player.b.at) else { return };
+        player.b.at = link.to;
+        if world.cave {
             player.stowed = player.pick;
             if player.kit.hand == "pick" {
                 player.kit.hand = "staff";
@@ -1169,16 +1161,11 @@ impl Game {
             player.torch = false;
             player.pick = false;
             player.mining_until = 0.0;
-        } else if let Some(mine) = entrance_at(at) {
-            player.b.at = mine.exit;
-            if player.stowed {
-                player.lit = true;
-                player.torch = true;
-                player.pick = true;
-                player.kit.hand = "pick";
-            }
-        } else {
-            return;
+        } else if player.stowed {
+            player.lit = true;
+            player.torch = true;
+            player.pick = true;
+            player.kit.hand = "pick";
         }
         if player.hiker() {
             player.safe_until = now + 3500.0;
@@ -1422,7 +1409,7 @@ impl Game {
         }
         let trainer = player.trainer.as_ref().filter(|hiker| {
             hiker.foot.bites < 3
-                && !super::layout::sweep_zone(hiker.at)
+                && !super::worlds::valley::sweep_zone(hiker.at)
                 && Game::can_strike(player, face, coiled, hiker.at)
                 && (matches!(hiker.mode, Mode::Hold) || target.map_or(true, |(_, spot)| dist(hiker.at, at) <= dist(spot, at)))
         });
@@ -1555,7 +1542,7 @@ impl Game {
             }
             Angler::Trainer(key) => {
                 let bites = self.player(key).and_then(|p| p.trainer.as_ref()).map_or(3, |h| h.foot.bites);
-                super::layout::sweep_zone(hiker_at) || bites >= 3
+                super::worlds::valley::sweep_zone(hiker_at) || bites >= 3
             }
         };
         let done = match snake {
@@ -1806,7 +1793,7 @@ impl Game {
     pub fn sight_for(&self, player: &Player) -> f64 {
         if CAVES.iter().any(|cave| near(player.b.at, *cave, 4.0)) {
             CAVE_SIGHT
-        } else if underground(player.b.at.x) {
+        } else if of(player.b.at).cave {
             if player.lit { 13.0 } else { CAVE_SIGHT }
         } else {
             SIGHT
@@ -2286,7 +2273,7 @@ impl Game {
             {
                 continue;
             }
-            player.b.at.z = player.nest_step(pt(at.x, clamp(at.z + 0.8, 1.0, 79.0))).z;
+            player.b.at.z = player.nest_step(of(at).keep_in(pt(at.x, at.z + 0.8))).z;
         }
     }
 
@@ -2352,7 +2339,7 @@ impl Game {
                     && a.b.carried_by.is_none()
                     && a.b.latched.is_none()
                     && a.b.jump_until == 0.0
-                    && (a.spot.pursues || underground(a.b.at.x) || near(player.b.at, a.b.at, 1.16))
+                    && (a.spot.pursues || of(a.b.at).cave || near(player.b.at, a.b.at, 1.16))
             })
         })
     }

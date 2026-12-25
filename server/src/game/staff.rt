@@ -5,16 +5,14 @@
 //! edge of a shelter.
 
 use super::fishing::recover_bite;
-use super::layout::{
-    at_range, blocked, cabin_zone, resolve_move, sweep_zone, swims, Role, CABINS, MAX_X, MIN_X,
-    PORCH_EDGE,
-};
-use super::mines::mine_at;
+use super::ground::{blocked, resolve_move, swims, Role};
+use super::worlds::valley::{at_range, cabin_zone, sweep_zone, CABINS, PORCH_EDGE};
 use super::out::Out;
 use super::snake::Stage;
 use super::state::{Body, Game, Key, Player, Pursuer, SnakeRef, Spot, Stance};
 use super::tracking::clear_path;
 use super::util::{dist, pt, Pt};
+use super::worlds::of;
 
 /// What a staff would lift: a snake, or one still waiting at its spot.
 pub enum Catch {
@@ -97,7 +95,7 @@ impl Game {
         for spot in self.snake_sites(p) {
             match self.actor_at(p, &spot.id).and_then(|key| self.actor(key).map(|a| (key, a))) {
                 Some((wild, a)) => {
-                    if (a.b.hidden && mine_at(a.b.at.x).is_none()) || !free(&a.b) {
+                    if (a.b.hidden && !of(a.b.at).cave) || !free(&a.b) {
                         continue;
                     }
                     if fits(a.b.at, a.b.hidden, matches!(a.b.stance, Stance::Coil), last_moved(&a.b), range) {
@@ -106,7 +104,7 @@ impl Game {
                     }
                 }
                 None => {
-                    if (spot.hidden && mine_at(spot.at.x).is_none()) || spot.porch.is_some() {
+                    if (spot.hidden && !of(spot.at).cave) || spot.porch.is_some() {
                         continue;
                     }
                     if fits(spot.at, spot.hidden, true, 0.0, range) {
@@ -300,7 +298,7 @@ impl Game {
         if !p.hiker()
             || p.finished
             || matches!(stage, Stage::Newborn)
-            || mine_at(at.x).is_some()
+            || of(at).cave
             || p.protected(now)
             || dist(at, to) > 11.0
         {
@@ -384,10 +382,7 @@ impl Game {
             let Some(b) = self.body_mut(*snake) else { continue };
             let gap = dist(b.at, at);
             let gap = if gap == 0.0 { 1.0 } else { gap };
-            let to = pt(
-                (b.at.x + (b.at.x - at.x) / gap * 9.0).min(MAX_X - 1.0).max(MIN_X + 1.0),
-                (b.at.z + (b.at.z - at.z) / gap * 9.0).min(79.0).max(1.0),
-            );
+            let to = of(at).keep_in(pt(b.at.x + (b.at.x - at.x) / gap * 9.0, b.at.z + (b.at.z - at.z) / gap * 9.0));
             b.fling_from = b.at;
             b.at = resolve_move(b.at, to, Role::Snake, false, false);
             b.moved_at = Some(now);

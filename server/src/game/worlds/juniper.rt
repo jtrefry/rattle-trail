@@ -1,0 +1,74 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+//! The Juniper mine, as `src/mines.ts` draws it: change both together.
+
+use super::mines::{ground, way_in, way_out, Shaft, Survey};
+use super::{Link, Walls, World};
+use crate::game::util::Pt;
+
+/// The entrance in the valley, and the foot of the ladder below.
+const TOP: Pt = Pt { x: -50.0, z: 60.0 };
+const FOOT: Pt = Pt { x: ORIGIN + 70.0, z: 112.0 };
+const ORIGIN: f64 = -750.0;
+
+pub static WORLD: World = World {
+    id: "juniper",
+    name: "Juniper mine",
+    ground: ground(ORIGIN),
+    walls: Walls::Mine(Shaft::Juniper),
+    cave: true,
+    trails: &[],
+    links: &[way_out(FOOT, TOP)],
+};
+
+pub const WAY_IN: Link = way_in(TOP, FOOT);
+
+pub static SURVEY: Survey = Survey {
+    name: "Juniper mine",
+    at: TOP,
+    origin: ORIGIN,
+    lower: &LOWER,
+    upper: &UPPER,
+    stones: &[(b'4', "Malachite"), (b'5', "Sapphire"), (b'6', "Rose quartz")],
+    islands: &ISLANDS,
+};
+
+const UPPER: [&str; 12] = [
+    "      .        .",
+    "      S        S",
+    "      S        S",
+    "   .......     ...",
+    "   ..  .      ...",
+    "   ..A..BBBBB..D...",
+    "   ..           ..",
+    "   S             S",
+    "   S             S",
+    "  ...    ...    ...",
+    "  ...    .K.    ...",
+    "    .............",
+];
+const LOWER: [&str; 17] = [
+    "     5          6   ",
+    "     .          .   ",
+    "  ......... .....   ",
+    "  .  .    . .   .   ",
+    " ... .    . .  ...  ",
+    " .C...    ......P.  ",
+    " ... .    .    ...  ",
+    "  .  .    .     .   ",
+    "  .  .........  .   ",
+    "  .       .  .  .   ",
+    "  .   4   . ... .   ",
+    "  .   .   ...H...   ",
+    " .... ... . ... .   ",
+    " .W....L...  .  .   ",
+    " .... ... .  ....   ",
+    "          .         ",
+    "          E         ",
+];
+/// Column, row, and radius of each stone island.
+const ISLANDS: [(f64, f64, f64); 8] = [
+    (1.0, 5.0, 1.48), (2.0, 4.0, 1.6), (15.0, 5.0, 1.46), (16.0, 4.0, 1.36),
+    (3.0, -5.0, 1.58), (15.0, -5.0, 1.8), (3.0, -11.0, 1.55), (16.0, -11.0, 1.68),
+];

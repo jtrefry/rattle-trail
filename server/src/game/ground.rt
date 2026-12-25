@@ -1,0 +1,109 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+//! Moving over ground, in any world: who is in the way of what, what is
+//! water, and what is trail. Each world says what stands in it.
+
+use super::util::{pt, Pt};
+use super::worlds::{self, near_line, valley, Walls};
+
+const HIKER_RADIUS: f64 = 0.38;
+const SNAKE_RADIUS: f64 = 0.22;
+
+/// Who is moving, for collisions.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Role {
+    Hiker,
+    Snake,
+}
+
+impl Role {
+    pub fn name(self) -> &'static str {
+        match self {
+            Role::Hiker => "hiker",
+            Role::Snake => "snake",
+        }
+    }
+}
+
+/// How deep the water is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Water {
+    Wade,
+    Swim,
+}
+
+impl Water {
+    pub fn name(self) -> &'static str {
+        match self {
+            Water::Wade => "wade",
+            Water::Swim => "swim",
+        }
+    }
+}
+
+/// Walk from `from` toward `to`, sliding along whatever is in the way.
+pub fn resolve_move(from: Pt, to: Pt, role: Role, jump: bool, climb: bool) -> Pt {
+    let (dx, dz) = (to.x - from.x, to.z - from.z);
+    let steps = 1f64.max((dx.hypot(dz) / 0.18).ceil());
+    let solid = |x: f64, z: f64| blocked_with(pt(x, z), role, jump, climb);
+    let mut at = from;
+    let mut escaping = solid(from.x, from.z);
+    let mut i = 1.0;
+    while i <= steps {
+        let nx = from.x + (dx * i) / steps;
+        let nz = from.z + (dz * i) / steps;
+        i += 1.0;
+        if !solid(nx, nz) {
+            at = pt(nx, nz);
+            escaping = false;
+        } else if escaping {
+            at = pt(nx, nz);
+        } else if nx != at.x && !solid(nx, at.z) {
+            at.x = nx;
+        } else if nz != at.z && !solid(at.x, nz) {
+            at.z = nz;
+        } else {
+            break;
+        }
+    }
+    at
+}
+
+pub fn blocked(at: Pt, role: Role) -> bool {
+    blocked_with(at, role, false, false)
+}
+
+pub fn blocked_with(at: Pt, role: Role, jump: bool, climb: bool) -> bool {
+    let snake = matches!(role, Role::Snake);
+    let radius = if snake { SNAKE_RADIUS } else { HIKER_RADIUS };
+    match worlds::of(at).walls {
+        Walls::Valley => valley::blocked(at, snake, radius, jump, climb),
+        Walls::Mine(mine) => mine.survey().blocked(at.x, at.z, radius),
+    }
+}
+
+/// How deep the water here is, if there is any.
+pub fn water_mode(at: Pt) -> Option<Water> {
+    match worlds::of(at).walls {
+        Walls::Valley => valley::water_mode(at),
+        Walls::Mine(_) => None,
+    }
+}
+
+pub fn in_water(at: Pt) -> bool {
+    water_mode(at).is_some()
+}
+
+/// Water as a snake meets it: always a swim.
+pub fn swims(at: Pt) -> Option<Water> {
+    if in_water(at) { Some(Water::Swim) } else { None }
+}
+
+pub fn on_trail(at: Pt) -> bool {
+    near_trail(at, 1.2)
+}
+
+pub fn near_trail(at: Pt, width: f64) -> bool {
+    near_line(worlds::of(at).trails, at.x, at.z, width)
+}
