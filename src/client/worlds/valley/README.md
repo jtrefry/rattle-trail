@@ -12,7 +12,7 @@ The forest itself is older than this folder, and lives in `src/client/forest.ts`
 - `hive.ts`: the log with the bees, and the honey in it.
 - `oddities.ts`, `deer.ts`, `stones.ts`, `night.ts`: a mailbox, a numbered stone, a deer that has been seen before, a ring that hums, and frogs.
 - `stump.ts`: a stump.
-- `mines.ts`: arrows that show only in the dark, a bell that is answered, and a lamp somebody left on.
+- `mines.ts`: arrows that show only in the dark, a bell that is answered, and a lamp somebody left on. `stillwater.ts` is the water down there, which has never seen the sky.
 - `visitor.ts`: a rattlesnake that belongs to a story and not to the game. It bites nobody, but one.
 - `grove.ts`: what players bring home and plant here.
 - `stall.ts`: the Outfitter's stall by the ring, and the Outfitter. The counter's sheet is in `src/client/outfitter.ts`.
