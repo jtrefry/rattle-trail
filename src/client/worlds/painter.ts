@@ -28,6 +28,10 @@ export interface Painter {
   camp?: () => THREE.Object3D;
   /** What the native snakes look like, by the server's name for it. */
   finishes?: Record<string, Finish>;
+  /** A model for each find of the world's own collection, about as wide as a hand is long. */
+  finds?: Record<string, () => THREE.Object3D>;
+  /** The companions that a full collection brings, by the server's name for them. */
+  companions?: Record<string, () => Companion>;
   /** The music here. */
   music?: Place;
   /** Anything else. It runs once, and what it returns runs for each frame. */
@@ -72,6 +76,15 @@ export interface Creature {
   object: THREE.Object3D;
   /** `pace` is in meters each second. */
   move?(now: Now, pace: number): void;
+}
+
+/** An animal that goes everywhere with somebody. */
+export interface Companion {
+  group: THREE.Group;
+  /** How high it flies, and how far to the side it keeps. */
+  fly: number;
+  side: number;
+  tick(t: number, moving: boolean): void;
 }
 
 export interface Source {

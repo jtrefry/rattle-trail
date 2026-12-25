@@ -8,6 +8,8 @@ import { findModel } from "./finds.ts";
 import * as THREE from "three";
 import type { Ground } from "./actor.ts";
 import type { Flair, Omen, OmenKind, View, You } from "./api.ts";
+import { FAR_COMPANIONS } from "./worlds/index.ts";
+import type { Companion } from "./worlds/painter.ts";
 import type { Point } from "../layout.ts";
 
 /** Where someone is drawn, and which way they face. */
@@ -37,14 +39,6 @@ interface Stage {
   ground: Ground;
   /** Whether the player asked for less motion. */
   still: boolean;
-}
-
-interface Companion {
-  group: THREE.Group;
-  /** How high it flies, and how far to the side it keeps. */
-  fly: number;
-  side: number;
-  tick(t: number, moving: boolean): void;
 }
 
 type Pet = Companion & Placed & { pet: string; due: number; last?: Point };
@@ -503,7 +497,7 @@ export function createMarvels(scene: THREE.Scene,{sun,ambient,renderer,lamp,grou
       if (!flair || !spot || person.hidden || person.hollow || person.carriedBy) continue;
       const past=pets.get(person.id)?.last;
       const speed=past ? Math.hypot(spot.x-past.x,spot.z-past.z)/Math.max(dt,.001) : 0;
-      const make=companions[flair.pet];
+      const make=companions[flair.pet] ?? FAR_COMPANIONS[flair.pet];
       let one: Pet | null | undefined=pets.get(person.id);
       if (one && one.pet!==flair.pet) { drop(pets,person.id); one=null; }
       if (!one) {

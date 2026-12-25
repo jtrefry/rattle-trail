@@ -17,6 +17,7 @@ const ORIGIN: f64 = -500.0;
 pub static WORLD: World = World {
     id: "old-mine",
     name: "Old mine",
+    open: true,
     ground: ground(ORIGIN),
     walls: Walls::Mine(Shaft::OldMine),
     cave: true,

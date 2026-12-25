@@ -172,6 +172,7 @@ const POND: Pt = Pt { x: 20.0, z: 58.0 };
 pub static WORLD: World = World {
     id: "valley",
     name: "The valley",
+    open: true,
     ground: Area { west: MIN_X + 1.0, east: MAX_X - 1.0, north: 1.0, south: 79.0 },
     walls: Walls::Valley,
     cave: false,

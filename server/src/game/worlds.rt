@@ -8,10 +8,17 @@
 //! `docs/architecture/worlds.md` says how to add one.
 
 pub mod gray;
+pub mod hall;
+pub mod hither;
 pub mod juniper;
 pub mod mines;
 pub mod old_mine;
+pub mod plume;
+pub mod thaw;
+pub mod umbra;
 pub mod valley;
+pub mod vesper;
+pub mod yon;
 
 use super::goods::Set;
 use super::land::{Land, Thing};
@@ -21,12 +28,27 @@ use mines::Shaft;
 use std::sync::OnceLock;
 
 /// All of them. The first is where a point belongs if no other world has it.
-pub static WORLDS: [&World; 4] = [&valley::WORLD, &old_mine::WORLD, &juniper::WORLD, &gray::WORLD];
+pub static WORLDS: [&World; 11] = [
+    &valley::WORLD,
+    &old_mine::WORLD,
+    &juniper::WORLD,
+    &vesper::WORLD,
+    &plume::WORLD,
+    &thaw::WORLD,
+    &umbra::WORLD,
+    &hither::WORLD,
+    &yon::WORLD,
+    &hall::WORLD,
+    &gray::WORLD,
+];
 
 pub struct World {
     /// Its name in records and messages. Never change it.
     pub id: &'static str,
     pub name: &'static str,
+    /// Whether players can go there. One that is not ready opens only in
+    /// practice, on your own machine.
+    pub open: bool,
     /// Where anyone may stand. No two worlds share ground.
     pub ground: Area,
     pub walls: Walls,
@@ -119,6 +141,13 @@ pub enum Walls {
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Site {
     Gray,
+    Vesper,
+    Plume,
+    Thaw,
+    Umbra,
+    Hither,
+    Yon,
+    Hall,
 }
 
 /// What it is like to stand somewhere.
@@ -138,6 +167,13 @@ impl Site {
     pub fn things(self) -> Vec<Thing> {
         match self {
             Site::Gray => gray::things(),
+            Site::Vesper => vesper::things(),
+            Site::Plume => plume::things(),
+            Site::Thaw => thaw::things(),
+            Site::Umbra => umbra::things(),
+            Site::Hither => hither::things(),
+            Site::Yon => yon::things(),
+            Site::Hall => hall::things(),
         }
     }
 
@@ -146,6 +182,13 @@ impl Site {
     pub fn air(self, at: Pt, now: Option<f64>) -> Air {
         match self {
             Site::Gray => gray::air(at, now),
+            Site::Vesper => vesper::air(at, now),
+            Site::Plume => plume::air(at, now),
+            Site::Thaw => thaw::air(at, now),
+            Site::Umbra => umbra::air(at, now),
+            Site::Hither => hither::air(at, now),
+            Site::Yon => yon::air(at, now),
+            Site::Hall => hall::air(at, now),
         }
     }
 
@@ -154,6 +197,13 @@ impl Site {
     pub fn dials(self, now: f64) -> Vec<f64> {
         match self {
             Site::Gray => gray::dials(now),
+            Site::Vesper => vesper::dials(now),
+            Site::Plume => plume::dials(now),
+            Site::Thaw => thaw::dials(now),
+            Site::Umbra => umbra::dials(now),
+            Site::Hither => hither::dials(now),
+            Site::Yon => yon::dials(now),
+            Site::Hall => hall::dials(now),
         }
     }
 
@@ -161,6 +211,13 @@ impl Site {
     pub fn full(self, source: usize, used: f64, now: f64) -> bool {
         match self {
             Site::Gray => gray::full(source, used, now),
+            Site::Vesper => vesper::full(source, used, now),
+            Site::Plume => plume::full(source, used, now),
+            Site::Thaw => thaw::full(source, used, now),
+            Site::Umbra => umbra::full(source, used, now),
+            Site::Hither => hither::full(source, used, now),
+            Site::Yon => yon::full(source, used, now),
+            Site::Hall => hall::full(source, used, now),
         }
     }
 
@@ -168,14 +225,29 @@ impl Site {
     pub fn creature(self, which: usize, now: f64) -> Pt {
         match self {
             Site::Gray => gray::creature(which, now),
+            Site::Vesper => vesper::creature(which, now),
+            Site::Plume => plume::creature(which, now),
+            Site::Thaw => thaw::creature(which, now),
+            Site::Umbra => umbra::creature(which, now),
+            Site::Hither => hither::creature(which, now),
+            Site::Yon => yon::creature(which, now),
+            Site::Hall => hall::creature(which, now),
         }
     }
 
     /// What was worked out once from all of that.
     pub fn land(self) -> &'static Land {
-        static GRAY: OnceLock<Land> = OnceLock::new();
+        static LANDS: [OnceLock<Land>; 8] = [const { OnceLock::new() }; 8];
+        let [gray, vesper, plume, thaw, umbra, hither, yon, hall] = &LANDS;
         let (land, world) = match self {
-            Site::Gray => (&GRAY, &gray::WORLD),
+            Site::Gray => (gray, &gray::WORLD),
+            Site::Vesper => (vesper, &vesper::WORLD),
+            Site::Plume => (plume, &plume::WORLD),
+            Site::Thaw => (thaw, &thaw::WORLD),
+            Site::Umbra => (umbra, &umbra::WORLD),
+            Site::Hither => (hither, &hither::WORLD),
+            Site::Yon => (yon, &yon::WORLD),
+            Site::Hall => (hall, &hall::WORLD),
         };
         land.get_or_init(|| Land::survey(self, world))
     }

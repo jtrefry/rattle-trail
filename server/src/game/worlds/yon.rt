@@ -1,0 +1,62 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+//! Yon. Not built yet: open ground, and the ways in and out.
+//! `docs/plans/twins.md` has the plan.
+
+use super::{Air, Area, Door, Far, Ring, Site, Walls, World};
+use crate::game::land::Thing;
+use crate::game::util::{pt, Pt};
+
+/// Its middle, far from every other world.
+const X: f64 = 21000.0;
+
+pub static WORLD: World = World {
+    id: "yon",
+    name: "Yon",
+    open: false,
+    ground: Area { west: X - 600.0, east: X + 600.0, north: -200.0, south: 200.0 },
+    walls: Walls::Open(Site::Yon),
+    cave: false,
+    trails: &[(X, 0.0, X + 420.0, 0.0)],
+    links: &[],
+    rings: &[
+        Ring { at: Pt { x: X, z: -6.0 }, doors: &[Door { tonic: "", to: "valley", shortcut: false }] },
+        Ring { at: Pt { x: X + 420.0, z: 0.0 }, doors: &[Door { tonic: "last", to: "hall", shortcut: false }] },
+    ],
+    year: 27.0 * 60_000.0,
+    moments: &[],
+    far: Some(&Far {
+        camp: Pt { x: X, z: 0.0 },
+        breathes: true,
+        loops: None,
+        places: &[],
+        sources: &[],
+        gulp: 0.0,
+        creatures: &[],
+        dens: &[],
+        finishes: &[],
+        set: None,
+        glints: &[],
+    }),
+};
+
+pub fn things() -> Vec<Thing> {
+    Vec::new()
+}
+
+pub fn air(_at: Pt, _now: Option<f64>) -> Air {
+    Air::Fair
+}
+
+pub fn dials(_now: f64) -> Vec<f64> {
+    Vec::new()
+}
+
+pub fn full(_source: usize, _used: f64, _now: f64) -> bool {
+    false
+}
+
+pub fn creature(_which: usize, _now: f64) -> Pt {
+    pt(X, 0.0)
+}

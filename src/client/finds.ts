@@ -5,6 +5,7 @@
 // simple shapes, about as wide as a hand is long, in their natural colors. The
 // ring under a find shows how rare it is.
 import * as THREE from "three";
+import { FAR_FINDS } from "./worlds/index.ts";
 
 type Build = (group: THREE.Group) => void;
 type Point = [x: number, y: number];
@@ -479,7 +480,9 @@ export function findModel(id: string) {
   let model = made.get(id);
   if (!model) {
     const shape = new THREE.Group();
-    (FINDS[id] || FINDS.skipper!)(shape);
+    const far = FAR_FINDS[id];
+    if (far) shape.add(far());
+    else (FINDS[id] || FINDS.skipper!)(shape);
     model = new THREE.Group();
     model.add(shape);
     made.set(id,model);

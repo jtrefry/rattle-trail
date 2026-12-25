@@ -21,6 +21,7 @@ const YEAR: f64 = 10.0 * 60_000.0;
 pub static WORLD: World = World {
     id: "gray",
     name: "The gray world",
+    open: false,
     ground: Area { west: X - 200.0, east: X + 200.0, north: -100.0, south: 100.0 },
     walls: Walls::Open(Site::Gray),
     cave: false,

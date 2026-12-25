@@ -150,6 +150,11 @@ fn opens(player: &Player, door: &Door) -> bool {
     tonic && (!door.shortcut || player.run.visits.contains_key(door.to))
 }
 
+/// Whether there is anywhere to go behind a door yet.
+fn leads(door: &Door, practice: bool) -> bool {
+    named(door.to).map_or(false, |world| world.open || practice)
+}
+
 /// Where somebody comes out in `world`.
 fn arrival(world: &World, from: &str) -> Option<Pt> {
     let back = world.rings.iter().find(|ring| ring.doors.iter().any(|door| door.to == from));
@@ -172,7 +177,7 @@ impl Game {
         let Some(player) = self.player(key).filter(|player| player.hiker() && !player.drill && !player.finished) else { return };
         let here = of(player.b.at);
         let Some(door) = here.ring_at(player.b.at).and_then(|ring| ring.doors.iter().find(|door| door.to == to)) else { return };
-        if door.to == "gray" && !practice {
+        if !leads(door, practice) {
             return;
         }
         if !opens(player, door) {
@@ -402,7 +407,7 @@ impl Game {
             let doors: Vec<String> = ring
                 .doors
                 .iter()
-                .filter(|door| (door.to != "gray" || self.practice) && (!door.shortcut || opens(player, door)))
+                .filter(|door| leads(door, self.practice) && (!door.shortcut || opens(player, door)))
                 .map(|door| {
                     let mut out = Out::new();
                     out.str("to", door.to);
