@@ -283,17 +283,20 @@ impl Game {
     fn faint(&mut self, key: Key) {
         let now = self.now;
         let Some(at) = self.player(key).map(|player| player.b.at) else { return };
-        let company = self.players.iter().any(|other| {
+        let company = self.players.iter().find(|other| {
             !other.hiker() && matches!(other.b.stance, Stance::Coil) && dist(other.b.at, at) < 2.5
         });
+        let company = company.map(|friend| friend.key);
         let Some(player) = self.player_mut(key) else { return };
-        if company && !player.run.warmed {
+        if let (Some(friend), false) = (company, player.run.warmed) {
             player.run.warmed = true;
             if let Some(trip) = player.trip.as_mut() {
                 trip.air = COMPANY;
             }
+            self.story_did(friend, "company");
             return self.recount(key, "Not alone", "You wake with something warm coiled against you, and a little air. Enough, if you run.", "you looked cold");
         }
+        self.margin(key, "airless");
         self.fall(key, at);
         let home = named("valley").and_then(|valley| arrival(valley, of(at).id));
         if let Some(player) = self.player_mut(key) {

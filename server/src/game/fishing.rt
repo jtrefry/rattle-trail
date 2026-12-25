@@ -291,6 +291,12 @@ impl Game {
             line.snake = Some(snake);
             line.until = until;
         }
+        if let SnakeRef::Player(key) = snake {
+            self.story_did(key, "hooked");
+        }
+        if let Angler::Player(key) = angler {
+            self.margin(key, "hooked");
+        }
     }
 
     /// A hiker's fishing, cooking, and rod making.

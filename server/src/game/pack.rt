@@ -315,8 +315,12 @@ impl Game {
             return self.notice(key, "There is nothing for it to help with");
         }
         self.spend(key, item.id);
+        if what == "antivenom" {
+            self.margin(key, "antivenom");
+        }
         self.notice(patient, &format!("{} helps", item.name));
         if patient != key {
+            self.margin(key, "treated");
             self.thank(key, patient, "You treated a friend");
         }
     }

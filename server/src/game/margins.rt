@@ -1,0 +1,407 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+//! Notes in the margins of a player's journal, in another hand.
+//!
+//! Somebody else has been reading it. Each note answers something that this
+//! player really did, and is written on the page that it is about. Nothing
+//! says that one has come: you open the book, and there it is.
+
+use json::Value;
+
+use super::legend::{amount, counts_in, counts_json, Counts};
+use super::out::{array, str_in, text_of, Out};
+use super::state::{Game, Key, SnakeRef, Stance};
+use super::store::strange;
+use super::story::place_name;
+use super::util::dist;
+use super::worlds::of;
+
+/// The page of the journal that a note is written on.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum On {
+    Snakes,
+    Vials,
+    Treasures,
+    Pack,
+    /// The page of the world where it happened.
+    Here,
+    /// The page of the snake that did it.
+    That,
+}
+
+pub struct Answer {
+    /// It is saved with every journal that has it. Never change one.
+    pub id: &'static str,
+    pub on: On,
+    /// What the player has to do, and how often.
+    pub cause: &'static str,
+    pub times: f64,
+    pub says: &'static str,
+}
+
+const fn answer(id: &'static str, on: On, cause: &'static str, times: f64, says: &'static str) -> Answer {
+    Answer { id, on, cause, times, says }
+}
+
+/// Every note, and what it answers. A cause is a word that some rule gives to
+/// [`Game::margin`] at the moment that the thing happens.
+pub static ANSWERS: [Answer; 24] = [
+    answer("trod", On::Snakes, "trod", 3.0, "we are extremely predictable. you keep stepping on us"),
+    answer("thrice", On::That, "same", 3.0, "he started it"),
+    answer("still", On::Snakes, "still", 1.0, "you stood still. nobody ever stands still. thank you"),
+    answer("lifted", On::Snakes, "lifted", 3.0, "put us back where we were. we had only just got comfortable"),
+    answer("swept", On::Here, "swept", 1.0, "it was not chasing you. it wanted to see the cabin"),
+    answer("close", On::Snakes, "close", 5.0, "you jump before we do. how"),
+    answer("became", On::Snakes, "became", 1.0, "you will miss the legs for a day or two"),
+    answer("bit", On::Snakes, "bite", 1.0, "you see. they just put the foot there"),
+    answer("unseen", On::Snakes, "unseen", 1.0, "they never look down. it is almost rude"),
+    answer("missed", On::Snakes, "missed", 5.0, "aim for where the boot is going to be. never mind"),
+    answer("pale", On::Here, "pale", 1.0, "it washes out in the cold"),
+    answer("dark", On::Here, "dark", 1.0, "it suits you. do not let it go to your head"),
+    answer("claimed", On::Snakes, "claim", 1.0, "it chose you. let everybody think it was the other way round"),
+    answer("clean", On::Here, "clean", 1.0, "you did not step on anybody. we have written it down"),
+    answer("two", On::Here, "two", 1.0, "that was two different conversations. you listened to neither"),
+    answer("spilled", On::Treasures, "spilled", 1.0, "we did not take the rest. ask the jay"),
+    answer("full", On::Treasures, "full", 3.0, "leave one. somebody lives under it"),
+    answer("airless", On::Here, "airless", 1.0, "the mark was right. it is always right. we checked it twice"),
+    answer("antivenom", On::Vials, "antivenom", 1.0, "you do know what that is made of"),
+    answer("venom", On::Vials, "venom", 1.0, "you could have asked"),
+    answer("treated", On::Pack, "treated", 1.0, "you gave it to somebody else. we did not know hikers could do that"),
+    answer("left", On::Pack, "leave", 1.0, "we looked inside. sorry. we put it back"),
+    answer("hooked", On::Here, "hooked", 1.0, "we like the bait. we do not like the hook. can it be only bait"),
+    answer("night", On::Here, "night-find", 1.0, "you walk at night too. that rustling was us being polite"),
+];
+
+/// A snake that has bitten this player, so that it has a page in the journal.
+#[derive(Clone, Debug, PartialEq)]
+struct Met {
+    id: String,
+    bites: f64,
+    at: f64,
+    place: String,
+    /// Who played it, if somebody did.
+    owner: String,
+    snake: Value,
+}
+
+/// How far a rattle carries to a hiker, in meters.
+const EARSHOT: f64 = 14.0;
+/// Nobody stands still this long by chance.
+const STILL_MS: f64 = 8000.0;
+
+/// Snakes that a journal has room for. Those that bit most often stay longest.
+const MOST_MET: usize = 12;
+
+/// What the somebody else has seen this player do.
+#[derive(Clone, Debug, Default, PartialEq)]
+struct Margins {
+    did: Counts,
+    /// Notes already written: which one, on which page, and when.
+    notes: Vec<(String, String, f64)>,
+    met: Vec<Met>,
+    /// Fields of a newer server, kept as they were.
+    unknown: Vec<(String, Value)>,
+}
+
+fn rows<'a>(value: &'a Value, key: &str) -> &'a [Value] {
+    match value.get(key) {
+        Some(Value::Array(rows)) => rows,
+        _ => &[],
+    }
+}
+
+impl Margins {
+    fn read(value: &Value) -> Margins {
+        let note = |row: &Value| (str_in(row, "id").to_owned(), str_in(row, "page").to_owned(), amount(row, "at"));
+        let met = |row: &Value| Met {
+            id: str_in(row, "id").to_owned(),
+            bites: amount(row, "bites"),
+            at: amount(row, "at"),
+            place: str_in(row, "place").to_owned(),
+            owner: str_in(row, "owner").to_owned(),
+            snake: row.get("snake").cloned().unwrap_or(Value::Object(Vec::new())),
+        };
+        Margins {
+            did: counts_in(value, "did"),
+            notes: rows(value, "notes").iter().map(note).collect(),
+            met: rows(value, "met").iter().map(met).collect(),
+            unknown: strange(value, &["did", "notes", "met"]),
+        }
+    }
+
+    fn to_json(&self) -> String {
+        let notes: Vec<String> = self
+            .notes
+            .iter()
+            .map(|(id, page, at)| {
+                let mut out = Out::new();
+                out.str("id", id);
+                out.str("page", page);
+                out.num("at", *at);
+                out.finish()
+            })
+            .collect();
+        let met: Vec<String> = self.met.iter().map(Met::to_json).collect();
+        let mut out = Out::new();
+        out.raw("did", &counts_json(&self.did));
+        out.raw("notes", &array(&notes));
+        out.raw("met", &array(&met));
+        for (name, value) in &self.unknown {
+            out.raw(name, &text_of(value));
+        }
+        out.finish()
+    }
+
+    /// Count one more of `cause`, and write whatever that calls for.
+    fn count(&mut self, cause: &str, times: f64, here: &str, that: &str, now: f64) {
+        for answer in ANSWERS.iter().filter(|answer| answer.cause == cause && answer.times <= times) {
+            let page = match answer.on {
+                On::Snakes => "snakes".to_owned(),
+                On::Vials => "vials".to_owned(),
+                On::Treasures => "treasures".to_owned(),
+                On::Pack => "pack".to_owned(),
+                On::Here => here.to_owned(),
+                On::That => format!("snake:{that}"),
+            };
+            let written = |(id, on, _): &(String, String, f64)| id == answer.id && (answer.on != On::That || *on == page);
+            if !self.notes.iter().any(written) {
+                self.notes.push((answer.id.to_owned(), page, now));
+            }
+        }
+    }
+}
+
+impl Met {
+    fn to_json(&self) -> String {
+        let mut out = Out::new();
+        out.str("id", &self.id);
+        out.num("bites", self.bites);
+        out.num("at", self.at);
+        out.str("place", &self.place);
+        out.str("owner", &self.owner);
+        out.raw("snake", &text_of(&self.snake));
+        out.finish()
+    }
+}
+
+impl Game {
+    fn margins(&mut self, account: &str) -> Margins {
+        let saved: Option<Value> = self.store.get(&format!("margins:{account}"));
+        saved.map_or(Margins::default(), |saved| Margins::read(&saved))
+    }
+
+    fn keep_margins(&mut self, account: &str, margins: &Margins) {
+        if let Ok(value) = json::from_str(&margins.to_json()) {
+            let value: Value = value;
+            self.store.put(&format!("margins:{account}"), &value);
+        }
+    }
+
+    /// The account whose journal somebody is reading, and the world they are
+    /// in. A drill is not worth a note.
+    fn journal_of(&self, key: Key) -> Option<(String, &'static str)> {
+        let player = self.player(key).filter(|player| self.legends && !player.drill && !player.cabin_drill)?;
+        Some((player.account.clone(), of(player.b.at).id))
+    }
+
+    /// A player did something that somebody may have an answer to.
+    pub fn margin(&mut self, key: Key, cause: &str) {
+        let now = self.now;
+        let Some((account, here)) = self.journal_of(key) else { return };
+        let most = ANSWERS.iter().filter(|answer| answer.cause == cause).fold(0.0, |most: f64, answer| most.max(answer.times));
+        let mut margins = self.margins(&account);
+        let times = margins.did.get(cause).copied().unwrap_or(0.0) + 1.0;
+        // Once everything is said, there is no more to count.
+        if times > most {
+            return;
+        }
+        margins.did.insert(cause.to_owned(), times);
+        margins.count(cause, times, here, "", now);
+        self.keep_margins(&account, &margins);
+    }
+
+    /// What somebody would notice about a hiker who only stands there: two
+    /// rattles at once, or good manners beside a snake in the open.
+    pub fn overhear(&mut self, key: Key) {
+        let now = self.now;
+        let Some(player) = self.player(key).filter(|player| player.about()) else { return };
+        let at = player.b.at;
+        let still = player.b.moved_at.map_or(true, |moved| now - moved > STILL_MS);
+        let others = self.players.iter().filter(|other| !other.hiker()).map(|other| &other.b);
+        let near = others.chain(self.actors.iter().map(|(_, actor)| &actor.b)).filter(|b| dist(b.at, at) < EARSHOT);
+        let (mut rattles, mut patient) = (0usize, false);
+        for b in near {
+            if b.rattled_at.map_or(false, |rattled| now - rattled < 8000.0) {
+                rattles = rattles.saturating_add(1);
+            }
+            let coiled = matches!(b.stance, Stance::Coil) && !b.hidden && b.carried_by.is_none();
+            patient |= still && coiled && dist(b.at, at) < 4.0;
+        }
+        if rattles >= 2 {
+            self.margin(key, "two");
+        }
+        if patient {
+            self.margin(key, "still");
+        }
+    }
+
+    /// Remember who bit this hiker. The third time from one snake gets a note.
+    pub fn meet(&mut self, key: Key, by: SnakeRef) {
+        let now = self.now;
+        let Some((account, here)) = self.journal_of(key) else { return };
+        let Some(at) = self.player(key).map(|player| player.b.at) else { return };
+        let (id, owner, looks) = match by {
+            SnakeRef::Wild(wild) => {
+                let Some(actor) = self.actor(wild) else { return };
+                let mut out = Out::new();
+                out.fields(&super::snake::wild_looks(&actor.spot.id));
+                let finish = of(actor.spot.at).finish_at(actor.spot.at);
+                if !finish.is_empty() {
+                    out.str("finish", finish);
+                }
+                (actor.spot.id.clone(), String::new(), out.finish())
+            }
+            SnakeRef::Player(biter) => {
+                let Some(player) = self.player(biter) else { return };
+                let Some(snake) = &player.snake else { return };
+                let id = if snake.individual() { snake.id.clone() } else { format!("loaner {}", player.name) };
+                (id, player.name.clone(), snake.profile(None))
+            }
+        };
+        let Ok(snake) = json::from_str(&looks) else { return };
+        let mut margins = self.margins(&account);
+        let past = margins.met.iter().find(|met| met.id == id).map_or(0.0, |met| met.bites);
+        margins.met.retain(|met| met.id != id);
+        margins.met.push(Met { id: id.clone(), bites: past + 1.0, at: now, place: place_name(at), owner, snake });
+        margins.count("same", past + 1.0, here, &id, now);
+        if margins.met.len() > MOST_MET {
+            margins.met.sort_by(|a, b| a.bites.min(3.0).total_cmp(&b.bites.min(3.0)).then(a.at.total_cmp(&b.at)));
+            margins.met.remove(0);
+        }
+        self.keep_margins(&account, &margins);
+    }
+
+    /// Fields of the journal: the notes, and the snakes that have a page.
+    pub fn margins_fields(&mut self, account: &str) -> String {
+        let margins = self.margins(account);
+        let notes: Vec<String> = margins
+            .notes
+            .iter()
+            .filter_map(|(id, page, _)| ANSWERS.iter().find(|answer| answer.id == id).map(|answer| (page, answer)))
+            .map(|(page, answer)| {
+                let mut out = Out::new();
+                out.str("page", page);
+                out.str("text", answer.says);
+                out.finish()
+            })
+            .collect();
+        let met: Vec<String> = margins.met.iter().rev().map(Met::to_json).collect();
+        let mut out = Out::new();
+        out.raw("margins", &array(&notes));
+        out.raw("met", &array(&met));
+        out.into_fields()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::game::state::Spot;
+    use crate::game::store::Store;
+    use crate::game::trail::Known;
+    use crate::game::util::{pt, Rng};
+    use crate::game::worlds::named;
+
+    /// A hiker, and a snake that somebody plays.
+    fn trail() -> Game {
+        let mut game = Game::new(true, 1.8e12, Rng::replay(5), Store::memory());
+        game.legends = true;
+        game.rings_open = true;
+        for (key, account, role) in [(1, "aa", "hiker"), (2, "bb", "snake")] {
+            let data = json::from_str(&format!("{{\"role\":\"{role}\",\"start\":1,\"snakeId\":\"local\"}}")).unwrap();
+            game.join(key, account, &data, Known::default());
+        }
+        game
+    }
+
+    fn says(game: &mut Game, account: &str, page: &str, text: &str) -> bool {
+        let fields = game.margins_fields(account);
+        fields.contains(&format!("\"page\":\"{page}\",\"text\":\"{text}"))
+    }
+
+    #[test]
+    fn every_note_has_its_own_name_and_its_own_words() {
+        assert!(ANSWERS.len() >= 12);
+        for (i, answer) in ANSWERS.iter().enumerate() {
+            assert!(ANSWERS.iter().skip(i + 1).all(|other| other.id != answer.id && other.says != answer.says), "{}", answer.id);
+        }
+    }
+
+    #[test]
+    fn three_bites_from_one_snake_and_he_started_it() {
+        let mut game = trail();
+        let spot: Spot = game.sites.first().unwrap().clone();
+        let id = spot.id.clone();
+        let wild = game.stir(1, &spot);
+        for bite in 1..=3 {
+            assert!(!says(&mut game, "aa", &format!("snake:{id}"), "he started it"), "{bite}");
+            game.bite_player(1, 0.0, Some(SnakeRef::Wild(wild)));
+        }
+        assert!(says(&mut game, "aa", &format!("snake:{id}"), "he started it"));
+        // Another snake is another matter.
+        game.bite_player(1, 0.0, Some(SnakeRef::Player(2)));
+        let met = game.margins("aa").met;
+        assert_eq!(met.iter().map(|met| met.bites).collect::<Vec<_>>(), [3.0, 1.0]);
+        assert_eq!(game.margins("aa").notes.iter().filter(|(note, _, _)| note == "thrice").count(), 1);
+    }
+
+    #[test]
+    fn notes_wait_for_the_thing_itself_and_come_once() {
+        let mut game = trail();
+        for time in 1..=5 {
+            assert_eq!(says(&mut game, "aa", "snakes", "we are extremely predictable"), time > 3, "{time}");
+            game.margin(1, "trod");
+        }
+        assert_eq!(game.margins("aa").notes.len(), 1);
+        // The other player did nothing but be a snake.
+        assert_eq!(game.margins("bb").notes.iter().map(|(id, _, _)| id.as_str()).collect::<Vec<_>>(), ["became"]);
+        // A note about a place is on the page of that place.
+        game.player_mut(1).unwrap().b.at = named("vesper").unwrap().far.unwrap().camp;
+        game.margin(1, "airless");
+        assert!(says(&mut game, "aa", "vesper", "the mark was right"));
+    }
+
+    #[test]
+    fn standing_still_beside_a_snake_is_noticed() {
+        let mut game = trail();
+        let snake = &mut game.player_mut(2).unwrap().b;
+        (snake.stance, snake.hidden) = (Stance::Coil, false);
+        let at = game.player(2).unwrap().b.at;
+        let still = |game: &mut Game| says(game, "aa", "snakes", "you stood still");
+        for (gap, wait, noticed) in [(3.0, 2000.0, false), (30.0, 60_000.0, false), (3.0, 9000.0, true)] {
+            let now = game.now;
+            let hiker = game.player_mut(1).unwrap();
+            hiker.b.at = pt(at.x + gap, at.z);
+            hiker.b.moved_at = Some(now);
+            game.now += wait;
+            game.live_stories();
+            assert_eq!(still(&mut game), noticed, "{gap} {wait}");
+        }
+    }
+
+    #[test]
+    fn notes_survive_a_restart_and_a_newer_server() {
+        let mut game = trail();
+        let newer = r#"{"did":{"trod":2},"notes":[{"id":"of-a-newer-server","page":"moon","at":5}],"hands":2}"#;
+        let newer: Value = json::from_str(newer).unwrap();
+        game.store.put("margins:aa", &newer);
+        game.margin(1, "trod");
+        assert!(says(&mut game, "aa", "snakes", "we are extremely predictable"));
+        let saved: Value = game.store.get("margins:aa").unwrap();
+        let saved = text_of(&saved);
+        assert!(saved.contains("of-a-newer-server") && saved.contains(r#""hands":2"#), "{saved}");
+        // It is there, and only shown by a server that knows what it says.
+        assert!(!game.margins_fields("aa").contains("moon"));
+    }
+}

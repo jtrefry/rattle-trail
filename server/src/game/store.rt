@@ -37,6 +37,13 @@ fn file_name(key: &str) -> Option<String> {
     Some(format!("{}.json", key.replace(':', ".")))
 }
 
+/// Fields of a record that are not in `known`, such as a newer server's. Write
+/// them back as they were.
+pub fn strange(record: &Value, known: &[&str]) -> Vec<(String, Value)> {
+    let Value::Object(fields) = record else { return Vec::new() };
+    fields.iter().filter(|(name, _)| !known.contains(&name.as_str())).map(|(name, value)| (name.clone(), value.clone())).collect()
+}
+
 impl Store {
     /// A store that forgets everything, for tests.
     pub fn memory() -> Store {

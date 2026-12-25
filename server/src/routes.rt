@@ -18,7 +18,8 @@ use web::SignedIn;
 use crate::accounts::{self, Player};
 use crate::game::look::Look;
 use crate::game::out::{text_of, Out};
-use crate::game::shapes::{Legend, Proofs, Realm, Status, Swapped, ToPlayer, ToTrail};
+use crate::game::shapes::{Legend, Proofs, Realm, SnakeStory, Status, Swapped, ToPlayer, ToTrail};
+use crate::game::story::story_json;
 use crate::game::swaps::Request;
 use crate::game::trip::world_json;
 use crate::game::worlds::named;
@@ -68,6 +69,8 @@ web::routes! { App {
     POST "/legend" => legend_act,
     /// The player's snakes and records
     GET "/account" => account_status,
+    /// The page of one of the player's snakes: where it has been, and its life story
+    GET "/snakes/{id}" => snake_story,
     /// The best hikers and snakes of all time
     GET "/leaders" => leaders,
     /// A far world, as it always is. Only while the rings are open
@@ -162,6 +165,15 @@ fn account_status(
         out.raw("lastBite", &bite);
     }
     Ok(JsonText::trusted(out.finish()))
+}
+
+fn snake_story(
+    SignedIn(id): Player,
+    Path(snake): Path<String>,
+    State(app): State<App>,
+) -> Result<JsonText<SnakeStory>, HttpError> {
+    let record = app.world.record_of(&id, &snake).ok_or_else(|| HttpError::not_found("That snake is not one of yours."))?;
+    Ok(JsonText::trusted(app.world.with(|game| story_json(game, &record))))
 }
 
 /// A row as the API gives it. The account stays on this side.

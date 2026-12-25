@@ -344,6 +344,8 @@ struct SnakeProfile {
     birthplace: Option<String>,
     fangs: Option<String>,
     epic: Option<String>,
+    /// How its world colors it, over its own markings.
+    finish: Option<String>,
 }
 
 #[derive(Schema)]
@@ -980,6 +982,9 @@ struct SnakeSeen {
     flingFrom: Option<Spot>,
     distinction: Option<String>,
     flair: Option<Flair>,
+    /// How far a world has changed its shade: 1 is as pale as it goes, and -1
+    /// as dark. Missing when it has its own color.
+    shade: Option<f64>,
     stage: Option<Stage>,
     ageDays: Option<f64>,
     palette: Option<String>,
@@ -1245,6 +1250,58 @@ pub struct Legend {
     journal: Vec<Page>,
     /// The one thing to do next.
     next: String,
+    /// Notes that somebody has written in it, in answer to what they did.
+    margins: Vec<Margin>,
+    /// Snakes that have bitten this player, the last one first.
+    met: Vec<Met>,
+}
+
+#[derive(Schema)]
+struct Margin {
+    /// `snakes`, `vials`, `treasures`, `pack`, a world, or `snake:ID`.
+    page: String,
+    text: String,
+}
+
+#[derive(Schema)]
+struct Met {
+    id: String,
+    bites: f64,
+    at: f64,
+    place: String,
+    /// Who played it. Empty for a wild one.
+    owner: String,
+    snake: SnakeProfile,
+}
+
+#[derive(Schema)]
+/// The page of one snake, for whoever owns it.
+pub struct SnakeStory {
+    id: String,
+    worlds: Vec<Visited>,
+    lines: Vec<StoryLine>,
+    /// Somebody else's note in the margin. It is always the same one.
+    wobble: String,
+}
+
+#[derive(Schema)]
+struct Visited {
+    /// The id and the name of a world.
+    id: String,
+    name: String,
+    visits: f64,
+    /// The palest and the darkest it turned there, from 0 to 1.
+    pale: f64,
+    dark: f64,
+    /// The same in words. Empty if it kept its own color.
+    changed: String,
+}
+
+#[derive(Schema)]
+struct StoryLine {
+    /// When it happened, if it happened once.
+    at: Option<f64>,
+    text: String,
 }
 
 #[derive(Schema)]

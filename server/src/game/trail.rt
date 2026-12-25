@@ -5,6 +5,7 @@
 
 use std::f64::consts::PI;
 
+use axum::Dict;
 use json::{FromJson, ToJson, Value};
 
 use super::activity::Activity;
@@ -29,6 +30,7 @@ use super::state::{
     SnakeRef, Spot, Stance,
 };
 use super::store::Store;
+use super::story::Diary;
 use super::tracking::{clear_path, place_snake, pressure, safe_nest, wander};
 use super::util::{clamp, dist, pt, round, sign, Pt, Rng};
 use super::wild::training_hiker;
@@ -264,6 +266,7 @@ impl Game {
             kept: Kept::default(),
             parcels: Vec::new(),
             signatures: Vec::new(),
+            empty: Dict::new(),
             luck: Rng::replay(1),
             board: Vec::new(),
             board_changed: false,
@@ -737,6 +740,7 @@ impl Game {
             biters: Vec::new(),
             stale: false,
             run: Run::default(),
+            diary: Diary::default(),
             trip: None,
         };
         let playing = player.snake.as_ref().filter(|snake| snake.individual()).map(|snake| snake.id.clone());
@@ -761,6 +765,7 @@ impl Game {
         out.bool("cabinDrill", cabin_drill);
         self.send(key, out.finish());
         self.enter_legend(key);
+        self.begin_story(key);
         self.send_view(key);
     }
 
@@ -798,6 +803,7 @@ impl Game {
 
     /// Take a player off the trail. Whatever they held goes free.
     pub fn leave(&mut self, key: Key) {
+        self.end_story(key);
         // Somebody who drops out of a far world can come back to it.
         self.keep_trip(key);
         self.spill(key, "Left on the trail");
@@ -930,6 +936,7 @@ impl Game {
                 if self.player(key).map_or(false, |player| player.at_finish) {
                     self.finish(key);
                 } else if self.player(key).map_or(false, Player::hiker) {
+                    self.walk_by(key);
                     self.check_ambush(key);
                 }
             }
@@ -1118,6 +1125,8 @@ impl Game {
             player.b.face = pt((at.x - from.x) / travel, (at.z - from.z) / travel);
             if hiker {
                 cross_refuge(player, from, now);
+            } else {
+                player.diary.crawled += travel;
             }
         }
         player.b.water = if hiker { water_mode(at) } else { swims(at) };
@@ -1241,6 +1250,7 @@ impl Game {
         player.foot.take_bite(now, pause, &mut self.rng);
         if let Some(by) = by {
             self.send_biter(key, by);
+            self.meet(key, by);
         }
     }
 
@@ -1417,6 +1427,7 @@ impl Game {
             Some(log) => pt(sign(player.b.at.x - log.x), 0.0),
             None => player.b.face,
         };
+        let unseen = player.b.hidden || hollow.is_some();
         player.b.hidden = false;
         player.b.stance = Stance::Crawl;
         player.b.jump_until = now + 850.0;
@@ -1460,6 +1471,10 @@ impl Game {
             self.face_toward(key, spot);
             self.bite_player(hiker, 1500.0, Some(SnakeRef::Player(key)));
             self.score_snake(key, Some(hiker));
+            self.found_out(key);
+            if unseen {
+                self.story_did(key, "surprised");
+            }
             let bites = self.player(hiker).map_or(0, |hiker| hiker.foot.bites);
             self.send_bite(key, bites);
             if bites >= 3 {
@@ -1501,6 +1516,8 @@ impl Game {
         let wait = MISS_COOLDOWN_MS - 2000.0 * player.run.perk("venom");
         let at = player.b.at;
         player.b.cooldown_until = now + wait;
+        self.story_did(key, "missed");
+        self.margin(key, "missed");
         // A strike that just missed is a close call for the hiker it was for.
         for other in self.keys() {
             let missed = self
@@ -1714,6 +1731,7 @@ impl Game {
         }
         actor.b.jump_until = now + 500.0;
         self.warn_near(key, wild);
+        self.margin(key, "trod");
         true
     }
 
@@ -1797,6 +1815,7 @@ impl Game {
             player.b.rattled_at = Some(now);
             player.next_rattle_at = next;
         }
+        self.story_did(key, "rattled");
         for other in self.keys() {
             let Some(listener) = self.player(other) else { continue };
             if listener.finished {
@@ -2249,7 +2268,10 @@ impl Game {
             }
         }
         self.balance_wild();
+        self.make_room();
         self.breathe_all();
+        self.turn_shades();
+        self.live_stories();
         self.settle_dens();
         self.drift();
         self.wander_unclaimed();

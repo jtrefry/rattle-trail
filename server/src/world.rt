@@ -380,6 +380,15 @@ impl World {
             .filter(|snake: &Value| str_in(snake, "owner").eq_ignore_ascii_case(account))
     }
 
+    /// The record of the snake `id`, from wherever this trail keeps them.
+    pub fn record_of(&self, account: &str, id: &str) -> Option<Value> {
+        if self.config.practice {
+            let mine = self.with(|game| game.practice_snakes(account));
+            return mine.into_iter().find(|snake| snake.id == id).map(|snake| snake.record);
+        }
+        self.owned_snake(account, id)
+    }
+
     /// What the API knows about a joining player.
     fn look_up(&self, account: &str, data: &Value) -> Known {
         let mut known = Known::default();

@@ -7,6 +7,7 @@
 //! [`Game::now`], calls one method, and then sends what is in
 //! [`Game::outbox`]. That is what lets a test replay a session exactly.
 
+use axum::Dict;
 use json::{FromJson, ToJson};
 
 use super::activity::Activity;
@@ -24,6 +25,7 @@ use super::morph::Away;
 use super::pack::Parcel;
 use super::snake::{Newborn, Proof, SnakeInfo, Stage};
 use super::store::Store;
+use super::story::Diary;
 use super::swaps::Swap;
 use super::trip::Trip;
 use super::util::{pt, Pt, Rng};
@@ -445,6 +447,8 @@ pub struct Player {
     pub stale: bool,
     /// What this run is carrying and risking.
     pub run: Run,
+    /// What this run adds to a snake's life story.
+    pub diary: Diary,
     /// Air, on a far world.
     pub trip: Option<Trip>,
 }
@@ -582,6 +586,8 @@ pub struct Game {
     pub parcels: Vec<Parcel>,
     /// Names that players have left in a world.
     pub signatures: Vec<Signature>,
+    /// Dens of far worlds whose snakes have made room for players, by world.
+    pub empty: Dict<String, Vec<String>>,
     /// Chance for all of those, apart from `rng`, so they change no other draw.
     pub luck: Rng,
     pub board: Vec<Renown>,

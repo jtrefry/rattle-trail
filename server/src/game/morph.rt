@@ -182,6 +182,7 @@ impl Game {
         self.release(Angler::Player(key));
         self.release(Angler::Trainer(key));
         self.release_latched(SnakeRef::Player(key));
+        self.end_story(key);
         let practice = self.practice;
         let store = &mut self.store;
         let life = match &snake {
@@ -236,6 +237,7 @@ impl Game {
         if !crawls {
             self.keep_look_distinct(key);
         }
+        self.begin_story(key);
         self.broadcast(key);
     }
 }
