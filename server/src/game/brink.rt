@@ -1,0 +1,342 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+//! The ends of a world. Nobody meets a wall there. In the last meters steps
+//! grow shorter, and lead along the edge and not over it, and nobody gets out
+//! of breath by it. In the air the wind does the same, a little sooner.
+//!
+//! The page turns the view in the same way (`src/client/brink.ts`), and draws
+//! what stands there (`src/client/worlds/ends.ts`).
+
+use super::state::Player;
+use super::terrain::rise;
+use super::util::{clamp, pt, Pt};
+use super::worlds::World;
+
+/// How far from the edge it begins to be felt, on foot and in the air.
+const FELT: f64 = 8.0;
+const FELT_IN_THE_AIR: f64 = 24.0;
+/// How fast the wind turns somebody round, in radians each second.
+const VEERS: f64 = 2.6;
+/// How much of their pace is gone at the very edge.
+const SLOWS: f64 = 0.45;
+/// How long somebody walks against an end before they are told about it.
+const TOLD_MS: f64 = 500.0;
+/// A pause in walking this long, and they are not walking against it any more.
+const PAUSE_MS: f64 = 1200.0;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Side {
+    West,
+    East,
+    North,
+    South,
+}
+
+/// Somebody who walks straight on where the world ends.
+#[derive(Clone, Copy)]
+pub struct Pressed {
+    pub side: Side,
+    pub since: f64,
+    last: f64,
+}
+
+/// One end, from where somebody stands.
+struct End {
+    side: Side,
+    /// The way over it, one meter long.
+    out: Pt,
+    /// How many meters are left.
+    left: f64,
+}
+
+/// The ends of a far world. One that comes round to itself has only two.
+fn ends(world: &World, at: Pt) -> Vec<End> {
+    let Some(far) = world.far else { return Vec::new() };
+    let ground = &world.ground;
+    let mut all = Vec::new();
+    if far.loops.is_none() {
+        all.push(End { side: Side::West, out: pt(-1.0, 0.0), left: at.x - ground.west });
+        all.push(End { side: Side::East, out: pt(1.0, 0.0), left: ground.east - at.x });
+    }
+    all.push(End { side: Side::North, out: pt(0.0, -1.0), left: at.z - ground.north });
+    all.push(End { side: Side::South, out: pt(0.0, 1.0), left: ground.south - at.z });
+    all
+}
+
+fn dot(a: Pt, b: Pt) -> f64 {
+    a.x * b.x + a.z * b.z
+}
+
+/// Which way along an end somebody goes on: the way they already lean, or
+/// else the way they face, or else toward the middle of the world. In a corner,
+/// where another end is less than `room` meters away on that side, it is the
+/// other way.
+fn onward(world: &World, end: &End, at: Pt, step: Pt, face: Pt, room: f64) -> Pt {
+    let along = pt(-end.out.z, end.out.x);
+    let ground = &world.ground;
+    let middle = pt((ground.west + ground.east) / 2.0 - at.x, (ground.north + ground.south) / 2.0 - at.z);
+    let leans = dot(step, along) / step.x.hypot(step.z).max(0.001);
+    let way = if leans.abs() > 0.2 {
+        leans
+    } else if dot(face, along).abs() > 0.4 {
+        dot(face, along)
+    } else {
+        dot(middle, along)
+    };
+    let on = if way < 0.0 { pt(-along.x, -along.z) } else { along };
+    let ahead = pt(clamp(at.x, ground.west, ground.east) + on.x * room, clamp(at.z, ground.north, ground.south) + on.z * room);
+    if ground.holds(ahead) { on } else { pt(-on.x, -on.z) }
+}
+
+/// Where a step toward `to` leads, and what share of the usual pace it has.
+pub fn bend(world: &World, from: Pt, to: Pt, face: Pt) -> (Pt, f64) {
+    let mut step = pt(to.x - from.x, to.z - from.z);
+    let mut slow = 0.0;
+    for end in ends(world, from) {
+        let over = dot(step, end.out);
+        let near = 1.0 - rise(0.0, FELT, end.left);
+        if over <= 0.0 || near <= 0.0 {
+            continue;
+        }
+        slow = near.max(slow) * (over / step.x.hypot(step.z).max(0.001));
+        let way = onward(world, &end, from, step, face, FELT * 0.5);
+        let taken = over * near;
+        step = pt(step.x + (way.x - end.out.x) * taken, step.z + (way.z - end.out.z) * taken);
+    }
+    (world.keep_in(pt(from.x + step.x, from.z + step.z)), 1.0 - SLOWS * slow)
+}
+
+/// The end that a step toward `to` goes against, in its last meters.
+pub fn against(world: &World, from: Pt, to: Pt) -> Option<Side> {
+    let step = pt(to.x - from.x, to.z - from.z);
+    let long = step.x.hypot(step.z);
+    let meets = |end: &End| end.left < FELT * 0.6 && dot(step, end.out) > 0.5 * long;
+    ends(world, from).into_iter().find(meets).map(|end| end.side)
+}
+
+/// The heading of somebody in the air, after `dt` seconds of the wind there.
+pub fn veer(world: &World, at: Pt, way: f64, dt: f64) -> f64 {
+    let heads = pt(way.sin(), way.cos());
+    let near = |end: &End| 1.0 - rise(0.0, FELT_IN_THE_AIR, end.left);
+    // It lets go of them once they fly a little inward. In a corner the end
+    // that they fly against most is the one that counts, or two would cancel out.
+    let mut most: Option<(f64, End)> = None;
+    for end in ends(world, at) {
+        let hard = near(&end) * (dot(heads, end.out) + 0.2);
+        if hard > most.as_ref().map_or(0.0, |(before, _)| *before) {
+            most = Some((hard, end));
+        }
+    }
+    let Some((_, end)) = most else { return way };
+    let along = onward(world, &end, at, heads, heads, FELT_IN_THE_AIR * 0.5);
+    let goal = pt(along.x - 0.3 * end.out.x, along.z - 0.3 * end.out.z);
+    let turn = (goal.x * heads.z - goal.z * heads.x).atan2(dot(goal, heads));
+    let most = VEERS * near(&end) * dt;
+    way + turn.clamp(-most, most)
+}
+
+impl Player {
+    /// Remember for how long they have walked against an end. Answers whether
+    /// it is time to say something about it.
+    pub fn press(&mut self, side: Option<Side>, now: f64) -> bool {
+        let before = self.pressed.filter(|one| Some(one.side) == side && now - one.last < PAUSE_MS);
+        self.pressed = side.map(|side| Pressed { side, since: before.map_or(now, |one| one.since), last: now });
+        self.pressed.map_or(false, |one| now - one.since >= TOLD_MS)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::glide::Wing;
+    use super::super::ground::{blocked, Role};
+    use super::super::height::Lift;
+    use super::super::state::{Game, Stance};
+    use super::super::store::Store;
+    use super::super::trail::Known;
+    use super::super::util::{dist, Rng};
+    use super::super::worlds::{of, Air, WORLDS};
+    use super::*;
+
+    #[derive(Clone, Copy, Debug, PartialEq)]
+    enum How {
+        Walks,
+        Runs,
+        Jumps,
+        Glides,
+        Crawls,
+        Darts,
+        Spreads,
+    }
+
+    /// One player in a world, in peace.
+    fn there(how: How, at: Pt) -> Game {
+        let mut game = Game::new(true, of(at).year * 1.3e9_f64.round() + of(at).year * 0.25, Rng::replay(5), Store::memory());
+        game.legends = true;
+        game.rings_open = true;
+        let role = if matches!(how, How::Crawls | How::Darts | How::Spreads) { "snake" } else { "hiker" };
+        let data = json::from_str(&format!("{{\"role\":\"{role}\",\"start\":1,\"snakeId\":\"local\"}}")).unwrap();
+        game.join(1, "aa", &data, Known::default());
+        put(&mut game, at);
+        game
+    }
+
+    fn put(game: &mut Game, at: Pt) {
+        let now = game.now;
+        let player = game.player_mut(1).unwrap();
+        player.b.at = at;
+        player.b.flight = None;
+        player.b.lift = Lift::Ground;
+        player.b.stance = Stance::Stand;
+        player.b.moved_at = None;
+        player.foot.stumble_until = 0.0;
+        player.spawn_until = 0.0;
+        // Nothing is to bite them, or run out, while they look for a way out.
+        player.safe_until = now + 1e9;
+        player.pressed = None;
+        if let Some(trip) = player.trip.as_mut() {
+            trip.air = trip.most;
+        }
+    }
+
+    /// Straight on for this many seconds, whatever comes.
+    fn go(game: &mut Game, how: How, way: f64, seconds: f64) {
+        let heads = pt(way.sin(), way.cos());
+        if matches!(how, How::Glides | How::Spreads) {
+            let now = game.now;
+            let player = game.player_mut(1).unwrap();
+            player.b.lift = Lift::Held(40.0);
+            player.take_off(if how == How::Glides { Wing::Leaf } else { Wing::Ribs }, way, now);
+        }
+        // Those in the air go on by themselves.
+        let each = if matches!(how, How::Glides | How::Spreads) { 4.0 } else { 7.0 };
+        for i in 0..(seconds * each) as i32 {
+            game.now += 1000.0 / each;
+            if game.player(1).unwrap().airborne() {
+                game.fast_tick();
+            }
+            let at = game.player(1).unwrap().b.at;
+            if how == How::Jumps && i % 8 == 0 {
+                let now = game.now;
+                game.player_mut(1).unwrap().jump(of(at).gravity, now);
+            }
+            game.move_player(1, pt(at.x + 4.0 * heads.x, at.z + 4.0 * heads.z), matches!(how, How::Runs | How::Darts));
+            game.outbox.clear();
+            let now = game.player(1).unwrap().b.at;
+            assert!(of(at).holds(now) && of(at).is(of(now)), "{how:?} out of {} at {now:?}", of(at).id);
+        }
+    }
+
+    /// Five places near each end of a world, where somebody can stand.
+    fn places(world: &'static World) -> Vec<Pt> {
+        let ground = &world.ground;
+        let mut all = Vec::new();
+        for i in 0..5 {
+            let share = 0.06 + 0.22 * f64::from(i);
+            // Two of them right at the edge, and the others on the way to it.
+            let away = [1.0, 5.0, 12.0, 20.0, 2.0][i as usize];
+            let x = ground.west + (ground.east - ground.west) * share;
+            let z = ground.north + (ground.south - ground.north) * share;
+            for side in [pt(ground.west + away, z), pt(ground.east - away, z), pt(x, ground.north + away), pt(x, ground.south - away)] {
+                let free = |at: &Pt| world.holds(*at) && !blocked(*at, Role::Hiker) && world.site().map_or(false, |site| site.air(*at, None) != Air::Shut);
+                let near = (0..40).map(|k| pt(side.x + 0.7 * f64::from(k), side.z)).chain((0..40).map(|k| pt(side.x, side.z + 0.7 * f64::from(k))));
+                all.extend(near.into_iter().find(free));
+            }
+        }
+        all
+    }
+
+    /// From each of these places in sixteen directions, and then back to camp's
+    /// side again, so that nobody is out, and nobody is stuck.
+    fn nobody_gets_out(world: &'static World, how: How) {
+        for from in places(world) {
+            let mut game = there(how, from);
+            for i in 0..16 {
+                put(&mut game, from);
+                let way = f64::from(i) * std::f64::consts::PI / 8.0;
+                go(&mut game, how, way, 16.0);
+                let end = game.player(1).unwrap().b.at;
+                // Wherever they are now, some way leads on.
+                let free = (0..8).any(|k| {
+                    put(&mut game, end);
+                    go(&mut game, if how == How::Glides { How::Walks } else if how == How::Spreads { How::Crawls } else { how }, way + 3.1 + 0.785 * f64::from(k), 3.0);
+                    dist(game.player(1).unwrap().b.at, end) > 2.0
+                });
+                assert!(free, "{how:?} stuck on {} at {end:?}, from {from:?}", world.id);
+            }
+        }
+    }
+
+    fn far(how: How) {
+        for world in WORLDS.iter().filter(|world| world.far.is_some()) {
+            nobody_gets_out(world, how);
+        }
+    }
+
+    #[test]
+    fn nobody_walks_out_of_a_world() {
+        far(How::Walks);
+    }
+
+    #[test]
+    fn nobody_runs_out_of_a_world() {
+        far(How::Runs);
+    }
+
+    #[test]
+    fn nobody_jumps_out_of_a_world() {
+        far(How::Jumps);
+    }
+
+    #[test]
+    fn no_snake_crawls_out_of_a_world() {
+        far(How::Crawls);
+        far(How::Darts);
+    }
+
+    #[test]
+    fn nobody_glides_out_of_a_world() {
+        let plume = WORLDS.iter().find(|world| world.id == "plume").unwrap();
+        nobody_gets_out(plume, How::Glides);
+        nobody_gets_out(plume, How::Spreads);
+    }
+
+    /// Straight on against each end: the pace is gone slowly, the way turns
+    /// along it, no breath is spent, and one thing is said about it, once.
+    #[test]
+    fn an_end_turns_somebody_round_and_says_one_thing() {
+        for world in WORLDS.iter().filter(|world| world.far.map_or(false, |far| far.loops.is_none())) {
+            let ground = &world.ground;
+            let middle = pt((ground.west + ground.east) / 2.0, (ground.north + ground.south) / 2.0);
+            for side in [Side::West, Side::East, Side::North, Side::South] {
+                // Fifteen meters from the edge, `aside` of its middle.
+                let (heads, start): (Pt, &dyn Fn(f64) -> Pt) = match side {
+                    Side::West => (pt(-1.0, 0.0), &|aside| pt(ground.west + 15.0, middle.z + aside)),
+                    Side::East => (pt(1.0, 0.0), &|aside| pt(ground.east - 15.0, middle.z + aside)),
+                    Side::North => (pt(0.0, -1.0), &|aside| pt(middle.x + aside, ground.north + 15.0)),
+                    Side::South => (pt(0.0, 1.0), &|aside| pt(middle.x + aside, ground.south - 15.0)),
+                };
+                // Where nothing stands in the way, there and for a while along the edge.
+                let clear = |from: &Pt| (0..15).all(|out| (-12..=12).all(|side| {
+                    let (out, side) = (f64::from(out), f64::from(side));
+                    !blocked(pt(from.x + out * heads.x + side * heads.z, from.z + out * heads.z + side * heads.x), Role::Hiker)
+                }));
+                let at = (0..90).map(|k| start(20.0 + f64::from(k))).find(clear).unwrap_or_else(|| panic!("no way to the {side:?} of {}", world.id));
+                let mut game = there(How::Runs, at);
+                let told = |game: &Game| game.player(1).unwrap().run.tips.iter().filter(|id| id.ends_with("-end")).count();
+                assert_eq!(told(&game), 0);
+                go(&mut game, How::Runs, heads.x.atan2(heads.z), 5.0);
+                let player = game.player(1).unwrap();
+                let (tired, went) = (player.stride.unwrap().ms, pt(player.b.at.x - at.x, player.b.at.z - at.z));
+                assert!(dot(went, heads) > 10.0, "{} {side:?}: stopped too soon, {went:?}", world.id);
+                assert_eq!(player.pressed.map(|one| one.side), Some(side));
+                go(&mut game, How::Runs, heads.x.atan2(heads.z), 4.0);
+                let player = game.player(1).unwrap();
+                let went = pt(player.b.at.x - at.x, player.b.at.z - at.z);
+                assert!(went.x.hypot(went.z) > 17.0, "{} {side:?}: did not go on along it, {went:?}", world.id);
+                assert!(player.stride.unwrap().ms >= tired, "{} {side:?}: out of breath, {tired} and then {}", world.id, player.stride.unwrap().ms);
+                assert_eq!(told(&game), 1, "{} {side:?}", world.id);
+            }
+        }
+    }
+}

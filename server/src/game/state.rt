@@ -485,6 +485,8 @@ pub struct Player {
     pub leftover: Vec<String>,
     /// The creature they go along with.
     pub along: Option<Along>,
+    /// The end of a world that they walk against.
+    pub pressed: Option<super::brink::Pressed>,
     /// What is out of the pack.
     pub gear: Gear,
     /// The ledge this player is on, or climbs.

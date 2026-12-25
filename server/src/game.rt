@@ -6,6 +6,7 @@
 pub mod activity;
 pub mod balance;
 pub mod book;
+pub mod brink;
 pub mod clock;
 pub mod curtain;
 pub mod directions;

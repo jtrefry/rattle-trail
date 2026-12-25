@@ -48,7 +48,7 @@ const fn tip(id: &'static str, after: &'static str, place: Where, title: &'stati
 const HIKER: Option<Role> = Some(Role::Hiker);
 const SNAKE: Option<Role> = Some(Role::Snake);
 
-static TIPS: [Tip; 21] = [
+static TIPS: [Tip; 28] = [
     Tip { role: HIKER, ..tip("hiker", "arrive", Where::Valley, "Look for glints", "A glint is a find above a glowing ring. More appear as you reach new ground. Walk over one to put it in your pack. It is yours for good once you bank it.") },
     Tip { role: SNAKE, ..tip("snake", "arrive", Where::Anywhere, "Hunt from cover", "Hide in the brush and wait. When a hiker comes close, press Space or tap Bite. Walk over glints to collect finds too.") },
     Tip { role: HIKER, ..tip("find-hiker", "find", Where::Valley, "In your pack", "Step inside a cabin or reach an east gate to bank it. There is a cabin on each side of the river.") },
@@ -72,6 +72,14 @@ static TIPS: [Tip; 21] = [
     tip("yon", "arrive", Where::On("yon"), "There are people up there", "That is Hither, where you may have just been. When it is night here, look at its dark side. Those lights are somebody."),
     tip("hall", "arrive", Where::On("hall"), "Tip 1 of 1", "Please do not unplug anything. If you are not sure whether something is running, it is."),
     tip("gray", "arrive", Where::On("gray"), "Somebody chose this gray", "There is nothing to find here. It is for practice, and it is very good at it."),
+    // What each world says where it ends.
+    tip("vesper-end", "brink", Where::On("vesper"), "The last of the map", "On one side it is only light from here, and on the other only dark. Both go on for a very long way, and neither has a bench."),
+    tip("plume-end", "brink", Where::On("plume"), "And then more trees", "The forest goes on for ever. Your lungs would like you to know that they do not."),
+    tip("thaw-end", "brink", Where::On("thaw"), "As far as the ice came", "The ice carried these stones here, put them down, and has been resting for nine thousand years. You may turn round sooner."),
+    tip("umbra-end", "brink", Where::On("umbra"), "It was in one piece once", "Three moons pull at this ground, and here it gave up. It goes on like this for a long way, and none of it is level."),
+    tip("hither-end", "brink", Where::On("hither"), "A hedge, or the sea", "Somebody planted a hedge on three sides, and on the fourth there was already a sea. Nobody remembers what they wanted to keep in."),
+    tip("yon-end", "brink", Where::On("yon"), "It is a long way down", "Everything that lives here has looked over this edge once, thought about it, and gone home for dinner."),
+    tip("gray-end", "brink", Where::On("gray"), "The end of the gray", "There is more of it out there. Nobody could think of a reason to let you see it."),
 ];
 
 impl Tip {
@@ -248,8 +256,10 @@ mod tests {
             assert!(!valley.iter().any(|word| text.contains(word)), "{}: {}", tip.id, tip.text);
         }
         for world in WORLDS.iter().filter(|world| world.open && world.far.is_some()) {
-            let own = TIPS.iter().filter(|tip| tip.place == Where::On(world.id)).count();
-            assert_eq!(own, 1, "{} has one tip about the thing that is different there", world.id);
+            let own = |after: &str| TIPS.iter().filter(|tip| tip.place == Where::On(world.id) && tip.after == after).count();
+            assert_eq!(own("arrive"), 1, "{} has one tip about the thing that is different there", world.id);
+            // The Hall has no end that anybody could walk against.
+            assert_eq!(own("brink"), usize::from(world.id != "hall"), "{} says one thing about its ends", world.id);
         }
         let mut game = trail("hiker");
         sent(&mut game);

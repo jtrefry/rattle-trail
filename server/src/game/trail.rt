@@ -10,6 +10,7 @@ use json::{FromJson, ToJson, Value};
 
 use super::activity::Activity;
 use super::balance::{stride, Footing};
+use super::brink;
 use super::fishing::{check_pan, stock};
 use super::health::Health;
 use super::found::Found;
@@ -766,6 +767,7 @@ impl Game {
             outing: None,
             leftover: Vec::new(),
             along: None,
+            pressed: None,
             gear: Gear::default(),
             hold: Hold::default(),
             leaf: false,
@@ -1072,7 +1074,7 @@ impl Game {
         self.broadcast(key);
     }
 
-    fn move_player(&mut self, key: Key, to: Pt, sprint: bool) {
+    pub fn move_player(&mut self, key: Key, to: Pt, sprint: bool) {
         let now = self.now;
         let loaded = self.player(key).and_then(|player| self.load_of(player)).is_some();
         let Some(player) = self.player_mut(key) else { return };
@@ -1096,7 +1098,8 @@ impl Game {
             return;
         }
         let world = of(from);
-        let to = world.keep_in(to);
+        let against = brink::against(world, from, to);
+        let (to, pace) = brink::bend(world, from, to, player.b.face);
         let gap = dist(to, from);
         let reeling = player.line.as_ref().map_or(false, |line| line.reel > 0.0);
         if reeling || player.b.latched.is_some() || now < player.kit.busy {
@@ -1123,6 +1126,7 @@ impl Game {
                 && matches!(player.b.stance, Stance::Stand)
                 && !was_wet
                 && !in_water(to)
+                && against.is_none()
                 && now >= player.mining_until
                 && now >= player.climb_until;
             let next = stride(player.stride, now, sprint, player.kit.fed_until > now);
@@ -1161,6 +1165,7 @@ impl Game {
             let paced = speed * 0.12 * if wet && !tired { 1.0 } else { size };
             paced * (elapsed / 120.0).max(0.0).min(1.5)
         };
+        let max = max * pace;
         let mut next = to;
         if gap > max {
             next = pt(from.x + (to.x - from.x) / gap * max, from.z + (to.z - from.z) / gap * max);
@@ -1191,6 +1196,7 @@ impl Game {
             player.b.at = end;
         }
         player.note_progress();
+        let told = gap > 0.001 && player.press(against, now);
         // Some ground is open only at times, and only the clock knows when.
         if world.shut_now(player.b.at, now) && !world.shut_now(from, now) {
             let slide = [pt(player.b.at.x, from.z), pt(from.x, player.b.at.z)];
@@ -1244,6 +1250,9 @@ impl Game {
         let (id, stage) = (player.id.clone(), player.stage());
         if active {
             self.note_active(key);
+        }
+        if told {
+            self.tip(key, "brink");
         }
         if splash {
             self.noise(at, false);

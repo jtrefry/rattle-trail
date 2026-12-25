@@ -8,6 +8,7 @@
 //! ground, so nobody goes up and down with the hills below them. What the
 //! rest of the rules ask for, meters above the ground, follows from it.
 
+use super::brink;
 use super::height::Lift;
 use super::out::{array, Out};
 use super::state::{Body, Game, Key, Player, Stance};
@@ -245,6 +246,9 @@ impl Flight {
             }
         }
         self.high += self.climb * dt;
+        if self.wing != Wing::Bark {
+            self.way = brink::veer(world, *at, self.way, dt);
+        }
         let step = self.ahead * dt;
         let next = world.keep_in(pt(at.x + self.way.sin() * step, at.z + self.way.cos() * step));
         if self.wing != Wing::Bark {
@@ -559,7 +563,7 @@ impl Player {
         sails
     }
 
-    fn take_off(&mut self, wing: Wing, way: f64, now: f64) {
+    pub fn take_off(&mut self, wing: Wing, way: f64, now: f64) {
         let ground = of(self.b.at).site().map_or(0.0, |site| site.ground(self.b.at));
         self.b.flight = Some(Flight::new(wing, ground + self.b.up(now), way, now));
         self.b.stance = if self.hiker() { Stance::Stand } else { Stance::Crawl };

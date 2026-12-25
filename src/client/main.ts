@@ -10,6 +10,7 @@ import { passkeysWork, setupAccount } from "./account.ts";
 import { inspect, setupSwaps, showMarks } from "./records.ts";
 import { distinction } from "../reputation.ts";
 import { createWorld, createPreview } from "./world.ts";
+import { turnAtEnd } from "./brink.ts";
 import { STEP_MS, MAX_STEP_MS, SPRINT_MS, RECOVERY_MS, recover } from "../stride.ts";
 import { createSnakePreview } from "./specimen.ts";
 import { bitten as showBiter, forgetBite, openSnake, pictureOf, setLastBite, setupProfiles, showPlaying, snakeName, words } from "./profile.ts";
@@ -59,7 +60,7 @@ const statusEl = $("status");
 const keys = new Set<string>();
 const pad = setupPad();
 /** A phone, or anything else worked with a finger. */
-const touch = window.matchMedia("(pointer: coarse)");
+const touch = window.matchMedia("(pointer: coarse)"), reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
 /** Stop moving, whatever is held. */
 function letGo() {
   keys.clear();
@@ -1550,8 +1551,8 @@ function frame() {
     const now = performance.now();
     showStamina(you, now);
     const way = pad.way(), flying = fly(you,way,now);
+    const turnDt = Math.min(0.1, lastTurnAt ? (now - lastTurnAt) / 1000 : 0.016);
     if (eyes && world && !flying) {
-      const turnDt = Math.min(0.1, lastTurnAt ? (now - lastTurnAt) / 1000 : 0.016);
       let turn = 0;
       if (keys.has("arrowleft") || keys.has("a")) turn += 1;
       if (keys.has("arrowright") || keys.has("d")) turn -= 1;
@@ -1577,6 +1578,9 @@ function frame() {
     }
     if (flying) dx = dz = 0;
     if (dx || dz) routeTarget = null;
+    // Where a world ends, whoever walks straight on is turned round.
+    const realm = you.there && dz < 0 ? world?.realm() : null;
+    if (realm && !reduced.matches) world!.turn(turnAtEnd(realm, you, world!.yaw(), turnDt));
     if (routeTarget && Math.hypot(routeTarget.x - you.x, routeTarget.z - you.z) < 0.4) routeTarget = null;
     const hiker = you.role === "hiker";
     const sprint = keys.has("shift") || pad.running();
