@@ -19,7 +19,7 @@ import { noise, rise, speck } from "../painter.ts";
 import type { Creature, Now, Stage } from "../painter.ts";
 import { overland } from "../parade.ts";
 import type { Way } from "../parade.ts";
-import { lump, matte, painted, put, rock } from "../props.ts";
+import { grain, lump, matte, painted, put, rock, weld } from "../props.ts";
 import { playing } from "../scene.ts";
 import type { Play } from "../scene.ts";
 import { star } from "../star.ts";
@@ -60,17 +60,19 @@ export function mound(): Creature {
   moss.computeVertexNormals();
   put(hill,moss,painted({roughness:1}),0,.1,0);
   // Nobody has asked what this is, or why it is above the snow.
-  const tip=new THREE.Group(), horn=[0xa07a48,0xdcc08a];
+  const rings=new THREE.Group(), horn=[0xa07a48,0xdcc08a];
   for (let i=0;i<8;i++) {
     const wide=.21-.013*i, ring=new THREE.LatheGeometry([[.55,0],[.96,.03],[1,.06],[.82,.1],[.5,.14]].map(([r,y])=>new THREE.Vector2(r!*wide,y!)),12);
-    put(tip,ring,matte(horn[i%2]!,{roughness:.55}),0,.125*i,0).scale.z=.72;
+    put(rings,ring,matte(horn[i%2]!,{roughness:.55}),0,.125*i,0).scale.z=.72;
   }
+  const tip=weld(rings);
   tip.position.set(2.7,.72,-1.1);
   tip.rotation.set(.2,.4,-.42);
   hill.add(tip);
   // The snow on it lies in slabs, each with a crack round it.
+  const crisp=slabSnow();
   const slabs=Array.from({length:9},(_,i)=>{
-    const turn=i<8 ? 2*Math.PI*i/8 : 0, top=i===8, shape=cap(moss,turn,top), mesh=put(hill,shape,grows(season.snow,{color:0xf2f7fd,roughness:.75,side:THREE.DoubleSide}),0,.1,0);
+    const turn=i<8 ? 2*Math.PI*i/8 : 0, top=i===8, shape=cap(moss,turn,top), mesh=put(hill,shape,crisp,0,.1,0);
     return {mesh,way:new THREE.Vector3(top ? .4 : Math.sin(turn),0,top ? .3 : Math.cos(turn)),begins:top ? .5 : 1.3+.42*((i*5)%8)};
   });
   object.add(hill);
@@ -81,6 +83,8 @@ export function mound(): Creature {
   object.add(window_.object);
   return {object,move(now) {
     const play=playing(now,"wake"), up=play?.through("rises",3) ?? 0, back=play?.through("dozes",24) ?? 0, open=up*(1-rise(.72,1,back));
+    // Creatures look where they go. This one goes nowhere, as far as anybody can prove, and it looks at its bell.
+    object.rotation.y=0;
     // It opens like a bun.
     hill.scale.set(1+.22*open,1-.86*open,1+.22*open);
     hill.position.y=-.35*open;
@@ -98,35 +102,60 @@ export function mound(): Creature {
   }};
 }
 
-/** One slab of snow, cut from the shape of what is under it. */
+/** One slab of snow, cut from the shape of what is under it. `rim` is how far it is from each point to the edge of the slab: the material cuts there, so that the edge is smooth. */
 function cap(under: THREE.BufferGeometry,turn: number,top: boolean) {
-  const at=under.attributes.position!, way=under.attributes.normal!, faces=under.index!, spots: number[]=[], ways: number[]=[], p=new THREE.Vector3();
+  const at=under.attributes.position!, way=under.attributes.normal!, faces=under.index!, spots: number[]=[], ways: number[]=[], rims: number[]=[], p=new THREE.Vector3();
+  /** Neighbors ask the same question, so there is never a gap between two of them. */
+  const inside=(n: number)=>{
+    p.fromBufferAttribute(at,n);
+    const out=Math.hypot(p.x,p.z), from=Math.atan2(p.x,p.z)+.16*noise(p.x*1.1+7,p.z*1.1)-turn, edge=1.25+.25*noise(p.x*1.3,p.z*1.3);
+    return top ? edge-out : Math.min(out-edge,(Math.PI/8-Math.abs(Math.atan2(Math.sin(from),Math.cos(from))))*out);
+  };
   for (let i=0;i<faces.count;i+=3) {
-    const corners=[0,1,2].map(k=>faces.getX(i+k));
-    p.set(0,0,0);
-    for (const n of corners) p.add(new THREE.Vector3().fromBufferAttribute(at,n));
-    const out=Math.hypot(p.x,p.z)/3, from=Math.atan2(p.x,p.z)-turn+.12*noise(out*5,turn*9), away=Math.abs(Math.atan2(Math.sin(from),Math.cos(from))), edge=1.25+.2*noise(p.x,p.z);
-    if (p.y/3>-.2 && (top ? out<edge : out>=edge && away<=Math.PI/8+.03)) for (const n of corners) {
+    const corners=[0,1,2].map(k=>faces.getX(i+k)), rim=corners.map(inside);
+    if (Math.max(...rim)<0 || corners.every(n=>at.getY(n)<-1)) continue;
+    corners.forEach((n,k)=>{
       p.fromBufferAttribute(at,n);
-      // Thick, soft, and a little uneven.
-      spots.push(p.x*1.05,p.y*1.05+.16+.05*Math.sin(p.x*4+p.z*3),p.z*1.05);
+      // Thick, soft, and a little uneven, and thin where it ends.
+      const thick=.05+.13*rise(-.05,.3,rim[k]!);
+      spots.push(p.x*1.04,p.y*1.04+thick+.04*noise(p.x*1.7,p.z*1.7),p.z*1.04);
       ways.push(way.getX(n),way.getY(n)+.4,way.getZ(n));
-    }
+      rims.push(rim[k]!);
+    });
   }
   const shape=new THREE.BufferGeometry();
   shape.setAttribute("position",new THREE.Float32BufferAttribute(spots,3));
   shape.setAttribute("normal",new THREE.Float32BufferAttribute(ways,3));
+  shape.setAttribute("rim",new THREE.Float32BufferAttribute(rims,1));
   shape.normalizeNormals();
   return shape;
 }
 
+/** The same snow as on the ground, in slabs. In spring each one goes from its edges inward. */
+function slabSnow() {
+  const snow=new THREE.MeshStandardMaterial({roughness:.82,side:THREE.DoubleSide});
+  snow.onBeforeCompile=shader=>{
+    Object.assign(shader.uniforms,{snow:season.snow,grain:{value:grain()}});
+    shader.vertexShader="attribute float rim;varying float in_;varying vec3 lies;\n"+shader.vertexShader.replace("#include <begin_vertex>","#include <begin_vertex>\nin_=rim;lies=position;");
+    shader.fragmentShader="uniform sampler2D grain;uniform float snow;varying float in_;varying vec3 lies;\n"+shader.fragmentShader.replace("#include <color_fragment>",`#include <color_fragment>
+      float fine=texture2D(grain,lies.xz*.5+lies.y*.3).r, crumbs=texture2D(grain,lies.xz*2.1+lies.y).r, inside=in_-.03*(fine-.5)-1.3*(1.-snow);
+      if (inside<0.) discard;
+      // Steps that the wind has cut, and blue where one looks into the edge.
+      float cut=abs(fract(lies.y*2.6+.9*fine+.25*sin(lies.x*1.3+lies.z))-.4);
+      diffuseColor.rgb=mix(vec3(.70,.82,.97),vec3(1.,.985,.96),clamp(.35+.9*cut+.55*crumbs,0.,1.));
+      diffuseColor.rgb=mix(vec3(.42,.66,.90),diffuseColor.rgb,smoothstep(0.,.07,inside));`);
+  };
+  return snow;
+}
+
 /** Clear old ice, as large as a door and as thick as a lens. Whatever lies behind it looks enormous. */
 function pane() {
-  const object=new THREE.Group(), wide=.78, high=1.12, uniforms={open:{value:0},gaze:{value:new THREE.Vector2()},pupil:{value:.05},frost:{value:1},time:season.time};
+  const object=new THREE.Group(), wall=new THREE.Group(), wide=.78, high=1.12, uniforms={open:{value:0},gaze:{value:new THREE.Vector2()},pupil:{value:.05},frost:{value:1},time:season.time};
   const frame=grows(season.snow,{vertexColors:true,roughness:.2,emissive:0x1a5078,emissiveIntensity:.35});
   // It stands in what is left of a wall of ice.
   for (const [x,y,w,h,lean] of [[-.98,.62,.42,1.05,.16],[.96,.5,.46,.86,-.2],[-.72,1.72,.34,.62,.5],[.86,1.5,.3,.7,-.34],[.18,2.2,.62,.26,-.12],[-1.35,.28,.4,.5,.3],[1.42,.24,.42,.42,-.3],[-.1,.06,1.1,.24,0]] as const)
-    put(object,rock(1,Math.round(90+x*20),{color:0x6fb4de,top:0xf4fbff,cut:.75,detail:3}).scale(w,h,.42).rotateZ(lean).translate(x,y,-.12),frame);
+    put(wall,rock(1,Math.round(90+x*20),{color:0x6fb4de,top:0xf4fbff,cut:.75,detail:3}).scale(w,h,.42).rotateZ(lean).translate(x,y,-.12),frame);
+  object.add(weld(wall));
   const bulge=new THREE.SphereGeometry(1,40,28,0,Math.PI).scale(wide,high,.3), glass=new THREE.MeshStandardMaterial({roughness:.06,metalness:0});
   glass.onBeforeCompile=shader=>{
     Object.assign(shader.uniforms,uniforms);
@@ -164,10 +193,12 @@ function pane() {
   const lens=put(object,bulge,glass,0,high+.02,0);
   lens.castShadow=false;
   // It breaks from inside.
-  const shards=Array.from({length:18},(_,i)=>{
-    const u=2*speck(i,31)-1, v=speck(i,32), mesh=put(object,new THREE.TetrahedronGeometry(.16+.2*speck(i,33)).scale(1,1.3,.3),matte(0xbfe6f8,{roughness:.08,transparent:true,opacity:.8,emissive:0x2a78a8,emissiveIntensity:.3}));
-    mesh.visible=false;
-    return {mesh,from:new THREE.Vector3(u*wide*.8,.2+v*2*high*.9,.15),speed:new THREE.Vector3(u*2.2,1.5+3.5*speck(i,34),2.5+3*speck(i,35)),spin:3+6*speck(i,36)};
+  const pieces=new THREE.InstancedMesh(new THREE.TetrahedronGeometry(1).scale(1,1.3,.3),matte(0xbfe6f8,{roughness:.08,transparent:true,opacity:.8,emissive:0x2a78a8,emissiveIntensity:.3}),18), piece=new THREE.Object3D();
+  pieces.frustumCulled=pieces.visible=false;
+  object.add(pieces);
+  const shards=Array.from({length:pieces.count},(_,i)=>{
+    const u=2*speck(i,31)-1, v=speck(i,32);
+    return {wide:.16+.2*speck(i,33),from:new THREE.Vector3(u*wide*.8,.2+v*2*high*.9,.15),speed:new THREE.Vector3(u*2.2,1.5+3.5*speck(i,34),2.5+3*speck(i,35)),spin:3+6*speck(i,36)};
   });
   const spot=new THREE.Vector3();
   return {object,show({time,camera}: Now,play: Play | null) {
@@ -181,13 +212,16 @@ function pane() {
     object.worldToLocal(spot.copy(camera.position)).normalize();
     const sees=rise(3.6,4.1,t), looks=.13*Math.sin(t*2.6)*rise(1.6,2,t)*(1-sees);
     uniforms.gaze.value.set(looks+.16*spot.x*sees,.12*spot.y*sees);
-    shards.forEach(({mesh,from,speed,spin},i)=>{
-      mesh.visible=broke>0 && broke<6;
-      if (!mesh.visible) return;
-      mesh.position.copy(thrown(spot,from,speed,broke,.05));
-      mesh.rotation.set(i+spin*Math.min(broke,1.1),spin*Math.min(broke,1.1),i);
-      mesh.scale.setScalar(1-rise(3.5,6,broke));
+    pieces.visible=broke>0 && broke<6;
+    if (!pieces.visible) return;
+    shards.forEach(({wide: size,from,speed,spin},i)=>{
+      piece.position.copy(thrown(spot,from,speed,broke,.05));
+      piece.rotation.set(i+spin*Math.min(broke,1.1),spin*Math.min(broke,1.1),i);
+      piece.scale.setScalar(size*(1-rise(3.5,6,broke)));
+      piece.updateMatrix();
+      pieces.setMatrixAt(i,piece.matrix);
     });
+    pieces.instanceMatrix.needsUpdate=true;
   }};
 }
 
@@ -283,14 +317,15 @@ export function nightShift(stage: Stage) {
 
 /** The bell itself swings. Its frame and its card stand in `things.ts`. */
 function alarmBell({group,height}: Stage) {
-  const swings=new THREE.Group(), brass=matte(0xc9973a,{metalness:.75,roughness:.28,side:THREE.DoubleSide});
+  const parts=new THREE.Group(), brass=matte(0xc9973a,{metalness:.75,roughness:.28,side:THREE.DoubleSide});
   const line=[[.03,0],[.08,-.02],[.3,-.05],[.42,-.27],[.48,-.67],[.62,-1.02],[.86,-1.25],[.89,-1.31],[.83,-1.32]].map(([r,y])=>new THREE.Vector2(r,y));
-  put(swings,new THREE.LatheGeometry(line,36),brass);
-  for (const [r,y] of [[.47,-.62],[.72,-1.12]] as const) put(swings,new THREE.TorusGeometry(r,.018,6,36).rotateX(Math.PI/2),brass,0,y,0);
-  put(swings,new THREE.CylinderGeometry(.03,.03,.3,6),brass,0,.1,0);
-  const clapper=new THREE.Group(), iron=matte(0x5a4a34,{metalness:.6,roughness:.5});
-  put(clapper,new THREE.CylinderGeometry(.018,.018,1.1,5),iron,0,-.55,0);
-  put(clapper,new THREE.SphereGeometry(.13,14,10),iron,0,-1.14,0);
+  put(parts,new THREE.LatheGeometry(line,36),brass);
+  for (const [r,y] of [[.47,-.62],[.72,-1.12]] as const) put(parts,new THREE.TorusGeometry(r,.018,6,36).rotateX(Math.PI/2),brass,0,y,0);
+  put(parts,new THREE.CylinderGeometry(.03,.03,.3,6),brass,0,.1,0);
+  const swings=weld(parts), tongue=new THREE.Group(), iron=matte(0x5a4a34,{metalness:.6,roughness:.5});
+  put(tongue,new THREE.CylinderGeometry(.018,.018,1.1,5),iron,0,-.55,0);
+  put(tongue,new THREE.SphereGeometry(.13,14,10),iron,0,-1.14,0);
+  const clapper=weld(tongue);
   swings.add(clapper);
   swings.position.set(BELL.x,height(BELL.x,BELL.z)+1.72,BELL.z);
   group.add(swings);

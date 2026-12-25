@@ -6,7 +6,7 @@
 import * as THREE from "three";
 import { faceWest, speck } from "../painter.ts";
 import type { Painter, Source } from "../painter.ts";
-import { lump, matte, put, venomCup } from "../props.ts";
+import { lump, matte, put, venomCup, weld } from "../props.ts";
 import { plants } from "./land.ts";
 import { sleeper } from "./sleepers.ts";
 import { bunch, grows, isFrozen, season } from "./seasons.ts";
@@ -148,27 +148,28 @@ export const models: Painter["models"]={
 
 /** A block of old ice. While it has air for this player it fizzes. In summer it is a puddle. */
 export function airBlock(): Source {
-  const object=new THREE.Group(), block=new THREE.Group();
-  put(block,lump(.62,27,.18),ice(0x4fa4dc,.8),0,.5,0).scale.set(1,1.25,.9);
-  put(block,lump(.4,28,.2),ice(0x9ad2ee,.8),.6,.22,.2);
+  const object=new THREE.Group(), pieces=new THREE.Group();
+  put(pieces,lump(.62,27,.18),ice(0x4fa4dc,.8),0,.5,0).scale.set(1,1.25,.9);
+  put(pieces,lump(.4,28,.2),ice(0x9ad2ee,.8),.6,.22,.2);
+  const block=weld(pieces);
   object.add(block);
   const puddle=put(object,new THREE.CircleGeometry(.8,20),matte(0x3f7f94,{roughness:.05}),0,.07,0);
   puddle.rotation.x=-Math.PI/2;
-  const fizz=Array.from({length:10},(_,i)=>{
-    const bubble=put(object,new THREE.SphereGeometry(.035+.03*speck(i,1),8,6),matte(0xffffff,{emissive:0xbfefff,emissiveIntensity:.8,transparent:true,opacity:.85}));
-    bubble.castShadow=false;
-    return bubble;
-  });
+  const fizz=new THREE.InstancedMesh(new THREE.SphereGeometry(1,8,6),matte(0xffffff,{emissive:0xbfefff,emissiveIntensity:.8,transparent:true,opacity:.85}),10), bubble=new THREE.Matrix4();
+  fizz.frustumCulled=false;
+  object.add(fizz);
   return {object,show(full,{time}) {
     block.visible=isFrozen();
     puddle.visible=!block.visible && season.bloom.value<.9;
     // Once its air is gone it slumps.
     block.scale.y=full ? 1 : .55;
-    fizz.forEach((bubble,i)=>{
-      bubble.visible=full;
-      const up=(speck(i,4)+time*(.12+.1*speck(i,5)))%1;
-      bubble.position.set(.5*Math.sin(i*2.4)*(1-.4*up),.3+1.9*up,.5*Math.cos(i*2.4)*(1-.4*up));
-    });
+    fizz.visible=full;
+    if (!full) return;
+    for (let i=0;i<fizz.count;i++) {
+      const up=(speck(i,4)+time*(.12+.1*speck(i,5)))%1, size=.035+.03*speck(i,1);
+      fizz.setMatrixAt(i,bubble.makeScale(size,size,size).setPosition(.5*Math.sin(i*2.4)*(1-.4*up),.3+1.9*up,.5*Math.cos(i*2.4)*(1-.4*up)));
+    }
+    fizz.instanceMatrix.needsUpdate=true;
   }};
 }
 

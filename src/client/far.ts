@@ -161,11 +161,12 @@ function buildWorld(realm: Realm,painter: Painter,lights: Lights,sound: Sound,st
   const dome=makeDome();
   sky.add(dome.mesh);
   /** The dark spots under what stands here once. */
-  const under: Shade[]=[];
+  const under: Shade[]=[], stood: THREE.Object3D[]=[];
   const stand=(object: THREE.Object3D,x: number,z: number,parent: THREE.Object3D=group)=>{
     under.push(...footing(object).map(one=>({...one,x:one.x+x,z:one.z+z})));
     object.position.set(x,height(x,z),z);
     parent.add(object);
+    stood.push(object);
     return object;
   };
 
@@ -237,13 +238,15 @@ function buildWorld(realm: Realm,painter: Painter,lights: Lights,sound: Sound,st
       if (away<reach) wanted.push([away,i,j]);
     }
     wanted.sort((a,b)=>a[0]-b[0]);
+    // Some that are no longer wanted are kept, because players turn back. Nobody can see those.
+    const near=new Set(wanted.map(([,i,j])=>i+","+j));
+    for (const [key,{mesh}] of tiles) mesh.visible=near.has(key);
     for (const [,i,j] of wanted) if (!tiles.has(i+","+j)) {
       if (most--<=0) break;
       tile(i,j);
     }
     if (tiles.size<wanted.length*2+20) return;
-    const keep=new Set(wanted.map(([,i,j])=>i+","+j));
-    for (const [key,{mesh,free}] of tiles) if (!keep.has(key)) {
+    for (const [key,{mesh,free}] of tiles) if (!near.has(key)) {
       free();
       ground.remove(mesh);
       tiles.delete(key);
@@ -282,7 +285,8 @@ function buildWorld(realm: Realm,painter: Painter,lights: Lights,sound: Sound,st
         if (tinted) mesh.setColorAt(n,tone.setHSL(speck(Math.round(sx*5),Math.round(z*5)),.1,.86+.12*speck(Math.round(z*5),Math.round(sx*5))));
       }
     });
-    for (const {herd} of parts) { herd.settle(spots.length,near); herd.show(sight); }
+    // Whatever is behind the player still throws its shadow, if it has one.
+    for (const {mesh,herd} of parts) { herd.settle(spots.length,mesh.castShadow ? near : 0); herd.show(sight); }
   }
   const tone=new THREE.Color(), part=new THREE.Matrix4(), sight=makeSight();
 
@@ -389,6 +393,7 @@ function buildWorld(realm: Realm,painter: Painter,lights: Lights,sound: Sound,st
       const turned=sight.follow(camera);
       if (turned) for (const {parts,plain} of crowds) for (const {herd} of [...parts,...plain]) herd.show(sight);
       place(focus,reach);
+      for (const one of stood) one.visible=Math.hypot(nearest(one.position.x,focus.x)-focus.x,one.position.z-focus.z)<reach+20;
       cover?.follow(now,sight,turned);
       const heard=ringHears(you,view);
       rings.forEach(({glow},i)=>{

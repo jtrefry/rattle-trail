@@ -290,7 +290,7 @@ export function parade({group,phone}: Pick<Stage,"group" | "phone">,looks: reado
 }
 
 /** Half its width in meters, from the head to the tail, if it were as long as `LONG`. */
-function widthAt(t: number) {
+export function widthAt(t: number) {
   let i=0;
   while (i<WIDTHS.length-2 && t>WIDTHS[i+1]![0]) i++;
   const [from,a]=WIDTHS[i]!, [to,b]=WIDTHS[i+1]!;

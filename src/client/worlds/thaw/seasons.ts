@@ -144,8 +144,13 @@ function located(material: THREE.MeshStandardMaterial,uniforms: Record<string, {
 
 // ---- The snow ----
 
+/** Phones draw less. */
+export const phone=typeof matchMedia==="function" && matchMedia("(pointer:coarse)").matches;
+
 /** The same squares as the ground in `far.ts`, so that the two fit exactly. */
 const REACH=102, CELL=1.5, STEP=12;
+/** It is drawn in this many parts each way, because most of it is behind the player. */
+const PARTS=4;
 
 /** One blanket of snow that lies wherever the player is. In spring it goes from the lake outward. */
 export function snowfield({group,height,realm}: Stage) {
@@ -185,18 +190,24 @@ export function snowfield({group,height,realm}: Stage) {
     diffuseColor.rgb+=2.*max(0.,wave)*step(.97,fract(wink*7.))*far;
     // Wet at the edge.
     diffuseColor.rgb*=mix(.72,1.,smoothstep(0.,.05,left));`,"attribute float lasts;\n","late=lasts;");
-  const mesh=new THREE.Mesh(shape,material);
-  mesh.receiveShadow=true;
-  mesh.frustumCulled=false;
-  // Thin as paper: whatever lies on the ground, and a warning most of all, must never be under it.
-  mesh.position.set(X,.01,0);
-  group.add(mesh);
+  const each=across/PARTS, wide=each*CELL, parts=Array.from({length:PARTS*PARTS},(_,n)=>{
+    const part=new THREE.BufferGeometry(), faces: number[]=[], west=n%PARTS, north=Math.floor(n/PARTS);
+    for (let i=0;i<each;i++) for (let j=0;j<each;j++) { const a=(north*each+j)*(across+1)+west*each+i, b=a+across+1; faces.push(a,b,a+1, b,b+1,a+1); }
+    for (const [name,values] of Object.entries(shape.attributes)) part.setAttribute(name,values);
+    part.setIndex(faces);
+    part.boundingSphere=new THREE.Sphere(new THREE.Vector3(),0);
+    const mesh=new THREE.Mesh(part,material);
+    mesh.receiveShadow=true;
+    // Thin as paper: whatever lies on the ground, and a warning most of all, must never be under it.
+    mesh.position.set(X,.01,0);
+    group.add(mesh);
+    return {mesh,faces,ball:part.boundingSphere,east:(west-PARTS/2+.5)*wide,south:(north-PARTS/2+.5)*wide,least:0};
+  });
   let cx=NaN, cz=NaN;
   /** The middle of it, from the middle of Thaw, and how far it reaches to each side. */
   const edge={value:new THREE.Vector3(0,0,REACH)};
   function lay(x: number,z: number) {
     cx=x; cz=z;
-    edge.value.set(x-X,z,REACH);
     for (let i=0;i<at.count;i++) {
       const px=flat.getX(i)+cx, pz=flat.getZ(i)+cz;
       at.setXYZ(i,px-X,height(px,pz),pz);
@@ -205,11 +216,24 @@ export function snowfield({group,height,realm}: Stage) {
     }
     at.needsUpdate=lasts.needsUpdate=true;
     shape.computeVertexNormals();
+    for (const part of parts) {
+      let low=Infinity, high=-Infinity;
+      part.least=Infinity;
+      for (const n of part.faces) { const y=at.getY(n); low=Math.min(low,y); high=Math.max(high,y); part.least=Math.min(part.least,lasts.getX(n)); }
+      part.ball.center.set(x-X+part.east,(low+high)/2,z+part.south);
+      part.ball.radius=Math.hypot(wide*Math.SQRT1_2,(high-low)/2);
+    }
   }
-  return {edge,follow(focus: THREE.Vector3) {
-    mesh.visible=season.snow.value>.01;
+  /** `clear` is how far one can see from here: what is far away is then drawn by `outlook.ts`, and on a phone it begins sooner. */
+  return {edge,follow(focus: THREE.Vector3,clear: number) {
     // It moves in whole steps, so that no point of it ever slides.
     if (!(Math.hypot(focus.x-cx,focus.z-cz)<STEP)) lay(STEP*Math.round(focus.x/STEP),STEP*Math.round(focus.z/STEP));
+    const near=phone && clear>.01, {x,y,z,w}=early.value;
+    edge.value.set(cx-X,cz,near ? wide : REACH);
+    for (const {mesh,ball,east,south,least} of parts) {
+      const inside=Math.max(Math.abs(east),Math.abs(south))<wide, gone=w>.99 && Math.hypot(ball.center.x-x,ball.center.z-y)+ball.radius+60<z;
+      mesh.visible=(inside || !near) && !gone && season.snow.value>Math.max(.01,least-.07);
+    }
   }};
 }
 

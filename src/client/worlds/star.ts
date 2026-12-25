@@ -7,8 +7,8 @@
 import * as THREE from "three";
 import type { TrailAnimal } from "../animal.ts";
 import type { Traits } from "../snake-skin.ts";
-import { bear, HALF, LONG, makePosture } from "./parade.ts";
-import type { Doing } from "./parade.ts";
+import { bear, HALF, LONG, makePosture, widthAt } from "./parade.ts";
+import type { Doing, Posture } from "./parade.ts";
 import type { Now, Stage } from "./painter.ts";
 
 export interface Star {
@@ -26,14 +26,20 @@ const X=new THREE.Vector3(1,0,0);
 
 /** A snake this many meters `long`, that looks like this. */
 export function star({group,phone}: Pick<Stage,"group" | "phone">,look: Traits,long=2.4*LONG): Star {
-  const object=new THREE.Group(), posture=makePosture(), head=new THREE.Vector3();
+  const object=new THREE.Group(), posture=makePosture(), head=new THREE.Vector3(), shade=shadow(posture);
   object.visible=false;
   group.add(object);
   let pose: ReturnType<typeof puppet> | null=null;
   // Only when a scene asks for one, because it needs a whole browser: the lines that others follow do not.
   import("../snake.ts").then(({createTrailSnake})=>createTrailSnake({...look,stance:"rest",size:long/LONG/2.4},{quality:phone ? "low" : "medium",ground:()=>0,water:()=>null,position:new THREE.Vector3(),heading:0,onTrail:true})).then(animal=>{
     pose=puppet(animal);
-    object.add(animal.object);
+    animal.object.traverse(one=>{
+      one.castShadow=false;
+      // An eye that is seen from across a clearing does with a seventh of its corners.
+      const {geometry}=one as THREE.Mesh;
+      if (geometry instanceof THREE.SphereGeometry) (one as THREE.Mesh).geometry=new THREE.SphereGeometry(geometry.parameters.radius,24,15);
+    });
+    object.add(animal.object,shade.mesh);
   }).catch(console.error);
   const one: Star={object,long,head,play(doing,{dt,time}) {
     if (!pose) return;
@@ -41,8 +47,34 @@ export function star({group,phone}: Pick<Stage,"group" | "phone">,look: Traits,l
     bear(posture,doing,pose.long,pose.stout);
     head.copy(posture.points[0]!);
     pose.move(posture,doing,dt,time);
+    shade.follow(pose.long,pose.stout);
   }};
   return one;
+}
+
+/** Every scale would be drawn again for its shadow. A smooth shape of the same size throws the same one. */
+function shadow({points,ups,ahead}: Posture) {
+  const SIDES=6, rows=points.length, spots=new THREE.BufferAttribute(new Float32Array(3*rows*SIDES),3), shape=new THREE.BufferGeometry(), faces: number[]=[];
+  for (let j=0;j<rows-1;j++) for (let k=0;k<SIDES;k++) { const a=j*SIDES+k, b=j*SIDES+(k+1)%SIDES; faces.push(a,b,a+SIDES, b,b+SIDES,a+SIDES); }
+  shape.setAttribute("position",spots);
+  shape.setIndex(faces);
+  const mesh=new THREE.Mesh(shape,new THREE.MeshBasicMaterial({colorWrite:false,depthWrite:false,side:THREE.DoubleSide})), across=new THREE.Vector3(), spot=new THREE.Vector3();
+  mesh.castShadow=true;
+  mesh.frustumCulled=false;
+  mesh.raycast=()=>{};
+  return {mesh,follow(long: number,stout: number) {
+    points.forEach((point,j)=>{
+      const wide=widthAt(j/(rows-1))*long/LONG*stout*(j ? 1 : 1.5);
+      if (j) across.subVectors(points[j-1]!,point).normalize(); else across.copy(ahead);
+      across.cross(ups[j]!).normalize();
+      for (let k=0;k<SIDES;k++) {
+        const turn=2*Math.PI*k/SIDES;
+        spot.copy(point).addScaledVector(across,wide*Math.cos(turn)).addScaledVector(ups[j]!,wide*Math.sin(turn));
+        spots.setXYZ(j*SIDES+k,spot.x,spot.y,spot.z);
+      }
+    });
+    spots.needsUpdate=true;
+  }};
 }
 
 /** The bones of a snake, moved by hand. */

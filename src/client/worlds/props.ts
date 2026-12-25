@@ -283,25 +283,25 @@ export function faceted(spots: number[],shades: number[],faces: number[]): THREE
 const RING_STONES=11;
 /** A ring of standing stones, the same on every world. `glow` is what lights up when it hears a rattle. */
 export function stoneRing() {
-  const object=new THREE.Group(), glow=new THREE.MeshStandardMaterial({color:0x2b2620,emissive:0xffb656,emissiveIntensity:0,roughness:.6});
+  const parts=new THREE.Group(), glow=new THREE.MeshStandardMaterial({color:0x2b2620,emissive:0xffb656,emissiveIntensity:0,roughness:.6});
   const stone=painted(), flat=matte(0x5c564a);
   for (let i=0;i<RING_STONES;i++) {
     const turn=2*Math.PI*i/RING_STONES, tall=1.3+.5*speck(i,3);
-    const slab=put(object,rock(.52,i+1,{color:0x655f54,top:0x8f8a76,cut:.42,detail:3}),stone,3*Math.sin(turn),tall*.42,3*Math.cos(turn));
+    const slab=put(parts,rock(.52,i+1,{color:0x655f54,top:0x8f8a76,cut:.42,detail:3}),stone,3*Math.sin(turn),tall*.42,3*Math.cos(turn));
     slab.scale.set(.75,tall,.5);
     slab.rotation.y=turn;
     // A line carved in each, like a row of scales.
-    for (let k=0;k<3;k++) put(object,new THREE.OctahedronGeometry(.075),glow,2.71*Math.sin(turn),tall*(.35+.17*k),2.71*Math.cos(turn)).scale.set(1,1.4,1);
+    for (let k=0;k<3;k++) put(parts,new THREE.OctahedronGeometry(.075),glow,2.71*Math.sin(turn),tall*(.35+.17*k),2.71*Math.cos(turn)).scale.set(1,1.4,1);
   }
-  const floor=put(object,new THREE.CylinderGeometry(2.45,2.6,.08,40),flat,0,.03,0);
+  const floor=put(parts,new THREE.CylinderGeometry(2.45,2.6,.08,40),flat,0,.03,0);
   floor.castShadow=false;
   // The rattle in the middle: a button and seven rings, cut in the floor.
   for (let i=0;i<8;i++) {
-    const cut=put(object,new THREE.TorusGeometry(.34-.028*i,.045,6,24),glow,0,.085,-1.3+.37*i);
+    const cut=put(parts,new THREE.TorusGeometry(.34-.028*i,.045,6,24),glow,0,.085,-1.3+.37*i);
     cut.rotation.x=-Math.PI/2;
     cut.castShadow=false;
   }
-  return {object,glow};
+  return {object:weld(parts),glow};
 }
 
 /** A cup on a stone, where a snake is asked for one drop of venom. */

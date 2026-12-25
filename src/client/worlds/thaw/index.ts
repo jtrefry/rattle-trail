@@ -13,7 +13,7 @@ import { seedBed, THAW_KEEPERS } from "./grove.ts";
 import { mound, nightShift } from "./ending.ts";
 import { clink, hauler, ping } from "./life.ts";
 import { outlook } from "./outlook.ts";
-import { climbed, early, follow, isFrozen, LAKE, lakeSheet, lakeward, rillward, ROCKS, season, snowfield, SPRING, STAIR, SUN, tarnward, untilBreak, X } from "./seasons.ts";
+import { climbed, early, follow, isFrozen, LAKE, lakeSheet, lakeward, phone, rillward, ROCKS, season, snowfield, SPRING, STAIR, SUN, tarnward, untilBreak, X } from "./seasons.ts";
 import { cover, leafy } from "./land.ts";
 import { dream } from "./sleepers.ts";
 import { skies } from "./sky.ts";
@@ -83,7 +83,7 @@ export const thaw: Painter={
     const {x,y,z,w}=early.value, spring=w*rise(-10,45,z-Math.hypot(now.focus.x-X-x,now.focus.z-y));
     const light=mix(season.light,Math.max(season.light,1.1),spring), snow=chill=season.snow.value*(1-spring);
     // From the high rocks one looks out over the ice in the air, once winter is nearly done.
-    const clear=clearing(now), far=mix(140,98,snow);
+    const clear=clearing(now), far=phone ? mix(112,84,snow) : mix(140,98,snow);
     return {
       sun:sunTone(),strength:1.9+1.1*light,from:[30*SUN.x,30*SUN.y,30*SUN.z],
       sky:skyTone(),horizon:rimTone(),
@@ -91,7 +91,7 @@ export const thaw: Painter={
       // The air is full of small ice in winter.
       haze:[mix(mix(40,16,snow),110,clear),mix(far,560,clear)],
       // In steps, so that things are not laid out again for each hand's width.
-      reach:14*Math.round(Math.max(far,140*rise(0,.2,clear))/14),
+      reach:phone && clear>.01 ? 84 : 14*Math.round(Math.max(far,140*rise(0,.2,clear))/14),
     };
   },
   models:{...models,"seed-bed":seedBed},
@@ -124,8 +124,9 @@ function build(stage: Stage) {
   return (now: Now)=>{
     ending(now);
     dream();
-    snow.follow(now.focus);
-    beyond(now,clearing(now));
+    const clear=clearing(now);
+    snow.follow(now.focus,clear);
+    beyond(now,clear);
     lake();
     heavens(now);
     // Larches are the only needle trees that turn.
@@ -149,6 +150,8 @@ function build(stage: Stage) {
   };
 }
 
+const away=(from: { x: number; z: number },to: { x: number; z: number })=>Math.hypot(from.x-to.x,from.z-to.z);
+
 /** Two straight lines in this year's snow. They begin nowhere, and stop at the stair. */
 function tracks({group,height}: Stage) {
   const shapes=new THREE.InstancedMesh(new THREE.BoxGeometry(.5,.04,.14),matte(0x7f95ad),120), matrix=new THREE.Matrix4();
@@ -163,8 +166,8 @@ function tracks({group,height}: Stage) {
 }
 
 /** Steps cut in the ice, a pale line where each age begins, and in summer a waterfall. */
-function blueStair({group,height}: Stage) {
-  const pale=matte(0xd9f0fa,{roughness:.2}), treads=14, slope=Math.atan2(DOWN,PIT-FLOOR);
+function blueStair({group: world,height}: Stage) {
+  const group=new THREE.Group(), pale=matte(0xd9f0fa,{roughness:.2}), treads=14, slope=Math.atan2(DOWN,PIT-FLOOR);
   for (let i=1;i<LAYERS;i++) {
     const out=PIT-(PIT-FLOOR)*i/LAYERS, line=put(group,new THREE.TorusGeometry(out,.05,5,72),pale,STAIR.x,-DOWN*i/LAYERS+.02,STAIR.z);
     line.rotation.x=Math.PI/2;
@@ -180,7 +183,9 @@ function blueStair({group,height}: Stage) {
   falls.castShadow=false;
   const count=160, drops=points(count,3,0xf4fcff);
   group.add(drops);
-  return ({time}: Now)=>{
+  world.add(group);
+  return ({time,focus}: Now)=>{
+    group.visible=away(focus,STAIR)<150;
     falls.visible=drops.visible=season.snow.value<.6;
     if (!falls.visible) return;
     const at=drops.geometry.attributes.position!;
@@ -223,7 +228,8 @@ function mist(group: THREE.Group) {
     group.add(puff);
     return puff;
   });
-  return ({time}: Now)=>puffs.forEach((puff,i)=>{
+  return ({time,focus}: Now)=>puffs.forEach((puff,i)=>{
+    puff.visible=away(focus,SPRING)<90;
     const t=(speck(i,7)+time*.06)%1, out=4*Math.sqrt(speck(i,8));
     puff.position.set(SPRING.x+out*Math.sin(i*2.4)+t,.4+4*t,SPRING.z+out*Math.cos(i*2.4));
     puff.scale.setScalar(.6+1.5*t);

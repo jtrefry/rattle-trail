@@ -8,14 +8,14 @@
 // One shape does all of it. It is kept straight, and the graphics card bends it.
 import * as THREE from "three";
 import type { Model } from "../painter.ts";
-import { early, ROOT, season, SPRUNG } from "./seasons.ts";
+import { early, phone, ROOT, season, SPRUNG } from "./seasons.ts";
 
 /** How fast an early spring goes over the land, in meters each second. */
 export const PACE=9;
 
 /** Tail, body, neck, head, and nose: how far along, where 0 is the root of the tail and 1 is the nose, and how thick. */
 const PROFILE=[[-.55,.012],[-.46,.062],[-.32,.088],[-.14,.06],[-.03,.055],[.04,.12],[.14,.165],[.3,.18],[.46,.166],[.6,.135],[.7,.105],[.78,.12],[.86,.112],[.92,.074],[.98,.04],[1.005,.004]] as const;
-const SIDES=7, LONG=.9;
+const SIDES=phone ? 5 : 7, BED=phone ? 8 : 11, LONG=.9;
 const Part={Body:0,Ear:1,Leg:2,Bed:3} as const;
 
 /** `position` is not a place yet: for the body it is how far along, how far round, and how thick. */
@@ -28,13 +28,15 @@ function shape() {
       if (row<rows-1 && k<round) faces.push(n,n+1,n+round+1, n+1,n+round+2,n+round+1);
     }
   };
-  skin(Part.Body,PROFILE.length,SIDES,(row,k)=>[PROFILE[row]![0],2*Math.PI*k/SIDES-Math.PI/2,PROFILE[row]![1]]);
+  // On a phone, two of three of these rows are enough.
+  const rows=PROFILE.filter((_,row)=>!phone || row%3!==1 || row>12);
+  skin(Part.Body,rows.length,SIDES,(row,k)=>[rows[row]![0],2*Math.PI*k/SIDES-Math.PI/2,rows[row]![1]]);
   // An ear is a leaf: x is the side it is on, y how far up, and z how far across.
   for (const side of [-1,1]) { const a=add(Part.Ear,side,0,-1), b=add(Part.Ear,side,0,1), c=add(Part.Ear,side,.6,1.1), d=add(Part.Ear,side,1,0); faces.push(a,b,c, a,c,d); }
   // A leg: which of the four, how far down, and how far round.
   for (let leg=0;leg<4;leg++) skin(Part.Leg,2,4,(row,k)=>[leg,row,2*Math.PI*k/4]);
   // The bed: a floor, a bowl of moss, and its rim.
-  skin(Part.Bed,5,11,(row,k)=>[[0,.32,.43,.53,.64][row]!,2*Math.PI*k/11,[.05,.05,.17,.13,-.04][row]!]);
+  skin(Part.Bed,5,BED,(row,k)=>[[0,.32,.43,.53,.64][row]!,2*Math.PI*k/BED,[.05,.05,.17,.13,-.04][row]!]);
   const one=new THREE.BufferGeometry();
   one.setAttribute("position",new THREE.Float32BufferAttribute(at,3));
   one.setAttribute("normal",new THREE.Float32BufferAttribute(at.map(()=>0),3));
@@ -135,7 +137,8 @@ look.userData.shadow=shade;
 /** One of them, in its bed. */
 export const sleeper: Model=()=>{
   const mesh=new THREE.Mesh(shape(),look), one=new THREE.Group().add(mesh);
-  mesh.castShadow=mesh.receiveShadow=true;
+  mesh.receiveShadow=true;
+  mesh.castShadow=!phone;
   return one;
 };
 /** For each frame. */
