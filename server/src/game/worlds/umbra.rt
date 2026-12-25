@@ -597,10 +597,11 @@ pub fn things() -> Vec<Thing> {
 }
 
 /// The walls of the Long Echo: buttresses on both sides, and across the far end.
+/// Each is as wide as it is drawn at the height of a person, so nobody walks into the rock.
 fn canyon() -> Vec<Thing> {
     let wall = |i: f64, x: f64, z: f64| {
         let size = 0.92 + 0.05 * (7.0 * i).rem_euclid(5.0);
-        Thing { size, turn: i * 2.1, ..thing("echo-wall", Pt { x: WALL.x + x, z }, 3.4) }
+        Thing { size, turn: i * 2.1, ..thing("echo-wall", Pt { x: WALL.x + x, z }, 4.4) }
     };
     let long = WALL.z + 1.0 - MOUTH.z;
     let sides = (0..19).map(f64::from).flat_map(|i| {

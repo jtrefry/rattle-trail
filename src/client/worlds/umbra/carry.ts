@@ -53,10 +53,10 @@ function seat(): THREE.Object3D {
 
 /** One buttress of the canyon: old rock in layers, leaning in a little, with ledges where sound can sit down. */
 const wall=(seed: number): Model=>()=>{
-  const one=new THREE.Group(), tall=[11,13.5,9.5][seed-1]!, shape=new THREE.CylinderGeometry(2.7,4.1,tall,13,16), at=shape.attributes.position!;
+  const one=new THREE.Group(), tall=[11,13.5,9.5][seed-1]!, shape=new THREE.CylinderGeometry(2.7,3.9,tall,13,16), at=shape.attributes.position!;
   for (let i=0;i<at.count;i++) {
     const x=at.getX(i), y=at.getY(i), z=at.getZ(i), turn=Math.atan2(x,z), up=y/tall+.5;
-    const ledge=1+.13*Math.sign(Math.sin(up*tall*1.25+seed*2+.5*Math.sin(turn*3)))+.24*(speck(Math.round(turn*3)+9,seed)-.5)+.1*(speck(Math.round(turn*5),Math.round(up*9)+seed)-.5);
+    const ledge=1+.13*Math.sign(Math.sin(up*tall*1.25+seed*2+.5*Math.sin(turn*3)))+.16*(speck(Math.round(turn*3)+9,seed)-.5)+.1*(speck(Math.round(turn*5),Math.round(up*9)+seed)-.5);
     at.setXYZ(i,x*ledge,y+(up>.98 ? 1.1*(speck(Math.round(turn*2)+5,seed+3)-.5) : 0),z*ledge);
   }
   shape.computeVertexNormals();
