@@ -670,6 +670,23 @@ mod tests {
         assert_eq!(game.paused.len(), 1);
     }
 
+    /// As the first release with this record wrote it. Never change it: if it
+    /// cannot be read, the next deploy ends the trip of everybody who plays.
+    const FIRST: &str = r#"{"account":"Ann","snake":false,"world":"gray","trip":{"x":3060,"z":8,"air":211,"most":450,"since":1800000001000,"nerve":1.7,"finds":["jay","sailseed"],"bundle":[],"pack":["rope","case"],"ails":[{"what":"cough","left":60000}],"outing":{"world":"gray","pack":["rope","case"],"since":1800000000000,"troubles":[]}},"watch":{"since":1800000001000,"guide":null,"watch":{"seconds":12,"walked":60,"guided":0,"bests":[],"helped":false,"x":3060,"z":8,"still":0}},"emptied":[[2,1799999995000]],"hiker":{"score":120,"nerve":1.7,"finds":["jay","sailseed"]},"crawler":{"score":30,"nerve":1.2,"finds":["jay"]},"bites":2,"healed":1,"dosed":{"worn":[],"rested":false,"sip":null,"gentle":false},"leftover":[],"lamp":true,"sunshade":false,"leaf":true,"carried":false,"camping":{"cuts":2,"tools":true,"flax":false,"twine":false,"rod":true,"meal":[true,false],"fed":0,"trout_used":false,"dose_used":true,"dose_ready":false,"torch":false,"lit":false,"pick":true,"stowed":false},"furthest":-60,"crawled":12,"snake_ms":0,"hike_ms":282746,"help":0,"bonus":0,"collected":["amethyst"],"strikes":[["vein",3]],"discovered":[],"found":[]}"#;
+
+    #[test]
+    fn what_the_first_release_wrote_is_read_forever() {
+        let mut game = gray(&[]);
+        let rows: Value = json::from_str(&format!("[{FIRST}]")).unwrap();
+        game.store.put("paused", &rows);
+        let mut game = next(game, 1.0);
+        assert_eq!(game.paused.len(), 1, "a new field must be an Option, and no field may go");
+        join(&mut game, 1, "Ann", "hiker");
+        assert_eq!(at(&game, 1), pt(3060.0, 8.0));
+        let player = game.player(1).unwrap();
+        assert_eq!((player.run.satchel.len(), player.foot.bites, player.run.packed("rope"), player.leaf), (2, 2, true, true));
+    }
+
     #[test]
     fn a_drill_and_a_finished_run_are_not_kept() {
         let mut game = laden();
