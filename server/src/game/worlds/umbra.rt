@@ -1,62 +1,528 @@
 // Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
-//! Umbra. Not built yet: open ground, and the ways in and out.
-//! `docs/plans/umbra.md` has the plan.
+//! Umbra, a moon where the sun goes out. A striped giant hangs in the east,
+//! and once in every turn it hides the sun. Then sound is how you see.
+//!
+//! Two clocks run here, and everything follows from them. `shade` says how
+//! dark it is. `breath` says how far through its beat a vent is: the ground
+//! breathes out, and a hiker who walks east in time meets every breath.
 
-use super::{Air, Area, Door, Far, Ring, Site, Walls, World};
-use crate::game::land::Thing;
-use crate::game::util::{pt, Pt};
+use super::{Air, Area, Creature, Den, Door, Far, Place, Ring, Site, Walls, World};
+use crate::game::goods::{find, Place as Where, Set};
+use crate::game::land::{scatter, thing, Scatter, Thing};
+use crate::game::moments::{moment, At, Gives, Kind, Moment, When};
+use crate::game::util::Pt;
+use std::f64::consts::{PI, TAU};
 
-/// Its middle, far from every other world.
+/// Its middle, far from every other world. East is toward the giant.
 const X: f64 = 15000.0;
+/// One turn, in seconds: 101 hours in truth.
+const TURN: f64 = 26.0 * 60.0;
+/// The middle of the eclipse, and how long it is dark on each side of that.
+const MIDDLE: f64 = 0.6 * TURN;
+const HALF: f64 = 180.0;
+/// The sun does not fade. It goes out, in this many seconds.
+const EDGE: f64 = 8.0;
+/// A vent blows once in each beat, and for this long.
+const BEAT: f64 = 26.0;
+const BLOWS: f64 = 9.0;
+/// How fast the breath runs east under the ground: as fast as a hiker walks
+/// on a trail.
+const PACE: f64 = 5.0;
+/// The high ground east of here loses its heat as soon as the sun is gone.
+const HIGH: f64 = 350.0;
+
+const fn at(x: f64, z: f64) -> Pt {
+    Pt { x: X + x, z }
+}
+
+const CAMP: Pt = at(0.0, 0.0);
+const ORGAN: Pt = at(-186.0, -30.0);
+const SHARDS: Pt = at(101.0, -94.0);
+const QUIET: Pt = at(208.0, 98.0);
+/// The one bare rock in the middle of the Concert Ground.
+const ROCK: Pt = at(300.75, 60.75);
+const OVERLOOK: Pt = at(510.0, -60.0);
+
+/// Seconds since this turn began.
+fn hour(now: f64) -> f64 {
+    let turns = now / (TURN * 1000.0);
+    (turns - turns.floor()) * TURN
+}
+
+/// How dark it is, from 0 to 1.
+fn shade(now: f64) -> f64 {
+    ((HALF - (hour(now) - MIDDLE).abs()) / EDGE).clamp(0.0, 1.0)
+}
+
+/// How many of the three sister moons are humming. Each hums as it crosses
+/// the face of the giant. One goes round four times while the next goes round
+/// twice and the last goes round once, as three of Jupiter's moons do, so two
+/// often hum together, and all three never can.
+fn humming(now: f64) -> f64 {
+    let slow = TAU * 3.0 * hour(now) / TURN;
+    let crossing = |turned: f64| (turned - PI).cos() > 0.9;
+    [slow, 2.0 * slow, 4.0 * slow + PI].iter().filter(|turned| crossing(**turned)).count() as f64
+}
+
+/// Seconds since the breath last came up at `x`.
+fn breath(x: f64, now: f64) -> f64 {
+    let beats = (hour(now) - (x - X) / PACE) / BEAT;
+    (beats - beats.floor()) * BEAT
+}
 
 pub static WORLD: World = World {
     id: "umbra",
     name: "Umbra",
     open: false,
-    ground: Area { west: X - 600.0, east: X + 600.0, north: -200.0, south: 200.0 },
+    ground: Area { west: X - 212.0, east: X + 560.0, north: -150.0, south: 150.0 },
     walls: Walls::Open(Site::Umbra),
     cave: false,
-    trails: &[(X, 0.0, X + 420.0, 0.0)],
+    trails: &TRAILS,
     links: &[],
     rings: &[
-        Ring { at: Pt { x: X, z: -6.0 }, doors: &[Door { tonic: "", to: "valley", shortcut: false }] },
-        Ring { at: Pt { x: X + 420.0, z: 0.0 }, doors: &[Door { tonic: "twin", to: "hither", shortcut: false }] },
+        Ring { at: at(0.0, -6.0), doors: &[Door { tonic: "", to: "valley", shortcut: false }] },
+        Ring { at: OVERLOOK, doors: &[Door { tonic: "twin", to: "hither", shortcut: false }] },
     ],
-    year: 26.0 * 60_000.0,
-    moments: &[],
+    year: TURN * 1000.0,
+    moments: &MOMENTS,
     far: Some(&Far {
-        camp: Pt { x: X, z: 0.0 },
+        camp: CAMP,
         breathes: true,
         loops: None,
-        places: &[],
-        sources: &[],
-        gulp: 0.0,
-        creatures: &[],
-        dens: &[],
-        finishes: &[],
-        set: None,
-        glints: &[],
+        places: &[
+            Place { id: "organ", name: "The Organ", at: ORGAN, range: 34.0 },
+            Place { id: "shard-field", name: "Shard Field", at: SHARDS, range: 30.0 },
+            Place { id: "quiet", name: "The Quiet", at: QUIET, range: 40.0 },
+            Place { id: "concert-ground", name: "The Concert Ground", at: ROCK, range: 24.0 },
+            Place { id: "overlook", name: "The Overlook", at: OVERLOOK, range: 30.0 },
+        ],
+        sources: &VENTS,
+        gulp: 20.0,
+        creatures: &[
+            Creature { id: "tapper", name: "A Tapper" },
+            Creature { id: "tapper", name: "A Tapper" },
+            Creature { id: "tapper", name: "A Tapper" },
+            Creature { id: "hush", name: "A Hush" },
+        ],
+        dens: &[
+            Den { at: at(-110.0, 12.0), hunts: true, size: 1.0 },
+            Den { at: at(-158.0, -54.0), hunts: false, size: 1.0 },
+            Den { at: at(150.0, -28.0), hunts: false, size: 1.0 },
+            Den { at: at(76.0, -78.0), hunts: false, size: 1.0 },
+            Den { at: at(264.0, -22.0), hunts: true, size: 1.0 },
+            Den { at: at(340.0, 24.0), hunts: false, size: 1.0 },
+            Den { at: at(410.0, -46.0), hunts: true, size: 1.0 },
+            Den { at: at(474.0, -20.0), hunts: false, size: 1.0 },
+            // A very old one, 15 meters as snakes are drawn. Its rattle is
+            // too low to hear. Your ribs hear it.
+            Den { at: at(398.0, 58.0), hunts: true, size: 4.6 },
+        ],
+        finishes: &[(Area { west: X - 212.0, east: X + 560.0, north: -150.0, south: 150.0 }, "umbra")],
+        set: Some(&KEEPSAKES),
+        glints: &[
+            (0, at(84.0, -104.0)),
+            (0, at(122.0, -84.0)),
+            (1, at(226.0, 86.0)),
+            (1, at(186.0, 90.0)),
+            (2, at(150.0, 18.0)),
+            (2, at(256.0, 34.0)),
+            (3, at(-190.0, -58.0)),
+            (3, at(-150.0, 2.0)),
+            (4, at(372.0, 24.0)),
+            (4, at(448.0, -62.0)),
+            (5, at(540.0, -92.0)),
+        ],
     }),
 };
 
+/// One long trail from the Organ to the Overlook, and three ways off it.
+static TRAILS: [(f64, f64, f64, f64); 10] = [
+    (X - 180.0, -30.0, X - 90.0, -8.0),
+    (X - 90.0, -8.0, X, 0.0),
+    (X, 0.0, X + 90.0, 6.0),
+    (X + 90.0, 6.0, X + 190.0, -6.0),
+    (X + 190.0, -6.0, X + 290.0, 14.0),
+    (X + 290.0, 14.0, X + 380.0, -10.0),
+    (X + 380.0, -10.0, X + 510.0, -56.0),
+    (X + 90.0, 6.0, X + 100.0, -86.0),
+    (X + 190.0, -6.0, X + 205.0, 88.0),
+    (X + 290.0, 14.0, X + 300.0, 42.0),
+];
+
+/// Where the ground breathes, each a step off a trail.
+static VENTS: [Pt; 14] = [
+    at(-172.0, -26.5),
+    at(-130.0, -16.0),
+    at(-60.0, -4.0),
+    at(60.0, 5.5),
+    at(125.0, 0.3),
+    at(190.0, -4.5),
+    at(245.0, 6.5),
+    at(297.0, 28.0),
+    at(352.0, -1.0),
+    at(396.0, -14.0),
+    at(432.0, -27.0),
+    at(468.0, -40.0),
+    at(97.5, -50.0),
+    at(200.5, 50.0),
+];
+
+static KEEPSAKES: Set = Set {
+    id: "umbra",
+    name: "Things That Were Heard",
+    pet: "mock",
+    pet_name: "Nearly the Mock",
+    finds: [
+        find("humshard", "Shard that hums at night", 0, Where::Far),
+        find("quietmoss", "Moss that ate a sound", 0, Where::Far),
+        find("tappertoe", "Tapper's outgrown toe", 1, Where::Far),
+        find("smallpipe", "Smallest pipe of the Organ", 2, Where::Far),
+        find("lastlight", "Bead of the last light", 2, Where::Far),
+        find("lastnote", "Jar with the last note", 3, Where::Far),
+    ],
+};
+
+const DARK: When = When::Dial(0, 0.9, 1.1);
+const LIGHT: When = When::Dial(0, -0.1, 0.1);
+
+static MOMENTS: [Moment; 22] = [
+    // The Critics.
+    Moment {
+        act: "Look at the hollows",
+        when: &[When::Hiker],
+        says: "Rows of round hollows, worn into solid stone. Each is just the size of a coiled snake. It would take about a thousand years of sitting. They all face one rock, and the rock is not worn at all.",
+        hint: "At the Concert Ground, somebody has been sitting for a very long time.",
+        range: 4.0,
+        ..moment("hollows", Kind::Story, at(300.0, 40.0))
+    },
+    Moment {
+        act: "Read the notices",
+        when: &[When::Hiker],
+        says: "Reviews, scratched in slate. \"Hiker, left foot: heavy.\" \"Hiker, right foot: late.\" \"A stone fell in the night. It showed more feeling.\"",
+        wobble: "we were being kind",
+        hint: "Beside the trail, near the turning for the Quiet, somebody has opinions.",
+        ..moment("notices", Kind::Story, at(180.0, -9.0))
+    },
+    Moment {
+        act: "Read over its shoulder",
+        says: "The Regular has a program, and is following along. It says: 1. The Long Piece. There is no 2. Beside the last bar, in pencil: \"Still waiting for somebody.\"",
+        hint: "A small snake with a crooked rattle has a good seat at the Concert Ground.",
+        ..moment("program", Kind::Story, REGULAR)
+    },
+    Moment {
+        act: "Pretend you saw nothing",
+        when: &[When::Crouched],
+        says: "A very young snake, practicing one note, in the only place on Umbra where nobody can hear it go wrong. It has seen you. It would like you to have seen something else.",
+        hint: "Go low and slowly through the Quiet. Somebody is in there on purpose.",
+        ..moment("practice", Kind::Story, PUPIL)
+    },
+    Moment {
+        range: 28.0,
+        hold: 24.0,
+        when: &[DARK],
+        says: "They are extremely good. Then, near the end, they stop in the middle of a bar. Every snake looks at the one empty rock. Somebody sighs. They go back to the beginning.",
+        hint: "Be at the Concert Ground when the sun is out, and let them play.",
+        ..moment("stop", Kind::Story, ROCK)
+    },
+    Moment {
+        act: "Sit down, and keep still",
+        range: 1.3,
+        hold: 40.0,
+        when: &[DARK, When::Hiker, When::Crouched, When::After("stop"), When::After("program")],
+        says: "You sit. You do not move, not even your nose. They reach the bar where they always stop, and they look at the rock, and there is somebody on it. So they play the rest. Nobody has ever heard it. It is about four minutes long and mostly one joke. The rock is faintly warm, and it hums.",
+        wobble: "a thousand years. and you clapped in the right place",
+        hint: "A concert needs one thing that the snakes cannot do themselves. In the dark, get down low on the empty rock, and stay.",
+        gives: Gives::Find("lastnote"),
+        scene: 75.0,
+        ..moment("encore", Kind::Ending, ROCK)
+    },
+    // Secrets.
+    Moment {
+        act: "Clap, once",
+        when: &[DARK, When::Hiker],
+        says: "For half a second you can see the tree, and the tree is covered in faces. They are knots. You clap again. They are knots.",
+        scene: 5.0,
+        ..moment("faces", Kind::Secret, FACES)
+    },
+    Moment {
+        act: "Put your ear to it",
+        hold: 6.0,
+        says: "The crystals keep a sound, and give it back later. This is the oldest one, and what it kept is rain. It has never rained on Umbra.",
+        scene: 20.0,
+        ..moment("rain", Kind::Secret, OLDEST)
+    },
+    Moment {
+        at: At::With(3),
+        range: 5.0,
+        hold: 9.0,
+        when: &[DARK, When::Hiker, When::Crouched],
+        says: "You sit down beside the hole in the picture. It has never been sat next to. After a while it folds the fur on your side out of the way, so that you can see.",
+        wobble: "it asks about you sometimes",
+        ..moment("beside", Kind::Secret, CAMP)
+    },
+    Moment {
+        act: "Knock, in time",
+        hold: 4.0,
+        when: &[When::Hiker, When::Dial(1, 0.5, 3.5)],
+        says: "A moon is crossing the giant, and its note is this pipe's note. You knock. The pipe is a door, and the door is in tune. Behind it is a very small room, full of breath.",
+        gives: Gives::Air(120.0),
+        ..moment("door", Kind::Secret, LAST_PIPE)
+    },
+    Moment {
+        act: "Hum the missing note",
+        range: 16.0,
+        hold: 6.0,
+        when: &[DARK, When::Hiker, When::Dial(1, 1.5, 3.5), When::Together(2)],
+        says: "Two moons are humming, and the third never can. So you do it for them, together. For the first time since there were moons, the chord is finished. The ground stops shaking, to listen. The galaxy comes closer. It is only your eyes. It is always only your eyes.",
+        scene: 25.0,
+        ..moment("chord", Kind::Secret, OVERLOOK)
+    },
+    Moment {
+        act: "Clap",
+        range: 9.0,
+        when: &[DARK, When::Hiker],
+        says: "For half a second the sound draws somebody standing there, a long way from anywhere, holding a wrench. You clap again. Nobody. But a vent that was whistling has stopped.",
+        scene: 5.0,
+        ..moment("wrench", Kind::Trace, at(420.0, -16.0))
+    },
+    // The living things.
+    Moment {
+        at: At::With(0),
+        range: 26.0,
+        says: "It is taller than a door, and most of that is legs. It puts each one down as if the ground were asleep.",
+        ..moment("tapper-1", Kind::Life("Tappers", 1), CAMP)
+    },
+    Moment {
+        at: At::With(0),
+        range: 14.0,
+        hold: 12.0,
+        when: &[DARK, When::After("tapper-1")],
+        says: "In the dark each tap draws a ring on the ground, and shows it where to put the next foot. It has no eyes. It has never missed them.",
+        hint: "Walk with a herd when the sun is out.",
+        ..moment("tapper-2", Kind::Life("Tappers", 2), CAMP)
+    },
+    Moment {
+        at: At::With(1),
+        range: 12.0,
+        hold: 15.0,
+        when: &[DARK, When::After("tapper-2"), When::Crouched],
+        says: "They take turns. No two ever tap at once, so each of them sees what all of them hear. Keep quiet, and there is a gap in the pattern, just long enough for one more. They have left it for you.",
+        wobble: "they left one for us too. we do not tap. we said thank you",
+        hint: "Get down low in the middle of the herd, in the dark, and count.",
+        ..moment("tapper-3", Kind::Life("Tappers", 3), CAMP)
+    },
+    Moment {
+        at: At::With(3),
+        range: 15.0,
+        when: &[DARK],
+        says: "The sound goes out, and draws the moss, and the trees, and a piece of nothing. The nothing is about as big as a sofa. It is walking.",
+        ..moment("hush-1", Kind::Life("Hushes", 1), CAMP)
+    },
+    Moment {
+        at: At::With(3),
+        range: 10.0,
+        hold: 8.0,
+        when: &[LIGHT, When::After("hush-1")],
+        says: "By day it is mostly fur, and the fur is what eats the sound. It hunts small things that listen. You are a large thing that stamps. It has written you off.",
+        hint: "Something was missing from the picture, in the Quiet. Look again with the sun up.",
+        ..moment("hush-2", Kind::Life("Hushes", 2), CAMP)
+    },
+    Moment {
+        at: At::With(3),
+        range: 9.0,
+        hold: 12.0,
+        when: &[DARK, When::After("hush-2"), When::Crouched],
+        says: "Look for what is missing. A gap that keeps still is a stone. A gap that comes closer is a Hush. A gap that stops, and leans, is a Hush that likes your breathing.",
+        hint: "Meet one in the dark, low down, and do not make a sound.",
+        ..moment("hush-3", Kind::Life("Hushes", 3), CAMP)
+    },
+    // For the pot. Two shards struck in the quiet part of the beat, just
+    // before the ground breathes.
+    Moment {
+        act: "Strike two shards, on the beat",
+        when: &[DARK, When::Hiker, When::Crouched, When::Dial(2, 17.0, 26.1)],
+        says: "Just before the ground breathes out, you strike. One spark, blue, and in no hurry. It lasts for one second. You have the jar on it in half of that.",
+        gives: Gives::Ingredient("umbra-spark"),
+        scene: 2.0,
+        ..moment("spark", Kind::Growing, STRIKER)
+    },
+    Moment {
+        act: "Hold the snake over the cup",
+        range: 2.4,
+        when: &[When::Hiker, When::Holding("umbra")],
+        says: "It listens to the cup first. It bites the rim, and the cup rings, and it corrects your grip until the note is right. One drop, faintly blue.",
+        gives: Gives::Ingredient("umbra-venom"),
+        ..moment("cup", Kind::Growing, WEST_CUP)
+    },
+    Moment {
+        act: "Hold the snake over the cup",
+        range: 2.4,
+        when: &[When::Hiker, When::Holding("umbra")],
+        says: "It bites the rim, once, exactly on the beat. One drop, faintly blue. It waits a moment, in case you would like to applaud.",
+        gives: Gives::Ingredient("umbra-venom"),
+        ..moment("far-cup", Kind::Growing, EAST_CUP)
+    },
+    Moment {
+        act: "Look at the lamp",
+        when: &[When::Hiker],
+        says: "The only lamp for miles, and somebody has tied a label to it. \"When the sun goes out, jump. You will see.\" It is signed with a rattle.",
+        wobble: "do not jump near us",
+        ..moment("label", Kind::Secret, at(3.4, -1.6))
+    },
+];
+const REGULAR: Pt = at(288.0, 47.0);
+const PUPIL: Pt = at(188.0, 116.0);
+const FACES: Pt = at(224.0, 110.0);
+const OLDEST: Pt = at(118.0, -114.0);
+const LAST_PIPE: Pt = at(-196.0, 6.0);
+const STRIKER: Pt = at(94.0, -98.0);
+const WEST_CUP: Pt = at(-116.0, -6.0);
+const EAST_CUP: Pt = at(322.0, 14.0);
+
 pub fn things() -> Vec<Thing> {
-    Vec::new()
+    let mut out = vec![
+        thing("rock", ROCK, 0.0),
+        thing("notices", at(180.0, -11.5), 0.4),
+        thing("regular", REGULAR, 0.0),
+        thing("pupil", PUPIL, 0.0),
+        thing("face-tree", at(225.6, 111.0), 0.6),
+        thing("oldest", at(119.4, -115.2), 0.7),
+        thing("striker", STRIKER, 0.0),
+        thing("door-pipe", at(-198.2, 6.0), 0.9),
+        thing("cup", WEST_CUP, 0.0),
+        thing("cup", EAST_CUP, 0.0),
+    ];
+    // The Organ: a wall of pipes at the foot of the cliff, tallest in the middle.
+    for i in 0..24i32 {
+        let along = f64::from(i) - 11.5;
+        let mut pipe = thing("pipe", at(-201.0 - 1.4 * f64::from(i % 2), -36.0 + along * 2.9), 0.9);
+        pipe.size = 1.6 - along.abs() * 0.075;
+        out.push(pipe);
+    }
+    let keep = keep();
+    let mut grow = |seed: u32, kind: &'static str, count: u32, over: Area, wide: f64, sizes: (f64, f64)| {
+        out.extend(scatter(&Scatter { seed, kind, count, over, wide, sizes }, &TRAILS, &keep, 3.6));
+    };
+    grow(61, "moss-tree", 190, Area::around(QUIET, 42.0, 42.0), 0.5, (0.7, 1.4));
+    grow(62, "moss", 260, Area::around(QUIET, 44.0, 44.0), 0.0, (0.6, 1.5));
+    grow(63, "shard", 130, Area::around(SHARDS, 30.0, 26.0), 0.4, (0.5, 1.7));
+    grow(64, "ear-tree", 80, Area::around(at(60.0, 0.0), 215.0, 125.0), 0.35, (0.7, 1.3));
+    grow(65, "ear-tree", 34, Area::around(at(340.0, -30.0), 90.0, 90.0), 0.35, (0.6, 1.1));
+    grow(66, "stone", 170, Area::around(at(170.0, 0.0), 380.0, 145.0), 0.8, (0.5, 1.5));
+    grow(67, "column", 90, Area::around(at(440.0, -20.0), 115.0, 125.0), 0.8, (0.6, 1.9));
+    grow(68, "column", 26, Area::around(at(-150.0, 20.0), 55.0, 110.0), 0.8, (0.6, 1.4));
+    grow(69, "lamplighter", 620, Area::around(at(170.0, 0.0), 380.0, 145.0), 0.0, (0.6, 1.4));
+    out
 }
 
-pub fn air(_at: Pt, _now: Option<f64>) -> Air {
-    Air::Fair
+/// Where nothing may grow: every place somebody has to stand, and the whole
+/// of the Concert Ground.
+fn keep() -> Vec<Pt> {
+    let mut out = vec![CAMP, at(0.0, -6.0), OVERLOOK, at(518.0, -66.0)];
+    out.extend(VENTS);
+    out.extend(MOMENTS.iter().filter_map(|moment| if let At::Here(at) = moment.at { Some(at) } else { None }));
+    for i in 0..60i32 {
+        let (turn, away) = (f64::from(i) * 2.4, 2.6 * f64::from(i).sqrt());
+        out.push(Pt { x: ROCK.x + away * turn.sin(), z: ROCK.z + away * turn.cos() });
+    }
+    if let Some(far) = WORLD.far {
+        out.extend(far.dens.iter().map(|den| den.at));
+        out.extend(far.glints.iter().map(|(_, at)| *at));
+    }
+    out
 }
 
-pub fn dials(_now: f64) -> Vec<f64> {
-    Vec::new()
+/// Mild, but for the high ground, which freezes while the sun is out. With no
+/// time given, as if it always were.
+pub fn air(at: Pt, now: Option<f64>) -> Air {
+    let dark = now.map_or(true, |now| shade(now) > 0.5);
+    if dark && at.x - X > HIGH {
+        Air::Cold
+    } else {
+        Air::Fair
+    }
 }
 
-pub fn full(_source: usize, _used: f64, _now: f64) -> bool {
-    false
+/// How dark it is, how many moons are humming, and seconds since the camp
+/// last felt a breath.
+pub fn dials(now: f64) -> Vec<f64> {
+    vec![shade(now), humming(now), breath(X, now)]
 }
 
-pub fn creature(_which: usize, _now: f64) -> Pt {
-    pt(X, 0.0)
+/// A vent has air for whoever has not yet breathed this breath of it.
+pub fn full(source: usize, used: f64, now: f64) -> bool {
+    let Some(vent) = VENTS.get(source) else { return false };
+    let since = breath(vent.x, now);
+    // Half a second of room, for whoever breathes in just as it begins.
+    since < BLOWS && used < now - since * 1000.0 - 500.0
+}
+
+/// Three Tappers wander together north of the trail, and a Hush goes round
+/// the Quiet.
+pub fn creature(which: usize, now: f64) -> Pt {
+    let turn = TAU * hour(now) / TURN;
+    if which == 3 {
+        return at(204.0 + 22.0 * (turn * 5.0).sin(), 92.0 + 24.0 * (turn * 4.0).cos());
+    }
+    // Each is a little behind the one before, and to one side.
+    let behind = turn - 0.045 * which as f64;
+    at(178.0 + 105.0 * (behind * 2.0).sin(), -30.0 + 16.0 * (behind * 3.0).cos() + 4.0 * which as f64)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const START: f64 = 1.7e12;
+
+    #[test]
+    fn a_vent_gives_one_breath_in_each_beat() {
+        for (i, vent) in VENTS.iter().enumerate() {
+            let mut used = START;
+            let mut breaths = 0;
+            for step in 1..=5200 {
+                let now = START + f64::from(step) * 100.0;
+                if full(i, used, now) {
+                    assert!(breath(vent.x, now) < BLOWS);
+                    used = now;
+                    breaths += 1;
+                }
+            }
+            // Twenty beats, and perhaps the one that was under way.
+            assert!((20..=21).contains(&breaths), "vent {i}: {breaths}");
+        }
+    }
+
+    #[test]
+    fn whoever_walks_east_in_time_meets_every_breath() {
+        let along: Vec<&Pt> = VENTS.iter().filter(|vent| vent.x > X && vent.z.abs() < 45.0).collect();
+        let mut start = START;
+        while breath(X, start) > 0.2 {
+            start += 100.0;
+        }
+        for vent in along {
+            // A little late, as people are.
+            let now = start + ((vent.x - X) / PACE + 3.0) * 1000.0;
+            assert!(breath(vent.x, now) < BLOWS, "{}", vent.x - X);
+        }
+    }
+
+    #[test]
+    fn two_moons_often_hum_together_and_three_never() {
+        let most: Vec<f64> = (0..1560).map(|second| humming(f64::from(second) * 1000.0)).collect();
+        assert!(most.iter().all(|count| *count < 3.0));
+        let both = (0..1560).filter(|second| {
+            let now = f64::from(*second) * 1000.0;
+            humming(now) == 2.0 && shade(now) == 1.0
+        });
+        assert!(both.count() > 20);
+    }
+
+    #[test]
+    fn it_is_dark_for_six_minutes_in_each_turn() {
+        let dark = (0..1560).filter(|second| shade(f64::from(*second) * 1000.0) > 0.5).count();
+        assert!((345..=360).contains(&dark), "{dark}");
+    }
 }

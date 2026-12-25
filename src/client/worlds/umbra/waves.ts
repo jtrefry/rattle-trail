@@ -1,0 +1,206 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+// Sound that you can see. In the dark, each sound sends out a ring of pale
+// light, and whatever the ring touches shows for a moment. Nothing here needs
+// ears: a player with the sound off sees all of it.
+import * as THREE from "three";
+import { rise } from "../painter.ts";
+import type { Now, Stage } from "../painter.ts";
+
+/** The server's middle of Umbra. */
+export const X=15000;
+/** One turn, in seconds. */
+const TURN=1560;
+/** The middle of the Quiet, where moss swallows sound, and how far that goes. */
+export const QUIET={x:X+208,z:98,wide:40};
+
+/** How dark it is, from 0 to 1. */
+export const shade=({there}: Now)=>there.dials[0] ?? 0;
+/** Seconds since this turn began: the same for everybody, and it never stands still. */
+export const clock=({there}: Now)=>there.phase*TURN;
+
+export type Voice = "step" | "clap" | "tap" | "vent" | "giant" | "none";
+export interface Cry {
+  x: number;
+  z: number;
+  /** How far it shows, in meters. */
+  reach: number;
+  /** How bright it is. A clap is 1. */
+  loud: number;
+  voice: Voice;
+}
+
+const waiting: Cry[]=[];
+/** Make a sound. By day it is only heard. */
+export const cry=(x: number,z: number,reach: number,loud: number,voice: Voice="none")=>{ waiting.push({x,z,reach,loud,voice}); };
+
+// ---- Surfaces that show a sound as it passes ----
+
+/** As many sounds as can be seen at once. */
+const MOST=5;
+const PALE=new THREE.Color(0xa8d4ff);
+const seen={
+  /** Where each sound is, as the camera sees it, and how far it has come. */
+  waveAt:{value:Array.from({length:MOST},()=>new THREE.Vector4())},
+  waveLoud:{value:new Array<number>(MOST).fill(0)},
+  waveTint:{value:PALE},
+};
+const SHOW=`
+  float heardNow=0.;
+  for (int i=0;i<${MOST};i++) {
+    float gone=distance(-vViewPosition,waveAt[i].xyz)-waveAt[i].w;
+    // The ring itself, and behind it a glow that fades.
+    heardNow+=waveLoud[i]*(exp(-abs(gone)*1.5)+.2*step(gone,0.)*exp(min(gone,0.)*.16));
+  }
+  totalEmissiveRadiance+=waveTint*(.12+diffuseColor.rgb)*heardNow*echo;`;
+
+const surfaces=new Map<string, THREE.MeshStandardMaterial>();
+/** A plain material that lights up where a sound touches it. `echo` is how well it answers. */
+export function heard(color: number,extras: THREE.MeshStandardMaterialParameters={},echo=1): THREE.MeshStandardMaterial {
+  const key=color+JSON.stringify(extras)+echo;
+  const known=surfaces.get(key);
+  if (known) return known;
+  const surface=new THREE.MeshStandardMaterial({color,roughness:.9,...extras});
+  surface.onBeforeCompile=shader=>{
+    Object.assign(shader.uniforms,seen,{echo:{value:echo}});
+    shader.fragmentShader=`uniform vec4 waveAt[${MOST}];uniform float waveLoud[${MOST}];uniform vec3 waveTint;uniform float echo;\n`
+      +shader.fragmentShader.replace("#include <emissivemap_fragment>","#include <emissivemap_fragment>"+SHOW);
+  };
+  surfaces.set(key,surface);
+  return surface;
+}
+
+// ---- The rings ----
+
+interface Wave extends Cry {
+  age: number;
+  lasts: number;
+  light: THREE.PointLight;
+  ring: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
+}
+
+const AROUND=72;
+/** A thin ring that lies on the ground: dark at both edges, and bright along the middle. */
+function groundRing() {
+  const shape=new THREE.BufferGeometry(), shades: number[]=[], faces: number[]=[];
+  for (let i=0;i<=AROUND;i++) {
+    shades.push(0,0,0, 1,1,1, 0,0,0);
+    if (i<AROUND) for (const k of [0,1]) {
+      const a=3*i+k, b=a+3;
+      faces.push(a,b,a+1, b,b+1,a+1);
+    }
+  }
+  shape.setAttribute("position",new THREE.BufferAttribute(new Float32Array(9*(AROUND+1)),3));
+  shape.setAttribute("color",new THREE.Float32BufferAttribute(shades,3));
+  shape.setIndex(faces);
+  const ring=new THREE.Mesh(shape,new THREE.MeshBasicMaterial({color:PALE,vertexColors:true,transparent:true,side:THREE.DoubleSide,depthWrite:false,blending:THREE.AdditiveBlending,fog:false}));
+  ring.frustumCulled=false;
+  ring.visible=false;
+  return ring;
+}
+
+/** Everything that makes a sound here, and the light it gives. `also` is told of each one. */
+export function makeWaves({group,height,sound}: Stage,also: (cry: Cry) => void) {
+  const waves: Wave[]=Array.from({length:MOST},()=>{
+    const light=new THREE.PointLight(PALE,0,1,.35), ring=groundRing();
+    group.add(light,ring);
+    return {x:0,z:0,reach:1,loud:0,voice:"none",age:1,lasts:0,light,ring};
+  });
+
+  function lay(ring: Wave["ring"],wave: Wave,out: number) {
+    const spots=ring.geometry.attributes.position as THREE.BufferAttribute;
+    for (let i=0;i<=AROUND;i++) {
+      const turn=2*Math.PI*i/AROUND;
+      for (let k=0;k<3;k++) {
+        const away=Math.max(0,out+.3*(k-1)), x=wave.x+away*Math.sin(turn), z=wave.z+away*Math.cos(turn);
+        spots.setXYZ(3*i+k,x,height(x,z)+.07,z);
+      }
+    }
+    spots.needsUpdate=true;
+  }
+
+  function say({voice}: Cry,away: number) {
+    const near=Math.max(0,1-away/45);
+    if (!near) return;
+    if (voice==="clap") {
+      sound.rustle(.07,.16*near,1700);
+      // It comes back from the hills, twice.
+      sound.rustle(.1,.03*near,1300,.42);
+      sound.rustle(.12,.012*near,1000,.85);
+    }
+    if (voice==="tap") sound.tone(1150,.05,.02*near,"triangle",800);
+    if (voice==="vent") sound.rustle(2.6,.05*near,420);
+    if (voice==="giant") sound.tone(41,1.8,.12*near,"sine",37);
+  }
+
+  return (now: Now)=>{
+    const dark=shade(now), {camera,focus,dt,still}=now;
+    for (const one of waiting.splice(0)) {
+      say(one,Math.hypot(one.x-focus.x,one.z-focus.z));
+      also(one);
+      if (dark<.3) continue;
+      const hushed=one.voice!=="none" && Math.hypot(one.x-QUIET.x,one.z-QUIET.z)<QUIET.wide;
+      // The one with the least left to show makes room.
+      const wave=waves.reduce((a,b)=>left(a)<left(b) ? a : b);
+      if (left(wave)>one.loud) continue;
+      const reach=one.reach*(hushed ? .3 : 1);
+      Object.assign(wave,one,{reach,age:0,lasts:.7+reach*.09});
+      wave.light.position.set(one.x,height(one.x,one.z)+1.7,one.z);
+    }
+    waves.forEach((wave,i)=>{
+      wave.age+=dt;
+      const part=Math.min(1,wave.age/wave.lasts), out=still ? wave.reach : wave.reach*(1-(1-part)**2.2);
+      // It comes up quickly and not at once, which is easier on the eyes.
+      const strong=wave.loud*dark*rise(0,.08,wave.age)*(1-part)**1.4;
+      wave.light.intensity=2.6*strong;
+      wave.light.distance=out*1.25+.5;
+      const at=seen.waveAt.value[i]!, spot=view.copy(wave.light.position).applyMatrix4(camera.matrixWorldInverse);
+      at.set(spot.x,spot.y,spot.z,out);
+      seen.waveLoud.value[i]=.8*strong;
+      wave.ring.visible=!still && strong>.01;
+      wave.ring.material.opacity=Math.min(1,.8*strong);
+      if (wave.ring.visible) lay(wave.ring,wave,out);
+    });
+  };
+}
+const view=new THREE.Vector3();
+const left=(wave: Wave)=>wave.loud*Math.max(0,1-wave.age/wave.lasts);
+
+/** How far somebody goes between two footsteps that show. */
+const STRIDE=2.7;
+
+/** What players and snakes do that can be heard. */
+export function makeEars() {
+  const feet=new Map<string, { x: number; z: number; up: boolean }>();
+  const spoke=new Map<string, number>();
+  const rattled=new Map<string, number>();
+  return ({you,view: {hikers,snakes},focus,there}: Now)=>{
+    const people=hikers.filter(one=>one.id!==you.id).map(one=>({id:one.id,x:one.x,z:one.z,up:one.jumping,low:one.stance==="crouch",said:one.says?.at}));
+    if (you.role==="hiker") people.push({id:you.id,x:focus.x,z:focus.z,up:you.jumping,low:you.stance==="crouch",said:you.says?.at});
+    for (const {id,x,z,up,low,said} of people) {
+      const foot=feet.get(id);
+      if (!foot) { feet.set(id,{x,z,up}); continue; }
+      // Boots coming down together are the loudest thing a hiker has.
+      if (foot.up && !up) cry(x,z,27,1,"clap");
+      foot.up=up;
+      if (Math.hypot(x-foot.x,z-foot.z)>STRIDE) {
+        foot.x=x; foot.z=z;
+        if (!low && !up) cry(x,z,8,.42,"step");
+      }
+      if (said && spoke.get(id)!==said) {
+        spoke.set(id,said);
+        cry(x,z,20,.8);
+      }
+    }
+    // A rattle shows what is around it, for as long as it goes on.
+    const second=Math.floor(there.phase*TURN/1.1);
+    for (const snake of snakes) if (snake.rattled && rattled.get(snake.id)!==second) {
+      rattled.set(snake.id,second);
+      const old=(snake.size ?? 1)>3;
+      cry(snake.x,snake.z,old ? 30 : 13,old ? 1 : .7,old ? "giant" : "none");
+    }
+    if (feet.size>60) feet.clear();
+    if (rattled.size>60) rattled.clear();
+  };
+}
