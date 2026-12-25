@@ -19,6 +19,7 @@ import { cover, dusk, paint, plants, pondward, SHARDS } from "./land.ts";
 import { buildMoments, knot, KNOTS, mood, smallRoom, TALL, tube } from "./moments.ts";
 import { barked, mossy, trunkBark } from "./moss.ts";
 import { buildOrgan, moonStone } from "./organ.ts";
+import { buildSong } from "./song.ts";
 import { beatRattles, fourthBeat, hush, lightRattle, mock, tapper, vent } from "./life.ts";
 import { buildSky, starward, sunward } from "./sky.ts";
 import { heard, makeEars, makeWaves, QUIET, shade, X } from "./waves.ts";
@@ -195,7 +196,7 @@ function pipe(door: boolean) {
 
 function build(stage: Stage) {
   listener.sound=stage.sound;
-  const {group}=stage, sky=buildSky(stage), concert=buildConcert(stage), moments=buildMoments(stage), organ=buildOrgan(stage), fourth=fourthBeat(stage), glass=keepSounds(stage), waves=makeWaves(stage,glass.hear), ears=makeEars(), carry=carryVoices(stage);
+  const {group}=stage, sky=buildSky(stage), concert=buildConcert(stage), moments=buildMoments(stage), organ=buildOrgan(stage), song=buildSong(stage), fourth=fourthBeat(stage), glass=keepSounds(stage), waves=makeWaves(stage,glass.hear), ears=makeEars(), carry=carryVoices(stage);
   // The only lamp for miles.
   const lamp=new THREE.PointLight(0xffc27a,0,22,1.2);
   lamp.position.set(X+3.4,height(X+3.4,-3.2)+2.7,-3.2);
@@ -208,6 +209,7 @@ function build(stage: Stage) {
     concert.tick(now);
     moments(now);
     organ(now);
+    song(now);
     fourth(now);
     glass.tick(now,sunward(now));
     waves(now);

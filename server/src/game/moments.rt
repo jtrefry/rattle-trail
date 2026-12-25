@@ -925,6 +925,11 @@ mod tests {
                         let now = game.now;
                         game.player_mut(1).unwrap().said = Some((HAT, now));
                     }
+                    // Its own file has the test that feet can do this.
+                    if name == "umbra/door" {
+                        let now = game.now;
+                        crate::game::worlds::umbra::organ::play(&mut game.kept.umbra.organ, now);
+                    }
                     let which = day as usize;
                     let stay = |game: &mut Game| {
                         let spots = haunts(game, world, moment);

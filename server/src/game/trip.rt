@@ -798,7 +798,7 @@ pub fn world_json(world: &'static World) -> Option<String> {
         out.finish()
     });
     out.raw("places", &list(places.collect()));
-    let stage = |stage: &'static World| stage.moments.iter().map(move |moment| (moment.name_from(stage, world), moment));
+    let stage = |stage: &'static World| stage.every().map(move |moment| (moment.name_from(stage, world), moment));
     out.raw("scenes", &scenes_laid(stage(world).chain(site.overhead().into_iter().flat_map(stage))));
     let rides = far.rides.iter().map(|ride| {
         let mut out = Out::new();

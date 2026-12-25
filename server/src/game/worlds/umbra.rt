@@ -9,7 +9,7 @@
 //! breathes out, and a hiker who walks east in time meets every breath.
 
 mod concert;
-mod organ;
+pub mod organ;
 pub mod pages;
 
 use super::{Air, Area, Creature, Den, Door, Far, Mark, Place, Ring, Site, Walls, World};
@@ -567,9 +567,10 @@ pub fn things() -> Vec<Thing> {
         thing("oldest", at(119.4, -115.2), 0.7),
         thing("striker", STRIKER, 0.0),
         thing("door-pipe", at(-198.2, 6.0), 0.9),
-        thing("small-moon", at(-191.5, -22.0), 0.35),
-        thing("middle-moon", at(-191.5, -46.0), 0.42),
-        thing("great-moon", at(-191.5, -4.0), 0.55),
+        thing("small-moon", at(-191.2, -20.3), 0.35),
+        thing("middle-moon", at(-191.2, -44.3), 0.42),
+        // On this side of its vent, it does not hide the door.
+        thing("great-moon", at(-191.2, -5.7), 0.55),
         thing("moons-cross", at(-184.0, -33.5), 0.6),
         thing("cup", WEST_CUP, 0.0),
         thing("cup", EAST_CUP, 0.0),
@@ -664,7 +665,7 @@ pub fn air(at: Pt, now: Option<f64>) -> Air {
 #[derive(Default)]
 pub struct Kept {
     concert: concert::Kept,
-    organ: organ::Kept,
+    pub organ: organ::Kept,
 }
 
 /// How dark it is, how many moons are humming, seconds since the camp last

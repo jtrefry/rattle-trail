@@ -4,7 +4,7 @@
 //! What the journal says of Umbra.
 
 use crate::game::book::{body, seen, understood, watched, Being, Body, Life, Pages, Shape, Spin};
-use crate::game::moments::{Moment, When};
+use crate::game::moments::{step, tells, Moment, When};
 
 /// Dark enough to see by sound, and light enough not to.
 const DARK: When = When::Dial(0, 0.6, 1.01);
@@ -115,10 +115,12 @@ const LIVES: &[Life] = &[
                 ..watched("lamplighter-2", "Lamplighters", "lamplighter")
             },
             Moment {
-                hold: 5.0,
-                when: &[DARK, When::Unlit],
-                says: "Put the torch away, and stamp. They show you the ground for as long as you keep it up, and it costs nothing but your dignity.",
-                hint: "In the dark, with your torch out, make some noise.",
+                act: "Sing to it",
+                when: &[DARK, When::Hiker, When::Unlit],
+                says: "Put the lamp away, and sing. They show you the ground for as long as you keep it up, and it costs nothing but your dignity.",
+                hint: "In the dark, with your lamp out, sing to one.",
+                scene: 13.0,
+                steps: &[step("sings", 0.0), tells("lit", 6.0), step("out", 9.6)],
                 ..understood("lamplighter-3", "Lamplighters", "lamplighter")
             },
         ],

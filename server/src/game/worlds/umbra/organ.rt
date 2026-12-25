@@ -18,8 +18,8 @@ pub const MIDDLE: Pt = at(-190.0, -46.0);
 pub const GREAT: Pt = at(-190.0, -4.0);
 /// The small one is always first, and the great one takes its time.
 const KEYS: [Pt; 3] = [SMALL, MIDDLE, GREAT];
-/// This near, in meters, a boot covers it.
-const COVERS: f64 = 1.0;
+/// This near, in meters, a boot covers it: on its rim is near enough.
+const COVERS: f64 = 1.9;
 /// After this many seconds with nobody on the next one, it has forgotten.
 const FORGETS: f64 = 90.0;
 /// Its pipe sounds for this long, and a wrong one too.
@@ -99,16 +99,26 @@ pub fn marks(kept: &Kept, now: f64) -> Vec<Mark> {
     right.chain(sounds).collect()
 }
 
+/// For the tests of other files: play it in order, now.
+#[cfg(test)]
+pub fn play(kept: &mut Kept, now: f64) {
+    for which in 0..KEYS.len() {
+        stand(kept, which, now);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::game::state::Known;
+    use crate::game::store::Store;
+    use crate::game::trail::Known;
+    use crate::game::util::Rng;
     use crate::game::worlds::umbra::{felt, TURN, X};
-    use crate::json;
 
     fn visitor() -> Game {
-        let now = 10.0 * TURN * 1000.0 + 0.2 * TURN * 1000.0;
-        let mut game = Game::new(now, 7);
+        let now = 1.8e12;
+        let mut game = Game::new(true, now, Rng::replay(3), Store::memory());
+        game.legends = true;
         game.join(1, "aa", &json::from_str("{\"role\":\"hiker\",\"start\":1}").unwrap(), Known::default());
         let player = game.player_mut(1).unwrap();
         player.trip = Some(crate::game::trip::Trip::new(0.0, now));

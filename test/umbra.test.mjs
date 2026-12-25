@@ -45,7 +45,7 @@ function strength(wave,hz) {
   return Math.hypot(a,b);
 }
 test("every instrument is in tune, begins and ends in silence, and is never too loud",()=>{
-  for (const [kind,key] of [["rattle",65],["glass",74],["cup",84],["pipe",60],["hum",45],["young",77]]) {
+  for (const [kind,key] of [["rattle",65],["glass",74],["cup",84],["pipe",60],["hum",45],["young",77],["voice",60],["voice",70]]) {
     const wave=sample(kind,key,1.5), hz=hertz(key);
     for (const off of [-2,-1,1,2]) assert.ok(strength(wave,hz)>1.2*strength(wave,hertz(key+off)),`${kind} is nearer to ${key+off} than to ${key}`);
     assert.ok(Math.abs(wave[0])<.08 && Math.abs(wave.at(-1))<.01,kind+" clicks");
@@ -54,4 +54,16 @@ test("every instrument is in tune, begins and ends in silence, and is never too 
   // The pupil gets it wrong, and that can be heard.
   const wrong=sample("young",77,.8,-.9);
   assert.ok(strength(wrong,hertz(76.1))>1.6*strength(wrong,hertz(77)));
+});
+
+test("the Organ's moons stand where the server feels for boots, in the same order, with the notes that the moons hum",()=>{
+  const feels=readFileSync(new URL("../server/src/game/worlds/umbra/organ.rt",import.meta.url),"utf8"), shows=readFileSync(new URL("../src/client/worlds/umbra/organ.ts",import.meta.url),"utf8"), sky=readFileSync(new URL("../src/client/worlds/umbra/sky.ts",import.meta.url),"utf8");
+  const vents=["SMALL","MIDDLE","GREAT"].map(name=>feels.match(new RegExp(`const ${name}: Pt = at\\((-?[\\d.]+), (-?[\\d.]+)\\)`)).slice(1).map(Number));
+  const moons=[...shows.matchAll(/\{wide:([\d.]+),color:\w+,key:(\d+),x:X(-?[\d.]+),z:(-?[\d.]+)\}/g)].map(one=>one.slice(1).map(Number));
+  assert.deepEqual(moons.map(([,,x,z])=>[x,z]),vents);
+  // Small, middle, great: as in the sky, where the one that goes round most often is the smallest.
+  assert.deepEqual(moons.map(([wide])=>wide),moons.map(([wide])=>wide).sort((a,b)=>a-b));
+  const halves=[...sky.matchAll(/times:(\d),half:([\d.]+)/g)].map(one=>one.slice(1).map(Number)).sort((a,b)=>b[0]-a[0]);
+  assert.deepEqual(halves.map(([,half])=>half),halves.map(([,half])=>half).sort((a,b)=>a-b));
+  assert.deepEqual(moons.map(([,key])=>key%12),[0,9,5]);
 });

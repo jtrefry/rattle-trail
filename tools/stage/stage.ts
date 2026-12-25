@@ -87,13 +87,15 @@ const stage={
   },
   /** What the graphics card holds, and what the last picture cost. */
   cost:()=>({pictures:renderer.info.memory.textures,shapes:renderer.info.memory.geometries,held:holding(),calls:renderer.info.render.calls,triangles:renderer.info.render.triangles}),
-  /** What has the most triangles, with how many of it are drawn. Shadows come on top of that. */
+  /** What has the most triangles of all that is in the picture, with how many of it are drawn. Shadows come on top of that. */
   costly(most=30) {
-    const all: [triangles: number, line: string][]=[];
+    /** Its own name, or that of the nearest thing it is a part of. */
+    const named=(one: THREE.Mesh)=>{ let of: THREE.Object3D | null=one; while (of && !of.name) of=of.parent; return (of ? of.name+" " : "")+(of===one ? "" : one.geometry.type); };
+    const all: [triangles: number, line: string][]=[], picture=new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
     scene.traverseVisible(one=>{
-      if (!(one instanceof THREE.Mesh)) return;
+      if (!(one instanceof THREE.Mesh) || one.frustumCulled && !picture.intersectsObject(one)) return;
       const {index,attributes}=one.geometry as THREE.BufferGeometry, each=(index ?? attributes.position!).count/3, many=one instanceof THREE.InstancedMesh ? one.count : 1;
-      all.push([each*many,`  ${Math.round(each*many)} triangles: ${many} of ${one.name || one.parent?.name || one.geometry.type} with ${Math.round(each)}${one.castShadow ? ", and a shadow" : ""}`]);
+      all.push([each*many,`  ${Math.round(each*many)} triangles: ${many} of ${named(one)} with ${Math.round(each)}${one.castShadow ? ", and a shadow" : ""}`]);
     });
     return all.sort((a,b)=>b[0]-a[0]).slice(0,most).map(([,line])=>line);
   },

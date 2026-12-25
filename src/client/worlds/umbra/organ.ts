@@ -7,14 +7,14 @@
 // Whoever plays without sound sees which pipe it is, and which moons are right:
 // those have the same rings round them as the ones in the sky.
 import * as THREE from "three";
-import { rise, speck } from "../painter.ts";
+import { noise, rise, speck } from "../painter.ts";
 import type { Now, Stage } from "../painter.ts";
 import { put, rock } from "../props.ts";
 import { playing } from "../scene.ts";
 import { play } from "./band.ts";
 import { haze } from "./moments.ts";
 import { BEAT } from "./score.ts";
-import { cry, heard, shade, X } from "./waves.ts";
+import { cry, echoes, heard, shade, X } from "./waves.ts";
 
 /** The small moon, the middle one, and the great one: how large its stone is, its color in the sky, its note, and its vent. As in `organ.rt` and `sky.ts`. */
 export const MOONS=[
@@ -35,31 +35,56 @@ const TUNE=([[0,69,1.5],[1.5,74,.5],[2,72,1],[3,69,1],[4,70,1.5],[5.5,69,.5],[6,
 export const KNOCK=[0,.36,.54,.72,1.08] as const;
 const ASKS=[65,60,60,62,60] as const;
 
-const glowing=(which: number)=>heard(0xffffff,{vertexColors:true,emissive:MOONS[which]!.color,emissiveIntensity:0,roughness:.86},1.4);
+/** The holes in each moon, as shares of its width. */
+const HOLES=MOONS.map((_,which)=>Array.from({length:11},(_,i)=>{ const turn=i*2.4+which, out=.88*Math.sqrt(speck(i,which+90)); return {x:out*Math.sin(turn),y:out*Math.cos(turn),r:.08+.17*speck(which,i+91)}; }));
+/** How high the stone is here, and how dark. */
+function face(which: number,x: number,y: number): [high: number, dark: number] {
+  const r=Math.hypot(x,y);
+  let high=.16*Math.sqrt(Math.max(0,1-r*r*.96)), dark=.3*rise(-.2,.6,noise(x*3+which*7,y*3))+.25*rise(.8,1,r);
+  for (const hole of HOLES[which]!) {
+    const near=Math.hypot(x-hole.x,y-hole.y)/hole.r, rim=(1-rise(1,1.35,near))*rise(.7,1,near);
+    high+=hole.r*(.34*rim-.4*(1-rise(.25,1,near)));
+    dark+=.62*(1-rise(.55,1,near))-.4*rim;
+  }
+  return [high,THREE.MathUtils.clamp(dark,0,1)];
+}
+/** What each is made of. While it is right it shines, holes and all. */
+const stones: (THREE.MeshStandardMaterial | undefined)[]=[];
+function glowing(which: number): THREE.MeshStandardMaterial {
+  const known=stones[which];
+  if (known) return known;
+  const wide=96, dots=new Uint8Array(4*wide*wide), base=new THREE.Color(MOONS[which]!.color), deep=base.clone().multiplyScalar(.34), shade=new THREE.Color();
+  for (let i=0;i<wide*wide;i++) {
+    shade.copy(base).lerp(deep,face(which,2*(i%wide+.5)/wide-1,2*(Math.floor(i/wide)+.5)/wide-1)[1]).convertLinearToSRGB();
+    dots.set([255*shade.r,255*shade.g,255*shade.b,255],4*i);
+  }
+  const map=new THREE.DataTexture(dots,wide,wide);
+  map.colorSpace=THREE.SRGBColorSpace;
+  map.magFilter=THREE.LinearFilter;
+  map.minFilter=THREE.LinearMipmapLinearFilter;
+  map.generateMipmaps=map.needsUpdate=true;
+  const look=new THREE.MeshStandardMaterial({map,emissiveMap:map,emissive:0xffffff,emissiveIntensity:0,roughness:.86});
+  look.onBeforeCompile=echoes(1.4);
+  look.customProgramCacheKey=()=>"moon";
+  return stones[which]=look;
+}
 
 /** A moon, carved round and set on its edge, with all of its holes. */
 export function moonStone(which: number): THREE.Group {
-  const {wide,color}=MOONS[which]!, one=new THREE.Group(), look=glowing(which), base=new THREE.Color(color), deep=base.clone().multiplyScalar(.52), shade=new THREE.Color();
-  const around=40, rows=12, spots: number[]=[], shades: number[]=[], faces: number[]=[];
-  const holes=Array.from({length:9},(_,i)=>{ const turn=i*2.4+which, out=.86*Math.sqrt(speck(i,which+90)); return {x:out*Math.sin(turn),y:out*Math.cos(turn),r:.09+.17*speck(which,i+91)}; });
+  const {wide}=MOONS[which]!, one=new THREE.Group(), look=glowing(which), around=40, rows=12, spots: number[]=[], places: number[]=[], faces: number[]=[];
   for (let j=0;j<=rows;j++) for (let i=0;i<=around;i++) {
     const r=j/rows, turn=2*Math.PI*(i%around)/around, x=r*Math.sin(turn), y=r*Math.cos(turn);
-    let high=.16*Math.sqrt(Math.max(0,1-r*r*.96)), dark=.12*speck(i%around,j+which*20);
-    for (const hole of holes) { const near=Math.hypot(x-hole.x,y-hole.y)/hole.r; high+=hole.r*(.34*rise(1.35,1,near)*rise(.7,1,near)-.4*(1-rise(.25,1,near))); dark+=.75*(1-rise(.5,1,near)); }
-    spots.push(x*wide,y*wide,high*wide);
-    shade.copy(base).lerp(deep,Math.min(1,dark));
-    shades.push(shade.r,shade.g,shade.b);
+    spots.push(x*wide,y*wide,face(which,x,y)[0]*wide);
+    places.push(.5+.49*x,.5+.49*y);
     if (j<rows && i<around) { const a=j*(around+1)+i, b=a+around+1; faces.push(a,b,a+1, b,b+1,a+1); }
   }
-  const face=new THREE.BufferGeometry();
-  face.setAttribute("position",new THREE.Float32BufferAttribute(spots,3));
-  face.setAttribute("color",new THREE.Float32BufferAttribute(shades,3));
-  face.setIndex(faces);
-  face.computeVertexNormals();
-  const disc=new THREE.Group(), edge=new THREE.CylinderGeometry(wide,wide*.9,.2*wide,around,1).rotateX(Math.PI/2).translate(0,0,-.07*wide), tint=new Float32Array(3*edge.attributes.position!.count);
-  for (let i=0;i<tint.length;i+=3) tint.set([deep.r,deep.g,deep.b],i);
-  edge.setAttribute("color",new THREE.BufferAttribute(tint,3));
-  put(disc,face,look);
+  const front=new THREE.BufferGeometry();
+  front.setAttribute("position",new THREE.Float32BufferAttribute(spots,3));
+  front.setAttribute("uv",new THREE.Float32BufferAttribute(places,2));
+  front.setIndex(faces);
+  front.computeVertexNormals();
+  const disc=new THREE.Group(), edge=new THREE.CylinderGeometry(wide,wide*.9,.2*wide,around,1).rotateX(Math.PI/2).translate(0,0,-.07*wide);
+  put(disc,front,look);
   put(disc,edge,look);
   disc.position.y=.92*wide;
   disc.rotation.x=-.2;
@@ -82,28 +107,42 @@ export function buildOrgan({group,height,phone}: Stage) {
     lips.setMatrixAt(i,spot.matrix);
     lips.setColorAt(i,tint.setScalar(0));
   }
-  // The breath that comes out of a mouth, and rolls over the ground.
-  const PUFFS=phone ? 14 : 28, soft=new THREE.SpriteMaterial({map:haze(),color:0xf2ecff,transparent:true,depthWrite:false,opacity:.5}), puffs=Array.from({length:PUFFS},()=>{ const one=new THREE.Sprite(soft); one.visible=false; group.add(one); return {one,from:-9,x:0,y:0,z:0,size:1}; });
-  // The same rings as round a moon that hums.
-  const rings=MOONS.map(({wide,x,z})=>{
+  // All of a pipe rings with its note.
+  const body=new THREE.InstancedMesh(new THREE.CylinderGeometry(.98,1.08,1,14,1,true).translate(0,.5,0),pale,PIPES);
+  body.frustumCulled=false;
+  for (let i=0;i<PIPES;i++) {
+    const {x,z,wide,tall}=pipeAt(i);
+    spot.position.set(x,height(x,z),z);
+    spot.scale.set(wide,tall,wide);
+    spot.updateMatrix();
+    body.setMatrixAt(i,spot.matrix);
+    body.setColorAt(i,tint.setScalar(0));
+  }
+  // Its breath rolls out of the mouth, and goes up from the top like steam. Each puff turns to whoever looks.
+  const PUFFS=phone ? 32 : 60, soft=new THREE.MeshBasicMaterial({map:haze(),color:0xf6f0ff,transparent:true,depthWrite:false,opacity:.62}), steam=new THREE.InstancedMesh(new THREE.PlaneGeometry(1,1),soft,PUFFS);
+  const puffs=Array.from({length:PUFFS},()=>({from:-99,x:0,y:0,z:0,size:1,up:0}));
+  steam.frustumCulled=false;
+  // The same rings as round a moon that hums. The stones stand beside the vents, where nobody's back hides them.
+  const rings=MOONS.map(({wide,x,z},which)=>{
+    const beside=which===2 ? -1.7 : 1.7;
     const look=new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide,uniforms:{hum:{value:0},hour:{value:0}},vertexShader:"varying vec2 p;void main(){p=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
       fragmentShader:"varying vec2 p;uniform float hum,hour;void main(){float r=length(p)*2.4;float a=(.5+.5*cos(r*14.-hour*2.4))*exp(-(r-1.)*1.2)*step(1.,r)*smoothstep(2.4,1.7,r)*hum;gl_FragColor=vec4(.74,.88,1.,a);}"});
-    const one=put(group,new THREE.PlaneGeometry(4.8*wide,4.8*wide),look,x-1.42,height(x-1.6,z)+.92*wide,z);
+    const one=put(group,new THREE.PlaneGeometry(4.8*wide,4.8*wide),look,x-1.12,height(x-1.2,z+beside)+.92*wide,z+beside);
     one.rotation.set(-.2,Math.PI/2,0,"YXZ");
     one.castShadow=one.receiveShadow=one.visible=false;
     return {one,look};
   });
-  group.add(lips);
+  group.add(lips,body,steam);
   const loud=new Float32Array(PIPES), sour=new Float32Array(PIPES), glow=[0,0,0];
   // Its own clock: what somebody plays is seen by those who asked for less motion, too.
   let next=0, told="", age=0, time=0;
   const blow=(i: number,strong: number,wrong=false)=>{
     loud[i]=Math.max(loud[i]!,strong);
     sour[i]=Number(wrong);
-    const {x,z,wide}=pipeAt(i);
-    for (let k=0;k<2;k++) {
-      const puff=puffs[next++%PUFFS]!;
-      Object.assign(puff,{from:time+.12*k,x:x+wide,y:height(x,z)+1.6*wide,z:z+.3*(k-.5),size:(.5+.4*strong)*wide});
+    const {x,z,wide,tall}=pipeAt(i), y=height(x,z);
+    for (let k=0;k<4;k++) {
+      const top=k>0;
+      Object.assign(puffs[next++%PUFFS]!,{from:time+.13*k,x:top ? x : x+wide,y:top ? y+tall : y+1.6*wide,z:z+.5*(speck(next,k)-.5),size:(top ? 1.1 : .8)*(.6+.4*strong)*wide,up:Number(top)});
     }
   };
   /** Notes that are still to come: when, and what then happens. They wait for the scene, so that somebody who comes late does not hear all of them at once. */
@@ -141,20 +180,28 @@ export function buildOrgan({group,height,phone}: Stage) {
     for (let i=0;i<PIPES;i++) {
       loud[i]=loud[i]!*Math.exp(-dt*(scene ? 2.6 : 1));
       lips.setColorAt(i,tint.copy(sour[i] ? SOUR : WARM).multiplyScalar(1.5*loud[i]!));
+      body.setColorAt(i,tint.multiplyScalar(.22));
     }
-    lips.instanceColor!.needsUpdate=true;
-    lips.visible=loud.some(one=>one>.01);
-    for (const {one,from,x,y,z,size} of puffs) {
-      const t=(time-from)/2.6;
-      one.visible=t>0 && t<1;
-      if (!one.visible) continue;
-      one.position.set(x+2.6*(1-(1-t)**2),y-.5*t+.9*t*t,z+.5*Math.sin(t*3+z));
-      one.scale.setScalar(size*(.5+2.2*t)*(1-rise(.6,1,t))+.01);
+    lips.instanceColor!.needsUpdate=body.instanceColor!.needsUpdate=true;
+    lips.visible=body.visible=loud.some(one=>one>.01);
+    steam.visible=puffs.some(({from})=>time-from<3);
+    if (steam.visible) {
+      spot.quaternion.copy(now.camera.quaternion);
+      puffs.forEach(({from,x,y,z,size,up},i)=>{
+        const t=(time-from)/3, out=1-(1-Math.min(1,Math.max(0,t)))**2, here=t>0 && t<1;
+        if (up) spot.position.set(x+.8*out*Math.sin(z),y+5.5*out,z+.7*out*Math.cos(x+from));
+        else spot.position.set(x+2.8*out,y-.5*t+.9*t*t,z+.5*Math.sin(t*3+z));
+        spot.scale.setScalar(here ? size*(.7+3*out)*(1-rise(.45,1,t))+.001 : .0001);
+        spot.updateMatrix();
+        steam.setMatrixAt(i,spot.matrix);
+      });
+      spot.quaternion.identity();
+      steam.instanceMatrix.needsUpdate=true;
     }
     MOONS.forEach((_,i)=>{
       const right=scene ? 1-scene.through("shuts",3) : Number(marks.some(({kind,which})=>kind==="moon" && which===i));
       glow[i]=glow[i]!+(right-glow[i]!)*Math.min(1,dt*4);
-      glowing(i).emissiveIntensity=glow[i]!*(.55+.35*shade(now));
+      glowing(i).emissiveIntensity=glow[i]!*(.75+.35*shade(now));
       const {one,look}=rings[i]!;
       one.visible=glow[i]!>.01;
       look.uniforms.hum!.value=.85*glow[i]!;

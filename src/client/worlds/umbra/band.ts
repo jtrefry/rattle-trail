@@ -5,7 +5,7 @@
 // first hears it. A rattle can be in tune: shake a hollow thing that rings,
 // as people do with bamboo, and every click of it sings.
 import * as THREE from "three";
-import { WORKED_RATE as RATE } from "../painter.ts";
+import { rise, WORKED_RATE as RATE } from "../painter.ts";
 import type { Now, Sound } from "../painter.ts";
 import { hertz } from "./score.ts";
 
@@ -108,6 +108,24 @@ const WAYS={
       // Small loudspeakers cannot play the lowest part, so what stands over it says which note it is.
       out[i]=swell*(Math.sin(a)+.5*Math.sin(2*a+.4)+.3*Math.sin(3*a)+.1*Math.sin(4.01*a))*(1+.14*Math.sin(t*9.4));
     }
+    return done(out);
+  },
+  /** Somebody who sings, and thinks that nobody is listening. */
+  voice(key: number,seconds: number) {
+    const hz=hertz(key), out=empty(seconds+.1), roll=dice(key+11), parts=Math.min(16,Math.floor(3600/hz));
+    // An open mouth is loudest at these heights, whatever the note is.
+    const mouth=(at: number)=>[[620,1,150],[1080,.6,190],[2550,.24,330]].reduce((sum,[high,loud,wide])=>sum+loud!*Math.exp(-(((at-high!)/wide!)**2)),.05);
+    const strong=Array.from({length:parts},(_,i)=>mouth((i+1)*hz)/(1+.25*i));
+    let turn=0;
+    for (let i=0;i<out.length;i++) {
+      const t=i/RATE, swell=rise(0,.07,t)*(1-rise(seconds-.12,seconds+.08,t));
+      // They reach for the note from a little below it, and then it trembles.
+      turn+=2*Math.PI*hz*(1-.03*Math.exp(-t*22)+.007*rise(.2,.6,t)*Math.sin(2*Math.PI*5.3*t))/RATE;
+      let sum=0;
+      for (let k=0;k<parts;k++) sum+=strong[k]!*Math.sin((k+1)*turn);
+      out[i]=swell*sum;
+    }
+    hiss(out,roll,t=>.05*rise(0,.05,t)*(1-rise(seconds-.1,seconds+.05,t)),()=>1900,1.2);
     return done(out);
   },
   /** Many who sigh, and not all at once. */
