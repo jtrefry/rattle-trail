@@ -485,7 +485,7 @@ mod tests {
         if let Gives::Ingredient(id) = moment.gives {
             player.run.steeped.retain(|other| other != id);
         }
-        let mut signed = false;
+        let (mut signed, mut held) = (false, None);
         for when in moment.when {
             match *when {
                 When::Lit => player.lit = true,
@@ -501,12 +501,27 @@ mod tests {
                 When::Signed => {
                     signed = true;
                 }
+                When::Holding(finish) => {
+                    held = Some(finish);
+                }
                 When::AirUnder(least) => player.trip.as_mut().unwrap().air = least - 1.0,
                 When::Visits(count) => {
                     player.run.visits.insert(world.id.to_owned(), count);
                 }
                 _ => {}
             }
+        }
+        if let Some(finish) = held {
+            // It takes a snake of this world, so there must be one.
+            let land = world.site().unwrap().land();
+            let den = land.dens.iter().find(|den| world.finish_at(den.at) == finish).unwrap();
+            let snake = SnakeRef::Wild(game.stir(1, den));
+            game.player_mut(1).unwrap().carry = Some(snake);
+            let body = game.body_mut(snake).unwrap();
+            body.carried_by = Some(1);
+            // The days fly by in this test, and the snake must not notice.
+            body.held_at = f64::INFINITY;
+            body.flash_at = f64::INFINITY;
         }
         if signed {
             game.signatures.push(Signature { world: world.id.to_owned(), from: "bb".to_owned(), name: "Bee".to_owned() });
@@ -539,12 +554,6 @@ mod tests {
         for world in WORLDS {
             for moment in world.moments {
                 let name = moment.name_in(world);
-                if let Some(finish) = moment.when.iter().find_map(|when| if let When::Holding(finish) = when { Some(finish) } else { None }) {
-                    // It takes a snake of this world, so there must be one.
-                    let far = world.far.unwrap();
-                    assert!(far.dens.iter().any(|den| world.finish_at(den.at) == *finish), "{name}: no {finish}");
-                    continue;
-                }
                 let mut game = somebody(world, moment);
                 let mut day = 0;
                 let happened = loop {
@@ -569,7 +578,8 @@ mod tests {
                     if !game.ready(game.player(1).unwrap(), world, moment) {
                         continue;
                     }
-                    game.act_on(1, moment.id);
+                    // As the page asks for it, and not as this file would.
+                    game.message(1, &json::from_str(&format!("{{\"type\":\"act\",\"id\":\"{}\"}}", moment.id)).unwrap());
                     for _ in 0..(moment.hold * 2.0) as u32 + 2 {
                         game.follow_moments(1);
                         game.now += 500.0;
