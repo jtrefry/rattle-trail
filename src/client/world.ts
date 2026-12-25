@@ -713,11 +713,12 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(wha
     }
     if (!you.there) forest.tick(frame);
 
-    clearing.reach.value=viewMode==="eyes" ? 0 : camera.position.distanceTo(focus);
+    clearing.reach.value=viewMode==="eyes" || far.close>.3 ? 0 : camera.position.distanceTo(focus);
     renderer.getDrawingBufferSize(clearing.screen.value);
     poseEyesPick(you, viewMode, camera, drive, heldPick);
     stepChips(scene, chips, you, dt);
     showLeaps(actors,state,camera);
+    if (viewMode!=="eyes") far.comeClose(camera);
     if (far.rolled) camera.rotateZ(far.rolled);
     if (self?.hacking && viewMode==="eyes") camera.rotateX(-.055*self.hacking);
     waves.tick(dt);

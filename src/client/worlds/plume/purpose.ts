@@ -8,6 +8,7 @@
 import * as THREE from "three";
 import type { SnakeSeen } from "../../api.ts";
 import type { Traits } from "../../snake-skin.ts";
+import { balloon } from "../balloon.ts";
 import { rise, speck } from "../painter.ts";
 import type { Now, Stage } from "../painter.ts";
 import { join, overland, parade, stranger, through, WAVES } from "../parade.ts";
@@ -188,13 +189,11 @@ function sparks(count: number) {
 
 /** The snake on somebody's staff, from the first gust until it lets go. */
 function companion(stage: Stage) {
-  const {group,sound,cast}=stage, staff=new THREE.Matrix4(), words=balloon("On purpose."), cue=cues();
+  const {group,sound,cast}=stage, staff=new THREE.Matrix4(), words=balloon(stage.group,"On purpose."), cue=cues();
   const hang=new V(), fork=new V(), axis=new V(), across=new V(), low=new V(), spot=new V();
   let snake: Posed | null=null, wanted="", holder="", flight: { line: Line; long: number; round: number } | null=null;
-  words.visible=false;
-  group.add(words);
 
-  function hide() { if (snake) snake.object.visible=false; words.visible=false; flight=null; }
+  function hide() { if (snake) snake.object.visible=false; words.hide(); flight=null; }
   /** Straight across the fork, as stiff as another staff. */
   const straight=(long: number,shiver: number): Line=>(behind,at,back)=>{
     const along=.5*long-behind;
@@ -294,33 +293,7 @@ function companion(stage: Stage) {
         }
       }
       const shown=rise(1.65,1.85,since("says"))*(1-rise(5.6,6.4,since("says")));
-      words.visible=shown>0;
-      if (!words.visible) return;
-      const far=now.camera.position.distanceTo(snake.head);
-      words.position.copy(snake.head).setY(snake.head.y+.34*Math.max(1,far/7));
-      words.scale.set(1.5,.5,1).multiplyScalar(shown*Math.max(1,far/7));
+      words.show(snake.head,shown,now.camera);
     },
   };
-}
-
-/** What somebody says, over their head, for everybody to read. */
-function balloon(text: string) {
-  const canvas=document.createElement("canvas"), pen=canvas.getContext("2d")!;
-  canvas.width=480; canvas.height=160;
-  pen.fillStyle="#fffdf4"; pen.strokeStyle="#2c3a22"; pen.lineWidth=5;
-  pen.beginPath();
-  pen.roundRect(6,6,468,112,40);
-  pen.fill(); pen.stroke();
-  pen.beginPath();
-  pen.moveTo(214,115); pen.lineTo(236,154); pen.lineTo(262,115);
-  pen.fill(); pen.stroke();
-  pen.fillRect(212,104,52,13);
-  pen.fillStyle="#23301b"; pen.font="600 62px system-ui,sans-serif"; pen.textAlign="center"; pen.textBaseline="middle";
-  pen.fillText(text,240,64);
-  const map=new THREE.CanvasTexture(canvas);
-  map.colorSpace=THREE.SRGBColorSpace;
-  const one=new THREE.Sprite(new THREE.SpriteMaterial({map,transparent:true,depthTest:false,fog:false,toneMapped:false}));
-  one.center.set(.5,0);
-  one.renderOrder=20;
-  return one;
 }

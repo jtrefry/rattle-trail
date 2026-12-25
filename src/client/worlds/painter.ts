@@ -213,6 +213,8 @@ export interface Stage {
   cast: Cue[];
   /** Turn the player toward something, and up at it, once. They can look away at any time. In radians, as `gaze`. `aside` looks past it, and less so on a narrow screen. */
   glance(turn: number, up: number, aside?: number): void;
+  /** Look at something small from close by, `from` here, and be this share of the way there. A world says so again for each frame. */
+  close(at: THREE.Vector3, from: THREE.Vector3, share: number): void;
   /** Turn the whole view over, by this much, in radians. A world says so again for each frame. */
   roll(turn: number): void;
 }

@@ -11,6 +11,7 @@
 
 pub mod door;
 mod sky;
+pub mod tune;
 
 pub use sky::{fog, ground, tall, warmth, wet, LOFT};
 
@@ -220,6 +221,16 @@ static LEDGES: [Ledge; 1] = [Ledge {
     high: 6.5,
 }];
 
+/// It goes down from the staff by itself, and bites. The drop takes its time.
+static BITES: &[Step] = &[
+    takes("down", 0.0),
+    step("looks", 2.4),
+    step("bites", 4.2),
+    step("drop", 5.6),
+    tells("score", 7.8),
+    step("home", 12.5),
+];
+
 static MOMENTS: [Moment; 23] = [
     // What somebody left on the ledge. Only a rope gets there.
     Moment {
@@ -328,7 +339,8 @@ static MOMENTS: [Moment; 23] = [
     },
     Moment {
         range: 2.0,
-        hold: 40.0,
+        // A whole minute.
+        hold: 60.0,
         when: &[When::Hiker, When::Crouched],
         says: "You keep still for so long that the snowherds decide you are a crop. You are patted down, very gently, and turned to face the light. You have been moved into a row.",
         scene: 26.0,
@@ -336,17 +348,16 @@ static MOMENTS: [Moment; 23] = [
             step("come", 0.0),
             step("pat", 6.0),
             step("turn", 9.5),
-            Step { name: "move", from: 12.0, does: Does::Slides(at(-362.4, -10.4), 6.0) },
+            Step { name: "move", from: 12.0, does: Does::Slides(at(-362.2, -11.55), 6.0) },
             tells("row", 19.0),
         ],
         ..moment("crop", Kind::Secret, at(-366.0, -8.0))
     },
     Moment {
-        // Five notes, one after another, for as long as the button takes.
-        act: "Whistle it back",
+        // Five notes, one after another: see `tune.rt`.
         range: 12.0,
-        hold: 8.0,
-        when: &[When::Hiker, When::Dial(1, -1.01, -0.25)],
+        hold: 0.4,
+        when: &[When::Hiker, When::Whistled],
         says: "You whistle the vines their own five notes. They pass it up the tree, and the whole forest forgets where it was, and breathes out in the middle of breathing in. For one minute, everything that was falling goes home.",
         scene: 70.0,
         steps: &[
@@ -362,10 +373,10 @@ static MOMENTS: [Moment; 23] = [
         act: "Look very closely at the garden",
         hold: 3.0,
         when: &[When::Crouched],
-        says: "Moss, ferns, a small clearing. In the clearing is a tiny tent, a tiny ring of stones, and a tiny deckchair. The whole garden rises a little, and sinks again. It is breathing in its sleep.",
+        says: "Moss, ferns, a small clearing. In the clearing is a tiny tent, a tiny ring of stones, and a tiny deckchair. The whole garden rises a little, very carefully, and sinks again. Somebody has been holding its breath, so as not to wake them.",
         scene: 14.0,
         steps: &[step("look", 0.0), step("breathes", 2.0), step("sinks", 5.5), tells("told", 8.0)],
-        ..moment("tiny-camp", Kind::Secret, at(228.0, 105.0))
+        ..moment("tiny-camp", Kind::Secret, at(225.8, 109.2))
     },
     Moment {
         act: "Drop a pebble, and race it down",
@@ -469,8 +480,8 @@ static MOMENTS: [Moment; 23] = [
         when: &[When::Hiker, When::Holding("plume-glider")],
         says: "It bites the cup once, and lets one green drop fall. It watches the drop all the way down. It gives it a 7.",
         gives: Gives::Ingredient("glider-venom"),
-        scene: 8.0,
-        steps: &[step("bites", 0.0), step("drop", 2.2), tells("score", 3.6)],
+        scene: 17.0,
+        steps: BITES,
         ..moment("top-cup", Kind::Growing, at(330.0, 24.0))
     },
     Moment {
@@ -479,8 +490,8 @@ static MOMENTS: [Moment; 23] = [
         when: &[When::Hiker, When::Holding("plume-glider")],
         says: "It bites the cup, still a little out of breath from landing. One green drop. It hopes that you saw the landing.",
         gives: Gives::Ingredient("glider-venom"),
-        scene: 8.0,
-        steps: &[step("bites", 0.0), step("drop", 2.2), tells("score", 3.6)],
+        scene: 17.0,
+        steps: BITES,
         ..moment("floor-cup", Kind::Growing, at(-106.0, 22.0))
     },
 ];

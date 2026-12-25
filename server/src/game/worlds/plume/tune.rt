@@ -1,0 +1,131 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+//! Five whistle vines, and a note from each. Whoever whistles the first one
+//! back is given the second, and so on. The vines pass what they hear up the
+//! tree, and after all five, sung backward while the forest breathes in, it
+//! breathes out by mistake.
+
+use super::{wind, VINES};
+use crate::game::state::{Game, Key, Player};
+use crate::game::util::dist;
+use crate::game::worlds::{Act, Mark};
+use crate::game::ground::Role;
+
+/// How close to the vines somebody is heard.
+const HEARD: f64 = 12.0;
+/// A vine takes this long to sing, and then it waits for this long.
+const SINGS_MS: f64 = 1900.0;
+const WAITS_MS: f64 = 16_000.0;
+const ALL: u8 = 5;
+
+/// How far somebody has got.
+#[derive(Clone, Copy, Default)]
+pub struct Tune {
+    notes: u8,
+    at: f64,
+}
+
+impl Tune {
+    /// How many notes they have whistled back. The vines forget.
+    fn heard(self, now: f64) -> u8 {
+        if now - self.at < WAITS_MS { self.notes } else { 0 }
+    }
+    /// All of them, for as long as a test takes.
+    #[cfg(test)]
+    pub fn whistled() -> Tune {
+        Tune { notes: ALL, at: f64::INFINITY }
+    }
+    pub fn whole(self, now: f64) -> bool {
+        self.heard(now) >= ALL
+    }
+}
+
+/// The forest breathes in, and the vines sing down. Nothing happens to it yet.
+fn listens(game: &Game, player: &Player) -> bool {
+    player.role == Role::Hiker
+        && player.about()
+        && player.b.up(game.now) < 0.1
+        && dist(player.b.at, VINES) < HEARD
+        && wind(game.now) < -0.25
+        && !player.knows("plume/wrong-breath")
+        && !game.scenes.iter().any(|scene| scene.world.id == "plume" && scene.moment.id == "wrong-breath")
+}
+
+pub fn acts(game: &Game, key: Key) -> Option<Act> {
+    let player = game.player(key).filter(|player| listens(game, player))?;
+    let notes = player.tune.heard(game.now);
+    if notes >= ALL || (notes > 0 && game.now - player.tune.at < SINGS_MS) {
+        return None;
+    }
+    let words = match notes {
+        0 => "Whistle its note back",
+        1 => "Whistle the second one back",
+        2 => "And the third",
+        3 => "And the fourth",
+        _ => "And the last one",
+    };
+    Some(Act { what: "whistle", value: f64::from(notes), words: words.to_owned() })
+}
+
+/// They whistle one note back. `value` is which one their page heard.
+pub fn whistle(game: &mut Game, key: Key, value: f64) {
+    let Some(act) = acts(game, key).filter(|act| act.value == value) else { return };
+    let now = game.now;
+    let Some(player) = game.player_mut(key) else { return };
+    player.tune = Tune { notes: if act.value < 4.5 { act.value as u8 + 1 } else { ALL }, at: now };
+    game.clock = true;
+    game.mark_stale();
+}
+
+/// Whoever is in the middle of it, for the others to hear.
+pub fn marks(game: &Game) -> Vec<Mark> {
+    let whistles = |player: &&Player| player.tune.heard(game.now) > 0 && dist(player.b.at, VINES) < HEARD + 4.0;
+    let one = game.players.iter().filter(whistles).max_by_key(|player| player.tune.heard(game.now));
+    one.map(|player| Mark { kind: "tune", which: usize::from(player.tune.heard(game.now)), at: player.b.at, value: 0.0 }).into_iter().collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::game::glide::tests::{game, hour, pass, say};
+
+    fn whistle_it(game: &mut Game, note: u8) {
+        say(game, 1, &format!("{{\"type\":\"play\",\"what\":\"whistle\",\"value\":{note}}}"));
+    }
+
+    #[test]
+    fn all_five_notes_one_after_another_turn_everything_round() {
+        let mut game = game("hiker", VINES);
+        // The middle of a breath in.
+        game.now = hour(0.1875);
+        for note in 0..5 {
+            assert_eq!(acts(&game, 1).unwrap().value, f64::from(note));
+            // Not that one yet.
+            whistle_it(&mut game, note + 1);
+            assert_eq!(game.player(1).unwrap().tune.heard(game.now), note);
+            whistle_it(&mut game, note);
+            assert_eq!(game.player(1).unwrap().tune.heard(game.now), note + 1);
+            assert!(acts(&game, 1).is_none(), "the next vine sings first");
+            if note < 4 {
+                pass(&mut game, 2.0);
+            }
+        }
+        for _ in 0..12 {
+            game.tick();
+            pass(&mut game, 1.0);
+        }
+        assert!(game.player(1).unwrap().b.up(game.now) > 1.0, "whoever sinks, rises");
+    }
+
+    #[test]
+    fn the_vines_forget_and_do_not_listen_while_the_forest_breathes_out() {
+        let mut game = game("hiker", VINES);
+        game.now = hour(0.1875);
+        whistle_it(&mut game, 0);
+        pass(&mut game, 17.0);
+        assert_eq!(acts(&game, 1).unwrap().value, 0.0);
+        game.now = hour(0.0625);
+        assert!(acts(&game, 1).is_none());
+    }
+}

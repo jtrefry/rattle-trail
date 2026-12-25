@@ -26,6 +26,8 @@ export interface CupLook {
   finish: string;
   /** What one drop is made of. */
   drop: THREE.Material;
+  /** How many seconds the drop takes to fall. Air can be thick. */
+  falls?: number;
   /** Where it looks once it has bitten. Without one, at whoever brought it. */
   after?(cup: THREE.Vector3,out: THREE.Vector3): void;
   /** Anything else, in every frame of it. `cup` is the middle of its rim. */
@@ -34,19 +36,21 @@ export interface CupLook {
 
 /** The scene called `id`, at the cup that stands there. */
 export function cupBite(stage: Stage,id: string,at: { x: number; z: number },look: CupLook): (now: Now) => void {
-  const {group,height,sound}=stage, cup=new THREE.Vector3(at.x,height(at.x,at.z)+RIM,at.z);
+  const takes=look.falls ?? .47, {group,height,sound}=stage, cup=new THREE.Vector3(at.x,height(at.x,at.z)+RIM,at.z);
   const bead=put(group,new THREE.SphereGeometry(.03,14,10),look.drop), eyes=new THREE.Vector3(), face=new THREE.Vector3();
   bead.castShadow=bead.visible=false;
-  let snake: Star | null=null, way: Way | null=null, meets=0, traits: Traits | null=null, from: { x: number; z: number } | null=null, bitten=false, dropped=false;
+  let snake: Star | null=null, whose="", idle=0, way: Way | null=null, meets=0, traits: Traits | null=null, from: { x: number; z: number } | null=null, bitten=false, dropped=false;
+  const leaves=()=>{ snake?.leave(); snake=null; whose=""; };
   return now=>{
     const scene=playing(now,id);
     if (!scene) {
-      if (Math.hypot(now.focus.x-at.x,now.focus.z-at.z)<12) {
-        // Whoever is carried near the cup now may be the one that bites it.
-        const held=now.view.snakes?.find(one=>one.carriedBy && Math.hypot(one.x-at.x,one.z-at.z)<5);
-        if (held) { traits=held; from={x:held.x,z:held.z}; }
-      }
-      if (way) { way=null; snake?.leave(); snake=null; bead.visible=false; }
+      if (way) { way=null; leaves(); bead.visible=false; }
+      // Whoever is carried near the cup now may be the one that bites it. It takes a moment to build, so begin early.
+      const near=Math.hypot(now.focus.x-at.x,now.focus.z-at.z)<20, held=near ? now.view.snakes?.find(one=>one.carriedBy && Math.hypot(one.x-at.x,one.z-at.z)<9) : null;
+      if (held) {
+        traits=held; from={x:held.x,z:held.z}; idle=now.time;
+        if (whose!==held.id) { leaves(); whose=held.id; snake=star(stage,held,1.55); }
+      } else if (snake && Math.abs(now.time-idle)>20) leaves();
       return;
     }
     if (!way) {
@@ -57,7 +61,7 @@ export function cupBite(stage: Stage,id: string,at: { x: number; z: number },loo
       const then=[spot(-.05,-.02,.13),spot(-.24,-.08,.05),spot(-.42,-.3,-.4),spot(-.62,-.7,0),spot(-1.4,-1.1,0),spot(-2.8,-.5,0),spot(-4.4,-1.2,0),spot(-6.2,-.6,0),spot(-9,-1.4,0)];
       way=through([...near,...then],.8);
       meets=through(near).long;
-      snake=star(stage,traits ?? stranger(41,look.finish),1.55);
+      snake??=star(stage,traits ?? stranger(41,look.finish),1.55);
       snake.object.visible=true;
       bitten=dropped=false;
     }
@@ -68,17 +72,17 @@ export function cupBite(stage: Stage,id: string,at: { x: number; z: number },loo
     let here: Pick<Now["you"],"x" | "z"> & { up?: number | null }=now.you, best=Infinity;
     for (const one of [now.you,...now.view.hikers ?? []]) { const away=Math.hypot(one.x-(from?.x ?? at.x),one.z-(from?.z ?? at.z)); if (away<best) { best=away; here=one; } }
     face.set(here.x,height(here.x,here.z)+1.55+(here.up ?? 0),here.z);
-    const after=scene.since("drop")>.5 && home<0;
+    const after=scene.since("drop")>(takes>1 ? 0 : .5) && home<0;
     if (after && look.after) look.after(cup,eyes); else if (bites>-.35 && bites<1.6) eyes.copy(cup).setY(cup.y-.2); else eyes.copy(face);
     const jaws=rise(-.32,-.05,bites)*(1-rise(.9,1.25,bites));
     snake!.play({way,at:along+run,winds:.8,neck:.02+rears,tail:.12,looks:home>.5 ? null : eyes,gape:jaws,rattles:rise(0,.3,home)*(1-rise(.9,1.4,home))},now);
     if (bites>=0 && !bitten) { bitten=true; sound.tone(1500,.05,.1,"triangle",900); sound.tone(2350,.4,.05,"sine",2300,.02); }
     // The drop grows on the rim, and falls slowly enough to be looked at.
     const falls=scene.since("drop"), t=Math.max(0,falls);
-    bead.visible=falls>-.9 && t<.5;
-    bead.position.set(cup.x,cup.y+.13-Math.min(.2,.9*t*t),cup.z);
+    bead.visible=falls>-.9 && t<takes+.03;
+    bead.position.set(cup.x,cup.y+.13-.2*Math.min(1,t/takes)**(takes>1 ? 1.2 : 2),cup.z);
     bead.scale.set(1,1.2,1).multiplyScalar(rise(-.9,-.1,falls));
-    if (t>.4 && !dropped) { dropped=true; sound.tone(980,.12,.09,"sine",1660); sound.tone(1960,.7,.04,"sine",1950,.08); }
+    if (t>takes-.07 && !dropped) { dropped=true; sound.tone(980,.12,.09,"sine",1660); sound.tone(1960,.7,.04,"sine",1950,.08); }
     look.also?.(scene,now,cup);
     // Over the hill, and under the leaves.
     snake!.object.position.y=-.6*(1-scene.ending(.8));

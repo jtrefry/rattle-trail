@@ -129,6 +129,16 @@ export function createFar(lights: Lights,sound: Sound,still: boolean) {
     get cast(): readonly Cue[] { return shown?.cast ?? []; },
     /** How far a scene has turned the view over. */
     get rolled() { return shown?.rolled ?? 0; },
+    /** A scene has something small to show, and how far the view has come to it. */
+    get close() { return shown?.close?.share ?? 0; },
+    comeClose(camera: THREE.Camera) {
+      const close=shown?.close;
+      if (!close?.share) return;
+      const looks=camera.quaternion.clone();
+      camera.position.lerp(close.from,close.share);
+      camera.lookAt(close.at);
+      camera.quaternion.slerpQuaternions(looks,camera.quaternion.clone(),Math.min(1,close.share*1.6));
+    },
     /** Where a scene has just asked the player to look, once. */
     glanced() { const to=shown?.glance; if (shown) shown.glance=undefined; return to; },
     realm:()=>shown?.realm ?? null,
@@ -213,7 +223,8 @@ function buildWorld(realm: Realm,painter: Painter,lights: Lights,sound: Sound,st
   /** Nothing grows on a ledge, or over a hole. */
   const cover=painter.cover && growCover(painter.cover.map(one=>({...one,where:(x: number,z: number,trail: number)=>nearLedge(realm.ledges,x,z) ? 0 : one.where(x,z,trail)})),height,onTrail,(x,z)=>realm.rings.some(ring=>Math.hypot(x-ring[0],z-ring[1])<2.7),x=>nearest(x,(west+east)/2),things,phone);
   const cast: Cue[]=[];
-  const stage: Stage={realm,group,sky,height,sound,phone,air:dome.air,cast,glance:(turn,up,aside=0)=>{ world.glance=[turn+aside*Math.min(1,.25+.75*innerWidth/innerHeight),up]; },roll:turn=>{ world.rolled=turn; }};
+  const stage: Stage={realm,group,sky,height,sound,phone,air:dome.air,cast,glance:(turn,up,aside=0)=>{ world.glance=[turn+aside*Math.min(1,.25+.75*innerWidth/innerHeight),up]; },roll:turn=>{ world.rolled=turn; },
+    close(at,from,share) { world.close={at,from,share}; }};
   const live=painter.build?.(stage), events=makeEvents(stage);
 
   // ---- The ground, a square at a time ----
@@ -373,13 +384,14 @@ function buildWorld(realm: Realm,painter: Painter,lights: Lights,sound: Sound,st
   group.visible=false;
   const world={
     realm, ground, cast, height, dip:dipping(realm.ledges),
-    glance:undefined as Painter["gaze"], rolled:0,
+    glance:undefined as Painter["gaze"], rolled:0, close:undefined as { at: THREE.Vector3; from: THREE.Vector3; share: number } | undefined,
     /** What the camera must not go through. */
     solid:[things,ledges.solid] as THREE.Object3D[],
     show() { calmest=Infinity; gust=1; WIND.blows.value.set(...painter.wind ?? CALM); group.visible=true; placedAt=null; phase=NaN; dials.length=0; cover?.again(); },
     hide() {
       group.visible=false;
       cast.length=world.rolled=0;
+      world.close=undefined;
       fade(0);
       breatheHome();
       ambient.position.set(0,1,0);
@@ -456,6 +468,7 @@ function buildWorld(realm: Realm,painter: Painter,lights: Lights,sound: Sound,st
       if (there.fallen) bag.position.set(there.fallen.x,height(there.fallen.x,there.fallen.z),there.fallen.z);
       ledges.draw(there,id=>[you,...view.hikers].some(one=>one.climb?.ledge===id && one.climb.throws),dt);
       cast.length=world.rolled=0;
+      world.close=undefined;
       live?.(now);
       events(now);
     },

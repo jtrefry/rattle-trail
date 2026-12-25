@@ -103,6 +103,29 @@ You come out at Topmost, into sun, with your mask off for the first time in an h
 
 Pale green, and the bubbles in it go down. **Side effect:** for ten seconds, your hat floats just above your head.
 
+## In the air: what was decided
+
+[The finish line](finish-line.md#gliding-on-plume) has the rules. These choices were made while they were built. `server/src/game/glide.rt` is the rule, `server/src/game/worlds/plume/sky.rt` is where everything is, and `src/client/glide.ts` and `src/client/worlds/plume/sky.ts` draw it.
+
+- **The columns climb all day and sink all night.** The breath of the forest only makes them wider and narrower, and moves the fog. Two clocks for one wind would be one too many, and nobody could plan a journey.
+- **4 meters a second is what a column adds up to,** after the leaf has sunk its 2.5. A column is 15 meters wide, because that is what one full turn needs. A leaf that is opened inside a rising column lifts you from the ground, too.
+- **Seven columns stand along the great root,** each in sight of the next. From the long branch at Topmost to Base Camp nobody has to touch the ground. Each has threads of haze, spores, whistle vines with ribbons at its foot, and a sound that goes up or down.
+- **You land where your shadow is.** It lies where you would come down, and not straight below, because that is what somebody with a leaf wants to know.
+- **Letting go is not dangerous, and it is not free.** Nobody is hurt by a fall. Whoever comes down without a leaf rolls, and then takes three seconds to get up.
+- **A trunk ends the glide, and you keep the leaf.** You slide down, and kick off from the bark near the ground. A ring takes the leaf away, because leaves belong here.
+- **Wild gliding snakes jump only at somebody who is nearly as far away as they can reach,** and never follow anybody up. The rattle comes two seconds before. Players who are snakes climb the bare trees, and jump from there.
+- **If the page is loaded again in the air, you stand on the ground below,** without a leaf.
+
+**The ending** needs the day's rising air, and not the breath, so there is time to bring a snake. The tallest tree on the roof is 47 meters, so that 40 meters is above everything. Whoever is up there comes down when they like, when they walk out of the wind, or when the day is over. The crowns of the forest are painted in rows on the ground of the roof, so that it is plain from above.
+
+**The other moments** are things to see, or things to do:
+
+- *Halfway:* there are two ways to hang there. Stand in the Hollow Trunk between two breaths, or fall down it then. The door says STAFF ONLY, and it comes out at the top of the ladder at Topmost. So that is whose ladder it is, and why one rung is warm.
+- *Whistle it back:* five vines, five notes, and a button for each. The fog stays where the air says it is, also when everything else rises. A joke must never cost anybody their air.
+- *The row:* a whole minute, crouched, on the spot where a plant is missing.
+- *The tiny camp:* the garden grows on the skin of the real snake, and goes where it goes. It holds its breath while you look.
+- *The pebble:* the race begins on the long branch at Topmost, and you win it if you are on the ground when the pebble arrives. It takes 6.5 seconds, and you take about 3, and then 3 more to get up. Whoever is late may try again.
+
 ## What it sends home
 
 A seed on a long thread, which drifts over the valley and never quite lands. And on still mornings, for anyone who has been there, dust in a sunbeam looks different.
@@ -116,11 +139,10 @@ In `server/src/game/worlds/plume.rt` and `src/client/worlds/plume/`.
 - **Places.** The Snowfields, the Hollow Trunk, Lantern Shelf, the Slow Fall, and Topmost, with Umbra's ring.
 - **Living things.** Drifters and Snowherds, in three steps each. Flit the Skipper comes with the six finds.
 - **Rattlesnakes.** Wide, flat, and green, and one very old one with a garden on it.
-- **The story.** Five pieces, and an ending beside the tallest tree. There are five secrets, and one thing that somebody left behind.
+- **Gliding.** Leaves, columns, launches, landings, and falls, for hikers and for snakes.
+- **The story.** Five pieces, and an ending beside the tallest tree that really lifts you above the trees. There are five secrets, and one thing that somebody left behind. All of them happen where you can see them.
 - **For the pot.** Cloud water, a singing seed, and glider venom.
 
 **Wrong in the draft, and to be put right:**
 
-- Clear air uses a tank. It must not: above the fog, the mask comes off.
-- The wind carries you only where the story and one secret say so. The rules for gliding and for a higher jump are now in [the finish line](finish-line.md#gliding-on-plume).
 - Rain Lake, the Reef, the Nursery, the Crossing, and thieving Skippers are not built.

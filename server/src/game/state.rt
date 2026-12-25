@@ -16,6 +16,7 @@ use super::firsts::First;
 use super::found::Found;
 use super::glide::{Flight, Launch, Perched};
 use super::lifted::Holds;
+use super::worlds::plume::tune::Tune;
 use super::ground::{Role, Water};
 use super::health::Health;
 use super::guests::Rope;
@@ -494,6 +495,8 @@ pub struct Player {
     pub perch: Option<Perched>,
     /// What a scene does to them, while it has them off the ground.
     pub held_up: Option<Holds>,
+    /// What the whistle vines have heard from them.
+    pub tune: Tune,
 }
 
 impl Player {

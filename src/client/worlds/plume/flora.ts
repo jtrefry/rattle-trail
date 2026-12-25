@@ -3,6 +3,7 @@
 
 // Trees as tall as towers, and everything that holds on to them.
 import * as THREE from "three";
+import { fallenLeaf } from "../leaf.ts";
 import { blades, frond, leaves } from "../cover.ts";
 import { hills, noise, rise, speck } from "../painter.ts";
 import type { Cover, Model } from "../painter.ts";
@@ -10,7 +11,7 @@ import { faceted, foliage, limb, lump, matte, painted, put, rock, weld } from ".
 import { ROOF, SNOW, stray } from "./ground.ts";
 
 const TWO=THREE.DoubleSide;
-const bark=painted({roughness:.95}), stem=matte(0x7d7a4a);
+const bark=painted({roughness:.95});
 /** Leaves with the sun behind them, seen from below. */
 const canopy=painted({side:TWO,emissive:0x3c5a16,emissiveIntensity:.34});
 /** And with the sun on them. */
@@ -223,21 +224,7 @@ export const flora: Record<string, Model | Model[]>={
   crown:[crown(1),crown(2),crown(3)],
   sprig:[sprig(1),sprig(2),sprig(3)],
   fern:[fern(1),fern(2),fern(3)],
-  leaf:model(one=>{
-    // Five square meters of leaf, dropped, and curled at the edges.
-    const shape=new THREE.PlaneGeometry(2.1,3.4,10,14), at=shape.attributes.position!, shades=new Float32Array(3*at.count), gold=new THREE.Color(0xc99446), red=new THREE.Color(0x8a4a26), shade=new THREE.Color();
-    for (let i=0;i<at.count;i++) {
-      const v=at.getY(i)/1.7, u=at.getX(i)/1.05, wide=Math.sqrt(Math.max(0,1-v*v))*(1-.18*v), vein=Math.max(0,1-7*Math.abs(((v*5-Math.abs(u)*1.4)%1+1)%1-.5));
-      shade.copy(gold).lerp(red,.5*rise(.5,1,Math.abs(u))+.4*rise(-.2,.6,noise(u*3+9,v*4))).multiplyScalar(1-.3*vein);
-      shades.set([shade.r,shade.g,shade.b],3*i);
-      at.setXYZ(i,u*wide*1.05,at.getY(i),.42*u*u*wide+.24*v*v+.04*Math.sin(v*16));
-    }
-    shape.setAttribute("color",new THREE.BufferAttribute(shades,3));
-    shape.rotateX(-Math.PI/2);
-    shape.computeVertexNormals();
-    put(one,shape,painted({side:TWO,roughness:.6}),0,.14,0);
-    put(one,new THREE.CylinderGeometry(.025,.05,4.4,5),stem,0,.17,.5).rotation.x=Math.PI/2;
-  }),
+  leaf:fallenLeaf,
   lantern:[1,2,3].map(seed=>model(one=>{
     const caps=([[[0,1.9,1.15],[.36,1.25,.62]],[[0,1.35,.8],[-.5,.95,.55],[.42,.7,.42]],[[0,2.5,.7]]] as [number, number, number][][])[seed-1]!;
     caps.forEach(([aside,up,wide],i)=>{

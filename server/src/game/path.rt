@@ -19,6 +19,7 @@ mod tests {
     use crate::game::store::{write_batch, Store};
     use crate::game::trail::Known;
     use crate::game::util::{dist, pt, Pt, Rng};
+    use crate::game::worlds::plume::tune::Tune;
     use crate::game::worlds::valley::{at_range, CABINS};
     use crate::game::worlds::{of, Door, World, WORLDS};
 
@@ -206,8 +207,10 @@ mod tests {
                 }
             }
             for when in moment.when {
-                if let When::High(least) = when {
-                    game.player_mut(1).unwrap().b.lift = Lift::Held(*least);
+                match when {
+                    When::High(least) => game.player_mut(1).unwrap().b.lift = Lift::Held(*least),
+                    When::Whistled => game.player_mut(1).unwrap().tune = Tune::whistled(),
+                    _ => {}
                 }
             }
             ask(game, &format!("{{\"type\":\"act\",\"id\":\"{}\"}}", moment.id));

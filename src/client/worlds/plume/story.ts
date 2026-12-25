@@ -6,6 +6,7 @@ import * as THREE from "three";
 import { faceWest, speck } from "../painter.ts";
 import { lump, matte, put, weld, venomCup } from "../props.ts";
 import { column } from "./flora.ts";
+import { bed } from "./giant.ts";
 import { shelf } from "./sky.ts";
 
 const wood=matte(0x9a7146), pale=matte(0xecdcb8), dark=matte(0x3a2c20), cream=matte(0xf3ead2);
@@ -23,7 +24,7 @@ function curl(points: [number, number][],up: number,thick: number,material: THRE
   return new THREE.Mesh(new THREE.TubeGeometry(path,28,thick,7),material);
 }
 
-function deckchair(size=1) {
+export function deckchair(size=1) {
   const chair=new THREE.Group();
   for (const z of [-.32,.32]) {
     put(chair,new THREE.BoxGeometry(1.25,.05,.05),wood,0,.36,z).rotation.z=.5;
@@ -89,27 +90,8 @@ export const story: Record<string, () => THREE.Object3D>={
     for (const x of [.22,.34]) put(one,new THREE.BoxGeometry(.02,.14,.17),cream,x,.07,.08);
     return faceWest(weld(one));
   },
-  /** The garden on a very old snake's back. Its rattle is outside, where anybody can see it. */
-  garden() {
-    const one=new THREE.Group(), moss=matte(0x5f7a3a), scale=matte(0x49593a);
-    for (let i=0;i<4;i++) put(one,new THREE.TorusGeometry(3.1-.85*i,.72,9,34),i%2 ? moss : scale,0,.32+.5*i,0).rotation.x=Math.PI/2;
-    put(one,new THREE.SphereGeometry(1.5,16,8,0,2*Math.PI,0,1.5),moss,0,1.55,0).scale.y=.5;
-    for (let i=0;i<9;i++) put(one,new THREE.SphereGeometry(.44-.03*i,10,8),matte(i%2 ? 0xc9a86a : 0xa98a5e),-3.7-.05*i,.5+.36*i,1.2).scale.y=.55;
-    for (let i=0;i<40;i++) {
-      const turn=i*2.4, out=1+2.6*speck(i,6);
-      put(one,new THREE.ConeGeometry(.09,.4+.5*speck(i,7),5),matte(i%3 ? 0x7fa04a : 0xd8b4cc),out*Math.sin(turn),1.1+.9*(1-out/3.6)+.35,out*Math.cos(turn));
-    }
-    // Somebody very small has been here before you.
-    const camp=new THREE.Group();
-    put(camp,new THREE.ConeGeometry(.17,.2,4),matte(0xc9a468),-.25,.1,0);
-    for (let i=0;i<9;i++) put(camp,new THREE.BoxGeometry(.04,.12,.04),matte(0x8a8478),.28+.17*Math.sin(i*.7),.06,.17*Math.cos(i*.7));
-    const chair=deckchair(.16);
-    chair.position.set(-.02,0,.32);
-    camp.add(chair);
-    camp.position.set(.35,2.3,-.7);
-    one.add(camp);
-    return faceWest(weld(one));
-  },
+  /** Where a very old snake lies. What grows on it is its own: see `giant.ts`. */
+  garden:()=>faceWest(bed()),
   /** It leans on nothing. */
   ladder() {
     const one=new THREE.Group(), metal=matte(0xc4ccd0,{metalness:.5,roughness:.35});

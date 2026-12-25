@@ -5,6 +5,7 @@
 // in through the hole ever since. Whatever dies above drifts down through it,
 // so the Drifters come here to eat. Go and look.
 import * as THREE from "three";
+import { dots } from "../dots.ts";
 import { rise, speck } from "../painter.ts";
 import type { Now, Stage } from "../painter.ts";
 import { swarm, weld } from "../props.ts";
@@ -111,7 +112,7 @@ function hanging(group: THREE.Object3D,base: number) {
 function fireflies(group: THREE.Object3D,base: number) {
   const count=110, spots=new Float32Array(3*count), shape=new THREE.BufferGeometry();
   shape.setAttribute("position",new THREE.BufferAttribute(spots,3));
-  const look=new THREE.PointsMaterial({size:.22,color:0xc8ffb0,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending});
+  const look=dots({size:.24,color:0xc8ffb0,blending:THREE.AdditiveBlending});
   const cloud=new THREE.Points(shape,look);
   cloud.frustumCulled=false;
   group.add(cloud);

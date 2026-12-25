@@ -6,6 +6,8 @@
 import * as THREE from "three";
 
 const LONG=20, ROUND=7;
+/** Every ring lies on a point of the line. The ones at the ends go `past` it, so that nobody ever looks into a tube. */
+const RINGS=[{on:0,past:-1},{on:0,past:-.7},...Array.from({length:LONG+1},(_,on)=>({on,past:0})),{on:LONG,past:.7},{on:LONG,past:1}];
 
 export interface Cord {
   mesh: THREE.Mesh<THREE.BufferGeometry, THREE.Material>;
@@ -15,13 +17,13 @@ export interface Cord {
 
 /** `thick` is how far it is from the middle to the skin, in meters, all the way along. */
 export function makeCord(look: THREE.Material,thick: (along: number) => number): Cord {
-  const shape=new THREE.BufferGeometry(), count=(LONG+1)*(ROUND+1);
+  const shape=new THREE.BufferGeometry(), count=RINGS.length*(ROUND+1);
   const spots=new THREE.BufferAttribute(new Float32Array(3*count),3), normals=new THREE.BufferAttribute(new Float32Array(3*count),3);
   const marks=new Float32Array(2*count), faces: number[]=[];
-  for (let i=0;i<=LONG;i++) for (let k=0;k<=ROUND;k++) {
+  for (let i=0;i<RINGS.length;i++) for (let k=0;k<=ROUND;k++) {
     const n=i*(ROUND+1)+k;
-    marks.set([k/ROUND,i/LONG],2*n);
-    if (i<LONG && k<ROUND) faces.push(n,n+1,n+ROUND+1, n+1,n+ROUND+2,n+ROUND+1);
+    marks.set([k/ROUND,RINGS[i]!.on/LONG],2*n);
+    if (i<RINGS.length-1 && k<ROUND) faces.push(n,n+1,n+ROUND+1, n+1,n+ROUND+2,n+ROUND+1);
   }
   shape.setAttribute("position",spots);
   shape.setAttribute("normal",normals);
@@ -34,15 +36,16 @@ export function makeCord(look: THREE.Material,thick: (along: number) => number):
   const way=new THREE.Vector3(), side=new THREE.Vector3(), over=new THREE.Vector3(), out=new THREE.Vector3();
   return {mesh,lay(at,now=thick) {
     line.forEach((point,i)=>at(i/LONG,point));
-    line.forEach((point,i)=>{
+    RINGS.forEach(({on:i,past},ring)=>{
+      const point=line[i]!, open=Math.sqrt(1-past*past);
       way.copy(line[Math.min(LONG,i+1)]!).sub(line[Math.max(0,i-1)]!).normalize();
       // Any direction across it will do, if the next one is nearly the same.
       side.set(Math.abs(way.y)>.94 ? 1 : 0,Math.abs(way.y)>.94 ? 0 : 1,0).cross(way).normalize();
       over.crossVectors(way,side);
       const wide=now(i/LONG);
       for (let k=0;k<=ROUND;k++) {
-        const turn=2*Math.PI*k/ROUND, n=i*(ROUND+1)+k;
-        out.copy(side).multiplyScalar(Math.cos(turn)).addScaledVector(over,Math.sin(turn));
+        const turn=2*Math.PI*k/ROUND, n=ring*(ROUND+1)+k;
+        out.copy(side).multiplyScalar(open*Math.cos(turn)).addScaledVector(over,open*Math.sin(turn)).addScaledVector(way,past);
         normals.setXYZ(n,out.x,out.y,out.z);
         spots.setXYZ(n,point.x+wide*out.x,point.y+wide*out.y,point.z+wide*out.z);
       }

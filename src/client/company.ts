@@ -83,7 +83,7 @@ export function makeCompany(rides: Realm["rides"],creatures: Creature[],group: T
     return {at:at.sub(feet.set(Math.sin(heading)*ahead,up,Math.cos(heading)*ahead)),heading,pace,lean};
   };
   const strands=rides.flatMap(ride=>ride.hangs ? ride.places.map((_,place)=>{
-    const cord=makeCord(tail(),along=>.034-.02*along+.05*Math.exp(-12*along)+.02*Math.exp(-Math.pow((along-.975)/.018,2)));
+    const cord=makeCord(tail(),along=>.034-.02*along+.05*Math.exp(-12*along)+.02*Math.exp(-Math.pow((along-.95)/.035,2)));
     cord.mesh.castShadow=true;
     group.add(cord.mesh);
     return {ride,place,cord};

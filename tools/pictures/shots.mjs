@@ -63,7 +63,7 @@ const LIVES=[
   life("plume-vine","vine",{away:9,up:1.6,aim:3.4,from:40,lens:48}),
   {name:"plume-trunk",world:"plume",phase:.3,look:at("plume",-27,-40,8.5),eye:at("plume",-13,-17,1.4),lens:62,hikers:[[8,8,315]]},
   life("plume-lantern","lantern",{away:6.5,up:1.1,aim:1.7,from:40,lens:46,phase:.7}),
-  life("plume-pod","source",{away:5.5,up:1.4,aim:1.8,from:40,lens:44}),
+  life("plume-pod","source",{which:6,away:5.2,up:1.2,aim:1.65,from:40,lens:44,phase:.21}),
   life("plume-leaf","leaf",{away:5,up:1.7,aim:.3,from:40,lens:42}),
   snake("plume-glider",at("plume",-92,28,.3),{finish:"plume-glider"},{}),
   snake("plume-old-garden",at("plume",222,118,1.4),{finish:"plume-old",size:4.6},{away:11,up:1.7,lens:46}),

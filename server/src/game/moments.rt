@@ -167,6 +167,8 @@ pub enum When {
     Breathed,
     /// They are at least this high above the ground, in meters.
     High(f64),
+    /// Somebody here has whistled back all that the vines gave them.
+    Whistled,
     /// They have done this at least so many times, on any run: a name that
     /// `Game::deed` counts.
     Did(&'static str, f64),
@@ -373,6 +375,7 @@ impl Game {
             When::Full => self.nearest_source(player, world).map_or(false, |(full, _)| full),
             When::Breathed => self.nearest_source(player, world).map_or(false, |(_, used)| used > 0.0 && self.now - used < BREATH_MS),
             When::High(least) => player.b.up(self.now) >= least,
+            When::Whistled => self.players.iter().any(|other| other.tune.whole(self.now) && dist(other.b.at, spot) < moment.range),
             When::Did(deed, count) => player.run.tally.get(deed).copied().unwrap_or(0.0) >= count,
         }
     }
@@ -612,6 +615,13 @@ impl Game {
         }
     }
 
+    /// Something that a world's own file saw happen to them.
+    pub fn befall(&mut self, key: Key, world: &'static World, id: &str, at: Pt) {
+        if let Some(moment) = world.moments.iter().find(|moment| moment.id == id) {
+            self.happen(key, world, moment, at);
+        }
+    }
+
     /// The moment is a player's own from here on.
     pub fn grant(&mut self, key: Key, world: &'static World, moment: &'static Moment, spot: Pt) {
         let now = self.now;
@@ -718,6 +728,7 @@ mod tests {
     use crate::game::land::Thing;
     use crate::game::pack::{Ingredient, TONICS};
     use crate::game::state::Spot;
+    use crate::game::worlds::plume::tune::Tune;
     use crate::game::store::Store;
     use crate::game::talk::HAT;
     use crate::game::trail::Known;
@@ -811,6 +822,7 @@ mod tests {
                 }
                 When::AirUnder(least) => player.trip.as_mut().unwrap().air = least - 1.0,
                 When::High(least) => player.b.lift = Lift::Held(least),
+                When::Whistled => player.tune = Tune::whistled(),
                 When::Did(deed, count) => {
                     player.run.tally.insert(deed.to_owned(), count);
                 }
@@ -968,7 +980,7 @@ mod tests {
     }
 
     /// Worlds whose words still say more than a player can see.
-    const TOLD: [&str; 2] = ["vesper", "plume"];
+    const TOLD: [&str; 1] = ["vesper"];
     /// Words for something that happens, and not for something that is there.
     const HAPPENING: [&str; 39] = [
         "opens", "open,", "begins", "begin", "falls", "looks up", "rolls", "wakes", "blows", "stands up", "lets go", "comes up", "comes down",

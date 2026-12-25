@@ -6,14 +6,17 @@
 // `server/src/game/worlds/plume.rt` says what is where.
 import type * as THREE from "three";
 import type { TrailAnimal } from "../../animal.ts";
+import { LEAF_PICTURES } from "../leaf.ts";
 import { rise } from "../painter.ts";
 import type { Painter } from "../painter.ts";
 import { air } from "./air.ts";
 import { finds } from "./finds.ts";
 import { cover, flora } from "./flora.ts";
+import { gardened } from "./giant.ts";
 import { ROOF, fogTop, height, soil } from "./ground.ts";
-import { breathPod, drifter, flit, snowherd } from "./life.ts";
+import { drifter, flit, snowherd } from "./life.ts";
 import { light } from "./light.ts";
+import { breathPod } from "./pod.ts";
 import { roosts } from "./sky.ts";
 import { story } from "./story.ts";
 
@@ -27,6 +30,7 @@ export const plume: Painter={
   models:{...flora,...story,...roosts},
   cover:cover(),
   source:breathPod,
+  pictures:[...LEAF_PICTURES,"plume-plants-cut"],
   creatures:{drifter,snowherd},
   companions:{flit},
   finds,
@@ -34,7 +38,7 @@ export const plume: Painter={
     // Green as leaves from above, and pale as the sky from below.
     "plume-glider":{dark:0x2a5a2a,light:0xc6f07e,share:.6,dress:flatten},
     // It has not moved for so long that it is mostly garden.
-    "plume-old":{dark:0x26331c,light:0x86a052,share:.66},
+    "plume-old":{dark:0x26331c,light:0x86a052,share:.66,dress:gardened},
   },
   build:air,
 };

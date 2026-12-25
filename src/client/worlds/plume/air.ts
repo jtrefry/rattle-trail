@@ -7,28 +7,33 @@ import * as THREE from "three";
 import { rise, speck } from "../painter.ts";
 import type { Now, Stage } from "../painter.ts";
 import { leaves, plain } from "../cover.ts";
+import { dots } from "../dots.ts";
 import { foliage, lump, matte, painted, put, rock, swarm, weld } from "../props.ts";
 import { playing } from "../scene.ts";
 import { ranges } from "../vista.ts";
-import { FALL, HOLLOW, ROOF, UPDRAFT, VINES, X, floor, height, ridge } from "./ground.ts";
+import { FALL, ROOF, UPDRAFT, VINES, X, floor, height, ridge } from "./ground.ts";
 import { drifterBody } from "./life.ts";
 import { daylight, outside, sunHigh } from "./light.ts";
+import { moments } from "./moments.ts";
 import { onPurpose } from "./purpose.ts";
 import { roads } from "./sky.ts";
+import { veil, wet } from "./water.ts";
 import { well } from "./well.ts";
 
 type Part=(now: Now) => void;
 
 /** Everything in the air. Each part moves itself. */
 export function air(stage: Stage): Part {
-  const parts=[fog,motes,slowFall,updraft,halfway,risingDrifters,treetops,well,heavens,song,roads,onPurpose].map(part=>part(stage));
+  const parts=[fog,motes,slowFall,updraft,risingDrifters,treetops,well,heavens,song,roads,onPurpose,moments].map(part=>part(stage));
   return now=>{ for (const part of parts) part(now); };
 }
 
 /** Up is 1 and down is -1. Two moments make everything climb. */
-function wind({there}: Now) {
-  const lifted=there.scenes.some(one=>one.id==="up" || one.id==="wrong-breath");
-  return lifted ? 1.6 : there.dials[1] ?? 0;
+function wind(now: Now) {
+  const blows=now.there.dials[1] ?? 0, wrong=playing(now,"wrong-breath");
+  if (playing(now,"up")) return 1.6;
+  // It stops, it turns round, and in the end it remembers.
+  return wrong ? blows*(1-wrong.through("turns",1.5)*wrong.ending(3))+1.7*wrong.through("rises",3)*(1-wrong.through("falls",2)) : blows;
 }
 const seconds=({still,dt}: Now)=>still ? 0 : dt;
 const wrap=(x: number,size: number)=>((x%size)+size)%size;
@@ -108,7 +113,7 @@ function fog({group,phone,height}: Stage): Part {
 function motes({group}: Stage): Part {
   const count=620, wide=46, high=20, spots=new Float32Array(count*3), shape=new THREE.BufferGeometry();
   shape.setAttribute("position",new THREE.BufferAttribute(spots,3));
-  const material=new THREE.PointsMaterial({size:.13,map:softDot(),color:0xf2ead2,transparent:true,depthWrite:false});
+  const material=dots({size:.13,color:0xf2ead2});
   const cloud=new THREE.Points(shape,material);
   cloud.frustumCulled=false;
   group.add(cloud);
@@ -127,21 +132,9 @@ function motes({group}: Stage): Part {
   };
 }
 
-/** A round dot with a soft edge. */
-function softDot() {
-  const side=16, dots=new Uint8Array(side*side*4);
-  for (let i=0;i<side*side;i++) {
-    const away=Math.hypot(i%side-7.5,Math.floor(i/side)-7.5)/7.5;
-    dots.set([255,255,255,255*(1-rise(.3,1,away))],4*i);
-  }
-  const dot=new THREE.DataTexture(dots,side,side);
-  dot.needsUpdate=true;
-  return dot;
-}
-
 /** Water that breaks into drops as big as blueberries, and takes its time. */
 function slowFall({group}: Stage): Part {
-  const base=height(FALL.x,FALL.z), high=26, water=matte(0xbfe6f4,{transparent:true,opacity:.75,roughness:.05,emissive:0x4f9fc0,emissiveIntensity:.35});
+  const base=height(FALL.x,FALL.z), high=26, water=wet(matte(0xbfe6f4,{transparent:true,opacity:.9,roughness:.05,emissive:0x4f9fc0,emissiveIntensity:.35}));
   const pool=put(group,new THREE.CircleGeometry(4.6,30),matte(0x3f7f94,{transparent:true,opacity:.8,roughness:.08,emissive:0x1c4a5a,emissiveIntensity:.4}),FALL.x,base+.16,FALL.z);
   pool.rotation.x=-Math.PI/2;
   const rim=new THREE.Group();
@@ -158,13 +151,14 @@ function slowFall({group}: Stage): Part {
   branch.rotation.set(1.42,0,.3);
   put(group,new THREE.CylinderGeometry(.5,.16,9,10,1,true),water,FALL.x,base+high-4.5,FALL.z);
   // A veil of the smallest drops, too fine to count.
-  put(group,new THREE.CylinderGeometry(.35,2.3,high,20,1,true),matte(0xcdeaf2,{transparent:true,opacity:.16,side:THREE.DoubleSide,depthWrite:false,emissive:0x6fa8bc,emissiveIntensity:.5}),FALL.x,base+high/2,FALL.z).castShadow=false;
+  put(group,new THREE.CylinderGeometry(.35,2.3,high,20,1,true),veil(matte(0xe2f4f8,{transparent:true,opacity:.34,side:THREE.DoubleSide,depthWrite:false,emissive:0x86b8c8,emissiveIntensity:.5})),FALL.x,base+high/2,FALL.z).castShadow=false;
   const count=300, drops=swarm(group,new THREE.SphereGeometry(.15,9,7),water,count);
   let fallen=0;
   return now=>{
     drops.mesh.visible=Math.abs(now.focus.x-FALL.x)<120;
     if (!drops.mesh.visible) return;
-    fallen+=seconds(now)*2.2*(1-1.02*Math.min(1,Math.max(0,wind(now))));
+    const blows=Math.max(0,wind(now));
+    fallen+=seconds(now)*2.2*(1-1.02*Math.min(1,blows)-1.6*Math.max(0,blows-1));
     for (let i=0;i<count;i++) {
       const down=wrap(speck(i,1)*high+fallen,high), out=(.2+1.9*down/high)*Math.sqrt(speck(i,2)), way=6.28*speck(i,3);
       drops.place(i,FALL.x+out*Math.sin(way),base+high-down+.12*Math.sin(now.time*1.3+i),FALL.z+out*Math.cos(way),.5+speck(i,4));
@@ -187,35 +181,6 @@ function updraft({group}: Stage): Part {
       const rises=wrap(speck(i,1)*high+climbed,high)*rise(0,.25,blows), out=.8+1.9*speck(i,2), way=6.28*speck(i,3)+rises*.35;
       leaves.place(i,UPDRAFT.x+out*Math.sin(way),base+.1+rises,UPDRAFT.z+out*Math.cos(way),.6+.8*speck(i,4),way*3);
     }
-  };
-}
-
-/** What hangs halfway up the Hollow Trunk, for whoever is there between two breaths. */
-function halfway({group}: Stage): Part {
-  const base=height(HOLLOW.x,HOLLOW.z), lost=new THREE.Group(), felt=[0xc98a4a,0x9a5a3a,0xd8c08a,0x5f7f8a,0xb0563f].map(color=>matte(color)), leather=matte(0x8a5a34), scale=matte(0xb5c983);
-  for (let i=0;i<5;i++) {
-    const hat=new THREE.Group();
-    put(hat,new THREE.CylinderGeometry(.34,.34,.03,18),felt[i]!);
-    put(hat,new THREE.CylinderGeometry(.16,.2,.2,14),felt[i]!,0,.11,0);
-    hat.position.set(2.6*Math.sin(i*2.4),4.4+.9*i,2.6*Math.cos(i*2.4));
-    hat.rotation.set(.4*i,i,.3);
-    lost.add(hat);
-  }
-  put(lost,new THREE.BoxGeometry(.18,.42,.2),leather,1.4,5.2,-.6);
-  put(lost,new THREE.BoxGeometry(.18,.14,.44),leather,1.4,5,-.48);
-  // Small, and patient, and with its rattle up.
-  const wave=Array.from({length:9},(_,i)=>new THREE.Vector3(-1.6+.17*i,4+.12*Math.sin(i*1.5),-.8+.1*Math.cos(i*1.5)));
-  put(lost,new THREE.TubeGeometry(new THREE.CatmullRomCurve3(wave),30,.06,8),scale);
-  put(lost,new THREE.SphereGeometry(.09,10,8),scale,-.18,4,-.78).scale.set(1.4,.7,1);
-  for (let i=0;i<5;i++) put(lost,new THREE.SphereGeometry(.055-.005*i,8,6),matte(0xd8b988),-1.64-.05*i,4.04+.05*i,-.75).scale.x=.6;
-  // The door that everybody else goes past too fast to see.
-  put(lost,new THREE.BoxGeometry(1.1,2,.12),matte(0xdfe6e8),0,6.4,6.6);
-  put(lost,new THREE.SphereGeometry(.06,8,6),matte(0x8a959a,{metalness:.6,roughness:.3}),.4,6.3,6.5);
-  lost.position.set(HOLLOW.x,base-1.6,HOLLOW.z);
-  group.add(lost);
-  return ({there,time})=>{
-    lost.visible=there.scenes.some(one=>one.id==="halfway");
-    lost.position.y=base-1.6+.12*Math.sin(time*.8);
   };
 }
 

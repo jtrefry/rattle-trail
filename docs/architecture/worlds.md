@@ -123,11 +123,33 @@ Moment {
 - `hint` shows in the journal before it happens. A secret with no hint does not show that it exists.
 - `gives` is an ingredient, a find, something for the pack, air, or a way to somewhere else.
 - `scene` is how long everybody in the world can watch it, and `steps` is what happens in that time. `tells("home", 21.0)` says and gives what the moment has at that second, when the player has seen it, and never before. `Does::Lifts` takes hikers up or down.
+- A step can do more than tell. `Does::Slides(to, seconds)` takes whoever's scene it is along the ground, `Does::Takes` takes the snake from their staff, and `Does::Greets` is told only to those who got there first.
+- `when` can ask how high somebody is with `When::High(20.0)`. `When::Whistled` never comes true by itself: a world's own rule calls `game.befall(key, world, id, at)` when it has happened.
 - An ending begins with full tanks for everybody whose ending it is, so nobody faints in the middle of it. Whoever presses the button of a scene that is happening already joins it. It never begins twice.
 - A scene that begins by itself waits while the player is in another one that is still going on close by (`WATCHED` in `moments.rt`), so nobody has to look at two things at once.
 - `shown` names the thing or creature that the player is looking at, if there is no scene. A test finds words that say something happens when nothing does.
 
 An `id` is saved with every player who had that moment. Never change one.
+
+### Up in the air
+
+`Body::up(now)` is how many meters somebody is above the ground. It is zero nearly everywhere. Whoever is more than 1.5 meters up is out of reach of bites, and a rule that needs the ground asks `player.airborne()`.
+
+`glide.rt` has flying with a great leaf, falling without one, and the snakes that glide. A world gives it a `Loft`:
+
+| Part of a `Loft` | What it is for |
+|---|---|
+| `columns` | Where warm air climbs by day and sinks by night, how wide, and how high |
+| `launches` | Where to climb to, how high the edge is, and the words on the button |
+| `leaves` | Where a great leaf can be picked up |
+| `perches` | Where wild snakes wait to come down at whoever is below. `swoop.rt` has what they do, with two seconds of rattle first |
+
+- A flight keeps its height over the world, not over the ground, so nobody goes up and down with the hills below.
+- Nobody is hurt by a fall. Without a leaf they roll, and lose three seconds.
+- Only fog uses a tank, so the air above it is free. The gauge says how far up that is.
+- A scene that lifts people uses `lifted.rt`, not a flight: they can walk about up there, and come down when they like.
+
+`src/client/glide.ts` draws the leaf, the body under it, the wind, and the shadow far below. It knows nothing about Plume.
 
 ### Going along with a creature
 
@@ -228,6 +250,11 @@ These files hold what worlds share, so a new one starts with it:
 | `haze.ts`, `wind.ts` | The air of a world, and the wind that moves all of it |
 | `scene.ts` | Where a scene has got to. `playing(now,"home")` gives its age, and `through("doors",3)` goes from 0 to 1 in the three seconds after a step begins |
 | `still.ts` | For a moment about something that stands still, such as notes on a stone. As the words arrive, the view steps to one side once, so that nobody looks at their own back |
+| `balloon.ts` | What somebody says in a scene, over their head |
+| `squares.ts` | Squares of ground that know how to be drawn from near and from far |
+| `loft.ts` | A skin drawn over a row of rings: a coat, a mitten, an arm |
+| `leaf.ts` | Leaves cut from pictures, from one small one to the great leaf that carries a hiker |
+| `dots.ts` | Many small round things in the air. A point without a picture is a square |
 | `parade.ts` | Many rattlesnakes for a scene. A few hundred cost about as much as one that plays. See [below](#many-snakes-at-once) |
 | `star.ts` | One rattlesnake with a part to play, with every scale. It takes the same orders as those in `parade.ts`, and it can `wear` something small on its head |
 | `cup.ts` | One snake, one cup, one drop: the snake goes down from the staff by itself, bites, and goes home. A world says what falls into the cup |
@@ -354,6 +381,13 @@ A scene may ask something of a hiker, or bring somebody who is not a player. A w
 - `{id,hand}` puts their free hand somewhere, from their feet up, for whoever faces south: enough to wave with. `head` is given the place of their head, for a hat.
 - `{id,extra:{look,x,z}}` is somebody who is on no list. `dress(object)` runs once, for a cap or a toolbox. `height` and `turn` let them stand where nobody can.
 - `faces` turns either of them toward a point.
+
+And it may ask something of the view. The player can always look away, and with their own eyes nothing moves it.
+
+- `stage.glance(turn,up)` turns the view toward something, once.
+- `stage.close(at,from,share)` brings it from where it is to something small. Say so for each frame, with a `share` that goes up from 0 and down again. Only do this in a scene that is `mine`.
+- `stage.roll(turn)` turns it over.
+- `cues()` does something once as a step begins, such as a sound. Whoever comes later has missed it.
 
 `stage.glance(turn,up,aside)` turns the player's view slowly toward something, once, or a little past it, so that they do not stand in front of it. It stops for whoever looks elsewhere, so nobody loses the view. `stage.roll(turn)` turns the whole view over for this one frame. Give it back at once to anybody who moves, and never turn it slowly for `now.still`. `sound.shake(loud,side,speed)` is one shake of a rattle, from the left or the right.
 

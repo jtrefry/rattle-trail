@@ -43,3 +43,7 @@ Each is named after its world, such as `vesper-sand.webp`. Those that end in `-b
 | `umbra-strands-cut.webp` | `tools/surfaces/umbra.mjs` |
 | `umbra-bark.webp` | `tools/surfaces/umbra.mjs`, from [pine_bark](https://polyhaven.com/a/pine_bark) (CC0) |
 | `umbra-bark-bump.webp` | `tools/surfaces/umbra.mjs`, from [pine_bark](https://polyhaven.com/a/pine_bark) (CC0) |
+| `plume-leaf-cut.webp` | `tools/surfaces/plume.mjs`, from [Leaf001](https://ambientcg.com/view?id=Leaf001) (CC0) |
+| `plume-leaf-bump.webp` | `tools/surfaces/plume.mjs`, from [Leaf001](https://ambientcg.com/view?id=Leaf001) (CC0) |
+| `plume-leaf-share.webp` | `tools/surfaces/plume.mjs`, from [Leaf001](https://ambientcg.com/view?id=Leaf001) (CC0) |
+| `plume-plants-cut.webp` | `tools/surfaces/plume.mjs`, from [Moss002](https://ambientcg.com/view?id=Moss002), [fern_02](https://polyhaven.com/a/fern_02), [weed_plant_02](https://polyhaven.com/a/weed_plant_02), [flower_empodium](https://polyhaven.com/a/flower_empodium), [flower_heliophila](https://polyhaven.com/a/flower_heliophila), [dandelion_01](https://polyhaven.com/a/dandelion_01), [nettle_plant](https://polyhaven.com/a/nettle_plant) (CC0) |

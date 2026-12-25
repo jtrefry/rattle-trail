@@ -384,6 +384,7 @@ impl Site {
         match self {
             Site::Gray => gray::play(game, key, what, value),
             Site::Plume if what == "staff-door" => plume::door::go_through(game, key),
+            Site::Plume if what == "whistle" => plume::tune::whistle(game, key, value),
             Site::Plume => glide::play(game, key, self, what, value),
             _ => {}
         }
@@ -397,6 +398,7 @@ impl Site {
             Site::Plume => {
                 let mut acts = glide::acts(game, key, self);
                 acts.extend(plume::door::acts(game, key));
+                acts.extend(plume::tune::acts(game, key));
                 acts
             }
             _ => Vec::new(),
@@ -408,7 +410,10 @@ impl Site {
     /// So whatever feels a step has to answer true before somebody is there.
     pub fn tend(self, game: &mut Game) -> bool {
         match self {
-            Site::Plume => glide::tend(game, self),
+            Site::Plume => {
+                plume::door::catch(game);
+                glide::tend(game, self)
+            }
             Site::Umbra => umbra::tend(game),
             _ => false,
         }
@@ -418,6 +423,7 @@ impl Site {
     pub fn marks(self, game: &Game, key: Key) -> Vec<Mark> {
         match self {
             Site::Gray => gray::marks(game),
+            Site::Plume => plume::tune::marks(game),
             Site::Hither => hither::marks(game, key),
             Site::Umbra => umbra::marks(game),
             _ => Vec::new(),
