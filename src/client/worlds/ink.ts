@@ -3,12 +3,13 @@
 
 // Pictures and words that are drawn on something: paper, a screen, a sign.
 import * as THREE from "three";
+import { drawOn } from "../draw-on.ts";
 
 /** A picture drawn with a pen. */
 export function picture(wide: number,high: number,draw: (pen: CanvasRenderingContext2D)=>void) {
   const canvas=document.createElement("canvas");
   canvas.width=wide; canvas.height=high;
-  draw(canvas.getContext("2d")!);
+  draw(drawOn(canvas));
   const map=new THREE.CanvasTexture(canvas);
   map.colorSpace=THREE.SRGBColorSpace;
   map.anisotropy=8;

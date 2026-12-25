@@ -7,6 +7,7 @@ import type { You } from "./api.ts";
 import type { Point } from "../layout.ts";
 import type { Cell } from "../mines.ts";
 import { STARTS, FINISHES, MIN_X, MAX_X, TRAILS, CABINS, CAVES, onTrail } from "../layout.ts";
+import { drawOn } from "./draw-on.ts";
 
 export function directionArrow(bearing: number) {
   return ["↑","↖","←","↙","↓","↘","→","↗"][(Math.round(bearing * 4 / Math.PI) % 8 + 8) % 8];
@@ -36,7 +37,7 @@ export function drawMap(canvas: HTMLCanvasElement, you: You, yaw: number, visite
   const mine = mineAt(you.x);
   canvas.width = mine ? 1056 : 1280;
   canvas.height = mine ? 864 : 320;
-  const ctx = canvas.getContext("2d")!;
+  const ctx = drawOn(canvas);
   if (mine) {
     const surveyed = mine.cells.filter(cell=>visited.has(cell));
     // Fit the surveyed rock, including negative rows. Unexplored edges

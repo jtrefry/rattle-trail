@@ -24,6 +24,7 @@ import type { Piece } from "./stuff.ts";
 import { BELT, belted, waist } from "./vials.ts";
 import { bent, canteen, coil, folded, headstraps, jar, lamp, mask, medicine, rolled, rounder, satchel, strap, sunshade, tank } from "./things.ts";
 import type { Thing } from "./things.ts";
+import { drawOn } from "../draw-on.ts";
 
 const V=THREE.Vector3;
 const {smoothstep}=THREE.MathUtils;
@@ -194,7 +195,7 @@ const free=(object: THREE.Object3D | null)=>object?.traverse(one=>{ if ((one as 
 let halo: THREE.SpriteMaterial | undefined;
 function glow() {
   if (!halo) {
-    const canvas=document.createElement("canvas"), pen=canvas.getContext("2d")!, fade=pen.createRadialGradient(64,64,2,64,64,64);
+    const canvas=document.createElement("canvas"), pen=drawOn(canvas), fade=pen.createRadialGradient(64,64,2,64,64,64);
     canvas.width=canvas.height=128;
     for (const [part,much] of [[0,.5],[.1,.3],[.35,.1],[1,0]] as const) fade.addColorStop(part,`rgba(255,206,128,${much})`);
     pen.fillStyle=fade;

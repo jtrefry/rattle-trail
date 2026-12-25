@@ -3,6 +3,7 @@
 import * as THREE from "three";
 import type { Ground } from "./actor.ts";
 import type { Track } from "./api.ts";
+import { drawOn } from "./draw-on.ts";
 
 type Mark = THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
 
@@ -13,7 +14,7 @@ function texture(kind: string): THREE.Texture {
   const canvas=document.createElement("canvas");
   canvas.width=256;
   canvas.height=128;
-  const pen=canvas.getContext("2d")!;
+  const pen=drawOn(canvas);
   pen.lineCap="round";
   if (kind==="Disturbed leaves") {
     for (let i=0;i<29;i++) {

@@ -5,6 +5,7 @@
 // family cannot agree on a word, so most of the post between them is drawings.
 import * as THREE from "three";
 import { speck } from "../painter.ts";
+import { drawOn } from "../../draw-on.ts";
 
 export type Pen=CanvasRenderingContext2D;
 /** The ink of each world's half of the family. */
@@ -12,7 +13,7 @@ export const INK={hither:"#2f6fae",yon:"#c98a1e",plain:"#3b3a44",red:"#b8382c"} 
 
 /** Something drawn, for as long as somebody can see it. */
 export function picture(wide: number,high: number,draw: (pen: Pen) => void): THREE.CanvasTexture {
-  const canvas=document.createElement("canvas"), pen=canvas.getContext("2d")!;
+  const canvas=document.createElement("canvas"), pen=drawOn(canvas);
   canvas.width=wide; canvas.height=high;
   pen.lineCap=pen.lineJoin="round";
   draw(pen);

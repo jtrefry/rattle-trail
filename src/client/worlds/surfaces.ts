@@ -12,6 +12,7 @@
 //   -share  gray, for how much of something there is, such as light through a leaf
 //   -cut    a picture with nothing round it, such as a plant
 import * as THREE from "three";
+import { drawOn } from "../draw-on.ts";
 
 interface Held { map: THREE.Texture; loaded: Promise<void>; clads: Map<string, THREE.Material> }
 const held=new Map<string, Held>();
@@ -58,7 +59,7 @@ function ask(name: string): Held {
 
 /** Something to look at in place of a picture that is lost. */
 function plainGray() {
-  const canvas=document.createElement("canvas"), pen=canvas.getContext("2d")!;
+  const canvas=document.createElement("canvas"), pen=drawOn(canvas);
   canvas.width=canvas.height=4;
   pen.fillStyle="#8a8580";
   pen.fillRect(0,0,4,4);
@@ -67,7 +68,7 @@ function plainGray() {
 
 /** Which way each dot of a gray picture leans, and how high it is. Its edges meet. */
 function slopes(image: HTMLImageElement | ImageBitmap): { data: Uint8Array; width: number; height: number } {
-  const canvas=document.createElement("canvas"), {width,height}=image, pen=canvas.getContext("2d",{willReadFrequently:true})!;
+  const canvas=document.createElement("canvas"), {width,height}=image, pen=drawOn(canvas);
   canvas.width=width; canvas.height=height;
   pen.drawImage(image,0,0);
   const gray=pen.getImageData(0,0,width,height).data, data=new Uint8Array(4*width*height);

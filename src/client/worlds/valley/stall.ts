@@ -20,6 +20,7 @@ import { partLeaves } from "../../part.ts";
 import { sawnPine } from "../../timber.ts";
 import { speck } from "../painter.ts";
 import { matte, put, weld } from "../props.ts";
+import { drawOn } from "../../draw-on.ts";
 
 const V=THREE.Vector3;
 /** The counter: how high its top is, and how far it reaches to each side. */
@@ -50,7 +51,7 @@ function picture(wide: number,high: number,draw: (ink: CanvasRenderingContext2D)
   const canvas=document.createElement("canvas");
   canvas.width=wide;
   canvas.height=high;
-  draw(canvas.getContext("2d")!);
+  draw(drawOn(canvas));
   const map=new THREE.CanvasTexture(canvas);
   map.colorSpace=THREE.SRGBColorSpace;
   map.anisotropy=8;
@@ -139,7 +140,7 @@ function chalkboard() {
   const canvas=document.createElement("canvas");
   canvas.width=768;
   canvas.height=560;
-  const ink=canvas.getContext("2d")!, map=new THREE.CanvasTexture(canvas);
+  const ink=drawOn(canvas), map=new THREE.CanvasTexture(canvas);
   map.colorSpace=THREE.SRGBColorSpace;
   map.anisotropy=8;
   const say=(text: string,x: number,y: number,size: number,align: CanvasTextAlign="left")=>{

@@ -31,6 +31,13 @@
 #above:has(#moment.omen:not([hidden])) #omen { display:none }
 #omen.danger { background:#7c1d12; border-color:#ff7a5a }
 
+/* The graphics card has stopped, and there is no picture to cover. */
+#dark { inset:0; margin:auto; z-index:3; width:min(340px,calc(100vw - 40px)); height:fit-content; padding:1rem 1.3rem 1.1rem; display:grid; gap:.4rem; text-align:center; border:1px solid #fff2d324; border-radius:8px; background:var(--glass) }
+#dark strong { font-size:1.15rem; color:var(--gold) } #dark span { font-size:.92rem; line-height:1.45 } #dark-long { display:grid; gap:.6rem; justify-items:center } #play.far #dark-near,#play:not(.far) #dark-far { display:none }
+@media(max-height:500px) { #dark { top:62px } }
+/* A browser draws a small broken picture in a canvas that has lost its card. */
+#play:has(#dark:not([hidden])) #trail { visibility:hidden }
+
 /* One message at a time. */
 #moment,#tip,#biter { background:var(--glass); border:1px solid #fff2d324 }
 #moment { --rare:#ffd58c; padding:.55rem 1.1rem .7rem; text-align:center }

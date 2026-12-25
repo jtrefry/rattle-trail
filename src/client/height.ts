@@ -8,7 +8,8 @@ import { trailTime } from "./clock.ts";
 import { underfoot } from "./worlds/painter.ts";
 
 /** A jump where gravity is 1, in milliseconds and meters. */
-const JUMP_MS=700, JUMP_HIGH=.6;
+export const JUMP_MS=700;
+const JUMP_HIGH=.6;
 
 export interface Risen { jumping?: boolean; jumpUntil?: number; up?: number | null }
 

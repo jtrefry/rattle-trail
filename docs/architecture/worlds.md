@@ -174,6 +174,8 @@ Ride {
 
 On the page, `src/client/company.ts` puts the hiker beside the creature as it is drawn, with the camera and the feet in step. A painter that draws a creature with something to hold on to returns it as `tail`.
 
+Everybody steps into their place and out of it, and that takes two seconds at most. Whoever is suddenly more than 60 meters from where they were drawn has fainted, or went home, and is drawn there at once. This matters for more than the hiker: the camera, the ground, the plants, and the creatures all follow the place where the player is **drawn**. Somebody who once fainted beside a Hauler was drawn walking home from Thaw for an hour, and everything around them stayed away with them.
+
 ### Things that last
 
 What players plant, build, carve, or leave stays for everybody, through a restart, for as long as there is room. A world lists its sorts in `lasting`:
@@ -261,6 +263,25 @@ These files hold what worlds share, so a new one starts with it:
 | `writing.ts` | Words on a card, a sign, or a stone, to be read where one stands. Whoever wrote them had no hands |
 | `posed.ts` | One of the game's own snakes, laid along any line. See [below](#a-few-that-everybody-looks-at) |
 | `vista.ts` | What is far off: mountain ranges, clouds, and still water that mirrors a sky |
+
+### When the graphics card starts again
+
+A laptop that wakes up, a new driver, or a phone short of memory can take the graphics card away for a moment. Three.js sends it everything again by itself, but only what it still has in memory:
+
+- **Draw on a canvas with `drawOn`** from `src/client/draw-on.ts`, never with `getContext("2d")`. A browser keeps an ordinary canvas on the card, so every sign and label came back empty.
+- **Anything drawn on the card itself is made again in `src/client/lost.ts`:** the light of the valley's sky, and all shadows, even those that rest. If you add another picture that is drawn once and kept there, add it to `again`.
+- Until the picture is back, `#dark` says so. After eight seconds it offers to load the page again.
+
+`test/sitting.test.mjs` goes round every world, walks with a creature, takes the card away, and compares every place with its first picture. `ROUNDS=4 node --test test/sitting.test.mjs` does it all evening: four rounds beside a second page that is new, a walk in every world, and a loss in each.
+
+### When the card has too little room
+
+A weak phone has too little, and so has a strong card with thirty other pages open. Nothing in three.js looks for it, so `src/client/thrift.ts` does, before each picture:
+
+- **The canvas got fewer pixels than it asked for.** Chrome halves them and says so only in `drawingBufferWidth`. Drawn as before, the lower left quarter would fill the screen. So the trail asks for no more than it got, and tries the whole picture again after a minute.
+- **A photograph found no room.** The card is asked once after new things have gone to it. Nobody can tell which one is missing, so everything goes to the card again, and smaller: first no photograph wider than 1024 pixels, then 512 and no shadows.
+- **The card gave up twice within five minutes,** with somebody looking. Then it is asked for less too.
+- **No picture at all.** Whoever wants to enter stays at the gate, and is told what may help.
 
 ### At home
 

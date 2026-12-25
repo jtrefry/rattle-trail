@@ -7,6 +7,7 @@
 // it once, and the page shows what that made. Only a player's own snakes are
 // drawn while somebody looks.
 import * as THREE from "three";
+import { drawOn } from "../draw-on.ts";
 
 /** 1 for pencil, 2 for ink, 3 for watercolor. */
 export type Hand=1 | 2 | 3;
@@ -188,7 +189,7 @@ export function draw(room: THREE.WebGLRenderer,who: Pose,hand: Hand,into: HTMLCa
   room.setRenderTarget(null);
   room.clear();
   room.render(page,camera);
-  (into.getContext("2d") as CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D).drawImage(room.domElement,0,0,into.width,into.height);
+  drawOn(into).drawImage(room.domElement,0,0,into.width,into.height);
   target.depthTexture?.dispose();
   target.dispose();
 }

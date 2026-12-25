@@ -6,6 +6,7 @@
 import * as THREE from "three";
 import { oneSided } from "./ink.ts";
 import { speck } from "./painter.ts";
+import { drawOn } from "../draw-on.ts";
 
 export interface Writing {
   /** The size of it, in meters. */
@@ -25,7 +26,7 @@ export interface Writing {
 
 /** Words on a flat piece of something, looking at +z. Each line is as large as will fit. */
 export function writing(lines: readonly string[],{wide,high,ink="#3a2c20",paper,crooked=1,seed=1,lit=0,also}: Writing): THREE.Mesh {
-  const scale=512/Math.max(wide,high), canvas=document.createElement("canvas"), across=canvas.width=Math.round(wide*scale), down=canvas.height=Math.round(high*scale), pen=canvas.getContext("2d")!;
+  const scale=512/Math.max(wide,high), canvas=document.createElement("canvas"), across=canvas.width=Math.round(wide*scale), down=canvas.height=Math.round(high*scale), pen=drawOn(canvas);
   if (paper) {
     pen.fillStyle=paper;
     pen.fillRect(0,0,across,down);

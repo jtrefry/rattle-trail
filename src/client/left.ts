@@ -11,6 +11,7 @@ import type { Parcel } from "./api.ts";
 import { inHand } from "./dressings.ts";
 import { lying } from "./gear/alone.ts";
 import { approach } from "./motion.ts";
+import { drawOn } from "./draw-on.ts";
 
 const CANE=1.36, PENNANT=.46, STEPS=9;
 /** A pennant's folds, so that every cane has the same geometry and one of its own only for the cloth. */
@@ -23,7 +24,7 @@ const lamp=new THREE.MeshBasicMaterial({color:0xffe2a0,fog:false});
 let fade: THREE.Texture | undefined;
 function fading() {
   if (fade) return fade;
-  const canvas=document.createElement("canvas"), pen=canvas.getContext("2d")!, light=pen.createRadialGradient(32,32,1,32,32,32);
+  const canvas=document.createElement("canvas"), pen=drawOn(canvas), light=pen.createRadialGradient(32,32,1,32,32,32);
   canvas.width=canvas.height=64;
   for (const [part,much] of [[0,.9],[.12,.5],[.4,.16],[1,0]] as const) light.addColorStop(part,`rgba(255,190,96,${much})`);
   pen.fillStyle=light;

@@ -7,6 +7,7 @@ import * as THREE from "three";
 import { speck } from "../painter.ts";
 import { put } from "../props.ts";
 import { echoes, heard } from "./waves.ts";
+import { drawOn } from "../../draw-on.ts";
 
 /** Dots to the meter. */
 const FINE=420;
@@ -87,7 +88,7 @@ export const slates: THREE.MeshStandardMaterial[]=[];
 export function slate(wide: number,tall: number,seed: number,draw: (chalk: Chalk) => void): THREE.Group {
   const canvas=document.createElement("canvas"), one=new THREE.Group();
   canvas.width=Math.round(wide*FINE); canvas.height=Math.round(tall*FINE);
-  const ink=canvas.getContext("2d")!;
+  const ink=drawOn(canvas);
   ink.fillStyle="#35313f";
   ink.fillRect(0,0,canvas.width,canvas.height);
   // Old chalk, wiped off with a belly.

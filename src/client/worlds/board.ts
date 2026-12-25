@@ -10,6 +10,7 @@ import type { Left } from "../lasting.ts";
 import { rise, speck } from "./painter.ts";
 import type { Now, Stage } from "./painter.ts";
 import { limb, matte, put } from "./props.ts";
+import { drawOn } from "../draw-on.ts";
 
 /** Meters across and up. The marks stand in rows of six. */
 const WIDE=2.3, HIGH=1.5, MIDDLE=1.42, ROW=6, ROWS=4;
@@ -99,7 +100,7 @@ export function chalk({realm,group,height}: Stage,kind: string) {
   const [x,z,,,turn]=place;
   const canvas=document.createElement("canvas"), across=1200, up=Math.round(across*HIGH/WIDE);
   canvas.width=across; canvas.height=up;
-  const ink=canvas.getContext("2d")!, map=new THREE.CanvasTexture(canvas);
+  const ink=drawOn(canvas), map=new THREE.CanvasTexture(canvas);
   map.colorSpace=THREE.SRGBColorSpace;
   map.anisotropy=8;
   const face=new THREE.Mesh(new THREE.PlaneGeometry(WIDE,HIGH),new THREE.MeshStandardMaterial({map,transparent:true,roughness:1,emissive:0xffffff,emissiveMap:map,emissiveIntensity:.3,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2}));

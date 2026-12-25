@@ -5,6 +5,7 @@ import { LOOK_COLORS } from "../look.ts";
 import type { Look } from "./api.ts";
 import { rememberRest, showMarks } from "./marks.ts";
 import type { Marks } from "./marks.ts";
+import { drawOn } from "./draw-on.ts";
 
 /** Where one panel of clothing lies in the atlas, and what it is. */
 interface Panel {
@@ -144,7 +145,7 @@ function scalpMap(map: THREE.Texture,female: boolean) {
   const canvas = document.createElement("canvas");
   canvas.width = width;
   canvas.height = height;
-  const ctx = canvas.getContext("2d")!;
+  const ctx = drawOn(canvas);
   ctx.drawImage(map.image as HTMLImageElement,0,0);
   const {data} = ctx.getImageData(0,0,width,height);
   const mask = new Uint8Array(width*height);

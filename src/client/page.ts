@@ -66,6 +66,12 @@ export interface Ids {
   "gate-error": HTMLParagraphElement;
   "play": HTMLElement;
   "trail": HTMLCanvasElement;
+  "dark": HTMLDivElement;
+  "dark-soon": HTMLSpanElement;
+  "dark-long": HTMLDivElement;
+  "dark-far": HTMLSpanElement;
+  "dark-near": HTMLSpanElement;
+  "dark-reload": HTMLButtonElement;
   "speech": HTMLDivElement;
   "stats": HTMLDivElement;
   "stats-toggle": HTMLButtonElement;

@@ -269,23 +269,38 @@ export function poseRoll(actor: Actor,age: number,still: boolean): boolean {
 /** How much slower and higher a jump is than at home, from 0 there to 1 where it lasts twice as long. */
 export const lightness=(gravity: number)=>THREE.MathUtils.clamp(1/gravity-1,0,1);
 
-/** A jump where little pulls anybody down: a long push, a while of hanging there, and a soft landing. `part` goes from 0 to 1, and past it on the ground. */
+/**
+ * A jump: a push with one leg behind, both knees up, and both feet reaching for
+ * the ground. Where little pulls anybody down it is the same jump, only longer,
+ * larger, and with a while of hanging there. `part` goes from 0 to 1, and past
+ * it on the ground.
+ */
 export function poseLeap(actor: Actor,part: number,light: number) {
-  if (light<.05 || part<=0 || part>=1) return;
-  const push=(1-rise(.1,.34,part))*light, hang=rise(.12,.4,part)*(1-rise(.68,.96,part))*light, reach=rise(.7,.95,part)*light;
+  if (part<=0 || part>=1) return;
+  // The first moment is still the pose they jumped from, and the last is already the one they stand in.
+  const much=(.86+.14*light)*rise(0,.15-.08*light,part)*(1-rise(.93,1,part));
+  const push=(1-rise(.1,.34,part))*much, hang=rise(.12,.4,part)*(1-rise(.68,.96,part))*much, reach=rise(.7,.95,part)*much;
   swing(actor,.2*push+.1*hang-.08*reach,actor.group.rotation.y,0,new THREE.Vector3(0,1,0));
   const body=limbs(actor);
   if (!body) return;
   tilt(body.neck,new THREE.Vector3(1,0,0).applyQuaternion(actor.group.quaternion),-.2*push-.1*hang);
   // One leg pushes longest, both fold and float, and both reach down for the ground.
   legsTo(actor,body,side=>[side>0 ? -.45*push+.75*hang+.35*reach : .7*push+.35*hang+.2*reach,side>0 ? .1*push+1.15*hang+.3*reach : .9*push+.8*hang+.2*reach,(side>0 ? .75 : .3)*push+.5*hang-.15*reach]);
-  const wide=.32+.34*hang+.14*reach, high=.95+.5*push+.42*hang+.2*reach;
-  if (push+hang+reach<=.15) return;
-  const hands=([["L",1],["R",-1]] as const).map(([side,s])=>gripAt(actor,side,new THREE.Vector3(s*wide,high+.1*s*push,.28+.2*push-.12*hang)));
+  const wide=.32+.34*hang+.14*reach, high=.95+.5*push+.42*hang+.2*reach, holds=Math.min(1,2.4*(push+hang+reach));
+  const hands=([["L",1],["R",-1]] as const).map(([side,s])=>reachFor(actor,side,new THREE.Vector3(s*wide,high+.1*s*push,.28+.2*push-.12*hang),holds));
   // Whatever is in the right hand goes where that goes. A stick hangs from it, and its foot trails.
   if (actor.tool?.name!=="staff") return;
-  actor.tool.position.lerp(hands[1]!,Math.min(1,(push+hang+reach)*2));
-  actor.tool.quaternion.slerp(new THREE.Quaternion().setFromEuler(new THREE.Euler(.25+.3*push,0,-.12*hang)),Math.min(1,push+hang));
+  actor.tool.position.lerp(hands[1]!,holds);
+  actor.tool.quaternion.slerp(new THREE.Quaternion().setFromEuler(new THREE.Euler(.25+.3*push,0,-.12*hang)),holds);
+}
+
+/** Where a hand holds something, as `gripAt` has it. */
+const PALM=new THREE.Vector3(.084,.028,0);
+/** Move a hand part of the way from where it is, from 0 to 1, so that it neither leaves nor comes back all at once. */
+function reachFor(actor: Actor,side: "L" | "R",to: THREE.Vector3,share: number) {
+  const hand=actor.group.getObjectByName(`Bip01_${side}_Hand`);
+  if (hand) to.lerpVectors(actor.group.worldToLocal(hand.localToWorld(PALM.clone())),to,share);
+  return gripAt(actor,side,to);
 }
 
 // ---- A snake ----

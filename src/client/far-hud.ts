@@ -17,6 +17,7 @@ import { keyed } from "./keys.ts";
 import { called } from "./names.ts";
 import { directionArrow } from "./navigation.ts";
 import { toLine } from "./worlds/painter.ts";
+import { drawOn } from "./draw-on.ts";
 
 interface Tools {
   send(message: ToTrail): void;
@@ -260,7 +261,7 @@ export function drawRealm(canvas: HTMLCanvasElement,world: Realm,you: You,known:
   const scale=1280/Math.max(right-left,1);
   canvas.width=1280;
   canvas.height=Math.max(320,Math.min(1100,(low-top)*scale));
-  const ctx=canvas.getContext("2d")!, x=(value: number)=>(value-left)*scale, z=(value: number)=>(value-top)*scale;
+  const ctx=drawOn(canvas), x=(value: number)=>(value-left)*scale, z=(value: number)=>(value-top)*scale;
   ctx.fillStyle="#17211f";
   ctx.fillRect(0,0,canvas.width,canvas.height);
   ctx.strokeStyle="#ddc599";

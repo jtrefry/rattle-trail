@@ -15,6 +15,7 @@ import { mossy } from "./land.ts";
 import { frog } from "./life.ts";
 import { bunch, early, isFrozen, LAKE, lakeward, phone, season, X } from "./seasons.ts";
 import { steam } from "./steam.ts";
+import { drawOn } from "../../draw-on.ts";
 
 const WOOD=0x6b4e38, STONE=0x7b8088;
 
@@ -118,7 +119,7 @@ function signature({group,height,sound}: Stage) {
     const {you,view}=now, name=like((mine ? you.name : view.hikers?.find(one=>Math.hypot(one.x-x,one.z-z)<12)?.name ?? you.name).slice(0,14));
     const canvas=document.createElement("canvas");
     canvas.width=2048; canvas.height=720;
-    const pen=canvas.getContext("2d")!;
+    const pen=drawOn(canvas);
     pen.lineCap=pen.lineJoin="round";
     pen.font='italic 400 340px "Snell Roundhand","Apple Chancery","Segoe Script","Brush Script MT","URW Chancery L","Comic Sans MS",cursive';
     const fit=Math.min(1.5,1720/pen.measureText(name).width);

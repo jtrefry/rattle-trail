@@ -8,6 +8,7 @@ import { cord, loft, mirrored } from "../loft.ts";
 import type { Ring } from "../loft.ts";
 import { speck } from "../painter.ts";
 import { matte, put, weld } from "../props.ts";
+import { drawOn } from "../../draw-on.ts";
 
 export const RED=0xb0322b, CREAM=0xeadfc6;
 /** The yarns she has used, red first. */
@@ -20,7 +21,7 @@ let sheet: { map: THREE.Texture; bumpMap: THREE.Texture } | null=null;
 function stitches() {
   if (sheet) return sheet;
   const side=256, step=side/8, paint=(bumps: boolean)=>{
-    const canvas=document.createElement("canvas"), ink=canvas.getContext("2d")!;
+    const canvas=document.createElement("canvas"), ink=drawOn(canvas);
     canvas.width=canvas.height=side;
     ink.fillStyle=bumps ? "#000" : "#6d6d6d";
     ink.fillRect(0,0,side,side);

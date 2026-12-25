@@ -12,6 +12,7 @@ import { hang, lean, pinned, reach, whereIs } from "./limbs.ts";
 import type { Noise } from "./body-audio.ts";
 import type { Puffs } from "./puffs.ts";
 import type { Patient } from "./troubles.ts";
+import { drawOn } from "./draw-on.ts";
 
 const V=THREE.Vector3, {smoothstep,clamp,lerp}=THREE.MathUtils;
 /** As in `server/src/game/health.rt`. */
@@ -349,7 +350,7 @@ function createExtraShadow(scene: THREE.Scene,ground: (x: number,z: number) => n
     mesh.frustumCulled=false;
     mesh.renderOrder=2;
     scene.add(mesh);
-    return {mesh,pen:canvas.getContext("2d")!,now:{hop:0,sit:0,arms:[.2,.2],elbows:[.1,.1],legs:.12,nod:0} as Paper};
+    return {mesh,pen:drawOn(canvas),now:{hop:0,sit:0,arms:[.2,.2],elbows:[.1,.1],legs:.12,nod:0} as Paper};
   }
 
   /** Draw a person of paper, with their feet in the middle of the picture. */

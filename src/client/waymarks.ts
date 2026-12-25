@@ -5,6 +5,7 @@ import * as THREE from "three";
 import { STARTS, FINISHES, SIGNS } from "../layout.ts";
 import type { Point } from "../layout.ts";
 import type { Ground } from "./actor.ts";
+import { drawOn } from "./draw-on.ts";
 
 let planks: THREE.MeshStandardMaterial | undefined;
 /** The back of a board: three planks, and the nails that somebody hit from the other side. */
@@ -13,7 +14,7 @@ function bareWood() {
   const canvas = document.createElement("canvas"), wide = 512, high = 128;
   canvas.width = wide;
   canvas.height = high;
-  const ctx = canvas.getContext("2d")!;
+  const ctx = drawOn(canvas);
   for (let plank=0;plank<3;plank++) {
     const top = plank*high/3;
     ctx.fillStyle = ["#7d5a3c","#8a6545","#735136"][plank]!;
@@ -41,7 +42,7 @@ export function signFace(text: string, width: number) {
   const canvas = document.createElement("canvas");
   canvas.width = 768;
   canvas.height = 160;
-  const ctx = canvas.getContext("2d")!;
+  const ctx = drawOn(canvas);
   ctx.fillStyle = "#2c3022";
   ctx.fillRect(0,0,768,160);
   ctx.strokeStyle = "#ebc28b";

@@ -18,10 +18,13 @@ export const trailTime=() => Date.now()+ahead;
 /**
  * Catch up with what this view says has happened already. A browser that was
  * busy when it was told the time has a clock that is late by as long, and a
- * hat would be tipped, and back in its pack, before it seemed to begin.
+ * hat would be tipped, and back in its pack, before it seemed to begin. A jump
+ * takes `jumps` milliseconds here, and the trail only says when it ends.
  */
-export function catchUp(view: Pick<View, "you" | "hikers">) {
-  for (const {says,rolledAt,morphedAt,heavedAt,health} of [view.you,...view.hikers])
-    for (const at of [says?.at,rolledAt,morphedAt,heavedAt,health?.sip?.at,health?.care?.since,health?.coughedAt])
+export function catchUp(view: Pick<View, "you" | "hikers">,jumps: number) {
+  for (const one of [view.you,...view.hikers]) {
+    const {says,rolledAt,morphedAt,heavedAt,health}=one, hops=one.jumping && !("role" in one && one.role==="snake");
+    for (const at of [says?.at,rolledAt,morphedAt,heavedAt,health?.sip?.at,health?.care?.since,health?.coughedAt,hops && one.jumpUntil-jumps])
       if (at) ahead=Math.max(ahead,at-Date.now());
+  }
 }

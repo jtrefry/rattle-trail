@@ -7,6 +7,7 @@ import * as THREE from "three";
 import type { Limbs } from "./limbs.ts";
 import { hang, pinned } from "./limbs.ts";
 import { biteSpot } from "./marks.ts";
+import { drawOn } from "./draw-on.ts";
 
 /** A picture made here, once. */
 function woven(wide: number,high: number,draw: (pen: CanvasRenderingContext2D) => void) {
@@ -15,7 +16,7 @@ function woven(wide: number,high: number,draw: (pen: CanvasRenderingContext2D) =
     if (made) return made;
     const canvas=document.createElement("canvas");
     canvas.width=wide; canvas.height=high;
-    draw(canvas.getContext("2d")!);
+    draw(drawOn(canvas));
     made=new THREE.CanvasTexture(canvas);
     made.colorSpace=THREE.SRGBColorSpace;
     made.wrapS=made.wrapT=THREE.RepeatWrapping;

@@ -39,6 +39,7 @@ import { createGroundWaves } from "./ground-wave.ts";
 import { createPuffs } from "./puffs.ts";
 import { createSips, ownTime } from "./sips.ts";
 import { makeSpare } from "./spare.ts";
+import { makeThrift, settle } from "./thrift.ts";
 import { atTheRope, atTheWall, createGear, fit, pulling, strip } from "./gear/wear.ts";
 import type { Worn } from "./gear/wear.ts";
 import { createTroubles } from "./troubles.ts";
@@ -76,6 +77,7 @@ import { VALLEY_KEEPERS } from "./worlds/valley/grove.ts";
 import { buildStall } from "./worlds/valley/stall.ts";
 import { climber, leapt } from "./height.ts";
 import { makeLook, poseHang, stepIn, stepOff } from "./company.ts";
+import { mendWhenBack } from "./lost.ts";
 import type { Going, Seat } from "./company.ts";
 import { branchAt, carrySail, follower, letFall, lightness, openAir, poseCarrier, poseClimber, poseFloat, poseFlyer, poseGlider, poseLeap, poseRoll, settleGlider, slingSail } from "./glide.ts";
 import type { Glider, Sail, Sky } from "./glide.ts";
@@ -84,6 +86,7 @@ import { makeHoses } from "./hose.ts";
 import type { Actor } from "./actor.ts";
 import { drawLeft } from "./left.ts";
 import type { SnakePose } from "./snake.ts";
+import { drawOn } from "./draw-on.ts";
 
 /** What is drawn: the player, and what they see. */
 export interface State {
@@ -195,15 +198,22 @@ interface Bodies {
 /** How far the view from behind can tilt up, in radians. */
 const LOOK_UP = -0.9;
 
+/** Draw on a canvas, or say in simple words that this browser cannot. */
+function drawer(options: THREE.WebGLRendererParameters) {
+  try { return new THREE.WebGLRenderer(options); }
+  catch { throw new Error("This browser cannot draw the trail right now. Close a few other pages, and try again."); }
+}
+
 /** `sound` is for what the worlds do by themselves, and `home` is what stands here for a story, if there is a way to the others. */
 export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(what: Noise, gain: number, pan: number, female: boolean): void }, home: Home | null) {
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+  const renderer = drawer({ canvas, antialias: true });
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.08;
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.4));
+  const thrift = makeThrift(renderer);
 
   const scene = new THREE.Scene();
   scene.fog = new THREE.Fog(0xb7c9b4, 28, 92);
@@ -226,6 +236,7 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(wha
   scene.add(ambient);
 
   const forest = createForest(scene, renderer);
+  mendWhenBack(canvas,scene,forest.shine);
   const gear=riverGear(forest.surface,groundHeight) as RiverGear;
   const prey=preyIn(scene,groundHeight);
   gear.floor=floorHeight;
@@ -240,7 +251,9 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(wha
       vertexShader:"varying vec2 v; void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
       fragmentShader:"uniform float dark;varying vec2 v; void main(){gl_FragColor=vec4(.03,.015,.01,dark*(1.-smoothstep(.0,.48,length(v-.5))));}",
     }));
-  shadow.rotation.x = -Math.PI/2;
+  const lies = new THREE.Vector3(0,0,1), slope = new THREE.Vector3();
+  /** How much the ground climbs over a meter. The edge of a porch or of a shelf is no slope. */
+  const climbs = (low: number, high: number) => Math.abs(high-low) > .5 ? 0 : high-low;
   scene.add(shadow);
   const torch = torchModel();
   const flame = new THREE.Color(0xffb454), fire = new THREE.PointLight(flame,0,14,1.6);
@@ -472,6 +485,7 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(wha
     if (canvas.width !== Math.floor(width * renderer.getPixelRatio()) || canvas.height !== Math.floor(height * renderer.getPixelRatio())) {
       renderer.setSize(width, height, false);
     }
+    thrift();
     const aspect = width / Math.max(height, 1);
     if (camera.aspect !== aspect) {
       camera.aspect = aspect;
@@ -574,6 +588,10 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(wha
     // On a ledge it lies on the shelf.
     const shelf=self?.shelf ?? 0, over=Math.max(0,(self?.up ?? 0)-shelf);
     shadow.position.set(focusX,floorHeight(focusX,focusZ)+shelf+0.027,focusZ);
+    // Lying flat on a slope, one half of it would be in the ground.
+    if (shelf) slope.set(0,1,0);
+    else slope.set(-climbs(floorHeight(focusX-.5,focusZ),floorHeight(focusX+.5,focusZ)),1,-climbs(floorHeight(focusX,focusZ-.5),floorHeight(focusX,focusZ+.5)));
+    shadow.quaternion.setFromUnitVectors(lies,slope.normalize());
     // It spreads and fades under somebody who leaves the ground.
     shadow.scale.setScalar(1+Math.min(3,over)*.7);
     (shadow.material as THREE.ShaderMaterial).uniforms.dark!.value=.54/(1+over**2);
@@ -1175,12 +1193,12 @@ function syncActors(scene: THREE.Scene, actors: Actors, avatars: Avatars, clips:
       actor.idle.setEffectiveWeight(1-actor.stride);
       actor.walk.setEffectiveWeight(actor.stride*(1-actor.sprint));
       actor.run!.setEffectiveWeight(actor.stride*actor.sprint);
-      // In step with a slow creature, the steps are slow too.
-      actor.mixer!.timeScale = (led != null ? THREE.MathUtils.clamp(led/1.5,.3,1) : water === "swim" ? .55 : water === "wade" ? .7 : 1)*sips.pace(person as Patient,me);
+      // In step with a slow creature, the steps are slow too. In the air there is nothing to step on, so a stride is held until the ground comes.
+      actor.mixer!.timeScale = (led != null ? THREE.MathUtils.clamp(led/1.5,.3,1) : water === "swim" ? .55 : water === "wade" ? .7 : person.jumping ? .22 : 1)*sips.pace(person as Patient,me);
       actor.mixer!.update(dt);
       const since=frame-(actor.touched ?? -9), eased=(leapt(person)-1)*2.2, light=lightness(underfoot.gravity);
       // Knees give a little when somebody comes down from high up.
-      const soft=Math.max(since<.7 ? .75*Math.sin(Math.PI*since/.7) : 0,eased>0 && eased<1 ? .55*light*Math.sin(Math.PI*eased) : 0);
+      const soft=Math.max(since<.7 ? .75*Math.sin(Math.PI*since/.7) : 0,eased>0 && eased<1 ? (.36+.19*light)*Math.sin(Math.PI*eased) : 0);
       actor.crouch = approach(actor.crouch || 0,(person.stance === "crouch" || winded(person) || troubles.kneels(person as Patient)) && water !== "swim" ? 1 : sky ? 0 : Math.max(soft,pulling(person,actor.group.position) ? .3 : 0),dt,.09);
       poseCrouch(actor);
       showStagger(actor,person,trailTime(),reduceMotion);
@@ -1521,7 +1539,7 @@ function makeActor(person: Partial<Person>, avatars: Avatars, clips: Clips, carr
 }
 
 export async function createPreview(canvas: HTMLCanvasElement) {
-  const renderer = new THREE.WebGLRenderer({ canvas, alpha:true, antialias:true });
+  const renderer = drawer({ canvas, alpha:true, antialias:true });
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(32, 1, 0.05, 12);
   camera.position.set(0, 1.08, 3.75);
@@ -1537,12 +1555,14 @@ export async function createPreview(canvas: HTMLCanvasElement) {
   function draw() {
     if (!canvas.clientWidth || !actor) return;
     renderer.setSize(canvas.clientWidth * 2, canvas.clientHeight * 2, false);
+    settle(renderer);
     camera.aspect = canvas.clientWidth / canvas.clientHeight;
     camera.updateProjectionMatrix();
     actor.group.rotation.y = angle;
     renderer.render(scene, camera);
   }
   new ResizeObserver(draw).observe(canvas);
+  canvas.addEventListener("webglcontextrestored",draw);
   canvas.onpointerdown = event => canvas.setPointerCapture(event.pointerId);
   canvas.onpointermove = event => {
     if (canvas.hasPointerCapture(event.pointerId)) {
@@ -1639,7 +1659,7 @@ function snakeHeadSkin(bodyColor: THREE.Color, markColor: THREE.Color, bellyColo
   const canvas = document.createElement("canvas");
   canvas.width = 512;
   canvas.height = 256;
-  const ctx = canvas.getContext("2d")!;
+  const ctx = drawOn(canvas);
   ctx.fillStyle = `#${bodyColor.getHexString()}`;
   ctx.fillRect(0, 0, 512, 256);
   ctx.fillStyle = `#${bellyColor.getHexString()}`;
@@ -1928,7 +1948,7 @@ function snakeSkin(bodyColor: THREE.Color, markColor: THREE.Color, bellyColor: T
   const canvas = document.createElement("canvas");
   canvas.width = 512;
   canvas.height = 1024;
-  const ctx = canvas.getContext("2d")!;
+  const ctx = drawOn(canvas);
   ctx.fillStyle = `#${bodyColor.getHexString()}`;
   ctx.fillRect(0, 0, 512, 1024);
   const scaleLight = bodyColor.clone().offsetHSL(0, 0.03, 0.1);

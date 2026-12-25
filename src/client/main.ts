@@ -33,6 +33,7 @@ import { patterns, six } from "./book/patterns.ts";
 import { share } from "./book/words.ts";
 import { addSnakes } from "./book/snakes.ts";
 import { setupLegend } from "./legend.ts";
+import { sayWhileLost } from "./lost.ts";
 import { setupGuide } from "./guide.ts";
 import { setupSights } from "./sights.ts";
 import { makeSpare } from "./spare.ts";
@@ -47,6 +48,8 @@ import { directionArrow, updateCompass, drawMap, drawPlayer, recordSurvey } from
 import { drawRealm, setupFar } from "./far-hud.ts";
 import { makeSteps } from "./company.ts";
 import { PAINTERS } from "./worlds/index.ts";
+import { underfoot } from "./worlds/painter.ts";
+import { JUMP_MS } from "./height.ts";
 import { catchUp, setClock, trailTime } from "./clock.ts";
 import { hearLasting } from "./lasting.ts";
 import { hearVoice, setupVoices } from "./voices.ts";
@@ -455,6 +458,8 @@ $("leave").onclick = () => {
 };
 for (const [here,there] of [["menu-morph","morph-btn"],["menu-leave","leave"]] as const) $(here).onclick=()=>{ $("menu").close(); $(there).click(); };
 $("stay").onclick=()=>$("depart").close();
+sayWhileLost(canvas,$("dark"),$("dark-soon"),$("dark-long"));
+$("dark-reload").onclick=()=>location.reload();
 $("depart-confirm").onclick=()=>returnToCamp();
 for (const type of ["staff","sweep","kin"] as const) $(type).onclick=()=>send({type});
 $("again").onclick = () => returnToCamp();
@@ -869,7 +874,12 @@ function hear(data: ToPlayer) {
     you = { id: data.id } as You;
     gate.hidden = true;
     play.hidden = false;
-    if (!world) world = createWorld(canvas,audio,home);
+    try { world ||= createWorld(canvas,audio,home); }
+    catch (error) {
+      console.error(error);
+      returnToCamp((error as Error).message);
+      return;
+    }
     you.role = role;
     setView("follow");
     if(data.cabinDrill) world.faceMine();
@@ -1015,7 +1025,7 @@ function applyView(data: View) {
   if (role==="snake" && data.signal?.fresh && !view.signal?.fresh && world)
     audio.rattle(null,world.yaw(),true);
   you = data.you;
-  catchUp(data);
+  catchUp(data,JUMP_MS/underfoot.gravity);
   if (changed) takeForm(you);
   // The first view, or another form.
   if (previous?.x===undefined || changed || previous.snake?.id!==you.snake?.id) rememberForm(you.snake?.id);

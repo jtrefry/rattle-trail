@@ -8,6 +8,7 @@ import { limb, lump, matte, put } from "../worlds/props.ts";
 import { counter, flock, pillar, sparks } from "./stage.ts";
 import type { Maker } from "./stage.ts";
 import { oneSided } from "../worlds/ink.ts";
+import { drawOn } from "../draw-on.ts";
 
 /** How high the bag hangs, and how long a letter takes from there, in milliseconds. */
 const HIGH=30, FALLS=5000;
@@ -16,7 +17,7 @@ let front: THREE.CanvasTexture | null=null;
 /** Striped round the edge, for the post that goes by air. All of it does. */
 function envelope() {
   if (!front) {
-    const canvas=document.createElement("canvas"), pen=canvas.getContext("2d")!;
+    const canvas=document.createElement("canvas"), pen=drawOn(canvas);
     canvas.width=256; canvas.height=168;
     pen.fillStyle="#f6eeda"; pen.fillRect(0,0,256,168);
     for (let i=0;i<40;i++) {

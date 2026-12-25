@@ -3,7 +3,8 @@
 
 // The game's own picture with hikers in it, and no server. `openStage` opens
 // this page for `company:true`. A test sends somebody to a far world and back
-// here, and counts what the graphics card still holds.
+// here, and counts what the graphics card still holds and what it draws. It
+// can also take the card away, as a driver does that starts again.
 import type { State } from "../../src/client/world.ts";
 import type { Hiker, There } from "../../src/client/api.ts";
 
@@ -12,23 +13,65 @@ const pictures=new Set<WebGLTexture>(), {createTexture,deleteTexture}=WebGL2Rend
 WebGL2RenderingContext.prototype.createTexture=function() { const one=createTexture.call(this); pictures.add(one); return one; };
 WebGL2RenderingContext.prototype.deleteTexture=function(one) { if (one) pictures.delete(one); deleteTexture.call(this,one); };
 
+/** How often the card was asked to draw something. */
+let calls=0;
+for (const name of ["drawArrays","drawElements","drawArraysInstanced","drawElementsInstanced"] as const) {
+  const draw=WebGL2RenderingContext.prototype[name] as (...how: number[])=>void;
+  WebGL2RenderingContext.prototype[name]=function(this: WebGL2RenderingContext,...how: number[]) { calls++; draw.apply(this,how); };
+}
+
+// With smooth edges, some cards lose the color of a thing now and then while
+// they are busy: it is there, in the color of the sky, for one picture. A test
+// that compares pictures cannot have that.
+const {getContext}=HTMLCanvasElement.prototype;
+HTMLCanvasElement.prototype.getContext=function(this: HTMLCanvasElement,kind: string,how?: object) { return getContext.call(this,kind,kind==="webgl2" ? {...how,antialias:false} : how); } as typeof getContext;
+
 const { createWorld } = await import("../../src/client/world.ts");
-const world=createWorld(document.querySelector("canvas")!,{tone() {},rustle() {},shake() {},play() {},hush() {},body() {}} as unknown as Parameters<typeof createWorld>[1],null);
+const canvas=document.querySelector("canvas")!;
+const world=createWorld(canvas,{tone() {},rustle() {},shake() {},play() {},hush() {},body() {}} as unknown as Parameters<typeof createWorld>[1],null);
 const BODIES=["Male_Adult_01","Female_Adult_01","Gardener_Male_01","Female_Adult_02"];
 const LOOK={height:100,skin:"#b98263",hair:"#2f241d",shirt:"#7a5a3c",pants:"#4a4a42",boots:"#3a2a20",pack:"#5c6b48"};
 const common={stance:"stand",water:null,sprinting:false,jumping:false,jumpUntil:0,bites:0,flungAt:0,pick:false,miningUntil:0};
-const there=(id: string)=>({id,phase:0,dials:[-200,-300,140],creatures:world.realm()?.creatures.map(()=>[0,1e5,0]) ?? [],full:[],scenes:[],known:[],marks:[],acts:[],ropes:[],caches:[],wind:[0,0],haven:false} as unknown as There);
+/** What a world works out from its clock: a calm hour by day. */
+const DIALS: Record<string, number[]>={vesper:[0,-220,220],umbra:[0,.4,1],hither:[.6,.35],yon:[.6,.35]};
+/** Every creature is out of sight, or beside the player. */
+const there=(id: string,beside: [number, number] | null=null)=>({id,phase:.3,dials:DIALS[id] ?? [0,0,0],creatures:world.realm()?.creatures.map(()=>beside ? [...beside,0] : [0,1e5,0]) ?? [],full:[],scenes:[],known:[],marks:[],acts:[],ropes:[],caches:[],wind:[0,0],haven:false} as unknown as There);
 
 const company={
   /** Go to a far world, or home with null. True once it can be drawn. */
   enter(id: string | null) { const you={...common,id:"me",x:0,z:0,there:id ? there(id) : null}; world.enter(you as never); return Boolean(world.realm()) || !id; },
-  /** Draw one moment, with this many hikers near. */
-  draw(id: string | null,x: number,z: number,many: number) {
+  /** Draw one moment, with this many hikers near. The player may go along with the first creature. */
+  draw(id: string | null,x: number,z: number,many: number,along=false) {
+    calls=0;
+    // Whoever goes along looks where the creature goes. Everybody else looks east.
+    if (!along) world.faceEast();
     const hikers=Array.from({length:many},(_,i)=>({...common,id:`${id}-${i}`,name:"",x:x+2*i-many,z:z+3,facingX:0,facingZ:1,look:{...LOOK,body:BODIES[i%BODIES.length]!}} as unknown as Hiker));
-    const you={...common,id:"me",name:"",role:"hiker",x,z,facingX:0,facingZ:1,look:{...LOOK,body:BODIES[0]!},there:id ? there(id) : null,snake:null,gear:[],collected:[],strikes:{},kit:{hand:"",cuts:0,tools:false,flax:false,rod:false,busy:0,fedUntil:0},guide:{owned:[],earned:[],clues:[],hints:{},pressure:1}};
+    const you={...common,id:"me",name:"",role:"hiker",x,z,facingX:0,facingZ:1,look:{...LOOK,body:BODIES[0]!},there:id ? there(id,along ? [x+2,z] : null) : null,along:along ? {ride:0,place:0} : null,snake:null,gear:[],collected:[],strikes:{},kit:{hand:"",cuts:0,tools:false,flax:false,rod:false,busy:0,fedUntil:0},guide:{owned:[],earned:[],clues:[],hints:{},pressure:1}};
     world.render({you,view:{type:"view",you,day:.4,hikers,snakes:[],newborns:[],gems:[],food:[],fish:[],tracks:[],dust:[],playing:{hikers:1+many,snakes:0}}} as unknown as State);
   },
   pictures:()=>pictures.size,
+  /** What was asked of the card for the last picture, and that picture as 12 by 8 patches of light, from 0 to 255. Call it right after `draw`. */
+  seen() {
+    const small=document.createElement("canvas"), pen=small.getContext("2d",{willReadFrequently:true})!;
+    small.width=12; small.height=8;
+    pen.imageSmoothingQuality="high";
+    // On a busy card, a copy may otherwise be taken before the picture is done.
+    canvas.getContext("webgl2")!.finish();
+    pen.drawImage(canvas,0,0,12,8);
+    const {data}=pen.getImageData(0,0,12,8);
+    return {calls,light:Array.from({length:96},(_,i)=>Math.round((data[4*i]!+data[4*i+1]!+data[4*i+2]!)/3))};
+  },
+  /** Take the graphics card away for a moment, and give it back. It happens while nobody looks: otherwise the second time the trail would ask for less. */
+  lose:()=>new Promise<void>(done=>{
+    const card=(canvas.getContext("webgl2")!).getExtension("WEBGL_lose_context")!;
+    Object.defineProperty(document,"hidden",{value:true,configurable:true});
+    canvas.addEventListener("webglcontextlost",()=>{
+      Reflect.deleteProperty(document,"hidden");
+      setTimeout(()=>card.restoreContext(),100);
+    },{once:true});
+    canvas.addEventListener("webglcontextrestored",()=>setTimeout(done,0),{once:true});
+    card.loseContext();
+  }),
 };
 export type Company=typeof company;
 Object.assign(window,{company});

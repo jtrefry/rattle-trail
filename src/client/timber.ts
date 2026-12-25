@@ -3,6 +3,7 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { mulberry32 } from "./maps.ts";
+import { drawOn } from "./draw-on.ts";
 
 // Broad strips of weathered pine. Bend the long grain around the knots
 // before cutting a different strip for each timber. UVs stay inside the sheet.
@@ -12,7 +13,7 @@ function lumber(end: boolean) {
   const canvas=document.createElement("canvas");
   canvas.width=w;
   canvas.height=h;
-  const ctx=canvas.getContext("2d")!;
+  const ctx=drawOn(canvas);
   const image=ctx.createImageData(w,h);
   const knots=Array.from({length:35},()=>({
     x:rand()*w, y:rand()*h, radius:6+rand()*12, lean:rand()*.34-.17,

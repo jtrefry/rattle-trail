@@ -6,6 +6,7 @@
 // snake has a smooth ring and a heart above it.
 import * as THREE from "three";
 import type { Ground } from "./actor.ts";
+import { drawOn } from "./draw-on.ts";
 
 /** How close a player must be to claim. The server allows a little more to some. */
 export const CLAIM = { hiker: 3, snake: 3.25 };
@@ -91,7 +92,7 @@ function heartTexture() {
   if (heartMap) return heartMap;
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 128;
-  const pen = canvas.getContext("2d")!;
+  const pen = drawOn(canvas);
   pen.beginPath();
   pen.moveTo(64,112);
   pen.bezierCurveTo(-18,58,14,4,64,38);

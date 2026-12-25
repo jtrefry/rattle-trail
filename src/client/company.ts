@@ -174,6 +174,10 @@ const GIFTS: Record<string, string>={shade:"shade",warmth:"warmth",air:"clean ai
 const STEP_IN=3.4;
 /** Seconds to be taken up into the air, and to be on their own way again after it. */
 const LIFTED=3.4, FREE=1.1;
+/** Nobody takes longer than this to step into their place or out of it, in seconds, however far a slow page fell behind. */
+const LONGEST=2;
+/** Whoever is further than this from where they were drawn, in meters, has not walked. They went through a ring, or fainted and woke up at home. A creature that is drawn late is never this far off. */
+const AWAY=60;
 
 /** What is remembered of somebody who goes along, or has just stopped. */
 export interface Going {
@@ -210,6 +214,8 @@ const goal=new THREE.Vector3();
  */
 export function stepIn(actor: Goer,seat: Seat | null,ground: (x: number,z: number) => number,dt: number): number | null {
   const {position,rotation}=actor.group;
+  // From there it is thousands of meters to the valley. Nobody walks them, so nobody is drawn on the way.
+  if (actor.going && Math.hypot(position.x-actor.going.drawn.x,position.z-actor.going.drawn.z)>AWAY) actor.going=null;
   if (!seat && !actor.going) return null;
   const hangs=seat?.lean!=null, up=actor.up ?? 0;
   const going=actor.going ??= {base:new THREE.Vector3(),drawn:new THREE.Vector3(position.x,up,position.z),from:new THREE.Vector3(),left:0,rate:1,eases:false,with:false,hang:0,sink:0,slung:0,lean:0};
@@ -221,7 +227,7 @@ export function stepIn(actor: Goer,seat: Seat | null,ground: (x: number,z: numbe
     going.from.copy(going.drawn).sub(goal);
     going.left=1;
     going.eases=hangs || going.hang>.1;
-    going.rate=hangs ? 1/LIFTED : going.eases ? 1/FREE : STEP_IN/Math.max(.05,going.from.length());
+    going.rate=hangs ? 1/LIFTED : going.eases ? 1/FREE : Math.max(1/LONGEST,STEP_IN/Math.max(.05,going.from.length()));
     going.with=Boolean(seat);
   }
   going.left=Math.max(0,going.left-going.rate*dt);

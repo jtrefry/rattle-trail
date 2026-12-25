@@ -12,6 +12,15 @@ use crate::game::talk::PHRASES;
 pub fn play(page: &mut Html) {
     page.element("section", &[("id", "play"), ("hidden", "")], |section| {
         section.element_text("canvas", &[("id", "trail"), ("aria-label", "Rattle Trail wilderness")], "");
+        section.element("div", &[("id", "dark"), ("role", "status"), ("hidden", "")], |part| {
+            part.element_text("strong", &[], "The picture has gone out.");
+            part.element_text("span", &[("id", "dark-soon")], "The trail is still there. The light is on its way back.");
+            part.element("div", &[("id", "dark-long"), ("hidden", "")], |part| {
+                part.element_text("span", &[("id", "dark-far")], "It is a slow light. Load the page again, and you stand where you stood.");
+                part.element_text("span", &[("id", "dark-near")], "It is a slow light. Loading the page again is quicker, but you start over, and what you found stays on the trail.");
+                part.element_text("button", &[("type", "button"), ("id", "dark-reload")], "Load again");
+            });
+        });
         // Bubbles over hikers. The same words are in the log beside them.
         section.element_text("div", &[("id", "speech"), ("aria-hidden", "true")], "");
         readout(section);

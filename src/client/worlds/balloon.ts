@@ -3,11 +3,12 @@
 
 // What somebody says out loud in a scene, over their head, for everybody to read.
 import * as THREE from "three";
+import { drawOn } from "../draw-on.ts";
 
 function page(wide: number,tall: number,draw: (pen: CanvasRenderingContext2D) => void) {
   const canvas=document.createElement("canvas");
   canvas.width=wide; canvas.height=tall;
-  draw(canvas.getContext("2d")!);
+  draw(drawOn(canvas));
   const map=new THREE.CanvasTexture(canvas);
   map.colorSpace=THREE.SRGBColorSpace;
   map.anisotropy=8;
@@ -16,7 +17,7 @@ function page(wide: number,tall: number,draw: (pen: CanvasRenderingContext2D) =>
 
 /** `show` it over a point, from 0 to 1. Far away it grows, so that it can still be read, and close by it is small enough to see all of it. */
 export function balloon(parent: THREE.Object3D,text: string) {
-  const ruler=document.createElement("canvas").getContext("2d")!, font="600 62px system-ui,sans-serif";
+  const ruler=drawOn(document.createElement("canvas")), font="600 62px system-ui,sans-serif";
   ruler.font=font;
   const wide=Math.ceil(ruler.measureText(text).width)+92, middle=wide/2;
   const map=page(wide,160,pen=>{

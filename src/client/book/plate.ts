@@ -6,6 +6,7 @@
 // mouse, and by the arrow keys. All that pages share one, since a browser has
 // only so many canvases to draw a world on.
 import { make } from "../dom.ts";
+import { drawOn } from "../draw-on.ts";
 import type { Traits } from "../snake-skin.ts";
 import { snakeLookKey, snakeQuality } from "../snake.ts";
 import { journalWorker } from "../workers.ts";
@@ -102,7 +103,7 @@ export function createPlate() {
       if (hold.isConnected && ready) {
         const still=make("canvas");
         still.width=paper.width; still.height=paper.height;
-        still.getContext("2d")!.drawImage(paper,0,0);
+        drawOn(still).drawImage(paper,0,0);
         hold.replaceWith(make("div","specimen drawn","",still));
       }
       return [hold,make("p","caption",caption)];

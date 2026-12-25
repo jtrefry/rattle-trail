@@ -12,6 +12,7 @@ import { PAGES } from "./pages.ts";
 import { sleeper } from "./sleeper.ts";
 import { SWEEP, swept, WAVE, WIDE } from "./wave.ts";
 import { picture, write } from "../ink.ts";
+import { drawOn } from "../../draw-on.ts";
 
 /** One rack, in meters. */
 export const HIGH=2.7;
@@ -212,7 +213,7 @@ const plate={canvas:null as THREE.CanvasTexture | null,shows:"?"};
 function redraw(on: typeof screen,shows: string,draw: (pen: CanvasRenderingContext2D,wide: number,high: number)=>void) {
   if (!on.canvas || on.shows===shows) return;
   on.shows=shows;
-  const canvas=on.canvas.image as HTMLCanvasElement, pen=canvas.getContext("2d")!;
+  const canvas=on.canvas.image as HTMLCanvasElement, pen=drawOn(canvas);
   pen.clearRect(0,0,canvas.width,canvas.height);
   draw(pen,canvas.width,canvas.height);
   on.canvas.needsUpdate=true;

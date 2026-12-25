@@ -6,6 +6,7 @@
 import type { Body, Planet } from "../api.ts";
 import { along, places, ringAt, shaded } from "./sky.ts";
 import type { Point } from "./sky.ts";
+import { drawOn } from "../draw-on.ts";
 
 const TAU=2*Math.PI, PEN="#2b2317", SOFT="#5d4e36", RED="#96351d", PAPER="#f1e7cd";
 const clamp=(n: number,low: number,high: number)=>Math.max(low,Math.min(high,n));
@@ -25,7 +26,7 @@ interface View { time: number; looking: string; alone?: boolean }
 
 /** A system on a sheet of paper, seen the way `now` holds it. */
 export function orrery(planet: Planet,canvas: HTMLCanvasElement,now: Hold) {
-  const {system}=planet, middle=system.find(one=>!one.around) ?? system[0]!, pen=canvas.getContext("2d")!;
+  const {system}=planet, middle=system.find(one=>!one.around) ?? system[0]!, pen=drawOn(canvas);
   let wide=0, high=0, time=0, looking="";
   const holds=new Map(system.map(body=>[body.id,body]));
   /** How much of the map there is to see round a body, so that its own moons fit. */

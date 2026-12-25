@@ -6,6 +6,7 @@
 // itself wears are held only on Vesper, so this one is drawn here.
 import * as THREE from "three";
 import { noise, rise, speck } from "./painter.ts";
+import { drawOn } from "../draw-on.ts";
 
 /** Black cloth with ribs. It is thin at the edge, where the sun comes through. */
 let cloth: THREE.MeshStandardMaterial | null=null;
@@ -15,7 +16,7 @@ export function sailcloth(): THREE.MeshStandardMaterial {
   if (typeof document==="undefined") return cloth=new THREE.MeshStandardMaterial({color:0x1d1822,side:THREE.DoubleSide});
   const side=512, face=document.createElement("canvas"), thin=document.createElement("canvas");
   face.width=face.height=thin.width=thin.height=side;
-  const ink=face.getContext("2d")!, light=thin.getContext("2d")!;
+  const ink=drawOn(face), light=drawOn(thin);
   ink.fillStyle="#1d1822"; ink.fillRect(0,0,side,side);
   for (let i=0;i<5200;i++) {
     const x=side*speck(i,1), y=side*speck(i,2), shade=18+26*speck(i,3);

@@ -12,6 +12,7 @@ import { FAR_COMPANIONS } from "./worlds/index.ts";
 import type { Companion } from "./worlds/painter.ts";
 import { trailTime } from "./clock.ts";
 import type { Point } from "../layout.ts";
+import { drawOn } from "./draw-on.ts";
 
 /** Where someone is drawn, and which way they face. */
 type Placed = Point & { heading: number };
@@ -98,7 +99,7 @@ const disk=new THREE.CircleGeometry(1,40);
 function softDot() {
   const canvas=document.createElement("canvas");
   canvas.width=canvas.height=64;
-  const ctx=canvas.getContext("2d")!, fade=ctx.createRadialGradient(32,32,0,32,32,32);
+  const ctx=drawOn(canvas), fade=ctx.createRadialGradient(32,32,0,32,32,32);
   fade.addColorStop(0,"#fff");
   fade.addColorStop(.25,"#ffffffcc");
   fade.addColorStop(1,"#fff0");
@@ -400,7 +401,7 @@ export function thunderModel() {
   }
   const canvas=document.createElement("canvas");
   canvas.width=256; canvas.height=64;
-  const ctx=canvas.getContext("2d")!;
+  const ctx=drawOn(canvas);
   ctx.fillStyle="#6b4a30"; ctx.fillRect(0,0,256,64);
   for (const [color,r] of [["#e8c98c",27],["#2c1b12",22],["#93653a",11]] as const) {
     ctx.fillStyle=color;

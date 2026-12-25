@@ -22,7 +22,7 @@ import {
   inPond,
   onTrail,
 } from "../layout.ts";
-import { applyEnvironment, makeWorldMaps, mulberry32, standardSurface } from "./maps.ts";
+import { makeWorldMaps, mulberry32, skyLight, standardSurface } from "./maps.ts";
 
 import { createAnimal } from "procedural-animals";
 import { cellarRoom, trapdoor } from "./cellar.ts";
@@ -172,8 +172,7 @@ export function createForest(scene: THREE.Scene, renderer: THREE.WebGLRenderer) 
   let active: BuiltMine | undefined;
   const surface = new THREE.Group();
   scene.add(surface);
-  const env: Parameters<typeof applyEnvironment>[2] = { pmrem: null!, cube: null!, env: null! };
-  applyEnvironment(renderer, scene, env);
+  const sky = skyLight(renderer, scene);
 
   const terrain = buildTerrain(maps);
   surface.add(terrain);
@@ -197,6 +196,8 @@ export function createForest(scene: THREE.Scene, renderer: THREE.WebGLRenderer) 
     birds:state.wildlife.flock,
     cellar:cellarRoom(sawnPine(0xaf906e),standardSurface(maps.rock,{color:0x968d81})),
     get pickTarget() { return active?.group || terrain; },
+    /** Work out the light of the sky again, for a graphics card that has forgotten it. */
+    shine: sky.shine,
     surface,
     tick(frame: number) {
       tickForest(state, frame);
@@ -225,7 +226,7 @@ export function createForest(scene: THREE.Scene, renderer: THREE.WebGLRenderer) 
       state.fish=view.fish;
       const mine = mineAt(you.x);
       surface.visible = !mine && !you.there;
-      scene.background=mine ? scene.fog!.color : env.cube!;
+      scene.background=mine ? scene.fog!.color : sky.cube;
       if (mine && !depths.has(mine)) {
         const depth = buildMine(mine,maps,makeVein);
         depths.set(mine,depth);
