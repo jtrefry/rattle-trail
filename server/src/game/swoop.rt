@@ -1,0 +1,308 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+//! Wild snakes that come down through the air at whoever is below.
+//!
+//! One waits on a branch. It rattles for two seconds, lets go, and steers for
+//! the hiker with its rattle streaming behind. It can turn only slowly and can
+//! never climb, so the answer is to get higher, or out from under it. Once
+//! down it is a snake like any other, until it goes back to its tree.
+
+use super::balance::running;
+use super::glide::{fly, Flight, Wing, RATTLES_MS};
+use super::height::{Lift, OUT_OF_REACH};
+use super::state::{Actor, Game, Key, Player, Spot, Stance};
+use super::util::{dist, pt, Pt};
+use super::worlds::{of, Site};
+
+/// It comes 7 meters on for every 3 down, so this is as far as it gets for
+/// each meter of height. It goes for somebody who will be almost that far away:
+/// any nearer, and it could not turn tightly enough to come down on them.
+const REACHES: f64 = 7.0 / 3.0;
+const DOWN: f64 = 3.0;
+const NEAREST: f64 = 0.86;
+const FARTHEST: f64 = 0.96;
+/// Somebody almost as high as its branch is no use to it.
+const LEAST_DROP: f64 = 4.0;
+/// Up its own tree again, in meters a second.
+const CLIMBS: f64 = 1.5;
+/// How close it has to pass to bite.
+const TEETH: f64 = 1.2;
+/// It lies where it bit, or missed, for this long before it goes home.
+const SPENT_MS: f64 = 1500.0;
+
+/// What one step came to.
+pub enum Swoop {
+    /// Nothing more to do about this snake now.
+    Done,
+    Bit,
+    /// It is on the ground, where the usual rules take over, from here.
+    Down(Spot),
+}
+
+/// Which way a hiker is going, and how fast, in meters a second.
+fn going(player: &Player, now: f64) -> Pt {
+    let pace = match &player.b.flight {
+        Some(flight) => flight.ahead,
+        None if player.b.moved_at.map_or(true, |at| now - at > 300.0) => 0.0,
+        None if running(player.stride, now) => 5.4,
+        None => 3.4,
+    };
+    pt(player.b.face.x * pace, player.b.face.z * pace)
+}
+
+/// Where a snake that comes down through the air belongs.
+fn home(actor: &Actor) -> Option<&'static Spot> {
+    of(actor.b.at).site()?.land().dens.iter().find(|den| den.perch.is_some() && den.id == actor.spot.id)
+}
+
+impl Actor {
+    /// It is down. From here it is one more snake that gives chase.
+    fn land(&mut self, now: f64) {
+        self.b.flight = None;
+        self.b.lift = Lift::Ground;
+        self.b.stance = Stance::Coil;
+        self.b.rattled_at = Some(now);
+        self.spot.at = self.b.at;
+        self.spot.perch = None;
+        self.aim = None;
+    }
+
+    /// Crawl to the foot of its tree, go up, and out along the branch. True
+    /// once it is there.
+    fn climb_home(&mut self, now: f64) -> bool {
+        let Some(perch) = home(self).and_then(|den| den.perch) else { return true };
+        let dt = self.tick(now);
+        let up = self.b.up(now);
+        self.b.stance = Stance::Crawl;
+        self.b.moved_at = Some(now);
+        if up == 0.0 && dist(self.b.at, perch.foot) > 0.6 {
+            // Something may stand in its way for good.
+            let lost = now - self.b.rattled_at.unwrap_or(now) > 40_000.0;
+            return !self.steer(perch.foot, 3.5, dt) && lost;
+        }
+        let up = (up + CLIMBS * dt).min(perch.up);
+        self.b.lift = Lift::Held(up);
+        self.b.at = if up < perch.up { perch.foot } else { self.b.at };
+        self.b.face = pt(perch.tip.x - perch.foot.x, perch.tip.z - perch.foot.z);
+        let left = dist(self.b.at, perch.tip);
+        if up < perch.up || left < 0.1 {
+            return up >= perch.up;
+        }
+        let share = (CLIMBS * dt / left).min(1.0);
+        self.b.at = pt(self.b.at.x + (perch.tip.x - self.b.at.x) * share, self.b.at.z + (perch.tip.z - self.b.at.z) * share);
+        false
+    }
+}
+
+impl Game {
+    /// A snake that lives on a branch, and one hiker.
+    pub fn swoop(&mut self, key: Key, spot: &Spot) -> Swoop {
+        let now = self.now;
+        let (Some(player), Some(site), Some(perch)) = (self.player(key), of(spot.at).site(), spot.perch) else { return Swoop::Done };
+        let (at, up) = (player.b.at, player.b.up(now));
+        let high = site.ground(at) + up;
+        let going = going(player, now);
+        // Where they will be if they go on like this.
+        let ahead = |seconds: f64| pt(at.x + going.x * seconds, at.z + going.z * seconds);
+        let top = site.ground(spot.at) + perch.up;
+        let Some(wild) = self.actor_at(player, &spot.id) else {
+            let there = ahead(RATTLES_MS / 1000.0 + (top - high) / DOWN);
+            let share = dist(spot.at, there) / ((top - high) * REACHES).max(1.0);
+            if top - high > LEAST_DROP && share > NEAREST && share < FARTHEST {
+                let wild = self.stir(key, spot);
+                if let Some(actor) = self.actor_mut(wild) {
+                    actor.b.lift = Lift::Held(perch.up);
+                    actor.b.face = pt(at.x - spot.at.x, at.z - spot.at.z);
+                    actor.target = Some(key);
+                    // From here it counts the seconds until it lets go.
+                    actor.aim = Some((spot.at, now));
+                }
+                self.hear_from_above(spot.at);
+                self.clock = true;
+            }
+            return Swoop::Done;
+        };
+        let Some(actor) = self.actor_mut(wild) else { return Swoop::Done };
+        if actor.homing || actor.b.carried_by.is_some() || actor.b.jump_until > 0.0 {
+            return Swoop::Done;
+        }
+        if actor.spot.perch.is_none() {
+            return Swoop::Down(actor.spot.clone());
+        }
+        if actor.target != Some(key) {
+            return Swoop::Done;
+        }
+        let falls = (actor.b.up(now) + site.ground(actor.b.at) - high) / DOWN;
+        let aim = ahead(falls.clamp(0.0, 6.0));
+        let toward = (aim.x - actor.b.at.x).atan2(aim.z - actor.b.at.z);
+        let calls = actor.b.rattled_at.map_or(true, |at| now - at >= 1000.0);
+        if calls {
+            actor.b.rattled_at = Some(now);
+        }
+        let mut bites = false;
+        if let Some(flight) = actor.b.flight.as_mut() {
+            // With height to spare it comes in on a curve, just long enough to
+            // be down when it is there.
+            let path = ((flight.high - high - 1.4) * REACHES).max(0.1);
+            let aside = ((dist(actor.b.at, aim) / path).clamp(0.0, 1.0).acos() * 1.3).min(0.9);
+            // The shorter way round.
+            let off = toward + aside - flight.way;
+            flight.lean = (-off.sin().atan2(off.cos()) / 0.35).clamp(-1.0, 1.0);
+            let landed = fly(&mut actor.b, site, now);
+            let height = actor.b.up(now) + site.ground(actor.b.at);
+            bites = (height - high).abs() <= OUT_OF_REACH && dist(actor.b.at, at) <= TEETH;
+            if bites || landed.is_some() {
+                actor.land(now);
+            }
+            if bites {
+                actor.b.jump_until = now + 500.0;
+            }
+        } else if actor.aim.map_or(true, |(_, since)| now - since >= RATTLES_MS) {
+            actor.b.flight = Some(Flight::new(Wing::Ribs, top, toward, now));
+            actor.b.stance = Stance::Crawl;
+        } else {
+            actor.b.face = pt(toward.sin(), toward.cos());
+        }
+        let from = actor.b.at;
+        if calls {
+            self.hear_from_above(from);
+        }
+        if bites { Swoop::Bit } else { Swoop::Done }
+    }
+
+    /// Whether this snake belongs on a branch. If so it sets off for it, so
+    /// that nobody sees it vanish.
+    pub fn go_home(&mut self, wild: Key) -> bool {
+        let Some(actor) = self.actor_mut(wild).filter(|actor| home(actor).is_some()) else { return false };
+        actor.homing = true;
+        actor.returning = true;
+        actor.hiding = false;
+        actor.b.hidden = false;
+        actor.b.jump_until = 0.0;
+        actor.target = None;
+        actor.aim = None;
+        self.clock = true;
+        true
+    }
+
+    /// What no hiker steers any more: a snake whose hiker is safe comes down
+    /// by itself, and one that is done goes back up its tree. True while any
+    /// of them is on its way.
+    pub fn settle_swoops(&mut self, site: Site) -> bool {
+        let now = self.now;
+        let mut busy = false;
+        let (mut spent, mut there) = (Vec::new(), Vec::new());
+        for (key, actor) in self.actors.iter_mut() {
+            if of(actor.b.at).site() != Some(site) || actor.b.carried_by.is_some() || home(actor).is_none() {
+                continue;
+            }
+            if actor.homing {
+                busy = true;
+                if actor.climb_home(now) {
+                    there.push(*key);
+                }
+            } else if let Some(flight) = actor.b.flight.as_mut() {
+                busy = true;
+                if now - flight.stepped_at > 150.0 {
+                    flight.lean = 0.0;
+                    if fly(&mut actor.b, site, now).is_some() {
+                        actor.land(now);
+                        spent.push(*key);
+                    }
+                }
+            } else if actor.b.jump_until > 0.0 {
+                busy = true;
+                if now > actor.b.jump_until + SPENT_MS {
+                    spent.push(*key);
+                }
+            }
+        }
+        for key in spent {
+            self.go_home(key);
+        }
+        for key in there {
+            self.remove_actor(key);
+        }
+        busy
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::game::glide::tests::{enter, game, pass};
+    use crate::game::glide::Perch;
+
+    fn perch() -> &'static Perch {
+        &Site::Plume.loft().unwrap().perches[2]
+    }
+
+    /// Out along its branch from the foot of its tree, this many meters.
+    fn before(far: f64) -> Pt {
+        let (foot, tip) = (perch().foot, perch().tip);
+        let long = dist(foot, tip);
+        pt(tip.x + (tip.x - foot.x) / long * far, tip.z + (tip.z - foot.z) / long * far)
+    }
+
+    fn glider(game: &Game) -> Option<&Actor> {
+        game.actors.iter().map(|(_, actor)| actor).find(|actor| actor.spot.id == "plume-perch-2")
+    }
+
+    #[test]
+    fn it_is_heard_for_two_seconds_and_then_comes_down_at_whoever_stands_there() {
+        let mut game = game("hiker", before(24.0));
+        game.check_ambush(1);
+        let began = game.now;
+        assert!(glider(&game).unwrap().b.rattled_at == Some(began));
+        while glider(&game).unwrap().b.flight.is_none() {
+            assert_eq!(glider(&game).unwrap().b.up(game.now), perch().up);
+            pass(&mut game, 0.1);
+        }
+        assert!(game.now - began >= RATTLES_MS && game.now - began <= RATTLES_MS + 200.0);
+        // It bites, or it is down, and nothing else can become of it.
+        let mut seconds = 0.0;
+        while glider(&game).unwrap().b.flight.is_some() {
+            pass(&mut game, 0.1);
+            seconds += 0.1;
+        }
+        assert!(seconds > 2.0 && seconds < 8.0, "{seconds}");
+        pass(&mut game, 4.0);
+        assert!(game.player(1).unwrap().foot.bites > 0);
+    }
+
+    #[test]
+    fn it_cannot_follow_anybody_who_gets_higher() {
+        let mut game = game("hiker", before(24.0));
+        game.player_mut(1).unwrap().b.lift = Lift::Held(perch().up);
+        game.check_ambush(1);
+        assert!(glider(&game).is_none());
+        // It goes for somebody low, who then goes up over its head.
+        game.player_mut(1).unwrap().b.lift = Lift::Ground;
+        game.check_ambush(1);
+        pass(&mut game, 2.5);
+        game.player_mut(1).unwrap().b.lift = Lift::Held(20.0);
+        pass(&mut game, 20.0);
+        assert_eq!(game.player(1).unwrap().foot.bites, 0);
+    }
+
+    #[test]
+    fn afterwards_it_climbs_its_own_tree_again_and_never_just_vanishes() {
+        let mut game = game("hiker", before(24.0));
+        enter(&mut game, 2, "hiker", before(34.0));
+        game.check_ambush(1);
+        pass(&mut game, 9.0);
+        // The hiker has gone to camp, and somebody else looks on.
+        game.player_mut(1).unwrap().b.at = pt(9000.0, 0.0);
+        game.player_mut(2).unwrap().safe_until = f64::INFINITY;
+        let mut last = glider(&game).unwrap().b.up(game.now);
+        for _ in 0..800 {
+            pass(&mut game, 0.1);
+            let Some(actor) = glider(&game) else { break };
+            let up = actor.b.up(game.now);
+            assert!((up - last).abs() < 0.5, "from {last} to {up}");
+            last = up;
+        }
+        assert!(glider(&game).is_none() && last > perch().up - 0.5, "{last}");
+    }
+}

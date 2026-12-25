@@ -12,13 +12,14 @@ import { ranges } from "../vista.ts";
 import { FALL, HOLLOW, ROOF, UPDRAFT, VINES, X, floor, height, ridge } from "./ground.ts";
 import { drifterBody } from "./life.ts";
 import { daylight, outside, sunHigh } from "./light.ts";
+import { roads } from "./sky.ts";
 import { well } from "./well.ts";
 
 type Part=(now: Now) => void;
 
 /** Everything in the air. Each part moves itself. */
 export function air(stage: Stage): Part {
-  const parts=[fog,motes,slowFall,updraft,halfway,risingDrifters,treetops,well,heavens,song].map(part=>part(stage));
+  const parts=[fog,motes,slowFall,updraft,halfway,risingDrifters,treetops,well,heavens,song,roads].map(part=>part(stage));
   return now=>{ for (const part of parts) part(now); };
 }
 

@@ -12,10 +12,13 @@ const JUMP_MS=700, JUMP_HIGH=.6;
 
 export interface Risen { jumping?: boolean; jumpUntil?: number; up?: number | null }
 
+/** How much of a jump is over, from 0 to 1. More than 1 is on the ground again. */
+export const leapt=({jumpUntil=0}: Risen,gravity=underfoot.gravity,now=trailTime())=>1-(jumpUntil-now)*gravity/JUMP_MS;
+
 /** Meters above the ground now, for a jump. */
 export function hopping({jumping,jumpUntil=0}: Risen,gravity=underfoot.gravity,now=trailTime()): number {
   if (!jumping) return 0;
-  const lasts=JUMP_MS/gravity, part=Math.min(1,Math.max(0,1-(jumpUntil-now)/lasts));
+  const part=Math.min(1,Math.max(0,leapt({jumpUntil},gravity,now)));
   return 4*JUMP_HIGH/gravity*part*(1-part);
 }
 

@@ -63,7 +63,8 @@ export function poseCrouch(actor: Croucher) {
   }
 }
 
-function tilt(bone: THREE.Object3D,axis: THREE.Vector3,angle: number) {
+/** Turn a bone about an axis of the world. */
+export function tilt(bone: THREE.Object3D,axis: THREE.Vector3,angle: number) {
   const local = axis.clone().applyQuaternion(bone.parent!.getWorldQuaternion(new THREE.Quaternion()).invert());
   bone.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(local,angle));
 }

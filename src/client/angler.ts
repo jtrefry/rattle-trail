@@ -182,7 +182,8 @@ export function riverGear(scene: THREE.Object3D,ground: Ground) {
 }
 
 export function restoreGrip(actor: Actor) {
-  if (actor.grip) for(const [bone,rest] of actor.grip) bone.quaternion.copy(rest);
+  // A bone may have been moved twice, so the last move goes first.
+  for (const [bone,rest] of (actor.grip ?? []).reverse()) bone.quaternion.copy(rest);
   actor.grip=null;
 }
 

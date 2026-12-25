@@ -1,0 +1,908 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+//! Through the air: what to jump from, what to hold, what lifts, and how it
+//! ends. For any world that says where its air climbs, in a [`Loft`].
+//!
+//! A flight keeps its height over the world's own zero and not over the
+//! ground, so nobody goes up and down with the hills below them. What the
+//! rest of the rules ask for, meters above the ground, follows from it.
+
+use super::height::Lift;
+use super::out::{array, Out};
+use super::state::{Body, Game, Key, Player, Stance};
+use super::util::{dist, pt, round, Pt};
+use super::worlds::{of, Act, Air, Site};
+
+/// What a world has for whoever leaves the ground.
+pub struct Loft {
+    pub columns: &'static [Column],
+    pub launches: &'static [Launch],
+    /// Where great leaves come down, to be picked up.
+    pub leaves: &'static [Pt],
+    /// Where snakes wait that come down through the air. See `swoop.rt`.
+    pub perches: &'static [Perch],
+}
+
+/// Air that climbs by day, and sinks by night.
+pub struct Column {
+    pub at: Pt,
+    /// How far from its middle it is felt, in meters.
+    pub wide: f64,
+    /// How far above the ground it ends.
+    pub top: f64,
+}
+
+/// Somewhere high to step off from.
+pub struct Launch {
+    /// Where to stand to go up, and where that leads.
+    pub foot: Pt,
+    pub tip: Pt,
+    /// Meters above the ground at the tip.
+    pub up: f64,
+    /// The words on the button at the foot.
+    pub act: &'static str,
+    /// The wind goes up here, so it takes a leaf and no climbing.
+    pub wind: bool,
+}
+
+/// A branch that a wild snake lies on.
+#[derive(Debug)]
+pub struct Perch {
+    /// The foot of its tree, on the side that the branch is on.
+    pub foot: Pt,
+    pub tip: Pt,
+    pub up: f64,
+}
+
+/// What the columns of a world do just now.
+#[derive(Clone, Copy)]
+pub struct Warmth {
+    /// 1 is climbing as fast as it can, and -1 is sinking.
+    pub climbs: f64,
+    /// How wide they stand, as a share of `Column::wide`.
+    pub wide: f64,
+}
+
+/// Meters and degrees a second.
+struct Pace {
+    ahead: f64,
+    down: f64,
+    turn: f64,
+}
+const GLIDE: Pace = Pace { ahead: 8.0, down: 2.5, turn: 60.0 };
+/// Pulling back.
+const SLOW: Pace = Pace { ahead: 5.0, down: 2.0, turn: 60.0 };
+/// A snake with its ribs spread. It cannot slow down, and it cannot climb.
+const RIBS: Pace = Pace { ahead: 7.0, down: 3.0, turn: 30.0 };
+/// How fast a column takes a leaf up, and how much faster one that sinks
+/// takes it down.
+const CLIMB: f64 = 4.0;
+const SINK: f64 = 1.5;
+/// Nobody falls faster than this through air so thick.
+const FALLS: f64 = 24.0;
+/// What a world with a gravity of 1 adds to a fall, each second.
+const PULL: f64 = 9.8;
+/// Down a trunk, with both arms round it.
+const SLIDES: f64 = 5.0;
+/// Up to a branch: a hiker, a snake, and the wind.
+const HAND_OVER_HAND: f64 = 3.0;
+const COILS: f64 = 2.0;
+/// Whoever lands faster than this rolls, and loses this long.
+const HARD: f64 = 6.0;
+const LOST_MS: f64 = 3000.0;
+/// A snake is heard this long before it leaves its branch.
+pub const RATTLES_MS: f64 = 2000.0;
+/// How far a glide can be heard.
+const HEARD: f64 = 45.0;
+/// How close to stand to use something.
+const REACH: f64 = 3.0;
+/// Nobody lets go by pressing twice.
+const HOLDS_MS: f64 = 1500.0;
+
+/// What holds somebody up in the air.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Wing {
+    Leaf,
+    /// A snake's own.
+    Ribs,
+    /// Nothing at all.
+    Nothing,
+    /// A trunk ended it, and they are on their way down.
+    Bark,
+}
+
+impl Loft {
+    /// All of it, for the page to draw.
+    pub fn to_json(&self) -> String {
+        let number = |value: f64| (round(value * 100.0) / 100.0).to_string();
+        let columns = self.columns.iter().map(|one| array(&[one.at.x, one.at.z, one.wide, one.top].map(number)));
+        let branch = |foot: Pt, tip: Pt, up: f64, wind: bool| {
+            let mut out = Out::new();
+            out.point("foot", foot);
+            out.point("tip", tip);
+            out.num("up", up);
+            out.bool("wind", wind);
+            out.finish()
+        };
+        let launches = self.launches.iter().map(|one| branch(one.foot, one.tip, one.up, one.wind));
+        let perches = self.perches.iter().map(|one| branch(one.foot, one.tip, one.up, false));
+        let leaves = self.leaves.iter().map(|leaf| array(&[leaf.x, leaf.z].map(number)));
+        let mut out = Out::new();
+        out.raw("columns", &array(&columns.collect::<Vec<_>>()));
+        out.raw("launches", &array(&launches.collect::<Vec<_>>()));
+        out.raw("perches", &array(&perches.collect::<Vec<_>>()));
+        out.raw("leaves", &array(&leaves.collect::<Vec<_>>()));
+        out.finish()
+    }
+}
+
+impl Flight {
+    /// Enough for the page to go on by itself until it hears again.
+    pub fn to_json(&self) -> String {
+        let mut out = Out::new();
+        out.str("wing", self.wing.name());
+        out.place("high", self.high);
+        out.place("way", self.way);
+        out.place("turning", self.turning);
+        out.place("ahead", self.ahead);
+        out.place("climb", self.climb);
+        out.finish()
+    }
+}
+
+impl Wing {
+    pub fn name(self) -> &'static str {
+        match self {
+            Wing::Leaf => "leaf",
+            Wing::Ribs => "ribs",
+            Wing::Nothing => "nothing",
+            Wing::Bark => "bark",
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct Flight {
+    pub wing: Wing,
+    /// Meters over the world's zero.
+    pub high: f64,
+    /// Where it goes: 0 is south, and a quarter turn is east.
+    pub way: f64,
+    /// What the flyer asks for: -1 is left, and 1 is right.
+    pub lean: f64,
+    /// From 0 to 1.
+    pub pull: f64,
+    /// Meters a second, ahead and up.
+    pub ahead: f64,
+    pub climb: f64,
+    /// Radians a second, to the right.
+    turning: f64,
+    pub since: f64,
+    pub stepped_at: f64,
+}
+
+/// On the way up to a branch, or out at the end of it.
+#[derive(Clone, Copy)]
+pub struct Perched {
+    launch: usize,
+    since: f64,
+    /// Climbing down again.
+    down: bool,
+    /// When a snake that has begun to rattle lets go.
+    jumps_at: Option<f64>,
+}
+
+/// Ease toward a value, `quick` times a second.
+fn ease(from: f64, to: f64, quick: f64, dt: f64) -> f64 {
+    from + (to - from) * (quick * dt).min(1.0)
+}
+
+impl Column {
+    /// How much of it is felt at a point this far above the ground, from 0 to 1.
+    fn felt(&self, at: Pt, up: f64, wide: f64) -> f64 {
+        let inside = (self.wide * wide - dist(self.at, at)) / 1.5;
+        inside.clamp(0.0, 1.0) * ((self.top - up) / 3.0).clamp(0.0, 1.0)
+    }
+}
+
+/// How much of any column is felt here: below zero where they sink.
+fn warm(site: Site, at: Pt, up: f64, now: f64) -> f64 {
+    let Some(loft) = site.loft() else { return 0.0 };
+    let warmth = site.warmth(now);
+    warmth.climbs * loft.columns.iter().map(|column| column.felt(at, up, warmth.wide)).fold(0.0, f64::max)
+}
+
+impl Flight {
+    pub fn new(wing: Wing, high: f64, way: f64, now: f64) -> Flight {
+        let ahead = if wing == Wing::Nothing { 1.5 } else { 4.0 };
+        Flight { wing, high, way, lean: 0.0, pull: 0.0, ahead, climb: 0.5, turning: 0.0, since: now, stepped_at: now }
+    }
+
+    /// One small step. Answers how fast it came down, once it has landed.
+    fn advance(&mut self, at: &mut Pt, site: Site, now: f64, dt: f64) -> Option<f64> {
+        let world = of(*at);
+        let up = self.high - site.ground(*at);
+        let pace = match self.wing {
+            Wing::Ribs => RIBS,
+            _ if self.pull > 0.5 => SLOW,
+            _ => GLIDE,
+        };
+        match self.wing {
+            Wing::Bark => {
+                self.ahead = 0.0;
+                self.climb = -SLIDES;
+            }
+            Wing::Nothing => {
+                self.ahead = ease(self.ahead, 0.0, 0.5, dt);
+                self.climb = (self.climb - world.gravity * PULL * dt).max(-FALLS);
+            }
+            Wing::Leaf | Wing::Ribs => {
+                self.turning = ease(self.turning, self.lean.clamp(-1.0, 1.0) * pace.turn.to_radians(), 9.0, dt);
+                self.way -= self.turning * dt;
+                self.ahead = ease(self.ahead, pace.ahead, 3.0, dt);
+                let felt = if self.wing == Wing::Leaf { warm(site, *at, up, now) } else { 0.0 };
+                let air = if felt > 0.0 { felt * (CLIMB + pace.down) } else { felt * SINK };
+                self.climb = ease(self.climb, air - pace.down, 4.0, dt);
+            }
+        }
+        self.high += self.climb * dt;
+        let step = self.ahead * dt;
+        let next = world.keep_in(pt(at.x + self.way.sin() * step, at.z + self.way.cos() * step));
+        if self.wing != Wing::Bark {
+            if let Some((trunk, wide)) = site.land().hits(next, 0.4, self.high - site.ground(next)) {
+                *at = beside(site, trunk, wide + 0.6, *at);
+                self.way = (trunk.x - at.x).atan2(trunk.z - at.z);
+                self.wing = Wing::Bark;
+                return None;
+            }
+        }
+        *at = next;
+        let ground = site.ground(next);
+        if self.high > ground {
+            return None;
+        }
+        // Nobody can stand on water, so they skim over it.
+        if self.wing != Wing::Bark && (site.wet(next) || matches!(site.air(next, Some(now)), Air::Shut)) {
+            self.high = ground + 0.3;
+            self.ahead = self.ahead.max(3.0);
+            self.climb = 0.0;
+            return None;
+        }
+        Some(-self.climb)
+    }
+}
+
+/// Beside a trunk, on the side that `from` is on, where there is room to stand.
+fn beside(site: Site, trunk: Pt, away: f64, from: Pt) -> Pt {
+    let turn = (from.x - trunk.x).atan2(from.z - trunk.z);
+    let spot = |i: i32| {
+        // To one side and the other, further each time.
+        let aside = f64::from(i / 2) * 0.4 * if i % 2 == 0 { 1.0 } else { -1.0 };
+        pt(trunk.x + away * (turn + aside).sin(), trunk.z + away * (turn + aside).cos())
+    };
+    (1..=16).map(spot).find(|at| !site.land().blocked(*at, 0.4)).unwrap_or(spot(0))
+}
+
+/// Go on with a flight until `now`. Answers how fast it came down, once it
+/// has landed.
+pub fn fly(b: &mut Body, site: Site, now: f64) -> Option<f64> {
+    let mut flight = b.flight?;
+    let mut left = ((now - flight.stepped_at) / 1000.0).clamp(0.0, 0.5);
+    flight.stepped_at = now;
+    let mut landed = None;
+    while left > 0.0 && landed.is_none() {
+        let dt = left.min(0.05);
+        left -= dt;
+        landed = flight.advance(&mut b.at, site, now, dt);
+    }
+    b.moved_at = Some(now);
+    b.face = pt(flight.way.sin(), flight.way.cos());
+    b.flight = if landed.is_some() { None } else { Some(flight) };
+    b.lift = if landed.is_some() { Lift::Ground } else { Lift::Held((flight.high - site.ground(b.at)).max(0.0)) };
+    landed
+}
+
+impl Launch {
+    /// Where somebody is who has gone this share of the way, and how high.
+    fn along(&self, share: f64) -> (Pt, f64) {
+        let out = ((share - 0.75) / 0.25).clamp(0.0, 1.0);
+        let at = pt(self.foot.x + (self.tip.x - self.foot.x) * out, self.foot.z + (self.tip.z - self.foot.z) * out);
+        (at, self.up * (share / 0.8).clamp(0.0, 1.0))
+    }
+
+    fn way(&self) -> f64 {
+        (self.tip.x - self.foot.x).atan2(self.tip.z - self.foot.z)
+    }
+
+    /// Milliseconds from the foot to the tip.
+    fn takes(&self, hiker: bool) -> f64 {
+        let pace = if self.wind { CLIMB } else if hiker { HAND_OVER_HAND } else { COILS };
+        1250.0 * self.up / pace
+    }
+}
+
+impl Player {
+    /// In the air, or up on something. The rules for the ground wait.
+    pub fn airborne(&self) -> bool {
+        self.b.flight.is_some() || self.perch.is_some()
+    }
+
+    /// Put an end to it at once: they are somewhere else now.
+    pub fn grounded(&mut self) {
+        self.b.flight = None;
+        self.b.lift = Lift::Ground;
+        self.perch = None;
+        self.leaf = false;
+    }
+
+    /// How far up to a branch they have come, from 0 to 1, for whoever is
+    /// on their way.
+    pub fn climbed(&self, now: f64) -> Option<f64> {
+        let perch = self.perch?;
+        let launch = of(self.b.at).site()?.loft()?.launches.get(perch.launch)?;
+        let share = ((now - perch.since) / launch.takes(self.hiker()).max(1.0)).clamp(0.0, 1.0);
+        Some(if perch.down { 1.0 - share } else { share })
+    }
+
+    /// The launch they are at the end of.
+    fn poised(&self, now: f64) -> Option<&'static Launch> {
+        let perch = self.perch.filter(|perch| !perch.down)?;
+        let launch = of(self.b.at).site()?.loft()?.launches.get(perch.launch)?;
+        if now - perch.since >= launch.takes(self.hiker()) { Some(launch) } else { None }
+    }
+}
+
+/// What somebody can do here with a leaf, a branch, or the wind.
+pub fn acts(game: &Game, key: Key, site: Site) -> Vec<Act> {
+    let now = game.now;
+    let (Some(player), Some(loft)) = (game.player(key), site.loft()) else { return Vec::new() };
+    let act = |what: &'static str, value: usize, words: &str| Act { what, value: value as f64, words: words.to_owned() };
+    let hiker = player.hiker();
+    if let Some(flight) = player.b.flight {
+        let held = flight.wing == Wing::Leaf && now - flight.since > HOLDS_MS;
+        return if held { vec![act("let-go", 0, "Let go of the leaf")] } else { Vec::new() };
+    }
+    if player.perch.is_some() {
+        if player.poised(now).is_none() || player.perch.map_or(false, |perch| perch.jumps_at.is_some()) {
+            return Vec::new();
+        }
+        let off = if !hiker { "Spread your ribs" } else if player.leaf { "Step off" } else { "Step off with nothing" };
+        return vec![act("step-off", 0, off), act("climb-down", 0, "Climb down")];
+    }
+    if player.along.is_some() {
+        return Vec::new();
+    }
+    if player.b.up(now) > REACH {
+        return vec![act("float-down", 0, "Float down")];
+    }
+    let at = player.b.at;
+    let mut out = Vec::new();
+    for (i, launch) in loft.launches.iter().enumerate() {
+        let open = !launch.wind || (player.leaf && site.warmth(now).climbs > 0.3);
+        if dist(launch.foot, at) < REACH && open && player.carry.is_none() {
+            out.push(act("climb", i, launch.act));
+        }
+    }
+    if !hiker {
+        return out;
+    }
+    if player.leaf {
+        if warm(site, at, 0.0, now) > 0.6 {
+            out.push(act("open-leaf", 0, "Open the leaf to the wind"));
+        }
+        out.push(act("put-down", 0, "Put the leaf down"));
+    } else if player.carry.is_none() && player.line.is_none() {
+        if let Some(i) = loft.leaves.iter().position(|leaf| dist(*leaf, at) < REACH) {
+            out.push(act("take-leaf", i, "Pick up a great leaf"));
+        }
+    }
+    out
+}
+
+/// One of those was chosen. Only what is on offer can be.
+pub fn play(game: &mut Game, key: Key, site: Site, what: &str, value: f64) {
+    let now = game.now;
+    let offered = acts(game, key, site).iter().any(|act| act.what == what && act.value == value);
+    let Some(player) = game.player_mut(key).filter(|_| offered) else { return };
+    match what {
+        "take-leaf" => {
+            player.leaf = true;
+            game.notice(key, "As wide as a door, and it would rather be elsewhere. Find somewhere high");
+        }
+        "put-down" => player.leaf = false,
+        "climb" => {
+            let Some(launch) = site.loft().and_then(|loft| loft.launches.get(value as usize)) else { return };
+            player.b.at = launch.foot;
+            player.b.stance = if player.hiker() { Stance::Stand } else { Stance::Crawl };
+            player.b.hidden = false;
+            player.b.face = pt(launch.way().sin(), launch.way().cos());
+            player.perch = Some(Perched { launch: value as usize, since: now, down: false, jumps_at: None });
+        }
+        "climb-down" => {
+            if let Some(perch) = player.perch.as_mut() {
+                perch.down = true;
+                perch.since = now;
+            }
+        }
+        "step-off" => game.step_off(key),
+        "open-leaf" => player.b.flight = Some(Flight::new(Wing::Leaf, site.ground(player.b.at) + 0.4, player.facing(), now)),
+        "let-go" => {
+            player.leaf = false;
+            if let Some(flight) = player.b.flight.as_mut() {
+                flight.wing = Wing::Nothing;
+            }
+        }
+        "float-down" => {
+            let seconds = player.b.up(now) / GLIDE.down;
+            player.b.carry_to(0.0, seconds, now);
+        }
+        _ => return,
+    }
+    game.clock = true;
+}
+
+impl Player {
+    fn facing(&self) -> f64 {
+        self.b.face.x.atan2(self.b.face.z)
+    }
+}
+
+impl Game {
+    /// Leave the end of a branch. A snake rattles first.
+    pub fn step_off(&mut self, key: Key) {
+        let now = self.now;
+        let Some(player) = self.player_mut(key) else { return };
+        let Some(launch) = player.poised(now) else { return };
+        if !player.hiker() {
+            if let Some(perch) = player.perch.as_mut().filter(|perch| perch.jumps_at.is_none()) {
+                perch.jumps_at = Some(now + RATTLES_MS);
+            }
+            return self.stream(key);
+        }
+        let wing = if player.leaf { Wing::Leaf } else { Wing::Nothing };
+        player.take_off(wing, launch.way(), now);
+    }
+
+    /// What a flyer leans on. It comes from the page as often as it changes.
+    pub fn lean(&mut self, key: Key, lean: f64, pull: f64) {
+        let Some(flight) = self.player_mut(key).and_then(|player| player.b.flight.as_mut()) else { return };
+        if lean.is_finite() && pull.is_finite() {
+            flight.lean = lean.clamp(-1.0, 1.0);
+            flight.pull = pull.clamp(0.0, 1.0);
+        }
+        self.stay_up(key);
+    }
+
+    /// The rattle of a gliding snake streams behind it, and all below hear it.
+    fn stream(&mut self, key: Key) {
+        let now = self.now;
+        let Some(player) = self.player_mut(key) else { return };
+        let due = player.b.rattled_at.map_or(true, |at| now - at >= 1000.0);
+        if due {
+            player.b.rattled_at = Some(now);
+            let at = player.b.at;
+            self.hear_from_above(at);
+        }
+    }
+
+    pub fn hear_from_above(&mut self, from: Pt) {
+        for other in self.keys() {
+            let hears = self.player(other).map_or(false, |p| p.hiker() && !p.finished && dist(p.b.at, from) <= HEARD);
+            if hears {
+                self.warn(other, Some(from));
+            }
+        }
+    }
+
+    /// Go on with whatever this player is at above the ground.
+    fn stay_up(&mut self, key: Key) {
+        let now = self.now;
+        let Some(player) = self.player_mut(key) else { return };
+        let Some(site) = of(player.b.at).site() else { return player.grounded() };
+        let hiker = player.hiker();
+        if player.finished {
+            player.b.flight = None;
+            player.perch = None;
+            return player.b.carry_to(0.0, 1.0, now);
+        }
+        if let Some(perch) = player.perch {
+            let Some(launch) = site.loft().and_then(|loft| loft.launches.get(perch.launch)) else { return player.grounded() };
+            let share = ((now - perch.since) / launch.takes(hiker).max(1.0)).clamp(0.0, 1.0);
+            let (at, up) = launch.along(if perch.down { 1.0 - share } else { share });
+            player.b.at = at;
+            player.b.moved_at = Some(now);
+            player.b.lift = Lift::Held(up);
+            if perch.down && share >= 1.0 {
+                player.perch = None;
+                player.b.lift = Lift::Ground;
+            } else if launch.wind && share >= 1.0 {
+                player.take_off(Wing::Leaf, launch.way(), now);
+            } else if let Some(at) = perch.jumps_at {
+                if now >= at {
+                    player.take_off(Wing::Ribs, launch.way(), now);
+                }
+                self.stream(key);
+            }
+            return;
+        }
+        let bare = player.b.flight.map_or(false, |flight| flight.wing == Wing::Nothing);
+        let Some(speed) = fly(&mut player.b, site, now) else {
+            if !hiker {
+                self.stream(key);
+            }
+            return;
+        };
+        if bare && speed > HARD {
+            player.b.rolled_at = now;
+            player.foot.stumble_until = player.foot.stumble_until.max(now + LOST_MS);
+        }
+        player.active = Some(player.b.at);
+        self.trek(key);
+    }
+}
+
+impl Player {
+    /// Open the leaf up here, if there is one, and enough air below it.
+    pub fn sails(&mut self, now: f64) -> bool {
+        let sails = self.leaf && self.b.up(now) > REACH;
+        if sails {
+            self.take_off(Wing::Leaf, self.facing(), now);
+        }
+        sails
+    }
+
+    fn take_off(&mut self, wing: Wing, way: f64, now: f64) {
+        let ground = of(self.b.at).site().map_or(0.0, |site| site.ground(self.b.at));
+        self.b.flight = Some(Flight::new(wing, ground + self.b.up(now), way, now));
+        self.b.stance = if self.hiker() { Stance::Stand } else { Stance::Crawl };
+        self.perch = None;
+    }
+}
+
+/// Everybody in this world who is off the ground goes on. True while there
+/// is anybody.
+pub fn tend(game: &mut Game, site: Site) -> bool {
+    let here = |at: Pt| of(at).site() == Some(site);
+    let up: Vec<Key> = game.players.iter().filter(|p| p.airborne() && here(p.b.at)).map(|p| p.key).collect();
+    for key in &up {
+        game.stay_up(*key);
+        game.breathe(*key);
+    }
+    let busy = game.settle_swoops(site) || !up.is_empty();
+    if busy {
+        for player in game.players.iter_mut().filter(|player| here(player.b.at)) {
+            player.stale = true;
+        }
+    }
+    busy
+}
+
+#[cfg(test)]
+pub mod tests {
+    use super::*;
+    use crate::game::store::Store;
+    use crate::game::trail::Known;
+    use crate::game::util::Rng;
+    use crate::game::worlds::named;
+
+    const SITE: Site = Site::Plume;
+
+    /// Noon and midnight on the world that has air to glide on.
+    fn hour(share: f64) -> f64 {
+        named("plume").unwrap().year * (1.3e9 + share).round() + named("plume").unwrap().year * share
+    }
+
+    fn middle() -> &'static Column {
+        &SITE.loft().unwrap().columns[2]
+    }
+
+    /// Somebody at this height over a place, already flying.
+    fn aloft(wing: Wing, at: Pt, up: f64, now: f64) -> Body {
+        let mut b = Body::new(at, Stance::Stand);
+        b.flight = Some(Flight::new(wing, SITE.ground(at) + up, 0.0, now));
+        b
+    }
+
+    /// Fly on for this many seconds, leaning and pulling like this.
+    fn go(b: &mut Body, now: &mut f64, seconds: f64, lean: f64, pull: f64) {
+        for _ in 0..(seconds * 10.0) as i32 {
+            if let Some(flight) = b.flight.as_mut() {
+                flight.lean = lean;
+                flight.pull = pull;
+            }
+            *now += 100.0;
+            fly(b, SITE, *now);
+        }
+    }
+
+    /// Meters ahead and up, and degrees to the right, for each second.
+    fn paces(wing: Wing, at: Pt, now: f64, lean: f64, pull: f64) -> (f64, f64, f64) {
+        // Far over every tree, where there is room.
+        let (mut b, mut now) = (aloft(wing, at, 300.0, now), now);
+        go(&mut b, &mut now, 3.0, lean, pull);
+        let before = b.flight.unwrap();
+        go(&mut b, &mut now, 4.0, lean, pull);
+        let after = b.flight.unwrap();
+        (after.ahead, (after.high - before.high) / 4.0, (before.way - after.way).to_degrees() / 4.0)
+    }
+
+    fn close(got: (f64, f64, f64), want: (f64, f64, f64)) {
+        let off = (got.0 - want.0).abs().max((got.1 - want.1).abs()).max((got.2 - want.2).abs());
+        assert!(off < 0.02, "{got:?} and not {want:?}");
+    }
+
+    #[test]
+    fn a_leaf_carries_somebody_8_meters_ahead_for_2_and_a_half_down() {
+        close(paces(Wing::Leaf, pt(9150.0, 80.0), hour(0.25), 0.0, 0.0), (8.0, -2.5, 0.0));
+        close(paces(Wing::Leaf, pt(9150.0, 80.0), hour(0.25), 0.0, 1.0), (5.0, -2.0, 0.0));
+    }
+
+    #[test]
+    fn leaning_turns_a_hiker_60_degrees_a_second_and_a_snake_half_as_much() {
+        close(paces(Wing::Leaf, pt(9150.0, 80.0), hour(0.25), 1.0, 0.0), (8.0, -2.5, 60.0));
+        close(paces(Wing::Leaf, pt(9150.0, 80.0), hour(0.25), -1.0, 1.0), (5.0, -2.0, -60.0));
+        close(paces(Wing::Ribs, pt(9150.0, 80.0), hour(0.25), 1.0, 0.0), (7.0, -3.0, 30.0));
+    }
+
+    /// Circle in a column for a while, starting low.
+    fn circled(wing: Wing, now: f64) -> f64 {
+        let at = pt(middle().at.x - 7.0, middle().at.z);
+        let (mut b, mut now) = (aloft(wing, at, 20.0, now), now);
+        // Going south, with the middle to the left.
+        go(&mut b, &mut now, 2.0, -1.0, 0.0);
+        let before = b.flight.unwrap().high;
+        go(&mut b, &mut now, 3.0, -1.0, 0.0);
+        (b.flight.unwrap().high - before) / 3.0
+    }
+
+    #[test]
+    fn a_column_lifts_4_meters_a_second_by_day_and_sinks_by_night() {
+        let day = circled(Wing::Leaf, hour(0.25));
+        assert!((day - 4.0).abs() < 0.05, "{day}");
+        let night = circled(Wing::Leaf, hour(0.75));
+        assert!((night + 4.0).abs() < 0.05, "{night}");
+        // A snake cannot climb, whatever the air does.
+        assert!((circled(Wing::Ribs, hour(0.25)) + 3.0).abs() < 0.05);
+        // And nobody is carried out of the top.
+        let (mut b, mut now) = (aloft(Wing::Leaf, pt(middle().at.x - 7.0, middle().at.z), 20.0, hour(0.2)), hour(0.2));
+        go(&mut b, &mut now, 60.0, -1.0, 0.0);
+        assert!(b.up(now) > middle().top - 4.0 && b.up(now) < middle().top, "{}", b.up(now));
+    }
+
+    #[test]
+    fn nobody_falls_faster_than_24() {
+        let now = hour(0.25);
+        let (mut b, mut later) = (aloft(Wing::Nothing, pt(9150.0, 80.0), 400.0, now), now);
+        go(&mut b, &mut later, 10.0, 0.0, 0.0);
+        assert_eq!(b.flight.unwrap().climb, -24.0);
+    }
+
+    #[test]
+    fn a_trunk_ends_a_glide_and_you_slide_down_it() {
+        let trunk = SITE.land().things.iter().find(|thing| thing.kind == "tower").unwrap();
+        let now = hour(0.25);
+        let (mut b, mut later) = (aloft(Wing::Leaf, pt(trunk.at.x, trunk.at.z - 20.0), 25.0, now), now);
+        go(&mut b, &mut later, 3.0, 0.0, 0.0);
+        let flight = b.flight.unwrap();
+        assert!(flight.wing == Wing::Bark && flight.climb == -5.0 && dist(b.at, trunk.at) < trunk.wide + 1.0);
+        let landed = (0..100).find_map(|_| {
+            later += 100.0;
+            fly(&mut b, SITE, later)
+        });
+        assert_eq!(landed, Some(5.0));
+        assert!(b.flight.is_none() && b.up(later) == 0.0 && !SITE.land().blocked(b.at, 0.45));
+    }
+
+    #[test]
+    fn nobody_lands_on_water() {
+        let pool = named("plume").unwrap().far.unwrap().places.iter().find(|place| place.id == "slow-fall").unwrap().at;
+        let now = hour(0.75);
+        let (mut b, mut later) = (aloft(Wing::Leaf, pt(pool.x, pool.z - 3.0), 1.0, now), now);
+        for _ in 0..60 {
+            later += 100.0;
+            if fly(&mut b, SITE, later).is_some() {
+                break;
+            }
+            assert!(!SITE.wet(b.at) || b.up(later) > 0.0);
+        }
+        assert!(b.flight.is_none() && !SITE.wet(b.at), "{:?}", b.at);
+    }
+
+    // ---- With a player ----
+
+    /// A game with one player on Plume at noon, in peace.
+    pub fn game(role: &str, at: Pt) -> Game {
+        let mut game = Game::new(true, hour(0.25), Rng::replay(5), Store::memory());
+        game.legends = true;
+        game.rings_open = true;
+        enter(&mut game, 1, role, at);
+        game
+    }
+
+    pub fn enter(game: &mut Game, key: Key, role: &str, at: Pt) {
+        let data = json::from_str(&format!("{{\"role\":\"{role}\",\"start\":1,\"snakeId\":\"local\"}}")).unwrap();
+        game.join(key, &format!("a{key}"), &data, Known::default());
+        let player = game.player_mut(key).unwrap();
+        player.b.at = at;
+        player.spawn_until = 0.0;
+        player.safe_until = 0.0;
+        player.b.moved_at = None;
+    }
+
+    pub fn say(game: &mut Game, key: Key, text: &str) {
+        game.message(key, &json::from_str(text).unwrap());
+    }
+
+    /// Let time pass as the server's own clock does.
+    pub fn pass(game: &mut Game, seconds: f64) {
+        for _ in 0..(seconds * 10.0) as i32 {
+            game.now += 100.0;
+            game.fast_tick();
+        }
+    }
+
+    fn choose(game: &mut Game, key: Key, what: &str) {
+        let act = acts(game, key, SITE).into_iter().find(|act| act.what == what).unwrap_or_else(|| panic!("no {what}"));
+        say(game, key, &format!("{{\"type\":\"play\",\"what\":\"{what}\",\"value\":{}}}", act.value));
+    }
+
+    fn launch() -> &'static Launch {
+        &SITE.loft().unwrap().launches[0]
+    }
+
+    /// Up at the end of the first branch, with or without a leaf.
+    fn poised(leaf: bool) -> Game {
+        let mut game = game("hiker", SITE.loft().unwrap().leaves[5]);
+        if leaf {
+            choose(&mut game, 1, "take-leaf");
+        }
+        game.player_mut(1).unwrap().b.at = launch().foot;
+        choose(&mut game, 1, "climb");
+        pass(&mut game, 12.0);
+        game
+    }
+
+    #[test]
+    fn with_a_leaf_a_hiker_goes_up_a_branch_and_off_it() {
+        let mut game = poised(true);
+        let player = game.player(1).unwrap();
+        assert!(player.b.up(game.now) == launch().up && dist(player.b.at, launch().tip) < 0.01);
+        // Nobody walks about up there, or anywhere in the air.
+        say(&mut game, 1, "{\"type\":\"move\",\"x\":9390,\"z\":0}");
+        assert!(dist(game.player(1).unwrap().b.at, launch().tip) < 0.01);
+        say(&mut game, 1, "{\"type\":\"jump\"}");
+        pass(&mut game, 2.0);
+        say(&mut game, 1, "{\"type\":\"fly\",\"lean\":1,\"pull\":0}");
+        let before = game.player(1).unwrap().b.flight.unwrap();
+        assert_eq!(before.wing, Wing::Leaf);
+        pass(&mut game, 1.0);
+        let player = game.player(1).unwrap();
+        let after = player.b.flight.unwrap();
+        assert!(before.way - after.way > 0.8 && player.b.up(game.now) > 15.0 && player.aloft(game.now));
+        // Down again, on their feet, with the leaf, and no time lost.
+        pass(&mut game, 60.0);
+        let player = game.player(1).unwrap();
+        assert!(!player.airborne() && player.leaf && player.b.rolled_at == 0.0 && player.b.up(game.now) == 0.0);
+        choose(&mut game, 1, "put-down");
+        assert!(!game.player(1).unwrap().leaf);
+    }
+
+    #[test]
+    fn a_fall_hurts_nobody_and_costs_three_seconds() {
+        let mut game = poised(false);
+        choose(&mut game, 1, "step-off");
+        let mut fell = 0.0;
+        while game.player(1).unwrap().airborne() {
+            pass(&mut game, 0.1);
+            fell += 0.1;
+        }
+        // 24 meters at half of Earth's pull.
+        assert!(fell > 2.5 && fell < 4.0, "{fell}");
+        let player = game.player(1).unwrap();
+        assert!(player.foot.bites == 0 && (player.foot.stumble_until - player.b.rolled_at - LOST_MS).abs() < 1.0);
+        let at = player.b.at;
+        let step = |game: &mut Game| {
+            game.now += 100.0;
+            say(game, 1, &format!("{{\"type\":\"move\",\"x\":{},\"z\":{}}}", at.x - 0.3, at.z));
+            dist(game.player(1).unwrap().b.at, at)
+        };
+        game.now += 2500.0;
+        assert_eq!(step(&mut game), 0.0);
+        game.now += 1000.0;
+        assert!(step(&mut game) > 0.1);
+    }
+
+    #[test]
+    fn a_leaf_can_be_dropped_at_will_but_not_by_pressing_twice() {
+        let mut game = poised(true);
+        choose(&mut game, 1, "step-off");
+        pass(&mut game, 1.0);
+        assert!(acts(&game, 1, SITE).is_empty());
+        pass(&mut game, 1.0);
+        choose(&mut game, 1, "let-go");
+        let player = game.player(1).unwrap();
+        assert!(!player.leaf && player.b.flight.unwrap().wing == Wing::Nothing);
+    }
+
+    #[test]
+    fn a_leaf_takes_both_hands() {
+        let mut game = game("hiker", SITE.loft().unwrap().leaves[5]);
+        choose(&mut game, 1, "take-leaf");
+        game.outbox.clear();
+        say(&mut game, 1, "{\"type\":\"staff\"}");
+        let told = format!("{:?}", game.outbox.len());
+        assert!(game.player(1).unwrap().carry.is_none() && told != "0");
+    }
+
+    #[test]
+    fn the_wind_takes_a_leaf_up_from_the_ground_by_day_only() {
+        for (share, open) in [(0.25, true), (0.75, false)] {
+            let mut game = game("hiker", middle().at);
+            game.now = hour(share);
+            game.player_mut(1).unwrap().leaf = true;
+            assert_eq!(acts(&game, 1, SITE).iter().any(|act| act.what == "open-leaf"), open);
+            if open {
+                choose(&mut game, 1, "open-leaf");
+                say(&mut game, 1, "{\"type\":\"fly\",\"lean\":1,\"pull\":0}");
+                pass(&mut game, 5.0);
+                assert!(game.player(1).unwrap().b.up(game.now) > 12.0);
+            }
+        }
+    }
+
+    #[test]
+    fn a_player_who_is_a_snake_rattles_for_two_seconds_and_then_lets_go() {
+        let mut game = game("snake", launch().foot);
+        choose(&mut game, 1, "climb");
+        pass(&mut game, 16.0);
+        choose(&mut game, 1, "step-off");
+        let began = game.now;
+        assert!(game.player(1).unwrap().b.rattled_at == Some(began));
+        while game.player(1).unwrap().b.flight.is_none() {
+            pass(&mut game, 0.1);
+        }
+        assert!((game.now - began - RATTLES_MS).abs() <= 100.0);
+        // It never stops rattling on the way down.
+        while let Some(flight) = game.player(1).unwrap().b.flight {
+            assert!(flight.wing == Wing::Ribs || flight.wing == Wing::Bark);
+            assert!(game.now - game.player(1).unwrap().b.rattled_at.unwrap() <= 1000.0);
+            pass(&mut game, 0.1);
+        }
+        assert_eq!(game.player(1).unwrap().b.up(game.now), 0.0);
+    }
+
+    #[test]
+    fn only_a_snake_at_the_same_height_can_bite_a_flyer() {
+        for (up, bites) in [(6.0, 0), (1.0, 1)] {
+            let mut game = game("hiker", pt(9102.0, -20.0));
+            enter(&mut game, 2, "snake", pt(9101.2, -20.0));
+            // A snake that has just come in cannot strike yet.
+            game.now += 20_000.0;
+            game.player_mut(1).unwrap().b.lift = Lift::Held(up);
+            game.player_mut(2).unwrap().b.face = pt(1.0, 0.0);
+            say(&mut game, 2, "{\"type\":\"strike\",\"dx\":1,\"dz\":0}");
+            assert_eq!(game.player(1).unwrap().foot.bites, bites, "{up} m up");
+        }
+    }
+
+    #[test]
+    fn over_the_fog_nobody_uses_a_tank() {
+        // Deep in the fog, 40 meters from any root.
+        let deep = pt(9000.0 - 220.0, -60.0);
+        let spent = |up: f64| {
+            let mut game = game("hiker", deep);
+            let mut trip = crate::game::trip::Trip::new(0.0, game.now);
+            trip.air = 200.0;
+            game.player_mut(1).unwrap().trip = Some(trip);
+            game.player_mut(1).unwrap().b.lift = Lift::Held(up);
+            for _ in 0..10 {
+                game.now += 1000.0;
+                game.breathe(1);
+            }
+            200.0 - game.player(1).unwrap().trip.as_ref().unwrap().air
+        };
+        assert_eq!(spent(5.0), 0.0);
+        assert!(spent(0.0) > 19.0);
+    }
+}

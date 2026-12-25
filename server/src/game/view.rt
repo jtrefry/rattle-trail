@@ -106,6 +106,8 @@ fn hiker_json(p: &Player, carrying: Option<&str>, tied: Option<&str>, gear: &str
     out.opt_str("water", p.b.water.map(|water| water.name()));
     out.bool("pick", p.pick);
     out.num("miningUntil", p.mining_until);
+    out.flag("leaf", p.leaf);
+    out.opt_num("climbed", p.climbed(now));
     out.raw("look", &p.look.text());
     out.time("morphedAt", p.morphed_at);
     out.fields(&p.run.flair);
@@ -148,6 +150,12 @@ fn height(out: &mut Out, b: &Body, now: f64) {
     let told = if let Lift::Jump { from, .. } = b.lift { from } else { up };
     if told != 0.0 {
         out.place("up", told);
+    }
+    if let Some(flight) = &b.flight {
+        out.raw("flight", &flight.to_json());
+    }
+    if b.rolled_at > 0.0 && now - b.rolled_at < 4000.0 {
+        out.num("rolledAt", b.rolled_at);
     }
 }
 
@@ -403,6 +411,8 @@ impl Game {
         if let Some(hose) = self.hose_json(p) {
             out.raw("hose", &hose);
         }
+        out.flag("leaf", p.leaf);
+        out.opt_num("climbed", p.climbed(now));
         out.place("facingX", p.b.face.x);
         out.place("facingZ", p.b.face.z);
         out.opt_str("water", p.b.water.map(|water| water.name()));
@@ -482,7 +492,7 @@ impl Game {
                     && other.b.latched.is_none()
                     && other.b.carried_by.is_none();
                 let ring = near(at, other.b.at, if other.b.hidden { HIDDEN_RING } else { RING });
-                let threat = if me.hiker() && !me.protected(now) && ready && ring { Some(other.stage().reach()) } else { None };
+                let threat = if me.hiker() && !me.protected(now) && ready && ring && other.b.level_with(&me.b, now) { Some(other.stage().reach()) } else { None };
                 snakes.push(snake_json(other, self.id_of(other.b.carried_by), threat, now));
             }
         }
@@ -502,7 +512,8 @@ impl Game {
                     if !near(at, spot.at, SNAKE_SIGHT) {
                         continue;
                     }
-                    waiting = Body::new(spot.at, super::state::Stance::Coil);
+                    let up = spot.perch.map_or(Lift::Ground, |perch| Lift::Held(perch.up));
+                    waiting = Body { lift: up, ..Body::new(spot.at, super::state::Stance::Coil) };
                     &waiting
                 }
             };
@@ -519,7 +530,7 @@ impl Game {
             out.bool("hidden", false);
             out.bool("eating", false);
             // No ring shows a snake behind the rock.
-            if me.hiker() && !me.let_be(now) && near(at, b.at, RING) && (!below || clear_path(at, b.at)) {
+            if me.hiker() && !me.let_be(now) && b.level_with(&me.b, now) && near(at, b.at, RING) && (!below || clear_path(at, b.at)) {
                 let threat = actor.map_or(Some(threat_of(spot)), |actor| actor.threat(now));
                 if let Some(threat) = threat {
                     out.num("threat", threat);

@@ -178,12 +178,14 @@ export function setupFar({send,audio,realm,expect,item}: Tools) {
     tick(you: You) {
       const gauge=you.role==="hiker" ? you.there?.gauge : null;
       drawGauge(gauge && !you.there!.haven ? gauge : null);
-      audio.breathe(gauge && !you.there!.haven ? worry(gauge) : null);
+      // Where the air is good, the mask comes off.
+      audio.breathe(gauge && !gauge.clear && !you.there!.haven ? worry(gauge) : null);
+      audio.wind(you.flight ? Math.hypot(you.flight.ahead,you.flight.climb) : 0);
       const world=realm(), rings=you.there ? (world?.rings ?? []) : you.ring ? [[RING.x,RING.z] as const] : [];
       const away=Math.min(Infinity,...rings.map(([x,z])=>Math.hypot(you.x-x,you.z-z)));
       audio.hum(Math.max(0,1-away/16)*(seen && ringHears(you,seen) ? 1 : .22));
     },
-    quiet() { audio.breathe(null); audio.hum(0); $("gauge").hidden=true; },
+    quiet() { audio.breathe(null); audio.hum(0); audio.wind(0); $("gauge").hidden=true; },
     reached,
     /** Whoever carries this player along, and how to stop. */
     company:(you: You)=>sayCompany(realm(),you.along),
@@ -198,9 +200,11 @@ export function setupFar({send,audio,realm,expect,item}: Tools) {
       const friend=you.company, far=friend?.at ? Math.hypot(friend.at.x-you.x,friend.at.z-you.z) : 0;
       const beside=friend?.at && far>12 ? " · "+friend.name+" "+directionArrow(Math.atan2(you.x-friend.at.x,you.z-friend.at.z)-yaw)+" "+Math.round(far)+" m" : "";
       const out=you.there?.gauge?.out, since=out && !you.there!.haven ? " · Out for "+clock(out) : "";
-      if (away<10) return "At camp"+beside;
+      const climb=you.flight?.climb ?? 0;
+      const high=you.up!>1 && Math.round(you.up!)+" m up"+(climb>.5 ? ", rising" : climb<-4 ? ", falling" : "");
+      if (away<10 && !high) return "At camp"+beside;
       const trail=world.trails.some(one=>toLine(you.x,you.z,one)<1.2);
-      return directionArrow(Math.atan2(-dx,-dz)-yaw)+" "+Math.round(away)+" m to camp · "+(place ? place.name : trail ? "On trail" : "Off trail")+since+beside;
+      return directionArrow(Math.atan2(-dx,-dz)-yaw)+" "+Math.round(away)+" m to camp · "+(high || (place ? place.name : trail ? "On trail" : "Off trail"))+since+beside;
     },
   };
 }

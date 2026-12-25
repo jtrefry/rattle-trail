@@ -158,7 +158,7 @@ impl Game {
     /// over their head, and who or what stands beside them.
     pub fn felt(&self, player: &Player) -> Felt {
         let at = player.b.at;
-        let air = of(at).site().map_or(Air::Fair, |site| player.kit().feels(site.air(at, Some(self.now))));
+        let air = of(at).site().map_or(Air::Fair, |site| player.kit().feels(site.air_up(at, player.b.up(self.now), self.now)));
         // Foul air lies low, and a ledge is above it.
         let aired = matches!(air, Air::Foul) && player.shelf().map_or(false, |ledge| ledge.high > 0.0);
         match air {

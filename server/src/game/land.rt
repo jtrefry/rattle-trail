@@ -38,13 +38,21 @@ const SQUARE: f64 = 6.0;
 pub struct Land {
     pub things: Vec<Thing>,
     /// The solid ones, by every square they touch.
-    solid: Vec<Vec<(Pt, f64)>>,
+    solid: Vec<Vec<Solid>>,
     /// The snakes that wait here.
     pub dens: Vec<Spot>,
     ground: Area,
     columns: usize,
     /// Seconds of air from each cell to the camp, for each [`Kit`].
     home: Vec<Vec<f64>>,
+}
+
+/// Nothing passes within `wide` of its middle, and it ends `tall` meters up.
+#[derive(Clone, Copy)]
+struct Solid {
+    at: Pt,
+    wide: f64,
+    tall: f64,
 }
 
 /// What a hiker packed against bad air.
@@ -85,10 +93,11 @@ impl Land {
     pub fn survey(site: Site, world: &World) -> Land {
         let things = site.things();
         let last = square(&world.ground, pt(world.ground.east, world.ground.south));
-        let mut solid: Vec<Vec<(Pt, f64)>> = vec![Vec::new(); last.saturating_add(1)];
+        let mut solid: Vec<Vec<Solid>> = vec![Vec::new(); last.saturating_add(1)];
         // Nobody walks onto a ledge, or off the edge of a hole.
-        let ledges = world.outdoors().ledges.iter().map(|ledge| (ledge.shelf, ledge.wide + 0.4));
-        for (at, wide) in things.iter().filter(|thing| thing.wide > 0.0).map(|thing| (thing.at, thing.wide)).chain(ledges) {
+        let ledges = world.outdoors().ledges.iter().map(|ledge| (ledge.shelf, ledge.wide + 0.4, ledge.high));
+        let stands = things.iter().filter(|thing| thing.wide > 0.0).map(|thing| (thing.at, thing.wide, site.tall(thing)));
+        for (at, wide, tall) in stands.chain(ledges) {
             // Every square that somebody brushing past it could be in.
             let reach = wide + 0.5;
             let steps = (reach / SQUARE).ceil() as i32;
@@ -104,7 +113,7 @@ impl Land {
             }
             for index in touched {
                 if let Some(square) = solid.get_mut(index) {
-                    square.push((at, wide));
+                    square.push(Solid { at, wide, tall });
                 }
             }
         }
@@ -119,6 +128,15 @@ impl Land {
             };
             far.dens.iter().enumerate().map(spot).collect()
         });
+        let perches = site.loft().map_or(&[][..], |loft| loft.perches).iter().enumerate().map(|(i, perch)| {
+            let mut spot = Spot::new(format!("{}-perch-{i}", world.id), perch.tip, Cover::Rock, true);
+            spot.hidden = true;
+            spot.reach = Some(5.0);
+            spot.warning = Some(700.0);
+            spot.perch = Some(perch);
+            spot
+        });
+        let dens = dens.into_iter().chain(perches).collect();
         let ground = world.ground;
         let columns = ((ground.east - ground.west) / CELL).ceil() as usize;
         let mut land = Land { things, solid, dens, ground, columns, home: Vec::new() };
@@ -132,7 +150,15 @@ impl Land {
     pub fn blocked(&self, at: Pt, radius: f64) -> bool {
         self.solid
             .get(square(&self.ground, at))
-            .map_or(false, |near| near.iter().any(|(spot, wide)| dist(*spot, at) < wide + radius))
+            .map_or(false, |near| near.iter().any(|thing| dist(thing.at, at) < thing.wide + radius))
+    }
+
+    /// What somebody this far above the ground runs into: its middle, and how
+    /// wide it is.
+    pub fn hits(&self, at: Pt, radius: f64, up: f64) -> Option<(Pt, f64)> {
+        let near = self.solid.get(square(&self.ground, at))?;
+        let hit = near.iter().find(|thing| up < thing.tall && dist(thing.at, at) < thing.wide + radius)?;
+        Some((hit.at, hit.wide))
     }
 
     fn middle(&self, cell: usize) -> Pt {
@@ -207,6 +233,7 @@ impl Land {
             let pace = if near_line(world.trails, part.x, part.z, TRAIL_WIDTH) { ON_TRAIL } else { OFF_TRAIL };
             worst = worst.max(match kit.feels(site.air(part, None)) {
                 Air::Shut => return f64::INFINITY,
+                Air::Clear => 0.0,
                 Air::Fair => pace,
                 _ => pace * HARSH,
             });

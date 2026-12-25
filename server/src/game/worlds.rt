@@ -21,6 +21,7 @@ pub mod vesper;
 pub mod yon;
 
 use super::book::Pages;
+use super::glide::{self, Loft, Warmth};
 use super::goods::Set;
 use super::land::{Land, Thing};
 use super::lasting::Sort;
@@ -207,6 +208,8 @@ impl Act {
 pub enum Air {
     /// Nobody can stand here: deep water, or a drop.
     Shut,
+    /// Good to breathe as it is, so no tank is used.
+    Clear,
     Fair,
     /// These use up air twice as fast, unless the pack has the answer.
     Hot,
@@ -241,6 +244,64 @@ impl Site {
             Site::Hither => hither::air(at, now),
             Site::Yon => yon::air(at, now),
             Site::Hall => hall::air(at, now),
+        }
+    }
+
+    /// The same for somebody this far above the ground, where that matters.
+    pub fn air_up(self, at: Pt, up: f64, now: f64) -> Air {
+        match self {
+            Site::Plume if up > plume::fog(at, now) => Air::Clear,
+            _ => self.air(at, Some(now)),
+        }
+    }
+
+    /// How many meters over the ground here good air begins, if bad air lies
+    /// under it.
+    pub fn fog(self, at: Pt, now: f64) -> f64 {
+        match self {
+            Site::Plume => plume::fog(at, now),
+            _ => 0.0,
+        }
+    }
+
+    /// How high the ground is, as the page draws it, where that matters to a
+    /// rule.
+    pub fn ground(self, at: Pt) -> f64 {
+        match self {
+            Site::Plume => plume::ground(at),
+            _ => 0.0,
+        }
+    }
+
+    /// What there is to jump from and to climb on in the air.
+    pub fn loft(self) -> Option<&'static Loft> {
+        match self {
+            Site::Plume => Some(&plume::LOFT),
+            _ => None,
+        }
+    }
+
+    /// What its columns of air do just now.
+    pub fn warmth(self, now: f64) -> Warmth {
+        match self {
+            Site::Plume => plume::warmth(now),
+            _ => Warmth { climbs: 0.0, wide: 1.0 },
+        }
+    }
+
+    /// Water that nobody can stand on, but anybody can fly over.
+    pub fn wet(self, at: Pt) -> bool {
+        match self {
+            Site::Plume => plume::wet(at),
+            _ => false,
+        }
+    }
+
+    /// How far up a solid thing goes. Whoever flies higher passes over it.
+    pub fn tall(self, thing: &Thing) -> f64 {
+        match self {
+            Site::Plume => plume::tall(thing),
+            _ => f64::INFINITY,
         }
     }
 
@@ -300,6 +361,7 @@ impl Site {
     pub fn play(self, game: &mut Game, key: Key, what: &str, value: f64) {
         match self {
             Site::Gray => gray::play(game, key, what, value),
+            Site::Plume => glide::play(game, key, self, what, value),
             _ => {}
         }
     }
@@ -309,14 +371,16 @@ impl Site {
     pub fn acts(self, game: &Game, key: Key) -> Vec<Act> {
         match self {
             Site::Gray => gray::acts(game, key),
+            Site::Plume => glide::acts(game, key, self),
             _ => Vec::new(),
         }
     }
 
     /// Go on with what players began here: twice a second while anybody is in
     /// this world, and ten times for as long as this answers true.
-    pub fn tend(self, _game: &mut Game) -> bool {
+    pub fn tend(self, game: &mut Game) -> bool {
         match self {
+            Site::Plume => glide::tend(game, self),
             _ => false,
         }
     }
@@ -538,7 +602,7 @@ pub fn near_line(lines: &[(f64, f64, f64, f64)], x: f64, z: f64, width: f64) -> 
     lines.iter().any(|(x1, z1, x2, z2)| segment_distance(x, z, *x1, *z1, *x2, *z2) < width)
 }
 
-fn segment_distance(x: f64, z: f64, x1: f64, z1: f64, x2: f64, z2: f64) -> f64 {
+pub fn segment_distance(x: f64, z: f64, x1: f64, z1: f64, x2: f64, z2: f64) -> f64 {
     let (dx, dz) = (x2 - x1, z2 - z1);
     let len = dx * dx + dz * dz;
     let len = if len == 0.0 { 1.0 } else { len };

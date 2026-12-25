@@ -90,6 +90,9 @@ export function createFar(lights: Lights,sound: Sound,still: boolean) {
       underfoot.ledges=here?.realm.ledges ?? [];
       underfoot.loops=here?.realm.loops ?? 0;
       underfoot.gravity=here?.realm.gravity ?? 1;
+      underfoot.loft=here?.realm.loft ?? null;
+      const {there}=you, painter=there && PAINTERS[there.id];
+      underfoot.top=painter ? (x,z)=>Math.max(painter.height(x,z),painter.fog?.(x,z,there) ?? -Infinity) : null;
       if (here!==shown) {
         shown?.hide();
         shown=here;

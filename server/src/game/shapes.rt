@@ -112,6 +112,8 @@ pub enum ToTrail {
     gear(Play),
     /// Something that only one world has, such as tapping on its ice.
     play(Play),
+    /// How a flyer leans, as often as it changes.
+    fly(Fly),
     /// Move the clock on. Only in practice.
     clock(MoveClock),
     /// Begin a great event here, now. Only in practice.
@@ -123,6 +125,14 @@ struct Play {
     what: String,
     /// Which one, or how much.
     value: f64,
+}
+
+#[derive(Schema)]
+struct Fly {
+    /// From -1 for left to 1 for right.
+    lean: f64,
+    /// From 0 to 1, to go slower.
+    pull: f64,
 }
 
 #[derive(Schema)]
@@ -661,7 +671,14 @@ struct You {
     up: Option<f64>,
     along: Option<Along>,
     hose: Option<Hose>,
+    flight: Option<Flight>,
+    /// When a long fall ended in a roll.
+    rolledAt: Option<f64>,
     climbing: bool,
+    /// Holding a great leaf.
+    leaf: Option<bool>,
+    /// How far up to a branch, from 0 to 1.
+    climbed: Option<f64>,
     bites: f64,
     stagger: Option<Stagger>,
     bitten: Option<Bitten>,
@@ -1018,9 +1035,52 @@ struct Gauge {
     harsh: String,
     /// How long they have been out, while it can still go on the board.
     out: Option<f64>,
+    /// The air is good here, and no tank is used.
+    clear: bool,
+    /// Meters up to good air, from the middle of a fog.
+    over: Option<f64>,
     /// What keeps it from being worse: a sunshade of their `own` or a
     /// `friend`'s, a shadow that `stands` there, or a `lamp`.
     relief: Option<String>,
+}
+
+#[derive(Schema)]
+/// Somebody in the air, for the page to go on with between two views.
+struct Flight {
+    /// `leaf`, `ribs`, `nothing`, or `bark`: sliding down a trunk.
+    wing: String,
+    /// Meters over the world's zero, and not over the ground.
+    high: f64,
+    /// Where it goes: 0 is south, and a quarter turn is east.
+    way: f64,
+    /// Radians a second, to the right.
+    turning: f64,
+    /// Meters a second.
+    ahead: f64,
+    climb: f64,
+}
+
+#[derive(Schema)]
+/// What a world has for whoever leaves the ground.
+struct Loft {
+    /// Each column of rising air: its middle, how wide, and how tall.
+    columns: Vec<(f64, f64, f64, f64)>,
+    launches: Vec<Branch>,
+    /// Where wild snakes lie, to come down from.
+    perches: Vec<Branch>,
+    /// Where great leaves can be picked up.
+    leaves: Vec<(f64, f64)>,
+}
+
+#[derive(Schema)]
+/// Somewhere to go up at the foot, and off at the tip.
+struct Branch {
+    foot: Spot,
+    tip: Spot,
+    /// Meters above the ground at the tip.
+    up: f64,
+    /// The wind goes up it, so it takes a leaf and no climbing.
+    wind: bool,
 }
 
 #[derive(Schema)]
@@ -1043,6 +1103,7 @@ pub struct Realm {
     scenes: Vec<SceneLaid>,
     /// The valley's is 1.
     gravity: f64,
+    loft: Option<Loft>,
     things: Vec<Things>,
     ledges: Vec<Ledge>,
 }
@@ -1264,6 +1325,9 @@ struct Hiker {
     up: Option<f64>,
     along: Option<Along>,
     hose: Option<Hose>,
+    flight: Option<Flight>,
+    /// When a long fall ended in a roll.
+    rolledAt: Option<f64>,
     bites: f64,
     fallAge: Option<f64>,
     stagger: Option<Stagger>,
@@ -1277,6 +1341,10 @@ struct Hiker {
     kit: Option<Kit>,
     pick: bool,
     miningUntil: f64,
+    /// Holding a great leaf.
+    leaf: Option<bool>,
+    /// How far up to a branch, from 0 to 1.
+    climbed: Option<f64>,
     look: Look,
     flair: Option<Flair>,
     gear: Option<Vec<Carried>>,
@@ -1308,6 +1376,9 @@ struct SnakeSeen {
     /// Meters above the ground, if it is not a jump.
     up: Option<f64>,
     along: Option<Along>,
+    flight: Option<Flight>,
+    /// When a long fall ended in a roll.
+    rolledAt: Option<f64>,
     hidden: bool,
     rattled: bool,
     eating: bool,

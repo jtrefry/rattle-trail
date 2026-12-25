@@ -13,7 +13,8 @@ const fibers=new THREE.CylinderGeometry(1,1,1,6);
 const flax=new THREE.MeshStandardMaterial({roughness:.93});
 const point=(root: THREE.Object3D,bone: THREE.Object3D)=>root.worldToLocal(bone.getWorldPosition(new V()));
 
-function save(actor: Actor,bone: THREE.Object3D) {
+/** Remember how the animation left a bone, for `restoreGrip`. */
+export function save(actor: Actor,bone: THREE.Object3D) {
   actor.grip ||= [];
   actor.grip.push([bone,bone.quaternion.clone()]);
 }

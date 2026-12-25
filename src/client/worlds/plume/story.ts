@@ -6,6 +6,7 @@ import * as THREE from "three";
 import { faceWest, speck } from "../painter.ts";
 import { lump, matte, put, weld, venomCup } from "../props.ts";
 import { column } from "./flora.ts";
+import { shelf } from "./sky.ts";
 
 const wood=matte(0x9a7146), pale=matte(0xecdcb8), dark=matte(0x3a2c20), cream=matte(0xf3ead2);
 
@@ -79,6 +80,7 @@ export const story: Record<string, () => THREE.Object3D>={
     sign(one,1.7,4.2,3);
     // The line to stand behind.
     put(one,new THREE.BoxGeometry(1.8,.05,.12),cream,-.4,.09,5);
+    shelf(one,[-.79,.61],4.8,9,20);
     return faceWest(weld(one));
   },
   deckchair() {

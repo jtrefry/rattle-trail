@@ -11,18 +11,20 @@ import type { Painter } from "../painter.ts";
 import { air } from "./air.ts";
 import { finds } from "./finds.ts";
 import { cover, flora } from "./flora.ts";
-import { height, soil } from "./ground.ts";
+import { ROOF, fogTop, height, soil } from "./ground.ts";
 import { breathPod, drifter, flit, snowherd } from "./life.ts";
 import { light } from "./light.ts";
+import { roosts } from "./sky.ts";
 import { story } from "./story.ts";
 
 export const plume: Painter={
   height,
   soil,
+  fog:(x,z,{dials})=>x<ROOF ? fogTop(x,z,dials[0] ?? 22) : -Infinity,
   trail:0xb99468,
   light,
   ledges:{"high-root":{shape:"stump",layers:[0x8a6a4c,0x96765a,0x7d6046],thick:1.9,top:0xe0bd92}},
-  models:{...flora,...story},
+  models:{...flora,...story,...roosts},
   cover:cover(),
   source:breathPod,
   creatures:{drifter,snowherd},

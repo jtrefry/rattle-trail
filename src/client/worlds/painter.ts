@@ -16,6 +16,8 @@ import type { LedgeLook } from "./ledge.ts";
 export interface Painter {
   /** How high the ground is. It is only for show: the server's world is flat. */
   height(x: number, z: number): number;
+  /** How high the fog stands there, for somebody who looks down on it. */
+  fog?(x: number, z: number, there: There): number;
   /** How far under that the loose ground lies, where `build` has laid something else to walk on. */
   under?(x: number, z: number): number;
   /** Set `color` to the color of the ground, or with `ground`, to how it tints the pictures. A world without either lays a floor of its own. */
@@ -227,12 +229,21 @@ export interface Cue {
   dress?(object: THREE.Object3D): void;
 }
 
-/**
- * The ground of the far world that is on the page, or null in the valley, how
- * far its holes go down below that, its ledges, how far it is round if it has no
- * end, and how hard it pulls.
- */
-export const underfoot: { height: Painter["height"] | null; dip: Painter["height"]; ledges: readonly Ledge[]; loops: number; gravity: number } = { height: null, dip: () => 0, ledges: [], loops: 0, gravity: 1 };
+/** What everybody on the page stands on, or hangs above, in the world that is on it. */
+export const underfoot: {
+  /** The ground of a far world, or null in the valley. */
+  height: Painter["height"] | null;
+  /** How far its holes go down below that. */
+  dip: Painter["height"];
+  ledges: readonly Ledge[];
+  /** How far it is round, if it has no end. */
+  loops: number;
+  /** How hard it pulls. */
+  gravity: number;
+  /** The ground, or the top of a fog that hides it. */
+  top: Painter["height"] | null;
+  loft: Realm["loft"];
+} = { height: null, dip: () => 0, ledges: [], loops: 0, gravity: 1, top: null, loft: null };
 
 // ---- Tools for writing one ----
 

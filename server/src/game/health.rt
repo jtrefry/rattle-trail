@@ -63,7 +63,7 @@ impl Trouble {
             Air::Hot => Some(Trouble::Burn),
             Air::Cold => Some(Trouble::Chill),
             Air::Foul => Some(Trouble::Cough),
-            Air::Fair | Air::Shut => None,
+            Air::Clear | Air::Fair | Air::Shut => None,
         }
     }
 

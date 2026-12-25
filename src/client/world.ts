@@ -50,7 +50,6 @@ import { underfoot } from "./worlds/painter.ts";
 import { valleyProps } from "./worlds/valley/index.ts";
 import { createForest, groundHeight, preyMesh, inTheDark } from "./forest.ts";
 import type { GLTF } from "three/addons/loaders/GLTFLoader.js";
-import type { Actor } from "./actor.ts";
 import type { RiverGear } from "./angler.ts";
 import type { Cue, Painter } from "./worlds/painter.ts";
 import type { Gem, Hiker, Look, NewbornSeen, SnakeSeen, View, You } from "./api.ts";
@@ -64,9 +63,11 @@ import { trailTime } from "./clock.ts";
 import { drawLasting } from "./lasting.ts";
 import { PAINTERS } from "./worlds/index.ts";
 import { VALLEY_KEEPERS } from "./worlds/valley/grove.ts";
-import { climber } from "./height.ts";
+import { climber, leapt } from "./height.ts";
 import { makeLook, poseHang, stepIn, stepOff } from "./company.ts";
 import type { Going, Seat } from "./company.ts";
+import { branchAt, carrySail, follower, letFall, lightness, openAir, poseCarrier, poseClimber, poseFlyer, poseGlider, poseLeap, poseRoll, settleGlider, slingSail } from "./glide.ts";
+import type { Glider, Sail, Sky } from "./glide.ts";
 import { drawRopes } from "./rope.ts";
 import type { SnakePose } from "./snake.ts";
 
@@ -93,7 +94,7 @@ type Person = Partial<Omit<Hiker, "id" | "x" | "z" | "bites"> & Omit<SnakeSeen, 
 type SnakeLook = Traits & { stance?: string };
 
 /** Someone on the stage, with the animations of a hiker or the shape of a snake. */
-interface Drawn extends Actor {
+interface Drawn extends Glider {
   lookKey?: string;
   avatar?: string;
   /** Still without its avatar. Nothing is drawn, unless the avatar cannot load. */
@@ -122,6 +123,16 @@ interface Drawn extends Actor {
   climb?: ReturnType<typeof climber>;
   /** The creature they go along with, or have just left. */
   going?: Going | null;
+  /** In the air, what follows them there, and the leaf they hold. */
+  sky?: Sky | null;
+  follow?: ReturnType<typeof follower>;
+  sail?: Sail | null;
+  /** When they last came down, by the page's own clock. */
+  touched?: number;
+  /** Its last pose was laid over all others, so it is the first to go. */
+  late?: boolean;
+  /** What a snake lies on, if that is not the ground. */
+  deck?: number | null;
   seed?: number;
   width?: number;
   stance?: string;
@@ -357,6 +368,7 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(wha
   }
   canvas.addEventListener("pointermove", (event) => {
     if (event.pointerId !== dragging) return;
+    looked = performance.now();
     targetYaw -= (event.clientX - lastX) * 0.005;
     targetPitch = clampPitch(targetPitch + dragPitch(viewMode,event.clientY-lastY));
     lastX = event.clientX;
@@ -373,6 +385,28 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(wha
 
   const clock = new THREE.Clock();
   let frame = 0;
+  const air = openAir(scene, reduceMotion);
+  /** From 0 on the ground to 1 in the air, which way the flight went last, and how the player looked before it. */
+  let soar = 0, lastWay: number | null = null, levelPitch: number | null = null, looked = -Infinity;
+  const turned = (angle: number) => Math.atan2(Math.sin(angle), Math.cos(angle));
+  /** In the air the view goes where the flight goes. A drag still looks about, and after a while it comes back. */
+  function followFlight(sky: Sky | null, branch: ReturnType<typeof branchAt>, climbed: number, dt: number) {
+    const up = Boolean(sky || branch);
+    soar = approach(soar, up ? 1 : 0, dt, .5);
+    if (up && levelPitch === null) {
+      levelPitch = targetPitch;
+      if (viewMode === "follow") targetPitch = clampPitch(sky ? .3 : .12);
+    } else if (sky && lastWay === null && viewMode === "follow") targetPitch = clampPitch(.3);
+    else if (!up && levelPitch !== null) {
+      if (viewMode === "follow") targetPitch = levelPitch;
+      levelPitch = null;
+    }
+    if (sky && lastWay !== null) targetYaw += turned(sky.way - lastWay);
+    lastWay = sky ? sky.way : null;
+    // Up a trunk it is watched from outside, and at the end of a branch from behind.
+    const goal = sky ? sky.way + Math.PI : branch ? branch.way + (climbed < .72 ? .55 : Math.PI) : null;
+    if (goal !== null && performance.now() - looked > 1600) targetYaw += approach(0, turned(goal - targetYaw), dt, sky ? .7 : .5);
+  }
   const focus = new THREE.Vector3(6, 1.4, 6);
   const eye = new THREE.Vector3();
   const lookDir = new THREE.Vector3();
@@ -454,12 +488,20 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(wha
     // scripted coil moves the animated head independently of the player.
     const focusX = self ? self.crawlX ?? actorX(self) : you ? you.x : 6;
     const focusZ = self ? self.crawlZ ?? actorZ(self) : you ? you.z : 6;
+    const sky = self?.sky ?? null;
+    letFall(dt);
+    followFlight(sky, you.climbed != null ? branchAt(underfoot, focusX, focusZ) : null, you.climbed ?? 0, dt);
+    air.begin();
+    for (const [id, one] of actors) if (one.sky && id !== you.id) air.shade(one.sky, 0, one.animal ? .8 : 1.5, camera.position);
+    if (sky) air.own(sky, camera.position, dt);
+    air.end();
+    air.rush(sky, camera.position, dt);
     const snakeView = you && you.role === "snake";
     const hatchling = snakeView && you.snake?.stage === "newborn";
     // Views of a snake keep their framing as it grows.
     const grown = snakeView ? TRAIL_GROWTH[stageOf(you.snake?.stage)] : 1;
     snakePlayer = Boolean(snakeView);
-    shadow.visible = viewMode !== "eyes" && !snakeView && !you?.water && !self?.fallen;
+    shadow.visible = viewMode !== "eyes" && !snakeView && !you?.water && !self?.fallen && !sky;
     // On a ledge it lies on the shelf.
     const shelf=self?.shelf ?? 0, over=Math.max(0,(self?.up ?? 0)-shelf);
     shadow.position.set(focusX,floorHeight(focusX,focusZ)+shelf+0.027,focusZ);
@@ -499,6 +541,11 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(wha
       camera.near = nextNear;
       camera.updateProjectionMatrix();
     }
+    const wide = baseFov + 9 * soar;
+    if (viewMode !== "eyes" && Math.abs(camera.fov - wide) > .02) {
+      camera.fov = wide;
+      camera.updateProjectionMatrix();
+    }
     if (viewMode === "eyes") {
       eye.set(focus.x, focus.y, focus.z);
       const slope=indoor && focusZ<0 ? (floorHeight(focusX,focusZ-2)-floorHeight(focusX,focusZ+2))/4 : 0;
@@ -508,7 +555,7 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(wha
     } else {
       const minDist = snakeView ? (0.28 - 0.242 * close) * grown : 0.42;
 
-      const farDist = (viewMode === "trail" ? (snakeView ? 9 : 16) : hatchling ? 0.59 * grown : snakeView ? 1.45 * grown : 4.25) / zoom;
+      const farDist = (viewMode === "trail" ? (snakeView ? 9 : 16) : (hatchling ? 0.59 * grown : snakeView ? 1.45 * grown : 4.25) * (1 + .8 * soar)) / zoom;
       const fallView=self?.fallen && !reduceMotion ? THREE.MathUtils.smoothstep(self.fall!.time,0,1.6) : 0;
       // A slight orbit lets the player see past the pack as the knees give.
       const orbit=yaw-1.03*fallView;
@@ -565,6 +612,7 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(wha
       look.y += Math.hypot(look.x-camera.position.x,look.z-camera.position.z)*Math.tan(-pitch);
     if(!reduceMotion) workCamera(self,you.kit!,camera,look,trailTime());
     aimCamera(look);
+    if (sky && !reduceMotion) camera.rotateZ(-.13 * sky.bank);
     ambient.intensity=indoor && focusZ<0 ? .84 : 1.25;
     sun.visible = !indoor;
     const flicker = reduceMotion ? 1 : 1+0.07*Math.sin(19*frame)+0.045*Math.cos(27*frame);
@@ -832,6 +880,8 @@ function syncActors(scene: THREE.Scene, actors: Actors, avatars: Avatars, clips:
       actor.planted=null;
     }
     releasePose(actor);
+    // The last pose goes first.
+    if (actor.late) { restoreGrip(actor); actor.late=false; }
     relax(actor);
     stepOff(actor);
     actor.targetX = person.x;
@@ -842,6 +892,8 @@ function syncActors(scene: THREE.Scene, actors: Actors, avatars: Avatars, clips:
       actor.targetZ=THREE.MathUtils.lerp(person.flingFrom.z,person.z,t);
     }
     if (person.role === "snake") ensureTrailSnake(scene, actor, person);
+    const flew=Boolean(actor.sky), sky=actor.sky=person.bites>=3 ? null : (actor.follow ??= follower())(person,dt);
+    if (flew && !sky) actor.touched=frame;
     // In a world that comes round to itself, go on from the other end.
     const round=underfoot.loops, over=actor.targetX-actor.group.position.x;
     if (round && Math.abs(over)>round/2) {
@@ -886,7 +938,11 @@ function syncActors(scene: THREE.Scene, actors: Actors, avatars: Avatars, clips:
       }
       restoreGrip(actor);
       if (person.pick && trailTime() < person.miningUntil!) actor.heading = Math.PI;
-      if (!actor.fallen && actor.heading != null) actor.group.rotation.y = turnToward(actor.group.rotation.y,actor.heading,dt);
+      if (sky) {
+        pos.x = actor.aimX = sky.x;
+        pos.z = actor.aimZ = sky.z;
+        actor.group.rotation.y = actor.heading = sky.way;
+      } else if (!actor.fallen && actor.heading != null) actor.group.rotation.y = turnToward(actor.group.rotation.y,actor.heading,dt);
     } else if (!actor.animal) {
       if (remain > 0.001) {
         const step = remain > 3 ? remain : Math.min(remain,10*dt);
@@ -900,7 +956,8 @@ function syncActors(scene: THREE.Scene, actors: Actors, avatars: Avatars, clips:
     // A snake's leap is its own animation.
     actor.climb ??= climber();
     actor.shelf=person.climb && !person.climb.how ? underfoot.ledges.find(one=>one.id===person.climb!.ledge)?.high ?? 0 : 0;
-    const hop = actor.up = person.bites>=3 ? 0 : actor.climb(person.role==="snake" ? {up:person.up} : person,dt);
+    const hop = actor.up = person.bites>=3 ? 0 : sky ? actor.climb({up:sky.high-groundHeight(sky.x,sky.z)},dt)
+      : actor.climb(person.role==="snake" ? {up:person.up} : person,dt);
     const water = person.water || waterMode(actor.group.position.x, actor.group.position.z);
     const snakeWater = person.role === "snake" ? waterSurface(person.x, person.z) : null;
     actor.group.position.y = person.cellar ? 0 : (snakeWater != null ? snakeWater - 0.06 : person.role === "snake" ? groundHeight(actor.group.position.x, actor.group.position.z) : hikerBodyHeight(actor.group.position.x, actor.group.position.z, { ...person, water })) + hop;
@@ -924,7 +981,14 @@ function syncActors(scene: THREE.Scene, actors: Actors, avatars: Avatars, clips:
           continue;
         }
         actor.seated=Boolean(person.carriedBy);
-        if (!latched(actor.leap,performance.now(),reduceMotion)) poseTrailSnake(actor, person as SnakePose, dt);
+        const at=person.x, z=person.z, floor=snakeGround(at,z)+hop, trunk=sky ? null : trunkAt(at,z,hop);
+        actor.deck=!sky && trunk===null && hop>.3 ? floor : null;
+        if (sky) poseGlider(actor,{x:sky.x,y:sky.high,z:sky.z},sky.way,sky.wing==="bark" ? 1.4 : Math.atan2(-sky.climb,sky.ahead)*.8,sky.wing==="ribs",sky.bank,dt,frame);
+        else if (trunk!==null) poseGlider(actor,{x:at,y:floor,z},trunk+Math.PI,-1.45,false,0,dt,frame);
+        else {
+          settleGlider(actor,new THREE.Vector3(at,0,z),Math.atan2(person.facingX || 0,person.facingZ ?? 1));
+          if (!latched(actor.leap,performance.now(),reduceMotion)) poseTrailSnake(actor, person as SnakePose, dt);
+        }
       }
       else {
         // Wait for the real snake, and show a plain one only if it cannot be built.
@@ -979,7 +1043,10 @@ function syncActors(scene: THREE.Scene, actors: Actors, avatars: Avatars, clips:
       // In step with a slow creature, the steps are slow too.
       actor.mixer!.timeScale = (led != null ? THREE.MathUtils.clamp(led/1.5,.3,1) : water === "swim" ? .55 : water === "wade" ? .7 : 1)*sips.pace(person as Patient,me);
       actor.mixer!.update(dt);
-      actor.crouch = approach(actor.crouch || 0,(person.stance === "crouch" || troubles.kneels(person as Patient)) && water !== "swim" ? 1 : 0,dt,.09);
+      const since=frame-(actor.touched ?? -9), eased=(leapt(person)-1)*2.2, light=lightness(underfoot.gravity);
+      // Knees give a little when somebody comes down from high up.
+      const soft=Math.max(since<.7 ? .75*Math.sin(Math.PI*since/.7) : 0,eased>0 && eased<1 ? .55*light*Math.sin(Math.PI*eased) : 0);
+      actor.crouch = approach(actor.crouch || 0,(person.stance === "crouch" || troubles.kneels(person as Patient)) && water !== "swim" ? 1 : sky ? 0 : soft,dt,.09);
       poseCrouch(actor);
       showStagger(actor,person,trailTime(),reduceMotion);
     }
@@ -987,17 +1054,34 @@ function syncActors(scene: THREE.Scene, actors: Actors, avatars: Avatars, clips:
       actor.armDrive=carryMotion(actor);
       actor.torchGrip=null;
       poseHikerPick(actor,person);
-      const patient = person as Patient, treated = Boolean(troubles.faces(patient,hikers)) && !patient.health?.care;
-      poseGear(actor,troubles.emptied(patient,treated) as Person & Hiker,gear);
+      const branch=person.climbed!=null ? branchAt(underfoot,actor.group.position.x,actor.group.position.z) : null;
+      // Both hands are on a leaf, a vine, or a trunk, so nothing else is done with them.
+      const busy=Boolean(sky || branch || person.leaf);
+      const patient = (busy ? {...person,kit:null,line:null,carrying:"a leaf",jumping:true} : person) as Patient, treated = Boolean(troubles.faces(patient,hikers)) && !patient.health?.care;
+      poseGear(actor,(busy ? {...person,kit:null,line:null} : troubles.emptied(patient,treated)) as Person & Hiker,gear);
       if (cue?.staff && actor.tool?.name==="staff") {
         holdOut(actor,cue.steady);
         actor.tool.updateWorldMatrix(true,false);
         cue.staff.copy(actor.tool.matrixWorld);
       }
-      const free = !actor.tool && !patient.health?.care && !treated;
+      const able = Boolean(actor.mixer) && !actor.fallen, time = reduceMotion ? 0 : frame;
+      const rolls = able && !busy && poseRoll(actor,person.rolledAt ? (trailTime()-person.rolledAt)/1000 : -1,reduceMotion);
+      if (able && !busy && !rolls && person.jumping) poseLeap(actor,leapt(person),lightness(underfoot.gravity));
+      const free = !busy && !actor.tool && !patient.health?.care && !treated;
       troubles.pose(actor,patient,actors.get(patient.health?.care?.whom ?? "") ?? null,treated,dt,frame,person.self ? bodies.eyes : null);
       sips.pose(actor,patient,dt,frame,free,bodies.light,state.you.there?.id ?? "valley",person.self ? bodies.eyes : null);
       poseHang(actor,reduceMotion ? 0 : frame);
+      carrySail(actor,scene,Boolean(person.leaf) && !actor.fallen);
+      if (person.along) slingSail(actor);
+      else if (able && busy) {
+        if (sky) poseFlyer(actor,sky,time);
+        else if (branch && person.climbed!<.8) poseClimber(actor,branch,hop,time);
+        else if (!poseRoll(actor,person.rolledAt ? (trailTime()-person.rolledAt)/1000 : -1,reduceMotion)) {
+          if (person.jumping) poseLeap(actor,leapt(person),lightness(underfoot.gravity));
+          if (person.leaf) poseCarrier(actor,time);
+        }
+        actor.late=true;
+      }
     }
   }
   // Both hands and rig attachments must be posed before seating the head.
@@ -1018,6 +1102,7 @@ function syncActors(scene: THREE.Scene, actors: Actors, avatars: Avatars, clips:
     if (!seen.has(id)) {
       if (actor.animal || actor.snakePending) disposeTrailSnake(actor, scene);
       else scene.remove(actor.group);
+      actor.sail?.object.removeFromParent();
       actors.delete(id);
     }
   }
@@ -1112,7 +1197,7 @@ function showLeaps(actors: Actors, state: State, camera: THREE.PerspectiveCamera
       } else {
         const [fx,fz] = facing(id,state);
         ahead.set(fx!,.15,fz!).normalize();
-        goal.set(x,snakeGround(x,z)+.45,z).addScaledVector(ahead,1);
+        goal.set(x,snakeGround(x,z)+(snake.up ?? 0)+.45,z).addScaledVector(ahead,1);
       }
     }
     carryHead(animal,goal,ahead,height);
@@ -1216,6 +1301,15 @@ function snakeGround(x: number, z: number) {
   return surface != null ? surface - 0.04 : floorHeight(x,z);
 }
 
+/** The way that the branch over somebody goes, while they are on its trunk. */
+function trunkAt(x: number,z: number,up: number): number | null {
+  const {loft}=underfoot;
+  if (!loft || up<.3) return null;
+  for (const {foot,tip,up: top} of [...loft.launches,...loft.perches])
+    if (up<top-.3 && Math.hypot(foot.x-x,foot.z-z)<.7) return Math.atan2(tip.x-foot.x,tip.z-foot.z);
+  return null;
+}
+
 function snakeWater(x: number, z: number) {
   return waterSurface(x, z);
 }
@@ -1227,8 +1321,8 @@ function ensureTrailSnake(scene: THREE.Scene, actor: Drawn, person: Person) {
   const look = { ...person, stance: person.stance || "coil" };
   createTrailSnake(look, {
     quality: snakeQuality(person, Boolean(person.self)),
-    ground: snakeGround,
-    water: snakeWater,
+    ground: (x, z) => actor.swims ? 0 : actor.deck ?? snakeGround(x, z),
+    water: (x, z) => actor.swims || actor.deck != null ? null : snakeWater(x, z),
     position: new THREE.Vector3(person.x, 0, person.z),
     heading: Math.atan2(person.facingX || 0, person.facingZ ?? 1),
     onTrail: true,

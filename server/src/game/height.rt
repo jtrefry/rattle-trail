@@ -36,8 +36,8 @@ pub enum Lift {
         since: f64,
         lasts: f64,
     },
-    /// Something that says each moment how high they are, such as a creature
-    /// that flies.
+    /// Something says each moment how high they are: a creature that flies, a
+    /// leaf, or a branch.
     Held(f64),
 }
 
@@ -61,6 +61,7 @@ impl Lift {
                 // It starts and stops gently.
                 from + (to - from) * part * part * (3.0 - 2.0 * part)
             }
+            Lift::Held(up) => up,
         }
     }
 }

@@ -1,0 +1,66 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+//! The same hills that the page draws, number for number, for the worlds
+//! where it matters how high the ground is. `src/client/worlds/painter.ts` has
+//! the other half.
+
+/// Smooth at both ends.
+fn ease(t: f64) -> f64 {
+    t * t * (3.0 - 2.0 * t)
+}
+
+/// 0 below `from`, 1 above `to`, and smooth between.
+pub fn rise(from: f64, to: f64, x: f64) -> f64 {
+    let span = to - from;
+    if span == 0.0 { 0.0 } else { ease(((x - from) / span).clamp(0.0, 1.0)) }
+}
+
+/// One number from 0 to 1 for a square of the ground.
+fn speck(i: i32, j: i32) -> f64 {
+    let n = (i as u32).wrapping_mul(374_761_393).wrapping_add((j as u32).wrapping_mul(668_265_263));
+    let n = (n ^ (n >> 13)).wrapping_mul(1_274_126_177);
+    f64::from(n ^ (n >> 16)) / 4_294_967_296.0
+}
+
+/// Smooth noise from -1 to 1, the same every time.
+fn noise(x: f64, z: f64) -> f64 {
+    let (i, j) = (x.floor(), z.floor());
+    let (u, v) = (ease(x - i), ease(z - j));
+    let (i, j) = (i as i32, j as i32);
+    let (east, south) = (i.wrapping_add(1), j.wrapping_add(1));
+    let mix = |a: f64, b: f64, t: f64| a + (b - a) * t;
+    let near = mix(speck(i, j), speck(east, j), u);
+    let far = mix(speck(i, south), speck(east, south), u);
+    mix(near, far, v) * 2.0 - 1.0
+}
+
+/// Noise of four sizes at once, also about -1 to 1.
+pub fn hills(x: f64, z: f64) -> f64 {
+    let (mut sum, mut size, mut x, mut z) = (0.0, 0.5, x, z);
+    for _ in 0..4 {
+        sum += noise(x, z) * size;
+        x = x * 2.03 + 17.0;
+        z = z * 2.03 - 9.0;
+        size *= 0.5;
+    }
+    sum
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Worked out by the page's own code.
+    #[test]
+    fn both_sides_draw_the_same_hills() {
+        for (x, z, high) in [
+            (1.5, 2.25, -0.1026100700617282),
+            (-7.3, 4.1, -0.2206346323533974),
+            (118.02, -33.7, 0.1816639280872097),
+            (-0.4, -0.6, -0.23035643199231348),
+        ] {
+            assert!((hills(x, z) - high).abs() < 1e-9, "{x} {z}: {}", hills(x, z));
+        }
+    }
+}

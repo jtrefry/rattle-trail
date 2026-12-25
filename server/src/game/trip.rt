@@ -135,7 +135,8 @@ impl Trip {
     fn breathe(&mut self, now: f64, felt: Felt, chilled: bool) {
         let seconds = ((now - self.breathed_at) / 1000.0).max(0.0).min(10.0);
         self.breathed_at = now;
-        let mut rate = 1.0;
+        // Nobody opens a tank where the air is good.
+        let mut rate = if felt.air == Air::Clear { 0.0 } else { 1.0 };
         if self.running {
             rate *= RUNNING;
         }
@@ -154,6 +155,11 @@ impl Player {
     /// always a little too many.
     pub fn way_home(&self, at: Pt) -> f64 {
         let Some(site) = of(at).site() else { return 0.0 };
+        // Where the air is good at the worst of times, there is nothing to go
+        // home for.
+        if site.air(at, None) == Air::Clear {
+            return 0.0;
+        }
         let kit = self.kit();
         // From a ledge it begins at the foot, and with getting there.
         let ledge = self.shelf().or(self.climbs());
@@ -662,6 +668,11 @@ impl Game {
             gauge.num("tank", TANK);
             gauge.raw("ails", &super::out::strings(&player.health.names()));
             let felt = self.felt(player);
+            gauge.bool("clear", felt.air == Air::Clear);
+            let over = site.fog(at, self.now) - player.b.up(self.now);
+            if felt.air == Air::Foul && over > 0.0 {
+                gauge.place("over", over);
+            }
             let harsh = match felt.air {
                 Air::Hot => "hot",
                 Air::Cold => "cold",
@@ -787,6 +798,9 @@ pub fn world_json(world: &'static World) -> Option<String> {
     out.raw("rides", &list(rides.collect()));
     out.num("gravity", world.gravity);
     out.raw("creatures", &list(far.creatures.iter().map(|creature| super::out::quoted(creature.id)).collect()));
+    if let Some(loft) = site.loft() {
+        out.raw("loft", &loft.to_json());
+    }
     let mut kinds: Vec<(&str, Vec<String>)> = Vec::new();
     for thing in &site.land().things {
         let at = array(&[thing.at.x, thing.at.z, thing.wide, thing.size, thing.turn].map(number));
@@ -830,6 +844,7 @@ impl Player {
         self.pursuers.clear();
         self.sweep_chase = None;
         self.safe_until = now + 8000.0;
+        self.grounded();
         self.run.glints.clear();
         self.run.holding = None;
         self.put_away();
@@ -941,7 +956,7 @@ mod tests {
     fn no_world_is_ever_worse_than_it_says() {
         let rank = |air: Air| match air {
             Air::Shut => 2,
-            Air::Fair => 0,
+            Air::Clear | Air::Fair => 0,
             _ => 1,
         };
         for (world, _, site) in far_worlds() {
@@ -957,7 +972,7 @@ mod tests {
                     let now = site.air(at, Some(1.7e12 + world.year * f64::from(hour) / 40.0));
                     assert!(rank(now) <= rank(worst), "{} at {at:?}: {now:?} and not {worst:?}", world.id);
                     // A coat is no help if it was hot after all.
-                    assert!(now == Air::Fair || worst == Air::Shut || now == worst, "{} at {at:?}", world.id);
+                    assert!(matches!(now, Air::Fair | Air::Clear) || worst == Air::Shut || now == worst, "{} at {at:?}", world.id);
                 }
             }
         }

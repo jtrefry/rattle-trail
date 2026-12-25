@@ -108,7 +108,7 @@ pub fn threat_of(spot: &Spot) -> f64 {
 }
 
 impl Actor {
-    fn steer(&mut self, target: Pt, speed: f64, dt: f64) -> bool {
+    pub fn steer(&mut self, target: Pt, speed: f64, dt: f64) -> bool {
         steer(&mut self.b.at, &mut self.b.face, target, speed, dt, Role::Snake, None)
     }
 
@@ -117,7 +117,7 @@ impl Actor {
     }
 
     /// Seconds since the last step, at most a fifth of one.
-    fn tick(&mut self, now: f64) -> f64 {
+    pub fn tick(&mut self, now: f64) -> f64 {
         let dt = ((now - self.stepped_at) / 1000.0).min(0.2).max(0.0);
         self.stepped_at = now;
         dt
@@ -155,6 +155,7 @@ impl Game {
             refuge: None,
             angler: None,
             rest_until: 0.0,
+            homing: false,
         };
         self.add_actor(player, actor)
     }
@@ -313,7 +314,9 @@ impl Game {
                 false
             }
             Step::Gone => {
-                self.remove_actor(wild);
+                if !self.go_home(wild) {
+                    self.remove_actor(wild);
+                }
                 false
             }
         }
@@ -655,6 +658,7 @@ mod tests {
             refuge: None,
             angler: None,
             rest_until: 0.0,
+            homing: false,
         };
         let mut at = pt(start.x + head_start, start.z);
         for step in 1..400u32 {

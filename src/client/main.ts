@@ -31,6 +31,7 @@ import { setupLegend } from "./legend.ts";
 import { setupGuide } from "./guide.ts";
 import { setupTalk } from "./talk.ts";
 import { setupPad } from "./pad.ts";
+import { steering } from "./glide.ts";
 import { directionArrow, updateCompass, drawMap, drawPlayer, recordSurvey } from "./navigation.ts";
 import { drawRealm, setupFar } from "./far-hud.ts";
 import { makeSteps } from "./company.ts";
@@ -640,7 +641,9 @@ window.addEventListener("keydown", (event) => {
     if (key === "-") world.zoomOut();
     if (key === "0") world.resetZoom();
   }
-  if (!event.repeat && you && you.role === "hiker") {
+  // At the end of a branch there is only one way on.
+  if (!event.repeat && you?.climbed != null && key === " ") send({ type: "jump" });
+  else if (!event.repeat && you && you.role === "hiker") {
     if (key==="q" && !$("staff").hidden) $("staff").click();
     if (key==="r" && !$("sweep").hidden) $("sweep").click();
     if (key === "c") send({ type: "crouch" });
@@ -650,7 +653,7 @@ window.addEventListener("keydown", (event) => {
   if (!event.repeat && you && you.role === "snake") {
     if (key==="b") $("kin").click();
     if (key === "c") send({ type: "coil" });
-    if (key === " ") jumpBite();
+    if (key === " " && you.climbed == null) jumpBite();
   }
   keys.add(key);
 });
@@ -900,10 +903,16 @@ function applyView(data: View) {
   const claimed = data.you.claimedId && you?.claimedId !== data.you.claimedId;
   const previous=you;
   const changed=data.you.role!==role;
+  const lifted=(one: typeof you)=>[one?.flight?.wing,one?.climbed==null ? "" : one.climbed<1].join();
   if (role==="snake" && data.signal?.fresh && !view.signal?.fresh && world)
     audio.rattle(null,world.yaw(),true);
   you = data.you;
   if (changed) takeForm(you);
+  if (lifted(previous)!==lifted(you)) {
+    refreshHint();
+    // A phone has no room for the hint.
+    if (you.flight && !previous?.flight && flights++<2 && matchMedia("(pointer:coarse)").matches) notice("Lean with the round control, and pull it back to slow down. You land where your shadow is");
+  }
   den.watch(you);
   talk.watch(you,data.hikers);
   if (previous?.id===you.id && previous.there?.id!==you.there?.id) {
@@ -1386,8 +1395,12 @@ function setView(mode: ViewMode) {
 
 function refreshHint() {
   const mode = world ? world.view() : "eyes";
-  const snake = role === "snake";
-  $("hint").textContent = snake
+  const snake = role === "snake", wing = you?.flight?.wing;
+  $("hint").textContent = wing === "leaf" ? "A D lean. S slows you down. You land where your shadow is. Drag to look."
+    : wing === "ribs" ? "A D lean. You land where your shadow is. Drag to look."
+    : wing ? "Down you go. Nobody gets hurt here."
+    : you?.climbed != null ? (you.climbed < 1 ? "Up. Drag to look." : "Space steps off. Drag to look.")
+    : snake
     ? (mode === "trail"
       ? "WASD or click to crawl. C coil. Space bite. Right-drag to look."
       : mode === "eyes"
@@ -1413,6 +1426,30 @@ function onCanvasClick(event: MouseEvent) {
   routeTarget = point;
 }
 
+/** How often this player has been in the air since the page opened. */
+let flights = 0;
+/** What was last said to the server about a flight, and when. */
+let steered = "", steeredAt = 0;
+/** Lean and pull, as long as somebody is in the air. True if they are, or up on a branch: there nobody walks. */
+function fly(now: You, finger: ReturnType<typeof pad.way>, time: number) {
+  if (now.flight) {
+    const ask = steering(keys,finger);
+    if (ask.lean || ask.pull) routeTarget = null;
+    else if (routeTarget) {
+      // A click in the high view is a place to fly to.
+      const off = Math.atan2(routeTarget.x-now.x,routeTarget.z-now.z)-now.flight.way;
+      ask.lean = Math.max(-1,Math.min(1,-2*Math.atan2(Math.sin(off),Math.cos(off))));
+    }
+    const text = JSON.stringify(ask);
+    if ((text !== steered && time-steeredAt > 45) || time-steeredAt > 400) {
+      steered = text;
+      steeredAt = time;
+      send({type:"fly",...ask});
+    }
+  } else steered = "";
+  return Boolean(now.flight) || now.climbed != null;
+}
+
 function frame() {
   if (!running) return;
   if (!you?.look && !you?.snake) {
@@ -1424,8 +1461,8 @@ function frame() {
     const eyes = !you.cellar && world && world.view() === "eyes";
     const now = performance.now();
     showStamina(you, now);
-    const way = pad.way();
-    if (eyes && world) {
+    const way = pad.way(), flying = fly(you,way,now);
+    if (eyes && world && !flying) {
       const turnDt = Math.min(0.1, lastTurnAt ? (now - lastTurnAt) / 1000 : 0.016);
       let turn = 0;
       if (keys.has("arrowleft") || keys.has("a")) turn += 1;
@@ -1450,6 +1487,7 @@ function frame() {
       dx = dz = 0;
       routeTarget = null;
     }
+    if (flying) dx = dz = 0;
     if (dx || dz) routeTarget = null;
     if (routeTarget && Math.hypot(routeTarget.x - you.x, routeTarget.z - you.z) < 0.4) routeTarget = null;
     const hiker = you.role === "hiker";
@@ -1457,7 +1495,7 @@ function frame() {
     // Two taps give a snake one burst. It would start another as soon as it could.
     if (!hiker && pad.running() && you.boostUntil! > trailTime()) pad.walk();
     const stepDue = now - lastStepAt >= (hiker ? STEP_MS : 120);
-    if (routeTarget && stepDue) {
+    if (routeTarget && stepDue && !flying) {
       lastStepAt = now;
       send({type:"move", ...routeTarget, sprint});
     }

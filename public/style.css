@@ -512,6 +512,7 @@ dialog>.close~h2,dialog>.close~small,dialog>.close~.folio { padding-right:44px }
 #gauge-home { position:absolute; top:-5px; bottom:-5px; width:4px; margin-left:-2px; border-radius:2px; background:var(--cream); box-shadow:0 0 0 2px #0b1e1c }
 #gauge-words { display:block; font-size:1rem } #gauge-numbers { font-size:.82rem; color:#d5e2d9; font-variant-numeric:tabular-nums }
 #gauge.near { border-color:var(--gold) } #gauge.near #gauge-air { background:var(--gold) } #gauge.near #gauge-words { color:var(--gold) }
+#gauge.clear #gauge-words { color:#bff5e6 } #gauge.clear #gauge-air { opacity:.55 }
 #gauge.short { border-color:#ff7a5a; background:#3d1410ee } #gauge.short #gauge-air { background:#ff7a5a } #gauge.short #gauge-words { color:#ffb09a }
 /* What is happening goes below the air, and a tip above how somebody feels. */
 @media(min-width:801px) and (min-height:621px) { #play:has(#gauge:not([hidden])) #omen { top:172px } }

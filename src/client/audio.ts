@@ -214,6 +214,11 @@ export function createAudio() {
       if (muted || (worry==null && !far)) return;
       (far ||= makeFarAudio(ensure())).breathe(worry);
     },
+    /** The air that goes by, for this many meters a second. */
+    wind(fast: number) {
+      if (muted || (fast<=0 && !far)) return;
+      (far ||= makeFarAudio(ensure())).wind(fast);
+    },
     /** A stone ring, from 0 to 1. */
     hum(loud: number) {
       if (muted || (loud<=0 && !far)) return;

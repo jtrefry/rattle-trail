@@ -6,15 +6,15 @@
 import * as THREE from "three";
 import { rise } from "../painter.ts";
 import type { Light, Now } from "../painter.ts";
-import { ROOF, fogTop, height } from "./ground.ts";
+import { ROOF, fogTop } from "./ground.ts";
 
 /** How high the sun is, from -1 to 1, and how much day there is, from 0 to 1. */
 export const sunHigh=({there}: Pick<Now,"there">)=>Math.sin(2*Math.PI*there.phase);
 export const daylight=(now: Pick<Now,"there">)=>rise(-.3,.25,sunHigh(now));
 /** How far somebody has come out of the forest, from 0 to 1. */
 export const outside=({focus}: Pick<Now,"focus">)=>rise(ROOF+40,ROOF+165,focus.x);
-/** How deep in the fog they stand, from 0 to 1. */
-const sunk=({there,focus}: Now)=>rise(0,1.5,fogTop(focus.x,focus.z,there.dials[0] ?? 22)-height(focus.x,focus.z))*(1-rise(ROOF-8,ROOF,focus.x));
+/** How deep in the fog they are, from 0 to 1. Whoever flies over it sees a long way. */
+const sunk=({there,focus}: Now)=>rise(0,1.5,fogTop(focus.x,focus.z,there.dials[0] ?? 22)-focus.y+1.3)*(1-rise(ROOF-8,ROOF,focus.x));
 
 /** Four colors: under the forest by night and by day, and above it by night and by day. */
 function shade(...hexes: [number, number, number, number]) {

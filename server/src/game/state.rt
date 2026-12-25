@@ -13,6 +13,7 @@ use json::{FromJson, ToJson};
 use super::activity::Activity;
 use super::balance::{Footing, Stride};
 use super::found::Found;
+use super::glide::{Flight, Perch, Perched};
 use super::ground::{Role, Water};
 use super::health::Health;
 use super::guests::Rope;
@@ -90,6 +91,10 @@ pub struct Body {
     pub moved_at: Option<f64>,
     pub jump_until: f64,
     pub lift: Lift,
+    /// On a leaf, on spread ribs, or on nothing at all.
+    pub flight: Option<Flight>,
+    /// When it last came down hard, and rolled.
+    pub rolled_at: f64,
     pub cooldown_until: f64,
     pub stun_until: f64,
     pub rattled_at: Option<f64>,
@@ -116,6 +121,8 @@ impl Body {
             moved_at: None,
             jump_until: 0.0,
             lift: Lift::Ground,
+            flight: None,
+            rolled_at: 0.0,
             cooldown_until: 0.0,
             stun_until: 0.0,
             rattled_at: None,
@@ -163,6 +170,8 @@ pub struct Spot {
     pub rotate_at: f64,
     /// How many times as long as a snake of the valley.
     pub size: f64,
+    /// The branch it waits on, if it comes down through the air.
+    pub perch: Option<&'static Perch>,
 }
 
 impl Spot {
@@ -182,6 +191,7 @@ impl Spot {
             region: String::new(),
             rotate_at: 0.0,
             size: 1.0,
+            perch: None,
         }
     }
 }
@@ -204,6 +214,8 @@ pub struct Actor {
     /// Whose line it is after.
     pub angler: Option<Angler>,
     pub rest_until: f64,
+    /// On its way back up to its branch.
+    pub homing: bool,
 }
 
 /// Wild snakes by the id of their spot, in the order they stirred.
@@ -471,6 +483,10 @@ pub struct Player {
     pub gear: Gear,
     /// The ledge this player is on, or climbs.
     pub hold: Hold,
+    /// A great leaf, in both hands.
+    pub leaf: bool,
+    /// Up on something to step off from, or on the way there.
+    pub perch: Option<Perched>,
 }
 
 impl Player {

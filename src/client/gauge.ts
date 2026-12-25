@@ -17,8 +17,9 @@ const HARSH: Record<string, string>={hot:"Hot ground · Air runs twice as fast",
 export const worry=({air,home}: Gauge)=>home ? Math.max(0,Math.min(1,1-(air-home)/90)) : 0;
 
 /** What to do, in words. They change only when it matters, for a screen reader. */
-export function advice({air,home}: Gauge): string {
+export function advice({air,home,clear}: Gauge): string {
   const spare=air-home;
+  if (clear) return "Good air · Mask off";
   if (!home) return "Free air";
   if (spare<0) return "Too far to walk · Run, or find air";
   if (spare<20) return "Turn back now";
@@ -35,9 +36,10 @@ export function drawGauge(gauge: Gauge | null | undefined) {
   $("gauge-air").style.width=100*air/most+"%";
   $("gauge-home").style.left=Math.min(100,100*home/most)+"%";
   $("gauge-home").hidden=!home;
-  $("gauge").className=home && air<home ? "short" : home && air-home<20 ? "near" : "";
+  $("gauge").className=gauge.clear ? "clear" : home && air<home ? "short" : home && air-home<20 ? "near" : "";
   if ($("gauge-words").textContent!==words) $("gauge-words").textContent=words;
-  const relief=RELIEF[gauge.relief ?? ""], trouble=[...gauge.ails.map(ail=>AILS[ail]),gauge.harsh && (relief ?? HARSH[gauge.harsh])].find(Boolean);
+  const over=gauge.over ? "Bad air · Good air "+Math.max(1,Math.ceil(gauge.over))+" m up" : null;
+  const relief=RELIEF[gauge.relief ?? ""], trouble=[...gauge.ails.map(ail=>AILS[ail]),over,gauge.harsh && (relief ?? HARSH[gauge.harsh])].find(Boolean);
   const numbers=trouble || (relief ? relief+" · " : "")+"Air "+clock(air)+" · Home "+clock(home);
   if ($("gauge-numbers").textContent!==numbers) $("gauge-numbers").textContent=numbers;
   const bar=$("gauge-bar");

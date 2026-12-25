@@ -31,6 +31,7 @@ use super::snake::{
     AMETHYST, GUIDE,
 };
 use super::staff::cross_refuge;
+use super::swoop::Swoop;
 use super::state::{
     Angler, Biter, Body, Bond, Claim, Effect, Food, Game, Guide, Key, Kit, Mode, Offer, Player, Score,
     SnakeRef, Spot, Stance,
@@ -759,6 +760,8 @@ impl Game {
             along: None,
             gear: Gear::default(),
             hold: Hold::default(),
+            leaf: false,
+            perch: None,
         };
         let playing = player.snake.as_ref().filter(|snake| snake.individual()).map(|snake| snake.id.clone());
         if let (true, Some(id)) = (self.practice, playing) {
@@ -893,9 +896,23 @@ impl Game {
             || now < player.b.stun_until
             || (now < player.uncoil_until && !moving)
             || (now < player.kit.busy && !moving)
-            || (player.carry.is_some() && !moving && kind != "staff" && kind != "act")
+            || (player.carry.is_some() && !moving && !["staff", "act", "play"].contains(&kind))
         {
             return;
+        }
+        if player.airborne() {
+            match kind {
+                "fly" => self.lean(key, num_in(data, "lean"), num_in(data, "pull")),
+                "jump" => self.step_off(key),
+                "play" => self.play_with(key, str_in(data, "what"), num_in(data, "value")),
+                "strike" | "jumpBite" => self.strike(key, num_in(data, "dx"), num_in(data, "dz")),
+                _ => return,
+            }
+            self.breathe(key);
+            return self.broadcast(key);
+        }
+        if player.leaf && ["staff", "sweep", "fish"].contains(&kind) {
+            return self.notice(key, "Both hands are on the leaf. Put it down first");
         }
         if player.cellar.is_some() || kind == "descend" || kind == "ascend" {
             let exit = num_in(data, "exit");
@@ -1679,11 +1696,31 @@ impl Game {
     pub fn check_ambush(&mut self, key: Key) {
         let now = self.now;
         let Some(player) = self.player(key) else { return };
-        if player.finished || player.let_be(now) {
+        if player.finished || player.sheltered(now) || player.along.is_some() {
             return;
         }
         for spot in self.snake_sites(player).clone() {
+            let mut spot = spot;
+            if spot.perch.is_some() {
+                match self.swoop(key, &spot) {
+                    Swoop::Done => continue,
+                    Swoop::Down(landed) => spot = landed,
+                    Swoop::Bit => {
+                        if !self.glances(key) {
+                            let wild = self.wild.iter().find(|(id, _)| *id == spot.id).map(|(_, wild)| SnakeRef::Wild(*wild));
+                            self.bite_player(key, 1500.0, wild);
+                        }
+                        if self.player(key).map_or(false, |player| player.foot.bites >= 3) {
+                            return self.fail_run(key, false);
+                        }
+                        continue;
+                    }
+                }
+            }
             let Some(player) = self.player(key) else { return };
+            if player.aloft(now) {
+                continue;
+            }
             let at = player.b.at;
             let wild = self.actor_at(player, &spot.id);
             let distant = player.hears_distant();
@@ -2411,7 +2448,7 @@ impl Game {
                     continue;
                 }
                 self.follow_to_porch(key);
-            } else if player.hiker() && !player.let_be(now) && self.hunted(player) {
+            } else if player.hiker() && !player.sheltered(now) && player.along.is_none() && self.hunted(player) {
                 let drill = player.drill;
                 self.check_ambush(key);
                 let at = self.player(key).map_or(at, |player| player.b.at);

@@ -1,17 +1,18 @@
 // Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
-// Two sounds that go on for as long as they are needed: a hiker breathing
-// from a tank, and the hum of a stone ring.
+// Sounds that go on for as long as they are needed: a hiker breathing from a
+// tank, the hum of a stone ring, and the air that goes by in a glide.
 
 export function makeFarAudio(ctx: AudioContext) {
   const noise=ctx.createBuffer(1,ctx.sampleRate*2,ctx.sampleRate), data=noise.getChannelData(0);
   for (let i=0;i<data.length;i++) data[i]=Math.random()*2-1;
   let breath: { source: AudioBufferSourceNode; band: BiquadFilterNode; level: GainNode } | null=null;
   let hum: { voices: OscillatorNode[]; level: GainNode } | null=null;
+  let rush: { source: AudioBufferSourceNode; band: BiquadFilterNode; level: GainNode } | null=null;
   let turn=0, last=0;
 
-  function startBreath() {
+  function startNoise() {
     const source=new AudioBufferSourceNode(ctx,{buffer:noise,loop:true}), band=new BiquadFilterNode(ctx,{type:"bandpass",Q:.8}), level=new GainNode(ctx,{gain:0});
     source.connect(band).connect(level).connect(ctx.destination);
     source.start();
@@ -38,13 +39,26 @@ export function makeFarAudio(ctx: AudioContext) {
         breath=null;
         return;
       }
-      breath??=startBreath();
+      breath??=startNoise();
       const now=ctx.currentTime;
       turn+=Math.min(.2,now-last)*(1.6+3.4*worry);
       last=now;
       const phase=Math.sin(turn);
       breath.level.gain.setTargetAtTime(Math.max(0,Math.abs(phase)-.25)*(.02+.13*worry),now,.03);
       breath.band.frequency.setTargetAtTime(phase>0 ? 900 : 480,now,.05);
+    },
+    /** The faster, the louder and the higher. */
+    wind(fast: number) {
+      if (fast<=0) {
+        if (rush) { rush.level.gain.setTargetAtTime(0,ctx.currentTime,.25); rush.source.stop(ctx.currentTime+1.5); }
+        rush=null;
+        return;
+      }
+      rush??=startNoise();
+      // It comes in gusts.
+      const gust=1+.3*Math.sin(ctx.currentTime*1.7)*Math.sin(ctx.currentTime*.6);
+      rush.level.gain.setTargetAtTime(Math.min(.16,.007*fast)*gust,ctx.currentTime,.2);
+      rush.band.frequency.setTargetAtTime(260+55*fast*gust,ctx.currentTime,.2);
     },
     /** From 0 to 1. */
     hum(loud: number) {
@@ -56,6 +70,6 @@ export function makeFarAudio(ctx: AudioContext) {
       hum??=startHum();
       hum.level.gain.setTargetAtTime(.05*loud,ctx.currentTime,.5);
     },
-    silence() { this.breathe(null); this.hum(0); },
+    silence() { this.breathe(null); this.hum(0); this.wind(0); },
   };
 }

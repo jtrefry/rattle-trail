@@ -7,6 +7,11 @@
 //! fog of the floor climbs after it. In, and clean air comes down from the
 //! top. The roots of the great trees stand above the fog, so they are the
 //! roads, and `dry` says how far from one it is safe to stray. Start there.
+//! `sky.rt` has the columns of air, and everything there is to jump from.
+
+mod sky;
+
+pub use sky::{fog, ground, tall, warmth, wet, LOFT};
 
 pub mod pages;
 
@@ -429,6 +434,7 @@ pub fn things() -> Vec<Thing> {
         thing("cup", at(-106.0, 22.0), 0.0),
     ];
     out.extend(hollow_trunk());
+    out.extend(sky::things());
     let (keep, roads) = (keep(), roads(Site::Plume, &WORLD));
     let mut grow = |seed: u32, kind: &'static str, count: u32, over: Area, wide: f64, sizes: (f64, f64), clear: f64| {
         let grown = scatter(&Scatter { seed, kind, count, over, wide, sizes }, &ROOTS, &keep, clear);
@@ -446,6 +452,8 @@ pub fn things() -> Vec<Thing> {
     grow(28, "leaf", 60, Area { west: X - 330.0, ..floor }, 0.0, (0.6, 1.2), 9.0);
     grow(30, "sprig", 1100, roof, 0.0, (0.6, 1.5), 3.0);
     out.extend(treetops(&keep));
+    // Whoever flies here has room between the trees.
+    out.retain(|thing| !(matches!(thing.kind, "trunk" | "crown") && sky::in_the_way(thing.at, thing.wide)));
     out
 }
 
@@ -473,6 +481,10 @@ fn hollow_trunk() -> impl Iterator<Item = Thing> {
 fn keep() -> Vec<Pt> {
     let mut out = vec![CAMP, at(0.0, -6.0), TOP, HOLLOW, GIANT, TOWER, at(150.0, -50.0), at(304.0, 58.0), at(414.0, 7.0)];
     out.extend(PODS);
+    out.extend(LOFT.leaves);
+    out.extend(LOFT.launches.iter().map(|launch| launch.foot));
+    out.extend(LOFT.launches.iter().map(|launch| launch.tip));
+    out.extend(LOFT.perches.iter().flat_map(|perch| [perch.foot, perch.tip]));
     out.extend(MOMENTS.iter().filter_map(|moment| if let At::Here(at) = moment.at { Some(at) } else { None }));
     if let Some(far) = WORLD.far {
         out.extend(far.dens.iter().map(|den| den.at));
@@ -491,16 +503,18 @@ fn keep() -> Vec<Pt> {
 }
 
 /// Fog lies wherever no root is near, and never on the roof of the forest.
+/// Above it, anybody can breathe.
 /// With no time given, as near to the roots as it ever comes.
 pub fn air(at: Pt, now: Option<f64>) -> Air {
     let clear = now.map_or(LEAST, dry);
     let high = dist(at, HOLLOW) < clear || near_line(&ROOTS, at.x, at.z, clear);
-    if at.x > X + ROOF || high { Air::Fair } else { Air::Foul }
+    if at.x > X + ROOF || high { Air::Clear } else { Air::Foul }
 }
 
-/// How far from a root the ground is clear, and which way the wind blows.
+/// How far from a root the ground is clear, which way the forest breathes, and
+/// how hard the columns climb.
 pub fn dials(now: f64) -> Vec<f64> {
-    vec![dry(now), wind(now)]
+    vec![dry(now), wind(now), warmth(now).climbs]
 }
 
 /// A pod fills as the forest breathes in. Clean air comes from the top, so
@@ -574,7 +588,7 @@ mod tests {
         for (x1, z1, x2, z2) in ROOTS {
             for part in 0..=20 {
                 let k = f64::from(part) / 20.0;
-                assert_eq!(air(Pt { x: x1 + (x2 - x1) * k, z: z1 + (z2 - z1) * k }, None), Air::Fair);
+                assert_eq!(air(Pt { x: x1 + (x2 - x1) * k, z: z1 + (z2 - z1) * k }, None), Air::Clear);
             }
         }
     }
