@@ -7,39 +7,38 @@
 import * as THREE from "three";
 import { hills, noise, rise, speck } from "../painter.ts";
 import type { Now, Painter, Stage } from "../painter.ts";
-import { matte, put } from "../props.ts";
+import { stairGround, stairUnder, stairward } from "./crack.ts";
 import { finds } from "./finds.ts";
 import { seedBed, THAW_KEEPERS } from "./grove.ts";
 import { mound, nightShift } from "./ending.ts";
-import { clink, hauler, ping } from "./life.ts";
+import { hauler, haulerSigns } from "./hauler.ts";
+import { clink, ping } from "./life.ts";
 import { outlook } from "./outlook.ts";
-import { climbed, early, follow, isFrozen, LAKE, lakeSheet, lakeward, phone, rillward, ROCKS, season, snowfield, SPRING, STAIR, SUN, tarnward, untilBreak, X } from "./seasons.ts";
+import { secrets } from "./secrets.ts";
+import { regular } from "./shift.ts";
+import { blueStair, snowTracks } from "./stair.ts";
+import { climbed, early, follow, isFrozen, LAKE, lakeSheet, lakeward, phone, rillward, ROCKS, season, snowfield, SPRING, SUN, tarnward, untilBreak, X } from "./seasons.ts";
 import { cover, leafy } from "./land.ts";
 import { dream } from "./sleepers.ts";
+import { steam } from "./steam.ts";
 import { skies } from "./sky.ts";
 import { airBlock, models, snowHouse } from "./things.ts";
 
-const PIT=15, FLOOR=5, DOWN=4.5, LAYERS=7;
-
-/** How far down the Blue Stair somebody is: 0 at the rim, 1 on its floor. */
-const under=(x: number,z: number)=>THREE.MathUtils.clamp((PIT-Math.hypot(x-STAIR.x,z-STAIR.z))/(PIT-FLOOR),0,1);
 
 function height(x: number,z: number) {
-  const down=under(x,z);
-  if (down) return -DOWN*down;
   const roll=1.8*hills(x/52,z/52)+.5*noise(x/13,z/13), stream=rillward(x,z);
   // Flat wherever somebody has to stand still, and level at the shore.
   const calm=rise(5,18,Math.hypot(x-X,z))*rise(1,1.45,lakeward(x,z))*rise(9,20,Math.hypot(x-SPRING.x,z-SPRING.z))
-    *rise(PIT,PIT+16,Math.hypot(x-STAIR.x,z-STAIR.z))*rise(11,22,Math.hypot(x-X-288,z-54))*rise(12,34,Math.hypot(x-X-416,z+20));
+    *rise(5,18,stairward(x,z))*rise(11,22,Math.hypot(x-X-288,z-54))*rise(12,34,Math.hypot(x-X-416,z+20));
   // The tarn lies in a level hollow of its own.
   const tarn=tarnward(x,z);
   // The rocks rise in steps, as rock does.
   const climb=climbed(x,z), steps=climb*5+.35*noise(x/9,z/9), bed=steps-Math.floor(steps), ledges=climb+.055*Math.sin(Math.PI*climb)*(rise(.25,.75,bed)-bed);
-  return roll*calm*rise(1.1,2,tarn)*rise(1,16,stream)-.6*(1-rise(.72,1.12,tarn))+ROCKS.high*ledges-(.15+.3*climb)*(1-rise(-1.4,.7,stream));
+  return stairGround(x,z,roll*calm*rise(1.1,2,tarn)*rise(1,16,stream)-.6*(1-rise(.72,1.12,tarn))+ROCKS.high*ledges-(.15+.3*climb)*(1-rise(-1.4,.7,stream)));
 }
 
 const GRASS=new THREE.Color(0x5f8145), MOSS=new THREE.Color(0x8a9f56), EARTH=new THREE.Color(0x6a5638);
-const NEW_ICE=new THREE.Color(0xb4def0), OLD_ICE=new THREE.Color(0x1f5680), SAND=new THREE.Color(0x9ab39a), DEEP=new THREE.Color(0x06222f), ROCK=new THREE.Color(0x6b6d74), OCHER=new THREE.Color(0xb9793c);
+const SAND=new THREE.Color(0x9ab39a), DEEP=new THREE.Color(0x06222f), ROCK=new THREE.Color(0x6b6d74), OCHER=new THREE.Color(0xb9793c);
 /** The four deeps, as `DEEPS` in thaw.rt has them: west edge, north end, and south end. */
 const DEEPS=[[120,-48,24],[136,-80,44],[152,-80,48],[168,-52,28]] as const;
 
@@ -47,9 +46,6 @@ function soil(x: number,z: number,color: THREE.Color) {
   const grain=1+.2*hills(x/4,z/4);
   color.copy(GRASS).lerp(MOSS,rise(-.2,.5,hills(x/14,z/14))).lerp(EARTH,.8*rise(.12,.5,noise(x/9+40,z/9)));
   color.lerp(OCHER,.8*(1-rise(5,11,Math.hypot(x-SPRING.x,z-SPRING.z)+2*noise(x/3,z/3))));
-  const down=under(x,z);
-  // Each band is another age of ice, and the oldest is on the floor.
-  if (down) color.copy(NEW_ICE).lerp(OLD_ICE,Math.ceil(down*LAYERS)/LAYERS);
   // The high rocks are rock.
   const climb=climbed(x,z);
   if (climb) color.lerp(ROCK,rise(.02,.3,climb*(1-climb)*4)*rise(-.35,.25,hills(x/7+3,z/7)));
@@ -76,7 +72,7 @@ const mix=THREE.MathUtils.lerp;
 const clearing=({focus}: Now)=>rise(.35,.95,climbed(focus.x,focus.z))*Math.max(rise(20.5,22,season.minute)*(1-rise(41,45,season.minute)),early.value.w);
 
 export const thaw: Painter={
-  height,soil,
+  height,soil,under:stairUnder,
   trail:0xa98f62,
   light(now) {
     follow(now);
@@ -113,13 +109,9 @@ function build(stage: Stage) {
   // First, because it can bring the spring forward, and everything else follows that.
   const ending=nightShift(stage), snow=snowfield(stage), lake=lakeSheet(stage), beyond=outlook(stage,soil,snow.edge);
   const heavens=skies(stage), green=new THREE.Color(0xffffff), gold=new THREE.Color(1.9,1.05,.42);
-  const wheels=tracks(stage);
+  const wheels=snowTracks(stage);
   const falls=blueStair(stage), dust=glitter(group), steam=mist(group);
-  // Whoever is in the kettle.
-  const {object: guest}=clink();
-  guest.position.set(X+5,height(X+5,3)+.62,3);
-  guest.children.slice(1).forEach(extra=>{ extra.visible=false; });
-  group.add(guest);
+  const stories=secrets(stage), bather=regular(stage), signs=haulerSigns(stage);
   let next=0, whole=isFrozen();
   return (now: Now)=>{
     ending(now);
@@ -135,9 +127,9 @@ function build(stage: Stage) {
     wheels.visible=season.snow.value>.9;
     dust(now);
     steam(now);
-    const bath=now.there.scenes.find(one=>one.id==="kettle");
-    guest.visible=Boolean(bath);
-    if (bath) guest.position.y=height(X+5,3)+.35+.45*rise(3,4,bath.age)*(1-rise(bath.lasts-3,bath.lasts,bath.age));
+    stories(now);
+    bather(now);
+    signs(now);
     // The lake talks all winter, and faster and faster near the end.
     const loud=1-rise(40,190,Math.hypot(now.focus.x-LAKE.x,now.focus.z-LAKE.z)), left=untilBreak();
     next-=now.dt;
@@ -151,51 +143,6 @@ function build(stage: Stage) {
 }
 
 const away=(from: { x: number; z: number },to: { x: number; z: number })=>Math.hypot(from.x-to.x,from.z-to.z);
-
-/** Two straight lines in this year's snow. They begin nowhere, and stop at the stair. */
-function tracks({group,height}: Stage) {
-  const shapes=new THREE.InstancedMesh(new THREE.BoxGeometry(.5,.04,.14),matte(0x7f95ad),120), matrix=new THREE.Matrix4();
-  for (let i=0;i<120;i++) {
-    const x=STAIR.x+16+.5*Math.floor(i/2), z=STAIR.z+(i%2 ? .35 : -.35);
-    shapes.setMatrixAt(i,matrix.makeTranslation(x,height(x,z)+.03,z));
-  }
-  shapes.frustumCulled=false;
-  shapes.receiveShadow=true;
-  group.add(shapes);
-  return shapes;
-}
-
-/** Steps cut in the ice, a pale line where each age begins, and in summer a waterfall. */
-function blueStair({group: world,height}: Stage) {
-  const group=new THREE.Group(), pale=matte(0xd9f0fa,{roughness:.2}), treads=14, slope=Math.atan2(DOWN,PIT-FLOOR);
-  for (let i=1;i<LAYERS;i++) {
-    const out=PIT-(PIT-FLOOR)*i/LAYERS, line=put(group,new THREE.TorusGeometry(out,.05,5,72),pale,STAIR.x,-DOWN*i/LAYERS+.02,STAIR.z);
-    line.rotation.x=Math.PI/2;
-    line.castShadow=false;
-  }
-  for (let i=0;i<treads;i++) {
-    // They come down from the trail, on the south side.
-    const z=STAIR.z+PIT-(i+.5)*(PIT-FLOOR)/treads;
-    put(group,new THREE.BoxGeometry(2.6,.34,.8),matte(i%2 ? 0xb9deee : 0xa4d0e6,{roughness:.25}),STAIR.x,height(STAIR.x,z)-.06,z);
-  }
-  const falls=put(group,new THREE.PlaneGeometry(Math.hypot(DOWN,PIT-FLOOR),2.4),matte(0xd2eff8,{transparent:true,opacity:.55,roughness:.1,depthWrite:false}),STAIR.x-(PIT+FLOOR)/2,-DOWN/2+.12,STAIR.z);
-  falls.rotation.set(-Math.PI/2,-slope,0,"ZYX");
-  falls.castShadow=false;
-  const count=160, drops=points(count,3,0xf4fcff);
-  group.add(drops);
-  world.add(group);
-  return ({time,focus}: Now)=>{
-    group.visible=away(focus,STAIR)<150;
-    falls.visible=drops.visible=season.snow.value<.6;
-    if (!falls.visible) return;
-    const at=drops.geometry.attributes.position!;
-    for (let i=0;i<count;i++) {
-      const down=(speck(i,1)+time*(.25+.1*speck(i,3)))%1;
-      at.setXYZ(i,STAIR.x-PIT+(PIT-FLOOR)*down,-DOWN*down+.15+.3*speck(i,4),STAIR.z+2.2*(speck(i,2)-.5));
-    }
-    at.needsUpdate=true;
-  };
-}
 
 function points(count: number,size: number,color: number) {
   const shape=new THREE.BufferGeometry();
@@ -223,16 +170,12 @@ function glitter(group: THREE.Group) {
 
 /** Steam over the Warm Spring. */
 function mist(group: THREE.Group) {
-  const puffs=Array.from({length:12},()=>{
-    const puff=new THREE.Mesh(new THREE.SphereGeometry(1,12,8),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,depthWrite:false}));
-    group.add(puff);
-    return puff;
-  });
-  return ({time,focus}: Now)=>puffs.forEach((puff,i)=>{
-    puff.visible=away(focus,SPRING)<90;
-    const t=(speck(i,7)+time*.06)%1, out=4*Math.sqrt(speck(i,8));
-    puff.position.set(SPRING.x+out*Math.sin(i*2.4)+t,.4+4*t,SPRING.z+out*Math.cos(i*2.4));
-    puff.scale.setScalar(.6+1.5*t);
-    puff.material.opacity=.16*Math.sin(Math.PI*t);
-  });
+  const puffs=steam(group,phone ? 20 : 34);
+  return ({time,focus}: Now)=>{
+    puffs.cloud.visible=away(focus,SPRING)<90;
+    if (puffs.cloud.visible) puffs.each((i,set)=>{
+      const t=(speck(i,7)+time*(.05+.03*speck(i,3)))%1, out=4.4*Math.sqrt(speck(i,8));
+      set(SPRING.x+out*Math.sin(i*2.4)+1.4*t,.3+3.6*t,SPRING.z+out*Math.cos(i*2.4)+.5*Math.sin(t*4+i),1+2.4*t,.17*Math.sin(Math.PI*t));
+    });
+  };
 }

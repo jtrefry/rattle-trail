@@ -218,7 +218,9 @@ These files hold what worlds share, so a new one starts with it:
 | `haze.ts`, `wind.ts` | The air of a world, and the wind that moves all of it |
 | `scene.ts` | Where a scene has got to. `playing(now,"home")` gives its age, and `through("doors",3)` goes from 0 to 1 in the three seconds after a step begins |
 | `parade.ts` | Many rattlesnakes for a scene. A few hundred cost about as much as one that plays. See [below](#many-snakes-at-once) |
-| `star.ts` | One rattlesnake with a part to play, with every scale. It takes the same orders as those in `parade.ts` |
+| `star.ts` | One rattlesnake with a part to play, with every scale. It takes the same orders as those in `parade.ts`, and it can `wear` something small on its head |
+| `cup.ts` | One snake, one cup, one drop: the snake goes down from the staff by itself, bites, and goes home. A world says what falls into the cup |
+| `writing.ts` | Words on a card, a sign, or a stone, to be read where one stands. Whoever wrote them had no hands |
 | `posed.ts` | One of the game's own snakes, laid along any line. See [below](#a-few-that-everybody-looks-at) |
 | `vista.ts` | What is far off: mountain ranges, clouds, and still water that mirrors a sky |
 

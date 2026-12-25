@@ -8,10 +8,10 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { hills, noise, rise } from "../painter.ts";
 import type { Now, Stage } from "../painter.ts";
-import { grain } from "../props.ts";
+import { grain, weld } from "../props.ts";
+import { swept, X } from "./crack.ts";
 
-/** The server's middle of Thaw. */
-export const X=12000;
+export { X };
 export const LAKE={x:X+148,z:-16}, STAIR={x:X-290,z:-40}, SPRING={x:X-136,z:36};
 /** Where the Long Mound and the bell are: high rocks, with a view over the whole valley. */
 export const ROCKS={x:X+418,z:-16,high:24};
@@ -116,6 +116,15 @@ export function grows(by: { value: number },look: THREE.MeshStandardMaterialPara
   // Two that differ only here must not share a program.
   material.customProgramCacheKey=()=>"grows"+thin+now;
   return material;
+}
+
+/** What is seen through ice or water has some light of its own, in its own colors. */
+export function lamplit(model: THREE.Object3D,light: number): THREE.Group {
+  const one=weld(model), look=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.7});
+  look.onBeforeCompile=shader=>{ shader.fragmentShader=shader.fragmentShader.replace("#include <emissivemap_fragment>",`#include <emissivemap_fragment>\ntotalEmissiveRadiance+=diffuseColor.rgb*${light.toFixed(2)};`); };
+  look.customProgramCacheKey=()=>"lamplit"+light;
+  for (const mesh of one.children as THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>[]) if (mesh.material.vertexColors && !mesh.material.transparent) mesh.material=look;
+  return one;
 }
 
 /** Many shapes, each with its own color, as one. A meadow of these is drawn in one go. */
@@ -242,7 +251,7 @@ export function melts(x: number,z: number) {
   const spring=Math.min(1,Math.hypot(x-LAKE.x,z-LAKE.z)/340);
   const day=THREE.MathUtils.clamp(.78-.5*spring+.42*hills(x/8,z/8,3),.04,.93);
   // The wind keeps the ice clear, and the spring keeps its bank green.
-  const bare=Math.max(1-rise(1,1.1,lakeward(x,z)),1-rise(-.6,.6,rillward(x,z)),1-rise(.9,1.02,tarnward(x,z)),1-rise(13.5,15.5,Math.hypot(x-STAIR.x,z-STAIR.z)),1-rise(11,19,Math.hypot(x-SPRING.x,z-SPRING.z)+4*noise(x/5,z/5)));
+  const bare=Math.max(1-rise(1,1.1,lakeward(x,z)),1-rise(-.6,.6,rillward(x,z)),1-rise(.9,1.02,tarnward(x,z)),swept(x,z),1-rise(11,19,Math.hypot(x-SPRING.x,z-SPRING.z)+4*noise(x/5,z/5)));
   return day+(2.2-day)*bare;
 }
 

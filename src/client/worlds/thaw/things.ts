@@ -4,10 +4,13 @@
 // Everything that stands somewhere on Thaw. Whatever has a season is made
 // with `grows`, and comes and goes without being asked.
 import * as THREE from "three";
-import { faceWest, speck } from "../painter.ts";
+import { speck } from "../painter.ts";
 import type { Painter, Source } from "../painter.ts";
 import { lump, matte, put, venomCup, weld } from "../props.ts";
 import { plants } from "./land.ts";
+import { flatStone, kettle, relayRock } from "./secrets.ts";
+import { alarm, longBed, spring, straws } from "./shift.ts";
+import { logEnd, oldestIce, rubble } from "./stair.ts";
 import { sleeper } from "./sleepers.ts";
 import { bunch, grows, isFrozen, season } from "./seasons.ts";
 
@@ -34,110 +37,9 @@ function soft(group: THREE.Group,shape: THREE.BufferGeometry,material: THREE.Mat
 
 export const models: Painter["models"]={
   ...plants,
-  "oldest-ice"() {
-    const one=new THREE.Group();
-    put(one,lump(.75,33,.22),ice(0x1c5f9c,.8),0,.35,0).scale.set(1.25,.9,1);
-    // Something warm, a very long way in.
-    put(one,new THREE.SphereGeometry(.11,10,8),matte(0xffb35c,{emissive:0xff8a2c,emissiveIntensity:1.6}),0,.45,0);
-    return one;
-  },
-  "old-tracks"() {
-    const one=new THREE.Group();
-    for (const z of [-.35,.35]) put(one,new THREE.BoxGeometry(3,.03,.13),matte(0x0b2c4c),0,.07,z).castShadow=false;
-    put(one,new THREE.BoxGeometry(3.3,.12,1.5),ice(0x5fb0e0,.5),0,.1,0).castShadow=false;
-    return faceWest(one);
-  },
-  log() {
-    const one=new THREE.Group();
-    // Layer on layer, each with its two words.
-    for (let i=0;i<14;i++) {
-      const wide=2.5-.06*i;
-      put(one,new THREE.BoxGeometry(wide,.23,.7),matte(new THREE.Color(0x174a7c).lerp(new THREE.Color(0xc4e6f4),i/13).getHex(),{roughness:.2}),.05*(speck(i,3)-.5),.235*i-1.2,0);
-      for (let k=0;k<5;k++) put(one,new THREE.BoxGeometry(.05,.11,.02),matte(i===5 ? 0xffb35c : 0xffffff),-.32+.11*k+(k>2 ? .12 : 0),.235*i-1.2,-.36).rotation.z=.25*(speck(k,i)-.5);
-    }
-    // It faces whoever comes down the stair.
-    one.rotation.y=Math.PI;
-    const turned=new THREE.Group();
-    turned.add(one);
-    return faceWest(turned);
-  },
-  straws() {
-    const one=new THREE.Group();
-    put(one,lump(.75,24,.12),matte(STONE),0,.2,0).scale.set(1.5,.5,.9);
-    for (let i=0;i<9;i++) {
-      const long=i===6 ? .16 : .42;
-      put(one,new THREE.CylinderGeometry(.018,.018,long,7),matte(0xe0bb5c),-.65+.16*i,.6,long/2-.2).rotation.x=Math.PI/2;
-    }
-    const drool=put(one,new THREE.CircleGeometry(.1,14),matte(0xbfe4f2,{roughness:.05}),.31,.6,.18);
-    drool.rotation.x=-Math.PI/2;
-    return faceWest(one);
-  },
-  sleeper,
-  "long-bed"() {
-    const one=new THREE.Group(), moss=matte(0x4d6f35), dent=matte(0x352d21);
-    put(one,new THREE.BoxGeometry(15,.06,1.5),dent,0,.12,0).castShadow=false;
-    for (let i=0;i<20;i++) for (const z of [-.95,.95]) put(one,lump(.5,i%5+60,.25,1),moss,-7.6+.8*i,.16,z).scale.set(1,.65,.6);
-    put(one,lump(.75,71,.08),matte(0xe9e2d2,{roughness:1}),-6.9,.3,0).scale.set(.75,.38,1);
-    put(one,new THREE.BoxGeometry(.4,.02,.28),matte(0xf6edd2),-6.9,.62,0).rotation.z=.12;
-    return faceWest(one);
-  },
-  spring() {
-    const one=new THREE.Group(), pool=new THREE.Group();
-    const water=put(pool,new THREE.CircleGeometry(5,40),matte(0x37a7a0,{roughness:.08,emissive:0x0d4f4c,emissiveIntensity:.6}),0,.12,0);
-    water.rotation.x=-Math.PI/2;
-    [0xe2a24a,0xd2773a].forEach((color,i)=>{
-      const rim=put(pool,new THREE.RingGeometry(4.6+.5*i,5.5+.5*i,40),matte(color),0,.115-.02*i,0);
-      rim.rotation.x=-Math.PI/2;
-    });
-    // The side by the trail is open, for coming and going.
-    for (let i=0;i<15;i++) if (i!==7 && i!==8) put(pool,lump(.45+.3*speck(i,2),i+80,.25),matte(STONE),5.7*Math.sin(i*.42),.12,5.7*Math.cos(i*.42));
-    one.add(pool);
-    // Only in winter: the Regular, up to its chin, and its rattle, which is off duty.
-    const scales=grows(season.snow,{vertexColors:true});
-    const neck=new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[-.5,0,0],[-.2,.12,.1],[0,.42,0],[.02,.72,0]].map(([x,y,z])=>new THREE.Vector3(x,y,z))),14,.12,9);
-    const head: [THREE.BufferGeometry, number][]=[[neck,0xc99b5c],[new THREE.SphereGeometry(.2,14,10).scale(1.45,.62,1.05).translate(.16,.8,0),0xc99b5c]];
-    for (const z of [-.13,.13]) head.push([new THREE.SphereGeometry(.04,8,6).translate(.3,.87,z),0x17130e]);
-    head.push([new THREE.BoxGeometry(.3,.09,.24).translate(.08,.96,0),0xf7f4ec],[new THREE.BoxGeometry(.31,.03,.06).translate(.08,.98,0),0xc0392b]);
-    for (let i=0;i<7;i++) head.push([new THREE.SphereGeometry(.085-.007*i,9,7).scale(1,.6,1).translate(-1.3,.2+.075*i,.35),i%2 ? 0xa8875a : 0xd9bd88]);
-    put(one,bunch(head),scales,1.1,.05,-1.6);
-    put(one,new THREE.CylinderGeometry(.03,.04,1.1,6),matte(WOOD),5.6,.6,2.6);
-    put(one,new THREE.BoxGeometry(.08,.45,.9),matte(0xb98a5c),5.6,1.15,2.6);
-    return faceWest(one);
-  },
-  alarm() {
-    const one=new THREE.Group();
-    // The bell itself swings, so it is in `ending.ts`.
-    for (const x of [-1.15,1.15]) put(one,new THREE.CylinderGeometry(.07,.1,2.1,8),matte(WOOD),x,1.05,0);
-    put(one,new THREE.CylinderGeometry(.07,.07,2.6,8),matte(WOOD),0,1.98,0).rotation.z=Math.PI/2;
-    // The card, on a string.
-    put(one,new THREE.BoxGeometry(.4,.28,.02),matte(0xf6edd2),.55,.75,.72).rotation.set(-.2,.25,.08);
-    return faceWest(one);
-  },
-  "relay-rock"() {
-    const one=new THREE.Group();
-    put(one,lump(1.3,44,.16,3),matte(0x6d6f78),0,1.3,0).scale.set(1.15,1.35,.6);
-    // Every summer's marks, the oldest lowest and most worn.
-    const marks: [THREE.BufferGeometry, number][]=[];
-    for (let i=0;i<90;i++) {
-      const row=Math.floor(i/10), fade=new THREE.Color(0x8b8d96).lerp(new THREE.Color(0xf4e6c8),row/8).getHex();
-      marks.push([new THREE.BoxGeometry(.03,.09+.05*speck(i,2),.02).rotateZ(2*speck(i,1)-1).translate(-.6+.13*(i%10),.42+.24*row,.9-.045*Math.abs(row-3.5)),fade]);
-    }
-    put(one,bunch(marks),matte(0xffffff,{vertexColors:true}));
-    return faceWest(one);
-  },
-  kettle() {
-    const one=new THREE.Group(), iron=matte(0x2f3338,{metalness:.5,roughness:.45});
-    for (let i=0;i<3;i++) {
-      const leg=put(one,new THREE.CylinderGeometry(.025,.03,1.5,6),matte(WOOD),.3*Math.sin(i*2.09),.7,.3*Math.cos(i*2.09));
-      leg.rotation.set(-.4*Math.cos(i*2.09),0,.4*Math.sin(i*2.09));
-    }
-    put(one,new THREE.SphereGeometry(.24,16,12),iron,0,.48,0).scale.y=.85;
-    put(one,new THREE.CylinderGeometry(.03,.05,.26,8),iron,.26,.55,0).rotation.z=-.9;
-    put(one,new THREE.TorusGeometry(.2,.016,6,16,Math.PI),iron,0,.62,0);
-    for (let i=0;i<6;i++) put(one,lump(.08,i+50,.3,1),matte(i%2 ? 0x2a2320 : 0xff7a35,i%2 ? {} : {emissive:0xff5a1c,emissiveIntensity:1.2}),.13*Math.sin(i),.06,.13*Math.cos(i));
-    return one;
-  },
-  "flat-stone"() { const one=new THREE.Group(); put(one,lump(.8,19,.08),matte(0x969ba3),0,.02,0).scale.set(1,.28,1); return one; },
+  "oldest-ice":oldestIce,"old-tracks":()=>new THREE.Group(),log:logEnd,rubble,
+  sleeper,straws,spring,alarm,kettle,
+  "long-bed":longBed,"relay-rock":relayRock,"flat-stone":flatStone,
   "first-flower"() {
     const one=new THREE.Group();
     soft(one,bunch(flower(0,0,.42,.75,0xfff6fb,7)),grows(season.first,{vertexColors:true,side:THREE.DoubleSide,emissive:0x5a4a55}));

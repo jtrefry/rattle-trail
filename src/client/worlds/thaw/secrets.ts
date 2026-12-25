@@ -1,0 +1,348 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+// The small stories of Thaw, each where it happens: a question on a rock, a
+// name in the ice, a bath in a kettle, a hill that somebody keeps an eye on,
+// the first flower and the ten thousand after it, and a snake with a cup.
+import * as THREE from "three";
+import { cupBite } from "../cup.ts";
+import { faceWest, noise, rise, speck } from "../painter.ts";
+import type { Model, Now, Stage } from "../painter.ts";
+import { limb, lump, matte, painted, put, weld } from "../props.ts";
+import { playing } from "../scene.ts";
+import { writing } from "../writing.ts";
+import { mossy } from "./land.ts";
+import { frog } from "./life.ts";
+import { bunch, early, isFrozen, LAKE, lakeward, phone, season, X } from "./seasons.ts";
+import { steam } from "./steam.ts";
+
+const WOOD=0x6b4e38, STONE=0x7b8088;
+
+/** Lets a sheet of writing appear from its left edge to its right, as if somebody wrote it now. */
+function written(sheet: THREE.Mesh) {
+  const drawn={value:0}, material=sheet.material as THREE.Material;
+  material.onBeforeCompile=shader=>{
+    shader.uniforms.drawn=drawn;
+    shader.vertexShader="varying vec2 over;\n"+shader.vertexShader.replace("#include <begin_vertex>","#include <begin_vertex>\nover=uv;");
+    shader.fragmentShader="uniform float drawn; varying vec2 over;\n"+shader.fragmentShader.replace("void main() {","void main() {\n  if (over.x+.02*sin(over.y*9.)>drawn) discard;");
+  };
+  material.customProgramCacheKey=()=>"written";
+  return drawn;
+}
+
+// ---- What is winter? ----
+
+const ROCK={wide:2.6,high:3.3,deep:.95};
+/** From the top down, as they were cut: the newest is the highest, because each had to stand on what was there. */
+const LINES=["NORTH, PAST THE LAKE","STILL NORTH.  WHAT IS WINTER?","NORTH, I WAS TOLD.  WHAT IS WINTER?","NORTH.  ANYBODY?  WHAT IS WINTER?","NORTH.  AND WHAT IS WINTER?"] as const;
+const LOW={wide:2.1,high:.3,y:.86}, LAST={wide:1.7,high:.34,y:.44};
+const row=(i: number)=>2.72-.36*i;
+const words=(line: string,wide: number,high: number,ink: string,seed: number)=>writing([line],{wide,high,ink,seed,crooked:1.3,lit:.3});
+
+/** A standing stone with one flat side, which never sees the sun, and a hundred summers of directions on it. */
+export const relayRock: Model=()=>{
+  const one=new THREE.Group(), {wide,high,deep}=ROCK;
+  const stone=new THREE.BoxGeometry(wide,high,deep,22,28,8), at=stone.attributes.position!;
+  for (let i=0;i<at.count;i++) {
+    const x=at.getX(i)/wide*2, y=at.getY(i)/high+.5, z=at.getZ(i)/deep*2;
+    // Round at the shoulders, and flat only where it is read.
+    const narrow=1-.2*rise(.8,1.02,y)*Math.abs(x)-.1*(1-rise(0,.1,y)), flat=z>.98 ? rise(.74,1,Math.max(Math.abs(x),Math.abs(y-.47)*1.9)) : 1;
+    const rough=noise(x*2.1+z*3,y*4+z)*.12+noise(x*6+7,y*11+z*5)*.045;
+    at.setXYZ(i,at.getX(i)*narrow+rough*(z>.98 ? 0 : .8),high*(y-.03)+.3*rise(.8,1,y)*(1-x*x)-.06,at.getZ(i)*(1-.35*rise(.8,1,Math.abs(x)))+rough*flat*1.2-.22*flat*rise(.98,1,z)*Math.max(0,Math.abs(x)-.7));
+  }
+  stone.computeVertexNormals();
+  const parts=new THREE.Group();
+  put(parts,stone,matte(0x757982));
+  for (let i=0;i<9;i++) put(parts,mossy(lump(.2+.2*speck(i,3),i+61,.3,2)),painted({roughness:1}),(speck(i,1)-.5)*wide*1.15,.05,(speck(i,2)>.5 ? 1 : -1)*(.45+.1*speck(i,4))).scale.set(1.5,.42,.8);
+  one.add(weld(parts));
+  const front=deep/2+.012;
+  LINES.forEach((line,i)=>{ const sheet=words(line,2.05,.3,["#fff6de","#efe6d2","#d9d4c8","#c4c3c1","#b0b1b4"][i]!,i+3); sheet.position.set(0,row(i),front); one.add(sheet); });
+  const low=words("WHAT IS WINTER?",LOW.wide,LOW.high,"#e8ebf0",21);
+  low.position.set(0,LOW.y,front);
+  one.add(low);
+  return faceWest(one);
+};
+
+/** Light goes down the lines, one summer after another, to the first question. Then somebody answers. */
+function question({group,height,sound}: Stage) {
+  const here=new THREE.Group(), front=ROCK.deep/2+.02, glow=[...LINES.map((line,i)=>({line,y:row(i),wide:2.05,high:.3,seed:i+3})),{line:"WHAT IS WINTER?",y:LOW.y,wide:LOW.wide,high:LOW.high,seed:21}].map(({line,y,wide,high,seed})=>{
+    const sheet=words(line,wide,high,"#ffd98a",seed);
+    sheet.material=new THREE.MeshBasicMaterial({map:(sheet.material as THREE.MeshStandardMaterial).map,transparent:true,depthWrite:false,toneMapped:false});
+    sheet.position.set(0,y,front);
+    here.add(sheet);
+    return sheet.material as THREE.MeshBasicMaterial;
+  });
+  const answer=writing(["IT IS QUIET.","YOU ARE MISSED."],{wide:LAST.wide,high:LAST.high,ink:"#ffffff",seed:33,crooked:1.6}), drawn=written(answer);
+  answer.position.set(0,LAST.y,front);
+  here.add(answer);
+  here.position.set(X+84,height(X+84,-22),-22);
+  group.add(here);
+  let chips=0;
+  return (now: Now)=>{
+    const scene=playing(now,"question");
+    here.visible=Boolean(scene);
+    if (!scene) return;
+    const reads=scene.since("reads"), end=scene.ending(3);
+    glow.forEach((look,i)=>{ const lit=rise(i*1.15,i*1.15+.35,reads); look.opacity=end*(i===glow.length-1 ? lit*(.75+.25*Math.sin(now.time*2.4)) : lit*(1-.9*rise(i*1.15+1,i*1.15+2.2,reads))); });
+    const writes=scene.since("answers");
+    drawn.value=writes<0 ? 0 : 1.05*rise(0,4.6,writes);
+    (answer.material as THREE.MeshStandardMaterial).opacity=end;
+    // A claw on stone, once for each letter.
+    if (writes>0 && writes<4.4) { const at=Math.floor(writes*5); if (at!==chips) { chips=at; sound.tone(2100+500*speck(at,2),.035,.03,"triangle",1500); sound.rustle(.05,.05,3200); } }
+  };
+}
+
+// ---- A name in the ice ----
+
+const NAME={wide:27,deep:19,from:9};
+/** It is not yours, but it is very like it: one letter is held a little longer. */
+export function like(name: string) {
+  const at=Math.max(name.length>2 ? name.slice(1).search(/[aeiouy]/i)+1 : 0,Math.min(1,name.length-1));
+  return name.slice(0,at+1)+(name[at] ?? "")+name.slice(at+1);
+}
+
+/** The ice opens behind whoever skated the old crack, and what it writes is long, so that it can be read from where they stand. */
+function signature({group,height,sound}: Stage) {
+  let sheet: THREE.Mesh | null=null, drawn={value:0}, beats=0;
+  const level=()=>height(LAKE.x,LAKE.z);
+  const make=(now: Now,x: number,z: number,mine: boolean)=>{
+    const {you,view}=now, name=like((mine ? you.name : view.hikers?.find(one=>Math.hypot(one.x-x,one.z-z)<12)?.name ?? you.name).slice(0,14));
+    const canvas=document.createElement("canvas");
+    canvas.width=2048; canvas.height=720;
+    const pen=canvas.getContext("2d")!;
+    pen.lineCap=pen.lineJoin="round";
+    pen.font='italic 400 340px "Snell Roundhand","Apple Chancery","Segoe Script","Brush Script MT","URW Chancery L","Comic Sans MS",cursive';
+    const fit=Math.min(1.5,1720/pen.measureText(name).width);
+    pen.translate(1024,330); pen.scale(fit,Math.min(1,fit)); pen.textAlign="center"; pen.textBaseline="middle";
+    pen.fillStyle="#fff"; pen.strokeStyle="#fff"; pen.lineWidth=5;
+    pen.fillText(name,0,0); pen.strokeText(name,0,0);
+    // Under it goes the line that everybody makes at the end of their name, when they are pleased.
+    pen.setTransform(1,0,0,1,0,0); pen.lineWidth=17;
+    pen.beginPath(); pen.moveTo(170,560); pen.bezierCurveTo(700,500,1500,520,1880,590); pen.bezierCurveTo(1960,640,1500,640,1130,618); pen.bezierCurveTo(900,606,820,662,1010,676); pen.stroke();
+    const map=new THREE.CanvasTexture(canvas);
+    map.anisotropy=8;
+    drawn={value:0};
+    const uniforms={map:{value:map},drawn,fade:{value:1},time:season.time};
+    const made=new THREE.Mesh(new THREE.PlaneGeometry(NAME.wide,NAME.deep).rotateX(-Math.PI/2),new THREE.ShaderMaterial({uniforms,transparent:true,depthWrite:false,
+      vertexShader:"varying vec2 over; void main(){ over=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }",
+      // Broken along its edges, dark where the water shows, and white where the ice has split.
+      fragmentShader:`uniform sampler2D map; uniform float drawn, fade, time; varying vec2 over;
+        float hash(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
+        float grain(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y); }
+        void main(){
+          vec2 rough=.0045*vec2(grain(over*vec2(150.,70.))-.5,2.2*(grain(over*vec2(120.,60.)+9.)-.5));
+          vec2 at=over+rough;
+          float line=texture2D(map,at).a, wide=max(line,.92*texture2D(map,at,3.5).a), edge=drawn-over.x+.02*sin(over.y*17.);
+          float shown=smoothstep(0.,.012,edge), fresh=exp(-max(0.,edge)*16.);
+          float white=smoothstep(.12,.5,wide), dark=smoothstep(.55,.9,line);
+          vec3 color=mix(vec3(.97,.99,1.),vec3(.02,.16,.27),dark*(1.-.9*fresh));
+          float hair=smoothstep(.965,1.,1.-abs(grain(over*vec2(34.,20.))-.5)*2.)*smoothstep(.02,.3,texture2D(map,over,6.).a);
+          gl_FragColor=vec4(color+.6*fresh,shown*fade*max(white,.55*hair));
+          #include <colorspace_fragment>
+        }`}));
+    made.renderOrder=3;
+    // Away from where they look, and always over the lake.
+    let turn=mine ? Math.atan2(-you.facingX,-you.facingZ) : Math.atan2(LAKE.x-x,LAKE.z-z);
+    const far=(angle: number)=>lakeward(x+(NAME.from+NAME.deep)*Math.sin(angle),z+(NAME.from+NAME.deep)*Math.cos(angle));
+    const home=Math.atan2(LAKE.x-x,LAKE.z-z), gap=Math.atan2(Math.sin(home-turn),Math.cos(home-turn));
+    for (let i=0;i<=8;i++) if (far(turn+gap*i/8)<.74 || i===8) { turn+=gap*i/8; break; }
+    made.rotation.y=turn+Math.PI;
+    made.position.set(x+(NAME.from+NAME.deep/2)*Math.sin(turn),level()+.05,z+(NAME.from+NAME.deep/2)*Math.cos(turn));
+    group.add(made);
+    beats=0;
+    return made;
+  };
+  return (now: Now)=>{
+    const scene=playing(now,"signature");
+    if (!scene) { if (sheet) { sheet.removeFromParent(); sheet.geometry.dispose(); const {uniforms}=sheet.material as THREE.ShaderMaterial; (uniforms.map!.value as THREE.Texture).dispose(); (sheet.material as THREE.Material).dispose(); sheet=null; } return; }
+    sheet??=scene.mine ? make(now,now.you.x,now.you.z,true) : make(now,scene.x,scene.z,false);
+    const opens=scene.since("opens");
+    drawn.value=1.06*Math.min(1,Math.max(0,opens/6.4));
+    (sheet.material as THREE.ShaderMaterial).uniforms.fade!.value=scene.ending(4);
+    // It goes in jerks, as ice does, and one hears it come.
+    const beat=Math.floor(Math.max(0,opens)*2.6);
+    if (opens>0 && opens<6.6 && beat!==beats) {
+      beats=beat;
+      const near=1-rise(20,90,Math.hypot(now.focus.x-scene.x,now.focus.z-scene.z));
+      if (near>0) { sound.tone(1900-120*(beat%7),.11,.07*near,"sawtooth",300); sound.tone(90,.5,.12*near,"sine",40); sound.rustle(.18,.12*near,2600); }
+    }
+  };
+}
+
+// ---- Who put the bath on? ----
+
+const POT={x:X+5,z:3,rim:.92,wide:.52};
+/** Big enough for soup for twelve, or for one guest. */
+export const kettle: Model=()=>{
+  const one=new THREE.Group(), parts=new THREE.Group(), iron=matte(0x2f3338,{metalness:.5,roughness:.42});
+  for (let i=0;i<3;i++) { const turn=i*2.09+.5, x=Math.sin(turn), z=Math.cos(turn); put(parts,limb([[.95*x,-.1,.95*z],[.42*x,1.2,.42*z],[-.05*x,2.3,-.05*z]],.045,.035,6,4),matte(WOOD)); }
+  put(parts,new THREE.TorusGeometry(.09,.025,6,12),matte(0xcbb88e),0,2.05,0).rotation.x=Math.PI/2;
+  for (const x of [-.2,.2]) put(parts,limb([[0,2.02,0],[x*1.4,1.6,0],[x*2.55,.96,0]],.012,.012,5,4),iron);
+  put(parts,new THREE.LatheGeometry([[.02,.24],[.34,.27],[.5,.44],[.55,.64],[.5,.84],[.46,.9],[.54,.93],[.53,.95],[.44,.92],[.46,.8],[.46,.76]].map(([x,y])=>new THREE.Vector2(x!,y!)),26),matte(0x2f3338,{metalness:.5,roughness:.42,side:THREE.DoubleSide}));
+  put(parts,limb([[.48,.56,0],[.74,.66,0],[.84,.9,0]],.075,.045,8,4),iron);
+  for (let i=0;i<9;i++) put(parts,lump(.17,i+50,.3,1),matte(STONE),.74*Math.sin(i*.7),.04,.74*Math.cos(i*.7)).scale.y=.75;
+  for (let i=0;i<9;i++) put(parts,lump(.11,i+50,.3,1),matte(i%2 ? 0x2a2320 : 0xff7a35,i%2 ? {} : {emissive:0xff5a1c,emissiveIntensity:1.4}),.36*speck(i,1)*Math.sin(i*2.4)*1.4,.07,.36*speck(i,1)*Math.cos(i*2.4)*1.4);
+  one.add(weld(parts));
+  return faceWest(one);
+};
+
+/** The lid, always. In a frozen winter, now and then, somebody under it. */
+function bath({group,height,sound}: Stage) {
+  const here=new THREE.Group(), lid=new THREE.Group(), iron=matte(0x3a3f45,{metalness:.5,roughness:.4}), guest=frog();
+  const plates=new THREE.Group();
+  put(plates,new THREE.SphereGeometry(.52,24,8,0,2*Math.PI,0,Math.PI/2).scale(1,.3,1),iron);
+  put(plates,new THREE.CylinderGeometry(.525,.525,.025,24),iron);
+  put(plates,new THREE.SphereGeometry(.07,10,8),matte(WOOD),0,.2,0);
+  lid.add(weld(plates));
+  here.add(lid,guest.group);
+  const water=put(here,new THREE.CircleGeometry(.455,24).rotateX(-Math.PI/2),matte(0x6fb7b4,{roughness:.1}),0,.8,0);
+  water.castShadow=false;
+  const puffs=steam(group,phone ? 14 : 24), ground=height(POT.x,POT.z);
+  here.position.set(POT.x,height(POT.x,POT.z),POT.z);
+  group.add(here);
+  let clacks=0, said=false;
+  return (now: Now)=>{
+    const away=Math.hypot(now.focus.x-POT.x,now.focus.z-POT.z), scene=playing(now,"kettle"), {time}=now;
+    here.visible=puffs.cloud.visible=away<110;
+    if (!here.visible) return;
+    const warm=scene ? .35+.65*scene.through("warms",4) : .3;
+    puffs.each((i,set)=>{
+      const t=(speck(i,7)+time*(.18+.2*warm))%1, up=scene ? scene.through("lid",.5) : 0, out=.5-.35*up;
+      set(POT.x+out*Math.sin(i*2.4)+.3*t,ground+.95+(1.1+1.1*warm)*t,POT.z+out*Math.cos(i*2.4),.22+.75*t*(.6+warm),(.13+.42*warm)*Math.sin(Math.PI*t));
+    });
+    guest.group.visible=scene ? scene.since("in")<.95 || scene.since("lid")>=0 : false;
+    water.visible=Boolean(scene);
+    lid.position.set(0,POT.rim+.02,0);
+    lid.rotation.set(0,.4,0);
+    if (!scene) { said=false; return; }
+    const {group:body}=guest, put=scene.since("in"), up=scene.through("lid",.45), soak=scene.through("soaks",2.2), ends=1-scene.ending(1.6), turn=Math.atan2(now.focus.x-POT.x,now.focus.z-POT.z);
+    // In it goes, as hard as a glass, and rings on the rim. Then the lid goes on.
+    const open=1-rise(1.2,1.8,put), drop=rise(.2,.75,put), rattle=scene.through("warms",3)*(1-up);
+    guest.freeze(1-scene.through("warms",4));
+    body.scale.setScalar(1.55);
+    body.rotation.set(-.32*soak,turn+(up ? .75*Math.sin(Math.max(0,scene.since("lid")-1)*1.5)*(1-soak) : 0),0);
+    const sits=up*(1-ends);
+    body.position.set(0,1.9-1.62*drop+sits*(.44-.17*soak)+.018*Math.sin(time*2.2)*sits,0);
+    if (up>0 && ends<1) {
+      // It wears the lid as a hat, and does not take it off in the bath.
+      lid.position.set(-.1*soak*Math.sin(turn),body.position.y+.66*(1-.02*soak)+.35*Math.sin(Math.PI*Math.min(1,up))*(up<1 ? 1 : 0),-.1*soak*Math.cos(turn));
+      lid.rotation.set(-.18*soak,turn,.12*Math.sin(time*1.7)*up);
+      lid.position.lerp(new THREE.Vector3(0,POT.rim+.02,0),ends);
+    } else {
+      lid.position.set(.62*open,POT.rim+.02+.5*open+.035*rattle*Math.abs(Math.sin(time*13)),.2*open);
+      lid.rotation.set(.09*rattle*Math.sin(time*17),.4,-.7*open+.09*rattle*Math.sin(time*21));
+    }
+    const near=1-rise(6,40,away), clack=Math.floor(time*(3+6*rattle));
+    if (rattle>.2 && clack!==clacks) { clacks=clack; sound.tone(700+260*speck(clack,1),.05,.035*near*rattle,"triangle",420); }
+    if (put>.7 && put<1 && clacks!==-1) { clacks=-1; sound.tone(2600,.6,.07*near,"sine",2580); sound.rustle(.3,.12*near,1200); }
+    if (scene.since("lid")>.1 && !said) { said=true; sound.tone(240,.14,.12*near,"sawtooth",330); sound.tone(300,.2,.12*near,"sawtooth",470,.24); sound.tone(620,.5,.05*near,"triangle",610); }
+  };
+}
+
+// ---- A hill that is nearer than last year ----
+
+/** Whoever keeps an eye on it puts in a stake where its snow ends, once a year. `mound` in thaw.rt says where it is then. */
+const STAKES=["IT IS HERE","NO, HERE","HERE","HERE NOW","HM","HELLO"] as const, EYE={x:X+392,z:8};
+function stakes({group,height}: Stage) {
+  const posts=new THREE.Group(), EDGE=4.6;
+  STAKES.forEach((word,i)=>{
+    const c=i/(STAKES.length-1), hx=X+427-9*c, hz=-36+10*c, turn=Math.atan2(EYE.x-hx,EYE.z-hz), aside=i%2 ? .45 : -.45;
+    const x=hx+EDGE*Math.sin(turn)+aside*Math.cos(turn), z=hz+EDGE*Math.cos(turn)-aside*Math.sin(turn), post=new THREE.Group();
+    put(post,limb([[0,-.4,0],[.02,.7,0],[0,1.5,0]],.05,.04,6,3),matte(WOOD));
+    const board=writing([word],{wide:1.15,high:.4,paper:"#d8bd90",seed:50+i});
+    board.position.set(0,1.28,.055);
+    post.add(board);
+    post.position.set(x,height(x,z),z);
+    post.rotation.set(.05*(speck(i,3)-.5),turn,.16*(speck(i,2)-.5));
+    posts.add(post);
+  });
+  group.add(posts);
+  return ({focus}: Now)=>{ posts.visible=Math.hypot(focus.x-EYE.x,focus.z-EYE.z)<90; };
+}
+
+/** A flat stone to stand on, worn in two places the size of feet. */
+export const flatStone: Model=()=>{
+  const one=new THREE.Group();
+  put(one,lump(1,19,.08,3).scale(1,.22,.85),matte(0x969ba3),0,.02,0);
+  for (const x of [-.2,.2]) put(one,new THREE.CylinderGeometry(.11,.11,.012,16).scale(1,1,1.7),matte(0x7c828b),x,.225,0).castShadow=false;
+  return faceWest(one);
+};
+
+// ---- Ten thousand flowers ----
+
+const FIRST={x:86,z:14};
+/** One is picked, and from that place they open, further than one can see. They stay, because by then it is their time anyway. */
+function flowers({sound}: Stage) {
+  let notes=0;
+  return (now: Now)=>{
+    const scene=playing(now,"first-flower");
+    if (!scene || early.value.w>0) return;
+    const opens=Math.max(0,scene.since("opens"));
+    early.value.set(FIRST.x,FIRST.z,15+opens*(4+2.2*opens),rise(0,.6,opens)*scene.ending(40));
+    const note=Math.floor(opens*7);
+    if (opens<6 && note!==notes) { notes=note; const near=1-rise(30,100,Math.hypot(now.focus.x-X-FIRST.x,now.focus.z-FIRST.z)); if (near>0) sound.tone(620*2**([0,2,4,7,9][note%5]!/12+Math.floor(note/10)/3),.22,.035*near,"sine",640*2**([0,2,4,7,9][note%5]!/12+Math.floor(note/10)/3)); }
+  };
+}
+
+// ---- When the booms come close together ----
+
+/** Seconds after the lake begins to speak. Anybody who listens hears where this is going. */
+const BOOMS=[0,3.4,5.9,7.7,8.9,9.7,10.2,10.6,10.9] as const;
+/** The ice answers itself, faster and faster, and with each boom the cracks in all of it light up. */
+function booming({sound}: Stage) {
+  let heard=0;
+  return (now: Now)=>{
+    const scene=playing(now,"hauler-3");
+    if (!scene) { heard=0; return; }
+    const since=scene.since("booms"), near=1-rise(50,170,Math.hypot(now.focus.x-LAKE.x,now.focus.z-LAKE.z));
+    let flash=0;
+    BOOMS.forEach((at,i)=>{ const t=since-at; if (t>0) flash=Math.max(flash,Math.exp(-t*1.9)*(.55+.05*i)); });
+    if (isFrozen()) season.strain.value=Math.max(season.strain.value,1.7*flash*scene.ending(2));
+    const said=BOOMS.filter(at=>since>at).length;
+    if (said>heard && near>0) { sound.tone(74+3*said,1.5,.17*near,"sine",30); sound.tone(520-30*said,.6,.045*near,"sine",85,.05); sound.rustle(.3,.05*near,2200,.02); }
+    heard=said;
+  };
+}
+
+// ---- One white drop ----
+
+/** A snowflake with six arms, as wide as this. */
+function flake(size: number) {
+  const parts: [THREE.BufferGeometry, number][]=[];
+  for (let i=0;i<6;i++) for (const [at,long,turn] of [[.5,1,0],[.62,.36,.9],[.62,.36,-.9]] as const) {
+    const bar=new THREE.BoxGeometry(size*.07,size*long*.5,size*.03).translate(0,turn ? size*long*.25 : 0,0).rotateZ(turn).translate(0,size*(turn ? at*.5 : .25),0);
+    parts.push([bar.rotateZ(i*Math.PI/3),0xffffff]);
+  }
+  return bunch(parts);
+}
+
+function cups(stage: Stage) {
+  const {group}=stage, white=new THREE.MeshStandardMaterial({color:0xffffff,emissive:0xdff2ff,emissiveIntensity:1.1,roughness:.15}), shape=flake(.3), clear=new THREE.MeshBasicMaterial({color:0xf4fbff,transparent:true,depthWrite:false,side:THREE.DoubleSide,toneMapped:false});
+  const flakes=Array.from({length:14},()=>{ const one=put(group,shape,clear); one.castShadow=one.receiveShadow=one.visible=false; return one; });
+  // One snowflake comes up out of the cup, large enough to look at, and then a very small snowfall.
+  const also: NonNullable<Parameters<typeof cupBite>[3]["also"]>=(scene,now,cup)=>{
+    const t=scene.since("drop")-.45;
+    clear.opacity=rise(0,.4,t)*(1-rise(5.5,7,t));
+    flakes.forEach((one,i)=>{
+      one.visible=t>0 && t<7;
+      if (!one.visible) return;
+      if (i===0) { one.position.set(cup.x,cup.y+.12+.3*rise(0,1.6,t),cup.z); one.scale.setScalar(.55*rise(0,1.2,t)); one.rotation.set(.1,Math.atan2(now.camera.position.x-cup.x,now.camera.position.z-cup.z),now.time*.5); return; }
+      const fall=(speck(i,2)+t*.32)%1, wide=.16*speck(i,3);
+      one.position.set(cup.x+wide*Math.sin(i*2.4+t),cup.y+.62-.6*fall,cup.z+wide*Math.cos(i*2.4+t));
+      one.scale.setScalar(.12*rise(.4,1.4,t));
+      one.rotation.set(t+i,t*1.3+i,0);
+    });
+  };
+  const hide=(now: Now)=>{ if (!playing(now,"thaw-cup") && !playing(now,"thaw-cup-west")) for (const one of flakes) one.visible=false; };
+  const both=[
+    cupBite(stage,"thaw-cup",{x:X+238,z:14},{finish:"thaw",drop:white,also}),
+    // This one looks at the sky, to see how late it is.
+    cupBite(stage,"thaw-cup-west",{x:X-206,z:-10},{finish:"thaw",drop:white,also,after(cup,out) { out.set(cup.x-6,cup.y+7,cup.z-5); }}),
+  ];
+  return (now: Now)=>{ hide(now); for (const one of both) one(now); };
+}
+
+export function secrets(stage: Stage) {
+  const all=[question(stage),signature(stage),bath(stage),stakes(stage),flowers(stage),booming(stage),cups(stage)];
+  return (now: Now)=>{ for (const one of all) one(now); };
+}

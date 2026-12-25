@@ -9,13 +9,14 @@
 //! in the ice and everything asleep all follow from that. Start there.
 
 pub mod pages;
+mod stair;
 
 use super::{near_line, Air, Area, Creature, Den, Door, Far, Place, Ring, Site, Walls, World};
 use crate::game::goods::{find, Place as Where, Set};
 use crate::game::land::{scatter, thing, Scatter, Thing};
 use crate::game::lasting::{sort, Sort, Spots};
 use crate::game::legend::DAY_MS;
-use crate::game::moments::{moment, step, tells, At, Gives, Kind, Moment, When};
+use crate::game::moments::{moment, step, takes, tells, At, Gives, Kind, Moment, Step, When};
 use crate::game::outdoors::{CALM, Ledge, Outdoors};
 use crate::game::rides::{in_the_way, roads, Gift, Ride};
 use crate::game::util::{dist, pt, Pt};
@@ -229,7 +230,7 @@ const TUCKED: Pt = at(409.0, -33.5);
 /// Blocks of old ice, with old air in them.
 static BLOCKS: [Pt; 14] = [
     at(-298.0, -30.0),
-    at(-280.0, -52.0),
+    at(-275.6, -50.0),
     at(-240.0, -14.0),
     at(-176.0, 4.0),
     at(-92.0, 16.0),
@@ -286,6 +287,7 @@ static MOMENTS: [Moment; 22] = [
         act: "Look at the straws",
         says: "A row of straws on a flat stone, one for each animal, to choose who stays up all winter. The short one has never been touched. Beside it is a small, polite puddle of drool. Rattlesnakes cannot hold straws, and everybody knew it.",
         hint: "At the Sleepers, somebody once drew straws.",
+        shown: "straws",
         ..moment("straws", Kind::Story, at(278.0, 40.0))
     },
     Moment {
@@ -293,7 +295,8 @@ static MOMENTS: [Moment; 22] = [
         when: &[When::Hiker],
         says: "Every winter has left a layer of ice, and in every layer somebody has scratched the same two words: ALL IN. The snakes go round at night, count the sleepers, and bite whoever is still outside. It is how they check that you are awake. In the lowest layer it says: ALL IN, BUT ONE.",
         hint: "The night shift keeps a log. It is cut in the Blue Stair, and it goes down a long way.",
-        ..moment("log", Kind::Story, at(-284.0, -30.0))
+        shown: "log",
+        ..moment("log", Kind::Story, at(-290.4, -45.0))
     },
     Moment {
         act: "Say good evening",
@@ -302,6 +305,7 @@ static MOMENTS: [Moment; 22] = [
         wobble: "it is a legal break",
         hint: "In winter, everybody who is up is at the Warm Spring, being polite.",
         range: 7.0,
+        shown: "spring",
         ..moment("towel", Kind::Story, SPRING)
     },
     Moment {
@@ -309,6 +313,7 @@ static MOMENTS: [Moment; 22] = [
         when: &[When::Hiker],
         says: "One bed at the end of the row is empty, and it is not like the others. You walk along it. Fifteen meters. A card is still pinned to the pillow: GONE TO WAKE EVERYBODY. The moss on the card is as old as the hills.",
         hint: "Behind the Sleepers is a very long bed.",
+        shown: "long-bed",
         ..moment("long-bed", Kind::Story, at(292.0, 64.0))
     },
     Moment {
@@ -317,6 +322,7 @@ static MOMENTS: [Moment; 22] = [
         says: "A brass bell, bigger than you are, and hung very carefully at snake height. The card says: IF I OVERSLEEP, RING THIS. LAST MINUTE OF WINTER. NOT BEFORE. I AM NOT GOOD IN THE MORNING.",
         hint: "Something brass stands beside the Long Mound.",
         range: 5.0,
+        shown: "alarm",
         ..moment("bell", Kind::Story, BELL)
     },
     Moment {
@@ -348,6 +354,8 @@ static MOMENTS: [Moment; 22] = [
         hold: 6.0,
         when: &[When::Hiker],
         says: "At the top, directions. Lower down, older directions. At the very bottom is one question, cut by somebody who lived for a single summer: WHAT IS WINTER? Every summer since has asked it again. You write underneath: It is quiet. You are missed.",
+        scene: 24.0,
+        steps: &[step("reads", 0.5), tells("asks", 8.0), step("answers", 12.0)],
         ..moment("question", Kind::Secret, at(84.0, -20.0))
     },
     Moment {
@@ -356,7 +364,9 @@ static MOMENTS: [Moment; 22] = [
         when: &[When::Hiker, When::Crouched],
         says: "The oldest ice of all fizzes under your hands, and gives back a breath that has waited longer than there have been hikers. It smells of a campfire. Somebody was making toast.",
         gives: Gives::Air(60.0),
-        ..moment("campfire", Kind::Secret, at(-291.0, -41.0))
+        scene: 22.0,
+        steps: &[step("fizz", 0.0), step("breath", 3.0), tells("toast", 5.5)],
+        ..moment("campfire", Kind::Secret, at(-290.0, -58.2))
     },
     Moment {
         act: "Skate along the old crack",
@@ -364,7 +374,8 @@ static MOMENTS: [Moment; 22] = [
         hold: 9.0,
         when: &[When::Hiker, WHILE_FROZEN],
         says: "You follow the crack that the lake drew last year. It opens behind you, and never under you. At the end you look back. It is a signature. It is not yours, but it is very like it.",
-        scene: 30.0,
+        scene: 34.0,
+        steps: &[step("opens", 0.5), tells("reads", 8.0)],
         ..moment("signature", Kind::Secret, at(148.0, -62.0))
     },
     Moment {
@@ -372,7 +383,13 @@ static MOMENTS: [Moment; 22] = [
         hold: 3.0,
         when: &[When::Hiker, When::After("clink-1"), WHILE_FROZEN],
         says: "You put it in the kettle to thaw, and forget about it. For almost a minute. Then the lid goes up, and a voice says: Is it spring? No? Then who put the bath on?",
-        scene: 25.0,
+        scene: 34.0,
+        steps: &[
+            step("in", 0.0),
+            step("warms", 3.0),
+            tells("lid", 11.0),
+            step("soaks", 18.0),
+        ],
         ..moment("kettle", Kind::Secret, KETTLE)
     },
     Moment {
@@ -380,27 +397,31 @@ static MOMENTS: [Moment; 22] = [
         hold: 4.0,
         when: &[When::Visits(5.0)],
         says: "You have stood on this stone before, and looked at the Long Mound from it. You are quite sure now. It is nearer. It snores, too.",
+        shown: "flat-stone",
         ..moment("nearer", Kind::Secret, at(392.0, 8.0))
     },
     Moment {
         act: "Look into the ice",
         says: "Two straight tracks, as if from small wheels, side by side in this year's snow. And here they are again, in the oldest ice, under ten thousand winters. They are the same two tracks. One wheel has the same nick in it.",
-        ..moment("tracks", Kind::Trace, at(-287.5, -42.0))
+        shown: "old-tracks",
+        ..moment("tracks", Kind::Trace, at(-287.0, -53.5))
     },
     // The living things.
     Moment {
         at: At::With(0),
         range: 26.0,
         says: "A hill of wool, with a smaller hill for a head. It pushes the snow aside with its horns as if it were looking for its glasses.",
+        shown: "hauler",
         ..moment("hauler-1", Kind::Life("Haulers", 1), CAMP)
     },
     Moment {
         at: At::With(1),
         range: 8.0,
         hold: 12.0,
-        when: &[When::After("hauler-1")],
+        when: &[When::After("hauler-1"), When::Beside(&IN_THE_WAY, 9.0), WHILE_FROZEN],
         says: "Up close it smells of hay and hums on every breath. It steps round something in the snow, very carefully, and you look. It is a bed, with somebody in it.",
         hint: "There are two. Walk beside the one behind, and watch its feet.",
+        shown: "hauler",
         ..moment("hauler-2", Kind::Life("Haulers", 2), CAMP)
     },
     Moment {
@@ -411,6 +432,8 @@ static MOMENTS: [Moment; 22] = [
         says: "They have crossed this lake for forty winters, always on one line, and always home before it breaks. They do not know when that is. They listen, and you can too: when the booms come close together, get off the ice.",
         wobble: "they also count the snakes. it is nice to be counted",
         hint: "Go with one while the lake is frozen.",
+        scene: 17.0,
+        steps: &[step("listens", 0.0), step("booms", 2.0), tells("closer", 8.0)],
         ..moment("hauler-3", Kind::Life("Haulers", 3), CAMP)
     },
     Moment {
@@ -419,6 +442,7 @@ static MOMENTS: [Moment; 22] = [
         when: &[WHILE_FROZEN],
         says: "A frog, sitting up straight, and frozen as hard as a glass. It was in the middle of a word.",
         hint: "In winter, something green sits very still by the west shore of the lake.",
+        shown: "clink",
         ..moment("clink-1", Kind::Life("Clinks", 1), CAMP)
     },
     Moment {
@@ -428,6 +452,15 @@ static MOMENTS: [Moment; 22] = [
         when: &[When::Hiker, When::After("clink-1"), WHILE_FROZEN],
         says: "It goes clink. Then it goes soft, finishes its word, and looks at the snow, and at you. There was sugar in its blood, to keep the ice from hurting it. It would like to be put back, please.",
         hint: "Hold one until it wakes.",
+        scene: 19.0,
+        steps: &[
+            step("softens", 0.0),
+            step("speaks", 2.4),
+            step("snow", 5.0),
+            tells("you", 7.4),
+            step("please", 10.0),
+            step("hardens", 13.0),
+        ],
         ..moment("clink-2", Kind::Life("Clinks", 2), CAMP)
     },
     Moment {
@@ -437,6 +470,8 @@ static MOMENTS: [Moment; 22] = [
         when: &[When::After("clink-2"), minutes(BREAK + 1.0, FREEZE)],
         says: "It knows you. It hops round you twice, telling everybody about it. They have all been asleep since autumn, and each of them is still finishing the same conversation.",
         hint: "Find it again when the ice has gone.",
+        scene: 16.0,
+        steps: &[step("knows", 0.0), step("round", 1.4), tells("friends", 5.0), step("home", 11.0)],
         ..moment("clink-3", Kind::Life("Clinks", 3), CAMP)
     },
     // For the pot.
@@ -446,6 +481,9 @@ static MOMENTS: [Moment; 22] = [
         when: &[When::Hiker, minutes(BREAK + 0.2, BREAK + 3.0)],
         says: "It has pushed up through the last of the snow, alone, and a little early, like somebody at the door of a party. By the time you have picked it there are ten thousand.",
         gives: Gives::Ingredient("first-flower"),
+        // They stay until it is their time, and then nobody can tell.
+        scene: 330.0,
+        steps: &[step("opens", 0.4), tells("many", 2.5)],
         ..moment("first-flower", Kind::Growing, FIRST_FLOWER)
     },
     Moment {
@@ -454,6 +492,8 @@ static MOMENTS: [Moment; 22] = [
         when: &[When::Hiker, When::Holding("thaw")],
         says: "It checks that you are awake. Then it bites the cup, once, and writes nothing down. One drop, white, with a very small snowflake in it.",
         gives: Gives::Ingredient("thaw-venom"),
+        scene: 17.0,
+        steps: BITES,
         ..moment("thaw-cup", Kind::Growing, CUPS[0])
     },
     Moment {
@@ -462,8 +502,30 @@ static MOMENTS: [Moment; 22] = [
         when: &[When::Hiker, When::Holding("thaw")],
         says: "It bites the cup, and looks at the sky to see how late it is. One drop, white, with a very small snowflake in it.",
         gives: Gives::Ingredient("thaw-venom"),
+        scene: 17.0,
+        steps: BITES,
         ..moment("thaw-cup-west", Kind::Growing, CUPS[1])
     },
+];
+/// It goes down from the staff by itself, and looks whether they are awake.
+static BITES: &[Step] = &[
+    takes("down", 0.0),
+    step("looks", 2.6),
+    step("bites", 5.0),
+    step("drop", 6.8),
+    tells("seen", 8.0),
+    step("home", 9.6),
+];
+/// Beds right on the line that the Haulers walk in winter. They step round
+/// each of them. The ice in the middle is no place to sleep.
+static IN_THE_WAY: [Pt; 7] = [
+    at(58.0, -6.5),
+    at(66.0, -6.2),
+    at(76.0, -6.8),
+    at(87.0, -6.4),
+    at(202.0, -6.6),
+    at(213.0, -6.2),
+    at(224.0, -6.8),
 ];
 /// Beds for seeds, in the meadow by the camp.
 const GROVE: [Pt; 8] = [
@@ -499,9 +561,9 @@ pub fn things() -> Vec<Thing> {
         // Much too thin.
         thing("thin-larch", TUCKED, 0.2),
         thing("long-bed", at(292.0, 66.0), 0.0),
-        thing("log", at(-284.0, -28.0), 0.0),
-        thing("oldest-ice", at(-291.0, -42.0), 0.0),
-        thing("old-tracks", at(-287.5, -42.0), 0.0),
+        thing("log", at(-291.8, -45.2), 0.0),
+        thing("oldest-ice", at(-290.0, -60.1), 0.0),
+        thing("old-tracks", at(-287.0, -53.5), 0.0),
         thing("spring", SPRING, 0.0),
         thing("alarm", at(408.0, -18.0), 0.6),
         thing("relay-rock", at(84.0, -22.0), 1.0),
@@ -512,6 +574,8 @@ pub fn things() -> Vec<Thing> {
         Thing { size: 1.5, ..thing("larch", at(-22.0, -47.0), 0.6) },
         Thing { size: 1.35, ..thing("larch", at(-58.0, -23.0), 0.5) },
     ];
+    out.extend(IN_THE_WAY.iter().map(|bed| thing("sleeper", *bed, 0.0)));
+    out.extend(stair::edge().enumerate().map(|(i, spot)| Thing { size: 0.7 + 0.3 * ((i * 7) % 5) as f64 / 4.0, turn: (i * 5) as f64, ..thing("rubble", spot, stair::RUBBLE) }));
     out.extend(CUPS.iter().map(|at| thing("cup", *at, 0.0)));
     out.extend(GROVE.iter().map(|at| thing("seed-bed", *at, 0.0)));
     // They all lie with their noses to the mound.
@@ -542,12 +606,13 @@ fn keep() -> Vec<Pt> {
     let mut out = vec![CAMP, at(0.0, -6.0), FAR_RING, SPRING, STAIR, BEDS, at(284.0, 44.0), at(290.0, 56.0), at(298.0, 66.0), at(286.0, 66.0)];
     // The tarn by the ring, and the view across it to the glacier.
     out.extend((0..7).flat_map(|row| (0..4).map(move |step| at(-10.0 - 9.0 * f64::from(row), -14.0 - 5.0 * f64::from(row) - 6.0 * f64::from(step) + 6.0))));
-    // The steps of the Blue Stair, and the whole way of the mound.
-    out.extend((0..12).map(|i| (f64::from(i) * PI / 6.0).sin_cos()).map(|(z, x)| at(-290.0 + 9.0 * x, -40.0 + 9.0 * z)));
+    // The Blue Stair, and the whole way of the mound.
+    out.extend(stair::clear());
     out.extend((0..5).map(|i| mound(f64::from(i) / 4.0)));
     // Nothing else to hide behind.
     out.extend((0..6).map(|i| at(409.0 + 6.0 * (f64::from(i) * PI / 3.0).cos(), -34.0 + 6.0 * (f64::from(i) * PI / 3.0).sin())));
     out.push(TUCKED);
+    out.extend(IN_THE_WAY);
     out.extend(BLOCKS);
     out.extend(GROVE);
     out.extend(MOMENTS.iter().filter_map(|moment| if let At::Here(at) = moment.at { Some(at) } else { None }));
@@ -631,7 +696,10 @@ pub fn creature(which: usize, now: f64) -> Pt {
                 // Twice over the lake and back.
                 let since = if minute >= FREEZE { minute - FREEZE } else { minute + YEAR - FREEZE };
                 let turn = 2.0 * TAU * share(since, YEAR - FREEZE + BREAK);
-                at(142.0 - 88.0 * turn.cos(), z)
+                let x = 142.0 - 88.0 * turn.cos();
+                // Wide round every bed.
+                let aside = |bed: &Pt| 2.5 * (-((x - bed.x) / 2.4).powi(2)).exp();
+                at(x, z - IN_THE_WAY.iter().map(aside).fold(0.0, |most: f64, one| most.max(one)))
             } else {
                 // All summer they graze on the west side.
                 let turn = 2.0 * TAU * share(minute - BREAK, FREEZE - BREAK);

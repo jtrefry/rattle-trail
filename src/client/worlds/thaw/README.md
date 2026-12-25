@@ -7,8 +7,13 @@ The whole year here takes 47 minutes. Half of it is winter, and then everything 
 - `sky.ts`: the glacier, the tarn, and the ice in the air that draws a ring round the sun.
 - `land.ts`: the trees, the stones, and a meadow that is there for half the year.
 - `grove.ts`: the trees that players plant, from a seed to a swing.
-- `things.ts`: what somebody has put somewhere.
-- `life.ts`: the Haulers and the Clinks.
+- `things.ts`: what somebody has put somewhere, and the list of all the models.
+- `shift.ts`: what the night shift left lying about, and one of them, who is on a break.
+- `secrets.ts`: the small stories, each where it happens. Most of them can be had without a word.
+- `stair.ts`: the Blue Stair, and ice that one can see into. `crack.ts` is only its shape, so that the grass can keep out of it.
+- `hauler.ts`: two hills of wool, and the footprints they leave.
+- `life.ts`: the Clinks. They were in the middle of a word.
+- `steam.ts`: steam, smoke, and breath.
 - `sleepers.ts`: everybody who is asleep, and what they do when they are not.
 - `ending.ts`: one mound, a bell, and what happens if you ring it.
 - `outlook.ts`: how far one sees from the high rocks.

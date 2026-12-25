@@ -149,6 +149,8 @@ pub enum When {
     Still,
     /// It is as hot or as cold as this where they stand.
     Feels(Air),
+    /// They are this close to one of these places.
+    Beside(&'static [Pt], f64),
     /// The nearest source of air is full, for them.
     Full,
     /// They have just breathed from a source.
@@ -347,6 +349,7 @@ impl Game {
             When::Signed => self.signatures.iter().any(|one| one.world == world.id && one.from != player.account),
             When::Still => player.b.moved_at.map_or(true, |moved| self.now - moved > STILL_MS),
             When::Feels(air) => world.site().map_or(false, |site| site.air(player.b.at, Some(self.now)) == air),
+            When::Beside(places, range) => places.iter().any(|place| dist(*place, player.b.at) <= range),
             When::Full => self.nearest_source(player, world).map_or(false, |(full, _)| full),
             When::Breathed => self.nearest_source(player, world).map_or(false, |(_, used)| used > 0.0 && self.now - used < BREATH_MS),
             When::Did(deed, count) => player.run.tally.get(deed).copied().unwrap_or(0.0) >= count,
@@ -888,7 +891,7 @@ mod tests {
     }
 
     /// Worlds whose words still say more than a player can see.
-    const TOLD: [&str; 3] = ["vesper", "plume", "thaw"];
+    const TOLD: [&str; 2] = ["vesper", "plume"];
     /// Words for something that happens, and not for something that is there.
     const HAPPENING: [&str; 39] = [
         "opens", "open,", "begins", "begin", "falls", "looks up", "rolls", "wakes", "blows", "stands up", "lets go", "comes up", "comes down",
