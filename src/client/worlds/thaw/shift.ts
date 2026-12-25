@@ -76,6 +76,8 @@ export const straws: Model=()=>{
     const short=who==="snake", long=short ? .15 : .52, x=-place(i);
     const straw=put(loose,limb([[0,0,0],[.006,0,-long*.5],[0,0,-long]],.021,.017,6,4),matte(i%2 ? 0xe9c465 : 0xd9ac4c),x,high+.012,.42);
     straw.rotation.y=.12*(speck(i,5)-.5);
+    // It is dark inside a straw.
+    for (const [end,wide] of [[.004,.019],[-long-.004,.0155]] as const) straw.add(new THREE.Mesh(new THREE.CylinderGeometry(wide,wide,.01,6).rotateX(Math.PI/2).translate(0,0,end),matte(0x4a3413)));
     if (short) put(loose,lump(.05,3,.3,1),matte(SNOW),x,high+.02,.36).scale.set(1,.5,1.6);
     else put(loose,new THREE.TorusGeometry(.024,.01,5,9),matte([0xc8452e,0x3f78b8,0x58923e,0xb06ab8][i%4]!),x,high+.014,.42-long*.24);
   });
@@ -133,6 +135,8 @@ export const alarm: Model=()=>{
     put(frame,limb([[x*1.42,0,.05],[x*1.02,.95,0]],.05,.04,6,3),wood);
   }
   put(frame,limb([[-1.42,1.96,0],[0,2.01,.01],[1.42,1.97,0]],.085,.075,8,6),wood);
+  // Both ends of the beam are sawn off, and pale.
+  for (const [x,y,r] of [[-1.42,1.96,.088],[1.42,1.97,.078]] as const) put(frame,new THREE.CylinderGeometry(r,r,.02,9).rotateZ(Math.PI/2),matte(0xb08a5c),x,y,0);
   for (const x of [-1.12,1.12]) for (let k=0;k<3;k++) put(frame,new THREE.TorusGeometry(.105,.018,5,12).rotateY(Math.PI/2),matte(0xcbb88e),x+.05*(k-1),1.98,0);
   for (const x of [1.36,2.08]) put(frame,limb([[x*.68+.44,1.94,.04],[x,1.42,.18]],.009,.009,4,2),matte(0xcbb88e));
   one.add(weld(frame));

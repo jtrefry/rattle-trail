@@ -15,7 +15,7 @@ export const PACE=9;
 
 /** Tail, body, neck, head, and nose: how far along, where 0 is the root of the tail and 1 is the nose, and how thick. */
 const PROFILE=[[-.55,.012],[-.46,.062],[-.32,.088],[-.14,.06],[-.03,.055],[.04,.12],[.14,.165],[.3,.18],[.46,.166],[.6,.135],[.7,.105],[.78,.12],[.86,.112],[.92,.074],[.98,.04],[1.005,.004]] as const;
-const SIDES=phone ? 5 : 7, BED=phone ? 8 : 11, LONG=.9;
+const SIDES=phone ? 6 : 11, BED=phone ? 8 : 11, LONG=.9;
 const Part={Body:0,Ear:1,Leg:2,Bed:3} as const;
 
 /** `position` is not a place yet: for the body it is how far along, how far round, and how thick. */
@@ -65,22 +65,24 @@ const POSE=SPRUNG+`uniform float minute,time; attribute float part;
     // It shakes, stands, and looks to both sides.
     float shake=.05*sin(time*48.+s*9.)*smoothstep(.2,.6,t)*smoothstep(2.6,1.6,t);
     float turned=.5*sin(t*2.1+own*6.)*up*smoothstep(.55,.95,s)*(1.-min(1.,away));
-    const float ROUND=.232; float along=(s-.2)*${LONG.toFixed(2)},bend=max(1e-3,(1.-up)/ROUND),turn=bend*along+turned;
+    // Rolled up a little more than once round, so that its head lies on its own tail.
+    const float ROUND=.2; float along=(s-.2)*${LONG.toFixed(2)},bend=max(1e-3,(1.-up)/ROUND),turn=bend*along+turned;
     vec2 line=vec2(sin(bend*along)/bend,(1.-cos(bend*along))/bend-(1.-up)*ROUND);
     line.y+=.16*turned*smoothstep(.55,.95,s);
     vec3 ahead=vec3(cos(turn),0.,sin(turn)),side=vec3(-sin(turn),0.,cos(turn));
     float high=.31+.17*smoothstep(.55,.82,s)+.12*smoothstep(-.05,-.5,s)-.05*smoothstep(.9,1.,s),low=.1+.02*sin(s*3.);
-    vec3 middle=vec3(line.x,mix(low+.05,high,up)+.22*hop,line.y);
+    float laid=1.-up,head=smoothstep(.68,.84,s);
+    vec3 middle=vec3(line.x,mix(low+.05+.085*head-.035*smoothstep(-.1,-.35,s),high,up)+.22*hop,line.y);
     if (part<.5) {
       vec3 round=side*cos(position.y)+vec3(0.,1.,0.)*sin(position.y);
       // Asleep it is a little flat, and its winter coat is thick.
-      float thick=position.z*(1.+.22*(1.-up))*(1.+.035*sin(position.y*9.+s*31.));
+      float thick=position.z*(1.+.22*laid+.16*laid*head)*(1.+.035*sin(position.y*9.+s*31.));
       spot=middle+round*thick*vec3(1.,mix(.8,1.,up),1.)+side*shake;
       facing=round;
     } else if (part<1.5) {
       float tall=own<.45 ? .27 : own<.75 ? .13 : .06;
-      vec3 out_=normalize(side*position.x*.45+vec3(0.,1.,0.)-ahead*mix(1.6,.25,up));
-      spot=middle+side*position.x*.06+vec3(0.,.085,0.)+out_*position.y*tall+(ahead*.3+side*position.x)*position.z*.032*(1.-position.y*.6)+side*shake;
+      vec3 out_=normalize(side*position.x*.45+vec3(0.,1.,0.)-ahead*mix(.95,.25,up));
+      spot=middle+side*position.x*.06+vec3(0.,.085,0.)+out_*position.y*tall+(ahead*.3+side*position.x)*position.z*mix(.05,.036,up)*(1.-position.y*.6)+side*shake;
       facing=normalize(ahead+side*position.x);
     } else {
       float left=mod(position.x,2.)<.5 ? -1. : 1.,stride=away>0. ? .55*sin(away*6.5+(position.x<1.5 ? 0. : 2.6)) : 0.;
@@ -112,18 +114,20 @@ look.onBeforeCompile=shader=>{
       vec3 coat=vOwn<.45 ? mix(vec3(.30,.20,.12),vec3(.46,.36,.24),fleck(vec2(vOwn*90.,1.))) : vOwn<.75 ? vec3(.52,.19,.05) : mix(vec3(.16,.11,.08),vec3(.34,.27,.20),fleck(vec2(vOwn*70.,2.)));
       vec3 pale=vec3(.78,.70,.58);
       if (vPart<.5) {
-        coat=mix(coat*(.75+.5*fleck(vec2(s*60.,vAt.y*13.))),pale,smoothstep(-.1,-.75,over));
+        // Fur lies along it, and is darker down its back.
+        coat*=.85+.5*tuft(vec2(s*16.,vAt.y*30.))+.34*tuft(vec2(s*42.,vAt.y*9.))-.22*smoothstep(.55,1.,over);
+        coat=mix(coat,pale,smoothstep(-.1,-.75,over));
         coat=mix(coat,vOwn<.45 || (vOwn<.75 && s<-.38) ? pale : coat*.5,step(s,-.36));
         coat=mix(coat,pale,vOwn<.75 ? smoothstep(.84,.9,s)*smoothstep(.35,-.2,over) : 0.);
         // Its eyes: two lines while it sleeps.
         float cheek=abs(abs(vAt.y-1.5708)-1.05)*.11; vec2 eye=vec2((s-.865)*.9,cheek);
-        float open=1.-smoothstep(.013,.017,length(eye*vec2(1.,mix(5.,1.,vUp))));
+        float open=1.-smoothstep(.013,.017,length(eye*mix(vec2(.42,2.6),vec2(1.),vUp)+vec2(0.,(1.-vUp)*.9*eye.x*eye.x*30.*.1)));
         coat=mix(coat,vec3(.012),open); shiny=open*vUp;
-        coat=mix(coat,vec3(.02),smoothstep(.972,.98,s));
+        coat=mix(coat,vec3(.02),smoothstep(.984,.99,s));
       } else if (vPart<1.5) coat*=.7+.3*vAt.y; else coat*=vOwn<.75 ? mix(1.,.35,vAt.y) : .6;
       // Hard as glass.
-      float rime=(1.-vUp)*(vPart<.5 ? smoothstep(-.3,.9,over+.5*fleck(vec2(s*34.,vAt.y*9.))-.2) : .6);
-      diffuseColor.rgb=mix(coat,vec3(.88,.95,1.),.6*rime); shiny=max(shiny,.6*rime);
+      float rime=(1.-vUp)*(vPart<.5 ? smoothstep(.35,1.25,over+.75*tuft(vec2(s*30.,vAt.y*14.))-.1)*(1.-.75*smoothstep(.76,.84,s)) : vPart<1.5 ? .7*smoothstep(.55,1.,vAt.y) : .3);
+      diffuseColor.rgb=mix(coat,vec3(.88,.95,1.),.42*rime); shiny=max(shiny,.55*(1.-vUp));
     }`).replace("#include <roughnessmap_fragment>","float roughnessFactor=mix(roughness,.15,shiny);");
 };
 const shade=new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking});

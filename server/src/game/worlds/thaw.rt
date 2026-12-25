@@ -578,8 +578,12 @@ pub fn things() -> Vec<Thing> {
     out.extend(stair::edge().enumerate().map(|(i, spot)| Thing { size: 0.7 + 0.3 * (7.0 * i as f64).rem_euclid(5.0) / 4.0, turn: 5.0 * i as f64, ..thing("rubble", spot, stair::RUBBLE) }));
     out.extend(CUPS.iter().map(|at| thing("cup", *at, 0.0)));
     out.extend(GROVE.iter().map(|at| thing("seed-bed", *at, 0.0)));
-    // They all lie with their noses to the mound.
-    out.extend(sleepers().map(|spot| Thing { turn: (X + 422.0 - spot.x).atan2(-30.0 - spot.z), ..thing("sleeper", spot, 0.0) }));
+    // They all lie with their noses to the mound, but for the rows by the long
+    // bed: those show their faces to whoever comes from the straws.
+    out.extend(sleepers().map(|spot| {
+        let turn = if dist(spot, BEDS) < 9.0 { -0.5 } else { (X + 422.0 - spot.x).atan2(-30.0 - spot.z) };
+        Thing { turn, ..thing("sleeper", spot, 0.0) }
+    }));
     let (keep, roads) = (keep(), roads(Site::Thaw, &WORLD));
     let beds: Vec<Pt> = sleepers().collect();
     let mut grow = |seed: u32, kind: &'static str, count: u32, over: Area, wide: f64, sizes: (f64, f64)| {
