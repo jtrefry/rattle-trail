@@ -36,11 +36,12 @@ use super::requests::{asked_by, is_weekly, Errands};
 use super::wear::{version_by, versions_json, Got};
 use super::shapes::Legend;
 use super::state::{Game, Key, Player};
+use super::stove::next_for;
 use super::tracking::clear_path;
 use super::trip::Fallen;
 use super::util::{dist, pt, round, Pt};
 use super::worlds::{named, of, Far, World};
-use super::worlds::valley::{cabin_zone, haunts, CABINS, CAVES, FINISHES, STARTS, WORLD as HOME};
+use super::worlds::valley::{at_range, cabin_zone, haunts, CABINS, CAVES, FINISHES, STARTS, WORLD as HOME};
 
 pub const DAY_MS: f64 = 86_400_000.0;
 /// One turn of the trail's own sky, from dawn to dawn: 29 minutes and a
@@ -1531,6 +1532,9 @@ impl Game {
         out.raw("pack", &super::out::strings(&player.run.pack));
         let bundle: Vec<String> = player.run.bundle.iter().filter_map(|id| ingredient_by(id)).map(|thing| thing.name.to_owned()).collect();
         out.raw("bundle", &super::out::strings(&bundle));
+        if player.hiker() && at_range(player.b.at) {
+            out.raw("stove", &super::out::strings(&next_for(player)));
+        }
         let seeds = super::gardens::carried(player);
         if !seeds.is_empty() {
             out.raw("seeds", &super::out::strings(&seeds));

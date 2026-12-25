@@ -400,6 +400,7 @@ $("bag-btn").onclick=()=>{
   letGo();
   routeTarget=null;
   fillBag();
+  $("bag-says").textContent = "";
   $("bag").showModal();
 };
 
@@ -1288,6 +1289,8 @@ function showResult(you: You, world: World) {
 /** Whatever takes longer to read stays longer. */
 function notice(text: string,ms=Math.max(3000,1000+55*text.length)) {
   statusEl.textContent = text;
+  // An open bag covers the trail, so it says the same itself, for as long as it is open.
+  if ($("bag").open) $("bag-says").textContent = text;
   lookedAt = trailTime();
   messageUntil = lookedAt + ms;
 }

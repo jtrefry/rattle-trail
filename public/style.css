@@ -116,7 +116,8 @@ details { margin-top:1em }
 #actions:has(button:not([hidden])),#field-tools:has(button:not([hidden])),#snake-controls { display:flex; flex-wrap:wrap; justify-content:center; gap:8px }
 #views button { flex:1 0 auto; white-space:nowrap }
 #bag-btn svg { vertical-align:-.28em; margin-right:.2em }
-#bag { width:min(425px,94vw); background:#0e2422 }
+/* It grows downward only, so its buttons stay where they are. */
+#bag { width:min(425px,94vw); margin-top:3dvh; scroll-padding-bottom:6.5rem; background:#0e2422 }
 #bag small { float:none; font-size:.67rem }
 #bag h2 { margin:.06em 0 .5em; font-size:2.25rem }
 #bag h3 { margin:1rem 0 .48rem; color:#b6c9bd; font:650 .66rem system-ui; letter-spacing:.16em; text-transform:uppercase }
@@ -129,6 +130,9 @@ details { margin-top:1em }
 #gear-slots button:hover { border-color:var(--cream) }
 #supplies { border-block:1px solid var(--line); padding:.66rem 0; line-height:1.8; font-size:.88rem }
 #bag-help { margin:1rem 0 0; font-size:.82rem; color:#b6c9bd }
+#bag-says { position:sticky; bottom:calc(-1*var(--pad)); margin:1rem calc(-1*var(--pad)) calc(-1*var(--pad)); outline:0 }
+#bag-says:not(:empty) { padding:.8rem var(--pad); color:#1a231f; background:var(--gold); font-weight:640 }
+#carried [aria-disabled=true] { opacity:.55 } #carried .stove-note { min-height:4.4em }
 #ladders { bottom:12%; display:flex; gap:.5rem; left:50%; transform:translateX(-50%); width:max-content; max-width:96vw }
 #ladders button,#field-tools #sweep { color:#1a231f; background:var(--gold); font-weight:800 }
 #ladders button:first-child { background:#cae2f4 }

@@ -53,9 +53,9 @@ impl Game {
         let mut profile = self.profile(&account);
         let mut home = Homecoming { worth: Pay::default(), rows: Vec::new(), mined: 0.0, complete: Vec::new() };
         for find in held {
-            let seen = profile.finds.or_insert(find.id.to_owned(), 0.0);
-            let new = *seen == 0.0;
-            *seen += 1.0;
+            // One whose last copy went into a pot is not new again.
+            let new = !profile.finds.contains_key(find.id);
+            *profile.finds.or_insert(find.id.to_owned(), 0.0) += 1.0;
             let xp = FIND_XP.get(find.rarity).copied().unwrap_or(0.0);
             // A first of its kind is what the journal is for.
             home.worth.xp += if new { xp * 2.0 } else { xp };

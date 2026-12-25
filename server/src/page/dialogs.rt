@@ -46,6 +46,8 @@ fn bag(page: &mut Html) {
         dialog.element_text("h3", &[], "Supplies");
         dialog.element_text("div", &[("id", "supplies")], "");
         dialog.element_text("p", &[("id", "bag-help")], "");
+        // What was just done, or why not. It is in sight wherever the bag is scrolled to.
+        dialog.element_text("p", &[("id", "bag-says"), ("role", "status"), ("tabindex", "-1")], "");
     });
 }
 

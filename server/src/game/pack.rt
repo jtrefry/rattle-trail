@@ -361,7 +361,8 @@ impl Game {
         let Some(player) = self.player(key).filter(|player| player.hiker() && at_range(player.b.at)) else { return };
         let account = player.account.clone();
         if what != "tonic" {
-            return self.brew_medicine(key, &account, what);
+            let Some(item) = item_by(what).filter(|item| matches!(item.kind, Use::Medicine)) else { return };
+            return self.brew_medicine(key, &account, item);
         }
         let brought: Vec<&'static str> = player.run.bundle.clone();
         let mut profile = self.profile(&account);
@@ -392,31 +393,6 @@ impl Game {
             self.send(key, out.finish());
             self.deed(key, &[("tonic", 1.0)], pay(500.0, 120.0), tonic.name);
         }
-    }
-
-    /// Two common finds make one medicine.
-    fn brew_medicine(&mut self, key: Key, account: &str, what: &str) {
-        let Some(item) = item_by(what).filter(|item| matches!(item.kind, Use::Medicine)) else { return };
-        let Some(player) = self.player_mut(key) else { return };
-        let common = player.run.satchel.iter().filter(|find| find.rarity == 0).count();
-        if common < 2 {
-            return self.notice(key, "A medicine takes two common finds");
-        }
-        let mut left = 2;
-        player.run.satchel.retain(|find| {
-            let used = left > 0 && find.rarity == 0;
-            if used {
-                left -= 1;
-            }
-            !used
-        });
-        let fits = player.stows(item.id);
-        let mut profile = self.profile(account);
-        *profile.stores.or_insert(item.id.to_owned(), 0.0) += 1.0;
-        self.keep_profile(account, &profile);
-        let waits = if fits { "" } else { ". Your pack is full, so it waits at camp" };
-        self.notice(key, &format!("You made one: {}{waits}", item.name));
-        self.deed(key, &[("brew", 1.0)], pay(20.0, 0.0), "");
     }
 
     // ---- Parcels ----

@@ -8,6 +8,7 @@ import { TROUBLES, ailsOf, treatments } from "../src/client/care.ts";
 import { learn, relax, whereIs } from "../src/client/limbs.ts";
 import { createTroubles } from "../src/client/troubles.ts";
 import { ownTime } from "../src/client/sips.ts";
+import { canBrew, stoveNote } from "../src/client/stove.ts";
 
 const ail=kind=>({kind,left:.5});
 const player=(pack,ails=[],bites=0)=>({id:"me",bites,legend:{pack},health:{ails:ails.map(ail),worn:[]}});
@@ -120,4 +121,12 @@ test("whoever is helped puts their staff away, and somebody who limps leans on i
   assert.equal(emptied(person,false).kit.hand,"staff");
   assert.equal(emptied(person,true).kit.hand,"empty");
   assert.equal(emptied({...person,bites:0,health:{ails:[ail("burn")],worn:[]}},false).kit.hand,"empty");
+});
+
+test("the bag says which finds a stove takes, or what is missing",()=>{
+  assert.match(stoveNote(["Purple aster","Giant puffball"]),/Next in: Purple aster and Giant puffball\.$/);
+  assert.match(stoveNote(["Purple aster","Purple aster"]),/Next in: Purple aster, twice\.$/);
+  assert.match(stoveNote(["Purple aster"]),/you have one: Purple aster\.$/);
+  assert.match(stoveNote([]),/you have none\.$/);
+  assert.deepEqual([[],["a"],["a","a"]].map(canBrew),[false,false,true]);
 });

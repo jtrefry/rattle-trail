@@ -53,7 +53,7 @@ export function setupTreasures({book,data,notes,call}: Tools) {
       stamp:()=>drawing("medicine-breath",108,95),
       plate:()=>[make("ul","shelf","",...all.map(({id,name,have,packed})=>make("li",have ? "" : "none","",drawing("medicine-"+id,240,210),make("strong","",name),
         make("span","",have ? have+" at hand"+(packed ? ", "+packed+" packed" : "") : "none at the moment"))))],
-      words:()=>[make("p","lead","Any two common finds, and a hot stove in a cabin. The stove asks which one you want."),
+      words:()=>[make("p","lead","Any two common finds, and a hot stove in a cabin. They come out of what you have banked, from whatever you have most of. The stove asks which one you want."),
         make("ul","notes","",...all.map(({id,name,text})=>make("li","","",make("strong","",name),new Text(". "+text.replace(/^[^.]*\. /,"")+(READY[id] ? " It is ready "+READY[id]+"." : ""))))),
         button("See your pack",()=>book.open("camp","pack"))]}];
   }));
@@ -65,7 +65,7 @@ export function setupTreasures({book,data,notes,call}: Tools) {
       plate:()=>[make("div","finds","",...set.finds.map(({id,name,rarity,hint})=>{
         const many=id ? finds[id] ?? 0 : 0;
         return make("div","find rarity-"+rarity+(id ? "" : " unknown"),"",id ? drawing("find-"+id,108,108) : unknown(),
-          make("strong","",name ?? "Not found yet"),make("span","",id ? RARITY[rarity]+" · ×"+count(many) : hint));
+          make("strong","",name ?? "Not found yet"),make("span","",id ? RARITY[rarity]+(many ? " · ×"+count(many) : " · None left") : hint));
       }))],
       words:()=>[make("div","sitting small","",owned ? drawing("pet-"+set.pet,420,368) : unknown()),
         make("p","lead",owned ? set.petName+" came with the last one, and stayed." : `Find all ${all}, and somebody comes to see who did.`),

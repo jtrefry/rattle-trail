@@ -1488,6 +1488,8 @@ struct Standing {
     pack: Vec<String>,
     /// What was gathered for the pot.
     bundle: Vec<String>,
+    /// At a stove: the common finds that would go into the next medicine.
+    stove: Option<Vec<String>>,
     /// The worlds whose seeds are in a pocket.
     seeds: Option<Vec<String>>,
     /// This is their first walk: nothing of theirs was ever safe at home before it.

@@ -87,6 +87,8 @@ Brew at any cabin stove, where you can already cook a fish and make a healing do
 - **The journal gives a hint, not a map marker.**
 - **Each world grows something the next tonic needs,** so the journey builds on itself.
 - **Medicines are simple:** two common things, or trade for them with the Outfitter.
+- **A stove takes what is already safe.** A cabin makes finds safe at its door, so nobody still holds any at its stove. The two come out of everything that the hiker has banked, on any trip, and from whatever there is most of. The bag names them before anything goes in.
+- **A find in a pot is used up, and still found.** The journal keeps its page and its place in the collection, with "None left". The next one of its kind is not paid as a first.
 
 ## The pack
 
