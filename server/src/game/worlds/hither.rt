@@ -282,7 +282,7 @@ static MOMENTS: [Moment; 12] = [
     },
     // Whoever does the repairs. It is night on Yon while it is day here.
     Moment {
-        act: "Flash the lamp",
+        act: voices::FLASHES,
         when: &[When::Hiker, When::Dial(0, 0.1, 1.0)],
         says: "You flash the big lamp, and feel silly. On the dark side of the other world, a light flashes back. Somebody is standing beside it, with a toolbox, waving. You look for them on the list of players. They are not on it.",
         scene: 32.0,

@@ -458,6 +458,7 @@ impl Game {
         if self.no_venom(key, moment) {
             return;
         }
+        self.flash_in_story(key, moment.act);
         let waits = moment.steps.iter().any(|step| matches!(step.does, Does::Tells));
         // It is happening already. Whoever comes in time is told with the
         // others, and whoever comes late is told now: they can see it too.

@@ -46,6 +46,8 @@ const LAMP: f64 = 3.4;
 const COOLS: f64 = 3000.0;
 /// What a lamp sends when nobody said anything.
 const FLASH: &str = "flash";
+/// What the button of a big lamp says, also where it begins a story.
+pub const FLASHES: &str = "Flash the lamp";
 /// The button that opens the phrases.
 const SPEAK: &str = "speak";
 
@@ -167,6 +169,13 @@ impl Game {
         true
     }
 
+    /// A lamp in a story is a real one: they see it from the other world.
+    pub fn flash_in_story(&mut self, key: Key, act: &str) {
+        if act == FLASHES {
+            self.flash(key, FLASH);
+        }
+    }
+
     /// The buttons where a voice carries. The page opens the phrases for the
     /// one that says something, and sends nothing until one is chosen.
     pub fn voice_acts(&self, player: &Player) -> Vec<Act> {
@@ -182,7 +191,7 @@ impl Game {
             Some(line) if line.how == "whisper" => vec![act(SPEAK, "Whisper something")],
             // The first flash on Hither has a story, and a button of its own.
             Some(_) if self.waiting(player.key).is_some() => vec![act(SPEAK, "Send a word by lamp")],
-            Some(_) => vec![act(FLASH, "Flash the lamp"), act(SPEAK, "Send a word by lamp")],
+            Some(_) => vec![act(FLASH, FLASHES), act(SPEAK, "Send a word by lamp")],
             None => Vec::new(),
         }
     }
@@ -292,6 +301,7 @@ mod tests {
     use crate::game::talk::PHRASES;
     use crate::game::trail::Known;
     use crate::game::util::{pt, Rng};
+    use crate::game::worlds::hither;
 
     const START: f64 = 1.8e12;
 
@@ -431,6 +441,21 @@ mod tests {
         put(&mut game, 1, pt(18200.0, 0.0));
         later(&mut game, 60_000.0);
         assert_eq!(carried_to(&game, 1)[0].1, "Hello!");
+    }
+
+    #[test]
+    fn the_first_flash_has_a_story_and_is_seen_all_the_same() {
+        let mut game = trail(&[HITHER_LAMP[0], pt(21300.0, 0.0)]);
+        while hither::dials(game.now)[0] < 0.5 {
+            game.now += 10_000.0;
+        }
+        let story = game.waiting(1).unwrap().1;
+        assert_eq!((story.id, story.act), ("lamp", FLASHES));
+        message(&mut game, 1, "{\"type\":\"act\",\"id\":\"lamp\"}");
+        assert_eq!(carried_to(&game, 2)[0].0, "lamp");
+        game.now += 12_000.0;
+        game.play_scenes();
+        assert!(game.player(1).unwrap().knows("hither/lamp"));
     }
 
     #[test]

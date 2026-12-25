@@ -48,7 +48,7 @@ export interface Heavens { heavens: string; uniforms: Record<string, THREE.IUnif
 
 const DEGREE=Math.PI/180;
 /** Half of how wide the other world looks. Really it would be 6 degrees. */
-const HALF_WIDE=14*DEGREE;
+export const HALF_WIDE=14*DEGREE;
 
 /** How high the other world hangs, and how far north of the way the trail goes. The suns never stand higher. */
 const HIGH=19*DEGREE, NORTH=9*DEGREE;
@@ -270,6 +270,9 @@ function stars() {
   return field;
 }
 
+/** How high the middle of the big lamp is. Whoever works it can look over it, at the world that answers. */
+export const LAMP_UP=1.4;
+
 /** Each camp has a tent, and a lamp large enough to be seen from another planet. */
 export function camp(canvas: number): THREE.Object3D {
   const all=new THREE.Group(), iron=matte(0x3b4146,{metalness:.5,roughness:.45}), home=tent(canvas);
@@ -279,13 +282,13 @@ export function camp(canvas: number): THREE.Object3D {
   // The lamp is a dish and a flame, on three legs, aimed at the neighbors.
   const lamp=new THREE.Group();
   for (let i=0;i<3;i++) {
-    const turn=i*2*Math.PI/3+.4, leg=put(lamp,new THREE.CylinderGeometry(.06,.08,2.5,7),iron,.45*Math.sin(turn),1.15,.45*Math.cos(turn));
-    leg.rotation.set(-.36*Math.cos(turn),0,.36*Math.sin(turn));
+    const turn=i*2*Math.PI/3+.4, leg=put(lamp,new THREE.CylinderGeometry(.06,.08,1.4,7),iron,.34*Math.sin(turn),.62,.34*Math.cos(turn));
+    leg.rotation.set(-.42*Math.cos(turn),0,.42*Math.sin(turn));
   }
   const head=new THREE.Group();
   put(head,new THREE.SphereGeometry(1,24,12,0,2*Math.PI,0,1.15),matte(0xc9cfcf,{side:THREE.DoubleSide,metalness:.3,roughness:.4})).rotation.x=-Math.PI/2;
   put(head,new THREE.SphereGeometry(.24,14,10),matte(0xffedc4,{emissive:0xffc766,emissiveIntensity:2.4}),0,0,-.45).castShadow=false;
-  head.position.set(0,2.6,0);
+  head.position.set(0,LAMP_UP,0);
   head.lookAt(TWIN.clone().multiplyScalar(50).add(head.position));
   lamp.add(head);
   lamp.position.set(7,0,6.4);

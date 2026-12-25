@@ -9,10 +9,10 @@ import type { Now, Stage } from "../painter.ts";
 import { playing } from "../scene.ts";
 import { flashes } from "./faraway.ts";
 import { neighbor } from "./neighbor.ts";
-import { TWIN } from "./sky.ts";
+import { LAMP_UP, TWIN } from "./sky.ts";
 
 /** Where the lamp stands, from the middle of the camp, and how high its flame is. The server's `LAMP` is where somebody stands to reach it. */
-export const LAMP={x:7,z:6.4,high:2.6};
+export const LAMP={x:7,z:6.4,high:LAMP_UP};
 /** The way from behind the tent to the lamp, and round it to where its handle is. */
 const PATH=[[-7.6,-4.4],[-2.2,1.8],[2.6,5.4],[5.6,7.2]] as const;
 

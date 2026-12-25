@@ -116,6 +116,9 @@ export function nearestTo({you,view}: Pick<Now,"you" | "view">,{x,z}: { x: numbe
 /** Standing up from behind something, a little too fast. */
 const rises=(age: number)=>age<=0 ? 0 : rise(0,.45,age)*(1+.16*Math.exp(-3*age)*Math.sin(age*11));
 
+/** Where the other camp is on the page in front of the other world, which is a circle `wide` round. It drifts as the day turns. */
+export const campOn=(wide: number,turned: number)=>({x:.34*wide*Math.cos(turned),y:-.16*wide});
+
 /**
  * Everybody over there. `page` faces the player, in front of the other world,
  * which is a circle `round` wide on it. `turn` is which way that is.
@@ -163,14 +166,14 @@ export function faraway(page: THREE.Object3D,wide: number,{glance,sound,cast}: S
     if (!play || seen!==id || play.age<before-1) { before=play && play.age<2 ? 0 : -1; seen=id; }
 
     // Somebody over there has a lamp, on the side where it is night. On, and off, and on again.
-    const x=.34*wide*Math.cos(turned), y=-.16*wide;
+    const {x,y}=campOn(wide,turned);
     dot.mesh.position.set(x,y+1.9*.55,0);
     dot.mesh.scale.setScalar(2.6);
     dot.much.value=play || day<=.2 || hidden>=.5 ? 0 : still ? .8 : rise(.1,.4,Math.sin(time*1.3));
     camp.visible=Boolean(lamp);
     if (lamp) {
       // Where it was when this began, or it would drift as the night does.
-      camp.position.set(.34*wide*Math.cos(turned-2*Math.PI*lamp.age/1620),y,0);
+      camp.position.set(campOn(wide,turned-2*Math.PI*lamp.age/1620).x,y,0);
       const out=lamp.ending(3), home=here==="yon", first=home ? lamp.since("flash") : lamp.since("answer"), on=flashes(first,still), stays=rise(0,.8,first-4), comes=home ? 0 : rises(lamp.since("waves"));
       camp.scale.setScalar(1);
       burst.much.value=on*1.5*out+.55*stays*out*(home ? 0 : 1);

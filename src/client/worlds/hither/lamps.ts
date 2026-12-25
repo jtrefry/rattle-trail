@@ -2,21 +2,25 @@
 // SPDX-License-Identifier: MIT
 
 // The big lamps at the two camps. A flash of one is a light in the sky of the
-// other world, there and then. `server/src/game/voices.rt` has the rule.
+// other world, there and then. `server/src/game/voices.rt` has the rule. The
+// first flash on Hither has a story, and `lamp.ts` and `faraway.ts` draw that one.
 import * as THREE from "three";
 import { fading, voices } from "../../voices.ts";
 import type { Voice } from "../../voices.ts";
 import { rise } from "../painter.ts";
 import type { Now, Stage } from "../painter.ts";
+import { playing } from "../scene.ts";
 import { SHEER } from "../vista.ts";
+import { campOn } from "./faraway.ts";
+import { LAMP as STANDS } from "./lamp.ts";
 import { BLUE, GOLD } from "./lights.ts";
-import { other, TWIN } from "./sky.ts";
+import { HALF_WIDE, other, turnOf, TWIN } from "./sky.ts";
 import type { Twin } from "./sky.ts";
 
 /** The middle of each world on the server, and the color of its big lamp. */
 const MIDDLE: Record<Twin, number>={hither:18000,yon:21000}, LAMP: Record<Twin, number>={hither:BLUE,yon:GOLD};
-/** Where the camp of the other world is, on the page in front of it. */
-const CAMP={x:-9,y:-4};
+/** How far away the page with the light is, and how wide the other world is there. */
+const AWAY=86, WIDE=AWAY*Math.tan(HALF_WIDE);
 
 const shine=(color: number,wide: number)=>{
   const look=new THREE.ShaderMaterial({
@@ -51,12 +55,11 @@ function flashing(age: number,{beats}: Voice,still: boolean) {
 /** Hang the light of the other lamp in the sky, and light the lamp of this world. It runs for each frame. */
 export function lightLamps(stage: Stage,here: Twin) {
   const {sky,group,height,sound}=stage, over=other(here), page=new THREE.Group();
-  page.position.copy(TWIN).multiplyScalar(86);
+  page.position.copy(TWIN).multiplyScalar(AWAY);
   page.lookAt(0,0,0);
   sky.add(page);
 
-  const light=shine(LAMP[over],9);
-  light.one.position.set(CAMP.x,CAMP.y,0);
+  const light=shine(LAMP[over],12);
   page.add(light.one);
 
   // The lamp at this camp: a beam, as wide as a field by the time it leaves, and its glass, too bright to look at.
@@ -69,8 +72,8 @@ export function lightLamps(stage: Stage,here: Twin) {
   });
   const glass=new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0,depthWrite:false,side:THREE.DoubleSide,fog:false});
   beam.add(new THREE.Mesh(new THREE.CylinderGeometry(5.5,.6,long,40,1,true).translate(0,long/2,0).rotateX(Math.PI/2),ray),new THREE.Mesh(new THREE.CircleGeometry(.86,32).translate(0,0,-.3),glass));
-  const x=MIDDLE[here]+7, z=6.4;
-  beam.position.set(x,height(x,z)+2.6,z);
+  const x=MIDDLE[here]+STANDS.x, z=STANDS.z;
+  beam.position.set(x,height(x,z)+STANDS.high,z);
   beam.lookAt(TWIN.clone().multiplyScalar(50).add(beam.position));
   beam.visible=false;
   group.add(beam);
@@ -84,11 +87,14 @@ export function lightLamps(stage: Stage,here: Twin) {
 
   return (now: Now)=>{
     let there=0, mine=0;
+    const camp=campOn(WIDE,2*Math.PI*turnOf(now)), story=playing(now,here==="hither" ? "lamp" : "hither/lamp");
+    light.one.position.set(camp.x,camp.y+1.1,0);
     for (const voice of voices) if (voice.how==="lamp") {
+      if (story && !voice.words && Math.abs(story.age-voice.age)<1.5) continue;
       if (voice.world===here) {
         const age=voice.age-voice.after;
         there=Math.max(there,flashing(age,voice,now.still));
-        voice.at=page.localToWorld((voice.at ?? new THREE.Vector3()).set(CAMP.x,CAMP.y+2.4,0));
+        voice.at=page.localToWorld((voice.at ?? new THREE.Vector3()).set(camp.x,camp.y+3.5,0));
         ring(voice,age,beat=>{ sound.tone(784*(beat%2 ? 1.122 : 1),.7,.045,"sine"); sound.tone(1568*(beat%2 ? 1.122 : 1),.4,.014,"sine"); });
       } else {
         mine=Math.max(mine,flashing(voice.age,voice,now.still));
