@@ -1,17 +1,16 @@
 # The big picture
 
-Status: phase 1 and a first version of every world are built. [The report](worlds-report.md) says what is not in them yet. It ties together [the universe](universe.md), [rewards](rewards.md), and [Vesper](vesper.md). Where they disagree, this page wins.
+Status: a first draft of phase 1 and of every world is built, about half of the design. [The finish line](finish-line.md) says what is left, and what finished means. It ties together [the universe](universe.md), [rewards](rewards.md), and [Vesper](vesper.md). Where they disagree, this page wins.
 
 ## What is settled, and what is not
 
 | Settled | Still a draft |
 |---|---|
-| The story, and how it ends | The details of Plume, Thaw, Umbra, and Hither and Yon |
+| The story, how it ends, and everything on [the checklists](checklists/README.md) | Names, and how things look in detail |
 | The rules: every snake has a rattle, real science, fair play, nobody loses progress | Every number: air, distances, times, and pay |
-| How the worlds connect, and that a tonic opens each | The full lists of creatures and secrets |
-| Phase 1, the valley | Anything that depends on the test of the air gauge |
+| How the worlds connect, that a tonic opens each, and phase 1 | Anything the user changes after playing Vesper |
 
-The first world will teach us things that change the others, so they stay drafts until then. Settled things change only for a good reason, and on purpose.
+Vesper is finished first, and sets the standard for the others. Settled things change only for a good reason, and on purpose. They are never made smaller to save work.
 
 **The test for all of it:** somebody who has never seen the game plays for five minutes, and nobody explains anything. If they cannot say what they are trying to do, make the game simpler. Do not add instructions.
 
@@ -292,17 +291,9 @@ Players should see **a better valley**, and nothing that says "coming soon". Und
 4. The recorded sessions and the map comparison still pass.
 5. A few players say the valley is better, with no mention of rings.
 
-## A world's first version
+## A world is finished when all of it is there
 
-Each world page describes the whole place. **The first release of any world is much smaller,** and it must already be good:
-
-- Its one difference, its true idea, and its source of air
-- Five places, two creatures, and its rattlesnakes
-- Its story, with all five pieces and the ending
-- Five secrets
-- The way on to the next ring
-
-The rest comes later, if players want more. The star map, pages on the website, and a board for each world also wait.
+An earlier version of this page asked for a small first version of each world. The first build made exactly that, and it felt like a sketch. **So that limit is gone.** Each world is built whole, as its page describes, and is finished when every row of its checklist has passed. [The finish line](finish-line.md) says how, in what order, and to what standard.
 
 ## Clocks
 
@@ -328,6 +319,6 @@ The valley's own day is 24 minutes, and has this fault now.
 
 **We can stop after any phase and still have a whole game.** We never sell the next one inside the last.
 
-## To decide
+## Decided
 
-- Is a journey of 25 to 35 evenings right, or should it be shorter?
+The questions that were open here and on the other pages are answered in [the finish line](finish-line.md#questions-that-were-open-now-settled).

@@ -1,12 +1,12 @@
 # Thaw, where time comes in sizes
 
-Status: the first version is built. The rest is a proposal, and names can change. It follows [the universe](universe.md) and [the big picture](big-picture.md).
+Status: a first draft is built, about half of this page. **All of this page gets built.** [Its checklist](checklists/thaw.md) says what is left. It follows [the universe](universe.md) and [the big picture](big-picture.md).
 
 ![Map of Thaw in two halves, winter and summer: the same ten places, frozen on one side and in flower on the other.](../images/maps/thaw.svg)
 
 **In one sentence:** "The whole planet freezes and flowers in less than an hour, and everything there lives at a different speed."
 
-## What is built
+## What the draft has
 
 - **The year:** snow, ice, water, flowers, sun, and cold all follow one clock. While it is frozen, the lake is a road. From the Break on, its four deeps are shut, and the way is round the south end. No deep is wider than 8 meters, so whoever is out there when it melts can walk off.
 - **Air:** one breath in each block of old ice, each winter. None in summer.
@@ -16,7 +16,7 @@ Status: the first version is built. The rest is a proposal, and names can change
 - **Secrets:** T1, T4, T6, T7, and T10. T10 counts five visits, and not five different years.
 - **To bring home:** six finds, Ping the Clink, the first flower, and Thaw venom.
 
-Not yet: planting, Old Slow, the Drift Halls, the Counting Tree, the Threes and the Fives, Dashlings, real skating, and snakes that hunt under the snow.
+Still to build: planting, Old Slow, the Drift Halls, the Counting Tree, the Threes and the Fives, Dashlings, real skating, and snakes that hunt under the snow.
 
 ## The true idea: everything lives at its own speed
 

@@ -4,7 +4,7 @@
 
 *you read the whole folder. so did we*
 
-Status: a proposal. Nothing here is built. It goes with [the big picture](big-picture.md).
+Status: about half is built, as a draft. **All of it gets built.** The [checklists](checklists/README.md) say what is left. It goes with [the big picture](big-picture.md).
 
 The last column of each table names the old game we are tipping our hat to. That name never appears in the game, and nothing is copied from it: no characters, words, music, pictures, or level layouts.
 

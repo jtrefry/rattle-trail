@@ -1,6 +1,6 @@
 # Vesper, where the sun never sets
 
-Status: the first version is built. Not yet: the flare, the river, the Glass Flats, the Furnace Gate, and four of the six creatures. Names can change. It follows the rules in [the universe](universe.md). No spoilers here.
+Status: a first draft is built, about half of this page. **All of this page gets built.** [Its checklist](checklists/vesper.md) says what is left. It follows the rules in [the universe](universe.md). No spoilers here.
 
 ![Outline map of Vesper: a hot desert under a huge red sun in the west, a narrow living band in the middle with Base Camp, and frozen dark in the east.](../images/maps/vesper.svg)
 
@@ -179,7 +179,7 @@ It starts as a separate place in the same world on the same server, as the mines
 The valley's [rewards](rewards.md) are rebuilt before any of this opens, but the first test can come sooner.
 
 1. **A bare test:** flat ground, the light line, wind, cold and hot, and the air gauge with its mark. No art. **If racing your air home is not exciting here, stop and fix it.**
-2. **The Band:** Base Camp, Sail Wood, Bell Hollow, breath-bells, and Pacers. This is enough to open to players.
+2. **The Band:** Base Camp, Sail Wood, Bell Hollow, breath-bells, and Pacers.
 3. **The west,** with the flare, the Glass Flats, and the giant.
 4. **The east,** with Embers and the ice.
 5. **The Sunstair** and the deeper secrets.
@@ -191,9 +191,6 @@ The valley's [rewards](rewards.md) are rebuilt before any of this opens, but the
 - **New animals.** Six kinds is a lot of modeling. Pacers and bells come first.
 - **Nobody may be trapped.** When a river thaws there is always another way round, if a longer one.
 
-## To decide
+## Decided
 
-- Is five minutes of air the right first trip?
-- When a tank runs out, how many finds should a hiker keep, and how many wait where they fell?
-- Can players who are not friends take air from a cached tank?
-- Does the drop of venom come from any snake, or only one you caught yourself?
+The open questions are answered in [the finish line](finish-line.md#questions-that-were-open-now-settled).

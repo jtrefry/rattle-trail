@@ -1,6 +1,6 @@
 # The universe
 
-Status: a first version is built, for servers that run with `WORLDS=on`. [The far worlds](../architecture/worlds.md) says how it works, and [the report](worlds-report.md) says what is not in it yet. Names can change.
+Status: a first draft is built, for servers that run with `WORLDS=on`. [The far worlds](../architecture/worlds.md) says how it works, and [the finish line](finish-line.md) says what is left.
 
 These are the rules every world follows. The first world is [Vesper](vesper.md). Secrets are not on these pages, but they are [in this repository](code-secrets.md), for anyone who looks.
 

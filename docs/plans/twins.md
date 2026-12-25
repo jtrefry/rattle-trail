@@ -1,6 +1,6 @@
 # Hither and Yon, where you are somebody else's sky
 
-Status: a first version of both worlds is built. What is in it is under [What is built](#what-is-built). The rest is a proposal, and names can change. It follows [the universe](universe.md) and [the big picture](big-picture.md).
+Status: a first draft is built, about half of this page. **All of this page gets built.** [Its checklist](checklists/twins.md) says what is left. It follows [the universe](universe.md) and [the big picture](big-picture.md).
 
 ![Two worlds facing each other: Hither above and Yon below, five places on each, and two suns.](../images/maps/twins.svg)
 
@@ -102,9 +102,9 @@ Two colors that never mix, and change places when you are not looking. **Side ef
 
 A lamp by the valley's ring. Sometimes it blinks. If you blink back, somebody, somewhere, gets a very nice surprise.
 
-## What is built
+## What the draft has
 
-One first version, shared between two worlds.
+One draft, shared between two worlds.
 
 - **The day.** `height` in `server/src/game/worlds/hither.rt` says how high the suns stand. Yon's is the same number with a minus sign. The suns meet at noon, and twice more in each day, and then there is one shadow.
 - **Where the other world hangs.** Low in the east, so that everybody sees it without bending their neck. So the suns pass behind it soon after sunrise, and not at noon. It looks 28 degrees wide, where the true number is 12.
@@ -116,4 +116,4 @@ One first version, shared between two worlds.
 - ***Pen Pals*.** Three pieces on Hither, two on Yon, and the ending at Hither's Post Office. Nobody can carry a snake through a ring, so nobody goes through: you hold it out at arm's length.
 - **Finds.** All six lie on Hither. Two of them can also be earned on Yon.
 
-**Left for later:** Bluebacks and Goldbacks, noon singers, the Regular's deckchairs, and everything that needs a player on each side.
+**Still to build:** Bluebacks and Goldbacks, noon singers, the Regular's deckchairs, and everything that needs a player on each side.

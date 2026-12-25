@@ -6,6 +6,7 @@ This folder holds the Rattle Trail plan and architecture notes.
 - [snakes.md](snakes.md): the snakes, their traits, and their pictures
 - [plans/rattle-trail.md](plans/rattle-trail.md): locked game plan
 - [plans/big-picture.md](plans/big-picture.md): the plan for every world, how they connect, and the phases
+- [plans/finish-line.md](plans/finish-line.md): what finished means for the new worlds, with a checklist for each (spoilers)
 - [plans/universe.md](plans/universe.md): the rules for other worlds, and what a hiker carries
 - [plans/rewards.md](plans/rewards.md): finds, supplies, tonics, and scores
 - [plans/stories.md](plans/stories.md): a story for each world, and the journal and star map that tell them

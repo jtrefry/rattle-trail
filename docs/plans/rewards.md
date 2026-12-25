@@ -1,6 +1,6 @@
 # Rewards
 
-Status: a first version is built: fewer finds that are worth more, the pack, medicines, tonics, nerve, and one score. [The report](worlds-report.md) says what is left. It goes with [the universe](universe.md) and [Vesper](vesper.md).
+Status: a first draft is built: fewer finds that are worth more, the pack, medicines, tonics, nerve, and one score. [The finish line](finish-line.md) says what is left. It goes with [the universe](universe.md) and [Vesper](vesper.md).
 
 ## The whole game in one line
 
@@ -131,7 +131,6 @@ Nerve stays, as the reason to go one step further. It now grows with **danger an
 4. **Add brewing and the Dusk Tonic.**
 5. **Open Vesper.**
 
-## To decide
+## Decided
 
-- How long should the first tonic take a new player? A first guess is two or three evenings.
-- Is letting friends bring everything but the venom right?
+The open questions are answered in [the finish line](finish-line.md#questions-that-were-open-now-settled).

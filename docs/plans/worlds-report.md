@@ -1,5 +1,7 @@
 # The far worlds: a report
 
+> **This describes the first draft, and is kept as a record.** Playing it afterward on a real graphics card showed that it has about half of the design, that most of its events are told and not shown, and faults that its tests did not see. [The finish line](finish-line.md) replaces it as the word on what is done.
+
 Every world in [the big picture](big-picture.md) has a first version that can be played, from a new player in the valley to the end of the last hallway. All of it is on the branch `new-worlds`. Nothing is deployed, and the live server was not touched.
 
 **Before you deploy, know three things:**

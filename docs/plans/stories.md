@@ -1,6 +1,6 @@
 # Stories, and the journal that tells them
 
-Status: every story can be played to its end, and the journal's notes tell them. The star map and the pages for each planet, creature, and snake are not built. It goes with [the big picture](big-picture.md). Each story's question is here. The answers are in this repository, for anyone who looks.
+Status: a first draft is built. Every story can be played to its end, but most of it is read and not seen. The star map and the pages for each planet, creature, and snake are not built. [The finish line](finish-line.md) says what each ending must show. It goes with [the big picture](big-picture.md). Each story's question is here. The answers are in this repository, for anyone who looks.
 
 ## How a story works
 
@@ -181,7 +181,6 @@ The first player ever to understand a creature has their username on its page fo
 - **Easy to read** on a phone, by a screen reader, and without relying on color. The wobbly writing is also there as plain text.
 - **Secrets are in the code, and that is on purpose.** Reading it is [part of the fun](code-secrets.md). The game, its website, and these pages still never give an answer away.
 
-## To decide
+## Decided
 
-- Is the wobbly handwriting the right voice for the whole game?
-- Should discoveries carry the first player's username?
+The open questions are answered in [the finish line](finish-line.md#questions-that-were-open-now-settled).

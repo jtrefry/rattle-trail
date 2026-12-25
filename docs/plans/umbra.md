@@ -1,12 +1,12 @@
 # Umbra, where you see with your ears
 
-Status: the first version is built (see "What is built" below). The rest is a proposal, and names can change. It follows [the universe](universe.md) and [the big picture](big-picture.md).
+Status: a first draft is built, about half of this page. **All of this page gets built.** [Its checklist](checklists/umbra.md) says what is left. It follows [the universe](universe.md) and [the big picture](big-picture.md).
 
 ![Map of Umbra under a huge striped planet, with three small moons, breathing vents, and a spiral galaxy that appears in the dark.](../images/maps/umbra.svg)
 
 **In one sentence:** "The sun goes out, and you clap your hands, and you can see."
 
-## What is built
+## What the draft has
 
 - **The difference:** the sun goes out for six minutes of every 26. In the dark, footsteps, jumps, voices and rattles send out rings of light, and what a ring passes glows for a moment. All of it is drawn, so it works with the sound off. A snake's rattle always glows.
 - **Air:** the vents, which open their lids and breathe out once every 26 seconds, for nine seconds. The breath runs east as fast as a hiker walks. The high ground past the Concert Ground turns cold in the dark, and a coat answers it.
@@ -15,7 +15,7 @@ Status: the first version is built (see "What is built" below). The rest is a pr
 - **Things to read:** *The Critics*, in five pieces and an ending, six secrets, and somebody far off with a wrench.
 - **To carry home:** six finds, which bring Nearly the Mock, and the spark and the venom for the pot.
 
-Left for later: everything else on this page.
+Still to build: everything else on this page.
 
 ## The true idea: your eyes do not see the world, your brain builds it
 
