@@ -10,6 +10,7 @@
 use json::{FromJson, ToJson};
 
 use super::legend::pay;
+use super::names::{on, the};
 use super::pack::{item_by, Parcel, THANKS};
 use super::state::{Game, Key};
 use super::worlds::of;
@@ -35,7 +36,7 @@ const WHY: &str = "Somebody needed what you left";
 fn what_it_was(what: &str) -> String {
     match what {
         "tank" => "the tank of air".to_owned(),
-        other => item_by(other).map_or("what".to_owned(), |item| format!("the {}", item.name.to_lowercase())),
+        other => item_by(other).map_or("what".to_owned(), |item| the(item.name)),
     }
 }
 
@@ -52,8 +53,7 @@ impl Game {
             return;
         }
         let world = of(parcel.at());
-        let place = if world.far.is_some() { format!("on {}", world.name) } else { "in the valley".to_owned() };
-        let owed = Owed { name, what: what_it_was(&parcel.what), place, pays: true, at: self.now };
+        let owed = Owed { name, what: what_it_was(&parcel.what), place: on(world), pays: true, at: self.now };
         if let Some(owner) = self.players.iter().find(|player| player.account == parcel.from).map(|player| player.key) {
             self.notice(owner, &told(&owed));
             return self.thank(owner, taker, WHY);

@@ -17,6 +17,7 @@ use crate::game::book::{places_of, place_name, Life, Pages, PATH};
 use crate::game::found::Found;
 use crate::game::guests::ends_it;
 use crate::game::longest::clock;
+use crate::game::names::someone;
 use crate::game::state::Game;
 use crate::game::worlds::{named, World};
 use crate::page::website::{Card, Fact, Front, LifePage, Site, Tie, WorldPage};
@@ -98,16 +99,6 @@ fn hikers(many: f64) -> String {
     if many == 1.0 { "1 hiker".to_owned() } else { format!("{} hikers", many as i64) }
 }
 
-/// A name as it stands inside a sentence: "the old trees", but "Old Slow".
-fn inside(name: &str) -> String {
-    let named = name.split(' ').skip(1).any(|word| word.starts_with(char::is_uppercase));
-    match name.strip_prefix("The ") {
-        Some(rest) => format!("the {rest}"),
-        None if named => name.to_owned(),
-        None => name.to_lowercase(),
-    }
-}
-
 /// What a world's clock says at this moment.
 fn hour(pages: &'static Pages, phase: f64) -> &'static str {
     pages.hours.iter().rev().find(|(from, _)| *from <= phase).map_or("", |(_, says)| *says)
@@ -162,7 +153,7 @@ fn life_page(news: &News, id: &str, who: &str) -> Option<LifePage> {
     let known = |life: &Life| if news.took(world, life, 2) > 0.0 { life.needs } else { &[] };
     let own = known(life).iter().filter_map(|(how, whom)| {
         let other = lives(world, pages).find(|other| other.id == *whom)?;
-        let who = Some((news.card_of(world, other).path, inside(other.name))).filter(|_| news.met(world, other));
+        let who = Some((news.card_of(world, other).path, someone(other.name))).filter(|_| news.met(world, other));
         // Somebody who is one of a kind "holds", and the rest of them "hold".
         let one = how.split(' ').next().map_or(false, |verb| verb.ends_with('s'));
         Some(Tie { before: format!("{} {how} ", if one { "It" } else { "They" }), who, after: String::new() })
@@ -337,7 +328,7 @@ mod tests {
         };
         assert_eq!(told("pacer"), ["They eat breath-bells", "They walk with ?"]);
         assert_eq!(told("bell"), ["Pacers eat them"]);
-        assert_eq!([inside("The old trees"), inside("Old Slow"), inside("The Ghost Stag")], ["the old trees", "Old Slow", "the Ghost Stag"]);
+        assert_eq!([someone("The old trees"), someone("Old Slow"), someone("The Ghost Stag")], ["the old trees", "Old Slow", "the Ghost Stag"]);
     }
 
     /// Even when somebody has found all of it.

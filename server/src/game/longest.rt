@@ -13,6 +13,7 @@
 use json::{FromJson, Schema, ToJson};
 
 use super::legend::Profile;
+use super::names::within;
 use super::out::{array, Out};
 use super::state::{Game, Key};
 use super::util::{dist, pt, round, Pt};
@@ -161,7 +162,7 @@ impl Game {
         self.keep_profile(&account, &profile);
         for best in &news {
             let place = self.place(best, &account, &name);
-            let world = named(&best.world).map_or("this world", |world| world.name);
+            let world = named(&best.world).map_or("this world".to_owned(), |world| within(world.name));
             let text = match place {
                 Some(1) => format!("{} on two tanks, and home again. Nobody has stayed out longer on {world}.", clock(best.seconds)),
                 Some(place) if place <= SHOWN => format!("{} on two tanks, and home again. That is number {place} on the board for {world}.", clock(best.seconds)),

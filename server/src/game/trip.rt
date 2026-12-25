@@ -18,6 +18,7 @@ use super::kit::{Felt, Shade};
 use super::land::{Kit, HARSH};
 use super::legend::pay;
 use super::longest::Watch;
+use super::names::on;
 use super::out::{array, Out};
 use super::outfitter::Outing;
 use super::pack::{ingredient_by, put_in_cases, tonic_by};
@@ -317,7 +318,7 @@ impl Game {
         }
         if let Some(tonic) = tonic_by(door.tonic).filter(|_| arrived) {
             self.notice(key, tonic.effect);
-            self.deed(key, &[("ring", 1.0)], pay(200.0, 0.0), &format!("First steps on {}", world.name));
+            self.deed(key, &[("ring", 1.0)], pay(200.0, 0.0), &format!("First steps {}", on(world)));
         }
         self.tell_omen(key);
         let profile = self.profile(&account);

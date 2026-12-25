@@ -9,6 +9,7 @@
 use super::ground::{blocked, Role};
 use super::legend::Glint;
 use super::moments::{Gives, Moment};
+use super::names::the;
 use super::out::{array, strings, Out};
 use super::pack::{ingredient_by, item_by, lives, stow, unstow, Item, FINDS_PER_SLOT};
 use super::rides::Gift;
@@ -258,7 +259,7 @@ impl Game {
 
     /// The same as a choice for the page: see [`Game::swap_for_jar`].
     pub fn room_json(&self, player: &Player) -> Option<String> {
-        let words: Vec<String> = self.spares(player).iter().map(|item| format!("Leave the {}", item.name.to_lowercase())).collect();
+        let words: Vec<String> = self.spares(player).iter().map(|item| format!("Leave {}", the(item.name))).collect();
         if words.is_empty() {
             return None;
         }

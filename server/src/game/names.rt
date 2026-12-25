@@ -1,0 +1,90 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+//! Names inside a sentence. On its own a name begins with a capital, such as
+//! "The robot" or "The valley". In the middle of a sentence that is one "The"
+//! too many.
+
+use super::worlds::World;
+
+/// A place, a world, or anything else that has a name of its own: "the
+/// valley", "Vesper", "Echo cave".
+pub fn within(name: &str) -> String {
+    name.strip_prefix("The ").map_or_else(|| name.to_owned(), |rest| format!("the {rest}"))
+}
+
+/// Somebody who lives there: "the robot", "bullfrogs", but "Old Slow" and
+/// "Dot the Shadeling". Most of them are kinds, and a kind has no capital.
+pub fn someone(name: &str) -> String {
+    let own = name.split(' ').nth(1).map_or(false, |word| word == "the" || word.starts_with(char::is_uppercase));
+    if own || name.starts_with("The ") {
+        return within(name);
+    }
+    let mut letters = name.chars();
+    letters.next().map_or_else(String::new, |first| first.to_lowercase().chain(letters).collect())
+}
+
+/// A thing in a pack: "the rope".
+pub fn the(name: &str) -> String {
+    format!("the {}", name.strip_prefix("The ").unwrap_or(name).to_lowercase())
+}
+
+/// Where somebody is: "on Vesper", "in the valley".
+pub fn on(world: &World) -> String {
+    let named = within(world.name);
+    if named.starts_with("the ") { format!("in {named}") } else { format!("on {named}") }
+}
+
+/// The same at the start of a sentence.
+pub fn on_first(world: &World) -> String {
+    let named = within(world.name);
+    if named.starts_with("the ") { format!("In {named}") } else { format!("On {named}") }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::game::pack::{ITEMS, TONICS};
+    use crate::game::worlds::WORLDS;
+
+    /// Every name that a sentence may ever hold, as it stands in one.
+    fn all() -> Vec<String> {
+        let mut names = Vec::new();
+        for world in WORLDS {
+            names.extend([within(world.name), on(world)]);
+            names.extend(world.far.iter().flat_map(|far| far.places).map(|place| within(place.name)));
+            names.extend(world.outdoors().ledges.iter().map(|ledge| within(ledge.name)));
+            names.extend(world.pages.iter().flat_map(|pages| pages.lives).map(|life| someone(life.name)));
+            names.extend(world.pages.iter().flat_map(|pages| pages.system).map(|body| within(body.name)));
+        }
+        names.extend(ITEMS.iter().map(|item| the(item.name)));
+        names.extend(TONICS.iter().map(|tonic| the(tonic.name)));
+        names
+    }
+
+    #[test]
+    fn no_name_brings_a_capital_the_into_a_sentence() {
+        let names = all();
+        assert!(names.len() > 100, "only {} names", names.len());
+        for name in names {
+            assert!(!name.contains("The ") && !name.contains("the the ") && !name.is_empty(), "{name}");
+        }
+    }
+
+    #[test]
+    fn a_kind_has_no_capital_and_somebody_has() {
+        for (name, inside) in [
+            ("The robot", "the robot"),
+            ("The old one in the Reef", "the old one in the Reef"),
+            ("The Ghost Stag", "the Ghost Stag"),
+            ("Bullfrogs", "bullfrogs"),
+            ("Deer mice", "deer mice"),
+            ("Gardens from Hither", "gardens from Hither"),
+            ("Old Slow", "Old Slow"),
+            ("Dot the Shadeling", "Dot the Shadeling"),
+        ] {
+            assert_eq!(someone(name), inside);
+        }
+        assert_eq!([within("Echo cave"), within("The Mirror"), the("The last tonic")], ["Echo cave", "the Mirror", "the last tonic"]);
+    }
+}

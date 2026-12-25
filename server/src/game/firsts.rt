@@ -11,6 +11,7 @@ use json::{FromJson, ToJson};
 
 use super::legend::Profile;
 use super::moments::Kind;
+use super::names::someone;
 use super::out::{array, Out};
 use super::state::{Game, Key};
 use super::worlds::{World, WORLDS};
@@ -59,7 +60,7 @@ impl Game {
         };
         self.firsts.push(first);
         self.keep_firsts();
-        self.notice(key, &format!("Nobody has ever understood the {name} before. Your journal has a question for you"));
+        self.notice(key, &format!("Nobody has ever understood {} before. Your journal has a question for you", someone(name)));
     }
 
     /// The answer to that question, now or on second thought.
@@ -107,6 +108,7 @@ impl Game {
                 out.str("id", &creature);
                 out.str("world", world.id);
                 out.str("creature", name);
+                out.str("called", &someone(name));
                 out.bool("mine", mine);
                 out.str("answer", &first.answer);
                 // Without a yes, only they themselves see their name.

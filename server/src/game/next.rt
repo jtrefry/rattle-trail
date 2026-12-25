@@ -9,6 +9,7 @@ use super::book::{homes, place_name, set_is_open, steps_known, Life, PATH};
 use super::goods::{find_by, sets, Find, Set};
 use super::legend::Profile;
 use super::moments::{Gives, Kind, Moment, When};
+use super::names::{on, on_first, within};
 use super::pack::{Ingredient, Tonic, TONICS};
 use super::util::dist;
 use super::worlds::{named, Ring, World, WORLDS};
@@ -194,23 +195,6 @@ fn beside(world: &World, ring: &Ring) -> &'static str {
     near.map_or("the far end", |place| place.name)
 }
 
-/// A name in the middle of a sentence.
-fn within(name: &str) -> String {
-    name.strip_prefix("The ").map_or_else(|| name.to_owned(), |rest| format!("the {rest}"))
-}
-
-/// "on Vesper", "in the valley".
-fn on(world: &World) -> String {
-    let named = within(world.name);
-    if named.starts_with("the ") { format!("in {named}") } else { format!("on {named}") }
-}
-
-/// The same at the start of a sentence.
-fn on_first(world: &World) -> String {
-    let named = within(world.name);
-    if named.starts_with("the ") { format!("In {named}") } else { format!("On {named}") }
-}
-
 impl Next {
     /// In plain words.
     pub fn text(self, profile: &Profile) -> String {
@@ -229,7 +213,7 @@ impl Next {
             Next::Look if profile.places.is_empty() => "The caves and fords have names. Go and see them.".to_owned(),
             Next::Look => format!("The caves and fords have names. You know {} of them. Go and see a few more.", profile.places.len()),
             Next::Go(from, ring, to) => {
-                let sees = if to.id == "hall" { "Nobody will say where it goes.".to_owned() } else { format!("It opens on {}.", to.name) };
+                let sees = if to.id == "hall" { "Nobody will say where it goes.".to_owned() } else { format!("It opens on {}.", within(to.name)) };
                 format!("Take what you brewed to the ring {}, by {}. {sees}", on(from), within(beside(from, ring)))
             }
             Next::Gather(tonic, thing) => format!("For the {}: {}. {}", tonic.name.trim_start_matches("The "), thing.name, thing.hint),

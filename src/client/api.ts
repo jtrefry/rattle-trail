@@ -369,6 +369,8 @@ export interface First {
   id: string;
   world: string;
   creature: string;
+  /** The same inside a sentence. */
+  called: string;
   /** It was this player. */
   mine: boolean;
   answer: Answer;
@@ -509,7 +511,7 @@ export interface Being {
 
 export type BeingKind = "creature" | "plant" | "snake";
 
-/** Who it depends on. Whoever is not met yet has no name here. */
+/** Who it depends on, named as inside a sentence. Whoever is not met yet has no name here. */
 export interface Need {
   how: string;
   id?: string | null;
@@ -2137,7 +2139,7 @@ const types: Record<string, Shape> = {
   Met: {"type":"object","properties":{"id":{"type":"string"},"bites":{"type":"number"},"at":{"type":"number"},"place":{"type":"string"},"owner":{"type":"string"},"snake":{"$ref":"SnakeProfile"}},"required":["id","bites","at","place","owner","snake"]},
   SnakeProfile: {"type":"object","properties":{"lineage":{"anyOf":[{"type":"string"},{"type":"null"}]},"pictures":{"anyOf":[{"type":"array","items":{"type":"string"}},{"type":"null"}]},"loaner":{"anyOf":[{"type":"boolean"},{"type":"null"}]},"distinction":{"anyOf":[{"type":"string"},{"type":"null"}]},"stage":{"anyOf":[{"$ref":"Stage"},{"type":"null"}]},"ageDays":{"anyOf":[{"type":"number"},{"type":"null"}]},"palette":{"anyOf":[{"type":"string"},{"type":"null"}]},"pattern":{"anyOf":[{"type":"string"},{"type":"null"}]},"markSeed":{"anyOf":[{"type":"number"},{"type":"null"}]},"rare":{"anyOf":[{"type":"string"},{"type":"null"}]},"contrast":{"anyOf":[{"type":"string"},{"type":"null"}]},"belly":{"anyOf":[{"type":"string"},{"type":"null"}]},"eye":{"anyOf":[{"type":"string"},{"type":"null"}]},"tailBand":{"anyOf":[{"type":"string"},{"type":"null"}]},"rattleCount":{"anyOf":[{"type":"number"},{"type":"null"}]},"build":{"anyOf":[{"type":"string"},{"type":"null"}]},"hue":{"anyOf":[{"type":"number"},{"type":"null"}]},"headMark":{"anyOf":[{"type":"string"},{"type":"null"}]},"homage":{"anyOf":[{"type":"string"},{"type":"null"}]},"temperament":{"anyOf":[{"type":"string"},{"type":"null"}]},"pupil":{"anyOf":[{"type":"string"},{"type":"null"}]},"birthplace":{"anyOf":[{"type":"string"},{"type":"null"}]},"fangs":{"anyOf":[{"type":"string"},{"type":"null"}]},"epic":{"anyOf":[{"type":"string"},{"type":"null"}]},"finish":{"anyOf":[{"type":"string"},{"type":"null"}]}},"required":[]},
   Stage: {"type":"string","enum":["newborn","juvenile","adult"]},
-  First: {"type":"object","properties":{"id":{"type":"string"},"world":{"type":"string"},"creature":{"type":"string"},"mine":{"type":"boolean"},"answer":{"$ref":"Answer"},"name":{"anyOf":[{"type":"string"},{"type":"null"}]}},"required":["id","world","creature","mine","answer"]},
+  First: {"type":"object","properties":{"id":{"type":"string"},"world":{"type":"string"},"creature":{"type":"string"},"called":{"type":"string"},"mine":{"type":"boolean"},"answer":{"$ref":"Answer"},"name":{"anyOf":[{"type":"string"},{"type":"null"}]}},"required":["id","world","creature","called","mine","answer"]},
   Answer: {"type":"string","enum":["asked","yes","no"]},
   Curtain: {"type":"object","properties":{"secrets":{"type":"array","items":{"$ref":"Behind"}},"more":{"type":"boolean"}},"required":["secrets","more"]},
   Behind: {"type":"object","properties":{"id":{"type":"string"},"text":{"type":"string"},"file":{"type":"string"},"line":{"type":"number"},"code":{"type":"array","items":{"type":"string"}}},"required":["id","text","file","line","code"]},

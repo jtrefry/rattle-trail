@@ -15,6 +15,7 @@ import { canteen, coil, folded, jar, lamp, medicine, rolled, tank } from "../../
 import type { Thing } from "../../gear/things.ts";
 import { chalk } from "../../icons.ts";
 import { hang, lean, pinned, reach, relax } from "../../limbs.ts";
+import { within } from "../../names.ts";
 import { partLeaves } from "../../part.ts";
 import { sawnPine } from "../../timber.ts";
 import { speck } from "../painter.ts";
@@ -163,12 +164,12 @@ function chalkboard() {
     ink.lineWidth=1.7;
     const others=outfit?.others.slice(0,4) ?? [];
     if (!outfit || !others.length) {
-      say(outfit ? "First to "+outfit.name+"?" : "Before you go",384,96,66,"center");
+      say(outfit ? "First to "+within(outfit.name)+"?" : "Before you go",384,96,66,"center");
       ["tank","canteen","coat","home"].forEach((id,i)=>chalk(ink,id,70+168*i,170,124));
       say("Half of it is for",384,392,54,"center");
       say("the way back.",384,466,54,"center");
     } else {
-      say("Last to "+outfit.name,384,84,60,"center");
+      say("Last to "+within(outfit.name),384,84,60,"center");
       others.forEach(({pack,home},i)=>{
         const y=126+104*i, wide=Math.min(76,500/Math.max(1,pack.length));
         ink.strokeStyle="#f1ead6";

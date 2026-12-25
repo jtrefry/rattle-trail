@@ -5,6 +5,7 @@
 // wound on through its year, by hand or by key. `sky.ts` says where all of it is.
 import type { Book, Planet } from "../api.ts";
 import { button, make, setText } from "../dom.ts";
+import { within } from "../names.ts";
 import { orrery } from "./orrery.ts";
 import type { Hold } from "./orrery.ts";
 import { hourOf, places, ringAt, wait } from "./sky.ts";
@@ -40,7 +41,7 @@ export function starMap(planet: Planet,clock: () => number,told: (id: string) =>
   canvas.tabIndex=0;
   canvas.dataset.keys="";
   canvas.setAttribute("role","application");
-  canvas.setAttribute("aria-label",`Star map: ${middle.name}, and all that goes round it. Arrow keys turn it. Plus moves in on ${planet.name}, and minus moves out.`);
+  canvas.setAttribute("aria-label",`Star map: ${middle.name}, and all that goes round it. Arrow keys turn it. Plus moves in on ${within(planet.name)}, and minus moves out.`);
 
   let looking="", ahead=0, winding=0, frame=0, last=0, drawn=0, hands=0;
   const now: Hold={yaw:.5,tilt:.95,x:0,z:0,half:0}, {draw,reach,at:spotAt}=orrery(planet,canvas,now), whole=now.half=reach("");

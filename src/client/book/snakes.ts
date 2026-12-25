@@ -9,6 +9,7 @@ import { api } from "../api.ts";
 import type { Legend, Snake, SnakeStory } from "../api.ts";
 import { button, make } from "../dom.ts";
 import { wobbly } from "../handwriting.ts";
+import { inOrOn } from "../names.ts";
 import { sign } from "./marks.ts";
 import { pictureOf, snakeFacts, snakeName, words } from "../profile.ts";
 import type { Traits } from "../snake-skin.ts";
@@ -131,7 +132,7 @@ export function addSnakes(book: Book,{owned,data,worlds,notes,patterns}: Known) 
       id:"own-"+snake.id, title:name, group:"Your own", note:page?.wobble,
       about:snake.epic ? "Epic "+words(snake.epic) : snake.rare ? "Rare "+words(snake.rare) : words([snake.palette,snake.pattern].filter(Boolean).join(" ")),
       ...(pictureOf(snake) ? {stamp:()=>{ const small=make("img"); small.src=pictureOf(snake)!; small.alt=""; small.loading="lazy"; return small; }} : {}),
-      plate:()=>[...plate.lay(shade.snake===snake.id && shade.to ? `As it was on ${page?.worlds.find(({id})=>id===shade.world)?.name}, in the ${shade.to>0 ? "heat" : "cold"}.` : "In its own colors."),traits(snake)],
+      plate:()=>[...plate.lay(shade.snake===snake.id && shade.to ? `As it was ${inOrOn(page?.worlds.find(({id})=>id===shade.world)?.name ?? "")}, in the ${shade.to>0 ? "heat" : "cold"}.` : "In its own colors."),traits(snake)],
       opened() {
         plate.show(snake,name,shade.snake===snake.id ? shade.to : 0);
         void read(snake.id);

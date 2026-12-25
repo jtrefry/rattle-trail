@@ -1765,6 +1765,8 @@ struct First {
     id: String,
     world: String,
     creature: String,
+    /// The same inside a sentence.
+    called: String,
     /// It was this player.
     mine: bool,
     answer: Answer,
@@ -2152,7 +2154,7 @@ enum BeingKind {
 }
 
 #[derive(Schema)]
-/// Who it depends on. Whoever is not met yet has no name here.
+/// Who it depends on, named as inside a sentence. Whoever is not met yet has no name here.
 struct Need {
     how: String,
     id: Option<String>,

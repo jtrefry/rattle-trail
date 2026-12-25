@@ -8,6 +8,7 @@ import { api } from "../api.ts";
 import type { Being, Book as Known, Need, Piece, Planet, PlanetPage } from "../api.ts";
 import { button, make } from "../dom.ts";
 import { wobbly } from "../handwriting.ts";
+import { inOrOn, within } from "../names.ts";
 import { sketch } from "./ink.ts";
 import type { Hand } from "./ink.ts";
 import type { Book, Leaf, SectionId } from "./leaf.ts";
@@ -30,8 +31,6 @@ interface Tools {
 }
 
 const KIND={creature:"Somebody",plant:"Something that grows",snake:"A rattlesnake"}, STEPS=["Seen","Watched","Understood"];
-/** A world in the middle of a sentence. Home is in the valley, and everywhere else is on a planet. */
-const called=({home,name}: Planet)=>home ? "the valley" : name, inOrOn=(at: Planet)=>(at.home ? "in " : "on ")+called(at);
 const plural=(n: number,one: string)=>n+" "+one+(n===1 ? "" : "s");
 
 export function setupAtlas({book,way,notes,first,kinds}: Tools) {
@@ -92,7 +91,7 @@ export function setupAtlas({book,way,notes,first,kinds}: Tools) {
 
   function starLeaf(at: Planet): Leaf {
     const middle=at.system.find(body=>body.shape==="sun")!;
-    return {id:at.id,title:at.name,about:(at.home ? "Home. " : at.visited ? "You have been. " : "Not yet. ")+"Its sun is "+middle.name+".",
+    return {id:at.id,title:at.name,about:(at.home ? "Home. " : at.visited ? "You have been. " : "Not yet. ")+"Its sun is "+within(middle.name)+".",
       stamp:()=>globe(at,()=>clock(at),64),
       plate:()=>mapOf(at).map.nodes,
       words() {
@@ -112,7 +111,7 @@ export function setupAtlas({book,way,notes,first,kinds}: Tools) {
         told.hear(told.id);
         return [...through(at),make("p","lead","",new Text(at.line)),...lines(at),...bring(at),
           make("h4","","Look closer"),make("ul","bodies","",...bodies),
-          link("Read about "+called(at),"worlds",at.id)];
+          link("Read about "+within(at.name),"worlds",at.id)];
       },
       opened:()=>mapOf(at).map.opened(),
     };
@@ -236,8 +235,7 @@ export function setupAtlas({book,way,notes,first,kinds}: Tools) {
       go.append(portrait(at.id,other,96,80),make("span","","",new Text(words+" "),make("strong","",name ?? other.name!)));
       return make("li","","",go);
     };
-    const lower=(name: string)=>name[0]!.toLowerCase()+name.slice(1);
-    const own=(being.needs ?? []).map(({how,id,name}: Need)=>row("They "+how,id,name && lower(name)));
+    const own=(being.needs ?? []).map(({how,id,name}: Need)=>row("They "+how,id,name));
     // Whoever is not met is not told of, not even here.
     const back=lives.flatMap(other=>other.id && other.id!==being.id ? (other.needs ?? []).filter(need=>need.id===being.id).map(need=>row(`${other.name} ${need.how}`,other.id,"them")) : []);
     return own.length+back.length ? [make("h4","","Who depends on whom"),make("ul","web","",...own,...back)] : [];
@@ -247,15 +245,15 @@ export function setupAtlas({book,way,notes,first,kinds}: Tools) {
     const {step}=being, id=leafOf(at.id,being,index);
     if (!step) return {id,title:KIND[being.kind],about:"Not met yet",group:at.name,blank:true,
       plate:()=>[make("div","sitting","",unknown())],
-      words:()=>[make("p","missing",being.hint ?? `${being.kind==="plant" ? "Something grows" : "Somebody lives"} ${inOrOn(at)}, and you have not met. This page is for them.`)]};
+      words:()=>[make("p","missing",being.hint ?? `${being.kind==="plant" ? "Something grows" : "Somebody lives"} ${inOrOn(at.name)}, and you have not met. This page is for them.`)]};
     return {id,title:being.name!,about:dots(step)+" "+STEPS[step-1],group:at.name,
       stamp:()=>portrait(at.id,being,132,108),note:step===3 ? being.wobble ?? undefined : undefined,
       plate:()=>[make("div","sitting","",portrait(at.id,being,560,480)),make("p","tally",step===1 ? "Drawn in a hurry, from what you saw." : step===2 ? "Drawn from life. It wants color." : "Drawn from life.")],
-      words:()=>[make("p","where",{creature:"Lives "+inOrOn(at),plant:"Grows "+inOrOn(at),snake:"A rattlesnake of "+called(at)}[being.kind]),
+      words:()=>[make("p","where",{creature:"Lives "+inOrOn(at.name),plant:"Grows "+inOrOn(at.name),snake:"A rattlesnake of "+within(at.name)}[being.kind]),
         make("ol","learned","",...STEPS.map((name,i)=>make("li",i<step ? "" : "missing","",make("strong","",name),
           make("p","",i<step ? being.says?.[i] ?? "" : i===step ? being.hint ?? "There is more to know." : "Later.")))),
         ...needed(at,full,being),...first(at.id,being.name!),
-        ...(being.model && kinds().includes(being.model) ? [link("How they came to be like this","snakes","kind-"+being.model)] : []),link("Back to "+called(at),"worlds",at.id)]};
+        ...(being.model && kinds().includes(being.model) ? [link("How they came to be like this","snakes","kind-"+being.model)] : []),link("Back to "+within(at.name),"worlds",at.id)]};
   }
   book.add("life",once(worlds=>worlds.flatMap(at=>at.full?.lives.map((being,i)=>lifeLeaf(at,at.full!,being,i)) ?? [])));
 

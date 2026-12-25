@@ -11,6 +11,7 @@ use json::Value;
 
 use super::goods::LANDMARKS;
 use super::legend::{amount, counts_in, counts_json, Counts};
+use super::names::{on, within};
 use super::out::{array, num_in, opt_str_in, str_in, text_of, Out};
 use super::records::{life, Life, Note};
 use super::shade::turned;
@@ -153,13 +154,8 @@ pub fn place_name(at: Pt) -> String {
     let marks = LANDMARKS.iter().filter(|mark| of(mark.at).id == world.id).map(|mark| (mark.name, mark.at));
     let places = world.far.map_or(&[][..], |far| far.places).iter().map(|place| (place.name, place.at));
     let nearest = marks.chain(places).min_by(|a, b| dist(a.1, at).total_cmp(&dist(b.1, at)));
-    let name = plain(nearest.map_or(world.name, |(name, _)| name));
-    if world.far.is_some() && nearest.is_some() { format!("{name}, on {}", plain(world.name)) } else { name }
-}
-
-/// A name inside a sentence.
-fn plain(name: &str) -> String {
-    if name.starts_with("The ") { name.replacen("The ", "the ", 1) } else { name.to_owned() }
+    let name = within(nearest.map_or(world.name, |(name, _)| name));
+    if world.far.is_some() && nearest.is_some() { format!("{name}, {}", on(world)) } else { name }
 }
 
 impl Game {

@@ -10,6 +10,7 @@ use json::{FromJson, Schema, ToJson, Value};
 
 use super::health::Trouble;
 use super::legend::Profile;
+use super::names::within;
 use super::out::{array, strings, Out};
 use super::pack::{item_by, pack_json, slots, stow, Use, FINDS_PER_SLOT, SLOTS};
 use super::state::{Game, Key, Player};
@@ -104,7 +105,7 @@ impl Told {
             "home" => format!("Home after {long}, with nothing but a story."),
             "air" => format!("Out of air near {}, after {long}.", self.near),
             "bites" => format!("Three bites near {}, after {long}.", self.near),
-            on => format!("Went on to {}, after {long}.", named(on).map_or("somewhere", |world| world.name)),
+            on => format!("Went on to {}, after {long}.", named(on).map_or("somewhere".to_owned(), |world| within(world.name))),
         };
         for (what, words) in [
             (Trouble::Burn, " Burned on the way."),

@@ -5,6 +5,7 @@
 // tying on to a guide. The first nine stones have the keys 1 to 9.
 import type { ToTrail, You } from "./api.ts";
 import { $ } from "./dom.ts";
+import { within } from "./names.ts";
 
 interface Tools {
   send(message: ToTrail): void;
@@ -23,7 +24,7 @@ export function setupDoors({send,expect,pack,look}: Tools) {
   /** The way through to a world, if it is open from here, and what its button says. */
   function way(to: string) {
     const door=now?.role==="hiker" ? now.ring?.find(one=>one.to===to && one.open) : undefined;
-    return door ? {words:(door.kit ? "Pack for " : "Step through to ")+door.name,go() { expect(to); if (door.kit) pack(to); else send({type:"ring",to}); }} : null;
+    return door ? {words:(door.kit ? "Pack for " : "Step through to ")+within(door.name),go() { expect(to); if (door.kit) pack(to); else send({type:"ring",to}); }} : null;
   }
 
   function button(words: string,note: string,key: string,name: string,act: () => void) {
@@ -43,7 +44,7 @@ export function setupDoors({send,expect,pack,look}: Tools) {
     // With many ways to go, the words that they share stand above them once.
     const many=doors.length>3;
     const row=doors.map(({to,name,open,here,kit},i)=>{
-      const home=to==="valley", way=many ? name : home ? "Go home to the valley" : (kit ? "Pack for " : "Step through to ")+name;
+      const home=to==="valley", way=many ? name : home ? "Go home to the valley" : (kit ? "Pack for " : "Step through to ")+within(name);
       const stone=button(open ? way : "A cold stone",people(here)+(open ? "there now" : "on the other side"),i<9 ? String(i+1) : "","stone"+(open ? " open" : ""),
         // Home needs no map, and somebody in trouble has no time for one. A cold stone says what it wants.
         ()=>{ if (home || !open || !look(to)) { expect(to); if (kit) pack(to); else send({type:"ring",to}); } });

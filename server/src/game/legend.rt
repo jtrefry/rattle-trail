@@ -25,6 +25,7 @@ use super::goods::{
 use super::ground::{blocked, in_water, on_trail, Role};
 use super::lasting::Shown;
 use super::moments::Holding;
+use super::names::within;
 use super::next::next;
 use super::omens::stage;
 use super::out::{array, as_num, num_in, quoted, str_in, text_of, Out};
@@ -1136,7 +1137,7 @@ impl Game {
         if let Some(valley) = named("valley") {
             self.found_place(place_name(valley, mark.id));
         }
-        self.deed(key, &[("landmark", 1.0)], pay(40.0, 10.0), &format!("Discovered {}", mark.name));
+        self.deed(key, &[("landmark", 1.0)], pay(40.0, 10.0), &format!("Discovered {}", within(mark.name)));
     }
 
     /// Place a find the player has earned by exploring, just out of sight.

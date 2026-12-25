@@ -13,6 +13,7 @@
 use super::goods::{Set, LANDMARKS};
 use super::legend::{pay, Profile};
 use super::moments::{moment, At, Gives, Kind, Moment, When};
+use super::names::{someone, within};
 use super::out::{array, Out};
 use super::pack::TONICS;
 use super::shapes::Book;
@@ -309,7 +310,7 @@ impl Game {
             profile.known.push(name.clone());
             self.keep_profile(&account, &profile);
             self.found_place(name);
-            self.deed(key, &[("landmark", 1.0)], pay(40.0, 10.0), &format!("Discovered {}", place.name));
+            self.deed(key, &[("landmark", 1.0)], pay(40.0, 10.0), &format!("Discovered {}", within(place.name)));
         }
     }
 
@@ -399,7 +400,7 @@ fn life_json(world: &World, life: &Life, lives: &[Life], profile: &Profile) -> S
             out.str("how", how);
             if let Some(other) = lives.iter().find(|other| other.id == *id).filter(|other| steps_known(world, other, profile) > 0) {
                 out.str("id", other.id);
-                out.str("name", other.name);
+                out.str("name", &someone(other.name));
             }
             out.finish()
         });
