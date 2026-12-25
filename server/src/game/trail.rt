@@ -792,6 +792,7 @@ impl Game {
         self.send(key, out.finish());
         self.enter_legend(key);
         self.begin_story(key);
+        self.tip(key, "arrive");
         self.send_view(key);
     }
 
@@ -867,6 +868,9 @@ impl Game {
         }
         if kind == "players" {
             return self.send_players(key);
+        }
+        if kind == "read" {
+            return self.tips_read(key, data);
         }
         if kind == "say" {
             return self.say(key, str_in(data, "phrase"));
@@ -1881,6 +1885,7 @@ impl Game {
             None => out.raw("sector", "null"),
         }
         self.send(listener, out.finish());
+        self.tip(listener, "warning");
     }
 
     /// A wild snake rattles at this hiker, and at any beside it.

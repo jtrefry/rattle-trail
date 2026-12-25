@@ -323,6 +323,7 @@ impl Game {
         self.tell_omen(key);
         let profile = self.profile(&account);
         self.show_requests(key, &profile);
+        self.tip(key, "arrive");
         true
     }
 
@@ -399,6 +400,7 @@ impl Game {
             return self.faint(key);
         }
         self.mind_the_mark(key);
+        self.tip_air(key);
     }
 
     /// Give a hiker air, up to what their tanks hold.

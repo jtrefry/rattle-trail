@@ -19,6 +19,7 @@ flowchart LR
 |---|---|
 | `src/client/calm.ts` | When there is danger, whose turn it is, and the cards at the side |
 | `src/client/far-panel.ts` | The panel on a far world |
+| `server/src/game/tips.rt` | Every tip, when it matters, and who has read it |
 | `public/calm.css` | Where everything goes, on a wide screen and on a phone |
 | `server/src/page/play.rt` | The parts themselves. `news` has the column |
 | `server/tests/screen.mjs` | Measures all of it in headless Chrome |
@@ -27,7 +28,7 @@ flowchart LR
 
 - **In danger the middle is clear.** Danger is air of less than 20 seconds more than the way home takes, a snake within 8 meters, or one that rattles or is about to lunge within 12. A snake player is busy while a hiker is within 8 meters. It lasts a second and a half longer than its cause. The middle is the middle half of the width and the middle third of the height.
 - **Messages wait.** What was cut off comes back, unless it was nearly read. News of an event that is over, or of another world, is dropped.
-- **A tip goes last,** after everything that has just happened.
+- **A tip goes last,** after everything that has just happened. It goes by itself, and is read once in a player's life: their record remembers it, whatever screen they play on. It is about the world they are in, and a test looks for the valley's words in the tips of the others. **Show the tips again**, in How to play, begins over.
 - **The same news twice is one card** with a number on it. Everybody who speaks has one card.
 - **On a far world the panel has three things:** the place, the bites, and the pack, slot by slot. The sprint bar is there only while it fills. The first page of the journal has the rest: what the finds are worth, points, rank, amber, and the time out.
 - **On a far world all of it together covers less than a sixth of a screen of 1000 by 625.**

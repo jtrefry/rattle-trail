@@ -1,0 +1,254 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+//! Tips: one or two sentences, at the moment they first matter. Each is shown
+//! once in a player's life, on whatever screen they play, and is about the
+//! world they are in.
+//!
+//! A tip counts as told when the page says that somebody had time to read it.
+//! One that waited until the end of a run comes again in the next.
+
+use json::Value;
+
+use super::ground::Role;
+use super::legend::{has, list_in};
+use super::omens::stage;
+use super::out::Out;
+use super::state::{Game, Key};
+use super::worlds::of;
+
+/// Where a tip is true.
+#[derive(Clone, Copy, PartialEq)]
+enum Where {
+    Anywhere,
+    Valley,
+    /// Every far world.
+    Far,
+    /// One of them.
+    On(&'static str),
+}
+
+/// A profile remembers the ids, so they stay.
+struct Tip {
+    id: &'static str,
+    /// What has just happened.
+    after: &'static str,
+    place: Where,
+    /// Only for hikers, or only for snakes.
+    role: Option<Role>,
+    title: &'static str,
+    text: &'static str,
+}
+
+const fn tip(id: &'static str, after: &'static str, place: Where, title: &'static str, text: &'static str) -> Tip {
+    Tip { id, after, place, role: None, title, text }
+}
+const HIKER: Option<Role> = Some(Role::Hiker);
+const SNAKE: Option<Role> = Some(Role::Snake);
+
+static TIPS: [Tip; 21] = [
+    Tip { role: HIKER, ..tip("hiker", "arrive", Where::Valley, "Look for glints", "A glint is a find above a glowing ring. More appear as you reach new ground. Walk over one to put it in your pack. It is yours for good once you bank it.") },
+    Tip { role: SNAKE, ..tip("snake", "arrive", Where::Anywhere, "Hunt from cover", "Hide in the brush and wait. When a hiker comes close, press Space or tap Bite. Walk over glints to collect finds too.") },
+    Tip { role: HIKER, ..tip("find-hiker", "find", Where::Valley, "In your pack", "Step inside a cabin or reach an east gate to bank it. There is a cabin on each side of the river.") },
+    Tip { role: SNAKE, ..tip("find-snake", "find", Where::Valley, "In your pack", "Press Hide in cover, or F at a hollow log, to bank it.") },
+    tip("bank", "bank", Where::Valley, "Safely banked", "These finds are yours for good. Open your journal to see your collections."),
+    tip("nerve", "nerve", Where::Anywhere, "Your nerve is rising", "The longer you carry your finds, the more they are worth: up to three times as much."),
+    Tip { role: HIKER, ..tip("warning", "warning", Where::Anywhere, "That rattle is a snake", "Look for the coil, and step aside when it strikes.") },
+    Tip { role: HIKER, ..tip("bite", "bite", Where::Valley, "Snakebite", "Each bite costs you nerve. The third ends your run, and only a quarter of your finds are saved.") },
+    tip("omen", "omen", Where::Anywhere, "A great event", "Follow the arrow at the top of the screen. Everybody can join in, and nobody can take your share."),
+    tip("rank", "rank", Where::Anywhere, "You ranked up", "You have a craft point. Spend it in the journal, under Camp. It helps from your next run."),
+    // What every far world has in common.
+    Tip { role: HIKER, ..tip("air", "air", Where::Far, "This is your air", "The mark on the bar is the way home. While the bar is longer than that, you can walk back.") },
+    tip("find-far", "find", Where::Far, "In your pack", "It is yours for good once you have carried it home through the ring."),
+    Tip { role: HIKER, ..tip("bite-far", "bite", Where::Far, "Snakebite", "The third bite sends you home. A quarter of your finds go with you, and the rest wait where you fell.") },
+    // The one thing that is different about each.
+    tip("vesper", "arrive", Where::On("vesper"), "The sun stays where it is", "West of here you burn, and east of here you freeze. Everything alive is in the strip between, and so should you be."),
+    tip("plume", "arrive", Where::On("plume"), "You weigh half as much here", "You jump twice as high, and come down as if you had time to think about it. Try it. Everybody does."),
+    tip("thaw", "arrive", Where::On("thaw"), "Look at it now", "The whole world has winter at once, and then the whole world has summer. Come back to the same place later. It will not be."),
+    tip("umbra", "arrive", Where::On("umbra"), "Soon it will be dark", "For six minutes in every 26 the sun goes out. Then you see by sound, so stamp, jump, or say something."),
+    tip("hither", "arrive", Where::On("hither"), "There are people up there", "The world in the sky is close, and it never moves. When it is night here, look at its dark side. Those lights are somebody."),
+    tip("yon", "arrive", Where::On("yon"), "There are people up there", "That is Hither, where you may have just been. When it is night here, look at its dark side. Those lights are somebody."),
+    tip("hall", "arrive", Where::On("hall"), "Tip 1 of 1", "Please do not unplug anything. If you are not sure whether something is running, it is."),
+    tip("gray", "arrive", Where::On("gray"), "Somebody chose this gray", "There is nothing to find here. It is for practice, and it is very good at it."),
+];
+
+impl Tip {
+    fn fits(&self, after: &str, role: Role, world: &str) -> bool {
+        let here = match self.place {
+            Where::Anywhere => true,
+            Where::Valley => world == "valley",
+            Where::Far => world != "valley",
+            Where::On(id) => world == id,
+        };
+        here && self.after == after && self.role.map_or(true, |only| only == role)
+    }
+}
+
+impl Game {
+    /// Something has just happened that a tip may explain.
+    pub fn tip(&mut self, key: Key, after: &str) {
+        let practice = !self.legends;
+        let Some(player) = self.player_mut(key) else { return };
+        if practice || player.drill || player.finished {
+            return;
+        }
+        let (role, world) = (player.role, stage(player.b.at));
+        let Some(tip) = TIPS.iter().find(|tip| tip.fits(after, role, world)) else { return };
+        if player.run.tips.contains(&tip.id) {
+            return;
+        }
+        // It is on its way, so it is not sent again in this run.
+        player.run.tips.push(tip.id);
+        let account = player.account.clone();
+        if has(&self.profile(&account).tips, tip.id) {
+            return;
+        }
+        let mut out = Out::new();
+        out.str("type", "tip");
+        out.str("id", tip.id);
+        out.str("title", tip.title);
+        out.str("text", tip.text);
+        self.send(key, out.finish());
+    }
+
+    /// Somebody has read these. A browser that remembered them by itself, as
+    /// all did once, says so here too.
+    pub fn tips_read(&mut self, key: Key, data: &Value) {
+        let ids: Vec<&str> = TIPS.iter().map(|tip| tip.id).filter(|id| has(&list_in(data, "tips"), id)).collect();
+        let Some(account) = self.player(key).map(|player| player.account.clone()) else { return };
+        let mut profile = self.profile(&account);
+        let before = profile.tips.len();
+        for id in &ids {
+            if !has(&profile.tips, id) {
+                profile.tips.push((*id).to_owned());
+            }
+        }
+        if profile.tips.len() > before {
+            self.keep_profile(&account, &profile);
+        }
+    }
+
+    /// Somebody wants to be told all of them again.
+    pub fn tips_again(&mut self, account: &str) {
+        for player in self.players.iter_mut().filter(|player| player.account == account) {
+            player.run.tips.clear();
+        }
+    }
+
+    /// The first steps out of camp, where the air is no longer free.
+    pub fn tip_air(&mut self, key: Key) {
+        let out = |at| of(at).far.map_or(false, |far| far.breathes) && !of(at).haven(at);
+        if self.player(key).map_or(false, |player| player.trip.is_some() && out(player.b.at)) {
+            self.tip(key, "air");
+        }
+    }
+
+    /// Nerve that somebody can see, on the panel and in what a find is worth.
+    pub fn tip_nerve(&mut self, key: Key) {
+        if self.player(key).map_or(false, |player| player.run.nerve >= 1.25) {
+            self.tip(key, "nerve");
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::out::Effect;
+    use super::super::store::Store;
+    use super::super::trail::Known;
+    use super::super::util::Rng;
+    use super::super::worlds::{named, WORLDS};
+    use super::*;
+
+    const START: f64 = 1e12;
+
+    fn join(game: &mut Game, key: Key, role: &str) {
+        let data = json::from_str(&format!("{{\"role\":\"{role}\",\"start\":1}}")).unwrap();
+        game.join(key, "aa", &data, Known::default());
+        game.player_mut(key).unwrap().spawn_until = 0.0;
+    }
+
+    fn trail(role: &str) -> Game {
+        let mut game = Game::new(false, START, Rng::replay(5), Store::memory());
+        game.legends = true;
+        join(&mut game, 1, role);
+        game
+    }
+
+    /// The ids of the tips that were just sent.
+    fn sent(game: &mut Game) -> Vec<String> {
+        std::mem::take(&mut game.outbox)
+            .into_iter()
+            .filter_map(|effect| match effect {
+                Effect::Send(_, text) => json::from_str::<Value>(&text).ok(),
+                _ => None,
+            })
+            .filter(|message| message.get("type").and_then(Value::as_str) == Some("tip"))
+            .filter_map(|message| message.get("id").and_then(Value::as_str).map(str::to_owned))
+            .collect()
+    }
+
+    fn read(game: &mut Game, id: &str) {
+        game.message(1, &json::from_str(&format!("{{\"type\":\"read\",\"tips\":[\"{id}\",\"no such tip\"]}}")).unwrap());
+    }
+
+    #[test]
+    fn a_tip_is_read_once_in_a_life_on_any_screen() {
+        let mut game = trail("hiker");
+        assert_eq!(sent(&mut game), ["hiker"]);
+        // Nobody had time for it, so it comes again on the next run.
+        game.leave(1);
+        join(&mut game, 1, "hiker");
+        assert_eq!(sent(&mut game), ["hiker"]);
+        read(&mut game, "hiker");
+        assert_eq!(game.profile("aa").tips, ["hiker"]);
+        // Another browser of the same player has nothing to remember.
+        game.leave(1);
+        join(&mut game, 2, "hiker");
+        assert!(sent(&mut game).is_empty());
+        // Unless they ask for all of them again.
+        game.legend_act("aa", "tips", "").unwrap();
+        game.tip(2, "arrive");
+        game.tip(2, "arrive");
+        assert_eq!(sent(&mut game), ["hiker"]);
+    }
+
+    #[test]
+    fn what_was_read_is_saved_and_an_old_record_has_read_nothing() {
+        let mut game = trail("snake");
+        read(&mut game, "snake");
+        let saved = game.profile("aa").to_json();
+        let again = super::super::legend::Profile::read(&json::from_str(&saved).unwrap());
+        assert_eq!(again.tips, ["snake"]);
+        assert!(super::super::legend::Profile::read(&json::from_str("{\"xp\":5}").unwrap()).tips.is_empty());
+    }
+
+    #[test]
+    fn a_tip_is_about_the_world_that_somebody_is_in() {
+        // What only the valley has.
+        let valley = ["cabin", "river", "gate", " log", "brush"];
+        for tip in TIPS.iter().filter(|tip| matches!(tip.place, Where::Far | Where::On(_))) {
+            let text = tip.text.to_lowercase();
+            assert!(!valley.iter().any(|word| text.contains(word)), "{}: {}", tip.id, tip.text);
+        }
+        for world in WORLDS.iter().filter(|world| world.open && world.far.is_some()) {
+            let own = TIPS.iter().filter(|tip| tip.place == Where::On(world.id)).count();
+            assert_eq!(own, 1, "{} has one tip about the thing that is different there", world.id);
+        }
+        let mut game = trail("hiker");
+        sent(&mut game);
+        game.player_mut(1).unwrap().b.at = named("vesper").unwrap().far.unwrap().camp;
+        for after in ["arrive", "find", "bite", "bank"] {
+            game.tip(1, after);
+        }
+        assert_eq!(sent(&mut game), ["vesper", "find-far", "bite-far"]);
+    }
+
+    #[test]
+    fn each_is_short_and_has_a_name_of_its_own() {
+        for (i, tip) in TIPS.iter().enumerate() {
+            assert!(!TIPS.iter().skip(i + 1).any(|other| other.id == tip.id), "{}", tip.id);
+            assert!(tip.text.len() <= 170 && tip.title.len() <= 32, "{}: {}", tip.id, tip.text.len());
+        }
+    }
+}

@@ -183,6 +183,8 @@ pub struct Profile {
     pub fallen: Option<Fallen>,
     /// What went along to each world the last time.
     pub kits: Vec<(String, Vec<String>)>,
+    /// The tips that they have read.
+    pub tips: Vec<String>,
     /// Fields that a newer server saved. This one keeps them for it.
     unknown: Vec<(String, Value)>,
 }
@@ -199,7 +201,7 @@ pub fn counts_in(value: &Value, key: &str) -> Counts {
     out
 }
 
-fn list_in(value: &Value, key: &str) -> Vec<String> {
+pub fn list_in(value: &Value, key: &str) -> Vec<String> {
     match value.get(key) {
         Some(Value::Array(items)) => items.iter().filter_map(Value::as_str).map(str::to_owned).collect(),
         _ => Vec::new(),
@@ -219,7 +221,7 @@ pub fn counts_json(counts: &Counts) -> String {
     out.finish()
 }
 
-fn has(list: &[String], id: &str) -> bool {
+pub fn has(list: &[String], id: &str) -> bool {
     list.iter().any(|item| item == id)
 }
 
@@ -271,6 +273,7 @@ impl Profile {
             helped: counts_in(value, "helped"),
             fallen: value.get("fallen").and_then(|fallen| json::from_value(fallen).ok()),
             kits: kits_in(value),
+            tips: list_in(value, "tips"),
             unknown: Profile::unknown_in(value),
         }
     }
@@ -339,6 +342,7 @@ impl Profile {
         out.raw("helped", &counts_json(&self.helped));
         out.raw("fallen", &text_of(&json::to_value(&self.fallen)));
         out.raw("kits", &kits_json(&self.kits));
+        out.raw("tips", &super::out::strings(&self.tips));
         out.finish()
     }
 
@@ -500,6 +504,8 @@ pub struct Run {
     pub errands: Errands,
     pub prey: u32,
     pub glanced: bool,
+    /// Tips that were sent in this run.
+    pub tips: Vec<&'static str>,
 }
 
 impl Default for Run {
@@ -536,6 +542,7 @@ impl Default for Run {
             errands: Errands::default(),
             prey: 0,
             glanced: false,
+            tips: Vec::new(),
         }
     }
 }
@@ -719,6 +726,8 @@ impl Game {
         if player.drill {
             return;
         }
+        self.tip_nerve(key);
+        let Some(player) = self.player(key) else { return };
         let (account, name) = (player.account.clone(), player.name.clone());
         let here = stage(player.b.at);
         let ridden = player.snake.as_ref().map(|snake| snake.id.clone());
@@ -814,6 +823,9 @@ impl Game {
         }
         for news in news {
             self.send(key, news);
+        }
+        if now_rank > rank {
+            self.tip(key, "rank");
         }
     }
 
@@ -1059,6 +1071,10 @@ impl Game {
                 }
                 profile.pet = id.to_owned();
             }
+            "tips" => {
+                profile.tips.clear();
+                self.tips_again(account);
+            }
             _ => return Err("Nothing to do."),
         }
         self.keep_profile(account, &profile);
@@ -1246,6 +1262,7 @@ impl Game {
         if full {
             self.margin(key, "full");
         }
+        self.tip(key, "find");
         let mut deeds: Vec<(&str, f64)> = vec![("find", 1.0)];
         if find.rarity >= 2 {
             deeds.push(("rare", 1.0));
@@ -1341,6 +1358,8 @@ impl Game {
         self.send(key, out.finish());
         if held.len() < carried {
             self.margin(key, "spilled");
+        } else {
+            self.tip(key, "bank");
         }
         let count = held.len() as f64;
         let mut deeds = vec![("bank", count), ("mine-find", mined)];
@@ -1393,6 +1412,7 @@ impl Game {
         if let Some(player) = self.player_mut(key) {
             player.run.nerve = (player.run.nerve - 0.5).max(1.0);
         }
+        self.tip(key, "bite");
     }
 
     /// A crossing pays by how clean it was.

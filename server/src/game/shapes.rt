@@ -118,6 +118,13 @@ pub enum ToTrail {
     clock(MoveClock),
     /// Begin a great event here, now. Only in practice.
     omen(Begin),
+    /// They have read these tips.
+    read(Reading),
+}
+
+#[derive(Schema)]
+struct Reading {
+    tips: Vec<String>,
 }
 
 #[derive(Schema)]
@@ -298,6 +305,7 @@ pub enum ToPlayer {
     players(Players),
     biter(Biter),
     tale(Tale),
+    tip(Tip),
     vial(Vial),
     clock(Clock),
     lasting(Lasting),
@@ -367,6 +375,14 @@ struct Tale {
     wobble: Option<String>,
     /// For the edge of the screen, and not for the middle.
     quiet: Option<bool>,
+}
+
+#[derive(Schema)]
+/// Something to know about what has just happened, once in a player's life.
+struct Tip {
+    id: String,
+    title: String,
+    text: String,
 }
 
 #[derive(Schema)]
@@ -1941,6 +1957,8 @@ struct Profile {
     fallen: Option<Fallen>,
     /// What was packed for each world the last time.
     kits: Dict<String, Vec<String>>,
+    /// The tips that they have read.
+    tips: Vec<String>,
 }
 
 #[derive(Schema)]

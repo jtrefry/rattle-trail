@@ -317,6 +317,7 @@ impl Game {
         out.str("name", kind.name());
         out.str("text", kind.text());
         self.send(key, out.finish());
+        self.tip(key, "omen");
     }
 
     /// The event in the world this player is in.

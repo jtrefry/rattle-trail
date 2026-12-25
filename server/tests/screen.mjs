@@ -52,6 +52,7 @@ const NEWS=[
   {type:"feat",name:"Pathfinder",grade:"Bronze",text:"new stretches of ground walked",count:500,xp:40,amber:10},
   {type:"tale",title:"Letters",text:"Everything here has a line of light under it, and the letters keep theirs all night long.",wobble:"we knew"},
   {type:"contract",text:"Every bell has its own air, says the Outfitter, who never gets out. Breathe from 2, and compare.",xp:60,amber:15},
+  {type:"tip",id:"vesper",title:"The sun stays where it is",text:"West of here you burn, and east of here you freeze. Everything alive is in the strip between, and so should you be."},
   {type:"biter",owner:null,snake:{palette:"brown",pattern:"diamond"}},
   ...Array.from({length:6},()=>({type:"gain",why:"Sail caught",xp:18,amber:5})),
 ];

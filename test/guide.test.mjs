@@ -5,63 +5,65 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import test from "node:test";
 import {createTurns} from "../src/client/calm.ts";
-import {setupGuide,TIPS} from "../src/client/guide.ts";
+import {setupGuide} from "../src/client/guide.ts";
 
 const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
 const page=read("server/src/page/how.rt"), ids=read("src/client/page.ts");
+const tip=(id,title)=>({type:"tip",id,title,text:"Walk over it."});
 
 /** Just enough of a page for the guide, with a browser's memory. */
-function open(memory=new Map()) {
+function open(storage={getItem:()=>null,removeItem() {}}) {
   const nodes=new Map();
   const node=id=>{
     if (!nodes.has(id)) nodes.set(id,{hidden:true,textContent:"",showModal() {},close() {}});
     return nodes.get(id);
   };
   globalThis.document={getElementById:node,querySelectorAll:()=>[]};
-  globalThis.localStorage={getItem:key=>memory.get(key) ?? null,setItem:(key,value)=>memory.set(key,value)};
-  const turns=createTurns(), guide=setupGuide(turns);
+  globalThis.localStorage=storage;
+  const sent=[], turns=createTurns(), guide=setupGuide(turns,message=>sent.push(message));
   let now=0;
   guide.begin();
-  return {guide,node,memory,title() {
-    turns.tick(now+=100,false);
+  return {guide,node,sent,title(later=100) {
+    turns.tick(now+=later,false);
     return node("tip").hidden ? null : node("tip-title").textContent;
   }};
 }
-const you=(more={})=>({role:"hiker",bites:0,legend:{nerve:1},...more});
 
-test("tips take turns, and each is shown once in a browser",()=>{
-  const {guide,node,memory,title}=open();
-  guide.watch(you());
-  guide.hear({type:"find"},"hiker");
-  assert.equal(title(),TIPS.hiker[0]);
+test("tips take turns, and the server hears of each one that was read",()=>{
+  const {guide,node,sent,title}=open();
+  guide.hear(tip("hiker","Look for glints"));
+  guide.hear(tip("find-hiker","In your pack"));
+  assert.equal(title(),"Look for glints");
   node("tip-done").onclick();
-  assert.equal(title(),TIPS["find-hiker"][0]);
-  node("tip-done").onclick();
+  assert.equal(title(),"In your pack");
+  assert.deepEqual(sent,[{type:"read",tips:["hiker"]}]);
+  // It goes by itself.
+  for (let i=0;i<100;i++) title();
   assert.equal(title(),null);
-  guide.watch(you({bites:1}));
-  assert.equal(title(),TIPS.bite[0]);
-  guide.stop();
-  const later=open(memory);
-  later.guide.watch(you());
-  assert.equal(later.title(),null);
-  later.node("tips-again").onclick();
-  later.guide.watch(you());
-  assert.equal(later.title(),TIPS.hiker[0]);
-  later.guide.stop();
+  assert.deepEqual(sent[1],{type:"read",tips:["find-hiker"]});
+});
+
+test("what a browser remembered is told once, and not shown again",()=>{
+  const memory=new Map([["trail-tips",'["hiker","bank"]']]);
+  const {guide,sent,title}=open({getItem:key=>memory.get(key) ?? null,removeItem:key=>memory.delete(key)});
+  assert.deepEqual(sent,[{type:"read",tips:["hiker","bank"]}]);
+  assert.equal(memory.size,0);
+  guide.hear(tip("hiker","Look for glints"));
+  assert.equal(title(),null);
+  guide.hear(tip("nerve","Your nerve is rising"));
+  assert.equal(title(),"Your nerve is rising");
 });
 
 test("the game goes on where a browser keeps nothing",()=>{
-  const {guide,title}=open();
-  globalThis.localStorage={getItem() { throw Error("blocked"); },setItem() { throw Error("blocked"); }};
-  guide.watch(you({role:"snake"}));
-  assert.equal(title(),TIPS.snake[0]);
-  guide.stop();
+  const blocked=()=>{ throw Error("blocked"); }, {guide,title}=open({getItem:blocked,removeItem:blocked});
+  guide.hear(tip("snake","Hunt from cover"));
+  assert.equal(title(),"Hunt from cover");
 });
 
 test("the page has every part the guide uses, and says what the server does",()=>{
   for (const [,id] of read("src/client/guide.ts").matchAll(/\$\("([\w-]+)"\)/g)) assert.ok(ids.includes('"'+id+'"'),id);
   for (const part of ["gate","dialogs"]) assert.match(read("server/src/page/"+part+".rt"),/how-open/);
-  const goods=read("server/src/game/goods.rt"), legend=read("server/src/game/legend.rt");
+  const legend=read("server/src/game/legend.rt");
   assert.match(page,/from 1 up to 3 times/);
   assert.match(legend,/3\.0 \+ 0\.5 \* self\.perk\("nerve"\)/);
   assert.match(page,/only a quarter of them are saved/);

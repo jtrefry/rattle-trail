@@ -143,7 +143,7 @@ const far = setupFar({
   say:words=>{ notice(words,7000); world?.nod(); },
 });
 const legend = setupLegend({audio,book,atlas,turns,playing:()=>!play.hidden});
-const lessons = setupGuide(turns);
+const lessons = setupGuide(turns,send);
 const talk = setupTalk(send,(name,text)=>legend.toast("say",name,text));
 const carried = setupVoices((name,text)=>legend.toast("say",name,text));
 fillLookChoices();
@@ -801,7 +801,7 @@ function hear(data: ToPlayer) {
     running = true;
     frameId = requestAnimationFrame(frame);
   }
-  lessons.hear(data,role);
+  lessons.hear(data);
   if (legend.hear(data)) return;
   if (data.type==="strike" && role==="snake") {
     if (data.outcome==="bite") notice("You landed a bite! · " + data.bites + "/3 bites");
@@ -1293,7 +1293,6 @@ function guide(you: You, world: World) {
   if (you.cellar) meters="From "+cabinName(you.cellar.home)+" · 1 west, 2 east";
   legend.hud(you,view,world.yaw());
   far.tick(you,world!.yaw());
-  lessons.watch(you);
   audio.ambience(you,mine || you.cellar || you.there ? 0 : 20);
   const here = you.finished || you.cellar ? "camp" : you.there ? PAINTERS[you.there.id]?.music ?? "mine" : mine ? "mine" : isNight(view.sky) ? "night" : "day";
   audio.place(here);
