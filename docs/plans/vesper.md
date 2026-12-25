@@ -195,6 +195,7 @@ The valley's [rewards](rewards.md) are rebuilt before any of this opens, but the
 
 ## Decided
 
+- **Pacers wander** ten meters to each side of their way. So they pass every bell at four meters or more, and where the light turns back they go round in a curve. Before, one walked through a bell, and both stopped dead at each end.
 - **The red rock for the rope stands at 255 meters west,** and not nearer. Pacers walk everywhere east of 240 meters, and one of them went straight through the rock.
 
 The open questions are answered in [the finish line](finish-line.md#questions-that-were-open-now-settled).

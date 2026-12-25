@@ -96,6 +96,7 @@ function moths(poles: THREE.Vector4[],count: number,height: Painter["height"]) {
     return letThrough(wing,{color:0xff7a3a,much:.8,share:"vesper-sail-share",both:.1});
   });
   const mesh=new THREE.InstancedMesh(shape,look,count), matrix=new THREE.Matrix4(), turn=new THREE.Quaternion(), way=new THREE.Euler(), one=new THREE.Vector3(), a=new THREE.Vector3(), b=new THREE.Vector3();
+  mesh.name="moths";
   mesh.frustumCulled=false;
   mesh.raycast=()=>{};
   mesh.castShadow=false;

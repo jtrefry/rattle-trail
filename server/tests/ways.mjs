@@ -35,8 +35,8 @@ const BODIES={
   drifter:[[2.1,-1.6,1.7,-5.6,5.3],[4.6,-1.4,.5,.6,2.8]],
 };
 const HIKER=[.3,.5,1.8,-.3,.3];
-/** What bends, or is only light, stops nobody. */
-const SOFT=/^cover$/;
+/** Grass bends, moths fly out of the way, and the tails that stream out behind a Drifter are its own. */
+const SOFT=/^(cover|moths|tail)$/;
 
 // ---- The way through ----
 
@@ -109,13 +109,14 @@ for (const [n,realm] of realms.entries()) {
   far.enter(you);
   for (let k=0;k<200 && !far.realm();k++) { await new Promise(done=>setTimeout(done,10)); far.enter(you); }
   // Each creature is seen to be who it is by where it is put. None of them is in its own way.
-  const row=which=>-700-13*which, beings=new Set(), found=new Map();
+  const row=which=>-700-13*which, found=new Map();
   there.creatures=realm.creatures.map((_,which)=>[realm.camp.x,row(which),0]);
   far.move(you,.1);
-  const [,,...rest]=scene.children[0].children.filter(one=>!realm.creatures.some((_,which)=>one.position.z===row(which)) || !beings.add(one));
+  // The sky comes first, and then the ground.
+  const rest=scene.children[0].children.slice(2).filter(one=>!realm.creatures.some((_,which)=>one.position.z===row(which)));
   // Two of them never meet either.
   realm.rides.forEach((ride,i)=>realm.rides.slice(0,i).forEach(other=>{
-    const [wide]=BODIES[realm.creatures[ride.which]], [[side]]=[wide];
+    const side=BODIES[realm.creatures[ride.which]][0][0];
     const least=Math.min(...ride.way.map(([x,z,up],k)=>{ const [ox,oz,high]=other.way[k], dx=x-ox, by=realm.loops ? dx-realm.loops*Math.round(dx/realm.loops) : dx; return Math.hypot(by,z-oz)+4*Math.abs(up-high); }));
     if (least<2*side+.5) found.set([realm.id,realm.creatures[ride.which],ride.which,"meets",other.which].join(" "),least);
   }));

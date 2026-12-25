@@ -11,14 +11,14 @@ import { stairGround, stairUnder, stairward } from "./crack.ts";
 import { finds } from "./finds.ts";
 import { seedBed, THAW_KEEPERS } from "./grove.ts";
 import { mound, nightShift } from "./ending.ts";
-import { hauler, haulerSigns } from "./hauler.ts";
+import { hauler, haulerSigns, marks } from "./hauler.ts";
 import { airBlock } from "./oldair.ts";
 import { clink, ping } from "./life.ts";
 import { outlook } from "./outlook.ts";
 import { secrets } from "./secrets.ts";
 import { regular } from "./shift.ts";
 import { blueStair, snowTracks } from "./stair.ts";
-import { climbed, early, follow, isFrozen, LAKE, lakeSheet, lakeward, phone, rillward, ROCKS, season, snowfield, SPRING, SUN, tarnward, untilBreak, X } from "./seasons.ts";
+import { climbed, early, follow, iceOver, isFrozen, LAKE, lakeSheet, lakeward, phone, rillward, ROCKS, season, snowfield, SPRING, SUN, tarnward, untilBreak, X } from "./seasons.ts";
 import { cover, leafy } from "./land.ts";
 import { dream } from "./sleepers.ts";
 import { steam } from "./steam.ts";
@@ -73,7 +73,7 @@ const mix=THREE.MathUtils.lerp;
 const clearing=({focus}: Now)=>rise(.35,.95,climbed(focus.x,focus.z))*Math.max(rise(20.5,22,season.minute)*(1-rise(41,45,season.minute)),early.value.w);
 
 export const thaw: Painter={
-  height,soil,under:stairUnder,
+  height,soil,under:stairUnder,over:(x,z)=>iceOver(x,z,height),
   trail:0xa98f62,
   light(now) {
     follow(now);
@@ -98,6 +98,7 @@ export const thaw: Painter={
   source:airBlock,
   camp:snowHouse,
   creatures:{hauler,clink,mound},
+  marks,
   companions:{clink:ping},
   finds,
   // A pale winter skin, that lets the summer colors through.

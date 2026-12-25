@@ -53,6 +53,7 @@ import { createFar, glowing, ringHears } from "./far.ts";
 import { clearing } from "./part.ts";
 import { stoneRing } from "./worlds/props.ts";
 import type { Sound } from "./worlds/painter.ts";
+import { poseSettle, settles } from "./settle.ts";
 import { underfoot } from "./worlds/painter.ts";
 import { valleyStories } from "./worlds/valley/index.ts";
 import { createForest, groundHeight, inTheDark, nearestTrunk } from "./forest.ts";
@@ -551,7 +552,7 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(wha
       const sharing=[you,...state.view.hikers].flatMap(({id,hose})=>hose?.gives ? [[actors.get(id),actors.get(hose.to)] as const] : []);
       joinTanks(sharing.flatMap(([giver,taker])=>giver && taker ? [[giver,taker] as [Actor, Actor]] : []),
         (x,z)=>(underfoot.height ?? groundHeight)(x,z),reduceMotion ? 0 : frame,dt);
-      lieAbout(you.parcels ?? [],reduceMotion ? 0 : frame,dt);
+      lieAbout(you.parcels ?? [],[you,...state.view.hikers].map(one=>({id:one.id,name:one.name,self:one===you,actor:actors.get(one.id)})),reduceMotion ? 0 : frame,dt);
     }
     const wall = viewMode === "high" || you.climb?.throws ? null : atTheWall(you);
     if (wall != null && !onRope) {
@@ -1200,7 +1201,7 @@ function syncActors(scene: THREE.Scene, actors: Actors, avatars: Avatars, clips:
       const since=frame-(actor.touched ?? -9), eased=(leapt(person)-1)*2.2, light=lightness(underfoot.gravity);
       // Knees give a little when somebody comes down from high up.
       const soft=Math.max(since<.7 ? .75*Math.sin(Math.PI*since/.7) : 0,eased>0 && eased<1 ? (.36+.19*light)*Math.sin(Math.PI*eased) : 0);
-      actor.crouch = approach(actor.crouch || 0,(person.stance === "crouch" || winded(person) || troubles.kneels(person as Patient)) && water !== "swim" ? 1 : sky ? 0 : Math.max(soft,pulling(person,actor.group.position) ? .3 : 0),dt,.09);
+      actor.crouch = approach(actor.crouch || 0,(person.stance === "crouch" || winded(person) || settles(person.id) || troubles.kneels(person as Patient)) && water !== "swim" ? 1 : sky ? 0 : Math.max(soft,pulling(person,actor.group.position) ? .3 : 0),dt,.09);
       poseCrouch(actor);
       showStagger(actor,person,trailTime(),reduceMotion);
     }
@@ -1233,6 +1234,7 @@ function syncActors(scene: THREE.Scene, actors: Actors, avatars: Avatars, clips:
       if (able && actor.floats) { poseFloat(actor,time); actor.late=true; }
       // After the arms of somebody who is cold, who can still wave.
       if (cue?.hand && able && !busy) giveHand(actor,cue.hand,cue.steady ?? 1);
+      if (able && !busy) poseSettle(actor,person.id);
       carrySail(actor,scene,Boolean(person.leaf) && !actor.fallen);
       if (person.along) slingSail(actor);
       else if (able && busy) {

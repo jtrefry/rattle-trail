@@ -21,7 +21,7 @@ export function well(stage: Stage): (now: Now) => void {
   const {group}=stage, base=floor(WELL.x,WELL.z), all=new THREE.Group();
   group.add(all);
   const light=shafts(all,base), herd=grazing(all,base), sparks=fireflies(all,base);
-  hanging(all,base);
+  hanging(stage,all,base);
   return now=>{
     // Too far away, and there are trees between.
     all.visible=Math.hypot(now.focus.x-WELL.x,now.focus.z-WELL.z)<130;
@@ -93,15 +93,16 @@ function grazing(group: THREE.Object3D,base: number) {
   };
 }
 
-/** All round the hole, whatever can hold on lets itself down into the light. */
-function hanging(group: THREE.Object3D,base: number) {
+/** All round the hole, whatever can hold on lets itself down into the light. It stays short where a Drifter would swim into it. */
+function hanging({realm}: Stage,all: THREE.Object3D,base: number) {
+  const swims=(x: number,z: number)=>realm.rides.some(ride=>ride.way.some(at=>Math.hypot(at[0]-x,at[1]-z)<6));
   const kinds=[strand(17,1),strand(11,2),strand(23,3)], each=9;
   kinds.forEach((kind,which)=>{
     for (const {geometry,material} of kind.children as THREE.Mesh<THREE.BufferGeometry, THREE.Material>[]) {
-      const {mesh,place}=swarm(group,geometry,material,each);
+      const {mesh,place}=swarm(all,geometry,material,each);
       for (let i=0;i<each;i++) {
-        const turn=(i*kinds.length+which)*.2325+.1*speck(i,which), out=21+9*speck(i,which+5);
-        place(i,WELL.x+out*Math.sin(turn),base+31+9*speck(i,which+9),WELL.z+out*Math.cos(turn),.8+.5*speck(i,which+3),turn);
+        const turn=(i*kinds.length+which)*.2325+.1*speck(i,which), out=21+9*speck(i,which+5), x=WELL.x+out*Math.sin(turn), z=WELL.z+out*Math.cos(turn);
+        place(i,x,base+31+9*speck(i,which+9),z,swims(x,z) ? .5 : .8+.5*speck(i,which+3),turn);
       }
       mesh.castShadow=false;
     }

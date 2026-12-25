@@ -12,6 +12,8 @@ import { inHand } from "./dressings.ts";
 import { lying } from "./gear/alone.ts";
 import { approach } from "./motion.ts";
 import { drawOn } from "./draw-on.ts";
+import { meet, onItsWay, setDown } from "./settle.ts";
+import type { Setter } from "./settle.ts";
 
 const CANE=1.36, PENNANT=.46, STEPS=9;
 /** A pennant's folds, so that every cane has the same geometry and one of its own only for the cloth. */
@@ -51,11 +53,16 @@ function stones() {
   return mergeGeometries(shapes)!;
 }
 
+const spot=new THREE.Vector3(), lies=new THREE.Vector3(), UP=new THREE.Vector3(0,1,0);
 interface Standing {
   parcel: Parcel;
   object: THREE.Group;
   flag: THREE.BufferAttribute;
   light: THREE.Mesh;
+  /** The tank, or the medicine, and where it belongs. Everything else goes in after it. */
+  what: THREE.Object3D;
+  place: THREE.Vector3;
+  rest: THREE.Object3D[];
   /** From 0 to 1, as it is set down, and back when somebody takes it. */
   there: number;
   at: readonly [x: number, z: number];
@@ -92,10 +99,11 @@ function build(parcel: Parcel): Standing {
     what.position.set(.17,.19,.13);
     what.scale.setScalar(1.7);
   }
+  const rest=[...object.children];
   object.add(what);
   // Each one stands its own way round.
   object.rotation.y=parcel.id*2.4;
-  return {parcel,object,flag:spots,light,there:0,at:[parcel.x,parcel.z]};
+  return {parcel,object,flag:spots,light,what,place:what.position.clone(),rest,there:0,at:[parcel.x,parcel.z]};
 }
 
 /** The pennant: a long triangle that swings from the cane, and ripples to its end. */
@@ -112,7 +120,8 @@ function wave(flag: THREE.BufferAttribute,time: number,own: number) {
 /** Everything that others left near here. */
 export function drawLeft(scene: THREE.Scene,ground: (x: number,z: number) => number) {
   const all=new Map<number, Standing>();
-  return (parcels: Parcel[],time: number,dt: number)=>{
+  return (parcels: Parcel[],setters: readonly Setter[],time: number,dt: number)=>{
+    meet(setters,dt);
     const now=new Set(parcels.map(one=>one.id));
     // Several left at one place stand round the first of them.
     const beside=(one: Parcel)=>{
@@ -125,6 +134,9 @@ export function drawLeft(scene: THREE.Scene,ground: (x: number,z: number) => num
       one.flag.needsUpdate=true;
       scene.add(one.object);
       all.set(parcel.id,one);
+      const [x,z]=one.at, middle=spot.copy(one.place).applyAxisAngle(UP,one.object.rotation.y);
+      // If somebody is seen putting it there, it has its full size from the start.
+      if (setDown(parcel,setters,middle.add(lies.set(x,ground(x,z),z)))) one.there=1;
     }
     for (const [id,one] of all) {
       const stays=now.has(id);
@@ -138,6 +150,10 @@ export function drawLeft(scene: THREE.Scene,ground: (x: number,z: number) => num
       const [x,z]=one.at;
       one.object.position.set(x,ground(x,z)-.01,z);
       one.object.scale.setScalar(Math.max(.02,one.there));
+      const [away,cane]=onItsWay(id,spot);
+      one.what.position.copy(one.place);
+      if (away) one.what.position.add(away.applyAxisAngle(UP,-one.object.rotation.y));
+      for (const piece of one.rest) piece.scale.setScalar(Math.max(.02,cane));
       wave(one.flag,time,id*1.7);
       one.light.scale.setScalar(1+.22*Math.sin(time*2.2+id));
     }

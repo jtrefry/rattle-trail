@@ -3,20 +3,22 @@
 
 // The Haulers: two hills of wool with a trunk at one end. They walk over the
 // lake all winter on one line, and that line is the safe one, so their
-// footprints stay on it to be walked in. In summer they stand in the grass and
-// look as if they had lost something.
+// footprints stay on it to be walked in. In summer they walk round and round in
+// the grass, and look as if they had lost something.
 //
 // All of the wool is one shape: a few thousand locks, each a strip that hangs
 // from its root, with the ones above lying over the ones below. Whoever walks in
 // a Hauler's footprints looks at the back of it for a minute or two. So most of
 // what moves is there: the tail, the skirt, the snow in it, and its old breath.
 import * as THREE from "three";
-import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { noise, rise, speck } from "../painter.ts";
+import { noise, rise, speck, underfoot } from "../painter.ts";
 import type { Creature, Now, Stage } from "../painter.ts";
+import type { Mark } from "../prints.ts";
 import { limb, lump, matte, put } from "../props.ts";
 import { playing } from "../scene.ts";
-import { grows, isFrozen, lakeward, phone, season, X } from "./seasons.ts";
+import { makeTread } from "../tread.ts";
+import type { Gait } from "../tread.ts";
+import { early, grows, isFrozen, lakeward, melts, phone, rillward, season, X } from "./seasons.ts";
 import { steam } from "./steam.ts";
 import { coatOf, whole } from "./whole.ts";
 
@@ -217,10 +219,10 @@ function trunk(skin: THREE.Material) {
 const flicks=(which: number,time: number)=>(time+which*4.3+94)%9.4;
 /** How many have been made, so that each has a time of its own. */
 let made=0;
-/** How far it goes with one step of each foot, and for how much of that a foot stands. */
-const STRIDE=2, STANDS=.68;
-/** Where each foot stands, and when in the round it is its turn. */
-const FEET=[[-.52,1.02,0],[.52,1.02,.5],[-.55,-1.08,.75],[.55,-1.08,.25]] as const;
+/** One foot after the other, as an elephant walks. A hind foot comes down in the print of the front foot. */
+const GAIT: Gait={stride:2,stands:.68,lift:.24,feet:[[-.52,1.02,0],[.52,1.02,.5],[-.55,-1.16,.85],[.55,-1.16,.35]],print:{wide:.33,toes:4},worn:true};
+/** How high its shoulders and hips are. */
+const HIP=1.42, DOWN=new THREE.Vector3(0,-1,0), ACROSS=new THREE.Vector3(1,0,0), bent=new THREE.Quaternion();
 
 export function hauler(): Creature {
   const object=new THREE.Group(), body=new THREE.Group(), head=new THREE.Group(), swing={value:0}, fleece=woolly(swing), dark=matte(0x5a3a24,{roughness:1}), skin=matte(0x6d5648,{roughness:.85}), coat=coatOf(), horn=matte(0xe4d6b8,{roughness:.38});
@@ -256,7 +258,7 @@ export function hauler(): Creature {
   body.add(head);
   object.add(body);
 
-  const legs=FEET.map(([x,z,turn])=>{
+  const tread=makeTread(object,GAIT), legs=GAIT.feet.map(([x,z])=>{
     const leg=new THREE.Group(), front=z>0;
     put(leg,new THREE.CylinderGeometry(front ? .27 : .3,.215,1.36,12,3),dark,0,-.7,0);
     // On a phone the skirt hides the rest of it.
@@ -268,18 +270,16 @@ export function hauler(): Creature {
     whole(foot,coat).castShadow=!phone;
     leg.add(foot);
     object.add(leg);
-    return {leg,foot,x,z,turn};
+    return {leg,foot,x,z};
   });
 
-  const which=made++%LINES.length;
-  let walked=0, listens=0, hung=0;
-  const near=new THREE.Vector3(), last=new THREE.Vector3(NaN);
+  const which=made++%HERD;
+  let listens=0, hung=0;
+  const near=new THREE.Vector3(), reach=new THREE.Vector3();
   return {object,tail:undefined,move(now,pace) {
     const {time,dt,focus}=now, scene=playing(now,"hauler-3"), hears=scene ? scene.through("listens",1.5)*scene.ending(2.5) : 0;
-    // By the ground it has covered, so that no foot ever slides.
-    const went=Number.isFinite(last.x) ? Math.min(.5,Math.hypot(object.position.x-last.x,object.position.z-last.z)) : 0;
-    last.copy(object.position);
-    walked+=went/STRIDE;
+    // Its feet are where the ground is, and so are the prints that they leave.
+    const feet=tread.step(now.there.phase,underfoot.height ?? (()=>0)), walked=tread.gone/tread.stride;
     listens+=(hears-listens)*Math.min(1,dt*3);
     swing.value=walked*2*Math.PI;
     const goes=Math.min(1,pace/.35), sway=Math.sin(walked*2*Math.PI);
@@ -291,16 +291,14 @@ export function hauler(): Creature {
     flung.value+=(THREE.MathUtils.clamp(-.14*(hangs-hung)/Math.max(.008,dt),-.55,.55)-flung.value)*Math.min(1,dt*9);
     hung=hangs;
     tail.rotation.set(-.12-.35*Math.abs(hit),0,hangs);
-    legs.forEach(({leg,foot,x,z,turn})=>{
-      const round=(((walked+turn)%1)+1)%1, down=round<STANDS, across=STRIDE*STANDS;
-      const ahead=goes*(down ? across*(.5-round/STANDS) : across*(rise(STANDS,1,round)-.5)), lift=down ? 0 : .24*goes*Math.sin(Math.PI*(round-STANDS)/(1-STANDS)), tall=1.42-lift;
-      const angle=Math.atan2(ahead,tall), long=Math.hypot(ahead,tall)/1.42;
-      leg.position.set(x,1.42+body.position.y*.5,z);
-      leg.rotation.x=-angle;
+    legs.forEach(({leg,foot,x,z},i)=>{
+      const to=feet[i]!, long=reach.set(to.x-x,to.y-HIP-body.position.y*.5,to.z-z).length()/HIP;
+      leg.position.set(x,HIP+body.position.y*.5,z);
+      leg.quaternion.setFromUnitVectors(DOWN,reach.normalize());
       leg.scale.y=long;
-      foot.position.y=-1.42;
+      foot.position.y=-HIP;
       // It leaves the ground with the heel first, so whoever is behind it sees the sole.
-      foot.rotation.x=angle+(down ? 0 : .6*goes*Math.sin(Math.PI*(round-STANDS)/(1-STANDS)));
+      foot.quaternion.copy(leg.quaternion).invert().multiply(bent.setFromAxisAngle(ACROSS,.6*to.up));
       foot.scale.y=1/long;
     });
     // It pushes the snow aside, first to the one side, and then to the other. It may also be looking for something.
@@ -319,45 +317,40 @@ export function hauler(): Creature {
 
 // ---- What they leave behind ----
 
-/** `IN_THE_WAY` in thaw.rt: beds on their line, which they go round. */
-const BEDS=[58,66,76,87,202,213,224] as const, WEST=54, EAST=230;
-const aside=(x: number)=>Math.max(...BEDS.map(bed=>2.5*Math.exp(-(((x-bed)/2.4)**2))));
-const LINES=[-9,-6.9] as const;
+const COLD=new THREE.Color(.50,.66,.87), SNOW=new THREE.Color(.97,.985,1), FROST=new THREE.Color(.90,.95,1), MUD=new THREE.Color(0x35281a), TROD=new THREE.Color(0x6b5a3a);
+/** What a foot leaves in this place now: a hole in the snow, some snow on the ice, or bare earth in the grass. */
+export function marks(x: number,z: number,mark: Mark) {
+  const {x: ex,y: ez,z: reach,w: early1}=early.value, sprung=early1>.5 && Math.hypot(x-X-ex,z-ez)<reach;
+  if (lakeward(x,z)<1.1 || rillward(x,z)<0) {
+    mark.floor.copy(FROST); mark.rim.copy(SNOW);
+    mark.deep=0;
+    mark.show=isFrozen() && !sprung ? .8 : 0;
+  } else if (!sprung && season.snow.value>melts(x,z)) {
+    mark.floor.copy(COLD); mark.rim.copy(SNOW);
+    mark.deep=.17;
+    mark.show=1;
+  } else {
+    mark.floor.copy(MUD); mark.rim.copy(TROD);
+    mark.deep=.05;
+    mark.show=.75;
+  }
+}
 
-/** Their footprints on the winter line, and their breath. */
+/** So many of them walk together. */
+const HERD=2;
+/** Their breath, and their hum. */
 export function haulerSigns({group,height,sound}: Stage) {
-  const each=phone ? 44 : 84, shape=mergeGeometries([new THREE.RingGeometry(.27,.37,14,1).rotateX(-Math.PI/2).translate(0,.022,0),new THREE.CircleGeometry(.275,14).rotateX(-Math.PI/2).translate(0,.008,0)]), shades=new Float32Array(3*shape.attributes.position!.count);
-  for (let i=0;i<shades.length/3;i++) { const rim=i<30; shades.set(rim ? [.93,.97,1] : [.52,.66,.80],3*i); }
-  shape.setAttribute("color",new THREE.BufferAttribute(shades,3));
-  const prints=new THREE.InstancedMesh(shape,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.9,polygonOffset:true,polygonOffsetFactor:-3,transparent:true,opacity:.8,depthWrite:false}),each*LINES.length), place=new THREE.Matrix4(), turned=new THREE.Matrix4();
-  prints.frustumCulled=false;
-  prints.receiveShadow=true;
-  prints.renderOrder=2;
-  group.add(prints);
-  const STEP=STRIDE/2, tips=LINES.map(()=>new THREE.Vector3()), were=LINES.map(()=>new THREE.Vector3(0,0,1));
+  const tips=Array.from({length:HERD},()=>new THREE.Vector3()), were=tips.map(()=>new THREE.Vector3(0,0,1));
   // What they breathe out stays where it was, and they walk on. So it comes past on both sides of them, and whoever follows walks through it.
   const PUFFS=phone ? 11 : 24, FALLS=phone ? 7 : 16, HITS=phone ? 6 : 12, LASTS=10, all=PUFFS+FALLS+HITS;
-  const air=steam(group,all*LINES.length), puffs=LINES.map(()=>Array.from({length:PUFFS},()=>({x:0,y:0,z:0,wx:0,wz:1,hand:1,born:-99}))), nexts=LINES.map(()=>({i:0,at:0}));
-  let from=NaN, rumble=4;
+  const air=steam(group,all*HERD), puffs=tips.map(()=>Array.from({length:PUFFS},()=>({x:0,y:0,z:0,wx:0,wz:1,hand:1,born:-99}))), nexts=tips.map(()=>({i:0,at:0}));
+  let rumble=4;
   return (now: Now)=>{
-    const {focus,time,there,dt}=now, across=focus.x-X, near=across>WEST-60 && across<EAST+60 && focus.z>-70 && focus.z<60;
-    prints.visible=near && season.snow.value>.6;
-    if (prints.visible) {
-      const start=Math.max(WEST,STEP*Math.round((across-each*STEP/4)/STEP));
-      if (start!==from) {
-        from=start;
-        LINES.forEach((line,row)=>{ for (let i=0;i<each;i++) {
-          // Four feet to each stride, two on each side.
-          const x=start+STEP*.5*i, hand=i%2 ? .5 : -.5, gone=x>EAST, z=line-aside(x)+hand+.08*(speck(Math.round(x*2),row)-.5);
-          prints.setMatrixAt(row*each+i,place.makeTranslation(x+X,gone ? -90 : height(x+X,z)+(lakeward(x+X,z)<1 ? .03 : .025),z).multiply(turned.makeRotationY(speck(Math.round(x*2),row+3)*6)));
-        } });
-        prints.instanceMatrix.needsUpdate=true;
-      }
-    }
-    LINES.forEach((_,which)=>{ const [x,z]=there.creatures[which] ?? [0,0]; const tip=tips[which]!, was=were[which]!; const dx=x-tip.x, dz=z-tip.z; if (Math.hypot(dx,dz)>.002) was.lerp(new THREE.Vector3(dx,0,dz).normalize(),.05).normalize(); tip.set(x,height(x,z),z); });
+    const {focus,time,there,dt}=now;
+    tips.forEach((_,which)=>{ const [x,z]=there.creatures[which] ?? [0,0]; const tip=tips[which]!, was=were[which]!; const dx=x-tip.x, dz=z-tip.z; if (Math.hypot(dx,dz)>.002) was.lerp(new THREE.Vector3(dx,0,dz).normalize(),.05).normalize(); tip.set(x,height(x,z),z); });
     air.cloud.visible=season.snow.value>.5 && tips.some(tip=>Math.hypot(tip.x-focus.x,tip.z-focus.z)<70);
     if (air.cloud.visible) {
-      LINES.forEach((_,which)=>{
+      tips.forEach((_,which)=>{
         const next=nexts[which]!, tip=tips[which]!, way=were[which]!;
         // Out for a third of each breath.
         if ((time*.24+which*.5)%1<.34 && (time>=next.at || time<next.at-9)) {

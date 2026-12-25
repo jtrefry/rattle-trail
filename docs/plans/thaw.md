@@ -108,7 +108,9 @@ A coat and a warm stone in winter. A canteen and more tanks in summer, when ther
 
 **How they fit:** haulers scrape the snow and find the Sleepers' beds, and step round them. Dashlings eat the summer and feed the soil. The soil feeds the moss. The moss holds the hillside up. Nobody here has met everybody.
 
-**Where the Haulers walk:** twice over the ice and back in each frozen half of the year, and then round and round on the west shore all summer. The second is a few steps behind, on the same line. Both are ashore before the ice breaks.
+**Where the Haulers walk:** four times over the ice and back in each frozen half of the year, east on one line and home on another, 20 meters north of it, with a half circle at each end. In summer they go round in a ring on the west shore, ten times. They never stop. The second is 20 seconds behind the first, on the same line. Both are ashore before the ice breaks. At first they walked back on the line they came on, and stood at each end for so long that whoever was with them got bored.
+
+**Their footprints** lie behind them on snow, on ice, and in the grass, as deep as the ground gives way. A hind foot comes down in the print of the front foot, and the second Hauler walks in the prints of the first. Nothing grows on their line.
 
 **Its great event is A Lost Season.** A round of ground, 14 meters across, has the other season in it: spring in winter, and frost in summer. It runs in a circle at a fast walk. It is mild inside, whatever the year is doing. Its flowers close about five seconds after it has gone.
 

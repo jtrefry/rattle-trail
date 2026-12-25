@@ -3,9 +3,13 @@
 
 // Everything alive on Vesper that is not a snake.
 import * as THREE from "three";
-import { noise, rise, speck } from "../painter.ts";
+import { legSkin, makeLegs } from "../legs.ts";
+import type { LegLook } from "../legs.ts";
+import { noise, phone, rise, speck, underfoot } from "../painter.ts";
 import type { Companion, Creature } from "../painter.ts";
 import { foliage, limb, lump, matte, painted, put } from "../props.ts";
+import { makeTread } from "../tread.ts";
+import type { Gait } from "../tread.ts";
 
 /** A walking tent with six legs and no hurry at all. */
 export function pacer(): Creature {
@@ -39,23 +43,31 @@ export function pacer(): Creature {
   body.add(head);
   put(body,limb([[0,4.5,-2.9],[0,4.1,-3.8],[.1,3.4,-4.4]],.45,.08,7),matte(0x6e4a52));
   object.add(body);
-  const legs=Array.from({length:6},(_,i)=>{
-    const leg=new THREE.Group(), side=i%2 ? 1 : -1;
-    put(leg,limb([[0,.2,0],[side*.34,-1.1,.1],[side*.5,-2.2,-.05]],.42,.24,8),matte(0x6e4a52));
-    put(leg,new THREE.SphereGeometry(.29,9,7),horn,side*.52,-2.15,.06).scale.set(1,.8,1.1);
-    put(leg,limb([[side*.5,-2.2,-.05],[side*.52,-3.2,-.02],[side*.52,-4.05,0]],.23,.27,8),dark);
-    for (let k=-1;k<=1;k++) put(leg,new THREE.ConeGeometry(.1,.3,5),horn,side*.52+.17*k,-4.02,.3).rotation.x=1.35;
-    leg.position.set(side*1.3,4.1,-1.9+1.9*Math.floor(i/2));
-    object.add(leg);
-    return leg;
-  });
-  return {object,move({time},pace) {
-    const stride=.24*Math.min(1,pace/.8);
-    // Three feet are always on the ground.
-    legs.forEach((leg,i)=>{ leg.rotation.x=stride*Math.sin(time*1.7+((i+Math.floor(i/2))%2)*Math.PI); });
-    body.position.y=.07*stride*4*Math.sin(time*3.4);
+  const tread=makeTread(object,PACES), legs=makeLegs(LEGS,legSkin(),{shape:claw(),look:matte(0x7d6656,{roughness:.62}),many:3},!phone);
+  object.add(legs.object);
+  return {object,move({time,there}) {
+    const feet=tread.step(there.phase,underfoot.height ?? (()=>0)), walked=2*Math.PI*tread.gone/tread.stride;
+    // Three feet are always on the ground, and the other three go ahead of them.
+    body.position.y=.05*Math.sin(2*walked)+.03*Math.sin(time*.9);
+    body.rotation.z=.012*Math.sin(walked);
+    legs.bend(feet,body.position.y);
     head.rotation.x=.12*Math.sin(time*.5);
   }};
+}
+
+/** How a Pacer walks: on three feet, and then on the other three. */
+const PACES: Gait={stride:2,stands:.62,lift:.42,feet:Array.from({length:6},(_,i)=>[i%2 ? 1.85 : -1.85,-1.9+1.9*Math.floor(i/2),(i+Math.floor(i/2))%2/2] as const),print:{wide:.36,toes:3}};
+const LEGS: LegLook={hips:PACES.feet.map(([x,z])=>[.68*x,4.35,z]),thigh:2.2,shin:2.05,thick:[.52,.27,.29,.255,.17],foot:.34,skin:0x6e4a52,band:0x40262f,sole:0x33202a};
+
+/** A blunt hoof of a toe, as long as a hand, flat below and worn off in front. */
+function claw() {
+  const shape=new THREE.SphereGeometry(.1,phone ? 8 : 14,phone ? 6 : 10), at=shape.attributes.position!;
+  for (let i=0;i<at.count;i++) {
+    const z=Math.min(.15,at.getZ(i)*2), thin=1-.34*rise(-.05,.17,z), y=at.getY(i)*(1.15-.75*rise(-.06,.16,z));
+    at.setXYZ(i,at.getX(i)*thin*.9,Math.max(-.035,y),z);
+  }
+  shape.computeVertexNormals();
+  return shape;
 }
 
 /** Skin in the colors of the evening: dark on top, warm underneath, in bands. */

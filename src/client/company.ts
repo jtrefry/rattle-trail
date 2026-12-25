@@ -12,6 +12,7 @@ import type { Creature } from "./worlds/painter.ts";
 import { gripAt } from "./bushcraft.ts";
 import { makeCord } from "./cord.ts";
 import { approach } from "./motion.ts";
+import { treadOf } from "./worlds/tread.ts";
 
 /** Where somebody is drawn who goes along. */
 export interface Seat {
@@ -65,17 +66,25 @@ const LOW=.1;
 
 /** The places beside every creature of a world, and what there is to hold on to. */
 export function makeCompany(rides: Realm["rides"],creatures: Creature[],group: THREE.Object3D) {
-  const at=new THREE.Vector3(), root=new THREE.Vector3(), end=new THREE.Vector3(), feet=new THREE.Vector3();
+  const on={x:0,z:0,dx:0,dz:1}, at=new THREE.Vector3(), root=new THREE.Vector3(), end=new THREE.Vector3(), feet=new THREE.Vector3();
   const spot=(ride: Realm["rides"][number],place: number,y: number,out: THREE.Vector3)=>{
-    const [left,ahead]=ride.places[place] ?? [0,0], {object}=creatures[ride.which]!;
+    const [left,ahead]=ride.places[place] ?? [0,0], {object}=creatures[ride.which]!, tread=ride.follows ? treadOf(object) : null;
+    if (tread?.walk) {
+      // They walk where it walked a moment ago, and turn where it turned.
+      const {x,z,dx,dz}=tread.walk.at(tread.gone+ahead,on);
+      return out.set(x+dz*left,object.position.y+y,z-dx*left);
+    }
     object.updateMatrixWorld();
     return object.localToWorld(out.set(left,y,ahead));
   };
   const seat=(ride: number,place: number,pace: number): Seat | null=>{
     const one=rides[ride], creature=one && creatures[one.which];
     if (!creature) return null;
+    if (!one.hangs) {
+      spot(one,place,0,at);
+      return {at,heading:one.follows && treadOf(creature.object)?.walk ? Math.atan2(on.dx,on.dz) : creature.object.rotation.y,pace,lean:null};
+    }
     const heading=creature.object.rotation.y;
-    if (!one.hangs) return {at:spot(one,place,0,at),heading,pace,lean:null};
     // The faster it goes, the more they lie in the air behind it.
     const lean=.42+.72*THREE.MathUtils.smoothstep(pace,.4,5);
     spot(one,place,-LOW,at);
@@ -85,6 +94,7 @@ export function makeCompany(rides: Realm["rides"],creatures: Creature[],group: T
   const strands=rides.flatMap(ride=>ride.hangs ? ride.places.map((_,place)=>{
     const cord=makeCord(tail(),along=>.034-.02*along+.05*Math.exp(-12*along)+.02*Math.exp(-Math.pow((along-.95)/.035,2)));
     cord.mesh.castShadow=true;
+    cord.mesh.name="tail";
     group.add(cord.mesh);
     return {ride,place,cord};
   }) : []);

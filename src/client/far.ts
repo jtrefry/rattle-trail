@@ -23,6 +23,8 @@ import { CALM, WIND } from "./worlds/wind.ts";
 import { gather, keepOnly, nearer } from "./worlds/surfaces.ts";
 import { buildLedges, dipping, holes, ledgePictures, levelled, nearLedge } from "./worlds/ledge.ts";
 import { growCover } from "./worlds/cover.ts";
+import { makePrints } from "./worlds/prints.ts";
+import { followed, makeWalk, treadOf, wornBy } from "./worlds/tread.ts";
 import { herd, makeSight } from "./worlds/herd.ts";
 import type { Herd } from "./worlds/herd.ts";
 import { shadowGap } from "./shadow.ts";
@@ -91,7 +93,7 @@ export function createFar(lights: Lights,sound: Sound,still: boolean) {
     enter(you: You): Painter["gaze"] {
       if (you.there) fetchWorld(you.there.id);
       const here=you.there && next?.id===you.there.id ? next.world : null;
-      underfoot.height=you.there ? here?.height ?? PAINTERS[you.there.id]?.height ?? (()=>0) : null;
+      underfoot.height=you.there ? here?.floor ?? PAINTERS[you.there.id]?.height ?? (()=>0) : null;
       underfoot.dip=here?.dip ?? (()=>0);
       underfoot.ledges=here?.realm.ledges ?? [];
       underfoot.loops=here?.realm.loops ?? 0;
@@ -185,6 +187,8 @@ function buildWorld(realm: Realm,painter: Painter,lights: Lights,sound: Sound,st
   group.add(sky,ground,things);
   scene.add(group);
   const height=levelled(painter.height,realm.ledges), [west,east,north,south]=realm.ground as [number, number, number, number];
+  /** What everybody walks on: the ground, or the ice over it. */
+  const floor=(x: number,z: number)=>Math.max(height(x,z),painter.over?.(x,z) ?? -Infinity);
   const length=realm.loops ?? 0;
   /** The nearest copy of a place, in a world that comes round to itself. */
   const nearest=(x: number,by: number)=>length ? x+length*Math.round((by-x)/length) : x;
@@ -217,6 +221,10 @@ function buildWorld(realm: Realm,painter: Painter,lights: Lights,sound: Sound,st
     return {is:id,creature,stroll:makeStroll(),...room(new THREE.Box3().setFromObject(creature.object))};
   });
   const company=makeCompany(realm.rides,creatures.map(one=>one.creature),group);
+  const treads=realm.rides.flatMap(ride=>{ const tread=treadOf(creatures[ride.which]!.creature.object); return tread ? [{tread,walk:makeWalk(ride.way,length)}] : []; });
+  for (const {tread,walk} of treads) tread.follow(walk,length);
+  const prints=painter.marks && makePrints(group,realm.camp.x,treads.filter(one=>one.tread.gait.print).map(({tread,walk})=>(
+    {tread,lasts:followed(walk,treads.filter(one=>one.walk!==walk).map(one=>one.walk),phone ? 60 : 130)})),floor,painter.marks);
   const bag=fallenPack();
   group.add(bag);
   const crowds=realm.things.flatMap(({kind,at})=>{
@@ -228,8 +236,9 @@ function buildWorld(realm: Realm,painter: Painter,lights: Lights,sound: Sound,st
   const ledges=buildLedges(realm.ledges,painter,(object,x,z)=>stand(object,x,z));
   group.add(ledges.solid);
   const onTrail=(x: number,z: number)=>realm.trails.reduce((least,[a,b,c,d])=>{ const by=nearest((a+c)/2,x)-(a+c)/2; return Math.min(least,toLine(x,z,[a+by,b,c+by,d])); },Infinity);
-  /** Nothing grows on a ledge, or over a hole. */
-  const cover=painter.cover && growCover(painter.cover.map(one=>({...one,where:(x: number,z: number,trail: number)=>nearLedge(realm.ledges,x,z) ? 0 : one.where(x,z,trail)})),height,onTrail,(x,z)=>realm.rings.some(ring=>Math.hypot(x-ring[0],z-ring[1])<2.7),x=>nearest(x,(west+east)/2),things,phone);
+  /** Nothing grows on a ledge, over a hole, or where a herd walks. */
+  const worn=wornBy(treads.map(one=>one.tread));
+  const cover=painter.cover && growCover(painter.cover.map(one=>({...one,where:(x: number,z: number,trail: number)=>nearLedge(realm.ledges,x,z) || worn(x,z) ? 0 : one.where(x,z,trail)})),height,onTrail,(x,z)=>realm.rings.some(ring=>Math.hypot(x-ring[0],z-ring[1])<2.7),x=>nearest(x,(west+east)/2),things,phone);
   const cast: Cue[]=[];
   const stage: Stage={realm,group,sky,height,sound,phone,air:dome.air,cast,glance:(turn,up,aside=0)=>{ world.glance=[turn+aside*Math.min(1,.25+.75*innerWidth/innerHeight),up]; },roll:turn=>{ world.rolled=turn; },
     close(at,from,share) { world.close={at,from,share}; }};
@@ -396,7 +405,7 @@ function buildWorld(realm: Realm,painter: Painter,lights: Lights,sound: Sound,st
 
   group.visible=false;
   const world={
-    realm, ground, cast, height, dip:dipping(realm.ledges),
+    realm, ground, cast, floor, dip:dipping(realm.ledges),
     glance:undefined as Painter["gaze"], rolled:0, close:undefined as { at: THREE.Vector3; from: THREE.Vector3; share: number } | undefined,
     /** What the camera must not go through. */
     solid:[things,ledges.solid] as THREE.Object3D[],
@@ -431,7 +440,7 @@ function buildWorld(realm: Realm,painter: Painter,lights: Lights,sound: Sound,st
     move(you: You,there: There,dt: number,pace: number) {
       there.creatures.forEach(([x,z,up],i)=>{
         const one=creatures[i];
-        if (one) one.stroll.step(one.creature.object,{x:nearest(x,you.x),z,up},height,dt,pace);
+        if (one) one.stroll.step(one.creature.object,{x:nearest(x,you.x),z,up},floor,dt,pace);
       });
     },
     /** Everything near a point that somebody could look at. */
@@ -475,10 +484,11 @@ function buildWorld(realm: Realm,painter: Painter,lights: Lights,sound: Sound,st
         object.visible=Math.hypot(object.position.x-focus.x,object.position.z-focus.z)<reach+60;
         if (object.visible) move?.(now,stroll.pace);
       });
+      prints?.follow();
       const goers=[you,...view.hikers].flatMap(({along})=>along ? [along] : []);
       company.stream((ride,place)=>goers.some(one=>one.ride===ride && one.place===place),now.time,which=>creatures[which]?.stroll.pace ?? 0);
       bag.visible=Boolean(there.fallen);
-      if (there.fallen) bag.position.set(there.fallen.x,height(there.fallen.x,there.fallen.z),there.fallen.z);
+      if (there.fallen) bag.position.set(there.fallen.x,floor(there.fallen.x,there.fallen.z),there.fallen.z);
       ledges.draw(there,id=>[you,...view.hikers].some(one=>one.climb?.ledge===id && one.climb.throws),dt);
       cast.length=world.rolled=0;
       world.close=undefined;

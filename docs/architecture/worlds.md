@@ -163,18 +163,27 @@ Ride {
     reach: 6.0,
     places: &[(0.0, 0.9), (0.45, -0.8), (-0.45, -0.8), (0.0, 2.4)],
     hangs: None,
+    wide: 2.1,
+    follows: None,
     gives: &[Gift::Shade, Gift::Warmth],
 }
 ```
 
 - `places` are meters to the creature's left, and ahead of its middle. There is room for one hiker in each.
 - `hangs` is for a creature that flies: how many meters below it they hang.
+- `wide` is how far its body and feet reach to each side. Nothing is planted nearer than that.
+- `follows` is for company that walks behind it on the same line, at this many meters a second. They are where it was a moment ago, and turn where it turned.
 - `gives` is what it does for them. A rule that must know asks `player.given(Gift::Shade)`.
+- Whoever is short of air is in `nearer.rt`: it looks ahead along the way, and says whether that brings them nearer to air.
 - **Its path must be safe for a whole year of the world,** on ground that holds, and near enough to walk home from. The tests in `rides.rt` go along with every creature at every hour. Plant nothing where it walks: `scatter`, then leave out whatever is `in_the_way(&roads(site, &WORLD), thing)`.
 
 On the page, `src/client/company.ts` puts the hiker beside the creature as it is drawn, with the camera and the feet in step. A painter that draws a creature with something to hold on to returns it as `tail`.
 
 Everybody steps into their place and out of it, and that takes two seconds at most. Whoever is suddenly more than 60 meters from where they were drawn has fainted, or went home, and is drawn there at once. This matters for more than the hiker: the camera, the ground, the plants, and the creatures all follow the place where the player is **drawn**. Somebody who once fainted beside a Hauler was drawn walking home from Thaw for an hour, and everything around them stayed away with them.
+
+**Feet.** The server sends a creature's whole way for one year with the world, as `way`. So the place of every step is known, before and after. `tread.ts` says where each foot stands, `prints.ts` draws what it leaves, and `legs.ts` bends a long leg from the hip to that place in one skin. A painter gives a `Gait`, asks its `step` for the feet in every frame, and says in `marks` what a foot leaves in snow, ice, or grass. With `worn`, nothing grows on the line.
+
+**What a player would see in its way** is found by `server/tests/ways.mjs`, which `test/ways.test.mjs` runs for every world. It builds the page's own worlds without a page, walks every creature along its whole way, and lists whatever is inside its body or its company. A creature that is new to `rides` needs its boxes in `BODIES` there.
 
 ### Things that last
 
@@ -235,6 +244,7 @@ The server decides everything. The page only draws, so a world may look like any
 - `creatures`, `source`, and `camp`, if the plain ones will not do. How its rattlesnakes look is in `finishes.ts`, beside those of the other worlds
 - `pictures` for the files in `public/surfaces/` that it is covered in. The world waits for them, and lets go of them when nobody is there
 - `gaze` for where whoever has just come through the ring is turned to look
+- `over` for how high the ice is that carries whoever walks there now. Everybody stands on the higher of the two
 - `under` for how far below `height` the loose ground lies, where `build` has laid something else to walk on, such as steps
 - `build(stage)` for anything else. What it returns runs for every frame
 
@@ -247,6 +257,7 @@ These files hold what worlds share, so a new one starts with it:
 | `props.ts` | Rocks, crystals, limbs, leaves, layered stone, a tent, a stone ring. `weld` makes one mesh of a model with many parts, and `grain` gives any surface a texture without a picture to load |
 | `cover.ts` | Grass, leaves, and fronds, and the squares of ground they grow on. Only the squares near the player are drawn |
 | `../events/` | The great events of the far worlds: how each looks and sounds. `../omens.ts` says them in words, and `wonders.rt` has the rules |
+| `tread.ts`, `prints.ts`, `legs.ts` | Feet that stay where they are put, what they leave in the ground, and long legs that bend |
 | `herd.ts` | Many copies of one shape, of which only those in view are drawn |
 | `surfaces.ts` | Pictures of ground, rock, bark, leaves and skins, one world at a time |
 | `ground.ts`, `clad.ts`, `thin.ts` | What the pictures lie on: the ground, bark and stone, and leaves that light comes through. See [below](#how-a-world-gets-its-look) |
@@ -466,7 +477,7 @@ To try it, make somebody who has been to the end: `node server/tests/finished.mj
 
 **Sharing air** is in `hose.rt`, and drawn by `src/client/hose.ts`. It comes off by itself as soon as one of the two is too far away, bitten three times, a snake, or on no trip. `leave` takes it off before a player is gone, so that the giver is thanked all the same.
 
-**What players leave** for each other is in `pack.rt`, and drawn by `src/client/left.ts`. The thanks for it are in `thanks.rt`. They wait in the store until whoever left it comes back.
+**What players leave** for each other is in `pack.rt`. Where it may stand is in `setdown.rt`: on the ground in front of them, never at a camp. `src/client/left.ts` draws it, and `settle.ts` shows somebody putting it down. The thanks for it are in `thanks.rt`. They wait in the store until whoever left it comes back.
 
 **Where people come out:** `room_for` in `trip.rt` gives everybody who comes through a ring, or who is brought to a camp or home to the valley, a place of their own on the free side of the ring.
 

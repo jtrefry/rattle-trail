@@ -10,6 +10,7 @@ import type { TrailAnimal } from "../animal.ts";
 import type { Keeper } from "../lasting.ts";
 import type { Place } from "../music.ts";
 import type { Ground } from "./ground.ts";
+import type { Mark } from "./prints.ts";
 import type { Through } from "./thin.ts";
 import type { LedgeLook } from "./ledge.ts";
 
@@ -21,6 +22,8 @@ export interface Painter {
   height(x: number, z: number): number;
   /** How high the fog stands there, for somebody who looks down on it. */
   fog?(x: number, z: number, there: There): number;
+  /** How high something lies over it that carries whoever walks there now, such as ice. */
+  over?(x: number, z: number): number;
   /** How far under that the loose ground lies, where `build` has laid something else to walk on. */
   under?(x: number, z: number): number;
   /** Set `color` to the color of the ground, or with `ground`, to how it tints the pictures. A world without either lays a floor of its own. */
@@ -45,6 +48,8 @@ export interface Painter {
   cover?: Cover[];
   /** A model for each creature, facing +z. */
   creatures?: Record<string, () => Creature>;
+  /** What the foot of a creature leaves in this place now. Without it, nothing. See `prints.ts`. */
+  marks?(x: number, z: number, mark: Mark): void;
   /** Where a hiker finds air. Without one, a plain well. */
   source?: () => Source;
   /** What is in the middle of the camp. Without one, a tent and a lamp. */

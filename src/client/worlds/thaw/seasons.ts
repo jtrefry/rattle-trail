@@ -24,6 +24,8 @@ const RILL=[[398,-31,1.1],[374,-43,1.8],[342,-51,2.8],[312,-47,4],[280,-50,5.5],
 /** How far down each point of it is, in meters, and the way to the far shore of the lake. */
 const DOWN=RILL.map((_,i)=>RILL.slice(1,i+1).reduce((sum,[x,z],k)=>sum+Math.hypot(x-RILL[k]![0],z-RILL[k]![1]),0));
 export const MOUTH=DOWN[DOWN.length-1]!, ACROSS=MOUTH+170;
+/** How far its ice reaches over its banks. */
+const BANK=1.1;
 /** Place `s` meters down the Rill: where that is in the world, how wide it is there, and which way it runs. */
 export function rillAt(s: number) {
   let i=0;
@@ -32,14 +34,18 @@ export function rillAt(s: number) {
   return {x:X+ax+t*(bx-ax),z:az+t*(bz-az),wide:a+t*(b-a),turn:Math.atan2(bx-ax,bz-az)};
 }
 /** How far a point is from the edge of the Rill. Below zero is in it. */
-export function rillward(x: number,z: number) {
-  if (x<X+176 || x>X+408 || z<-72 || z>-12) return 40;
-  let least=40;
-  for (let i=0;i<RILL.length-1;i++) {
+export const rillward=(x: number,z: number)=>beside(x,z).out+(nearRill(x,z) ? .8*noise(x/4,z/4) : 0);
+const nearRill=(x: number,z: number)=>x>=X+176 && x<=X+408 && z>=-72 && z<=-12;
+const bank={out:40,x:0,z:0};
+/** The nearest place in the middle of the Rill, and how far out from its edge a point is. */
+function beside(x: number,z: number) {
+  bank.out=40;
+  if (nearRill(x,z)) for (let i=0;i<RILL.length-1;i++) {
     const [ax,az,a]=RILL[i]!, [bx,bz,b]=RILL[i+1]!, dx=bx-ax, dz=bz-az, t=THREE.MathUtils.clamp(((x-X-ax)*dx+(z-az)*dz)/(dx*dx+dz*dz),0,1);
-    least=Math.min(least,Math.hypot(x-X-ax-t*dx,z-az-t*dz)-a-t*(b-a));
+    const out=Math.hypot(x-X-ax-t*dx,z-az-t*dz)-a-t*(b-a);
+    if (out<bank.out) { bank.out=out; bank.x=X+ax+t*dx; bank.z=az+t*dz; }
   }
-  return least+.8*noise(x/4,z/4);
+  return bank;
 }
 
 /** A small lake left behind by the ice, between the ring and the sun. */
@@ -256,11 +262,24 @@ export function melts(x: number,z: number) {
 
 // ---- The lake ----
 
+/** How far its sheet reaches from the middle, how high it lies, and how far the ice of the Rill stands over its bed. */
+const SHEET={x:56,z:96,y:.015}, RILL_ICE=.17;
+/** How high the ice is that carries whoever walks there. It reaches a little way over the shore. As it breaks, they are let down. */
+export function iceOver(x: number,z: number,height: Stage["height"]): number {
+  const holds=rise(0,.9,season.ice.value), ground=height(x,z);
+  let top=ground;
+  if (Math.hypot((x-LAKE.x)/SHEET.x,(z-LAKE.z)/SHEET.z)<1) top=SHEET.y;
+  if (tarnward(x,z)<1.4) top=Math.max(top,TARN.level);
+  const {out,x: mx,z: mz}=beside(x,z);
+  if (out<BANK) top=Math.max(top,height(mx,mz)+RILL_ICE);
+  return ground+holds*Math.max(0,top-ground);
+}
+
 /** One sheet that is ice, then floes, then water. The Rill is a part of it. */
 export function lakeSheet({group,height}: Stage) {
   const wide=new THREE.CircleGeometry(1,96);
   wide.rotateX(-Math.PI/2);
-  wide.scale(56,1,96);
+  wide.scale(SHEET.x,1,SHEET.z);
   wide.translate(LAKE.x-X,0,LAKE.z);
   const mouth=rillAt(MOUTH), at=wide.attributes.position!, runs=new Float32Array(3*at.count);
   for (let i=0;i<at.count;i++) runs[3*i]=MOUTH+Math.hypot(at.getX(i)+X-mouth.x,at.getZ(i)-mouth.z);
@@ -308,17 +327,17 @@ export function lakeSheet({group,height}: Stage) {
   mesh.renderOrder=1;
   group.add(mesh);
   // The melt raises it, so summer hides the shallows under a little water.
-  return ()=>{ mesh.position.y=.015+.12*(1-Math.min(season.ice.value,split.value>MOUTH ? .8 : 1)); };
+  return ()=>{ mesh.position.y=SHEET.y+.12*(1-Math.min(season.ice.value,split.value>MOUTH ? .8 : 1)); };
 }
 
 /** The Rill: a ribbon that lies on the hillside and across the valley. */
 function rill(height: Stage["height"]) {
   const every=1.6, rows=Math.round(MOUTH/every), across=6, spots: number[]=[], ways: number[]=[], runs: number[]=[], faces: number[]=[], marks: number[]=[];
   for (let j=0;j<=rows;j++) {
-    const s=MOUTH*j/rows, {x,z,wide}=rillAt(s), before=rillAt(s-4), after=rillAt(s+4), turn=Math.atan2(after.x-before.x,after.z-before.z), level=height(x,z)+.17;
+    const s=MOUTH*j/rows, {x,z,wide}=rillAt(s), before=rillAt(s-4), after=rillAt(s+4), turn=Math.atan2(after.x-before.x,after.z-before.z), level=height(x,z)+RILL_ICE;
     const steep=rise(.08,.26,(height(before.x,before.z)-height(after.x,after.z))/8);
     for (let i=0;i<=across;i++) {
-      const out=(2*i/across-1)*(wide+1.1), px=x+Math.cos(turn)*out, pz=z-Math.sin(turn)*out;
+      const out=(2*i/across-1)*(wide+BANK), px=x+Math.cos(turn)*out, pz=z-Math.sin(turn)*out;
       spots.push(px-X,Math.max(level,height(px,pz)-.3),pz);
       ways.push(.3*steep*Math.sin(turn),1,.3*steep*Math.cos(turn));
       runs.push(s,steep,.02+.96*i/across);

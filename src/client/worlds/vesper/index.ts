@@ -25,6 +25,7 @@ const X=6000;
 const STAIR={x:X-420,z:-50}, STEPS=9, STEP_WIDE=1.5, ICE={x:X+420,z:60};
 /** Where the melted ice comes to rest, between the ring and the sun. */
 const LAKE={x:X-42,z:-15,level:-.22}, WOOD={x:X-95,z:45};
+const FROZEN=new THREE.Color(0x4d6484), FROSTED=new THREE.Color(0xc4d4e6);
 const WARM=new THREE.Color(1.35,1.02,.8), GLASS=new THREE.Color(0x3e6f86), MUD=new THREE.Color(0x4a3438);
 
 /** From 0 on dry land to 1 in the lake. */
@@ -152,6 +153,14 @@ export const vesper: Painter={
   cover:cover(X,wet,glassy,wood),
   source:breathBell,
   creatures:{pacer,embers},
+  // Dust is as good as snow. It is frost in the east, and the lake keeps nothing.
+  marks(x,z,mark) {
+    const cold=rise(110,240,x-X);
+    mark.floor.setHex(0x2f1c17).lerp(FROZEN,.8*cold);
+    mark.rim.setHex(0x6d4a3a).lerp(FROSTED,cold);
+    mark.deep=.08;
+    mark.show=wet(x,z)>.1 ? 0 : .8;
+  },
   companions:{shadeling},
   finds,
   sights:[["lake",LAKE.x,LAKE.z,.2,46]],

@@ -116,9 +116,13 @@ The first build left these out because the plan described the fun and not the ru
 Some creatures carry a player: under a Pacer, behind a Drifter, in a Hauler's footprints, among Tappers. Within reach, one button starts it, and any step ends it. The player moves with the creature, and gets what it gives: shade, warmth, speed, a safe path, or light.
 
 - **It never takes anybody too far.** A creature lets go while there is still air to walk home, and does not take somebody whose air is too short for its way.
-- **It never goes through anything.** Nothing solid grows where a creature walks.
+- **Whoever is already short of air** is taken only if the creature brings them nearer to some, and it lets go where the way home is shortest. Otherwise it goes its own way, and the page says what helps instead. At first it took everybody who was stranded, and people fainted on its back. A test now rides every creature, at every hour, with little air: nobody's way home ever ends longer than their air, unless it was longer before.
+- **It never goes through anything.** Nothing solid grows where a creature walks. The server knows only what stops a hiker, and a page draws more than that: leaves, blocks of ice, vines. So `server/tests/ways.mjs` walks every creature through the worlds that the page draws, and looks inside its body.
+- **It never stands still.** The Haulers used to stop and turn at each end, and so did the Pacers. Now both go round in a curve.
+- **Its feet stay where it puts them,** and in snow and dust they leave prints. Whoever walks behind a Hauler walks in them.
+- **A jump is a step too:** it ends the ride, and it is a real jump.
 - **In a herd, a friend joins the one that already has company.** A Drifter takes only hikers with free hands.
-- **Its path stays near home,** so the paths are a little shorter than they were: a Drifter goes round once for each breath of the forest, and Haulers graze in a loop 26 meters wide each way in summer.
+- **Its path stays near home,** so the paths are a little shorter than they were: a Drifter goes round once for each breath of the forest, and Haulers graze in a ring 44 meters wide in summer.
 
 ### The flare, on Vesper
 
@@ -139,6 +143,16 @@ What a player plants, builds, carves, or leaves is kept with the world, by the s
 ### Sharing air
 
 Two hikers within 2 meters, one button. Air flows from the fuller tank to the emptier until they are equal, or one steps away. Both see the hose. It pays the giver, with the daily limit for each pair. The button is there when one has at least 12 seconds more air than the other, and five seconds that go across earn the thanks. **It never takes what the giver needs to walk home, and 15 seconds more.** Then it stops by itself, and says why.
+
+**Whoever needs air comes first.** Several buttons can answer to F at once. If somebody beside you is about to run out, F gives them air, and does not take a tank or fill a jar. Only the button that F presses shows the letter.
+
+**The thanks have a limit:** three times a day from the same person. After that the page thanks without a number, and says why.
+
+### Leaving a tank
+
+A tank costs 150 seconds of the air of whoever leaves it, and the button says so. It is put down on the ground in front of them, where everybody can see it, and it waits for seven days. Each player may have eight things out there.
+
+- **Not at a camp.** Everybody's air is full there, so nobody could ever take it, and eight of them would use up everything a player may leave. Whoever left one there before this rule can take it back.
 
 ### Echoes, whispers, and lamps
 

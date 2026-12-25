@@ -188,7 +188,7 @@ fn spreads(kind: &str) -> f64 {
         "moss-tree" => 2.4,
         "ice-tree" => 2.1,
         "ear-tree" => 1.9,
-        "giant-flower" => 1.2,
+        "giant-flower" | "stone" => 1.3,
         "flowers" | "seedhead" | "lamplighter" => 0.5,
         _ => 0.0,
     }
@@ -461,6 +461,16 @@ mod tests {
                 let went = before.map_or(0.0, |before| dist(at, before)) / 2.0;
                 assert!(went < 2.4 || far.loops.is_some_and(|length| went * 2.0 > length - 10.0), "{} {}: {went} m/s at {at:?}", world.id, ride.which);
                 before = Some(at);
+            }
+        }
+    }
+
+    #[test]
+    fn no_creature_that_takes_company_ever_stops() {
+        for (world, _, site, _, ride) in rides() {
+            for now in hours(world) {
+                let pace = dist(site.creature(ride.which, now), site.creature(ride.which, now + 1000.0));
+                assert!(pace > 0.1, "{} {}: {pace} m/s at {:?}", world.id, ride.which, site.creature(ride.which, now));
             }
         }
     }
