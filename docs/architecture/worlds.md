@@ -78,6 +78,7 @@ A few things do not follow from the clock, because players change them: which be
 | `play(game, key, what, value)` | They pressed it. Both words come from a page, so check them again |
 | `tend(game)` | Go on with it: twice a second, and ten times while this answers true |
 | `marks(game, key)` | What has changed, for the page to draw |
+| `felt(game)` | The dials again, with what players have done about them. On Umbra an ending calls the sun back early. The page and the rules for moments read this one |
 
 These are a `match`, not function pointers, because Rattle proves that the server never panics, and it cannot see through a pointer in a `static`.
 
@@ -144,6 +145,7 @@ The server decides everything. The page only draws, so a world may look like any
 - `creatures`, `source`, `camp`, and `finishes`, if the plain ones will not do
 - `pictures` for the files in `public/surfaces/` that it is covered in. The world waits for them, and lets go of them when nobody is there
 - `gaze` for where whoever has just come through the ring is turned to look
+- `under` for how far below `height` the loose ground lies, where `build` has laid something else to walk on, such as steps
 - `build(stage)` for anything else. What it returns runs for every frame
 
 These files hold what worlds share, so a new one starts with it:
@@ -165,6 +167,8 @@ These files hold what worlds share, so a new one starts with it:
 | `vista.ts` | What is far off: mountain ranges, clouds, and still water that mirrors a sky |
 
 A `Finish` is how native snakes look. It lies over a snake's own colors and never hides its pattern. Every snake keeps its rattle, and it can always be seen and heard.
+
+A scene has sounds, too. `stage.sound` has `tone` and `rustle` for small ones. `play` takes samples that were worked out before, with a place from left to right and a moment to begin, which is what an instrument needs. `hush` makes the music step back for some seconds. `umbra/band.ts` builds a whole band on these.
 
 Four things to keep in mind:
 
@@ -236,6 +240,7 @@ crowd.draw(now);
 
 - **Lines:** `overland` lies on the ground, and winds up at a stop marked `coil`. `way.rests` says how far along the head is then. `climb` goes round a trunk, and `through` goes through the air. `join` puts them one after another.
 - **Bearing:** `neck` and `tail` are how high it holds its head and its rattle. `looks` is a point it looks at. `rattles`, `glow`, `gape`, `flat` and `winds` do what they say.
+- **Light in a rattle:** `shine` gives it a color of its own, in rings, so that the segments can be counted, and `glow` says how much there is. `also` adds a few lines to the shader. `bent` is for a rattle that grew crooked, and `rattle(i,out)` says where one is.
 - Whoever is not `put` in a frame is not there. The closest few are drawn in full, and `head(i,out)` says where a head is, for a sound or a light.
 
 For the one that everybody looks at, `star(stage,look,meters)` builds the same snake as those on the trail, and `play(doing,now)` gives it the same orders as `crowd.put`. A snake that somebody can hold is built with `createTrailSnake` in `snake.ts`.

@@ -152,6 +152,8 @@ export interface Doing {
   glow?: number;
   /** Spread flat, as those are that glide, from 0 to 1. */
   flat?: number;
+  /** Its rattle once grew crooked: how far each ring stands beside the last. */
+  bent?: number;
 }
 
 export interface Parade {
@@ -161,6 +163,8 @@ export interface Parade {
   draw(now: Pick<Now,"camera" | "time">): void;
   /** Where the head of this one is, as it was last put. */
   head(which: number,out: THREE.Vector3): THREE.Vector3;
+  /** And where its rattle begins. */
+  rattle(which: number,out: THREE.Vector3): THREE.Vector3;
   /** Its length in meters. */
   long(which: number): number;
 }
@@ -226,7 +230,16 @@ export function bear({points,ups,ahead,up}: Posture,{way,at,winds=1,neck=0,tail=
  * Room for these snakes. `middle` is about where they will be: far from the
  * middle of the world, a graphics card can no longer tell a millimeter.
  */
-export function parade({group,phone}: Pick<Stage,"group" | "phone">,looks: readonly Traits[],{middle,size=2.4,near=phone ? 5 : 14}: { middle: { x: number; z: number }; size?: number; near?: number }): Parade {
+export function parade({group,phone}: Pick<Stage,"group" | "phone">,looks: readonly Traits[],{middle,size=2.4,near=phone ? 5 : 14,shine,also}: {
+  middle: { x: number; z: number };
+  size?: number;
+  /** How many are drawn in full. */
+  near?: number;
+  /** The color of the light in their rattles, where it has a color of its own. */
+  shine?: number;
+  /** Anything more for their shader. */
+  also?: (shader: Shader) => void;
+}): Parade {
   const most=looks.length, cells=new Float32Array(4*ROW*most), spines=new THREE.DataTexture(cells,ROW,most,THREE.RGBAFormat,THREE.FloatType);
   const write=(row: number,column: number,x: number,y: number,z: number,w: number)=>{ const i=4*(row*ROW+column); cells[i]=x; cells[i+1]=y; cells[i+2]=z; cells[i+3]=w; };
   const sizes=looks.map((look,row)=>{
@@ -234,7 +247,7 @@ export function parade({group,phone}: Pick<Stage,"group" | "phone">,looks: reado
     [body,mark,edge,belly,rattle].forEach(({r,g,b},k)=>write(row,2*POINTS+2+k,r,g,b,[own*LONG,Math.max(0,PATTERNS.indexOf(look.pattern ?? "")),speck(seed,9),ringCount(look),stout][k]!));
     return own;
   });
-  const uniforms={spines:{value:spines},time:{value:0}}, skin=scaly(uniforms), shade=shadowOf(uniforms), root=new THREE.Group();
+  const uniforms={spines:{value:spines},time:{value:0},shine:{value:new THREE.Color(shine ?? 0)},own:{value:shine===undefined ? 1 : 0}}, skin=scaly(uniforms,also), shade=shadowOf(uniforms), root=new THREE.Group();
   root.position.set(middle.x,0,middle.z);
   group.add(root);
   const crowds=[{shape:serpent(44,10,true),room:Math.min(near,most)},{shape:serpent(26,5,false),room:most}].map(({shape,room},far)=>{
@@ -253,19 +266,21 @@ export function parade({group,phone}: Pick<Stage,"group" | "phone">,looks: reado
   const spot=new THREE.Vector3(), posture=makePosture();
 
   function put(row: number,doing: Doing) {
-    const own=sizes[row]!, stout=cells[4*(row*ROW+2*POINTS+6)+3]!, {gape=0,rattles=0,glow=0,flat=0}=doing;
+    const own=sizes[row]!, stout=cells[4*(row*ROW+2*POINTS+6)+3]!, {gape=0,rattles=0,glow=0,flat=0,bent=0}=doing;
     bear(posture,doing,own*LONG,stout,row);
     posture.points.forEach(({x,y,z},j)=>write(row,j,x-middle.x,y,z-middle.z,flat));
     posture.ups.forEach(({x,y,z},j)=>write(row,POINTS+j,x,y,z,0));
     write(row,2*POINTS,posture.ahead.x,posture.ahead.y,posture.ahead.z,gape);
     write(row,2*POINTS+1,posture.up.x,posture.up.y,posture.up.z,glow);
     cells[4*(row*ROW+2*POINTS+7)]=rattles;
+    cells[4*(row*ROW+2*POINTS+7)+1]=bent;
     if (!here.includes(row)) here.push(row);
   }
 
   return {
     put,
     head:(row,out)=>out.fromArray(cells,4*row*ROW).add(root.position),
+    rattle:(row,out)=>out.fromArray(cells,4*(row*ROW+POINTS-1)).add(root.position),
     long:row=>sizes[row]!*LONG,
     draw({camera,time}) {
       root.visible=here.length>0;
@@ -405,7 +420,7 @@ const POSE=`
       if (part.y>rings-.5) { spot=at; facing=up; return; }
       back=normalize(back+up*(.12+.5*shake)); up=normalize(up-back*dot(up,back));
       vec3 side=cross(back,up); float from=STARTS[int(rings)-1]-STARTS[int(part.y)];
-      float swing=shake*.5*sin(time*61.+seed*40.)*(1.+.1*from);
+      float swing=shake*.5*sin(time*61.+seed*40.)*(1.+.1*from)+cell(${2*POINTS+7}).y*from;
       spot=at+(side*(position.x+swing*(1.+.35*from))+up*position.y+back*(from-position.z))*unit;
       facing=normalize(side*normal.x+up*normal.y);
     } else {
@@ -423,7 +438,8 @@ const POSE=`
     }
   }`;
 
-function scaly(uniforms: Record<string, { value: unknown }>) {
+type Shader=THREE.WebGLProgramParametersWithUniforms;
+function scaly(uniforms: Record<string, { value: unknown }>,also?: (shader: Shader) => void) {
   const skin=new THREE.MeshStandardMaterial({roughness:.62});
   skin.onBeforeCompile=shader=>{
     Object.assign(shader.uniforms,uniforms);
@@ -434,6 +450,7 @@ function scaly(uniforms: Record<string, { value: unknown }>) {
       vBody=cell(${2*POINTS+2}); vMark=cell(${2*POINTS+3}); vEdge=cell(${2*POINTS+4}); vBelly=cell(${2*POINTS+5}); vHorn=cell(${2*POINTS+6}); vGlow=vec2(cell(${2*POINTS+1}).w,0.);`)
       .replace("#include <begin_vertex>","vec3 transformed=spot;");
     shader.fragmentShader=`
+      uniform vec3 shine; uniform float own;
       varying vec3 vAt; varying vec2 vPart; flat varying vec4 vBody,vMark,vEdge,vBelly,vHorn; flat varying vec2 vGlow;
       float roll(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7))+vEdge.w*43.)*43758.5); }
       // How far this point is outside a marking, in cells. \`along\` goes from the neck to the tail, \`a\` round the body from the spine.
@@ -482,12 +499,18 @@ function scaly(uniforms: Record<string, { value: unknown }>) {
       } else if (vPart.x<4.5) {
         float n=fract(vPart.y*.37+vEdge.w),z=fract(-vAt.z);
         diffuseColor.rgb=vHorn.rgb*(.8+.4*n)*mix(1.,.35,smoothstep(.16,0.,-vAt.z))*mix(1.,.7,smoothstep(.45,1.,-vAt.z));
-        lit=vHorn.rgb*vGlow.x*vec3(1.3,1.1,.8);
+        lit=vHorn.rgb*vGlow.x*vec3(1.3,1.1,.8)*own;
+        // A light of its own shines out of each ring, and not between them, so that they can be counted.
+        float ringed=smoothstep(.03,.3,-vAt.z)*smoothstep(1.05,.6,-vAt.z);
+        lit+=shine*vGlow.x*(.1+.9*ringed);
       } else diffuseColor.rgb=vec3(.05,.01,.012);`)
       .replace("#include <roughnessmap_fragment>","float roughnessFactor=mix(roughness,.12,wet);")
-      .replace("#include <emissivemap_fragment>","totalEmissiveRadiance+=lit;");
+      .replace("#include <emissivemap_fragment>","#include <emissivemap_fragment>\n      totalEmissiveRadiance+=lit;");
+    also?.(shader);
   };
   skin.side=THREE.DoubleSide;
+  // What looks different needs a program of its own.
+  skin.customProgramCacheKey=()=>"scaly"+(also ?? "");
   return skin;
 }
 

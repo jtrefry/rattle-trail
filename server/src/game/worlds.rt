@@ -173,6 +173,7 @@ pub enum Site {
 #[derive(Default)]
 pub struct Kept {
     pub gray: gray::Kept,
+    pub umbra: umbra::Kept,
 }
 
 /// One thing that players changed, for the page to draw.
@@ -320,6 +321,14 @@ impl Site {
         }
     }
 
+    /// The same numbers, with what players have done about them.
+    pub fn felt(self, game: &Game) -> Vec<f64> {
+        match self {
+            Site::Umbra => umbra::felt(&game.kept.umbra, game.now),
+            _ => self.dials(game.now),
+        }
+    }
+
     /// Whether a source of air has filled again since it was `used`.
     pub fn full(self, source: usize, used: f64, now: f64) -> bool {
         match self {
@@ -381,6 +390,7 @@ impl Site {
     pub fn tend(self, game: &mut Game) -> bool {
         match self {
             Site::Plume => glide::tend(game, self),
+            Site::Umbra => umbra::tend(game),
             _ => false,
         }
     }
@@ -390,6 +400,7 @@ impl Site {
         match self {
             Site::Gray => gray::marks(game),
             Site::Hither => hither::marks(game, key),
+            Site::Umbra => umbra::marks(game),
             _ => Vec::new(),
         }
     }

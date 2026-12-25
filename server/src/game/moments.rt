@@ -315,7 +315,7 @@ impl Game {
             When::Phase(from, to) => between(world.phase(self.now), from, to),
             When::Dial(which, from, to) => world
                 .site()
-                .and_then(|site| site.dials(self.now).get(which).copied())
+                .and_then(|site| site.felt(self).get(which).copied())
                 .map_or(false, |value| between(value, from, to)),
             When::After(id) => player.knows(&format!("{}/{id}", world.id)),
             When::During(id) => {
@@ -856,7 +856,7 @@ mod tests {
     }
 
     /// Worlds whose words still say more than a player can see.
-    const TOLD: [&str; 10] = ["valley", "old-mine", "juniper", "vesper", "plume", "thaw", "umbra", "hither", "yon", "hall"];
+    const TOLD: [&str; 9] = ["valley", "old-mine", "juniper", "vesper", "plume", "thaw", "hither", "yon", "hall"];
     /// Words for something that happens, and not for something that is there.
     const HAPPENING: [&str; 39] = [
         "opens", "open,", "begins", "begin", "falls", "looks up", "rolls", "wakes", "blows", "stands up", "lets go", "comes up", "comes down",

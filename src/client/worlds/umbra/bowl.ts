@@ -8,18 +8,23 @@ import * as THREE from "three";
 import { hills, noise, rise } from "../painter.ts";
 import type { Air, Stage } from "../painter.ts";
 import { faceted, put, rock } from "../props.ts";
-import { clad, X } from "./waves.ts";
+import { clad, noted, X } from "./waves.ts";
 
 /** The one bare rock, in the middle. */
 export const ROCK={x:X+300.75,z:60.75};
 /** The rock's flat top: how high, and how far out. */
 const TOP=.62, WIDE=1.15;
 /** As on the server: how far out the first row sits, and how far it is from one row to the next. */
-const FIRST=6.3, ROW=2.9, ROWS=4;
+const FIRST=6.3, ROW=2.9;
+export const ROWS=4, SEATS_IN=[12,17,22,27];
+/** How far out the middle of a row is. */
+export const rowAt=(row: number)=>FIRST+ROW*row;
 /** How high each step is, and how far in front of its seats. */
 const STEP=.54, EDGE=1.35;
 /** The way in is from the north: half as wide as this, in radians. */
 const DOOR=.42;
+/** Seats go this far round to each side. South is 0. */
+export const FULL=Math.PI-DOOR;
 /** Where the stone ends and the ground begins, how high it is there, and at the rim. */
 const STONE=21.6, LAST=ROWS*STEP+.3, RIM=3.5;
 /** A hollow, and how deep it is. */
@@ -69,6 +74,8 @@ export const under=(x: number,z: number)=>1.1*(1-rise(18.6,20.9,Math.hypot(x-ROC
 
 /** Which way its middle is, half its length in radians, and how far from the rock its foot is. As on the server. */
 const SHELL={middle:-.62,half:1.6,foot:22.4,high:8.4};
+/** Cracks at the foot of it, from which they come: which way each is. */
+export const CRACKS=Array.from({length:9},(_,i)=>SHELL.middle+SHELL.half*.82*(i/4-1));
 /** How high it is at a point along it, from -1 to 1. It comes down in broken steps at both ends. */
 function crest(along: number) {
   const end=1-Math.abs(along), n=along*9;
@@ -77,7 +84,7 @@ function crest(along: number) {
 
 /** Rain has never fallen here, but breath has run down it for longer than there have been snakes. */
 function shell(height: Stage["height"]) {
-  const long=150, up=18, spots: number[]=[], ways: number[]=[], shades: number[]=[], faces: number[]=[], shade=new THREE.Color();
+  const long=210, up=18, spots: number[]=[], ways: number[]=[], shades: number[]=[], faces: number[]=[], shade=new THREE.Color();
   for (let i=0;i<=long;i++) {
     const along=2*i/long-1, turn=SHELL.middle+SHELL.half*along, tall=crest(along);
     for (let j=0;j<=up;j++) {
@@ -87,13 +94,15 @@ function shell(height: Stage["height"]) {
       let y=tall*(face**1.12)*(1-back**2.1)+.35*Math.sin(Math.PI*Math.min(1,back*2.2));
       const arc=turn*24, flute=.55*noise(arc*.42,y*.07+4)+.24*noise(arc*1.25,y*.16)+.12*noise(arc*2.7,y*.5);
       away+=flute*rise(0,.15,face)*(1-.5*back)*Math.min(1,tall/2);
+      const crack=j<12 ? Math.max(...CRACKS.map(one=>Math.exp(-(((turn-one)*22.4/.5)**2))))*(1-rise(.12,.26,face)) : 0;
+      away+=1.9*crack;
       y+=.16*noise(arc*.9,j)*face;
       const x=ROCK.x+away*Math.sin(turn), z=ROCK.z+away*Math.cos(turn), low=height(x,z);
       spots.push(x,j===up ? low-.5 : low-.25*(1-rise(0,.1,face))+y,z);
       ways.push(arc/6.5,y/6.5+(back ? back*.8 : 0));
       // Pale where the wind has been, dark in long streaks where something ran down, and dark at the foot.
       const streak=rise(.08,.5,noise(arc*.8+9,y*.045))*rise(.15,.9,face+back);
-      shade.setRGB(1.02,.98,1.04).multiplyScalar((.52+.5*rise(0,.32,face))*(1-.42*streak)*(1+.12*noise(arc*.3,y*.4)));
+      shade.setRGB(1.02,.98,1.04).multiplyScalar((1-.93*Math.min(1,1.5*crack))*(.52+.5*rise(0,.32,face))*(1-.42*streak)*(1+.12*noise(arc*.3,y*.4)));
       shades.push(shade.r,shade.g,shade.b);
       if (i<long && j<up) { const a=i*(up+1)+j, b=a+up+1; faces.push(a,a+1,b, b,a+1,b+1); }
     }
@@ -141,9 +150,9 @@ function pieces() {
 const range=(count: number)=>Array.from({length:count},(_,i)=>i);
 
 function steps(phone: boolean) {
-  const all=pieces(), full=Math.PI-DOOR;
+  const all=pieces(), full=FULL;
   // The floor, and the way in, and the walk behind the last row.
-  all.sheet([WIDE+.02,1.6,2.4,3.3,4.1,tread(0)-.1].map(away=>range(41).map(i=>all.corner(away,Math.PI*(i/20-1),{shine:.35*rise(1.3,3,away),dark:.62+.38*rise(1.2,2.4,away)}))));
+  all.sheet([.01,1,1.6,2.4,3.3,4.1,tread(0)-.1].map(away=>range(41).map(i=>all.corner(away,Math.PI*(i/20-1),{...away<WIDE ? {y:0,way:[0,1,0] as [number, number, number]} : {},shine:.35*rise(1.3,3,away),dark:.62+.38*rise(1.2,2.4,away)}))));
   const door=range(ROWS).flatMap(row=>[-.13,.1,.75,1.4,2.1].map(by=>tread(row)+by)).concat(tread(ROWS)-.13);
   all.sheet(door.map(away=>range(13).map(i=>all.corner(away,Math.PI+DOOR*(i/6-1),{shine:.3*(1-Math.abs(i/6-1))}))));
   all.sheet([tread(ROWS)-.15,18,19.6,21,STONE+.5].map((away,k)=>range(73).map(i=>all.corner(away,Math.PI*(i/36-1),{down:k===4 ? .55 : k ? 0 : .02}))));
@@ -199,18 +208,19 @@ const polished=({top,low}: Air)=>(shader: THREE.WebGLProgramParametersWithUnifor
 };
 
 /** Build the place where it is. The server says where the hollows are. */
-export function buildBowl({realm,group,height,phone,air}: Stage): Seat[] {
+export function buildBowl({realm,group,height,phone,air}: Stage): { seats: Seat[]; rock: THREE.MeshStandardMaterial } {
   const at=realm.things.find(({kind})=>kind==="hollow")?.at ?? [];
   seats=at.map(([x,z])=>({x,z,turn:Math.atan2(x-ROCK.x,z-ROCK.z),away:Math.hypot(x-ROCK.x,z-ROCK.z)}));
-  const floor=put(group,steps(phone),clad("umbra-seat",{vertexColors:true,roughness:.92},1.3,polished(air)));
+  const floor=put(group,steps(phone),clad("umbra-seat",{vertexColors:true,roughness:.92},1.3,shader=>{ polished(air)(shader); noted(shader); }));
   floor.castShadow=false;
-  put(group,shell(height),clad("umbra-cliff",{vertexColors:true,side:THREE.DoubleSide,roughness:.86},1.2));
+  put(group,shell(height),clad("umbra-cliff",{vertexColors:true,side:THREE.DoubleSide,roughness:.86},1.2,noted));
   // Nobody has ever sat on this one. Its edges are as sharp as the day it broke.
-  const bare=put(group,rock(1.5,37,{color:0xd8cede,top:0xffffff,cut:.95,detail:4}),clad("umbra-cliff",{vertexColors:true,emissive:0x2a2430},1.6),ROCK.x,0,ROCK.z), spots=bare.geometry.attributes.position!;
+  const warm=clad("umbra-cliff",{vertexColors:true,emissive:0x7a3c1c,emissiveIntensity:0},1.6);
+  const bare=put(group,rock(1.5,37,{color:0xd8cede,top:0xffffff,cut:.95,detail:4}),warm,ROCK.x,0,ROCK.z), spots=bare.geometry.attributes.position!;
   for (let i=0;i<spots.count;i++) spots.setXYZ(i,spots.getX(i),Math.min(TOP+.05*hills(spots.getX(i)*2,spots.getZ(i)*2),spots.getY(i)*.95+.1),spots.getZ(i));
   bare.geometry.computeVertexNormals();
   const ways=new Float32Array(2*spots.count);
   for (let i=0;i<spots.count;i++) ways.set([(spots.getX(i)+.6*spots.getY(i))/2.6,(spots.getZ(i)+spots.getY(i))/2.6],2*i);
   bare.geometry.setAttribute("uv",new THREE.BufferAttribute(ways,2));
-  return seats;
+  return {seats,rock:warm};
 }

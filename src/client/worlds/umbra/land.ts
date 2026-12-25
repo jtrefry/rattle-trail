@@ -7,8 +7,9 @@ import * as THREE from "three";
 import { blades, leaves } from "../cover.ts";
 import { hills, noise, rise, speck } from "../painter.ts";
 import type { Cover, Model } from "../painter.ts";
-import { crystal, faceted, foliage, limb, put, rock } from "../props.ts";
+import { faceted, foliage, limb, put, rock } from "../props.ts";
 import { ROCK } from "./bowl.ts";
+import { clear, glinting, shards, splinter } from "./glass.ts";
 import { echoes, heard, QUIET, X } from "./waves.ts";
 
 const TWO=THREE.DoubleSide;
@@ -88,17 +89,6 @@ const cushion=(seed: number): Model=>model(one=>{
   for (let i=0;i<4;i++) put(one,foliage(.36-.06*i,i+seed*9,0x1c3a35,i%2 ? 0x64917c : 0x8c9c68,{flat:.6,cards:22,long:.16}),paint({side:TWO,roughness:1},.3),.42*Math.sin(i*2.4+seed),.05,.42*Math.cos(i*2.4+seed)).castShadow=false;
 });
 
-/** Glass that rings. Each one is cut to a note. */
-export function shards(wide: number,root: number,tip: number,seed: number,count=8): THREE.Group {
-  const one=new THREE.Group(), glass=paint({roughness:.1,emissive:0x1b2560,emissiveIntensity:.6},2.2);
-  for (let i=0;i<count;i++) {
-    const tall=(i ? .4 : 1.6)+1.2*speck(i,seed+61), turn=i*2.4+seed, away=i ? wide*(.7+.7*speck(i,seed)) : 0;
-    put(one,crystal(wide*(i ? .2+.14*speck(i,seed+3) : .36),tall,root,tip),glass,away*Math.sin(turn),-.05,away*Math.cos(turn)).rotation.set(i ? .55*Math.cos(turn) : 0,i,i ? -.55*Math.sin(turn) : 0);
-  }
-  put(one,rock(wide*1.15,seed+20,{color:0x4a4668,top:0x8a86b0,detail:2}),paint(),0,-.08,0).scale.y=.45;
-  return one;
-}
-
 const stone=(seed: number): Model=>model(one=>{
   const look=paint(), [wide,high]=([[1,.8],[1.4,.55],[.7,1.25]] as const)[seed-1]!;
   put(one,rock(.9,seed*7+2,{color:0x6a6280,top:0xb4a8bc,cut:.7,detail:3}),look,0,.28,0).scale.set(wide,high,1);
@@ -146,7 +136,7 @@ export const plants: Record<string, Model | Model[]>={
   "ear-tree":[earTree(1),earTree(2),earTree(3)],
   "moss-tree":[mossTree(1),mossTree(2)],
   moss:[cushion(1),cushion(4)],
-  shard:[()=>shards(.42,0x2f3c98,0xd8e4ff,1),()=>shards(.36,0x5a3c98,0xf0d8ff,4,6),()=>shards(.5,0x2c6a90,0xd0fff4,7,10)],
+  shard:[()=>shards(clear(),.42,1),()=>shards(clear(),.34,4,6,1.25),()=>shards(clear(),.5,7,9,.85)],
   stone:[stone(1),stone(2),stone(3)],
   column:[column(1),column(4),column(9)],
   lamplighter:[lamplighter(1),lamplighter(2),lamplighter(3)],
@@ -180,7 +170,7 @@ export function cover(): Cover[] {
   const crust=(seed: number,dark: number,bright: number): Model=>many(add=>{ add(leaves({count:7,long:.2,wide:.17,rise:.05,belly:.7,root:dark,tip:bright,seed})); add(leaves({count:5,long:.12,wide:.12,rise:.2,belly:.6,root:dark,tip:bright,seed:seed+1}).translate(.02,.015,0)); });
   const star=(seed: number,dark: number,bright: number): Model=>small(blades({count:11,tall:.11,wide:.035,spread:.2,lean:.6,root:dark,tip:bright,seed}));
   const pebbles=(seed: number): Model=>many(add=>{ for (let i=0;i<3;i++) add(rock(.12-.025*i,seed+i,{color:0x6a6280,top:0xb8acc0,detail:i ? 0 : 1}).translate(.19*Math.sin(i*2.1+seed),.02,.19*Math.cos(i*2.1+seed))); });
-  const splinters=(seed: number,root: number,tip: number): Model=>many(add=>{ for (let i=0;i<4;i++) { const turn=i*2.4+seed; add(crystal(.03+.02*speck(i,seed),.16+.24*speck(i,seed+1),root,tip).rotateX(.5*Math.cos(turn)).rotateZ(-.5*Math.sin(turn)).translate(.07*Math.sin(turn),0,.07*Math.cos(turn))); } });
+  const splinters=(seed: number,root: number,tip: number): Model=>many(add=>{ for (let i=0;i<4;i++) { const turn=i*2.4+seed; add(splinter(.03+.025*speck(i,seed),.16+.26*speck(i,seed+1),seed*9+i,root,tip).rotateX(.5*Math.cos(turn)).rotateZ(-.5*Math.sin(turn)).translate(.07*Math.sin(turn),0,.07*Math.cos(turn))); } });
   const buds=(seed: number,color: number): Model=>many(add=>{ for (let i=0;i<5;i++) { const turn=i*2.4+seed, out=.05+.1*speck(i,seed), tall=.1+.24*speck(i,seed+1), x=out*Math.sin(turn), z=out*Math.cos(turn); add(blades({count:1,tall,wide:.014,spread:0,lean:.02,root:0x2c3a50,tip:color,seed:1}).translate(x,0,z)); add(new THREE.OctahedronGeometry(.026,0).translate(x,tall,z),color); } });
   const patch=(x: number,z: number,wide: number,shift: number)=>noise(x/wide+shift,z/wide);
   return [
@@ -189,7 +179,7 @@ export function cover(): Cover[] {
     {models:[fans(2,0x6a2f40,0xe89080),fans(5,0x3a4a70,0x90b8e0)],also:loud,apart:1.6,reach:30,sizes:[.7,2.2],where:(x,z,trail)=>.7*plain(x,z)*walked(trail)*rise(0,.45,patch(x,z,10,-20))},
     {models:[crust(1,0x6a5e3c,0xc4b27c),crust(4,0x5a5074,0xa8a0c8),crust(7,0x5e4440,0xb88c78)],also:loud,apart:1.05,reach:24,sizes:[.5,1.7],where:(x,z,trail)=>.65*plain(x,z)*rise(.7,2,trail)*rise(-.3,.4,hills(x/21+40,z/21,3))},
     {models:[pebbles(1),pebbles(6)],also:loud,apart:1.15,reach:22,sizes:[.5,1.9],where:(x,z,trail)=>.5*land(x,z)*(1-quiet(x,z))*rise(.6,1.2,trail)},
-    {models:[splinters(1,0x2f3c98,0xd8e4ff),splinters(4,0x5a3c98,0xf0d8ff)],also:loud,apart:.8,reach:28,sizes:[.6,2],where:(x,z,trail)=>.9*glassy(x,z)*walked(trail)+.12*plain(x,z)*walked(trail)*rise(.2,.5,patch(x,z,7,80))},
+    {models:[splinters(1,0x5a648c,0xf4f8ff),splinters(4,0x6a5a8c,0xfaf0ff)],also:shader=>{ loud(shader); glinting(shader); },apart:1.15,reach:28,sizes:[.6,2],where:(x,z,trail)=>.9*glassy(x,z)*walked(trail)+.12*plain(x,z)*walked(trail)*rise(.2,.5,patch(x,z,7,80))},
     {models:[star(12,0x1c3a35,0x6c9a84),star(15,0x26443a,0x94a870),star(18,0x20403e,0x5c9088),fans(9,0x1c3a35,0x7ca890)],also:dull,apart:.62,reach:24,sizes:[.7,2.2],where:(x,z,trail)=>.9*quiet(x,z)*rise(.7,1.8,trail)},
     // These have a light of their own, and stand wherever the water is near.
     {models:[buds(1,0x58e0c0),buds(4,0x7098ff),buds(7,0xc080ff)],also:lit,apart:.8,reach:34,sway:.2,sizes:[.8,2],where:(x,z,trail)=>.85*shore(x,z)+.3*plain(x,z)*walked(trail)*rise(.15,.5,patch(x,z,9,55))},

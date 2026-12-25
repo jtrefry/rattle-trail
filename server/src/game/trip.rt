@@ -596,7 +596,7 @@ impl Game {
             let list: Vec<String> = list.iter().map(|value| (round(value * 1000.0) / 1000.0).to_string()).collect();
             array(&list)
         };
-        there.raw("dials", &numbers(site.dials(self.now)));
+        there.raw("dials", &numbers(site.felt(self)));
         let creatures: Vec<String> =
             (0..far.creatures.len()).map(|i| (site.creature(i, self.now), site.high(i, self.now))).map(|(at, up)| numbers(vec![at.x, at.z, up])).collect();
         there.raw("creatures", &array(&creatures));

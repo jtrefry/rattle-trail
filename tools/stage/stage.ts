@@ -33,7 +33,7 @@ sun.shadow.mapSize.set(2048,2048);
 Object.assign(sun.shadow.camera,{near:1,far:70,left:-22,right:22,top:22,bottom:-22});
 sun.shadow.bias=-.0008;
 scene.add(sun,sun.target,ambient,lamp);
-const far=createFar({scene,sun,ambient,lamp,renderer},{tone() {},rustle() {}},false);
+const far=createFar({scene,sun,ambient,lamp,renderer},{tone() {},rustle() {},shake() {},play() {},hush() {}},false);
 const lying: {animal: TrailAnimal, x: number, z: number}[]=[];
 const focus=new THREE.Vector3(), way=new THREE.Vector3();
 
@@ -61,6 +61,7 @@ const stage={
     camera.updateProjectionMatrix();
     for (let i=0;i<frames;i++) {
       far.enter(you(now,x,z));
+      far.move(you(now,x,z),1/60);
       focus.set(x,(underfoot.height?.(x,z) ?? 0)+up,z);
       camera.position.copy(focus);
       camera.lookAt(way.set(Math.sin(turn)*Math.cos(tilt),Math.sin(tilt),-Math.cos(turn)*Math.cos(tilt)).add(focus));

@@ -210,7 +210,12 @@ export interface Sound {
   rustle(seconds: number, loud: number, pitch: number, delay?: number): void;
   /** One shake of a rattle. `side` is from -1 on the left to 1 on the right, and `speed` is 1 for a grown snake. */
   shake(loud: number, side?: number, speed?: number): void;
+  /** Play samples that were worked out before, `WORKED_RATE` to the second and no larger than 1. `pan` is from -1 on the left to 1. */
+  play(samples: Float32Array<ArrayBuffer>, loud: number, pan?: number, delay?: number, rate?: number): void;
+  /** The music steps back for this long. */
+  hush(seconds: number): void;
 }
+export const WORKED_RATE=24000;
 
 /** What a scene asks of somebody who is drawn: a player by their id, or `extra`, who is there and is not on the list of players. */
 export interface Cue {

@@ -4,11 +4,15 @@ Listen before you look. A striped giant hangs in the east, and once in every tur
 
 - `waves.ts`: sound that you can see. Start here: `cry` makes a sound, and `heard` is a surface that shows it.
 - `sky.ts`: the giant, the sun that goes behind it, three moons that hum, a galaxy for whoever waits, and a pond that holds all of it.
-- `land.ts`: trees that listen, moss that eats sound, and shards that keep it.
+- `land.ts`: trees that listen, and moss that eats sound. `glass.ts` has the shards that keep it, and give it back later.
 - `index.ts`: the ground, the light, and everything that stands in it.
-- `concert.ts`: what the snakes do in the dark, and where they always stop.
+- `bowl.ts`: the Concert Ground, worn smooth by a thousand years of the same seats.
+- `score.ts`: the Long Piece, note by note, and the two notes that are never played. `band.ts` has the instruments, all worked out from numbers.
+- `concert.ts`: who sits where, what they do in the dark, where they always stop, and how it ends.
+- `chalk.ts`: the reviews on their slates, and the program.
+- `moments.ts`: the smaller things that happen, each while everybody there watches.
 - `life.ts`: Tappers, a Hush, the vents, Nearly the Mock, and the glow in every rattle.
 - `finds.ts`: six small things to bring home.
-- `server/src/game/worlds/umbra.rt`: what is true here. Start there at `shade` and `breath`.
+- `server/src/game/worlds/umbra.rt`: what is true here. Start there at `shade` and `breath`. `umbra/concert.rt` has the rules of the concert.
 
 Something in it is hidden. If you cannot see it, you are being too quiet.

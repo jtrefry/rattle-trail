@@ -9,6 +9,7 @@ import { rise } from "../painter.ts";
 import type { Now, Stage } from "../painter.ts";
 import { grained } from "../props.ts";
 import { surface } from "../surfaces.ts";
+import { ears, play } from "./band.ts";
 
 /** The server's middle of Umbra. */
 export const X=15000;
@@ -22,7 +23,8 @@ export const shade=({there}: Now)=>there.dials[0] ?? 0;
 /** Seconds since this turn began: the same for everybody, and it never stands still. */
 export const clock=({there}: Now)=>there.phase*TURN;
 
-export type Voice = "step" | "clap" | "tap" | "vent" | "giant" | "none";
+/** What made it. An `echo` is only a sound coming back, so nothing here catches it again. */
+export type Voice = "step" | "clap" | "tap" | "vent" | "giant" | "echo" | "none";
 export interface Cry {
   x: number;
   z: number;
@@ -31,11 +33,13 @@ export interface Cry {
   /** How bright it is. A clap is 1. */
   loud: number;
   voice: Voice;
+  /** How many seconds it shows, if that does not follow from its reach. */
+  lasts?: number;
 }
 
 const waiting: Cry[]=[];
 /** Make a sound. By day it is only heard. */
-export const cry=(x: number,z: number,reach: number,loud: number,voice: Voice="none")=>{ waiting.push({x,z,reach,loud,voice}); };
+export const cry=(x: number,z: number,reach: number,loud: number,voice: Voice="none",lasts?: number)=>{ waiting.push({x,z,reach,loud,voice,lasts}); };
 
 // ---- Surfaces that show a sound as it passes ----
 
@@ -87,6 +91,35 @@ export function clad(picture: string,extras: THREE.MeshStandardMaterialParameter
   return look;
 }
 
+// ---- The light of the music ----
+
+/** As many notes as send out a ring at once, and where each of them is, measured from the bare rock. */
+export const NOTES=15;
+export const notes={
+  /** East, south, how far it has come, and how strong it is. */
+  at:{value:Array.from({length:NOTES},()=>new THREE.Vector4())},
+  tint:{value:Array.from({length:NOTES},()=>new THREE.Color())},
+  dark:{value:0},
+  /** Phones show fewer. */
+  many:{value:NOTES},
+};
+/** Stone on which every note shows, as rain does on water. Where two rings meet, it is brighter, and that makes patterns. */
+export function noted(shader: THREE.WebGLProgramParametersWithUniforms) {
+  Object.assign(shader.uniforms,{noteAt:notes.at,noteTint:notes.tint,noteDark:notes.dark,noteMany:notes.many});
+  shader.vertexShader="varying vec3 fromRock;\n"+shader.vertexShader.replace("#include <begin_vertex>",`#include <begin_vertex>\nfromRock=position-vec3(${(X+300.75).toFixed(2)},1.,60.75);`);
+  shader.fragmentShader=`varying vec3 fromRock;uniform vec4 noteAt[${NOTES}];uniform vec3 noteTint[${NOTES}];uniform float noteDark;uniform int noteMany;\n`
+    +shader.fragmentShader.replace("#include <emissivemap_fragment>",`#include <emissivemap_fragment>
+    if (noteDark>.02) {
+      vec3 glow=vec3(0.);float all=0.;
+      for (int i=0;i<${NOTES} && i<noteMany;i++) {
+        float d=length(vec3(fromRock.xz-noteAt[i].xy,fromRock.y*.8).xzy)-noteAt[i].z;
+        float ripple=noteAt[i].w*(exp(-d*d*9.)+.55*exp(-(d+1.1)*(d+1.1)*12.)+.3*exp(-(d+2.1)*(d+2.1)*14.));
+        glow+=noteTint[i]*ripple;all+=ripple;
+      }
+      totalEmissiveRadiance+=glow*(.35+1.1*all)*(.3+1.2*diffuseColor.rgb)*noteDark;
+    }`);
+}
+
 // ---- The rings ----
 
 interface Wave extends Cry {
@@ -136,24 +169,20 @@ export function makeWaves({group,height,sound}: Stage,also: (cry: Cry) => void) 
     spots.needsUpdate=true;
   }
 
-  function say({voice}: Cry,away: number) {
-    const near=Math.max(0,1-away/45);
-    if (!near) return;
-    if (voice==="clap") {
-      sound.rustle(.07,.16*near,1700);
-      // It comes back from the hills, twice.
-      sound.rustle(.1,.03*near,1300,.42);
-      sound.rustle(.12,.012*near,1000,.85);
-    }
-    if (voice==="tap") sound.tone(1150,.05,.02*near,"triangle",800);
-    if (voice==="vent") sound.rustle(2.6,.05*near,420);
-    if (voice==="giant") sound.tone(41,1.8,.12*near,"sine",37);
+  function say(one: Cry) {
+    const {voice,x}=one;
+    // With an echo of its own: the hills are a good way off.
+    if (voice==="clap") play("clap",Math.floor(3*Math.random()),1.4,one,{loud:.3,reach:60});
+    // Each tapper has a foot that sounds a little different.
+    if (voice==="tap") play("knock",[74,77,81][Math.abs(Math.round(x))%3]!,.2,one,{loud:.07,reach:48});
+    if (voice==="vent") sound.rustle(2.6,.05*Math.max(0,1-Math.hypot(x-ears.now!.focus.x,one.z-ears.now!.focus.z)/45),420);
+    if (voice==="giant") { play("hum",29,1.9,one,{loud:.3,reach:70}); play("rattle",41,1.1,one,{loud:.1,reach:50}); }
   }
 
   return (now: Now)=>{
-    const dark=shade(now), {camera,focus,dt,still}=now;
+    const dark=shade(now), {camera,dt,still}=now;
     for (const one of waiting.splice(0)) {
-      say(one,Math.hypot(one.x-focus.x,one.z-focus.z));
+      say(one);
       also(one);
       if (dark<.3) continue;
       const hushed=one.voice!=="none" && Math.hypot(one.x-QUIET.x,one.z-QUIET.z)<QUIET.wide;
@@ -161,7 +190,7 @@ export function makeWaves({group,height,sound}: Stage,also: (cry: Cry) => void) 
       const wave=waves.reduce((a,b)=>left(a)<left(b) ? a : b);
       if (left(wave)>one.loud) continue;
       const reach=one.reach*(hushed ? .3 : 1);
-      Object.assign(wave,one,{reach,age:0,lasts:.7+reach*.09});
+      Object.assign(wave,one,{reach,age:0,lasts:one.lasts ?? .7+reach*.09});
       wave.light.position.set(one.x,height(one.x,one.z)+1.7,one.z);
     }
     waves.forEach((wave,i)=>{

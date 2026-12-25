@@ -12,10 +12,23 @@ Status: a first draft is built, about half of this page. **All of this page gets
 - **Air:** the vents, which open their lids and breathe out once every 26 seconds, for nine seconds. The breath runs east as fast as a hiker walks. The high ground past the Concert Ground turns cold in the dark, and a coat answers it.
 - **Places:** the Organ, the Shard Field, the Quiet, the Concert Ground, and the Overlook, whose ring leads on to Hither.
 - **Lives:** the tappers and the hush, with three steps each. The rattlesnakes listen, and one of them is a giant.
-- **Things to read:** *The Critics*, in five pieces and an ending, six secrets, and somebody far off with a wrench.
+- **The story:** *The Critics*, in five pieces and an ending, six secrets, and somebody far off with a wrench. All of it can be seen and heard, and most of it needs no reading.
 - **To carry home:** six finds, which bring Nearly the Mock, and the spark and the venom for the pot.
 
 Still to build: everything else on this page.
+
+## How the concert goes
+
+These were decided while building it:
+
+- **The joke is in the music.** The Long Piece ends on the oldest knock in the world, *shave and a haircut*, and stops before *two bits*. Every rattle twitches twice on the two beats where the notes should be. Nobody has played them for a thousand years. Then somebody sighs, and they begin again.
+- **The last note belongs to the pupil,** the very young snake that practices in the Quiet. In the encore it has a place in the front row. Whoever met it knows the note, and has heard it go wrong.
+- **You can play a wrong note.** Standing up and walking about, or jumping, within 24 meters while they play, is heard. They stop, look at you for four seconds, and begin again from the beginning. It costs nothing else.
+- **In the encore the sun really comes back early,** for everybody on Umbra, and stays. Until it is over, the ground gives air to everybody within 24 meters, so nobody faints in the middle of it.
+- **The moons sing in the encore,** and are seen through the giant while they do. This is the one time that all three notes sound with nobody helping.
+- **For whoever plays without sound,** each note is a ring of light on the stone round the snake that played it. What is missing can be seen too.
+- **The shards keep a sound** for two to five seconds. It runs up and down inside them as light, and comes out as a note with a ring of its own.
+- **Tappers tap in turn,** one on each beat, and leave the fourth for somebody.
 
 ## The true idea: your eyes do not see the world, your brain builds it
 

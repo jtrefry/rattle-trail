@@ -7,7 +7,10 @@
 import * as THREE from "three";
 import { rise, speck } from "../painter.ts";
 import type { Now, Stage } from "../painter.ts";
+import { playing } from "../scene.ts";
 import { pool, ranges, SHEER } from "../vista.ts";
+import { play } from "./band.ts";
+import { tutti } from "./concert.ts";
 import { POND } from "./land.ts";
 import { clock, shade } from "./waves.ts";
 
@@ -23,18 +26,21 @@ const MIDDLE=936, HALF=180, TURN=1560;
 const toward=(aside: number,up: number,far=1)=>
   new THREE.Vector3(Math.cos(up*RAD)*Math.cos(aside*RAD),Math.sin(up*RAD),Math.cos(up*RAD)*Math.sin(aside*RAD)).multiplyScalar(far);
 
-const GALAXY=toward(-29,18);
+const GALAXY=toward(-29,18), OVERHEAD=toward(-29,64);
 
 /** Which way the sun is. It slows down behind the giant: that is the one thing here we stretch. */
 export function sunward(now: Now) {
   const from=((clock(now)-MIDDLE)/TURN%1+1.5)%1*TURN-TURN/2, away=Math.abs(from);
   const turned=away<HALF ? WIDE*away/HALF : WIDE+(180-WIDE)*(away-HALF)/(TURN/2-HALF);
-  return toward(turned*Math.sign(from),HIGH+13*(1-Math.cos(turned*RAD)));
+  // It has come out early if somebody has called it back, and waits at the edge until the clock agrees.
+  const seen=Math.max(turned,THREE.MathUtils.lerp(WIDE+.8,turned,shade(now)));
+  return toward(seen*(from<0 ? -1 : 1),HIGH+13*(1-Math.cos(seen*RAD)));
 }
 /** Where the light comes from in the dark. */
 export const starward=GALAXY;
 
-const PLANE="varying vec2 p;void main(){p=2.*uv-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}";
+// However large it grows, none of it is ever too far away to be drawn.
+const PLANE="varying vec2 p;void main(){p=2.*uv-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);gl_Position.z=min(gl_Position.z,.99999*gl_Position.w);}";
 const FINISH=`
 #include <tonemapping_fragment>
 #include <colorspace_fragment>
@@ -133,9 +139,9 @@ const moonFace=(half: number,r: number,g: number,b: number)=>poster(half*2.6,-18
       gl_FragColor=vec4(c*inside+vec3(.62,.84,1.)*(rings*.8+inside*hum*.3),max(inside,rings*.8));`);
 
 /** The sisters: how wide each swings, how often it goes round, and its note. F, A and C, and never all of them. */
-const SISTERS=[{swing:47,times:1,half:3.1,hz:87.3,color:[.78,.74,.68]},{swing:33,times:2,half:2.5,hz:110,color:[.62,.72,.80]},{swing:22,times:4,half:2,hz:130.8,color:[.84,.62,.48]}] as const;
+const SISTERS=[{swing:47,times:1,half:3.1,color:[.78,.74,.68]},{swing:33,times:2,half:2.5,color:[.62,.72,.80]},{swing:22,times:4,half:2,color:[.84,.62,.48]}] as const;
 
-export function buildSky({sky,group,height,air,sound}: Stage) {
+export function buildSky({sky,group,height,air}: Stage) {
   const stars=starField(), galaxy=galaxyFace(), giant=giantFace();
   // The hills stand lower toward the giant.
   const land=ranges(sky,air,[{seed:57,high:19,kind:"peaks",shade:.7,gap:Math.PI/2},{seed:21,high:10,kind:"mesas",shade:.52,gap:Math.PI/2},{seed:9,high:4,kind:"hills",shade:.36,gap:Math.PI/2}]);
@@ -157,7 +163,7 @@ export function buildSky({sky,group,height,air,sound}: Stage) {
   const back=new THREE.Quaternion(), lit=new THREE.Vector3();
   /** The sun's direction, as something on the sky sees it. */
   const across=(mesh: THREE.Mesh,way: THREE.Vector3)=>lit.copy(way).applyQuaternion(back.copy(mesh.quaternion).invert());
-  let hummed=-1, closer=0;
+  let hummed=-1;
 
   return (now: Now)=>{
     const dark=shade(now), way=sunward(now), time=clock(now), night=rise(.4,1,dark);
@@ -170,26 +176,32 @@ export function buildSky({sky,group,height,air,sound}: Stage) {
     stars.material.opacity=night;
     galaxy.uniforms.shown.value=night;
     // It seems to come closer. It is only your eyes.
-    const chord=now.there.scenes.some(one=>one.id==="chord");
-    closer+=((chord ? 1 : 0)-closer)*Math.min(1,now.dt*.6);
-    galaxy.mesh.scale.setScalar(1+.45*closer);
-    reflected.big.value=1+.45*closer;
+    const chord=playing(now,"chord"), closer=chord ? chord.through("closer",8)*(1-chord.through("back",6)) : 0;
+    galaxy.mesh.scale.setScalar(1+1.1*closer);
+    galaxy.mesh.position.copy(GALAXY).lerp(OVERHEAD,.34*closer).normalize().multiplyScalar(FAR);
+    galaxy.mesh.lookAt(0,0,0);
+    galaxy.uniforms.shown.value=night*(1+.5*closer);
+    reflected.big.value=1+1.1*closer;
     reflected.sunAt.value.copy(way);
     pond.flow(now.time);
     moons.forEach(({mesh,uniforms},i)=>{
-      const {swing,times,hz}=SISTERS[i]!;
+      const {swing,times}=SISTERS[i]!;
       // The fastest is half a round ahead, so the three can never meet.
       const turned=2*Math.PI*3*times*time/TURN+(i===2 ? Math.PI : 0), front=-Math.cos(turned);
       const aside=swing*Math.sin(turned);
       mesh.position.copy(toward(aside,HIGH+aside*.16+2.5*(i-1),FAR));
       mesh.lookAt(0,0,0);
-      mesh.renderOrder=front>0 ? -18.2 : -18.6;
+      // While it sings to the ending, its light comes through whatever is before it.
+      const sings=tutti.moons[i]!;
+      mesh.renderOrder=front>0 || sings>.01 ? -18.2 : -18.6;
+      mesh.scale.setScalar(1+.7*sings);
+      if (sings>.01) tutti.from.copy(mesh.position).normalize();
       uniforms.sun.value.copy(across(mesh,way));
       const humming=front>.9;
-      uniforms.hum.value+=((humming ? 1 : 0)-uniforms.hum.value)*Math.min(1,now.dt*2);
-      if (humming && Math.floor(time/2)!==hummed) sound.tone(hz,3.2,.022,"sine",hz);
+      uniforms.hum.value+=(Math.max(humming ? 1 : 0,3*sings)-uniforms.hum.value)*Math.min(1,now.dt*2);
+      if (humming && Math.floor(time/3)!==hummed) play("hum",[41,45,48][i]!,4.6,null,{loud:.034});
     });
-    hummed=Math.floor(time/2);
+    hummed=Math.floor(time/3);
   };
 }
 

@@ -14,6 +14,7 @@ import { trailTime } from "./clock.ts";
 import type { Cue, Heard, Reactions } from "./hiker-audio.ts";
 import { noiseSamples } from "./body-audio.ts";
 import type { Noise } from "./body-audio.ts";
+import { WORKED_RATE } from "./worlds/painter.ts";
 
 /** The sounds one hiker is making. */
 interface Track extends Reactions {
@@ -83,6 +84,25 @@ export function createAudio() {
     filter.frequency.value = pitch;
     source.connect(filter).connect(audio.destination);
     source.start(audio.currentTime+delay);
+  }
+
+  /** Sounds that were worked out before, as `play` in `painter.ts` says. */
+  const worked=new WeakMap<Float32Array, AudioBuffer>();
+  function play(samples: Float32Array<ArrayBuffer>,gain: number,pan=0,delay=0,rate=1) {
+    if (muted || gain<.0004) return;
+    const audio=ensure(), source=audio.createBufferSource(), level=audio.createGain(), spatial=audio.createStereoPanner();
+    let buffer=worked.get(samples);
+    if (!buffer) {
+      buffer=audio.createBuffer(1,samples.length,WORKED_RATE);
+      buffer.copyToChannel(samples,0);
+      worked.set(samples,buffer);
+    }
+    source.buffer=buffer;
+    source.playbackRate.value=rate;
+    level.gain.value=gain;
+    spatial.pan.value=Math.max(-1,Math.min(1,pan));
+    source.connect(level).connect(spatial).connect(audio.destination);
+    source.start(audio.currentTime+Math.max(0,delay));
   }
 
   function reaction(track: Track,cue: Cue,person: Heard,listener: You,world: World) {
@@ -199,7 +219,7 @@ export function createAudio() {
         hikers.delete(id);
       }
     },
-    tone, rustle, shake,
+    tone, rustle, shake, play,
     /** A small noise of somebody's own, from 0 to 1, and from the left at -1 to the right at 1. */
     body(what: Noise,gain: number,pan: number,female: boolean) {
       if (muted || gain<.01) return;
@@ -209,6 +229,8 @@ export function createAudio() {
       source.connect(new GainNode(audio,{gain})).connect(new StereoPannerNode(audio,{pan})).connect(audio.destination);
       source.start();
     },
+    /** The music steps back for this long, for something that wants to be heard. */
+    hush(seconds: number) { if (!muted) music.hush(seconds); },
     /** How a hiker breathes from a tank: 0 is easy, 1 is nearly out. Null is without one. */
     breathe(worry: number | null) {
       if (muted || (worry==null && !far)) return;
