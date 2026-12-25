@@ -7,6 +7,7 @@
 
 use json::{FromJson, ToJson};
 
+use super::curtain::begins_here;
 use super::goods::find_by;
 use super::ground::Role;
 use super::legend::{is_night, pay, Pay};
@@ -147,6 +148,8 @@ pub enum When {
     Signed,
     /// They have not taken a step for a while.
     Still,
+    /// They are tipping their hat, to anything at all.
+    TipsHat,
     /// It is as hot or as cold as this where they stand.
     Feels(Air),
     /// They are this close to one of these places.
@@ -348,6 +351,7 @@ impl Game {
             When::Open => self.rings_open,
             When::Signed => self.signatures.iter().any(|one| one.world == world.id && one.from != player.account),
             When::Still => player.b.moved_at.map_or(true, |moved| self.now - moved > STILL_MS),
+            When::TipsHat => player.tips_hat(self.now),
             When::Feels(air) => world.site().map_or(false, |site| site.air(player.b.at, Some(self.now)) == air),
             When::Beside(places, range) => places.iter().any(|place| dist(*place, player.b.at) <= range),
             When::Full => self.nearest_source(player, world).map_or(false, |(full, _)| full),
@@ -560,13 +564,16 @@ impl Game {
         if first {
             // Whoever finds a nicer version of something puts it on.
             let version = found_in(&name);
-            profile.known.push(name);
+            profile.known.push(name.clone());
             self.found_moment(world, moment);
             if let Some(version) = version {
                 profile.put_on(version);
             }
             if let Kind::Life(creature, 3) = moment.kind {
                 self.first_to_find(key, world, creature);
+            }
+            if begins_here(&name) {
+                self.notice(key, "There is a new page in your journal. It looks as if somebody has been expecting you");
             }
         }
         if let Gives::Item(item) = moment.gives {
@@ -653,6 +660,7 @@ mod tests {
     use crate::game::pack::{Ingredient, TONICS};
     use crate::game::state::Spot;
     use crate::game::store::Store;
+    use crate::game::talk::HAT;
     use crate::game::trail::Known;
     use crate::game::trip::Trip;
     use crate::game::util::Rng;
@@ -852,6 +860,10 @@ mod tests {
                             game.scenes.clear();
                             game.scenes.push(Scene { world, moment: during, at: pt(0.0, 0.0), start: game.now, whose: Vec::new(), by: String::new(), begun: 0 });
                         }
+                    }
+                    if moment.when.contains(&When::TipsHat) {
+                        let now = game.now;
+                        game.player_mut(1).unwrap().said = Some((HAT, now));
                     }
                     let which = day as usize;
                     let stay = |game: &mut Game| {

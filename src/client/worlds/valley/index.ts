@@ -19,11 +19,12 @@ import { finishSign, mailbox, numberedStone } from "./oddities.ts";
 import { regular } from "./regular.ts";
 import type { Build, Now, Prop, Setting, Spot } from "./setting.ts";
 import { ring } from "./stones.ts";
+import { stumpTop } from "./stump.ts";
 
 /** Everything that `THINGS` in the server's valley and mines may name. */
 export const MODELS: Record<string, Build>={
   arrow, "back-soon":backSoon, bell, bullfrog, bush, canteen, chest, deer, "finish-sign":finishSign, halving, hive,
-  "humming-crystal":hummingCrystal, lamp, mailbox, nest, notice, "numbered-stone":numberedStone, regular, ring, seam, shingle, stage:concertGround, thread,
+  "humming-crystal":hummingCrystal, lamp, mailbox, nest, notice, "numbered-stone":numberedStone, regular, ring, seam, shingle, stage:concertGround, "stump-top":stumpTop, thread,
 };
 /** Things this near are drawn, unless they say otherwise. */
 const REACH=48;

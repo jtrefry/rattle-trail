@@ -26,7 +26,7 @@ Press the round control and you go the way you press, in any direction. Slide to
 
 ## Talk to other hikers
 
-Press **V** or **Say** and choose a phrase, by its number or with a click. It shows over your head for 5 seconds to every hiker who can see you. You are hidden for your first eight seconds on the trail, so the button waits until then. Snakes do not hear it. The first ten have a number. There are 26 phrases and no way to type your own, and you can say one every 3 seconds.
+Press **V** or **Say** and choose a phrase, by its number or with a click. It shows over your head for 5 seconds to every hiker who can see you. You are hidden for your first eight seconds on the trail, so the button waits until then. Snakes do not hear it. The first ten have a number. There are 27, one of them a tip of the hat, and no way to type your own, and you can say one every 3 seconds.
 
 ## Fishing, cabins, and snake ambushes
 

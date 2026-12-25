@@ -1,0 +1,110 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+//! Secrets that begin in the code.
+//!
+//! The game never speaks of these, so whoever does one has been reading. Their
+//! journal opens a page for readers, with the very lines that gave it away.
+//! What the rules are for hiding one is in `docs/plans/code-secrets.md`.
+
+use super::legend::Profile;
+use super::out::{array, quoted, Out};
+
+/// Where a secret can be found out.
+struct Begins {
+    /// The moment, as journals name it: its world, and its own name.
+    moment: &'static str,
+    /// What happened, for the page.
+    text: &'static str,
+    file: &'static str,
+    /// Everything in that file.
+    source: &'static str,
+    /// How the first of its lines starts. They end where its bracket closes.
+    first: &'static str,
+}
+
+static BEGINS: [Begins; 1] = [Begins {
+    moment: "valley/polite-stump",
+    text: "You tipped your hat to a stump, and it tipped its hat to you.",
+    file: "server/src/game/worlds/valley/stump.rt",
+    source: include_str!("worlds/valley/stump.rt"),
+    first: "fn the_third_stump_is_polite",
+}];
+
+/// How far a line is pushed to the right.
+fn indent(line: &str) -> usize {
+    line.len().saturating_sub(line.trim_start().len())
+}
+
+impl Begins {
+    /// The number of its first line, and all of them, pushed to the left.
+    fn lines(&self) -> (usize, Vec<&'static str>) {
+        let first = self.source.lines().position(|line| line.trim_start().starts_with(self.first)).unwrap_or(0);
+        let edge = self.source.lines().nth(first).map_or(0, indent);
+        let mut lines = Vec::new();
+        for line in self.source.lines().skip(first) {
+            lines.push(line.get(edge..).unwrap_or(""));
+            if indent(line) == edge && line.trim_start().starts_with('}') {
+                break;
+            }
+        }
+        (first.saturating_add(1), lines)
+    }
+}
+
+/// Whether this is one of them.
+pub fn begins_here(name: &str) -> bool {
+    BEGINS.iter().any(|secret| secret.moment == name)
+}
+
+/// The page for readers, for somebody who has done any of them. Whoever has
+/// not is told nothing, not even that there is such a page.
+pub fn curtain_json(profile: &Profile) -> String {
+    let rows: Vec<String> = BEGINS
+        .iter()
+        .filter(|secret| profile.known.iter().any(|name| name == secret.moment))
+        .map(|secret| {
+            let (line, code) = secret.lines();
+            let mut out = Out::new();
+            out.str("id", secret.moment);
+            out.str("text", secret.text);
+            out.str("file", secret.file);
+            out.num("line", line as f64);
+            out.raw("code", &array(&code.into_iter().map(quoted).collect::<Vec<String>>()));
+            out.finish()
+        })
+        .collect();
+    let mut out = Out::new();
+    out.bool("more", !rows.is_empty() && rows.len() < BEGINS.len());
+    out.raw("secrets", &array(&rows));
+    out.finish()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::game::worlds::WORLDS;
+
+    #[test]
+    fn every_secret_here_is_real_and_its_lines_are_where_the_page_says() {
+        for secret in &BEGINS {
+            let moments = || WORLDS.into_iter().flat_map(|world| world.moments.iter().map(move |one| (world, one)));
+            let (_, moment) = moments().find(|(world, one)| one.name_in(world) == secret.moment).unwrap();
+            // The journal of somebody who has not done it says nothing of it.
+            assert!(moment.hint.is_empty(), "{} has a hint", secret.moment);
+            let (line, code) = secret.lines();
+            assert!(code[0].starts_with(secret.first));
+            assert!(code.last().unwrap().starts_with('}') && code.len() < 30);
+            assert!(secret.source.lines().nth(line - 1).unwrap().trim_start().starts_with(secret.first));
+        }
+    }
+
+    #[test]
+    fn the_page_opens_with_the_first_of_them() {
+        let mut profile = Profile::default();
+        assert_eq!(curtain_json(&profile), "{\"more\":false,\"secrets\":[]}");
+        profile.known.push(BEGINS[0].moment.to_owned());
+        let page = curtain_json(&profile);
+        assert!(page.contains("stump.rt") && page.contains("fn the_third_stump_is_polite() {"));
+    }
+}

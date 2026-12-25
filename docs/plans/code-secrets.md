@@ -1,6 +1,6 @@
 # Secrets in the code
 
-Status: each world has its folder and its note, and every secret and ending is in the code in plain words. The page for readers is not built. It goes with [stories](stories.md) and [the big picture](big-picture.md).
+Status: each world has its folder and its note, and every secret and ending is in the code in plain words. The page for readers is there, and so is the first of the secrets that begin here. It goes with [stories](stories.md) and [the big picture](big-picture.md).
 
 Rattle Trail is a showcase for the Rattle language, for `rattle-web`, which runs the trail server, and for `rattle-tiny-api`, which runs the records service. **We want people to read the code, so we hide things in it.** Looking for secrets there is part of the game, and not cheating.
 
@@ -26,6 +26,7 @@ Rattle Trail is a showcase for the Rattle language, for `rattle-web`, which runs
 ```
 
 - **A page for readers.** The first secret you do that starts in the code adds a page to your journal, headed *"You looked behind the curtain."* Under it: *"so did we. it is warm back there"*.
+  - *How it is built:* the page stands at the end of Stories, between two halves of a curtain. It shows the very lines of the file that gave the secret away, as the server read them when it was built, so they can never be out of date. Under them is where to read on. Before the first such secret there is no sign of the page anywhere. `BEGINS` in `curtain.rt` lists the secrets that count.
 
 ## Rules
 

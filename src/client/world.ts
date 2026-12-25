@@ -30,6 +30,7 @@ import { poseCrouch, restoreCrouch } from "./crouch.ts";
 import { runClip } from "./run.ts";
 import { createEyesight } from "./eyesight.ts";
 import { createInView } from "./in-view.ts";
+import { tipHat } from "./hat.ts";
 import { learn, relax } from "./limbs.ts";
 import type { Limbs } from "./limbs.ts";
 import type { Point } from "../layout.ts";
@@ -1150,6 +1151,7 @@ function syncActors(scene: THREE.Scene, actors: Actors, avatars: Avatars, clips:
         actor.late=true;
       }
       const full = busy || Boolean(patient.health?.care || treated || person.load || person.line || person.carrying || person.kit?.busy!>trailTime() || actor.torchGrip);
+      tipHat(actor,"says" in person ? person.says : null,!full && (!actor.tool || actor.tool.name === "staff"));
       bodies.packs.wear(actor,person,full,water === "swim",dt,frame);
       poseBurden(actor,(person as Person & Hiker).load,reduceMotion ? 0 : frame,person.self===true);
     }

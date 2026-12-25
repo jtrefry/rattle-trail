@@ -16,6 +16,7 @@ use axum::Dict;
 use json::{Map, Value};
 
 use super::book::{place_name, set_is_open};
+use super::curtain::curtain_json;
 use super::goods::{
     self, catalogue, contract_by, landmark_at, mastery, rank_of, sets, title, ware_by, Contract,
     Find, Kind, Place, Ware, BOLD, EASY, FEATS, FEAT_AMBER, FEAT_STEPS, FEAT_XP, FIND_AMBER, FIND_XP,
@@ -960,6 +961,7 @@ impl Game {
         out.raw("week", &self.board_json(account, true));
         out.raw("omen", &self.omen_forecast());
         out.raw("firsts", &self.firsts_json(account, &profile));
+        out.raw("curtain", &curtain_json(&profile));
         out.fields(&self.margins_fields(account));
         self.written::<Legend>(out.finish())
     }

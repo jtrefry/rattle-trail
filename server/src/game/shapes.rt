@@ -1257,6 +1257,13 @@ struct Bitten {
 struct Said {
     text: String,
     at: f64,
+    /// What they do instead of saying it.
+    does: Option<Gesture>,
+}
+
+#[derive(Schema)]
+enum Gesture {
+    hat,
 }
 
 #[derive(Schema)]
@@ -1728,6 +1735,28 @@ pub struct Legend {
     kinds: Vec<String>,
     /// Who understood each creature first, for those that this player has met.
     firsts: Vec<First>,
+    curtain: Curtain,
+}
+
+#[derive(Schema)]
+/// Secrets that begin in the code, which only a reader of it can find.
+struct Curtain {
+    /// Those that this player has done.
+    secrets: Vec<Behind>,
+    /// Whether there are others. It says so only to somebody who has done one.
+    more: bool,
+}
+
+#[derive(Schema)]
+struct Behind {
+    /// The moment, as journals name it.
+    id: String,
+    /// What happened.
+    text: String,
+    /// The file it begins in, and the lines that give it away.
+    file: String,
+    line: f64,
+    code: Vec<String>,
 }
 
 #[derive(Schema)]

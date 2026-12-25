@@ -6,6 +6,7 @@
 //! `tests/map.mjs` compares them.
 
 pub mod pages;
+pub mod stump;
 
 use std::f64::consts::FRAC_PI_2;
 use std::sync::OnceLock;
@@ -24,7 +25,7 @@ const MAX_X: f64 = 200.0;
 
 /// The Mitten Problem, some secrets, and what a tonic can use. The browser
 /// draws what stands there, and each step, in `src/client/worlds/valley/`.
-static MOMENTS: [Moment; 19] = [
+static MOMENTS: [Moment; 20] = [
     Moment {
         act: "Read the notice",
         when: &[When::Hiker],
@@ -222,11 +223,14 @@ static MOMENTS: [Moment; 19] = [
         shown: "finish-sign",
         ..moment("finish-sign", Kind::Secret, Pt { x: 168.2, z: 38.0 })
     },
+    stump::TIPS_BACK,
 ];
 
 /// What stands there for all of that. Nothing here is in anybody's way.
-pub static THINGS: [Thing; 17] = [
+pub static THINGS: [Thing; 18] = [
     thing("notice", Pt { x: -76.0, z: 37.6 }, 0.0),
+    // The top of a stump, for when it is needed.
+    thing("stump-top", stump::AT, 0.0),
     // Beside the hatch, and never on it.
     Thing { turn: FRAC_PI_2, ..thing("chest", Pt { x: 17.24, z: 17.42 }, 0.0) },
     thing("thread", Pt { x: 14.6, z: 33.9 }, 0.0),

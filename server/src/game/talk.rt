@@ -11,9 +11,12 @@
 use super::out::Out;
 use super::state::{Game, Key, Player};
 
+/// The one that is not said, but done.
+pub const HAT: &str = "A tip of the hat";
+
 /// Every phrase: its id, and its words. The page's buttons come from this
 /// list, and the first ten have the keys 1 to 9 and 0.
-pub const PHRASES: [(&str, &str); 26] = [
+pub const PHRASES: [(&str, &str); 27] = [
     ("hello", "Hello!"),
     ("yes", "Yes"),
     ("no", "No"),
@@ -40,6 +43,7 @@ pub const PHRASES: [(&str, &str); 26] = [
     ("bitten", "I was bitten"),
     ("newborn", "I found a newborn"),
     ("gem", "I found a gem"),
+    ("hat", HAT),
 ];
 
 /// The phrase with this id, and its words.
@@ -51,6 +55,8 @@ pub fn phrase(id: &str) -> Option<(&'static str, &'static str)> {
 const HEARD_FOR: f64 = 5000.0;
 /// How long until the same hiker may speak again.
 const QUIET_FOR: f64 = 3000.0;
+/// How long somebody has to notice a hat before it is back in the pack.
+const TIPPED_FOR: f64 = 2000.0;
 
 impl Player {
     /// What this hiker is saying now, as JSON.
@@ -62,7 +68,15 @@ impl Player {
         let mut out = Out::new();
         out.str("text", text);
         out.num("at", at);
+        if text == HAT {
+            out.str("does", "hat");
+        }
         Some(out.finish())
+    }
+
+    /// Whether this hiker is tipping a hat.
+    pub fn tips_hat(&self, now: f64) -> bool {
+        self.hiker() && self.said.map_or(false, |(text, at)| text == HAT && now - at < TIPPED_FOR)
     }
 }
 
@@ -78,6 +92,9 @@ impl Game {
             return;
         }
         player.said = Some((text, now));
+        if text == HAT {
+            self.tip_back(key);
+        }
         self.broadcast(key);
         self.carry_voice(key, id);
     }

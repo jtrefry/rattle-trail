@@ -158,3 +158,17 @@
 #journal-page .asked { border:1.5px dashed var(--red); padding:.5rem .8rem .7rem; margin:0 0 .9rem }
 /* The run now, on the first page. */
 #journal-page .facts { margin:1.4rem 0 0 } .facts div { display:flex; justify-content:space-between; gap:1rem; padding:.42rem 0; background:var(--rule) 0 100% repeat-x } .facts dt { color:var(--soft) } .facts dd { margin:0; font-weight:700 }
+
+/* The page for readers: a few lines of the code, warm, between two halves of a curtain. */
+.curtain { position:relative; overflow:hidden; margin:0 0 1.2rem; padding:4.4rem 3.2rem 2.8rem; border-radius:4px; color:#f8e6c0; background:radial-gradient(ellipse 80% 62% at 50% 46%,#8a5a26,#4b2a14 62%,#22100a) }
+.curtain::before { content:""; position:absolute; z-index:1; inset:0 0 auto; height:3.1rem; background:radial-gradient(ellipse 50% 100% at 50% 0,#a93440,#7a1b26 74%,#d9a24a 76% 84%,#0000 87%) 0 0/20% 100%,linear-gradient(#7a1b26 .7rem,#0000 0) }
+.curtain figcaption { font:italic 1rem/1.4 var(--book); color:#ffe2a6; overflow-wrap:anywhere }
+.curtain pre { margin:.8rem 0 0; white-space:pre-wrap; overflow-wrap:anywhere; font:.88rem/1.75 ui-monospace,"Cascadia Mono",Menlo,Consolas,monospace; tab-size:4 }
+.curtain pre span { display:block; padding-left:4.4em; text-indent:-1.6em } .curtain pre span::before { content:attr(data-line); display:inline-block; width:2.4em; margin-left:-2.8em; padding-right:.4em; text-align:right; text-indent:0; color:#e0b878aa }
+.curtain i { position:absolute; top:-2%; bottom:-2%; width:52%; background:linear-gradient(#0000 70%,#0006),repeating-linear-gradient(90deg,#4d0f16 0,#8f2430 10%,#b23a46 16%,#7a1b26 27%,#4d0f16 33.4%); box-shadow:0 0 22px #000a }
+.curtain .near { left:-1%; transform-origin:left; transform:scaleX(.19) } .curtain .far { right:-1%; transform-origin:right; transform:scaleX(.19) }
+#journal-page .side a { color:var(--red) } #journal-page .behind li,#journal-page .aside li { margin:.5rem 0 }
+/* A long name in the code should fit on a line of a phone. */
+@media (max-width:700px) { .curtain { padding:4rem 2.3rem 2.2rem 2.1rem } .curtain pre { font-size:.75rem } .curtain pre span { padding-left:3.2em; text-indent:-.8em } .curtain pre span::before { width:1.8em; margin-left:-2.4em; padding-right:.6em } .curtain .near,.curtain .far { transform:scaleX(.15) } }
+@media (prefers-reduced-motion:no-preference) { .curtain i { animation:drawn 1.7s .35s cubic-bezier(.6,.02,.25,1) backwards } }
+@keyframes drawn { from { transform:scaleX(1) } }

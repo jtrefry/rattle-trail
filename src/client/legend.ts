@@ -16,6 +16,7 @@ import { api } from "./api.ts";
 import type { CampAct, Contract, Found, Legend, Packable, Renowned, ToPlayer, View, You } from "./api.ts";
 import { $, button, make, setText } from "./dom.ts";
 import type { Book, Leaf, SectionId } from "./book/leaf.ts";
+import { curtainLeaves } from "./book/curtain.ts";
 import { firstToFind, question } from "./book/firsts.ts";
 import { sections } from "./book/leaf.ts";
 import type { setupAtlas } from "./book/atlas.ts";
@@ -372,6 +373,7 @@ export function setupLegend({audio,book,atlas,turns,playing}: Tools) {
   const once=(leaves: () => Leaf[])=>()=>data ? leaves() : [];
   book.add("today",once(()=>[{id:"next",title:"Today",plate:pages.next,words:pages.today}]));
   setupTreasures({book,notes,data:()=>data,call:pet=>{ act("pet",pet); }});
+  book.add("stories",once(()=>curtainLeaves(data.curtain)));
   book.add("camp",once(()=>[
     {id:"pack",title:"Pack",about:data.pack.used+" of "+data.pack.slots+" slots",note:[...notes("pack").values()],words:pages.pack},
     {id:"versions",title:"Nicer versions",about:"Of everything you carry",words:()=>versions(data,act)},

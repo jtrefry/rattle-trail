@@ -7,6 +7,7 @@ pub mod activity;
 pub mod balance;
 pub mod book;
 pub mod clock;
+pub mod curtain;
 pub mod firsts;
 pub mod fishing;
 pub mod found;
