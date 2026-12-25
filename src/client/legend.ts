@@ -308,7 +308,7 @@ export function setupLegend({audio,book,atlas,turns,playing}: Tools) {
           make("div","","",make("strong","",task.text),make("span","",(done ? "Complete" : count(task.count)+" of "+task.need+" · "+worth(task))+(task.weekly ? " · This week" : "")),bar));
       };
       const places=[...new Set(asked.map(task=>task.place))];
-      return [make("p","","New requests in "+hours+(hours===1 ? " hour" : " hours")+". They pay on their own"+(places.length>1 ? ", and count in the world that asked." : ".")),
+      return [make("p","","New requests in "+hours+(hours===1 ? " hour" : " hours")+". "+(places.length>1 ? "Each counts where it was asked." : "They pay on their own.")),
         ...places.flatMap(place=>[...(places.length>1 ? [make("h4","",place)] : []),...asked.filter(task=>task.place===place).map(row)])];
     },
     craft() {

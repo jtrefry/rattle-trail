@@ -84,6 +84,12 @@ impl Tip {
     }
 }
 
+/// Whether a tip is true wherever somebody goes. One about a place is not
+/// shown any more once they have left, so it has to be told again there.
+pub fn goes_along(id: &str) -> bool {
+    TIPS.iter().any(|tip| tip.id == id && tip.place == Where::Anywhere)
+}
+
 impl Game {
     /// Something has just happened that a tip may explain.
     pub fn tip(&mut self, key: Key, after: &str) {
@@ -108,6 +114,9 @@ impl Game {
         out.str("id", tip.id);
         out.str("title", tip.title);
         out.str("text", tip.text);
+        if tip.place != Where::Anywhere {
+            out.str("world", world);
+        }
         self.send(key, out.finish());
     }
 
@@ -245,6 +254,14 @@ mod tests {
             game.tip(1, after);
         }
         assert_eq!(sent(&mut game), ["vesper", "find-far", "bite-far"]);
+        // They left before they had read it, and it waits for them there.
+        let vesper = game.player(1).unwrap().b.at;
+        read(&mut game, "find-far");
+        game.player_mut(1).unwrap().arrive(vesper, START);
+        for after in ["arrive", "find"] {
+            game.tip(1, after);
+        }
+        assert_eq!(sent(&mut game), ["vesper"]);
     }
 
     #[test]

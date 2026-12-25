@@ -191,7 +191,7 @@ static ASKS: [Asks; 7] = [
     Asks {
         world: "hall",
         days: [
-            &[easy("hall-walk", "Request 1 of 1: walk 30 new stretches of the hallway. Report the end of it, if any.", "ground", 30.0)],
+            &[easy("hall-walk", "Request 1 of 1: walk 30 new stretches of the hallway. Report anything that is different.", "ground", 30.0)],
             &[steady("hall-robot", "The robot does not need company. It has noted that 30 seconds of it would be within limits.", "by-robot", 30.0)],
             &[bold("hall-event", "Some of the servers will stop blinking. This is planned. Be there for it.", "omen", 1.0)],
         ],

@@ -122,12 +122,12 @@
   .right-pad.careful #care { right:auto; left:0 }
 }
 /* A phone on its side is short: the news starts at the top, between the panel and the menu. */
+/* Six stones in pairs are too tall for a phone. */
+@media(max-width:800px),(max-height:500px) { #doors.many { display:grid; grid-template-columns:repeat(3,1fr); gap:5px; margin:0 } #doors.many>:not(.stone) { grid-column:1/-1 } }
 @media(max-height:500px) {
   #play #above { --wide:330px; grid-template-columns:1fr var(--wide) 1fr; top:8px; row-gap:6px }
   #gauge,#omen { padding-block:4px } #play #stats { padding-block:7px }
   #play #toasts { margin-top:62px }
-  /* Six stones in a column are taller than a phone on its side. */
-  #doors.many { display:grid; grid-template-columns:repeat(3,1fr); gap:5px; margin:0 } #doors.many>:not(.stone) { grid-column:1/-1 }
   /* A friend's offer, and what stands above the stones, share a row. */
   #doors.many .along { grid-area:1/2/2/-1 } #doors.many .along+p { grid-area:1/1/2/2 }
   #doors.many .along small { position:absolute; width:1px; height:1px; overflow:hidden } #doors.many p { margin:0; font-size:.82rem; align-self:center }

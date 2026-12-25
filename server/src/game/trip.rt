@@ -832,6 +832,7 @@ impl Player {
         self.safe_until = now + 8000.0;
         self.grounded();
         self.run.glints.clear();
+        self.run.tips.retain(|id| super::tips::goes_along(id));
         self.run.holding = None;
         self.put_away();
         self.stand_down();

@@ -4,6 +4,7 @@
 // Cards, signs, and words cut in stone that a player can read where they stand.
 // Whoever made them had no hands, so no two letters are quite straight.
 import * as THREE from "three";
+import { oneSided } from "./ink.ts";
 import { speck } from "./painter.ts";
 
 export interface Writing {
@@ -58,7 +59,8 @@ export function writing(lines: readonly string[],{wide,high,ink="#3a2c20",paper,
   const map=new THREE.CanvasTexture(canvas);
   map.colorSpace=THREE.SRGBColorSpace;
   map.anisotropy=4;
-  const mesh=new THREE.Mesh(new THREE.PlaneGeometry(wide,high),new THREE.MeshStandardMaterial({map,roughness:.95,...lit ? {emissive:0xffffff,emissiveMap:map,emissiveIntensity:lit} : {},...paper ? {side:THREE.DoubleSide} : {transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2}}));
+  const look=new THREE.MeshStandardMaterial({map,roughness:.95,...lit ? {emissive:0xffffff,emissiveMap:map,emissiveIntensity:lit} : {},...paper ? {} : {transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2}});
+  const mesh=new THREE.Mesh(new THREE.PlaneGeometry(wide,high),paper ? oneSided(look,paper) : look);
   mesh.receiveShadow=true;
   return mesh;
 }

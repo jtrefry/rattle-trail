@@ -16,7 +16,7 @@ export function picture(wide: number,high: number,draw: (pen: CanvasRenderingCon
 }
 
 /** The look of a sheet with something on one side of it. From behind it is blank: words are never the wrong way round. */
-export function oneSided<Look extends THREE.MeshStandardMaterial>(look: Look,back=0xefe6cf): Look {
+export function oneSided<Look extends THREE.MeshStandardMaterial>(look: Look,back: THREE.ColorRepresentation=0xefe6cf): Look {
   const {r,g,b}=new THREE.Color(back), blank=`vec3(${[r,g,b].map(part=>part.toFixed(4)).join()})`, before=look.onBeforeCompile;
   look.side=THREE.DoubleSide;
   look.onBeforeCompile=(shader,renderer)=>{

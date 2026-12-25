@@ -415,7 +415,7 @@ function buildWorld(realm: Realm,painter: Painter,lights: Lights,sound: Sound,st
       const add=(what: string,sx: number,sz: number,tall: number,wide: number,most=40,rank=0)=>{ const at=nearest(sx,x); if (near(at,sz,most)) all.push({what,x:at,y:height(at,sz),z:sz,tall,wide,rank}); };
       for (const {kind,at,tall,wide} of crowds) for (const [sx,sz,,size] of at) add(kind,sx,sz,tall*size,wide*size,Math.max(40,12*tall*size));
       for (const {is,creature: {object},tall,wide} of creatures) if (near(object.position.x,object.position.z,60)) all.push({what:is,x:object.position.x,y:object.position.y,z:object.position.z,tall,wide,rank:0});
-      for (const [what,sx,sz,tall,wide] of painter.sights ?? []) add(what,sx,sz,tall,wide,40+wide,tall<1 ? 1 : 0);
+      for (const [what,sx,sz,tall,wide] of [...painter.sights ?? [],...painter.around?.({x,z}) ?? []]) add(what,sx,sz,tall,wide,40+wide,tall<1 ? 1 : 0);
       for (const [sx,sz] of realm.sources) add("source",sx,sz,1,1.4);
       for (const [sx,sz] of realm.rings) add("ring",sx,sz,2.4,5);
       for (const {foot} of realm.ledges) add("ledge",foot.x,foot.z,3,3);

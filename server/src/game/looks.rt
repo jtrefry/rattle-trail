@@ -142,7 +142,8 @@ static PLUME: [Other; 25] = [
     ("rosette", "Cup leaves", "Each keeps a mouthful of rain, for later."),
 ];
 
-static THAW: [Other; 35] = [
+static THAW: [Other; 36] = [
+    ("rubble", "Broken ice", "Winter pushed these slabs up all along the edge. It was not to help you, but it does."),
     ("clink", "A small green frog", "By the water, with its mouth a little open, as if it had lost its place."),
     ("giant-flower", "A very large bud", "Shut tight, and as tall as a door. It knows what time of year it is."),
     ("ledge", "A crack in the ice", "Deep, narrow, and very blue. It would be a good place for a rope."),
@@ -260,7 +261,8 @@ static YON: [Other; 18] = [
     ("crystal", "Salt crystals", "Cubes. Nobody made them, and nobody could have made them better."),
 ];
 
-static HALL: [Other; 12] = [
+static HALL: [Other; 13] = [
+    ("racks", "Racks", "Black, warm, and all humming the same note. Everybody has a label, and nobody has a name."),
     ("window", "Eleven racks", "The game is in these. You are in the third one from the left. Please do not lean on it."),
     ("robot-rack", "An open rack", "Somebody is working on it. They have put the screws in a row, by size."),
     ("slot-rack", "A rack with a gap", "One server is missing. It has its own label, and its own light, and its own small space."),

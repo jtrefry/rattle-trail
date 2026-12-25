@@ -5,13 +5,16 @@
 // ground, its light, and a model for each thing that stands in it. The server
 // says where everything is. `docs/architecture/worlds.md` says how to add one.
 import * as THREE from "three";
-import type { Ledge, Look, Realm, There, View, You } from "../api.ts";
+import type { Ledge, Look, Realm, Spot, There, View, You } from "../api.ts";
 import type { TrailAnimal } from "../animal.ts";
 import type { Keeper } from "../lasting.ts";
 import type { Place } from "../music.ts";
 import type { Ground } from "./ground.ts";
 import type { Through } from "./thin.ts";
 import type { LedgeLook } from "./ledge.ts";
+
+/** Something to look at: what it is, where it stands, and how tall and wide it is. */
+export type Stand = readonly [what: string, x: number, z: number, tall: number, wide: number];
 
 export interface Painter {
   /** How high the ground is. It is only for show: the server's world is flat. */
@@ -57,7 +60,9 @@ export interface Painter {
   /** The music here. */
   music?: Place;
   /** What `build` sets out that somebody may look at, and that is not at a place with a name of its own. See `sights.ts`. */
-  sights?: (readonly [what: string, x: number, z: number, tall: number, wide: number])[];
+  sights?: Stand[];
+  /** The same where there are far too many to list: only those that are near. */
+  around?(at: Spot): Stand[];
   /** Which way somebody faces when they arrive, and how far they look up, in radians. For a world with something to see at once. */
   gaze?: [turn: number, up: number];
   /** Anything else. It runs once, and what it returns runs for each frame. */

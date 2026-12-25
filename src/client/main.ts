@@ -144,7 +144,7 @@ const far = setupFar({
   say:words=>{ notice(words,7000); world?.nod(); },
 });
 const legend = setupLegend({audio,book,atlas,turns,playing:()=>!play.hidden});
-const lessons = setupGuide(turns,send);
+const lessons = setupGuide(turns,send,() => you?.there?.id ?? "valley");
 /** The names of what the player looks at. */
 const names = setupSights({canvas,send,sights:()=>world && you ? world.sights(you,view,legend.landmarks()) : [],at:(point,all,spread)=>world?.sightAt(point,all,spread) ?? null});
 const talk = setupTalk(send,(name,text)=>legend.toast("say",name,text));

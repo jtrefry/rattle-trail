@@ -57,6 +57,7 @@ test("everything that the page grows or sets out by itself has a name",()=>{
     assert.ok(kinds.length>5,world);
     for (const kind of kinds) assert.ok((words(world)+anywhere).includes('("'+kind+'",'),world+": "+kind);
   }
+  assert.ok(words("hall").includes('("racks",') && read("src/client/worlds/hall/index.ts").includes('"racks"'));
   const pages=read("server/src/game/worlds/valley/pages.rt")+read("server/src/game/worlds/valley.rt");
   for (const [,kind] of read("src/client/worlds/valley/sights.ts").matchAll(/at\("([\w-]+)"/g))
     assert.ok((words("valley")+words("mines")+anywhere).includes('("'+kind+'",') || pages.includes('model: "'+kind+'"'),"valley: "+kind);

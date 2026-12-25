@@ -19,7 +19,8 @@ function remembered(): string[] {
   } catch { return []; }
 }
 
-export function setupGuide(turns: Turns,send: (message: ToTrail) => void) {
+/** `place` is the world that the player is in. */
+export function setupGuide(turns: Turns,send: (message: ToTrail) => void,place: () => string) {
   /** Read here long ago. The server may send one of them before it has heard so. */
   let old: string[]=[];
   $("tip-done").onclick=()=>turns.next();
@@ -53,7 +54,8 @@ export function setupGuide(turns: Turns,send: (message: ToTrail) => void) {
     /** A tip waits for its turn, and for a calm moment. */
     hear(message: ToPlayer) {
       if (message.type!=="tip" || old.includes(message.id)) return;
-      const {id,title,text}=message;
+      const {id,title,text,world}=message;
+      let there=false;
       turns.say({
         late:true,
         // Long enough to read twice.
@@ -63,6 +65,12 @@ export function setupGuide(turns: Turns,send: (message: ToTrail) => void) {
           $("tip").hidden=false;
         },
         erase() { $("tip").hidden=true; },
+        // It may be here a moment before the player is. Once they have left, it is not true any more.
+        still() {
+          const here=!world || place()===world;
+          there ||= here;
+          return here || !there;
+        },
         read() { send({type:"read",tips:[id]}); },
       });
     },

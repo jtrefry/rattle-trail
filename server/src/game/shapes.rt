@@ -392,6 +392,8 @@ struct Tip {
     id: String,
     title: String,
     text: String,
+    /// The world that it is about. Without one it is true anywhere.
+    world: Option<String>,
 }
 
 #[derive(Schema)]

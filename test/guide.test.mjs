@@ -20,10 +20,11 @@ function open(storage={getItem:()=>null,removeItem() {}}) {
   };
   globalThis.document={getElementById:node,querySelectorAll:()=>[]};
   globalThis.localStorage=storage;
-  const sent=[], turns=createTurns(), guide=setupGuide(turns,message=>sent.push(message));
+  const sent=[], turns=createTurns(), guide=setupGuide(turns,message=>sent.push(message),()=>where.world);
   let now=0;
+  const where={world:"valley"};
   guide.begin();
-  return {guide,node,sent,title(later=100) {
+  return {guide,node,sent,where,title(later=100) {
     turns.tick(now+=later,false);
     return node("tip").hidden ? null : node("tip-title").textContent;
   }};
@@ -41,6 +42,21 @@ test("tips take turns, and the server hears of each one that was read",()=>{
   for (let i=0;i<100;i++) title();
   assert.equal(title(),null);
   assert.deepEqual(sent[1],{type:"read",tips:["find-hiker"]});
+});
+
+test("a tip about a world goes when somebody leaves it, unread",()=>{
+  const {guide,sent,where,title}=open();
+  guide.hear({...tip("gray","Somebody chose this gray"),world:"gray"});
+  // The page hears of it a moment before it hears where the player is.
+  assert.equal(title(),"Somebody chose this gray");
+  where.world="gray";
+  assert.equal(title(),"Somebody chose this gray");
+  guide.hear(tip("nerve","Your nerve is rising"));
+  guide.hear({...tip("air","This is your air"),world:"gray"});
+  where.world="hither";
+  assert.equal(title(),"Your nerve is rising");
+  for (let i=0;i<100;i++) title();
+  assert.deepEqual(sent,[{type:"read",tips:["nerve"]}]);
 });
 
 test("what a browser remembered is told once, and not shown again",()=>{

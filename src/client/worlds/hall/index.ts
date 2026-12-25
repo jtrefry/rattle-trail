@@ -41,6 +41,8 @@ export const hall: Painter={
   music:"mine",
   camp,
   creatures:{robot},
+  // Three racks at a time are close enough, because they all have one name.
+  around:({x})=>[-WALL,WALL].flatMap(z=>[-5,-4,-3,-2,-1,0,1,2,3,4,5].map(i=>["racks",(Math.round(x/3/WIDE)+i)*3*WIDE,z,HIGH,3*WIDE] as const)),
   models:{
     ...oddRacks,
     // Drawn as a creature, because it moves. This is only where not to walk.
