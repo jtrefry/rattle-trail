@@ -24,7 +24,7 @@ Status: a first draft is built, about half of this page. **All of this page gets
   - The bell used to give the ending in one paragraph. Its words now come after everything they tell has been seen.
 - **Secrets:** T1, T4, T6, T7, and T10. T10 counts five visits, and not five different years. All of them can be seen now, and not only read:
   - The question on Relay Rock is cut in it, under every summer's directions, and one watches the answer being scratched below.
-  - What the lake writes is the player's own name with one letter held a little longer. It is long, so that it can be read from where they stand, like words painted on a road.
+  - What the lake writes is the player's own name with one letter held a little longer. It is stretched like the words on a road, so it looks upright from where they stand.
   - The kettle is big enough for a bath. Whoever is in it wears the lid.
   - Somebody puts in a stake where the mound's snow ends, once a year. They stand in a row, and it comes this way.
 - **To bring home:** six finds, Ping the Clink, the first flower, and Thaw venom.

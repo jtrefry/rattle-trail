@@ -29,8 +29,8 @@ export function stairward(x: number,z: number): number {
 }
 /** How deep the steps are. Each is flat, and worn round at its edge. In front of the first there is room to change one's mind. */
 export const FIRST=MOUTH-1.5;
-/** How bare the ice is. Snow lies on the ground in front of it, but not on the steps. */
-export const swept=(x: number,z: number)=>z>FIRST ? 0 : 1-rise(.7,1.5,stairward(x,z));
+/** How bare the ice is. Snow lies on the ground in front of it, and as far in as that ground can still be seen, but not on the steps. */
+export const swept=(x: number,z: number)=>z>FIRST-1.7 ? 0 : 1-rise(.7,1.5,stairward(x,z));
 function step(z: number) {
   const along=THREE.MathUtils.clamp((FIRST-z)/(FIRST-FOOT),0,1)*STEPS, at=Math.floor(along);
   return -DOWN/STEPS*Math.min(STEPS,at+rise(.74,1,along-at));

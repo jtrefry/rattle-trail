@@ -17,34 +17,13 @@ import { bunch, grows, isFrozen, season } from "./seasons.ts";
 const WOOD=0x6b4e38, STONE=0x7b8088;
 const ice=(color: number,opacity=.88)=>matte(color,{roughness:.12,transparent:true,opacity,emissive:0x123c5c,emissiveIntensity:.3});
 
-/** One flower: a stem, some leaves, and a head of petals that looks at the sun. */
-function flower(x: number,z: number,tall: number,wide: number,color: number,petals: number): [THREE.BufferGeometry, number][] {
-  const parts: [THREE.BufferGeometry, number][]=[[new THREE.CylinderGeometry(.03*wide,.045*wide,tall,4,1,true).translate(x,tall/2,z),0x4f7f35]];
-  for (let i=0;i<petals;i++) {
-    const petal=new THREE.CircleGeometry(.34*wide,6).scale(.6,1.2,1).translate(0,.44*wide,0).rotateX(.3).rotateZ(2*Math.PI*i/petals);
-    parts.push([petal.rotateX(-1).rotateY(2.6).translate(x,tall,z),color]);
-  }
-  parts.push([new THREE.IcosahedronGeometry(.17*wide,1).scale(1,.6,1).translate(x,tall+.04*wide,z),0xf6c945]);
-  return parts;
-}
-
-/** Only for the way it looks: nothing that small needs a shadow. */
-function soft(group: THREE.Group,shape: THREE.BufferGeometry,material: THREE.Material) {
-  const mesh=put(group,shape,material);
-  mesh.castShadow=false;
-  return mesh;
-}
-
 export const models: Painter["models"]={
   ...plants,
   "oldest-ice":oldestIce,"old-tracks":()=>new THREE.Group(),log:logEnd,rubble,
   sleeper,straws,spring,alarm,kettle,
   "long-bed":longBed,"relay-rock":relayRock,"flat-stone":flatStone,
-  "first-flower"() {
-    const one=new THREE.Group();
-    soft(one,bunch(flower(0,0,.42,.75,0xfff6fb,7)),grows(season.first,{vertexColors:true,side:THREE.DoubleSide,emissive:0x5a4a55}));
-    return one;
-  },
+  // It leaves with whoever picks it, so its story draws it.
+  "first-flower":()=>new THREE.Group(),
   cup:()=>venomCup(matte(STONE),matte(0xd9e4ea,{side:THREE.DoubleSide})),
 };
 

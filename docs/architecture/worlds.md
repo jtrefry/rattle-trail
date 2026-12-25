@@ -118,7 +118,7 @@ Moment {
 ```
 
 - `act` is the word on the button. With none, being there is enough, and nobody is told that anything is happening.
-- `hold` is how many seconds to stay. `when` lists what must be so.
+- `hold` is how many seconds to stay. `when` lists what must be so. `When::Beside(&PLACES, 9.0)` is for something that a creature only does at certain places.
 - `says` goes in the journal. `wobble` is a note in the margin, in another hand.
 - `hint` shows in the journal before it happens. A secret with no hint does not show that it exists.
 - `gives` is an ingredient, a find, something for the pack, air, or a way to somewhere else.

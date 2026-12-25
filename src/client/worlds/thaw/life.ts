@@ -65,9 +65,12 @@ export type Frog=ReturnType<typeof frog>;
 const chatter=(time: number,seed: number)=>rise(-.1,.5,Math.sin(time*.9+seed*2.3))*Math.max(0,Math.sin(time*(8+seed)+seed));
 
 /** A frog that is a glass ornament for half the year. It is a small crowd in summer. */
+/** It was in the middle of a word when the frost came, to somebody who came from the camp. */
+const CAMPWARD=Math.atan2(-92,-34);
+
 export function clink(): Creature {
   const object=new THREE.Group(), way=new THREE.Vector3();
-  const homes=Array.from({length:5},(_,i)=>({x:i ? 1.4*Math.sin(i*2.4) : 0,z:i ? 1.4*Math.cos(i*2.4) : 0,turn:i ? i*2.4+Math.PI+.5*speck(i,3) : 0}));
+  const homes=Array.from({length:5},(_,i)=>({x:i ? 1.4*Math.sin(i*2.4) : 0,z:i ? 1.4*Math.cos(i*2.4) : 0,turn:i ? i*2.4+Math.PI+.5*speck(i,3) : CAMPWARD}));
   const frogs=homes.map(({x,z,turn},i)=>{
     const one=frog();
     one.group.scale.setScalar(i ? .8+.2*speck(i,8) : 1.35);
@@ -100,7 +103,9 @@ export function clink(): Creature {
       const soft=warmed.through("softens",2)*(1-warmed.through("hardens",1.6)), says=warmed.since("speaks"), snow=warmed.through("snow",.5)*(1-warmed.through("you",.4)), sees=warmed.through("you",.5), asks=warmed.through("please",.8);
       freeze(1-soft);
       speak(says<0 ? .6 : says<1.5 ? .5+.5*Math.sin(says*11) : says<1.9 ? .5*(1.9-says)/.4 : warmed.since("hardens")>0 ? .55*warmed.through("hardens",.4) : .75*asks*Math.max(0,Math.sin(time*7)));
-      const {x,z}=guest(now,warmed,group), to=THREE.MathUtils.clamp(Math.atan2(x,z),-1.2,1.2);
+      const {x,z}=guest(now,warmed,group), away=Math.atan2(x,z), to=THREE.MathUtils.clamp(away,-1.2,1.2);
+      // It cannot turn its head very far, so it moves its feet. It freezes again as it sits then.
+      homes[0]!.turn+=Math.max(0,Math.abs(away)-.9)*Math.sign(away)*sees*(1-warmed.through("hardens",.5))*Math.min(1,now.dt*5);
       look(snow*.9*Math.sin(Math.max(0,warmed.since("snow"))*2.6)+sees*to,-.45*snow+.5*sees,asks);
       group.position.y=.16*Math.max(0,Math.sin(Math.min(1,Math.max(0,warmed.since("snow")+.3)/.45)*Math.PI));
     }

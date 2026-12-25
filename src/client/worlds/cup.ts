@@ -50,11 +50,11 @@ export function cupBite(stage: Stage,id: string,at: { x: number; z: number },loo
       return;
     }
     if (!way) {
-      // From the feet of whoever brought it, beside the cup, over its rim, and away on the other side.
+      // From the feet of whoever brought it, up the stone, with its mouth over the rim, and then across the cup and away on the other side.
       const start=from ?? {x:at.x+.4,z:at.z+1.7}, far=Math.max(.9,Math.hypot(start.x-at.x,start.z-at.z)), x=(start.x-at.x)/far || 0, z=(start.z-at.z)/far || 1;
       const spot=(out: number,side: number,up: number)=>{ const px=at.x+x*out-z*side, pz=at.z+z*out+x*side; return new THREE.Vector3(px,up ? cup.y+up : height(px,pz)+.03,pz); };
-      const near=[spot(far+2.4,1.9,0),spot(far+1.3,1.5,0),spot(far+.2,1,0),spot(far*.55+.3,.62,0),spot(.62,.46,0),spot(.42,.3,-.42),spot(.3,.2,-.05),spot(WIDE+.1,.05,.14)];
-      const then=[spot(.08,-.24,.06),spot(-.02,-.5,-.36),spot(-.3,-.82,0),spot(-1.4,-1.1,0),spot(-2.8,-.5,0),spot(-4.4,-1.2,0),spot(-6.2,-.6,0),spot(-9,-1.4,0)];
+      const near=[spot(far+2.4,1.9,0),spot(far+1.3,1.5,0),spot(far+.2,1,0),spot(far*.55+.3,.62,0),spot(.62,.4,0),spot(.44,.2,-.42),spot(.35,.09,-.02),spot(.25,.02,.15),spot(WIDE-.02,0,.12)];
+      const then=[spot(-.05,-.02,.13),spot(-.24,-.08,.05),spot(-.42,-.3,-.4),spot(-.62,-.7,0),spot(-1.4,-1.1,0),spot(-2.8,-.5,0),spot(-4.4,-1.2,0),spot(-6.2,-.6,0),spot(-9,-1.4,0)];
       way=through([...near,...then],.8);
       meets=through(near).long;
       snake=star(stage,traits ?? stranger(41,look.finish),1.55);

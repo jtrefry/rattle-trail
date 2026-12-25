@@ -35,8 +35,9 @@ function written(sheet: THREE.Mesh) {
 const ROCK={wide:2.6,high:3.3,deep:.95};
 /** From the top down, as they were cut: the newest is the highest, because each had to stand on what was there. */
 const LINES=["NORTH, PAST THE LAKE","STILL NORTH.  WHAT IS WINTER?","NORTH, I WAS TOLD.  WHAT IS WINTER?","NORTH.  ANYBODY?  WHAT IS WINTER?","NORTH.  AND WHAT IS WINTER?"] as const;
-const LOW={wide:2.1,high:.3,y:.86}, LAST={wide:1.7,high:.34,y:.44};
-const row=(i: number)=>2.72-.36*i;
+// All of it, and the answer too, has to be in sight of somebody who stands in front of it and looks straight ahead.
+const LOW={wide:2.1,high:.3,y:1.14}, LAST={wide:1.7,high:.32,y:.83};
+const row=(i: number)=>2.46-.26*i;
 const words=(line: string,wide: number,high: number,ink: string,seed: number)=>writing([line],{wide,high,ink,seed,crooked:1.3,lit:.3});
 
 /** A standing stone with one flat side, which never sees the sun, and a hundred summers of directions on it. */
@@ -63,7 +64,7 @@ export const relayRock: Model=()=>{
   return faceWest(one);
 };
 
-/** Light goes down the lines, one summer after another, to the first question. Then somebody answers. */
+/** Light goes up the lines, from the first summer to the last. Then it is back at the first question, and somebody answers. */
 function question({group,height,sound}: Stage) {
   const here=new THREE.Group(), front=ROCK.deep/2+.02, glow=[...LINES.map((line,i)=>({line,y:row(i),wide:2.05,high:.3,seed:i+3})),{line:"WHAT IS WINTER?",y:LOW.y,wide:LOW.wide,high:LOW.high,seed:21}].map(({line,y,wide,high,seed})=>{
     const sheet=words(line,wide,high,"#ffd98a",seed);
@@ -72,21 +73,23 @@ function question({group,height,sound}: Stage) {
     here.add(sheet);
     return sheet.material as THREE.MeshBasicMaterial;
   });
-  const answer=writing(["IT IS QUIET.","YOU ARE MISSED."],{wide:LAST.wide,high:LAST.high,ink:"#ffffff",seed:33,crooked:1.6}), drawn=written(answer);
+  const answer=writing(["IT IS QUIET.","YOU ARE MISSED."],{wide:LAST.wide,high:LAST.high,ink:"#ffffff",seed:33,crooked:1.6,lit:.75}), drawn=written(answer);
   answer.position.set(0,LAST.y,front);
   here.add(answer);
   here.position.set(X+84,height(X+84,-22),-22);
   group.add(here);
-  let chips=0;
+  let chips=0, cut=false;
   return (now: Now)=>{
     const scene=playing(now,"question");
-    here.visible=Boolean(scene);
-    if (!scene) return;
+    // What is cut in a stone stays there.
+    here.visible=Boolean(scene) || cut;
+    if (!scene) { if (cut) { for (const look of glow) look.opacity=0; drawn.value=1.05; } return; }
     const reads=scene.since("reads"), end=scene.ending(3);
-    glow.forEach((look,i)=>{ const lit=rise(i*1.15,i*1.15+.35,reads); look.opacity=end*(i===glow.length-1 ? lit*(.75+.25*Math.sin(now.time*2.4)) : lit*(1-.9*rise(i*1.15+1,i*1.15+2.2,reads))); });
+    const back=rise(6.9,7.6,reads)*(.75+.25*Math.sin(now.time*2.4));
+    glow.forEach((look,i)=>{ const first=i===glow.length-1, at=1.15*(glow.length-1-i); look.opacity=end*Math.max(first ? back : 0,rise(at,at+.35,reads)*(1-.9*rise(at+1,at+2.2,reads))); });
     const writes=scene.since("answers");
     drawn.value=writes<0 ? 0 : 1.05*rise(0,4.6,writes);
-    (answer.material as THREE.MeshStandardMaterial).opacity=end;
+    cut||=writes>4.6;
     // A claw on stone, once for each letter.
     if (writes>0 && writes<4.4) { const at=Math.floor(writes*5); if (at!==chips) { chips=at; sound.tone(2100+500*speck(at,2),.035,.03,"triangle",1500); sound.rustle(.05,.05,3200); } }
   };
@@ -94,14 +97,20 @@ function question({group,height,sound}: Stage) {
 
 // ---- A name in the ice ----
 
-const NAME={wide:27,deep:19,from:9};
+const NAME={near:4,far:32,half:.46};
+/** A sheet that lies on the ice and looks as if it stood upright, to whoever stands where it begins: letters on a road are made so too. */
+function lying() {
+  const {near,far,half}=NAME, shape=new THREE.PlaneGeometry(1,1,24,48), at=shape.attributes.position!;
+  for (let i=0;i<at.count;i++) { const away=1/THREE.MathUtils.lerp(1/near,1/far,at.getY(i)+.5); at.setXYZ(i,2*at.getX(i)*half*away,0,-away); }
+  return shape;
+}
 /** It is not yours, but it is very like it: one letter is held a little longer. */
 export function like(name: string) {
   const at=Math.max(name.length>2 ? name.slice(1).search(/[aeiouy]/i)+1 : 0,Math.min(1,name.length-1));
   return name.slice(0,at+1)+(name[at] ?? "")+name.slice(at+1);
 }
 
-/** The ice opens behind whoever skated the old crack, and what it writes is long, so that it can be read from where they stand. */
+/** The ice opens behind whoever skated the old crack. */
 function signature({group,height,sound}: Stage) {
   let sheet: THREE.Mesh | null=null, drawn={value:0}, beats=0;
   const level=()=>height(LAKE.x,LAKE.z);
@@ -120,10 +129,10 @@ function signature({group,height,sound}: Stage) {
     pen.setTransform(1,0,0,1,0,0); pen.lineWidth=17;
     pen.beginPath(); pen.moveTo(170,560); pen.bezierCurveTo(700,500,1500,520,1880,590); pen.bezierCurveTo(1960,640,1500,640,1130,618); pen.bezierCurveTo(900,606,820,662,1010,676); pen.stroke();
     const map=new THREE.CanvasTexture(canvas);
-    map.anisotropy=8;
+    map.anisotropy=16;
     drawn={value:0};
     const uniforms={map:{value:map},drawn,fade:{value:1},time:season.time};
-    const made=new THREE.Mesh(new THREE.PlaneGeometry(NAME.wide,NAME.deep).rotateX(-Math.PI/2),new THREE.ShaderMaterial({uniforms,transparent:true,depthWrite:false,
+    const made=new THREE.Mesh(lying(),new THREE.ShaderMaterial({uniforms,transparent:true,depthWrite:false,
       vertexShader:"varying vec2 over; void main(){ over=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }",
       // Broken along its edges, dark where the water shows, and white where the ice has split.
       fragmentShader:`uniform sampler2D map; uniform float drawn, fade, time; varying vec2 over;
@@ -143,11 +152,11 @@ function signature({group,height,sound}: Stage) {
     made.renderOrder=3;
     // Away from where they look, and always over the lake.
     let turn=mine ? Math.atan2(-you.facingX,-you.facingZ) : Math.atan2(LAKE.x-x,LAKE.z-z);
-    const far=(angle: number)=>lakeward(x+(NAME.from+NAME.deep)*Math.sin(angle),z+(NAME.from+NAME.deep)*Math.cos(angle));
+    const far=(angle: number)=>lakeward(x+NAME.far*Math.sin(angle),z+NAME.far*Math.cos(angle));
     const home=Math.atan2(LAKE.x-x,LAKE.z-z), gap=Math.atan2(Math.sin(home-turn),Math.cos(home-turn));
     for (let i=0;i<=8;i++) if (far(turn+gap*i/8)<.74 || i===8) { turn+=gap*i/8; break; }
     made.rotation.y=turn+Math.PI;
-    made.position.set(x+(NAME.from+NAME.deep/2)*Math.sin(turn),level()+.05,z+(NAME.from+NAME.deep/2)*Math.cos(turn));
+    made.position.set(x,level()+.05,z);
     group.add(made);
     beats=0;
     return made;
@@ -175,7 +184,8 @@ const POT={x:X+5,z:3,rim:.92,wide:.52};
 /** Big enough for soup for twelve, or for one guest. */
 export const kettle: Model=()=>{
   const one=new THREE.Group(), parts=new THREE.Group(), iron=matte(0x2f3338,{metalness:.5,roughness:.42});
-  for (let i=0;i<3;i++) { const turn=i*2.09+.5, x=Math.sin(turn), z=Math.cos(turn); put(parts,limb([[.95*x,-.1,.95*z],[.42*x,1.2,.42*z],[-.05*x,2.3,-.05*z]],.045,.035,6,4),matte(WOOD)); }
+  // Nobody who comes from the camp or along the trail has a leg of it in front of them.
+  for (let i=0;i<3;i++) { const turn=i*2.09+1.05, x=Math.sin(turn), z=Math.cos(turn); put(parts,limb([[.95*x,-.1,.95*z],[.42*x,1.2,.42*z],[-.05*x,2.3,-.05*z]],.045,.035,6,4),matte(WOOD)); }
   put(parts,new THREE.TorusGeometry(.09,.025,6,12),matte(0xcbb88e),0,2.05,0).rotation.x=Math.PI/2;
   for (const x of [-.2,.2]) put(parts,limb([[0,2.02,0],[x*1.4,1.6,0],[x*2.55,.96,0]],.012,.012,5,4),iron);
   put(parts,new THREE.LatheGeometry([[.02,.24],[.34,.27],[.5,.44],[.55,.64],[.5,.84],[.46,.9],[.54,.93],[.53,.95],[.44,.92],[.46,.8],[.46,.76]].map(([x,y])=>new THREE.Vector2(x!,y!)),26),matte(0x2f3338,{metalness:.5,roughness:.42,side:THREE.DoubleSide}));
@@ -272,10 +282,63 @@ export const flatStone: Model=()=>{
 
 const FIRST={x:86,z:14};
 /** One is picked, and from that place they open, further than one can see. They stay, because by then it is their time anyway. */
-function flowers({sound}: Stage) {
-  let notes=0;
+/** One petal or leaf, as a strip that is bent along its length and hollow across it. `at` gives how wide, how far out, and how high. */
+function blade(turn: number,at: (s: number) => [number, number, number],colors: [number, number, number],hollow: number) {
+  const LONG=9, WIDE=6, spots: number[]=[], shades: number[]=[], faces: number[]=[], shade=new THREE.Color(), [base,middle,rim]=colors.map(color=>new THREE.Color(color)) as [THREE.Color, THREE.Color, THREE.Color];
+  for (let i=0;i<=LONG;i++) for (let k=0;k<=WIDE;k++) {
+    const s=i/LONG, t=k/WIDE*2-1, [wide,out,up]=at(s), side=t*wide, high=up+hollow*t*t*wide;
+    spots.push(out*Math.sin(turn)+side*Math.cos(turn),high,out*Math.cos(turn)-side*Math.sin(turn));
+    // Fine lines run along it.
+    shade.copy(base).lerp(middle,rise(.05,.45,s)).lerp(rim,rise(.55,1,Math.max(s,Math.abs(t)*.9))).multiplyScalar(k%2 ? 1 : .93); shades.push(shade.r,shade.g,shade.b);
+    if (i && k) { const b=i*(WIDE+1)+k, a=b-1, d=b-WIDE-1, c=d-1; faces.push(c,d,a, d,b,a); }
+  }
+  const shape=new THREE.BufferGeometry();
+  shape.setAttribute("position",new THREE.Float32BufferAttribute(spots,3)); shape.setAttribute("color",new THREE.Float32BufferAttribute(shades,3));
+  shape.setIndex(faces); shape.computeVertexNormals();
+  return shape;
+}
+
+/** The first flower of the year. It came up through the snow, so there is a hole in the snow, and a little of it on one petal. */
+function blossom(one: THREE.Group) {
+  const HIGH=.46, head=new THREE.Group(), top=new THREE.Group(), leaf=new THREE.MeshStandardMaterial({vertexColors:true,side:THREE.DoubleSide,roughness:.6}), petal=new THREE.MeshStandardMaterial({vertexColors:true,side:THREE.DoubleSide,roughness:.45,emissive:0xffe9f2,emissiveIntensity:.22});
+  const leaves=Array.from({length:4},(_,i)=>blade(i*1.57+.4,s=>[.062*Math.sin(Math.PI*Math.min(1,.12+.88*s))**.8,.03+.3*s,.02+.2*Math.sin(2.1*s)],[0x3f6a33,0x5c8f45,0x86b060],.35));
+  const petals=Array.from({length:12},(_,i)=>{ const inner=i%2, long=inner ? .17 : .225; return blade(i*Math.PI/6,s=>[.056*Math.sin(Math.PI*(.1+.86*s**.8))**.75,.012+long*s*(1-.12*s),(inner ? .05 : .012)*s+(inner ? .16 : .075)*s*s],[0xf3d27a,0xfffaf6,0xf3b3cf],.55); });
+  for (const shape of leaves) put(head,shape,leaf);
+  put(head,limb([[0,-.02,0],[.02,.2,.01],[-.01,HIGH*.8,.03],[0,HIGH,.05]],.013,.011,7,10),matte(0x7d9a55));
+  for (const shape of petals) put(top,shape,petal);
+  put(top,lump(.032,5,.12,2),matte(0xc99a26),0,.02,0);
+  const gold=matte(0xffcf3d,{emissive:0x8a5200,emissiveIntensity:.5});
+  for (let i=0;i<16;i++) { const turn=i*2.4, out=.018+.028*Math.sqrt(speck(i,1)); put(top,limb([[.4*out*Math.sin(turn),.02,.4*out*Math.cos(turn)],[out*Math.sin(turn),.075+.02*speck(i,2),out*Math.cos(turn)]],.0022,.0022,4,2),matte(0xf6e8b0)); put(top,new THREE.IcosahedronGeometry(.0075,0),gold,out*Math.sin(turn),.08+.02*speck(i,2),out*Math.cos(turn)); }
+  put(top,lump(.05,9,.2,2).scale(1,.35,.7),matte(0xf6faff),.13,.05,.09);
+  top.position.set(0,HIGH,.05);
+  top.rotation.set(.5,0,.12);
+  head.add(top);
+  const ring=new THREE.Group();
+  put(ring,new THREE.CircleGeometry(.2,20).rotateX(-Math.PI/2),matte(0x4a3b26),0,.012,0);
+  for (let i=0;i<11;i++) put(ring,lump(.075+.02*speck(i,4),i+20,.25,2).scale(1.3,.5,.9),matte(0xf1f6fc),.225*Math.sin(i*.571),.015,.225*Math.cos(i*.571)).rotation.y=i*.571;
+  // Big enough to be seen from where the snow begins.
+  const parts={head:new THREE.Group(),ring:weld(ring)};
+  parts.head.add(weld(head)); parts.head.scale.setScalar(1);
+  one.add(parts.head,parts.ring);
+  one.scale.setScalar(1.5);
+  return parts;
+}
+
+function flowers({group,height,sound}: Stage) {
+  const one=new THREE.Group(), {head,ring}=blossom(one);
+  let notes=0, picked=false;
+  one.position.set(X+FIRST.x,height(X+FIRST.x,FIRST.z),FIRST.z);
+  group.add(one);
   return (now: Now)=>{
-    const scene=playing(now,"first-flower");
+    const scene=playing(now,"first-flower"), grown=season.first.value;
+    // There is one each. Whoever has picked theirs sees it again next year.
+    if (scene?.mine) picked=true; else if (season.snow.value>.95 && grown<.05) picked=false;
+    one.visible=grown>.02 && !picked;
+    if (one.visible) {
+      head.scale.setScalar(grown);
+      head.rotation.set(.05*Math.sin(now.time*1.7),0,.07*Math.sin(now.time*1.1+1));
+      ring.visible=season.snow.value>.2;
+    }
     if (!scene || early.value.w>0) return;
     const opens=Math.max(0,scene.since("opens"));
     early.value.set(FIRST.x,FIRST.z,15+opens*(4+2.2*opens),rise(0,.6,opens)*scene.ending(40));

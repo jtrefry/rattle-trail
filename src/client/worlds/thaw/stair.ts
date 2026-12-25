@@ -87,7 +87,9 @@ function oldIce(floor: boolean,clear=false) {
       // Where people walk it is white with small scratches.
       float worn=smoothstep(.6,.9,out_.y)*(1.-smoothstep(.55,1.,age)*.86)*(.45+.4*cloud(world*vec3(1.3,1.,1.3))+.3*cloud(world*vec3(11.,2.,7.)));
       deep=mix(deep,vec3(.74,.90,.97)*(1.-.45*age),clamp(worn,0.,.9));` : ""}
-      float near=length(world-heart); deep+=vec3(1.,.42,.10)*(.42+.62*kindled)*exp(-near*near/mix(3.2,11.,kindled));
+      // Firelight does not make blue ice pink. It takes the blue out of it.
+      float near=length(world-heart), glow=(.5+.5*kindled)*exp(-near*near/mix(2.2,7.5,kindled));
+      deep=mix(deep,(.12+dot(deep,vec3(.35,.45,.2)))*vec3(1.75,.80,.24),.88*glow);
       float shade=mix(1.,.5,age*age);
       totalEmissiveRadiance+=max(vec3(0.),deep)*shade*.86;
       ${clear ? `// One sees right through the middle of it, but not through its cracks, nor along its edge.
@@ -134,17 +136,24 @@ export const oldestIce: Model=()=>{
   for (const x of [-.07,.07]) { const top=put(fire,new THREE.CylinderGeometry(.075,.075,.05,12).rotateX(Math.PI/2),matte(0xc98a3e),.05+x*.88-.055,.68+x*.48+.1,.14); top.scale.setScalar(.98); }
   put(fire,limb([[-.62,.08,.1],[-.5,.1,-.2],[-.42,.08,-.45]],.1,.09,8,4),matte(0x5e4430));
   // Its own light has not left it yet.
-  const all=lamplit(fire,1.1);
+  const all=lamplit(fire,.42);
   all.scale.setScalar(size);
   all.position.y=.12;
   one.add(all);
   return faceWest(one);
 };
 
-/** The ice round it, from the middle of Thaw. */
+/** The ice round it, from the middle of Thaw. It broke off something larger, so it has sides. */
 function block() {
-  const shape=new THREE.IcosahedronGeometry(1,phone ? 4 : 7), at=shape.attributes.position!;
-  for (let i=0;i<at.count;i++) { const x=at.getX(i), y=at.getY(i), z=at.getZ(i), rough=1+.13*noise(x*1.7+3,z*1.7+y*2)+.05*noise(x*4,y*4+z*3), flat=.9+.1*Math.max(Math.abs(x),Math.abs(y),Math.abs(z)); at.setXYZ(i,OLDEST.x-X+1.2*x*rough/flat,Math.max(-.2,.78+1.08*y*rough/flat)-DOWN,OLDEST.z+z*rough/flat); }
+  const shape=new THREE.IcosahedronGeometry(1,phone ? 7 : 14), at=shape.attributes.position!, way=new THREE.Vector3();
+  const sides=Array.from({length:15},(_,i)=>{ const up=1-2*(i+.5)/15, turn=i*2.4+.5*speck(i,2), out=Math.sqrt(1-up*up); return {way:new THREE.Vector3(out*Math.sin(turn),up,out*Math.cos(turn)),far:.86+.2*speck(i,5)}; });
+  for (let i=0;i<at.count;i++) {
+    way.fromBufferAttribute(at,i).normalize();
+    let far=1.25;
+    for (const side of sides) { const facing=way.dot(side.way); if (facing>.05) far=Math.min(far,side.far/facing); }
+    far+=.03*noise(way.x*3+way.y*2,way.z*3);
+    at.setXYZ(i,OLDEST.x-X+1.18*way.x*far,Math.max(-.2,.8+1.08*way.y*far)-DOWN,OLDEST.z+way.z*far);
+  }
   const one=mergeVertices(shape.deleteAttribute("normal").deleteAttribute("uv"));
   one.computeVertexNormals();
   return one;
@@ -202,7 +211,7 @@ export function blueStair({group: world,height,sound}: Stage) {
     const round=ROOM.wide**2-(z-ROOM.z)**2, wide=Math.max(z<FOOT-2 ? 0 : HALF,round>0 ? Math.sqrt(round) : 0)+.7, mid=round>HALF*HALF ? ROOM.x : middle(Math.min(MOUTH,z));
     for (let k=0;k<=across;k++) {
       const x=mid+wide*(2*k/across-1), px=THREE.MathUtils.clamp(x,mid-wide+.9,mid+wide-.9);
-      floor.push(x-X,height(px,z)+(z>MOUTH ? -.12 : z>FIRST ? .015 : 0),z);
+      floor.push(x-X,height(px,z)-(z>FIRST+.01 ? .12 : 0),z);
       if (i && k) { const b=i*(across+1)+k, a=b-1, d=b-across-1, c=d-1; tiles.push(c,d,a, a,d,b); }
     }
   });
@@ -272,7 +281,7 @@ export function blueStair({group: world,height,sound}: Stage) {
   const shell=put(group,block(),oldIce(false,true),X);
   shell.castShadow=false;
   shell.renderOrder=5;
-  const flames=Array.from({length:3},(_,i)=>{ const flame=put(group,new THREE.ConeGeometry(.13-.025*i,.5+.1*i,8,3),new THREE.MeshBasicMaterial({color:[0xff7a1e,0xffa63c,0xffe08a][i]!,transparent:true,opacity:.9,toneMapped:false,depthWrite:false}),OLDEST.x+.07*(i-1),-DOWN+.55,OLDEST.z+.04*i); flame.castShadow=flame.receiveShadow=false; flame.renderOrder=3; return flame; });
+  const flames=fire(group);
   const smoke=steam(group,phone ? 26 : 44,0xfff0dc);
   const fizz=new THREE.InstancedMesh(new THREE.SphereGeometry(1,7,5),new THREE.MeshBasicMaterial({color:0xffe9cc,transparent:true,opacity:.85}),phone ? 24 : 48), bubble=new THREE.Matrix4();
   fizz.frustumCulled=false;
@@ -299,7 +308,7 @@ export function blueStair({group: world,height,sound}: Stage) {
     const scene=playing(now,"campfire"), lit=scene ? scene.through("fizz",3)*scene.ending(5) : 0, breath=scene ? scene.since("breath") : -1;
     kindled.value=lit*(.8+.13*Math.sin(time*9)+.07*Math.sin(time*23));
     // The fire has not moved for ten thousand years. For a moment it does.
-    flames.forEach((flame,i)=>{ flame.scale.set(1+.14*lit*Math.sin(time*11+i*2),1+lit*(.35+.25*Math.sin(time*8+i*1.7)),1); flame.rotation.z=.12*(i-1)+lit*.16*Math.sin(time*6+i); });
+    flames.burn(lit,Math.atan2(now.camera.position.x-OLDEST.x,now.camera.position.z-OLDEST.z));
     fizz.visible=lit>0;
     if (lit>0) {
       for (let i=0;i<fizz.count;i++) { const t=(speck(i,4)+time*(.35+.3*speck(i,5)))%1, turn=i*2.4+.4*Math.sin(time+i), out=.95*Math.sqrt(speck(i,6))*(1-.35*t), size=(.012+.022*speck(i,1))*lit; fizz.setMatrixAt(i,bubble.makeScale(size,size,size).setPosition(OLDEST.x+out*Math.sin(turn),-DOWN+.2+1.75*t,OLDEST.z+out*Math.cos(turn))); }
@@ -324,6 +333,38 @@ export function blueStair({group: world,height,sound}: Stage) {
   };
 }
 
+/** A fire that was frozen in the middle of a flicker. `lit` lets it go on with it. */
+function fire(group: THREE.Group) {
+  const uniforms={went:{value:3},lit:{value:0}};
+  const look=new THREE.ShaderMaterial({uniforms,transparent:true,depthWrite:false,side:THREE.DoubleSide,
+    vertexShader:"varying vec2 over; void main(){ over=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }",
+    fragmentShader:`uniform float went, lit; varying vec2 over;
+      float hash(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
+      float soft(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y); }
+      void main(){
+        float y=over.y, x=(over.x-.5)*2.;
+        // Tongues that bend more the higher they get.
+        x+=y*(.75*(soft(vec2(y*2.6-went*1.9,went*.5))-.5)+.3*(soft(vec2(y*6.-went*3.4,7.))-.5));
+        float tongues=.62+.38*soft(vec2(x*3.4+4.,y*1.6-went*1.5))+.16*(soft(vec2(x*9.,y*5.-went*4.))-.5), tall=tongues*(.86+.14*lit);
+        float wide=.78*sqrt(max(0.,y*5.))*step(y,.2)+.78*step(.2,y)*pow(max(0.,1.-(y-.2)/.8),.8);
+        float body=(1.-smoothstep(.55,1.,abs(x)/max(.001,wide)))*(1.-smoothstep(tall-.22,tall,y));
+        float heat=body*(1.15-.85*y)*(1.-.45*abs(x));
+        vec3 color=mix(vec3(.95,.20,.02),vec3(1.,.58,.10),smoothstep(.12,.5,heat));
+        color=mix(color,vec3(1.,.93,.62),smoothstep(.5,.92,heat));
+        gl_FragColor=vec4(color,smoothstep(.04,.3,body));
+      }`});
+  const object=put(group,new THREE.PlaneGeometry(.78,1.05).translate(0,.5,0),look,OLDEST.x,-DOWN+.2,OLDEST.z+.03);
+  object.castShadow=object.receiveShadow=false;
+  object.renderOrder=3;
+  let was=season.time.value;
+  return {burn(lit: number,toward: number) {
+    // It goes on from where it stopped.
+    uniforms.went.value+=lit*Math.min(.1,Math.max(0,season.time.value-was)); was=season.time.value;
+    uniforms.lit.value=lit;
+    object.rotation.y=toward;
+  }};
+}
+
 /** Light that falls into the room. It has no edges: one sees most of it where one looks through its middle. */
 const shaft=()=>new THREE.ShaderMaterial({uniforms:{much:{value:0}},transparent:true,depthWrite:false,side:THREE.FrontSide,blending:THREE.AdditiveBlending,
   vertexShader:"varying vec3 out_, look; varying float high; void main(){ vec4 at=modelViewMatrix*vec4(position,1.); out_=normalMatrix*normal; look=-at.xyz; high=uv.y; gl_Position=projectionMatrix*at; }",
@@ -339,9 +380,9 @@ function waterfall(x: number,top: number,z: number,bottom: number) {
     for (let k=1;k<=4;k++) points.push([out+.05*noise(i*3,k*2),-long*k/4+(thick ? 0 : .1),side+.07*noise(i*5,k*3)]);
     const rod=limb(points,wide,thick ? wide*.8 : .012,phone ? 7 : 10,phone ? 16 : 34), at=rod.attributes.position!, shades=new Float32Array(3*at.count), shade=new THREE.Color();
     for (let n=0;n<at.count;n++) {
-      const y=at.getY(n), z=at.getZ(n), fat=1+.35*noise(y*2.2+i*4,i)+.16*noise(y*7,i*2)+(thick ? 1.3*(1-rise(0,1.1,y+long)) : 0);
+      const y=at.getY(n), z=at.getZ(n), round=Math.atan2(z-side,at.getX(n)-out), fat=1+.2*noise(y*1.3+i*4,i)+.09*noise(y*5,i*2)+.16*noise(1.5*Math.cos(round)+i*5,1.5*Math.sin(round)+y*.5)+(thick ? 1.3*(1-rise(0,1.1,y+long)) : 0);
       at.setXYZ(n,out+(at.getX(n)-out)*(y<-.5 ? fat : 1),y,side+(z-side)*(y<-.5 ? fat : 1));
-      shade.set(0x2f8fcb).lerp(new THREE.Color(0xeafaff),.35+.5*rise(-.5,.5,noise(y*3+i,i*3))-.25*rise(0,1,-y/8)); shades.set([shade.r,shade.g,shade.b],3*n);
+      shade.set(0x2f8fcb).lerp(new THREE.Color(0xeafaff),.62+.34*noise(2*Math.cos(round)+i*3,2*Math.sin(round)+y*.35+i)-.3*rise(1,8,-y)); shades.set([shade.r,shade.g,shade.b],3*n);
     }
     rod.setAttribute("color",new THREE.BufferAttribute(shades,3));
     rod.computeVertexNormals();
