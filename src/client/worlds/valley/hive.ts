@@ -130,7 +130,7 @@ export const hive: Build=(at,{sound,forest,ground})=>{
   const wings=new THREE.InstancedMesh(pair,new THREE.MeshBasicMaterial({color:0xe9f1f5,transparent:true,opacity:.42,side:THREE.DoubleSide,depthWrite:false}),count);
   bees.frustumCulled=wings.frustumCulled=false;
   hub.add(bees,wings);
-  const place=new THREE.Object3D(), next=new THREE.Vector3(), start=broken.position.clone().add(new THREE.Vector3(0,-.24,.05)), held=new THREE.Vector3(.02,.5,.82);
+  const place=new THREE.Object3D(), next=new THREE.Vector3(), start=broken.position.clone().add(new THREE.Vector3(0,-.24,.05)), held=new THREE.Vector3(.14,.46,.56);
   const fly=(i: number,t: number,calm: number,out: THREE.Vector3)=>{
     const a=speck(i,1)*7, pace=.6+.7*speck(i,2);
     // A third of them walk on the edge of the hole, where the traffic is.
@@ -147,7 +147,7 @@ export const hive: Build=(at,{sound,forest,ground})=>{
     piece.position.y+=.1*Math.sin(Math.PI*out)-.42*gone;
     piece.position.z+=.3*gone;
     piece.rotation.set(-.2*out,.62+.5*out,.22*out);
-    piece.scale.setScalar(1-.7*gone);
+    piece.scale.setScalar(.8*(1-.7*gone));
     const run=now.still ? .6 : .25+.75*((now.time*.31)%1);
     drip.scale.set(1,run,1);
     // They watch you. They stay calm if you do.

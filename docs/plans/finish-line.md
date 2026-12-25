@@ -194,6 +194,22 @@ The words of each story are in [the secrets page](secrets.md). This is what a pl
 4. Your name comes on. The robot reads it twice.
 5. It nods at the ring. The snake on the warm server opens one eye.
 
+**The valley, *The Mitten Problem*.** At Bear cave, at the top of the climb:
+1. After dark you lay two mittens at the edge of the nest. Something in the cave goes still.
+2. A small rattlesnake comes out, looks at both, looks at you, takes one in its mouth, and goes back in.
+3. In the morning the other mitten is still there. You tip it up, and a shed rattle slides out, seven rings long.
+4. The nest stays as it is for you: one mitten more, and the rattle beside the other.
+
+Decided while the hallway and the valley were built:
+- **The stories of the valley are open only while the rings are.** With the rings shut the valley is what it always was, and the page asks for nothing. `server/src/game/home.rt` says what stands there.
+- **The dead bush stands on the side of the northern trail** where the stair can face whoever burns it. For anybody who only watched, the ground closes again.
+- **The nest is on the doorstep of Bear cave.** That is a short climb, so nobody finds it by passing. The other caves stay a dark hole.
+- **The chest is beside the hatch** of the West Bank cabin, never on it, because the hatch has to open.
+- **The arrows are on a loop of the Juniper mine that is really there**, and each arm of it looks like the others. They glow a few seconds after the torch is out, when eyes have got used to the dark.
+- **The honey is in a log that was always there**, and the stone with a hole is on a bar of shingle at the river's edge, where it can be seen from the bank.
+- **The server you are handed in the hallway is the one that would never stay lit.** The robot takes it out itself first, and that is why the scene is twelve seconds long.
+- **Whoever stands still has what they waited for.** A story that asks for a quiet minute goes on by itself, and not at the next step.
+
 ## Questions that were open, now settled
 
 | Question | Answer |

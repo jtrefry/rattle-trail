@@ -29,7 +29,8 @@ export const regular: Build=(at,setting)=>{
   dark.position.copy(local(BOARD.x,BOARD.z,.004));
   dark.castShadow=dark.receiveShadow=false;
   // It comes up out of the dark, and the floor carries it from there.
-  const low=(x: number,z: number)=>Math.abs(z-BOARD.z)<.17 && x<BOARD.x+BOARD.long/2 ? floor-Math.min(.55,(BOARD.x+BOARD.long/2-x)*.9) : floor;
+  const east=BOARD.x+BOARD.long/2, west=BOARD.x-BOARD.long/2;
+  const low=(x: number,z: number)=>x<west+.06 ? floor-.6 : Math.abs(z-BOARD.z)<.17 && x<east ? floor-Math.min(.6,(east-x)*.9) : floor;
   const snake=visitor(setting,{markSeed:26,build:"slender",palette:"copper",rare:"splitRattle"},{size:.56,floor:low});
   const vials=VIALS.map((color,i)=>{
     const one=new THREE.Group();
@@ -38,11 +39,12 @@ export const regular: Build=(at,setting)=>{
     const stream=put(one,new THREE.CylinderGeometry(.0018,.0024,1,6).translate(0,-.5,0),new THREE.MeshBasicMaterial({color}));
     one.userData.stream=stream;
     object.add(one);
+    one.scale.setScalar(1.6);
     one.visible=false;
     one.position.x=i;
     return one;
   });
-  const steam=new THREE.InstancedMesh(new THREE.PlaneGeometry(1,1),new THREE.MeshBasicMaterial({transparent:true,opacity:.5,depthWrite:false,map:softDot()}),15), wisp=new THREE.Object3D(), tone=new THREE.Color();
+  const steam=new THREE.InstancedMesh(new THREE.PlaneGeometry(1,1),new THREE.MeshBasicMaterial({transparent:true,opacity:.5,depthWrite:false,map:softDot()}),15), wisp=new THREE.Object3D(), tone=new THREE.Color(), next=new THREE.Color();
   for (let i=0;i<15;i++) steam.setColorAt(i,tone.setHex(VIALS[i%5]!).lerp(new THREE.Color(0xffffff),.35));
   steam.frustumCulled=false;
   object.add(steam);
@@ -75,7 +77,10 @@ export const regular: Build=(at,setting)=>{
         steam.setMatrixAt(i,wisp.matrix);
       }
       steam.instanceMatrix.needsUpdate=true;
-      now.lamp(at.x+pan.x,floor+1.15,at.z+pan.z+.1,VIALS[Math.floor(now.time*1.2)%5]!,1.1*boils);
+      // The light in the room goes slowly through all five.
+      const turn=now.time*.45%5, one=Math.floor(turn);
+      tone.setHex(VIALS[one]!).lerp(next.setHex(VIALS[(one+1)%5]!),THREE.MathUtils.smoothstep(turn-one,.2,.8));
+      now.lamp(at.x+pan.x,floor+1.15,at.z+pan.z+.1,tone.getHex(),1.1*boils);
     }
     const open=scene ? rise(0,1.1,scene.since("board"))*(1-rise(4.6,5.4,scene.since("down"))) : 0;
     hinge.rotation.z=.95*open+(scene && scene.since("board")<1.1 && !now.still ? .03*Math.sin(scene.age*26)*(1-open) : 0);

@@ -177,14 +177,14 @@ mod tests {
         for (id, waits, pressed) in [("holed-stone", 8.0, true), ("concert", 60.0, false)] {
             let mut game = visitors(true);
             let moment = valley.moments.iter().find(|moment| moment.id == id).unwrap();
-            let player = game.player_mut(1).unwrap();
-            player.b.at = moment.at;
+            let spot = game.spot_of(valley, moment);
+            game.player_mut(1).unwrap().b.at = spot;
             if pressed {
                 game.act_on(1, id);
             } else {
                 game.tick();
             }
-            let mut waited = 0.0;
+            let mut waited: f64 = 0.0;
             while game.scenes.is_empty() && waited < 100.0 {
                 game.now += 100.0;
                 waited += 0.1;
