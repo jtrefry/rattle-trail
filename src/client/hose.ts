@@ -34,7 +34,8 @@ interface Drawn {
 const brass=new THREE.MeshStandardMaterial({color:0xc9963f,metalness:.75,roughness:.34});
 const cap=new THREE.CylinderGeometry(.026,.022,.06,12).rotateX(Math.PI/2);
 
-/** Dark rubber with ribs, and pale arrows that go along with the air. */
+/** Dark rubber with ribs, and pale arrows that go along with the air. They glow
+ *  a little, as the tape on a diver's hose does, because air runs short at night. */
 function rubber(flow: { value: number }) {
   const look=new THREE.MeshStandardMaterial({color:0x25302f,roughness:.62});
   look.onBeforeCompile=shader=>{
@@ -44,7 +45,8 @@ function rubber(flow: { value: number }) {
       float rib=.82+.18*sin(on.y*420.);
       float head=fract(on.y*7.+.5*abs(fract(on.x*2.)-.5)-flow*7.);
       float arrow=smoothstep(.0,.05,head)*(1.-smoothstep(.2,.25,head));
-      diffuseColor.rgb=mix(diffuseColor.rgb*rib,vec3(.6,.86,.74),arrow*.85);`);
+      diffuseColor.rgb=mix(diffuseColor.rgb*rib,vec3(.6,.86,.74),arrow*.85);`).replace("#include <emissivemap_fragment>",`#include <emissivemap_fragment>
+      totalEmissiveRadiance+=vec3(.6,.86,.74)*arrow*.22;`);
   };
   return look;
 }
