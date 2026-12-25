@@ -218,8 +218,9 @@ static MOMENTS: [Moment; 22] = [
         ..moment("deckchair", Kind::Story, CHAIR)
     },
     Moment {
+        act: "Step into the wind together",
         range: 5.0,
-        hold: 4.0,
+        hold: 3.0,
         when: &[
             When::Hiker,
             When::After("tally"),
@@ -329,8 +330,7 @@ static MOMENTS: [Moment; 22] = [
         hint: "Walk along with one. See where its furrow goes.",
         ..moment("snowherd-3", Kind::Life("Snowherds", 3), CAMP)
     },
-    // For the pot. With a snake on the staff there is no hand free for a
-    // button, so the cups, like the wind above, only ask you to stand there.
+    // For the pot.
     Moment {
         act: "Hold up a leaf",
         range: 7.0,
@@ -349,16 +349,16 @@ static MOMENTS: [Moment; 22] = [
         ..moment("singing-seed", Kind::Growing, VINES)
     },
     Moment {
+        act: "Hold the snake over the cup",
         range: 2.4,
-        hold: 1.5,
         when: &[When::Hiker, When::Holding("plume-glider")],
         says: "It bites the cup once, and lets one green drop fall. It watches the drop all the way down. It gives it a 7.",
         gives: Gives::Ingredient("glider-venom"),
         ..moment("top-cup", Kind::Growing, at(330.0, 24.0))
     },
     Moment {
+        act: "Hold the snake over the cup",
         range: 2.4,
-        hold: 1.5,
         when: &[When::Hiker, When::Holding("plume-glider")],
         says: "It bites the cup, still a little out of breath from landing. One green drop. It hopes that you saw the landing.",
         gives: Gives::Ingredient("glider-venom"),
