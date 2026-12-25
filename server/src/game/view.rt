@@ -531,6 +531,7 @@ impl Game {
             return;
         }
         self.go_along();
+        self.show_lasting(key);
         self.update_staff(key, false);
         self.advance_fishing();
         // Dust still hangs at a crack in the view that shows its snake out.

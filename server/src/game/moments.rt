@@ -118,6 +118,8 @@ pub enum When {
     Packed(&'static str),
     /// They own one, packed or not.
     Owns(&'static str),
+    /// This find is in their satchel, or in their collection.
+    Found(&'static str),
     /// They have made this tonic.
     Vial(&'static str),
     /// They carry this ingredient.
@@ -290,6 +292,7 @@ impl Game {
             When::Alone => near() <= 1,
             When::Packed(item) => player.run.packed(item),
             When::Owns(item) => player.run.stores.get(item).copied().unwrap_or(0.0) > 0.0,
+            When::Found(id) => player.run.found.contains_key(id) || player.run.satchel.iter().any(|find| find.id == id),
             When::Vial(tonic) => player.run.tonics.iter().any(|id| id == tonic),
             When::Carrying(id) => player.run.bundle.contains(&id),
             When::Holding(finish) => match player.carry {

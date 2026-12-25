@@ -18,6 +18,7 @@ use super::health::Health;
 use super::guests::Rope;
 use super::height::Lift;
 use super::worlds::valley::sweep_zone;
+use super::lasting::Lasting;
 use super::legend::{Renown, Run};
 use super::longest::Longest;
 use super::look::Look;
@@ -604,6 +605,8 @@ pub struct Game {
     pub parcels: Vec<Parcel>,
     /// Names that players have left in a world.
     pub signatures: Vec<Signature>,
+    /// What players planted, built, and left.
+    pub lasting: Lasting,
     /// Dens of far worlds whose snakes have made room for players, by world.
     pub empty: Dict<String, Vec<String>>,
     /// Guests who are tied on to a guide, beside a ring.

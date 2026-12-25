@@ -125,6 +125,7 @@ export interface Ids {
   "guide": HTMLDivElement;
   "bond-meter": HTMLDivElement;
   "status": HTMLDivElement;
+  "left-by": HTMLParagraphElement;
   "actions": HTMLDivElement;
   "fish": HTMLButtonElement;
   "chance": HTMLButtonElement;

@@ -145,6 +145,7 @@ kbd { padding-left:.5em; font-size:.65rem; opacity:.75 }
 #hint { left:0; bottom:0; padding:12px }
 #guide { bottom:12%; left:50%; transform:translateX(-50%); width:max-content; max-width:95vw; text-align:center }
 #status:not(:empty) { padding:9px 16px; margin-bottom:.6rem }
+#left-by { margin:0 auto .5rem; width:fit-content; padding:3px 12px; border-radius:999px; background:#0b1e1cb8; font-size:.86rem; color:#e6dcc4 }
 #pad { display:none }
 dialog { width:min(460px,94vw); max-height:94dvh; overflow:auto; padding:var(--pad); border-radius:8px; color:var(--cream); border:1px solid var(--line); background:var(--glass) }
 dialog h2 { margin:0 0 .4em }

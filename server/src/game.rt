@@ -15,6 +15,7 @@ pub mod health;
 pub mod height;
 pub mod journal;
 pub mod land;
+pub mod lasting;
 pub mod legend;
 pub mod longest;
 pub mod look;

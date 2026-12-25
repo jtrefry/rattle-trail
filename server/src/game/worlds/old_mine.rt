@@ -47,6 +47,7 @@ pub static WORLD: World = World {
             ..moment("back-soon", Kind::Trace, Pt { x: ORIGIN + 70.0, z: -77.0 })
         },
     ],
+    lasting: &[],
     far: None,
 };
 

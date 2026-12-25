@@ -7,6 +7,7 @@
 import * as THREE from "three";
 import type { Realm, There, View, You } from "../api.ts";
 import type { TrailAnimal } from "../animal.ts";
+import type { Keeper } from "../lasting.ts";
 import type { Place } from "../music.ts";
 import type { Ground } from "./ground.ts";
 import type { Through } from "./thin.ts";
@@ -44,6 +45,8 @@ export interface Painter {
   finds?: Record<string, () => THREE.Object3D>;
   /** The companions that a full collection brings, by the server's name for them. */
   companions?: Record<string, () => Companion>;
+  /** What players can plant, build, or leave here, by the server's name for it. See `lasting.ts`. */
+  lasting?: Record<string, Keeper>;
   /** The music here. */
   music?: Place;
   /** Which way somebody faces when they arrive, and how far they look up, in radians. For a world with something to see at once. */

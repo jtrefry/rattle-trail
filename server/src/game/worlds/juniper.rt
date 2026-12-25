@@ -59,6 +59,7 @@ pub static WORLD: World = World {
             ..moment("crystal", Kind::Growing, Pt { x: ORIGIN + 16.1, z: 38.6 })
         },
     ],
+    lasting: &[],
     far: None,
 };
 

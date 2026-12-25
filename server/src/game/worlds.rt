@@ -22,6 +22,7 @@ pub mod yon;
 
 use super::goods::Set;
 use super::land::{Land, Thing};
+use super::lasting::Sort;
 use super::moments::Moment;
 use super::rides::Ride;
 use super::state::{Game, Key};
@@ -70,6 +71,8 @@ pub struct World {
     /// Everything that can happen here once: its story, its secrets, and
     /// what grows in it.
     pub moments: &'static [Moment],
+    /// What players can plant, build, or leave here. See `lasting.rt`.
+    pub lasting: &'static [Sort],
     /// What a world has if its air cannot be breathed.
     pub far: Option<&'static Far>,
 }
@@ -158,7 +161,7 @@ pub enum Site {
 
 /// What players have done in the worlds that have rules of their own, such as
 /// which bells ring. Each world's file says what it keeps. It is gone when the
-/// server starts again; `Parcel` is for what must last.
+/// server starts again; `lasting.rt` is for what must last.
 #[derive(Default)]
 pub struct Kept {
     pub gray: gray::Kept,

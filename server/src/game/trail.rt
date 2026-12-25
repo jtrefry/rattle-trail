@@ -13,6 +13,7 @@ use super::balance::{stride, Footing};
 use super::fishing::{check_pan, stock};
 use super::health::Health;
 use super::found::Found;
+use super::lasting::Lasting;
 use super::legend::{pay, Run};
 use super::ground::{blocked, in_water, on_trail, resolve_move, swims, water_mode, Role, Water};
 use super::worlds::valley::{cabin_zone, is_finish, near_climb, river, CABINS, CAVES, LOGS, PORCH_EDGE, RIVER_LOGS, RIVER_ROCKS, STARTS, STUMPS};
@@ -269,6 +270,7 @@ impl Game {
             kept: Kept::default(),
             parcels: Vec::new(),
             signatures: Vec::new(),
+            lasting: Lasting::default(),
             empty: Dict::new(),
             ropes: Vec::new(),
             longest: Vec::new(),

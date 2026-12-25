@@ -287,6 +287,7 @@ pub enum ToPlayer {
     tale(Tale),
     vial(Vial),
     clock(Clock),
+    lasting(Lasting),
     outfit(Outfit),
     noise(Noise),
 }
@@ -715,6 +716,8 @@ struct You {
     ring: Option<Vec<Door>>,
     company: Option<Company>,
     parcels: Option<Vec<Parcel>>,
+    /// What this player could plant or leave here for good.
+    leaves: Option<Vec<Leavable>>,
     chance: Option<Chance>,
     health: Option<Health>,
     there: Option<There>,
@@ -806,6 +809,49 @@ struct Parcel {
     z: f64,
     what: String,
     name: String,
+}
+
+#[derive(Schema)]
+/// Send its `what` back with `play`, and the number of a choice, or 0.
+struct Leavable {
+    what: String,
+    /// The words on its button.
+    words: String,
+    /// The words for each choice, if there is one.
+    choices: Vec<String>,
+}
+
+#[derive(Schema)]
+/// What players planted, built, and left, where this player can see it. It
+/// comes when they arrive in a world, and with each change.
+struct Lasting {
+    world: String,
+    kinds: Vec<LastingKind>,
+}
+
+#[derive(Schema)]
+struct LastingKind {
+    kind: String,
+    /// What to say of it, before the name of who left it.
+    told: String,
+    /// Milliseconds until one is full grown, or 0.
+    grows: f64,
+    things: Vec<LastingThing>,
+}
+
+#[derive(Schema)]
+struct LastingThing {
+    /// Which of the choices it is.
+    what: String,
+    /// Its place among the spots of its kind.
+    spot: f64,
+    x: f64,
+    z: f64,
+    since: f64,
+    /// Who left it.
+    name: String,
+    /// This player left it.
+    mine: bool,
 }
 
 #[derive(Schema)]

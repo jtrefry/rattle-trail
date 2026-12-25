@@ -35,6 +35,7 @@ import { directionArrow, updateCompass, drawMap, drawPlayer, recordSurvey } from
 import { drawRealm, setupFar } from "./far-hud.ts";
 import { PAINTERS } from "./worlds/index.ts";
 import { setClock, trailTime } from "./clock.ts";
+import { hearLasting } from "./lasting.ts";
 import { localSnake, normalizeLook, LOOK_COLORS, LOOK_BODIES, LOOK_CLOTH, LOOK_HAIRS, LOOK_SKINS } from "../look.ts";
 
 /** The choosers `fillLookChoices` adds to the page. */
@@ -741,6 +742,7 @@ function hear(data: ToPlayer) {
     return;
   }
   if (data.type === "clock") return setClock(data.now);
+  if (data.type === "lasting") return hearLasting(data);
   if (data.type === "welcome") {
     setClock(data.now);
     surveyed.clear();

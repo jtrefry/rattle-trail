@@ -547,6 +547,9 @@ impl Game {
             out.raw("company", &company);
         }
         out.raw("parcels", &self.parcels_json(at));
+        if let Some(leaves) = self.leaves_json(player) {
+            out.raw("leaves", &leaves);
+        }
         if let Some(chance) = self.chance_json(player) {
             out.raw("chance", &chance);
         }
@@ -658,7 +661,11 @@ impl Game {
     /// Use something that only the world around this player has.
     pub fn play_with(&mut self, key: Key, what: &str, value: f64) {
         let Some(player) = self.player(key).filter(|player| player.about() && value.is_finite()) else { return };
-        let Some(site) = of(player.b.at).site() else { return };
+        let site = of(player.b.at).site();
+        if self.leave_lasting(key, what, value) {
+            return;
+        }
+        let Some(site) = site else { return };
         match what {
             // These are the same in every world, so no world may use the words.
             "along" => self.join_creature(key),

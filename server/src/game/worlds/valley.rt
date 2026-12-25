@@ -10,7 +10,8 @@ use std::sync::OnceLock;
 use super::mines::mines;
 use super::{juniper, near_circle, near_line, of, old_mine, Area, Clumps, Door, Mulberry, Ring, Walls, World};
 use crate::game::ground::{blocked as shut, Role, Water};
-use crate::game::legend::SKY_MS;
+use crate::game::lasting::{sort, Sort, Spots};
+use crate::game::legend::{DAY_MS, SKY_MS};
 use crate::game::moments::{moment, Gives, Kind, Moment, When};
 use crate::game::util::{pt, Pt};
 
@@ -182,8 +183,21 @@ pub static WORLD: World = World {
     year: SKY_MS,
     gravity: 1.0,
     moments: &MOMENTS,
+    lasting: &LASTING,
     far: None,
 };
+
+/// Where a seed from Vesper can stand: round the ring, and clear of the pines.
+const GROVE: [Pt; 4] =
+    [Pt { x: -110.3, z: 43.8 }, Pt { x: -118.4, z: 45.4 }, Pt { x: -111.5, z: 52.2 }, Pt { x: -117.0, z: 42.7 }];
+static LASTING: [Sort; 1] = [Sort {
+    when: &[When::Hiker, When::Open, When::Found("sailseed")],
+    again: false,
+    grows: DAY_MS,
+    told: "A sail tree, planted by",
+    says: "You plant it, and pat the earth down. It is very small, and it is already looking at the ring.",
+    ..sort("sail-tree", "Plant the sail tree seed", Spots::At(&GROVE))
+}];
 
 /// A ring of old stones by the middle trailhead. Nothing in it is taller than
 /// a boot, so it stops nobody. It has never done anything, except hum.

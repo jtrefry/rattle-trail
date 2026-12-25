@@ -155,6 +155,7 @@ fn guide(page: &mut Html) {
             part.element_text("span", &[], "");
         });
         part.element_text("div", &[("id", "status"), ("role", "status")], "");
+        part.element_text("p", &[("id", "left-by"), ("hidden", "")], "");
         part.element("div", &[("id", "actions")], |part| {
             part.element("button", &[("id", "fish"), ("hidden", "")], |button| {
                 button.element_text("span", &[], "");

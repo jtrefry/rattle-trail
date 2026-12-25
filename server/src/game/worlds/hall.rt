@@ -54,6 +54,7 @@ pub static WORLD: World = World {
     year: 13.0 * 60_000.0,
     gravity: 1.0,
     moments: &MOMENTS,
+    lasting: &[],
     far: Some(&Far {
         camp: CAMP,
         breathes: false,

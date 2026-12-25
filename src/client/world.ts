@@ -47,6 +47,9 @@ import type { Sign } from "./signs.ts";
 import { carryHead, closeUp, jolt, latched, leapHeight, openMouth } from "./lunge.ts";
 import type { Leap } from "./lunge.ts";
 import { trailTime } from "./clock.ts";
+import { drawLasting } from "./lasting.ts";
+import { PAINTERS } from "./worlds/index.ts";
+import { VALLEY_KEEPERS } from "./worlds/valley/grove.ts";
 import { climber } from "./height.ts";
 import { drawRopes } from "./rope.ts";
 import type { SnakePose } from "./snake.ts";
@@ -186,6 +189,8 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound, rings: bool
     ring.object.position.set(RING.x,groundHeight(RING.x,RING.z)-.05,RING.z);
     forest.surface.add(ring.object);
   }
+  const growLasting = drawLasting(scene,world=>world==="valley" ? VALLEY_KEEPERS : PAINTERS[world]?.lasting ?? {},
+    (x,z)=>(underfoot.height ?? groundHeight)(x,z),reduceMotion);
   const nearProps = valleyProps(forest.surface,scene,floorHeight);
   const heldPick = makePick();
   heldPick.visible = false;
@@ -518,6 +523,7 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound, rings: bool
       camera.updateProjectionMatrix();
     }
     nearProps(focusX,focusZ);
+    growLasting(you,state.view,focus,frame,dt);
     if (ring) ring.glow.emissiveIntensity=glowing(Math.hypot(RING.x-focusX,RING.z-focusZ),ringHears(you,state.view),reduceMotion ? 0 : frame);
     // Without a torch a mine is barely visible. The eyes take a moment to lose the light.
     gloom = approach(gloom,inTheDark(you) ? 1 : 0,dt,.2);

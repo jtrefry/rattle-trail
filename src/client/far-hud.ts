@@ -9,6 +9,7 @@ import { $ } from "./dom.ts";
 import { setupDoors } from "./doors.ts";
 import { clock, drawGauge, worry } from "./gauge.ts";
 import { ringHears } from "./far.ts";
+import { nameLeft } from "./lasting.ts";
 import { directionArrow } from "./navigation.ts";
 import { toLine } from "./worlds/painter.ts";
 
@@ -40,20 +41,35 @@ export function setupFar({send,audio,realm,expect,item}: Tools) {
 
   const drawDoors=setupDoors({send,expect});
 
-  /** What only this world lets a player do. */
+  /** The kind of thing to leave whose choices are shown. */
+  let choosing="";
+  /** What a player could plant or leave here for good. One button, and then what it could be. */
+  function offers(you: You): { words: string; press(): void }[] {
+    const leaves=you.leaves ?? [], open=leaves.find(one=>one.what===choosing);
+    const choose=(what: string)=>{ choosing=what; if (now) drawActs(now); };
+    if (!open) {
+      choosing="";
+      return leaves.map(({what,words,choices})=>({words,press:()=>choices.length ? choose(what) : send({type:"play",what,value:0})}));
+    }
+    const pick=open.choices.map((words,value)=>({words,press:()=>{ send({type:"play",what:open.what,value}); choose(""); }}));
+    return [...pick,{words:"Not now",press:()=>choose("")}];
+  }
+
+  /** What only this world lets a player do, and what they could leave here. */
   function drawActs(you: You) {
-    const acts=you.there?.acts ?? [], key=JSON.stringify(acts);
+    const acts=[...(you.there?.acts ?? []).map(({what,value,words})=>({words,press:()=>send({type:"play",what,value})})),...offers(you)];
+    const key=JSON.stringify([you.there?.acts,you.leaves,choosing]);
     $("acts").hidden=!acts.length;
     if ($("acts").dataset.key===key) return;
     $("acts").dataset.key=key;
     // A button keeps its place while its words change, so a finger that is on its way still finds it.
     const old=[...$("acts").children] as HTMLButtonElement[];
-    $("acts").replaceChildren(...acts.map(({what,value,words},i)=>{
+    $("acts").replaceChildren(...acts.map(({words,press},i)=>{
       const button=old[i] ?? document.createElement("button");
       button.type="button";
       button.textContent=words+" ";
       if (!i) button.append(Object.assign(document.createElement("kbd"),{textContent:"F"}));
-      button.onclick=()=>send({type:"play",what,value});
+      button.onclick=press;
       return button;
     }));
   }
@@ -121,6 +137,7 @@ export function setupFar({send,audio,realm,expect,item}: Tools) {
       $("stir").hidden=!(you.role==="hiker" && !you.there && !you.cellar && atRange(you) && you.legend?.bundle.length);
       drawDoors(you);
       drawActs(you);
+      nameLeft(you);
       drawPack(you);
       const world=realm();
       for (const place of world?.places ?? []) if (Math.hypot(you.x-place.at.x,you.z-place.at.z)<place.range) reached.add(place.id);

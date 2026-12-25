@@ -55,6 +55,7 @@ pub static WORLD: World = World {
         shown: "stone",
         ..moment("stone", Kind::Secret, Pt { x: X + 100.0, z: 4.0 })
     }],
+    lasting: &[],
     far: Some(&Far {
         camp: Pt { x: X, z: 0.0 },
         breathes: true,

@@ -23,6 +23,7 @@ use super::goods::{
 };
 use super::ground::{blocked, in_water, on_trail, Role};
 use super::journal::{journal_json, next_step};
+use super::lasting::Shown;
 use super::moments::Holding;
 use super::out::{array, as_num, num_in, quoted, str_in, text_of, Out};
 use super::outfitter::{kits_in, kits_json};
@@ -446,6 +447,8 @@ pub struct Run {
     pub stores: Dict<String, f64>,
     pub known: Vec<String>,
     pub visits: Counts,
+    /// The collection: finds that were banked, and how many of each.
+    pub found: Counts,
     pub fallen: Option<Fallen>,
     /// What came along, and what was gathered for the pot.
     pub pack: Vec<String>,
@@ -454,6 +457,7 @@ pub struct Run {
     pub holding: Option<Holding>,
     /// A snake has kept them company already.
     pub warmed: bool,
+    pub shown: Shown,
     /// Written once whenever the profile changes: what others see of this
     /// player, and what they see of themselves.
     pub flair: String,
@@ -480,11 +484,13 @@ impl Default for Run {
             stores: Dict::new(),
             known: Vec::new(),
             visits: Counts::new(),
+            found: Counts::new(),
             fallen: None,
             pack: Vec::new(),
             bundle: Vec::new(),
             holding: None,
             warmed: false,
+            shown: Shown::default(),
             flair: String::new(),
             standing: String::new(),
             tasks: String::new(),
@@ -1394,6 +1400,7 @@ fn dress(player: &mut Player, profile: &Profile) {
     player.run.stores = profile.stores.clone();
     player.run.known = profile.known.clone();
     player.run.visits = profile.visits.clone();
+    player.run.found = profile.finds.clone();
     player.run.fallen = profile.fallen.clone();
     let level = player.snake.as_ref().map(|snake| {
         let id = if snake.id.is_empty() { "local" } else { snake.id.as_str() };

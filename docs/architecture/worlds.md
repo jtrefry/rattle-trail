@@ -104,6 +104,30 @@ Moment {
 
 An `id` is saved with every player who had that moment. Never change one.
 
+### Things that last
+
+What players plant, build, carve, or leave stays for everybody, through a restart, for as long as there is room. A world lists its sorts in `lasting`:
+
+```
+static LASTING: [Sort; 1] = [Sort {
+    choices: &[("larch", "A larch"), ("birch", "A birch")],
+    when: &[When::Hiker, When::Phase(0.6, 0.9)],
+    grows: DAY_MS,
+    told: "A tree, planted by",
+    says: "You press it into the wet ground.",
+    ..sort("snow-tree", "Plant a seed", Spots::At(&MEADOW))
+}];
+```
+
+- **Nobody types.** The page sends the number of a choice, and `lasting.rt` saves the choice's id. A name for a choice, a sort, or a spot is forever: add new ones at the end.
+- **Each spot holds one.** When all are taken, the oldest makes room. `each` is how many one player may have, and `again` lets their next one take the place of their oldest.
+- **Growth is age.** `Left::grown` goes from 0 to 1 in the time that `grows` says, whether or not anybody is there. The page works it out by itself from `trailTime()`.
+- **The button, the name beside it, and the save come with it.** A rule that needs more, such as a garden that gives air, can read `game.lasting.of(sort)` and call `put_lasting`.
+
+The page is told once when somebody arrives, and with each change. A world's painter gives a `Keeper` for each sort in `lasting`, by its id: a model, and how it follows its age. `src/client/worlds/valley/grove.ts` has the smallest one. Something that can be seen from another world says so with `seen`, and that world's painter finds it in `lasting.all`, from `src/client/lasting.ts`.
+
+To see something old, stop the practice server, make its `since` smaller in `lasting.json`, and start it again.
+
 ## The browser's half
 
 The server decides everything. The page only draws, so a world may look like anything without a rule changing.
