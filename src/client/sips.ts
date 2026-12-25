@@ -42,8 +42,8 @@ const since=(person: Patient)=>{
   return age>=0 && age<LASTS ? age : null;
 };
 
-/** A picture that took longer than this is part of a world still being built, in milliseconds. */
-const QUICK=250, ENOUGH=4;
+/** A picture that took longer than this is part of a world still being built, in milliseconds. One that took very long counts as this much waiting. */
+const QUICK=250, ENOUGH=4, MOST=1000;
 /**
  * The ten seconds, for whoever drank. Everybody at the camp sees them from the
  * first sip, but a world somebody comes to takes a moment to draw, and nobody
@@ -51,15 +51,16 @@ const QUICK=250, ENOUGH=4;
  * after `patience` milliseconds on a machine where it never does.
  */
 export function ownTime(patience=6000) {
-  let sip: { id: string; at: number } | null=null, place="", from: number | null=null, quick=0, first=0, last=0;
+  let sip: { id: string; at: number } | null=null, place="", from: number | null=null, quick=0, waited=0, last=0;
   return <P extends Patient & { there?: { id: string } | null }>(you: P,now: number,clock: number): P=>{
     const told=you.health?.sip, here=you.there?.id ?? "valley";
-    if (told && told.at!==sip?.at) { sip={id:told.id,at:told.at}; place=here; from=null; quick=0; first=last=clock; }
+    if (told && told.at!==sip?.at) { sip={id:told.id,at:told.at}; place=here; from=null; quick=0; waited=0; last=clock; }
     if (!sip) return you;
     if (from===null) {
       quick=clock-last<QUICK && clock>last ? quick+1 : 0;
+      waited+=Math.min(MOST,clock-last);
       last=clock;
-      if (quick>=ENOUGH || clock-first>patience) from=Math.max(sip.at,now);
+      if (quick>=ENOUGH || waited>patience) from=Math.max(sip.at,now);
     }
     const over=here!==place || (from!==null && now-from>=LASTS*1000);
     if (over && !told) { sip=null; return you; }

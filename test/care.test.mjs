@@ -50,15 +50,15 @@ test("each tonic does what the page of its world says",()=>{
 test("whoever drank has their ten seconds once they can see the world",()=>{
   const own=ownTime(), told={ails:[],worn:[],sip:{id:"feather",at:1000}}, there={id:"plume"};
   const at=(now,health=told,where=there)=>own({id:"me",health,there:where},now,now).health?.sip ?? null;
-  // The first picture takes four seconds, and the next ones are quick.
+  // The first picture takes nineteen seconds, and the next ones are quick.
   assert.equal(at(1000),null);
-  assert.equal(at(5000),null);
-  for (let now=5016;now<5060;now+=16) assert.equal(at(now),null);
-  assert.deepEqual(at(5064),{id:"feather",at:5064});
+  assert.equal(at(20000),null);
+  for (let now=20016;now<20060;now+=16) assert.equal(at(now),null);
+  assert.deepEqual(at(20064),{id:"feather",at:20064});
   // The server has long stopped talking about it.
-  assert.deepEqual(at(14000,null),{id:"feather",at:5064});
-  assert.equal(at(15100,null),null);
-  assert.equal(at(15200,null),null);
+  assert.deepEqual(at(29000,null),{id:"feather",at:20064});
+  assert.equal(at(30100,null),null);
+  assert.equal(at(30200,null),null);
 });
 
 test("a tonic is over when its world is left, and a slow machine has it too",()=>{

@@ -73,13 +73,14 @@ export function setupOutfitter(send: (message: ToTrail) => void) {
 
   /** Something on the shelf. One tap packs it, and one tap takes it out. */
   function ware(one: Packable) {
-    const row=make("li",one.packed ? "packed" : ""), more=one.have>one.packed, several=Boolean(one.packed) && more && (one.kind==="medicine" || ["tank","jar"].includes(one.id)), button=make("button","","",icon(one.id),make("strong","",one.name),make("em","",one.text));
+    const row=make("li",one.packed ? "packed" : ""), more=one.have>one.packed, several=Boolean(one.packed) && more && (one.kind==="medicine" || ["tank","jar"].includes(one.id));
+    const none=!one.packed && !more, button=make("button","","",icon(one.id),make("strong","",one.name),make("em","",one.text+(none && one.kind==="medicine" ? " It is brewed at a cabin stove." : "")));
     button.type="button";
     button.dataset.ware=one.id;
     button.setAttribute("aria-pressed",String(one.packed>0));
-    button.disabled=!one.packed && !more;
+    button.disabled=none;
     button.onclick=()=>one.packed ? remove(one.id) : add(one.id);
-    const note=one.packed ? (several ? String(one.packed) : one.packed>1 ? one.packed+" packed" : "Packed") : more ? (one.kind==="medicine" ? one.have+" at camp" : "") : "None at camp. It is brewed at a cabin stove";
+    const note=one.packed ? (several ? String(one.packed) : one.packed>1 ? one.packed+" packed" : "Packed") : more ? (one.kind==="medicine" ? one.have+" at camp" : "") : "None at camp";
     button.append(make("small","",note));
     row.append(button);
     if (several) {

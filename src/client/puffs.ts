@@ -56,7 +56,9 @@ export function createPuffs(scene: THREE.Scene,still: boolean) {
     transparent:true,depthWrite:false,uniforms:view,
     vertexShader:`attribute vec4 tint;attribute vec3 look;uniform float tall;varying vec4 vTint;varying vec2 vLook;
       void main(){vTint=tint;vLook=look.yz;vec4 at=modelViewMatrix*vec4(position,1.);
-      gl_Position=projectionMatrix*at;gl_PointSize=clamp(look.x*tall*projectionMatrix[1][1]/max(.05,-at.z),1.,tall*.6);}`,
+      // A flake right in front of somebody's eyes stays a flake.
+      float most=look.y>1.5&&look.y<2.5?.04:.6;
+      gl_Position=projectionMatrix*at;gl_PointSize=clamp(look.x*tall*projectionMatrix[1][1]/max(.05,-at.z),1.,tall*most);}`,
     fragmentShader:`uniform float light;varying vec4 vTint;varying vec2 vLook;
       float lump(vec2 p){return sin(p.x*7.1+vLook.y*9.)*sin(p.y*6.3-vLook.y*5.)*.5+sin(p.x*13.7-p.y*11.+vLook.y*3.)*.25;}
       void main(){
