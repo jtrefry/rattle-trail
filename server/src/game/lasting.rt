@@ -12,6 +12,7 @@
 
 use json::{FromJson, ToJson};
 
+use super::gardens::carries;
 use super::moments::{moment, Kind, Moment, When};
 use super::out::{array, strings, Out};
 use super::state::{Game, Key, Player};
@@ -51,6 +52,11 @@ pub struct Sort {
     pub enough: &'static str,
     /// Other worlds where it can be seen from.
     pub seen: &'static [&'static str],
+    /// The world whose seeds it takes, or nothing. One packet is used up. See
+    /// `gardens.rt`.
+    pub seeds: &'static str,
+    /// Whether it gives air once it is full grown.
+    pub air: bool,
 }
 
 /// Where a sort can be. Each spot holds one, and has its number forever: add
@@ -94,6 +100,8 @@ pub const fn sort(id: &'static str, act: &'static str, spots: Spots) -> Sort {
         waits: "",
         enough: "",
         seen: &[],
+        seeds: "",
+        air: false,
     }
 }
 
@@ -190,7 +198,8 @@ impl Game {
         if mine >= sort.each && !sort.again {
             return Err(sort.enough);
         }
-        let ready = sort.when.iter().all(|when| self.holds_now(player, world, &ASKS, at, *when));
+        let seeds = sort.seeds.is_empty() || carries(player, sort.seeds);
+        let ready = seeds && sort.when.iter().all(|when| self.holds_now(player, world, &ASKS, at, *when));
         if ready { Ok(spot) } else { Err(sort.waits) }
     }
 
@@ -232,6 +241,7 @@ impl Game {
         let (account, name) = (player.account.clone(), player.name.clone());
         self.put_lasting(sort, spot, chosen, &account, &name);
         self.deed(key, &[("plant", 1.0)], super::legend::Pay::default(), "");
+        self.sow(key, sort.seeds);
         self.notice(key, sort.says);
         true
     }
@@ -256,6 +266,14 @@ impl Game {
             since: self.now,
             helped: 0.0,
         });
+        self.keep_lasting();
+    }
+
+    /// It was of use to somebody else.
+    pub fn count_help(&mut self, left: &Left) {
+        if let Some(one) = self.lasting.all.iter_mut().find(|other| *other == left) {
+            one.helped += 1.0;
+        }
         self.keep_lasting();
     }
 
@@ -316,6 +334,7 @@ impl Game {
                 out.num("since", left.since);
                 out.str("name", &left.name);
                 out.bool("mine", left.from == account);
+                out.num("helped", left.helped);
                 Some(out.finish())
             })
             .collect();

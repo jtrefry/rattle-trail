@@ -171,7 +171,9 @@ static LASTING: [Sort; 1] = [Sort {
 - **Each spot holds one.** When all are taken, the oldest makes room. `each` is how many one player may have, and `again` lets their next one take the place of their oldest. Leave it off for something that grows, or a second seed would dig up a tree.
 - **An empty spot can speak.** `waits` is what it says at the wrong time, and `enough` is for somebody who has as many as they may. Draw something there, such as a bed or a board, so that people come close enough to read it.
 - **Growth is age.** `Left::grown` goes from 0 to 1 in the time that `grows` says, whether or not anybody is there. The page works it out by itself from `trailTime()`.
-- **The button, the name beside it, and the save come with it.** A rule that needs more, such as a garden that gives air, can read `game.lasting.of(sort)` and call `put_lasting`.
+- **The button, the name beside it, and the save come with it.** A rule that needs more can read `game.lasting.of(sort)` and call `put_lasting`.
+- **It can be of use to a stranger.** With `air`, a full grown one gives air as the sources of its world do. The first breath of each trip counts in `helped`, and `thanks.rt` tells whoever planted it, also days later. The mark for the way home never counts on one.
+- **It can need seeds from somewhere else.** `seeds` names a world. `gardens.rt` has a crate of them by each ring of the twins, and counts packets taken and sown in the player's tally.
 
 The page is told once when somebody arrives, and with each change. A world's painter gives a `Keeper` for each sort in `lasting`, by its id: a model, and how it follows its age. `src/client/worlds/valley/grove.ts` has the smallest one. Something that can be seen from another world says so with `seen`, and that world's painter finds it in `lasting.all`, from `src/client/lasting.ts`.
 

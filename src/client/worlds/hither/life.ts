@@ -4,7 +4,7 @@
 // Everything alive on Hither and Yon that is not a snake.
 import * as THREE from "three";
 import { rise, speck } from "../painter.ts";
-import type { Companion, Creature, Source } from "../painter.ts";
+import type { Companion, Creature, Now, Source } from "../painter.ts";
 import { blades, leaves } from "../cover.ts";
 import { limb, lump, matte, painted, put, rock, weld } from "../props.ts";
 import { playing } from "../scene.ts";
@@ -18,7 +18,7 @@ import { TWIN } from "./sky.ts";
 const HOMEWARD=Math.atan2(TWIN.x,TWIN.z), UPWARD=Math.asin(TWIN.y);
 
 /** Flowers from the other world. When they have air, every one of them faces home. */
-export function garden(petal: number,heart: number): Source {
+export function garden(petal: number,heart: number): Source & { show(full: boolean,now: Pick<Now, "dt" | "time">): void } {
   const object=new THREE.Group(), stalk=matte(0x4f6b4a), leaf=painted({side:THREE.DoubleSide}), shine=painted({side:THREE.DoubleSide,emissive:petal,emissiveIntensity:.22,roughness:.55});
   const heads=Array.from({length:6},(_,i)=>{
     const turn=i*2.4, out=i ? .35+.55*speck(i,31) : 0, tall=.75+.75*speck(i,32), x=out*Math.sin(turn), z=out*Math.cos(turn);

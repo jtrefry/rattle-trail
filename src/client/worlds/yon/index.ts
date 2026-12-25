@@ -9,6 +9,7 @@ import type { Now, Painter, Stage } from "../painter.ts";
 import { layered, matte, painted, put } from "../props.ts";
 import { archShape, pool, ranges } from "../vista.ts";
 import { garden, slowPost } from "../hither/life.ts";
+import { bedsOf, greenDots, keepersOf } from "../hither/gardens.ts";
 import { bigLamp } from "../hither/lamp.ts";
 import { lightLamps } from "../hither/lamps.ts";
 import { noticeStone } from "../hither/notes.ts";
@@ -65,7 +66,9 @@ export const yon: Painter={
   trail:0xe3cfa0,
   light,
   ledges:{"long-step":{shape:"block",layers:[0xe9dcc6,0xd6c2a6,0xf2e8d6,0xc9b093],thick:.8,top:0xf6eee0}},
+  lasting:keepersOf("yon"),
   models:{
+    ...bedsOf("yon"),
     "lean-tree":[leanTree(1),leanTree(2),leanTree(3)],
     spire:[spire(1,6.2),spire(2,8.6),spire(3,4.4),spire(4,7.2)],
     stone:[stone(1),stone(2),stone(3),stone(4)],
@@ -119,12 +122,13 @@ function build(stage: Stage) {
   group.add(brine.mesh);
   const third=thirdShadow(stage), post=mail(stage,{x:X+463,z:-10.8}), serve=counter(stage);
   silver(stage);
-  const introduce=penPals(stage,sky.theirs,POST,null), flash=bigLamp(stage,{x:X,z:0},"yon"), lamps=lightLamps(stage,"yon");
+  const introduce=penPals(stage,sky.theirs,POST,null), flash=bigLamp(stage,{x:X,z:0},"yon"), lamps=lightLamps(stage,"yon"), dots=greenDots(stage,"yon");
   return (now: Now)=>{
     sky.follow(now);
     introduce(now);
     flash(now);
     lamps(now);
+    dots(now);
     brine.flow(now.time);
     // It is taller than the haze is deep, so it has to go by itself.
     const seen=1-rise(85,140,Math.abs(now.focus.x-ARCH.x));

@@ -21,9 +21,9 @@ const folder=mkdtempSync(join(tmpdir(),"rollback-"));
 const at=(...path)=>join(folder,...path);
 const port=process.env.PORT ?? "18094", url="http://127.0.0.1:"+port;
 
-async function until(what,check) {
+async function until(what,check,tries=300) {
   let problem;
-  for (let i=0;i<300;i++) {
+  for (let i=0;i<tries;i++) {
     try {
       const value=await check();
       if (value) return value;
@@ -160,7 +160,7 @@ function player() {
         if (away<near) return true;
         const step=Math.min(1,.5/away);
         say({type:"move",x:you.x+(x-you.x)*step,z:you.z+(z-you.z)*step});
-      });
+      },1500);
     },
     async ring(to) {
       await until(to,()=>{
@@ -198,7 +198,7 @@ try {
   const mine=Object.keys(await records()).find(name=>name.startsWith("legend."));
   systemd("stop");
   const saved=JSON.parse(readFileSync(at("data",mine),"utf8"));
-  writeFileSync(at("data",mine),JSON.stringify({...saved,xp:40000,amber:2000,finds:{jay:9}}));
+  writeFileSync(at("data",mine),JSON.stringify({...saved,xp:40000,amber:2000,finds:{jay:9,sailseed:1}}));
   systemd("restart");
   await awake();
   const first=await records(), before=await one.profile();
@@ -214,6 +214,9 @@ try {
   await one.camp("pack","antivenom");
   await one.camp("pack","antivenom");
   await one.join();
+  // Plant a tree by the ring.
+  await one.walk(-110.3,45);
+  await until("a tree",()=>{ one.say({type:"play",what:"sail-tree",value:0}); return one.heard("lasting"); });
   await one.walk(-114,45);
   await one.ring("gray");
   one.say({type:"leave",what:"antivenom"});
@@ -257,6 +260,10 @@ try {
   await one.walk(3000,1);
   await until("the parcel",()=>one.view().you.parcels?.length);
   one.leave();
+  // The tree is as old as it is, and still theirs.
+  const planted=all=>JSON.parse(all["lasting.json"]);
+  assert.deepEqual(planted(await records()),planted(forward));
+  assert.equal(planted(forward)[0].kind,"sail-tree");
   console.log("forward, back, and forward: nothing is lost");
 } catch (error) {
   console.error(error);

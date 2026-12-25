@@ -1463,6 +1463,10 @@ impl Game {
         out.raw("pack", &super::out::strings(&player.run.pack));
         let bundle: Vec<String> = player.run.bundle.iter().filter_map(|id| ingredient_by(id)).map(|thing| thing.name.to_owned()).collect();
         out.raw("bundle", &super::out::strings(&bundle));
+        let seeds = super::gardens::carried(player);
+        if !seeds.is_empty() {
+            out.raw("seeds", &super::out::strings(&seeds));
+        }
         out.raw("glints", &array(&glints));
         let mut all = Out::new();
         all.raw("legend", &out.finish());

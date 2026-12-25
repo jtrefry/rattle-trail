@@ -388,7 +388,8 @@ impl Game {
             }
         }
         trip.home = mark;
-        let out = trip.air <= 0.0;
+        let drank = drank | self.sip_garden(key);
+        let out = self.player(key).and_then(|player| player.trip.as_ref()).map_or(false, |trip| trip.air <= 0.0);
         if drank {
             self.notice(key, "You breathe in, and the gauge climbs");
             self.asked(key, "breath", 1.0);
@@ -618,8 +619,9 @@ impl Game {
         let used = |i: usize| {
             player.trip.as_ref().and_then(|trip| trip.used.iter().find(|(other, _)| *other == i)).map_or(0.0, |(_, when)| *when)
         };
-        let full: Vec<String> =
-            (0..far.sources.len()).filter(|i| site.full(*i, used(*i), self.now)).map(|i| i.to_string()).collect();
+        let gardens = self.gardens_with_air(player);
+        let full = (0..far.sources.len()).filter(|i| site.full(*i, used(*i), self.now)).chain(gardens.iter().map(|(which, _)| *which));
+        let full: Vec<String> = full.map(|i| i.to_string()).collect();
         there.raw("full", &array(&full));
         there.raw("scenes", &self.scenes_json(world, player.key));
         there.raw("known", &known_json(world, player));
@@ -647,6 +649,7 @@ impl Game {
             acts.extend(self.company_act(player));
             acts.extend(site.acts(self, player.key));
             acts.extend(self.voice_acts(player));
+            acts.extend(self.seed_act(player));
         }
         let acts: Vec<String> = acts
             .iter()
@@ -715,7 +718,8 @@ impl Game {
     pub fn play_with(&mut self, key: Key, what: &str, value: f64) {
         let Some(player) = self.player(key).filter(|player| player.about() && value.is_finite()) else { return };
         let site = of(player.b.at).site();
-        if self.leave_lasting(key, what, value) || self.swap_for_jar(key, what, value) || self.flash(key, what) {
+        let done = self.leave_lasting(key, what, value) || self.swap_for_jar(key, what, value) || self.flash(key, what) || self.take_seeds(key, what);
+        if done {
             return;
         }
         if what.starts_with("ledge-") {

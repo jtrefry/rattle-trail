@@ -13,6 +13,7 @@ pub mod pages;
 use super::{Air, Area, Creature, Den, Door, Far, Mark, Place, Ring, Site, Walls, World};
 use crate::game::goods::{find, Place as Where, Set};
 use crate::game::land::{scatter, thing, Scatter, Thing};
+use crate::game::gardens;
 use crate::game::lasting::Sort;
 use crate::game::moments::{moment, step, takes, tells, At, Gives, Kind, Moment, When};
 use crate::game::outdoors::{CALM, Ledge, Outdoors};
@@ -135,8 +136,8 @@ pub static WORLD: World = World {
     }),
 };
 
-/// The lamp waits here for somebody to see it.
-static LASTING: [Sort; 1] = [voices::AT_HITHER];
+/// What waits at the lamp for somebody to see it, and what they plant.
+static LASTING: [Sort; 2] = [voices::AT_HITHER, gardens::ON_HITHER];
 
 /// One trail from the camp to the Post Office, and one down to the sea.
 static TRAILS: [(f64, f64, f64, f64); 6] = [
@@ -345,6 +346,7 @@ pub fn things() -> Vec<Thing> {
         tower(110.0, -46.0, 1.1),
         tower(100.0, 27.0, 1.2),
     ];
+    out.extend(gardens::things("hither"));
     let keep = keep();
     let mut grow = |seed: u32, kind: &'static str, count: u32, over: Area, wide: f64, sizes: (f64, f64)| {
         out.extend(scatter(&Scatter { seed, kind, count, over, wide, sizes }, &TRAILS, &keep, 5.0));
@@ -370,6 +372,7 @@ fn keep() -> Vec<Pt> {
     }));
     out.extend(lagoon);
     out.extend(GARDENS);
+    out.extend(gardens::things("hither").iter().map(|thing| thing.at));
     out.extend(MOMENTS.iter().filter_map(|moment| if let At::Here(at) = moment.at { Some(at) } else { None }));
     if let Some(far) = WORLD.far {
         out.extend(far.dens.iter().map(|den| den.at));

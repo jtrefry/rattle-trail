@@ -48,20 +48,25 @@ fn told(owed: &Owed) -> String {
 impl Game {
     /// `taker` found this parcel and could use it.
     pub fn thank_for(&mut self, parcel: &Parcel, taker: Key) {
-        let Some((account, name)) = self.player(taker).map(|player| (player.account.clone(), player.name.clone())) else { return };
-        if parcel.from == account {
+        self.thank_owner(&parcel.from, &what_it_was(&parcel.what), taker);
+    }
+
+    /// `taker` needed what the account `from` had left where they stand. `what`
+    /// is what it was, in words.
+    pub fn thank_owner(&mut self, from: &str, what: &str, taker: Key) {
+        let Some((account, name, at)) = self.player(taker).map(|player| (player.account.clone(), player.name.clone(), player.b.at)) else { return };
+        if from == account {
             return;
         }
-        let world = of(parcel.at());
-        let owed = Owed { name, what: what_it_was(&parcel.what), place: on(world), pays: true, at: self.now };
-        if let Some(owner) = self.players.iter().find(|player| player.account == parcel.from).map(|player| player.key) {
+        let owed = Owed { name, what: what.to_owned(), place: on(of(at)), pays: true, at: self.now };
+        if let Some(owner) = self.players.iter().find(|player| player.account == from).map(|player| player.key) {
             self.notice(owner, &told(&owed));
             return self.thank(owner, taker, WHY);
         }
-        let mut profile = self.profile(&parcel.from);
+        let mut profile = self.profile(from);
         let pays = profile.help(&account) <= THANKS;
-        self.keep_profile(&parcel.from, &profile);
-        let key = format!("thanks:{}", parcel.from);
+        self.keep_profile(from, &profile);
+        let key = format!("thanks:{from}");
         let mut waiting: Vec<Owed> = self.store.list(&key);
         waiting.push(Owed { pays, ..owed });
         let extra = waiting.len().saturating_sub(MOST_OWED);

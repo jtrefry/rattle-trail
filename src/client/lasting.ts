@@ -121,7 +121,7 @@ export function nameLeft(you: You) {
   const near=here.filter(one=>away(one)<READ).sort((a,b)=>away(a)-away(b))[0];
   const one=near && speaking(here.filter(other=>other.kind===near.kind && other.x===near.x && other.z===near.z));
   const empty=you.leaves?.find(other=>!other.open)?.words ?? "";
-  const line=$("left-by"), text=one ? one.told+" "+(one.mine ? "you" : one.name)+", "+ago(ageOf(one)) : empty;
+  const line=$("left-by"), text=one ? one.told+" "+(one.mine ? "you" : one.name)+", "+ago(ageOf(one))+(one.helped ? " · Air for "+one.helped+(one.helped===1 ? " stranger" : " strangers") : "") : empty;
   line.hidden=!text;
   if (line.textContent!==text) line.textContent=text;
 }

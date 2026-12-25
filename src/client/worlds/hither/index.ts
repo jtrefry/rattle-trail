@@ -13,6 +13,7 @@ import { BED, crop } from "./crop.ts";
 import { finds } from "./finds.ts";
 import { cover, CURTAIN, LAGOON, lagoonward, lilies, NEST, plants, STOOD, stands } from "./land.ts";
 import { curtain, familyStone, lateShift } from "./family.ts";
+import { bedsOf, greenDots, keepersOf } from "./gardens.ts";
 import { bigLamp } from "./lamp.ts";
 import { lightLamps } from "./lamps.ts";
 import { garden, looker, postSnail } from "./life.ts";
@@ -52,8 +53,10 @@ export const hither: Painter={
   trail:0x9fb3a4,
   light,
   ledges:{bottles:{shape:"sink",layers:[0xefe6cc,0xdccfb0,0xc6c2a8,0xe4dbbc],thick:.5,top:0xf4eed8}},
+  lasting:keepersOf("hither"),
   models:{
     ...plants,
+    ...bedsOf("hither"),
     notes:noticeStone(true),
     curtain,
     "family-stone":familyStone,
@@ -101,7 +104,7 @@ function build(stage: Stage) {
   group.add(water);
 
   const sown=crop(stage,SERPENT_BED,SERPENT), flash=bigLamp(stage,{x:X,z:0},"hither");
-  const introduce=penPals(stage,sky.theirs,POST,NEST), lamps=lightLamps(stage,"hither");
+  const introduce=penPals(stage,sky.theirs,POST,NEST), lamps=lightLamps(stage,"hither"), dots=greenDots(stage,"hither");
   const sleep=lateShift(stage,CURTAIN), over=ceiling(stage,STAIRS,SEA,GAZE);
   return (now: Now)=>{
     sky.follow(now);
@@ -114,5 +117,6 @@ function build(stage: Stage) {
     sleep(now);
     over(now);
     lamps(now);
+    dots(now);
   };
 }
