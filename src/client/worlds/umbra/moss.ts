@@ -59,9 +59,9 @@ export function barked(points: [x: number, y: number, z: number][],thick: number
 /** How far out the rim of a mantle is, all the way round. */
 const bulge=(turn: number,seed: number)=>1+.15*Math.sin(turn*3+seed)+.08*Math.sin(turn*5+seed*3)+.035*Math.sin(turn*11+seed*5);
 const FINE=[0,.3,.56,.77,.92,1], ROUGH=[0,.45,.82,1];
-/** A cushion that lies over something: high in the middle, full at the rim, and curled in underneath. */
+/** A cushion that lies over something: high in the middle, full at the rim, and curled in underneath. A fine one is closed below, because somebody will stand under it and look up. */
 function mantle(radius: number,high: number,seed: number,fine: boolean,shade: THREE.Color): THREE.BufferGeometry {
-  const around=fine ? 24 : 11, outs=fine ? FINE : ROUGH, under=fine ? [[1,-.15],[.76,-.23]] as const : [[.9,-.2]] as const;
+  const around=fine ? 24 : 11, outs=fine ? FINE : ROUGH, under=fine ? [[1,-.15],[.76,-.23],[0,-.12]] as const : [[.9,-.2]] as const;
   // How far it is from the middle to each row, over the moss, so that the picture is not pulled long where it is steep.
   const reach: number[]=[];
   const spots: number[]=[], places: number[]=[], shades: number[]=[], faces: number[]=[], rows=outs.length+under.length;
