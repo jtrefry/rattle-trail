@@ -23,6 +23,8 @@ pub const STOPS: f64 = 25.5;
 const SEATED: f64 = 12.0;
 /// A step this near the rock is heard by all of them, and costs this long.
 const HEARD: f64 = 24.0;
+/// How far somebody can come between two slow beats of the server, in meters.
+const COMES: f64 = 40.0;
 const OFFENDED: f64 = 4.0;
 
 /// What players have done to the music.
@@ -68,7 +70,8 @@ pub fn piece(kept: &Kept, now: f64) -> f64 {
     (times - times.floor()) * PIECE
 }
 
-/// Listen for feet, and go on with an ending.
+/// Listen for feet, and go on with an ending. True while they need to listen
+/// closely, also to somebody who is still on the way.
 pub fn tend(game: &mut Game) -> bool {
     let now = game.now;
     let ending = game.scenes.iter().find(|scene| scene.moment.id == "encore").map(|scene| {
@@ -103,7 +106,7 @@ pub fn tend(game: &mut Game) -> bool {
         kept.again = now + OFFENDED * 1000.0;
         game.mark_stale();
     }
-    false
+    game.players.iter().any(|player| player.hiker() && dist(player.b.at, ROCK) < HEARD + COMES)
 }
 
 /// Where the last wrong note came from, for as long as they are offended.
@@ -156,7 +159,7 @@ mod tests {
     use crate::game::store::Store;
     use crate::game::trail::Known;
     use crate::game::util::Rng;
-    use crate::game::worlds::umbra::{felt, TURN, WORLD};
+    use crate::game::worlds::umbra::{felt, pass, TURN, WORLD};
 
     /// Seconds after an eclipse has begun.
     fn dusk(after: f64) -> f64 {
@@ -204,6 +207,17 @@ mod tests {
             game.now += 4100.0;
             let later = piece(&game.kept.umbra.concert, game.now);
             assert!(if offended { later < 0.2 } else { (later - before - 4.1).abs() < 0.01 });
+        }
+    }
+
+    #[test]
+    fn a_few_steps_are_heard_whenever_they_come() {
+        for wait in 0..12 {
+            let mut game = listener(20.0, dusk(40.0));
+            pass(&mut game, 5.0 + 0.4 * f64::from(wait));
+            game.player_mut(1).unwrap().b.moved_at = Some(game.now);
+            pass(&mut game, 0.5);
+            assert_eq!(marks(&game.kept.umbra.concert, game.now).len(), 1, "after {wait}");
         }
     }
 

@@ -230,8 +230,8 @@ function door(stage: Stage) {
   const ANSWER=[0,.36];
   return (now: Now)=>{
     const scene=playing(now,"door");
-    // Whoever played it is turned to the last pipe, as everybody turns to a door that somebody knocks on.
-    if (scene?.mine) cue(scene,"answers",()=>stage.glance(Math.atan2(now.focus.x-DOOR.x,now.focus.z-DOOR.z),-.06),.05);
+    // Whoever played it is turned to the last pipe, as everybody turns to a door that somebody knocks on. It is not behind their own back.
+    if (scene?.mine) cue(scene,"answers",()=>stage.glance(Math.atan2(now.focus.x-DOOR.x,now.focus.z-DOOR.z),-.06,.3),.05);
     cue(scene,"answers",()=>{
       ANSWER.forEach((at,i)=>play("knock",[52,53][i]!,.2,front,{loud:.3,delay:at}));
       play("pipe",53,4.5,DOOR,{loud:.09,delay:.5});

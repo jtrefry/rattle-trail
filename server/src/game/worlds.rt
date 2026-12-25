@@ -403,8 +403,9 @@ impl Site {
         }
     }
 
-    /// Go on with what players began here: twice a second while anybody is in
-    /// this world, and ten times for as long as this answers true.
+    /// Go on with what players began here: every five seconds while anybody is
+    /// in this world, and ten times a second for as long as this answers true.
+    /// So whatever feels a step has to answer true before somebody is there.
     pub fn tend(self, game: &mut Game) -> bool {
         match self {
             Site::Plume => glide::tend(game, self),

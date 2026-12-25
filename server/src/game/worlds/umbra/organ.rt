@@ -7,7 +7,7 @@
 //!
 //! Everybody's feet count, so three friends can stand on one each.
 
-use super::at;
+use super::{at, ORGAN};
 use crate::game::state::Game;
 use crate::game::util::{dist, Pt};
 use crate::game::worlds::Mark;
@@ -20,6 +20,9 @@ pub const GREAT: Pt = at(-190.0, -4.0);
 const KEYS: [Pt; 3] = [SMALL, MIDDLE, GREAT];
 /// This near, in meters, a boot covers it: on its rim is near enough.
 const COVERS: f64 = 1.9;
+/// Whoever is this near may stand on one before the next slow beat of the
+/// server, so it listens closely.
+const LISTENS: f64 = 70.0;
 /// After this many seconds with nobody on the next one, it has forgotten.
 const FORGETS: f64 = 90.0;
 /// Its pipe sounds for this long, and a wrong one too.
@@ -44,10 +47,12 @@ pub fn played(kept: &Kept, now: f64) -> f64 {
     kept.played.map_or(-1.0, |when| (now - when) / 1000.0)
 }
 
-/// Feel for boots.
-pub fn tend(game: &mut Game) {
+/// Feel for boots. True while somebody is near enough to play.
+pub fn tend(game: &mut Game) -> bool {
     let now = game.now;
-    let mut changed = false;
+    // First of all, also if the one who began went home long ago.
+    let mut changed = forgets(&mut game.kept.umbra.organ, now);
+    let mut plays = false;
     for (which, vent) in KEYS.iter().enumerate() {
         let on = game.players.iter().any(|player| player.hiker() && player.about() && dist(player.b.at, *vent) < COVERS);
         let kept = &mut game.kept.umbra.organ;
@@ -57,18 +62,30 @@ pub fn tend(game: &mut Game) {
         let since = played(kept, now);
         if comes && (since < 0.0 || since > RESTS) {
             stand(kept, which, now);
+            plays |= kept.played == Some(now);
             changed = true;
         }
-    }
-    let kept = &mut game.kept.umbra.organ;
-    if kept.last.map_or(false, |(_, when, _)| now - when > FORGETS * 1000.0) {
-        kept.right.clear();
-        kept.last = None;
-        changed = true;
     }
     if changed {
         game.mark_stale();
     }
+    if plays {
+        // It answers at once, also to somebody who keeps still.
+        for key in game.keys() {
+            game.follow_moments(key);
+        }
+    }
+    game.players.iter().any(|player| player.hiker() && player.about() && dist(player.b.at, ORGAN) < LISTENS)
+}
+
+/// Begin again, if nobody has gone on for too long.
+fn forgets(kept: &mut Kept, now: f64) -> bool {
+    let late = kept.last.map_or(false, |(_, when, _)| now - when > FORGETS * 1000.0);
+    if late {
+        kept.right.clear();
+        kept.last = None;
+    }
+    late
 }
 
 /// Somebody stands on one of them.
@@ -113,7 +130,7 @@ mod tests {
     use crate::game::store::Store;
     use crate::game::trail::Known;
     use crate::game::util::Rng;
-    use crate::game::worlds::umbra::{felt, TURN, X};
+    use crate::game::worlds::umbra::{felt, pass, X};
 
     fn visitor() -> Game {
         let now = 1.8e12;
@@ -123,6 +140,8 @@ mod tests {
         let player = game.player_mut(1).unwrap();
         player.trip = Some(crate::game::trip::Trip::new(0.0, now));
         player.b.at = Pt { x: X - 180.0, z: -30.0 };
+        // They came on foot, and that takes longer than one slow beat of the server.
+        pass(&mut game, 6.0);
         game
     }
     /// Stand on these, one after the other, and step off in between.
@@ -130,10 +149,7 @@ mod tests {
         for which in order {
             for at in [KEYS[*which], Pt { x: X - 180.0, z: -30.0 }] {
                 game.player_mut(1).unwrap().b.at = at;
-                for _ in 0..12 {
-                    game.now += 100.0;
-                    game.breathe_all();
-                }
+                pass(game, 1.2);
             }
         }
     }
@@ -167,9 +183,11 @@ mod tests {
         walks(&mut game, &[0, 1]);
         assert_eq!(lit(&game), 2);
         assert!(felt(&game.kept.umbra, game.now).last().is_some_and(|since| *since < 0.0));
-        for _ in 0..950 {
-            game.now += 100.0;
-            game.breathe_all();
+        // Somebody who only stands there still says so now and then.
+        for _ in 0..19 {
+            pass(&mut game, 5.0);
+            let now = game.now;
+            game.player_mut(1).unwrap().seen_at = now;
         }
         assert_eq!(lit(&game), 0);
         walks(&mut game, &[2]);

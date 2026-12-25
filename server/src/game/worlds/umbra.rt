@@ -680,8 +680,22 @@ pub fn dials(now: f64) -> Vec<f64> {
 }
 
 pub fn tend(game: &mut Game) -> bool {
-    organ::tend(game);
-    concert::tend(game)
+    organ::tend(game) | concert::tend(game)
+}
+
+/// For tests: let time pass, on the beat of the server. A test that asks more
+/// often than the server does cannot see that a step was missed.
+#[cfg(test)]
+pub fn pass(game: &mut Game, seconds: f64) {
+    for tenth in 1..=(seconds * 10.0) as u32 {
+        game.now += 100.0;
+        if tenth % 50 == 0 {
+            game.tick();
+        }
+        if game.clock {
+            game.fast_tick();
+        }
+    }
 }
 
 pub fn marks(game: &Game) -> Vec<Mark> {
