@@ -7,17 +7,23 @@
 /** The sections of the journal, in their order in the book. */
 export const SECTIONS = [
   { id:"today", name:"Today", short:"Today", line:"" },
-  { id:"stars", name:"Star map", short:"Stars", line:"Every sun you know of, and what goes round it." },
-  { id:"worlds", name:"Worlds", short:"Worlds", line:"Where the rings go, and what to bring." },
+  { id:"stars", name:"Star map", short:"Stars", line:"Every sun you know of, and what goes round it.", far:true },
+  { id:"worlds", name:"Worlds", short:"Worlds", line:"Where the rings go, and what to bring.", far:true },
   { id:"snakes", name:"Rattlesnakes", short:"Snakes", line:"They have read this section. They have notes." },
-  { id:"life", name:"Living things", short:"Life", line:"Everybody else who lives here, and who depends on whom." },
-  { id:"stories", name:"Stories", short:"Stories", line:"The pieces so far, with gaps where the others go." },
-  { id:"vials", name:"Vials", short:"Vials", line:"What to brew, and what has to go in." },
+  { id:"life", name:"Living things", short:"Life", line:"Everybody else who lives here, and who depends on whom.", far:true },
+  { id:"stories", name:"Stories", short:"Stories", line:"The pieces so far, with gaps where the others go.", far:true },
+  { id:"vials", name:"Vials", short:"Vials", line:"What to brew, and what has to go in.", far:true },
   { id:"finds", name:"Treasures", short:"Finds", line:"What you have carried home, and who came with it." },
   { id:"camp", name:"Camp", short:"Camp", line:"Your pack, your requests, and how you are doing." },
 ] as const;
 
 export type SectionId = typeof SECTIONS[number]["id"];
+
+let rings = false;
+/** Whether the server lets anybody through the rings. */
+export const openRings = (open: boolean) => { rings = open; };
+/** The sections in this book. While the rings are shut, nothing in it says that there are any. */
+export const sections = () => SECTIONS.filter(section => rings || !("far" in section));
 
 /**
  * One opening of the book. On a wide screen the title and the plate lie on the

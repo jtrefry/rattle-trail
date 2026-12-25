@@ -313,13 +313,14 @@ impl Game {
         }
     }
 
-    /// Everything one player has found out.
+    /// Everything one player has found out. While the rings are shut there is
+    /// one world, and nobody is told of its stories, or that there are others.
     pub fn book_json(&mut self, account: &str) -> String {
         let profile = self.profile(account);
         let far = self.rings_open;
         let mut out = Out::new();
         out.time("now", self.now);
-        out.raw("worlds", &array(&PATH.iter().filter_map(|id| super::worlds::named(id)).filter_map(|world| page(world, &profile, far)).collect::<Vec<_>>()));
+        out.raw("worlds", &array(&PATH.iter().filter(|_| far).filter_map(|id| super::worlds::named(id)).filter_map(|world| page(world, &profile)).collect::<Vec<_>>()));
         // There is always one more, until there is not.
         let left = far && PATH.iter().filter_map(|id| super::worlds::named(id)).any(|world| world.far.is_some() && !open_to(world, &profile));
         out.bool("more", left);
@@ -449,9 +450,9 @@ pub fn places_of(world: &World) -> Vec<(&'static str, &'static str)> {
     }
 }
 
-fn page(world: &'static World, profile: &Profile, far: bool) -> Option<String> {
+fn page(world: &'static World, profile: &Profile) -> Option<String> {
     let pages = world.pages?;
-    if world.far.is_some() && !(far && open_to(world, profile)) {
+    if world.far.is_some() && !open_to(world, profile) {
         return None;
     }
     let been = visited(world, profile);
@@ -711,6 +712,9 @@ mod tests {
             assert!(world.far.is_none() || !text.contains(&crate::game::out::quoted(world.name)), "{} is named", world.id);
         }
         assert!(text.contains("\"more\":true"));
+        game.rings_open = false;
+        let shut = game.book_json("aa");
+        assert!(shut.contains("\"worlds\":[]") && shut.contains("\"more\":false"), "{shut}");
     }
 
     fn rows(value: &Value) -> Option<&Vec<Value>> {

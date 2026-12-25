@@ -6,7 +6,7 @@
 // is somebody else's work: see `leaf.ts`.
 import { $, make, setText } from "../dom.ts";
 import { wobbly } from "../handwriting.ts";
-import { SECTIONS } from "./leaf.ts";
+import { SECTIONS, sections } from "./leaf.ts";
 import type { Book, Cover, Leaf, SectionId } from "./leaf.ts";
 import { sign, unknown } from "./marks.ts";
 
@@ -59,7 +59,7 @@ export function createBook(): Book {
   }
 
   /** Every opening of the book, from the first to the last. */
-  const all=()=>SECTIONS.flatMap(({id})=>leavesOf(id).map(leaf=>({section:id,leaf})));
+  const all=()=>sections().flatMap(({id})=>leavesOf(id).map(leaf=>({section:id,leaf})));
 
   // ---- One opening ----
 
@@ -75,7 +75,7 @@ export function createBook(): Book {
   }
 
   function drawTabs() {
-    if (!tabs.children.length) tabs.append(...SECTIONS.map(({id,name,short})=>{
+    if (!tabs.children.length) tabs.append(...sections().map(({id,name,short})=>{
       const tab=make("button","","",sign(id),make("span","",name),make("span","short",short));
       tab.type="button";
       tab.dataset.tab=id;
@@ -187,7 +187,7 @@ export function createBook(): Book {
     }
     const lines=READS[event.key];
     if (lines && readOn(lines*paper.clientHeight)) event.preventDefault();
-    const section=SECTIONS[Number(event.key)-1];
+    const section=sections()[Number(event.key)-1];
     if (section) go({section:section.id,leaf:""},"key");
   });
 

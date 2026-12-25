@@ -27,6 +27,7 @@ import { cabinZone, sweepZone, gateRefuge, logMouth, CABINS, atRange, refuge, ST
 import { VEINS, MINES, MINE_HITS, RAIL_END, mineAt, entranceAt, nearExit, veinAt } from "../mines.ts";
 import { setupAtlas } from "./book/atlas.ts";
 import { createBook } from "./book/book.ts";
+import { openRings } from "./book/leaf.ts";
 import { patterns } from "./book/patterns.ts";
 import { addSnakes } from "./book/snakes.ts";
 import { setupLegend } from "./legend.ts";
@@ -106,7 +107,7 @@ const failing = (message: string) => () => { throw new Error(message); };
 
 api("GET /config").then(async settings => {
   practice = settings.practice;
-  rings = settings.worlds;
+  openRings(rings = settings.worlds);
   $("how-practice").hidden = !practice;
   $("practice").hidden = !practice;
   if (practice) {

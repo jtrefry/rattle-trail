@@ -17,7 +17,7 @@ import type { CampAct, Contract, Found, Legend, Packable, Renowned, ToPlayer, Vi
 import { $, button, make, setText } from "./dom.ts";
 import type { Book, Leaf, SectionId } from "./book/leaf.ts";
 import { firstToFind, question } from "./book/firsts.ts";
-import { SECTIONS } from "./book/leaf.ts";
+import { sections } from "./book/leaf.ts";
 import type { setupAtlas } from "./book/atlas.ts";
 import { RARITY, setupTreasures } from "./book/treasures.ts";
 
@@ -272,7 +272,7 @@ export function setupLegend({audio,book,atlas,turns,playing}: Tools) {
     /** On the left, what to do. On the right, what others are doing meanwhile, and what is in the book. */
     next() {
       const [section,leaf]=(data.nextPage ?? "").split("/"), open=data.contracts.filter(task=>task.world===here && task.count<task.need);
-      const show=SECTIONS.find(({id})=>id===section);
+      const show=sections().find(({id})=>id===section);
       return [make("h4","","Next"),make("div","next","",make("p","",data.next),...(show ? [button("Show me",()=>book.open(show.id,leaf ?? ""))] : [])),...pages.now(),
         ...(data.omen.now && here==="valley" ? [make("p","",`Happening in the valley now: ${data.omen.now}.`)] : []),
         make("h4","","Today's requests"),
@@ -297,7 +297,7 @@ export function setupLegend({audio,book,atlas,turns,playing}: Tools) {
       };
       return [...data.firsts.filter(first=>first.mine && first.answer==="asked").map(first=>question(first,act)),
         ...(hours.length ? [make("h4","","Meanwhile, elsewhere"),make("ol","contents","",...hours.map(({id,name,says})=>row(name,says,()=>book.open("stars",id))))] : []),
-        make("h4","","In this book"),make("ol","contents","",...SECTIONS.slice(1).map(({id,name,line})=>row(name,line,()=>book.open(id))))];
+        make("h4","","In this book"),make("ol","contents","",...sections().slice(1).map(({id,name,line})=>row(name,line,()=>book.open(id))))];
     },
     contracts() {
       const hours=Math.max(1,Math.ceil(data.dayEnds/3600000)), asked=asking();
