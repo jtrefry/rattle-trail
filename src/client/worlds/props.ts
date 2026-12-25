@@ -3,7 +3,8 @@
 
 // Models that more than one world uses.
 import * as THREE from "three";
-import { hills, speck } from "./painter.ts";
+import { mergeGeometries, mergeVertices } from "three/addons/utils/BufferGeometryUtils.js";
+import { hills, noise, speck } from "./painter.ts";
 import type { Source } from "./painter.ts";
 
 const materials=new Map<string, THREE.MeshStandardMaterial>();
@@ -11,8 +12,110 @@ const materials=new Map<string, THREE.MeshStandardMaterial>();
 export function matte(color: number, extras: THREE.MeshStandardMaterialParameters={}): THREE.MeshStandardMaterial {
   const key=color+JSON.stringify(extras);
   let material=materials.get(key);
-  if (!material) materials.set(key,material=new THREE.MeshStandardMaterial({color,roughness:.9,...extras}));
+  if (!material) {
+    materials.set(key,material=new THREE.MeshStandardMaterial({color,roughness:.9,...extras}));
+    material.userData.extras=extras;
+    // Glass, ice, and metal are smooth. Everything else has a grain up close.
+    if (material.roughness>.5 && !material.transparent) material.onBeforeCompile=grained;
+  }
   return material;
+}
+/** For shapes that bring their own colors, such as `rock` and `blades`. */
+export const painted=(extras: THREE.MeshStandardMaterialParameters={})=>matte(0xffffff,{vertexColors:true,...extras});
+
+// ---- Grain ----
+
+let grainMap: THREE.DataTexture | null=null;
+/** Uneven gray, the same on all four edges, so that it can be laid side by side for ever. */
+export function grain(): THREE.DataTexture {
+  if (grainMap) return grainMap;
+  const side=256, dots=new Uint8Array(side*side*4);
+  for (let i=0;i<side*side;i++) {
+    const u=(i%side)/side, v=Math.floor(i/side)/side;
+    let sum=0, size=.42;
+    for (let cells=8;cells<=128;cells*=2) {
+      const x=u*cells, y=v*cells, a=Math.floor(x), b=Math.floor(y), s=ease(x-a), t=ease(y-b);
+      const at=(p: number,q: number)=>speck(p%cells+cells*7,q%cells);
+      sum+=size*((at(a,b)*(1-s)+at(a+1,b)*s)*(1-t)+(at(a,b+1)*(1-s)+at(a+1,b+1)*s)*t);
+      size*=.66;
+    }
+    dots.fill(255*Math.max(0,Math.min(1,.5+1.9*(sum-.54))),4*i,4*i+3);
+    dots[4*i+3]=255;
+  }
+  grainMap=new THREE.DataTexture(dots,side,side);
+  grainMap.wrapS=grainMap.wrapT=THREE.RepeatWrapping;
+  grainMap.magFilter=THREE.LinearFilter;
+  grainMap.minFilter=THREE.LinearMipmapLinearFilter;
+  grainMap.generateMipmaps=true;
+  grainMap.anisotropy=4;
+  grainMap.needsUpdate=true;
+  return grainMap;
+}
+const ease=(t: number)=>t*t*(3-2*t);
+
+type Compiled=Parameters<THREE.Material["onBeforeCompile"]>[0];
+/** Lay the grain on a model, from whichever side its surface faces. */
+function grained(shader: Compiled) {
+  shader.uniforms.grain={value:grain()};
+  shader.vertexShader="varying vec3 grainAt,grainUp;\n"+shader.vertexShader.replace("#include <begin_vertex>","#include <begin_vertex>\ngrainAt=position;grainUp=normal;");
+  shader.fragmentShader="uniform sampler2D grain;varying vec3 grainAt,grainUp;\n"+shader.fragmentShader.replace("#include <color_fragment>",`#include <color_fragment>
+    vec3 side=abs(grainUp);
+    vec2 flatly=side.y>max(side.x,side.z) ? grainAt.xz : side.x>side.z ? grainAt.zy : grainAt.xy;
+    diffuseColor.rgb*=.62+.76*(.55*texture2D(grain,flatly*.31).r+.45*texture2D(grain,flatly*1.7+.3).r);`);
+}
+
+// ---- Fewer, larger pieces ----
+
+/**
+ * The same model in as few pieces as it can be, so that many of them draw
+ * quickly. Plain materials that differ only in color become one, and the
+ * color goes into the shape. A material with `userData.alone` is left as it is.
+ */
+export function weld(model: THREE.Object3D): THREE.Group {
+  const kinds=new Map<string, { material: THREE.Material; first: THREE.Mesh; parts: THREE.BufferGeometry[] }>(), whole=new THREE.Group();
+  model.updateMatrixWorld(true);
+  whole.userData=model.userData;
+  model.traverse(node=>{
+    const mesh=node as THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
+    if (!mesh.isMesh) return;
+    const {material,geometry}=mesh, extras=material.userData.extras as THREE.MeshStandardMaterialParameters | undefined, plain=Boolean(extras) && !material.map;
+    if (material.userData.alone) {
+      const copy=new THREE.Mesh(geometry,material);
+      mesh.matrixWorld.decompose(copy.position,copy.quaternion,copy.scale);
+      copy.castShadow=mesh.castShadow;
+      copy.receiveShadow=mesh.receiveShadow;
+      copy.renderOrder=mesh.renderOrder;
+      whole.add(copy);
+      return;
+    }
+    const look=plain ? painted({...extras,vertexColors:true}) : material;
+    const key=[look.uuid,mesh.castShadow,mesh.receiveShadow,mesh.renderOrder].join();
+    const kind=kinds.get(key) ?? {material:look,first:mesh,parts:[]};
+    kind.parts.push(colored(geometry,mesh.matrixWorld,plain ? material.color : null));
+    kinds.set(key,kind);
+  });
+  for (const {material,first,parts} of kinds.values()) {
+    const mesh=put(whole,mergeGeometries(parts),material);
+    mesh.castShadow=first.castShadow;
+    mesh.receiveShadow=first.receiveShadow;
+    mesh.renderOrder=first.renderOrder;
+  }
+  return whole;
+}
+
+/** A copy of a shape, moved into place, with only what every shape has. */
+function colored(shape: THREE.BufferGeometry,place: THREE.Matrix4,color: THREE.Color | null) {
+  const part=new THREE.BufferGeometry(), count=shape.attributes.position!.count, own=shape.attributes.color;
+  part.setAttribute("position",shape.attributes.position!.clone());
+  part.setAttribute("normal",shape.attributes.normal!.clone());
+  if (!color) part.setAttribute("uv",shape.attributes.uv?.clone() ?? new THREE.BufferAttribute(new Float32Array(2*count),2));
+  else {
+    const shades=new Float32Array(3*count);
+    for (let i=0;i<count;i++) shades.set([color.r*(own?.getX(i) ?? 1),color.g*(own?.getY(i) ?? 1),color.b*(own?.getZ(i) ?? 1)],3*i);
+    part.setAttribute("color",new THREE.BufferAttribute(shades,3));
+  }
+  part.setIndex(shape.index ? shape.index.clone() : Array.from({length:count},(_,i)=>i));
+  return part.applyMatrix4(place);
 }
 
 /** Add a mesh to `parent` and return it. */
@@ -24,15 +127,116 @@ export function put(parent: THREE.Object3D, geometry: THREE.BufferGeometry, mate
   return mesh;
 }
 
-/** A rough stone of about this radius. Every `seed` is another stone. */
+/** An uneven ball of about this radius: a clump of leaves, a cushion of moss. Every `seed` is another one. */
 export function lump(radius: number, seed=1, rough=.32, detail=2): THREE.BufferGeometry {
-  const shape=new THREE.IcosahedronGeometry(radius,detail), at=shape.attributes.position!;
+  const shape=ball(radius,detail), at=shape.attributes.position!;
   for (let i=0;i<at.count;i++) {
     const x=at.getX(i), y=at.getY(i), z=at.getZ(i), k=1.7/radius;
     const swell=1+rough*(hills(x*k+seed*7.3+y*k*.6,z*k-seed*3.1+y*k*.8,3));
     at.setXYZ(i,x*swell,y*swell,z*swell);
   }
   shape.computeVertexNormals();
+  return shape;
+}
+/** A ball with no seams, so that light rolls over it. */
+function ball(radius: number,detail: number) {
+  const shape=new THREE.IcosahedronGeometry(radius,detail);
+  shape.deleteAttribute("uv");
+  shape.deleteAttribute("normal");
+  return mergeVertices(shape,radius/1000);
+}
+
+export interface Stone {
+  /** Its color, and what has settled on top of it. */
+  color: number; top?: number;
+  /** Colors of the layers it was laid down in, from the bottom up, and how thick a layer is. */
+  layers?: number[]; thick?: number;
+  /** How far the flat faces cut into it, from 0 to 1. */
+  cut?: number;
+  detail?: number;
+}
+/** A stone with broken faces, dark where it meets the ground. Use it with `painted()`. */
+export function rock(radius: number,seed: number,{color,top=color,layers,thick=radius*.3,cut=.5,detail=5}: Stone): THREE.BufferGeometry {
+  const shape=ball(1,detail), at=shape.attributes.position!, p=new THREE.Vector3(), shades=new Float32Array(3*at.count);
+  const faces=Array.from({length:11},(_,i)=>{
+    const y=1-2*speck(i,seed), turn=6.283*speck(i,seed+50), wide=Math.sqrt(1-y*y);
+    return {way:new THREE.Vector3(wide*Math.sin(turn),y,wide*Math.cos(turn)),far:1-cut*(.25+.55*speck(i,seed+99))};
+  });
+  for (let i=0;i<at.count;i++) {
+    p.fromBufferAttribute(at,i);
+    p.multiplyScalar(1+.22*noise(p.x*1.6+seed*5,p.z*1.6+p.y*1.9));
+    for (const {way,far} of faces) p.addScaledVector(way,-Math.max(0,p.dot(way)-far)*.94);
+    p.multiplyScalar(radius*(1+.07*hills(p.x*4+seed,p.z*4-p.y*3,2)));
+    // Soft layers wear back, and hard ones stand out.
+    if (layers) { const wear=1+.06*Math.sin(2*Math.PI*p.y/thick); p.x*=wear; p.z*=wear; }
+    at.setXYZ(i,p.x,p.y,p.z);
+  }
+  shape.computeVertexNormals();
+  const ground=new THREE.Color(color), dust=new THREE.Color(top), beds=layers?.map(one=>new THREE.Color(one)), shade=new THREE.Color();
+  for (let i=0;i<at.count;i++) {
+    const y=at.getY(i), up=shape.attributes.normal!.getY(i), patch=.5+.5*noise(at.getX(i)*2.3/radius+seed,at.getZ(i)*2.3/radius+y/radius);
+    if (beds) shade.copy(beds[Math.abs(Math.floor(y/thick+.35*patch+20))%beds.length]!); else shade.copy(ground);
+    shade.lerp(dust,Math.max(0,Math.min(1,(up-.35)*1.9))*(.45+.55*patch));
+    shade.multiplyScalar((.8+.32*patch)*(.5+.5*ease(Math.max(0,Math.min(1,y/radius+.75)))));
+    shades.set([shade.r,shade.g,shade.b],3*i);
+  }
+  shape.setAttribute("color",new THREE.BufferAttribute(shades,3));
+  return shape;
+}
+
+/** A clump of leaves: dark below, bright on top, and ragged all round. Use it with `painted({side:THREE.DoubleSide})`. */
+export function foliage(radius: number,seed: number,dark: number,bright: number,{flat=1,cards=18,long=.34,detail=1}={}): THREE.BufferGeometry {
+  const mass=lump(radius*.86,seed,.5,detail).scale(1,flat,1), spots=[...mass.attributes.position!.array], ways=[...mass.attributes.normal!.array], faces=[...mass.index!.array];
+  const way=new THREE.Vector3(), aside=new THREE.Vector3(), tip=new THREE.Vector3();
+  for (let i=0;i<cards;i++) {
+    // Each leaf lies nearly along the surface, and lifts at its end.
+    const y=1-1.7*(i+.5)/cards, wide=Math.sqrt(Math.max(0,1-y*y)), turn=i*2.4+seed, first=spots.length/3, size=radius*long*(.7+.7*speck(i,seed));
+    way.set(wide*Math.sin(turn),y*flat,wide*Math.cos(turn));
+    aside.set(Math.cos(turn),.4*(speck(i,seed+1)-.5),-Math.sin(turn)).multiplyScalar(size*.42);
+    tip.copy(way).multiplyScalar(size).add({x:0,y:-size*.35,z:0});
+    const at=way.clone().multiplyScalar(radius*.8);
+    for (const [along,side] of [[0,0],[.5,-1],[.5,1],[1.3,0]] as const) {
+      spots.push(at.x+tip.x*along+aside.x*side,at.y+tip.y*along+aside.y*side,at.z+tip.z*along+aside.z*side);
+      ways.push(way.x,way.y+.4,way.z);
+    }
+    faces.push(first,first+1,first+2, first+1,first+3,first+2);
+  }
+  const shape=new THREE.BufferGeometry(), low=new THREE.Color(dark), high=new THREE.Color(bright), shade=new THREE.Color(), shades: number[]=[];
+  for (let i=0;i<spots.length;i+=3) {
+    shade.copy(low).lerp(high,Math.max(0,Math.min(1,.45+.55*spots[i+1]!/(radius*flat)+.35*(speck(i,seed)-.5))));
+    shades.push(shade.r,shade.g,shade.b);
+  }
+  shape.setAttribute("position",new THREE.Float32BufferAttribute(spots,3));
+  shape.setAttribute("normal",new THREE.Float32BufferAttribute(ways,3));
+  shape.setAttribute("color",new THREE.Float32BufferAttribute(shades,3));
+  shape.setIndex(faces);
+  shape.normalizeNormals();
+  return shape;
+}
+
+/** A limb or a root along a line of points, thinner toward the end. */
+export function limb(points: [x: number, y: number, z: number][],thick: number,thin: number,around=7,steps=points.length*3): THREE.BufferGeometry {
+  const line=new THREE.CatmullRomCurve3(points.map(one=>new THREE.Vector3(...one))), shape=new THREE.TubeGeometry(line,steps,1,around), at=shape.attributes.position!, middle=new THREE.Vector3();
+  for (let i=0;i<=steps;i++) {
+    line.getPointAt(i/steps,middle);
+    for (let k=0;k<=around;k++) {
+      const n=i*(around+1)+k, wide=(thick+(thin-thick)*i/steps)*(1+.16*Math.sin(k*4.1+i*.9));
+      at.setXYZ(n,middle.x+(at.getX(n)-middle.x)*wide,middle.y+(at.getY(n)-middle.y)*wide,middle.z+(at.getZ(n)-middle.z)*wide);
+    }
+  }
+  shape.computeVertexNormals();
+  return shape;
+}
+
+/** Stone in layers, from bottom to top, with the grain of old weather. Give it any shape that is fine enough. */
+export function layered(shape: THREE.BufferGeometry,colors: number[],thick: number,seed=1): THREE.BufferGeometry {
+  const at=shape.attributes.position!, shades=new Float32Array(3*at.count), beds=colors.map(one=>new THREE.Color(one)), shade=new THREE.Color();
+  for (let i=0;i<at.count;i++) {
+    const y=at.getY(i), tilt=.5*noise(at.getX(i)/(thick*5)+seed,at.getZ(i)/(thick*5)), bed=y/thick+tilt+40, n=Math.floor(bed), edge=bed-n;
+    shade.copy(beds[(n*7+Math.floor(3*speck(n,seed)))%beds.length]!).multiplyScalar((.78+.4*speck(n,seed+3))*(edge<.16 ? .7 : 1));
+    shades.set([shade.r,shade.g,shade.b],3*i);
+  }
+  shape.setAttribute("color",new THREE.BufferAttribute(shades,3));
   return shape;
 }
 

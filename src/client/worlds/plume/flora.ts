@@ -3,9 +3,8 @@
 
 // Trees as tall as towers, and everything that holds on to them.
 import * as THREE from "three";
-import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { hills, speck } from "../painter.ts";
-import { lump, matte, put } from "../props.ts";
+import { lump, matte, put, weld } from "../props.ts";
 
 const TWO=THREE.DoubleSide;
 const bark=matte(0x6d5238), oldBark=matte(0x57412e), stem=matte(0x7d7a4a);
@@ -16,22 +15,6 @@ const dimmer=matte(0x2f5226,{side:TWO,emissive:0x3c611c,emissiveIntensity:.25});
 /** And with the sun on them. */
 const sunny=matte(0x4f8f38,{side:TWO,emissive:0x23480f,emissiveIntensity:.35}), young=matte(0x6fa140,{side:TWO,emissive:0x2c480c,emissiveIntensity:.35});
 
-/** The same model in as few pieces as it has materials, so that many of them draw quickly. */
-export function weld(model: THREE.Object3D): THREE.Group {
-  const kinds=new Map<string, { material: THREE.Material; shade: boolean; parts: THREE.BufferGeometry[] }>(), whole=new THREE.Group();
-  model.updateMatrixWorld(true);
-  model.traverse(node=>{
-    const mesh=node as THREE.Mesh<THREE.BufferGeometry, THREE.Material>;
-    if (!mesh.isMesh) return;
-    const part=mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry.clone(), key=mesh.material.uuid+mesh.castShadow;
-    part.applyMatrix4(mesh.matrixWorld);
-    const kind=kinds.get(key) ?? {material:mesh.material,shade:mesh.castShadow,parts:[]};
-    kind.parts.push(part);
-    kinds.set(key,kind);
-  });
-  for (const {material,shade,parts} of kinds.values()) put(whole,mergeGeometries(parts),material).castShadow=shade;
-  return whole;
-}
 const welded=(fill: (group: THREE.Group) => void)=>()=>{ const group=new THREE.Group(); fill(group); return weld(group); };
 
 /** A trunk from under the ground up, with a foot that spreads out and furrows in its bark. */

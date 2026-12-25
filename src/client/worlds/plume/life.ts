@@ -5,8 +5,7 @@
 import * as THREE from "three";
 import { rise } from "../painter.ts";
 import type { Companion, Creature, Now, Source } from "../painter.ts";
-import { lump, matte, put } from "../props.ts";
-import { weld } from "./flora.ts";
+import { lump, matte, put, weld } from "../props.ts";
 
 /** How far out the forest has breathed: 0 with the fog low, and 1 with it high. */
 export const breathedOut=({there}: Pick<Now,"there">)=>THREE.MathUtils.clamp((22-(there.dials[0] ?? 22))/15,0,1);

@@ -4,17 +4,21 @@
 // How Yon looks: high, dry, and gold, and every tree in it leans one way.
 // `server/src/game/worlds/yon.rt` says what is where.
 import * as THREE from "three";
-import { faceWest, hills, noise, rise, speck } from "../painter.ts";
+import { hills, noise, rise, speck } from "../painter.ts";
 import type { Now, Painter, Stage } from "../painter.ts";
-import { lump, matte, put } from "../props.ts";
+import { layered, matte, painted, put } from "../props.ts";
+import { archShape, pool, ranges } from "../vista.ts";
 import { HITHER, noticeStone } from "../hither/index.ts";
 import { garden, slowPost } from "../hither/life.ts";
 import { SERPENT } from "../hither/sign.ts";
-import { camp, light, raise, TWIN } from "../hither/sky.ts";
+import { camp, light, raise } from "../hither/sky.ts";
+import { archFoot, cover, leanTree, spire, STRATA, stone } from "./land.ts";
 
 /** The server's middle of Yon. */
 const X=21000;
 const MIRROR={x:X+160,z:0,wide:56}, POST={x:X+470,z:-20}, DIAL={x:X+146,z:22};
+/** The arch stands where the other world is, for whoever has just come through the ring. The brine lies between. */
+const ARCH={x:X+48,z:-13.6,wide:18,high:27,thick:2.8}, BRINE={x:X+25,z:-12,level:-.14};
 
 const DUST=new THREE.Color(0xc08a45), STRAW=new THREE.Color(0xd9b25e), SALT=new THREE.Color(0xe6eff2);
 
@@ -29,18 +33,29 @@ function plateEdge(x: number,z: number) {
     const away=Math.hypot(x/5-a-.2-.6*speck(a,b),z/5-b-.2-.6*speck(b,a));
     if (away<near) { next=near; near=away; } else if (away<next) next=away;
   }
-  return 1-rise(.02,.13,next-near);
+  return 1-rise(.04,.24,next-near);
+}
+
+/** From 0 on dry land to 1 in the brine. */
+const wet=(x: number,z: number)=>1-rise(.72,1.12,Math.hypot((x-BRINE.x)/20,(z-BRINE.z)/8.5)+.16*noise(x/4,z/4));
+
+function height(x: number,z: number) {
+  const roll=2.4*hills(x/40,z/40)+.2*noise(x/5,z/5);
+  // Level all round the brine, so that it stays where it is.
+  const calm=rise(6,26,Math.hypot(x-X,z))*rise(1.1,2.1,Math.hypot((x-BRINE.x)/20,(z-BRINE.z)/8.5))*rise(8,24,Math.hypot(x-POST.x,z-POST.z))*rise(0,24,Math.hypot(x-MIRROR.x,z-MIRROR.z)-MIRROR.wide+4);
+  const brine=wet(x,z);
+  return roll*calm*(1-brine)-.42*brine;
 }
 
 export const yon: Painter={
-  height(x,z) {
-    const roll=2.4*hills(x/40,z/40)+.2*noise(x/5,z/5);
-    return roll*rise(6,26,Math.hypot(x-X,z))*rise(8,24,Math.hypot(x-POST.x,z-POST.z))*rise(0,24,Math.hypot(x-MIRROR.x,z-MIRROR.z)-MIRROR.wide+4);
-  },
+  height,
   soil(x,z,color) {
     color.copy(DUST).lerp(STRAW,.5+.5*noise(x/11,z/11)).multiplyScalar(1+.26*hills(x/3.5,z/3.5));
     const salt=mirror(x,z);
-    if (salt) color.lerp(SALT,salt).multiplyScalar(1-.4*salt*plateEdge(x,z));
+    if (salt) color.lerp(SALT,salt).multiplyScalar(1-.55*salt*plateEdge(x,z));
+    // The brine leaves a white line wherever it has been.
+    const brine=wet(x,z);
+    if (brine) color.lerp(SALT,.9*rise(.02,.3,brine)).multiplyScalar(1-.35*rise(.5,1,brine));
   },
   trail:0xe3cfa0,
   light:now=>light(now,{
@@ -48,38 +63,10 @@ export const yon: Painter={
     bounce:0xb5854a,shine:0x9fd0ff,
   }),
   models:{
-    "lean-tree"() {
-      const tree=new THREE.Group(), bark=matte(0x7a5638), lean=new THREE.Group();
-      put(lean,new THREE.CylinderGeometry(.13,.27,4.4,8),bark,0,2.1,0);
-      // Flat trays of leaves, each one tipped to catch the other world's light.
-      for (let i=0;i<4;i++) {
-        const tray=put(lean,lump(1.25-.2*i,60+i,.22),matte(i%2 ? 0xe0ac3e : 0xc8892e,{roughness:.8}),.35*(i%2 ? 1 : -1),2.7+.62*i,.25*(i%3-1));
-        tray.scale.y=.2;
-      }
-      lean.rotation.set(.62*Math.cos(HOMEWARD),0,-.62*Math.sin(HOMEWARD));
-      tree.add(lean);
-      return faceWest(tree);
-    },
-    spire() {
-      const one=new THREE.Group();
-      // Old seabed, in stripes. The sea is on Hither now.
-      for (let i=0;i<6;i++) {
-        const wide=1.25-.13*i+.18*speck(i,3);
-        put(one,new THREE.CylinderGeometry(wide*.92,wide,.95,9),matte(i%2 ? 0xd9a15a : 0xa8623a),.12*Math.sin(i*2),.42+.92*i,.12*Math.cos(i*3)).rotation.y=i;
-      }
-      put(one,lump(1.05,77,.25),matte(0x8f5233),.1,5.9,0).scale.y=.45;
-      return one;
-    },
-    stone() { const one=new THREE.Group(); put(one,lump(.85,15),matte(0xa8784a),0,.28,0); return one; },
-    tuft() {
-      const one=new THREE.Group();
-      for (let i=0;i<6;i++) {
-        const blade=put(one,new THREE.ConeGeometry(.025,.55+.3*speck(i,4),4),matte(i%2 ? 0xe6c46a : 0xcfa049),.11*Math.sin(i*2.4),.28,.11*Math.cos(i*2.4));
-        blade.rotation.set(.35*Math.cos(i*2.4),0,-.35*Math.sin(i*2.4));
-        blade.castShadow=false;
-      }
-      return one;
-    },
+    "lean-tree":[leanTree(1),leanTree(2),leanTree(3)],
+    spire:[spire(1,6.2),spire(2,8.6),spire(3,4.4),spire(4,7.2)],
+    stone:[stone(1),stone(2),stone(3),stone(4)],
+    "arch-foot":archFoot,
     notes:()=>noticeStone(0xa9794c),
     postbox() {
       const one=new THREE.Group(), red=matte(0xa8323a,{roughness:.5});
@@ -112,6 +99,7 @@ export const yon: Painter={
       return one;
     },
   },
+  cover:cover(mirror,wet,plateEdge),
   camp:()=>camp(0xd9a85a),
   source:()=>garden(0x4f9fe0,0xe4f6ff),
   creatures:{"slow-post":slowPost},
@@ -119,10 +107,28 @@ export const yon: Painter={
   finishes:{yon:{dark:0x8a4a0c,light:0xffd56a,share:.65}},
   build,
 };
-const HOMEWARD=Math.atan2(TWIN.x,TWIN.z);
+
+/** The arch, for the brine: a line of sight either meets the stone or goes on to the sky. */
+const behindArch=`
+  vec3 arched(vec3 from,vec3 way,vec3 color){
+    float gone=(${ARCH.x.toFixed(1)}-from.x)/way.x;
+    if (way.x<=0. || gone<=0.) return color;
+    vec2 on=vec2((from.z+way.z*gone-(${ARCH.z.toFixed(1)}))/${ARCH.wide.toFixed(1)},max(0.,way.y*gone)/${ARCH.high.toFixed(1)});
+    float off=abs(length(vec2(on.x,pow(on.y,1.39)))-1.),thick=${(ARCH.thick/ARCH.wide).toFixed(3)}*(.62+.75*on.x*on.x);
+    vec3 stone=mix(vec3(.42,.2,.1),vec3(.62,.38,.2),step(.5,fract(on.y*6.)))*(low+.35*top)*.8;
+    return mix(stone,color,smoothstep(thick*.86,thick*1.06,off));
+  }`;
 
 function build(stage: Stage) {
-  const sky=raise(stage,HITHER,44);
+  const sky=raise(stage,HITHER), {group,air}=stage;
+  ranges(stage.sky,air,[{seed:44,high:15,kind:"mesas",shade:.8,gap:1.41},{seed:91,high:9,kind:"mesas",shade:.62,gap:1.41},{seed:17,high:4.5,kind:"hills",shade:.5}]);
+  const archLook=painted().clone();
+  archLook.onBeforeCompile=painted().onBeforeCompile;
+  archLook.transparent=true;
+  const arch=put(group,layered(archShape(ARCH.wide,ARCH.high,ARCH.thick,5),STRATA,1.15,5),archLook,ARCH.x,0,ARCH.z);
+  const brine=pool(height,{west:X+2,east:X+50,north:-24,south:0,level:BRINE.level,deep:0x4d6a5c,rough:.05,air,
+    heavens:sky.heavens.replace("vec3 heavens(","vec3 above(")+behindArch+"vec3 heavens(vec3 from,vec3 way,vec3 color){return arched(from,way,above(from,way,color));}",uniforms:sky.uniforms});
+  group.add(brine.mesh);
   // Nobody casts it.
   const third=new THREE.Group(), ink=new THREE.MeshBasicMaterial({color:0x1a1410,transparent:true,opacity:0,depthWrite:false});
   for (const [x,y] of SERPENT) {
@@ -134,7 +140,12 @@ function build(stage: Stage) {
   third.position.set(DIAL.x+.6,yon.height(DIAL.x,DIAL.z)+.13,DIAL.z+1.9);
   stage.group.add(third);
   return (now: Now)=>{
-    sky(now);
+    sky.follow(now);
+    brine.flow(now.time);
+    // It is taller than the haze is deep, so it has to go by itself.
+    const seen=1-rise(85,140,Math.abs(now.focus.x-ARCH.x));
+    arch.visible=seen>0;
+    archLook.opacity=seen;
     const scene=now.there.scenes.find(one=>one.id==="third-shadow");
     third.visible=Boolean(scene);
     if (scene) ink.opacity=.6*rise(0,.8,scene.age)*(1-rise(3.6,4.8,scene.age));

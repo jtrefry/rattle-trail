@@ -167,6 +167,9 @@ pub fn things() -> Vec<Thing> {
         thing("stump", at(372.0, -55.4), 0.6),
         thing("mirror-sign", at(166.0, -24.0), 0.0),
         thing("dial-stone", at(146.0, 22.0), 0.0),
+        // A great arch stands over the trail. The other world hangs in it.
+        thing("arch-foot", at(48.0, -31.6), 3.6),
+        thing("arch-foot", at(48.0, 4.4), 3.6),
     ];
     let keep = keep();
     let mut grow = |seed: u32, kind: &'static str, count: u32, over: Area, wide: f64, sizes: (f64, f64)| {
@@ -178,8 +181,6 @@ pub fn things() -> Vec<Thing> {
     grow(53, "spire", 40, Area { west: X - 130.0, east: X + 94.0, north: -140.0, south: 140.0 }, 1.5, (0.6, 1.8));
     grow(54, "spire", 34, Area { west: X + 226.0, east: X + 540.0, north: -140.0, south: 140.0 }, 1.5, (0.6, 2.0));
     grow(55, "stone", 110, Area { west: X - 130.0, east: X + 540.0, north: -140.0, south: 140.0 }, 0.7, (0.4, 1.3));
-    grow(56, "tuft", 700, Area { west: X - 130.0, east: X + 96.0, north: -80.0, south: 80.0 }, 0.0, (0.6, 1.3));
-    grow(57, "tuft", 900, Area { west: X + 224.0, east: X + 540.0, north: -100.0, south: 80.0 }, 0.0, (0.6, 1.3));
     out
 }
 

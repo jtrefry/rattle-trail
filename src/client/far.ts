@@ -9,14 +9,19 @@ import { api } from "./api.ts";
 import type { Realm, There, View, You } from "./api.ts";
 import { makeFlame } from "./flame.ts";
 import { PAINTERS } from "./worlds/index.ts";
-import { toLine, underfoot } from "./worlds/painter.ts";
-import type { Creature, Light, Now, Painter, Sound, Source } from "./worlds/painter.ts";
-import { airWell, campTent, lump, matte, put, stoneRing } from "./worlds/props.ts";
+import { noise, speck, toLine, underfoot } from "./worlds/painter.ts";
+import type { Air, Creature, Light, Model, Now, Painter, Sound, Source } from "./worlds/painter.ts";
+import { growCover } from "./worlds/cover.ts";
+import { airWell, campTent, grain, lump, matte, put, stoneRing, weld } from "./worlds/props.ts";
 
 /** A square of ground, in meters, and into how many parts its shape and its picture divide. */
 const TILE=48, CELLS=32, DOTS=96;
 /** Things are placed again each time the player has gone this far. */
 const STEP=8;
+/** Only what is this near the player casts a shadow. */
+const SHADE=40;
+/** Phones draw less. */
+const phone=matchMedia("(pointer:coarse)").matches;
 
 interface Spot { x: number; z: number }
 
@@ -85,6 +90,8 @@ interface Crowd {
   reach: number;
   /** All of them face the same way. */
   fixed: boolean;
+  /** How many of those that are drawn stand near enough to cast a shadow. They come first. */
+  near: number;
 }
 
 function buildWorld(realm: Realm,painter: Painter,lights: Lights,sound: Sound,still: boolean) {
@@ -117,13 +124,21 @@ function buildWorld(realm: Realm,painter: Painter,lights: Lights,sound: Sound,st
     return {creature,x:NaN,z:0,pace:0};
   });
   const bag=stand(fallenPack(),0,0);
-  const crowds=realm.things.map(({kind,at})=>crowd(kind,at,painter,things));
-  const live=painter.build?.({realm,group,sky,height,sound});
+  const crowds=realm.things.flatMap(({kind,at})=>{
+    const models=painter.models[kind];
+    if (!models) { console.warn("Nothing draws "+kind); return []; }
+    const all=Array.isArray(models) ? models : [models];
+    return all.map((model,which)=>crowd(kind,at.filter(([x,z])=>Math.floor(all.length*speck(Math.round(x*9),Math.round(z*9)))===which),model,things));
+  });
+  const onTrail=(x: number,z: number)=>realm.trails.reduce((least,[a,b,c,d])=>{ const by=nearest((a+c)/2,x)-(a+c)/2; return Math.min(least,toLine(x,z,[a+by,b,c+by,d])); },Infinity);
+  const cover=painter.cover && growCover(painter.cover,height,onTrail,x=>nearest(x,(west+east)/2),things,phone);
+  const live=painter.build?.({realm,group,sky,height,sound,phone,air:dome.air});
 
   // ---- The ground, a square at a time ----
 
   const tiles=new Map<string, THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>>();
-  const grain=grainTexture(renderer);
+  const bumps=grain().clone();
+  bumps.repeat.setScalar(TILE/6);
   function tile(i: number,j: number) {
     const key=i+","+j;
     const old=tiles.get(key);
@@ -131,7 +146,7 @@ function buildWorld(realm: Realm,painter: Painter,lights: Lights,sound: Sound,st
     const mesh=makeTile(i,j,painter,realm.trails.map(one=>{
       const shift=nearest((one[0]+one[2])/2,(i+.5)*TILE)-(one[0]+one[2])/2;
       return [one[0]+shift,one[1],one[2]+shift,one[3]] as [number, number, number, number];
-    }),grain);
+    }),bumps);
     tiles.set(key,mesh);
     ground.add(mesh);
     return mesh;
@@ -167,18 +182,33 @@ function buildWorld(realm: Realm,painter: Painter,lights: Lights,sound: Sound,st
   function place(at: Spot,reach: number) {
     if (placedAt && placedFor===reach && Math.hypot(at.x-placedAt.x,at.z-placedAt.z)<STEP) return;
     placedAt={x:at.x,z:at.z}; placedFor=reach;
-    for (const {at: spots,parts,reach: own,fixed} of crowds) {
+    for (const one of crowds) {
+      const {at: spots,parts,reach: own,fixed}=one;
       let n=0;
-      for (const [sx,z,,size,facing] of spots) {
-        const x=nearest(sx,at.x);
-        if (Math.hypot(x-at.x,z-at.z)>reach+own*size+STEP) continue;
-        matrix.compose(where.set(x,height(x,z),z),turn.setFromAxisAngle(up,fixed ? 0 : facing),scale.setScalar(size));
-        for (const {mesh,local} of parts) mesh.setMatrixAt(n,part.multiplyMatrices(matrix,local));
-        n++;
+      const put=(near: boolean)=>{
+        for (const [sx,z,,size,facing] of spots) {
+          const x=nearest(sx,at.x), away=Math.hypot(x-at.x,z-at.z)-own*size-STEP;
+          if (away>reach || away<SHADE!==near) continue;
+          matrix.compose(where.set(x,height(x,z),z),turn.setFromAxisAngle(up,fixed ? 0 : facing),scale.setScalar(size));
+          for (const {mesh,local} of parts) {
+            mesh.setMatrixAt(n,part.multiplyMatrices(matrix,local));
+            if (spots.length>3) mesh.setColorAt(n,tone.setHSL(speck(Math.round(sx*5),Math.round(z*5)),.1,.86+.12*speck(Math.round(z*5),Math.round(sx*5))));
+          }
+          n++;
+        }
+      };
+      put(true);
+      one.near=n;
+      put(false);
+      for (const {mesh} of parts) {
+        mesh.count=n;
+        mesh.instanceMatrix.needsUpdate=true;
+        if (mesh.instanceColor) mesh.instanceColor.needsUpdate=true;
+        mesh.boundingSphere=null;
       }
-      for (const {mesh} of parts) { mesh.count=n; mesh.instanceMatrix.needsUpdate=true; mesh.boundingSphere=null; }
     }
   }
+  const tone=new THREE.Color();
   const part=new THREE.Matrix4();
 
   // ---- Its clock ----
@@ -223,7 +253,7 @@ function buildWorld(realm: Realm,painter: Painter,lights: Lights,sound: Sound,st
     realm, ground,
     /** What the camera must not go through. */
     solid:[things] as THREE.Object3D[],
-    show() { group.visible=true; placedAt=null; phase=NaN; dials.length=0; },
+    show() { group.visible=true; placedAt=null; phase=NaN; dials.length=0; cover?.again(); },
     hide() {
       group.visible=false;
       ambient.color.set(0xdaebff);
@@ -237,6 +267,7 @@ function buildWorld(realm: Realm,painter: Painter,lights: Lights,sound: Sound,st
       sky.position.set(camera.position.x,0,camera.position.z);
       lay(focus,reach,tiles.size<9 ? 9 : 1);
       place(focus,reach);
+      cover?.follow(now);
       const heard=ringHears(you,view);
       rings.forEach(({glow},i)=>{
         const [x,z]=realm.rings[i]!;
@@ -270,32 +301,33 @@ export const ringHears=(you: You,view: View)=>
 export const glowing=(away: number,heard: boolean,time: number)=>
   (heard ? 2.2 : .35)*Math.max(0,1-away/(heard ? 26 : 9))*(1+.25*Math.sin(time*(heard ? 9 : 1.6)));
 
-function crowd(kind: string,at: Crowd["at"],painter: Painter,parent: THREE.Object3D): Crowd {
-  const model=painter.models[kind]?.();
-  if (!model) { console.warn("Nothing draws "+kind); return {at:[],parts:[],reach:0,fixed:false}; }
-  model.updateMatrixWorld(true);
-  const box=new THREE.Box3().setFromObject(model), parts: Crowd["parts"]=[];
-  model.traverse(node=>{
-    const mesh=node as THREE.Mesh;
-    if (!mesh.isMesh) return;
+function crowd(kind: string,at: Crowd["at"],model: Model,parent: THREE.Object3D): Crowd {
+  const whole=weld(model());
+  whole.updateMatrixWorld(true);
+  const box=new THREE.Box3().setFromObject(whole);
+  const one: Crowd={at,parts:[],near:0,fixed:Boolean(whole.userData.fixed),reach:box.isEmpty() ? 0 : Math.max(-box.min.x,box.max.x,-box.min.z,box.max.z)};
+  for (const mesh of whole.children as THREE.Mesh[]) {
     const many=new THREE.InstancedMesh(mesh.geometry,mesh.material,Math.max(1,at.length));
+    let all=0;
     many.count=0;
     many.name=kind;
     many.castShadow=mesh.castShadow;
     many.receiveShadow=mesh.receiveShadow;
     many.renderOrder=mesh.renderOrder;
+    many.onBeforeShadow=()=>{ all=many.count; many.count=one.near; };
+    many.onAfterShadow=()=>{ many.count=all; };
     parent.add(many);
-    parts.push({mesh:many,local:mesh.matrixWorld.clone()});
-  });
-  return {at,parts,fixed:Boolean(model.userData.fixed),reach:box.isEmpty() ? 0 : Math.max(-box.min.x,box.max.x,-box.min.z,box.max.z)};
+    one.parts.push({mesh:many,local:mesh.matrixWorld.clone()});
+  }
+  return one;
 }
 
 /** The light and the haze of the sky, on the inside of a great ball. */
 function makeDome() {
-  const top=new THREE.Color(), low=new THREE.Color();
+  const air: Air={top:{value:new THREE.Color()},low:{value:new THREE.Color()},haze:{value:new THREE.Vector2()}};
   const mesh=new THREE.Mesh(new THREE.SphereGeometry(150,24,16),new THREE.ShaderMaterial({
     side:THREE.BackSide,depthWrite:false,depthTest:false,fog:false,
-    uniforms:{top:{value:top},low:{value:low}},
+    uniforms:{top:air.top,low:air.low},
     vertexShader:"varying vec3 v;void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
     fragmentShader:`uniform vec3 top,low;varying vec3 v;
       void main(){gl_FragColor=vec4(mix(low,top,smoothstep(.02,.62,normalize(v).y)),1.);
@@ -305,34 +337,19 @@ function makeDome() {
   }));
   mesh.renderOrder=-20;
   mesh.frustumCulled=false;
-  return {mesh,paint({sky,horizon}: Light) { top.set(sky); low.set(horizon); }};
+  return {mesh,air,paint({sky,horizon,haze}: Light) { air.top.value.set(sky); air.low.value.set(horizon); air.haze.value.set(...haze); }};
 }
 
-/** Fine bumps for any ground, once for every world. */
-let grainMap: THREE.CanvasTexture | null=null;
-function grainTexture(renderer: THREE.WebGLRenderer) {
-  if (grainMap) return grainMap;
-  const canvas=document.createElement("canvas");
-  canvas.width=canvas.height=256;
-  const context=canvas.getContext("2d")!;
-  context.fillStyle="#808080";
-  context.fillRect(0,0,256,256);
-  for (let i=0;i<5200;i++) {
-    const size=.6+3.4*Math.random()**3, x=Math.random()*256, y=Math.random()*256;
-    context.fillStyle=Math.random()<.5 ? "#0000001c" : "#ffffff20";
-    // Across the edges too, so that no seam shows.
-    for (const dx of [0,256,-256]) for (const dy of [0,256,-256]) if (Math.abs(x+dx-128)<140 && Math.abs(y+dy-128)<140) {
-      context.beginPath(); context.arc(x+dx,y+dy,size,0,7); context.fill();
-    }
-  }
-  grainMap=new THREE.CanvasTexture(canvas);
-  grainMap.wrapS=grainMap.wrapT=THREE.RepeatWrapping;
-  grainMap.repeat.set(TILE/6,TILE/6);
-  grainMap.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
-  return grainMap;
-}
+/** Grit and small stones, for whoever looks down. Both sizes fit a square a whole number of times, so no seam shows. */
+const gritty: THREE.Material["onBeforeCompile"]=shader=>{
+  shader.uniforms.grain={value:grain()};
+  shader.fragmentShader="uniform sampler2D grain;\n"+shader.fragmentShader.replace("#include <color_fragment>",`#include <color_fragment>
+    float far=smoothstep(8.,46.,length(vViewPosition));
+    float grit=.5*texture2D(grain,vBumpMapUv*3.).r+.5*mix(texture2D(grain,vBumpMapUv*13.).r,.5,far);
+    diffuseColor.rgb*=.5+grit;`);
+};
 
-function makeTile(i: number,j: number,painter: Painter,trails: [number, number, number, number][],grain: THREE.Texture) {
+function makeTile(i: number,j: number,painter: Painter,trails: [number, number, number, number][],bumps: THREE.Texture) {
   const x0=i*TILE, z0=j*TILE;
   const shape=new THREE.PlaneGeometry(TILE,TILE,CELLS,CELLS);
   shape.rotateX(-Math.PI/2);
@@ -353,7 +370,7 @@ function makeTile(i: number,j: number,painter: Painter,trails: [number, number, 
     painter.soil(x,z,color);
     let away=Infinity;
     for (const trail of near) away=Math.min(away,toLine(x,z,trail));
-    if (away<2.2) color.lerp(worn,.85*(1-THREE.MathUtils.smoothstep(away+.22*Math.sin(x*2.6+z)+.12*Math.cos(x+z*4.7),.7,1.8)));
+    if (away<2.5) color.lerp(worn,.85*(1-THREE.MathUtils.smoothstep(away+.45*noise(x*.7,z*.7),.6,2)));
     const {r,g,b}=color.clone().convertLinearToSRGB();
     dots[n]=255*Math.min(1,r); dots[n+1]=255*Math.min(1,g); dots[n+2]=255*Math.min(1,b); dots[n+3]=255;
   }
@@ -367,7 +384,9 @@ function makeTile(i: number,j: number,painter: Painter,trails: [number, number, 
   map.repeat.setScalar((DOTS-1)/DOTS);
   map.offset.setScalar(.5/DOTS);
   map.needsUpdate=true;
-  const mesh=new THREE.Mesh(shape,new THREE.MeshStandardMaterial({map,bumpMap:grain,bumpScale:1.6,roughness:.95}));
+  const look=new THREE.MeshStandardMaterial({map,bumpMap:bumps,bumpScale:1.4,roughness:.95});
+  look.onBeforeCompile=gritty;
+  const mesh=new THREE.Mesh(shape,look);
   mesh.position.set(x0+TILE/2,0,z0+TILE/2);
   mesh.receiveShadow=true;
   return mesh;

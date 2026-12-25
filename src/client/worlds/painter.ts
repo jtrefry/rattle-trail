@@ -18,8 +18,10 @@ export interface Painter {
   trail: number;
   /** How the light is now. */
   light(now: Now): Light;
-  /** A model for each kind of thing. They stand on the ground at y = 0. */
-  models: Record<string, () => THREE.Object3D>;
+  /** A model for each kind of thing, or a few of them to choose from. They stand on the ground at y = 0. */
+  models: Record<string, Model | Model[]>;
+  /** What grows on the ground between them. */
+  cover?: Cover[];
   /** A model for each creature, facing +z. */
   creatures?: Record<string, () => Creature>;
   /** Where a hiker finds air. Without one, a plain well. */
@@ -36,6 +38,31 @@ export interface Painter {
   music?: Place;
   /** Anything else. It runs once, and what it returns runs for each frame. */
   build?(stage: Stage): (now: Now) => void;
+}
+
+export type Model=() => THREE.Object3D;
+
+/** Small growth that fills the ground near the player. It is only for show, so the page makes it up. */
+export interface Cover {
+  /** Its shapes. Each is drawn in one piece, so only its colors may differ. */
+  models: Model[];
+  /** Meters between one and the next, where it is thickest. */
+  apart: number;
+  /** How likely it is to grow at a point, from 0 to 1. `trail` is how far away the nearest trail is. */
+  where(x: number, z: number, trail: number): number;
+  sizes: [least: number, most: number];
+  /** How far from the player it is drawn, in meters. */
+  reach?: number;
+  /** How far the wind bends it. */
+  sway?: number;
+  /** How much it shines by itself. */
+  glow?: number;
+  /** All of it faces the same way. */
+  fixed?: boolean;
+  /** From 0 to 1, how much of its full size it has now. */
+  grown?: { value: number };
+  /** Anything more for its shader. */
+  also?(shader: Parameters<THREE.Material["onBeforeCompile"]>[0]): void;
 }
 
 /** One moment in a far world. */
@@ -104,6 +131,9 @@ export interface Finish {
   dress?(animal: TrailAnimal): void;
 }
 
+/** Overhead, along the horizon, and where the haze begins and ends. Any shader may share these. */
+export interface Air { top: { value: THREE.Color }; low: { value: THREE.Color }; haze: { value: THREE.Vector2 } }
+
 /** What a world may use to build itself. */
 export interface Stage {
   realm: Realm;
@@ -113,6 +143,10 @@ export interface Stage {
   sky: THREE.Group;
   height: Painter["height"];
   sound: Sound;
+  /** The sky as it is now, for anything that has the sky in it. */
+  air: Air;
+  /** This is a phone, or something as small. Draw less. */
+  phone: boolean;
 }
 
 /** Small sounds. A frequency of 0 is a soft rush of air. */

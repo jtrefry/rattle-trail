@@ -52,6 +52,8 @@ export const lakeward=(x: number,z: number)=>Math.hypot((x-LAKE.x)/46,(z-LAKE.z)
 /** A material for things that grow from nothing to full size with one of the season's numbers. `thin` is how much light shines through it. */
 export function grows(by: { value: number },look: THREE.MeshStandardMaterialParameters,thin=0): THREE.MeshStandardMaterial {
   const material=new THREE.MeshStandardMaterial({roughness:.9,...look});
+  // Each piece grows from its own root, so none may be joined to another.
+  material.userData.alone=true;
   material.onBeforeCompile=shader=>{
     shader.uniforms.grown=by;
     shader.vertexShader="uniform float grown;\n"+shader.vertexShader.replace("#include <begin_vertex>","#include <begin_vertex>\ntransformed*=grown;");

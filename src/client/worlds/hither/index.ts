@@ -156,7 +156,7 @@ function bed(shape: typeof SERPENT) {
 }
 
 function build(stage: Stage) {
-  const {group}=stage, sky=raise(stage,YON,12);
+  const {group}=stage, sky=raise(stage,YON);
   const water=new THREE.Mesh(new THREE.PlaneGeometry(1100,420),matte(0x2f7396,{roughness:.12,metalness:.3}));
   water.rotation.x=-Math.PI/2;
   water.position.set(X+200,SEA,STAIRS.z+215);
@@ -177,7 +177,7 @@ function build(stage: Stage) {
   pair.position.set(POST.x-4.6,height(POST.x-4.6,POST.z-3.4),POST.z-3.4);
   group.add(crop,pair);
   return (now: Now)=>{
-    sky(now);
+    sky.follow(now);
     water.position.y=SEA+.06*Math.sin(now.time*.5);
     const {scenes}=now.there, sown=scenes.find(one=>one.id==="sown");
     crop.visible=Boolean(sown);

@@ -4,8 +4,8 @@
 // What the rattlesnakes of Plume have left lying about, and one ladder.
 import * as THREE from "three";
 import { faceWest, speck } from "../painter.ts";
-import { lump, matte, put } from "../props.ts";
-import { column, weld } from "./flora.ts";
+import { lump, matte, put, weld } from "../props.ts";
+import { column } from "./flora.ts";
 
 const wood=matte(0x9a7146), pale=matte(0xecdcb8), dark=matte(0x3a2c20), cream=matte(0xf3ead2);
 

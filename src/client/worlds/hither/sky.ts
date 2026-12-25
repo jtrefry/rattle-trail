@@ -9,7 +9,7 @@
 import * as THREE from "three";
 import { rise, speck } from "../painter.ts";
 import type { Light, Now, Stage } from "../painter.ts";
-import { matte, put, skyline } from "../props.ts";
+import { matte, put } from "../props.ts";
 import { SERPENT } from "./sign.ts";
 
 /** One of the two worlds, as seen from the other. */
@@ -86,28 +86,41 @@ export function light(now: Now,{day,dayEdge,dusk,duskEdge,night,nightEdge,bounce
 const passThrough="varying vec3 n;void main(){n=normal;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}";
 /** A planet with seas, weather, and a night side. By day its dark side is little more than sky. */
 const planetPaint=`
-  uniform vec3 sun,land,shore,sea,air,toUs;uniform float day,hidden,time;varying vec3 n;
+  uniform vec3 sun,land,shore,sea,air,toUs;uniform float day,hidden,weather;
   float hash(vec3 p){p=fract(p*.3183+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
   float soft(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
     return mix(mix(mix(hash(i),hash(i+vec3(1,0,0)),f.x),mix(hash(i+vec3(0,1,0)),hash(i+vec3(1,1,0)),f.x),f.y),
       mix(mix(hash(i+vec3(0,0,1)),hash(i+vec3(1,0,1)),f.x),mix(hash(i+vec3(0,1,1)),hash(i+vec3(1,1,1)),f.x),f.y),f.z);}
-  float rough(vec3 p){return .5*soft(p)+.25*soft(p*2.1+3.)+.125*soft(p*4.3+7.)+.0625*soft(p*8.7+11.);}
-  void main(){
-    vec3 at=normalize(n);
-    float ground=rough(at*3.4+5.),edge=1.-max(0.,dot(at,toUs));
-    vec3 color=mix(sea,shore,smoothstep(.45,.475,ground));
-    color=mix(color,land,smoothstep(.475,.54,ground))*(.75+.6*soft(at*19.));
-    float cloud=smoothstep(.47,.66,rough(at*vec3(3.,7.,3.)+vec3(time*.004,0.,9.)));
-    color=mix(color,vec3(.95),cloud*.85);
+  float rough(vec3 p){return .48*soft(p)+.25*soft(p*2.1+3.)+.14*soft(p*4.3+7.)+.08*soft(p*8.7+11.)+.05*soft(p*17.9+5.);}
+  vec4 planet(vec3 at){
+    // Coasts wander, and mountains stand along the middle of the land.
+    vec3 bent=at*3.1+.7*vec3(soft(at*4.+2.),soft(at*4.+9.),soft(at*4.+15.));
+    float ground=rough(bent+5.),edge=1.-max(0.,dot(at,toUs)),far=rough(at*9.+1.);
+    vec3 color=mix(sea*.55,sea,smoothstep(.34,.47,ground));
+    color=mix(color,shore,smoothstep(.468,.482,ground));
+    color=mix(color,land*(.55+.9*far),smoothstep(.482,.51,ground));
+    color=mix(color,shore*1.05,smoothstep(.6,.7,ground+.12*(far-.5)));
+    color=mix(color,vec3(.93),smoothstep(.8,.9,abs(at.y)+.12*(far-.5)));
+    // Weather in long bands, with storms in it.
+    vec3 wind=at*vec3(2.6,6.5,2.6)+1.3*vec3(soft(at*3.+weather*.01),0.,soft(at*3.+6.));
+    float cloud=smoothstep(.5,.72,rough(wind+vec3(weather*.004,0.,9.))+.12*(rough(at*13.)-.5));
     float lit=smoothstep(-.06,.22,dot(at,sun)),rim=pow(edge,3.5);
+    color=mix(color*(1.-.35*cloud),vec3(.97),cloud*.9);
     vec3 faint=mix(vec3(.012,.016,.03),mix(air,color,.45)*.6,day);
     color=mix(faint,color*1.15+air*rim*1.4,lit);
     // When it hides the suns, its edge is every sunset over there at once.
     float glow=pow(edge,5.)*hidden;
     color=mix(color,vec3(.004),hidden)+vec3(1.5,.32,.08)*glow;
-    gl_FragColor=vec4(color,max(max(lit*.94,glow),1.-day*(.74-hidden*.7)));
-    #include <tonemapping_fragment>
-    #include <colorspace_fragment>
+    return vec4(color,max(max(lit*.94,glow),1.-day*(.74-hidden*.7)));
+  }`;
+/** The other world and both suns, for water to have in it. See `pool` in vista.ts. */
+const mirrored=planetPaint+`
+  uniform vec3 twin,sunny;uniform float wideness;
+  vec3 heavens(vec3 from,vec3 way,vec3 color){
+    float on=dot(way,twin)*120.,through=on*on-14400.+wideness*wideness;
+    if (on>0. && through>0.) { vec4 there=planet(normalize(way*(on-sqrt(through))-twin*120.)); color=mix(color,there.rgb,there.a); }
+    float near=max(0.,dot(way,sun)),second=max(0.,dot(way,sunny));
+    return color+day*(1.-hidden)*(vec3(1.,.97,.9)*(1.6*smoothstep(.9994,.9999,near)+.3*pow(near,160.))+vec3(1.,.5,.2)*(smoothstep(.999,.9997,second)+.2*pow(second,90.)));
   }`;
 
 /**
@@ -149,20 +162,21 @@ function farFigure(tall: number) {
   return {figure,wave(time: number) { arm.rotation.z=-.5+.45*Math.sin(time*7); }};
 }
 
-/** Hang the other world and both suns in the sky. What it returns runs for each frame. */
-export function raise({sky,group}: Stage,face: Face,hills: number): (now: Now)=>void {
+/** Hang the other world and both suns in the sky. `follow` runs for each frame, and `heavens` is the same sky for water. */
+export function raise({sky,group}: Stage,face: Face) {
   const paint=new THREE.ShaderMaterial({
-    ...SHEER,vertexShader:passThrough,fragmentShader:planetPaint,
+    ...SHEER,vertexShader:passThrough,
+    fragmentShader:planetPaint+"varying vec3 n;void main(){gl_FragColor=planet(normalize(n));\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}",
     uniforms:{
-      sun:{value:new THREE.Vector3()},toUs:{value:TWIN.clone().negate()},day:{value:0},hidden:{value:0},time:{value:0},
+      sun:{value:new THREE.Vector3()},toUs:{value:TWIN.clone().negate()},day:{value:0},hidden:{value:0},weather:{value:0},
       land:{value:new THREE.Color(face.land)},shore:{value:new THREE.Color(face.shore)},sea:{value:new THREE.Color(face.sea)},air:{value:new THREE.Color(face.air)},
     },
   });
   const planet=hang(new THREE.Mesh(new THREE.SphereGeometry(120*Math.sin(HALF_WIDE),64,40),paint),-18);
   planet.position.copy(TWIN).multiplyScalar(120);
   const white=sunDisc(0xf6f9ff,2.3), orange=sunDisc(0xff9a4c,3.1);
-  const ridge=skyline(7,hills,1.4);
-  sky.add(stars(),orange,white,planet,ridge);
+  sky.add(stars(),orange,white,planet);
+  const sunny={value:new THREE.Vector3()};
 
   // A flat page in front of the other world, for what is small enough to be drawn on it.
   const page=new THREE.Group();
@@ -194,7 +208,7 @@ export function raise({sky,group}: Stage,face: Face,hills: number): (now: Now)=>
   second.shadow.bias=-.0012;
   group.add(second,second.target);
 
-  return now=>{
+  const follow=(now: Now)=>{
     const time=hour(now), {scenes}=now.there, up=time.day*(1-.95*time.hidden);
     const scene=(id: string)=>scenes.find(one=>one.id===id);
     for (const [disc,ahead] of [[white,0],[orange,time.gap]] as const) {
@@ -205,14 +219,15 @@ export function raise({sky,group}: Stage,face: Face,hills: number): (now: Now)=>
     sunAt(time.turned,paint.uniforms.sun!.value);
     paint.uniforms.day!.value=time.day;
     paint.uniforms.hidden!.value=time.hidden;
-    paint.uniforms.time!.value=now.time;
-    ridge.material.color.copy(colors.horizon).multiplyScalar(.68);
+    paint.uniforms.weather!.value=now.time;
 
     sunAt(time.turned+time.gap,way);
+    sunny.value.copy(way);
     second.position.set(way.x,Math.max(.16,way.y),way.z).normalize().multiplyScalar(34).add(now.focus);
     second.target.position.copy(now.focus);
     second.intensity=2.1*up;
-    second.shadow.autoUpdate=up>.02;
+    // It needs one shadow map even at night, or nothing at all can be drawn.
+    second.shadow.autoUpdate=up>.02 || !second.shadow.map;
 
     // Somebody over there has a lamp. On, and off, and on again.
     const seen=scene("lamp"), met=scene("introduced"), friends=scene("wave");
@@ -229,6 +244,7 @@ export function raise({sky,group}: Stage,face: Face,hills: number): (now: Now)=>
       lights.material.opacity=1-rise(met.lasts-6,met.lasts,met.age);
     }
   };
+  return {follow,heavens:mirrored,uniforms:{...paint.uniforms,sunny,twin:{value:TWIN},wideness:{value:120*Math.sin(HALF_WIDE)}}};
 }
 
 function stars() {

@@ -1,0 +1,176 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+// The small growth that fills the ground of a far world: grass, moss, pebbles,
+// and flowers. It is only for show, so the server does not know of it. Each
+// square of the ground always grows the same thing, and only the squares near
+// the player are ever drawn.
+import * as THREE from "three";
+import { speck } from "./painter.ts";
+import type { Cover, Now, Painter } from "./painter.ts";
+import { grain, weld } from "./props.ts";
+
+/** Squares are looked at again each time the player has gone this far, in meters. */
+const STEP=3;
+/** A phone draws less of it, and not as far away. */
+const PHONE={reach:.7,share:.6};
+
+const breeze={value:0}, middle={value:new THREE.Vector3()};
+
+/** Bends in the wind, and shrinks to nothing where it ends, so that nobody sees it come. */
+function sprouting({sway=0,glow=0,grown={value:1},also}: Cover) {
+  const look=new THREE.MeshStandardMaterial({vertexColors:true,side:THREE.DoubleSide,roughness:.85});
+  look.onBeforeCompile=shader=>{
+    Object.assign(shader.uniforms,{breeze,middle,sway:{value:sway},glow:{value:glow},grown,grain:{value:grain()}});
+    shader.vertexShader="attribute float seen;uniform float breeze,sway,grown;uniform vec3 middle;varying vec2 grainAt;\n"+shader.vertexShader.replace("#include <begin_vertex>",`#include <begin_vertex>
+      vec3 root=(modelMatrix*instanceMatrix*vec4(0.,0.,0.,1.)).xyz;
+      float bend=sway*max(0.,position.y)*position.y;
+      transformed.x+=bend*(.6*sin(breeze*1.7+root.x*.35+root.z*.2)+.4*sin(breeze*3.1+root.z*.9));
+      transformed.z+=bend*.5*sin(breeze*2.3+root.x*.5);
+      transformed*=grown*(1.-smoothstep(seen*.72,seen,distance(root.xz,middle.xz)));
+      grainAt=position.xz+position.y;`);
+    shader.fragmentShader="uniform sampler2D grain;uniform float glow;varying vec2 grainAt;\n"+shader.fragmentShader.replace("#include <color_fragment>","#include <color_fragment>\ndiffuseColor.rgb*=.7+.6*texture2D(grain,grainAt*1.3).r;")
+      // Leaves are thin. Lit from behind they are as bright as from in front.
+      .replace("#include <normal_fragment_begin>","#include <normal_fragment_begin>\nnormal=normalize(vNormal);")
+      .replace("#include <emissivemap_fragment>","#include <emissivemap_fragment>\ntotalEmissiveRadiance+=diffuseColor.rgb*glow;");
+    also?.(shader);
+  };
+  // Two that differ only in `also` must not share a program.
+  look.customProgramCacheKey=()=>"cover"+(also ?? "");
+  return look;
+}
+
+/** `seen` is how far away this one can be seen. Few can be seen from afar, so the ground thins out and never ends. */
+interface Sprout { x: number; y: number; z: number; size: number; turn: number; which: number; tint: number; seen: number }
+
+/** Grow a world's cover. What it returns runs for each frame. `onTrail` is how far a point is from a trail. */
+export function growCover(layers: Cover[],height: Painter["height"],onTrail: (x: number,z: number)=>number,nearest: (x: number)=>number,group: THREE.Group,phone: boolean) {
+  const all=layers.map((one,layer)=>{
+    const {models,apart,where,sizes,reach: far=26,fixed=false}=one;
+    const reach=far*(phone ? PHONE.reach : 1), most=Math.ceil(Math.PI*(reach/apart+2)**2/models.length), look=sprouting(one);
+    const kinds=models.map(model=>{
+      const mesh=new THREE.InstancedMesh((weld(model()).children[0] as THREE.Mesh).geometry,look,most);
+      mesh.frustumCulled=false;
+      mesh.receiveShadow=true;
+      mesh.count=0;
+      mesh.setColorAt(0,new THREE.Color(1,1,1));
+      mesh.geometry.setAttribute("seen",new THREE.InstancedBufferAttribute(new Float32Array(most),1));
+      group.add(mesh);
+      return mesh;
+    });
+    const known=new Map<string, Sprout | null>();
+    /** What grows in one square, or nothing. */
+    function sprout(i: number,j: number): Sprout | null {
+      const key=i+","+j, old=known.get(key);
+      if (old!==undefined) return old;
+      const roll=(use: number)=>speck(i*13+use+layer*977,j*7-use*3);
+      const x=(i+roll(1))*apart, z=(j+roll(2))*apart, away=onTrail(x,z), chance=where(nearest(x),z,away)*(phone ? PHONE.share : 1);
+      const one=roll(3)>=chance ? null : {x,z,y:height(x,z),size:sizes[0]+(sizes[1]-sizes[0])*roll(4)**1.5,turn:fixed ? 0 : 6.283*roll(5),which:Math.floor(models.length*roll(6)),tint:roll(7),seen:reach*(.3+.7*roll(8)**1.6)};
+      known.set(key,one);
+      return one;
+    }
+    return {kinds,known,sprout,apart,reach,most};
+  });
+
+  const matrix=new THREE.Matrix4(), turn=new THREE.Quaternion(), up=new THREE.Vector3(0,1,0), spot=new THREE.Vector3(), size=new THREE.Vector3(), tint=new THREE.Color();
+  let x=NaN, z=NaN;
+  return {
+    /** Forget where the player was. */
+    again() { x=NaN; },
+    follow({focus,time}: Now) {
+      breeze.value=time;
+      middle.value.copy(focus);
+      if (Math.hypot(focus.x-x,focus.z-z)<STEP) return;
+      x=focus.x; z=focus.z;
+      for (const {kinds,known,sprout,apart,reach,most} of all) {
+        const counts=kinds.map(()=>0), wide=reach+STEP;
+        if (known.size>most*12) known.clear();
+        for (let i=Math.floor((x-wide)/apart);i<=(x+wide)/apart;i++) for (let j=Math.floor((z-wide)/apart);j<=(z+wide)/apart;j++) {
+          if (Math.hypot(i*apart-x,j*apart-z)>wide) continue;
+          const one=sprout(i,j);
+          if (!one || counts[one.which]!>=most || Math.hypot(one.x-x,one.z-z)>one.seen+STEP) continue;
+          const mesh=kinds[one.which]!, n=counts[one.which]!++;
+          mesh.setMatrixAt(n,matrix.compose(spot.set(one.x,one.y,one.z),turn.setFromAxisAngle(up,one.turn),size.setScalar(one.size)));
+          mesh.geometry.attributes.seen!.setX(n,one.seen);
+          mesh.setColorAt(n,tint.setRGB(.82+.36*one.tint,.84+.3*one.tint,.86+.22*(1-one.tint)));
+        }
+        kinds.forEach((mesh,k)=>{ mesh.count=counts[k]!; mesh.instanceMatrix.needsUpdate=true; mesh.instanceColor!.needsUpdate=mesh.geometry.attributes.seen!.needsUpdate=true; });
+      }
+    },
+  };
+}
+
+// ---- Shapes to grow ----
+
+export interface Blades {
+  count: number;
+  /** How tall and how wide a blade is, in meters. */
+  tall: number; wide: number;
+  /** How far the roots stand from the middle, how far a blade leans out, and how much its tip hangs. */
+  spread: number; lean: number; droop?: number;
+  /** Dark at the root and bright at the tip, as grass is. */
+  root: number; tip: number;
+  seed?: number;
+}
+/** Blades of grass, or anything else long and thin. Three triangles each. */
+export function blades({count,tall,wide,spread,lean,droop=.3,root,tip,seed=1}: Blades): THREE.BufferGeometry {
+  const spots: number[]=[], shades: number[]=[], ways: number[]=[], faces: number[]=[], dark=new THREE.Color(root), bright=new THREE.Color(tip), shade=new THREE.Color();
+  for (let i=0;i<count;i++) {
+    const turn=i*2.4+speck(i,seed), out=spread*Math.sqrt(speck(i,seed+1)), high=tall*(.6+.6*speck(i,seed+2)), over=lean*(.5+speck(i,seed+3)), face=turn+1.2*speck(i,seed+4);
+    const dx=Math.sin(turn), dz=Math.cos(turn), sx=Math.cos(face)*wide/2, sz=-Math.sin(face)*wide/2, first=spots.length/3;
+    [[0,0,1],[.55,.42,.8],[1-.35*droop,1,0]].forEach(([y,bow,width],k)=>{
+      const a=out+over*high*bow!*(1+droop*k*.4), h=high*y!;
+      for (const s of width ? [-1,1] : [0]) {
+        spots.push(dx*a+sx*s*width!,h,dz*a+sz*s*width!);
+        // The light on grass is the light on the ground under it.
+        ways.push(.35*dx,1,.35*dz);
+        shade.copy(dark).lerp(bright,Math.min(1,k*.5+.15*speck(i,seed+5)));
+        shades.push(shade.r,shade.g,shade.b);
+      }
+    });
+    faces.push(first,first+1,first+2, first+1,first+3,first+2, first+2,first+3,first+4);
+  }
+  return shaped(spots,ways,shades,faces);
+}
+
+export interface Leaves {
+  count: number;
+  /** How long and how wide a leaf is. */
+  long: number; wide: number;
+  /** How far up it stands, from 0 flat on the ground to 1 straight up, and how high the first and last ones grow. */
+  rise: number; from?: number; to?: number;
+  root: number; tip: number;
+  /** Where the leaf is widest, from 0 at the root to 1 at the tip. */
+  belly?: number;
+  /** How far from the middle it begins. */
+  out?: number;
+  seed?: number;
+}
+/** Broad leaves or petals round a middle. Four triangles each, folded along the rib. */
+export function leaves({count,long,wide,rise,from=0,to=from,root,tip,belly=.45,out=0,seed=1}: Leaves): THREE.BufferGeometry {
+  const spots: number[]=[], shades: number[]=[], ways: number[]=[], faces: number[]=[], dark=new THREE.Color(root), bright=new THREE.Color(tip), shade=new THREE.Color();
+  for (let i=0;i<count;i++) {
+    const turn=count<9 ? 6.283*i/count+.5*speck(i,seed) : i*2.4, size=long*(.75+.5*speck(i,seed+1)), up=Math.min(1.45,rise*1.57*(.8+.4*speck(i,seed+2))), y0=from+(to-from)*i/Math.max(1,count-1);
+    const dx=Math.sin(turn), dz=Math.cos(turn), first=spots.length/3, half=wide*size/long/2;
+    // Root, belly on the left, rib, belly on the right, and tip.
+    for (const [along,side,lift,light] of [[0,0,0,0],[belly,-1,.12,.55],[belly,0,0,.4],[belly,1,.12,.55],[1,0,-.18,1]] as const) {
+      const a=out+size*along*Math.cos(up), h=y0+size*(along*Math.sin(up)+lift*wide/long);
+      spots.push(dx*a+dz*half*side,h,dz*a-dx*half*side);
+      ways.push(dx*(.5-Math.cos(up)*.3)+dz*side*.3,1,dz*(.5-Math.cos(up)*.3)-dx*side*.3);
+      shade.copy(dark).lerp(bright,light);
+      shades.push(shade.r,shade.g,shade.b);
+    }
+    faces.push(first,first+2,first+1, first,first+3,first+2, first+1,first+2,first+4, first+2,first+3,first+4);
+  }
+  return shaped(spots,ways,shades,faces);
+}
+
+function shaped(spots: number[],ways: number[],shades: number[],faces: number[]) {
+  const shape=new THREE.BufferGeometry();
+  shape.setAttribute("position",new THREE.Float32BufferAttribute(spots,3));
+  shape.setAttribute("normal",new THREE.Float32BufferAttribute(ways,3));
+  shape.setAttribute("color",new THREE.Float32BufferAttribute(shades,3));
+  shape.setIndex(faces);
+  shape.normalizeNormals();
+  return shape;
+}
