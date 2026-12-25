@@ -147,6 +147,8 @@ export interface Light {
 
 export interface Creature {
   object: THREE.Object3D;
+  /** Where its tail ends. Whoever rides in its wake holds on to what streams from there. */
+  tail?: THREE.Object3D;
   /** `pace` is in meters each second. */
   move?(now: Now, pace: number): void;
 }

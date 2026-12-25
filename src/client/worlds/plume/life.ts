@@ -82,9 +82,11 @@ export function drifter(): Creature {
     swims.add(arm);
     return arm;
   });
-  return {object,move(now) {
-    const {time}=now;
-    swims.position.y=6+8*breathedOut(now)+.35*Math.sin(time*.5);
+  const tail=new THREE.Group();
+  tail.position.set(0,.52,-5.5);
+  swims.add(tail);
+  return {object,tail,move({time}) {
+    swims.position.y=.35*Math.sin(time*.5);
     swims.rotation.z=.09*Math.sin(time*.31);
     swims.rotation.x=.04*Math.sin(time*.5-1);
     fins.forEach((arm,i)=>{ arm.rotation.z=(i ? 1 : -1)*(-.1+.38*Math.sin(time*.8)); });

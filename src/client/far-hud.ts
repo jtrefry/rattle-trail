@@ -6,6 +6,7 @@ import { atRange, RING } from "../layout.ts";
 import type { createAudio } from "./audio.ts";
 import type { Doable, Packable, Realm, ToTrail, View, You } from "./api.ts";
 import { $ } from "./dom.ts";
+import { sayCompany } from "./company.ts";
 import { setupDoors } from "./doors.ts";
 import { clock, drawGauge, worry } from "./gauge.ts";
 import { ringHears } from "./far.ts";
@@ -172,6 +173,8 @@ export function setupFar({send,audio,realm,expect,item}: Tools) {
     },
     quiet() { audio.breathe(null); audio.hum(0); $("gauge").hidden=true; },
     reached,
+    /** Whoever carries this player along, and how to stop. */
+    company:(you: You)=>sayCompany(realm(),you.along),
     /** The way to camp, or the place this is. */
     meters(you: You,yaw: number) {
       const world=realm();

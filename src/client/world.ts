@@ -63,6 +63,8 @@ import { drawLasting } from "./lasting.ts";
 import { PAINTERS } from "./worlds/index.ts";
 import { VALLEY_KEEPERS } from "./worlds/valley/grove.ts";
 import { climber } from "./height.ts";
+import { makeLook, poseHang, stepIn, stepOff } from "./company.ts";
+import type { Going, Seat } from "./company.ts";
 import { drawRopes } from "./rope.ts";
 import type { SnakePose } from "./snake.ts";
 
@@ -114,6 +116,8 @@ interface Drawn extends Actor {
   /** Meters above the ground, and what follows it there. */
   up?: number;
   climb?: ReturnType<typeof climber>;
+  /** The creature they go along with, or have just left. */
+  going?: Going | null;
   seed?: number;
   width?: number;
   stance?: string;
@@ -357,6 +361,8 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(wha
     setZoom(zoom * Math.exp(-pixels * 0.0018), event.clientX, event.clientY);
   }, { passive: false });
 
+  const lookAlong = makeLook(reduceMotion);
+
   const clock = new THREE.Clock();
   let frame = 0;
   const focus = new THREE.Vector3(6, 1.4, 6);
@@ -411,7 +417,16 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(wha
     }
     bodies.light.copy(sun.position).sub(sun.target.position);
     bodies.eyes = viewMode === "eyes" ? camera : null;
-    if (state) syncActors(scene, actors, avatars, clips, state, dt, frame, shadow, gear,camera,bodies);
+    // Whoever drank the Frost Tonic sees the whole world take its time.
+    const pace=you.role==="hiker" ? bodies.sips.world(you) : 1;
+    slowed+=dt*pace;
+    if (you) {
+      far.move(you,dt,pace);
+      const turn=lookAlong(far.seat(you.along),targetYaw,dragging!==null,dt);
+      yaw+=turn;
+      targetYaw+=turn;
+    }
+    if (state) syncActors(scene, actors, avatars, clips, state, dt, frame, shadow, gear,camera,bodies,far.seat);
     const indoor = mineAt(you.x);
     forest.paintInterior(you,state.view);
     const self = you && actors.get(you.id);
@@ -566,10 +581,7 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(wha
       return actor && {x:actorX(actor),z:actorZ(actor),
         heading:actor.animal ? Math.atan2(...facing(id,state) as [number, number]) : actor.group.rotation.y};
     }});
-    // Whoever drank the Frost Tonic sees the whole world take its time.
-    const pace=you.role==="hiker" ? bodies.sips.world(you) : 1;
-    slowed+=dt*pace;
-    if (!far.draw(you,state.view,focus,camera,dt,slowed,pace) && camera.far!==180) {
+    if (!far.draw(you,state.view,focus,camera,dt,slowed) && camera.far!==180) {
       camera.far=180;
       camera.updateProjectionMatrix();
     }
@@ -720,7 +732,7 @@ function sinkAway(scene: THREE.Scene, dt: number) {
   }
 }
 
-function syncActors(scene: THREE.Scene, actors: Actors, avatars: Avatars, clips: Clips, state: State, dt: number, frame: number, shadow: THREE.Mesh, gear: RiverGear, camera: THREE.Camera, bodies: Bodies) {
+function syncActors(scene: THREE.Scene, actors: Actors, avatars: Avatars, clips: Clips, state: State, dt: number, frame: number, shadow: THREE.Mesh, gear: RiverGear, camera: THREE.Camera, bodies: Bodies, seatOf: (along: Hiker["along"]) => Seat | null = () => null) {
   const seen = new Set();
   sinkAway(scene,dt);
   gear.update(state.you?.kit);
@@ -790,6 +802,7 @@ function syncActors(scene: THREE.Scene, actors: Actors, avatars: Avatars, clips:
     }
     releasePose(actor);
     relax(actor);
+    stepOff(actor);
     actor.targetX = person.x;
     actor.targetZ = person.z;
     if (person.flingFrom && trailTime()-person.flungAt<620) {
@@ -867,6 +880,7 @@ function syncActors(scene: THREE.Scene, actors: Actors, avatars: Avatars, clips:
       actor.group.rotation.x = 0;
       actor.group.rotation.z = 0;
     }
+    const led = person.role !== "snake" ? stepIn(actor,seatOf(person.along),(x,z)=>hikerBodyHeight(x,z,{...person,water}),dt) : null;
     if (person.role === "snake") {
       if (actor.animal) {
         // Keep the displayed pose independent of the ground solver while held.
@@ -920,7 +934,7 @@ function syncActors(scene: THREE.Scene, actors: Actors, avatars: Avatars, clips:
     } else if (actor.walk && actor.idle) {
       restoreBalance(actor);
       restoreCrouch(actor);
-      if (remain > .03) actor.lastMove = frame;
+      if (led == null ? remain > .03 : led > .04) actor.lastMove = frame;
       const moving = frame-actor.lastMove! < .18;
       const run = moving && sprinting && !water && person.stance === "stand";
       actor.stride = approach(actor.stride!,moving ? 1 : 0,dt,.056);
@@ -928,7 +942,8 @@ function syncActors(scene: THREE.Scene, actors: Actors, avatars: Avatars, clips:
       actor.idle.setEffectiveWeight(1-actor.stride);
       actor.walk.setEffectiveWeight(actor.stride*(1-actor.sprint));
       actor.run!.setEffectiveWeight(actor.stride*actor.sprint);
-      actor.mixer!.timeScale = (water === "swim" ? .55 : water === "wade" ? .7 : 1)*sips.pace(person as Patient,me);
+      // In step with a slow creature, the steps are slow too.
+      actor.mixer!.timeScale = (led != null ? THREE.MathUtils.clamp(led/1.5,.3,1) : water === "swim" ? .55 : water === "wade" ? .7 : 1)*sips.pace(person as Patient,me);
       actor.mixer!.update(dt);
       actor.crouch = approach(actor.crouch || 0,(person.stance === "crouch" || troubles.kneels(person as Patient)) && water !== "swim" ? 1 : 0,dt,.09);
       poseCrouch(actor);
@@ -943,6 +958,7 @@ function syncActors(scene: THREE.Scene, actors: Actors, avatars: Avatars, clips:
       const free = !actor.tool && !patient.health?.care && !treated;
       troubles.pose(actor,patient,actors.get(patient.health?.care?.whom ?? "") ?? null,treated,dt,frame,person.self ? bodies.eyes : null);
       sips.pose(actor,patient,dt,frame,free,bodies.light,state.you.there?.id ?? "valley",person.self ? bodies.eyes : null);
+      poseHang(actor,reduceMotion ? 0 : frame);
     }
   }
   // Both hands and rig attachments must be posed before seating the head.

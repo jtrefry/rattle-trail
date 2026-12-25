@@ -174,6 +174,11 @@ impl Player {
         self.ride().map_or(false, |ride| ride.gives(gift))
     }
 
+    /// Whether they already have too little air to walk home.
+    fn stranded(&self) -> bool {
+        self.trip.as_ref().map_or(false, |trip| trip.air < self.way_home(self.b.at))
+    }
+
     /// Whether they would soon have too little air to walk home, here or where
     /// this creature will be by then.
     fn short_with(&self, ride: &Ride, now: f64) -> bool {
@@ -232,18 +237,19 @@ impl Game {
         let mut least = f64::INFINITY;
         for (i, ride) in far.rides.iter().enumerate() {
             let away = dist(site.creature(ride.which, self.now), player.b.at);
-            // It takes both hands to hang on.
-            let busy = ride.hangs.is_some() && player.carry.is_some();
-            if away > ride.reach.min(least) || busy {
+            // It takes both hands to hang on, so it takes hands.
+            let busy = ride.hangs.is_some() && (player.carry.is_some() || !player.hiker());
+            if away > ride.reach || busy {
                 continue;
             }
-            let taken = |place: &usize| {
-                self.players.iter().any(|other| {
-                    let along = other.along.as_ref().map_or(false, |along| along.ride == i && along.place == *place);
-                    along && of(other.b.at).is(world)
-                })
-            };
-            if let Some(place) = (0..ride.places.len()).find(|place| !taken(place)) {
+            let there = self.players.iter().filter(|other| of(other.b.at).is(world));
+            let taken: Vec<usize> = there.filter_map(|other| other.along.as_ref()).filter(|along| along.ride == i).map(|along| along.place).collect();
+            // In a herd, people would rather walk with somebody.
+            let away = if taken.is_empty() { away } else { away - ride.reach };
+            if away >= least {
+                continue;
+            }
+            if let Some(place) = (0..ride.places.len()).find(|place| !taken.contains(place)) {
                 least = away;
                 best = Some((i, place));
             }
@@ -268,6 +274,9 @@ impl Game {
         let (Some(site), Some(which)) = (world.site(), world.far.and_then(|far| far.rides.get(ride)).map(|ride| ride.which)) else { return };
         let middle = site.creature(which, now);
         let low = world.far.and_then(|far| far.rides.get(ride)).map_or(false, |ride| player.short_with(ride, now));
+        if low && !player.stranded() {
+            return self.notice(key, "It is going farther than your air will. Walk home first, and come back for the next one.");
+        }
         let Some(player) = self.player_mut(key) else { return };
         player.along = Some(Along {
             ride,
@@ -316,8 +325,8 @@ impl Game {
         false
     }
 
-    /// Nobody is carried farther than they can walk home. Whoever was already
-    /// short of air may stay: it may be the best place for them.
+    /// Nobody is carried farther than they can walk home. Whoever could not
+    /// walk home before may stay: it may be the best place for them.
     pub fn mind_the_mark(&mut self, key: Key) {
         let now = self.now;
         let Some(player) = self.player_mut(key) else { return };
@@ -532,6 +541,38 @@ mod tests {
                 assert!(of(player.b.at).id == world.id && air > need, "{} at {hour}: {air} and not {need}", world.id);
             }
         }
+    }
+
+    #[test]
+    fn in_a_herd_a_friend_walks_with_the_same_one() {
+        let (mut game, _) = beside("umbra", 1, 0.6);
+        say(&mut game, 1, ALONG);
+        let ride = game.player(1).unwrap().along.as_ref().unwrap().ride;
+        // The other one stands nearer to another Tapper.
+        let site = of(game.player(2).unwrap().b.at).site().unwrap();
+        let nearer = site.creature(0, game.now);
+        let there = site.creature(1, game.now);
+        game.player_mut(2).unwrap().b.at = pt(nearer.x + 0.45 * (there.x - nearer.x), nearer.z + 0.45 * (there.z - nearer.z));
+        say(&mut game, 2, ALONG);
+        assert_eq!(game.player(2).unwrap().along.as_ref().unwrap().ride, ride);
+    }
+
+    #[test]
+    fn a_creature_takes_nobody_past_the_last_of_their_air() {
+        let (mut game, _) = beside("vesper", 0, 0.0);
+        let need = game.player(1).map(|player| player.way_home(player.b.at)).unwrap();
+        let mut asks = |air: f64| {
+            game.player_mut(1).unwrap().trip.as_mut().unwrap().air = air;
+            say(&mut game, 1, ALONG);
+            let goes = game.player(1).unwrap().along.is_some();
+            game.let_go(1);
+            goes
+        };
+        // Enough to walk home, and not much more: that comes first.
+        assert!(!asks(need + 5.0));
+        assert!(asks(need + 100.0));
+        // Not enough in any case. Then company is worth more than nothing.
+        assert!(asks(need - 20.0));
     }
 
     #[test]

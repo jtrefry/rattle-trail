@@ -6,7 +6,9 @@
 // the player is ever built, so a world may be as large as it likes.
 import * as THREE from "three";
 import { api } from "./api.ts";
-import type { Realm, There, View, You } from "./api.ts";
+import type { Along, Realm, There, View, You } from "./api.ts";
+import { makeCompany, makeStroll } from "./company.ts";
+import type { Seat } from "./company.ts";
 import { makeFlame } from "./flame.ts";
 import { PAINTERS } from "./worlds/index.ts";
 import { noise, speck, toLine, underfoot } from "./worlds/painter.ts";
@@ -102,10 +104,14 @@ export function createFar(lights: Lights,sound: Sound,still: boolean) {
       if (shown) nearer(pictures(PAINTERS[id]));
       else fetchWorld(id);
     },
-    /** Draw the world around the player. False if they are in the valley. `pace` is how fast its creatures seem to go. */
-    draw(you: You,view: View,focus: THREE.Vector3,camera: THREE.PerspectiveCamera,dt: number,time: number,pace=1) {
+    /** Move the creatures on, before anybody who goes along with one is drawn. `pace` is how fast they seem to go. */
+    move(you: You,dt: number,pace=1) { if (you.there) shown?.move(you,you.there,dt,pace); },
+    /** Where somebody is drawn who goes along with a creature. */
+    seat:(along: Along | null | undefined): Seat | null=>along ? shown?.seat(along) ?? null : null,
+    /** Draw the world around the player. False if they are in the valley. */
+    draw(you: You,view: View,focus: THREE.Vector3,camera: THREE.PerspectiveCamera,dt: number,time: number) {
       if (!you.there) return false;
-      if (shown) shown.draw(you,you.there,view,focus,camera,dt,time,pace);
+      if (shown) shown.draw(you,you.there,view,focus,camera,dt,time);
       else {
         (lights.scene.fog as THREE.Fog).far=12;
         lights.scene.background=(lights.scene.fog as THREE.Fog).color;
@@ -165,8 +171,9 @@ function buildWorld(realm: Realm,painter: Painter,lights: Lights,sound: Sound,st
   const creatures=realm.creatures.map(id=>{
     const creature: Creature=painter.creatures?.[id]?.() ?? {object:new THREE.Group()};
     group.add(creature.object);
-    return {creature,x:NaN,z:0,pace:0};
+    return {creature,stroll:makeStroll()};
   });
+  const company=makeCompany(realm.rides,creatures.map(one=>one.creature),group);
   const bag=fallenPack();
   group.add(bag);
   const crowds=realm.things.flatMap(({kind,at})=>{
@@ -353,7 +360,14 @@ function buildWorld(realm: Realm,painter: Painter,lights: Lights,sound: Sound,st
         if (one instanceof THREE.InstancedMesh) one.dispose();
       });
     },
-    draw(you: You,raw: There,view: View,focus: THREE.Vector3,camera: THREE.PerspectiveCamera,dt: number,time: number,pace: number) {
+    move(you: You,there: There,dt: number,pace: number) {
+      there.creatures.forEach(([x,z,up],i)=>{
+        const one=creatures[i];
+        if (one) one.stroll.step(one.creature.object,{x:nearest(x,you.x),z,up},height,dt,pace);
+      });
+    },
+    seat:({ride,place}: Along)=>company.seat(ride,place,creatures[realm.rides[ride]?.which ?? -1]?.stroll.pace ?? 0),
+    draw(you: You,raw: There,view: View,focus: THREE.Vector3,camera: THREE.PerspectiveCamera,dt: number,time: number) {
       const there=smooth(raw,dt);
       const now: Now={realm,there,you,view,focus,camera,time:still ? 0 : time,dt,still};
       const light=painter.light(now), reach=light.reach ?? light.haze[1];
@@ -371,18 +385,13 @@ function buildWorld(realm: Realm,painter: Painter,lights: Lights,sound: Sound,st
         glow.emissiveIntensity=glowing(Math.hypot(x-focus.x,z-focus.z),heard,now.time);
       });
       sources.forEach((source,i)=>source.show(there.full.includes(i),now));
-      there.creatures.forEach(([cx,z],i)=>{
-        const one=creatures[i]!, x=nearest(cx,focus.x);
-        if (Number.isNaN(one.x) || Math.hypot(x-one.x,z-one.z)>40) { one.x=x; one.z=z; }
-        const share=1-Math.exp(-dt*pace*pace/.5), dx=(x-one.x)*share, dz=(z-one.z)*share, went=Math.hypot(dx,dz);
-        one.x+=dx; one.z+=dz;
-        one.pace+=((dt ? went/dt : 0)-one.pace)*Math.min(1,dt*3);
-        const object=one.creature.object;
-        object.position.set(one.x,height(one.x,one.z),one.z);
-        if (went>.002) object.rotation.y+=Math.atan2(Math.sin(Math.atan2(dx,dz)-object.rotation.y),Math.cos(Math.atan2(dx,dz)-object.rotation.y))*Math.min(1,dt*3);
-        object.visible=Math.hypot(one.x-focus.x,one.z-focus.z)<reach+60;
-        if (object.visible) one.creature.move?.(now,one.pace);
+      creatures.forEach(({creature,stroll})=>{
+        const {object,move}=creature;
+        object.visible=Math.hypot(object.position.x-focus.x,object.position.z-focus.z)<reach+60;
+        if (object.visible) move?.(now,stroll.pace);
       });
+      const goers=[you,...view.hikers].flatMap(({along})=>along ? [along] : []);
+      company.stream((ride,place)=>goers.some(one=>one.ride===ride && one.place===place),now.time,which=>creatures[which]?.stroll.pace ?? 0);
       bag.visible=Boolean(there.fallen);
       if (there.fallen) bag.position.set(there.fallen.x,height(there.fallen.x,there.fallen.z),there.fallen.z);
       ledges.draw(there,id=>[you,...view.hikers].some(one=>one.climb?.ledge===id && one.climb.throws),dt);

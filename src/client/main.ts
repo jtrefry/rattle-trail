@@ -33,6 +33,7 @@ import { setupTalk } from "./talk.ts";
 import { setupPad } from "./pad.ts";
 import { directionArrow, updateCompass, drawMap, drawPlayer, recordSurvey } from "./navigation.ts";
 import { drawRealm, setupFar } from "./far-hud.ts";
+import { makeSteps } from "./company.ts";
 import { PAINTERS } from "./worlds/index.ts";
 import { setClock, trailTime } from "./clock.ts";
 import { hearLasting } from "./lasting.ts";
@@ -91,6 +92,7 @@ let runStarted = 0;
 let runEnded = 0;
 let resultAfter = 0;
 let routeTarget: Point | null | undefined;
+const mayStep = makeSteps();
 let messageUntil = 0;
 let frameId = 0;
 /** Say `message` in place of what went wrong. */
@@ -1275,7 +1277,7 @@ function guide(you: You, world: World) {
   $("protection").textContent=safe;
   const contextual=fieldAction(you,world,now);
   if (you.there && now>=messageUntil) {
-    const text=you.there.haven ? "Nothing bites here · Free air" : view.snakes.some(one=>one.rattled) ? "A rattle nearby" : "";
+    const text=far.company(you) || (you.there.haven ? "Nothing bites here · Free air" : view.snakes.some(one=>one.rattled) ? "A rattle nearby" : "");
     if (statusEl.textContent!==text) statusEl.textContent=text;
     return;
   }
@@ -1441,6 +1443,10 @@ function frame() {
     }
     // Through the eyes the sides turn, so only a press well up or down walks.
     if (way && eyes && Math.abs(way.y) > .35) dz += Math.sign(way.y);
+    if (!mayStep(Boolean(you.along),Boolean(dx || dz || routeTarget))) {
+      dx = dz = 0;
+      routeTarget = null;
+    }
     if (dx || dz) routeTarget = null;
     if (routeTarget && Math.hypot(routeTarget.x - you.x, routeTarget.z - you.z) < 0.4) routeTarget = null;
     const hiker = you.role === "hiker";
