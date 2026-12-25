@@ -104,7 +104,7 @@ const planetPaint=`
     color=mix(faint,color*1.15+air*rim*1.4,lit);
     // When it hides the suns, its edge is every sunset over there at once.
     float glow=pow(edge,5.)*hidden;
-    color=mix(color,vec3(.004),hidden*.95)+vec3(1.5,.32,.08)*glow;
+    color=mix(color,vec3(.004),hidden)+vec3(1.5,.32,.08)*glow;
     gl_FragColor=vec4(color,max(max(lit*.94,glow),1.-day*(.74-hidden*.7)));
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
@@ -204,7 +204,7 @@ export function raise({sky,group}: Stage,face: Face,hills: number): (now: Now)=>
     }
     sunAt(time.turned,paint.uniforms.sun!.value);
     paint.uniforms.day!.value=time.day;
-    paint.uniforms.hidden!.value=time.hidden*time.day;
+    paint.uniforms.hidden!.value=time.hidden;
     paint.uniforms.time!.value=now.time;
     ridge.material.color.copy(colors.horizon).multiplyScalar(.68);
 
