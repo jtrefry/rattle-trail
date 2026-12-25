@@ -275,6 +275,7 @@ impl Game {
             adrift: Vec::new(),
             signatures: Vec::new(),
             lasting: Lasting::default(),
+            firsts: Vec::new(),
             empty: Dict::new(),
             ropes: Vec::new(),
             hoses: Vec::new(),

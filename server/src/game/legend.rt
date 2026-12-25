@@ -839,6 +839,7 @@ impl Game {
     /// show it from then on.
     pub fn named(&mut self, account: &str, name: &str) {
         self.rename_longest(account, name);
+        self.rename_firsts(account, name);
         for row in self.board.iter_mut().filter(|row| row.account == account && row.name != name) {
             row.name = name.to_owned();
             self.board_changed = true;
@@ -957,12 +958,16 @@ impl Game {
         out.raw("legends", &self.board_json(account, false));
         out.raw("week", &self.board_json(account, true));
         out.raw("omen", &self.omen_forecast());
+        out.raw("firsts", &self.firsts_json(account, &profile));
         out.fields(&self.margins_fields(account));
         self.written::<Legend>(out.finish())
     }
 
     /// Spend, learn, or wear something at camp.
     pub fn legend_act(&mut self, account: &str, act: &str, id: &str) -> Result<(), &'static str> {
+        if matches!(act, "sign" | "decline") {
+            return self.answer_first(account, act == "sign", id);
+        }
         let mut profile = self.profile(account);
         match act {
             "learn" => {

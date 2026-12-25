@@ -12,6 +12,7 @@ use json::{FromJson, ToJson};
 
 use super::activity::Activity;
 use super::balance::{Footing, Stride};
+use super::firsts::First;
 use super::found::Found;
 use super::glide::{Flight, Perch, Perched};
 use super::ground::{Role, Water};
@@ -632,6 +633,8 @@ pub struct Game {
     pub signatures: Vec<Signature>,
     /// What players planted, built, and left.
     pub lasting: Lasting,
+    /// Who was the first to understand each creature.
+    pub firsts: Vec<First>,
     /// Dens of far worlds whose snakes have made room for players, by world.
     pub empty: Dict<String, Vec<String>>,
     /// Guests who are tied on to a guide, beside a ring.

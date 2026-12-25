@@ -12,6 +12,7 @@ import { api } from "./api.ts";
 import type { CampAct, Contract, Entry, EntryKind, Found, Legend, Packable, Renowned, ToPlayer, View, You } from "./api.ts";
 import { $, button, make, setText } from "./dom.ts";
 import type { Book, Leaf, SectionId } from "./book/leaf.ts";
+import { firstToFind, question } from "./book/firsts.ts";
 import { SECTIONS } from "./book/leaf.ts";
 import { unknown } from "./book/marks.ts";
 
@@ -258,6 +259,9 @@ export function setupLegend({audio,book,playing}: {audio: Audio, book: Book, pla
     const list=page.entries.filter(one=>one.kind===kind);
     return list.length ? [make("h4","",title),make("ul","","",...list.map(entry))] : [];
   });
+  /** Who was the first to understand each creature of a world. */
+  const firsts=(world: string)=>data.firsts.filter(first=>first.world===world).map(first=>
+    make("div","","",make("h4","",first.creature),firstToFind(first,act)));
 
   const pages={
     today() {
@@ -267,7 +271,7 @@ export function setupLegend({audio,book,playing}: {audio: Audio, book: Book, pla
         row.onclick=()=>book.open(id);
         return make("li","","",row);
       });
-      return [make("ol","contents","",...ends)];
+      return [...data.firsts.filter(first=>first.mine && first.answer==="asked").map(first=>question(first,act)),make("ol","contents","",...ends)];
     },
     vials() {
       return [make("ul","vials","",...data.vials!.map(vial=>{
@@ -367,7 +371,7 @@ export function setupLegend({audio,book,playing}: {audio: Audio, book: Book, pla
   const once=(leaves: () => Leaf[])=>()=>data ? leaves() : [];
   book.add("today",once(()=>[{id:"next",title:"Next",plate:()=>[make("div","next","",make("p","",data.next))],words:pages.today}]));
   book.add("worlds",once(()=>data.journal.map(page=>({id:page.id,title:page.name,note:[...notes(page.id).values()],words:()=>kinds(page,"growing","trace","secret")}))));
-  book.add("life",once(()=>data.journal.map(page=>({id:page.id,title:page.name,words:()=>kinds(page,"life")}))));
+  book.add("life",once(()=>data.journal.map(page=>({id:page.id,title:page.name,words:()=>[...kinds(page,"life"),...firsts(page.id)]}))));
   book.add("stories",once(()=>data.journal.map(page=>({id:page.id,title:page.name,words:()=>kinds(page,"story")}))));
   book.add("vials",once(()=>data.vials?.length ? [{id:"tonics",title:"The tonic box",note:[...notes("vials").values()],words:pages.vials}] : []));
   book.add("finds",once(()=>[{id:"collections",title:"Collections",note:[...notes("treasures").values()],words:pages.finds}]));

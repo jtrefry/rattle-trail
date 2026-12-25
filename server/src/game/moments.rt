@@ -527,6 +527,9 @@ impl Game {
             if let Some(version) = version {
                 profile.put_on(version);
             }
+            if let Kind::Life(creature, 3) = moment.kind {
+                self.first_to_find(key, world, creature);
+            }
         }
         if let Gives::Item(item) = moment.gives {
             *profile.stores.or_insert(item.to_owned(), 0.0) += 1.0;

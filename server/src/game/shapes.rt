@@ -1669,6 +1669,28 @@ pub struct Legend {
     met: Vec<Met>,
     /// Kinds of snakes of far worlds that this player has met.
     kinds: Vec<String>,
+    /// Who understood each creature first, for those that this player has met.
+    firsts: Vec<First>,
+}
+
+#[derive(Schema)]
+struct First {
+    /// What the acts `sign` and `decline` take.
+    id: String,
+    world: String,
+    creature: String,
+    /// It was this player.
+    mine: bool,
+    answer: Answer,
+    /// Missing until they say yes, except to themselves.
+    name: Option<String>,
+}
+
+#[derive(Schema)]
+enum Answer {
+    asked,
+    yes,
+    no,
 }
 
 #[derive(Schema)]

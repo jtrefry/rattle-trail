@@ -9,6 +9,7 @@ import { api } from "../api.ts";
 import type { Legend, Snake, SnakeStory } from "../api.ts";
 import { button, make } from "../dom.ts";
 import { wobbly } from "../handwriting.ts";
+import { sign } from "./marks.ts";
 import { pictureOf, snakeFacts, snakeName, words } from "../profile.ts";
 import type { Traits } from "../snake-skin.ts";
 import { createSnakePreview } from "../specimen.ts";
@@ -43,23 +44,26 @@ const capital = (text: string) => text[0]!.toUpperCase()+text.slice(1);
 
 /** The one drawing of a snake that all of these pages share, since a browser has only so many. */
 function createPlate() {
-  const canvas=make("canvas"), message=make("p","waiting"), about=make("p","caption"), hold=make("div","specimen","",canvas,message);
-  let preview: ReturnType<typeof createSnakePreview> | undefined;
+  const canvas=make("canvas"), message=make("p","waiting"), hold=make("div","specimen","",canvas,message);
+  let preview: ReturnType<typeof createSnakePreview> | undefined, soon=0;
   canvas.tabIndex=0;
   // It turns with the arrow keys, so the book leaves those alone.
   canvas.dataset.keys="";
   canvas.setAttribute("role","img");
   return {
     lay(caption: string) {
-      about.textContent=caption;
-      return [hold,about];
+      // The leaf that is turning away keeps a still picture of it.
+      if (hold.isConnected && preview) hold.replaceWith(make("div","specimen","",preview.still()));
+      return [hold,make("p","caption",caption)];
     },
     /** Call it once the plate lies in the page, since a drawing needs to know its size. */
     show(look: Traits,name: string,shade=0) {
       canvas.setAttribute("aria-label",`${name}, turning slowly. The arrow keys turn it.`);
       preview??=createSnakePreview(canvas,message,true);
       preview.shade(shade);
-      void preview.show(look);
+      // Nobody has to wait for the snakes that they only leaf past.
+      clearTimeout(soon);
+      soon=window.setTimeout(()=>void preview!.show(look),200);
     },
     shade:(to: number)=>preview?.shade(to),
   };
@@ -80,9 +84,11 @@ export function addSnakes(book: Book,{owned,data,notes,patterns}: Known) {
     plate:()=>plate.lay("Western diamondback. Drawn from life. It would not hold still."),
     opened:()=>{ plate.show(localSnake(),"A western diamondback"); return ()=>{}; },
     words(noted) {
-      const answers=notes("snakes");
-      return FACTS.flatMap(([title,text,ids])=>[make("h4","",title),make("p","",text),
-        ...(noted ? ids.flatMap(id=>answers.has(id) ? [wobbly(answers.get(id)!)] : []) : [])]);
+      const answers=noted ? notes("snakes") : new Map<string, string>();
+      const take=(id: string)=>{ const text=answers.get(id); answers.delete(id); return text ? [wobbly(text)] : []; };
+      const facts=FACTS.flatMap(([title,text,ids])=>[make("h4","",title),make("p","",text),...ids.flatMap(take)]);
+      // A note that answers none of this still has its say.
+      return [...facts,...[...answers.keys()].flatMap(take)];
     },
   },patterns()]);
 
@@ -123,7 +129,7 @@ export function addSnakes(book: Book,{owned,data,notes,patterns}: Known) {
       id:"own-"+snake.id, title:name, note:page?.wobble,
       about:snake.epic ? "Epic "+words(snake.epic) : snake.rare ? "Rare "+words(snake.rare) : words([snake.palette,snake.pattern].filter(Boolean).join(" ")),
       ...(pictureOf(snake) ? {stamp:()=>{ const small=make("img"); small.src=pictureOf(snake)!; small.alt=""; small.loading="lazy"; return small; }} : {}),
-      plate:()=>[...plate.lay(shade.snake===snake.id && shade.to ? `As it was on ${page?.worlds.find(({id})=>id===shade.world)?.name}.` : "In its own colors."),traits(snake)],
+      plate:()=>[...plate.lay(shade.snake===snake.id && shade.to ? `As it was on ${page?.worlds.find(({id})=>id===shade.world)?.name}, in the ${shade.to>0 ? "heat" : "cold"}.` : "In its own colors."),traits(snake)],
       opened() {
         plate.show(snake,name,shade.snake===snake.id ? shade.to : 0);
         void read(snake.id);
@@ -161,6 +167,7 @@ export function addSnakes(book: Book,{owned,data,notes,patterns}: Known) {
     const reached=new Set(data()?.journal.map(page=>page.id));
     return KINDS.filter(kind=>reached.has(kind.world) && FINISHES[kind.finish]).map(kind=>data()!.kinds.includes(kind.finish) ? native(kind) : {
       id:"kind-"+kind.finish, title:"Somebody lives there", blank:true, about:"Not met yet",
+      plate:()=>[make("div","frontispiece missing","",sign("snakes"))],
       words:()=>[make("p","missing","There are tracks. Go and see whose.")],
     });
   });

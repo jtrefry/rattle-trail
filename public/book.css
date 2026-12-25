@@ -58,7 +58,7 @@
 #journal-page ul,#journal-page ol { list-style:none; margin:.2rem 0; padding:0 }
 #journal-page button { padding:.45em .95em; font:650 .98rem/1.3 var(--book); color:var(--pen); background:#fff6; border:1.6px solid var(--pen); border-radius:255px 18px 225px 18px / 18px 225px 18px 255px }
 #journal-page button:hover:not(:disabled) { background:#fffc } #journal-page button:disabled { opacity:.55; cursor:default }
-#journal-page button[aria-pressed=true] { color:var(--paper); background:var(--green); border-color:var(--green) }
+#journal-page button[aria-pressed=true],#journal-page button[aria-pressed=true]:hover:not(:disabled) { color:var(--paper); background:var(--green); border-color:var(--green) }
 #journal-page .wobble { margin:1rem 0 0 1.4rem; color:var(--red) }
 
 .frontispiece { display:grid; place-content:center; justify-items:center; min-height:100%; text-align:center } .frontispiece .strokes { width:min(220px,40vh); height:auto; stroke-width:.8 } #journal-page .frontispiece p { max-width:22em; font-size:1.25rem; font-style:italic } #journal-page .tally { font-style:normal; font-size:1rem; color:var(--soft) }
@@ -107,9 +107,12 @@
 @media(prefers-reduced-motion:reduce) { .spread,.spread *,#journal-tabs * { animation:none!important; transition:none!important } }
 
 /* A snake to look at: it turns by itself, by a finger or the mouse, and by the arrow keys. */
-#journal-page .specimen { width:100%; aspect-ratio:16/10; margin:0 0 .5rem }
-#journal-page .specimen canvas { display:block; width:100%; height:100%; cursor:grab; touch-action:pan-y } #journal-page .specimen canvas:active { cursor:grabbing } #journal-page .specimen canvas:focus-visible { outline:3px solid var(--pen); outline-offset:3px }
+#journal-page .specimen { width:100%; aspect-ratio:16/10; margin:0 0 .5rem; background:radial-gradient(closest-side,#8a7a55bb,#a8966a88 50%,#c9b88a33 80%,transparent) } #journal-page .specimen .waiting { position:absolute; inset:0; display:grid; place-items:center; margin:0; font-style:italic } #journal-page .specimen [hidden] { display:none } .frontispiece.missing .strokes { opacity:.4; stroke-dasharray:1.4 1.1 }
+#journal-page .specimen canvas { display:block; width:100%; height:100%; mask:linear-gradient(90deg,#0000,#000 9%,#000 91%,#0000); cursor:grab; touch-action:pan-y } #journal-page .specimen canvas:active { cursor:grabbing } #journal-page .specimen canvas:focus-visible { outline:3px solid var(--pen); outline-offset:3px }
 #journal-page .caption { margin:.2rem 0 .7rem; color:var(--soft); font-style:italic }
 .traits { display:grid; grid-template-columns:repeat(auto-fill,minmax(118px,1fr)); gap:.35rem .9rem; margin:0 } .traits dt { font-size:.8rem; color:var(--soft) } .traits dd { margin:0; font-size:.98rem }
 #journal-page .life { list-style:none; margin:0; padding:0 } #journal-page .life li { padding:.32rem 0 .32rem .8rem; border-left:2px solid #2b231744 } .life time { display:block; font-size:.85rem; color:var(--soft) }
-#journal-page .visited { list-style:none; margin:0; padding:0 } #journal-page .visited li { display:flex; flex-wrap:wrap; align-items:baseline; gap:.2rem .7rem; padding:.4rem 0; border-top:1px solid #2b231733 } .visited strong { flex-basis:100% }
+#journal-page .visited { list-style:none; margin:0; padding:0 } #journal-page .visited li { display:flex; flex-wrap:wrap; align-items:baseline; gap:.2rem .7rem; padding:.4rem 0 } #journal-page .visited li+li { border-top:1px solid #2b231733 } .visited strong { flex-basis:100% }
+/* Who was the first of all to understand a creature. */
+#journal-page .first p { margin:.2rem 0 .4rem } .first button+button { margin-left:.5rem }
+#journal-page .asked { border:1.5px dashed var(--red); padding:.5rem .8rem .7rem; margin:0 0 .9rem }
