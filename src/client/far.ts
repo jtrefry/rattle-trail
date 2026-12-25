@@ -10,11 +10,12 @@ import type { Realm, There, View, You } from "./api.ts";
 import { makeFlame } from "./flame.ts";
 import { PAINTERS } from "./worlds/index.ts";
 import { noise, speck, toLine, underfoot } from "./worlds/painter.ts";
-import type { Air, Creature, Light, Model, Now, Painter, Sound, Source } from "./worlds/painter.ts";
+import type { Air, Creature, Light, Model, Now, Painter, Sound, Source, Stage } from "./worlds/painter.ts";
 import { gather, keepOnly, nearer } from "./worlds/surfaces.ts";
 import { growCover } from "./worlds/cover.ts";
 import { herd, makeSight } from "./worlds/herd.ts";
 import type { Herd } from "./worlds/herd.ts";
+import { makeEvents } from "./events/index.ts";
 import { airWell, campTent, grain, lump, matte, put, stoneRing, weld } from "./worlds/props.ts";
 
 /** A square of ground, in meters, and into how many parts its shape and its picture divide. */
@@ -154,7 +155,8 @@ function buildWorld(realm: Realm,painter: Painter,lights: Lights,sound: Sound,st
   });
   const onTrail=(x: number,z: number)=>realm.trails.reduce((least,[a,b,c,d])=>{ const by=nearest((a+c)/2,x)-(a+c)/2; return Math.min(least,toLine(x,z,[a+by,b,c+by,d])); },Infinity);
   const cover=painter.cover && growCover(painter.cover,height,onTrail,x=>nearest(x,(west+east)/2),things,phone);
-  const live=painter.build?.({realm,group,sky,height,sound,phone,air:dome.air});
+  const stage: Stage={realm,group,sky,height,sound,phone,air:dome.air};
+  const live=painter.build?.(stage), events=makeEvents(stage);
 
   // ---- The ground, a square at a time ----
 
@@ -337,6 +339,7 @@ function buildWorld(realm: Realm,painter: Painter,lights: Lights,sound: Sound,st
       bag.visible=Boolean(there.fallen);
       if (there.fallen) bag.position.set(there.fallen.x,height(there.fallen.x,there.fallen.z),there.fallen.z);
       live?.(now);
+      events(now);
     },
   };
 }

@@ -5,11 +5,11 @@
 // news of finds and ranks, and its pages in the journal. The server decides all of it.
 import { findPicture } from "./finds.ts";
 import { wobbly } from "./handwriting.ts";
-import { directionArrow } from "./navigation.ts";
+import { omenLine } from "./omens.ts";
 import { longestBoards } from "./longest.ts";
 import type { createAudio } from "./audio.ts";
 import { api } from "./api.ts";
-import type { CampAct, Contract, Entry, EntryKind, Found, Legend, Omen, Packable, Renowned, ToPlayer, View, You } from "./api.ts";
+import type { CampAct, Contract, Entry, EntryKind, Found, Legend, Packable, Renowned, ToPlayer, View, You } from "./api.ts";
 import { $, button, make, setText } from "./dom.ts";
 import type { Book, Leaf } from "./book/leaf.ts";
 import { SECTIONS } from "./book/leaf.ts";
@@ -193,30 +193,14 @@ export function setupLegend({audio,book,playing}: {audio: Audio, book: Book, pla
       lastFull=performance.now();
       toast("lost","Your satchel is full",you.role==="hiker" ? "Bank at a cabin or an east gate to make room" : "Hide in cover or slip into a log to make room");
     }
-    const omen=you.there ? null : view.omen;
+    const omen=view.omen && omenLine(view.omen,you,yaw);
     $("omen").hidden=!omen;
     if (omen) {
-      const dx=omen.x-you.x, dz=omen.z-you.z, away=Math.hypot(dx,dz);
-      const seconds=Math.ceil(omen.left/1000);
-      setText($("omen-name"),omen.name+" · "+Math.floor(seconds/60)+":"+String(seconds%60).padStart(2,"0"));
-      const where=omen.kind==="starfall" ? nearest(omen.motes,you,yaw) :
-        away>9 ? directionArrow(Math.atan2(-dx,-dz)-yaw)+" "+Math.round(away)+" m" : "You are here";
-      const done=omen.kind==="stag" ? "Beside it "+omen.got+"/"+omen.need+" s" : omen.kind==="thunder" ? "Scales "+omen.got+"/"+omen.need :
-        omen.got ? "Gathered "+omen.got : "Gather all you can";
-      setText($("omen-note"),where+" · "+done);
-      const near=omen.tells.some(([x,z])=>Math.hypot(x-you.x,z-you.z)<1.7);
-      $("omen").classList.toggle("danger",near);
-      if (near && performance.now()-lastTell>900) { lastTell=performance.now(); audio.danger(); }
+      setText($("omen-name"),omen.title);
+      setText($("omen-note"),omen.note);
+      $("omen").classList.toggle("danger",omen.alarm);
+      if (omen.alarm && performance.now()-lastTell>900) { lastTell=performance.now(); audio.danger(); }
     }
-  }
-  function nearest(motes: Omen["motes"],you: You,yaw: number) {
-    let best=null, least=Infinity;
-    for (const [,x,z] of motes) {
-      const away=Math.hypot(x-you.x,z-you.z);
-      if (away<least) { least=away; best=[x,z]; }
-    }
-    if (!best) return "Watch the sky";
-    return directionArrow(Math.atan2(you.x-best[0],you.z-best[1])-yaw)+" "+Math.round(least)+" m to a star";
   }
 
   // ---- Camp ----

@@ -125,6 +125,7 @@ These files hold what worlds share, so a new one starts with it:
 | `painter.ts` | What a world gives, and noise to shape its ground with |
 | `props.ts` | Rocks, crystals, limbs, leaves, layered stone, a tent, a stone ring. `weld` makes one mesh of a model with many parts, and `grain` gives any surface a texture without a picture to load |
 | `cover.ts` | Grass, leaves, and fronds, and the squares of ground they grow on. Only the squares near the player are drawn |
+| `../events/` | The great events of the far worlds: how each looks and sounds. `../omens.ts` says them in words, and `wonders.rt` has the rules |
 | `herd.ts` | Many copies of one shape, of which only those in view are drawn |
 | `surfaces.ts` | Pictures of ground, rock, bark, leaves and skins, one world at a time |
 | `scene.ts` | Where a scene has got to. `playing(now,"home")` gives its age, and `through("doors",3)` goes from 0 to 1 in the three seconds after a step begins |
@@ -167,7 +168,7 @@ A snake that somebody can hold, or that has a name, is better built with `create
 
 `trailTime()` in `src/client/clock.ts` is the trail's own time. Compare it, and never `Date.now()`, with anything that the server gave a time to.
 
-A practice server can start at any moment of any world's year, with `TRAIL_AT="vesper 0.25"`, and the message `{type:"clock",world,phase}` moves it on later. The live server refuses both. The clock only goes forward, and nobody uses air for the time that was left out.
+A practice server can start at any moment of any world's year, with `TRAIL_AT="vesper 0.25"`, and the message `{type:"clock",world,phase}` moves it on later. The live server refuses both. The clock only goes forward, and nobody uses air for the time that was left out. In the same way `{type:"omen",kind}` begins a great event beside whoever sends it.
 
 ## Going there and back
 

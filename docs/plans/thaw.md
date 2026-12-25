@@ -91,6 +91,8 @@ A coat and a warm stone in winter. A canteen and more tanks in summer, when ther
 
 **How they fit:** haulers scrape the snow and find the Sleepers' beds, and step round them. Dashlings eat the summer and feed the soil. The soil feeds the moss. The moss holds the hillside up. Nobody here has met everybody.
 
+**Its great event is A Lost Season.** A round of ground, 14 meters across, has the other season in it: spring in winter, and frost in summer. It runs in a circle at a fast walk. It is mild inside, whatever the year is doing. Its flowers close about five seconds after it has gone.
+
 ## The rattlesnakes
 
 They shiver to stay warm, and hunt under the snow, where it is far milder than the air above. **The rattle rides above the surface and cuts along like a fin.** Throw a warm stone, or stand on rock.

@@ -100,6 +100,10 @@ They were **grown, and not drawn.** The maker chose a star, a planet, and the la
 | **The wobbly handwriting** | A rattlesnake with access to the files |
 | **Secrets in the code** | Reading the code is reading the world |
 
+### What happens there
+
+The hallway has a great event of its own, *Scheduled Maintenance*. A row of servers goes dark, and the robot has only two hands. Stand still in front of one for three seconds, and it comes back on. Five will do. It gives no find: there is nothing there to take home.
+
 ### Clues from the first day
 
 Small, true to the story, and easy to laugh off:

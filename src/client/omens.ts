@@ -1,0 +1,65 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+// What the line at the top of the screen says while a great event is on:
+// which way, what to do now, and how much of it is done. Everything that can
+// be seen or heard of an event is said here too.
+import type { Omen, You } from "./api.ts";
+import { directionArrow } from "./navigation.ts";
+import { nearest as copy } from "./events/stage.ts";
+import { SIGNS } from "./events/lamps.ts";
+
+export interface OmenLine {
+  title: string;
+  note: string;
+  /** Something is about to land here. */
+  alarm: boolean;
+}
+
+export function omenLine(omen: Omen,you: You,yaw: number): OmenLine {
+  const seconds=Math.ceil(omen.left/1000);
+  return {
+    title:omen.name+" · "+Math.floor(seconds/60)+":"+String(seconds%60).padStart(2,"0"),
+    note:omen.need && omen.got>=omen.need && omen.kind!=="stag" && omen.kind!=="thunder" ? "You did it. Stay and watch, if you like" : words(omen,you,yaw),
+    alarm:omen.kind==="thunder" && omen.tells.some(([x,z])=>Math.hypot(x-you.x,z-you.z)<1.7),
+  };
+}
+
+function words(omen: Omen,you: You,yaw: number): string {
+  const {kind,got,need,held,motes,tells}=omen;
+  /** Which way to a place, and how far. */
+  const to=(x: number,z: number)=>{ const dx=copy(x,you.x)-you.x, dz=z-you.z; return directionArrow(Math.atan2(-dx,-dz)-yaw)+" "+Math.round(Math.hypot(dx,dz))+" m"; };
+  const away=(x: number,z: number)=>Math.hypot(copy(x,you.x)-you.x,z-you.z);
+  const closest=()=>motes.reduce<Omen["motes"][number] | null>((best,mote)=>!best || away(mote[1],mote[2])<away(best[1],best[2]) ? mote : best,null);
+  const place=()=>away(omen.x,omen.z)>9 ? to(omen.x,omen.z) : "You are here";
+  const next=closest();
+  switch (kind) {
+    case "starfall": return (next ? to(next[1],next[2])+" to a star" : "Watch the sky")+" · "+(got ? "Gathered "+got : "Gather all you can");
+    case "stag": return place()+" · Beside it "+got+"/"+need+" s";
+    case "thunder": return place()+" · Scales "+got+"/"+need;
+    case "rush": return place()+" · "+(got ? "Gathered "+got : "Gather all you can");
+    case "sails": return (next ? to(next[1],next[2])+" · Stand in front of it" : "More are coming")+" · Caught "+got+"/"+need;
+    case "seeds": return (next ? to(next[1],next[2])+" · Jump for it" : "Wait for one to let go")+" · Caught "+got+"/"+need;
+    case "spring": return (away(omen.x,omen.z)>6 ? to(omen.x,omen.z)+" · Catch up with it" : "Keep up with it")+" · Picked "+got+"/"+need;
+    case "hum": {
+      // No arrow: a ring says where, and this only says whether it is worth it.
+      const far=next ? away(next[1],next[2]) : 99;
+      return (far>16 ? "Faint" : far>9 ? "Nearer" : far>4 ? "Close" : "Very close")+" · Follow the rings back · Found "+got+"/"+need;
+    }
+    case "letters": {
+      const carried=held ? "Carrying "+held+" · " : "";
+      if (held && (held>=3 || got+held>=need || !next)) return to(omen.x,omen.z)+" to the box · "+carried+"Posted "+got+"/"+need;
+      return (next ? to(next[1],next[2])+" to a letter" : "Look up")+" · "+carried+"Posted "+got+"/"+need;
+    }
+    case "lamps": {
+      if (away(omen.x,omen.z)>9) return to(omen.x,omen.z)+" to the four stones · Talks "+got+"/"+need;
+      const lit=tells.find(([,,wait])=>wait<=0 && wait>-720), which=lit ? motes.findIndex(([,x,z])=>Math.hypot(x-lit[0],z-lit[1])<.5) : -1;
+      return (lit ? "Watch: "+(SIGNS[which] ?? "") : tells.length ? "Watch" : "Your turn: "+held+" of "+(3+got))+" · Talks "+got+"/"+need;
+    }
+    case "restart": {
+      const left=next ? Math.ceil(next[3]/1000) : 3;
+      if (next && next[3]<3000) return "Hold still: "+left+" · Restarted "+got+"/"+need;
+      return (next ? to(next[1],next[2])+" to a dark one" : "All of them are blinking")+" · Restarted "+got+"/"+need;
+    }
+  }
+}

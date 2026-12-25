@@ -77,6 +77,8 @@ Bring a lamp and rope. Tanks are only for the fog, and the best things on the fl
 
 **How they fit:** light feeds the top, the top feeds the Reef, and all of it falls to feed the floor. The floor feeds the roots. A drifter that dies lands gently, takes a week to do it, and becomes a town.
 
+**Its great event is Everything Lets Go.** The forest lets go of its seeds, and they fall up. Each waits a moment just out of reach, so a player has to jump, which here is easy.
+
 ## The rattlesnakes
 
 They spread their ribs, and swim down through the air. The rattle streams behind to keep them straight, so **you hear a glide before you see it, from above, getting louder.** They can only come down. Get higher.

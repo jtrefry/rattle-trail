@@ -111,6 +111,8 @@ pub enum ToTrail {
     play(Play),
     /// Move the clock on. Only in practice.
     clock(MoveClock),
+    /// Begin a great event here, now. Only in practice.
+    omen(Begin),
 }
 
 #[derive(Schema)]
@@ -125,6 +127,11 @@ struct MoveClock {
     /// Go to the next time that this world is this far through its year, from 0 to 1.
     world: String,
     phase: f64,
+}
+
+#[derive(Schema)]
+struct Begin {
+    kind: OmenKind,
 }
 
 #[derive(Schema)]

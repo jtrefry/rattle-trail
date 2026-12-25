@@ -122,6 +122,8 @@ Each one follows from the light, and each is useful to somebody paying attention
 - **Build shade together.** In a flare, four sunshades make a roof.
 - **As a snake:** bask in the west until you are full of heat, then spend it hunting in the east, where hikers are the only warm things in the dark and your heat pits can find them. Or stay in the Band, in a hiker's very long shadow.
 
+**Its great event is Loose Sails.** The wind tears a row of the sail trees loose, and blows them from the dark into the sun. They go faster than a walk, so nobody catches one from behind. Stand in front.
+
 ## The rattlesnakes
 
 Their story is [*The Bet*](stories.md#vesper-the-bet): the two sides have not spoken since they sat down to watch the sunset.

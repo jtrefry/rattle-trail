@@ -243,6 +243,14 @@ impl Game {
         self.begin_omen(kind, near);
     }
 
+    /// Begin an event beside a player of a practice trail, in place of any other.
+    pub fn try_omen(&mut self, key: Key, id: &str) {
+        let Some(near) = self.player(key).map(|player| player.b.at) else { return };
+        let Some(kind) = kinds().find(|kind| kind.id() == id && kind.world() == stage(near)) else { return };
+        self.end_omen(false);
+        self.begin_omen(kind, near);
+    }
+
     pub fn begin_omen(&mut self, kind: Kind, near: Pt) {
         let now = self.now;
         let at = match kind {
@@ -280,7 +288,7 @@ impl Game {
             }
         }
         if let Kind::Far(wonder) = kind {
-            self.set_out(wonder, &mut omen);
+            self.lay_out(wonder, &mut omen);
         }
         self.last_omen = Some(kind);
         self.omen = Some(omen);

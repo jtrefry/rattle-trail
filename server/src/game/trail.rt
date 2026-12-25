@@ -1006,6 +1006,7 @@ impl Game {
             "tie" => self.tie_on(key, str_in(data, "whom")),
             "play" => self.play_with(key, str_in(data, "what"), num_in(data, "value")),
             "clock" if practice => self.set_clock(str_in(data, "world"), num_in(data, "phase")),
+            "omen" if practice => self.try_omen(key, str_in(data, "kind")),
             "act" => self.act_on(key, str_in(data, "id")),
             "treat" => self.treat(key, str_in(data, "what"), str_in(data, "whom")),
             "brew" => self.brew(key, str_in(data, "what")),

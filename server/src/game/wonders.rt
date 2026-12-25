@@ -234,19 +234,29 @@ fn shown(share: &Share) -> f64 {
 }
 
 impl Game {
-    /// Good ground near `center` that will stay good.
+    /// Open ground near `center`: mild now and until the end, if there is any,
+    /// and if not, then at least with air to breathe.
     fn good_spot(&mut self, center: Pt, least: f64, most: f64, lasts: f64) -> Option<Pt> {
         let (world, now) = (of(center), self.now);
-        (0..30).find_map(|_| {
+        let mut second = None;
+        for _ in 0..30 {
             let angle = self.luck.drawf(6283) / 1000.0;
             let gap = least + (most - least) * self.luck.drawf(1001) / 1000.0;
             let spot = pt(center.x + gap * angle.cos(), center.z + gap * angle.sin());
-            Some(spot).filter(|spot| good(world, *spot, now) && good(world, *spot, now + lasts))
-        })
+            if !open(world, spot) {
+                continue;
+            }
+            match (air(world, spot, now), air(world, spot, now + lasts)) {
+                (Air::Fair, Air::Fair) => return Some(spot),
+                (Air::Foul | Air::Shut, _) | (_, Air::Foul | Air::Shut) => {}
+                _ => second = Some(spot),
+            }
+        }
+        second
     }
 
     /// Lay out an event before anybody sees it.
-    pub fn set_out(&mut self, wonder: Wonder, omen: &mut Omen) {
+    pub fn lay_out(&mut self, wonder: Wonder, omen: &mut Omen) {
         let (now, near) = (self.now, omen.at);
         let lasts = wonder.about().lasts;
         match wonder {
@@ -263,9 +273,8 @@ impl Game {
             }
             Wonder::Letters => omen.at = self.good_spot(near, 7.0, 13.0, lasts).unwrap_or(near),
             Wonder::Lamps => {
-                let now = self.now;
                 let world = of(near);
-                let clear = |center: &Pt| (0..4).all(|which| good(world, stone(*center, which), now));
+                let clear = |center: &Pt| (0..4).all(|which| open(world, stone(*center, which)));
                 let spots = (0..12).filter_map(|_| self.good_spot(near, 7.0, 16.0, lasts)).collect::<Vec<Pt>>();
                 omen.at = spots.iter().copied().find(clear).or(spots.first().copied()).unwrap_or(near);
                 for which in 0..4 {
@@ -454,6 +463,10 @@ impl Game {
     fn move_on(&mut self, wonder: Wonder, omen: &mut Omen, key: Key, at: Pt, done: f64) {
         let about = wonder.about();
         let share = omen.share(key, |share| share.amount += done);
+        // More than was asked is for fun.
+        if share.paid {
+            return;
+        }
         let part = match wonder {
             Wonder::Sails => "Sail caught",
             Wonder::Seeds => "Seed caught",
@@ -465,7 +478,7 @@ impl Game {
         };
         let each = 90.0 / about.need;
         self.deed(key, &[], pay(round(each * done), round(each * done / 4.0)), part);
-        if share.amount < about.need || share.paid {
+        if share.amount < about.need {
             return;
         }
         omen.share(key, |share| share.paid = true);
@@ -553,10 +566,13 @@ fn short(value: f64) -> f64 {
     round(value * 100.0) / 100.0
 }
 
-/// Whether anybody could stand here at `now` without coming to harm.
-fn good(world: &World, at: Pt, now: f64) -> bool {
-    let fair = world.site().map_or(false, |site| matches!(site.air(at, Some(now)), Air::Fair));
-    fair && world.holds(at) && !in_water(at) && !blocked(at, Role::Hiker)
+/// Whether anybody could stand here.
+fn open(world: &World, at: Pt) -> bool {
+    world.holds(at) && !in_water(at) && !blocked(at, Role::Hiker)
+}
+
+fn air(world: &World, at: Pt, now: f64) -> Air {
+    world.site().map_or(Air::Fair, |site| site.air(at, Some(now)))
 }
 
 #[cfg(test)]
@@ -574,8 +590,10 @@ mod tests {
     /// A walk off the trail, in meters each second.
     const WALK: f64 = 3.4;
 
+    /// Each seed is another time of every year.
     fn trail(seed: u32) -> Game {
-        let mut game = Game::new(true, 1_800_000_000_000.0, Rng::replay(seed), Store::memory());
+        let now = 1_800_000_000_000.0 + 317_000.0 * f64::from(seed);
+        let mut game = Game::new(true, now, Rng::replay(seed), Store::memory());
         game.legends = true;
         game.rings_open = true;
         game.luck = Rng::replay(seed);
@@ -683,11 +701,15 @@ mod tests {
     fn anybody_who_walks_can_win_each_and_two_can_win_it_together() {
         for wonder in Wonder::ALL {
             let about = wonder.about();
-            for seed in 1..5 {
+            for seed in 1..13 {
                 let mut game = trail(seed);
                 put(&mut game, 1, about.world, 14.0, 4.0);
                 put(&mut game, 2, about.world, 17.0, 1.0);
                 let near = game.player(1).unwrap().b.at;
+                // None begins on ground that takes breath away.
+                if matches!(air(of(near), near, game.now), Air::Foul) {
+                    continue;
+                }
                 game.begin_omen(Kind::Far(wonder), near);
                 let mut players = [(1, Keen::default()), (2, Keen::default())];
                 let mut won = 0.0;

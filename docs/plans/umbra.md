@@ -88,6 +88,8 @@ A lamp for the light half, and nothing that rattles, except one thing that does:
 
 **How they fit:** tappers make sound, lamplighters feed by it, mocks carry it away, and hushes hunt in the gaps. The most dangerous thing on Umbra is a silence with an edge.
 
+**Its great event is Something Is Humming.** Every note is a ring that everybody can see, by day too. Nobody can see what hums. There is no arrow, because a ring has a middle. It is a small stone, and it stops when somebody looks.
+
 ## The rattlesnakes
 
 They feel your footsteps through the jaw. **The rattle glows,** from living light kept in its hollow segments, and they shake it in time. In the dark you see a slow constellation of rattles, all on the beat, and you can count every segment.

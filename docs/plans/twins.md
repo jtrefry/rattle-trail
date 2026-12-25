@@ -71,6 +71,8 @@ Seeds. Everything else is lighter than you think, and seeds are heavier than the
 
 **How they fit:** each world grows the other's seeds, the snails bring them to the ring, and somebody has to carry them through. For a very long time, that was the rattlesnakes. They have mentioned this.
 
+**Each has a great event of its own.** On Hither, *The Mailbag Bursts*: the post comes down from between the two worlds, and a player catches it and posts it in the box with two slots. On Yon, *Somebody Is Waving*: a lamp on Hither lights four stones in turn, and a player answers by standing on them in the same order.
+
 ## The rattlesnakes
 
 One family, split long ago. **Hither's hunt by day and Yon's by twinlight.** Each evening, there is a rattle from every stone as the shift changes. Look up: if it is noon there, it is midnight here.

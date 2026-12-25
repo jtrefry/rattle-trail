@@ -13,7 +13,7 @@ const model=(fill: (group: THREE.Group)=>void): Model=>()=>{ const group=new THR
 const small=(shape: THREE.BufferGeometry): Model=>()=>new THREE.Group().add(new THREE.Mesh(shape,painted()));
 
 /** One black leaf as large as a sail, cupped to hold the light, and thin enough at the edges to let some through. */
-function sail(wide: number,high: number,seed: number): THREE.BufferGeometry {
+export function sail(wide: number,high: number,seed: number): THREE.BufferGeometry {
   const across=10, up=12, shape=new THREE.PlaneGeometry(1,1,across,up), at=shape.attributes.position!, shades=new Float32Array(3*at.count);
   const black=new THREE.Color(0x140d12), wine=new THREE.Color(0x8c2f28), shade=new THREE.Color();
   for (let i=0;i<at.count;i++) {
