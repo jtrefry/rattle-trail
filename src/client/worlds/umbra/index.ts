@@ -9,6 +9,7 @@ import { faceWest, hills, noise, rise, speck } from "../painter.ts";
 import type { Now, Painter, Stage } from "../painter.ts";
 import { limb, matte, put, rock, venomCup } from "../props.ts";
 import { ears as listener } from "./band.ts";
+import { carriers, carryVoices } from "./carry.ts";
 import { buildConcert, tutti } from "./concert.ts";
 import { label, program, reviews, slates } from "./chalk.ts";
 import { finds } from "./finds.ts";
@@ -83,6 +84,7 @@ export const umbra: Painter={
   ledges:{"quiet-shelf":{shape:"columns",layers:[0x857c8e,0x958c9c,0x746b7e],top:0xb9b0c0}},
   models:{
     ...plants,
+    ...carriers,
     "face-tree":faceTree,
     oldest() {
       return shards(clear(true),.86,3,11,1.7);
@@ -180,7 +182,7 @@ function pipe(door: boolean) {
 
 function build(stage: Stage) {
   listener.sound=stage.sound;
-  const {group}=stage, sky=buildSky(stage), concert=buildConcert(stage), moments=buildMoments(stage), fourth=fourthBeat(stage), glass=keepSounds(stage), waves=makeWaves(stage,glass.hear), ears=makeEars();
+  const {group}=stage, sky=buildSky(stage), concert=buildConcert(stage), moments=buildMoments(stage), fourth=fourthBeat(stage), glass=keepSounds(stage), waves=makeWaves(stage,glass.hear), ears=makeEars(), carry=carryVoices(stage);
   // The only lamp for miles.
   const lamp=new THREE.PointLight(0xffc27a,0,22,1.2);
   lamp.position.set(X+3.4,height(X+3.4,-3.2)+2.7,-3.2);
@@ -189,6 +191,7 @@ function build(stage: Stage) {
     listener.now=now;
     ears(now);
     lamp.intensity=9*shade(now);
+    carry(now);
     concert.tick(now);
     moments(now);
     fourth(now);

@@ -442,6 +442,8 @@ dialog>.close~h2,dialog>.close~small,dialog>.close~.folio { padding-right:44px }
 /* What hikers say. The bubbles are dark, so that none is a flash of light. */
 #speech { inset:0; overflow:hidden; pointer-events:none }
 #speech span { position:absolute; top:0; left:0; padding:.4rem .75rem; border:1px solid #fff2d366; border-radius:12px; background:var(--glass); color:var(--cream); font-size:.92rem; font-weight:650; white-space:nowrap }
+/* It came from far away, and says so. */
+#speech .carried { border-style:dashed; border-color:#a8d4ff99; color:#d6e9ff; font-style:italic }
 #talk { right:0; bottom:calc(clamp(10px,2vw,24px) + 58px); z-index:4; margin:0 clamp(10px,2vw,24px); display:grid; justify-items:end; gap:8px }
 #phrases { display:grid; grid-template-columns:1fr 1fr; gap:6px; padding:8px; border:1px solid var(--line); border-radius:8px; background:var(--glass) }
 #phrases button { min-height:44px; padding:.5em .8em; text-align:left; white-space:nowrap }

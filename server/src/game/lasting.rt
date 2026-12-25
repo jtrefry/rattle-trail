@@ -25,7 +25,8 @@ pub struct Sort {
     pub spots: Spots,
     /// How near a player must be, in meters.
     pub reach: f64,
-    /// The words on the button.
+    /// The words on the button. Without them there is no button, and no page
+    /// is told of these: the server leaves them itself. See `voices.rt`.
     pub act: &'static str,
     /// What it can be: an id, which is saved, and words for a button. With
     /// only one, `act` is the button.
@@ -224,7 +225,7 @@ impl Game {
     pub fn leave_lasting(&mut self, key: Key, what: &str, choice: f64) -> bool {
         let Some(player) = self.player(key) else { return false };
         let world = of(player.b.at);
-        let Some(sort) = world.lasting.iter().find(|sort| sort.id == what) else { return false };
+        let Some(sort) = world.lasting.iter().find(|sort| sort.id == what && !sort.act.is_empty()) else { return false };
         let chosen = sort.choices.iter().enumerate().find(|(i, _)| *i as f64 == choice).map(|(_, (id, _))| *id);
         let (Ok(spot), Some(chosen)) = (self.spot_open(player, world, sort), chosen) else { return true };
         let (account, name) = (player.account.clone(), player.name.clone());
@@ -257,6 +258,12 @@ impl Game {
         self.keep_lasting();
     }
 
+    /// Take one away, because somebody has had it.
+    pub fn drop_lasting(&mut self, left: &Left) {
+        self.lasting.all.retain(|other| other != left);
+        self.keep_lasting();
+    }
+
     fn keep_lasting(&mut self) {
         self.store.put_list("lasting", &self.lasting.all);
         self.lasting.version = self.lasting.version.wrapping_add(1);
@@ -274,7 +281,7 @@ impl Game {
         let kinds: Vec<String> = WORLDS
             .into_iter()
             .flat_map(|other| other.lasting.iter().map(move |sort| (other.id, sort)))
-            .filter(|(home, sort)| *home == world.id || sort.seen.contains(&world.id))
+            .filter(|(home, sort)| !sort.act.is_empty() && (*home == world.id || sort.seen.contains(&world.id)))
             .filter_map(|(_, sort)| self.sort_json(sort, &player.account))
             .collect();
         let any = !kinds.is_empty();
@@ -395,7 +402,7 @@ mod tests {
     #[test]
     fn a_page_can_only_choose_from_the_list() {
         for world in WORLDS {
-            for sort in world.lasting {
+            for sort in world.lasting.iter().filter(|sort| !sort.act.is_empty()) {
                 for wrong in ["-1", "0.5", "1e300", "99", "null", "\"fun\""] {
                     let mut game = trail(Store::memory(), sort.id, &["aa"]);
                     plant(&mut game, 1, sort.id, wrong);
@@ -412,7 +419,8 @@ mod tests {
     fn every_spot_is_ground_that_somebody_can_reach() {
         for world in WORLDS {
             for sort in world.lasting {
-                assert!(sort.spots.count() > 0 && !sort.choices.is_empty() && !sort.says.is_empty() && !sort.told.is_empty());
+                let told = !sort.choices.is_empty() && !sort.says.is_empty() && !sort.told.is_empty();
+                assert!(sort.spots.count() > 0 && (told || sort.act.is_empty()));
                 assert!(sort.each <= sort.spots.count());
                 for at in (0..sort.spots.count()).filter_map(|spot| sort.spots.get(spot)) {
                     assert!(world.holds(at), "{}", sort.id);

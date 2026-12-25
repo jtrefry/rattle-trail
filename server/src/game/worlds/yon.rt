@@ -11,9 +11,11 @@ pub mod pages;
 use super::hither::{filled, gap, height, MERGED, ONE_OF_EACH, YEAR};
 use super::{Air, Area, Creature, Den, Door, Far, Place, Ring, Site, Walls, World};
 use crate::game::land::{scatter, thing, Scatter, Thing};
+use crate::game::lasting::Sort;
 use crate::game::moments::{moment, step, tells, At, Gives, Kind, Moment, When};
 use crate::game::outdoors::{CALM, Ledge, Outdoors};
 use crate::game::util::{dist, pt, Pt};
+use crate::game::voices;
 use std::f64::consts::TAU;
 
 /// Its middle, far from every other world. The other world hangs in the east.
@@ -51,7 +53,7 @@ pub static WORLD: World = World {
     year: YEAR,
     gravity: 0.96,
     moments: &MOMENTS,
-    lasting: &[],
+    lasting: &LASTING,
     pages: Some(&pages::PAGES),
     far: Some(&Far {
         camp: CAMP,
@@ -89,6 +91,9 @@ pub static WORLD: World = World {
         outdoors: Outdoors { wind: Pt { x: -2.4, z: 0.4 }, gusts: 2.2, ledges: &LEDGES, ..CALM },
     }),
 };
+
+/// The lamp waits here for somebody to see it.
+static LASTING: [Sort; 1] = [voices::AT_YON];
 
 /// One trail, from the camp to the Post Office.
 static TRAILS: [(f64, f64, f64, f64); 5] = [

@@ -66,7 +66,9 @@ export function setupFar({send,audio,realm,expect,look,item,say}: Tools) {
 
   /** What only this place lets a player do, what their own hands could do, and what they could leave here. */
   function drawActs(you: You) {
-    const plays=(type: "play" | "gear",list: Doable[] = [])=>list.map(({what,value,words})=>({words,press:()=>send({type,what,value})}));
+    // Where a voice carries, the button only opens the phrases: nobody can say anything else.
+    const speak=()=>$("talk-toggle").click();
+    const plays=(type: "play" | "gear",list: Doable[] = [])=>list.map(({what,value,words})=>({words,press:what==="speak" ? speak : ()=>send({type,what,value})}));
     const chat=atCounter(you), acts=[...plays("play",you.there?.acts),...plays("gear",you.handy ?? []),...offers(you)];
     if (chat) acts.push({words:"Talk to the Outfitter",press:()=>{ if (now) say(smallTalk(now)); }});
     const key=JSON.stringify([you.there?.acts,you.handy,you.leaves,choosing,chat]);

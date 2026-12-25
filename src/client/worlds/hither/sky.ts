@@ -28,7 +28,7 @@ interface Look {
   /** What the other world's light looks like at night. */
   shine: number;
 }
-type Twin="hither" | "yon";
+export type Twin="hither" | "yon";
 const LOOKS: Record<Twin, Look>={
   hither:{
     land:0x4f8f6a,shore:0x8fb58a,sea:0x1f5f9c,air:0x7cc4ff,
@@ -41,7 +41,7 @@ const LOOKS: Record<Twin, Look>={
     bounce:0xb5854a,shine:0x9fd0ff,
   },
 };
-const other=(world: Twin): Twin=>world==="yon" ? "hither" : "yon";
+export const other=(world: Twin): Twin=>world==="yon" ? "hither" : "yon";
 
 /** The sky of one of them, for anything that has the sky in it. */
 export interface Heavens { heavens: string; uniforms: Record<string, THREE.IUniform> }

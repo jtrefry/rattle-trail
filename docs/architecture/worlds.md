@@ -177,6 +177,17 @@ The page is told once when somebody arrives, and with each change. A world's pai
 
 To see something old, stop the practice server, make its `since` smaller in `lasting.json`, and start it again.
 
+### Voices that carry
+
+An echo, a whisper, and a lamp each take a phrase to somewhere else. `voices.rt` lists the ways that one can go, and `src/client/voices.ts` puts the words where it arrives.
+
+- **Only phrases.** A page sends a phrase's id, and what is carried and kept is the server's own copy of it. `nothing_typed_gets_through` in `voices.rt` tries everything else.
+- **A way** is a `Line`: from where to where, how near one must stand to use it and to hear it, and how long it takes. With nobody there to hear it, it waits, also through a restart, as a `Sort` without an `act`. No page is told that it is waiting.
+- **Nobody is told who it was.** Whoever only sees it go by gets no words either.
+- **It can be seen as well as heard.** A painter reads `voices`, draws each on its way, and sets `at`, where the words come out. `worlds/umbra/carry.ts` and `worlds/hither/lamps.ts` do this. With less motion, it is only shown at its two ends.
+
+To add one, such as a lamp in the valley that Hither answers, add a `Line` and the `Sort` it waits in, and draw it in both worlds.
+
 ## The browser's half
 
 The server decides everything. The page only draws, so a world may look like anything without a rule changing.

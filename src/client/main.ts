@@ -42,6 +42,7 @@ import { makeSteps } from "./company.ts";
 import { PAINTERS } from "./worlds/index.ts";
 import { setClock, trailTime } from "./clock.ts";
 import { hearLasting } from "./lasting.ts";
+import { hearVoice, setupVoices } from "./voices.ts";
 import { localSnake, normalizeLook, LOOK_COLORS, LOOK_BODIES, LOOK_CLOTH, LOOK_HAIRS, LOOK_SKINS } from "../look.ts";
 
 /** The choosers `fillLookChoices` adds to the page. */
@@ -141,6 +142,7 @@ const far = setupFar({
 const legend = setupLegend({audio,book,atlas,turns,playing:()=>!play.hidden});
 const lessons = setupGuide(turns);
 const talk = setupTalk(send,(name,text)=>legend.toast("say",name,text));
+const carried = setupVoices((name,text)=>legend.toast("say",name,text));
 fillLookChoices();
 const account = setupAccount({
   changed({username,passkeys}) {
@@ -766,11 +768,13 @@ function hear(data: ToPlayer) {
   }
   if (data.type === "clock") return setClock(data.now);
   if (data.type === "lasting") return hearLasting(data);
+  if (data.type === "carried") return hearVoice(data);
   if (data.type === "welcome") {
     setClock(data.now);
     surveyed.clear();
     legend.begin();
     talk.clear();
+    carried.clear();
     lessons.begin();
     forgetBite();
     messageUntil=0;
@@ -1555,6 +1559,7 @@ function frame() {
         view,
       });
       talk.draw(world);
+      carried.draw(you.there?.id ?? "valley",world.inPicture);
       audio.hikers(you,view.hikers,world);
       if (you.finished) showResult(you,world);
     } catch (error) {

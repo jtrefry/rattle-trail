@@ -724,6 +724,14 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(wha
   }
 
   resize();
+  /** Where a point is in the picture, in pixels, or null if it is out of it. */
+  function inPicture(point: THREE.Vector3) {
+    if (point.distanceTo(camera.position) < 1) return null;
+    const at = point.clone().project(camera);
+    if (at.z > 1 || Math.abs(at.x) > 1 || Math.abs(at.y) > 1) return null;
+    return { x: (at.x + 1) / 2 * canvas.clientWidth, y: (1 - at.y) / 2 * canvas.clientHeight };
+  }
+
   return {
     render,
     pick,
@@ -750,11 +758,9 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(wha
       if (!group) return null;
       const at = group.position.clone();
       at.y += 2 * group.scale.y;
-      if (at.distanceTo(camera.position) < 1) return null;
-      at.project(camera);
-      if (at.z > 1 || Math.abs(at.x) > 1 || Math.abs(at.y) > 1) return null;
-      return { x: (at.x + 1) / 2 * canvas.clientWidth, y: (1 - at.y) / 2 * canvas.clientHeight };
+      return inPicture(at);
     },
+    inPicture,
     yaw: () => yaw,
     turn(delta: number) {
       targetYaw += delta;

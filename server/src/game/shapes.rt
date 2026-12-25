@@ -301,6 +301,7 @@ pub enum ToPlayer {
     vial(Vial),
     clock(Clock),
     lasting(Lasting),
+    carried(FarVoice),
     outfit(Outfit),
     noise(Noise),
 }
@@ -927,6 +928,30 @@ struct LastingThing {
     name: String,
     /// This player left it.
     mine: bool,
+}
+
+#[derive(Schema)]
+/// An echo, a whisper, or a flash of a lamp, on its way.
+struct FarVoice {
+    how: Carries,
+    /// Where it arrives.
+    world: String,
+    /// One of the phrases. It is empty for a flash, and for whoever sees it
+    /// go by and cannot hear it.
+    words: String,
+    from: Spot,
+    to: Spot,
+    /// Seconds until it arrives.
+    after: f64,
+    /// Milliseconds that it had to wait for somebody to come, or 0.
+    waited: f64,
+}
+
+#[derive(Schema)]
+enum Carries {
+    echo,
+    whisper,
+    lamp,
 }
 
 #[derive(Schema)]

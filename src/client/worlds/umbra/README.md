@@ -11,6 +11,7 @@ Listen before you look. A striped giant hangs in the east, and once in every tur
 - `concert.ts`: who sits where, what they do in the dark, where they always stop, and how it ends.
 - `chalk.ts`: the reviews on their slates, and the program.
 - `moments.ts`: the smaller things that happen, each while everybody there watches.
+- `carry.ts`: a canyon that gives your voice back, and two stone dishes that hand a whisper across a hundred meters.
 - `life.ts`: Tappers, a Hush, the vents, Nearly the Mock, and the glow in every rattle.
 - `finds.ts`: six small things to bring home.
 - `server/src/game/worlds/umbra.rt`: what is true here. Start there at `shade` and `breath`. `umbra/concert.rt` has the rules of the concert.

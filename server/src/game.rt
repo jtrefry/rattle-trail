@@ -59,6 +59,7 @@ pub mod trail;
 pub mod trip;
 pub mod util;
 pub mod view;
+pub mod voices;
 pub mod wear;
 pub mod wild;
 pub mod wildlife;

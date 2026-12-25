@@ -42,6 +42,11 @@ pub const PHRASES: [(&str, &str); 26] = [
     ("gem", "I found a gem"),
 ];
 
+/// The phrase with this id, and its words.
+pub fn phrase(id: &str) -> Option<(&'static str, &'static str)> {
+    PHRASES.iter().find(|(other, _)| *other == id).copied()
+}
+
 /// How long a phrase stays over a hiker, in milliseconds.
 const HEARD_FOR: f64 = 5000.0;
 /// How long until the same hiker may speak again.
@@ -63,17 +68,18 @@ impl Player {
 
 impl Game {
     /// Say one of the phrases. Anything else is ignored.
-    pub fn say(&mut self, key: Key, phrase: &str) {
+    pub fn say(&mut self, key: Key, id: &str) {
         let now = self.now;
-        let Some((_, text)) = PHRASES.iter().find(|(id, _)| *id == phrase) else { return };
+        let Some((id, text)) = phrase(id) else { return };
         let Some(player) = self.player_mut(key) else { return };
         // Nobody would see a hiker who has only just arrived.
         let unseen = player.spawn_until > now || player.cellar.is_some() || player.passage.is_some();
         if !player.hiker() || player.finished || unseen || player.said.map_or(false, |(_, at)| now - at < QUIET_FOR) {
             return;
         }
-        player.said = Some((*text, now));
+        player.said = Some((text, now));
         self.broadcast(key);
+        self.carry_voice(key, id);
     }
 }
 

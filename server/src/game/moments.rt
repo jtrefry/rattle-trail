@@ -377,7 +377,7 @@ impl Game {
 
     /// The moment a player could have now, and where it is. One with a button
     /// waits for it. What the world itself has to tell comes before a lesson.
-    fn waiting(&self, key: Key) -> Option<(&'static World, &'static Moment, Pt)> {
+    pub fn waiting(&self, key: Key) -> Option<(&'static World, &'static Moment, Pt)> {
         let player = self.player(key).filter(|player| player.about())?;
         let world = of(player.b.at);
         let mut own = world.moments.iter().map(|moment| (moment, self.spot_of(world, moment)));

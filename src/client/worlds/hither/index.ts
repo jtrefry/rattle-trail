@@ -14,6 +14,7 @@ import { finds } from "./finds.ts";
 import { cover, CURTAIN, LAGOON, lagoonward, lilies, NEST, plants, STOOD, stands } from "./land.ts";
 import { curtain, familyStone, lateShift } from "./family.ts";
 import { bigLamp } from "./lamp.ts";
+import { lightLamps } from "./lamps.ts";
 import { garden, looker, postSnail } from "./life.ts";
 import { noticeStone } from "./notes.ts";
 import { nestStone, penPals } from "./penpals.ts";
@@ -100,7 +101,7 @@ function build(stage: Stage) {
   group.add(water);
 
   const sown=crop(stage,SERPENT_BED,SERPENT), flash=bigLamp(stage,{x:X,z:0},"hither");
-  const introduce=penPals(stage,sky.theirs,POST,NEST);
+  const introduce=penPals(stage,sky.theirs,POST,NEST), lamps=lightLamps(stage,"hither");
   const sleep=lateShift(stage,CURTAIN), over=ceiling(stage,STAIRS,SEA,GAZE);
   return (now: Now)=>{
     sky.follow(now);
@@ -112,5 +113,6 @@ function build(stage: Stage) {
     introduce(now);
     sleep(now);
     over(now);
+    lamps(now);
   };
 }

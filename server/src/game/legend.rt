@@ -488,6 +488,7 @@ pub struct Run {
     /// A snake has kept them company already.
     pub warmed: bool,
     pub shown: Shown,
+    pub voice: super::voices::Voice,
     /// Written once whenever the profile changes: what others see of this
     /// player, and what they see of themselves.
     pub flair: String,
@@ -526,6 +527,7 @@ impl Default for Run {
             met_at: 0.0,
             warmed: false,
             shown: Shown::default(),
+            voice: Default::default(),
             flair: String::new(),
             standing: String::new(),
             tasks: String::new(),

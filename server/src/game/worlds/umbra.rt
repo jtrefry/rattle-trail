@@ -19,6 +19,7 @@ use crate::game::outdoors::{CALM, Ledge, Outdoors};
 use crate::game::rides::{in_the_way, roads, Gift, Ride};
 use crate::game::state::Game;
 use crate::game::util::Pt;
+use crate::game::voices::{MOUTH, SEATS, WALL, WHISPERS};
 use concert::{in_shell, seats, REGULAR, STOPS};
 use std::f64::consts::{PI, TAU};
 
@@ -106,7 +107,7 @@ pub static WORLD: World = World {
     year: TURN * 1000.0,
     gravity: 0.85,
     moments: &MOMENTS,
-    lasting: &[],
+    lasting: &WHISPERS,
     pages: Some(&pages::PAGES),
     far: Some(&Far {
         camp: CAMP,
@@ -118,6 +119,9 @@ pub static WORLD: World = World {
             Place { id: "quiet", name: "The Quiet", at: QUIET, range: 40.0 },
             Place { id: "concert-ground", name: "The Concert Ground", at: ROCK, range: 24.0 },
             Place { id: "overlook", name: "The Overlook", at: OVERLOOK, range: 30.0 },
+            // Both seats are in the first, and all of the canyon in the second.
+            Place { id: "whisper-bowl", name: "The Whisper Bowl", at: BOWL, range: 53.0 },
+            Place { id: "long-echo", name: "The Long Echo", at: at(-70.0, 80.0), range: 62.0 },
         ],
         sources: &VENTS,
         gulp: 20.0,
@@ -160,8 +164,8 @@ pub static WORLD: World = World {
     }),
 };
 
-/// One long trail from the Organ to the Overlook, and three ways off it.
-static TRAILS: [(f64, f64, f64, f64); 10] = [
+/// One long trail from the Organ to the Overlook, and the ways off it.
+static TRAILS: [(f64, f64, f64, f64); 13] = [
     (X - 180.0, -30.0, X - 90.0, -8.0),
     (X - 90.0, -8.0, X, 0.0),
     (X, 0.0, X + 90.0, 6.0),
@@ -172,6 +176,10 @@ static TRAILS: [(f64, f64, f64, f64); 10] = [
     (X + 90.0, 6.0, X + 100.0, -86.0),
     (X + 190.0, -6.0, X + 205.0, 88.0),
     (X + 290.0, 14.0, X + 300.0, 42.0),
+    // To the canyon, and to each of the two seats.
+    (X - 74.0, -5.5, X - 70.0, 18.0),
+    (X + 50.0, 3.4, X + 50.0, 41.0),
+    (X + 150.0, -1.2, X + 150.0, 41.0),
 ];
 
 /// Where the ground breathes, each a step off a trail.
@@ -220,7 +228,7 @@ static LEDGES: [Ledge; 1] = [Ledge {
     high: 6.0,
 }];
 
-static MOMENTS: [Moment; 23] = [
+static MOMENTS: [Moment; 25] = [
     // What somebody left on the ledge. Only a rope gets there.
     Moment {
         act: "Open the case",
@@ -516,7 +524,26 @@ static MOMENTS: [Moment; 23] = [
         shown: "label",
         ..moment("label", Kind::Secret, at(3.4, -1.6))
     },
+    // Voices that carry: see `voices.rt`.
+    Moment {
+        range: 62.0,
+        when: &[When::Hiker, When::Did("late-echo", 1.0)],
+        says: "Your own words come back from the far wall once more, long after you had finished with them. They have had time to think about it, and they are not so sure.",
+        wobble: "we would have gone with something shorter",
+        hint: "Say something in the Long Echo. Then say nothing at all, for longer than is comfortable.",
+        shown: "echo-wall",
+        ..moment("late-echo", Kind::Secret, at(-70.0, 80.0))
+    },
+    Moment {
+        range: 53.0,
+        when: &[When::Hiker, When::Did("left-kind", 1.0)],
+        says: "You say it quietly, to nobody. It goes across, and sits down in the other seat, and waits. It will still be there when somebody comes. You will not find out who. They will not find out, either.",
+        hint: "Leave something kind in the Whisper Bowl, on a day when nobody is there to hear it.",
+        shown: "whisper-seat",
+        ..moment("left-kind", Kind::Secret, BOWL)
+    },
 ];
+const BOWL: Pt = at(100.0, 44.0);
 const PUPIL: Pt = at(188.0, 116.0);
 const FACES: Pt = at(224.0, 110.0);
 const OLDEST: Pt = at(118.0, -114.0);
@@ -547,6 +574,11 @@ pub fn things() -> Vec<Thing> {
         out.push(pipe);
     }
     out.extend(seats().into_iter().map(|at| thing("hollow", at, 0.0)));
+    // Two stone dishes, face to face. People stand close, and speak into one.
+    for (seat, turn, back) in SEATS.iter().zip([(0.0, -1.6), (PI, 1.6)]).map(|(seat, (turn, back))| (seat, turn, back)) {
+        out.push(Thing { turn, ..thing("whisper-seat", Pt { x: seat.x + back, z: seat.z }, 0.8) });
+    }
+    out.extend(canyon());
     let (keep, roads) = (keep(), roads(Site::Umbra, &WORLD));
     let mut grow = |seed: u32, kind: &'static str, count: u32, over: Area, wide: f64, sizes: (f64, f64)| {
         let grown = scatter(&Scatter { seed, kind, count, over, wide, sizes }, &TRAILS, &keep, 3.6);
@@ -564,10 +596,30 @@ pub fn things() -> Vec<Thing> {
     out
 }
 
+/// The walls of the Long Echo: buttresses on both sides, and across the far end.
+fn canyon() -> Vec<Thing> {
+    let wall = |i: i32, x: f64, z: f64| {
+        let size = 0.92 + 0.05 * f64::from((i * 7) % 5);
+        Thing { size, turn: f64::from(i) * 2.1, ..thing("echo-wall", Pt { x: WALL.x + x, z }, 3.4) }
+    };
+    let long = WALL.z + 1.0 - MOUTH.z;
+    let sides = (0..19i32).flat_map(|i| {
+        let z = MOUTH.z + long * f64::from(i) / 18.0;
+        // It is not quite straight, as if it had been listening to somebody on one side.
+        let sway = 0.7 * (f64::from(i) * 1.3).sin();
+        [wall(2 * i, -10.2 + sway, z), wall(2 * i + 1, 10.2 + sway, z + 1.5)]
+    });
+    sides.chain((0..4i32).map(|i| wall(40 + i, -8.4 + 5.6 * f64::from(i), WALL.z + 4.2))).collect()
+}
+
 /// Where nothing may grow: every place somebody has to stand, and the whole
 /// of the Concert Ground.
 fn keep() -> Vec<Pt> {
     let mut out = vec![CAMP, at(0.0, -6.0), OVERLOOK, at(518.0, -66.0)];
+    out.extend(SEATS);
+    out.extend(canyon().iter().map(|wall| wall.at));
+    // The floor of the canyon, and a clear view from its mouth.
+    out.extend((0..28).flat_map(|step| [-4.0, 0.0, 4.0].map(|x| Pt { x: WALL.x + x, z: MOUTH.z - 6.0 + 4.6 * f64::from(step) })));
     out.extend(VENTS);
     // The pond by the ring, and the view across it to the giant.
     out.extend((0..8).flat_map(|step| (0..4).map(move |row| at(6.0 + 6.0 * f64::from(step), -26.0 + 7.0 * f64::from(row)))));

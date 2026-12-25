@@ -81,6 +81,8 @@ The same pull squeezes the ground, and it **breathes**: vents blow out good air 
 | 9 | **The Deaf Pool** | Water so still that a sound draws the whole ceiling in it |
 | 10 | **The Overlook** | The highest point, for the galaxy. Hither's ring is here |
 
+**The Long Echo** is 120 meters deep, south of the trail to the Organ, with a vent at its mouth. Sound runs at 34 meters a second here, slow enough to watch, so a shout from the mouth is back in seven seconds. Whoever then says nothing for half a minute hears it once more, with a question mark. **The Whisper Bowl** is two stone dishes, face to face. You stand close and speak into one. If nobody is at the other, the whisper waits there for the next person who comes, for days if it has to. Nobody is told who left it.
+
 ## Packing, and what to bring home
 
 A lamp for the light half, and nothing that rattles, except one thing that does: a tin cup is the best torch on Umbra.

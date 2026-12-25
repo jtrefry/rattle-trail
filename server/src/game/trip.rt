@@ -646,6 +646,7 @@ impl Game {
             acts.extend(self.hose_act(player));
             acts.extend(self.company_act(player));
             acts.extend(site.acts(self, player.key));
+            acts.extend(self.voice_acts(player));
         }
         let acts: Vec<String> = acts
             .iter()
@@ -704,6 +705,7 @@ impl Game {
             if self.player(key).map_or(false, |player| of(player.b.at).far.is_some()) {
                 self.follow_requests(key);
                 self.breathe(key);
+                self.follow_voices(key);
             }
             self.follow_moments(key);
         }
@@ -713,7 +715,7 @@ impl Game {
     pub fn play_with(&mut self, key: Key, what: &str, value: f64) {
         let Some(player) = self.player(key).filter(|player| player.about() && value.is_finite()) else { return };
         let site = of(player.b.at).site();
-        if self.leave_lasting(key, what, value) {
+        if self.leave_lasting(key, what, value) || self.flash(key, what) {
             return;
         }
         if what.starts_with("ledge-") {
