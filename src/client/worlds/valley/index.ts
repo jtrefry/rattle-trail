@@ -133,6 +133,34 @@ function crystal() {
   return one;
 }
 
+/** One deer. Its walk is always the same, to the step. */
+function deer(ground: Ground) {
+  const one=new THREE.Group(), coat=matte(0x9c6b41), pale=matte(0xe8d9bd);
+  put(one,new THREE.SphereGeometry(.3,14,10),coat,0,.95,0).scale.set(.8,.85,1.7);
+  put(one,new THREE.CylinderGeometry(.09,.15,.6,9),coat,0,1.28,.5).rotation.x=.55;
+  const head=put(one,new THREE.SphereGeometry(.13,12,9),coat,0,1.58,.72);
+  head.scale.set(.8,.85,1.5);
+  for (const x of [-.12,.12]) put(one,new THREE.ConeGeometry(.05,.2,6),coat,x,1.74,.62).rotation.z=-x*7;
+  put(one,new THREE.SphereGeometry(.08,8,6),pale,0,1.05,-.52);
+  const legs=[[-.14,.34],[.14,.34],[-.14,-.32],[.14,-.32]].map(([x,z])=>{
+    const leg=new THREE.Group();
+    put(leg,new THREE.CylinderGeometry(.045,.03,.85,6),coat,0,-.42,0);
+    leg.position.set(x!,.85,z!);
+    one.add(leg);
+    return leg;
+  });
+  const stops: [x: number, z: number][]=[[96.4,20],[95.4,37],[99.4,60]];
+  return {one,walk() {
+    // Four minutes there and back, by the clock, so that everybody sees the same.
+    const turn=Date.now()/240000%1, way=turn<.5 ? turn*4 : 4-turn*4, i=Math.min(1,Math.floor(way));
+    // It stops at the same place each time, and looks at nothing.
+    const part=Math.min(1,(way-i)*1.12), [ax,az]=stops[i]!, [bx,bz]=stops[i+1]!, x=ax+(bx-ax)*part, z=az+(bz-az)*part;
+    one.position.set(x,ground(x,z),z);
+    one.rotation.y=Math.atan2(bx-ax,bz-az)+(turn<.5 ? 0 : Math.PI);
+    legs.forEach((leg,k)=>{ leg.rotation.x=part<1 ? .35*Math.sin(way*150+(k%3 ? Math.PI : 0)) : 0; });
+  }};
+}
+
 /** Everything here, where it stands. The mines are far to the west, so one of these is only drawn when its own place is. */
 export function valleyProps(surface: THREE.Object3D,scene: THREE.Scene,ground: Ground) {
   const stand=(parent: THREE.Object3D,object: THREE.Object3D,x: number,z: number,turn=0,lift=0)=>{
@@ -147,7 +175,9 @@ export function valleyProps(surface: THREE.Object3D,scene: THREE.Scene,ground: G
   stand(surface,nest(),70,53.6);
   stand(surface,deadBush(),-61,17);
   stand(surface,mailbox(),54.8,47.4,.5);
-  stand(surface,lump5(),40.9,18.9);
+  stand(surface,numberedStone(),40.9,18.9);
+  const {one: animal,walk}=deer(ground);
+  surface.add(animal);
   const below=[
     stand(scene,canteen(),-459.3,36.3),
     stand(scene,sign(),-430,-78.4),
@@ -155,11 +185,15 @@ export function valleyProps(surface: THREE.Object3D,scene: THREE.Scene,ground: G
     stand(scene,crystal(),-734.6,37.4),
   ];
   /** Call for each frame. */
-  return (x: number,z: number)=>{ for (const one of below) one.visible=Math.hypot(one.position.x-x,one.position.z-z)<45; };
+  return (x: number,z: number)=>{
+    animal.visible=x>-150;
+    if (animal.visible) walk();
+    for (const one of below) one.visible=Math.hypot(one.position.x-x,one.position.z-z)<45;
+  };
 }
 
 /** The stone with a number under it. */
-function lump5() {
+function numberedStone() {
   const one=new THREE.Group();
   put(one,lump(.3,55,.2),matte(0x7d8583),0,.1,0).scale.y=.6;
   return one;

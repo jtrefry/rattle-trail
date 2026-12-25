@@ -5,6 +5,8 @@
 //! story, a secret, something that grows only there. A world lists them, and
 //! these rules decide when one happens.
 
+use json::{FromJson, ToJson};
+
 use super::goods::find_by;
 use super::ground::Role;
 use super::legend::{is_night, pay, Pay};
@@ -93,6 +95,10 @@ pub enum When {
     AirUnder(f64),
     /// They have come through this many times.
     Visits(f64),
+    /// The stone rings are open on this server.
+    Open,
+    /// Somebody else has left their name in this world.
+    Signed,
 }
 
 #[derive(Clone, Copy)]
@@ -108,6 +114,8 @@ pub enum Gives {
     Air(f64),
     /// Somewhere else in the same world.
     Way(Pt),
+    /// A place for their name, for everybody after them to see.
+    Signature,
 }
 
 /// The plainest moment, for a world to change what it needs to.
@@ -136,6 +144,18 @@ pub struct Scene {
     pub start: f64,
     pub until: f64,
 }
+
+/// A name that somebody left in a world.
+#[derive(Clone, FromJson, ToJson)]
+pub struct Signature {
+    pub world: String,
+    /// The account that left it, which nobody is shown.
+    pub from: String,
+    pub name: String,
+}
+
+/// Signatures in every world together. The oldest goes first.
+const MOST_SIGNED: usize = 50;
 
 /// A moment that a player is staying for.
 #[derive(Clone)]
@@ -231,6 +251,8 @@ impl Game {
             },
             When::AirUnder(least) => player.trip.as_ref().map_or(false, |trip| trip.air < least),
             When::Visits(count) => player.run.visits.get(world.id).copied().unwrap_or(0.0) >= count,
+            When::Open => self.rings_open,
+            When::Signed => self.signatures.iter().any(|one| one.world == world.id && one.from != player.account),
         }
     }
 
@@ -292,6 +314,21 @@ impl Game {
         self.follow_moments(key);
     }
 
+    pub fn load_signatures(&mut self) {
+        self.signatures = self.store.get("signatures").unwrap_or_default();
+    }
+
+    fn sign(&mut self, key: Key, world: &World) {
+        let Some(player) = self.player(key) else { return };
+        let one = Signature { world: world.id.to_owned(), from: player.account.clone(), name: player.name.clone() };
+        self.signatures.retain(|other| other.world != one.world || other.from != one.from);
+        self.signatures.push(one);
+        let extra = self.signatures.len().saturating_sub(MOST_SIGNED);
+        self.signatures = self.signatures.split_off(extra.min(self.signatures.len()));
+        let signatures = self.signatures.clone();
+        self.store.put("signatures", &signatures);
+    }
+
     fn happen(&mut self, key: Key, world: &'static World, moment: &'static Moment) {
         let now = self.now;
         let spot = self.spot_of(world, moment);
@@ -324,6 +361,7 @@ impl Game {
                     player.b.moved_at = Some(now);
                 }
             }
+            Gives::Signature => self.sign(key, world),
             Gives::Item(_) | Gives::Nothing => {}
         }
         if first {
@@ -447,6 +485,7 @@ mod tests {
         if let Gives::Ingredient(id) = moment.gives {
             player.run.steeped.retain(|other| other != id);
         }
+        let (mut signed, mut held) = (false, None);
         for when in moment.when {
             match *when {
                 When::Lit => player.lit = true,
@@ -459,6 +498,12 @@ mod tests {
                 }
                 When::Vial(tonic) => player.run.tonics.push(tonic.to_owned()),
                 When::Carrying(id) => player.run.bundle.push(id),
+                When::Signed => {
+                    signed = true;
+                }
+                When::Holding(finish) => {
+                    held = Some(finish);
+                }
                 When::AirUnder(least) => player.trip.as_mut().unwrap().air = least - 1.0,
                 When::Visits(count) => {
                     player.run.visits.insert(world.id.to_owned(), count);
@@ -466,7 +511,42 @@ mod tests {
                 _ => {}
             }
         }
+        if let Some(finish) = held {
+            // It takes a snake of this world, so there must be one.
+            let land = world.site().unwrap().land();
+            let den = land.dens.iter().find(|den| world.finish_at(den.at) == finish).unwrap();
+            let snake = SnakeRef::Wild(game.stir(1, den));
+            game.player_mut(1).unwrap().carry = Some(snake);
+            let body = game.body_mut(snake).unwrap();
+            body.carried_by = Some(1);
+            // The days fly by in this test, and the snake must not notice.
+            body.held_at = f64::INFINITY;
+            body.flash_at = f64::INFINITY;
+        }
+        if signed {
+            game.signatures.push(Signature { world: world.id.to_owned(), from: "bb".to_owned(), name: "Bee".to_owned() });
+        }
         game
+    }
+
+    #[test]
+    fn a_name_left_behind_is_there_for_the_next_one_and_after_a_restart() {
+        let world = crate::game::worlds::named("hall").unwrap();
+        let mut game = somebody(world, &world.moments[0]);
+        for _ in 0..3 {
+            game.sign(1, world);
+        }
+        game.signatures.clear();
+        game.load_signatures();
+        assert_eq!(game.signatures.len(), 1);
+        let last = world.moments.iter().find(|moment| moment.id == "last-one").unwrap();
+        // Not for whoever left it, but for anybody else.
+        let spot = game.spot_of(world, last);
+        let me = game.player(1).unwrap();
+        assert!(!game.holds_now(me, world, last, spot, When::Signed));
+        game.player_mut(1).unwrap().account = "bb".to_owned();
+        let other = game.player(1).unwrap();
+        assert!(game.holds_now(other, world, last, spot, When::Signed));
     }
 
     #[test]
@@ -474,12 +554,6 @@ mod tests {
         for world in WORLDS {
             for moment in world.moments {
                 let name = moment.name_in(world);
-                if let Some(finish) = moment.when.iter().find_map(|when| if let When::Holding(finish) = when { Some(finish) } else { None }) {
-                    // It takes a snake of this world, so there must be one.
-                    let far = world.far.unwrap();
-                    assert!(far.dens.iter().any(|den| world.finish_at(den.at) == *finish), "{name}: no {finish}");
-                    continue;
-                }
                 let mut game = somebody(world, moment);
                 let mut day = 0;
                 let happened = loop {
@@ -504,7 +578,8 @@ mod tests {
                     if !game.ready(game.player(1).unwrap(), world, moment) {
                         continue;
                     }
-                    game.act_on(1, moment.id);
+                    // As the page asks for it, and not as this file would.
+                    game.message(1, &json::from_str(&format!("{{\"type\":\"act\",\"id\":\"{}\"}}", moment.id)).unwrap());
                     for _ in 0..(moment.hold * 2.0) as u32 + 2 {
                         game.follow_moments(1);
                         game.now += 500.0;
@@ -516,6 +591,19 @@ mod tests {
                 };
                 assert!(happened, "{name} can never happen");
             }
+        }
+    }
+
+    /// A server without the far worlds has nothing in it that needs them.
+    #[test]
+    fn a_closed_ring_does_not_hum() {
+        let ring = crate::game::worlds::valley::WORLD.moments.iter().find(|moment| moment.id == "ring-hum").unwrap();
+        for open in [true, false] {
+            let mut game = somebody(&crate::game::worlds::valley::WORLD, ring);
+            game.rings_open = open;
+            game.now = 24.0 * 60_000.0 * 0.8;
+            game.player_mut(1).unwrap().b.at = crate::game::worlds::valley::RING;
+            assert_eq!(game.ready(game.player(1).unwrap(), &crate::game::worlds::valley::WORLD, ring), open);
         }
     }
 

@@ -279,6 +279,7 @@ $("map-btn").onclick = () => {
   if (you.there) {
     const realm = world!.realm();
     if (!realm) return notice("The map is still being drawn");
+    if (realm.loops) return notice("There is no map of this place");
     const yaw = world!.yaw();
     $("field-notes").hidden=true;
     drawRealm($("chart"),realm,you,id=>far.reached.has(id) || legend.places().includes(id),(ctx,x,z)=>drawPlayer(ctx,x,z,yaw));
@@ -973,6 +974,7 @@ function applyView(data: View) {
   $("stamina").hidden=!hiker || Boolean(you.cellar);
   $("progress").parentElement!.hidden=Boolean(you.cellar || you.there);
   for(const id of ["guide","views","map-btn","hint"] as const) $(id).hidden=Boolean(you.cellar);
+  if (world.realm()?.loops) $("map-btn").hidden=true;
   $("objective").textContent = you.cellar ? "Basement · Choose an exit" : mine ? mine.name+(you.drill ? " · Practice" : "") : you.there ? world.realm()?.name ?? "Somewhere else" : you.drill ? "Practice" : hiker ? "East crossing" : "Western diamondback";
   if (hiker) $("stats-row").textContent = `${you.bites}/3 bites　 ${you.score} pts　 ${you.total} total`;
   $("honors").hidden=!you.honors?.length;

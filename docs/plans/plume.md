@@ -1,6 +1,6 @@
 # Plume, where the air is an ocean
 
-Status: a proposal. Nothing here is built, and names can change. It follows [the universe](universe.md) and [the big picture](big-picture.md).
+Status: the first version is built, and [what is in it](#what-is-built) is below. The rest is still a proposal, and names can change. It follows [the universe](universe.md) and [the big picture](big-picture.md).
 
 ![Side view of Plume: a dark fog floor, giant trunks rising through three layers of forest, and open sky where great slow animals swim.](../images/maps/plume.svg)
 
@@ -102,3 +102,21 @@ Pale green, and the bubbles in it go down. **Side effect:** for ten seconds, you
 ## What it sends home
 
 A seed on a long thread, which drifts over the valley and never quite lands. And on still mornings, for anyone who has been there, dust in a sunbeam looks different.
+
+## What is built
+
+The first version, in `server/src/game/worlds/plume.rt` and `src/client/worlds/plume/`.
+
+- **The breath.** The forest breathes four times in each day of 23 minutes, so a visitor sees the fog come and go in one trip. As it breathes out, warm wind climbs and the foul fog climbs after it. As it breathes in, clean air comes down and fills the breath-pods, the highest first.
+- **The roads.** The great roots stand above the fog. The ground near one is always clear: at least 7 meters to each side, and up to 22. Nothing in a pack helps in the fog itself.
+- **Places.** The Snowfields, the Hollow Trunk, Lantern Shelf, the Slow Fall, and Topmost, with Umbra's ring.
+- **Living things.** Drifters and Snowherds, in three steps each. Flit the Skipper comes with the six finds.
+- **Rattlesnakes.** Wide, flat, and green, and one very old one with a garden on it.
+- **The story.** Five pieces, and an ending beside the tallest tree. There are five secrets, and one thing that somebody left behind.
+- **For the pot.** Cloud water, a singing seed, and glider venom.
+
+**Chosen, or left for later:**
+
+- The plan has air that can be breathed above the fog. Here, clear air uses a tank at the plain rate and fog at twice that, as on every other world.
+- The wind carries you only where the story and one secret say so. Gliding from branch to branch needs rules that do not exist yet, and so does a higher jump.
+- Rain Lake, the Reef, the Nursery, the Crossing, and thieving Skippers are not built.
