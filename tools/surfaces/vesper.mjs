@@ -131,7 +131,7 @@ export default {
   "sail-share":{size:[1152,768],good:.74,scans:{leaf:"LeafSet018@2k"},paint:`${SAIL}
     vec4 paint(vec2 at){
       vec2 p=sail(at),v=veins(p);float age=cloudy(at*vec2(1.5,1.),vec2(9.),3.);
-      float share=pow(thin(p),2.9)*(.8+.4*age)+.008+.07*rise(.55,.85,age);
+      float share=pow(thin(p),4.6)*(.35+1.3*age);
       return vec4(vec3(clamp(share*(1.-.85*v.x)*(1.-.7*v.y),0.,1.)),1.);}`},
 
   // Small plants, black as the sails are, and what flowers in the dusk.

@@ -11,12 +11,14 @@ import type { Now, Painter, Stage } from "../painter.ts";
 import { lump, matte, put, venomCup } from "../props.ts";
 import { AIR, HEAVEN } from "../haze.ts";
 import { clouds, pool, ranges, SHEER } from "../vista.ts";
+import { breathBell, hour, wildBell } from "./bells.ts";
 import { drift } from "./drift.ts";
 import { finds } from "./finds.ts";
 import { blankStone, cover, ice, iceTree, kite, redRock, stone } from "./land.ts";
 import { faceOf, light, lightHigh, starry, sunny, sunWay } from "./light.ts";
-import { breathBell, embers, pacer, shadeling } from "./life.ts";
+import { embers, pacer, shadeling } from "./life.ts";
 import { pose, sailTree } from "./sails.ts";
+import { dent, FINE, polish, seated, seats } from "./seats.ts";
 
 /** The server's middle of Vesper. */
 const X=6000;
@@ -38,7 +40,7 @@ function height(x: number,z: number) {
   // The steps of the Sunstair, too even to be natural.
   const stair=Math.max(0,STEPS-Math.floor(away/STEP_WIDE));
   const calm=rise(5,16,Math.hypot(east,z))*rise(12,24,away)*(1-rise(30,40,46-Math.hypot(x-ICE.x,z-ICE.z)))*rise(1.1,2,Math.hypot((x-LAKE.x)/31,(z-LAKE.z)/11.5));
-  return (dunes+roll)*calm*(1-water)-.6*water+stair*.85-.2*glassy(x,z);
+  return (dunes+roll)*calm*(1-water)-.6*water+stair*.85-.2*glassy(x,z)+dent(x,z);
 }
 
 /** Sail Wood, from 0 beyond it to 1 among the trees. */
@@ -50,6 +52,7 @@ export const vesper: Painter={
   ground:{
     layers:[{picture:"vesper-sand",size:3.6,deep:.8},{picture:"vesper-crust",size:3.1},{picture:"vesper-litter",size:2.3,deep:1.2},{picture:"vesper-frost",size:3.3}],
     trail:{picture:"vesper-trail",size:2.7},
+    fine:[FINE],
     shares(x,z,steep,share) {
       const east=x-X+22*noise(x/30,z/30), mild=rise(-300,-170,east)*(1-rise(120,230,east)), trees=wood(x,z), rough=noise(x/5.3,z/5.3)+.5*noise(x/1.9,z/1.9);
       // Sand gathers where it is flat, and leaves lie wherever a tree has dropped them.
@@ -57,15 +60,21 @@ export const vesper: Painter={
       share[2]=1.5*mild*(trees*rise(-.7,.35,rough)+.8*rise(.35,.8,noise(x/17-9,z/17)+.3*rough));
       share[3]=1.6*rise(90,240,east+38*rough)+2*glassy(x,z);
       share[0]=.25+.75*(1-mild)*(1-rise(110,230,east));
+      // Bare and trampled, where so many have sat.
+      const bare=.86*seated(x,z);
+      for (let i=0;i<4;i++) share[i]!*=1-bare;
+      share[0]+=1.4*bare;
     },
   },
   // The pictures have their own colors. This is what the place does to them.
   soil(x,z,color) {
     const east=x-X+22*noise(x/30,z/30), away=Math.hypot(x-STAIR.x,z-STAIR.z), water=wet(x,z), ice=glassy(x,z);
-    color.setScalar(.86).lerp(WARM,rise(110,330,-east));
+    // Under the trees the ground is old leaves, gone pale.
+    color.setScalar(.86+.62*wood(x,z)).lerp(WARM,rise(110,330,-east));
     if (away<STEPS*STEP_WIDE) color.setHex(away%STEP_WIDE<.22 ? 0x6b4030 : 0xe09a70);
     if (water) color.lerp(MUD,rise(-.05,.3,water));
     if (ice) color.lerp(GLASS,ice);
+    polish(x,z,color);
   },
   trail:0xc9a987,
   // From the cold side to the hot one, always.
@@ -73,26 +82,14 @@ export const vesper: Painter={
   light:now=>light(now,X),
   ledges:{"high-shelf":{shape:"mesa",layers:[0x80503f,0xa06a53,0x8a5644,0xb98a6c,0x6e463b],thick:.62,top:0xc79e80}},
   models:{
-    "sail-tree":[sailTree(1),sailTree(2),sailTree(3),sailTree(4)],
-    bell:()=>bell(.26),
+    "sail-tree":[sailTree(1),sailTree(2),sailTree(3)],
+    bell:wildBell,
     kite,
     stone:[stone(1),stone(2),stone(3)],
     "red-rock":[redRock(1),redRock(2),redRock(3),redRock(4)],
     ice:[ice(1),ice(2),ice(3)],
     "ice-tree":[iceTree(1),iceTree(2)],
-    seats() {
-      const one=new THREE.Group(), dent=matte(0x3f2f2c);
-      for (let row=0;row<5;row++) for (let k=0;k<9;k++) {
-        const seat=put(one,new THREE.CircleGeometry(.3,11),dent,-1.6+.85*row,.06,(k-4)*.8+.2*(row%2));
-        seat.rotation.x=-Math.PI/2;
-        seat.castShadow=false;
-        const rim=put(one,new THREE.TorusGeometry(.31,.05,4,11),matte(0x8a6a55),seat.position.x,.05,seat.position.z);
-        rim.rotation.x=Math.PI/2;
-        rim.castShadow=false;
-      }
-      put(one,new THREE.SphereGeometry(.07,9,7),matte(0xf1e6d4),-1.6,.1,0);
-      return one;
-    },
+    seats,
     tied() {
       const one=new THREE.Group();
       put(one,lump(.5,22),matte(0x57505e),0,.2,0);
@@ -153,7 +150,7 @@ export const vesper: Painter={
     cup:venomCup,
   },
   cover:cover(X,wet,glassy,wood),
-  source:()=>breathBell(bell(.42)),
+  source:breathBell,
   creatures:{pacer,embers},
   companions:{shadeling},
   finds,
@@ -164,16 +161,6 @@ export const vesper: Painter={
   },
   build,
 };
-
-function bell(radius: number) {
-  const one=new THREE.Group();
-  put(one,new THREE.CylinderGeometry(.02,.04,radius*1.5,6),matte(0x4d3a45),0,radius*.7,0);
-  const glass=put(one,new THREE.SphereGeometry(radius,16,11),matte(0x9fe8da,{roughness:.12,transparent:true,opacity:.5,emissive:0x2c8f86,emissiveIntensity:.45}),0,radius*1.75,0);
-  glass.scale.y=.88;
-  glass.name="glass";
-  put(one,new THREE.SphereGeometry(radius*.2,8,6),matte(0xffe2a8,{emissive:0xffb656,emissiveIntensity:1}),0,radius*1.65,0);
-  return one;
-}
 
 function deckchair(way: number) {
   const chair=new THREE.Group(), wood=matte(0x9a6b42);
@@ -245,6 +232,7 @@ function build(stage: Stage) {
   const marks=chalk(stage,"chalk");
   return (now: Now)=>{
     marks(now);
+    hour.value=now.there.phase;
     const meters=sunny(now,X);
     // It is 12 meters from edge to middle and 140 away: about as wide as five of ours. It looks back at the middle, wherever the sky is.
     sunWay(meters,disc.position).multiplyScalar(139);

@@ -10,14 +10,14 @@
 
 pub mod pages;
 
-use super::{Air, Area, Creature, Den, Door, Far, Place, Ring, Site, Walls, World};
+use super::{near_line, Air, Area, Creature, Den, Door, Far, Mulberry, Place, Ring, Site, Walls, World};
 use crate::game::goods::{find, Place as Where, Set};
 use crate::game::land::{scatter, thing, Scatter, Thing};
 use crate::game::lasting::{sort, Sort, Spots};
 use crate::game::moments::{moment, At, Gives, Kind, Moment, When};
 use crate::game::outdoors::{Ledge, Outdoors};
 use crate::game::rides::{in_the_way, roads, Gift, Ride};
-use crate::game::util::{pt, Pt};
+use crate::game::util::{dist, pt, Pt};
 use std::f64::consts::{PI, TAU};
 
 /// Its middle, far from every other world. West is toward the sun.
@@ -447,7 +447,7 @@ pub fn things() -> Vec<Thing> {
         let grown = scatter(&Scatter { seed, kind, count, over, wide, sizes }, &TRAILS, &keep, 4.0);
         out.extend(grown.into_iter().filter(|thing| !in_the_way(&roads, thing)));
     };
-    grow(11, "sail-tree", 190, Area::around(WOOD, 50.0, 42.0), 0.45, (0.8, 1.45));
+    grow(11, "sail-tree", 170, Area::around(at(-106.0, 45.0), 46.0, 42.0), 0.45, (0.8, 1.45));
     grow(12, "sail-tree", 60, Area::around(CAMP, 190.0, 200.0), 0.45, (0.6, 1.1));
     grow(13, "bell", 150, Area::around(HOLLOW, 24.0, 18.0), 0.0, (0.5, 1.2));
     grow(14, "bell", 60, Area::around(CAMP, 230.0, 60.0), 0.0, (0.4, 0.8));
@@ -457,6 +457,32 @@ pub fn things() -> Vec<Thing> {
     grow(18, "ice-tree", 70, Area::around(at(190.0, -80.0), 60.0, 50.0), 0.4, (0.7, 1.4));
     grow(20, "ice-tree", 60, Area::around(at(400.0, 0.0), 200.0, 200.0), 0.4, (0.7, 1.6));
     grow(19, "ice", 230, Area::around(at(450.0, 0.0), 165.0, 215.0), 0.9, (0.6, 2.2));
+    out.extend(wall(&keep).into_iter().filter(|thing| !in_the_way(&roads, thing)));
+    out
+}
+
+/// The edge of Sail Wood that looks at the camp. Leaves that all want the
+/// same light grow side by side, so three rows of them stand there, each in
+/// front of the gaps in the next. Young ones stand between the old trunks and
+/// close what is left. From the dark side all of it is one black wall.
+fn wall(keep: &[Pt]) -> Vec<Thing> {
+    let mut roll = Mulberry { state: 21 };
+    let mut out = Vec::new();
+    for (deep, small) in [(0.0, false), (0.5, true), (1.0, false), (1.5, true), (2.0, false)] {
+        for tree in 0..19u32 {
+            let aside = if deep == 1.0 || deep == 0.5 { 2.3 } else { 0.0 };
+            let z = 9.0 + 4.6 * f64::from(tree) + aside + 1.1 * (roll.next() - 0.5);
+            // It bends away toward the sun at its far end.
+            let bend = (z - 20.0).max(0.0);
+            let spot = at(-58.5 - 0.0035 * bend * bend - 4.4 * deep + 1.4 * (roll.next() - 0.5), z);
+            let size = if small { 0.45 + 0.2 * roll.next() } else { 1.0 + 0.45 * roll.next() };
+            let turn = roll.next() * TAU;
+            let open = !near_line(&TRAILS, spot.x, spot.z, 4.4) && keep.iter().all(|one| dist(*one, spot) > 3.4);
+            if open {
+                out.push(Thing { size, turn, ..thing("sail-tree", spot, 0.45 * size) });
+            }
+        }
+    }
     out
 }
 

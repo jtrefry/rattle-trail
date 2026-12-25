@@ -6,7 +6,8 @@
 import { overHole } from "../ledge.ts";
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { hills, noise, rise } from "../painter.ts";
+import { hills, noise, rise, phone } from "../painter.ts";
+export { phone };
 import type { Now, Stage } from "../painter.ts";
 import { grain, weld } from "../props.ts";
 import { swept, X } from "./crack.ts";
@@ -153,8 +154,6 @@ function located(material: THREE.MeshStandardMaterial,uniforms: Record<string, {
 
 // ---- The snow ----
 
-/** Phones draw less. */
-export const phone=typeof matchMedia==="function" && matchMedia("(pointer:coarse)").matches;
 
 /** The same squares as the ground in `far.ts`, so that the two fit exactly. */
 const REACH=102, CELL=1.5, STEP=12;

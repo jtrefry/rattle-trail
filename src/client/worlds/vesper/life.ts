@@ -4,22 +4,8 @@
 // Everything alive on Vesper that is not a snake.
 import * as THREE from "three";
 import { noise, rise, speck } from "../painter.ts";
-import type { Companion, Creature, Source } from "../painter.ts";
+import type { Companion, Creature } from "../painter.ts";
 import { foliage, limb, lump, matte, painted, put } from "../props.ts";
-
-/** A bell that swells with air when the light passes, and folds once it is empty. */
-export function breathBell(object: THREE.Object3D): Source {
-  const glass=object.getObjectByName("glass")!, high=glass.position.y;
-  let size=1, was: boolean | null=null;
-  return {object,show(full,{dt,time}) {
-    if (was===null) size=full ? 1 : .42;
-    was=full;
-    size+=((full ? 1 : .42)-size)*Math.min(1,dt*1.5);
-    const breath=size*(1+(full ? .035*Math.sin(time*1.6+object.position.x) : 0));
-    glass.scale.set(breath,breath*.88,breath);
-    glass.position.y=high*(.72+.28*size);
-  }};
-}
 
 /** A walking tent with six legs and no hurry at all. */
 export function pacer(): Creature {

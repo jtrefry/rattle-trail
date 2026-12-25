@@ -13,8 +13,8 @@ import type { There, View, You } from "../../src/client/api.ts";
 import { underfoot } from "../../src/client/worlds/painter.ts";
 import { holding } from "../../src/client/worlds/surfaces.ts";
 
-/** Where the camera stands: `yaw` in degrees from north by way of east, `pitch` upward, and `up` above the ground. */
-export interface Look { x: number; z: number; yaw?: number; pitch?: number; up?: number; phase?: number; dials?: number[]; time?: number; fov?: number; there?: Partial<There>; snakes?: Partial<View["snakes"][number]>[] }
+/** Where somebody stands and looks: `yaw` in degrees from north by way of east, `pitch` upward, and `up` above the ground. The camera is `back` meters behind them: 0 for their own eyes, about 4 to follow, and 16 from high above. */
+export interface Look { x: number; z: number; yaw?: number; pitch?: number; up?: number; back?: number; phase?: number; dials?: number[]; time?: number; fov?: number; there?: Partial<There>; snakes?: Partial<View["snakes"][number]>[] }
 
 /** A snake that lies coiled on the ground. A giant has a `size` in its look. `shade` is how pale the heat has made it, or, below zero, how dark the cold. */
 export interface Lying { look: Traits & { size?: number }; x: number; z: number; turn?: number; shade?: number }
@@ -56,15 +56,16 @@ const stage={
   },
   /** Draw one moment of it. Several frames, because the ground is laid a square at a time. */
   draw(id: string,look: Look,frames=1) {
-    const {x,z,yaw=0,pitch=0,up=1.62,time=9,fov=55,snakes=[]}=look, turn=THREE.MathUtils.degToRad(yaw), tilt=THREE.MathUtils.degToRad(pitch), now=there(id,look);
+    const {x,z,yaw=0,pitch=0,up=1.62,back=0,time=9,fov=55,snakes=[]}=look, turn=THREE.MathUtils.degToRad(yaw), tilt=THREE.MathUtils.degToRad(pitch), now=there(id,look);
     camera.fov=fov;
     camera.updateProjectionMatrix();
     for (let i=0;i<frames;i++) {
       far.enter(you(now,x,z));
       far.move(you(now,x,z),1/60);
       focus.set(x,(underfoot.height?.(x,z) ?? 0)+up,z);
-      camera.position.copy(focus);
-      camera.lookAt(way.set(Math.sin(turn)*Math.cos(tilt),Math.sin(tilt),-Math.cos(turn)*Math.cos(tilt)).add(focus));
+      way.set(Math.sin(turn)*Math.cos(tilt),Math.sin(tilt),-Math.cos(turn)*Math.cos(tilt));
+      camera.position.copy(focus).addScaledVector(way,-back);
+      camera.lookAt(way.add(focus));
       camera.updateMatrixWorld();
       sun.target.position.copy(focus);
       sun.target.updateMatrixWorld();

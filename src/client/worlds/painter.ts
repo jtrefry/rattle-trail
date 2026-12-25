@@ -280,6 +280,9 @@ export function hills(x: number, z: number, octaves=4): number {
   return sum;
 }
 
+/** Phones draw less. */
+export const phone=typeof matchMedia==="function" && matchMedia("(pointer:coarse)").matches;
+
 /** One number from 0 to 1 for a square of the ground. */
 export function speck(i: number, j: number): number {
   let n=Math.imul(i,374761393)+Math.imul(j,668265263);

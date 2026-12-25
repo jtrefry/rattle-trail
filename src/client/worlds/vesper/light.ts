@@ -71,7 +71,7 @@ export function light(now: Now,middle: number): Light {
     sky:LOOK.sky(meters),horizon:LOOK.horizon(meters),lee:LOOK.lee(meters),glow:LOOK.glow(meters),bounce:LOOK.bounce(meters),
     disc:sunWay(meters,at).toArray(),
     fill:LOOK.fill(meters),fillColor:LOOK.west(meters),fillFrom:[-1.1*rise(-120,40,meters),1,0],
-    haze:[24,138],mist:.6,
+    haze:[34,142],mist:.6,
     gloom:1-rise(-130,-15,meters),
   };
 }

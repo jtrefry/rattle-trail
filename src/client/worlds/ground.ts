@@ -37,7 +37,11 @@ export interface Ground {
   shares(x: number,z: number,steep: number,share: number[]): void;
   /** What a trail is made of. */
   trail: Layer;
+  /** Where the shape of the ground is finer than its squares, such as hollows and ruts. Everything there is still in `height`. */
+  fine?: readonly Fine[];
 }
+/** A part of the ground, with a point every `apart` meters. */
+export interface Fine { west: number; east: number; north: number; south: number; apart: number }
 
 /** A dark spot under something: how far it reaches, and how dark it is in the middle. */
 export interface Shade { x: number; z: number; wide: number; dark: number }
@@ -46,6 +50,8 @@ export interface Shade { x: number; z: number; wide: number; dark: number }
 export const TILE=48;
 /** Into how many parts the shares of its pictures divide, and its trails and shadows. */
 const SHARES=96, WEAR=192;
+/** How much of the light can be gone under many things together. Some of the sky is seen from everywhere. */
+const DARKEST=.58;
 /** How far those pictures reach over the edge of the square, in meters, so that no seam shows. */
 const OVER=1, ACROSS=TILE+2*OVER;
 
@@ -109,19 +115,44 @@ export function makeSoil(painter: Painter & { ground: Ground },cells: number,hol
         #include <color_fragment>`)
       .replace("#include <normal_fragment_maps>","normal=normalize(normal+mat3(viewMatrix)*leaning);")
       // Little of the sky is seen from under a plant either.
-      .replace("#include <lights_fragment_end>","#include <lights_fragment_end>\nreflectedLight.indirectDiffuse*=1.-.5*shaded;");
+      .replace("#include <lights_fragment_end>","#include <lights_fragment_end>\nreflectedLight.indirectDiffuse*=1.-.35*shaded;");
   };
+
+  /**
+   * The corners of one square: a grid of cells, and a finer grid in every cell
+   * that has more to show. Where a fine cell meets a plain one, its points lie
+   * on the straight edge between them, so there is no gap.
+   */
+  function grid(x0: number,z0: number) {
+    const side=TILE/cells, points: [x: number, y: number, z: number, step: number][]=[], faces: number[]=[];
+    const fineness=(i: number,j: number)=>i<0 || j<0 || i>=cells || j>=cells ? 0 : Math.max(0,...(ground.fine ?? []).filter(one=>one.west<x0+(i+1)*side && one.east>x0+i*side && one.north<z0+(j+1)*side && one.south>z0+j*side).map(one=>Math.ceil(side/one.apart)));
+    for (let j=0;j<=cells;j++) for (let i=0;i<=cells;i++) points.push([i*side,height(x0+i*side,z0+j*side),j*side,side]);
+    for (let j=0;j<cells;j++) for (let i=0;i<cells;i++) {
+      const parts=fineness(i,j), corner=j*(cells+1)+i, first=parts ? points.length : corner, wide=parts ? parts+1 : cells+1;
+      if (parts) for (let b=0;b<=parts;b++) for (let a=0;a<=parts;a++) {
+        const x=(i+a/parts)*side, z=(j+b/parts)*side, across=(b===0 && fineness(i,j-1)!==parts) || (b===parts && fineness(i,j+1)!==parts), down=(a===0 && fineness(i-1,j)!==parts) || (a===parts && fineness(i+1,j)!==parts);
+        const from=corner+(a===parts ? 1 : 0)+(b===parts ? cells+1 : 0), mix=(p: number,q: number,t: number)=>points[p]![1]*(1-t)+points[q]![1]*t;
+        points.push([x,across ? mix(from-(a===parts ? 1 : 0),from+(a===parts ? 0 : 1),a/parts) : down ? mix(from-(b===parts ? cells+1 : 0),from+(b===parts ? 0 : cells+1),b/parts) : height(x0+x,z0+z),z,side/parts]);
+      }
+      for (let b=0;b<(parts || 1);b++) for (let a=0;a<(parts || 1);a++) { const n=first+b*wide+a; faces.push(n,n+wide,n+1, n+wide,n+wide+1,n+1); }
+    }
+    const shape=new THREE.BufferGeometry();
+    shape.setAttribute("position",new THREE.Float32BufferAttribute(points.flatMap(([x,y,z])=>[x-TILE/2,y,z-TILE/2]),3));
+    shape.setAttribute("normal",new THREE.BufferAttribute(new Float32Array(3*points.length),3));
+    shape.setAttribute("uv",new THREE.Float32BufferAttribute(points.flatMap(([x,,z])=>[x/TILE,1-z/TILE]),2));
+    shape.setIndex(faces);
+    return {shape,steps:points.map(one=>one[3])};
+  }
 
   /** Build one square. `trails` and `shades` may be more than touch it. */
   function tile(i: number,j: number,trails: readonly (readonly [number, number, number, number])[],shades: readonly Shade[]) {
-    const x0=i*TILE, z0=j*TILE, shape=new THREE.PlaneGeometry(TILE,TILE,cells,cells).rotateX(-Math.PI/2);
+    const x0=i*TILE, z0=j*TILE, {shape,steps}=grid(x0,z0);
     bothWays(shape,cells);
     const at=shape.attributes.position!, normal=shape.attributes.normal!, side=TILE/cells, way=new THREE.Vector3(), slope=new Float32Array(at.count), tint=new Float32Array(3*at.count), color=new THREE.Color();
     for (let n=0;n<at.count;n++) {
-      const x=at.getX(n)+x0+TILE/2, z=at.getZ(n)+z0+TILE/2;
-      at.setY(n,height(x,z));
+      const x=at.getX(n)+x0+TILE/2, z=at.getZ(n)+z0+TILE/2, step=steps[n]!;
       // From the world and not from this square, so that no seam shows.
-      way.set(height(x-side,z)-height(x+side,z),2*side,height(x,z-side)-height(x,z+side)).normalize();
+      way.set(height(x-step,z)-height(x+step,z),2*step,height(x,z-step)-height(x,z+step)).normalize();
       normal.setXYZ(n,way.x,way.y,way.z);
       slope[n]=Math.hypot(way.x,way.z)/way.y;
       color.setRGB(1,1,1);
@@ -162,7 +193,7 @@ export function makeSoil(painter: Painter & { ground: Ground },cells: number,hol
       visit(x-wide,x+wide,z-wide,z+wide,(n,px,pz)=>{
         const here=dark*(1-THREE.MathUtils.smoothstep(Math.hypot(px-x,pz-z)/wide,.12,1)), was=wear[n+1]!/255;
         // Two shadows together are darker than one, and never black.
-        wear[n+1]=255*Math.min(.92,1-(1-was)*(1-here));
+        wear[n+1]=255*Math.min(DARKEST,1-(1-was)*(1-here));
       });
     }
     const own={shares:{value:dotted(lies,SHARES,THREE.RGBAFormat)},wear:{value:dotted(wear,WEAR,THREE.RGFormat)}};

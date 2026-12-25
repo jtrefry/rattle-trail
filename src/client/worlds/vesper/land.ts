@@ -7,29 +7,15 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { stony } from "../clad.ts";
 import { blades, cut, leaves } from "../cover.ts";
-import { faceWest, noise, rise, speck } from "../painter.ts";
+import { faceWest, noise, phone, rise, speck } from "../painter.ts";
 import type { Cover, Model } from "../painter.ts";
+import { FADED, FAINT, fallen } from "./litter.ts";
+import { seated } from "./seats.ts";
 import { crystal, foliage, limb, lump, matte, painted, put, rock } from "../props.ts";
 import type { Cut, Through } from "../thin.ts";
 
 const model=(fill: (group: THREE.Group)=>void): Model=>()=>{ const group=new THREE.Group(); fill(group); return group; };
 const small=(shape: THREE.BufferGeometry): Model=>()=>new THREE.Group().add(new THREE.Mesh(shape,painted()));
-
-/** One black leaf as large as a sail, cupped to hold the light, and thin enough at the edges to let some through. */
-export function sail(wide: number,high: number,seed: number): THREE.BufferGeometry {
-  const across=10, up=12, shape=new THREE.PlaneGeometry(1,1,across,up), at=shape.attributes.position!, shades=new Float32Array(3*at.count);
-  const black=new THREE.Color(0x140d12), wine=new THREE.Color(0x8c2f28), shade=new THREE.Color();
-  for (let i=0;i<at.count;i++) {
-    const u=2*at.getX(i), v=at.getY(i)+.5, half=wide*Math.sin(Math.PI*Math.min(1,v*.97+.03)**.72)*(1-.12*v)*(1+.07*noise(v*9,seed+Math.sign(u)*4));
-    at.setXYZ(i,.42*wide*u*u*Math.sin(Math.PI*v)+.12*high*(v-.5)**2,high*v,u*half);
-    const vein=Math.max(0,1-9*Math.abs(((v*7-Math.abs(u)*1.6)%1+1)%1-.5)), rib=Math.max(0,1-9*Math.abs(u));
-    shade.copy(black).lerp(wine,Math.max(rise(.72,1,Math.abs(u)),.4*vein,.55*rib));
-    shades.set([shade.r,shade.g,shade.b],3*i);
-  }
-  shape.setAttribute("color",new THREE.BufferAttribute(shades,3));
-  shape.computeVertexNormals();
-  return shape;
-}
 
 /** An animal like a sheet of paper, on a string that it made itself. */
 export const kite: Model=()=>{
@@ -119,7 +105,7 @@ export const iceTree=(seed: number): Model=>()=>{
 // ---- What covers the ground ----
 
 /** Where each plant is in `vesper-plants-cut`: four in a row, and two rows. */
-const PLANTS={
+export const PLANTS={
   fern:[.004,.5,.236,.31], frond:[.254,.5,.246,.3], paddle:[.504,.5,.246,.3], hood:[.752,.5,.246,.41],
   bush:[.004,0,.236,.385], flower:[.254,0,.242,.285], straw:[.504,0,.242,.49], button:[.754,0,.242,.26],
 } satisfies Record<string, Cut["at"]>;
@@ -129,27 +115,16 @@ const plant=(which: keyof typeof PLANTS,tall: number,more: Partial<Cut>={}): Mod
   return cut({at,tall,wide:2*tall*at[2]/at[3],...more});
 };
 const PICTURE="vesper-plants-cut";
-const EMBER: Through={color:0xff5a30,much:.35};
+export const EMBER: Through={color:0xff5a30,much:.35};
 
-/** A sail that lies on the ground for long enough goes brown, and then gray. It has nothing left to be black for. */
-const FADED=new THREE.Color(3.4,2.7,2.5);
 /** Small stones are worn pale. */
 const PALE=new THREE.Color(2.9,2.6,2.5), COLD=new THREE.Color(2.2,2.7,3.5);
-/** A small sail that has fallen, and curled up as it dried. */
-const fallen=(seed: number,long: number): Model=>()=>{
-  const shape=new THREE.PlaneGeometry(1,1,3,3), at=shape.attributes.position!, uv=shape.attributes.uv!, turn=6.28*speck(seed,3), curl=.45+.6*speck(seed,7);
-  for (let i=0;i<at.count;i++) {
-    const s=at.getX(i), t=at.getY(i), a=long*s*.62, b=long*t;
-    at.setXYZ(i,a*Math.cos(turn)+b*Math.sin(turn),.012+long*curl*(.9*s*s+.6*t*t*(1+1.4*t)+.12*Math.sin(9*t+seed)*s),b*Math.cos(turn)-a*Math.sin(turn));
-    uv.setXY(i,(seed%3+uv.getX(i))/3,uv.getY(i));
-  }
-  shape.computeVertexNormals();
-  return new THREE.Group().add(new THREE.Mesh(shape,new THREE.MeshBasicMaterial()));
-};
+const leaf=(seed: number,long: number): Model=>()=>new THREE.Group().add(new THREE.Mesh(fallen(seed,long),new THREE.MeshBasicMaterial()));
 
 type Share=(x: number,z: number)=>number;
 export function cover(middle: number,wet: Share,glassy: Share,wood: Share): Cover[] {
-  const dry=(x: number,z: number)=>(1-rise(.03,.2,wet(x,z)))*(1-rise(.1,.6,glassy(x,z)));
+  /** Neither in the water, nor on the ice, nor where somebody sits. */
+  const dry=(x: number,z: number)=>(1-rise(.03,.2,wet(x,z)))*(1-rise(.1,.6,glassy(x,z)))*(1-seated(x,z));
   /** How much a point belongs to the line, to the heat in the west, and to the cold in the east. They add up to about 1. */
   const mild=(x: number,z: number)=>{ const east=x-middle+20*noise(x/30,z/30); return rise(-250,-150,east)*(1-rise(130,230,east)); };
   const hot=(x: number,z: number)=>1-rise(-230,-130,x-middle+20*noise(x/30,z/30));
@@ -158,8 +133,8 @@ export function cover(middle: number,wet: Share,glassy: Share,wood: Share): Cove
   const moss=(seed: number,dark: number,bright: number,flat=.5): Model=>small(foliage(.22,seed,dark,bright,{flat,cards:8,long:.24}));
   // Each lies somewhere else in the picture of the rock that it broke off from.
   const pebbles=(seed: number): Model=>()=>{
-    const all=mergeGeometries([0,1,2,3].map(i=>{
-      const wide=i ? .035+.05*speck(i,seed) : .11, out=i ? .13+.12*speck(i,seed+2) : 0, one=rock(wide,seed*3+i,{color:0xffffff,top:0xffffff,cut:.55,detail:i ? 1 : 2}).scale(1,.62,.85+.3*speck(i,seed+4)).translate(out*Math.sin(i*2.1+seed),.12*wide,out*Math.cos(i*2.1+seed));
+    const fine=phone ? 0 : 1, all=mergeGeometries([0,1,2,3].map(i=>{
+      const wide=i ? .035+.05*speck(i,seed) : .11, out=i ? .13+.12*speck(i,seed+2) : 0, one=rock(wide,seed*3+i,{color:0xffffff,top:0xffffff,cut:.55,detail:i ? fine : 1+fine}).scale(1,.62,.85+.3*speck(i,seed+4)).translate(out*Math.sin(i*2.1+seed),.12*wide,out*Math.cos(i*2.1+seed));
       const at=one.attributes.position!, uv=new Float32Array(2*at.count);
       for (let k=0;k<at.count;k++) uv.set([(at.getX(k)+.5*at.getY(k))*1.6+.37*seed+.2*i,(at.getZ(k)-.8*at.getY(k))*1.6+.61*seed],2*k);
       one.setAttribute("uv",new THREE.BufferAttribute(uv,2));
@@ -191,18 +166,18 @@ export function cover(middle: number,wet: Share,glassy: Share,wood: Share): Cove
   const under=(x: number,z: number)=>.35+.65*wood(x,z);
   return [
     // Straw, which is all that is left of the last time the line stood still.
-    {picture:PICTURE,through:{color:0xffa060,much:.5},models:[plant("straw",.74,{sheets:3}),plant("straw",.5,{sheets:3})],apart:.42,reach:36,sway:.3,sizes:[.55,1.5],where:(x,z,trail)=>.9*mild(x,z)*(1-rise(.25,.5,wet(x,z)))*walked(trail)*Math.max(.12,patch(x,z,7,1))},
+    {picture:PICTURE,through:{color:0xffa060,much:.5},models:[plant("straw",.74,{sheets:3}),plant("straw",.5,{sheets:3})],apart:.42,reach:36,sway:.3,sizes:[.55,1.5],where:(x,z,trail)=>.9*mild(x,z)*(1-rise(.25,.5,wet(x,z)))*(1-.9*seated(x,z))*walked(trail)*Math.max(.12,patch(x,z,7,1))},
     {picture:PICTURE,through:EMBER,models:[plant("fern",.5),plant("frond",.46)],apart:.95,reach:30,sway:.16,shade:.55,sizes:[.6,1.7],where:(x,z,trail)=>.85*mild(x,z)*dry(x,z)*walked(trail)*Math.max(.09,patch(x,z,9,2))*under(x,z)},
     {picture:PICTURE,through:EMBER,models:[plant("paddle",.6),plant("hood",.85)],apart:1.7,reach:34,sway:.1,shade:.6,sizes:[.55,1.5],where:(x,z,trail)=>.75*mild(x,z)*dry(x,z)*rise(1.2,2.8,trail)*patch(x,z,8,3)*under(x,z)},
     {picture:PICTURE,through:{color:0xd06a40,much:.3},models:[plant("bush",.95,{sheets:3})],apart:2.2,reach:52,sway:.05,shade:.75,sizes:[.6,1.6],where:(x,z,trail)=>.6*mild(x,z)*dry(x,z)*rise(1.6,3.4,trail)*patch(x,z,12,4)},
     {picture:PICTURE,through:{color:0xffd8b0,much:.3},models:[plant("flower",.42),plant("button",.34)],apart:1.05,reach:26,sway:.25,sizes:[.6,1.4],where:(x,z,trail)=>.6*mild(x,z)*dry(x,z)*walked(trail)*Math.max(.12,patch(x,z,6,5,.05,.5))},
-    {picture:"vesper-sail-cut",tint:FADED,through:{color:0xff5a28,much:.25,share:"vesper-sail-share"},models:[fallen(1,.42),fallen(5,.3),fallen(9,.6)],apart:.62,reach:26,shade:.3,sizes:[.5,1.5],where:(x,z,trail)=>.55*wood(x,z)*rise(.5,1.6,trail)*dry(x,z)},
+    {picture:"vesper-sail-cut",tint:FADED,through:FAINT,models:[leaf(1,.42),leaf(5,.3),leaf(9,.6)],apart:.62,reach:26,shade:.3,sizes:[.5,1.5],where:(x,z,trail)=>.55*wood(x,z)*rise(.5,1.6,trail)*dry(x,z)**4},
     {models:[lamp(1),lamp(5)],apart:1.5,reach:36,glow:.55,sizes:[.7,1.7],where:(x,z,trail)=>.45*mild(x,z)*dry(x,z)*rise(1,2,trail)*rise(.2,.55,noise(x/8-30,z/8)+.5*noise(x/2.2,z/2.2))},
     {models:[succulent(1,false),succulent(3,true),succulent(6,false)],apart:1.2,reach:28,sizes:[.6,1.7],where:(x,z,trail)=>.7*hot(x,z)*walked(trail)*rise(-.1,.45,noise(x/9,z/9))},
     {picture:PICTURE,tint:0xffe0b0,through:{color:0xffd090,much:.8},models:[plant("straw",.5),plant("bush",.5)],apart:.8,reach:28,sway:.3,sizes:[.6,1.4],where:(x,z,trail)=>.9*hot(x,z)*walked(trail)*patch(x,z,8,6)},
     {models:[feather(1),feather(4),feather(8)],apart:.72,reach:28,sizes:[.6,1.8],where:(x,z,trail)=>cold(x,z)*dry(x,z)*walked(trail)*rise(-.4,.4,noise(x/8,z/8))},
     {models:[moss(12,0x7f97bf,0xf4f9ff,.35)],apart:1.6,reach:32,sizes:[.8,3],where:(x,z,trail)=>.6*cold(x,z)*dry(x,z)*rise(1.2,3,trail)},
-    {picture:"vesper-rock",tint:PALE,models:[pebbles(1),pebbles(6)],apart:1,reach:20,shade:.24,sizes:[.4,1.7],where:(x,z,trail)=>.55*(1-cold(x,z))*(1-rise(.4,.8,wet(x,z)))*rise(.6,1.2,trail)},
+    {picture:"vesper-rock",tint:PALE,models:[pebbles(1),pebbles(6)],apart:1,reach:20,shade:.24,sizes:[.4,1.7],where:(x,z,trail)=>.55*(1-cold(x,z))*(1-rise(.4,.8,wet(x,z)))*(1-seated(x,z))*rise(.6,1.2,trail)},
     {picture:"vesper-rock",tint:COLD,models:[pebbles(3)],apart:1.4,reach:22,shade:.24,sizes:[.5,1.8],where:(x,z,trail)=>.5*cold(x,z)*dry(x,z)*rise(.6,1.2,trail)},
   ];
 }

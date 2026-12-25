@@ -227,13 +227,13 @@ export function foliage(radius: number,seed: number,dark: number,bright: number,
   return shape;
 }
 
-/** A limb or a root along a line of points, thinner toward the end. */
-export function limb(points: [x: number, y: number, z: number][],thick: number,thin: number,around=7,steps=points.length*3): THREE.BufferGeometry {
+/** A limb or a root along a line of points, thinner toward the end. `thin` is how thick it is there, or a function that says how thick it is anywhere, from 0 at the start to 1 at the end. */
+export function limb(points: [x: number, y: number, z: number][],thick: number,thin: number | ((along: number) => number),around=7,steps=points.length*3): THREE.BufferGeometry {
   const line=new THREE.CatmullRomCurve3(points.map(one=>new THREE.Vector3(...one))), shape=new THREE.TubeGeometry(line,steps,1,around), at=shape.attributes.position!, middle=new THREE.Vector3();
   for (let i=0;i<=steps;i++) {
     line.getPointAt(i/steps,middle);
     for (let k=0;k<=around;k++) {
-      const n=i*(around+1)+k, wide=(thick+(thin-thick)*i/steps)*(1+.16*Math.sin(k*4.1+i*.9));
+      const n=i*(around+1)+k, wide=(typeof thin==="number" ? thick+(thin-thick)*i/steps : thin(i/steps))*(1+.16*Math.sin(k*4.1+i*.9));
       at.setXYZ(n,middle.x+(at.getX(n)-middle.x)*wide,middle.y+(at.getY(n)-middle.y)*wide,middle.z+(at.getZ(n)-middle.z)*wide);
     }
   }

@@ -12,7 +12,7 @@ import { partCreature } from "./part.ts";
 import type { Seat } from "./company.ts";
 import { makeFlame } from "./flame.ts";
 import { PAINTERS } from "./worlds/index.ts";
-import { noise, speck, toLine, underfoot } from "./worlds/painter.ts";
+import { noise, phone, speck, toLine, underfoot } from "./worlds/painter.ts";
 import type { Air, Creature, Cue, Light, Model, Now, Painter, Sound, Source, Stage } from "./worlds/painter.ts";
 import { makeSoil, TILE } from "./worlds/ground.ts";
 import { bothWays, drawPlainly, PLAINLY } from "./worlds/squares.ts";
@@ -32,10 +32,10 @@ import { airWell, campTent, grain, lump, matte, put, stoneRing, weld } from "./w
 const CELLS=32, DOTS=96;
 /** Things are placed again each time the player has gone this far. */
 const STEP=8;
-/** Phones draw less. */
-const phone=matchMedia("(pointer:coarse)").matches;
 /** Only what is this near the player casts a shadow. */
 const SHADE=phone ? 24 : 40;
+/** Something this many times as far away as it is large is not drawn. It would be a dot or two in the haze. */
+const TINY=phone ? 45 : 75;
 /** From this far on, a simpler model does. */
 const PLAIN=phone ? 22 : 44;
 
@@ -145,6 +145,8 @@ interface Crowd {
   plain: Part[];
   casts: Part[];
   reach: number;
+  /** From this far away it is too small to see, if it is of its usual size. */
+  small: number;
   /** The dark spots under one of them. */
   foot: Shade[];
   /** Which way one faces, by the turn that the server gave it. */
@@ -270,10 +272,10 @@ function buildWorld(realm: Realm,painter: Painter,lights: Lights,sound: Sound,st
     if (placedAt && placedFor===reach && Math.hypot(at.x-placedAt.x,at.z-placedAt.z)<STEP) return;
     placedAt={x:at.x,z:at.z}; placedFor=reach;
     for (const one of crowds) {
-      const {at: spots,plain,reach: own,facing}=one, spread: Bands=[[],[],[]];
+      const {at: spots,plain,reach: own,small,facing}=one, spread: Bands=[[],[],[]];
       for (const spot of spots) {
         const x=nearest(spot[0],at.x), away=Math.hypot(x-at.x,spot[1]-at.z), edge=away-own*spot[3]-STEP;
-        if (edge<=reach) spread[plain.length && away>PLAIN ? 2 : edge<SHADE ? 0 : 1].push([x,...spot]);
+        if (edge<=reach && away<small*spot[3]) spread[plain.length && away>PLAIN ? 2 : edge<SHADE ? 0 : 1].push([x,...spot]);
       }
       const [near,rest,far]=spread;
       // Those that cast a shadow come first.
@@ -449,7 +451,7 @@ function crowd(kind: string,at: Crowd["at"],model: Model,parent: THREE.Object3D)
   const whole=weld(model()), {far,fixed}=whole.userData as { far?: THREE.Object3D; fixed?: boolean | number };
   whole.updateMatrixWorld(true);
   const box=new THREE.Box3().setFromObject(whole);
-  const one: Crowd={at,parts:[],plain:[],casts:[],near:0,foot:footing(whole),facing:fixed===undefined ? turn=>turn : turn=>Number(fixed===true ? 0 : fixed)*(turn/Math.PI-1),reach:box.isEmpty() ? 0 : Math.max(-box.min.x,box.max.x,-box.min.z,box.max.z)};
+  const one: Crowd={at,parts:[],plain:[],casts:[],near:0,foot:footing(whole),facing:fixed===undefined ? turn=>turn : turn=>Number(fixed===true ? 0 : fixed)*(turn/Math.PI-1),reach:box.isEmpty() ? 0 : Math.max(-box.min.x,box.max.x,-box.min.z,box.max.z),small:TINY*box.getSize(new THREE.Vector3()).length()};
   const many=(meshes: THREE.Object3D[],into: Part[])=>{
     for (const mesh of meshes as THREE.Mesh<THREE.BufferGeometry, THREE.Material>[]) {
       const herded=new THREE.InstancedMesh(mesh.geometry,mesh.material,Math.max(1,at.length)), {airy,shadow}=mesh.material.userData as { airy?: boolean; shadow?: THREE.Material };

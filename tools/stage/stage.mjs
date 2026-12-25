@@ -3,7 +3,7 @@
 
 // Stand anywhere in a far world, at any hour, and take a picture of it. It is
 // for whoever paints a world, and for the tests that look at one.
-//   node tools/stage/stage.mjs SERVER WORLD FOLDER NAME:X,Z,YAW[,PITCH[,PHASE[,UP]]]...
+//   node tools/stage/stage.mjs SERVER WORLD FOLDER NAME:X,Z,YAW[,PITCH[,PHASE[,UP[,BACK]]]]...
 // SERVER is a practice server that runs, such as http://localhost:8787, and is
 // asked only what stands where. `--phone` draws what a phone does, and `--costs`
 // says which things have the most triangles.
@@ -28,15 +28,16 @@ export async function asking(server) {
 /**
  * Open a stage. `realm(id)` says what stands in a world, as `GET /worlds/{id}`
  * does. `lost` names files that must not be found, and `before(path)` may keep
- * a file waiting.
+ * a file waiting. `company` opens the game's own picture instead, for hikers:
+ * see `company.ts`.
  */
-export async function openStage({realm,phone=false,width=phone ? 390 : 1440,height=phone ? 844 : 900,lost=[],before=()=>{},args=[]}) {
-  const {outputFiles:[script]}=await build({entryPoints:[join(root,"tools/stage/stage.ts")],bundle:true,format:"iife",write:false,logLevel:"warning",plugins:[ourSnake]});
-  const files=await serve(async path=>(await before(path),path==="/") ? '<style>body{margin:0}canvas{display:block;width:100vw;height:100vh}</style><canvas></canvas><script src="/stage.js"></script>'
+export async function openStage({realm,phone=false,width=phone ? 390 : 1440,height=phone ? 844 : 900,lost=[],before=()=>{},args=[],company=false}) {
+  const {outputFiles:[script]}=await build({entryPoints:[join(root,`tools/stage/${company ? "company" : "stage"}.ts`)],bundle:true,format:"esm",write:false,logLevel:"warning",plugins:[ourSnake]});
+  const files=await serve(async path=>(await before(path),path==="/") ? '<style>body{margin:0}canvas{display:block;width:100vw;height:100vh}</style><canvas></canvas><script type="module" src="/stage.js"></script>'
     : path==="/stage.js" ? script.contents : path.startsWith("/worlds/") ? JSON.stringify(await realm(path.slice(8)))
     : lost.includes(path) ? null : from(join(root,"public"),path));
   const page=await openPage(files.url,{width,height,phone,args});
-  while (!await page.run("Boolean(window.stage)")) await new Promise(resolve=>setTimeout(resolve,50));
+  while (!await page.run("Boolean(window.stage || window.company)")) await new Promise(resolve=>setTimeout(resolve,50));
   return {...page,
     close() { page.close(); files.close(); },
     /** Go there, and wait until it can be seen. */
@@ -51,8 +52,8 @@ if (process.argv[1]===fileURLToPath(import.meta.url)) {
   mkdirSync(folder,{recursive:true});
   await stage.enter(world);
   for (const spot of spots) {
-    const [name,rest]=spot.split(":"), [x,z,yaw=0,pitch=0,phase=0,up=1.62]=rest.split(",").map(Number);
-    await stage.draw(world,{x,z,yaw,pitch,phase,up});
+    const [name,rest]=spot.split(":"), [x,z,yaw=0,pitch=0,phase=0,up=1.62,back=0]=rest.split(",").map(Number);
+    await stage.draw(world,{x,z,yaw,pitch,phase,up,back});
     writeFileSync(join(folder,name+".png"),await stage.picture());
     const {calls,triangles,pictures}=await stage.run("stage.cost()");
     console.log(`${name}: ${calls} calls, ${triangles} triangles, ${pictures} pictures`);

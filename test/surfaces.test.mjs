@@ -45,6 +45,35 @@ test("only one far world's pictures are held, and none at home",{timeout:240000,
   } finally { stage.close(); }
 });
 
+test("ten trips with company leave no more pictures than one",{timeout:600000,skip},async()=>{
+  const stage=await openStage({...SMALL,company:true}), nap=()=>new Promise(resolve=>setTimeout(resolve,50));
+  const draw=async(id,x,z,frames)=>{ for (let i=0;i<frames;i++) await stage.run(`company.draw(${JSON.stringify(id)},${x},${z},3)`); };
+  try {
+    // The bodies of the hikers take a while to come.
+    let bare=0;
+    for (let i=0,last=-1,same=0;i<600 && same<20;i++) {
+      await draw(null,0,0,1);
+      await nap();
+      const now=await stage.run("company.pictures()");
+      bare ||= now;
+      same=now===last && now>=bare+12 ? same+1 : 0;
+      last=now;
+    }
+    const left=[];
+    for (let trip=0;trip<10;trip++) {
+      while (!await stage.run('company.enter("vesper")')) await nap();
+      await draw("vesper",5940,40,6);
+      const there=await stage.run("company.pictures()");
+      await stage.run("company.enter(null)");
+      await draw(null,0,0,6);
+      left.push(await stage.run("company.pictures()"));
+      assert.ok(there>left[trip],"the far world has no pictures of its own");
+    }
+    assert.equal(left[9],left[0],`after each trip: ${left}`);
+    assert.deepEqual(stage.errors,[]);
+  } finally { stage.close(); }
+});
+
 test("a world waits for its pictures, and nobody sees it bare",{timeout:120000,skip},async()=>{
   let release;
   const wait=new Promise(resolve=>{ release=resolve; });

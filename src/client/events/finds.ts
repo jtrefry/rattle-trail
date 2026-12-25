@@ -4,18 +4,24 @@
 // What the great events of the far worlds give, and the three who came to watch.
 import * as THREE from "three";
 import type { Companion } from "../worlds/painter.ts";
-import { matte, painted, put } from "../worlds/props.ts";
+import { limb, matte, painted, put } from "../worlds/props.ts";
 import { leaves } from "../worlds/cover.ts";
-import { sail } from "../worlds/vesper/land.ts";
+import { sail, sailcloth } from "../worlds/sailcloth.ts";
 import { hummer } from "./hum.ts";
 
 const make=(fill: (group: THREE.Group) => void)=>()=>{ const group=new THREE.Group(); fill(group); return group; };
 
 export const finds: Record<string, () => THREE.Object3D>={
   sailscrap:make(group=>{
-    // Torn along one side, with the thread still in it.
-    put(group,sail(.17,.36,5),painted({side:THREE.DoubleSide,roughness:.5,emissive:0x6a2a20,emissiveIntensity:.5}),0,-.18,0).rotation.set(0,1.3,.25);
-    put(group,new THREE.TorusGeometry(.06,.004,5,20,4.4),matte(0xe8dcc8),.1,-.13,.03);
+    // Torn along one side, with its great rib whole, and a silver twig that would not let go.
+    const scrap=new THREE.Group(), bark=matte(0xa9a4a0,{roughness:.62});
+    put(scrap,sail(5,true),sailcloth()).scale.x=1.25;
+    put(scrap,limb([[-.02,-.1,-.05],[0,.3,-.03],[.01,.62,-.09],[.09,.8,-.12]],.017,.004,5,7),bark);
+    put(scrap,limb([[0,.34,-.03],[.09,.47,-.06],[.13,.6,-.06]],.009,.002,4,4),bark);
+    scrap.scale.setScalar(.42);
+    scrap.position.y=-.2;
+    scrap.rotation.set(-.1,0,.22);
+    group.add(scrap);
   }),
   upseed:make(group=>{
     const gold=matte(0xffe9a0,{emissive:0xffc850,emissiveIntensity:.8,roughness:.4}), hair=matte(0xfff6dc,{emissive:0xfff0c0,emissiveIntensity:.3});

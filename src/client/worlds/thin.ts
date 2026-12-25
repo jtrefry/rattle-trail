@@ -15,20 +15,24 @@ export interface Through {
   share?: string;
   /** How much of that is also seen from the sunny side, from 0 to 1. */
   both?: number;
+  /** How much of it is still there in the shadow of something else, from 0 to 1. The whole sky behind an edge is bright, and not only the sun. */
+  round?: number;
+  /** How closely somebody has to look toward the sun to see it. */
+  narrow?: number;
 }
 
 /** Let the sun through a leaf. It is brightest for somebody who looks toward the sun, and there is none in a shadow. */
-export function letThrough<T extends THREE.Material>(material: T,{color,much,share,both=.12}: Through): T {
+export function letThrough<T extends THREE.Material>(material: T,{color,much,share,both=.12,round=0,narrow=2}: Through): T {
   return rework(material,"through"+(share ? "-share" : ""),shader=>{
     shader.uniforms.throughColor={value:new THREE.Color(color).multiplyScalar(much)};
-    shader.uniforms.throughBoth={value:both};
+    shader.uniforms.throughHow={value:new THREE.Vector3(both,round,narrow)};
     if (share) shader.uniforms.throughShare={value:surface(share)};
-    shader.fragmentShader=`uniform vec3 throughColor;uniform float throughBoth;${share ? "uniform sampler2D throughShare;" : ""}\n`+shader.fragmentShader.replace("#include <lights_fragment_begin>",`#include <lights_fragment_begin>
+    shader.fragmentShader=`uniform vec3 throughColor;uniform vec3 throughHow;${share ? "uniform sampler2D throughShare;" : ""}\n`+shader.fragmentShader.replace("#include <lights_fragment_begin>",`#include <lights_fragment_begin>
       #if NUM_DIR_LIGHTS > 0
       {
         float open_=${share ? "texture2D(throughShare,vMapUv).r" : "smoothstep(.0,.4,max(diffuseColor.r,max(diffuseColor.g,diffuseColor.b)))*.97+.03"};
         float toward=max(0.,dot(-geometryViewDir,directLight.direction));
-        reflectedLight.directDiffuse+=directLight.color*throughColor*open_*mix(throughBoth,1.,toward*toward);
+        reflectedLight.directDiffuse+=mix(directLight.color,directionalLights[0].color,throughHow.y)*throughColor*open_*mix(throughHow.x,1.,pow(toward,throughHow.z));
       }
       #endif`);
   });
@@ -44,9 +48,21 @@ export const EDGES={
   blending:THREE.CustomBlending,blendSrc:THREE.OneFactor,blendDst:THREE.ZeroFactor,blendSrcAlpha:THREE.ZeroFactor,blendDstAlpha:THREE.OneFactor,
 } as const;
 
-/** Undo what a picture that is cut out does at its edges, where it fades to black. See `surfaces.ts`. */
+/**
+ * Undo what a picture that is cut out does at its edges, where it fades to
+ * black. See `surfaces.ts`. Far away, one dot on the screen holds many of the
+ * picture, some with grass in them and some without. Then the dot is covered
+ * by as much as there is grass in it. A sharp edge there would make thick
+ * stumps of thin straw.
+ */
 export const cutOut=<T extends THREE.Material>(material: T): T=>rework(material,"cut",shader=>{
-  shader.fragmentShader=shader.fragmentShader.replace("#include <map_fragment>","#include <map_fragment>\ndiffuseColor.rgb/=max(sampledDiffuseColor.a,.05);");
+  shader.fragmentShader=shader.fragmentShader.replace("#include <map_fragment>","#include <map_fragment>\ndiffuseColor.rgb/=max(sampledDiffuseColor.a,.05);")
+    .replace("#include <alphatest_fragment>",`{
+      float holds=length(fwidth(vMapUv*vec2(textureSize(map,0)))),a=diffuseColor.a;
+      float dots=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
+      diffuseColor.a=mix(smoothstep(alphaTest,alphaTest+fwidth(a),a),min(1.,a*(1.15+.9*(1.-a)*(dots-.5))),smoothstep(1.3,3.2,holds));
+      if (diffuseColor.a<.06) discard;
+    }`);
 });
 
 export interface Cut {

@@ -39,6 +39,7 @@ import { createGroundWaves } from "./ground-wave.ts";
 import { createPuffs } from "./puffs.ts";
 import { createSips, ownTime } from "./sips.ts";
 import { atTheRope, atTheWall, createGear, fit, pulling } from "./gear/wear.ts";
+import type { Worn } from "./gear/wear.ts";
 import { createTroubles } from "./troubles.ts";
 import type { Patient } from "./troubles.ts";
 import { heardFrom } from "./body-audio.ts";
@@ -853,6 +854,19 @@ const MORPH_MS = 650;
 /** How bright a light is, from 0 up. */
 const lit = (light: THREE.Light) => light.visible ? light.intensity*(.21*light.color.r+.72*light.color.g+.07*light.color.b) : 0;
 
+/** A hiker has gone, or is drawn anew. Free what was made for them alone: the shapes, the cloth, and the pictures that say how their bones lie. What they carried may be on somebody else too. */
+function sendOff(group: THREE.Object3D, worn?: Worn | null) {
+  group.removeFromParent();
+  worn?.skeleton.dispose();
+  group.traverse(part => {
+    const body = part as THREE.SkinnedMesh;
+    if (!body.isSkinnedMesh || worn?.parts.includes(body)) return;
+    body.skeleton.dispose();
+    body.geometry.dispose();
+    for (const cloth of [body.material].flat()) cloth.dispose();
+  });
+}
+
 /** Hikers who have just become snakes. */
 const leaving = new Set<THREE.Object3D>();
 function sinkAway(scene: THREE.Scene, dt: number) {
@@ -860,7 +874,7 @@ function sinkAway(scene: THREE.Scene, dt: number) {
     const left = group.scale.y - dt*1000/MORPH_MS;
     if (left > .04) group.scale.set(.4+.6*left,left,.4+.6*left);
     else {
-      scene.remove(group);
+      sendOff(group);
       leaving.delete(group);
     }
   }
@@ -910,12 +924,12 @@ function syncActors(scene: THREE.Scene, actors: Actors, avatars: Avatars, clips:
     // Say so with a plain shape if an avatar never came.
     if (actor?.fallback && !actor.group.children.length && missing.has(normalizeLook(person.look).body)) actor.group.add(fallbackHiker());
     if (actor && person.role !== "snake" && avatars.has(normalizeLook(person.look).body) && clipSet && (actor.fallback || !actor.idle)) {
-      scene.remove(actor.group);
+      sendOff(actor.group,actor.worn);
       actors.delete(person.id);
       actor = null;
     }
     if (actor && person.role !== "snake" && (actor.lookKey !== lookKey(person.look) || (actor.fallen && person.bites<3))) {
-      scene.remove(actor.group);
+      sendOff(actor.group,actor.worn);
       actors.delete(person.id);
       actor = null;
     }
@@ -1177,7 +1191,7 @@ function syncActors(scene: THREE.Scene, actors: Actors, avatars: Avatars, clips:
     if (id.startsWith("prop-")) continue;
     if (!seen.has(id)) {
       if (actor.animal || actor.snakePending) disposeTrailSnake(actor, scene);
-      else scene.remove(actor.group);
+      else sendOff(actor.group,actor.worn);
       actor.sail?.object.removeFromParent();
       actors.delete(id);
     }
@@ -1469,13 +1483,7 @@ export async function createPreview(canvas: HTMLCanvasElement) {
   };
   return (look: Look, field?: string) => {
     if (actor) {
-      scene.remove(actor.group);
-      actor.group.traverse(part => {
-        const child = part as THREE.SkinnedMesh<THREE.BufferGeometry, THREE.Material>;
-        if (!child.isMesh) return;
-        if (!child.isSkinnedMesh || child.geometry.attributes.panel) child.geometry.dispose();
-        child.material.dispose();
-      });
+      sendOff(actor.group,actor.worn);
     }
     actor = makeActor({look}, avatars, clips);
     scene.add(actor.group);
