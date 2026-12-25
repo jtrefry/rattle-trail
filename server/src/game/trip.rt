@@ -453,6 +453,9 @@ impl Game {
             })
             .collect();
         there.raw("scenes", &array(&scenes));
+        if let Some(last) = self.signatures.iter().rev().find(|one| one.world == world.id) {
+            there.str("signed", &last.name);
+        }
         there.bool("haven", world.haven(at));
         if let Some(fallen) = player.run.fallen.as_ref().filter(|fallen| world.holds(pt(fallen.x, fallen.z))) {
             there.point("fallen", pt(fallen.x, fallen.z));

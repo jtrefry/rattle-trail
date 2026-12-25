@@ -170,6 +170,7 @@ impl World {
         game.rings_open = config.worlds;
         game.load_board();
         game.load_parcels();
+        game.load_signatures();
         Ok(Arc::new(World {
             sessions,
             passkeys,

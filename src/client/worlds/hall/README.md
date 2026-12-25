@@ -28,7 +28,4 @@ The hall is 3,264 meters round: ten minutes at a walk, or a little less for some
 
 The robot counts rounds by the coffee notes. One hangs on each side of the far end, and each has something new to read after each round. Nobody reads both without going round, or walking farther than that.
 
-Not built yet:
-
-- Your name in the slot is seen by whoever is in the hall when it lights up, and by you until you close the page. The plan is for it to stay, for everybody. The server has to remember it first.
-- "That's what the last one said" is for two people who stand there together.
+The last name put in the slot stays there, for everybody. Once there is one, the robot has something to say about it.

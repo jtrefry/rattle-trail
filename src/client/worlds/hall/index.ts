@@ -184,11 +184,10 @@ function build({realm,group,sound}: Stage) {
   bed.position.set(snakeX,0,snakeZ);
   bed.add(snake.object);
   group.add(bed);
-  const [slotX,slotZ]=find("slot-rack");
 
-  let bay=NaN, seconds=0, hummed=0, spoke="", mine="";
+  let bay=NaN, seconds=0, hummed=0, spoke="";
   return (now: Now)=>{
-    const {focus,dt,there,you,view,time}=now;
+    const {focus,dt,there,time}=now;
     const next=Math.round((focus.x-middle)/BAY);
     if (next!==bay) {
       bay=next;
@@ -200,14 +199,8 @@ function build({realm,group,sound}: Stage) {
     drawScreen(now,seconds);
     snake.tick(now,sound,Math.hypot(focus.x-snakeX,focus.z-snakeZ));
 
-    // Whoever is nearest the slot when it lights up is who put the server in.
     const lit=there.scenes.find(one=>one.id==="slot");
-    if (lit && !mine) {
-      const people=[{name:you.name,x:you.x,z:you.z},...view.hikers];
-      mine=people.reduce((a,b)=>Math.hypot(b.x-slotX,b.z-slotZ)<Math.hypot(a.x-slotX,a.z-slotZ) ? b : a).name;
-    }
-    if (!lit && mine!==you.name) mine="";
-    drawSlot(mine);
+    drawSlot(there.signed ?? "");
 
     // Four low notes that take turns, each before the last has gone: one even hum.
     if (seconds-hummed>.6) {

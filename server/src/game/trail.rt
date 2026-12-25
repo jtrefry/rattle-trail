@@ -261,6 +261,7 @@ impl Game {
             rings_open: false,
             scenes: Vec::new(),
             parcels: Vec::new(),
+            signatures: Vec::new(),
             luck: Rng::replay(1),
             board: Vec::new(),
             board_changed: false,

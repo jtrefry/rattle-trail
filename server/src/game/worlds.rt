@@ -74,7 +74,7 @@ pub struct World {
 pub struct Far {
     /// The middle of its camp, where the air is free and nothing bites.
     pub camp: Pt,
-    /// Whether a hiker has to bring air.
+    /// Whether a hiker has to bring air. Where they do not, nothing bites.
     pub breathes: bool,
     /// Walk this many meters along x, and you are back where you began.
     pub loops: Option<f64>,
@@ -322,7 +322,7 @@ impl World {
     /// Nothing bites here, and a player may change form.
     pub fn haven(&self, at: Pt) -> bool {
         self.far.map_or(false, |far| {
-            dist(far.camp, at) < HAVEN || self.rings.iter().any(|ring| dist(ring.at, at) < HAVEN)
+            !far.breathes || dist(far.camp, at) < HAVEN || self.rings.iter().any(|ring| dist(ring.at, at) < HAVEN)
         })
     }
 

@@ -93,6 +93,7 @@ static MOMENTS: [Moment; 18] = [
         says: "It clicks. One light comes on, and then all of them, and then your name. The robot reads it twice. \"Most people stop at the first planet,\" it says, to the rack. Then: \"Well, go on then.\"",
         wobble: "you met the robot. he never lets me hold the server",
         hint: "There is one empty slot in all these racks.",
+        gives: Gives::Signature,
         scene: 20.0,
         ..moment("slot", Kind::Ending, SLOT)
     },
@@ -118,8 +119,8 @@ static MOMENTS: [Moment; 18] = [
         ..robot("hello", Kind::Story)
     },
     Moment {
-        when: &[When::After("hello"), When::Together(2)],
-        says: "You tell it that nobody stopped you. It looks at whoever is beside you. \"That's what the last one said.\"",
+        when: &[When::After("hello"), When::Signed],
+        says: "You tell it that nobody stopped you. It looks at the slot with a name in it. \"That's what the last one said.\"",
         ..robot("last-one", Kind::Secret)
     },
     Moment {
