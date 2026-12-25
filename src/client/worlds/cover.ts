@@ -76,8 +76,8 @@ const CUT=new THREE.MeshBasicMaterial();
 /** `seen` is how far away this one can be seen. Few can be seen from afar, so the ground thins out and never ends. */
 interface Sprout { x: number; y: number; z: number; size: number; turn: number; which: number; tint: number; seen: number }
 
-/** Grow a world's cover. What it returns runs for each frame. `onTrail` is how far a point is from a trail. */
-export function growCover(layers: Cover[],height: Painter["height"],onTrail: (x: number,z: number)=>number,nearest: (x: number)=>number,group: THREE.Group,phone: boolean) {
+/** Grow a world's cover. What it returns runs for each frame. `onTrail` is how far a point is from a trail, and nothing grows where it is `bare`. */
+export function growCover(layers: Cover[],height: Painter["height"],onTrail: (x: number,z: number)=>number,bare: (x: number,z: number)=>boolean,nearest: (x: number)=>number,group: THREE.Group,phone: boolean) {
   const all=layers.map((one,layer)=>{
     const {models,apart,where,sizes,reach: far=26,fixed=false}=one;
     const reach=far*(phone ? PHONE.reach : 1), most=Math.ceil(Math.PI*(reach/apart+2)**2/models.length);
@@ -100,7 +100,7 @@ export function growCover(layers: Cover[],height: Painter["height"],onTrail: (x:
       const key=i+","+j, old=known.get(key);
       if (old!==undefined) return old;
       const roll=(use: number)=>speck(i*13+use+layer*977,j*7-use*3);
-      const x=(i+roll(1))*apart, z=(j+roll(2))*apart, away=onTrail(x,z), chance=where(nearest(x),z,away)*(phone ? PHONE.share : 1);
+      const x=(i+roll(1))*apart, z=(j+roll(2))*apart, away=onTrail(x,z), chance=bare(x,z) ? 0 : where(nearest(x),z,away)*(phone ? PHONE.share : 1);
       const one=roll(3)>=chance ? null : {x,z,y:height(x,z),size:sizes[0]+(sizes[1]-sizes[0])*roll(4)**1.5,turn:fixed ? 0 : 6.283*roll(5),which:Math.floor(models.length*roll(6)),tint:roll(7),seen:reach*(.3+.7*roll(8)**1.6)};
       known.set(key,one);
       return one;

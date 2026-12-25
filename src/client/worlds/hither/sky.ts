@@ -11,14 +11,14 @@ import * as THREE from "three";
 import { rise, speck } from "../painter.ts";
 import type { Light, Now, Stage } from "../painter.ts";
 import { matte, put, tent } from "../props.ts";
+import { playing } from "../scene.ts";
 import { SHEER } from "../vista.ts";
-import { SERPENT } from "./sign.ts";
+import { BLUE, fieldOf, GOLD, oneThenSix } from "./lights.ts";
+import { FRIENDS } from "./sign.ts";
 
-/** One of the two worlds, as seen from the other. */
-export interface Face { land: number; shore: number; sea: number; air: number }
-
-/** The colors of a world's own sky. */
-export interface Weather {
+/** One of the two worlds: how it looks from the other, and the colors of its own sky. */
+interface Look {
+  land: number; shore: number; sea: number; air: number;
   day: number; dayEdge: number;
   dusk: number; duskEdge: number;
   night: number; nightEdge: number;
@@ -27,6 +27,23 @@ export interface Weather {
   /** What the other world's light looks like at night. */
   shine: number;
 }
+type Twin="hither" | "yon";
+const LOOKS: Record<Twin, Look>={
+  hither:{
+    land:0x4f8f6a,shore:0x8fb58a,sea:0x1f5f9c,air:0x7cc4ff,
+    day:0x4f94c8,dayEdge:0xa4d2e2, dusk:0x6a5a94,duskEdge:0xf0a383, night:0x0a1230,nightEdge:0x24365c,
+    bounce:0x4a7a72,shine:0xffdca0,
+  },
+  yon:{
+    land:0xc98a3a,shore:0xf2e6c4,sea:0xd9a94f,air:0xffc97a,
+    day:0x3f78b8,dayEdge:0xf2ddb0, dusk:0x7a4f7c,duskEdge:0xff9a5c, night:0x0f0d2a,nightEdge:0x382f55,
+    bounce:0xb5854a,shine:0x9fd0ff,
+  },
+};
+const other=(world: Twin): Twin=>world==="yon" ? "hither" : "yon";
+
+/** The sky of one of them, for anything that has the sky in it. */
+export interface Heavens { heavens: string; uniforms: Record<string, THREE.IUniform> }
 
 const DEGREE=Math.PI/180;
 /** Half of how wide the other world looks. Really it would be 6 degrees. */
@@ -45,10 +62,10 @@ export const GAZE: [turn: number, up: number]=[Math.atan2(-TWIN.x,-TWIN.z),.17];
 /** Which way a sun is, once the day has turned this far from its sunrise. */
 const sunAt=(turned: number,into: THREE.Vector3)=>into.copy(SUNRISE).multiplyScalar(Math.cos(turned)).addScaledVector(TWIN,Math.sin(turned));
 
-/** The hour, as either world tells it. Yon's morning is Hither's evening. */
-function hour({there}: Now) {
-  const turned=2*Math.PI*(there.phase+(there.id==="yon" ? .5 : 0));
-  const [height=0,gap=0]=there.dials;
+/** The hour, as either world tells it. Yon's morning is Hither's evening, and `over` asks the world overhead. */
+function hour({there}: Pick<Now,"there">,over=false) {
+  const turned=2*Math.PI*(there.phase+(there.id==="yon"!==over ? .5 : 0));
+  const [height=0,gap=0]=over ? [-(there.dials[0] ?? 0),there.dials[1]] : there.dials;
   // How far the suns are from the middle of the other world.
   const off=Math.acos(Math.sin(turned));
   return {
@@ -67,12 +84,14 @@ function hour({there}: Now) {
 /** How much color goes out of a world while one sun is behind the other. */
 const drained=(time: ReturnType<typeof hour>)=>time.merged*time.day*(1-time.hidden);
 
-const colors={sun:new THREE.Color(),sky:new THREE.Color(),horizon:new THREE.Color(),bounce:new THREE.Color()};
+const palette=()=>({sun:new THREE.Color(),sky:new THREE.Color(),horizon:new THREE.Color(),bounce:new THREE.Color()});
+const ours=palette(), theirs=palette();
 const scratch=new THREE.Color(), way=new THREE.Vector3();
 
-/** The light on either world: the white sun by day, and the other world by night. */
-export function light(now: Now,{day,dayEdge,dusk,duskEdge,night,nightEdge,bounce,shine}: Weather): Light {
-  const time=hour(now), up=time.day*(1-.93*time.hidden), low=1-rise(.06,.5,Math.abs(time.height));
+/** The light on either world: the white sun by day, and the other world by night. `over` is how it is overhead. */
+export function light(now: Pick<Now,"there">,over=false): Light {
+  const here: Twin=now.there.id==="yon" ? "yon" : "hither", {day,dayEdge,dusk,duskEdge,night,nightEdge,bounce,shine}=LOOKS[over ? other(here) : here];
+  const colors=over ? theirs : ours, time=hour(now,over), up=time.day*(1-.93*time.hidden), low=1-rise(.06,.5,Math.abs(time.height));
   const blend=(into: THREE.Color,dark: number,bright: number,edge: number)=>
     into.setHex(dark).lerp(scratch.setHex(bright),up).lerp(scratch.setHex(edge),.75*low*(1-time.hidden)*rise(-.5,.12,time.height));
   const sunny=time.day>.04;
@@ -148,7 +167,8 @@ function sunDisc(color: number,wide: number) {
     vertexShader:"varying vec2 v;void main(){v=uv-.5;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
     fragmentShader:"uniform vec3 tint;varying vec2 v;void main(){float d=max(0.,1.-2.*length(v));gl_FragColor=vec4(tint*d*d*d*.8,1.);}",
   })),-19);
-  disc.add(halo,hang(new THREE.Mesh(new THREE.CircleGeometry(wide,36),skyPaint(color)),-19));
+  // The middle is as bright as a screen can be, and never less than what is round it.
+  disc.add(halo,hang(new THREE.Mesh(new THREE.CircleGeometry(wide,36),new THREE.MeshBasicMaterial({color,toneMapped:false,...SHEER})),-19));
   return disc;
 }
 
@@ -165,29 +185,41 @@ function farFigure(tall: number) {
 }
 
 /** Hang the other world and both suns in the sky. `follow` runs for each frame, and `heavens` is the same sky for water. */
-export function raise({sky,group}: Stage,face: Face) {
+export function raise({sky,group}: Stage,here: Twin) {
+  const colored=({land,shore,sea,air}: Look)=>({
+    sun:{value:new THREE.Vector3()},toUs:{value:TWIN.clone().negate()},day:{value:0},hidden:{value:0},weather:{value:0},
+    land:{value:new THREE.Color(land)},shore:{value:new THREE.Color(shore)},sea:{value:new THREE.Color(sea)},air:{value:new THREE.Color(air)},
+  });
+  const mirror={sunny:{value:new THREE.Vector3()},twin:{value:TWIN},wideness:{value:120*Math.sin(HALF_WIDE)}};
   const paint=new THREE.ShaderMaterial({
     ...SHEER,vertexShader:passThrough,
     fragmentShader:planetPaint+"varying vec3 n;void main(){gl_FragColor=planet(normalize(n));\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}",
-    uniforms:{
-      sun:{value:new THREE.Vector3()},toUs:{value:TWIN.clone().negate()},day:{value:0},hidden:{value:0},weather:{value:0},
-      land:{value:new THREE.Color(face.land)},shore:{value:new THREE.Color(face.shore)},sea:{value:new THREE.Color(face.sea)},air:{value:new THREE.Color(face.air)},
-    },
+    uniforms:colored(LOOKS[other(here)]),
   });
   const planet=hang(new THREE.Mesh(new THREE.SphereGeometry(120*Math.sin(HALF_WIDE),64,40),paint),-18);
   planet.position.copy(TWIN).multiplyScalar(120);
   const white=sunDisc(0xf6f9ff,2.3), orange=sunDisc(0xff9a4c,3.1);
   sky.add(stars(),orange,white,planet);
-  const sunny={value:new THREE.Vector3()};
+  const heavens: Heavens={heavens:mirrored,uniforms:{...paint.uniforms,...mirror}};
+  /** The same, for whoever stands on the other world, looking up at this one. */
+  const theirs: Heavens={heavens:mirrored,uniforms:{...colored(LOOKS[here]),...mirror,sunny:{value:new THREE.Vector3()},top:{value:new THREE.Color()},low:{value:new THREE.Color()}}};
+  /** Turn a planet and its suns to this hour. */
+  const set=({uniforms}: Heavens,time: ReturnType<typeof hour>,moved: number)=>{
+    sunAt(time.turned,uniforms.sun!.value);
+    uniforms.day!.value=time.day;
+    uniforms.hidden!.value=time.hidden;
+    uniforms.weather!.value=moved;
+    sunAt(time.turned+time.gap,uniforms.sunny!.value);
+  };
 
   // A flat page in front of the other world, for what is small enough to be drawn on it.
   const page=new THREE.Group();
   page.position.copy(TWIN).multiplyScalar(88);
   page.lookAt(0,0,0);
   sky.add(page);
-  const spots=new Float32Array(SERPENT.flatMap(([x,y])=>[14*x,14*y+1,0]));
-  const field=new THREE.BufferGeometry().setAttribute("position",new THREE.BufferAttribute(spots,3));
-  const lights=hang(new THREE.Points(field,new THREE.PointsMaterial({color:0xffe9a6,size:5,sizeAttenuation:false,...SHEER})),-16);
+  // Two snakes, nose to nose, one of each color. They grow from the noses back, both at once.
+  const lamps=FRIENDS.flatMap((dots,which)=>dots.map((at,i)=>({at,color:which ? GOLD : BLUE,turn:2*i+which})));
+  const lights=fieldOf(lamps,19);
   const lamp=hang(new THREE.Mesh(new THREE.CircleGeometry(.42,14),skyPaint(0xffe2a0)),-16);
   lamp.position.set(-9,-4,0);
   const people=[0,1,2].map(i=>{
@@ -196,7 +228,7 @@ export function raise({sky,group}: Stage,face: Face) {
     page.add(one.figure);
     return one;
   });
-  page.add(lights,lamp);
+  page.add(lights.object,lamp);
 
   // The second sun has a shadow of its own, so everything here has two. What
   // the white sun misses is lit by the orange one, and the other way round.
@@ -218,13 +250,12 @@ export function raise({sky,group}: Stage,face: Face) {
       disc.visible=disc.position.y>-14;
       disc.lookAt(sky.position);
     }
-    sunAt(time.turned,paint.uniforms.sun!.value);
-    paint.uniforms.day!.value=time.day;
-    paint.uniforms.hidden!.value=time.hidden;
-    paint.uniforms.weather!.value=now.time;
-
-    sunAt(time.turned+time.gap,way);
-    sunny.value.copy(way);
+    set(heavens,time,now.time);
+    set(theirs,hour(now,true),now.time);
+    const over=light(now,true);
+    theirs.uniforms.top!.value.copy(over.sky);
+    theirs.uniforms.low!.value.copy(over.horizon);
+    way.copy(mirror.sunny.value);
     second.position.set(way.x,Math.max(.16,way.y),way.z).normalize().multiplyScalar(34).add(now.focus);
     second.target.position.copy(now.focus);
     second.intensity=2.4*up*(1-drained(time));
@@ -232,7 +263,7 @@ export function raise({sky,group}: Stage,face: Face) {
     second.shadow.autoUpdate=up>.02 || !second.shadow.map;
 
     // Somebody over there has a lamp. On, and off, and on again.
-    const seen=scene("lamp"), met=scene("introduced"), friends=scene("wave");
+    const seen=scene("lamp"), met=playing(now,here==="hither" ? "introduced" : "hither/introduced"), friends=scene("wave");
     lamp.visible=time.day>.2 && time.hidden<.5 && (seen ? Math.sin(seen.age*5)>-.3 : now.still || Math.sin(now.time*1.3)>.2);
     lamp.scale.setScalar(seen ? 1.7 : 1);
     people.forEach((one,i)=>{
@@ -240,13 +271,9 @@ export function raise({sky,group}: Stage,face: Face) {
       one.wave(now.time);
     });
     // One light comes on. Then six. Then a whole field of them.
-    lights.visible=Boolean(met);
-    if (met) {
-      field.setDrawRange(0,Math.floor(1+SERPENT.length*rise(2,26,met.age)));
-      lights.material.opacity=1-rise(met.lasts-6,met.lasts,met.age);
-    }
+    lights.show(met ? oneThenSix(met.since("lights"),lamps.length,24) : 0,met ? met.ending(5) : 0,now.time);
   };
-  return {follow,heavens:mirrored,uniforms:{...paint.uniforms,sunny,twin:{value:TWIN},wideness:{value:120*Math.sin(HALF_WIDE)}}};
+  return {follow,theirs,...heavens};
 }
 
 function stars() {
@@ -258,7 +285,7 @@ function stars() {
   const field=hang(new THREE.Points(new THREE.BufferGeometry().setAttribute("position",new THREE.BufferAttribute(spots,3)),
     new THREE.PointsMaterial({color:0xdfe6ff,size:1.6,sizeAttenuation:false,...SHEER})),-19);
   // The sky in front of them is brighter by day.
-  field.onBeforeRender=()=>{ field.material.opacity=1-rise(.02,.18,colors.sky.r+colors.sky.g+colors.sky.b); };
+  field.onBeforeRender=()=>{ field.material.opacity=1-rise(.02,.18,ours.sky.r+ours.sky.g+ours.sky.b); };
   return field;
 }
 

@@ -65,6 +65,11 @@ export function createAudio() {
     osc.stop(start + duration);
   }
 
+  /** A rattle in a scene. It is softer than any that warns of a bite. */
+  function shake(loud: number, side=0, speed=1) {
+    if (!muted) playRattle(ensure(),{pan:side,gain:Math.min(.5,loud),speed,voice:"dry"});
+  }
+
   function rustle(duration: number, gain: number, pitch: number, delay=0) {
     if (muted) return;
     const audio = ensure();
@@ -194,7 +199,7 @@ export function createAudio() {
         hikers.delete(id);
       }
     },
-    tone, rustle,
+    tone, rustle, shake,
     /** A small noise of somebody's own, from 0 to 1, and from the left at -1 to the right at 1. */
     body(what: Noise,gain: number,pan: number,female: boolean) {
       if (muted || gain<.01) return;

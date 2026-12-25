@@ -16,6 +16,8 @@ const model=(fill: (group: THREE.Group)=>void): Model=>()=>{ const group=new THR
 
 // ---- The lagoon ----
 
+/** The stone by the ring where two of them lie one day. Nothing grows over it. */
+export const NEST={x:18455.2,z:4.2};
 /** What the sea left behind, between the ring and the other world. */
 export const LAGOON={x:X+28,z:-17.5,level:-.2};
 /** How far out in it a point is: 0 in the middle, 1 at the shore. */
@@ -166,7 +168,7 @@ export const plants: Record<string, Model | Model[]>={
 type Share=(x: number,z: number)=>number;
 export function cover(slate: Share): Cover[] {
   const many=(fill: (add: (shape: THREE.BufferGeometry,color?: number)=>void)=>void): Model=>()=>{ const one=new THREE.Group(); fill((shape,color)=>one.add(new THREE.Mesh(shape,color===undefined ? painted() : matte(color)))); return one; };
-  const land=(x: number,z: number)=>rise(.94,1.06,lagoonward(x,z))*(1-rise(.05,.4,slate(x,z)))*(1-rise(84,90,z)), shore=(x: number,z: number)=>rise(.9,1,lagoonward(x,z))*(1-rise(1.12,1.5,lagoonward(x,z)));
+  const land=(x: number,z: number)=>rise(.9,1.5,Math.hypot(x-NEST.x,z-NEST.z))*rise(.94,1.06,lagoonward(x,z))*(1-rise(.05,.4,slate(x,z)))*(1-rise(84,90,z)), shore=(x: number,z: number)=>rise(.9,1,lagoonward(x,z))*(1-rise(1.12,1.5,lagoonward(x,z)));
   const grass=(seed: number,tall: number,root: number,tip: number): Model=>many(add=>add(blades({count:11,tall,wide:.036,spread:.2,lean:.34,droop:.7,root,tip,seed})));
   const rush=(seed: number): Model=>many(add=>{
     add(blades({count:9,tall:.95,wide:.03,spread:.14,lean:.14,droop:.4,root:0x1f5a58,tip:0x9ad8b4,seed}));

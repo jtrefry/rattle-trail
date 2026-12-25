@@ -141,6 +141,7 @@ The server decides everything. The page only draws, so a world may look like any
 - `cover` for the grass, moss, flowers, and pebbles that fill the ground between those things. The server does not know of it
 - `creatures`, `source`, `camp`, and `finishes`, if the plain ones will not do
 - `pictures` for the files in `public/surfaces/` that it is covered in. The world waits for them, and lets go of them when nobody is there
+- `gaze` for where whoever has just come through the ring is turned to look
 - `build(stage)` for anything else. What it returns runs for every frame
 
 These files hold what worlds share, so a new one starts with it:
@@ -158,6 +159,7 @@ These files hold what worlds share, so a new one starts with it:
 | `scene.ts` | Where a scene has got to. `playing(now,"home")` gives its age, and `through("doors",3)` goes from 0 to 1 in the three seconds after a step begins |
 | `parade.ts` | Many rattlesnakes for a scene. A few hundred cost about as much as one that plays. See [below](#many-snakes-at-once) |
 | `star.ts` | One rattlesnake with a part to play, with every scale. It takes the same orders as those in `parade.ts` |
+| `posed.ts` | One of the game's own snakes, laid along any line. See [below](#a-few-that-everybody-looks-at) |
 | `vista.ts` | What is far off: mountain ranges, clouds, and still water that mirrors a sky |
 
 A `Finish` is how native snakes look. It lies over a snake's own colors and never hides its pattern. Every snake keeps its rattle, and it can always be seen and heard.
@@ -235,6 +237,22 @@ crowd.draw(now);
 - Whoever is not `put` in a frame is not there. The closest few are drawn in full, and `head(i,out)` says where a head is, for a sound or a light.
 
 For the one that everybody looks at, `star(stage,look,meters)` builds the same snake as those on the trail, and `play(doing,now)` gives it the same orders as `crowd.put`. A snake that somebody can hold is built with `createTrailSnake` in `snake.ts`.
+
+## A few that everybody looks at
+
+`star.ts` is for a snake that crawls and coils as they do. Where it has to lie along a staff, or round another one, `posed.ts` lays the game's own snake along any line: `await posed(traits,{x,z})`, then for each frame `snake.pose({line,looks,rattles,gape},now.time,now.dt)`. A line says where the body is so many meters behind the head, and which way its back is there. `threaded` makes one through points, and `between` goes from one line to another, head first.
+
+## Somebody in a scene
+
+A scene may ask something of a hiker, or bring somebody who is not a player. A world writes `stage.cast` again for each frame:
+
+- `{id,staff}` is a player who holds a staff out with both hands, and `staff` is given the place of it. `steady` is how far they are from only carrying it.
+- `{id,extra:{look,x,z}}` is somebody who is on no list. `dress(object)` runs once, for a cap or a toolbox. `height` and `turn` let them stand where nobody can.
+- `faces` turns either of them toward a point.
+
+`stage.glance(turn,up)` turns the player's view slowly toward something, once. It stops for whoever looks elsewhere, so nobody loses the view. `sound.shake(loud,side,speed)` is one shake of a rattle, from the left or the right.
+
+A scene can be seen from another world too: `overhead` in `worlds.rt` names the one that hangs over this one. Its scenes come as `hither/introduced`, with the same steps. In the rules, `takes("hands",1.5)` is the second when a scene takes the snake that a hiker holds.
 
 ## Any moment of any year
 

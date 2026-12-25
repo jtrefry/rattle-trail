@@ -322,10 +322,21 @@ impl Site {
     }
 
     /// What players have changed here, as this one sees it.
-    pub fn marks(self, game: &Game, _key: Key) -> Vec<Mark> {
+    pub fn marks(self, game: &Game, key: Key) -> Vec<Mark> {
         match self {
             Site::Gray => gray::marks(game),
+            Site::Hither => hither::marks(game, key),
             _ => Vec::new(),
+        }
+    }
+
+    /// The world that hangs in the sky of this one. What happens there can be
+    /// seen from here.
+    pub fn overhead(self) -> Option<&'static World> {
+        match self {
+            Site::Hither => Some(&yon::WORLD),
+            Site::Yon => Some(&hither::WORLD),
+            _ => None,
         }
     }
 

@@ -65,6 +65,9 @@ pub enum Does {
     /// Everybody whose scene it is goes up to this height, in meters, in this
     /// many seconds. They can still walk and look.
     Lifts(f64, f64),
+    /// The wild snake on their staff goes where the scene needs it, and the
+    /// page draws it from here on.
+    Takes,
 }
 
 pub const fn step(name: &'static str, from: f64) -> Step {
@@ -73,6 +76,10 @@ pub const fn step(name: &'static str, from: f64) -> Step {
 
 pub const fn tells(name: &'static str, from: f64) -> Step {
     Step { name, from, does: Does::Tells }
+}
+
+pub const fn takes(name: &'static str, from: f64) -> Step {
+    Step { name, from, does: Does::Takes }
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -208,6 +215,10 @@ impl Scene {
     pub fn is(&self, world: &World, id: &str) -> bool {
         self.world.id == world.id && self.moment.id == id
     }
+
+    pub fn name_from(&self, seen_from: &World) -> String {
+        self.moment.name_from(self.world, seen_from)
+    }
 }
 
 /// A name that somebody left in a world.
@@ -237,6 +248,12 @@ pub struct Holding {
 impl Moment {
     pub fn name_in(&self, world: &World) -> String {
         format!("{}/{}", world.id, self.id)
+    }
+
+    /// Its name for the page: short in its own world, and long for whoever
+    /// looks up at it from another.
+    pub fn name_from(&self, world: &World, seen_from: &World) -> String {
+        if world.id == seen_from.id { self.id.to_owned() } else { self.name_in(world) }
     }
 
     /// What it pays, once. Secrets pay little: they are in the open for
@@ -470,10 +487,10 @@ impl Game {
         for scene in self.scenes.iter_mut() {
             while let Some(step) = scene.moment.steps.get(scene.begun).filter(|step| now >= scene.start + step.from * 1000.0) {
                 scene.begun = scene.begun.saturating_add(1);
-                due.push((scene.world, scene.moment, scene.at, scene.whose.clone(), step.does));
+                due.push((scene.world, scene.moment, scene.at, scene.whose.clone(), step.does, scene.until()));
             }
         }
-        for (world, moment, at, whose, does) in due {
+        for (world, moment, at, whose, does, until) in due {
             for key in whose {
                 // Only for those who are still there to see it.
                 if !self.player(key).map_or(false, |player| of(player.b.at).id == world.id) {
@@ -487,6 +504,7 @@ impl Game {
                             player.b.carry_to(to, seconds, now);
                         }
                     }
+                    Does::Takes => self.hand_over(key, until),
                 }
             }
             self.mark_stale();

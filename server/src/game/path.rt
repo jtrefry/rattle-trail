@@ -9,7 +9,7 @@
 #[cfg(test)]
 mod tests {
     use crate::game::goods::{find_by, Find};
-    use crate::game::moments::{At, Gives, Kind, Moment, When};
+    use crate::game::moments::{At, Does, Gives, Kind, Moment, When};
     use crate::game::pack::{Ingredient, TONICS};
     use crate::game::state::{Cover, Game, SnakeRef, Spot, Stance};
     use crate::game::store::Store;
@@ -196,9 +196,12 @@ mod tests {
                 }
             }
             ask(game, &format!("{{\"type\":\"act\",\"id\":\"{}\"}}", moment.id));
-            for _ in 0..=(moment.hold as u32) {
+            // Some words come only once the thing itself has been seen.
+            let watch = if moment.steps.iter().any(|step| matches!(step.does, Does::Tells)) { moment.scene } else { 0.0 };
+            for _ in 0..=((moment.hold + watch) as u32) {
                 game.follow_moments(1);
                 game.now += 1000.0;
+                game.play_scenes();
                 let spot = game.spot_of(world, moment);
                 if place(game).id == world.id && !matches!(moment.gives, Gives::Way(_)) {
                     game.player_mut(1).unwrap().b.at = spot;

@@ -285,3 +285,19 @@ export function poseGear(actor: Actor,p: Hiker,gear: RiverGear) {
   }
   points.needsUpdate=true;
 }
+
+/** How far the staff slides forward through both hands when it is held out, in meters. */
+export const REACH=.42;
+/** Hold the staff out in front, with both hands. `share` is how far they have got with it, from 0 to 1. */
+export function holdOut(actor: Actor,share=1) {
+  const staff=actor.tool!, loose=actor.group.getObjectByName("Bip01_L_Hand");
+  // This frame has seated the staff once already, and a grip is measured from the resting arms.
+  restoreGrip(actor);
+  staff.position.copy(gripAt(actor,"R",new V(-.33,1.11,.4).lerp(new V(-.13,1.12,.27),share)));
+  staff.rotation.set(1.23,.06*share,-.08,"YXZ");
+  staff.position.addScaledVector(new V(0,1,0).applyQuaternion(staff.quaternion),REACH*share);
+  staff.updateMatrix();
+  const grip=new V(0,.21-REACH*share,0).applyMatrix4(staff.matrix);
+  if (loose && share<1) grip.lerp(actor.group.worldToLocal(loose.getWorldPosition(new V())),1-share);
+  gripAt(actor,"L",grip);
+}

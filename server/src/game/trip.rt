@@ -600,13 +600,14 @@ impl Game {
         let full: Vec<String> =
             (0..far.sources.len()).filter(|i| site.full(*i, used(*i), self.now)).map(|i| i.to_string()).collect();
         there.raw("full", &array(&full));
+        let above = site.overhead().map(|other| other.id);
         let scenes: Vec<String> = self
             .scenes
             .iter()
-            .filter(|scene| scene.world.id == world.id && self.now < scene.until())
+            .filter(|scene| (scene.world.id == world.id || above == Some(scene.world.id)) && self.now < scene.until())
             .map(|scene| {
                 let mut out = Out::new();
-                out.str("id", scene.moment.id);
+                out.str("id", &scene.name_from(world));
                 out.num("x", scene.at.x);
                 out.num("z", scene.at.z);
                 out.num("age", (self.now - scene.start) / 1000.0);
@@ -739,7 +740,7 @@ impl Game {
 }
 
 /// Everything about a far world that never changes, for the browser to draw.
-pub fn world_json(world: &World) -> Option<String> {
+pub fn world_json(world: &'static World) -> Option<String> {
     let (far, site) = (world.far?, world.site()?);
     let number = |value: f64| (round(value * 100.0) / 100.0).to_string();
     let spot = |at: &Pt| format!("[{},{}]", number(at.x), number(at.z));
@@ -765,9 +766,10 @@ pub fn world_json(world: &World) -> Option<String> {
         out.finish()
     });
     out.raw("places", &list(places.collect()));
-    let scenes = world.moments.iter().filter(|moment| moment.scene > 0.0).map(|moment| {
+    let stage = |stage: &'static World| stage.moments.iter().filter(|moment| moment.scene > 0.0).map(move |moment| (stage, moment));
+    let scenes = stage(world).chain(site.overhead().into_iter().flat_map(stage)).map(|(stage, moment)| {
         let mut out = Out::new();
-        out.str("id", moment.id);
+        out.str("id", &moment.name_from(stage, world));
         let steps = moment.steps.iter().map(|step| format!("[{},{}]", super::out::quoted(step.name), number(step.from)));
         out.raw("steps", &list(steps.collect()));
         out.finish()

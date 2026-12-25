@@ -17,7 +17,7 @@ import { mineAt, veinAt } from "../mines.ts";
 import { animateFire } from "./flame.ts";
 import { torchModel } from "./underground.ts";
 import { dress } from "./wardrobe.ts";
-import { riverGear, poseGear, restoreGrip } from "./angler.ts";
+import { holdOut, riverGear, poseGear, restoreGrip } from "./angler.ts";
 import { seatSnake, releasePose, carryMotion, carryTool, workTime, workCamera } from "./bushcraft.ts";
 import { makePick } from "./pickaxe.ts";
 import { placeTracks } from "./tracks.ts";
@@ -52,6 +52,7 @@ import { createForest, groundHeight, preyMesh, inTheDark } from "./forest.ts";
 import type { GLTF } from "three/addons/loaders/GLTFLoader.js";
 import type { Actor } from "./actor.ts";
 import type { RiverGear } from "./angler.ts";
+import type { Cue, Painter } from "./worlds/painter.ts";
 import type { Gem, Hiker, Look, NewbornSeen, SnakeSeen, View, You } from "./api.ts";
 import type { Traits } from "./snake-skin.ts";
 import { createTrailSnake, disposeTrailSnake, poseTrailSnake, snakeHeadFocus, snakeLookKey, snakeQuality, stageOf, TRAIL_GROWTH, TRAIL_SIZE } from "./snake.ts";
@@ -85,6 +86,8 @@ type Person = Partial<Omit<Hiker, "id" | "x" | "z" | "bites"> & Omit<SnakeSeen, 
   snake?: You["snake"];
   bites: number;
   flungAt: number;
+  /** What a scene asks of them. */
+  cue?: Cue;
 };
 
 type SnakeLook = Traits & { stance?: string };
@@ -257,6 +260,8 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(wha
   let zoom = 1;
   /** The finger or mouse that looks around. A second finger is for the buttons. */
   let dragging: number | null = null;
+  /** Where a scene has asked this player to look. */
+  let asked: Painter["gaze"];
   let lastX = 0;
   let lastY = 0;
   const zoomMin = 0.28;
@@ -429,7 +434,15 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(wha
       yaw+=turn;
       targetYaw+=turn;
     }
-    if (state) syncActors(scene, actors, avatars, clips, state, dt, frame, shadow, gear,camera,bodies,far.seat);
+    // A scene may ask for a look. It turns the view slowly, and stops for whoever looks elsewhere.
+    asked = dragging!==null || viewMode!=="follow" ? undefined : far.glanced() ?? asked;
+    if (asked) {
+      const by=Math.atan2(Math.sin(asked[0]-targetYaw),Math.cos(asked[0]-targetYaw)), up=clampPitch(-asked[1])-targetPitch, share=1-Math.exp(-dt/.6);
+      targetYaw += by*share;
+      targetPitch += up*share;
+      if (Math.abs(by)+Math.abs(up)<.01) asked=undefined;
+    }
+    if (state) syncActors(scene, actors, avatars, clips, state, dt, frame, shadow, gear,camera,bodies,far.seat,far.cast);
     const indoor = mineAt(you.x);
     forest.paintInterior(you,state.view);
     const self = you && actors.get(you.id);
@@ -742,7 +755,7 @@ function sinkAway(scene: THREE.Scene, dt: number) {
   }
 }
 
-function syncActors(scene: THREE.Scene, actors: Actors, avatars: Avatars, clips: Clips, state: State, dt: number, frame: number, shadow: THREE.Mesh, gear: RiverGear, camera: THREE.Camera, bodies: Bodies, seatOf: (along: Hiker["along"]) => Seat | null = () => null) {
+function syncActors(scene: THREE.Scene, actors: Actors, avatars: Avatars, clips: Clips, state: State, dt: number, frame: number, shadow: THREE.Mesh, gear: RiverGear, camera: THREE.Camera, bodies: Bodies, seatOf: (along: Hiker["along"]) => Seat | null = () => null, cast: readonly Cue[]=[]) {
   const seen = new Set();
   sinkAway(scene,dt);
   gear.update(state.you?.kit);
@@ -762,10 +775,17 @@ function syncActors(scene: THREE.Scene, actors: Actors, avatars: Avatars, clips:
     if (state.you && snake.id === state.you.id) continue;
     people.push({ ...snake, role: "snake" } as Person);
   }
+  for (const cue of cast) {
+    const {id,extra}=cue;
+    if (extra) people.push({ id, x: extra.x, z: extra.z, look: extra.look, role: "hiker", stance: extra.crouch ? "crouch" : "stand", bites: 0, flungAt: 0, cue });
+    else for (const person of people) if (person.id===id && person.role!=="snake") person.cue=cue;
+  }
   const me = state.you?.role === "hiker" ? people[0]! as Patient : null;
   people = sips.follow(people as (Person & Patient)[],me,dt);
   const hikers = people.filter(person=>person.role !== "snake") as (Person & Patient)[];
   for (const person of people) {
+    const {cue}=person;
+    if (cue?.staff) person.carrying ||= "a scene";
     seen.add(person.id);
     let actor: Drawn | null | undefined = actors.get(person.id);
     const clipSet = actor && actor.avatar
@@ -805,6 +825,7 @@ function syncActors(scene: THREE.Scene, actors: Actors, avatars: Avatars, clips:
       scene.add(actor.group);
       actor.group.position.set(person.x, groundHeight(person.x, person.z), person.z);
       if (person.role !== "snake") actor.group.rotation.y = Math.PI / 2;
+      if (!actor.fallback) cue?.dress?.(actor.group);
     }
     if(actor.planted) {
       actor.group.position.copy(actor.planted);
@@ -845,6 +866,7 @@ function syncActors(scene: THREE.Scene, actors: Actors, avatars: Avatars, clips:
       const care = troubles.faces(person as Patient,hikers);
       const aim=person.line || (person.kit?.busy!>trailTime() && person.kit!.target) || care;
       if (aim) actor.heading=Math.atan2(aim.x-pos.x,aim.z-pos.z);
+      else if (cue?.faces && remain<.03) actor.heading=Math.atan2(cue.faces.x-pos.x,cue.faces.z-pos.z);
       if (care?.step) {
         // A helper is drawn within arm's reach of whoever they help.
         actor.near = approach(actor.near ?? 0,care.step,dt,.12);
@@ -889,6 +911,8 @@ function syncActors(scene: THREE.Scene, actors: Actors, avatars: Avatars, clips:
       actor.group.scale.set(.4+.6*grown, (person.stance === "crouch" && !actor.mixer ? 0.72 : wade)*(.05+.95*grown), .4+.6*grown);
       actor.group.rotation.x = 0;
       actor.group.rotation.z = 0;
+      if (cue?.height!=null) actor.group.position.y=cue.height;
+      if (cue?.turn) actor.group.quaternion.copy(cue.turn);
     }
     const led = person.role !== "snake" ? stepIn(actor,seatOf(person.along),(x,z)=>hikerBodyHeight(x,z,{...person,water}),dt) : null;
     if (person.role === "snake") {
@@ -965,6 +989,11 @@ function syncActors(scene: THREE.Scene, actors: Actors, avatars: Avatars, clips:
       poseHikerPick(actor,person);
       const patient = person as Patient, treated = Boolean(troubles.faces(patient,hikers)) && !patient.health?.care;
       poseGear(actor,troubles.emptied(patient,treated) as Person & Hiker,gear);
+      if (cue?.staff && actor.tool?.name==="staff") {
+        holdOut(actor,cue.steady);
+        actor.tool.updateWorldMatrix(true,false);
+        cue.staff.copy(actor.tool.matrixWorld);
+      }
       const free = !actor.tool && !patient.health?.care && !treated;
       troubles.pose(actor,patient,actors.get(patient.health?.care?.whom ?? "") ?? null,treated,dt,frame,person.self ? bodies.eyes : null);
       sips.pose(actor,patient,dt,frame,free,bodies.light,state.you.there?.id ?? "valley",person.self ? bodies.eyes : null);

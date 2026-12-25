@@ -5,7 +5,7 @@
 // ground, its light, and a model for each thing that stands in it. The server
 // says where everything is. `docs/architecture/worlds.md` says how to add one.
 import * as THREE from "three";
-import type { Ledge, Realm, There, View, You } from "../api.ts";
+import type { Ledge, Look, Realm, There, View, You } from "../api.ts";
 import type { TrailAnimal } from "../animal.ts";
 import type { Keeper } from "../lasting.ts";
 import type { Place } from "../music.ts";
@@ -196,12 +196,35 @@ export interface Stage {
   air: Air;
   /** This is a phone, or something as small. Draw less. */
   phone: boolean;
+  /** Who plays a part in a scene. A world writes this again for each frame. */
+  cast: Cue[];
+  /** Turn the player toward something, and up at it, once. They can look away at any time. In radians, as `gaze`. */
+  glance(turn: number, up: number): void;
 }
 
 /** Small sounds. A frequency of 0 is a soft rush of air. */
 export interface Sound {
   tone(hz: number, seconds: number, loud: number, type?: OscillatorType, end?: number, delay?: number): void;
   rustle(seconds: number, loud: number, pitch: number, delay?: number): void;
+  /** One shake of a rattle. `side` is from -1 on the left to 1 on the right, and `speed` is 1 for a grown snake. */
+  shake(loud: number, side?: number, speed?: number): void;
+}
+
+/** What a scene asks of somebody who is drawn: a player by their id, or `extra`, who is there and is not on the list of players. */
+export interface Cue {
+  id: string;
+  extra?: { look: Look; x: number; z: number; crouch?: boolean };
+  /** Whoever is extra may stand where no player can: this high, and turned like this. */
+  height?: number;
+  turn?: THREE.Quaternion;
+  /** They turn to face this. */
+  faces?: { x: number; z: number };
+  /** They hold a staff out with both hands, and where it is gets written here. Its fork is at the top. */
+  staff?: THREE.Matrix4;
+  /** How far they are from carrying it to holding it out, from 0 to 1. Without this, they hold it out. */
+  steady?: number;
+  /** Once, when they are first drawn: what else they wear and carry. */
+  dress?(object: THREE.Object3D): void;
 }
 
 /**

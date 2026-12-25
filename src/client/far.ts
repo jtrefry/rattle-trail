@@ -12,7 +12,7 @@ import type { Seat } from "./company.ts";
 import { makeFlame } from "./flame.ts";
 import { PAINTERS } from "./worlds/index.ts";
 import { noise, speck, toLine, underfoot } from "./worlds/painter.ts";
-import type { Air, Creature, Light, Model, Now, Painter, Sound, Source, Stage } from "./worlds/painter.ts";
+import type { Air, Creature, Cue, Light, Model, Now, Painter, Sound, Source, Stage } from "./worlds/painter.ts";
 import { makeSoil, TILE } from "./worlds/ground.ts";
 import type { Shade } from "./worlds/ground.ts";
 import { breathe, breatheHome, AIR, HEAVEN } from "./worlds/haze.ts";
@@ -118,6 +118,10 @@ export function createFar(lights: Lights,sound: Sound,still: boolean) {
       }
       return true;
     },
+    /** Who plays a part in a scene here. */
+    get cast(): readonly Cue[] { return shown?.cast ?? []; },
+    /** Where a scene has just asked the player to look, once. */
+    glanced() { const to=shown?.glance; if (shown) shown.glance=undefined; return to; },
     realm:()=>shown?.realm ?? null,
     get ground() { return shown?.ground ?? null; },
     get solid() { return shown?.solid ?? []; },
@@ -186,8 +190,9 @@ function buildWorld(realm: Realm,painter: Painter,lights: Lights,sound: Sound,st
   group.add(ledges.solid);
   const onTrail=(x: number,z: number)=>realm.trails.reduce((least,[a,b,c,d])=>{ const by=nearest((a+c)/2,x)-(a+c)/2; return Math.min(least,toLine(x,z,[a+by,b,c+by,d])); },Infinity);
   /** Nothing grows on a ledge, or over a hole. */
-  const cover=painter.cover && growCover(painter.cover.map(one=>({...one,where:(x: number,z: number,trail: number)=>nearLedge(realm.ledges,x,z) ? 0 : one.where(x,z,trail)})),height,onTrail,x=>nearest(x,(west+east)/2),things,phone);
-  const stage: Stage={realm,group,sky,height,sound,phone,air:dome.air};
+  const cover=painter.cover && growCover(painter.cover.map(one=>({...one,where:(x: number,z: number,trail: number)=>nearLedge(realm.ledges,x,z) ? 0 : one.where(x,z,trail)})),height,onTrail,(x,z)=>realm.rings.some(ring=>Math.hypot(x-ring[0],z-ring[1])<2.7),x=>nearest(x,(west+east)/2),things,phone);
+  const cast: Cue[]=[];
+  const stage: Stage={realm,group,sky,height,sound,phone,air:dome.air,cast,glance:(turn,up)=>{ world.glance=[turn,up]; }};
   const live=painter.build?.(stage), events=makeEvents(stage);
 
   // ---- The ground, a square at a time ----
@@ -330,13 +335,15 @@ function buildWorld(realm: Realm,painter: Painter,lights: Lights,sound: Sound,st
   }
 
   group.visible=false;
-  return {
-    realm, ground, height, dip:dipping(realm.ledges),
+  const world={
+    realm, ground, cast, height, dip:dipping(realm.ledges),
+    glance:undefined as Painter["gaze"],
     /** What the camera must not go through. */
     solid:[things,ledges.solid] as THREE.Object3D[],
     show() { WIND.blows.value.set(...painter.wind ?? CALM); group.visible=true; placedAt=null; phase=NaN; dials.length=0; cover?.again(); },
     hide() {
       group.visible=false;
+      cast.length=0;
       fade(0);
       breatheHome();
       ambient.position.set(0,1,0);
@@ -395,10 +402,12 @@ function buildWorld(realm: Realm,painter: Painter,lights: Lights,sound: Sound,st
       bag.visible=Boolean(there.fallen);
       if (there.fallen) bag.position.set(there.fallen.x,height(there.fallen.x,there.fallen.z),there.fallen.z);
       ledges.draw(there,id=>[you,...view.hikers].some(one=>one.climb?.ledge===id && one.climb.throws),dt);
+      cast.length=0;
       live?.(now);
       events(now);
     },
   };
+  return world;
 }
 
 /** Whether somebody near this player is rattling, or a snake is close. */

@@ -8,8 +8,9 @@ import { hills, noise, rise, speck } from "../painter.ts";
 import type { Now, Painter, Stage } from "../painter.ts";
 import { layered, matte, painted, put } from "../props.ts";
 import { archShape, pool, ranges } from "../vista.ts";
-import { HITHER, noticeStone } from "../hither/index.ts";
+import { noticeStone } from "../hither/index.ts";
 import { garden, slowPost } from "../hither/life.ts";
+import { penPals } from "../hither/penpals.ts";
 import { SERPENT } from "../hither/sign.ts";
 import { camp, GAZE, light, raise } from "../hither/sky.ts";
 import { archFoot, cover, leanTree, spire, STRATA, stone } from "./land.ts";
@@ -58,10 +59,7 @@ export const yon: Painter={
     if (brine) color.lerp(SALT,.9*rise(.02,.3,brine)).multiplyScalar(1-.35*rise(.5,1,brine));
   },
   trail:0xe3cfa0,
-  light:now=>light(now,{
-    day:0x3f78b8,dayEdge:0xf2ddb0, dusk:0x7a4f7c,duskEdge:0xff9a5c, night:0x0f0d2a,nightEdge:0x382f55,
-    bounce:0xb5854a,shine:0x9fd0ff,
-  }),
+  light,
   ledges:{"long-step":{shape:"block",layers:[0xe9dcc6,0xd6c2a6,0xf2e8d6,0xc9b093],thick:.8,top:0xf6eee0}},
   models:{
     "lean-tree":[leanTree(1),leanTree(2),leanTree(3)],
@@ -122,7 +120,7 @@ const behindArch=`
   }`;
 
 function build(stage: Stage) {
-  const sky=raise(stage,HITHER), {group,air}=stage;
+  const sky=raise(stage,"yon"), {group,air}=stage;
   ranges(stage.sky,air,[{seed:44,high:15,kind:"mesas",shade:.8,gap:1.41},{seed:91,high:9,kind:"mesas",shade:.62,gap:1.41},{seed:17,high:4.5,kind:"hills",shade:.5}]);
   const archLook=painted().clone();
   archLook.onBeforeCompile=painted().onBeforeCompile;
@@ -141,8 +139,10 @@ function build(stage: Stage) {
   }
   third.position.set(DIAL.x+.6,yon.height(DIAL.x,DIAL.z)+.13,DIAL.z+1.9);
   stage.group.add(third);
+  const introduce=penPals(stage,sky.theirs,POST,null);
   return (now: Now)=>{
     sky.follow(now);
+    introduce(now);
     brine.flow(now.time);
     // It is taller than the haze is deep, so it has to go by itself.
     const seen=1-rise(85,140,Math.abs(now.focus.x-ARCH.x));

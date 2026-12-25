@@ -9,22 +9,17 @@ import type { Now, Painter, Stage } from "../painter.ts";
 import { lump, matte, put } from "../props.ts";
 import { clouds, pool, ranges } from "../vista.ts";
 import { finds } from "./finds.ts";
-import { cover, LAGOON, lagoonward, lilies, plants, STOOD, stands } from "./land.ts";
+import { cover, LAGOON, lagoonward, lilies, NEST, plants, STOOD, stands } from "./land.ts";
 import { garden, looker, postSnail } from "./life.ts";
+import { nestStone, penPals } from "./penpals.ts";
 import { HOOP, SERPENT, ZIGZAG } from "./sign.ts";
 import { camp, GAZE, light, raise } from "./sky.ts";
-import type { Face } from "./sky.ts";
 
 /** The server's middle of Hither. */
 const X=18000;
 const SLATE={x:X+180,z:-14,wide:50}, STAIRS={x:X+372,z:84}, POST={x:X+460,z:8}, SERPENT_BED={x:X+196,z:-36};
 /** How high the sea stands. The other world pulled it in once, and has not let go. */
 const SEA=-2.3;
-
-/** Hither as Yon sees it. */
-export const HITHER: Face={land:0x4f8f6a,shore:0x8fb58a,sea:0x1f5f9c,air:0x7cc4ff};
-/** Yon as Hither sees it. */
-const YON: Face={land:0xc98a3a,shore:0xf2e6c4,sea:0xd9a94f,air:0xffc97a};
 
 const MOSS=new THREE.Color(0x2f7068), BANK=new THREE.Color(0x4f9682), SAND=new THREE.Color(0x8fa3a0), BLACK=new THREE.Color(0x22384a);
 
@@ -49,10 +44,7 @@ export const hither: Painter={
     color.multiplyScalar(bare>.5 ? 1+.8*Math.max(0,1-14*Math.abs(noise(x/5,z/5))) : 1+.28*hills(x/3,z/3));
   },
   trail:0x9fb3a4,
-  light:now=>light(now,{
-    day:0x4f94c8,dayEdge:0xa4d2e2, dusk:0x6a5a94,duskEdge:0xf0a383, night:0x0a1230,nightEdge:0x24365c,
-    bounce:0x4a7a72,shine:0xffdca0,
-  }),
+  light,
   ledges:{bottles:{shape:"sink",layers:[0xefe6cc,0xdccfb0,0xc6c2a8,0xe4dbbc],thick:.5,top:0xf4eed8}},
   models:{
     ...plants,
@@ -76,6 +68,7 @@ export const hither: Painter={
       for (const x of [-4.4,4.4]) put(one,new THREE.BoxGeometry(.7,1.5,.7),matte(0x6e8188),x,.6,1.2);
       return one;
     },
+    nest:nestStone,
     "ring-bed":()=>bed(HOOP),
     "serpent-bed":()=>bed(SERPENT),
     "zigzag-bed":()=>bed(ZIGZAG),
@@ -131,7 +124,7 @@ function bed(shape: typeof SERPENT) {
 }
 
 function build(stage: Stage) {
-  const {group,air}=stage, sky=raise(stage,YON), drift=clouds(stage.sky,air,.5);
+  const {group,air}=stage, sky=raise(stage,"hither"), drift=clouds(stage.sky,air,.5);
   const land=ranges(stage.sky,air,[{seed:73,high:17,kind:"peaks",shade:.78,gap:1.41},{seed:28,high:9,kind:"peaks",shade:.6,gap:1.41},{seed:52,high:4,kind:"hills",shade:.46}]);
   const lagoon=pool(height,{west:LAGOON.x-28,east:LAGOON.x+28,north:LAGOON.z-16,south:LAGOON.z+16,level:LAGOON.level,deep:0x1c5a66,rough:.05,air,land,
     heavens:sky.heavens.replace("vec3 heavens(","vec3 above(")+STOOD+"vec3 heavens(vec3 from,vec3 way,vec3 color){return stood(from,way,above(from,way,color));}",uniforms:{...sky.uniforms,...stands}});
@@ -150,12 +143,8 @@ function build(stage: Stage) {
     put(crop,new THREE.SphereGeometry(.1,8,6),glow,3.6*x,.55,-3.6*y).castShadow=false;
   }
   crop.position.set(SERPENT_BED.x,height(SERPENT_BED.x,SERPENT_BED.z),SERPENT_BED.z);
-
-  // The two who were introduced. Neither has moved from the other's side.
-  const pair=new THREE.Group();
-  pair.add(coiled(0x2f6f9c,0x123a66,-1),coiled(0xd99a34,0x7a420c,1));
-  pair.position.set(POST.x-4.6,height(POST.x-4.6,POST.z-3.4),POST.z-3.4);
-  group.add(crop,pair);
+  group.add(crop);
+  const introduce=penPals(stage,sky.theirs,POST,NEST);
   return (now: Now)=>{
     sky.follow(now);
     drift(now.time);
@@ -164,28 +153,6 @@ function build(stage: Stage) {
     const {scenes}=now.there, sown=scenes.find(one=>one.id==="sown");
     crop.visible=Boolean(sown);
     if (sown) crop.scale.y=Math.max(.01,rise(0,5,sown.age)*(1-rise(sown.lasts-5,sown.lasts,sown.age)));
-    pair.visible=scenes.some(one=>one.id==="introduced");
-    // Still arguing.
-    pair.children.forEach((one,i)=>{ one.rotation.z=.05*Math.sin(now.time*2.2+i*Math.PI); });
+    introduce(now);
   };
-}
-
-/** One of the pair, turned toward the other, with its rattle up. */
-function coiled(back: number,mark: number,side: number) {
-  const one=new THREE.Group();
-  for (let i=0;i<4;i++) {
-    const wide=.38-.07*i, up=.1+.1*i;
-    put(one,new THREE.TorusGeometry(wide,.1,10,28),matte(back),0,up,0).rotation.x=Math.PI/2;
-    for (let k=0;k<11-2*i;k++) {
-      const turn=2*Math.PI*k/(11-2*i)+i, spot=put(one,new THREE.SphereGeometry(.05,8,6),matte(mark),(wide+.06)*Math.sin(turn),up+.045,(wide+.05)*Math.cos(turn));
-      spot.scale.y=.75;
-    }
-  }
-  const neck=put(one,new THREE.CapsuleGeometry(.06,.35,5,9),matte(back),0,.55,0);
-  neck.rotation.z=side*.35;
-  put(one,new THREE.SphereGeometry(.11,12,9),matte(back),-side*.14,.78,0).scale.set(1.4,.65,1);
-  for (const z of [-.06,.06]) put(one,new THREE.SphereGeometry(.02,7,6),matte(0x15130f),-side*.22,.81,z);
-  for (let k=0;k<6;k++) put(one,new THREE.SphereGeometry(.05-.004*k,8,6),matte(0xe0c391),side*.36,.2+.06*k,.12).scale.y=.6;
-  one.position.x=side*.42;
-  return one;
 }

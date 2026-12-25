@@ -144,6 +144,16 @@ impl Game {
         }
     }
 
+    /// A scene needs the wild snake on this staff, and both hands. Its den has
+    /// it again at once.
+    pub fn hand_over(&mut self, key: Key, until: f64) {
+        let Some(p) = self.player_mut(key) else { return };
+        let Some(SnakeRef::Wild(snake)) = p.carry else { return };
+        p.carry = None;
+        p.staff_until = until;
+        self.remove_actor(snake);
+    }
+
     pub fn staff(&mut self, key: Key) {
         let now = self.now;
         let Some(p) = self.player_mut(key) else { return };
