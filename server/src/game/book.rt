@@ -595,6 +595,7 @@ pub fn where_is(body: &Body, clock: f64) -> (f64, f64) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::game::trail::Known;
     use crate::game::store::Store;
     use crate::game::util::Rng;
     use crate::game::worlds::named;
@@ -714,6 +715,43 @@ mod tests {
 
     fn rows(value: &Value) -> Option<&Vec<Value>> {
         if let Value::Array(rows) = value { Some(rows) } else { None }
+    }
+
+    /// Watching somebody means keeping still, so nothing here may wait for a step.
+    #[test]
+    fn somebody_who_stands_still_learns_too() {
+        let mut game = camp();
+        let send = |game: &mut Game, kind: &str| game.message(1, &json::from_str(&format!("{{\"type\":\"{kind}\"}}")).unwrap());
+        let start = json::from_str("{\"role\":\"hiker\",\"start\":1,\"name\":\"Hiker1\"}").unwrap();
+        game.join(1, "aa", &start, Known::default());
+        // With nobody else about, there is nobody else to look at first.
+        game.actors.clear();
+        game.food.clear();
+        let tree = pine_pocket(Pt { x: -106.5, z: 46.0 }).unwrap();
+        let player = game.player_mut(1).unwrap();
+        player.b.at = tree;
+        player.spawn_until = 0.0;
+        let step = |game: &Game| (1..=3).rev().find(|step| game.player(1).unwrap().knows(&format!("valley/pine-{step}"))).unwrap_or(0);
+        let mut wait = |game: &mut Game, seconds: u32| {
+            for tenth in 1..=seconds * 10 {
+                game.now += 100.0;
+                if tenth % 50 == 0 {
+                    game.tick();
+                }
+                if game.clock {
+                    game.fast_tick();
+                }
+            }
+        };
+        wait(&mut game, 5);
+        assert_eq!(step(&game), 1);
+        wait(&mut game, 12);
+        assert_eq!(step(&game), 2, "they stood there, and looked");
+        wait(&mut game, 12);
+        assert_eq!(step(&game), 2, "nobody has crouched");
+        send(&mut game, "crouch");
+        wait(&mut game, 5);
+        assert_eq!(step(&game), 3);
     }
 
     #[test]

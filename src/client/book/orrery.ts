@@ -30,9 +30,11 @@ export function orrery(planet: Planet,canvas: HTMLCanvasElement,now: Hold) {
   const holds=new Map(system.map(body=>[body.id,body]));
   /** How much of the map there is to see round a body, so that its own moons fit. */
   const reach=(id: string)=>{
-    const mine=system.filter(body=>(body.around ?? "")===id && body.size), body=holds.get(id);
-    const out=Math.max(0,...mine.map(one=>one.away*(1+one.stretch)+one.size));
-    return id && body?.shape!=="sun" ? Math.max(out*1.12,(body?.size ?? 1)*2) : Math.max(...system.map(one=>(one.around===middle.id || one.around===middle.around ? one.away*(1+one.stretch) : 0)+one.size))*1.06;
+    /** How far out it is to the last of those who go round a body. */
+    const out=(id: string)=>Math.max(0,...system.filter(one=>one.around===id && one.size).map(one=>one.away*(1+one.stretch)+one.size));
+    const body=holds.get(id);
+    if (body && body.shape!=="sun") return Math.max(out(id)*1.12,body.size*2);
+    return 1.06*Math.max(...system.map(one=>one===middle ? one.size : one.around===middle.id || one.around===middle.around ? one.away*(1+one.stretch)+Math.max(one.size,out(one.id)) : 0));
   };
 
   // ---- From the map to the sheet ----
@@ -235,7 +237,8 @@ export function orrery(planet: Planet,canvas: HTMLCanvasElement,now: Hold) {
 
   /** Names, the most wanted first, wherever there is room. */
   function names() {
-    const taken: [number, number, number, number][]=[], order=[...spots].sort((a,b)=>Number(b.id===planet.id)-Number(a.id===planet.id) || Number(b.id===looking)-Number(a.id===looking) || b.r-a.r);
+    // Nobody writes on the planet that the page is about.
+    const taken=spots.filter(({id})=>id===planet.id).map(({x,y,r}): [number, number, number, number]=>[x-r,y-r,x+r,y+r]), order=[...spots].sort((a,b)=>Number(b.id===planet.id)-Number(a.id===planet.id) || Number(b.id===looking)-Number(a.id===looking) || b.r-a.r);
     for (const {id,x,y,r} of order) {
       const body=holds.get(id)!, size=id===planet.id ? 17 : 14, half=body.name.length*size*.27+3;
       const spot=[y+r+size+3,y-r-7].find(at=>x>-r && x<wide+r && at>size && at<high-3 && !taken.some(([l,t,w,h])=>x+half>l && x-half<w && at>t && at-size<h));

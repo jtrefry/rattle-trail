@@ -991,6 +991,7 @@ impl Game {
             "crouch" if player.hiker() => {
                 player.b.stance =
                     if matches!(player.b.stance, Stance::Crouch) { Stance::Stand } else { Stance::Crouch };
+                self.follow_moments(key);
             }
             "jump" if player.ride().map_or(false, |ride| ride.hangs.is_some()) => {
                 self.steps_out(key);
@@ -2425,7 +2426,7 @@ impl Game {
     pub fn fast_tick(&mut self) {
         let now = self.now;
         self.play_scenes();
-        let busy = self.tend_worlds() | self.tend_health() | self.tend_hoses();
+        let busy = self.tend_worlds() | self.tend_health() | self.tend_hoses() | self.tend_moments();
         let mut updates: Vec<Key> = self.omen_step();
         for key in self.keys() {
             let Some(player) = self.player(key) else { continue };

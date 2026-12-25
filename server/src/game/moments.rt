@@ -411,7 +411,23 @@ impl Game {
             if !self.slips_away(key, moment) {
                 self.happen(key, world, moment, spot);
             }
+        } else {
+            self.clock = true;
         }
+    }
+
+    /// Time counts for somebody who keeps still, too. Whether anybody is in
+    /// the middle of something.
+    pub fn tend_moments(&mut self) -> bool {
+        let held = |game: &Game, key: Key| game.player(key).map_or(false, |player| player.run.holding.is_some());
+        let mut busy = false;
+        for key in self.keys() {
+            if held(self, key) {
+                self.follow_moments(key);
+                busy |= held(self, key);
+            }
+        }
+        busy
     }
 
     /// The button of a moment was pressed.

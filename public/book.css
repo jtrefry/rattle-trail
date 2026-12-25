@@ -66,6 +66,7 @@
 #journal-page .contents button { display:flex; align-items:center; gap:.8rem; width:100%; min-height:72px; padding:.35rem .5rem; text-align:left; border:0; border-radius:8px; background:none } #journal-page .contents button:hover { background:#fff8 }
 .contents strong,.contents span span { display:block } .contents strong { font-size:1.08rem } .contents span span { font-size:.9rem; font-weight:450; color:var(--soft) }
 #journal-page .icon { fill:none; stroke:currentColor; stroke-width:1.3; stroke-linecap:round; stroke-linejoin:round } .stamp .icon { width:40px; height:40px } .frontispiece .icon { width:min(200px,36vh); height:auto; stroke-width:.7; justify-self:center }
+#journal-page .first { margin-bottom:.7rem }
 .stamp { flex:none; width:64px; height:60px; display:grid; place-items:center } .stamp .strokes { width:44px; height:44px; stroke-width:1.3 } .stamp canvas,.stamp img { max-width:100%; max-height:100% }
 .unknown { stroke:var(--soft); stroke-width:1.6; stroke-dasharray:5 4 } #journal-page .blank strong { color:var(--soft); font-style:italic }
 .next { padding:.2rem 0 1rem } #journal-page .next p { font-size:1.45rem; line-height:1.35; font-style:italic }

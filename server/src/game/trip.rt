@@ -694,7 +694,7 @@ impl Game {
         out.raw("there", &there.finish());
     }
 
-    /// Time passes on the far worlds, ten times a second or every five.
+    /// Time passes for everybody, also for those who stand still.
     pub fn breathe_all(&mut self) {
         self.play_scenes();
         if self.tend_worlds() {
@@ -704,8 +704,8 @@ impl Game {
             if self.player(key).map_or(false, |player| of(player.b.at).far.is_some()) {
                 self.follow_requests(key);
                 self.breathe(key);
-                self.follow_moments(key);
             }
+            self.follow_moments(key);
         }
     }
 
