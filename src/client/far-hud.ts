@@ -6,7 +6,7 @@ import { atRange, RING } from "../layout.ts";
 import type { createAudio } from "./audio.ts";
 import type { Doable, Packable, Realm, ToTrail, View, You } from "./api.ts";
 import { ailsOf, setupCare, TROUBLES } from "./care.ts";
-import { $ } from "./dom.ts";
+import { $, make } from "./dom.ts";
 import { sayCompany } from "./company.ts";
 import { atCounter, setupOutfitter, smallTalk } from "./outfitter.ts";
 import { setupDoors } from "./doors.ts";
@@ -16,7 +16,7 @@ import { nameLeft } from "./lasting.ts";
 import { keyed } from "./keys.ts";
 import { called } from "./names.ts";
 import { directionArrow } from "./navigation.ts";
-import { showF } from "./press.ts";
+import { nameHand } from "./press.ts";
 import { toLine } from "./worlds/painter.ts";
 import { drawOn } from "./draw-on.ts";
 
@@ -85,11 +85,12 @@ export function setupFar({send,audio,realm,expect,look,item,say}: Tools) {
       const button=old[i] ?? document.createElement("button");
       button.type="button";
       button.textContent=words+" ";
-      if (!i || kind) button.append(Object.assign(document.createElement("kbd"),{textContent:"F"}));
+      button.append(make("kbd"));
       button.className=kind ?? "";
       button.onclick=press;
       return button;
     }));
+    nameHand();
   }
 
   /** What can be out of the pack: a lamp, and a sunshade. */
@@ -187,7 +188,6 @@ export function setupFar({send,audio,realm,expect,look,item,say}: Tools) {
       drawActs(you);
       care.watch(you,view,friend());
       nameLeft(you);
-      showF();
       drawGear(you);
       drawPack(you);
       const world=realm();
@@ -287,6 +287,14 @@ export function drawRealm(canvas: HTMLCanvasElement,world: Realm,you: You,known:
     ctx.fillStyle=met ? "#ffd58c" : "#8fa79c";
     ctx.beginPath(); ctx.arc(x(place.at.x),z(place.at.z),8,0,7); ctx.fill();
     name(met ? place.name : "?",x(place.at.x),z(place.at.z));
+  }
+  // A ledge has a rope on it: a line down, and a loop at the end.
+  ctx.lineWidth=4;
+  ctx.strokeStyle=ctx.fillStyle="#e2c792";
+  for (const ledge of world.ledges.filter(one=>known(one.id))) {
+    const px=x(ledge.shelf.x), pz=z(ledge.shelf.z);
+    ctx.beginPath(); ctx.moveTo(px-9,pz-10); ctx.lineTo(px+4,pz-10); ctx.lineTo(px+4,pz+2); ctx.arc(px+4,pz+7,5,-Math.PI/2,Math.PI*1.4); ctx.stroke();
+    name(ledge.name,px,pz-2);
   }
   ctx.lineWidth=5;
   for (const ring of world.rings) {

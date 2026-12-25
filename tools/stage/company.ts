@@ -35,7 +35,7 @@ const common={stance:"stand",water:null,sprinting:false,jumping:false,jumpUntil:
 /** What a world works out from its clock: a calm hour by day. */
 const DIALS: Record<string, number[]>={vesper:[0,-220,220],umbra:[0,.4,1],hither:[.6,.35],yon:[.6,.35]};
 /** Every creature is out of sight, or beside the player. */
-const there=(id: string,beside: [number, number] | null=null)=>({id,phase:.3,dials:DIALS[id] ?? [0,0,0],creatures:world.realm()?.creatures.map(()=>beside ? [...beside,0] : [0,1e5,0]) ?? [],full:[],scenes:[],known:[],marks:[],acts:[],ropes:[],caches:[],wind:[0,0],haven:false} as unknown as There);
+const there=(id: string,beside: [number, number] | null=null)=>({id,phase:.3,dials:DIALS[id] ?? [0,0,0],creatures:world.realm()?.creatures.map(()=>beside ? [...beside,0] : [0,1e5,0]) ?? [],full:[],scenes:[],known:[],found:[],marks:[],acts:[],ropes:[],caches:[],wind:[0,0],haven:false} as unknown as There);
 
 const company={
   /** Go to a far world, or home with null. True once it can be drawn. */

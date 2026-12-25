@@ -68,7 +68,7 @@ export const yon: Painter={
   },
   trail:0xe3cfa0,
   light,
-  ledges:{"long-step":{shape:"block",layers:[0xe9dcc6,0xd6c2a6,0xf2e8d6,0xc9b093],thick:.8,top:0xf6eee0}},
+  ledges:{"long-step":{shape:"step",layers:[0xe9dcc6,0xe0cfb4,0xf2e8d6,0xe4d6bd],top:0xf6eee0}},
   lasting:keepersOf("yon"),
   models:{
     ...bedsOf("yon"),

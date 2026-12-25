@@ -196,6 +196,30 @@ export function rolled(look=""): Thing {
   return {pieces};
 }
 
+/** The blanket on top of every pack. It has two stripes at each end, and somebody rolled it in a hurry. */
+export function bedroll(): Piece[] {
+  const long=.25, r=.067, wool=0xa08d6c, red=0x8f3a2e, dark=0x3d3a36, belt=.14;
+  // Loose where nothing holds it, and thin under each belt.
+  const around=(y: number)=>r*(1-.12*Math.exp(-(((abs(y)-belt)/.02)**2)))*(1+.035*sin(y*23+1))*(abs(y)>long-.004 ? .9 : 1);
+  const part=(from: number,to: number,color: number): Piece=>{
+    const steps=Math.max(1,Math.round((to-from)/.02));
+    const shape=turned(Array.from({length:steps+1},(_,i): [number, number]=>{ const y=from+(to-from)*i/steps; return [around(y),y]; }),22);
+    return {shape:at(uneven(shape,.03,3),0,0,0,[0,0,PI/2]),of:WOOL,color,size:.2};
+  };
+  const pieces: Piece[]=[], ends=[[-long,-.228,wool],[-.228,-.214,red],[-.214,-.205,wool],[-.205,-.191,dark]] as const;
+  for (const [from,to,color] of ends) pieces.push(part(from,to,color),part(-to,-from,color));
+  pieces.push(part(-.191,.191,wool));
+  // Its loose edge, that never lies quite flat.
+  const edge: Point[]=Array.from({length:14},(_,i)=>{ const x=-long+.012+i*(2*long-.024)/13, a=.95+.07*sin(i*1.3), out=around(x)+.002; return [x,out*cos(a),-out*sin(a)]; });
+  pieces.push({shape:bent(edge,.0048,{steps:40,round:4}),of:WOOL,color:0x7f6e52,size:.12});
+  for (const side of [-1,1]) {
+    const spiral: Point[]=Array.from({length:46},(_,i)=>{ const a=i*.42+side, out=.005+r*.86*i/47; return [side*(long+.001),out*sin(a),out*cos(a)]; });
+    pieces.push({shape:at(new THREE.CircleGeometry(r*.92,20),side*(long-.002),0,0,[0,side*PI/2,0]),of:WOOL,color:0x6f6048,size:.2},{shape:bent(spiral,.0034,{steps:44,round:4}),of:WOOL,color:0xb9a684,size:.08});
+    pieces.push(...strap(r*.9,r*.9,0,0x513831,-1).map(one=>({...one,shape:at(one.shape,side*belt,0,0,[0,0,PI/2])})));
+  }
+  return pieces;
+}
+
 /** What every sunshade has: a stick from the hand up to the cloth. */
 const POLE=.92, RIBS=8, SHADE=.78;
 function pole(look: string,long: number): Piece[] {

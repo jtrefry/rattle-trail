@@ -82,7 +82,7 @@ export const vesper: Painter={
   // From the cold side to the hot one, always.
   wind:[-.9,-.1],
   light:now=>light(now,X),
-  ledges:{"high-shelf":{shape:"mesa",layers:[0x80503f,0xa06a53,0x8a5644,0xb98a6c,0x6e463b],thick:.62,top:0xc79e80}},
+  ledges:{"high-shelf":{shape:"mesa",layers:[0x80503f,0xa06a53,0x8a5644,0xb98a6c,0x6e463b],thick:.62,top:0xc79e80,rag:0x2e7186}},
   models:{
     "sail-tree":[sailTree(1),sailTree(2),sailTree(3)],
     bell:wildBell,

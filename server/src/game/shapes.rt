@@ -1072,6 +1072,8 @@ struct There {
     scenes: Vec<Scene>,
     /// Which of its moments this player has had.
     known: Vec<String>,
+    /// Which of its places and ledges this player has found.
+    found: Vec<String>,
     /// What players have changed here.
     marks: Vec<Mark>,
     /// What this player can do here just now: send one back with `play`.

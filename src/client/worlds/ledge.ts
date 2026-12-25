@@ -9,22 +9,31 @@ import { lying } from "../gear/alone.ts";
 import type { Ledge, There } from "../api.ts";
 import { noise, speck, underfoot } from "./painter.ts";
 import type { Painter } from "./painter.ts";
-import { matte, put, rock, weld } from "./props.ts";
+import { apron, crevasse, reef } from "./ledge-holes.ts";
+import { makeMarks, TIED } from "./ledge-marks.ts";
+import { mesa } from "./ledge-rocks.ts";
+import { step } from "./ledge-step.ts";
+import { brackets, stump } from "./ledge-stump.ts";
+import { grained, matte, put, rock, weld } from "./props.ts";
 import { surface } from "./surfaces.ts";
 
 /** What each is covered in. The pictures are almost gray, and every world gives them its own colors. */
-const COVERED: Record<LedgeLook["shape"], string>={mesa:"kit-rock",stump:"kit-bark",columns:"kit-rock",block:"kit-rock",crack:"kit-ice",sink:"kit-rock"};
+const COVERED: Record<LedgeLook["shape"], string>={mesa:"kit-rock",stump:"kit-bark",columns:"kit-rock",step:"kit-rock",crack:"kit-ice",sink:"kit-rock"};
 export const ledgePictures=(looks: LedgeLook[])=>[...new Set(looks.flatMap(({shape})=>[COVERED[shape],COVERED[shape]+"-bump"]))];
 
 /** What a ledge is made of, and how it came to be there. */
 export interface LedgeLook {
-  shape: "mesa" | "stump" | "columns" | "block" | "crack" | "sink";
+  shape: "mesa" | "stump" | "columns" | "step" | "crack" | "sink";
   /** The colors of its layers, from the bottom up. */
   layers: number[];
   /** How thick a layer is, in meters. */
   thick?: number;
   /** What it is on top, where people walk. */
   top: number;
+  /** What a hole turns toward, far down. */
+  deep?: number;
+  /** The rag that somebody tied there. It is red, unless everything else is. */
+  rag?: number;
 }
 
 /** How far a hole goes out under its lip, where the ground of the world ends. */
@@ -110,6 +119,13 @@ const HARD=(y: number,thick: number,seed: number)=>speck(Math.floor(y/thick+40),
 /** How far round from the foot, from 0 to 1 at the other side. */
 const from=(turn: number,foot: number)=>Math.abs(Math.atan2(Math.sin(turn-foot),Math.cos(turn-foot)))/Math.PI;
 
+/** For whatever thins out into the ground. */
+function thinning() {
+  const stuff=matte(0xffffff,{vertexColors:true,transparent:true,depthWrite:false,roughness:.85,polygonOffset:true,polygonOffsetFactor:-2});
+  stuff.onBeforeCompile=grained;
+  return stuff;
+}
+
 /** A model of one ledge. Its shelf is at the middle, and y = 0 is the ground beside it. */
 function model(ledge: Ledge,look: LedgeLook): THREE.Group {
   const whole=new THREE.Group(), {wide,high,shelf,foot}=ledge, seed=Math.round(Math.abs(shelf.x*3+shelf.z))%97, side=Math.atan2(foot.x-shelf.x,foot.z-shelf.z);
@@ -120,55 +136,45 @@ function model(ledge: Ledge,look: LedgeLook): THREE.Group {
     ...(icy ? {roughness:.28,emissive:0x1c5f8c,emissiveIntensity:.16} : {roughness:.94}),
   });
   const lay=layering(look,seed), top=new THREE.Color(look.top), wall=(turn: number,k=1)=>1-THREE.MathUtils.smoothstep(from(turn,side),.06*k,.17*k);
-  // A block is square with round corners, and everything else is round.
-  const outline=(turn: number)=>look.shape==="block" ? (Math.abs(Math.cos(turn-side))**3.4+Math.abs(Math.sin(turn-side))**3.4)**(-1/3.4) : 1;
-  const floor=(y: number,reach: number)=>round(9,(turn,row)=>{
-    const out=reach*outline(turn)*(1-row/9);
+  const shade=new THREE.Color(), floor=(y: number,reach: number)=>round(9,(turn,row)=>{
+    const out=reach*(1-row/9);
     // Its edge turns down a little, into the rock.
     return [out*(1+.012*Math.sin(5*turn+seed)),y-(row ? 0 : .05)+.025*noise(out*Math.sin(turn)*1.7+seed,out*Math.cos(turn)*1.7)];
-  },(color,turn,_,out)=>{ color.copy(top).multiplyScalar(.86+.2*noise(out*Math.sin(turn)*.8+seed,out*Math.cos(turn)*.8)); },true);
+  },(color,turn,_,out)=>{ color.copy(top).multiplyScalar(.86+.2*noise(out*Math.sin(turn)*.8+seed,out*Math.cos(turn)*.8)); if (look.deep) color.lerp(shade.set(look.deep),.5); },true);
   const add=(shape: THREE.BufferGeometry,material: THREE.Material=stone)=>put(whole,shape,material);
 
   if (look.shape==="columns") columns(add,ledge,look,seed,side);
-  else if (high>0) {
-    const rows=Math.round(high*4), reach=wide+.36, square=look.shape==="block", tree=look.shape==="stump";
-    const body: Ring=(turn,row)=>{
-      // The last ring lies well under the floor, so that no gap shows, and it never comes through.
-      if (row>rows) return [wide-.3,high-.3];
-      const v=row/rows, y=high*Math.min(1,v*1.02), near=wall(turn);
-      let out=reach*outline(turn);
-      // Old roots spread at the bottom of a tree, and a rock is wider than its shade.
-      const spread=tree ? .5*(1-v)**4*(.5+.5*Math.sin(turn*7+seed)) : .34*(1-v)**2;
-      const rough=tree ? .09*Math.sin(turn*31+3*noise(turn*4,y*.5))+.07*noise(turn*9,y*.6+seed) : .2*noise(3.1*Math.sin(turn)+seed,3.1*Math.cos(turn)+y*.55)+.16*(HARD(y,thick,seed)-.5)+(y>high-thick*1.5 ? .12 : 0);
-      out+=(spread+rough*(square ? .3 : 1))*(1-.8*near);
-      // Rounded where it meets the top.
-      const left=Math.max(0,1-(high-y)/(square ? .1 : .22));
-      return [out-.2*left*left,y];
-    };
-    add(round(rows+1,body,(color,turn,y)=>{
-      lay(color,turn,y,.35*Math.max(0,1-y/1.1));
-      // Dust from the top lies over the edge.
-      color.lerp(top,.9*THREE.MathUtils.smoothstep(y,high-.2-.15*noise(4*turn,seed),high));
-    }));
-    add(floor(high,reach-.1));
-    if (tree) brackets(add,ledge,look,side,seed);
-    else for (let i=0;i<9;i++) {
-      // What has fallen off it, everywhere but in the way.
-      const turn=side+.75+(2*Math.PI-1.5)*(i+.5*speck(i,seed))/9, size=.24+.3*speck(i,seed+1), out=reach+.35+.5*speck(i,seed+2);
-      put(whole,rock(size,seed+i,{color:look.layers[i%look.layers.length]!,top:look.top,cut:.5,detail:3}),matte(0xffffff,{vertexColors:true}),out*Math.sin(turn),size*.3,out*Math.cos(turn)).rotation.y=i;
-    }
+  else if (look.shape==="mesa") for (const part of mesa(ledge,look,seed,side)) add(part);
+  else if (icy) {
+    const parts=crevasse(ledge,seed,side), blue=new THREE.MeshStandardMaterial({color:new THREE.Color().setScalar(1.9),vertexColors:true,roughness:.3,map:surface("kit-ice"),normalMap:surface("kit-ice-bump"),normalScale:new THREE.Vector2(.8,.8),emissive:0x2a78a8,emissiveIntensity:.16});
+    add(parts.wall,blue);
+    add(parts.floor);
+    add(parts.icicles,matte(0xcfe8f4,{roughness:.12,emissive:0x2a6f98,emissiveIntensity:.2}));
+    add(parts.fissures.dark,matte(0x0f3650,{roughness:.4,polygonOffset:true,polygonOffsetFactor:-6})).castShadow=false;
+    add(parts.snow,matte(0xffffff,{vertexColors:true,roughness:.85}));
+    add(parts.fissures.snow,thinning()).castShadow=false;
+  }
+  else if (look.shape==="step") for (const part of step(ledge,look,seed,side)) add(part);
+  else if (look.shape==="stump") {
+    for (const part of stump(ledge,look,seed,side)) add(part);
+    add(brackets(ledge,look,seed,side),matte(0xffffff,{vertexColors:true,side:THREE.DoubleSide}));
   } else {
-    const down=-high, rows=Math.round(down*3.4), ice=look.shape==="crack";
+    const down=-high, rows=Math.round(down*3.4), deep=look.deep===undefined ? null : new THREE.Color(look.deep);
     // Out of the ground, over a rounded lip, down, and a little out again under the edge.
     const body: Ring=(turn,row)=>{
-      if (row<4) return [wide+LIP+.55-.32*row,row===0 ? -.06 : .05+.04*Math.sin(row)+.03*noise(turn*6,seed)];
-      const v=(row-4)/rows, y=-down*v, near=wall(turn,1.4), sharp=ice ? .3*noise(4*Math.sin(turn)+seed,4*Math.cos(turn)+y*.25) : .22*(HARD(y,thick,seed)-.5)+.16*noise(4*Math.sin(turn),4*Math.cos(turn)+y);
-      return [wide+.18+.16*(1-near)+Math.max(-.12,sharp)*(1-.7*near)+.35*Math.max(0,1-v*9)**2,y];
+      const bay=(1-wall(turn,2))*(.26*noise(2.6*Math.sin(turn)+seed,2.6*Math.cos(turn))+.16*noise(8*Math.sin(turn),8*Math.cos(turn)+seed));
+      if (row<4) { const part=row/3; return [(wide+LIP+.5+.3*noise(5*Math.sin(turn),5*Math.cos(turn)-seed))*(1-part)+(wide+.42+bay)*part,row===0 ? -.05 : .035+.03*noise(turn*6,seed+row)]; }
+      const v=(row-4)/rows, y=-down*v, near=wall(turn,1.4), sharp=.22*(HARD(y,thick,seed)-.5)+.16*noise(4*Math.sin(turn),4*Math.cos(turn)+y);
+      // Old reef grows in shelves, one a little farther out than the next.
+      const shelves=.16*(1-near)*(Math.floor(v*5+noise(turn*2,seed))%2);
+      return [wide+.18+.12*(1-near)+shelves+bay*(1-v)**1.5+Math.max(-.12,sharp)*(1-.7*near)+.24*Math.max(0,1-v*9)**2,y];
     };
-    add(round(rows+4,body,(color,turn,y)=>{ if (y>-.08) color.copy(top); else lay(color,turn,y,.5*Math.min(1,-y/down)); }));
+    add(round(rows+4,body,(color,turn,y)=>{ if (y>-.08) color.copy(top).multiplyScalar(1.25); else { lay(color,turn,y,.35*Math.min(1,-y/down)); if (deep) color.lerp(deep,.85*Math.min(1,-y/down)); } }));
     add(floor(high,wide+.55)).position.y=.01;
-    if (ice) cracks(add,wide,side,seed); else corals(whole,ledge,seed,side);
+    add(reef(ledge,seed,side),matte(0xffffff,{vertexColors:true}));
+    corals(whole,ledge,seed,side);
   }
+  if (high<0) add(apron(ledge,look.top,seed),thinning()).castShadow=false;
   // The flat stone that things are left on.
   if (icy) add(round(5,(turn,row)=>{
     const [out,up]=[[.46,-.04],[.43,.06],[.37,.11],[.25,.127],[.12,.129],[0,.129]][row]!;
@@ -217,53 +223,6 @@ function columns(add: (shape: THREE.BufferGeometry) => THREE.Mesh,{wide,high}: L
   shape.setIndex(faces);
   shape.computeVertexNormals();
   add(shape);
-}
-
-/** Shelves of fungus, the largest of them level with the top. */
-function brackets(add: (shape: THREE.BufferGeometry,material: THREE.Material) => THREE.Mesh,{wide,high}: Ledge,look: LedgeLook,side: number,seed: number) {
-  const skin=matte(0xffffff,{vertexColors:true,side:THREE.DoubleSide}), pale=new THREE.Color(look.top), dark=new THREE.Color(look.layers[0]!), color=new THREE.Color();
-  for (let i=0;i<9;i++) {
-    const turn=side+.8+(2*Math.PI-1.6)*(i+.5)/9, y=i%3===0 ? high-.12 : high*(.25+.6*speck(i,seed)), size=i%3===0 ? 1.15 : .5+.5*speck(i,seed+4);
-    const spots: number[]=[], shades: number[]=[], faces: number[]=[], across=18, rings=6;
-    for (let under=0;under<2;under++) for (let r=0;r<=rings;r++) for (let k=0;k<=across;k++) {
-      const out=r/rings, a=Math.PI*(k/across-.5), wave=1+.06*Math.sin(k*2.3+i), x=size*1.25*out*Math.sin(a)*wave, z=size*out*Math.cos(a)*wave;
-      spots.push(x,(under ? -.16 : .05)*size*(1-out**3)-.05*size*out,z-.25);
-      color.copy(dark).lerp(pale,under ? .9 : .25+.75*out**2).multiplyScalar(under ? .7+.06*(k%2) : 1-.2*Math.sin(out*22)**2);
-      shades.push(color.r,color.g,color.b);
-      if (r<rings && k<across) { const p=(under*(rings+1)+r)*(across+1)+k, q=p+across+1; faces.push(p,q,p+1, p+1,q,q+1); }
-    }
-    const shape=new THREE.BufferGeometry();
-    shape.setAttribute("position",new THREE.Float32BufferAttribute(spots,3));
-    shape.setAttribute("color",new THREE.Float32BufferAttribute(shades,3));
-    shape.setIndex(faces);
-    shape.computeVertexNormals();
-    const one=add(shape,skin);
-    one.position.set((wide+.36)*Math.sin(turn),y,(wide+.36)*Math.cos(turn));
-    one.rotation.y=turn;
-  }
-}
-
-/** Where the ice is splitting farther out: dark blue, and thinner to the end. */
-function cracks(add: (shape: THREE.BufferGeometry,material: THREE.Material) => THREE.Mesh,wide: number,side: number,seed: number) {
-  const deep=matte(0x134a6c,{roughness:.3,polygonOffset:true,polygonOffsetFactor:-2});
-  for (let i=0;i<7;i++) {
-    const spots: number[]=[], faces: number[]=[], long=2.5+4*speck(i,seed), steps=12;
-    let turn=side+.9+(2*Math.PI-1.8)*i/6;
-    let x=(wide+LIP-.1)*Math.sin(turn), z=(wide+LIP-.1)*Math.cos(turn);
-    for (let k=0;k<=steps;k++) {
-      const half=.17*(1-k/steps)**1.4+.004;
-      spots.push(x+half*Math.cos(turn),.085*(1-k/steps)+.012,z-half*Math.sin(turn), x-half*Math.cos(turn),.085*(1-k/steps)+.012,z+half*Math.sin(turn));
-      if (k<steps) faces.push(2*k,2*k+2,2*k+1, 2*k+1,2*k+2,2*k+3);
-      turn+=.85*(speck(k,i+seed)-.5);
-      x+=long/steps*Math.sin(turn);
-      z+=long/steps*Math.cos(turn);
-    }
-    const shape=new THREE.BufferGeometry();
-    shape.setAttribute("position",new THREE.Float32BufferAttribute(spots,3));
-    shape.setIndex(faces);
-    shape.computeVertexNormals();
-    add(shape,deep).castShadow=false;
-  }
 }
 
 /** Fans that lived on the walls, when there was a sea in it. They stopped waving a long time ago. */
@@ -319,35 +278,36 @@ export const ropeStuff=(look="")=>matte(ROPES[look] ?? ROPES[""]!,{roughness:.95
 
 /** A rope leaves the hand that throws it after so long, and flies for so long, in seconds. */
 const THROWN=.52, FLIES=.45;
-/** One rope over the edge of a ledge, tied to a peg, with some to spare at the bottom. */
+/** One rope over the edge of a ledge, tied to the stake, with some to spare at the bottom. */
 function hanging(ledge: Ledge) {
   const {wide,high,foot,shelf}=ledge, group=new THREE.Group(), side=Math.atan2(foot.x-shelf.x,foot.z-shelf.z);
   group.rotation.y=side;
   const up=high>0, long=Math.abs(high), top=up ? high : 0;
   // Out from the middle: where it hangs, and where it is tied.
-  const hangs=up ? wide+.56 : wide-.2, tied=up ? wide-1.5 : wide+2.05, edge=up ? wide+.22 : wide+.12;
+  const hangs=up ? wide+.56 : wide-.2, tied=wide+(up ? TIED.rock : TIED.hole), edge=up ? wide+.22 : wide+.12;
   const v=(out: number,y: number,x=0)=>new THREE.Vector3(x,y,out);
   // Tied to one side of where people step off it.
-  const aside=.6, over=[v(tied,top+.13,aside),v((tied+edge)/2,top+.09,aside*.55),v(edge,top+.075),v(hangs-(up ? .06 : -.08),top-.06),v(hangs,top-.4)];
+  const {aside}=TIED, over=[v(tied,top+.13,aside),v((tied+edge)/2,top+.09,aside*.55),v(edge,top+.075),v(hangs-(up ? .06 : -.08),top-.06),v(hangs,top-.4)];
   const down=Array.from({length:Math.ceil(long/1.4)},(_,i)=>v(hangs+(up ? .03 : -.03)*Math.sin(i*2.1),top-.4-(long-.55)*(i+1)/Math.ceil(long/1.4),.05*Math.sin(i*1.7)));
   const low=top-long, spare=Array.from({length:22},(_,i)=>{ const a=i*.62, r=.2+.07*Math.sin(i*1.9); return v(hangs+(up ? .34 : -.36)+r*Math.sin(a),low+.03+.008*i,.1+r*Math.cos(a)); });
   const rope=new THREE.Mesh(ropeShape([...over,...down,...spare]),ropeStuff());
   rope.castShadow=true;
   group.add(rope);
-  const wood=matte(0x6e5036), peg=put(group,new THREE.CylinderGeometry(.022,.035,.42,8),wood,aside,top+.1,tied-(up ? .05 : -.05));
-  peg.rotation.x=up ? -.35 : .35;
-  for (let i=0;i<3;i++) put(group,new THREE.TorusGeometry(.036,.013,6,14),rope.material,aside,top+.115+.022*i,tied-(up ? .05 : -.05)).rotation.x=Math.PI/2;
+  const turns=Array.from({length:3},(_,i)=>put(group,new THREE.TorusGeometry(.034,.013,6,14),rope.material,aside,top+.115+.022*i,tied));
+  for (const turn of turns) turn.rotation.x=Math.PI/2;
   const all=rope.geometry.index!.count, each=6*4*STRANDS;
-  // How much of it lies between the peg and where it hangs down.
+  // How much of it lies between the stake and where it hangs down.
   const whole=new THREE.CatmullRomCurve3([...over,...down,...spare],false,"centripetal").getLengths(400), lies=whole[Math.round(400*(over.length-1)/(over.length+down.length+spare.length-1))]!/whole[400]!;
   let led: THREE.Mesh | null=null;
-  return {group,rope,thrown:FLIES,
+  return {group,thrown:FLIES,
+    /** Somebody else's rope can hang there next. */
+    dye(look: string) { for (const part of [rope,...turns]) part.material=ropeStuff(look); },
     /** How much of it has come out of the hand that throws it: up from the foot of a rock, or down from the edge of a hole. */
     pay(share: number) {
       const some=3*Math.round(all*Math.max(0,Math.min(1,share))/3);
       rope.geometry.setDrawRange(up ? all-some : 0,some);
     },
-    /** While somebody pulls, it goes from the peg through their hands, and tight from there over the edge. */
+    /** While somebody pulls, it goes from the stake through their hands, and tight from there over the edge. */
     lead(hands: THREE.Vector3[] | undefined) {
       if (!hands) { if (led) led.visible=false; return; }
       const [front,rear]=hands.map(hand=>group.worldToLocal(hand.clone())) as [THREE.Vector3, THREE.Vector3], back=up ? -1 : 1;
@@ -367,16 +327,20 @@ function hanging(ledge: Ledge) {
 
 /** Everything about the ledges of the world that is on the page. */
 export function buildLedges(ledges: readonly Ledge[],painter: Painter,stand: (object: THREE.Object3D,x: number,z: number) => THREE.Object3D) {
-  const solid=new THREE.Group(), ropes=new Map<string, ReturnType<typeof hanging>>(), left=new Map<string, THREE.Object3D>();
+  const solid=new THREE.Group(), marks=new Map<string, ReturnType<typeof makeMarks>>(), ropes=new Map<string, ReturnType<typeof hanging>>(), left=new Map<string, THREE.Object3D>();
   for (const ledge of ledges) {
     const look=painter.ledges?.[ledge.id];
     if (!look) { console.warn("Nothing draws the ledge "+ledge.id); continue; }
-    solid.add(stand(model(ledge,look),ledge.shelf.x,ledge.shelf.z));
+    const rock=model(ledge,look), one=makeMarks(rock,ledge,look.top,look.rag ?? 0xd9583a);
+    rock.add(one.whole);
+    marks.set(ledge.id,one);
+    solid.add(stand(rock,ledge.shelf.x,ledge.shelf.z));
   }
   return {
     solid,
     /** Each frame: the ropes that hang now. One that somebody throws at this moment is still on its way. */
-    draw(there: There,thrown: (ledge: string) => boolean,dt: number) {
+    draw(there: There,thrown: (ledge: string) => boolean,dt: number,time: number) {
+      for (const {fly} of marks.values()) fly(time,there.wind);
       for (const {ledge: id,look} of there.ropes) {
         let one=ropes.get(id);
         const ledge=ledges.find(other=>other.id===id);
@@ -390,7 +354,7 @@ export function buildLedges(ledges: readonly Ledge[],painter: Painter,stand: (ob
         if (!one.group.visible) one.thrown=thrown(id) ? -THROWN : FLIES;
         one.thrown=Math.min(FLIES,one.thrown+dt);
         one.pay(one.thrown/FLIES);
-        one.rope.material=ropeStuff(look ?? "");
+        one.dye(look ?? "");
         one.lead(underfoot.hauled.get(id));
       }
       // What somebody left on the flat stone, until this player has it too.

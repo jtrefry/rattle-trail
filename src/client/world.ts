@@ -556,7 +556,7 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(wha
         (x,z)=>(underfoot.height ?? groundHeight)(x,z),reduceMotion ? 0 : frame,dt);
       lieAbout(you.parcels ?? [],[you,...state.view.hikers].map(one=>({id:one.id,name:one.name,self:one===you,actor:actors.get(one.id)})),reduceMotion ? 0 : frame,dt);
     }
-    const wall = viewMode === "high" || you.climb?.throws ? null : atTheWall(you);
+    const wall = viewMode === "high" || you.climb?.throws ? null : atTheWall(you,you);
     if (wall != null && !onRope) {
       // Look at the rope with their own eyes, or over their shoulder, and not through the rock.
       const off = Math.atan2(Math.sin(yaw-wall-Math.PI),Math.cos(yaw-wall-Math.PI)), most = viewMode === "eyes" ? 0 : .95;

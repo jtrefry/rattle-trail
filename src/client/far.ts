@@ -505,7 +505,7 @@ function buildWorld(realm: Realm,painter: Painter,lights: Lights,sound: Sound,st
       company.stream((ride,place)=>goers.some(one=>one.ride===ride && one.place===place),now.time,which=>creatures[which]?.stroll.pace ?? 0);
       bag.visible=Boolean(there.fallen);
       if (there.fallen) bag.position.set(there.fallen.x,floor(there.fallen.x,there.fallen.z),there.fallen.z);
-      ledges.draw(there,id=>[you,...view.hikers].some(one=>one.climb?.ledge===id && one.climb.throws),dt);
+      ledges.draw(there,id=>[you,...view.hikers].some(one=>one.climb?.ledge===id && one.climb.throws),dt,now.time);
       cast.length=world.rolled=0;
       world.close=undefined;
       live?.(now);

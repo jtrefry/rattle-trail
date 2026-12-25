@@ -14,7 +14,7 @@ use super::guests::ends_it;
 use super::health::{Trouble, Waiting};
 use super::ground::{blocked, Role};
 use super::height::Lift;
-use super::home::{known_json, number, scenes_laid, things_laid};
+use super::home::{found_json, known_json, number, scenes_laid, things_laid};
 use super::kit::{Felt, Shade};
 use super::land::{Kit, HARSH};
 use super::legend::pay;
@@ -705,6 +705,7 @@ impl Game {
         there.raw("full", &array(&full));
         there.raw("scenes", &self.scenes_json(world, player.key));
         there.raw("known", &known_json(world, player));
+        there.raw("found", &found_json(world, player));
         let marks: Vec<String> = site
             .marks(self, player.key)
             .iter()

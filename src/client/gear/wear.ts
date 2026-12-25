@@ -218,24 +218,25 @@ function edgeOf({shelf,foot,wide,high}: Ledge) {
 /** The ledge where somebody pulls up a friend now. */
 function hauls({heavedAt,climb}: Wearer,at: THREE.Vector3): Ledge | null {
   if (!heavedAt || climb?.how || trailTime()-heavedAt>HANGS_ON) return null;
-  return underfoot.ledges.find(one=>climb ? one.id===climb.ledge : one.high<0 && Math.hypot(one.foot.x-at.x,one.foot.z-at.z)<3) ?? null;
+  return underfoot.ledges.find(one=>climb ? one.id===climb.ledge : one.high<0 && Math.hypot(one.shelf.x-at.x,one.shelf.z-at.z)<one.wide+5) ?? null;
 }
 /** Whether somebody pulls at a rope, so that their knees bend. */
 export const pulling=(person: Wearer,at: THREE.Vector3)=>Boolean(hauls(person,at));
 /** Which way somebody looks who climbs a rope, or pulls one: at the wall, or over the edge. */
 export function atTheRope(person: Wearer,at: THREE.Vector3): number | null {
   const ledge=hauls(person,at);
-  if (!ledge) return atTheWall(person);
+  if (!ledge) return atTheWall(person,at);
   const edge=edgeOf(ledge), x=edge.at.x-at.x, z=edge.at.z-at.z;
   // Close to it, or with it behind them, they look the way the rope goes.
   return x*edge.x+z*edge.z<.7 ? Math.atan2(edge.x,edge.z) : Math.atan2(x,z);
 }
-/** Which way somebody on a rope looks: at the wall. With a sunshade they look out, at where they are going. */
-export function atTheWall({climb}: Wearer): number | null {
+/** Which way somebody on a rope looks: at the wall. With a sunshade they look out, away from it. */
+export function atTheWall({climb}: Wearer,at: { x: number; z: number }): number | null {
   const ledge=climb?.how ? underfoot.ledges.find(one=>one.id===climb.ledge) : null;
   if (!ledge) return null;
+  if (climb!.how==="float") return Math.atan2(at.x-ledge.shelf.x,at.z-ledge.shelf.z);
   // Whoever throws one down a hole looks into it, and turns round to climb.
-  const by=climb!.how==="float" ? -1 : ledge.high>0 || climb!.throws ? 1 : -1;
+  const by=ledge.high>0 || climb!.throws ? 1 : -1;
   return Math.atan2(by*(ledge.shelf.x-ledge.foot.x),by*(ledge.shelf.z-ledge.foot.z));
 }
 
@@ -309,6 +310,13 @@ function climbs(actor: Actor,how: string,throws: number,since: number,top: numbe
     }
     lean(actor,"Head",.22);
   }
+}
+
+/** Hold an arm this far out from the body, in radians, with the hand turned in again. */
+function clears(actor: Actor,side: "L" | "R",much: number) {
+  const out=side==="L" ? 1 : -1;
+  lean(actor,side+"_UpperArm",0,0,out*much);
+  lean(actor,side+"_Forearm",0,0,-out*much*.7);
 }
 
 export type Gear=ReturnType<typeof createGear>;
@@ -386,6 +394,13 @@ export function createGear(scene: THREE.Scene,still: boolean,phone: boolean) {
       // A little more than it takes to come near, so that nobody flickers between the two.
       worn.afar=far>(phone ? AFAR_ON_A_PHONE : AFAR)+(worn.afar ? -1 : 1);
       shaped(worn,rows,where,worn.afar ? .35 : phone ? .45 : 1);
+
+      // An arm goes past what hangs from the hips, and not through it.
+      if (!how && !haul && !actor.fallen) {
+        const bag=has("satchel")?.much ?? 0;
+        if (has("canteen")) clears(actor,"L",.16);
+        if (bag) clears(actor,"R",.19+.02*Math.min(5,bag));
+      }
 
       const low=.36*(actor.crouch || 0), drive=actor.armDrive || 0, run=(actor.stride || 0)*(actor.sprint || 0);
       const canopy=held(worn,"shade",where.shade==="hand" ? shade!.look ?? "" : null,look=>alone(sunshade(look)),group);

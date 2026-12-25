@@ -291,6 +291,7 @@ impl Game {
             empty: Dict::new(),
             ropes: Vec::new(),
             loose: Vec::new(),
+            hung: Vec::new(),
             hoses: Vec::new(),
             longest: Vec::new(),
             found: Found::new(),

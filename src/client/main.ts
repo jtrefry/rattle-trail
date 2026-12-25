@@ -43,7 +43,7 @@ import { setupTalk } from "./talk.ts";
 import { hands, keyed, setupMoves } from "./keys.ts";
 import { hunted } from "./ambush.ts";
 import { setupPad } from "./pad.ts";
-import { onF } from "./press.ts";
+import { nameHand, useHand } from "./press.ts";
 import { steering } from "./glide.ts";
 import { directionArrow, updateCompass, drawMap, drawPlayer, recordSurvey } from "./navigation.ts";
 import { drawRealm, realmKey, setupFar } from "./far-hud.ts";
@@ -336,7 +336,7 @@ $("map-btn").onclick = () => {
     if (realm.loops) return notice("There is no map of this place");
     const yaw = world!.yaw();
     $("field-notes").hidden=true;
-    drawRealm($("chart"),realm,you,id=>far.reached.has(id) || legend.places().includes(id),(ctx,x,z)=>drawPlayer(ctx,x,z,yaw));
+    drawRealm($("chart"),realm,you,id=>far.reached.has(id) || you!.there!.found.includes(id),(ctx,x,z)=>drawPlayer(ctx,x,z,yaw));
     $("map-title").textContent=realm.name;
     $("map-note").textContent=realmKey(realm);
     return $("map").showModal();
@@ -705,7 +705,7 @@ window.addEventListener("keydown", (event) => {
   if (key === "x" && !event.repeat && !$("morph-btn").hidden) return $("morph-btn").click();
   if (key === "m") return $("map-btn").click();
   if (key === "j" && you.legend) return $("journal-btn").click();
-  if (key === "f" && !event.repeat) return onF()?.click();
+  if (!event.repeat && useHand(key)) return;
   if (/^[1-9]$/.test(key) && !event.repeat && !$("doors").hidden) return document.querySelectorAll<HTMLElement>("#doors .stone")[Number(key)-1]?.click();
   if (["w", "a", "s", "d", "arrowup", "arrowdown", "arrowleft", "arrowright", " ", "c", "e", "+", "=", "-", "0"].includes(key)) {
     event.preventDefault();
@@ -1228,6 +1228,7 @@ function applyView(data: View) {
     $("balance").classList.toggle("severe",you.bites===2);
   } else $("balance").hidden=true;
   if (bitten) notice("Snakebite · " + you.bites + " of 3");
+  nameHand();
   if (you.finished && !runEnded) {
     runEnded=trailTime();
     $("fish").hidden=true;

@@ -256,7 +256,9 @@ impl Game {
         if !self.jars_stand(player) || self.jar_waits(player) || !of(player.b.at).moments.iter().any(wanted) {
             return Vec::new();
         }
-        SPARE.iter().filter(|id| player.with_jar_for(id).is_some()).filter_map(|id| item_by(id)).take(OFFERED).collect()
+        // Nobody leaves a rope that a friend still hangs from.
+        let here = |id: &&&str| **id != "rope" || !self.rope_out(player.key);
+        SPARE.iter().filter(here).filter(|id| player.with_jar_for(id).is_some()).filter_map(|id| item_by(id)).take(OFFERED).collect()
     }
 
     /// The same as a choice for the page: see [`Game::swap_for_jar`].
@@ -599,8 +601,8 @@ impl Game {
                 "sunshade" => player.gear.open,
                 "lamp" => player.gear.lamp,
                 "coat" => self.coated(player),
-                // It hangs at the ledge, and not on their back.
-                "rope" => player.shelf().or(player.climbs()).and_then(|ledge| self.rope_on(ledge)).map_or(false, |owner| owner.key == player.key),
+                // It hangs from a ledge, and not on their back.
+                "rope" => self.rope_out(player.key),
                 _ => false,
             });
             if id == "sunshade" && player.gear.pull > 0.0 {

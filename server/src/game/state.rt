@@ -37,7 +37,7 @@ use super::moments::{Scene, Signature};
 use super::morph::Away;
 use super::outfitter::Outing;
 use super::pack::Parcel;
-use super::rope::Hold;
+use super::rope::{Hold, Hung};
 use super::snake::{Newborn, Proof, SnakeInfo, Stage};
 use super::store::Store;
 use super::story::Diary;
@@ -659,6 +659,8 @@ pub struct Game {
     /// Guests who are tied on to a guide, beside a ring.
     pub ropes: Vec<Rope>,
     pub loose: Vec<Loose>,
+    /// Those that hang from a ledge.
+    pub hung: Vec<Hung>,
     /// Hikers who share their air.
     pub hoses: Vec<Hose>,
     /// The longest times out on each far world, the longest first.

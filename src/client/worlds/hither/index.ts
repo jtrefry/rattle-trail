@@ -55,7 +55,7 @@ export const hither: Painter={
   },
   trail:0x9fb3a4,
   light,
-  ledges:{bottles:{shape:"sink",layers:[0xefe6cc,0xdccfb0,0xc6c2a8,0xe4dbbc],thick:.5,top:0xf4eed8}},
+  ledges:{bottles:{shape:"sink",layers:[0xefe6cc,0xdccfb0,0xc6c2a8,0xe4dbbc],thick:.5,top:0xf4eed8,deep:0x3f8fb0}},
   lasting:keepersOf("hither"),
   models:{
     ...plants,

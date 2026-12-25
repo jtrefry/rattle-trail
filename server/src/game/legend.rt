@@ -1182,6 +1182,7 @@ impl Game {
             self.deed(key, &[("ground", 1.0)], pay(1.0, 0.0), "");
             self.reach_landmark(key, at);
             self.reach_place(key);
+            self.see_ledge(key);
         }
         for glint in picked {
             self.pick_up(key, glint.find, glint.at, night);
