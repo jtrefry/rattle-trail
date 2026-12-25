@@ -155,7 +155,7 @@ function oakLeaf() {
 
 /** The nest. Every mitten in it lies neatly, with its thumb tucked in. The last part of the story happens here. */
 export const nest: Build=(at,setting)=>{
-  openDen(setting.forest,at.x,at.z);
+  openDen(setting.forest,setting.ground,at.x,at.z);
   at.y=setting.ground(at.x,at.z);
   const object=new THREE.Group(), leaves=new THREE.ShapeGeometry(LEAF).rotateX(-Math.PI/2);
   const bend=leaves.attributes.position!;

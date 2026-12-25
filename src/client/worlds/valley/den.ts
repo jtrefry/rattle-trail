@@ -20,7 +20,7 @@ const SQUARE=2.7;
 const MOUTH=.98;
 
 /** Take the rock out of the cave nearest to here, and leave its mouth as it was. */
-export function openDen({surface,maps}: Forest,x: number,z: number) {
+export function openDen({surface,maps}: Forest,ground: (x: number,z: number)=>number,x: number,z: number) {
   const cave=surface.children.filter(one=>one.name==="cave").sort((a,b)=>Math.hypot(a.position.x-x,a.position.z-z)-Math.hypot(b.position.x-x,b.position.z-z))[0];
   if (!cave) return;
   const middle={value:cave.position.clone().add(MIDDLE)}, hollow: { rock: THREE.MeshStandardMaterial | null }={rock:null};
@@ -67,6 +67,18 @@ export function openDen({surface,maps}: Forest,x: number,z: number) {
   const wall=new THREE.Mesh(shape,standardSurface(maps.rock,{bumpScale:.24,vertexColors:true,side:THREE.DoubleSide,envMapIntensity:.12}));
   wall.receiveShadow=true;
   cave.add(wall);
+
+  // Earth, where the doorstep is rounder than the hole in the hillside. It is level with the rock, or as low as the hill is there.
+  const earth=new THREE.PlaneGeometry(2*STEP.wide+.3,2*STEP.long+.3,12,18).rotateX(-Math.PI/2).translate(STEP.x,0,STEP.z), under=earth.attributes.position!;
+  for (let i=0;i<under.count;i++) {
+    const wx=under.getX(i), wz=under.getZ(i);
+    under.setXYZ(i,wx-cave.position.x,Math.min(ground(wx,wz)-.03-cave.position.y,-.05-.03*Math.sin(wx*9+wz*5)),wz-cave.position.z);
+    earth.attributes.uv!.setXY(i,wx/2.2,wz/2.2);
+  }
+  earth.computeVertexNormals();
+  const soil=new THREE.Mesh(earth,standardSurface(maps.ground,{color:0x9a9078,bumpScale:.1}));
+  soil.receiveShadow=true;
+  cave.add(soil);
 
   // A flat rock for a floor. It goes far down, because the hill does.
   step.value=1; step.high=cave.position.y;
