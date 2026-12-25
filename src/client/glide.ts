@@ -124,8 +124,10 @@ function legsTo(actor: Actor,{legs}: Limbs,turn: (side: -1 | 1) => [hip: number,
   });
 }
 
-/** Turn the whole body about a point inside it. */
-function swing(group: THREE.Object3D,pitch: number,yaw: number,roll: number,pivot: THREE.Vector3) {
+/** Turn the whole body about a point inside it. That moves its feet, so where they belong is kept, or the next frame would take it for a step. */
+function swing(actor: Actor,pitch: number,yaw: number,roll: number,pivot: THREE.Vector3) {
+  const {group}=actor;
+  actor.planted??=group.position.clone();
   group.rotation.set(pitch,yaw,roll,"YXZ");
   group.position.add(pivot).sub(pivot.clone().applyQuaternion(group.quaternion));
   group.updateMatrixWorld(true);
@@ -165,7 +167,7 @@ export function poseFlyer(actor: Actor & { sail?: Sail | null },sky: Sky,time: n
   if (sky.wing==="bark") {
     // Both arms and both legs round it, and down. Near the ground both feet push off from it.
     const push=rise(.5,4,-sky.ahead);
-    swing(group,.1-.3*push,sky.way,.03*Math.sin(time*11)*(1-push),new THREE.Vector3(0,1,0));
+    swing(actor,.1-.3*push,sky.way,.03*Math.sin(time*11)*(1-push),new THREE.Vector3(0,1,0));
     const body=limbs(actor);
     if (!body) return;
     legsTo(actor,body,side=>[.95-.5*push+.05*side*Math.sin(time*9),1.25-.95*push,-.2]);
@@ -175,7 +177,7 @@ export function poseFlyer(actor: Actor & { sail?: Sail | null },sky: Sky,time: n
   }
   if (sky.wing==="nothing") {
     const flail=Math.min(1,sky.age*1.5), beat=time*7+own;
-    swing(group,-.3*flail+.12*Math.sin(time*2.3),sky.way,.16*flail*Math.sin(time*3.1),new THREE.Vector3(0,1,0));
+    swing(actor,-.3*flail+.12*Math.sin(time*2.3),sky.way,.16*flail*Math.sin(time*3.1),new THREE.Vector3(0,1,0));
     const body=limbs(actor);
     if (!body) return;
     legsTo(actor,body,side=>[.5+.45*side*Math.sin(beat),.9-.4*side*Math.cos(beat),.3]);
@@ -186,7 +188,7 @@ export function poseFlyer(actor: Actor & { sail?: Sail | null },sky: Sky,time: n
   // The legs come after the hands, and forward again to slow down or to land.
   const down=Math.max(0,sky.high-(underfoot.height?.(sky.x,sky.z) ?? 0)), land=1-rise(.6,4,down), lazy=.05*Math.sin(time*1.7+own);
   const trail=.55*(1-slow)+.12-.42*Math.max(land,slow*.6)+lazy;
-  swing(group,trail,sky.way,.62*sky.bank+.03*Math.sin(time*1.1+own),HANDS);
+  swing(actor,trail,sky.way,.62*sky.bank+.03*Math.sin(time*1.1+own),HANDS);
   const body=limbs(actor);
   if (body) {
     const across=new THREE.Vector3(1,0,0).applyQuaternion(group.quaternion);
@@ -226,7 +228,7 @@ export function poseClimber(actor: Actor & { sail?: Sail | null },branch: { way:
     // The wind does all of it, and turns them about as it likes.
     return poseFlyer(actor,{x:group.position.x,z:group.position.z,high:group.position.y,way:branch.way+up*.35,turning:0,ahead:4,climb:4,wing:"leaf",bank:.25,age:9},time);
   }
-  swing(group,.06,branch.way+Math.PI,.05*Math.sin(up*5.7),new THREE.Vector3(0,1,0));
+  swing(actor,.06,branch.way+Math.PI,.05*Math.sin(up*5.7),new THREE.Vector3(0,1,0));
   const body=limbs(actor), reach=up*5.7;
   if (!body) return;
   tilt(body.neck,new THREE.Vector3(1,0,0).applyQuaternion(group.quaternion),-.4);
@@ -242,8 +244,8 @@ export function poseRoll(actor: Actor,age: number,still: boolean): boolean {
   if (over<1) {
     // Low and round, about the middle of the body.
     actor.group.position.y-=.42*Math.sin(Math.PI*Math.min(1,over*1.1));
-    swing(actor.group,2*Math.PI*over,actor.group.rotation.y,0,new THREE.Vector3(0,.72,0));
-  } else swing(actor.group,.3*low,actor.group.rotation.y,.06*low*Math.sin(age*5),new THREE.Vector3());
+    swing(actor,2*Math.PI*over,actor.group.rotation.y,0,new THREE.Vector3(0,.72,0));
+  } else swing(actor,.3*low,actor.group.rotation.y,.06*low*Math.sin(age*5),new THREE.Vector3());
   const body=limbs(actor);
   if (!body) return true;
   const tuck=over<1 ? Math.sin(Math.PI*Math.min(1,over+.15)) : 0;
@@ -260,15 +262,19 @@ export const lightness=(gravity: number)=>THREE.MathUtils.clamp(1/gravity-1,0,1)
 export function poseLeap(actor: Actor,part: number,light: number) {
   if (light<.05 || part<=0 || part>=1) return;
   const push=(1-rise(.1,.34,part))*light, hang=rise(.12,.4,part)*(1-rise(.68,.96,part))*light, reach=rise(.7,.95,part)*light;
-  swing(actor.group,.2*push+.1*hang-.08*reach,actor.group.rotation.y,0,new THREE.Vector3(0,1,0));
+  swing(actor,.2*push+.1*hang-.08*reach,actor.group.rotation.y,0,new THREE.Vector3(0,1,0));
   const body=limbs(actor);
   if (!body) return;
   tilt(body.neck,new THREE.Vector3(1,0,0).applyQuaternion(actor.group.quaternion),-.2*push-.1*hang);
   // One leg pushes longest, both fold and float, and both reach down for the ground.
   legsTo(actor,body,side=>[side>0 ? -.45*push+.75*hang+.35*reach : .7*push+.35*hang+.2*reach,side>0 ? .1*push+1.15*hang+.3*reach : .9*push+.8*hang+.2*reach,(side>0 ? .75 : .3)*push+.5*hang-.15*reach]);
   const wide=.32+.34*hang+.14*reach, high=.95+.5*push+.42*hang+.2*reach;
-  if (push+hang+reach>.15) for (const [side,s] of [["L",1],["R",-1]] as const)
-    gripAt(actor,side,new THREE.Vector3(s*wide,high+.1*s*push,.28+.2*push-.12*hang));
+  if (push+hang+reach<=.15) return;
+  const hands=([["L",1],["R",-1]] as const).map(([side,s])=>gripAt(actor,side,new THREE.Vector3(s*wide,high+.1*s*push,.28+.2*push-.12*hang)));
+  // Whatever is in the right hand goes where that goes. A stick hangs from it, and its foot trails.
+  if (actor.tool?.name!=="staff") return;
+  actor.tool.position.lerp(hands[1]!,Math.min(1,(push+hang+reach)*2));
+  actor.tool.quaternion.slerp(new THREE.Quaternion().setFromEuler(new THREE.Euler(.25+.3*push,0,-.12*hang)),Math.min(1,push+hang));
 }
 
 // ---- A snake ----

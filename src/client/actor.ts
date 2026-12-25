@@ -32,6 +32,8 @@ export interface Actor extends Omit<SnakeActor, "group" | "targetX" | "targetZ">
   armDrive?: number;
   /** Meters above the ground. */
   up?: number;
+  /** Where they stand, while a pose has moved them from there. */
+  planted?: THREE.Vector3 | null;
   /** How high above the ground they stand, on the shelf of a ledge. */
   shelf?: number;
   /** What they carry, as it is drawn on them. */

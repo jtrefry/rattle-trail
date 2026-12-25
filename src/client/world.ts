@@ -108,7 +108,6 @@ interface Drawn extends Glider {
   run?: THREE.AnimationAction;
   fall?: THREE.AnimationAction;
   contact?: THREE.Object3D;
-  planted?: THREE.Vector3 | null;
   /** How far they are drawn from where they stand, to reach whom they help. */
   near?: number;
   heading?: number;

@@ -89,7 +89,8 @@ export function plantStick(actor: Actor,tool: THREE.Object3D,floor: Ground) {
   grip.y=tip.y+Math.sqrt(Math.max(.55,1.04**2-(tip.x-grip.x)**2-(tip.z-grip.z)**2));
   tool.position.copy(gripAt(actor,"R",grip));
   const axis=tool.position.clone().sub(tip);
-  tool.scale.y=axis.length()/1.04;
+  // In a jump it comes along, and does not grow until it reaches the ground.
+  tool.scale.y=Math.min(1.06,axis.length()/1.04);
   tool.quaternion.setFromUnitVectors(up,axis.normalize());
 }
 
