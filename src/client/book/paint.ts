@@ -3,17 +3,17 @@
 
 // Asks for a planet to be painted: by a worker, or on an old browser by the page.
 import { journalWorker } from "../workers.ts";
-import { createBrush } from "./brush.ts";
+import { createPainter } from "./brush.ts";
 import type { Sitting } from "./brush-worker.ts";
 
 type Painter=(sitting: Sitting) => Promise<ImageBitmap | null>;
 
 /** The page itself, which takes longer. */
 function ourselves(): Painter {
-  const sheet=document.createElement("canvas"), brush=createBrush(sheet);
+  const paint=createPainter(()=>document.createElement("canvas"));
   return async ({body,seen})=>{
-    brush?.(body,seen);
-    return brush && createImageBitmap(sheet);
+    const sheet=paint(body,seen);
+    return sheet && createImageBitmap(sheet);
   };
 }
 

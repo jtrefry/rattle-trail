@@ -244,8 +244,27 @@ const DRAW=`#version 300 es
 const mixed=(color: string)=>[1,3,5].map(i=>Number.parseInt(color.slice(i,i+2),16)/255);
 const radians=(degrees: number)=>degrees*Math.PI/180;
 
-/** Something to paint on a canvas with, or null where a browser has nothing of the kind. */
-export function createBrush(canvas: OffscreenCanvas | HTMLCanvasElement) {
+type Sheet=OffscreenCanvas | HTMLCanvasElement;
+
+/**
+ * Somebody who paints one body after the other, each on the same sheet. When
+ * the graphics card has started again, they take a new one. The answer is null
+ * where a browser has nothing to paint with.
+ */
+export function createPainter<Paper extends Sheet>(take: () => Paper) {
+  let sheet=take(), brush=createBrush(sheet);
+  return (body: Body,seen: Seen): Paper | null=>{
+    if (brush && !brush(body,seen)) {
+      sheet=take();
+      brush=createBrush(sheet);
+      brush?.(body,seen);
+    }
+    return brush && sheet;
+  };
+}
+
+/** What a body is painted with. It says whether anything came of it. */
+function createBrush(canvas: Sheet) {
   const gl=canvas.getContext("webgl2",{premultipliedAlpha:true}) as WebGL2RenderingContext | null;
   if (!gl) return null;
   const program=gl.createProgram();
@@ -271,7 +290,6 @@ export function createBrush(canvas: OffscreenCanvas | HTMLCanvasElement) {
 
   const dot=new Uint8Array(4);
 
-  /** Paint one, which then fills the canvas. */
   return (body: Body,{radius,yaw,tilt,turned,suns,warm}: Seen)=>{
     const land=landOf(body), across=2*Math.ceil(radius*reachOf(body)+3);
     if (canvas.width!==across) canvas.width=canvas.height=across;
@@ -302,5 +320,6 @@ export function createBrush(canvas: OffscreenCanvas | HTMLCanvasElement) {
     gl.drawArrays(gl.TRIANGLES,0,3);
     // Looking at one dot waits until the paint is on the sheet. Without that, a sheet of a new size sometimes comes back empty.
     gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,dot);
+    return !gl.isContextLost();
   };
 }
