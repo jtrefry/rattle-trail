@@ -11,7 +11,7 @@
 
 import type { ShaderMaterial } from "three";
 import { TONGUE } from "./mouth.ts";
-import { SHADE } from "./shade.ts";
+import { blackness, DUSK, SHADE } from "./shade.ts";
 
 const ROWS = 96, TURN = .174;
 // The lowest row of scales on each side. Its scales lie over the ends of the
@@ -167,6 +167,7 @@ const FANGS = `
 // ring, stained in the groove and black in the gaps.
 const HORN = `
     if (uRowsAt.w > 0.0 && vRest.z > uRowsAt.x) {${FANGS}    } else if (uRattle.w > 0.0 && vRest.z < uRattle.x + uRattle.z) {
+      isRattle = true;
       float s = max(0.0, (uRattle.x - vRest.z) / uRattle.z); int k = 0;
       for (int i = 1; i < 8; i++) if (float(i) < uRattle.w && s >= uRings[i].x) k = i;
       float n = float(k), size = uRings[k].y, t = clamp((s - uRings[k].x) / (uRings[k + 1].x - uRings[k].x), 0.0, 1.0);
@@ -208,12 +209,14 @@ export interface Measures {
   last: number;
   rattle: { sizes: number[]; starts: number[]; near: number; unit: number; middle: number; apart: [number, number]; gold: boolean };
   fangs: [number, number];
+  /** How light the whole snake is, from 0 to 1. */
+  light: number;
 }
 
 /** Gives a snake these scales. `half` is its half width at even steps from
  * `first` to `last`, measured from the back of the head towards the tail. `line`
  * is the height the rows turn around at the same steps. */
-export function setScales(material: ShaderMaterial, { neck, long, half, line, first, last, rattle, fangs }: Measures) {
+export function setScales(material: ShaderMaterial, { neck, long, half, line, first, last, rattle, fangs, light }: Measures) {
   const step = (last - first) / ROWS, rows = new Float32Array((ROWS + 1) * 3);
   const slot = (s: number) => Math.min(half.length - 1, Math.max(0, Math.round((s - first) / (last - first) * (half.length - 1)))), widthAt = (s: number) => half[slot(s)];
   for (let i = 0, along = 0; i <= ROWS; i++) {
@@ -228,6 +231,7 @@ export function setScales(material: ShaderMaterial, { neck, long, half, line, fi
   }
   material.uniforms.uRows = { value: rows };
   material.uniforms.uShade = { value: 0 };
+  material.uniforms.uBlack = { value: blackness(light) };
   material.uniforms.uFang = { value: fangs };
   material.uniforms.uRowsAt = { value: [neck, first, step, long] };
   const { sizes, starts, near, unit, middle, apart, gold } = rattle;
@@ -245,6 +249,7 @@ export function setScales(material: ShaderMaterial, { neck, long, half, line, fi
   put("  } else if (mat < 4.5) {", "    }\n  } else if (mat < 4.5) {");
   put("    // keratin (hoof, horn, beak, claw)", HORN + "    // keratin (hoof, horn, beak, claw)");
   put("  } else if (mat < 6.5) {", "    }\n  } else if (mat < 6.5) {");
-  put("void main() {", NAMES + SHADE + "void main() {");
+  put("  vec3 col;\n  if (gHair > 0.5) {", DUSK + "  vec3 col;\n  if (gHair > 0.5) {");
+  put("void main() {", NAMES + SHADE + "bool isRattle = false;\nvoid main() {");
   material.needsUpdate = true;
 }

@@ -46,6 +46,7 @@ const BELLY: Record<string, number> = { cream: 0xf1dfbf, yellow: 0xeec04a, gray:
 const IVORY = 0xf7f0e0, CLAY = 0xd97757, SKY = 0x4f9be0, OLIVE = 0x8fae3c, GOLD = 0xf0b428;
 const linear = (hex: number) => new THREE.Color(hex);
 const mix = (a: THREE.Color, b: THREE.Color, k: number) => a.clone().lerp(b, k);
+const lightOf = ({ r, g, b }: THREE.Color) => .2126 * r + .7152 * g + .0722 * b;
 const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x));
 const smooth = (a: number, b: number, x: number) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 
@@ -269,7 +270,7 @@ function setRows(animal: TrailAnimal, look: Traits) {
     near = Math.max(near, pos.getZ(i)); far = Math.min(far, pos.getZ(i)); low = Math.min(low, pos.getY(i)); high = Math.max(high, pos.getY(i));
   }
   const { sizes, starts } = ringsOf(ringCount(look)), unit = (near - far) / starts.at(-1)!;
-  setScales(skin.material, { fangs: [Math.max(0, FANGS.indexOf(look.fangs!)), rig.fangBaseB.z], neck, long, half, line: middle, first, last, rattle: { sizes, starts, near, unit, middle: (low + high) / 2,
+  setScales(skin.material, { light: lightOf(colorsOf(look).flank), fangs: [Math.max(0, FANGS.indexOf(look.fangs!)), rig.fangBaseB.z], neck, long, half, line: middle, first, last, rattle: { sizes, starts, near, unit, middle: (low + high) / 2,
     apart: look.rare === "splitRattle" ? [APART, LEAN] : [0, 0], gold: look.rare === "goldenRattle" } });
 }
 

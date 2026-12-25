@@ -5,13 +5,19 @@
 // camera stands and what hour it is, and takes a picture. Nothing here is part
 // of the game.
 import * as THREE from "three";
+import type { TrailAnimal } from "../../src/client/animal.ts";
 import { createFar } from "../../src/client/far.ts";
+import { createTrailSnake, shadeSnake } from "../../src/client/snake.ts";
+import type { Traits } from "../../src/client/snake-skin.ts";
 import type { There, View, You } from "../../src/client/api.ts";
 import { underfoot } from "../../src/client/worlds/painter.ts";
 import { holding } from "../../src/client/worlds/surfaces.ts";
 
 /** Where the camera stands: `yaw` in degrees from north by way of east, `pitch` upward, and `up` above the ground. */
 export interface Look { x: number; z: number; yaw?: number; pitch?: number; up?: number; phase?: number; dials?: number[]; time?: number; fov?: number; there?: Partial<There>; snakes?: Partial<View["snakes"][number]>[] }
+
+/** A snake that lies coiled on the ground. `shade` is how pale the heat has made it, or, below zero, how dark the cold. */
+export interface Lying { look: Traits; x: number; z: number; turn?: number; shade?: number }
 
 const canvas=document.querySelector("canvas")!;
 const renderer=new THREE.WebGLRenderer({canvas,antialias:true,preserveDrawingBuffer:true});
@@ -28,6 +34,7 @@ Object.assign(sun.shadow.camera,{near:1,far:70,left:-22,right:22,top:22,bottom:-
 sun.shadow.bias=-.0008;
 scene.add(sun,sun.target,ambient,lamp);
 const far=createFar({scene,sun,ambient,lamp,renderer},{tone() {},rustle() {}},false);
+const lying: {animal: TrailAnimal, x: number, z: number}[]=[];
 const focus=new THREE.Vector3(), way=new THREE.Vector3();
 
 const you=(there: There | null,x: number,z: number)=>({id:"nobody",name:"",role:"hiker",x,z,facingX:0,facingZ:1,stance:"stand",there,snake:null} as unknown as You);
@@ -36,6 +43,17 @@ const there=(id: string,{phase=0,dials=[],there: more={}}: Partial<Look>): There
 const stage={
   /** Go to a world, or home with null. True once it is ready to be drawn. */
   enter(id: string | null) { far.enter(you(id ? there(id,{}) : null,0,0)); return Boolean(far.realm()) || !id; },
+  /** Lay snakes down, in place of those that were there. */
+  async lay(snakes: Lying[]) {
+    for (const {animal} of lying.splice(0)) { scene.remove(animal.object); animal.dispose(); }
+    for (const {look,x,z,turn=0,shade=0} of snakes) {
+      const ground=(x: number,z: number)=>underfoot.height?.(x,z) ?? 0;
+      const animal=await createTrailSnake(look,{quality:"medium",onTrail:true,ground,water:()=>null,position:new THREE.Vector3(x,ground(x,z),z),heading:turn});
+      shadeSnake(animal,shade);
+      scene.add(animal.object);
+      lying.push({animal,x,z});
+    }
+  },
   /** Draw one moment of it. Several frames, because the ground is laid a square at a time. */
   draw(id: string,look: Look,frames=1) {
     const {x,z,yaw=0,pitch=0,up=1.62,time=9,fov=55,snakes=[]}=look, turn=THREE.MathUtils.degToRad(yaw), tilt=THREE.MathUtils.degToRad(pitch), now=there(id,look);

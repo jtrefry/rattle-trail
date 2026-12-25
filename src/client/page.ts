@@ -266,6 +266,7 @@ export interface Ids {
   "show-hikers": HTMLButtonElement;
   "show-bite": HTMLButtonElement;
   "portrait-morph": HTMLButtonElement;
+  "portrait-story": HTMLButtonElement;
   "portrait-picture": HTMLImageElement;
   "portrait-pages": HTMLDivElement;
   "portrait-back": HTMLButtonElement;
