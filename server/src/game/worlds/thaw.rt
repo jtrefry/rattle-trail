@@ -207,14 +207,16 @@ fn rill(at: Pt) -> bool {
     })
 }
 
+/// The arcs round the mound: how far out each is, and the gaps between its beds.
+const ARCS: [(f64, i32); 8] = [(20.0, 5), (27.5, 7), (35.0, 9), (42.5, 11), (50.0, 13), (57.5, 15), (65.0, 17), (72.5, 19)];
+
 /// Everybody who sleeps through the winter, put away tidily: in rows by the
 /// long bed, and round the mound, as if round a teacher.
 fn sleepers() -> impl Iterator<Item = Pt> {
     let rows = (0..28).map(|i| at(284.0 + 1.25 * (f64::from(i % 7) - 3.0), 50.0 + 1.3 * (f64::from(i / 7) - 1.5)));
-    let arcs = (0..8).flat_map(|ring| {
-        let out = 20.0 + 7.5 * f64::from(ring);
-        (0..=(5 + 2 * ring)).map(move |i| {
-            let turn = -PI + 0.62 * (2.0 * f64::from(i) / f64::from(5 + 2 * ring) - 1.0) + 0.12;
+    let arcs = ARCS.into_iter().flat_map(|(out, gaps)| {
+        (0..=gaps).map(move |i| {
+            let turn = -PI + 0.62 * (2.0 * f64::from(i) / f64::from(gaps) - 1.0) + 0.12;
             at(422.0 + out * turn.cos(), -30.0 - out * turn.sin())
         })
     });
