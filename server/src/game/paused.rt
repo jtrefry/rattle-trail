@@ -74,6 +74,8 @@ pub struct Paused {
     leftover: Vec<String>,
     lamp: bool,
     sunshade: bool,
+    /// A great leaf to fly with, in their hands or over them.
+    leaf: bool,
     camping: Camping,
     furthest: f64,
     crawled: f64,
@@ -116,6 +118,7 @@ impl Player {
             leftover: self.leftover.clone(),
             lamp: self.gear.lamp,
             sunshade: self.gear.open,
+            leaf: self.leaf,
             camping: Camping {
                 cuts: self.kit.cuts,
                 tools: self.kit.tools,
@@ -155,6 +158,8 @@ impl Player {
         self.away.nerve = away.nerve;
         self.away.satchel = finds(&away.finds);
         self.run.pack = row.trip.pack.clone();
+        // The glint they may have been on their way to went out.
+        self.run.owed = 1.0;
         self.leftover = row.leftover.clone();
         self.foot.bites = row.bites.min(2);
         self.healed = row.healed;
@@ -216,12 +221,19 @@ impl Game {
     }
 
     /// What this account had when the server stopped, in the form they are now
-    /// if there is a choice.
+    /// if there is a choice, and the latest. There may be one for each window,
+    /// and one from before an older server, which could not read it.
     pub fn take_paused(&mut self, key: Key) -> Option<Paused> {
         let player = self.player(key).filter(|player| !player.drill)?;
         let (account, snake) = (player.account.clone(), !player.hiker());
-        let theirs = |row: &Paused| row.account == account;
-        let at = self.paused.iter().position(|row| theirs(row) && row.snake == snake).or_else(|| self.paused.iter().position(theirs))?;
+        let mut best: Option<(usize, (bool, f64))> = None;
+        for (at, row) in self.paused.iter().enumerate().filter(|(_, row)| row.account == account) {
+            let fits = (row.snake == snake, row.trip.since);
+            if best.map_or(true, |(_, other)| fits.0 > other.0 || fits.0 == other.0 && fits.1 > other.1) {
+                best = Some((at, fits));
+            }
+        }
+        let (at, _) = best?;
         (at < self.paused.len()).then(|| self.paused.remove(at))
     }
 
@@ -237,12 +249,13 @@ impl Game {
         if !same || !there {
             return self.notice(key, "The trail stopped while you were out. What you carried is still yours");
         }
-        let (lamp, sunshade) = (row.lamp, row.sunshade);
+        let (lamp, sunshade, leaf) = (row.lamp, row.sunshade, row.leaf);
         self.go_on(key, row.trip, row.watch);
         let Some(player) = self.player_mut(key) else { return };
         player.health.dose_again(&row.dosed, now);
         player.gear.lamp = lamp;
         player.gear.open = sunshade;
+        player.leaf = leaf;
         if let Some(trip) = player.trip.as_mut() {
             trip.empty_again(&row.emptied);
         }
@@ -261,6 +274,7 @@ impl Game {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use json::Value;
     use crate::game::glide::{Flight, Wing};
     use crate::game::ground::{blocked, Role};
     use crate::game::kit::testing::*;
@@ -321,6 +335,7 @@ mod tests {
         player.score = 120.0;
         player.away = crate::game::morph::Away { score: 30.0, satchel: finds(&["jay".to_owned()]), nerve: 1.2 };
         player.gear.lamp = true;
+        player.leaf = true;
         let trip = player.trip.as_mut().unwrap();
         (trip.air, trip.most) = (211.0, 450.0);
         trip.guide = Some("bee".to_owned());
@@ -435,6 +450,7 @@ mod tests {
     /// they were, and with their finds.
     fn stands(game: Game, near: f64, what: &str) {
         let (was, world) = (at(&game, 1), of(at(&game, 1)));
+        let leaf = game.player(1).unwrap().leaf;
         let mut game = stop(game, 1.0);
         join(&mut game, 1, "Ann", "hiker");
         let player = game.player(1).unwrap();
@@ -443,7 +459,7 @@ mod tests {
         assert!(!blocked(player.b.at, Role::Hiker) && !world.shut_now(player.b.at, game.now), "{what}: stuck at {:?}", player.b.at);
         assert!(player.b.up(game.now) == 0.0 && !player.airborne() && player.along.is_none() && player.climbs().is_none(), "{what}");
         assert_eq!(player.run.satchel.len(), 2, "{what}");
-        assert!(player.run.packed("rope"), "{what}");
+        assert!(player.run.packed("rope") && player.leaf == leaf, "{what}");
     }
 
     /// Ann, with a rope, at a place on another world.
@@ -473,6 +489,7 @@ mod tests {
             for ledge in world.outdoors().ledges {
                 for seconds in [0.5, 3.0, 30.0] {
                     let mut game = over(ledge.foot);
+                    game.player_mut(1).unwrap().leaf = false;
                     let act = game.ledge_acts(1).into_iter().find(|act| act.what == "ledge-rope").unwrap();
                     ask(&mut game, 1, &format!("{{\"type\":\"play\",\"what\":\"ledge-rope\",\"value\":{}}}", act.value));
                     wait(&mut game, seconds);
@@ -553,6 +570,39 @@ mod tests {
         write_batch(&dir, &batch).unwrap();
         assert_eq!(known(Store::open(dir.clone()).unwrap()), 1.0);
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn an_older_server_keeps_what_it_cannot_read_and_a_newer_one_reads_what_was_shorter() {
+        let mut game = laden();
+        game.pause_everybody();
+        let rows = |game: &mut Game| match game.store.get::<Value>("paused") {
+            Some(Value::Array(rows)) => rows,
+            _ => Vec::new(),
+        };
+        let put = |game: &mut Game, row: &str| {
+            let value: Value = json::from_str(&format!("[{row}]")).unwrap();
+            game.store.put("paused", &value);
+        };
+        let row = crate::game::out::text_of(&rows(&mut game)[0]);
+        // As a release to come would write it, for a run with one find.
+        let newer = row.replacen("{", "{\"hat\":\"straw\",", 1);
+        put(&mut game, &newer);
+        let mut game = next(game, 1.0);
+        join(&mut game, 1, "Ann", "hiker");
+        assert!(!told(&game, 1, "The trail stopped"));
+        // They play on, and the row waits beside their new one.
+        let mut game = stop(game, 1.0);
+        let both = rows(&mut game);
+        assert_eq!(both.len(), 2);
+        assert_eq!(crate::game::out::text_of(&both[0]), newer);
+        // Without a field that came later, a row is as good as before.
+        let from = row.find("\"watch\":").unwrap();
+        let to = row.find("\"emptied\":").unwrap();
+        let shorter = format!("{}{}", &row[..from], &row[to..]);
+        put(&mut game, &shorter);
+        game.load_paused();
+        assert_eq!(game.paused.len(), 1);
     }
 
     #[test]

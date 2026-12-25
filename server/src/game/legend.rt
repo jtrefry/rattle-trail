@@ -468,7 +468,7 @@ pub struct Run {
     /// Landmarks reached. Each counts once in a run.
     reached: Vec<&'static str>,
     /// Finds owed for ground explored. One is placed for each whole one.
-    owed: f64,
+    pub owed: f64,
     /// Copies from the profile, so that movement never reads it.
     pub perks: Counts,
     pub tonics: Vec<String>,

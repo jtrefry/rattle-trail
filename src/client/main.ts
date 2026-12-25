@@ -582,7 +582,8 @@ setInterval(async ()=>{
 function returnToCamp(message?: string) {
   lessons.stop();
   legend.refresh();
-  loadCollection().catch(() => showGateError("Your snakes could not be loaded. Go back and continue again."));
+  // With the trail away there is already something to say.
+  loadCollection().catch(() => { if (!message) showGateError("Your snakes could not be loaded. Go back and continue again."); });
   audio.quiet();
   far.quiet();
   clearInterval(heartbeat);
@@ -757,10 +758,12 @@ async function start() {
     if (socket !== trail?.socket) return;
     clearInterval(heartbeat);
     const playing=!play.hidden && !you?.finished;
-    if (playing) returnToCamp(code===RESTART ? "The trail stops for a moment. It keeps your place, and you go on by yourself." : "Connection lost. Start again when ready.");
+    // Without a word from the server, it crashed or the network did.
+    const gone=playing && (code===RESTART || code===1006);
+    if (playing) returnToCamp(code===RESTART ? "The trail stops for a moment, and keeps your place. No need to press anything." : gone ? "Lost the trail. Looking for it. No need to press anything." : "Connection lost. Start again when ready.");
     $("start").disabled = false;
     $("start").textContent = startLabel();
-    if (playing && code===RESTART) goOn();
+    if (gone) goOn();
   });
 }
 
@@ -768,11 +771,17 @@ async function start() {
 const RESTART=1012;
 /** Wait for the server, and go on as soon as it is there. Whoever does something else meanwhile is left alone. */
 async function goOn() {
-  for (let tries=0;tries<40;tries++) {
+  const words=$("gate-error").textContent;
+  let tries=0;
+  while (tries<200) {
     await new Promise(done=>setTimeout(done,1500));
-    if (gate.hidden || trail || $("gate-error").hidden || document.querySelector("dialog[open]")) return;
+    // Nobody is put on the trail in a window that they do not see.
+    if (document.hidden) continue;
+    tries++;
+    if (gate.hidden || trail || $("gate-error").hidden || $("gate-error").textContent!==words || document.querySelector("dialog[open]")) return;
     if (await api("GET /config").then(()=>true,()=>false)) return start();
   }
+  showGateError("The trail is still away. Try again in a while.");
 }
 
 /** Act on one message from the trail. */
