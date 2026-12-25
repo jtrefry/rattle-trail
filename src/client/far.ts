@@ -223,8 +223,9 @@ function buildWorld(realm: Realm,painter: Painter,lights: Lights,sound: Sound,st
   const company=makeCompany(realm.rides,creatures.map(one=>one.creature),group);
   const treads=realm.rides.flatMap(ride=>{ const tread=treadOf(creatures[ride.which]!.creature.object); return tread ? [{tread,walk:makeWalk(ride.way,length)}] : []; });
   for (const {tread,walk} of treads) tread.follow(walk,length);
-  const prints=painter.marks && makePrints(group,realm.camp.x,treads.filter(one=>one.tread.gait.print).map(({tread,walk})=>(
-    {tread,lasts:followed(walk,treads.filter(one=>one.walk!==walk).map(one=>one.walk),phone ? 60 : 130)})),floor,painter.marks);
+  const heavy=treads.filter(one=>one.tread.gait.print);
+  const prints=painter.marks && heavy.length ? makePrints(group,realm.camp.x,heavy.map(({tread,walk})=>(
+    {tread,lasts:followed(walk,treads.filter(one=>one.walk!==walk).map(one=>one.walk),phone ? 60 : 130)})),floor,painter.marks) : null;
   const bag=fallenPack();
   group.add(bag);
   const crowds=realm.things.flatMap(({kind,at})=>{
