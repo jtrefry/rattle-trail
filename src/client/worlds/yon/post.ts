@@ -154,12 +154,16 @@ export function mail({group,height,sound,glance}: Stage,where: { x: number; z: n
 }
 
 /** What it sounds like to be served by a snail. It draws itself, in `slowPost`. */
-export function counter({sound}: Stage) {
+export function counter({sound,glance}: Stage) {
   let before=-1;
   return (now: Now)=>{
     const play=playing(now,"post-3");
     if (!play || Math.hypot(now.you.x-play.x,now.you.z-play.z)>25) { before=-1; return; }
-    if (before<0 || play.age<before-1) before=play.age<1 ? 0 : play.age;
+    if (before<0 || play.age<before-1) {
+      before=play.age<1 ? 0 : play.age;
+      // It does not stop for this, so whoever gave it the seed looks a little ahead of it.
+      if (play.mine && !before) glance(Math.atan2(now.you.x-play.x,now.you.z-play.z),-.1,.6);
+    }
     const step=play.age-before, at=(name: string,after: number)=>play.since(name)>=after && play.since(name)-step<after;
     before=Math.max(before,play.age);
     if (at("takes",.9)) sound.tone(620,.2,.03,"sine",780);
