@@ -9,6 +9,7 @@
 //! until the last one is out.
 
 use super::height::Lift;
+use super::names::{called, NEIGHBOR};
 use super::out::{array, Out};
 use super::outdoors::Ledge;
 use super::state::{Game, Key, Player, Stance};
@@ -338,7 +339,7 @@ impl Game {
             }
         }
         for (helper, helped) in helped {
-            if let Some(name) = self.player(helped).map(|player| player.name.clone()) {
+            if let Some(name) = self.player(helped).map(|player| called(&player.name, NEIGHBOR)) {
                 self.thank(helper, helped, &format!("You pulled {name} up"));
             }
         }

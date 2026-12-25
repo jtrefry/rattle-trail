@@ -30,6 +30,10 @@ flowchart LR
 
 - **In danger the middle is clear.** Danger is air of less than 20 seconds more than the way home takes, a snake within 8 meters, or one that rattles or is about to lunge within 12. A snake player is busy while a hiker is within 8 meters. It lasts a second and a half longer than its cause. The middle is the middle half of the width and the middle third of the height.
 - **A tip about a world is only shown there.** Somebody who leaves before they have read it is told again when they come back.
+- **A phone names no key.** The key of a button is in a `kbd`, which the style leaves out there, and a line that needs one has other words for a finger (`src/client/keys.ts`). Whatever a key does has a button: Jump and Crouch are beside Say, for the thumb that does not walk.
+- **Nobody is told of what is not there.** A snake hears of the practice hiker only while they are near, with the way to them (`src/client/ambush.ts`).
+- **Who has no name is called by where they are.** "Give the hiker beside you some air" says who, and "Give hiker some air" does not (`called` in `server/src/game/names.rt`).
+- **Whoever arrives can see.** The camera turns to where there is room behind them (`roomy` in `src/client/world.ts`).
 - **At a ring on a phone, messages wait too.** The choices need the room. With one choice there is room for both.
 - **How to make a find safe is said in one place.** `how_to_bank` in `server/src/game/legend.rt` says it, for a hiker or a snake, at home or away. The panel, the journal, and a full pack all repeat its words.
 - **Messages wait.** What was cut off comes back, unless it was nearly read. News of an event that is over, or of another world, is dropped.

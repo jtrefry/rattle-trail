@@ -171,6 +171,9 @@ export interface Ids {
   "talk": HTMLDivElement;
   "phrases": HTMLDivElement;
   "talk-toggle": HTMLButtonElement;
+  "moves": HTMLDivElement;
+  "crouch": HTMLButtonElement;
+  "jump": HTMLButtonElement;
   "ladders": HTMLDivElement;
   "bag": HTMLDialogElement;
   "bag-title": HTMLElement;

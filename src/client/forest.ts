@@ -654,13 +654,18 @@ function addSections(scene: THREE.Object3D, sections: Instances[], source: Insta
   scene.add(group);
 }
 
+/** Every tree of the valley, for whoever looks for a clear view. */
+let standing: Plant[] = [];
+/** How far it is from here to the nearest trunk. */
+export const nearestTrunk = (x: number, z: number) => standing.reduce((least, tree) => Math.min(least, Math.hypot(tree.x - x, tree.z - z)), Infinity);
+
 function addForest(scene: THREE.Object3D, maps: WorldMaps) {
   const layout = forestLayout(), beyond = growBeyond(), { rocks, brush, grass } = layout;
   const pines = [...layout.pines, ...beyond.pines], oaks = [...layout.oaks, ...beyond.oaks];
   const stands: THREE.InstancedMesh[] = [];
   const tint = new THREE.Color();
   const bark = standardSurface(maps.bark, { bumpScale: 0.18 });
-  const trees = [...pines, ...oaks];
+  const trees = standing = [...pines, ...oaks];
   const trunks = new THREE.InstancedMesh(treeTrunkGeometry(),bark,trees.length);
   trees.forEach(({x,z,kind,scale},i) => {
     dummy.position.set(x,groundHeight(x,z),z);

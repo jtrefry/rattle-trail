@@ -19,8 +19,11 @@ function remembered(): string[] {
   } catch { return []; }
 }
 
-/** `place` is the world that the player is in. */
-export function setupGuide(turns: Turns,send: (message: ToTrail) => void,place: () => string) {
+/** A tip may be here before the view that it is about, but never by more than this. */
+const SOON_MS=2000;
+
+/** `place` is the world that the player is in, and `event` whether a great event is on there. */
+export function setupGuide(turns: Turns,send: (message: ToTrail) => void,place: () => string,event: () => boolean) {
   /** Read here long ago. The server may send one of them before it has heard so. */
   let old: string[]=[];
   $("tip-done").onclick=()=>turns.next();
@@ -54,7 +57,7 @@ export function setupGuide(turns: Turns,send: (message: ToTrail) => void,place: 
     /** A tip waits for its turn, and for a calm moment. */
     hear(message: ToPlayer) {
       if (message.type!=="tip" || old.includes(message.id)) return;
-      const {id,title,text,world}=message;
+      const {id,title,text,world}=message, heard=performance.now();
       let there=false;
       turns.say({
         late:true,
@@ -65,11 +68,11 @@ export function setupGuide(turns: Turns,send: (message: ToTrail) => void,place: 
           $("tip").hidden=false;
         },
         erase() { $("tip").hidden=true; },
-        // It may be here a moment before the player is. Once they have left, it is not true any more.
+        // Once they have left, or the event is over, it is not true any more.
         still() {
-          const here=!world || place()===world;
+          const here=(!world || place()===world) && (id!=="omen" || event());
           there ||= here;
-          return here || !there;
+          return here || !there && performance.now()-heard<SOON_MS;
         },
         read() { send({type:"read",tips:[id]}); },
       });

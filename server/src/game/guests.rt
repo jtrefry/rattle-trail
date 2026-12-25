@@ -17,6 +17,7 @@
 use super::legend::pay;
 use super::longest::Watch;
 use super::moments::{Gives, Kind, Moment};
+use super::names::{called, NEIGHBOR, FRIEND};
 use super::out::Out;
 use super::state::{Game, Key, Player};
 use super::trip::{leads, opens};
@@ -114,11 +115,11 @@ impl Game {
             return;
         }
         let Some(guest) = self.player(key) else { return };
-        let Some((guide, name)) = self.guide_for(guest).filter(|guide| guide.id == whom).map(|guide| (guide.key, guide.name.clone())) else { return };
-        let from = guest.name.clone();
+        let Some((guide, name)) = self.guide_for(guest).filter(|guide| guide.id == whom).map(|guide| (guide.key, called(&guide.name, NEIGHBOR))) else { return };
+        let from = called(&guest.name, "The hiker beside you");
         self.ropes.push(Rope { guest: key, guide });
         self.notice(key, &format!("You are tied on to {name}. Stay close"));
-        self.notice(guide, &format!("{from} has tied on. Step through, and {from} comes too"));
+        self.notice(guide, &format!("{from} has tied on. Step through, and they come too"));
         self.mark_stale();
     }
 
@@ -130,8 +131,8 @@ impl Game {
     /// Say where a new guest is, and whose guest. The guide hears what a
     /// guide is for.
     pub fn greet_guest(&mut self, guest: Key, with: Key) {
-        let Some((name, world)) = self.player(guest).map(|player| (player.name.clone(), of(player.b.at).name)) else { return };
-        let Some(guide) = self.player(with).map(|player| player.name.clone()) else { return };
+        let Some((name, world)) = self.player(guest).map(|player| (called(&player.name, FRIEND), of(player.b.at).name)) else { return };
+        let Some(guide) = self.player(with).map(|player| called(&player.name, FRIEND)) else { return };
         self.recount(
             guest,
             &format!("A guest on {world}"),
@@ -170,7 +171,7 @@ impl Game {
     /// A guest is home. Both are paid, if they truly went somewhere together.
     /// If not, both are told why.
     pub fn guest_home(&mut self, key: Key, guide: &str, watch: &Watch) {
-        let Some((account, name)) = self.player(key).map(|player| (player.account.clone(), player.name.clone())) else { return };
+        let Some((account, name)) = self.player(key).map(|player| (player.account.clone(), called(&player.name, FRIEND))) else { return };
         let with = self.players.iter().find(|player| player.account == guide).map(|player| player.key);
         let short = if watch.walked < REAL_WALK {
             "Thanks are for a real walk, a minute or more"
@@ -182,7 +183,7 @@ impl Game {
         if !short.is_empty() {
             self.notice(key, &format!("Home again. {short}"));
             if let Some(with) = with {
-                self.notice(with, &format!("{name} is home. {short}"));
+                self.notice(with, &format!("Home with {name}. {short}"));
             }
             return;
         }
@@ -205,7 +206,7 @@ impl Game {
         if for_guide {
             self.deed(with, &[("guide", 1.0)], pay(150.0, 30.0), &format!("You showed {name} the way, and home again"));
         } else {
-            self.notice(with, &format!("{name} is home. {limit}, so this one was for the walk"));
+            self.notice(with, &format!("Home with {name}. {limit}, so this one was for the walk"));
         }
     }
 

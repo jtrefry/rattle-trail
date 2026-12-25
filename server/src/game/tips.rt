@@ -26,6 +26,8 @@ enum Where {
     Far,
     /// One of them.
     On(&'static str),
+    /// Wherever a great event is, and only while it is on.
+    Event,
 }
 
 /// A profile remembers the ids, so they stay.
@@ -50,12 +52,12 @@ static TIPS: [Tip; 21] = [
     Tip { role: HIKER, ..tip("hiker", "arrive", Where::Valley, "Look for glints", "A glint is a find above a glowing ring. More appear as you reach new ground. Walk over one to put it in your pack. It is yours for good once you bank it.") },
     Tip { role: SNAKE, ..tip("snake", "arrive", Where::Anywhere, "Hunt from cover", "Hide in the brush and wait. When a hiker comes close, press Space or tap Bite. Walk over glints to collect finds too.") },
     Tip { role: HIKER, ..tip("find-hiker", "find", Where::Valley, "In your pack", "Step inside a cabin or reach an east gate to bank it. There is a cabin on each side of the river.") },
-    Tip { role: SNAKE, ..tip("find-snake", "find", Where::Anywhere, "In your pack", "Press Hide in cover to bank it. At home a hollow log will do as well: press F there.") },
+    Tip { role: SNAKE, ..tip("find-snake", "find", Where::Anywhere, "In your pack", "Press Hide in cover to bank it. At home a hollow log will do as well.") },
     tip("bank", "bank", Where::Valley, "Safely banked", "These finds are yours for good. Open your journal to see your collections."),
     tip("nerve", "nerve", Where::Anywhere, "Your nerve is rising", "The longer you carry your finds, the more they are worth: up to three times as much."),
     Tip { role: HIKER, ..tip("warning", "warning", Where::Anywhere, "That rattle is a snake", "Look for the coil, and step aside when it strikes.") },
     Tip { role: HIKER, ..tip("bite", "bite", Where::Valley, "Snakebite", "Each bite costs you nerve. The third ends your run, and only a quarter of your finds are saved.") },
-    tip("omen", "omen", Where::Anywhere, "A great event", "Follow the arrow at the top of the screen. Everybody can join in, and nobody can take your share."),
+    tip("omen", "omen", Where::Event, "A great event", "Follow the arrow at the top of the screen. Everybody can join in, and nobody can take your share."),
     tip("rank", "rank", Where::Anywhere, "You ranked up", "You have a craft point. Spend it in the journal, under Camp. It helps from your next run."),
     // What every far world has in common.
     Tip { role: HIKER, ..tip("air", "air", Where::Far, "This is your air", "The mark on the bar is the way home. While the bar is longer than that, you can walk back.") },
@@ -75,7 +77,7 @@ static TIPS: [Tip; 21] = [
 impl Tip {
     fn fits(&self, after: &str, role: Role, world: &str) -> bool {
         let here = match self.place {
-            Where::Anywhere => true,
+            Where::Anywhere | Where::Event => true,
             Where::Valley => world == "valley",
             Where::Far => world != "valley",
             Where::On(id) => world == id,
@@ -100,11 +102,13 @@ impl Game {
         }
         let (role, world) = (player.role, stage(player.b.at));
         let Some(tip) = TIPS.iter().find(|tip| tip.fits(after, role, world)) else { return };
-        if player.run.tips.contains(&tip.id) {
+        // It is on its way, so it is not sent again in this run. The next great
+        // event is another chance to read about them.
+        if !player.run.tips.contains(&tip.id) {
+            player.run.tips.push(tip.id);
+        } else if tip.place != Where::Event {
             return;
         }
-        // It is on its way, so it is not sent again in this run.
-        player.run.tips.push(tip.id);
         let account = player.account.clone();
         if has(&self.profile(&account).tips, tip.id) {
             return;
@@ -262,6 +266,20 @@ mod tests {
             game.tip(1, after);
         }
         assert_eq!(sent(&mut game), ["vesper"]);
+    }
+
+    #[test]
+    fn every_great_event_tells_of_events_until_somebody_has_read_it() {
+        let mut game = trail("hiker");
+        sent(&mut game);
+        for _ in 0..2 {
+            game.tip(1, "omen");
+        }
+        assert_eq!(sent(&mut game), ["omen", "omen"]);
+        assert!(!goes_along("omen") && goes_along("rank"));
+        read(&mut game, "omen");
+        game.tip(1, "omen");
+        assert!(sent(&mut game).is_empty());
     }
 
     #[test]

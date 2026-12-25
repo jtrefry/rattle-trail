@@ -6,7 +6,7 @@ import { $ } from "./dom.ts";
 // The panels over the trail fold away, so the forest can be seen. A small
 // screen starts with them folded. Only this browser remembers the choice.
 const STORE = "trail-panels";
-const small = matchMedia("(max-width:800px), (pointer:coarse)");
+const small = matchMedia("(max-width:800px), (max-height:500px), (pointer:coarse)");
 
 type Panel = "tools" | "stats";
 const NAMES = { tools: "buttons", stats: "details" };

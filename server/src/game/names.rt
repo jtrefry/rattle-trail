@@ -36,6 +36,18 @@ pub fn the(name: &str) -> String {
     format!("the {}", name.strip_prefix("The ").unwrap_or(name).to_lowercase())
 }
 
+/// What everybody is called who has chosen no name yet.
+pub const NOBODY: &str = "hiker";
+
+/// A player inside a sentence. "Give hiker some air" does not say whom, so
+/// whoever has no name yet is called by who they are here, such as [`NEIGHBOR`].
+pub fn called(name: &str, unnamed: &str) -> String {
+    if name == NOBODY { unnamed } else { name }.to_owned()
+}
+pub const NEIGHBOR: &str = "the hiker beside you";
+/// Somebody who may have gone some way since.
+pub const FRIEND: &str = "your friend";
+
 /// Where somebody is: "on Vesper", "in the valley".
 pub fn on(world: &World) -> String {
     let named = within(world.name);

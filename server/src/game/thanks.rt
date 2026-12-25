@@ -10,7 +10,7 @@
 use json::{FromJson, ToJson};
 
 use super::legend::pay;
-use super::names::{on, the};
+use super::names::{called, on, the};
 use super::pack::{item_by, Parcel, THANKS};
 use super::state::{Game, Key};
 use super::worlds::of;
@@ -42,7 +42,7 @@ fn what_it_was(what: &str) -> String {
 
 /// "Scout found the tank of air you left on Vesper."
 fn told(owed: &Owed) -> String {
-    format!("{} found {} you left {}", owed.name, owed.what, owed.place)
+    format!("{} found {} you left {}", called(&owed.name, "Another hiker"), owed.what, owed.place)
 }
 
 impl Game {

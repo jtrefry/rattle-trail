@@ -12,11 +12,15 @@ const [target,pictures]=process.argv.slice(2);
 
 /** Runs in the page: everything over the trail that somebody can see, one box each. */
 function boxes() {
-  const parts="#stats,#gauge,#omen,#moment,#tip,#biter,.toast,#tools>button,#hint,#sight,#status,#left-by,#guide button,.ail,#care-now,#fangs,#bond-meter,#views,#talk-toggle,#pad,#speech span";
+  const parts="#stats,#gauge,#omen,#moment,#tip,#biter,.toast,#tools>button,#hint,#sight,#status,#left-by,#guide button,.ail,#care-now,#fangs,#bond-meter,#views,#talk-toggle,#moves button,#pad,#speech span";
   return [...document.querySelectorAll(parts)].filter(node=>node.getClientRects().length && getComputedStyle(node).visibility==="visible" && (node.id!=="status" || node.textContent)).map(node=>{
     const {left,top,right,bottom}=node.getBoundingClientRect();
-    return {name:node.id || node.className,left,top,right,bottom};
+    return {name:node.id || node.className || node.textContent,left,top,right,bottom};
   });
+}
+/** Runs in the page: every button in sight whose words name a key. */
+function keys() {
+  return [...document.querySelectorAll("#play button")].filter(node=>node.getClientRects().length).map(node=>node.innerText.trim()).filter(text=>/ · [A-Z]$/.test(text));
 }
 /** Runs first in the page: it can change what the server says, and say more. */
 const first=`{ const Real=WebSocket; window.WebSocket=class extends Real {
@@ -37,6 +41,13 @@ const first=`{ const Real=WebSocket; window.WebSocket=class extends Real {
 window.tell=message=>{ const event=new MessageEvent("message",{data:JSON.stringify(message)}); event.own=true; window.trail.dispatchEvent(event); };`;
 
 const over=(a,b)=>a.left<b.right-1 && b.left<a.right-1 && a.top<b.bottom-1 && b.top<a.bottom-1;
+/** No box covers another, and none is cut off. */
+function apart(all,width,height,name,text="") {
+  for (const [i,box] of all.entries()) {
+    for (const other of all.slice(i+1)) assert.ok(!over(box,other),`${name}: ${box.name} covers ${other.name}: ${text}`);
+    assert.ok(box.left>=0 && box.top>=0 && box.right<=width && box.bottom<=height,`${name}: ${box.name} is cut off: ${text}`);
+  }
+}
 /** The share of the screen under any of the boxes. */
 function share(all,width,height) {
   let covered=0, points=0;
@@ -47,12 +58,13 @@ function share(all,width,height) {
   return covered/points;
 }
 
-const SIZES=[[1440,900],[1000,625],[390,844,true],[844,390,true],[667,375,true]];
+/** The last of them is a low window, with a mouse. */
+const SIZES=[[1440,900],[1000,625],[390,844,true],[844,390,true],[667,375,true],[844,390]];
 /** News of every kind, all at once. */
 const NEWS=[
   {type:"rank",rank:4,title:"Scout",newTitle:true,amber:50},
   {type:"feat",name:"Pathfinder",grade:"Bronze",text:"new stretches of ground walked",count:500,xp:40,amber:10},
-  {type:"tale",title:"Letters",text:"Everything here has a line of light under it, and the letters keep theirs all night long.",wobble:"we knew"},
+  {type:"tale",title:"Letters",text:"The forest breathes in, and for a moment nothing here weighs anything at all. Then it breathes out, and everybody looks at somebody else, as if that was them.",wobble:"we knew"},
   {type:"contract",text:"Every bell has its own air, says the Outfitter, who never gets out. Breathe from 2, and compare.",xp:60,amber:15},
   {type:"tip",id:"vesper",title:"The sun stays where it is",text:"West of here you burn, and east of here you freeze. Everything alive is in the strip between, and so should you be."},
   {type:"biter",owner:null,snake:{palette:"brown",pattern:"diamond"}},
@@ -71,6 +83,8 @@ const BUSY=`const you=view.you, at=you.legend;
   if (you.there) { you.health={ails:[{kind:"chill",left:.7},{kind:"bite",left:.5}],worn:[]}; at.pack=["canteen","coat","wrap","antivenom"]; you.there.haven=false; you.there.gauge={ails:[],harsh:"",tank:60,clear:false,...you.there.gauge,air:200,most:300,home:60,out:75}; }`;
 const SNAKE=`view.snakes.push({id:"near",x:you.x+3,z:you.z-3,facingX:-1,facingZ:1,stance:"coil",jumping:false,jumpUntil:0,hidden:false,rattled:true,eating:false,palette:"brown",pattern:"diamond",stage:"adult",rattleCount:7});
   view.canFork=true;`;
+// The longest line of the panel: the way to camp, how long they have been out, and where their friend is.
+const FAR=`you.x+=27; you.company={id:"friend",name:"Juniper Wells",part:"guide",tied:false,at:{x:you.x-60,z:you.z+40}};`;
 const LOW=`you.there.gauge.air=70;`;
 /** At a ring that leads to many worlds, beside a friend who has been to all of them. */
 const RING=`you.ring=["Vesper","Plume","Thaw","Umbra","Hither","Yon"].map((name,i)=>({to:name.toLowerCase(),name,open:i<5,here:i%3,kit:true}));
@@ -79,16 +93,23 @@ const messages=all=>all.filter(({name})=>/^(moment|tip|biter)$/.test(name));
 
 let errors=()=>[];
 try {
-  const page=await open(await serve(target,{WORLDS:"on"}),{pictures,first,minutes:9});
+  const page=await open(await serve(target,{WORLDS:"on"}),{pictures,first,minutes:12});
   errors=()=>page.errors;
-  const see=()=>page.run(`(${boxes})()`), wait=ms=>new Promise(done=>setTimeout(done,ms));
+  // A message slides in, and that is over in no time. In the same breath, so that no other comes in between.
+  const see=()=>until("a card that is still",()=>page.run(`["moment","tip","biter"].some(id=>document.getElementById(id).getAnimations().some(one=>one.playState==="running")) ? null : (${boxes})()`));
+  const wait=ms=>new Promise(done=>setTimeout(done,ms));
   const tell=message=>page.run(`tell(${JSON.stringify(message)})`);
   /** Every view is changed by this from now on. */
   const change=code=>page.run(`void (window.change=view=>{ ${code} })`);
   const danger=on=>until(on ? "danger" : "calm",()=>page.run(`document.getElementById("play").classList.contains("careful")===${on}`));
 
-  /** It slides in, and that is over in no time. */
-  const still=()=>page.run(`["moment","tip","biter"].every(id=>!document.getElementById(id).getAnimations().some(one=>one.playState==="running"))`);
+  /** The same with the round control under the other thumb. */
+  async function otherHand(name,text="") {
+    const [width,height]=await page.run("[innerWidth,innerHeight]"), swap=()=>page.run(`void document.getElementById("play").classList.toggle("right-pad")`);
+    await swap();
+    apart(await see(),width,height,name+", the other hand",text);
+    await swap();
+  }
 
   /** Look at one place on every screen, in calm and in each of its dangers. */
   async function measure(where,dangers,most=1) {
@@ -99,7 +120,6 @@ try {
       await danger(false);
       for (const news of NEWS) await tell(news);
       await until("one message",async()=>messages(await see()).length===1);
-      await until("a card that is still",still);
       // By then somebody has read how to help what ails them.
       await until("names only",()=>page.run(`!document.querySelector("#ails .ail:not(.brief)")`));
       let busy=await see();
@@ -108,22 +128,36 @@ try {
       console.log(`${name}: ${(100*cover).toFixed(1)}% covered`);
       await page.picture(`${where}-${width}-news`);
       if (width===1000) assert.ok(cover<most,`${name}: ${cover} of the screen is covered`);
+      if (touch) {
+        const small=busy.filter(({name,top,bottom})=>/^(jump|crouch)$/.test(name) && bottom-top>=44);
+        assert.equal(small.length,2,`${name}: a finger can jump and crouch`);
+        assert.deepEqual(await page.run(`(${keys})()`),[],`${name}: these name a key, and there is none`);
+        await otherHand(name);
+      }
       // Every message in its turn, and not only the first.
       const told=new Set();
       while (messages(busy).length) {
         const text=await page.run(`["moment","tip","biter"].map(id=>document.getElementById(id)).find(one=>!one.hidden)?.textContent`);
         told.add(text);
-        for (const [i,box] of busy.entries()) for (const other of busy.slice(i+1))
-          assert.ok(!over(box,other),`${name}: ${box.name} covers ${other.name}: ${text}`);
+        apart(busy,width,height,name,text);
+        if (touch) await otherHand(name,text);
         // On a wide screen the hiker is in the middle, with their head at two fifths of the way down.
-        if (width>=1000) for (const box of messages(busy)) assert.ok(box.bottom<=height*.4,`${name}: this covers the hiker: ${text}`);
-        for (const box of busy) assert.ok(box.left>=0 && box.top>=0 && box.right<=width && box.bottom<=height,`${name}: ${box.name} is cut off: ${text}`);
+        if (width>=1000) for (const box of messages(busy)) assert.ok(box.bottom<=height*.4,`${name}: this covers the hiker, down to ${box.bottom}: ${text}`);
+        // On a phone the lower half is for what somebody is doing.
+        if (width<=800 && height>500) for (const box of messages(busy)) assert.ok(box.bottom<=height*.45,`${name}: the news comes down to ${box.bottom}: ${text}`);
         await page.run("window.ahead+=1400");
         await wait(100);
-        await until("a card that is still",still);
         busy=await see();
       }
+      // On a small screen what was gained has waited for them.
+      if (width<=800 || height<=500) await until("what was gained",async()=>(await see()).some(({name})=>/^toast/.test(name)));
+      apart(await see(),width,height,name,"after the last message");
       assert.ok(told.size>=MESSAGES,`${name}: only ${told.size} messages came`);
+      if (where!=="valley") {
+        await change(BUSY+FAR);
+        await until("the way to a friend",()=>page.run(`document.getElementById("meters").textContent.includes("Juniper")`));
+        apart(await see(),width,height,name+", far from a friend");
+      }
       await change(BUSY+RING);
       await until("the ring",()=>page.run(`document.querySelectorAll("#doors .stone").length===6`));
       for (const news of NEWS) await tell(news);
@@ -131,9 +165,8 @@ try {
       const ring=await see();
       if (width<=800 || height<=500) assert.equal(messages(ring).length,0,`${name}: messages wait while somebody picks a stone`);
       await page.picture(`${where}-${width}-ring`);
-      for (const [i,box] of ring.entries()) for (const other of ring.slice(i+1))
-        assert.ok(!over(box,other),`${name}, at a ring: ${box.name} covers ${other.name}`);
-      for (const box of ring) assert.ok(box.left>=0 && box.top>=0 && box.right<=width && box.bottom<=height,`${name}, at a ring: ${box.name} is cut off`);
+      apart(ring,width,height,name+", at a ring");
+      if (touch) await otherHand(name+", at a ring");
       await change(BUSY);
       for (const [what,code] of Object.entries(dangers)) {
         await change(BUSY+code);
@@ -144,6 +177,7 @@ try {
         await page.picture(`${where}-${width}-${what}`);
         assert.deepEqual(tense.filter(box=>over(box,middle)).map(({name})=>name),[],`${name}: the middle has to be clear with a ${what}`);
         assert.equal(messages(tense).length,0,`${name}: messages wait for a ${what}`);
+        if (touch) await otherHand(`${name}, with a ${what}`);
         await change(BUSY);
         await danger(false);
         await until("what waited",async()=>messages(await see()).length===1);

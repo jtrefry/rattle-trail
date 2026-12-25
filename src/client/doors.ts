@@ -5,7 +5,7 @@
 // tying on to a guide. The first nine stones have the keys 1 to 9.
 import type { ToTrail, You } from "./api.ts";
 import { $ } from "./dom.ts";
-import { within } from "./names.ts";
+import { called, within } from "./names.ts";
 
 interface Tools {
   send(message: ToTrail): void;
@@ -63,9 +63,9 @@ export function setupDoors({send,expect,pack,look}: Tools) {
     const doors=ring ?? [];
     // Out on a far world there is nothing to tie on to.
     if (!company || company.at) return stones(doors,"");
-    const {id,name,part,tied}=company;
-    if (part==="guide") return tied ? [say(name+" picks the stone, and you both go"),untie()] :
-      [button("Go along with "+name,name+" has been to the end, and can take you through","F","along",()=>send({type:"tie",whom:id})),...stones(doors,"")];
+    const {id,part,tied}=company, name=called(company.name), first=called(company.name,"The hiker beside you");
+    if (part==="guide") return tied ? [say(first+" picks the stone, and you both go"),untie()] :
+      [button("Go along with "+name,first+" has been to the end, and can take you through","F","along",()=>send({type:"tie",whom:id})),...stones(doors,"")];
     return tied ? [...stones(doors,name),untie()] : [say("If "+name+" ties on to you, you are the guide"),...stones(doors,"")];
   }
 

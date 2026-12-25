@@ -75,7 +75,7 @@ const SNAKE_KEYS: [(&str, &str); 6] = [
     ("F", "Bond, or use a log"),
 ];
 
-const BOTH_KEYS: &str = "Both: J journal, M map, Esc menu, + and − zoom. On a phone, press the round control in the direction you want to go. Tap it twice to switch between walking and running, or to burst as a snake. The menu moves it to your other hand.";
+const BOTH_KEYS: &str = "Both: J journal, M map, Esc menu, + and − zoom. On a phone, press the round control in the direction you want to go. Tap it twice to switch between walking and running, or to burst as a snake. The menu moves it to your other hand. Jump and Crouch are beside Say, and whatever else has a key here has a button where you can use it.";
 
 /// More to do, each folded away.
 const MORE: [(&str, &str); 10] = [

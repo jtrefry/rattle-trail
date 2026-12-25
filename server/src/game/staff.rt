@@ -231,7 +231,7 @@ impl Game {
             self.found_out(other);
             self.story_did(other, "lifted");
         }
-        self.notice(key, "Snake lifted · Q to release or visit the cabin cup");
+        self.notice(key, "Snake lifted · Release it, or visit the cabin cup");
         self.tell(snake, "Watch the fangs · Strike when they flash");
     }
 

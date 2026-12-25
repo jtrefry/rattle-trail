@@ -159,7 +159,7 @@ export function setupLegend({audio,book,atlas,turns,playing}: Tools) {
       return true;
     case "tale": {
       // Meeting somebody is a small thing, and happens often. Whatever else is told is longer than a toast, and waits its turn.
-      if (message.quiet) toast("say",message.title,message.text);
+      if (message.quiet) toast("note",message.title,message.text);
       else {
         audio.found(1);
         moment("tale",message.title,"",message.text,message.wobble ?? "");

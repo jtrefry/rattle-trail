@@ -20,6 +20,7 @@ use super::ground::{blocked, in_water, on_trail, resolve_move, swims, water_mode
 use super::worlds::valley::{cabin_zone, is_finish, near_climb, river, CABINS, CAVES, LOGS, PORCH_EDGE, RIVER_LOGS, RIVER_ROCKS, STARTS, STUMPS};
 use super::look::{Look, CLOTH};
 use super::morph::Away;
+use super::names::NOBODY;
 use super::out::{num_in, str_in, Out};
 use super::outfitter::kit_in;
 use super::records::{self, boosted, Event};
@@ -127,7 +128,7 @@ pub fn clean_name(name: &str) -> String {
         .take(24)
         .filter(|c| c.is_ascii_alphanumeric() || matches!(c, ' ' | '_' | '-'))
         .collect();
-    if kept.is_empty() { "hiker".to_owned() } else { kept }
+    if kept.is_empty() { NOBODY.to_owned() } else { kept }
 }
 
 fn rattle_reach(rng: &mut Rng) -> f64 {

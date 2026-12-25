@@ -26,6 +26,7 @@ pub fn play(page: &mut Html) {
             part.element_text("button", &[("id", "view-trail")], "High");
         });
         talk(section);
+        moves(section);
         section.element_text("div", &[("id", "ladders"), ("hidden", ""), ("aria-label", "Choose a cabin exit")], "");
         dialogs::on_the_trail(section);
     });
@@ -220,12 +221,12 @@ fn guide(page: &mut Html) {
         part.element_text("div", &[("id", "acts"), ("role", "group"), ("aria-label", "What you can do here"), ("hidden", "")], "");
         part.element_text("div", &[("id", "doors"), ("role", "group"), ("aria-label", "Where the ring leads"), ("hidden", "")], "");
         part.element("div", &[("id", "field-tools")], |part| {
-            part.element_text("button", &[("id", "staff"), ("hidden", "")], "Lift snake · Q");
-            part.element_text("button", &[("id", "sweep"), ("hidden", "")], "Fling snakes · R");
-            part.element_text("button", &[("id", "hatch"), ("hidden", "")], "Descend to basement · H");
-            part.element_text("button", &[("id", "kin"), ("hidden", "")], "Call kin · B");
-            part.element_text("button", &[("type", "button"), ("id", "lamp-btn"), ("hidden", ""), ("aria-pressed", "false")], "Light the lamp · T");
-            part.element_text("button", &[("type", "button"), ("id", "sunshade-btn"), ("hidden", ""), ("aria-pressed", "false")], "Open the sunshade · U");
+            keyed(part, &[("id", "staff"), ("hidden", "")], "Lift snake", "Q");
+            keyed(part, &[("id", "sweep"), ("hidden", "")], "Fling snakes", "R");
+            keyed(part, &[("id", "hatch"), ("hidden", "")], "Descend to basement", "H");
+            keyed(part, &[("id", "kin"), ("hidden", "")], "Call kin", "B");
+            keyed(part, &[("type", "button"), ("id", "lamp-btn"), ("hidden", ""), ("aria-pressed", "false")], "Light the lamp", "T");
+            keyed(part, &[("type", "button"), ("id", "sunshade-btn"), ("hidden", ""), ("aria-pressed", "false")], "Open the sunshade", "U");
         });
         part.element("div", &[("id", "fangs"), ("hidden", "")], |part| {
             part.element_text("span", &[("aria-hidden", "true")], "◥　◤");
@@ -239,6 +240,16 @@ fn guide(page: &mut Html) {
             part.element_text("button", &[("id", "strike")], "Bite");
             part.element_text("button", &[("id", "hunt")], "Hunt");
         });
+    });
+}
+
+/// A button and its key. The key has a frame of its own, which a phone leaves
+/// out: it has no keys to name.
+fn keyed(part: &mut Html, attributes: &[(&'static str, &'static str)], words: &str, key: &str) {
+    part.element("button", attributes, |button| {
+        button.text(words);
+        button.text(" ");
+        button.element_text("kbd", &[], key);
     });
 }
 
@@ -259,6 +270,14 @@ fn talk(page: &mut Html) {
             button.text("Say ");
             button.element_text("kbd", &[], "V");
         });
+    });
+}
+
+/// What the Space bar and C do for a hiker, for a phone.
+fn moves(page: &mut Html) {
+    page.element("div", &[("id", "moves"), ("role", "group"), ("aria-label", "Your legs"), ("hidden", "")], |part| {
+        part.element_text("button", &[("type", "button"), ("id", "crouch")], "Crouch");
+        part.element_text("button", &[("type", "button"), ("id", "jump")], "Jump");
     });
 }
 

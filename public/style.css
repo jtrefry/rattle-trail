@@ -177,8 +177,9 @@ dialog>.close~h2,dialog>.close~small,dialog>.close~.folio { padding-right:44px }
 }
 #chart { display:block; margin:auto; width:100%; max-height:58vh; object-fit:contain; border-radius:6px }
 #tally { font-size:1.5rem; color:var(--gold) }
+/* A phone has no keys, and a low window has no room to name them. */
+@media (pointer:coarse),(max-height:500px) { #hint { display:none } }
 @media (pointer:coarse) {
-  #hint { display:none }
   #guide { bottom:calc(var(--edge) + var(--ring) + 12px) }
 }
 @media(max-width:800px) {
@@ -435,7 +436,7 @@ dialog>.close~h2,dialog>.close~small,dialog>.close~.folio { padding-right:44px }
 #source:is(:hover,:focus-visible) .arm { animation:wave .56s ease-in-out }
 @keyframes wave { 20%,60% { transform:rotate(-25deg) } 40%,80% { transform:rotate(10deg) } }
 #tools { margin-right:88px }
-@media(max-width:800px),(pointer:coarse) {
+@media(max-width:800px),(max-height:500px),(pointer:coarse) {
   #source { width:64px; height:64px }
   :is(#play:not([hidden]),#gate:has(#outfit:not([hidden])))~#source { display:none }
   #tools { margin-right:clamp(10px,2vw,24px) }
@@ -448,6 +449,7 @@ dialog>.close~h2,dialog>.close~small,dialog>.close~.folio { padding-right:44px }
 /* It came from far away, and says so. */
 #speech .carried { border-style:dashed; border-color:#a8d4ff99; color:#d6e9ff; font-style:italic }
 #talk { right:0; bottom:calc(clamp(10px,2vw,24px) + 58px); z-index:4; margin:0 clamp(10px,2vw,24px); display:grid; justify-items:end; gap:8px }
+#moves { display:none }
 #phrases { display:grid; grid-template-columns:1fr 1fr; gap:6px; padding:8px; border:1px solid var(--line); border-radius:8px; background:var(--glass) }
 #phrases button { min-height:44px; padding:.5em .8em; text-align:left; white-space:nowrap }
 #phrases kbd { display:inline-block; min-width:1.5em; color:var(--gold) }
@@ -473,7 +475,18 @@ dialog>.close~h2,dialog>.close~small,dialog>.close~.folio { padding-right:44px }
   #phrases button { white-space:normal; line-height:1.2 }
   .right-pad #pad { left:auto; right:var(--edge) }
   .right-pad #views,.right-pad #talk { right:auto; left:0 }
+  /* Beside Say, for the thumb that does not walk. */
+  #moves { right:calc(var(--edge) + 62px); bottom:calc(var(--edge) + 60px); z-index:4; display:flex; gap:6px }
+  #talk-toggle { min-height:44px }
+  #moves button { min-width:56px; min-height:44px; padding:.5em .55em; font-size:.86rem; touch-action:none }
+  .right-pad #moves { right:auto; left:calc(var(--edge) + 62px); flex-direction:row-reverse }
+  #talk:has(#phrases:not([hidden]))~#moves { display:none }
   .right-pad #phrases { right:auto; left:0 }
+}
+/* Where a row has no room for all three, they are over it. */
+@media(pointer:coarse) and (max-width:379px) {
+  #moves { right:var(--edge); bottom:calc(var(--edge) + 111px) }
+  .right-pad #moves { right:auto; left:var(--edge) }
 }
 @media(pointer:coarse) and (max-width:350px) {
   #play { --ring:140px }

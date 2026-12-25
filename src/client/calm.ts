@@ -95,7 +95,8 @@ export function createCards(most=4,ms=4500) {
       // One card for each hiker, so that a talkative one never fills the screen.
       if (say) cards=cards.filter(one=>one.kind!==kind || one.title!==title);
       card.many++;
-      card.ms=ms;
+      // Long enough to read.
+      card.ms=Math.max(ms,55*(title.length+detail.length));
       cards=[card,...cards.filter(one=>one!==card)].slice(0,most);
     },
     /** The cards to show now. While they are `held`, only what somebody says is, and the others do not grow old. */

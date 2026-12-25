@@ -53,7 +53,7 @@ import { stoneRing } from "./worlds/props.ts";
 import type { Sound } from "./worlds/painter.ts";
 import { underfoot } from "./worlds/painter.ts";
 import { valleyStories } from "./worlds/valley/index.ts";
-import { createForest, groundHeight, inTheDark } from "./forest.ts";
+import { createForest, groundHeight, inTheDark, nearestTrunk } from "./forest.ts";
 import type { Marked } from "./worlds/valley/sights.ts";
 import { valleySights } from "./worlds/valley/sights.ts";
 import { sightAt } from "./sights.ts";
@@ -357,6 +357,22 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(wha
     applyZoom();
   }
 
+  /** The way of looking that is nearest to this one and has room for the camera
+      behind whoever has just arrived. Without it somebody who was carried home
+      woke up looking at the inside of a pine, or of their own pack. */
+  function roomy(from: THREE.Vector3, look: number, reach: number, solid: THREE.Object3D[], trees: boolean) {
+    let best = look, most = -1;
+    for (const off of [0, .35, -.35, .7, -.7, 1.1, -1.1, 1.6, -1.6, 2.2, -2.2, Math.PI]) {
+      const x = Math.sin(look + off), z = Math.cos(look + off);
+      raycaster.set(from, lookDir.set(x, .12, z).normalize());
+      raycaster.far = reach;
+      const clear = (raycaster.intersectObjects(solid, true)[0]?.distance ?? reach) / reach;
+      const room = clear + (trees ? Math.min(1, nearestTrunk(from.x + x * reach * clear, from.z + z * reach * clear) / 2.4) : 1);
+      if (room > most + .05) { most = room; best = look + off; }
+    }
+    return best;
+  }
+
   function aimCamera(target: THREE.Vector3) {
     const dx = target.x - camera.position.x;
     const dy = target.y - camera.position.y;
@@ -438,6 +454,8 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(wha
   const eye = new THREE.Vector3();
   const lookDir = new THREE.Vector3();
   let cameraReach = Infinity;
+  /** Where the camera looked last, whether that was far away, and whether a world has said which way to look. */
+  let wasX = NaN, wasZ = NaN, arrived = false, told = false;
   let cabinBlend = 0;
   const roomEye = new THREE.Vector3();
   const roomFocus = new THREE.Vector3();
@@ -482,6 +500,7 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(wha
       return;
     }
     const gaze = far.enter(you);
+    told ||= Boolean(gaze);
     if (gaze && viewMode === "follow") {
       targetYaw = yaw + Math.atan2(Math.sin(gaze[0]-yaw),Math.cos(gaze[0]-yaw));
       targetPitch = clampPitch(-gaze[1]);
@@ -593,6 +612,7 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(wha
       camera.fov = wide;
       camera.updateProjectionMatrix();
     }
+    let ahead: THREE.Vector3 | null = null;
     if (viewMode === "eyes") {
       eye.set(focus.x, focus.y, focus.z);
       const slope=indoor && focusZ<0 ? (floorHeight(focusX,focusZ-2)-floorHeight(focusX,focusZ+2))/4 : 0;
@@ -600,6 +620,15 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(wha
       lookDir.set(-Math.sin(yaw)*Math.cos(gaze),Math.sin(gaze),-Math.cos(yaw)*Math.cos(gaze));
       camera.position.copy(eye);
     } else {
+      if (Math.hypot(focusX - wasX, focusZ - wasZ) > 9) arrived = !told;
+      told = false;
+      if (arrived && !indoor && !cabin && viewMode === "follow") {
+        const solid = you.there ? far.solid : solidBlockers(false);
+        if (solid.length) targetYaw = yaw = roomy(focus, yaw, 4.4, solid, !you.there);
+      }
+      arrived = false;
+      wasX = focusX;
+      wasZ = focusZ;
       // In the air whatever is in the way is passed in a moment, so the view stays far enough to steer by.
       const minDist = snakeView ? (0.28 - 0.242 * close) * grown : 0.42 + 2.6 * soar;
 
@@ -628,7 +657,9 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(wha
       const reach = lookDir.length() || 1;
       lookDir.multiplyScalar(1 / reach);
       {
-        raycaster.set(focus.clone().addScaledVector(lookDir, Math.min(0.45, Math.max(0.12, reach * 0.35))), lookDir);
+        // From right behind them: a trunk that they lean on must not be passed over.
+        const start = 0.12, clear = Math.min(0.45, Math.max(0.12, reach * 0.35)) - start;
+        raycaster.set(focus.clone().addScaledVector(lookDir, start), lookDir);
         raycaster.far = reach;
         const hits = raycaster.intersectObjects(you.there ? far.solid : indoor ? [forest.pickTarget] : solidBlockers(Boolean(reveal)), true);
         // Pull in immediately to avoid clipping. Ease out when the
@@ -636,7 +667,7 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(wha
         let limit = reach;
         if (hits.length) {
           const pad = snakeView && close > 0.35 ? 0.03 : 0.25;
-          limit = Math.min(reach,Math.max(minDist, hits[0]!.distance - pad));
+          limit = Math.min(reach,Math.max(minDist, hits[0]!.distance - clear - pad));
         }
         cameraReach = cameraReach >= limit ? limit : approach(cameraReach,limit,dt,.14);
         if (cameraReach < reach-.001) {
@@ -646,17 +677,23 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(wha
         }
       }
       camera.position.copy(eye);
+      // With a tree at their back the camera would be in their pack, so then it is in their eyes.
+      if (self && !snakeView && !self.fallen && wall == null && cameraReach < 1.1 && followClose() < .1) {
+        self.group.visible = false;
+        ahead = new THREE.Vector3(-Math.sin(yaw) * Math.cos(pitch), -Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch));
+        camera.position.copy(focus).setY(focus.y + .3);
+      }
     }
     for (const home of forest.cabins) home.sections.roof.visible = !(reveal && home===cabin);
     const surface = waterSurface(camera.position.x, camera.position.z);
     const clearance = snakeView ? 0.08 - 0.062 * close : 0.45;
     const floor = surface != null ? surface + (snakeView ? 0.04 : 0.12) : groundHeight(camera.position.x, camera.position.z) + underfoot.dip(camera.position.x, camera.position.z) + clearance;
     if (camera.position.y < floor) camera.position.y = floor;
-    const look=viewMode==="eyes" ? eye.clone().add(lookDir) : focus.clone();
+    const look=viewMode==="eyes" ? eye.clone().add(lookDir) : ahead ? camera.position.clone().add(ahead) : focus.clone();
     // An upright phone has buttons over the lower third, so aim under the snake.
     if (snakeView && viewMode === "follow" && camera.aspect < 1 && !cabin) look.y -= .14*camera.position.distanceTo(focus);
     // Below level the camera stays put behind the player and looks up instead.
-    if (viewMode === "follow" && pitch < 0 && followClose() <= .35 && !cabin)
+    if (viewMode === "follow" && !ahead && pitch < 0 && followClose() <= .35 && !cabin)
       look.y += Math.hypot(look.x-camera.position.x,look.z-camera.position.z)*Math.tan(-pitch);
     if(!reduceMotion) workCamera(self,you.kit!,camera,look,trailTime());
     aimCamera(look);

@@ -8,6 +8,7 @@
 //! Anybody may ask a stranger for air this way. So it never takes what the
 //! giver needs to walk home: nobody has to be careful whom they stand beside.
 
+use super::names::{called, NEIGHBOR, FRIEND, NOBODY};
 use super::out::Out;
 use super::state::{Game, Key, Player};
 use super::util::dist;
@@ -93,7 +94,14 @@ impl Game {
     /// The button that joins two tanks.
     pub fn hose_act(&self, player: &Player) -> Option<Act> {
         let (other, gives) = self.sharer(player)?;
-        let words = if gives { format!("Give {} some air", other.name) } else { format!("Share {}'s air", other.name) };
+        let name = called(&other.name, NEIGHBOR);
+        let words = if gives {
+            format!("Give {name} some air")
+        } else if other.name == NOBODY {
+            format!("Share the air of {name}")
+        } else {
+            format!("Share {name}'s air")
+        };
         Some(Act { what: "air", value: 0.0, words })
     }
 
@@ -101,7 +109,7 @@ impl Game {
         let now = self.now;
         let Some(player) = self.player(key).filter(|player| player.about()) else { return };
         let Some((other, gives)) = self.sharer(player) else { return };
-        let (friend, name) = (other.key, player.name.clone());
+        let (friend, name) = (other.key, called(&player.name, "The hiker beside you"));
         let (giver, taker) = if gives { (key, friend) } else { (friend, key) };
         self.hoses.push(Hose { giver, taker, at: now, given: 0.0 });
         self.notice(friend, &format!("{name} has joined your tanks with a hose. Stay close"));
@@ -149,7 +157,7 @@ impl Game {
         let Some(hose) = self.hose_of(key).copied() else { return };
         self.hoses.retain(|other| other.giver != hose.giver);
         self.mark_stale();
-        let name = |key: Key| self.player(key).map_or("Your friend".to_owned(), |player| player.name.clone());
+        let name = |key: Key| self.player(key).map_or(FRIEND.to_owned(), |player| called(&player.name, FRIEND));
         let (giver, taker) = (name(hose.giver), name(hose.taker));
         if hose.given < KIND {
             for key in [hose.giver, hose.taker] {
@@ -160,7 +168,7 @@ impl Game {
         let (to_giver, to_taker) = match why {
             End::Equal => (format!("You and {taker} have the same air now"), format!("You and {giver} have the same air now")),
             End::Kept => ("That is all you can spare. The rest is your way home".to_owned(), format!("That is all {giver} can spare, and still walk home")),
-            End::Apart => (format!("The hose came off. {taker} breathes easier"), format!("The hose came off. {giver} gave you what went across")),
+            End::Apart => (format!("The hose came off, and {taker} breathes easier"), format!("The hose came off, and {giver} gave you what went across")),
         };
         self.notice(hose.giver, &to_giver);
         self.notice(hose.taker, &to_taker);
@@ -237,6 +245,18 @@ mod tests {
             assert!((giver - taker).abs() < 1.0 && game.hoses.is_empty());
             assert_eq!(helped(&mut game), 1.0);
         }
+    }
+
+    #[test]
+    fn the_button_says_whose_air_it_is() {
+        let (mut game, _) = pair(280.0, 100.0);
+        let words = |game: &Game, key: Key| game.hose_act(game.player(key).unwrap()).unwrap().words;
+        // Nobody here has chosen a name.
+        assert_eq!([words(&game, 1), words(&game, 2)], ["Give the hiker beside you some air", "Share the air of the hiker beside you"]);
+        for (key, name) in [(1, "Juniper"), (2, "Wells")] {
+            game.player_mut(key).unwrap().name = name.to_owned();
+        }
+        assert_eq!([words(&game, 1), words(&game, 2)], ["Give Wells some air", "Share Juniper's air"]);
     }
 
     #[test]

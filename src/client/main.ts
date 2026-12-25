@@ -37,6 +37,8 @@ import { setupSights } from "./sights.ts";
 import { createCalm, createTurns, inDanger } from "./calm.ts";
 import { drawFarPanel } from "./far-panel.ts";
 import { setupTalk } from "./talk.ts";
+import { hands, keyed, setupMoves } from "./keys.ts";
+import { hunted } from "./ambush.ts";
 import { setupPad } from "./pad.ts";
 import { steering } from "./glide.ts";
 import { directionArrow, updateCompass, drawMap, drawPlayer, recordSurvey } from "./navigation.ts";
@@ -116,7 +118,6 @@ api("GET /config").then(async settings => {
     $("start-point").add(new Option("River · Fishing practice","3"));
     MINES.forEach((m,i)=>$("start-point").add(new Option(m.name+" · Upper cave practice",String(4+i))));
     $("start-point").add(new Option("Cabin · Chase practice","6"));
-    $("name").value = "Scout";
   }
   else {
     $("account-button").hidden = false;
@@ -145,9 +146,10 @@ const far = setupFar({
   say:words=>{ notice(words,7000); world?.nod(); },
 });
 const legend = setupLegend({audio,book,atlas,turns,playing:()=>!play.hidden});
-const lessons = setupGuide(turns,send,() => you?.there?.id ?? "valley");
+const lessons = setupGuide(turns,send,() => you?.there?.id ?? "valley",() => Boolean(view?.omen));
 /** The names of what the player looks at. */
 const names = setupSights({canvas,send,sights:()=>world && you ? world.sights(you,view,legend.landmarks()) : [],at:(point,all,spread)=>world?.sightAt(point,all,spread) ?? null});
+const moves = setupMoves(send);
 const talk = setupTalk(send,(name,text)=>legend.toast("say",name,text));
 const carried = setupVoices((name,text)=>legend.toast("say",name,text));
 fillLookChoices();
@@ -196,7 +198,7 @@ $("signin").onsubmit = async event => {
     writeLookForm(normalizeLook(await api("GET /look").catch(failing("Your saved hiker is unavailable. Try again."))));
     await loadCollection();
     legend.refresh();
-    if (practice) $("player-name").textContent = $("name").value.trim() || "Scout";
+    if (practice) $("player-name").textContent = $("name").value.trim() || "Your hiker";
     $("signin").hidden = true;
     $("outfit").hidden = false;
     $("hiker").click();
@@ -237,7 +239,7 @@ function showSnake() {
   for (const card of $("characters").children as HTMLCollectionOf<HTMLButtonElement>) card.setAttribute("aria-pressed",String(card.value===$("snake-choice").value));
   $("snake-description").textContent = snake.stage === "newborn"
     ? "Stay within eight meters of your nest. Your range grows as you age."
-    : "Follow newborn scent and press F to coil beside a snake. Stay still to bond and add it to your collection. You can also ambush hikers and hunt prey.";
+    : "Follow newborn scent and "+hands("press F","tap Coil and bond")+" to coil beside a snake. Stay still to bond and add it to your collection. You can also ambush hikers and hunt prey.";
   snakePreview ||= createSnakePreview($("diamondback"),$("snake-loading"));
   snakePreview.show(snake);
 }
@@ -322,7 +324,7 @@ $("map-btn").onclick = () => {
   $("map-title").textContent = mine ? mine.name + " · Survey" : "Trail map";
   $("map-note").textContent = mine ? "Surveyed only · Gold rails · Teal caves · Violet upper routes" : role === "hiker"
     ? "You’re the white arrow. Cross to any gold gate on the right. Both mine entrances face south."
-    : "Follow scent and fresh vibrations. Press F near a newborn to coil and bond. Moving or striking breaks the bond.";
+    : "Follow scent and fresh vibrations. "+hands("Press F near a newborn to coil and bond.","Tap Coil and bond near a newborn.")+" Moving or striking breaks the bond.";
   if (!mine && role==="hiker" && tracking(you).length) $("map-note").textContent = "Read the field notes below. Follow fresh signs in the brush. Reach an eastern gate to keep new clues.";
   $("map").showModal();
 };
@@ -980,6 +982,7 @@ function applyView(data: View) {
   }
   den.watch(you);
   talk.watch(you,data.hikers);
+  moves(you);
   if (previous?.id===you.id && previous.there?.id!==you.there?.id) {
     // Through the ring.
     letGo();
@@ -1019,9 +1022,9 @@ function applyView(data: View) {
     else world.faceEast();
   }
   $("shaft").hidden = !entrance && !nearExit(mine,you.x,you.z);
-  $("shaft").textContent = mine ? "Return to daylight · F" : "Enter " + (entrance?.name || "mine") + " · F";
+  keyed($("shaft"),mine ? "Return to daylight" : "Enter " + (entrance?.name || "mine"),"F");
   $("torch").hidden = !you.torch;
-  $("torch").textContent = you.lit ? "Torch on · T" : "Torch off · T";
+  keyed($("torch"),you.lit ? "Torch on" : "Torch off","T");
   $("bag-btn").hidden=!hiker || Boolean(you.cellar);
   $("journal-btn").hidden=!you.legend;
   showPlaying(data.playing);
@@ -1067,7 +1070,7 @@ function applyView(data: View) {
     setTimeout(() => audio.chip(), 580);
   }
   if (!hiker && !claimed && you.journal?.leads.length!>(previous?.journal || myJournal)?.leads.length!)
-    notice("Habitat clue unlocked · Open M to track it");
+    notice("Habitat clue unlocked · The map tracks it");
   if (claimed) {
     const gain=you.claimPoints ? " · +"+you.claimPoints+" pts" : "";
     notice((leadFor(you.claimedForm)?.name || "Newborn")+(hiker ? " claimed" : " bonded")+gain+
@@ -1225,7 +1228,8 @@ function fieldAction(you: You, world: World, now: number) {
       "Axe & knife · Willow "+kit.cuts+"/3 · "+(kit.twine ? "Flax line" : "Flax "+Number(kit.flax)+"/1");
   }
   if (you.carrying) {
-    if (atRange(you)) return kit.doseUsed ? "Dose already used · Q to release" : kit.doseReady ? "Dose ready · Q to release" : "Cabin cup · Collect venom with Q";
+    const after=hands(" · Q to release","");
+    if (atRange(you)) return kit.doseUsed ? "Dose already used"+after : kit.doseReady ? "Dose ready"+after : "Cabin cup · Collect venom"+hands(" with Q","");
     const nearest=Math.min(...CABINS.map(c=>Math.hypot(you.x-c.x,you.z-c.z)));
     return "Cabin cup · "+Math.round(nearest)+" m · Watch for escape bites";
   }
@@ -1239,7 +1243,7 @@ function fieldAction(you: You, world: World, now: number) {
   if (you.cabinDrill) {
     if(kit.doseUsed || you.sweepUntil) return "Practice complete · Hatch beside the back left wall";
     if(!cabinZone(you)) return "Run straight to the cabin · Stop on the porch";
-    if(view.canFork) return "Q to lift the guard · Carry it to the cup by the stove";
+    if(view.canFork) return hands("Q to lift","Lift")+" the guard · Carry it to the cup by the stove";
     return "Stay on the porch near the brass line";
   }
   // Keep the interaction key available for a nearby claim or mine entrance.
@@ -1294,7 +1298,8 @@ function fieldAction(you: You, world: World, now: number) {
   const task=gathering(you);
   if (task) {
     offer(task.action,task.label);
-    return {tools:"Fishing tools · West bank",chop:"Click or press F to swing",cut:"Cut blue flax · Click or press F",twist:"Roll the fibers · Click or press F",craft:"Bind the line · Click or press F"}[task.action as Work];
+    const how=hands("Click or press F","Tap");
+    return {tools:"Fishing tools · West bank",chop:hands("Click or press F to swing","Tap to swing"),cut:"Cut blue flax · "+how,twist:"Roll the fibers · "+how,craft:"Bind the line · "+how}[task.action as Work];
   }
   if (!nearFishing(you)) return;
   if (kit.rod && !you.water && !kit.meal) {
@@ -1344,13 +1349,13 @@ function guide(you: You, world: World) {
   if (carried) {
     const flash=!you.attempted && now>=you.flashAt! && now<you.flashAt!+850;
     $("fangs").classList.toggle("open",flash);
-    $("fangs").lastElementChild!.textContent=flash ? "Bite now · Space" : you.attempted ? "Attempt used" : "Wait for the flash";
+    $("fangs").lastElementChild!.textContent=flash ? hands("Bite now · Space","Bite now") : you.attempted ? "Attempt used" : "Wait for the flash";
   }
   $("kin").hidden=!snake || carried || you.biteCredits!==3;
   const ready=!snake && atRange(you) && you.bites && you.kit!.doseReady;
   $("staff").hidden=snake || Boolean(you.line) || !(you.carrying || view.canFork || ready);
-  $("staff").textContent=you.carrying ? (atRange(you) && !you.kit!.doseUsed && !you.kit!.doseReady
-    ? "Collect venom · Q" : "Release · Q") : ready ? "Use cabin dose · Q" : "Lift snake · Q";
+  keyed($("staff"),you.carrying ? (atRange(you) && !you.kit!.doseUsed && !you.kit!.doseReady
+    ? "Collect venom" : "Release") : ready ? "Use cabin dose" : "Lift snake","Q");
   $("sweep").hidden=snake || !sweepZone(you) || !view.canFling;
   $("hatch").hidden=snake || Boolean(you.cellar || you.carrying || you.line || you.kit!.cooking) || !nearHatch(you);
   const safe=you.cellar ? "Safe underground" : !snake && cabinZone(you) ? (refuge(you) ? "Safe inside cabin" : "Safe · Porch") : now<you.spawnUntil ? "Invisible · Protected "+Math.ceil((you.spawnUntil-now)/1000)+" s" :
@@ -1370,10 +1375,10 @@ function guide(you: You, world: World) {
   if (now < messageUntil) return;
   let text = "";
   if (mine) {
-    if (nearExit(mine,you.x,you.z)) text = "Follow the rails · M for survey map";
+    if (nearExit(mine,you.x,you.z)) text = "Follow the rails"+hands(" · M for survey map","");
     if (you.z<4 && you.z>=-10) text = "Side passages beside the seams lead to the upper stairs";
     if (you.z<-10) text = you.z<-52.5 ? "High gallery · Descend the stairs to return" :
-      you.z<-24 ? "Cross the span or climb higher · M for your route" : "Walk up the timber steps";
+      you.z<-24 ? "Cross the span or climb higher"+hands(" · M for your route","") : "Walk up the timber steps";
     if (vein && !snake && !you.drill) {
       text = view.gems.length ? "Gem exposed" : vein.name + " · " + (you.strikes[vein.id] || 0) + " / " + MINE_HITS + " strikes";
       if (!you.pick) text = "Pickaxe at the entrance";
@@ -1385,18 +1390,18 @@ function guide(you: You, world: World) {
           if (you.collected.includes(vein.id)) text="Amethyst · Distant hearing active · Finish to save";
           else if (you.guide.clues.includes(vein.id)) text="Amethyst · Distant hearing active";
           else if (now>=you.miningUntil) text+=" · Hear distant rattles";
-        } else if (you.collected.includes(vein.id)) text = (report?.habitat || "No recent signs") + " · M for field notes";
+        } else if (you.collected.includes(vein.id)) text = (report?.habitat || "No recent signs") + hands(" · M for field notes","");
         else if (you.guide?.owned.includes(vein.id)) text = lead.name + " · Already collected";
         else if (you.guide?.clues.includes(vein.id) || you.guide?.earned?.includes(vein.id)) text = (report?.habitat || lead.stone) + " · Clue saved";
         else if (!view.gems.length && now >= you.miningUntil) text += practice ? " · Tracks " + lead.name : " · Habitat clue";
       } else if (you.collected.includes(vein.id)) text = "Gem collected · +50 pts";
     }
   } else if (snake) {
-    text = you.legend ? (view.trainer ? (view.trainer.bites<3 ? "A hiker is near · Ambush with Space · "+view.trainer.bites+"/3 bites" : "Hiker driven off") : traitLine(view)) : view.trainer ? "Rowan · " + view.trainer.mode + " · " + view.trainer.bites + "/3 bites · Esc to reset" : traitLine(view);
+    text = you.legend ? hunted(you,view,world.yaw()) || traitLine(view) : view.trainer ? "Rowan · " + view.trainer.mode + " · " + view.trainer.bites + "/3 bites"+hands(" · Esc to reset","") : traitLine(view);
     if (!you.legend && view.trainer?.bites===1) text="Rowan · 1/3 bites · Unsteady footing";
     if (!you.legend && view.trainer?.bites===2) text="Rowan · 2/3 bites · Losing balance";
     if (you.nestEdge) text = "Edge of your nest · Turn back or follow the boundary";
-    if (!you.legend && view.trainer?.bites===3) text = "Practice complete · Esc to reset Rowan";
+    if (!you.legend && view.trainer?.bites===3) text = "Practice complete · "+hands("Esc to reset Rowan","The menu resets Rowan");
     if (view.signal) text=view.newborns.length ? "Newborn nearby · Look for the heart" : "Follow the scent arrow";
     else if (view.tracks?.[0]?.fresh) text="Scent trail · Heading "+view.tracks[0].direction;
   } else if (entrance) {
@@ -1528,7 +1533,8 @@ function say(you: You) {
   // On a phone the choices at a ring need the room, so everything else comes after them.
   const held=danger || (small.matches && !$("doors").hidden && $("doors").childElementCount>1);
   turns.tick(now,held);
-  legend.drawCards(now,held);
+  // There a message has the room of the cards as well, and they wait.
+  legend.drawCards(now,held || (small.matches && [$("moment"),$("tip"),$("biter")].some(one=>!one.hidden)));
   names.tick(now,you.there?.id ?? "valley",you,world?.yaw() ?? 0,held,!$("moment").hidden || !$("tip").hidden || !$("biter").hidden);
 }
 

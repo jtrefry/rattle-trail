@@ -9,7 +9,7 @@
 use super::ground::{blocked, Role};
 use super::legend::Glint;
 use super::moments::{Gives, Moment};
-use super::names::the;
+use super::names::{called, the};
 use super::out::{array, strings, Out};
 use super::pack::{ingredient_by, item_by, lives, stow, unstow, Item, FINDS_PER_SLOT};
 use super::rides::Gift;
@@ -223,7 +223,7 @@ impl Game {
         let mut acts = Vec::new();
         let laden = self.brings(key).is_some() && player.run.packed("sunshade");
         for one in self.adrift.iter().filter(|one| !laden && one.owner != key && one.lies(now) && dist(one.to, at) < GRAB) {
-            let name = self.player(one.owner).map_or("somebody", |owner| owner.name.as_str());
+            let name = self.player(one.owner).map_or("somebody".to_owned(), |owner| called(&owner.name, "a hiker"));
             acts.push(Act { what: "adrift", value: one.id, words: format!("Pick up {name}'s sunshade") });
         }
         if self.jar_waits(player) {
@@ -487,7 +487,7 @@ impl Game {
         if let Some(one) = self.adrift.iter_mut().find(|one| one.id == id) {
             one.with = Some(key);
         }
-        let name = self.player(owner).map_or("somebody", |owner| owner.name.as_str());
+        let name = self.player(owner).map_or("somebody".to_owned(), |owner| called(&owner.name, "a hiker"));
         self.notice(key, &format!("You have {name}'s sunshade. Bring it to them, before they get any redder"));
     }
 
@@ -835,7 +835,7 @@ mod tests {
         let (to, id) = (game.adrift[0].to, game.adrift[0].id);
         game.player_mut(2).unwrap().b.at = to;
         game.player_mut(1).unwrap().b.at = pt(to.x + 5.0, to.z);
-        assert_eq!(game.gear_acts(2)[0].words, format!("Pick up {}'s sunshade", game.player(1).unwrap().name));
+        assert_eq!(game.gear_acts(2)[0].words, "Pick up a hiker's sunshade");
         gear(&mut game, 2, "adrift", id);
         assert!(game.player(1).unwrap().run.packed("sunshade") && !game.player(2).unwrap().run.packed("sunshade"));
         // Lost again, and then a door closes, a ring opens, or a line drops.

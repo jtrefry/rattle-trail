@@ -13,6 +13,8 @@ import { setupDoors } from "./doors.ts";
 import { drawGauge, sayOut, worry } from "./gauge.ts";
 import { ringHears } from "./far.ts";
 import { nameLeft } from "./lasting.ts";
+import { keyed } from "./keys.ts";
+import { called } from "./names.ts";
 import { directionArrow } from "./navigation.ts";
 import { toLine } from "./worlds/painter.ts";
 
@@ -89,9 +91,9 @@ export function setupFar({send,audio,realm,expect,look,item,say}: Tools) {
 
   /** What can be out of the pack: a lamp, and a sunshade. */
   const TAKEN_OUT=[
-    ["lamp","lamp-btn","Light the lamp","Put out the lamp"," · T"],
-    ["sunshade","sunshade-btn","Open the sunshade","Close the sunshade"," · U"],
-  ] as const, fingers=matchMedia("(pointer:coarse)").matches;
+    ["lamp","lamp-btn","Light the lamp","Put out the lamp","T"],
+    ["sunshade","sunshade-btn","Open the sunshade","Close the sunshade","U"],
+  ] as const;
   for (const [what,id] of TAKEN_OUT) $(id).onclick=()=>send({type:"gear",what,value:$(id).getAttribute("aria-pressed")==="true" ? 0 : 1});
   function drawGear(you: You) {
     for (const [what,id,off,on,key] of TAKEN_OUT) {
@@ -99,8 +101,7 @@ export function setupFar({send,audio,realm,expect,look,item,say}: Tools) {
       // Neither while there is something to choose: that needs the room.
       button.hidden=!one || Boolean(you.climb?.how) || Boolean(choosing);
       button.setAttribute("aria-pressed",String(Boolean(one?.on)));
-      const words=(one?.on ? on : off)+(fingers ? "" : key);
-      if (button.textContent!==words) button.textContent=words;
+      keyed(button,one?.on ? on : off,key);
       button.classList.toggle("pulls",(one?.pull ?? 0)>.35);
     }
   }
@@ -133,7 +134,7 @@ export function setupFar({send,audio,realm,expect,look,item,say}: Tools) {
       };
       if (kind?.kind==="medicine") {
         if (ails(you).includes(id)) button("Use",{type:"treat",what:id,whom:""});
-        if (other && ails(other).includes(id)) button("Give to "+other.name,{type:"treat",what:id,whom:other.id});
+        if (other && ails(other).includes(id)) button("Give to "+called(other.name),{type:"treat",what:id,whom:other.id});
         button("Leave here",{type:"leave",what:id});
       }
       return row;
@@ -174,7 +175,7 @@ export function setupFar({send,audio,realm,expect,look,item,say}: Tools) {
       $("chance").style.setProperty("--done",String(chance?.done ?? 0));
       const parcel=parcelNear();
       const what=parcel && (parcel.what==="tank" ? "tank" : item(parcel.what)?.name.toLowerCase() ?? "thing");
-      label("take",parcel && (parcel.own ? "Take back your "+what : "Take the "+what+" · from "+parcel.name));
+      label("take",parcel && (parcel.own ? "Take back your "+what : "Take the "+what+" · from "+called(parcel.name,"another hiker")));
       $("stir").hidden=!(you.role==="hiker" && !you.there && !you.cellar && atRange(you) && you.legend?.bundle.length);
       doors.draw(you);
       if (you.there || !you.ring || you.role!=="hiker") outfitter.leave();
@@ -210,7 +211,7 @@ export function setupFar({send,audio,realm,expect,look,item,say}: Tools) {
     /** Whoever carries this player along or shares air with them, and how that ends. */
     company(you: You) {
       const {hose}=you, friend=hose && seen?.hikers.find(one=>one.id===hose.to)?.name;
-      if (hose) return hose.gives ? "Your air goes to "+(friend ?? "a friend")+" · Stay close" : (friend ?? "A friend")+" shares air with you · Stay close";
+      if (hose) return hose.gives ? "Your air goes to "+called(friend ?? "a friend")+" · Stay close" : called(friend ?? "A friend","The hiker beside you")+" shares air with you · Stay close";
       return sayCompany(realm(),you.along);
     },
     /** What a hiker should know about a rattle. */
@@ -228,7 +229,7 @@ export function setupFar({send,audio,realm,expect,look,item,say}: Tools) {
       const dx=near(world,world.camp.x,you.x)-you.x, dz=world.camp.z-you.z, away=Math.hypot(dx,dz);
       // A guide or a guest who is out of sight is somewhere, and this says where.
       const friend=you.company, far=friend?.at ? Math.hypot(friend.at.x-you.x,friend.at.z-you.z) : 0;
-      const beside=friend?.at && far>12 ? " · "+friend.name+" "+directionArrow(Math.atan2(you.x-friend.at.x,you.z-friend.at.z)-yaw)+" "+Math.round(far)+" m" : "";
+      const beside=friend?.at && far>12 ? " · "+called(friend.name,"your friend")+" "+directionArrow(Math.atan2(you.x-friend.at.x,you.z-friend.at.z)-yaw)+" "+Math.round(far)+" m" : "";
       const gauge=you.there?.gauge, out=gauge && !you.there!.haven && sayOut(gauge), since=out ? " · Out for "+out : "";
       const climb=you.flight?.climb ?? 0;
       const high=you.up!>1 && Math.round(you.up!)+" m up"+(climb>.5 ? ", rising" : climb<-4 ? ", falling" : "");

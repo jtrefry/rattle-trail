@@ -19,7 +19,7 @@ use super::kit::{Felt, Shade};
 use super::land::{Kit, HARSH};
 use super::legend::pay;
 use super::longest::Watch;
-use super::names::on;
+use super::names::{called, on};
 use super::out::{array, Out};
 use super::outfitter::Outing;
 use super::pack::{ingredient_by, put_in_cases, tonic_by};
@@ -256,7 +256,7 @@ impl Game {
         if named(door.to).map_or(true, ends_it) {
             return self.notice(key, "That ring takes one at a time. Untie first");
         }
-        let name = |game: &Game, key: Key| game.player(key).map_or(String::new(), |player| player.name.clone());
+        let name = |game: &Game, key: Key| game.player(key).map_or(String::new(), |player| called(&player.name, "The hiker beside you"));
         let (guide, theirs) = (self.player(key).map(|player| player.account.clone()), name(self, guest));
         if self.player(guest).map_or(false, |player| player.carry.is_some() || player.line.is_some()) {
             return self.notice(key, &format!("{theirs} has both hands full. Wait, or untie"));

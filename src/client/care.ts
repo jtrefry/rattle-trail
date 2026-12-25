@@ -7,6 +7,7 @@
 import type { ToTrail, Trouble, View, You } from "./api.ts";
 import { trailTime } from "./clock.ts";
 import { $ } from "./dom.ts";
+import { called } from "./names.ts";
 
 interface Words {
   medicine: string;
@@ -44,7 +45,7 @@ export function treatments(you: You,near: View["hikers"][number] | undefined): {
   if (you.health?.care || you.cellar) return found;
   const kinds=(one: Parameters<typeof ailsOf>[0])=>ailsOf(one).map(ail=>ail.kind).filter(kind=>pack.includes(TROUBLES[kind].medicine));
   for (const kind of kinds(you)) found.push({what:TROUBLES[kind].medicine,whom:"",words:TROUBLES[kind].own});
-  if (near) for (const kind of kinds(near)) found.push({what:TROUBLES[kind].medicine,whom:near.id,words:TROUBLES[kind].friend(near.name)});
+  if (near) for (const kind of kinds(near)) found.push({what:TROUBLES[kind].medicine,whom:near.id,words:TROUBLES[kind].friend(called(near.name))});
   return found;
 }
 
@@ -78,7 +79,7 @@ export function setupCare(send: (message: ToTrail) => void) {
       });
       if (cold) {
         const row=make("div","","ail eased"), words=make("span");
-        words.append(make("b",cold+" is cold"),make("em","Stay close. You are warm"));
+        words.append(make("b",called(cold,"The hiker beside you")+" is cold"),make("em","Stay close. You are warm"));
         row.append(sign(TROUBLES.chill.sign),words);
         rows.push(row);
       }
@@ -114,13 +115,13 @@ export function setupCare(send: (message: ToTrail) => void) {
     const now=trailTime(), on=Boolean(care && now<care.until);
     box.hidden=!on;
     if (!care || !on) { delete box.dataset.key; return false; }
-    const whom=care.whom===you.id ? "" : view.hikers.find(one=>one.id===care.whom)?.name ?? "a friend", key=care.since+care.what;
+    const whom=care.whom===you.id ? "" : called(view.hikers.find(one=>one.id===care.whom)?.name ?? "a friend"), key=care.since+care.what;
     if (box.dataset.key!==key) {
       box.dataset.key=key;
       const words=byMedicine(care.what), bar=make("i");
       bar.style.animationDuration=(care.until-care.since)+"ms";
       bar.style.animationDelay=(care.since-now)+"ms";
-      box.replaceChildren(make("strong",helper && !own ? helper.name+" is looking after you" : whom ? words!.friend(whom) : words!.own),make("em",whom || helper ? "Hold still, both of you" : "Hold still"),bar);
+      box.replaceChildren(make("strong",helper && !own ? called(helper.name,"The hiker beside you")+" is looking after you" : whom ? words!.friend(whom) : words!.own),make("em",whom || helper ? "Hold still, both of you" : "Hold still"),bar);
     }
     return true;
   }

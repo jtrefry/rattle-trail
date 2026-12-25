@@ -6,6 +6,7 @@
 import type { Said, ToTrail, View, You } from "./api.ts";
 import { trailTime } from "./clock.ts";
 import { $ } from "./dom.ts";
+import { called } from "./names.ts";
 
 /** How long the trail makes a hiker wait between phrases. */
 const QUIET_MS = 3000;
@@ -58,7 +59,7 @@ export function setupTalk(send: (message: ToTrail) => void,log: (name: string,te
     bubble.hidden = true;
     $("speech").append(bubble);
     heard.set(id,{ at: says.at, until: performance.now()+SHOWN_MS, bubble });
-    log(name,says.text);
+    log(called(name,"A hiker"),says.text);
   }
   function forget(id: string) {
     heard.get(id)?.bubble.remove();
