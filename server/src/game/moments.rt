@@ -62,7 +62,7 @@ pub enum At {
 }
 
 /// What must be so for a moment to happen.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq)]
 pub enum When {
     /// The world's year is between these shares of the way through. The end
     /// may be smaller than the start, to go past the turn of the year.
@@ -209,7 +209,7 @@ impl Player {
 }
 
 impl Game {
-    fn spot_of(&self, world: &World, moment: &Moment) -> Pt {
+    pub fn spot_of(&self, world: &World, moment: &Moment) -> Pt {
         match (moment.at, world.site()) {
             (At::Here(at), _) => at,
             (At::With(which), Some(site)) => site.creature(which, self.now),
@@ -218,7 +218,7 @@ impl Game {
         }
     }
 
-    fn holds_now(&self, player: &Player, world: &'static World, moment: &Moment, spot: Pt, when: When) -> bool {
+    pub fn holds_now(&self, player: &Player, world: &'static World, moment: &Moment, spot: Pt, when: When) -> bool {
         let near = || {
             self.players.iter().filter(|other| other.about() && dist(other.b.at, spot) <= moment.range.max(3.0)).count()
         };
