@@ -337,7 +337,15 @@ function createExtraShadow(scene: THREE.Scene,ground: (x: number,z: number) => n
     const canvas=document.createElement("canvas");
     canvas.width=canvas.height=SIZE;
     const map=new THREE.CanvasTexture(canvas), shape=new THREE.PlaneGeometry(1,1,CELLS,CELLS);
-    const mesh=new THREE.Mesh(shape,new THREE.MeshBasicMaterial({map,transparent:true,depthWrite:false,color:0x05030a,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}));
+    const look=new THREE.MeshBasicMaterial({map,transparent:true,depthWrite:false,color:0x05030a,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
+    // A shadow falls on the grass too, and not only on the ground under it. So it counts as nearer than it is, but never as near as whoever threw it.
+    const lift=new Float32Array((CELLS+1)**2);
+    for (let i=0;i<lift.length;i++) lift[i]=Math.min(1.1,.7*WIDE*(1-Math.floor(i/(CELLS+1))/CELLS));
+    shape.setAttribute("lift",new THREE.BufferAttribute(lift,1));
+    look.onBeforeCompile=shader=>{ shader.vertexShader=shader.vertexShader.replace("void main() {","attribute float lift;\nvoid main() {").replace("#include <project_vertex>",`#include <project_vertex>
+      vec4 closer=projectionMatrix*vec4(mvPosition.xyz*max(.2,1.-lift/length(mvPosition.xyz)),1.);
+      gl_Position.z=closer.z/closer.w*gl_Position.w;`); };
+    const mesh=new THREE.Mesh(shape,look);
     mesh.frustumCulled=false;
     mesh.renderOrder=2;
     scene.add(mesh);
@@ -384,7 +392,7 @@ function createExtraShadow(scene: THREE.Scene,ground: (x: number,z: number) => n
       for (const key of ["arms","elbows"] as const) for (const i of [0,1] as const) now[key][i]=lerp(now[key][i],to[key][i],share);
       draw(one.pen,now);
       one.mesh.material.map!.needsUpdate=true;
-      one.mesh.material.opacity=.62*smoothstep(age,1,1.8)*(1-smoothstep(age,9.2,9.95));
+      one.mesh.material.opacity=.74*smoothstep(age,1,1.8)*(1-smoothstep(age,9.2,9.95));
       // It lies well away from the shadow that the sun made, or where the player's own eyes are.
       one.way??=eyes ? Math.atan2(toward.x,toward.z)+.35 : Math.atan2(-toward.x,-toward.z)+2.35;
       const way=one.way, ahead=[Math.sin(way),Math.cos(way)] as const, {x,z}=actor.group.position, tall=1.12;
