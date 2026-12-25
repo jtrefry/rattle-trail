@@ -547,7 +547,7 @@ impl Game {
     }
 
     /// Everything this hiker has with them, for the page to draw on them.
-    fn gear_json(&self, player: &Player) -> String {
+    pub fn gear_json(&self, player: &Player) -> String {
         let away = of(player.b.at).far.is_some();
         let (jars, inside) = player.jars();
         let finds = player.run.satchel.len().div_ceil(FINDS_PER_SLOT);
@@ -557,7 +557,7 @@ impl Game {
             let much = match id {
                 // The mask and two tanks wait at the ring.
                 "mask" => usize::from(away),
-                "tank" => count(id).saturating_add(if away { 2 } else { 0 }),
+                "tank" => count(id).saturating_add(if away { player.worn_tanks() } else { 0 }),
                 "satchel" => finds,
                 _ => count(id),
             };

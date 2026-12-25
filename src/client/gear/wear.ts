@@ -132,18 +132,19 @@ function dressed(body: Body,rows: readonly Carried[],where: Where): Shapes {
         put([{shape:bent([[-.045,-.145,spot.front+more-.02],[-.088,-.06,spot.front*.55+more],[-.085,.012,-.03],[0,.02,-.1+cutOf(body).back+.02],[.085,.012,-.03],[.088,-.06,spot.front*.55+more],[.045,-.145,spot.front+more-.02]],.0055,{steps:30,round:4}),of:LEATHER,color:0x39443f,size:.08}],back,0,spot.shoulder,0);
       }
     } else if (id==="tank") {
-      const shown=TANKS.slice(0,many), low=1.205;
+      // Somebody who left one for a stranger has the other in the middle.
+      const lone=many===1, shown=lone ? [[0,0]] as const : TANKS.slice(0,many), low=1.205;
       shown.forEach(([tx,tz],i)=>put(tank(look,i),back,tx,low,-.336+tz,[0,i*1.7,0]));
       const deep=many>2 ? .1 : .052, wide=many>3 ? .155 : .1;
       put([...strap(wide,deep,.075,0x5a3b2a,-1),...strap(wide,deep,-.105,0x5a3b2a,-1)],back,0,low,-.334-(deep-.052));
-      // One pipe between the first two, with a gauge on it.
+      // One pipe between the first two, with a gauge on it. On one alone, the gauge sits on top.
       const top=low+.192;
-      put([{shape:bent([[-.052,top,-.336],[-.03,top+.012,-.35],[.03,top+.012,-.35],[.052,top,-.336]],.0055,{steps:9}),of:METAL,color:0xd0a660,size:.08},{shape:at(new THREE.CylinderGeometry(.017,.017,.01,14),0,top+.014,-.36,[Math.PI/2+.5,0,0]),of:METAL,color:0xd9ae63,size:.08},{shape:at(new THREE.CylinderGeometry(.0135,.0135,.003,14),0,top+.0175,-.3655,[Math.PI/2+.5,0,0]),of:0,color:0xf4eedd},{shape:at(new THREE.BoxGeometry(.0018,.0005,.011),.002,top+.019,-.367,[Math.PI/2+.5,.5,0]),of:0,color:0xb0402f}],back);
+      put([{shape:bent(lone ? [[0,top-.012,-.336],[0,top+.004,-.346],[0,top+.014,-.358]] : [[-.052,top,-.336],[-.03,top+.012,-.35],[.03,top+.012,-.35],[.052,top,-.336]],.0055,{steps:9}),of:METAL,color:0xd0a660,size:.08},{shape:at(new THREE.CylinderGeometry(.017,.017,.01,14),0,top+.014,-.36,[Math.PI/2+.5,0,0]),of:METAL,color:0xd9ae63,size:.08},{shape:at(new THREE.CylinderGeometry(.0135,.0135,.003,14),0,top+.0175,-.3655,[Math.PI/2+.5,0,0]),of:0,color:0xf4eedd},{shape:at(new THREE.BoxGeometry(.0018,.0005,.011),.002,top+.019,-.367,[Math.PI/2+.5,.5,0]),of:0,color:0xb0402f}],back);
       const wearsMask=rows.find(one=>one.id==="mask");
       if (wearsMask) {
         // The hose goes over the left shoulder, and gives a little when the head turns.
         const [,y,z]=spot.mouth, s=spot.shoulder, chin: [number, number, number]=wearsMask.on ? [.03,y-.03,z+.026] : [.03,s-.18,spot.front+more+.01];
-        const line=bent([chin,[.07,(chin[1]+s)/2-.02,chin[2]-.004],[.118,s-.03+more,spot.front*.45+more],[.128,s+.018+more,-.03],[.12,1.545,-.13],[.1,1.552,-.21],[.07,1.47,-.292],[.052,top-.005,-.336]],.0105,{steps:34,round:7});
+        const line=bent([chin,[.07,(chin[1]+s)/2-.02,chin[2]-.004],[.118,s-.03+more,spot.front*.45+more],[.128,s+.018+more,-.03],[.12,1.545,-.13],[.1,1.552,-.21],[.07,1.47,-.292],[lone ? .004 : .052,top-.005,-.336]],.0105,{steps:34,round:7});
         put([{shape:line,of:RUBBER,color:0x2f3a3d,wrap:[1,3.4]}],spotAt=>{ const much=wearsMask.on ? smoothstep(spotAt.y,s-.03,y-.03)*smoothstep(spotAt.z,-.02,z*.8) : 0; return follows(body,["Head",much],["Spine2",1-much]); });
       }
     } else if (id==="canteen") {

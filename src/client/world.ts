@@ -34,6 +34,7 @@ import { learn, relax } from "./limbs.ts";
 import type { Limbs } from "./limbs.ts";
 import type { Point } from "../layout.ts";
 import { placeMarks, skinMarks } from "./marks.ts";
+import { createGroundWaves } from "./ground-wave.ts";
 import { createPuffs } from "./puffs.ts";
 import { createSips, ownTime } from "./sips.ts";
 import { atTheRope, atTheWall, createGear, fit, pulling } from "./gear/wear.ts";
@@ -255,6 +256,7 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(wha
   const person = (look: Partial<Look>) => avatars.has(normalizeLook(look).body) && clips.f ? makeActor({look:look as Look},avatars,clips,false) : null;
   const stories = home && valleyStories(home,{forest,scene,ground:floorHeight,sound,still:reduceMotion,person});
   const puffs = createPuffs(scene,reduceMotion);
+  const waves = createGroundWaves(scene,(x,z) => floorHeight(x,z),reduceMotion);
   const bodies: Bodies = {
     puffs,
     troubles: createTroubles(puffs,reduceMotion,(what,at,person)=>hear(what,at,person)),
@@ -709,6 +711,7 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(wha
     showLeaps(actors,state,camera);
     if (far.rolled) camera.rotateZ(far.rolled);
     if (self?.hacking && viewMode==="eyes") camera.rotateX(-.055*self.hacking);
+    waves.tick(dt);
     puffs.tick(dt*pace,camera,renderer.domElement.height,Math.min(1,.25+.3*ambient.intensity+.25*(sun.visible ? sun.intensity : 0)));
     inView.show(you.role==="hiker" ? you : null,camera,viewMode==="eyes",frame);
     bodies.packs.finish({you,there:Boolean(you.there),adrift:you.adrift ?? [],eyes:viewMode==="eyes" && you.role==="hiker",camera,bright:lit(sun)+lit(ambient),pace:self?.armDrive ?? 0,dt,time:frame});
@@ -752,10 +755,12 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(wha
     /** The Outfitter has just said something. */
     nod: stall.nod,
     /** A snake has heard something: where it came from, as rings through the ground. */
-    noise({x,z}: Point) {
+    noise({x,z}: Point,ear: Point) {
       const at=new THREE.Vector3(x,floorHeight(x,z)+.08,z), {gain,pan}=heardFrom({x:camera.position.x,z:camera.position.z},at,yaw,45);
-      for (const [to,lasts] of [[3,1.2],[7,2.2],[12,3.4]] as const) puffs.ripple({at,flat:true,from:.4,to,color:0xd9f27a,alpha:.95,lasts});
-      puffs.ripple({at:at.clone().setY(at.y+1.3),flat:false,from:.3,to:2.4,color:0xd9f27a,alpha:.9,lasts:2.4});
+      // Along the ground it runs on past whoever hears it, so a cough behind them shows too. In the air it grows with the distance, and has a dark edge for bright fog.
+      const far=Math.hypot(ear.x-x,ear.z-z), wide=Math.max(1,far/9), mouth=at.clone().setY(at.y+1.3);
+      waves.start(x,z,far+12);
+      for (const [size,color] of [[1.07,0x16240f],[1,0xf4ffc2]] as const) for (const [to,lasts] of [[1.1,1.4],[2.4,2.4]] as const) puffs.ripple({at:mouth,flat:false,from:.2*wide*size,to:to*wide*size,color,alpha:.95,lasts,through:true});
       sound.body("cough",.25+.7*gain,pan,false);
     },
     /** Somebody is about to go to this far world. */

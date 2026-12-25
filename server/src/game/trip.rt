@@ -46,6 +46,8 @@ const COMPANY: f64 = 40.0;
 pub struct Trip {
     pub air: f64,
     pub most: f64,
+    /// One of the two tanks that everybody has lies out there somewhere.
+    pub lent: bool,
     breathed_at: f64,
     pub running: bool,
     /// Sources of air this player has emptied, and when.
@@ -98,6 +100,7 @@ impl Trip {
         Trip {
             air: most,
             most,
+            lent: false,
             breathed_at: now,
             running: false,
             used: Vec::new(),
@@ -347,6 +350,7 @@ impl Game {
         let felt = self.felt(player);
         let (chilled, mark) = (player.health.has(Trouble::Chill), player.way_home(at));
         let Some(player) = self.player_mut(key) else { return };
+        let spare = haven && hiker && !finished && player.two_tanks();
         let Some(trip) = player.trip.as_mut() else { return };
         if !hiker || finished {
             trip.breathed_at = now;
@@ -357,6 +361,9 @@ impl Game {
             trip.breathed_at = now;
             trip.air = trip.most;
             trip.home = 0.0;
+            if spare {
+                self.notice(key, "There is always a spare tank at camp. You have two again");
+            }
             return self.fetch(key);
         }
         if given {
@@ -542,7 +549,10 @@ impl Game {
         put_in_cases(&mut player.run.pack);
         // Without a record of how they were out, it does not count for the board.
         let (guide, watch) = beside.map_or((None, Watch::new(true)), |kept| (kept.guide, kept.watch));
-        let trip = Trip { air: kept.air, most: kept.most, guide, watch, ..Trip::new(0.0, now) };
+        // A tank that they left out there is still missing.
+        let extra = player.run.pack.iter().filter(|item| *item == "tank").count() as f64;
+        let lent = kept.most < Trip::new(extra, now).most;
+        let trip = Trip { air: kept.air, most: kept.most, lent, guide, watch, ..Trip::new(0.0, now) };
         player.trip = (kept.most > 0.0).then_some(trip);
         player.health.resume(&kept.ails.unwrap_or_default(), now);
         player.outing = kept.outing;

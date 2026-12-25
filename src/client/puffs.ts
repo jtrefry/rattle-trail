@@ -36,11 +36,13 @@ export interface Ripple {
   color: number;
   alpha: number;
   lasts: number;
+  /** Felt more than seen, so nothing stands in front of it. */
+  through?: boolean;
 }
 
 type Alive=Puff & { age: number; at: THREE.Vector3; way: THREE.Vector3; turn: number; tint: THREE.Color };
 
-const MOST=320, RINGS=10;
+const MOST=320, RINGS=16;
 
 export type Puffs=ReturnType<typeof createPuffs>;
 
@@ -103,6 +105,7 @@ export function createPuffs(scene: THREE.Scene,still: boolean) {
       const free=rings.find(one=>!one.now) ?? rings.reduce((old,one)=>one.now!.age/one.now!.lasts>old.now!.age/old.now!.lasts ? one : old);
       free.now={...wave,at:wave.at.clone(),age:0};
       free.mesh.material.color.set(wave.color);
+      free.mesh.material.depthTest=!wave.through;
       free.mesh.visible=true;
     },
     /** `light` is how bright the world is, from 0 to 1. */

@@ -817,7 +817,7 @@ function hear(data: ToPlayer) {
   if (data.type === "players") return profiles.hearPlayers(data);
   if (data.type === "biter") return showBiter(data,turns);
   if (data.type === "notice") notice(data.message);
-  if (data.type === "noise") world?.noise(data);
+  if (data.type === "noise" && you) world?.noise(data,you);
   if (data.type === "outfit") {
     far.outfit(data);
     world?.chalk(data);

@@ -419,12 +419,9 @@ impl Game {
         let Some(player) = self.player_mut(key) else { return };
         let at = player.b.at;
         if what == "tank" {
-            // What is left must do for the way home, because a stranger may take the rest.
-            let least = super::trip::TANK + 10.0 + player.way_home(at);
-            let Some(trip) = player.trip.as_mut().filter(|trip| trip.air > least) else {
+            if !player.leave_tank() {
                 return self.notice(key, "You need the air you have");
-            };
-            trip.air -= super::trip::TANK;
+            }
         } else if player.run.packed(what) && item_by(what).map_or(false, |item| matches!(item.kind, Use::Medicine)) {
             self.spend(key, what);
         } else {
@@ -453,9 +450,7 @@ impl Game {
         let at = player.b.at;
         let Some(parcel) = self.parcels.iter().find(|parcel| parcel.id == id && dist(parcel.at(), at) < REACH).cloned() else { return };
         if parcel.what == "tank" {
-            // Without room for half of it, most of the air would be lost.
-            let room = self.player(key).and_then(|player| player.trip.as_ref()).map_or(0.0, |trip| trip.most - trip.air);
-            if room < super::trip::TANK / 2.0 {
+            if !self.player_mut(key).map_or(false, |player| player.take_tank(player.account == parcel.from)) {
                 return self.notice(key, "Your own tanks are nearly full. Leave it for somebody who needs it");
             }
         } else {

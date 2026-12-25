@@ -41,7 +41,7 @@ They differ in shape and movement as well as color. Every player sees their own,
 - **You brew it once, and it is yours for good.** The vial never empties. Gathering for every trip would be a chore.
 - **It is the key.** Set it into the stone ring. The ring fills with its color, and opens.
 - **You take one sip as you go,** and your body learns to live there. For a moment your veins glow through your sleeves, and everybody near can see it.
-- **Every tonic has a silly side effect,** harmless and gone in ten seconds. Everybody near sees it too. Your ten seconds begin when you can see the new world, and not while it is still being drawn.
+- **Every tonic has a silly side effect,** harmless and gone in ten seconds. Everybody near sees it too. Your ten seconds begin when you can see the new world, and not while it is still being drawn. The last tonic has one too: for ten seconds, nothing happens at all.
 - **They stand in a row on your shelf at camp.** That row is how far you have come, with no number needed.
 
 **Medicines fix what goes wrong.** They are for the trip, and are used up. **None of them is a vial,** so nobody mixes up the thing that heals with the thing that opens worlds. Tonics are big, round, and glowing, and hang from your belt, one for each world that is open to you. Medicines are small, dull, and packed away.
