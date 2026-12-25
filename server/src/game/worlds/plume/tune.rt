@@ -73,7 +73,7 @@ pub fn whistle(game: &mut Game, key: Key, value: f64) {
     let Some(act) = acts(game, key).filter(|act| act.value == value) else { return };
     let now = game.now;
     let Some(player) = game.player_mut(key) else { return };
-    player.tune = Tune { notes: if act.value < 4.5 { act.value as u8 + 1 } else { ALL }, at: now };
+    player.tune = Tune { notes: if act.value < 4.5 { (act.value as u8).saturating_add(1) } else { ALL }, at: now };
     game.clock = true;
     game.mark_stale();
 }
@@ -81,7 +81,8 @@ pub fn whistle(game: &mut Game, key: Key, value: f64) {
 /// Whoever is in the middle of it, for the others to hear.
 pub fn marks(game: &Game) -> Vec<Mark> {
     let whistles = |player: &&Player| player.tune.heard(game.now) > 0 && dist(player.b.at, VINES) < HEARD + 4.0;
-    let one = game.players.iter().filter(whistles).max_by_key(|player| player.tune.heard(game.now));
+    // The one who has come farthest.
+    let one = game.players.iter().filter(whistles).min_by(|a, b| b.tune.heard(game.now).cmp(&a.tune.heard(game.now)));
     one.map(|player| Mark { kind: "tune", which: usize::from(player.tune.heard(game.now)), at: player.b.at, value: 0.0 }).into_iter().collect()
 }
 
