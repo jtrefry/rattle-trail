@@ -760,8 +760,7 @@ async function start() {
     if (role === "hiker") await saveLook(true);
     if (rings && !home) home = await api("GET /home").catch(failing("The trail could not be laid out. Try again."));
   } catch (err) {
-    showGateError((err as Error).message || "The trail could not open. Try again.");
-    return;
+    return notYet((err as Error).message || "The trail could not open. Try again.",snake);
   }
   try {
     trail = connect("/ws", hear);
@@ -793,13 +792,13 @@ async function start() {
     },150);
   });
   socket.addEventListener("error", () => {
-    showGateError(looking?.words ?? "This network cannot play Rattle Trail.");
+    void notYet("This network cannot play Rattle Trail.",snake);
   });
   socket.addEventListener("close", ({code}) => {
     if (socket !== trail?.socket) return;
     clearInterval(heartbeat);
-    // It was not quite back yet. `goOn` tries again.
-    if (looking && !gate.hidden) trail=null;
+    // They never got in, so the next try starts anew.
+    if (!gate.hidden) trail=null;
     const playing=!play.hidden && !you?.finished;
     // Without a word from the server, it crashed or the network did.
     const gone=playing && (code===RESTART || code===1006);
@@ -817,6 +816,20 @@ const RESTART=1012;
 /** Who the page is looking for the server for, and what it says meanwhile. */
 let looking: {role: Role; snake?: string; words: string} | null = null;
 const pause=(ms: number)=>new Promise(done=>setTimeout(done,ms));
+const answers=()=>api("GET /config").then(()=>true,()=>false);
+/** Somebody could not enter. With nobody there to answer, it is neither their network nor their look: say so, and wait for the server. */
+async function notYet(message: string, snake = $("snake-choice").value) {
+  const there=await answers();
+  if (looking) return showGateError(looking.words);
+  // In after all.
+  if (gate.hidden) return;
+  if (there) return showGateError(message);
+  // A first passkey takes a press of their own.
+  if (!practice && !saved) return showGateError("The trail cannot be reached just now. Try again in a moment.");
+  const words="The trail cannot be reached just now. The page keeps looking, so no need to press anything.";
+  showGateError(words);
+  await goOn(words,snake);
+}
 /** Wait for the server, and go on as soon as it is there. Whatever else goes wrong meanwhile, such as a server that answers and does not listen yet, is no reason to give up. Whoever turns to something else is left alone. */
 async function goOn(words: string, snake?: string) {
   const mine=looking={role,snake,words};
@@ -831,7 +844,7 @@ async function goOn(words: string, snake?: string) {
     }
     tries++;
     if (trail || $("start").disabled) continue;
-    if (await api("GET /config").then(()=>true,()=>false)) await start();
+    if (await answers()) await start();
     if (!trail && looking===mine) showGateError(words);
   }
   if (looking!==mine) return;

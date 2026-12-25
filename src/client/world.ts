@@ -131,7 +131,8 @@ interface Drawn extends Glider {
   lastMove?: number;
   seated?: boolean;
   snakePending?: boolean;
-  snakeFailed?: boolean;
+  /** When it could not be built. A plain one stands in for it until it is. */
+  snakeFailed?: number;
   sign?: Sign;
   leap?: Leap | null;
   /** The strike already shown, by when it ends. */
@@ -565,7 +566,7 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(wha
     forest.paintInterior(you,state.view);
     const self = you && actors.get(you.id);
     if (self) {
-      self.group.visible = viewMode !== "eyes" && !self.animal && !self.snakePending;
+      self.group.visible = viewMode !== "eyes" && !self.animal && (!self.snakePending || Boolean(self.snakeFailed));
       if (self.animal) self.animal.object.visible = viewMode !== "eyes" && !you.hollow && !you.passageUntil;
     }
     // Use the interpolated trail position for the camera. A lunge or a
@@ -1464,7 +1465,9 @@ function snakeWater(x: number, z: number) {
 }
 
 function ensureTrailSnake(scene: THREE.Scene, actor: Drawn, person: Person) {
-  if (actor.animal || actor.snakePending || actor.snakeFailed) return;
+  if (actor.animal || actor.snakePending) return;
+  // Its builder comes from the server, which may have been away for a moment.
+  if (actor.snakeFailed && performance.now() - actor.snakeFailed < 10000) return;
   actor.snakePending = true;
   actor.alive = true;
   const look = { ...person, stance: person.stance || "coil" };
@@ -1483,11 +1486,12 @@ function ensureTrailSnake(scene: THREE.Scene, actor: Drawn, person: Person) {
       return;
     }
     actor.animal = animal;
+    actor.snakeFailed = undefined;
     actor.group.visible = false;
     scene.add(animal.object);
   }).catch((error) => {
     actor.snakePending = false;
-    actor.snakeFailed = true;
+    actor.snakeFailed = performance.now();
     console.error(error);
   });
 }
