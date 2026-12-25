@@ -292,7 +292,7 @@ export function buildConcert(stage: Stage) {
         }
         MOON_BEATS.forEach((at,i)=>{ if (beat>=at && beat<at+1 && told!=="moon"+i) { told="moon"+i; play("hum",[41,45,48][i]!,9,null,{loud:.12*near}); } });
       }
-      rock.emissiveIntensity=dark*(encore ? .35+.65*rise(4,24,encore.age)*(.8+.2*Math.sin(time*2)) : .12);
+      rock.emissiveIntensity=dark*(encore ? .05+.4*rise(4,40,encore.age)*(.85+.15*Math.sin(time*2)) : .05);
       crowd.draw(now); few.draw(now); small.draw(now);
     },
   };

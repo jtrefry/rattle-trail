@@ -155,7 +155,8 @@ function steps(fine: 0 | 1 | 2) {
   all.sheet([.01,1,1.6,2.4,3.3,4.1,tread(0)-.1].map(away=>range(41).map(i=>all.corner(away,Math.PI*(i/20-1),{...away<WIDE ? {y:0,way:[0,1,0] as [number, number, number]} : {},shine:.35*rise(1.3,3,away),dark:.62+.38*rise(1.2,2.4,away)}))));
   const door=range(ROWS).flatMap(row=>[-.13,.1,.75,1.4,2.1].map(by=>tread(row)+by)).concat(tread(ROWS)-.13);
   all.sheet(door.map(away=>range(13).map(i=>all.corner(away,Math.PI+DOOR*(i/6-1),{shine:.3*(1-Math.abs(i/6-1))}))));
-  all.sheet([tread(ROWS)-.15,18,19.6,21,STONE+.5].map((away,k)=>range(73).map(i=>all.corner(away,Math.PI*(i/36-1),{down:k===4 ? .55 : k ? 0 : .02}))));
+  // It begins under the last row, whose pieces are straight where this is round.
+  all.sheet([tread(ROWS)-.7,tread(ROWS)-.15,18,19.6,21,STONE+.5].map((away,k)=>range(73).map(i=>all.corner(away,Math.PI*(i/36-1),{down:[.12,.02,0,0,0,.55][k]!}))));
   for (let row=0;row<ROWS;row++) {
     const own=seats.filter(seat=>Math.abs(seat.away-FIRST-ROW*row)<.5), half=full/Math.max(1,own.length), base=STEP*row;
     // The edge of the step, rounded off by everybody who ever slid over it.
@@ -216,7 +217,8 @@ export function buildBowl({realm,group,height,phone,air}: Stage): { seats: Seat[
   floor.castShadow=plain.castShadow=false;
   put(group,shell(height),clad("umbra-cliff",{vertexColors:true,side:THREE.DoubleSide,roughness:.86},1.2,noted));
   // Nobody has ever sat on this one. Its edges are as sharp as the day it broke.
-  const warm=clad("umbra-cliff",{vertexColors:true,emissive:0x7a3c1c,emissiveIntensity:0},1.6);
+  const warm=clad("umbra-cliff",{vertexColors:true,emissive:0x7d5136,emissiveIntensity:0},1.6);
+  warm.emissiveMap=warm.map;
   const bare=put(group,rock(1.5,37,{color:0xd8cede,top:0xffffff,cut:.95,detail:4}),warm,ROCK.x,0,ROCK.z), spots=bare.geometry.attributes.position!;
   for (let i=0;i<spots.count;i++) spots.setXYZ(i,spots.getX(i),Math.min(TOP+.05*hills(spots.getX(i)*2,spots.getZ(i)*2),spots.getY(i)*.95+.1),spots.getZ(i));
   bare.geometry.computeVertexNormals();
