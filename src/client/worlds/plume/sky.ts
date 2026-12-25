@@ -5,7 +5,7 @@
 // sink by night, all that shows where they are, and what there is to jump
 // from. `server/src/game/worlds/plume/sky.rt` says where everything is.
 import * as THREE from "three";
-import { greatLeaf } from "../leaf.ts";
+import { greatLeaf, plainLeaf } from "../leaf.ts";
 import { rise, speck } from "../painter.ts";
 import type { Model, Now, Stage } from "../painter.ts";
 import { foliage, limb, matte, painted, put, rock, weld } from "../props.ts";
@@ -348,30 +348,33 @@ function streamers({group,height,phone}: Stage,columns: Columns) {
 }
 
 /** Where great leaves come down, one after another. The last one is still there. */
-function fallen({group,height}: Stage,leaves: NonNullable<Realm["loft"]>["leaves"]) {
+function fallen({group,height,phone}: Stage,leaves: NonNullable<Realm["loft"]>["leaves"]) {
   const {object,beat}=greatLeaf();
   beat(.12);
-  const count=leaves.length*2, meshes=(weld(object).children as THREE.Mesh[]).map(({geometry,material})=>{
+  const count=leaves.length*2, PLAIN=phone ? 16 : 34, [fine,plain]=[object,plainLeaf(.12)].map(whole=>(weld(whole).children as THREE.Mesh[]).map(({geometry,material})=>{
     const many=new THREE.InstancedMesh(geometry,material,count);
     many.castShadow=many.receiveShadow=true;
     many.frustumCulled=false;
     group.add(many);
     return many;
-  });
+  })) as [THREE.InstancedMesh[], THREE.InstancedMesh[]];
   const place=new THREE.Matrix4(), turn=new THREE.Quaternion(), way=new THREE.Euler(0,0,0,"YXZ"), at=new THREE.Vector3(), size=new THREE.Vector3(), HIGH=22;
-  const set=(i: number,x: number,y: number,z: number,pitch: number,yaw: number,roll: number,scale: number)=>{
+  const add=(meshes: THREE.InstancedMesh[],x: number,y: number,z: number,pitch: number,yaw: number,roll: number,scale=1)=>{
     place.compose(at.set(x,y,z),turn.setFromEuler(way.set(pitch,yaw,roll)),size.setScalar(scale));
-    for (const many of meshes) many.setMatrixAt(i,place);
+    for (const many of meshes) many.setMatrixAt(many.count++,place);
   };
   return (now: Now)=>{
+    for (const many of [...fine,...plain]) many.count=0;
     leaves.forEach(([x,z],i)=>{
-      const near=Math.hypot(x-now.focus.x,z-now.focus.z)<110, y=height(x,z)+.34, rock=.04*Math.sin(now.time*1.3+i);
-      set(2*i,x,y,z,.05+rock,i*1.9,.08-rock,near ? 1 : 0);
+      const away=Math.hypot(x-now.focus.x,z-now.focus.z), meshes=away<PLAIN ? fine : plain, y=height(x,z)+.34, rock=.04*Math.sin(now.time*1.3+i);
+      if (away>110) return;
+      add(meshes,x,y,z,.05+rock,i*1.9,.08-rock);
+      if (now.still) return;
       // Eleven seconds down, a rest, and then the wind has it.
       const age=(now.time+i*5.3)%19, down=Math.min(1,age/11), sway=(1-down)*Math.sin(age*1.7), px=x+1.9+2.2*sway, pz=z+1.4+.8*(1-down)*Math.cos(age*1.1);
-      set(2*i+1,px,height(px,pz)+.3+HIGH*(1-down),pz,.4*(1-down)*Math.cos(age*1.3),i+age*.12*(1-down),-.7*(1-down)*Math.cos(age*1.7),near && !now.still ? 1-rise(17.6,19,age) : 0);
+      add(meshes,px,height(px,pz)+.3+HIGH*(1-down),pz,.4*(1-down)*Math.cos(age*1.3),i+age*.12*(1-down),-.7*(1-down)*Math.cos(age*1.7),1-rise(17.6,19,age));
     });
-    for (const many of meshes) many.instanceMatrix.needsUpdate=true;
+    for (const many of [...fine,...plain]) { many.visible=many.count>0; many.instanceMatrix.needsUpdate=true; }
   };
 }
 

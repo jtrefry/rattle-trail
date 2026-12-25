@@ -12,7 +12,7 @@ import { ROOF, SNOW, stray } from "./ground.ts";
 import { whistleVine } from "./vine.ts";
 
 const TWO=THREE.DoubleSide;
-const bark=painted({roughness:.95});
+const bark=painted();
 /** Leaves with the sun behind them, seen from below. */
 const canopy=painted({side:TWO,emissive:0x3c5a16,emissiveIntensity:.34});
 /** And with the sun on them. */
@@ -24,6 +24,8 @@ const plainer=(fill: (group: THREE.Group,near: boolean) => void): Model=>()=>{
   const group=new THREE.Group(), far=new THREE.Group();
   fill(group,true);
   fill(far,false);
+  // The plain one casts the shadow of both, so all of this one can be drawn alike.
+  group.traverse(one=>{ one.castShadow=false; });
   group.userData.far=far;
   return group;
 };
@@ -81,7 +83,8 @@ function tiers(tree: THREE.Group,from: number,count: number,gap: number,long: nu
   for (let tier=0;tier<count;tier++) for (let k=0;k<4;k++) {
     const turn=k*1.57+tier*.8+.5*speck(k,seed+tier), up=from+gap*tier+3*speck(k,tier+seed), reach=long*(.65+.55*speck(tier,k+seed));
     const way=(far: number,high: number): [number, number, number]=>[Math.sin(turn)*far,high,Math.cos(turn)*far];
-    put(tree,limb([way(0,up-.8),way(reach*.5,up+.5),way(reach,up+.2)],.5,.1,points>7 ? 5 : 3,points>7 ? 4 : 2),matte(0x5a422c)).castShadow=false;
+    put(tree,limb([way(0,up-.8),way(reach*.5,up+.5),way(reach,up+.2)],.5,.1,points>7 ? 5 : 3,points>7 ? 4 : 2),matte(0x5a422c)).castShadow=points<=7;
+    // The boughs of the plain one go into one piece with its trunk.
     // Far away one of them does for three.
     for (let j=points>7 ? 0 : 1;j<(points>7 ? 3 : 2);j++) {
       const out=reach*(.5+.3*j), side=(j-1)*2.6, green=GREENS[(j+k+seed)%3]!;
@@ -121,7 +124,7 @@ function slab(): THREE.Group {
 }
 
 /** The flat fungus that gives Lantern Shelf its name. */
-const glowing=matte(0xf0b565,{side:TWO,emissive:0xff9a34,emissiveIntensity:.85}), gills=matte(0xffdc9c,{side:TWO,emissive:0xffb84e,emissiveIntensity:1.2}), lamplit=matte(0xe8b878,{emissive:0xff9a34,emissiveIntensity:.7});
+const glowing=matte(0xf0b565,{side:TWO,emissive:0xff9a34,emissiveIntensity:.85}), gills=matte(0xffdc9c,{side:TWO,emissive:0xffb84e,emissiveIntensity:1.2}), pale=(color: number)=>matte(color,{side:TWO,emissive:0x8a5a20,emissiveIntensity:.3}), lamplit=matte(0xe8b878,{emissive:0xff9a34,emissiveIntensity:.7});
 
 const trunk=(seed: number): Model=>plainer((tree,near)=>{
   put(tree,near ? column(54,2.9,1.3,seed) : column(54,2.9,1.3,seed,8,6),bark);
@@ -226,30 +229,31 @@ export const flora: Record<string, Model | Model[]>={
   sprig:[sprig(1),sprig(2),sprig(3)],
   fern:[fern(1),fern(2),fern(3)],
   leaf:fallenLeaf,
-  lantern:[1,2,3].map(seed=>model(one=>{
+  lantern:[1,2,3].map(seed=>plainer((one,near)=>{
     const caps=([[[0,1.9,1.15],[.36,1.25,.62]],[[0,1.35,.8],[-.5,.95,.55],[.42,.7,.42]],[[0,2.5,.7]]] as [number, number, number][][])[seed-1]!;
     caps.forEach(([aside,up,wide],i)=>{
-      put(one,limb([[aside*.3,-.1,0],[aside*.8,up*.5,.05*seed],[aside,up,0]],.1+.1*wide,.06+.06*wide,7),matte(0xe6d3a8,{emissive:0x8a5a20,emissiveIntensity:.3}));
-      const cap=new THREE.SphereGeometry(wide,16,6,0,2*Math.PI,0,1.25), at=cap.attributes.position!;
+      put(one,limb([[aside*.3,-.1,0],[aside*.8,up*.5,.05*seed],[aside,up,0]],.1+.1*wide,.06+.06*wide,near ? 7 : 4,near ? 5 : 2),pale(0xe6d3a8));
+      const cap=new THREE.SphereGeometry(wide,near ? 16 : 10,near ? 6 : 3,0,2*Math.PI,0,1.25), at=cap.attributes.position!;
       for (let k=0;k<at.count;k++) { const wave=1+.06*Math.sin(5*Math.atan2(at.getX(k),at.getZ(k))+i)*(1-at.getY(k)/wide); at.setX(k,at.getX(k)*wave); at.setZ(k,at.getZ(k)*wave); }
       put(one,cap,glowing,aside,up-.36*wide,0).scale.y=.55;
-      put(one,new THREE.CircleGeometry(wide*.93,16),gills,aside,up-.18*wide,0).rotation.x=Math.PI/2;
+      put(one,new THREE.CircleGeometry(wide*.93,near ? 16 : 10),gills,aside,up-.18*wide,0).rotation.x=Math.PI/2;
+      if (!near) return;
       // A skirt round the stem, and pale spots on top.
-      put(one,new THREE.ConeGeometry(.16+.14*wide,.2*wide,9,1,true),matte(0xf6e6c0,{side:TWO,emissive:0x8a5a20,emissiveIntensity:.3}),aside,up*.72,0);
-      for (let k=0;k<6;k++) { const turn=k*2.4+i, out=wide*(.2+.12*k); put(one,new THREE.SphereGeometry(.05*wide+.02,6,4),matte(0xfff0cc),aside+out*Math.sin(turn),up-.36*wide+.55*Math.sqrt(wide*wide-out*out),out*Math.cos(turn)).castShadow=false; }
+      put(one,new THREE.ConeGeometry(.16+.14*wide,.2*wide,9,1,true),pale(0xf6e6c0),aside,up*.72,0);
+      for (let k=0;k<6;k++) { const turn=k*2.4+i, out=wide*(.2+.12*k); put(one,new THREE.SphereGeometry(.05*wide+.02,6,4),pale(0xfff0cc),aside+out*Math.sin(turn),up-.36*wide+.55*Math.sqrt(wide*wide-out*out),out*Math.cos(turn)); }
     });
   })),
   // No picture on the website yet: plume-vine. See NOT_YET in tools/pictures/shots.mjs.
   vine:whistleVine,
   // No picture on the website yet: plume-comb. See NOT_YET in tools/pictures/shots.mjs.
-  comb:model(one=>{
+  comb:plainer((one,near)=>{
     // A fan that sifts the wind, as a barnacle does the sea.
     const rib=matte(0xc56a4e), web=matte(0xe39a72,{side:TWO,transparent:true,opacity:.55});
-    put(one,rock(.26,33,{color:0x6f6450,top:0x8f9a5a,detail:2}),painted(),0,.08,0);
+    put(one,rock(.26,33,{color:0x6f6450,top:0x8f9a5a,detail:near ? 2 : 1}),painted(),0,.08,0);
     for (let i=0;i<9;i++) {
       const lean=(i-4)*.24, long=1.25-.035*(i-4)**2;
       put(one,new THREE.CylinderGeometry(.012,.026,long,4),rib,Math.sin(lean)*long/2,.15+Math.cos(lean)*long/2,0).rotation.z=-lean;
-      for (let k=1;k<4;k++) put(one,new THREE.ConeGeometry(.02,.16,3),matte(0xf6c6a4),Math.sin(lean)*long*(.4+.2*k),.15+Math.cos(lean)*long*(.4+.2*k),.07).rotation.x=1.1;
+      if (near) for (let k=1;k<4;k++) put(one,new THREE.ConeGeometry(.02,.16,3),matte(0xf6c6a4),Math.sin(lean)*long*(.4+.2*k),.15+Math.cos(lean)*long*(.4+.2*k),.07).rotation.x=1.1;
     }
     put(one,new THREE.CircleGeometry(.98,18,Math.PI/2-1,2),web,0,.15,0).castShadow=false;
   }),

@@ -576,7 +576,7 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(wha
     letFall(dt);
     followFlight(sky, you.climbed != null ? branchAt(underfoot, focusX, focusZ) : null, you.climbed ?? 0, Boolean(self?.floats), dt);
     air.begin();
-    for (const [id, one] of actors) if (one.sky && id !== you.id) air.shade(one.sky, 0, one.animal ? .8 : 1.5, camera.position);
+    for (const [id, one] of actors) if (one.sky && id !== you.id) air.shade(one.sky, 0, Boolean(one.animal), camera.position);
     if (sky) air.own(sky, camera.position, dt);
     air.end();
     air.rush(sky, camera.position, dt);

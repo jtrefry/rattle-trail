@@ -20,6 +20,7 @@ import { FALL, VINES, X, ridge } from "./ground.ts";
 import { hollow } from "./hollow.ts";
 import { queue } from "./queue.ts";
 import { tune } from "./tune.ts";
+import { seedBody } from "./vine.ts";
 import { wet } from "./water.ts";
 
 const V=THREE.Vector3;
@@ -179,12 +180,10 @@ function cloudWater(stage: Stage): Part {
 // ---- One seed, and its note ----
 
 function singingSeed(stage: Stage): Part {
-  const {group,height,sound}=stage, cue=cues(), own=new THREE.Group(), NOTE=587.3, glow=matte(0xffe2a0,{emissive:0xffb648,emissiveIntensity:.7,roughness:.4});
-  const seed=put(own,new THREE.SphereGeometry(.09,16,12),glow,0,-1.5,0), waist=put(own,new THREE.SphereGeometry(.055,14,10),matte(0x9a6a34,{roughness:.5}),0,-1.385,0);
-  seed.scale.set(.8,1.35,.8);
-  waist.scale.y=.8;
-  // Four ribs, as a seed has that is made to be blown across.
-  for (let i=0;i<4;i++) put(own,new THREE.TorusGeometry(.078,.009,5,16),matte(0x9a6a34),0,-1.5,0).rotation.set(0,i*Math.PI/4,0);
+  const {group,height,sound}=stage, cue=cues(), own=new THREE.Group(), NOTE=587.3, glow=painted({emissive:0xffb648,emissiveIntensity:.7,roughness:.4});
+  // The colors of the shape are for a seed that hangs in the fog, far away.
+  glow.color.setScalar(.55);
+  put(own,seedBody().scale(.64,.64,.64),glow,0,-1.6,0);
   put(own,new THREE.CylinderGeometry(.005,.005,1.4,5),matte(0xf6f0dc,{emissive:0xb8a878,emissiveIntensity:.4}),0,-.7,0).castShadow=false;
   const silk=matte(0xfffaf0,{side:THREE.DoubleSide,transparent:true,opacity:.8,emissive:0xd8c8a0,emissiveIntensity:.35});
   const tuft=put(own,leaves({count:26,long:.62,wide:.035,rise:.95,root:0xfff6e0,tip:0xffffff,seed:4}),silk);

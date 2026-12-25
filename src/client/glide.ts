@@ -394,7 +394,7 @@ const slope=({ahead,climb}: Sky)=>ahead/Math.max(2+.5*rise(5,8,ahead),-climb);
 
 /** A shadow for everybody in the air, and for the player the wind. */
 export function openAir(scene: THREE.Object3D,still: boolean) {
-  const soft=blot(), shades: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>[]=[];
+  const leaf=blot(true), slim=blot(false), shades: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>[]=[];
   let used=0, reach=.5;
   const count=still ? 0 : 44, ends=new Float32Array(count*6), lines=new THREE.BufferGeometry();
   lines.setAttribute("position",new THREE.BufferAttribute(ends,3));
@@ -403,11 +403,11 @@ export function openAir(scene: THREE.Object3D,still: boolean) {
   scene.add(wind);
   return {
     begin() { used=0; },
-    /** A dark leaf on the ground, or on top of the fog, `ahead` meters on. */
-    shade(sky: Pick<Sky,"x"|"z"|"high"|"way">,ahead: number,size: number,seenFrom: THREE.Vector3) {
+    /** A dark leaf on the ground, or on top of the fog, `ahead` meters on. Under a snake it is slim. */
+    shade(sky: Pick<Sky,"x"|"z"|"high"|"way">,ahead: number,snake: boolean,seenFrom: THREE.Vector3) {
       const x=sky.x+Math.sin(sky.way)*ahead, z=sky.z+Math.cos(sky.way)*ahead;
       const mesh=shades[used] ?? (()=>{
-        const one=new THREE.Mesh(new THREE.PlaneGeometry(1.5,2.3).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({map:soft,transparent:true,depthWrite:false,fog:false,color:0x000000,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-8}));
+        const one=new THREE.Mesh(new THREE.PlaneGeometry(1.7,2.6).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({map:leaf,transparent:true,depthWrite:false,fog:false,color:0x000000,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-8}));
         one.renderOrder=5;
         shades.push(one);
         scene.add(one);
@@ -415,10 +415,11 @@ export function openAir(scene: THREE.Object3D,still: boolean) {
       })();
       used++;
       mesh.visible=true;
+      mesh.material.map=snake ? slim : leaf;
       mesh.position.set(x,(underfoot.top?.(x,z) ?? 0)+.12,z);
       // It is never so small that it could not be seen from up there.
       const away=mesh.position.distanceTo(seenFrom);
-      mesh.scale.setScalar(size*Math.max(1,away/30));
+      mesh.scale.setScalar((snake ? .8 : 1.5)*Math.max(1,away/30));
       mesh.rotation.y=sky.way;
       mesh.material.opacity=.8*(1-rise(90,150,away));
     },
@@ -431,7 +432,7 @@ export function openAir(scene: THREE.Object3D,still: boolean) {
         const ground=underfoot.top?.(sky.x+Math.sin(sky.way)*ahead,sky.z+Math.cos(sky.way)*ahead) ?? 0;
         ahead=Math.min(110,Math.max(0,sky.high-ground)*reach);
       }
-      this.shade(sky,ahead,1.5,camera);
+      this.shade(sky,ahead,false,camera);
     },
     /** Threads of air that go by. */
     rush(sky: Sky | null,camera: THREE.Vector3,dt: number) {
@@ -449,12 +450,18 @@ export function openAir(scene: THREE.Object3D,still: boolean) {
   };
 }
 
-/** The shape of a leaf, with a soft edge. */
-function blot() {
-  const wide=32, high=48, dots=new Uint8Array(wide*high*4);
+/** The shape of a leaf with its tip in front, or of somebody long and slim. It has a soft edge. */
+function blot(leaf: boolean) {
+  const wide=64, high=96, dots=new Uint8Array(wide*high*4);
   for (let i=0;i<wide*high;i++) {
-    const u=((i%wide)+.5)/wide*2-1, v=(Math.floor(i/wide)+.5)/high*2-1, side=Math.abs(u)/Math.max(.04,Math.sqrt(1-v*v)*(1-.2*v));
-    dots.set([255,255,255,255*(1-rise(.62,.95,Math.max(side,Math.abs(v))))],4*i);
+    const u=((i%wide)+.5)/wide*2-1, along=1-(Math.floor(i/wide)+.5)/high;
+    // From its stalk at 0, round at the shoulders, and long and thin to its tip at 1.
+    const v=(along-.14)/.84, bend=.16*Math.sin(along*9), out=leaf ? Math.abs(u) : Math.abs(u-bend);
+    const half=v<=0 || v>=1 ? 0 : leaf ? .92*(v**.55*(1-v)**.8)/.52 : .24*Math.sin(Math.PI*v**.7)**.5;
+    const blade=1-rise(half-.13,half+.02,out), stalk=leaf && along>.02 && along<.3 ? 1-rise(.02,.075,out) : 0;
+    // The sun comes through beside its rib.
+    const rib=leaf && v>0 ? .34*(1-rise(0,.05,Math.abs(out-.055)))*(1-v) : 0;
+    dots.set([255,255,255,255*Math.max(stalk,half>0 ? blade-rib : 0)],4*i);
   }
   const map=new THREE.DataTexture(dots,wide,high);
   map.magFilter=map.minFilter=THREE.LinearFilter;

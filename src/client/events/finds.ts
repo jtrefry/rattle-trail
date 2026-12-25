@@ -7,6 +7,7 @@ import type { Companion } from "../worlds/painter.ts";
 import { limb, matte, painted, put } from "../worlds/props.ts";
 import { leaves } from "../worlds/cover.ts";
 import { sail, sailcloth } from "../worlds/sailcloth.ts";
+import { looseSeed } from "../worlds/plume/vine.ts";
 import { hummer } from "./hum.ts";
 
 const make=(fill: (group: THREE.Group) => void)=>()=>{ const group=new THREE.Group(); fill(group); return group; };
@@ -24,13 +25,10 @@ export const finds: Record<string, () => THREE.Object3D>={
     group.add(scrap);
   }),
   upseed:make(group=>{
-    const gold=matte(0xffe9a0,{emissive:0xffc850,emissiveIntensity:.8,roughness:.4}), hair=matte(0xfff6dc,{emissive:0xfff0c0,emissiveIntensity:.3});
-    put(group,new THREE.SphereGeometry(.055,14,10),gold,0,.07,0).scale.y=1.4;
-    for (let i=0;i<13;i++) {
-      const turn=i*2.4, arm=put(group,new THREE.CylinderGeometry(.002,.002,.2,3,1,true),hair,.05*Math.sin(turn),-.07,.05*Math.cos(turn));
-      arm.rotation.set(-.5*Math.cos(turn),0,.5*Math.sin(turn));
-      put(group,new THREE.IcosahedronGeometry(.016,0),hair,.1*Math.sin(turn),-.16,.1*Math.cos(turn));
-    }
+    const one=looseSeed();
+    one.scale.setScalar(.42);
+    one.position.y=-.02;
+    group.add(one);
   }),
   wrongflower:make(group=>{
     const look=painted({side:THREE.DoubleSide,roughness:.55});

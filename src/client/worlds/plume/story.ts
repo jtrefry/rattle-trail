@@ -76,7 +76,7 @@ export const story: Record<string, () => THREE.Object3D>={
     const one=new THREE.Group();
     put(one,column(46,3,1.8,8,18),matte(0x6d5238));
     const groove=Array.from({length:80},(_,i)=>new THREE.Vector3((3.02-.012*i)*Math.sin(i*.4),.25+.3*i,(3.02-.012*i)*Math.cos(i*.4)));
-    put(one,new THREE.TubeGeometry(new THREE.CatmullRomCurve3(groove),160,.13,5),matte(0xc99f6a,{roughness:.35})).castShadow=false;
+    put(one,new THREE.TubeGeometry(new THREE.CatmullRomCurve3(groove),160,.13,5),matte(0xc99f6a));
     for (let i=0;i<7;i++) put(one,new THREE.CylinderGeometry(2.3-.18*i,1,.22,12),matte(0xf0b565,{emissive:0xff9a34,emissiveIntensity:.7}),2.4*Math.sin(i*2.2),4.5+2.6*i,2.4*Math.cos(i*2.2)).castShadow=false;
     sign(one,1.7,4.2,3);
     // The line to stand behind.

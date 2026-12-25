@@ -9,13 +9,14 @@ import * as THREE from "three";
 import type { SnakeSeen } from "../../api.ts";
 import type { Traits } from "../../snake-skin.ts";
 import { balloon } from "../balloon.ts";
+import { leafy, smallLeaf } from "../leaf.ts";
 import { rise, speck } from "../painter.ts";
 import type { Now, Stage } from "../painter.ts";
 import { join, overland, parade, stranger, through, WAVES } from "../parade.ts";
 import type { Parade, Way } from "../parade.ts";
 import { between, posed, threaded } from "../posed.ts";
 import type { Knot, Line, Posed } from "../posed.ts";
-import { matte, swarm } from "../props.ts";
+import { swarm } from "../props.ts";
 import { cues, playing } from "../scene.ts";
 import type { Play } from "../scene.ts";
 import { TOWER, UPDRAFT } from "./ground.ts";
@@ -75,7 +76,7 @@ function outward({camera}: Now) {
 function below(stage: Stage) {
   const {phone,group,height,realm}=stage, count=phone ? 34 : 48, each=phone ? 4 : 7;
   const looks: Traits[]=Array.from({length:count},(_,i)=>stranger(400+i,"plume-glider"));
-  const drift=swarm(group,new THREE.CircleGeometry(.36,5),matte(0xd9b45a,{side:THREE.DoubleSide,emissive:0x6b4a10,emissiveIntensity:.4}),count*each);
+  const drift=swarm(group,smallLeaf(.8),leafy(),count*each);
   // The air that each of them rides, and the sun in the eyes of whoever looks up.
   const shaft=swarm(group,new THREE.CylinderGeometry(1,.8,1,14,1,true).translate(0,.5,0),haze(),count), glints=sparks(count);
   shaft.mesh.renderOrder=5;
@@ -147,7 +148,7 @@ function below(stage: Stage) {
         shaft.mesh.setMatrixAt(i,column.makeScale(wide*1.15*blows,top+4,wide*1.15*blows).setPosition(x,base-.3,z));
         for (let k=0;k<each;k++) {
           const climbs=((speck(k,i)*(top+3)+4*play.age)%(top+3)), way=2*Math.PI*speck(k,i+50)+climbs*.7, out=wide*(.35+.4*speck(k,i+90));
-          drift.place(i*each+k,x+out*Math.sin(way),base+climbs,z+out*Math.cos(way),rise(-1,1.4,t)*play.ending(4)*(.6+.8*speck(k,i+30)),way*3);
+          drift.place(i*each+k,x+out*Math.sin(way),base+climbs,z+out*Math.cos(way),rise(-1,1.4,t)*play.ending(4)*(.6+.8*speck(k,i+30)),way*3,now.still ? .5 : 1.2*Math.sin(way*2+k));
         }
       }
       shaft.mesh.instanceMatrix.needsUpdate=true;

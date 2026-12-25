@@ -110,7 +110,7 @@ Pale green, and the bubbles in it go down. **Side effect:** for ten seconds, you
 - **The columns climb all day and sink all night.** The breath of the forest only makes them wider and narrower, and moves the fog. Two clocks for one wind would be one too many, and nobody could plan a journey.
 - **4 meters a second is what a column adds up to,** after the leaf has sunk its 2.5. A column is 15 meters wide, because that is what one full turn needs. A leaf that is opened inside a rising column lifts you from the ground, too.
 - **Seven columns stand along the great root,** each in sight of the next. From the long branch at Topmost to Base Camp nobody has to touch the ground. Each has threads of haze, spores, whistle vines with ribbons at its foot, and a sound that goes up or down.
-- **You land where your shadow is.** It lies where you would come down, and not straight below, because that is what somebody with a leaf wants to know.
+- **You land where your shadow is.** It lies where you would come down, and not straight below, because that is what somebody with a leaf wants to know. It has the shape of the leaf, with its tip the way you go, and for a snake it is a slim one.
 - **Letting go is not dangerous, and it is not free.** Nobody is hurt by a fall. Whoever comes down without a leaf rolls, and then takes three seconds to get up.
 - **A trunk ends the glide, and you keep the leaf.** You slide down, and kick off from the bark near the ground. A ring takes the leaf away, because leaves belong here.
 - **Wild gliding snakes jump only at somebody who is nearly as far away as they can reach,** and never follow anybody up. The rattle comes two seconds before. Players who are snakes climb the bare trees, and jump from there.
@@ -126,6 +126,8 @@ Pale green, and the bubbles in it go down. **Side effect:** for ten seconds, you
 - *The tiny camp:* the garden grows on the skin of the real snake, and goes where it goes. It holds its breath while you look.
 - *The whistle vines* are a cane with knots, holes with lips, and a golden trumpet on each stem, because a player who follows the sound walks right up to them. The five that sing are the same plant, only larger. Far away a plainer one is drawn.
 - *The stalk of a great leaf* is short and bends up. A long one hung down between the hiker's back and whoever looked from behind.
+- *The seeds that fall up* have ribs, a brown tip, and hairs below, where the air comes from. The one that sings is the same seed.
+- *The heaviest place for a phone* is between the singing vines, and it is just within the limits. So far away there are plainer trees, lanterns, combs, and leaves, and the small things that sing or fall cast no shadow there.
 - *The cups:* whoever carries a snake sees the balloon and the judge's card before anything begins. The snake is the same one all the way, from the arms to the cup.
 - *The singing seed:* it is seen first, and lost after. Without a jar it fades in the hand, and with one it comes along. So nobody has to read why there is nothing in the pack.
 - *The Drifters and the Snowherd:* the view turns to them once as they begin. A crab that works in the fog is seen from just above it.

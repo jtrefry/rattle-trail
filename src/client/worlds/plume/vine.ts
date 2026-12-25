@@ -8,11 +8,13 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { blade, GREAT, leafy, STALK, stalk, tinted } from "../leaf.ts";
-import { rise, speck } from "../painter.ts";
+import { phone, rise, speck } from "../painter.ts";
 
 const V=THREE.Vector3, UP=new V(0,1,0);
 /** About so far apart are two knots, in meters. */
 const KNOT=.62;
+/** How many sides a stem has close by. */
+const ROUND=phone ? 6 : 8;
 
 interface Stem {
   tall: number; wide: number;
@@ -29,13 +31,15 @@ export function stem({tall,wide,way,lean,color,holes,leaves,seed}: Stem,fine: bo
   const knots=Math.max(2,Math.round(tall/KNOT)), thick=(t: number)=>wide*(1-.32*t);
   // Rings close together at each knot, and one between two knots.
   const rings: { t: number; wide: number; shade: number }[]=[{t:0,wide:wide*1.15,shade:.5}];
-  for (let k=1;k<knots;k++) {
+  if (!fine) rings.push({t:.5,wide:thick(.5),shade:.95});
+  else for (let k=1;k<knots;k++) {
     const t=k/knots, before=t-.5/knots;
     rings.push({t:before,wide:thick(before)*.97,shade:.96});
-    for (const [off,swell,shade] of fine ? [[-.04,1.02,.9],[0,1.24,.6],[.045,.99,1.12]] as const : [[0,1.18,.7]] as const) rings.push({t:t+off/tall,wide:thick(t)*swell,shade});
+    for (const [off,swell,shade] of [[-.04,1.02,.9],[0,1.24,.6],[.045,.99,1.12]] as const) rings.push({t:t+off/tall,wide:thick(t)*swell,shade});
   }
-  rings.push({t:1-.5/knots,wide:thick(1)*.98,shade:1},{t:1,wide:thick(1),shade:1.1});
-  const around=fine ? 8 : 5, spots: number[]=[], ways: number[]=[], places: number[]=[], shades: number[]=[], faces: number[]=[], [px,py,pw,ph]=STALK, tone=new THREE.Color(color), shade=new THREE.Color(), root=new THREE.Color(0x7c6a40);
+  if (fine) rings.push({t:1-.5/knots,wide:thick(1)*.98,shade:1});
+  rings.push({t:1,wide:thick(1),shade:1.1});
+  const around=fine ? ROUND : 5, spots: number[]=[], ways: number[]=[], places: number[]=[], shades: number[]=[], faces: number[]=[], [px,py,pw,ph]=STALK, tone=new THREE.Color(color), shade=new THREE.Color(), root=new THREE.Color(0x7c6a40);
   rings.forEach((ring,j)=>{
     const at=line.getPointAt(ring.t), along=line.getTangentAt(ring.t), right=new V().crossVectors(along,new V(0,0,1)).normalize(), front=new V().crossVectors(right,along), next=rings[j+1] ?? ring, last=rings[j-1] ?? ring;
     const slope=(next.wide-last.wide)/Math.max(.01,(next.t-last.t)*tall), bounce=ring.t*knots%2;
@@ -82,7 +86,8 @@ function plainly(shape: THREE.BufferGeometry) {
 
 /** A flower to sing through: a narrow throat, and a wide lip in five waves. It has the skin of a golden leaf. */
 export function trumpet(around=30): THREE.BufferGeometry {
-  const shape=new THREE.LatheGeometry([[.1,0],[.115,.1],[.14,.2],[.19,.3],[.29,.38],[.41,.41],[.44,.39]].map(([x,y])=>new THREE.Vector2(x!,y!)),around), at=shape.attributes.position!, uv=shape.attributes.uv!, shades: number[]=[];
+  const line=[[.1,0],[.115,.1],[.14,.2],[.19,.3],[.29,.38],[.41,.41],[.44,.39]];
+  const shape=new THREE.LatheGeometry((around>10 ? line : [line[0],line[3],line[6]]).map(one=>new THREE.Vector2(...one!)),around), at=shape.attributes.position!, uv=shape.attributes.uv!, shades: number[]=[];
   for (let i=0;i<at.count;i++) {
     const x=at.getX(i), y=at.getY(i), z=at.getZ(i), far=Math.hypot(x,z), out=rise(.15,.42,far), turn=Math.atan2(x,z), wave=Math.cos(5*turn);
     at.setXYZ(i,x*(1+.13*out*wave),y-.07*out*(1-wave),z*(1+.13*out*wave));
@@ -105,11 +110,47 @@ function seed(fine: boolean) {
   return [body,...threads];
 }
 
+/** The body of a seed, .5 m high with its tip up: ten ribs, and brown where it held on to its flower. */
+export function seedBody(): THREE.BufferGeometry {
+  const body=new THREE.LatheGeometry([[0,-.09],[.05,-.05],[.1,.03],[.115,.11],[.09,.2],[.045,.27],[.02,.33],[0,.4]].map(([x,y])=>new THREE.Vector2(x!,y!)),20), at=body.attributes.position!, shades: number[]=[];
+  for (let i=0;i<at.count;i++) {
+    const y=at.getY(i), groove=Math.cos(10*Math.atan2(at.getX(i),at.getZ(i))), rib=1+.07*groove, top=rise(.2,.3,y), deep=1+.12*groove;
+    at.setX(i,at.getX(i)*rib); at.setZ(i,at.getZ(i)*rib);
+    shades.push((2.1*(1-top)+.5*top)*deep,(1.55*(1-top)+.32*top)*deep,((.85+.3*(1-rise(-.05,.1,y)))*(1-top)+.16*top)*deep);
+  }
+  body.setAttribute("color",new THREE.Float32BufferAttribute(shades,3));
+  body.computeVertexNormals();
+  return body;
+}
+
+let loose: THREE.BufferGeometry | undefined;
+/**
+ * One that has let go, about half a meter long. Here seeds fall up, so its
+ * hairs hang below, where the air comes from. It shines, to be seen from afar.
+ */
+export function looseSeed(): THREE.Mesh {
+  if (!loose) {
+    const parts=[plainly(seedBody())], white=new THREE.Color(0xfff2d4).multiplyScalar(1.5);
+    for (let i=0;i<15;i++) {
+      const turn=i*2.4, lean=.32+.42*speck(i,2), long=.36+.12*speck(i,3), way=(part: THREE.BufferGeometry)=>part.translate(0,-.05,0).rotateY(turn);
+      const x=Math.sin(lean)*long, y=-Math.cos(lean)*long;
+      parts.push(way(blade({wide:.022,long,up:lean-Math.PI/2,arch:-.25,fold:.2,parts:[1,3],color:white}).translate(0,0,.03)));
+      // Each ends in a small star.
+      for (let k=0;k<4;k++) parts.push(blade({wide:.035,long:.1,up:.5,arch:.4,fold:.2,parts:[1,1],color:white}).rotateY(k*1.57).translate(0,y-.05,x+.03).rotateY(turn));
+    }
+    loose=mergeGeometries(parts);
+  }
+  const one=new THREE.Mesh(loose,leafy());
+  // On a phone a shadow for each costs more than it shows.
+  one.castShadow=!phone;
+  return one;
+}
+
 function grown(fine: boolean) {
   const parts: THREE.BufferGeometry[]=[], place=new THREE.Matrix4(), turned=new THREE.Quaternion();
   for (let i=0;i<5;i++) {
     const way=i*1.26, tall=1.5+.62*i, own=stem({tall,wide:.088+.006*i,way,lean:.16+.07*i*speck(i,3),color:i%2 ? 0xb4cc7c : 0x94b868,holes:2,leaves:fine ? 1+i%2 : 1,seed:i},fine);
-    const flower=[trumpet(fine ? 15 : 8)];
+    const flower=[trumpet(fine ? 2*ROUND-1 : 8)];
     if (i===4) flower.push(...seed(fine).map(one=>one.scale(1.5,1.5,1.5).translate(0,.24,0)));
     // It opens outward, and a little to the sky.
     const looks=own.along.clone().addScaledVector(new V(Math.sin(way),0,Math.cos(way)),.45).normalize(), size=own.wide/.1*.92;

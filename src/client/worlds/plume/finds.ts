@@ -3,9 +3,9 @@
 
 // Six small things that came down, and never quite landed.
 import * as THREE from "three";
-import { lump, matte, put } from "../props.ts";
+import { lump, matte, put, weld } from "../props.ts";
 
-const make=(fill: (group: THREE.Group) => void)=>()=>{ const group=new THREE.Group(); fill(group); return group; };
+const make=(fill: (group: THREE.Group) => void)=>()=>{ const group=new THREE.Group(); fill(group); return weld(group); };
 const TWO=THREE.DoubleSide;
 
 export const finds: Record<string, () => THREE.Object3D>={

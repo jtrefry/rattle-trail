@@ -44,6 +44,8 @@ export function tune(stage: Stage) {
     const bell=put(own,trumpet(),lit,mouth.x,mouth.y-.04,mouth.z);
     bell.rotation.x=.45;
     own.add(one);
+    // On a phone ten more shadows cost more than they show.
+    if (phone) own.traverse(part=>{ part.castShadow=false; });
     all.add(own);
     const rings=[0,1,2].map(()=>{ const ring=new THREE.Mesh(new THREE.RingGeometry(.9,1,40),new THREE.MeshBasicMaterial({color:0xffe08a,transparent:true,opacity:0,depthWrite:false,side:THREE.DoubleSide,blending:THREE.AdditiveBlending})); all.add(ring); return ring; });
     return {own,bell,lit,rings,mouth:own.localToWorld(mouth.clone().add(new V(0,.35,.15))),sang:-9};

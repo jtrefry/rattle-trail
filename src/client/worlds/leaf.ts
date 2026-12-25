@@ -65,8 +65,8 @@ export const smallLeaf=(long: number)=>blade({cell:GREAT,wide:long*.62,long,up:.
 
 const WIDE=1.33, LONG=4.3, MIDDLE=.55;
 /** Half of it, from the rib in the middle out to one side. Out there it hangs down a little, and its edge is never still. */
-function half(side: 1 | -1) {
-  const shape=new THREE.PlaneGeometry(1,1,9,20), at=shape.attributes.position!, uv=shape.attributes.uv!, shades=new Float32Array(3*at.count);
+function half(side: 1 | -1,fine=true) {
+  const shape=new THREE.PlaneGeometry(1,1,fine ? 9 : 3,fine ? 20 : 6), at=shape.attributes.position!, uv=shape.attributes.uv!, shades=new Float32Array(3*at.count);
   for (let i=0;i<at.count;i++) {
     const u=at.getX(i)+.5, q=at.getY(i)+.5, v=(q-MIDDLE)*2, ripple=u*u*(.05*Math.sin(q*31+side)+.028*Math.sin(q*53+2*side));
     // Between two veins it bulges up, like a quilt.
@@ -105,12 +105,22 @@ export function greatLeaf() {
   // It never opens or folds at once.
   return {object,beat,ease(lift: number) { beat(now+(lift-now)*.22); }};
 }
-/** One that came down and has stayed: its sides have curled up a little. */
+/** The same leaf for far away, with fewer folds and one rib. `lift` is how far its sides stand up, as in `beat`. */
+export function plainLeaf(lift: number): THREE.Group {
+  const one=new THREE.Group();
+  for (const side of [1,-1] as const) put(one,half(side,false).rotateZ(side*lift),leafy());
+  put(one,stalk([[0,-.15,1.9],[0,0,0],[0,-.14,-1.95],[.05,.04,-2.58]],.02,.05,{around:4,steps:7,color:RIB}),leafy());
+  return one;
+}
+/** How far the sides of one have curled up that came down and has stayed, in radians. */
+const CURLED=.36;
 export function fallenLeaf() {
-  const {object,beat}=greatLeaf();
-  beat(.36);
-  object.position.y=.2;
-  return weld(new THREE.Group().add(object));
+  const {object,beat}=greatLeaf(), far=plainLeaf(CURLED);
+  beat(CURLED);
+  object.position.y=far.position.y=.2;
+  const whole=weld(new THREE.Group().add(object));
+  whole.userData.far=weld(new THREE.Group().add(far));
+  return whole;
 }
 /** Where the hands hold it. */
 export const HOLDS=[new THREE.Vector3(.3,-.1,.06),new THREE.Vector3(-.3,-.1,.06)] as const;
