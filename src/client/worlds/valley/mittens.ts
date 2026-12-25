@@ -206,7 +206,7 @@ export const nest: Build=(at,setting)=>{
     pair[0]!.rotation.x=-.5*Math.sin(tip*Math.PI*.8);
     paid.visible=end!==null || done;
     // It is held up to the light once, turned over, and put down beside the mitten.
-    const held=end ? rise(0,1.5,end.since("payment")+1.6)*(1-rise(5.6,7.2,end.since("payment"))) : 0;
+    const held=end ? rise(0,1.5,end.since("out")-.2)*(1-rise(5.6,7.2,end.since("payment"))) : 0;
     paid.position.copy(places[0]!).add(new THREE.Vector3(.02+.03*held,.02+.36*held,-.08-.14*Math.max(out,!end && done ? 1 : 0)));
     paid.rotation.set(-1.15*held,2.6+.5*out+(end ? 1.7*held*Math.sin(end.age*1.1) : 0),0);
     paid.scale.setScalar(1.4);

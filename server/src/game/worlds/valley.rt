@@ -98,8 +98,8 @@ static MOMENTS: [Moment; 20] = [
         says: "One mitten is gone. The other is still here, and it is not empty. Inside is a shed rattle, seven rings long, polished. It is payment, and it is more than fair.",
         wobble: "one is enough. we do not have hands",
         hint: "Go back to Bear cave in the morning.",
-        scene: 14.0,
-        steps: &[step("tip", 0.3), step("out", 1.6), tells("payment", 3.4)],
+        scene: 16.0,
+        steps: &[step("tip", 0.3), step("out", 1.6), tells("payment", 5.4)],
         ..moment("ending", Kind::Ending, NEST)
     },
     Moment {
