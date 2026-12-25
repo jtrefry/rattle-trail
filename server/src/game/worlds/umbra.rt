@@ -75,7 +75,7 @@ fn breath(x: f64, now: f64) -> f64 {
 pub static WORLD: World = World {
     id: "umbra",
     name: "Umbra",
-    open: false,
+    open: true,
     ground: Area { west: X - 212.0, east: X + 560.0, north: -150.0, south: 150.0 },
     walls: Walls::Open(Site::Umbra),
     cave: false,
