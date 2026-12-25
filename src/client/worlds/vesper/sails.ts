@@ -50,6 +50,17 @@ const sailing=(shader: Parameters<THREE.Material["onBeforeCompile"]>[0])=>{
     .replace("#include <begin_vertex>","vec3 transformed=hung;");
 };
 
+/** Where the player is. */
+export const beside={value:new THREE.Vector2()};
+/** The light is so low that the shadow of a tree thirty meters off lies over everything here. Trees further off than that throw none, and the shadow of a whole leaf would come at one step. So it opens as somebody walks up, over some ten meters. */
+const opening=(shader: Parameters<THREE.Material["onBeforeCompile"]>[0])=>{
+  shader.uniforms.beside=beside;
+  shader.vertexShader="uniform vec2 beside;\n"+shader.vertexShader.replace("vec3 hung=position-tied.xyz;",`vec3 hung=position-tied.xyz;
+      #ifdef USE_INSTANCING
+        hung*=1.-smoothstep(22.,32.,distance(beside,instanceMatrix[3].xz));
+      #endif`);
+};
+
 /** What a sail is made of. It drinks light, except near its edges, where it is thin. */
 function drinking(map: THREE.Texture) {
   const leaf=cutOut(new THREE.MeshStandardMaterial({map,normalMap:surface("vesper-sail-bump"),normalScale:new THREE.Vector2(1.1,1.1),color:0xa8a4ac,roughness:.66,...EDGES}));
@@ -64,7 +75,7 @@ const canvas=()=>clad("vesper-sail-cut","sail",map=>{
   const leaf=rework(drinking(map),"sail",sailing);
   // It is drawn as one shape, and the camera goes through it.
   leaf.userData.alone=leaf.userData.airy=true;
-  leaf.userData.shadow=rework(new THREE.MeshDepthMaterial({map,alphaTest:EDGES.alphaTest,side:THREE.DoubleSide}),"sail",sailing);
+  leaf.userData.shadow=rework(new THREE.MeshDepthMaterial({map,alphaTest:EDGES.alphaTest,side:THREE.DoubleSide}),"opening-sail",shader=>{ sailing(shader); opening(shader); });
   return leaf;
 });
 
@@ -98,8 +109,8 @@ function sail(one: Sail,across: number,up: number): THREE.BufferGeometry {
 export const looseSail=(tall: number,which: number)=>sail({at:[0,-tall/2,0],tall,wide:.74*tall,which},6,6);
 
 /** Silver bark over a limb. It is darker near the ground, and the picture runs along it. */
-function silver(points: [x: number, y: number, z: number][],thick: number,thin: Parameters<typeof limb>[2],around: number,steps: number): THREE.BufferGeometry {
-  const shape=limb(points,thick,thin,around,steps), uv=shape.attributes.uv!, at=shape.attributes.position!, shades=new Float32Array(3*at.count);
+function silver(points: [x: number, y: number, z: number][],thick: number,thin: Parameters<typeof limb>[2],around: number,steps: number,knots=steps): THREE.BufferGeometry {
+  const shape=limb(points,thick,thin,around,steps,knots), uv=shape.attributes.uv!, at=shape.attributes.position!, shades=new Float32Array(3*at.count);
   let long=0;
   points.forEach((one,i)=>{ const last=points[i-1]; if (last) long+=Math.hypot(one[0]-last[0],one[1]-last[1],one[2]-last[2]); });
   for (let i=0;i<at.count;i++) {
@@ -108,9 +119,35 @@ function silver(points: [x: number, y: number, z: number][],thick: number,thin: 
     shades.fill(shade,3*i,3*i+3);
   }
   shape.setAttribute("color",new THREE.BufferAttribute(shades,3));
+  // Where it ends in a point, half of the last triangles have no width.
+  const last=steps*(around+1), all=[...shape.index!.array], end=typeof thin==="number" ? thin : thin(1);
+  if (end<.03) shape.setIndex(all.filter((_,i)=>{ const first=i-i%3; return all.slice(first,first+3).filter(one=>one>=last).length<2; }));
   return shape;
 }
 
+/** What one sees of a root from far away: its back, and both sides of it down to the ground. `line` is its middle, and `thick` how thick it is at each of those points. */
+function rootBack(line: Spot[],thick: number[],wear: number): THREE.BufferGeometry {
+  const spots: number[]=[], uv: number[]=[], shades: number[]=[], faces: number[]=[];
+  let long=0;
+  line.forEach(([x,y,z],i)=>{
+    const before=line[Math.max(0,i-1)]!, after=line[Math.min(line.length-1,i+1)]!, dx=after[0]-before[0], dz=after[2]-before[2], much=Math.hypot(dx,dz) || 1, wide=thick[i]!, first=3*i;
+    long+=Math.hypot(x-before[0],y-before[1],z-before[2]);
+    for (const side of [-1,0,1]) {
+      const up=side ? y-.35*wide : y+wide;
+      spots.push(x-side*1.05*wide*dz/much,up,z+side*1.05*wide*dx/much);
+      uv.push(.5+.5*side,long/1.7+wear);
+      shades.push(...Array<number>(3).fill((.42+.58*rise(-.1,1.1,up))*.96));
+    }
+    if (i) for (const k of [0,1]) faces.push(first-3+k,first-2+k,first+k, first-2+k,first+1+k,first+k);
+  });
+  const shape=new THREE.BufferGeometry();
+  for (const [name,values,size] of [["position",spots,3],["uv",uv,2],["color",shades,3]] as const) shape.setAttribute(name,new THREE.Float32BufferAttribute(values,size));
+  shape.setIndex(faces);
+  shape.computeVertexNormals();
+  return shape;
+}
+
+type Spot=[x: number, y: number, z: number];
 interface Tree { trunk: number; top: number; bow: number; foot: number; tall: number; wide: number; which: number }
 /** One tree, one leaf. It has put everything it has into that. */
 const TREES: Tree[]=[
@@ -125,57 +162,67 @@ const TREES: Tree[]=[
 const pointed=(thick: number)=>(along: number)=>thick*(1-along)**.8+.003;
 const snapped=(thick: number)=>(along: number)=>thick*(along<.84 ? 1-.35*along : .72*Math.max(.02,(1-along)/.16));
 
-/** `fine` is false for one that stands far away. */
-function build({trunk,top,bow,foot,tall,wide,which}: Tree,seed: number,fine: boolean): THREE.Group {
-  const tree=new THREE.Group(), wood: THREE.BufferGeometry[]=[], roll=(use: number)=>speck(use,seed*31), near=fine && !phone;
-  type Spot=[x: number, y: number, z: number];
+/**
+ * `fine` is for one that is near, and `far` for one that is not. On a phone the
+ * two trade places among the trees, where people look, so the far one has every
+ * limb and root of the near one, with fewer sides. `farther` leaves out what is
+ * thinner than a dot from there, and `shade` only throws a shadow.
+ */
+function build({trunk,top,bow,foot,tall,wide,which}: Tree,seed: number,how: "fine" | "far" | "farther" | "shade"): THREE.Group {
+  const tree=new THREE.Group(), wood: THREE.BufferGeometry[]=[], roll=(use: number)=>speck(use,seed*31), fine=how==="fine", near=fine && !phone, faint=how==="farther", twin=how==="far" && phone || faint;
   /** Where the trunk is at this height. */
   const mast=(y: number): Spot=>[-.05*Math.sin(y*.9)-.02*y,y,bow*Math.sin(Math.PI*Math.min(1,y/top)*.9)*.9];
-  // From far away nobody can see the roots, but a tree that has none looks like a pole.
-  wood.push(silver([[0,-.35,0],mast(top*.12),mast(top*.3),mast(top*.55),mast(top*.8),mast(top)],trunk,along=>trunk*((1-along)**.7+(fine ? 0 : .5*Math.max(0,1-9*along)))+.004,near ? 8 : fine ? 6 : 4,near ? 11 : fine ? 8 : 5));
+  wood.push(silver([[0,-.35,0],mast(top*.12),mast(top*.3),mast(top*.55),mast(top*.8),mast(top)],trunk,along=>trunk*((1-along)**.7+(fine || twin ? 0 : .5*Math.max(0,1-9*along)))+.004,near ? 8 : fine ? 6 : faint ? 4 : twin ? 5 : 3,near ? 11 : fine ? 10 : twin ? 6 : 4,near ? 11 : fine || twin ? 10 : 4));
   // Roots, that hold on to a planet where the wind never stops.
-  if (fine) for (let i=0;i<5;i++) {
+  if (fine || twin) for (let i=0;i<5;i++) {
     const turn=i*1.257+.5*roll(i), bend=turn+(roll(i+50)-.5)*1.5, long=(.8+.9*roll(i+9))*trunk*4.6, x=Math.sin(turn), z=Math.cos(turn);
     const from=mast(trunk*3.2);
+    if (twin) {
+      wood.push(rootBack([[trunk*.7*x,trunk*1.75,from[2]+trunk*.7*z],[long*.5*x,.22*trunk,long*.5*z],[long*(.4*x+.6*Math.sin(bend)),-.12,long*(.4*z+.6*Math.cos(bend))]],[trunk*.52,trunk*.34,.02],trunk*18));
+      continue;
+    }
     wood.push(silver([[from[0]+.05*trunk*x,from[1],from[2]+.05*trunk*z],[trunk*1.15*x,trunk*1.05,trunk*1.15*z],[long*.55*x,.1*trunk,long*.55*z],[long*(.4*x+.6*Math.sin(bend)),-.12,long*(.4*z+.6*Math.cos(bend))]],trunk*.6,.02,near ? 5 : 4,near ? 5 : 3));
   }
   // On the dark side of the bark, and not in it.
   const leaf: Sail={at:[1.25*trunk,foot,mast(foot+.4*tall)[2]],tall,wide,which}, [x,y,z]=leaf.at;
   // The stalk of the leaf.
   const low=mast(y-.7);
-  wood.push(silver([low,[(low[0]+x)/2+.06,y-.4,(low[2]+z)/2],[x-.02,y+.04,z],[x-.03,y+.22*tall,z]],trunk*.42,pointed(trunk*.42),fine ? 5 : 3,fine ? 6 : 3));
+  if (how!=="shade") wood.push(silver([low,[(low[0]+x)/2+.06,y-.4,(low[2]+z)/2],[x-.02,y+.04,z],[x-.03,y+.22*tall,z]],trunk*.42,pointed(trunk*.42),fine ? 5 : 3,fine ? 6 : 3,twin ? 6 : undefined));
   /** Just in front of the leaf, on the sunny side of it, where it leans on whatever is there. */
   const against=(up: number,out: number): Spot=>[x+cup(leaf,up,out)-.09,y+tall*up,z+out];
-  const pairs=near ? 7 : fine ? 4 : 3;
+  const pairs=near ? 7 : fine || twin ? 4 : 2;
   for (let i=0;i<pairs;i++) for (const side of [-1,1]) {
     const start=.03+.72*(i+.75*roll(i*7+side+3))/pairs, end=Math.min(.95,start+.17+.12*roll(i+side*3+40)), out=side*.45*wide*broad(end)*(.8+.25*roll(i*5+side+70));
     // It sets out sideways, and then remembers where the light is.
     const from=mast(y+tall*start), tip=against(end,out), half=against(start*.6+end*.4,.52*out), mid: Spot=[half[0]-.1-.22*roll(i+side*11+90),half[1]-.12,half[2]], thick=trunk*(.33-.16*i/pairs);
-    const gone=fine && roll(i*3+side+130)>.86;
-    wood.push(silver(gone ? [from,mid,[(mid[0]+tip[0])/2,(mid[1]+tip[1])/2-.05,(mid[2]+tip[2])/2]] : [from,mid,tip],thick,(gone ? snapped : pointed)(thick),near ? 5 : 3,near ? 6 : fine ? 4 : 2));
-    if (!fine || gone) continue;
+    const gone=(fine || twin) && roll(i*3+side+130)>.86;
+    wood.push(silver(gone ? [from,mid,[(mid[0]+tip[0])/2,(mid[1]+tip[1])/2-.05,(mid[2]+tip[2])/2]] : [from,mid,tip],thick,(gone ? snapped : pointed)(thick),near ? 5 : 3,near ? 6 : fine ? 4 : 2,near ? 6 : fine || twin ? 4 : 2));
+    if (!fine && !twin || faint || gone) continue;
     // Twigs, most of them bare for ever.
     const twig=(share: number,climb: number,long: number)=>{
       const a: Spot=[mid[0]+(tip[0]-mid[0])*share,mid[1]+(tip[1]-mid[1])*share,mid[2]+(tip[2]-mid[2])*share];
-      wood.push(silver([a,[a[0]-.2*long,a[1]+climb*.5,a[2]+side*long*.6],[a[0]-.16*long,a[1]+climb*1.2,a[2]+side*long*.85]],thick*.34,pointed(thick*.34),3,near ? 3 : 2));
+      wood.push(silver([a,[a[0]-.2*long,a[1]+climb*.5,a[2]+side*long*.6],[a[0]-.16*long,a[1]+climb*1.2,a[2]+side*long*.85]],thick*.34,pointed(thick*.34),3,near ? 3 : fine ? 2 : 1,near ? 3 : 2));
     };
     twig(.02,.16*tall*(.7+.6*roll(i+side+160)),.09*wide);
     if (near && i%2) twig(.38,-.05*tall,.12*wide);
   }
   // Branches that lost what they had, low down, some of them to the wind.
-  if (fine) for (let i=0;i<3;i++) {
+  if (fine || twin && !faint) for (let i=0;i<3;i++) {
     const at=top*(.09+.06*i+.04*roll(i+20)), side=i%2 ? 1 : -1, from=mast(at), long=.6+.8*roll(i+30), thick=trunk*.26, lost=roll(i+33)>.45;
-    wood.push(silver([from,[from[0]-.25*long,at+.1,from[2]+side*.5*long],[from[0]-.3*long,at+.1+.45*long,from[2]+side*.9*long]],thick,(lost ? snapped : pointed)(thick),near ? 5 : 3,near ? 7 : 4));
+    wood.push(silver([from,[from[0]-.25*long,at+.1,from[2]+side*.5*long],[from[0]-.3*long,at+.1+.45*long,from[2]+side*.9*long]],thick,(lost ? snapped : pointed)(thick),near ? 5 : 3,near ? 7 : fine ? 4 : 2,near ? 7 : 4));
   }
   put(tree,mergeGeometries(wood),bark("vesper-bark",{roughness:.7,parts:true}));
-  put(tree,sail(leaf,near ? 10 : fine ? 6 : 4,near ? 12 : fine ? 7 : 5),canvas());
+  put(tree,sail(leaf,near ? 10 : fine ? 6 : how==="shade" ? 2 : 4,near ? 12 : fine ? 7 : how==="shade" ? 4 : 5),canvas());
   return tree;
 }
 
 export const sailTree=(seed: number): Model=>()=>{
-  const one=TREES[seed-1]!, tree=build(one,seed,true);
+  const one=TREES[seed-1]!, tree=build(one,seed,"fine");
   // They all look at the sun, and no two of them quite agree where it is.
   tree.userData.fixed=.16;
-  tree.userData.far=build(one,seed,false);
+  tree.userData.far=build(one,seed,"far");
+  tree.userData.casts=build(one,seed,"shade");
+  tree.userData.shadeTo=27;
+  if (phone) Object.assign(tree.userData,{plainFrom:22,farther:build(one,seed,"farther"),faintFrom:40});
   return tree;
 };

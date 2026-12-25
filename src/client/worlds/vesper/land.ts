@@ -15,6 +15,14 @@ import { crystal, foliage, limb, lump, matte, painted, put, rock } from "../prop
 import type { Cut, Through } from "../thin.ts";
 
 const model=(fill: (group: THREE.Group)=>void): Model=>()=>{ const group=new THREE.Group(); fill(group); return group; };
+/** One that is simpler far away, but has the same parts there, so that nobody sees where the two trade places. */
+const nearAndFar=(fill: (group: THREE.Group,fine: boolean)=>void): Model=>()=>{
+  const one=new THREE.Group(), far=new THREE.Group();
+  fill(one,true);
+  fill(far,false);
+  Object.assign(one.userData,{far},phone && {plainFrom:26});
+  return one;
+};
 const small=(shape: THREE.BufferGeometry): Model=>()=>new THREE.Group().add(new THREE.Mesh(shape,painted()));
 
 /** An animal like a sheet of paper, on a string that it made itself. */
@@ -45,11 +53,10 @@ export const kite: Model=()=>{
 
 const skin=()=>stony("vesper-rock",{size:2.2,deep:1.2});
 /** Stones wear a picture, so what they bring themselves is only a tint. */
-export const stone=(seed: number): Model=>model(one=>{
-  put(one,rock(.9,seed*4,{color:0xe8dcd8,top:0xffffff,cut:.65,detail:4}),skin(),0,.25,0).scale.y=.6+.12*seed;
-  put(one,rock(.3,seed+30,{color:0xc8bcb8,top:0xffffff,detail:2}),skin(),-.95,.08,.4);
-  put(one,rock(.17,seed+44,{color:0xb8aca8,top:0xffffff,detail:1}),skin(),.72,.03,-.75);
-  one.userData.far=new THREE.Group().add(new THREE.Mesh(rock(.9,seed*4,{color:0xe8dcd8,top:0xffffff,cut:.65,detail:2}).scale(1,.6+.12*seed,1).translate(0,.25,0),skin()));
+export const stone=(seed: number): Model=>nearAndFar((one,fine)=>{
+  put(one,rock(.9,seed*4,{color:0xe8dcd8,top:0xffffff,cut:.65,detail:fine ? 4 : 2}),skin(),0,.25,0).scale.y=.6+.12*seed;
+  put(one,rock(.3,seed+30,{color:0xc8bcb8,top:0xffffff,detail:fine ? 2 : 1}),skin(),-.95,.08,.4);
+  put(one,rock(.17,seed+44,{color:0xb8aca8,top:0xffffff,detail:fine ? 1 : 0}),skin(),.72,.03,-.75);
 });
 
 /** Somebody cut it square, stood it on end, and then could not think of anything to write. */
@@ -70,14 +77,12 @@ export const blankStone: Model=model(one=>{
 });
 
 const BEDS=[0xffb090,0xc88068,0xffd0a8,0xd89078,0xffe0c0];
-export const redRock=(seed: number): Model=>model(one=>{
+export const redRock=(seed: number): Model=>nearAndFar((one,fine)=>{
   // Fins, tables, and one that is nearly an arch.
   const [wide,high,deep]=([[1,1.5,.85],[1.5,.75,1.1],[.6,2.3,.9],[1.1,1.2,1.3]] as const)[seed-1]!, look=()=>stony("vesper-rock",{size:2.6,color:0xffb48c,deep:1.3});
-  const body=(detail: number)=>rock(1.1,seed*5+1,{color:0xffc0a0,top:0xffe8d0,layers:BEDS,thick:.3,cut:.75,detail}).scale(wide,high,deep).translate(0,.55*high,0);
-  put(one,body(4),look());
-  put(one,rock(.5,seed*5+2,{color:0xe0a890,top:0xffe0c8,cut:.7,detail:2}),look(),1.05*wide,.15,.4);
-  put(one,rock(.26,seed*5+3,{color:0xd8a088,top:0xffd8c0,detail:1}),look(),-.9*wide,.06,-.7);
-  one.userData.far=new THREE.Group().add(new THREE.Mesh(body(2),look()));
+  put(one,rock(1.1,seed*5+1,{color:0xffc0a0,top:0xffe8d0,layers:BEDS,thick:.3,cut:.75,detail:fine ? 4 : 2}).scale(wide,high,deep).translate(0,.55*high,0),look());
+  put(one,rock(.5,seed*5+2,{color:0xe0a890,top:0xffe0c8,cut:.7,detail:fine ? 2 : 1}),look(),1.05*wide,.15,.4);
+  put(one,rock(.26,seed*5+3,{color:0xd8a088,top:0xffd8c0,detail:fine ? 1 : 0}),look(),-.9*wide,.06,-.7);
 });
 
 const frozen=()=>painted({roughness:.14,emissive:0x16324e,emissiveIntensity:.6});

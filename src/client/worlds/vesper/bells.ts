@@ -96,10 +96,10 @@ const ferns=()=>clad("vesper-plants-cut","bell",map=>letThrough(cutOut(new THREE
 /** One plant: dark fronds, a short stalk, and the bell on it. */
 function bell(radius: number,seed: number,material: THREE.Material,fine: boolean) {
   const one=new THREE.Group(), high=radius*.62, at=PLANTS.fern, tall=radius*1.1;
-  const foot=put(one,sheets({at,tall,wide:2*tall*at[2]/at[3],sheets:fine ? 3 : 2}),ferns());
+  const foot=put(one,sheets({at,tall,wide:2*tall*at[2]/at[3],sheets:fine || phone ? 3 : 2}),ferns());
   foot.rotation.y=seed;
   foot.castShadow=fine;
-  if (fine) put(one,tinted(limb([[0,-.03,0],[.05*radius,high*.5,0],[0,high+.06*radius,0]],radius*.1,along=>radius*(.1+.17*along**3),7,5),0x6b3a3c),painted({roughness:.7}));
+  put(one,tinted(limb([[0,-.03,0],[.05*radius,high*.5,0],[0,high+.06*radius,0]],radius*.1,along=>radius*(.1+.17*along**3),fine ? 7 : 3,fine ? 5 : 3),0x6b3a3c),painted({roughness:.7}));
   const glass=put(one,skin(fine ? phone ? 12 : 18 : 8,fine ? phone ? 7 : 12 : 5),material,0,high,0);
   glass.scale.setScalar(2*radius);
   glass.castShadow=glass.receiveShadow=false;
@@ -119,6 +119,7 @@ export function wildBell() {
   shared=glassy();
   const one=bell(.26,3,shared,true);
   one.userData.far=bell(.26,3,shared,false);
+  if (phone) one.userData.plainFrom=26;
   return one;
 }
 

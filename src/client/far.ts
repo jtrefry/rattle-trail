@@ -156,6 +156,12 @@ interface Crowd {
   /** The simpler ones, for those that are far away, and for the shadows of those that are near. */
   plain: Part[];
   casts: Part[];
+  /** From this far away on the simpler ones are drawn, whatever its size. If it is not set, that is PLAIN, or nearer for a small one. And from where on the simplest are, if it has any. */
+  plainFrom: number | undefined;
+  faint: Part[];
+  faintFrom: number;
+  /** All that are this near throw a shadow, also the simpler ones. If it is not set, those do not. */
+  shadeTo: number | undefined;
   reach: number;
   /** From this far away it is too small to see, if it is of its usual size. */
   small: number;
@@ -292,20 +298,24 @@ function buildWorld(realm: Realm,painter: Painter,lights: Lights,sound: Sound,st
     if (placedAt && placedFor===reach && Math.hypot(at.x-placedAt.x,at.z-placedAt.z)<STEP) return;
     placedAt={x:at.x,z:at.z}; placedFor=reach;
     for (const one of crowds) {
-      const {at: spots,plain,reach: own,small,facing}=one, spread: Bands=[[],[],[]];
+      const {at: spots,plain,plainFrom,faint,faintFrom,shadeTo,reach: own,small,facing}=one, spread: Bands=[[],[],[],[]], casting: Placed[]=[];
       for (const spot of spots) {
         const x=nearest(spot[0],at.x), away=Math.hypot(x-at.x,spot[1]-at.z), edge=away-own*spot[3]-STEP;
-        if (edge<=reach && away<small*spot[3]) spread[plain.length && away>PLAIN*Math.min(1,spot[3]) ? 2 : edge<SHADE ? 0 : 1].push([x,...spot]);
+        if (edge>reach || away>=small*spot[3]) continue;
+        const band=faint.length && away>faintFrom ? 3 : plain.length && away>(plainFrom ?? PLAIN*Math.min(1,spot[3])) ? 2 : edge<SHADE ? 0 : 1, here: Placed=[x,...spot];
+        spread[band].push(here);
+        if (shadeTo===undefined ? !band : edge<shadeTo) casting.push(here);
       }
-      const [near,rest,far]=spread;
+      const [near,rest,far,farther]=spread;
       // Those that cast a shadow come first.
-      one.near=near.length;
+      one.near=casting.length;
       fill(one.parts,[...near,...rest],near.length,spots.length>3,facing);
       fill(plain,far,0,spots.length>3,facing);
-      fill(one.casts,near,near.length,false,facing);
+      fill(faint,farther,0,spots.length>3,facing);
+      fill(one.casts,casting,casting.length,false,facing);
     }
   }
-  type Bands=[near: Placed[], rest: Placed[], far: Placed[]];
+  type Bands=[near: Placed[], rest: Placed[], far: Placed[], farther: Placed[]];
   /** Where it is seen, and then what the server said about it. */
   type Placed=[x: number, ...Crowd["at"][number]];
   function fill(parts: Part[],spots: Placed[],near: number,tinted: boolean,facing: Crowd["facing"]) {
@@ -488,10 +498,10 @@ export const glowing=(away: number,heard: boolean,time: number)=>
 const room=(box: THREE.Box3)=>box.isEmpty() ? {tall:1.7,wide:1} : {tall:Math.max(.25,box.max.y),wide:Math.max(.25,(box.max.x-box.min.x+box.max.z-box.min.z)/2)};
 
 function crowd(kind: string,at: Crowd["at"],model: Model,parent: THREE.Object3D): Crowd {
-  const whole=weld(model()), {far,fixed}=whole.userData as { far?: THREE.Object3D; fixed?: boolean | number };
+  const whole=weld(model()), {far,farther,casts=far,plainFrom,faintFrom=Infinity,shadeTo,fixed}=whole.userData as { far?: THREE.Object3D; farther?: THREE.Object3D; casts?: THREE.Object3D; plainFrom?: number; faintFrom?: number; shadeTo?: number; fixed?: boolean | number };
   whole.updateMatrixWorld(true);
   const box=new THREE.Box3().setFromObject(whole);
-  const one: Crowd={at,kind,...room(box),parts:[],plain:[],casts:[],near:0,foot:footing(whole),facing:fixed===undefined ? turn=>turn : turn=>Number(fixed===true ? 0 : fixed)*(turn/Math.PI-1),reach:box.isEmpty() ? 0 : Math.max(-box.min.x,box.max.x,-box.min.z,box.max.z),small:TINY*box.getSize(new THREE.Vector3()).length()};
+  const one: Crowd={at,kind,...room(box),parts:[],plain:[],casts:[],faint:[],plainFrom,faintFrom,shadeTo,near:0,foot:footing(whole),facing:fixed===undefined ? turn=>turn : turn=>Number(fixed===true ? 0 : fixed)*(turn/Math.PI-1),reach:box.isEmpty() ? 0 : Math.max(-box.min.x,box.max.x,-box.min.z,box.max.z),small:TINY*box.getSize(new THREE.Vector3()).length()};
   const many=(meshes: THREE.Object3D[],into: Part[])=>{
     for (const mesh of meshes as THREE.Mesh<THREE.BufferGeometry, THREE.Material>[]) {
       const herded=new THREE.InstancedMesh(mesh.geometry,mesh.material,Math.max(1,at.length)), {airy,shadow}=mesh.material.userData as { airy?: boolean; shadow?: THREE.Material };
@@ -514,7 +524,9 @@ function crowd(kind: string,at: Crowd["at"],model: Model,parent: THREE.Object3D)
     }
   };
   many(whole.children,one.parts);
-  if (far) { const simple=weld(far).children; many(simple,one.plain); many(simple,one.casts); }
+  if (far) many(weld(far).children,one.plain);
+  if (farther) many(weld(farther).children,one.faint);
+  if (casts) many(weld(casts).children,one.casts);
   return one;
 }
 

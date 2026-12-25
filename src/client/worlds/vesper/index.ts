@@ -17,7 +17,7 @@ import { finds } from "./finds.ts";
 import { blankStone, cover, ice, iceTree, kite, redRock, stone } from "./land.ts";
 import { faceOf, light, lightHigh, starry, sunny, sunWay } from "./light.ts";
 import { embers, pacer, shadeling } from "./life.ts";
-import { pose, sailTree } from "./sails.ts";
+import { beside, pose, sailTree } from "./sails.ts";
 import { dent, FINE, polish, seated, seats } from "./seats.ts";
 
 /** The server's middle of Vesper. */
@@ -237,6 +237,7 @@ function build(stage: Stage) {
     lakeLight.sunAt.value.copy(disc.position).normalize();
     lakeLight.strength.value=rise(-130,-20,meters);
     pose.value.set(.9*lightHigh(meters),1-rise(-120,-25,meters));
+    beside.value.set(now.focus.x,now.focus.z);
     lake.flow(now.time);
     drifting(now.time);
     small(now,faceOf(meters),rise(-70,30,meters));
