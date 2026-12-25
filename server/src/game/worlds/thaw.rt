@@ -230,11 +230,12 @@ static MOMENTS: [Moment; 21] = [
         when: &[When::Hiker],
         says: "A brass bell, bigger than you are, and hung very carefully at snake height. The card says: IF I OVERSLEEP, RING THIS. LAST MINUTE OF WINTER. NOT BEFORE. I AM NOT GOOD IN THE MORNING.",
         hint: "Something brass stands beside the Long Mound.",
+        range: 5.0,
         ..moment("bell", Kind::Story, BELL)
     },
     Moment {
         act: "Ring the bell",
-        range: 4.0,
+        range: 5.0,
         when: &[When::Hiker, When::After("bell"), When::After("long-bed"), minutes(BREAK - 1.0, BREAK)],
         says: "The Long Mound opens one eye. Then the snow slides off fifteen meters of rattlesnake, who looks at the sun, and at you, and at forty thousand springs that came without it. It is mortified. It asks if the update has finished. Then it rattles, once, properly, and the whole lake breaks from end to end. Everybody up.",
         wobble: "nobody tell it how long",
@@ -286,7 +287,7 @@ static MOMENTS: [Moment; 21] = [
     Moment {
         act: "Look into the ice",
         says: "Two straight tracks, as if from small wheels, side by side in this year's snow. And here they are again, in the oldest ice, under ten thousand winters. They are the same two tracks. One wheel has the same nick in it.",
-        ..moment("tracks", Kind::Trace, at(-292.0, -52.0))
+        ..moment("tracks", Kind::Trace, at(-287.5, -42.0))
     },
     // The living things.
     Moment {
@@ -376,8 +377,7 @@ pub fn things() -> Vec<Thing> {
         thing("long-bed", at(292.0, 66.0), 0.0),
         thing("log", at(-284.0, -28.0), 0.0),
         thing("oldest-ice", at(-291.0, -42.0), 0.0),
-        thing("old-tracks", at(-292.0, -52.0), 0.0),
-        thing("new-tracks", at(-262.0, -30.0), 0.0),
+        thing("old-tracks", at(-287.5, -42.0), 0.0),
         thing("spring", SPRING, 0.0),
         thing("alarm", at(408.0, -18.0), 0.6),
         thing("relay-rock", at(84.0, -22.0), 1.0),
@@ -394,7 +394,7 @@ pub fn things() -> Vec<Thing> {
     grow(31, "larch", 150, Area::around(at(-60.0, 0.0), 250.0, 150.0), 0.4, (0.7, 1.4));
     grow(32, "larch", 120, Area::around(at(320.0, 0.0), 130.0, 150.0), 0.4, (0.7, 1.5));
     grow(33, "boulder", 130, Area::around(at(60.0, 0.0), 420.0, 180.0), 0.8, (0.5, 1.6));
-    grow(34, "giant-flower", 420, Area::around(at(70.0, 0.0), 410.0, 120.0), 0.0, (0.7, 1.2));
+    grow(34, "giant-flower", 620, Area::around(at(70.0, 0.0), 410.0, 120.0), 0.0, (0.7, 1.2));
     grow(35, "flowers", 1500, Area::around(at(70.0, 0.0), 420.0, 110.0), 0.0, (0.7, 1.5));
     grow(36, "flowers", 260, Area::around(at(50.0, 10.0), 60.0, 40.0), 0.0, (0.7, 1.3));
     grow(37, "seedhead", 420, Area::around(at(60.0, 0.0), 420.0, 100.0), 0.0, (0.7, 1.4));
@@ -474,7 +474,7 @@ fn creep(now: f64) -> f64 {
 }
 
 fn mound(crept: f64) -> Pt {
-    at(432.0 - 13.0 * crept, -42.0 + 16.0 * crept)
+    at(427.0 - 9.0 * crept, -36.0 + 10.0 * crept)
 }
 
 pub fn creature(which: usize, now: f64) -> Pt {
