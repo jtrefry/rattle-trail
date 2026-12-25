@@ -11,6 +11,7 @@
 
 import type { ShaderMaterial } from "three";
 import { TONGUE } from "./mouth.ts";
+import { SHADE } from "./shade.ts";
 
 const ROWS = 96, TURN = .174;
 // The lowest row of scales on each side. Its scales lie over the ends of the
@@ -226,6 +227,7 @@ export function setScales(material: ShaderMaterial, { neck, long, half, line, fi
     rows[i * 3 + 1] = along;
   }
   material.uniforms.uRows = { value: rows };
+  material.uniforms.uShade = { value: 0 };
   material.uniforms.uFang = { value: fangs };
   material.uniforms.uRowsAt = { value: [neck, first, step, long] };
   const { sizes, starts, near, unit, middle, apart, gold } = rattle;
@@ -238,11 +240,11 @@ export function setScales(material: ShaderMaterial, { neck, long, half, line, fi
     material.fragmentShader = material.fragmentShader.replace(at, () => text);
   };
   put("    // surf.w < 0: lower relief", SCALES + "    // surf.w < 0: lower relief");
-  put("  } else if (mat < 7.5) {", "    }\n  } else if (mat < 7.5) {");
+  put("  } else if (mat < 7.5) {", "    }\n    if (vPat.a >= 0.0) alb = shaded(alb);\n  } else if (mat < 7.5) {");
   put("    // mouth: wet, pink-red mucosa", "    if (uRowsAt.w > 0.0) {" + MOUTH + "    } else {\n    // mouth: wet, pink-red mucosa");
   put("  } else if (mat < 4.5) {", "    }\n  } else if (mat < 4.5) {");
   put("    // keratin (hoof, horn, beak, claw)", HORN + "    // keratin (hoof, horn, beak, claw)");
   put("  } else if (mat < 6.5) {", "    }\n  } else if (mat < 6.5) {");
-  put("void main() {", NAMES + "void main() {");
+  put("void main() {", NAMES + SHADE + "void main() {");
   material.needsUpdate = true;
 }

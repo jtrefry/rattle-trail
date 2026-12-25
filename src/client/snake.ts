@@ -11,12 +11,13 @@ import { followCrawl, advanceSnakeRig, catchUp } from "./motion.ts";
 import { paintSnakeSkin, raiseTongue, youthOf } from "./snake-skin.ts";
 import { createAnimal, setWorkerFactory } from "procedural-animals";
 import type { CreateAnimalOptions } from "procedural-animals";
-import type { TrailAnimal } from "./animal.ts";
+import type { SkinnedPart, TrailAnimal } from "./animal.ts";
 import type { SnakeSeen } from "./api.ts";
 import type { Crawler } from "./motion.ts";
 import type { Traits } from "./snake-skin.ts";
 import { trailTime } from "./clock.ts";
 import { ringCount } from "../snake-model/rattle.ts";
+import { setShade } from "../snake-model/shade.ts";
 
 const animalWorkerPolicy = window.trustedTypes && window.trustedTypes.createPolicy
   ? window.trustedTypes.createPolicy("rattle-animal", {
@@ -109,6 +110,11 @@ export async function createTrailSnake(look: Traits & { stance?: string; size?: 
   return animal;
 }
 
+/** Shows a snake paler or darker than it is at home, from -1 to 1. */
+export function shadeSnake(animal: TrailAnimal, shade: number) {
+  animal.object.traverse(part => { if (part.name === "base") setShade((part as SkinnedPart).material, shade); });
+}
+
 /** A snake that is drawn. `animal` is missing until it is built. */
 export interface SnakeActor extends Partial<Crawler> {
   animal?: TrailAnimal | null;
@@ -121,14 +127,22 @@ export interface SnakeActor extends Partial<Crawler> {
   strikeId?: number;
   /** Seconds the drawn snake has been far from its real place. */
   astray?: number;
+  /** The shade it is drawn in. The trail says a new one every few seconds. */
+  shade?: number;
 }
 
 /** What a snake is doing. */
-export type SnakePose = Pick<SnakeSeen, "facingX" | "facingZ" | "jumping" | "jumpUntil"> & Partial<Pick<SnakeSeen, "stance" | "rattled">>;
+export type SnakePose = Pick<SnakeSeen, "facingX" | "facingZ" | "jumping" | "jumpUntil"> & Partial<Pick<SnakeSeen, "stance" | "rattled" | "shade">>;
 
 export function poseTrailSnake(actor: SnakeActor, person: SnakePose, dt: number) {
   const animal = actor.animal;
   if (!animal) return;
+  const shade = person.shade ?? 0;
+  if (actor.shade !== shade) {
+    const near = actor.shade === undefined || Math.abs(shade-actor.shade) < .002;
+    actor.shade = near ? shade : actor.shade!+(shade-actor.shade!)*(1-Math.exp(-dt/2));
+    shadeSnake(animal,actor.shade);
+  }
   const striking=person.jumping && person.jumpUntil>trailTime();
   followCrawl(actor as Crawler,dt,false);
   const x = actor.crawlX!;
