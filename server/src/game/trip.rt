@@ -10,7 +10,7 @@
 use json::{FromJson, Schema, ToJson};
 
 use super::goods::find_by;
-use super::land::HARSH;
+use super::land::{Kit, HARSH};
 use super::legend::pay;
 use super::out::{array, Out};
 use super::pack::{ingredient_by, tonic_by};
@@ -134,13 +134,9 @@ impl Trip {
 }
 
 impl Player {
-    /// What the air is like for this player, given what they packed.
-    fn feels(&self, air: Air) -> Air {
-        match air {
-            Air::Hot if self.run.packed("canteen") => Air::Fair,
-            Air::Cold if self.run.packed("coat") => Air::Fair,
-            other => other,
-        }
+    /// What this player packed against bad air.
+    fn kit(&self) -> Kit {
+        Kit { canteen: self.run.packed("canteen"), coat: self.run.packed("coat") }
     }
 }
 
@@ -226,8 +222,8 @@ impl Game {
         }
         let at = player.b.at;
         let hiker = player.hiker();
-        let ready = player.run.packed("canteen") && player.run.packed("coat");
-        let felt = world.site().map_or(Air::Fair, |site| player.feels(site.air(at, Some(now))));
+        let kit = player.kit();
+        let felt = world.site().map_or(Air::Fair, |site| kit.feels(site.air(at, Some(now))));
         let haven = world.haven(at);
         let finished = player.finished;
         let Some(trip) = player.trip.as_mut() else { return };
@@ -255,7 +251,7 @@ impl Game {
                     drank = true;
                 }
             }
-            let need = site.land().home(at, ready);
+            let need = site.land().home(at, kit);
             trip.home = need * if trip.ails.is_empty() { 1.0 } else { AILING } * 1.04 + 2.0;
         }
         let out = trip.air <= 0.0;
@@ -469,7 +465,7 @@ impl Game {
             gauge.num("tank", TANK);
             let ails: Vec<String> = trip.ails.iter().map(|(ail, _)| (*ail).to_owned()).collect();
             gauge.raw("ails", &super::out::strings(&ails));
-            let harsh = match player.feels(site.air(at, Some(self.now))) {
+            let harsh = match player.kit().feels(site.air(at, Some(self.now))) {
                 Air::Hot => "hot",
                 Air::Cold => "cold",
                 Air::Foul => "foul",
@@ -569,9 +565,11 @@ impl Player {
 mod tests {
     use super::*;
     use crate::game::store::Store;
+    use crate::game::ground::Role;
     use crate::game::trail::Known;
     use crate::game::util::Rng;
     use crate::game::worlds::valley::RING;
+    use crate::game::worlds::{Far, Site};
 
     /// A practice game with one hiker, already through the ring to the empty
     /// world. Nothing here names anything outside that world's own file.
@@ -639,10 +637,96 @@ mod tests {
         for (x, z) in [(3150.0, 0.0), (3100.0, 40.0), (2850.0, -60.0), (3050.0, 90.0)] {
             // Off the trail at a walk is 3.4 meters a second.
             let away = dist(pt(x, z), pt(3000.0, 0.0));
-            assert!(land.home(pt(x, z), true) >= away / 5.5, "{x} {z}");
-            assert!(land.home(pt(x, z), false) >= land.home(pt(x, z), true) - 0.01);
+            assert!(land.home(pt(x, z), WARM) >= away / 5.5, "{x} {z}");
+            assert!(land.home(pt(x, z), BARE) >= land.home(pt(x, z), WARM) - 0.01);
         }
-        assert!(land.home(pt(3050.0, 90.0), false) > land.home(pt(3050.0, 90.0), true) * 1.2);
+        assert!(land.home(pt(3050.0, 90.0), BARE) > land.home(pt(3050.0, 90.0), WARM) * 1.2);
+        // Nothing in a pack helps with foul air.
+        assert_eq!(WARM.feels(Air::Foul), Air::Foul);
+    }
+
+    const BARE: Kit = Kit { canteen: false, coat: false };
+    const WARM: Kit = Kit { canteen: true, coat: true };
+
+    /// Every far world, with what it knows about its ground.
+    fn far_worlds() -> impl Iterator<Item = (&'static World, &'static Far, Site)> {
+        super::super::worlds::WORLDS.into_iter().filter_map(|world| Some((world, world.far?, world.site()?)))
+    }
+
+    #[test]
+    fn no_world_is_ever_worse_than_it_says() {
+        let rank = |air: Air| match air {
+            Air::Shut => 2,
+            Air::Fair => 0,
+            _ => 1,
+        };
+        for (world, _, site) in far_worlds() {
+            let ground = world.ground;
+            for i in 0..1200 {
+                let share = |k: f64| (f64::from(i) * k).fract();
+                let at = pt(
+                    ground.west + share(0.618034) * (ground.east - ground.west),
+                    ground.north + share(0.754878) * (ground.south - ground.north),
+                );
+                let worst = site.air(at, None);
+                for hour in 0..40 {
+                    let now = site.air(at, Some(1.7e12 + world.year * f64::from(hour) / 40.0));
+                    assert!(rank(now) <= rank(worst), "{} at {at:?}: {now:?} and not {worst:?}", world.id);
+                    // A coat is no help if it was hot after all.
+                    assert!(now == Air::Fair || worst == Air::Shut || now == worst, "{} at {at:?}", world.id);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn nothing_out_there_is_taken_for_the_valley() {
+        use crate::game::worlds::valley::{cabin_zone, gate_refuge, in_water, is_finish, near_climb};
+        for (world, _, _) in far_worlds() {
+            let ground = world.ground;
+            for i in 0..4000 {
+                let share = |k: f64| (f64::from(i) * k).fract();
+                let at = pt(
+                    ground.west + share(0.618034) * (ground.east - ground.west),
+                    ground.north + share(0.754878) * (ground.south - ground.north),
+                );
+                let valley = is_finish(at) || gate_refuge(at) || cabin_zone(at).is_some() || near_climb(at) || in_water(at);
+                assert!(!valley, "{} at {at:?}", world.id);
+            }
+        }
+    }
+
+    #[test]
+    fn a_walk_out_there_is_no_part_of_a_crossing() {
+        let mut game = gray();
+        let before = game.player(1).unwrap().furthest;
+        game.player_mut(1).unwrap().role = Role::Snake;
+        walk(&mut game, 3050.0, 0.0, 5);
+        game.player_mut(1).unwrap().note_progress();
+        let player = game.player(1).unwrap();
+        assert!(player.furthest == before && player.crawled < 200.0 && !player.finished);
+    }
+
+    #[test]
+    fn there_is_a_way_home_from_everywhere_worth_going() {
+        for (world, far, site) in far_worlds() {
+            let land = site.land();
+            let rings = world.rings.iter().map(|ring| ring.at);
+            let spots = far.places.iter().map(|place| place.at).chain(far.sources.iter().copied()).chain(rings);
+            for at in spots.chain(far.glints.iter().map(|(_, at)| *at)).chain(far.dens.iter().map(|den| den.at)) {
+                assert!(world.holds(at), "{} at {at:?}", world.id);
+                assert!(land.home(at, BARE).is_finite(), "{}: no way home from {at:?}", world.id);
+            }
+            for den in far.dens {
+                assert!(!world.haven(den.at), "{}: a snake at the camp", world.id);
+            }
+            for (which, creature) in far.creatures.iter().enumerate() {
+                for hour in 0..200 {
+                    let at = site.creature(which, 1.7e12 + world.year * f64::from(hour) / 200.0);
+                    assert!(world.holds(at), "{}: {} left", world.id, creature.id);
+                }
+            }
+        }
     }
 
     #[test]

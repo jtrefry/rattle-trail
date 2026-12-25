@@ -538,6 +538,7 @@ dialog>.close~h2,dialog>.close~small,dialog>.close~.folio { padding-right:44px }
 #gauge.near { border-color:var(--gold) } #gauge.near #gauge-air { background:var(--gold) } #gauge.near #gauge-words { color:var(--gold) }
 #gauge.short { border-color:#ff7a5a; background:#3d1410ee } #gauge.short #gauge-air { background:#ff7a5a } #gauge.short #gauge-words { color:#ffb09a }
 @media(max-width:1424px) { #gauge { top:76px } }
+@media(min-width:801px) and (max-width:1180px) { #gauge { top:132px } }
 @media(max-width:800px) { #gauge { padding:7px 10px } #gauge-bar { height:10px } #play:has(#gauge:not([hidden])) #stats { margin-top:calc(clamp(10px,2vw,24px) + 148px) } }
 #doors { display:flex; flex-wrap:wrap; justify-content:center; gap:8px } #doors .open { color:#19221c; background:#cfb4ff; border:0; font-weight:800 } #doors .open:hover { background:#e2d2ff }
 #chance { background:linear-gradient(90deg,#fff2d3 calc(100%*var(--done,0)),transparent 0) no-repeat,var(--gold) }

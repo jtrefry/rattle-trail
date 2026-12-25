@@ -1,62 +1,478 @@
 // Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
-//! Vesper. Not built yet: open ground, and the ways in and out.
-//! `docs/plans/vesper.md` has the plan.
+//! Vesper, where the sun never sets. One side always faces it, and the other
+//! never does. Everything alive is in between.
+//!
+//! Only one thing moves: the line where the light ends. It swings west and
+//! east, and `line` says where it is. The bells, the heat, the ice trees and
+//! the Pacers all follow from that, so start there.
 
-use super::{Air, Area, Door, Far, Ring, Site, Walls, World};
-use crate::game::land::Thing;
+use super::{Air, Area, Creature, Den, Door, Far, Place, Ring, Site, Walls, World};
+use crate::game::goods::{find, Place as Where, Set};
+use crate::game::land::{scatter, thing, Scatter, Thing};
+use crate::game::moments::{moment, At, Gives, Kind, Moment, When};
 use crate::game::util::{pt, Pt};
+use std::f64::consts::{PI, TAU};
 
-/// Its middle, far from every other world.
+/// Its middle, far from every other world. West is toward the sun.
 const X: f64 = 6000.0;
+/// How long the line takes to swing east and back.
+const SWING: f64 = 25.0 * 60_000.0;
+/// How far it swings to each side of the middle, in meters.
+const REACH: f64 = 240.0;
+/// Ground takes a while to warm or cool, so the heat and the cold move less
+/// than the light does.
+const HEAT: f64 = 220.0;
+const LAG: f64 = 0.4;
+
+const fn at(x: f64, z: f64) -> Pt {
+    Pt { x: X + x, z }
+}
+
+const STAIR: Pt = at(-420.0, -50.0);
+const HOLLOW: Pt = at(70.0, -110.0);
+const ICE: Pt = at(420.0, 60.0);
+const WOOD: Pt = at(-95.0, 45.0);
+const SHADOW_STONE: Pt = at(-92.0, 52.0);
+
+/// Where the light ends, in meters east of the middle.
+fn line(now: f64) -> f64 {
+    REACH * (TAU * turns(now)).sin()
+}
+
+/// How many times it has swung.
+fn turns(now: f64) -> f64 {
+    now / SWING
+}
 
 pub static WORLD: World = World {
     id: "vesper",
     name: "Vesper",
-    open: false,
-    ground: Area { west: X - 600.0, east: X + 600.0, north: -200.0, south: 200.0 },
+    open: true,
+    ground: Area { west: X - 620.0, east: X + 620.0, north: -220.0, south: 220.0 },
     walls: Walls::Open(Site::Vesper),
     cave: false,
-    trails: &[(X, 0.0, X + 420.0, 0.0)],
+    trails: &TRAILS,
     links: &[],
     rings: &[
-        Ring { at: Pt { x: X, z: -6.0 }, doors: &[Door { tonic: "", to: "valley", shortcut: false }] },
-        Ring { at: Pt { x: X + 540.0, z: 60.0 }, doors: &[Door { tonic: "frost", to: "thaw", shortcut: false }] },
+        Ring { at: at(0.0, -6.0), doors: &[Door { tonic: "", to: "valley", shortcut: false }] },
+        Ring { at: at(540.0, 60.0), doors: &[Door { tonic: "frost", to: "thaw", shortcut: false }] },
     ],
-    year: 25.0 * 60_000.0,
-    moments: &[],
+    year: SWING,
+    moments: &MOMENTS,
     far: Some(&Far {
-        camp: Pt { x: X, z: 0.0 },
+        camp: at(0.0, 0.0),
         breathes: true,
         loops: None,
-        places: &[],
-        sources: &[],
-        gulp: 0.0,
-        creatures: &[],
-        dens: &[],
-        finishes: &[],
-        set: None,
-        glints: &[],
+        places: &[
+            Place { id: "sail-wood", name: "Sail Wood", at: WOOD, range: 42.0 },
+            Place { id: "bell-hollow", name: "Bell Hollow", at: HOLLOW, range: 26.0 },
+            Place { id: "sunstair", name: "The Sunstair", at: STAIR, range: 18.0 },
+            Place { id: "listening-ice", name: "The Listening Ice", at: ICE, range: 44.0 },
+            Place { id: "long-dark", name: "The Long Dark", at: at(540.0, 60.0), range: 30.0 },
+        ],
+        sources: &BELLS,
+        gulp: 38.0,
+        creatures: &[
+            Creature { id: "pacer", name: "A Pacer" },
+            Creature { id: "pacer", name: "A Pacer" },
+            Creature { id: "embers", name: "Embers" },
+        ],
+        dens: &[
+            // The sun side waits in what shade there is.
+            Den { at: at(-262.0, -34.0), hunts: false, size: 1.0 },
+            Den { at: at(-318.0, -16.0), hunts: false, size: 1.0 },
+            Den { at: at(-398.0, -26.0), hunts: false, size: 1.0 },
+            // The dark side is always hungry.
+            Den { at: at(236.0, 34.0), hunts: true, size: 1.0 },
+            Den { at: at(338.0, 26.0), hunts: true, size: 1.0 },
+            Den { at: at(476.0, 74.0), hunts: true, size: 1.0 },
+            // A very old one, by the warm rocks: 15 meters, as snakes are drawn.
+            Den { at: at(-350.0, 96.0), hunts: true, size: 4.6 },
+        ],
+        finishes: &[
+            (Area { west: X - 620.0, east: X, north: -220.0, south: 220.0 }, "vesper-sun"),
+            (Area { west: X, east: X + 620.0, north: -220.0, south: 220.0 }, "vesper-dark"),
+        ],
+        set: Some(&KEEPSAKES),
+        glints: &[
+            (0, at(-150.0, -14.0)),
+            (0, at(-300.0, 30.0)),
+            (1, at(140.0, 12.0)),
+            (1, at(270.0, -18.0)),
+            (2, at(-128.0, 78.0)),
+            (2, at(104.0, -130.0)),
+            (3, at(-470.0, 20.0)),
+            (3, at(-446.0, -90.0)),
+            (4, at(400.0, 92.0)),
+            (4, at(300.0, 100.0)),
+            (5, at(580.0, 20.0)),
+        ],
     }),
 };
 
+/// One long trail from the light to the dark, and three ways off it.
+static TRAILS: [(f64, f64, f64, f64); 10] = [
+    (X - 420.0, -36.0, X - 300.0, -4.0),
+    (X - 300.0, -4.0, X - 180.0, 10.0),
+    (X - 180.0, 10.0, X - 60.0, 4.0),
+    (X - 60.0, 4.0, X + 60.0, 2.0),
+    (X + 60.0, 2.0, X + 180.0, -4.0),
+    (X + 180.0, -4.0, X + 300.0, 10.0),
+    (X + 300.0, 10.0, X + 420.0, 36.0),
+    (X + 420.0, 36.0, X + 540.0, 56.0),
+    (X - 60.0, 4.0, X - 95.0, 45.0),
+    (X + 60.0, 2.0, X + 70.0, -100.0),
+];
+
+/// Where the breath-bells stand: only as far as the line ever goes.
+static BELLS: [Pt; 14] = [
+    at(-230.0, 0.0),
+    at(-205.0, 34.0),
+    at(-175.0, 6.0),
+    at(-140.0, 40.0),
+    at(-120.0, 12.0),
+    at(-70.0, 60.0),
+    at(48.0, -92.0),
+    at(70.0, -96.0),
+    at(92.0, -106.0),
+    at(118.0, 4.0),
+    at(150.0, -30.0),
+    at(172.0, 2.0),
+    at(208.0, 30.0),
+    at(232.0, 8.0),
+];
+
+static KEEPSAKES: Set = Set {
+    id: "vesper",
+    name: "Both Sides of the Evening",
+    pet: "shadeling",
+    pet_name: "Dot the Shadeling",
+    finds: [
+        find("mirrorwing", "Mirror beetle's wing", 0, Where::Far),
+        find("frostfern", "Frost fern in glass", 0, Where::Far),
+        find("sailseed", "Sail tree seed", 1, Where::Far),
+        find("flareglass", "Flare glass", 2, Where::Far),
+        find("icelens", "Ice that never melts", 2, Where::Far),
+        find("firststar", "Jar of first starlight", 3, Where::Far),
+    ],
+};
+
+const CROSSING: f64 = 26.0;
+
+static MOMENTS: [Moment; 23] = [
+    // The Bet.
+    Moment {
+        act: "Look at the hollows",
+        when: &[When::Hiker],
+        says: "Hundreds of round hollows in the ground, in neat rows, all facing the sun. They are seats. Somebody saved a place at the front with a pebble.",
+        hint: "On the edge of Sail Wood, the ground is dented in rows.",
+        ..moment("seats", Kind::Story, at(-52.0, 32.0))
+    },
+    Moment {
+        act: "Look closer",
+        says: "A black leaf and a left-hand mitten, tied together in a very careful knot. Somebody from each side has been here, at the same time, and has not mentioned it to anybody.",
+        wobble: "please do not tell the others",
+        hint: "Something red is tied to a stone, a little way into the dark.",
+        ..moment("tied", Kind::Story, at(196.0, -14.0))
+    },
+    Moment {
+        act: "Read the scratches",
+        when: &[When::Hiker],
+        says: "A scoreboard, scratched by something with no hands. SET: 0. NOT YET: 0. Below that are thousands of small marks, one for each evening. There has only been one evening.",
+        hint: "High on the Sunstair, somebody has been keeping score.",
+        ..moment("scoreboard", Kind::Story, at(-416.0, -47.0))
+    },
+    Moment {
+        act: "Keep quiet, and look",
+        when: &[When::Crouched],
+        says: "Two rattlesnakes, one pale and one dark, fast asleep back to back. Each is facing its own side, for appearances. Their rattles are touching.",
+        hint: "Halfway between the light and the dark, somebody has stopped arguing. Go quietly, south of the camp.",
+        ..moment("sleepers", Kind::Story, at(8.0, 92.0))
+    },
+    Moment {
+        act: "Look under the deckchair",
+        when: &[When::Hiker],
+        says: "Under the deckchair is a whistle, a very small one, and a book of rules with one rule in it: NOBODY MAY LEAVE FIRST. So that is what the Regular is. The referee.",
+        hint: "There is a deckchair at Base Camp, and it is facing the wrong way.",
+        ..moment("deckchair", Kind::Story, CHAIR)
+    },
+    Moment {
+        act: "Watch",
+        range: 9.0,
+        hold: 15.0,
+        when: &[When::After("scoreboard"), When::After("deckchair"), When::Dial(0, 214.0, 241.0)],
+        says: "The light goes as far east as it ever will, and from up here the sun comes all the way up. A whistle blows. On both sides, all at once, thousands of rattlesnakes start to argue about whether that counts. Then somebody laughs, and it is over. They both lost. They go home together, slowly, still explaining.",
+        wobble: "it was a draw. i have it in writing",
+        hint: "Be at the top of the Sunstair when the light has gone as far east as it goes. The sun will do the rest.",
+        gives: Gives::Find("firststar"),
+        scene: 75.0,
+        ..moment("sunrise", Kind::Ending, STAIR)
+    },
+    // Secrets.
+    Moment {
+        act: "Turn the deckchair round",
+        hold: 4.0,
+        when: &[When::After("deckchair")],
+        says: "You turn it to face the sunset. The Regular looks at the sunset. It looks at you. When you look back, the chair is as it was, and there is a second chair.",
+        scene: 40.0,
+        ..moment("second-chair", Kind::Secret, CHAIR)
+    },
+    // Far enough east of the sun that a hiker's shadow is as tall as a door.
+    Moment {
+        range: 1.6,
+        hold: 5.0,
+        when: &[When::Hiker, When::Dial(0, -90.0, 40.0)],
+        says: "Your shadow falls on the one blank stone, just the size of a door. So it opens. Not the stone: the shadow. Inside, somebody has left a lamp lit, and a note that says only: TAKE TWO.",
+        scene: 20.0,
+        ..moment("shadow-door", Kind::Secret, at(-99.0, 52.0))
+    },
+    Moment {
+        act: "Put your ear to the ice, and tap",
+        range: 8.0,
+        hold: 16.0,
+        when: &[When::Crouched],
+        says: "You tap what you hear, and it adds a beat. At eight beats, something enormous rolls over far below, and an eye as big as a dinner plate looks up at you. It is only curious. It adds a ninth.",
+        scene: 25.0,
+        ..moment("listener", Kind::Secret, ICE)
+    },
+    Moment {
+        range: 10.0,
+        hold: 3.0,
+        when: &[When::Hiker, When::Dial(0, 150.0, 196.0)],
+        says: "The light touches the ice trees. For ten seconds all of them chime, and pour. One had a coat frozen inside. It is your size.",
+        gives: Gives::Item("coat"),
+        scene: 12.0,
+        ..moment("thaw-coat", Kind::Secret, at(176.0, -60.0))
+    },
+    Moment {
+        range: 3.0,
+        hold: 3.0,
+        says: "A nest, very cozy, made of forty-one mittens. One of them is yours. You do not remember losing it. Somebody hums at you, the way you would hum at a person who had not knocked.",
+        wobble: "we were going to give it back",
+        ..moment("mittens", Kind::Secret, at(366.0, -52.0))
+    },
+    Moment {
+        act: "Look along the tracks",
+        says: "Two straight tracks, as if from small wheels, come out of the desert side by side. They go up to the foot of a dune, and stop. There are no tracks going back.",
+        ..moment("tracks", Kind::Trace, at(-258.0, 52.0))
+    },
+    // The living things.
+    Moment {
+        at: At::With(0),
+        range: 26.0,
+        says: "It is as big as a barn, and it has six legs, and it walks as if it had never once been late.",
+        ..moment("pacer-1", Kind::Life("Pacers", 1), CAMP)
+    },
+    Moment {
+        at: At::With(0),
+        range: 7.0,
+        hold: 12.0,
+        when: &[When::After("pacer-1")],
+        says: "Under a Pacer it is warm, and out of the wind. It has noticed you. It has decided that you are weather.",
+        hint: "Walk underneath one for a while.",
+        ..moment("pacer-2", Kind::Life("Pacers", 2), CAMP)
+    },
+    Moment {
+        at: At::With(1),
+        range: 9.0,
+        hold: 20.0,
+        when: &[When::After("pacer-2")],
+        says: "They walk where the light ends, always, and they turn before it turns. Follow one, and you will always be where the bells have just filled.",
+        wobble: "we ride on them. they have not noticed",
+        hint: "There are two. Walk with the other one, and watch where the light is.",
+        ..moment("pacer-3", Kind::Life("Pacers", 3), CAMP)
+    },
+    Moment {
+        at: At::With(2),
+        range: 16.0,
+        says: "A drift of orange sparks, going against the wind. So they are not sparks.",
+        ..moment("ember-1", Kind::Life("Embers", 1), CAMP)
+    },
+    Moment {
+        at: At::With(2),
+        range: 7.0,
+        hold: 6.0,
+        when: &[When::After("ember-1"), When::Crouched],
+        says: "Moths. Each keeps a little heat under its wings, and they land on whatever is warmest. That is you.",
+        hint: "Get down low near the Embers, and let them look at you.",
+        ..moment("ember-2", Kind::Life("Embers", 2), CAMP)
+    },
+    // For the pot.
+    Moment {
+        range: 24.0,
+        when: &[When::Hiker, When::Dial(0, 70.0 - CROSSING, 70.0 + CROSSING)],
+        says: "The light crosses the Hollow, and every bell in it opens, one after another, from end to end. What falls on you is dust, and it is still ringing.",
+        gives: Gives::Ingredient("bell-dust"),
+        ..moment("bell-dust", Kind::Growing, HOLLOW)
+    },
+    Moment {
+        act: "Tie it to a better rock",
+        hold: 6.0,
+        when: &[When::Hiker],
+        says: "The kite watches you tie a proper knot. It tries it, twice. Then it lets go of the old thread, and you may have it.",
+        gives: Gives::Ingredient("kite-thread"),
+        ..moment("kite-thread", Kind::Growing, at(-160.0, -46.0))
+    },
+    Moment {
+        act: "Catch the sap",
+        hold: 6.0,
+        when: &[When::Hiker, When::Dial(0, -241.0, -100.0)],
+        says: "With the light gone, the dark side of the trunk begins to bleed: slow, black, and cold as a key. You put it somewhere the light will not find it.",
+        gives: Gives::Ingredient("black-sap"),
+        ..moment("black-sap", Kind::Growing, at(-84.0, 40.0))
+    },
+    Moment {
+        at: At::With(2),
+        range: 6.0,
+        hold: 14.0,
+        when: &[When::Hiker, When::Crouched],
+        says: "You keep quite still. They circle, and one of them chooses you, and climbs into your collar. It would like to see somewhere else.",
+        gives: Gives::Ingredient("ember-glow"),
+        ..moment("ember-glow", Kind::Growing, CAMP)
+    },
+    Moment {
+        act: "Hold the snake over the cup",
+        range: 2.4,
+        when: &[When::Hiker, When::Holding("vesper-sun")],
+        says: "It bites the rim of the cup, once, with great dignity. One pale drop. It would like it known that the sun has not set.",
+        gives: Gives::Ingredient("sun-venom"),
+        ..moment("sun-cup", Kind::Growing, at(-240.0, -20.0))
+    },
+    Moment {
+        act: "Hold the snake over the cup",
+        range: 2.4,
+        when: &[When::Hiker, When::Holding("vesper-dark")],
+        says: "It bites the cup, humming. One dark drop, already freezing. It would like it known that the sun set ages ago.",
+        gives: Gives::Ingredient("dark-venom"),
+        ..moment("dark-cup", Kind::Growing, at(252.0, 20.0))
+    },
+];
+const CAMP: Pt = at(0.0, 0.0);
+const CHAIR: Pt = at(6.0, 2.0);
+
 pub fn things() -> Vec<Thing> {
-    Vec::new()
+    let mut out = vec![
+        thing("seats", at(-52.0, 32.0), 0.0),
+        thing("tied", at(196.0, -15.0), 0.4),
+        thing("scoreboard", at(-416.0, -49.0), 0.0),
+        thing("sleepers", at(8.0, 93.0), 0.0),
+        thing("deckchair", CHAIR, 0.0),
+        thing("blank-stone", SHADOW_STONE, 0.9),
+        thing("mitten-nest", at(366.0, -52.0), 0.0),
+        thing("tracks", at(-258.0, 52.0), 0.0),
+        thing("cup", at(-240.0, -20.0), 0.0),
+        thing("cup", at(252.0, 20.0), 0.0),
+        thing("kite", at(-160.0, -46.0), 0.5),
+        thing("sail-tree", at(-85.0, 41.5), 0.45),
+    ];
+    let keep = keep();
+    let mut grow = |seed: u32, kind: &'static str, count: u32, over: Area, wide: f64, sizes: (f64, f64)| {
+        out.extend(scatter(&Scatter { seed, kind, count, over, wide, sizes }, &TRAILS, &keep, 4.0));
+    };
+    grow(11, "sail-tree", 90, Area::around(WOOD, 48.0, 40.0), 0.45, (0.8, 1.4));
+    grow(12, "sail-tree", 60, Area::around(CAMP, 190.0, 200.0), 0.45, (0.6, 1.1));
+    grow(13, "bell", 150, Area::around(HOLLOW, 24.0, 18.0), 0.0, (0.5, 1.2));
+    grow(14, "bell", 60, Area::around(CAMP, 230.0, 60.0), 0.0, (0.4, 0.8));
+    grow(15, "kite", 14, Area::around(at(-130.0, -90.0), 100.0, 70.0), 0.5, (0.8, 1.3));
+    grow(16, "stone", 150, Area::around(CAMP, 300.0, 210.0), 0.8, (0.5, 1.6));
+    grow(17, "red-rock", 170, Area::around(at(-450.0, 0.0), 165.0, 215.0), 1.1, (0.6, 2.4));
+    grow(18, "ice-tree", 70, Area::around(at(190.0, -80.0), 60.0, 50.0), 0.4, (0.7, 1.4));
+    grow(19, "ice", 170, Area::around(at(450.0, 0.0), 165.0, 215.0), 0.9, (0.6, 2.2));
+    grow(20, "tuft", 500, Area::around(CAMP, 240.0, 210.0), 0.0, (0.6, 1.4));
+    out
 }
 
-pub fn air(_at: Pt, _now: Option<f64>) -> Air {
-    Air::Fair
+/// Where nothing may grow: every place somebody has to stand.
+fn keep() -> Vec<Pt> {
+    let mut out = vec![CAMP, at(0.0, -6.0), at(540.0, 60.0), at(-99.0, 52.0), at(-420.0, -50.0), at(-416.0, -47.0)];
+    out.extend(BELLS);
+    out.extend(MOMENTS.iter().filter_map(|moment| if let At::Here(at) = moment.at { Some(at) } else { None }));
+    if let Some(far) = WORLD.far {
+        out.extend(far.dens.iter().map(|den| den.at));
+        out.extend(far.glints.iter().map(|(_, at)| *at));
+    }
+    out
 }
 
-pub fn dials(_now: f64) -> Vec<f64> {
-    Vec::new()
+/// Hot on one side and cold on the other. With no time given, as far as
+/// either ever comes.
+pub fn air(at: Pt, now: Option<f64>) -> Air {
+    let x = at.x - X;
+    let (west, east) = match now {
+        Some(now) => (line(now) * LAG - HEAT, line(now) * LAG + HEAT),
+        None => (REACH * LAG - HEAT, HEAT - REACH * LAG),
+    };
+    if x < west {
+        Air::Hot
+    } else if x > east {
+        Air::Cold
+    } else {
+        Air::Fair
+    }
 }
 
-pub fn full(_source: usize, _used: f64, _now: f64) -> bool {
-    false
+/// Where the light ends, where the heat begins, and where the cold does, in
+/// meters east of the middle.
+pub fn dials(now: f64) -> Vec<f64> {
+    let line = line(now);
+    vec![line, line * LAG - HEAT, line * LAG + HEAT]
 }
 
-pub fn creature(_which: usize, _now: f64) -> Pt {
-    pt(X, 0.0)
+/// A bell fills each time the line passes over it.
+pub fn full(source: usize, used: f64, now: f64) -> bool {
+    let Some(bell) = BELLS.get(source) else { return false };
+    let first = ((bell.x - X) / REACH).clamp(-1.0, 1.0).asin();
+    // It passes twice in each swing: going east, and coming back.
+    [first, PI - first].iter().any(|crossing| {
+        let since = turns(now) - crossing / TAU;
+        now - (since - since.floor()) * SWING > used
+    })
+}
+
+/// Pacers walk where the light ends, one north of the camp and one south.
+/// Embers drift about in the cold.
+pub fn creature(which: usize, now: f64) -> Pt {
+    let turn = TAU * turns(now);
+    match which {
+        0 => at(line(now), 34.0 + 16.0 * (turn * 3.0).sin()),
+        1 => at(line(now), -52.0 + 14.0 * (turn * 2.0).cos()),
+        _ => at(330.0 + 26.0 * (turn * 4.0).sin(), -16.0 + 18.0 * (turn * 5.0).cos()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_bell_fills_only_when_the_line_passes() {
+        for (i, bell) in BELLS.iter().enumerate() {
+            // Never quite on a bell, where before and after are the same.
+            let mut used = 1.7e12 + 137.0;
+            let mut before = line(used);
+            let mut fills = 0;
+            for step in 1..=3000 {
+                let now = 1.7e12 + 137.0 + f64::from(step) * 1000.0;
+                let after = line(now);
+                let x = bell.x - X;
+                let passed = (before - x) * (after - x) < 0.0;
+                assert_eq!(full(i, used, now), passed, "bell {i} at step {step}");
+                if passed {
+                    used = now;
+                    fills += 1;
+                }
+                before = after;
+            }
+            // Twice in each 25 minutes.
+            assert_eq!(fills, 4, "bell {i}");
+        }
+    }
+
+    #[test]
+    fn the_wood_goes_dark_and_the_ice_trees_get_their_morning() {
+        let seen: Vec<f64> = (0..1500).map(|second| line(f64::from(second) * 1000.0)).collect();
+        assert!(seen.iter().any(|line| *line < -200.0) && seen.iter().any(|line| *line > 214.0));
+    }
 }

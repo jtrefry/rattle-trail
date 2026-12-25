@@ -43,10 +43,35 @@ pub struct Land {
     pub dens: Vec<Spot>,
     ground: Area,
     columns: usize,
-    /// Seconds of air from each cell to the camp: for a hiker with the answer
-    /// to every kind of air, and for one without.
-    fair: Vec<f64>,
-    harsh: Vec<f64>,
+    /// Seconds of air from each cell to the camp, for each [`Kit`].
+    home: Vec<Vec<f64>>,
+}
+
+/// What a hiker packed against bad air.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Kit {
+    pub canteen: bool,
+    pub coat: bool,
+}
+
+/// Every kit there can be.
+const KITS: [Kit; 4] = [
+    Kit { canteen: false, coat: false },
+    Kit { canteen: true, coat: false },
+    Kit { canteen: false, coat: true },
+    Kit { canteen: true, coat: true },
+];
+
+impl Kit {
+    /// What the air is like with this packed. Nothing in a pack helps with
+    /// foul air.
+    pub fn feels(self, air: Air) -> Air {
+        match air {
+            Air::Hot if self.canteen => Air::Fair,
+            Air::Cold if self.coat => Air::Fair,
+            other => other,
+        }
+    }
 }
 
 /// The square a point is in, and how many columns of them there are.
@@ -94,10 +119,9 @@ impl Land {
         });
         let ground = world.ground;
         let columns = ((ground.east - ground.west) / CELL).ceil() as usize;
-        let mut land = Land { things, solid, dens, ground, columns, fair: Vec::new(), harsh: Vec::new() };
+        let mut land = Land { things, solid, dens, ground, columns, home: Vec::new() };
         if let Some(far) = world.far {
-            land.fair = land.way_home(site, world, far.camp, 1.0);
-            land.harsh = land.way_home(site, world, far.camp, HARSH);
+            land.home = KITS.iter().map(|kit| land.way_home(site, world, far.camp, *kit)).collect();
         }
         land
     }
@@ -123,7 +147,7 @@ impl Land {
 
     /// The eight cells around one, and how far each is.
     fn beside(&self, cell: usize) -> impl Iterator<Item = (usize, f64)> {
-        let (columns, count) = (self.columns.max(1), self.fair.len().max(self.harsh.len()));
+        let columns = self.columns.max(1);
         let column = cell.checked_rem(columns).unwrap_or(0) as i64;
         let row = cell.checked_div(columns).unwrap_or(0) as i64;
         let width = columns as i64;
@@ -135,17 +159,17 @@ impl Land {
             }
             let other = usize::try_from(z.saturating_mul(width).saturating_add(x)).ok()?;
             let far = if dx != 0 && dz != 0 { CELL * 1.415 } else { CELL };
-            if count == 0 || other < count { Some((other, far)) } else { None }
+            Some((other, far))
         })
     }
 
     /// Seconds of air from every cell to `camp`, spreading out from there.
     /// Ground that is ever shut counts as shut, and slow ground as slow, so
     /// what this says is never too little.
-    fn way_home(&self, site: Site, world: &World, camp: Pt, harsh: f64) -> Vec<f64> {
+    fn way_home(&self, site: Site, world: &World, camp: Pt, kit: Kit) -> Vec<f64> {
         let rows = ((self.ground.south - self.ground.north) / CELL).ceil() as usize;
         let count = rows.saturating_mul(self.columns);
-        let toll: Vec<f64> = (0..count).map(|cell| self.toll(site, world, self.middle(cell), harsh)).collect();
+        let toll: Vec<f64> = (0..count).map(|cell| self.toll(site, world, self.middle(cell), kit)).collect();
         let mut home = vec![f64::INFINITY; count];
         let first = self.cell(camp);
         if let Some(start) = home.get_mut(first) {
@@ -174,15 +198,15 @@ impl Land {
     }
 
     /// Seconds of air for each meter in a cell, or infinity if it is shut.
-    fn toll(&self, site: Site, world: &World, at: Pt, harsh: f64) -> f64 {
+    fn toll(&self, site: Site, world: &World, at: Pt, kit: Kit) -> f64 {
         let mut worst = 0.0f64;
         for k in 0..9i32 {
             let part = pt(at.x + f64::from(k % 3 - 1) * CELL * 0.45, at.z + f64::from(k / 3 - 1) * CELL * 0.45);
             let pace = if near_line(world.trails, part.x, part.z, TRAIL_WIDTH) { ON_TRAIL } else { OFF_TRAIL };
-            worst = worst.max(match site.air(part, None) {
+            worst = worst.max(match kit.feels(site.air(part, None)) {
                 Air::Shut => return f64::INFINITY,
                 Air::Fair => pace,
-                _ => pace * harsh,
+                _ => pace * HARSH,
             });
         }
         // A tree or two is walked around. A wall is not.
@@ -190,10 +214,10 @@ impl Land {
     }
 
     /// Seconds of air to walk home from `at`, never too few.
-    pub fn home(&self, at: Pt, ready: bool) -> f64 {
-        let field = if ready { &self.fair } else { &self.harsh };
+    pub fn home(&self, at: Pt, kit: Kit) -> f64 {
+        let Some(field) = KITS.iter().position(|other| *other == kit).and_then(|i| self.home.get(i)) else { return f64::INFINITY };
         let here = self.cell(at);
-        let pace = OFF_TRAIL * if ready { 1.0 } else { HARSH };
+        let pace = OFF_TRAIL * HARSH;
         let mut best = f64::INFINITY;
         for (cell, _) in self.beside(here).chain(std::iter::once((here, 0.0))) {
             let home = field.get(cell).copied().unwrap_or(f64::INFINITY);

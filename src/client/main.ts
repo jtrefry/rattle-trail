@@ -1292,7 +1292,7 @@ function guide(you: You, world: World) {
   $("sweep").hidden=snake || !sweepZone(you) || !view.canFling;
   $("hatch").hidden=snake || Boolean(you.cellar || you.carrying || you.line || you.kit!.cooking) || !nearHatch(you);
   const safe=you.cellar ? "Safe underground" : !snake && cabinZone(you) ? (refuge(you) ? "Safe inside cabin" : "Safe · Porch") : now<you.spawnUntil ? "Invisible · Protected "+Math.ceil((you.spawnUntil-now)/1000)+" s" :
-    !snake && gateRefuge(you.x,you.z) ? (you.x>0 ? "Safe · Cross the gate to bank points" : "Safe trailhead") : "";
+    !snake && !you.there && gateRefuge(you.x,you.z) ? (you.x>0 ? "Safe · Cross the gate to bank points" : "Safe trailhead") : "";
   $("protection").hidden=!safe;
   $("protection").textContent=safe;
   const contextual=fieldAction(you,world,now);

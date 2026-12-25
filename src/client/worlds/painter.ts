@@ -126,6 +126,12 @@ export const underfoot: { height: Painter["height"] | null } = { height: null };
 
 // ---- Tools for writing one ----
 
+/** Each thing is turned about at random. This one faces the same way every time, as if by the sun or the wind. */
+export function faceWest<T extends THREE.Object3D>(object: T): T {
+  object.userData.fixed=true;
+  return object;
+}
+
 /** Smooth noise from -1 to 1, the same every time. */
 export function noise(x: number, z: number): number {
   const i=Math.floor(x), j=Math.floor(z), u=ease(x-i), v=ease(z-j);

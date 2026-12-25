@@ -18,6 +18,22 @@ use crate::game::util::{pt, Pt};
 const X: f64 = 3000.0;
 const YEAR: f64 = 10.0 * 60_000.0;
 
+/// Its ring goes everywhere, so that any world can be tried without a tonic.
+static DOORS: [Door; 8] = [
+    free("valley"),
+    free("vesper"),
+    free("plume"),
+    free("thaw"),
+    free("umbra"),
+    free("hither"),
+    free("yon"),
+    free("hall"),
+];
+
+const fn free(to: &'static str) -> Door {
+    Door { tonic: "", to, shortcut: false }
+}
+
 pub static WORLD: World = World {
     id: "gray",
     name: "The gray world",
@@ -27,7 +43,7 @@ pub static WORLD: World = World {
     cave: false,
     trails: &[(X, 0.0, X + 150.0, 0.0)],
     links: &[],
-    rings: &[Ring { at: Pt { x: X, z: -6.0 }, doors: &[Door { tonic: "", to: "valley", shortcut: false }] }],
+    rings: &[Ring { at: Pt { x: X, z: -6.0 }, doors: &DOORS }],
     year: YEAR,
     moments: &[Moment {
         act: "Read the stone",

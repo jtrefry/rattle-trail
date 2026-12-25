@@ -82,6 +82,8 @@ interface Crowd {
   at: Realm["things"][number]["at"];
   parts: { mesh: THREE.InstancedMesh; local: THREE.Matrix4 }[];
   reach: number;
+  /** All of them face the same way. */
+  fixed: boolean;
 }
 
 function buildWorld(realm: Realm,painter: Painter,lights: Lights,sound: Sound,still: boolean) {
@@ -164,12 +166,12 @@ function buildWorld(realm: Realm,painter: Painter,lights: Lights,sound: Sound,st
   function place(at: Spot,reach: number) {
     if (placedAt && placedFor===reach && Math.hypot(at.x-placedAt.x,at.z-placedAt.z)<STEP) return;
     placedAt={x:at.x,z:at.z}; placedFor=reach;
-    for (const {at: spots,parts,reach: own} of crowds) {
+    for (const {at: spots,parts,reach: own,fixed} of crowds) {
       let n=0;
       for (const [sx,z,,size,facing] of spots) {
         const x=nearest(sx,at.x);
         if (Math.hypot(x-at.x,z-at.z)>reach+own*size+STEP) continue;
-        matrix.compose(where.set(x,height(x,z),z),turn.setFromAxisAngle(up,facing),scale.setScalar(size));
+        matrix.compose(where.set(x,height(x,z),z),turn.setFromAxisAngle(up,fixed ? 0 : facing),scale.setScalar(size));
         for (const {mesh,local} of parts) mesh.setMatrixAt(n,part.multiplyMatrices(matrix,local));
         n++;
       }
@@ -269,7 +271,7 @@ export const glowing=(away: number,heard: boolean,time: number)=>
 
 function crowd(kind: string,at: Crowd["at"],painter: Painter,parent: THREE.Object3D): Crowd {
   const model=painter.models[kind]?.();
-  if (!model) { console.warn("Nothing draws "+kind); return {at:[],parts:[],reach:0}; }
+  if (!model) { console.warn("Nothing draws "+kind); return {at:[],parts:[],reach:0,fixed:false}; }
   model.updateMatrixWorld(true);
   const box=new THREE.Box3().setFromObject(model), parts: Crowd["parts"]=[];
   model.traverse(node=>{
@@ -284,7 +286,7 @@ function crowd(kind: string,at: Crowd["at"],painter: Painter,parent: THREE.Objec
     parent.add(many);
     parts.push({mesh:many,local:mesh.matrixWorld.clone()});
   });
-  return {at,parts,reach:box.isEmpty() ? 0 : Math.max(-box.min.x,box.max.x,-box.min.z,box.max.z)};
+  return {at,parts,fixed:Boolean(model.userData.fixed),reach:box.isEmpty() ? 0 : Math.max(-box.min.x,box.max.x,-box.min.z,box.max.z)};
 }
 
 /** The light and the haze of the sky, on the inside of a great ball. */

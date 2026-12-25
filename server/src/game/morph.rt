@@ -52,6 +52,10 @@ impl Player {
 
     /// Note ground gained toward the gates, and whether a snake gained it.
     pub fn note_progress(&mut self) {
+        // A far world is no way to the gates.
+        if of(self.b.at).far.is_some() {
+            return;
+        }
         let gained = self.b.at.x - self.furthest;
         if gained > 0.0 {
             self.furthest = self.b.at.x;

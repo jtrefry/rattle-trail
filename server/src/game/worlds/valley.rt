@@ -296,7 +296,8 @@ pub const PORCH_EDGE: f64 = 3.0;
 const CAVE_WALLS: [(f64, f64, f64); 3] = [(-1.8, -0.2, 1.8), (1.8, -0.1, 1.9), (0.1, -1.6, 1.7)];
 
 pub fn is_finish(at: Pt) -> bool {
-    FINISHES.iter().any(|gate| at.x >= gate.x - 1.0 && (at.z - gate.z).abs() <= 3.0)
+    matches!(of(at).walls, Walls::Valley)
+        && FINISHES.iter().any(|gate| at.x >= gate.x - 1.0 && (at.z - gate.z).abs() <= 3.0)
 }
 
 /// The hollow log whose open end is at `at`.

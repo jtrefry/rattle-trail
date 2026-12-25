@@ -1,0 +1,10 @@
+# Vesper
+
+At this place it is always sunset. Walk west and it is noon. Walk east and it is midnight. Only the edge of the light moves.
+
+- `index.ts`: the sky, the ground, and everything that stands on it. Start at `light`, where the sun stands higher the farther west you are.
+- `life.ts`: the Pacers, the Embers, the bells, and the Shadeling.
+- `finds.ts`: six small things to bring home.
+- `server/src/game/worlds/vesper.rt`: what is true here. Start there at `line`.
+
+Something in it is hidden. The sun is not telling.
