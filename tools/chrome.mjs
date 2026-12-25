@@ -3,7 +3,7 @@
 
 // One headless Chrome with one page, for the tools here that draw. It uses the
 // graphics card if there is one. CHROME is the program, if it is not google-chrome.
-import {spawn} from "node:child_process";
+import {spawn,spawnSync} from "node:child_process";
 import {existsSync,mkdtempSync,readFileSync,rmSync} from "node:fs";
 import {createServer} from "node:http";
 import {tmpdir} from "node:os";
@@ -26,12 +26,15 @@ export async function serve(find) {
 /** A file in a folder, for `serve`. Nothing outside the folder can be asked for. */
 export const from=(folder,path)=>/^\/[\w./-]+$/.test(path) && !path.includes("..") && existsSync(join(folder,path)) ? readFileSync(join(folder,path)) : null;
 
+const program=process.env.CHROME || process.env.CHROME_BIN || (process.platform==="darwin" ? MAC : "google-chrome");
+/** Why there can be no page here, or false. For tests, which a computer without Chrome may skip. */
+export const missing=spawnSync(program,["--version"],{stdio:"ignore"}).error ? "there is no Chrome here: set CHROME" : false;
+
 /** Open a page. `run` works something out in it, `picture` takes one, and `errors` has what went wrong. A `phone` is touched, and has no mouse. */
 export async function openPage(url,{width=1440,height=900,phone=false,args=[]}={}) {
   const profile=mkdtempSync(join(tmpdir(),"page-"));
   // A graphics card is a hundred times faster than none, and headless Chrome has to be told about one.
   const card=existsSync("/proc/driver/nvidia/version") ? ["--use-angle=gl-egl","--ignore-gpu-blocklist","--enable-gpu"] : ["--enable-unsafe-swiftshader"];
-  const program=process.env.CHROME || process.env.CHROME_BIN || (process.platform==="darwin" ? MAC : "google-chrome");
   const chrome=spawn(program,["--headless","--no-first-run","--hide-scrollbars","--disable-background-timer-throttling",...card,
     `--window-size=${width},${height}`,"--remote-debugging-port=0","--user-data-dir="+profile,...args,"about:blank"],{stdio:"ignore"});
   const stop=()=>{ chrome.kill("SIGKILL"); try { rmSync(profile,{recursive:true,force:true,maxRetries:5,retryDelay:100}); } catch {} };

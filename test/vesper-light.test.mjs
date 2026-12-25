@@ -6,6 +6,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import * as THREE from "three";
+import { missing as skip } from "../tools/chrome.mjs";
 import { DIALS, openStage } from "../tools/stage/stage.mjs";
 import { light, starry, sunHigh } from "../src/client/worlds/vesper/light.ts";
 
@@ -48,26 +49,23 @@ test("the sun stands higher the further west somebody goes",()=>{
 /** The world without anything in it: only its ground, its sky and its light. */
 const bare={id:"vesper",name:"Vesper",ground:[X-640,X+640,-240,240],year:1e6,camp:{x:X,z:0},breathes:false,trails:[],rings:[],sources:[],places:[],creatures:[],rides:[],scenes:[],gravity:1,things:[],ledges:[]};
 
-test("the Long Dark is black with stars at every hour, and the far west is white",{timeout:240000},async()=>{
-  const stage=await openStage({width:120,height:76,realm:()=>bare});
+test("the Long Dark is black with stars at every hour, and the far west is white",{timeout:240000,skip},async()=>{
+  const stage=await openStage({width:120,height:76,realm:()=>bare}), last=new Map(HOURS.map(phase=>[phase,Infinity]));
   try {
     await stage.enter("vesper");
-    for (const phase of HOURS) {
-      let last=Infinity;
-      for (const east of [-540,-200,0,200,540]) {
-        // Both ways along the line of light, so that neither the sun nor its shadow decides alone.
-        const both=[];
-        for (const yaw of [90,270]) { await stage.draw("vesper",{x:X+east,z:60,yaw,pitch:8,phase},12); both.push(await stage.run("stage.bright(2)")); }
-        const [[eastSky,eastGround],[westSky,westGround]]=both, middle=(eastSky.middle+eastGround.middle+westSky.middle+westGround.middle)/4, where=`${east} meters east at ${phase}`;
-        assert.ok(middle<last+.01,`it gets brighter toward the dark, ${where}: ${middle} after ${last}`);
-        last=middle;
-        if (east===540) {
-          assert.ok(eastSky.middle<.02 && westSky.middle<.02,`the sky is not black ${where}: ${eastSky.middle} and ${westSky.middle}`);
-          assert.ok(eastSky.most>.25 && westSky.most>.25,`there are no stars ${where}`);
-        }
-        // The line comes to within 300 meters of there, and goes 780 away.
-        if (east===-540) assert.ok(westSky.mean>(phase===.25 ? .82 : .6),`it is not white hot ${where}: ${westSky.mean}`);
+    for (const east of [-540,-200,0,200,540]) for (const phase of HOURS) {
+      // Both ways along the line of light, so that neither the sun nor its shadow decides alone.
+      const both=[];
+      for (const yaw of [90,270]) { await stage.draw("vesper",{x:X+east,z:60,yaw,pitch:8,phase},12); both.push(await stage.run("stage.bright(2)")); }
+      const [[eastSky,eastGround],[westSky,westGround]]=both, middle=(eastSky.middle+eastGround.middle+westSky.middle+westGround.middle)/4, where=`${east} meters east at ${phase}`;
+      assert.ok(middle<last.get(phase)+.01,`it gets brighter toward the dark, ${where}: ${middle} after ${last.get(phase)}`);
+      last.set(phase,middle);
+      if (east===540) {
+        assert.ok(eastSky.middle<.02 && westSky.middle<.02,`the sky is not black ${where}: ${eastSky.middle} and ${westSky.middle}`);
+        assert.ok(eastSky.most>.25 && westSky.most>.25,`there are no stars ${where}`);
       }
+      // The line comes to within 300 meters of there, and goes 780 away.
+      if (east===-540) assert.ok(westSky.mean>(phase===.25 ? .82 : .6),`it is not white hot ${where}: ${westSky.mean}`);
     }
     assert.deepEqual(stage.errors,[]);
   } finally { stage.close(); }

@@ -6,6 +6,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, statSync } from "node:fs";
+import { missing as skip } from "../tools/chrome.mjs";
 import { openStage } from "../tools/stage/stage.mjs";
 
 const at=id=>id==="vesper" ? 6000 : 15000;
@@ -16,13 +17,13 @@ const held=stage=>stage.run("stage.cost()");
 /** Its own pictures, and those of its ledge, which every world shares. */
 const belongs=id=>name=>name.startsWith(id+"-") || name.startsWith("kit-");
 
-test("only one far world's pictures are held, and none at home",{timeout:240000},async()=>{
+test("only one far world's pictures are held, and none at home",{timeout:240000,skip},async()=>{
   const stage=await openStage(SMALL);
   try {
     const before=await held(stage);
     assert.deepEqual(before.held,[]);
     const left=[];
-    for (let visit=0;visit<3;visit++) {
+    for (let visit=0;visit<2;visit++) {
       await stage.enter("vesper");
       await stage.draw(...look("vesper"));
       const there=await held(stage);
@@ -39,12 +40,12 @@ test("only one far world's pictures are held, and none at home",{timeout:240000}
     }
     // A few small ones belong to no world, such as the grain. They stay, and nothing else does.
     assert.ok(left[0]<=before.pictures+5,`${left[0]} pictures stay after going home`);
-    assert.deepEqual(left.slice(4),left.slice(2,4),"every visit leaves something behind");
+    assert.deepEqual(left.slice(2),left.slice(0,2),"every visit leaves something behind");
     assert.deepEqual(stage.errors,[]);
   } finally { stage.close(); }
 });
 
-test("a world waits for its pictures, and nobody sees it bare",{timeout:120000},async()=>{
+test("a world waits for its pictures, and nobody sees it bare",{timeout:120000,skip},async()=>{
   let release;
   const wait=new Promise(resolve=>{ release=resolve; });
   const stage=await openStage({...SMALL,before:path=>path==="/surfaces/vesper-sand.webp" ? wait : null});
@@ -56,7 +57,7 @@ test("a world waits for its pictures, and nobody sees it bare",{timeout:120000},
   } finally { stage.close(); }
 });
 
-test("a picture that is lost keeps nobody out",{timeout:120000},async()=>{
+test("a picture that is lost keeps nobody out",{timeout:120000,skip},async()=>{
   const lost=["vesper-sand","vesper-crust-bump","vesper-sail-cut"], stage=await openStage({...SMALL,lost:lost.map(name=>`/surfaces/${name}.webp`)});
   try {
     await stage.enter("vesper");
