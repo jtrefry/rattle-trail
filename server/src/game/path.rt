@@ -205,6 +205,8 @@ mod tests {
                 }
             }
             game.follow_moments(1);
+            // Some words wait for a step of their scene.
+            game.play_scenes();
             let had = match moment.gives {
                 Gives::Ingredient(id) => !game.player(1).unwrap().run.needs(id),
                 _ => game.player(1).unwrap().knows(&name),

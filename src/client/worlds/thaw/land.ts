@@ -8,7 +8,7 @@ import { blades, frond, leaves } from "../cover.ts";
 import { hills, noise, rise, speck } from "../painter.ts";
 import type { Cover, Model } from "../painter.ts";
 import { foliage, limb, lump, matte, painted, put, rock, weld } from "../props.ts";
-import { grows, lakeward, season, SPRING, STAIR, SUN, tarnward } from "./seasons.ts";
+import { early, grows, lakeward, rillward, season, SPRING, SPRUNG, STAIR, SUN, tarnward, X } from "./seasons.ts";
 
 const TWO=THREE.DoubleSide;
 const snowy=grows(season.snow,{vertexColors:true,roughness:.8});
@@ -68,6 +68,21 @@ const larch=(seed: number): Model=>model(tree=>{
     for (const {long,way,i} of boughs) put(parts,limb([way(.12,.05),way(.45,.03),way(.78,-.08),way(.98,-.03)],.045+.03*long,.03,5,4),matte(i%2 ? 0xf2f7fd : 0xe4eefa));
   });
 });
+
+/** A young larch, all neck. It hides nothing. */
+const thinLarch=model(tree=>{
+  const bark=matte(0x6b4e3a), tall=6.4, trunk=(up: number): [number, number, number]=>[.07*Math.sin(up*.9),up,.05*Math.cos(up*.7)];
+  put(tree,limb([trunk(-.3),trunk(tall*.35),trunk(tall*.7),trunk(tall)],.13,.02,8,9),bark);
+  const boughs=Array.from({length:11},(_,i)=>{
+    const up=tall*(.7+.27*i/11), long=1.05-.07*i, turn=i*2.4, [x,,z]=trunk(up);
+    return (far: number,lift: number): [number, number, number]=>[x+far*long*Math.sin(turn),up+lift*long,z+far*long*Math.cos(turn)];
+  });
+  for (const way of boughs) put(tree,limb([way(0,0),way(.5,-.03),way(1,-.1)],.025,.008,4,4),bark).castShadow=false;
+  // One dead twig, low down. Somebody has tried to pull it over themselves.
+  put(tree,limb([[0,2.3,0],[.3,2.42,.2],[.52,2.36,.34]],.02,.006,4,4),bark);
+  seasonal(tree,leafy,parts=>{ boughs.forEach((way,i)=>put(parts,foliage(.36-.012*i,i+7,0x3f6a2c,i%3 ? 0x9cc450 : 0xb8d468,{flat:.45,cards:9,long:.4,detail:0}).translate(...way(.7,-.05)),painted())); });
+  seasonal(tree,snowy,parts=>{ for (const way of boughs) put(parts,limb([way(.15,.04),way(.6,.02),way(.97,-.06)],.05,.02,5,3),matte(0xf2f7fd)); });
+},true);
 
 const boulder=(seed: number): Model=>model(one=>{
   const [wide,high]=([[1.15,.95],[1.5,.6],[.8,1.4]] as const)[seed-1]!;
@@ -175,6 +190,7 @@ const blueIce=(seed: number): Model=>model(one=>{
 
 export const plants: Record<string, Model | Model[]>={
   larch:[larch(1),larch(2),larch(3)],
+  "thin-larch":thinLarch,
   boulder:[boulder(1),boulder(2),boulder(3)],
   "giant-flower":GIANTS.map(fill=>model(one=>{ seasonal(one,leafy,fill); },true)),
   flowers:[flowers(0),flowers(1),flowers(2),flowers(3)],
@@ -184,10 +200,16 @@ export const plants: Record<string, Model | Model[]>={
   "blue-ice":[blueIce(1),blueIce(2),blueIce(3)],
 };
 
+/** Let a layer of cover grow or go by this rule, in place of only by the season. */
+const soon=(shader: Parameters<NonNullable<Cover["also"]>>[0],now: string)=>{
+  shader.uniforms.early=early;
+  shader.vertexShader=`const vec2 MIDDLE=vec2(${X}.,0.);\n`+SPRUNG+shader.vertexShader.replace("transformed*=grown*",`transformed*=${now}*`);
+};
+
 /** The small things, by season: frost and dry grass, and then a meadow. */
 export function cover(): Cover[] {
   const small=(shape: THREE.BufferGeometry): Model=>()=>new THREE.Group().add(new THREE.Mesh(shape,painted()));
-  const land=(x: number,z: number)=>rise(1,1.06,lakeward(x,z))*rise(.92,1.08,tarnward(x,z))*rise(14,17,Math.hypot(x-STAIR.x,z-STAIR.z))*rise(5,7,Math.hypot(x-SPRING.x,z-SPRING.z));
+  const land=(x: number,z: number)=>rise(1,1.06,lakeward(x,z))*rise(0,.8,rillward(x,z))*rise(.92,1.08,tarnward(x,z))*rise(14,17,Math.hypot(x-STAIR.x,z-STAIR.z))*rise(5,7,Math.hypot(x-SPRING.x,z-SPRING.z));
   const walked=(trail: number)=>rise(.9,2.2,trail), shore=(x: number,z: number)=>1-rise(1.1,1.7,tarnward(x,z));
   const grass=(seed: number,tall: number,root: number,tip: number,count=11): Model=>small(blades({count,tall,wide:.028,spread:.16,lean:.32,root,tip,seed}));
   const bloom=(seed: number,root: number,tip: number,petals: number,tall: number): Model=>model(one=>{
@@ -207,19 +229,21 @@ export function cover(): Cover[] {
   const lichen=(seed: number,dark: number,bright: number): Model=>small(foliage(.2,seed,dark,bright,{flat:.45,cards:9,long:.25}));
   const hummock=(seed: number): Model=>small(lump(.3,seed,.2,1).scale(1.5,.32,1)), white=(one: Model): Model=>()=>{ const made=one(); for (const node of made.children) (node as THREE.Mesh).material=matte(0xf2f8ff); return made; };
   const patch=(x: number,z: number,wide: number,shift: number)=>noise(x/wide+shift,z/wide);
+  /** Where spring is early, the small things know it too. */
+  const winter: Pick<Cover,"grown" | "also">={grown:season.snow,also:shader=>soon(shader,"min(grown,1.-sprung(root.xz-MIDDLE,0.))")}, summer: Pick<Cover,"grown" | "also">={grown:season.bloom,also:shader=>soon(shader,"max(grown,sprung(root.xz-MIDDLE,10.))")};
   return [
     // ---- All year ----
     {models:[grass(1,.42,0x8a6a40,0xe0c890),grass(2,.6,0x7a5c3a,0xd0b070),grass(5,.3,0x94784e,0xf0dca8)],apart:.85,reach:32,sway:.35,sizes:[.6,1.6],where:(x,z,trail)=>land(x,z)*walked(trail)*Math.max(.75*rise(-.1,.5,patch(x,z,8,0)),.9*shore(x,z))},
     {models:[willow(1),willow(5)],apart:1.7,reach:32,sizes:[.7,1.8],where:(x,z,trail)=>.6*land(x,z)*walked(trail)*rise(0,.45,patch(x,z,10,40))},
     {models:[stones(1),stones(7)],apart:1.5,reach:24,sizes:[.6,2],where:(x,z,trail)=>.45*land(x,z)*rise(.6,1.3,trail)},
     // ---- Winter ----
-    {models:[feathers(1),feathers(4),feathers(9)],apart:.62,reach:24,glow:.18,grown:season.snow,sizes:[.6,1.9],where:(x,z,trail)=>.8*rise(14,17,Math.hypot(x-STAIR.x,z-STAIR.z))*rise(.7,1.8,trail)*rise(-.15,.5,patch(x,z,6,-30)+.3*noise(x*1.3,z*1.3))},
-    {models:[white(hummock(3)),white(hummock(8))],apart:2,reach:32,grown:season.snow,sizes:[.6,2.6],where:(x,z,trail)=>.6*land(x,z)*rise(1.4,3,trail)},
+    {models:[feathers(1),feathers(4),feathers(9)],apart:.62,reach:24,glow:.18,...winter,sizes:[.6,1.9],where:(x,z,trail)=>.8*rise(0,.8,rillward(x,z))*rise(14,17,Math.hypot(x-STAIR.x,z-STAIR.z))*rise(.7,1.8,trail)*rise(-.15,.5,patch(x,z,6,-30)+.3*noise(x*1.3,z*1.3))},
+    {models:[white(hummock(3)),white(hummock(8))],apart:2,reach:32,...winter,sizes:[.6,2.6],where:(x,z,trail)=>.6*land(x,z)*rise(1.4,3,trail)},
     // ---- Summer ----
-    {models:[grass(7,.38,0x35602c,0x9cc858),grass(8,.52,0x2f5a2a,0x7fb048,13),grass(9,.28,0x4a6f2c,0xc0d868)],apart:.55,reach:30,sway:.45,grown:season.bloom,sizes:[.7,1.6],where:(x,z,trail)=>.9*land(x,z)*walked(trail)*rise(-.7,.1,patch(x,z,9,12))},
-    {models:[bloom(1,0xffffff,0xffffff,6,.34),bloom(3,0xf0c030,0xfff080,7,.28)],fixed:true,apart:.75,reach:30,sway:.35,grown:season.bloom,sizes:[.9,1.9],where:(x,z,trail)=>.9*land(x,z)*walked(trail)*rise(0,.4,patch(x,z,11,70))},
-    {models:[bloom(5,0xc03a78,0xf890c0,5,.36),bloom(6,0x9a3ab0,0xe0a0f8,5,.3)],fixed:true,apart:.75,reach:30,sway:.35,grown:season.bloom,sizes:[.9,1.9],where:(x,z,trail)=>.9*land(x,z)*walked(trail)*rise(0,.4,patch(x,z,11,-70))},
-    {models:[bloom(8,0x3a48c0,0x90a0ff,5,.42),bloom(10,0xe05028,0xffa868,5,.38)],fixed:true,apart:.75,reach:30,sway:.35,grown:season.bloom,sizes:[.9,2],where:(x,z,trail)=>.9*land(x,z)*walked(trail)*rise(.05,.45,hills(x/13+9,z/13-40))},
-    {models:[lichen(2,0x5a6a38,0xb8c070),lichen(6,0x7a4a34,0xd89a58),lichen(9,0x4a6a50,0xa8d0a0)],apart:1.3,reach:26,grown:season.bloom,sizes:[.6,2],where:(x,z,trail)=>.6*land(x,z)*rise(.8,2,trail)},
+    {models:[grass(7,.38,0x35602c,0x9cc858),grass(8,.52,0x2f5a2a,0x7fb048,13),grass(9,.28,0x4a6f2c,0xc0d868)],apart:.55,reach:30,sway:.45,...summer,sizes:[.7,1.6],where:(x,z,trail)=>.9*land(x,z)*walked(trail)*rise(-.7,.1,patch(x,z,9,12))},
+    {models:[bloom(1,0xffffff,0xffffff,6,.34),bloom(3,0xf0c030,0xfff080,7,.28)],fixed:true,apart:.75,reach:30,sway:.35,...summer,sizes:[.9,1.9],where:(x,z,trail)=>.9*land(x,z)*walked(trail)*rise(0,.4,patch(x,z,11,70))},
+    {models:[bloom(5,0xc03a78,0xf890c0,5,.36),bloom(6,0x9a3ab0,0xe0a0f8,5,.3)],fixed:true,apart:.75,reach:30,sway:.35,...summer,sizes:[.9,1.9],where:(x,z,trail)=>.9*land(x,z)*walked(trail)*rise(0,.4,patch(x,z,11,-70))},
+    {models:[bloom(8,0x3a48c0,0x90a0ff,5,.42),bloom(10,0xe05028,0xffa868,5,.38)],fixed:true,apart:.75,reach:30,sway:.35,...summer,sizes:[.9,2],where:(x,z,trail)=>.9*land(x,z)*walked(trail)*rise(.05,.45,hills(x/13+9,z/13-40))},
+    {models:[lichen(2,0x5a6a38,0xb8c070),lichen(6,0x7a4a34,0xd89a58),lichen(9,0x4a6a50,0xa8d0a0)],apart:1.3,reach:26,...summer,sizes:[.6,2],where:(x,z,trail)=>.6*land(x,z)*rise(.8,2,trail)},
   ];
 }

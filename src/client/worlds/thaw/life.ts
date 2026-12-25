@@ -1,8 +1,8 @@
 // Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
-// Everything alive on Thaw that is not a flower, and one thing that is
-// supposed to be awake.
+// Everything alive on Thaw that is not a flower. Whoever sleeps through the
+// winter is in `sleepers.ts`, and whoever overslept is in `ending.ts`.
 import * as THREE from "three";
 import { noise, rise, speck } from "../painter.ts";
 import type { Companion, Creature } from "../painter.ts";
@@ -134,83 +134,5 @@ export function ping(): Companion {
     const hard=moving ? 0 : rise(.55,.7,Math.sin(t*.35));
     freeze(hard);
     group.position.y=moving ? .16*Math.abs(Math.sin(t*7)) : .02*Math.sin(t*3)*(1-hard);
-  }};
-}
-
-/** Fifteen meters of rattlesnake: a long coil, a raised neck, and a rattle that stands clear. */
-function oversleeper() {
-  const group=new THREE.Group(), points: THREE.Vector3[]=[];
-  // Nine meters of it lie in the coil. The rest is neck and tail.
-  points.push(new THREE.Vector3(2.35,1,-.9),new THREE.Vector3(2.1,.45,-.55));
-  for (let i=0;i<=20;i++) {
-    const turn=i*.44, out=1.5-.045*i;
-    points.push(new THREE.Vector3(out*Math.cos(turn),.24+.034*i,out*Math.sin(turn)));
-  }
-  points.push(new THREE.Vector3(-.7,1.5,.3),new THREE.Vector3(-.2,2.6,0),new THREE.Vector3(-.4,3.7,0),new THREE.Vector3(-1,4.4,0));
-  const curve=new THREE.CatmullRomCurve3(points), rings=260, sides=12, shape=new THREE.TubeGeometry(curve,rings,.34,sides);
-  const at=shape.attributes.position!, colors=new Float32Array(at.count*3), shade=new THREE.Color(), middle=new THREE.Vector3(), spot=new THREE.Vector3();
-  for (let i=0;i<=rings;i++) {
-    const s=i/rings;
-    curve.getPointAt(s,middle);
-    // Thin at the tail, and a little thinner at the neck.
-    const thick=Math.min(1,.3+4*s)*(1-.3*rise(.88,1,s));
-    for (let k=0;k<=sides;k++) {
-      const n=i*(sides+1)+k;
-      spot.fromBufferAttribute(at,n).sub(middle).multiplyScalar(thick).add(middle);
-      at.setXYZ(n,spot.x,spot.y,spot.z);
-      const diamond=Math.abs((s*24)%1-.5)+Math.abs((2*k/sides)%1-.5);
-      shade.setHex(diamond<.36 ? 0x34465e : diamond<.46 ? 0xffffff : 0xb4c8d8);
-      shade.toArray(colors,n*3);
-    }
-  }
-  shape.setAttribute("color",new THREE.BufferAttribute(colors,3));
-  shape.computeVertexNormals();
-  const skin=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.6});
-  put(group,shape,skin);
-  const head=new THREE.Group(), pale=matte(0xc3d3df,{roughness:.6});
-  put(head,new THREE.SphereGeometry(.42,18,12),pale,-.3,0,0).scale.set(1.45,.6,1.05);
-  put(head,new THREE.SphereGeometry(.24,14,10),pale,-.78,-.04,0).scale.set(1.2,.62,1.1);
-  const lids=[-1,1].map(side=>{
-    put(head,new THREE.SphereGeometry(.095,12,9),matte(0xf3b52e,{emissive:0x7a4a00,emissiveIntensity:.6}),-.5,.13,side*.33);
-    put(head,new THREE.BoxGeometry(.03,.13,.04),matte(0x100c08),-.555,.13,side*.4);
-    return put(head,new THREE.SphereGeometry(.12,12,9),pale,-.5,.17,side*.33);
-  });
-  head.position.set(-1.1,4.5,0);
-  head.scale.setScalar(1.35);
-  group.add(head);
-  const rattle=new THREE.Group();
-  for (let i=0;i<11;i++) put(rattle,new THREE.SphereGeometry(.2-.009*i,12,9),matte(i%2 ? 0xa07a48 : 0xdcc08a),0,.14*i,0).scale.y=.55;
-  rattle.position.set(2.35,1,-.9);
-  rattle.rotation.z=-.25;
-  group.add(rattle);
-  return {group,/** `woke` goes from 0, asleep, to 1. */ stir(woke: number,time: number) {
-    group.scale.y=.35+.65*woke;
-    for (const lid of lids) lid.scale.setScalar(1-.45*rise(.5,.9,woke));
-    head.rotation.y=.5*Math.sin(time*.9)*woke;
-    rattle.rotation.x=.22*Math.sin(time*46)*rise(.7,1,woke);
-  }};
-}
-
-/** A mound. It is a little nearer than last year. */
-export function mound(): Creature {
-  const object=new THREE.Group(), hill=new THREE.Group(), sleeper=oversleeper();
-  put(hill,lump(2.7,72,.12,3),matte(0x5b7a40),0,.1,0).scale.set(1.25,.62,1);
-  put(hill,lump(2.75,72,.12,3).scale(1.25,.64,1).translate(0,.12,0),grows(season.snow,{color:0xeef5fc}));
-  // Nobody has asked what this is, or why it is above the snow.
-  const tip=new THREE.Group();
-  for (let i=0;i<8;i++) put(tip,new THREE.SphereGeometry(.17-.009*i,12,9),matte(i%2 ? 0xa07a48 : 0xdcc08a),0,.12*i,0).scale.y=.55;
-  tip.position.set(2.9,.85,-1);
-  tip.rotation.z=-.3;
-  hill.add(tip);
-  object.add(hill,sleeper.group);
-  return {object,move({there,time}) {
-    const scene=there.scenes.find(one=>one.id==="wake");
-    const woke=scene ? rise(1,7,scene.age)*(1-rise(scene.lasts-8,scene.lasts-1,scene.age)) : 0;
-    sleeper.group.visible=woke>.02;
-    hill.visible=woke<.98;
-    hill.scale.setScalar(1-.75*woke);
-    sleeper.stir(woke,time);
-    // It breathes. You could take it for the wind.
-    if (!scene) hill.scale.y=1+.025*Math.sin(time*.6);
   }};
 }

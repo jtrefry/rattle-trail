@@ -345,7 +345,7 @@ function buildWorld(realm: Realm,painter: Painter,lights: Lights,sound: Sound,st
     draw(you: You,raw: There,view: View,focus: THREE.Vector3,camera: THREE.PerspectiveCamera,dt: number,time: number,pace: number) {
       const there=smooth(raw,dt);
       const now: Now={realm,there,you,view,focus,camera,time:still ? 0 : time,dt,still};
-      const light=painter.light(now), reach=light.haze[1];
+      const light=painter.light(now), reach=light.reach ?? light.haze[1];
       WIND.breeze.value=now.time;
       shine(light,focus,camera,you.role==="snake");
       sky.position.set(camera.position.x,0,camera.position.z);

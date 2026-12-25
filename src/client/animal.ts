@@ -17,10 +17,25 @@ export interface SnakeRig extends SnakeMotion {
   fangBaseB: THREE.Vector3;
   tongueBaseB: THREE.Vector3;
   tongueForkB: THREE.Vector3;
+  hingeB: THREE.Vector3;
+  tongueDirB: THREE.Vector3;
+  /** The bones from the neck to the tail, how far along the body each begins, and how long they are together. */
+  spine: THREE.Bone[];
+  sig: ArrayLike<number>;
+  bodyLen: number;
+  /** Half its width where it is widest. */
+  hwMax: number;
+  bHead: THREE.Bone;
   bJaw: THREE.Bone;
+  bFang: THREE.Bone;
+  bTongue: THREE.Bone;
+  bTip: THREE.Bone;
+  bindHead: THREE.Matrix4;
+  bindJaw: THREE.Matrix4;
+  bindFang: THREE.Matrix4;
   headLen: number;
   cfg: { tongue: { length: number } };
-  tongue: { extD: number };
+  tongue: { extD: number; pitch: number; tip: number };
   bindTongue: THREE.Matrix4;
   bindTip: THREE.Matrix4;
   solveTongue(...now: unknown[]): void;
@@ -38,7 +53,7 @@ export type TrailAnimal = Omit<Animal, "motion" | "render"> & {
   motion: SnakeRig;
   render: {
     skeleton: THREE.Skeleton;
-    update(step?: { dt?: number }): unknown;
+    update(step?: { dt?: number; time?: number; motion?: { state: { eyelid: number }; input: { look: THREE.Vector3 | null } } }): unknown;
     setEyeLook(look: object): void;
     eyeUniforms: Record<"uIrisIn" | "uIrisMid" | "uIrisHi" | "uIrisOut", Rgb>;
   };

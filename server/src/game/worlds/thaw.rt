@@ -8,12 +8,12 @@
 //! `frozen` answers it, and the cold, the ice roads, the deep water, the air
 //! in the ice and everything asleep all follow from that. Start there.
 
-use super::{Air, Area, Creature, Den, Door, Far, Place, Ring, Site, Walls, World};
+use super::{near_line, Air, Area, Creature, Den, Door, Far, Place, Ring, Site, Walls, World};
 use crate::game::goods::{find, Place as Where, Set};
 use crate::game::land::{scatter, thing, Scatter, Thing};
-use crate::game::moments::{moment, At, Gives, Kind, Moment, When};
+use crate::game::moments::{moment, step, tells, At, Gives, Kind, Moment, When};
 use crate::game::rides::{in_the_way, roads, Gift, Ride};
-use crate::game::util::{dist, Pt};
+use crate::game::util::{dist, pt, Pt};
 use std::f64::consts::{PI, TAU};
 
 /// Its middle, far from every other world.
@@ -176,6 +176,47 @@ fn lake(at: Pt) -> bool {
     ((at.x - LAKE.x) / 46.0).hypot((at.z - LAKE.z) / 84.0) < 1.0
 }
 
+/// The Rill, from the mound down the hillside to the lake: points along it,
+/// and how far to each side it reaches. `seasons.ts` has the same.
+static RILL: [(f64, f64, f64); 8] = [
+    (398.0, -31.0, 1.1),
+    (374.0, -43.0, 1.8),
+    (342.0, -51.0, 2.8),
+    (312.0, -47.0, 4.0),
+    (280.0, -50.0, 5.5),
+    (248.0, -40.0, 6.5),
+    (216.0, -42.0, 8.0),
+    (188.0, -32.0, 10.0),
+];
+
+/// Whether something is in the Rill, or on its bank. Nobody drowns in it: it
+/// is as deep as a boot.
+fn rill(at: Pt) -> bool {
+    let (x, z) = (at.x - X, at.z);
+    RILL.iter().zip(RILL.iter().skip(1)).any(|((ax, az, a), (bx, bz, b))| {
+        let (dx, dz) = (bx - ax, bz - az);
+        let along = (((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz).max(1.0)).clamp(0.0, 1.0);
+        (x - ax - along * dx).hypot(z - az - along * dz) < a + (b - a) * along + 1.4
+    })
+}
+
+/// Everybody who sleeps through the winter, put away tidily: in rows by the
+/// long bed, and round the mound, as if round a teacher.
+fn sleepers() -> impl Iterator<Item = Pt> {
+    let rows = (0..28).map(|i| at(284.0 + 1.25 * (f64::from(i % 7) - 3.0), 50.0 + 1.3 * (f64::from(i / 7) - 1.5)));
+    let arcs = (0..8).flat_map(|ring| {
+        let out = 20.0 + 7.5 * f64::from(ring);
+        (0..=(5 + 2 * ring)).map(move |i| {
+            let turn = -PI + 0.62 * (2.0 * f64::from(i) / f64::from(5 + 2 * ring) - 1.0) + 0.12;
+            at(422.0 + out * turn.cos(), -30.0 - out * turn.sin())
+        })
+    });
+    rows.chain(arcs.filter(|at| !rill(*at) && !near_line(&TRAILS, at.x, at.z, 2.4) && dist(*at, BELL) > 6.0 && dist(*at, TUCKED) > 5.0))
+}
+
+/// The tree that somebody large believes they can hide behind.
+const TUCKED: Pt = at(409.0, -33.5);
+
 /// Blocks of old ice, with old air in them.
 static BLOCKS: [Pt; 14] = [
     at(-298.0, -30.0),
@@ -256,7 +297,19 @@ static MOMENTS: [Moment; 21] = [
         wobble: "nobody tell it how long",
         hint: "Be at the bell in the last minute of winter, and ring it. Somebody would want you to.",
         gives: Gives::Find("firstdrop"),
-        scene: 75.0,
+        // Its spring is early. It lasts until the real one has caught up.
+        scene: 420.0,
+        steps: &[
+            step("ring", 0.0),
+            step("eye", 4.0),
+            step("rises", 10.0),
+            step("rattles", 24.0),
+            step("cracks", 27.0),
+            step("everybody", 31.0),
+            tells("looks", 48.0),
+            step("hides", 62.0),
+            step("dozes", 385.0),
+        ],
         ..moment("wake", Kind::Ending, BELL)
     },
     // Secrets.
@@ -388,7 +441,8 @@ const CUPS: [Pt; 2] = [at(238.0, 14.0), at(-206.0, -10.0)];
 pub fn things() -> Vec<Thing> {
     let mut out = vec![
         thing("straws", at(278.0, 40.0), 0.0),
-        thing("beds", BEDS, 0.0),
+        // Much too thin.
+        thing("thin-larch", TUCKED, 0.2),
         thing("long-bed", at(292.0, 66.0), 0.0),
         thing("log", at(-284.0, -28.0), 0.0),
         thing("oldest-ice", at(-291.0, -42.0), 0.0),
@@ -404,10 +458,15 @@ pub fn things() -> Vec<Thing> {
         Thing { size: 1.35, ..thing("larch", at(-58.0, -23.0), 0.5) },
     ];
     out.extend(CUPS.iter().map(|at| thing("cup", *at, 0.0)));
+    // They all lie with their noses to the mound.
+    out.extend(sleepers().map(|spot| Thing { turn: (X + 422.0 - spot.x).atan2(-30.0 - spot.z), ..thing("sleeper", spot, 0.0) }));
     let (keep, roads) = (keep(), roads(Site::Thaw, &WORLD));
+    let beds: Vec<Pt> = sleepers().collect();
     let mut grow = |seed: u32, kind: &'static str, count: u32, over: Area, wide: f64, sizes: (f64, f64)| {
         let grown = scatter(&Scatter { seed, kind, count, over, wide, sizes }, &TRAILS, &keep, 4.0);
-        out.extend(grown.into_iter().filter(|thing| !lake(thing.at) && !in_the_way(&roads, thing)));
+        out.extend(grown.into_iter().filter(|thing| {
+            !lake(thing.at) && !rill(thing.at) && !in_the_way(&roads, thing) && beds.iter().all(|bed| dist(*bed, thing.at) > 1.2 + thing.wide)
+        }));
     };
     grow(31, "larch", 150, Area::around(at(-60.0, 0.0), 250.0, 150.0), 0.4, (0.7, 1.4));
     grow(32, "larch", 120, Area::around(at(320.0, 0.0), 130.0, 150.0), 0.4, (0.7, 1.5));
@@ -430,6 +489,9 @@ fn keep() -> Vec<Pt> {
     // The steps of the Blue Stair, and the whole way of the mound.
     out.extend((0..12).map(|i| (f64::from(i) * PI / 6.0).sin_cos()).map(|(z, x)| at(-290.0 + 9.0 * x, -40.0 + 9.0 * z)));
     out.extend((0..5).map(|i| mound(f64::from(i) / 4.0)));
+    // Nothing else to hide behind.
+    out.extend((0..6).map(|i| at(409.0 + 6.0 * (f64::from(i) * PI / 3.0).cos(), -34.0 + 6.0 * (f64::from(i) * PI / 3.0).sin())));
+    out.push(TUCKED);
     out.extend(BLOCKS);
     out.extend(MOMENTS.iter().filter_map(|moment| if let At::Here(at) = moment.at { Some(at) } else { None }));
     if let Some(far) = WORLD.far {
@@ -531,7 +593,6 @@ pub fn creature(which: usize, now: f64) -> Pt {
 mod tests {
     use super::*;
     use crate::game::land::Kit;
-    use crate::game::util::pt;
 
     /// Midwinter, and midsummer.
     const WINTER: f64 = 1000.0 * YEAR * MINUTE + 12.0 * MINUTE;

@@ -9,9 +9,12 @@ import { hills, noise, rise, speck } from "../painter.ts";
 import type { Now, Painter, Stage } from "../painter.ts";
 import { matte, put } from "../props.ts";
 import { finds } from "./finds.ts";
-import { clink, hauler, mound, ping } from "./life.ts";
-import { follow, isFrozen, LAKE, lakeSheet, lakeward, season, snowfield, SPRING, STAIR, SUN, tarnward, untilBreak, X } from "./seasons.ts";
+import { mound, nightShift } from "./ending.ts";
+import { clink, hauler, ping } from "./life.ts";
+import { outlook } from "./outlook.ts";
+import { climbed, early, follow, isFrozen, LAKE, lakeSheet, lakeward, rillward, ROCKS, season, snowfield, SPRING, STAIR, SUN, tarnward, untilBreak, X } from "./seasons.ts";
 import { cover, leafy } from "./land.ts";
+import { dream } from "./sleepers.ts";
 import { skies } from "./sky.ts";
 import { airBlock, models, snowHouse } from "./things.ts";
 
@@ -23,17 +26,19 @@ const under=(x: number,z: number)=>THREE.MathUtils.clamp((PIT-Math.hypot(x-STAIR
 function height(x: number,z: number) {
   const down=under(x,z);
   if (down) return -DOWN*down;
-  const roll=1.8*hills(x/52,z/52)+.5*noise(x/13,z/13);
+  const roll=1.8*hills(x/52,z/52)+.5*noise(x/13,z/13), stream=rillward(x,z);
   // Flat wherever somebody has to stand still, and level at the shore.
   const calm=rise(5,18,Math.hypot(x-X,z))*rise(1,1.45,lakeward(x,z))*rise(9,20,Math.hypot(x-SPRING.x,z-SPRING.z))
-    *rise(PIT,PIT+16,Math.hypot(x-STAIR.x,z-STAIR.z))*rise(11,22,Math.hypot(x-X-288,z-54))*rise(6,26,Math.hypot(x-X-416,z+20));
+    *rise(PIT,PIT+16,Math.hypot(x-STAIR.x,z-STAIR.z))*rise(11,22,Math.hypot(x-X-288,z-54))*rise(12,34,Math.hypot(x-X-416,z+20));
   // The tarn lies in a level hollow of its own.
   const tarn=tarnward(x,z);
-  return roll*calm*rise(1.1,2,tarn)-.6*(1-rise(.72,1.12,tarn));
+  // The rocks rise in steps, as rock does.
+  const climb=climbed(x,z), steps=climb*5+.35*noise(x/9,z/9), bed=steps-Math.floor(steps), ledges=climb+.055*Math.sin(Math.PI*climb)*(rise(.25,.75,bed)-bed);
+  return roll*calm*rise(1.1,2,tarn)*rise(1,16,stream)-.6*(1-rise(.72,1.12,tarn))+ROCKS.high*ledges-(.15+.3*climb)*(1-rise(-1.4,.7,stream));
 }
 
 const GRASS=new THREE.Color(0x5f8145), MOSS=new THREE.Color(0x8a9f56), EARTH=new THREE.Color(0x6a5638);
-const NEW_ICE=new THREE.Color(0xb4def0), OLD_ICE=new THREE.Color(0x1f5680), SAND=new THREE.Color(0x9ab39a), DEEP=new THREE.Color(0x06222f), OCHER=new THREE.Color(0xb9793c);
+const NEW_ICE=new THREE.Color(0xb4def0), OLD_ICE=new THREE.Color(0x1f5680), SAND=new THREE.Color(0x9ab39a), DEEP=new THREE.Color(0x06222f), ROCK=new THREE.Color(0x6b6d74), OCHER=new THREE.Color(0xb9793c);
 /** The four deeps, as `DEEPS` in thaw.rt has them: west edge, north end, and south end. */
 const DEEPS=[[120,-48,24],[136,-80,44],[152,-80,48],[168,-52,28]] as const;
 
@@ -44,7 +49,10 @@ function soil(x: number,z: number,color: THREE.Color) {
   const down=under(x,z);
   // Each band is another age of ice, and the oldest is on the floor.
   if (down) color.copy(NEW_ICE).lerp(OLD_ICE,Math.ceil(down*LAYERS)/LAYERS);
-  const wet=1-rise(.96,1.06,lakeward(x,z)+.03*noise(x/4,z/4));
+  // The high rocks are rock.
+  const climb=climbed(x,z);
+  if (climb) color.lerp(ROCK,rise(.02,.3,climb*(1-climb)*4)*rise(-.35,.25,hills(x/7+3,z/7)));
+  const wet=1-Math.min(rise(.96,1.06,lakeward(x,z)+.03*noise(x/4,z/4)),rise(-.6,.9,rillward(x,z)));
   if (wet>0) {
     const across=x-X, east=across+.7*noise(x/3,z/3), south=z+2*noise(x/5,z/5);
     let deep=0;
@@ -55,25 +63,34 @@ function soil(x: number,z: number,color: THREE.Color) {
 }
 
 /** The color of something in winter, in summer, and in the Laying Down. */
+/** How much winter is in the light where the player is: an early spring is warm as soon as it is there. */
+let chill=1;
 const palette=(winter: number,summer: number,gold: number)=>{
   const [cold,warm,late,out]=[winter,summer,gold,0].map(hex=>new THREE.Color(hex)) as [THREE.Color, THREE.Color, THREE.Color, THREE.Color];
-  return ()=>out.copy(warm).lerp(late,rise(38,43,season.minute)).lerp(cold,season.snow.value);
+  return ()=>out.copy(warm).lerp(late,rise(38,43,season.minute)).lerp(cold,chill);
 };
 const sunTone=palette(0xffeeda,0xfff0cc,0xffc87a), skyTone=palette(0x3d78c4,0x2f86d8,0x6f86b4), rimTone=palette(0xc2d8ef,0xcde6ea,0xf0c890), bounceTone=palette(0xb9cce0,0x6f9440,0x9a7a40);
 const mix=THREE.MathUtils.lerp;
+/** How far one can see from the high rocks: 0 is into the haze, and 1 is over the whole valley. */
+const clearing=({focus}: Now)=>rise(.35,.95,climbed(focus.x,focus.z))*Math.max(rise(20.5,22,season.minute)*(1-rise(41,45,season.minute)),early.value.w);
 
 export const thaw: Painter={
   height,soil,
   trail:0xa98f62,
   light(now) {
     follow(now);
-    const {light,snow:{value:snow}}=season;
+    const {x,y,z,w}=early.value, spring=w*rise(-10,45,z-Math.hypot(now.focus.x-X-x,now.focus.z-y));
+    const light=mix(season.light,Math.max(season.light,1.1),spring), snow=chill=season.snow.value*(1-spring);
+    // From the high rocks one looks out over the ice in the air, once winter is nearly done.
+    const clear=clearing(now), far=mix(140,98,snow);
     return {
       sun:sunTone(),strength:1.9+1.1*light,from:[30*SUN.x,30*SUN.y,30*SUN.z],
       sky:skyTone(),horizon:rimTone(),
       fill:mix(1.05,1,snow),bounce:bounceTone(),
       // The air is full of small ice in winter.
-      haze:[mix(40,16,snow),mix(140,98,snow)],
+      haze:[mix(mix(40,16,snow),110,clear),mix(far,560,clear)],
+      // In steps, so that things are not laid out again for each hand's width.
+      reach:14*Math.round(Math.max(far,140*rise(0,.2,clear))/14),
     };
   },
   models,
@@ -90,7 +107,8 @@ export const thaw: Painter={
 
 function build(stage: Stage) {
   const {group,sound}=stage;
-  const snow=snowfield(stage), lake=lakeSheet(stage);
+  // First, because it can bring the spring forward, and everything else follows that.
+  const ending=nightShift(stage), snow=snowfield(stage), lake=lakeSheet(stage), beyond=outlook(stage,soil,snow.edge);
   const heavens=skies(stage), green=new THREE.Color(0xffffff), gold=new THREE.Color(1.9,1.05,.42);
   const wheels=tracks(stage);
   const falls=blueStair(stage), dust=glitter(group), steam=mist(group);
@@ -99,9 +117,12 @@ function build(stage: Stage) {
   guest.position.set(X+5,height(X+5,3)+.62,3);
   guest.children.slice(1).forEach(extra=>{ extra.visible=false; });
   group.add(guest);
-  let next=0, whole=isFrozen(), rung=false, rattled=0;
+  let next=0, whole=isFrozen();
   return (now: Now)=>{
-    snow(now.focus);
+    ending(now);
+    dream();
+    snow.follow(now.focus);
+    beyond(now,clearing(now));
     lake();
     heavens(now);
     // Larches are the only needle trees that turn.
@@ -122,12 +143,6 @@ function build(stage: Stage) {
     }
     if (whole && !isFrozen() && season.minute<24) { sound.tone(58,4,.3,"sine",24); sound.rustle(5,.25,500); sound.rustle(3,.2,1900,.4); }
     whole=isFrozen();
-    const wake=now.there.scenes.find(one=>one.id==="wake");
-    if (wake && !rung) { sound.tone(196,4,.2,"sine",194); sound.tone(587,2.5,.08,"sine",585); }
-    rung=Boolean(wake);
-    // Eleven rings of rattle, once, properly.
-    rattled-=now.dt;
-    if (wake && wake.age>6 && wake.age<14 && rattled<=0) { rattled=.06; sound.rustle(.05,.2,2600); }
   };
 }
 

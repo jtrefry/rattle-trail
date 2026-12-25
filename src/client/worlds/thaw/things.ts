@@ -8,6 +8,7 @@ import { faceWest, speck } from "../painter.ts";
 import type { Painter, Source } from "../painter.ts";
 import { lump, matte, put, venomCup } from "../props.ts";
 import { plants } from "./land.ts";
+import { sleeper } from "./sleepers.ts";
 import { bunch, grows, isFrozen, season } from "./seasons.ts";
 
 const WOOD=0x6b4e38, STONE=0x7b8088;
@@ -71,24 +72,7 @@ export const models: Painter["models"]={
     drool.rotation.x=-Math.PI/2;
     return faceWest(one);
   },
-  beds() {
-    const one=new THREE.Group(), moss=matte(0x55773a), dent=matte(0x3d3426);
-    const fur=[0x9a7048,0xb58a55,0x6f6a62,0xc9b18a], sleepers: [THREE.BufferGeometry, number][]=[];
-    for (let row=0;row<4;row++) for (let k=0;k<7;k++) {
-      const x=(k-3)*1.25, z=(row-1.5)*1.3;
-      put(one,new THREE.TorusGeometry(.42,.09,6,14),moss,x,.12,z).rotation.x=Math.PI/2;
-      const floor=put(one,new THREE.CircleGeometry(.4,14),dent,x,.13,z);
-      floor.rotation.x=-Math.PI/2;
-      floor.castShadow=false;
-      const color=fur[(row*7+k)%4]!;
-      // A ball of fur, two ears, and a tail over the nose.
-      sleepers.push([lump(.28,row*7+k,.12,2).scale(1.1,.75,1).translate(x,.3,z),color]);
-      for (const side of [-.09,.09]) sleepers.push([new THREE.ConeGeometry(.05,.12,5).translate(x+side,.53,z-.12),color]);
-      sleepers.push([new THREE.TorusGeometry(.2,.055,6,12,3.6).rotateX(Math.PI/2).translate(x,.36,z),0xf1e6d2]);
-    }
-    put(one,bunch(sleepers),grows(season.snow,{vertexColors:true,roughness:1}));
-    return faceWest(one);
-  },
+  sleeper,
   "long-bed"() {
     const one=new THREE.Group(), moss=matte(0x4d6f35), dent=matte(0x352d21);
     put(one,new THREE.BoxGeometry(15,.06,1.5),dent,0,.12,0).castShadow=false;
@@ -121,13 +105,10 @@ export const models: Painter["models"]={
     return faceWest(one);
   },
   alarm() {
-    const one=new THREE.Group(), brass=matte(0xc9973a,{metalness:.75,roughness:.28,side:THREE.DoubleSide});
-    const line=[[.08,1.35],[.3,1.32],[.42,1.1],[.48,.7],[.62,.35],[.86,.12],[.84,.05]].map(([r,y])=>new THREE.Vector2(r,y));
-    put(one,new THREE.LatheGeometry(line,28),brass,0,.32,0);
-    put(one,new THREE.SphereGeometry(.13,12,9),matte(0x7a5a24,{metalness:.6}),0,.36,0);
+    const one=new THREE.Group();
+    // The bell itself swings, so it is in `ending.ts`.
     for (const x of [-1.15,1.15]) put(one,new THREE.CylinderGeometry(.07,.1,2.1,8),matte(WOOD),x,1.05,0);
     put(one,new THREE.CylinderGeometry(.07,.07,2.6,8),matte(WOOD),0,1.98,0).rotation.z=Math.PI/2;
-    put(one,new THREE.CylinderGeometry(.025,.025,.35,6),brass,0,1.82,0);
     // The card, on a string.
     put(one,new THREE.BoxGeometry(.4,.28,.02),matte(0xf6edd2),.55,.75,.72).rotation.set(-.2,.25,.08);
     return faceWest(one);

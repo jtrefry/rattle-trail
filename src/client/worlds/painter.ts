@@ -134,6 +134,8 @@ export interface Light {
   /** Where the haze begins and where it hides everything, in meters, and how low it lies, from 0 to 1. */
   haze: [near: number, far: number];
   mist?: number;
+  /** How far away things are built, in meters, where that is not as far as the haze. */
+  reach?: number;
   /** The lamp a hiker carries, from 0 to 1. */
   lamp?: number;
   /** From 0 to 1, how much of the color has gone out of everything. */

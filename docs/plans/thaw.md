@@ -12,7 +12,13 @@ Status: a first draft is built, about half of this page. **All of this page gets
 - **Air:** one breath in each block of old ice, each winter. None in summer.
 - **Places:** the Booming Lake, the Sleepers, the Long Mound with Yon's ring, the Warm Spring, and the Blue Stair. Relay Rock is there too, for its secret.
 - **Living things:** Haulers, Clinks, and rattlesnakes in their pale winter finish.
-- ***The Night Shift*:** five pieces, and the ending in the last minute of winter.
+- ***The Night Shift*:** five pieces, and the ending in the last minute of winter. All of the ending happens on the hill, and one can walk about in it.
+  - The Long Mound and its bell stand on high rocks, 24 meters up. From there one sees as far as the lake, so one sees the ice break and the green spread.
+  - A stream runs from the mound to the lake, so that the great crack starts at one's feet.
+  - The eye behind the ice is as large as a door. A snake of fifteen meters has an eye of about five centimeters, but this one lies behind a lump of clear old ice, and that is a lens.
+  - Its spring comes seven minutes early, and only as far as the lake. By then the real one is there. The ice floes wait for the real one to drift apart.
+  - At the end it goes back to bed, so somebody can wake it next year.
+  - The bell used to give the ending in one paragraph. Its words now come after everything they tell has been seen.
 - **Secrets:** T1, T4, T6, T7, and T10. T10 counts five visits, and not five different years.
 - **To bring home:** six finds, Ping the Clink, the first flower, and Thaw venom.
 

@@ -386,16 +386,40 @@ impl Game {
         }
         let at = self.spot_of(world, moment);
         let waits = moment.steps.iter().any(|step| matches!(step.does, Does::Tells));
+        // It is happening already. Whoever comes in time is told with the
+        // others, and whoever comes late is told now: they can see it too.
+        if let Some(scene) = self.scenes.iter_mut().find(|scene| waits && scene.world.id == world.id && scene.moment.id == moment.id) {
+            let told = scene.moment.steps.iter().take(scene.begun).any(|step| matches!(step.does, Does::Tells));
+            if !told && !scene.whose.contains(&key) {
+                scene.whose.push(key);
+                self.breathe_easy(moment, key);
+            }
+            if told {
+                self.grant(key, world, moment, at);
+            }
+            return;
+        }
         if moment.scene > 0.0 {
             // Those who are here and could have begun it share it.
             let shares = |player: &&Player| player.key == key || (waits && player.about() && self.ready(player, world, moment));
-            let whose = self.players.iter().filter(shares).map(|player| player.key).collect();
+            let whose: Vec<Key> = self.players.iter().filter(shares).map(|player| player.key).collect();
+            for key in &whose {
+                self.breathe_easy(moment, *key);
+            }
             self.scenes.push(Scene { world, moment, at, start: self.now, whose, begun: 0 });
             self.clock = true;
             self.mark_stale();
         }
         if !waits {
             self.grant(key, world, moment, at);
+        }
+    }
+
+    /// Nobody runs out of air in the middle of an ending, or on the way home
+    /// from it.
+    fn breathe_easy(&mut self, moment: &Moment, key: Key) {
+        if moment.kind == Kind::Ending {
+            self.fill(key, f64::INFINITY);
         }
     }
 
@@ -762,6 +786,50 @@ mod tests {
             game.now += 1000.0;
         }
         assert_eq!(heights, [0, 0, 3, 5, 5, 5, 5, 5, 5, 0, 0, 0]);
+    }
+
+    /// Somebody with one breath left still sees all of an ending.
+    #[test]
+    fn an_ending_begins_with_full_tanks() {
+        for world in WORLDS.into_iter().filter(|world| world.far.is_some()) {
+            for moment in world.moments.iter().filter(|moment| moment.kind == Kind::Ending && moment.scene > 0.0) {
+                let mut game = somebody(world, moment);
+                let at = game.spot_of(world, moment);
+                game.player_mut(1).unwrap().b.at = at;
+                game.breathe(1);
+                let Some(trip) = game.player_mut(1).unwrap().trip.as_mut() else { continue };
+                trip.air = 1.0;
+                game.happen(1, world, moment);
+                let trip = game.player(1).unwrap().trip.as_ref().unwrap();
+                assert_eq!(trip.air, trip.most, "{}/{}", world.id, moment.id);
+            }
+        }
+    }
+
+    /// Two who ring one bell get one ending, and both are told once.
+    #[test]
+    fn a_scene_that_is_happening_is_joined_and_not_begun_again() {
+        static BELL: Moment =
+            Moment { says: "It rang.", scene: 10.0, steps: &[step("rings", 0.0), tells("told", 5.0)], ..moment("bell", Kind::Secret, Pt { x: 3000.0, z: 0.0 }) };
+        let world = crate::game::worlds::named("gray").unwrap();
+        for (comes, told_at) in [(2, 5), (7, 7)] {
+            let mut game = somebody(world, &BELL);
+            game.player_mut(1).unwrap().b.at = pt(3000.0, 0.0);
+            game.happen(1, world, &BELL);
+            // The same player again stands for a second one: the words are what counts.
+            game.scenes.iter_mut().for_each(|scene| scene.whose.clear());
+            for second in 0..10 {
+                game.play_scenes();
+                if second == comes {
+                    game.happen(1, world, &BELL);
+                    game.happen(1, world, &BELL);
+                }
+                assert_eq!(game.scenes.len(), 1, "second {second}");
+                assert!(game.scenes.iter().all(|scene| scene.whose.len() <= 1));
+                assert_eq!(game.profile("a1").known.contains(&BELL.name_in(world)), second >= told_at, "second {second}");
+                game.now += 1000.0;
+            }
+        }
     }
 
     /// A server without the far worlds has nothing in it that needs them.

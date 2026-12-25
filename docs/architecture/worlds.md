@@ -100,6 +100,7 @@ Moment {
 - `hint` shows in the journal before it happens. A secret with no hint does not show that it exists.
 - `gives` is an ingredient, a find, something for the pack, air, or a way to somewhere else.
 - `scene` is how long everybody in the world can watch it, and `steps` is what happens in that time. `tells("home", 21.0)` says and gives what the moment has at that second, when the player has seen it, and never before. `Does::Lifts` takes hikers up or down.
+- An ending begins with full tanks for everybody whose ending it is, so nobody faints in the middle of it. Whoever presses the button of a scene that is happening already joins it. It never begins twice.
 - `shown` names the thing or creature that the player is looking at, if there is no scene. A test finds words that say something happens when nothing does.
 
 An `id` is saved with every player who had that moment. Never change one.
@@ -154,6 +155,7 @@ These files hold what worlds share, so a new one starts with it:
 | `surfaces.ts` | Pictures of ground, rock, bark, leaves and skins, one world at a time |
 | `scene.ts` | Where a scene has got to. `playing(now,"home")` gives its age, and `through("doors",3)` goes from 0 to 1 in the three seconds after a step begins |
 | `parade.ts` | Many rattlesnakes for a scene. A few hundred cost about as much as one that plays. See [below](#many-snakes-at-once) |
+| `star.ts` | One rattlesnake with a part to play, with every scale. It takes the same orders as those in `parade.ts` |
 | `vista.ts` | What is far off: mountain ranges, clouds, and still water that mirrors a sky |
 
 A `Finish` is how native snakes look. It lies over a snake's own colors and never hides its pattern. Every snake keeps its rattle, and it can always be seen and heard.
@@ -186,7 +188,7 @@ crowd.draw(now);
 - **Bearing:** `neck` and `tail` are how high it holds its head and its rattle. `looks` is a point it looks at. `rattles`, `glow`, `gape`, `flat` and `winds` do what they say.
 - Whoever is not `put` in a frame is not there. The closest few are drawn in full, and `head(i,out)` says where a head is, for a sound or a light.
 
-A snake that somebody can hold, or that has a name, is better built with `createTrailSnake` in `snake.ts`.
+For the one that everybody looks at, `star(stage,look,meters)` builds the same snake as those on the trail, and `play(doing,now)` gives it the same orders as `crowd.put`. A snake that somebody can hold is built with `createTrailSnake` in `snake.ts`.
 
 ## Any moment of any year
 

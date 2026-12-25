@@ -17,7 +17,8 @@ import { rise, speck } from "./painter.ts";
 import type { Now, Stage } from "./painter.ts";
 
 /** How long a snake is for its size, in meters, and what its parts measure for that length. */
-const LONG=1.2, HALF=.0265/LONG, HEAD=.057/LONG, TAIL=.0062/LONG;
+export const LONG=1.2, HALF=.0265/LONG;
+const HEAD=.057/LONG, TAIL=.0062/LONG;
 /** On the trail everybody is drawn stouter than life, to be seen. */
 const STOUT=1.35;
 /** Half the width of the body from the neck to the tail, for a snake 1.2 meters long, as in `procedural-animals`. */
@@ -169,6 +170,58 @@ const POINTS=26, ROW=2*POINTS+9;
 /** Closer than this, in meters, a snake is drawn in full. */
 const NEAR=11;
 
+/** How a snake holds itself: its spine from the head to the tail, and which way is up at each point of it. Then its head: where it looks, and the way up. */
+export interface Posture { points: THREE.Vector3[]; ups: THREE.Vector3[]; ahead: THREE.Vector3; up: THREE.Vector3 }
+export function makePosture(): Posture {
+  const points=()=>Array.from({length:POINTS},()=>new THREE.Vector3());
+  return {points:points(),ups:points(),ahead:new THREE.Vector3(),up:new THREE.Vector3()};
+}
+
+const before=new THREE.Vector3(), side=new THREE.Vector3(), level=new THREE.Vector3();
+/** Work out the posture of a snake this `long`, in meters, and this `stout`, where 1 is slender as in life. `which` makes no two wind alike. */
+export function bear({points,ups,ahead,up}: Posture,{way,at,winds=1,neck=0,tail=0,looks,flat=0}: Doing,long: number,stout: number,which=0) {
+  const gap=long/(POINTS-1), last=POINTS-1;
+  // The part of the body that stands up, and the part that holds up the rattle.
+  const front=Math.min(.6*long,Math.max(.24*long,1.5*neck)), back=.13*long;
+  const lift=(d: number)=>neck*(1-rise(0,front,d))+tail*rise(long-back,long,d);
+  let s=at-long;
+  for (let j=last;j>=0;j--) {
+    const d=j*gap, share=d/long, point=points[j]!, over=ups[j]!;
+    if (j<last) {
+      // What goes up does not go forward, so nobody grows longer by standing up.
+      const climbs=lift(d)-lift(d+gap);
+      s+=Math.sqrt(Math.max(.03*gap*gap,gap*gap-climbs*climbs));
+    }
+    const [x,y,z,ux,uy,uz,wound]=along(way,s);
+    point.set(x,y,z);
+    over.set(ux,uy,uz);
+    const next=along(way,s+.05);
+    side.set(next[0]-x,next[1]-y,next[2]-z).cross(over).normalize();
+    // The wave stays where it is, and the snake goes through it. The head hardly swings, or it could not see.
+    const swing=winds*wound*SWING*long*(.25+.75*rise(0,.16,share))*Math.sin(2*Math.PI*WAVES*s/long+which);
+    point.addScaledVector(side,swing).addScaledVector(over,lift(d)+LOW*widthAt(share)*long/LONG*stout*(1-.4*flat));
+  }
+  before.copy(ups[last]!);
+  for (let j=last;j>=0;j--) {
+    ahead.subVectors(points[Math.max(0,j-1)]!,points[Math.min(last,j+1)]!).normalize();
+    // Its back stays its back, also where it stands straight up.
+    up.copy(ups[j]!).addScaledVector(ahead,-ups[j]!.dot(ahead));
+    before.addScaledVector(ahead,-before.dot(ahead));
+    up.lerp(before,1-rise(.15,.6,up.length())).normalize();
+    before.copy(up);
+    ups[j]!.copy(up);
+  }
+  const nose=points[0]!, high=rise(0,.12*long,neck);
+  if (looks) ahead.subVectors(looks,nose).normalize();
+  // A head held high looks ahead, and not at the sky.
+  else if (neck) ahead.set(nose.x-points[3]!.x,0,nose.z-points[3]!.z).normalize().multiplyScalar(high).add(side.subVectors(nose,points[1]!).normalize().multiplyScalar(1-high)).normalize();
+  level.set(0,1,0).addScaledVector(ahead,-ahead.y);
+  up.addScaledVector(ahead,-up.dot(ahead));
+  if (up.length()<.2) up.copy(level);
+  if (looks || neck) up.lerp(level,.8);
+  up.normalize();
+}
+
 /**
  * Room for these snakes. `middle` is about where they will be: far from the
  * middle of the world, a graphics card can no longer tell a millimeter.
@@ -197,51 +250,15 @@ export function parade({group,phone}: Pick<Stage,"group" | "phone">,looks: reado
     return {mesh,shape,who,room};
   });
   const here: number[]=[], away=new Float32Array(most), seen=new THREE.Frustum(), view=new THREE.Matrix4(), ball=new THREE.Sphere();
-  const spot=new THREE.Vector3(), ahead=new THREE.Vector3(), up=new THREE.Vector3(), before=new THREE.Vector3(), side=new THREE.Vector3(), points=Array.from({length:POINTS},()=>new THREE.Vector3()), ups=points.map(()=>new THREE.Vector3());
+  const spot=new THREE.Vector3(), posture=makePosture();
 
-  function put(row: number,{way,at,winds=1,neck=0,tail=0,looks: goal,gape=0,rattles=0,glow=0,flat=0}: Doing) {
-    const own=sizes[row]!, long=own*LONG, gap=long/(POINTS-1), stout=cells[4*(row*ROW+2*POINTS+6)+3]!;
-    // The part of the body that stands up, and the part that holds up the rattle.
-    const front=Math.min(.6*long,Math.max(.24*long,1.5*neck)), back=.13*long;
-    const lift=(d: number)=>neck*(1-rise(0,front,d))+tail*rise(long-back,long,d);
-    let s=at-long;
-    for (let j=POINTS-1;j>=0;j--) {
-      const d=j*gap;
-      if (j<POINTS-1) {
-        // What goes up does not go forward, so nobody grows longer by standing up.
-        const climbs=lift(d)-lift(d+gap);
-        s+=Math.sqrt(Math.max(.03*gap*gap,gap*gap-climbs*climbs));
-      }
-      const [x,y,z,ux,uy,uz,wound]=along(way,s), share=d/long;
-      points[j]!.set(x-middle.x,y,z-middle.z);
-      ups[j]!.set(ux,uy,uz);
-      const next=along(way,s+.05);
-      side.set(next[0]-x,next[1]-y,next[2]-z).cross(ups[j]!).normalize();
-      // The wave stays where it is, and the snake goes through it. The head hardly swings, or it could not see.
-      const swing=winds*wound*SWING*long*(.25+.75*rise(0,.16,share))*Math.sin(2*Math.PI*WAVES*s/long+row);
-      points[j]!.addScaledVector(side,swing).addScaledVector(ups[j]!,lift(d)+LOW*widthAt(share)*own*stout*(1-.4*flat));
-    }
-    before.copy(ups[POINTS-1]!);
-    for (let j=POINTS-1;j>=0;j--) {
-      ahead.subVectors(points[Math.max(0,j-1)]!,points[Math.min(POINTS-1,j+1)]!).normalize();
-      // Its back stays its back, also where it stands straight up.
-      up.copy(ups[j]!).addScaledVector(ahead,-ups[j]!.dot(ahead));
-      before.addScaledVector(ahead,-before.dot(ahead));
-      up.lerp(before,1-rise(.15,.6,up.length())).normalize();
-      before.copy(up);
-      write(row,j,points[j]!.x,points[j]!.y,points[j]!.z,flat);
-      write(row,POINTS+j,up.x,up.y,up.z,0);
-    }
-    const nose=points[0]!;
-    if (goal) ahead.set(goal.x-middle.x-nose.x,goal.y-nose.y,goal.z-middle.z-nose.z).normalize();
-    // A head held high looks ahead, and not at the sky.
-    else if (neck) ahead.set(nose.x-points[3]!.x,0,nose.z-points[3]!.z).normalize().multiplyScalar(rise(0,.12*long,neck)).add(side.subVectors(nose,points[1]!).normalize().multiplyScalar(1-rise(0,.12*long,neck))).normalize();
-    up.addScaledVector(ahead,-up.dot(ahead));
-    if (up.length()<.2) up.set(0,1,0).addScaledVector(ahead,-ahead.y);
-    if (goal || neck) up.lerp(side.set(0,1,0).addScaledVector(ahead,-ahead.y),.8);
-    up.normalize();
-    write(row,2*POINTS,ahead.x,ahead.y,ahead.z,gape);
-    write(row,2*POINTS+1,up.x,up.y,up.z,glow);
+  function put(row: number,doing: Doing) {
+    const own=sizes[row]!, stout=cells[4*(row*ROW+2*POINTS+6)+3]!, {gape=0,rattles=0,glow=0,flat=0}=doing;
+    bear(posture,doing,own*LONG,stout,row);
+    posture.points.forEach(({x,y,z},j)=>write(row,j,x-middle.x,y,z-middle.z,flat));
+    posture.ups.forEach(({x,y,z},j)=>write(row,POINTS+j,x,y,z,0));
+    write(row,2*POINTS,posture.ahead.x,posture.ahead.y,posture.ahead.z,gape);
+    write(row,2*POINTS+1,posture.up.x,posture.up.y,posture.up.z,glow);
     cells[4*(row*ROW+2*POINTS+7)]=rattles;
     if (!here.includes(row)) here.push(row);
   }
@@ -272,6 +289,7 @@ export function parade({group,phone}: Pick<Stage,"group" | "phone">,looks: reado
   };
 }
 
+/** Half its width in meters, from the head to the tail, if it were as long as `LONG`. */
 function widthAt(t: number) {
   let i=0;
   while (i<WIDTHS.length-2 && t>WIDTHS[i+1]![0]) i++;
