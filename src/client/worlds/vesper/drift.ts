@@ -48,7 +48,7 @@ function seeds(count: number) {
         vec3 p=position*size;p=vec3(p.x*cos(tilt)-p.y*sin(tilt),p.x*sin(tilt)+p.y*cos(tilt),p.z);
         vec3 w=vec3(focus.x+near.x,focus.y-1.6+near.y,focus.z+near.z)+p;
         // They fade in at the edge of the box, and never touch anybody's nose.
-        seen=smoothstep(.5,.38,max(abs(near.x)/box.x,abs(near.z)/box.z))*smoothstep(.5,1.4,distance(w,cameraPosition));
+        seen=smoothstep(.5,.38,max(abs(near.x)/box.x,abs(near.z)/box.z))*smoothstep(1.6,4.5,distance(w,cameraPosition));
         toward=pow(max(0.,dot(normalize(w-cameraPosition),normalize(airSun))),3.);
         gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);
       }`,

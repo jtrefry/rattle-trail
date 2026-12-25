@@ -71,7 +71,7 @@ export interface Cover {
   /** The picture that it is cut out of, such as `vesper-plants-cut`. Its models come from `cut` in `cover.ts`. */
   picture?: string;
   /** A color over that picture. */
-  tint?: number;
+  tint?: number | THREE.Color;
   /** The light that comes through its leaves. */
   through?: Through;
   /** How far the dark spot under each reaches, in meters. */

@@ -5,8 +5,8 @@
 // dark into the sun, as it always has, and they go with it.
 import * as THREE from "three";
 import { rise, speck } from "../worlds/painter.ts";
-import { painted, swarm } from "../worlds/props.ts";
-import { sail } from "../worlds/vesper/land.ts";
+import { swarm } from "../worlds/props.ts";
+import { loose, looseSail } from "../worlds/vesper/sails.ts";
 import { counter, flecks, flock, loudness, sparks } from "./stage.ts";
 import type { Maker } from "./stage.ts";
 
@@ -14,14 +14,14 @@ import type { Maker } from "./stage.ts";
 const HIGH=16, ROAD=230;
 
 export const sails: Maker=({group,height,sound,phone})=>{
-  const cloth=painted({side:THREE.DoubleSide,roughness:.5,emissive:0x5a1c16,emissiveIntensity:.35}), shapes=[1,2,3].map(seed=>sail(1.05,2.1,seed).translate(0,-1.05,0));
+  const cloth=loose(), shapes=[0,1,2].map(which=>looseSail(2.3,which));
   const follow=flock(group,id=>{
     const whole=new THREE.Group(), leaf=new THREE.Mesh(shapes[id%3],cloth);
     leaf.castShadow=true;
     whole.add(leaf);
     return whole;
   });
-  const far=swarm(group,sail(2.4,5,7).translate(0,-2.5,0),cloth,HIGH), caught=sparks(group,0xffb27a), more=counter();
+  const far=swarm(group,looseSail(5.2,0),cloth,HIGH), caught=sparks(group,0xffb27a), more=counter();
   const dust=flecks(group,{many:phone ? 160 : 420,color:0xe9a184,size:.022,going:[-7,-.15,.4],wide:46,high:7});
   let gust=0;
   return (event,now,strong)=>{

@@ -46,11 +46,17 @@ const sailing=(shader: Parameters<THREE.Material["onBeforeCompile"]>[0])=>{
 };
 
 /** What a sail is made of. It drinks light, except near its edges, where it is thin. */
-const canvas=()=>clad("vesper-sail-cut","sail",map=>{
+function drinking(map: THREE.Texture) {
   const leaf=cutOut(new THREE.MeshStandardMaterial({map,normalMap:surface("vesper-sail-bump"),normalScale:new THREE.Vector2(1.1,1.1),color:0xa8a4ac,roughness:.66,...EDGES}));
-  rework(leaf,"sail",sailing);
+  // The back never sees the sun, so it never had a reason to be quite so black. All its veins show.
+  rework(leaf,"back",shader=>{ shader.fragmentShader=shader.fragmentShader.replace("#include <color_fragment>","#include <color_fragment>\nif (!gl_FrontFacing) diffuseColor.rgb*=vec3(3.4,3.1,3.8);"); });
   letThrough(leaf,{color:0xff4a18,much:1.15,both:.015,share:"vesper-sail-share"});
-  partLeaves(leaf);
+  return partLeaves(leaf);
+}
+/** For one that the wind has torn off. */
+export const loose=()=>clad("vesper-sail-cut","loose",drinking);
+const canvas=()=>clad("vesper-sail-cut","sail",map=>{
+  const leaf=rework(drinking(map),"sail",sailing);
   // It is drawn as one shape, and the camera goes through it.
   leaf.userData.alone=leaf.userData.airy=true;
   leaf.userData.shadow=rework(new THREE.MeshDepthMaterial({map,alphaTest:EDGES.alphaTest,side:THREE.DoubleSide}),"sail",sailing);
@@ -60,13 +66,14 @@ const canvas=()=>clad("vesper-sail-cut","sail",map=>{
 interface Sail { /** Where it is tied, how tall and how wide it is, and which of the three pictures it wears. */ at: readonly [x: number, y: number, z: number]; tall: number; wide: number; which: number }
 
 /** How wide a sail is at this height, as a share of its widest, from 0 at the foot to 1 at the tip. A little more than the leaf in the picture. */
-const broad=(v: number)=>Math.min(1,.12+1.02*Math.sin(Math.PI*Math.min(1,.04+.93*v))**.62);
+const broad=(v: number)=>Math.min(1,.12+1.02*Math.sin(Math.PI*Math.min(1,.04+.93*v))**.62)*rise(-.004,.05,v);
 
 /** One leaf, cupped to hold the light. */
 function sail({at:[x,y,z],tall,wide,which}: Sail,across: number,up: number): THREE.BufferGeometry {
   const shape=new THREE.PlaneGeometry(1,1,across,up), spots=shape.attributes.position!, uv=shape.attributes.uv!, tied=new Float32Array(4*spots.count);
   for (let i=0;i<spots.count;i++) {
-    const s=2*spots.getX(i), v=spots.getY(i)+.5, half=.5*broad(v), out=s*half*wide;
+    // More of it near the foot, where it is round.
+    const s=2*spots.getX(i), v=(spots.getY(i)+.5)**1.5, half=.5*broad(v), out=s*half*wide;
     const crease=.05*wide*noise(v*4+which*7,s*2+x)*Math.abs(s);
     spots.setXYZ(i,x-1.1*wide*(s*half)**2+.09*tall*v*v+crease,y+tall*v,z+out);
     uv.setXY(i,(which+.5-.986*s*half)/3,.004+.992*v);
@@ -76,6 +83,9 @@ function sail({at:[x,y,z],tall,wide,which}: Sail,across: number,up: number): THR
   shape.computeVertexNormals();
   return shape;
 }
+
+/** One leaf by itself, with its middle at the middle. */
+export const looseSail=(tall: number,which: number)=>sail({at:[0,-tall/2,0],tall,wide:.74*tall,which},6,6);
 
 /** Silver bark over a limb. It is darker near the ground, and the picture runs along it. */
 function silver(points: [x: number, y: number, z: number][],thick: number,thin: number,around: number,steps: number): THREE.BufferGeometry {
@@ -112,15 +122,15 @@ function build({trunk,top,bow,sails}: Tree,seed: number,fine: boolean): THREE.Gr
   // Roots, that hold on to a planet where the wind never stops.
   if (fine) for (let i=0;i<5;i++) {
     const turn=i*1.257+.5*roll(i), bend=turn+(roll(i+50)-.5)*1.5, long=(.8+.9*roll(i+9))*trunk*4.6, x=Math.sin(turn), z=Math.cos(turn);
-    wood.push(silver([[.1*trunk*x,trunk*3.2,.1*trunk*z],[trunk*1.15*x,trunk*1.05,trunk*1.15*z],[long*.55*x,.1*trunk,long*.55*z],[long*(.4*x+.6*Math.sin(bend)),-.12,long*(.4*z+.6*Math.cos(bend))]],trunk*.64,.03,4,4));
+    const from=mast(trunk*3.2);
+    wood.push(silver([[from[0]+.05*trunk*x,from[1],from[2]+.05*trunk*z],[trunk*1.15*x,trunk*1.05,trunk*1.15*z],[long*.55*x,.1*trunk,long*.55*z],[long*(.4*x+.6*Math.sin(bend)),-.12,long*(.4*z+.6*Math.cos(bend))]],trunk*.6,.03,4,4));
   }
   for (const {at:[x,y,z],tall,wide} of sails) {
-    // The foot of the leaf.
-    const from=mast(y-.35);
-    if (Math.abs(z-from[2])>.3 || fine) wood.push(silver([from,[(from[0]+x)/2,y-.22,(from[2]+z)/2],[x-.04,y+.15,z]],trunk*.42,.05,fine ? 5 : 3,fine ? 4 : 2));
-    // Its own pole, if the trunk is not in front of it.
-    const pole=(v: number): [number, number, number]=>Math.abs(z-mast(y)[2])>.6 ? [x-.16-.02*tall*v,y+tall*v*.94,z] : mast(y+tall*v);
-    if (Math.abs(z-mast(y)[2])>.6) wood.push(silver([[x-.04,y+.05,z],pole(.3),pole(.7),pole(1)],trunk*.36,.02,fine ? 5 : 3,fine ? 6 : 3));
+    // The foot of the leaf. If the trunk is not behind it, the branch goes on, and turns up to be its pole.
+    const from=mast(y-.35), own=Math.abs(z-mast(y)[2])>.6, foot: [number, number, number]=[x-.12,y+.01,z], joint=trunk*.34;
+    if (Math.abs(z-from[2])>.3 || fine) wood.push(silver([from,[(from[0]+x)/2,y-.22,(from[2]+z)/2],foot],trunk*.42,own ? joint : .02,fine ? 5 : 3,fine ? 4 : 2));
+    const pole=(v: number): [number, number, number]=>own ? [x-.16-.02*tall*v,y+tall*v*.94,z] : mast(y+tall*v);
+    if (own) wood.push(silver([[x-.12,y-.6*joint,z-.4*joint*Math.sign(z)],[x-.13,y+.12*tall,z],pole(.4),pole(.7),pole(1)],joint,.02,fine ? 5 : 3,fine ? 6 : 3));
     const pairs=fine ? Math.round(1+wide) : wide>2.5 ? 3 : 2;
     for (let i=0;i<pairs;i++) for (const side of [-1,1]) {
       const v=.05+.68*(i+.35*roll(i*7+side+3))/pairs, end=Math.min(.97,v+.2+.1*roll(i+side*3+40)), foot=pole(v), out=side*.43*wide*broad(end)*(.8+.3*roll(i*5+side+70));

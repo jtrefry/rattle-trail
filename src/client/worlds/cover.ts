@@ -23,6 +23,8 @@ import { partLeaves } from "../part.ts";
 const STEP=3;
 /** A phone draws less of it, and not as far away. */
 const PHONE={reach:.7,share:.6};
+/** Something this tall, in meters, can stand between a player and the camera. */
+const HIDES=1.15;
 
 const middle={value:new THREE.Vector3()};
 
@@ -36,7 +38,7 @@ function find({view: {snakes},you,focus}: Now,height: Painter["height"]) {
 }
 
 /** Bends in the wind, lies down round a snake, and thins out to nothing where it ends, so that nobody sees it come. */
-function sprouting({sway=0,glow=0,grown={value:1},picture,tint=0xffffff,through,also}: Cover) {
+function sprouting({sway=0,glow=0,grown={value:1},picture,tint=0xffffff,through,also}: Cover,low: boolean) {
   const leaf=picture
     ? cutOut(new THREE.MeshLambertMaterial({map:surface(picture),color:tint,...EDGES}))
     : new THREE.MeshStandardMaterial({vertexColors:true,side:THREE.DoubleSide,roughness:.85});
@@ -61,7 +63,7 @@ function sprouting({sway=0,glow=0,grown={value:1},picture,tint=0xffffff,through,
       .replace("#include <emissivemap_fragment>","#include <emissivemap_fragment>\ntotalEmissiveRadiance+=diffuseColor.rgb*glow;");
   });
   if (picture && through) letThrough(leaf,through);
-  if (picture) partLeaves(leaf);
+  if (picture) partLeaves(leaf,low);
   // Two that differ only in `also` must not share a program.
   if (also) rework(leaf,"also"+also,also);
   return leaf;
@@ -78,9 +80,11 @@ interface Sprout { x: number; y: number; z: number; size: number; turn: number; 
 export function growCover(layers: Cover[],height: Painter["height"],onTrail: (x: number,z: number)=>number,nearest: (x: number)=>number,group: THREE.Group,phone: boolean) {
   const all=layers.map((one,layer)=>{
     const {models,apart,where,sizes,reach: far=26,fixed=false}=one;
-    const reach=far*(phone ? PHONE.reach : 1), most=Math.ceil(Math.PI*(reach/apart+2)**2/models.length), leaf=sprouting(one);
-    const kinds=models.map(model=>{
-      const mesh=new THREE.InstancedMesh((weld(model()).children[0] as THREE.Mesh).geometry,leaf,most);
+    const reach=far*(phone ? PHONE.reach : 1), most=Math.ceil(Math.PI*(reach/apart+2)**2/models.length);
+    const shapes=models.map(model=>(weld(model()).children[0] as THREE.Mesh).geometry);
+    const tall=Math.max(...shapes.map(shape=>{ shape.computeBoundingBox(); return shape.boundingBox!.max.y; }))*sizes[1], leaf=sprouting(one,tall<HIDES);
+    const kinds=shapes.map(shape=>{
+      const mesh=new THREE.InstancedMesh(shape,leaf,most);
       mesh.receiveShadow=true;
       // The camera goes through it.
       mesh.raycast=()=>{};

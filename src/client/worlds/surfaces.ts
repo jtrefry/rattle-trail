@@ -69,7 +69,9 @@ function slopes(image: HTMLImageElement): { data: Uint8Array; width: number; hei
   canvas.width=width; canvas.height=height;
   pen.drawImage(image,0,0);
   const gray=pen.getImageData(0,0,width,height).data, data=new Uint8Array(4*width*height);
-  const already=gray[2]!>gray[0]!+60;
+  let blue=0;
+  for (let n=0;n<gray.length;n+=4) blue+=gray[n+2]!-gray[n]!;
+  const already=blue>40*width*height;
   // The first row of a texture is its lowest.
   const high=(x: number,y: number)=>gray[4*((height-1-(y+height)%height)*width+(x+width)%width)]!;
   for (let y=0;y<height;y++) for (let x=0;x<width;x++) {

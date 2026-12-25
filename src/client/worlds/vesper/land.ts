@@ -130,15 +130,17 @@ const plant=(which: keyof typeof PLANTS,tall: number,more: Partial<Cut>={}): Mod
 const PICTURE="vesper-plants-cut";
 const EMBER: Through={color:0xff5a30,much:.35};
 
+/** A sail that lies on the ground for long enough goes brown, and then gray. It has nothing left to be black for. */
+const FADED=new THREE.Color(3.4,2.7,2.5);
 /** A small sail that has fallen, and curled up as it dried. */
 const fallen=(seed: number,long: number): Model=>()=>{
-  const shape=new THREE.PlaneGeometry(1,1,2,3), at=shape.attributes.position!, uv=shape.attributes.uv!, turn=6.28*speck(seed,3), curl=.25+.5*speck(seed,7);
+  const shape=new THREE.PlaneGeometry(1,1,3,3), at=shape.attributes.position!, uv=shape.attributes.uv!, turn=6.28*speck(seed,3), curl=.45+.6*speck(seed,7);
   for (let i=0;i<at.count;i++) {
     const s=at.getX(i), t=at.getY(i), a=long*s*.62, b=long*t;
-    at.setXYZ(i,a*Math.cos(turn)+b*Math.sin(turn),.015+long*curl*(.9*s*s+.5*t*t*(1+t)),b*Math.cos(turn)-a*Math.sin(turn));
+    at.setXYZ(i,a*Math.cos(turn)+b*Math.sin(turn),.012+long*curl*(.9*s*s+.6*t*t*(1+1.4*t)+.12*Math.sin(9*t+seed)*s),b*Math.cos(turn)-a*Math.sin(turn));
     uv.setXY(i,(seed%3+uv.getX(i))/3,uv.getY(i));
   }
-  shape.setAttribute("normal",new THREE.Float32BufferAttribute(Array.from({length:at.count},()=>[0,1,0]).flat(),3));
+  shape.computeVertexNormals();
   return new THREE.Group().add(new THREE.Mesh(shape,new THREE.MeshBasicMaterial()));
 };
 
@@ -161,10 +163,16 @@ export function cover(middle: number,wet: Share,glassy: Share,wood: Share): Cove
   });
   // Frost grows into the wind, a feather at a time.
   const feather=(seed: number): Model=>small(blades({count:12,tall:.32,wide:.06,spread:.12,lean:.4,droop:.2,root:0x6f8fc0,tip:0xf4fbff,seed}));
-  const lamp: Model=model(one=>{
-    for (let i=0;i<4;i++) {
-      const x=.12*Math.sin(i*2), z=.12*Math.cos(i*2), tall=.1+.07*i;
-      one.add(new THREE.Mesh(blades({count:1,tall,wide:.012,spread:0,lean:.02,root:0x2a4a48,tip:0x7fd8c8}).translate(x,0,z),painted()),new THREE.Mesh(new THREE.OctahedronGeometry(.016,1).translate(x,tall+.01,z),matte(0x6fd8c4)));
+  // Small caps that shine a little, in families, and all lean away from the wind.
+  const lamp=(seed: number): Model=>model(one=>{
+    for (let i=0;i<5;i++) {
+      const turn=i*2.4+seed, out=i ? .05+.05*i : 0, x=out*Math.sin(turn), z=out*Math.cos(turn), tall=(i ? .06+.13*speck(i,seed) : .24), lean=-.25*tall, wide=.02+.022*speck(i,seed+7);
+      one.add(new THREE.Mesh(limb([[x,-.02,z],[x+.1*lean,tall*.55,z],[x+lean,tall,z]],.008,.005,3,3),matte(0x4a7a74)));
+      const cap=new THREE.LatheGeometry([[.0,1],[.55,.78],[1,.1],[.82,-.02],[.15,.12]].map(([r,h])=>new THREE.Vector2(r!*wide,h!*wide*1.05)),7).rotateZ(.25).translate(x+lean,tall-.1*wide,z);
+      const at=cap.attributes.position!, shades=new Float32Array(3*at.count), shade=new THREE.Color();
+      for (let k=0;k<at.count;k++) { shade.set(0x2f8a80).lerp(new THREE.Color(0xc8fff0),k%5===2 || k%5===3 ? 1 : k%5===4 ? .7 : .12*(k%5)); shades.set([shade.r,shade.g,shade.b],3*k); }
+      cap.setAttribute("color",new THREE.BufferAttribute(shades,3));
+      one.add(new THREE.Mesh(cap,painted()));
     }
   });
   /** From 0 to 1, in patches about this many meters wide. */
@@ -177,8 +185,8 @@ export function cover(middle: number,wet: Share,glassy: Share,wood: Share): Cove
     {picture:PICTURE,through:EMBER,models:[plant("paddle",.6),plant("hood",.85)],apart:1.7,reach:34,sway:.1,shade:.6,sizes:[.55,1.5],where:(x,z,trail)=>.75*mild(x,z)*dry(x,z)*rise(1.2,2.8,trail)*patch(x,z,8,3)*under(x,z)},
     {picture:PICTURE,through:{color:0xd06a40,much:.3},models:[plant("bush",.95,{sheets:3})],apart:2.2,reach:52,sway:.05,shade:.75,sizes:[.6,1.6],where:(x,z,trail)=>.6*mild(x,z)*dry(x,z)*rise(1.6,3.4,trail)*patch(x,z,12,4)},
     {picture:PICTURE,through:{color:0xffd8b0,much:.3},models:[plant("flower",.42),plant("button",.34)],apart:1.05,reach:26,sway:.25,sizes:[.6,1.4],where:(x,z,trail)=>.6*mild(x,z)*dry(x,z)*walked(trail)*patch(x,z,6,5,.05,.5)},
-    {picture:"vesper-sail-cut",tint:0xffe8e0,through:{color:0xff5a28,much:.25,share:"vesper-sail-share"},models:[fallen(1,.42),fallen(5,.3),fallen(9,.6)],apart:.62,reach:24,sizes:[.5,1.5],where:(x,z,trail)=>.55*wood(x,z)*rise(.5,1.6,trail)*dry(x,z)},
-    {models:[lamp],apart:1.5,reach:36,glow:.55,sizes:[.7,1.7],where:(x,z,trail)=>.45*mild(x,z)*dry(x,z)*rise(1,2,trail)*rise(.2,.55,noise(x/8-30,z/8)+.5*noise(x/2.2,z/2.2))},
+    {picture:"vesper-sail-cut",tint:FADED,through:{color:0xff5a28,much:.25,share:"vesper-sail-share"},models:[fallen(1,.42),fallen(5,.3),fallen(9,.6)],apart:.62,reach:26,shade:.3,sizes:[.5,1.5],where:(x,z,trail)=>.55*wood(x,z)*rise(.5,1.6,trail)*dry(x,z)},
+    {models:[lamp(1),lamp(5)],apart:1.5,reach:36,glow:.55,sizes:[.7,1.7],where:(x,z,trail)=>.45*mild(x,z)*dry(x,z)*rise(1,2,trail)*rise(.2,.55,noise(x/8-30,z/8)+.5*noise(x/2.2,z/2.2))},
     {models:[succulent(1,false),succulent(3,true),succulent(6,false)],apart:1.2,reach:28,sizes:[.6,1.7],where:(x,z,trail)=>.7*hot(x,z)*walked(trail)*rise(-.1,.45,noise(x/9,z/9))},
     {picture:PICTURE,tint:0xffe0b0,through:{color:0xffd090,much:.8},models:[plant("straw",.5),plant("bush",.5)],apart:.8,reach:28,sway:.3,sizes:[.6,1.4],where:(x,z,trail)=>.9*hot(x,z)*walked(trail)*patch(x,z,8,6)},
     {models:[feather(1),feather(4),feather(8)],apart:.72,reach:28,sizes:[.6,1.8],where:(x,z,trail)=>cold(x,z)*dry(x,z)*walked(trail)*rise(-.4,.4,noise(x/8,z/8))},
