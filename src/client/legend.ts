@@ -227,7 +227,8 @@ export function setupLegend({audio,book,atlas,turns,playing}: Tools) {
     // Say why a find stays on the ground, which otherwise looks like a fault.
     if (full && performance.now()-lastFull>8000 && mine.glints.some(([,x,z])=>Math.hypot(x-you.x,z-you.z)<1.7)) {
       lastFull=performance.now();
-      toast("lost","Your pack is full",mine.bank+", and there is room again");
+      if (mine.satchel.length) toast("lost","Your pack is full",mine.bank+", and there is room again");
+      else toast("lost","Your pack is all kit","There is no room for a find. Pack less next time");
     }
     const omen=view.omen && omenLine(view.omen,you,yaw);
     $("omen").hidden=!omen;

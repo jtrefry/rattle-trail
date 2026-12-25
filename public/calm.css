@@ -85,6 +85,8 @@
 }
 /* Here the valley's buttons are in one row as well, and the menu has the others. Its panel is wide. */
 @media(min-width:801px) and (max-width:1224px) and (min-height:501px) { #players-btn,#leave,#morph-btn { display:none } }
+/* A torch takes the room of two that are in the menu as well. */
+#tools:has(#torch:not([hidden])) :is(#players-btn,#leave) { display:none }
 @media(min-width:801px) and (max-width:1000px) and (min-height:501px) { #play:not(.far) #above { --wide:min(440px,calc(100vw - 520px)); grid-template-columns:270px var(--wide) 1fr } }
 /* On a low screen every line counts: nothing may reach down to the hiker's head. On a far world the air is beside the buttons. */
 @media(min-width:801px) and (min-height:501px) and (max-height:760px) {

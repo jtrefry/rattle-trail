@@ -36,7 +36,7 @@ static ANYWHERE: [Other; 9] = [
     ("diamondback", "A rattlesnake", "It would sooner not bite you. Listen for the part where it says so."),
 ];
 
-static VALLEY: [Other; 35] = [
+static VALLEY: [Other; 36] = [
     ("gate", "The way in, or out", "Two posts, a board, and a name. The valley would be just as open without it."),
     ("pine", "A tall pine", "Orange all the way up. People who go close enough to smell one come back looking pleased."),
     ("trout", "A fish", "It is in the river, and you are not. One of you is comfortable."),
@@ -50,6 +50,8 @@ static VALLEY: [Other; 35] = [
     ("log", "A fallen log", "Look on the other side before you step over it. This is advice about logs, and about most things."),
     ("hollow-log", "A hollow log", "The front door of somebody without hands."),
     ("stump", "A stump", "A tree that has sat down."),
+    // Drawn by itself, and nobody who only looks at it hears why.
+    ("stump-top", "A stump", "A tree that has sat down."),
     ("bluebird", "Bluebirds", "They have never been bitten by anything. It shows in how they fly."),
     ("river-rock", "A river stone", "The river has been trying to move it for ten thousand years, and is not in a hurry."),
     ("pond", "A pond", "Still, green, and full of opinions, all of them frogs'."),
@@ -75,7 +77,7 @@ static VALLEY: [Other; 35] = [
 ];
 
 /// The mines, both of them.
-static MINES: [Other; 8] = [
+static MINES: [Other; 33] = [
     ("vein", "Something shining in the wall", "Four good swings, and it may decide to come with you."),
     ("canteen", "A canteen", "On a nail, and full. Somebody meant to come back for it."),
     ("bell", "A small brass bell", "A long way from any door, and from anybody who might open one."),
@@ -84,6 +86,32 @@ static MINES: [Other; 8] = [
     ("seam", "A straight, white seam", "The others in this mine all wander about. This one knows where it is going."),
     ("arrow", "An arrow on the wall", "It glows, faintly, and it is quite sure of itself."),
     ("humming-crystal", "A crystal", "They all shine. Listen to this one for a moment."),
+    // The mine itself, and its chambers, which the survey map names as well.
+    ("rock-wall", "The rock", "It was here first. The mine goes round it, wherever somebody got tired of going through."),
+    ("rails", "The rails", "They go to wherever the ore was. Follow them back, and they go to the daylight."),
+    ("timbers", "The timbers", "They hold the roof up. Every one has a small, neat mark, where somebody checked it."),
+    ("mine-lamp", "A mine lamp", "It has burned for a very long time, on nobody's oil."),
+    ("stalagmite", "A stalagmite", "One drop at a time, up from the floor. It is in no hurry at all."),
+    ("crack", "A crack in the rock", "Low, dark, and about as wide as a snake. That is no accident."),
+    ("daylight", "Daylight", "It is exactly where you left it."),
+    ("shaft-entrance", "The shaft entrance", "The last place where the air smells of pines."),
+    ("flooded-stope", "The flooded stope", "They dug until they found water. It was not what they were digging for."),
+    ("ore-lift", "The ore lift", "For ore only, it says. It has carried a good many lunches."),
+    ("crystal-vault", "The crystal vault", "Hold your torch up, and a thousand small torches hold themselves up too."),
+    ("haulage-yard", "The haulage yard", "Everything that came out of the mine waited here first, for its turn."),
+    ("winch-room", "The winch room", "The rope is gone. The winch has not been told."),
+    ("west-trestle", "The west trestle", "It has held for a hundred years. Walk on it as if you believe that."),
+    ("bell-tower", "The bell tower", "A tall, thin room. Anything you say here is said again, by the room."),
+    ("blind-drift", "The blind drift", "It goes nowhere, on purpose. Somebody thought there might be something there."),
+    ("survey-camp", "The survey camp", "Somebody slept here, and measured everything twice."),
+    ("quartz-cathedral", "The quartz cathedral", "Nobody built it, and people take their hats off all the same."),
+    ("blue-spring", "The blue spring", "So clear that it is hard to say where the air ends. Your boots will find out."),
+    ("abandoned-depot", "The abandoned depot", "The tools were put away before everybody left. That is how you know they were good at it."),
+    ("steam-works", "The steam works", "It has been cold for a century, and it still smells a little of hot iron."),
+    ("pump-house", "The pump house", "The pump stopped long ago. The water has been polite about it so far."),
+    ("calcite-falls", "The calcite falls", "A waterfall made of stone. It is still falling, but you would have to wait."),
+    ("opal-shelf", "The opal shelf", "It is every color, one at a time. Move your head."),
+    ("star-grotto", "The star grotto", "The stars are crystals. There are more of them than you would think, and nobody has named one."),
 ];
 
 static VESPER: [Other; 25] = [
@@ -425,6 +453,11 @@ mod tests {
                 assert!(!secret.contains(&plain(name)), "{}/{id} gives away {name}", world.id);
             }
         }
+    }
+
+    #[test]
+    fn no_stump_is_named_unlike_the_others() {
+        assert_eq!(other("valley", "stump-top"), other("valley", "stump"));
     }
 
     #[test]

@@ -5,8 +5,9 @@
 // in `server/src/game/looks.rt`, and in the journal's pages.
 import { CABINS, CAVES, FINISHES, HOLLOW_LOGS, LOGS, RIVER_LOGS, RIVER_ROCKS, SIGNS, STALL, STARTS, STUMPS, forestLayout, inRiver } from "../../../layout.ts";
 import type { Point } from "../../../layout.ts";
-import { MINES, VEINS, mineAt, mineBlocked } from "../../../mines.ts";
+import { CELL, MINES, VEINS, cavePoint, mineAt, mineBlocked, mineFloor, tunnelOpen } from "../../../mines.ts";
 import type { Mine } from "../../../mines.ts";
+import { fissures } from "../../../passages.ts";
 import type { Home, View, You } from "../../api.ts";
 import { trailTime } from "../../clock.ts";
 import type { Sight } from "../../sights.ts";
@@ -30,10 +31,39 @@ const SIZES: Record<string, [tall: number, wide: number]>={
   notice:[1.6,1], ring:[2,5], stage:[.6,5], mailbox:[1.3,.5], bush:[1.3,1.3], hive:[1,1.8], "finish-sign":[1.9,1.6], shingle:[.2,2.4], bullfrog:[.3,.5],
 };
 
-/** Whether a mine has rock between two points. The last meter does not count: what hangs on a wall is in it. */
-function hidden(mine: Mine,from: Point,to: Point) {
-  const dx=to.x-from.x, dz=to.z-from.z, long=Math.hypot(dx,dz);
-  for (let far=.5;far<long-1;far+=.5) if (mineBlocked(mine,from.x+dx*far/long,from.z+dz*far/long,0)) return true;
+/** The id of a chamber, from its name: "Ore lift" is "ore-lift". */
+export const chamber=(name: string)=>name.toLowerCase().replaceAll(" ","-");
+
+/** The rock, the rails and what holds the roof up, and the chambers with a name. */
+function underground(mine: Mine): Sight[] {
+  const all: Sight[]=[];
+  const add=(what: string,x: number,z: number,tall: number,wide: number,rank: number,up=0)=>all.push({what,x,y:mineFloor(mine,x,z)+up,z,tall,wide,rank});
+  for (const {i,j,x,z,cave,chamber: large,name,narrow,point} of mine.cells) {
+    const open=(dx: number,dz: number)=>tunnelOpen(mine,i+dx,j+dz), along=open(0,1) || open(0,-1), cross=open(1,0) || open(-1,0);
+    for (const [dx,dz] of [[0,1],[0,-1],[1,0],[-1,0]] as const) if (!open(dx,dz)) {
+      const wall=cavePoint(mine,x+dx*CELL/2,z+dz*CELL/2);
+      add("rock-wall",wall.x,wall.z,5,CELL,2);
+    }
+    // A seam is there to be found, and the page about it says so.
+    if (name && !mine.veins.some(vein=>vein.name===name)) add(chamber(name),point.x,point.z,5,CELL,2);
+    if (cave) continue;
+    add("rails",x,z,.3,2,1);
+    if (!large && !narrow && along!==cross) for (const side of [-2.85,2.85]) add("timbers",x+(along ? side : 0),z+(along ? 0 : side),4.7,.8,1);
+    if (!narrow && ((i+j)%2===0 || name)) add("mine-lamp",x+(along ? 2.04 : 0),z+(along ? 0 : 2.04),.7,.6,0,3);
+  }
+  for (const {x,z,height,radius} of mine.stalagmites) add("stalagmite",x,z,height,2*radius,0);
+  for (const one of fissures.filter(one=>one.mine===mine)) {
+    const at=cavePoint(mine,mine.origin+CELL*one.i+one.dx*2.95,CELL*one.j+one.dz*2.95);
+    add("crack",at.x,at.z,.8,1.4,0);
+  }
+  add("daylight",mine.exit.x,mine.exit.z+3.2,4.2,3.4,0);
+  return all;
+}
+
+/** Whether a mine has rock between somebody and a thing. The last meter does not count: what hangs on a wall is in it. */
+function hidden(mine: Mine,from: Point,to: Sight) {
+  const dx=to.x-from.x, dz=to.z-from.z, long=Math.hypot(dx,dz), last=1+Math.min(1.8,to.wide/2);
+  for (let far=.5;far<long-last;far+=.5) if (mineBlocked(mine,from.x+dx*far/long,from.z+dz*far/long,0)) return true;
   return false;
 }
 
@@ -42,7 +72,7 @@ export function valleySights(ground: (x: number,z: number)=>number,{frogs,flower
   const {pines,oaks,rocks,brush,grass}=forestLayout();
   const told=things.filter(({kind})=>kind!=="deer").flatMap(({kind,at: all})=>all.map(([x,z])=>at(kind,...SIZES[kind] ?? [.6,1])({x,z})));
   const still: Sight[]=[
-    ...told, ...VEINS.map(at("vein",2,1.4)),
+    ...told, ...VEINS.map(at("vein",2,1.4)), ...MINES.flatMap(underground),
     ...pines.map(at("pine",9,3.6)), ...oaks.map(at("oak",6.4,3.4)), ...rocks.map(at("rock",1,1.7)),
     ...brush.map(one=>at(one.kind<.56 ? "fern" : "brush",.8,1.2,1)(one)), ...grass.map(at("grass",.35,.4,1)), ...flowers.map(at("flower",.5,.5,1)),
     ...[...LOGS,...RIVER_LOGS].map(log=>at(HOLLOW_LOGS.includes(log) ? "hollow-log" : "log",.8,2.6)(log)),

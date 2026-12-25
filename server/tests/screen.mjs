@@ -56,13 +56,14 @@ const NEWS=[
   {type:"biter",owner:null,snake:{palette:"brown",pattern:"diamond"}},
   ...Array.from({length:6},()=>({type:"gain",why:"Sail caught",xp:18,amber:5})),
 ];
-/** These run in the page, and change what the server says. Somebody is out on a full screen: a bite, finds, and an event. */
+/** These run in the page, and change what the server says. Somebody is out on a full screen: a bite, finds, an event, and in the valley a torch. */
 const BUSY=`const you=view.you, at=you.legend;
   you.bites=1;
   at.satchel=[0,1,2,3,4,0,1]; at.nerve=1.6;
   view.omen=you.there
     ? {kind:"sails",name:"Loose Sails",left:65000,x:you.x,z:you.z,got:1,need:5,held:0,motes:[[1,you.x+9,you.z-9,0,0]],tells:[]}
     : {kind:"starfall",name:"Starfall",left:65000,x:you.x+30,z:you.z,got:1,need:5,held:0,motes:[],tells:[]};
+  if (!you.there) you.torch=you.lit=true;
   if (you.there) { you.health={ails:[{kind:"chill",left:.7},{kind:"bite",left:.5}],worn:[]}; at.pack=["canteen","coat","wrap","antivenom"]; you.there.haven=false; you.there.gauge={ails:[],harsh:"",tank:60,clear:false,...you.there.gauge,air:200,most:300,home:60,out:75}; }`;
 const SNAKE=`view.snakes.push({id:"near",x:you.x+3,z:you.z-3,facingX:-1,facingZ:1,stance:"coil",jumping:false,jumpUntil:0,hidden:false,rattled:true,eating:false,palette:"brown",pattern:"diamond",stage:"adult",rattleCount:7});
   view.canFork=true;`;

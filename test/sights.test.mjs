@@ -6,6 +6,9 @@ import {readFileSync, readdirSync} from "node:fs";
 import test from "node:test";
 import * as THREE from "three";
 import {sightAhead,sightAt} from "../src/client/sights.ts";
+import {MINES} from "../src/mines.ts";
+
+const chamber=name=>name.toLowerCase().replaceAll(" ","-");
 
 const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
 const tree={what:"pine",x:0,y:0,z:-10,tall:9,wide:2.6,rank:0}, fern={what:"fern",x:.4,y:0,z:-5,tall:.8,wide:1,rank:1};
@@ -61,4 +64,8 @@ test("everything that the page grows or sets out by itself has a name",()=>{
   const pages=read("server/src/game/worlds/valley/pages.rt")+read("server/src/game/worlds/valley.rt");
   for (const [,kind] of read("src/client/worlds/valley/sights.ts").matchAll(/at\("([\w-]+)"/g))
     assert.ok((words("valley")+words("mines")+anywhere).includes('("'+kind+'",') || pages.includes('model: "'+kind+'"'),"valley: "+kind);
+  for (const [,kind] of read("src/client/worlds/valley/sights.ts").matchAll(/ add\("([\w-]+)"/g)) assert.ok(words("mines").includes('("'+kind+'",'),"mines: "+kind);
+  const chambers=MINES.flatMap(mine=>mine.cells.map(cell=>cell.name).filter(name=>name && !mine.veins.some(vein=>vein.name===name)));
+  assert.ok(chambers.length>15);
+  for (const name of chambers) assert.ok(words("mines").includes('("'+chamber(name)+'",'),"mines: "+name);
 });
