@@ -15,7 +15,7 @@ function boxes() {
   const parts="#stats,#gauge,#omen,#moment,#tip,#biter,.toast,#tools>button,#hint,#sight,#status,#left-by,#guide button,.ail,#care-now,#fangs,#bond-meter,#views,#talk-toggle,#moves button,#pad,#speech span";
   return [...document.querySelectorAll(parts)].filter(node=>node.getClientRects().length && getComputedStyle(node).visibility==="visible" && (node.id!=="status" || node.textContent)).map(node=>{
     const {left,top,right,bottom}=node.getBoundingClientRect();
-    return {name:node.id || node.className || node.textContent,left,top,right,bottom};
+    return {name:node.id || node.className || node.textContent,left,top,right,bottom,spills:node.id!=="pad" && node.clientWidth>0 && node.scrollWidth>node.clientWidth+1};
   });
 }
 /** Runs in the page: every button in sight whose words name a key. */
@@ -41,10 +41,11 @@ const first=`{ const Real=WebSocket; window.WebSocket=class extends Real {
 window.tell=message=>{ const event=new MessageEvent("message",{data:JSON.stringify(message)}); event.own=true; window.trail.dispatchEvent(event); };`;
 
 const over=(a,b)=>a.left<b.right-1 && b.left<a.right-1 && a.top<b.bottom-1 && b.top<a.bottom-1;
-/** No box covers another, and none is cut off. */
+/** No box covers another, none is cut off, and none is too small for its words. */
 function apart(all,width,height,name,text="") {
   for (const [i,box] of all.entries()) {
     for (const other of all.slice(i+1)) assert.ok(!over(box,other),`${name}: ${box.name} covers ${other.name}: ${text}`);
+    assert.ok(!box.spills,`${name}: the words run out of ${box.name}: ${text}`);
     assert.ok(box.left>=0 && box.top>=0 && box.right<=width && box.bottom<=height,`${name}: ${box.name} is cut off: ${text}`);
   }
 }
@@ -83,8 +84,8 @@ const BUSY=`const you=view.you, at=you.legend;
   if (you.there) { you.health={ails:[{kind:"chill",left:.7},{kind:"bite",left:.5}],worn:[]}; at.pack=["canteen","coat","wrap","antivenom"]; you.there.haven=false; you.there.gauge={ails:[],harsh:"",tank:60,clear:false,...you.there.gauge,air:200,most:300,home:60,out:75}; }`;
 const SNAKE=`view.snakes.push({id:"near",x:you.x+3,z:you.z-3,facingX:-1,facingZ:1,stance:"coil",jumping:false,jumpUntil:0,hidden:false,rattled:true,eating:false,palette:"brown",pattern:"diamond",stage:"adult",rattleCount:7});
   view.canFork=true;`;
-// The longest line of the panel: the way to camp, how long they have been out, and where their friend is.
-const FAR=`you.x+=27; you.company={id:"friend",name:"Juniper Wells",part:"guide",tied:false,at:{x:you.x-60,z:you.z+40}};`;
+// The longest lines there are: the way to camp, how long they have been out, where their friend is, and whose shade they are in.
+const FAR=`you.x+=27; you.company={id:"friend",name:"Juniper Wells",part:"guide",tied:false,at:{x:you.x-60,z:you.z+40}}; Object.assign(you.there.gauge,{ails:[],over:null,relief:"friend"});`;
 const LOW=`you.there.gauge.air=70;`;
 /** At a ring that leads to many worlds, beside a friend who has been to all of them. */
 const RING=`you.ring=["Vesper","Plume","Thaw","Umbra","Hither","Yon"].map((name,i)=>({to:name.toLowerCase(),name,open:i<5,here:i%3,kit:true}));

@@ -1576,9 +1576,10 @@ function say(you: You) {
   // On a phone the choices at a ring need the room, so everything else comes after them.
   const held=danger || (small.matches && !$("doors").hidden && $("doors").childElementCount>1);
   turns.tick(now,held);
-  // There a message has the room of the cards as well, and they wait.
-  legend.drawCards(now,held || (small.matches && [$("moment"),$("tip"),$("biter")].some(one=>!one.hidden)));
-  names.tick(now,you.there?.id ?? "valley",you,world?.yaw() ?? 0,held,!$("moment").hidden || !$("tip").hidden || !$("biter").hidden);
+  // There a message has the room of the cards as well, so they wait for it, and a name waits for them all.
+  const message=[$("moment"),$("tip"),$("biter")].some(one=>!one.hidden);
+  legend.drawCards(now,held || (small.matches && message));
+  names.tick(now,you.there?.id ?? "valley",you,world?.yaw() ?? 0,held,message || (small.matches && $("toasts").childElementCount>0));
 }
 
 function frame() {

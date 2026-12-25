@@ -39,11 +39,14 @@ export const atCounter=(you: You)=>you.role==="hiker" && !you.there && !you.cell
 export function setupOutfitter(send: (message: ToTrail) => void) {
   const sheet=$("outfitter");
   let shown: Outfit | null=null, last: string[] | null=null;
+  /** What somebody has just asked for, and what of that had no room. */
+  let asked="", refused="";
+  const count=(pack: string[] | undefined,id: string)=>pack?.filter(one=>one===id).length ?? 0;
 
   const named=(id: string)=>shown?.shelf.items.find(one=>one.id===id)?.name ?? (id==="tank" ? "Extra tank" : id);
   /** Ask for another kit. The counter answers with what fits. */
   const ask=(pack: string[])=>{ if (shown) send({type:"outfit",to:shown.to,pack}); };
-  function add(id: string) { if (shown) ask([...shown.pack,id]); }
+  function add(id: string) { if (shown) ask([...shown.pack,asked=id]); }
   function remove(id: string) {
     if (!shown) return;
     const pack=[...shown.pack], at=pack.lastIndexOf(id);
@@ -73,14 +76,16 @@ export function setupOutfitter(send: (message: ToTrail) => void) {
 
   /** Something on the shelf. One tap packs it, and one tap takes it out. */
   function ware(one: Packable) {
-    const row=make("li",one.packed ? "packed" : ""), more=one.have>one.packed, several=Boolean(one.packed) && more && (one.kind==="medicine" || ["tank","jar"].includes(one.id));
-    const none=!one.packed && !more, button=make("button","","",icon(one.id),make("strong","",one.name),make("em","",one.text+(none && one.kind==="medicine" ? " It is brewed at a cabin stove." : "")));
+    const row=make("li",one.id===refused ? "full" : one.packed ? "packed" : ""), more=one.have>one.packed, several=Boolean(one.packed) && more && (one.kind==="medicine" || ["tank","jar"].includes(one.id));
+    // Said here, where the finger is: the top of the counter may be out of sight.
+    const full=one.id===refused;
+    const none=!one.packed && !more, button=make("button","","",icon(one.id),make("strong","",one.name),make("em","",full ? "Take something out first." : one.text+(none && one.kind==="medicine" ? " It is brewed at a cabin stove." : "")));
     button.type="button";
     button.dataset.ware=one.id;
     button.setAttribute("aria-pressed",String(one.packed>0));
     button.disabled=none;
     button.onclick=()=>one.packed ? remove(one.id) : add(one.id);
-    const note=one.packed ? (several ? String(one.packed) : one.packed>1 ? one.packed+" packed" : "Packed") : more ? (one.kind==="medicine" ? one.have+" at camp" : "") : "None at camp";
+    const note=full ? "No room" : one.packed ? (several ? String(one.packed) : one.packed>1 ? one.packed+" packed" : "Packed") : more ? (one.kind==="medicine" ? one.have+" at camp" : "") : "None at camp";
     button.append(make("small","",note));
     row.append(button);
     if (several) {
@@ -108,6 +113,8 @@ export function setupOutfitter(send: (message: ToTrail) => void) {
   }
 
   function draw(data: Outfit) {
+    refused=asked && count(data.pack,asked)<=count(shown?.pack,asked) ? asked : "";
+    asked="";
     shown=data;
     $("outfitter-title").textContent="Packing for "+data.name;
     $("outfitter-says").textContent="\u201c"+data.says+"\u201d";
@@ -118,14 +125,14 @@ export function setupOutfitter(send: (message: ToTrail) => void) {
     const over=data.finds>data.room;
     $("outfitter-room").textContent=data.used+" of "+data.shelf.slots+" slots. Room for "+data.room+" finds"+(data.finds ? ", and you have "+data.finds+" already" : "")+(over ? ". Take something out, or bank them at a cabin first" : "")+".";
     $("outfitter-room").classList.toggle("over",over);
-    const focus=(document.activeElement as HTMLElement | null)?.dataset.ware;
+    const focus=(document.activeElement as HTMLElement | null)?.dataset.ware || refused;
     // A case comes with the medicines in it, and goes with them.
     $("outfitter-shelf").hidden=data.first;
     sheet.classList.toggle("first",data.first);
     $("outfitter-shelf").replaceChildren(...data.shelf.items.filter(one=>(one.kind==="gear" || one.kind==="medicine") && one.id!=="case").map(ware));
     // The one that was just pressed is a new button now.
     const again=focus && ($("outfitter-shelf").querySelector<HTMLElement>(`[data-ware="${focus}"]`) ?? $("outfitter-shelf").querySelector<HTMLElement>(`[data-ware="${focus.replace("+","")}"]`));
-    if (again) again.focus();
+    if (again) again.focus({preventScroll:true});
     $("outfitter-last").hidden=data.first || !last || JSON.stringify([...last].sort())===JSON.stringify([...data.pack].sort());
     $("outfitter-go").disabled=over;
     $("outfitter-go").textContent="Step through to "+data.name;

@@ -13,7 +13,7 @@
 #gauge-bar { position:relative; height:12px; margin-bottom:5px; border-radius:3px; background:#fce8c131; outline:1px solid #fff2d355 }
 #gauge-air { height:100%; border-radius:3px; background:#8fe0cf; transition:width .2s linear }
 #gauge-home { position:absolute; top:-5px; bottom:-5px; width:4px; margin-left:-2px; border-radius:2px; background:var(--cream); box-shadow:0 0 0 2px #0b1e1c }
-#gauge-words { display:inline-block; font-size:.94rem } #gauge-words::after { content:" "; white-space:pre } #gauge-numbers { font-size:.82rem; color:#d5e2d9; font-variant-numeric:tabular-nums; white-space:nowrap }
+#gauge-words { display:inline-block; font-size:.94rem; white-space:nowrap } #gauge-words::after { content:" "; white-space:pre } #gauge-numbers { display:inline-block; max-width:100%; font-size:.82rem; line-height:1.35; color:#d5e2d9; font-variant-numeric:tabular-nums; text-wrap:balance }
 #gauge.clear #gauge-words { color:#bff5e6 } #gauge.clear #gauge-air { opacity:.55 }
 #gauge.near { border-color:var(--gold) } #gauge.near #gauge-air { background:var(--gold) } #gauge.near #gauge-words { color:var(--gold) }
 #gauge.short { border-color:#ff7a5a; background:#3d1410ee } #gauge.short #gauge-air { background:#ff7a5a } #gauge.short #gauge-words { color:#ffb09a }
@@ -60,7 +60,11 @@
 #sight:not([hidden]) { display:block; width:fit-content; max-width:min(430px,92vw); margin:0 auto .5rem; padding:5px 14px 6px; border-radius:12px; background:#0b1e1cc4; text-align:center; font-size:.86rem; line-height:1.35; color:#e6dcc4; pointer-events:none }
 #sight strong { display:block; color:var(--cream) }
 .careful #sight { display:none!important }
-@media(max-width:800px),(max-height:500px) { #play:has(:is(#moment,#tip,#biter):not([hidden])) #sight { display:none } }
+@media(max-width:800px),(max-height:500px) {
+  #play:has(:is(#moment,#tip,#biter):not([hidden])) #sight { display:none }
+  /* Somebody has tapped to see it. */
+  #play:has(#sight:not([hidden])) .toast:nth-child(n+2) { display:none }
+}
 
 /* While somebody has to see what is in front of them. What people say is in the cards. */
 #play.careful #speech { visibility:hidden }
