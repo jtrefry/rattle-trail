@@ -21,10 +21,10 @@ The plan is [Umbra](../umbra.md).
 | UM-11 | **Base Camp** | The only lamp for miles | todo | |
 | UM-12 | **The Organ** | A cliff of stone pipes that the vents play, each with its note | todo | |
 | UM-13 | **Whisper Bowl** | Two seats a hundred meters apart. What is said in one is heard in the other | todo | |
-| UM-14 | **The Quiet** | Soft moss that swallows sound. No ring leaves your feet | todo | |
-| UM-15 | **Shard Field** | Clear crystals, with light in them, that keep a sound and give it back later | todo | |
+| UM-14 | **The Quiet** | Soft moss that swallows sound. No ring leaves your feet | built | UM-14-steps-on-open-ground.png, UM-14-steps-on-moss.png, UM-14-jump-on-moss.png (in the game, in the dark), UM-14-moss-and-lamplighter.png, UM-14-from-below.png; test/umbra.test.mjs: in the Quiet no ring leaves anybody's feet  |
+| UM-15 | **Shard Field** | Clear crystals, with light in them, that keep a sound and give it back later | built | UM-15-day.png, UM-15-dark.png: clear crystals with a sound running in them as light; test/umbra.test.mjs  |
 | UM-16 | **The Long Echo** | A canyon with walls, deep enough that a shout takes seconds | todo | |
-| UM-17 | **The Concert Ground** | Worn hollows with the shine of a thousand years, facing one bare rock | todo | |
+| UM-17 | **The Concert Ground** | Worn hollows with the shine of a thousand years, facing one bare rock | built | UM-17-day-phone.png, UM-17-dark.png: four rows of polished hollows round the bare rock, with a shell of stone behind them  |
 | UM-18 | **Steam Steps** | Vents in order, up a slope, for whoever has the beat | todo | |
 | UM-19 | **The Deaf Pool** | Water so still that a sound draws the whole ceiling in it | todo | |
 | UM-20 | **The Overlook** | The highest point, with a view over the whole world, and Hither's ring | todo | |
@@ -33,10 +33,10 @@ The plan is [Umbra](../umbra.md).
 
 | | What | It passes when | State | Proof |
 |---|---|---|---|---|
-| UM-31 | **Tappers** | Walk with a herd, and their taps light the way | todo | |
+| UM-31 | **Tappers** | Walk with a herd, and their taps light the way | built | UM-31-dark.png: rides (S-3) made the walk; each tap lights the way  |
 | UM-32 | **Hushes** | A hole in the picture that moves. Soft, slow, and a true danger | todo | |
 | UM-33 | **Mocks** | Teach one a sound. Far away and later, it makes it, a little wrong | todo | |
-| UM-34 | **Lamplighters** | Glow only when it is loud. Singing lights a whole tree of them | todo | |
+| UM-34 | **Lamplighters** | Glow only when it is loud. Singing lights a whole tree of them | built | UM-34-song-phone.png (played by touch), UM-34-song-stage.png, UM-34-clap.png, UM-34-song.wav (the tune is in key); UM-14-moss-and-lamplighter.png from two meters  |
 | UM-35 | **Chorus stones** | Open on the beat, just before a vent blows | todo | |
 | UM-36 | **How they fit** | The web on the plan's page can be watched happening | todo | |
 
@@ -47,26 +47,26 @@ The plan is [Umbra](../umbra.md).
 | UM-41 | **Listeners** | Feel footsteps. Standing still, moss, or a thrown stone saves you, by rule and not by luck | todo | |
 | UM-42 | **The constellation** | Many glowing rattles in the dark, on one beat, with every segment countable | todo | |
 | UM-43 | **The giant** | The lowest rattle on Umbra: the picture shakes before anything is heard | todo | |
-| UM-44 | **The Regular** | With a program, following along | todo | |
+| UM-44 | **The Regular** | With a program, following along | built | UM-44-regular.png: it sits there in the evening with a program and follows along  |
 
 ## Story: The Critics
 
 | | What | It passes when | State | Proof |
 |---|---|---|---|---|
-| UM-51 | **The five pieces** | Hollows, notices, program, practice, and the stop, each there to see and hear | todo | |
-| UM-52 | **The ending** | All five steps in [the finish line](../finish-line.md#the-endings-on-screen) | todo | |
+| UM-51 | **The five pieces** | Hollows, notices, program, practice, and the stop, each there to see and hear | built | UM-51-label.png, UM-51-notices-phone.png, UM-51-practice.png, UM-51-piece.wav, UM-52-still-gray.png; concert.rt: everybody_in_the_bowl_hears_where_they_stop, a_few_steps_are_heard_whenever_they_come  |
+| UM-52 | **The ending** | All five steps in [the finish line](../finish-line.md#the-endings-on-screen) | built | UM-52-sit.png, UM-52-encore.png, UM-52-encore.wav, UM-52-end-phone.png, UM-52-still-gray.png; concert.rt: the_sun_waits_for_the_last_note_and_then_comes_back; test/umbra.test.mjs  |
 
 ## Secrets, by their names on the secrets page
 
 | | What | It passes when | State | Proof |
 |---|---|---|---|---|
-| UM-61 | **U1** | Players sing the third note together. Everything turns to look, and the galaxy seems to come closer | todo | |
-| UM-62 | **U2** | Faces on every trunk for half a second. Then knots | todo | |
+| UM-61 | **U1** | Players sing the third note together. Everything turns to look, and the galaxy seems to come closer | built | UM-61-chord.png and UM-61-chord-phone.png: two players at once  |
+| UM-62 | **U2** | Faces on every trunk for half a second. Then knots | built | UM-62-faces.png: every trunk near the face tree, for half a second, and then knots  |
 | UM-63 | **U3** | The echo comes back late, with a question mark | todo | |
-| UM-64 | **U4** | The oldest shard holds rain, and rain is drawn round you | todo | |
-| UM-65 | **U5** | You sit by a hush, and it takes its fur off your side | todo | |
+| UM-64 | **U4** | The oldest shard holds rain, and rain is drawn round you | built | UM-64-rain.png, by day, in the game  |
+| UM-65 | **U5** | You sit by a hush, and it takes its fur off your side | built | UM-65-hush.png, on the stage: it lays its fur aside on the side of whoever sits there  |
 | UM-66 | **U6** | A mock says something in your voice that you say later | todo | |
-| UM-67 | **U7** | You play the Organ in the order of the moons, and the last pipe opens | todo | |
+| UM-67 | **U7** | You play the Organ in the order of the moons, and the last pipe opens | built | UM-67-first-moon.png, UM-67-organ-plays.png, UM-67-friend-phone.png, UM-67-opens.png, UM-67-room.png, UM-67-organ.wav; organ.rt: both tests, on the beat of the server  |
 | UM-68 | **U8** | The journal says only that it believes you | todo | |
 | UM-69 | **U9** | A kind phrase waits in the seat for the next person | todo | |
 | UM-70 | **U10** | A full minute of silence by everybody there, and then a hum and a fan | todo | |
@@ -75,10 +75,10 @@ The plan is [Umbra](../umbra.md).
 
 | | What | It passes when | State | Proof |
 |---|---|---|---|---|
-| UM-81 | **A spark, and Umbra venom** | Two shards struck on the beat, and one second to catch it in a jar | todo | |
+| UM-81 | **A spark, and Umbra venom** | Two shards struck on the beat, and one second to catch it in a jar | built | UM-81-spark-cup.png, on the stage: the shards, the spark, the jar, and the cup that is tuned before the drop  |
 | UM-82 | **Six finds** and Nearly the Mock | Some can be found only by sound | todo | |
 | UM-83 | **The Eclipse Tonic** | Black until shaken. Side effect: you hear your own knees, and see the rings from them | todo | |
-| UM-84 | **Somebody with a wrench** | Drawn by your clap for half a second. Clap again, and nobody | todo | |
+| UM-84 | **Somebody with a wrench** | Drawn by your clap for half a second. Clap again, and nobody | built | UM-84-wrench.png: drawn by the first clap, and not there at the second  |
 | UM-85 | **Echo cave in the valley** | For anybody who has been here, a clap draws it, and it is much bigger than it was | todo | |
 | UM-86 | **As a snake: keep time** | Rattling on the beat hides you, and off the beat does not | todo | |
 
