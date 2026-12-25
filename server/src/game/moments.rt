@@ -78,6 +78,13 @@ pub enum Does {
     Takes,
 }
 
+impl Does {
+    /// Whether what the moment says waits for this.
+    pub fn tells(self) -> bool {
+        matches!(self, Does::Tells | Does::Greets)
+    }
+}
+
 pub const fn step(name: &'static str, from: f64) -> Step {
     Step { name, from, does: Does::Nothing }
 }
@@ -459,7 +466,11 @@ impl Game {
         };
         if now - since >= moment.hold * 1000.0 {
             player.run.holding = None;
-            if !self.slips_away(key, moment) {
+            // What comes by itself is seen first. Only then does it go out in
+            // the hand of somebody who has no jar.
+            let seen = moment.act.is_empty() && moment.steps.iter().any(|step| step.does.tells());
+            let slips = if seen { self.just_slipped(key, moment) } else { self.slips_away(key, moment) };
+            if !slips {
                 self.happen(key, world, moment, spot);
             }
         } else {
@@ -510,11 +521,11 @@ impl Game {
             return;
         }
         self.flash_in_story(key, moment.act);
-        let waits = moment.steps.iter().any(|step| matches!(step.does, Does::Tells));
+        let waits = moment.steps.iter().any(|step| step.does.tells());
         // It is happening already. Whoever comes in time is told with the
         // others, and whoever comes late is told now: they can see it too.
         if let Some(scene) = self.scenes.iter_mut().find(|scene| waits && scene.world.id == world.id && scene.moment.id == moment.id) {
-            let told = scene.moment.steps.iter().take(scene.begun).any(|step| matches!(step.does, Does::Tells));
+            let told = scene.moment.steps.iter().take(scene.begun).any(|step| step.does.tells());
             if !told && !scene.whose.contains(&key) {
                 scene.whose.push(key);
                 self.breathe_easy(moment, key);
@@ -567,7 +578,11 @@ impl Game {
                 }
                 match does {
                     Does::Nothing => {}
-                    Does::Tells => self.grant(key, world, moment, at),
+                    Does::Tells => {
+                        if !self.slips_away(key, moment) {
+                            self.grant(key, world, moment, at);
+                        }
+                    }
                     Does::Lifts(to, seconds) => self.lift(key, moment, at, (to, seconds), until),
                     Does::Slides(..) => {}
                     Does::Greets => self.greet(key, world, moment, at),
@@ -964,6 +979,10 @@ mod tests {
                     }
                     // As the page asks for it, and not as this file would.
                     game.message(1, &json::from_str(&format!("{{\"type\":\"act\",\"id\":\"{}\"}}", moment.id)).unwrap());
+                    // Some things are met below, by whoever came down first.
+                    if moment.steps.iter().any(|step| matches!(step.does, Does::Greets)) {
+                        game.player_mut(1).unwrap().b.lift = Lift::Ground;
+                    }
                     for _ in 0..((moment.hold + moment.scene) * 2.0) as u32 + 2 {
                         game.follow_moments(1);
                         game.now += 500.0;

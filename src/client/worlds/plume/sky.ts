@@ -181,7 +181,7 @@ function shafts({group,height,realm}: Stage,columns: Columns) {
         float turn=at.x*8.+at.y*5.-flow*.09;
         float thread=smoothstep(.45,.9,soft(vec2(turn,at.y*7.-flow*.32),8.))+.6*smoothstep(.5,.95,soft(vec2(turn*2.,at.y*15.-flow*.6),16.));
         float body=smoothstep(0.,.06,at.y)*(1.-smoothstep(.72,1.,at.y));
-        float strength=(.1+.9*thread)*body*smoothstep(.02,.55,edge)*smoothstep(1.5,9.,away)*(1.-smoothstep(170.,260.,away));
+        float strength=(.1+.9*thread)*body*edge*edge*(1.7-.7*edge)*smoothstep(1.5,9.,away)*(1.-smoothstep(170.,260.,away));
         gl_FragColor=vec4(tint,min(.7,strength*day));
         #include <tonemapping_fragment>
         #include <colorspace_fragment>

@@ -36,6 +36,8 @@ function wind(now: Now) {
   return wrong ? blows*(1-wrong.through("turns",1.5)*wrong.ending(3))+1.7*wrong.through("rises",3)*(1-wrong.through("falls",2)) : blows;
 }
 const seconds=({still,dt}: Now)=>still ? 0 : dt;
+/** What stands and waits to be read. The fog must not hide it from somebody who came to look. */
+const READ=new Set(["landings","tally","scores","queue","deckchair","halfway","door"]);
 const wrap=(x: number,size: number)=>((x%size)+size)%size;
 
 /** Thin sheets, one over the other, so that the edge is soft. */
@@ -44,7 +46,7 @@ function fog({group,phone,height}: Stage): Part {
   shape.rotateX(-Math.PI/2);
   const land=new THREE.BufferAttribute(new Float32Array(shape.attributes.position!.count),1);
   shape.setAttribute("land",land);
-  const uniforms={tint:{value:new THREE.Color()},drift:{value:0},plain};
+  const uniforms={tint:{value:new THREE.Color()},drift:{value:0},plain,near:{value:[new THREE.Vector4(),new THREE.Vector4()]}};
   const material=new THREE.ShaderMaterial({
     transparent:true,depthWrite:false,side:THREE.DoubleSide,uniforms,
     vertexShader:`attribute float land;uniform float drift;varying vec3 at;varying float swell,deep;
@@ -57,7 +59,7 @@ function fog({group,phone,height}: Stage): Part {
         deep=w.y-land;
         gl_Position=projectionMatrix*viewMatrix*w;
       }`,
-    fragmentShader:`uniform vec3 tint;uniform float drift;uniform vec4 plain[8];varying vec3 at;varying float swell,deep;
+    fragmentShader:`uniform vec3 tint;uniform float drift;uniform vec4 plain[8],near[2];varying vec3 at;varying float swell,deep;
       float hash(vec2 p){return fract(sin(dot(p,vec2(12.99,78.23)))*4375.5);}
       float soft(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);}
       void main(){
@@ -69,11 +71,14 @@ function fog({group,phone,height}: Stage): Part {
         float lit=curl-.5*soft(p+1.7*roll+vec2(.35,.22))-.25;
         float thick=(.2+.85*smoothstep(.25,.75,curl))*(1.-smoothstep(${ROOF-X-9}.,${ROOF-X+3}.,east))*smoothstep(.2,2.4,away)*(1.-smoothstep(34.,80.,away))*smoothstep(0.,.6,deep);
         // Along every line of sight that ends at a snake it is thin. It may hide the ground, but not what bites.
+        // Nor the player, nor what stands there to be read.
         vec3 way=normalize(at-cameraPosition);
-        for (int i=0;i<8;i++) if (plain[i].w>0.) {
-          vec3 to=plain[i].xyz-cameraPosition;
+        for (int i=0;i<10;i++) {
+          vec4 one=i<8 ? plain[i] : near[i-8];
+          if (one.w<=0.) continue;
+          vec3 to=one.xyz-cameraPosition;
           float ahead=dot(to,way);
-          if (ahead>away-.5) thick*=mix(.1,1.,smoothstep(.3,.85,length(to-way*ahead)/plain[i].w));
+          if (ahead>away-.5) thick*=mix(i<8 ? .1 : .3,1.,smoothstep(.3,.85+.25*float(i/8),length(to-way*ahead)/one.w));
         }
         gl_FragColor=vec4(tint*(.5+.6*curl+1.1*lit+.12*swell),thick);
         #include <tonemapping_fragment>
@@ -106,6 +111,14 @@ function fog({group,phone,height}: Stage): Part {
     sheets.visible=x<ROOF+90;
     uniforms.tint.value.copy(night).lerp(day,daylight(now));
     uniforms.drift.value=now.time*.035;
+    const [me,read]=uniforms.near.value, {focus}=now;
+    me!.set(focus.x,focus.y+.95,focus.z,1.25);
+    let close=7;
+    read!.w=0;
+    for (const {kind,at} of now.realm.things) if (READ.has(kind)) for (const [px,pz] of at) {
+      const away=Math.hypot(px-focus.x,pz-focus.z);
+      if (away<close) { close=away; read!.set(px,height(px,pz)+1,pz,1.7); }
+    }
   };
 }
 

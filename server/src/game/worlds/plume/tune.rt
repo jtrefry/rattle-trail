@@ -129,4 +129,25 @@ mod tests {
         game.now = hour(0.0625);
         assert!(acts(&game, 1).is_none());
     }
+
+    /// The seed comes to everybody. Without a jar it goes out again, and does
+    /// not come back at once.
+    #[test]
+    fn the_singing_seed_is_seen_with_or_without_a_jar() {
+        for jar in [true, false] {
+            let mut game = game("hiker", VINES);
+            game.now = hour(0.0625);
+            if jar {
+                game.player_mut(1).unwrap().run.pack = vec!["jar".to_owned()];
+            }
+            let mut seen = 0;
+            for _ in 0..40 {
+                game.tick();
+                pass(&mut game, 1.0);
+                seen += i32::from(game.scenes.iter().any(|scene| scene.moment.id == "singing-seed"));
+            }
+            assert!((11..=13).contains(&seen), "{seen} seconds of it");
+            assert_eq!(game.player(1).unwrap().run.bundle.contains(&"singing-seed"), jar);
+        }
+    }
 }

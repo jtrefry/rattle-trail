@@ -45,6 +45,8 @@ const SPARE: [&str; 6] = ["rope", "lamp", "sunshade", "case", "canteen", "coat"]
 const OFFERED: usize = 3;
 /// The page is told no more often than this that a jar is missing.
 const REMIND_MS: f64 = 9_000.0;
+/// How long until something alive that comes by itself comes to them again.
+const AGAIN_MS: f64 = 60_000.0;
 
 /// What a hiker has out of the pack.
 #[derive(Default)]
@@ -305,6 +307,13 @@ impl Game {
     pub fn slips_away(&mut self, key: Key, moment: &Moment) -> bool {
         let Gives::Ingredient(id) = moment.gives else { return false };
         self.goes_out(key, id)
+    }
+
+    /// Whether it went out in their hand a moment ago. It does not come again
+    /// at once to somebody who stands there and still has no jar.
+    pub fn just_slipped(&self, key: Key, moment: &Moment) -> bool {
+        let Gives::Ingredient(id) = moment.gives else { return false };
+        lives(id) && self.player(key).map_or(false, |player| player.lacks_jar() && self.now - player.gear.reminded_at < AGAIN_MS)
     }
 
     /// The same for a find that lies on the trail and still counts for the pot.

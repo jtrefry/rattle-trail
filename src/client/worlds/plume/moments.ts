@@ -12,10 +12,11 @@ import { rise, speck } from "../painter.ts";
 import type { Now, Stage } from "../painter.ts";
 import { lump, matte, painted, put, swarm } from "../props.ts";
 import { cues, playing } from "../scene.ts";
+import { lookPast } from "../still.ts";
 import { writing } from "../writing.ts";
 import { crop } from "./crop.ts";
 import { giant } from "./giant.ts";
-import { FALL, VINES, X } from "./ground.ts";
+import { FALL, VINES, X, ridge } from "./ground.ts";
 import { hollow } from "./hollow.ts";
 import { queue } from "./queue.ts";
 import { tune } from "./tune.ts";
@@ -28,8 +29,39 @@ export function moments(stage: Stage): Part {
   const parts=[
     queue(stage),hollow(stage),crop(stage),tune(stage),giant(stage),
     cups(stage),cloudWater(stage),singingSeed(stage),race(stage),
+    beasts(stage),
+    // And what only stands there, to be looked at.
+    lookPast(stage,{landings:"landings",tally:"tally",scores:"scores",queue:"queue",deckchair:"deckchair",ladder:"ladder"}),
   ];
   return now=>{ for (const part of parts) part(now); };
+}
+
+/** Look round at an animal as it begins to do something. `life.ts` does the rest. */
+function beasts({glance,close,height,phone}: Stage): Part {
+  const at=new V(), eye=new V(), was=new V();
+  /** Which way the crab went last. Its heap is there. */
+  let heads=0;
+  const does=[{id:"drifter-1",which:0,step:"rolls"},{id:"drifter-2",which:0,step:"opens"},{id:"snowherd-2",which:2,step:"pats"}].map(one=>({...one,cue:cues()}));
+  return now=>{
+    const crab=now.there.creatures[2];
+    if (crab && !playing(now,"snowherd-2") && Math.hypot(crab[0]-was.x,crab[1]-was.z)>.05) {
+      heads=Math.atan2(crab[0]-was.x,crab[1]-was.z);
+      was.set(crab[0],0,crab[1]);
+    }
+    for (const {id,which,step,cue} of does) {
+      const scene=playing(now,id), beast=now.there.creatures[which];
+      if (!scene || !beast) { cue(null,"",()=>{}); continue; }
+      const [x,z,high]=beast, {focus}=now, away=Math.max(4,Math.hypot(x-focus.x,z-focus.z));
+      // Whoever crouches in the fog sees little of a crab that works in it.
+      if (scene.mine && which===2) {
+        const far=phone ? 4.8 : 3.8, side=Math.sin(Math.atan2(focus.x-scene.x,focus.z-scene.z)-heads)<0 ? -1 : 1, turn=heads+.95*side;
+        at.set(scene.x+.7*Math.sin(heads),height(scene.x,scene.z)+.5,scene.z+.7*Math.cos(heads));
+        eye.set(at.x+far*Math.sin(turn),Math.max(at.y+1.3,ridge(now.there.dials[0] ?? 0)+.6),at.z+far*Math.cos(turn));
+        close(at,eye,rise(0,1.4,scene.age)*scene.ending(1.4));
+      }
+      cue(scene,step,()=>{ if (scene.mine) glance(Math.atan2(focus.x-x,focus.z-z),high>1 ? Math.min(.7,Math.atan2(high-2,away)) : -.1); },.05);
+    }
+  };
 }
 
 /** Whoever this scene is about: this player, or else whoever is nearest to it. */
@@ -160,6 +192,7 @@ function singingSeed(stage: Stage): Part {
   own.visible=false;
   group.add(own);
   const waves=[0,1,2].map(()=>{ const ring=new THREE.Mesh(new THREE.RingGeometry(.94,1,48),new THREE.MeshBasicMaterial({color:0xffdc90,transparent:true,opacity:0,depthWrite:false,side:THREE.DoubleSide,blending:THREE.AdditiveBlending})); group.add(ring); ring.visible=false; return ring; });
+  const HAND={x:.34,y:1.3,z:.5}, palm=new V();
   const start=new V(VINES.x+2.4,height(VINES.x,VINES.z)+5.4,VINES.z+1.6), to=new V(), at=new V();
   return now=>{
     const scene=playing(now,"singing-seed");
@@ -174,8 +207,10 @@ function singingSeed(stage: Stage): Part {
     at.lerpVectors(start,to,drifts);
     at.x+=wander*Math.sin(t*1.25); at.z+=wander*Math.cos(t*1.6+1); at.y+=.5*wander*Math.sin(t*1.9)+.05*Math.sin(t*2.2);
     const finds=scene.since("finds"), takes=rise(2.4,3.8,finds);
-    // Into the hand, in the end.
-    at.y-=takes*.35;
+    // They turn to it, and in the end it comes into their hand.
+    const turn=Math.atan2(to.x-who.x,to.z-who.z), cos=Math.cos(turn), sin=Math.sin(turn);
+    if (drifts>.55) stage.cast.push({id:who.id,faces:to,...takes>0 ? {hand:HAND,steady:rise(0,.5,takes)*scene.ending(.7)} : {}});
+    at.lerp(palm.set(who.x+HAND.x*cos+HAND.z*sin,base+HAND.y+1.62,who.z-HAND.x*sin+HAND.z*cos),takes);
     own.position.copy(at);
     own.rotation.set(.22*Math.cos(t*1.6)*(1-.8*drifts),t*.5,.22*Math.sin(t*1.25)*(1-.8*drifts));
     own.scale.setScalar(rise(-.1,.8,t)*scene.ending(.7));

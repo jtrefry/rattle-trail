@@ -216,7 +216,7 @@ mod tests {
             ask(game, &format!("{{\"type\":\"act\",\"id\":\"{}\"}}", moment.id));
             game.player_mut(1).unwrap().b.lift = Lift::Ground;
             // Some words come only once the thing itself has been seen.
-            let watch = if moment.steps.iter().any(|step| matches!(step.does, Does::Tells | Does::Greets)) { moment.scene } else { 0.0 };
+            let watch = if moment.steps.iter().any(|step| step.does.tells()) { moment.scene } else { 0.0 };
             for _ in 0..=((moment.hold + watch) as u32) {
                 game.follow_moments(1);
                 game.now += 1000.0;

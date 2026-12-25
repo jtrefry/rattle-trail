@@ -683,4 +683,29 @@ mod tests {
         let far = WORLD.far.unwrap();
         assert!(far.dens.iter().any(|den| den.size == 1.0 && dist(den.at, UPDRAFT) < 20.0));
     }
+
+    /// Whoever drops the pebble and jumps is there first, and hears about it
+    /// once, as it arrives. Whoever stays on the branch does not.
+    #[test]
+    fn a_pebble_is_greeted_only_from_below_and_only_once() {
+        use crate::game::glide::tests::{game, pass, say};
+        for jumps in [true, false] {
+            let mut game = game("hiker", at(401.4, -8.6));
+            let climb = r#"{"type":"play","what":"climb","value":0}"#;
+            say(&mut game, 1, climb);
+            pass(&mut game, 14.0);
+            assert!(game.player(1).unwrap().b.up(game.now) > 20.0);
+            say(&mut game, 1, r#"{"type":"act","id":"race"}"#);
+            let knows = |game: &crate::game::state::Game| game.player(1).unwrap().knows("plume/race");
+            assert!(game.scenes.len() == 1 && !knows(&game), "nothing has arrived yet");
+            if jumps {
+                game.step_off(1);
+            }
+            for _ in 0..12 {
+                game.tick();
+                pass(&mut game, 1.0);
+            }
+            assert_eq!(knows(&game), jumps);
+        }
+    }
 }
