@@ -35,6 +35,7 @@ import { addSnakes } from "./book/snakes.ts";
 import { setupLegend } from "./legend.ts";
 import { setupGuide } from "./guide.ts";
 import { setupSights } from "./sights.ts";
+import { makeSpare } from "./spare.ts";
 import { createCalm, createTurns, inDanger } from "./calm.ts";
 import { drawFarPanel } from "./far-panel.ts";
 import { setupTalk } from "./talk.ts";
@@ -1582,6 +1583,18 @@ function say(you: You) {
   names.tick(now,you.there?.id ?? "valley",you,world?.yaw() ?? 0,held,message || (small.matches && $("toasts").childElementCount>0));
 }
 
+const picture=makeSpare();
+/** Draw the trail, and then the words and the sounds of whoever is on it. None of these can stop another. */
+function drawView(world: ReturnType<typeof createWorld>,you: You) {
+  picture.spare("The trail",()=>world.render({you,view}),()=>{ statusEl.textContent="The picture has stumbled. It gets up again in a moment."; });
+  picture.spare("What is said",()=>{
+    talk.draw(world);
+    carried.draw(you.there?.id ?? "valley",world.inPicture);
+  },()=>{});
+  picture.spare("What is heard",()=>audio.hikers(you,view.hikers,world),()=>{});
+  if (you.finished) showResult(you,world);
+}
+
 function frame() {
   if (!running) return;
   if (!you?.look && !you?.snake) {
@@ -1650,21 +1663,6 @@ function frame() {
     }
   }
   if (you?.role) say(you);
-  if (world && you?.role) {
-    try {
-      world.render({
-        you,
-        view,
-      });
-      talk.draw(world);
-      carried.draw(you.there?.id ?? "valley",world.inPicture);
-      audio.hikers(you,view.hikers,world);
-      if (you.finished) showResult(you,world);
-    } catch (error) {
-      statusEl.textContent = "The trail view failed to draw.";
-      running = false;
-      console.error(error);
-    }
-  }
+  if (world && you?.role) drawView(world,you);
   frameId = requestAnimationFrame(frame);
 }

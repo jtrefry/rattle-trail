@@ -55,7 +55,8 @@ export interface Worn {
 }
 /** Whom it draws, whether that is the player or somebody else. */
 export interface Wearer { gear?: Carried[] | null; climb?: Climb | null; heavedAt?: number | null; self?: boolean; stance?: string }
-interface Shapes { solid: THREE.BufferGeometry; panes: THREE.BufferGeometry | null; used: number }
+/** Either may be nothing: a lamp in a hand is not on the body, and neither is an empty bag. */
+interface Shapes { solid: THREE.BufferGeometry | null; panes: THREE.BufferGeometry | null; used: number }
 
 /** The strengths of a lamp: how bright, and how far it reaches. A nicer one is no more use than the plain one. */
 const LIGHT={"":[7,12],"lamp-lighthouse":[8,12.5],"lamp-brass":[7.5,12.5]} as Record<string, [number, number]>;
@@ -76,6 +77,12 @@ export function fit(limbs: Limbs,model: THREE.Object3D,name: string,color: strin
   const pack=backpack(color,body.female);
   hang(limbs,"Spine2",pack);
   return {body,skeleton,model,color,pack,packed:"",key:"",parts:[],shade:null,lamp:null,wick:null,afar:false,hung:0,swing:0,grip:0,heave:0};
+}
+
+/** Take everything off again but the pack, so that somebody can still be seen. The next `wear` begins anew. */
+export function strip(worn: Worn) {
+  for (const one of [...worn.parts,worn.shade,worn.lamp,worn.wick]) one?.removeFromParent();
+  Object.assign(worn,{key:"",parts:[],shade:null,lamp:null,wick:null});
 }
 
 // ---- Where each thing goes ----
@@ -176,7 +183,7 @@ function dressed(body: Body,rows: readonly Carried[],where: Where): Shapes {
     }
   }
   if (where.coat) solid.push(coat(body,rows.find(one=>one.id==="coat")?.look ?? ""));
-  return {solid:mergeGeometries(solid),panes:panes.length ? mergeGeometries(panes) : null,used:0};
+  return {solid:solid.length ? mergeGeometries(solid) : null,panes:panes.length ? mergeGeometries(panes) : null,used:0};
 }
 /** Where the things are that can be in more than one place. */
 interface Where { coat: boolean; shade: "" | "hand" | "pack"; lamp: "" | "hand" | "chest" | "pack" | "lit" }
@@ -326,7 +333,7 @@ export function createGear(scene: THREE.Scene,still: boolean,phone: boolean) {
       shapes.set(key,shape=dressed(worn.body,rows,where));
       if (shapes.size>KEPT) {
         const [old,{solid,panes}]=[...shapes].reduce((a,b)=>b[1].used<a[1].used ? b : a);
-        if (old!==key) { solid.dispose(); panes?.dispose(); shapes.delete(old); }
+        if (old!==key) { solid?.dispose(); panes?.dispose(); shapes.delete(old); }
       }
       rounder(phone ? .6 : 1);
     }

@@ -38,7 +38,8 @@ import { placeMarks, skinMarks } from "./marks.ts";
 import { createGroundWaves } from "./ground-wave.ts";
 import { createPuffs } from "./puffs.ts";
 import { createSips, ownTime } from "./sips.ts";
-import { atTheRope, atTheWall, createGear, fit, pulling } from "./gear/wear.ts";
+import { makeSpare } from "./spare.ts";
+import { atTheRope, atTheWall, createGear, fit, pulling, strip } from "./gear/wear.ts";
 import type { Worn } from "./gear/wear.ts";
 import { createTroubles } from "./troubles.ts";
 import type { Patient } from "./troubles.ts";
@@ -183,6 +184,8 @@ interface Bodies {
   sips: ReturnType<typeof createSips>;
   /** What they carry. */
   packs: ReturnType<typeof createGear>;
+  /** Who cannot be drawn as they should be. */
+  odd: ReturnType<typeof makeSpare>;
   /** Where the sun is, from whoever plays. */
   light: THREE.Vector3;
   /** The camera, while it is in the player's own head. */
@@ -271,6 +274,7 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(wha
     troubles: createTroubles(puffs,reduceMotion,(what,at,person)=>hear(what,at,person)),
     sips: createSips({scene,puffs,still:reduceMotion,ground:floorHeight,noise:(what,at,person)=>hear(what,at,person)}),
     packs: createGear(scene,reduceMotion,window.matchMedia("(pointer: coarse)").matches),
+    odd: makeSpare(),
     light: new THREE.Vector3(1,1,0),
     eyes: null,
   };
@@ -961,10 +965,9 @@ function syncActors(scene: THREE.Scene, actors: Actors, avatars: Avatars, clips:
   const me = state.you?.role === "hiker" ? people[0]! as Patient : null;
   people = sips.follow(people as (Person & Patient)[],me,dt);
   const hikers = people.filter(person=>person.role !== "snake") as (Person & Patient)[];
-  for (const person of people) {
+  const show = (person: Person) => {
     const {cue}=person;
     if (cue?.staff) person.carrying ||= "a scene";
-    seen.add(person.id);
     let actor: Drawn | null | undefined = actors.get(person.id);
     const clipSet = actor && actor.avatar
       ? (actor.avatar.startsWith("Female") || actor.avatar.includes("_Female_") ? clips.f : clips.m)
@@ -1110,7 +1113,7 @@ function syncActors(scene: THREE.Scene, actors: Actors, avatars: Avatars, clips:
         if (person.carriedBy && actor.seated) {
           actor.crawlX=actor.guideX=person.x;
           actor.crawlZ=actor.guideZ=person.z;
-          continue;
+          return;
         }
         actor.seated=Boolean(person.carriedBy);
         const at=person.x, z=person.z, floor=snakeGround(at,z)+hop, trunk=sky ? null : trunkAt(at,z,hop);
@@ -1223,10 +1226,21 @@ function syncActors(scene: THREE.Scene, actors: Actors, avatars: Avatars, clips:
         actor.late=true;
       }
       const full = busy || Boolean(patient.health?.care || treated || person.load || person.line || person.carrying || person.kit?.busy!>trailTime() || actor.torchGrip);
-      tipHat(actor,"says" in person ? person.says : null,!full && (!actor.tool || actor.tool.name === "staff"));
-      bodies.packs.wear(actor,person,full,water === "swim",dt,frame);
-      poseBurden(actor,(person as Person & Hiker).load,reduceMotion ? 0 : frame,person.self===true);
+      const dressed: Drawn = actor;
+      bodies.odd.spare(person.id+" with their things",()=>{
+        tipHat(dressed,"says" in person ? person.says : null,!full && (!dressed.tool || dressed.tool.name === "staff"));
+        bodies.packs.wear(dressed,person,full,water === "swim",dt,frame);
+        poseBurden(dressed,(person as Person & Hiker).load,reduceMotion ? 0 : frame,person.self===true);
+      },()=>{ if (dressed.worn) strip(dressed.worn); });
     }
+  };
+  for (const person of people) {
+    seen.add(person.id);
+    bodies.odd.spare(person.id,()=>show(person),()=>{
+      // Still there, and still in the right place.
+      const actor=actors.get(person.id);
+      actor?.group.position.set(person.x,floorHeight(person.x,person.z),person.z);
+    });
   }
   // Both hands and rig attachments must be posed before seating the head.
   for (const s of state.view.snakes || []) {
@@ -1234,7 +1248,7 @@ function syncActors(scene: THREE.Scene, actors: Actors, avatars: Avatars, clips:
     if (!actor) continue;
     const fork=actors.get(s.carriedBy!)?.tool;
     const t=(trailTime()-s.flungAt!)/620;
-    if (fork?.name==="staff") seatSnake(actor,fork,frame);
+    if (fork?.name==="staff") bodies.odd.spare(s.id+" on a stick",()=>seatSnake(actor,fork,frame),()=>{});
     else if (t>=0 && t<1) {
       const root=actor.animal?.object || actor.group;
       actor.restPose={root,pos:root.position.clone(),rotation:root.quaternion.clone()};
