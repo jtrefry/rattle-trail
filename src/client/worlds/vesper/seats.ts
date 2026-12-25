@@ -56,7 +56,7 @@ export function seated(x: number,z: number) {
   const dx=(x-MIDDLE.x)/(ROWS*DEEP/2), dz=(z-MIDDLE.z)/(WIDE*ASIDE/2), out=(dx**4+dz**4)**.25;
   return out>1.7 ? 0 : 1-rise(.72,1.25,out+.42*noise(x*.55,z*.55)+.16*noise(x*1.9,z*1.9));
 }
-export const FINE: Fine={west:MIDDLE.x-ROWS*DEEP/2-.3,east:MIDDLE.x+ROWS*DEEP/2+.3,north:MIDDLE.z-WIDE*ASIDE/2-.3,south:MIDDLE.z+WIDE*ASIDE/2+.3,apart:phone ? .17 : .1};
+export const FINE: Fine={west:MIDDLE.x-ROWS*DEEP/2-.3,east:MIDDLE.x+ROWS*DEEP/2+.3,north:MIDDLE.z-WIDE*ASIDE/2-.3,south:MIDDLE.z+WIDE*ASIDE/2+.3,apart:phone ? .2 : .1};
 
 /** What has blown into them, and the pebble that keeps a place at the front. */
 export function seats() {

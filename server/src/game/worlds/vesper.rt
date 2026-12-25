@@ -447,7 +447,7 @@ pub fn things() -> Vec<Thing> {
         let grown = scatter(&Scatter { seed, kind, count, over, wide, sizes }, &TRAILS, &keep, 4.0);
         out.extend(grown.into_iter().filter(|thing| !in_the_way(&roads, thing)));
     };
-    grow(11, "sail-tree", 170, Area::around(at(-106.0, 45.0), 46.0, 42.0), 0.45, (0.8, 1.45));
+    grow(11, "sail-tree", 170, Area::around(at(-106.0, 45.0), 46.0, 42.0), 0.3, (0.8, 1.45));
     grow(12, "sail-tree", 60, Area::around(CAMP, 190.0, 200.0), 0.45, (0.6, 1.1));
     grow(13, "bell", 150, Area::around(HOLLOW, 24.0, 18.0), 0.0, (0.5, 1.2));
     grow(14, "bell", 60, Area::around(CAMP, 230.0, 60.0), 0.0, (0.4, 0.8));
@@ -475,11 +475,13 @@ fn wall(keep: &[Pt]) -> Vec<Thing> {
             // It bends away toward the sun at its far end.
             let bend = (z - 20.0).max(0.0);
             let spot = at(-58.5 - 0.0035 * bend * bend - 4.4 * deep + 1.4 * (roll.next() - 0.5), z);
-            let size = if small { 0.45 + 0.2 * roll.next() } else { 1.0 + 0.45 * roll.next() };
+            // Each row looks over the one in front of it.
+            let size = if small { 0.45 + 0.2 * roll.next() } else { 0.92 + 0.26 * deep + 0.3 * roll.next() };
             let turn = roll.next() * TAU;
             let open = !near_line(&TRAILS, spot.x, spot.z, 4.4) && keep.iter().all(|one| dist(*one, spot) > 3.4);
             if open {
-                out.push(Thing { size, turn, ..thing("sail-tree", spot, 0.45 * size) });
+                // No wider than its bark, so that somebody can slip through.
+                out.push(Thing { size, turn, ..thing("sail-tree", spot, 0.3 * size) });
             }
         }
     }

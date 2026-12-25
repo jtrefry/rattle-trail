@@ -199,8 +199,11 @@ The valley's [rewards](rewards.md) are rebuilt before any of this opens, but the
 
 The open questions are answered in [the finish line](finish-line.md#questions-that-were-open-now-settled).
 
-Three more were settled while Sail Wood was built:
+These were settled while Sail Wood was built:
 
 - **Which side is the black wall.** The leaves face the sun, and the wind blows from the cold side to the hot one, so it comes from behind them. It would tear them off, if they had nothing to lean on. So each tree stands on the sunny side of its own leaves, and they lean on it. Walk west, toward the sun, and there is nothing but the backs of leaves: a black wall with its edges on fire. Turn round, and the sun is on the bare poles, silver, with the dark behind them.
-- **More trees.** 90 sail trees made a park, and 190 make a wood. They stand closer to each other too.
+- **One tree, one leaf.** It is as large as the tree can afford, and nothing else on it is green, black or alive.
+- **A wall, and then a wood.** 90 sail trees made a park. Now 170 of them stand in the wood, and in front of them, on the dark side, five rows more: three of old trees, and two of young ones that fill the gaps. From the trail it is a black wall with burning edges. The trail goes round its near end. The trunks are only as wide as their bark, so anybody can also go straight in, with a step to the side here and there.
+- **The seats are in the ground.** Six rows of worn hollows, all with a higher back toward the dark. Feet go down into them. Those that nobody has used for long have dry leaves in them. The pebble is at the front.
+- **Bells show what they hold.** A full one is round, with a light in it. An empty one is slack, hangs over, and is almost dark. The wild ones, which nobody can drink from, swell as the line comes near and go slack behind it.
 - **How high the sun is.** It touches the ground at the line, and climbs a degree for each 18 meters that somebody walks west, up to 42. That is steeper than it would be on so large a planet, and it is why one walk goes from midnight to noon. The light, the sky, the haze and the leaves all follow that one number, so there is no step anywhere.

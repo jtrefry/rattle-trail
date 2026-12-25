@@ -71,7 +71,7 @@ const canvas=()=>clad("vesper-sail-cut","sail",map=>{
 interface Sail { /** Where it is tied, how tall and how wide it is, and which of the three pictures it wears. */ at: readonly [x: number, y: number, z: number]; tall: number; wide: number; which: number }
 
 /** How wide a sail is at this height, as a share of its widest, from 0 at the foot to 1 at the tip. A little more than the leaf in the picture. */
-const broad=(v: number)=>Math.min(1,.12+1.02*Math.sin(Math.PI*Math.min(1,.04+.93*v))**.62)*rise(-.004,.05,v);
+const broad=(v: number)=>Math.min(1,.12+1.02*Math.sin(Math.PI*Math.min(1,.04+.93*v))**.62)*rise(-.05,.03,v);
 
 /** How far a leaf stands from where it is tied, this far up it and this far out, in meters. It is cupped to hold the light. */
 const cup=({tall,wide}: Sail,up: number,out: number)=>.07*tall*up*up-.75*out*out/wide;
@@ -129,26 +129,28 @@ function build({trunk,top,bow,foot,tall,wide,which}: Tree,seed: number,fine: boo
   type Spot=[x: number, y: number, z: number];
   /** Where the trunk is at this height. */
   const mast=(y: number): Spot=>[-.05*Math.sin(y*.9)-.02*y,y,bow*Math.sin(Math.PI*Math.min(1,y/top)*.9)*.9];
-  wood.push(silver([[0,-.35,0],mast(top*.12),mast(top*.3),mast(top*.55),mast(top*.8),mast(top)],trunk,along=>trunk*(1-along)**.7+.004,near ? 8 : fine ? 6 : 4,near ? 11 : fine ? 8 : 5));
+  // From far away nobody can see the roots, but a tree that has none looks like a pole.
+  wood.push(silver([[0,-.35,0],mast(top*.12),mast(top*.3),mast(top*.55),mast(top*.8),mast(top)],trunk,along=>trunk*((1-along)**.7+(fine ? 0 : .5*Math.max(0,1-9*along)))+.004,near ? 8 : fine ? 6 : 4,near ? 11 : fine ? 8 : 5));
   // Roots, that hold on to a planet where the wind never stops.
   if (fine) for (let i=0;i<5;i++) {
     const turn=i*1.257+.5*roll(i), bend=turn+(roll(i+50)-.5)*1.5, long=(.8+.9*roll(i+9))*trunk*4.6, x=Math.sin(turn), z=Math.cos(turn);
     const from=mast(trunk*3.2);
     wood.push(silver([[from[0]+.05*trunk*x,from[1],from[2]+.05*trunk*z],[trunk*1.15*x,trunk*1.05,trunk*1.15*z],[long*.55*x,.1*trunk,long*.55*z],[long*(.4*x+.6*Math.sin(bend)),-.12,long*(.4*z+.6*Math.cos(bend))]],trunk*.6,.02,near ? 5 : 4,near ? 5 : 3));
   }
-  const leaf: Sail={at:[.24,foot,mast(foot+.4*tall)[2]],tall,wide,which}, [x,y,z]=leaf.at;
+  // On the dark side of the bark, and not in it.
+  const leaf: Sail={at:[1.25*trunk,foot,mast(foot+.4*tall)[2]],tall,wide,which}, [x,y,z]=leaf.at;
   // The stalk of the leaf.
   const low=mast(y-.7);
   wood.push(silver([low,[(low[0]+x)/2+.06,y-.4,(low[2]+z)/2],[x-.02,y+.04,z],[x-.03,y+.22*tall,z]],trunk*.42,pointed(trunk*.42),fine ? 5 : 3,fine ? 6 : 3));
   /** Just in front of the leaf, on the sunny side of it, where it leans on whatever is there. */
   const against=(up: number,out: number): Spot=>[x+cup(leaf,up,out)-.09,y+tall*up,z+out];
-  const pairs=near ? 7 : fine ? 5 : 3;
+  const pairs=near ? 7 : fine ? 4 : 3;
   for (let i=0;i<pairs;i++) for (const side of [-1,1]) {
     const start=.03+.72*(i+.75*roll(i*7+side+3))/pairs, end=Math.min(.95,start+.17+.12*roll(i+side*3+40)), out=side*.45*wide*broad(end)*(.8+.25*roll(i*5+side+70));
     // It sets out sideways, and then remembers where the light is.
     const from=mast(y+tall*start), tip=against(end,out), half=against(start*.6+end*.4,.52*out), mid: Spot=[half[0]-.1-.22*roll(i+side*11+90),half[1]-.12,half[2]], thick=trunk*(.33-.16*i/pairs);
     const gone=fine && roll(i*3+side+130)>.86;
-    wood.push(silver(gone ? [from,mid,[(mid[0]+tip[0])/2,(mid[1]+tip[1])/2-.05,(mid[2]+tip[2])/2]] : [from,mid,tip],thick,(gone ? snapped : pointed)(thick),near ? 5 : fine ? 4 : 3,near ? 6 : fine ? 4 : 2));
+    wood.push(silver(gone ? [from,mid,[(mid[0]+tip[0])/2,(mid[1]+tip[1])/2-.05,(mid[2]+tip[2])/2]] : [from,mid,tip],thick,(gone ? snapped : pointed)(thick),near ? 5 : 3,near ? 6 : fine ? 4 : 2));
     if (!fine || gone) continue;
     // Twigs, most of them bare for ever.
     const twig=(share: number,climb: number,long: number)=>{
@@ -161,10 +163,10 @@ function build({trunk,top,bow,foot,tall,wide,which}: Tree,seed: number,fine: boo
   // Branches that lost what they had, low down, some of them to the wind.
   if (fine) for (let i=0;i<3;i++) {
     const at=top*(.09+.06*i+.04*roll(i+20)), side=i%2 ? 1 : -1, from=mast(at), long=.6+.8*roll(i+30), thick=trunk*.26, lost=roll(i+33)>.45;
-    wood.push(silver([from,[from[0]-.25*long,at+.1,from[2]+side*.5*long],[from[0]-.3*long,at+.1+.45*long,from[2]+side*.9*long]],thick,(lost ? snapped : pointed)(thick),near ? 5 : 4,near ? 7 : 4));
+    wood.push(silver([from,[from[0]-.25*long,at+.1,from[2]+side*.5*long],[from[0]-.3*long,at+.1+.45*long,from[2]+side*.9*long]],thick,(lost ? snapped : pointed)(thick),near ? 5 : 3,near ? 7 : 4));
   }
   put(tree,mergeGeometries(wood),bark("vesper-bark",{roughness:.7,parts:true}));
-  put(tree,sail(leaf,near ? 10 : fine ? 8 : 4,near ? 12 : fine ? 9 : 5),canvas());
+  put(tree,sail(leaf,near ? 10 : fine ? 6 : 4,near ? 12 : fine ? 7 : 5),canvas());
   return tree;
 }
 

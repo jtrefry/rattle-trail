@@ -37,8 +37,8 @@ const STEP=8;
 const SHADE=phone ? 24 : 40;
 /** Something this many times as far away as it is large is not drawn. It would be a dot or two in the haze. */
 const TINY=phone ? 45 : 75;
-/** From this far on, a simpler model does. */
-const PLAIN=phone ? 22 : 44;
+/** From this far on, a simpler model does. For a small one it is nearer. */
+const PLAIN=phone ? 16 : 44;
 
 interface Spot { x: number; z: number }
 
@@ -284,7 +284,7 @@ function buildWorld(realm: Realm,painter: Painter,lights: Lights,sound: Sound,st
       const {at: spots,plain,reach: own,small,facing}=one, spread: Bands=[[],[],[]];
       for (const spot of spots) {
         const x=nearest(spot[0],at.x), away=Math.hypot(x-at.x,spot[1]-at.z), edge=away-own*spot[3]-STEP;
-        if (edge<=reach && away<small*spot[3]) spread[plain.length && away>PLAIN ? 2 : edge<SHADE ? 0 : 1].push([x,...spot]);
+        if (edge<=reach && away<small*spot[3]) spread[plain.length && away>PLAIN*Math.min(1,spot[3]) ? 2 : edge<SHADE ? 0 : 1].push([x,...spot]);
       }
       const [near,rest,far]=spread;
       // Those that cast a shadow come first.

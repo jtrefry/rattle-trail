@@ -4,7 +4,7 @@
 // Small sails that have fallen. One that lies on the ground for long enough
 // goes brown, and then gray. It has nothing left to be black for.
 import * as THREE from "three";
-import { speck } from "../painter.ts";
+import { phone, speck } from "../painter.ts";
 import { clad } from "../surfaces.ts";
 import { cutOut, EDGES, letThrough } from "../thin.ts";
 import type { Through } from "../thin.ts";
@@ -15,7 +15,7 @@ const OLD=new THREE.Color(4.4,4,3.4);
 export const FAINT: Through={color:0xff5a28,much:.25,share:"vesper-sail-share"};
 
 /** One of them, this many meters long, curled up as it dried. */
-export function fallen(seed: number,long: number,parts=3): THREE.BufferGeometry {
+export function fallen(seed: number,long: number,parts=phone ? 2 : 3): THREE.BufferGeometry {
   const shape=new THREE.PlaneGeometry(1,1,parts,parts), at=shape.attributes.position!, uv=shape.attributes.uv!, turn=6.28*speck(seed,3), curl=.45+.6*speck(seed,7);
   for (let i=0;i<at.count;i++) {
     const s=at.getX(i), t=at.getY(i), a=long*s*.62, b=long*t;

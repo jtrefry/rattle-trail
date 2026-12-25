@@ -5,6 +5,7 @@
 // small plants, leaves, sails, and wings.
 import * as THREE from "three";
 import { rework } from "../rework.ts";
+import { phone } from "./painter.ts";
 import { surface } from "./surfaces.ts";
 
 export interface Through {
@@ -74,11 +75,11 @@ export interface Cut {
   sheets?: number; bend?: number;
   /** How far it is sunk into the ground, in meters. */
   sunk?: number;
-  /** How finely a sheet divides, across and up. */
+  /** How finely a sheet divides, across and up. A phone does with less. */
   parts?: readonly [number, number];
 }
 /** A plant from a picture: a few curved sheets that cross in the middle. It catches light as a bush does, and not as paper does. */
-export function sheets({at: [x,y,w,h],wide,tall,sheets: count=2,bend=.12,sunk=.02,parts=[3,2]}: Cut): THREE.BufferGeometry {
+export function sheets({at: [x,y,w,h],wide,tall,sheets: count=2,bend=.12,sunk=.02,parts=phone ? [2,1] : [3,2]}: Cut): THREE.BufferGeometry {
   const spots: number[]=[], ways: number[]=[], places: number[]=[], faces: number[]=[], [across,up]=parts;
   for (let k=0;k<count;k++) {
     const turn=Math.PI*k/count+.3, cos=Math.cos(turn), sin=Math.sin(turn), first=spots.length/3, side=k%2 ? -1 : 1;

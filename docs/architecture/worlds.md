@@ -280,6 +280,8 @@ ground:{
 soil(x,z,color) { color.setScalar(1).lerp(WARM,west(x)); },                              // only a tint now
 ```
 
+A hollow, a nest or a footprint belongs in `height`, so that feet go down into it too. The ground is cut into cells more than a meter wide, so say where they must be smaller: `fine:[{west,east,north,south,apart:.1}]`, in meters. Keep such a place small. The seats beside Sail Wood are one, in `vesper/seats.ts`.
+
 **3. Dress what stands on it.**
 
 | For | Use |
@@ -289,9 +291,22 @@ soil(x,z,color) { color.setScalar(1).lerp(WARM,west(x)); },                     
 | Leaves, wings, sails | A material in `clad(..)`, with `cutOut`, `EDGES`, and `letThrough(leaf,{color,much})` for the sun behind it. `partLeaves` keeps them off the player |
 | Small plants | `cover` with `picture`, and `cut({at,tall,wide})` for where each is in it. `through` lets light in, `shade` darkens the ground, `sway` gives it to the wind |
 
+**Let what grows change with the place.** The `where(x,z,trail)` of a cover says how likely it is at each point, from 0 to 1, so one list is enough for a whole world. Write a share for each region, and multiply by a patch, so that it comes in families and leaves clearings. A long walk needs something new every 30 meters or so:
+
+```ts
+const cold=(x: number,z: number)=>rise(110,210,x-middle+20*noise(x/30,z/30));             // 0 to 1, with a ragged edge
+const far=(x: number,z: number)=>rise(200,230,x-middle+20*noise(x/30,z/30));
+{models:[feather(1)],apart:.72,where:(x,z,trail)=>cold(x,z)*(1-far(x,z))*rise(.9,2.3,trail)*patch(x,z,8,1)},
+{models:[needle(1),needle(2)],apart:.9,where:(x,z,trail)=>far(x,z)*rise(.9,2.3,trail)*patch(x,z,11,2)},
+```
+
+The same shares belong in `ground.shares`, so that the ground changes with what stands on it. A layer costs nothing where its share is 0.
+
+**Something thin has two sides.** `letThrough` lights a leaf from behind. `share` names a picture of where it is thin: Sail Wood's leaves are black in the middle and burn at the edge. `narrow` keeps the light to those who look toward the sun, and `round` says how much of it is left where something else is in the way.
+
 **4. Give it air.** In `light(now)`, `horizon` is the color of the distance toward the sun, `lee` the color away from it, `glow` the air round the sun, and `mist` how low the haze lies. `fillFrom` and `fillColor` say where the soft light comes from. Hills, clouds and water in `vista.ts` fade into the same sky. `wind` moves everything at once, and `push(at)` from `wind.ts` gives a shader the same gusts.
 
-**5. Keep it quick.** Hang a simple model on `userData.far`, and a phone draws that one from 22 meters away. A tree in Sail Wood has about 1,400 triangles near and 300 far. A material belongs to `clad`, `bark` or `stony`, so that all who wear it draw together and it goes when its picture goes.
+**5. Keep it quick.** Hang a simple model on `userData.far`, and a phone draws that one from 16 meters away. A tree in Sail Wood has 800 triangles near and 130 far on a phone. Whatever is very small for its distance is left out. `phone` in `painter.ts` says whether this is one, so a model can be simpler there from the start. **A phone may draw 200,000 triangles in any view, and the player alone is about 40,000 of them.** High sees the most, so measure there. A material belongs to `clad`, `bark` or `stony`, so that all who wear it draw together and it goes when its picture goes.
 
 **6. Look at it.** The stage stands you anywhere, at any hour, without playing:
 
@@ -299,7 +314,7 @@ soil(x,z,color) { color.setScalar(1).lerp(WARM,west(x)); },                     
 node tools/stage/stage.mjs http://localhost:8787 vesper /tmp/look wall:5925,40,275,3,.09 --phone --costs
 ```
 
-That is a name, x, z, which way to look, how far up, and the moment. Then put it beside the valley. If somebody can tell which was made first, it is not done.
+That is a name, x, z, which way to look, how far up, and the moment. Two more numbers are how high the camera is and how far behind: `high:5922,30,200,-35,.1,2,16` is what somebody sees in High. The stage has no player in it, so the game itself draws more. Then put it beside the valley. If somebody can tell which was made first, it is not done.
 
 ## Many snakes at once
 
