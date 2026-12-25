@@ -140,7 +140,7 @@ Planets with two suns are real, and three of Jupiter's moons do keep time with e
 
 A cold-blooded animal can grow larger where it is warmer. The largest snake known, *Titanoboa*, was about 13 meters long and lived in a very hot rainforest. A big body also keeps its heat longer, so a snake that makes its own can grow large in the cold. **So a giant is a very old snake,** 15 meters at most, and never a magic one. Old Thunder, in the valley, is the one exception, and there is a reason. It is strong and hard to turn, and its size is also its weakness.
 
-*How it is built:* a giant lies in the same whole coil as anybody else, and always finishes it, whoever makes it rattle or strike meanwhile. Its body is as high as a hiker's hip, so even at rest it holds its head a little over its own coil and keeps watch. `test/coil.test.mjs` builds one of each size and looks.
+*How it is built:* a giant lies in the same whole coil as anybody else, and always finishes it, whoever makes it rattle or strike meanwhile. Its body is as high as a hiker's hip, and would hide its head and its rattle. So even at rest it holds both of them over its own coil, and keeps watch (`src/client/giant.ts`). A snake winds itself up beside the place where it stops, by a seventh of its length, which for a giant is two meters outside its own red ring. So everybody drifts to their real place while they wind (`src/client/coil.ts`). `test/coil.test.mjs` builds one of each size and looks from every side.
 
 ## Do all portals start on Earth?
 

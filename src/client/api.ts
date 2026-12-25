@@ -123,6 +123,7 @@ export interface Legend {
   kinds: Array<string>;
   /** Who understood each creature first, for those that this player has met. */
   firsts: Array<First>;
+  curtain: Curtain;
 }
 
 export interface Contract {
@@ -376,6 +377,25 @@ export interface First {
 }
 
 export type Answer = "asked" | "yes" | "no";
+
+/** Secrets that begin in the code, which only a reader of it can find. */
+export interface Curtain {
+  /** Those that this player has done. */
+  secrets: Array<Behind>;
+  /** Whether there are others. It says so only to somebody who has done one. */
+  more: boolean;
+}
+
+export interface Behind {
+  /** The moment, as journals name it. */
+  id: string;
+  /** What happened. */
+  text: string;
+  /** The file it begins in, and the lines that give it away. */
+  file: string;
+  line: number;
+  code: Array<string>;
+}
 
 /** What one player has found out. A page is never sent what they have not. */
 export interface Book {
@@ -1233,7 +1253,11 @@ export interface Cellar {
 export interface Said {
   text: string;
   at: number;
+  /** What they do instead of saying it. */
+  does?: Gesture | null;
 }
+
+export type Gesture = "hat";
 
 export interface Stamina {
   ms: number;
@@ -2087,7 +2111,7 @@ const types: Record<string, Shape> = {
   Signed: {"type":"object","properties":{"id":{"type":"string"},"clientData":{"type":"string"},"authenticatorData":{"type":"string"},"signature":{"type":"string"}},"required":["id","clientData","authenticatorData","signature"]},
   Unwanted: {"type":"object","properties":{"id":{"type":"string"},"pass":{"anyOf":[{"type":"string"},{"type":"null"}]}},"required":["id"]},
   Look: {"type":"object","properties":{"body":{"type":"string"},"height":{"type":"integer"},"skin":{"type":"string"},"hair":{"type":"string"},"shirt":{"type":"string"},"pants":{"type":"string"},"boots":{"type":"string"},"pack":{"type":"string"}},"required":["body","height","skin","hair","shirt","pants","boots","pack"]},
-  Legend: {"type":"object","properties":{"rank":{"type":"number"},"title":{"type":"string"},"into":{"type":"number"},"cost":{"type":"number"},"points":{"type":"number"},"sky":{"type":"number"},"skyMs":{"type":"number"},"dayEnds":{"type":"number"},"mastery":{"type":"object","additionalProperties":{"type":"number"}},"contracts":{"type":"array","items":{"$ref":"Contract"}},"profile":{"$ref":"Profile"},"goods":{"$ref":"Goods"},"legends":{"type":"array","items":{"$ref":"Renowned"}},"week":{"type":"array","items":{"$ref":"Renowned"}},"omen":{"$ref":"Forecast"},"pack":{"$ref":"Pack"},"versions":{"anyOf":[{"type":"array","items":{"$ref":"Version"}},{"type":"null"}]},"vials":{"anyOf":[{"type":"array","items":{"$ref":"Tonic"}},{"type":"null"}]},"longest":{"anyOf":[{"type":"array","items":{"$ref":"LongestBoard"}},{"type":"null"}]},"next":{"type":"string"},"nextPage":{"anyOf":[{"type":"string"},{"type":"null"}]},"margins":{"type":"array","items":{"$ref":"Margin"}},"met":{"type":"array","items":{"$ref":"Met"}},"kinds":{"type":"array","items":{"type":"string"}},"firsts":{"type":"array","items":{"$ref":"First"}}},"required":["rank","title","into","cost","points","sky","skyMs","dayEnds","mastery","contracts","profile","goods","legends","week","omen","pack","next","margins","met","kinds","firsts"]},
+  Legend: {"type":"object","properties":{"rank":{"type":"number"},"title":{"type":"string"},"into":{"type":"number"},"cost":{"type":"number"},"points":{"type":"number"},"sky":{"type":"number"},"skyMs":{"type":"number"},"dayEnds":{"type":"number"},"mastery":{"type":"object","additionalProperties":{"type":"number"}},"contracts":{"type":"array","items":{"$ref":"Contract"}},"profile":{"$ref":"Profile"},"goods":{"$ref":"Goods"},"legends":{"type":"array","items":{"$ref":"Renowned"}},"week":{"type":"array","items":{"$ref":"Renowned"}},"omen":{"$ref":"Forecast"},"pack":{"$ref":"Pack"},"versions":{"anyOf":[{"type":"array","items":{"$ref":"Version"}},{"type":"null"}]},"vials":{"anyOf":[{"type":"array","items":{"$ref":"Tonic"}},{"type":"null"}]},"longest":{"anyOf":[{"type":"array","items":{"$ref":"LongestBoard"}},{"type":"null"}]},"next":{"type":"string"},"nextPage":{"anyOf":[{"type":"string"},{"type":"null"}]},"margins":{"type":"array","items":{"$ref":"Margin"}},"met":{"type":"array","items":{"$ref":"Met"}},"kinds":{"type":"array","items":{"type":"string"}},"firsts":{"type":"array","items":{"$ref":"First"}},"curtain":{"$ref":"Curtain"}},"required":["rank","title","into","cost","points","sky","skyMs","dayEnds","mastery","contracts","profile","goods","legends","week","omen","pack","next","margins","met","kinds","firsts","curtain"]},
   Contract: {"type":"object","properties":{"id":{"type":"string"},"text":{"type":"string"},"count":{"type":"number"},"need":{"type":"number"},"xp":{"type":"number"},"amber":{"type":"number"},"weekly":{"type":"boolean"},"world":{"type":"string"},"place":{"type":"string"}},"required":["id","text","count","need","xp","amber","weekly","world","place"]},
   Profile: {"type":"object","properties":{"xp":{"type":"number"},"amber":{"type":"number"},"finds":{"type":"object","additionalProperties":{"type":"number"}},"pets":{"type":"array","items":{"type":"string"}},"places":{"type":"array","items":{"type":"string"}},"perks":{"type":"object","additionalProperties":{"type":"number"}},"wares":{"type":"array","items":{"type":"string"}},"trail":{"type":"string"},"pet":{"type":"string"},"snakes":{"type":"object","additionalProperties":{"type":"number"}},"tally":{"type":"object","additionalProperties":{"type":"number"}},"day":{"type":"number"},"week":{"type":"number"},"weekXp":{"type":"number"},"days":{"type":"number"},"gift":{"type":"number"},"tasks":{"type":"object","additionalProperties":{"type":"number"}},"stores":{"type":"object","additionalProperties":{"type":"number"}},"pack":{"type":"array","items":{"type":"string"}},"tonics":{"type":"array","items":{"type":"string"}},"steeped":{"type":"array","items":{"type":"string"}},"worn":{"type":"array","items":{"type":"string"}},"known":{"type":"array","items":{"type":"string"}},"visits":{"type":"object","additionalProperties":{"type":"number"}},"guested":{"type":"object","additionalProperties":{"type":"number"}},"farTasks":{"type":"object","additionalProperties":{"type":"number"}},"farDay":{"type":"number"},"farWeek":{"type":"number"},"longest":{"type":"object","additionalProperties":{"type":"number"}},"helped":{"type":"object","additionalProperties":{"type":"number"}},"fallen":{"anyOf":[{"$ref":"Fallen"},{"type":"null"}]},"kits":{"type":"object","additionalProperties":{"type":"array","items":{"type":"string"}}}},"required":["xp","amber","finds","pets","places","perks","wares","trail","pet","snakes","tally","day","week","weekXp","days","gift","tasks","stores","pack","tonics","steeped","worn","known","visits","guested","farTasks","farDay","farWeek","longest","helped","kits"]},
   Fallen: {"type":"object","properties":{"x":{"type":"number"},"z":{"type":"number"},"finds":{"type":"array","items":{"type":"string"}}},"required":["x","z","finds"]},
@@ -2115,6 +2139,8 @@ const types: Record<string, Shape> = {
   Stage: {"type":"string","enum":["newborn","juvenile","adult"]},
   First: {"type":"object","properties":{"id":{"type":"string"},"world":{"type":"string"},"creature":{"type":"string"},"mine":{"type":"boolean"},"answer":{"$ref":"Answer"},"name":{"anyOf":[{"type":"string"},{"type":"null"}]}},"required":["id","world","creature","mine","answer"]},
   Answer: {"type":"string","enum":["asked","yes","no"]},
+  Curtain: {"type":"object","properties":{"secrets":{"type":"array","items":{"$ref":"Behind"}},"more":{"type":"boolean"}},"required":["secrets","more"]},
+  Behind: {"type":"object","properties":{"id":{"type":"string"},"text":{"type":"string"},"file":{"type":"string"},"line":{"type":"number"},"code":{"type":"array","items":{"type":"string"}}},"required":["id","text","file","line","code"]},
   Book: {"type":"object","properties":{"now":{"type":"number"},"worlds":{"type":"array","items":{"$ref":"Planet"}},"more":{"type":"boolean"}},"required":["now","worlds","more"]},
   Planet: {"type":"object","properties":{"id":{"type":"string"},"name":{"type":"string"},"home":{"type":"boolean"},"visited":{"type":"boolean"},"year":{"type":"number"},"line":{"type":"string"},"sky":{"type":"string"},"air":{"type":"string"},"danger":{"type":"string"},"bring":{"type":"array","items":{"$ref":"Bring"}},"hours":{"type":"array","items":{"$ref":"Hour"}},"system":{"type":"array","items":{"$ref":"Body"}},"full":{"anyOf":[{"$ref":"PlanetPage"},{"type":"null"}]}},"required":["id","name","home","visited","year","line","sky","air","danger","bring","hours","system"]},
   Bring: {"type":"object","properties":{"what":{"type":"string"},"why":{"type":"string"}},"required":["what","why"]},
@@ -2204,7 +2230,8 @@ const types: Record<string, Shape> = {
   Species: {"type":"string","enum":["trout","salmon"]},
   Line: {"type":"object","properties":{"x":{"type":"number"},"z":{"type":"number"},"age":{"type":"number"},"tug":{"type":"number"},"reel":{"anyOf":[{"type":"number"},{"type":"null"}]}},"required":["x","z","age","tug"]},
   Cellar: {"type":"object","properties":{"home":{"type":"number"},"x":{"type":"number"},"z":{"type":"number"}},"required":["home","x","z"]},
-  Said: {"type":"object","properties":{"text":{"type":"string"},"at":{"type":"number"}},"required":["text","at"]},
+  Said: {"type":"object","properties":{"text":{"type":"string"},"at":{"type":"number"},"does":{"anyOf":[{"$ref":"Gesture"},{"type":"null"}]}},"required":["text","at"]},
+  Gesture: {"type":"string","enum":["hat"]},
   Stamina: {"type":"object","properties":{"ms":{"type":"number"},"locked":{"type":"boolean"},"running":{"type":"boolean"}},"required":["ms","locked","running"]},
   Bonding: {"type":"object","properties":{"id":{"type":"string"},"ms":{"type":"number"},"duration":{"type":"number"}},"required":["id","ms","duration"]},
   Guide: {"type":"object","properties":{"owned":{"type":"array","items":{"type":"string"}},"earned":{"type":"array","items":{"type":"string"}},"clues":{"type":"array","items":{"type":"string"}},"hints":{"type":"object","additionalProperties":{"$ref":"Hint"}},"pressure":{"type":"number"}},"required":["owned","earned","clues","hints","pressure"]},

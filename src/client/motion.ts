@@ -1,19 +1,30 @@
 // Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
-/** The way that a head goes as it winds the body into a coil, and how far it has got. */
-export interface Winding { done: boolean; x: number; z: number }
+import { windUp } from "./coil.ts";
+
+/** The way that a head goes as it winds the body into a coil: how far it has got, of how much, and how it bends. */
+export interface Winding { done: boolean; x: number; z: number; psi: number; u: number; total: number; k0: number; kappa(u: number): number }
 
 /** The parts of an animated snake that the game steers. The package does not type them. */
 export interface SnakeMotion {
   speed: number;
   velocity: { set(x: number, y: number, z: number): unknown };
-  layer: { coiled: boolean; holdsStill(): boolean; postures: { target: number; w: number; script?: Winding | null }[] };
+  layer: { coiled: boolean; holdsStill(): boolean; update(dt: number): void; postures: { target: number; w: number; script?: Winding | null }[] };
   /** The coil that it is winding just now. */
   script: Winding | null;
   /** The head's place on the ground, and the snake's length. */
   leader: { x: number; z: number };
+  C: { x: number; z: number };
+  pos: { x: number; z: number };
+  /** The line on the ground that the body lies on. Its newest points are at the head. */
+  trail: { x: Float64Array; z: Float64Array; o: number; n: number; ver: number };
   TL: number;
+  /** Its joints, from the head back: how far along each one is, how high it is lifted, and how much that moves it. */
+  sig: ArrayLike<number>;
+  bodyLen: number;
+  P: { lift: Float32Array | Float64Array };
+  affect: Float32Array | Float64Array;
   /** What it looks at, if anything. */
   input: { look: { set(x: number, y: number, z: number): unknown } | null };
   /** One step of the crawl, without posing the body. */
@@ -77,10 +88,11 @@ export function settle(animal: Coiler,posture: "coil" | "sit",left: Winding | nu
   if (goesOn && now) now.script=motion.script=goesOn;
 }
 
-/** Let time pass for a snake that nobody has seen yet, until it lies as it means to. */
-export function rested(animal: {motion: SnakeMotion, update(dt: number): void}) {
-  const soon=120, most=1200;
-  for (let i=0; i<soon || i<most && animal.motion.script; i++) animal.update(.05);
+/** Let time pass for a snake at `x`, `z` that nobody has seen yet, until it lies in its coil, and has had time to `settle` there. */
+export function rested(animal: {motion: SnakeMotion, update(dt: number): void},x: number,z: number,settle: () => void) {
+  for (let i=0; i<1200 && animal.motion.script; i++) windUp(animal.motion,x,z,()=>animal.update(.05));
+  settle();
+  for (let i=0; i<60; i++) animal.update(.05);
 }
 
 /**

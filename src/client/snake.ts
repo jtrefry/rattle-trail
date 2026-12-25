@@ -7,6 +7,8 @@
 // https://github.com/majidmanzarpour/threejs-procedural-animals
 
 import * as THREE from "three";
+import { windUp } from "./coil.ts";
+import { keepWatch, raiseRattle } from "./giant.ts";
 import { followCrawl, advanceSnakeRig, catchUp, rested, settle, windingOf } from "./motion.ts";
 import { paintSnakeSkin, raiseTongue, youthOf } from "./snake-skin.ts";
 import { createAnimal, setWorkerFactory } from "procedural-animals";
@@ -102,27 +104,14 @@ export async function createTrailSnake(look: Traits & { stance?: string; size?: 
   }) as CreateAnimalOptions) as TrailAnimal;
   paintSnakeSkin(animal, traits);
   raiseTongue(animal);
+  raiseRattle(animal);
   if ((traits.stance || "coil") === "coil") {
     animal.play("coil");
-    keepWatch(animal, options.position?.x ?? 0, options.position?.z ?? 0, options.heading || 0);
+    const x = options.position?.x ?? 0, z = options.position?.z ?? 0;
     // A snake first seen must already be coiled, not stretched out and winding.
-    if (options.onTrail) rested(animal);
+    if (options.onTrail) rested(animal,x,z,() => keepWatch(animal,x,z,options.heading || 0));
   }
   return animal;
-}
-
-/**
- * Whoever is longer than this, in meters, keeps watch even at rest. A hiker looks
- * down on a usual snake. A giant's body is as high as a hiker's hip, and its head
- * would be lost behind it, so it holds that a little over its own coil.
- */
-const GIANT = 6;
-
-function keepWatch(animal: TrailAnimal, x: number, z: number, heading: number) {
-  const {TL,input} = animal.motion;
-  if (TL < GIANT) return;
-  input.look ??= new THREE.Vector3();
-  input.look.set(x+Math.sin(heading)*TL/2,animal.position.y,z+Math.cos(heading)*TL/2);
 }
 
 /** Shows a snake paler or darker than it is at home, from -1 to 1. */
@@ -222,7 +211,7 @@ export function poseTrailSnake(actor: SnakeActor, person: SnakePose, dt: number)
   keepWatch(animal,x,z,heading);
   if (coiled || striking) animal.stop();
   else animal.follow(followPos,followVel,{heading});
-  advanceSnakeRig(animal,dt,striking,coiled);
+  windUp(animal.motion,x,z,()=>advanceSnakeRig(animal,dt,striking,coiled));
   if (coiled || striking || animal.motion.layer.holdsStill()) actor.astray = 0;
   else {
     // A head cannot back up. One that stays behind is put where it belongs.
