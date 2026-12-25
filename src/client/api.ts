@@ -242,7 +242,7 @@ export interface Packable {
   packed: number;
 }
 
-export type ItemKind = "charm" | "medicine" | "gear";
+export type ItemKind = "charm" | "medicine" | "gear" | "worn";
 
 export interface Tonic {
   id: string;
@@ -1466,7 +1466,7 @@ const types: Record<string, Shape> = {
   Forecast: {"type":"object","properties":{"now":{"anyOf":[{"type":"string"},{"type":"null"}]},"next":{"anyOf":[{"type":"number"},{"type":"null"}]}},"required":[]},
   Pack: {"type":"object","properties":{"slots":{"type":"number"},"used":{"type":"number"},"items":{"type":"array","items":{"$ref":"Packable"}}},"required":["slots","used","items"]},
   Packable: {"type":"object","properties":{"id":{"type":"string"},"name":{"type":"string"},"text":{"type":"string"},"kind":{"$ref":"ItemKind"},"have":{"type":"number"},"packed":{"type":"number"}},"required":["id","name","text","kind","have","packed"]},
-  ItemKind: {"type":"string","enum":["charm","medicine","gear"]},
+  ItemKind: {"type":"string","enum":["charm","medicine","gear","worn"]},
   Tonic: {"type":"object","properties":{"id":{"type":"string"},"name":{"type":"string"},"have":{"type":"boolean"},"effect":{"type":"string"},"needs":{"type":"array","items":{"$ref":"Needed"}}},"required":["id","name","have","effect","needs"]},
   Needed: {"type":"object","properties":{"name":{"type":"string"},"hint":{"type":"string"},"have":{"type":"boolean"}},"required":["name","hint","have"]},
   Page: {"type":"object","properties":{"id":{"type":"string"},"name":{"type":"string"},"entries":{"type":"array","items":{"$ref":"Entry"}}},"required":["id","name","entries"]},

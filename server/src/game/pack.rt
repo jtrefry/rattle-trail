@@ -17,17 +17,19 @@ use super::worlds::valley::at_range;
 
 pub const SLOTS: usize = 8;
 pub const FINDS_PER_SLOT: usize = 3;
-/// This many medicines share a slot.
-const DOSES: usize = 3;
+/// A medicine case holds this many.
+pub const DOSES: usize = 3;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Use {
     /// It is used up by the run it is packed for.
     Charm,
-    /// It is used up when it is taken.
+    /// It is used up when it is taken. It travels in a medicine case.
     Medicine,
     /// It is free, and never used up. Only the far worlds call for it.
     Gear,
+    /// It is always on, and takes no room.
+    Worn,
 }
 
 pub struct Item {
@@ -41,7 +43,7 @@ const fn item(id: &'static str, name: &'static str, kind: Use, text: &'static st
     Item { id, name, text, kind }
 }
 
-pub const ITEMS: [Item; 14] = [
+pub const ITEMS: [Item; 17] = [
     item("trailmix", "Trail mix", Use::Charm, "Start the run with nerve at 1.5."),
     item("clover", "Four-leaf clover", Use::Charm, "Rare finds turn up far more often."),
     item("whistle", "Tin whistle", Use::Charm, "Close calls count double."),
@@ -50,24 +52,97 @@ pub const ITEMS: [Item; 14] = [
     item("salve", "Sun salve", Use::Medicine, "A flat tin. It clears a flare burn from your eyes."),
     item("wrap", "Ember wrap", Use::Medicine, "A red cloth that stays warm. It ends a deep chill."),
     item("breath", "Clear breath", Use::Medicine, "A pouch of leaves for the mask. It ends a cough."),
+    item("mask", "Mask", Use::Worn, "Always on, out there. You cannot leave without it."),
     item("tank", "Extra tank", Use::Gear, "Two and a half more minutes of air."),
     item("canteen", "Canteen", Use::Gear, "Hot ground stops eating your air."),
     item("coat", "Coat", Use::Gear, "Cold ground stops eating your air."),
     item("sunshade", "Sunshade", Use::Gear, "Shade of your own, anywhere."),
     item("lamp", "Lamp", Use::Gear, "Light where there is none."),
     item("rope", "Rope", Use::Gear, "For places that were not meant to be reached."),
+    item("case", "Medicine case", Use::Gear, "It holds any three medicines."),
+    item("jar", "Sample jar", Use::Gear, "It brings home one thing that lives, or that glows."),
 ];
 
+impl Item {
+    /// The valley has no use for these.
+    pub fn far_only(&self) -> bool {
+        match self.kind {
+            Use::Charm => false,
+            Use::Medicine => self.id != "antivenom",
+            Use::Gear => self.id != "case",
+            Use::Worn => true,
+        }
+    }
+
+    /// Whether it helps to take more than one.
+    pub fn several(&self) -> bool {
+        matches!(self.id, "tank" | "case" | "jar")
+    }
+}
+
 pub fn item_by(id: &str) -> Option<&'static Item> {
-    static ALL: [Item; 14] = ITEMS;
+    static ALL: [Item; 17] = ITEMS;
     ALL.iter().find(|item| item.id == id)
 }
 
-/// The slots that a pack fills.
+/// The slots that a pack fills. A medicine is in its case, which has been
+/// counted, and a mask is on a face.
 pub fn slots(pack: &[String]) -> usize {
-    let doses = pack.iter().filter(|id| item_by(id).map_or(false, |item| matches!(item.kind, Use::Medicine))).count();
-    let rest = pack.len().saturating_sub(doses);
-    rest.saturating_add(doses.saturating_add(DOSES - 1) / DOSES)
+    pack.iter().filter(|id| item_by(id).map_or(true, |item| matches!(item.kind, Use::Charm | Use::Gear))).count()
+}
+
+fn doses(pack: &[String]) -> usize {
+    pack.iter().filter(|id| item_by(id).map_or(false, |item| matches!(item.kind, Use::Medicine))).count()
+}
+
+fn cases(pack: &[String]) -> usize {
+    pack.iter().filter(|id| *id == "case").count()
+}
+
+/// Add the cases that the medicines in a pack need. Packs from before there
+/// was a case hold their medicines loose, and fill no more slots this way.
+pub fn put_in_cases(pack: &mut Vec<String>) {
+    let needed = doses(pack).div_ceil(DOSES);
+    for _ in cases(pack)..needed {
+        pack.push("case".to_owned());
+    }
+}
+
+/// Put one more thing in, with a case for it if it needs one. A pack that has
+/// no room for both stays as it was.
+pub fn stow(pack: &mut Vec<String>, id: &str) -> bool {
+    let mut fuller = pack.clone();
+    fuller.push(id.to_owned());
+    put_in_cases(&mut fuller);
+    // A medicine for which there is a case adds nothing.
+    let fits = slots(&fuller) <= SLOTS.max(slots(pack));
+    if fits {
+        *pack = fuller;
+    }
+    fits
+}
+
+/// Take one thing out. What was in a case comes out with it, and a case that
+/// only came along for a medicine leaves with the last one.
+pub fn unstow(pack: &mut Vec<String>, id: &str) {
+    let Some(index) = pack.iter().rposition(|other| other == id).filter(|index| *index < pack.len()) else { return };
+    pack.remove(index);
+    if id == "case" {
+        let mut room = cases(pack).saturating_mul(DOSES);
+        pack.retain(|other| {
+            let loose = item_by(other).map_or(false, |item| matches!(item.kind, Use::Medicine));
+            let stays = !loose || room > 0;
+            room = room.saturating_sub(usize::from(loose));
+            stays
+        });
+    } else if item_by(id).map_or(false, |item| matches!(item.kind, Use::Medicine)) {
+        let mut spare = cases(pack).saturating_sub(doses(pack).div_ceil(DOSES));
+        pack.retain(|other| {
+            let goes = other == "case" && spare > 0;
+            spare = spare.saturating_sub(usize::from(goes));
+            !goes
+        });
+    }
 }
 
 // ---- Tonics ----
@@ -327,11 +402,8 @@ impl Game {
             }
             !used
         });
-        let packed = player.run.pack.len();
-        player.run.pack.push(item.id.to_owned());
-        if slots(&player.run.pack) > SLOTS {
-            player.run.pack.truncate(packed);
-        }
+        // Without room for it, it waits at camp.
+        stow(&mut player.run.pack, item.id);
         let mut profile = self.profile(account);
         *profile.stores.or_insert(item.id.to_owned(), 0.0) += 1.0;
         self.keep_profile(account, &profile);
@@ -390,10 +462,14 @@ impl Game {
         let Some(player) = self.player(key).filter(|player| player.hiker()) else { return };
         let at = player.b.at;
         let Some(index) = self.parcels.iter().position(|parcel| parcel.id == id && dist(parcel.at(), at) < REACH) else { return };
-        if index >= self.parcels.len() {
-            return;
+        let Some(parcel) = self.parcels.get(index).cloned() else { return };
+        if parcel.what != "tank" {
+            let room = self.player_mut(key).map_or(false, |player| stow(&mut player.run.pack, &parcel.what));
+            if !room {
+                return self.notice(key, "Your pack has no room for it");
+            }
         }
-        let parcel = self.parcels.remove(index);
+        self.parcels.remove(index);
         if parcel.what == "tank" {
             self.fill(key, super::trip::TANK);
         } else {
@@ -401,9 +477,6 @@ impl Game {
             let mut profile = self.profile(&account);
             *profile.stores.or_insert(parcel.what.clone(), 0.0) += 1.0;
             self.keep_profile(&account, &profile);
-            if let Some(player) = self.player_mut(key) {
-                player.run.pack.push(parcel.what.clone());
-            }
         }
         self.keep_parcels();
         self.notice(key, &format!("{} left this", parcel.name));
@@ -436,7 +509,7 @@ impl Game {
 pub fn pack_json(profile: &Profile, far: bool) -> String {
     let rows: Vec<String> = ITEMS
         .iter()
-        .filter(|item| far || matches!(item.kind, Use::Charm) || item.id == "antivenom")
+        .filter(|item| far || !item.far_only())
         .map(|item| {
             let mut out = Out::new();
             out.str("id", item.id);
@@ -446,9 +519,16 @@ pub fn pack_json(profile: &Profile, far: bool) -> String {
                 Use::Charm => "charm",
                 Use::Medicine => "medicine",
                 Use::Gear => "gear",
+                Use::Worn => "worn",
             });
-            out.num("have", profile.stores.get(item.id).copied().unwrap_or(0.0));
-            out.num("packed", profile.pack.iter().filter(|id| *id == item.id).count() as f64);
+            let packed = profile.pack.iter().filter(|id| *id == item.id).count();
+            out.num("have", match item.kind {
+                // There is always another one at camp, for whoever can use it.
+                Use::Gear => packed.saturating_add(usize::from(packed == 0 || item.several())) as f64,
+                Use::Worn => 1.0,
+                _ => profile.stores.get(item.id).copied().unwrap_or(0.0),
+            });
+            out.num("packed", if matches!(item.kind, Use::Worn) { 1.0 } else { packed as f64 });
             out.finish()
         })
         .collect();
@@ -496,12 +576,55 @@ mod tests {
     use super::*;
     use crate::game::goods::find_by;
 
+    fn pack(ids: &[&str]) -> Vec<String> {
+        ids.iter().map(|id| id.to_string()).collect()
+    }
+
     #[test]
-    fn three_medicines_share_a_slot() {
-        let pack = |ids: &[&str]| -> Vec<String> { ids.iter().map(|id| id.to_string()).collect() };
-        assert_eq!(slots(&pack(&["antivenom", "salve", "wrap"])), 1);
-        assert_eq!(slots(&pack(&["antivenom", "salve", "wrap", "breath", "clover"])), 3);
-        assert_eq!(slots(&[]), 0);
+    fn three_medicines_share_a_case() {
+        let mut mine = pack(&["clover"]);
+        for (dose, filled) in [("antivenom", 2), ("salve", 2), ("wrap", 2), ("breath", 3)] {
+            assert!(stow(&mut mine, dose));
+            assert_eq!(slots(&mine), filled, "{mine:?}");
+        }
+        assert_eq!(slots(&pack(&["mask"])), 0);
+    }
+
+    #[test]
+    fn a_case_comes_and_goes_with_what_is_in_it() {
+        let mut mine = Vec::new();
+        assert!(stow(&mut mine, "salve"));
+        unstow(&mut mine, "salve");
+        assert!(mine.is_empty());
+        for dose in ["salve", "salve", "salve", "wrap"] {
+            assert!(stow(&mut mine, dose));
+        }
+        unstow(&mut mine, "case");
+        assert_eq!((slots(&mine), doses(&mine)), (1, 3));
+        // An empty case is for what somebody may have left out there.
+        let mut empty = pack(&["case"]);
+        assert!(stow(&mut empty, "wrap"));
+        assert_eq!(slots(&empty), 1);
+    }
+
+    #[test]
+    fn a_full_pack_stays_as_it_was() {
+        let mut mine = pack(&["tank"; 8]);
+        assert!(!stow(&mut mine, "salve") && !stow(&mut mine, "rope"));
+        assert_eq!(mine, pack(&["tank"; 8]));
+        // A pack that was too full once still takes what adds nothing.
+        let mut over = pack(&["tank", "tank", "tank", "tank", "tank", "tank", "tank", "tank", "case"]);
+        assert!(stow(&mut over, "salve") && !stow(&mut over, "rope"));
+    }
+
+    #[test]
+    fn medicines_from_before_there_was_a_case_get_one() {
+        for count in 0..10 {
+            let mut old = pack(&["salve"; 10][..count]);
+            old.push("coat".to_owned());
+            put_in_cases(&mut old);
+            assert_eq!((slots(&old), doses(&old)), (1 + count.div_ceil(3), count));
+        }
     }
 
     #[test]

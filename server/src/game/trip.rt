@@ -13,7 +13,7 @@ use super::goods::find_by;
 use super::land::{Kit, HARSH};
 use super::legend::pay;
 use super::out::{array, Out};
-use super::pack::{ingredient_by, tonic_by};
+use super::pack::{ingredient_by, put_in_cases, tonic_by};
 use super::state::{Game, Key, Player, Stance};
 use super::util::{dist, pt, round, Pt};
 use super::worlds::{named, of, Air, Door, World, WORLDS};
@@ -396,6 +396,7 @@ impl Game {
         let Some(player) = self.player_mut(key) else { return };
         player.run.bundle = kept.bundle.iter().filter_map(|id| ingredient_by(id)).map(|thing| thing.id).collect();
         player.run.pack = kept.pack;
+        put_in_cases(&mut player.run.pack);
         player.trip = if kept.most > 0.0 { Some(Trip { air: kept.air, most: kept.most, ..Trip::new(0.0, now) }) } else { None };
         player.arrive(at, now);
     }

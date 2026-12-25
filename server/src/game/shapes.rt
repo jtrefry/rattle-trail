@@ -1269,6 +1269,7 @@ enum ItemKind {
     charm,
     medicine,
     gear,
+    worn,
 }
 
 #[derive(Schema)]

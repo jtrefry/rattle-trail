@@ -25,7 +25,7 @@ use super::ground::{blocked, in_water, on_trail, Role};
 use super::journal::{journal_json, next_step};
 use super::moments::Holding;
 use super::out::{array, as_num, num_in, quoted, str_in, text_of, Out};
-use super::pack::{ingredient_by, item_by, pack_json, slots, vials_json, Use, SLOTS, TONICS};
+use super::pack::{ingredient_by, item_by, pack_json, put_in_cases, stow, unstow, vials_json, Use, TONICS};
 use super::shapes::Legend;
 use super::state::{Game, Key, Player};
 use super::tracking::clear_path;
@@ -202,6 +202,7 @@ impl Profile {
             *stores.or_insert(charm.to_owned(), 0.0) += 1.0;
             pack.push(charm.to_owned());
         }
+        put_in_cases(&mut pack);
         Profile {
             xp: amount(value, "xp"),
             amber: amount(value, "amber"),
@@ -304,13 +305,11 @@ impl Profile {
         let Some(item) = item_by(id) else { return false };
         let packed = self.pack.iter().filter(|other| *other == id).count();
         let owned = match item.kind {
-            // Gear is free. Only tanks are worth more than one.
-            Use::Gear => packed == 0 || id == "tank",
+            Use::Gear => packed == 0 || item.several(),
+            Use::Worn => false,
             _ => packed as f64 + 1.0 <= self.stores.get(id).copied().unwrap_or(0.0),
         };
-        let mut pack = self.pack.clone();
-        pack.push(id.to_owned());
-        owned && slots(&pack) <= SLOTS
+        owned && stow(&mut self.pack.clone(), id)
     }
 
     /// Put what was brought into the pot, and whatever the collection holds
@@ -626,7 +625,7 @@ impl Game {
             let mut pack = profile.pack.clone();
             // What only the far worlds need is no weight in the valley.
             let open = self.rings_open;
-            pack.retain(|id| item_by(id).map_or(false, |item| open || !matches!(item.kind, Use::Gear)));
+            pack.retain(|id| item_by(id).map_or(false, |item| open || !matches!(item.kind, Use::Gear) || !item.far_only()));
             for charm in pack.iter().filter(|id| item_by(id).map_or(false, |item| matches!(item.kind, Use::Charm))) {
                 profile.use_up(charm);
             }
@@ -918,7 +917,7 @@ impl Game {
                 if matches!(ware.kind, Kind::Charm) {
                     *profile.stores.or_insert(id.to_owned(), 0.0) += 1.0;
                     if profile.may_pack(id) {
-                        profile.pack.push(id.to_owned());
+                        stow(&mut profile.pack, id);
                     }
                 } else {
                     profile.wares.push(id.to_owned());
@@ -926,19 +925,13 @@ impl Game {
                 }
             }
             "pack" => {
-                let gear = item_by(id).map_or(false, |item| matches!(item.kind, Use::Gear));
-                if !profile.may_pack(id) || (gear && !self.rings_open) {
+                let early = !self.rings_open && item_by(id).map_or(false, |item| matches!(item.kind, Use::Gear) && item.far_only());
+                if early || !profile.may_pack(id) {
                     return Err("There is no room for that, or no more of it.");
                 }
-                profile.pack.push(id.to_owned());
+                stow(&mut profile.pack, id);
             }
-            "unpack" => {
-                if let Some(index) = profile.pack.iter().position(|item| item == id) {
-                    if index < profile.pack.len() {
-                        profile.pack.remove(index);
-                    }
-                }
-            }
+            "unpack" => unstow(&mut profile.pack, id),
             "trade" => {
                 let spare = goods::find_by(id).filter(|find| find.rarity <= 1);
                 let count = profile.finds.get(id).copied().unwrap_or(0.0);
@@ -1397,7 +1390,7 @@ fn dress(player: &mut Player, profile: &Profile) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::game::pack::FINDS_PER_SLOT;
+    use crate::game::pack::{slots, FINDS_PER_SLOT, SLOTS};
     use crate::game::omens;
     use crate::game::state::Effect;
     use crate::game::store::Store;
@@ -1597,6 +1590,30 @@ mod tests {
         assert_eq!(game.player(1).unwrap().run.nerve, 1.5);
         assert_eq!(game.profile(ME).stores.get("trailmix"), Some(&0.0));
         assert!(game.profile(ME).pack.is_empty());
+    }
+
+    #[test]
+    fn a_pack_saved_before_there_were_cases_loads_whole() {
+        const THEM: &str = "bb";
+        let mut game = trail("hiker");
+        game.rings_open = true;
+        let old = "{\"stores\":{\"antivenom\":2,\"salve\":2,\"clover\":1},\"pack\":[\"antivenom\",\"antivenom\",\"salve\",\"salve\",\"coat\",\"tank\",\"clover\"]}";
+        let old: Value = json::from_str(old).unwrap();
+        game.store.put(&format!("legend:{THEM}"), &old);
+        let profile = game.profile(THEM);
+        assert_eq!((profile.pack.len(), slots(&profile.pack)), (9, 5));
+        for id in ["mask", "coat"] {
+            assert!(game.legend_act(THEM, "pack", id).is_err());
+        }
+        for id in ["jar", "rope", "jar"] {
+            assert!(game.legend_act(THEM, "pack", id).is_ok(), "{id}");
+        }
+        assert!(game.legend_act(THEM, "pack", "lamp").is_err());
+        join(&mut game, 2, THEM, "hiker");
+        let me = game.player(2).unwrap();
+        for id in ["antivenom", "salve", "coat", "tank", "clover", "jar", "rope", "case"] {
+            assert!(me.run.packed(id), "{id}");
+        }
     }
 
     #[test]

@@ -331,11 +331,14 @@ export function setupLegend({audio,playing}: {audio: Audio, playing: () => boole
       const row=(name: string,text: string,...buttons: Node[])=>make("section","row","",make("div","","",make("strong","",name),make("span","",text)),...buttons);
       const packable=(one: Packable)=>{
         const ware=data.goods.wares.find(ware=>ware.id===one.id), buttons: Node[]=[];
+        // The mask is always on, and gear is free: there is nothing to count.
+        if (one.kind==="worn") return row(one.name,one.text);
+        const free=one.kind==="gear";
         if (one.packed) buttons.push(button("Take out",()=>act("unpack",one.id)));
         if (one.have>one.packed) buttons.push(button("Pack",()=>act("pack",one.id)));
         else if (ware && !one.have) buttons.push(button(data.rank<ware.rank ? "Rank "+ware.rank : count(ware.price)+" amber",()=>act("buy",ware.id),data.rank<ware.rank || amber<ware.price));
-        const kept=(one.packed ? "Packed"+(one.packed>1 ? " ×"+one.packed : "")+". " : "")+(one.have>one.packed ? "At camp: "+(one.have-one.packed)+". " : "");
-        return row(one.name,kept+one.text+(one.have ? "" : one.kind==="medicine" ? " Brewed at a cabin stove." : one.kind==="gear" ? " Not found yet." : ""),...buttons);
+        const kept=(one.packed ? "Packed"+(one.packed>1 ? " ×"+one.packed : "")+". " : "")+(one.have>one.packed && !free ? "At camp: "+(one.have-one.packed)+". " : "");
+        return row(one.name,kept+one.text+(one.have ? "" : one.kind==="medicine" ? " Brewed at a cabin stove." : ""),...buttons);
       };
       const spare=data.goods.sets.flatMap(set=>set.finds).find(find=>find.rarity<=1 && (data.profile.finds[find.id] ?? 0)>=4);
       const trails=data.goods.wares.filter(ware=>ware.kind!=="charm");
