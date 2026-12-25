@@ -575,7 +575,7 @@ pub fn things() -> Vec<Thing> {
         Thing { size: 1.35, ..thing("larch", at(-58.0, -23.0), 0.5) },
     ];
     out.extend(IN_THE_WAY.iter().map(|bed| thing("sleeper", *bed, 0.0)));
-    out.extend(stair::edge().enumerate().map(|(i, spot)| Thing { size: 0.7 + 0.3 * ((i * 7) % 5) as f64 / 4.0, turn: (i * 5) as f64, ..thing("rubble", spot, stair::RUBBLE) }));
+    out.extend(stair::edge().enumerate().map(|(i, spot)| Thing { size: 0.7 + 0.3 * (7.0 * i as f64).rem_euclid(5.0) / 4.0, turn: 5.0 * i as f64, ..thing("rubble", spot, stair::RUBBLE) }));
     out.extend(CUPS.iter().map(|at| thing("cup", *at, 0.0)));
     out.extend(GROVE.iter().map(|at| thing("seed-bed", *at, 0.0)));
     // They all lie with their noses to the mound.
