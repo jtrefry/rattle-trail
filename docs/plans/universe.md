@@ -59,6 +59,29 @@ Before you go, you pack. This is the heart of every trip.
 - **Pack in one tap.** The game remembers your last kit for each world.
 - **Your first trip comes already packed.** You choose for yourself from the second trip on.
 
+### What each item does
+
+These rules are the same on every world. The numbers are in [`kit.rt`](../../server/src/game/kit.rt), [`rope.rt`](../../server/src/game/rope.rt), and [`outdoors.rt`](../../server/src/game/outdoors.rt).
+
+- **Everybody sees everybody's kit.** The hose runs from the mask to the tanks. The coat goes on where it is cold, and is rolled up under the pack where it is not. A jar shows what glows in it.
+- **The mask takes no slot,** and comes off where the air is free. The medicine case comes with the first medicine and leaves with the last one, so nobody has to think about it.
+- **The sunshade** keeps the sun and a flare off you, and off a friend within two meters. It is a sail too: you walk a little faster with the wind, and a little slower against it. Wind and your own speed pull on it together. Run against a gust and it shakes for a second and a half, and then it goes. Crouch, and you can hold on in much more. It lands somewhere you can walk to. A friend can pick it up and hand it back.
+- **The lamp** lights about ten meters, and takes the edge off the cold for everybody close to it: you still use more air there, but less. Whatever is shy of light stays dark within nine meters. A lamp also spoils your own eyes for the far dark, so on Umbra there are times to put it out. Without one, the dark is dark.
+- **The rope** goes up or down a ledge. Whoever carries it throws it once, and anybody may climb it. Somebody at the top can pull, and every good pull takes more than a third off what is left of the climb. You may always slide down, and a rope in a hole stays until everybody is out. The way home counts the climb.
+- **The sample jar** holds one thing that lives or glows. Without a jar it goes dark in your hand, and stays where it was. There is a spare by every cabin stove and in every camp, so nobody has to go home for one.
+- **Nicer versions change how a thing looks, and never what it does.** Each item has at least one for amber, and most have one that somebody left out there. A lighthouse lamp shines farther to look at, and warms no more than any other.
+
+**Every far world has one ledge** that no hands can climb, with something on it that nothing else gives. It is never on the way to anything you need.
+
+| World | The ledge | How high | What lies there |
+|---|---|---|---|
+| Vesper | A red rock in the evening light | 6 m up | A sunshade sewn from a sail leaf |
+| Plume | The root of a tree that fell long ago | 6 m up | A rope braided from kite thread |
+| Thaw | A crack in the blue ice | 7 m down | A mask that was mended eleven times |
+| Umbra | A shelf of six-sided stone, where it is quiet | 6 m up | A fiddle case, for a very small fiddle |
+| Hither | A hole in the old seabed, with dry coral | 6 m down | A diver's copper bottles |
+| Yon | One long step, for longer legs | 6 m up | A jar with the lid at the bottom |
+
 ## Air
 
 ![Three gauges. In each, a bar shows how much air is left, and a mark shows how much is needed to walk home.](../images/maps/air-gauge.svg)

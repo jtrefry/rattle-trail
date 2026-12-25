@@ -59,10 +59,15 @@ export function made(pieces: readonly Piece[]): THREE.BufferGeometry {
   return all;
 }
 
+/** When both pictures are here, for whoever draws something only once. */
+let here: Promise<unknown> | undefined;
+export function pictured() { ask(); return here!; }
 let pictures: { skins: { value: THREE.Texture }; rises: { value: THREE.Texture }; seen: { value: number } } | undefined;
 function ask() {
   if (pictures) return pictures;
-  const loader=new THREE.TextureLoader(), seen={value:0}, skins=loader.load("/surfaces/kit-gear.webp",()=>{ seen.value=1; }), rises=loader.load("/surfaces/kit-gear-bump.webp");
+  const loader=new THREE.TextureLoader(), seen={value:0}, load=(name: string)=>{ let map!: THREE.Texture; const done=new Promise<void>(resolve=>{ map=loader.load(`/surfaces/${name}.webp`,()=>resolve(),undefined,()=>resolve()); }); return {map,done}; };
+  const {map: skins,done: first}=load("kit-gear"), {map: rises,done: second}=load("kit-gear-bump");
+  here=Promise.all([first.then(()=>{ if (skins.image) seen.value=1; }),second]);
   skins.colorSpace=THREE.SRGBColorSpace;
   for (const map of [skins,rises]) map.anisotropy=8;
   return pictures={skins:{value:skins},rises:{value:rises},seen};

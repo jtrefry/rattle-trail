@@ -195,6 +195,8 @@ The valley's [rewards](rewards.md) are rebuilt before any of this opens, but the
 
 ## Decided
 
+- **The red rock for the rope stands at 255 meters west,** and not nearer. Pacers walk everywhere east of 240 meters, and one of them went straight through the rock.
+
 The open questions are answered in [the finish line](finish-line.md#questions-that-were-open-now-settled).
 
 Three more were settled while Sail Wood was built:

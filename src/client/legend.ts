@@ -7,6 +7,7 @@ import { findPicture } from "./finds.ts";
 import { wobbly } from "./handwriting.ts";
 import { omenLine } from "./omens.ts";
 import { longestBoards } from "./longest.ts";
+import { versions } from "./gear/shelf.ts";
 import type { createAudio } from "./audio.ts";
 import { api } from "./api.ts";
 import type { CampAct, Contract, Entry, EntryKind, Found, Legend, Packable, Renowned, ToPlayer, View, You } from "./api.ts";
@@ -377,6 +378,7 @@ export function setupLegend({audio,book,playing}: {audio: Audio, book: Book, pla
   book.add("finds",once(()=>[{id:"collections",title:"Collections",note:[...notes("treasures").values()],words:pages.finds}]));
   book.add("camp",once(()=>[
     {id:"pack",title:"Pack",about:data.pack.used+" of "+data.pack.slots+" slots",note:[...notes("pack").values()],words:pages.pack},
+    {id:"versions",title:"Nicer versions",about:"Of everything you carry",words:()=>versions(data,act)},
     {id:"requests",title:"Requests",about:asking().filter(task=>task.count<task.need).length+" to answer",words:pages.contracts},
     {id:"crafts",title:"Crafts",about:data.points>0 ? data.points+" to spend" : "One for each rank",words:pages.craft},
     {id:"feats",title:"Feats",about:"What you do again and again",words:pages.feats},

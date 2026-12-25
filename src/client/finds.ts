@@ -498,9 +498,12 @@ const pictures = new Map<string, HTMLCanvasElement>();
 let stage: { scene: THREE.Scene; camera: THREE.OrthographicCamera } | null = null;
 
 /** A picture of a find, so that the journal shows what lay on the trail. */
-export function findPicture(id: string) {
+export const findPicture = (id: string) => takePicture(id,() => findModel(id));
+
+/** A picture of anything small, taken once and kept by its name. */
+export function takePicture(id: string, build: () => THREE.Object3D, size = SIZE) {
   const picture = document.createElement("canvas");
-  picture.width = picture.height = SIZE;
+  picture.width = picture.height = size;
   picture.setAttribute("aria-hidden","true");
   const paper = picture.getContext("2d")!;
   const kept = pictures.get(id);
@@ -515,7 +518,7 @@ export function findPicture(id: string) {
       scene.add(new THREE.HemisphereLight(0xffffff,0x8b8f9c,1.7),sun);
       stage = { scene, camera: new THREE.OrthographicCamera(-1,1,1,-1,.1,20) };
     }
-    const renderer = studio(SIZE,SIZE), { scene, camera } = stage, model = findModel(id);
+    const renderer = studio(size,size), { scene, camera } = stage, model = build();
     model.rotation.y = -.35;
     scene.add(model);
     const around = new THREE.Box3().setFromObject(model).getBoundingSphere(new THREE.Sphere());

@@ -82,6 +82,25 @@ A few things do not follow from the clock, because players change them: which be
 
 These are a `match`, not function pointers, because Rattle proves that the server never panics, and it cannot see through a pointer in a `static`.
 
+### Things from a pack
+
+What is in a pack works on every world, because a world only describes what it has ready. That is the `outdoors` of a `Far`:
+
+| Part | What it is for |
+|---|---|
+| `wind`, `gusts` | What pulls on a sunshade, in meters a second, and how many times harder in a gust |
+| `sun` | Where a low sun stands, so that a tall rock gives shade on one side only |
+| `shady` | Creatures large enough to stand under |
+| `ledges` | Places that only a rope reaches: where to stand, the shelf, how wide it is, and how high. A hole goes below zero |
+
+The painter draws each ledge in `ledges`, by its id: a shape, the colors of its layers, and its top. `src/client/worlds/ledge.ts` has the shapes. Nothing grows on a ledge or over a hole, and the ground is left out there.
+
+- **`Game::shade_over(key)` is the only place that decides whether a hiker is in shade,** and it says what gives it: their own sunshade, a friend's, or something that stands there. Heat and flares both ask it.
+- `Game::light_near(at, reach)` says whether a lamp shines on something that would rather be left alone.
+- A moment with the name of a ledge, such as `vesper/high-shelf`, is about what lies on its shelf.
+
+`src/client/gear/` draws it all. Everything on a body is one skinned shape, whatever is in the pack, so a crowd stays cheap. `things.ts` has the items, `wear.ts` puts them on, and `coat.ts` cuts a coat from the body it is for.
+
 ### Moments
 
 A `Moment` is one thing that can happen to a player in a place. `moment(id, kind, at)` gives the plainest one, and a world changes what it needs:
