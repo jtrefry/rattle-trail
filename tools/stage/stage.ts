@@ -1,0 +1,72 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+// A far world with nobody in it. `stage.mjs` opens this page, says where the
+// camera stands and what hour it is, and takes a picture. Nothing here is part
+// of the game.
+import * as THREE from "three";
+import { createFar } from "../../src/client/far.ts";
+import type { There, View, You } from "../../src/client/api.ts";
+import { underfoot } from "../../src/client/worlds/painter.ts";
+import { holding } from "../../src/client/worlds/surfaces.ts";
+
+/** Where the camera stands: `yaw` in degrees from north by way of east, `pitch` upward, and `up` above the ground. */
+export interface Look { x: number; z: number; yaw?: number; pitch?: number; up?: number; phase?: number; dials?: number[]; time?: number; fov?: number; there?: Partial<There>; snakes?: Partial<View["snakes"][number]>[] }
+
+const canvas=document.querySelector("canvas")!;
+const renderer=new THREE.WebGLRenderer({canvas,antialias:true,preserveDrawingBuffer:true});
+renderer.shadowMap.enabled=true;
+renderer.shadowMap.type=THREE.PCFShadowMap;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;
+renderer.setSize(innerWidth,innerHeight,false);
+const scene=new THREE.Scene(), camera=new THREE.PerspectiveCamera(55,innerWidth/innerHeight,.05,180);
+scene.fog=new THREE.Fog(0xb7c9b4,28,92);
+const sun=new THREE.DirectionalLight(0xffffff,3), ambient=new THREE.HemisphereLight(0xffffff,0x957150,1), lamp=new THREE.PointLight(0xffb454,0,14,1.6);
+sun.castShadow=true;
+sun.shadow.mapSize.set(2048,2048);
+Object.assign(sun.shadow.camera,{near:1,far:70,left:-22,right:22,top:22,bottom:-22});
+sun.shadow.bias=-.0008;
+scene.add(sun,sun.target,ambient,lamp);
+const far=createFar({scene,sun,ambient,lamp,renderer},{tone() {},rustle() {}},false);
+const focus=new THREE.Vector3(), way=new THREE.Vector3();
+
+const you=(there: There | null,x: number,z: number)=>({id:"nobody",name:"",role:"hiker",x,z,facingX:0,facingZ:1,stance:"stand",there,snake:null} as unknown as You);
+const there=(id: string,{phase=0,dials=[],there: more={}}: Partial<Look>): There=>({id,phase,dials,creatures:far.realm()?.creatures.map(()=>[0,1e5]) ?? [],full:[],scenes:[],marks:[],acts:[],haven:false,...more});
+
+const stage={
+  /** Go to a world, or home with null. True once it is ready to be drawn. */
+  enter(id: string | null) { far.enter(you(id ? there(id,{}) : null,0,0)); return Boolean(far.realm()) || !id; },
+  /** Draw one moment of it. Several frames, because the ground is laid a square at a time. */
+  draw(id: string,look: Look,frames=1) {
+    const {x,z,yaw=0,pitch=0,up=1.62,time=9,fov=55,snakes=[]}=look, turn=THREE.MathUtils.degToRad(yaw), tilt=THREE.MathUtils.degToRad(pitch), now=there(id,look);
+    camera.fov=fov;
+    camera.updateProjectionMatrix();
+    for (let i=0;i<frames;i++) {
+      far.enter(you(now,x,z));
+      focus.set(x,(underfoot.height?.(x,z) ?? 0)+up,z);
+      camera.position.copy(focus);
+      camera.lookAt(way.set(Math.sin(turn)*Math.cos(tilt),Math.sin(tilt),-Math.cos(turn)*Math.cos(tilt)).add(focus));
+      camera.updateMatrixWorld();
+      sun.target.position.copy(focus);
+      sun.target.updateMatrixWorld();
+      far.draw(you(now,x,z),{snakes} as unknown as View,focus,camera,1/60,time+i/60);
+    }
+    renderer.render(scene,camera);
+  },
+  /** How bright the picture is, from 0 to 1, in rows of the same height from the top down. */
+  bright(rows=3) {
+    const gl=renderer.getContext(), {width,height}=canvas, dots=new Uint8Array(4*width*height);
+    gl.readPixels(0,0,width,height,gl.RGBA,gl.UNSIGNED_BYTE,dots);
+    return Array.from({length:rows},(_,row)=>{
+      let sum=0;
+      const first=Math.floor(height*(rows-1-row)/rows)*width, last=Math.floor(height*(rows-row)/rows)*width;
+      for (let i=4*first;i<4*last;i+=4) sum+=.2126*dots[i]!+.7152*dots[i+1]!+.0722*dots[i+2]!;
+      return sum/(last-first)/255;
+    });
+  },
+  /** What the graphics card holds, and what the last picture cost. */
+  cost:()=>({pictures:renderer.info.memory.textures,shapes:renderer.info.memory.geometries,held:holding(),calls:renderer.info.render.calls,triangles:renderer.info.render.triangles}),
+  realm:far.realm,
+};
+export type Stage=typeof stage;
+Object.assign(window,{stage});

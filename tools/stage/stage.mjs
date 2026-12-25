@@ -1,0 +1,58 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+// Stand anywhere in a far world, at any hour, and take a picture of it. It is
+// for whoever paints a world, and for the tests that look at one.
+//   node tools/stage/stage.mjs SERVER WORLD FOLDER NAME:X,Z,YAW[,PITCH[,PHASE[,UP]]]...
+// SERVER is a practice server that runs, such as http://localhost:8787, and is
+// asked only what stands where. `--size 390x844` is a phone.
+import {mkdirSync,writeFileSync} from "node:fs";
+import {join} from "node:path";
+import {fileURLToPath} from "node:url";
+import {build} from "esbuild";
+import {ourSnake} from "../../build.mjs";
+import {from,openPage,serve} from "../chrome.mjs";
+
+const root=fileURLToPath(new URL("../..",import.meta.url));
+
+/** Numbers that the server works out from its clock. A picture needs them too. */
+export const DIALS={vesper(phase) { const line=240*Math.sin(2*Math.PI*phase); return [line,.4*line-220,.4*line+220]; }};
+
+/** Ask a practice server what stands in a world. It only tells somebody who has signed in. */
+export async function asking(server) {
+  const [cookie]=(await fetch(server+"/session",{method:"POST",headers:{Origin:server}})).headers.getSetCookie().map(one=>one.split(";")[0]);
+  return async id=>(await fetch(`${server}/worlds/${id}`,{headers:{cookie}})).json();
+}
+
+/** Open a stage. `realm(id)` says what stands in a world, as `GET /worlds/{id}` does, and `lost` names files that must not be found. */
+export async function openStage({realm,width=1440,height=900,lost=[],args=[]}) {
+  const {outputFiles:[script]}=await build({entryPoints:[join(root,"tools/stage/stage.ts")],bundle:true,format:"iife",write:false,logLevel:"warning",plugins:[ourSnake]});
+  const files=await serve(async path=>path==="/" ? '<style>body{margin:0}canvas{display:block;width:100vw;height:100vh}</style><canvas></canvas><script src="/stage.js"></script>'
+    : path==="/stage.js" ? script.contents : path.startsWith("/worlds/") ? JSON.stringify(await realm(path.slice(8)))
+    : lost.includes(path) ? null : from(join(root,"public"),path));
+  const page=await openPage(files.url,{width,height,args});
+  while (!await page.run("Boolean(window.stage)")) await new Promise(resolve=>setTimeout(resolve,50));
+  return {...page,
+    close() { page.close(); files.close(); },
+    /** Go there, and wait until it can be seen. */
+    async enter(id) { for (let i=0;!await page.run(`stage.enter(${JSON.stringify(id)})`);i++) { if (i>600) throw new Error("no way to "+id); await new Promise(resolve=>setTimeout(resolve,50)); } },
+    draw:(id,look,frames=60)=>page.run(`stage.draw(${JSON.stringify(id)},${JSON.stringify({dials:DIALS[id]?.(look.phase ?? 0),...look})},${frames})`)};
+}
+
+if (process.argv[1]===fileURLToPath(import.meta.url)) {
+  const words=process.argv.slice(2), at=words.indexOf("--size"), [width,height]=at<0 ? [1440,900] : words.splice(at,2)[1].split("x").map(Number);
+  const [server,world,folder,...spots]=words;
+  const stage=await openStage({width,height,realm:await asking(server)});
+  mkdirSync(folder,{recursive:true});
+  await stage.enter(world);
+  for (const spot of spots) {
+    const [name,rest]=spot.split(":"), [x,z,yaw=0,pitch=0,phase=0,up=1.62]=rest.split(",").map(Number);
+    await stage.draw(world,{x,z,yaw,pitch,phase,up});
+    writeFileSync(join(folder,name+".png"),await stage.picture());
+    const {calls,triangles,pictures}=await stage.run("stage.cost()");
+    console.log(`${name}: ${calls} calls, ${triangles} triangles, ${pictures} pictures`);
+  }
+  if (stage.errors.length) console.log([...new Set(stage.errors)].join("\n"));
+  stage.close();
+  process.exit(0);
+}
