@@ -10,7 +10,7 @@
 //!
 //! `docs/architecture/journal.md` says how to add to it.
 
-use super::goods::LANDMARKS;
+use super::goods::{Set, LANDMARKS};
 use super::legend::{pay, Profile};
 use super::moments::{moment, At, Gives, Kind, Moment, When};
 use super::out::{array, Out};
@@ -342,6 +342,16 @@ pub fn open_to(world: &World, profile: &Profile) -> bool {
             .any(|door| door.to == world.id && !door.shortcut && !door.tonic.is_empty() && brewed(door.tonic))
     };
     visited(world, profile) || (world.id != "hall" && door())
+}
+
+/// The far worlds that a set comes from. The valley's come from none.
+pub fn homes(set: &Set) -> impl Iterator<Item = &'static World> + '_ {
+    WORLDS.iter().copied().filter(|world| world.far.and_then(|far| far.set).map_or(false, |other| other.id == set.id))
+}
+
+/// Whether a player has been anywhere that this set lies.
+pub fn set_is_open(set: &Set, profile: &Profile, far: bool) -> bool {
+    homes(set).next().is_none() || (far && homes(set).any(|world| profile.has_seen(world.id)))
 }
 
 /// How far a player has come in knowing somebody: 0 for not met yet.

@@ -493,18 +493,22 @@ pub fn mastery(xp: f64) -> f64 {
     (xp.max(0.0) / 60.0).sqrt().floor().min(20.0)
 }
 
-/// The catalogue for the browser. `price` is what this player pays.
-pub fn catalogue(far: bool, price: impl Fn(&Ware) -> f64) -> String {
+/// The catalogue for the browser, as one player may read it: a set is a
+/// surprise until they have been where it lies, and so is a find until they
+/// have it. `price` is what they pay.
+pub fn catalogue(open: impl Fn(&Set) -> bool, found: impl Fn(&str) -> bool, price: impl Fn(&Ware) -> f64) -> String {
     let sets: Vec<String> = sets()
-        .take(if far { usize::MAX } else { SETS.len() })
+        .filter(|set| open(set))
         .map(|set| {
             let finds: Vec<String> = set
                 .finds
                 .iter()
                 .map(|find| {
                     let mut out = Out::new();
-                    out.str("id", find.id);
-                    out.str("name", find.name);
+                    if found(find.id) {
+                        out.str("id", find.id);
+                        out.str("name", find.name);
+                    }
                     out.num("rarity", find.rarity as f64);
                     out.str("hint", find.place.hint());
                     out.finish()

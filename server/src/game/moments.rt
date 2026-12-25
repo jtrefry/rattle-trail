@@ -917,7 +917,7 @@ mod tests {
                 game.breathe(1);
                 let Some(trip) = game.player_mut(1).unwrap().trip.as_mut() else { continue };
                 trip.air = 1.0;
-                game.happen(1, world, moment);
+                game.happen(1, world, moment, at);
                 let trip = game.player(1).unwrap().trip.as_ref().unwrap();
                 assert_eq!(trip.air, trip.most, "{}/{}", world.id, moment.id);
             }
@@ -931,16 +931,16 @@ mod tests {
             Moment { says: "It rang.", scene: 10.0, steps: &[step("rings", 0.0), tells("told", 5.0)], ..moment("bell", Kind::Secret, Pt { x: 3000.0, z: 0.0 }) };
         let world = crate::game::worlds::named("gray").unwrap();
         for (comes, told_at) in [(2, 5), (7, 7)] {
-            let mut game = somebody(world, &BELL);
-            game.player_mut(1).unwrap().b.at = pt(3000.0, 0.0);
-            game.happen(1, world, &BELL);
+            let (mut game, bell) = (somebody(world, &BELL), pt(3000.0, 0.0));
+            game.player_mut(1).unwrap().b.at = bell;
+            game.happen(1, world, &BELL, bell);
             // The same player again stands for a second one: the words are what counts.
             game.scenes.iter_mut().for_each(|scene| scene.whose.clear());
             for second in 0..10 {
                 game.play_scenes();
                 if second == comes {
-                    game.happen(1, world, &BELL);
-                    game.happen(1, world, &BELL);
+                    game.happen(1, world, &BELL, bell);
+                    game.happen(1, world, &BELL, bell);
                 }
                 assert_eq!(game.scenes.len(), 1, "second {second}");
                 assert!(game.scenes.iter().all(|scene| scene.whose.len() <= 1));

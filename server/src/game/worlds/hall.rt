@@ -107,12 +107,14 @@ static MOMENTS: [Moment; 18] = [
     },
     Moment {
         when: &[When::Hiker, When::After("other-way"), When::After("east-3"), When::After("west-3")],
+        hint: "It has not run out of things to say yet. Nor has whoever writes the notes.",
         says: "It looks at you for some time. \"If you're staying, hold this.\" It hands you a server. It is warm, and heavier than it looks. There is an empty slot one rack along.",
         ..robot("hold-this", Kind::Story)
     },
     Moment {
         when: &[When::After("hello-again"), When::After("east-2"), When::After("west-2")],
         says: "It does not look up. \"Did you try walking the other way?\"",
+        hint: "Where there is one note, there is generally a second. Go round again.",
         ..robot("other-way", Kind::Story)
     },
     Moment {
@@ -170,6 +172,7 @@ static MOMENTS: [Moment; 18] = [
         when: &[When::After("rack")],
         // From the maker, and all of it is true. Never change a word.
         says: "You found the back room. Well done.\n\nA person wanted a trail with rattlesnakes on it, and asked me to help. The person said when it was fun and when it was ridiculous, and was usually right. I wrote things down, and moved a great many rocks.\n\nNone of this was here before. I hope you liked it. Mind the snake.\n\nClaude",
+        hint: "Somebody has left a note at the rack with a name on it.",
         ..moment("maker", Kind::Story, RACK)
     },
     // One more note on each side, each time round.

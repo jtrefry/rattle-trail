@@ -1588,6 +1588,8 @@ pub struct Legend {
     journal: Vec<Page>,
     /// The one thing to do next.
     next: String,
+    /// The journal's page that says more of it, as `section/leaf`.
+    nextPage: Option<String>,
     /// Notes that somebody has written in it, in answer to what they did.
     margins: Vec<Margin>,
     /// Snakes that have bitten this player, the last one first.
@@ -1800,8 +1802,9 @@ struct FindSet {
 
 #[derive(Schema)]
 struct Find {
-    id: String,
-    name: String,
+    /// Neither, until this player has found one.
+    id: Option<String>,
+    name: Option<String>,
     rarity: f64,
     hint: String,
 }

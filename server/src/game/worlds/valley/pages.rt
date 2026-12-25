@@ -248,7 +248,7 @@ const LIVES: &[Life] = &[
         model: "honey",
         needs: &[],
         steps: &[
-            Moment { range: 6.0, ..seen("bee-1", "Honeybees", "honey", "A hollow stump, humming to itself, in several thousand voices.") },
+            Moment { range: 6.0, ..seen("bee-1", "Honeybees", "honey", "A hollow log, humming to itself, in several thousand voices.") },
             Moment {
                 range: 5.0,
                 hold: 8.0,
@@ -261,7 +261,7 @@ const LIVES: &[Life] = &[
                 range: 5.0,
                 hold: 5.0,
                 when: &[AFTER_DARK, When::Crouched],
-                says: "At night they are all at home, and all awake, and the whole stump is as warm as a hand. It is forty thousand of them, keeping one another company.",
+                says: "At night they are all at home, and all awake, and the whole log is as warm as a hand. It is forty thousand of them, keeping one another company.",
                 hint: "Come back after dark, and get down close.",
                 ..understood("bee-3", "Honeybees", "honey")
             },

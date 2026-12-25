@@ -25,6 +25,7 @@ pub mod look;
 pub mod margins;
 pub mod moments;
 pub mod morph;
+pub mod next;
 pub mod omens;
 pub mod out;
 pub mod outfitter;

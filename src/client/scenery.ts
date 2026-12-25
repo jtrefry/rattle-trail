@@ -76,6 +76,23 @@ function fan(points: number[][], color: number) {
   return painted(geometry, color);
 }
 
+const fishBody = () => [
+  oval(0x75af96, 0, 0, 0, 0.074, 0.081, 0.285),
+  oval(0x215c55, 0, 0.036, 0, 0.067, 0.058, 0.25),
+  oval(0xff9862, 0, -0.003, 0, 0.079, 0.019, 0.206),
+  oval(0x131918, 0, 0.021, 0.184, 0.061, 0.016, 0.021),
+  fan([[0,0.06,0.06], [0,0.125,-0.04], [0,0.06,-0.13]], 0x3b5c44),
+];
+const fishTail = () => [fan([[0,0,0], [0,0.092,-0.179], [0,0,-0.141], [0,-0.092,-0.179]], 0xc86b43)];
+
+/** One trout, for a picture. */
+export function trout() {
+  const one = new THREE.Group();
+  batch(one, fishBody(), 1);
+  batch(one, fishTail(), 1).setMatrixAt(0, new THREE.Matrix4().makeRotationY(.3).setPosition(0, 0, -.236));
+  return one;
+}
+
 export function addWildlife(scene: THREE.Object3D, groundHeight: Ground, minX: number, maxX: number) {
   const birdCount = Math.ceil((maxX - minX) / 7);
   const birds = batch(scene, [
@@ -93,16 +110,8 @@ export function addWildlife(scene: THREE.Object3D, groundHeight: Ground, minX: n
   const shoal=new Map<number, FishSeen & {at: number}>();
   const salmonColor=new THREE.Color(0xffb296),troutColor=new THREE.Color(0xbeefff);
   let last=0;
-  const fish = batch(scene, [
-    oval(0x75af96, 0, 0, 0, 0.074, 0.081, 0.285),
-    oval(0x215c55, 0, 0.036, 0, 0.067, 0.058, 0.25),
-    oval(0xff9862, 0, -0.003, 0, 0.079, 0.019, 0.206),
-    oval(0x131918, 0, 0.021, 0.184, 0.061, 0.016, 0.021),
-    fan([[0,0.06,0.06], [0,0.125,-0.04], [0,0.06,-0.13]], 0x3b5c44),
-  ], FISH_COUNT);
-  const tails = batch(scene, [
-    fan([[0,0,0], [0,0.092,-0.179], [0,0,-0.141], [0,-0.092,-0.179]], 0xc86b43),
-  ], fish.count);
+  const fish = batch(scene, fishBody(), FISH_COUNT);
+  const tails = batch(scene, fishTail(), fish.count);
   const dummy = new THREE.Object3D();
   const joint = new THREE.Object3D();
   const transform = new THREE.Matrix4();

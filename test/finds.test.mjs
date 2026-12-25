@@ -12,7 +12,7 @@ const listed=text=>[...text.matchAll(/^\s+find\("([\w-]+)", /gm)].map(found=>fou
 const ids=listed(goods);
 const folder=new URL("../server/src/game/worlds/",import.meta.url);
 // What each far world has, and what their great events give.
-const far=[...readdirSync(folder).map(file=>new URL(file,folder)),new URL("../server/src/game/wonders.rt",import.meta.url)].flatMap(file=>listed(readFileSync(file,"utf8")));
+const far=[...readdirSync(folder).filter(file=>file.endsWith(".rt")).map(file=>new URL(file,folder)),new URL("../server/src/game/wonders.rt",import.meta.url)].flatMap(file=>listed(readFileSync(file,"utf8")));
 
 test("every find has a look of its own",()=>{
   assert.equal(ids.length,60);

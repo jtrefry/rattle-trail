@@ -13,6 +13,7 @@ import type { CampAct, Contract, Entry, EntryKind, Found, Legend, Packable, Reno
 import { $, button, make, setText } from "./dom.ts";
 import type { Book, Leaf } from "./book/leaf.ts";
 import { SECTIONS } from "./book/leaf.ts";
+import { unknown } from "./book/marks.ts";
 
 type Audio = ReturnType<typeof createAudio>;
 
@@ -131,9 +132,12 @@ export function setupLegend({audio,book,playing}: {audio: Audio, book: Book, pla
       moment("rarity-4","Collection complete · "+message.name,message.petName,"A new companion walks with you");
       return true;
     case "tale": {
-      // Longer than a toast, and it waits its turn.
-      audio.found(1);
-      moment("tale",message.title,"",message.text,message.wobble ?? "");
+      // Meeting somebody is a small thing, and happens often. Whatever else is told is longer than a toast, and waits its turn.
+      if (message.quiet) toast("say",message.title,message.text);
+      else {
+        audio.found(1);
+        moment("tale",message.title,"",message.text,message.wobble ?? "");
+      }
       ask().catch(()=>{});
       return true;
     }
@@ -271,12 +275,12 @@ export function setupLegend({audio,book,playing}: {audio: Audio, book: Book, pla
     finds() {
       const {finds,pets,pet}=data.profile;
       return data.goods.sets.map(set=>{
-        const have=set.finds.filter(find=>finds[find.id]).length, owned=pets.includes(set.pet);
+        const have=set.finds.filter(find=>find.id).length, owned=pets.includes(set.pet);
         const head=make("header","","",make("h4","",set.name),make("span","",have+"/6"));
         const cells=set.finds.map(find=>{
-          const seen=finds[find.id];
-          const cell=make("div","find rarity-"+find.rarity+(seen ? "" : " unknown"),"",findPicture(find.id),
-            make("strong","",seen ? find.name : "???"),make("span","",seen ? RARITY[find.rarity]+" · ×"+count(seen) : find.hint));
+          const seen=find.id ? finds[find.id] ?? 0 : 0;
+          const cell=make("div","find rarity-"+find.rarity+(seen ? "" : " unknown"),"",find.id ? findPicture(find.id) : unknown(),
+            make("strong","",find.name ?? "Not found yet"),make("span","",seen ? RARITY[find.rarity]+" · ×"+count(seen) : find.hint));
           return cell;
         });
         const foot=make("footer","","",make("span","",(owned ? "" : "Finish the set: ")+set.petName));
@@ -321,11 +325,11 @@ export function setupLegend({audio,book,playing}: {audio: Audio, book: Book, pla
         const kept=(one.packed ? "Packed"+(one.packed>1 ? " ×"+one.packed : "")+". " : "")+(one.have>one.packed && !free ? "At camp: "+(one.have-one.packed)+". " : "");
         return row(one.name,kept+one.text+(one.have ? "" : one.kind==="medicine" ? " Brewed at a cabin stove." : ""),...buttons);
       };
-      const spare=data.goods.sets.flatMap(set=>set.finds).find(find=>find.rarity<=1 && (data.profile.finds[find.id] ?? 0)>=4);
+      const spare=data.goods.sets.flatMap(set=>set.finds).find(({id,rarity})=>id && rarity<=1 && (data.profile.finds[id] ?? 0)>=4);
       const trails=data.goods.wares.filter(ware=>ware.kind!=="charm");
       return [make("p","",used+" of "+slots+" slots packed. What is left holds what you find: three finds to a slot."),
         ...items.map(packable),
-        row("Antivenom from the Outfitter",spare ? "Three spares of one common find: "+spare.name.toLowerCase()+". You keep the best one." : "Bring three spares of one common find. You always keep the best one.",
+        row("Antivenom from the Outfitter",spare ? "Three spares of one common find: "+spare.name!.toLowerCase()+". You keep the best one." : "Bring three spares of one common find. You always keep the best one.",
           button("Trade",()=>act("trade",spare?.id ?? ""),!spare)),
         make("h4","","Trails of light"),
         make("p","","You have "+count(amber)+" amber. Amber is only ever earned on the trail."),

@@ -10,21 +10,22 @@
 //!
 //! All of it is decided here. The browser is told, and never asked.
 
-
 use std::sync::OnceLock;
 
 use axum::Dict;
 use json::{Map, Value};
 
+use super::book::set_is_open;
 use super::goods::{
     self, catalogue, contract_by, landmark_at, mastery, rank_of, sets, title, ware_by, Contract,
     Find, Kind, Place, Ware, BOLD, EASY, FEATS, FEAT_AMBER, FEAT_STEPS, FEAT_XP, FIND_AMBER, FIND_XP,
     ODDS, PERKS, PERK_LEVELS, STEADY, WEEKLY,
 };
 use super::ground::{blocked, in_water, on_trail, Role};
-use super::journal::{journal_json, next_step};
+use super::journal::journal_json;
 use super::lasting::Shown;
 use super::moments::Holding;
+use super::next::next;
 use super::omens::stage;
 use super::out::{array, as_num, num_in, quoted, str_in, text_of, Out};
 use super::outfitter::{kits_in, kits_json};
@@ -34,10 +35,10 @@ use super::wear::{version_by, versions_json, Got};
 use super::shapes::Legend;
 use super::state::{Game, Key, Player};
 use super::tracking::clear_path;
-use super::util::{dist, pt, round, Pt};
 use super::trip::Fallen;
-use super::worlds::valley::{cabin_zone, haunts, CABINS, CAVES, FINISHES, STARTS};
+use super::util::{dist, pt, round, Pt};
 use super::worlds::{of, Far};
+use super::worlds::valley::{cabin_zone, haunts, CABINS, CAVES, FINISHES, STARTS};
 
 pub const DAY_MS: f64 = 86_400_000.0;
 /// One turn of the trail's own sky, from dawn to dawn: 29 minutes and a
@@ -394,7 +395,7 @@ impl Profile {
         self.perks.get(id).copied().unwrap_or(0.0)
     }
 
-    fn points_left(&self) -> f64 {
+    pub fn points_left(&self) -> f64 {
         self.rank() - 1.0 - self.perks.values().fold(0.0, |sum, spent| sum + *spent)
     }
 
@@ -934,7 +935,11 @@ impl Game {
         out.raw("mastery", &counts_json(&stars));
         out.raw("contracts", &profile.all_tasks_json(self.rings_open));
         out.raw("profile", &profile.to_json());
-        out.raw("goods", &catalogue(self.rings_open, |ware| profile.price(ware)));
+        out.raw("goods", &catalogue(
+            |set| set_is_open(set, &profile, self.rings_open),
+            |find| profile.finds.contains_key(find),
+            |ware| profile.price(ware),
+        ));
         out.raw("pack", &pack_json(&profile, self.rings_open));
         if self.rings_open {
             out.raw("versions", &versions_json(&profile, |amber| profile.haggled(amber)));
@@ -944,7 +949,11 @@ impl Game {
             out.raw("longest", &self.longest_json(account, &profile));
         }
         out.raw("journal", &journal_json(&profile, self.rings_open));
-        out.str("next", &next_step(&profile, self.rings_open));
+        let step = next(&profile, self.rings_open);
+        out.str("next", &step.text(&profile));
+        if !step.page().is_empty() {
+            out.str("nextPage", &step.page());
+        }
         out.raw("legends", &self.board_json(account, false));
         out.raw("week", &self.board_json(account, true));
         out.raw("omen", &self.omen_forecast());

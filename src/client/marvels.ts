@@ -182,7 +182,8 @@ function beast({color,belly,ears,tail,tip,size}: Record<"color" | "belly" | "ear
   }};
 }
 
-const companions: Partial<Record<string, (dot: THREE.Texture) => Companion>>={
+/** Those who walk with somebody, by the server's names for them. */
+export const companions: Partial<Record<string, (dot: THREE.Texture) => Companion>>={
   raven:()=>bird(0x23232e,0x31313f,0x51483c,1.25),
   canary:()=>bird(0xffd23c,0xffeb8b,0xf08a35,.8),
   fox:()=>beast({color:0xd9662b,belly:0xf5e6d2,ears:.03,tail:.055,tip:0xf8efe0,size:1.15}),
@@ -362,7 +363,8 @@ function limb(points: number[][],widths: number[],material: THREE.Material,flat=
   geometry.computeVertexNormals();
   return new THREE.Mesh(geometry,material);
 }
-function stagModel() {
+/** The Ghost Stag, with the trees showing through it. */
+export function stagModel() {
   const group=new THREE.Group(), legs=[], ghost=spirit();
   // Rump, back, chest, neck, and head in one line, so there are no joints.
   group.add(limb([[0,1.18,-.82],[0,1.28,-.55],[0,1.24,-.1],[0,1.22,.38],[0,1.5,.66],[0,1.88,.84],[0,2.08,.98],[0,2.02,1.2],[0,1.93,1.38]],
@@ -386,7 +388,8 @@ function stagModel() {
   return {group,legs,ghost};
 }
 
-function thunderModel() {
+/** Old Thunder, who is mostly coil. */
+export function thunderModel() {
   const group=new THREE.Group();
   const points=[];
   for (let i=0;i<=80;i++) {
