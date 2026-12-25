@@ -81,7 +81,7 @@ export function heard(color: number,extras: THREE.MeshStandardMaterialParameters
 
 /** The same, covered in one of this world's pictures, with its bumps. `also` is anything more for its shader. */
 export function clad(picture: string,extras: THREE.MeshStandardMaterialParameters={},echo=1,also?: (shader: THREE.WebGLProgramParametersWithUniforms) => void): THREE.MeshStandardMaterial {
-  const look=new THREE.MeshStandardMaterial({map:surface(picture),normalMap:surface(picture+"-bump",{data:true}),roughness:.9,...extras}), answers=echoes(echo);
+  const look=new THREE.MeshStandardMaterial({map:surface(picture),normalMap:surface(picture+"-bump"),roughness:.9,...extras}), answers=echoes(echo);
   look.onBeforeCompile=shader=>{ answers(shader); also?.(shader); };
   look.customProgramCacheKey=()=>"clad"+(also ?? "");
   return look;

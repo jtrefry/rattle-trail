@@ -36,7 +36,8 @@ export async function openStage({realm,width=1440,height=900,lost=[],args=[]}) {
     close() { page.close(); files.close(); },
     /** Go there, and wait until it can be seen. */
     async enter(id) { for (let i=0;!await page.run(`stage.enter(${JSON.stringify(id)})`);i++) { if (i>600) throw new Error("no way to "+id); await new Promise(resolve=>setTimeout(resolve,50)); } },
-    draw:(id,look,frames=60)=>page.run(`stage.draw(${JSON.stringify(id)},${JSON.stringify({dials:DIALS[id]?.(look.phase ?? 0),...look})},${frames})`)};
+    /** Twice, because on a busy graphics card the first picture of something new can miss a part of it. */
+    async draw(id,look,frames=60) { for (const many of [frames,1]) await page.run(`stage.draw(${JSON.stringify(id)},${JSON.stringify({dials:DIALS[id]?.(look.phase ?? 0),...look})},${many})`); }};
 }
 
 if (process.argv[1]===fileURLToPath(import.meta.url)) {

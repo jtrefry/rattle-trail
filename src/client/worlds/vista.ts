@@ -7,6 +7,7 @@ import * as THREE from "three";
 import { hills, noise, speck } from "./painter.ts";
 import type { Air, Painter } from "./painter.ts";
 import { grain } from "./props.ts";
+import { AIR, HEAVEN } from "./haze.ts";
 
 /**
  * For anything in the sky that can be seen through. Things marked transparent
@@ -65,12 +66,13 @@ export function ranges(sky: THREE.Object3D,air: Air,all: Range[]): Outline {
     shape.setAttribute("tall",new THREE.Float32BufferAttribute(tops,1));
     shape.setIndex(faces);
     const mesh=new THREE.Mesh(shape,new THREE.ShaderMaterial({
-      side:THREE.DoubleSide,depthWrite:false,depthTest:false,uniforms:{top:air.top,low:air.low,shade:{value:shade},snow,high:{value:high},rugged:{value:kind==="peaks" ? 1 : 0}},
+      side:THREE.DoubleSide,depthWrite:false,depthTest:false,uniforms:{...AIR,top:air.top,shade:{value:shade},snow,high:{value:high},rugged:{value:kind==="peaks" ? 1 : 0}},
       vertexShader:"attribute float tall;varying float up,crest;varying vec3 at;void main(){up=position.y;crest=tall;at=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
-      fragmentShader:`uniform vec3 top,low;uniform float shade,snow,high,rugged;varying float up,crest;varying vec3 at;
+      fragmentShader:`${HEAVEN}uniform vec3 top;uniform float shade,snow,high,rugged;varying float up,crest;varying vec3 at;
         float hash(vec2 p){return fract(sin(dot(p,vec2(12.99,78.23)))*4375.5);}
         float soft(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);}
         void main(){
+          vec3 low=heaven(normalize(vec3(at.x,0.,at.z)));
           // Haze gathers at its foot. Gullies run down its face.
           float gully=soft(vec2(atan(at.x,at.z)*90.,up*.35)), foot=1.-smoothstep(-2.,high*.55,up);
           vec3 color=mix(low*shade,top*.8,.22)*(.86+.28*gully);
@@ -102,11 +104,11 @@ export function ranges(sky: THREE.Object3D,air: Air,all: Range[]): Outline {
 export function clouds(sky: THREE.Object3D,air: Air,share: number) {
   const time={value:0};
   const mesh=new THREE.Mesh(new THREE.SphereGeometry(149,28,10,0,2*Math.PI,0,Math.PI/2),new THREE.ShaderMaterial({
-    ...SHEER,side:THREE.BackSide,uniforms:{top:air.top,low:air.low,grain:{value:grain()},time,share:{value:share}},
+    ...SHEER,side:THREE.BackSide,uniforms:{...AIR,top:air.top,grain:{value:grain()},time,share:{value:share}},
     vertexShader:"varying vec3 at;void main(){at=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
-    fragmentShader:`uniform vec3 top,low;uniform sampler2D grain;uniform float time,share;varying vec3 at;
+    fragmentShader:`${HEAVEN}uniform vec3 top;uniform sampler2D grain;uniform float time,share;varying vec3 at;
       void main(){
-        vec3 way=normalize(at);
+        vec3 way=normalize(at),low=horizon(way);
         // They lie flat, so they crowd together toward the horizon.
         vec2 p=way.xz/(max(0.,way.y)+.16);
         float large=texture2D(grain,p*vec2(.021,.034)+time*.00012).r,small=texture2D(grain,p*vec2(.083,.12)+.12*large-time*.0002).r,fine=texture2D(grain,p*.41+.05*small).r;
@@ -163,9 +165,9 @@ export function pool(height: Painter["height"],{west,east,north,south,level,deep
   shape.setAttribute("depth",new THREE.Float32BufferAttribute(depths,1));
   shape.setIndex(faces);
   const mesh=new THREE.Mesh(shape,new THREE.ShaderMaterial({
-    transparent:true,depthWrite:false,uniforms:{...uniforms,top:air.top,low:air.low,haze:air.haze,time,deep:{value:new THREE.Color(deep)},chop,outline:{value:land?.line ?? null},shades:{value:land?.shades ?? new THREE.Vector4()}},
+    transparent:true,depthWrite:false,uniforms:{...AIR,...uniforms,top:air.top,haze:air.haze,time,deep:{value:new THREE.Color(deep)},chop,outline:{value:land?.line ?? null},shades:{value:land?.shades ?? new THREE.Vector4()}},
     vertexShader:"attribute float depth;varying float under;varying vec3 at;varying vec2 flatAt;void main(){under=depth;flatAt=position.xz;vec4 w=modelMatrix*vec4(position,1.);at=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}",
-    fragmentShader:`uniform vec3 top,low,deep;uniform vec2 haze;uniform float time,chop;uniform highp sampler2D outline;uniform vec4 shades;varying float under;varying vec3 at;varying vec2 flatAt;
+    fragmentShader:`${HEAVEN}uniform vec3 top,deep;uniform vec2 haze;uniform float time,chop;uniform highp sampler2D outline;uniform vec4 shades;varying float under;varying vec3 at;varying vec2 flatAt;
       float hash(vec2 p){return fract(sin(dot(p,vec2(12.99,78.23)))*4375.5);}
       float soft(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);}
       ${heavens ?? "vec3 heavens(vec3 from,vec3 way,vec3 color){return color;}"}
@@ -178,7 +180,7 @@ export function pool(height: Painter["height"],{west,east,north,south,level,deep
         vec2 slope=chop*(vec2(soft(p)-soft(p+vec2(.35,0.)),soft(p)-soft(p+vec2(0.,.35)))+.45*vec2(soft(q)-soft(q+vec2(.35,0.)),soft(q)-soft(q+vec2(0.,.35))));
         vec3 way=reflect(look,normalize(vec3(slope.x,1.,slope.y)));
         way.y=abs(way.y);
-        vec3 color=heavens(at,way,mix(low,top,smoothstep(.02,.62,way.y)));
+        vec3 low=heaven(normalize(vec3(look.x,0.,look.z))),color=heavens(at,way,heaven(way));
         ${land ? `vec4 over=texture2D(outline,vec2(atan(way.x,-way.z)/6.28318,.5))-way.y/max(.001,length(way.xz));
         for (int i=0;i<4;i++) if (shades[i]>0.) color=mix(color,mix(low*shades[i],top*.8,.2),smoothstep(0.,.006,over[i]));` : ""}
         // The more steeply somebody looks down, the more they see of the water.

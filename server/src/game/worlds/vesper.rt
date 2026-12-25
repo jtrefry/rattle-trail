@@ -390,7 +390,7 @@ pub fn things() -> Vec<Thing> {
         let grown = scatter(&Scatter { seed, kind, count, over, wide, sizes }, &TRAILS, &keep, 4.0);
         out.extend(grown.into_iter().filter(|thing| !in_the_way(&roads, thing)));
     };
-    grow(11, "sail-tree", 90, Area::around(WOOD, 48.0, 40.0), 0.45, (0.8, 1.4));
+    grow(11, "sail-tree", 190, Area::around(WOOD, 50.0, 42.0), 0.45, (0.8, 1.45));
     grow(12, "sail-tree", 60, Area::around(CAMP, 190.0, 200.0), 0.45, (0.6, 1.1));
     grow(13, "bell", 150, Area::around(HOLLOW, 24.0, 18.0), 0.0, (0.5, 1.2));
     grow(14, "bell", 60, Area::around(CAMP, 230.0, 60.0), 0.0, (0.4, 0.8));

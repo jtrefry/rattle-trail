@@ -29,6 +29,7 @@ import { makeLizard } from "./lizard.ts";
 import { buildMine, torchModel } from "./underground.ts";
 import { MINES, mineAt, mineFloor, veinAt } from "../mines.ts";
 import { underfoot } from "./worlds/painter.ts";
+import { partLeaves } from "./part.ts";
 import type { Mine } from "../mines.ts";
 import { cookstove } from "./range.ts";
 import { makePick } from "./pickaxe.ts";
@@ -137,26 +138,6 @@ function mergeParts(parts: THREE.BufferGeometry[]) {
 }
 
 const SPRING_SKY = 0xffe5bf;
-
-/** How far the player is from the camera, and the size of the picture. */
-export const clearing={reach:{value:0},screen:{value:new THREE.Vector2(1,1)}};
-/** Leaves between the camera and the player dissolve, so the woods stay thick
- *  and the player stays in sight. */
-function partLeaves(material: THREE.Material) {
-  material.onBeforeCompile=shader=>{
-    shader.uniforms.uReach=clearing.reach;
-    shader.uniforms.uScreen=clearing.screen;
-    shader.fragmentShader="uniform float uReach;uniform vec2 uScreen;\n"+shader.fragmentShader.replace("#include <clipping_planes_fragment>",`#include <clipping_planes_fragment>
-      {
-        float away=1./gl_FragCoord.w;
-        vec2 off=(gl_FragCoord.xy/uScreen-.5)*vec2(uScreen.x/uScreen.y,1.);
-        float middle=1.-smoothstep(.34,.72,length(off));
-        float gone=max(1.-smoothstep(.7,1.5,away),middle*(1.-smoothstep(uReach-.2,uReach+.9,away))*step(.01,uReach));
-        if (gone>fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))) discard;
-      }`);
-  };
-  return material;
-}
 
 function terrainColor(x: number, z: number) {
   if (inRiver(x, z) || inPond(x, z)) return new THREE.Color(0x91a59b);

@@ -1,0 +1,76 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+// The light of Vesper. The sun never moves for anybody who stands still, so
+// everything here follows one number: how many meters somebody is on the sunny
+// side of the line. Below zero they stand in the dark. The colors run through
+// lists of such numbers, one into the next, so there is no step anywhere.
+import * as THREE from "three";
+import { rise } from "../painter.ts";
+import type { Light, Now } from "../painter.ts";
+
+/** The sun stands a little north of west. */
+const WEST=new THREE.Vector3(-138,0,-14).normalize();
+
+/** While the end of the story plays, the sun comes all the way up. */
+function dawn({there}: Now) {
+  const scene=there.scenes.find(one=>one.id==="sunrise");
+  return scene ? rise(0,12,scene.age)*(1-rise(scene.lasts-10,scene.lasts,scene.age)) : 0;
+}
+/** How many meters somebody is on the sunny side of the line. `middle` is the middle of the world. */
+export function sunny(now: Now,middle: number) {
+  const meters=(now.there.dials[0] ?? 0)-(now.focus.x-middle);
+  return meters+Math.max(0,280-meters)*dawn(now);
+}
+
+/** How high the middle of the sun stands, in radians. It touches the ground at the line, and climbs as somebody walks west. */
+export const sunHigh=(meters: number)=>THREE.MathUtils.degToRad(THREE.MathUtils.clamp(2.5+.055*meters,-16,42));
+/** The way to it. */
+export const sunWay=(meters: number,into=new THREE.Vector3())=>toward(sunHigh(meters),into);
+const toward=(high: number,into: THREE.Vector3)=>into.copy(WEST).multiplyScalar(Math.cos(high)).setY(Math.sin(high));
+/** What it lights is lit from a little higher, or no light would reach the ground at all. */
+export const lightHigh=(meters: number)=>{ const high=sunHigh(meters), least=.17; return least+.11*Math.log1p(Math.exp((high-least)/.11)); };
+
+type Stops=readonly (readonly [meters: number, color: number])[];
+/** A color for each distance, and one that runs into the next between them. */
+function ramp(stops: Stops) {
+  const all=stops.map(([at,color])=>[at,new THREE.Color(color)] as const), color=new THREE.Color();
+  return (meters: number)=>{
+    const next=all.findIndex(([at])=>at>meters), [b,to]=all[next<0 ? all.length-1 : next]!, [a,from]=all[Math.max(0,(next<0 ? all.length : next)-1)]!;
+    return color.copy(from).lerp(to,b>a ? rise(a,b,meters) : 0);
+  };
+}
+const dim=(...stops: readonly (readonly [meters: number, much: number])[])=>(meters: number)=>{
+  const next=stops.findIndex(([at])=>at>meters), [b,to]=stops[next<0 ? stops.length-1 : next]!, [a,from]=stops[Math.max(0,(next<0 ? stops.length : next)-1)]!;
+  return from+(to-from)*(b>a ? rise(a,b,meters) : 0);
+};
+
+const LOOK={
+  sun:ramp([[-70,0xff3a14],[0,0xff6630],[110,0xff8a48],[260,0xffae74],[470,0xffd8ae],[720,0xfff4e4]]),
+  strength:dim([-75,0],[-20,1.3],[60,2.9],[260,3.7],[720,5.6]),
+  sky:ramp([[-300,0x000103],[-190,0x03040c],[-90,0x0c0c22],[0,0x231c44],[110,0x3f3058],[270,0x7a5468],[470,0xc09880],[720,0xf6e4cc]]),
+  horizon:ramp([[-300,0x000103],[-190,0x060815],[-95,0x240d18],[-20,0x7c2a20],[70,0xb84a28],[200,0xcf6a34],[330,0xe89a5c],[500,0xffd8a8],[720,0xfffaf0]]),
+  lee:ramp([[-300,0x000103],[-190,0x04050e],[-90,0x0a0b1e],[0,0x17142e],[110,0x2b2140],[270,0x5c4256],[470,0xb0907e],[720,0xf4e4d0]]),
+  glow:ramp([[-150,0x000000],[-60,0x4a100a],[20,0xb03614],[130,0xc85a28],[330,0xe89a5c],[720,0xffffff]]),
+  bounce:ramp([[-300,0x010102],[-100,0x0c0c18],[0,0x3a2024],[110,0x6a3c30],[300,0xa8704e],[720,0xffe8cc]]),
+  fill:dim([-300,.03],[-190,.2],[-90,.9],[0,2],[110,2.5],[300,2.7],[720,3.4]),
+};
+
+const from=new THREE.Vector3(), STARLIGHT=new THREE.Color(0x8fa6e0);
+export function light(now: Now,middle: number): Light {
+  const meters=sunny(now,middle), strength=LOOK.strength(meters), way=toward(lightHigh(meters),from);
+  // Long after the sun has gone, and when it gives no light at all, the stars take its place.
+  const stars=.1*(1-rise(-170,-80,meters));
+  return {
+    sun:stars>0 ? STARLIGHT : LOOK.sun(meters),
+    strength:stars || strength,
+    from:stars>0 ? [-14,30,10] : [way.x,way.y,way.z],
+    sky:LOOK.sky(meters),horizon:LOOK.horizon(meters),lee:LOOK.lee(meters),glow:LOOK.glow(meters),bounce:LOOK.bounce(meters),
+    fill:LOOK.fill(meters),fillFrom:[-1.1*rise(-120,40,meters),1,0],
+    haze:[24,138],mist:.6,
+    lamp:1-rise(-130,-15,meters),
+  };
+}
+/** The colors of the sun's own face, and how many stars can be seen. */
+export const faceOf=(meters: number)=>LOOK.sun(meters);
+export const starry=(meters: number)=>1-rise(-190,-10,meters);

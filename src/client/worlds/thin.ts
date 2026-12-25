@@ -1,0 +1,84 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+// What is thin enough for light to come through, and is cut out of a picture:
+// small plants, leaves, sails, and wings.
+import * as THREE from "three";
+import { rework } from "../rework.ts";
+import { surface } from "./surfaces.ts";
+
+export interface Through {
+  /** The color of the light that comes through, and how much of it there is: 0 is a stone, and 1 is a petal. */
+  color: number;
+  much: number;
+  /** A picture of where it comes through. Without one, wherever the leaf is lightest. */
+  share?: string;
+  /** How much of that is also seen from the sunny side, from 0 to 1. */
+  both?: number;
+}
+
+/** Let the sun through a leaf. It is brightest for somebody who looks toward the sun, and there is none in a shadow. */
+export function letThrough<T extends THREE.Material>(material: T,{color,much,share,both=.12}: Through): T {
+  return rework(material,"through"+(share ? "-share" : ""),shader=>{
+    shader.uniforms.throughColor={value:new THREE.Color(color).multiplyScalar(much)};
+    shader.uniforms.throughBoth={value:both};
+    if (share) shader.uniforms.throughShare={value:surface(share)};
+    shader.fragmentShader=`uniform vec3 throughColor;uniform float throughBoth;${share ? "uniform sampler2D throughShare;" : ""}\n`+shader.fragmentShader.replace("#include <lights_fragment_begin>",`#include <lights_fragment_begin>
+      #if NUM_DIR_LIGHTS > 0
+      {
+        float open_=${share ? "texture2D(throughShare,vMapUv).r" : "smoothstep(.0,.4,max(diffuseColor.r,max(diffuseColor.g,diffuseColor.b)))*.97+.03"};
+        float toward=max(0.,dot(-geometryViewDir,directLight.direction));
+        reflectedLight.directDiffuse+=directLight.color*throughColor*open_*mix(throughBoth,1.,toward*toward);
+      }
+      #endif`);
+  });
+}
+
+/**
+ * For anything that is cut out of a picture. Its edges are smooth without being
+ * see-through, so it needs no sorting. What it says about alpha is only for
+ * the edges: without the blending, the page would shine through them.
+ */
+export const EDGES={
+  side:THREE.DoubleSide,alphaTest:.42,alphaToCoverage:true,
+  blending:THREE.CustomBlending,blendSrc:THREE.OneFactor,blendDst:THREE.ZeroFactor,blendSrcAlpha:THREE.ZeroFactor,blendDstAlpha:THREE.OneFactor,
+} as const;
+
+/** Undo what a picture that is cut out does at its edges, where it fades to black. See `surfaces.ts`. */
+export const cutOut=<T extends THREE.Material>(material: T): T=>rework(material,"cut",shader=>{
+  shader.fragmentShader=shader.fragmentShader.replace("#include <map_fragment>","#include <map_fragment>\ndiffuseColor.rgb/=max(sampledDiffuseColor.a,.05);");
+});
+
+export interface Cut {
+  /** Where it is in its picture: x, y, wide, and high, as shares of the whole, from the lower left corner. */
+  at: readonly [number, number, number, number];
+  /** How large it is, in meters. */
+  wide: number; tall: number;
+  /** How many sheets cross in the middle, and how far each bends toward its edges, as a share of its width. */
+  sheets?: number; bend?: number;
+  /** How far it is sunk into the ground, in meters. */
+  sunk?: number;
+  /** How finely a sheet divides, across and up. */
+  parts?: readonly [number, number];
+}
+/** A plant from a picture: a few curved sheets that cross in the middle. It catches light as a bush does, and not as paper does. */
+export function sheets({at: [x,y,w,h],wide,tall,sheets: count=2,bend=.12,sunk=.02,parts=[3,2]}: Cut): THREE.BufferGeometry {
+  const spots: number[]=[], ways: number[]=[], places: number[]=[], faces: number[]=[], [across,up]=parts;
+  for (let k=0;k<count;k++) {
+    const turn=Math.PI*k/count+.3, cos=Math.cos(turn), sin=Math.sin(turn), first=spots.length/3, side=k%2 ? -1 : 1;
+    for (let j=0;j<=up;j++) for (let i=0;i<=across;i++) {
+      const s=2*i/across-1, t=j/up, a=.5*wide*s, b=side*bend*wide*(s*s-.3)*(.35+.65*t), px=a*cos+b*sin, pz=-a*sin+b*cos;
+      spots.push(px,t*tall-sunk-.05*tall*s*s*t,pz);
+      const long=Math.hypot(1.5*px/wide,.45+.5*t,1.5*pz/wide);
+      ways.push(1.5*px/wide/long,(.45+.5*t)/long,1.5*pz/wide/long);
+      places.push(x+w*(.5+.5*s*.985),y+h*(.004+.992*t));
+      if (i<across && j<up) { const n=first+j*(across+1)+i, over=n+across+1; faces.push(n,n+1,over, n+1,over+1,over); }
+    }
+  }
+  const shape=new THREE.BufferGeometry();
+  shape.setAttribute("position",new THREE.Float32BufferAttribute(spots,3));
+  shape.setAttribute("normal",new THREE.Float32BufferAttribute(ways,3));
+  shape.setAttribute("uv",new THREE.Float32BufferAttribute(places,2));
+  shape.setIndex(faces);
+  return shape;
+}

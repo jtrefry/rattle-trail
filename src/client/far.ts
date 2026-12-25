@@ -11,6 +11,10 @@ import { makeFlame } from "./flame.ts";
 import { PAINTERS } from "./worlds/index.ts";
 import { noise, speck, toLine, underfoot } from "./worlds/painter.ts";
 import type { Air, Creature, Light, Model, Now, Painter, Sound, Source, Stage } from "./worlds/painter.ts";
+import { makeSoil, TILE } from "./worlds/ground.ts";
+import type { Shade } from "./worlds/ground.ts";
+import { breathe, breatheHome, AIR, HEAVEN } from "./worlds/haze.ts";
+import { CALM, WIND } from "./worlds/wind.ts";
 import { gather, keepOnly, nearer } from "./worlds/surfaces.ts";
 import { growCover } from "./worlds/cover.ts";
 import { herd, makeSight } from "./worlds/herd.ts";
@@ -18,14 +22,16 @@ import type { Herd } from "./worlds/herd.ts";
 import { makeEvents } from "./events/index.ts";
 import { airWell, campTent, grain, lump, matte, put, stoneRing, weld } from "./worlds/props.ts";
 
-/** A square of ground, in meters, and into how many parts its shape and its picture divide. */
-const TILE=48, CELLS=32, DOTS=96;
+/** Into how many parts the shape and the picture of a square of ground divide. */
+const CELLS=32, DOTS=96;
 /** Things are placed again each time the player has gone this far. */
 const STEP=8;
 /** Phones draw less. */
 const phone=matchMedia("(pointer:coarse)").matches;
 /** Only what is this near the player casts a shadow. */
 const SHADE=phone ? 24 : 40;
+/** From this far on, a simpler model does. */
+const PLAIN=phone ? 26 : 44;
 
 interface Spot { x: number; z: number }
 
@@ -106,13 +112,18 @@ export function createFar(lights: Lights,sound: Sound,still: boolean) {
   };
 }
 
+interface Part { mesh: THREE.InstancedMesh; herd: Herd; local: THREE.Matrix4 }
 /** Many copies of one model, of which those near the player are drawn. */
 interface Crowd {
   at: Realm["things"][number]["at"];
-  parts: { mesh: THREE.InstancedMesh; herd: Herd; local: THREE.Matrix4 }[];
+  parts: Part[];
+  /** The simpler ones, for those that are far away. */
+  plain: Part[];
   reach: number;
-  /** All of them face the same way. */
-  fixed: boolean;
+  /** The dark spots under one of them. */
+  foot: Shade[];
+  /** Which way one faces, by the turn that the server gave it. */
+  facing(turn: number): number;
   /** How many of those that are drawn stand near enough to cast a shadow. They come first. */
   near: number;
 }
@@ -129,7 +140,10 @@ function buildWorld(realm: Realm,painter: Painter,lights: Lights,sound: Sound,st
 
   const dome=makeDome();
   sky.add(dome.mesh);
+  /** The dark spots under what stands here once. */
+  const under: Shade[]=[];
   const stand=(object: THREE.Object3D,x: number,z: number,parent: THREE.Object3D=group)=>{
+    under.push(...footing(object).map(one=>({...one,x:one.x+x,z:one.z+z})));
     object.position.set(x,height(x,z),z);
     parent.add(object);
     return object;
@@ -146,7 +160,8 @@ function buildWorld(realm: Realm,painter: Painter,lights: Lights,sound: Sound,st
     group.add(creature.object);
     return {creature,x:NaN,z:0,pace:0};
   });
-  const bag=stand(fallenPack(),0,0);
+  const bag=fallenPack();
+  group.add(bag);
   const crowds=realm.things.flatMap(({kind,at})=>{
     const models=painter.models[kind];
     if (!models) { console.warn("Nothing draws "+kind); return []; }
@@ -160,24 +175,32 @@ function buildWorld(realm: Realm,painter: Painter,lights: Lights,sound: Sound,st
 
   // ---- The ground, a square at a time ----
 
-  const tiles=new Map<string, THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>>();
+  const tiles=new Map<string, { mesh: THREE.Mesh; free(): void }>(), pictured=painter.ground && makeSoil({...painter,ground:painter.ground});
   const bumps=grain().clone();
   bumps.repeat.setScalar(TILE/6);
   function tile(i: number,j: number) {
-    const key=i+","+j;
-    const old=tiles.get(key);
-    if (old) return old;
-    const mesh=makeTile(i,j,painter,realm.trails.map(one=>{
-      const shift=nearest((one[0]+one[2])/2,(i+.5)*TILE)-(one[0]+one[2])/2;
+    const middle=(i+.5)*TILE, trails=realm.trails.map(one=>{
+      const shift=nearest((one[0]+one[2])/2,middle)-(one[0]+one[2])/2;
       return [one[0]+shift,one[1],one[2]+shift,one[3]] as [number, number, number, number];
-    }),bumps);
-    tiles.set(key,mesh);
-    ground.add(mesh);
-    return mesh;
+    });
+    const one=pictured ? pictured.tile(i,j,trails,shades(i,j)) : makeTile(i,j,painter,trails,bumps);
+    tiles.set(i+","+j,one);
+    ground.add(one.mesh);
+  }
+  /** The dark spots under everything that stands on one square, or near it. */
+  function shades(i: number,j: number): Shade[] {
+    const x=(i+.5)*TILE, z=(j+.5)*TILE, far=TILE/2+6, all: Shade[]=[];
+    const near=(px: number,pz: number)=>Math.abs(px-x)<far && Math.abs(pz-z)<far;
+    for (const one of under) if (near(nearest(one.x,x),one.z)) all.push({...one,x:nearest(one.x,x)});
+    for (const {at,foot,facing} of crowds) for (const [sx,pz,,size,turn] of at) {
+      const px=nearest(sx,x), cos=Math.cos(facing(turn)), sin=Math.sin(facing(turn));
+      if (near(px,pz)) for (const one of foot) all.push({x:px+size*(one.x*cos+one.z*sin),z:pz+size*(one.z*cos-one.x*sin),wide:one.wide*size,dark:one.dark});
+    }
+    return all.concat(cover?.shades(x-far,x+far,z-far,z+far) ?? []);
   }
   /** Build what is missing near the player, nearest first, and let go of what is far. */
   function lay(at: Spot,reach: number,most: number) {
-    if (!painter.soil) return;
+    if (!painter.soil && !pictured) return;
     const wanted: [away: number, i: number, j: number][]=[];
     const spread=Math.ceil(reach/TILE), ci=Math.floor(at.x/TILE), cj=Math.floor(at.z/TILE);
     for (let i=ci-spread;i<=ci+spread;i++) for (let j=cj-spread;j<=cj+spread;j++) {
@@ -193,8 +216,8 @@ function buildWorld(realm: Realm,painter: Painter,lights: Lights,sound: Sound,st
     }
     if (tiles.size<wanted.length*2+20) return;
     const keep=new Set(wanted.map(([,i,j])=>i+","+j));
-    for (const [key,mesh] of tiles) if (!keep.has(key)) {
-      mesh.geometry.dispose(); mesh.material.map?.dispose(); mesh.material.dispose();
+    for (const [key,{mesh,free}] of tiles) if (!keep.has(key)) {
+      free();
       ground.remove(mesh);
       tiles.delete(key);
     }
@@ -208,25 +231,30 @@ function buildWorld(realm: Realm,painter: Painter,lights: Lights,sound: Sound,st
     if (placedAt && placedFor===reach && Math.hypot(at.x-placedAt.x,at.z-placedAt.z)<STEP) return;
     placedAt={x:at.x,z:at.z}; placedFor=reach;
     for (const one of crowds) {
-      const {at: spots,parts,reach: own,fixed}=one;
-      let n=0;
-      const put=(near: boolean)=>{
-        for (const [sx,z,,size,facing] of spots) {
-          const x=nearest(sx,at.x), away=Math.hypot(x-at.x,z-at.z)-own*size-STEP;
-          if (away>reach || away<SHADE!==near) continue;
-          matrix.compose(where.set(x,height(x,z),z),turn.setFromAxisAngle(up,fixed ? 0 : facing),scale.setScalar(size));
-          for (const {mesh,local} of parts) {
-            mesh.setMatrixAt(n,part.multiplyMatrices(matrix,local));
-            if (spots.length>3) mesh.setColorAt(n,tone.setHSL(speck(Math.round(sx*5),Math.round(z*5)),.1,.86+.12*speck(Math.round(z*5),Math.round(sx*5))));
-          }
-          n++;
-        }
-      };
-      put(true);
-      one.near=n;
-      put(false);
-      for (const {herd} of parts) { herd.settle(n,one.near); herd.show(sight); }
+      const {at: spots,plain,reach: own,facing}=one, spread: Bands=[[],[],[]];
+      for (const spot of spots) {
+        const x=nearest(spot[0],at.x), away=Math.hypot(x-at.x,spot[1]-at.z), edge=away-own*spot[3]-STEP;
+        if (edge<=reach) spread[plain.length && away>PLAIN ? 2 : edge<SHADE ? 0 : 1].push([x,...spot]);
+      }
+      const [near,rest,far]=spread;
+      // Those that cast a shadow come first.
+      one.near=near.length;
+      fill(one.parts,[...near,...rest],near.length,spots.length>3,facing);
+      fill(plain,far,0,spots.length>3,facing);
     }
+  }
+  type Bands=[near: Placed[], rest: Placed[], far: Placed[]];
+  /** Where it is seen, and then what the server said about it. */
+  type Placed=[x: number, ...Crowd["at"][number]];
+  function fill(parts: Part[],spots: Placed[],near: number,tinted: boolean,facing: Crowd["facing"]) {
+    spots.forEach(([x,sx,z,,size,way],n)=>{
+      matrix.compose(where.set(x,height(x,z),z),turn.setFromAxisAngle(up,facing(way)),scale.setScalar(size));
+      for (const {mesh,local} of parts) {
+        mesh.setMatrixAt(n,part.multiplyMatrices(matrix,local));
+        if (tinted) mesh.setColorAt(n,tone.setHSL(speck(Math.round(sx*5),Math.round(z*5)),.1,.86+.12*speck(Math.round(z*5),Math.round(sx*5))));
+      }
+    });
+    for (const {herd} of parts) { herd.settle(spots.length,near); herd.show(sight); }
   }
   const tone=new THREE.Color(), part=new THREE.Matrix4(), sight=makeSight();
 
@@ -262,6 +290,7 @@ function buildWorld(realm: Realm,painter: Painter,lights: Lights,sound: Sound,st
     sun.intensity=light.strength;
     sun.position.set(...light.from).normalize().multiplyScalar(34).add(focus);
     ambient.color.set(light.sky).lerp(tint.set(0xffffff),.35);
+    ambient.position.set(...light.fillFrom ?? [0,1,0]);
     ambient.groundColor.set(light.bounce);
     ambient.intensity=light.fill;
     fog.color.set(light.horizon);
@@ -270,7 +299,7 @@ function buildWorld(realm: Realm,painter: Painter,lights: Lights,sound: Sound,st
     scene.backgroundIntensity=1;
     scene.environmentIntensity=.16*light.fill;
     renderer.toneMappingExposure=1.08;
-    dome.paint(light);
+    breathe(light,dome.air);
     if (light.lamp) {
       lamp.position.set(focus.x,focus.y+.7,focus.z);
       lamp.intensity=(snake ? 1.8 : 6)*light.lamp;
@@ -285,10 +314,12 @@ function buildWorld(realm: Realm,painter: Painter,lights: Lights,sound: Sound,st
     realm, ground,
     /** What the camera must not go through. */
     solid:[things] as THREE.Object3D[],
-    show() { group.visible=true; placedAt=null; phase=NaN; dials.length=0; cover?.again(); },
+    show() { WIND.blows.value.set(...painter.wind ?? CALM); group.visible=true; placedAt=null; phase=NaN; dials.length=0; cover?.again(); },
     hide() {
       group.visible=false;
       fade(0);
+      breatheHome();
+      ambient.position.set(0,1,0);
       ambient.color.set(0xdaebff);
       ambient.groundColor.set(0x957150);
     },
@@ -296,6 +327,8 @@ function buildWorld(realm: Realm,painter: Painter,lights: Lights,sound: Sound,st
     discard() {
       this.hide();
       scene.remove(group);
+      for (const {free} of tiles.values()) free();
+      pictured?.free();
       group.traverse(one=>{
         const mesh=one as THREE.Mesh;
         mesh.geometry?.dispose();
@@ -311,11 +344,12 @@ function buildWorld(realm: Realm,painter: Painter,lights: Lights,sound: Sound,st
       const there=smooth(raw,dt);
       const now: Now={realm,there,you,view,focus,camera,time:still ? 0 : time,dt,still};
       const light=painter.light(now), reach=light.haze[1];
+      WIND.breeze.value=now.time;
       shine(light,focus,camera,you.role==="snake");
       sky.position.set(camera.position.x,0,camera.position.z);
       lay(focus,reach,tiles.size<9 ? 9 : 1);
       const turned=sight.follow(camera);
-      if (turned) for (const {parts} of crowds) for (const {herd} of parts) herd.show(sight);
+      if (turned) for (const {parts,plain} of crowds) for (const {herd} of [...parts,...plain]) herd.show(sight);
       place(focus,reach);
       cover?.follow(now,sight,turned);
       const heard=ringHears(you,view);
@@ -353,43 +387,69 @@ export const glowing=(away: number,heard: boolean,time: number)=>
   (heard ? 2.2 : .35)*Math.max(0,1-away/(heard ? 26 : 9))*(1+.25*Math.sin(time*(heard ? 9 : 1.6)));
 
 function crowd(kind: string,at: Crowd["at"],model: Model,parent: THREE.Object3D): Crowd {
-  const whole=weld(model());
+  const whole=weld(model()), {far,fixed}=whole.userData as { far?: THREE.Object3D; fixed?: boolean | number };
   whole.updateMatrixWorld(true);
   const box=new THREE.Box3().setFromObject(whole);
-  const one: Crowd={at,parts:[],near:0,fixed:Boolean(whole.userData.fixed),reach:box.isEmpty() ? 0 : Math.max(-box.min.x,box.max.x,-box.min.z,box.max.z)};
-  for (const mesh of whole.children as THREE.Mesh[]) {
-    const many=new THREE.InstancedMesh(mesh.geometry,mesh.material,Math.max(1,at.length));
-    let all=0;
-    many.count=0;
-    if (at.length>3) many.setColorAt(0,new THREE.Color(1,1,1));
-    many.name=kind;
-    many.castShadow=mesh.castShadow;
-    many.receiveShadow=mesh.receiveShadow;
-    many.renderOrder=mesh.renderOrder;
-    many.onBeforeShadow=()=>{ all=many.count; many.count=one.near; };
-    many.onAfterShadow=()=>{ many.count=all; };
-    parent.add(many);
-    one.parts.push({mesh:many,herd:herd(many),local:mesh.matrixWorld.clone()});
-  }
+  const one: Crowd={at,parts:[],plain:[],near:0,foot:footing(whole),facing:fixed===undefined ? turn=>turn : turn=>Number(fixed===true ? 0 : fixed)*(turn/Math.PI-1),reach:box.isEmpty() ? 0 : Math.max(-box.min.x,box.max.x,-box.min.z,box.max.z)};
+  const many=(meshes: THREE.Object3D[],into: Part[])=>{
+    for (const mesh of meshes as THREE.Mesh<THREE.BufferGeometry, THREE.Material>[]) {
+      const herded=new THREE.InstancedMesh(mesh.geometry,mesh.material,Math.max(1,at.length));
+      let all=0;
+      herded.count=0;
+      if (at.length>3) herded.setColorAt(0,new THREE.Color(1,1,1));
+      herded.name=kind;
+      herded.castShadow=mesh.castShadow && into===one.parts;
+      herded.receiveShadow=mesh.receiveShadow;
+      herded.renderOrder=mesh.renderOrder;
+      herded.customDepthMaterial=mesh.material.userData.shadow as THREE.Material | undefined;
+      herded.onBeforeShadow=()=>{ all=herded.count; herded.count=one.near; };
+      herded.onAfterShadow=()=>{ herded.count=all; };
+      if (mesh.material.userData.airy) herded.raycast=()=>{};
+      parent.add(herded);
+      into.push({mesh:herded,herd:herd(herded),local:mesh.matrixWorld.clone()});
+    }
+  };
+  many(whole.children,one.parts);
+  if (far) many(weld(far).children,one.plain);
   return one;
+}
+
+/** The dark spots that a model leaves on the ground: one under a trunk or a stone, and several under anything wide. */
+function footing(model: THREE.Object3D): Shade[] {
+  const spots: [x: number, z: number][]=[], at=new THREE.Vector3();
+  model.updateMatrixWorld(true);
+  model.traverse(one=>{
+    const {geometry,castShadow}=one as THREE.Mesh, corners=geometry?.attributes.position;
+    if (corners && castShadow) for (let i=0;i<corners.count;i++) {
+      at.fromBufferAttribute(corners,i).applyMatrix4(one.matrixWorld);
+      if (at.y>-.25 && at.y<.4) spots.push([at.x,at.z]);
+    }
+  });
+  if (!spots.length) return [];
+  const x=spots.reduce((sum,one)=>sum+one[0],0)/spots.length, z=spots.reduce((sum,one)=>sum+one[1],0)/spots.length;
+  const wide=Math.sqrt(spots.reduce((sum,one)=>sum+(one[0]-x)**2+(one[1]-z)**2,0)/spots.length);
+  if (wide<1.6) return [{x,z,wide:.3+2.1*wide,dark:.78}];
+  const cells=new Set(spots.map(([a,b])=>Math.round(a)+","+Math.round(b)));
+  return [...cells].slice(0,200).map(key=>{ const [a,b]=key.split(",").map(Number) as [number, number]; return {x:a,z:b,wide:1.25,dark:.5}; });
 }
 
 /** The light and the haze of the sky, on the inside of a great ball. */
 function makeDome() {
   const air: Air={top:{value:new THREE.Color()},low:{value:new THREE.Color()},haze:{value:new THREE.Vector2()}};
-  const mesh=new THREE.Mesh(new THREE.SphereGeometry(150,24,16),new THREE.ShaderMaterial({
-    side:THREE.BackSide,depthWrite:false,depthTest:false,fog:false,
-    uniforms:{top:air.top,low:air.low},
+  const mesh=new THREE.Mesh(new THREE.SphereGeometry(150,32,24),new THREE.ShaderMaterial({
+    side:THREE.BackSide,depthWrite:false,depthTest:false,fog:false,uniforms:AIR,
     vertexShader:"varying vec3 v;void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
-    fragmentShader:`uniform vec3 top,low;varying vec3 v;
-      void main(){gl_FragColor=vec4(mix(low,top,smoothstep(.02,.62,normalize(v).y)),1.);
+    // So dark a sky has few colors in it. A little noise hides where one ends and the next begins.
+    fragmentShader:`varying vec3 v;${HEAVEN}
+      void main(){gl_FragColor=vec4(heaven(normalize(v)),1.);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
+      gl_FragColor.rgb+=(fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5)/255.;
       }`,
   }));
   mesh.renderOrder=-20;
   mesh.frustumCulled=false;
-  return {mesh,air,paint({sky,horizon,haze}: Light) { air.top.value.set(sky); air.low.value.set(horizon); air.haze.value.set(...haze); }};
+  return {mesh,air};
 }
 
 /** Grit and small stones, for whoever looks down. Both sizes fit a square a whole number of times, so no seam shows. */
@@ -444,7 +504,7 @@ function makeTile(i: number,j: number,painter: Painter,trails: [number, number, 
   const mesh=new THREE.Mesh(shape,look);
   mesh.position.set(x0+TILE/2,0,z0+TILE/2);
   mesh.receiveShadow=true;
-  return mesh;
+  return {mesh,free() { shape.dispose(); map.dispose(); look.dispose(); }};
 }
 
 /** What a hiker dropped, with a light to find it by. */

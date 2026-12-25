@@ -92,7 +92,7 @@ export function weld(model: THREE.Object3D): THREE.Group {
     const look=plain ? (material.userData.white as (() => THREE.Material) | undefined)?.() ?? painted({...extras,vertexColors:true}) : material;
     const key=[look.uuid,mesh.castShadow,mesh.receiveShadow,mesh.renderOrder].join();
     const kind=kinds.get(key) ?? {material:look,first:mesh,parts:[]};
-    kind.parts.push(colored(geometry,mesh.matrixWorld,plain ? material.color : null));
+    kind.parts.push(colored(geometry,mesh.matrixWorld,plain ? material.color : null,material.vertexColors));
     kinds.set(key,kind);
   });
   for (const {material,first,parts} of kinds.values()) {
@@ -104,15 +104,15 @@ export function weld(model: THREE.Object3D): THREE.Group {
   return whole;
 }
 
-/** A copy of a shape, moved into place, with only what every shape has. */
-function colored(shape: THREE.BufferGeometry,place: THREE.Matrix4,color: THREE.Color | null) {
+/** A copy of a shape, moved into place, with only what every shape has: a color, or where it is in a picture, or both. */
+function colored(shape: THREE.BufferGeometry,place: THREE.Matrix4,color: THREE.Color | null,shaded: boolean) {
   const part=new THREE.BufferGeometry(), count=shape.attributes.position!.count, own=shape.attributes.color;
   part.setAttribute("position",shape.attributes.position!.clone());
   part.setAttribute("normal",shape.attributes.normal!.clone());
   if (!color) part.setAttribute("uv",shape.attributes.uv?.clone() ?? new THREE.BufferAttribute(new Float32Array(2*count),2));
-  else {
-    const shades=new Float32Array(3*count);
-    for (let i=0;i<count;i++) shades.set([color.r*(own?.getX(i) ?? 1),color.g*(own?.getY(i) ?? 1),color.b*(own?.getZ(i) ?? 1)],3*i);
+  if (color || shaded) {
+    const shades=new Float32Array(3*count), {r,g,b}=color ?? {r:1,g:1,b:1};
+    for (let i=0;i<count;i++) shades.set([r*(own?.getX(i) ?? 1),g*(own?.getY(i) ?? 1),b*(own?.getZ(i) ?? 1)],3*i);
     part.setAttribute("color",new THREE.BufferAttribute(shades,3));
   }
   part.setIndex(shape.index ? shape.index.clone() : Array.from({length:count},(_,i)=>i));

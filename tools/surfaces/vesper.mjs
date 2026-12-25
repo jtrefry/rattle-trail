@@ -37,9 +37,9 @@ export default {
   // The floor of the Band: ash and thin black roots, with old pale straw.
   crust:{size:GROUND,good:.68,scans:{ground:"burned_ground_01"},paint:`vec4 paint(vec2 at){
     vec3 c=texture(ground,at).rgb;float l=light(c),warm=clamp((c.r-c.b)*2.6,0.,1.),ash=cloudy(at,vec2(4.),2.);
-    vec3 soil=ramp(rise(.08,.62,l),hex(0x1c1216),hex(0x5a3f40),hex(0xa58a80));
+    vec3 soil=ramp(rise(.08,.62,l),hex(0x2b2024),hex(0x7c5f5b),hex(0xc6ab9e));
     soil=mix(soil,soil*vec3(.78,.86,1.02),rise(.45,.7,ash)*.6);
-    vec3 straw=ramp(rise(.2,.85,l),hex(0x3b2420),hex(0xa06a4c),hex(0xf0cfa4));
+    vec3 straw=ramp(rise(.2,.85,l),hex(0x5a3a30),hex(0xc08a64),hex(0xffe4bc));
     return vec4(mix(soil,straw,warm*.75)*(.55+.45*texture(ground_shade,at).r),1.);}`},
   "crust-bump":{size:BUMP,good:.88,scans:{ground:"burned_ground_01"},paint:high("ground")},
 
@@ -47,8 +47,8 @@ export default {
   litter:{size:GROUND,good:.66,scans:{leaves:"forest_leaves_03",old:"dry_decay_leaves"},paint:`vec4 paint(vec2 at){
     vec3 c=texture(leaves,at).rgb;float l=light(c),yellow=clamp((c.g-c.b)*3.4-.25,0.,1.);
     float patch_=cloudy(at,vec2(5.),4.);
-    vec3 fresh=ramp(rise(.03,.6,l),hex(0x0b070a),hex(0x32181f),hex(0x8d4a3e));
-    vec3 dry=ramp(rise(.03,.6,l),hex(0x130d10),hex(0x5d4740),hex(0xb9a290));
+    vec3 fresh=ramp(rise(.03,.6,l),hex(0x150e12),hex(0x4c282e),hex(0xac6450));
+    vec3 dry=ramp(rise(.03,.6,l),hex(0x251c1e),hex(0x8a6f62),hex(0xdcc6b2));
     vec3 all=mix(fresh,dry,rise(.42,.62,patch_)*.8+.2*rise(.3,.5,l));
     all=mix(all,hex(0xb0472c)*(l*2.4),yellow*.8);
     return vec4(all*(.4+.6*texture(leaves_shade,at).r),1.);}`},
@@ -131,7 +131,7 @@ export default {
   "sail-share":{size:[1152,768],good:.74,scans:{leaf:"LeafSet018@2k"},paint:`${SAIL}
     vec4 paint(vec2 at){
       vec2 p=sail(at),v=veins(p);float age=cloudy(at*vec2(1.5,1.),vec2(9.),3.);
-      float share=pow(thin(p),1.2)*(.72+.5*age)+.09+.2*rise(.5,.85,age);
+      float share=pow(thin(p),2.1)*(.8+.4*age)+.02+.13*rise(.55,.85,age);
       return vec4(vec3(clamp(share*(1.-.85*v.x)*(1.-.7*v.y),0.,1.)),1.);}`},
 
   // Small plants, black as the sails are, and what flowers in the dusk.

@@ -8,20 +8,26 @@ import * as THREE from "three";
 import type { Realm, There, View, You } from "../api.ts";
 import type { TrailAnimal } from "../animal.ts";
 import type { Place } from "../music.ts";
+import type { Ground } from "./ground.ts";
+import type { Through } from "./thin.ts";
 
 export interface Painter {
   /** How high the ground is. It is only for show: the server's world is flat. */
   height(x: number, z: number): number;
   /** How far under that the loose ground lies, where `build` has laid something else to walk on. */
   under?(x: number, z: number): number;
-  /** Set `color` to the color of the ground. A world without it lays a floor of its own. */
+  /** Set `color` to the color of the ground, or with `ground`, to how it tints the pictures. A world without either lays a floor of its own. */
   soil?(x: number, z: number, color: THREE.Color): void;
+  /** The pictures that lie on the ground, and where. See `ground.ts`. */
+  ground?: Ground;
   /** The pictures it is covered in, by the names of the files in `public/surfaces/`. See `surfaces.ts`. */
   pictures?: string[];
   /** The color of a trail. */
   trail: number;
   /** How the light is now. */
   light(now: Now): Light;
+  /** Which way the wind blows, east and south, and how hard: 1 is a fresh wind. See `wind.ts`. */
+  wind?: readonly [east: number, south: number];
   /** A model for each kind of thing, or a few of them to choose from. They stand on the ground at y = 0. */
   models: Record<string, Model | Model[]>;
   /** What grows on the ground between them. */
@@ -46,12 +52,27 @@ export interface Painter {
   build?(stage: Stage): (now: Now) => void;
 }
 
+/**
+ * What a model may say about itself, in `userData`: `fixed` if all of them face
+ * the same way, or how far they may turn from it, in radians, and `far`, a
+ * simpler one to draw from far away. A material with `userData.airy` is leaves,
+ * which the camera goes through, and `userData.shadow` is what its shadow is
+ * drawn with, if it moves.
+ */
 export type Model=() => THREE.Object3D;
 
 /** Small growth that fills the ground near the player. It is only for show, so the page makes it up. */
 export interface Cover {
   /** Its shapes. Each is drawn in one piece, so only its colors may differ. */
   models: Model[];
+  /** The picture that it is cut out of, such as `vesper-plants-cut`. Its models come from `cut` in `cover.ts`. */
+  picture?: string;
+  /** A color over that picture. */
+  tint?: number;
+  /** The light that comes through its leaves. */
+  through?: Through;
+  /** How far the dark spot under each reaches, in meters. */
+  shade?: number;
   /** Meters between one and the next, where it is thickest. */
   apart: number;
   /** How likely it is to grow at a point, from 0 to 1. `trail` is how far away the nearest trail is. */
@@ -95,14 +116,20 @@ export interface Light {
   sun: number | THREE.Color;
   strength: number;
   from: [x: number, y: number, z: number];
-  /** Overhead, and where it meets the ground. */
+  /** Overhead, and where it meets the ground: toward the sun, and away from it if that is another color. */
   sky: number | THREE.Color;
   horizon: number | THREE.Color;
+  lee?: number | THREE.Color;
+  /** How bright the air is round the sun, and its color. */
+  glow?: number | THREE.Color;
   /** Light from everywhere: how strong, and its color from below. */
   fill: number;
   bounce: number | THREE.Color;
-  /** Where the haze begins and where it hides everything, in meters. */
+  /** Where the light from everywhere is strongest. Without it, straight above. */
+  fillFrom?: [x: number, y: number, z: number];
+  /** Where the haze begins and where it hides everything, in meters, and how low it lies, from 0 to 1. */
   haze: [near: number, far: number];
+  mist?: number;
   /** The lamp a hiker carries, from 0 to 1. */
   lamp?: number;
   /** From 0 to 1, how much of the color has gone out of everything. */

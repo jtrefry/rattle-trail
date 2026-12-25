@@ -8,28 +8,20 @@ import * as THREE from "three";
 import { hills, noise, rise, speck } from "../painter.ts";
 import type { Now, Painter, Stage } from "../painter.ts";
 import { lump, matte, put, venomCup } from "../props.ts";
+import { AIR, HEAVEN } from "../haze.ts";
 import { pool, ranges, SHEER } from "../vista.ts";
 import { finds } from "./finds.ts";
-import { cover, ice, iceTree, kite, redRock, sailTree, stone } from "./land.ts";
+import { cover, ice, iceTree, kite, redRock, stone } from "./land.ts";
+import { faceOf, light, lightHigh, starry, sunny, sunWay } from "./light.ts";
 import { breathBell, embers, pacer, shadeling } from "./life.ts";
+import { pose, sailTree } from "./sails.ts";
 
 /** The server's middle of Vesper. */
 const X=6000;
 const STAIR={x:X-420,z:-50}, STEPS=9, STEP_WIDE=1.5, ICE={x:X+420,z:60};
 /** Where the melted ice comes to rest, between the ring and the sun. */
-const LAKE={x:X-42,z:-15,level:-.22};
-/** The sun stands a little north of west. */
-const SUN=new THREE.Vector3(-138,0,-14);
-
-/** How far west somebody is of the line where the light ends, in meters. */
-const lit=({there,focus}: Now)=>(there.dials[0] ?? 0)-(focus.x-X);
-/** While the end of the story plays, the sun comes all the way up. */
-function dawn({there}: Now) {
-  const scene=there.scenes.find(one=>one.id==="sunrise");
-  return scene ? rise(0,12,scene.age)*(1-rise(scene.lasts-10,scene.lasts,scene.age)) : 0;
-}
-
-const HOT=new THREE.Color(0xc4693a), SAND=new THREE.Color(0xb98a5c), MOSS=new THREE.Color(0x8d7260), FROST=new THREE.Color(0x8b9bb4), GLASS=new THREE.Color(0x3e6f86), MUD=new THREE.Color(0x3a2126);
+const LAKE={x:X-42,z:-15,level:-.22}, WOOD={x:X-95,z:45};
+const WARM=new THREE.Color(1.25,.92,.7), GLASS=new THREE.Color(0x3e6f86), MUD=new THREE.Color(0x4a3438);
 
 /** From 0 on dry land to 1 in the lake. */
 const wet=(x: number,z: number)=>1-rise(.7,1.12,Math.hypot((x-LAKE.x)/31,(z-LAKE.z)/11.5)+.18*noise(x/6,z/6));
@@ -47,41 +39,36 @@ function height(x: number,z: number) {
   return (dunes+roll)*calm*(1-water)-.6*water+stair*.85-.2*glassy(x,z);
 }
 
-/** Red by day and blue at the far end, by where the sun stands for this player. */
-const sun=new THREE.Color(), sky=new THREE.Color(), horizon=new THREE.Color(), bounce=new THREE.Color();
-const ramp=(into: THREE.Color,day: number,dusk: number,night: number,sunlit: number)=>
-  sunlit>0 ? into.setHex(dusk).lerp(scratch.setHex(day),Math.min(1,sunlit)) : into.setHex(dusk).lerp(scratch.setHex(night),Math.min(1,-sunlit));
-const scratch=new THREE.Color();
+/** Sail Wood, from 0 beyond it to 1 among the trees. */
+const wood=(x: number,z: number)=>1-rise(34,54,Math.hypot(x-WOOD.x,z-WOOD.z)+9*noise(x/12,z/12));
 
 export const vesper: Painter={
   height,
+  pictures:["bark","bark-bump","crust","crust-bump","frost","frost-bump","litter","litter-bump","plants-cut","rock","rock-bump","sail-bump","sail-cut","sail-share","sand","sand-bump","trail","trail-bump"].map(name=>"vesper-"+name),
+  ground:{
+    layers:[{picture:"vesper-sand",size:3.6,deep:.8},{picture:"vesper-crust",size:3.1},{picture:"vesper-litter",size:2.3,deep:1.2},{picture:"vesper-frost",size:3.3}],
+    trail:{picture:"vesper-trail",size:2.7},
+    shares(x,z,steep,share) {
+      const east=x-X+22*noise(x/30,z/30), mild=rise(-300,-170,east)*(1-rise(120,230,east)), trees=wood(x,z), rough=noise(x/5.3,z/5.3)+.5*noise(x/1.9,z/1.9);
+      // Sand gathers where it is flat, and leaves lie wherever a tree has dropped them.
+      share[1]=mild*rise(-.35,.45,.8*noise(x/13+5,z/13)+.45*rough+1.2*steep+.25*trees);
+      share[2]=1.5*mild*(trees*rise(-.7,.35,rough)+.8*rise(.35,.8,noise(x/17-9,z/17)+.3*rough));
+      share[3]=1.6*rise(90,240,east+38*rough)+2*glassy(x,z);
+      share[0]=.25+.75*(1-mild)*(1-rise(110,230,east));
+    },
+  },
+  // The pictures have their own colors. This is what the place does to them.
   soil(x,z,color) {
-    const east=x-X+22*noise(x/30,z/30), grain=1+.22*hills(x/4,z/4);
-    color.copy(MOSS).lerp(SAND,rise(60,190,-east)).lerp(HOT,rise(240,400,-east)).lerp(FROST,rise(110,260,east));
-    const away=Math.hypot(x-STAIR.x,z-STAIR.z);
-    if (away<STEPS*STEP_WIDE) color.setHex(away%STEP_WIDE<.22 ? 0x5d3427 : 0xa9643f);
-    const ice=glassy(x,z), water=wet(x,z);
-    if (water) color.lerp(MUD,rise(.02,.4,water));
+    const east=x-X+22*noise(x/30,z/30), away=Math.hypot(x-STAIR.x,z-STAIR.z), water=wet(x,z), ice=glassy(x,z);
+    color.setRGB(1,1,1).lerp(WARM,rise(110,330,-east));
+    if (away<STEPS*STEP_WIDE) color.setHex(away%STEP_WIDE<.22 ? 0x6b4030 : 0xe09a70);
+    if (water) color.lerp(MUD,rise(-.05,.3,water));
     if (ice) color.lerp(GLASS,ice);
-    color.multiplyScalar(ice>.5 ? .8+1.7*Math.max(0,1-9*Math.abs(noise(x/7,z/7)))+.9*Math.max(0,1-12*Math.abs(noise(x/3+9,z/3))) : grain);
   },
   trail:0xc9a987,
-  light(now) {
-    const up=Math.max(lit(now)/300,dawn(now)*.9), sunlit=THREE.MathUtils.clamp(up,-1,1);
-    // The sun stands on the horizon at the line, and higher to the west of it.
-    const high=Math.max(.13,.13+.5*sunlit), bright=rise(-.42,.12,sunlit);
-    return {
-      sun:ramp(sun,0xffb27a,0xff7a3c,0x7f9be0,sunlit),
-      strength:.55+2.9*bright,
-      from:bright>.05 ? [-30,34*high,-4] : [-14,30,10],
-      sky:ramp(sky,0xc98560,0x5a4a7c,0x070b1e,sunlit*1.15),
-      horizon:ramp(horizon,0xf0a878,0xd9694a,0x18203c,sunlit*1.15),
-      fill:1.05+.35*Math.max(0,sunlit),
-      bounce:ramp(bounce,0xa8623c,0x6b3d3a,0x1c2742,sunlit),
-      haze:[28,135],
-      lamp:1-rise(-.62,-.2,sunlit),
-    };
-  },
+  // From the cold side to the hot one, always.
+  wind:[-.9,-.1],
+  light:now=>light(now,X),
   models:{
     "sail-tree":[sailTree(1),sailTree(2),sailTree(3),sailTree(4)],
     bell:()=>bell(.26),
@@ -159,7 +146,7 @@ export const vesper: Painter={
     },
     cup:venomCup,
   },
-  cover:cover(X,wet,glassy),
+  cover:cover(X,wet,glassy,wood),
   source:()=>breathBell(bell(.42)),
   creatures:{pacer,embers},
   companions:{shadeling},
@@ -200,38 +187,28 @@ function deckchair(way: number) {
 const inTheLake=`uniform vec3 face,sunAt;uniform float strength;
   vec3 heavens(vec3 from,vec3 way,vec3 color){
     float near=max(0.,dot(way,sunAt)),turn=atan(way.z,way.x)*26.;
-    color+=face*strength*(.5*pow(near,14.)+.5*pow(near,90.));
     color=mix(color,face*1.25,strength*smoothstep(.9945,.9975,near));
     float shore=.028+.05*soft(vec2(turn,1.))*soft(vec2(turn*3.7,5.));
     return mix(top*.12,color,smoothstep(shore*.8,shore,way.y));
   }`;
 
 function build({sky,group,air}: Stage) {
-  // The sun, more than four times as wide as ours.
-  const face=new THREE.Mesh(new THREE.CircleGeometry(12,64),new THREE.ShaderMaterial({
-    ...SHEER,uniforms:{tint:{value:new THREE.Color(0xff8a4a)}},
-    vertexShader:"varying vec2 v;void main(){v=(uv-.5)*2.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
+  // The sun, more than four times as wide as ours. Its foot is lost in the haze.
+  const disc=new THREE.Mesh(new THREE.CircleGeometry(12,64),new THREE.ShaderMaterial({
+    ...SHEER,uniforms:{...AIR,tint:{value:new THREE.Color(0xff8a4a)}},
+    vertexShader:"varying vec2 v;varying vec3 at;void main(){v=(uv-.5)*2.;vec4 w=modelMatrix*vec4(position,1.);at=w.xyz-cameraPosition;gl_Position=projectionMatrix*viewMatrix*w;}",
     // Darker at its edge, as every star is, with a few spots as wide as a planet.
-    fragmentShader:`uniform vec3 tint;varying vec2 v;
+    fragmentShader:`uniform vec3 tint;varying vec2 v;varying vec3 at;${HEAVEN}
       float spot(vec2 at,float wide){return smoothstep(wide*.6,wide,length((v-at)*vec2(1.,1.5)));}
-      void main(){float edge=length(v),deep=sqrt(max(0.,1.-edge*edge));
+      void main(){float edge=length(v),deep=sqrt(max(0.,1.-edge*edge));vec3 way=normalize(at);
         vec3 color=tint*(.8+.45*deep)*(.7+.3*spot(vec2(.3,.22),.13)*spot(vec2(.46,.3),.07)*spot(vec2(-.42,-.12),.1));
+        color=mix(heaven(way),color,smoothstep(-.02,.11,way.y));
         gl_FragColor=vec4(color,smoothstep(1.,.985,edge));
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,
   }));
-  const halo=new THREE.Mesh(new THREE.CircleGeometry(40,64),new THREE.ShaderMaterial({
-    ...SHEER,blending:THREE.AdditiveBlending,uniforms:{tint:{value:new THREE.Color(0xff6a30)}},
-    vertexShader:"varying vec2 v;void main(){v=uv-.5;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
-    fragmentShader:"uniform vec3 tint;varying vec2 v;void main(){float d=max(0.,1.-2.*length(v));gl_FragColor=vec4(tint*d*d*.8,1.);}",
-  }));
-  halo.renderOrder=-19;
-  face.renderOrder=-18;
-  const disc=new THREE.Group();
-  disc.add(halo,face);
-  // It looks back at the middle, wherever the sky is.
-  disc.rotation.y=Math.atan2(138,14);
+  disc.renderOrder=-18;
   sky.add(disc);
   // More stars than anybody has ever seen.
   const spots=new Float32Array(1500*3), shades=new Float32Array(1500*3);
@@ -248,7 +225,7 @@ function build({sky,group,air}: Stage) {
   stars.frustumCulled=false;
   sky.add(stars);
   ranges(sky,air,[{seed:31,high:21,kind:"mesas",shade:.74,gap:4.82},{seed:63,high:12,kind:"mesas",shade:.52,gap:4.82},{seed:12,high:5,kind:"hills",shade:.36}]);
-  const lakeLight={face:{value:face.material.uniforms.tint!.value},sunAt:{value:new THREE.Vector3()},strength:{value:1}};
+  const lakeLight={face:{value:disc.material.uniforms.tint!.value},sunAt:{value:new THREE.Vector3()},strength:{value:1}};
   const lake=pool(height,{west:LAKE.x-38,east:LAKE.x+36,north:LAKE.z-16,south:LAKE.z+15,level:LAKE.level,deep:0x2a1418,rough:.13,air,heavens:inTheLake,uniforms:lakeLight});
   // The Listening Ice is as flat as the lake, and holds as much sky.
   const mirror=pool(height,{west:ICE.x-46,east:ICE.x+46,north:ICE.z-46,south:ICE.z+46,level:-.02,deep:0x1d5a78,rough:.012,air,heavens:inTheLake,uniforms:lakeLight});
@@ -258,15 +235,16 @@ function build({sky,group,air}: Stage) {
   second.position.set(X+6,height(X+6,3.4),3.4);
   group.add(second);
   return (now: Now)=>{
-    const sunlit=THREE.MathUtils.clamp(Math.max(lit(now)/300,dawn(now)*.9),-1.4,1.2);
-    // It is 12 meters from edge to middle and 140 away: about as wide as five of ours.
-    disc.position.set(SUN.x,5+44*Math.max(sunlit,-.5),SUN.z);
-    disc.visible=sunlit>-.4;
-    face.material.uniforms.tint!.value.setHex(0xff7a3a).lerp(scratch.setHex(0xffd9a0),Math.max(0,sunlit)).multiplyScalar(1.25);
+    const meters=sunny(now,X);
+    // It is 12 meters from edge to middle and 140 away: about as wide as five of ours. It looks back at the middle, wherever the sky is.
+    sunWay(meters,disc.position).multiplyScalar(139);
+    disc.lookAt(sky.position);
+    disc.material.uniforms.tint!.value.copy(faceOf(meters)).multiplyScalar(3.2);
     lakeLight.sunAt.value.copy(disc.position).normalize();
-    lakeLight.strength.value=rise(-.4,-.05,sunlit);
+    lakeLight.strength.value=rise(-130,-20,meters);
+    pose.value.set(.9*lightHigh(meters),1-rise(-120,-25,meters));
     lake.flow(now.time);
-    stars.material.opacity=1-rise(-.5,.1,sunlit);
+    stars.material.opacity=starry(meters);
     second.visible=now.there.scenes.some(one=>one.id==="second-chair");
   };
 }

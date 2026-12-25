@@ -7,17 +7,24 @@
 // the player are ever drawn.
 import * as THREE from "three";
 import { speck } from "./painter.ts";
-import type { Cover, Now, Painter } from "./painter.ts";
+import type { Cover, Model, Now, Painter } from "./painter.ts";
 import { herd } from "./herd.ts";
 import type { Sight } from "./herd.ts";
 import { grain, weld } from "./props.ts";
+import { surface } from "./surfaces.ts";
+import { cutOut, EDGES, letThrough, sheets } from "./thin.ts";
+import type { Cut } from "./thin.ts";
+import type { Shade } from "./ground.ts";
+import { WIND, WINDY } from "./wind.ts";
+import { rework } from "../rework.ts";
+import { partLeaves } from "../part.ts";
 
 /** Squares are looked at again each time the player has gone this far, in meters. */
 const STEP=3;
 /** A phone draws less of it, and not as far away. */
 const PHONE={reach:.7,share:.6};
 
-const breeze={value:0}, middle={value:new THREE.Vector3()};
+const middle={value:new THREE.Vector3()};
 
 /** The closest snakes and finds, and in `w` how far the grass lies flat round each. Nothing that grows may hide them. */
 export const plain={value:Array.from({length:8},()=>new THREE.Vector4())};
@@ -28,31 +35,41 @@ function find({view: {snakes},you,focus}: Now,height: Painter["height"]) {
   plain.value.forEach((into,i)=>{ const spot=spots[i]; if (spot) into.set(spot.x,height(spot.x,spot.z),spot.z,spot.wide); else into.w=0; });
 }
 
-/** Bends in the wind, and shrinks to nothing where it ends, so that nobody sees it come. */
-function sprouting({sway=0,glow=0,grown={value:1},also}: Cover) {
-  const leaf=new THREE.MeshStandardMaterial({vertexColors:true,side:THREE.DoubleSide,roughness:.85});
-  leaf.onBeforeCompile=shader=>{
-    Object.assign(shader.uniforms,{breeze,middle,plain,sway:{value:sway},glow:{value:glow},grown,grain:{value:grain()}});
-    shader.vertexShader="attribute float seen;uniform float breeze,sway,grown;uniform vec3 middle;uniform vec4 plain[8];varying vec2 grainAt;\n"+shader.vertexShader.replace("#include <begin_vertex>",`#include <begin_vertex>
+/** Bends in the wind, lies down round a snake, and thins out to nothing where it ends, so that nobody sees it come. */
+function sprouting({sway=0,glow=0,grown={value:1},picture,tint=0xffffff,through,also}: Cover) {
+  const leaf=picture
+    ? cutOut(new THREE.MeshLambertMaterial({map:surface(picture),color:tint,...EDGES}))
+    : new THREE.MeshStandardMaterial({vertexColors:true,side:THREE.DoubleSide,roughness:.85});
+  rework(leaf,"cover"+(picture ? "-cut" : ""),shader=>{
+    Object.assign(shader.uniforms,WIND,{middle,plain,sway:{value:sway},glow:{value:glow},grown,grain:{value:grain()}});
+    shader.vertexShader=WINDY+"attribute float seen;uniform float sway,grown;uniform vec3 middle;uniform vec4 plain[8];varying vec2 grainAt;varying float faint;\n"+shader.vertexShader.replace("#include <begin_vertex>",`#include <begin_vertex>
       vec3 root=(modelMatrix*instanceMatrix*vec4(0.,0.,0.,1.)).xyz;
       float bend=sway*max(0.,position.y)*position.y;
-      transformed.x+=bend*(.6*sin(breeze*1.7+root.x*.35+root.z*.2)+.4*sin(breeze*3.1+root.z*.9));
-      transformed.z+=bend*.5*sin(breeze*2.3+root.x*.5);
-      transformed*=grown*(1.-smoothstep(seen*.72,seen,distance(root.xz,middle.xz)));
+      // The wind is the same for all of it, whichever way each one is turned.
+      vec2 blown=bend*push(root.xz);
+      transformed+=vec3(blown.x,-.3*bend*length(blown),blown.y)*mat3(instanceMatrix)/max(1e-4,dot(instanceMatrix[1].xyz,instanceMatrix[1].xyz));
+      faint=smoothstep(seen*.68,seen,distance(root.xz,middle.xz));
+      transformed*=grown*(1.-${picture ? "smoothstep(.75,1.,faint)" : "faint"});
       float stands=1.;
       for (int i=0;i<8;i++) if (plain[i].w>0.) stands=min(stands,smoothstep(.45,1.,distance(root.xz,plain[i].xz)/plain[i].w));
       transformed*=vec3(.7+.3*stands,.1+.9*stands,.7+.3*stands);
       grainAt=position.xz+position.y;`);
-    shader.fragmentShader="uniform sampler2D grain;uniform float glow;varying vec2 grainAt;\n"+shader.fragmentShader.replace("#include <color_fragment>","#include <color_fragment>\ndiffuseColor.rgb*=.7+.6*texture2D(grain,grainAt*1.3).r;")
+    shader.fragmentShader="uniform sampler2D grain;uniform float glow;varying vec2 grainAt;varying float faint;\n"+shader.fragmentShader
+      .replace("#include <color_fragment>",picture ? "#include <color_fragment>\ndiffuseColor.a*=1.-.62*faint;" : "#include <color_fragment>\ndiffuseColor.rgb*=.7+.6*texture2D(grain,grainAt*1.3).r;")
       // Leaves are thin. Lit from behind they are as bright as from in front.
       .replace("#include <normal_fragment_begin>","#include <normal_fragment_begin>\nnormal=normalize(vNormal);")
       .replace("#include <emissivemap_fragment>","#include <emissivemap_fragment>\ntotalEmissiveRadiance+=diffuseColor.rgb*glow;");
-    also?.(shader);
-  };
+  });
+  if (picture && through) letThrough(leaf,through);
+  if (picture) partLeaves(leaf);
   // Two that differ only in `also` must not share a program.
-  leaf.customProgramCacheKey=()=>"cover"+(also ?? "");
+  if (also) rework(leaf,"also"+also,also);
   return leaf;
 }
+
+/** One kind of plant from the picture of its cover. */
+export const cut=(one: Cut): Model=>()=>new THREE.Group().add(new THREE.Mesh(sheets(one),CUT));
+const CUT=new THREE.MeshBasicMaterial();
 
 /** `seen` is how far away this one can be seen. Few can be seen from afar, so the ground thins out and never ends. */
 interface Sprout { x: number; y: number; z: number; size: number; turn: number; which: number; tint: number; seen: number }
@@ -65,6 +82,8 @@ export function growCover(layers: Cover[],height: Painter["height"],onTrail: (x:
     const kinds=models.map(model=>{
       const mesh=new THREE.InstancedMesh((weld(model()).children[0] as THREE.Mesh).geometry,leaf,most);
       mesh.receiveShadow=true;
+      // The camera goes through it.
+      mesh.raycast=()=>{};
       mesh.count=0;
       mesh.setColorAt(0,new THREE.Color(1,1,1));
       mesh.geometry.setAttribute("seen",new THREE.InstancedBufferAttribute(new Float32Array(most),1));
@@ -82,18 +101,28 @@ export function growCover(layers: Cover[],height: Painter["height"],onTrail: (x:
       known.set(key,one);
       return one;
     }
-    return {kinds,known,sprout,apart,reach,most,grown:one.grown,out:true};
+    return {kinds,known,sprout,apart,reach,most,shade:one.shade,grown:one.grown,out:true};
   });
 
   const matrix=new THREE.Matrix4(), turn=new THREE.Quaternion(), up=new THREE.Vector3(0,1,0), spot=new THREE.Vector3(), size=new THREE.Vector3(), tint=new THREE.Color();
   let x=NaN, z=NaN;
   return {
+    /** The dark spots under the larger plants of one square of ground. */
+    shades(west: number,east: number,north: number,south: number): Shade[] {
+      return all.flatMap(({shade,sprout,apart})=>{
+        const spots: Shade[]=[];
+        if (shade) for (let i=Math.floor(west/apart);i<=east/apart;i++) for (let j=Math.floor(north/apart);j<=south/apart;j++) {
+          const one=sprout(i,j);
+          if (one) spots.push({x:one.x,z:one.z,wide:shade*one.size,dark:.5});
+        }
+        return spots;
+      });
+    },
     /** Forget where the player was. */
     again() { x=NaN; },
     follow(now: Now,sight: Sight,turned: boolean) {
-      const {focus,time}=now;
+      const {focus}=now;
       find(now,height);
-      breeze.value=time;
       middle.value.copy(focus);
       const stays=Math.hypot(focus.x-x,focus.z-z)<STEP;
       for (const layer of all) {
