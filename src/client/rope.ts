@@ -7,7 +7,7 @@ import * as THREE from "three";
 
 /** Rope between the two, in meters. It hangs lower as they come closer. */
 const LENGTH=3.1;
-const WAIST=1.02, ROUND=.19, THICK=.017;
+const WAIST=1.02, ROUND=.168, THICK=.015;
 const ALONG=34, SIDES=6;
 
 interface Drawn {
