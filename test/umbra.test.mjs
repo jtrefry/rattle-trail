@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { BEAT, ENCORE, hertz, LAST_NOTE, LONG, MISSING, MOON_BEATS, PIECE, STOPS } from "../src/client/worlds/umbra/score.ts";
 import { sample } from "../src/client/worlds/umbra/band.ts";
+import { carries, QUIET } from "../src/client/worlds/umbra/waves.ts";
 import { WORKED_RATE } from "../src/client/worlds/painter.ts";
 
 const rules=readFileSync(new URL("../server/src/game/worlds/umbra/concert.rt",import.meta.url),"utf8"), world=readFileSync(new URL("../server/src/game/worlds/umbra.rt",import.meta.url),"utf8");
@@ -66,4 +67,14 @@ test("the Organ's moons stand where the server feels for boots, in the same orde
   const halves=[...sky.matchAll(/times:(\d),half:([\d.]+)/g)].map(one=>one.slice(1).map(Number)).sort((a,b)=>b[0]-a[0]);
   assert.deepEqual(halves.map(([,half])=>half),halves.map(([,half])=>half).sort((a,b)=>a-b));
   assert.deepEqual(moons.map(([,key])=>key%12),[0,9,5]);
+});
+
+test("in the Quiet no ring leaves anybody's feet, and a rattle shows as far as anywhere",()=>{
+  const from=(away,voice,reach)=>carries({x:QUIET.x+away,z:QUIET.z,reach,loud:1,voice});
+  for (const away of [0,20,QUIET.wide-.1]) {
+    assert.equal(from(away,"step",8),0);
+    for (const voice of ["clap","word","tap"]) assert.ok(from(away,voice,27)>0 && from(away,voice,27)<9,voice);
+    assert.equal(from(away,"none",13),13);
+  }
+  for (const voice of ["step","word","clap","none"]) assert.equal(from(QUIET.wide+.1,voice,8),8);
 });

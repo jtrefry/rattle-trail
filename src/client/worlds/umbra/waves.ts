@@ -25,7 +25,7 @@ export const shade=({there}: Now)=>there.dials[0] ?? 0;
 export const clock=({there}: Now)=>there.phase*TURN;
 
 /** What made it. An `echo` is only a sound coming back, so nothing here catches it again. */
-export type Voice = "step" | "clap" | "tap" | "vent" | "giant" | "echo" | "none";
+export type Voice = "step" | "word" | "clap" | "tap" | "vent" | "giant" | "echo" | "none";
 export interface Cry {
   x: number;
   z: number;
@@ -36,6 +36,12 @@ export interface Cry {
   voice: Voice;
   /** How many seconds it shows, if that does not follow from its reach. */
   lasts?: number;
+}
+
+/** How far a sound shows from where it is made. On the moss of the Quiet nobody can see a step, and anything louder does not get far. A rattle shows everywhere. */
+export function carries({x,z,reach,voice}: Cry): number {
+  if (voice==="none" || Math.hypot(x-QUIET.x,z-QUIET.z)>=QUIET.wide) return reach;
+  return voice==="step" ? 0 : .3*reach;
 }
 
 const waiting: Cry[]=[];
@@ -189,11 +195,11 @@ export function makeWaves({group,height,sound}: Stage,also: (cry: Cry) => void) 
       say(one);
       also(one);
       if (dark<.3) continue;
-      const hushed=one.voice!=="none" && Math.hypot(one.x-QUIET.x,one.z-QUIET.z)<QUIET.wide;
+      const reach=carries(one);
+      if (!reach) continue;
       // The one with the least left to show makes room.
       const wave=waves.reduce((a,b)=>left(a)<left(b) ? a : b);
       if (left(wave)>one.loud) continue;
-      const reach=one.reach*(hushed ? .3 : 1);
       Object.assign(wave,one,{reach,age:0,lasts:one.lasts ?? .7+reach*.09});
       wave.light.position.set(one.x,height(one.x,one.z)+1.7,one.z);
     }
@@ -239,7 +245,7 @@ export function makeEars() {
       }
       if (said && spoke.get(id)!==said) {
         spoke.set(id,said);
-        cry(x,z,20,.8);
+        cry(x,z,20,.8,"word");
       }
     }
     // A rattle shows what is around it, for as long as it goes on.

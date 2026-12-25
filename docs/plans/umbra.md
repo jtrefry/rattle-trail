@@ -29,6 +29,7 @@ These were decided while building it:
 - **For whoever plays without sound,** each note is a ring of light on the stone round the snake that played it. What is missing can be seen too.
 - **The shards keep a sound** for two to five seconds. It runs up and down inside them as light, and comes out as a note with a ring of its own.
 - **Tappers tap in turn,** one on each beat, and leave the fourth for somebody.
+- **The Quiet eats footsteps.** No ring leaves anybody's feet there. A clap, a word, or a landing after a jump gets less than a third as far as elsewhere. Only a rattle shows as far as ever, because a rattle can always be seen.
 - **In the Quiet every trunk has knots,** and whoever claps is looked at from all of them at once.
 - **The Organ is played with boots.** Three vents lie in front of it, each with a moon of stone. The order is small, middle, great, and a chalk slate beside the trail shows it: the moons cross the giant, with a boot under each. Everybody's feet count, so that friends can play it together. A boot on the rim is enough, however short. A moon that is right shines and hums until the Organ plays, or forgets after ninety seconds. A wrong one gives a sour note, and it begins again.
 - **The Organ asks, and its last pipe answers.** It plays a tune, and knocks *shave and a haircut* on its own pipes. The last pipe gives the *two bits* by opening. There is no button.
