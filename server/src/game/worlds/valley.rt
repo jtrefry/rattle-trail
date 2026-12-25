@@ -155,7 +155,7 @@ static MOMENTS: [Moment; 19] = [
     Moment {
         range: 6.0,
         hold: 5.0,
-        when: &[When::Phase(0.72, 0.93)],
+        when: &[When::Open, When::Phase(0.72, 0.93)],
         says: "With nobody talking, you can hear them: eleven stones, all humming one low note. It stops when you step back.",
         ..moment("ring-hum", Kind::Secret, RING)
     },

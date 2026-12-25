@@ -93,6 +93,8 @@ pub enum When {
     AirUnder(f64),
     /// They have come through this many times.
     Visits(f64),
+    /// The stone rings are open on this server.
+    Open,
 }
 
 #[derive(Clone, Copy)]
@@ -231,6 +233,7 @@ impl Game {
             },
             When::AirUnder(least) => player.trip.as_ref().map_or(false, |trip| trip.air < least),
             When::Visits(count) => player.run.visits.get(world.id).copied().unwrap_or(0.0) >= count,
+            When::Open => self.rings_open,
         }
     }
 
@@ -516,6 +519,19 @@ mod tests {
                 };
                 assert!(happened, "{name} can never happen");
             }
+        }
+    }
+
+    /// A server without the far worlds has nothing in it that needs them.
+    #[test]
+    fn a_closed_ring_does_not_hum() {
+        let ring = crate::game::worlds::valley::WORLD.moments.iter().find(|moment| moment.id == "ring-hum").unwrap();
+        for open in [true, false] {
+            let mut game = somebody(&crate::game::worlds::valley::WORLD, ring);
+            game.rings_open = open;
+            game.now = 24.0 * 60_000.0 * 0.8;
+            game.player_mut(1).unwrap().b.at = crate::game::worlds::valley::RING;
+            assert_eq!(game.ready(game.player(1).unwrap(), &crate::game::worlds::valley::WORLD, ring), open);
         }
     }
 
