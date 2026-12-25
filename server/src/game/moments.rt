@@ -81,6 +81,10 @@ pub enum When {
     Alone,
     /// This is in the player's pack.
     Packed(&'static str),
+    /// They own one, packed or not.
+    Owns(&'static str),
+    /// They have made this tonic.
+    Vial(&'static str),
     /// They carry this ingredient.
     Carrying(&'static str),
     /// They hold a snake on the staff, and it looks like this.
@@ -216,6 +220,8 @@ impl Game {
             When::Together(count) => near() >= count,
             When::Alone => near() <= 1,
             When::Packed(item) => player.run.packed(item),
+            When::Owns(item) => player.run.stores.get(item).copied().unwrap_or(0.0) > 0.0,
+            When::Vial(tonic) => player.run.tonics.iter().any(|id| id == tonic),
             When::Carrying(id) => player.run.bundle.contains(&id),
             When::Holding(finish) => match player.carry {
                 Some(SnakeRef::Wild(key)) => {
@@ -395,6 +401,22 @@ mod tests {
             ids.sort();
             ids.dedup();
             assert_eq!(ids.len(), count, "{}", world.id);
+        }
+    }
+
+    #[test]
+    fn every_moment_can_be_reached() {
+        for world in WORLDS {
+            for moment in world.moments {
+                let At::Here(at) = moment.at else { continue };
+                assert!(world.holds(at), "{}/{} is outside", world.id, moment.id);
+                let mut open = false;
+                for i in 0..200 {
+                    let (turn, away) = (f64::from(i) * 0.7, moment.range * 0.9 * f64::from(i) / 200.0);
+                    open = open || !crate::game::ground::blocked(pt(at.x + turn.cos() * away, at.z + turn.sin() * away), Role::Hiker);
+                }
+                assert!(open, "nobody can get to {}/{}", world.id, moment.id);
+            }
         }
     }
 

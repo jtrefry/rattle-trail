@@ -1,0 +1,179 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+// What a player can do at a ring, on a far world, and with their pack.
+import { atRange, RING } from "../layout.ts";
+import type { createAudio } from "./audio.ts";
+import type { Packable, Realm, ToTrail, View, You } from "./api.ts";
+import { $ } from "./dom.ts";
+import { drawGauge, worry } from "./gauge.ts";
+import { ringHears } from "./far.ts";
+import { directionArrow } from "./navigation.ts";
+import { toLine } from "./worlds/painter.ts";
+
+interface Tools {
+  send(message: ToTrail): void;
+  audio: ReturnType<typeof createAudio>;
+  realm(): Realm | null;
+  /** Every kind of thing that can be packed, by its id. */
+  item(id: string): Packable | undefined;
+}
+
+export type FarHud=ReturnType<typeof setupFar>;
+
+export function setupFar({send,audio,realm,item}: Tools) {
+  let now: You | null=null, seen: View | null=null;
+  /** Places this player has stood in since the page opened. */
+  const reached=new Set<string>();
+
+  const parcelNear=()=>now?.role==="hiker" ? now.parcels?.find(one=>Math.hypot(one.x-now!.x,one.z-now!.z)<2.6) : undefined;
+  $("chance").onclick=()=>{ if (now?.chance) send({type:"act",id:now.chance.id}); };
+  $("take").onclick=()=>{ const parcel=parcelNear(); if (parcel) send({type:"take",id:parcel.id}); };
+  $("stir").onclick=()=>send({type:"brew",what:"tonic"});
+
+  function label(id: "chance" | "take",text: string | undefined) {
+    $(id).hidden=!text;
+    const words=$(id).firstElementChild!;
+    if (text && words.textContent!==text) words.textContent=text;
+  }
+
+  function drawDoors(you: You) {
+    const doors=you.role==="hiker" ? you.ring ?? [] : [], key=JSON.stringify(doors);
+    $("doors").hidden=!doors.length;
+    if ($("doors").dataset.key===key) return;
+    $("doors").dataset.key=key;
+    $("doors").replaceChildren(...doors.map(door=>{
+      const button=document.createElement("button");
+      button.type="button";
+      button.textContent=door.open ? (door.to==="valley" ? "Go home to the valley" : "Step through to "+door.name) : "A cold stone";
+      button.className=door.open ? "open" : "";
+      button.onclick=()=>send({type:"ring",to:door.to});
+      return button;
+    }));
+  }
+
+  /** The hiker close enough to help, if there is one. */
+  const friend=()=>seen?.hikers.find(one=>one.id!==now?.id && Math.hypot(one.x-now!.x,one.z-now!.z)<3);
+
+  function drawPack(you: You) {
+    const pack=you.legend?.pack ?? [], other=friend(), stove=atRange(you) && !you.there;
+    const spare=you.there?.gauge && you.there.gauge.air>you.there.gauge.tank+10;
+    const key=JSON.stringify([pack,you.legend?.bundle,other?.id,stove,spare,Boolean(you.there)]);
+    if ($("carried").dataset.key===key) return;
+    $("carried").dataset.key=key;
+    const rows=[...new Set(pack)].map(id=>{
+      const kind=item(id), many=pack.filter(other=>other===id).length, row=document.createElement("div"), name=document.createElement("strong");
+      name.textContent=(kind?.name ?? id)+(many>1 ? " ×"+many : "");
+      row.append(name);
+      const button=(text: string,message: ToTrail)=>{
+        const node=document.createElement("button");
+        node.type="button";
+        node.textContent=text;
+        node.onclick=()=>send(message);
+        row.append(node);
+      };
+      if (kind?.kind==="medicine") {
+        button("Use",{type:"treat",what:id,whom:""});
+        if (other) button("Give to "+other.name,{type:"treat",what:id,whom:other.id});
+        button("Leave here",{type:"leave",what:id});
+      }
+      return row;
+    });
+    const extra=(text: string,message: ToTrail)=>{
+      const node=document.createElement("button");
+      node.type="button";
+      node.textContent=text;
+      node.onclick=()=>send(message);
+      return node;
+    };
+    const more: HTMLElement[]=[];
+    if (spare) more.push(extra("Leave a tank of air here",{type:"leave",what:"tank"}));
+    if (stove) {
+      const medicines=["antivenom",...(item("salve") ? ["salve","wrap","breath"] : [])];
+      const note=document.createElement("p");
+      note.textContent="The stove is hot. Two common finds make one medicine.";
+      more.push(note,...medicines.map(id=>extra("Brew "+(item(id)?.name ?? id),{type:"brew",what:id})));
+    }
+    if (you.legend?.bundle.length) {
+      const note=document.createElement("p");
+      note.textContent="Gathered for the pot: "+you.legend.bundle.length+". Bring it to a cabin stove.";
+      more.unshift(note);
+    }
+    if (!rows.length && !more.length) more.push(Object.assign(document.createElement("p"),{textContent:"Nothing packed. Fill your pack from the journal, at camp."}));
+    $("carried").replaceChildren(...rows,...more);
+  }
+
+  return {
+    /** Follow a new view. */
+    watch(you: You,view: View) {
+      now=you; seen=view;
+      const chance=you.chance;
+      label("chance",chance ? chance.act : undefined);
+      $("chance").style.setProperty("--done",String(chance?.done ?? 0));
+      const parcel=parcelNear();
+      label("take",parcel && "Take "+(parcel.what==="tank" ? "the tank" : item(parcel.what)?.name ?? "it")+" · from "+parcel.name);
+      $("stir").hidden=!(you.role==="hiker" && !you.there && !you.cellar && atRange(you) && you.legend?.bundle.length);
+      drawDoors(you);
+      drawPack(you);
+      const world=realm();
+      for (const place of world?.places ?? []) if (Math.hypot(you.x-place.at.x,you.z-place.at.z)<place.range) reached.add(place.id);
+    },
+    /** Every frame: the gauge, and the sounds that go on. */
+    tick(you: You) {
+      const gauge=you.role==="hiker" ? you.there?.gauge : null;
+      drawGauge(gauge && !you.there!.haven ? gauge : null);
+      audio.breathe(gauge && !you.there!.haven ? worry(gauge) : null);
+      const world=realm(), rings=you.there ? (world?.rings ?? []) : you.ring ? [[RING.x,RING.z] as const] : [];
+      const away=Math.min(Infinity,...rings.map(([x,z])=>Math.hypot(you.x-x,you.z-z)));
+      audio.hum(Math.max(0,1-away/16)*(seen && ringHears(you,seen) ? 1 : .22));
+    },
+    quiet() { audio.breathe(null); audio.hum(0); $("gauge").hidden=true; },
+    reached,
+    /** The way to camp, or the place this is. */
+    meters(you: You,yaw: number) {
+      const world=realm();
+      if (!world) return "";
+      const place=world.places.find(one=>Math.hypot(you.x-one.at.x,you.z-one.at.z)<one.range);
+      const dx=near(world,world.camp.x,you.x)-you.x, dz=world.camp.z-you.z, away=Math.hypot(dx,dz);
+      if (away<10) return "At camp";
+      const trail=world.trails.some(one=>toLine(you.x,you.z,one)<1.2);
+      return directionArrow(Math.atan2(-dx,-dz)-yaw)+" "+Math.round(away)+" m to camp · "+(place ? place.name : trail ? "On trail" : "Off trail");
+    },
+  };
+}
+
+/** The nearest copy of `x`, in a world that comes round to itself. */
+export const near=(world: Realm,x: number,by: number)=>world.loops ? x+world.loops*Math.round((by-x)/world.loops) : x;
+
+/** The map of a far world: its trails, its rings, and the places this player knows. */
+export function drawRealm(canvas: HTMLCanvasElement,world: Realm,you: You,known: (id: string) => boolean,mark: (ctx: CanvasRenderingContext2D,x: number,z: number) => void) {
+  const [west,east,north,south]=world.ground as [number, number, number, number];
+  const xs=world.trails.flatMap(([a,,b])=>[a,b]).concat(you.x,world.camp.x), zs=world.trails.flatMap(([,a,,b])=>[a,b]).concat(you.z,world.camp.z);
+  const left=Math.max(west,Math.min(...xs)-60), right=Math.min(east,Math.max(...xs)+60), top=Math.max(north,Math.min(...zs)-60), low=Math.min(south,Math.max(...zs)+60);
+  const scale=1280/Math.max(right-left,1);
+  canvas.width=1280;
+  canvas.height=Math.max(320,Math.min(1100,(low-top)*scale));
+  const ctx=canvas.getContext("2d")!, x=(value: number)=>(value-left)*scale, z=(value: number)=>(value-top)*scale;
+  ctx.fillStyle="#17211f";
+  ctx.fillRect(0,0,canvas.width,canvas.height);
+  ctx.strokeStyle="#ddc599";
+  ctx.lineWidth=4;
+  ctx.lineCap="round";
+  for (const [a,b,c,d] of world.trails) { ctx.beginPath(); ctx.moveTo(x(a),z(b)); ctx.lineTo(x(c),z(d)); ctx.stroke(); }
+  ctx.font="bold 24px system-ui";
+  ctx.textAlign="center";
+  const name=(text: string,px: number,pz: number)=>{ ctx.fillText(text,Math.max(110,Math.min(canvas.width-110,px)),pz<40 ? pz+34 : pz-16); };
+  for (const [px,pz] of world.sources) { ctx.fillStyle="#9fe8da"; ctx.beginPath(); ctx.arc(x(px),z(pz),5,0,7); ctx.fill(); }
+  for (const place of world.places) {
+    const met=known(place.id);
+    ctx.fillStyle=met ? "#ffd58c" : "#8fa79c";
+    ctx.beginPath(); ctx.arc(x(place.at.x),z(place.at.z),8,0,7); ctx.fill();
+    name(met ? place.name : "?",x(place.at.x),z(place.at.z));
+  }
+  ctx.lineWidth=5;
+  ctx.strokeStyle=ctx.fillStyle="#ffb656";
+  for (const [px,pz] of world.rings) { ctx.beginPath(); ctx.arc(x(px),z(pz),12,0,7); ctx.stroke(); }
+  name("Camp",x(world.camp.x),z(world.camp.z)+54);
+  if (you.there?.fallen) { ctx.fillStyle="#ff9f82"; ctx.beginPath(); ctx.arc(x(you.there.fallen.x),z(you.there.fallen.z),9,0,7); ctx.fill(); name("What you dropped",x(you.there.fallen.x),z(you.there.fallen.z)); }
+  mark(ctx,x(you.x),z(you.z));
+}

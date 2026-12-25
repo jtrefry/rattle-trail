@@ -15,6 +15,7 @@ pub fn play(page: &mut Html) {
         // Bubbles over hikers. The same words are in the log beside them.
         section.element_text("div", &[("id", "speech"), ("aria-hidden", "true")], "");
         readout(section);
+        gauge(section);
         section.element("div", &[("id", "omen"), ("hidden", "")], |part| {
             part.element_text("strong", &[("id", "omen-name")], "");
             part.element_text("span", &[("id", "omen-note")], "");
@@ -47,6 +48,18 @@ pub fn play(page: &mut Html) {
         talk(section);
         section.element_text("div", &[("id", "ladders"), ("hidden", ""), ("aria-label", "Choose a cabin exit")], "");
         dialogs::on_the_trail(section);
+    });
+}
+
+/// The air a hiker has left, and the mark for the way home.
+fn gauge(page: &mut Html) {
+    page.element("div", &[("id", "gauge"), ("hidden", "")], |part| {
+        part.element("div", &[("id", "gauge-bar"), ("role", "meter"), ("aria-label", "Air"), ("aria-valuemin", "0")], |bar| {
+            bar.element_text("div", &[("id", "gauge-air")], "");
+            bar.element_text("i", &[("id", "gauge-home")], "");
+        });
+        part.element_text("strong", &[("id", "gauge-words"), ("role", "status")], "");
+        part.element_text("span", &[("id", "gauge-numbers")], "");
     });
 }
 
@@ -89,7 +102,7 @@ fn readout(page: &mut Html) {
             part.element_text("div", &[("id", "satchel"), ("role", "img")], "");
             part.element_text("span", &[("id", "satchel-note")], "");
         });
-        part.element_text("ul", &[("id", "tasks"), ("aria-label", "Contracts"), ("hidden", "")], "");
+        part.element_text("ul", &[("id", "tasks"), ("aria-label", "Requests"), ("hidden", "")], "");
     });
 }
 
@@ -148,6 +161,20 @@ fn guide(page: &mut Html) {
                 button.text(" ");
                 button.element_text("kbd", &[], "F");
             });
+            part.element("button", &[("id", "chance"), ("hidden", "")], |button| {
+                button.element_text("span", &[], "");
+                button.text(" ");
+                button.element_text("kbd", &[], "F");
+            });
+            part.element("button", &[("id", "take"), ("hidden", "")], |button| {
+                button.element_text("span", &[], "");
+                button.text(" ");
+                button.element_text("kbd", &[], "F");
+            });
+            part.element("button", &[("id", "stir"), ("hidden", "")], |button| {
+                button.text("Stir the pot ");
+                button.element_text("kbd", &[], "F");
+            });
             part.element("button", &[("id", "claim"), ("hidden", "")], |button| {
                 button.element_text("span", &[], "Claim newborn");
                 button.text(" ");
@@ -167,6 +194,7 @@ fn guide(page: &mut Html) {
                 button.element_text("kbd", &[], "F");
             });
         });
+        part.element_text("div", &[("id", "doors"), ("role", "group"), ("aria-label", "Where the ring leads"), ("hidden", "")], "");
         part.element("div", &[("id", "field-tools")], |part| {
             part.element_text("button", &[("id", "staff"), ("hidden", "")], "Lift snake · Q");
             part.element_text("button", &[("id", "sweep"), ("hidden", "")], "Fling snakes · R");

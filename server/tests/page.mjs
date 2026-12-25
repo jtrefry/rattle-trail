@@ -135,7 +135,8 @@ try {
       await page.picture("phrases");
       await page.run(`document.querySelector("[data-phrase=hello]").click()`);
       await until("the hiker say hello",async()=>/YouHello!/.test(await page.text("toasts")));
-      assert.equal(await page.text("speech"),"Hello!");
+      // The bubble comes with the next frame, which may be a while without a graphics card.
+      await until("the bubble",async()=>await page.text("speech")==="Hello!");
       await page.picture("hello");
     }
     await choose("map-btn");

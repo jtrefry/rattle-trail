@@ -1,0 +1,44 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+// The air a hiker has left. The mark on the bar is what the way home takes,
+// and it never promises too much. The same news is in words, and in how the
+// hiker breathes, so nobody has to see the colors.
+import type { Gauge } from "./api.ts";
+import { $ } from "./dom.ts";
+
+const AILS: Record<string, string>={burn:"Burned eyes · Air runs faster",chill:"Deep chill · Air runs faster",cough:"Coughing · Air runs faster"};
+const HARSH: Record<string, string>={hot:"Hot ground · Air runs twice as fast",cold:"Cold ground · Air runs twice as fast",foul:"Bad air · Yours runs twice as fast"};
+
+/** How close it is, from 0 with air to spare to 1 with none. */
+export const worry=({air,home}: Gauge)=>home ? Math.max(0,Math.min(1,1-(air-home)/90)) : 0;
+
+/** What to do, in words. They change only when it matters, for a screen reader. */
+export function advice({air,home}: Gauge): string {
+  const spare=air-home;
+  if (!home) return "Free air";
+  if (spare<0) return "Too far to walk · Run, or find air";
+  if (spare<20) return "Turn back now";
+  if (spare<60) return "Think about home";
+  return "Air to spare";
+}
+
+export const clock=(seconds: number)=>Math.floor(seconds/60)+":"+String(Math.floor(seconds%60)).padStart(2,"0");
+
+export function drawGauge(gauge: Gauge | null | undefined) {
+  $("gauge").hidden=!gauge;
+  if (!gauge) return;
+  const {air,most,home}=gauge, words=advice(gauge);
+  $("gauge-air").style.width=100*air/most+"%";
+  $("gauge-home").style.left=Math.min(100,100*home/most)+"%";
+  $("gauge-home").hidden=!home;
+  $("gauge").className=home && air<home ? "short" : home && air-home<20 ? "near" : "";
+  if ($("gauge-words").textContent!==words) $("gauge-words").textContent=words;
+  const trouble=[...gauge.ails.map(ail=>AILS[ail]),HARSH[gauge.harsh]].find(Boolean);
+  const numbers=trouble ?? "Air "+clock(air)+" · Home "+clock(home);
+  if ($("gauge-numbers").textContent!==numbers) $("gauge-numbers").textContent=numbers;
+  const bar=$("gauge-bar");
+  bar.setAttribute("aria-valuemax",String(Math.round(most)));
+  bar.setAttribute("aria-valuenow",String(Math.round(air)));
+  bar.setAttribute("aria-valuetext",Math.round(air)+" seconds of air. "+Math.round(home)+" seconds to walk home.");
+}

@@ -139,6 +139,9 @@ export function refuge(p: Point) {
   return CABINS.find(c=>Math.abs(p.x-c.x)<2.1 && p.z>c.z-1.7 && p.z<c.z+1.75);
 }
 
+/** The ring of flat stones by the Cedar Run trailhead. `worlds/valley.rt` has the same. */
+export const RING: Point = { x: -114, z: 47 };
+
 export function atRange(p: Point) {
   const c=refuge(p);
   return c && Math.hypot(p.x-c.x-1.35,p.z-c.z+.55)<1.55;

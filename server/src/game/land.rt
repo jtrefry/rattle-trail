@@ -66,8 +66,8 @@ impl Land {
             let reach = thing.wide + 0.5;
             let steps = (reach / SQUARE).ceil() as i32;
             let mut touched: Vec<usize> = Vec::new();
-            for i in -steps..=steps {
-                for j in -steps..=steps {
+            for i in 0i32.saturating_sub(steps)..=steps {
+                for j in 0i32.saturating_sub(steps)..=steps {
                     let part = |k: i32| reach * f64::from(k) / f64::from(steps.max(1));
                     let index = square(&world.ground, world.keep_in(pt(thing.at.x + part(i), thing.at.z + part(j))));
                     if !touched.contains(&index) {

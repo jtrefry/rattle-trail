@@ -92,6 +92,12 @@ export interface Ids {
   "satchel": HTMLDivElement;
   "satchel-note": HTMLSpanElement;
   "tasks": HTMLUListElement;
+  "gauge": HTMLDivElement;
+  "gauge-bar": HTMLDivElement;
+  "gauge-air": HTMLDivElement;
+  "gauge-home": HTMLElement;
+  "gauge-words": HTMLElement;
+  "gauge-numbers": HTMLSpanElement;
   "omen": HTMLDivElement;
   "omen-name": HTMLElement;
   "omen-note": HTMLSpanElement;
@@ -121,11 +127,15 @@ export interface Ids {
   "status": HTMLDivElement;
   "actions": HTMLDivElement;
   "fish": HTMLButtonElement;
+  "chance": HTMLButtonElement;
+  "take": HTMLButtonElement;
+  "stir": HTMLButtonElement;
   "claim": HTMLButtonElement;
   "pick": HTMLButtonElement;
   "shaft": HTMLButtonElement;
   "mine": HTMLButtonElement;
   "claim-gem": HTMLButtonElement;
+  "doors": HTMLDivElement;
   "field-tools": HTMLDivElement;
   "staff": HTMLButtonElement;
   "sweep": HTMLButtonElement;
@@ -152,6 +162,7 @@ export interface Ids {
   "bag": HTMLDialogElement;
   "bag-title": HTMLElement;
   "gear-slots": HTMLDivElement;
+  "carried": HTMLDivElement;
   "supplies": HTMLDivElement;
   "bag-help": HTMLParagraphElement;
   "menu": HTMLDialogElement;

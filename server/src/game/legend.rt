@@ -389,6 +389,8 @@ pub struct Run {
     pub perks: Counts,
     pub tonics: Vec<String>,
     steeped: Vec<String>,
+    /// What is on the shelf at camp, and how many.
+    pub stores: Dict<String, f64>,
     pub known: Vec<String>,
     pub visits: Counts,
     pub fallen: Option<Fallen>,
@@ -422,6 +424,7 @@ impl Default for Run {
             perks: Counts::new(),
             tonics: Vec::new(),
             steeped: Vec::new(),
+            stores: Dict::new(),
             known: Vec::new(),
             visits: Counts::new(),
             fallen: None,
@@ -1324,6 +1327,7 @@ fn dress(player: &mut Player, profile: &Profile) {
     player.run.perks = profile.perks.clone();
     player.run.tonics = profile.tonics.clone();
     player.run.steeped = profile.steeped.clone();
+    player.run.stores = profile.stores.clone();
     player.run.known = profile.known.clone();
     player.run.visits = profile.visits.clone();
     player.run.fallen = profile.fallen.clone();

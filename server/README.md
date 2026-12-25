@@ -60,6 +60,7 @@ Then open <http://127.0.0.1:8787>. This is local practice, with no API. Records 
 |---|---|---|
 | `RATTLE_ENV` | `local` | `local`, `test`, or `production` |
 | `TRAIL_FAST` | | `1` turns on practice, for `local` with no API |
+| `WORLDS` | | `on` opens the stone rings to [other worlds](../docs/architecture/worlds.md). Without it there are none |
 | `BIND_ADDRESS`, `PORT` | `127.0.0.1`, `8787` | Where to listen |
 | `PUBLIC_DIR`, `DATA_DIR` | `../public`, `data` | The page's files, and the trail's own records |
 | `API_URL`, `API_KEY` | | The private API |

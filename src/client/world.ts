@@ -11,7 +11,7 @@ import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.j
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { clone as cloneSkinned } from "three/addons/utils/SkeletonUtils.js";
-import { CABINS, waterMode, waterSurface } from "../layout.ts";
+import { CABINS, RING, waterMode, waterSurface } from "../layout.ts";
 import { LOOK_BODIES, LOOK_COLORS, lookKey, normalizeLook } from "../look.ts";
 import { mineAt, veinAt } from "../mines.ts";
 import { animateFire } from "./flame.ts";
@@ -29,6 +29,10 @@ import { poseCrouch, restoreCrouch } from "./crouch.ts";
 import { runClip } from "./run.ts";
 import { collapseClip } from "./collapse.ts";
 import { createMarvels } from "./marvels.ts";
+import { createFar, glowing, ringHears } from "./far.ts";
+import { stoneRing } from "./worlds/props.ts";
+import type { Sound } from "./worlds/painter.ts";
+import { valleyProps } from "./worlds/valley/index.ts";
 import { clearing, createForest, groundHeight, preyMesh, inTheDark } from "./forest.ts";
 import type { GLTF } from "three/addons/loaders/GLTFLoader.js";
 import type { Actor } from "./actor.ts";
@@ -116,7 +120,8 @@ const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").match
 /** How far the view from behind can tilt up, in radians. */
 const LOOK_UP = -0.9;
 
-export function createWorld(canvas: HTMLCanvasElement) {
+/** `sound` is for what the far worlds do by themselves, and `rings` is whether there is a way to them. */
+export function createWorld(canvas: HTMLCanvasElement, sound: Sound, rings: boolean) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -166,6 +171,14 @@ export function createWorld(canvas: HTMLCanvasElement) {
   scene.add(torch,fire);
   const marvels = createMarvels(scene,{sun,ambient,renderer,lamp:fire,still:reduceMotion,
     ground:(x,z)=>waterSurface(x,z) ?? floorHeight(x,z)});
+  const far = createFar({scene,sun,ambient,lamp:fire,renderer},sound,reduceMotion);
+  // Cold, until a snake rattles beside it.
+  const ring = rings ? stoneRing() : null;
+  if (ring) {
+    ring.object.position.set(RING.x,groundHeight(RING.x,RING.z)-.05,RING.z);
+    forest.surface.add(ring.object);
+  }
+  const nearProps = valleyProps(forest.surface,scene,floorHeight);
   const heldPick = makePick();
   heldPick.visible = false;
   scene.add(heldPick);
@@ -334,6 +347,7 @@ export function createWorld(canvas: HTMLCanvasElement) {
       finally { scene.add(hiker); }
       return;
     }
+    far.enter(you);
     if (state) syncActors(scene, actors, avatars, clips, state, dt, frame, shadow, gear,camera);
     const indoor = mineAt(you.x);
     forest.paintInterior(you,state.view);
@@ -423,7 +437,7 @@ export function createWorld(canvas: HTMLCanvasElement) {
       {
         raycaster.set(focus.clone().addScaledVector(lookDir, Math.min(0.45, Math.max(0.12, reach * 0.35))), lookDir);
         raycaster.far = reach;
-        const hits = raycaster.intersectObjects(indoor ? [forest.pickTarget] : solidBlockers(Boolean(reveal)), true);
+        const hits = raycaster.intersectObjects(you.there ? far.solid : indoor ? [forest.pickTarget] : solidBlockers(Boolean(reveal)), true);
         // Pull in immediately to avoid clipping. Ease out when the
         // obstacle clears instead of popping back at the edge of a trunk.
         let limit = reach;
@@ -479,12 +493,18 @@ export function createWorld(canvas: HTMLCanvasElement) {
     sun.position.set(focus.x + 25, 19, focus.z - 13);
     sun.target.position.copy(focus);
     sun.target.updateMatrixWorld();
-    const outside=!indoor;
+    const outside=!indoor && !you.there;
     marvels.update({you,view:state.view,dt,frame,focus,outside,at(id) {
       const actor=actors.get(id);
       return actor && {x:actorX(actor),z:actorZ(actor),
         heading:actor.animal ? Math.atan2(...facing(id,state) as [number, number]) : actor.group.rotation.y};
     }});
+    if (!far.draw(you,state.view,focus,camera,dt,frame) && camera.far!==180) {
+      camera.far=180;
+      camera.updateProjectionMatrix();
+    }
+    nearProps(focusX,focusZ);
+    if (ring) ring.glow.emissiveIntensity=glowing(Math.hypot(RING.x-focusX,RING.z-focusZ),ringHears(you,state.view),reduceMotion ? 0 : frame);
     // Without a torch a mine is barely visible. The eyes take a moment to lose the light.
     gloom = approach(gloom,inTheDark(you) ? 1 : 0,dt,.2);
     if (indoor) {
@@ -493,7 +513,7 @@ export function createWorld(canvas: HTMLCanvasElement) {
       scene.environmentIntensity *= share;
       forest.dimLamps(share);
     }
-    forest.tick(frame);
+    if (!you.there) forest.tick(frame);
 
     clearing.reach.value=viewMode==="eyes" ? 0 : camera.position.distanceTo(focus);
     renderer.getDrawingBufferSize(clearing.screen.value);
@@ -511,7 +531,7 @@ export function createWorld(canvas: HTMLCanvasElement) {
     );
     const ray = new THREE.Raycaster();
     ray.setFromCamera(pointer, camera);
-    const hits = ray.intersectObject(forest.pickTarget, true);
+    const hits = ray.intersectObject(far.ground ?? forest.pickTarget, true);
     if (!hits.length) return null;
     return { x: hits[0]!.point.x, z: hits[0]!.point.z };
   }
@@ -520,6 +540,10 @@ export function createWorld(canvas: HTMLCanvasElement) {
   return {
     render,
     pick,
+    /** What never changes in the far world on the page. */
+    realm: far.realm,
+    /** Get ready to draw the world this player is in. */
+    enter: far.enter,
     /** Just over someone's head, in pixels, or null if that is out of the picture. */
     above(id: string) {
       const group = actors.get(id)?.group;

@@ -1,0 +1,380 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+// Draws whatever far world the player is in. The server says what is there
+// and where, and the world's own folder says how it looks. Only what is near
+// the player is ever built, so a world may be as large as it likes.
+import * as THREE from "three";
+import { api } from "./api.ts";
+import type { Realm, There, View, You } from "./api.ts";
+import { makeFlame } from "./flame.ts";
+import { PAINTERS } from "./worlds/index.ts";
+import { toLine, underfoot } from "./worlds/painter.ts";
+import type { Creature, Light, Now, Painter, Sound, Source } from "./worlds/painter.ts";
+import { airWell, campTent, lump, matte, put, stoneRing } from "./worlds/props.ts";
+
+/** A square of ground, in meters, and into how many parts its shape and its picture divide. */
+const TILE=48, CELLS=32, DOTS=96;
+/** Things are placed again each time the player has gone this far. */
+const STEP=8;
+
+interface Spot { x: number; z: number }
+
+/** The lights and the sky that every world shares. */
+interface Lights {
+  scene: THREE.Scene;
+  sun: THREE.DirectionalLight;
+  ambient: THREE.HemisphereLight;
+  lamp: THREE.PointLight;
+  renderer: THREE.WebGLRenderer;
+}
+
+export type Far=ReturnType<typeof createFar>;
+
+export function createFar(lights: Lights,sound: Sound,still: boolean) {
+  const built=new Map<string, ReturnType<typeof buildWorld> | "coming">();
+  let shown: ReturnType<typeof buildWorld> | null=null;
+
+  /** What is known of the world the player is in, once it has arrived. */
+  function find(id: string) {
+    const known=built.get(id);
+    if (known) return known==="coming" ? null : known;
+    const painter=PAINTERS[id];
+    built.set(id,"coming");
+    if (painter) api("GET /worlds/{id}",undefined,{path:{id}}).then(realm=>{
+      built.set(id,buildWorld(realm,painter,lights,sound,still));
+    }).catch(error=>{
+      // Ask again: without its world a player would walk in the dark.
+      console.error(error);
+      setTimeout(()=>built.delete(id),2000);
+    });
+    return null;
+  }
+
+  return {
+    /** Before anything is drawn: which ground everybody stands on. */
+    enter(you: You) {
+      const next=you.there ? find(you.there.id) : null;
+      underfoot.height=you.there ? PAINTERS[you.there.id]?.height ?? (()=>0) : null;
+      if (next===shown) return;
+      shown?.hide();
+      shown=next;
+      shown?.show();
+    },
+    /** Draw the world around the player. False if they are in the valley. */
+    draw(you: You,view: View,focus: THREE.Vector3,camera: THREE.PerspectiveCamera,dt: number,time: number) {
+      if (!you.there) return false;
+      if (shown) shown.draw(you,you.there,view,focus,camera,dt,time);
+      else {
+        (lights.scene.fog as THREE.Fog).far=12;
+        lights.scene.background=(lights.scene.fog as THREE.Fog).color;
+      }
+      return true;
+    },
+    realm:()=>shown?.realm ?? null,
+    get ground() { return shown?.ground ?? null; },
+    get solid() { return shown?.solid ?? []; },
+  };
+}
+
+/** Many copies of one model, of which those near the player are drawn. */
+interface Crowd {
+  at: Realm["things"][number]["at"];
+  parts: { mesh: THREE.InstancedMesh; local: THREE.Matrix4 }[];
+  reach: number;
+}
+
+function buildWorld(realm: Realm,painter: Painter,lights: Lights,sound: Sound,still: boolean) {
+  const {scene,sun,ambient,lamp,renderer}=lights;
+  const group=new THREE.Group(), sky=new THREE.Group(), ground=new THREE.Group(), things=new THREE.Group();
+  group.add(sky,ground,things);
+  scene.add(group);
+  const height=painter.height, [west,east,north,south]=realm.ground as [number, number, number, number];
+  const length=realm.loops ?? 0;
+  /** The nearest copy of a place, in a world that comes round to itself. */
+  const nearest=(x: number,by: number)=>length ? x+length*Math.round((by-x)/length) : x;
+
+  const dome=makeDome();
+  sky.add(dome.mesh);
+  const stand=(object: THREE.Object3D,x: number,z: number,parent: THREE.Object3D=group)=>{
+    object.position.set(x,height(x,z),z);
+    parent.add(object);
+    return object;
+  };
+
+  const rings=realm.rings.map(([x,z])=>{ const ring=stoneRing(); stand(ring.object,x,z); return ring; });
+  stand(painter.camp?.() ?? campTent(),realm.camp.x,realm.camp.z);
+  const flame=makeFlame();
+  stand(flame,realm.camp.x+1.6,realm.camp.z-3.4);
+  flame.position.y+=.35;
+  const sources: Source[]=realm.sources.map(([x,z])=>{ const source=painter.source?.() ?? airWell(); stand(source.object,x,z); return source; });
+  const creatures=realm.creatures.map(id=>{
+    const creature: Creature=painter.creatures?.[id]?.() ?? {object:new THREE.Group()};
+    group.add(creature.object);
+    return {creature,x:NaN,z:0,pace:0};
+  });
+  const bag=stand(fallenPack(),0,0);
+  const crowds=realm.things.map(({kind,at})=>crowd(kind,at,painter,things));
+  const live=painter.build?.({realm,group,sky,height,sound});
+
+  // ---- The ground, a square at a time ----
+
+  const tiles=new Map<string, THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>>();
+  const grain=grainTexture(renderer);
+  function tile(i: number,j: number) {
+    const key=i+","+j;
+    const old=tiles.get(key);
+    if (old) return old;
+    const mesh=makeTile(i,j,painter,realm.trails.map(one=>{
+      const shift=nearest((one[0]+one[2])/2,(i+.5)*TILE)-(one[0]+one[2])/2;
+      return [one[0]+shift,one[1],one[2]+shift,one[3]] as [number, number, number, number];
+    }),grain);
+    tiles.set(key,mesh);
+    ground.add(mesh);
+    return mesh;
+  }
+  /** Build what is missing near the player, nearest first, and let go of what is far. */
+  function lay(at: Spot,reach: number,most: number) {
+    const wanted: [away: number, i: number, j: number][]=[];
+    const spread=Math.ceil(reach/TILE), ci=Math.floor(at.x/TILE), cj=Math.floor(at.z/TILE);
+    for (let i=ci-spread;i<=ci+spread;i++) for (let j=cj-spread;j<=cj+spread;j++) {
+      if (!length && ((i+1)*TILE<west-TILE || i*TILE>east+TILE)) continue;
+      if ((j+1)*TILE<north-TILE || j*TILE>south+TILE) continue;
+      const away=Math.hypot((i+.5)*TILE-at.x,(j+.5)*TILE-at.z)-TILE*.7;
+      if (away<reach) wanted.push([away,i,j]);
+    }
+    wanted.sort((a,b)=>a[0]-b[0]);
+    for (const [,i,j] of wanted) if (!tiles.has(i+","+j)) {
+      if (most--<=0) break;
+      tile(i,j);
+    }
+    if (tiles.size<wanted.length*2+20) return;
+    const keep=new Set(wanted.map(([,i,j])=>i+","+j));
+    for (const [key,mesh] of tiles) if (!keep.has(key)) {
+      mesh.geometry.dispose(); mesh.material.map?.dispose(); mesh.material.dispose();
+      ground.remove(mesh);
+      tiles.delete(key);
+    }
+  }
+
+  // ---- Everything that stands on it ----
+
+  let placedAt: Spot | null=null, placedFor=0;
+  const matrix=new THREE.Matrix4(), turn=new THREE.Quaternion(), up=new THREE.Vector3(0,1,0), where=new THREE.Vector3(), scale=new THREE.Vector3();
+  function place(at: Spot,reach: number) {
+    if (placedAt && placedFor===reach && Math.hypot(at.x-placedAt.x,at.z-placedAt.z)<STEP) return;
+    placedAt={x:at.x,z:at.z}; placedFor=reach;
+    for (const {at: spots,parts,reach: own} of crowds) {
+      let n=0;
+      for (const [sx,z,,size,facing] of spots) {
+        const x=nearest(sx,at.x);
+        if (Math.hypot(x-at.x,z-at.z)>reach+own*size+STEP) continue;
+        matrix.compose(where.set(x,height(x,z),z),turn.setFromAxisAngle(up,facing),scale.setScalar(size));
+        for (const {mesh,local} of parts) mesh.setMatrixAt(n,part.multiplyMatrices(matrix,local));
+        n++;
+      }
+      for (const {mesh} of parts) { mesh.count=n; mesh.instanceMatrix.needsUpdate=true; mesh.boundingSphere=null; }
+    }
+  }
+  const part=new THREE.Matrix4();
+
+  // ---- Its clock ----
+
+  let phase=NaN;
+  const dials: number[]=[];
+  /** The last view, moved on to this moment. */
+  function smooth(there: There,dt: number): There {
+    const gap=((there.phase-phase)%1+1.5)%1-.5;
+    phase=Number.isNaN(phase) || Math.abs(gap)>.05 ? there.phase : (phase+dt*1000/realm.year+gap*Math.min(1,dt*2)+1)%1;
+    const share=1-Math.exp(-dt/.35);
+    there.dials.forEach((value,i)=>{ dials[i]=dials[i]==null || Math.abs(value-dials[i])>60 ? value : dials[i]+(value-dials[i])*share; });
+    return {...there,phase,dials:[...dials]};
+  }
+
+  const fog=scene.fog as THREE.Fog, tint=new THREE.Color();
+  function shine(light: Light,focus: THREE.Vector3,camera: THREE.PerspectiveCamera,snake: boolean) {
+    sun.visible=true;
+    sun.color.set(light.sun);
+    sun.intensity=light.strength;
+    sun.position.set(...light.from).normalize().multiplyScalar(34).add(focus);
+    ambient.color.set(light.sky).lerp(tint.set(0xffffff),.35);
+    ambient.groundColor.set(light.bounce);
+    ambient.intensity=light.fill;
+    fog.color.set(light.horizon);
+    [fog.near,fog.far]=light.haze;
+    scene.background=fog.color;
+    scene.backgroundIntensity=1;
+    scene.environmentIntensity=.16*light.fill;
+    renderer.toneMappingExposure=1.08;
+    dome.paint(light);
+    if (light.lamp) {
+      lamp.position.set(focus.x,focus.y+.7,focus.z);
+      lamp.intensity=(snake ? 1.8 : 6)*light.lamp;
+    }
+    const far=Math.max(180,light.haze[1]*1.4);
+    if (camera.far!==far) { camera.far=far; camera.updateProjectionMatrix(); }
+  }
+
+  group.visible=false;
+  return {
+    realm, ground,
+    /** What the camera must not go through. */
+    solid:[things] as THREE.Object3D[],
+    show() { group.visible=true; placedAt=null; phase=NaN; dials.length=0; },
+    hide() {
+      group.visible=false;
+      ambient.color.set(0xdaebff);
+      ambient.groundColor.set(0x957150);
+    },
+    draw(you: You,raw: There,view: View,focus: THREE.Vector3,camera: THREE.PerspectiveCamera,dt: number,time: number) {
+      const there=smooth(raw,dt);
+      const now: Now={there,you,view,focus,camera,time:still ? 0 : time,dt,still};
+      const light=painter.light(now), reach=light.haze[1];
+      shine(light,focus,camera,you.role==="snake");
+      sky.position.set(camera.position.x,0,camera.position.z);
+      lay(focus,reach,tiles.size<9 ? 9 : 1);
+      place(focus,reach);
+      const heard=ringHears(you,view);
+      rings.forEach(({glow},i)=>{
+        const [x,z]=realm.rings[i]!;
+        glow.emissiveIntensity=glowing(Math.hypot(x-focus.x,z-focus.z),heard,now.time);
+      });
+      sources.forEach((source,i)=>source.show(there.full.includes(i),now));
+      there.creatures.forEach(([cx,z],i)=>{
+        const one=creatures[i]!, x=nearest(cx,focus.x);
+        if (Number.isNaN(one.x) || Math.hypot(x-one.x,z-one.z)>40) { one.x=x; one.z=z; }
+        const share=1-Math.exp(-dt/.5), dx=(x-one.x)*share, dz=(z-one.z)*share, went=Math.hypot(dx,dz);
+        one.x+=dx; one.z+=dz;
+        one.pace+=((dt ? went/dt : 0)-one.pace)*Math.min(1,dt*3);
+        const object=one.creature.object;
+        object.position.set(one.x,height(one.x,one.z),one.z);
+        if (went>.002) object.rotation.y+=Math.atan2(Math.sin(Math.atan2(dx,dz)-object.rotation.y),Math.cos(Math.atan2(dx,dz)-object.rotation.y))*Math.min(1,dt*3);
+        object.visible=Math.hypot(one.x-focus.x,one.z-focus.z)<reach+60;
+        if (object.visible) one.creature.move?.(now,one.pace);
+      });
+      bag.visible=Boolean(there.fallen);
+      if (there.fallen) bag.position.set(there.fallen.x,height(there.fallen.x,there.fallen.z),there.fallen.z);
+      live?.(now);
+    },
+  };
+}
+
+/** Whether somebody near this player is rattling, or a snake is close. */
+export const ringHears=(you: You,view: View)=>
+  you.role==="snake" || Boolean(view.snakes?.some(snake=>snake.rattled && Math.hypot(snake.x-you.x,snake.z-you.z)<14));
+
+/** How bright the carved lines of a ring are, from this far. */
+export const glowing=(away: number,heard: boolean,time: number)=>
+  (heard ? 2.2 : .35)*Math.max(0,1-away/(heard ? 26 : 9))*(1+.25*Math.sin(time*(heard ? 9 : 1.6)));
+
+function crowd(kind: string,at: Crowd["at"],painter: Painter,parent: THREE.Object3D): Crowd {
+  const model=painter.models[kind]?.();
+  if (!model) { console.warn("Nothing draws "+kind); return {at:[],parts:[],reach:0}; }
+  model.updateMatrixWorld(true);
+  const box=new THREE.Box3().setFromObject(model), parts: Crowd["parts"]=[];
+  model.traverse(node=>{
+    const mesh=node as THREE.Mesh;
+    if (!mesh.isMesh) return;
+    const many=new THREE.InstancedMesh(mesh.geometry,mesh.material,Math.max(1,at.length));
+    many.count=0;
+    many.name=kind;
+    many.castShadow=mesh.castShadow;
+    many.receiveShadow=mesh.receiveShadow;
+    many.renderOrder=mesh.renderOrder;
+    parent.add(many);
+    parts.push({mesh:many,local:mesh.matrixWorld.clone()});
+  });
+  return {at,parts,reach:box.isEmpty() ? 0 : Math.max(-box.min.x,box.max.x,-box.min.z,box.max.z)};
+}
+
+/** The light and the haze of the sky, on the inside of a great ball. */
+function makeDome() {
+  const top=new THREE.Color(), low=new THREE.Color();
+  const mesh=new THREE.Mesh(new THREE.SphereGeometry(150,24,16),new THREE.ShaderMaterial({
+    side:THREE.BackSide,depthWrite:false,depthTest:false,fog:false,
+    uniforms:{top:{value:top},low:{value:low}},
+    vertexShader:"varying vec3 v;void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
+    fragmentShader:`uniform vec3 top,low;varying vec3 v;
+      void main(){gl_FragColor=vec4(mix(low,top,smoothstep(.02,.62,normalize(v).y)),1.);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+      }`,
+  }));
+  mesh.renderOrder=-20;
+  mesh.frustumCulled=false;
+  return {mesh,paint({sky,horizon}: Light) { top.set(sky); low.set(horizon); }};
+}
+
+/** Fine bumps for any ground, once for every world. */
+let grainMap: THREE.CanvasTexture | null=null;
+function grainTexture(renderer: THREE.WebGLRenderer) {
+  if (grainMap) return grainMap;
+  const canvas=document.createElement("canvas");
+  canvas.width=canvas.height=256;
+  const context=canvas.getContext("2d")!;
+  context.fillStyle="#808080";
+  context.fillRect(0,0,256,256);
+  for (let i=0;i<5200;i++) {
+    const size=.6+3.4*Math.random()**3, x=Math.random()*256, y=Math.random()*256;
+    context.fillStyle=Math.random()<.5 ? "#0000001c" : "#ffffff20";
+    // Across the edges too, so that no seam shows.
+    for (const dx of [0,256,-256]) for (const dy of [0,256,-256]) if (Math.abs(x+dx-128)<140 && Math.abs(y+dy-128)<140) {
+      context.beginPath(); context.arc(x+dx,y+dy,size,0,7); context.fill();
+    }
+  }
+  grainMap=new THREE.CanvasTexture(canvas);
+  grainMap.wrapS=grainMap.wrapT=THREE.RepeatWrapping;
+  grainMap.repeat.set(TILE/6,TILE/6);
+  grainMap.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
+  return grainMap;
+}
+
+function makeTile(i: number,j: number,painter: Painter,trails: [number, number, number, number][],grain: THREE.Texture) {
+  const x0=i*TILE, z0=j*TILE;
+  const shape=new THREE.PlaneGeometry(TILE,TILE,CELLS,CELLS);
+  shape.rotateX(-Math.PI/2);
+  const at=shape.attributes.position!, normal=shape.attributes.normal!, side=TILE/CELLS, way=new THREE.Vector3();
+  for (let n=0;n<at.count;n++) {
+    const x=at.getX(n)+x0+TILE/2, z=at.getZ(n)+z0+TILE/2;
+    at.setY(n,painter.height(x,z));
+    // From the world and not from this square, so that no seam shows.
+    way.set(painter.height(x-side,z)-painter.height(x+side,z),2*side,painter.height(x,z-side)-painter.height(x,z+side)).normalize();
+    normal.setXYZ(n,way.x,way.y,way.z);
+  }
+  shape.computeBoundingSphere();
+  const near=trails.filter(([a,b,c,d])=>Math.min(a,c)<x0+TILE+3 && Math.max(a,c)>x0-3 && Math.min(b,d)<z0+TILE+3 && Math.max(b,d)>z0-3);
+  const dots=new Uint8Array(DOTS*DOTS*4), color=new THREE.Color(), worn=new THREE.Color(painter.trail);
+  for (let v=0;v<DOTS;v++) for (let u=0;u<DOTS;u++) {
+    // The edge dots of two squares lie on the same line.
+    const x=x0+TILE*u/(DOTS-1), z=z0+TILE*(1-v/(DOTS-1)), n=4*(v*DOTS+u);
+    painter.soil(x,z,color);
+    let away=Infinity;
+    for (const trail of near) away=Math.min(away,toLine(x,z,trail));
+    if (away<2.2) color.lerp(worn,.85*(1-THREE.MathUtils.smoothstep(away+.22*Math.sin(x*2.6+z)+.12*Math.cos(x+z*4.7),.7,1.8)));
+    const {r,g,b}=color.clone().convertLinearToSRGB();
+    dots[n]=255*Math.min(1,r); dots[n+1]=255*Math.min(1,g); dots[n+2]=255*Math.min(1,b); dots[n+3]=255;
+  }
+  const map=new THREE.DataTexture(dots,DOTS,DOTS);
+  map.colorSpace=THREE.SRGBColorSpace;
+  map.magFilter=THREE.LinearFilter;
+  map.minFilter=THREE.LinearMipmapLinearFilter;
+  map.generateMipmaps=true;
+  map.anisotropy=4;
+  // The dots stand on the edges of the square, so the picture is a little wider than it.
+  map.repeat.setScalar((DOTS-1)/DOTS);
+  map.offset.setScalar(.5/DOTS);
+  map.needsUpdate=true;
+  const mesh=new THREE.Mesh(shape,new THREE.MeshStandardMaterial({map,bumpMap:grain,bumpScale:1.6,roughness:.95}));
+  mesh.position.set(x0+TILE/2,0,z0+TILE/2);
+  mesh.receiveShadow=true;
+  return mesh;
+}
+
+/** What a hiker dropped, with a light to find it by. */
+function fallenPack() {
+  const object=new THREE.Group();
+  put(object,lump(.36,31,.2),matte(0xb5593c),0,.24,0).scale.set(1,.8,.75);
+  const light=put(object,new THREE.CylinderGeometry(.05,.16,5,10,1,true),new THREE.MeshBasicMaterial({color:0xffd58c,transparent:true,opacity:.4,depthWrite:false,blending:THREE.AdditiveBlending}),0,2.7,0);
+  light.castShadow=light.receiveShadow=false;
+  return object;
+}

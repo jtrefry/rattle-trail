@@ -44,8 +44,8 @@ const COLLECTIONS: &str = ". Finish a set and a companion walks with you. The jo
 /// What else a player builds up.
 const GROWTH: [(&str, &str); 4] = [
     ("Ranks and craft", "Everything you do earns experience. Each rank gives a craft point for a skill."),
-    ("Amber", "Spend it at the trader on trails of light and charms. It is only ever earned by playing."),
-    ("Contracts", "Three new ones a day and one a week. They pay on their own."),
+    ("Amber", "Spend it on trails of light, and on charms for your pack. It is only ever earned by playing."),
+    ("Requests", "Three new ones a day and one a week. They pay on their own."),
     (
         "Great events",
         "Every few minutes something happens to the whole valley. Follow the arrow at the top of the screen.",

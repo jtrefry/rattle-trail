@@ -170,7 +170,7 @@ export function drawMap(canvas: HTMLCanvasElement, you: You, yaw: number, visite
   drawPlayer(ctx,x(you.x),z(you.z),yaw);
 }
 
-function drawPlayer(ctx: CanvasRenderingContext2D,px: number,pz: number,yaw: number) {
+export function drawPlayer(ctx: CanvasRenderingContext2D,px: number,pz: number,yaw: number) {
   ctx.save();
   ctx.translate(px,pz);
   ctx.rotate(-yaw);

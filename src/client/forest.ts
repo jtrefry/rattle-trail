@@ -28,6 +28,7 @@ import { logWalls, sawnPine } from "./timber.ts";
 import { makeLizard } from "./lizard.ts";
 import { buildMine, torchModel } from "./underground.ts";
 import { MINES, mineAt, mineFloor, veinAt } from "../mines.ts";
+import { underfoot } from "./worlds/painter.ts";
 import type { Mine } from "../mines.ts";
 import { cookstove } from "./range.ts";
 import { makePick } from "./pickaxe.ts";
@@ -68,6 +69,7 @@ const dummy = new THREE.Object3D();
 const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 export function groundHeight(x: number, z: number) {
+  if (underfoot.height) return underfoot.height(x,z);
   if (x < MIN_X - 100) return z<0 && mineAt(x) ? mineFloor(mineAt(x)!,x,z) : 0;
   if (MINES.some(m => Math.abs(x-m.x)<2.6 && Math.abs(z-m.z)<3)) return 0;
   if (inRiver(x, z)) return -0.62;
@@ -217,7 +219,7 @@ export function createForest(scene: THREE.Scene, renderer: THREE.WebGLRenderer) 
       state.others=view.hikers || [];
       state.fish=view.fish;
       const mine = mineAt(you.x);
-      surface.visible = !mine;
+      surface.visible = !mine && !you.there;
       scene.background=mine ? scene.fog!.color : env.cube!;
       if (mine && !depths.has(mine)) {
         const depth = buildMine(mine,maps,makeVein);

@@ -4,10 +4,11 @@
 // What a player builds up, as the page shows it: the trail's own readouts,
 // news of finds and ranks, and the camp journal. The server decides all of it.
 import { findPicture } from "./finds.ts";
+import { wobbly } from "./handwriting.ts";
 import { directionArrow } from "./navigation.ts";
 import type { createAudio } from "./audio.ts";
 import { api } from "./api.ts";
-import type { CampAct, Contract, Found, Legend, Omen, Renowned, ToPlayer, View, You } from "./api.ts";
+import type { CampAct, Contract, Entry, EntryKind, Found, Legend, Omen, Packable, Renowned, ToPlayer, View, You } from "./api.ts";
 import { $ } from "./dom.ts";
 
 type Audio = ReturnType<typeof createAudio>;
@@ -36,7 +37,7 @@ const setText=(node: HTMLElement,text: string)=>{ if (node.textContent!==text) n
 
 export function setupLegend({audio,playing}: {audio: Audio, playing: () => boolean}) {
   // Nothing here is drawn before the first answer.
-  let data: Legend=null!, tab: keyof typeof pages="finds", busy=false, tasks: Contract[]=[];
+  let data: Legend=null!, tab: keyof typeof pages="notes", busy=false, tasks: Contract[]=[];
   let earned: Earned={xp:0,amber:0,finds:0,best:null,ranks:0};
   let lastTell=0, lastFull=-Infinity;
 
@@ -62,10 +63,10 @@ export function setupLegend({audio,playing}: {audio: Audio, playing: () => boole
   }
 
   // Big moments take turns, so that none covers another.
-  const moments: [kind: string, small: string, title: string, detail: string][]=[];
+  const moments: [kind: string, small: string, title: string, detail: string, wobble: string][]=[];
   let showing=false;
-  function moment(kind: string,small: string,title: string,detail: string) {
-    moments.push([kind,small,title,detail]);
+  function moment(kind: string,small: string,title: string,detail: string,wobble="") {
+    moments.push([kind,small,title,detail,wobble]);
     if (!showing) nextMoment();
   }
   function nextMoment() {
@@ -73,10 +74,11 @@ export function setupLegend({audio,playing}: {audio: Audio, playing: () => boole
     showing=Boolean(next);
     $("moment").hidden=!next;
     if (!next) return;
-    const [kind,small,title,detail]=next;
+    const [kind,small,title,detail,wobble]=next;
     $("moment").className=kind;
-    $("moment").replaceChildren(make("small","",small),make("strong","",title),make("span","",detail));
-    setTimeout(nextMoment,3600);
+    $("moment").replaceChildren(make("small","",small),...(title ? [make("strong","",title)] : []),make("span","",detail),...(wobble ? [wobbly(wobble)] : []));
+    // Long enough to read.
+    setTimeout(nextMoment,Math.max(3600,1600+55*(detail.length+wobble.length)));
   }
 
   const worth=({xp,amber}: {xp: number, amber: number})=>[xp && "+"+count(xp)+" XP",amber && "+"+count(amber)+" amber"].filter(Boolean).join(" · ");
@@ -101,7 +103,7 @@ export function setupLegend({audio,playing}: {audio: Audio, playing: () => boole
       if (!earned.best || message.rarity>earned.best.rarity) earned.best=message;
       audio.found(message.rarity);
       toast("rarity-"+message.rarity,message.name,(message.new ? "New · " : "")+RARITY[message.rarity]+(message.full ? " · Satchel full" : ""),message.id);
-      if (message.rarity>=3) moment("rarity-"+message.rarity,RARITY[message.rarity]+" find",message.name,"Get it to a cabin or a gate");
+      if (message.rarity>=3) moment("rarity-"+message.rarity,RARITY[message.rarity]+" find",message.name,"Get it somewhere safe");
       return true;
     case "bank": {
       earned.xp+=message.xp; earned.amber+=message.amber;
@@ -115,7 +117,7 @@ export function setupLegend({audio,playing}: {audio: Audio, playing: () => boole
     case "contract":
       earned.xp+=message.xp; earned.amber+=message.amber;
       audio.banked(6);
-      moment("contract","Contract complete",message.text,worth(message));
+      moment("contract","Request answered",message.text,worth(message));
       return true;
     case "feat":
       earned.xp+=message.xp; earned.amber+=message.amber;
@@ -133,6 +135,18 @@ export function setupLegend({audio,playing}: {audio: Audio, playing: () => boole
     case "set":
       audio.fanfare();
       moment("rarity-4","Collection complete · "+message.name,message.petName,"A new companion walks with you");
+      return true;
+    case "tale": {
+      // Longer than a toast, and it waits its turn.
+      audio.found(1);
+      moment("tale",message.title,"",message.text,message.wobble ?? "");
+      ask().catch(()=>{});
+      return true;
+    }
+    case "vial":
+      audio.fanfare();
+      moment("rarity-4","It is ready",message.name,"Take it to a ring of stones");
+      ask().catch(()=>{});
       return true;
     case "omen":
       audio.omen();
@@ -177,6 +191,7 @@ export function setupLegend({audio,playing}: {audio: Audio, playing: () => boole
     const full=mine.satchel.length>=mine.room;
     setText($("satchel-note"),!mine.satchel.length ? "Satchel empty · Look for glints" :
       full ? "Satchel full · Bank it" :
+      you.there ? "Carry it home through the ring" :
       you.role==="hiker" ? "Bank at a cabin or gate" : "Hide or slip into a log to bank");
     $("satchel-note").classList.toggle("full",full);
     // Say why a find stays on the ground, which otherwise looks like a fault.
@@ -184,7 +199,7 @@ export function setupLegend({audio,playing}: {audio: Audio, playing: () => boole
       lastFull=performance.now();
       toast("lost","Your satchel is full",you.role==="hiker" ? "Bank at a cabin or an east gate to make room" : "Hide in cover or slip into a log to make room");
     }
-    const omen=view.omen;
+    const omen=you.there ? null : view.omen;
     $("omen").hidden=!omen;
     if (omen) {
       const dx=omen.x-you.x, dz=omen.z-you.z, away=Math.hypot(dx,dz);
@@ -212,29 +227,13 @@ export function setupLegend({audio,playing}: {audio: Audio, playing: () => boole
 
   // ---- Camp ----
 
-  /** The nearest thing worth going back out for. */
-  function nextGoal() {
-    const goals: [near: number, text: string][]=[];
-    const {finds,pets}=data.profile;
-    for (const set of data.goods.sets) {
-      if (pets.includes(set.pet)) continue;
-      const missing=set.finds.filter(find=>!finds[find.id]);
-      if (missing.length && missing.length<=2)
-        goals.push([1-missing.length/6,set.petName+" joins you after "+(missing.length===1 ? "one more find: "+missing[0].name : "two more finds")+". "+missing[0].hint+"."]);
-    }
-    for (const task of data.contracts) if (task.count<task.need)
-      goals.push([.3+.6*task.count/task.need,task.text+" ("+count(task.count)+"/"+task.need+") for "+worth(task)+"."]);
-    goals.push([data.into/data.cost,count(data.cost-data.into)+" XP to rank "+(data.rank+1)+"."]);
-    return goals.sort((a,b)=>b[0]-a[0])[0]![1];
-  }
-
   function drawCamp() {
     $("camp").hidden=false;
     setText($("camp-rank"),String(data.rank));
     setText($("camp-title"),data.title);
-    setText($("camp-amber"),count(data.profile.amber)+" amber · "+Object.keys(data.profile.finds).length+"/60 finds");
+    setText($("camp-amber"),count(data.profile.amber)+" amber · "+Object.keys(data.profile.finds).length+"/"+data.goods.sets.reduce((sum,set)=>sum+set.finds.length,0)+" finds");
     $("camp-xp").style.width=100*data.into/data.cost+"%";
-    setText($("camp-goal"),"Next: "+nextGoal());
+    setText($("camp-goal"),"Next: "+data.next);
     setText($("camp-omen"),data.omen.now ? "Happening now: "+data.omen.now : "");
     $("camp-omen").hidden=!data.omen.now;
     $("open-journal").textContent=data.points>0 ? "Camp journal · "+data.points+" craft "+(data.points===1 ? "point" : "points") : "Camp journal";
@@ -262,7 +261,34 @@ export function setupLegend({audio,playing}: {audio: Audio, playing: () => boole
     return node;
   }
 
+  const SECTIONS: [EntryKind, string][]=[["story","The story"],["life","Life here"],["growing","What grows here"],["trace","Somebody was here"],["secret","Secrets"]];
+  function entry(one: Entry) {
+    const text=one.known ? one.text ?? "" : one.text ? one.text : one.kind==="life" ? "Not met yet." : "Something is missing here.";
+    const row=make("li",one.known ? "" : "missing",(one.name ? one.name+(one.step ? " "+"●".repeat(one.step)+"○".repeat(3-one.step) : "")+" · " : "")+text);
+    if (one.wobble) row.append(wobbly(one.wobble));
+    return row;
+  }
+
   const pages={
+    notes() {
+      const rows: HTMLElement[]=[make("section","next","",make("h3","","Next"),make("p","",data.next))];
+      if (data.vials?.length) rows.push(make("section","vials","",make("h3","","The tonic box"),make("ul","","",...data.vials.map(vial=>{
+        const got=vial.needs.filter(one=>one.have).length;
+        const item=make("li",vial.have ? "have" : "","",make("strong","",vial.name+(vial.have ? "" : " · "+got+" of "+vial.needs.length)));
+        if (vial.have) item.append(make("span","","It opens a ring."));
+        else item.append(...vial.needs.map(one=>make("span",one.have ? "done" : "",(one.have ? "✓ " : "")+one.name+(one.have ? "" : ": "+one.hint))));
+        return item;
+      }))));
+      for (const page of data.journal) {
+        const done=page.entries.filter(one=>one.known).length;
+        const parts=SECTIONS.flatMap(([kind,title])=>{
+          const list=page.entries.filter(one=>one.kind===kind);
+          return list.length ? [make("h4","",title),make("ul","","",...list.map(entry))] : [];
+        });
+        rows.push(make("section","world","",make("header","","",make("h3","",page.name),make("span","",done+" found")),...parts));
+      }
+      return rows;
+    },
     finds() {
       const {finds,pets,pet}=data.profile;
       return data.goods.sets.map(set=>{
@@ -281,7 +307,7 @@ export function setupLegend({audio,playing}: {audio: Audio, playing: () => boole
     },
     contracts() {
       const hours=Math.max(1,Math.ceil(data.dayEnds/3600000));
-      return [make("p","","New daily contracts in "+hours+(hours===1 ? " hour" : " hours")+". Rewards arrive on their own."),
+      return [make("p","","New requests in "+hours+(hours===1 ? " hour" : " hours")+". They pay on their own."),
         ...data.contracts.map(task=>{
           const done=task.count>=task.need;
           const bar=make("div","track","",make("div"));
@@ -300,15 +326,29 @@ export function setupLegend({audio,playing}: {audio: Audio, playing: () => boole
         }),
         button("Forget all crafts and choose again",()=>act("unlearn",""),!Object.keys(perks).length)];
     },
-    trader() {
-      const {wares,trail,charm,amber}=data.profile;
-      return [make("p","","You carry "+count(amber)+" amber. Amber is only ever earned on the trail."),
-        ...data.goods.wares.map(ware=>{
-          const owned=wares.includes(ware.id), packed=charm===ware.id;
-          const label=packed ? "Packed for your next run" : owned ? (trail===ware.id ? "Wearing" : "Wear") : data.rank<ware.rank ? "Rank "+ware.rank : count(ware.price)+" amber";
-          return make("section","row","",make("div","","",make("strong","",ware.name),make("span","",ware.text+(ware.kind==="charm" ? " One run." : ""))),
-            button(label,()=>owned ? act("trail",trail===ware.id ? "" : ware.id) : act("buy",ware.id),
-              packed || !owned && (data.rank<ware.rank || amber<ware.price || ware.kind==="charm" && Boolean(charm)),owned ? trail===ware.id : undefined));
+    pack() {
+      const {wares,trail,amber}=data.profile, {slots,used,items}=data.pack;
+      const row=(name: string,text: string,...buttons: Node[])=>make("section","row","",make("div","","",make("strong","",name),make("span","",text)),...buttons);
+      const packable=(one: Packable)=>{
+        const ware=data.goods.wares.find(ware=>ware.id===one.id), buttons: Node[]=[];
+        if (one.packed) buttons.push(button("Take out",()=>act("unpack",one.id)));
+        if (one.have>one.packed) buttons.push(button("Pack",()=>act("pack",one.id)));
+        else if (ware && !one.have) buttons.push(button(data.rank<ware.rank ? "Rank "+ware.rank : count(ware.price)+" amber",()=>act("buy",ware.id),data.rank<ware.rank || amber<ware.price));
+        const kept=(one.packed ? "Packed"+(one.packed>1 ? " ×"+one.packed : "")+". " : "")+(one.have>one.packed ? "At camp: "+(one.have-one.packed)+". " : "");
+        return row(one.name,kept+one.text+(one.have ? "" : one.kind==="medicine" ? " Brewed at a cabin stove." : one.kind==="gear" ? " Not found yet." : ""),...buttons);
+      };
+      const spare=data.goods.sets.flatMap(set=>set.finds).find(find=>find.rarity<=1 && (data.profile.finds[find.id] ?? 0)>=4);
+      const trails=data.goods.wares.filter(ware=>ware.kind!=="charm");
+      return [make("p","",used+" of "+slots+" slots packed. What is left holds what you find: three finds to a slot."),
+        ...items.map(packable),
+        row("Antivenom from the Outfitter",spare ? "Three spares of one common find: "+spare.name.toLowerCase()+". You keep the best one." : "Bring three spares of one common find. You always keep the best one.",
+          button("Trade",()=>act("trade",spare?.id ?? ""),!spare)),
+        make("h3","","Trails of light"),
+        make("p","","You have "+count(amber)+" amber. Amber is only ever earned on the trail."),
+        ...trails.map(ware=>{
+          const owned=wares.includes(ware.id);
+          return row(ware.name,ware.text,button(owned ? (trail===ware.id ? "Wearing" : "Wear") : data.rank<ware.rank ? "Rank "+ware.rank : count(ware.price)+" amber",
+            ()=>owned ? act("trail",trail===ware.id ? "" : ware.id) : act("buy",ware.id),!owned && (data.rank<ware.rank || amber<ware.price),owned ? trail===ware.id : undefined));
         })];
     },
     feats() {
@@ -355,6 +395,10 @@ export function setupLegend({audio,playing}: {audio: Audio, playing: () => boole
       moments.length=0;
       $("toasts").replaceChildren();
     },
+    /** Something to pack, by its id. */
+    item:(id: string)=>data?.pack.items.find(one=>one.id===id),
+    /** The ids of every place this player has discovered. */
+    places:()=>data?.profile.places ?? [],
     landmarks:()=>(data?.goods.landmarks || []).map(mark=>({...mark,known:data.profile.places.includes(mark.id)})),
     /** Fill the end of a run: what it brought, and what is next. */
     async result() {
@@ -365,7 +409,7 @@ export function setupLegend({audio,playing}: {audio: Audio, playing: () => boole
       if (earned.ranks) cells.push(["+"+earned.ranks,earned.ranks===1 ? "rank" : "ranks"]);
       $("spoils-list").replaceChildren(...cells.map(([value,name])=>make("div","","",make("strong","",value),make("span","",name))));
       setText($("spoils-best"),earned.best ? "Best find · "+earned.best.name+" ("+RARITY[earned.best.rarity].toLowerCase()+")" : "");
-      setText($("spoils-goal"),"Next: "+nextGoal());
+      setText($("spoils-goal"),"Next: "+data.next);
       $("spoils").hidden=false;
     },
   };

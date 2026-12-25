@@ -6,6 +6,7 @@ import { makeWaterAudio, waterLevel } from "./water-audio.ts";
 import { HIKER_RATE, reactionMix, reactionSamples, syncReaction } from "./hiker-audio.ts";
 import { ACTION_MS, IMPACT } from "../fishing.ts";
 import { waterMode } from "../layout.ts";
+import { makeFarAudio } from "./far-audio.ts";
 import { createMusic } from "./music.ts";
 import type { Choice, Place } from "./music.ts";
 import type { You } from "./api.ts";
@@ -26,7 +27,7 @@ interface World {
 
 export function createAudio() {
   let ctx: AudioContext | null = null;
-  let water: ReturnType<typeof makeWaterAudio> | undefined, forest: ReturnType<typeof forestAudio> | null | undefined, rattle: ReturnType<typeof playRattle> | null | undefined;
+  let far: ReturnType<typeof makeFarAudio> | undefined, water: ReturnType<typeof makeWaterAudio> | undefined, forest: ReturnType<typeof forestAudio> | null | undefined, rattle: ReturnType<typeof playRattle> | null | undefined;
   let muted = false;
   let lastRattle = -Infinity;
   let lastDistant = false;
@@ -108,6 +109,7 @@ export function createAudio() {
     for (const track of hikers.values()) stopReactions(track);
     music.stop();
     water?.silence();
+    far?.silence();
     forest?.stop();
     rattle?.stop();
     rattle=forest=null;
@@ -189,6 +191,18 @@ export function createAudio() {
         hikers.delete(id);
       }
     },
+    tone, rustle,
+    /** How a hiker breathes from a tank: 0 is easy, 1 is nearly out. Null is without one. */
+    breathe(worry: number | null) {
+      if (muted || (worry==null && !far)) return;
+      (far ||= makeFarAudio(ensure())).breathe(worry);
+    },
+    /** A stone ring, from 0 to 1. */
+    hum(loud: number) {
+      if (muted || (loud<=0 && !far)) return;
+      (far ||= makeFarAudio(ensure())).hum(loud);
+    },
+    /** `mineDistance` is how far the woods are from here: near 0, nothing sings. */
     ambience(you: You, mineDistance: number) {
       if (muted) return;
       const now = performance.now();

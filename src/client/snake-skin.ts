@@ -14,11 +14,15 @@ import type { TrailAnimal, SkinnedPart } from "./animal.ts";
 import type { Snake } from "./api.ts";
 import { setScales } from "../snake-model/scales.ts";
 import { paintEyes } from "./snake-eyes.ts";
+import { FINISHES } from "./worlds/index.ts";
 import { FANGS, mouthAt, TONGUE } from "../snake-model/mouth.ts";
 import { APART, LEAN, ringCount, ringsOf } from "../snake-model/rattle.ts";
 
 /** What a snake looks like. Every trait may be missing. */
-export type Traits = Partial<Omit<Snake, "id">>;
+export type Traits = Partial<Omit<Snake, "id">> & {
+  /** How its world colors it, over its own markings. */
+  finish?: string | null;
+};
 
 type Attribute = THREE.BufferAttribute;
 type Roll = (k: number, use: number) => number;
@@ -65,6 +69,12 @@ function colorsOf(look: Traits) {
   const youth = youthOf(look);
   if (youth && look.rare !== "albino" && look.rare !== "melanistic" && look.rare !== "ivoryGhost") {
     mark = mix(mark, linear(0x000000), .35 * youth); edge = mix(edge, linear(0xffffff), .35 * youth); body.offsetHSL(0, .06 * youth, .035 * youth);
+  }
+  // At home in its own world it wears that over all of this, and its own colors still show.
+  const finish = FINISHES[look.finish!];
+  if (finish) {
+    const [dark, light] = [linear(finish.dark), linear(finish.light)];
+    [body, mark, edge] = [body, mark, edge].map(color => mix(color, mix(dark, light, Math.sqrt(color.r * .3 + color.g * .59 + color.b * .11)), finish.share)) as [THREE.Color, THREE.Color, THREE.Color];
   }
   let belly = linear(BELLY[look.belly!] || BELLY.cream!);
   if (look.rare === "melanistic") belly = linear(0x2a2a32);
@@ -225,6 +235,7 @@ export function paintSnakeSkin(animal: TrailAnimal, look: Traits) {
   }
   setRows(animal, look);
   paintEyes(animal, look);
+  FINISHES[look.finish!]?.dress?.(animal);
 }
 
 /** Lays the rows of scales along this snake's own width. */

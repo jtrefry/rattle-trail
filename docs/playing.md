@@ -80,7 +80,7 @@ Open **Field guide** at camp or **M** on a hike to see the six local diamondback
 
 At camp, select **Rattlesnake**, choose a snake you own and open **History**. The animal keeps its original ID, hatch date, credited bites, stops, hunts, bonds, best leaderboard place, milestone marks and dated swap history. Its title reflects whether it has mostly ambushed, hunted or bonded. The shared practice adult has no personal record. Older local snakes start with their original hatch date and zero verified events. Prior play cannot be reconstructed from saved totals.
 
-**Leaderboard → Individuals** ranks the top 20 animals by total credited actions. Open a name to inspect its history. A stop is a failed crossing by a player the snake received credit for biting. It can be a shared assist. Practice targets, self-bites and actions beyond the normal scoring limits earn no combat credit. Each completed bond counts once, including a second animal with a pattern you already know. Ties share a place. The current owner's identity is private. Role bonuses and trading never add to an animal's rank.
+**Old records → Individuals** ranks the top 20 animals by total credited actions. Open a name to inspect its history. A stop is a failed crossing by a player the snake received credit for biting. It can be a shared assist. Practice targets, self-bites and actions beyond the normal scoring limits earn no combat credit. Each completed bond counts once, including a second animal with a pattern you already know. Ties share a place. The current owner's identity is private. Role bonuses and trading never add to an animal's rank.
 
 To try a local swap, use two separate browser profiles. Both need an owned snake at camp.
 
@@ -94,9 +94,11 @@ Your personal scores, field guide discoveries, clues, amethyst ability and eligi
 
 This feature uses local storage and simulated one-for-one swaps. Live support requires the private Rattle API to store history by newborn ID and to move the snake between accounts. Personal totals must stay separate.
 
-## Leaderboards and habitat clues
+## Ranks, old records and habitat clues
 
-Choose **Leaderboard** at camp or press **Esc** on the trail. **This run** compares active runs on the shared trail. **Hikers**, **Snakes** and **Overall** show all-time banked scores on this local server. The live game has **Hikers** and **Snakes**, with your own points for each. Each view shows the top 20 positive scores. Your entry is marked **You**. Older crossing totals enter the rankings the next time you bank points.
+The **Ranks** page of the journal is the one board that counts: experience, as a hiker and as a snake, this week and for all time. The scores from before are kept under **Old records**.
+
+Choose **Old records** at camp or press **Esc** on the trail. **This run** compares active runs on the shared trail. **Hikers**, **Snakes** and **Overall** show all-time banked scores on this local server. The live game has **Hikers** and **Snakes**, with your own points for each. Each view shows the top 20 positive scores. Your entry is marked **You**. Older crossing totals enter the rankings the next time you bank points.
 
 Hikers bank at an east gate. A snake banks 50 for biting another player, plus 25 if that hiker subsequently fails the same run. Each pair of players can score one such encounter per ten minutes. A hunt pays 10, up to three per ten minutes. Rowan, the river practice shortcut and bites on your own hiker pay nothing.
 
@@ -143,8 +145,10 @@ On the live trail, a claim needs an active player. Hikers need a discovered snak
 A glint is a find lying on the trail, floating above a glowing ring. More appear a little way ahead as you reach ground you have not walked in this run, and only you see yours. The ring goes from cream through green, blue and purple to gold, the rarest. Walk over one to put it in your satchel, then bank it: at a cabin or gate as a hiker, or by hiding as a snake. The longer you go without banking, the higher your **nerve** and the more it is worth. Three bites and most of it is gone.
 
 - Complete a collection to win a companion that walks with you.
-- Ranks teach craft. Amber buys trails of light and charms from the camp trader. Amber is only ever earned by playing.
-- Contracts change every day and every week.
+- Ranks teach craft. Amber buys trails of light and charms. Amber is only ever earned by playing.
+- Requests change every day and every week. Each says who is asking, and why.
+- The journal has a next step on its first page, and keeps what you have noticed: the valley has a story, and some secrets.
+- Your pack has eight slots. Charms, medicines, and what you find share them. Cook two common finds into a medicine at a cabin stove, or leave one on the trail for somebody else.
 - Every few minutes something happens to everybody: a starfall, a ghost stag, an amber rush, or the giant rattler Old Thunder. Follow the arrow at the top of the screen.
 - Stay within 9 meters of the **Ghost Stag** for 40 seconds, all at once or in parts. It walks only while somebody is near. It pays a little every 10 seconds, then gives you a tuft of spirit fur, or about one time in eleven its legendary antler.
 - Night falls every 24 minutes. Some things are found only then.
@@ -186,4 +190,4 @@ Each finished or failed run stores one score. All-time totals add those scores.
 
 Hiker finish scores scale with the average number of live snakes during that hike. A clean crossing pays the most. Find and claim points stay flat. Snakes score for bites, blocked clean crossings, and hunts.
 
-Leaderboards: this run, all-time hiker, all-time snake, and all-time overall.
+The board on the journal's **Ranks** page counts experience, this week and for all time. The old boards (this run, hikers, snakes, and overall) are kept under **Old records**.

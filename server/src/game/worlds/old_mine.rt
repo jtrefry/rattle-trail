@@ -6,6 +6,7 @@
 use super::mines::{ground, way_in, way_out, Shaft, Survey};
 use super::{Link, Walls, World};
 use crate::game::legend::SKY_MS;
+use crate::game::moments::{moment, Gives, Kind, Moment, When};
 use crate::game::util::Pt;
 
 /// The entrance in the valley, and the foot of the ladder below.
@@ -23,7 +24,27 @@ pub static WORLD: World = World {
     links: &[way_out(FOOT, TOP)],
     rings: &[],
     year: SKY_MS,
-    moments: &[],
+    moments: &[
+        Moment {
+            act: "Take the canteen",
+            when: &[When::Hiker],
+            says: "A canteen on a nail, still full. Under it, scratched in the rock: THIRSTY WORK. TAKE IT. BRING IT BACK.",
+            hint: "A miner left something hanging in the Flooded stope.",
+            gives: Gives::Item("canteen"),
+            ..moment("canteen", Kind::Trace, Pt { x: ORIGIN + 40.7, z: 34.9 })
+        },
+        Moment {
+            act: "Ring the bell",
+            when: &[When::Hiker, When::Phase(0.77, 0.89)],
+            says: "You ring it once. Then, a very long way off, hundreds of small glass bells answer.",
+            ..moment("midnight", Kind::Secret, Pt { x: ORIGIN + 105.0, z: -42.0 })
+        },
+        Moment {
+            act: "Read the sign",
+            says: "A small sign on a chain: BACK IN FIVE MINUTES. The paint is very old.",
+            ..moment("back-soon", Kind::Trace, Pt { x: ORIGIN + 70.0, z: -77.0 })
+        },
+    ],
     far: None,
 };
 

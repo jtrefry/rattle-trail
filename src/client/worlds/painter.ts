@@ -1,0 +1,147 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+// What a far world's own folder tells the page: the shape and color of its
+// ground, its light, and a model for each thing that stands in it. The server
+// says where everything is. `docs/architecture/worlds.md` says how to add one.
+import * as THREE from "three";
+import type { Realm, There, View, You } from "../api.ts";
+import type { TrailAnimal } from "../animal.ts";
+import type { Place } from "../music.ts";
+
+export interface Painter {
+  /** How high the ground is. It is only for show: the server's world is flat. */
+  height(x: number, z: number): number;
+  /** Set `color` to the color of the ground. */
+  soil(x: number, z: number, color: THREE.Color): void;
+  /** The color of a trail. */
+  trail: number;
+  /** How the light is now. */
+  light(now: Now): Light;
+  /** A model for each kind of thing. They stand on the ground at y = 0. */
+  models: Record<string, () => THREE.Object3D>;
+  /** A model for each creature, facing +z. */
+  creatures?: Record<string, () => Creature>;
+  /** Where a hiker finds air. Without one, a plain well. */
+  source?: () => Source;
+  /** What is in the middle of the camp. Without one, a tent and a lamp. */
+  camp?: () => THREE.Object3D;
+  /** What the native snakes look like, by the server's name for it. */
+  finishes?: Record<string, Finish>;
+  /** The music here. */
+  music?: Place;
+  /** Anything else. It runs once, and what it returns runs for each frame. */
+  build?(stage: Stage): (now: Now) => void;
+}
+
+/** One moment in a far world. */
+export interface Now {
+  /** The newest view, with its clock and its dials made smooth. */
+  there: There;
+  you: You;
+  view: View;
+  /** Where the camera looks: beside the player. */
+  focus: THREE.Vector3;
+  camera: THREE.Camera;
+  /** Seconds since the page opened, for things that sway. It stands still for anyone who asked for less motion. */
+  time: number;
+  /** Seconds since the last frame. */
+  dt: number;
+  /** This player asked for less motion. */
+  still: boolean;
+}
+
+export interface Light {
+  /** The color of the sun or moon, how strong it is, and where it stands. */
+  sun: number | THREE.Color;
+  strength: number;
+  from: [x: number, y: number, z: number];
+  /** Overhead, and where it meets the ground. */
+  sky: number | THREE.Color;
+  horizon: number | THREE.Color;
+  /** Light from everywhere: how strong, and its color from below. */
+  fill: number;
+  bounce: number | THREE.Color;
+  /** Where the haze begins and where it hides everything, in meters. */
+  haze: [near: number, far: number];
+  /** The lamp a hiker carries, from 0 to 1. */
+  lamp?: number;
+}
+
+export interface Creature {
+  object: THREE.Object3D;
+  /** `pace` is in meters each second. */
+  move?(now: Now, pace: number): void;
+}
+
+export interface Source {
+  object: THREE.Object3D;
+  /** Whether it has air for this player. */
+  show(full: boolean, now: Now): void;
+}
+
+/** A native snake wears its world over its own colors, which still show. */
+export interface Finish {
+  /** Its darkest and lightest scales. */
+  dark: number;
+  light: number;
+  /** How much of the native look covers the snake's own, from 0 to 1. */
+  share: number;
+  /** Anything more, once the snake is painted. */
+  dress?(animal: TrailAnimal): void;
+}
+
+/** What a world may use to build itself. */
+export interface Stage {
+  realm: Realm;
+  /** Put anything that stays in place here. */
+  group: THREE.Group;
+  /** Put anything here that is as far away as the sky. It follows the camera. */
+  sky: THREE.Group;
+  height: Painter["height"];
+  sound: Sound;
+}
+
+/** Small sounds. A frequency of 0 is a soft rush of air. */
+export interface Sound {
+  tone(hz: number, seconds: number, loud: number, type?: OscillatorType, end?: number, delay?: number): void;
+  rustle(seconds: number, loud: number, pitch: number, delay?: number): void;
+}
+
+/** The ground of the far world that is on the page, or null in the valley. */
+export const underfoot: { height: Painter["height"] | null } = { height: null };
+
+// ---- Tools for writing one ----
+
+/** Smooth noise from -1 to 1, the same every time. */
+export function noise(x: number, z: number): number {
+  const i=Math.floor(x), j=Math.floor(z), u=ease(x-i), v=ease(z-j);
+  const near=mix(speck(i,j),speck(i+1,j),u), far=mix(speck(i,j+1),speck(i+1,j+1),u);
+  return mix(near,far,v)*2-1;
+}
+
+/** Noise of several sizes at once, also about -1 to 1. */
+export function hills(x: number, z: number, octaves=4): number {
+  let sum=0, size=.5;
+  for (let i=0;i<octaves;i++) { sum+=noise(x,z)*size; x=x*2.03+17; z=z*2.03-9; size*=.5; }
+  return sum;
+}
+
+/** One number from 0 to 1 for a square of the ground. */
+export function speck(i: number, j: number): number {
+  let n=Math.imul(i,374761393)+Math.imul(j,668265263);
+  n=Math.imul(n^(n>>>13),1274126177);
+  return ((n^(n>>>16))>>>0)/4294967296;
+}
+
+const ease=(t: number)=>t*t*(3-2*t);
+const mix=(a: number,b: number,t: number)=>a+(b-a)*t;
+
+/** 0 below `from`, 1 above `to`, and smooth between. */
+export const rise=(from: number,to: number,x: number)=>THREE.MathUtils.smoothstep(x,from,to);
+
+/** How far a point is from a line, in meters. */
+export function toLine(x: number, z: number, [a,b,c,d]: readonly [number, number, number, number]): number {
+  const dx=c-a, dz=d-b, t=THREE.MathUtils.clamp(((x-a)*dx+(z-b)*dz)/(dx*dx+dz*dz || 1),0,1);
+  return Math.hypot(x-a-dx*t,z-b-dz*t);
+}

@@ -38,7 +38,7 @@ export function snakeLookKey(person: Traits | null | undefined) {
   return [
     look.palette, look.hue, look.pattern, look.contrast, look.build, look.headMark,
     look.belly, look.eye, look.tailBand, look.markSeed, look.rare, look.homage,
-    look.rattleCount, look.stage, look.pupil, look.fangs,
+    look.rattleCount, look.stage, look.pupil, look.fangs, look.finish,
   ].join(":");
 }
 
@@ -68,7 +68,7 @@ export function stageOf(stage: string | null | undefined): keyof typeof TRAIL_SI
   return stage === "newborn" || stage === "juvenile" ? stage : "adult";
 }
 
-export async function createTrailSnake(look: Traits & { stance?: string } | null, options: Pick<CreateAnimalOptions, "quality" | "ground" | "water" | "position" | "heading"> & { onTrail?: boolean }): Promise<TrailAnimal> {
+export async function createTrailSnake(look: Traits & { stance?: string; size?: number | null } | null, options: Pick<CreateAnimalOptions, "quality" | "ground" | "water" | "position" | "heading"> & { onTrail?: boolean }): Promise<TrailAnimal> {
   const traits = look || {};
   const seed = Math.max(1, Number(traits.markSeed) || 1);
   const stage = traits.stage || "adult";
@@ -88,7 +88,7 @@ export async function createTrailSnake(look: Traits & { stance?: string } | null
       // Both young ages use the juvenile rig. Match the game's growth stages
       // and keep the original seeded size variation on the adult diamondback.
       ...(young ? { size: young.size, youth: youthOf(traits) } : {}),
-      ...(options.onTrail ? { size: TRAIL_SIZE[stageOf(stage)] * (young ? 1 : .95 + seed * 7919 % 101 / 1000) } : {}),
+      ...(options.onTrail ? { size: TRAIL_SIZE[stageOf(stage)] * (traits.size ?? 1) * (young ? 1 : .95 + seed * 7919 % 101 / 1000) } : {}),
       rattleSegs: ringCount({ ...traits, stage }),
       fangs: traits.fangs,
       rattleSplit: traits.rare === "splitRattle",

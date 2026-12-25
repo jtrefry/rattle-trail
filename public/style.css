@@ -393,7 +393,7 @@ dialog>.close~h2,dialog>.close~small,dialog>.close~.folio { padding-right:44px }
   #tasks,#legend-xp,#satchel-note:not(.full) { display:none }
   #omen { top:auto; bottom:23%; margin:0; padding:.35rem .8rem; white-space:nowrap; font-size:.85rem } #toasts { top:auto; bottom:32%; right:8px; width:min(200px,50vw) }
 }
-@media(max-width:480px) { .finds .finds { grid-template-columns:repeat(2,1fr) } #journal-tabs { display:grid; grid-template-columns:repeat(3,1fr) } }
+@media(max-width:480px) { .finds .finds { grid-template-columns:repeat(2,1fr) } #journal-tabs { display:grid; grid-template-columns:repeat(4,1fr) } }
 @media(prefers-reduced-motion:reduce) { #moment { animation:none } }
 #start { position:sticky; bottom:12px; z-index:2; box-shadow:0 6px 24px #000a }
 
@@ -528,3 +528,26 @@ dialog>.close~h2,dialog>.close~small,dialog>.close~.folio { padding-right:44px }
   #phrases { grid-template-columns:repeat(4,auto) }
   #phrases kbd { display:none }
 }
+
+/* Far worlds: the air gauge, what a ring offers, and the pack. */
+#gauge { top:clamp(10px,2vw,24px); z-index:3; left:50%; transform:translateX(-50%); width:min(330px,calc(100vw - 20px)); padding:10px 14px; text-align:center; border:1px solid #fff2d324; border-radius:8px; background:var(--glass); pointer-events:none }
+#gauge-bar { position:relative; height:13px; margin-bottom:6px; border-radius:3px; background:#fce8c131; outline:1px solid #fff2d355 }
+#gauge-air { height:100%; border-radius:3px; background:#8fe0cf; transition:width .2s linear }
+#gauge-home { position:absolute; top:-5px; bottom:-5px; width:4px; margin-left:-2px; border-radius:2px; background:var(--cream); box-shadow:0 0 0 2px #0b1e1c }
+#gauge-words { display:block; font-size:1rem } #gauge-numbers { font-size:.82rem; color:#d5e2d9; font-variant-numeric:tabular-nums }
+#gauge.near { border-color:var(--gold) } #gauge.near #gauge-air { background:var(--gold) } #gauge.near #gauge-words { color:var(--gold) }
+#gauge.short { border-color:#ff7a5a; background:#3d1410ee } #gauge.short #gauge-air { background:#ff7a5a } #gauge.short #gauge-words { color:#ffb09a }
+@media(max-width:1424px) { #gauge { top:76px } }
+@media(max-width:800px) { #gauge { padding:7px 10px } #gauge-bar { height:10px } #play:has(#gauge:not([hidden])) #stats { margin-top:calc(clamp(10px,2vw,24px) + 148px) } }
+#doors { display:flex; flex-wrap:wrap; justify-content:center; gap:8px } #doors .open { color:#19221c; background:#cfb4ff; border:0; font-weight:800 } #doors .open:hover { background:#e2d2ff }
+#chance { background:linear-gradient(90deg,#fff2d3 calc(100%*var(--done,0)),transparent 0) no-repeat,var(--gold) }
+#carried { display:grid; gap:7px; font-size:.88rem } #carried>div { display:flex; flex-wrap:wrap; gap:7px; align-items:center } #carried strong { flex:1 1 8rem } #carried p { margin:0; font-size:.84rem; color:#b6c9bd }
+/* The journal's notes. */
+#journal-page.notes { gap:.9rem } #journal-page h3 { margin:0; font-size:1rem; color:var(--gold) } #journal-page h4 { margin:.8rem 0 .2rem; font-size:.8rem; color:#a9ddca }
+.notes section { border:1px solid var(--line); border-radius:6px; background:#0b2320bb; padding:.8rem 1rem } .notes .next { border-color:var(--gold) } .notes .next p { margin:.2rem 0 0; font-size:1.05rem; color:var(--cream) }
+.notes header { display:flex; justify-content:space-between } .notes header span { font-size:.8rem; color:#c5d3c8 }
+.notes ul { list-style:none; margin:.2rem 0 0; padding:0 } .notes li { padding:.42rem 0; border-top:1px solid #fff2d31c; font-size:.92rem } .notes .missing { color:#9db3a8; font-style:italic }
+.vials li strong,.vials li span { display:block } .vials li span { font-size:.84rem; color:#b9c9be } .vials .done { color:#9bebc9 } .vials .have strong { color:#cfb4ff }
+.wobble { margin:.2rem 0 0 1.2rem; font:italic 1.02rem/1.6 "Segoe Print","Bradley Hand","Comic Sans MS",cursive; color:#ffcf9a } .wobble i { display:inline-block; font-style:normal } .wobble .word { display:inline-block; white-space:nowrap }
+.aloud { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap }
+#moment.tale { --rare:#ffcf9a; max-width:min(92vw,560px); padding:.9rem 1.3rem; border-radius:10px; border:1px solid #fff2d333; background:var(--glass) } #moment.tale>span { font-size:1.08rem; line-height:1.45 } #moment.tale .wobble { margin:.4rem 0 0 }

@@ -41,6 +41,8 @@ fn bag(page: &mut Html) {
         dialog.element_text("h2", &[("id", "bag-title")], "Trail bag");
         dialog.element_text("h3", &[], "Equipment");
         dialog.element_text("div", &[("id", "gear-slots")], "");
+        dialog.element_text("h3", &[], "Pack");
+        dialog.element_text("div", &[("id", "carried")], "");
         dialog.element_text("h3", &[], "Supplies");
         dialog.element_text("div", &[("id", "supplies")], "");
         dialog.element_text("p", &[("id", "bag-help")], "");
@@ -57,7 +59,7 @@ fn menu(page: &mut Html) {
         dialog.element("div", &[("class", "buttons")], |part| {
             part.element_text("button", &[("class", "how-open")], "How to play");
             part.element_text("button", &[("id", "menu-snakes")], "My snakes");
-            part.element_text("button", &[("id", "menu-ranks"), ("hidden", "")], "Leaderboard");
+            part.element_text("button", &[("id", "menu-ranks"), ("hidden", "")], "Old records");
             part.element_text("button", &[("id", "menu-bite"), ("hidden", "")], "Last snake that bit you");
             part.element_text("button", &[("id", "hand")], "Move round control to the right");
             part.element_text("button", &[("id", "mute")], "Mute sounds");
@@ -164,12 +166,13 @@ fn journal(page: &mut Html) {
         close(dialog, "Close journal");
         dialog.element_text("h2", &[("id", "journal-title")], "Camp journal");
         dialog.element("div", &[("class", "seg"), ("id", "journal-tabs"), ("role", "group"), ("aria-label", "Journal pages")], |part| {
+            part.element_text("button", &[("data-tab", "notes")], "Notes");
             part.element_text("button", &[("data-tab", "finds")], "Finds");
-            part.element_text("button", &[("data-tab", "contracts")], "Contracts");
-            part.element_text("button", &[("data-tab", "craft")], "Craft");
-            part.element_text("button", &[("data-tab", "trader")], "Trader");
+            part.element_text("button", &[("data-tab", "pack")], "Pack");
+            part.element_text("button", &[("data-tab", "contracts")], "Requests");
+            part.element_text("button", &[("data-tab", "craft")], "Crafts");
             part.element_text("button", &[("data-tab", "feats")], "Feats");
-            part.element_text("button", &[("data-tab", "legends")], "Legends");
+            part.element_text("button", &[("data-tab", "legends")], "Ranks");
         });
         dialog.element_text("p", &[("id", "journal-message"), ("role", "status")], "");
         dialog.element_text("div", &[("id", "journal-page")], "");
@@ -179,8 +182,8 @@ fn journal(page: &mut Html) {
 /// The best scores.
 fn ranks(page: &mut Html) {
     page.element("dialog", &[("id", "ranks"), ("aria-labelledby", "ranking-title")], |dialog| {
-        close(dialog, "Close leaderboard");
-        dialog.element_text("h2", &[("id", "ranking-title")], "Leaderboard");
+        close(dialog, "Close old records");
+        dialog.element_text("h2", &[("id", "ranking-title")], "Old records");
         dialog.element("div", &[("class", "seg"), ("id", "rank-tabs"), ("role", "group"), ("aria-label", "Scores")], |part| {
             part.element_text("button", &[("data-board", "run")], "This run");
             part.element_text("button", &[("data-board", "hiker")], "Hikers");

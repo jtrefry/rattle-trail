@@ -1,0 +1,124 @@
+# Worlds
+
+Every place in the game is a world: the valley, its two mines, and the far worlds on the other side of a stone ring. A world is a description. The rules read the description, and never ask where on the map somebody is.
+
+```mermaid
+flowchart LR
+    describe["worlds/NAME.rt<br/>what is there"]
+    rules["Shared rules<br/>air, moments, pack, snakes"]
+    view["View, many times a second<br/>clock, creatures, gauge"]
+    realm["GET /worlds/NAME, once<br/>ground, trails, things"]
+    stage["far.ts<br/>the shared stage"]
+    paint["worlds/NAME/index.ts<br/>how it looks"]
+    describe --> rules
+    rules --> view
+    describe --> realm
+    view --> stage
+    realm --> stage
+    paint --> stage
+    classDef box fill:none,stroke:#64748b,stroke-width:1.5px
+    class describe,rules,view,realm,stage,paint box
+```
+
+Far worlds are closed unless the server runs with `WORLDS=on`. With it off, the ring is not drawn, no message about worlds is sent, and `GET /worlds/{id}` answers 404.
+
+## What a world owns
+
+| File | What it holds |
+|---|---|
+| `server/src/game/worlds/NAME.rt` | Everything that is true: the ground, trails, air, creatures, snakes, story, and secrets, with its tests |
+| `src/client/worlds/NAME/index.ts` | Everything that is seen: the shape and color of the ground, the light, and a model for each kind of thing |
+| `src/client/worlds/NAME/README.md` | A short note: what is here, where to start reading, and that something in it is hidden |
+| `docs/plans/NAME.md` | The plan it was made from |
+
+The mines and the valley also have older files of their own: `src/mines.ts`, `src/layout.ts`, and `src/client/forest.ts`.
+
+## Add a world
+
+`gray` is the smallest one there can be. Copy it.
+
+1. Copy `server/src/game/worlds/gray.rt`, and describe the new world in it.
+2. In `server/src/game/worlds.rt`: add the `mod` line, the world to `WORLDS`, a `Site`, and one arm to each `match` on `Site`. Nothing else there changes.
+3. Add a door to it on the ring that leads there, and a door home on its own ring.
+4. Copy `src/client/worlds/gray/`, and draw the world in it. Add it to `PAINTERS` in `src/client/worlds/index.ts`.
+5. Run the checks in [server/README.md](../../server/README.md). `every_moment_can_be_reached` and its neighbors read every world, so a new one is tested as soon as it is listed.
+
+If a world needs a rule that does not exist, add the rule for every world, with a name that says nothing about yours.
+
+## The server's half
+
+A `World` says where its ground is, and `worlds::of(at)` finds the world a point is in. All worlds share one set of coordinates, each on its own ground: no two overlap. The centers are 3,000 meters apart along x.
+
+| Part of a `World` | What it is for |
+|---|---|
+| `ground`, `trails` | Where anybody may stand, and where a hiker walks fastest |
+| `rings`, `links` | The ways out. A `Door` names the tonic that opens it. A `shortcut` opens only for somebody who has been there the long way |
+| `year` | How long its sky takes to come round. No two are alike, and none divides a day |
+| `moments` | Its story, secrets, creatures to know, and things to gather |
+| `far` | Only for a world with air of its own: camp, places, sources of air, creatures, dens, the look of its snakes, its collection, and where that lies |
+
+The few things that are easier to work out than to list are functions, one for each `match` on `Site`:
+
+| Function | What it answers |
+|---|---|
+| `things()` | Every tree and stone. `scatter` in `land.rt` plants many at once and keeps them off the trails |
+| `air(at, now)` | `Fair`, `Hot`, `Cold`, `Foul`, or `Shut`. **With no time given it must answer with the worst this place ever gets.** The way home is worked out from that, so the mark on the gauge never promises too much |
+| `dials(now)` | Numbers the page needs to draw the hour: how high the sun is, how deep the snow |
+| `full(source, used, now)` | Whether a source of air has filled again |
+| `creature(which, now)` | Where a creature is |
+
+They depend on the clock alone, so nothing has to be saved or sent between players, and a test can ask about any hour.
+
+These are a `match`, not function pointers, because Rattle proves that the server never panics, and it cannot see through a pointer in a `static`.
+
+### Moments
+
+A `Moment` is one thing that can happen to a player in a place. `moment(id, kind, at)` gives the plainest one, and a world changes what it needs:
+
+```rust
+Moment {
+    act: "Read the stone",
+    when: &[When::Hiker],
+    says: "Somebody has written: nothing to see here.",
+    ..moment("stone", Kind::Secret, Pt { x: X + 100.0, z: 4.0 })
+}
+```
+
+- `act` is the word on the button. With none, being there is enough, and nobody is told that anything is happening.
+- `hold` is how many seconds to stay. `when` lists what must be so.
+- `says` goes in the journal. `wobble` is a note in the margin, in another hand.
+- `hint` shows in the journal before it happens. A secret with no hint does not show that it exists.
+- `gives` is an ingredient, a find, something for the pack, air, or a way to somewhere else.
+- `scene` is how long everybody in the world can watch it. The page draws it.
+
+An `id` is saved with every player who had that moment. Never change one.
+
+## The browser's half
+
+The server decides everything. The page only draws, so a world may look like anything without a rule changing.
+
+`src/client/far.ts` builds the ground, the things, and the creatures near the player, and lets go of what is far. A world's own folder gives it a `Painter`, described in `src/client/worlds/painter.ts`:
+
+- `height` and `soil` for the ground, and `trail` for the color of a path
+- `light(now)` for the sun, sky, and haze
+- `models` with one entry for each kind of thing the server lists, standing at y = 0
+- `creatures`, `source`, `camp`, and `finishes`, if the plain ones will not do
+- `build(stage)` for anything else. What it returns runs for every frame
+
+A `Finish` is how native snakes look. It lies over a snake's own colors and never hides its pattern. Every snake keeps its rattle, and it can always be seen and heard.
+
+Three things to keep in mind:
+
+- `now.time` stands still for anyone who asked for less motion, so anything that sways should use it. `now.phase` and the dials go on, because they say what is true.
+- A page opens on a phone too. Share materials through `matte`, and keep what is near the player under about 150,000 triangles.
+- Color is never the only sign. The gauge says it in words, and in how the hiker breathes.
+
+## Going there and back
+
+`trip.rt` has the rules of a visit. A hiker carries two tanks, and can pack more. Running takes twice the air, and so does ground that is hot, cold, or foul, unless the pack has the answer. Within 10 meters of a camp or a ring the air is free, nothing bites, and a player can change form.
+
+- **Out of air:** you wake in the valley with the best of your finds. The rest lies where you fell, and can be fetched.
+- **Dropped connection:** the trip waits ten minutes, and nobody breathes meanwhile.
+- **Home through the ring:** everything carried is banked.
+
+`pack.rt` has what fits in a pack, medicines, tonics, and what players leave for each other.

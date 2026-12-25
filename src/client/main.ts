@@ -29,7 +29,9 @@ import { setupLegend } from "./legend.ts";
 import { setupGuide } from "./guide.ts";
 import { setupTalk } from "./talk.ts";
 import { setupPad } from "./pad.ts";
-import { directionArrow, updateCompass, drawMap, recordSurvey } from "./navigation.ts";
+import { directionArrow, updateCompass, drawMap, drawPlayer, recordSurvey } from "./navigation.ts";
+import { drawRealm, setupFar } from "./far-hud.ts";
+import { PAINTERS } from "./worlds/index.ts";
 import { localSnake, normalizeLook, LOOK_COLORS, LOOK_BODIES, LOOK_CLOTH, LOOK_HAIRS, LOOK_SKINS } from "../look.ts";
 
 /** The choosers `fillLookChoices` adds to the page. */
@@ -92,6 +94,7 @@ const failing = (message: string) => () => { throw new Error(message); };
 
 api("GET /config").then(async settings => {
   practice = settings.practice;
+  rings = settings.worlds;
   $("how-practice").hidden = !practice;
   $("practice").hidden = !practice;
   if (practice) {
@@ -113,6 +116,9 @@ api("GET /config").then(async settings => {
   $("sign").disabled = false;
 }).catch(() => showGateError("Could not load the trail. Refresh to retry."));
 
+/** The ways to other worlds are open. */
+let rings = false;
+const far = setupFar({send,audio,realm:()=>world?.realm() ?? null,item:id=>legend.item(id)});
 const legend = setupLegend({audio,playing:()=>!play.hidden});
 const lessons = setupGuide();
 const talk = setupTalk(send,(name,text)=>legend.toast("say",name,text));
@@ -270,6 +276,16 @@ $("claim-gem").onclick = () => claimFind("gem");
 $("map-btn").onclick = () => {
   if (!you) return;
   $("chart").hidden = false;
+  if (you.there) {
+    const realm = world!.realm();
+    if (!realm) return notice("The map is still being drawn");
+    const yaw = world!.yaw();
+    $("field-notes").hidden=true;
+    drawRealm($("chart"),realm,you,id=>far.reached.has(id) || legend.places().includes(id),(ctx,x,z)=>drawPlayer(ctx,x,z,yaw));
+    $("map-title").textContent=realm.name;
+    $("map-note").textContent="You’re the white arrow. The gold circle is the ring home. Air is where the green dots are.";
+    return $("map").showModal();
+  }
   drawMap($("chart"), you, world!.yaw(), surveyed, you.legend ? legend.landmarks() : [], view.omen ?? null);
   const mine = mineAt(you.x);
   if (mine) $("field-notes").hidden=true;
@@ -567,6 +583,7 @@ function returnToCamp(message?: string) {
   if (!practice) legend.refresh();
   loadCollection().catch(() => showGateError("Your snakes could not be loaded. Go back and continue again."));
   audio.quiet();
+  far.quiet();
   clearInterval(heartbeat);
   cancelAnimationFrame(frameId);
   running = false;
@@ -719,7 +736,7 @@ async function start() {
       // The trainer can send views faster than the ordinary heartbeat.
       // Keep checking the coil until the server confirms completion.
       const bonding=Boolean(you?.bond);
-      const refresh=you && (you.carrying || you.carriedBy || cabinZone(you) && !you.cellar || nearFishing(you) || mineAt(you.x) || you.kit?.cooking) && now-staminaAt>120;
+      const refresh=you && (you.carrying || you.carriedBy || cabinZone(you) && !you.cellar || nearFishing(you) || mineAt(you.x) || you.there || you.chance || you.kit?.cooking) && now-staminaAt>120;
       if (now>=ping || (you && !you.finished && !document.hidden && (bonding || refresh))) {
         send({type:"heartbeat"});
         ping=now+15000;
@@ -765,7 +782,7 @@ function hear(data: ToPlayer) {
     you = { id: data.id } as You;
     gate.hidden = true;
     play.hidden = false;
-    if (!world) world = createWorld(canvas);
+    if (!world) world = createWorld(canvas,audio,rings);
     you.role = role;
     setView("follow");
     if(data.cabinDrill) world.faceMine();
@@ -907,6 +924,13 @@ function applyView(data: View) {
   if (changed) takeForm(you);
   den.watch(you);
   talk.watch(you,data.hikers);
+  if (previous?.id===you.id && previous.there?.id!==you.there?.id) {
+    // Through the ring.
+    letGo();
+    routeTarget=null;
+    world.resetZoom();
+    setView("follow");
+  }
   if (Boolean(previous?.cellar)!==Boolean(you.cellar)) {
     letGo();
     routeTarget=null;
@@ -925,6 +949,8 @@ function applyView(data: View) {
   recordSurvey(surveyed,you);
   staminaAt = performance.now();
   view = data;
+  world.enter(you);
+  far.watch(you,view);
   const hiker = role === "hiker";
   const mine = mineAt(you.x);
   const entrance = entranceAt(you.x,you.z);
@@ -945,9 +971,9 @@ function applyView(data: View) {
   showPlaying(data.playing,you.finished);
   $("ladders").hidden=!you.cellar;
   $("stamina").hidden=!hiker || Boolean(you.cellar);
-  $("progress").parentElement!.hidden=Boolean(you.cellar);
+  $("progress").parentElement!.hidden=Boolean(you.cellar || you.there);
   for(const id of ["guide","views","map-btn","hint"] as const) $(id).hidden=Boolean(you.cellar);
-  $("objective").textContent = you.cellar ? "Basement · Choose an exit" : mine ? mine.name+(you.drill ? " · Practice" : "") : you.drill ? "Practice" : hiker ? "East crossing" : "Western diamondback";
+  $("objective").textContent = you.cellar ? "Basement · Choose an exit" : mine ? mine.name+(you.drill ? " · Practice" : "") : you.there ? world.realm()?.name ?? "Somewhere else" : you.drill ? "Practice" : hiker ? "East crossing" : "Western diamondback";
   if (hiker) $("stats-row").textContent = `${you.bites}/3 bites　 ${you.score} pts　 ${you.total} total`;
   $("honors").hidden=!you.honors?.length;
   if (you.honors?.length) {
@@ -1129,7 +1155,7 @@ function fieldAction(you: You, world: World, now: number) {
     if (practice && view.trainer?.mode==="fish" && view.trainer.bites<3) return "Rowan is fishing · Swim to the red float";
     return;
   }
-  if (!kit) return;
+  if (!kit || you.there) return;
   const fed=Math.ceil((kit.fedUntil-now)/1000);
   if (kit.tools) {
     $("kit").hidden=false;
@@ -1233,16 +1259,17 @@ function guide(you: You, world: World) {
     const stats=you.score+" pts　 "+you.stance+"　 "+status;
     if ($("stats-row").textContent!==stats) $("stats-row").textContent=stats;
   }
-  let meters = snake ? (you.water || "On land") : updateCompass(you, world.yaw());
+  let meters = you.there ? far.meters(you,world.yaw()) : snake ? (you.water || "On land") : updateCompass(you, world.yaw());
   if (snake && view.signal && !you.bond) {
     const arrow=directionArrow(view.signal.sector*Math.PI/4-world.yaw());
     meters=arrow+(view.signal.fresh ? " Fresh vibrations" : " Newborn scent");
   }
   if (you.cellar) meters="From "+cabinName(you.cellar.home)+" · 1 west, 2 east";
   legend.hud(you,view,world.yaw());
+  far.tick(you);
   lessons.watch(you);
-  audio.ambience(you,mine || you.cellar ? 0 : 20);
-  const here = you.finished || you.cellar ? "camp" : mine ? "mine" : isNight(view.sky) ? "night" : "day";
+  audio.ambience(you,mine || you.cellar || you.there ? 0 : 20);
+  const here = you.finished || you.cellar ? "camp" : you.there ? PAINTERS[you.there.id]?.music ?? "mine" : mine ? "mine" : isNight(view.sky) ? "night" : "day";
   audio.place(here);
   showPlace(here);
   if (mine) {
@@ -1269,6 +1296,11 @@ function guide(you: You, world: World) {
   $("protection").hidden=!safe;
   $("protection").textContent=safe;
   const contextual=fieldAction(you,world,now);
+  if (you.there && now>=messageUntil) {
+    const text=you.there.haven ? "Nothing bites here · Free air" : view.snakes.some(one=>one.rattled) ? "A rattle nearby" : "";
+    if (statusEl.textContent!==text) statusEl.textContent=text;
+    return;
+  }
   if (contextual && (you.line || you.latched || you.bond || now>=messageUntil)) {
     if (statusEl.textContent!==contextual) statusEl.textContent=contextual;
     return;

@@ -6,6 +6,7 @@
 use super::mines::{ground, way_in, way_out, Shaft, Survey};
 use super::{Link, Walls, World};
 use crate::game::legend::SKY_MS;
+use crate::game::moments::{moment, Gives, Kind, Moment, When};
 use crate::game::util::Pt;
 
 /// The entrance in the valley, and the foot of the ladder below.
@@ -23,7 +24,39 @@ pub static WORLD: World = World {
     links: &[way_out(FOOT, TOP)],
     rings: &[],
     year: SKY_MS,
-    moments: &[],
+    moments: &[
+        Moment {
+            act: "Take the lamp",
+            when: &[When::Hiker],
+            says: "A brass lamp behind the pump. You shake it, out of habit. It lights.",
+            hint: "Look behind the machine in the Pump house.",
+            gives: Gives::Item("lamp"),
+            ..moment("lamp", Kind::Trace, Pt { x: ORIGIN + 49.0, z: 93.6 })
+        },
+        Moment {
+            range: 5.0,
+            hold: 6.0,
+            when: &[When::Unlit],
+            says: "With the torch out, faint arrows glow on the wall. Somebody else was lost here. The arrows go round in a circle.",
+            ..moment("arrows", Kind::Secret, Pt { x: ORIGIN + 63.0, z: -28.0 })
+        },
+        Moment {
+            range: 6.0,
+            hold: 8.0,
+            when: &[When::Unlit],
+            says: "In the dark there is a hum, very even, and a breath of cool, clean air. It does not smell like a mine at all.",
+            ..moment("hum", Kind::Secret, Pt { x: ORIGIN + 70.0, z: -77.0 })
+        },
+        Moment {
+            act: "Take the one that hums",
+            range: 4.0,
+            hold: 4.0,
+            when: &[When::Hiker],
+            says: "They all shine. Only one hums. You hum back, and it comes away in your hand.",
+            gives: Gives::Ingredient("crystal"),
+            ..moment("crystal", Kind::Growing, Pt { x: ORIGIN + 16.1, z: 38.6 })
+        },
+    ],
     far: None,
 };
 

@@ -106,10 +106,12 @@ struct Settings {
     env: &'static str,
     /// One machine alone, with no API.
     practice: bool,
+    /// The stone rings are open.
+    worlds: bool,
 }
 
 fn config(State(app): State<App>) -> Json<Settings> {
-    Json(Settings { env: app.world.config.name, practice: app.world.config.practice })
+    Json(Settings { env: app.world.config.name, practice: app.world.config.practice, worlds: app.world.config.worlds })
 }
 
 // ---- Looks and the role screen ----
