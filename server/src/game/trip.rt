@@ -175,6 +175,13 @@ impl Player {
         if site.air(at, None) == Air::Clear {
             return 0.0;
         }
+        self.walk_home(at)
+    }
+
+    /// The same, also from where the air is good, if there is worse between
+    /// there and the camp.
+    pub fn walk_home(&self, at: Pt) -> f64 {
+        let Some(site) = of(at).site() else { return 0.0 };
         let kit = self.kit();
         // From a ledge it begins at the foot, and with getting there.
         let ledge = self.shelf().or(self.climbs());
@@ -526,24 +533,40 @@ impl Game {
     /// they were away too long.
     pub fn resume_trip(&mut self, key: Key) {
         let now = self.now;
-        let Some(player) = self.player(key).filter(|player| player.hiker() && !player.drill) else { return };
+        let Some(player) = self.player(key).filter(|player| !player.drill) else { return };
+        let hiker = player.hiker();
         let (saved, watched) = (format!("trip:{}", player.account), format!("watch:{}", player.account));
         let Some(kept) = self.store.get::<Option<Kept>>(&saved).flatten() else { return };
+        // It waits for the hiker as long as it can. After that it is settled,
+        // also for a snake, whose own next trip would take its place.
+        let late = self.too_late(&kept);
+        if !hiker && !late {
+            return;
+        }
         self.store.put(&saved, &None::<Kept>);
         let beside = self.store.get::<Option<KeptWatch>>(&watched).flatten().filter(|beside| beside.since == kept.since);
         self.store.put(&watched, &None::<KeptWatch>);
         let crawler = self.forget_left(key, kept.since);
         let at = pt(kept.x, kept.z);
         let Some(player) = self.player_mut(key) else { return };
+        if !hiker {
+            player.trade_places();
+        }
         player.run.satchel = kept.finds.iter().filter_map(|id| find_by(id)).collect();
         player.run.nerve = kept.nerve;
-        if self.too_late(&kept) {
+        if late {
             self.fall(key, at);
             // What they had found as a snake is not at the hiker's feet.
             if let Some(player) = self.player_mut(key) {
                 player.run.satchel = crawler;
             }
             self.spill(key, "Left on the trail");
+            if !hiker {
+                if let Some(player) = self.player_mut(key) {
+                    player.trade_places();
+                }
+                return self.recount(key, "Your hiker is home", "Your hiker was away for a while, and somebody carried them home. The best of what they found is safe.", "");
+            }
             return self.recount(key, "You wake in the valley", "You were away for a while, and somebody carried you home. The best of what you found is safe.", "");
         }
         self.go_on(key, kept, beside);

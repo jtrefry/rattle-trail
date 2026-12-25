@@ -725,7 +725,9 @@ impl Game {
         }
         match (stopped, left) {
             (Some(row), _) => self.unpause(key, row),
-            (None, Some(row)) => self.go_on_with(key, row),
+            (None, Some(row)) => {
+                self.go_on_with(key, row, false);
+            }
             (None, None) => self.resume_trip(key),
         }
         self.give_thanks(key);

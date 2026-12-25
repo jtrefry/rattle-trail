@@ -19,6 +19,7 @@ use super::ground::water_mode;
 use super::health::Dosed;
 use super::pack::stow;
 use super::state::{Game, Key, Player, Species};
+use super::longest::Watch;
 use super::trip::{arrival, Kept, KeptWatch};
 use super::util::pt;
 use super::worlds::of;
@@ -81,6 +82,8 @@ pub struct Paused {
     leaf: bool,
     /// In the air, on a creature, or held up by a scene.
     carried: bool,
+    /// Which snake they were.
+    who: Option<String>,
     camping: Camping,
     furthest: f64,
     crawled: f64,
@@ -124,6 +127,7 @@ impl Player {
             lamp: self.gear.lamp,
             sunshade: self.gear.open,
             leaf: self.leaf,
+            who: self.snake.as_ref().map(|snake| snake.id.clone()),
             carried: self.airborne() || self.along.is_some() || self.held_up.is_some(),
             camping: Camping {
                 cuts: self.kit.cuts,
@@ -243,13 +247,42 @@ impl Game {
         if at < self.paused.len() { Some(self.paused.remove(at)) } else { None }
     }
 
+    /// Forms change at a camp or a ring only. So whoever comes back in
+    /// another one starts at the camp. If it was their hiker who was out,
+    /// `walks`, they get there with the air they had, or run out of it on the
+    /// way like anybody: a snake needs none, and is no way out of trouble.
+    fn start_at_camp(&mut self, key: Key, walks: bool) {
+        let now = self.now;
+        let Some(player) = self.player_mut(key) else { return };
+        let at = player.b.at;
+        let Some(camp) = arrival(of(at), "") else { return };
+        let short = walks && player.trip.as_ref().map_or(false, |trip| trip.air < player.walk_home(at));
+        player.arrive(camp, now);
+        player.leaf = false;
+        if let Some(trip) = player.trip.as_mut() {
+            // This was no walk, so it does not count for the board.
+            trip.watch = Watch::new(true);
+        }
+        if !short {
+            return self.notice(key, "Forms change at a camp, so you start at this one. What you found is with you");
+        }
+        let found = !player.away.satchel.is_empty();
+        player.trade_places();
+        self.fall(key, at);
+        if let Some(player) = self.player_mut(key) {
+            player.trade_places();
+        }
+        let rest = if found { " The best of what they found is safe. The rest lies where they stood." } else { "" };
+        self.recount(key, "Your hiker ran out of air", &format!("There was not enough for the way back, and somebody carried them to camp.{rest}"), "");
+    }
+
     /// Whoever was carried somewhere never chose to walk home from there, so
     /// they have the air to do it, or are home already. Not for a dropped
     /// connection, or a reload would be as good as a tank.
     fn set_down(&mut self, key: Key) {
         let now = self.now;
-        let Some(player) = self.player_mut(key).filter(|player| player.hiker()) else { return };
-        let need = player.way_home(player.b.at) + TO_LOOK_AROUND;
+        let Some(player) = self.player_mut(key) else { return };
+        let need = player.walk_home(player.b.at) + TO_LOOK_AROUND;
         let camp = arrival(of(player.b.at), "");
         let Some(trip) = player.trip.as_mut() else { return };
         if need <= trip.most {
@@ -261,7 +294,7 @@ impl Game {
 
     /// Go on as if the server had never stopped. Whoever comes back to the
     /// valley in their other form starts where that form starts, with all they
-    /// had. On a far world both walk the same ground.
+    /// had.
     pub fn unpause(&mut self, key: Key, row: Paused) {
         let (now, open) = (self.now, self.rings_open);
         let Some(player) = self.player_mut(key) else { return };
@@ -272,23 +305,25 @@ impl Game {
             player.take_back(&row, now);
             return self.notice(key, "The trail stopped while you were out. What you carried is still yours");
         }
-        let carried = row.carried;
-        self.go_on_with(key, row);
-        if carried {
-            self.set_down(key);
+        if self.go_on_with(key, row, true) {
+            self.notice(key, "The trail stopped for a moment. You are where you were, with everything you had");
         }
-        self.notice(key, "The trail stopped for a moment. You are where you were, with everything you had");
     }
 
     /// Put somebody back where they were, just as they were: also what bit
     /// them, and what a medicine or a tonic does. Nobody gets well by going.
-    pub fn go_on_with(&mut self, key: Key, row: Paused) {
+    /// `stopped` if it was the server that went. False if they had to start at
+    /// the camp instead.
+    pub fn go_on_with(&mut self, key: Key, row: Paused, stopped: bool) -> bool {
         let now = self.now;
-        let Some(player) = self.player_mut(key) else { return };
+        let Some(player) = self.player_mut(key) else { return false };
+        let who = player.snake.as_ref().map(|snake| snake.id.clone());
+        let changed = row.snake == player.hiker() || (row.who.is_some() && row.who != who);
+        let set_down = stopped && row.carried && !row.snake;
         player.take_back(&row, now);
         let (lamp, sunshade, leaf) = (row.lamp, row.sunshade, row.leaf);
         self.go_on(key, row.trip, row.watch);
-        let Some(player) = self.player_mut(key) else { return };
+        let Some(player) = self.player_mut(key) else { return false };
         player.health.dose_again(&row.dosed, now);
         player.gear.lamp = lamp;
         player.gear.open = sunshade;
@@ -296,6 +331,15 @@ impl Game {
         if let Some(trip) = player.trip.as_mut() {
             trip.empty_again(&row.emptied);
         }
+        let at = player.b.at;
+        let far = of(at).far.is_some();
+        let camp = changed && far && !of(at).haven(at);
+        if camp {
+            self.start_at_camp(key, !row.snake && !set_down);
+        } else if set_down {
+            self.set_down(key);
+        }
+        let Some(player) = self.player_mut(key) else { return false };
         // A hatchling stays near wherever it is.
         let at = player.b.at;
         if player.newborn() {
@@ -304,6 +348,7 @@ impl Game {
             }
         }
         player.b.water = water_mode(at);
+        !camp
     }
 
     /// Keep the trip of somebody who drops out of a far world. The last
@@ -470,6 +515,105 @@ mod tests {
         }
     }
 
+    /// Ann as this form, a long way out on this world, with this much air.
+    fn out(world: &str, role: Role, air: f64) -> Game {
+        let world = named(world).unwrap();
+        let camp = world.far.unwrap().camp;
+        let mut game = laden();
+        let now = game.now;
+        let hiker = matches!(role, Role::Hiker);
+        let player = game.player_mut(1).unwrap();
+        player.b.at = [260.0, 90.0, 60.0]
+            .iter()
+            .map(|away| pt(camp.x + away, camp.z))
+            .find(|at| of(*at).id == world.id)
+            .map(|at| footing(world, at, role, now))
+            .unwrap();
+        player.trip.as_mut().unwrap().air = air;
+        if !hiker {
+            player.trade_places();
+            player.role = role;
+            player.snake = Some(crate::game::snake::SnakeInfo::local());
+        }
+        game
+    }
+
+    #[test]
+    fn another_form_starts_at_the_camp_and_gains_nothing() {
+        for world in WORLDS.iter().filter(|world| world.far.is_some()) {
+            let camp = arrival(world, "").unwrap();
+            for stopped in [true, false] {
+                let back = |mut game: Game, role: &str| {
+                    if stopped {
+                        game = stop(game, 1.0);
+                    } else {
+                        game.leave(1);
+                        game.now += 60_000.0;
+                    }
+                    join(&mut game, 1, "Ann", role);
+                    game
+                };
+                // The same form is where it was.
+                for role in ["hiker", "snake"] {
+                    let game = out(world.id, if role == "snake" { Role::Snake } else { Role::Hiker }, 400.0);
+                    let place = at(&game, 1);
+                    assert!(dist(place, camp) > 50.0);
+                    assert!(dist(at(&back(game, role), 1), place) < 1.0, "{} {role}", world.id);
+                }
+                // Where one may change form, one may come back in another.
+                if world.haven(at(&out(world.id, Role::Hiker, 400.0), 1)) {
+                    continue;
+                }
+                // A snake cannot take a hiker out there.
+                let game = back(out(world.id, Role::Snake, 400.0), "hiker");
+                let player = game.player(1).unwrap();
+                assert_eq!((player.b.at, player.run.satchel.len(), player.away.satchel.len()), (camp, 2, 1), "{}", world.id);
+                assert!(!told(&game, 1, "You are where you were") && told(&game, 1, "Forms change at a camp"));
+                // A hiker with the air for it is as good as home.
+                let game = back(out(world.id, Role::Hiker, 9000.0), "snake");
+                let player = game.player(1).unwrap();
+                assert_eq!((player.b.at, player.away.satchel.len(), player.run.satchel.len()), (camp, 2, 1), "{}", world.id);
+                assert_eq!(player.foot.bites, 2);
+                // Without it, they ran out. Nothing is gone, and nothing is won.
+                let game = out(world.id, Role::Hiker, 1.0);
+                let place = at(&game, 1);
+                let need = game.player(1).unwrap().walk_home(place);
+                assert!(need > 1.0 && need.is_finite(), "{}: {need}", world.id);
+                let mut game = back(game, "snake");
+                let player = game.player(1).unwrap();
+                assert_eq!((player.b.at, player.away.satchel.len(), player.run.satchel.len()), (camp, 0, 1), "{}", world.id);
+                assert!(told(&game, 1, "Your hiker ran out of air"));
+                let fallen = game.profile("Ann").fallen.unwrap();
+                assert!(dist(pt(fallen.x, fallen.z), place) < 2.0 && !fallen.finds.is_empty());
+            }
+        }
+    }
+
+    #[test]
+    fn another_snake_is_another_form() {
+        let mut game = out("gray", Role::Snake, 400.0);
+        let mine: Value = json::from_str(r#"{"id":"s1","bornAt":1000,"palette":"rust","pattern":"striped"}"#).unwrap();
+        game.player_mut(1).unwrap().snake = Some(crate::game::snake::SnakeInfo::new(mine));
+        game.leave(1);
+        join(&mut game, 1, "Ann", "snake");
+        assert!(dist(at(&game, 1), named("gray").unwrap().far.unwrap().camp) < 3.0);
+        assert_eq!(game.player(1).unwrap().run.satchel.len(), 1);
+    }
+
+    #[test]
+    fn a_trip_that_waited_too_long_is_settled_whoever_comes_back() {
+        let mut game = out("gray", Role::Hiker, 400.0);
+        game.leave(1);
+        game.now += 11.0 * 60_000.0;
+        join(&mut game, 1, "Ann", "snake");
+        assert!(of(at(&game, 1)).far.is_none(), "{:?}", at(&game, 1));
+        let said: Vec<String> = game.outbox.iter().map(|one| format!("{one:?}").chars().take(160).collect()).collect();
+        assert!(told(&game, 1, "Your hiker was away for a while"), "{said:?}");
+        let kept = game.profile("Ann");
+        assert!(kept.finds.values().sum::<f64>() + kept.fallen.map_or(0.0, |fallen| fallen.finds.len() as f64) >= 2.0);
+        assert!(game.player(1).unwrap().away.satchel.is_empty());
+    }
+
     #[test]
     fn a_run_through_the_valley_ends_with_its_connection_and_the_next_begins_well() {
         let mut game = laden();
@@ -543,10 +687,10 @@ mod tests {
         same(&all_of(&game, 1), &was);
         assert_eq!(at(&game, 1), place);
         assert!(!game.player(1).unwrap().hiker());
-        // Whoever would rather be a hiker now is one there, with everything.
+        // Whoever would rather be a hiker now is one at the camp, with everything.
         let mut game = stop(game, 3.0);
         join(&mut game, 1, "Ann", "hiker");
-        assert_eq!(at(&game, 1), place);
+        assert_eq!(at(&game, 1), arrival(of(place), "").unwrap());
         let player = game.player(1).unwrap();
         assert_eq!((player.run.satchel.len(), player.away.satchel.len(), player.score), (2, 1, 120.0));
         assert!(player.trip.is_some() && player.run.packed("wrap"));
@@ -610,7 +754,7 @@ mod tests {
         let game = stands(game, near.max(far), what);
         let player = game.player(1).unwrap();
         let home = dist(player.b.at, camp) < 12.0;
-        assert!(home || player.trip.as_ref().unwrap().air > player.way_home(player.b.at) + 10.0, "{what}: too little air");
+        assert!(home || player.trip.as_ref().unwrap().air > player.walk_home(player.b.at) + 10.0, "{what}: too little air");
     }
 
     /// Ann, with a rope, at a place on another world.

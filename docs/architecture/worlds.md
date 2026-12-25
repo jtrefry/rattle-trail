@@ -413,6 +413,7 @@ A practice server can start at any moment of any world's year, with `TRAIL_AT="v
 
 - **Out of air:** you wake in the valley with the best of your finds. The rest lies where you fell, and can be fetched.
 - **Dropped connection:** the trip waits ten minutes, and nobody breathes meanwhile. The bites, the troubles, and what a medicine is doing wait with it, for a hiker and for a snake.
+- **Coming back in another form:** forms change at a camp or a ring only, so it starts at the camp of that world, with what is theirs. If the hiker was the one who was out, they need the air for the way back. Without it they ran out, as anybody would, and the rest of their finds lies where they stood.
 - **Home through the ring:** everything carried is banked.
 
 `pack.rt` has what fits in a pack, medicines, tonics, and what players leave for each other.
