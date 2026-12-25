@@ -63,4 +63,4 @@ footer { max-width:1120px; margin:0 auto; padding:0 1.25rem 3rem; color:#c9c1a5;
 @media (max-width:400px) { nav { gap:.8rem } .trail { font-size:1.1rem } .play { padding:.5rem .8rem } }
 @media print { body { background:none } header,footer,.invite { display:none } .paper { box-shadow:none } }
 /* A creature that nobody has taken a picture of yet. */
-article>div:only-child { max-width:38em } .prints a strong:first-child { margin-top:.3rem }
+article>div:only-child { max-width:38em } .prints a i { display:grid; place-items:center; aspect-ratio:4/3; padding:1rem; background:#2b231712; color:#5c4f3a; font-size:1rem; text-align:center }

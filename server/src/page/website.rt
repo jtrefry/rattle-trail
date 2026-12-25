@@ -190,6 +190,9 @@ fn prints(page: &mut Html, cards: &[Card], wide: bool, empty: usize) {
             list.element("li", &[], |item| {
                 item.element("a", &[("href", &card.path)], |link| {
                     picture(link, card, wide, if wide { "(min-width: 760px) 460px, 92vw" } else { "(min-width: 760px) 300px, 46vw" }, false);
+                    if card.picture.is_empty() {
+                        link.element_text("i", &[], "The picture did not come out");
+                    }
                     link.element_text("strong", &[], card.name);
                     link.element_text("span", &[], card.line);
                 });
@@ -233,7 +236,7 @@ pub fn front(site: &Site, front: &Front) -> Html {
             if front.more {
                 invite(paper, "Somebody has to go first", "A world gets its page when a hiker has stood on it. The other pages are blank, and waiting.");
             } else {
-                invite(paper, "Somebody walked to all of these", "Not one of these pages was written at home. It is your turn, and the snakes have been told.");
+                invite(paper, "Somebody walked to all of these", "Every page here was a walk first. It is your turn now, and the snakes have been told.");
             }
         });
     })

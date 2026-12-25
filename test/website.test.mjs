@@ -3,7 +3,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { SHOTS } from "../tools/pictures/shots.mjs";
+import { NOT_YET, SHOTS } from "../tools/pictures/shots.mjs";
 
 const at=path=>new URL("../"+path,import.meta.url);
 // The last world has no page, and the regular of each world is only met in person.
@@ -14,6 +14,13 @@ test("every world and everybody on it has a place for the camera",()=>{
   const wanted=worlds.flatMap(world=>[world,...lives(world).map(life=>`${world}-${life}`)]).sort();
   assert.ok(wanted.length>60);
   assert.deepEqual(SHOTS.map(shot=>shot.name).sort(),wanted);
+});
+
+test("whoever waits for a better model has no picture",()=>{
+  for (const [name,why] of Object.entries(NOT_YET)) {
+    assert.ok(SHOTS.some(shot=>shot.name===name) && why,name);
+    assert.ok(!existsSync(at(`public/journal/${name}.webp`)) && !existsSync(at(`public/journal/${name}-small.webp`)),name+" has a picture. If it is a good one, take the name off NOT_YET");
+  }
 });
 
 test("every world has its picture, and the pictures are quick to load",()=>{

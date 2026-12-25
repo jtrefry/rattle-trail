@@ -12,7 +12,7 @@ const WORLDS=[
   // Somebody is on the trail first.
   {world:"valley",sky:.3,look:[-22.6,14.6,.55],eye:[-20,15.7,.5],lens:42,wait:7000,hikers:[[-4.9,-1.2,108]],
     snakes:[{x:.2,z:-.42,facingX:1,facingZ:.05,stage:"adult",rattleCount:10}]},
-  {world:"vesper",phase:.02,eye:at("vesper",-15,-3,1.9),look:at("vesper",-60,-15,4.5),lens:44,hikers:[[36,8.5,275]]},
+  {world:"vesper",phase:.02,eye:at("vesper",-15,-3,1.9),look:at("vesper",-60,-15,4.5),lens:44,hikers:[[36,10,275]]},
   {world:"plume",phase:.3,eye:at("plume",0,-9,1.7),look:at("plume",4,-40,3.4),lens:46,hikers:[[-2,20,10]]},
   {world:"thaw",phase:.25,eye:at("thaw",-3.5,-9,1.7),look:at("thaw",-40,-30,4),lens:46,hikers:[[28,14,300]]},
   {world:"umbra",phase:.6,eye:at("umbra",4,-9,1.7),look:at("umbra",40,-18,5.5),lens:46,hikers:[[-28,7,76]]},
@@ -41,7 +41,7 @@ const LIVES=[
   {name:"valley-pine",world:"valley",look:[-24,14,7],eye:[-33,11,1.2],lens:62,sky:.42},
   {name:"valley-thunder",world:"valley",look:[-15,30,2],eye:[-14.6,18,1.5],lens:52,legend:"thunder",sky:.56,wait:6000},
   {name:"valley-stag",world:"valley",look:[-15,28,1.6],eye:[-14.4,21.5,1.4],lens:46,legend:"stag",sky:.8,wait:6000},
-  {name:"valley-bee",world:"valley",look:[12,15.3,.8],eye:[13.6,13.6,1.2],lens:40,sky:.42},
+  {name:"valley-bee",world:"valley",look:[12,14.2,.5],eye:[12.55,15.75,1.2],lens:36,sky:.42},
 
   life("vesper-pacer","pacer",{away:15,up:1.7,aim:2.6,from:70,lens:40}),
   life("vesper-ember","embers",{away:10,up:1.5,aim:1.5,from:250,lens:40}),
@@ -106,3 +106,16 @@ const LIVES=[
 ];
 
 export const SHOTS=[...WORLDS,...LIVES];
+
+/**
+ * Whoever has no picture yet, and why. A page looks better with none than with
+ * a poor one. Once the model is better, take the picture, look at it, and take
+ * the name off this list.
+ */
+export const NOT_YET={
+  "plume-pod":"three plain balls on sticks",
+  "plume-leaf":"it hangs over the ground, with its shadow somewhere else",
+  "plume-old-garden":"a pile of green discs, and a stack of beads for a rattle",
+  "thaw-old-air":"a smooth blue ball",
+  "umbra-lamplighter":"plain balls on sticks",
+};

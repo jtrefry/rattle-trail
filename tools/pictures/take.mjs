@@ -8,7 +8,8 @@
 // It starts a practice server of its own with fresh data, plays through the
 // practice ring to each world, and puts a camera there. shots.mjs says where.
 // Names are those in shots.mjs: `vesper` is the wide one, and `vesper-` is
-// everybody who lives there. Without a name it takes all of them. The server
+// everybody who lives there. Without a name it takes all of them, but not who
+// is in NOT_YET: ask for those by name, and look hard at what comes. The server
 // has to be built: `cd server && bazel build //:trail_server_unproved`.
 import {spawn} from "node:child_process";
 import {cpSync,mkdirSync,mkdtempSync,rmSync,writeFileSync} from "node:fs";
@@ -18,7 +19,7 @@ import {fileURLToPath} from "node:url";
 import {build} from "esbuild";
 import {ourSnake} from "../../build.mjs";
 import {openPage} from "../chrome.mjs";
-import {SHOTS} from "./shots.mjs";
+import {NOT_YET,SHOTS} from "./shots.mjs";
 
 const here=path=>fileURLToPath(new URL(path,import.meta.url));
 const OUT=process.env.OUT || here("../../public/journal"), SERVER=process.env.SERVER || here("../../server/bazel-bin/trail_server_unproved");
@@ -26,7 +27,7 @@ const OUT=process.env.OUT || here("../../public/journal"), SERVER=process.env.SE
 const SIZES={world:[1600,900,[1600,800]],life:[960,720,[960,480]]}, QUALITY=.75;
 
 const wanted=process.argv.slice(2);
-const chosen=SHOTS.filter(shot=>!wanted.length || wanted.some(name=>name.endsWith("-") ? shot.name.startsWith(name) : shot.name===name));
+const chosen=SHOTS.filter(shot=>wanted.includes(shot.name) || !(shot.name in NOT_YET) && (!wanted.length || wanted.some(name=>name.endsWith("-") ? shot.name.startsWith(name) : shot.name===name)));
 if (!chosen.length) throw new Error("no such picture");
 
 const nap=ms=>new Promise(resolve=>setTimeout(resolve,ms));
