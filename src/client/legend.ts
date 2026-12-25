@@ -6,6 +6,7 @@
 import { findPicture } from "./finds.ts";
 import { wobbly } from "./handwriting.ts";
 import { directionArrow } from "./navigation.ts";
+import { longestBoards } from "./longest.ts";
 import type { createAudio } from "./audio.ts";
 import { api } from "./api.ts";
 import type { CampAct, Contract, Entry, EntryKind, Found, Legend, Omen, Packable, Renowned, ToPlayer, View, You } from "./api.ts";
@@ -376,6 +377,7 @@ export function setupLegend({audio,book,playing}: {audio: Audio, book: Book, pla
     {id:"crafts",title:"Crafts",about:data.points>0 ? data.points+" to spend" : "One for each rank",words:pages.craft},
     {id:"feats",title:"Feats",about:"What you do again and again",words:pages.feats},
     {id:"ranks",title:"Ranks",about:data.title+", rank "+data.rank,words:pages.legends},
+    ...(data.longest?.length ? [{id:"longest",title:"Longest time out",about:"On two tanks, and home again",words:()=>longestBoards(data.longest!)}] : []),
   ]));
   async function open() {
     book.open();

@@ -63,7 +63,7 @@ pub fn journal_json(profile: &Profile, far: bool) -> String {
     let pages: Vec<String> = WORLDS
         .iter()
         .filter(|world| !world.moments.is_empty())
-        .filter(|world| world.far.is_none() || (far && profile.visits.contains_key(world.id)))
+        .filter(|world| world.far.is_none() || (far && profile.has_seen(world.id)))
         .map(|world| page(world, profile))
         .collect();
     array(&pages)

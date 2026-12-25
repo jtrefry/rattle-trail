@@ -1,0 +1,70 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+// The buttons beside a ring: where it leads, how many people are there, and
+// tying on to a guide. The first nine stones have the keys 1 to 9.
+import type { ToTrail, You } from "./api.ts";
+import { $ } from "./dom.ts";
+
+interface Tools {
+  send(message: ToTrail): void;
+  /** Ask for a world before anybody is in it. */
+  expect(world: string): void;
+}
+
+const people=(many: number)=>many ? many+(many===1 ? " person " : " people ") : "nobody ";
+
+export function setupDoors({send,expect}: Tools) {
+  function button(words: string,note: string,key: string,name: string,act: () => void) {
+    const node=document.createElement("button");
+    node.type="button";
+    node.className=name;
+    node.onclick=act;
+    node.append(Object.assign(document.createElement("span"),{textContent:words}));
+    if (note) node.append(Object.assign(document.createElement("small"),{textContent:note}));
+    if (key) node.append(Object.assign(document.createElement("kbd"),{textContent:key}));
+    return node;
+  }
+  const say=(text: string)=>Object.assign(document.createElement("p"),{textContent:text});
+  const untie=()=>button("Untie","","","untie",()=>send({type:"tie",whom:""}));
+
+  function stones(doors: NonNullable<You["ring"]>,friend: string) {
+    // With many ways to go, the words that they share stand above them once.
+    const many=doors.length>3;
+    const row=doors.map(({to,name,open,here},i)=>{
+      const home=to==="valley", way=many ? name : home ? "Go home to the valley" : "Step through to "+name;
+      const stone=button(open ? way : "A cold stone",people(here)+(open ? "there now" : "on the other side"),i<9 ? String(i+1) : "","stone"+(open ? " open" : ""),
+        ()=>{ expect(to); send({type:"ring",to}); });
+      stone.classList.toggle("lively",here>0);
+      // Whoever is about to go there needs it drawn.
+      stone.onpointerenter=stone.onfocus=()=>{ if (open) expect(to); };
+      return stone;
+    });
+    const above=friend ? "Step through with "+friend+" to" : many ? "Step through to" : "";
+    return above ? [say(above),...row] : row;
+  }
+
+  /** Tying on to a guide, or being one, and the stones. */
+  function choices({company,ring}: You) {
+    const doors=ring ?? [];
+    // Out on a far world there is nothing to tie on to.
+    if (!company || company.at) return stones(doors,"");
+    const {id,name,part,tied}=company;
+    if (part==="guide") return tied ? [say(name+" picks the stone, and you both go"),untie()] :
+      [button("Go along with "+name,name+" has been to the end, and can take you through","F","along",()=>send({type:"tie",whom:id})),...stones(doors,"")];
+    return tied ? [...stones(doors,name),untie()] : [say("If "+name+" ties on to you, you are the guide"),...stones(doors,"")];
+  }
+
+  /** Draw what this player can do at the ring. */
+  return (you: You)=>{
+    const box=$("doors"), doors=you.role==="hiker" ? you.ring ?? [] : [], key=JSON.stringify([doors,you.company?.at ? null : you.company]);
+    box.hidden=!doors.length;
+    if (box.dataset.key===key) return;
+    box.dataset.key=key;
+    const focus=[...box.querySelectorAll("button")].indexOf(document.activeElement as HTMLButtonElement);
+    box.classList.toggle("many",doors.length>3);
+    box.replaceChildren(...choices(you));
+    // The number of people changes under somebody's finger, or their tab key.
+    if (focus>=0) box.querySelectorAll("button")[focus]?.focus();
+  };
+}

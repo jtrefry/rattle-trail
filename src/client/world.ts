@@ -47,6 +47,7 @@ import { carryHead, closeUp, jolt, latched, leapHeight, openMouth } from "./lung
 import type { Leap } from "./lunge.ts";
 import { trailTime } from "./clock.ts";
 import { climber } from "./height.ts";
+import { drawRopes } from "./rope.ts";
 import type { SnakePose } from "./snake.ts";
 
 /** What is drawn: the player, and what they see. */
@@ -883,6 +884,9 @@ function syncActors(scene: THREE.Scene, actors: Actors, avatars: Avatars, clips:
       actors.delete(id);
     }
   }
+  const company=state.you.company, tied=(state.view.hikers || []).filter(hiker=>hiker.tied).map(({id,tied})=>[id,tied!]);
+  if (company?.tied && company.part==="guide") tied.push([state.you.id,company.id]);
+  drawRopes(scene,tied.map(([guest,guide])=>[actors.get(guest!)?.group,actors.get(guide!)?.group]));
   placeTracks(scene, actors, state.view.tracks || [], groundHeight);
   placeDangers(scene, actors, state.view.snakes || []);
   placeUnclaimed(scene, actors, state.view.newborns || [],dt,frame,camera,CLAIM[state.you?.role==="snake" ? "snake" : "hiker"]);

@@ -178,3 +178,16 @@ A practice server can start at any moment of any world's year, with `TRAIL_AT="v
 - **Home through the ring:** everything carried is banked.
 
 `pack.rt` has what fits in a pack, medicines, tonics, and what players leave for each other.
+
+## Players together
+
+**Guides and guests** are in `guests.rt`. Somebody who has been to the end can take one new hiker through any ring but the last.
+
+- The guest ties on (F, or the button), because nobody goes anywhere that they did not ask to go. The guide picks the stone. Walking 4 meters apart unties them.
+- A guest gets home as everybody does, but no way back. Their visit counts under `guested` and not under `visits`, so no shortcut opens, and there is no pay for first steps. They cannot take a tonic's ingredient from there.
+- The last ring refuses a guest, even one with the vial in hand. The rope comes back empty.
+- Both are paid when the guest is home after a minute of real walking, and the guide is still playing. The most for one day is five times each, and twice for the same two people. Two tabs of one account cannot tie on to each other.
+
+**How many are there:** each stone shows how many people are on its world. A person in two tabs counts once, and nothing says who.
+
+**The longest time out** is in `longest.rt`: seconds on two tanks between one breath of free air and the next, and then home through a ring. A source on the world is fair. An extra tank, a tank from somebody else, and a snake for company are not, so anything new that gives a hiker air from another player calls `lend_air` and not `fill`. The watch stops for somebody who stands within 4 meters for 30 seconds. The boards are in the journal under Ranks, with the names that players have chosen, like the other boards.

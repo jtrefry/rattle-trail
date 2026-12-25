@@ -1,0 +1,440 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+//! Guides and guests.
+//!
+//! Somebody who has been to the end of the journey can take a new hiker to
+//! any world but the last. At a ring, the new hiker ties on to the guide. The
+//! guide picks a stone, and both step through. That is one button each, and
+//! nobody is ever taken who did not ask to go.
+//!
+//! A guest sees the world, and keeps what they carry home. They earn no way
+//! back, and no snake there gives them venom, because the next tonic would
+//! be a way on. So the journey is still theirs to make. Both are paid when
+//! the guest gets home, a few times a day, and only for a real walk.
+
+use super::legend::{pay, Profile};
+use super::moments::{Gives, Kind, Moment};
+use super::out::Out;
+use super::state::{Game, Key, Player};
+use super::trip::{leads, opens};
+use super::worlds::{named, of, Ring, World, WORLDS};
+
+/// A walk shorter than this, in seconds away from free air, pays nobody.
+const REAL_WALK: f64 = 60.0;
+/// Guests that pay a guide each day, and trips that pay a guest.
+const PAID_A_DAY: f64 = 5.0;
+/// The same two people are paid together this often in a day.
+const PAID_A_PAIR: f64 = 2.0;
+/// Where a day's trips are counted, beside the accounts of those who helped.
+const GUIDED: &str = "guided";
+const GUESTED: &str = "guested";
+
+/// A guest tied on to a guide, both beside one ring.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub struct Rope {
+    pub guest: Key,
+    pub guide: Key,
+}
+
+/// The one place that everybody has to reach alone. It is also the only far
+/// world where nobody needs to bring air.
+pub fn ends_it(world: &World) -> bool {
+    world.far.map_or(false, |far| !far.breathes)
+}
+
+/// Whether somebody who knows these moments has been to the end.
+pub fn has_finished(knows: impl Fn(&str) -> bool) -> bool {
+    WORLDS.iter().filter(|world| ends_it(world)).any(|world| {
+        world.moments.iter().any(|moment| moment.kind == Kind::Ending && knows(&moment.name_in(world)))
+    })
+}
+
+fn beside(player: &Player) -> Option<&'static Ring> {
+    of(player.b.at).ring_at(player.b.at).filter(|_| player.hiker() && player.about())
+}
+
+/// Whether a guide could take this player through one of the doors here.
+fn could_take(guide: &Player, guest: &Player, ring: &Ring, practice: bool) -> bool {
+    ring.doors.iter().any(|door| {
+        named(door.to).map_or(false, |world| !ends_it(world)) && leads(door, practice) && opens(guide, door) && !opens(guest, door)
+    })
+}
+
+impl Game {
+    /// The rope that `key` is on, if both ends are still at the ring.
+    pub fn rope_of(&self, key: Key) -> Option<Rope> {
+        self.ropes.iter().copied().find(|rope| (rope.guest == key || rope.guide == key) && self.holds(rope))
+    }
+
+    fn holds(&self, rope: &Rope) -> bool {
+        match (self.player(rope.guest).and_then(beside), self.player(rope.guide).and_then(beside)) {
+            (Some(one), Some(other)) => std::ptr::eq(one, other),
+            _ => false,
+        }
+    }
+
+    /// Whoever walks away from the ring has untied.
+    pub fn mind_ropes(&mut self) {
+        if self.ropes.is_empty() {
+            return;
+        }
+        let kept: Vec<Rope> = self.ropes.iter().copied().filter(|rope| self.holds(rope)).collect();
+        self.ropes = kept;
+    }
+
+    /// Somebody beside the same ring who could take `guest` on from here.
+    fn guide_for(&self, guest: &Player) -> Option<&Player> {
+        let ring = beside(guest)?;
+        self.players.iter().find(|other| {
+            other.key != guest.key
+                && other.account != guest.account
+                && beside(other).map_or(false, |there| std::ptr::eq(there, ring))
+                && has_finished(|name| other.knows(name))
+                && could_take(other, guest, ring, self.practice)
+                && self.rope_of(other.key).is_none()
+        })
+    }
+
+    /// Tie on to a guide, or untie. Either end may untie.
+    pub fn tie_on(&mut self, key: Key, whom: &str) {
+        self.mind_ropes();
+        if whom.is_empty() {
+            self.ropes.retain(|rope| rope.guest != key && rope.guide != key);
+            return self.mark_stale();
+        }
+        if !self.rings_open || self.rope_of(key).is_some() {
+            return;
+        }
+        let Some(guest) = self.player(key) else { return };
+        let Some((guide, name)) = self.guide_for(guest).filter(|guide| guide.id == whom).map(|guide| (guide.key, guide.name.clone())) else { return };
+        let from = guest.name.clone();
+        self.ropes.push(Rope { guest: key, guide });
+        self.notice(key, &format!("You are tied on to {name}. Stay close"));
+        self.notice(guide, &format!("{from} has tied on. Step through, and {from} comes too"));
+        self.mark_stale();
+    }
+
+    /// Whoever is tied on to `guide`, when `guide` goes through a ring.
+    pub fn tied_to(&self, guide: Key) -> Option<Key> {
+        self.rope_of(guide).filter(|rope| rope.guide == guide).map(|rope| rope.guest)
+    }
+
+    /// Say where a new guest is, and whose guest.
+    pub fn greet_guest(&mut self, guest: Key, guide: &str) {
+        let Some(world) = self.player(guest).map(|player| of(player.b.at).name) else { return };
+        self.recount(
+            guest,
+            &format!("A guest on {world}"),
+            &format!("One sip from {guide}'s vial, and you are through. The ring here always takes you home. To come back without a guide, you brew a tonic of your own."),
+            "nobody asked us if we wanted guests",
+        );
+    }
+
+    /// Venom is the way on, so a snake gives a guest none. True if that is
+    /// what this moment was for.
+    pub fn no_venom(&mut self, key: Key, moment: &Moment) -> bool {
+        let guest = self.player(key).and_then(|player| player.trip.as_ref()).map_or(false, |trip| trip.guide.is_some());
+        if !guest || !matches!(moment.gives, Gives::Ingredient(id) if id.ends_with("-venom")) {
+            return false;
+        }
+        self.recount(
+            key,
+            "Not a drop",
+            "The snake looks at the cup, and at you, and keeps its mouth shut. It gives venom only to somebody who came here with a tonic of their own.",
+            "nothing personal. come back when you mean it",
+        );
+        true
+    }
+
+    /// A guest is home. Both are paid, if they truly went somewhere.
+    pub fn guest_home(&mut self, key: Key, guide: &str, walked: f64) {
+        let Some((account, name)) = self.player(key).map(|player| (player.account.clone(), player.name.clone())) else { return };
+        if walked < REAL_WALK {
+            return self.notice(key, "Home already? A guide is thanked for a real walk");
+        }
+        let with = self.players.iter().find(|player| player.account == guide).map(|player| player.key);
+        let mut mine = self.profile(&account);
+        let mut theirs = self.profile(guide);
+        let pair = mine.help(guide) <= PAID_A_PAIR && theirs.help(&account) <= PAID_A_PAIR;
+        let paid = |profile: &mut Profile, count: &str| profile.help(count) <= PAID_A_DAY && pair;
+        let (for_guest, for_guide) = (paid(&mut mine, GUESTED), paid(&mut theirs, GUIDED));
+        self.keep_profile(&account, &mine);
+        self.keep_profile(guide, &theirs);
+        if for_guest {
+            self.deed(key, &[("guest", 1.0)], pay(80.0, 15.0), "Home again, with a guide");
+        }
+        let Some(with) = with else { return };
+        if for_guide {
+            self.deed(with, &[("guide", 1.0)], pay(150.0, 30.0), &format!("You showed {name} the way, and home again"));
+        } else {
+            self.notice(with, &format!("{name} is home. That is all the thanks there is today"));
+        }
+    }
+
+    /// Who this player could go with, is tied to, or is out with.
+    pub fn company_json(&self, player: &Player) -> Option<String> {
+        let mut out = Out::new();
+        let mut say = |other: &Player, part: &str, tied: bool| {
+            out.str("id", &other.id);
+            out.str("name", &other.name);
+            out.str("part", part);
+            out.bool("tied", tied);
+        };
+        if let Some(rope) = self.rope_of(player.key) {
+            let (other, part) = if rope.guest == player.key { (rope.guide, "guide") } else { (rope.guest, "guest") };
+            say(self.player(other)?, part, true);
+        } else if let Some(guide) = self.guide_for(player) {
+            say(guide, "guide", false);
+        } else if let Some(guest) = self.players.iter().find(|other| self.guide_for(other).map_or(false, |guide| guide.key == player.key)) {
+            say(guest, "guest", false);
+        } else {
+            let (other, part) = self.out_with(player)?;
+            say(other, part, false);
+            out.point("at", other.b.at);
+        }
+        Some(out.finish())
+    }
+
+    /// The other of a guide and a guest who are on one far world.
+    fn out_with(&self, player: &Player) -> Option<(&Player, &'static str)> {
+        let world = of(player.b.at);
+        world.far?;
+        let mine = player.trip.as_ref().and_then(|trip| trip.guide.as_deref());
+        self.players.iter().filter(|other| {
+            // A snake's place is its own business, even a guide's.
+            other.key != player.key && other.hiker() && !other.finished && of(other.b.at).id == world.id
+        }).find_map(|other| {
+            if mine == Some(other.account.as_str()) {
+                return Some((other, "guide"));
+            }
+            let theirs = other.trip.as_ref().and_then(|trip| trip.guide.as_deref());
+            (theirs == Some(player.account.as_str())).then_some((other, "guest"))
+        })
+    }
+
+    /// Whether these two set out together. They can see each other from
+    /// farther off than strangers can.
+    pub fn together_out(&self, one: &Player, other: &Player) -> bool {
+        let guide_of = |player: &Player, guide: &Player| {
+            player.trip.as_ref().map_or(false, |trip| trip.guide.as_deref() == Some(guide.account.as_str()))
+        };
+        guide_of(one, other) || guide_of(other, one)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::game::state::Effect;
+    use crate::game::store::Store;
+    use crate::game::trail::Known;
+    use crate::game::util::{pt, Rng};
+    use crate::game::worlds::valley::RING;
+
+    const GUIDE: Key = 1;
+    const GUEST: Key = 2;
+
+    /// Two hikers at the valley's ring. The first has been to the end.
+    fn ring() -> Game {
+        let mut game = Game::new(false, 1.8e12, Rng::replay(5), Store::memory());
+        game.legends = true;
+        game.rings_open = true;
+        for (key, account) in [(GUIDE, "aa"), (GUEST, "bb")] {
+            let data = json::from_str("{\"role\":\"hiker\",\"start\":1}").unwrap();
+            game.join(key, account, &data, Known { name: Some(account.to_uppercase()), ..Known::default() });
+            game.player_mut(key).unwrap().spawn_until = 0.0;
+            game.player_mut(key).unwrap().b.at = RING;
+        }
+        let mut profile = game.profile("aa");
+        profile.known.push("hall/slot".to_owned());
+        profile.tonics = ["dusk", "feather", "frost", "eclipse", "twin", "last"].map(str::to_owned).to_vec();
+        for world in ["vesper", "plume", "thaw", "umbra", "hither", "yon", "hall"] {
+            profile.visits.insert(world.to_owned(), 1.0);
+        }
+        game.keep_profile("aa", &profile);
+        game
+    }
+
+    fn say(game: &mut Game, key: Key, text: &str) {
+        game.message(key, &json::from_str(text).unwrap());
+    }
+
+    fn tie(game: &mut Game) {
+        let id = game.player(GUIDE).unwrap().id.clone();
+        say(game, GUEST, &format!("{{\"type\":\"tie\",\"whom\":\"{id}\"}}"));
+    }
+
+    fn go(game: &mut Game, key: Key, to: &str) {
+        say(game, key, &format!("{{\"type\":\"ring\",\"to\":\"{to}\"}}"));
+    }
+
+    fn world(game: &Game, key: Key) -> &'static str {
+        of(game.player(key).unwrap().b.at).id
+    }
+
+    /// Walk a guest about for this many seconds, and back to the ring.
+    fn walk(game: &mut Game, seconds: i32) {
+        let camp = of(game.player(GUEST).unwrap().b.at).far.unwrap().camp;
+        for i in 0..=seconds {
+            game.now += 1000.0;
+            game.player_mut(GUEST).unwrap().b.at = pt(camp.x + 20.0 + 5.0 * f64::from(i % 6), camp.z);
+            game.breathe(GUEST);
+        }
+        game.player_mut(GUEST).unwrap().b.at = pt(camp.x, camp.z - 4.0);
+        game.breathe(GUEST);
+    }
+
+    fn paid(game: &mut Game) -> (bool, bool) {
+        let sent = std::mem::take(&mut game.outbox);
+        let gain = |key: Key, why: &str| sent.iter().any(|effect| matches!(effect, Effect::Send(to, text) if *to == key && text.contains("\"gain\"") && text.contains(why)));
+        (gain(GUIDE, "You showed BB the way"), gain(GUEST, "with a guide"))
+    }
+
+    #[test]
+    fn one_button_each_takes_a_new_hiker_to_another_world() {
+        let mut game = ring();
+        go(&mut game, GUEST, "vesper");
+        assert_eq!(world(&game, GUEST), "valley");
+        tie(&mut game);
+        assert_eq!(game.tied_to(GUIDE), Some(GUEST));
+        go(&mut game, GUIDE, "vesper");
+        assert_eq!((world(&game, GUIDE), world(&game, GUEST)), ("vesper", "vesper"));
+        assert!(game.ropes.is_empty());
+        // They see each other, and where the other is.
+        assert!(game.company_json(game.player(GUEST).unwrap()).unwrap().contains("\"part\":\"guide\""));
+        assert!(game.company_json(game.player(GUIDE).unwrap()).unwrap().contains("\"part\":\"guest\""));
+        // They have seen it. They have no way back.
+        let profile = game.profile("bb");
+        assert!(profile.has_seen("vesper") && !profile.visits.contains_key("vesper"));
+        walk(&mut game, 90);
+        go(&mut game, GUEST, "valley");
+        assert_eq!(world(&game, GUEST), "valley");
+        assert_eq!(paid(&mut game), (true, true));
+        game.player_mut(GUEST).unwrap().b.at = RING;
+        go(&mut game, GUEST, "vesper");
+        assert_eq!(world(&game, GUEST), "valley");
+    }
+
+    #[test]
+    fn nobody_is_taken_who_did_not_tie_on_and_walking_away_unties() {
+        let mut game = ring();
+        go(&mut game, GUIDE, "vesper");
+        assert_eq!(world(&game, GUEST), "valley");
+        let mut game = ring();
+        tie(&mut game);
+        say(&mut game, GUIDE, "{\"type\":\"tie\",\"whom\":\"\"}");
+        assert!(game.ropes.is_empty());
+        tie(&mut game);
+        game.player_mut(GUEST).unwrap().b.at = pt(RING.x, RING.z - 6.0);
+        game.mind_ropes();
+        game.player_mut(GUEST).unwrap().b.at = RING;
+        go(&mut game, GUIDE, "vesper");
+        assert_eq!(world(&game, GUEST), "valley");
+    }
+
+    #[test]
+    fn only_somebody_who_has_been_to_the_end_is_a_guide() {
+        let mut game = ring();
+        let mut profile = game.profile("aa");
+        profile.known.clear();
+        game.keep_profile("aa", &profile);
+        tie(&mut game);
+        assert!(game.ropes.is_empty() && game.company_json(game.player(GUEST).unwrap()).is_none());
+        // Nor is anybody their own guide, in two tabs.
+        let mut game = ring();
+        game.player_mut(GUEST).unwrap().account = "aa".to_owned();
+        let whole = game.profile("aa");
+        game.keep_profile("aa", &whole);
+        tie(&mut game);
+        assert!(game.ropes.is_empty());
+    }
+
+    #[test]
+    fn the_last_ring_takes_no_guest() {
+        for tied in [true, false] {
+            let mut game = ring();
+            if tied {
+                tie(&mut game);
+                go(&mut game, GUIDE, "hall");
+                assert_eq!((world(&game, GUIDE), world(&game, GUEST)), ("hall", "valley"));
+                continue;
+            }
+            // Not even with the vial in their own hand.
+            tie(&mut game);
+            go(&mut game, GUIDE, "hither");
+            let mut profile = game.profile("bb");
+            profile.tonics = vec!["last".to_owned()];
+            game.keep_profile("bb", &profile);
+            let hall = named("hither").unwrap().rings.iter().find(|ring| ring.doors.iter().any(|door| door.to == "hall")).unwrap();
+            game.player_mut(GUEST).unwrap().b.at = hall.at;
+            go(&mut game, GUEST, "hall");
+            assert_eq!(world(&game, GUEST), "hither");
+        }
+    }
+
+    #[test]
+    fn a_short_walk_pays_nobody_and_a_day_has_a_limit() {
+        let mut game = ring();
+        let mut trip = |seconds: i32| {
+            for key in [GUIDE, GUEST] {
+                game.player_mut(key).unwrap().b.at = RING;
+            }
+            tie(&mut game);
+            go(&mut game, GUIDE, "vesper");
+            walk(&mut game, seconds);
+            go(&mut game, GUEST, "valley");
+            let camp = named("vesper").unwrap().far.unwrap().camp;
+            game.player_mut(GUIDE).unwrap().b.at = pt(camp.x, camp.z - 4.0);
+            go(&mut game, GUIDE, "valley");
+            paid(&mut game)
+        };
+        assert_eq!(trip(20), (false, false));
+        assert_eq!(trip(80), (true, true));
+        assert_eq!(trip(80), (true, true));
+        // The same two again.
+        assert_eq!(trip(80), (false, false));
+        game.now += 86_400_000.0;
+        for key in [GUIDE, GUEST] {
+            game.player_mut(key).unwrap().seen_at = game.now;
+        }
+        assert_eq!(game.profile("aa").help(GUIDED), 1.0);
+    }
+
+    #[test]
+    fn a_dropped_connection_keeps_a_guest_a_guest() {
+        let mut game = ring();
+        tie(&mut game);
+        go(&mut game, GUIDE, "vesper");
+        walk(&mut game, 70);
+        game.leave(GUEST);
+        game.now += 60_000.0;
+        let data = json::from_str("{\"role\":\"hiker\",\"start\":1}").unwrap();
+        game.join(GUEST, "bb", &data, Known::default());
+        let trip = game.player(GUEST).unwrap().trip.as_ref().unwrap();
+        assert_eq!(trip.guide.as_deref(), Some("aa"));
+        assert!(trip.watch.total >= 60.0);
+    }
+
+    #[test]
+    fn a_ring_says_how_many_are_on_each_world_and_never_who() {
+        let mut game = ring();
+        let seen = |game: &Game| {
+            let mut out = Out::new();
+            game.trip_fields(&mut out, game.player(GUEST).unwrap());
+            out.finish()
+        };
+        let here = |game: &Game| {
+            seen(game).split("\"to\":\"vesper\"").nth(1).unwrap().split("\"here\":").nth(1).unwrap().chars().next().unwrap()
+        };
+        assert_eq!(here(&game), '0');
+        go(&mut game, GUIDE, "vesper");
+        assert_eq!(here(&game), '1');
+        // The same person in a second tab is still one person.
+        let data = json::from_str("{\"role\":\"hiker\",\"start\":1}").unwrap();
+        game.join(3, "aa", &data, Known::default());
+        game.player_mut(3).unwrap().b.at = named("vesper").unwrap().far.unwrap().camp;
+        assert_eq!(here(&game), '1');
+        assert!(!seen(&game).contains("AA"));
+    }
+}

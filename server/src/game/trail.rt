@@ -12,6 +12,7 @@ use super::activity::Activity;
 use super::balance::{stride, Footing};
 use super::fishing::{check_pan, stock};
 use super::health::Health;
+use super::found::Found;
 use super::legend::{pay, Run};
 use super::ground::{blocked, in_water, on_trail, resolve_move, swims, water_mode, Role, Water};
 use super::worlds::valley::{cabin_zone, is_finish, near_climb, river, CABINS, CAVES, LOGS, PORCH_EDGE, RIVER_LOGS, RIVER_ROCKS, STARTS, STUMPS};
@@ -269,6 +270,9 @@ impl Game {
             parcels: Vec::new(),
             signatures: Vec::new(),
             empty: Dict::new(),
+            ropes: Vec::new(),
+            longest: Vec::new(),
+            found: Found::new(),
             luck: Rng::replay(1),
             board: Vec::new(),
             board_changed: false,
@@ -934,6 +938,7 @@ impl Game {
             "move" => {
                 self.move_player(key, to, data.get("sprint").and_then(Value::as_bool) == Some(true));
                 self.update_staff(key, false);
+                self.mind_ropes();
                 self.breathe(key);
                 self.trek(key);
                 self.follow_moments(key);
@@ -987,6 +992,7 @@ impl Game {
             "ring" => self.pass_ring(key, str_in(data, "to")),
             "outfit" => self.outfit(key, str_in(data, "to"), kit_in(data)),
             "setOut" => self.set_out(key, str_in(data, "to"), &kit_in(data).unwrap_or_default()),
+            "tie" => self.tie_on(key, str_in(data, "whom")),
             "play" => self.play_with(key, str_in(data, "what"), num_in(data, "value")),
             "clock" if practice => self.set_clock(str_in(data, "world"), num_in(data, "phase")),
             "act" => self.act_on(key, str_in(data, "id")),

@@ -171,6 +171,8 @@ impl World {
         game.load_board();
         game.load_parcels();
         game.load_signatures();
+        game.load_longest();
+        game.load_found();
         if let Some((world, phase)) = &config.at {
             game.set_clock(world, *phase);
         }

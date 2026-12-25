@@ -17,6 +17,7 @@ use axum::{log, Dict};
 use json::{Nothing, Schema, Types};
 
 use super::look::Look;
+use super::longest::LongestBoard;
 use super::records::Life;
 use super::snake::Proof;
 use super::state::Game;
@@ -94,6 +95,8 @@ pub enum ToTrail {
     outfit(Packing),
     /// Pack this, and go through the ring.
     setOut(Packing),
+    /// Tie on to a guide beside a ring, or untie.
+    tie(Tie),
     /// Do what the button of a moment says.
     act(Act),
     /// Use a medicine, on oneself or on a hiker close by.
@@ -136,6 +139,12 @@ struct Packing {
     to: String,
     /// The ids of what to take. Without it, the last kit for that world.
     pack: Option<Vec<String>>,
+}
+
+#[derive(Schema)]
+struct Tie {
+    /// The guide's id. Empty is to untie.
+    whom: String,
 }
 
 #[derive(Schema)]
@@ -689,6 +698,7 @@ struct You {
     flair: Option<Flair>,
     /// Where the ring beside this player can lead.
     ring: Option<Vec<Door>>,
+    company: Option<Company>,
     parcels: Option<Vec<Parcel>>,
     chance: Option<Chance>,
     health: Option<Health>,
@@ -750,6 +760,27 @@ struct Door {
     to: String,
     name: String,
     open: bool,
+    /// How many people are on the other side now.
+    here: f64,
+}
+
+#[derive(Schema)]
+/// Somebody to go through a ring with, or who came along.
+struct Company {
+    id: String,
+    name: String,
+    /// What the other one is to this player.
+    part: Part,
+    /// They are tied together, and ready to step through.
+    tied: bool,
+    /// Where they are, once both are on a far world.
+    at: Option<Spot>,
+}
+
+#[derive(Schema)]
+enum Part {
+    guide,
+    guest,
 }
 
 #[derive(Schema)]
@@ -849,6 +880,8 @@ struct Gauge {
     ails: Vec<String>,
     /// `hot`, `cold`, or `foul`, while that eats air.
     harsh: String,
+    /// How long they have been out, while it can still go on the board.
+    out: Option<f64>,
 }
 
 #[derive(Schema)]
@@ -1049,6 +1082,8 @@ struct Hiker {
     stagger: Option<Stagger>,
     bitten: Option<Bitten>,
     carrying: Option<String>,
+    /// The id of the guide this hiker is tied on to.
+    tied: Option<String>,
     sweepUntil: Option<f64>,
     line: Option<Line>,
     /// The practice hiker has none.
@@ -1355,6 +1390,8 @@ pub struct Legend {
     omen: Forecast,
     pack: Pack,
     vials: Option<Vec<Tonic>>,
+    /// A board for each far world that this player has seen.
+    longest: Option<Vec<LongestBoard>>,
     journal: Vec<Page>,
     /// The one thing to do next.
     next: String,
@@ -1519,6 +1556,8 @@ struct Profile {
     steeped: Vec<String>,
     known: Vec<String>,
     visits: Counts,
+    guested: Counts,
+    longest: Counts,
     helped: Counts,
     fallen: Option<Fallen>,
 }

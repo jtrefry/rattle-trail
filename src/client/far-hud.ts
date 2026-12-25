@@ -6,7 +6,8 @@ import { atRange, RING } from "../layout.ts";
 import type { createAudio } from "./audio.ts";
 import type { Packable, Realm, ToTrail, View, You } from "./api.ts";
 import { $ } from "./dom.ts";
-import { drawGauge, worry } from "./gauge.ts";
+import { setupDoors } from "./doors.ts";
+import { clock, drawGauge, worry } from "./gauge.ts";
 import { ringHears } from "./far.ts";
 import { directionArrow } from "./navigation.ts";
 import { toLine } from "./worlds/painter.ts";
@@ -37,22 +38,7 @@ export function setupFar({send,audio,realm,expect,item}: Tools) {
     if (text && words.textContent!==text) words.textContent=text;
   }
 
-  function drawDoors(you: You) {
-    const doors=you.role==="hiker" ? you.ring ?? [] : [], key=JSON.stringify(doors);
-    $("doors").hidden=!doors.length;
-    if ($("doors").dataset.key===key) return;
-    $("doors").dataset.key=key;
-    $("doors").replaceChildren(...doors.map(door=>{
-      const button=document.createElement("button");
-      button.type="button";
-      button.textContent=door.open ? (door.to==="valley" ? "Go home to the valley" : "Step through to "+door.name) : "A cold stone";
-      button.className=door.open ? "open" : "";
-      // Whoever is about to go there needs it drawn.
-      button.onpointerenter=button.onfocus=()=>{ if (door.open) expect(door.to); };
-      button.onclick=()=>{ expect(door.to); send({type:"ring",to:door.to}); };
-      return button;
-    }));
-  }
+  const drawDoors=setupDoors({send,expect});
 
   /** What only this world lets a player do. */
   function drawActs(you: You) {
@@ -157,9 +143,13 @@ export function setupFar({send,audio,realm,expect,item}: Tools) {
       if (!world || world.loops) return "";
       const place=world.places.find(one=>Math.hypot(you.x-one.at.x,you.z-one.at.z)<one.range);
       const dx=near(world,world.camp.x,you.x)-you.x, dz=world.camp.z-you.z, away=Math.hypot(dx,dz);
-      if (away<10) return "At camp";
+      // A guide or a guest who is out of sight is somewhere, and this says where.
+      const friend=you.company, far=friend?.at ? Math.hypot(friend.at.x-you.x,friend.at.z-you.z) : 0;
+      const beside=friend?.at && far>12 ? " · "+friend.name+" "+directionArrow(Math.atan2(you.x-friend.at.x,you.z-friend.at.z)-yaw)+" "+Math.round(far)+" m" : "";
+      const out=you.there?.gauge?.out, since=out && !you.there!.haven ? " · Out for "+clock(out) : "";
+      if (away<10) return "At camp"+beside;
       const trail=world.trails.some(one=>toLine(you.x,you.z,one)<1.2);
-      return directionArrow(Math.atan2(-dx,-dz)-yaw)+" "+Math.round(away)+" m to camp · "+(place ? place.name : trail ? "On trail" : "Off trail");
+      return directionArrow(Math.atan2(-dx,-dz)-yaw)+" "+Math.round(away)+" m to camp · "+(place ? place.name : trail ? "On trail" : "Off trail")+since+beside;
     },
   };
 }

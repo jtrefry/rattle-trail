@@ -378,6 +378,9 @@ impl Game {
     }
 
     fn happen(&mut self, key: Key, world: &'static World, moment: &'static Moment) {
+        if self.no_venom(key, moment) {
+            return;
+        }
         let at = self.spot_of(world, moment);
         let waits = moment.steps.iter().any(|step| matches!(step.does, Does::Tells));
         if moment.scene > 0.0 {
@@ -425,7 +428,7 @@ impl Game {
     }
 
     /// The moment is a player's own from here on.
-    fn grant(&mut self, key: Key, world: &'static World, moment: &'static Moment, spot: Pt) {
+    pub fn grant(&mut self, key: Key, world: &'static World, moment: &'static Moment, spot: Pt) {
         let now = self.now;
         let Some(account) = self.player(key).map(|player| player.account.clone()) else { return };
         let name = moment.name_in(world);
@@ -433,6 +436,7 @@ impl Game {
         let first = !profile.known.contains(&name);
         if first {
             profile.known.push(name);
+            self.found_moment(world, moment);
         }
         if let Gives::Item(item) = moment.gives {
             *profile.stores.or_insert(item.to_owned(), 0.0) += 1.0;

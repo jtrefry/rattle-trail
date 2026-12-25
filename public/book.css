@@ -83,6 +83,7 @@
 #journal-page .feat-0 { opacity:.8 }
 .board ol { counter-reset:place } #journal-page .board li { display:grid; grid-template-columns:2em 1fr auto auto; gap:.6rem; padding:.45rem .3rem; border-top:1px solid #2b231733; font-size:.98rem }
 .board li::before { counter-increment:place; content:counter(place); color:var(--soft) } .board li span:nth-child(2) { color:var(--soft) } .board .self { font-weight:800; background:#fff8 }
+.longest header { display:flex; justify-content:space-between; align-items:baseline; gap:.6rem } #journal-page .longest header span { font-size:.95rem; color:var(--soft) } #journal-page .longest li { grid-template-columns:2em 1fr auto }
 .patterns { display:grid; gap:0 } #journal-page .patterns li { padding:.6rem 0; background:var(--rule) 0 100% repeat-x } .patterns strong { display:block } .patterns .inspect { float:right }
 #journal-page .missing { color:var(--soft); font-style:italic }
 

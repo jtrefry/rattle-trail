@@ -625,7 +625,8 @@ window.addEventListener("keydown", (event) => {
   if (key === "x" && !event.repeat && !$("morph-btn").hidden) return $("morph-btn").click();
   if (key === "m") return $("map-btn").click();
   if (key === "j" && you.legend) return $("journal-btn").click();
-  if (key === "f" && !event.repeat) return document.querySelector<HTMLElement>("#actions button:not([hidden]), #acts button")?.click();
+  if (key === "f" && !event.repeat) return document.querySelector<HTMLElement>("#actions button:not([hidden]), #acts button, #doors .along")?.click();
+  if (/^[1-9]$/.test(key) && !event.repeat && !$("doors").hidden) return document.querySelectorAll<HTMLElement>("#doors .stone")[Number(key)-1]?.click();
   if (["w", "a", "s", "d", "arrowup", "arrowdown", "arrowleft", "arrowright", " ", "c", "e", "+", "=", "-", "0"].includes(key)) {
     event.preventDefault();
   }

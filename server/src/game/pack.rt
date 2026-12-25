@@ -442,7 +442,7 @@ impl Game {
         }
         self.parcels.remove(index);
         if parcel.what == "tank" {
-            self.fill(key, super::trip::TANK);
+            self.lend_air(key, super::trip::TANK);
         } else {
             let Some(account) = self.player(key).map(|player| player.account.clone()) else { return };
             let mut profile = self.profile(&account);

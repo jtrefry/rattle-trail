@@ -10,9 +10,11 @@
 use json::{FromJson, Schema, ToJson};
 
 use super::goods::find_by;
+use super::guests::ends_it;
 use super::health::{Trouble, Waiting};
 use super::land::{Kit, HARSH};
 use super::legend::pay;
+use super::longest::Watch;
 use super::out::{array, Out};
 use super::outfitter::Outing;
 use super::pack::{ingredient_by, put_in_cases, tonic_by};
@@ -44,6 +46,9 @@ pub struct Trip {
     used: Vec<(usize, f64)>,
     /// Seconds of air to get home, when it was last worked out.
     home: f64,
+    /// The account of the guide who brought this player, if one did.
+    pub guide: Option<String>,
+    pub watch: Watch,
 }
 
 /// A trip kept for somebody whose connection dropped.
@@ -61,6 +66,16 @@ struct Kept {
     /// How they were, and how the trip has gone. An older record has neither.
     ails: Option<Vec<Waiting>>,
     outing: Option<Outing>,
+}
+
+/// Who brought them, and how long they have been out. The last release does
+/// not know these, so they are a record of their own.
+#[derive(Clone, FromJson, ToJson)]
+struct KeptWatch {
+    /// `since` of the trip this belongs to.
+    since: f64,
+    guide: Option<String>,
+    watch: Watch,
 }
 
 /// Finds left where a hiker fell. They can be fetched.
@@ -81,6 +96,8 @@ impl Trip {
             running: false,
             used: Vec::new(),
             home: 0.0,
+            guide: None,
+            watch: Watch::new(tanks > 0.0),
         }
     }
 
@@ -115,14 +132,19 @@ impl Player {
 }
 
 /// Whether this player may go through a door, and if not, what it lacks.
-fn opens(player: &Player, door: &Door) -> bool {
+pub fn opens(player: &Player, door: &Door) -> bool {
     let tonic = door.tonic.is_empty() || player.run.tonics.iter().any(|id| id == door.tonic);
     tonic && (!door.shortcut || player.run.visits.contains_key(door.to))
 }
 
 /// Whether there is anywhere to go behind a door yet.
-fn leads(door: &Door, practice: bool) -> bool {
+pub fn leads(door: &Door, practice: bool) -> bool {
     named(door.to).map_or(false, |world| world.open || practice)
+}
+
+/// Whether this is the last ring, and this player is only somebody's guest.
+fn ends_it_for(player: &Player, door: &Door) -> bool {
+    player.trip.as_ref().map_or(false, |trip| trip.guide.is_some()) && named(door.to).map_or(false, ends_it)
 }
 
 /// Where somebody comes out in `world`.
@@ -147,13 +169,16 @@ impl Game {
         if !self.rings_open {
             return;
         }
-        let now = self.now;
         let practice = self.practice;
         let Some(player) = self.player(key).filter(|player| player.hiker() && !player.drill && !player.finished) else { return };
         let here = of(player.b.at);
         let Some(door) = here.ring_at(player.b.at).and_then(|ring| ring.doors.iter().find(|door| door.to == to)) else { return };
         if !leads(door, practice) {
             return;
+        }
+        // The last ring is for those who found every way there themselves.
+        if ends_it_for(player, door) {
+            return self.notice(key, "The ring looks past you, at your guide. This one you find by yourself");
         }
         if !opens(player, door) {
             let need = tonic_by(door.tonic).map_or("", |tonic| tonic.name);
@@ -162,40 +187,89 @@ impl Game {
         if player.carry.is_some() || player.line.is_some() {
             return self.notice(key, "Let go first");
         }
-        let (Some(world), account) = (named(door.to), player.account.clone()) else { return };
-        let Some(at) = arrival(world, here.id) else { return };
+        let Some(guest) = self.tied_to(key) else {
+            self.go_through(key, here, door, None);
+            return;
+        };
+        let name = |game: &Game, key: Key| game.player(key).map_or(String::new(), |player| player.name.clone());
+        let (guide, theirs) = (self.player(key).map(|player| player.account.clone()), name(self, guest));
+        if self.player(guest).map_or(false, |player| player.carry.is_some() || player.line.is_some()) {
+            return self.notice(key, &format!("{theirs} has both hands full. Wait, or untie"));
+        }
+        let alone = named(door.to).map_or(true, ends_it);
+        let own = self.player(guest).map_or(false, |player| opens(player, door));
+        self.tie_on(key, "");
+        if !self.go_through(key, here, door, None) {
+            return;
+        }
+        if alone {
+            return self.notice(guest, "The rope comes back empty. That ring takes one at a time");
+        }
+        let mine = name(self, key);
+        if own {
+            self.go_through(guest, here, door, None);
+        } else if self.go_through(guest, here, door, guide) {
+            self.greet_guest(guest, &mine);
+        }
+    }
+
+    /// Step through a door that is open to this player, or that their guide
+    /// holds open. True if they came out on the other side.
+    fn go_through(&mut self, key: Key, here: &World, door: &'static Door, guide: Option<String>) -> bool {
+        let now = self.now;
+        let Some(account) = self.player(key).map(|player| player.account.clone()) else { return false };
+        let Some((world, at)) = named(door.to).and_then(|world| Some((world, arrival(world, here.id)?))) else { return false };
         let mut profile = self.profile(&account);
-        let first = !profile.visits.contains_key(world.id);
+        let first = !profile.has_seen(world.id);
         // Where nobody has to breathe, there is nothing to learn or to pack for.
         let needs_air = |id: &str| named(id).map_or(false, |world| world.open && world.far.map_or(false, |far| far.breathes));
-        let gentle = needs_air(world.id) && !profile.visits.iter().any(|(id, _)| needs_air(id));
-        *profile.visits.or_insert(world.id.to_owned(), 0.0) += 1.0;
+        let gentle = needs_air(world.id) && !WORLDS.iter().any(|other| needs_air(other.id) && profile.has_seen(other.id));
+        // A guest has seen the world, and has still to get there.
+        let seen = if guide.is_some() { &mut profile.guested } else { &mut profile.visits };
+        *seen.or_insert(world.id.to_owned(), 0.0) += 1.0;
+        let arrived = guide.is_none() && profile.visits.get(world.id) == Some(&1.0);
         self.keep_profile(&account, &profile);
+        if first {
+            self.found_world(world);
+        }
         let breathes = world.far.map_or(false, |far| far.breathes);
         self.trip_ends(key, if world.far.is_some() { world.id } else { "home" });
-        if first && breathes {
+        if breathes && (first || arrived) {
             self.pack_first(key, world);
         }
         if breathes {
             self.trip_begins(key, world, here.far.is_none());
         }
-        let Some(player) = self.player_mut(key) else { return };
+        let Some(player) = self.player_mut(key) else { return false };
         let tanks = player.run.pack.iter().filter(|item| *item == "tank").count() as f64;
-        player.trip = match (world.far, player.trip.take()) {
-            (Some(far), Some(trip)) if far.breathes => Some(trip),
-            (Some(far), _) if far.breathes => Some(Trip::new(tanks, now)),
-            _ => None,
-        };
-        player.arrive(at, now);
+        let before = player.trip.take();
+        let mut home = None;
+        match world.far {
+            Some(far) if far.breathes => {
+                let mut trip = before.unwrap_or_else(|| Trip::new(tanks, now));
+                trip.guide = guide.clone().or(trip.guide);
+                player.trip = Some(trip);
+            }
+            _ => home = before,
+        }
+        // A guest comes out beside their guide, and not inside them.
+        player.arrive(if guide.is_some() { pt(at.x + 1.4, at.z) } else { at }, now);
         player.health.set_out(door.tonic, gentle, now);
         self.clock = true;
         if world.far.is_none() {
             self.bank(key, "Home through the ring");
         }
-        if let Some(tonic) = tonic_by(door.tonic).filter(|_| first) {
+        if let Some(trip) = home {
+            self.came_home(key, &trip.watch);
+            if let Some(guide) = &trip.guide {
+                self.guest_home(key, guide, trip.watch.total);
+            }
+        }
+        if let Some(tonic) = tonic_by(door.tonic).filter(|_| arrived) {
             self.notice(key, tonic.effect);
             self.deed(key, &[("ring", 1.0)], pay(200.0, 0.0), &format!("First steps on {}", world.name));
         }
+        true
     }
 
     /// Follow a step, or time passing: breathe, drink air, and be home.
@@ -228,12 +302,17 @@ impl Game {
             return;
         }
         if haven {
+            trip.watch.stop(world.id);
             trip.breathed_at = now;
             trip.air = trip.most;
             trip.home = 0.0;
             return self.fetch(key);
         }
+        let (before, since) = (trip.air, trip.breathed_at);
         trip.breathe(now, felt, chilled);
+        if trip.air < before {
+            trip.watch.run(at, (now - since) / 1000.0);
+        }
         let mut drank = false;
         if let Some(site) = world.site() {
             for (i, source) in far.sources.iter().enumerate() {
@@ -268,6 +347,15 @@ impl Game {
         }
     }
 
+    /// The same, from somebody's tank. The world's own air keeps a hiker on
+    /// the board for the longest time out, and this does not.
+    pub fn lend_air(&mut self, key: Key, seconds: f64) {
+        self.fill(key, seconds);
+        if let Some(trip) = self.player_mut(key).and_then(|player| player.trip.as_mut()) {
+            trip.watch.helped = true;
+        }
+    }
+
     /// Out of air. A snake for company is worth a little more of it.
     fn faint(&mut self, key: Key) {
         let now = self.now;
@@ -281,6 +369,7 @@ impl Game {
             player.run.warmed = true;
             if let Some(trip) = player.trip.as_mut() {
                 trip.air = COMPANY;
+                trip.watch.helped = true;
             }
             self.story_did(friend, "company");
             return self.recount(key, "Not alone", "You wake with something warm coiled against you, and a little air. Enough, if you run.", "you looked cold");
@@ -366,9 +455,11 @@ impl Game {
             ails: Some(player.health.waiting()),
             outing: player.outing.take(),
         };
+        let watch = player.trip.as_ref().map(|trip| KeptWatch { since: now, guide: trip.guide.clone(), watch: trip.watch.clone() });
         player.run.satchel.clear();
         let account = player.account.clone();
         self.store.put(&format!("trip:{account}"), &Some(kept));
+        self.store.put(&format!("watch:{account}"), &watch);
         true
     }
 
@@ -377,9 +468,11 @@ impl Game {
     pub fn resume_trip(&mut self, key: Key) {
         let now = self.now;
         let Some(player) = self.player(key).filter(|player| player.hiker() && !player.drill) else { return };
-        let saved = format!("trip:{}", player.account);
+        let (saved, watched) = (format!("trip:{}", player.account), format!("watch:{}", player.account));
         let Some(kept) = self.store.get::<Option<Kept>>(&saved).flatten() else { return };
         self.store.put(&saved, &None::<Kept>);
+        let beside = self.store.get::<Option<KeptWatch>>(&watched).flatten().filter(|beside| beside.since == kept.since);
+        self.store.put(&watched, &None::<KeptWatch>);
         let at = pt(kept.x, kept.z);
         let Some(player) = self.player_mut(key) else { return };
         player.run.satchel = kept.finds.iter().filter_map(|id| find_by(id)).collect();
@@ -392,7 +485,10 @@ impl Game {
         player.run.bundle = kept.bundle.iter().filter_map(|id| ingredient_by(id)).map(|thing| thing.id).collect();
         player.run.pack = kept.pack;
         put_in_cases(&mut player.run.pack);
-        player.trip = if kept.most > 0.0 { Some(Trip { air: kept.air, most: kept.most, ..Trip::new(0.0, now) }) } else { None };
+        // Without a record of how they were out, it does not count for the board.
+        let (guide, watch) = beside.map_or((None, Watch::new(true)), |kept| (kept.guide, kept.watch));
+        let trip = Trip { air: kept.air, most: kept.most, guide, watch, ..Trip::new(0.0, now) };
+        player.trip = (kept.most > 0.0).then_some(trip);
         player.health.resume(&kept.ails.unwrap_or_default(), now);
         player.outing = kept.outing;
         player.arrive(at, now);
@@ -420,10 +516,14 @@ impl Game {
                     let open = opens(player, door);
                     out.str("name", if open { named(door.to).map_or("", |world| world.name) } else { "?" });
                     out.bool("open", open);
+                    out.num("here", self.how_many_on(door.to));
                     out.finish()
                 })
                 .collect();
             out.raw("ring", &array(&doors));
+        }
+        if let Some(company) = self.company_json(player) {
+            out.raw("company", &company);
         }
         out.raw("parcels", &self.parcels_json(at));
         if let Some(chance) = self.chance_json(player) {
@@ -509,6 +609,7 @@ impl Game {
                 _ => "",
             };
             gauge.str("harsh", harsh);
+            gauge.opt_num("out", trip.watch.counting().map(f64::floor));
             there.raw("gauge", &gauge.finish());
         }
         out.raw("there", &there.finish());

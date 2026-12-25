@@ -145,6 +145,10 @@ pub struct Profile {
     pub known: Vec<String>,
     /// Times through the ring to each world.
     pub visits: Counts,
+    /// The same, as somebody's guest.
+    pub guested: Counts,
+    /// The longest time out in each world, in seconds.
+    pub longest: Counts,
     /// Who was helped today, and how often.
     helped: Counts,
     /// What was left where this player last fell.
@@ -230,6 +234,8 @@ impl Profile {
             steeped: list_in(value, "steeped"),
             known: list_in(value, "known"),
             visits: counts_in(value, "visits"),
+            guested: counts_in(value, "guested"),
+            longest: counts_in(value, "longest"),
             helped: counts_in(value, "helped"),
             fallen: value.get("fallen").and_then(|fallen| json::from_value(fallen).ok()),
             kits: kits_in(value),
@@ -288,6 +294,8 @@ impl Profile {
         out.raw("steeped", &super::out::strings(&self.steeped));
         out.raw("known", &super::out::strings(&self.known));
         out.raw("visits", &counts_json(&self.visits));
+        out.raw("guested", &counts_json(&self.guested));
+        out.raw("longest", &counts_json(&self.longest));
         out.raw("helped", &counts_json(&self.helped));
         out.raw("fallen", &text_of(&json::to_value(&self.fallen)));
         out.raw("kits", &kits_json(&self.kits));
@@ -326,6 +334,11 @@ impl Profile {
                 self.steeped.push(thing.id.to_owned());
             }
         }
+    }
+
+    /// Whether they have stood on a world, by their own way or as a guest.
+    pub fn has_seen(&self, world: &str) -> bool {
+        self.visits.contains_key(world) || self.guested.contains_key(world)
     }
 
     /// Count helping somebody. Returns how often that was today.
@@ -783,6 +796,7 @@ impl Game {
     /// An account's username, as the API has it now. The board and the trail
     /// show it from then on.
     pub fn named(&mut self, account: &str, name: &str) {
+        self.rename_longest(account, name);
         for row in self.board.iter_mut().filter(|row| row.account == account && row.name != name) {
             row.name = name.to_owned();
             self.board_changed = true;
@@ -883,6 +897,7 @@ impl Game {
         out.raw("pack", &pack_json(&profile, self.rings_open));
         if self.rings_open {
             out.raw("vials", &vials_json(&profile.tonics, &profile.steeped));
+            out.raw("longest", &self.longest_json(account, &profile));
         }
         out.raw("journal", &journal_json(&profile, self.rings_open));
         out.str("next", &next_step(&profile, self.rings_open));
