@@ -41,10 +41,10 @@ They differ in shape and movement as well as color. Every player sees their own,
 - **You brew it once, and it is yours for good.** The vial never empties. Gathering for every trip would be a chore.
 - **It is the key.** Set it into the stone ring. The ring fills with its color, and opens.
 - **You take one sip as you go,** and your body learns to live there. For a moment your veins glow through your sleeves, and everybody near can see it.
-- **Every tonic has a silly side effect,** harmless and gone in ten seconds.
+- **Every tonic has a silly side effect,** harmless and gone in ten seconds. Everybody near sees it too. Your ten seconds begin when you can see the new world, and not while it is still being drawn.
 - **They stand in a row on your shelf at camp.** That row is how far you have come, with no number needed.
 
-**Medicines fix what goes wrong.** They are for the trip, and are used up. **None of them is a vial,** so nobody mixes up the thing that heals with the thing that opens worlds. Tonics are big, round, and glowing, and hang from your belt. Medicines are small, dull, and packed away.
+**Medicines fix what goes wrong.** They are for the trip, and are used up. **None of them is a vial,** so nobody mixes up the thing that heals with the thing that opens worlds. Tonics are big, round, and glowing, and hang from your belt, one for each world that is open to you. Medicines are small, dull, and packed away.
 
 | Medicine | What it is for | What happens until you use it | The free way |
 |---|---|---|---|
@@ -59,6 +59,23 @@ They differ in shape and movement as well as color. Every player sees their own,
 - **Four is enough.** A new world may use these in new ways before it adds a fifth.
 
 They are plainly made up, with nothing that looks like a real pill, a real medicine, or a sweet.
+
+**How long everything takes.** The numbers are in [`health.rt`](../../server/src/game/health.rt).
+
+| | A bite | A burn, a chill, or a cough |
+|---|---|---|
+| How it comes | A snake | 20 seconds in hot, cold, or foul air |
+| Medicine, by your own hands | 5 seconds, standing still | The same |
+| Medicine, by a friend's | 2 seconds | The same |
+| The free way | In the valley, a trout or a cabin's cup. Out there, 30 seconds by the kettle at Base Camp, once a trip | 25 seconds of shade, warmth, or fresh air. At a camp, 8 |
+| With nothing done | It stays | It fades after two and a half minutes |
+
+- **Only a chill costs air.** A burn costs you your eyes, and a cough costs you your secrets. If all three cost air, they would be one trouble with three names.
+- **Anything warm will do:** a warm animal, a hot spring, a kettle, or a friend who stands close and is not chilled too.
+- **A medicine stays on for three minutes,** where everybody can see it, and keeps its own trouble away for that long.
+- **Every trouble is drawn on the body.** A chill shivers, and breathes white. A burn is red, and shades its eyes. A cough bends you over, and leaves a small green cloud. A bite has a mark, and a limp. Each moves in its own way, so nobody needs color to tell them apart.
+- **The sick, and whoever helps them, put their staff away** until it is over.
+- **On a very first trip, heat and cold do nobody any harm.** The second one is early enough to learn that.
 
 ## Brewing
 

@@ -7,7 +7,8 @@
 import * as THREE from "three";
 import { trailTime } from "./clock.ts";
 import { inHand } from "./dressings.ts";
-import { felt, VIALS, vial } from "./sips.ts";
+import { VIALS } from "./gear/vials.ts";
+import { felt, vial } from "./sips.ts";
 import type { Patient } from "./troubles.ts";
 
 const {smoothstep}=THREE.MathUtils;

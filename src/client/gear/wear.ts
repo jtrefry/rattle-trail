@@ -21,6 +21,7 @@ import { alone } from "./alone.ts";
 import { backpack } from "./pack.ts";
 import { at, glass, LEATHER, made, METAL, RUBBER, stuff } from "./stuff.ts";
 import type { Piece } from "./stuff.ts";
+import { BELT, belted, waist } from "./vials.ts";
 import { bent, canteen, coil, folded, headstraps, jar, lamp, mask, medicine, rolled, rounder, satchel, strap, sunshade, tank } from "./things.ts";
 import type { Thing } from "./things.ts";
 
@@ -159,6 +160,7 @@ function dressed(body: Body,rows: readonly Carried[],where: Where): Shapes {
       else put(lamp(look,where.lamp==="lit"),back,-.166,1.14,-.318,[0,.5,0]);
     } else if (id==="rope" && !on) put(coil(look),back,.262,1.36,-.185,[0,.06,.06]);
     else if (id==="case") put(medicine(look),back,.165,1.09,-.322,[0,Math.PI+.12,0]);
+    else if (id==="vials") put(belted(holds ?? [],waist(body),more),hips,0,BELT.y,BELT.z);
     else if (id==="jar") for (let i=0;i<Math.min(3,many);i++) put(jar(look,holds?.[i] ?? ""),back,(i-(Math.min(3,many)-1)/2)*.075,1.018,-.312,[0,i,0]);
     else if (id==="satchel" && many) {
       const fat=.034+.012*Math.min(5,many), x=-(spot.hip+fat-.004+more);

@@ -7,6 +7,7 @@
 import * as THREE from "three";
 import type { Actor } from "./actor.ts";
 import { trailTime } from "./clock.ts";
+import { VIALS } from "./gear/vials.ts";
 import { hang, lean, pinned, reach, whereIs } from "./limbs.ts";
 import type { Noise } from "./body-audio.ts";
 import type { Puffs } from "./puffs.ts";
@@ -17,8 +18,6 @@ const V=THREE.Vector3, {smoothstep,clamp,lerp}=THREE.MathUtils;
 const LASTS=10;
 /** How fast everybody else seems to be, for whoever drank the Frost Tonic, and when they catch up. */
 const SLOW=.3, CATCH_UP=8.4;
-/** The two colors in each vial. */
-export const VIALS: Record<string, [number, number]>={dusk:[0xff8a2a,0x8a5cff],feather:[0x8dffb4,0xd8ffe4],frost:[0xe8f6ff,0x7fc4ff],eclipse:[0xffe9b8,0xffb347],twin:[0xff5fa2,0x35e0e8]};
 
 /** What a tonic has done to a body, until it is over. */
 export interface Sipped {
@@ -42,6 +41,31 @@ const since=(person: Patient)=>{
   const sip=person.health?.sip, age=sip ? (trailTime()-sip.at)/1000 : Infinity;
   return age>=0 && age<LASTS ? age : null;
 };
+
+/** A picture that took longer than this is part of a world still being built, in milliseconds. */
+const QUICK=250, ENOUGH=4;
+/**
+ * The ten seconds, for whoever drank. Everybody at the camp sees them from the
+ * first sip, but a world somebody comes to takes a moment to draw, and nobody
+ * should miss their own hat. So theirs begin when the world stands still, or
+ * after `patience` milliseconds on a machine where it never does.
+ */
+export function ownTime(patience=6000) {
+  let sip: { id: string; at: number } | null=null, place="", from: number | null=null, quick=0, first=0, last=0;
+  return <P extends Patient & { there?: { id: string } | null }>(you: P,now: number,clock: number): P=>{
+    const told=you.health?.sip, here=you.there?.id ?? "valley";
+    if (told && told.at!==sip?.at) { sip={id:told.id,at:told.at}; place=here; from=null; quick=0; first=last=clock; }
+    if (!sip) return you;
+    if (from===null) {
+      quick=clock-last<QUICK && clock>last ? quick+1 : 0;
+      last=clock;
+      if (quick>=ENOUGH || clock-first>patience) from=Math.max(sip.at,now);
+    }
+    const over=here!==place || (from!==null && now-from>=LASTS*1000);
+    if (over && !told) { sip=null; return you; }
+    return {...you,health:{ails:[],worn:[],...you.health,sip:over || from===null ? undefined : {id:sip.id,at:from}}};
+  };
+}
 
 const mesh=(to: THREE.Object3D,shape: THREE.BufferGeometry,look: THREE.Material,x=0,y=0,z=0)=>{
   const one=new THREE.Mesh(shape,look);

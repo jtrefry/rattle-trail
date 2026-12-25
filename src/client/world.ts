@@ -33,7 +33,7 @@ import type { Limbs } from "./limbs.ts";
 import type { Point } from "../layout.ts";
 import { placeMarks, skinMarks } from "./marks.ts";
 import { createPuffs } from "./puffs.ts";
-import { createSips } from "./sips.ts";
+import { createSips, ownTime } from "./sips.ts";
 import { atTheRope, atTheWall, createGear, fit, pulling } from "./gear/wear.ts";
 import { createTroubles } from "./troubles.ts";
 import type { Patient } from "./troubles.ts";
@@ -273,6 +273,7 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(wha
 
   let gloom = 0;
   let slowed = 0;
+  const sipped = ownTime();
   let yaw = -Math.PI / 2;
   let pitch = 0.28;
   let targetYaw = yaw;
@@ -450,7 +451,9 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(wha
     yaw = approach(yaw,targetYaw,dt,.045);
     pitch = approach(pitch,targetPitch,dt,.045);
     frame += dt;
-    const you = state && state.you;
+    // Before the world is drawn for the first time, which can take a while.
+    const you = state && sipped(state.you,trailTime(),performance.now());
+    state = {...state,you};
     if (you.cellar) {
       const local={...you,x:you.cellar.x,z:you.cellar.z};
       syncActors(scene,actors,avatars,clips,{you:local,view:{} as View},dt,frame,shadow,gear,camera,bodies);

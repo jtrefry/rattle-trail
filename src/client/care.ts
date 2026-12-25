@@ -21,12 +21,19 @@ interface Words {
 }
 
 export const TROUBLES: Record<Trouble, Words>={
-  bite:{medicine:"antivenom",name:"Snakebite",free:"One bite goes away beside the kettle at Base Camp",eased:"The kettle is doing you good",own:"Bandage the bite",friend:name=>"Bandage "+name,sign:"M5 5c1 5 2 8 3 11 1-3 1-7 1-10M15 6c0 3 0 7 1 10 1-3 2-6 3-11"},
+  bite:{medicine:"antivenom",name:"Snakebite",free:"The kettle at camp takes one away, once a trip",eased:"The kettle is doing you good",own:"Bandage the bite",friend:name=>"Bandage "+name,sign:"M5 5c1 5 2 8 3 11 1-3 1-7 1-10M15 6c0 3 0 7 1 10 1-3 2-6 3-11"},
   burn:{medicine:"salve",name:"Burned",free:"Too bright to see well. Stay in the shade",eased:"The shade is helping",own:"Put on sun salve",friend:name=>"Put salve on "+name,sign:"M12 8a4 4 0 1 0 .1 0M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"},
   chill:{medicine:"wrap",name:"Deep chill",free:"It eats your air. Find warm ground, hot stones, or a friend",eased:"You are warming up",own:"Put on the ember wrap",friend:name=>"Wrap "+name+" up",sign:"M12 2v20M3.5 7l17 10M20.5 7l-17 10M9 4l3 3 3-3M9 20l3-3 3 3"},
   cough:{medicine:"breath",name:"Cough",free:"Snakes can hear it. Find clean air",eased:"The clean air is helping",own:"Breathe the leaves",friend:name=>"Hold the leaves for "+name,sign:"M3 9c3-3 6 2 9-1s5-1 6 1M3 15c3-3 6 2 9-1s5-1 6 1M20 4l1 1M22 11h-1M20 19l1-1"},
 };
 const byMedicine=(id: string)=>Object.values(TROUBLES).find(one=>one.medicine===id);
+
+type Ail=NonNullable<NonNullable<You["health"]>["ails"]>[number];
+/** What ails somebody. Bites are counted, and are here like the rest until the third one ends the walk. */
+export function ailsOf({health,bites}: { health?: You["health"] | null; bites?: number }): Ail[] {
+  const ails=health?.ails ?? [], bitten=(bites ?? 0)>0 && bites!<3 && !ails.some(one=>one.kind==="bite");
+  return bitten ? [{kind:"bite",left:1},...ails] : ails;
+}
 
 /** Whose hands are on this player now. */
 const helping=(you: You,view: View)=>view.hikers.find(one=>one.id!==you.id && one.health?.care?.whom===you.id);
@@ -35,9 +42,9 @@ const helping=(you: You,view: View)=>view.hikers.find(one=>one.id!==you.id && on
 export function treatments(you: You,near: View["hikers"][number] | undefined): { what: string; whom: string; words: string }[] {
   const pack=you.legend?.pack ?? [], found: ReturnType<typeof treatments>=[];
   if (you.health?.care || you.cellar) return found;
-  const kinds=(ails: { kind: Trouble }[] | undefined)=>(ails ?? []).map(one=>one.kind).filter(kind=>pack.includes(TROUBLES[kind].medicine));
-  for (const kind of kinds(you.health?.ails)) found.push({what:TROUBLES[kind].medicine,whom:"",words:TROUBLES[kind].own});
-  if (near) for (const kind of kinds(near.health?.ails)) found.push({what:TROUBLES[kind].medicine,whom:near.id,words:TROUBLES[kind].friend(near.name)});
+  const kinds=(one: Parameters<typeof ailsOf>[0])=>ailsOf(one).map(ail=>ail.kind).filter(kind=>pack.includes(TROUBLES[kind].medicine));
+  for (const kind of kinds(you)) found.push({what:TROUBLES[kind].medicine,whom:"",words:TROUBLES[kind].own});
+  if (near) for (const kind of kinds(near)) found.push({what:TROUBLES[kind].medicine,whom:near.id,words:TROUBLES[kind].friend(near.name)});
   return found;
 }
 
@@ -54,7 +61,7 @@ function sign(shape: string) {
 
 export function setupCare(send: (message: ToTrail) => void) {
   function chips(you: You,view: View,near: View["hikers"][number] | undefined) {
-    const ails=you.there ? you.health?.ails ?? [] : (you.health?.ails ?? []).filter(one=>one.kind!=="bite");
+    const ails=ailsOf(you).filter(one=>you.there || one.kind!=="bite");
     const cold=near?.health?.ails.some(one=>one.kind==="chill") && !ails.some(one=>one.kind==="chill") ? near.name : "";
     const key=JSON.stringify([ails.map(one=>[one.kind,one.eased]),cold]);
     const box=$("ails");

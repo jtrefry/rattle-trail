@@ -5,7 +5,7 @@
 import { atRange, RING } from "../layout.ts";
 import type { createAudio } from "./audio.ts";
 import type { Doable, Packable, Realm, ToTrail, View, You } from "./api.ts";
-import { setupCare, TROUBLES } from "./care.ts";
+import { ailsOf, setupCare, TROUBLES } from "./care.ts";
 import { $ } from "./dom.ts";
 import { sayCompany } from "./company.ts";
 import { atCounter, setupOutfitter, smallTalk } from "./outfitter.ts";
@@ -106,13 +106,13 @@ export function setupFar({send,audio,realm,expect,look,item,say}: Tools) {
   function friend() {
     const near=(seen?.hikers ?? []).filter(one=>one.id!==now?.id && one.bites<3 && Math.hypot(one.x-now!.x,one.z-now!.z)<3);
     // Whoever needs it most is first.
-    return near.sort((a,b)=>(b.health?.ails.length ?? 0)-(a.health?.ails.length ?? 0))[0];
+    return near.sort((a,b)=>ailsOf(b).length-ailsOf(a).length)[0];
   }
 
   function drawPack(you: You) {
     const pack=you.legend?.pack ?? [], other=friend(), stove=atRange(you) && !you.there;
     const gauge=you.there?.gauge, spare=gauge && gauge.air>gauge.tank+10+gauge.home;
-    const ails=(one: { health?: You["health"] } | undefined)=>one?.health?.ails.map(ail=>TROUBLES[ail.kind].medicine) ?? [];
+    const ails=(one: Parameters<typeof ailsOf>[0] | undefined)=>one ? ailsOf(one).map(ail=>TROUBLES[ail.kind].medicine) : [];
     const key=JSON.stringify([pack,you.legend?.bundle,other?.id,ails(you),ails(other),stove,spare,Boolean(you.there)]);
     if ($("carried").dataset.key===key) return;
     $("carried").dataset.key=key;

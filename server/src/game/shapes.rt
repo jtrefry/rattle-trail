@@ -836,7 +836,7 @@ enum Part {
 #[derive(Schema)]
 /// Something a hiker has with them, to draw on them.
 struct Carried {
-    /// An item, or `satchel` for the finds.
+    /// An item, `satchel` for the finds, or `vials` for the tonics.
     id: String,
     /// The nicer version, if it is not the plain one.
     look: Option<String>,
@@ -847,7 +847,7 @@ struct Carried {
     on: Option<bool>,
     /// From 0 to 1, how close the wind is to taking it.
     pull: Option<f64>,
-    /// What lives or glows in the jars.
+    /// What lives or glows in the jars, or which tonics are on the belt.
     holds: Option<Vec<String>>,
 }
 

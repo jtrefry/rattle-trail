@@ -478,6 +478,13 @@ impl Game {
             }
             rows.push(out.finish());
         }
+        // The vials that never empty hang from a belt, and take no room.
+        if !player.run.tonics.is_empty() {
+            let mut out = Out::new();
+            out.str("id", "vials");
+            out.raw("holds", &strings(&player.run.tonics));
+            rows.push(out.finish());
+        }
         array(&rows)
     }
 }

@@ -13,7 +13,7 @@ import type { Piece } from "./stuff.ts";
 
 const V=THREE.Vector3;
 const {sin,cos,PI,abs,max,min,hypot}=Math;
-type Point=[x: number, y: number, z: number];
+export type Point=[x: number, y: number, z: number];
 
 /** A thing, and the glass in it, if there is any. */
 export interface Thing { pieces: Piece[]; glass?: Piece[] }
@@ -24,7 +24,7 @@ export interface Thing { pieces: Piece[]; glass?: Piece[] }
 let corners=1;
 /** How round things are made from now on: 1 is for a near look. */
 export const rounder=(much: number)=>{ corners=much; };
-const few=(many: number,least: number)=>max(least,Math.round(many*corners));
+export const few=(many: number,least: number)=>max(least,Math.round(many*corners));
 
 /** Turned on a wheel: how far out it is, and how high, from the bottom up. */
 const turned=(profile: [out: number, up: number][],round=18)=>new THREE.LatheGeometry(profile.map(([out,up])=>new THREE.Vector2(max(out,1e-4),up)),few(round,6));

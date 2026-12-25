@@ -1389,7 +1389,7 @@ export interface Doable {
 
 /** Something a hiker has with them, to draw on them. */
 export interface Carried {
-  /** An item, or `satchel` for the finds. */
+  /** An item, `satchel` for the finds, or `vials` for the tonics. */
   id: string;
   /** The nicer version, if it is not the plain one. */
   look?: string | null;
@@ -1399,7 +1399,7 @@ export interface Carried {
   on?: boolean | null;
   /** From 0 to 1, how close the wind is to taking it. */
   pull?: number | null;
-  /** What lives or glows in the jars. */
+  /** What lives or glows in the jars, or which tonics are on the belt. */
   holds?: Array<string> | null;
 }
 
