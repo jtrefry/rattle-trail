@@ -127,6 +127,9 @@ export interface Contract {
   xp: number;
   amber: number;
   weekly: boolean;
+  /** Whose request it is: a world's id, and its name. */
+  world: string;
+  place: string;
 }
 
 export interface Profile {
@@ -154,9 +157,14 @@ export interface Profile {
   known: Array<string>;
   visits: Record<string, number>;
   guested: Record<string, number>;
+  farTasks: Record<string, number>;
+  farDay: number;
+  farWeek: number;
   longest: Record<string, number>;
   helped: Record<string, number>;
   fallen?: Fallen | null;
+  /** What was packed for each world the last time. */
+  kits: Record<string, Array<string>>;
 }
 
 export interface Fallen {
@@ -1721,8 +1729,8 @@ const types: Record<string, Shape> = {
   Unwanted: {"type":"object","properties":{"id":{"type":"string"},"pass":{"anyOf":[{"type":"string"},{"type":"null"}]}},"required":["id"]},
   Look: {"type":"object","properties":{"body":{"type":"string"},"height":{"type":"integer"},"skin":{"type":"string"},"hair":{"type":"string"},"shirt":{"type":"string"},"pants":{"type":"string"},"boots":{"type":"string"},"pack":{"type":"string"}},"required":["body","height","skin","hair","shirt","pants","boots","pack"]},
   Legend: {"type":"object","properties":{"rank":{"type":"number"},"title":{"type":"string"},"into":{"type":"number"},"cost":{"type":"number"},"points":{"type":"number"},"sky":{"type":"number"},"skyMs":{"type":"number"},"dayEnds":{"type":"number"},"mastery":{"type":"object","additionalProperties":{"type":"number"}},"contracts":{"type":"array","items":{"$ref":"Contract"}},"profile":{"$ref":"Profile"},"goods":{"$ref":"Goods"},"legends":{"type":"array","items":{"$ref":"Renowned"}},"week":{"type":"array","items":{"$ref":"Renowned"}},"omen":{"$ref":"Forecast"},"pack":{"$ref":"Pack"},"vials":{"anyOf":[{"type":"array","items":{"$ref":"Tonic"}},{"type":"null"}]},"longest":{"anyOf":[{"type":"array","items":{"$ref":"LongestBoard"}},{"type":"null"}]},"journal":{"type":"array","items":{"$ref":"Page"}},"next":{"type":"string"},"margins":{"type":"array","items":{"$ref":"Margin"}},"met":{"type":"array","items":{"$ref":"Met"}}},"required":["rank","title","into","cost","points","sky","skyMs","dayEnds","mastery","contracts","profile","goods","legends","week","omen","pack","journal","next","margins","met"]},
-  Contract: {"type":"object","properties":{"id":{"type":"string"},"text":{"type":"string"},"count":{"type":"number"},"need":{"type":"number"},"xp":{"type":"number"},"amber":{"type":"number"},"weekly":{"type":"boolean"}},"required":["id","text","count","need","xp","amber","weekly"]},
-  Profile: {"type":"object","properties":{"xp":{"type":"number"},"amber":{"type":"number"},"finds":{"type":"object","additionalProperties":{"type":"number"}},"pets":{"type":"array","items":{"type":"string"}},"places":{"type":"array","items":{"type":"string"}},"perks":{"type":"object","additionalProperties":{"type":"number"}},"wares":{"type":"array","items":{"type":"string"}},"trail":{"type":"string"},"pet":{"type":"string"},"snakes":{"type":"object","additionalProperties":{"type":"number"}},"tally":{"type":"object","additionalProperties":{"type":"number"}},"day":{"type":"number"},"week":{"type":"number"},"weekXp":{"type":"number"},"days":{"type":"number"},"gift":{"type":"number"},"tasks":{"type":"object","additionalProperties":{"type":"number"}},"stores":{"type":"object","additionalProperties":{"type":"number"}},"pack":{"type":"array","items":{"type":"string"}},"tonics":{"type":"array","items":{"type":"string"}},"steeped":{"type":"array","items":{"type":"string"}},"known":{"type":"array","items":{"type":"string"}},"visits":{"type":"object","additionalProperties":{"type":"number"}},"guested":{"type":"object","additionalProperties":{"type":"number"}},"longest":{"type":"object","additionalProperties":{"type":"number"}},"helped":{"type":"object","additionalProperties":{"type":"number"}},"fallen":{"anyOf":[{"$ref":"Fallen"},{"type":"null"}]}},"required":["xp","amber","finds","pets","places","perks","wares","trail","pet","snakes","tally","day","week","weekXp","days","gift","tasks","stores","pack","tonics","steeped","known","visits","guested","longest","helped"]},
+  Contract: {"type":"object","properties":{"id":{"type":"string"},"text":{"type":"string"},"count":{"type":"number"},"need":{"type":"number"},"xp":{"type":"number"},"amber":{"type":"number"},"weekly":{"type":"boolean"},"world":{"type":"string"},"place":{"type":"string"}},"required":["id","text","count","need","xp","amber","weekly","world","place"]},
+  Profile: {"type":"object","properties":{"xp":{"type":"number"},"amber":{"type":"number"},"finds":{"type":"object","additionalProperties":{"type":"number"}},"pets":{"type":"array","items":{"type":"string"}},"places":{"type":"array","items":{"type":"string"}},"perks":{"type":"object","additionalProperties":{"type":"number"}},"wares":{"type":"array","items":{"type":"string"}},"trail":{"type":"string"},"pet":{"type":"string"},"snakes":{"type":"object","additionalProperties":{"type":"number"}},"tally":{"type":"object","additionalProperties":{"type":"number"}},"day":{"type":"number"},"week":{"type":"number"},"weekXp":{"type":"number"},"days":{"type":"number"},"gift":{"type":"number"},"tasks":{"type":"object","additionalProperties":{"type":"number"}},"stores":{"type":"object","additionalProperties":{"type":"number"}},"pack":{"type":"array","items":{"type":"string"}},"tonics":{"type":"array","items":{"type":"string"}},"steeped":{"type":"array","items":{"type":"string"}},"known":{"type":"array","items":{"type":"string"}},"visits":{"type":"object","additionalProperties":{"type":"number"}},"guested":{"type":"object","additionalProperties":{"type":"number"}},"farTasks":{"type":"object","additionalProperties":{"type":"number"}},"farDay":{"type":"number"},"farWeek":{"type":"number"},"longest":{"type":"object","additionalProperties":{"type":"number"}},"helped":{"type":"object","additionalProperties":{"type":"number"}},"fallen":{"anyOf":[{"$ref":"Fallen"},{"type":"null"}]},"kits":{"type":"object","additionalProperties":{"type":"array","items":{"type":"string"}}}},"required":["xp","amber","finds","pets","places","perks","wares","trail","pet","snakes","tally","day","week","weekXp","days","gift","tasks","stores","pack","tonics","steeped","known","visits","guested","farTasks","farDay","farWeek","longest","helped","kits"]},
   Fallen: {"type":"object","properties":{"x":{"type":"number"},"z":{"type":"number"},"finds":{"type":"array","items":{"type":"string"}}},"required":["x","z","finds"]},
   Goods: {"type":"object","properties":{"sets":{"type":"array","items":{"$ref":"FindSet"}},"perks":{"type":"array","items":{"$ref":"Perk"}},"wares":{"type":"array","items":{"$ref":"Ware"}},"landmarks":{"type":"array","items":{"$ref":"Landmark"}},"feats":{"type":"array","items":{"$ref":"Feat"}}},"required":["sets","perks","wares","landmarks","feats"]},
   FindSet: {"type":"object","properties":{"id":{"type":"string"},"name":{"type":"string"},"pet":{"type":"string"},"petName":{"type":"string"},"finds":{"type":"array","items":{"$ref":"Find"}}},"required":["id","name","pet","petName","finds"]},

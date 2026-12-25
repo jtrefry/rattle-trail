@@ -142,14 +142,14 @@ On the live trail, a claim needs an active player. Hikers need a discovered snak
 
 ## Finds, companions and great events
 
-A glint is a find lying on the trail, floating above a glowing ring. More appear a little way ahead as you reach ground you have not walked in this run, and only you see yours. The ring goes from cream through green, blue and purple to gold, the rarest. Walk over one to put it in your satchel, then bank it: at a cabin or gate as a hiker, or by hiding as a snake. The longer you go without banking, the higher your **nerve** and the more it is worth. Three bites and most of it is gone.
+A glint is a find lying on the trail, floating above a glowing ring. More appear a little way ahead as you reach ground you have not walked in this run, and only you see yours. The ring goes from cream through green, blue and purple to gold, the rarest. Walk over one to put it in your pack, then bank it: at a cabin or gate as a hiker, or by hiding as a snake. The longer you go without banking, the higher your **nerve** and the more it is worth. Three bites and most of it is gone.
 
 - Complete a collection to win a companion that walks with you.
 - Ranks teach craft. Amber buys trails of light and charms. Amber is only ever earned by playing.
-- Requests change every day and every week. Each says who is asking, and why.
+- Requests change every day and every week. Each says who is asking, and why. A request belongs to its world: only what you do there counts, and only that world's are shown while you are there. At home the journal has them all.
 - The journal has a next step on its first page, and keeps what you have noticed: the valley has a story, and some secrets.
 - Your pack has eight slots. Charms, medicines, and what you find share them. Cook two common finds into a medicine at a cabin stove, or leave one on the trail for somebody else.
-- Every few minutes something happens to everybody: a starfall, a ghost stag, an amber rush, or the giant rattler Old Thunder. Follow the arrow at the top of the screen.
+- Every few minutes something happens to everybody in a world. In the valley it is a starfall, a ghost stag, an amber rush, or the giant rattler Old Thunder, and each far world has its own. Follow the arrow at the top of the screen.
 - Stay within 9 meters of the **Ghost Stag** for 40 seconds, all at once or in parts. It walks only while somebody is near. It pays a little every 10 seconds, then gives you a tuft of spirit fur, or about one time in eleven its legendary antler.
 - Night falls every 29 minutes. Some things are found only then.
 
@@ -165,7 +165,7 @@ Once you own a snake, press **X** or **Become a snake** on the trail, choose one
 
 - You cannot change with a snake after you, just after a bite, in the middle of an action, or at a gate or cabin, where snakes are not allowed.
 - After a change, wait 8 seconds for the next. A new snake cannot bite for its first 3 seconds.
-- Each form keeps its own points, satchel and nerve, and your bites wait for the hiker.
+- Each form keeps its own points, finds and nerve, and your bites wait for the hiker.
 - Ground covered as a snake does not count toward a crossing's points, and a crossing made mostly as a snake is not a clean one.
 
 ## What you can see of a snake

@@ -295,7 +295,7 @@ pub const PERKS: [Perk; 12] = [
     Perk { id: "eye", name: "Keen eye", text: "See the glint of finds 6 m farther away." },
     Perk { id: "luck", name: "Lucky streak", text: "Rare finds turn up more often." },
     Perk { id: "reach", name: "Long reach", text: "Pick up finds from 0.6 m farther away." },
-    Perk { id: "pockets", name: "Deep pockets", text: "Keep 15% more of your satchel when a run goes wrong." },
+    Perk { id: "pockets", name: "Deep pockets", text: "Keep 15% more of your finds when a run goes wrong." },
     Perk { id: "nerve", name: "Steady nerve", text: "Your nerve can climb half a step higher." },
     Perk { id: "boots", name: "Snake boots", text: "A 20% chance that a wild snake's first bite glances off." },
     Perk { id: "night", name: "Night eyes", text: "Nerve grows a quarter faster after dark." },

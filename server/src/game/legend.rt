@@ -25,9 +25,11 @@ use super::ground::{blocked, in_water, on_trail, Role};
 use super::journal::{journal_json, next_step};
 use super::lasting::Shown;
 use super::moments::Holding;
+use super::omens::stage;
 use super::out::{array, as_num, num_in, quoted, str_in, text_of, Out};
 use super::outfitter::{kits_in, kits_json};
 use super::pack::{ingredient_by, item_by, pack_json, put_in_cases, stow, unstow, vials_json, Use, TONICS};
+use super::requests::{asked_by, is_weekly, Errands};
 use super::shapes::Legend;
 use super::state::{Game, Key, Player};
 use super::tracking::clear_path;
@@ -77,7 +79,7 @@ fn week_of(now: f64) -> f64 {
 }
 
 /// The same choice for the same words, everywhere.
-fn pick_by(words: &str, count: usize) -> usize {
+pub fn pick_by(words: &str, count: usize) -> usize {
     let mut hash: u32 = 2_166_136_261;
     for byte in words.bytes() {
         hash = (hash ^ u32::from(byte)).wrapping_mul(16_777_619);
@@ -96,7 +98,23 @@ pub struct Task {
 
 impl Task {
     fn contract(&self) -> Option<&'static Contract> {
-        contract_by(&self.id)
+        contract_by(&self.id).or_else(|| asked_by(&self.id).map(|(_, job)| job))
+    }
+
+    /// The request as its player sees it. `world` and `place` say whose it is.
+    pub fn json(&self, world: &str, place: &str) -> Option<String> {
+        let job = self.contract()?;
+        let mut out = Out::new();
+        out.str("id", job.id);
+        out.str("text", job.text);
+        out.num("count", round(self.count.min(job.need)));
+        out.num("need", job.need);
+        out.num("xp", job.xp);
+        out.num("amber", job.amber);
+        out.bool("weekly", is_weekly(job.id) || WEEKLY.iter().any(|other| other.id == job.id));
+        out.str("world", world);
+        out.str("place", place);
+        Some(out.finish())
     }
 
     fn done(&self) -> bool {
@@ -148,6 +166,10 @@ pub struct Profile {
     pub visits: Counts,
     /// The same, as somebody's guest.
     pub guested: Counts,
+    /// What the far worlds have asked, and the day and week they asked it.
+    pub far_tasks: Vec<Task>,
+    pub far_day: f64,
+    pub far_week: f64,
     /// The longest time out in each world, in seconds.
     pub longest: Counts,
     /// Who was helped today, and how often.
@@ -236,6 +258,9 @@ impl Profile {
             known: list_in(value, "known"),
             visits: counts_in(value, "visits"),
             guested: counts_in(value, "guested"),
+            far_tasks: counts_in(value, "farTasks").into_iter().map(|(id, count)| Task { id, count }).collect(),
+            far_day: num_in(value, "farDay"),
+            far_week: num_in(value, "farWeek"),
             longest: counts_in(value, "longest"),
             helped: counts_in(value, "helped"),
             fallen: value.get("fallen").and_then(|fallen| json::from_value(fallen).ok()),
@@ -296,6 +321,13 @@ impl Profile {
         out.raw("known", &super::out::strings(&self.known));
         out.raw("visits", &counts_json(&self.visits));
         out.raw("guested", &counts_json(&self.guested));
+        let mut far = Counts::new();
+        for task in &self.far_tasks {
+            far.insert(task.id.clone(), task.count);
+        }
+        out.raw("farTasks", &counts_json(&far));
+        out.num("farDay", self.far_day);
+        out.num("farWeek", self.far_week);
         out.raw("longest", &counts_json(&self.longest));
         out.raw("helped", &counts_json(&self.helped));
         out.raw("fallen", &text_of(&json::to_value(&self.fallen)));
@@ -394,26 +426,7 @@ impl Profile {
             self.week = week;
             self.week_xp = 0.0;
         }
-    }
-
-    fn tasks_json(&self) -> String {
-        let rows: Vec<String> = self
-            .tasks
-            .iter()
-            .filter_map(|task| task.contract().map(|job| (task, job)))
-            .map(|(task, job)| {
-                let mut out = Out::new();
-                out.str("id", job.id);
-                out.str("text", job.text);
-                out.num("count", task.count.min(job.need));
-                out.num("need", job.need);
-                out.num("xp", job.xp);
-                out.num("amber", job.amber);
-                out.bool("weekly", WEEKLY.iter().any(|other| other.id == job.id));
-                out.finish()
-            })
-            .collect();
-        array(&rows)
+        self.ask_far(account, day, week);
     }
 }
 
@@ -462,7 +475,9 @@ pub struct Run {
     /// player, and what they see of themselves.
     pub flair: String,
     pub standing: String,
-    tasks: String,
+    /// The requests as they were last sent, and what is still to do here.
+    pub tasks: String,
+    pub errands: Errands,
     pub prey: u32,
     pub glanced: bool,
 }
@@ -494,6 +509,7 @@ impl Default for Run {
             flair: String::new(),
             standing: String::new(),
             tasks: String::new(),
+            errands: Errands::default(),
             prey: 0,
             glanced: false,
         }
@@ -619,18 +635,13 @@ impl Game {
         let (first, journey) = profile.records();
         self.store.put(&format!("journey:{account}"), &journey);
         self.store.put(&format!("legend:{account}"), &first);
-        let tasks = profile.tasks_json();
-        let mut told = Vec::new();
+        let mut theirs = Vec::new();
         for player in self.players.iter_mut().filter(|player| player.account == account) {
             dress(player, profile);
-            // Contracts go out when they change, not with every view.
-            if player.run.tasks != tasks {
-                player.run.tasks = tasks.clone();
-                told.push(player.key);
-            }
+            theirs.push(player.key);
         }
-        for key in told {
-            self.send(key, format!("{{\"type\":\"tasks\",\"tasks\":{tasks}}}"));
+        for key in theirs {
+            self.show_requests(key, profile);
         }
     }
 
@@ -684,6 +695,7 @@ impl Game {
             return;
         }
         let (account, name) = (player.account.clone(), player.name.clone());
+        let here = stage(player.b.at);
         let ridden = player.snake.as_ref().map(|snake| snake.id.clone());
         let mut profile = self.profile(&account);
         let mut news: Vec<String> = Vec::new();
@@ -708,8 +720,11 @@ impl Game {
                     }
                 }
             }
-            for task in profile.tasks.iter_mut() {
-                let Some(job) = task.contract().filter(|job| job.deed == *deed) else { continue };
+            // A request is counted in the world it belongs to.
+            let asked = if here == "valley" { &mut profile.tasks } else { &mut profile.far_tasks };
+            for task in asked.iter_mut() {
+                let ours = here == "valley" || asked_by(&task.id).map_or(false, |(world, _)| world == here);
+                let Some(job) = task.contract().filter(|job| ours && job.deed == *deed) else { continue };
                 if task.count >= job.need {
                     continue;
                 }
@@ -897,7 +912,7 @@ impl Game {
         out.num("skyMs", SKY_MS);
         out.num("dayEnds", DAY_MS - (self.now - day_of(self.now) * DAY_MS));
         out.raw("mastery", &counts_json(&stars));
-        out.raw("contracts", &profile.tasks_json());
+        out.raw("contracts", &profile.all_tasks_json(self.rings_open));
         out.raw("profile", &profile.to_json());
         out.raw("goods", &catalogue(self.rings_open, |ware| profile.price(ware)));
         out.raw("pack", &pack_json(&profile, self.rings_open));

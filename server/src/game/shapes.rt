@@ -1620,6 +1620,9 @@ struct Contract {
     xp: f64,
     amber: f64,
     weekly: bool,
+    /// Whose request it is: a world's id, and its name.
+    world: String,
+    place: String,
 }
 
 #[derive(Schema)]
@@ -1648,9 +1651,14 @@ struct Profile {
     known: Vec<String>,
     visits: Counts,
     guested: Counts,
+    farTasks: Counts,
+    farDay: f64,
+    farWeek: f64,
     longest: Counts,
     helped: Counts,
     fallen: Option<Fallen>,
+    /// What was packed for each world the last time.
+    kits: Dict<String, Vec<String>>,
 }
 
 #[derive(Schema)]

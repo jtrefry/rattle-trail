@@ -145,7 +145,7 @@ export function createAudio() {
         tone(hz*2,.2+rarity*.12,.01,"sine",hz*2,i*.07);
       }
     },
-    /** Coins for a banked satchel, one for each find. */
+    /** Coins for what was banked, one for each find. */
     banked(count: number) {
       for (let i=0;i<Math.min(12,count+2);i++) tone(980+i*62,.16,.03,"triangle",1240+i*62,i*.06);
     },

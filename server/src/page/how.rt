@@ -12,7 +12,7 @@ const LEAD: &str = "Explore the valley, pick up what glints, and get it somewher
 
 /// What a run is.
 const STEPS: [(&str, &str); 3] = [
-    ("Explore", "Finds turn up as you reach new ground. Each glints above a glowing ring, and only you see yours. Walk over one to put it in your satchel, which holds 24."),
+    ("Explore", "Finds turn up as you reach new ground. Each glints above a glowing ring, and only you see yours. Walk over one to pick it up. A pack with nothing else in it holds 24."),
     (
         "Bank or push on",
         "Finds count only once banked. The longer you wait, the higher your nerve, and the more they are worth.",
@@ -36,7 +36,7 @@ const SNAKE: [&str; 4] = [
     "Each snake you play gains mastery of its own.",
 ];
 
-const NERVE: &str = "Nerve multiplies what your satchel is worth, from 1 up to 3 times. Finds, gems and close calls raise it, and it rises faster at night. Each bite lowers it. If a run ends with three bites, or you leave with finds you have not banked, only a quarter of them are saved. The best are saved first.";
+const NERVE: &str = "Nerve multiplies what your finds are worth, from 1 up to 3 times. Finds, gems and close calls raise it, and it rises faster at night. Each bite lowers it. If a run ends with three bites, or you leave with finds you have not banked, only a quarter of them are saved. The best are saved first.";
 
 /// After how many finds and sets there are.
 const COLLECTIONS: &str = ". Finish a set and a companion walks with you. The journal hints at where to look.";
@@ -85,7 +85,7 @@ const MORE: [(&str, &str); 9] = [
     ),
     (
         "Great events",
-        "Follow the arrow at the top of the screen. The Ghost Stag: stay within a few steps of it for 40 seconds. It walks only while somebody is near, and you may stop and come back. Then it gives you a tuft of spirit fur, or now and then its legendary antler. Starfall: reach fallen stars before they cool. Amber Rush: gather all the amber you can in two minutes. Old Thunder: gather a giant rattler's scales, and leave any ground that glows red. Gifts go in your satchel, so bank them.",
+        "Follow the arrow at the top of the screen. The Ghost Stag: stay within a few steps of it for 40 seconds. It walks only while somebody is near, and you may stop and come back. Then it gives you a tuft of spirit fur, or now and then its legendary antler. Starfall: reach fallen stars before they cool. Amber Rush: gather all the amber you can in two minutes. Old Thunder: gather a giant rattler's scales, and leave any ground that glows red. Gifts go in your pack, so bank them.",
     ),
     (
         "Sprinting and bursting",

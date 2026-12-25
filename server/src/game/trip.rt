@@ -108,6 +108,10 @@ impl Trip {
         self.breathed_at += skipped;
     }
 
+    pub fn left(&self) -> f64 {
+        self.air
+    }
+
     /// Seconds of air more than the way home takes.
     pub fn spare(&self) -> f64 {
         self.air - self.home
@@ -289,6 +293,8 @@ impl Game {
             self.deed(key, &[("ring", 1.0)], pay(200.0, 0.0), &format!("First steps on {}", world.name));
         }
         self.tell_omen(key);
+        let profile = self.profile(&account);
+        self.show_requests(key, &profile);
         true
     }
 
@@ -353,6 +359,7 @@ impl Game {
         let out = trip.air <= 0.0;
         if drank {
             self.notice(key, "You breathe in, and the gauge climbs");
+            self.asked(key, "breath", 1.0);
         }
         self.fetch(key);
         if out {
@@ -652,6 +659,7 @@ impl Game {
         }
         for key in self.keys() {
             if self.player(key).map_or(false, |player| of(player.b.at).far.is_some()) {
+                self.follow_requests(key);
                 self.breathe(key);
                 self.follow_moments(key);
             }

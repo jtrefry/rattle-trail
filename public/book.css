@@ -40,7 +40,7 @@
 .right { --fold:linear-gradient(90deg,#3a281355,#3a281318 5%,transparent 13%); border-radius:0 5px 5px 0 }
 .whole { --fold:linear-gradient(90deg,transparent 43%,#3a281318 48%,#3a281366 50%,#3a281318 52%,transparent 57%); grid-column:1 / -1; border-radius:5px }
 .sheet { position:absolute; inset:0; overflow:auto; padding:2rem 2.3rem 2rem; scrollbar-width:thin; scrollbar-color:#8a775377 transparent }
-.whole .sheet { display:grid; grid-template-columns:1fr 1fr; gap:.9rem 4.6rem; align-content:start } .whole .sheet>h3 { grid-column:1 / -1 }
+.whole .sheet { display:grid; grid-template-columns:1fr 1fr; gap:.9rem 4.6rem; align-content:start } .whole .sheet>h3,.whole .sheet>h3+p,.whole .sheet>h4 { grid-column:1 / -1 } .whole .sheet>.row { align-items:start }
 .going { pointer-events:none }
 .going.on .right { transform-origin:left; animation:turn-on .56s cubic-bezier(.45,.05,.4,1) both } .going.back .left { transform-origin:right; animation:turn-back .56s cubic-bezier(.45,.05,.4,1) both }
 .going.on .whole,.going.back .whole { animation:fade .3s both }

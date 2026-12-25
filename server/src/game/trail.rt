@@ -949,6 +949,7 @@ impl Game {
                 self.move_player(key, to, data.get("sprint").and_then(Value::as_bool) == Some(true));
                 self.update_staff(key, false);
                 self.mind_ropes();
+                self.follow_requests(key);
                 self.breathe(key);
                 self.trek(key);
                 self.follow_moments(key);
@@ -967,6 +968,8 @@ impl Game {
                 self.steps_out(key);
             }
             "jump" if player.hiker() && !matches!(player.b.water, Some(Water::Swim)) && now >= player.b.jump_until => {
+                self.asked(key, "jump", 1.0);
+                let Some(player) = self.player_mut(key) else { return };
                 player.b.stance = Stance::Stand;
                 player.jump(of(player.b.at).gravity, now);
             }

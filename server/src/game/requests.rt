@@ -1,0 +1,574 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+//! What people ask for on the far worlds: three new requests a day and one a
+//! week, from each world that a player has been to. A request belongs to its
+//! world. It is shown there, counted there, and paid there. The valley's own
+//! are in `goods.rt`.
+//!
+//! Most requests count a deed that `deed` in `legend.rt` hears of anyway,
+//! such as a find. These are counted here, by looking where a player is:
+//!
+//! | Deed | What it counts |
+//! |---|---|
+//! | `by-ID` | Seconds beside a creature |
+//! | `at-ID` | Each time somebody comes to a place |
+//! | `still` | Seconds without a step, away from camp |
+//! | `cold`, `hot` | Seconds where the air is |
+//! | `back` | Coming back to camp from 100 meters out with a minute of air to spare |
+//! | `breath` | Air taken from the world itself |
+//! | `jump` | Jumps |
+
+use super::goods::Contract;
+use super::legend::{pay, pick_by, Profile, Task};
+use super::omens::stage;
+use super::out::array;
+use super::state::{Game, Key};
+use super::util::{dist, Pt};
+use super::worlds::{named, of, Air};
+
+/// The requests of one world. A profile remembers the ids, so they stay.
+struct Asks {
+    world: &'static str,
+    /// One from each group every day.
+    days: [&'static [Contract]; 3],
+    weeks: &'static [Contract],
+}
+
+const fn easy(id: &'static str, text: &'static str, deed: &'static str, need: f64) -> Contract {
+    Contract { id, text, deed, need, xp: 60.0, amber: 15.0 }
+}
+const fn steady(id: &'static str, text: &'static str, deed: &'static str, need: f64) -> Contract {
+    Contract { id, text, deed, need, xp: 110.0, amber: 25.0 }
+}
+const fn bold(id: &'static str, text: &'static str, deed: &'static str, need: f64) -> Contract {
+    Contract { id, text, deed, need, xp: 180.0, amber: 40.0 }
+}
+const fn week(id: &'static str, text: &'static str, deed: &'static str, need: f64) -> Contract {
+    Contract { id, text, deed, need, xp: 500.0, amber: 120.0 }
+}
+
+static ASKS: [Asks; 7] = [
+    Asks {
+        world: "vesper",
+        days: [
+            &[
+                easy("vesper-pacer", "The Pacers have walked for ever, and nobody asks how it is going. Stay beside one for 60 seconds.", "by-pacer", 60.0),
+                easy("vesper-bells", "Every bell has its own air, says the Outfitter, who never gets out. Breathe from 2, and compare.", "breath", 2.0),
+                easy("vesper-walk", "Somebody's map of Vesper came back mostly blank. Walk 40 new stretches of it.", "ground", 40.0),
+            ],
+            &[
+                steady("vesper-stair", "An optician wants to know how bright it is at the Sunstair. Go and squint.", "at-sunstair", 1.0),
+                steady("vesper-ice", "They say you can hear something at the Listening Ice. They do not say what. Go there.", "at-listening-ice", 1.0),
+                steady("vesper-find", "A shop in the valley sells things from elsewhere, and has none. Find 2 here.", "find", 2.0),
+            ],
+            &[
+                bold("vesper-back", "Go 100 meters out, and be back at camp with a minute of air to spare. The Outfitter has bet against you, and feels bad about it.", "back", 1.0),
+                bold("vesper-dark", "Nobody has checked lately that it is dark in the Long Dark. Go all the way, and look.", "at-long-dark", 1.0),
+            ],
+        ],
+        weeks: &[
+            week("vesper-week-walk", "The museum is planning a room where it is always evening. Walk 300 new stretches here this week, and tell them how it feels.", "ground", 300.0),
+            week("vesper-week-event", "Someone is writing a book about the wind on Vesper, indoors. See 3 great events here for them this week.", "omen", 3.0),
+        ],
+    },
+    Asks {
+        world: "plume",
+        days: [
+            &[
+                easy("plume-jump", "A doctor says nobody should be able to jump that high. Do it 20 times, and say how you feel.", "jump", 20.0),
+                easy("plume-pods", "The pods have filled up all night, for somebody. Breathe from 2.", "breath", 2.0),
+                easy("plume-walk", "The moss has covered the path again. Walk 40 new stretches, and tread it down.", "ground", 40.0),
+            ],
+            &[
+                steady("plume-drifter", "The Drifters never say where they are going. Stay beside one for 60 seconds, in case it slips out.", "by-drifter", 60.0),
+                steady("plume-snow", "It snows at the Snowfields, but it is not snow. Somebody has to go there and be calm about it.", "at-snowfields", 1.0),
+                steady("plume-find", "The Outfitter wants something from Plume that does not float off the shelf. Find 2 things.", "find", 2.0),
+            ],
+            &[
+                bold("plume-back", "Go 100 meters out, and be back at camp with a minute of air to spare. It is harder when everything is this interesting.", "back", 1.0),
+                bold("plume-fall", "A plumber has heard about the Slow Fall, and does not believe it. Go there, and be a witness.", "at-slow-fall", 1.0),
+            ],
+        ],
+        weeks: &[
+            week("plume-week-walk", "The museum wants to know how large the forest is. It has only sent one ruler. Walk 300 new stretches here this week.", "ground", 300.0),
+            week("plume-week-event", "A gardener lost a seed upward, and has not slept. See 3 great events here this week, and look for it.", "omen", 3.0),
+        ],
+    },
+    Asks {
+        world: "thaw",
+        days: [
+            &[
+                easy("thaw-hauler", "A Hauler remembers forty winters. Stay beside one for 60 seconds, in case it brings one up.", "by-hauler", 60.0),
+                easy("thaw-spring", "Everybody at the Warm Spring is being polite. Go and be polite with them.", "at-warm-spring", 1.0),
+                easy("thaw-walk", "The path was here last year, and so was the ground. Walk 40 new stretches, and see.", "ground", 40.0),
+            ],
+            &[
+                steady("thaw-lake", "The lake booms, and people take bets on why. Go out to the Booming Lake, and pick a side.", "at-booming-lake", 1.0),
+                steady("thaw-stair", "Someone needs to know which step of the Blue Stair is the oldest. It is the one at the bottom. Go anyway.", "at-blue-stair", 1.0),
+                steady("thaw-find", "A museum keeps its summers and winters in different drawers. Find 2 things for either.", "find", 2.0),
+            ],
+            &[
+                bold("thaw-cold", "A tailor will not say how warm their coat is. Spend 3 minutes in the cold, and write to them.", "cold", 180.0),
+                bold("thaw-mound", "The Long Mound has moved, or everything else has. Go and stand by it, and form an opinion.", "at-long-mound", 1.0),
+            ],
+        ],
+        weeks: &[
+            week("thaw-week-walk", "A calendar maker is short of pictures. Walk 300 new stretches here this week, in any season that turns up.", "ground", 300.0),
+            week("thaw-week-event", "One of the seasons keeps getting out. See 3 great events here this week, and count how many come back.", "omen", 3.0),
+        ],
+    },
+    Asks {
+        world: "umbra",
+        days: [
+            &[
+                easy("umbra-tapper", "The Tappers tap, and nobody has ever told them it is appreciated. Stay beside one for 60 seconds.", "by-tapper", 60.0),
+                easy("umbra-vents", "The vents breathe out exactly on time, and get no thanks. Breathe from 2.", "breath", 2.0),
+                easy("umbra-walk", "The map of Umbra is black, which is right, but not a map. Walk 40 new stretches.", "ground", 40.0),
+            ],
+            &[
+                steady("umbra-organ", "The Organ has played to nobody for ages. Go there, and be somebody.", "at-organ", 1.0),
+                steady("umbra-quiet", "It is so quiet in the Quiet that one visitor could hear their hat. Go, and listen to yours.", "at-quiet", 1.0),
+                steady("umbra-find", "A blind collector asks for something from Umbra, because there she sees as well as you do. Find 2 things.", "find", 2.0),
+            ],
+            &[
+                bold("umbra-still", "Away from camp, stand still for 60 seconds, all at once or in parts. Something may go past. Let it.", "still", 60.0),
+                bold("umbra-back", "Go 100 meters out, and be back at camp with a minute of air to spare. Count out loud. It helps you see.", "back", 1.0),
+            ],
+        ],
+        weeks: &[
+            week("umbra-week-walk", "The museum is building a dark room, and wants to get it right. Walk 300 new stretches here this week.", "ground", 300.0),
+            week("umbra-week-event", "Somebody in the valley has had a tune in their head since Tuesday. See 3 great events here this week, and find out whose it is.", "omen", 3.0),
+        ],
+    },
+    Asks {
+        world: "hither",
+        days: [
+            &[
+                easy("hither-looker", "The Lookers look at Yon all night, and it has never said thank you. Look with one for 60 seconds.", "by-looker", 60.0),
+                easy("hither-garden", "The gardens make more air than anybody needs. Breathe from 2, so that it is not wasted.", "breath", 2.0),
+                easy("hither-walk", "People on Yon can see your footprints from there, they say. Walk 40 new stretches, and be neat.", "ground", 40.0),
+            ],
+            &[
+                steady("hither-post", "The Post Office has a letter for somebody. It may not be you. Go and ask.", "at-hither-post", 1.0),
+                steady("hither-stairs", "The sea climbs the Tide Stairs, and always stops at the same step. Go and see if it has changed its mind.", "at-tide-stairs", 1.0),
+                steady("hither-find", "A shop on Yon would like some souvenirs of Hither. Find 2, and they will be sent up. Or down.", "find", 2.0),
+            ],
+            &[
+                bold("hither-back", "Go 100 meters out, and be back at camp with a minute of air to spare. Somebody on Yon is watching, and has a stopwatch.", "back", 1.0),
+                bold("hither-close", "The snakes here work days, and do not like to be stopped. Survive a close call with one.", "close", 1.0),
+            ],
+        ],
+        weeks: &[
+            week("hither-week-walk", "The museum's globe of Hither has a large white patch marked \"wet\". Walk 300 new stretches here this week.", "ground", 300.0),
+            week("hither-week-event", "The post is late, and so is the reply about why it is late. See 3 great events here this week.", "omen", 3.0),
+        ],
+    },
+    Asks {
+        world: "yon",
+        days: [
+            &[
+                easy("yon-snail", "The slow post set off before the stamps changed. Keep it company for 60 seconds. It will not slow down for you.", "by-slow-post", 60.0),
+                easy("yon-garden", "The gardens on Yon hold their breath for visitors. Breathe from 2, before they go blue.", "breath", 2.0),
+                easy("yon-walk", "People on Hither think Yon is painted on. Walk 40 new stretches, so that they see something move.", "ground", 40.0),
+            ],
+            &[
+                steady("yon-mirror", "The Mirror is perfectly flat, say people who have never been. Go and stand on it.", "at-mirror", 1.0),
+                steady("yon-lean", "Every tree at the Lean leans the same way. Stand there until you do too.", "at-lean", 1.0),
+                steady("yon-find", "A shop on Hither would like some souvenirs of Yon. Find 2. They have been told you are coming.", "find", 2.0),
+            ],
+            &[
+                bold("yon-back", "Go 100 meters out, and be back at camp with a minute of air to spare. Nobody has asked for this. The Outfitter just wants to see it.", "back", 1.0),
+                bold("yon-close", "One of the snakes here is very long, and the rest are related to it. Survive a close call with any of them.", "close", 1.0),
+            ],
+        ],
+        weeks: &[
+            week("yon-week-walk", "Someone on Hither is drawing a map of Yon, from Hither. Walk 300 new stretches here this week, and help.", "ground", 300.0),
+            week("yon-week-event", "Two people have been waving at each other for years, and both think they started it. See 3 great events here this week.", "omen", 3.0),
+        ],
+    },
+    // From the robot, which writes everything down.
+    Asks {
+        world: "hall",
+        days: [
+            &[easy("hall-walk", "Request 1 of 1: walk 30 new stretches of the hallway. Report the end of it, if any.", "ground", 30.0)],
+            &[steady("hall-robot", "The robot does not need company. It has noted that 30 seconds of it would be within limits.", "by-robot", 30.0)],
+            &[bold("hall-event", "Some of the servers will stop blinking. This is planned. Be there for it.", "omen", 1.0)],
+        ],
+        weeks: &[],
+    },
+];
+
+fn asks_of(world: &str) -> Option<&'static Asks> {
+    ASKS.iter().find(|asks| asks.world == world)
+}
+
+fn all() -> impl Iterator<Item = (&'static str, &'static Contract)> {
+    ASKS.iter().flat_map(|asks| asks.days.iter().chain(std::iter::once(&asks.weeks)).flat_map(|group| group.iter()).map(|job| (asks.world, job)))
+}
+
+/// A far world's request, and which world that is.
+pub fn asked_by(id: &str) -> Option<(&'static str, &'static Contract)> {
+    all().find(|(_, job)| job.id == id)
+}
+
+pub fn is_weekly(id: &str) -> bool {
+    ASKS.iter().any(|asks| asks.weeks.iter().any(|job| job.id == id))
+}
+
+/// Beside a creature is this near, in meters.
+const BESIDE: f64 = 12.0;
+/// How far out somebody has to go before coming back counts, and the seconds
+/// of air they must have left.
+const OUT: f64 = 100.0;
+const SPARE: f64 = 60.0;
+
+/// What a run remembers, to count what somebody does by being somewhere.
+#[derive(Clone, Default)]
+pub struct Errands {
+    /// What is asked here, and not done yet.
+    pub open: Vec<&'static Contract>,
+    looked_at: f64,
+    last: Option<Pt>,
+    /// The places they are at now.
+    been: Vec<&'static str>,
+    /// How far from camp they have been since they were last there.
+    farthest: f64,
+}
+
+impl Profile {
+    /// Give out the requests of every far world this player has been to.
+    pub fn ask_far(&mut self, account: &str, day: f64, week: f64) {
+        if self.far_day != day {
+            self.far_day = day;
+            self.far_tasks.retain(|task| is_weekly(&task.id));
+        }
+        if self.far_week != week {
+            self.far_week = week;
+            self.far_tasks.retain(|task| !is_weekly(&task.id));
+        }
+        for asks in ASKS.iter().filter(|asks| self.visits.contains_key(asks.world) || self.guested.contains_key(asks.world)) {
+            let turns = [day, day, day, week];
+            for (group, turn) in asks.days.iter().chain(std::iter::once(&asks.weeks)).zip(turns) {
+                if group.iter().any(|job| self.far_tasks.iter().any(|task| task.id == job.id)) {
+                    continue;
+                }
+                let first = group.first().map_or("", |job| job.id);
+                if let Some(job) = group.get(pick_by(&format!("{account}:{turn}:{first}"), group.len())) {
+                    self.far_tasks.push(Task { id: job.id.to_owned(), count: 0.0 });
+                }
+            }
+        }
+    }
+
+    /// What is asked of this player in one world.
+    pub fn tasks_json(&self, world: &str) -> String {
+        array(&self.rows(world))
+    }
+
+    /// The day's first, the easiest of them on top, and then the week's.
+    fn rows(&self, world: &str) -> Vec<String> {
+        if world == "valley" {
+            return self.tasks.iter().filter_map(|task| task.json("valley", "The valley")).collect();
+        }
+        let place = named(world).map_or("", |world| world.name);
+        all()
+            .filter(|(other, _)| *other == world)
+            .filter_map(|(_, job)| self.far_tasks.iter().find(|task| task.id == job.id))
+            .filter_map(|task| task.json(world, place))
+            .collect()
+    }
+
+    /// The same, for every world. `far` is whether there is a way to them.
+    pub fn all_tasks_json(&self, far: bool) -> String {
+        let mut rows = self.rows("valley");
+        for asks in ASKS.iter().filter(|_| far) {
+            rows.extend(self.rows(asks.world));
+        }
+        array(&rows)
+    }
+}
+
+impl Game {
+    /// Show a player what is asked where they are, if that has changed.
+    pub fn show_requests(&mut self, key: Key, profile: &Profile) {
+        let Some(player) = self.player_mut(key) else { return };
+        let world = stage(player.b.at);
+        let tasks = profile.tasks_json(world);
+        player.run.errands.open = profile
+            .far_tasks
+            .iter()
+            .filter_map(|task| asked_by(&task.id).filter(|(other, job)| *other == world && task.count < job.need))
+            .map(|(_, job)| job)
+            .collect();
+        if player.run.tasks != tasks {
+            player.run.tasks = tasks.clone();
+            self.send(key, format!("{{\"type\":\"tasks\",\"tasks\":{tasks}}}"));
+        }
+    }
+
+    /// Count something that only requests care about, if one does.
+    pub fn asked(&mut self, key: Key, deed: &str, by: f64) {
+        let wanted = |job: &&'static Contract| job.deed == deed;
+        if self.player(key).map_or(false, |player| player.run.errands.open.iter().any(wanted)) {
+            self.deed(key, &[(deed, by)], pay(0.0, 0.0), "");
+        }
+    }
+
+    /// Look where a player is, and count it. It follows a walk once a second,
+    /// and the trail's own clock does it for whoever stands still.
+    pub fn follow_requests(&mut self, key: Key) {
+        let now = self.now;
+        let Some(player) = self.player_mut(key) else { return };
+        let at = player.b.at;
+        let world = of(at);
+        let Some(far) = world.far.filter(|_| !player.finished) else { return };
+        let haven = world.haven(at);
+        let air = player.trip.as_ref().map_or(0.0, |trip| trip.left());
+        let errands = &mut player.run.errands;
+        let out = errands.farthest;
+        errands.farthest = if haven { 0.0 } else { out.max(dist(at, far.camp)) };
+        let mut counted: Vec<(&'static str, f64)> = Vec::new();
+        if haven && out > OUT && air >= SPARE {
+            counted.push(("back", 1.0));
+        }
+        let gone = (now - errands.looked_at) / 1000.0;
+        if gone >= 1.0 {
+            errands.looked_at = now;
+            let seconds = gone.min(6.0);
+            let stood = errands.last.map_or(false, |last| dist(last, at) < 0.1) && !haven;
+            errands.last = Some(at);
+            errands.been.retain(|id| far.places.iter().any(|place| place.id == *id && dist(place.at, at) < place.range * 1.2));
+            let felt = world.site().map_or(Air::Fair, |site| site.air(at, Some(now)));
+            for job in errands.open.iter() {
+                let (kind, id) = job.deed.split_once('-').unwrap_or((job.deed, ""));
+                let by = match kind {
+                    "by" => {
+                        let beside = |site: super::worlds::Site| {
+                            far.creatures.iter().enumerate().any(|(which, one)| one.id == id && dist(site.creature(which, now), at) < BESIDE)
+                        };
+                        if world.site().map_or(false, beside) { seconds } else { 0.0 }
+                    }
+                    "at" => match far.places.iter().find(|place| place.id == id && dist(place.at, at) < place.range) {
+                        Some(place) if !errands.been.contains(&place.id) => {
+                            errands.been.push(place.id);
+                            1.0
+                        }
+                        _ => 0.0,
+                    },
+                    "still" if stood => seconds,
+                    "cold" if matches!(felt, Air::Cold) => seconds,
+                    "hot" if matches!(felt, Air::Hot) => seconds,
+                    _ => 0.0,
+                };
+                if by > 0.0 {
+                    counted.push((job.deed, by));
+                }
+            }
+        }
+        for (deed, by) in counted {
+            self.asked(key, deed, by);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::game::state::Effect;
+    use crate::game::store::Store;
+    use crate::game::trail::Known;
+    use crate::game::util::{pt, Rng};
+    use crate::game::worlds::WORLDS;
+
+    const ME: &str = "asked";
+    /// What `deed` hears of by itself, on any world.
+    const HEARD: [&str; 7] = ["find", "ground", "omen", "close", "breath", "jump", "back"];
+
+    fn trail() -> Game {
+        let mut game = Game::new(true, 1_800_000_000_000.0, Rng::replay(5), Store::memory());
+        game.legends = true;
+        game.rings_open = true;
+        let data = json::from_str("{\"role\":\"hiker\",\"start\":1}").unwrap();
+        game.join(1, ME, &data, Known::default());
+        game.player_mut(1).unwrap().spawn_until = 0.0;
+        let mut profile = game.profile(ME);
+        for asks in &ASKS {
+            profile.visits.insert(asks.world.to_owned(), 1.0);
+        }
+        game.keep_profile(ME, &profile);
+        game
+    }
+
+    fn stand(game: &mut Game, x: f64, z: f64) {
+        game.player_mut(1).unwrap().b.at = pt(x, z);
+        let profile = game.profile(ME);
+        game.show_requests(1, &profile);
+    }
+
+    /// Ask this player for one thing, and nothing else.
+    fn ask(game: &mut Game, id: &str) {
+        let mut profile = game.profile(ME);
+        profile.far_tasks = vec![Task { id: id.to_owned(), count: 0.0 }];
+        game.keep_profile(ME, &profile);
+    }
+
+    /// Every far request with how far it is, in one order.
+    fn sorted(profile: &Profile) -> Vec<(String, f64)> {
+        let mut tasks: Vec<(String, f64)> = profile.far_tasks.iter().map(|task| (task.id.clone(), task.count)).collect();
+        tasks.sort_by(|a, b| a.0.cmp(&b.0));
+        tasks
+    }
+
+    fn count(game: &mut Game, id: &str) -> f64 {
+        game.profile(ME).far_tasks.iter().find(|task| task.id == id).map_or(-1.0, |task| task.count)
+    }
+
+    #[test]
+    fn every_far_world_asks_for_what_can_be_done_there() {
+        let mut ids: Vec<&str> = Vec::new();
+        for world in WORLDS.iter().filter(|world| world.far.is_some() && world.open) {
+            let asks = asks_of(world.id).unwrap_or_else(|| panic!("{} asks for nothing", world.id));
+            let far = world.far.unwrap();
+            assert!(asks.days.iter().all(|group| !group.is_empty()));
+            for job in asks.days.iter().chain([&asks.weeks]).flat_map(|group| group.iter()) {
+                assert!(job.id.starts_with(world.id) && !ids.contains(&job.id), "{}", job.id);
+                assert!(job.need > 0.0 && job.xp > 0.0);
+                ids.push(job.id);
+                let known = match job.deed.split_once('-') {
+                    Some(("by", id)) => far.creatures.iter().any(|one| one.id == id),
+                    Some(("at", id)) => far.places.iter().any(|place| place.id == id),
+                    _ => HEARD.contains(&job.deed) || ["still", "cold", "hot"].contains(&job.deed),
+                };
+                assert!(known, "{}: nothing counts {}", job.id, job.deed);
+                assert!(job.deed != "find" || far.set.is_some(), "{}", job.id);
+                assert!(job.deed != "breath" || far.sources.len() > 1, "{}", job.id);
+            }
+        }
+    }
+
+    #[test]
+    fn a_world_shows_and_counts_only_its_own() {
+        let mut game = trail();
+        let mut all = game.profile(ME);
+        assert_eq!(all.tasks.len(), 4);
+        all.tasks.retain(|task| task.id.starts_with("week"));
+        all.tasks.push(Task { id: "walk-60".to_owned(), count: 0.0 });
+        game.keep_profile(ME, &all);
+        // Four from each world, and three in the hallway, which has no weeks.
+        assert_eq!(all.far_tasks.len(), 27);
+        for asks in &ASKS {
+            let camp = named(asks.world).unwrap().far.unwrap().camp;
+            stand(&mut game, camp.x, camp.z);
+            let shown = game.player(1).unwrap().run.tasks.clone();
+            assert!(shown.contains(&format!("\"world\":\"{}\"", asks.world)));
+            assert_eq!(shown.matches("\"world\":").count(), shown.matches(&format!("\"world\":\"{}\"", asks.world)).count());
+        }
+        // Walking on Vesper moves only what Vesper asks.
+        let camp = named("vesper").unwrap().far.unwrap().camp;
+        stand(&mut game, camp.x, camp.z);
+        let before = game.profile(ME);
+        game.deed(1, &[("ground", 5.0), ("omen", 1.0), ("find", 1.0), ("close", 1.0)], pay(0.0, 0.0), "");
+        let after = game.profile(ME);
+        let home = |profile: &Profile| profile.tasks.iter().map(|task| task.count).sum::<f64>();
+        assert_eq!(home(&after), 0.0);
+        for (was, is) in sorted(&before).iter().zip(&sorted(&after)) {
+            assert!(was == is || is.0.starts_with("vesper"), "{is:?}");
+        }
+        assert!(sorted(&before) != sorted(&after));
+        // And at home, only what the valley asks.
+        stand(&mut game, -53.0, 41.0);
+        let shown = game.player(1).unwrap().run.tasks.clone();
+        assert_eq!(shown.matches("\"world\":\"valley\"").count(), 2);
+        game.deed(1, &[("ground", 5.0), ("omen", 1.0), ("find", 1.0)], pay(0.0, 0.0), "");
+        assert_eq!(sorted(&game.profile(ME)), sorted(&after));
+        assert!(home(&game.profile(ME)) > 0.0);
+    }
+
+    #[test]
+    fn nothing_is_asked_of_a_world_that_nobody_has_told_them_about() {
+        let mut game = trail();
+        let mut profile = game.profile(ME);
+        profile.visits.clear();
+        profile.far_tasks.clear();
+        game.keep_profile(ME, &profile);
+        assert!(game.profile(ME).far_tasks.is_empty());
+        assert!(!game.legend_json(ME).contains("\"world\":\"vesper\""));
+        profile.visits.insert("vesper".to_owned(), 1.0);
+        game.keep_profile(ME, &profile);
+        assert_eq!(game.profile(ME).far_tasks.len(), 4);
+    }
+
+    #[test]
+    fn days_and_weeks_turn_and_nothing_done_today_is_asked_again() {
+        let mut game = trail();
+        let first = game.profile(ME);
+        assert_eq!(sorted(&game.profile(ME)), sorted(&first));
+        game.now += 86_400_000.0;
+        let next = game.profile(ME);
+        let weekly = |profile: &Profile| sorted(profile).into_iter().filter(|(id, _)| is_weekly(id)).collect::<Vec<(String, f64)>>();
+        assert_eq!(next.far_tasks.len(), 27);
+        assert_eq!(weekly(&first), weekly(&next));
+        assert!(sorted(&next) != sorted(&first));
+        // It is kept, and read again.
+        game.keep_profile(ME, &next);
+        assert_eq!(sorted(&game.profile(ME)), sorted(&next));
+    }
+
+    #[test]
+    fn company_is_counted_in_seconds_and_a_place_once_each_time() {
+        let mut game = trail();
+        let far = named("vesper").unwrap().far.unwrap();
+        ask(&mut game, "vesper-pacer");
+        let site = named("vesper").unwrap().site().unwrap();
+        for _ in 0..40 {
+            game.now += 1000.0;
+            let at = site.creature(0, game.now);
+            stand(&mut game, at.x + 3.0, at.z);
+            game.follow_requests(1);
+        }
+        assert!((38.0..=46.0).contains(&count(&mut game, "vesper-pacer")));
+        // A long way off, nobody counts.
+        let was = count(&mut game, "vesper-pacer");
+        for _ in 0..10 {
+            game.now += 1000.0;
+            let at = site.creature(0, game.now);
+            stand(&mut game, at.x, at.z + 60.0);
+            game.follow_requests(1);
+        }
+        assert_eq!(count(&mut game, "vesper-pacer"), was);
+        game.outbox.clear();
+        ask(&mut game, "vesper-stair");
+        let stair = far.places.iter().find(|place| place.id == "sunstair").unwrap();
+        for _ in 0..5 {
+            game.now += 1000.0;
+            stand(&mut game, stair.at.x, stair.at.z);
+            game.follow_requests(1);
+        }
+        assert_eq!(count(&mut game, "vesper-stair"), 1.0);
+        let paid = |one: &&Effect| matches!(one, Effect::Send(1, text) if text.contains("\"type\":\"contract\""));
+        assert_eq!(game.outbox.iter().filter(paid).count(), 1);
+    }
+
+    #[test]
+    fn coming_back_counts_only_from_far_out_and_with_air_left() {
+        let mut game = trail();
+        let camp = named("yon").unwrap().far.unwrap().camp;
+        stand(&mut game, camp.x, camp.z);
+        ask(&mut game, "yon-back");
+        let mut walk = |game: &mut Game, out: f64, back_at: f64| {
+            for x in [out, 0.0] {
+                game.now += back_at;
+                game.player_mut(1).unwrap().b.at = pt(camp.x + x, camp.z);
+                game.follow_requests(1);
+            }
+            count(game, "yon-back")
+        };
+        // Not far enough, and then without any air to speak of.
+        assert_eq!(walk(&mut game, 60.0, 1500.0), 0.0);
+        assert_eq!(walk(&mut game, 140.0, 1500.0), 0.0);
+        let now = game.now;
+        game.player_mut(1).unwrap().trip = Some(super::super::trip::Trip::new(1.0, now));
+        assert_eq!(walk(&mut game, 140.0, 1500.0), 1.0);
+    }
+}

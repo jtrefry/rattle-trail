@@ -31,13 +31,13 @@ const count=(value: number)=>Math.floor(value).toLocaleString("en-US");
 
 export function setupLegend({audio,book,playing}: {audio: Audio, book: Book, playing: () => boolean}) {
   // Nothing here is drawn before the first answer.
-  let data: Legend=null!, busy=false, tasks: Contract[]=[];
+  let data: Legend=null!, busy=false, tasks: Contract[]=[], here="valley";
   let earned: Earned={xp:0,amber:0,finds:0,best:null,ranks:0};
   let lastTell=0, lastFull=-Infinity;
 
   async function ask(body?: CampAct) {
     data=body ? await api("POST /legend",body) : await api("GET /legend");
-    tasks=data.contracts;
+    tasks=data.contracts.filter(task=>task.world===here);
     drawCamp();
     drawTasks();
     return data;
@@ -96,7 +96,7 @@ export function setupLegend({audio,book,playing}: {audio: Audio, book: Book, pla
       earned.finds++;
       if (!earned.best || message.rarity>earned.best.rarity) earned.best=message;
       audio.found(message.rarity);
-      toast("rarity-"+message.rarity,message.name,(message.new ? "New · " : "")+RARITY[message.rarity]+(message.full ? " · Satchel full" : ""),message.id);
+      toast("rarity-"+message.rarity,message.name,(message.new ? "New · " : "")+RARITY[message.rarity]+(message.full ? " · Pack full" : ""),message.id);
       if (message.rarity>=3) moment("rarity-"+message.rarity,RARITY[message.rarity]+" find",message.name,"Get it somewhere safe");
       return true;
     case "bank": {
@@ -155,6 +155,9 @@ export function setupLegend({audio,book,playing}: {audio: Audio, book: Book, pla
 
   // ---- On the trail ----
 
+  /** Out on a far world, only what is asked there. At home, everything. */
+  const asking=()=>data.contracts.filter(task=>here==="valley" || task.world===here);
+
   function drawTasks() {
     const rows=tasks.map(task=>{
       const row=make("li",task.count>=task.need ? "done" : "","",
@@ -166,6 +169,7 @@ export function setupLegend({audio,book,playing}: {audio: Audio, book: Book, pla
   }
 
   function hud(you: You,view: View,yaw: number) {
+    here=you.there?.id ?? "valley";
     const mine=you.legend;
     $("legend").hidden=!mine;
     $("tasks").hidden=!mine || !tasks.length;
@@ -183,15 +187,15 @@ export function setupLegend({audio,book,playing}: {audio: Audio, book: Book, pla
       $("satchel").setAttribute("aria-label",mine.satchel.length+" finds carried");
     }
     const full=mine.satchel.length>=mine.room;
-    setText($("satchel-note"),!mine.satchel.length ? "Satchel empty · Look for glints" :
-      full ? "Satchel full · Bank it" :
+    setText($("satchel-note"),!mine.satchel.length ? "No finds yet · Look for glints" :
+      full ? "Pack full · Bank it" :
       you.there ? "Carry it home through the ring" :
       you.role==="hiker" ? "Bank at a cabin or gate" : "Hide or slip into a log to bank");
     $("satchel-note").classList.toggle("full",full);
     // Say why a find stays on the ground, which otherwise looks like a fault.
     if (full && performance.now()-lastFull>8000 && mine.glints.some(([,x,z])=>Math.hypot(x-you.x,z-you.z)<1.7)) {
       lastFull=performance.now();
-      toast("lost","Your satchel is full",you.role==="hiker" ? "Bank at a cabin or an east gate to make room" : "Hide in cover or slip into a log to make room");
+      toast("lost","Your pack is full",you.role==="hiker" ? "Bank at a cabin or an east gate to make room" : "Hide in cover or slip into a log to make room");
     }
     const omen=view.omen && omenLine(view.omen,you,yaw);
     $("omen").hidden=!omen;
@@ -281,15 +285,17 @@ export function setupLegend({audio,book,playing}: {audio: Audio, book: Book, pla
       });
     },
     contracts() {
-      const hours=Math.max(1,Math.ceil(data.dayEnds/3600000));
-      return [make("p","","New requests in "+hours+(hours===1 ? " hour" : " hours")+". They pay on their own."),
-        ...data.contracts.map(task=>{
-          const done=task.count>=task.need;
-          const bar=make("div","track","",make("div"));
-          (bar.firstChild as HTMLElement).style.width=100*task.count/task.need+"%";
-          return make("section","row"+(done ? " complete" : ""),"",
-            make("div","","",make("strong","",task.text),make("span","",done ? "Complete" : count(task.count)+" of "+task.need+" · "+worth(task)),bar));
-        })];
+      const hours=Math.max(1,Math.ceil(data.dayEnds/3600000)), asked=asking();
+      const row=(task: Contract)=>{
+        const done=task.count>=task.need;
+        const bar=make("div","track","",make("div"));
+        (bar.firstChild as HTMLElement).style.width=100*task.count/task.need+"%";
+        return make("section","row"+(done ? " complete" : ""),"",
+          make("div","","",make("strong","",task.text),make("span","",(done ? "Complete" : count(task.count)+" of "+task.need+" · "+worth(task))+(task.weekly ? " · This week" : "")),bar));
+      };
+      const places=[...new Set(asked.map(task=>task.place))];
+      return [make("p","","New requests in "+hours+(hours===1 ? " hour" : " hours")+". They pay on their own"+(places.length>1 ? ", and count in the world that asked." : ".")),
+        ...places.flatMap(place=>[...(places.length>1 ? [make("h4","",place)] : []),...asked.filter(task=>task.place===place).map(row)])];
     },
     craft() {
       const {perks}=data.profile;
@@ -357,7 +363,7 @@ export function setupLegend({audio,book,playing}: {audio: Audio, book: Book, pla
   book.add("finds",once(()=>[{id:"collections",title:"Collections",words:pages.finds}]));
   book.add("camp",once(()=>[
     {id:"pack",title:"Pack",about:data.pack.used+" of "+data.pack.slots+" slots",words:pages.pack},
-    {id:"requests",title:"Requests",about:data.contracts.filter(task=>task.count<task.need).length+" to answer",words:pages.contracts},
+    {id:"requests",title:"Requests",about:asking().filter(task=>task.count<task.need).length+" to answer",words:pages.contracts},
     {id:"crafts",title:"Crafts",about:data.points>0 ? data.points+" to spend" : "One for each rank",words:pages.craft},
     {id:"feats",title:"Feats",about:"What you do again and again",words:pages.feats},
     {id:"ranks",title:"Ranks",about:data.title+", rank "+data.rank,words:pages.legends},

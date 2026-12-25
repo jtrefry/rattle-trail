@@ -398,7 +398,7 @@ This is the reason to come back. The rules are in `server/src/game/legend.rt`, t
 | Ranks | Experience from everything. Each rank gives one craft point and some amber. There is no last rank |
 | Craft | 12 skills of three levels. None changes how fast a player moves, because the browser predicts movement |
 | Amber | Earned on the trail, spent at the camp trader on trails of light and one-run charms |
-| Contracts | Three a day and one a week, paid automatically |
+| Requests | Three a day and one a week, paid automatically. Each far world that a player has been to asks for as many of its own (the hallway asks only for three a day). They are shown, counted, and paid only there. `server/src/game/requests.rt` has them, and what each can count |
 | Feats | 12 lifetime counts with five steps each |
 | Landmarks | 18 places to discover, shown as question marks on the map |
 | Snake mastery | Each snake keeps the experience earned as it, up to level 20 |
