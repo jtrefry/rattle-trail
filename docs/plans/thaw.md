@@ -99,6 +99,8 @@ A coat and a warm stone in winter. A canteen and more tanks in summer, when ther
 
 **How they fit:** haulers scrape the snow and find the Sleepers' beds, and step round them. Dashlings eat the summer and feed the soil. The soil feeds the moss. The moss holds the hillside up. Nobody here has met everybody.
 
+**Where the Haulers walk:** twice over the ice and back in each frozen half of the year, and then round and round on the west shore all summer. The second is a few steps behind, on the same line. Both are ashore before the ice breaks.
+
 **Its great event is A Lost Season.** A round of ground, 14 meters across, has the other season in it: spring in winter, and frost in summer. It runs in a circle at a fast walk. It is mild inside, whatever the year is doing. Its flowers close about five seconds after it has gone.
 
 ## The rattlesnakes

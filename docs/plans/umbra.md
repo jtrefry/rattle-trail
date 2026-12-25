@@ -103,6 +103,8 @@ A lamp for the light half, and nothing that rattles, except one thing that does:
 
 **How they fit:** tappers make sound, lamplighters feed by it, mocks carry it away, and hushes hunt in the gaps. The most dangerous thing on Umbra is a silence with an edge.
 
+**Where the Tappers walk:** twice round in each turn of Umbra, from 73 to 283 meters east and 17 to 55 meters north of the trail. It is always near enough to walk home from. Three walk in a line, each a little behind the one before.
+
 **Its great event is Something Is Humming.** Every note is a ring that everybody can see, by day too. Nobody can see what hums. There is no arrow, because a ring has a middle. It is a small stone, and it stops when somebody looks.
 
 ## The rattlesnakes

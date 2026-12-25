@@ -77,6 +77,8 @@ Bring a lamp and rope. Tanks are only for the fog, and the best things on the fl
 
 **How they fit:** light feeds the top, the top feeds the Reef, and all of it falls to feed the floor. The floor feeds the roots. A drifter that dies lands gently, takes a week to do it, and becomes a town.
 
+**How the Drifters go:** round once in each breath of the forest. While it breathes in, they graze, and hardly move. When it breathes out, they let the warm wind take them, and are much faster than a hiker. They swim 6 to 14 meters up, highest when the forest has breathed out, and always clear of the fog.
+
 **Its great event is Everything Lets Go.** The forest lets go of its seeds, and they fall up. Each waits a moment just out of reach, so a player has to jump, which here is easy.
 
 ## The rattlesnakes
