@@ -47,7 +47,7 @@ impl Pages {
             root.path(name).ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, format!("{name} is missing")))
         };
         Ok(Pages {
-            index: page(&path("style.css")?, &path("game.js")?),
+            index: page(&[&path("style.css")?, &path("book.css")?], &path("game.js")?),
             root,
             avatars: Assets::load_dir("/avatars", &dir.join("avatars"))?,
             animations: Assets::load_dir("/animations", &dir.join("animations"))?,

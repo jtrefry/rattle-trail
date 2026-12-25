@@ -1,0 +1,56 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+// How a page of the journal is described. `docs/architecture/journal.md` shows
+// how to add one.
+
+/** The sections of the journal, in their order in the book. */
+export const SECTIONS = [
+  { id:"today", name:"Today", short:"Today", line:"" },
+  { id:"stars", name:"Star map", short:"Stars", line:"Every sun you know of, and what goes round it." },
+  { id:"worlds", name:"Worlds", short:"Worlds", line:"Where the rings go, and what to bring." },
+  { id:"snakes", name:"Rattlesnakes", short:"Snakes", line:"They have read this section. They have notes." },
+  { id:"life", name:"Living things", short:"Life", line:"Everybody else who lives here, and who depends on whom." },
+  { id:"stories", name:"Stories", short:"Stories", line:"The pieces so far, with gaps where the others go." },
+  { id:"vials", name:"Vials", short:"Vials", line:"What to brew, and what has to go in." },
+  { id:"finds", name:"Treasures", short:"Finds", line:"What you have carried home, and who came with it." },
+  { id:"camp", name:"Camp", short:"Camp", line:"Your pack, your requests, and how you are doing." },
+] as const;
+
+export type SectionId = typeof SECTIONS[number]["id"];
+
+/**
+ * One opening of the book. On a wide screen the plate lies on the left and the
+ * words on the right. On a phone they are one page, with the plate on top.
+ */
+export interface Leaf {
+  /** Links, the bookmark, and the notes use it, so it stays the same forever. */
+  id: string;
+  title: string;
+  /** A few words under its name in the contents of its section. */
+  about?: string;
+  /** Not met yet. It is an empty outline, and says no more than that. */
+  blank?: boolean;
+  /** The small picture beside its name in the contents. */
+  stamp?(): Node;
+  /** The left side: mostly one large drawing. Without it, the words have both sides. */
+  plate?(): Node[];
+  words(): Node[];
+  /** A note in the margin, by somebody else. It appears when you come back. */
+  note?: string;
+  /** Called when the leaf lies open. What it returns is called when it is turned. */
+  opened?(): () => void;
+}
+
+export interface Book {
+  /** Put leaves in a section, after those that are there. It is asked again each time, so leaves are never stale. */
+  add(section: SectionId, leaves: () => Leaf[]): void;
+  /** Open the book, at a section or at one leaf. Without either, where it was left. */
+  open(section?: SectionId, leaf?: string): void;
+  close(): void;
+  readonly isOpen: boolean;
+  /** Draw what lies open again, after news. */
+  refresh(): void;
+  /** One line above the page, such as why something could not be bought. */
+  say(text: string): void;
+}

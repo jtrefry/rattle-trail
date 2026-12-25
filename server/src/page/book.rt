@@ -1,0 +1,27 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+//! The journal: its cover, its tabs, and the corners that turn its pages. The
+//! browser code (`src/client/book/`) writes the pages.
+
+use web::Html;
+
+use super::dialogs::close;
+
+/// Everything a player has found out, and everything they have built up.
+pub fn journal(page: &mut Html) {
+    page.element("dialog", &[("id", "journal-book"), ("aria-labelledby", "journal-title")], |dialog| {
+        close(dialog, "Close journal");
+        dialog.element_text("h2", &[("id", "journal-title"), ("class", "aloud")], "Journal");
+        dialog.element_text("nav", &[("id", "journal-tabs"), ("aria-label", "Sections of the journal")], "");
+        dialog.element_text("p", &[("id", "journal-message"), ("role", "status")], "");
+        dialog.element_text("div", &[("id", "journal-page")], "");
+        dialog.element("div", &[("id", "journal-turn")], |foot| {
+            foot.element_text("button", &[("id", "journal-back"), ("type", "button"), ("aria-label", "Turn back a page")], "←");
+            foot.element_text("p", &[("id", "journal-place")], "");
+            foot.element_text("button", &[("id", "journal-on"), ("type", "button"), ("aria-label", "Turn the page")], "→");
+        });
+        // Says which page it is to somebody who turns them with a button.
+        dialog.element_text("p", &[("id", "journal-aloud"), ("class", "aloud"), ("role", "status")], "");
+    });
+}

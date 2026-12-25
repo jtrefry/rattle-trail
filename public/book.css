@@ -1,0 +1,106 @@
+/* Copyright 2026 James Trefry • SPDX-License-Identifier: MIT */
+/* The journal. The page keeps its own colors, whatever the game round it wears. */
+#journal-book {
+  --paper:#f1e7cd; --shade:#e2d3b0; --pen:#2b2317; --soft:#5d4e36; --red:#96351d; --green:#2f5a44; --blue:#2c4f72;
+  --rule:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='320' height='6'%3E%3Cpath d='M0 3c40-2 70 1.500 120 .3S210 1.600 250 3.200s50 .4 70-.2' fill='none' stroke='%232b2317' stroke-opacity='.45' stroke-width='1.1'/%3E%3C/svg%3E");
+  --grain:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='512' height='512'%3E%3Cfilter id='g' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.43 .6' numOctaves='3' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .3 0 0 0 0 .2 0 0 0 0 .08 0 0 0 .5 -.19'/%3E%3C/filter%3E%3Cfilter id='b' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.0078' numOctaves='3' seed='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .55 0 0 0 0 .38 0 0 0 0 .16 0 0 0 .5 -.2'/%3E%3C/filter%3E%3Crect width='512' height='512' filter='url(%23b)'/%3E%3Crect width='512' height='512' filter='url(%23g)'/%3E%3C/svg%3E");
+  --book:"Iowan Old Style","Palatino Linotype",Palatino,"Book Antiqua","URW Palladio L",Georgia,serif;
+  color-scheme:light; width:min(1240px,97vw); max-width:none; height:min(840px,96dvh); max-height:none; padding:14px 0 8px 14px; overflow:hidden;
+  border:1px solid #1a100a; border-radius:16px 8px 8px 16px; background:linear-gradient(90deg,#0004,transparent 4%),var(--grain),#4a2f1f; box-shadow:0 24px 70px #000c;
+  color:var(--pen); font-family:var(--book);
+}
+#journal-book[open] { display:grid; grid-template:auto minmax(0,1fr) auto / minmax(0,1fr) auto; grid-template-areas:"say close" "page tabs" "turn ." }
+#journal-book::backdrop { background:#040c0bcc }
+#journal-book p { color:inherit }
+#journal-book :focus-visible { outline:3px solid var(--red); outline-offset:2px }
+#journal-book>.close { grid-area:close; justify-self:end; margin:-6px 8px 4px 0; padding:0; width:44px; height:38px; float:none; position:static; border:0; font:400 1.7rem/1 var(--book); color:#f3dcae }
+#journal-message:empty { margin:0!important } #journal-message { grid-area:say; align-self:center; margin:0 0 8px; font-size:1rem; color:#ffd9a0 }
+#journal-book>:focus-visible,#journal-tabs :focus-visible,#journal-turn :focus-visible { outline-color:#ffd9a0 }
+
+/* The tabs stick out of the edge of the pages. */
+#journal-tabs { grid-area:tabs; display:flex; flex-direction:column; gap:5px; padding:16px 12px 0 0 }
+#journal-tabs button { display:flex; align-items:center; gap:.55rem; width:158px; min-height:46px; padding:.3rem .8rem .3rem .7rem; text-align:left; font:600 1rem/1.1 var(--book); color:var(--pen); background:linear-gradient(90deg,#0003,transparent 14px),var(--tint); border:0; border-radius:0 9px 9px 0; margin-right:14px; width:144px; box-shadow:1px 2px 3px #0006 }
+#journal-tabs button:nth-child(3n+1) { --tint:#dcc9a0 } #journal-tabs button:nth-child(3n+2) { --tint:#cfc6a2 } #journal-tabs button:nth-child(3n) { --tint:#dcbd97 }
+#journal-tabs button:hover { background:linear-gradient(90deg,#0003,transparent 14px),#f0dfb6 }
+#journal-tabs [aria-current] { width:158px; margin-right:0; background:var(--paper); box-shadow:2px 2px 4px #0006; font-weight:800 }
+#journal-tabs .strokes { width:26px; height:26px; flex:none }
+#journal-tabs .short { display:none }
+.strokes { fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round }
+
+#journal-turn { grid-area:turn; display:flex; justify-content:center; align-items:center; gap:1.2rem; margin-top:6px; color:#f3dcae }
+#journal-turn p { margin:0; min-width:15em; text-align:center; font:italic 1rem/1.3 var(--book) }
+#journal-turn button { width:64px; height:44px; padding:0; border:0; background:none; color:inherit; font:400 1.6rem/1 var(--book) }
+#journal-turn button:disabled { opacity:.35; cursor:default }
+
+/* Two sheets and a spine. */
+#journal-page { grid-area:page; position:relative; perspective:2600px }
+.spread { position:absolute; inset:0; display:grid; grid-template-columns:1fr 1fr; transform-style:preserve-3d }
+.side { position:relative; background:var(--fold),var(--grain),var(--paper); box-shadow:0 2px 10px #0007 }
+.left { --fold:linear-gradient(270deg,#3a281355,#3a281318 5%,transparent 13%); border-radius:5px 0 0 5px }
+.right { --fold:linear-gradient(90deg,#3a281355,#3a281318 5%,transparent 13%); border-radius:0 5px 5px 0 }
+.whole { --fold:linear-gradient(90deg,transparent 43%,#3a281318 48%,#3a281366 50%,#3a281318 52%,transparent 57%); grid-column:1 / -1; border-radius:5px }
+.sheet { position:absolute; inset:0; overflow:auto; padding:2rem 2.3rem 2rem; scrollbar-width:thin; scrollbar-color:#8a775377 transparent }
+.whole .sheet { display:grid; grid-template-columns:1fr 1fr; gap:.9rem 4.6rem; align-content:start } .whole .sheet>h3 { grid-column:1 / -1 }
+.going { pointer-events:none }
+.going.on .right { transform-origin:left; animation:turn-on .56s cubic-bezier(.45,.05,.4,1) both } .going.back .left { transform-origin:right; animation:turn-back .56s cubic-bezier(.45,.05,.4,1) both }
+.going.on .whole,.going.back .whole { animation:fade .3s both }
+.going.on .right .sheet,.going.back .left .sheet { animation:show-back .56s step-end both }
+@keyframes turn-on { 78% { opacity:1 } to { transform:rotateY(-180deg); opacity:0 } }
+@keyframes turn-back { 78% { opacity:1 } to { transform:rotateY(180deg); opacity:0 } }
+@keyframes show-back { 46% { visibility:hidden } to { visibility:hidden } }
+@keyframes fade { to { opacity:0 } }
+
+/* What is written. */
+#journal-page h3 { margin:0 0 .7rem; font:italic 700 2.1rem/1.1 var(--book); letter-spacing:-.01em; color:var(--pen); outline-offset:6px }
+#journal-page h3:focus { outline:0 }
+#journal-page h4 { margin:1.3rem 0 .3rem; padding-bottom:.45rem; font:700 1.05rem/1.3 var(--book); color:var(--red); background:var(--rule) 0 100% repeat-x }
+#journal-page p,#journal-page li { font-size:1.06rem; line-height:1.5 } #journal-page p { margin:.4rem 0 }
+#journal-page ul,#journal-page ol { list-style:none; margin:.2rem 0; padding:0 }
+#journal-page button { padding:.45em .95em; font:650 .98rem/1.3 var(--book); color:var(--pen); background:#fff6; border:1.6px solid var(--pen); border-radius:255px 18px 225px 18px / 18px 225px 18px 255px }
+#journal-page button:hover:not(:disabled) { background:#fffc } #journal-page button:disabled { opacity:.55; cursor:default }
+#journal-page button[aria-pressed=true] { color:var(--paper); background:var(--green); border-color:var(--green) }
+#journal-page .wobble { margin:1rem 0 0 1.4rem; color:var(--red) }
+
+.frontispiece { display:grid; place-content:center; justify-items:center; min-height:100%; text-align:center } .frontispiece .strokes { width:min(220px,40vh); height:auto; stroke-width:.8 } #journal-page .frontispiece p { max-width:22em; font-size:1.25rem; font-style:italic } #journal-page .tally { font-style:normal; font-size:1rem; color:var(--soft) }
+.contents { display:grid; grid-template-columns:repeat(auto-fill,minmax(210px,1fr)); gap:.15rem 1rem }
+#journal-page .contents button { display:flex; align-items:center; gap:.8rem; width:100%; min-height:72px; padding:.35rem .5rem; text-align:left; border:0; border-radius:8px; background:none } #journal-page .contents button:hover { background:#fff8 }
+.contents strong,.contents span span { display:block } .contents strong { font-size:1.08rem } .contents span span { font-size:.9rem; font-weight:450; color:var(--soft) }
+.stamp { flex:none; width:64px; height:60px; display:grid; place-items:center } .stamp .strokes { width:44px; height:44px; stroke-width:1.3 } .stamp canvas,.stamp img { max-width:100%; max-height:100% }
+.unknown { stroke:var(--soft); stroke-width:1.6; stroke-dasharray:5 4 } #journal-page .blank strong { color:var(--soft); font-style:italic }
+.next { padding:.2rem 0 1rem } #journal-page .next p { font-size:1.45rem; line-height:1.35; font-style:italic }
+
+/* Rows of things to do something with, and the collections. */
+#journal-page .set,#journal-page .row { border:0; border-radius:0; padding:.75rem 0; background:var(--rule) 0 100% repeat-x }
+.row { display:flex; justify-content:space-between; align-items:center; gap:1rem } .row>div { flex:1 } .row strong { display:block; font-size:1.06rem } #journal-page .row span { font-size:.95rem; color:var(--soft) }
+.row button,.set button { flex-shrink:0 } .row .track { margin:.45rem 0 0 } #journal-page .track { background:#2b231722; border-radius:5px } #journal-page .track div { background:var(--red) }
+.row.complete strong::before { content:"✓ "; color:var(--green) }
+.set header,.set footer { display:flex; justify-content:space-between; align-items:center; gap:.6rem } #journal-page .set header span,#journal-page .set footer { font-size:.95rem; color:var(--soft) }
+.finds { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin:.55rem 0 }
+#journal-page .find { padding:.5rem; border:1.4px solid #2b231755; border-radius:14px 6px 12px 7px; background:#fffaeb88; font-size:.88rem; line-height:1.3; color:var(--soft) }
+.find canvas { width:52px; height:52px } #journal-page .find strong { display:block; font-size:.98rem; color:var(--pen) }
+#journal-page .find.unknown { border-style:dashed; background:none } #journal-page .find.unknown canvas { filter:brightness(0); opacity:.22 }
+#journal-page .find.unknown strong { color:var(--soft) }
+#journal-page .feat-0 { opacity:.8 }
+.board ol { counter-reset:place } #journal-page .board li { display:grid; grid-template-columns:2em 1fr auto auto; gap:.6rem; padding:.45rem .3rem; border-top:1px solid #2b231733; font-size:.98rem }
+.board li::before { counter-increment:place; content:counter(place); color:var(--soft) } .board li span:nth-child(2) { color:var(--soft) } .board .self { font-weight:800; background:#fff8 }
+.patterns { display:grid; gap:0 } #journal-page .patterns li { padding:.6rem 0; background:var(--rule) 0 100% repeat-x } .patterns strong { display:block } .patterns .inspect { float:right }
+#journal-page .missing { color:var(--soft); font-style:italic }
+
+/* One page at a time: the plate on top, and the words under it. `book.ts` asks for the same width. */
+@media(max-width:900px) {
+  #journal-book { width:100vw; height:100dvh; margin:0; padding:6px 0 0; border:0; border-radius:0 }
+  #journal-book[open] { grid-template:auto auto minmax(0,1fr) auto / minmax(0,1fr) auto; grid-template-areas:"tabs tabs" "say say" "page page" "turn close" }
+  #journal-tabs { flex-direction:row; gap:1px; padding:0 3px }
+  #journal-tabs button,#journal-tabs [aria-current] { flex:1 1 0; width:auto; margin:0; flex-direction:column; justify-content:center; gap:1px; min-height:50px; padding:.2rem 0; border-radius:8px 8px 0 0; font-size:.69rem; font-family:system-ui,sans-serif; background:var(--tint); box-shadow:none } #journal-tabs [aria-current] { background:var(--paper) }
+  #journal-tabs .strokes { width:22px; height:22px } #journal-tabs span { display:none } #journal-tabs .short { display:block }
+  #journal-message { margin:.4rem .8rem }
+  .spread { display:block; overflow:auto; overscroll-behavior:contain; background:var(--grain),var(--paper) }
+  .side { background:none; box-shadow:none } .sheet { position:static; overflow:visible; padding:1.1rem 1.15rem .4rem } .left+.right .sheet { padding:.2rem 1.15rem 1.6rem }
+  .whole .sheet { grid-template-columns:minmax(0,1fr) }
+  .frontispiece { min-height:0 } .frontispiece .strokes { width:96px }
+  #journal-turn { gap:0; margin:0; justify-content:space-between } #journal-turn p { min-width:0; font-size:.92rem } #journal-turn button { width:72px; height:50px } #journal-book>.close { margin:0; width:60px; height:50px; border-left:1px solid #f3dcae33; border-radius:0 }
+  .going.on,.spread.back { transform-origin:left; animation:turn-away .4s ease-in both } .spread.back { animation:turn-away .4s ease-in reverse both } .going.on .right,.going.on .right .sheet,.going.on .whole { animation:none }
+}
+@keyframes turn-away { 70% { opacity:1 } to { transform:rotateY(-96deg); opacity:0 } }
+@media(max-width:900px) and (max-height:480px) { #journal-tabs button,#journal-tabs [aria-current] { min-height:34px } #journal-tabs .short { display:none } #journal-turn button,#journal-book>.close { height:40px } }
+@media(prefers-reduced-motion:reduce) { .spread,.spread *,#journal-tabs * { animation:none!important; transition:none!important } }

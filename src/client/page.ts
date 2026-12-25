@@ -207,9 +207,14 @@ export interface Ids {
   "how-done": HTMLButtonElement;
   "journal-book": HTMLDialogElement;
   "journal-title": HTMLElement;
-  "journal-tabs": HTMLDivElement;
+  "journal-tabs": HTMLElement;
   "journal-message": HTMLParagraphElement;
   "journal-page": HTMLDivElement;
+  "journal-turn": HTMLDivElement;
+  "journal-back": HTMLButtonElement;
+  "journal-place": HTMLParagraphElement;
+  "journal-on": HTMLButtonElement;
+  "journal-aloud": HTMLParagraphElement;
   "ranks": HTMLDialogElement;
   "ranking-title": HTMLElement;
   "rank-tabs": HTMLDivElement;

@@ -159,7 +159,7 @@ fn progress(page: &mut Html) {
             part.element_text("p", &[("id", "camp-goal")], "");
             part.element_text("p", &[("id", "camp-omen"), ("hidden", "")], "");
         });
-        section.element_text("button", &[("type", "button"), ("id", "open-journal")], "Camp journal");
+        section.element_text("button", &[("type", "button"), ("id", "open-journal")], "Journal");
     });
 }
 

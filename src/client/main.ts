@@ -3,7 +3,7 @@
 
 import { api, connect } from "./api.ts";
 import type { Connection, Join, Leaders, Life, Look, Progress, Ranked, RankedSnake, Rankings, Role, Snake, NewbornSeen, SnakeSeen, Status, ToPlayer, ToTrail, View, You } from "./api.ts";
-import { $ } from "./dom.ts";
+import { $, make } from "./dom.ts";
 import type { Cell } from "../mines.ts";
 import type { Point } from "../layout.ts";
 import { passkeysWork, setupAccount } from "./account.ts";
@@ -25,6 +25,8 @@ import { fissureAt } from "../passages.ts";
 import { tools, cabinName, nearHatch } from "../pack.ts";
 import { cabinZone, sweepZone, gateRefuge, logMouth, CABINS, atRange, refuge, STARTS, FINISHES } from "../layout.ts";
 import { VEINS, MINES, MINE_HITS, RAIL_END, mineAt, entranceAt, nearExit, veinAt } from "../mines.ts";
+import { createBook } from "./book/book.ts";
+import { patterns } from "./book/patterns.ts";
 import { setupLegend } from "./legend.ts";
 import { setupGuide } from "./guide.ts";
 import { setupTalk } from "./talk.ts";
@@ -120,7 +122,8 @@ api("GET /config").then(async settings => {
 /** The ways to other worlds are open. */
 let rings = false;
 const far = setupFar({send,audio,realm:()=>world?.realm() ?? null,expect:id=>world?.expect(id),item:id=>legend.item(id)});
-const legend = setupLegend({audio,playing:()=>!play.hidden});
+const book = createBook();
+const legend = setupLegend({audio,book,playing:()=>!play.hidden});
 const lessons = setupGuide();
 const talk = setupTalk(send,(name,text)=>legend.toast("say",name,text));
 fillLookChoices();
@@ -168,7 +171,7 @@ $("signin").onsubmit = async event => {
     if (!practice) await account.load();
     writeLookForm(normalizeLook(await api("GET /look").catch(failing("Your saved hiker is unavailable. Try again."))));
     await loadCollection();
-    if (!practice) legend.refresh();
+    legend.refresh();
     if (practice) $("player-name").textContent = $("name").value.trim() || "Scout";
     $("signin").hidden = true;
     $("outfit").hidden = false;
@@ -299,13 +302,18 @@ $("map-btn").onclick = () => {
   if (!mine && role==="hiker" && tracking(you).length) $("map-note").textContent = "Read the field notes below. Follow fresh signs in the brush. Reach an eastern gate to keep new clues.";
   $("map").showModal();
 };
-$("snake-journal").onclick = $("journal").onclick = () => {
-  $("map-title").textContent = "Snake field guide";
-  $("chart").hidden = true;
-  $("map-note").textContent = "Collect six patterns. Hikers claim newborns and snakes bond with them. Both roles can follow clues from points or previously mined stones.";
-  showNotes({guide:{owned:foundForms,clues:savedLeads,earned:myJournal?.leads ?? [],hints:{},pressure:0},collected:[]});
-  $("map").showModal();
-};
+/** What this player knows of the six patterns: on the trail, and at camp. */
+const known = (): Player => you?.guide ? you : {guide:{owned:foundForms,clues:savedLeads,earned:myJournal?.leads ?? [],hints:{},pressure:0},collected:[]};
+book.add("snakes",() => [{
+  id:"patterns", title:"The six patterns", about:known().guide.owned.length + " of " + GUIDE.length + " found",
+  words:() => [make("p","","Hikers claim newborns, and snakes bond with them. Clues come from points, and from stones that somebody mined."), patterns({...known(),practice,role,charted:false,view:lineage => specimens.some(snake => snake.lineage===lineage) ? () => {
+      book.close();
+      $("snake-choice").value = specimens.find(snake => snake.lineage===lineage)!.id;
+      $("snake").click();
+    } : undefined}),
+  ],
+}]);
+$("snake-journal").onclick = $("journal").onclick = () => book.open("snakes","patterns");
 function showNotes(player: Player) {
   const notes = $("field-notes");
   notes.hidden = !player.guide;
@@ -313,46 +321,7 @@ function showNotes(player: Player) {
   const title = document.createElement("h3");
   title.textContent = practice ? "Diamondbacks · " + player.guide.owned.length + " of " + GUIDE.length + " found on the trail" : "Gem clues";
   if (player.guide.pressure) title.textContent += " · Tracks fade faster";
-  const list = document.createElement("ol");
-  for (const entry of GUIDE) {
-    const row = document.createElement("li");
-    const label = document.createElement("strong");
-    const owned = player.guide.owned.includes(entry.id);
-    const active = player.collected.includes(entry.id);
-    const saved = player.guide.clues.includes(entry.id);
-    const earned = player.guide.earned?.includes(entry.id);
-    row.className = owned ? "owned" : active || saved || earned ? "lead" : "";
-    const report = player.guide.hints?.[entry.id];
-    label.textContent = (owned ? "✓ " : "") + (practice ? entry.name : entry.stone);
-    const detail = owned ? "Found on the trail"
-      : active || saved || earned ? (report ? report.habitat + " · " + report.hint +
-        (!practice && report.pattern ? " Look for a " + report.pattern + " pattern." : "")
-        : $("chart").hidden ? "Clue saved · Check on your next hike" : "No recent signs") + (earned ? " · Points clue" : "") + (active && !saved ? " · Finish to save stone" : "")
-      : entry.stone + " · " + entry.mine;
-    if ($("chart").hidden && specimens.some(s=>s.lineage===entry.id)) {
-      const specimen = specimens.find(snake=>snake.lineage===entry.id);
-      const viewSnake = document.createElement("button");
-      viewSnake.className = "plain inspect";
-      viewSnake.textContent = "View →";
-      viewSnake.setAttribute("aria-label","View " + entry.name);
-      viewSnake.onclick = () => {
-        $("map").close();
-        $("snake-choice").value = specimen!.id;
-        $("snake").click();
-      };
-      row.append(viewSnake);
-    }
-    row.append(label,detail);
-    if (entry.id===AMETHYST && role==="hiker") {
-      const perk=document.createElement("div");
-      perk.textContent=active || saved
-        ? "Amethyst · Distant hearing active" + (active && !saved && owned ? " · Finish to save" : "")
-        : "Hear distant rattles" + (owned ? " · Mine amethyst in the Old mine" : "");
-      row.append(perk);
-    }
-    list.append(row);
-  }
-  notes.replaceChildren(title,list);
+  notes.replaceChildren(title,patterns({...player,practice,role,charted:true}));
 }
 $("reset-hiker").onclick = () => {
   send({type:"trainer",yaw:world!.yaw(),mode:$("behavior").value,pace:Number($("pace").value)});
@@ -555,15 +524,15 @@ async function loadCollection(preferred="") {
   den.count();
   $("career").hidden=$("menu-ranks").hidden=false;
   setLastBite(account.lastBite ?? null);
+  foundForms=account.found ?? knownForms(collection);
+  savedLeads=clues ?? [];
   if (!practice) {
     fillCharacters(preferred);
     showUnsaved();
     if (role==="snake" && !$("outfit").hidden) showSnake();
     return;
   }
-  foundForms=account.found ?? knownForms(collection);
   records=new Map(account.records!.map(row=>[row.id,row]));
-  savedLeads = clues!;
   displayOffer(account);
   $("snake-journal").hidden=$("journal").hidden = false;
   $("snake-journal").textContent=$("journal").textContent = "Field guide · " + foundForms.length + "/" + GUIDE.length;
@@ -582,7 +551,7 @@ setInterval(async ()=>{
 
 function returnToCamp(message?: string) {
   lessons.stop();
-  if (!practice) legend.refresh();
+  legend.refresh();
   loadCollection().catch(() => showGateError("Your snakes could not be loaded. Go back and continue again."));
   audio.quiet();
   far.quiet();

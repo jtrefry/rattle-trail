@@ -2,14 +2,16 @@
 // SPDX-License-Identifier: MIT
 
 // What a player builds up, as the page shows it: the trail's own readouts,
-// news of finds and ranks, and the camp journal. The server decides all of it.
+// news of finds and ranks, and its pages in the journal. The server decides all of it.
 import { findPicture } from "./finds.ts";
 import { wobbly } from "./handwriting.ts";
 import { directionArrow } from "./navigation.ts";
 import type { createAudio } from "./audio.ts";
 import { api } from "./api.ts";
 import type { CampAct, Contract, Entry, EntryKind, Found, Legend, Omen, Packable, Renowned, ToPlayer, View, You } from "./api.ts";
-import { $ } from "./dom.ts";
+import { $, button, make, setText } from "./dom.ts";
+import type { Book, Leaf } from "./book/leaf.ts";
+import { SECTIONS } from "./book/leaf.ts";
 
 type Audio = ReturnType<typeof createAudio>;
 
@@ -24,20 +26,11 @@ interface Earned {
 
 export const RARITY=["Common","Uncommon","Rare","Epic","Legendary"];
 
-/** An element with a class, text, and children. */
-function make<T extends keyof HTMLElementTagNameMap>(tag: T,name="",text="",...children: Node[]): HTMLElementTagNameMap[T] {
-  const node=document.createElement(tag);
-  if (name) node.className=name;
-  if (text!=="") node.textContent=text;
-  node.append(...children);
-  return node;
-}
 const count=(value: number)=>Math.floor(value).toLocaleString("en-US");
-const setText=(node: HTMLElement,text: string)=>{ if (node.textContent!==text) node.textContent=text; };
 
-export function setupLegend({audio,playing}: {audio: Audio, playing: () => boolean}) {
+export function setupLegend({audio,book,playing}: {audio: Audio, book: Book, playing: () => boolean}) {
   // Nothing here is drawn before the first answer.
-  let data: Legend=null!, tab: keyof typeof pages="notes", busy=false, tasks: Contract[]=[];
+  let data: Legend=null!, busy=false, tasks: Contract[]=[];
   let earned: Earned={xp:0,amber:0,finds:0,best:null,ranks:0};
   let lastTell=0, lastFull=-Infinity;
 
@@ -236,32 +229,24 @@ export function setupLegend({audio,playing}: {audio: Audio, playing: () => boole
     setText($("camp-goal"),"Next: "+data.next);
     setText($("camp-omen"),data.omen.now ? "Happening now: "+data.omen.now : "");
     $("camp-omen").hidden=!data.omen.now;
-    $("open-journal").textContent=data.points>0 ? "Camp journal · "+data.points+" craft "+(data.points===1 ? "point" : "points") : "Camp journal";
-    if ($("journal-book").open) drawJournal();
+    $("open-journal").textContent=data.points>0 ? "Journal · "+data.points+" craft "+(data.points===1 ? "point" : "points") : "Journal";
+    book.refresh();
   }
 
   async function act(what: string,id: string) {
     if (busy) return;
     busy=true;
-    setText($("journal-message"),"");
+    book.say("");
     try {
       await ask({act:what,id});
       if (what==="buy") audio.banked(5);
       if (what==="learn") audio.found(2);
     } catch (error) {
-      setText($("journal-message"),(error as Error).message);
+      book.say((error as Error).message);
     } finally { busy=false; }
   }
-  function button(label: string,action: () => unknown,disabled=false,pressed?: boolean) {
-    const node=make("button","",label);
-    node.type="button";
-    node.disabled=disabled;
-    if (pressed!=null) node.setAttribute("aria-pressed",String(pressed));
-    node.onclick=action;
-    return node;
-  }
 
-  const SECTIONS: [EntryKind, string][]=[["story","The story"],["life","Life here"],["growing","What grows here"],["trace","Somebody was here"],["secret","Secrets"]];
+  const KINDS: [EntryKind, string][]=[["story","The story"],["life","Life here"],["growing","What grows here"],["trace","Somebody was here"],["secret","Secrets"]];
   function entry(one: Entry) {
     const text=one.known ? one.text ?? "" : one.text ? one.text : one.kind==="life" ? "Not met yet." : "Something is missing here.";
     const row=make("li",one.known ? "" : "missing",(one.name ? one.name+(one.step ? " "+"●".repeat(one.step)+"○".repeat(3-one.step) : "")+" · " : "")+text);
@@ -269,31 +254,36 @@ export function setupLegend({audio,playing}: {audio: Audio, playing: () => boole
     return row;
   }
 
+  /** What a world's page says of some kinds of things. */
+  const notes=(page: Legend["journal"][number],...kinds: EntryKind[])=>KINDS.filter(([kind])=>kinds.includes(kind)).flatMap(([kind,title])=>{
+    const list=page.entries.filter(one=>one.kind===kind);
+    return list.length ? [make("h4","",title),make("ul","","",...list.map(entry))] : [];
+  });
+
   const pages={
-    notes() {
-      const rows: HTMLElement[]=[make("section","next","",make("h3","","Next"),make("p","",data.next))];
-      if (data.vials?.length) rows.push(make("section","vials","",make("h3","","The tonic box"),make("ul","","",...data.vials.map(vial=>{
+    today() {
+      const ends=SECTIONS.slice(1).map(({id,name,line})=>{
+        const row=make("button","","",make("span","","",make("strong","",name),make("span","",line)));
+        row.type="button";
+        row.onclick=()=>book.open(id);
+        return make("li","","",row);
+      });
+      return [make("ol","contents","",...ends)];
+    },
+    vials() {
+      return [make("ul","vials","",...data.vials!.map(vial=>{
         const got=vial.needs.filter(one=>one.have).length;
-        const item=make("li",vial.have ? "have" : "","",make("strong","",vial.name+(vial.have ? "" : " · "+got+" of "+vial.needs.length)));
-        if (vial.have) item.append(make("span","","It opens a ring."));
-        else item.append(...vial.needs.map(one=>make("span",one.have ? "done" : "",(one.have ? "✓ " : "")+one.name+(one.have ? "" : ": "+one.hint))));
+        const item=make("li",vial.have ? "have" : "","",make("h4","",vial.name+(vial.have ? "" : " · "+got+" of "+vial.needs.length)));
+        if (vial.have) item.append(make("p","","It opens a ring."));
+        else item.append(...vial.needs.map(one=>make("p",one.have ? "done" : "",(one.have ? "✓ " : "")+one.name+(one.have ? "" : ": "+one.hint))));
         return item;
-      }))));
-      for (const page of data.journal) {
-        const done=page.entries.filter(one=>one.known).length;
-        const parts=SECTIONS.flatMap(([kind,title])=>{
-          const list=page.entries.filter(one=>one.kind===kind);
-          return list.length ? [make("h4","",title),make("ul","","",...list.map(entry))] : [];
-        });
-        rows.push(make("section","world","",make("header","","",make("h3","",page.name),make("span","",done+" found")),...parts));
-      }
-      return rows;
+      }))];
     },
     finds() {
       const {finds,pets,pet}=data.profile;
       return data.goods.sets.map(set=>{
         const have=set.finds.filter(find=>finds[find.id]).length, owned=pets.includes(set.pet);
-        const head=make("header","","",make("h3","",set.name),make("span","",have+"/6"));
+        const head=make("header","","",make("h4","",set.name),make("span","",have+"/6"));
         const cells=set.finds.map(find=>{
           const seen=finds[find.id];
           const cell=make("div","find rarity-"+find.rarity+(seen ? "" : " unknown"),"",findPicture(find.id),
@@ -346,7 +336,7 @@ export function setupLegend({audio,playing}: {audio: Audio, playing: () => boole
         ...items.map(packable),
         row("Antivenom from the Outfitter",spare ? "Three spares of one common find: "+spare.name.toLowerCase()+". You keep the best one." : "Bring three spares of one common find. You always keep the best one.",
           button("Trade",()=>act("trade",spare?.id ?? ""),!spare)),
-        make("h3","","Trails of light"),
+        make("h4","","Trails of light"),
         make("p","","You have "+count(amber)+" amber. Amber is only ever earned on the trail."),
         ...trails.map(ware=>{
           const owned=wares.includes(ware.id);
@@ -365,29 +355,31 @@ export function setupLegend({audio,playing}: {audio: Audio, playing: () => boole
         })];
     },
     legends() {
-      const list=(title: string,rows: Renowned[])=>make("section","board","",make("h3","",title),
+      const list=(title: string,rows: Renowned[])=>make("section","board","",make("h4","",title),
         rows.length ? make("ol","","",...rows.map(row=>make("li",row.self ? "self" : "","",make("span","",row.name+(row.self ? " (you)" : "")),make("span","",row.title+" · "+row.rank),make("b","",count(row.xp)+" XP")))) : make("p","","Nobody yet. The first name here could be yours."));
       return [list("This week",data.week),list("All time",data.legends)];
     },
   };
-  function drawJournal() {
-    for (const node of $("journal-tabs").children as HTMLCollectionOf<HTMLElement>) node.setAttribute("aria-pressed",String(node.dataset.tab===tab));
-    $("journal-page").className=tab;
-    const top=$("journal-page").scrollTop;
-    $("journal-page").replaceChildren(...pages[tab]());
-    $("journal-page").scrollTop=top;
-  }
-  for (const node of $("journal-tabs").children as HTMLCollectionOf<HTMLElement>) node.onclick=()=>{
-    tab=node.dataset.tab as keyof typeof pages;
-    setText($("journal-message"),"");
-    drawJournal();
-    $("journal-page").scrollTop=0;
-  };
+  // ---- In the journal ----
+
+  /** Nothing is written before the first answer. */
+  const once=(leaves: () => Leaf[])=>()=>data ? leaves() : [];
+  book.add("today",once(()=>[{id:"next",title:"Next",plate:()=>[make("div","next","",make("p","",data.next))],words:pages.today}]));
+  book.add("worlds",once(()=>data.journal.map(page=>({id:page.id,title:page.name,words:()=>notes(page,"growing","trace","secret")}))));
+  book.add("life",once(()=>data.journal.map(page=>({id:page.id,title:page.name,words:()=>notes(page,"life")}))));
+  book.add("stories",once(()=>data.journal.map(page=>({id:page.id,title:page.name,words:()=>notes(page,"story")}))));
+  book.add("vials",once(()=>data.vials?.length ? [{id:"tonics",title:"The tonic box",words:pages.vials}] : []));
+  book.add("finds",once(()=>[{id:"collections",title:"Collections",words:pages.finds}]));
+  book.add("camp",once(()=>[
+    {id:"pack",title:"Pack",about:data.pack.used+" of "+data.pack.slots+" slots",words:pages.pack},
+    {id:"requests",title:"Requests",about:data.contracts.filter(task=>task.count<task.need).length+" to answer",words:pages.contracts},
+    {id:"crafts",title:"Crafts",about:data.points>0 ? data.points+" to spend" : "One for each rank",words:pages.craft},
+    {id:"feats",title:"Feats",about:"What you do again and again",words:pages.feats},
+    {id:"ranks",title:"Ranks",about:data.title+", rank "+data.rank,words:pages.legends},
+  ]));
   async function open() {
-    if (!$("journal-book").open) $("journal-book").showModal();
-    setText($("journal-message"),"");
-    if (data) drawJournal();
-    try { await ask(); } catch (error) { setText($("journal-message"),(error as Error).message); }
+    book.open();
+    try { await ask(); } catch (error) { book.say((error as Error).message); }
   }
   $("open-journal").onclick=$("journal-btn").onclick=open;
 

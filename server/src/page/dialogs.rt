@@ -17,7 +17,6 @@ pub fn on_the_trail(page: &mut Html) {
 
 /// The dialogs that open at camp too.
 pub fn anywhere(page: &mut Html) {
-    journal(page);
     ranks(page);
     account(page);
     den(page);
@@ -157,25 +156,6 @@ fn result(page: &mut Html) {
             button.text("Return to camp ");
             button.element_text("span", &[], "→");
         });
-    });
-}
-
-/// Everything a player has built up.
-fn journal(page: &mut Html) {
-    page.element("dialog", &[("id", "journal-book"), ("aria-labelledby", "journal-title")], |dialog| {
-        close(dialog, "Close journal");
-        dialog.element_text("h2", &[("id", "journal-title")], "Camp journal");
-        dialog.element("div", &[("class", "seg"), ("id", "journal-tabs"), ("role", "group"), ("aria-label", "Journal pages")], |part| {
-            part.element_text("button", &[("data-tab", "notes")], "Notes");
-            part.element_text("button", &[("data-tab", "finds")], "Finds");
-            part.element_text("button", &[("data-tab", "pack")], "Pack");
-            part.element_text("button", &[("data-tab", "contracts")], "Requests");
-            part.element_text("button", &[("data-tab", "craft")], "Crafts");
-            part.element_text("button", &[("data-tab", "feats")], "Feats");
-            part.element_text("button", &[("data-tab", "legends")], "Ranks");
-        });
-        dialog.element_text("p", &[("id", "journal-message"), ("role", "status")], "");
-        dialog.element_text("div", &[("id", "journal-page")], "");
     });
 }
 

@@ -1,0 +1,227 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+// The journal as a thing to hold: tabs, a contents page for each section, and
+// leaves that turn by hand, by key, or by a swipe. What is written on a leaf
+// is somebody else's work: see `leaf.ts`.
+import { $, make, setText } from "../dom.ts";
+import { wobbly } from "../handwriting.ts";
+import { SECTIONS } from "./leaf.ts";
+import type { Book, Leaf, SectionId } from "./leaf.ts";
+import { sign, unknown } from "./marks.ts";
+
+/** The leaves this browser has turned away from. A note is there when you come back. */
+const READ="journal-read";
+const still=matchMedia("(prefers-reduced-motion:reduce)");
+/** One page at a time, as in `book.css`. */
+const single=matchMedia("(max-width:900px)");
+
+interface Place { section: SectionId; leaf: string }
+/** Who asked for a page decides where the focus goes. */
+type Asked="key" | "button";
+
+function readBefore(): Set<string> {
+  try { return new Set(JSON.parse(localStorage.getItem(READ) ?? "[]") as string[]); } catch { return new Set(); }
+}
+
+export function createBook(): Book {
+  const book=$("journal-book"), paper=$("journal-page"), tabs=$("journal-tabs");
+  const given=new Map<SectionId, (() => Leaf[])[]>(SECTIONS.map(({id})=>[id,[]]));
+  const read=readBefore();
+  let at: Place={section:"today",leaf:""}, noted=false, close=()=>{}, finish=()=>{};
+
+  // ---- What is in it ----
+
+  /** The leaves of a section, after a contents page if there is more than one. */
+  function leavesOf(section: SectionId) {
+    const leaves=given.get(section)!.flatMap(ask=>ask());
+    return leaves.length===1 ? leaves : [contents(section,leaves),...leaves];
+  }
+
+  function contents(section: SectionId,leaves: Leaf[]): Leaf {
+    const {name,line}=SECTIONS.find(({id})=>id===section)!, met=leaves.filter(leaf=>!leaf.blank).length;
+    return {id:"",title:name,
+      plate:()=>[make("div","frontispiece","",sign(section),make("p","",line),
+        make("p","tally",met===leaves.length ? "" : `${met} of ${leaves.length} so far`))],
+      words:()=>leaves.length ? [make("ol","contents","",...leaves.map(leaf=>{
+        const row=make("button",leaf.blank ? "blank" : "","",make("span","stamp","",leaf.blank ? unknown() : leaf.stamp?.() ?? sign(section)),
+          make("span","","",make("strong","",leaf.title),make("span","",leaf.about ?? "")));
+        row.type="button";
+        row.onclick=()=>go({section,leaf:leaf.id},"key");
+        return make("li","","",row);
+      }))] : [make("p","","Nothing here yet. It fills up as you walk.")],
+    };
+  }
+
+  /** Every opening of the book, from the first to the last. */
+  const all=()=>SECTIONS.flatMap(({id})=>leavesOf(id).map(leaf=>({section:id,leaf})));
+
+  // ---- One opening ----
+
+  function lay(section: SectionId,leaf: Leaf) {
+    const title=make("h3","",leaf.title), words=make("div","sheet","",title,...leaf.words());
+    title.tabIndex=-1;
+    if (leaf.note && noted) words.append(wobbly(leaf.note));
+    const plate=leaf.plate?.();
+    const spread=make("div",`spread ${section}${leaf.blank ? " blank" : ""}`,"",
+      ...(plate ? [make("div","side left","",make("div","sheet","",...plate)),make("div","side right","",words)] : [make("div","side whole","",words)]));
+    spread.dataset.leaf=leaf.id;
+    return spread;
+  }
+
+  function drawTabs() {
+    if (!tabs.children.length) tabs.append(...SECTIONS.map(({id,name,short})=>{
+      const tab=make("button","","",sign(id),make("span","",name),make("span","short",short));
+      tab.type="button";
+      tab.dataset.tab=id;
+      tab.setAttribute("aria-label",name);
+      tab.onclick=()=>go({section:id,leaf:""},"button");
+      return tab;
+    }));
+    for (const tab of tabs.children as HTMLCollectionOf<HTMLElement>) {
+      if (tab.dataset.tab===at.section) tab.setAttribute("aria-current","page"); else tab.removeAttribute("aria-current");
+    }
+  }
+
+  /** Show the leaf at `at`, and where it is in the book. */
+  function draw() {
+    const pages=all(), here=pages.findIndex(page=>page.section===at.section && page.leaf.id===at.leaf);
+    // A leaf can go away, such as a snake that was traded. Its section stays.
+    const index=here>=0 ? here : pages.findIndex(page=>page.section===at.section), page=pages[index]!;
+    at={section:page.section,leaf:page.leaf.id};
+    close();
+    close=()=>{};
+    const spread=lay(page.section,page.leaf);
+    drawTabs();
+    const mine=pages.filter(one=>one.section===page.section), name=SECTIONS.find(({id})=>id===page.section)!.name;
+    setText($("journal-place"),mine.length>1 ? `${name} · ${mine.indexOf(page)+1} of ${mine.length}` : name);
+    $("journal-back").disabled=index===0;
+    $("journal-on").disabled=index===pages.length-1;
+    return {spread,opened:()=>{ close=page.leaf.opened?.() ?? (()=>{}); },title:page.leaf.title};
+  }
+
+  /** Remember that somebody has turned away from a leaf. */
+  function leave() {
+    const id=at.section+"/"+at.leaf;
+    if (read.has(id)) return;
+    read.add(id);
+    try { localStorage.setItem(READ,JSON.stringify([...read])); } catch { /* The notes come next time. */ }
+  }
+
+  // ---- Turning ----
+
+  /** Which way a place lies from here: 1 is on, -1 is back. */
+  function way(to: Place) {
+    const pages=all(), find=(place: Place)=>pages.findIndex(page=>page.section===place.section && page.leaf.id===place.leaf);
+    return Math.sign(find(to)-find(at)) || 1;
+  }
+
+  function go(to: Place,asked: Asked) {
+    const forward=way(to)>0, was=paper.querySelector<HTMLElement>(".spread:not(.going)");
+    if (to.section!==at.section || to.leaf!==at.leaf) {
+      leave();
+      noted=read.has(to.section+"/"+to.leaf);
+    }
+    at=to;
+    finish();
+    const {spread,opened,title}=draw();
+    if (was && !still.matches) turn(was,spread,forward); else paper.replaceChildren(spread);
+    setText($("journal-message"),"");
+    opened();
+    // With a key, somebody goes to the page. With a button, they stay to press it again, and hear where they are.
+    if (asked==="key") spread.querySelector("h3")!.focus({preventScroll:true});
+    else setText($("journal-aloud"),`${title}. ${$("journal-place").textContent}`);
+  }
+
+  /** The old leaf lifts, and falls on the other side of the spine. On a phone it turns away like a notepad's. */
+  function turn(was: HTMLElement,next: HTMLElement,forward: boolean) {
+    paper.replaceChildren(next,was);
+    was.classList.add("going");
+    was.inert=true;
+    const mover=single.matches && !forward ? next : was;
+    if (mover===next) paper.append(next);
+    mover.classList.add(forward ? "on" : "back");
+    finish=()=>{
+      clearTimeout(late);
+      mover.classList.remove("on","back");
+      was.remove();
+      finish=()=>{};
+    };
+    // A little after the end of the movement in `book.css`.
+    const late=setTimeout(()=>finish(),620);
+  }
+
+  function step(by: 1 | -1,asked: Asked) {
+    const pages=all(), next=pages[pages.findIndex(page=>page.section===at.section && page.leaf.id===at.leaf)+by];
+    if (next) go({section:next.section,leaf:next.leaf.id},asked);
+  }
+
+  $("journal-back").onclick=()=>step(-1,"button");
+  $("journal-on").onclick=()=>step(1,"button");
+
+  // A drawing that moves by itself, such as the star map, keeps the arrows.
+  const keeps=(target: EventTarget | null)=>(target as Element | null)?.closest("input,select,textarea,[data-keys]");
+  book.addEventListener("keydown",event=>{
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    if (event.key.toLowerCase()==="j") { event.stopPropagation(); return book.close(); }
+    if (keeps(event.target)) return;
+    if (event.key==="ArrowRight" || event.key==="ArrowLeft") {
+      event.preventDefault();
+      step(event.key==="ArrowRight" ? 1 : -1,"key");
+    }
+    const section=SECTIONS[Number(event.key)-1];
+    if (section) go({section:section.id,leaf:""},"key");
+  });
+
+  let from: {x: number, y: number} | null=null;
+  paper.addEventListener("touchstart",event=>{
+    const [touch]=event.touches;
+    from=event.touches.length===1 && !(event.target as Element).closest("[data-keys],input,select") ? {x:touch!.clientX,y:touch!.clientY} : null;
+  },{passive:true});
+  paper.addEventListener("touchend",event=>{
+    if (!from) return;
+    const touch=event.changedTouches[0]!, across=touch.clientX-from.x, down=touch.clientY-from.y;
+    from=null;
+    if (Math.abs(across)>48 && Math.abs(across)>2*Math.abs(down)) step(across<0 ? 1 : -1,"button");
+  },{passive:true});
+
+  // ---- For everybody else ----
+
+  /** The same leaf again, with the same button in hand and the same line at the top. */
+  function refresh() {
+    if (!book.open) return;
+    finish();
+    const was=paper.querySelector<HTMLElement>(".spread")!, held=was.contains(document.activeElement) ? document.activeElement as HTMLElement : null;
+    const buttons=(spread: HTMLElement)=>[...spread.querySelectorAll<HTMLElement>("button,a,h3,[tabindex]")];
+    const place=held ? buttons(was).indexOf(held) : -1, tops=[...was.querySelectorAll(".sheet")].map(sheet=>sheet.scrollTop);
+    const {spread,opened}=draw();
+    paper.replaceChildren(spread);
+    opened();
+    if (spread.dataset.leaf===was.dataset.leaf) spread.querySelectorAll(".sheet").forEach((sheet,i)=>{ sheet.scrollTop=tops[i] ?? 0; });
+    if (!held) return;
+    const list=buttons(spread), same=list[place];
+    (same && same.textContent===held.textContent ? same : list.find(one=>one.textContent===held.textContent) ?? same ?? spread.querySelector("h3")!).focus({preventScroll:true});
+  }
+
+  book.addEventListener("close",()=>{
+    finish();
+    close();
+    close=()=>{};
+    leave();
+    paper.replaceChildren();
+  });
+
+  return {
+    add:(section,leaves)=>{ given.get(section)!.push(leaves); },
+    open(section,leaf="") {
+      const to=section ? {section,leaf} : at;
+      if (!book.open) book.showModal();
+      noted=read.has(to.section+"/"+to.leaf);
+      go(to,"key");
+    },
+    close:()=>book.close(),
+    get isOpen() { return book.open; },
+    refresh,
+    say:text=>setText($("journal-message"),text),
+  };
+}
