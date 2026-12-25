@@ -209,3 +209,28 @@ export function label(): THREE.Group {
     chalk.rattles(.12,-.355,5);
   });
 }
+
+/** How the moons go across the giant, one behind the other, and a boot on each of them. Whoever drew it has played the Organ, and has a very small belly for it. */
+export function moonsCross(): THREE.Group {
+  const one=slate(1.7,1.12,47,chalk=>{
+    // The giant, with its stripes.
+    chalk.ring(0,.02,.47,.013);
+    for (const y of [-.3,-.17,-.04,.1,.22,.35]) { const half=Math.sqrt(.47*.47-(y-.02)*(y-.02)); chalk.line([[-half,y],[-.4*half,y+.012],[.4*half,y-.01],[half,y]],.006,true); }
+    // The small one is in front, and has already crossed. The great one is still on its way.
+    const row=[[-.62,.12,.06],[-.1,.05,.095],[.6,-.03,.15]] as const;
+    row.forEach(([x,y,r],i)=>{
+      const disc=Array.from({length:18},(_,k): Spot=>[x+r*Math.cos(k*Math.PI/9),y+r*Math.sin(k*Math.PI/9)]);
+      chalk.fill(disc);
+      chalk.ring(x,y,r,.011);
+      // Each of them hums.
+      for (const wide of [1.35,1.7]) chalk.ring(x,y,r*wide,.006);
+      // The way that it has come.
+      for (const up of [-.45,0,.45]) chalk.line([[x+r*1.9,y+up*r],[x+r*(2.5+.5*i),y+up*r]],.007);
+      // A boot, for each.
+      chalk.boot(x,-.36,.2,i%2===1);
+    });
+    chalk.rattles(.68,.44,5);
+  });
+  one.rotation.x=-.12;
+  return one;
+}

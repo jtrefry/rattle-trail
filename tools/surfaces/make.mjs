@@ -48,6 +48,7 @@ function credit(world,recipes) {
     const used=[...new Set([...Object.values(scans).map(id=>id.split("@")[0]),...cells.map(cell=>cell.of)])];
     return `| \`${world}-${name}.webp\` | \`tools/surfaces/${world}.mjs\`${used.length ? ", from "+used.map(link).join(", ")+" (CC0)" : ""} |`;
   });
-  const old=readFileSync(path,"utf8").trimEnd().split("\n").filter(line=>!line.startsWith(`| \`${world}-`));
+  // Pictures of the same world that came from somewhere else keep their lines.
+  const old=readFileSync(path,"utf8").trimEnd().split("\n").filter(line=>!Object.keys(recipes).some(name=>line.startsWith(`| \`${world}-${name}.webp\``)));
   writeFileSync(path,[...old,...lines].join("\n")+"\n");
 }

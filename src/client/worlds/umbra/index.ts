@@ -11,12 +11,14 @@ import { limb, matte, put, rock, venomCup } from "../props.ts";
 import { ears as listener } from "./band.ts";
 import { carriers, carryVoices } from "./carry.ts";
 import { buildConcert, tutti } from "./concert.ts";
-import { label, program, reviews, slates } from "./chalk.ts";
+import { label, moonsCross, program, reviews, slates } from "./chalk.ts";
 import { finds } from "./finds.ts";
 import { bowl, ROCK, under } from "./bowl.ts";
 import { clear, keepSounds, shards } from "./glass.ts";
-import { cover, dusk, mossy, paint, plants, pondward, SHARDS } from "./land.ts";
+import { cover, dusk, paint, plants, pondward, SHARDS } from "./land.ts";
 import { buildMoments, knot, KNOTS, mood, smallRoom, TALL, tube } from "./moments.ts";
+import { barked, mossy, trunkBark } from "./moss.ts";
+import { buildOrgan, moonStone } from "./organ.ts";
 import { beatRattles, fourthBeat, hush, lightRattle, mock, tapper, vent } from "./life.ts";
 import { buildSky, starward, sunward } from "./sky.ts";
 import { heard, makeEars, makeWaves, QUIET, shade, X } from "./waves.ts";
@@ -39,7 +41,7 @@ const fade=(into: THREE.Color,day: number,dark: number,share: number)=>into.setH
 
 export const umbra: Painter={
   height, under,
-  pictures:["umbra-seat","umbra-seat-bump","umbra-cliff","umbra-cliff-bump"],
+  pictures:["umbra-seat","umbra-seat-bump","umbra-cliff","umbra-cliff-bump","umbra-lamp-cut","umbra-moss","umbra-moss-bump","umbra-strands-cut","umbra-bark","umbra-bark-bump"],
   soil(x,z,color) {
     const east=x-X, grain=1+.24*hills(x/4,z/4);
     color.copy(ASH).lerp(LICHEN,.75*rise(.12,.4,hills(x/21+40,z/21,3)));
@@ -100,6 +102,10 @@ export const umbra: Painter={
       }
       return one;
     },
+    "small-moon":()=>faceWest(turnedBy(moonStone(0),Math.PI/2)),
+    "middle-moon":()=>faceWest(turnedBy(moonStone(1),Math.PI/2)),
+    "great-moon":()=>faceWest(turnedBy(moonStone(2),Math.PI/2)),
+    "moons-cross":()=>faceWest(turnedBy(moonsCross(),Math.PI/2)),
     pipe:()=>pipe(false),
     "door-pipe":()=>pipe(true),
     // The bowl draws these itself: see `bowl.ts`.
@@ -147,19 +153,19 @@ function turnedBy(object: THREE.Object3D,turn: number) {
 
 /** They are knots. For half a second, once, they are something else: see `moments.ts`. */
 function faceTree() {
-  const tree=new THREE.Group(), bark=heard(0x4d4356,{},.8), knots=heard(0xb9a896,{},3), hole=heard(0x1c1622,{},.4);
-  put(tree,limb([[0,-.2,0],[.02,.9,0],[0,2.1,0],[.05,3.4,0]],.66,.4,18,14),bark);
-  for (let i=0;i<7;i++) { const turn=i*.9; put(tree,limb([[.3*Math.sin(turn),.5,.3*Math.cos(turn)],[.75*Math.sin(turn),.14,.75*Math.cos(turn)],[1.6*Math.sin(turn+.2),-.14,1.6*Math.cos(turn+.2)]],.2,.05,6,6),bark).castShadow=false; }
+  const tree=new THREE.Group(), bark=trunkBark(.8), closed=heard(0x4d4356,{},.8), knots=heard(0xb9a896,{},3), hole=heard(0x1c1622,{},.4);
+  put(tree,barked([[0,-.2,0],[.02,.9,0],[0,2.1,0],[.05,3.4,0]],.66,.4,18,14),bark);
+  for (let i=0;i<7;i++) { const turn=i*.9; put(tree,barked([[.3*Math.sin(turn),.5,.3*Math.cos(turn)],[.75*Math.sin(turn),.14,.75*Math.cos(turn)],[1.6*Math.sin(turn+.2),-.14,1.6*Math.cos(turn+.2)]],.2,.05,6,6),bark).castShadow=false; }
   mossy(tree);
   // From far away it has a trunk, and moss, and nothing to hide.
   const far=new THREE.Group();
-  put(far,limb([[0,-.2,0],[.02,.9,0],[0,2.1,0],[.05,3.4,0]],.66,.4,4,7),bark);
+  put(far,barked([[0,-.2,0],[.02,.9,0],[0,2.1,0],[.05,3.4,0]],.66,.4,5,7),bark);
   mossy(far,0,false);
   tree.userData.far=far;
   for (let i=0;i<KNOTS;i++) {
     const {up,turn,size,out}=knot(i), one=new THREE.Group();
     // Where a bough once was, the bark has closed over it, ring after ring.
-    for (let k=0;k<4;k++) put(one,new THREE.TorusGeometry(.036+.034*k,.014,6,18),k%2 ? bark : knots,.004*Math.sin(k*2+i),.006*Math.cos(k+i),.03-.012*k);
+    for (let k=0;k<4;k++) put(one,new THREE.TorusGeometry(.036+.034*k,.014,6,18),k%2 ? closed : knots,.004*Math.sin(k*2+i),.006*Math.cos(k+i),.03-.012*k);
     put(one,new THREE.SphereGeometry(.03,8,6),hole,0,0,.012);
     one.scale.set(size,size*(.8+.5*speck(i,4)),size);
     one.position.set((out+.01)*Math.sin(turn),up,(out+.01)*Math.cos(turn));
@@ -189,7 +195,7 @@ function pipe(door: boolean) {
 
 function build(stage: Stage) {
   listener.sound=stage.sound;
-  const {group}=stage, sky=buildSky(stage), concert=buildConcert(stage), moments=buildMoments(stage), fourth=fourthBeat(stage), glass=keepSounds(stage), waves=makeWaves(stage,glass.hear), ears=makeEars(), carry=carryVoices(stage);
+  const {group}=stage, sky=buildSky(stage), concert=buildConcert(stage), moments=buildMoments(stage), organ=buildOrgan(stage), fourth=fourthBeat(stage), glass=keepSounds(stage), waves=makeWaves(stage,glass.hear), ears=makeEars(), carry=carryVoices(stage);
   // The only lamp for miles.
   const lamp=new THREE.PointLight(0xffc27a,0,22,1.2);
   lamp.position.set(X+3.4,height(X+3.4,-3.2)+2.7,-3.2);
@@ -201,6 +207,7 @@ function build(stage: Stage) {
     carry(now);
     concert.tick(now);
     moments(now);
+    organ(now);
     fourth(now);
     glass.tick(now,sunward(now));
     waves(now);

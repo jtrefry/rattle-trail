@@ -9,6 +9,7 @@
 //! breathes out, and a hiker who walks east in time meets every breath.
 
 mod concert;
+mod organ;
 pub mod pages;
 
 use super::{Air, Area, Creature, Den, Door, Far, Mark, Place, Ring, Site, Walls, World};
@@ -183,7 +184,7 @@ static TRAILS: [(f64, f64, f64, f64); 13] = [
 ];
 
 /// Where the ground breathes, each a step off a trail.
-static VENTS: [Pt; 14] = [
+static VENTS: [Pt; 17] = [
     at(-172.0, -26.5),
     at(-130.0, -16.0),
     at(-60.0, -4.0),
@@ -198,6 +199,10 @@ static VENTS: [Pt; 14] = [
     at(468.0, -40.0),
     at(97.5, -50.0),
     at(200.5, 50.0),
+    // At the foot of the Organ, one for each moon.
+    organ::SMALL,
+    organ::MIDDLE,
+    organ::GREAT,
 ];
 
 static KEEPSAKES: Set = Set {
@@ -357,19 +362,20 @@ static MOMENTS: [Moment; 25] = [
         ..moment("beside", Kind::Secret, CAMP)
     },
     Moment {
-        act: "Knock, in time",
-        when: &[When::Hiker, When::Dial(1, 0.5, 3.5)],
-        says: "A moon is crossing the giant, and its note is this pipe's note. You knock. The pipe is a door, and the door is in tune. Behind it is a very small room, full of breath.",
+        range: 48.0,
+        when: &[When::Hiker, When::Dial(4, 0.0, 4.0)],
+        says: "The small moon, the middle one, and the great one. The Organ knows that order, and plays. Its last pipe is a door, and the door is in tune. Behind it is a very small room, full of breath.",
         gives: Gives::Air(120.0),
-        scene: 17.0,
+        scene: 34.0,
         steps: &[
-            step("knock", 0.0),
-            step("answers", 1.8),
-            step("opens", 3.2),
-            tells("room", 6.0),
-            step("shuts", 13.0),
+            step("plays", 0.0),
+            step("knock", 6.6),
+            step("answers", 8.4),
+            step("opens", 9.8),
+            tells("room", 13.0),
+            step("shuts", 30.0),
         ],
-        ..moment("door", Kind::Secret, LAST_PIPE)
+        ..moment("door", Kind::Secret, ORGAN)
     },
     Moment {
         act: "Hum the missing note",
@@ -547,7 +553,6 @@ const BOWL: Pt = at(100.0, 44.0);
 const PUPIL: Pt = at(188.0, 116.0);
 const FACES: Pt = at(224.0, 110.0);
 const OLDEST: Pt = at(118.0, -114.0);
-const LAST_PIPE: Pt = at(-196.0, 6.0);
 const STRIKER: Pt = at(94.0, -98.0);
 const WEST_CUP: Pt = at(-116.0, -6.0);
 const EAST_CUP: Pt = at(322.0, 14.0);
@@ -562,6 +567,10 @@ pub fn things() -> Vec<Thing> {
         thing("oldest", at(119.4, -115.2), 0.7),
         thing("striker", STRIKER, 0.0),
         thing("door-pipe", at(-198.2, 6.0), 0.9),
+        thing("small-moon", at(-191.5, -22.0), 0.35),
+        thing("middle-moon", at(-191.5, -46.0), 0.42),
+        thing("great-moon", at(-191.5, -4.0), 0.55),
+        thing("moons-cross", at(-184.0, -33.5), 0.6),
         thing("cup", WEST_CUP, 0.0),
         thing("cup", EAST_CUP, 0.0),
         thing("label", at(3.4, -3.2), 0.0),
@@ -655,12 +664,14 @@ pub fn air(at: Pt, now: Option<f64>) -> Air {
 #[derive(Default)]
 pub struct Kept {
     concert: concert::Kept,
+    organ: organ::Kept,
 }
 
 /// How dark it is, how many moons are humming, seconds since the camp last
-/// felt a breath, and how far into the piece the concert is.
+/// felt a breath, how far into the piece the concert is, and seconds since
+/// somebody played the Organ.
 pub fn felt(kept: &Kept, now: f64) -> Vec<f64> {
-    vec![concert::dark(&kept.concert, now), humming(now), breath(X, now), concert::piece(&kept.concert, now)]
+    vec![concert::dark(&kept.concert, now), humming(now), breath(X, now), concert::piece(&kept.concert, now), organ::played(&kept.organ, now)]
 }
 
 pub fn dials(now: f64) -> Vec<f64> {
@@ -668,11 +679,14 @@ pub fn dials(now: f64) -> Vec<f64> {
 }
 
 pub fn tend(game: &mut Game) -> bool {
+    organ::tend(game);
     concert::tend(game)
 }
 
 pub fn marks(game: &Game) -> Vec<Mark> {
-    concert::marks(&game.kept.umbra.concert, game.now)
+    let mut out = concert::marks(&game.kept.umbra.concert, game.now);
+    out.extend(organ::marks(&game.kept.umbra.organ, game.now));
+    out
 }
 
 /// A vent has air for whoever has not yet breathed this breath of it.

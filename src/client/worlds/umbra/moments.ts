@@ -207,7 +207,8 @@ function spilled(ground: (x: number,z: number) => number): THREE.BufferGeometry 
   shape.setAttribute("color",new THREE.BufferAttribute(shades,3));
   return shape;
 }
-function door({group,height}: Stage) {
+function door(stage: Stage) {
+  const {group,height}=stage;
   const whole=new THREE.Group(), hinge=new THREE.Group();
   whole.position.set(DOOR.x,height(DOOR.x,DOOR.z),DOOR.z);
   // The piece that was cut out of the pipe. It swings on its north edge. East is a quarter turn from south.
@@ -225,11 +226,12 @@ function door({group,height}: Stage) {
   for (const one of [spill,lamp]) one.castShadow=one.receiveShadow=false;
   group.add(whole);
   const cue=cues(), front={x:DOOR.x+1,z:DOOR.z};
-  // Everybody knows this knock, and everybody knows the answer.
-  const KNOCK=[0,.36,.54,.72,1.08], ANSWER=[0,.36];
+  // The Organ has asked, with the knock that everybody knows: see `organ.ts`. Everybody knows the answer, too.
+  const ANSWER=[0,.36];
   return (now: Now)=>{
     const scene=playing(now,"door");
-    cue(scene,"knock",()=>KNOCK.forEach((at,i)=>{ play("knock",[65,60,60,62,60][i]!,.2,front,{loud:.22,delay:at}); if (i%2===0) window.setTimeout(()=>cry(front.x,front.z,7,.8,"echo"),at*1000); }));
+    // Whoever played it is turned to the last pipe, as everybody turns to a door that somebody knocks on.
+    if (scene?.mine) cue(scene,"answers",()=>stage.glance(Math.atan2(now.focus.x-DOOR.x,now.focus.z-DOOR.z),-.06),.05);
     cue(scene,"answers",()=>{
       ANSWER.forEach((at,i)=>play("knock",[52,53][i]!,.2,front,{loud:.3,delay:at}));
       play("pipe",53,4.5,DOOR,{loud:.09,delay:.5});
@@ -241,8 +243,8 @@ function door({group,height}: Stage) {
     cue(scene,"shuts",()=>play("grind",2,1.5,DOOR,{loud:.18}));
     cue(scene,"shuts",()=>play("knock",48,.3,DOOR,{loud:.25}),1.5);
     const open=scene ? scene.through("opens",1.5)*(1-scene.through("shuts",1.5)) : 0;
-    // Each knock and each answer makes it jump a little.
-    const jumps=scene ? KNOCK.concat(ANSWER.map(at=>at+1.8)).reduce((sum,at)=>sum+.02*glimpse(scene.age-at,.1),0) : 0;
+    // Each knock from inside makes it jump a little.
+    const jumps=scene ? ANSWER.reduce((sum,at)=>sum+.03*glimpse(scene.since("answers")-at,.1),0) : 0;
     hinge.rotation.y=-1.9*open+jumps;
     warm.opacity=.45*open*(.35+.65*shade(now));
     spill.visible=lamp.visible=open>.01;
@@ -533,7 +535,7 @@ function pupil(stage: Stage) {
 }
 
 /** A round spot with a soft edge. */
-function haze() {
+export function haze() {
   const wide=32, dots=new Uint8Array(wide*wide*4);
   for (let v=0;v<wide;v++) for (let u=0;u<wide;u++) dots.set([255,255,255,255*Math.max(0,1-Math.hypot(u-15.5,v-15.5)/16)**1.7],4*(v*wide+u));
   const spot=new THREE.DataTexture(dots,wide,wide);

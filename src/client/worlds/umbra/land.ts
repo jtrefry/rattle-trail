@@ -7,10 +7,12 @@ import * as THREE from "three";
 import { blades, leaves } from "../cover.ts";
 import { hills, noise, rise, speck } from "../painter.ts";
 import type { Cover, Model } from "../painter.ts";
-import { faceted, foliage, limb, put, rock } from "../props.ts";
+import { faceted, limb, put, rock } from "../props.ts";
 import { shy } from "../shy.ts";
 import { ROCK } from "./bowl.ts";
 import { clear, glinting, shards, splinter } from "./glass.ts";
+import { lamplighter } from "./lantern.ts";
+import { cushion, mossTree } from "./moss.ts";
 import { echoes, heard, QUIET, X } from "./waves.ts";
 
 const TWO=THREE.DoubleSide;
@@ -58,42 +60,6 @@ const earTree=(seed: number,fine=true): Model=>model(tree=>{
   }
 });
 
-const BARK=0x4d4356;
-/** Moss laid over a bough, as wide as it can reach, with a hem of long and short strands. */
-function mantle(radius: number,high: number,drop: number,seed: number,dark: number,bright: number,fine: boolean): THREE.BufferGeometry {
-  const around=fine ? 30 : 14, profile=[[0,1,.75],[.5,.88,.6],[.88,.45,.35],[1,0,.15]].slice(fine ? 0 : 1), last=profile.length, spots: number[]=[], shades: number[]=[], faces: number[]=[], low=new THREE.Color(dark), tip=new THREE.Color(bright), shade=new THREE.Color();
-  for (let j=0;j<=last;j++) for (let i=0;i<=around;i++) {
-    const n=i%around, turn=2*Math.PI*n/around, bulge=1+.16*Math.sin(turn*3+seed)+.09*Math.sin(turn*5+seed*3);
-    const [out,up,light]=(profile[j] ?? [n%2 ? .97 : 1.03,n%2 ? -.12 : -(.5+speck(n,seed)),1]) as [number, number, number];
-    spots.push(radius*out*bulge*Math.sin(turn),(j<last ? high*up+.1*high*Math.sin(turn*4+seed)*out : drop*up),radius*out*bulge*Math.cos(turn));
-    shade.copy(low).lerp(tip,Math.max(0,Math.min(1,light+.3*(speck(n,seed+j)-.5))));
-    shades.push(shade.r,shade.g,shade.b);
-    if (j<last && i<around) { const a=j*(around+1)+i, b=a+around+1; faces.push(a,b,a+1, b,b+1,a+1); }
-  }
-  return faceted(spots,shades,faces);
-}
-/** One mantle over another. Sound goes in, and does not come out. */
-export function mossy(tree: THREE.Group,seed=0,fine=true) {
-  const soft=paint({side:TWO,roughness:1},.3);
-  for (let i=0;i<5;i++) {
-    const wide=1.5-.2*i, out=i<4 ? .62-.07*i : 0;
-    put(tree,mantle(wide,.62,1.15-.12*i,i+seed,0x1d2f36,i%3===1 ? 0x98a284 : 0x78988f,fine),soft,out*Math.sin(i*2.4+seed),2.35+.46*i,out*Math.cos(i*2.4+seed)).rotation.set(.12*Math.cos(i*2.4+seed),0,-.12*Math.sin(i*2.4+seed));
-  }
-  // A few strands nearly reach the ground.
-  if (fine) for (let i=0;i<5;i++) put(tree,blades({count:4,tall:1.5+.7*speck(i,seed+9),wide:.05,spread:.16,lean:.04,root:0x4a6a68,tip:0xb0c0a4,seed:i}).rotateX(Math.PI),soft,1.15*Math.sin(i*1.26+seed),2.4,1.15*Math.cos(i*1.26+seed)).castShadow=false;
-}
-const mossTree=(seed: number,fine=true): Model=>model(tree=>{
-  if (fine) tree.userData.far=mossTree(seed,false)();
-  put(tree,limb([[0,-.2,0],[.12*seed,1.2,.1],[-.08,2.4,0],[0,3.4,.1]],.4,.2,fine ? 9 : 3,fine ? 6 : 5),heard(BARK,{},.35));
-  if (fine) for (let i=0;i<5;i++) put(tree,limb([[0,.7,0],[.5*Math.sin(i*1.3+seed),.16,.5*Math.cos(i*1.3+seed)],[1.2*Math.sin(i*1.3+seed),-.12,1.2*Math.cos(i*1.3+seed)]],.16,.04,5,4),heard(BARK,{},.35)).castShadow=false;
-  mossy(tree,seed*7,fine);
-});
-
-const cushion=(seed: number,fine=true): Model=>model(one=>{
-  if (fine) one.userData.far=cushion(seed,false)();
-  for (let i=0;i<4;i++) put(one,foliage(.36-.06*i,i+seed*9,0x1c3a35,i%2 ? 0x64917c : 0x8c9c68,{flat:.6,cards:fine ? 22 : 0,long:.16,detail:fine ? 1 : 0}),paint({side:TWO,roughness:1},.3),.42*Math.sin(i*2.4+seed),.05,.42*Math.cos(i*2.4+seed)).castShadow=false;
-});
-
 const stone=(seed: number): Model=>model(one=>{
   const look=paint(), [wide,high]=([[1,.8],[1.4,.55],[.7,1.25]] as const)[seed-1]!;
   put(one,rock(.9,seed*7+2,{color:0x6a6280,top:0xb4a8bc,cut:.7,detail:3}),look,0,.28,0).scale.set(wide,high,1);
@@ -123,18 +89,6 @@ const column=(seed: number): Model=>model(one=>{
     put(one,shape,look,.62*(q+r/2),tall/2-.2,.62*.866*r).rotation.set(.03*(here-.5),0,.03*(speck(r,q)-.5));
     n++;
   }
-});
-
-/** Shy little lights. They shine only when something is loud. */
-const lamplighter=(seed: number): Model=>model(one=>{
-  const stem=heard(0x6a5f70), bulb=heard(0xf2dca0,{roughness:.4},4,true), hood=paint({side:TWO},1.6);
-  for (let i=0;i<4+seed;i++) {
-    const turn=i*2.4+seed, out=.09+.13*speck(i,seed), x=out*Math.sin(turn), z=out*Math.cos(turn), tall=.28+.32*speck(i,seed+51), lean=.12;
-    put(one,limb([[x,0,z],[x*1.2,tall*.7,z*1.2],[x*(1+lean*4),tall,z*(1+lean*4)]],.012,.007,3,4),stem);
-    put(one,new THREE.SphereGeometry(.046,7,5),bulb,x*(1+lean*4),tall-.01,z*(1+lean*4));
-    if (seed>1) put(one,leaves({count:4,long:.09,wide:.07,rise:-.3,belly:.6,root:0x5a4a70,tip:0xc0a8d8,seed:i}),hood,x*(1+lean*4),tall+.05,z*(1+lean*4));
-  }
-  for (const node of one.children) node.castShadow=false;
 });
 
 export const plants: Record<string, Model | Model[]>={

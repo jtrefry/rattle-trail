@@ -1,0 +1,168 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+//! The Organ. Three vents at its foot each belong to one of the moons, and
+//! blow the pipe that has that moon's note. Stand on them in the order that
+//! the moons cross the giant, and it plays by itself, and its last pipe opens.
+//!
+//! Everybody's feet count, so three friends can stand on one each.
+
+use super::at;
+use crate::game::state::Game;
+use crate::game::util::{dist, Pt};
+use crate::game::worlds::Mark;
+
+/// The vent of each moon. The great one's is beside the pipe that opens.
+pub const SMALL: Pt = at(-190.0, -22.0);
+pub const MIDDLE: Pt = at(-190.0, -46.0);
+pub const GREAT: Pt = at(-190.0, -4.0);
+/// The small one is always first, and the great one takes its time.
+const KEYS: [Pt; 3] = [SMALL, MIDDLE, GREAT];
+/// This near, in meters, a boot covers it.
+const COVERS: f64 = 1.0;
+/// After this many seconds with nobody on the next one, it has forgotten.
+const FORGETS: f64 = 90.0;
+/// Its pipe sounds for this long, and a wrong one too.
+const SOUNDS: f64 = 5.0;
+/// Once it has played, it rests for as long as its last pipe is open.
+const RESTS: f64 = 40.0;
+
+/// What feet have done to it.
+#[derive(Default)]
+pub struct Kept {
+    /// When each of the right ones so far was stood on.
+    right: Vec<f64>,
+    /// The last one that was stood on: which, when, and if it was right.
+    last: Option<(usize, f64, bool)>,
+    /// Which are covered now. A boot counts once, when it comes.
+    covered: [bool; 3],
+    played: Option<f64>,
+}
+
+/// Seconds since it was played in order. Below zero, nobody has.
+pub fn played(kept: &Kept, now: f64) -> f64 {
+    kept.played.map_or(-1.0, |when| (now - when) / 1000.0)
+}
+
+/// Feel for boots.
+pub fn tend(game: &mut Game) {
+    let now = game.now;
+    let mut changed = false;
+    for (which, vent) in KEYS.iter().enumerate() {
+        let on = game.players.iter().any(|player| player.hiker() && player.about() && dist(player.b.at, *vent) < COVERS);
+        let kept = &mut game.kept.umbra.organ;
+        let Some(covered) = kept.covered.get_mut(which) else { continue };
+        let comes = on && !*covered;
+        *covered = on;
+        let since = played(kept, now);
+        if comes && (since < 0.0 || since > RESTS) {
+            stand(kept, which, now);
+            changed = true;
+        }
+    }
+    let kept = &mut game.kept.umbra.organ;
+    if kept.last.map_or(false, |(_, when, _)| now - when > FORGETS * 1000.0) {
+        kept.right.clear();
+        kept.last = None;
+        changed = true;
+    }
+    if changed {
+        game.mark_stale();
+    }
+}
+
+/// Somebody stands on one of them.
+fn stand(kept: &mut Kept, which: usize, now: f64) {
+    let so_far = kept.right.len();
+    // Whoever goes back over one that is right already does no harm.
+    let right = which <= so_far;
+    if !right {
+        kept.right.clear();
+    } else if which == so_far {
+        kept.right.push(now);
+    }
+    kept.last = Some((which, now, right));
+    if kept.right.len() >= KEYS.len() {
+        kept.right.clear();
+        kept.played = Some(now);
+    }
+}
+
+/// The vents that are right so far, and the one that sounds now.
+pub fn marks(kept: &Kept, now: f64) -> Vec<Mark> {
+    let since = |when: f64| (now - when) / 1000.0;
+    let right = KEYS.iter().zip(&kept.right).enumerate().map(|(which, (at, when))| Mark { kind: "moon", which, at: *at, value: since(*when) });
+    let last = kept.last.filter(|(_, when, _)| since(*when) < SOUNDS);
+    let sounds = last.and_then(|(which, when, right)| {
+        KEYS.get(which).map(|at| Mark { kind: if right { "pipe" } else { "sour" }, which, at: *at, value: since(when) })
+    });
+    right.chain(sounds).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::game::state::Known;
+    use crate::game::worlds::umbra::{felt, TURN, X};
+    use crate::json;
+
+    fn visitor() -> Game {
+        let now = 10.0 * TURN * 1000.0 + 0.2 * TURN * 1000.0;
+        let mut game = Game::new(now, 7);
+        game.join(1, "aa", &json::from_str("{\"role\":\"hiker\",\"start\":1}").unwrap(), Known::default());
+        let player = game.player_mut(1).unwrap();
+        player.trip = Some(crate::game::trip::Trip::new(0.0, now));
+        player.b.at = Pt { x: X - 180.0, z: -30.0 };
+        game
+    }
+    /// Stand on these, one after the other, and step off in between.
+    fn walks(game: &mut Game, order: &[usize]) {
+        for which in order {
+            for at in [KEYS[*which], Pt { x: X - 180.0, z: -30.0 }] {
+                game.player_mut(1).unwrap().b.at = at;
+                for _ in 0..12 {
+                    game.now += 100.0;
+                    game.breathe_all();
+                }
+            }
+        }
+    }
+    fn opened(game: &Game) -> bool {
+        game.scenes.iter().any(|scene| scene.moment.id == "door")
+    }
+
+    #[test]
+    fn it_plays_in_the_order_of_the_moons_and_in_no_other() {
+        for (order, plays) in [
+            (vec![0, 1, 2], true),
+            // Back over one that is right already, and on.
+            (vec![0, 1, 0, 2], true),
+            // A wrong one, and then all of it again.
+            (vec![0, 2, 0, 1, 2], true),
+            (vec![2, 1, 0], false),
+            (vec![0, 2, 1], false),
+            (vec![1, 2, 0, 1], false),
+        ] {
+            let mut game = visitor();
+            walks(&mut game, &order);
+            assert_eq!(opened(&game), plays, "{order:?}");
+            assert_eq!(played(&game.kept.umbra.organ, game.now) >= 0.0, plays);
+        }
+    }
+
+    #[test]
+    fn everybody_sees_which_are_right_and_it_forgets_in_the_end() {
+        let mut game = visitor();
+        let lit = |game: &Game| marks(&game.kept.umbra.organ, game.now).iter().filter(|mark| mark.kind == "moon").count();
+        walks(&mut game, &[0, 1]);
+        assert_eq!(lit(&game), 2);
+        assert!(felt(&game.kept.umbra, game.now).last().is_some_and(|since| *since < 0.0));
+        for _ in 0..950 {
+            game.now += 100.0;
+            game.breathe_all();
+        }
+        assert_eq!(lit(&game), 0);
+        walks(&mut game, &[2]);
+        assert!(!opened(&game) && marks(&game.kept.umbra.organ, game.now).iter().any(|mark| mark.kind == "sour"));
+    }
+}

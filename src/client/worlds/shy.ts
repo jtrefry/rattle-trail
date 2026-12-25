@@ -14,7 +14,7 @@ const NEAR=5.5, FAR=9.5;
 const HIDES=.5, DARES=2.6;
 
 /** Where each lamp is, as the camera sees it, and in `w` how much it is feared. */
-const lamps={value:Array.from({length:MOST},()=>new THREE.Vector4())};
+const lamps={value:Array.from({length:MOST},()=>new THREE.Vector4(0,0,0,0))};
 const known: { at: THREE.Vector3; much: number; lit: boolean }[]=[];
 
 /** Each frame: the lamps that burn now, the nearest ones first. */

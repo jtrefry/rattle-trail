@@ -37,3 +37,9 @@ Each is named after its world, such as `vesper-sand.webp`. Those that end in `-b
 | `vesper-sail-bump.webp` | `tools/surfaces/vesper.mjs`, from [LeafSet018](https://ambientcg.com/view?id=LeafSet018) (CC0) |
 | `vesper-sail-share.webp` | `tools/surfaces/vesper.mjs`, from [LeafSet018](https://ambientcg.com/view?id=LeafSet018) (CC0) |
 | `vesper-plants-cut.webp` | `tools/surfaces/vesper.mjs`, from [fern_02](https://polyhaven.com/a/fern_02), [anthurium_botany_01](https://polyhaven.com/a/anthurium_botany_01), [calathea_orbifolia_01](https://polyhaven.com/a/calathea_orbifolia_01), [wild_rooibos_bush](https://polyhaven.com/a/wild_rooibos_bush), [flower_heliophila](https://polyhaven.com/a/flower_heliophila), [grass_medium_02](https://polyhaven.com/a/grass_medium_02), [flower_stinkkruid](https://polyhaven.com/a/flower_stinkkruid) (CC0) |
+| `umbra-lamp-cut.webp` | `tools/surfaces/umbra.mjs`, from [LeafSet015](https://ambientcg.com/view?id=LeafSet015) (CC0) |
+| `umbra-moss.webp` | `tools/surfaces/umbra.mjs`, from [Moss003](https://ambientcg.com/view?id=Moss003) (CC0) |
+| `umbra-moss-bump.webp` | `tools/surfaces/umbra.mjs`, from [Moss003](https://ambientcg.com/view?id=Moss003) (CC0) |
+| `umbra-strands-cut.webp` | `tools/surfaces/umbra.mjs` |
+| `umbra-bark.webp` | `tools/surfaces/umbra.mjs`, from [pine_bark](https://polyhaven.com/a/pine_bark) (CC0) |
+| `umbra-bark-bump.webp` | `tools/surfaces/umbra.mjs`, from [pine_bark](https://polyhaven.com/a/pine_bark) (CC0) |

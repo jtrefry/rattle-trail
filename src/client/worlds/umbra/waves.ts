@@ -45,27 +45,30 @@ export const cry=(x: number,z: number,reach: number,loud: number,voice: Voice="n
 // ---- Surfaces that show a sound as it passes ----
 
 /** As many sounds as can be seen at once. */
-const MOST=5;
+export const WAVES=5;
 const PALE=new THREE.Color(0xa8d4ff);
 const seen={
   /** Where each sound is, as the camera sees it, and how far it has come. */
-  waveAt:{value:Array.from({length:MOST},()=>new THREE.Vector4())},
-  waveLoud:{value:new Array<number>(MOST).fill(0)},
+  waveAt:{value:Array.from({length:WAVES},()=>new THREE.Vector4())},
+  waveLoud:{value:new Array<number>(WAVES).fill(0)},
   waveTint:{value:PALE},
 };
 const SHOW=`
   float heardNow=0.;
-  for (int i=0;i<${MOST};i++) {
+  for (int i=0;i<${WAVES};i++) {
     float gone=distance(-vViewPosition,waveAt[i].xyz)-waveAt[i].w;
     // The ring itself, and behind it a glow that fades.
     heardNow+=waveLoud[i]*(exp(-abs(gone)*1.5)+.2*step(gone,0.)*exp(min(gone,0.)*.16));
   }
   totalEmissiveRadiance+=waveTint*(.12+diffuseColor.rgb)*heardNow*echo;`;
 
+/** For a vertex shader that must know, too: where each sound is, how far it has come, and how loud it is. */
+export const LISTENS=`uniform vec4 waveAt[${WAVES}];uniform float waveLoud[${WAVES}];\n`;
+
 /** Make any material answer. `echo` is how well. */
 export const echoes=(echo: number)=>(shader: THREE.WebGLProgramParametersWithUniforms)=>{
   Object.assign(shader.uniforms,seen,{echo:{value:echo}});
-  shader.fragmentShader=`uniform vec4 waveAt[${MOST}];uniform float waveLoud[${MOST}];uniform vec3 waveTint;uniform float echo;\n`
+  shader.fragmentShader=`uniform vec4 waveAt[${WAVES}];uniform float waveLoud[${WAVES}];uniform vec3 waveTint;uniform float echo;\n`
     +shader.fragmentShader.replace("#include <emissivemap_fragment>","#include <emissivemap_fragment>"+SHOW);
 };
 
@@ -152,7 +155,7 @@ function groundRing() {
 
 /** Everything that makes a sound here, and the light it gives. `also` is told of each one. */
 export function makeWaves({group,height,sound}: Stage,also: (cry: Cry) => void) {
-  const waves: Wave[]=Array.from({length:MOST},()=>{
+  const waves: Wave[]=Array.from({length:WAVES},()=>{
     const light=new THREE.PointLight(PALE,0,1,.35), ring=groundRing();
     group.add(light,ring);
     return {x:0,z:0,reach:1,loud:0,voice:"none",age:1,lasts:0,light,ring};
