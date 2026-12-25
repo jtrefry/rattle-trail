@@ -101,6 +101,8 @@ Nobody in the game ever mentions it.
 - **It never lies about danger,** and never gives a secret away.
 - **It is always there as plain text too,** for screen readers and anyone who finds it hard to read.
 
+*How it is built:* there are 24 notes that answer something a player did, all in one table, `ANSWERS` in `margins.rt`: what somebody has to do, how often, which page it goes to, and what it says. Each waits until the player has left that page and come back. A snake that has bitten you gets a page of its own, and at its third bite the note. A journal keeps the twelve snakes that bit most.
+
 Who is writing is a mystery the player can work out.
 
 ![Two pages of the journal. The star map shows Vesper close to its red star, with its light and dark halves. The snake page shows one snake, its own traits, the world it is on, and a wobbly note in the margin.](../images/maps/journal.svg)
@@ -159,9 +161,13 @@ For **each snake you own**, as well as each kind:
 - **Its own life story,** written from what it has really done: the worlds it has seen, hikers it has surprised, the best place it ever hid
 - One wobbly comment in the margin, always the same for that snake
 
+*How it is built:* the server writes down what a snake does as it happens, in a record beside the snake's own, and every line of the story is made from that. Nothing is made up: a snake that has not done much has a short story, and says so. The page can show it as it was on another world, in the heat and in the cold.
+
 ### First to find it
 
 The first player ever to understand a creature has their username on its page for everybody, if they agree to it.
+
+*How it is built:* the question stands on the page called Today, and is asked once. Nothing is shown until somebody says yes. Whoever says no is not asked again, and the page says only that somebody was first. A name can be taken off again on the creature's page, at any time.
 
 ## An example: Pacers
 

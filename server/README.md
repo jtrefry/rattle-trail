@@ -57,6 +57,7 @@ A release that is not healthy is replaced by the last one, which then writes to 
 
 - **A record's shape never changes.** An older server refuses a record with a field it does not know. Put a new thing in a record of its own.
 - **A profile is two records.** `legend:ACCOUNT` holds the fields of the first release, which drops any other. `journey:ACCOUNT` holds everything newer. Add a field to `Profile` in `legend.rt`, and it goes to the right one.
+- **Other things have a record of their own.** `story:SNAKE` is what a snake has done, `margins:ACCOUNT` is what somebody with a pencil has noticed about a player, and `firsts` is who was first to understand each creature. A server that does not know them leaves them alone.
 - **What this server cannot read, it keeps.** Unknown fields of a profile and unknown rows of a list are written back as they were. A whole record of another shape is put aside under `aside:KEY`.
 
 `tests/rollback.mjs OLD NEW` proves it with two real servers and the real `deploy/update.sh`, all in one folder on your machine: it goes forward, back, and forward, and compares everything.

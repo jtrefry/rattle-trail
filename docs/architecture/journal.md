@@ -99,6 +99,15 @@ Everything the journal says of a world is in its `pages.rt`, as one `Pages`. The
 
 **What a player is sent.** `GET /book` holds only what they have found. Of the rest it says that something is there, with its hint, and of a secret with no hint not even that. `a_new_player_is_sent_nothing_that_they_have_not_found` reads the whole answer, and looks in it for every word that should not be there yet.
 
+## Add a note in the margin
+
+Somebody writes in this book when nobody is looking. What they write answers something that the player did.
+
+1. Add a line to `ANSWERS` in `margins.rt`: an id that is never used again for anything else, the page it goes to, the cause, how often that has to happen, and the words. They are short, polite, in small letters, and right about snakes.
+2. Say the cause where the thing happens: `self.margin(key, "swept")`. Every deed, such as `bite` or `leave`, is a cause already.
+
+A note shows only to somebody who comes back to a page that they have read before, so nobody ever sees it being written. `test/margins.test.mjs` fails for a cause that no rule ever says. A leaf that wants notes gets them with `notes(page)` in `legend.ts`.
+
 ## Draw somebody
 
 ```ts
