@@ -16,7 +16,7 @@ import { finds } from "./finds.ts";
 import { bowl, ROCK, under } from "./bowl.ts";
 import { clear, keepSounds, shards } from "./glass.ts";
 import { cover, dusk, paint, plants, pondward, SHARDS } from "./land.ts";
-import { buildMoments, knot, KNOTS, mood, smallRoom, TALL, tube } from "./moments.ts";
+import { buildMoments, DOOR, knot, KNOTS, mood, smallRoom, TALL, tube } from "./moments.ts";
 import { barked, mossy, trunkBark } from "./moss.ts";
 import { buildOrgan, moonStone } from "./organ.ts";
 import { buildSong } from "./song.ts";
@@ -108,7 +108,7 @@ export const umbra: Painter={
     "great-moon":()=>faceWest(turnedBy(moonStone(2),Math.PI/2)),
     "moons-cross":()=>faceWest(turnedBy(moonsCross(),Math.PI/2)),
     pipe:()=>pipe(false),
-    "door-pipe":()=>pipe(true),
+    "door-pipe":()=>faceWest(turnedBy(pipe(true),DOOR.turn)),
     // The bowl draws these itself: see `bowl.ts`.
     rock:()=>new THREE.Group(),
     hollow:()=>new THREE.Group(),

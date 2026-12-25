@@ -167,8 +167,8 @@ function rain({group,height,phone}: Stage) {
 
 // ---- The last pipe ----
 
-/** The pipe that is a door. As in `umbra.rt`. */
-export const DOOR={x:X-198.2,z:6,wide:.86,open:.5,high:2.05};
+/** The pipe that is a door. As in `umbra.rt`. It has turned this far from east toward the vent of the great moon, so that whoever has just played looks in. */
+export const DOOR={x:X-198.2,z:6,wide:.86,open:.5,high:2.05,turn:.8};
 export const TALL=5;
 /** The wall of a pipe. In the one that is a door, a piece of it is loose, and hangs on a hinge. */
 export function tube(door: boolean,tall: number): { wall: THREE.BufferGeometry; loose: THREE.BufferGeometry } {
@@ -211,6 +211,8 @@ function door(stage: Stage) {
   const {group,height}=stage;
   const whole=new THREE.Group(), hinge=new THREE.Group();
   whole.position.set(DOOR.x,height(DOOR.x,DOOR.z),DOOR.z);
+  whole.rotation.y=DOOR.turn;
+  const east=Math.cos(DOOR.turn), north=Math.sin(DOOR.turn);
   // The piece that was cut out of the pipe. It swings on its north edge. East is a quarter turn from south.
   const edge=Math.PI/2+DOOR.open, px=(DOOR.wide+.03)*Math.sin(edge), pz=(DOOR.wide+.03)*Math.cos(edge), {loose}=tube(true,TALL);
   // A little larger than its hole, as a lid is, with an edge that catches the light.
@@ -219,13 +221,13 @@ function door(stage: Stage) {
   hinge.position.set(px,.02,pz);
   whole.add(hinge);
   // Light on the ground in front of it, and the breath that comes out.
-  const warm=shining(0xffb468,0), spill=put(whole,spilled((x,z)=>height(DOOR.x+x,DOOR.z+z)-whole.position.y+.05),warm);
+  const warm=shining(0xffb468,0), spill=put(whole,spilled((x,z)=>height(DOOR.x+x*east+z*north,DOOR.z-x*north+z*east)-whole.position.y+.05),warm);
   warm.vertexColors=true;
   const glow=new THREE.MeshBasicMaterial({color:0xffd9a0,fog:false,toneMapped:false}), lamp=put(whole,new THREE.SphereGeometry(.055,12,10),glow,-.42,1.62,.1);
   const mist=new THREE.SpriteMaterial({map:haze(),color:0xffe6c4,transparent:true,depthWrite:false}), puffs=Array.from({length:8},()=>{ const one=new THREE.Sprite(mist); whole.add(one); return one; });
   for (const one of [spill,lamp]) one.castShadow=one.receiveShadow=false;
   group.add(whole);
-  const cue=cues(), front={x:DOOR.x+1,z:DOOR.z};
+  const cue=cues(), front={x:DOOR.x+east,z:DOOR.z-north};
   // The Organ has asked, with the knock that everybody knows: see `organ.ts`. Everybody knows the answer, too.
   const ANSWER=[0,.36];
   return (now: Now)=>{
