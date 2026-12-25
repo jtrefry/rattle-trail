@@ -33,6 +33,9 @@ export const deer: Build=(_,{scene,ground})=>{
     if (!animal) return;
     const {x,z,heading,walks}=deerAt(trailTime()/1000), next=deerAt(trailTime()/1000+.5);
     animal.object.visible=now.away<now.camera.far && now.focus.x>0;
+    // Its fur and its eyes are fine work, and nobody sees them from over there.
+    const close=Math.hypot(now.focus.x-x,now.focus.z-z);
+    for (const part of animal.object.children) if (part.name==="shells") part.visible=close<20; else if (part.name.startsWith("eye")) part.visible=close<30;
     if (!animal.object.visible) { seen=false; return; }
     at.set(x,ground(x,z),z);
     if (!seen) { seen=true; animal.position.copy(at); }

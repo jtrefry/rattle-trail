@@ -15,7 +15,7 @@ import { openDen } from "./den.ts";
 import { rest } from "./setting.ts";
 import type { Build } from "./setting.ts";
 import { visitor } from "./visitor.ts";
-import { ball, mitten, RED, YARNS, yarn } from "./wool.ts";
+import { ball, mitten, RED, together, YARNS, yarn } from "./wool.ts";
 
 const HAND='"Segoe Print","Bradley Hand","Comic Sans MS",cursive';
 
@@ -84,13 +84,16 @@ export const chest: Build=()=>{
     for (const x of [-.17,.17]) { parts.box(parts.brass,x,0,DEEP/2+.012,.085,.012,.012); for (const s of [-.038,.038]) parts.box(parts.brass,x+s,0,DEEP/2+.004,.01,.014,.022); }
     parts.finish();
     one.position.y=y;
+    const mittens=new THREE.Group();
     if (filled) for (let i=0;i<19;i++) {
       // Right hands, every one of them.
       const pair=mitten(YARNS[Math.floor(speck(i,1)*YARNS.length)]!);
-      pair.position.set(-.27+.09*(i%7),-.075+.045*Math.floor(i/7)+.02*speck(i,2),-.09+.12*Math.floor(i/7)-.03*speck(i,3));
       pair.rotation.set(-.25*speck(i,4),(speck(i,5)-.5)*1.5+(i%3 ? 0 : Math.PI),.4*(speck(i,6)-.5));
-      one.add(pair);
+      // Set down by its middle, so that no tip goes through the front.
+      pair.position.set(0,0,-.07).applyEuler(pair.rotation).add(new THREE.Vector3(-.27+.09*(i%7),-.06+.045*Math.floor(i/7)+.02*speck(i,2),-.05+.05*Math.floor(i/7)-.02*speck(i,3)));
+      mittens.add(pair);
     }
+    one.add(together(mittens));
     object.add(one);
     return one;
   };
@@ -101,7 +104,7 @@ export const chest: Build=()=>{
   const over=mitten(RED);
   over.position.set(.12,.1,DEEP/2-.03);
   over.rotation.set(.75,.2,0);
-  top.add(over);
+  top.add(together(new THREE.Group().add(over)));
   return {object,reach:30,move(now) {
     const scene=playing(now,"drawer"), out=scene ? scene.through("open",1.1)*(.45+.55*scene.ending(1.5)) : 0;
     top.position.z=.045+Math.max(out*.27,now.known("drawer") ? .1 : 0);
@@ -176,14 +179,16 @@ export const nest: Build=(at,setting)=>{
   }
   litter.castShadow=litter.receiveShadow=true;
   object.add(litter);
+  const lining=new THREE.Group();
   for (let i=0;i<15;i++) {
     const inner=i>9, turn=inner ? i*2.1 : i/10*2*Math.PI, one=mitten(YARNS[(i*3)%YARNS.length]!,{tucked:true});
     const out=inner ? .1 : .27;
     one.position.set(out*Math.sin(turn),inner ? .055 : .045+.02*(i%2),out*Math.cos(turn));
     // They overlap like tiles, each one leaning on the rim.
     one.rotation.set(inner ? 0 : -.32,turn+(inner ? .6 : 0),0,"YXZ");
-    object.add(one);
+    lining.add(one);
   }
+  object.add(together(lining));
 
   // Two that were left on purpose, at the edge.
   const pair=[mitten(RED),mitten(RED,{left:true})], places=[new THREE.Vector3(.22,.02,.72),new THREE.Vector3(.52,.02,.56)];

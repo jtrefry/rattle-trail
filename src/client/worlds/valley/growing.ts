@@ -38,7 +38,7 @@ export const shingle: Build=(at,{forest,ground})=>{
   rings.computeVertexNormals();
   put(object,rings,standardSurface(forest.maps.dirt,{color:0xb9b2a6})).castShadow=false;
   // Flat, because the river made them.
-  const pebble=new THREE.IcosahedronGeometry(1,2), corners=pebble.attributes.position!;
+  const pebble=new THREE.IcosahedronGeometry(1,1), corners=pebble.attributes.position!;
   for (let i=0;i<corners.count;i++) { const x=corners.getX(i), z=corners.getZ(i), n=1+.09*Math.sin(3*x+z*2)+.05*Math.cos(4*z); corners.setXYZ(i,x*n,corners.getY(i)*.42,z*n*.8); }
   const smooth=mergeVertices(pebble.deleteAttribute("normal").deleteAttribute("uv"),1e-4), skin: number[]=[], body=smooth.attributes.position!;
   for (let i=0;i<body.count;i++) skin.push(.5+body.getX(i)*.42,.5+body.getZ(i)*.42+body.getY(i)*.3);
@@ -57,8 +57,7 @@ export const shingle: Build=(at,{forest,ground})=>{
     heap.setMatrixAt(i,place.matrix);
   };
   for (let i=0;i<count;i++) { lay(i,0); heap.setColorAt(i,shade.setHSL(speck(i,5)>.6 ? .58 : .06+.05*speck(i,5),.03+.2*speck(i,6)**2,.16+.5*speck(i,7)**1.6)); }
-  heap.castShadow=heap.receiveShadow=true;
-  heap.frustumCulled=false;
+  heap.receiveShadow=true;
   object.add(heap);
   // Worn right through, and smooth all the way round.
   const ring=put(object,loft(Array.from({length:41},(_,i): Ring=>{
@@ -101,13 +100,13 @@ export const halving: Build=(at,{sound})=>{
   };
   const halves=[blade(-1),blade(1)], green=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.62,side:THREE.DoubleSide,envMapIntensity:.6}), stalk=new THREE.MeshStandardMaterial({color:0x6c5a3b,roughness:.85});
   rest(object,.9);
-  const leaves=Array.from({length:11},(_,i)=>{
-    const leaf=new THREE.Group(), pair=halves.map(shape=>put(leaf,shape,green)), turn=i*2.39996, high=.12+.045*i, long=.3-.012*i;
+  const many=11, bush=halves.map(shape=>{ const half=new THREE.InstancedMesh(shape,green,many); half.castShadow=half.receiveShadow=true; half.frustumCulled=false; object.add(half); return half; }), spot=new THREE.Matrix4();
+  const leaves=Array.from({length:many},(_,i)=>{
+    const leaf=new THREE.Object3D(), turn=i*2.39996, high=.12+.045*i, long=.3-.012*i;
     leaf.position.set(.05*Math.sin(turn),high,.05*Math.cos(turn));
     leaf.rotation.set(.35-.09*i+.02,turn,0,"YXZ");
     leaf.scale.setScalar(long+.06);
-    object.add(leaf);
-    return {leaf,pair,lean:leaf.rotation.x};
+    return {leaf,lean:leaf.rotation.x};
   });
   put(object,loft([[0,.016],[.3,.012],[.62,.006]].map(([y,wide]): Ring=>({at:[.012*Math.sin(y!*9),y!,0],wide:wide!,high:wide!})),{up:[0,0,1],around:8}),stalk);
   // The one that is torn comes up to be looked at, base down, with its face to whoever looks.
@@ -117,16 +116,18 @@ export const halving: Build=(at,{sound})=>{
   const from=one.leaf.position.clone(), to=new THREE.Vector3(), way=new THREE.Vector3();
   let torn=false;
   return {object,move(now) {
-    leaves.forEach(({leaf,lean},i)=>{
-      leaf.rotation.x=lean+.03*Math.sin(now.time*1.1+i);
-      // The seam opens and closes a little, as if it had not made up its mind.
-      const gap=.015+.02*Math.max(0,Math.sin(now.time*.7+i*1.9));
-      leaves[i]!.pair[0]!.position.x=-gap; leaves[i]!.pair[1]!.position.x=gap;
-    });
     const scene=playing(now,"torn-leaf");
-    held.visible=scene!==null;
     // It grows another. Nobody has seen it do so.
     one.leaf.scale.setScalar(scene ? .001 : .28);
+    leaves.forEach(({leaf,lean},i)=>{
+      leaf.rotation.x=lean+.03*Math.sin(now.time*1.1+i);
+      leaf.updateMatrix();
+      // The seam opens and closes a little, as if it had not made up its mind.
+      const gap=.015+.02*Math.max(0,Math.sin(now.time*.7+i*1.9));
+      bush.forEach((half,side)=>half.setMatrixAt(i,spot.makeTranslation(side ? gap : -gap,0,0).premultiply(leaf.matrix)));
+    });
+    for (const half of bush) half.instanceMatrix.needsUpdate=true;
+    held.visible=scene!==null;
     if (!scene) { torn=false; return; }
     const up=scene.through("tear",.9), tear=THREE.MathUtils.clamp((scene.since("tear")-.8)/1.2,0,1), gone=Math.max(0,scene.since("halves")), kept=1-scene.ending(1.1);
     way.set(now.camera.position.x-at.x,0,now.camera.position.z-at.z);

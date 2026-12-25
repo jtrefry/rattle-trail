@@ -92,8 +92,8 @@ function instruments() {
 
 /** Five small seats that are always there, with a card. Somebody sweeps. */
 function seats({forest,ground}: Setting,at: THREE.Vector3) {
-  const object=new THREE.Group(), {maps}=forest, bark=standardSurface(maps.bark,{color:0xb99573,bumpScale:.12}), cut=sawnPine(0xdcb283), rock=standardSurface(maps.rock,{color:0xa7a08f,bumpScale:.05});
-  const place=(one: THREE.Object3D,x: number,z: number,lift=0)=>{ one.position.set(x-at.x,ground(x,z)-at.y+lift,z-at.z); object.add(one); return one; };
+  const fixed=new THREE.Group(), {maps}=forest, bark=standardSurface(maps.bark,{color:0xb99573,bumpScale:.12}), cut=sawnPine(0xdcb283), rock=standardSurface(maps.rock,{color:0xa7a08f,bumpScale:.05});
+  const place=(one: THREE.Object3D,x: number,z: number,lift=0)=>{ one.position.set(x-at.x,ground(x,z)-at.y+lift,z-at.z); fixed.add(one); return one; };
   for (const {name,seat: [x,z],high} of BAND) {
     if (!high) continue;
     const one=new THREE.Group();
@@ -123,7 +123,6 @@ function seats({forest,ground}: Setting,at: THREE.Vector3) {
     pebbles.setMatrixAt(i,one.matrix);
   }
   pebbles.castShadow=pebbles.receiveShadow=true;
-  object.add(pebbles);
   // They pull the grass out of it, so that everybody can see the drum.
   const blade=new THREE.Matrix4(), none=new THREE.Matrix4().makeScale(0,0,0);
   for (const tuft of forest.surface.getObjectByName("grass")?.children ?? []) {
@@ -160,7 +159,7 @@ function seats({forest,ground}: Setting,at: THREE.Vector3) {
   put(mouth,mound,standardSurface(maps.ground,{color:0xb9b48c,bumpScale:.1}));
   rest(mouth,1,.8,.01).position.z=.25;
   place(mouth,45.82,37.02).rotation.y=Math.PI/2;
-  return object;
+  return weld(fixed).add(pebbles);
 }
 
 export const concertGround: Build=(place,setting)=>{

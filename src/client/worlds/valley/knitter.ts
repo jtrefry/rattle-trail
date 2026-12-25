@@ -22,7 +22,7 @@ import { carvedStaff } from "./staff.ts";
 import { beginner, softDot } from "./setting.ts";
 import type { Build, Now, Setting } from "./setting.ts";
 import { visitor } from "./visitor.ts";
-import { ball, cloth, CREAM, mitten, patterned, RED, wool, YARNS } from "./wool.ts";
+import { ball, cloth, CREAM, mitten, patterned, RED, together, wool, YARNS } from "./wool.ts";
 
 const V=THREE.Vector3;
 /** Where she sits, and how high her seat is. She faces the stair. */
@@ -146,28 +146,33 @@ function room({forest,ground}: Setting,at: THREE.Vector3) {
     one.rotation.y=Math.PI+(left ? .12 : -.12);
     shelf.add(one);
   }
-  for (let i=0;i<7;i++) { const yarnBall=ball(YARNS[(i*3+1)%YARNS.length]!,.05+.018*speck(i,2)); yarnBall.position.set(west+.42+i*.31,i%2 ? .085 : .475,south-.15+.03*speck(i,4)); shelf.add(yarnBall); }
-  here.add(shelf);
+  for (let i=0;i<7;i++) { const yarnBall=ball(YARNS[(i*3+1)%YARNS.length]!,.05+.018*speck(i,2),{far:true}); yarnBall.position.set(west+.42+i*.31,i%2 ? .085 : .475,south-.15+.03*speck(i,4)); shelf.add(yarnBall); }
+  const kept=together(shelf);
+  // The sun does not come in this far.
+  for (const one of kept.children) one.castShadow=false;
+  here.add(kept);
   // A stove no larger than it has to be, with a kettle on it.
-  const iron=new THREE.MeshStandardMaterial({color:0x2c2b2a,metalness:.55,roughness:.55}), stove=new THREE.Group(), glow=new THREE.MeshBasicMaterial({color:0xff8a35,toneMapped:false});
-  stove.position.set(east-.36,FLOOR,south-.45);
-  put(stove,loft([[.08,.17],[.1,.19],[.42,.19],[.45,.2],[.47,.17]].map(([y,wide]): Ring=>({at:[0,y!,0],wide:wide!,high:wide!})),{up:[0,0,1],around:24}),iron);
-  put(stove,loft([[.47,.045],[1.25,.045]].map(([y,wide]): Ring=>({at:[0,y!,.09],wide:wide!,high:wide!})),{up:[0,0,1],around:12}),iron);
-  for (const x of [-1,1]) for (const z of [-1,1]) put(stove,new THREE.CylinderGeometry(.014,.01,.1,6),iron,x*.11,.05,z*.11);
-  put(stove,new THREE.PlaneGeometry(.15,.09),glow,-.196,.27,0).rotation.y=-Math.PI/2;
-  for (let i=-2;i<=2;i++) put(stove,new THREE.BoxGeometry(.012,.11,.01),iron,-.2,.27,i*.034);
+  const iron=new THREE.MeshStandardMaterial({color:0x2c2b2a,metalness:.55,roughness:.55}), parts=new THREE.Group(), glow=new THREE.MeshBasicMaterial({color:0xff8a35,toneMapped:false});
+  put(parts,loft([[.08,.17],[.1,.19],[.42,.19],[.45,.2],[.47,.17]].map(([y,wide]): Ring=>({at:[0,y!,0],wide:wide!,high:wide!})),{up:[0,0,1],around:24}),iron);
+  put(parts,loft([[.47,.045],[1.25,.045]].map(([y,wide]): Ring=>({at:[0,y!,.09],wide:wide!,high:wide!})),{up:[0,0,1],around:12}),iron);
+  for (const x of [-1,1]) for (const z of [-1,1]) put(parts,new THREE.CylinderGeometry(.014,.01,.1,6),iron,x*.11,.05,z*.11);
+  put(parts,new THREE.PlaneGeometry(.15,.09),glow,-.196,.27,0).rotation.y=-Math.PI/2;
+  for (let i=-2;i<=2;i++) put(parts,new THREE.BoxGeometry(.012,.11,.01),iron,-.2,.27,i*.034);
   const kettle=new THREE.MeshStandardMaterial({color:0x9c5a37,metalness:.7,roughness:.35});
-  put(stove,loft([[.475,.07],[.49,.083],[.54,.078],[.575,.05],[.585,.02],[.6,.012]].map(([y,wide]): Ring=>({at:[0,y!,-.05],wide:wide!,high:wide!})),{up:[0,0,1]}),kettle);
-  put(stove,cord([new V(-.07,.51,-.05),new V(-.11,.54,-.05),new V(-.13,.575,-.05)],.011),kettle);
-  put(stove,new THREE.TorusGeometry(.06,.006,6,18,Math.PI),iron,0,.575,-.05);
+  put(parts,loft([[.475,.07],[.49,.083],[.54,.078],[.575,.05],[.585,.02],[.6,.012]].map(([y,wide]): Ring=>({at:[0,y!,-.05],wide:wide!,high:wide!})),{up:[0,0,1]}),kettle);
+  put(parts,cord([new V(-.07,.51,-.05),new V(-.11,.54,-.05),new V(-.13,.575,-.05)],.011),kettle);
+  put(parts,new THREE.TorusGeometry(.06,.006,6,18,Math.PI),iron,0,.575,-.05);
+  const stove=weld(parts);
+  stove.position.set(east-.36,FLOOR,south-.45);
   here.add(stove);
   // A lantern, on an arm that somebody nailed to the corner post.
-  const lantern=new THREE.Group(), brass=matte(0xb8893e,{metalness:.75,roughness:.35});
+  const lamp=new THREE.Group(), brass=matte(0xb8893e,{metalness:.75,roughness:.35});
+  put(lamp,new THREE.CylinderGeometry(.05,.055,.03,18),brass,0,-.11,0);
+  put(lamp,new THREE.CylinderGeometry(.03,.052,.035,18),brass,0,.05,0);
+  put(lamp,new THREE.CylinderGeometry(.036,.036,.13,18),new THREE.MeshBasicMaterial({color:0xffd58c,toneMapped:false}),0,-.03,0);
+  put(lamp,new THREE.TorusGeometry(.034,.004,6,20),iron,0,.098,0);
+  const lantern=weld(lamp);
   lantern.position.set(west+.34,FLOOR+1.02,north+.34);
-  put(lantern,new THREE.CylinderGeometry(.05,.055,.03,18),brass,0,-.11,0);
-  put(lantern,new THREE.CylinderGeometry(.03,.052,.035,18),brass,0,.05,0);
-  put(lantern,new THREE.CylinderGeometry(.036,.036,.13,18),new THREE.MeshBasicMaterial({color:0xffd58c,toneMapped:false}),0,-.03,0);
-  put(lantern,new THREE.TorusGeometry(.034,.004,6,20),iron,0,.098,0);
   here.add(lantern);
   const arm=new V(west+.09,FLOOR+1.22,north+.08), hook=new V(lantern.position.x,FLOOR+1.2,lantern.position.z);
   put(here,cord([arm,arm.clone().lerp(hook,.5).add(new V(0,.018,0)),hook.clone().addScaledVector(hook.clone().sub(arm).normalize(),.05)],.017,{steps:8,around:8}),old);
@@ -189,8 +194,8 @@ function chair() {
   put(turned,loft([[-.25,.03],[-.12,.05],[0,.056],[.12,.05],[.25,.03]].map(([x,high]): Ring=>({at:[x!,1.06,-.335],wide:.012,high:high!,square:1.6}))),wood);
   box(wood,0,.4,0,.5,.03,.46);
   parts.finish();
-  object.add(weld(turned));
-  return object;
+  object.add(turned);
+  return weld(object);
 }
 
 /** Cream, brown, and tan: a diamondback, as well as wool can say it. The end has black and white bands. */
@@ -256,7 +261,7 @@ function herself(setting: Setting) {
     put(glasses,cord([new V(s*.051,eyes+.002,front-.003),new V(s*.068,eyes+.004,front-.04),new V(s*.072,eyes-.004,front-.1)],.0016),wire);
   }
   put(glasses,cord([new V(-.01,eyes+.004,front+.001),new V(0,eyes+.009,front+.004),new V(.01,eyes+.004,front+.001)],.0017),wire);
-  wear(head,glasses);
+  wear(head,weld(glasses));
   // A bun, with a spare needle through it.
   const bun=new THREE.Group(), hair=new THREE.MeshStandardMaterial({color:0xe8e2d6,roughness:.75});
   for (let i=0;i<4;i++) put(bun,new THREE.TorusGeometry(.028-.005*i,.0145,8,22),hair,0,0,-.006*i).rotation.z=i;
@@ -264,9 +269,10 @@ function herself(setting: Setting) {
   const spare=put(bun,new THREE.CylinderGeometry(.0028,.0028,.19,6),matte(0xc9ccd0,{metalness:.8,roughness:.25}),0,0,-.012);
   spare.rotation.z=1;
   put(bun,new THREE.SphereGeometry(.008,10,8),matte(RED),-.079,.051,-.012);
-  bun.position.set(0,face.y+.15,face.z-.085);
-  bun.rotation.x=.5;
-  wear(head,bun);
+  const knot=weld(bun);
+  knot.position.set(0,face.y+.15,face.z-.085);
+  knot.rotation.x=.5;
+  wear(head,knot);
   // Her skirt, over her knees.
   const skirt=new THREE.Mesh(loft([[-.12,.46,.15,.1],[0,.47,.185,.115],[.16,.47,.2,.1],[.3,.465,.205,.09],[.42,.44,.205,.085],[.5,.36,.205,.075],[.53,.24,.21,.075],[.545,.11,.215,.08]].map(([z,y,wide,deep]): Ring=>({at:[0,y!,z!],wide:wide!,high:deep!,square:1.5})),{around:32,open:true}),cloth(0x4b4a58));
   skirt.castShadow=skirt.receiveShadow=true;

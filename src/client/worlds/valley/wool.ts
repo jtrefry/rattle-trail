@@ -7,7 +7,7 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { cord, loft, mirrored } from "../loft.ts";
 import type { Ring } from "../loft.ts";
 import { speck } from "../painter.ts";
-import { put } from "../props.ts";
+import { matte, put, weld } from "../props.ts";
 
 export const RED=0xb0322b, CREAM=0xeadfc6;
 /** The yarns she has used, red first. */
@@ -63,6 +63,20 @@ export function patterned(): THREE.MeshStandardMaterial {
   return one;
 }
 
+/** Many small things of wool that never move apart, as one piece. The colors go from the wool into the shapes. */
+export function together(many: THREE.Object3D): THREE.Group {
+  many.traverse(node=>{
+    const mesh=node as THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>, {material}=mesh;
+    if (!mesh.isMesh || wools.get(material.color.getHex())!==material) return;
+    const shape=mesh.geometry.clone(), shades=new Float32Array(3*shape.attributes.position!.count);
+    for (let i=0;i<shades.length;i+=3) material.color.toArray(shades,i);
+    shape.setAttribute("color",new THREE.BufferAttribute(shades,3));
+    mesh.geometry=shape;
+    mesh.material=patterned();
+  });
+  return weld(many);
+}
+
 /** The bag of a mitten from the wrist to the tip, `z` away from the wearer. */
 const HAND: [z: number, wide: number, high: number][]=[[0,.036,.017],[.025,.044,.021],[.055,.05,.023],[.09,.05,.022],[.12,.045,.02],[.143,.034,.016],[.155,.019,.01],[.159,.004,.003]];
 const THUMB: [x: number, z: number, wide: number][]=[[.026,.02,.017],[.048,.036,.0175],[.063,.056,.017],[.07,.073,.013],[.073,.082,.005]];
@@ -100,17 +114,17 @@ export function yarn(points: THREE.Vector3[],color=RED,thick=.0075): THREE.Mesh 
   return line;
 }
 
-/** A ball of yarn: thread wound round and round, each time a little to the side. */
-export function ball(color: number,radius: number): THREE.Mesh {
+/** A ball of yarn: thread wound round and round, each time a little to the side. One on a shelf at the back needs less thread. */
+export function ball(color: number,radius: number,{far=false}={}): THREE.Mesh {
   const turns=17, steps=turns*22, points: THREE.Vector3[]=[], way=new THREE.Vector3();
   for (let i=0;i<=steps;i++) {
     const t=i/steps*turns*2*Math.PI, lean=Math.floor(i/steps*4)*.9;
     way.set(Math.cos(t),Math.sin(t)*.94,Math.sin(t)*.34).applyAxisAngle(THREE.Object3D.DEFAULT_UP,t/turns*3.1+lean).applyAxisAngle(new THREE.Vector3(0,0,1),lean*1.3);
     points.push(way.clone().normalize().multiplyScalar(radius*(.94+.06*Math.sin(t*3.7))));
   }
-  const wound=cord(points,radius*.105,{steps:steps*2,around:5}), core=new THREE.IcosahedronGeometry(radius*.93,3);
+  const wound=cord(points,radius*.105,far ? {steps,around:4} : {steps:steps*2,around:5}), core=new THREE.IcosahedronGeometry(radius*.93,3);
   core.setIndex(Array.from({length:core.attributes.position!.count},(_,i)=>i));
-  const mesh=new THREE.Mesh(mergeGeometries([wound,core]),new THREE.MeshStandardMaterial({color,roughness:1,envMapIntensity:.3}));
+  const mesh=new THREE.Mesh(mergeGeometries([wound,core]),matte(color,{roughness:1}));
   mesh.castShadow=mesh.receiveShadow=true;
   return mesh;
 }
