@@ -229,7 +229,8 @@ export function stepIn(actor: Goer,seat: Seat | null,ground: (x: number,z: numbe
   going.drawn.copy(goal).addScaledVector(going.from,share);
   const {x,z}=going.drawn, high=actor.up=Math.max(0,going.drawn.y);
   position.set(x,ground(x,z)+high,z);
-  going.hang=approach(going.hang,hangs ? 1-share : 0,dt,.25);
+  // Nobody stands on the air: as soon as the feet are off the ground, they hang.
+  going.hang=approach(going.hang,hangs ? Math.max(1-share,Math.min(1,high/1.2)) : 0,dt,.25);
   going.sink=approach(going.sink,!seat && high>.9 ? 1 : 0,dt,.18);
   going.slung=approach(going.slung,going.hang>.15 || going.sink>.15 ? 1 : 0,dt,.12);
   going.lean=approach(going.lean,seat?.lean ?? 0,dt,.4);

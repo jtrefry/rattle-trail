@@ -8,6 +8,7 @@ import * as THREE from "three";
 import { api } from "./api.ts";
 import type { Along, Realm, There, View, You } from "./api.ts";
 import { makeCompany, makeStroll } from "./company.ts";
+import { partCreature } from "./part.ts";
 import type { Seat } from "./company.ts";
 import { makeFlame } from "./flame.ts";
 import { PAINTERS } from "./worlds/index.ts";
@@ -181,6 +182,7 @@ function buildWorld(realm: Realm,painter: Painter,lights: Lights,sound: Sound,st
   const creatures=realm.creatures.map(id=>{
     const creature: Creature=painter.creatures?.[id]?.() ?? {object:new THREE.Group()};
     group.add(creature.object);
+    partCreature(creature.object);
     return {creature,stroll:makeStroll()};
   });
   const company=makeCompany(realm.rides,creatures.map(one=>one.creature),group);
