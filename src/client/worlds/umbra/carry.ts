@@ -128,7 +128,7 @@ export function carryVoices(stage: Stage) {
       if (!voice) return;
       const {from,to,age,after,how}=voice, out=age/after;
       if (how==="whisper") {
-        once(voice,"a",()=>{ if (!voice.waited) breathe(stage,voice,.09*close(from.x,from.z,14)); });
+        once(voice,"a",()=>{ if (close(from.x,from.z,14)+close(to.x,to.z,12)>0) stage.sound.hush(after+2); if (!voice.waited) breathe(stage,voice,.09*close(from.x,from.z,14)); });
         // It gathers in one dish, right in front of whoever said it, and then goes, over their head, into the other.
         const share=voice.waited ? 1 : Math.min(1,Math.max(0,age-GATHERS)/(after-GATHERS)), deep=Math.sign(to.x-from.x)*DISH;
         const x=from.x-deep+(to.x-from.x+2*deep)*share, z=from.z+(to.z-from.z)*share;
@@ -147,7 +147,8 @@ export function carryVoices(stage: Stage) {
       // An echo goes to the wall, and is back when `after` has gone. The late one only comes back.
       const late=voice.words.endsWith("?"), far=late ? Math.max(0,1-out) : 1-Math.abs(1-2*Math.min(1,out));
       voice.at??=new THREE.Vector3(WALL.x,height(WALL.x,WALL.z)+WALL.up,WALL.z-4);
-      if (!late) once(voice,"a",()=>speak(stage,voice,.1*close(from.x,from.z,60)));
+      // Whoever shouts would like to hear what comes of it.
+      once(voice,"a",()=>{ if (close(from.x,from.z,60)>0) stage.sound.hush(after+2); if (!late) speak(stage,voice,.1*close(from.x,from.z,60)); });
       if (late || out>=.5) once(voice,"b",()=>{ cry(WALL.x,WALL.z-3,34,late ? .7 : 1,"echo"); speak(stage,voice,.018); });
       if (out>=1) once(voice,"c",()=>{ speak(stage,voice,late ? .07 : .05,.94); cry(from.x,from.z,14,.5,"echo"); });
       const x=from.x+(WALL.x-from.x)*far, z=from.z+(WALL.z-from.z)*far, back=late || out>.5;
