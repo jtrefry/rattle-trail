@@ -4,8 +4,8 @@
 // Who sits for the drawings in the journal. Each is the game's own model.
 // Somebody who lives on a world is called `WORLD-MODEL`, by the name that
 // `Life::model` uses in the server's `book.rt`. The others are `find-ID`,
-// `gear-ITEM-LOOK`, `pet-ID`, and
-// `form-STONE` for the six patterns of the valley.
+// `gear-ITEM-LOOK`, `pet-ID`, `vial-TONIC`, `medicine-ID`, `cover-SECTION`,
+// and `form-STONE` for the six patterns of the valley.
 import * as THREE from "three";
 import type { Pose } from "../../src/client/book/ink.ts";
 import { eyes } from "../../src/client/book/sit.ts";
@@ -18,14 +18,17 @@ import { FINISHES } from "../../src/client/worlds/finishes.ts";
 import { FAR_COMPANIONS, PAINTERS } from "../../src/client/worlds/index.ts";
 import type { Now, Painter, Source } from "../../src/client/worlds/painter.ts";
 import { sleeper } from "../../src/client/worlds/hall/sleeper.ts";
-import { speck } from "../../src/client/worlds/painter.ts";
 import { season } from "../../src/client/worlds/thaw/seasons.ts";
 import { limb, matte, put } from "../../src/client/worlds/props.ts";
 import { pine } from "./pine.ts";
 import { giant, glider, snake } from "./snakes.ts";
 import { findModel, FIND_IDS } from "../../src/client/finds.ts";
+import { inHand } from "../../src/client/dressings.ts";
 import { lying } from "../../src/client/gear/alone.ts";
+import { CLEAR, VIALS } from "../../src/client/gear/vials.ts";
+import { vial } from "../../src/client/sips.ts";
 import { mouse as deerMouse } from "../../src/client/worlds/valley/bodies.ts";
+import { mitten } from "../../src/client/worlds/valley/wool.ts";
 import { createAnimal } from "procedural-animals";
 import type { Animal } from "procedural-animals";
 
@@ -169,16 +172,25 @@ const POSED: Record<string, (painter: Painter) => Sitter | Promise<Sitter>>={
     for (let i=0;i<3;i++) put(object,new THREE.BoxGeometry(.018,.018,.01),matte(0xffa04a),-.36+.045*i,-.031,.312);
     return {object,eye:new THREE.Vector3(.35,.75,1).normalize(),reach:1.5};
   },
-  /** Clear enough to see how much old air is in it. */
+  /** Clear enough to see how much old air is in it, and how it lies in strings. */
   "thaw/source"(painter) {
-    const {object}=source(painter.source!()), bubble=matte(0xffffff);
-    for (const part of object.children) if (part instanceof THREE.InstancedMesh) part.visible=false;
-    object.traverse(part=>{ if (part instanceof THREE.Mesh && part.visible) part.material=matte(0xffffff,{vertexColors:true,transparent:true,opacity:.45,roughness:.3}); });
-    for (let i=0;i<34;i++) {
-      const up=speck(i,4), out=.5*Math.sqrt(speck(i,5))*(1-.45*up);
-      put(object,new THREE.SphereGeometry(.022+.035*speck(i,1),12,8),bubble,out*Math.sin(i*2.4),.12+1.05*up,out*Math.cos(i*2.4));
+    const {object}=source(painter.source!()), ice=matte(0xb4d8ea,{transparent:true,opacity:.55,roughness:.2}), silver=matte(0xffffff,{emissive:0x9fb8c4,emissiveIntensity:.5});
+    let air: THREE.InstancedMesh | undefined;
+    object.traverse(part=>{
+      if (part instanceof THREE.InstancedMesh) { part.visible=false; air=part; }
+      // One sees through the near side of it, and paper has no far side.
+      else if (part instanceof THREE.Mesh && part.visible) { part.visible=part.material.side!==THREE.BackSide; part.material=ice; }
+    });
+    const place=new THREE.Matrix4();
+    for (let i=0;i<air!.count;i++) {
+      air!.getMatrixAt(i,place);
+      // Those that would be on their way out have not set off.
+      if (place.getMaxScaleOnAxis()>.5) continue;
+      const one=put(object,new THREE.SphereGeometry(1.35,14,10),silver);
+      place.decompose(one.position,one.quaternion,one.scale);
+      one.scale.y*=.6;
     }
-    return {object,inner:.6};
+    return {object,inner:.8};
   },
   /** Its thread is much longer. */
   "vesper/kite"(painter) {
@@ -267,14 +279,63 @@ function pet(id: string): Sitter | null {
   return one ? {object:one.group} : null;
 }
 
+/** A few things on a table together. Each is made as large as it says, and stands where it says. */
+function together(...things: [one: THREE.Object3D, large: number, x: number, z: number, turn: number][]) {
+  const all=new THREE.Group(), box=new THREE.Box3(), size=new THREE.Vector3();
+  for (const [one,large,x,z,turn] of things) {
+    const stand=new THREE.Group();
+    stand.add(one);
+    stand.rotation.y=turn;
+    box.setFromObject(stand).getSize(size);
+    stand.scale.setScalar(large/Math.max(size.x,size.y,size.z));
+    const {min,max}=box.setFromObject(stand);
+    stand.position.set(x-(min.x+max.x)/2,-min.y,z-(min.z+max.z)/2);
+    all.add(stand);
+  }
+  return all;
+}
+/** A sheet of paper with a few lines on it, pinned to a board. */
+function notice() {
+  const one=new THREE.Group(), ink=matte(0x3a3028), wood=matte(0x9a7046);
+  put(one,new THREE.BoxGeometry(.62,.8,.03),wood,0,.4,0);
+  put(one,new THREE.BoxGeometry(.46,.6,.012),matte(0xf6efdc),0,.4,.022);
+  put(one,new THREE.SphereGeometry(.018,12,8),matte(0xb8382c),0,.67,.035);
+  for (let i=0;i<6;i++) put(one,new THREE.BoxGeometry(i ? .34-.05*(i%3) : .22,i ? .014 : .034,.006),ink,i ? -.025*(i%3) : 0,.6-.075*i,.03);
+  one.rotation.x=-.12;
+  return one;
+}
+const COVERS: Record<string, () => THREE.Object3D>={
+  camp:()=>together([lying("satchel",""),1,0,0,0],[lying("lamp",""),.62,.62,.34,0],[lying("canteen",""),.46,-.55,.42,.3],[lying("rope",""),.5,.12,.66,0]),
+  // The first of them begins with a notice about a red mitten.
+  stories:()=>together([lying("lamp",""),1,-.25,0,0],[notice(),1.05,.55,-.1,-.2],[mitten(undefined,{left:true}),.66,.2,.55,.3]),
+};
+
 /** Whatever lies on a table to be drawn is seen a little from above. */
 const LYING=new THREE.Vector3(-.35,.32,1).normalize();
 const THINGS: Record<string, (id: string) => Sitter | null | Promise<Sitter>>={
   pet,
   find:id=>FIND_IDS.includes(id) ? {object:findModel(id),eye:LYING} : null,
+  cover:id=>COVERS[id] ? {object:COVERS[id](),eye:LYING} : null,
   form(id) {
     const {palette,pattern}=leadFor(id)!;
     return snake({palette,pattern,markSeed:7*Number(id.slice(-1))});
+  },
+  /** With the stopper and the cord that it has on a belt, and with glass that ink can hold on to. */
+  vial(id) {
+    const object=vial(VIALS[id] ?? CLEAR), brass=matte(0xd0a660,{roughness:.4}), cord=matte(0xc9ae7c), glass=matte(0xd6e8ea,{transparent:true,opacity:.5,roughness:.2});
+    const [liquid,...round]=object.children as THREE.Mesh[];
+    for (const part of round) part.material=glass;
+    if (id==="empty") liquid!.removeFromParent();
+    put(object,new THREE.CylinderGeometry(.0125,.0105,.014,16),brass,0,.066,0);
+    put(object,new THREE.TorusGeometry(.0125,.0028,8,20),brass,0,.06,0).rotation.x=Math.PI/2;
+    put(object,limb([[0,.072,0],[.012,.094,0],[.004,.112,.004],[-.011,.1,.004],[-.004,.073,0]],.0024,.0024,6),cord);
+    return {object,eye:new THREE.Vector3(.2,.16,1).normalize()};
+  },
+  /** From above, where a hand would not see that a tin has an inside. */
+  medicine(id) {
+    const object=inHand(id);
+    object.traverse(part=>{ if (part instanceof THREE.Mesh) for (const material of [part.material].flat()) material.side=THREE.DoubleSide; });
+    return {object,eye:new THREE.Vector3(.35,.75,1).normalize()};
   },
   gear(id) {
     const [,item,look]=/^([a-z]+)-(.*)$/.exec(id)!;

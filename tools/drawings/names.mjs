@@ -17,6 +17,11 @@ export const LIVES=WORLDS.flatMap(world=>[...read(`worlds/${world}/pages.rt`).ma
   .filter(([,id])=>!waiting.has(world+"/"+id)).map(([,,model])=>`${world}-${model}`));
 export const GEAR=[...PLAIN.map(item=>`gear-${item}-plain`),
   ...[...read("wear.rt").matchAll(/^    (?:sold|found)\("([\w-]+)", "(\w+)"/gm)].map(([,look,item])=>`gear-${item}-${look}`)];
+/** What is brewed on a stove, and the glass before there is anything in it. */
+export const BREWS=["vial-empty",...[...read("pack.rt").matchAll(/id: "(\w+)",\s+name: "[^"]+",\s+world: "\w+",\s+effect:/g)].map(([,id])=>"vial-"+id),
+  ...[...read("health.rt").split("fn medicine(")[1].split("fn ")[0].matchAll(/=> "(\w+)"/g)].map(([,id])=>"medicine-"+id)];
+/** What a section opens with, when it is not about anybody. */
+export const COVERS=["cover-camp","cover-stories"];
 /** The six patterns of the valley, by their stones. */
 export const FORMS=GUIDE.map(({id})=>"form-"+id);
 /** Those that are real animals, all the way through. */

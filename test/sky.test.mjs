@@ -3,7 +3,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { along, hourOf, places, ringAt, shaded, wait, whereIs } from "../src/client/book/sky.ts";
+import { along, hourOf, places, ringAt, shaded, wait, warmth, whereIs } from "../src/client/book/sky.ts";
+import { landOf } from "../src/client/book/planets.ts";
 
 const read=path=>readFileSync(new URL("../server/src/game/"+path,import.meta.url),"utf8");
 const page=world=>read("worlds/"+world+"/pages.rt"), WORLDS=["valley","vesper","plume","thaw","umbra","hither","yon","hall"];
@@ -64,6 +65,28 @@ test("a neighbor can hide the sun, and only a close one",()=>{
   // The middle of the dark, by the words on Umbra's own page.
   assert.ok(hidden("umbra",.6,"early") && !hidden("umbra",.1,"early"));
   for (let clock=0;clock<40;clock+=.37) assert.ok(!hidden("valley",clock,"sun") && !hidden("vesper",clock,"old-red"));
+});
+
+test("the ice of Thaw goes when the page of Thaw says so",()=>{
+  const thaw=system("thaw").find(body=>body.id==="thaw"), minute=name=>Number(read("worlds/thaw.rt").match(new RegExp(`const ${name}: f64 = ([\\d.]+)`))[1])/minute.year;
+  minute.year=1;
+  minute.year=minute("YEAR");
+  assert.equal(warmth(thaw,minute("BREAK")/2),0,"deep winter");
+  assert.ok(warmth(thaw,minute("BREAK")-.06)<.35 && warmth(thaw,minute("BREAK")+.09)>.7,"it breaks within a few minutes");
+  assert.equal(warmth(thaw,thaw.nearest),1,"high summer");
+  assert.ok(warmth(thaw,minute("FREEZE")+.02)<.45,"and freezes again");
+});
+
+test("every planet and moon has a look of its own",()=>{
+  const seen=new Map();
+  for (const world of ["valley","vesper","plume","thaw","umbra","hither"]) for (const body of system(world)) if (body.size && body.shape!=="sun") {
+    const land=landOf({...body,light:"plain",dark:"plain"}), look=JSON.stringify(land);
+    assert.notEqual(land.low,"plain",body.name+" is only a ball: give it a line in LANDS");
+    assert.ok(!seen.has(look),body.name+" looks just like "+seen.get(look));
+    seen.set(look,body.name);
+  }
+  // On this one page it matters a great deal.
+  assert.ok(landOf({id:"saturn"}).rings,"everybody can draw it");
 });
 
 test("the hour is said, and how long until the next",()=>{

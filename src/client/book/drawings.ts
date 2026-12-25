@@ -5,6 +5,9 @@
 // somebody turns to them.
 import { make } from "../dom.ts";
 
+/** One of these, and another one tomorrow. */
+export const ofTheDay=<Thing>(things: Thing[]): Thing | undefined=>things[Math.floor(Date.now()/86400000)%things.length];
+
 /** One drawing, by its name in public/drawings. Until it is here, a pencil line looks for it. */
 export function drawing(name: string,wide: number,high: number): HTMLImageElement {
   const picture=make("img","drawing waiting");

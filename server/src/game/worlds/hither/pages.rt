@@ -28,6 +28,8 @@ pub static PAGES: Pages = Pages {
     hours: &[
         (0.0, "The suns are coming up. The day shift is stretching."),
         (0.15, "It is the middle of the day here, and the middle of the night on Yon."),
+        (0.22, "It is noon, and dark. Yon stands in front of both suns, with a red edge all the way round."),
+        (0.28, "It is the middle of the day again, as if nothing had happened."),
         (0.35, "It is afternoon. Watch your shadows come together."),
         (0.5, "The suns are going down. There is a rattle from every stone, as the shift changes."),
         (0.6, "It is night, and Yon is lit up like a window. The gardens are breathing."),

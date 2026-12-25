@@ -13,7 +13,7 @@ import type { Point, Thing } from "./things.ts";
 /** The two colors in each vial. */
 export const VIALS: Record<string, [number, number]>={dusk:[0xff8a2a,0x8a5cff],feather:[0x8dffb4,0xd8ffe4],frost:[0xe8f6ff,0x7fc4ff],eclipse:[0xffe9b8,0xffb347],twin:[0xff5fa2,0x35e0e8]};
 /** The last one is as clear as water, and just as exciting. */
-const CLEAR: [number, number]=[0xf2f6f4,0xdfe9e6];
+export const CLEAR: [number, number]=[0xf2f6f4,0xdfe9e6];
 /** Where each hangs, from straight ahead, and to the left in degrees. The middle is for the buckle. */
 const ROUND=[62,41,21,-21,-41,-62];
 const SIZE=.03;

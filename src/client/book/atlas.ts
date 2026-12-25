@@ -10,9 +10,11 @@ import { button, make } from "../dom.ts";
 import { wobbly } from "../handwriting.ts";
 import { within } from "../names.ts";
 import type { Leaf, SectionId } from "./leaf.ts";
-import { folk, lifeLeaves, lifeTally, portrait } from "./lives.ts";
+import { drawing } from "./drawings.ts";
+import { folk, lifeCover, lifeLeaves, portrait } from "./lives.ts";
 import type { Shown } from "./lives.ts";
 import { sign } from "./marks.ts";
+import { callPainter } from "./paint.ts";
 import { hourOf } from "./sky.ts";
 import { chart, globe, starMap } from "./stars.ts";
 import type { StarMap } from "./stars.ts";
@@ -44,6 +46,9 @@ export function setupAtlas(tools: Tools) {
   const once=(leaves: (worlds: Planet[]) => Leaf[])=>()=>known ? leaves(known.worlds) : [];
   const link=(text: string,section: SectionId,leaf: string)=>button(text,()=>book.open(section,leaf));
 
+  /** A world as it looks just now, beside its name. */
+  const small=(at: Planet)=>at.system.length ? globe(at,()=>clock(at),64) : sign("worlds");
+
   // ---- The star map ----
 
   const lines=(at: Planet)=>[["The sky",at.sky],["The air",at.air],["The danger",at.danger]].filter(([,text])=>text).map(([name,text])=>
@@ -73,14 +78,18 @@ export function setupAtlas(tools: Tools) {
   function starLeaf(at: Planet): Leaf {
     const middle=at.system.find(body=>body.shape==="sun")!;
     return {id:at.id,title:at.name,about:(at.home ? "Home. " : at.visited ? "You have been. " : "Not yet. ")+"Its sun is "+within(middle.name)+".",
-      stamp:()=>globe(at,()=>clock(at),64),
+      stamp:()=>small(at),
       plate:()=>mapOf(at).map.nodes,
       words() {
         const {map,told}=mapOf(at);
         const bodies=at.system.filter(body=>body.size).map(body=>{
-          const row=button("",()=>map.look(told.id===body.id ? "" : body.id));
+          const row=button("",()=>{
+            map.look(told.id===body.id ? "" : body.id);
+            // On a phone the map is further up the page.
+            (map.nodes[0] as HTMLElement).scrollIntoView({block:"nearest"});
+          });
           row.dataset.body=body.id;
-          row.append(make("strong","",body.name),make("span","",body.id===at.id ? at.line : body.line ?? ""));
+          row.append(make("strong","",body.name),make("span","",body.id===at.id ? at.line : body.line ?? planet(body.id)?.line ?? ""));
           return make("li","","",row);
         });
         told.hear=id=>{
@@ -127,7 +136,7 @@ export function setupAtlas(tools: Tools) {
     const {full}=at, middle=at.system.find(body=>body.shape==="sun"), others=at.system.filter(body=>body.id!==at.id && body.size && body.shape!=="sun");
     const hour=at.system.length ? hourOf(at,clock(at)) : null;
     return {id:at.id,title:at.name,about:at.home ? "Home" : full ? plural(full.places.length,"place")+" found, "+(full.unseen ? full.unseen+" to go" : "and that is all of them") : "You have not been",
-      stamp:()=>at.system.length ? globe(at,()=>clock(at),64) : sign("worlds"),
+      stamp:()=>small(at),
       note:[...(full?.wobble ? [full.wobble] : []),...notes(at.id).values()],
       plate:()=>[...(at.system.length ? [globe(at,()=>clock(at),340)] : [portrait(at.id,{model:"snake-rack",step:full ? 3 : 0,kind:"creature"},380,300)]),
         make("p","lead","",new Text(at.line)),...(hour ? [make("p","hour","Now: "+hour.says[0]!.toLowerCase()+hour.says.slice(1))] : []),
@@ -150,15 +159,22 @@ export function setupAtlas(tools: Tools) {
     };
   }
   book.add("worlds",()=>known ? [...known.worlds.map(worldLeaf),
-    ...(known.more ? [{id:"beyond",title:"Somewhere else",about:"There is another way through",blank:true,words:()=>[make("p","missing","There is more than this. A vial opens the way. The pages about vials say what goes in.")]}] : [])] : []);
+    ...(known.more ? [{id:"beyond",title:"Somewhere else",about:"There is another way through",blank:true,words:()=>[make("p","missing","There is more than this. A vial opens the way. The pages about vials say what goes in.")]}] : [])] : [],
+  ()=>{
+    const last=known?.worlds.findLast(at=>at.visited && at.system.length);
+    return last ? {picture:()=>globe(last,()=>clock(last),340)} : {};
+  });
 
-  book.add("stories",once(storyLeaves));
-  book.add("life",once(worlds=>lifeLeaves(tools,worlds,known!.more)),()=>({tally:lifeTally(known?.worlds ?? [])}));
+  book.add("stories",once(worlds=>storyLeaves(worlds,small)),()=>({picture:()=>drawing("cover-stories",560,490)}));
+  book.add("life",once(worlds=>lifeLeaves(tools,worlds,known!.more)),()=>lifeCover(known?.worlds ?? []));
 
   return {
     /** The worlds that somebody has reached. */
     reached:()=>known?.worlds.filter(at=>at.visited) ?? [],
-    ask:()=>ask().catch(()=>{}),
+    ask() {
+      if (book.isOpen) callPainter();
+      return ask().catch(()=>{});
+    },
     /**
      * Open the star map at a world, with the way there in hand. Returns whether
      * there is a map of it. The stones know first who may go where, so the

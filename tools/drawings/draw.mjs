@@ -17,7 +17,7 @@ import {fileURLToPath} from "node:url";
 import {build} from "esbuild";
 import {ourSnake} from "../../build.mjs";
 import {from,openPage,serve} from "../chrome.mjs";
-import {FORMS,GEAR,LIVES} from "./names.mjs";
+import {BREWS,COVERS,FORMS,GEAR,LIVES} from "./names.mjs";
 
 const here=path=>fileURLToPath(new URL(path,import.meta.url));
 const OUT=here("../../public/drawings"), BOOK=here("drawn.json");
@@ -25,7 +25,8 @@ const OUT=here("../../public/drawings"), BOOK=here("drawn.json");
 const LARGE=[640,560,.62], SMALL=[240,204,.7], THING=[216,216,.72];
 const files=name=>LIVES.includes(name)
   ? [1,2,3].flatMap(hand=>[[`${name}-${hand}`,hand,LARGE],[`${name}-${hand}-small`,hand,SMALL]])
-  : [[name,3,name.startsWith("pet-") ? LARGE : name.startsWith("form-") ? SMALL : THING]];
+  // Glass with nothing in it yet is a sketch.
+  : [[name,name==="vial-empty" ? 1 : 3,/^(pet|vial|medicine|cover)-/.test(name) ? LARGE : name.startsWith("form-") ? SMALL : THING]];
 
 const drawn=existsSync(BOOK) ? JSON.parse(readFileSync(BOOK,"utf8")) : {}, wanted=process.argv.slice(2);
 const {outputFiles:[code]}=await build({entryPoints:[here("studio.ts")],bundle:true,write:false,format:"iife",logLevel:"warning",plugins:[ourSnake]});
@@ -34,7 +35,7 @@ const page=await openPage(site.url);
 while (!await page.run("Boolean(globalThis.studio)")) await new Promise(done=>setTimeout(done,100));
 
 mkdirSync(OUT,{recursive:true});
-const everybody=[...LIVES,...await page.run("studio.SMALL"),...GEAR,...FORMS];
+const everybody=[...LIVES,...await page.run("studio.SMALL"),...GEAR,...BREWS,...COVERS,...FORMS];
 let made=0, bytes=0;
 for (const name of everybody.filter(name=>!wanted.length || wanted.some(one=>one==="all" || name.startsWith(one)))) {
   const measured=await page.run(`studio.invite(${JSON.stringify(name)})`);

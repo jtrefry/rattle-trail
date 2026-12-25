@@ -12,9 +12,9 @@ const policy=globalThis.trustedTypes?.createPolicy("rattle-animal",{createScript
   if (url===ANIMALS || url===own()) return url;
   throw new Error("not one of our workers: "+url);
 }});
-const start=(url: string)=>new Worker(policy ? policy.createScriptURL(url) : url);
+const start=(url: string,name: string)=>new Worker(policy ? policy.createScriptURL(url) : url,{name});
 
 /** One that builds animals. */
-export const animalWorker=()=>start(ANIMALS);
-/** One that draws for the journal: see `start.ts`. */
-export const journalWorker=()=>start(own());
+export const animalWorker=()=>start(ANIMALS,"animals");
+/** One that draws snakes or planets for the journal: see `start.ts`. */
+export const journalWorker=(what: "snakes" | "planets")=>start(own(),what);

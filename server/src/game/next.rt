@@ -106,12 +106,12 @@ pub fn next(reader: &Reader) -> Next {
         .unwrap_or(Next::Finished)
 }
 
-/// What to say after the next step, to somebody who has been to the end and
+/// What to say below the next step, to somebody who has been to the end and
 /// has not taken a new hiker anywhere yet. Nothing else says that they can.
 pub fn also(profile: &Profile, far: bool) -> &'static str {
     let guided = profile.tally.get("guide").copied().unwrap_or(0.0) >= 1.0;
     if far && !guided && has_finished(|name| profile.known.iter().any(|known| known == name)) {
-        " You have been to the end, so you can be a guide now. Stand at the ring in the valley with somebody new, and they can tie on to you."
+        "You have been to the end, so you can be a guide now. Stand at the ring in the valley with somebody new, and they can tie on to you."
     } else {
         ""
     }

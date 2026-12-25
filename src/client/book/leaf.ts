@@ -53,6 +53,9 @@ export interface Leaf {
 
 /** What is on a contents page besides the contents. */
 export interface Cover {
+  /** What its left page shows in place of the sign on its tab: something that this player has, or knows. */
+  picture?: () => Node | undefined;
+  /** The whole left page. */
   plate?: Node[];
   note?: string[];
   /** How far a player has come with this section, in a few words. */

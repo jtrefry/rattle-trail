@@ -35,6 +35,8 @@ pub static PAGES: Pages = Pages {
         (0.35, "It is late in the night. The post is on its way back."),
         (0.5, "The suns are coming up. The night shift is going home, and is not saying good morning."),
         (0.6, "It is day, and gold, and hot on the Mirror."),
+        (0.72, "It is noon, and dark. Hither stands in front of both suns, and has not noticed."),
+        (0.78, "It is day again, and the Mirror is hot."),
     ],
     story: ("Pen Pals", "What happens if you introduce them?"),
     wobble: "they started it. we have it in writing. it is on the back of theirs",

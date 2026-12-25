@@ -6,8 +6,8 @@
 import type { Being, Need, Planet, PlanetPage } from "../api.ts";
 import { button, make } from "../dom.ts";
 import { inOrOn, within } from "../names.ts";
-import { drawing } from "./drawings.ts";
-import type { Book, Leaf } from "./leaf.ts";
+import { drawing, ofTheDay } from "./drawings.ts";
+import type { Book, Cover, Leaf } from "./leaf.ts";
 import { outline } from "./marks.ts";
 import { plural, share } from "./words.ts";
 
@@ -110,8 +110,9 @@ export function lifeLeaves(tools: Shown,worlds: Planet[],more: boolean): Leaf[] 
     ...regularLeaf(worlds,more)];
 }
 
-/** How many have been met, of all whom there are to meet so far. */
-export function lifeTally(worlds: Planet[]) {
-  const lives=worlds.flatMap(at=>at.full?.lives ?? []);
-  return lives.length ? `You have met ${share(lives.filter(being=>being.step).length,lives.length)}.` : "";
+/** What the section opens with: somebody that this player knows well, and how many they have met of all whom there are to meet so far. */
+export function lifeCover(worlds: Planet[]): Cover {
+  const all=worlds.flatMap(at=>(at.full?.lives ?? []).map(being=>({at,being}))), met=all.filter(({being})=>being.step), best=Math.max(...met.map(({being})=>being.step));
+  const today=ofTheDay(met.filter(({being})=>being.step===best && being.kind!=="snake" && being.id!==REGULAR));
+  return {picture:()=>today && portrait(today.at.id,today.being,560,480),tally:all.length ? `You have met ${share(met.length,all.length)}.` : ""};
 }

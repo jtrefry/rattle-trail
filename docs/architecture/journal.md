@@ -31,6 +31,8 @@ flowchart LR
 | `src/client/book/stories.ts` | The stories, with gaps for the missing pieces |
 | `src/client/book/sky.ts` | Where every sun, planet, and moon is at a moment, and what hour it is there |
 | `src/client/book/orrery.ts`, `stars.ts` | The star map: how it is drawn, and how it is held |
+| `src/client/book/planets.ts` | What every sun, planet, and moon looks like: its seas, its ice, its clouds |
+| `src/client/book/brush.ts`, `paint.ts` | The shader that paints them, and the worker that holds the brush |
 | `tools/drawings/`, `public/drawings/` | The drawings, and the script that makes them from the game's own models |
 | `src/client/book/drawings.ts` | Shows them, one by one, as somebody turns to them |
 | `src/client/book/plate.ts`, `easel.ts` | A player's own snakes, drawn in a worker while somebody turns them |
@@ -75,7 +77,7 @@ book.add("snakes",()=>owned.map(snake=>({
 
 What the frame does for every leaf:
 
-- **The contents of the section,** as soon as it has more than one leaf. A third argument to `add` puts something beside them: the star map has a chart of every sun there.
+- **The contents of the section,** as soon as it has more than one leaf. A third argument to `add` says what is beside them: a `picture` of something that this player has or knows, or a whole `plate`, such as the chart of every sun.
 - **Turning.** The corners, the left and right arrows, a swipe, and 1 to 9 for the sections. Up, down, Page Up, and Page Down read on, first the left sheet and then the right. J or Escape closes it. A drawing that wants the arrows for itself has `data-keys` on it, and keeps swipes too.
 - **Focus.** With a key or a link it goes to the heading. With the corner buttons it stays, and the new page is read aloud.
 - **`book.refresh()`** draws the open leaf again after news, with the same button in hand and the same line at the top.
@@ -136,7 +138,7 @@ node tools/drawings/draw.mjs vesper-     # everybody on Vesper
 
 Everybody in the book is drawn before anybody opens it, from the model that walks about in the world. The script opens the models in a browser, and draws each three times: in pencil, in ink, and in watercolor. The files go to `public/drawings/`, about 20 KB for a large one. Look at them, and commit them with your model.
 
-The names come from the server's own pages, so a new `Life` needs nothing but the command. Then the page says:
+The names come from the server's own pages, so a new `Life` or a new tonic needs nothing but the command. `names.mjs` has all of them, `sitters.ts` says who sits, and a still life such as `cover-camp` opens a section that is not about anybody. Then the page says:
 
 ```ts
 drawing("vesper-pacer-3",560,480);
@@ -149,7 +151,23 @@ It returns an image at once, and a pencil line looks for the drawing until it is
 - **Every snake shows its head, its eyes, and its rattle.** `sit.ts` sees to that.
 - **On white.** The page prints a drawing on its own paper, with `mix-blend-mode`.
 
-A player's own snake has a face of its own, so nobody can draw it in advance. `easel.ts` does it in a worker, which takes a few seconds, and then draws it again as often as somebody turns it. The worker runs the same `game.js` as the page: `start.ts` says which half of it.
+A player's own snake has a face of its own, so nobody can draw it in advance. `easel.ts` does it in a worker, which takes a few seconds, and then draws it again as often as somebody turns it. The worker runs the same `game.js` as the page: `start.ts` says which part of it.
+
+## Paint a planet
+
+A planet on the star map is not a picture. A shader paints it, so it is as sharp from close by as from far away, its light side is where its sun is, and it turns with its own clock. What it looks like is one line in `LANDS`, in `planets.ts`:
+
+```ts
+mars:{kind:"rock",low:"#9a4a32",high:"#dc8b5c",ice:"#f6efe6",cold:.13,craters:.4,cracks:.25},
+```
+
+`kind` is `rock`, `cloud`, `giant`, `alive`, or `sun`, and the comments in `Land` say what the rest does. A body without a line is plain rock, or bands, in the two colors that its world gives it. `own` is for what only one of them has: the real coasts of Earth, the burned and the frozen side of Vesper, the one great summer of Thaw, and what glows on Umbra when its sun is gone.
+
+A line must be true to the page of its world. If the page says that it is always raining there, there are clouds.
+
+The brush is in a worker (`brush-worker.ts`), which is called as soon as somebody opens the book. So a slow phone may wait for a planet, but the map never does. Until the picture comes, there is a plain ball with a light side and a dark side. `orrery.ts` asks for a new one when a body has turned by half a dot, one at a time, and the one that somebody looks at first.
+
+On the map itself, three rules keep it readable. A path runs behind everybody except the body that it goes round. A name keeps off every body and every other name, and a thin line leads to it if it had to go far. Whoever large stands in front of what somebody looks at is only a dashed line.
 
 ## At a stone ring
 

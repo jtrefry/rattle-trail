@@ -10,7 +10,7 @@ import type { Legend, Snake, SnakeStory } from "../api.ts";
 import { button, make } from "../dom.ts";
 import { wobbly } from "../handwriting.ts";
 import { inOrOn } from "../names.ts";
-import { drawing } from "./drawings.ts";
+import { drawing, ofTheDay } from "./drawings.ts";
 import { outline } from "./marks.ts";
 import { pictureOf, snakeFacts, snakeName, words } from "../profile.ts";
 import { KINDS } from "./kinds.ts";
@@ -42,6 +42,7 @@ const FACTS: [title: string, text: string, notes: string[]][] = [
 
 /** Whose drawing is of one in particular, since there is only one. */
 const GROWN: Partial<Record<string, string>> = {"plume-old":"giant"};
+const drawnAs = ({world,finish}: Kind) => `${world}-${GROWN[finish] ?? finish}`;
 
 const date = (at: number) => new Date(at).toLocaleDateString("en-US",{day:"numeric",month:"long",year:"numeric"});
 const times = (count: number) => count===1 ? "once" : count===2 ? "twice" : count+" times";
@@ -71,7 +72,11 @@ export function addSnakes(book: Book,{owned,data,worlds,notes,patterns}: Known) 
       // A note that answers none of this still has its say.
       return [...facts,...[...answers.keys()].flatMap(take)];
     },
-  },patterns()]);
+  },patterns()],()=>{
+    const met=ofTheDay(KINDS.filter(({finish})=>data()?.kinds.includes(finish)));
+    // Everybody has heard of the one in the valley, and somebody has made a sketch of it.
+    return {picture:()=>drawing(met ? drawnAs(met)+"-3" : "valley-diamondback-2",560,490)};
+  });
 
   // ---- One for each that a player owns ----
 
@@ -152,12 +157,13 @@ export function addSnakes(book: Book,{owned,data,worlds,notes,patterns}: Known) 
       words:()=>[make("p","missing","There are tracks. Go and see whose.")],
     });
   });
-  function native({finish,world,name,began,became,rattle,cost,note}: Kind): Leaf {
+  function native(kind: Kind): Leaf {
+    const {finish,world,name,began,became,rattle,cost,note}=kind;
     const home=worlds().find(({id})=>id===world)!.name;
     return {
       id:"kind-"+finish, title:name, group:"On other worlds", about:"Lives on "+home, note,
-      stamp:()=>drawing(`${world}-${GROWN[finish] ?? finish}-3-small`,132,108),
-      plate:()=>portrait(`${world}-${GROWN[finish] ?? finish}-3`,"Each has its own pattern under this, as everywhere."),
+      stamp:()=>drawing(drawnAs(kind)+"-3-small",132,108),
+      plate:()=>portrait(drawnAs(kind)+"-3","Each has its own pattern under this, as everywhere."),
       words:()=>([["It began as",began],["What it became",became],["What the rattle is for",rattle],["What it cannot do",cost]] as const)
         .flatMap(([title,text])=>[make("h4","",title),make("p","",text)]),
     };

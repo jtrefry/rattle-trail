@@ -63,11 +63,22 @@ export function ringAt(body: Body,at: Map<string, Point>,clock: number): number 
   return part(toward(middle)-.25+(hour<light ? .5*hour/light : .5+.5*(hour-light)/(1-light)));
 }
 
-/** Whether a neighbor stands between a body and a sun. The map draws everything far too large, so only close neighbors count. */
+/**
+ * On a stretched path, a year has one summer, for the whole world at once: how
+ * much of it there is, from 0 to 1. The ice holds for a long time, and then it
+ * goes all at once.
+ */
+export function warmth(body: Body,clock: number): number {
+  if (!body.stretch) return 0;
+  const [,away]=whereIs(body,clock), near=(1+body.stretch-away/body.away)/(2*body.stretch);
+  return Math.max(0,Math.min(1,4*near-1.29));
+}
+
+/** Whether a neighbor stands between a body and a sun. The map draws everything far too large, so only close neighbors count, and only for a world that lives by them. */
 export function shaded(body: Body,sun: Body,system: Body[],at: Map<string, Point>): boolean {
   const me=at.get(body.id)!, light=at.get(sun.id)!, dx=light.x-me.x, dz=light.z-me.z, far=Math.hypot(dx,dz);
   const middle=system.find(one=>one.id===body.around);
-  if (!middle || middle.shape==="sun") return false;
+  if (!middle || middle.shape==="sun" || body.locked==null) return false;
   return system.some(other=>{
     if (other===body || !other.size || (other!==middle && other.around!==body.around)) return false;
     const {x,z}=at.get(other.id)!, ahead=((x-me.x)*dx+(z-me.z)*dz)/far;

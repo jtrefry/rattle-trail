@@ -273,7 +273,7 @@ export function setupLegend({audio,book,atlas,turns,playing}: Tools) {
     next() {
       const [section,leaf]=(data.nextPage ?? "").split("/"), open=data.contracts.filter(task=>task.world===here && task.count<task.need);
       const page=sections().find(({id})=>id===section), show=page ? ()=>book.open(page.id,leaf ?? "") : section==="map" && playing() ? ()=>{ book.close(); $("map-btn").click(); } : null;
-      return [make("h4","","Next"),make("div","next","",make("p","",data.next),...(show ? [button(section==="map" ? "Show me on the map" : "Show me",show)] : [])),...pages.now(),
+      return [make("h4","","Next"),make("div","next","",make("p","",data.next),...(show ? [button(section==="map" ? "Show me on the map" : "Show me",show)] : [])),...(data.also ? [make("p","also",data.also)] : []),...pages.now(),
         ...(data.omen.now && here==="valley" ? [make("p","",`Happening in the valley now: ${data.omen.now}.`)] : []),
         make("h4","","Today's requests"),
         ...(open.length ? [make("ul","notes","",...open.slice(0,4).map(task=>make("li","","",new Text(task.text+" "),make("b","",share(count(task.count),count(task.need))))))] : [make("p","","All answered. The board is grateful, in its way.")]),
@@ -373,15 +373,16 @@ export function setupLegend({audio,book,atlas,turns,playing}: Tools) {
   book.add("today",once(()=>[{id:"next",title:"Today",plate:pages.next,words:pages.today}]));
   setupTreasures({book,notes,data:()=>data,call:pet=>{ act("pet",pet); }});
   book.add("stories",once(()=>curtainLeaves(data.curtain)));
+  const picture=(name: string)=>()=>drawing(name,108,108);
   book.add("camp",once(()=>[
-    {id:"pack",title:"Pack",about:data.pack.used+" of "+data.pack.slots+" slots",note:[...notes("pack").values()],words:pages.pack},
-    {id:"versions",title:"Nicer versions",about:"Of everything you carry",words:()=>versions(data,act)},
-    {id:"requests",title:"Requests",about:asking().filter(task=>task.count<task.need).length+" to answer",words:pages.contracts},
-    {id:"crafts",title:"Crafts",about:data.points>0 ? data.points+" to spend" : "One for each rank",words:pages.craft},
-    {id:"feats",title:"Feats",about:"What you do again and again",words:pages.feats},
-    {id:"ranks",title:"Ranks",about:data.title+", rank "+data.rank,words:pages.legends},
-    ...(data.longest?.length ? [{id:"longest",title:"Longest time out",about:"On two tanks, and home again",plate:()=>longestRules(data.longest!),words:()=>longestBoards(data.longest!)}] : []),
-  ]));
+    {id:"pack",stamp:picture("gear-satchel-plain"),title:"Pack",about:data.pack.used+" of "+data.pack.slots+" slots",note:[...notes("pack").values()],words:pages.pack},
+    {id:"versions",stamp:picture("gear-canteen-canteen-enamel"),title:"Nicer versions",about:"Of everything you carry",words:()=>versions(data,act)},
+    {id:"requests",stamp:picture("gear-lamp-plain"),title:"Requests",about:asking().filter(task=>task.count<task.need).length+" to answer",words:pages.contracts},
+    {id:"crafts",stamp:picture("gear-rope-plain"),title:"Crafts",about:data.points>0 ? data.points+" to spend" : "One for each rank",words:pages.craft},
+    {id:"feats",stamp:picture("gear-canteen-plain"),title:"Feats",about:"What you do again and again",words:pages.feats},
+    {id:"ranks",stamp:picture("gear-coat-plain"),title:"Ranks",about:data.title+", rank "+data.rank,words:pages.legends},
+    ...(data.longest?.length ? [{id:"longest",stamp:picture("gear-tank-plain"),title:"Longest time out",about:"On two tanks, and home again",plate:()=>longestRules(data.longest!),words:()=>longestBoards(data.longest!)}] : []),
+  ]),()=>({picture:()=>drawing("cover-camp",560,490)}));
   async function open(section?: SectionId,leaf?: string) {
     opening=true;
     book.open(section,leaf);

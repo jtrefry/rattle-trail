@@ -1609,6 +1609,15 @@ function drawView(world: ReturnType<typeof createWorld>,you: You) {
   if (you.finished) showResult(you,world);
 }
 
+/** How large the window was when the world was drawn behind an open journal, or nothing while there is none. */
+let behind = "";
+/** Nobody looks at the world behind an open journal, so it stands still there, and the pages have all the time. */
+function covered(you: You) {
+  const size = book.isOpen && !you.finished ? `${innerWidth} ${innerHeight}` : "", drawn = size === behind;
+  behind = size;
+  return size !== "" && drawn;
+}
+
 function frame() {
   if (!running) return;
   if (!you?.look && !you?.snake) {
@@ -1677,6 +1686,6 @@ function frame() {
     }
   }
   if (you?.role) say(you);
-  if (world && you?.role) drawView(world,you);
+  if (world && you?.role && !covered(you)) drawView(world,you);
   frameId = requestAnimationFrame(frame);
 }

@@ -8,7 +8,7 @@ import { button, make, setText } from "../dom.ts";
 import { within } from "../names.ts";
 import { orrery } from "./orrery.ts";
 import type { Hold } from "./orrery.ts";
-import { hourOf, places, ringAt, wait } from "./sky.ts";
+import { hourOf, part, places, ringAt, wait } from "./sky.ts";
 
 const TAU=2*Math.PI;
 const still=matchMedia("(prefers-reduced-motion:reduce)");
@@ -30,7 +30,7 @@ export function globe(planet: Planet,clock: () => number,size: number): HTMLCanv
   const canvas=make("canvas","globe"), body=planet.system.find(one=>one.id===planet.id)!, time=clock(), at=places(planet.system,time);
   const here=at.get(planet.id)!, sun=at.get(planet.system.find(one=>one.shape==="sun")!.id)!, light=Math.atan2(here.z-sun.z,sun.x-here.x)/TAU;
   canvas.setAttribute("aria-hidden","true");
-  orrery(planet,canvas,{yaw:toward(light,-.85),tilt:.32,x:here.x,z:here.z,half:body.size*1.12}).draw({time,looking:planet.id,alone:true},size,size);
+  orrery(planet,canvas,{yaw:toward(light,-.85),tilt:.32,x:here.x,z:here.z,half:body.size*1.12},size+"/").draw({time,looking:planet.id,alone:true},size,size);
   return canvas;
 }
 
@@ -44,7 +44,7 @@ export function starMap(planet: Planet,clock: () => number,told: (id: string) =>
   canvas.setAttribute("aria-label",`Star map: ${middle.name}, and all that goes round it. Arrow keys turn it. Plus moves in on ${within(planet.name)}, and minus moves out.`);
 
   let looking="", ahead=0, winding=0, frame=0, last=0, drawn=0, hands=0;
-  const now: Hold={yaw:.5,tilt:.95,x:0,z:0,half:0}, {draw,reach,at:spotAt}=orrery(planet,canvas,now), whole=now.half=reach("");
+  const now: Hold={yaw:.5,tilt:.95,x:0,z:0,half:0}, {draw,reach,at:spotAt}=orrery(planet,canvas,now,"map/"), whole=now.half=reach("");
   const to: Hold={...now}, sizes=new Map(system.map(({id,size})=>[id,size]));
   const time=()=>clock()+ahead;
 
@@ -57,7 +57,7 @@ export function starMap(planet: Planet,clock: () => number,told: (id: string) =>
   }
   function tick(stamp: number) {
     frame=requestAnimationFrame(tick);
-    const dt=Math.min(.05,(stamp-last)/1000);
+    const dt=Math.min(.25,(stamp-last)/1000);
     last=stamp;
     if (winding) wind(dt);
     aim();
@@ -74,12 +74,14 @@ export function starMap(planet: Planet,clock: () => number,told: (id: string) =>
 
   function look(id: string) {
     looking=id;
+    // Up close it is the hour that counts, and not which year it is.
+    if (ahead>long()) ahead=part(ahead);
     to.half=id ? reach(id) : whole;
     if (id) {
-      // Turn the ring to where it can be seen, and the light a little to one side.
-      const at=places(system,time()), body=system.find(one=>one.id===id)!, facing=ringAt(body,at,time());
-      if (facing!=null) {
-        const want=toward(facing,.55);
+      // Turn the ring to where it can be seen, or else its light side, with the sun a little to one side.
+      const at=places(system,time()), body=system.find(one=>one.id===id)!, here=at.get(id)!, sun=at.get(middle.id)!;
+      const facing=ringAt(body,at,time()), want=facing!=null ? toward(facing,.55) : toward(Math.atan2(here.z-sun.z,sun.x-here.x)/TAU,-.85);
+      if (body.shape!=="sun") {
         to.yaw=now.yaw+Math.atan2(Math.sin(want-now.yaw),Math.cos(want-now.yaw));
       }
       to.tilt=.4;
@@ -147,12 +149,11 @@ export function starMap(planet: Planet,clock: () => number,told: (id: string) =>
 
   const hour=make("p","hour"), slider=make("input");
   slider.type="range"; slider.min="0"; slider.max="1"; slider.step="0.01"; slider.value="0";
-  slider.setAttribute("aria-label","Look ahead through "+(me?.day ? "the day" : "the year"));
   const go=button("",()=>{ winding=winding || ahead ? 0 : 1; if (!winding) ahead=0; });
-  slider.oninput=()=>{ winding=0; ahead=Number(slider.value); };
+  slider.oninput=()=>{ winding=0; ahead=Number(slider.value)*long(); };
 
   /** One turn of what is looked at: a day up close, and a year from far away. */
-  const long=()=>looking || !me?.turns ? 1 : Math.max(1,1/me.turns);
+  const long=()=>looking || !me?.turns ? 1 : Math.max(1,1/me.turns), turn=()=>looking && me?.day ? "day" : "year";
   let waited=0;
   function wind(dt: number) {
     if (still.matches) {
@@ -166,8 +167,10 @@ export function starMap(planet: Planet,clock: () => number,told: (id: string) =>
   }
   function say() {
     const {year}=planet, at=hourOf(planet,time());
-    setText(go,winding || ahead ? "Back to now" : `Let a ${!looking && me?.day ? "year" : me?.day ? "day" : "year"} go by`);
-    if (document.activeElement!==slider || winding || !ahead) slider.value=String(Math.min(1,ahead));
+    setText(go,winding || ahead ? "Back to now" : `Let a ${turn()} go by`);
+    // It stands where the time is, also in a year of a thousand days.
+    if (document.activeElement!==slider || winding || !ahead) slider.value=String(Math.min(1,ahead/long()));
+    slider.setAttribute("aria-label",`Look ahead through the ${turn()}`);
     const when=ahead ? "In "+wait(ahead*year)+": " : "Now: ";
     const words=at && (!winding || long()===1) ? when+at.says[0]!.toLowerCase()+at.says.slice(1)+(!ahead && at.next ? ` In ${wait(at.next.wait)}: ${at.next.says[0]!.toLowerCase()+at.next.says.slice(1)}` : "") : ahead ? "In "+wait(ahead*year)+"." : "Now.";
     setText(hour,words);

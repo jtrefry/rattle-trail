@@ -23,7 +23,7 @@ const TURNS: Partial<Record<string, [number, number]>>={ArrowLeft:[-.2,0],ArrowR
 /** Somebody with a pencil: a worker, or on an old browser the page itself, which then draws only when it is asked to. */
 async function hire(paper: HTMLCanvasElement,hear: (answer: Answer) => void): Promise<{ ask(ask: Ask): void; quick: boolean }> {
   if ("transferControlToOffscreen" in paper) {
-    const worker=journalWorker(), sheet=paper.transferControlToOffscreen();
+    const worker=journalWorker("snakes"), sheet=paper.transferControlToOffscreen();
     worker.onmessage=({data}: MessageEvent<Answer>)=>hear(data);
     worker.onerror=()=>hear({trouble:-1});
     worker.postMessage({paper:sheet} satisfies Ask,[sheet]);
