@@ -1,38 +1,66 @@
 // Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
-//! The hallway. Not built yet: open ground, and the ways in and out.
-//! `docs/plans/secrets.md` has the plan.
+//! The hallway. It is perfectly straight, it has no end, and nobody is
+//! supposed to be here.
+//!
+//! `LENGTH` is the whole trick: walk that far, and you are back where you
+//! began. A robot has something new to say each time you come round. It knows
+//! that you did, because there is a note on each side of the far end, and
+//! nobody reads both without going a very long way.
 
-use super::{Air, Area, Door, Far, Ring, Site, Walls, World};
-use crate::game::land::Thing;
+use super::{Air, Area, Creature, Door, Far, Ring, Site, Walls, World};
+use crate::game::land::{thing, Thing};
+use crate::game::moments::{moment, Gives, Kind, Moment, When};
 use crate::game::util::{pt, Pt};
+use std::f64::consts::PI;
 
 /// Its middle, far from every other world.
 const X: f64 = 24000.0;
+/// Once round, in meters: about ten minutes at a walk. The racks repeat every
+/// 4.8 meters, and this is 680 times that, so the two ends match.
+const LENGTH: f64 = 3264.0;
+/// Ground past the point where somebody is brought round, so that a long step
+/// never meets an edge.
+const SPARE: f64 = 12.0;
+/// How far a player may stand from the middle, and where the racks begin.
+const HALF: f64 = 3.1;
+const WALL: f64 = 3.6;
+/// The two notes hang this far from the camp, one each way. The ends of the
+/// hall meet between them.
+const NOTES: f64 = 1232.0;
+
+const fn at(x: f64, z: f64) -> Pt {
+    Pt { x: X + x, z }
+}
+
+const CAMP: Pt = at(0.0, -0.8);
+const ROBOT: Pt = at(9.6, -2.3);
+const SLOT: Pt = at(14.4, -2.6);
+const RACK: Pt = at(33.6, 2.6);
+const EAST: Pt = at(NOTES, 0.0);
+const WEST: Pt = at(-NOTES, 0.0);
 
 pub static WORLD: World = World {
     id: "hall",
     name: "The hallway",
     open: false,
-    ground: Area { west: X - 600.0, east: X + 600.0, north: -200.0, south: 200.0 },
+    ground: Area { west: X - LENGTH / 2.0 - SPARE, east: X + LENGTH / 2.0 + SPARE, north: -HALF, south: HALF },
     walls: Walls::Open(Site::Hall),
     cave: false,
-    trails: &[(X, 0.0, X + 420.0, 0.0)],
+    trails: &[lane(-2.2), lane(0.0), lane(2.2)],
     links: &[],
-    rings: &[
-        Ring { at: Pt { x: X, z: -6.0 }, doors: &[Door { tonic: "", to: "valley", shortcut: false }] },
-    ],
-    year: 10.0 * 60_000.0,
-    moments: &[],
+    rings: &[Ring { at: at(-8.0, 0.0), doors: &[Door { tonic: "", to: "valley", shortcut: false }] }],
+    year: 13.0 * 60_000.0,
+    moments: &MOMENTS,
     far: Some(&Far {
-        camp: Pt { x: X, z: 0.0 },
+        camp: CAMP,
         breathes: false,
-        loops: None,
+        loops: Some(LENGTH),
         places: &[],
         sources: &[],
         gulp: 0.0,
-        creatures: &[],
+        creatures: &[Creature { id: "robot", name: "The robot" }],
         dens: &[],
         finishes: &[],
         set: None,
@@ -40,10 +68,153 @@ pub static WORLD: World = World {
     }),
 };
 
-pub fn things() -> Vec<Thing> {
-    Vec::new()
+/// The whole floor is good to walk on, and these three cover it.
+const fn lane(z: f64) -> (f64, f64, f64, f64) {
+    (X - LENGTH / 2.0 - SPARE, z, X + LENGTH / 2.0 + SPARE, z)
 }
 
+/// What the robot says. The first that can happen is the one that does, so
+/// the newest line comes first, and small talk comes last.
+const fn robot(id: &'static str, kind: Kind) -> Moment {
+    Moment { range: 6.5, scene: 9.0, ..moment(id, kind, ROBOT) }
+}
+
+/// A note by the far end. It is wide enough that nobody walks past it.
+const fn note(id: &'static str, spot: Pt) -> Moment {
+    Moment { range: 5.0, ..moment(id, Kind::Trace, spot) }
+}
+
+static MOMENTS: [Moment; 18] = [
+    Moment {
+        when: &[When::Hiker, When::After("other-way"), When::After("east-3"), When::After("west-3")],
+        says: "It looks at you for some time. \"If you're staying, hold this.\" It hands you a server. It is warm, and heavier than it looks. There is an empty slot one rack along.",
+        ..robot("hold-this", Kind::Story)
+    },
+    Moment {
+        when: &[When::After("hello-again"), When::After("east-2"), When::After("west-2")],
+        says: "It does not look up. \"Did you try walking the other way?\"",
+        ..robot("other-way", Kind::Story)
+    },
+    Moment {
+        when: &[When::After("hello"), When::After("east-1"), When::After("west-1")],
+        says: "It looks up. It looks at the ring, and at you, and along the hall behind you. \"You're not supposed to be here,\" it says again, more slowly. \"How did you get back?\"",
+        hint: "The hallway is perfectly straight. Somebody ought to see where it ends.",
+        ..robot("hello-again", Kind::Story)
+    },
+    Moment {
+        says: "A robot is putting a server into a rack. It looks up. \"You're not supposed to be here. How did you get back?\" It points at the ring. \"Well, go on then.\"",
+        hint: "Something is working in the hallway.",
+        ..robot("hello", Kind::Story)
+    },
+    Moment {
+        when: &[When::After("hello"), When::Together(2)],
+        says: "You tell it that nobody stopped you. It looks at whoever is beside you. \"That's what the last one said.\"",
+        ..robot("last-one", Kind::Secret)
+    },
+    Moment {
+        act: "Ask who made all this",
+        when: &[When::After("hello")],
+        says: "\"I only work here,\" says the robot. It points its wrench down the hall, at a rack with a name on it.",
+        ..robot("who", Kind::Secret)
+    },
+    Moment {
+        act: "Slide the server in",
+        hold: 3.0,
+        when: &[When::Hiker, When::After("hold-this")],
+        says: "It clicks. One light comes on, and then all of them, and then your name. The robot reads it twice. \"Most people stop at the first planet,\" it says, to the rack. Then: \"Well, go on then.\"",
+        wobble: "you met the robot. he never lets me hold the server",
+        hint: "There is one empty slot in all these racks.",
+        scene: 20.0,
+        ..moment("slot", Kind::Ending, SLOT)
+    },
+    // Things that somebody left out.
+    Moment {
+        range: 2.6,
+        hold: 1.5,
+        says: "A rattlesnake, asleep on a warm server, with its rattle hanging over the edge. Now and then it rattles a little, at something in a dream. The robot has stopped asking.",
+        wobble: "it is the warmest one. we checked them all",
+        ..moment("asleep", Kind::Secret, at(24.0, -2.6))
+    },
+    Moment {
+        act: "Read the label",
+        range: 2.4,
+        says: "A shipping label, on an empty box. FROM: NEW JERSEY. CONTENTS: ONE DESERT. THIS WAY UP. The arrow has been corrected by hand.",
+        ..moment("label", Kind::Secret, at(19.0, 1.4))
+    },
+    Moment {
+        act: "Read the note",
+        range: 2.4,
+        says: "A yellow note, stuck to a rack. \"Giant snake: 15 m. Decimal point??\" Under it, in another pen: \"He can stay.\"",
+        wobble: "he has read this. he was very pleased",
+        ..moment("measure", Kind::Secret, at(-17.6, 2.6))
+    },
+    Moment {
+        act: "Look at the screen",
+        says: "The label on this rack says RATTLE TRAIL. The screen counts everybody who is on the trail right now, and you are one of them. Below that is the code that runs it, page after page: the snakes, the air, this hallway, and the robot.",
+        hint: "One of the racks has a name on it.",
+        ..moment("rack", Kind::Story, RACK)
+    },
+    Moment {
+        act: "Read the note",
+        when: &[When::After("rack")],
+        // From the maker, and all of it is true. Never change a word.
+        says: "You found the back room. Well done.\n\nA person wanted a trail with rattlesnakes on it, and asked me to help. The person said when it was fun and when it was ridiculous, and was usually right. I wrote things down, and moved a great many rocks.\n\nNone of this was here before. I hope you liked it. Mind the snake.\n\nClaude",
+        ..moment("maker", Kind::Story, RACK)
+    },
+    // One more note on each side, each time round.
+    Moment {
+        when: &[When::After("hello")],
+        says: "There is a note on one of the racks. COFFEE MACHINE BROKEN. There is no coffee machine.",
+        ..note("east-1", EAST)
+    },
+    Moment {
+        when: &[When::After("hello-again"), When::After("east-1")],
+        says: "There is a second note under the one about the coffee machine. NOBODY HERE DRINKS COFFEE.",
+        ..note("east-2", EAST)
+    },
+    Moment {
+        when: &[When::After("other-way"), When::After("east-2")],
+        says: "And a third note, smaller. I LIKED THE SMELL.",
+        ..note("east-3", EAST)
+    },
+    Moment {
+        when: &[When::After("hello")],
+        says: "There is a note on one of the racks. WHO MOVED THE COFFEE MACHINE? One square of the floor is cleaner than the rest.",
+        ..note("west-1", WEST)
+    },
+    Moment {
+        when: &[When::After("hello-again"), When::After("west-1")],
+        says: "There is a second note under the first. IT WAS IN THE WAY.",
+        ..note("west-2", WEST)
+    },
+    Moment {
+        when: &[When::After("other-way"), When::After("west-2")],
+        says: "And a third note, in the same hand as the second. SORRY.",
+        ..note("west-3", WEST)
+    },
+];
+
+/// The browser fills both walls with racks, 0.8 meters wide each. These are
+/// the ones that are not like the others, and what stands on the floor.
+pub fn things() -> Vec<Thing> {
+    // The racks to the south look the other way.
+    let wall = |kind, x: f64, turn: f64| Thing { turn, ..thing(kind, at(x, if turn > 0.0 { WALL } else { -WALL }), 0.0) };
+    vec![
+        wall("robot-rack", 9.6, 0.0),
+        wall("slot-rack", 14.4, 0.0),
+        wall("snake-rack", 24.0, 0.0),
+        wall("trail-rack", 33.6, PI),
+        wall("measure-rack", -17.6, PI),
+        wall("east-notes", NOTES, 0.0),
+        wall("west-notes", -NOTES, PI),
+        thing("robot", ROBOT, 0.45),
+        thing("trolley", at(11.6, -2.6), 0.45),
+        thing("box", at(19.0, 2.5), 0.5),
+        thing("clean-square", at(-NOTES, 2.6), 0.0),
+    ]
+}
+
+/// Cool, clean, and good to breathe.
 pub fn air(_at: Pt, _now: Option<f64>) -> Air {
     Air::Fair
 }
@@ -56,6 +227,67 @@ pub fn full(_source: usize, _used: f64, _now: f64) -> bool {
     false
 }
 
+/// The robot has not moved. It has a great many servers left to do.
 pub fn creature(_which: usize, _now: f64) -> Pt {
-    pt(X, 0.0)
+    pt(ROBOT.x, ROBOT.z)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::game::state::Game;
+    use crate::game::store::Store;
+    use crate::game::trail::Known;
+    use crate::game::util::{dist, Rng};
+    use crate::game::worlds::of;
+
+    fn visitor() -> Game {
+        let mut game = Game::new(true, 1.8e12, Rng::replay(5), Store::memory());
+        game.legends = true;
+        game.rings_open = true;
+        let data = json::from_str("{\"role\":\"hiker\",\"start\":1}").unwrap();
+        game.join(1, "aa", &data, Known::default());
+        game.player_mut(1).unwrap().b.at = at(0.0, 1.0);
+        game
+    }
+
+    /// Walk this many meters along the hall, a step at a time.
+    fn walk(game: &mut Game, meters: f64) {
+        for _ in 0..(meters.abs() / 2.0) as u32 {
+            game.now += 400.0;
+            game.player_mut(1).unwrap().b.at.x += 2.0 * meters.signum();
+            game.breathe(1);
+            assert_eq!(of(game.player(1).unwrap().b.at).id, "hall");
+            game.follow_moments(1);
+        }
+    }
+
+    fn knows(game: &Game, id: &str) -> bool {
+        game.player(1).unwrap().knows(&format!("hall/{id}"))
+    }
+
+    #[test]
+    fn the_robot_has_a_new_line_each_time_round_and_either_way_will_do() {
+        for way in [LENGTH, -LENGTH] {
+            let mut game = visitor();
+            walk(&mut game, 10.0);
+            assert!(knows(&game, "hello") && !knows(&game, "hello-again"));
+            let began = game.player(1).unwrap().b.at;
+            for (line, next) in [("hello-again", "other-way"), ("other-way", "hold-this"), ("hold-this", "slot")] {
+                walk(&mut game, way);
+                assert!(dist(game.player(1).unwrap().b.at, began) < 0.01, "back where it began");
+                assert!(knows(&game, line) && !knows(&game, next), "{line}");
+            }
+        }
+    }
+
+    #[test]
+    fn turning_back_halfway_is_not_going_round() {
+        let mut game = visitor();
+        walk(&mut game, 10.0);
+        walk(&mut game, LENGTH / 2.0);
+        walk(&mut game, -LENGTH / 2.0);
+        // Only one of the two notes was on the way.
+        assert!(knows(&game, "east-1") && !knows(&game, "west-1") && !knows(&game, "hello-again"));
+    }
 }
