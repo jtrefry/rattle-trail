@@ -10,7 +10,7 @@ import { lump, matte, put, venomCup, weld } from "../props.ts";
 import { plants } from "./land.ts";
 import { flatStone, kettle, relayRock } from "./secrets.ts";
 import { alarm, longBed, spring, straws } from "./shift.ts";
-import { logEnd, oldestIce, rubble } from "./stair.ts";
+import { oldestIce, rubble } from "./stair.ts";
 import { sleeper } from "./sleepers.ts";
 import { bunch, grows, isFrozen, season } from "./seasons.ts";
 
@@ -19,7 +19,7 @@ const ice=(color: number,opacity=.88)=>matte(color,{roughness:.12,transparent:tr
 
 export const models: Painter["models"]={
   ...plants,
-  "oldest-ice":oldestIce,"old-tracks":()=>new THREE.Group(),log:logEnd,rubble,
+  "oldest-ice":oldestIce,"old-tracks":()=>new THREE.Group(),log:()=>new THREE.Group(),rubble,
   sleeper,straws,spring,alarm,kettle,
   "long-bed":longBed,"relay-rock":relayRock,"flat-stone":flatStone,
   // It leaves with whoever picks it, so its story draws it.

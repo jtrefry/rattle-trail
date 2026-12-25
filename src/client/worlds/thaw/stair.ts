@@ -38,7 +38,7 @@ function outline() {
 /** How much fire there is in the oldest ice, and what the summer does to the falls: 0 is frozen. */
 const kindled={value:0}, runs={value:0}, LAYER=DOWN/12;
 const DEEP=`
-  uniform float kindled, time, wet; uniform vec3 heart; varying vec3 world, flatOut;
+  uniform float snow, kindled, time, wet; uniform vec3 heart; varying vec3 world, flatOut;
   float hash(vec3 p){ p=fract(p*.3183099+.1); p*=17.; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
   float cloud(vec3 p){ vec3 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
     return mix(mix(mix(hash(i),hash(i+vec3(1,0,0)),f.x),mix(hash(i+vec3(0,1,0)),hash(i+vec3(1,1,0)),f.x),f.y),mix(mix(hash(i+vec3(0,0,1)),hash(i+vec3(1,0,1)),f.x),mix(hash(i+vec3(0,1,1)),hash(i+vec3(1,1,1)),f.x),f.y),f.z); }
@@ -65,10 +65,13 @@ function oldIce(floor: boolean,clear=false) {
   const look=new THREE.MeshStandardMaterial({color:0x2c4a5e,roughness:.17,side:floor || clear ? THREE.FrontSide : THREE.DoubleSide,transparent:clear,depthWrite:!clear}), wet={value:0};
   look.userData.wet=wet;
   look.onBeforeCompile=shader=>{
-    Object.assign(shader.uniforms,{kindled,wet,time:season.time,heart:{value:new THREE.Vector3(OLDEST.x-X,-DOWN+.55,OLDEST.z)}});
+    Object.assign(shader.uniforms,{kindled,wet,time:season.time,snow:season.snow,heart:{value:new THREE.Vector3(OLDEST.x-X,-DOWN+.55,OLDEST.z)}});
     // From the middle of Thaw, because so far from the middle of everything a small number has no room for its last digits.
     shader.vertexShader="varying vec3 world, flatOut;\n"+shader.vertexShader.replace("#include <begin_vertex>","#include <begin_vertex>\nworld=position; flatOut=normal;");
-    shader.fragmentShader=DEEP+shader.fragmentShader.replace("#include <emissivemap_fragment>",`#include <emissivemap_fragment>
+    shader.fragmentShader=DEEP+shader.fragmentShader.replace("#include <color_fragment>",`#include <color_fragment>
+      ${floor ? `// Snow has blown in over the first step, and it is as bright or as dark as the snow in front of it.
+      float drift=snow*smoothstep(${(FIRST-1.15).toFixed(2)},${(FIRST-.35).toFixed(2)},world.z+.7*(cloud(world*2.3)-.5)+.25*(cloud(world*9.)-.5));
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.88,.92,.965),drift);` : ""}`).replace("#include <emissivemap_fragment>",`#include <emissivemap_fragment>
       vec3 out_=normalize(flatOut), look=normalize(world-(cameraPosition-vec3(${X}.,0.,0.))); if (dot(look,out_)>0.) out_=-out_;
       vec3 rough_=vec3(cloud(world*3.1),cloud(world*3.1+9.),cloud(world*3.1+17.))-.5; out_=normalize(out_+${floor ? ".1" : ".34"}*rough_);
       float age=clamp(-world.y/${DOWN.toFixed(1)},0.,1.), year=floor(-world.y/${LAYER.toFixed(4)});
@@ -91,10 +94,10 @@ function oldIce(floor: boolean,clear=false) {
       float near=length(world-heart), glow=(.5+.5*kindled)*exp(-near*near/mix(2.2,7.5,kindled));
       deep=mix(deep,(.12+dot(deep,vec3(.35,.45,.2)))*vec3(1.75,.80,.24),.88*glow);
       float shade=mix(1.,.5,age*age);
-      totalEmissiveRadiance+=max(vec3(0.),deep)*shade*.86;
+      totalEmissiveRadiance+=max(vec3(0.),deep)*shade*.86${floor ? "*(1.-drift)" : ""};
       ${clear ? `// One sees right through the middle of it, but not through its cracks, nor along its edge.
       float rim_=pow(1.-abs(dot(look,out_)),2.2); diffuseColor.a=clamp(.24+.72*rim_+1.1*dot(inside(world,look,out_),vec3(.3)),0.,.94);` : ""}`)
-      .replace("#include <roughnessmap_fragment>",`float roughnessFactor=mix(roughness,.05,wet*(.5+.5*cloud(world*vec3(2.,.5,2.))));`);
+      .replace("#include <roughnessmap_fragment>",`float roughnessFactor=mix(roughness,.05,wet*(.5+.5*cloud(world*vec3(2.,.5,2.))));${floor ? " roughnessFactor=mix(roughnessFactor,.82,drift);" : ""}`);
   };
   look.customProgramCacheKey=()=>"ice"+floor+clear;
   return look;
@@ -164,16 +167,6 @@ const entry=(line: string,seed: number,wide: number)=>writing([line+"   "],{wide
   pen.fillStyle="#f4fbff";
   for (const x of [-.05,.05]) { pen.beginPath(); pen.ellipse((wide-.13+x)*scale,.21*scale,.018*scale,.034*scale,.2,0,7); pen.fill(); }
 }});
-/** The end of the log. The rest of it is on the way down. */
-export const logEnd: Model=()=>{
-  const one=new THREE.Group(), last=entry("ALL IN, BUT ONE",77,2.3);
-  last.scale.setScalar(1.15);
-  last.position.set(-.02,1.35,0);
-  last.rotation.y=Math.PI/2;
-  one.add(last);
-  return faceWest(one);
-};
-
 // ---- All of it ----
 
 export function blueStair({group: world,height,sound}: Stage) {
@@ -187,7 +180,7 @@ export function blueStair({group: world,height,sound}: Stage) {
       if (row<=UP) {
         const t=row/UP, y=low+(high-low)*t, bulge=.42*noise((x+z)*.42,y*.5+7)+.16*noise(x*1.6+z*1.4,y*1.7);
         // It leans back, and it has melted in under each lip.
-        const out=.1+.75*t*t+bulge*rise(0,.2,t)*(1-.6*rise(.8,1,t));
+        const out=.1+.42*t*t+bulge*rise(0,.2,t)*(1-.6*rise(.8,1,t));
         spots.push(x-X-inx*Math.max(-.12,out),y,z-inz*Math.max(-.12,out));
       } else {
         const out=[1.15,1.7,2.4,3.2,4.1][row-UP-1]!, px=x-inx*out, pz=z-inz*out;
@@ -206,12 +199,14 @@ export function blueStair({group: world,height,sound}: Stage) {
   const across=phone ? 8 : 12, floor: number[]=[], tiles: number[]=[], lines: number[]=[];
   for (let z=MOUTH+.2;z>FIRST;z-=.5) lines.push(z);
   for (let z=FIRST;z>FOOT-.01;z-=(FIRST-FOOT)/STEPS/(phone ? 4 : 8)) lines.push(z);
+  // The ice comes out from under the snow somewhere else at each place, and later at both sides.
+  const comes=(x: number)=>FIRST+.12+.3*noise(x*1.1,3)+.12*noise(x*3.7,5)-.5*rise(1.4,3,Math.abs(x-middle(MOUTH)));
   for (let z=FOOT-.7;z>ROOM.z-ROOM.wide-1;z-=.7) lines.push(z);
   lines.forEach((z,i)=>{
     const round=ROOM.wide**2-(z-ROOM.z)**2, wide=Math.max(z<FOOT-2 ? 0 : HALF,round>0 ? Math.sqrt(round) : 0)+.7, mid=round>HALF*HALF ? ROOM.x : middle(Math.min(MOUTH,z));
     for (let k=0;k<=across;k++) {
       const x=mid+wide*(2*k/across-1), px=THREE.MathUtils.clamp(x,mid-wide+.9,mid+wide-.9);
-      floor.push(x-X,height(px,z)-(z>FIRST+.01 ? .12 : 0),z);
+      floor.push(x-X,height(px,z)-.14*rise(-.12,.12,z-comes(x)),z);
       if (i && k) { const b=i*(across+1)+k, a=b-1, d=b-across-1, c=d-1; tiles.push(c,d,a, a,d,b); }
     }
   });
@@ -238,11 +233,21 @@ export function blueStair({group: world,height,sound}: Stage) {
     group.add(object);
     return true;
   };
-  for (let i=0;i<10;i++) {
+  for (let i=0;i<9;i++) {
     const z=MOUTH-3.4-i*1.42, word=entry(i===6 ? "ALL IN  (LATE)" : "ALL IN",i+5,i===6 ? 1.9 : 1.3);
     (word.material as THREE.MeshStandardMaterial).polygonOffsetFactor=-4;
     facing(word,z,height(middle(z),z)+1.22+.16*(speck(i,3)-.5),-1,.07);
   }
+  // The last of them is long, and the wall bends there. So every part of it is laid on the wall by itself.
+  const end={z:-42.45,wide:2.6,high:.48}, last=entry("ALL IN, BUT ONE",77,end.wide), bent=new THREE.PlaneGeometry(end.wide,end.high,26,3), at=bent.attributes.position!;
+  for (let i=0;i<at.count;i++) {
+    const z=end.z-end.wide/2-at.getX(i), y=height(middle(end.z),end.z)+1.05+at.getY(i), found=inward(middle(z),z,-1)(y);
+    at.setXYZ(i,(found ? found.point.x : middle(z)-HALF)-X+.06,y,z);
+  }
+  bent.computeVertexNormals();
+  last.geometry=bent;
+  last.position.x=X;
+  group.add(last);
   // On the other side, what fell on the snow in some of them, each behind a window that is a little proud of the wall.
   kept().forEach(({object,wide},i)=>{
     const z=MOUTH-5.2-i*2.5, pane=new THREE.Group(), glass=put(pane,new THREE.SphereGeometry(1,22,14).scale(wide*1.12,wide*1.02,.26),clear(.3),0,0,-.02);
@@ -282,7 +287,7 @@ export function blueStair({group: world,height,sound}: Stage) {
   shell.castShadow=false;
   shell.renderOrder=5;
   const flames=fire(group);
-  const smoke=steam(group,phone ? 26 : 44,0xfff0dc);
+  const smokes=phone ? 30 : 60, smoke=steam(group,smokes,0xe6dacb);
   const fizz=new THREE.InstancedMesh(new THREE.SphereGeometry(1,7,5),new THREE.MeshBasicMaterial({color:0xffe9cc,transparent:true,opacity:.85}),phone ? 24 : 48), bubble=new THREE.Matrix4();
   fizz.frustumCulled=false;
   group.add(fizz);
@@ -316,14 +321,17 @@ export function blueStair({group: world,height,sound}: Stage) {
       const tick=Math.floor(time*(5+9*lit));
       if (tick!==crackles) { crackles=tick; if (speck(tick,2)<.6) sound.tone(1500+2200*speck(tick,3),.03,.05*lit*near,"triangle",2600); if (breath>0 && speck(tick,4)<.35) sound.rustle(.05,.09*near,1700+900*speck(tick,5)); }
     }
-    // One old breath, and it goes round whoever is there before it goes up.
-    smoke.cloud.visible=breath>0 && breath<11;
-    if (smoke.cloud.visible) smoke.each((i,set)=>{
-      const t=breath/8-i*.0075;
-      if (t<=0 || t>=1) return;
-      const turn=2.6*t*Math.PI, out=2.1*Math.sin(Math.PI*Math.min(1,t*1.25))*(t<.8 ? 1 : (1-t)*5), curl=.1+.35*t;
-      set(OLDEST.x+out*Math.sin(turn)+curl*Math.sin(i*2.4+t*4),-DOWN+1.7+.4*Math.sin(t*5)+2.6*t*t+curl*Math.cos(i*1.7),OLDEST.z+.5+out*(.9+.6*Math.cos(turn))+curl*Math.cos(i*2.4+t*4),.22+.7*t,.34*Math.sin(Math.PI*Math.min(1,t*1.15))*(1-t));
-    });
+    // One very long old breath. It comes out over the toast, goes round the block and whoever is there, and then up into the daylight.
+    smoke.cloud.visible=breath>0;
+    if (scene && smoke.cloud.visible) {
+      const toward=Math.atan2(now.camera.position.x-OLDEST.x,now.camera.position.z-OLDEST.z);
+      smoke.each((i,set)=>{
+        const t=(breath-9*i/smokes)/6.5;
+        if (t<=0 || t>=1) return;
+        const turn=toward-.9+4.6*t+.3*Math.sin(i*1.9), out=(.12+1.5*rise(.06,.5,t))*(1+.12*Math.sin(i*2.4)), curl=.05+.22*t;
+        set(OLDEST.x+out*Math.sin(turn)+curl*Math.sin(i*2.4+t*5),-DOWN+1+.85*rise(0,.2,t)+3.1*t*t+curl*Math.cos(i*1.7+t*3),OLDEST.z+out*Math.cos(turn)+curl*Math.cos(i*2.4+t*5),.34+1.1*t,.24*rise(0,.1,t)*(1-rise(.4,1,t))*scene.ending(3));
+      });
+    }
     // Water in summer, and in winter a drop that has thought it over.
     next-=now.dt;
     if (next<0 && near>0) {

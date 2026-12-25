@@ -15,10 +15,11 @@ const HALF: f64 = 2.5;
 /// The middle of the room, and how far its walls are from there.
 pub const ROOM: Pt = at(-290.0, -53.5);
 const WIDE: f64 = 8.0;
-/// Somebody steps this far back from the edge, up on the snow.
-const BACK: f64 = 1.0;
-/// How wide a piece of broken ice is, and how far it is to the next one.
-pub const RUBBLE: f64 = 0.95;
+/// The broken ice stands this far back from the edge, so that none of it hangs
+/// over. It keeps people as far from the edge on one side as on the other.
+const BACK: f64 = 1.5;
+/// How much room a piece of broken ice takes, and how far it is to the next one.
+pub const RUBBLE: f64 = 1.45;
 const APART: f64 = 1.3;
 
 /// The middle of the steps. No crack is straight.
@@ -33,7 +34,7 @@ pub fn edge() -> impl Iterator<Item = Pt> {
     let sides = steps.flat_map(|z| [-1.0, 1.0].map(|side: f64| at(middle(z) + side * (HALF + BACK), z)));
     // Round the room, from one side of the steps to the other.
     let round = (0..=40).map(|i| {
-        let turn: f64 = 0.36 + (std::f64::consts::TAU - 0.86) * f64::from(i) / 40.0;
+        let turn: f64 = 0.44 + (std::f64::consts::TAU - 1.0) * f64::from(i) / 40.0;
         at(-290.0 + (WIDE + BACK) * turn.sin(), ROOM.z + (WIDE + BACK) * turn.cos())
     });
     sides.chain(round)
@@ -53,9 +54,9 @@ mod tests {
     #[test]
     fn one_can_go_down_to_the_oldest_ice_and_nowhere_else() {
         let land = Site::Thaw.land();
-        // Down the middle of the steps, and through the room.
+        // Down the middle of the steps, and through the room, as far as the block.
         let mut z = -24.0;
-        while z > -59.0 {
+        while z > -58.0 {
             // The steps go on a little way into the room.
             let x = if z > FOOT - 1.6 { at(middle(z.min(MOUTH)), 0.0).x } else { ROOM.x };
             for side in [-1.5, 0.0, 1.5] {

@@ -296,7 +296,7 @@ static MOMENTS: [Moment; 22] = [
         says: "Every winter has left a layer of ice, and in every layer somebody has scratched the same two words: ALL IN. The snakes go round at night, count the sleepers, and bite whoever is still outside. It is how they check that you are awake. In the lowest layer it says: ALL IN, BUT ONE.",
         hint: "The night shift keeps a log. It is cut in the Blue Stair, and it goes down a long way.",
         shown: "log",
-        ..moment("log", Kind::Story, at(-290.4, -45.0))
+        ..moment("log", Kind::Story, at(-290.4, -44.0))
     },
     Moment {
         act: "Say good evening",
@@ -561,8 +561,8 @@ pub fn things() -> Vec<Thing> {
         // Much too thin.
         thing("thin-larch", TUCKED, 0.2),
         thing("long-bed", at(292.0, 66.0), 0.0),
-        thing("log", at(-291.8, -45.2), 0.0),
-        thing("oldest-ice", at(-290.0, -60.1), 0.0),
+        thing("log", at(-292.4, -43.7), 0.0),
+        thing("oldest-ice", at(-290.0, -60.1), 1.1),
         thing("old-tracks", at(-287.0, -53.5), 0.0),
         thing("spring", SPRING, 0.0),
         thing("alarm", at(408.0, -18.0), 0.6),
