@@ -314,6 +314,7 @@ function buildWorld(realm: Realm,painter: Painter,lights: Lights,sound: Sound,st
     const style=renderer.domElement.style, filter=drain>.01 ? "saturate("+(1-.9*drain).toFixed(2)+")" : "";
     if (style.filter!==filter) style.filter=filter;
   }
+  const gaze=new THREE.Vector3();
   function shine(light: Light,focus: THREE.Vector3,camera: THREE.PerspectiveCamera,lit: boolean) {
     sun.visible=true;
     sun.color.set(light.sun);
@@ -333,8 +334,11 @@ function buildWorld(realm: Realm,painter: Painter,lights: Lights,sound: Sound,st
     // Eyes get used to the dark, and lose its colors. For more than this, there is a lamp to pack.
     if (light.gloom && !lit) {
       lamp.color.set(0xa9c0e6);
-      lamp.position.set(focus.x,focus.y+.7,focus.z);
-      lamp.intensity=1.8*light.gloom;
+      // From behind whoever looks: close to a wall it would burn a spot on it.
+      camera.getWorldDirection(gaze);
+      lamp.position.copy(focus).addScaledVector(gaze,-2.2);
+      lamp.position.y=Math.max(lamp.position.y,focus.y+.7);
+      lamp.intensity=3*light.gloom;
     }
     fade(light.drain ?? 0);
     const far=Math.max(180,light.haze[1]*1.4);

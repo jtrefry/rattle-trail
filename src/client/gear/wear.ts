@@ -435,7 +435,7 @@ export function createGear(scene: THREE.Scene,still: boolean,phone: boolean) {
      * wind has taken. `bright` is how bright the day is. A lamp hardly shows in a bright one.
      */
     finish({you,there,adrift,eyes,camera,bright,pace,dt,time}: { you: Wearer; there: boolean; adrift: readonly Adrift[]; eyes: boolean; camera: THREE.Camera; bright: number; pace: number; dt: number; time: number }) {
-      const rows=eyes ? you.gear ?? [] : [], shade=rows.find(one=>one.id==="sunshade" && one.on && !you.climb?.how), light=rows.find(one=>one.id==="lamp" && one.on && !you.climb?.how);
+      const floats=you.climb?.how==="float", rows=eyes ? you.gear ?? [] : [], shade=rows.find(one=>one.id==="sunshade" && one.on && (floats || !you.climb?.how)), light=rows.find(one=>one.id==="lamp" && one.on && !you.climb?.how);
       const key=JSON.stringify([shade?.look ?? (shade && ""),light?.look ?? (light && "")]);
       if (key!==inEyes.key) {
         for (const one of [inEyes.shade,inEyes.lamp]) { one?.removeFromParent(); free(one); }
@@ -452,6 +452,11 @@ export function createGear(scene: THREE.Scene,still: boolean,phone: boolean) {
         // High and a little back, so that only its rim is in sight.
         inEyes.shade.position.set(-.36,-.34+.02*lagged,-.28);
         inEyes.shade.rotation.set(.2-.25*pull+shake*Math.sin(time*31),0,-.2+shake*Math.sin(time*23+1));
+        if (floats) {
+          // Straight overhead, at the end of both arms.
+          inEyes.shade.position.set(.02,.2,-.5);
+          inEyes.shade.rotation.set(-.08+(still ? 0 : .05*Math.sin(time*1.9)),0,still ? 0 : .06*Math.sin(time*1.3));
+        }
       }
       if (inEyes.lamp) {
         // Below the middle of the picture, whichever way it looks.

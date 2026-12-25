@@ -182,6 +182,10 @@ impl Game {
         if player.carry.is_some() || player.along.is_some() || player.climbs().is_some() || self.now < player.b.jump_until {
             return Vec::new();
         }
+        // Both hands are on the leaf, or on a branch.
+        if player.leaf || player.airborne() {
+            return Vec::new();
+        }
         let at = player.b.at;
         let ledges = of(at).outdoors().ledges;
         let near = |(_, ledge): &(usize, &'static Ledge)| match player.shelf() {
@@ -444,6 +448,8 @@ mod tests {
                 arrive(&mut game, 1);
                 let up = |game: &Game| game.player(1).unwrap().b.up(game.now);
                 assert_eq!(up(&game), ledge.high, "{}", ledge.id);
+                // No world has a way down of its own beside these.
+                assert!(world.site().map_or(true, |site| site.acts(&game, 1).is_empty()), "{}", ledge.id);
                 for (dx, dz) in [(1.0, 0.0), (0.0, 1.0), (-1.0, 0.0), (0.0, -1.0)] {
                     for _ in 0..30 {
                         game.now += 130.0;

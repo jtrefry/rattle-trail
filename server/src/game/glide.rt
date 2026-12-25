@@ -377,7 +377,8 @@ pub fn acts(game: &Game, key: Key, site: Site) -> Vec<Act> {
         let off = if !hiker { "Spread your ribs" } else if player.leaf { "Step off" } else { "Step off with nothing" };
         return vec![act("step-off", 0, off), act("climb-down", 0, "Climb down")];
     }
-    if player.along.is_some() {
+    // A ledge has its own ways down.
+    if player.along.is_some() || player.shelf().is_some() || player.climbs().is_some() {
         return Vec::new();
     }
     if player.b.up(now) > REACH {
