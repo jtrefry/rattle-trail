@@ -49,4 +49,5 @@ pub mod util;
 pub mod view;
 pub mod wild;
 pub mod wildlife;
+pub mod wonders;
 pub mod worlds;

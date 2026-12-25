@@ -108,6 +108,11 @@ impl Trip {
         self.breathed_at += skipped;
     }
 
+    /// Seconds of air more than the way home takes.
+    pub fn spare(&self) -> f64 {
+        self.air - self.home
+    }
+
     /// Breathe since the last breath, in air that feels like this.
     fn breathe(&mut self, now: f64, felt: Air, chilled: bool) {
         let seconds = ((now - self.breathed_at) / 1000.0).max(0.0).min(10.0);
@@ -283,6 +288,7 @@ impl Game {
             self.notice(key, tonic.effect);
             self.deed(key, &[("ring", 1.0)], pay(200.0, 0.0), &format!("First steps on {}", world.name));
         }
+        self.tell_omen(key);
         true
     }
 

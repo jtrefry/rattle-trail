@@ -9,6 +9,7 @@
 
 use super::out::{array, Out};
 use super::util::{dist, pt, Pt};
+use super::wonders::SOUVENIRS;
 use super::worlds::WORLDS;
 
 /// Where a find lies.
@@ -26,6 +27,8 @@ pub enum Place {
     Sky,
     /// In set places on a far world.
     Far,
+    /// Only from the great events of the far worlds.
+    Wonder,
 }
 
 impl Place {
@@ -40,6 +43,7 @@ impl Place {
             Place::Night => "In the open, after dark",
             Place::Sky => "Earned in the trail's great events",
             Place::Far => "Beyond a ring, where it belongs",
+            Place::Wonder => "Earned in a great event, beyond a ring",
         }
     }
 }
@@ -215,13 +219,14 @@ pub const SETS: [Set; 10] = [
     },
 ];
 
-/// Every collection: the valley's, then each far world's own. Two worlds may
-/// share one, and it is still one collection.
+/// Every collection: the valley's, then each far world's own, and the one
+/// from their great events. Two worlds may share one, and it is still one
+/// collection.
 pub fn sets() -> impl Iterator<Item = &'static Set> {
     static ALL: [Set; 10] = SETS;
     let far = || WORLDS.iter().filter_map(|world| world.far?.set);
     let first = move |(which, set): (usize, &'static Set)| far().take(which).all(|other| other.id != set.id).then_some(set);
-    ALL.iter().chain(far().enumerate().filter_map(first))
+    ALL.iter().chain(far().enumerate().filter_map(first)).chain(std::iter::once(&SOUVENIRS))
 }
 
 pub fn finds() -> impl Iterator<Item = &'static Find> {
@@ -232,9 +237,9 @@ pub fn find_by(id: &str) -> Option<&'static Find> {
     finds().find(|find| find.id == id)
 }
 
-/// Finds that cannot lie on the trail, by rarity.
+/// A find that only a great event gives.
 pub fn sky_find(id: &str) -> Option<&'static Find> {
-    find_by(id).filter(|find| matches!(find.place, Place::Sky))
+    find_by(id).filter(|find| matches!(find.place, Place::Sky | Place::Wonder))
 }
 
 // ---- Places worth reaching ----

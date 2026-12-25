@@ -572,6 +572,13 @@ enum OmenKind {
     stag,
     thunder,
     rush,
+    sails,
+    seeds,
+    spring,
+    hum,
+    letters,
+    lamps,
+    restart,
 }
 
 // ---- What a player sees ----
@@ -1290,9 +1297,12 @@ struct Omen {
     z: f64,
     got: f64,
     need: f64,
-    /// Things to gather: id, x, z, and milliseconds until each lands.
-    motes: Vec<(f64, f64, f64, f64)>,
-    /// Where a strike will land: x, z, and milliseconds until it does.
+    /// Carried and not handed in, or how far into a pattern.
+    held: f64,
+    /// Things to gather: id, x, z, milliseconds until each lands, and how
+    /// high it is.
+    motes: Vec<(f64, f64, f64, f64, f64)>,
+    /// Where a strike or a light will land: x, z, and milliseconds until it does.
     tells: Vec<(f64, f64, f64)>,
 }
 

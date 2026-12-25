@@ -1,11 +1,13 @@
 // Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
-//! Great events: a few minutes that everybody on the trail shares.
+//! Great events: a few minutes that everybody in one world shares.
 //!
-//! One runs at a time, near somebody who is playing, and each works for one
-//! player or for twenty. Nobody can take another player's share: stars and
-//! amber lie there for each player, and Old Thunder pays everyone who helped.
+//! One runs at a time in the whole game, near somebody who is playing, and
+//! each works for one player or for twenty. It belongs to the world it is in,
+//! and nobody anywhere else hears of it. Nobody can take another player's
+//! share: stars and amber lie there for each player, and Old Thunder pays
+//! everyone who helped. The valley's are here, and the rest in `wonders.rt`.
 
 use super::goods::{open_ground, sky_find, OPEN_GROUND};
 use super::ground::{blocked, in_water, Role};
@@ -13,6 +15,7 @@ use super::legend::{is_night, pay};
 use super::out::{array, quoted, Out};
 use super::state::{Game, Key, Player};
 use super::util::{dist, pt, round, Pt};
+use super::wonders::Wonder;
 use super::worlds::{of, Walls};
 
 const FIRST_MS: f64 = 100_000.0;
@@ -22,6 +25,10 @@ const STAG_SECONDS: f64 = 40.0;
 const SCALES: usize = 12;
 const LUNGE_MS: f64 = 1050.0;
 const LUNGE_REACH: f64 = 1.45;
+/// Seconds of air more than the way home, before an event begins near a hiker.
+const SPARE_AIR: f64 = 100.0;
+/// An event on a far world waits this long for somebody to come back.
+const ALONE_MS: f64 = 10_000.0;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
@@ -29,17 +36,38 @@ pub enum Kind {
     Stag,
     Thunder,
     Rush,
+    Far(Wonder),
 }
 
-const KINDS: [Kind; 4] = [Kind::Starfall, Kind::Stag, Kind::Thunder, Kind::Rush];
+const VALLEY: [Kind; 4] = [Kind::Starfall, Kind::Stag, Kind::Thunder, Kind::Rush];
+
+/// Every event there is.
+pub fn kinds() -> impl Iterator<Item = Kind> {
+    VALLEY.into_iter().chain(Wonder::ALL.into_iter().map(Kind::Far))
+}
+
+/// The world whose events somebody at this point can see. The mines belong to
+/// the valley.
+pub fn stage(at: Pt) -> &'static str {
+    let world = of(at);
+    if world.far.is_some() { world.id } else { "valley" }
+}
 
 impl Kind {
+    pub fn world(self) -> &'static str {
+        match self {
+            Kind::Far(wonder) => wonder.about().world,
+            _ => "valley",
+        }
+    }
+
     pub fn id(self) -> &'static str {
         match self {
             Kind::Starfall => "starfall",
             Kind::Stag => "stag",
             Kind::Thunder => "thunder",
             Kind::Rush => "rush",
+            Kind::Far(wonder) => wonder.about().id,
         }
     }
 
@@ -49,6 +77,7 @@ impl Kind {
             Kind::Stag => "The Ghost Stag",
             Kind::Thunder => "Old Thunder wakes",
             Kind::Rush => "Amber Rush",
+            Kind::Far(wonder) => wonder.about().name,
         }
     }
 
@@ -58,6 +87,7 @@ impl Kind {
             Kind::Stag => "A spirit walks the trail. Stay close to it for 40 seconds and it gives you a gift.",
             Kind::Thunder => "The giant rattler is shedding. Gather its scales, and move when the ground glows red.",
             Kind::Rush => "The old roots are bleeding amber. Gather all you can.",
+            Kind::Far(wonder) => wonder.about().text,
         }
     }
 
@@ -67,17 +97,18 @@ impl Kind {
             Kind::Stag => 200_000.0,
             Kind::Thunder => 180_000.0,
             Kind::Rush => 120_000.0,
+            Kind::Far(wonder) => wonder.about().lasts,
         }
     }
 }
 
 /// Something an event left on the ground.
 pub struct Mote {
-    id: u32,
-    at: Pt,
-    lands: f64,
-    until: f64,
-    taken: Vec<Key>,
+    pub id: u32,
+    pub at: Pt,
+    pub lands: f64,
+    pub until: f64,
+    pub taken: Vec<Key>,
 }
 
 /// Where Old Thunder is about to strike.
@@ -88,21 +119,33 @@ struct Tell {
 
 /// What one player has done in this event.
 #[derive(Clone, Copy)]
-struct Share {
-    key: Key,
-    amount: f64,
-    paid: bool,
+pub struct Share {
+    pub key: Key,
+    pub amount: f64,
+    pub paid: bool,
+    /// Carried, and not handed in yet.
+    pub held: f64,
+    /// How far into a pattern they are.
+    pub step: usize,
+    /// What they stand at.
+    pub on: Option<u32>,
+    pub since: f64,
 }
 
 pub struct Omen {
     pub kind: Kind,
-    until: f64,
-    at: Pt,
-    motes: Vec<Mote>,
+    pub began: f64,
+    pub until: f64,
+    pub at: Pt,
+    /// Where it began.
+    pub center: Pt,
+    pub motes: Vec<Mote>,
     tells: Vec<Tell>,
     shares: Vec<Share>,
     gathered: usize,
-    next: f64,
+    pub next: f64,
+    /// A pattern to copy.
+    pub order: Vec<usize>,
     stepped_at: f64,
     shown_at: f64,
     goal: usize,
@@ -111,18 +154,20 @@ pub struct Omen {
 
 impl Omen {
     /// Change what one player has done, and give it back.
-    fn share(&mut self, key: Key, change: impl FnOnce(&mut Share)) -> Share {
-        let mut share = Share { key, amount: 0.0, paid: false };
-        if let Some(had) = self.shares.iter().find(|share| share.key == key) {
-            share = *had;
-        }
+    pub fn share(&mut self, key: Key, change: impl FnOnce(&mut Share)) -> Share {
+        let mut share = self.share_of(key);
         change(&mut share);
         self.shares.retain(|share| share.key != key);
         self.shares.push(share);
         share
     }
 
-    fn drop_mote(&mut self, at: Pt, lands: f64, until: f64) {
+    pub fn share_of(&self, key: Key) -> Share {
+        let none = Share { key, amount: 0.0, paid: false, held: 0.0, step: 0, on: None, since: 0.0 };
+        self.shares.iter().find(|share| share.key == key).copied().unwrap_or(none)
+    }
+
+    pub fn drop_mote(&mut self, at: Pt, lands: f64, until: f64) {
         self.ids = self.ids.wrapping_add(1);
         self.motes.push(Mote { id: self.ids, at, lands, until, taken: Vec::new() });
     }
@@ -130,11 +175,18 @@ impl Omen {
 
 /// Whether a player is where events happen.
 fn abroad(player: &Player) -> bool {
+    let world = of(player.b.at);
     !player.drill
         && !player.finished
         && player.cellar.is_none()
         && player.b.carried_by.is_none()
-        && matches!(of(player.b.at).walls, Walls::Valley)
+        && (world.far.is_some() || matches!(world.walls, Walls::Valley))
+}
+
+/// Whether an event could begin near a player. Nobody who has to go home for
+/// air is asked to stay.
+fn may_begin(player: &Player) -> bool {
+    abroad(player) && player.trip.as_ref().map_or(true, |trip| trip.spare() > SPARE_AIR)
 }
 
 fn clear_ground(at: Pt) -> bool {
@@ -176,12 +228,16 @@ impl Game {
         if now < self.next_omen_at {
             return;
         }
-        let around: Vec<Pt> = self.players.iter().filter(|p| abroad(p)).map(|p| p.b.at).collect();
+        let around: Vec<Pt> = self.players.iter().filter(|p| may_begin(p)).map(|p| p.b.at).collect();
         let pick = usize::try_from(self.luck.draw(around.len() as u32)).unwrap_or(0);
         let Some(near) = around.get(pick).copied() else { return };
-        // Never the same event twice running.
+        // Never the same event twice running, where there is another.
         let last = self.last_omen;
-        let choices: Vec<Kind> = KINDS.iter().copied().filter(|kind| Some(*kind) != last).collect();
+        let here = stage(near);
+        let mut choices: Vec<Kind> = kinds().filter(|kind| kind.world() == here).collect();
+        if choices.len() > 1 {
+            choices.retain(|kind| Some(*kind) != last);
+        }
         let pick = usize::try_from(self.luck.draw(choices.len() as u32)).unwrap_or(0);
         let Some(kind) = choices.get(pick).copied() else { return };
         self.begin_omen(kind, near);
@@ -193,17 +249,21 @@ impl Game {
             Kind::Starfall => near,
             Kind::Stag => open_ground(near, 22.0),
             Kind::Thunder | Kind::Rush => open_ground(near, 32.0),
+            Kind::Far(_) => near,
         };
         let goal = OPEN_GROUND.iter().position(|(x, z)| dist(pt(*x, *z), at) < 0.1).unwrap_or(0);
         let mut omen = Omen {
             kind,
+            began: now,
             until: now + kind.lasts(),
             at,
+            center: at,
             motes: Vec::new(),
             tells: Vec::new(),
             shares: Vec::new(),
             gathered: 0,
             next: now + 2500.0,
+            order: Vec::new(),
             stepped_at: now,
             shown_at: 0.0,
             goal,
@@ -219,22 +279,37 @@ impl Game {
                 omen.drop_mote(at, now, omen.until);
             }
         }
+        if let Kind::Far(wonder) = kind {
+            self.set_out(wonder, &mut omen);
+        }
         self.last_omen = Some(kind);
         self.omen = Some(omen);
         self.clock = true;
+        for key in self.keys() {
+            self.tell_omen(key);
+        }
+        self.mark_stale();
+    }
+
+    /// Say what is happening here to a player, if anything is.
+    pub fn tell_omen(&mut self, key: Key) {
+        let Some(kind) = self.omen_near(key) else { return };
         let mut out = Out::new();
         out.str("type", "omen");
         out.str("kind", kind.id());
         out.str("name", kind.name());
         out.str("text", kind.text());
-        let text = out.finish();
-        for key in self.keys() {
-            self.send(key, text.clone());
-        }
-        self.mark_stale();
+        self.send(key, out.finish());
+    }
+
+    /// The event in the world this player is in.
+    fn omen_near(&self, key: Key) -> Option<Kind> {
+        let here = stage(self.player(key)?.b.at);
+        self.omen.as_ref().map(|omen| omen.kind).filter(|kind| kind.world() == here)
     }
 
     fn end_omen(&mut self, won: bool) {
+        let here: Vec<Key> = self.keys().into_iter().filter(|key| self.omen_near(*key).is_some()).collect();
         let Some(omen) = self.omen.take() else { return };
         self.next_omen_at = self.now + REST_MS + self.luck.drawf(120_001);
         let text = match (omen.kind, won) {
@@ -243,6 +318,7 @@ impl Game {
             (Kind::Stag, _) => "The Ghost Stag fades into the trees.",
             (Kind::Starfall, _) => "The last star has cooled.",
             (Kind::Rush, _) => "The roots have closed over the amber.",
+            (Kind::Far(wonder), _) => wonder.about().over,
         };
         let mut out = Out::new();
         out.str("type", "omenOver");
@@ -250,7 +326,7 @@ impl Game {
         out.str("text", text);
         out.bool("won", won);
         let text = out.finish();
-        for key in self.keys() {
+        for key in here {
             self.send(key, text.clone());
         }
         self.mark_stale();
@@ -263,8 +339,13 @@ impl Game {
         let dt = ((now - omen.stepped_at) / 1000.0).max(0.0).min(0.5);
         omen.stepped_at = now;
         omen.motes.retain(|mote| now < mote.until);
-        let around: Vec<(Key, Pt, bool)> =
-            self.players.iter().filter(|p| abroad(p)).map(|p| (p.key, p.b.at, p.hiker())).collect();
+        let here = omen.kind.world();
+        let around: Vec<(Key, Pt, bool)> = self
+            .players
+            .iter()
+            .filter(|p| abroad(p) && stage(p.b.at) == here)
+            .map(|p| (p.key, p.b.at, p.hiker()))
+            .collect();
         let mut won = false;
         match omen.kind {
             Kind::Starfall => {
@@ -282,6 +363,12 @@ impl Game {
             Kind::Rush => self.gather(&mut omen, &around, (4.0, 5.0)),
             Kind::Stag => self.walk_stag(&mut omen, &around, dt),
             Kind::Thunder => won = self.thunder(&mut omen, &around),
+            Kind::Far(wonder) => {
+                self.wonder_step(wonder, &mut omen, &around);
+                if around.is_empty() {
+                    omen.until = omen.until.min(now + ALONE_MS);
+                }
+            }
         }
         let over = won || now >= omen.until;
         let show = now - omen.shown_at >= 280.0;
@@ -289,7 +376,7 @@ impl Game {
             omen.shown_at = now;
         }
         let seen: Vec<Key> = if show {
-            around.iter().filter(|(_, at, _)| dist(*at, omen.at) < 60.0 || matches!(omen.kind, Kind::Starfall)).map(|(key, _, _)| *key).collect()
+            around.iter().filter(|(_, at, _)| dist(*at, omen.at) < 60.0 || matches!(omen.kind, Kind::Starfall | Kind::Far(_))).map(|(key, _, _)| *key).collect()
         } else {
             Vec::new()
         };
@@ -327,7 +414,7 @@ impl Game {
     }
 
     /// Give a player their share of an event, once.
-    fn reward(&mut self, key: Key, at: Pt, usual: &str, best: &str, chance: f64, worth: (f64, f64)) {
+    pub fn reward(&mut self, key: Key, at: Pt, usual: &str, best: &str, chance: f64, worth: (f64, f64)) {
         let id = if self.luck.drawf(100) < chance { best } else { usual };
         if let Some(find) = sky_find(id) {
             self.pick_up(key, find, at, is_night(self.now));
@@ -461,13 +548,19 @@ impl Game {
         let omen = self.omen.as_ref()?;
         let now = self.now;
         let at = player.b.at;
+        if stage(at) != omen.kind.world() {
+            return None;
+        }
+        if let Kind::Far(wonder) = omen.kind {
+            return Some(self.wonder_json(wonder, omen, player));
+        }
         let short = |value: f64| round(value * 100.0) / 100.0;
         let motes: Vec<String> = omen
             .motes
             .iter()
             .filter(|mote| !mote.taken.contains(&player.key) && dist(mote.at, at) < 55.0)
             .map(|mote| {
-                format!("[{},{},{},{}]", mote.id, short(mote.at.x), short(mote.at.z), round((mote.lands - now).max(0.0)))
+                format!("[{},{},{},{},0]", mote.id, short(mote.at.x), short(mote.at.z), round((mote.lands - now).max(0.0)))
             })
             .collect();
         let tells: Vec<String> = omen
@@ -489,15 +582,17 @@ impl Game {
         out.num("z", short(omen.at.z));
         out.num("got", got);
         out.num("need", need);
+        out.num("held", 0.0);
         out.raw("motes", &array(&motes));
         out.raw("tells", &array(&tells));
         Some(out.finish())
     }
 
-    /// What the camp says about events.
+    /// What the camp says about events. It speaks for the valley only.
     pub fn omen_forecast(&self) -> String {
         match &self.omen {
-            Some(omen) => format!("{{\"now\":{}}}", quoted(omen.kind.name())),
+            Some(omen) if omen.kind.world() == "valley" => format!("{{\"now\":{}}}", quoted(omen.kind.name())),
+            Some(omen) => format!("{{\"next\":{}}}", round((omen.until + REST_MS - self.now).max(0.0))),
             None => format!("{{\"next\":{}}}", round((self.next_omen_at - self.now).max(0.0))),
         }
     }

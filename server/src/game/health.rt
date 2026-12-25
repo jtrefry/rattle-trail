@@ -382,6 +382,7 @@ impl Game {
         let at = player.b.at;
         let Some(site) = of(at).site() else { return Air::Fair };
         match player.kit().feels(site.air(at, Some(self.now))) {
+            Air::Hot | Air::Cold if self.mild(at) => Air::Fair,
             Air::Hot if player.given(Gift::Shade) || self.shaded(at) => Air::Fair,
             Air::Cold if player.given(Gift::Warmth) || self.warmed(player.key, at) => Air::Fair,
             Air::Foul if player.given(Gift::Air) => Air::Fair,

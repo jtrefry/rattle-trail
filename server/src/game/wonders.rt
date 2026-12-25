@@ -1,0 +1,804 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+//! The great events of the far worlds. Each could happen nowhere else.
+//!
+//! | World | What is different there | So a player |
+//! |---|---|---|
+//! | Vesper | The wind always blows from the dark to the sun | gets in front of what it carries |
+//! | Plume | Things fall up, and anybody can jump | jumps |
+//! | Thaw | A season is short enough to run beside | keeps up with one |
+//! | Umbra | A sound can be seen | follows it back to where it began |
+//! | Hither | Another world hangs overhead, and it writes | catches the post, and delivers it |
+//! | Yon | Somebody up there can see you | copies their signal |
+//! | The hallway | It is only machines | turns them off and on again |
+//!
+//! What they share with the valley's events is in `omens.rt`. Each player has
+//! their own share of everything here, so nobody can be too late for it.
+
+use super::goods::{find, sky_find, Place, Set};
+use super::ground::{blocked, in_water, Role};
+use super::legend::pay;
+use super::omens::{Mote, Omen, Share};
+use super::out::{array, Out};
+use super::state::{Game, Key, Player};
+use super::util::{clamp, dist, pt, round, Pt};
+use super::worlds::{of, Air, World};
+use std::f64::consts::{PI, TAU};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Wonder {
+    Sails,
+    Seeds,
+    Spring,
+    Hum,
+    Letters,
+    Lamps,
+    Restart,
+}
+
+/// What an event is called, and what it asks.
+pub struct About {
+    pub id: &'static str,
+    pub world: &'static str,
+    pub name: &'static str,
+    pub text: &'static str,
+    pub over: &'static str,
+    /// In milliseconds.
+    pub lasts: f64,
+    /// How many times to do it, for the prize.
+    pub need: f64,
+    /// The find it gives.
+    pub gift: &'static str,
+}
+
+/// One thing from the great events of each far world.
+pub static SOUVENIRS: Set = Set {
+    id: "wonders",
+    name: "You Had to Be There",
+    pet: "frontrow",
+    pet_name: "The Front Row, three beetles",
+    finds: [
+        find("sailscrap", "Scrap of a runaway sail", 1, Place::Wonder),
+        find("upseed", "Seed that came back for you", 1, Place::Wonder),
+        find("wrongflower", "Flower with the wrong date", 2, Place::Wonder),
+        find("hummer", "Stone that stops when you look", 2, Place::Wonder),
+        find("lateletter", "Letter with two postmarks", 2, Place::Wonder),
+        find("lampword", "Last word of a long talk", 3, Place::Wonder),
+    ],
+};
+
+/// How far a hiker reaches above their feet, and a snake that strikes.
+const REACH: f64 = 2.1;
+const STRIKE: f64 = 2.9;
+/// The wind over Vesper, in meters a second. It outruns a walk.
+const WIND: f64 = 3.8;
+/// How far upwind a sail comes from.
+const UPWIND: f64 = 28.0;
+/// A seed takes this long to rise, waits, and goes. In milliseconds.
+const RISES: f64 = 3000.0;
+const WAITS: f64 = 9000.0;
+const GOES: f64 = 2500.0;
+/// Where it waits: too high to reach, and not too high to jump for.
+const HANGS: f64 = 2.8;
+/// Spring runs round a circle this wide, at a good walk.
+const LAP: f64 = 21.0;
+const RUNS: f64 = 2.9;
+/// It is warm this near to it.
+const WARM: f64 = 7.0;
+/// A flower of a false spring opens, and stays open for so long.
+const OPENS: f64 = 900.0;
+const STAYS: f64 = 5200.0;
+/// The time between two notes.
+const BEAT: f64 = 2600.0;
+/// Letters take this long to come down, and lie there a while.
+const FALLS: f64 = 5000.0;
+const LIES: f64 = 30_000.0;
+/// Nobody can carry more letters than this.
+const HANDFUL: f64 = 3.0;
+/// Four stones, north, east, south, and west, this far from the middle.
+const RING: f64 = 4.4;
+const STONE: f64 = 1.3;
+/// A flash of the lamp, and the pause before the first.
+const FLASH: f64 = 850.0;
+const PAUSE: f64 = 900.0;
+/// How long somebody may think before they are shown again.
+const THINKS: f64 = 15_000.0;
+/// How long a server has to be off.
+const OFF: f64 = 3000.0;
+
+impl Wonder {
+    pub const ALL: [Wonder; 7] = [
+        Wonder::Sails,
+        Wonder::Seeds,
+        Wonder::Spring,
+        Wonder::Hum,
+        Wonder::Letters,
+        Wonder::Lamps,
+        Wonder::Restart,
+    ];
+
+    pub fn about(self) -> About {
+        match self {
+            Wonder::Sails => About {
+                id: "sails",
+                world: "vesper",
+                name: "Loose Sails",
+                text: "The wind has torn a row of black sails loose, and is blowing them into the sun. Catch five. It helps to stand in front of them.",
+                over: "The last of the sails has gone into the sun.",
+                lasts: 110_000.0,
+                need: 5.0,
+                gift: "sailscrap",
+            },
+            Wonder::Seeds => About {
+                id: "seeds",
+                world: "plume",
+                name: "Everything Lets Go",
+                text: "The forest has let go of its seeds. Here they fall up. They wait a moment, just over your head, so jump. Catch five.",
+                over: "The seeds have gone up. Somebody up there is having a sunny afternoon.",
+                lasts: 110_000.0,
+                need: 5.0,
+                gift: "upseed",
+            },
+            Wonder::Spring => About {
+                id: "spring",
+                world: "thaw",
+                name: "A Lost Season",
+                text: "A piece of another season has got loose, and is running in circles. Run with it. Pick eight of its flowers before they find out what day it is.",
+                over: "The season has gone back to wait its turn.",
+                lasts: 110_000.0,
+                need: 8.0,
+                gift: "wrongflower",
+            },
+            Wonder::Hum => About {
+                id: "hum",
+                world: "umbra",
+                name: "Something Is Humming",
+                text: "Something out there is humming to itself. Every note sends a ring over the ground. Follow the rings back to where they begin. It will move, so find it four times.",
+                over: "It has stopped humming. It may have noticed you.",
+                lasts: 150_000.0,
+                need: 4.0,
+                gift: "hummer",
+            },
+            Wonder::Letters => About {
+                id: "letters",
+                world: "hither",
+                name: "The Mailbag Bursts",
+                text: "A mailbag has burst, halfway between two worlds. Catch the letters as they come down, and post five of them in the box.",
+                over: "The box is full, and the post has gone.",
+                lasts: 140_000.0,
+                need: 5.0,
+                gift: "lateletter",
+            },
+            Wonder::Lamps => About {
+                id: "lamps",
+                world: "yon",
+                name: "Somebody Is Waving",
+                text: "Somebody up there has a lamp, and is pointing it at four stones. Watch the light, then stand on the stones in the same order. Three times makes a conversation.",
+                over: "The lamp goes out. It was a good talk.",
+                lasts: 160_000.0,
+                need: 3.0,
+                gift: "lampword",
+            },
+            Wonder::Restart => About {
+                id: "restart",
+                world: "hall",
+                name: "Scheduled Maintenance",
+                text: "Some of the servers have stopped blinking, and the robot has only two hands. Stand still in front of one, and count to three. Five will do.",
+                over: "Everything is blinking again. The robot does not say thank you. It writes something down.",
+                lasts: 130_000.0,
+                need: 5.0,
+                gift: "",
+            },
+        }
+    }
+}
+
+/// Where a loose sail has got to, and how high it is. It comes down out of
+/// the wind, and then it tumbles.
+fn sail(mote: &Mote, now: f64) -> (Pt, f64) {
+    let age = ((now - mote.lands) / 1000.0).max(0.0);
+    let own = f64::from(mote.id);
+    let up = (5.0 - 4.0 * age).max(0.7 * (age * 2.6 + own).sin().abs());
+    (pt(mote.at.x - WIND * age, mote.at.z + 1.3 * (age * 0.8 + own).sin()), up)
+}
+
+/// How high a seed is.
+fn seed(mote: &Mote, now: f64) -> f64 {
+    let age = now - mote.lands;
+    let part = clamp(age / RISES, 0.0, 1.0);
+    let gone = ((age - RISES - WAITS) / 1000.0).max(0.0);
+    HANGS * part * (2.0 - part) + 2.5 * gone * gone
+}
+
+/// Where the lost season is.
+fn season(omen: &Omen, now: f64) -> Pt {
+    let turn = (now - omen.began) / 1000.0 * RUNS / LAP;
+    pt(omen.center.x + LAP * turn.sin(), omen.center.z + LAP * (1.0 - turn.cos()))
+}
+
+/// The four stones, in the order their lights are numbered.
+fn stone(center: Pt, which: usize) -> Pt {
+    let turn = which as f64 * PI / 2.0;
+    pt(center.x + RING * turn.sin(), center.z - RING * turn.cos())
+}
+
+/// How many flashes there are in this round.
+fn length(share: &Share) -> usize {
+    3usize.saturating_add(share.amount as usize)
+}
+
+/// When the lamp has shown this player its last flash.
+fn shown(share: &Share) -> f64 {
+    share.since + PAUSE + FLASH * length(share) as f64
+}
+
+impl Game {
+    /// Good ground near `center` that will stay good.
+    fn good_spot(&mut self, center: Pt, least: f64, most: f64, lasts: f64) -> Option<Pt> {
+        let (world, now) = (of(center), self.now);
+        (0..30).find_map(|_| {
+            let angle = self.luck.drawf(6283) / 1000.0;
+            let gap = least + (most - least) * self.luck.drawf(1001) / 1000.0;
+            let spot = pt(center.x + gap * angle.cos(), center.z + gap * angle.sin());
+            Some(spot).filter(|spot| good(world, *spot, now) && good(world, *spot, now + lasts))
+        })
+    }
+
+    /// Lay out an event before anybody sees it.
+    pub fn set_out(&mut self, wonder: Wonder, omen: &mut Omen) {
+        let (now, near) = (self.now, omen.at);
+        let lasts = wonder.about().lasts;
+        match wonder {
+            Wonder::Sails | Wonder::Seeds => omen.next = now + 1500.0,
+            Wonder::Spring => omen.next = now + 600.0,
+            Wonder::Hum => {
+                let mut last = near;
+                for _ in 0..4 {
+                    // It never goes far from where it was first heard.
+                    let center = if dist(last, near) > 14.0 { near } else { last };
+                    last = self.good_spot(center, 13.0, 22.0, lasts).unwrap_or(near);
+                    omen.drop_mote(last, now, omen.until);
+                }
+            }
+            Wonder::Letters => omen.at = self.good_spot(near, 7.0, 13.0, lasts).unwrap_or(near),
+            Wonder::Lamps => {
+                let now = self.now;
+                let world = of(near);
+                let clear = |center: &Pt| (0..4).all(|which| good(world, stone(*center, which), now));
+                let spots = (0..12).filter_map(|_| self.good_spot(near, 7.0, 16.0, lasts)).collect::<Vec<Pt>>();
+                omen.at = spots.iter().copied().find(clear).or(spots.first().copied()).unwrap_or(near);
+                for which in 0..4 {
+                    omen.drop_mote(stone(omen.at, which), now, omen.until);
+                }
+                let mut last = 4;
+                for _ in 0..5 {
+                    // Never the same stone twice running: nobody could tell.
+                    let step = usize::try_from(self.luck.draw(3)).unwrap_or(0);
+                    last = if step >= last { step.saturating_add(1) } else { step };
+                    omen.order.push(last);
+                }
+            }
+            Wonder::Restart => {
+                let ground = of(near).ground;
+                for i in 0..12 {
+                    let along = near.x + (f64::from(i) - 5.5) * 6.4 + self.luck.drawf(20) / 10.0;
+                    let side = if i % 2 == 0 { ground.north } else { ground.south };
+                    if along > ground.west + 1.0 && along < ground.east - 1.0 {
+                        omen.drop_mote(pt(along, side), now, omen.until);
+                    }
+                }
+            }
+        }
+        omen.center = omen.at;
+    }
+
+    /// Move an event on, ten times a second.
+    pub fn wonder_step(&mut self, wonder: Wonder, omen: &mut Omen, around: &[(Key, Pt, bool)]) {
+        let now = self.now;
+        if matches!(wonder, Wonder::Spring) {
+            omen.at = season(omen, now);
+        }
+        if now >= omen.next && !around.is_empty() {
+            let pick = usize::try_from(self.luck.draw(around.len() as u32)).unwrap_or(0);
+            let at = around.get(pick).map_or(omen.at, |(_, at, _)| *at);
+            omen.next = now + self.add_to(wonder, omen, at);
+        }
+        for (key, at, _) in around {
+            let done = match wonder {
+                Wonder::Sails => self.touch(omen, *key, |mote, reach| {
+                    let (spot, up) = sail(mote, now);
+                    dist(spot, *at) < 1.8 && up < reach
+                }),
+                Wonder::Seeds => self.touch(omen, *key, |mote, reach| dist(mote.at, *at) < 1.5 && seed(mote, now) < reach),
+                Wonder::Spring => self.touch(omen, *key, |mote, _| now >= mote.lands && dist(mote.at, *at) < 1.7),
+                Wonder::Hum => {
+                    let which = omen.share_of(*key).amount as usize;
+                    f64::from(omen.motes.get(which).map_or(false, |mote| dist(mote.at, *at) < 2.0))
+                }
+                Wonder::Letters => self.carry_letters(omen, *key, *at),
+                Wonder::Lamps => self.copy_lamps(omen, *key, *at),
+                Wonder::Restart => self.count_to_three(omen, *key, *at),
+            };
+            if done > 0.0 {
+                self.move_on(wonder, omen, *key, *at, done);
+            }
+        }
+    }
+
+    /// Let something more come. Returns how long until the next.
+    fn add_to(&mut self, wonder: Wonder, omen: &mut Omen, at: Pt) -> f64 {
+        let (now, left) = (self.now, omen.until - self.now);
+        match wonder {
+            Wonder::Sails if left > 8000.0 => {
+                let start = pt(at.x + UPWIND, at.z + self.luck.drawf(2201) / 100.0 - 11.0);
+                omen.drop_mote(start, now, now + 2.0 * UPWIND / WIND * 1000.0);
+                1700.0
+            }
+            Wonder::Seeds if left > 6000.0 => {
+                if let Some(spot) = self.good_spot(at, 3.0, 13.0, 0.0) {
+                    omen.drop_mote(spot, now, now + RISES + WAITS + GOES);
+                }
+                1900.0
+            }
+            Wonder::Spring if left > 3000.0 => {
+                if let Some(spot) = self.good_spot(omen.at, 0.0, 4.5, 0.0) {
+                    omen.drop_mote(spot, now + OPENS, now + OPENS + STAYS);
+                }
+                600.0
+            }
+            Wonder::Letters if left > 9000.0 => {
+                if let Some(spot) = self.good_spot(omen.at, 5.0, 17.0, 0.0) {
+                    omen.drop_mote(spot, now + FALLS, now + FALLS + LIES);
+                }
+                1800.0
+            }
+            _ => f64::INFINITY,
+        }
+    }
+
+    /// Take what is in reach, and say how many that was. The rule is told how
+    /// high above the ground this player can reach.
+    fn touch(&self, omen: &mut Omen, key: Key, caught: impl Fn(&Mote, f64) -> bool) -> f64 {
+        let Some(player) = self.player(key) else { return 0.0 };
+        let hands = if player.hiker() { REACH } else if self.now < player.b.jump_until { STRIKE } else { 0.8 };
+        let reach = player.b.up(self.now) + hands;
+        let mut got = 0.0;
+        for mote in omen.motes.iter_mut() {
+            if !mote.taken.contains(&key) && caught(mote, reach) {
+                mote.taken.push(key);
+                got += 1.0;
+            }
+        }
+        got
+    }
+
+    /// Catch letters, and post them. Only what is posted counts.
+    fn carry_letters(&self, omen: &mut Omen, key: Key, at: Pt) -> f64 {
+        let (now, held) = (self.now, omen.share_of(key).held);
+        let mut free = HANDFUL - held;
+        for mote in omen.motes.iter_mut() {
+            // One can be caught just before it lands.
+            if free >= 1.0 && now >= mote.lands - 900.0 && dist(mote.at, at) < 1.7 && !mote.taken.contains(&key) {
+                mote.taken.push(key);
+                free -= 1.0;
+            }
+        }
+        let held = HANDFUL - free;
+        let posted = if dist(omen.at, at) < 2.6 { held } else { 0.0 };
+        omen.share(key, |share| share.held = held - posted);
+        posted
+    }
+
+    /// Watch the lamp, then stand on the stones in the same order. Returns 1
+    /// at the end of each round.
+    fn copy_lamps(&self, omen: &mut Omen, key: Key, at: Pt) -> f64 {
+        let now = self.now;
+        let share = omen.share_of(key);
+        if share.amount >= Wonder::Lamps.about().need || dist(omen.at, at) > 16.0 {
+            return 0.0;
+        }
+        let on = omen.motes.iter().position(|mote| dist(mote.at, at) < STONE);
+        let stepped = on.filter(|_| on != share.on.map(|which| which as usize));
+        let mut done = 0.0;
+        let order = omen.order.clone();
+        omen.share(key, |share| {
+            share.on = on.and_then(|which| u32::try_from(which).ok());
+            let thinking = now - shown(share);
+            if share.since == 0.0 || thinking > THINKS {
+                share.since = now;
+                share.step = 0;
+                return;
+            }
+            let Some(which) = stepped.filter(|_| thinking > 0.0) else { return };
+            if order.get(share.step) != Some(&which) {
+                share.since = now;
+                share.step = 0;
+                return;
+            }
+            share.step = share.step.saturating_add(1);
+            // Thinking begins again with each stone.
+            share.since += thinking;
+            if share.step >= length(share) {
+                done = 1.0;
+                share.step = 0;
+                share.since = now;
+            }
+        });
+        done
+    }
+
+    /// Stand still at a server until it has been off long enough.
+    fn count_to_three(&self, omen: &mut Omen, key: Key, at: Pt) -> f64 {
+        let now = self.now;
+        let still = self.player(key).map_or(false, |player| player.b.moved_at.map_or(true, |moved| now - moved > 350.0));
+        let here = omen.motes.iter_mut().find(|mote| still && dist(mote.at, at) < 2.0 && !mote.taken.contains(&key));
+        let on = here.as_ref().map(|mote| mote.id);
+        let mut done = false;
+        let share = omen.share_of(key);
+        let since = if on.is_some() && on == share.on { share.since } else { now };
+        if let Some(mote) = omen.motes.iter_mut().find(|mote| Some(mote.id) == on) {
+            done = now - since >= OFF;
+            if done {
+                mote.taken.push(key);
+            }
+        }
+        omen.share(key, |share| {
+            share.on = on;
+            share.since = since;
+        });
+        f64::from(done)
+    }
+
+    /// Somebody has done part of it. The last part brings the prize, once.
+    fn move_on(&mut self, wonder: Wonder, omen: &mut Omen, key: Key, at: Pt, done: f64) {
+        let about = wonder.about();
+        let share = omen.share(key, |share| share.amount += done);
+        let part = match wonder {
+            Wonder::Sails => "Sail caught",
+            Wonder::Seeds => "Seed caught",
+            Wonder::Spring => "Picked in time",
+            Wonder::Hum => "Found it",
+            Wonder::Letters => "Posted",
+            Wonder::Lamps => "They saw you",
+            Wonder::Restart => "Off, and on again",
+        };
+        let each = 90.0 / about.need;
+        self.deed(key, &[], pay(round(each * done), round(each * done / 4.0)), part);
+        if share.amount < about.need || share.paid {
+            return;
+        }
+        omen.share(key, |share| share.paid = true);
+        self.keep_or_send(key, about.gift, at);
+        self.deed(key, &[("omen", 1.0)], pay(150.0, 40.0), "Great event");
+    }
+
+    /// Give a player a find of an event. A full pack is no reason to lose it.
+    fn keep_or_send(&mut self, key: Key, gift: &str, at: Pt) {
+        let Some(find) = sky_find(gift) else { return };
+        let Some(player) = self.player(key) else { return };
+        if player.run.satchel.len() < player.room() {
+            return self.pick_up(key, find, at, false);
+        }
+        let account = player.account.clone();
+        let mut profile = self.profile(&account);
+        *profile.finds.or_insert(find.id.to_owned(), 0.0) += 1.0;
+        self.keep_profile(&account, &profile);
+        self.notice(key, "Your pack is full, so your prize went home without you");
+    }
+
+    /// Whether a lost season makes it mild here, whatever the year is doing.
+    pub fn mild(&self, at: Pt) -> bool {
+        let near = |omen: &Omen| matches!(omen.kind, super::omens::Kind::Far(Wonder::Spring)) && dist(omen.at, at) < WARM;
+        self.omen.as_ref().map_or(false, near)
+    }
+
+    /// What a view shows of an event: this player's own share of it.
+    pub fn wonder_json(&self, wonder: Wonder, omen: &Omen, player: &Player) -> String {
+        let now = self.now;
+        let about = wonder.about();
+        let share = omen.share_of(player.key);
+        let row = |mote: &Mote, at: Pt, wait: f64, up: f64| {
+            format!("[{},{},{},{},{}]", mote.id, short(at.x), short(at.z), round(wait), short(up))
+        };
+        let mine = omen.motes.iter().filter(|mote| !mote.taken.contains(&player.key));
+        let motes: Vec<String> = match wonder {
+            Wonder::Sails => mine
+                .map(|mote| {
+                    let (at, up) = sail(mote, now);
+                    row(mote, at, 0.0, up)
+                })
+                .collect(),
+            Wonder::Seeds => mine.map(|mote| row(mote, mote.at, 0.0, seed(mote, now))).collect(),
+            Wonder::Spring => mine.map(|mote| row(mote, mote.at, mote.lands - now, 0.0)).collect(),
+            Wonder::Letters => mine.map(|mote| row(mote, mote.at, (mote.lands - now).max(0.0), 0.0)).collect(),
+            Wonder::Lamps => omen.motes.iter().map(|mote| row(mote, mote.at, 0.0, 0.0)).collect(),
+            Wonder::Hum => {
+                let beat = ((now - omen.began) / BEAT).fract();
+                omen.motes.get(share.amount as usize).map(|mote| row(mote, mote.at, BEAT * (1.0 - beat), 0.0)).into_iter().collect()
+            }
+            Wonder::Restart => mine
+                .map(|mote| {
+                    let off = if share.on == Some(mote.id) { now - share.since } else { 0.0 };
+                    row(mote, mote.at, (OFF - off).max(0.0), 0.0)
+                })
+                .collect(),
+        };
+        let talking = matches!(wonder, Wonder::Lamps) && share.since > 0.0 && share.amount < about.need && now < shown(&share);
+        let tells: Vec<String> = omen
+            .order
+            .iter()
+            .take(if talking { length(&share) } else { 0 })
+            .enumerate()
+            .map(|(i, which)| (share.since + PAUSE + FLASH * i as f64 - now, stone(omen.at, *which)))
+            .filter(|(wait, _)| *wait > -FLASH)
+            .map(|(wait, at)| format!("[{},{},{}]", short(at.x), short(at.z), round(wait)))
+            .collect();
+        let mut out = Out::new();
+        out.str("kind", about.id);
+        out.str("name", about.name);
+        out.num("left", round((omen.until - now).max(0.0)));
+        out.num("x", short(omen.at.x));
+        out.num("z", short(omen.at.z));
+        out.num("got", share.amount);
+        out.num("need", about.need);
+        out.num("held", if matches!(wonder, Wonder::Lamps) { share.step as f64 } else { share.held });
+        out.raw("motes", &array(&motes));
+        out.raw("tells", &array(&tells));
+        out.finish()
+    }
+}
+
+fn short(value: f64) -> f64 {
+    round(value * 100.0) / 100.0
+}
+
+/// Whether anybody could stand here at `now` without coming to harm.
+fn good(world: &World, at: Pt, now: f64) -> bool {
+    let fair = world.site().map_or(false, |site| matches!(site.air(at, Some(now)), Air::Fair));
+    fair && world.holds(at) && !in_water(at) && !blocked(at, Role::Hiker)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::game::omens::{kinds, stage, Kind};
+    use crate::game::out::{as_num, num_in};
+    use crate::game::state::Effect;
+    use crate::game::store::Store;
+    use crate::game::trail::Known;
+    use crate::game::util::Rng;
+    use crate::game::worlds::named;
+    use json::Value;
+
+    /// A walk off the trail, in meters each second.
+    const WALK: f64 = 3.4;
+
+    fn trail(seed: u32) -> Game {
+        let mut game = Game::new(true, 1_800_000_000_000.0, Rng::replay(seed), Store::memory());
+        game.legends = true;
+        game.rings_open = true;
+        game.luck = Rng::replay(seed);
+        game
+    }
+
+    fn put(game: &mut Game, key: Key, world: &str, x: f64, z: f64) {
+        let data = json::from_str("{\"role\":\"hiker\",\"start\":1}").unwrap();
+        game.join(key, &format!("player-{key}"), &data, Known::default());
+        let world = named(world).unwrap();
+        let camp = world.far.map_or(pt(-53.0, 41.0), |far| far.camp);
+        let player = game.player_mut(key).unwrap();
+        player.b.at = world.keep_in(pt(camp.x + x, camp.z + z));
+        player.spawn_until = 0.0;
+    }
+
+    /// What was sent to this player of these types, since the last time.
+    fn told(game: &mut Game, key: Key, kind: &str) -> usize {
+        let kind = format!("\"type\":\"{kind}\"");
+        game.outbox.iter().filter(|one| matches!(one, Effect::Send(to, text) if *to == key && text.contains(&kind))).count()
+    }
+
+    fn rows(view: &Value, name: &str) -> Vec<Vec<f64>> {
+        let Some(Value::Array(rows)) = view.get(name) else { return Vec::new() };
+        let row = |row: &Value| match row {
+            Value::Array(row) => row.iter().filter_map(|one| as_num(Some(one))).collect(),
+            _ => Vec::new(),
+        };
+        rows.iter().map(row).collect()
+    }
+
+    /// Somebody who sees only what the page sees, and walks.
+    #[derive(Default)]
+    struct Keen {
+        shown: Vec<(f64, f64)>,
+        lit: f64,
+        next: usize,
+    }
+
+    impl Keen {
+        fn play(&mut self, game: &mut Game, key: Key, wonder: Wonder) {
+            let Some(view) = game.omen_json(game.player(key).unwrap()) else { return };
+            let view: Value = json::from_str(&view).unwrap();
+            let me = game.player(key).unwrap().b.at;
+            let motes = rows(&view, "motes");
+            let spot = |row: &Vec<f64>| pt(row[1], row[2]);
+            let nearest = |keep: &dyn Fn(&Vec<f64>) -> bool| {
+                motes.iter().filter(|row| keep(row)).min_by(|a, b| dist(spot(a), me).total_cmp(&dist(spot(b), me))).cloned()
+            };
+            let center = pt(num_in(&view, "x"), num_in(&view, "z"));
+            let goal = match wonder {
+                // Stand where the next one will pass.
+                Wonder::Sails => motes
+                    .iter()
+                    .filter(|row| row[1] > me.x + (row[2] - me.z).abs())
+                    .min_by(|a, b| a[1].total_cmp(&b[1]))
+                    .map(|row| pt(me.x, row[2])),
+                Wonder::Seeds => {
+                    let seed = nearest(&|row| row[4] < 3.2);
+                    let now = game.now;
+                    let player = game.player_mut(key).unwrap();
+                    if now >= player.b.jump_until && seed.as_ref().map_or(false, |seed| dist(spot(seed), me) < 1.2) {
+                        player.jump(0.51, now);
+                    }
+                    seed.map(|seed| spot(&seed))
+                }
+                Wonder::Spring => nearest(&|row| dist(spot(row), me) < WALK * (row[3] / 1000.0 + 5.0)).map(|row| spot(&row)).or(Some(center)),
+                Wonder::Hum | Wonder::Restart => nearest(&|_| true).map(|row| spot(&row)),
+                Wonder::Letters if num_in(&view, "held") > 1.0 => Some(center),
+                Wonder::Letters => motes.iter().min_by(|a, b| a[3].total_cmp(&b[3])).map(spot),
+                Wonder::Lamps => {
+                    let tells = rows(&view, "tells");
+                    for tell in &tells {
+                        // Each flash once, by when it comes.
+                        let comes = game.now + tell[2];
+                        if comes > self.lit + 200.0 {
+                            if comes > self.lit + 3000.0 {
+                                self.shown.clear();
+                                self.next = 0;
+                            }
+                            self.lit = comes;
+                            self.shown.push((tell[0], tell[1]));
+                        }
+                    }
+                    let goal = self.shown.get(self.next).filter(|_| tells.is_empty()).map(|(x, z)| pt(*x, *z));
+                    if goal.map_or(false, |goal| dist(goal, me) < 1.0) {
+                        self.next += 1;
+                    }
+                    goal.or(Some(center))
+                }
+            };
+            let Some(goal) = goal else { return };
+            let gap = dist(goal, me);
+            if gap > 0.3 {
+                let step = (WALK / 10.0).min(gap) / gap;
+                let now = game.now;
+                let player = game.player_mut(key).unwrap();
+                player.b.at = pt(me.x + (goal.x - me.x) * step, me.z + (goal.z - me.z) * step);
+                player.b.moved_at = Some(now);
+            }
+        }
+    }
+
+    #[test]
+    fn anybody_who_walks_can_win_each_and_two_can_win_it_together() {
+        for wonder in Wonder::ALL {
+            let about = wonder.about();
+            for seed in 1..5 {
+                let mut game = trail(seed);
+                put(&mut game, 1, about.world, 14.0, 4.0);
+                put(&mut game, 2, about.world, 17.0, 1.0);
+                let near = game.player(1).unwrap().b.at;
+                game.begin_omen(Kind::Far(wonder), near);
+                let mut players = [(1, Keen::default()), (2, Keen::default())];
+                let mut won = 0.0;
+                let from = game.now;
+                while game.omen.is_some() {
+                    for (key, keen) in players.iter_mut() {
+                        keen.play(&mut game, *key, wonder);
+                    }
+                    game.now += 100.0;
+                    game.omen_step();
+                    let paid = [1, 2].map(|key| game.omen.as_ref().map_or(true, |omen| omen.share_of(key).paid));
+                    if won == 0.0 && paid == [true, true] {
+                        won = game.now - from;
+                    }
+                }
+                assert!(won > 0.0 && won < about.lasts, "{wonder:?} {seed}: {won}");
+                for key in [1, 2] {
+                    let profile = game.profile(&format!("player-{key}"));
+                    assert_eq!(profile.tally.get("omen"), Some(&1.0), "{wonder:?} {seed} {key}");
+                    let held = &game.player(key).unwrap().run.satchel;
+                    assert_eq!(held.iter().filter(|find| find.id == about.gift).count(), usize::from(!about.gift.is_empty()));
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn nobody_is_told_of_an_event_they_cannot_reach() {
+        for kind in kinds() {
+            let mut game = trail(3);
+            let worlds = ["valley", "vesper", "plume", "thaw", "umbra", "hither", "yon", "hall"];
+            for (key, world) in (1..).zip(worlds) {
+                put(&mut game, key, world, 14.0, 0.0);
+            }
+            game.outbox.clear();
+            let there = (1..).zip(worlds).find(|(_, world)| *world == kind.world()).map(|(key, _)| key).unwrap();
+            let near = game.player(there).unwrap().b.at;
+            game.begin_omen(kind, near);
+            for (key, world) in (1..).zip(worlds) {
+                let here = world == kind.world();
+                assert_eq!(told(&mut game, key, "omen"), usize::from(here), "{kind:?} on {world}");
+                assert_eq!(game.omen_json(game.player(key).unwrap()).is_some(), here, "{kind:?} on {world}");
+            }
+            game.now += 1_000_000.0;
+            game.omen_step();
+            for (key, world) in (1..).zip(worlds) {
+                assert_eq!(told(&mut game, key, "omenOver"), usize::from(world == kind.world()), "{kind:?} on {world}");
+            }
+        }
+    }
+
+    #[test]
+    fn every_far_world_has_an_event_and_it_comes_where_people_are() {
+        for world in crate::game::worlds::WORLDS.iter().filter(|world| world.far.is_some() && world.open) {
+            let mut game = trail(7);
+            put(&mut game, 1, world.id, 12.0, 0.0);
+            let mut seen = 0;
+            for _ in 0..200 {
+                game.now += 5000.0;
+                game.omen_due();
+                if let Some(omen) = &game.omen {
+                    assert_eq!(omen.kind.world(), world.id);
+                    seen += 1;
+                    game.now = omen.until;
+                    game.omen_step();
+                }
+            }
+            assert!(seen >= 2, "{}: {seen}", world.id);
+        }
+    }
+
+    #[test]
+    fn it_ends_soon_after_everybody_has_left_and_is_told_to_whoever_comes() {
+        let mut game = trail(5);
+        put(&mut game, 1, "vesper", 14.0, 0.0);
+        let near = game.player(1).unwrap().b.at;
+        game.begin_omen(Kind::Far(Wonder::Sails), near);
+        put(&mut game, 2, "vesper", 0.0, 0.0);
+        game.outbox.clear();
+        game.tell_omen(2);
+        assert_eq!(told(&mut game, 2, "omen"), 1);
+        for key in [1, 2] {
+            game.player_mut(key).unwrap().b.at = pt(-53.0, 41.0);
+        }
+        for _ in 0..110 {
+            game.now += 100.0;
+            game.omen_step();
+        }
+        assert!(game.omen.is_none());
+        assert_eq!(stage(pt(-53.0, 41.0)), "valley");
+    }
+
+    #[test]
+    fn a_full_pack_does_not_lose_the_prize() {
+        let mut game = trail(5);
+        put(&mut game, 1, "umbra", 0.0, 0.0);
+        let room = game.player(1).unwrap().room();
+        game.player_mut(1).unwrap().run.satchel = vec![sky_find("hummer").unwrap(); room];
+        let at = game.player(1).unwrap().b.at;
+        game.keep_or_send(1, "lampword", at);
+        assert_eq!(game.profile("player-1").finds.get("lampword"), Some(&1.0));
+    }
+
+    #[test]
+    fn it_is_mild_beside_a_lost_season() {
+        let mut game = trail(5);
+        put(&mut game, 1, "thaw", 20.0, 0.0);
+        let at = game.player(1).unwrap().b.at;
+        assert!(!game.mild(at));
+        game.begin_omen(Kind::Far(Wonder::Spring), at);
+        assert!(game.mild(at) && !game.mild(pt(at.x + 60.0, at.z)));
+        assert_eq!(game.felt(game.player(1).unwrap()), Air::Fair);
+    }
+}

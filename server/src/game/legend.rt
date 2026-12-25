@@ -561,7 +561,7 @@ fn suits(place: Place, at: Pt, night: bool) -> bool {
     };
     match place {
         Place::Mine => below,
-        Place::Sky | Place::Far => false,
+        Place::Sky | Place::Far | Place::Wonder => false,
         _ if below => false,
         Place::Cave => beside(&CAVES, 9.0),
         Place::Cabin => beside(&CABINS, 11.0),
@@ -1666,7 +1666,7 @@ mod tests {
 
     #[test]
     fn every_great_event_runs_and_ends() {
-        for kind in [omens::Kind::Starfall, omens::Kind::Stag, omens::Kind::Thunder, omens::Kind::Rush] {
+        for kind in omens::kinds().filter(|kind| kind.world() == "valley") {
             let mut game = trail("hiker");
             game.player_mut(1).unwrap().b.at = pt(-53.0, 41.0);
             game.begin_omen(kind, pt(-53.0, 41.0));
