@@ -15,7 +15,9 @@ import * as THREE from "three";
 
 interface Held { map: THREE.Texture; loaded: Promise<void>; clads: Map<string, THREE.Material> }
 const held=new Map<string, Held>();
-const loader=new THREE.ImageLoader();
+/** A worker has no images, but it has bitmaps, which have to come the right way up. Snakes of some worlds are drawn in one, for the journal. */
+const load=(name: string): Promise<HTMLImageElement | ImageBitmap>=>("document" in globalThis ? new THREE.ImageLoader()
+  : new THREE.ImageBitmapLoader().setOptions({imageOrientation:"flipY",premultiplyAlpha:name.endsWith("-cut") ? "premultiply" : "none"})).loadAsync("/surfaces/"+name+".webp");
 /** How steep a bump is that goes from black to white in one dot, as a share of the steepest there can be. */
 const STEEP=2.6;
 
@@ -39,7 +41,7 @@ function ask(name: string): Held {
   if (!/-(bump|share)$/.test(name)) map.colorSpace=THREE.SRGBColorSpace;
   // What is round a plant is black. Without this, its edges would be too.
   if (name.endsWith("-cut")) map.premultiplyAlpha=true;
-  const loaded=loader.loadAsync("/surfaces/"+name+".webp").then(image=>{
+  const loaded=load(name).then(image=>{
     // Somebody may have gone home in the meantime.
     if (held.get(name)?.map!==map) return;
     if (bump) map.image=slopes(image); else map.image=image;
@@ -64,7 +66,7 @@ function plainGray() {
 }
 
 /** Which way each dot of a gray picture leans, and how high it is. Its edges meet. */
-function slopes(image: HTMLImageElement): { data: Uint8Array; width: number; height: number } {
+function slopes(image: HTMLImageElement | ImageBitmap): { data: Uint8Array; width: number; height: number } {
   const canvas=document.createElement("canvas"), {width,height}=image, pen=canvas.getContext("2d",{willReadFrequently:true})!;
   canvas.width=width; canvas.height=height;
   pen.drawImage(image,0,0);
@@ -112,6 +114,11 @@ export function clad<T extends THREE.Material>(name: string,key: string,make: (m
 /** Ask for a world's pictures, and wait until they are here. */
 export async function gather(names: readonly string[]): Promise<void> {
   await Promise.all(names.map(name=>ask(name).loaded));
+}
+
+/** When all that anybody has asked for so far is here. */
+export async function settled(): Promise<void> {
+  await Promise.all([...held.values()].map(one=>one.loaded));
 }
 
 /** Have the browser keep some at hand, without the graphics card holding them yet. */

@@ -21,6 +21,7 @@
   "include": [
     "src",
     "tools/air-gauge/*.ts",
+    "tools/drawings/*.ts",
     "tools/stage/*.ts",
     "tools/pictures/*.ts"
   ],

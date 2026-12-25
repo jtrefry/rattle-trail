@@ -3,19 +3,10 @@
 import * as THREE from "three";
 import type { TrailAnimal } from "./animal.ts";
 import type { Traits } from "./snake-skin.ts";
-import { createTrailSnake, shadeSnake, snakeLookKey, snakeQuality } from "./snake.ts";
+import { createTrailSnake, snakeLookKey, snakeQuality } from "./snake.ts";
 
-/** How long a snake takes to turn once by itself, in seconds. */
-const ONCE = 40;
-/** How long it stays where somebody turned it, in milliseconds. */
-const STAYS = 5000;
-
-/**
- * One snake to look at, turned by dragging it. `plate` is for one on a page: it
- * also turns by itself and with the arrow keys, and is a little less fine,
- * which takes half as long to build.
- */
-export function createSnakePreview(canvas: HTMLCanvasElement, message: HTMLElement, plate = false) {
+/** One snake to look at, turned by dragging it. */
+export function createSnakePreview(canvas: HTMLCanvasElement, message: HTMLElement) {
   const scene = new THREE.Scene();
   const renderer = new THREE.WebGLRenderer({canvas,antialias:true,alpha:true});
   renderer.setPixelRatio(Math.min(2,window.devicePixelRatio || 1.5));
@@ -38,22 +29,14 @@ export function createSnakePreview(canvas: HTMLCanvasElement, message: HTMLEleme
   floor.rotation.x = -Math.PI/2;
   scene.add(floor);
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
-  let snake: TrailAnimal | null = null, currentKey: string | null = null, revision=0, frame=0, last=0, angle=0.6, pitch=.38, aspect=1, shade=0, wanted=0, turned=-STAYS;
+  let snake: TrailAnimal | null = null, currentKey: string | null = null, revision=0, frame=0, last=0, angle=0.6, pitch=.38, aspect=1;
 
   function render(now: number) {
     frame = 0;
     if (!canvas.clientWidth || !snake) return;
     const delta = Math.min(.05,(now-last)/1000);
     last = now;
-    if (!reduced.matches) {
-      snake.update(delta);
-      if (plate && now-turned > STAYS) angle += delta*2*Math.PI/ONCE;
-    }
-    if (shade !== wanted) {
-      const step = reduced.matches ? 2 : delta*.8;
-      shade += THREE.MathUtils.clamp(wanted-shade,-step,step);
-      shadeSnake(snake,shade);
-    }
+    if (!reduced.matches) snake.update(delta);
     // Fit the *posed* spine in camera space. The alert coil extends the
     // snout far beyond the ground contacts, especially when viewed side-on.
     camera.position.setFromSphericalCoords(3,Math.PI/2-pitch,angle);
@@ -91,38 +74,12 @@ export function createSnakePreview(canvas: HTMLCanvasElement, message: HTMLEleme
   canvas.onpointerdown = event => canvas.setPointerCapture(event.pointerId);
   canvas.onpointermove = event => {
     if (!canvas.hasPointerCapture(event.pointerId)) return;
-    turned = performance.now();
     angle -= event.movementX*.014;
     pitch = THREE.MathUtils.clamp(pitch+event.movementY*.008,.06,1.36);
     refresh();
   };
-  if (plate) canvas.onkeydown = event => {
-    const by = ({ArrowLeft:[-.2,0],ArrowRight:[.2,0],ArrowUp:[0,.12],ArrowDown:[0,-.12]} as Record<string, [number, number]>)[event.key];
-    if (!by) return;
-    event.preventDefault();
-    turned = performance.now();
-    angle += by[0];
-    pitch = THREE.MathUtils.clamp(pitch+by[1],.06,1.36);
-    refresh();
-  };
 
   return {
-    /** A picture of it as it is now, to leave behind when the drawing goes elsewhere. */
-    still() {
-      const copy = document.createElement("canvas");
-      copy.width = canvas.width;
-      copy.height = canvas.height;
-      if (snake && canvas.width && canvas.height) {
-        renderer.render(scene,camera);
-        copy.getContext("2d")!.drawImage(canvas,0,0);
-      }
-      return copy;
-    },
-    /** Paler or darker than it is at home, from -1 to 1. */
-    shade(to: number) {
-      wanted = to;
-      refresh();
-    },
     async show(look: Traits) {
       const key = snakeLookKey(look);
       if (currentKey === key) return resize();
@@ -134,16 +91,15 @@ export function createSnakePreview(canvas: HTMLCanvasElement, message: HTMLEleme
         snake = null;
       }
       message.hidden = false;
-      message.textContent = plate ? "It is being drawn…" : "Loading diamondback…";
+      message.textContent = "Loading diamondback…";
       canvas.style.visibility = "hidden";
       try {
         const next = await createTrailSnake(look,{
-          quality:plate ? "medium" : snakeQuality(look,true),ground:()=>0,water:()=>null,
+          quality:snakeQuality(look,true),ground:()=>0,water:()=>null,
           position:new THREE.Vector3(),heading:0,
         });
         if (ticket !== revision) return next.dispose();
         snake = next;
-        shade = 0;
         // Let the original simulation finish winding the body before framing it.
         for (let i=0;i<180;i++) snake.update(1/30);
         snake.play("sit");

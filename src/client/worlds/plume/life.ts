@@ -187,6 +187,7 @@ export function snowherd({heap=true}={}): Creature & { object: THREE.Group; move
   const brooms=[-1,1].map(side=>{
     const arm=new THREE.Group();
     put(arm,new THREE.CylinderGeometry(.08,.07,.8,6),leg,0,0,.35).rotation.x=Math.PI/2-.35;
+    put(arm,new THREE.CylinderGeometry(.035,.035,.7,6),leg,0,-.15,.75).rotation.z=Math.PI/2;
     for (let i=0;i<9;i++) put(arm,new THREE.CylinderGeometry(.018,.008,.42,4),bristle,(i-4)*.075,-.36,.78).rotation.x=-.25;
     const whole=weld(arm);
     whole.rotation.order="YXZ";

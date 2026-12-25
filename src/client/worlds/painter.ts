@@ -49,8 +49,6 @@ export interface Painter {
   source?: () => Source;
   /** What is in the middle of the camp. Without one, a tent and a lamp. */
   camp?: () => THREE.Object3D;
-  /** What the native snakes look like, by the server's name for it. */
-  finishes?: Record<string, Finish>;
   /** A model for each find of the world's own collection, about as wide as a hand is long. */
   finds?: Record<string, () => THREE.Object3D>;
   /** The companions that a full collection brings, by the server's name for them. */

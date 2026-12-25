@@ -154,11 +154,6 @@ export const vesper: Painter={
   creatures:{pacer,embers},
   companions:{shadeling},
   finds,
-  finishes:{
-    // Pale scales throw the heat back. Dark ones keep what little there is.
-    "vesper-sun":{dark:0xa8764a,light:0xfff1d6,share:.62},
-    "vesper-dark":{dark:0x0c1022,light:0x6d7fae,share:.6},
-  },
   sights:[["lake",LAKE.x,LAKE.z,.2,46]],
   build,
 };

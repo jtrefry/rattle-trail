@@ -35,6 +35,7 @@ pub struct Pages {
     animations: Assets,
     music: Assets,
     surfaces: Assets,
+    drawings: Assets,
     /// The pictures of worlds and creatures, for the website's own pages, and
     /// the address of those pages' style sheet.
     pub found: Assets,
@@ -58,6 +59,7 @@ impl Pages {
             animations: Assets::load_dir("/animations", &dir.join("animations"))?,
             music: Assets::load_dir("/music", &dir.join("music"))?,
             surfaces: load("/surfaces", &dir.join("surfaces"))?,
+            drawings: load("/drawings", &dir.join("drawings"))?,
             found: load("/journal/pictures", &dir.join("journal"))?,
         })
     }
@@ -91,6 +93,11 @@ pub fn music(State(app): State<App>, Path(file): Path<String>, headers: HeaderMa
 /// The pictures of a far world, such as its ground and its leaves.
 pub fn surface(State(app): State<App>, Path(file): Path<String>, headers: HeaderMap) -> Response {
     app.pages.surfaces.respond_plain(&file, A_DAY, &headers)
+}
+
+/// The drawings in the journal.
+pub fn drawing(State(app): State<App>, Path(file): Path<String>, headers: HeaderMap) -> Response {
+    app.pages.drawings.respond_plain(&file, A_DAY, &headers)
 }
 
 /// A file by its plain name. A script must match the game that starts it.

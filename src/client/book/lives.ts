@@ -6,11 +6,9 @@
 import type { Being, Need, Planet, PlanetPage } from "../api.ts";
 import { button, make } from "../dom.ts";
 import { inOrOn, within } from "../names.ts";
-import { sketch } from "./ink.ts";
-import type { Hand } from "./ink.ts";
+import { drawing } from "./drawings.ts";
 import type { Book, Leaf } from "./leaf.ts";
-import { outline, SIGNS } from "./marks.ts";
-import { isSnake, sitter } from "./models.ts";
+import { outline } from "./marks.ts";
 import { plural, share } from "./words.ts";
 
 export interface Shown {
@@ -32,7 +30,8 @@ const REGULAR="regular";
 /** The drawing of somebody, as well as this player knows them. */
 export function portrait(world: string,{model,step,kind}: Pick<Being, "model" | "step" | "kind">,wide: number,high: number,index=0): Node {
   if (!step || !model) return outline(kind,index);
-  return sketch(world+"/"+model,wide,high,Math.min(3,step) as Hand,()=>sitter(world,model),{slow:isSnake(model),until:SIGNS[isSnake(model) ? "snakes" : "life"]});
+  // A sketch in pencil, then ink, then color.
+  return drawing(`${world}-${model}-${Math.min(3,step)}${wide<200 ? "-small" : ""}`,wide,high);
 }
 
 /** The page of somebody, as a name in its section. Whoever is not met is on the page of the others. */

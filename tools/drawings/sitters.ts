@@ -1,0 +1,294 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+// Who sits for the drawings in the journal. Each is the game's own model.
+// Somebody who lives on a world is called `WORLD-MODEL`, by the name that
+// `Life::model` uses in the server's `book.rt`. The others are `find-ID`,
+// `gear-ITEM-LOOK`, `pet-ID`, and
+// `form-STONE` for the six patterns of the valley.
+import * as THREE from "three";
+import type { Pose } from "../../src/client/book/ink.ts";
+import { eyes } from "../../src/client/book/sit.ts";
+import { leadFor } from "../../src/field-guide.ts";
+import type { There, View, You } from "../../src/client/api.ts";
+import { setClock } from "../../src/client/clock.ts";
+import { makeLizard } from "../../src/client/lizard.ts";
+import { companions, stagModel, thunderModel } from "../../src/client/marvels.ts";
+import { FINISHES } from "../../src/client/worlds/finishes.ts";
+import { FAR_COMPANIONS, PAINTERS } from "../../src/client/worlds/index.ts";
+import type { Now, Painter, Source } from "../../src/client/worlds/painter.ts";
+import { sleeper } from "../../src/client/worlds/hall/sleeper.ts";
+import { speck } from "../../src/client/worlds/painter.ts";
+import { season } from "../../src/client/worlds/thaw/seasons.ts";
+import { limb, matte, put } from "../../src/client/worlds/props.ts";
+import { pine } from "./pine.ts";
+import { giant, glider, snake } from "./snakes.ts";
+import { findModel, FIND_IDS } from "../../src/client/finds.ts";
+import { lying } from "../../src/client/gear/alone.ts";
+import { mouse as deerMouse } from "../../src/client/worlds/valley/bodies.ts";
+import { createAnimal } from "procedural-animals";
+import type { Animal } from "procedural-animals";
+
+/** What stands still for its picture, and how to put it away again. */
+export interface Sitter extends Pose {
+  /** What has to be so while it is drawn, and only then. */
+  during?(draw: () => void): void;
+  done?(): void;
+}
+
+/** A moment at noon in which nobody is about. */
+const NOW={
+  there:{dials:[0,.5,.6],phase:.25,scenes:[],marks:[],creatures:[]} as unknown as There,
+  you:{x:900,z:900} as You,view:{hikers:[],snakes:[]} as unknown as View,
+  focus:new THREE.Vector3(900,0,900),camera:new THREE.PerspectiveCamera(),time:1.35,dt:.016,still:true,
+} as unknown as Now;
+
+// ---- The valley, which has no painter of its own ----
+
+function hive() {
+  const one=new THREE.Group(), bark=matte(0x7a5638,{roughness:1}), dark=matte(0x24160d);
+  const log=put(one,new THREE.CylinderGeometry(.34,.38,1.7,14,1,true),bark,0,.36,0);
+  log.rotation.z=Math.PI/2-.04;
+  put(one,new THREE.CylinderGeometry(.27,.27,.02,14),dark,.84,.37,0).rotation.z=Math.PI/2;
+  put(one,new THREE.TorusGeometry(.31,.045,7,18),matte(0xc99a5f),.85,.37,0).rotation.y=Math.PI/2;
+  for (let i=0;i<4;i++) put(one,new THREE.SphereGeometry(.09-.012*i,8,6),matte(0xe0a02e,{roughness:.3}),.88,.2-.07*i,.04*Math.sin(i*2)).scale.y=1.4;
+  for (let i=0;i<9;i++) {
+    const bee=new THREE.Group();
+    for (let k=0;k<4;k++) put(bee,new THREE.SphereGeometry(.035-.004*Math.abs(k-1),7,6),matte(k%2 ? 0x2a1a0e : 0xe8a92c),0,0,.026*k);
+    for (const side of [-1,1]) put(bee,new THREE.SphereGeometry(.036,7,5),matte(0xf4ead2),.034*side,.035,.03).scale.set(1.2,.12,.7);
+    bee.position.set(.95+.34*Math.cos(i*2.1),.42+.12*i,.42*Math.sin(i*1.7));
+    bee.rotation.y=i*1.3;
+    one.add(bee);
+  }
+  return one;
+}
+
+function thunder() {
+  const {group,neck}=thunderModel();
+  neck.rotation.y=.35;
+  return group;
+}
+function stag() {
+  const {group}=stagModel();
+  // A spirit is only light. Ink needs something to hold on to.
+  group.traverse(part=>{ if (part instanceof THREE.Mesh) part.material=matte(0xaebdc4); });
+  return group;
+}
+
+/** One of the real animals, standing or sitting as it would for whoever is quiet. */
+async function alive(coming: Promise<Animal>,grow: number,iris: number): Promise<Sitter> {
+  const one=await coming;
+  for (let i=0;i<30;i++) one.update(.05);
+  // Fur and whiskers are finer than any pen.
+  for (const part of [...one.object.children]) if (part.name==="shells" || part.name==="fins") part.removeFromParent();
+  if (grow) eyes(one.object,one.object.children.filter(({name})=>/^eye\d$/.test(name)) as THREE.Mesh[],{grow,irises:[iris],slit:false});
+  return {object:one.object,reach:1.5,done:()=>one.dispose()};
+}
+const PLACE={ground:()=>0,position:new THREE.Vector3(),heading:0} as const;
+const ALIVE: Record<string, () => Promise<Sitter>>={
+  mouse:()=>alive(deerMouse({...PLACE,whisker:.01}),1.35,0x2a1a12),
+  // The same one that sits in the river.
+  frog:()=>alive(createAnimal("frog",{...PLACE,variant:"bullfrog",seed:804,quality:"high"}),0,0),
+  trout:()=>alive(createAnimal("fish",{...PLACE,variant:"trout",seed:12,quality:"high"}),1.1,0xd8b050),
+};
+
+/** Those who are best seen from the side. */
+const ASIDE: Record<string, THREE.Vector3>={
+  trout:new THREE.Vector3(1,.22,.12).normalize(),mouse:new THREE.Vector3(1,.45,1.15).normalize(),frog:new THREE.Vector3(.75,.35,1).normalize(),drifter:new THREE.Vector3(1,.02,.95).normalize(),
+  comb:new THREE.Vector3(.25,.2,1).normalize(),"sail-tree":new THREE.Vector3(-1,.12,-.5).normalize(),
+};
+
+/** Those who are so finely made that all their lines would be one blot. */
+const FINE: Record<string, number>={pine:.3};
+
+function lizard() {
+  const one=makeLizard();
+  // Paper has no ground for a shadow to lie on.
+  one.getObjectByName("contact")?.removeFromParent();
+  return one;
+}
+
+const VALLEY: Record<string, () => THREE.Object3D>={
+  lizard,
+  pine,honey:hive,thunder,stag,
+};
+
+// ---- Those who have to be asked to sit another way ----
+
+const model=({models}: Painter,name: string)=>{ const kind=models[name], one=Array.isArray(kind) ? kind[0] : kind; return one!(); };
+/** The same chair everywhere, from the side that it is meant to be seen from. */
+const chair=(painter: Painter): Sitter=>({object:model(painter,"deckchair"),eye:new THREE.Vector3(.35,.55,1).normalize()});
+/** A creature after it has been at it for a while. Always the same while, so that it can be measured. */
+function busy(painter: Painter,name: string) {
+  const one=painter.creatures![name]!();
+  setClock(1.8e12);
+  for (let i=0;i<2;i++) one.move?.(NOW,.4);
+  one.object.position.set(0,0,0);
+  return one.object;
+}
+
+const POSED: Record<string, (painter: Painter) => Sitter | Promise<Sitter>>={
+  "vesper/deckchair":chair,"plume/deckchair":chair,"yon/deckchair":chair,"hither/deckchair":chair,
+  // The old one on Plume is mostly garden by now, and its head and its rattle are outside.
+  "plume/giant":()=>giant("plume-old"),
+  /** It only bends for somebody who is near. Its three stalks lean farther out than they do, or its pods would be one. */
+  "plume/source"(painter) {
+    const {object,show}=painter.source!(), root=object.children.find(part=>part instanceof THREE.Bone)!;
+    show(true,{...NOW,focus:new THREE.Vector3(4,0,0)});
+    for (const {quaternion} of root.children) quaternion.multiply(quaternion.clone());
+    return {object,eye:new THREE.Vector3(1,.22,.07).normalize()};
+  },
+  "umbra/regular":painter=>({object:model(painter,"regular"),eye:new THREE.Vector3(-.3,.5,-1).normalize()}),
+  /** Closer together than they sit, or there would be more snow than frogs. */
+  "thaw/clink"(painter) {
+    const object=busy(painter,"clink");
+    for (const one of object.children) one.position.multiplyScalar(.52);
+    return {object};
+  },
+  /** Sixty moths are sixty dots. These are seven, near enough to count their wings. */
+  "vesper/embers"(painter) {
+    const object=new THREE.Group(), {geometry,material}=busy(painter,"embers").children[0] as THREE.InstancedMesh, dark=matte(0x3a1c10);
+    const wing=matte((material as THREE.MeshBasicMaterial).color.getHex(),{side:THREE.DoubleSide});
+    for (let i=0;i<7;i++) {
+      const moth=new THREE.Group(), out=.36*Math.sqrt(i+.3);
+      for (const side of [-1,1]) put(put(moth,geometry.clone(),wing,.055*side,0,0),geometry.clone(),wing,.02*side,-.07,.004).scale.setScalar(.7);
+      moth.children.forEach((one,k)=>{ one.rotation.y=(k ? -1 : 1)*.5; });
+      put(moth,limb([[0,-.09,.03],[0,0,.04],[0,.08,.03]],.018,.008,6),dark);
+      for (const side of [-1,1]) put(moth,limb([[0,.07,.03],[.03*side,.13,.04],[.06*side,.15,.03]],.004,.003,4),dark);
+      moth.position.set(out*Math.sin(i*2.4),.15*i-.12*(i%3),out*Math.cos(i*2.4));
+      moth.rotation.set(-.35+.4*Math.sin(i*4),.6+.5*Math.sin(i*1.7),.7*Math.cos(i*3));
+      moth.scale.setScalar(1.7-.1*i);
+      object.add(moth);
+    }
+    return {object};
+  },
+  /** Only its shelf. The rest of the picture would be rack. Its rattle hangs over the edge. */
+  "hall/snake-rack"() {
+    const {object}=sleeper(.33), steel=matte(0x8b959b,{roughness:.4});
+    put(object,new THREE.BoxGeometry(.8,.06,.62),steel,0,-.031,0);
+    for (let i=0;i<3;i++) put(object,new THREE.BoxGeometry(.018,.018,.01),matte(0xffa04a),-.36+.045*i,-.031,.312);
+    return {object,eye:new THREE.Vector3(.35,.75,1).normalize(),reach:1.5};
+  },
+  /** Clear enough to see how much old air is in it. */
+  "thaw/source"(painter) {
+    const {object}=source(painter.source!()), bubble=matte(0xffffff);
+    for (const part of object.children) if (part instanceof THREE.InstancedMesh) part.visible=false;
+    object.traverse(part=>{ if (part instanceof THREE.Mesh && part.visible) part.material=matte(0xffffff,{vertexColors:true,transparent:true,opacity:.45,roughness:.3}); });
+    for (let i=0;i<34;i++) {
+      const up=speck(i,4), out=.5*Math.sqrt(speck(i,5))*(1-.45*up);
+      put(object,new THREE.SphereGeometry(.022+.035*speck(i,1),12,8),bubble,out*Math.sin(i*2.4),.12+1.05*up,out*Math.cos(i*2.4));
+    }
+    return {object,inner:.6};
+  },
+  /** Its thread is much longer. */
+  "vesper/kite"(painter) {
+    const object=model(painter,"kite"), drop=3.4;
+    for (const part of object.children) if (part.position.y>5) part.position.y-=drop; else if (part.position.y>2) { part.position.y-=drop/2; part.scale.y=1-drop/6; }
+    return {object,eye:new THREE.Vector3(.7,.2,1).normalize()};
+  },
+  /** A bell's skin is a trick of the light. On paper it is glass. */
+  "vesper/source"(painter) {
+    const {object}=source(painter.source!());
+    object.traverse(part=>{ if (part instanceof THREE.Mesh && part.material.userData.alone) part.material=matte(0x5fc4b2,{transparent:true,opacity:.62,side:THREE.DoubleSide,roughness:.3}); });
+    return {object};
+  },
+};
+
+// ---- Everybody else ----
+
+function source({object,show}: Source): Sitter {
+  show(true,NOW);
+  return {object};
+}
+
+/** Thaw keeps its summer to itself, except for a portrait. */
+function inBloom(draw: () => void) {
+  const was=season.bloom.value;
+  season.bloom.value=1;
+  draw();
+  season.bloom.value=was;
+}
+
+async function native(world: string,model: string): Promise<Sitter | null> {
+  if (model==="diamondback") return snake({});
+  if (world==="valley") return ALIVE[model]?.() ?? (VALLEY[model] ? {object:VALLEY[model]()} : null);
+  const painter=PAINTERS[world];
+  if (!painter) return null;
+  const posed=POSED[world+"/"+model];
+  if (posed) return posed(painter);
+  if (model==="giant") return giant(Object.keys(FINISHES).find(finish=>finish.startsWith(world)) ?? "");
+  if (model==="plume-glider") return glider(model);
+  if (FINISHES[model]) return snake({finish:model});
+  if (model==="source") return painter.source ? source(painter.source()) : null;
+  if (painter.creatures?.[model]) return {object:busy(painter,model)};
+  const kind=painter.models[model], one=Array.isArray(kind) ? kind[0] : kind;
+  return one ? {object:one()} : null;
+}
+
+/** Those that are only light in the game. Ink needs something to hold on to. */
+const LIGHTS: Record<string, () => THREE.Object3D>={
+  fireflies() {
+    const all=new THREE.Group(), body=matte(0x2c211a), collar=matte(0xc4542f), lamp=matte(0xe6f25a,{emissive:0xc8e030,emissiveIntensity:.5}), wing=matte(0xcfc6b0,{side:THREE.DoubleSide});
+    for (let i=0;i<5;i++) {
+      const one=new THREE.Group();
+      put(one,new THREE.SphereGeometry(.1,14,10),body).scale.set(.8,.7,1.5);
+      put(one,new THREE.SphereGeometry(.075,12,8),collar,0,.01,.15).scale.set(1.1,.7,.8);
+      put(one,new THREE.SphereGeometry(.085,14,10),lamp,0,-.02,-.16).scale.set(.85,.75,1.2);
+      for (const side of [-1,1]) {
+        const out=put(one,new THREE.SphereGeometry(.16,14,8),wing,.17*side,.09,-.03);
+        out.scale.set(1.1,.06,.5);
+        out.rotation.set(0,.5*side,.5*side);
+        put(one,limb([[.02*side,.03,.2],[.06*side,.08,.28],[.12*side,.09,.32]],.006,.004,5),body);
+      }
+      const out=.46*Math.sqrt(i);
+      one.position.set(out*Math.sin(i*2.4+.4),.25*i-.5,out*Math.cos(i*2.4+.4));
+      one.rotation.set(-.3,i*1.9-.6,.2*Math.sin(i*3));
+      all.add(one);
+    }
+    return all;
+  },
+  wisp() {
+    const all=new THREE.Group(), star=matte(0xcfe0ff,{flatShading:true,emissive:0x7fa8ff,emissiveIntensity:.45}), ray=matte(0x8fb0f0,{emissive:0x5f86e0,emissiveIntensity:.5});
+    put(all,new THREE.OctahedronGeometry(.3),star).scale.set(.62,1.15,.62);
+    for (let i=0;i<14;i++) {
+      const turn=i*Math.PI/7, long=i%2 ? .13 : .24, one=put(all,new THREE.ConeGeometry(.022,long,6),ray,(.5+long/2)*Math.sin(turn),(.5+long/2)*Math.cos(turn),0);
+      one.rotation.z=-turn;
+    }
+    return all;
+  },
+};
+function pet(id: string): Sitter | null {
+  if (LIGHTS[id]) return {object:LIGHTS[id]()};
+  // Only those two would have needed a dot of light.
+  const one=companions[id]?.(new THREE.Texture()) ?? FAR_COMPANIONS[id]?.();
+  one?.tick(.4,false);
+  // They hold still, and close together, for as long as it takes.
+  if (id==="butterflies") one!.group.children.forEach((each,i)=>{ each.position.set(.2*(i-1),.16*(i%2),0); each.rotation.set(.9,[.5,-.4,.2][i]!,0); });
+  return one ? {object:one.group} : null;
+}
+
+/** Whatever lies on a table to be drawn is seen a little from above. */
+const LYING=new THREE.Vector3(-.35,.32,1).normalize();
+const THINGS: Record<string, (id: string) => Sitter | null | Promise<Sitter>>={
+  pet,
+  find:id=>FIND_IDS.includes(id) ? {object:findModel(id),eye:LYING} : null,
+  form(id) {
+    const {palette,pattern}=leadFor(id)!;
+    return snake({palette,pattern,markSeed:7*Number(id.slice(-1))});
+  },
+  gear(id) {
+    const [,item,look]=/^([a-z]+)-(.*)$/.exec(id)!;
+    return {object:lying(item!,look==="plain" ? "" : look!),eye:LYING};
+  },
+};
+
+/** Whoever goes by this name. Nobody, if there is no such model. */
+export async function sitter(name: string): Promise<Sitter | null> {
+  const [,kind,id]=/^([a-z]+)-(.*)$/.exec(name)!;
+  if (THINGS[kind!]) return THINGS[kind!]!(id!);
+  const who=await native(kind!,id!);
+  return who && {eye:ASIDE[id!],inner:FINE[id!],during:kind==="thaw" ? inBloom : undefined,...who};
+}
+
+/** What lies on the trail, and who walks along with a player. */
+export const SMALL=[...FIND_IDS.map(id=>"find-"+id),...new Set([...Object.keys(companions),...Object.keys(FAR_COMPANIONS)].map(id=>"pet-"+id))];

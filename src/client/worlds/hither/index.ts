@@ -81,7 +81,6 @@ export const hither: Painter={
   companions:{postsnail:postSnail},
   finds,
   // Wet blue slate over whatever they were born with.
-  finishes:{hither:{dark:0x123a66,light:0x8fd4ea,share:.65}},
   gaze:GAZE,
   sights:[["lagoon",LAGOON.x,LAGOON.z,.2,40],["sea",STAIRS.x,STAIRS.z+20,.2,34],["big-lamp",X+LAMP.x,LAMP.z,LAMP.high,1.2]],
   build,

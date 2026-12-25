@@ -196,7 +196,7 @@ pub const SYSTEM: &[Body] = &[
     Body { away: 1.7, size: 1.7, turns: 3.0, starts: 0.25, line: "The white one. It is the elder by a few minutes, and it brings it up.", paint: ("#f7f3e6", "#aab0bd"), ..body("milk", "Milk", Shape::Sun, "two-suns") },
     Body { away: 2.6, size: 1.3, turns: 3.0, starts: 0.75, line: "The orange one. Its light is what your blue shadow is missing.", paint: ("#ec9440", "#94481d"), ..body("marmalade", "Marmalade", Shape::Sun, "two-suns") },
     Body { away: 17.0, size: 0.0, turns: 0.004, ..body("pair", "Hither and Yon", Shape::Moon, "two-suns") },
-    Body { away: 1.75, size: 0.72, turns: 1.004, starts: 0.75, spin: Spin::Locked(0.0), paint: ("#6fa9c9", "#23405e"), ..body("hither", "Hither", Shape::World, "pair") },
-    Body { away: 1.75, size: 0.72, turns: 1.004, starts: 0.25, spin: Spin::Locked(0.0), paint: ("#dcb25a", "#6b4526"), ..body("yon", "Yon", Shape::World, "pair") },
+    Body { away: 1.75, size: 0.72, turns: 1.004, starts: 0.75, spin: Spin::Locked(0.0), line: "Wet, and blue, and busy. They wave with whichever hand is not holding something.", paint: ("#6fa9c9", "#23405e"), ..body("hither", "Hither", Shape::World, "pair") },
+    Body { away: 1.75, size: 0.72, turns: 1.004, starts: 0.25, spin: Spin::Locked(0.0), line: "High, and dry, and gold, and it has never once set. Somebody up there is waving.", paint: ("#dcb25a", "#6b4526"), ..body("yon", "Yon", Shape::World, "pair") },
     Body { away: 25.0, size: 1.6, turns: 0.001, starts: 0.4, line: "There were others, closer in. Two suns are hard on small planets. This is the one who saw them go.", paint: ("#9fb0c9", "#3f4c69"), ..body("witness", "Witness", Shape::Giant, "two-suns") },
 ];

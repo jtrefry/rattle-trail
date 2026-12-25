@@ -3,7 +3,7 @@
 
 // What a player builds up, as the page shows it: the trail's own readouts,
 // news of finds and ranks, and its pages in the journal. The server decides all of it.
-import { findPicture } from "./finds.ts";
+import { drawing } from "./book/drawings.ts";
 import { wobbly } from "./handwriting.ts";
 import { createCards } from "./calm.ts";
 import type { Card, Turns } from "./calm.ts";
@@ -78,7 +78,7 @@ export function setupLegend({audio,book,atlas,turns,playing}: Tools) {
     shown.toReversed().forEach(card=>{
       let node=drawn.get(card);
       if (!node) {
-        node=make("div","toast "+card.kind,"",...(card.find ? [findPicture(card.find)] : []),make("div","","",make("strong","",""),make("span","",card.detail)));
+        node=make("div","toast "+card.kind,"",...(card.find ? [drawing("find-"+card.find,40,40)] : []),make("div","","",make("strong","",""),make("span","",card.detail)));
         drawn.set(card,node);
         $("toasts").prepend(node);
       }

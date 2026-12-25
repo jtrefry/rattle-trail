@@ -1,13 +1,11 @@
 // Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
-// Nicer versions of what goes in a pack, in the journal. Each is a picture of
-// the thing itself, as everybody else will see it.
+// Nicer versions of what goes in a pack, in the journal. Each is drawn from the
+// thing itself, as everybody else will see it.
 import type { Legend, Version } from "../api.ts";
 import { button, make } from "../dom.ts";
-import { takePicture } from "../finds.ts";
-import { lying } from "./alone.ts";
-import { pictured } from "./stuff.ts";
+import { drawing } from "../book/drawings.ts";
 
 /** The order that things are put on in. */
 const ORDER=["mask","tank","canteen","coat","sunshade","lamp","rope","case","jar","satchel"];
@@ -24,13 +22,7 @@ const PLAIN: Record<string, [name: string, text: string]>={
   satchel:["Plain pack","It knows the shape of your back."],
 };
 
-/** A picture that is taken again once its paint is here. */
-function picture(item: string,look: string) {
-  const take=()=>takePicture(`gear-${item}-${look}`,()=>lying(item,look),192);
-  const frame=make("div","shown");
-  void pictured().then(()=>frame.replaceChildren(take()));
-  return frame;
-}
+const picture=(item: string,look: string)=>make("div","shown","",drawing(`gear-${item}-${look || "plain"}`,108,108));
 
 export function versions({versions,rank,profile}: Legend,act: (what: string,id: string) => void): HTMLElement[] {
   if (!versions?.length) return [];

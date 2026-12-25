@@ -219,7 +219,9 @@ export const companions: Partial<Record<string, (dot: THREE.Texture) => Companio
   },
   noodle() {
     const group=new THREE.Group(), beads: THREE.Object3D[]=[];
-    for (let i=0;i<20;i++) beads.push(part(group,ball,lit(i%4<2 ? 0xe8b96a : 0x8a5a2f,.08),0,.04,-.035*i,i ? .034-.0011*i : .046));
+    for (let i=0;i<20;i++) beads.push(part(group,ball,lit(i%4<2 ? 0xe8b96a : 0x8a5a2f,.08),0,.04,-.03*i,i ? .035-.0009*i : .046));
+    // A hatchling's rattle is one button. It is very proud of it.
+    for (let i=0;i<2;i++) beads.push(part(group,ball,lit(0xf4e3bd,.1),0,.045+.012*i,-.03*20-.022*i,.024-.004*i));
     for (const side of [-1,1]) part(group,ball,glowing(0x17120a),.022*side,.065,.03,.009);
     group.scale.setScalar(1.35);
     return {group,fly:0,side:.8,tick(t: number,moving: boolean) {

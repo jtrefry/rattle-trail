@@ -97,7 +97,6 @@ export const yon: Painter={
   source:()=>garden(0x4f9fe0,0xe4f6ff),
   creatures:{"slow-post":slowPost},
   // Dry gold over whatever they were born with.
-  finishes:{yon:{dark:0x8a4a0c,light:0xffd56a,share:.65}},
   gaze:GAZE,
   sights:[["arch",ARCH.x,ARCH.z,ARCH.high,ARCH.wide],["brine",X+26,BRINE.z,.2,40],["big-lamp",X+LAMP.x,LAMP.z,LAMP.high,1.2]],
   build,

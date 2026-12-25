@@ -3,21 +3,20 @@
 
 // The section on rattlesnakes: what every hiker should know, each snake that a
 // player owns, those that bit them, and the kinds that live on other worlds.
-// Each has a plate with the snake itself on it, turning slowly.
-import { localSnake } from "../../look.ts";
+// Those that
+// somebody has met are drawn as they look, and turn slowly.
 import { api } from "../api.ts";
 import type { Legend, Snake, SnakeStory } from "../api.ts";
 import { button, make } from "../dom.ts";
 import { wobbly } from "../handwriting.ts";
 import { inOrOn } from "../names.ts";
-import { sign } from "./marks.ts";
+import { drawing } from "./drawings.ts";
+import { outline } from "./marks.ts";
 import { pictureOf, snakeFacts, snakeName, words } from "../profile.ts";
-import type { Traits } from "../snake-skin.ts";
-import { createSnakePreview } from "../specimen.ts";
-import { FINISHES } from "../worlds/index.ts";
 import { KINDS } from "./kinds.ts";
 import type { Kind } from "./kinds.ts";
 import type { Book, Leaf } from "./leaf.ts";
+import { createPlate } from "./plate.ts";
 
 interface Known {
   /** The player's own snakes. */
@@ -41,36 +40,15 @@ const FACTS: [title: string, text: string, notes: string[]][] = [
   ["Being one","Whoever has claimed a newborn can become a snake. You will find that hikers are loud, that the ground tells you things, and that nobody ever says good morning.",["became","claimed"]],
 ];
 
+/** Whose drawing is of one in particular, since there is only one. */
+const GROWN: Partial<Record<string, string>> = {"plume-old":"giant"};
+
 const date = (at: number) => new Date(at).toLocaleDateString("en-US",{day:"numeric",month:"long",year:"numeric"});
 const times = (count: number) => count===1 ? "once" : count===2 ? "twice" : count+" times";
 const capital = (text: string) => text[0]!.toUpperCase()+text.slice(1);
 
-/** The one drawing of a snake that all of these pages share, since a browser has only so many. */
-function createPlate() {
-  const canvas=make("canvas"), message=make("p","waiting"), hold=make("div","specimen","",canvas,message);
-  let preview: ReturnType<typeof createSnakePreview> | undefined, soon=0;
-  canvas.tabIndex=0;
-  // It turns with the arrow keys, so the book leaves those alone.
-  canvas.dataset.keys="";
-  canvas.setAttribute("role","img");
-  return {
-    lay(caption: string) {
-      // The leaf that is turning away keeps a still picture of it.
-      if (hold.isConnected && preview) hold.replaceWith(make("div","specimen","",preview.still()));
-      return [hold,make("p","caption",caption)];
-    },
-    /** Call it once the plate lies in the page, since a drawing needs to know its size. */
-    show(look: Traits,name: string,shade=0) {
-      canvas.setAttribute("aria-label",`${name}, turning slowly. The arrow keys turn it.`);
-      preview??=createSnakePreview(canvas,message,true);
-      preview.shade(shade);
-      // Nobody has to wait for the snakes that they only leaf past.
-      clearTimeout(soon);
-      soon=window.setTimeout(()=>void preview!.show(look),200);
-    },
-    shade:(to: number)=>preview?.shade(to),
-  };
-}
+/** The drawing of a whole kind of them, which was made before anybody opened the book. */
+const portrait = (name: string,caption: string) => [make("div","sitting","",drawing(name,560,480)),make("p","tally",caption)];
 
 export function addSnakes(book: Book,{owned,data,worlds,notes,patterns}: Known) {
   const plate=createPlate();
@@ -84,8 +62,8 @@ export function addSnakes(book: Book,{owned,data,worlds,notes,patterns}: Known) 
 
   book.add("snakes",()=>[{
     id:"rattlesnakes", title:"Rattlesnakes", about:"What every hiker should know",
-    plate:()=>plate.lay("Western diamondback. Drawn from life. It would not hold still."),
-    opened:()=>{ plate.show(localSnake(),"A western diamondback"); return ()=>{}; },
+    stamp:()=>drawing("valley-diamondback-3-small",132,108),
+    plate:()=>portrait("valley-diamondback-3","Western diamondback. Drawn from life. It asked to see the ears, and there are none."),
     words(noted) {
       const answers=noted ? notes("snakes") : new Map<string, string>();
       const take=(id: string)=>{ const text=answers.get(id); answers.delete(id); return text ? [wobbly(text)] : []; };
@@ -168,9 +146,9 @@ export function addSnakes(book: Book,{owned,data,worlds,notes,patterns}: Known) 
 
   book.add("snakes",()=>{
     const reached=new Set(worlds().map(({id})=>id));
-    return KINDS.filter(kind=>reached.has(kind.world) && FINISHES[kind.finish]).map(kind=>data()!.kinds.includes(kind.finish) ? native(kind) : {
+    return KINDS.filter(kind=>reached.has(kind.world)).map(kind=>data()!.kinds.includes(kind.finish) ? native(kind) : {
       id:"kind-"+kind.finish, title:"Somebody lives there", group:"On other worlds", blank:true, about:"Not met yet",
-      plate:()=>[make("div","frontispiece missing","",sign("snakes"))],
+      plate:()=>[make("div","sitting","",outline("snake"))],
       words:()=>[make("p","missing","There are tracks. Go and see whose.")],
     });
   });
@@ -178,8 +156,8 @@ export function addSnakes(book: Book,{owned,data,worlds,notes,patterns}: Known) 
     const home=worlds().find(({id})=>id===world)!.name;
     return {
       id:"kind-"+finish, title:name, group:"On other worlds", about:"Lives on "+home, note,
-      plate:()=>plate.lay("Each has its own pattern under this, as everywhere."),
-      opened:()=>{ plate.show({...localSnake(),finish},name); return ()=>{}; },
+      stamp:()=>drawing(`${world}-${GROWN[finish] ?? finish}-3-small`,132,108),
+      plate:()=>portrait(`${world}-${GROWN[finish] ?? finish}-3`,"Each has its own pattern under this, as everywhere."),
       words:()=>([["It began as",began],["What it became",became],["What the rattle is for",rattle],["What it cannot do",cost]] as const)
         .flatMap(([title,text])=>[make("h4","",title),make("p","",text)]),
     };

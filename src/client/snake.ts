@@ -20,21 +20,13 @@ import type { SnakeSeen } from "./api.ts";
 import type { Crawler, Winding } from "./motion.ts";
 import type { Traits } from "./snake-skin.ts";
 import { trailTime } from "./clock.ts";
+import { animalWorker } from "./workers.ts";
 import { ringCount } from "../snake-model/rattle.ts";
 import { setShade } from "../snake-model/shade.ts";
 
-const animalWorkerPolicy = window.trustedTypes && window.trustedTypes.createPolicy
-  ? window.trustedTypes.createPolicy("rattle-animal", {
-    createScriptURL(url: string) {
-      if (url === "/animal-worker.js") return url;
-      throw new Error("blocked worker url");
-    },
-  })
-  : null;
-
-const worker = () => typeof Worker === "undefined" ? null : new Worker(animalWorkerPolicy ? animalWorkerPolicy.createScriptURL("/animal-worker.js") : "/animal-worker.js");
-setWorkerFactory(worker as () => Worker);
-setCrew(worker);
+const hire = () => typeof Worker === "undefined" ? null : animalWorker();
+setWorkerFactory(hire as () => Worker);
+setCrew(hire);
 
 const GIRTH: Record<string, number> = { slender: 0.86, medium: 1, heavy: 1.16, stout: 1.28 };
 const followPos = new THREE.Vector3();

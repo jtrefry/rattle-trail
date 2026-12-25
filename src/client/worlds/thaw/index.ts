@@ -101,7 +101,6 @@ export const thaw: Painter={
   companions:{clink:ping},
   finds,
   // A pale winter skin, that lets the summer colors through.
-  finishes:{thaw:{dark:0x4b6480,light:0xf4faff,share:.6}},
   build,
 };
 

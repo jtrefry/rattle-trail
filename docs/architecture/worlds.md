@@ -230,7 +230,7 @@ The server decides everything. The page only draws, so a world may look like any
 - `light(now)` for the sun, sky, and haze
 - `models` with one entry for each kind of thing the server lists, standing at y = 0. An entry may be a list, and then each place takes one of them, so that no two trees side by side need be alike
 - `cover` for the grass, moss, flowers, and pebbles that fill the ground between those things. The server does not know of it
-- `creatures`, `source`, `camp`, and `finishes`, if the plain ones will not do
+- `creatures`, `source`, and `camp`, if the plain ones will not do. How its rattlesnakes look is in `finishes.ts`, beside those of the other worlds
 - `pictures` for the files in `public/surfaces/` that it is covered in. The world waits for them, and lets go of them when nobody is there
 - `gaze` for where whoever has just come through the ring is turned to look
 - `under` for how far below `height` the loose ground lies, where `build` has laid something else to walk on, such as steps

@@ -23,7 +23,7 @@ export const ourSnake={name:"our-snake",setup(task) {
 
 // "node build.mjs --watch" builds again whenever a source file changes.
 if (process.argv[1]===here("build.mjs")) await Promise.all([
-  {entryPoints:[here("src/client/main.ts")],outfile:here("public/game.js"),minify:true},
+  {entryPoints:[here("src/client/start.ts")],outfile:here("public/game.js"),minify:true},
   {entryPoints:[here("src/snake-model/worker.ts")],outfile:here("public/animal-worker.js"),minify:true},
 ].map(async one=>{
   const task={...one,bundle:true,format:"iife",logLevel:"warning",plugins:[ourSnake]};

@@ -20,7 +20,8 @@ import { buildMoments, DOOR, knot, KNOTS, mood, smallRoom, TALL, tube } from "./
 import { barked, mossy, trunkBark } from "./moss.ts";
 import { buildOrgan, moonStone } from "./organ.ts";
 import { buildSong } from "./song.ts";
-import { beatRattles, fourthBeat, halos, hush, lightRattle, mock, tapper, vent } from "./life.ts";
+import { beatRattles, fourthBeat, hush, mock, tapper, vent } from "./life.ts";
+import { halos } from "./rattle.ts";
 import { buildSky, starward, sunward } from "./sky.ts";
 import { heard, makeEars, makeWaves, QUIET, shade, X } from "./waves.ts";
 
@@ -139,7 +140,6 @@ export const umbra: Painter={
   creatures:{tapper,hush},
   companions:{mock},
   finds,
-  finishes:{umbra:{dark:0x1c1830,light:0xb9b2dc,share:.6,dress:lightRattle}},
   music:"night",
   build,
 };

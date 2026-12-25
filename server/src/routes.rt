@@ -102,6 +102,8 @@ web::routes! { App {
     GET "/music/{file}" public => pages::music,
     /// The pictures that a far world is covered in
     GET "/surfaces/{file}" public => pages::surface,
+    /// The drawings in the journal, made by tools/drawings
+    GET "/drawings/{file}" public => pages::drawing,
     /// The website's field journal: what players have found between them
     GET "/journal" public => website::journal,
     /// A page for each world that somebody has found

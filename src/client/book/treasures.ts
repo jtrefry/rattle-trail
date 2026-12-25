@@ -5,12 +5,10 @@
 // each collection, and for those who came along because of one.
 import type { FindSet, Legend, Tonic } from "../api.ts";
 import { button, make } from "../dom.ts";
-import { findPicture } from "../finds.ts";
 import { icon } from "../icons.ts";
+import { drawing } from "./drawings.ts";
 import type { Book, Leaf } from "./leaf.ts";
-import { sketch } from "./ink.ts";
 import { strokes, unknown } from "./marks.ts";
-import { companion } from "./models.ts";
 import { share } from "./words.ts";
 
 export const RARITY=["Common","Uncommon","Rare","Epic","Legendary"];
@@ -68,13 +66,13 @@ export function setupTreasures({book,data,notes,call}: Tools) {
   function collection(set: FindSet,{profile:{finds,pets,pet}}: Legend): Leaf {
     const have=set.finds.filter(find=>find.id), owned=pets.includes(set.pet), all=set.finds.length;
     return {id:set.id,title:set.name,about:share(have.length,all)+(owned ? ", and "+set.petName : ""),
-      stamp:()=>have[0] ? findPicture(have[0].id!) : unknown(),
+      stamp:()=>have[0] ? drawing("find-"+have[0].id,108,108) : unknown(),
       plate:()=>[make("div","finds","",...set.finds.map(({id,name,rarity,hint})=>{
         const many=id ? finds[id] ?? 0 : 0;
-        return make("div","find rarity-"+rarity+(id ? "" : " unknown"),"",id ? findPicture(id) : unknown(),
+        return make("div","find rarity-"+rarity+(id ? "" : " unknown"),"",id ? drawing("find-"+id,108,108) : unknown(),
           make("strong","",name ?? "Not found yet"),make("span","",id ? RARITY[rarity]+" · ×"+count(many) : hint));
       }))],
-      words:()=>[make("div","sitting small","",owned ? sketch("pet/"+set.pet,420,360,3,()=>companion(set.pet)) : unknown()),
+      words:()=>[make("div","sitting small","",owned ? drawing("pet-"+set.pet,420,368) : unknown()),
         make("p","lead",owned ? set.petName+" came with the last one, and stayed." : `Find all ${all}, and somebody comes to see who did.`),
         ...(owned ? [button(pet===set.pet ? "Send "+set.petName+" home" : "Ask "+set.petName+" along",()=>call(pet===set.pet ? "" : set.pet),false,pet===set.pet)] : [])]};
   }

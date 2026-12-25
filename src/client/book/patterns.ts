@@ -7,6 +7,7 @@
 import { AMETHYST, GUIDE } from "../../field-guide.ts";
 import type { Guide, Role } from "../api.ts";
 import { button, make } from "../dom.ts";
+import { drawing } from "./drawings.ts";
 import { outline } from "./marks.ts";
 
 interface Known {
@@ -26,7 +27,7 @@ export const six=({guide,practice}: Pick<Known, "guide" | "practice">)=>[
   make("p","","Hikers claim newborns, and snakes bond with them. Clues come from points, and from stones that somebody mined."),
   make("ul","outlines six","",...GUIDE.map(({id,name,stone})=>{
     const owned=guide.owned.includes(id);
-    return make("li",owned ? "owned" : "","",outline("snake"),make("span","",owned || practice ? name : stone));
+    return make("li",owned ? "owned" : "","",owned || practice ? drawing("form-"+id,132,112) : outline("snake"),make("span","",owned || practice ? name : stone));
   }))];
 
 export function patterns({guide,collected,practice,role,charted,view}: Known) {

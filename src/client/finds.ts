@@ -5,7 +5,6 @@
 // simple shapes, about as wide as a hand is long, in their natural colors. The
 // ring under a find shows how rare it is.
 import * as THREE from "three";
-import { studio } from "./studio.ts";
 import { FAR_FINDS } from "./worlds/index.ts";
 
 type Build = (group: THREE.Group) => void;
@@ -476,6 +475,9 @@ const FINDS: Record<string, Build> = {
 export const FOUND = Object.keys(FINDS);
 const made = new Map<string, THREE.Group>();
 
+/** Everything that may lie on a trail, in the valley and far away. */
+export const FIND_IDS = [...FOUND,...Object.keys(FAR_FINDS)];
+
 /** A find, by its id. */
 export function findModel(id: string) {
   let model = made.get(id);
@@ -489,50 +491,4 @@ export function findModel(id: string) {
     made.set(id,model);
   }
   return model.clone();
-}
-
-// ---- Pictures for the journal ----
-
-const SIZE = 96;
-const pictures = new Map<string, HTMLCanvasElement>();
-let stage: { scene: THREE.Scene; camera: THREE.OrthographicCamera } | null = null;
-
-/** A picture of a find, so that the journal shows what lay on the trail. */
-export const findPicture = (id: string) => takePicture(id,() => findModel(id));
-
-/** A picture of anything small, taken once and kept by its name. */
-export function takePicture(id: string, build: () => THREE.Object3D, size = SIZE) {
-  const picture = document.createElement("canvas");
-  picture.width = picture.height = size;
-  picture.setAttribute("aria-hidden","true");
-  const paper = picture.getContext("2d")!;
-  const kept = pictures.get(id);
-  if (kept) {
-    paper.drawImage(kept,0,0);
-    return picture;
-  }
-  try {
-    if (!stage) {
-      const scene = new THREE.Scene(), sun = new THREE.DirectionalLight(0xfff2dc,2.6);
-      sun.position.set(-1,2,3);
-      scene.add(new THREE.HemisphereLight(0xffffff,0x8b8f9c,1.7),sun);
-      stage = { scene, camera: new THREE.OrthographicCamera(-1,1,1,-1,.1,20) };
-    }
-    const renderer = studio(size,size), { scene, camera } = stage, model = build();
-    model.rotation.y = -.35;
-    scene.add(model);
-    const around = new THREE.Box3().setFromObject(model).getBoundingSphere(new THREE.Sphere());
-    camera.left = camera.bottom = -around.radius*.92;
-    camera.right = camera.top = around.radius*.92;
-    camera.position.set(around.center.x,around.center.y+.9,around.center.z+3);
-    camera.lookAt(around.center);
-    camera.updateProjectionMatrix();
-    // Twice, because on a busy graphics card the first picture of something new can miss a part of it.
-    renderer.render(scene,camera);
-    renderer.render(scene,camera);
-    scene.remove(model);
-    paper.drawImage(renderer.domElement,0,0);
-    pictures.set(id,picture);
-  } catch { /* The name says what it is. */ }
-  return picture;
 }

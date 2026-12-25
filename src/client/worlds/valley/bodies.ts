@@ -119,8 +119,8 @@ export async function toad({seed=3,...options}: Options): Promise<Animal> {
 }
 
 /** A deer mouse: all ears and eyes, brown above, and white below, as if it had been dipped. A large one, so that a snake can find it. */
-export async function mouse({seed=4,...options}: Options): Promise<Animal> {
-  const size=1.35, animal=await createAnimal("rat",{...shared,...options,quality:"medium",variant:"agouti",sex:"female",age:"juvenile",seed,overrides:{size,tail:1.12,tailThick:.72,ear:1.7,earWidth:1.3,muzzle:.86,whisker:1.2}});
+export async function mouse({seed=4,whisker=1.2,...options}: Options & { whisker?: number }): Promise<Animal> {
+  const size=1.35, animal=await createAnimal("rat",{...shared,...options,quality:"medium",variant:"agouti",sex:"female",age:"juvenile",seed,overrides:{size,tail:1.12,tailThick:.72,ear:1.7,earWidth:1.3,muzzle:.86,whisker}});
   const fawn=new THREE.Color(0xcf9862), dusk=new THREE.Color(0x7a553a), white=new THREE.Color(0xf1e9da), pink=new THREE.Color(0xd9a08c);
   repaint(animal,size,({x,y,z,behind,over,up},tint)=>{
     if (behind<.004) return void tint.copy(pink);

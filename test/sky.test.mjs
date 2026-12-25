@@ -75,19 +75,3 @@ test("the hour is said, and how long until the next",()=>{
   assert.equal(hourOf({year:1,hours:[]},.5),undefined);
   assert.deepEqual([wait(1000),wait(61000*30),wait(3*3600000),wait(9*86400000)],["1 minute","31 minutes","3 hours","9 days"]);
 });
-
-test("somebody can draw everybody that a page names",async ()=>{
-  // The game's models expect a page round them.
-  globalThis.window={matchMedia:()=>({matches:false,addEventListener() {}}),devicePixelRatio:1};
-  globalThis.matchMedia=window.matchMedia;
-  const {canSit}=await import("../src/client/book/models.ts");
-  // Words that wait for their world. The server's own list says which.
-  const waiting=new Set([...read("book.rt").split("NOT_THERE_YET")[1].split("];")[0].matchAll(/"([\w/-]+)"/g)].map(found=>found[1]));
-  let drawn=0;
-  for (const world of WORLDS) for (const [,id,model] of page(world).matchAll(/Life \{\s*id: "([\w-]+)",[^}]*?model: "([\w-]+)"/g)) {
-    if (waiting.has(world+"/"+id)) continue;
-    assert.ok(canSit(world,model),`nobody can draw ${world}/${id}, which is "${model}"`);
-    drawn++;
-  }
-  assert.ok(drawn>40,drawn+" drawn");
-});

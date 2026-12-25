@@ -350,7 +350,6 @@ dialog>.close~h2,dialog>.close~small,dialog>.close~.folio { padding-right:44px }
 #tasks li { display:flex; justify-content:space-between; gap:.8rem; padding:.18rem .3rem; color:#d5dfd3; background:linear-gradient(90deg,#ffb65626 calc(100%*var(--done)),transparent 0) }
 #tasks b { font-variant-numeric:tabular-nums }
 #tasks .done { opacity:.5; text-decoration:line-through }
-.find canvas { width:44px; height:44px; flex-shrink:0 }
 #spoils { margin:1rem 0; padding:.9rem; border-block:1px solid var(--line) }
 #spoils-list { display:flex; justify-content:space-around; text-align:center }
 #spoils-list strong { display:block; font-size:1.7rem; color:var(--gold) } #spoils-list span { font-size:.76rem }

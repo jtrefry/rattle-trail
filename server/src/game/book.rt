@@ -86,7 +86,8 @@ pub const NEARBY: [&str; 9] = ["source", "giant", "diamondback", "mouse", "lizar
 pub struct Body {
     pub id: &'static str,
     pub name: &'static str,
-    /// What a hiker would say of it. A world that has pages needs none.
+    /// What a hiker would say of it. A world that has pages needs none, unless
+    /// it can be seen from the map of another.
     pub line: &'static str,
     pub shape: Shape,
     /// What it goes round, by its id. The middle of a system goes round nothing.

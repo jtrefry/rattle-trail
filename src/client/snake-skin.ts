@@ -14,7 +14,7 @@ import { BODY, colorsOf as colors, smooth } from "../snake-model/paint.ts";
 import type { Wash } from "../snake-model/paint.ts";
 import { setMap, setScales } from "../snake-model/scales.ts";
 import { paintEyes } from "./snake-eyes.ts";
-import { FINISHES } from "./worlds/index.ts";
+import { FINISHES } from "./worlds/finishes.ts";
 import { TONGUE } from "../snake-model/mouth.ts";
 export { PALETTES, youthOf } from "../snake-model/paint.ts";
 

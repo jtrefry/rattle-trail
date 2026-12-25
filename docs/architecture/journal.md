@@ -31,7 +31,10 @@ flowchart LR
 | `src/client/book/stories.ts` | The stories, with gaps for the missing pieces |
 | `src/client/book/sky.ts` | Where every sun, planet, and moon is at a moment, and what hour it is there |
 | `src/client/book/orrery.ts`, `stars.ts` | The star map: how it is drawn, and how it is held |
-| `src/client/book/ink.ts`, `models.ts` | Drawings, made from the game's own models |
+| `tools/drawings/`, `public/drawings/` | The drawings, and the script that makes them from the game's own models |
+| `src/client/book/drawings.ts` | Shows them, one by one, as somebody turns to them |
+| `src/client/book/plate.ts`, `easel.ts` | A player's own snakes, drawn in a worker while somebody turns them |
+| `src/client/book/ink.ts`, `sit.ts` | The pen that draws all of them, and how a snake sits for it |
 | `src/client/book/treasures.ts` | Vials, medicines, collections, and companions |
 | `src/client/book/snakes.ts` | The rattlesnakes |
 | `public/book.css` | How paper, ink, buttons, and lists look in it |
@@ -126,13 +129,27 @@ A note shows only to somebody who comes back to a page that they have read befor
 
 ## Draw somebody
 
-```ts
-sketch("vesper/pacer",560,480,3,()=>sitter("vesper","pacer"));
+```sh
+node tools/drawings/draw.mjs             # whoever is new, or has changed
+node tools/drawings/draw.mjs vesper-     # everybody on Vesper
 ```
 
-It returns a canvas at once, with a pen mark on it. The drawing follows as soon as somebody can see it. The last arguments are the hand (1 for pencil, 2 for ink, 3 for watercolor) and whoever sits for it. Drawings are made on the page from the models that walk about in the world, so they are never out of date and there is nothing to download. One small renderer, in `studio.ts`, makes them all, and each is kept until the page closes.
+Everybody in the book is drawn before anybody opens it, from the model that walks about in the world. The script opens the models in a browser, and draws each three times: in pencil, in ink, and in watercolor. The files go to `public/drawings/`, about 20 KB for a large one. Look at them, and commit them with your model.
 
-`sitter` finds a model by its world and name. Most need nothing. `ASIDE` in `models.ts` turns somebody who looks better from another side.
+The names come from the server's own pages, so a new `Life` needs nothing but the command. Then the page says:
+
+```ts
+drawing("vesper-pacer-3",560,480);
+```
+
+It returns an image at once, and a pencil line looks for the drawing until it is there. Nothing is made while somebody plays, so no page holds up a frame.
+
+- **Drawings do not go stale.** `drawn.json` holds what each model was like when it was drawn: how large, how many faces, and what color. `test/drawings.test.mjs` builds everybody again without a browser. When somebody has changed, it fails, and names the command.
+- **Whoever sits badly** gets a pose in `sitters.ts`. `ASIDE` turns them. `POSED` moves them closer together, or shortens a thread that would leave the page.
+- **Every snake shows its head, its eyes, and its rattle.** `sit.ts` sees to that.
+- **On white.** The page prints a drawing on its own paper, with `mix-blend-mode`.
+
+A player's own snake has a face of its own, so nobody can draw it in advance. `easel.ts` does it in a worker, which takes a few seconds, and then draws it again as often as somebody turns it. The worker runs the same `game.js` as the page: `start.ts` says which half of it.
 
 ## At a stone ring
 
