@@ -6,7 +6,7 @@
 import * as THREE from "three";
 import { rise, speck } from "../painter.ts";
 import type { Now, Stage } from "../painter.ts";
-import { leaves } from "../cover.ts";
+import { leaves, plain } from "../cover.ts";
 import { foliage, lump, matte, painted, put, rock, swarm, weld } from "../props.ts";
 import { ranges } from "../vista.ts";
 import { FALL, HOLLOW, ROOF, UPDRAFT, VINES, X, floor, height, ridge } from "./ground.ts";
@@ -31,22 +31,25 @@ const seconds=({still,dt}: Now)=>still ? 0 : dt;
 const wrap=(x: number,size: number)=>((x%size)+size)%size;
 
 /** Thin sheets, one over the other, so that the edge is soft. */
-function fog({group,phone}: Stage): Part {
+function fog({group,phone,height}: Stage): Part {
   const side=168, cells=42, shape=new THREE.PlaneGeometry(side,side,cells,cells), sheets=new THREE.Group();
   shape.rotateX(-Math.PI/2);
-  const uniforms={tint:{value:new THREE.Color()},drift:{value:0}};
+  const land=new THREE.BufferAttribute(new Float32Array(shape.attributes.position!.count),1);
+  shape.setAttribute("land",land);
+  const uniforms={tint:{value:new THREE.Color()},drift:{value:0},plain};
   const material=new THREE.ShaderMaterial({
     transparent:true,depthWrite:false,side:THREE.DoubleSide,uniforms,
-    vertexShader:`uniform float drift;varying vec3 at;varying float swell;
+    vertexShader:`attribute float land;uniform float drift;varying vec3 at;varying float swell,deep;
       void main(){
         vec4 w=modelMatrix*vec4(position,1.);
         // Billows. They only ever stand higher than the true edge, so nobody trusts them too far.
         swell=sin(w.x*.21+drift*9.+1.7*sin(w.z*.13-drift*5.))*sin(w.z*.19-drift*7.+1.3*sin(w.x*.11));
         w.y+=.3+.3*swell;
         at=w.xyz;
+        deep=w.y-land;
         gl_Position=projectionMatrix*viewMatrix*w;
       }`,
-    fragmentShader:`uniform vec3 tint;uniform float drift;varying vec3 at;varying float swell;
+    fragmentShader:`uniform vec3 tint;uniform float drift;uniform vec4 plain[8];varying vec3 at;varying float swell,deep;
       float hash(vec2 p){return fract(sin(dot(p,vec2(12.99,78.23)))*4375.5);}
       float soft(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);}
       void main(){
@@ -56,7 +59,14 @@ function fog({group,phone}: Stage): Part {
         vec2 roll=vec2(soft(p*.7+drift),soft(p*.7+9.-drift*.8));
         float curl=.5*soft(p+1.7*roll)+.3*soft(p*2.6+2.*roll-drift*1.6)+.2*soft(p*6.1+drift*2.), away=distance(at,cameraPosition);
         float lit=curl-.5*soft(p+1.7*roll+vec2(.35,.22))-.25;
-        float thick=(.2+.85*smoothstep(.25,.75,curl))*(1.-smoothstep(${ROOF-X-9}.,${ROOF-X+3}.,east))*smoothstep(.2,2.4,away)*(1.-smoothstep(34.,80.,away));
+        float thick=(.2+.85*smoothstep(.25,.75,curl))*(1.-smoothstep(${ROOF-X-9}.,${ROOF-X+3}.,east))*smoothstep(.2,2.4,away)*(1.-smoothstep(34.,80.,away))*smoothstep(0.,.6,deep);
+        // Along every line of sight that ends at a snake it is thin. It may hide the ground, but not what bites.
+        vec3 way=normalize(at-cameraPosition);
+        for (int i=0;i<8;i++) if (plain[i].w>0.) {
+          vec3 to=plain[i].xyz-cameraPosition;
+          float ahead=dot(to,way);
+          if (ahead>away-.5) thick*=mix(.1,1.,smoothstep(.3,.85,length(to-way*ahead)/plain[i].w));
+        }
         gl_FragColor=vec4(tint*(.5+.6*curl+1.1*lit+.12*swell),thick);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -77,8 +87,12 @@ function fog({group,phone}: Stage): Part {
     const x=Math.round(now.focus.x/cell)*cell, z=Math.round(now.focus.z/cell)*cell;
     if (laid!==x+","+z) {
       laid=x+","+z;
-      for (let i=0;i<spots.count;i++) spots.setY(i,floor(x+spots.getX(i),z+spots.getZ(i)));
-      spots.needsUpdate=true;
+      for (let i=0;i<spots.count;i++) {
+        const px=x+spots.getX(i), pz=z+spots.getZ(i);
+        spots.setY(i,floor(px,pz));
+        land.setX(i,height(px,pz));
+      }
+      spots.needsUpdate=land.needsUpdate=true;
     }
     sheets.position.set(x,ridge(now.there.dials[0] ?? 22),z);
     sheets.visible=x<ROOF+90;
