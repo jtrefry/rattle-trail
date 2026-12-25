@@ -20,12 +20,15 @@ flowchart LR
 |---|---|
 | `server/src/game/worlds/NAME/pages.rt` | Every word that the journal says of a world: its page, who lives there, and its star system |
 | `server/src/game/book.rt` | What a world's pages are made of, how somebody gets to know a creature, and `GET /book` |
-| `server/src/game/next.rt` | The one next step on the first page |
+| `server/src/game/telling.rt` | What a page may say of something that nobody has shown a player yet |
+| `server/src/game/next.rt`, `directions.rt` | The one next step on the first page, and the way there |
 | `server/src/page/book.rt` | The dialog: its tabs, its page, and the corners that turn it |
 | `src/client/book/leaf.ts` | The sections, and how a leaf is described |
 | `src/client/book/book.ts` | The frame. It never knows what is written on a leaf |
 | `src/client/book/marks.ts` | Small marks drawn with one pen, such as the signs on the tabs |
-| `src/client/book/atlas.ts` | The star map, the worlds, those who live there, and the stories |
+| `src/client/book/atlas.ts` | The star map and the worlds |
+| `src/client/book/lives.ts` | Those who live there, met and not met |
+| `src/client/book/stories.ts` | The stories, with gaps for the missing pieces |
 | `src/client/book/sky.ts` | Where every sun, planet, and moon is at a moment, and what hour it is there |
 | `src/client/book/orrery.ts`, `stars.ts` | The star map: how it is drawn, and how it is held |
 | `src/client/book/ink.ts`, `models.ts` | Drawings, made from the game's own models |
@@ -97,7 +100,20 @@ Everything the journal says of a world is in its `pages.rt`, as one `Pages`. The
 
 **Its star system** is a list of `Body`. `turns` is how often each goes round in one year of that world's clock, and `spin` is how the light falls where the ring stands. The game's sky and the star map read the same clock. One table of places is checked twice, by `a_body_is_where_the_page_draws_it` on the server and by `test/sky.test.mjs` on the page, so the two cannot drift apart. If you change a sky, change its `Body` too.
 
-**What a player is sent.** `GET /book` holds only what they have found. Of the rest it says that something is there, with its hint, and of a secret with no hint not even that. `a_new_player_is_sent_nothing_that_they_have_not_found` reads the whole answer, and looks in it for every word that should not be there yet.
+**What a player is sent.** `GET /book` holds only what they have found. `a_new_player_is_sent_nothing_that_they_have_not_found` reads the whole answer, and looks in it for every word that should not be there yet. Of the rest it says that something is there, with its `hint`, if `telling.rt` lets it:
+
+| A moment of the kind | Shows its hint |
+|---|---|
+| `Story` | At once. One that follows from another piece waits until every piece before it is found |
+| `Ending` | When every other piece of the story is found, on both worlds if two of them share it |
+| `Secret` | When the player has stood in the place that it is about. A hint of a secret is a tease and never a recipe, and a test turns away one that says what to do. A secret without a hint does not even show that it exists |
+| `Trace`, `Life` | At once |
+
+**The Regular** has been everywhere. A `Life` with the id `regular` has one step on each world, and one page for all of them.
+
+**Two worlds with one story** give it the same name in `Pages::story`. The journal then tells it once.
+
+**A vial's page** is there as soon as a player has been to every world that something in it comes from: see `can_brew` in `pack.rt`.
 
 ## Add a note in the margin
 
@@ -118,9 +134,15 @@ It returns a canvas at once, with a pen mark on it. The drawing follows as soon 
 
 `sitter` finds a model by its world and name. Most need nothing. `ASIDE` in `models.ts` turns somebody who looks better from another side.
 
+## At a stone ring
+
+Every open stone shows the star map first, with the way through in hand: on the first visit and on the tenth, and at any ring. The server adds the worlds whose stones stand open beside a player to their `GET /book`, so a friend's tonic is enough. Two stones have no map to show, and lead straight on: the one that goes home, since somebody in trouble has no time for a map, and the last one of all, since nobody will say where it goes. A cold stone says what it wants. Whoever is tied to a guide goes where the guide goes, and chooses nothing.
+
 ## Say what to do next
 
-`next.rt` goes through what a player could do, from the first find to the last ending, and stops at the first that is left. `Next::page()` is the leaf that says more about it, as `section/leaf`, and becomes the button *Show me*. A test plays from a new player to a finished one, and there is a next step at each point on the way.
+`next.rt` goes through what a player could do, from the first find to the last ending, and stops at the first that is left. It asks who is reading, and where they stand. A snake has steps of its own, and is told when one needs hands. Whoever is away hears that they have to go home first. A place comes with the way to it, from one that they know.
+
+`Next::page()` is the leaf that says more about it, as `section/leaf`, or `map`, and becomes the button *Show me*. Tests play from a new player to a finished one, as a hiker and as a snake, and there is a next step at each point on the way.
 
 ## Names, outside the book
 

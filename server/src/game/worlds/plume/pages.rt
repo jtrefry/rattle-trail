@@ -230,7 +230,7 @@ const LIVES: &[Life] = &[
             Moment {
                 hold: 4.0,
                 when: &[When::Holding("plume-glider")],
-                says: "All rib, and hardly any weight. It can only ever come down. So when you hear one, do not go back, and do not go on. Go up.",
+                says: "All rib, and hardly any weight. It can only ever come down, so when you hear one, go up.",
                 hint: "Carry one on the staff for a moment.",
                 wobble: "we can also wait. people forget that we can wait",
                 ..understood("glider-3", "Gliding rattlesnakes", "plume-glider")

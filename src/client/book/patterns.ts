@@ -2,10 +2,12 @@
 // SPDX-License-Identifier: MIT
 
 // The snake field guide: six patterns of the valley, and the stones that lead
-// to them. It is a leaf of the journal, and lies beside the trail map.
+// to them. It is a leaf of the journal. Beside the trail map lie only the clues
+// that somebody is following now.
 import { AMETHYST, GUIDE } from "../../field-guide.ts";
 import type { Guide, Role } from "../api.ts";
 import { button, make } from "../dom.ts";
+import { outline } from "./marks.ts";
 
 interface Known {
   guide: Guide;
@@ -19,8 +21,17 @@ interface Known {
   view?(lineage: string): (() => void) | undefined;
 }
 
+/** The left side of the leaf: the six of them, with an outline for each that is still out there. */
+export const six=({guide,practice}: Pick<Known, "guide" | "practice">)=>[
+  make("p","","Hikers claim newborns, and snakes bond with them. Clues come from points, and from stones that somebody mined."),
+  make("ul","outlines six","",...GUIDE.map(({id,name,stone})=>{
+    const owned=guide.owned.includes(id);
+    return make("li",owned ? "owned" : "","",outline("snake"),make("span","",owned || practice ? name : stone));
+  }))];
+
 export function patterns({guide,collected,practice,role,charted,view}: Known) {
-  return make("ol","patterns","",...GUIDE.map(({id,name,stone,mine})=>{
+  const followed=charted ? GUIDE.filter(({id})=>!guide.owned.includes(id) && (collected.includes(id) || guide.clues.includes(id) || guide.earned?.includes(id))) : GUIDE;
+  return make("ol","patterns","",...followed.map(({id,name,stone,mine})=>{
     const owned=guide.owned.includes(id), active=collected.includes(id), saved=guide.clues.includes(id), earned=guide.earned?.includes(id);
     const lead=active || saved || earned, report=guide.hints?.[id];
     const row=make("li",owned ? "owned" : lead ? "lead" : "","",make("strong","",(owned ? "✓ " : "")+(practice ? name : stone)));

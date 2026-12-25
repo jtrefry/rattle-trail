@@ -3,6 +3,7 @@
 
 // Small marks drawn with one pen: the signs on the journal's tabs, and the
 // outline of somebody not met yet.
+import type { Being } from "../api.ts";
 import type { SectionId } from "./leaf.ts";
 
 const SVG="http://www.w3.org/2000/svg";
@@ -36,9 +37,25 @@ export const SIGNS: Record<SectionId, string[]>={
 };
 export const sign=(section: SectionId)=>strokes(32,...SIGNS[section]);
 
-/** Somebody is there, but not who. */
-export function unknown() {
-  const svg=strokes(64,"M14 47C10 36 13 22 24 17c12-5 26 1 27 15 .8 11-8 18-19 18-7 0-13-.7-18-3Z");
+/** Something is there, but not what. */
+export function unknown(...paths: string[]) {
+  const svg=strokes(64,...(paths.length ? paths : ["M14 47C10 36 13 22 24 17c12-5 26 1 27 15 .8 11-8 18-19 18-7 0-13-.7-18-3Z"]));
   svg.classList.add("unknown");
   return svg;
 }
+
+/** What a hiker might draw of somebody whom they have only heard. None is anybody in particular. */
+const OUTLINES: Record<Being["kind"], string[][]>={
+  creature:[
+    ["M10 47c-3-13 5-23 18-24 1-7 4-11 8-12 2 4 2 8 1 12 9 1 16 7 18 14-3 5-9 6-15 6 1 2 1 4 0 5-10 1-20 1-30-1Z"],
+    ["M6 31c8-11 17-11 25-2 8-10 17-10 27 1-9-2-16 0-21 6 2 5 1 10-4 14-5-3-7-8-5-14-6-6-13-8-22-5Z"],
+    ["M9 36c1-9 9-14 20-13 6 0 11 1 15 4 2-7 6-11 11-12 0 7-3 13-8 16l-2 21-4-.300-1-15c-5 2-11 2-16 1l-1 14-4-.300-1-15c-4-.400-7-.700-9-.400Z"],
+  ],
+  plant:[
+    ["M9 32c2-13 12-19 23-19s21 7 23 19c-5 2-11 3-17 3 0 7 1 13 3 19-6 1-12 1-18 0 2-6 3-12 3-19-6 0-12-1-17-3Z"],
+    ["M30 56c1-8 1-14 .500-21-12 2-19-5-16-14 6 0 9-10 18-10s11 9 17 10c3 10-5 16-16 14-.500 7 0 14 1 21-1.500.500-3 .500-4.500 0Z"],
+    ["M26 56C24 43 19 34 9 28c11 1 17 5 20 11 0-11 2-20 7-29 2 10 1 20-1 30 3-6 9-10 19-11-9 6-13 14-14 27-5 1-9 1-14 0Z"],
+  ],
+  snake:[["M12 46c-2-9 7-14 21-14s20 6 19 13-11 9-21 8-15-5-13-10 20-6 22-1-6 5-10 4","M17 36c-6-4-8-10-6-17l9-3c4 3 3 8-1 11 0 3 1 4 3 6","M49 37c4-6 6-13 6-21M51.500 17l7-.500M51 21.500l7-.500M50.500 26l6.500-.500M49.500 30.500l6-.500"]],
+};
+export const outline=(kind: Being["kind"],index=0)=>unknown(...OUTLINES[kind][index%OUTLINES[kind].length]!);

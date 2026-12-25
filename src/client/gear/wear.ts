@@ -57,8 +57,8 @@ export interface Worn {
 export interface Wearer { gear?: Carried[] | null; climb?: Climb | null; heavedAt?: number | null; self?: boolean; stance?: string }
 interface Shapes { solid: THREE.BufferGeometry; panes: THREE.BufferGeometry | null; used: number }
 
-/** The strengths of a lamp: how bright, and how far it reaches. */
-const LIGHT={"":[7,12],"lamp-lighthouse":[11,19],"lamp-brass":[7.5,12.5]} as Record<string, [number, number]>;
+/** The strengths of a lamp: how bright, and how far it reaches. A nicer one is no more use than the plain one. */
+const LIGHT={"":[7,12],"lamp-lighthouse":[8,12.5],"lamp-brass":[7.5,12.5]} as Record<string, [number, number]>;
 /** From here on, in meters, nobody can see how round a thing is. A phone shows it smaller. */
 const AFAR=13, AFAR_ON_A_PHONE=7;
 /** How many shapes are kept for hikers who look the same, or who look away and back. */

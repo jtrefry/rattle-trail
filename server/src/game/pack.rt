@@ -9,10 +9,11 @@
 use json::{FromJson, ToJson};
 
 use super::legend::{pay, Profile};
+use super::moments::Gives;
 use super::out::{array, Out};
 use super::state::{Game, Key, Player};
 use super::util::{dist, pt, round, Pt};
-use super::worlds::of;
+use super::worlds::{of, World, WORLDS};
 use super::worlds::valley::at_range;
 
 pub const SLOTS: usize = 8;
@@ -530,15 +531,37 @@ pub fn pack_json(profile: &Profile, far: bool) -> String {
     out.finish()
 }
 
-/// The shelf of tonics and what they need, for the journal.
-pub fn vials_json(tonics: &[String], steeped: &[String]) -> String {
-    let has = |list: &[String], id: &str| list.iter().any(|other| other == id);
+/// The world that an ingredient has to be fetched from. What a find of the
+/// valley can stand for, and a bargain at its stove, have none.
+pub fn grows(thing: &Ingredient) -> Option<&'static World> {
+    WORLDS.iter().copied().find(|world| world.moments.iter().any(|moment| matches!(moment.gives, Gives::Ingredient(id) if id == thing.id)))
+}
+
+/// What a tonic still lacks.
+pub fn needed<'a>(tonic: &'static Tonic, profile: &'a Profile) -> impl Iterator<Item = &'static Ingredient> + 'a {
+    let owned = |find: &str| !find.is_empty() && profile.finds.contains_key(find);
+    tonic.needs.iter().filter(move |thing| !profile.steeped.iter().any(|id| id == thing.id) && !owned(thing.find))
+}
+
+/// Whether this player has been everywhere that something for it comes from,
+/// so that they could brew it now. The last needs a drop of all the others.
+pub fn can_brew(tonic: &Tonic, profile: &Profile) -> bool {
+    let brewed = |id: &str| profile.tonics.iter().any(|other| other == id);
+    if tonic.id == "last" {
+        return TONICS.iter().all(|other| other.id == "last" || brewed(other.id));
+    }
+    let been = |world: &World| world.far.is_none() || profile.visits.contains_key(world.id);
+    tonic.needs.iter().all(|thing| grows(thing).map_or(true, been))
+}
+
+/// The shelf of tonics and what they need, for the journal. One that needs
+/// something from where they have not been is not there yet.
+pub fn vials_json(profile: &Profile) -> String {
     let rows: Vec<String> = TONICS
         .iter()
-        .enumerate()
-        // The next one is known by its first hint, and no more than that.
-        .filter(|(i, tonic)| has(tonics, tonic.id) || *i <= tonics.len().max(1) || (*i <= 2 && has(tonics, "dusk")))
-        .map(|(_, tonic)| {
+        .map(|tonic| (tonic, profile.tonics.iter().any(|id| id == tonic.id)))
+        .filter(|(tonic, brewed)| *brewed || can_brew(tonic, profile))
+        .map(|(tonic, brewed)| {
             let needs: Vec<String> = tonic
                 .needs
                 .iter()
@@ -546,14 +569,14 @@ pub fn vials_json(tonics: &[String], steeped: &[String]) -> String {
                     let mut out = Out::new();
                     out.str("name", thing.name);
                     out.str("hint", &if thing.lives { format!("{} It wants a jar.", thing.hint) } else { thing.hint.to_owned() });
-                    out.bool("have", has(steeped, thing.id));
+                    out.bool("have", !needed(tonic, profile).any(|left| left.id == thing.id));
                     out.finish()
                 })
                 .collect();
             let mut out = Out::new();
             out.str("id", tonic.id);
             out.str("name", tonic.name);
-            out.bool("have", has(tonics, tonic.id));
+            out.bool("have", brewed);
             out.str("effect", tonic.effect);
             out.raw("needs", &array(&needs));
             out.finish()

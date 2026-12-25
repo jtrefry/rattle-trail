@@ -21,6 +21,7 @@ import { firstToFind, question } from "./book/firsts.ts";
 import { sections } from "./book/leaf.ts";
 import type { setupAtlas } from "./book/atlas.ts";
 import { RARITY, setupTreasures } from "./book/treasures.ts";
+import { share } from "./book/words.ts";
 
 type Audio = ReturnType<typeof createAudio>;
 
@@ -272,11 +273,11 @@ export function setupLegend({audio,book,atlas,turns,playing}: Tools) {
     /** On the left, what to do. On the right, what others are doing meanwhile, and what is in the book. */
     next() {
       const [section,leaf]=(data.nextPage ?? "").split("/"), open=data.contracts.filter(task=>task.world===here && task.count<task.need);
-      const show=sections().find(({id})=>id===section);
-      return [make("h4","","Next"),make("div","next","",make("p","",data.next),...(show ? [button("Show me",()=>book.open(show.id,leaf ?? ""))] : [])),...pages.now(),
+      const page=sections().find(({id})=>id===section), show=page ? ()=>book.open(page.id,leaf ?? "") : section==="map" && playing() ? ()=>{ book.close(); $("map-btn").click(); } : null;
+      return [make("h4","","Next"),make("div","next","",make("p","",data.next),...(show ? [button(section==="map" ? "Show me on the map" : "Show me",show)] : [])),...pages.now(),
         ...(data.omen.now && here==="valley" ? [make("p","",`Happening in the valley now: ${data.omen.now}.`)] : []),
         make("h4","","Today's requests"),
-        ...(open.length ? [make("ul","notes","",...open.slice(0,4).map(task=>make("li","","",new Text(task.text+" "),make("b","",`${count(task.count)} of ${count(task.need)}`))))] : [make("p","","All answered. The board is grateful, in its way.")]),
+        ...(open.length ? [make("ul","notes","",...open.slice(0,4).map(task=>make("li","","",new Text(task.text+" "),make("b","",share(count(task.count),count(task.need))))))] : [make("p","","All answered. The board is grateful, in its way.")]),
         ...(open.length>4 ? [button(`And ${open.length-4} more`,()=>book.open("camp","requests"))] : [])];
     },
     /** The run now, which a far world's panel leaves out. */
@@ -289,8 +290,7 @@ export function setupLegend({audio,book,atlas,turns,playing}: Tools) {
       return [make("dl","facts","",...lines.map(([name,value])=>make("div","","",make("dt","",name),make("dd","",value))))];
     },
     today() {
-      // Whoever stands there can look up.
-      const hours=atlas.hours().filter(({id})=>!playing() || id!==run?.there?.id), row=(name: string,text: string,go: () => void)=>{
+      const hours=atlas.hours(playing() ? here : ""), row=(name: string,text: string,go: () => void)=>{
         const link=make("button","","",make("span","","",make("strong","",name),make("span","",text)));
         link.type="button";
         link.onclick=go;
@@ -307,7 +307,7 @@ export function setupLegend({audio,book,atlas,turns,playing}: Tools) {
         const bar=make("div","track","",make("div"));
         (bar.firstChild as HTMLElement).style.width=100*task.count/task.need+"%";
         return make("section","row"+(done ? " complete" : ""),"",
-          make("div","","",make("strong","",task.text),make("span","",(done ? "Complete" : count(task.count)+" of "+task.need+" · "+worth(task))+(task.weekly ? " · This week" : "")),bar));
+          make("div","","",make("strong","",task.text),make("span","",(done ? "Complete" : share(count(task.count),task.need)+" · "+worth(task))+(task.weekly ? " · This week" : "")),bar));
       };
       const places=[...new Set(asked.map(task=>task.place))];
       return [make("p","","New requests in "+hours+(hours===1 ? " hour" : " hours")+". "+(places.length>1 ? "Each counts where it was asked." : "They pay on their own.")),

@@ -41,7 +41,7 @@ export function createBook(): Book {
   }
 
   function contents(section: SectionId,leaves: Leaf[]): Leaf {
-    const {name,line}=SECTIONS.find(({id})=>id===section)!, met=leaves.filter(leaf=>!leaf.blank).length, {plate=[],note}=covers.get(section)?.() ?? {};
+    const {name,line}=SECTIONS.find(({id})=>id===section)!, {plate=[],note,tally=""}=covers.get(section)?.() ?? {};
     const row=(leaf: Leaf)=>{
       const link=make("button",leaf.blank ? "blank" : "","",make("span","stamp","",leaf.blank ? unknown() : leaf.stamp?.() ?? sign(section)),
         make("span","","",make("strong","",leaf.title),make("span","",leaf.about ?? "")));
@@ -51,8 +51,7 @@ export function createBook(): Book {
     };
     const groups=[...new Set(leaves.map(leaf=>leaf.group))];
     return {id:"",title:name,note,
-      plate:()=>plate.length ? [...plate,make("p","line",line)] : [make("div","frontispiece","",sign(section),make("p","",line),
-        make("p","tally",met===leaves.length ? "" : `${met} of ${leaves.length} so far`))],
+      plate:()=>plate.length ? [...plate,make("p","line",line)] : [make("div","frontispiece","",sign(section),make("p","",line),...(tally ? [make("p","tally",tally)] : []))],
       words:()=>leaves.length ? groups.flatMap(group=>[...(group ? [make("h4","",group)] : []),
         make("ol","contents","",...leaves.filter(leaf=>leaf.group===group).map(row))]) : [make("p","","Nothing here yet. It fills up as you walk.")],
     };

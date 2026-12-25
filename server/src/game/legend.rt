@@ -26,7 +26,7 @@ use super::ground::{blocked, in_water, on_trail, Role};
 use super::lasting::Shown;
 use super::moments::Holding;
 use super::names::within;
-use super::next::{also, next};
+use super::next::{also, next, Reader};
 use super::omens::stage;
 use super::out::{array, as_num, num_in, quoted, str_in, text_of, Out};
 use super::outfitter::{kits_in, kits_json};
@@ -38,8 +38,8 @@ use super::state::{Game, Key, Player};
 use super::tracking::clear_path;
 use super::trip::Fallen;
 use super::util::{dist, pt, round, Pt};
-use super::worlds::{named, of, Far};
-use super::worlds::valley::{cabin_zone, haunts, CABINS, CAVES, FINISHES, STARTS};
+use super::worlds::{named, of, Far, World};
+use super::worlds::valley::{cabin_zone, haunts, CABINS, CAVES, FINISHES, STARTS, WORLD as HOME};
 
 pub const DAY_MS: f64 = 86_400_000.0;
 /// One turn of the trail's own sky, from dawn to dawn: 29 minutes and a
@@ -625,14 +625,11 @@ fn suits(place: Place, at: Pt, night: bool) -> bool {
     }
 }
 
-/// What a hiker of the valley does with their finds.
-const AT_HOME: &str = "Bank it at a cabin or an east gate";
-
 /// How a player makes safe what they carry, on the world they are on. The
 /// panel, the journal, and a full pack all say it in these words.
-fn how_to_bank(player: &Player) -> &'static str {
-    match (player.hiker(), of(player.b.at).far.is_some()) {
-        (true, false) => AT_HOME,
+pub fn how_to_bank(hiker: bool, here: &World) -> &'static str {
+    match (hiker, here.far.is_some()) {
+        (true, false) => "Bank it at a cabin or an east gate",
         (true, true) => "Carry it home through the ring",
         (false, false) => "Hide or slip into a log to bank it",
         (false, true) => "Hide to bank it",
@@ -976,13 +973,18 @@ impl Game {
             out.raw("versions", &versions_json(&profile, |amber| profile.haggled(amber)));
         }
         if self.rings_open {
-            out.raw("vials", &vials_json(&profile.tonics, &profile.steeped));
+            out.raw("vials", &vials_json(&profile));
             out.raw("longest", &self.longest_json(account, &profile));
         }
-        let step = next(&profile, self.rings_open);
-        let live = self.players.iter().find(|player| player.account == account && player.about());
-        let told = step.text(&profile, live.map_or(AT_HOME, how_to_bank));
-        out.str("next", &format!("{told}{}", also(&profile, self.rings_open)));
+        let player = self.players.iter().find(|player| player.account == account);
+        let reader = Reader {
+            profile: &profile,
+            far: self.rings_open,
+            here: player.map_or(&HOME, |player| of(player.b.at)),
+            snake: player.map_or(false, |player| !player.hiker()),
+        };
+        let step = next(&reader);
+        out.str("next", &format!("{}{}", step.text(&reader), also(&profile, self.rings_open)));
         if !step.page().is_empty() {
             out.str("nextPage", &step.page());
         }
@@ -1496,7 +1498,7 @@ impl Game {
         out.num("nerve", player.run.nerve);
         out.raw("satchel", &array(&satchel));
         out.num("room", player.room() as f64);
-        out.str("bank", how_to_bank(player));
+        out.str("bank", how_to_bank(player.hiker(), of(player.b.at)));
         out.raw("pack", &super::out::strings(&player.run.pack));
         let bundle: Vec<String> = player.run.bundle.iter().filter_map(|id| ingredient_by(id)).map(|thing| thing.name.to_owned()).collect();
         out.raw("bundle", &super::out::strings(&bundle));

@@ -18,6 +18,7 @@ use super::out::{array, Out};
 use super::pack::TONICS;
 use super::shapes::Book;
 use super::state::{Game, Key, Player};
+use super::telling::{hint, knows};
 use super::util::{dist, Pt};
 use super::worlds::valley::{pine_pocket, river};
 use super::worlds::{of, World, WORLDS};
@@ -196,7 +197,7 @@ impl World {
 }
 
 /// A snake this many times as long as the valley's is the only one of its kind.
-const GIANT: f64 = 3.0;
+pub const GIANT: f64 = 3.0;
 /// Between meeting one kind of life and the next.
 const MEETING_MS: f64 = 9000.0;
 /// Nobody can make out a thing on the ground from farther away than this.
@@ -322,11 +323,23 @@ impl Game {
         let far = self.rings_open;
         let mut out = Out::new();
         out.time("now", self.now);
-        out.raw("worlds", &array(&PATH.iter().filter(|_| far).filter_map(|id| super::worlds::named(id)).filter_map(|world| page(world, &profile)).collect::<Vec<_>>()));
+        let at_hand = self.stones_open(account);
+        let worlds = PATH.iter().filter(|_| far).filter_map(|id| super::worlds::named(id));
+        let pages = worlds.filter(|world| open_to(world, &profile) || at_hand.contains(&world.id)).filter_map(|world| page(world, &profile));
+        out.raw("worlds", &array(&pages.collect::<Vec<_>>()));
         // There is always one more, until there is not.
         let left = far && PATH.iter().filter_map(|id| super::worlds::named(id)).any(|world| world.far.is_some() && !open_to(world, &profile));
         out.bool("more", left);
         self.written::<Book>(out.finish())
+    }
+
+    /// The worlds whose stones stand open beside a player, whoever opened
+    /// them. The last one keeps its secret until somebody has been through.
+    fn stones_open(&self, account: &str) -> Vec<&'static str> {
+        let Some(player) = self.players.iter().find(|player| player.account == account) else { return Vec::new() };
+        let ring = of(player.b.at).ring_at(player.b.at);
+        let doors = ring.map_or(&[][..], |ring| ring.doors);
+        doors.iter().filter(|door| door.to != "hall" && self.may_open(player, door)).map(|door| door.to).collect()
     }
 }
 
@@ -362,6 +375,28 @@ pub fn set_is_open(set: &Set, profile: &Profile, far: bool) -> bool {
 pub fn steps_known(world: &World, life: &Life, profile: &Profile) -> u32 {
     let known = |step: &u32| profile.known.iter().any(|name| *name == format!("{}/{}-{step}", world.id, life.id));
     [3, 2, 1].into_iter().find(known).unwrap_or(0)
+}
+
+/// The first step in knowing the snakes of a world that look like this.
+pub fn first_sight(world: &World, model: &str) -> Option<&'static Moment> {
+    let lives: &'static [Life] = world.pages.map_or(&[], |pages| pages.lives);
+    lives.iter().find(|life| life.kind == Being::Snake && life.model == model).and_then(|life| world.step_of(life, 1))
+}
+
+/// The looks of the native snakes that a player has met.
+pub fn met_kinds(profile: &Profile) -> Vec<String> {
+    let mut kinds: Vec<String> = Vec::new();
+    for world in WORLDS {
+        let (Some(far), Some(pages)) = (world.far, world.pages) else { continue };
+        for (_, finish) in far.finishes {
+            // The only one of its kind may be a giant.
+            let own = pages.lives.iter().find(|life| life.model == *finish).or_else(|| pages.lives.iter().find(|life| life.model == "giant"));
+            if own.map_or(false, |life| steps_known(world, life, profile) > 0) {
+                kinds.push((*finish).to_owned());
+            }
+        }
+    }
+    kinds
 }
 
 fn texts(rows: &[(&str, &str)], keys: (&str, &str)) -> String {
@@ -417,11 +452,10 @@ fn life_json(world: &World, life: &Life, lives: &[Life], profile: &Profile) -> S
     out.finish()
 }
 
-fn entry(moment: &Moment, known: bool) -> String {
+fn entry(moment: &Moment, known: bool, hint: Option<&str>) -> String {
     let mut out = Out::new();
     out.bool("known", known);
-    let text = if known { moment.says } else { moment.hint };
-    if !text.is_empty() {
+    if let Some(text) = if known { Some(moment.says) } else { hint } {
         out.str("text", text);
     }
     if known && !moment.wobble.is_empty() {
@@ -434,15 +468,15 @@ fn entry(moment: &Moment, known: bool) -> String {
 }
 
 /// What a player may know of the moments of these kinds.
-fn entries(world: &World, profile: &Profile, wanted: impl Fn(Kind) -> bool) -> String {
+fn entries(world: &'static World, profile: &Profile, wanted: impl Fn(Kind) -> bool) -> String {
     let rows: Vec<String> = world
         .moments
         .iter()
         .filter(|moment| wanted(moment.kind))
-        .map(|moment| (moment, profile.known.contains(&moment.name_in(world))))
+        .map(|moment| (moment, knows(world, moment, profile), hint(world, moment, profile)))
         // A secret nobody has a hint of does not show that it exists.
-        .filter(|(moment, known)| *known || !matches!(moment.kind, Kind::Secret | Kind::Trace) || !moment.hint.is_empty())
-        .map(|(moment, known)| entry(moment, known))
+        .filter(|(moment, known, hint)| *known || !matches!(moment.kind, Kind::Secret | Kind::Trace) || hint.is_some())
+        .map(|(moment, known, hint)| entry(moment, known, hint))
         .collect();
     array(&rows)
 }
@@ -457,9 +491,6 @@ pub fn places_of(world: &World) -> Vec<(&'static str, &'static str)> {
 
 fn page(world: &'static World, profile: &Profile) -> Option<String> {
     let pages = world.pages?;
-    if world.far.is_some() && !open_to(world, profile) {
-        return None;
-    }
     let been = visited(world, profile);
     let mut out = Out::new();
     out.str("id", world.id);
@@ -689,6 +720,8 @@ mod tests {
                 pages_all += 1;
                 pages_with += usize::from(steps.iter().any(|step| !step.wobble.is_empty()));
                 for step in steps {
+                    let sentences = step.says.split_inclusive(['.', '?', '!']).filter(|part| part.trim().len() > 1).count();
+                    assert!(sentences <= 3, "{}/{} has {sentences} sentences", world.id, step.id);
                     assert_eq!(step.wobble, step.wobble.to_lowercase(), "{}/{}", world.id, step.id);
                 }
             }
@@ -720,6 +753,25 @@ mod tests {
         game.rings_open = false;
         let shut = game.book_json("aa");
         assert!(shut.contains("\"worlds\":[]") && shut.contains("\"more\":false"), "{shut}");
+    }
+
+    /// The map is there for every stone that is open to somebody, at any ring.
+    #[test]
+    fn whoever_stands_at_an_open_stone_has_a_map_of_where_it_leads() {
+        let mut game = camp();
+        game.practice = true;
+        game.join(1, "aa", &json::from_str(r#"{"role":"hiker"}"#).unwrap(), Known::default());
+        for from in WORLDS {
+            for ring in from.rings {
+                game.player_mut(1).unwrap().b.at = ring.at;
+                let open: Vec<&str> = ring.doors.iter().filter(|door| game.may_open(game.player(1).unwrap(), door)).map(|door| door.to).collect();
+                let text = game.book_json("aa");
+                for to in &open {
+                    assert_eq!(text.contains(&format!("\"id\":\"{to}\"")), *to != "hall" && *to != "gray", "{} to {to}", from.id);
+                }
+                assert!(from.id != "gray" || open.len() > 5, "{open:?}");
+            }
+        }
     }
 
     fn rows(value: &Value) -> Option<&Vec<Value>> {

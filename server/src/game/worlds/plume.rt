@@ -407,7 +407,7 @@ static MOMENTS: [Moment; 23] = [
         range: 10.0,
         hold: 20.0,
         when: &[When::After("drifter-2")],
-        says: "Walk in its wake, and you can feel it pull you along. High means the fog is coming up behind you. Low means the floor is clear. It is the best weather forecast on Plume.",
+        says: "Walk in its wake, and you can feel it pull you along. High means that the fog is coming up behind you, and low means that the floor is clear. It is the best weather forecast on Plume.",
         shown: "drifter",
         wobble: "we told it which way. it is not a listener",
         hint: "There are two. Keep up with the other one, and watch how high it swims.",

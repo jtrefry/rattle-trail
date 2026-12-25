@@ -67,7 +67,7 @@ static MOMENTS: [Moment; 20] = [
         when: &[When::Hiker, When::Owns("lamp")],
         says: "The dead bush burns away over a stair. Below, an old woman is knitting something very long. \"They get cold,\" she says. \"So do you. That is why I make two.\" She throws you a coat, and then a stick with a snake carved round it, and tells you to mind your ankles.",
         wobble: "she is very good. please do not tell the others",
-        hint: "One bush on the northern trail is dead, and all the others are green. It would burn well.",
+        hint: "One bush on the northern trail is dead, and all the others are green. It has been dead for a suspiciously long time.",
         gives: Gives::Item("coat"),
         scene: 34.0,
         steps: &[

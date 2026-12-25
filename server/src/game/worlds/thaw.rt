@@ -450,7 +450,7 @@ static MOMENTS: [Moment; 22] = [
         act: "Warm it in your hands",
         hold: 10.0,
         when: &[When::Hiker, When::After("clink-1"), WHILE_FROZEN],
-        says: "It goes clink. Then it goes soft, finishes its word, and looks at the snow, and at you. There was sugar in its blood, to keep the ice from hurting it. It would like to be put back, please.",
+        says: "It goes clink, and then it goes soft, finishes its word, and looks at the snow, and at you. There was sugar in its blood, to keep the ice from hurting it. It would like to be put back, please.",
         hint: "Hold one until it wakes.",
         scene: 19.0,
         steps: &[

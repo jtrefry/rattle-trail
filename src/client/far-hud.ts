@@ -23,7 +23,7 @@ interface Tools {
   /** Ask for a world before anybody is in it. */
   expect(world: string): void;
   /** Open the star map at a world. Returns whether there is one. */
-  look(world: string): boolean;
+  look(world: string): Promise<boolean>;
   /** Every kind of thing that can be packed, by its id. */
   item(id: string): Packable | undefined;
   /** Somebody by the ring says this to the player. */

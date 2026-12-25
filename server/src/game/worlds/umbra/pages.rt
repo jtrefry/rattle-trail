@@ -162,7 +162,7 @@ const LIVES: &[Life] = &[
             Moment {
                 hold: 8.0,
                 when: &[DARK, When::Still],
-                says: "The snakes here listen for feet. Under a tree, keeping still, you are one more tree. You have just been one for eight seconds. It was very convincing.",
+                says: "The snakes here listen for feet. Under a tree, keeping still, you are one more tree. You were very convincing.",
                 hint: "Keep completely still beside one, in the dark.",
                 ..understood("ear-tree-3", "Ear trees", "ear-tree")
             },
@@ -175,7 +175,7 @@ const LIVES: &[Life] = &[
         model: "source",
         needs: &[("are watched by", "chorus")],
         steps: &[
-            seen("vent-1", "Vents", "source", "A hole in the ground, with a lid on it. The lid is warm. It is not alive. It is only breathing."),
+            seen("vent-1", "Vents", "source", "A hole in the ground, with a warm lid on it. It is not alive. It is only breathing."),
             Moment {
                 hold: 4.0,
                 when: &[When::Full],

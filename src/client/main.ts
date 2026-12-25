@@ -3,7 +3,7 @@
 
 import { api, connect } from "./api.ts";
 import type { Connection, Home, Join, Leaders, Life, Look, Progress, Ranked, RankedSnake, Rankings, Role, Snake, NewbornSeen, SnakeSeen, Status, ToPlayer, ToTrail, View, You } from "./api.ts";
-import { $, make } from "./dom.ts";
+import { $, button, make } from "./dom.ts";
 import type { Cell } from "../mines.ts";
 import type { Point } from "../layout.ts";
 import { passkeysWork, setupAccount } from "./account.ts";
@@ -28,7 +28,8 @@ import { VEINS, MINES, MINE_HITS, RAIL_END, mineAt, entranceAt, nearExit, veinAt
 import { setupAtlas } from "./book/atlas.ts";
 import { createBook } from "./book/book.ts";
 import { openRings } from "./book/leaf.ts";
-import { patterns } from "./book/patterns.ts";
+import { patterns, six } from "./book/patterns.ts";
+import { share } from "./book/words.ts";
 import { addSnakes } from "./book/snakes.ts";
 import { setupLegend } from "./legend.ts";
 import { setupGuide } from "./guide.ts";
@@ -328,8 +329,9 @@ $("map-btn").onclick = () => {
 /** What this player knows of the six patterns: on the trail, and at camp. */
 const known = (): Player => you?.guide ? you : {guide:{owned:foundForms,clues:savedLeads,earned:myJournal?.leads ?? [],hints:{},pressure:0},collected:[]};
 addSnakes(book,{owned:()=>specimens,data:legend.data,worlds:atlas.reached,notes:legend.notes,patterns:() => ({
-  id:"patterns", title:"The six patterns", about:known().guide.owned.length + " of " + GUIDE.length + " found",
-  words:() => [make("p","","Hikers claim newborns, and snakes bond with them. Clues come from points, and from stones that somebody mined."), patterns({...known(),practice,role,charted:false,view:lineage => specimens.some(snake => snake.lineage===lineage) ? () => {
+  id:"patterns", title:"The six patterns", about:share(known().guide.owned.length,GUIDE.length) + " found",
+  plate:() => six({...known(),practice}),
+  words:() => [patterns({...known(),practice,role,charted:false,view:lineage => specimens.some(snake => snake.lineage===lineage) ? () => {
       book.close();
       $("snake-choice").value = specimens.find(snake => snake.lineage===lineage)!.id;
       $("snake").click();
@@ -337,14 +339,14 @@ addSnakes(book,{owned:()=>specimens,data:legend.data,worlds:atlas.reached,notes:
   ],
 })});
 $("snake-journal").onclick = $("journal").onclick = () => legend.open("snakes","patterns");
+/** Beside the map lie the signs that somebody is following. All the patterns are in the journal. */
 function showNotes(player: Player) {
   const notes = $("field-notes");
   notes.hidden = !player.guide;
   if (notes.hidden) return;
-  const title = document.createElement("h3");
-  title.textContent = practice ? "Diamondbacks · " + player.guide.owned.length + " of " + GUIDE.length + " found on the trail" : "Gem clues";
-  if (player.guide.pressure) title.textContent += " · Tracks fade faster";
-  notes.replaceChildren(title,patterns({...player,practice,role,charted:true}));
+  const signs = patterns({...player,practice,role,charted:true}), some = signs.children.length>0;
+  const all = button("The six patterns, in your journal",() => { $("map").close(); legend.open("snakes","patterns"); });
+  notes.replaceChildren(...(some ? [make("h3","","Signs to follow" + (player.guide.pressure ? " · Tracks fade faster" : "")),signs] : []),all);
 }
 $("reset-hiker").onclick = () => {
   send({type:"trainer",yaw:world!.yaw(),mode:$("behavior").value,pace:Number($("pace").value)});

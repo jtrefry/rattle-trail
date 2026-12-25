@@ -55,6 +55,8 @@ export interface Leaf {
 export interface Cover {
   plate?: Node[];
   note?: string[];
+  /** How far a player has come with this section, in a few words. */
+  tally?: string;
 }
 
 export interface Book {

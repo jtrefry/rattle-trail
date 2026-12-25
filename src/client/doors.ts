@@ -13,8 +13,8 @@ interface Tools {
   expect(world: string): void;
   /** Pack for a world that has no air, before going there. */
   pack(world: string): void;
-  /** Open the star map at a world, for somebody who may go there. Returns whether there is one. */
-  look(world: string): boolean;
+  /** Open the star map at a world, for somebody who may go there. Returns whether there is a map of it. */
+  look(world: string): Promise<boolean>;
 }
 
 const people=(many: number)=>many ? many+(many===1 ? " person " : " people ") : "nobody ";
@@ -46,8 +46,9 @@ export function setupDoors({send,expect,pack,look}: Tools) {
     const row=doors.map(({to,name,open,here,kit},i)=>{
       const home=to==="valley", way=many ? name : home ? "Go home to the valley" : (kit ? "Pack for " : "Step through to ")+within(name);
       const stone=button(open ? way : "A cold stone",people(here)+(open ? "there now" : "on the other side"),i<9 ? String(i+1) : "","stone"+(open ? " open" : ""),
-        // Home needs no map, and somebody in trouble has no time for one. A cold stone says what it wants.
-        ()=>{ if (home || !open || !look(to)) { expect(to); if (kit) pack(to); else send({type:"ring",to}); } });
+        // Every open stone shows the map first, on the first visit and on the tenth. Home needs no map, and
+        // somebody in trouble has no time for one. A cold stone says what it wants.
+        async ()=>{ if (home || !open || !await look(to)) { expect(to); if (kit) pack(to); else send({type:"ring",to}); } });
       stone.classList.toggle("lively",here>0);
       // Whoever is about to go there needs it drawn.
       stone.onpointerenter=stone.onfocus=()=>{ if (open) expect(to); };

@@ -82,7 +82,7 @@ const LIVES: &[Life] = &[
             Moment {
                 hold: 3.0,
                 when: &[When::Holding("")],
-                says: "On the staff it weighs about as much as a full kettle, and it is a good deal calmer than you are. It feels the ground through its jaw. Walk softly, and you are weather. Run, and you are lunch with boots on.",
+                says: "On the staff it weighs about as much as a full kettle, and it is a good deal calmer than you are. It feels the ground through its jaw, so walk softly, and you are only weather.",
                 hint: "Lift one on the walking stick, and carry it for a moment.",
                 ..understood("diamondback-3", "Diamondbacks", "diamondback")
             },
@@ -172,7 +172,7 @@ const LIVES: &[Life] = &[
         model: "pine",
         needs: &[],
         steps: &[
-            Moment { range: 4.0, ..seen("pine-1", "Ponderosa pines", "pine", "A big, orange, patient tree. Put your nose to the bark. Go on. Nobody is looking.") },
+            Moment { range: 4.0, ..seen("pine-1", "Ponderosa pines", "pine", "A big, orange, patient tree. Put your nose to the bark. Nobody is looking.") },
             Moment {
                 range: 4.0,
                 hold: 6.0,
@@ -183,7 +183,8 @@ const LIVES: &[Life] = &[
             Moment {
                 range: 4.0,
                 hold: 4.0,
-                when: &[When::Crouched],
+                // To think like somebody shorter, one has to be taller first.
+                when: &[When::Hiker, When::Crouched],
                 says: "Dry needles, a warm trunk, and a good view of the trail. If you were a rattlesnake, you would never leave. Go round the side with the sun on it.",
                 hint: "Get down by the roots, and think like somebody shorter.",
                 ..understood("pine-3", "Ponderosa pines", "pine")

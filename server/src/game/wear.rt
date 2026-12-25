@@ -47,7 +47,7 @@ pub static VERSIONS: [Version; 20] = [
     found("coat-ice", "coat", "The coat from the ice", "vesper/thaw-coat", "Very old, very blue, and exactly your size."),
     sold("sunshade-striped", "sunshade", "Striped parasol", 200.0, 3.0, "Made for a beach. It is trying its best."),
     found("sunshade-sail", "sunshade", "Sail-leaf sunshade", "vesper/high-shelf", "Sewn from a fallen black leaf. It still leans toward the sun."),
-    sold("lamp-lighthouse", "lamp", "Lighthouse lamp", 500.0, 7.0, "A real lens, from a very small lighthouse. It shines farther than the plain one."),
+    sold("lamp-lighthouse", "lamp", "Lighthouse lamp", 500.0, 7.0, "A real lens, from a very small lighthouse. It still keeps an eye out for ships."),
     found("lamp-brass", "lamp", "The pump house lamp", "juniper/lamp", "You shook it, out of habit. It has been lit ever since."),
     sold("rope-red", "rope", "Red rope", 150.0, 2.0, "The same length as the others. It says so on the label, twice."),
     found("rope-kite", "rope", "Kite-thread rope", "plume/high-root", "Braided by somebody with a great many evenings."),
