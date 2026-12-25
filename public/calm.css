@@ -138,8 +138,8 @@
   /* What to do is between the two thumbs. The medicine is over the right one, and what ails somebody over the left. */
   #play #guide { bottom:8px; left:230px; right:230px; width:auto; max-width:none; transform:none } #play #status { margin-bottom:6px }
   #care-acts { position:absolute; left:calc(100% + 24px); bottom:121px; width:190px; justify-content:flex-end } #care-acts button { min-height:44px; padding:5px 11px; font-size:.86rem }
-  #ails { position:absolute; right:calc(100% + 14px); bottom:174px; width:200px; justify-content:flex-start } #ails .ail:not(:only-child) em { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }
-  .right-pad #care-acts { left:auto; right:calc(100% + 24px); justify-content:flex-start } .right-pad #ails { right:auto; left:calc(100% + 14px); justify-content:flex-end }
+  #ails { position:absolute; left:-214px; bottom:174px; width:290px; justify-content:flex-start } #ails .ail:not(:only-child) em { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }
+  .right-pad #care-acts { left:auto; right:calc(100% + 24px); justify-content:flex-start } .right-pad #ails { left:auto; right:-214px; justify-content:flex-end }
   .careful #care-now { position:absolute; left:calc(100% + 24px); bottom:121px; min-width:0; width:190px; padding:6px 12px 10px } .right-pad.careful #care-now { left:auto; right:calc(100% + 24px) }
   #play:has(#care:not([hidden])) .toast:nth-child(n+2) { display:none }
   #play.careful:not(.far) #stats>:is(#balance,#protection,#meters) { display:none }

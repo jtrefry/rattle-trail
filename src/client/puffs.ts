@@ -99,7 +99,10 @@ export function createPuffs(scene: THREE.Scene,still: boolean) {
   return {
     emit(puff: Puff) {
       if (alive.length>=MOST) alive.shift();
-      alive.push({...puff,at:puff.at.clone(),way:puff.way?.clone() ?? new THREE.Vector3(),age:0,turn:Math.random()*6.28,tint:new THREE.Color(puff.color)});
+      const way=puff.way?.clone() ?? new THREE.Vector3(), at=puff.at.clone();
+      // One that may not fly begins on its way, so that many from one mouth are a cloud and not a ball.
+      if (still) at.addScaledVector(way,.3*Math.random());
+      alive.push({...puff,at,way,age:0,turn:Math.random()*6.28,tint:new THREE.Color(puff.color)});
     },
     ripple(wave: Ripple) {
       const free=rings.find(one=>!one.now) ?? rings.reduce((old,one)=>one.now!.age/one.now!.lasts>old.now!.age/old.now!.lasts ? one : old);
