@@ -8,7 +8,7 @@ Every world in [the big picture](big-picture.md) has a first version that can be
 
 1. **The other worlds stay shut** until the server runs with `WORLDS=on`.
 2. **The valley changes for everybody, even with that setting off.** Finds are fewer and worth three times as much, the satchel is a pack of eight slots, contracts are requests, and the journal opens on notes and one next step.
-3. **Back up the trail's data first.** Old records are carried forward, but going back is not safe: the old server would drop what it does not know, such as packed charms, tonics, and journal entries. The automatic rollback in `deploy/update.sh` does the same if a release is not healthy.
+3. **Back up the trail's data first**, as before any release. Old records are carried forward. Going back is safe too: what the last release does not know, such as tonics, packs, and journals, is kept where it never writes, and is there again after the next release. `server/tests/rollback.mjs` proves it with the real `deploy/update.sh`, and runs for each pull request against the release that is live.
 
 ## What works
 

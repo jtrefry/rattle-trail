@@ -136,3 +136,13 @@ jobs:
       - name: Play the page in Chrome
         timeout-minutes: 6
         run: node server/tests/page.mjs bin/trail_server
+
+      # If a release is not healthy, the server puts the live one back.
+      - name: Go forward from the live release, back, and forward
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download --repo "$GITHUB_REPOSITORY" --pattern release.tar.gz
+          mkdir live
+          tar -xzf release.tar.gz -C live ./trail-server
+          node server/tests/rollback.mjs live/trail-server bin/trail_server
