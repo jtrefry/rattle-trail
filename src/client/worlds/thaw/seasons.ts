@@ -86,7 +86,8 @@ function located(material: THREE.MeshStandardMaterial,uniforms: Record<string, {
 
 // ---- The snow ----
 
-const REACH=104, CELL=2, STEP=12;
+/** The same squares as the ground in `far.ts`, so that the two fit exactly. */
+const REACH=102, CELL=1.5, STEP=12;
 
 /** One blanket of snow that lies wherever the player is. In spring it goes from the lake outward. */
 export function snowfield({group,height,realm}: Stage) {
@@ -102,7 +103,7 @@ export function snowfield({group,height,realm}: Stage) {
       for (int i=0;i<${trails.length};i++) { vec2 a=trails[i].xy, b=trails[i].zw-a; away=min(away,length(p-a-b*clamp(dot(p-a,b)/dot(b,b),0.,1.))); }
       return 1.-smoothstep(.6,1.5,away+.16*sin(p.x*2.6+p.y));
     }\n`;
-  const material=located(new THREE.MeshStandardMaterial({roughness:.82}),{snow:season.snow,trails:{value:trails}},head,`
+  const material=located(new THREE.MeshStandardMaterial({roughness:.82,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1}),{snow:season.snow,trails:{value:trails}},head,`
     float ragged=late+.05*sin(spot.x*1.9+2.*sin(spot.z*1.3))*sin(spot.z*2.3);
     float left=snow-ragged;
     if (left<=0.) discard;
@@ -116,7 +117,8 @@ export function snowfield({group,height,realm}: Stage) {
   const mesh=new THREE.Mesh(shape,material);
   mesh.receiveShadow=true;
   mesh.frustumCulled=false;
-  mesh.position.x=X;
+  // Thin as paper: whatever lies on the ground, and a warning most of all, must never be under it.
+  mesh.position.set(X,.01,0);
   group.add(mesh);
   let cx=NaN, cz=NaN;
   function lay(x: number,z: number) {
@@ -132,7 +134,6 @@ export function snowfield({group,height,realm}: Stage) {
   return (focus: THREE.Vector3)=>{
     mesh.visible=season.snow.value>.01;
     if (!mesh.visible) return;
-    mesh.position.y=.02+.09*season.snow.value;
     // It moves in whole steps, so that no point of it ever slides.
     if (!(Math.hypot(focus.x-cx,focus.z-cz)<STEP)) lay(STEP*Math.round(focus.x/STEP),STEP*Math.round(focus.z/STEP));
   };
@@ -177,7 +178,7 @@ export function lakeSheet({group}: Stage) {
     float ripple=sin(spot.x*1.7+time*.9+sin(z*.8))*sin(z*1.3-time*.7);
     vec3 water=mix(vec3(.05,.20,.27),vec3(.10,.32,.38),.5+.5*ripple);
     float glint=sin(spot.x*5.3+time*1.3+2.*sin(z*1.9))*sin(z*6.1-time*1.1+2.*sin(spot.x*1.3));
-    water=mix(water,vec3(.75,.88,.92),.5*smoothstep(.9,1.,glint));
+    water=mix(water,vec3(.75,.88,.92),.22*smoothstep(.86,1.,glint));
     diffuseColor=vec4(mix(water,frost,floe),mix(.68,.78+.2*crack,floe));`);
   const mesh=new THREE.Mesh(shape,material);
   mesh.position.x=X;
@@ -185,5 +186,5 @@ export function lakeSheet({group}: Stage) {
   mesh.renderOrder=1;
   group.add(mesh);
   // The melt raises it, so summer hides the shallows under a little water.
-  return ()=>{ mesh.position.y=.05+.2*(1-season.ice.value); };
+  return ()=>{ mesh.position.y=.015+.12*(1-season.ice.value); };
 }

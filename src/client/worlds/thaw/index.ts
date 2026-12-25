@@ -139,7 +139,7 @@ function tracks({group,height}: Stage) {
   const shapes=new THREE.InstancedMesh(new THREE.BoxGeometry(.5,.04,.14),matte(0x7f95ad),120), matrix=new THREE.Matrix4();
   for (let i=0;i<120;i++) {
     const x=STAIR.x+16+.5*Math.floor(i/2), z=STAIR.z+(i%2 ? .35 : -.35);
-    shapes.setMatrixAt(i,matrix.makeTranslation(x,height(x,z)+.11,z));
+    shapes.setMatrixAt(i,matrix.makeTranslation(x,height(x,z)+.03,z));
   }
   shapes.frustumCulled=false;
   shapes.receiveShadow=true;

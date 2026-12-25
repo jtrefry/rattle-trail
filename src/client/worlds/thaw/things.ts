@@ -168,7 +168,8 @@ export const models: Record<string, () => THREE.Object3D>={
       const rim=put(pool,new THREE.RingGeometry(4.6+.5*i,5.5+.5*i,40),matte(color),0,.115-.02*i,0);
       rim.rotation.x=-Math.PI/2;
     });
-    for (let i=0;i<15;i++) if (i!==4) put(pool,lump(.45+.3*speck(i,2),i+80,.25),matte(STONE),5.7*Math.sin(i*.42),.12,5.7*Math.cos(i*.42));
+    // The side by the trail is open, for coming and going.
+    for (let i=0;i<15;i++) if (i!==7 && i!==8) put(pool,lump(.45+.3*speck(i,2),i+80,.25),matte(STONE),5.7*Math.sin(i*.42),.12,5.7*Math.cos(i*.42));
     one.add(pool);
     // Only in winter: the Regular, up to its chin, and its rattle, which is off duty.
     const scales=grows(season.snow,{vertexColors:true});

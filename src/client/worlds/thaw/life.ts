@@ -85,8 +85,7 @@ export function clink(): Creature {
     const hard=isFrozen() ? 1 : 0;
     frogs.forEach(({group,freeze},i)=>{
       freeze(hard);
-      // Above the snow, so that somebody can find it.
-      group.position.y=hard ? .1 : .45*Math.max(0,Math.sin(time*3.2+i*1.3));
+      group.position.y=hard ? 0 : .45*Math.max(0,Math.sin(time*3.2+i*1.3));
     });
   }};
 }
