@@ -87,9 +87,11 @@ export function createBook(): Book {
     }
   }
 
+  const seek=(pages: ReturnType<typeof all>,{section,leaf}: Place)=>pages.findIndex(page=>page.section===section && (page.leaf.id===leaf || page.leaf.instead?.includes(leaf)));
+
   /** Show the leaf at `at`, and where it is in the book. */
   function draw() {
-    const pages=all(), here=pages.findIndex(page=>page.section===at.section && page.leaf.id===at.leaf);
+    const pages=all(), here=seek(pages,at);
     // A leaf can go away, such as a snake that was traded. Its section stays.
     const index=here>=0 ? here : pages.findIndex(page=>page.section===at.section), page=pages[index]!;
     at={section:page.section,leaf:page.leaf.id};
@@ -116,8 +118,8 @@ export function createBook(): Book {
 
   /** Which way a place lies from here: 1 is on, -1 is back. */
   function way(to: Place) {
-    const pages=all(), find=(place: Place)=>pages.findIndex(page=>page.section===place.section && page.leaf.id===place.leaf);
-    return Math.sign(find(to)-find(at)) || 1;
+    const pages=all();
+    return Math.sign(seek(pages,to)-seek(pages,at)) || 1;
   }
 
   function go(to: Place,asked: Asked) {

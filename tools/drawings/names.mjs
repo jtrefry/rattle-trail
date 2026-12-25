@@ -21,7 +21,7 @@ export const GEAR=[...PLAIN.map(item=>`gear-${item}-plain`),
 export const BREWS=["vial-empty",...[...read("pack.rt").matchAll(/id: "(\w+)",\s+name: "[^"]+",\s+world: "\w+",\s+effect:/g)].map(([,id])=>"vial-"+id),
   ...[...read("health.rt").split("fn medicine(")[1].split("fn ")[0].matchAll(/=> "(\w+)"/g)].map(([,id])=>"medicine-"+id)];
 /** What a section opens with, when it is not about anybody. */
-export const COVERS=["cover-camp","cover-stories"];
+export const COVERS=["cover-beyond","cover-camp","cover-finds","cover-stories"];
 /** The six patterns of the valley, by their stones. */
 export const FORMS=GUIDE.map(({id})=>"form-"+id);
 /** Those that are real animals, all the way through. */

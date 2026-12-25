@@ -39,10 +39,10 @@ async function invite(name: string): Promise<Measure | null> {
   return who && measure(who);
 }
 
-/** Whether there is anything on the paper but paper. */
+/** Whether there is no ink on the paper, or not even paper. */
 function empty(sheet: OffscreenCanvas): boolean {
   const {data}=sheet.getContext("2d")!.getImageData(0,0,sheet.width,sheet.height);
-  return !data.some((value,i)=>i%4<3 && value<200);
+  return !data.some((value,i)=>i%4===0 && value<200 && data[i+3]!>0);
 }
 
 /** One drawing of whoever is here, as a WebP file in base64. */

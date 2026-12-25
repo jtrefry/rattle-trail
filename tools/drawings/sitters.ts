@@ -19,7 +19,7 @@ import { FAR_COMPANIONS, PAINTERS } from "../../src/client/worlds/index.ts";
 import type { Now, Painter, Source } from "../../src/client/worlds/painter.ts";
 import { sleeper } from "../../src/client/worlds/hall/sleeper.ts";
 import { season } from "../../src/client/worlds/thaw/seasons.ts";
-import { limb, matte, put } from "../../src/client/worlds/props.ts";
+import { limb, matte, put, stoneRing } from "../../src/client/worlds/props.ts";
 import { pine } from "./pine.ts";
 import { giant, glider, snake } from "./snakes.ts";
 import { findModel, FIND_IDS } from "../../src/client/finds.ts";
@@ -304,7 +304,25 @@ function notice() {
   one.rotation.x=-.12;
   return one;
 }
+/** A tray with six places, a label for each, and nothing in it yet. */
+function tray() {
+  const one=new THREE.Group(), wood=matte(0x9a7046), felt=matte(0x55684f), paper=matte(0xf6efdc);
+  put(one,new THREE.BoxGeometry(1.5,.04,1.04),felt,0,.02,0);
+  for (const z of [-.52,0,.52]) put(one,new THREE.BoxGeometry(1.56,.2,.05),wood,0,.1,z);
+  for (const x of [-.76,-.255,.255,.76]) put(one,new THREE.BoxGeometry(.05,.2,1.04),wood,x,.1,0);
+  for (const x of [-.51,0,.51]) for (const z of [-.36,.16]) put(one,new THREE.BoxGeometry(.26,.012,.12),paper,x,.05,z);
+  return one;
+}
+/** The stones on the hill, in their grass, with the rattle in the floor awake. */
+function hill() {
+  const {object,glow}=stoneRing();
+  glow.emissiveIntensity=1.6;
+  put(object,new THREE.CylinderGeometry(3.7,3.8,.3,48),matte(0x7d9a4c),0,-.13,0);
+  return object;
+}
 const COVERS: Record<string, () => THREE.Object3D>={
+  beyond:hill,
+  finds:()=>together([tray(),1.5,0,0,0]),
   camp:()=>together([lying("satchel",""),1,0,0,0],[lying("lamp",""),.62,.62,.34,0],[lying("canteen",""),.46,-.55,.42,.3],[lying("rope",""),.5,.12,.66,0]),
   // The first of them begins with a notice about a red mitten.
   stories:()=>together([lying("lamp",""),1,-.25,0,0],[notice(),1.05,.55,-.1,-.2],[mitten(undefined,{left:true}),.66,.2,.55,.3]),
@@ -312,10 +330,12 @@ const COVERS: Record<string, () => THREE.Object3D>={
 
 /** Whatever lies on a table to be drawn is seen a little from above. */
 const LYING=new THREE.Vector3(-.35,.32,1).normalize();
+/** Far enough above to see what is inside. */
+const OVER=new THREE.Vector3(-.3,.85,1).normalize();
 const THINGS: Record<string, (id: string) => Sitter | null | Promise<Sitter>>={
   pet,
   find:id=>FIND_IDS.includes(id) ? {object:findModel(id),eye:LYING} : null,
-  cover:id=>COVERS[id] ? {object:COVERS[id](),eye:LYING} : null,
+  cover:id=>COVERS[id] ? {object:COVERS[id](),eye:id==="beyond" || id==="finds" ? OVER : LYING} : null,
   form(id) {
     const {palette,pattern}=leadFor(id)!;
     return snake({palette,pattern,markSeed:7*Number(id.slice(-1))});

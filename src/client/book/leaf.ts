@@ -32,6 +32,8 @@ export const sections = () => SECTIONS.filter(section => rings || !("far" in sec
 export interface Leaf {
   /** Links, the bookmark, and the notes use it, so it stays the same forever. */
   id: string;
+  /** Leaves that somebody may ask for before they are here. This one opens in their place. */
+  instead?: string[];
   title: string;
   /** A few words under its name in the contents of its section. */
   about?: string;

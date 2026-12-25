@@ -159,7 +159,10 @@ export function setupAtlas(tools: Tools) {
     };
   }
   book.add("worlds",()=>known ? [...known.worlds.map(worldLeaf),
-    ...(known.more ? [{id:"beyond",title:"Somewhere else",about:"There is another way through",blank:true,words:()=>[make("p","missing","There is more than this. A vial opens the way. The pages about vials say what goes in.")]}] : [])] : [],
+    ...(known.more ? [{id:"beyond",title:"Somewhere else",about:"There is another way through",blank:true,
+      plate:()=>[make("div","frontispiece","",drawing("cover-beyond",560,490),make("p","","The stones on the hill. Somebody has cut a rattle into the floor."))],
+      words:()=>[make("p","lead","There is more than this."),make("p","","These stones are a door. It has been shut for a long time, and it opens for whoever brings a vial. The pages about vials say what goes in."),
+        button("See the vials",()=>book.open("vials"))]}] : [])] : [],
   ()=>{
     const last=known?.worlds.findLast(at=>at.visited && at.system.length);
     return last ? {picture:()=>globe(last,()=>clock(last),340)} : {};

@@ -65,6 +65,7 @@ book.add("snakes",()=>owned.map(snake=>({
 | Field | What it does |
 |---|---|
 | `id` | Links, the bookmark, and the notes use it, so it stays the same forever |
+| `instead` | Ids of leaves that are not here yet. Whoever asks for one of them gets this leaf |
 | `title` | The heading. Focus goes to it when the leaf opens, so a screen reader starts there |
 | `about` | A few words under its name in the contents |
 | `group` | A heading in the contents, for all leaves that have the same one |

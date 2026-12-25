@@ -21,8 +21,8 @@ const all=[...files("src/client/",".ts"),...files("server/src/",".rt")].flatMap(
 
 test("a pack is called a pack",()=>{
   assert.ok(all.length>3000,"found the strings");
-  // Names that the page's own parts and messages go by. Nobody reads those.
-  const names=new Set(["satchel","satchel-note"]);
+  // Names that the page's own parts, messages and drawings go by. Nobody reads those.
+  const names=new Set(["satchel","satchel-note","gear-satchel-plain"]);
   assert.deepEqual(all.filter(({says})=>/satchel/i.test(says) && !names.has(says)),[]);
   assert.doesNotMatch(readFileSync(new URL("docs/playing.md",root),"utf8"),/satchel/i);
 });
