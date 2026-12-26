@@ -282,7 +282,7 @@ mod tests {
 
     #[test]
     fn a_medicine_for_which_there_is_no_room_waits_at_camp() {
-        for (packed, words) in [(0, "You made one: Antivenom\""), (SLOTS, "Your pack is full, so it waits at camp")] {
+        for (packed, words) in [(0, "Out came the antivenom: it is in your pack"), (SLOTS, "Out came the antivenom: your pack is full, so it waits at camp")] {
             let mut game = full();
             pack(&mut game, ANN, &vec!["tank"; packed]);
             let player = game.player_mut(ANN).unwrap();

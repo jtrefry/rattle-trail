@@ -7,7 +7,6 @@
 
 use super::goods::{finds, Find};
 use super::legend::{pay, Counts, Profile};
-use super::names::within;
 use super::out::{array, Out};
 use super::pack::Item;
 use super::state::{Game, Key, Player};
@@ -70,10 +69,10 @@ pub fn stove_json(player: &Player) -> Option<String> {
 
 /// Say which finds went in.
 fn went_in(used: &[&'static Find]) -> String {
-    let names: Vec<&str> = used.iter().map(|find| find.name).collect();
-    match names.as_slice() {
-        [one, other] if one == other => format!("{one} went in, twice"),
-        _ => format!("{} went in", names.join(" and ")),
+    match used {
+        [one, other] if one.id == other.id => format!("{} went in, twice", one.name),
+        [one, other] => format!("{} and {} went in", one.name, other.name.to_lowercase()),
+        _ => "Both went in".to_owned(),
     }
 }
 
@@ -94,7 +93,7 @@ impl Game {
         let mut profile = self.profile(account);
         let used = next_in(&profile.finds);
         if used.len() < NEEDED {
-            let have = used.first().map_or("none".to_owned(), |find| format!("one: {}", find.name));
+            let have = used.first().map_or("none".to_owned(), |find| format!("one: {}", find.name.to_lowercase()));
             return self.notice(key, &format!("A medicine takes two common finds, and you have {have}"));
         }
         for find in &used {
@@ -106,7 +105,7 @@ impl Game {
         self.keep_profile(account, &profile);
         let packed = self.player_mut(key).map_or(false, |player| player.stows(item.id));
         let place = if packed { "it is in your pack" } else { "your pack is full, so it waits at camp" };
-        self.notice(key, &format!("{}. Out came {}: {place}", went_in(&used), within(item.name)));
+        self.notice(key, &format!("{}. Out came the {}: {place}", went_in(&used), item.name.to_lowercase()));
         self.deed(key, &[("brew", 1.0)], pay(20.0, 0.0), "");
     }
 }
@@ -205,7 +204,7 @@ mod tests {
         let mut game = outside(0, &["aster", "columbine", "eagle"]);
         to_the_stove(&mut game, 0);
         game.brew(1, "salve");
-        assert!(told(&mut game).contains("you have one: Purple aster"));
+        assert!(told(&mut game).contains("you have one: purple aster"));
         assert_eq!(doses(&mut game, "salve"), 0.0);
         for id in ["aster", "columbine", "eagle"] {
             assert_eq!(count(&mut game, id), Some(1.0));
@@ -217,7 +216,7 @@ mod tests {
         let owned = counts(&[("jay", 1.0), ("aster", 3.0), ("puffball", 3.0), ("eagle", 9.0)]);
         let ids: Vec<&str> = next_in(&owned).iter().map(|find| find.id).collect();
         assert_eq!(ids, ["aster", "puffball"]);
-        assert_eq!(went_in(&next_in(&owned)), "Purple aster and Giant puffball went in");
+        assert_eq!(went_in(&next_in(&owned)), "Purple aster and giant puffball went in");
         let many = counts(&[("aster", 9.0)]);
         assert_eq!(went_in(&next_in(&many)), "Purple aster went in, twice");
         assert!(next_in(&Counts::new()).is_empty());

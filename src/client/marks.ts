@@ -5,7 +5,7 @@
 // salve, and the light of a tonic in the veins. It is painted by where a spot
 // is on a body that stands still, so it stays there however the body moves.
 import * as THREE from "three";
-import { DOTS } from "./dither.ts";
+import { dotted } from "./dither.ts";
 import type { Limbs } from "./limbs.ts";
 import { pinned } from "./limbs.ts";
 
@@ -20,6 +20,10 @@ export function skinMarks() {
     /** How bright the veins are, and how far from the heart the light has come, in meters. */
     veins:{value:new THREE.Vector2()},
     veinTones:{value:[new THREE.Color(),new THREE.Color()]},
+    /** How high up a coat closes, in meters, or 0 without one. What is under it is drawn a little smaller, so that no shirt comes through. */
+    coated:{value:0},
+    /** Where a sleeve ends, as the way out along the left arm and how far that is. */
+    cuff:{value:new THREE.Vector4(1,0,0,9)},
     /** Between the eyes, and where a snake would bite the right calf. */
     brow:{value:new THREE.Vector3(0,1.65,.06)}, fang:{value:new THREE.Vector3(-.11,.36,0)},
   };
@@ -33,6 +37,8 @@ export const biteSpot=(body: Limbs)=>pinned(body,"R_Calf").lerp(pinned(body,"R_F
 export function placeMarks(marks: Marks,body: Limbs) {
   marks.brow.value.copy(pinned(body,"LEye")).setX(0);
   marks.fang.value.copy(biteSpot(body));
+  const hand=pinned(body,"L_Hand"), way=hand.clone().sub(pinned(body,"L_Forearm")).normalize();
+  marks.cuff.value.set(way.x,way.y,way.z,way.dot(hand));
 }
 
 const spots=new WeakMap<THREE.BufferGeometry, THREE.BufferAttribute>();
@@ -52,13 +58,15 @@ export function rememberRest(mesh: THREE.Mesh,model: THREE.Object3D,source: THRE
   mesh.geometry.setAttribute("rest",rest);
 }
 
-const vertexTop=`attribute vec3 rest;varying vec3 vRest;varying float vUp;uniform vec2 bitten;uniform vec3 fang;\n`;
+const vertexTop=`attribute vec3 rest;varying vec3 vRest;varying float vUp;uniform vec2 bitten;uniform vec3 fang;uniform vec4 cuff;uniform float coated;\n`;
 const vertexCode=`
   vRest=rest;
   vUp=normalize(mat3(modelMatrix)*objectNormal).y;
   // A bite swells.
   float swell=bitten.x*smoothstep(.12,.0,distance(rest,fang))+bitten.y*smoothstep(.12,.0,distance(rest,fang*vec3(-1.,1.,1.)));
-  transformed+=normalize(objectNormal)*.03*swell/length(modelMatrix[0].xyz);
+  // Under a coat: from the hips to the neck, and down to the cuffs.
+  float under=smoothstep(.79,.84,rest.y)*smoothstep(coated-.015,coated-.055,rest.y)*smoothstep(-.03,-.08,dot(vec3(abs(rest.x),rest.yz),cuff.xyz)-cuff.w);
+  transformed+=normalize(objectNormal)*(.03*swell-.018*under)/length(modelMatrix[0].xyz);
 `;
 const fragmentTop=`
   varying vec3 vRest;varying float vUp;
@@ -126,7 +134,7 @@ export function showMarks(shader: THREE.WebGLProgramParametersWithUniforms,marks
     return code.replace(after,after+"\n"+more);
   };
   shader.vertexShader=vertexTop+swap(shader.vertexShader,"#include <skinning_vertex>",vertexCode);
-  let code=swap(shader.fragmentShader,"#include <map_fragment>",DOTS+coloring+"\nfloat bare="+bare+";\n"+paint);
+  let code=swap(shader.fragmentShader,"#include <map_fragment>",coloring+"\nfloat bare="+bare+";\n"+paint);
   code=swap(code,"#include <roughnessmap_fragment>","roughnessFactor=clamp(roughnessFactor+rough,.12,1.);");
-  shader.fragmentShader=fragmentTop+swap(code,"#include <emissivemap_fragment>",glow);
+  shader.fragmentShader=fragmentTop+dotted(swap(code,"#include <emissivemap_fragment>",glow));
 }

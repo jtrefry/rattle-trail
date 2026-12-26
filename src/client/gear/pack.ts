@@ -6,7 +6,7 @@
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { LOOK_COLORS } from "../../look.ts";
-import { DOTS } from "../dither.ts";
+import { dotted } from "../dither.ts";
 import { weld } from "../worlds/props.ts";
 import { at, blending, LEATHER, made, METAL, QUILT, SAIL } from "./stuff.ts";
 import type { Piece } from "./stuff.ts";
@@ -77,7 +77,7 @@ export function backpack(color: string,female: boolean,{thick=0,quilted=false,do
     one.customProgramCacheKey = () => "pack";
     one.onBeforeCompile = shader => {
       shader.uniforms.dots = dots;
-      shader.fragmentShader = "uniform float dots;\n"+shader.fragmentShader.replace("#include <clipping_planes_fragment>",DOTS);
+      shader.fragmentShader = "uniform float dots;\n"+dotted(shader.fragmentShader);
     };
   }
   function add(geometry: THREE.BufferGeometry, material: THREE.Material, x: number, y: number, z: number) {

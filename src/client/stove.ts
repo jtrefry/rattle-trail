@@ -23,12 +23,15 @@ type Going=NonNullable<NonNullable<You["legend"]>["stove"]>;
 export function stoveNote(next: Going) {
   const [one,other]=next;
   if (!one) return "Two common finds make one medicine, and you have none now. They lie along every trail, above a glowing ring.";
-  if (!other) return "Two common finds make one medicine, and you have one: "+one.name+". One more will do.";
-  return "Two common finds make one medicine. Next in: "+(one.id===other.id ? one.name+", twice." : one.name+" and "+other.name+".");
+  if (!other) return "Two common finds make one medicine, and you have one: "+one.name.toLowerCase()+". One more will do.";
+  return "Two common finds make one medicine. Next in: "+(one.id===other.id ? one.name+", twice." : one.name+" and "+other.name.toLowerCase()+".");
 }
 
-/** `item` is what the journal calls it. On a server without far worlds there is only the first. */
-export function setupStove(send: (message: ToTrail) => void,item: (id: string) => { name: string } | undefined) {
+/**
+ * `item` is what the journal calls it. On a server without far worlds there is
+ * only the first. `opened` hears that somebody has found the stove.
+ */
+export function setupStove(send: (message: ToTrail) => void,item: (id: string) => { name: string } | undefined,opened: () => void) {
   const sheet=$("stove");
   $("cook").onclick=open;
 
@@ -37,6 +40,7 @@ export function setupStove(send: (message: ToTrail) => void,item: (id: string) =
     setText($("stove-says"),"");
     sheet.showModal();
     sheet.scrollTop=0;
+    opened();
   }
 
   function draw(next: Going,pack: string[]) {

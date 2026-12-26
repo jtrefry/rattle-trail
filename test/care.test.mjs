@@ -11,6 +11,7 @@ import { awaking, createSips } from "../src/client/sips.ts";
 import { trailTime } from "../src/client/clock.ts";
 import { stoveNote } from "../src/client/stove.ts";
 import { chosen } from "../src/client/tags.ts";
+import { withAfar } from "../src/client/afar.ts";
 
 const ail=kind=>({kind,left:.5});
 const player=(pack,ails=[],bites=0)=>({id:"me",bites,legend:{pack},health:{ails:ails.map(ail),worn:[]}});
@@ -153,9 +154,9 @@ test("whoever is helped puts their staff away, and somebody who limps leans on i
 
 test("the stove says which finds go in, or what is missing",()=>{
   const aster={id:"aster",name:"Purple aster"}, puffball={id:"puffball",name:"Giant puffball"};
-  assert.match(stoveNote([aster,puffball]),/Next in: Purple aster and Giant puffball\.$/);
+  assert.match(stoveNote([aster,puffball]),/Next in: Purple aster and giant puffball\.$/);
   assert.match(stoveNote([aster,aster]),/Next in: Purple aster, twice\.$/);
-  assert.match(stoveNote([aster]),/you have one: Purple aster\. One more will do\.$/);
+  assert.match(stoveNote([aster]),/you have one: purple aster\. One more will do\.$/);
   assert.match(stoveNote([]),/you have none now\. They lie along every trail/);
 });
 
@@ -173,4 +174,14 @@ test("a name stands over whoever needs help first, then over a friend, and then 
   // A tree hides a stranger, and nobody who needs help.
   hidden.push("ahead","ill");
   assert.deepEqual(names(all).map(tag=>tag.id),["ill","friend"]);
+});
+
+test("somebody far away stays there while the server only tells of those who are near",()=>{
+  const view=(hikers,more={})=>({you:{id:"me"},hikers:hikers.map(id=>({id})),...more}), ids=one=>one.hikers.map(({id})=>id);
+  const before=view(["near","far"]);
+  assert.deepEqual(ids(withAfar(view(["near"],{nearOnly:true}),before)),["near","far"]);
+  // Otherwise whoever is not named has gone.
+  assert.deepEqual(ids(withAfar(view(["near"]),before)),["near"]);
+  assert.deepEqual(ids(withAfar(view([],{nearOnly:true,you:{id:"me",there:{id:"vesper"}}}),before)),[]);
+  assert.deepEqual(ids(withAfar(view(["near"],{nearOnly:true}),null)),["near"]);
 });

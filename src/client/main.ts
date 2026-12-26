@@ -41,6 +41,7 @@ import { makeSpare } from "./spare.ts";
 import { createFirstWalk } from "./first-walk.ts";
 import { createCalm, createTurns, inDanger, seesAnEnd, watches } from "./calm.ts";
 import { drawFarPanel } from "./far-panel.ts";
+import { withAfar } from "./afar.ts";
 import { setupTags } from "./tags.ts";
 import { setupTalk } from "./talk.ts";
 import { hands, keyed, setupMoves } from "./keys.ts";
@@ -175,6 +176,7 @@ const far = setupFar({
   send,audio,realm:()=>world?.realm() ?? null,expect:id=>world?.expect(id),item:id=>legend.item(id),
   look:to=>atlas.look(to),
   say:words=>{ notice(words,7000); world?.nod(); },
+  done:tip=>lessons.done(tip),
 });
 const first = createFirstWalk({tell:(title,detail)=>legend.moment("rank","While you walked",title,detail),hint:()=>refreshHint()});
 const legend = setupLegend({audio,book,atlas,turns,first,playing:()=>!play.hidden});
@@ -1025,7 +1027,7 @@ function hear(data: ToPlayer) {
     far.outfit(data);
     world?.chalk(data);
   }
-  if (data.type === "view") applyView(data);
+  if (data.type === "view") applyView(withAfar(data,view));
 }
 
 /** Show what this role can do. */

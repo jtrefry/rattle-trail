@@ -67,6 +67,18 @@ test("whoever has done what a tip is about is not told a second time",()=>{
   assert.equal(title(),"Look for glints");
 });
 
+test("a tip goes when somebody does what it says, and counts as read",()=>{
+  const {guide,sent,title}=open();
+  guide.hear(tip("stove","The stove in here is hot"));
+  guide.done("stove");
+  assert.equal(title(),"The stove in here is hot","it was not on the screen yet");
+  guide.done("another");
+  assert.equal(title(),"The stove in here is hot");
+  guide.done("stove");
+  assert.equal(title(),null);
+  assert.deepEqual(sent,[{type:"read",tips:["stove"]}]);
+});
+
 test("a tip about a world goes when somebody leaves it, unread",()=>{
   const {guide,sent,where,title}=open();
   guide.hear({...tip("gray","Somebody chose this gray"),world:"gray"});

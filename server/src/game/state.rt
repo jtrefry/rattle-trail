@@ -482,6 +482,8 @@ pub struct Player {
     pub biters: Vec<Biter>,
     /// Another player acted since this one was last sent a view.
     pub stale: bool,
+    /// When this one was last told about the hikers farther off.
+    pub afar_at: f64,
     /// What this run is carrying and risking.
     pub run: Run,
     /// What this run adds to a snake's life story.

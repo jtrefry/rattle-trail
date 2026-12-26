@@ -170,6 +170,12 @@ mod tests {
         assert!(!view(&mut game, 2).contains(&first), "they are behind them all");
         game.player_mut(1).unwrap().foot.bites = 1;
         assert!(view(&mut game, 2).contains(&first));
+        // They are told of a few times a second, and in between the page is told that they are left out.
+        game.now += 50.0;
+        let between = view(&mut game, 2);
+        assert!(!between.contains(&first) && between.contains("\"nearOnly\":true"));
+        game.now += 100.0;
+        assert!(view(&mut game, 2).contains(&first));
     }
 
     #[test]

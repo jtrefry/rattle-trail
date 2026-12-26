@@ -36,6 +36,8 @@ export function setupGuide(turns: Turns,send: (message: ToTrail) => void,seen: (
   const begun=new Set<string>();
   /** Where and when each was heard that nobody has read yet. The server sends one again when it is true again. */
   const heard=new Map<string, { at: number; x?: number; z?: number }>();
+  /** The tip that is on the screen. */
+  let up="";
   $("tip-done").onclick=()=>turns.next();
   for (const node of document.querySelectorAll<HTMLElement>(".how-open")) node.onclick=()=>{
     if ($("menu").open) $("menu").close();
@@ -66,6 +68,8 @@ export function setupGuide(turns: Turns,send: (message: ToTrail) => void,seen: (
       $("tips-again").textContent="Show the tips again";
       $("tips-again").disabled=false;
     },
+    /** They have just done what this tip is about, so it has been read. */
+    done(id: string) { if (up===id) turns.next(); },
     /** A tip waits for its turn, and for a calm moment. */
     hear(message: ToPlayer) {
       const did=message.type==="bank" && message.lost ? undefined : DID[message.type], done=did?.filter(id=>begun.has(id) && !old.includes(id)) ?? [];
@@ -79,7 +83,7 @@ export function setupGuide(turns: Turns,send: (message: ToTrail) => void,seen: (
         const {you,view}=seen()!, {at,x=you.x,z=you.z}=heard.get(id)!;
         return {you,view,points:points(),waited:performance.now()-at,gone:Math.hypot(you.x-x,you.z-z)};
       };
-      let there=false, up=false;
+      let there=false;
       turns.say({
         late:!SOON.includes(id),
         soon:SOON.includes(id),
@@ -90,19 +94,19 @@ export function setupGuide(turns: Turns,send: (message: ToTrail) => void,seen: (
         draw() {
           [$("tip-title").textContent,$("tip-text").textContent]=[title,text];
           $("tip").hidden=false;
-          up=true;
+          up=id;
           begun.add(id);
         },
         erase() {
           $("tip").hidden=true;
-          up=false;
+          up="";
         },
         still() {
           if (!seen()) return true;
           const about=now(), here=(!world || (about.you.there?.id ?? "valley")===world) && holds(id,about);
           there ||= here;
           // What they have done meanwhile needs no words, unless they are reading them.
-          const still=(up || !old.includes(id)) && (here || !there && about.waited<SOON_MS);
+          const still=(up===id || !old.includes(id)) && (here || !there && about.waited<SOON_MS);
           if (!still) heard.delete(id);
           return still;
         },

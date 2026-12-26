@@ -5,7 +5,7 @@
 // has sixteen kinds of stuff in it, so that everything on a hiker is drawn at
 // once. `tools/surfaces/kit.mjs` made the picture.
 import * as THREE from "three";
-import { DOTS } from "../dither.ts";
+import { dotted } from "../dither.ts";
 
 /** The squares of the picture, four in a row, from its top left. */
 export const CLOTH=0, WOOL=1, LEATHER=2, WOOD=3, METAL=4, PAINT=5, BRAID=6, KNIT=7, QUILT=8, PATCHES=9, ENAMEL=10, RUBBER=11, FUR=12, SAIL=13, STEEL=14, PAPER=15;
@@ -99,8 +99,7 @@ function material(sheer: boolean,dots={value:0}) {
   all.onBeforeCompile=shader=>{
     Object.assign(shader.uniforms,ask(),{dots});
     shader.vertexShader="attribute vec2 stuff;varying vec2 vPlace,vStuff;\n"+shader.vertexShader.replace("#include <begin_vertex>","#include <begin_vertex>\nvPlace=uv;vStuff=stuff;");
-    shader.fragmentShader=SHADER+shader.fragmentShader
-      .replace("#include <clipping_planes_fragment>",DOTS)
+    shader.fragmentShader=SHADER+dotted(shader.fragmentShader)
       .replace("#include <color_fragment>",`#include <color_fragment>
         vec2 along=dFdx(vPlace),down=dFdy(vPlace);
         // Before the picture is here, everything has its plain color.

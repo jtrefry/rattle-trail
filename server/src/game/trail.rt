@@ -781,6 +781,7 @@ impl Game {
             first_form: None,
             biters: Vec::new(),
             stale: false,
+            afar_at: 0.0,
             run: Run::default(),
             diary: Diary::default(),
             trip: None,
@@ -2630,9 +2631,10 @@ impl Game {
 
     /// Send the views that [`Game::broadcast`] put off.
     pub fn flush(&mut self) {
+        let mut drawn = Vec::new();
         for key in self.keys() {
             if self.player(key).map_or(false, |player| player.stale) {
-                self.send_view(key);
+                self.send_view_with(key, &mut drawn);
             }
         }
     }

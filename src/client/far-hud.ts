@@ -34,9 +34,11 @@ interface Tools {
   item(id: string): Packable | undefined;
   /** Somebody by the ring says this to the player. */
   say(words: string): void;
+  /** The player has just done what this tip asks for. */
+  done(tip: string): void;
 }
 
-export function setupFar({send,audio,realm,expect,look,item,say}: Tools) {
+export function setupFar({send,audio,realm,expect,look,item,say,done}: Tools) {
   let now: You | null=null, seen: View | null=null;
   /** When the snake overhead may be heard again. */
   let shaken=0;
@@ -54,7 +56,7 @@ export function setupFar({send,audio,realm,expect,look,item,say}: Tools) {
     if (text && words.textContent!==text) words.textContent=text;
   }
 
-  const care=setupCare(send), stove=setupStove(send,item), outfitter=setupOutfitter(send), doors=setupDoors({send,expect,pack:outfitter.visit,look});
+  const care=setupCare(send), stove=setupStove(send,item,()=>done("stove")), outfitter=setupOutfitter(send), doors=setupDoors({send,expect,pack:outfitter.visit,look});
 
   /** The kind of thing to leave whose choices are shown. */
   let choosing="";

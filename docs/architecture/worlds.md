@@ -451,9 +451,9 @@ A hiker has a face, a pack and whatever is in it, and a phone has room for sever
 
 1. **`hiker-light.ts` makes the body.** It joins the three parts of an avatar into one shape, once for each avatar, and thins it. From far, a corner has a color and no picture.
 2. **`gear/wear.ts` makes what is on it.** Each row of a pack is thinned once, by `gear/thin.ts`, and kept. Then all rows become one shape, with the pack itself. What is in a hand is in it too: the staff or the lamp is moved about as an object of its own, and is the bone for its part of the shape.
-3. **`hiker-levels.ts` chooses,** by how tall somebody is on the screen, and blends one version into the next over a third of a second.
+3. **`hiker-levels.ts` chooses,** by how tall somebody is on the screen, and blends one version into the next over a third of a second. Each is drawn on some of the dots (`dither.ts`). A material leaves out the others as the last thing it does, because bumps are worked out from the dots beside each one.
 
-All versions have the same bones, so a pose, a trouble or a tonic needs nothing special to be seen from far. Frost, a burn and glowing veins are painted by `marks.ts` on every version. One light shape throws the shadow of the body and the pack. An open sunshade throws its own, because people stand in it.
+All versions have the same bones, so a pose, a trouble or a tonic needs nothing special to be seen from far. Frost, a burn and glowing veins are painted by `marks.ts` on every version. One light shape throws the shadow of the body and the pack. An open sunshade throws its own, because people stand in it. A coat lies close to the body, and both lose corners, so `marks.ts` draws what is under a coat a little smaller.
 
 To give hikers something new to carry, add a row to `hung` in `gear/wear.ts`, and nothing else. A computer draws whoever is near in full, with the pack from `gear/pack.ts`.
 

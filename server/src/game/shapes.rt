@@ -704,6 +704,8 @@ struct View {
     tracks: Vec<Track>,
     trainer: Option<TrainerSeen>,
     hikers: Vec<Hiker>,
+    /// This one says nothing about hikers farther off: they are as they were.
+    nearOnly: Option<bool>,
     snakes: Vec<SnakeSeen>,
     newborns: Vec<NewbornSeen>,
     gems: Vec<Gem>,

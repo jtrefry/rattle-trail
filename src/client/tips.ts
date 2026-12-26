@@ -4,6 +4,7 @@
 // When each tip is true. The server sends one when it first matters, and it
 // may have to wait for a calm moment. By then it can be about a rattle that
 // nobody hears any more, or about finds that are already safe.
+import { cabinZone } from "../layout.ts";
 import type { View, You } from "./api.ts";
 
 /** What is known at the moment that a tip would be shown. */
@@ -37,6 +38,7 @@ export const TRUE: Record<string, True>={
   "find-snake":now=>!hiker(now) && carries(now),
   "find-far":now=>hiker(now) && carries(now),
   bank:({waited})=>waited<60000,
+  stove:now=>hiker(now) && Boolean(cabinZone(now.you)),
   nerve:now=>carries(now) && now.you.legend!.nerve>1,
   warning:now=>hiker(now) && !safe(now) && rattles(now),
   bite:now=>hiker(now) && now.you.bites>0,

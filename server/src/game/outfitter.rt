@@ -451,6 +451,7 @@ impl Game {
             .iter()
             .rev()
             .filter(|one| one.world == world)
+            .take(REMEMBERED)
             .map(|one| {
                 let mut out = Out::new();
                 out.raw("pack", &strings(&one.pack));

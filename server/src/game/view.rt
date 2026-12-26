@@ -29,6 +29,8 @@ const HIDDEN_RING: f64 = 4.0;
 
 /// How many hikers are shown from beyond the distance where one hears them.
 const AFAR: usize = 12;
+/// How often a page hears of them, in milliseconds.
+const AFAR_EVERY_MS: f64 = 140.0;
 
 fn near(a: Pt, b: Pt, range: f64) -> bool {
     dist(a, b) <= range
@@ -453,7 +455,8 @@ impl Game {
 
     /// The hikers who can be made out from here, though nobody hears them:
     /// whoever needs help before anybody else, and then the nearest. The rest
-    /// of a big crowd is behind them.
+    /// of a big crowd is behind them. They are only told of a few times
+    /// a second, which is enough for somebody so far away.
     fn people_afar(&self, me: &Player, sight: f64) -> Vec<Key> {
         let mut all: Vec<(bool, f64, Key)> = Vec::new();
         if sight < SIGHT {
@@ -469,19 +472,27 @@ impl Game {
         all.iter().take(AFAR).map(|(_, _, key)| *key).collect()
     }
 
-    /// The other players in sight, as hikers and snakes, and the cracks
-    /// someone is crawling through.
+    /// The other players in sight, as hikers and snakes, the cracks someone is
+    /// crawling through, and whether those farther off are left out this time.
+    ///
+    /// `drawn` has the hikers that somebody else was shown a moment ago, and
+    /// whether with their words. In a crowd nearly all of them are there.
     fn others(
         &self,
         me: &Player,
         sight: f64,
         was: Pt,
         crawling: &[(Key, usize)],
-    ) -> (Vec<String>, Vec<String>, Vec<String>) {
+        drawn: &mut Vec<(Key, bool, String)>,
+    ) -> (Vec<String>, Vec<String>, Vec<String>, bool) {
         let now = self.now;
         let at = me.b.at;
         let (mut hikers, mut snakes, mut dust) = (Vec::new(), Vec::new(), Vec::new());
-        let afar = self.people_afar(me, sight);
+        let mut afar = self.people_afar(me, sight);
+        let later = me.afar_at != now && !afar.is_empty();
+        if later {
+            afar.clear();
+        }
         for other in &self.players {
             if let Some((_, slit)) = crawling.iter().find(|(key, _)| *key == other.key) {
                 let all = fissures();
@@ -511,6 +522,11 @@ impl Game {
                 continue;
             }
             if other.hiker() {
+                let heard = me.hiker() && near(at, other.b.at, sight);
+                if let Some((_, _, known)) = drawn.iter().find(|(key, words, _)| *key == other.key && *words == heard) {
+                    hikers.push(known.clone());
+                    continue;
+                }
                 let tied = self.rope_of(other.key).filter(|rope| rope.guest == other.key).map(|rope| rope.guide);
                 let mut gear = Out::new();
                 self.gear_fields(&mut gear, other);
@@ -520,7 +536,9 @@ impl Game {
                 if let Some(hose) = self.hose_json(other) {
                     gear.raw("hose", &hose);
                 }
-                hikers.push(hiker_json(other, self.carried_id(other), self.load_of(other), self.id_of(tied), &gear.into_fields(), me.hiker() && near(at, other.b.at, sight), now));
+                let row = hiker_json(other, self.carried_id(other), self.load_of(other), self.id_of(tied), &gear.into_fields(), heard, now);
+                drawn.push((other.key, heard, row.clone()));
+                hikers.push(row);
             } else {
                 let ready = now >= other.b.cooldown_until
                     && now >= other.b.jump_until
@@ -532,7 +550,7 @@ impl Game {
                 snakes.push(snake_json(other, self.id_of(other.b.carried_by), threat, now));
             }
         }
-        (hikers, snakes, dust)
+        (hikers, snakes, dust, later)
     }
 
     fn wild_views(&self, me: &Player) -> Vec<String> {
@@ -590,6 +608,11 @@ impl Game {
 
     /// Queue what `key` sees now.
     pub fn send_view(&mut self, key: Key) {
+        self.send_view_with(key, &mut Vec::new());
+    }
+
+    /// The same for one of many who look at one moment: see `others`.
+    pub fn send_view_with(&mut self, key: Key, drawn: &mut Vec<(Key, bool, String)>) {
         let now = self.now;
         if self.player(key).is_none() {
             return;
@@ -608,12 +631,17 @@ impl Game {
             exit_passage(player, now);
             if player.key == key {
                 player.stale = false;
+                if now - player.afar_at >= AFAR_EVERY_MS || now < player.afar_at {
+                    player.afar_at = now;
+                }
                 check_pan(player, now);
             }
         }
         let Some(me) = self.player(key) else { return };
         let sight = self.sight_for(me);
-        let (mut hikers, mut snakes, dust) = self.others(me, sight, was, &crawling);
+        // What this player has just done may show on them.
+        drawn.retain(|(other, _, _)| *other != key);
+        let (mut hikers, mut snakes, dust, later) = self.others(me, sight, was, &crawling, drawn);
         if !me.hiker() {
             snakes.push(snake_json(me, self.id_of(me.b.carried_by), None, now));
         }
@@ -667,6 +695,7 @@ impl Game {
             out.raw("trainer", &hiker.finish());
         }
         out.raw("hikers", &array(&hikers));
+        out.flag("nearOnly", later);
         out.raw("snakes", &array(&snakes));
         out.raw("newborns", &array(&newborns));
         let mut gems = Vec::new();

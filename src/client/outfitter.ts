@@ -34,7 +34,11 @@ export function smallTalk(you: You) {
   const lines=you.ring?.some(door=>door.kit) ? SMALL_TALK : HOW_TO;
   return "\u201c"+lines[talked++%lines.length]+"\u201d";
 }
-export const atCounter=(you: You)=>you.role==="hiker" && !you.there && !you.cellar && Math.hypot(you.x-STALL.x,you.z-STALL.z)<1.9;
+/** Anywhere along the counter, from one end to the other. */
+export const atCounter=(you: You)=>{
+  const dx=you.x-STALL.x, dz=you.z-STALL.z, [east,south]=STALL.ahead, front=dx*east+dz*south, side=dx*south-dz*east;
+  return you.role==="hiker" && !you.there && !you.cellar && front>0 && front<2.2 && Math.abs(side)<2;
+};
 
 export function setupOutfitter(send: (message: ToTrail) => void) {
   const sheet=$("outfitter");
@@ -44,6 +48,8 @@ export function setupOutfitter(send: (message: ToTrail) => void) {
   const count=(pack: string[] | undefined,id: string)=>pack?.filter(one=>one===id).length ?? 0;
   /** Whoever is tied on to this player, and whoever was when the counter was last looked at. */
   let guest="", missed="", rests=0;
+  /** What was packed when somebody closed the window without going, so that it is still packed when they come back. */
+  let left: { to: string; pack: string[]; last: string[] | null } | null=null, going=false, back=false;
 
   const named=(id: string)=>shown?.shelf.items.find(one=>one.id===id)?.name ?? (id==="tank" ? "Extra tank" : id);
   /** Ask for another kit. The counter answers with what fits. */
@@ -155,19 +161,29 @@ export function setupOutfitter(send: (message: ToTrail) => void) {
 
   $("outfitter-go").onclick=()=>{
     if (!shown) return;
+    going=true;
     send({type:"setOut",to:shown.to,pack:shown.pack,alone:!guest && Boolean(missed)});
     sheet.close();
   };
   $("outfitter-last").onclick=()=>{ if (last) ask(last); };
-  sheet.addEventListener("close",()=>{ shown=null; last=null; missed=""; });
+  sheet.addEventListener("close",()=>{
+    // A page can hear this twice for one window.
+    if (shown) left=!shown.first && !going ? {to:shown.to,pack:shown.pack,last} : null;
+    going=false; shown=null; last=null; missed="";
+  });
 
   return {
     /** Go to the counter, to pack for a world. */
-    visit(to: string) { last=null; send({type:"outfit",to}); },
+    visit(to: string) {
+      back=left?.to===to;
+      last=back ? left!.last : null;
+      send({type:"outfit",to,...(back ? {pack:left!.pack} : {})});
+    },
     /** The counter answers. */
     hear(data: Outfit) {
       if (!sheet.open) {
-        last=data.first ? null : data.pack;
+        if (!back) last=data.first ? null : data.pack;
+        back=false;
         draw(data);
         sheet.showModal();
         sheet.scrollTop=0;

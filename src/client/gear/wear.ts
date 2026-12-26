@@ -93,8 +93,8 @@ const LIGHT={"":[7,12],"lamp-lighthouse":[8,12.5],"lamp-brass":[7.5,12.5]} as Re
 const THINNER: readonly Thinner[]=[[phone ? 620 : Infinity,phone ? .006 : 0],[125,.03],[16,.1]];
 /** What is in a hand is always seen from the side. */
 const HELD: readonly Thinner[]=[[420,.006],[110,.03],[14,.1]];
-/** A coat and the pack itself are most of what there is to see. */
-const LARGE: Record<string, readonly Thinner[]>={coat:[[phone ? 1300 : Infinity,0],[260,.03],[70,.07]],pack:[[1100,0],[210,.03],[40,.1]]};
+/** A coat, the pack itself, and the tanks on it are most of what there is to see. */
+const LARGE: Record<string, readonly Thinner[]>={coat:[[phone ? 1300 : Infinity,0],[320,.03],[70,.07]],tank:[[phone ? 620 : Infinity,phone ? .006 : 0],[280,.02],[34,.1]],pack:[[1100,0],[210,.03],[40,.1]]};
 /** How many shapes are kept for hikers who look the same, or who look away and back. */
 const KEPT=48, KEPT_ROWS=200;
 
@@ -218,7 +218,7 @@ function dressed({body,color}: Worn,rows: readonly Carried[],where: Where,tool: 
   };
   row(LARGE.pack!,()=>({solid:[tied(made(packPieces(color,body.female,{thick:where.coat ? .02 : 0,quilted})),()=>follows(body,["Spine2",1]))],panes:[]}),"pack",color,quilted);
   if (where.coat) row(LARGE.coat!,()=>({solid:[coat(body,look("coat"))],panes:[]}),"coat",look("coat"));
-  for (const one of rows) row(THINNER,()=>hung(body,one,where,mask),one.id,one.look,one.much,one.on && one.id!=="lamp" && one.id!=="sunshade",one.holds,one.id==="sunshade" && where.shade,one.id==="lamp" && where.lamp,one.id==="tank" && mask && [mask.on]);
+  for (const one of rows) row(one.id==="tank" ? LARGE.tank! : THINNER,()=>hung(body,one,where,mask),one.id,one.look,one.much,one.on && one.id!=="lamp" && one.id!=="sunshade",one.holds,one.id==="sunshade" && where.shade,one.id==="lamp" && where.lamp,one.id==="tank" && mask && [mask.on]);
   if (tool && (tool as THREE.Mesh).isMesh) row(HELD,()=>inHand({pieces:[{shape:(tool as THREE.Mesh).geometry.clone(),of:WOOD,color:0xffffff}]},0),"tool",tool.userData.made);
   if (where.lamp==="hand") row(HELD,()=>inHand(lamp(look("lamp"),true),1),"held lamp",look("lamp"));
   if (where.shade==="hand") row(HELD,()=>inHand(sunshade(look("sunshade")),2),"held shade",look("sunshade"));
@@ -515,6 +515,7 @@ export function createGear(scene: THREE.Scene,still: boolean) {
         free(worn.pack);
         worn.pack=backpack(worn.color,worn.body.female,{thick:coats ? .02 : 0,quilted,dots:worn.marks.dots});
         worn.packed=packed;
+        worn.marks.coated.value=coats ? cutOf(worn.body).neck : 0;
         hang(actor,"Spine2",worn.pack);
       }
       const group=actor.group;
