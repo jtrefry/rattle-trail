@@ -28,6 +28,9 @@ export interface Forest {
   grass: Spot[];
 }
 
+/** Of the pines, whichever has a `kind` below this is a spruce. Of the brush, whatever is below the other is a fern. */
+export const SPRUCE=.38, FERN=.6;
+
 /** What the mover is doing that gets it past some things. */
 export interface Moves {
   climb?: boolean;

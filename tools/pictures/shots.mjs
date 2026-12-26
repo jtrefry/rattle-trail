@@ -43,9 +43,9 @@ const snake=(name,look,looks,shot)=>{
 };
 
 const LIVES=[
-  snake("valley-diamondback",[-12,17,.25],{},{sky:.42}),
-  {name:"valley-mouse",world:"valley",look:[18,22,.16],eye:[16.6,20.6,.42],lens:30,wait:16000,prey:[["mouse",-.35,-.2]],
-    snakes:[{x:.95,z:.6,facingX:-.8,facingZ:-.6,stage:"adult",rattleCount:7}],sky:.42},
+  snake("valley-diamondback",[-12,17,.3],{},{from:95,up:.6,sky:.42}),
+  {name:"valley-mouse",world:"valley",look:[17.2,21.95,.15],eye:[16.15,20.85,.3],lens:32,wait:16000,prey:[["mouse",-.22,-.15]],
+    snakes:[{x:1.08,z:.65,facingX:-.8,facingZ:-.6,stage:"adult",rattleCount:7}],sky:.42},
   {name:"valley-lizard",world:"valley",look:[48,38,.06],eye:[47.72,38.42,.17],shows:["halving"],lens:26,prey:[["lizard",0,0]],sky:.42},
   {name:"valley-frog",world:"valley",look:[48,17,.45],eye:[48.9,16.1,.95],shows:["numbered-stone"],lens:32,sky:.42},
   {name:"valley-trout",world:"valley",look:[40,33,.3],eye:[42.2,30.6,2.4],lens:40,trout:5,sky:.42},

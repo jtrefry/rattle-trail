@@ -3,7 +3,7 @@
 
 // What there is to look at in the valley and its mines, and where. The names are
 // in `server/src/game/looks.rt`, and in the journal's pages.
-import { CABINS, CAVES, FINISHES, HOLLOW_LOGS, LOGS, RIVER_LOGS, RIVER_ROCKS, SIGNS, STALL, STARTS, STUMPS, forestLayout, inRiver } from "../../../layout.ts";
+import { CABINS, CAVES, FERN, FINISHES, HOLLOW_LOGS, LOGS, RIVER_LOGS, RIVER_ROCKS, SIGNS, SPRUCE, STALL, STARTS, STUMPS, forestLayout, inRiver } from "../../../layout.ts";
 import type { Point } from "../../../layout.ts";
 import { CELL, MINES, VEINS, cavePoint, mineAt, mineBlocked, mineFloor, tunnelOpen } from "../../../mines.ts";
 import type { Mine } from "../../../mines.ts";
@@ -77,8 +77,8 @@ export function valleySights(ground: (x: number,z: number)=>number,{frogs,flower
   const told=things.filter(({kind})=>kind!=="deer").flatMap(({kind,at: all})=>all.map(([x,z])=>at(kind,...SIZES[kind] ?? [.6,1])({x,z})));
   const still: Sight[]=[
     ...told, ...VEINS.map(at("vein",2,1.4)), ...MINES.flatMap(underground),
-    ...pines.map(at("pine",9,3.6)), ...oaks.map(at("oak",6.4,3.4)), ...rocks.map(at("rock",1,1.7)),
-    ...brush.map(one=>at(one.kind<.56 ? "fern" : "brush",.8,1.2,1)(one)), ...grass.map(at("grass",.35,.4,1)), ...flowers.map(at("flower",.5,.5,1)),
+    ...pines.map(one=>at(one.kind<SPRUCE ? "spruce" : "pine",9,3.6)(one)), ...oaks.map(at("aspen",6.4,3.4)), ...rocks.map(at("rock",1,1.7)),
+    ...brush.map(one=>at(one.kind<FERN ? "fern" : "brush",.8,1.2,1)(one)), ...grass.map(at("grass",.35,.4,1)), ...flowers.map(at("flower",.5,.5,1)),
     ...[...LOGS,...RIVER_LOGS].map(log=>at(HOLLOW_LOGS.includes(log) ? "hollow-log" : "log",.8,2.6)(log)),
     ...STUMPS.map(at("stump",.7,.9)), ...RIVER_ROCKS.map(at("river-rock",.5,2)), ...frogs.map(at("frog",.3,.5)),
     ...[...STARTS.map(({x,z})=>({x:x+6,z})),...FINISHES].map(at("gate",3.2,5)), ...SIGNS.map(([x,z])=>at("sign",1.9,.9)({x,z})),

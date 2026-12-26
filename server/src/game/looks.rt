@@ -44,12 +44,13 @@ static ANYWHERE: [Other; 12] = [
     ("diamondback", "A rattlesnake", "It would sooner not bite you. Listen for the part where it says so."),
 ];
 
-static VALLEY: [Other; 38] = [
+static VALLEY: [Other; 39] = [
     ("gate", "The way in, or out", "Two posts, a board, and a name. The valley would be just as open without it."),
     ("pine", "A tall pine", "Orange all the way up. People who go close enough to smell one come back looking pleased."),
     ("trout", "A fish", "It is in the river, and you are not. One of you is comfortable."),
     ("frog", "A frog", "It is pretending to be a stone. The stone is not pretending to be anything."),
-    ("oak", "Gambel oaks", "Short, crooked, and full of acorns. The deer mice think of it as a shop."),
+    ("spruce", "A spruce", "Dressed right down to the ground. Whoever is sitting under there is dry, and has seen you."),
+    ("aspen", "Aspens", "Gold, and never quite still. They tremble at everything, and it has never done them any harm."),
     ("fern", "Ferns", "Somebody could be sitting in there. That is the trouble with ferns."),
     ("brush", "Brush", "Good cover for a snake. So it is a good place for a hiker to look twice."),
     ("grass", "Bunchgrass", "It leans when the wind blows. If it leans when the wind does not, stand still."),
@@ -291,7 +292,8 @@ static UMBRA: [Other; 29] = [
     ("regular", "A good seat", "Not too near the front."),
 ];
 
-static HITHER: [Other; 28] = [
+static HITHER: [Other; 29] = [
+    ("hedge", "A hedge", "Very old, and nobody has cut it for a while. On the other side is a field, and then somebody else's hedge."),
     ("lagoon", "The lagoon", "Shallow, warm, and full of sky. Some of the sky has lilies on it."),
     ("sea", "The sea", "It comes up the steps, looks round, and goes down again. It has done this for longer than there have been steps."),
     ("big-lamp", "A very big lamp", "Bright enough to be seen from another world. That is what it is for."),

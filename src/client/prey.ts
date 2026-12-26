@@ -81,7 +81,7 @@ export function mouseAt({x,z}: Pick<Food, "x" | "z">,ground: Ground,ready: Ready
     else if (!drawn) for (let i=0;i<20;i++) animal.update(.05);
     drawn=true;
     // It sits down in the moss, and not on top of it.
-    sunk+=((doing ? .02 : 0)-sunk)*Math.min(1,dt*4);
+    sunk+=((doing ? .008 : 0)-sunk)*Math.min(1,dt*4);
     animal.object.position.y=-sunk;
     snack.visible=doing==="eat";
     if (snack.visible) {

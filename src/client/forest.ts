@@ -17,6 +17,8 @@ import {
   RIVER_ROCKS,
   STUMPS,
   TRAILS,
+  FERN,
+  SPRUCE,
   forestLayout,
   waterSurface,
   inRiver,
@@ -33,6 +35,7 @@ import { digMine, torchModel } from "./underground.ts";
 import { MINES, mineAt, mineFloor, veinAt } from "../mines.ts";
 import { underfoot } from "./worlds/painter.ts";
 import { partLeaves } from "./part.ts";
+import { rework } from "./rework.ts";
 import { cave, rockGeometry } from "./rocks.ts";
 import { bank, groundBeyond, growBeyond } from "./edge.ts";
 import { diggable, pitHeight } from "./worlds/valley/pit.ts";
@@ -495,6 +498,9 @@ function treeTrunkGeometry() {
   return mergeParts([trunk, ...trunkRoots(0.225)]);
 }
 
+/** How far up the picture of each kind of tree its real trunk takes over from the photographed one, and how far the photographed one stands beside the middle of the picture. */
+const LOWEST=[0.084,0.265,0.238], ASIDE=[0.012,0.004,0.006];
+
 // Layer curved, intersecting foliage around a solid stem. Cut off the
 // photographed lower trunk where the real bark and roots take over.
 function foliageLayers(column: number, w: number, h: number, base: number, tree: boolean) {
@@ -506,8 +512,8 @@ function foliageLayers(column: number, w: number, h: number, base: number, tree:
     for (let v=0; v<pos.count; v++) {
       const edge = Math.abs(uv.getX(v) - 0.5) * 2;
       const level = uv.getY(v);
-      const lower = tree ? [0.084,0.265,0.238][column]! : 0.028;
-      const shift = tree ? [-0.014,0.005,0.005][column]! : 0;
+      const lower = tree ? LOWEST[column]! : 0.028;
+      const shift = tree ? ASIDE[column]! : 0;
       uv.setXY(v,(column + 0.022 + uv.getX(v)*0.956)/3 + shift,lower+level*(0.998-lower));
       pos.setXYZ(v,pos.getX(v),base + level*h - edge * h * 0.06,
         edge*edge*w*0.105 * (i===1 ? -1 : 1));
@@ -525,7 +531,13 @@ function plantLayers(scene: THREE.Object3D, stands: THREE.InstancedMesh[], plant
     map, side: THREE.DoubleSide, alphaTest:0.4,
     emissive:0xffffff, emissiveMap:map, emissiveIntensity:tree ? 0.25 : 0.19,
   });
-  const mesh = new THREE.InstancedMesh(foliageLayers(column,w,h,base,tree), partLeaves(material), plants.length);
+  partLeaves(material);
+  // The photographed trunk is a little thicker than the real one. It ends in strips of bark, or a trunk that is cut off square seems to hang in the air.
+  if (tree) rework(material,"ragged-"+column,shader=>{
+    shader.fragmentShader=shader.fragmentShader.replace("#include <map_fragment>",`#include <map_fragment>
+      if (abs(vMapUv.x-${((column+.5)/3+ASIDE[column]!).toFixed(4)})<.024 && vMapUv.y<${LOWEST[column]!}+.055*(.5+.3*sin(vMapUv.x*700.)+.2*sin(vMapUv.x*1730.+1.))) discard;`);
+  });
+  const mesh = new THREE.InstancedMesh(foliageLayers(column,w,h,base,tree), material, plants.length);
   const color = new THREE.Color();
   plants.forEach(({ x,z,kind,scale },i) => {
     dummy.position.set(x,groundHeight(x,z),z);
@@ -690,8 +702,8 @@ function addForest(scene: THREE.Object3D, maps: WorldMaps) {
   });
   trunks.castShadow = trunks.receiveShadow = true;
   addSections(scene,stands,trunks);
-  plantLayers(scene,stands,pines.filter(p => p.kind < 0.38),maps.trees,0,4.6,9.8,0.72,true);
-  plantLayers(scene,stands,pines.filter(p => p.kind >= 0.38),maps.trees,1,4.9,8.5,2.6,true);
+  plantLayers(scene,stands,pines.filter(p => p.kind < SPRUCE),maps.trees,0,4.6,9.8,0.72,true);
+  plantLayers(scene,stands,pines.filter(p => p.kind >= SPRUCE),maps.trees,1,4.9,8.5,2.6,true);
   plantLayers(scene,stands,oaks,maps.trees,2,3.3,6.9,1.75,true);
   addCameraTrunks(scene, pines, oaks);
 
@@ -718,8 +730,8 @@ function addForest(scene: THREE.Object3D, maps: WorldMaps) {
   const hedge = mulberry32(1187);
   const edge = Array.from({length:34},(_,i)=>({x:MIN_X+.35+1.1*hedge()*hedge(),z:RING.z-19+38*(i+hedge())/34,kind:hedge(),scale:1.5+1.1*hedge()}));
   const shrubs = [...beyond.bushes, ...brush.filter(p => !inPond(p.x,p.z) && !inCave(p.x,p.z) && clearOfCabins(p)),...edge.filter(p => Math.abs(p.z-STALL.z)>1.9)];
-  plantLayers(scene,stands,shrubs.filter(p => p.kind < 0.6),maps.understory,0,1.35,0.86,-0.07,false);
-  plantLayers(scene,stands,shrubs.filter(p => p.kind >= 0.6),maps.understory,2,1.24,0.97,-0.05,false);
+  plantLayers(scene,stands,shrubs.filter(p => p.kind < FERN),maps.understory,0,1.35,0.86,-0.07,false);
+  plantLayers(scene,stands,shrubs.filter(p => p.kind >= FERN),maps.understory,2,1.24,0.97,-0.05,false);
   const brushMaterial = partLeaves(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
   {
     const kind = "fern";

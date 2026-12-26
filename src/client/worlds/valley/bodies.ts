@@ -128,7 +128,9 @@ export async function mouse({seed=4,whisker=1.2,...options}: Options & { whisker
     if (z<-.085) return void tint.copy(dusk).lerp(white,1-soft(up,-.35,.1));
     const side=Math.abs(x), line=.037+.004*soft(behind,.05,.02), ragged=.0022*(speck(Math.round(z*600),x<0 ? 1 : 2)-.5);
     const back=1-soft(side,.003,.024);
-    tint.lerp(fawn,.7).lerp(dusk,.75*back*soft(behind,.02,.05)).lerp(white,.94*(1-soft(y+ragged,line-.002,line+.002)));
+    // Under fur nobody would see where its thigh is, and it would seem to have no hind legs.
+    const thigh=Math.hypot(z+.05,y-.043)/.031, fold=Math.exp(-(((thigh-1)/.15)**2))*soft(z,-.062,-.04)*soft(side,.01,.018);
+    tint.lerp(fawn,.7).lerp(fawn,.6*(1-soft(thigh,.6,1))).lerp(dusk,.75*back*soft(behind,.02,.05)).lerp(dusk,fold).lerp(white,.94*(1-soft(y+ragged,line-.002,line+.002)));
   });
   return animal;
 }

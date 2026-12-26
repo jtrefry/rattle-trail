@@ -68,7 +68,8 @@ export function lilies({group,height}: Stage) {
 
 // ---- What stands ----
 
-const LEAF=[[0x26646a,0x64b4aa,0xb4ead2],[0x2a6a5c,0x68b08e,0xc8e8a8],[0x3c5a86,0x84a0d0,0xdcd4fa]] as const;
+/** All of them blue, each in its own way: slate, summer sky, and nearly violet. */
+const LEAF=[[0x1f4f7c,0x4f94cc,0xa8d8f6],[0x24467a,0x5a86d0,0xb8d0fa],[0x34407e,0x7a84d4,0xd0ccfa]] as const;
 // No picture on the website yet: hither-willow. See NOT_YET in tools/pictures/shots.mjs.
 /** Everything on it hangs, as if it were listening. */
 function willow(parent: THREE.Object3D,seed: number,size=1) {
