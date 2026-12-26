@@ -309,7 +309,8 @@ function buildWorld(realm: Realm,painter: Painter,lights: Lights,sound: Sound,st
   const onTrail=(x: number,z: number)=>realm.trails.reduce((least,[a,b,c,d])=>{ const by=nearest((a+c)/2,x)-(a+c)/2; return Math.min(least,toLine(x,z,[a+by,b,c+by,d])); },Infinity);
   /** Nothing grows on a ledge, over a hole, or where a herd walks. */
   const worn=wornBy(treads.map(one=>one.tread));
-  const cover=painter.cover && growCover(painter.cover.map(one=>({...one,where:(x: number,z: number,trail: number)=>nearLedge(realm.ledges,x,z) || worn(x,z) ? 0 : land.grows(x,z)*one.where(x,z,trail)})),height,onTrail,(x,z)=>past(x) && !lets || realm.rings.some(ring=>Math.hypot(x-ring[0],z-ring[1])<2.7),x=>nearest(x,(west+east)/2),things,phone);
+  const bare: (readonly [x: number, z: number, wide: number])[]=[...realm.rings.map(([x,z])=>[x,z,2.7] as const),...realm.things.flatMap(({kind,at})=>{ const wide=painter.bares?.[kind]; return wide ? at.map(([x,z,,size=1])=>[x,z,wide*size] as const) : []; })];
+  const cover=painter.cover && growCover(painter.cover.map(one=>({...one,where:(x: number,z: number,trail: number)=>nearLedge(realm.ledges,x,z) || worn(x,z) ? 0 : land.grows(x,z)*one.where(x,z,trail)})),height,onTrail,(x,z)=>past(x) && !lets || bare.some(([ax,az,wide])=>Math.hypot(x-ax,z-az)<wide),x=>nearest(x,(west+east)/2),things,phone);
   const cast: Cue[]=[], solid: THREE.Object3D[]=[things,ledges.solid], rooms: Room[]=[], dip=dipping(realm.ledges);
   const eyes=new THREE.Vector3();
   const stage: Stage={realm,group,sky,height,sound,phone,air:dome.air,cast,solid,rooms,glance:(turn,up,aside=0)=>{ world.glance=[turn+aside*Math.min(1,.25+.75*innerWidth/innerHeight),up]; },stroll:(x,z,fast=false)=>{ world.stroll={x,z,fast}; },roll:turn=>{ world.rolled=turn; },

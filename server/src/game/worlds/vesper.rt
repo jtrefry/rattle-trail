@@ -8,6 +8,7 @@
 //! the Pacers all follow from that, so start there.
 
 pub mod beetles;
+mod burrows;
 pub mod caches;
 pub mod flare;
 pub mod flats;
@@ -789,6 +790,7 @@ pub fn things() -> Vec<Thing> {
     grow(19, "ice", 230, Area::around(at(450.0, 0.0), 165.0, 215.0), 0.9, (0.6, 2.2));
     grow(21, "lantern", 58, Area::around(at(545.0, 48.0), 72.0, 88.0), 0.3, (0.65, 1.55));
     grow(22, "sprouts", 110, Area::around(at(530.0, 48.0), 88.0, 100.0), 0.0, (0.8, 1.7));
+    out.extend(burrows::burrows(&keep));
     // The rise at the ends of the map is bare, for whoever comes over it.
     out.retain(|thing| HALF - (thing.at.x - X).abs() > 4.0 + thing.wide);
     out

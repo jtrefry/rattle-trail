@@ -37,6 +37,8 @@ export interface Ground {
   shares(x: number,z: number,steep: number,share: number[]): void;
   /** What a trail is made of. */
   trail: Layer;
+  /** Where else the picture of the trail lies, from 0 to 1, for a world with a place like that. */
+  worn?(x: number,z: number): number;
   /** Where the shape of the ground is finer than its squares, such as hollows and ruts. Everything there is still in `height`. */
   fine?: readonly Fine[];
   /** How far its darkest parts come up at night, as in `starlit`. */
@@ -178,6 +180,7 @@ export function makeSoil(painter: Painter & { ground: Ground },cells: number,hol
       const first=(from: number)=>Math.max(0,Math.ceil((from+OVER)/step-.5)), last=(to: number)=>Math.min(WEAR-1,Math.floor((to+OVER)/step-.5));
       for (let v=first(north-z0);v<=last(south-z0);v++) for (let u=first(west-x0);u<=last(east-x0);u++) each(2*((WEAR-1-v)*WEAR+u),x0-OVER+(u+.5)*step,z0-OVER+(v+.5)*step);
     };
+    if (ground.worn) visit(x0-OVER,x0+TILE+OVER,z0-OVER,z0+TILE+OVER,(n,x,z)=>{ wear[n]=255*ground.worn!(x,z); });
     const edge=2.6;
     for (const trail of trails) {
       const [a,b,c,d]=trail, west=Math.min(a,c)-edge, east=Math.max(a,c)+edge, north=Math.min(b,d)-edge, south=Math.max(b,d)+edge;

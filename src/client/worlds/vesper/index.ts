@@ -13,6 +13,8 @@ import { clouds, ranges, SHEER } from "../vista.ts";
 import { beasts } from "./awe.ts";
 import { beetles } from "./beetles.ts";
 import { breathBell, hour, wildBell } from "./bells.ts";
+import { bleach, covering, cracked, roomy } from "./between.ts";
+import { burrow } from "./burrows.ts";
 import { cache, caches } from "./caches.ts";
 import { carvings } from "./carvings.ts";
 import { campLamp, campLife, campOf, FIRE, trodden } from "./camp.ts";
@@ -36,6 +38,7 @@ import { BOWL, bowl, hollow, inBowl, petal } from "./hollow.ts";
 import { cover, ice, redRock, stone } from "./land.ts";
 import { flats, FLATS, fused, glassFin, glassKettle, glassWave } from "./flats.ts";
 import { furnaceGate } from "./gate.ts";
+import { goingOn, goingsOn } from "./goings-on.ts";
 import { heat } from "./heat.ts";
 import { daylight, faceOf, HALF, light, lightHigh, starry, sunWay } from "./light.ts";
 import { shadeling } from "./life.ts";
@@ -110,6 +113,9 @@ function swims(x: number,z: number) {
 /** The river, a stretch at a time, for whoever looks at it. */
 const STRETCHES=Array.from({length:24},(_,i)=>SPRING-12-26*i).map((east): Stand=>["river",X+east,middle(east),.2,2*half(east)]);
 
+/** From 0 in the water, on the ice, or where many have been, to 1 where the ground is dry and nobody minds what lies on it. */
+const dry=(x: number,z: number)=>(1-rise(.03,.2,wet(x,z)))*(1-rise(.1,.6,glassy(x,z)))*(1-trodden(x,z));
+
 /** Sail Wood, from 0 beyond it to 1 among the trees. */
 const wood=(x: number,z: number)=>1-rise(34,54,Math.hypot(x-WOOD.x,z-WOOD.z)+9*noise(x/12,z/12));
 
@@ -121,6 +127,7 @@ export const vesper: Painter={
     trail:{picture:"vesper-trail",size:2.7},
     fine:[FINE,BOWL,...SHORES],
     black:.24,
+    worn:cracked,
     shares(farX,z,steep,share) {
       const x=round(farX), inner=inland(x,z);
       const east=x-X+22*noise(x/30,z/30), mild=rise(-300,-170,east)*(1-rise(120,230,east)), trees=wood(x,z), rough=noise(x/5.3,z/5.3)+.5*noise(x/1.9,z/1.9);
@@ -143,6 +150,7 @@ export const vesper: Painter={
     const x=round(farX), east=x-X+22*noise(x/30,z/30), water=inTarn(x,z), shore=bank(x,z,1.5+.6*noise(x/2,z/2)), ice=glassy(x,z);
     // Under the trees the ground is old leaves, gone pale.
     color.setScalar(.86+.62*wood(x,z)).lerp(WARM,rise(110,330,-east)*inland(x,z));
+    bleach(x,z,color);
     if (water) color.lerp(MUD,rise(-.05,.3,water)).lerp(STONE,rise(.35,.75,onStone(x,z)));
     if (shore) color.lerp(MUD,.86*shore);
     if (ice) color.lerp(GLASS,ice);
@@ -179,6 +187,7 @@ export const vesper: Painter={
     standing:[standing(1),standing(2),standing(3),standing(4)],
     seats,
     tied:stake,
+    burrow,
     scoreboard,
     // `stair-rock.ts` draws it, all in one.
     "stair-rock":null,
@@ -221,7 +230,9 @@ export const vesper: Painter={
     "dark-pot":darkPot,
   },
   // Nothing has ever grown on the Sunstair or on glass, and nothing grows through the mat under the chair, nor where one end of the world comes to the other.
-  cover:[...cover(X,wet,glassy,wood),...blooms((x,z)=>(1-rise(.03,.2,wet(x,z)))*(1-rise(.1,.6,glassy(x,z)))*(1-trodden(x,z)))].map(one=>({...one,where:(x,z,trail)=>toRock(x,z)<.3 || fused(x,z)>=.1 || Math.hypot(x-CHAIR.x,z-CHAIR.z)<1.3 ? 0 : one.where(x,z,trail)*rise(18,36,brink(x))*(1-trampled(x,z))})),
+  cover:[...roomy([...cover(X,wet,glassy,wood),...blooms(dry)]),...covering(dry)].map(one=>({...one,where:(x,z,trail)=>toRock(x,z)<.3 || fused(x,z)>=.1 || Math.hypot(x-CHAIR.x,z-CHAIR.z)<1.3 ? 0 : one.where(x,z,trail)*rise(18,36,brink(x))*(1-trampled(x,z))})),
+  // Whoever keeps watch wants to see something.
+  bares:{burrow:1.5},
   source:breathBell,
   camp:campOf,
   fire:FIRE,
@@ -247,6 +258,7 @@ export const vesper: Painter={
     if (kind==="river" || kind==="lake") return [carries(x-X,hour.value) ? kind+"-ice" : kind,1];
     return [kind,1];
   },
+  around:goingOn,
   build,
 };
 
@@ -290,7 +302,7 @@ function build(stage: Stage) {
   const alive=[below,dark,cold,chalk(stage,"chalk"),nine(stage),campLife(stage),hollow(stage),dusk(stage),windblown(stage),queue(stage),makeMeals(stage),carvings(stage),coats(stage),dance(stage),ending(stage,swims,referee(stage)),overlook(stage),secondRing(stage),knot(stage),shadowDoor(stage),caches(stage),mittens(stage),gather(stage),savedPlace(stage)];
   const animals=[shadelings(stage),beetles(stage),kites(stage)];
   const tower=sunstair(stage), pressed=imprints(stage), flashes=flash(stage), far=whole(stage,{shares:vesper.ground!.shares,soil:vesper.soil!,wet:(x,z)=>Math.max(wet(x,z),glassy(x,z))});
-  const shows=refuge(stage), swelters=heat(stage,X), glass=flats(stage), gate=furnaceGate(stage);
+  const shows=refuge(stage), swelters=heat(stage,X), glass=flats(stage), gate=furnaceGate(stage), about=goingsOn(stage,X,dry);
   return (now: Now)=>{
     // From high up, too, whatever is in the sky is as high above the horizon as it is from below.
     sky.position.y=Math.max(0,now.camera.position.y-2);
@@ -306,6 +318,7 @@ function build(stage: Stage) {
     swelters(now,meters,high);
     glass(now);
     gate(now,X,meters);
+    about(now,meters);
     // It is 12 meters from edge to middle and 140 away: about as wide as five of ours. It looks back at the middle, wherever the sky is.
     sunWay(high,disc.position).multiplyScalar(139);
     disc.lookAt(sky.position);

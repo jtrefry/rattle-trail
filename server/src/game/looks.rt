@@ -127,7 +127,7 @@ static MINES: [Other; 35] = [
     ("star-grotto", "The star grotto", "The stars are crystals. There are more of them than you would think, and nobody has named one."),
 ];
 
-static VESPER: [Other; 54] = [
+static VESPER: [Other; 61] = [
     ("empty-source", "A slack bell", "It has breathed out, and hangs in folds. Give it time. The light is on its way round."),
     ("carvings", "A flat rock", "There is frost all over it, and something under the frost. It is not in the mood to be read."),
     ("lake", "A lake, half frozen", "Half of it is always thawing, and the other half is always freezing. Neither has ever won."),
@@ -177,6 +177,13 @@ static VESPER: [Other; 54] = [
     ("sprouts", "Young lanterns", "Knee high, and already very interested in you."),
     ("coat-tree", "An ice tree", "There is something in this one. The wind builds on whatever it finds."),
     ("standing", "A standing stone", "There is a line cut into it, and the line is cold and faint until somebody comes by."),
+    ("burrow", "A burrow", "There is a heap of earth on one side of it, and somebody on the other."),
+    ("lookout", "A lookout", "Somebody has to stay up and see who comes. It is their turn. It is always their turn."),
+    ("cutter", "Leaf cutters", "Each has a piece of a sail, and opinions about the wind. They are taking all of it home."),
+    ("dipper", "A dipper", "The sand is too hot for four feet at once. It has worked out a system."),
+    ("mud-tile", "Dry mud", "There was a lake here. The mud remembers, and curls up at the edges."),
+    ("snow-blade", "Snow blades", "The sun has nibbled at them from the side for a very long time. They all bow to it, so there are no hard feelings."),
+    ("stone-ring", "Stones in a ring", "Nobody laid them. The ground freezes, and pushes, and is very patient."),
     ("singer", "The ice", "You thought that you heard something."),
     ("giant", "A very large snake", "You will want to have seen it from here first."),
     ("shadeling", "A shadow", "It moved. You are nearly sure."),

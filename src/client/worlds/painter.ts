@@ -40,6 +40,8 @@ export interface Painter {
   sees?(there: There): number;
   /** How cold the air looks somewhere, from 0 to 1: whoever stands in it can see their breath. */
   chill?(x: number, z: number, there: There, things: Realm["things"]): number;
+  /** Round which kinds of things nothing grows, and for how many meters. */
+  bares?: Record<string, number>;
   /** Which way the wind blows, east and south, and how hard: 1 is a fresh wind. See `wind.ts`. */
   wind?: readonly [east: number, south: number];
   /** A model for each kind of thing, or a few of them to choose from. They stand on the ground at y = 0. */
