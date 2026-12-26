@@ -37,7 +37,7 @@ for (const {phone,places} of [{phone:false,places:[null,"umbra",null]},{phone:tr
       await rest([]);
       const after=await stage.run("company.programs()");
       assert.equal(after.snakes,before.snakes,`the card had to read more for the snakes on ${where}`);
-      assert.equal(after.again,before.again,`the card read something twice on ${where}`);
+      assert.deepEqual(after.again,[],`the card read something twice on the way to ${where}`);
       known=after.snakes;
       assert.deepEqual(stage.errors,[],`on ${where}`);
     }

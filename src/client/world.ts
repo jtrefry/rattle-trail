@@ -284,7 +284,7 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(wha
   scene.add(torch,fire);
   const marvels = createMarvels(scene,{sun,ambient,renderer,lamp:fire,still:reduceMotion,
     ground:(x,z)=>waterSurface(x,z) ?? floorHeight(x,z)});
-  const programs = keepPrograms(renderer,scene,camera,forest.surface);
+  const programs = keepPrograms(renderer,scene,camera);
   const far = createFar({scene,sun,ambient,lamp:fire,renderer,programs},sound,reduceMotion);
   // Cold, until a snake rattles beside it.
   const ring = home && stoneRing();
@@ -477,7 +477,23 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(wha
   const lookAlong = makeLook(reduceMotion);
 
   const clock = new THREE.Clock();
-  let frame = 0;
+  let frame = 0, cellar = false;
+  /** Which place was in the last picture, whether all of it was there, and whether that was so before. The valley and the cellar stay as they are while somebody is away, and a far world is built again. */
+  let shown = "", complete = false, whole = false;
+  const stay = new Set<string>();
+  /** Draw a place. Whoever comes to it for the first time sees nothing until all of it can be drawn. */
+  function show(place: THREE.Scene, name: string, built = false) {
+    if (name !== shown) [shown, whole] = [name, stay.has(name)];
+    complete = programs.draw(place,!whole);
+    whole ||= complete;
+    if (whole && !built) stay.add(name);
+    canvas.style.visibility = whole ? "" : "hidden";
+  }
+  // A new card has read nothing of any place.
+  canvas.addEventListener("webglcontextrestored",() => {
+    stay.clear();
+    whole = false;
+  });
   const air = openAir(scene, reduceMotion);
   /** From 0 on the ground to 1 in the air, which way the flight went last, and how the player looked before it. */
   let soar = 0, lastWay: number | null = null, levelPitch: number | null = null, looked = -Infinity;
@@ -524,7 +540,7 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(wha
     if (canvas.width !== Math.floor(width * renderer.getPixelRatio()) || canvas.height !== Math.floor(height * renderer.getPixelRatio())) {
       renderer.setSize(width, height, false);
     }
-    thrift();
+    thrift(programs.reading);
     const aspect = width / Math.max(height, 1);
     if (camera.aspect !== aspect) {
       camera.aspect = aspect;
@@ -550,7 +566,7 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(wha
       const zoom=Math.max(1,1.46/camera.aspect);
       camera.position.set(0,4.35*zoom,4.68*zoom);
       camera.lookAt(0,.62,-.14);
-      try { renderer.render(forest.cellar,camera); }
+      try { show(forest.cellar,"cellar"); }
       finally { scene.add(hiker); }
       return;
     }
@@ -780,7 +796,6 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(wha
     if (!you.there) signsMakeWay(camera.position,viewMode==="eyes" ? camera.position : focus);
     if (sky && !reduceMotion) camera.rotateZ(-.13 * sky.bank);
     ambient.intensity=indoor && focusZ<0 ? .84 : 1.25;
-    sun.visible = !indoor;
     const flicker = reduceMotion ? 1 : 1+0.07*Math.sin(19*frame)+0.045*Math.cos(27*frame);
     animateFire(reduceMotion ? 0 : frame);
     // Their own torch is in their hand, and with their own eyes they see this one.
@@ -801,6 +816,9 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(wha
     sun.target.position.copy(focus);
     shadowGap(sun);
     sun.target.updateMatrixWorld();
+    // No sun comes into a mine, and nobody draws shadows there. But it stays one of the lights: with one less, the card would have to read everything again.
+    sun.shadow.autoUpdate=!indoor;
+    if (!sun.shadow.map) sun.shadow.needsUpdate=true;
     const outside=!indoor && !you.there;
     marvels.update({you,view:state.view,dt,frame,focus,outside,at(id) {
       const actor=actors.get(id);
@@ -819,7 +837,13 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(wha
     if (ring) ring.glow.emissiveIntensity=glowing(Math.hypot(RING.x-focusX,RING.z-focusZ),ringHears(you,state.view),reduceMotion ? 0 : frame);
     // Without a torch a mine is barely visible. The eyes take a moment to lose the light.
     gloom = approach(gloom,inTheDark(you) ? 1 : 0,dt,.2);
+    // Under every cabin there is a cellar.
+    if (!cellar && whole && self && cabin) {
+      cellar = true;
+      programs.ahead(forest.cellar,self.group);
+    }
     if (indoor) {
+      sun.intensity=0;
       const share = 1-.84*gloom;
       ambient.intensity *= share;
       scene.environmentIntensity *= share;
@@ -843,16 +867,15 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(wha
     if (far.rolled) camera.rotateZ(far.rolled);
     if (self?.hacking && viewMode==="eyes") camera.rotateX(-.055*self.hacking);
     waves.tick(dt);
-    puffs.tick(dt*pace,camera,renderer.domElement.height,Math.min(1,.25+.3*ambient.intensity+.25*(sun.visible ? sun.intensity : 0)));
+    puffs.tick(dt*pace,camera,renderer.domElement.height,Math.min(1,.25+.3*ambient.intensity+.25*sun.intensity));
     inView.show(you.role==="hiker" ? you : null,camera,viewMode==="eyes",frame);
-    bodies.packs.finish({you,there:Boolean(you.there),adrift:you.adrift ?? [],eyes:viewMode==="eyes" && you.role==="hiker",camera,bright:lit(sun)+lit(ambient),pace:self?.armDrive ?? 0,dt,time:frame});
+    bodies.packs.finish({you,adrift:you.adrift ?? [],eyes:viewMode==="eyes" && you.role==="hiker",camera,bright:lit(sun)+lit(ambient),pace:self?.armDrive ?? 0,dt,time:frame});
     const plain=renderer.toneMappingExposure;
     // Cold air is on the mask of whoever has nothing on against it. A lamp takes the edge off.
     const gauge=you.role==="hiker" ? you.there?.gauge : null, nips=gauge?.harsh==="cold" ? underfoot.chill(you.x,you.z)*(gauge.relief==="lamp" ? .4 : 1) : 0;
     eyesight.show(self?.feels?.burn ?? 0,self?.feels?.chill ?? 0,nips,camera,renderer,frame,dt);
-    renderer.render(scene, camera);
+    show(scene,you.there?.id ?? "valley",Boolean(you.there));
     renderer.toneMappingExposure=plain;
-    programs.keep();
   }
 
   function pick(clientX: number, clientY: number) {
@@ -877,14 +900,17 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(wha
     return { x: (at.x + 1) / 2 * canvas.clientWidth, y: (1 - at.y) / 2 * canvas.clientHeight };
   }
 
-  programs.keep();
-
   return {
     render,
     pick,
     /** What never changes in the far world on the page. */
     realm: far.realm,
-    seen: far.seen,
+    /** Whether the world this player is in is there to be drawn. */
+    built: far.seen,
+    /** Whether it can be seen, and not only a part of the first picture. */
+    seen: (you: You) => whole && far.seen(you),
+    /** Whether everything was in the last picture. The graphics card may still be reading how to draw some of it. */
+    get complete() { return complete; },
     /** Get ready to draw the world this player is in. */
     enter: far.enter,
     /** Write the last kits on the Outfitter's board. */
@@ -1691,7 +1717,7 @@ export async function createPreview(canvas: HTMLCanvasElement) {
   scene.add(sun);
   const { avatars, clips, ready } = models();
   await ready;
-  let actor: Drawn | undefined;
+  let actor: Drawn | undefined, latest: Drawn | undefined;
   let angle = 0.35;
   function draw() {
     if (!canvas.clientWidth || !actor) return;
@@ -1729,16 +1755,19 @@ export async function createPreview(canvas: HTMLCanvasElement) {
   }
   canvas.style.opacity = "0";
   return (look: Look, field?: string) => {
-    if (actor) {
-      sendOff(actor.group,actor.worn);
-    }
-    actor = makeActor({look}, avatars, clips);
-    scene.add(actor.group);
-    actor.mixer?.update(0.12);
-    if (field === "pack") angle = 2.86;
-    if (field === "body" || field === "skin" || field === "shirt") angle = 0.35;
-    tries = 0;
-    void renderer.compileAsync(scene,camera).catch(() => {}).then(() => {
+    const next = latest = makeActor({look}, avatars, clips);
+    next.group.visible = false;
+    scene.add(next.group);
+    next.mixer?.update(0.12);
+    // Whoever stood here stays until the graphics card can draw the other.
+    void renderer.compileAsync(next.group, camera, scene).catch(() => {}).then(() => {
+      if (next !== latest) return sendOff(next.group,next.worn);
+      if (actor) sendOff(actor.group,actor.worn);
+      actor = next;
+      next.group.visible = true;
+      if (field === "pack") angle = 2.86;
+      if (field === "body" || field === "skin" || field === "shirt") angle = 0.35;
+      tries = 0;
       redraw();
     });
   };

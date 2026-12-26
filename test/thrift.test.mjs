@@ -16,7 +16,7 @@ function card(room=Infinity) {
     // Chrome halves both sides until it fits.
     get drawingBufferWidth() { return canvas.width/half(); },get drawingBufferHeight() { return canvas.height/half(); }};
   const half=()=>{ let by=1; while (canvas.width/by>one.room) by*=2; return by; };
-  const one={room,errors,asked,canvas,domElement:canvas,shadowMap:{enabled:true},capabilities:{maxTextureSize:16384},info:{memory:{textures:3,geometries:4}},
+  const one={room,errors,asked,canvas,gl,domElement:canvas,shadowMap:{enabled:true},capabilities:{maxTextureSize:16384},info:{memory:{textures:3,geometries:4}},
     getContext:()=>gl,getPixelRatio:()=>asked.ratio,
     setPixelRatio(ratio) { asked.ratio=ratio; canvas.width=Math.floor(1000*ratio); canvas.height=Math.floor(600*ratio); },
     forceContextLoss() { asked.overs++; one.lose(); },forceContextRestore() { one.restore(); },
@@ -58,6 +58,13 @@ test("a photograph that found no room brings smaller ones, and never more than t
   const one=card(), look=makeThrift(one,()=>time), settled=()=>{ look(); time+=2000; look(); context.mock.timers.tick(1000); };
   settled();
   assert.equal(one.asked.overs,0,"a card with room is left alone");
+  // While the card is busy, it would answer only after all the rest.
+  const {getError}=one.gl;
+  one.gl.getError=()=>assert.fail("the page waits for the card");
+  one.info.memory.textures++;
+  look(true); time+=9000; look(true);
+  one.gl.getError=getError;
+  look();
   one.info.memory.textures++;
   one.errors.push(1281,1285);
   settled();

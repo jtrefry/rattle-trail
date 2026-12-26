@@ -53,7 +53,7 @@ for (const name of ["Female_Adult_01","Male_Adult_01"]) test(`${name} can carry 
     relax(actor);
     gear.begin(null,camera);
     gear.wear(actor,{gear:rows,self:true},busy,false,.016,1);
-    gear.finish({you:{gear:rows},there:true,adrift:[],eyes:true,camera,bright:1,pace:0,dt:.016,time:1});
+    gear.finish({you:{gear:rows},adrift:[],eyes:true,camera,bright:1,pace:0,dt:.016,time:1});
   };
   try {
     wear([],false);

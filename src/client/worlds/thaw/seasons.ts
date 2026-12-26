@@ -192,6 +192,8 @@ export function snowfield({group,height,realm}: Stage) {
   const lasts=new THREE.BufferAttribute(new Float32Array(at.count),1);
   shape.setAttribute("lasts",lasts);
   const trails=realm.trails.map(([a,b,c,d])=>new THREE.Vector4(a-X,b,c-X,d));
+  // A shader has no empty lists. This trail is where nobody ever comes.
+  if (!trails.length) trails.push(new THREE.Vector4(1e5,1e5,1e5+1,1e5));
   const head=SPRUNG+TOLLS+`uniform float snow; uniform vec4 trails[${trails.length}]; varying float late;
     float beaten(vec2 p) {
       float away=99.;

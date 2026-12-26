@@ -1833,7 +1833,7 @@ let comingSince = 0;
 const SOON = 400;
 /** The trail waits a minute for a page that draws. By now it has said whether it still does. */
 const LATE = 5000;
-/** The world they are in is not here yet. The last picture stays, and the page says what it is waiting for. */
+/** Whether there is nothing to draw yet of the world they are in. The last picture stays, and the page says what it is waiting for. The first picture may take a while too, but only drawing brings it on. */
 function onItsWay(you: You) {
   const now=performance.now(), coming=Boolean(world) && !world!.seen(you);
   comingSince=coming ? comingSince || now : 0;
@@ -1841,8 +1841,9 @@ function onItsWay(you: You) {
   play.classList.toggle("coming",late);
   $("coming").hidden=!late || line.quiet();
   if (late) setText($("coming-safe"),!you.held && now-comingSince>LATE ? "It is a large one, and it is late. Your air runs again. If nothing comes, load the page again: you stand where you stood." : "It is a large one. Nothing happens to you until it is here.");
-  if (coming) world!.enter(you);
-  return coming;
+  const empty=coming && !world!.built(you);
+  if (empty) world!.enter(you);
+  return empty;
 }
 
 /** The next picture comes only when the first one is on the screen. */

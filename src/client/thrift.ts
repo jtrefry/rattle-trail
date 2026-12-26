@@ -32,7 +32,7 @@ export function settle(renderer: THREE.WebGLRenderer) {
   for (let tries=0, share=granted(renderer);share<1 && tries<5;tries++, share=granted(renderer)) renderer.setPixelRatio(renderer.getPixelRatio()*share);
 }
 
-/** Watch the card of the trail. Call the answer before each picture, when the canvas has its size. */
+/** Watch the card of the trail. Call the answer before each picture, when the canvas has its size. While the card is `busy`, nothing is asked that it would answer only after all the rest. */
 export function makeThrift(renderer: THREE.WebGLRenderer,now: () => number=()=>performance.now()) {
   const canvas=renderer.domElement, gl=renderer.getContext(), full=renderer.getPixelRatio();
   let level=0, lost=-Infinity, own=false, things=0, since=Infinity, whole=Infinity, wait=WAIT;
@@ -63,7 +63,7 @@ export function makeThrift(renderer: THREE.WebGLRenderer,now: () => number=()=>p
     for (let i=0, error: number=gl.getError();i<9 && error!==gl.NO_ERROR;i++, error=gl.getError()) if (error===gl.OUT_OF_MEMORY) return true;
     return false;
   };
-  return ()=>{
+  return (busy=false)=>{
     if (gl.isContextLost()) return;
     const time=now();
     if (time>whole) {
@@ -79,7 +79,7 @@ export function makeThrift(renderer: THREE.WebGLRenderer,now: () => number=()=>p
     if (things!==textures+geometries) {
       things=textures+geometries;
       since=time;
-    } else if (time-since>SETTLED) {
+    } else if (!busy && time-since>SETTLED) {
       since=Infinity;
       if (hadNoRoom() && less()) {
         // Nobody can tell which photograph is missing. Everything goes to the card once more, and smaller.

@@ -4,7 +4,9 @@
 // Three.js writes the whole lighting out once for each lamp. Umbra has 16, so the
 // graphics card had long programs to read, and worked out every lamp for every dot,
 // also those too far away to light it. Here it goes through them in a loop, and
-// passes over the dark ones. Whatever is lit looks as it did.
+// passes over the dark ones, so a lamp that nobody has lit costs nothing. The last
+// ones are only there for their number (programs.ts), and it stops at the first of
+// those. Whatever is lit looks as it did.
 import * as THREE from "three";
 import { oneLampAfterAnother } from "../snake-model/only-snakes.ts";
 

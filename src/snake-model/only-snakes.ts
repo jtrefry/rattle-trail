@@ -63,6 +63,8 @@ float ${name}(vec3 p) {
 }
 
 const LIGHTS = "for ( int i = 0; i < NUM_POINT_LIGHTS; i ++ ) {", START = "#pragma unroll_loop_start", END = "#pragma unroll_loop_end";
+/** The last lamps are only there for their number, and nobody has lit some of the others. */
+const DARK = "\n\t\tif ( pointLight.decay < 0.0 ) break;\n\t\tif ( pointLight.color == vec3( 0.0 ) ) continue;";
 /**
  * Let the card go through the lamps in a loop. three.js writes the whole
  * lighting out once for each, and the valley has ten. It has to do that only for
@@ -71,8 +73,9 @@ const LIGHTS = "for ( int i = 0; i < NUM_POINT_LIGHTS; i ++ ) {", START = "#prag
 export function oneLampAfterAnother(shader: string): string {
   const at = shader.indexOf(LIGHTS), start = shader.lastIndexOf(START, at), end = shader.indexOf(END, at);
   if (at < 0 || start < 0 || end < 0) throw new Error("the lamps of three.js have changed");
-  const loop = shader.slice(start + START.length, end).replace(/#if[^\n]*UNROLLED_LOOP_INDEX[\s\S]*?#endif/, "");
-  return shader.slice(0, start) + loop + shader.slice(end + END.length);
+  const TAKEN = "pointLight = pointLights[ i ];", loop = shader.slice(start + START.length, end).replace(/#if[^\n]*UNROLLED_LOOP_INDEX[\s\S]*?#endif/, "");
+  if (!loop.includes(TAKEN)) throw new Error("the lamps of three.js have changed");
+  return shader.slice(0, start) + loop.replace(TAKEN, TAKEN + DARK) + shader.slice(end + END.length);
 }
 
 /** Notes and spaces are for people. */

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 import * as THREE from "three";
-import { rework } from "./rework.ts";
+import { nameOf, rework } from "./rework.ts";
 
 /** How many small holes there can be at once: a rattle and a crown for each of the nearest snakes. */
 export const PEEKS=4;
@@ -57,8 +57,8 @@ export function partCreature(creature: THREE.Object3D) {
     for (const look of [one.material].flat() as THREE.Material[]) {
       // Two creatures may share a material.
       if (look instanceof THREE.ShaderMaterial || String(look.userData.reworked).includes("part-")) continue;
-      // What it does to its own shader already comes first, under a name of its own.
-      if (look.onBeforeCompile!==THREE.Material.prototype.onBeforeCompile) look.userData.reworked??="own-"+look.uuid+";";
+      // What it does to its own shader already comes first.
+      if (look.onBeforeCompile!==THREE.Material.prototype.onBeforeCompile) look.userData.reworked??=nameOf(look)+";";
       partLeaves(look,"beast").needsUpdate=true;
     }
   });

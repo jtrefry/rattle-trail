@@ -97,7 +97,7 @@ export function createFar(lights: Lights,sound: Sound,still: boolean) {
       tries=0;
       const world=buildWorld(realm,painter,lights,sound,still);
       // The graphics card reads what draws it while everybody still walks, and not at the first step there.
-      try { await lights.programs.land(world.group); } catch (error) { world.discard(); throw error; }
+      try { await lights.programs.land(world.group,id); } catch (error) { world.discard(); throw error; }
       if (next===coming) coming.world=world; else world.discard();
     }).catch(error=>{
       // Ask again: without its world a player would walk in the dark.
@@ -483,7 +483,6 @@ function buildWorld(realm: Realm,painter: Painter,lights: Lights,sound: Sound,st
   }
   const gaze=new THREE.Vector3(), burns=[lamp.decay,lamp.distance] as const;
   function shine(light: Light,focus: THREE.Vector3,camera: THREE.PerspectiveCamera,lit: boolean) {
-    sun.visible=true;
     sun.color.set(light.sun);
     sun.intensity=light.strength;
     sun.position.set(...light.from).normalize().multiplyScalar(34).add(focus);
@@ -535,6 +534,8 @@ function buildWorld(realm: Realm,painter: Painter,lights: Lights,sound: Sound,st
     WIND.blows.value.set(...painter.wind ?? CALM).multiplyScalar(1+.6*(gust-1));
   }
 
+  // Whoever comes stands at the camp first. So the card learns how to draw the ground before that.
+  lay(realm.camp,TILE,9);
   group.visible=false;
   const world={
     realm, ground, sky, cast, floor,

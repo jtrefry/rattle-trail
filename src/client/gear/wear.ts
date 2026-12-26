@@ -448,8 +448,8 @@ export type Gear=ReturnType<typeof createGear>;
 
 export function createGear(scene: THREE.Scene,still: boolean) {
   rounder(phone ? .6 : 1);
-  // Everybody's lamps, the nearest first. How many there are never changes on one trip, because each change makes every material new.
-  const lights=Array.from({length:phone ? 1 : 3},()=>{ const one=new THREE.PointLight(0xffbe74,0,12,1.5); one.visible=false; scene.add(one); return one; });
+  // Everybody's lamps, the nearest first. They always shine, with no light if nobody has one: each change of their number makes every material new.
+  const lights=Array.from({length:phone ? 1 : 3},()=>{ const one=new THREE.PointLight(0xffbe74,0,12,1.5); scene.add(one); return one; });
   const near=new THREE.Group(), loose=new Map<number, { object: THREE.Object3D; began: number; spin: number }>();
   let inEyes={key:"",shade:null as THREE.Object3D | null,lamp:null as THREE.Object3D | null}, fadesNear: Fading | null=null, wind=new V(), lagged=0;
   scene.add(near);
@@ -593,7 +593,7 @@ export function createGear(scene: THREE.Scene,still: boolean) {
      * The end of a picture: the light of the nearest lamps, what is in front of the player's own eyes, and what the
      * wind has taken. `bright` is how bright the day is. A lamp hardly shows in a bright one.
      */
-    finish({you,there,adrift,eyes,camera,bright,pace,dt,time}: { you: Wearer; there: boolean; adrift: readonly Adrift[]; eyes: boolean; camera: THREE.Camera; bright: number; pace: number; dt: number; time: number }) {
+    finish({you,adrift,eyes,camera,bright,pace,dt,time}: { you: Wearer; adrift: readonly Adrift[]; eyes: boolean; camera: THREE.Camera; bright: number; pace: number; dt: number; time: number }) {
       const floats=you.climb?.how==="float", rows=eyes ? you.gear ?? [] : [], shade=rows.find(one=>one.id==="sunshade" && one.on && (floats || !you.climb?.how)), light=rows.find(one=>one.id==="lamp" && one.on && !you.climb?.how);
       const key=JSON.stringify([shade?.look ?? (shade && ""),light?.look ?? (light && "")]);
       if (key!==inEyes.key) {
@@ -632,11 +632,10 @@ export function createGear(scene: THREE.Scene,still: boolean) {
 
       burning.sort((a,b)=>a.at.distanceToSquared(camera.position)-b.at.distanceToSquared(camera.position));
       frighten(burning.map(one=>one.at),camera,dt);
-      const lamps=there || burning.length>0, share=1/(1+1.8*bright);
+      const share=1/(1+1.8*bright);
       halo?.color.setScalar(share);
       lights.forEach((one,i)=>{
         const from=burning[i], [strong,reaches]=LIGHT[from?.look ?? ""] ?? LIGHT[""]!;
-        one.visible=lamps;
         one.intensity=from ? share*strong*(still ? 1 : 1+.045*Math.sin(time*13+i*2)+.03*Math.sin(time*29+i)) : 0;
         one.distance=reaches;
         if (from) one.position.copy(from.at);

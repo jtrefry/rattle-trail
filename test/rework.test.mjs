@@ -5,7 +5,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { MeshStandardMaterial } from "three";
-import { rework } from "../src/client/rework.ts";
+import { nameOf, rework } from "../src/client/rework.ts";
 
 /** What becomes of a shader that reads "". */
 const compiled=material=>{ const shader={vertexShader:""}; material.onBeforeCompile(shader); return shader.vertexShader; };
@@ -24,4 +24,10 @@ test("each change is made once and in order, also when a world is built a second
 test("a clone starts without the changes, and can have them",()=>{
   const clone=rework(new MeshStandardMaterial(),"wet",adds("wet ")).clone();
   assert.equal(compiled(rework(clone,"wet",adds("wet "))),"wet ");
+});
+
+test("materials that make the same of their shader have the same name, and others have not",()=>{
+  const painted=color=>{ const one=new MeshStandardMaterial(); one.onBeforeCompile=shader=>{ shader.fragmentShader+=`// ${color}`; }; return one; };
+  assert.equal(nameOf(painted("red")),nameOf(painted("red")));
+  assert.notEqual(nameOf(painted("red")),nameOf(painted("blue")));
 });
