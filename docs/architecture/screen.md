@@ -64,7 +64,7 @@ Somebody new who is too far away to meet is "Something new", and the line says t
 
 1. Write a line that is always true. "Not long ago this was all snow" is, and "It was not here when you came" is not.
 2. If the thing itself changes, give it another name for that time. `called` in a painter says what a thing is called now and how much of it there is, and what cannot be seen has no name. On Thaw a `sleeper` is an `empty-bed` in summer (`thaw/called.ts`), and there are no flowers in winter. A part of a camp may have a `name` of its own.
-3. If the journal's words about somebody who lives there are about a season, give that step a `Phase` or a `Dial` in `when`. In any other season a look gets the plain words from `looks.rt`, also from a player who has met them.
+3. If the journal's words about somebody who lives there are about a season, give that step a `Phase` or a `Dial` in `when`. In any other season a look gets the plain words from `looks.rt`, also from a player who has met them. The name stays, unless it is a snake that has gone: then the bath is only a bath.
 
 Words that may change are asked for again: at the next look, and every four seconds while the pointer rests there.
 

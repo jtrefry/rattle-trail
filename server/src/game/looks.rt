@@ -14,7 +14,7 @@
 //! different in another season has another name for it, and the page asks for
 //! that one: an empty bed is not somebody asleep.
 
-use super::book::Life;
+use super::book::{Being, Life};
 use super::goods::LANDMARKS;
 use super::legend::{has, Profile};
 use super::out::Out;
@@ -411,8 +411,11 @@ impl Game {
         let first = world.step_of(life, 1)?;
         self.look_at(key, life.id);
         self.player(key)?.knows(&first.name_in(world)).then_some(())?;
-        let now = first.when.iter().all(|when| self.season_of(world, *when) != Some(false));
-        Some((life.name, if now { first.says } else { other(world.id, model)?.1 }))
+        if first.when.iter().all(|when| self.season_of(world, *when) != Some(false)) {
+            return Some((life.name, first.says));
+        }
+        // A snake goes away with its season, and then this is only a bath, or a chair.
+        if matches!(life.kind, Being::Snake) { None } else { Some((life.name, other(world.id, model)?.1)) }
     }
 
     /// Whether what the journal says first of a life is about one season.
@@ -546,6 +549,13 @@ mod tests {
         let (winter, hard) = at(1.25);
         assert!(winter == "Clinks" && hard.contains("frozen"));
         assert_eq!(at(1.75), ("Clinks".to_owned(), plain));
+        // And nobody is in the bath in summer, not even somebody one knows.
+        let mut bath = |phase: f64| {
+            game.now = (2000.0 + phase) * thaw.year;
+            game.player_mut(1).unwrap().b.at = thaw.far.unwrap().places.iter().find(|place| place.id == "warm-spring").unwrap().at;
+            told(&mut game, "spring").unwrap().0
+        };
+        assert_eq!([bath(0.25), bath(0.75)], ["The Regular", other("thaw", "spring").unwrap().0]);
     }
 
     #[test]
