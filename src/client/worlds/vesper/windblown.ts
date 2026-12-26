@@ -14,13 +14,14 @@ import { grain } from "../props.ts";
 import { clad } from "../surfaces.ts";
 import { cutOut, EDGES } from "../thin.ts";
 import { gustAt, WIND } from "../wind.ts";
+import { colors } from "./flare.ts";
 import { X } from "./river.ts";
 
 /** How many ribbons and leaves there are, how long each lives, in seconds, and how far round the player, in meters. */
 const RIBBONS=phone ? 70 : 170, LEAVES=phone ? 12 : 30, LIVES=2.6, ROUND=30;
-/** How many pieces a ribbon has. */
-const PIECES=9;
-const SAND=new THREE.Color(1.1,.42,.14), DUST=new THREE.Color(.78,.27,.12), SNOW=new THREE.Color(1.05,1.25,1.6);
+/** How many pieces a ribbon has: enough that it bends, and never breaks. */
+const PIECES=phone ? 18 : 26;
+const SAND=new THREE.Color(1.1,.42,.14), DUST=new THREE.Color(.78,.27,.12), SNOW=new THREE.Color(1.05,1.25,1.6), STARS=new THREE.Color(.42,.48,.7);
 
 /** Something that the wind takes along the ground: where from, and how high the ground is on its way. */
 interface Way { born: number; lives: number; x: number; z: number; long: number; off: number; y: [number, number, number, number] }
@@ -60,7 +61,7 @@ export function windblown({group,height}: Stage) {
         float age=(time-when.x)/when.y,head=age*1.45,t=head-position.x*.5;
         vec2 way=normalize(blows+vec2(1e-5,0.)),across=vec2(-way.y,way.x);
         // It winds as it goes, as anything does that runs along the ground here.
-        float winds=.16*sin(t*from.z*1.5+when.w*40.)+.07*sin(t*from.z*3.7+time*2.);
+        float winds=.20*sin(t*from.z*.9+when.w*40.)+.07*sin(t*from.z*2.1+time*2.);
         vec2 ground=from.xy+way*t*from.z+across*(from.w*t*t*from.z+winds);
         float wide=(.10+.24*when.w)*sin(3.14159*min(1.,position.x*.9+.1));
         vec3 p=vec3(ground.x,lies(t)+.05+.16*when.w*(1.-position.x),ground.y);
@@ -105,9 +106,9 @@ export function windblown({group,height}: Stage) {
     if (still) return;
     uniforms.time.value=time;
     uniforms.tint.value.copy(DUST).lerp(SAND,hot).lerp(SNOW,cold);
-    // In the dark there is less to see it by.
-    const day=.35+.65*rise(-70,50,(there.dials[0] ?? 0)-east);
-    uniforms.tint.value.multiplyScalar(day*(cold ? .75 : 1));
+    // By starlight it is faint and has no color, and under the colors after a flare it is dark too.
+    const day=rise(-60,50,(there.dials[0] ?? 0)-east)*(1-.85*colors());
+    uniforms.tint.value.multiplyScalar(day*(cold ? .75 : 1)).lerp(STARS,.12*(1-day));
     uniforms.much.value=.55+.3*hot+.25*cold;
     for (let i=0;i<RIBBONS;i++) {
       const way=ways[i]!;
