@@ -8,7 +8,7 @@ use super::legend::pay;
 use super::balance::Footing;
 use super::layout::{at_range, blocked, in_water, swims, Role};
 use super::out::Out;
-use super::state::{Angler, Fish, Game, Key, Line, Mode, Player, Rider, SnakeRef, Species, Stance};
+use super::state::{Angler, Fish, Game, Key, Kit, Line, Mode, Player, Rider, SnakeRef, Stance};
 use super::tracking::clear_path;
 use super::util::{dist, pt, Pt};
 
@@ -24,6 +24,12 @@ const SCHOOL: usize = 6;
 /// Fish below this id live in ponds.
 const POND_FISH: usize = 18;
 const FISH: usize = 66;
+
+impl Kit {
+    fn carrying_fish(&self, id: usize) -> bool {
+        if id % 2 == 1 { self.salmon.is_some() } else { self.trout.is_some() }
+    }
+}
 
 /// Center and radius of the water fish `id` keeps to.
 fn school(id: usize) -> (f64, f64, f64) {
@@ -80,8 +86,10 @@ pub fn check_pan(player: &mut Player, now: f64) {
     if !at_range(player.b.at) {
         player.kit.cooking = 0.0;
     } else if now >= player.kit.cooking {
-        if let Some((_, cooked)) = &mut player.kit.meal {
-            *cooked = true;
+        for slot in [&mut player.kit.trout, &mut player.kit.salmon] {
+            if slot.is_some() {
+                *slot = Some(true);
+            }
         }
         player.kit.cooking = 0.0;
     }
@@ -304,35 +312,34 @@ impl Game {
             return;
         }
         check_pan(player, now);
-        if let Some((species, cooked)) = player.kit.meal {
-            if job == "cook" && !cooked && player.kit.cooking == 0.0 && at_range(player.b.at) {
-                player.kit.cooking = now + COOK_MS;
-            }
-            if job == "eat" && cooked {
-                match species {
-                    Species::Trout => {
-                        if !player.kit.trout_used
-                            && recover_bite(&mut player.foot, &mut player.healed, player.finished, now)
-                        {
-                            player.kit.trout_used = true;
-                        }
-                    }
-                    Species::Salmon if now >= player.kit.fed_until => {
-                        player.kit.fed_until = now + PERK_MS;
-                    }
-                    Species::Salmon => return,
-                }
-                player.kit.meal = None;
-            }
-            return;
-        }
         if let Some(line) = &player.line {
             if line.reel == 0.0 && job == "release" {
                 self.release(Angler::Player(key));
             }
             return;
         }
-        if player.kit.rod && job == "cast" {
+        let kit = &mut player.kit;
+        if kit.cooking > 0.0 {
+            return;
+        }
+        if job == "cook" && at_range(player.b.at) && (kit.trout == Some(false) || kit.salmon == Some(false)) {
+            kit.cooking = now + COOK_MS;
+            return;
+        }
+        if kit.trout == Some(true) && (job == "eatTrout" || job == "eat") {
+            if !kit.trout_used && recover_bite(&mut player.foot, &mut player.healed, player.finished, now) {
+                kit.trout_used = true;
+            }
+            kit.trout = None;
+            return;
+        }
+        if kit.salmon == Some(true) && (job == "eatSalmon" || job == "eat") {
+            // Refresh the bonus without stacking time.
+            kit.fed_until = now + PERK_MS;
+            kit.salmon = None;
+            return;
+        }
+        if kit.rod && job == "cast" && (kit.trout.is_none() || kit.salmon.is_none()) {
             if let Some(at) = cast_point(player.b.at, dx, dz) {
                 self.cast(Angler::Player(key), at);
             }
@@ -435,8 +442,11 @@ impl Game {
             }
             if let Angler::Player(key) = angler {
                 if let Some(player) = self.player_mut(key) {
-                    let species = if id % 2 == 1 { Species::Salmon } else { Species::Trout };
-                    player.kit.meal = Some((species, false));
+                    if id % 2 == 1 {
+                        player.kit.salmon = Some(false);
+                    } else {
+                        player.kit.trout = Some(false);
+                    }
                     landed = Some(key);
                 }
             }
@@ -467,6 +477,12 @@ impl Game {
             speed = 4.6;
         } else {
             for angler in &self.lines {
+                if let Angler::Player(key) = *angler {
+                    let Some(p) = self.player(key) else { continue };
+                    if p.kit.carrying_fish(id) {
+                        continue;
+                    }
+                }
                 let Some(line) = self.line(*angler) else { continue };
                 let d = dist(at, line.at);
                 if line.until > 0.0 || !line.landed || now - line.start < CAST_MS + 2200.0 || d > 9.0 {

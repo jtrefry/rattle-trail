@@ -340,14 +340,14 @@ function sparks(scene: THREE.Scene,dot: THREE.Texture) {
 
 /** Light that gathers at the edges, so a body reads as mist and not as glass. */
 const spirit=()=>new THREE.ShaderMaterial({
-  transparent:true,blending:THREE.AdditiveBlending,uniforms:{time:{value:0}},
+  transparent:true,uniforms:{time:{value:0}},
   vertexShader:`varying vec3 n;varying vec3 v;varying float h;void main(){
     vec4 p=modelViewMatrix*vec4(position,1.);n=normalize(normalMatrix*normal);v=normalize(-p.xyz);
     h=(modelMatrix*vec4(position,1.)).y;gl_Position=projectionMatrix*p;}`,
   fragmentShader:`uniform float time;varying vec3 n;varying vec3 v;varying float h;void main(){
     float rim=pow(1.-abs(dot(normalize(n),normalize(v))),1.7);
     float drift=.8+.2*sin(h*7.-time*2.3);
-    gl_FragColor=vec4(mix(vec3(.16,.42,.75),vec3(.8,.97,1.),rim)*(.16+1.15*rim)*drift,1.);}`,
+    gl_FragColor=vec4(mix(vec3(.16,.42,.75),vec3(.8,.97,1.),rim)*(.68+.65*rim)*drift,.82+.16*rim);}`,
 });
 /** A tube through points whose width is given at each of them. */
 function limb(points: number[][],widths: number[],material: THREE.Material,flat=1) {
@@ -355,7 +355,7 @@ function limb(points: number[][],widths: number[],material: THREE.Material,flat=
   const rings=points.length*7, sides=12, geometry=new THREE.TubeGeometry(curve,rings,1,sides);
   const at=geometry.attributes.position as THREE.BufferAttribute, center=new THREE.Vector3(), point=new THREE.Vector3();
   for (let i=0;i<=rings;i++) {
-    const t=i/rings*(widths.length-1), k=Math.min(widths.length-2,Math.floor(t));
+    const t=curve.getUtoTmapping(i/rings,0)*(widths.length-1), k=Math.min(widths.length-2,Math.floor(t));
     const width=THREE.MathUtils.lerp(widths[k]!,widths[k+1]!,THREE.MathUtils.smoothstep(t-k,0,1));
     curve.getPointAt(i/rings,center);
     for (let s=0;s<=sides;s++) {
@@ -367,28 +367,63 @@ function limb(points: number[][],widths: number[],material: THREE.Material,flat=
   geometry.computeVertexNormals();
   return new THREE.Mesh(geometry,material);
 }
-function stagModel() {
-  const group=new THREE.Group(), legs=[], ghost=spirit();
+export function stagModel() {
+  const group=new THREE.Group(), body=new THREE.Group(), ghost=spirit();
+  group.add(body);
+  const legs: {leg: ReturnType<typeof limb>; offset: number; front: number;
+    pos: THREE.BufferAttribute | THREE.InterleavedBufferAttribute; rest: THREE.TypedArray}[]=[];
+  // The same arc length must drive the hoof and the body during stance.
+  const stride=1.72, stance=.56;
   // Rump, back, chest, neck, and head in one line, so there are no joints.
-  group.add(limb([[0,1.18,-.82],[0,1.28,-.55],[0,1.24,-.1],[0,1.22,.38],[0,1.5,.66],[0,1.88,.84],[0,2.08,.98],[0,2.02,1.2],[0,1.93,1.38]],
-    [.05,.27,.25,.31,.2,.13,.135,.085,.045],ghost,.78));
-  group.add(limb([[0,1.3,-.78],[0,1.36,-.92],[0,1.22,-1]],[.05,.065,.01],ghost));
+  body.add(limb([[0,1.18,-.82],[0,1.28,-.55],[0,1.24,-.1],[0,1.22,.38],[0,1.5,.66],[0,1.88,.84],[0,2.08,.98],[0,2.02,1.2],[0,1.93,1.38]],
+    [.01,.30,.28,.33,.22,.155,.16,.11,.008],ghost,.78));
+  body.add(limb([[0,1.28,-.63],[0,1.36,-.92],[0,1.22,-1]],[.05,.065,.01],ghost));
   for (const side of [-1,1]) {
     for (const front of [0,1]) {
-      const hip=new THREE.Group();
-      hip.position.set(.15*side,1.12,front ? .4 : -.56);
-      hip.add(limb(front ? [[0,.1,0],[0,-.32,.03],[0,-.62,0],[0,-1.02,.02],[0,-1.12,.07]] : [[0,.14,0],[0,-.24,.06],[0,-.55,-.13],[0,-1.02,-.03],[0,-1.12,.03]],
-        front ? [.13,.075,.045,.032,.042] : [.2,.12,.05,.033,.042],ghost));
-      group.add(hip);
-      legs.push(hip);
+      const x=.123*side, z=front ? .4 : -.53;
+      const leg=limb(front ? [[0,1.32,0],[0,1.12,0],[0,.82,-.06],[0,.55,.02],[0,.12,0],[0,.045,.035],[0,.01,.08]]
+        : [[0,1.34,0],[0,1.13,0],[0,.85,.12],[0,.56,-.11],[0,.12,0],[0,.045,.035],[0,.01,.08]],
+        [.015,front ? .135 : .17,front ? .078 : .115,.054,.033,.055,.008],ghost);
+      leg.position.set(x,0,z);
+      group.add(leg);
+      const pos=leg.geometry.getAttribute("position");
+      const rest=pos.array.slice();
+      // Hind, fore on the same side, then the other pair.
+      const offset=(side>0 ? .5 : 0)+(front ? .25 : 0);
+      legs.push({leg,offset,front,pos,rest});
     }
-    group.add(limb([[.05*side,2.14,.93],[.22*side,2.36,.78],[.42*side,2.62,.76],[.43*side,2.95,.92],[.31*side,3.16,1.06]],[.032,.028,.024,.017,.004],ghost));
+    body.add(limb([[.045*side,2.06,.98],[.22*side,2.36,.78],[.42*side,2.62,.76],[.43*side,2.95,.92],[.31*side,3.16,1.06]],[.032,.028,.024,.017,.004],ghost));
     for (const [from,to] of [[[.2,2.34,.79],[.24,2.58,1.02]],[[.4,2.6,.76],[.58,2.86,.7]],[[.44,2.86,.88],[.6,3.1,.92]]] as [Spot, Spot][])
-      group.add(limb([from,from.map((v,i)=>(v+to[i]!)/2+(i===2 ? .03 : 0)),to].map(([x,y,z])=>[x!*side,y!,z!]),[.021,.016,.003],ghost));
-    group.add(limb([[.07*side,2.12,.92],[.17*side,2.2,.88],[.25*side,2.2,.86]],[.02,.042,.004],ghost));
-    part(group,ball,glowing(0xffffff),.075*side,2.08,1.1,.016);
+      body.add(limb([from,from.map((v,i)=>(v+to[i]!)/2+(i===2 ? .03 : 0)),to].map(([x,y,z])=>[x!*side,y!,z!]),[.021,.016,.003],ghost));
+    body.add(limb([[.045*side,2.07,.96],[.17*side,2.2,.88],[.25*side,2.2,.86]],[.02,.042,.004],ghost));
+    part(body,ball,glowing(0xffffff),.092*side,2.08,1.09,.019);
   }
-  return {group,legs,ghost};
+  let phase=0, weight=0;
+  function walk(distance: number,dt: number,ground: Ground,still=false) {
+    phase=(phase+distance/stride)%1;
+    weight=still ? 0 : THREE.MathUtils.damp(weight,Math.min(1,distance/Math.max(.001,dt)),12,dt);
+    const bob=.027*weight*Math.sin(phase*TAU*2);
+    body.position.y=bob;
+    const yaw=group.rotation.y, c=Math.cos(yaw), s=Math.sin(yaw);
+    for (const {leg,offset,front,pos,rest} of legs) {
+      const t=(phase+1-offset)%1;
+      const swing=THREE.MathUtils.smoothstep(t,stance,1);
+      const reach=stride*(stance/2-t+swing)*weight;
+      const lift=Math.sin(Math.max(0,t-stance)/(1-stance)*Math.PI)*weight;
+      const x=leg.position.x, z=leg.position.z+reach+.04;
+      const slope=ground(group.position.x+x*c+z*s,group.position.z+z*c-x*s)-group.position.y;
+      // Deform one continuous skin per leg. The shoulder stays buried in
+      // the torso, the knee folds forward and the hind hock folds back.
+      for (let i=0;i<pos.count;i++) {
+        const y=rest[3*i+1]!, down=THREE.MathUtils.clamp((1.14-y)/1.02,0,1);
+        const bend=Math.sin(Math.PI*down)*lift*(front ? .17 : -.14);
+        pos.setXYZ(i,rest[3*i]!,y+bob*(1-down)+down*(lift*.17+slope),rest[3*i+2]!+reach*down+bend);
+      }
+      pos.needsUpdate=true;
+      leg.geometry.computeVertexNormals();
+    }
+  }
+  return {group,legs,ghost,walk};
 }
 
 function thunderModel() {
@@ -567,7 +602,7 @@ export function createMarvels(scene: THREE.Scene,{sun,ambient,renderer,lamp,grou
       model.group.position.set(event.x,ground(event.x,event.z),event.z);
       model.group.rotation.y=event.heading;
       model.ghost.uniforms.time!.value=still ? 0 : frame;
-      for (const [i,leg] of model.legs.entries()) leg.rotation.x=away>.08 && !still ? .42*Math.sin(frame*5+(i%3 ? Math.PI : 0)) : 0;
+      model.walk(away>12 ? 0 : away*ease,dt,ground,still);
       if (!still && Math.random()<.5) pool.add(event.x+(Math.random()-.5)*1.4,model.group.position.y+Math.random()*2.4,event.z+(Math.random()-.5)*1.4,0,.35,0,.1,0x9fdcff,.13,1.8);
     }
     if (omen.kind==="thunder") {

@@ -1,6 +1,7 @@
 // Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 import * as THREE from "three";
+import { poseCrouch, restoreCrouch } from "./crouch.ts";
 import { ACTION_MS, IMPACT } from "../fishing.ts";
 import type { Actor, Ground } from "./actor.ts";
 import type { Kit } from "./api.ts";
@@ -65,24 +66,25 @@ export function carryMotion(actor: Actor) {
   return THREE.MathUtils.clamp(spread/(.4*(actor.mixer!.getRoot() as THREE.Object3D).scale.x),-1,1);
 }
 
-// Anchor the ferrule in world space for the pressure phase. Advancing
-// by distance keeps a pause mid-step from sliding the tip along the trail.
-export function plantStick(actor: Actor,tool: THREE.Object3D,floor: Ground) {
+// The right hand plants with the left boot. Hold the tip in world space
+// under load, then lift it clear before the fast trail motion outruns it.
+export function plantStick(actor: Actor,tool: THREE.Object3D,floor: Ground,hop=0) {
   const root=actor.group;
   const previous=actor.plant;
-  const travel=previous ? root.position.distanceTo(previous.last) : 0;
+  const phase=(actor.stride || 0)>.05 ? actor.gait || 0 : 0;
   const next=root.localToWorld(new V(-.45,0,.49));
   next.y=floor(next.x,next.z);
-  if (!previous || travel>1 || next.distanceTo(previous.tip)>1.35) {
-    actor.plant={last:root.position.clone(),tip:next,phase:0};
+  if (!previous || phase<previous.phase || (phase<=.11 && next.distanceTo(previous.tip)>1.35)) {
+    actor.plant={tip:next.clone(),phase};
   }
   const plant=actor.plant!;
-  plant.last.copy(root.position);
-  plant.phase=(plant.phase+travel/1.36)%1;
-  const t=ease(plant.phase,.38,1);
-  if (t>0) plant.tip.lerp(next,Math.min(1,travel*9*t));
-  const tip=root.worldToLocal(plant.tip.clone());
-  tip.y+=Math.sin(Math.PI*t)*.145*(actor.stride || 0);
+  plant.phase=phase;
+  const tip=plant.tip.clone().lerp(next,ease(phase,.11,.38));
+  const local=root.worldToLocal(tip);
+  local.z=Math.max(-.42,local.z-.64*ease(phase,.11,.38)*(1-ease(phase,.38,1)));
+  root.localToWorld(tip);
+  tip.y=floor(tip.x,tip.z)+hop+.15*ease(phase,.11,.34)*(1-ease(phase,.7,1))*(actor.stride || 0);
+  root.worldToLocal(tip);
   const grip=new V(-.34,0,.26+.28*(tip.z-.22));
   grip.y=tip.y+Math.sqrt(Math.max(.55,1.04**2-(tip.x-grip.x)**2-(tip.z-grip.z)**2));
   tool.position.copy(gripAt(actor,"R",grip));
@@ -191,16 +193,24 @@ export function poseWork(actor: Actor,kit: Kit,ground: Ground,t: number) {
   const lift=ease(t,0,.34),hit=ease(t,.34,IMPACT),release=ease(t,.66,1);
   const contact=hit-release;
   const wind=lift-hit;
-  const spine=group.getObjectByName("Bip01_Spine");
+  const brace=ease(t,0,.24)*(1-ease(t,.78,1));
+  restoreCrouch(actor);
+  poseCrouch(actor,brace,brace*(chop ? .15 : .36)+contact*(chop ? .12 : .18));
+  // Rocketbox parents the thighs under Spine. Only Spine1 and above
+  // can follow the tool without swinging the legs behind the hiker.
+  const spine=group.getObjectByName("Bip01_Spine1");
   if(spine) {
     save(actor,spine);
     const axis=new V(1,0,0).applyQuaternion(group.quaternion)
       .applyQuaternion(spine.parent!.getWorldQuaternion(new Q()).invert());
-    spine.quaternion.premultiply(new Q().setFromAxisAngle(axis,(chop ? .49 : .89)*contact-.09*wind));
+    spine.quaternion.premultiply(new Q().setFromAxisAngle(axis,(chop ? .35 : .53)*contact-.13*wind));
   }
   const site=group.worldToLocal(new V(x,ground(x,z)+(chop ? .646 : .49),z));
+  const arc=Math.sin(Math.PI*hit);
   const reach=new V(-.28,1.02,.24).lerp(new V(-.36,chop ? 1.53 : 1.16,.21),wind)
     .lerp(new V(-.075,chop ? 1.03 : .82,chop ? .45 : .52),contact);
+  if (chop) reach.z+=.19*arc;
+  else reach.x+=.22*(hit-.5)*brace;
   const hand=gripAt(actor,"R",reach,.32*wind);
   gripAt(actor,"L",new V(.28+.17*contact,1.05+.19*wind,.23-.16*contact));
   tool.position.copy(hand);

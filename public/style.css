@@ -122,6 +122,8 @@ details { margin-top:1em }
 #gear-slots svg { grid-row:span 2; color:#e6c99b }
 #gear-slots span { font-size:.75rem; opacity:.8; font-weight:450 }
 #gear-slots button[aria-pressed=true] { color:#ffce86; background:#392f21; border-color:#f2be73 }
+#gear-slots button.meal { grid-template-columns:1fr; border-color:#769c9a; gap:3px }
+#gear-slots button.meal:disabled { opacity:.75 }
 #gear-slots button:hover { border-color:var(--cream) }
 #supplies { border-block:1px solid var(--line); padding:.66rem 0; line-height:1.8; font-size:.88rem }
 #bag-help { margin:1rem 0 0; font-size:.82rem; color:#b6c9bd }

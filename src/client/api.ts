@@ -658,8 +658,8 @@ export interface Kit {
   target?: Spot | null;
   willow?: Spot | null;
   flaxAt?: Spot | null;
-  meal?: Meal | null;
-  species?: Species | null;
+  trout?: Meal | null;
+  salmon?: Meal | null;
   cooking?: number | null;
   troutUsed?: boolean | null;
   doseUsed?: boolean | null;
@@ -667,8 +667,6 @@ export interface Kit {
 }
 
 export type Meal = "raw" | "cooked";
-
-export type Species = "trout" | "salmon";
 
 /** A cast line. */
 export interface Line {
@@ -1210,9 +1208,8 @@ const types: Record<string, Shape> = {
   Water: {"type":"string","enum":["wade","swim"]},
   Stagger: {"type":"object","properties":{"at":{"type":"number"},"duration":{"type":"number"},"side":{"type":"number"},"force":{"type":"number"}},"required":["at","duration","side","force"]},
   Bitten: {"type":"object","properties":{"by":{"type":"string"},"at":{"type":"number"}},"required":["by","at"]},
-  Kit: {"type":"object","properties":{"hand":{"type":"string"},"cuts":{"type":"number"},"tools":{"type":"boolean"},"flax":{"type":"boolean"},"rod":{"type":"boolean"},"busy":{"type":"number"},"fedUntil":{"type":"number"},"twine":{"anyOf":[{"type":"boolean"},{"type":"null"}]},"job":{"anyOf":[{"type":"string"},{"type":"null"}]},"target":{"anyOf":[{"$ref":"Spot"},{"type":"null"}]},"willow":{"anyOf":[{"$ref":"Spot"},{"type":"null"}]},"flaxAt":{"anyOf":[{"$ref":"Spot"},{"type":"null"}]},"meal":{"anyOf":[{"$ref":"Meal"},{"type":"null"}]},"species":{"anyOf":[{"$ref":"Species"},{"type":"null"}]},"cooking":{"anyOf":[{"type":"number"},{"type":"null"}]},"troutUsed":{"anyOf":[{"type":"boolean"},{"type":"null"}]},"doseUsed":{"anyOf":[{"type":"boolean"},{"type":"null"}]},"doseReady":{"anyOf":[{"type":"boolean"},{"type":"null"}]}},"required":["hand","cuts","tools","flax","rod","busy","fedUntil"]},
+  Kit: {"type":"object","properties":{"hand":{"type":"string"},"cuts":{"type":"number"},"tools":{"type":"boolean"},"flax":{"type":"boolean"},"rod":{"type":"boolean"},"busy":{"type":"number"},"fedUntil":{"type":"number"},"twine":{"anyOf":[{"type":"boolean"},{"type":"null"}]},"job":{"anyOf":[{"type":"string"},{"type":"null"}]},"target":{"anyOf":[{"$ref":"Spot"},{"type":"null"}]},"willow":{"anyOf":[{"$ref":"Spot"},{"type":"null"}]},"flaxAt":{"anyOf":[{"$ref":"Spot"},{"type":"null"}]},"trout":{"anyOf":[{"$ref":"Meal"},{"type":"null"}]},"salmon":{"anyOf":[{"$ref":"Meal"},{"type":"null"}]},"cooking":{"anyOf":[{"type":"number"},{"type":"null"}]},"troutUsed":{"anyOf":[{"type":"boolean"},{"type":"null"}]},"doseUsed":{"anyOf":[{"type":"boolean"},{"type":"null"}]},"doseReady":{"anyOf":[{"type":"boolean"},{"type":"null"}]}},"required":["hand","cuts","tools","flax","rod","busy","fedUntil"]},
   Meal: {"type":"string","enum":["raw","cooked"]},
-  Species: {"type":"string","enum":["trout","salmon"]},
   Line: {"type":"object","properties":{"x":{"type":"number"},"z":{"type":"number"},"age":{"type":"number"},"tug":{"type":"number"},"reel":{"anyOf":[{"type":"number"},{"type":"null"}]}},"required":["x","z","age","tug"]},
   Cellar: {"type":"object","properties":{"home":{"type":"number"},"x":{"type":"number"},"z":{"type":"number"}},"required":["home","x","z"]},
   Said: {"type":"object","properties":{"text":{"type":"string"},"at":{"type":"number"}},"required":["text","at"]},

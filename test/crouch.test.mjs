@@ -3,7 +3,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import * as THREE from "three";
-import { poseCrouch, restoreCrouch } from "../src/client/crouch.ts";
+import { jumpPose, poseCrouch, restoreCrouch } from "../src/client/crouch.ts";
 
 /** A standing body, with the bones and lengths of the real one. */
 function body() {
@@ -23,6 +23,25 @@ function body() {
   return {group,neck};
 }
 const at=(group,name)=>group.getObjectByName("Bip01_"+name).getWorldPosition(new THREE.Vector3());
+
+test("jumps load both knees, tuck in the air and recover after landing",()=>{
+  const {group}=body(), actor={group};
+  const ankle=at(group,"L_Foot"), hip=at(group,"Pelvis");
+  for (const remaining of [650,364,70,0]) {
+    const {height,bend,tuck}=jumpPose(remaining);
+    poseCrouch(actor,0,bend,tuck);
+    const foot=at(group,"L_Foot");
+    if (remaining===364) {
+      assert.ok(height>.54 && foot.y>ankle.y+.15);
+    } else {
+      assert.equal(height,0);
+      assert.ok(foot.distanceTo(ankle)<.001);
+      const drop=hip.y-at(group,"Pelvis").y;
+      assert.ok(remaining ? drop>.08 : drop===0);
+    }
+    restoreCrouch(actor);
+  }
+});
 
 test("a crouch bends the knees forward and keeps a walking hiker's feet in place",()=>{
   const {group,neck}=body(), actor={group,crouch:1,stride:1};

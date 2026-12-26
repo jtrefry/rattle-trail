@@ -7,8 +7,20 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import * as THREE from "three";
 import { poseWork } from "../src/client/bushcraft.ts";
+import { restoreCrouch } from "../src/client/crouch.ts";
 import { restoreGrip,riverGear } from "../src/client/angler.ts";
-import { ACTION_MS, BANKS, IMPACT } from "../src/fishing.ts";
+import { ACTION_MS, BANKS, IMPACT, mealOptions } from "../src/fishing.ts";
+
+test("the two meals have separate bag actions and trout explains its limit",()=>{
+  const kit={trout:"cooked",salmon:"cooked",fedUntil:0};
+  const [trout,salmon]=mealOptions(kit,1,100);
+  assert.equal(trout.job,"eatTrout");
+  assert.equal(salmon.job,"eatSalmon");
+  assert.match(trout.hint,/Heal one bite/);
+  const [next,empty]=mealOptions({...kit,troutUsed:true,salmon:null},1,200);
+  assert.match(next.hint,/Heal used/);
+  assert.equal(empty.hint,"Empty");
+});
 
 for(const sex of ["male","female"]) test(sex+" rig lands the hatchet, twists flax and releases both wrists",async()=>{
   const file=readFileSync("public/animations/rocketbox-anims-"+sex+".glb");
@@ -24,6 +36,28 @@ for(const sex of ["male","female"]) test(sex+" rig lands the hatchet, twists fla
   const tip=()=>tool.localToWorld(new THREE.Vector3(0,.57,.19));
   const pose=(job,t)=>poseWork(actor,{job,target},()=>0,t);
   const wrist=group.getObjectByName("Bip01_R_Hand"),rest=wrist.quaternion.clone();
+  for (const job of ["chop","cut"]) {
+    const site=job==="chop" ? target : group.localToWorld(new THREE.Vector3(0,.49,.73));
+    const feet=()=>["L","R"].map(side=>group.getObjectByName("Bip01_"+side+"_Foot").getWorldPosition(new THREE.Vector3()));
+    const idle=feet();
+    let planted;
+    for (let i=0;i<=50;i++) {
+      const t=i/50;
+      poseWork(actor,{job,target:site},()=>0,t);
+      const now=feet();
+      if (i===12) planted=now;
+      for(const [j,foot] of now.entries()) {
+        assert.ok(Math.abs(foot.y-idle[j].y)<.012,job+" boot height at "+t);
+        if (t>=.24 && t<=.78) assert.ok(foot.distanceTo(planted[j])<.002,job+" planted at "+t);
+      }
+      if (t===IMPACT) {
+        const edge=job==="chop" ? tip() : tool.localToWorld(new THREE.Vector3(0,.418,0));
+        assert.ok(edge.distanceTo(site)<.035,job+" contact");
+      }
+      restoreGrip(actor);
+      restoreCrouch(actor);
+    }
+  }
   pose("chop",.34);
   assert.ok(tip().y>1.6);
   restoreGrip(actor);
@@ -153,6 +187,31 @@ test("each stalagmite has a clear running loop and breaks a straight chase and s
   }
 });
 
+test("one staff plant per two steps at different travel speeds, then silence at rest",async()=>{
+  const {plantStick}=await import("../src/client/bushcraft.ts");
+  for(const distance of [1.36,4,6.55]) {
+    const group=new THREE.Group(),tool=new THREE.Group(),actor={group,stride:1};
+    group.add(tool);
+    let taps=0,raised=false;
+    for(let i=0;i<=300;i++) {
+      group.position.z=distance*i/100;
+      actor.gait=(i%100)/100;
+      plantStick(actor,tool,()=>0);
+      const y=tool.localToWorld(new THREE.Vector3(0,-1.04,0)).y;
+      if(raised && y<.0001) taps++;
+      raised=y>=.0001;
+    }
+    assert.equal(taps,3);
+    actor.stride=0;
+    actor.gait=.6;
+    plantStick(actor,tool,()=>0);
+    assert.ok(Math.abs(tool.localToWorld(new THREE.Vector3(0,-1.04,0)).y)<.00001);
+    group.position.y=.55;
+    plantStick(actor,tool,()=>0,.55);
+    assert.ok(Math.abs(tool.localToWorld(new THREE.Vector3(0,-1.04,0)).y-.55)<.00001);
+  }
+});
+
 test("walking stick plants the ferrule on a slope, advances and replants",async()=>{
   const {plantStick}=await import("../src/client/bushcraft.ts");
   const group=new THREE.Group(),tool=new THREE.Group(),actor={group,stride:1};
@@ -160,14 +219,15 @@ test("walking stick plants the ferrule on a slope, advances and replants",async(
   const floor=(x,z)=>.11*z+.02*x;
   const track=[];
   for (let i=0;i<39;i++) {
+    actor.gait=(i%34)/34;
     group.position.set(0,floor(0,i*.04),i*.04);
     plantStick(actor,tool,floor);
     track.push(tool.localToWorld(new THREE.Vector3(0,-1.04,0)));
   }
-  assert.ok(track[0].distanceTo(track[10])<.00001);
+  assert.ok(track[0].distanceTo(track[3])<.00001);
   assert.ok(track[25].y-floor(track[25].x,track[25].z)>.08);
   assert.ok(track[38].z-track[0].z>1.1);
-  assert.ok(Math.abs(track[38].y-floor(track[38].x,track[38].z))<.00001);
+  assert.ok(Math.abs(track[34].y-floor(track[34].x,track[34].z))<.00001);
 });
 
 test("a turning fork seats both the loading mesh and procedural head on every frame",async()=>{

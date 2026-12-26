@@ -31,7 +31,9 @@ export interface Actor extends Omit<SnakeActor, "group" | "targetX" | "targetZ">
   torchGrip?: THREE.Vector3 | null;
   flax?: THREE.InstancedMesh;
   /** Where the staff stands on the trail. */
-  plant?: { last: THREE.Vector3; tip: THREE.Vector3; phase: number } | null;
+  /** One cycle starts when the left boot lands. */
+  gait?: number;
+  plant?: { tip: THREE.Vector3; phase: number } | null;
   /** The cast line, and when it last changed. */
   tackle?: { group: THREE.Group; wire: THREE.Line; float: THREE.Object3D; wave: THREE.Object3D } | null;
   lastLine?: Line | null;

@@ -12,6 +12,7 @@ import {
   MINE,
   RIVER_LOGS,
   RIVER_ROCKS,
+  CLIFF_ROCKS,
   STUMPS,
   TRAILS,
   forestLayout,
@@ -462,19 +463,23 @@ function treeTrunkGeometry() {
 
 // Layer curved, intersecting foliage around a solid stem. Cut off the
 // photographed lower trunk where the real bark and roots take over.
-function foliageLayers(column: number, w: number, h: number, base: number, tree: boolean) {
+export function foliageLayers(column: number, w: number, h: number, base: number, tree: boolean) {
   const layers = [];
   for (let i=0; i<3; i++) {
-    const sheet = new THREE.PlaneGeometry(w, h, 6, 4);
+    const sheet = new THREE.PlaneGeometry(w, h, tree ? 12 : 6, 4);
     const pos = sheet.attributes.position;
     const uv = sheet.attributes.uv;
     for (let v=0; v<pos.count; v++) {
       const edge = Math.abs(uv.getX(v) - 0.5) * 2;
       const level = uv.getY(v);
-      const lower = tree ? [0.084,0.265,0.238][column]! : 0.028;
-      const shift = tree ? [-0.014,0.005,0.005][column]! : 0;
-      uv.setXY(v,(column + 0.022 + uv.getX(v)*0.956)/3 + shift,lower+level*(0.998-lower));
-      pos.setXYZ(v,pos.getX(v),base + level*h - edge * h * 0.06,
+      // Centers of the photographed stems in trees.webp. Trim the bark
+      // up to the first full branch only near the center of each sheet.
+      const center=tree ? [.178,.503,.84][column]! : (column+.5)/3;
+      const lower=tree ? [.084,.265,.238][column]! : .028;
+      const trim=tree ? ([.245,.435,.4][column]!-lower)*(1-THREE.MathUtils.smoothstep(edge,.17,.48)) : 0;
+      const height=level+(1-level)*trim/(.998-lower);
+      uv.setXY(v,center+(uv.getX(v)-.5)*(tree ? .315 : .956/3),lower+height*(.998-lower));
+      pos.setXYZ(v,pos.getX(v),base + height*h - edge * h * 0.06,
         edge*edge*w*0.105 * (i===1 ? -1 : 1));
     }
     sheet.rotateY(i*Math.PI/3);
@@ -505,8 +510,8 @@ function plantLayers(scene: THREE.Object3D, stands: THREE.InstancedMesh[], plant
   addSections(scene,stands,mesh);
 }
 
-function rockGeometry(seed: number) {
-  const geometry = new THREE.IcosahedronGeometry(0.72, 2);
+function rockGeometry(seed: number, detail=2) {
+  const geometry = new THREE.IcosahedronGeometry(0.72, detail);
   const phase = seed * 2.718;
   const pos = geometry.attributes.position;
   for (let i = 0; i < pos.count; i += 1) {
@@ -514,8 +519,10 @@ function rockGeometry(seed: number) {
     const y = pos.getY(i);
     const z = pos.getZ(i);
     // A nonindexed icosahedron repeats each corner. Keep all copies together.
-    const n = 0.98 + 0.14 * Math.sin(x * 6 + z * 4 + phase) + 0.08 * Math.cos(y * 8 - phase);
-    pos.setXYZ(i, x * n + y * 0.16, Math.min(y * n, 0.54 + x * 0.16) * 0.82, z * n);
+    const grain=Math.sin(14*y+3*x+phase)*Math.cos(9*z-2*x);
+    const n = 0.98 + 0.085 * Math.sin(x * 6 + z * 4 + phase) + 0.045 * Math.cos(y * 8 - phase) + .025*grain;
+    const crest=Math.min(.56+x*.17,.62-z*.32)+.018*grain;
+    pos.setXYZ(i, x * n + y * 0.12, Math.min(y * n, crest) * 0.82, z * n);
   }
   geometry.computeVertexNormals();
   return geometry;
@@ -663,7 +670,7 @@ function addForest(scene: THREE.Object3D, maps: WorldMaps) {
   addCameraTrunks(scene, pines, oaks);
 
   const rockMesh = new THREE.InstancedMesh(
-    rockGeometry(17),
+    rockGeometry(17,4),
     standardSurface(maps.rock, { bumpScale: 0.2 }),
     Math.max(rocks.length, 1),
   );
@@ -673,6 +680,7 @@ function addForest(scene: THREE.Object3D, maps: WorldMaps) {
     dummy.rotation.set(0.11, spot.scale * 8, 0.16);
     dummy.updateMatrix();
     rockMesh.setMatrixAt(index, dummy.matrix);
+    rockMesh.setColorAt(index,new THREE.Color().setHSL(.09+.12*(spot.kind-.9),.045+.04*spot.scale,.65+.2*spot.scale));
   });
   rockMesh.castShadow = true;
   rockMesh.receiveShadow = true;
@@ -820,14 +828,12 @@ function addForest(scene: THREE.Object3D, maps: WorldMaps) {
 function addCliffDressing(scene: THREE.Object3D, maps: WorldMaps) {
   const mat = standardSurface(maps.rock, { bumpScale: 0.2 });
   const rand = mulberry32(202);
-  for (let i = 0; i < 28; i += 1) {
-    const x = 69.4 + rand() * 8;
-    const z = 4 + rand() * 72;
-    if (Math.hypot(x - 70, z - 54) < 4) continue;
-    const mesh = new THREE.Mesh(rockGeometry(300 + i), mat);
-    mesh.position.set(x, groundHeight(x, z) + 0.7, z);
-    mesh.scale.set(1.5 + rand() * 1.2, 1.2 + rand(), 1.3 + rand());
-    mesh.rotation.set(rand(), rand() * 3, rand() * 0.3);
+  for (const [i,{x,z,radius}] of CLIFF_ROCKS.entries()) {
+    const mesh = new THREE.Mesh(rockGeometry(300 + i,5), mat);
+    mesh.position.set(x, groundHeight(x, z) + radius*.34, z);
+    mesh.scale.set(radius/.72, radius*(1.15+rand()*.5), radius/.72);
+    mesh.rotation.y=rand()*Math.PI;
+    mesh.userData.cameraBlock=true;
     mesh.castShadow = true;
     mesh.receiveShadow = true;
     scene.add(mesh);

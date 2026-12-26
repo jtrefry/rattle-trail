@@ -207,7 +207,9 @@ impl Game {
         player.last_crawl = None;
         player.last_sample_at = now;
         player.spawn_until = 0.0;
-        player.b.stance = if crawls { Stance::Coil } else { Stance::Stand };
+        // A change of form is not a request to coil. A short first press
+        // would otherwise be spent entirely on the uncoil delay.
+        player.b.stance = if crawls { Stance::Crawl } else { Stance::Stand };
         player.b.hidden = false;
         player.b.jump_until = 0.0;
         player.b.rattled_at = None;
@@ -293,6 +295,17 @@ mod tests {
         let player = game.player(1).unwrap();
         assert!(player.hiker() && player.snake.is_none() && player.b.at == at);
         assert_eq!((player.score, player.foot.bites), (300.0, 2));
+    }
+
+    #[test]
+    fn the_first_move_after_changing_form_counts() {
+        let mut game = hike();
+        change(&mut game, TO_SNAKE, Some(SEVEN));
+        let at = game.player(1).unwrap().b.at;
+        game.message(1, &json::from_str("{\"type\":\"move\",\"x\":-88,\"z\":40}").unwrap());
+        let moved = game.player(1).unwrap().b.at;
+        assert!(moved.x > at.x && moved.z == at.z);
+        assert!(game.player(1).unwrap().b.cooldown_until > game.now);
     }
 
     #[test]

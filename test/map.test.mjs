@@ -2,10 +2,25 @@
 // SPDX-License-Identifier: MIT
 import test from "node:test";
 import assert from "node:assert/strict";
-import { FINISHES, SIGNS, blocked, forestLayout } from "../src/layout.ts";
+import { CLIFF_ROCKS, FINISHES, SIGNS, blocked, forestLayout, nearTrail, resolveMove } from "../src/layout.ts";
 import { CELL, MINES, cavePoint, mineBlocked, surveyPoint } from "../src/mines.ts";
 import { recordSurvey, drawMap } from "../src/client/navigation.ts";
 import { verifySpawn } from "../src/spawn-proof.ts";
+
+test("cliff boulders stop a climb or jump without closing a marked crossing",()=>{
+  assert.ok(CLIFF_ROCKS.length);
+  for (const {x,z,radius} of CLIFF_ROCKS) {
+    assert.equal(nearTrail(x,z,radius+.55),false);
+    for (const role of ["snake","hiker"]) {
+      assert.ok(blocked(x,z,role,{climb:true,jump:true}));
+    }
+  }
+  const edge=CLIFF_ROCKS.find(r=>r.x>77);
+  const start=edge.x+edge.radius+.75;
+  assert.ok(!blocked(start,edge.z,"hiker"));
+  const end=resolveMove(start,edge.z,edge.x-2,edge.z,"hiker");
+  assert.ok(end.x>=edge.x+edge.radius+.38 && end.x<start);
+});
 
 test("every mine chamber and seam is reachable through the real collision boundaries", () => {
   for (const mine of MINES) {

@@ -96,6 +96,33 @@ export const CAVES = [
 
 export const MINE = MINES[0];
 
+// Keep a clear lane through the cliff at each marked crossing.
+export const CLIFF_ROCKS = [
+  {x:70.4,z:70.5,radius:1.25},
+  {x:71.6,z:11.8,radius:1.15},
+  {x:75.2,z:12.4,radius:1.6},
+  {x:71.7,z:76.8,radius:1.1},
+  {x:75.7,z:43.4,radius:1.25},
+  {x:70.6,z:63.5,radius:1.05},
+  {x:77.3,z:59.9,radius:1.5},
+  {x:72.7,z:67.1,radius:1.5},
+  {x:75.2,z:69.8,radius:1.45},
+  {x:70.7,z:33.8,radius:1.5},
+  {x:69.6,z:18.6,radius:1.4},
+  {x:71.5,z:45.7,radius:1.25},
+  {x:73.1,z:5.1,radius:1.1},
+  {x:74.5,z:33.9,radius:1.4},
+  {x:76.3,z:66.8,radius:1.5},
+  {x:70.1,z:44,radius:1.6},
+  {x:70.2,z:29.4,radius:1.5},
+  {x:77.1,z:6.8,radius:1.3},
+  {x:71.7,z:30.9,radius:1.6},
+  {x:70.8,z:61.7,radius:1.5},
+  {x:72.9,z:49.6,radius:1.25},
+  {x:74.7,z:18.3,radius:1.4},
+  {x:76.8,z:64.3,radius:1.2},
+];
+
 export const RIVER_ROCKS = [
   { x: 40, z: 18 },
   { x: 40, z: 40 },
@@ -301,6 +328,7 @@ export function blocked(x: number, z: number, role: Role, opts: Moves = {}): boo
   }
   if (!opts.climb && !(opts.jump && role === "snake") && inCliffFace(x, z)) return true;
   const forest = forestLayout();
+  if (x>67 && x<80 && CLIFF_ROCKS.some(rock=>nearCircle(x,z,rock.x,rock.z,rock.radius+radius))) return true;
   for (const tree of forest.pines) {
     if (nearCircle(x, z, tree.x, tree.z, 0.28 * tree.scale + radius)) return true;
   }
