@@ -41,7 +41,7 @@ import type { Sight } from "./sights.ts";
 import { WAKES } from "../layout.ts";
 import { makeEvents } from "./events/index.ts";
 import { campTent } from "./worlds/camp.ts";
-import { airWell, grain, lump, matte, put, stoneRing, weld } from "./worlds/props.ts";
+import { airWell, grain, lump, matte, put, ringStones, stoneRing, weld } from "./worlds/props.ts";
 
 /** Into how many parts the shape and the picture of a square of ground divide. */
 const CELLS=32, DOTS=96;
@@ -598,7 +598,7 @@ function buildWorld(realm: Realm,painter: Painter,lights: Lights,sound: Sound,st
       for (const {is,creature: {object},tall,wide} of creatures) if (near(object.position.x,object.position.z,60)) all.push({what:is,x:object.position.x,y:object.position.y,z:object.position.z,tall,wide,rank:0});
       for (const [what,sx,sz,tall,wide] of [...painter.sights ?? [],...painter.around?.({x,z}) ?? []]) add(what,sx,sz,tall,wide,40+wide,tall<1 ? 1 : 0);
       realm.sources.forEach(([sx,sz],i)=>add(painter.called && !there.full.includes(i) ? "empty-source" : "source",sx,sz,1,1.4));
-      for (const [sx,sz] of realm.rings) add("ring",sx,sz,2.4,5);
+      for (const [sx,sz] of realm.rings) { add("ring",sx,sz,2.4,5); for (const stone of ringStones) add("ring",sx+stone.x,sz+stone.z,2,1); }
       for (const {foot} of realm.ledges) add("ledge",foot.x,foot.z,3,3);
       for (const {what,box: {min,max}} of pitched) if (max.y-min.y>.4) add(what,(min.x+max.x)/2,(min.z+max.z)/2,max.y-min.y,Math.min(4,max.x-min.x));
       for (const {id,at,range} of realm.places) add("place/"+id,at.x,at.z,6,2*range,160,2);

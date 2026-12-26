@@ -11,6 +11,7 @@ import { fissures } from "../../../passages.ts";
 import type { Home, View, You } from "../../api.ts";
 import { trailTime } from "../../clock.ts";
 import type { Sight } from "../../sights.ts";
+import { ringStones } from "../props.ts";
 import { deerAt } from "./deer.ts";
 
 /** What only the page knows of: where the frogs sit, the flowers grow, and the birds are now. */
@@ -76,12 +77,15 @@ export function valleySights(ground: (x: number,z: number)=>number,{frogs,flower
   const {pines,oaks,rocks,brush,grass}=forestLayout();
   const told=things.filter(({kind})=>kind!=="deer").flatMap(({kind,at: all})=>all.map(([x,z])=>at(kind,...SIZES[kind] ?? [.6,1])({x,z})));
   const still: Sight[]=[
-    ...told, ...VEINS.map(at("vein",2,1.4)), ...MINES.flatMap(underground),
-    ...pines.map(one=>at(one.kind<SPRUCE ? "spruce" : "pine",9,3.6)(one)), ...oaks.map(at("aspen",6.4,3.4)), ...rocks.map(at("rock",1,1.7)),
-    ...brush.map(one=>at(one.kind<FERN ? "fern" : "brush",.8,1.2,1)(one)), ...grass.map(at("grass",.35,.4,1)), ...flowers.map(at("flower",.5,.5,1)),
+    ...told, ...told.filter(({what})=>what==="ring").flatMap(ring=>ringStones.map(stone=>at("ring",2,1)({x:ring.x+stone.x,z:ring.z+stone.z}))),
+    ...VEINS.map(at("vein",2,1.4)), ...MINES.flatMap(underground),
+    ...pines.map(one=>(one.kind<SPRUCE ? at("spruce",9,4.6) : at("pine",9,3.6))(one)), ...oaks.map(at("aspen",6.4,3.4)), ...rocks.map(at("rock",1,1.7)),
+    ...brush.map(one=>at(one.kind<FERN ? "fern" : "brush",.8,1.2,.1)(one)), ...grass.map(at("grass",.35,.4,1)), ...flowers.map(at("flower",.5,.5,1)),
     ...[...LOGS,...RIVER_LOGS].map(log=>at(HOLLOW_LOGS.includes(log) ? "hollow-log" : "log",.8,2.6)(log)),
     ...STUMPS.map(at("stump",.7,.9)), ...RIVER_ROCKS.map(at("river-rock",.5,2)), ...frogs.map(at("frog",.3,.5)),
-    ...[...STARTS.map(({x,z})=>({x:x+6,z})),...FINISHES].map(at("gate",3.2,5)), ...SIGNS.map(([x,z])=>at("sign",1.9,.9)({x,z})),
+    // A gate is two posts and a board. What one sees through it is something else.
+    ...[...STARTS.map(({x,z})=>({x:x+6,z})),...FINISHES].flatMap(({x,z})=>[{...at("gate",.8,5.3)({x,z}),y:ground(x,z)+3},...[-2.35,2.35].map(side=>at("gate",3.9,.5)({x,z:z+side}))]),
+    ...SIGNS.map(([x,z])=>at("sign",1.9,.9)({x,z})),
     ...CABINS.map(at("cabin",3.4,4.6)), ...CAVES.map(at("cave",2.4,3.4)), ...MINES.map(({x,z})=>at("mine",2.6,3)({x,z})),
     at("stall",2.6,3)(STALL),
     ...[[20,58,5.4],[50,18,3.5],[28,30,3]].map(([x,z,wide])=>at("pond",.2,1.8*wide!,1)({x:x!,z:z!})),

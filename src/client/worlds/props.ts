@@ -284,6 +284,9 @@ export function faceted(spots: number[],shades: number[],faces: number[]): THREE
 }
 
 export const RING_STONES=11;
+/** Where they stand, from the middle of the ring. Whoever looks at one of them looks at the ring. */
+export const ringStones=Array.from({length:RING_STONES},(_,i)=>({x:3*Math.sin(2*Math.PI*i/RING_STONES),z:3*Math.cos(2*Math.PI*i/RING_STONES)}));
+
 /** Somebody set this stone up, so it is broad where it goes into the ground. */
 function standing(stone: THREE.BufferGeometry) {
   const spots=stone.attributes.position!;
@@ -303,7 +306,7 @@ export function stoneRing() {
   const stone=painted(), flat=matte(0x5c564a);
   for (let i=0;i<RING_STONES;i++) {
     const turn=2*Math.PI*i/RING_STONES, tall=1.3+.5*speck(i,3);
-    const slab=put(parts,standing(rock(.52,i+1,{color:0x655f54,top:0x8f8a76,cut:.42,detail:3})),stone,3*Math.sin(turn),tall*.42,3*Math.cos(turn));
+    const slab=put(parts,standing(rock(.52,i+1,{color:0x655f54,top:0x8f8a76,cut:.42,detail:3})),stone,ringStones[i]!.x,tall*.42,ringStones[i]!.z);
     slab.scale.set(.75,tall,.5);
     slab.rotation.y=turn;
     // A line carved in each, like a row of scales.
