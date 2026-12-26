@@ -1,0 +1,381 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+//! What grows on Vesper for the pot, and what somebody has to do for it.
+//!
+//! * Bell dust falls only where the light ends, while that goes through the
+//!   Hollow. So whoever wants it walks along with the evening.
+//! * One kite is tied to a stone so small that it drags it about. It lets
+//!   anybody take the thread, and would like a rock that stays where it is.
+//! * A sail tree bleeds on the dark side of its trunk. Three seconds in the
+//!   sun, all in all, and the sap is only syrup. A pot that no light gets into
+//!   stands beside the trail, outside of the wood.
+
+use super::{at, line, HOLLOW, WORLD, X};
+use crate::game::state::{Game, Key, Player};
+use crate::game::util::{dist, pt, Pt};
+use crate::game::worlds::{Act, Mark};
+
+/// The stone that is too small, and the rock with a hole through it.
+pub const PEBBLE: Pt = at(-160.0, -40.0);
+pub const ROCK: Pt = at(-148.0, -49.0);
+/// The old tree. It has bled before.
+pub const TREE: Pt = at(-85.0, 41.5);
+/// Where somebody stands who holds a vial under it.
+const UNDER: Pt = Pt { x: TREE.x + 0.62, z: TREE.z - 0.58 };
+pub const POT: Pt = at(-49.0, 8.0);
+
+/// How near the end of the light somebody has to be for the dust to fall on them.
+const CURTAIN: f64 = 3.4;
+const REACH: f64 = 2.8;
+/// The rock is wide.
+pub const TIES: f64 = 3.6;
+/// Nobody leads a kite farther than this from where it belongs.
+const LEADS: f64 = 34.0;
+/// It stays at the good rock for so long, and longer while somebody looks.
+const TIED_MS: f64 = 70_000.0;
+/// So long in the light, all in all, and the sap is spoiled. A vial takes this
+/// long to fill.
+pub const SPOILS_MS: f64 = 3000.0;
+/// And so long they look at what has become of it, before they pour it away.
+const LOOKS_MS: f64 = 3500.0;
+const FILLS_MS: f64 = 2600.0;
+
+#[derive(Default)]
+pub struct Kept {
+    /// Who holds the thread of the kite.
+    leads: Option<Key>,
+    tied: Option<f64>,
+    sap: Vec<Sap>,
+    /// When the light was last measured on them.
+    felt: f64,
+}
+
+struct Sap {
+    key: Key,
+    since: f64,
+    lit: f64,
+}
+
+/// Somebody with both feet on the ground and nothing in their arms.
+fn free(player: &Player, now: f64) -> bool {
+    player.hiker() && player.about() && player.along.is_none() && player.carry.is_none() && player.b.up(now).abs() < 0.3
+}
+
+/// Where the light ends, for as long as it goes through the Hollow.
+pub fn in_the_dust(player: &Player, now: f64) -> bool {
+    player.b.up(now) < 1.5 && (player.b.at.x - X - line(now)).abs() < CURTAIN
+}
+
+/// Whether this player holds the kite.
+pub fn leads(game: &Game, key: Key) -> bool {
+    game.kept.vesper.gather.leads == Some(key)
+}
+
+/// Whether this player has a vial of sap that is still good.
+pub fn has_sap(game: &Game, key: Key) -> bool {
+    game.kept.vesper.gather.sap.iter().any(|sap| sap.key == key && game.now - sap.since >= FILLS_MS && sap.lit < SPOILS_MS)
+}
+
+/// The kite is tied to the good rock.
+fn tied(game: &Game) -> bool {
+    game.kept.vesper.gather.tied.is_some()
+}
+
+/// The scene with this name has just begun for somebody: what they had is gone.
+fn just_did(game: &Game, id: &str) -> bool {
+    game.scenes.iter().any(|scene| scene.world.is(&WORLD) && scene.moment.id == id)
+}
+
+/// True while somebody leads the kite or carries sap, so that nobody waits for
+/// the slow beat of the server.
+pub fn tend(game: &mut Game) -> bool {
+    let now = game.now;
+    let kept = &game.kept.vesper.gather;
+    if kept.leads.is_none() && kept.tied.is_none() && kept.sap.is_empty() {
+        return false;
+    }
+    let mut stale = false;
+    // The thread goes from their hand to the rock.
+    if kept.leads.is_some() && just_did(game, "kite-thread") {
+        game.kept.vesper.gather.leads = None;
+        game.kept.vesper.gather.tied = Some(now);
+        stale = true;
+    }
+    let lost = game.kept.vesper.gather.leads.filter(|key| !game.player(*key).map_or(false, |player| free(player, now) && dist(player.b.at, PEBBLE) < LEADS));
+    if let Some(key) = lost {
+        game.kept.vesper.gather.leads = None;
+        game.notice(key, "The thread slips out of your hand. The kite goes back to its little stone, to be sure");
+        stale = true;
+    }
+    if game.kept.vesper.gather.tied.map_or(false, |when| now - when > TIED_MS) && !game.players.iter().any(|player| player.about() && dist(player.b.at, ROCK) < 30.0) {
+        game.kept.vesper.gather.tied = None;
+        stale = true;
+    }
+    stale |= tend_sap(game);
+    if stale {
+        game.mark_stale();
+    }
+    game.kept.vesper.gather.leads.is_some() || !game.kept.vesper.gather.sap.is_empty()
+}
+
+fn tend_sap(game: &mut Game) -> bool {
+    let now = game.now;
+    let passed = (now - game.kept.vesper.gather.felt).clamp(0.0, 500.0);
+    game.kept.vesper.gather.felt = now;
+    let poured = just_did(game, "black-sap");
+    let mut kept: Vec<Sap> = Vec::new();
+    let mut stale = false;
+    for sap in std::mem::take(&mut game.kept.vesper.gather.sap) {
+        let Some(player) = game.player(sap.key).filter(|player| player.hiker() && player.about()) else {
+            stale = true;
+            continue;
+        };
+        let (at, up) = (player.b.at, player.b.up(now));
+        if poured && dist(at, POT) < 2.0 * REACH {
+            stale = true;
+            continue;
+        }
+        // It fills only for somebody who stays.
+        if now - sap.since < FILLS_MS && (dist(at, TREE) > REACH + 1.2 || up > 0.5) {
+            game.notice(sap.key, "One drop, and then you moved. It takes its time, and likes company");
+            stale = true;
+            continue;
+        }
+        let gone = sap.lit >= SPOILS_MS;
+        let lit = if gone || in_the_sun(at, now) { sap.lit + passed } else { sap.lit };
+        if lit >= SPOILS_MS && !gone {
+            game.notice(sap.key, "The light has found it. It turns gold, and thin, and smells of pancakes. It is no good to anybody now");
+        }
+        if lit >= SPOILS_MS + LOOKS_MS {
+            stale = true;
+            continue;
+        }
+        stale |= (lit > 0.0) != (sap.lit > 0.0);
+        kept.push(Sap { lit, ..sap });
+    }
+    game.kept.vesper.gather.sap = kept;
+    stale
+}
+
+/// Whether the sun shines on somebody here.
+fn in_the_sun(at: Pt, now: f64) -> bool {
+    line(now) > at.x - X && WORLD.shade_at(at, now).is_none()
+}
+
+/// Where the kite is, 0 at its small stone, 1 in a hand, and 2 at the good
+/// rock, and every vial of sap, with how much of it the light has had.
+pub fn marks(game: &Game) -> Vec<Mark> {
+    let kept = &game.kept.vesper.gather;
+    let hand = kept.leads.and_then(|key| game.player(key)).map(|player| player.b.at);
+    let (at, value) = match (hand, tied(game)) {
+        (Some(at), _) => (at, 1.0),
+        (None, true) => (ROCK, 2.0),
+        (None, false) => (PEBBLE, 0.0),
+    };
+    let mut marks = vec![Mark { kind: "led-kite", which: 0, at, value }];
+    for sap in &kept.sap {
+        if let Some(player) = game.player(sap.key) {
+            let full = ((game.now - sap.since) / FILLS_MS).clamp(0.0, 1.0);
+            marks.push(Mark { kind: "sap", which: 0, at: player.b.at, value: if full < 1.0 { full - 1.0 } else { sap.lit / SPOILS_MS } });
+        }
+    }
+    marks
+}
+
+pub fn acts(game: &Game, key: Key) -> Vec<Act> {
+    let Some(player) = game.player(key).filter(|player| free(player, game.now)) else { return Vec::new() };
+    let act = |what: &'static str, words: &str| vec![Act { what, value: 0.0, words: words.to_owned() }];
+    let kept = &game.kept.vesper.gather;
+    if kept.leads == Some(key) {
+        return if dist(player.b.at, ROCK) < TIES { Vec::new() } else { act("kite-let", "Let go of the thread") };
+    }
+    if kept.leads.is_none() && kept.tied.is_none() && dist(player.b.at, PEBBLE) < REACH {
+        return act("kite-take", "Untie it, and hold on");
+    }
+    // On the side that the sun never sees, and only where there is some.
+    let near = dist(player.b.at, TREE) < 2.2 && player.b.at.x > TREE.x + 0.1;
+    if near && !kept.sap.iter().any(|sap| sap.key == key) {
+        return act("sap-catch", "Hold a vial under it");
+    }
+    Vec::new()
+}
+
+pub fn play(game: &mut Game, key: Key, what: &str) {
+    if !acts(game, key).iter().any(|act| act.what == what) {
+        return;
+    }
+    let now = game.now;
+    match what {
+        "kite-take" => {
+            game.kept.vesper.gather.leads = Some(key);
+            game.notice(key, "It pulls like a very polite dog. It would like to go somewhere that stays where it is");
+        }
+        "kite-let" => game.kept.vesper.gather.leads = None,
+        "sap-catch" => {
+            // A step or two, so that the vial is where the drops are.
+            if let Some(player) = game.player_mut(key) {
+                player.b.at = UNDER;
+                player.b.moved_at = Some(now);
+                player.b.face = pt(-0.88, 0.48);
+            }
+            game.kept.vesper.gather.felt = now;
+            game.kept.vesper.gather.sap.push(Sap { key, since: now, lit: 0.0 });
+            game.notice(key, "Slow, and black, and cold as a key. It would rather not see the sun");
+        }
+        _ => return,
+    }
+    game.clock = true;
+    game.mark_stale();
+}
+
+/// What is still to be done for it, for somebody who stands where it is.
+pub fn asks(what: &str) -> Option<&'static str> {
+    match what {
+        "dust" => Some("It falls just where the light ends, and the light is walking"),
+        "kite" => Some("A good, heavy rock, with a hole right through it. Somebody could tie something to that"),
+        "sap" => Some("A dark pot, wrapped in black sail, and empty. Its lid is sticky, and smells of the old tree in the wood"),
+        _ => None,
+    }
+}
+
+/// For the tests of other files: whatever each of them waits for, now.
+#[cfg(test)]
+pub fn lets(game: &mut Game, what: &str) {
+    let now = game.now;
+    let kept = &mut game.kept.vesper.gather;
+    match what {
+        "bell-dust" => {}
+        "kite-thread" => kept.leads = Some(1),
+        "black-sap" => kept.sap = vec![Sap { key: 1, since: now - FILLS_MS, lit: 0.0 }],
+        _ => {}
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::tests::{pass, visitor};
+    use super::*;
+    use crate::game::pack::TONICS;
+
+    fn play(game: &mut Game, what: &str) {
+        game.message(1, &json::from_str(&format!("{{\"type\":\"play\",\"what\":\"{what}\",\"value\":0}}")).unwrap());
+    }
+
+    fn act(game: &mut Game, id: &str) {
+        game.message(1, &json::from_str(&format!("{{\"type\":\"act\",\"id\":\"{id}\"}}")).unwrap());
+    }
+
+    fn put(game: &mut Game, at: Pt) {
+        game.player_mut(1).unwrap().b.at = at;
+        pass(game, 0.3);
+    }
+
+    fn knows(game: &Game, id: &str) -> bool {
+        game.player(1).unwrap().knows(&format!("vesper/{id}"))
+    }
+
+    /// Wait until the light ends this far east.
+    fn until(game: &mut Game, x: f64) {
+        while (line(game.now) - x).abs() > 0.6 {
+            // They keep saying something, and somebody brings them air.
+            play(game, "nothing");
+            if let Some(trip) = game.player_mut(1).unwrap().trip.as_mut() {
+                trip.air = trip.most;
+            }
+            game.now += 400.0;
+        }
+    }
+
+    #[test]
+    fn the_dust_falls_on_whoever_walks_with_the_light() {
+        assert!(TONICS.iter().any(|tonic| tonic.needs.iter().any(|thing| thing.id == "bell-dust")));
+        for with in [false, true] {
+            let mut game = visitor(HOLLOW);
+            until(&mut game, HOLLOW.x - X);
+            for tenth in 0..90 {
+                let x = if with { X + line(game.now) } else { HOLLOW.x + 20.0 };
+                game.player_mut(1).unwrap().b.at = pt(x, HOLLOW.z);
+                pass(&mut game, 0.1);
+                if tenth % 10 == 0 {
+                    game.tick();
+                }
+            }
+            pass(&mut game, 8.0);
+            assert_eq!(knows(&game, "bell-dust"), with);
+        }
+    }
+
+    #[test]
+    fn a_kite_is_led_to_a_better_rock_and_not_too_far() {
+        let mut game = visitor(pt(PEBBLE.x + 1.0, PEBBLE.z));
+        // There is nothing to tie before somebody has the thread.
+        act(&mut game, "kite-thread");
+        play(&mut game, "kite-take");
+        assert!(leads(&game, 1));
+        put(&mut game, pt(PEBBLE.x - LEADS - 1.0, PEBBLE.z));
+        assert!(!leads(&game, 1));
+        put(&mut game, pt(PEBBLE.x + 1.0, PEBBLE.z));
+        play(&mut game, "kite-take");
+        put(&mut game, pt(ROCK.x - 1.5, ROCK.z));
+        act(&mut game, "kite-thread");
+        pass(&mut game, 14.0);
+        assert!(knows(&game, "kite-thread") && tied(&game) && !leads(&game, 1));
+        // For the next one it is back at its little stone.
+        put(&mut game, pt(X, 0.0));
+        for _ in 0..5 {
+            play(&mut game, "nothing");
+            pass(&mut game, 16.0);
+        }
+        assert!(!tied(&game));
+    }
+
+    #[test]
+    fn sap_keeps_in_the_dark_and_spoils_in_the_sun() {
+        for sunny in [false, true] {
+            let mut game = visitor(pt(TREE.x + 1.2, TREE.z));
+            until(&mut game, if sunny { 200.0 } else { -200.0 });
+            put(&mut game, pt(TREE.x - 1.2, TREE.z));
+            play(&mut game, "sap-catch");
+            assert!(game.kept.vesper.gather.sap.is_empty(), "on the sunny side there is none");
+            put(&mut game, pt(TREE.x + 1.2, TREE.z));
+            play(&mut game, "sap-catch");
+            pass(&mut game, 3.0);
+            assert!(has_sap(&game, 1));
+            // Out in the open, for longer than it bears.
+            put(&mut game, pt(X - 20.0, 60.0));
+            pass(&mut game, 5.0);
+            assert_eq!(has_sap(&game, 1), !sunny);
+            // What the sun has spoiled is looked at, and then poured away.
+            assert_eq!(marks(&game).iter().any(|mark| mark.kind == "sap" && mark.value >= 1.0), sunny);
+            pass(&mut game, 3.0);
+            assert_eq!(marks(&game).iter().any(|mark| mark.kind == "sap"), !sunny);
+            put(&mut game, pt(POT.x + 1.0, POT.z));
+            act(&mut game, "black-sap");
+            pass(&mut game, 14.0);
+            assert_eq!(knows(&game, "black-sap"), !sunny);
+            assert!(!has_sap(&game, 1));
+        }
+    }
+
+    /// From the tree to the pot, straight through the wood, at a walk, with
+    /// the sun as low as it is when it still reaches the wood.
+    #[test]
+    fn nobody_needs_luck_to_carry_it_out() {
+        let now = 1.8e12;
+        let mut best = f64::MAX;
+        for minute in 0..25 {
+            let now = now + f64::from(minute) * 60_000.0;
+            let far = dist(TREE, POT);
+            let steps = (far / 0.35) as u32;
+            let lit: f64 = (0..steps)
+                .map(|step| f64::from(step) / f64::from(steps))
+                .filter(|share| in_the_sun(pt(TREE.x + (POT.x - TREE.x) * share, TREE.z + (POT.z - TREE.z) * share), now))
+                .map(|_| 100.0)
+                .sum();
+            best = best.min(lit);
+        }
+        assert!(best < SPOILS_MS * 0.5, "{best}");
+        assert!(!in_the_sun(POT, now + 0.75 * 1_500_000.0));
+    }
+}

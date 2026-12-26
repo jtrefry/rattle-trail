@@ -71,12 +71,15 @@ export function nine(stage: Stage) {
   // A ring goes out from under a foot, and stays round the stone for as long as somebody is on it.
   const rings=new THREE.InstancedMesh(new THREE.RingGeometry(.9,1,48).rotateX(-Math.PI/2),light({side:THREE.DoubleSide}),COUNT);
   for (const one of [pips,grooves,runs,rings]) { one.frustumCulled=false; one.castShadow=one.receiveShadow=false; all.add(one); }
+  // What stands still about all nine: the fronds, and the stalks.
+  const at=PLANTS.fern, high=.3, feet=new THREE.InstancedMesh(sheets({at,tall:.42,wide:2*.42*at[2]/at[3],sheets:phone ? 2 : 3}),ferns(),COUNT);
+  const stalks=new THREE.InstancedMesh(tinted(limb([[0,-.03,0],[.03,high*.5,0],[0,high+.03,0]],.05,along=>WIDE*(.1+.17*along**3),phone ? 5 : 7,phone ? 3 : 5),0x6b3a3c),painted({roughness:.7}),COUNT);
+  for (const each of [feet,stalks]) { each.frustumCulled=false; each.castShadow=each.receiveShadow=true; all.add(each); }
   const bells=Array.from({length:COUNT},(_,which)=>{
-    const {x,z}=place(which), y=height(x,z)+.06, own={value:.1}, one=new THREE.Group(), at=PLANTS.fern, high=.3;
+    const {x,z}=place(which), y=height(x,z)+.06, own={value:.1}, one=new THREE.Group();
     one.position.set(x,y,z);
-    const foot=put(one,sheets({at,tall:.42,wide:2*.42*at[2]/at[3],sheets:phone ? 2 : 3}),ferns());
-    foot.rotation.y=which;
-    put(one,tinted(limb([[0,-.03,0],[.03,high*.5,0],[0,high+.03,0]],.05,along=>WIDE*(.1+.17*along**3),phone ? 5 : 7,phone ? 3 : 5),0x6b3a3c),painted({roughness:.7}));
+    stalks.setMatrixAt(which,new THREE.Matrix4().makeTranslation(x,y,z));
+    feet.setMatrixAt(which,new THREE.Matrix4().makeRotationY(which).setPosition(x,y,z));
     const glass=put(one,skin(phone ? 12 : 20,phone ? 8 : 13),glassy(own),0,high,0);
     glass.scale.setScalar(2*WIDE);
     glass.castShadow=glass.receiveShadow=false;

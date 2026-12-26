@@ -173,11 +173,12 @@ pub fn play(game: &mut Game, key: Key, what: &str) {
     let now = game.now;
     match what {
         "shadow-down" => {
+            let spot = room_for(game, key);
             let Some(player) = game.player_mut(key).filter(|player| player.carry.is_none()) else { return };
             player.put_away();
             player.b.stance = Stance::Stand;
             player.b.face = pt(-1.0, 0.0);
-            stand(player, BELOW, now);
+            stand(player, spot, now);
             player.hold = Hold::On(&ROOM);
             player.b.lift = Lift::Carried { from: 0.0, to: ROOM.high, since: now + DARK_MS, lasts: CARRIED_MS };
         }
@@ -194,6 +195,12 @@ pub fn play(game: &mut Game, key: Key, what: &str) {
     }
     game.clock = true;
     game.mark_stale();
+}
+
+/// Where somebody can stand below without standing in somebody else.
+fn room_for(game: &Game, key: Key) -> Pt {
+    let free = |spot: &Pt| game.players.iter().filter(|other| other.key != key && below(other)).all(|other| dist(other.b.at, *spot) > 0.8);
+    [0.0, 1.0, -1.0, 1.9, -1.9].into_iter().map(|aside| pt(BELOW.x, BELOW.z + aside)).find(free).unwrap_or(BELOW)
 }
 
 fn stand(player: &mut Player, at: Pt, now: f64) {
@@ -234,6 +241,8 @@ pub fn put_below(game: &mut Game, key: Key) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::game::trail::Known;
+    use crate::game::trip::Trip;
     use crate::game::worlds::vesper::tests::{pass, visitor};
     use crate::game::worlds::vesper::SWING;
 
@@ -300,6 +309,28 @@ mod tests {
         let player = game.player(1).unwrap();
         assert!(!below(player) && player.b.up(game.now) == 0.0);
         assert!(!crate::game::ground::blocked(player.b.at, player.role));
+    }
+
+    #[test]
+    fn nobody_stands_in_somebody_else_below() {
+        let mut game = visitor(DOORSTEP);
+        hour(&mut game, 0.02);
+        pass(&mut game, 4.0);
+        for (key, name) in [(2, "bb"), (3, "cc"), (4, "dd")] {
+            game.join(key, name, &json::from_str("{\"role\":\"hiker\",\"start\":1}").unwrap(), Known::default());
+            let now = game.now;
+            let player = game.player_mut(key).unwrap();
+            player.trip = Some(Trip::new(0.0, now));
+            player.b.at = DOORSTEP;
+        }
+        for key in 1..=4 {
+            play(&mut game, key, "shadow-down");
+        }
+        let spots: Vec<Pt> = game.players.iter().filter(|player| below(player)).map(|player| player.b.at).collect();
+        assert_eq!(spots.len(), 4);
+        for (i, spot) in spots.iter().enumerate() {
+            assert!(spots.iter().take(i).all(|other| dist(*other, *spot) > 0.8));
+        }
     }
 
     fn two(game: &mut Game) -> [f64; 2] {

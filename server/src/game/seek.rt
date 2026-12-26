@@ -151,6 +151,10 @@ impl Game {
 
     /// What is still missing, for somebody who stands in the right place.
     fn waits_for(&self, player: &Player, world: &'static World, moment: &'static Moment, thing: &Ingredient, spot: Pt) -> Option<String> {
+        // Something is happening here, and nobody has to be told anything else.
+        if self.scenes.iter().any(|scene| scene.world.id == world.id && dist(scene.at, spot) < 30.0) {
+            return None;
+        }
         let missing = |when: &&When| !self.holds_now(player, world, moment, spot, **when);
         if moment.when.iter().filter(|when| timed(when)).any(|when| missing(&when)) {
             let wait = until(world, moment, self.now)?;
@@ -165,6 +169,9 @@ impl Game {
         }
         if left.iter().any(|when| matches!(when, When::Crouched)) {
             return Some("Get down low, and keep quite still".to_owned());
+        }
+        if let Some(words) = left.iter().find_map(|when| if let When::Here(what) = when { world.site()?.asks(what) } else { None }) {
+            return Some(words.to_owned());
         }
         // What has a button says the rest itself.
         (left.is_empty() && moment.act.is_empty() && moment.hold >= 5.0).then(|| "Keep quite still. It is making up its mind".to_owned())
@@ -296,6 +303,10 @@ mod tests {
         }
     }
 
+    fn site_of(world: &'static World) -> crate::game::worlds::Site {
+        world.site().unwrap()
+    }
+
     fn time(game: &mut Game, night: bool) {
         while is_night(game.now) != night || is_night(game.now + 60_000.0) != night {
             game.now += SKY_MS / 100.0;
@@ -374,6 +385,7 @@ mod tests {
             for _ in 0..18 {
                 game.now += 1000.0;
                 game.tend_moments();
+                game.play_scenes();
             }
             assert!(has(&game, "ember-glow"), "{share}");
         }
@@ -425,7 +437,8 @@ mod tests {
                             }
                         }
                     } else {
-                        assert!(ready || words.contains("low") || words.contains("lamp"), "{id}: {words}");
+                        let asked = moment.when.iter().any(|when| matches!(when, When::Here(what) if site_of(world).asks(what).map_or(false, |asks| words.contains(asks))));
+                        assert!(ready || asked || words.contains("low") || words.contains("lamp"), "{id}: {words}");
                     }
                 }
             }

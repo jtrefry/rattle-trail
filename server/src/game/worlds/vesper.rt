@@ -14,6 +14,7 @@ pub mod flare;
 pub mod flats;
 pub mod friends;
 pub mod gate;
+pub mod gather;
 mod hollow;
 mod homeward;
 pub mod ice;
@@ -34,7 +35,7 @@ use super::{near_line, Act, Air, Area, Creature, Den, Door, Far, Mark, Mulberry,
 use crate::game::goods::{find, Place as Where, Set};
 use crate::game::land::{scatter, thing, Scatter, Thing};
 use crate::game::lasting::{sort, Sort, Spots};
-use crate::game::moments::{moment, step, tells, Again, At, Gives, Kind, Moment, When};
+use crate::game::moments::{moment, step, takes, tells, Again, At, Gives, Kind, Moment, Step, When};
 use crate::game::outdoors::{Ledge, Outdoors};
 use crate::game::rides::{in_the_way, roads, Gift, Ride};
 use crate::game::shadow::Sun;
@@ -159,17 +160,19 @@ pub static WORLD: World = World {
             (Area { west: X, east: X + HALF, north: -220.0, south: 220.0 }, "vesper-dark"),
         ],
         set: Some(&KEEPSAKES),
+        // Each kind lies where it belongs: wings and glass toward the sun, ferns
+        // and ice toward the dark, and seeds under the trees that let go of them.
         glints: &[
-            (0, at(-150.0, -14.0)),
+            (0, at(-258.0, 60.0)),
             (0, at(-300.0, 30.0)),
-            (1, at(140.0, 12.0)),
-            (1, at(270.0, -18.0)),
+            (1, at(186.0, -74.0)),
+            (1, at(206.0, -92.0)),
             (2, at(-128.0, 78.0)),
-            (2, at(104.0, -130.0)),
+            (2, at(-79.0, 63.0)),
             (3, at(-484.0, 120.0)),
-            (3, at(-446.0, -90.0)),
+            (3, at(-446.0, 90.0)),
             (4, at(400.0, 92.0)),
-            (4, at(300.0, 100.0)),
+            (4, at(436.0, 44.0)),
             (5, at(580.0, 20.0)),
         ],
         outdoors: Outdoors {
@@ -589,35 +592,48 @@ static MOMENTS: [Moment; 40] = [
     // For the pot.
     Moment {
         range: 24.0,
-        when: &[When::Hiker, When::Dial(0, 70.0 - CROSSING, 70.0 + CROSSING)],
-        says: "The light crosses the Hollow, and every bell in it opens, one after another, from end to end. What falls on you is dust, and it is still ringing.",
+        hold: 4.0,
+        when: &[When::Hiker, When::Dial(0, 70.0 - CROSSING, 70.0 + CROSSING), When::Here("dust")],
+        says: "You walk with the end of the light, and it shakes every bell that it touches. What comes down on you is dust, and it is still ringing. It goes on ringing in the jar, a little lower.",
+        wobble: "do not sneeze. the last one is still going",
         gives: Gives::Ingredient("bell-dust"),
+        scene: 13.0,
+        steps: &[step("chimes", 0.0), step("falls", 0.9), tells("told", 4.2)],
         ..moment("bell-dust", Kind::Growing, HOLLOW)
     },
     Moment {
-        act: "Tie it to a better rock",
-        hold: 6.0,
-        when: &[When::Hiker],
-        says: "The kite watches you tie a proper knot. It tries it, twice. Then it lets go of the old thread, and you may have it.",
+        act: "Tie it to this rock",
+        range: gather::TIES,
+        when: &[When::Hiker, When::Here("kite")],
+        says: "The kite watches you tie a proper knot. It tries it, twice. Then it spins itself a new thread, which it had been meaning to do for years, and drops you the old one.",
+        wobble: "we never got it to hold still",
         gives: Gives::Ingredient("kite-thread"),
-        ..moment("kite-thread", Kind::Growing, at(-160.0, -46.0))
+        scene: 17.0,
+        steps: &[step("ties", 0.0), step("tries", 2.4), step("again", 4.0), step("lets", 5.8), tells("told", 8.0)],
+        ..moment("kite-thread", Kind::Growing, gather::ROCK)
     },
     Moment {
-        act: "Catch the sap",
-        hold: 6.0,
-        when: &[When::Hiker, When::Dial(0, -241.0, -100.0)],
-        says: "With the light gone, the dark side of the trunk begins to bleed: slow, black, and cold as a key. You put it somewhere the light will not find it.",
+        act: "Pour it into the dark pot",
+        range: 2.8,
+        when: &[When::Hiker, When::Here("sap")],
+        says: "It takes its time going in, and the pot goes quiet round it. Not one drop has seen the sun. Somebody has scratched three marks inside the lid, and now there is room for yours.",
+        wobble: "we lick the lid. sorry",
         gives: Gives::Ingredient("black-sap"),
-        ..moment("black-sap", Kind::Growing, at(-84.0, 40.0))
+        scene: 12.0,
+        steps: &[step("lid", 0.0), step("pours", 1.0), step("shuts", 4.0), tells("told", 4.8)],
+        ..moment("black-sap", Kind::Growing, gather::POT)
     },
     Moment {
         at: At::With(2),
         // They drift on for up to eight meters in that time, and nobody can crouch right under them.
         range: 15.0,
-        hold: 14.0,
+        hold: 10.0,
         when: &[When::Hiker, When::Crouched],
         says: "You keep quite still. They circle, and one of them chooses you, and climbs into your collar. It would like to see somewhere else.",
+        wobble: "it asked us first",
         gives: Gives::Ingredient("ember-glow"),
+        scene: 14.0,
+        steps: &[step("leaves", 0.0), step("circles", 1.8), step("lands", 5.0), tells("told", 6.6)],
         ..moment("ember-glow", Kind::Growing, CAMP)
     },
     Moment {
@@ -626,6 +642,8 @@ static MOMENTS: [Moment; 40] = [
         when: &[When::Hiker, When::Holding("vesper-sun")],
         says: "It bites the rim of the cup, once, with great dignity. One pale drop. It would like it known that the sun has not set.",
         gives: Gives::Ingredient("sun-venom"),
+        scene: 17.0,
+        steps: BITES,
         ..moment("sun-cup", Kind::Growing, at(-240.0, -20.0))
     },
     Moment {
@@ -634,6 +652,8 @@ static MOMENTS: [Moment; 40] = [
         when: &[When::Hiker, When::Holding("vesper-dark")],
         says: "It bites the cup, humming. One dark drop, already freezing. It would like it known that the sun set ages ago.",
         gives: Gives::Ingredient("dark-venom"),
+        scene: 17.0,
+        steps: BITES,
         ..moment("dark-cup", Kind::Growing, at(252.0, 20.0))
     },
     // What the animals show to whoever is patient with them.
@@ -681,6 +701,9 @@ static MOMENTS: [Moment; 40] = [
 ];
 /// One beetle that has found the camp, and likes it.
 const POLISHED: Pt = at(7.9, 0.5);
+
+/// It goes down from the staff by itself, and looks whether they are sure.
+static BITES: &[Step] = &[takes("down", 0.0), step("looks", 2.6), step("bites", 5.0), step("drop", 6.8), tells("seen", 8.0), step("home", 9.6)];
 const CAMP: Pt = at(0.0, 0.0);
 const CHAIR: Pt = at(6.0, 2.0);
 
@@ -697,13 +720,15 @@ pub fn things() -> Vec<Thing> {
         thing("tracks", TRACKS, 0.0),
         thing("cup", at(-240.0, -20.0), 0.0),
         thing("cup", at(252.0, 20.0), 0.0),
-        thing("kite", at(-160.0, -40.0), 0.5),
         // As wide as three people with their arms out, so it takes three circles.
         thing("carvings", pacers::ROCK, 1.5),
         thing("carvings", at(17.7, 200.4), 1.4),
         thing("carvings", at(22.3, 200.4), 1.4),
         thing("beetle", POLISHED, 0.0),
-        thing("sail-tree", at(-85.0, 41.5), 0.45),
+        thing("pebble", gather::PEBBLE, 0.0),
+        thing("holed-rock", gather::ROCK, 1.1),
+        thing("sail-tree", gather::TREE, 0.45),
+        thing("dark-pot", gather::POT, 0.4),
         // Somebody hung a coat out, and the wind did the rest.
         Thing { size: 1.25, ..thing("coat-tree", COAT, 0.8) },
         // The oldest sails of all stand round the lake, between the ring and the sun.
@@ -833,7 +858,7 @@ fn wall(keep: &[Pt]) -> Vec<Thing> {
 
 /// Where nothing may grow: every place somebody has to stand.
 fn keep() -> Vec<Pt> {
-    let mut out = vec![CAMP, at(0.0, -6.0), at(540.0, 60.0), at(-95.5, 52.0)];
+    let mut out = vec![CAMP, at(0.0, -6.0), at(540.0, 60.0), at(-95.5, 52.0), gather::PEBBLE, gather::TREE, at(-420.0, -50.0), at(-416.0, -47.0)];
     out.extend(stair::clear());
     // All along the tracks, and out through the gate into the light.
     let along = |from: Pt, to: Pt, part: f64| pt(from.x + (to.x - from.x) * part, from.z + (to.z - from.z) * part);
@@ -866,11 +891,12 @@ pub struct Kept {
     pub caches: caches::Kept,
     pub kites: kites::Dance,
     pub flare: flare::Told,
+    pub gather: gather::Kept,
 }
 
 pub fn tend(game: &mut Game) -> bool {
     // All of them, every time.
-    nine::tend(game) | flare::tend(game) | shadow::tend(game) | friends::tend(game) | kites::tend(game) | queue::tend(game) | ice::tend(game)
+    nine::tend(game) | flare::tend(game) | shadow::tend(game) | friends::tend(game) | kites::tend(game) | queue::tend(game) | ice::tend(game) | gather::tend(game)
 }
 
 pub fn marks(game: &Game, key: Key) -> Vec<Mark> {
@@ -884,6 +910,7 @@ pub fn marks(game: &Game, key: Key) -> Vec<Mark> {
     marks.extend(queue::marks(game, key));
     marks.extend(ice::marks(game));
     marks.extend(round::marks(game, key));
+    marks.extend(gather::marks(game));
     marks
 }
 
@@ -895,6 +922,7 @@ pub fn acts(game: &Game, key: Key) -> Vec<Act> {
     acts.extend(kettle::acts(game, key));
     acts.extend(queue::acts(game, key));
     acts.extend(ice::acts(game, key));
+    acts.extend(gather::acts(game, key));
     acts
 }
 
@@ -909,6 +937,7 @@ pub fn play(game: &mut Game, key: Key, what: &str, value: f64) {
     }
     shadow::play(game, key, what);
     caches::play(game, key, what, value);
+    gather::play(game, key, what);
 }
 
 /// What the moments of this world ask for that only its own files know.
@@ -919,8 +948,16 @@ pub fn holds(game: &Game, player: &Player, what: &str) -> bool {
         "wrote" => caches::just_wrote(game, player),
         "nine" => nine::just_full(game),
         "over" => round::holds(game, player),
+        "dust" => gather::in_the_dust(player, game.now),
+        "kite" => gather::leads(game, player.key),
+        "sap" => gather::has_sap(game, player.key),
         _ => ice::holds(game, player, what),
     }
+}
+
+/// What it says to somebody who stands there and does not know yet.
+pub fn asks(what: &str) -> Option<&'static str> {
+    gather::asks(what)
 }
 
 /// For the tests of other files: do whatever a moment waits for, now.
@@ -934,7 +971,7 @@ pub fn lets(game: &mut Game, id: &str) {
         "cache-left" => caches::write(game, 1),
         "listener" => game.kept.vesper.ice.hear_all(1, ICE, now),
         "round-the-world" => game.kept.vesper.round.has_come(1, now),
-        _ => {}
+        _ => gather::lets(game, id),
     }
 }
 

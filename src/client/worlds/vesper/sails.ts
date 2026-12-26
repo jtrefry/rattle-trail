@@ -12,7 +12,7 @@ import { partLeaves } from "../../part.ts";
 import { rework } from "../../rework.ts";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { bark } from "../clad.ts";
-import { noise, phone, rise, speck } from "../painter.ts";
+import { lookAt, noise, phone, rise, speck } from "../painter.ts";
 import type { Things } from "../../api.ts";
 import type { Model } from "../painter.ts";
 import { limb, put } from "../props.ts";
@@ -208,6 +208,16 @@ export const TREES: Tree[]=[
   {trunk:.19,top:7.9,bow:.25,foot:1.3,tall:6.2,wide:4.3,which:1},
 ];
 
+/** Where the middle of a trunk is at each height. */
+const mastOf=({top,bow}: Pick<Tree,"top" | "bow">)=>(y: number): Spot=>[-.05*Math.sin(y*.9)-.02*y,y,bow*Math.sin(Math.PI*Math.min(1,y/top)*.9)*.9];
+/** They all look at the sun, and no two of them quite agree where it is. */
+const AGREE=.16;
+/** The trunk of the tree that stands here, in its full size: where its middle is at each height, from its foot, and how thick it is there. */
+export function trunkOf(x: number,z: number,turn=0) {
+  const tree=TREES[lookAt(TREES.length,x,z)]!, mast=mastOf(tree), facing=AGREE*(turn/Math.PI-1), low=Math.cos(facing), side=Math.sin(facing);
+  return (y: number)=>{ const [across,,along]=mast(y); return {x:across*low+along*side,z:along*low-across*side,thick:tree.trunk*(1-y/tree.top)**.7}; };
+}
+
 /** How thick a limb is along its length: one that ends in a point, and one that the wind has broken off. */
 const pointed=(thick: number)=>(along: number)=>thick*(1-along)**.8+.003;
 const snapped=(thick: number)=>(along: number)=>thick*(along<.84 ? 1-.35*along : .72*Math.max(.02,(1-along)/.16));
@@ -220,8 +230,7 @@ const snapped=(thick: number)=>(along: number)=>thick*(along<.84 ? 1-.35*along :
  */
 function build({trunk,top,bow,foot,tall,wide,which}: Tree,seed: number,how: "fine" | "far" | "farther" | "shade"): THREE.Group {
   const tree=new THREE.Group(), wood: THREE.BufferGeometry[]=[], roll=(use: number)=>speck(use,seed*31), near=how==="fine" && !phone, fine=how==="fine" || how==="far" && !phone, faint=how==="farther", twin=how==="far" && phone || faint;
-  /** Where the trunk is at this height. */
-  const mast=(y: number): Spot=>[-.05*Math.sin(y*.9)-.02*y,y,bow*Math.sin(Math.PI*Math.min(1,y/top)*.9)*.9];
+  const mast=mastOf({top,bow});
   wood.push(silver([[0,-.35,0],mast(top*.12),mast(top*.3),mast(top*.55),mast(top*.8),mast(top)],trunk,along=>trunk*((1-along)**.7+(fine || twin ? 0 : .5*Math.max(0,1-9*along)))+.004,near ? 8 : fine ? 6 : faint ? 4 : twin ? 5 : 3,near ? 11 : fine ? 10 : twin ? 6 : 4,near ? 11 : fine || twin ? 10 : 4));
   // Roots, that hold on to a planet where the wind never stops.
   if (fine || twin) for (let i=0;i<5;i++) {
@@ -270,8 +279,7 @@ function build({trunk,top,bow,foot,tall,wide,which}: Tree,seed: number,how: "fin
 
 export const sailTree=(seed: number): Model=>()=>{
   const one=TREES[seed-1]!, tree=build(one,seed,"fine");
-  // They all look at the sun, and no two of them quite agree where it is.
-  tree.userData.fixed=.16;
+  tree.userData.fixed=AGREE;
   tree.userData.far=build(one,seed,"far");
   tree.userData.casts=build(one,seed,"shade");
   // The light reaches 35 meters. A trunk that begins to throw a shadow nearer than that would draw a line over the ground at once.

@@ -809,6 +809,7 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(wha
       camera.far=180;
       camera.updateProjectionMatrix();
     }
+    marvels.lit();
     if (outside) stall.follow({x:focusX,z:focusZ},you.role==="hiker" ? [{id:you.id,x:focusX,z:focusZ},...state.view.hikers] : state.view.hikers,frame,dt);
     burdenInView(scene,you.load,viewMode==="eyes",camera,reduceMotion ? 0 : frame,dt);
     stories?.draw({you,view:state.view,focus,camera,dt,frame});
@@ -1329,6 +1330,7 @@ function syncActors(scene: THREE.Scene, actors: Actors, avatars: Avatars, clips:
       if (able && actor.floats) { poseFloat(actor,time); actor.late=true; }
       // After the arms of somebody who is cold, who can still wave.
       if (cue?.hand && able && !busy) giveHand(actor,cue.hand,cue.steady ?? 1);
+      if (cue?.hand && cue.held) actor.group.localToWorld(cue.held.copy(cue.hand));
       if (able && !busy) poseSettle(actor,person.id);
       carrySail(actor,scene,Boolean(person.leaf) && !actor.fallen);
       if (person.along) slingSail(actor);

@@ -66,7 +66,7 @@ function wings() {
 }
 
 /** So many moths as one mesh, and a glow round each of them that can be seen from far away. */
-function flock(count: number) {
+export function flock(count: number) {
   const shape=moth(!phone), beat=new THREE.InstancedBufferAttribute(new Float32Array(2*count),2);
   shape.setAttribute("beat",beat);
   const mesh=new THREE.InstancedMesh(shape,wings(),count), halo=new THREE.BufferGeometry(), spots=new THREE.BufferAttribute(new Float32Array(3*count),3), shades=new THREE.BufferAttribute(new Float32Array(3*count),3);

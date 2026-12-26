@@ -270,7 +270,8 @@ export function shadowDoor(stage: Stage) {
     black.visible=much>.004;
     room.show(now,below || up<-1.7 && away<8);
     if (inside && !before) { sound.play(sample("knock",knock),.12); sound.rustle(.5,.03,500,.1); }
-    if (inside && below && before<2) { before=2; glance(Math.PI/2,-.04); }
+    // The look turns while it is dark, so that the first thing anybody sees is the lamp.
+    if (inside && much>.95 && before<2) { before=2; glance(Math.PI/2,-.04,.3); }
     if (inside && !before) before=1;
     if (!inside && before) { before=0; if (away<8) { glance(Math.PI/2,-.02); sound.rustle(.5,.03,900,.3); } }
     all.visible=away<70 && !below;

@@ -21,6 +21,7 @@ At this place it is always sunset. Walk west and it is noon. Walk east and it is
 - `clearings.ts`: where the ground is level and bare.
 - `river.ts` and `water.ts`: where the river and the tarn are and when they are ice, and what that looks like.
 - `finds.ts`: six small things to bring home.
+- `gather.ts`: what can be brought to the stove, and the trouble that each of them is. The rules are in `vesper/gather.rt`.
 - `server/src/game/worlds/vesper.rt`: what is true here. Start there at `line`. `vesper/round.rt` knows how wide the world is.
 
 Something in it is hidden. The sun is not telling.

@@ -566,6 +566,8 @@ function buildWorld(realm: Realm,painter: Painter,lights: Lights,sound: Sound,st
     },
     /** Everything near a point that somebody could look at. */
     sights({x,z}: Spot,there: There): Sight[] {
+      // Whoever is in a room under the ground sees nothing of what stands on it.
+      if (rooms.some(({shelf,wide,open})=>open && Math.hypot(shelf.x-x,shelf.z-z)<wide)) return [];
       const near=(sx: number,sz: number,most: number)=>Math.hypot(sx-x,sz-z)<most, all=cover?.sights(x,z,9) ?? [];
       const add=(what: string,sx: number,sz: number,tall: number,wide: number,most=40,rank=0)=>{ const at=nearest(sx,x); if (near(at,sz,most)) all.push({what,x:at,y:height(at,sz),z:sz,tall,wide,rank}); };
       // A bed with something in it is not left for anybody.
