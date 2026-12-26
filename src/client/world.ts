@@ -1170,13 +1170,14 @@ function syncActors(scene: THREE.Scene, actors: Actors, avatars: Avatars, clips:
         else {
           settleGlider(actor,new THREE.Vector3(at,0,z),Math.atan2(person.facingX || 0,person.facingZ ?? 1));
           // Its own neck reaches somebody. Only a face that comes at the camera is held there.
-          const reaches=actor.leap?.hiker!==state.you?.id, prey=reaches ? spotOf(person.id,state,actors,isGiant(actor.animal) ? 1.05 : .5) : null;
+          const reaches=actor.leap?.hiker!==state.you?.id, bite=reaches ? bittenBy(person.id,state,actors) : null;
+          const strike=bite && {jumping:true,jumpUntil:bite.since+BITES,prey:bite.at.clone().setY(bite.at.y+(isGiant(actor.animal) ? 1.05 : .5))};
           if (reaches || !latched(actor.leap,performance.now(),reduceMotion)) {
             const {animal}=actor, log=person.self ? null : logOf(person);
             const head=log && lieThrough(Object.assign(actor,{animal}),log,person.facingX ?? 1);
             if (head) [actor.targetX,actor.targetZ,actor.crawlX,actor.crawlZ]=[head.x,head.z,head.x,head.z];
             else actor.through=null;
-            poseTrailSnake(actor,{...person as SnakePose,prey,calm:reduceMotion},dt);
+            poseTrailSnake(actor,{...person as SnakePose,...strike,calm:reduceMotion},dt);
             // It bites from its real place.
             if (head) [actor.crawlX,actor.crawlZ]=[person.x,person.z];
           }
@@ -1364,11 +1365,18 @@ function placeDangers(scene: THREE.Scene, actors: Actors, snakes: SnakeSeen[]) {
   }
 }
 
-/** Where this snake is biting somebody now, that high on their body, for a neck that reaches it. */
-function spotOf(id: string, {view}: State, actors: Actors, high: number) {
-  const time = trailTime(), hiker = (view.hikers || []).find(({bitten}) => bitten?.by===id && time-bitten.at<1000);
+/** No snake strikes from farther away than this, not even a giant, in meters. */
+const LEAPS = 7;
+/** How long everybody sees a bite, in milliseconds. */
+const BITES = 850;
+
+/** Whom among the others this snake bites now, and where they stand. On a
+ * practice run everybody has their own snakes, so the one that I see may lie
+ * far from a hiker who was bitten by theirs. */
+function bittenBy(id: string, {view}: State, actors: Actors) {
+  const time = trailTime(), snake = actors.get(id), hiker = (view.hikers || []).find(({bitten}) => bitten?.by===id && time-bitten.at<1000);
   const at = hiker && actors.get(hiker.id)?.group.position;
-  return at ? new THREE.Vector3(at.x,at.y+high,at.z) : null;
+  return snake && at && Math.hypot(actorX(snake)-at.x,actorZ(snake)-at.z)<LEAPS ? { id:hiker.id, at, since:hiker.bitten!.at } : null;
 }
 
 /** Throw each striking snake at what it struck. The player who is bitten sees
@@ -1376,12 +1384,11 @@ function spotOf(id: string, {view}: State, actors: Actors, high: number) {
  * coil, which slides along the ground as far as the neck is too short. */
 function showLeaps(actors: Actors, state: State, camera: THREE.PerspectiveCamera) {
   const you = state.you, now = performance.now(), time = trailTime();
-  const bites = [you,...(state.view.hikers || [])].filter(hiker=>hiker.bitten);
-  for (const hiker of bites) {
-    const snake = actors.get(hiker.bitten!.by), bite = hiker.bitten!.at;
-    if (!snake?.animal || snake.leap?.bite===bite || snake.shownStrike===bite || time-bite>1000) continue;
-    snake.leap = { bite, start:now, hiker:hiker.id };
-    snake.shownStrike = bite;
+  for (const [id,snake] of actors) {
+    const bite = you.bitten?.by===id ? { id:you.id, since:you.bitten.at } : bittenBy(id,state,actors);
+    if (!bite || !snake.animal || snake.leap?.bite===bite.since || snake.shownStrike===bite.since || time-bite.since>1000) continue;
+    snake.leap = { bite:bite.since, start:now, hiker:bite.id };
+    snake.shownStrike = bite.since;
   }
   for (const seen of state.view.snakes || []) {
     const snake = actors.get(seen.id);

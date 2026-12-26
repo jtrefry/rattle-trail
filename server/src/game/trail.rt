@@ -1812,7 +1812,7 @@ impl Game {
                     Swoop::Down(landed) => spot = landed,
                     Swoop::Bit => {
                         if !self.glances(key) {
-                            let wild = self.wild.iter().find(|(id, _)| *id == spot.id).map(|(_, wild)| SnakeRef::Wild(*wild));
+                            let wild = self.biter(key, &spot);
                             self.bite_player(key, 1500.0, wild);
                         }
                         if self.player(key).map_or(false, |player| player.foot.bites >= 3) {
@@ -1888,12 +1888,17 @@ impl Game {
             if self.glances(key) {
                 continue;
             }
-            let wild = self.wild.iter().find(|(id, _)| *id == spot.id).map(|(_, wild)| SnakeRef::Wild(*wild));
+            let wild = self.biter(key, &spot);
             self.bite_player(key, 1500.0, wild);
             if self.player(key).map_or(false, |player| player.foot.bites >= 3) {
                 return self.fail_run(key, false);
             }
         }
+    }
+
+    /// The snake of this den, for whoever it bit. On a practice run everybody has their own.
+    fn biter(&self, key: Key, spot: &Spot) -> Option<SnakeRef> {
+        self.player(key).and_then(|player| self.actor_at(player, &spot.id)).map(|wild| SnakeRef::Wild(wild))
     }
 
     /// Whether the hiker stepped on a snake that can bite. It never waits.
@@ -2992,6 +2997,23 @@ mod tests {
             game.now += 600.0;
             game.check_ambush(1);
             assert_eq!(game.player(1).unwrap().foot.bites, 1);
+        }
+    }
+
+    /// The page shows the face of whoever bit, to beginners most of all.
+    #[test]
+    fn a_bitten_hiker_is_told_by_whom_also_on_a_practice_run() {
+        for drill in [true, false] {
+            let at = pt(-90.0, 40.0);
+            let mut game = beside_a_snake(at, false);
+            let sites = game.sites.clone();
+            let player = game.player_mut(1).unwrap();
+            player.drill = drill;
+            player.training_sites = sites;
+            player.b.at = pt(at.x - 0.5, at.z);
+            game.check_ambush(1);
+            let by = game.sites[0].id.clone();
+            assert_eq!(game.player(1).unwrap().bitten, Some((by, game.now)));
         }
     }
 

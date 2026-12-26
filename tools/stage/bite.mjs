@@ -21,17 +21,20 @@ async function strip(look,way,away) {
   Date.now=()=>date;
   const canvas=document.querySelector("canvas"), wait=ms=>new Promise(done=>setTimeout(done,ms));
   const at={x:13,z:40}, facing=[Math.sin(way),Math.cos(way)];
-  const moment=ms=>{
+  const moment=(ms,here=true)=>{
     now+=ms;
     date+=ms;
     const jumping=bite!==null && date<bite+850;
     const hiker=company.person({id:"them",x:at.x+away*facing[0],z:at.z+away*facing[1],facingX:-facing[0],facingZ:-facing[1],...(bite && {bites:1,bitten:{by:"snake",at:bite}})},1);
-    const snake={...look,...at,id:"snake",stance:"coil",facingX:facing[0],facingZ:facing[1],jumping,jumpUntil:jumping ? bite+850 : 0,rattled:!bite,hidden:false,eating:false,threat:1.6};
-    company.see({x:at.x-2.8,z:at.z+.4},{hikers:[hiker],snakes:[snake]});
+    const snake={...look,...at,id:"snake",stance:"coil",facingX:facing[0],facingZ:facing[1],jumping,jumpUntil:jumping ? bite+850 : 0,rattled:!bite,hidden:false,eating:false,...(bite && {threat:1.6})};
+    company.see({x:at.x-2.8,z:at.z+.4},{hikers:[hiker],snakes:here ? [snake] : []});
   };
   while (!company.enter(null)) await wait(50);
-  // Everybody is made in the background, and settles down before the bite.
-  for (let i=0;i<60;i++) { moment(33); await wait(100); }
+  // Everybody is made in the background. The snake is there once the map of its skin is on the card.
+  let maps=0;
+  for (let same=0;same<30;) { moment(33,false); await wait(100); same=company.pictures()===maps ? same+1 : 0; maps=company.pictures(); }
+  while (company.pictures()===maps) { moment(33); await wait(100); }
+  for (let i=0;i<60;i++) moment(33);
   canvas.setPointerCapture=()=>{};
   for (const [type,y] of [["down",300],["move",455],["up",455]]) canvas.dispatchEvent(new PointerEvent("pointer"+type,{pointerId:1,clientX:450,clientY:y,pointerType:"mouse"}));
   for (let i=0;i<60;i++) moment(33);
