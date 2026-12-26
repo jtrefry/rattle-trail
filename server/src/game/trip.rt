@@ -19,7 +19,7 @@ use super::kit::{Felt, Shade};
 use super::land::{Kit, HARSH};
 use super::legend::pay;
 use super::longest::Watch;
-use super::names::{called, on};
+use super::names::{called, on, within};
 use super::out::{array, Out};
 use super::outfitter::Outing;
 use super::pack::{ingredient_by, put_in_cases, tonic_by};
@@ -312,7 +312,7 @@ impl Game {
             let mut left = self.along_with(key);
             left.retain(|(_, guest)| *guest);
             if self.go_through(key, here, door, None) {
-                let to = named(door.to).filter(|world| world.far.is_some()).map(|world| format!("has gone on to {}", world.name));
+                let to = named(door.to).filter(|world| world.far.is_some()).map(|world| format!("has gone on to {}", within(world.name)));
                 self.part_ways(key, left, &to.unwrap_or("has gone home through the ring".to_owned()));
             }
             return;

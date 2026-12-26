@@ -1386,6 +1386,8 @@ export interface Door {
   here: number;
   /** There is no air there, so the Outfitter packs for it first. */
   kit?: boolean | null;
+  /** It takes one at a time, and somebody is on the rope. */
+  alone?: boolean | null;
 }
 
 /** Whoever is on the same rope, or came along. */
@@ -2373,7 +2375,7 @@ const types: Record<string, Shape> = {
   Hint: {"type":"object","properties":{"habitat":{"anyOf":[{"type":"string"},{"type":"null"}]},"hint":{"anyOf":[{"type":"string"},{"type":"null"}]},"pattern":{"type":"string"}},"required":["pattern"]},
   Standing: {"type":"object","properties":{"rank":{"type":"number"},"title":{"type":"string"},"into":{"type":"number"},"cost":{"type":"number"},"amber":{"type":"number"},"nerve":{"type":"number"},"satchel":{"type":"array","items":{"type":"number"}},"room":{"type":"number"},"bank":{"type":"string"},"glints":{"type":"array","items":{"type":"array","prefixItems":[{"type":"number"},{"type":"number"},{"type":"number"},{"type":"number"},{"type":"string"}]}},"pack":{"type":"array","items":{"type":"string"}},"bundle":{"type":"array","items":{"type":"string"}},"seeds":{"anyOf":[{"type":"array","items":{"type":"string"}},{"type":"null"}]}},"required":["rank","title","into","cost","amber","nerve","satchel","room","bank","glints","pack","bundle"]},
   Flair: {"type":"object","properties":{"rank":{"type":"number"},"title":{"type":"string"},"trail":{"type":"string"},"pet":{"type":"string"},"mastery":{"anyOf":[{"type":"number"},{"type":"null"}]}},"required":["rank","title","trail","pet"]},
-  Door: {"type":"object","properties":{"to":{"type":"string"},"name":{"type":"string"},"open":{"type":"boolean"},"here":{"type":"number"},"kit":{"anyOf":[{"type":"boolean"},{"type":"null"}]}},"required":["to","name","open","here"]},
+  Door: {"type":"object","properties":{"to":{"type":"string"},"name":{"type":"string"},"open":{"type":"boolean"},"here":{"type":"number"},"kit":{"anyOf":[{"type":"boolean"},{"type":"null"}]},"alone":{"anyOf":[{"type":"boolean"},{"type":"null"}]}},"required":["to","name","open","here"]},
   Company: {"type":"object","properties":{"id":{"type":"string"},"name":{"type":"string"},"part":{"$ref":"Part"},"tied":{"type":"boolean"},"at":{"anyOf":[{"$ref":"Spot"},{"type":"null"}]}},"required":["id","name","part","tied"]},
   Part: {"type":"string","enum":["guide","guest"]},
   Ropemate: {"type":"object","properties":{"id":{"type":"string"},"name":{"type":"string"},"part":{"$ref":"Part"},"taken":{"type":"boolean"}},"required":["id","name","part","taken"]},

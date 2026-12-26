@@ -124,6 +124,8 @@ let resultAfter = 0;
 let routeTarget: Point | null | undefined;
 const mayStep = makeSteps();
 let messageUntil = 0;
+/** When `keepMessage` last looked at the message. */
+let lookedAt = 0;
 let frameId = 0;
 /** A dead connection can leave a question without an answer for minutes. So whoever waits for one gives it this many milliseconds. */
 const soon = (ms = 15000) => ({signal:AbortSignal.timeout(ms)});
@@ -1271,7 +1273,20 @@ function showResult(you: You, world: World) {
 /** Whatever takes longer to read stays longer. */
 function notice(text: string,ms=Math.max(3000,1000+55*text.length)) {
   statusEl.textContent = text;
-  messageUntil = trailTime() + ms;
+  lookedAt = trailTime();
+  messageUntil = lookedAt + ms;
+}
+/**
+ * A message lasts for as long as somebody can read it. No time passes for it
+ * behind a dialog, until there is something to see of a new world, or while
+ * the picture stands still, as it does for seconds when a world is new.
+ * Returns whether the words are hidden now.
+ */
+function keepMessage(you: You) {
+  const now=trailTime(), since=now-lookedAt, hidden=Boolean(document.querySelector("dialog[open]")) || !world?.seen(you);
+  if (messageUntil>lookedAt) messageUntil+=hidden ? since : Math.max(0,since-1000);
+  lookedAt=now;
+  return hidden;
 }
 
 function showStamina(you: You, now: number) {
@@ -1461,6 +1476,7 @@ function fieldAction(you: You, world: World, now: number) {
 }
 
 function guide(you: You, world: World) {
+  keepMessage(you);
   const now = trailTime();
   $("mine").disabled = now < you.miningUntil;
   $("claim-gem").disabled = now < you.miningUntil;
@@ -1674,16 +1690,10 @@ function fly(now: You, finger: ReturnType<typeof pad.way>, time: number) {
   return Boolean(now.flight) || now.climbed != null;
 }
 
-/** When the screen last had something to say. */
-let saidAt = 0;
 /** What the screen says now, over the trail. Behind a dialog, and until there is something to see of a new world, it all waits. */
 function say(you: You) {
-  const now=performance.now(), since=Math.min(1500,now-saidAt);
-  saidAt=now;
-  if (document.querySelector("dialog[open]") || !world?.seen(you)) {
-    if (messageUntil>trailTime()) messageUntil+=since;
-    return;
-  }
+  if (keepMessage(you)) return;
+  const now=performance.now();
   const danger=calm(now,inDanger(you,view)), end=seesAnEnd(you);
   // On a phone the choices at a ring need the room, so everything else comes after them.
   const held=danger || (small.matches && !$("doors").hidden && $("doors").childElementCount>1), aside=held || end;
