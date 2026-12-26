@@ -23,6 +23,7 @@ import { drift } from "./drift.ts";
 import { dusk } from "./dusk.ts";
 import { coats, embers } from "./embers.ts";
 import { finds } from "./finds.ts";
+import { AURORA, AURORA_BELOW, flash } from "./flash.ts";
 import { blooms } from "./flowers.ts";
 import { kite, kites } from "./kites.ts";
 import { knot, stake } from "./knot.ts";
@@ -40,14 +41,17 @@ import { bank, carries, carve, half, iceAt, inTarn, middle, onStone, POOL, SHORE
 import { blankStone, shadowDoor } from "./shadow-door.ts";
 import { lamplight } from "./shadow-room.ts";
 import { beside, makeSpace, pose, sailTree } from "./sails.ts";
+import { scoreboard } from "./score.ts";
 import { shadelings } from "./shadelings.ts";
 import { sounds } from "./sounds.ts";
 import { bleached, brinks, ends, landLeft, landLost } from "./ends.ts";
 import { dent, FINE, polish, seats } from "./seats.ts";
+import { stairs, toRock } from "./stair.ts";
+import { sunstair } from "./stair-rock.ts";
 import { waters } from "./water.ts";
 import { windblown } from "./windblown.ts";
 
-const STAIR={x:X-420,z:-50}, STEPS=9, STEP_WIDE=1.5, ICE={x:X+420,z:60};
+const ICE={x:X+420,z:60};
 const WOOD={x:X-95,z:45};
 const FROZEN=new THREE.Color(0x4d6484), FROSTED=new THREE.Color(0xc4d4e6);
 const BLEACHED=new THREE.Color(2.5,2.3,2.05), WARM=new THREE.Color(1.35,1.02,.8), GLASS=new THREE.Color(0x3e6f86), MUD=new THREE.Color(0x4a3438);
@@ -61,11 +65,9 @@ function height(x: number,z: number) {
   const east=x-X;
   const dunes=1.7*Math.pow(.5+.5*Math.sin(east/17+1.8*noise(east/60,z/45)),2)*rise(150,330,-east);
   const roll=1.7*hills(east/46,z/46)*(1-.6*rise(200,400,Math.abs(east)));
-  const away=Math.hypot(x-STAIR.x,z-STAIR.z), tarn=inTarn(x,z);
-  // The steps of the Sunstair, too even to be natural.
-  const stair=Math.max(0,STEPS-Math.floor(away/STEP_WIDE));
-  const calm=rolls(x,z)*rise(5,16,Math.hypot(east,z))*rise(12,24,away)*(1-rise(30,40,46-Math.hypot(x-ICE.x,z-ICE.z)))*rise(1.1,2,Math.hypot((x-TARN.x)/TARN.long,(z-TARN.z)/TARN.wide));
-  return carve(x,z,(dunes+roll)*calm*(1-tarn)*(1-inBowl(x,z))+bowl(x,z)-1.05*tarn+1.2*onStone(x,z)+stair*.85-.2*glassy(x,z)+dent(x,z));
+  const tarn=inTarn(x,z);
+  const calm=rolls(x,z)*rise(5,16,Math.hypot(east,z))*rise(3,20,toRock(x,z))*(1-rise(30,40,46-Math.hypot(x-ICE.x,z-ICE.z)))*rise(1.1,2,Math.hypot((x-TARN.x)/TARN.long,(z-TARN.z)/TARN.wide));
+  return carve(x,z,(dunes+roll)*calm*(1-tarn)*(1-inBowl(x,z))+bowl(x,z)-1.05*tarn+1.2*onStone(x,z)+stairs(x,z)-.2*glassy(x,z)+dent(x,z));
 }
 
 /** The river, a stretch at a time, for whoever looks at it. */
@@ -75,7 +77,7 @@ const STRETCHES=Array.from({length:24},(_,i)=>SPRING-12-26*i).map((east): Stand=
 const wood=(x: number,z: number)=>1-rise(34,54,Math.hypot(x-WOOD.x,z-WOOD.z)+9*noise(x/12,z/12));
 
 export const vesper: Painter={
-  height,
+  height,under:stairs,
   pictures:["bark","bark-bump","crust","crust-bump","frost","frost-bump","hide","hide-bump","litter","litter-bump","plants-cut","rock","rock-bump","sail-bump","sail-cut","sail-share","sand","sand-bump","trail","trail-bump"].map(name=>"vesper-"+name),
   ground:{
     layers:[{picture:"vesper-sand",size:3.6,deep:.8},{picture:"vesper-crust",size:3.1},{picture:"vesper-litter",size:2.3,deep:1.2},{picture:"vesper-frost",size:3.3}],
@@ -100,10 +102,9 @@ export const vesper: Painter={
   },
   // The pictures have their own colors. This is what the place does to them.
   soil(x,z,color) {
-    const east=x-X+22*noise(x/30,z/30), away=Math.hypot(x-STAIR.x,z-STAIR.z), water=inTarn(x,z), shore=bank(x,z,1.5+.6*noise(x/2,z/2)), ice=glassy(x,z);
+    const east=x-X+22*noise(x/30,z/30), water=inTarn(x,z), shore=bank(x,z,1.5+.6*noise(x/2,z/2)), ice=glassy(x,z);
     // Under the trees the ground is old leaves, gone pale.
     color.setScalar(.86+.62*wood(x,z)).lerp(WARM,rise(110,330,-east));
-    if (away<STEPS*STEP_WIDE) color.setHex(away%STEP_WIDE<.22 ? 0x6b4030 : 0xe09a70);
     if (water) color.lerp(MUD,rise(-.05,.3,water));
     if (shore) color.lerp(MUD,.86*shore);
     if (ice) color.lerp(GLASS,ice);
@@ -133,13 +134,9 @@ export const vesper: Painter={
     "ice-tree":[iceTree(1),iceTree(2)],
     seats,
     tied:stake,
-    scoreboard() {
-      const one=new THREE.Group(), pale=matte(0xe9c9a4);
-      put(one,new THREE.BoxGeometry(1.9,1.5,.28),matte(0x7d4a35),0,.9,0);
-      for (let i=0;i<70;i++) put(one,new THREE.BoxGeometry(.02,.11,.02),pale,-.8+.12*(i%14),1.12-.17*Math.floor(i/14),.15).rotation.z=.2*(speck(i,1)-.5);
-      for (const x of [-.4,.4]) put(one,new THREE.TorusGeometry(.1,.018,6,16),pale,x,1.42,.15);
-      return one;
-    },
+    scoreboard,
+    // `stair-rock.ts` draws it, all in one.
+    "stair-rock":null,
     sleepers() {
       const one=new THREE.Group();
       for (const [side,back,mark] of [[-1,0xe8cfa6,0xb98a5c],[1,0x3b4257,0x20263a]] as [number,number,number][]) {
@@ -175,8 +172,8 @@ export const vesper: Painter={
     cache,
     "lost-mitten":lostMitten,
   },
-  // Nothing grows through the mat under the chair.
-  cover:[...cover(X,wet,glassy,wood),...blooms((x,z)=>(1-rise(.03,.2,wet(x,z)))*(1-rise(.1,.6,glassy(x,z)))*(1-trodden(x,z)))].map(one=>({...one,where:(x,z,trail)=>Math.hypot(x-CHAIR.x,z-CHAIR.z)<1.3 ? 0 : one.where(x,z,trail)})),
+  // Nothing has ever grown on the Sunstair, and nothing grows through the mat under the chair.
+  cover:[...cover(X,wet,glassy,wood),...blooms((x,z)=>(1-rise(.03,.2,wet(x,z)))*(1-rise(.1,.6,glassy(x,z)))*(1-trodden(x,z)))].map(one=>({...one,where:(x,z,trail)=>toRock(x,z)<.3 || Math.hypot(x-CHAIR.x,z-CHAIR.z)<1.3 ? 0 : one.where(x,z,trail)})),
   source:breathBell,
   camp:campOf,
   fire:FIRE,
@@ -203,10 +200,10 @@ export const vesper: Painter={
 };
 
 /** The sun, for the water to have in it, and the dark line of the far shore. */
-const inTheLake=`uniform vec3 face,sunAt;uniform float strength;
+const inTheLake=`uniform vec3 face,sunAt;uniform float strength;${AURORA_BELOW}
   vec3 heavens(vec3 from,vec3 way,vec3 color){
     float near=max(0.,dot(way,sunAt)),turn=atan(way.z,way.x)*26.;
-    color=mix(color,face*1.25,strength*smoothstep(.9945,.9975,near));
+    color=mix(color+aurora(way),face*1.25,strength*smoothstep(.9945,.9975,near));
     float shore=.028+.05*soft(vec2(turn,1.))*soft(vec2(turn*3.7,5.));
     // The far shore, as pale as the haze makes it. A wave that is far away is smaller than a dot, so there one sees something between the shore and the sky.
     float blur=chop*smoothstep(4.,40.,length(from-cameraPosition));
@@ -258,7 +255,7 @@ function build(stage: Stage) {
   const land=new THREE.Group(), lost={value:0}, end=brinks(stage);
   sky.add(land);
   ranges(land,air,[{seed:31,high:21,kind:"mesas",shade:.74,gap:4.82},{seed:63,high:12,kind:"mesas",shade:.52,gap:4.82},{seed:12,high:5,kind:"hills",shade:.36}],lost);
-  const lakeLight={face:{value:disc.material.uniforms.tint!.value},sunAt:{value:new THREE.Vector3()},strength:{value:1}};
+  const lakeLight={face:{value:disc.material.uniforms.tint!.value},sunAt:{value:new THREE.Vector3()},strength:{value:1},...AURORA};
   const water=waters(group,height,lakeLight), hear=sounds(stage.sound);
   // The Listening Ice is as flat as the tarn, and holds as much sky. At night it glows a little, as all ice does there.
   const night={value:0}, iceLight={value:new THREE.Color()};
@@ -268,10 +265,13 @@ function build(stage: Stage) {
   const small=drift(stage,wood), drifting=clouds(sky,air,.34);
   // Everybody here who does something of their own.
   const alive=[chalk(stage,"chalk"),nine(stage),campLife(stage),hollow(stage),dusk(stage),windblown(stage),queue(stage),makeMeals(stage),carvings(stage),shadelings(stage),coats(stage),beetles(stage),kites(stage),dance(stage),referee(stage),knot(stage),shadowDoor(stage),caches(stage),mittens(stage),lookPast(stage,{seats:"seats"})];
+  const tower=sunstair(stage), flashes=flash(stage);
   return (now: Now)=>{
     for (const one of alive) one(now);
+    tower(now,X);
     hour.value=now.there.phase;
     const meters=sunny(now,X);
+    flashes(now,meters);
     // It is 12 meters from edge to middle and 140 away: about as wide as five of ours. It looks back at the middle, wherever the sky is.
     sunWay(meters,disc.position).multiplyScalar(139);
     disc.lookAt(sky.position);

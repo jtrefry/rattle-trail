@@ -8,6 +8,7 @@
 import * as THREE from "three";
 import { rise } from "../painter.ts";
 import type { Light, Now } from "../painter.ts";
+import { flared } from "./flash.ts";
 
 /** The sun stands a little north of west. */
 const WEST=new THREE.Vector3(-138,0,-14).normalize();
@@ -70,7 +71,7 @@ export function light(now: Now,middle: number): Light {
   // Long after the sun has gone, and when it gives no light at all, the stars take its place.
   const stars=.1*(1-rise(-215,-150,meters));
   lit.copy(LOOK.sun(meters)).multiplyScalar(strength);
-  return {
+  return flared({
     sun:stars>0 ? STARLIGHT : LOOK.sun(meters),
     strength:stars || strength,
     // Between the two there is a stretch where neither gives any, so nobody sees the shadows go.
@@ -82,7 +83,7 @@ export function light(now: Now,middle: number): Light {
     haze:[34,142],mist:.6,
     gloom:1-rise(-130,-15,meters),
     edge:{x:now.focus.x+meters,high:now.focus.y-1.6,share:rise(-150,-125,meters),sun:SUNLIT,sky:SKYLIT,given:[lit.r,lit.g,lit.b],fills:LOOK.fill(meters)},
-  };
+  },meters,now.still);
 }
 /** The colors of the sun's own face, and how many stars can be seen. */
 export const faceOf=(meters: number)=>LOOK.face(meters);

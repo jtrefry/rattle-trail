@@ -35,7 +35,7 @@ THREE.Frustum.prototype.intersectsObject=function(object) { return whole || inte
 const {getContext}=HTMLCanvasElement.prototype;
 HTMLCanvasElement.prototype.getContext=function(this: HTMLCanvasElement,kind: string,how?: object) { return getContext.call(this,kind,kind==="webgl2" ? {...how,antialias:false} : how); } as typeof getContext;
 
-const { createWorld } = await import("../../src/client/world.ts");
+const { createWorld } = await import("../../src/client/world.ts"), { setClock } = await import("../../src/client/clock.ts");
 const canvas=document.querySelector("canvas")!;
 const world=createWorld(canvas,{tone() {},rustle() {},shake() {},play() {},keep() {},hush() {},body() {}} as unknown as Parameters<typeof createWorld>[1],null);
 const BODIES=["Male_Adult_01","Female_Adult_01","Gardener_Male_01","Female_Adult_02"];
@@ -72,8 +72,10 @@ const company={
   /** Draw one moment with everything that is there, also behind the camera. What cannot be drawn is among the errors of the page. */
   whole(id: string | null,x: number,z: number) { whole=true; company.draw(id,x,z,0); whole=false; },
   /** Draw one moment as the server might tell it: what is said here about the player, and whom they see. */
-  see(own: object,seen: object) {
+  see(own: { there?: There | null; [more: string]: unknown },seen: object) {
     Object.assign(drawn,{calls:0,triangles:0});
+    // Whatever goes by the trail's own time sees the same hour in every picture, however long a test takes. Otherwise Vesper's sun may flash in one of them.
+    if (own.there) setClock(own.there.phase*(world.realm()?.year ?? 0));
     const you={...person({id:"me",x:0,z:0},0),role:"hiker",there:null,along:null,snake:null,gear:[],collected:[],strikes:{},kit:HANDS,guide:{owned:[],earned:[],clues:[],hints:{},pressure:1},...own};
     world.render({you,view:{type:"view",you,day:.4,hikers:[],snakes:[],newborns:[],gems:[],food:[],fish:[],tracks:[],dust:[],playing:{hikers:1,snakes:0},...seen}} as unknown as State);
   },

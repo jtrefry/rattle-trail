@@ -11,6 +11,7 @@ import { phone } from "../painter.ts";
 import type { Now, Painter } from "../painter.ts";
 import { grain } from "../props.ts";
 import { hour } from "./bells.ts";
+import { AURORA, AURORA_BELOW } from "./flash.ts";
 import { ALWAYS, END, half, level, middle, POOL, REACH, SPRING, SWING, TAKES, TARN, X } from "./river.ts";
 
 /** How far from the middle of the last pool the river runs into it. */
@@ -76,10 +77,11 @@ export interface Shining { face: { value: THREE.Color }; sunAt: { value: THREE.V
 function look(shining: Shining,time: { value: number }) {
   const material=new THREE.MeshStandardMaterial({color:0xffffff,roughness:.32,transparent:true,depthWrite:false,premultipliedAlpha:true});
   return rework(material,"vesper-water",shader=>{
-    Object.assign(shader.uniforms,shining,{hour,time,grain:{value:grain()}});
+    Object.assign(shader.uniforms,shining,AURORA,{hour,time,grain:{value:grain()}});
     shader.vertexShader="attribute float depth;attribute vec4 run;varying float under;varying vec4 down;varying vec3 spot;\n"+shader.vertexShader
       .replace("#include <begin_vertex>","#include <begin_vertex>\nunder=depth;down=run;spot=(modelMatrix*vec4(position,1.)).xyz;");
-    shader.fragmentShader=`uniform vec3 face,sunAt;uniform float strength,hour,time;uniform sampler2D grain;varying float under;varying vec4 down;varying vec3 spot;
+    shader.fragmentShader=`uniform vec3 face,sunAt;uniform float strength,hour,time;varying float under;varying vec4 down;varying vec3 spot;
+      ${AURORA_BELOW}
       vec3 lying;float solid,gleam;
       vec2 rnd(vec2 k){return fract(sin(vec2(dot(k,vec2(127.1,311.7)),dot(k,vec2(269.5,183.3))))*43758.5453);}
       float ripples(vec2 p){return texture2D(grain,p*.11).r*.6+texture2D(grain,p*.27+.3).r*.4;}
@@ -156,7 +158,7 @@ function look(shining: Shining,time: { value: number }) {
         {
           vec3 toward=normalize(spot-cameraPosition),way=reflect(toward,lying);
           way.y=abs(way.y);
-          vec3 color=heaven(way);
+          vec3 color=heaven(way)+aurora(way);
           color=mix(color,face*1.25,strength*smoothstep(.9945,.9975,max(0.,dot(way,sunAt))));
           // The more steeply somebody looks down, the more they see of the water itself.
           float glance=.05+.95*pow(1.-clamp(dot(-toward,lying),0.,1.),4.);

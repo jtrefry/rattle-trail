@@ -39,6 +39,7 @@ fn main() {
     let out = match what.as_deref() {
         Some("map") => map_text(&text),
         Some("worlds") => worlds_text(&text),
+        Some("ground") => ground_text(&text),
         _ => replay(&text),
     };
     let _ = io::stdout().write_all(out.as_bytes());
@@ -54,6 +55,20 @@ fn worlds_text(names: &str) -> String {
         out.push_str(&told);
         out.push('\n');
         out.push_str(&array(&(0..200i32).map(dials).collect::<Vec<_>>()));
+        out.push('\n');
+    }
+    out
+}
+
+/// Read lines of `x z`, and print how high the ground is there, for the rules
+/// that ask.
+fn ground_text(points: &str) -> String {
+    let mut out = String::new();
+    for line in points.lines() {
+        let mut parts = line.split(' ').filter_map(|part| part.parse::<f64>().ok());
+        let (Some(x), Some(z)) = (parts.next(), parts.next()) else { continue };
+        let at = pt(x, z);
+        out.push_str(&of(at).site().map_or(0.0, |site| site.ground(at)).to_string());
         out.push('\n');
     }
     out

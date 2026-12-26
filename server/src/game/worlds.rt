@@ -288,7 +288,24 @@ impl Site {
     pub fn ground(self, at: Pt) -> f64 {
         match self {
             Site::Plume => plume::ground(at),
+            Site::Vesper => vesper::stair::high(at),
             _ => 0.0,
+        }
+    }
+
+    /// What a step is worth here, beside one on level ground.
+    pub fn pace(self, at: Pt) -> f64 {
+        match self {
+            Site::Vesper => vesper::stair::pace(at),
+            _ => 1.0,
+        }
+    }
+
+    /// Whether the ground itself hides the sun from somebody here.
+    pub fn hides(self, at: Pt, now: f64) -> bool {
+        match self {
+            Site::Vesper => vesper::shade::behind_the_stair(at, now),
+            _ => false,
         }
     }
 

@@ -122,6 +122,8 @@ pub enum ToTrail {
     fly(Fly),
     /// Move the clock on. Only in practice.
     clock(MoveClock),
+    /// Stand somewhere else on the same world, with full air. Only in practice.
+    stand(StandAt),
     /// Begin a great event here, now. Only in practice.
     omen(Begin),
     /// They have read these tips.
@@ -168,6 +170,12 @@ struct MoveClock {
     /// Go to the next time that this world is this far through its year, from 0 to 1.
     world: String,
     phase: f64,
+}
+
+#[derive(Schema)]
+struct StandAt {
+    x: f64,
+    z: f64,
 }
 
 #[derive(Schema)]

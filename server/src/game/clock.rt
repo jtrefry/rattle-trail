@@ -3,11 +3,14 @@
 
 //! The practice clock. Everything that turns on a far world follows from the
 //! time alone, so a practice trail can be moved on to any moment of any
-//! world's year, to see what happens then. The live one cannot.
+//! world's year, to see what happens then. The live one cannot. And whoever
+//! builds something at the far end of a world can stand there at once.
 
 use super::out::Out;
-use super::state::Game;
-use super::worlds::named;
+use super::ground::{blocked, Role};
+use super::state::{Game, Key};
+use super::util::pt;
+use super::worlds::{named, of};
 
 impl Game {
     /// Go forward to the next time that `world` is this far through its year.
@@ -32,6 +35,21 @@ impl Game {
             self.send_view(key);
         }
     }
+
+    /// Stand somewhere else on the same world, with full air and no bites.
+    pub fn stand_at(&mut self, key: Key, x: f64, z: f64) {
+        let at = pt(x, z);
+        if !self.practice || !x.is_finite() || !z.is_finite() || blocked(at, Role::Hiker) {
+            return;
+        }
+        let Some(player) = self.player_mut(key).filter(|player| of(player.b.at).is(of(at)) && of(at).holds(at)) else { return };
+        player.b.at = at;
+        player.foot.bites = 0;
+        if let Some(trip) = player.trip.as_mut() {
+            trip.air = trip.most;
+        }
+        self.send_view(key);
+    }
 }
 
 #[cfg(test)]
@@ -47,6 +65,24 @@ mod tests {
         let data = json::from_str("{\"role\":\"hiker\",\"start\":1}").unwrap();
         game.join(1, "aa", &data, Known::default());
         game
+    }
+
+    #[test]
+    fn only_in_practice_can_anybody_stand_somewhere_else_at_once() {
+        for practice in [true, false] {
+            let mut game = trail(practice);
+            let was = game.player(1).unwrap().b.at;
+            let mut go = |x: f64, z: f64| {
+                game.message(1, &json::from_str(&format!("{{\"type\":\"stand\",\"x\":{x},\"z\":{z}}}")).unwrap());
+                game.player(1).unwrap().b.at
+            };
+            let to = pt(was.x + 9.0, was.z);
+            assert!(!blocked(to, Role::Hiker));
+            assert_eq!(go(to.x, to.z), if practice { to } else { was });
+            // Never on another world, and never outside of this one.
+            let here = go(to.x, to.z);
+            assert_eq!((go(6000.0, 0.0), go(-90_000.0, 0.0)), (here, here));
+        }
     }
 
     fn ask(game: &mut Game, world: &str, phase: f64) {

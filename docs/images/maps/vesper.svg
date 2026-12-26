@@ -14,18 +14,18 @@
 
 <path class="wl" d="M400 84C385 170 415 300 398 406"/>
 <path class="wl" d="M560 84C545 170 575 300 558 406"/>
-<path class="trail" d="M480 245C420 225 330 260 250 235S130 215 85 240"/>
+<path class="trail" d="M480 245C420 225 330 262 280 241S232 200 217 188M247 211C222 224 214 230 188 245S120 250 92 246"/>
 <path class="trail" d="M480 245C560 270 640 215 720 245S850 265 900 235"/>
-<path class="trail" d="M480 245C470 190 440 160 425 135M480 245C500 310 470 340 455 365M660 236L650 135M730 247L745 350M250 235L225 140M300 246L290 350"/>
+<path class="trail" d="M480 245C470 190 440 160 425 135M480 245C500 310 470 340 455 365M660 236L650 135M730 247L745 350M184 247C178 275 178 300 170 335"/>
 <path class="wl" d="M860 330C790 345 720 300 640 318S500 310 430 318S350 312 322 318"/>
 <circle class="dot" cx="480" cy="245" r="12"/><text class="num" x="480" y="249.5" text-anchor="middle">1</text>
 <text class="lab" x="480" y="274" text-anchor="middle">Base Camp</text>
 <circle class="dot" cx="425" cy="133" r="12"/><text class="num" x="425" y="137.5" text-anchor="middle">2</text>
 <text class="lab" x="443" y="138" text-anchor="start">Sail Wood</text>
-<circle class="dot" cx="225" cy="138" r="12"/><text class="num" x="225" y="142.5" text-anchor="middle">3</text>
-<text class="lab" x="243" y="143" text-anchor="start">Sunstair</text>
-<circle class="dot" cx="290" cy="352" r="12"/><text class="num" x="290" y="356.5" text-anchor="middle">4</text>
-<text class="lab" x="308" y="357" text-anchor="start">Glass Flats</text>
+<circle class="dot" cx="207" cy="177" r="12"/><text class="num" x="207" y="181.5" text-anchor="middle">3</text>
+<text class="lab" x="207" y="156" text-anchor="middle">Sunstair</text>
+<circle class="dot" cx="166" cy="352" r="12"/><text class="num" x="166" y="356.5" text-anchor="middle">4</text>
+<text class="lab" x="184" y="357" text-anchor="start">Glass Flats</text>
 <circle class="dot" cx="85" cy="240" r="12"/><text class="num" x="85" y="244.5" text-anchor="middle">5</text>
 <text class="lab" x="85" y="269" text-anchor="middle">Furnace Gate</text>
 <circle class="dot" cx="322" cy="318" r="12"/><text class="num" x="322" y="322.5" text-anchor="middle">6</text>

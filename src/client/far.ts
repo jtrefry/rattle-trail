@@ -255,6 +255,8 @@ function buildWorld(realm: Realm,painter: Painter,lights: Lights,sound: Sound,st
   for (const {kind,at} of land.things) stands.set(kind,[...stands.get(kind) ?? [],...at]);
   const crowds=[...stands].flatMap(([kind,at])=>{
     const models=painter.models[kind];
+    // What `build` draws is no business of this.
+    if (models===null) return [];
     if (!models) { console.warn("Nothing draws "+kind); return []; }
     const all=Array.isArray(models) ? models : [models];
     return all.map((model,which)=>crowd(kind,at.filter(([x,z])=>lookAt(all.length,x,z)===which),model,things));

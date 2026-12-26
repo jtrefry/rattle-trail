@@ -296,7 +296,7 @@ impl Land {
     fn toll(&self, site: Site, world: &World, at: Pt, kit: Kit, open: bool) -> f64 {
         let mut worst = 0.0f64;
         for part in parts(at) {
-            let pace = if near_line(world.trails, part.x, part.z, TRAIL_WIDTH) { ON_TRAIL } else { OFF_TRAIL };
+            let pace = if near_line(world.trails, part.x, part.z, TRAIL_WIDTH) { ON_TRAIL } else { OFF_TRAIL } / site.pace(part).max(0.1);
             let opens = if open { site.opens(part, 0.0) } else { None };
             worst = worst.max(match kit.feels(opens.map_or_else(|| site.air(part, None), |(air, _)| air)) {
                 Air::Shut => return f64::INFINITY,

@@ -196,7 +196,7 @@ The valley's [rewards](rewards.md) are rebuilt before any of this opens, but the
 ## Decided
 
 - **Pacers wander** ten meters to each side of their way. So they pass every bell at four meters or more, and where the light turns back they go round in a curve. Before, one walked through a bell, and both stopped dead at each end.
-- **Shade lies where its shadow is painted.** The sun stands low here, so a sail tree throws its shade far behind it, always away from the red sun, and longer the nearer you are to the night. It counts for the heat and for a flare, and so does that of a red rock, a ledge and a Pacer.
+- **Shade lies where its shadow is painted.** The sun stands low here, so a sail tree throws its shade far behind it, always away from the red sun, and longer the nearer you are to the night. It counts for the heat and for a flare, and so does that of a red rock, a ledge, a Pacer and the whole tower of the Sunstair.
 - **The red rock for the rope stands at 255 meters west,** and not nearer. Pacers walk everywhere east of 240 meters, and one of them went straight through the rock.
 
 The open questions are answered in [the finish line](finish-line.md#questions-that-were-open-now-settled).
@@ -204,6 +204,11 @@ The open questions are answered in [the finish line](finish-line.md#questions-th
 These were settled while the west was built:
 
 - **When the flare comes.** The white begins when the light is 9% and 80% through its swing. So one wait is seven minutes and the other nearly eighteen: a temper, and not a clock. The first is over just before the light has gone as far east as it goes, so it never covers the end of the story, and whoever climbs the Sunstair for that may have it as well. The second comes when nearly all of the Band is dark, and has the whole sky to itself. `flare(now)` in `vesper/flare.rt` is one number for all of it, and `vesper/flare.ts` has the same one for the page.
+- **What the Sunstair is.** A tower of red rock, 27 meters to the top step and 35 to its highest corner, with a stair cut into it: ninety steps, all exactly alike, and after each ten a great flat one. The great ones are deeper the higher they are. So the rock hides the sun at the bottom, and from the third one on there is more of it with each. It is the one place in the world where somebody's height counts, so the server knows its shape too (`vesper/stair.rt`, `vesper/stair.ts`), and a test holds the two together.
+- **Where the Sunstair stands.** 16 meters farther north than the first plan had it. From the camp the largest sail tree at the lake stood exactly in front of it. Now it stands beside that tree, in front of the edge of the sun.
+- **Seen from the camp, through the haze.** The camera sees 142 meters, and the tower is 420 away. So whatever people steer by looms (`vesper/looming.ts`): from 104 meters on it is drawn nearer than it is, and as much smaller, which looks the same to the last dot.
+- **It is slow to climb.** A step up takes about twice as long as one on flat ground, and the way home on the air bar knows that.
+- **The marks are on the closed side.** One side of the stair is open, where the sun comes in, and the other is a wall. All of that wall is full of marks, as high as a snake can reach from the next step, and at the seventh great step is the scoreboard that they belong to.
 
 These were settled while the secrets were built:
 

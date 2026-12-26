@@ -9,7 +9,9 @@
 //! when the next one comes, and nobody has to be told. The page has the same
 //! number in `src/client/worlds/vesper/flare.ts`.
 
-use super::{turns, SWING};
+use super::{shade, turns, SWING, WORLD};
+use crate::game::state::Game;
+use crate::game::worlds::of;
 
 /// Where the light is in its swing when the white begins. The gaps are uneven,
 /// or it would be a clock and not a temper. The first is over just before the
@@ -52,6 +54,46 @@ pub fn last_color(now: f64) -> f64 {
         (part - part.floor()) * SWING
     };
     now - FLASHES.iter().map(ago).fold(f64::INFINITY, f64::min)
+}
+
+/// From when to when it burns. The light needs a moment to come up, and news of
+/// where somebody stands takes a moment too, so nobody is burned by a step
+/// that they have already taken.
+const BURNS: (f64, f64) = (1.0, 5.4);
+
+/// While it is white, whoever stands in no shade is burned. Nobody is in their
+/// first trip: they are told in time, and [`shade::marks`] shows them where to
+/// go. All others have the kites and the Pacers to tell them, and no words.
+pub fn tend(game: &mut Game) -> bool {
+    let since = flare(game.now);
+    if !(-SIGNS..WHITE).contains(&since) {
+        // Soon it matters who stands where.
+        return since > -SIGNS - 6.0 && since < 0.0;
+    }
+    let flash = game.now - since * 1000.0;
+    if (flash - game.kept.vesper.flashed).abs() > 60_000.0 {
+        game.kept.vesper.flashed = flash;
+        for key in shade::beginners(game) {
+            game.notice(key, "The animals know something. The sun is about to flash white, so get into the shade that shines, and wait there");
+        }
+    }
+    if (BURNS.0..BURNS.1).contains(&since) {
+        game.flare(&WORLD);
+    }
+    if since >= BURNS.0 && game.kept.vesper.flashed == flash {
+        // Said once, so the next one is not the same number.
+        game.kept.vesper.flashed = flash + 1.0;
+        for key in shade::beginners(game) {
+            let hidden = game.shade_over(key).is_some() || game.player(key).map_or(false, |player| of(player.b.at).haven(player.b.at));
+            let says = if hidden {
+                "Well hidden. Now look up"
+            } else {
+                "That would have burned your eyes. It lets you off, because you are new. Next time, any shade will do"
+            };
+            game.notice(key, says);
+        }
+    }
+    true
 }
 
 #[cfg(test)]

@@ -42,7 +42,7 @@ export interface Painter {
   /** Which way the wind blows, east and south, and how hard: 1 is a fresh wind. See `wind.ts`. */
   wind?: readonly [east: number, south: number];
   /** A model for each kind of thing, or a few of them to choose from. They stand on the ground at y = 0. */
-  models: Record<string, Model | Model[]>;
+  models: Record<string, Model | Model[] | null>;
   /** What each of its ledges is made of, by the server's name for it. See `ledge.ts`. */
   ledges?: Record<string, LedgeLook>;
   /** What grows on the ground between them. */

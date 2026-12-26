@@ -122,7 +122,7 @@ static MINES: [Other; 33] = [
     ("star-grotto", "The star grotto", "The stars are crystals. There are more of them than you would think, and nobody has named one."),
 ];
 
-static VESPER: [Other; 37] = [
+static VESPER: [Other; 38] = [
     ("carvings", "A flat rock", "There is frost all over it, and something under the frost. It is not in the mood to be read."),
     ("lake", "A lake, half frozen", "Half of it is always thawing, and the other half is always freezing. Neither has ever won."),
     ("lake-ice", "A lake, for walking on", "It was water a minute ago, and it will be again. In between, there is a bell out there."),
@@ -137,6 +137,7 @@ static VESPER: [Other; 37] = [
     ("ice", "Old ice", "It has been here since the last sunrise. There has not been one."),
     ("seats", "Hollows in the ground", "Round, in rows, and all facing the sun. Go and look."),
     ("tied", "Something in a knot", "Two things that do not belong together, tied very carefully."),
+    ("stair-rock", "The rock of the Sunstair", "It was all one piece. It still is, with a stair in it, and nobody has owned up to that."),
     ("scoreboard", "Scratches on a rock", "A great many of them. Somebody has been counting."),
     ("sleepers", "Two snakes, asleep", "One pale and one dark. Walk softly."),
     ("board", "The board", "What the Outfitter needs today, in chalk. It is always today here."),

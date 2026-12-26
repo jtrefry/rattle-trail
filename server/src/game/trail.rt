@@ -1126,6 +1126,7 @@ impl Game {
             "tie" => self.tie_on(key, str_in(data, "whom")),
             "play" => self.play_with(key, str_in(data, "what"), num_in(data, "value")),
             "clock" if practice => self.set_clock(str_in(data, "world"), num_in(data, "phase")),
+            "stand" if practice => self.stand_at(key, num_in(data, "x"), num_in(data, "z")),
             "omen" if practice => self.try_omen(key, str_in(data, "kind")),
             "act" => self.act_on(key, str_in(data, "id")),
             "treat" => self.treat(key, str_in(data, "what"), str_in(data, "whom")),
@@ -1197,6 +1198,7 @@ impl Game {
             }
         }
         let sail = self.player(key).map_or(1.0, |player| self.sails(player, from, to));
+        let pace = pace * world.site().map_or(1.0, |site| site.pace(from));
         let Some(player) = self.player_mut(key) else { return };
         player.active.get_or_insert(from);
         let indoors = cabin_zone(from).is_some();

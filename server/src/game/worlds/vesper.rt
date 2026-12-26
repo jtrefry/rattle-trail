@@ -22,7 +22,9 @@ pub mod pacers;
 pub mod pages;
 pub mod queue;
 pub mod river;
+pub mod shade;
 pub mod shadow;
+pub mod stair;
 
 use super::{near_line, Act, Air, Area, Creature, Den, Door, Far, Mark, Mulberry, Place, Ring, Site, Walls, World};
 use crate::game::goods::{find, Place as Where, Set};
@@ -51,7 +53,8 @@ const fn at(x: f64, z: f64) -> Pt {
     Pt { x: X + x, z }
 }
 
-const STAIR: Pt = at(-420.0, -50.0);
+const FLATS: Pt = at(-470.0, 110.0);
+const GATE: Pt = at(-590.0, 0.0);
 const HOLLOW: Pt = at(70.0, -110.0);
 const ICE: Pt = at(420.0, 60.0);
 const WOOD: Pt = at(-95.0, 45.0);
@@ -106,7 +109,9 @@ pub static WORLD: World = World {
             Place { id: "sail-wood", name: "Sail Wood", at: WOOD, range: 42.0 },
             Place { id: "bell-hollow", name: "Bell Hollow", at: HOLLOW, range: 26.0 },
             Place { id: "rivers-end", name: "Where the River Ends", at: at(river::END, river::POOL_SOUTH), range: 25.0 },
-            Place { id: "sunstair", name: "The Sunstair", at: STAIR, range: 18.0 },
+            Place { id: "sunstair", name: "The Sunstair", at: stair::MIDDLE, range: 30.0 },
+            Place { id: "glass-flats", name: "The Glass Flats", at: FLATS, range: 45.0 },
+            Place { id: "furnace-gate", name: "The Furnace Gate", at: GATE, range: 25.0 },
             Place { id: "listening-ice", name: "The Listening Ice", at: ICE, range: 44.0 },
             Place { id: "long-dark", name: "The Long Dark", at: at(540.0, 60.0), range: 30.0 },
         ],
@@ -163,9 +168,15 @@ pub static WORLD: World = World {
     }),
 };
 
-/// One long trail from the light to the dark, and three ways off it.
-static TRAILS: [(f64, f64, f64, f64); 10] = [
-    (X - 420.0, -36.0, X - 300.0, -4.0),
+/// One long trail from the light to the dark, and the ways off it. In the far
+/// west it goes up to the first step of the Sunstair. A way past that ends at
+/// the Furnace Gate, straight at the sun, and another at the Glass Flats.
+static TRAILS: [(f64, f64, f64, f64); 14] = [
+    (X - 396.0, -61.0, X - 300.0, -4.0),
+    (X - 400.0, -14.0, X - 352.0, -34.6),
+    (X - 470.0, 12.0, X - 400.0, -14.0),
+    (X - 578.0, 1.2, X - 470.0, 12.0),
+    (X - 440.0, 0.8, X - 455.0, 72.0),
     (X - 300.0, -4.0, X - 180.0, 10.0),
     (X - 180.0, 10.0, X - 60.0, 4.0),
     (X - 60.0, 4.0, X + 60.0, 2.0),
@@ -281,7 +292,7 @@ static MOMENTS: [Moment; 37] = [
         when: &[When::Hiker],
         says: "A scoreboard, scratched by something with no hands. SET: 0. NOT YET: 0. Below that are thousands of small marks, one for each evening. There has only been one evening.",
         hint: "High on the Sunstair, somebody has been keeping score.",
-        ..moment("scoreboard", Kind::Story, at(-416.0, -47.0))
+        ..moment("scoreboard", Kind::Story, stair::SCORE)
     },
     Moment {
         act: "Keep quiet, and look",
@@ -312,7 +323,7 @@ static MOMENTS: [Moment; 37] = [
     },
     Moment {
         act: "Watch",
-        range: 9.0,
+        range: 6.0,
         hold: 15.0,
         when: &[When::After("scoreboard"), When::After("deckchair"), When::Dial(0, 214.0, 241.0)],
         says: "The light goes as far east as it ever will, and from up here the sun comes all the way up. A whistle blows. On both sides, all at once, thousands of rattlesnakes start to argue about whether that counts. Then somebody laughs, and it is over. They both lost. They go home together, slowly, still explaining.",
@@ -320,7 +331,7 @@ static MOMENTS: [Moment; 37] = [
         hint: "Be at the top of the Sunstair when the light has gone as far east as it goes. The sun will do the rest.",
         gives: Gives::Find("firststar"),
         scene: 75.0,
-        ..moment("sunrise", Kind::Ending, STAIR)
+        ..moment("sunrise", Kind::Ending, stair::TOP)
     },
     // Secrets.
     Moment {
@@ -611,7 +622,7 @@ pub fn things() -> Vec<Thing> {
     let mut out = vec![
         thing("seats", at(-52.0, 32.0), 0.0),
         thing("tied", at(196.0, -15.0), 0.4),
-        thing("scoreboard", at(-416.0, -49.0), 0.0),
+        Thing { turn: stair::FACES, ..thing("scoreboard", stair::BOARD, 0.0) },
         thing("sleepers", at(8.0, 93.0), 0.0),
         thing("deckchair", CHAIR, 0.0),
         Thing { turn: 2.4, ..thing("board", BOARD, 0.5) },
@@ -636,6 +647,7 @@ pub fn things() -> Vec<Thing> {
     out.extend(caches::CACHES.iter().map(|at| Thing { turn: caches::faces(*at), ..thing("cache", *at, 0.5) }));
     out.extend(mittens::things());
     out.extend(pacers::meals().map(|at| thing("supper", at, 0.0)));
+    out.extend(stair::walls().map(|(at, wide)| thing("stair-rock", at, wide)));
     let (keep, roads) = (keep(), roads(Site::Vesper, &WORLD));
     out.extend(wall(&keep).into_iter().filter(|thing| !in_the_way(&roads, thing)));
     out.extend(queue::dippers());
@@ -702,7 +714,8 @@ fn wall(keep: &[Pt]) -> Vec<Thing> {
 
 /// Where nothing may grow: every place somebody has to stand.
 fn keep() -> Vec<Pt> {
-    let mut out = vec![CAMP, at(0.0, -6.0), at(540.0, 60.0), at(-95.5, 52.0), at(-420.0, -50.0), at(-416.0, -47.0)];
+    let mut out = vec![CAMP, at(0.0, -6.0), at(540.0, 60.0), at(-95.5, 52.0)];
+    out.extend(stair::clear());
     out.extend(BELLS);
     out.extend(mittens::way());
     out.extend(pacers::meals());
@@ -726,15 +739,18 @@ pub struct Kept {
     pub shadow: shadow::Kept,
     pub caches: caches::Kept,
     pub kites: kites::Dance,
+    /// When the sun last flashed, for those who had to be told.
+    pub flashed: f64,
 }
 
 pub fn tend(game: &mut Game) -> bool {
     // All of them, every time.
-    nine::tend(game) | shadow::tend(game) | friends::tend(game) | kites::tend(game) | queue::tend(game)
+    nine::tend(game) | flare::tend(game) | shadow::tend(game) | friends::tend(game) | kites::tend(game) | queue::tend(game)
 }
 
 pub fn marks(game: &Game, key: Key) -> Vec<Mark> {
     let mut marks = nine::marks(game, key);
+    marks.extend(shade::marks(game, key));
     marks.extend(shadow::marks(game));
     marks.extend(caches::marks(game, key));
     marks.extend(friends::marks(game, key));

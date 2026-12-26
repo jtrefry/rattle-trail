@@ -65,7 +65,7 @@ fn spare(player: &Player) -> f64 {
 /// How far apart two hikers are. Whoever is up on a ledge is not beside
 /// somebody at the foot of it.
 fn apart(one: &Player, other: &Player, now: f64) -> f64 {
-    dist(one.b.at, other.b.at).hypot(one.b.up(now) - other.b.up(now))
+    dist(one.b.at, other.b.at).hypot(one.b.high(now) - other.b.high(now))
 }
 
 /// How much air would go from one to the other.

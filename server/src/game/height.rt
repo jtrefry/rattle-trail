@@ -8,6 +8,7 @@
 
 use super::state::{Body, Player};
 use super::util::clamp;
+use super::worlds::of;
 
 /// How long a jump lasts where gravity is 1, in milliseconds.
 pub const JUMP_MS: f64 = 700.0;
@@ -81,9 +82,14 @@ impl Body {
         self.lift.up(now)
     }
 
+    /// Meters above where the ground of this world would be, if it were flat.
+    pub fn high(&self, now: f64) -> f64 {
+        of(self.at).site().map_or(0.0, |site| site.ground(self.at)) + self.up(now)
+    }
+
     /// Whether something at this height could touch somebody at that one.
     pub fn level_with(&self, other: &Body, now: f64) -> bool {
-        (self.up(now) - other.up(now)).abs() <= OUT_OF_REACH
+        (self.high(now) - other.high(now)).abs() <= OUT_OF_REACH
     }
 
     /// Go from this height to another in `seconds`.

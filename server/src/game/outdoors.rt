@@ -143,6 +143,7 @@ impl World {
         creature
             .map(|(_, one)| one.id)
             .or(ledge.map(|_| "ledge"))
+            .or_else(|| Some("rock").filter(|_| site.hides(at, now)))
             .or_else(|| site.land().things.iter().find(|thing| falls(thing.kind, thing.at, thing.size)).map(|thing| thing.kind))
     }
 
