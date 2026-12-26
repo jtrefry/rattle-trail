@@ -1220,7 +1220,8 @@ function applyView(data: View) {
     if (you.flight && !previous?.flight && flights++<2 && matchMedia("(pointer:coarse)").matches) notice("Lean with the round control, and pull it back to slow down. You land where your shadow is");
   }
   den.watch(you);
-  first.watch(you,data);
+  // Nobody learns anything of a screen with nothing on it.
+  if (world?.seen(you)) first.watch(you,data);
   talk.watch(you,data.hikers);
   moves(you);
   if (previous?.id===you.id && previous.there?.id!==you.there?.id) {
@@ -1878,7 +1879,7 @@ function onItsWay(you: You) {
   const late=coming && now-comingSince>SOON;
   play.classList.toggle("coming",late);
   $("coming").hidden=!late || line.quiet();
-  if (late) setText($("coming-safe"),you.along ? "It is a large one. You go along with your company meanwhile, and breathe as you go." : !you.held && now-comingSince>LATE ? "It is a large one, and it is late. Your air runs again. If nothing comes, load the page again: you stand where you stood." : "It is a large one. Nothing happens to you until it is here.");
+  if (late) setText($("coming-safe"),you.along ? "It is a large one. You go along with your company meanwhile, and breathe as you go." : !you.held && now-comingSince>LATE ? "It is a large one, and it is late. "+(you.there ? "Your air runs again. " : "")+"If nothing comes, load the page again: you stand where you stood." : "It is a large one. Nothing happens to you until it is here.");
   const empty=coming && !world!.built(you);
   if (empty) world!.enter(you);
   return empty;

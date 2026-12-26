@@ -107,8 +107,10 @@ export function setupLegend({audio,book,atlas,turns,first,playing,waits,packed}:
     });
   }
 
+  /** True for so long, in milliseconds. A card at the side has said it already, so later nobody needs to hear it. */
+  const fresh=(ms: number)=>{ const until=performance.now()+ms; return ()=>performance.now()<until; };
   /** Something bigger, for the middle of the screen, when there is time for it. */
-  function moment(kind: string,small: string,title: string,detail: string,still?: () => boolean,world?: string,told?: () => void) {
+  function moment(kind: string,small: string,title: string,detail: string,{still,world,told,soon=Boolean(told)}: {still?: () => boolean; world?: string; told?: () => void; soon?: boolean}={}) {
     turns.say({
       draw() {
         told?.();
@@ -121,8 +123,8 @@ export function setupLegend({audio,book,atlas,turns,first,playing,waits,packed}:
       ms:Math.max(4500,1800+55*(small.length+title.length+detail.length)),
       still,
       world,
-      // Whatever has somebody to tell of it goes on right now, so it does not wait for a calm moment.
-      soon:Boolean(told),
+      // What goes on right now does not wait for a calm moment.
+      soon,
     });
   }
 
@@ -154,17 +156,17 @@ export function setupLegend({audio,book,atlas,turns,first,playing,waits,packed}:
       const {home}=message, alone="No room, so it went home by itself";
       if (home) { earned.xp+=home.xp; earned.amber+=home.amber; }
       toast("rarity-"+message.rarity,message.name,(message.new ? "New · " : "")+RARITY[message.rarity]+(home ? " · "+alone+" · "+worth(home) : message.full ? " · Pack full" : ""),message.id);
-      if (message.rarity>=3) moment("rarity-"+message.rarity,RARITY[message.rarity]+" find",message.name,home ? alone : "Get it somewhere safe");
+      if (message.rarity>=3) moment("rarity-"+message.rarity,RARITY[message.rarity]+" find",message.name,home ? alone : "Get it somewhere safe",{soon:true,still:fresh(30000)});
       return true;
     }
     case "bank": {
       earned.xp+=message.xp; earned.amber+=message.amber;
-      const fresh=message.finds.filter(find=>find.new).length;
+      const many=message.finds.filter(find=>find.new).length;
       if (message.lost) audio.lost(); else audio.banked(message.finds.length);
       moment(message.lost ? "lost" : "banked",message.why,
         message.lost ? message.lost+(message.lost===1 ? " find lost" : " finds lost") : message.finds.length+(message.finds.length===1 ? " find banked" : " finds banked"),
         (message.lost ? message.finds.length===1 ? "The best one is safe · " : "The best "+message.finds.length+" are safe · " : "")+
-        (message.nerve>1 ? "Nerve ×"+message.nerve.toFixed(2)+" · " : "")+worth(message)+(fresh ? " · "+fresh+" new" : ""));
+        (message.nerve>1 ? "Nerve ×"+message.nerve.toFixed(2)+" · " : "")+worth(message)+(many ? " · "+many+" new" : ""),{soon:true});
       return true;
     }
     case "contract":
@@ -212,7 +214,7 @@ export function setupLegend({audio,book,atlas,turns,first,playing,waits,packed}:
     case "omen": {
       audio.omen();
       const mine=++event;
-      moment("omen","Great event",message.name,message.text,()=>mine===event,message.world,()=>{ told=mine; });
+      moment("omen","Great event",message.name,message.text,{still:()=>mine===event,world:message.world,told:()=>{ told=mine; }});
       return true;
     }
     case "omenOver":

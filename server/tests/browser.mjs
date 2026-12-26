@@ -44,9 +44,9 @@ export async function stop() {
   catch (error) { console.warn("left "+folder+": "+error.code); }
 }
 
-export async function until(what,check) {
+export async function until(what,check,seconds=90) {
   // A busy computer answers late, and that is not a fault.
-  for (const end=Date.now()+90000;Date.now()<end;) {
+  for (const end=Date.now()+1000*seconds;Date.now()<end;) {
     const value=await Promise.resolve().then(check).catch(()=>{});
     if (value) return value;
     await new Promise(resolve=>setTimeout(resolve,125));
@@ -116,6 +116,9 @@ export async function open(url,{pictures,first,minutes=4}={}) {
       await until("the trail",()=>run(`(()=>{ const $=id=>document.getElementById(id);
         if ($("play").getClientRects().length) return true;
         if (!$("gate-error").hidden && !$("start").disabled) $("start").click(); })()`));
+      // Nothing happens to anybody until they can see where they are. The page says that it waits only after a moment, so look twice.
+      const sees=()=>run(`!document.getElementById("play").classList.contains("coming") && document.getElementById("trail").style.visibility!=="hidden"`);
+      await until("the world",async()=>{ if (!await sees()) return false; await new Promise(resolve=>setTimeout(resolve,1500)); return sees(); },300);
     },
     async hold(key,what,check) {
       // A key that is held repeats, so a page that had to join again hears it too.

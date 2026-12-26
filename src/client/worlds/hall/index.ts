@@ -15,6 +15,7 @@ import { limb, lump, matte, put, swarm, weld } from "../props.ts";
 import { ASKS, drawScreen, drawSlot, HIGH, KINDS, oddRacks, paper, rackLights, rackLook, rackShape, shelfSnake, SLOT_HIGH, stickNotes, takes, TANGLED } from "./racks.ts";
 import { playing } from "../scene.ts";
 import { picture } from "../ink.ts";
+import { lookPast } from "../still.ts";
 import { makeLaps, roundOf, STANDS, WARMER } from "./laps.ts";
 import { hearRobot, LINES, robot } from "./robot.ts";
 import { rackServer, SIZE } from "./server.ts";
@@ -315,6 +316,7 @@ function build(stage: Stage) {
   group.add(last.object);
   const inside=(share: number,at: THREE.Vector3)=>at.set(slotX,SLOT_HIGH,slotZ-SIZE.long+.012+.42*(1-share));
 
+  const look=lookPast(stage,{rack:"trail-rack",maker:"trail-rack",measure:"measure-rack"});
   const heard=waking(sound), seen=watching(stage,{x:slotX,z:slotZ},{x:snakeX,z:snakeZ});
   // Whoever stands there while it speaks to them turns to it, once for each line.
   const robotAt=realm.things.find(one=>one.kind==="robot")!.at[0]!, stood=new THREE.Vector3();
@@ -345,6 +347,7 @@ function build(stage: Stage) {
 
     stickNotes(there.known);
     turnToRobot(now);
+    look(now);
     // While you push, it is still in your hands. It is the rack's from the click on.
     const ending=playing(now,"slot"), done=now.you.chance?.id==="slot" ? now.you.chance.done ?? 0 : 0;
     bedNear=focus.x;
