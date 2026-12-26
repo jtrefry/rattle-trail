@@ -4,7 +4,7 @@
 //! The trail's own saved state: the world, totals, and practice records.
 //!
 //! Everything read stays in memory. A write goes to memory at once and to
-//! disk from [`Store::flush`], which the server calls outside the game lock.
+//! disk from [`write_batch`], which the server calls outside the game lock.
 
 use std::fs::{self, File};
 use std::io::{self, Write};
@@ -15,6 +15,8 @@ use json::{FromJson, ToJson, Value};
 
 /// Changed records, to write in order.
 pub type Batch = Vec<(String, String)>;
+/// A batch that is being written. It is there only after a crash.
+const UNFINISHED: &str = "unfinished.json";
 
 pub struct Store {
     dir: Option<PathBuf>,
@@ -23,6 +25,9 @@ pub struct Store {
     /// Records on disk that could not be read. They are never written over,
     /// so whatever they hold is still there to repair.
     broken: Dict<String, ()>,
+    /// Rows of a list that this server cannot read, such as those of a newer
+    /// one. They are written back as they were.
+    unread: Dict<String, Vec<Value>>,
 }
 
 /// Keys hold accounts and ids. Anything else in a file name is an error.
@@ -34,10 +39,17 @@ fn file_name(key: &str) -> Option<String> {
     Some(format!("{}.json", key.replace(':', ".")))
 }
 
+/// Fields of a record that are not in `known`, such as a newer server's. Write
+/// them back as they were.
+pub fn strange(record: &Value, known: &[&str]) -> Vec<(String, Value)> {
+    let Value::Object(fields) = record else { return Vec::new() };
+    fields.iter().filter(|(name, _)| !known.contains(&name.as_str())).map(|(name, value)| (name.clone(), value.clone())).collect()
+}
+
 impl Store {
     /// A store that forgets everything, for tests.
     pub fn memory() -> Store {
-        Store { dir: None, cache: Dict::new(), changed: Dict::new(), broken: Dict::new() }
+        Store { dir: None, cache: Dict::new(), changed: Dict::new(), broken: Dict::new(), unread: Dict::new() }
     }
 
     /// Whether anything outlives the program.
@@ -47,7 +59,8 @@ impl Store {
 
     pub fn open(dir: PathBuf) -> io::Result<Store> {
         fs::create_dir_all(&dir)?;
-        Ok(Store { dir: Some(dir), cache: Dict::new(), changed: Dict::new(), broken: Dict::new() })
+        finish_batch(&dir)?;
+        Ok(Store { dir: Some(dir), ..Store::memory() })
     }
 
     fn load(&mut self, key: &str) -> Option<Value> {
@@ -71,23 +84,57 @@ impl Store {
         }
     }
 
-    pub fn get<T: FromJson>(&mut self, key: &str) -> Option<T> {
+    fn held(&mut self, key: &str) -> Option<&Value> {
         if !self.cache.contains_key(key) {
             let loaded = self.load(key);
             self.cache.insert(key.to_owned(), loaded);
         }
-        let value = self.cache.get(key)?.as_ref()?;
+        self.cache.get(key)?.as_ref()
+    }
+
+    /// The record at `key`. One of another shape, such as a newer server's, is
+    /// put aside under a name of its own before anything takes its place.
+    pub fn get<T: FromJson>(&mut self, key: &str) -> Option<T> {
+        let value = self.held(key)?;
         match json::from_value(value) {
             Ok(value) => Some(value),
             Err(error) => {
                 log(&format!("store: {key} at {}: {}", error.path(), error.message()));
+                let value = value.clone();
+                self.put(&format!("aside:{key}"), &value);
                 None
             }
         }
     }
 
+    /// The list at `key`. A row that cannot be read is no reason to lose the
+    /// others, or that row.
+    pub fn list<T: FromJson>(&mut self, key: &str) -> Vec<T> {
+        let Some(Value::Array(rows)) = self.held(key) else { return Vec::new() };
+        let (mut read, mut unread) = (Vec::new(), Vec::new());
+        for row in rows {
+            match json::from_value(row) {
+                Ok(row) => read.push(row),
+                Err(_) => unread.push(row.clone()),
+            }
+        }
+        self.unread.insert(key.to_owned(), unread);
+        read
+    }
+
+    /// Save a list that was read with [`Store::list`].
+    pub fn put_list<T: ToJson>(&mut self, key: &str, list: &[T]) {
+        let mut rows = self.unread.get(key).cloned().unwrap_or_default();
+        rows.extend(list.iter().map(json::to_value));
+        self.put(key, &Value::Array(rows));
+    }
+
     pub fn put<T: ToJson>(&mut self, key: &str, value: &T) {
-        self.cache.insert(key.to_owned(), Some(json::to_value(value)));
+        let value = json::to_value(value);
+        if self.held(key) == Some(&value) {
+            return;
+        }
+        self.cache.insert(key.to_owned(), Some(value));
         self.changed.insert(key.to_owned(), ());
     }
 
@@ -122,21 +169,53 @@ impl Store {
     }
 }
 
-/// Write `batch` under `dir`. Each file is replaced whole, so a crash leaves
-/// the old record or the new one.
+/// Replace a file whole, so a crash leaves the old one or the new one.
+fn write_whole(dir: &PathBuf, name: &str, text: &str) -> io::Result<()> {
+    let part = dir.join(format!("{name}.part"));
+    let mut file = File::create(&part)?;
+    file.write_all(text.as_bytes())?;
+    file.sync_all()?;
+    fs::rename(&part, dir.join(name))
+}
+
+/// Write `batch` under `dir`, all of it or nothing. A find on its way from a
+/// pack to a journal is in two records, and a crash between them must neither
+/// lose it nor make two of it. So the whole batch is on disk first, and
+/// [`Store::open`] finishes what a crash has cut short.
 pub fn write_batch(dir: &PathBuf, batch: &Batch) -> io::Result<()> {
-    for (key, text) in batch {
-        let Some(name) = file_name(key) else {
-            log(&format!("store: refused key {key}"));
-            continue;
-        };
-        let part = dir.join(format!("{name}.part"));
-        let mut file = File::create(&part)?;
-        file.write_all(text.as_bytes())?;
-        file.sync_all()?;
-        fs::rename(&part, dir.join(name))?;
+    let whole = batch.len() > 1;
+    if whole {
+        write_whole(dir, UNFINISHED, &super::out::text_of(&json::to_value(batch)))?;
     }
-    Ok(())
+    for (key, text) in batch {
+        match file_name(key) {
+            Some(name) => write_whole(dir, &name, text)?,
+            None => log(&format!("store: refused key {key}")),
+        }
+    }
+    if whole { fs::remove_file(dir.join(UNFINISHED)) } else { Ok(()) }
+}
+
+/// Write what is left of a batch that a crash cut short.
+fn finish_batch(dir: &PathBuf) -> io::Result<()> {
+    let path = dir.join(UNFINISHED);
+    let Ok(text) = fs::read_to_string(&path) else { return Ok(()) };
+    let begun = fs::metadata(&path)?.modified()?;
+    let Some(batch) = json::from_str(&text).ok().and_then(|value| json::from_value::<Batch>(&value).ok()) else {
+        log("store: the unfinished batch is not JSON, so it stays where it is");
+        return Ok(());
+    };
+    for (key, text) in &batch {
+        let Some(name) = file_name(key) else { continue };
+        // A younger file is from this batch, or from a server that came after
+        // it and knew nothing of it.
+        let younger = fs::metadata(dir.join(&name)).and_then(|file| file.modified()).map_or(false, |when| when > begun);
+        if !younger {
+            write_whole(dir, &name, text)?;
+        }
+    }
+    log(&format!("store: finished a batch of {} records", batch.len()));
+    fs::remove_file(&path)
 }
 
 #[cfg(test)]
@@ -164,6 +243,49 @@ mod tests {
         write_batch(&dir, &store.take_changes()).unwrap();
         assert!(store.take_changes().is_empty());
         assert_eq!(Store::open(dir.clone()).unwrap().get::<f64>("total:a"), Some(2.0));
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_batch_that_a_crash_cut_short_is_finished_and_nothing_younger_is_lost() {
+        let dir = folder("crash");
+        fs::create_dir_all(&dir).unwrap();
+        let read = |name: &str| fs::read_to_string(dir.join(name)).unwrap();
+        let batch: Batch = ["a", "b", "c"].map(|key| (key.to_owned(), "2".to_owned())).into_iter().collect();
+        write_batch(&dir, &["a", "b", "c"].map(|key| (key.to_owned(), "1".to_owned())).into_iter().collect()).unwrap();
+        assert!(!dir.join(UNFINISHED).exists());
+        std::thread::sleep(std::time::Duration::from_millis(30));
+        // It died after the first of three. An older server ran, and changed the last.
+        write_whole(&dir, UNFINISHED, &crate::game::out::text_of(&json::to_value(&batch))).unwrap();
+        std::thread::sleep(std::time::Duration::from_millis(30));
+        write_whole(&dir, "a.json", "2").unwrap();
+        write_whole(&dir, "c.json", "3").unwrap();
+        let mut store = Store::open(dir.clone()).unwrap();
+        assert_eq!((read("a.json"), read("b.json"), read("c.json")), ("2".to_owned(), "2".to_owned(), "3".to_owned()));
+        assert!(!dir.join(UNFINISHED).exists());
+        // What is saved already is not written again.
+        store.put("b", &5.0);
+        assert_eq!(store.take_changes().len(), 1);
+        store.put("b", &5.0);
+        assert!(store.take_changes().is_empty());
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn what_a_newer_server_wrote_is_kept() {
+        let dir = folder("newer");
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(dir.join("list.json"), "[1,{\"what\":\"new\"},2]").unwrap();
+        fs::write(dir.join("one.json"), "{\"what\":\"new\"}").unwrap();
+        let mut store = Store::open(dir.clone()).unwrap();
+        assert_eq!(store.list::<f64>("list"), [1.0, 2.0]);
+        store.put_list("list", &[2.0, 3.0]);
+        assert_eq!(store.get::<f64>("one"), None);
+        store.put("one", &7.0);
+        write_batch(&dir, &store.take_changes()).unwrap();
+        let read = |name: &str| fs::read_to_string(dir.join(name)).unwrap();
+        assert_eq!(read("list.json"), "[{\"what\":\"new\"},2,3]");
+        assert_eq!((read("one.json"), read("aside.one.json")), ("7".to_owned(), "{\"what\":\"new\"}".to_owned()));
         fs::remove_dir_all(&dir).unwrap();
     }
 

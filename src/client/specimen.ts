@@ -4,7 +4,9 @@ import * as THREE from "three";
 import type { TrailAnimal } from "./animal.ts";
 import type { Traits } from "./snake-skin.ts";
 import { createTrailSnake, snakeLookKey, snakeQuality } from "./snake.ts";
+import { settle } from "./thrift.ts";
 
+/** One snake to look at, turned by dragging it. */
 export function createSnakePreview(canvas: HTMLCanvasElement, message: HTMLElement) {
   const scene = new THREE.Scene();
   const renderer = new THREE.WebGLRenderer({canvas,antialias:true,alpha:true});
@@ -67,9 +69,11 @@ export function createSnakePreview(canvas: HTMLCanvasElement, message: HTMLEleme
     aspect = canvas.clientWidth/canvas.clientHeight;
     camera.updateProjectionMatrix();
     renderer.setSize(canvas.clientWidth,canvas.clientHeight,false);
+    settle(renderer);
     refresh();
   }
   new ResizeObserver(resize).observe(canvas);
+  canvas.addEventListener("webglcontextrestored",refresh);
   canvas.onpointerdown = event => canvas.setPointerCapture(event.pointerId);
   canvas.onpointermove = event => {
     if (!canvas.hasPointerCapture(event.pointerId)) return;

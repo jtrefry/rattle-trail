@@ -7,19 +7,25 @@
 use std::f64::consts::PI;
 use std::sync::OnceLock;
 
-use super::layout::{blocked, in_water, Role, STARTS};
-use super::mines::{mine_at, mines, underground, Mine, CELL};
+use super::ground::{blocked, in_water, Role};
+use super::worlds::valley::STARTS;
 use super::snake::Stage;
-use super::state::{Cover, Game, Rider, Spot};
+use super::state::{Cover, Game, Rider, Spot, Stance};
 use super::trail::SNAKE_SIGHT;
 use super::util::{dist, pt, round, Pt, Rng};
 use super::wild::hides;
+use super::worlds::mines::{mine_at, mines, Mine, CELL};
+use super::worlds::of;
 
 const TARGET: usize = 12;
 const FLOOR: usize = 4;
 /// No wild snake waits this close to a trailhead, so a hike never starts with
 /// one in the way.
 const OPEN_TRAIL: f64 = 30.0;
+/// How long a snake of a far world rests after it has bitten, and how long it
+/// lies stretched out before it coils up, in milliseconds.
+const RESTS_MS: f64 = 8500.0;
+const IDLES_MS: f64 = 1500.0;
 
 /// Every place a wild snake may wait. The first junction of each mine is
 /// beyond its protected landing.
@@ -46,7 +52,7 @@ pub fn cover() -> &'static Vec<Spot> {
 
 /// Use each part of the trail once before doubling up.
 fn region(spot: &Spot) -> String {
-    if let Some(mine) = mine_at(spot.at.x) {
+    if let Some(mine) = mine_at(spot.at) {
         return mine.name.to_owned();
     }
     match spot.cover {
@@ -65,7 +71,7 @@ pub fn mine_drill(mine: &'static Mine, rng: &mut Rng) -> Vec<Spot> {
     for (i, kind) in [Cover::Gallery, Cover::Cavern, Cover::Ledge].into_iter().enumerate() {
         let picks: Vec<&Spot> = cover()
             .iter()
-            .filter(|s| s.cover == kind && mine_at(s.at.x).map_or(false, |m| m.name == mine.name))
+            .filter(|s| s.cover == kind && mine_at(s.at).map_or(false, |m| m.name == mine.name))
             .collect();
         let count = u32::try_from(picks.len()).unwrap_or(0);
         let index = usize::try_from(rng.draw(count)).unwrap_or(0);
@@ -91,7 +97,8 @@ impl Game {
         // A new socket or a parked loaner must not clear the route at once.
         let mut active: Vec<&str> = Vec::new();
         for p in &self.players {
-            if p.hiker() || p.finished || p.drill || p.snake.as_ref().map_or(true, |s| matches!(s.stage, Stage::Newborn)) {
+            let elsewhere = of(p.b.at).far.is_some();
+            if elsewhere || p.hiker() || p.finished || p.drill || p.snake.as_ref().map_or(true, |s| matches!(s.stage, Stage::Newborn)) {
                 continue;
             }
             let (Some(first), Some(last)) = (p.first_active_at, p.active_at) else { continue };
@@ -109,7 +116,7 @@ impl Game {
         if active.len() >= TARGET { 0 } else { FLOOR.max(TARGET.saturating_sub(active.len())) }
     }
 
-    fn watched(&self, at: Pt) -> bool {
+    pub fn watched(&self, at: Pt) -> bool {
         self.players.iter().any(|p| !p.finished && !p.drill && dist(p.b.at, at) < SNAKE_SIGHT + 2.0)
     }
 
@@ -143,10 +150,10 @@ impl Game {
             !self.sites.iter().any(|o| gallery(o) == gallery(s) && o.region == region(s))
         };
         let galleries = only(&choices, |s| gallery(s) && open(s));
-        let deep = only(&choices, |s| underground(s.at.x) && !gallery(s) && open(s));
+        let deep = only(&choices, |s| of(s.at).cave && !gallery(s) && open(s));
         // Keep surface cover even when snake players reduce the budget.
-        let surface = only(&choices, |s| !underground(s.at.x));
-        let below = self.sites.iter().filter(|s| underground(s.at.x)).count();
+        let surface = only(&choices, |s| !of(s.at).cave);
+        let below = self.sites.iter().filter(|s| of(s.at).cave).count();
         let candidates = if !galleries.is_empty() {
             galleries
         } else if !deep.is_empty() && below < desired / 2 {
@@ -196,7 +203,7 @@ impl Game {
         spot.source = base.id.clone();
         spot.region = region(base);
         spot.hidden = true;
-        let near = if underground(at.x) {
+        let near = if of(at).cave {
             4.6
         } else if !matches!(base.cover, Cover::None) {
             3.0
@@ -212,6 +219,36 @@ impl Game {
         true
     }
 
+    /// Send the snakes of far worlds back to their dens once nobody is near.
+    /// While somebody is, one that has bitten, or was put down somewhere,
+    /// coils up where it is and is a threat again after a rest.
+    pub fn settle_dens(&mut self) {
+        let now = self.now;
+        for (_, actor) in self.actors.iter_mut() {
+            let idle = actor.b.moved_at.map_or(true, |moved| now - moved > IDLES_MS);
+            if of(actor.spot.at).far.is_none() || actor.spot.perch.is_some() || actor.homing {
+                continue;
+            }
+            if actor.b.jump_until > 0.0 && now > actor.b.jump_until + RESTS_MS {
+                actor.b.jump_until = 0.0;
+                actor.returning = false;
+                actor.lie_low();
+            } else if matches!(actor.b.stance, Stance::Crawl) && idle && actor.at_ease(now) {
+                actor.returning = false;
+                actor.lie_low();
+            }
+        }
+        let away: Vec<_> = self
+            .actors
+            .iter()
+            .filter(|(_, actor)| of(actor.spot.at).far.is_some() && actor.b.carried_by.is_none() && !self.watched(actor.b.at))
+            .map(|(key, _)| *key)
+            .collect();
+        for key in away {
+            self.remove_actor(key);
+        }
+    }
+
     /// Retire spent and surplus ambushes out of sight, and fill the gaps.
     pub fn balance_wild(&mut self) {
         let now = self.now;
@@ -219,7 +256,7 @@ impl Game {
         let rank = |s: &Spot| {
             if matches!(s.cover, Cover::Gallery) {
                 2
-            } else if underground(s.at.x) {
+            } else if of(s.at).cave {
                 0
             } else {
                 1
@@ -255,10 +292,7 @@ impl Game {
                     // A spectator cannot keep a spent ambush harmless.
                     actor.b.jump_until = 0.0;
                     actor.rest_until = 0.0;
-                    actor.target = None;
-                    actor.hiding = true;
-                    actor.b.hidden = true;
-                    actor.aim = None;
+                    actor.lie_low();
                     actor.b.rattled_at = Some(now);
                     if let Some(spot) = self.sites.iter_mut().find(|s| s.id == id) {
                         spot.rotate_at = now;
@@ -269,7 +303,7 @@ impl Game {
             if self.sites.len() <= desired && now < spot.rotate_at {
                 continue;
             }
-            let below = self.sites.iter().filter(|s| underground(s.at.x)).count();
+            let below = self.sites.iter().filter(|s| of(s.at).cave).count();
             if self.sites.len() > desired && rank == 0 && below <= desired / 2 {
                 continue;
             }

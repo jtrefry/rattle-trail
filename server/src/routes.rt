@@ -11,16 +11,21 @@ use std::sync::Arc;
 
 use axum::http::HeaderMap;
 use axum::ws::WebSocketUpgrade;
-use axum::{with, Answered, HttpError, Json, JsonText, Moment, State, With};
+use axum::{with, Answered, HttpError, Json, JsonText, Moment, Path, State, With};
 use json::{FromJson, Schema, ToJson, Value};
 use web::SignedIn;
 
 use crate::accounts::{self, Player};
+use crate::game::home::home_json;
 use crate::game::look::Look;
 use crate::game::out::{text_of, Out};
-use crate::game::shapes::{Legend, Proofs, Status, Swapped, ToPlayer, ToTrail};
+use crate::game::shapes::{Book, Home, Legend, Proofs, Realm, SnakeStory, Status, Swapped, ToPlayer, ToTrail};
+use crate::game::story::story_json;
 use crate::game::swaps::Request;
+use crate::game::trip::world_json;
+use crate::game::worlds::named;
 use crate::pages::{self, Pages};
+use crate::website;
 use crate::world::World;
 
 /// Game messages are short. A longer one is not from the game.
@@ -62,12 +67,20 @@ web::routes! { App {
     PUT "/look" => save_look,
     /// What the player has built up, and everything there is to find
     GET "/legend" => legend,
+    /// The journal's own pages: every world and life that the player has found
+    GET "/book" => book,
     /// Spend, learn, or wear something at camp
     POST "/legend" => legend_act,
     /// The player's snakes and records
     GET "/account" => account_status,
+    /// The page of one of the player's snakes: where it has been, and its life story
+    GET "/snakes/{id}" => snake_story,
     /// The best hikers and snakes of all time
     GET "/leaders" => leaders,
+    /// What stands in the valley and its mines for their stories. Only while the rings are open
+    GET "/home" => home,
+    /// A far world, as it always is. Only while the rings are open
+    GET "/worlds/{id}" => far_world,
     /// Trade snakes, in practice only
     POST "/practice-swap" => practice_swap,
     /// Proofs that births were fair
@@ -87,6 +100,20 @@ web::routes! { App {
     GET "/animations/{file}" public => pages::animation,
     /// Music: the loops made by tools/music
     GET "/music/{file}" public => pages::music,
+    /// The pictures that a far world is covered in
+    GET "/surfaces/{file}" public => pages::surface,
+    /// The drawings in the journal, made by tools/drawings
+    GET "/drawings/{file}" public => pages::drawing,
+    /// The website's field journal: what players have found between them
+    GET "/journal" public => website::journal,
+    /// A page for each world that somebody has found
+    GET "/journal/{world}" public => website::world,
+    /// The pictures on those pages, made by tools/pictures
+    GET "/journal/pictures/{file}" public => website::picture,
+    /// A page for each creature that somebody has met
+    GET "/journal/{world}/{life}" public => website::life,
+    GET "/sitemap.xml" public => website::sitemap,
+    GET "/robots.txt" public => website::robots,
     GET "/{file}" public => pages::plain,
 } }
 
@@ -102,10 +129,12 @@ struct Settings {
     env: &'static str,
     /// One machine alone, with no API.
     practice: bool,
+    /// The stone rings are open.
+    worlds: bool,
 }
 
 fn config(State(app): State<App>) -> Json<Settings> {
-    Json(Settings { env: app.world.config.name, practice: app.world.config.practice })
+    Json(Settings { env: app.world.config.name, practice: app.world.config.practice, worlds: app.world.config.worlds })
 }
 
 // ---- Looks and the role screen ----
@@ -154,6 +183,15 @@ fn account_status(
         out.raw("lastBite", &bite);
     }
     Ok(JsonText::trusted(out.finish()))
+}
+
+fn snake_story(
+    SignedIn(id): Player,
+    Path(snake): Path<String>,
+    State(app): State<App>,
+) -> Result<JsonText<SnakeStory>, HttpError> {
+    let record = app.world.record_of(&id, &snake).ok_or_else(|| HttpError::not_found("That snake is not one of yours."))?;
+    Ok(JsonText::trusted(app.world.with(|game| story_json(game, &record))))
 }
 
 /// A row as the API gives it. The account stays on this side.
@@ -208,6 +246,22 @@ fn leaders(SignedIn(id): Player, State(app): State<App>) -> Result<Json<Leaders>
 
 fn legend(SignedIn(id): Player, State(app): State<App>) -> JsonText<Legend> {
     JsonText::trusted(app.world.with(|game| game.legend_json(&id)))
+}
+
+fn book(SignedIn(id): Player, State(app): State<App>) -> JsonText<Book> {
+    JsonText::trusted(app.world.with(|game| game.book_json(&id)))
+}
+
+fn home(_: Player, State(app): State<App>) -> Result<JsonText<Home>, HttpError> {
+    if !app.world.config.worlds {
+        return Err(HttpError::not_found("The rings are shut."));
+    }
+    Ok(JsonText::trusted(home_json()))
+}
+
+fn far_world(_: Player, Path(id): Path<String>, State(app): State<App>) -> Result<JsonText<Realm>, HttpError> {
+    let world = named(&id).filter(|_| app.world.config.worlds);
+    world.and_then(world_json).map(JsonText::trusted).ok_or_else(|| HttpError::not_found("not found"))
 }
 
 #[derive(FromJson, Schema)]

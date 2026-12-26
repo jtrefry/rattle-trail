@@ -8,12 +8,14 @@
 
 use json::Value;
 
-use super::layout::{blocked, cabin_zone, gate_refuge, water_mode, Role, FINISHES, STARTS};
+use super::ground::{blocked, water_mode, Role};
+use super::worlds::valley::{cabin_zone, gate_refuge, FINISHES, STARTS};
 use super::goods::Find;
 use super::records;
 use super::snake::{SnakeInfo, Stage};
 use super::state::{Angler, Game, Key, Player, SnakeRef, Stance};
 use super::out::str_in;
+use super::worlds::of;
 
 /// How long a player keeps a form before the next change.
 const WAIT_MS: f64 = 8000.0;
@@ -50,6 +52,10 @@ impl Player {
 
     /// Note ground gained toward the gates, and whether a snake gained it.
     pub fn note_progress(&mut self) {
+        // A far world is no way to the gates.
+        if of(self.b.at).far.is_some() {
+            return;
+        }
         let gained = self.b.at.x - self.furthest;
         if gained > 0.0 {
             self.furthest = self.b.at.x;
@@ -78,6 +84,9 @@ impl Game {
         }
         if b.carried_by.is_some() || b.latched.is_some() || player.line.is_some() || player.carry.is_some() {
             return Some("Let go first, then change form");
+        }
+        if of(b.at).far.is_some() && !of(b.at).haven(b.at) {
+            return Some("Here you can change form only at camp or by a ring");
         }
         if player.hollow.is_some() || player.passage.is_some() {
             return Some("Crawl out to change form");
@@ -173,6 +182,8 @@ impl Game {
         self.release(Angler::Player(key));
         self.release(Angler::Trainer(key));
         self.release_latched(SnakeRef::Player(key));
+        self.end_story(key);
+        self.let_go(key);
         let practice = self.practice;
         let store = &mut self.store;
         let life = match &snake {
@@ -227,6 +238,8 @@ impl Game {
         if !crawls {
             self.keep_look_distinct(key);
         }
+        self.begin_story(key);
+        self.tip(key, "arrive");
         self.broadcast(key);
     }
 }

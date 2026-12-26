@@ -1,0 +1,1013 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+//! Thaw, where a whole year passes in 47 minutes.
+//!
+//! Its path round its sun is stretched, so winter comes to all of it at once,
+//! and stays for half the year. Only one question matters here: is it frozen?
+//! `frozen` answers it, and the cold, the ice roads, the deep water, the air
+//! in the ice and everything asleep all follow from that. Start there.
+
+pub mod pages;
+mod stair;
+
+use super::{near_line, Air, Area, Creature, Den, Door, Far, Place, Ring, Site, Walls, World};
+use crate::game::goods::{find, Place as Where, Set};
+use crate::game::land::{scatter, thing, Scatter, Thing};
+use crate::game::lasting::{sort, Sort, Spots};
+use crate::game::legend::{Pay, DAY_MS};
+use crate::game::moments::{moment, says, step, takes, tells, Again, At, Gives, Kind, Moment, Step, When};
+use crate::game::outdoors::{CALM, Ledge, Outdoors};
+use crate::game::rides::{in_the_way, roads, Gift, Ride};
+use crate::game::shadow::Sun;
+use crate::game::state::Game;
+use crate::game::util::{dist, pt, Pt};
+use std::f64::consts::{PI, TAU};
+
+/// Its middle, far from every other world.
+const X: f64 = 12000.0;
+
+// The year, in minutes. It begins with deep winter.
+const MINUTE: f64 = 60_000.0;
+const YEAR: f64 = 47.0;
+/// The Break: the ice goes all at once.
+const BREAK: f64 = 23.0;
+/// Near the end of the Laying Down, the lake freezes again.
+const FREEZE: f64 = 45.0;
+
+const fn at(x: f64, z: f64) -> Pt {
+    Pt { x: X + x, z }
+}
+
+const CAMP: Pt = at(0.0, 0.0);
+const KETTLE: Pt = at(5.0, 3.0);
+const SPRING: Pt = at(-136.0, 36.0);
+/// The spring warms this much ground.
+const WARMTH: f64 = 24.0;
+const STAIR: Pt = at(-290.0, -40.0);
+const LAKE: Pt = at(148.0, -16.0);
+const BEDS: Pt = at(284.0, 50.0);
+const BELL: Pt = at(408.0, -16.0);
+const FAR_RING: Pt = at(420.0, 0.0);
+
+/// The minute of the year, from 0 to 47.
+fn minute(now: f64) -> f64 {
+    let years = now / (YEAR * MINUTE);
+    (years - years.floor()) * YEAR
+}
+
+/// Whether the world is frozen: cold, and with ice that holds.
+fn frozen(now: f64) -> bool {
+    let minute = minute(now);
+    minute < BREAK || minute >= FREEZE
+}
+
+/// A moment's share of the year, for the minutes between two.
+const fn minutes(from: f64, to: f64) -> When {
+    When::Phase(from / YEAR, to / YEAR)
+}
+const WHILE_FROZEN: When = minutes(FREEZE, BREAK);
+
+/// One behind the other, in its footprints, and out of the wind. The first is far enough back to see more of it than hair.
+const HAULER: Ride = Ride {
+    which: 0,
+    act: "Walk in its footprints",
+    says: "In the Hauler's footprints",
+    reach: 8.0,
+    // On its left feet, and on its right ones.
+    places: &[(0.5, -3.9), (-0.5, -5.1), (0.5, -6.3), (-0.5, -7.5)],
+    hangs: None,
+    wide: 1.7,
+    follows: Some(1.08),
+    gives: &[Gift::Path, Gift::Warmth],
+};
+
+pub static WORLD: World = World {
+    id: "thaw",
+    name: "Thaw",
+    open: true,
+    ground: Area { west: X - 600.0, east: X + 600.0, north: -200.0, south: 200.0 },
+    walls: Walls::Open(Site::Thaw),
+    cave: false,
+    trails: &TRAILS,
+    links: &[],
+    rings: &[
+        Ring { at: at(0.0, -6.0), doors: &[Door { tonic: "", to: "valley", shortcut: false }] },
+        Ring { at: FAR_RING, doors: &[Door { tonic: "twin", to: "yon", shortcut: false }] },
+    ],
+    year: YEAR * MINUTE,
+    gravity: 0.92,
+    moments: &MOMENTS,
+    lasting: &LASTING,
+    pages: Some(&pages::PAGES),
+    far: Some(&Far {
+        camp: CAMP,
+        breathes: true,
+        loops: None,
+        places: &[
+            Place { id: "booming-lake", name: "The Booming Lake", at: LAKE, range: 60.0 },
+            Place { id: "sleepers", name: "The Sleepers", at: BEDS, range: 24.0 },
+            Place { id: "long-mound", name: "The Long Mound", at: at(414.0, -20.0), range: 34.0 },
+            Place { id: "warm-spring", name: "The Warm Spring", at: SPRING, range: WARMTH },
+            Place { id: "blue-stair", name: "The Blue Stair", at: STAIR, range: 20.0 },
+        ],
+        sources: &BLOCKS,
+        gulp: 40.0,
+        creatures: &[
+            Creature { id: "hauler", name: "A Hauler" },
+            Creature { id: "hauler", name: "A Hauler" },
+            Creature { id: "clink", name: "A Clink" },
+            Creature { id: "mound", name: "The Long Mound" },
+        ],
+        rides: &[HAULER, Ride { which: 1, ..HAULER }],
+        dens: &[
+            Den { at: at(-66.0, 42.0), hunts: false, size: 1.0 },
+            Den { at: at(-196.0, -26.0), hunts: true, size: 1.0 },
+            Den { at: at(-246.0, 14.0), hunts: true, size: 1.0 },
+            Den { at: at(228.0, 26.0), hunts: true, size: 1.0 },
+            Den { at: at(262.0, -30.0), hunts: false, size: 1.0 },
+            Den { at: at(318.0, 38.0), hunts: false, size: 1.0 },
+            Den { at: at(352.0, -26.0), hunts: true, size: 1.0 },
+        ],
+        finishes: &[(Area { west: X - 600.0, east: X + 600.0, north: -200.0, south: 200.0 }, "thaw")],
+        set: Some(&KEEPSAKES),
+        glints: &[
+            (0, at(-40.0, -18.0)),
+            (0, at(214.0, -14.0)),
+            (1, at(70.0, 22.0)),
+            (1, at(-216.0, 22.0)),
+            (2, at(300.0, 30.0)),
+            (2, at(-150.0, 62.0)),
+            (3, at(148.0, 62.0)),
+            (3, at(330.0, -40.0)),
+            (4, at(-306.0, -34.0)),
+            (4, at(-270.0, -70.0)),
+            (5, at(440.0, 14.0)),
+        ],
+        outdoors: Outdoors { wind: Pt { x: 3.0, z: 1.6 }, gusts: 3.4, shady: &[("hauler", 4.0)], ledges: &LEDGES, ..CALM },
+    }),
+};
+
+/// From the Blue Stair in the west to Yon's ring in the east. The lake is in
+/// the way: over the ice in winter, and round its south end at any time.
+static TRAILS: [(f64, f64, f64, f64); 15] = [
+    // It turns before the broken ice, and comes to the steps from in front.
+    (X - 290.0, -28.0, X - 290.0, -20.5),
+    (X - 290.0, -20.5, X - 210.0, 2.0),
+    (X - 210.0, 2.0, X - 132.0, 18.0),
+    (X - 132.0, 18.0, X - 66.0, 4.0),
+    (X - 66.0, 4.0, X, 0.0),
+    (X, 0.0, X + 100.0, 0.0),
+    // Over the ice.
+    (X + 100.0, 0.0, X + 196.0, 0.0),
+    // Round the lake.
+    (X + 100.0, 0.0, X + 108.0, 50.0),
+    (X + 108.0, 50.0, X + 128.0, 72.0),
+    (X + 128.0, 72.0, X + 170.0, 72.0),
+    (X + 170.0, 72.0, X + 190.0, 50.0),
+    (X + 190.0, 50.0, X + 196.0, 0.0),
+    (X + 196.0, 0.0, X + 272.0, 14.0),
+    (X + 272.0, 14.0, X + 420.0, 0.0),
+    (X + 272.0, 14.0, X + 282.0, 40.0),
+];
+
+/// Where the lake is too deep to stand in. Between these are bars of sand,
+/// and every bar leads ashore. Each deep is only 8 meters across and lies on
+/// the 4 meter squares that the way home is worked out on, so from the middle
+/// of one there is always firm ground close by, and the gauge knows it.
+static DEEPS: [Area; 4] = [
+    Area { west: X + 120.0, east: X + 128.0, north: -48.0, south: 24.0 },
+    Area { west: X + 136.0, east: X + 144.0, north: -80.0, south: 44.0 },
+    Area { west: X + 152.0, east: X + 160.0, north: -80.0, south: 48.0 },
+    Area { west: X + 168.0, east: X + 176.0, north: -52.0, south: 28.0 },
+];
+
+fn deep(at: Pt) -> bool {
+    DEEPS.iter().any(|deep| deep.holds(at))
+}
+
+/// Whether somebody who stands on a bar of sand may wade over the deep beside
+/// it. The way out is open at any time, or whoever was on the ice when it broke
+/// would stand there and look at the shore. The way in is not.
+pub fn wades(from: Pt, to: Pt) -> bool {
+    let out = if to.x < from.x { from.x - X < 153.0 } else { from.x - X > 143.0 };
+    out && to.x != from.x && lake(from) && !deep(from)
+}
+
+/// The whole lake, with its shallows. Nothing grows in it.
+fn lake(at: Pt) -> bool {
+    ((at.x - LAKE.x) / 46.0).hypot((at.z - LAKE.z) / 84.0) < 1.0
+}
+
+/// The Rill, from the mound down the hillside to the lake: points along it,
+/// and how far to each side it reaches. `seasons.ts` has the same.
+static RILL: [(f64, f64, f64); 8] = [
+    (398.0, -31.0, 1.1),
+    (374.0, -43.0, 1.8),
+    (342.0, -51.0, 2.8),
+    (312.0, -47.0, 4.0),
+    (280.0, -50.0, 5.5),
+    (248.0, -40.0, 6.5),
+    (216.0, -42.0, 8.0),
+    (188.0, -32.0, 10.0),
+];
+
+/// Whether something is in the Rill, or on its bank. Nobody drowns in it: it
+/// is as deep as a boot.
+fn rill(at: Pt) -> bool {
+    let (x, z) = (at.x - X, at.z);
+    RILL.iter().zip(RILL.iter().skip(1)).any(|((ax, az, a), (bx, bz, b))| {
+        let (dx, dz) = (bx - ax, bz - az);
+        let along = (((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz).max(1.0)).clamp(0.0, 1.0);
+        (x - ax - along * dx).hypot(z - az - along * dz) < a + (b - a) * along + 1.4
+    })
+}
+
+/// Three of the small ones, in the row that one comes to first, have no moss
+/// on them. They had some when the frost came.
+static KICKED: [Pt; 3] = [at(281.5, 48.05), at(285.25, 48.05), at(287.75, 50.65)];
+
+/// The arcs round the mound: how far out each is, and the gaps between its beds.
+const ARCS: [(f64, i32); 8] = [(20.0, 5), (27.5, 7), (35.0, 9), (42.5, 11), (50.0, 13), (57.5, 15), (65.0, 17), (72.5, 19)];
+
+/// Everybody who sleeps through the winter, put away tidily: in rows by the
+/// long bed, and round the mound, as if round a teacher.
+fn sleepers() -> impl Iterator<Item = Pt> {
+    let rows = (0..28).map(|i| at(284.0 + 1.25 * (f64::from(i % 7) - 3.0), 50.0 + 1.3 * (f64::from(i / 7) - 1.5)));
+    let arcs = ARCS.into_iter().flat_map(|(out, gaps)| {
+        (0..=gaps).map(move |i| {
+            let turn = -PI + 0.62 * (2.0 * f64::from(i) / f64::from(gaps) - 1.0) + 0.12;
+            at(422.0 + out * turn.cos(), -30.0 - out * turn.sin())
+        })
+    });
+    rows.chain(arcs.filter(|at| !rill(*at) && !near_line(&TRAILS, at.x, at.z, 2.4) && dist(*at, BELL) > 6.0 && dist(*at, TUCKED) > 5.0))
+}
+
+/// The trees that somebody large believes they can hide behind: one by the
+/// bell, and one by the camp.
+const TUCKED: Pt = at(409.0, -33.5);
+const TUCKED_TOO: Pt = at(17.0, -6.5);
+
+/// Blocks of old ice, with old air in them.
+static BLOCKS: [Pt; 15] = [
+    at(-298.0, -30.0),
+    at(-275.6, -50.0),
+    at(-240.0, -14.0),
+    at(-176.0, 4.0),
+    at(-92.0, 16.0),
+    at(60.0, -8.0),
+    at(96.0, 24.0),
+    at(132.0, -8.0),
+    at(148.0, -34.0),
+    at(164.0, 8.0),
+    at(206.0, 10.0),
+    at(250.0, 2.0),
+    at(306.0, 4.0),
+    at(366.0, 14.0),
+    // For whoever waits at the bell.
+    at(399.0, -9.0),
+];
+
+static KEEPSAKES: Set = Set {
+    id: "thaw",
+    name: "One Whole Year",
+    pet: "clink",
+    pet_name: "Ping the Clink",
+    finds: [
+        find("haulerwool", "Tuft of Hauler wool", 0, Where::Far),
+        find("snowseed", "Seed with a snow coat", 0, Where::Far),
+        find("shortstraw", "The short straw", 1, Where::Far),
+        find("skyslice", "Slice of an old sky", 2, Where::Far),
+        find("springstone", "Stone that stays warm", 2, Where::Far),
+        find("firstdrop", "First drop of spring", 3, Where::Far),
+    ],
+};
+
+/// A crack in the glacier, and its floor of clean blue ice. See [`Ledge`].
+static LEDGES: [Ledge; 1] = [Ledge {
+    id: "old-mask",
+    name: "The Blue Crack",
+    foot: at(-236.0, -45.4),
+    shelf: at(-236.0, -51.0),
+    wide: 3.0,
+    high: -7.0,
+}];
+
+static MOMENTS: [Moment; 23] = [
+    // What somebody left on the ledge. Only a rope gets there.
+    Moment {
+        act: "Pick up the mask",
+        when: &[When::Hiker],
+        says: "A mask, half in the ice. The strap has been mended eleven times, in eleven colors, by somebody who kept coming back. It still fits a face. It fits yours.",
+        wobble: "eleven years. eleven colors",
+        hint: "A little east of the Blue Stair the ice is cracked right through. There are colors at the bottom.",
+        range: 2.6,
+        shown: "ledge",
+        ..moment("old-mask", Kind::Trace, at(-236.0, -51.0))
+    },
+    // The Night Shift.
+    Moment {
+        act: "Look at the straws",
+        says: "A row of straws on a flat stone, one for each animal, to choose who stays up all winter. The short one has never been touched. Beside it is a small, polite puddle of drool. Rattlesnakes cannot hold straws, and everybody knew it.",
+        hint: "At the Sleepers, somebody once drew straws.",
+        shown: "straws",
+        ..moment("straws", Kind::Story, at(278.0, 40.0))
+    },
+    Moment {
+        act: "Read the layers",
+        when: &[When::Hiker],
+        says: "Every winter has left a layer of ice, and in every layer somebody has scratched the same two words, and signed with two teeth: ALL IN. So one snake stays up each winter, to count the beds. This is its log. In the lowest layer it says: ALL IN, BUT ONE.",
+        hint: "The night shift keeps a log. It is cut in the Blue Stair, and it goes down a long way.",
+        shown: "log",
+        ..moment("log", Kind::Story, at(-290.4, -44.0))
+    },
+    Moment {
+        act: "Say good evening",
+        when: &[WHILE_FROZEN],
+        says: "The Regular lies in the Warm Spring like somebody who means to stay, with a small folded towel on its head. A sign on the bank says: NIGHT SHIFT. BACK IN FIVE MINUTES. The sign is very old.",
+        wobble: "it is a legal break",
+        hint: "In winter, everybody who is up is at the Warm Spring, being polite.",
+        range: 7.0,
+        shown: "spring",
+        ..moment("towel", Kind::Story, SPRING)
+    },
+    Moment {
+        act: "Measure the empty bed",
+        when: &[When::Hiker],
+        says: "One bed at the end of the row is empty, and it is not like the others. They are as long as your arm. This one is fifteen meters. A card is still pinned to the pillow: GONE TO WAKE EVERYBODY. The moss on the card is as old as the hills.",
+        hint: "Behind the Sleepers is a very long bed.",
+        shown: "long-bed",
+        ..moment("long-bed", Kind::Story, at(292.0, 64.0))
+    },
+    Moment {
+        act: "Read the card on the bell",
+        when: &[When::Hiker],
+        says: "A brass bell, bigger than you are, and hung very carefully at snake height. The card says: IF I OVERSLEEP, RING THIS. LAST MINUTE OF WINTER. NOT BEFORE. BRING ENOUGH AIR. I AM NOT GOOD IN THE MORNING.",
+        hint: "Something brass stands beside the Long Mound.",
+        range: 5.0,
+        shown: "alarm",
+        ..moment("bell", Kind::Story, BELL)
+    },
+    Moment {
+        act: "Ring the bell",
+        range: 5.0,
+        when: &[When::Hiker, When::After("bell"), When::After("long-bed"), minutes(BREAK - 1.0, BREAK)],
+        says: "The Long Mound opens one eye. Then the snow slides off fifteen meters of rattlesnake. It looks at you, and at the sun, and rattles, once, properly, and the whole lake breaks from end to end. Then it sees what it has missed. Forty thousand springs. It is mortified. Everybody up.",
+        wobble: "nobody tell it how long",
+        hint: "Be at the bell in the last minute of winter, and ring it. The walk there takes two minutes of air, so do your waiting at the camp.",
+        gives: Gives::Find("firstdrop"),
+        // Its spring is early. It lasts until the real one has caught up.
+        scene: 420.0,
+        // The first minute and a half is for the hill. Then it goes on its round,
+        // and whoever is on the lake or at the camp has it to themselves.
+        steps: &[
+            says("ring", 0.0, "A very large bell rings, far away in the east. Watch the snow."),
+            step("eye", 4.0),
+            step("rises", 10.0),
+            step("rattles", 26.0),
+            step("cracks", 29.0),
+            step("everybody", 33.0),
+            tells("looks", 50.0),
+            step("hides", 64.0),
+            says("round", 88.0, "Something very long is coming down to the lake. It has slept through its shift, and wants to see if everybody is up."),
+            step("camp", 146.0),
+            step("tucks", 196.0),
+            says("home", 226.0, "The night shift has seen that everybody is up. It is on its way back to bed, over the lake."),
+            step("dozes", 330.0),
+        ],
+        again: Some(Again {
+            act: "Ring the bell again",
+            says: "It opens one eye, and sees that it is you. It gets up all the same. One does not argue with a bell.",
+        }),
+        ..moment("wake", Kind::Ending, BELL)
+    },
+    // Secrets.
+    Moment {
+        act: "Read the rock from the bottom up",
+        hold: 6.0,
+        when: &[When::Hiker],
+        says: "At the top, directions. Lower down, older directions. At the very bottom is one question, cut by somebody who lived for a single summer: WHAT IS WINTER? Every summer since has asked it again. Now there is an answer under it, and you know who it is from: IT IS QUIET. YOU ARE MISSED.",
+        scene: 24.0,
+        steps: &[step("reads", 0.5), tells("asks", 8.0), step("answers", 12.0)],
+        ..moment("question", Kind::Secret, at(84.0, -20.0))
+    },
+    Moment {
+        act: "Warm the oldest ice",
+        range: 3.8,
+        hold: 3.0,
+        when: &[When::Hiker],
+        says: "The oldest ice of all begins to fizz, and gives back a breath that has waited longer than there have been hikers. It smells of a campfire. Somebody was making toast.",
+        gives: Gives::Air(60.0),
+        scene: 22.0,
+        steps: &[step("fizz", 0.0), step("breath", 3.0), tells("toast", 5.5)],
+        ..moment("campfire", Kind::Secret, at(-290.0, -59.0))
+    },
+    Moment {
+        act: "Skate along the old crack",
+        range: 9.0,
+        when: &[When::Hiker, WHILE_FROZEN],
+        says: "You follow the crack that the lake drew last year. It opens behind you, and never under you. At the end you look back. It is a signature. It is not yours, but it is very like it.",
+        // The way takes most of ten seconds. Then one looks back.
+        scene: 60.0,
+        steps: &[step("opens", 0.5), tells("reads", 13.5)],
+        ..moment("signature", Kind::Secret, at(148.0, -62.0))
+    },
+    Moment {
+        act: "Put a frozen Clink in the kettle",
+        hold: 3.0,
+        when: &[When::Hiker, WHILE_FROZEN],
+        says: "You put it in the kettle to thaw, and forget about it. Then the lid goes up. IS IT SPRING? No? THEN WHO PUT THE BATH ON? It stays in anyway. It would be a pity about the hot water.",
+        scene: 34.0,
+        steps: &[
+            step("in", 0.0),
+            step("warms", 3.0),
+            tells("lid", 11.0),
+            says("asks", 15.0, "Somewhere by the camp a very small voice wants to know who put the bath on."),
+            step("soaks", 19.0),
+        ],
+        ..moment("kettle", Kind::Secret, KETTLE)
+    },
+    Moment {
+        range: 2.0,
+        hold: 4.0,
+        when: &[When::Did(STOOD, 5.0), When::Dial(3, 0.3, 1.01)],
+        says: "This is the fifth year in which you have stood on this stone. Every stake over there is where the Long Mound was in one of them, and every one is nearer to you than the last. You have not moved. It snores, and the snow on it goes up and down.",
+        hint: "By the Long Mound there is a flat stone with a view. Somebody stands on it every year, and puts in a stake.",
+        shown: "flat-stone",
+        ..moment("nearer", Kind::Secret, FLAT_STONE)
+    },
+    Moment {
+        act: "Look into the ice",
+        says: "Two straight tracks, as if from small wheels, side by side in this year's snow. And here they are again, in the oldest ice, under ten thousand winters. They are the same two tracks. One wheel has the same nick in it.",
+        shown: "old-tracks",
+        ..moment("tracks", Kind::Trace, at(-287.0, -53.5))
+    },
+    // Last, so that it never takes the button from anything else.
+    Moment {
+        act: "Tuck it in",
+        range: 6.0,
+        when: &[When::Hiker, When::Beside(&KICKED, 1.7), WHILE_FROZEN],
+        says: "It has kicked off its moss in the night, and a night here is twenty-five minutes long. You put it back. Something very small sighs, and puts its nose under its tail.",
+        hint: "At the Sleepers, three of the smallest have kicked something off.",
+        scene: 16.0,
+        steps: &[step("over", 0.0), step("sighs", 2.6), tells("snug", 4.5)],
+        again: Some(Again {
+            act: "Tuck it in",
+            says: "It had kicked it off again. That is how it is, with the small ones. You put it back.",
+        }),
+        ..moment("tuck", Kind::Trace, at(285.25, 48.05))
+    },
+    // The living things.
+    Moment {
+        at: At::With(0),
+        range: 26.0,
+        says: "A hill of wool, with a smaller hill for a head. It swings its horns from side to side over the ground, as if it were looking for its glasses.",
+        shown: "hauler",
+        ..moment("hauler-1", Kind::Life("Haulers", 1), CAMP)
+    },
+    Moment {
+        at: At::With(1),
+        range: 8.0,
+        hold: 12.0,
+        when: &[When::After("hauler-1"), When::Beside(&IN_THE_WAY, 9.0), WHILE_FROZEN],
+        says: "Up close it smells of hay and hums on every breath. It steps round something in the snow, very carefully, and you look. It is a bed, with somebody in it.",
+        hint: "There are two. Walk beside the one behind, and watch its feet.",
+        shown: "hauler",
+        ..moment("hauler-2", Kind::Life("Haulers", 2), CAMP)
+    },
+    Moment {
+        at: At::With(0),
+        range: 9.0,
+        hold: 20.0,
+        when: &[When::After("hauler-2"), WHILE_FROZEN],
+        says: "They have crossed this lake for forty winters, always on one line, and always home before it breaks. They do not know when that is. They listen, and you can too: when the booms come close together, get off the ice.",
+        wobble: "they also count the snakes. it is nice to be counted",
+        hint: "Go with one while the lake is frozen.",
+        scene: 17.0,
+        steps: &[step("listens", 0.0), step("booms", 2.0), tells("closer", 8.0)],
+        ..moment("hauler-3", Kind::Life("Haulers", 3), CAMP)
+    },
+    Moment {
+        at: At::With(2),
+        range: 6.0,
+        when: &[WHILE_FROZEN],
+        says: "A frog, sitting up straight, and frozen as hard as a glass. It was in the middle of a word, and the first half of it is still up there.",
+        hint: "In winter, something green sits very still by the west shore of the lake.",
+        shown: "clink",
+        ..moment("clink-1", Kind::Life("Clinks", 1), CAMP)
+    },
+    Moment {
+        at: At::With(2),
+        act: "Warm it in your hands",
+        hold: 10.0,
+        when: &[When::Hiker, When::After("clink-1"), WHILE_FROZEN],
+        says: "It goes clink, and then it goes soft, finishes its word, and looks at the snow, and at you. There was sugar in its blood, to keep the ice from hurting it. It would like to be put back, please.",
+        hint: "Hold one until it wakes.",
+        scene: 19.0,
+        steps: &[
+            step("softens", 0.0),
+            step("speaks", 2.4),
+            step("snow", 5.0),
+            tells("you", 7.4),
+            step("please", 10.0),
+            step("hardens", 13.0),
+        ],
+        ..moment("clink-2", Kind::Life("Clinks", 2), CAMP)
+    },
+    Moment {
+        at: At::With(2),
+        range: 8.0,
+        hold: 8.0,
+        when: &[When::After("clink-2"), minutes(BREAK + 1.0, FREEZE)],
+        says: "It knows you. It hops round you twice, telling everybody about it. They have all been asleep since autumn, and each of them is still finishing the same conversation.",
+        hint: "Find it again when the ice has gone.",
+        scene: 16.0,
+        steps: &[step("knows", 0.0), step("round", 1.4), tells("friends", 5.0), step("home", 11.0)],
+        ..moment("clink-3", Kind::Life("Clinks", 3), CAMP)
+    },
+    // For the pot.
+    Moment {
+        act: "Pick the first flower",
+        hold: 3.0,
+        when: &[When::Hiker, minutes(BREAK + 0.2, BREAK + 3.0)],
+        says: "It has pushed up through the last of the snow, alone, and a little early, like somebody at the door of a party. By the time you have picked it there are ten thousand.",
+        gives: Gives::Ingredient("first-flower"),
+        // They stay until it is their time, and then nobody can tell.
+        scene: 330.0,
+        steps: &[step("opens", 0.4), tells("many", 2.5)],
+        ..moment("first-flower", Kind::Growing, FIRST_FLOWER)
+    },
+    Moment {
+        act: "Hold the snake over the cup",
+        range: 2.4,
+        when: &[When::Hiker, When::Holding("thaw")],
+        says: "It checks that you are awake. Then it bites the cup, once, and writes nothing down. One drop, white, with a very small snowflake in it.",
+        gives: Gives::Ingredient("thaw-venom"),
+        scene: 17.0,
+        steps: BITES,
+        ..moment("thaw-cup", Kind::Growing, CUPS[0])
+    },
+    Moment {
+        act: "Hold the snake over the cup",
+        range: 2.4,
+        when: &[When::Hiker, When::Holding("thaw")],
+        says: "It bites the cup, and looks at the sky to see how late it is. One drop, white, with a very small snowflake in it.",
+        gives: Gives::Ingredient("thaw-venom"),
+        scene: 17.0,
+        steps: BITES,
+        ..moment("thaw-cup-west", Kind::Growing, CUPS[1])
+    },
+];
+/// It goes down from the staff by itself, and looks whether they are awake.
+static BITES: &[Step] = &[
+    takes("down", 0.0),
+    step("looks", 2.6),
+    step("bites", 5.0),
+    step("drop", 6.8),
+    tells("seen", 8.0),
+    step("home", 9.6),
+];
+/// Beds right beside the lane that the Haulers walk in winter. They step round
+/// each of them. The ice in the middle is no place to sleep.
+static IN_THE_WAY: [Pt; 7] = [
+    at(58.0, -6.5),
+    at(66.0, -6.2),
+    at(76.0, -6.8),
+    at(87.0, -6.4),
+    at(202.0, -6.6),
+    at(213.0, -6.2),
+    at(224.0, -6.8),
+];
+/// Beds for seeds, in the meadow by the camp.
+const GROVE: [Pt; 8] = [
+    at(-16.0, 9.0),
+    at(-25.0, 14.5),
+    at(-34.5, 9.5),
+    at(-14.0, 19.5),
+    at(-31.0, 24.0),
+    at(-43.5, 15.0),
+    at(-21.0, 29.0),
+    at(-42.0, 28.0),
+];
+static LASTING: [Sort; 1] = [Sort {
+    choices: &[("larch", "A larch"), ("rowan", "A rowan"), ("willow", "The smallest tree there is")],
+    // From when the larches turn until the ground is hard.
+    when: &[When::Hiker, minutes(38.0, FREEZE)],
+    each: 3,
+    again: false,
+    grows: DAY_MS,
+    told: "{}, planted by",
+    says: "You push it in with your thumb, and pat the ground. It has to sleep through a winter first. Real ones do.",
+    waits: "A bed for a tree. Seeds go in when the larches turn gold.",
+    enough: "Three trees are a wood. This bed is for somebody else's.",
+    ..sort("grove", "Plant a seed", Spots::At(&GROVE))
+}];
+
+const FIRST_FLOWER: Pt = at(86.0, 14.0);
+const CUPS: [Pt; 2] = [at(238.0, 14.0), at(-206.0, -10.0)];
+
+pub fn things() -> Vec<Thing> {
+    let mut out = vec![
+        thing("straws", at(278.0, 40.0), 0.0),
+        // Tall enough to be seen from the lake.
+        thing("night-light", at(277.6, 53.0), 0.25),
+        // Much too thin.
+        thing("thin-larch", TUCKED, 0.2),
+        thing("thin-larch", TUCKED_TOO, 0.2),
+        thing("long-bed", at(292.0, 66.0), 0.0),
+        thing("log", at(-292.4, -43.7), 0.0),
+        thing("oldest-ice", at(-290.0, -60.1), 1.1),
+        thing("old-tracks", at(-287.0, -53.5), 0.0),
+        thing("spring", SPRING, 0.0),
+        thing("alarm", at(408.0, -18.0), 0.6),
+        thing("relay-rock", at(84.0, -22.0), 1.0),
+        thing("kettle", KETTLE, 0.0),
+        thing("flat-stone", FLAT_STONE, 0.0),
+        thing("first-flower", FIRST_FLOWER, 0.0),
+        // Two old larches, one on each side of the tarn.
+        Thing { size: 1.5, ..thing("larch", at(-22.0, -47.0), 0.6) },
+        Thing { size: 1.35, ..thing("larch", at(-58.0, -23.0), 0.5) },
+    ];
+    out.extend(IN_THE_WAY.iter().map(|bed| thing("sleeper", *bed, 0.0)));
+    out.extend(stair::edge().enumerate().map(|(i, spot)| Thing { size: 0.7 + 0.3 * (7.0 * i as f64).rem_euclid(5.0) / 4.0, turn: 5.0 * i as f64, ..thing("rubble", spot, stair::RUBBLE) }));
+    out.extend(CUPS.iter().map(|at| thing("cup", *at, 0.0)));
+    out.extend(GROVE.iter().map(|at| thing("seed-bed", *at, 0.0)));
+    // They all lie with their noses to the mound, but for the rows by the long
+    // bed: those show their faces to whoever comes from the straws.
+    out.extend(sleepers().map(|spot| {
+        let turn = if dist(spot, BEDS) < 9.0 { -0.5 } else { (X + 422.0 - spot.x).atan2(-30.0 - spot.z) };
+        Thing { turn, ..thing("sleeper", spot, 0.0) }
+    }));
+    let (keep, roads) = (keep(), roads(Site::Thaw, &WORLD));
+    let beds: Vec<Pt> = sleepers().collect();
+    let mut grow = |seed: u32, kind: &'static str, count: u32, over: Area, wide: f64, sizes: (f64, f64)| {
+        let grown = scatter(&Scatter { seed, kind, count, over, wide, sizes }, &TRAILS, &keep, 4.0);
+        out.extend(grown.into_iter().filter(|thing| {
+            !lake(thing.at) && !rill(thing.at) && !in_the_way(&roads, thing) && beds.iter().all(|bed| dist(*bed, thing.at) > 1.2 + thing.wide)
+        }));
+    };
+    grow(31, "larch", 150, Area::around(at(-60.0, 0.0), 250.0, 150.0), 0.4, (0.7, 1.4));
+    grow(32, "larch", 120, Area::around(at(320.0, 0.0), 130.0, 150.0), 0.4, (0.7, 1.5));
+    grow(33, "boulder", 130, Area::around(at(60.0, 0.0), 420.0, 180.0), 0.8, (0.5, 1.6));
+    grow(34, "giant-flower", 620, Area::around(at(70.0, 0.0), 410.0, 120.0), 0.0, (0.7, 1.2));
+    grow(35, "flowers", 1500, Area::around(at(70.0, 0.0), 420.0, 110.0), 0.0, (0.7, 1.5));
+    grow(36, "flowers", 260, Area::around(at(50.0, 10.0), 60.0, 40.0), 0.0, (0.7, 1.3));
+    grow(37, "seedhead", 420, Area::around(at(60.0, 0.0), 420.0, 100.0), 0.0, (0.7, 1.4));
+    grow(38, "blue-ice", 70, Area::around(STAIR, 60.0, 60.0), 0.8, (0.7, 1.7));
+    grow(39, "drift", 160, Area::around(at(60.0, 0.0), 420.0, 160.0), 0.0, (0.7, 1.8));
+    grow(40, "fern", 70, Area::around(SPRING, 22.0, 18.0), 0.0, (0.7, 1.3));
+    out
+}
+
+/// Where nothing may grow: every place somebody has to stand.
+fn keep() -> Vec<Pt> {
+    let mut out = vec![CAMP, at(0.0, -6.0), FAR_RING, SPRING, STAIR, BEDS, at(284.0, 44.0), at(290.0, 56.0), at(298.0, 66.0), at(286.0, 66.0)];
+    // The tarn by the ring, and the view across it to the glacier.
+    out.extend((0..7).flat_map(|row| (0..4).map(move |step| at(-10.0 - 9.0 * f64::from(row), -14.0 - 5.0 * f64::from(row) - 6.0 * f64::from(step) + 6.0))));
+    // The Blue Stair, and the whole way of the mound.
+    out.extend(stair::clear());
+    out.extend((0..5).map(|i| mound(f64::from(i) / 4.0)));
+    // Nothing else to hide behind.
+    out.extend((0..6).map(|i| at(409.0 + 6.0 * (f64::from(i) * PI / 3.0).cos(), -34.0 + 6.0 * (f64::from(i) * PI / 3.0).sin())));
+    out.extend([TUCKED, TUCKED_TOO]);
+    // Where it stands up over the camp, and lies down behind the other one.
+    out.extend((0..6).map(|i| at(21.8 + 4.5 * (f64::from(i) * PI / 3.0).cos(), -8.4 + 4.5 * (f64::from(i) * PI / 3.0).sin())));
+    out.extend([at(11.0, -5.0), at(13.0, -12.0), at(26.0, 2.0)]);
+    out.extend(IN_THE_WAY);
+    out.extend(BLOCKS);
+    out.extend(GROVE);
+    out.extend(MOMENTS.iter().filter_map(|moment| if let At::Here(at) = moment.at { Some(at) } else { None }));
+    if let Some(far) = WORLD.far {
+        out.extend(far.dens.iter().map(|den| den.at));
+        out.extend(far.glints.iter().map(|(_, at)| *at));
+        out.extend(far.outdoors.ledges.iter().flat_map(|ledge| [ledge.foot, ledge.shelf]));
+    }
+    out
+}
+
+/// Cold while it is frozen, except round the spring, which is too hot for the
+/// rest of the year. The deep is a road in winter and water in summer. With no
+/// time given, the worse of the two.
+pub fn air(at: Pt, now: Option<f64>) -> Air {
+    let ice = now.map(frozen);
+    // Nobody walks through somebody who is asleep.
+    if now.is_some_and(|now| dist(at, mound(creep(now))) < 4.4) {
+        return Air::Shut;
+    }
+    if deep(at) {
+        // Whoever is out here when it melts can still move: only the way in is shut.
+        if ice == Some(true) { Air::Cold } else { Air::Shut }
+    } else if dist(at, SPRING) < WARMTH {
+        if ice == Some(true) { Air::Fair } else { Air::Hot }
+    } else if ice == Some(false) {
+        Air::Fair
+    } else {
+        Air::Cold
+    }
+}
+
+/// It never moves. `SUN` in `src/client/worlds/thaw/seasons.ts` is the same.
+pub fn sun() -> Option<Sun> {
+    Sun::from(-0.79, 0.41, -0.46)
+}
+
+/// How deep the snow is, how far the flowers are open, both from 0 to 1, and
+/// how strong the sun is, where 1 is the light on Earth. Then how far the Long
+/// Mound has crept.
+pub fn dials(now: f64) -> Vec<f64> {
+    let minute = minute(now);
+    let ramp = |from: f64, to: f64| ((minute - from) / (to - from)).clamp(0.0, 1.0);
+    let snow = 1.0 - ramp(BREAK, BREAK + 4.0) + ramp(FREEZE - 3.0, FREEZE);
+    let bloom = ramp(BREAK + 1.0, BREAK + 6.0) - ramp(FREEZE - 4.0, FREEZE);
+    vec![snow, bloom, sunlight(minute), creep(now)]
+}
+
+/// Sunlight on a stretched path, by Kepler's own sum. It is nearest in the
+/// middle of high summer, and hurries past, which is why summer is short.
+fn sunlight(minute: f64) -> f64 {
+    const STRETCH: f64 = 0.25;
+    let mean = TAU * (minute - 35.0) / YEAR;
+    let mut turn = mean;
+    for _ in 0..8 {
+        turn = mean + STRETCH * turn.sin();
+    }
+    let away = 1.0 - STRETCH * turn.cos();
+    0.905 / (away * away).max(0.1)
+}
+
+/// Each block has one breath in it, once each winter. In summer there is no ice.
+pub fn full(source: usize, used: f64, now: f64) -> bool {
+    let since = minute(now) - FREEZE;
+    let froze = now - if since < 0.0 { since + YEAR } else { since } * MINUTE;
+    source < BLOCKS.len() && frozen(now) && used < froze
+}
+
+/// How far the Long Mound has crept, from 0 to 1. It walks in its sleep while
+/// everything is laid down: for five years a little nearer each year, always as
+/// far, and in the sixth all the way back. In winter it lies still, so whoever
+/// comes back in another year has something to measure.
+fn creep(now: f64) -> f64 {
+    let years = now / (YEAR * MINUTE);
+    let year = (years / 6.0 - (years / 6.0).floor()) * 6.0;
+    let (whole, walks) = (year.floor(), ((minute(now) - 32.0) / 12.0).clamp(0.0, 1.0));
+    if whole < 4.5 { (whole + walks) / 5.0 } else { 1.0 - walks }
+}
+
+fn mound(crept: f64) -> Pt {
+    at(427.0 - 9.0 * crept, -36.0 + 10.0 * crept)
+}
+
+/// The stone to look at the mound from, and how often somebody has: once in
+/// each year, however long they stay. `YEAR_STOOD` is the last year that counted.
+const FLAT_STONE: Pt = at(392.0, 8.0);
+const STOOD: &str = "flat-stone";
+const YEAR_STOOD: &str = "flat-stone-year";
+
+/// Count the years in which each hiker has stood on the flat stone.
+pub fn tend(game: &mut Game) -> bool {
+    let year = (game.now / (YEAR * MINUTE)).floor();
+    for key in game.keys() {
+        let Some(player) = game.player(key).filter(|player| player.about() && player.hiker()) else { continue };
+        let last = player.run.tally.get(YEAR_STOOD).copied().unwrap_or(0.0);
+        if last != year && dist(player.b.at, FLAT_STONE) < 2.0 {
+            game.deed(key, &[(STOOD, 1.0), (YEAR_STOOD, year - last)], Pay::default(), "");
+        }
+    }
+    false
+}
+
+/// The west and the east end of the Haulers' lane over the lake, how wide they
+/// turn at the ends, and how wide their round in the grass is.
+const WEST: f64 = 42.0;
+const EAST: f64 = 228.0;
+const LANE: f64 = -9.0;
+const TURNS: f64 = 10.0;
+const GRAZES: f64 = 22.0;
+/// How much later the second Hauler comes by, in milliseconds.
+const BEHIND: f64 = 20_000.0;
+
+/// Where the first Hauler is. All winter it goes over the lake and back on one
+/// long round, and all summer on a small one in the grass on the west side.
+/// It never stops, and it is ashore whenever the ice comes or goes.
+fn haulers(now: f64) -> Pt {
+    let minute = minute(now);
+    if frozen(now) {
+        let since = if minute >= FREEZE { minute - FREEZE } else { minute + YEAR - FREEZE };
+        let (x, z) = round(4.0 * since / (YEAR - FREEZE + BREAK), EAST - WEST, TURNS);
+        // Wide round every bed, and round the old ice, but only on the lane.
+        let lane = (1.0 + z / TURNS).clamp(0.0, 1.0);
+        let aside = |spot: &Pt, wide: f64, long: f64| wide * (-((X + WEST + x - spot.x) / long).powi(2)).exp();
+        let beds = IN_THE_WAY.iter().map(|bed| aside(bed, 2.5, 3.2)).fold(0.0, f64::max);
+        let ice = BLOCKS.iter().filter(|block| (block.z - LANE).abs() < 3.0).map(|block| aside(block, 4.4, 6.5)).fold(0.0, f64::max);
+        at(WEST + x, LANE + z - lane * beds.max(ice))
+    } else {
+        let (x, z) = round(10.0 * (minute - BREAK) / (FREEZE - BREAK), 0.0, GRAZES);
+        at(WEST + x, LANE + z)
+    }
+}
+
+/// A round of two straight ways and two half circles, after so many turns: how
+/// far east and south of where it begins. It goes east first, and back farther north.
+fn round(turns: f64, long: f64, wide: f64) -> (f64, f64) {
+    let bend = PI * wide;
+    let gone = (turns - turns.floor()) * 2.0 * (long + bend);
+    if gone < long {
+        (gone, 0.0)
+    } else if gone < long + bend {
+        let turn = (gone - long) / wide;
+        (long + wide * turn.sin(), wide * (turn.cos() - 1.0))
+    } else if gone < 2.0 * long + bend {
+        (2.0 * long + bend - gone, -2.0 * wide)
+    } else {
+        let turn = (gone - 2.0 * long - bend) / wide;
+        (-wide * turn.sin(), -wide * (1.0 + turn.cos()))
+    }
+}
+
+pub fn creature(which: usize, now: f64) -> Pt {
+    let minute = minute(now);
+    let thawed = ((minute - BREAK) / (FREEZE - BREAK)).clamp(0.0, 1.0);
+    match which {
+        // The second walks in the footprints of the first.
+        0 => haulers(now),
+        1 => haulers(now - BEHIND),
+        2 => {
+            // Frozen to the spot all winter, and all over the place in summer.
+            let (hop, turn) = (13.0 * (PI * thawed).sin(), 6.0 * TAU * thawed);
+            at(92.0 - hop * turn.cos(), 34.0 + hop * turn.sin())
+        }
+        _ => mound(creep(now)),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::game::land::Kit;
+    use crate::game::store::Store;
+    use crate::game::trail::Known;
+    use crate::game::util::Rng;
+
+    /// Midwinter, and midsummer.
+    const WINTER: f64 = 1000.0 * YEAR * MINUTE + 12.0 * MINUTE;
+    const SUMMER: f64 = WINTER + 23.0 * MINUTE;
+    const BARE: Kit = Kit { canteen: false, coat: false };
+
+    /// The middle of every square meter of deep water.
+    fn deeps() -> impl Iterator<Item = Pt> {
+        DEEPS.iter().flat_map(|deep| {
+            let (wide, long) = ((deep.east - deep.west) as i32, (deep.south - deep.north) as i32);
+            (0..wide * long).map(move |i| pt(deep.west + f64::from(i % wide) + 0.5, deep.north + f64::from(i / wide) + 0.5))
+        })
+    }
+
+    #[test]
+    fn the_lake_is_a_road_in_winter_and_water_in_summer() {
+        for at in deeps() {
+            assert!(lake(at), "deep water ashore at {at:?}");
+            assert_eq!(air(at, Some(WINTER)), Air::Cold);
+            assert_eq!(air(at, Some(SUMMER)), Air::Shut);
+            assert_eq!(air(at, None), Air::Shut);
+        }
+    }
+
+    #[test]
+    fn nobody_is_trapped_by_the_thaw() {
+        let land = Site::Thaw.land();
+        for at in deeps() {
+            // The gauge can say how far home is, even from the middle.
+            assert!(land.home(at, BARE).is_finite(), "no way home from {at:?}");
+            // Firm ground is a few steps to the side, and nothing is in the way.
+            let ashore = [-1.0, 1.0].into_iter().any(|side| {
+                let steps = (0..=9).map(|step| pt(at.x + side * f64::from(step), at.z));
+                let clear = steps.clone().all(|step| !land.blocked(step, 0.4));
+                clear && steps.last().is_some_and(|end| !WORLD.shut_now(end, SUMMER) && land.home(end, BARE).is_finite())
+            });
+            assert!(ashore, "nowhere to go from {at:?}");
+        }
+    }
+
+    /// Whoever stands on a bar of sand in the lake can walk ashore to the west
+    /// or to the east, at every minute of the year. Nobody gets in that way.
+    #[test]
+    fn from_every_bar_one_wades_ashore_at_any_minute() {
+        let step = |from: Pt, by: f64, now: f64| {
+            let to = pt(from.x + by, from.z);
+            if WORLD.shut_now(to, now) && !WORLD.shut_now(from, now) && !wades(from, to) { from } else { to }
+        };
+        for minute in 0..47 {
+            let now = WINTER + f64::from(minute) * MINUTE;
+            for (bar, ways) in [(132.0, &[-1.0][..]), (148.0, &[-1.0, 1.0][..]), (164.0, &[1.0][..])] {
+                for row in 0..20 {
+                    for way in ways {
+                        let mut here = at(bar, -46.0 + 3.5 * f64::from(row));
+                        for _ in 0..200 {
+                            here = step(here, way * 0.4, now);
+                        }
+                        assert!(!lake(here), "minute {minute}: from the bar at {bar} somebody is left at {here:?}");
+                    }
+                }
+            }
+            for (shore, way) in [(100.0, 1.0), (196.0, -1.0)] {
+                let mut here = at(shore, -16.0);
+                for _ in 0..240 {
+                    here = step(here, way * 0.4, now);
+                }
+                assert_eq!(lake(here), !frozen(now), "minute {minute}: from the shore at {shore} to {here:?}");
+            }
+        }
+    }
+
+    /// Five years nearer, by the same measure each time, and still all winter.
+    #[test]
+    fn the_mound_is_nearer_each_year_up_to_the_fifth() {
+        let stone = at(392.0, 8.0);
+        let first = (1..=6).map(|year| WINTER + f64::from(year) * YEAR * MINUTE).find(|now| creep(*now) < 0.01).unwrap();
+        let away = |year: i32, minute: f64| dist(creature(3, first + (f64::from(year) * YEAR + minute) * MINUTE), stone);
+        for year in 0..5 {
+            let nearer = away(year, 0.0) - away(year + 1, 0.0);
+            assert!((2.2..3.2).contains(&nearer), "{nearer} m in year {year}");
+            // From one freeze to the end of the next summer's first half.
+            assert!((away(year + 1, -13.5) - away(year + 1, 11.0)).abs() < 0.01, "it walks in winter");
+        }
+        assert!((away(6, 0.0) - away(0, 0.0)).abs() < 0.01, "it does not go back in the sixth");
+    }
+
+    /// On foot, and without hurrying, from the camp down to the oldest ice and
+    /// back. Bites make one sway. They must not make one turn back.
+    #[test]
+    fn somebody_with_two_bites_sees_the_blue_stair_and_comes_home() {
+        let walk = |bites: u32| {
+            let mut game = Game::new(true, WINTER, Rng::replay(7), Store::memory());
+            game.join(1, "a1", &json::from_str("{\"role\":\"hiker\",\"start\":1}").unwrap(), Known::default());
+            let player = game.player_mut(1).unwrap();
+            player.b.at = CAMP;
+            player.foot.bites = bites;
+            let there = [at(-66.0, 4.0), at(-132.0, 18.0), at(-210.0, 2.0), at(-290.0, -20.5), at(-290.0, -29.0), at(-290.0, -46.0), at(-290.0, -56.0)];
+            let back = there.iter().rev().chain(&[CAMP]);
+            for goal in there.iter().chain(back) {
+                while dist(game.player(1).unwrap().b.at, *goal) > 1.5 {
+                    game.now += 125.0;
+                    assert!(game.now < WINTER + 20.0 * MINUTE, "{bites} bites: stuck at {:?} on the way to {goal:?}", game.player(1).unwrap().b.at);
+                    game.move_player(1, *goal, false);
+                }
+            }
+            (game.now - WINTER) / 1000.0
+        };
+        let (well, bitten) = (walk(0), walk(2));
+        assert!(bitten < 1.15 * well && bitten < 300.0, "{well} s, and with two bites {bitten} s");
+    }
+
+    /// Five trips on one day are not five years.
+    #[test]
+    fn the_stone_counts_years_and_not_steps() {
+        let mut game = Game::new(true, WINTER, Rng::replay(3), Store::memory());
+        game.legends = true;
+        let data = json::from_str("{\"role\":\"hiker\",\"start\":1}").unwrap();
+        game.join(1, "a", &data, Known::default());
+        let stood = |game: &Game| game.player(1).unwrap().run.tally.get(STOOD).copied().unwrap_or(0.0);
+        for year in 1..=5 {
+            for visit in 0..3 {
+                game.player_mut(1).unwrap().b.at = CAMP;
+                tend(&mut game);
+                assert_eq!(stood(&game), f64::from(if visit == 0 { year - 1 } else { year }));
+                game.player_mut(1).unwrap().b.at = FLAT_STONE;
+                tend(&mut game);
+                assert_eq!(stood(&game), f64::from(year));
+                game.now += MINUTE;
+                game.player_mut(1).unwrap().b.at = FLAT_STONE;
+                tend(&mut game);
+            }
+            game.now += (YEAR - 3.0) * MINUTE;
+        }
+    }
+
+    #[test]
+    fn a_block_gives_one_breath_each_winter() {
+        assert!(full(0, 0.0, WINTER) && !full(0, WINTER, WINTER + 5.0 * MINUTE));
+        assert!(!full(0, 0.0, SUMMER));
+        assert!(full(0, WINTER, WINTER + YEAR * MINUTE));
+        // From one side of the new year to the other is still one winter.
+        assert!(!full(0, WINTER - 13.0 * MINUTE, WINTER));
+    }
+
+    #[test]
+    fn nothing_alive_is_ever_in_deep_water_or_jumps() {
+        for which in 0..4 {
+            let mut before = creature(which, WINTER);
+            for second in 1..(47 * 60) {
+                let now = WINTER + f64::from(second) * 1000.0;
+                let at = creature(which, now);
+                // Only where the mound itself lies is there no room.
+                assert!(which == 3 || !WORLD.shut_now(at, now), "{which} is in the lake at {second}");
+                assert!(dist(at, before) < 1.5, "{which} jumped {} at {second}", dist(at, before));
+                before = at;
+            }
+        }
+    }
+
+    #[test]
+    fn the_sun_is_nearly_three_times_as_strong_in_summer() {
+        assert!((sunlight(35.0) - 1.61).abs() < 0.01 && (sunlight(11.5) - 0.58).abs() < 0.01);
+    }
+}

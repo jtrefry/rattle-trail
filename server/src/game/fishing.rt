@@ -6,11 +6,13 @@
 
 use super::legend::pay;
 use super::balance::Footing;
-use super::layout::{at_range, blocked, in_water, swims, Role};
+use super::ground::{blocked, in_water, swims, Role};
+use super::worlds::valley::at_range;
 use super::out::Out;
 use super::state::{Angler, Fish, Game, Key, Line, Mode, Player, Rider, SnakeRef, Species, Stance};
 use super::tracking::clear_path;
 use super::util::{dist, pt, Pt};
+use super::worlds::of;
 
 const TUG_MS: f64 = 1400.0;
 const REEL_MS: f64 = 1050.0;
@@ -121,7 +123,7 @@ fn cast_point(from: Pt, dx: f64, dz: f64) -> Option<Pt> {
     while d >= 2.0 {
         let at = pt(from.x + d * dx / len, from.z + d * dz / len);
         d -= 0.25;
-        if at.z < 1.0 || at.z > 79.0 || !in_water(at) || blocked(at, Role::Snake) {
+        if !of(at).holds(at) || !in_water(at) || blocked(at, Role::Snake) {
             continue;
         }
         if clear_path(from, at) {
@@ -288,6 +290,12 @@ impl Game {
         if let Some(line) = self.line_mut(angler) {
             line.snake = Some(snake);
             line.until = until;
+        }
+        if let SnakeRef::Player(key) = snake {
+            self.story_did(key, "hooked");
+        }
+        if let Angler::Player(key) = angler {
+            self.margin(key, "hooked");
         }
     }
 

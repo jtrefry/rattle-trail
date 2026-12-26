@@ -1,0 +1,221 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+//! Stories at home. The valley and its mines are drawn by the page from its
+//! own map, so all they need from here is what stands there for a story, and
+//! what a player can see happen. The lists have the same shape as a far
+//! world's. All of it opens with the rings.
+
+use super::book::{place_name, places_of};
+use super::land::Thing;
+use super::moments::{Kind, Moment, Scene};
+use super::out::{array, quoted, Out};
+use super::state::{Game, Key, Player};
+use super::util::round;
+use super::worlds::{World, WORLDS};
+
+impl Game {
+    /// What there is to see in the valley or a mine, for this player.
+    pub fn home_now(&self, world: &World, player: &Player) -> String {
+        let mut home = Out::new();
+        home.raw("scenes", &self.scenes_json(world, player.key));
+        home.raw("known", &known_json(world, player));
+        home.finish()
+    }
+
+    /// What everybody in `world` can watch now.
+    pub fn scenes_json(&self, world: &World, key: Key) -> String {
+        // Some worlds hang over each other, and what happens overhead is seen too.
+        let above = world.site().and_then(|site| site.overhead()).map(|other| other.id);
+        let here = |scene: &&Scene| scene.world.id == world.id || above == Some(scene.world.id);
+        let scenes = self.scenes.iter().filter(here).filter(|scene| self.now < scene.until());
+        let rows: Vec<String> = scenes
+            .map(|scene| {
+                let mut out = Out::new();
+                out.str("id", &scene.name_from(world));
+                out.num("x", scene.at.x);
+                out.num("z", scene.at.z);
+                out.num("age", (self.now - scene.start) / 1000.0);
+                out.num("lasts", scene.moment.scene);
+                out.bool("mine", scene.whose.contains(&key));
+                out.str("by", &scene.by);
+                out.flag("ending", scene.moment.kind == Kind::Ending);
+                out.finish()
+            })
+            .collect();
+        array(&rows)
+    }
+}
+
+/// Which of this world's moments a player has had.
+pub fn known_json(world: &World, player: &Player) -> String {
+    let known = world.moments.iter().filter(|moment| player.knows(&moment.name_in(world)));
+    array(&known.map(|moment| quoted(moment.id)).collect::<Vec<String>>())
+}
+
+/// Which places of a far world this player has found, and which ledges.
+pub fn found_json(world: &World, player: &Player) -> String {
+    let places = places_of(world).into_iter().map(|(id, _)| id);
+    let all = places.chain(world.outdoors().ledges.iter().map(|ledge| ledge.id));
+    array(&all.filter(|id| player.knows(&place_name(world, id))).map(quoted).collect::<Vec<String>>())
+}
+
+/// Each scene as it always goes, by the name that the page knows it by.
+pub fn scenes_laid<'a>(moments: impl IntoIterator<Item = (String, &'a Moment)>) -> String {
+    let scenes = moments.into_iter().filter(|(_, moment)| moment.scene > 0.0).map(|(name, moment)| {
+        let mut out = Out::new();
+        out.str("id", &name);
+        let steps = moment.steps.iter().map(|step| format!("[{},{}]", quoted(step.name), number(step.from)));
+        out.raw("steps", &array(&steps.collect::<Vec<String>>()));
+        out.finish()
+    });
+    array(&scenes.collect::<Vec<String>>())
+}
+
+/// What stands somewhere, one kind after another.
+pub fn things_laid<'a>(things: impl IntoIterator<Item = &'a Thing>) -> String {
+    let mut kinds: Vec<(&str, Vec<String>)> = Vec::new();
+    for thing in things {
+        let at = array(&[thing.at.x, thing.at.z, thing.wide, thing.size, thing.turn].map(number));
+        match kinds.iter_mut().find(|(kind, _)| *kind == thing.kind) {
+            Some((_, rows)) => rows.push(at),
+            None => kinds.push((thing.kind, vec![at])),
+        }
+    }
+    let things = kinds.iter().map(|(kind, rows)| {
+        let mut out = Out::new();
+        out.str("kind", kind);
+        out.raw("at", &array(rows));
+        out.finish()
+    });
+    array(&things.collect::<Vec<String>>())
+}
+
+/// To a hundredth.
+pub fn number(value: f64) -> String {
+    (round(value * 100.0) / 100.0).to_string()
+}
+
+/// What stands in the valley and its mines for their stories, and how each
+/// scene there goes.
+pub fn home_json() -> String {
+    let home = || WORLDS.into_iter().filter(|world| world.far.is_none());
+    let mut out = Out::new();
+    out.raw("things", &things_laid(home().flat_map(|world| world.things())));
+    out.raw("scenes", &scenes_laid(home().flat_map(|world| world.moments).map(|moment| (moment.id.to_owned(), moment))));
+    out.finish()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::game::shapes::Home;
+    use crate::game::store::Store;
+    use crate::game::trail::Known;
+    use crate::game::util::Rng;
+    use crate::game::worlds::named;
+
+    /// Two hikers in the valley, where the rings may be `open`.
+    fn visitors(open: bool) -> Game {
+        let mut game = Game::new(true, 1.8e12, Rng::replay(5), Store::memory());
+        game.legends = true;
+        game.rings_open = open;
+        for (key, account) in [(1, "aa"), (2, "bb")] {
+            game.join(key, account, &json::from_str("{\"role\":\"hiker\",\"start\":1}").unwrap(), Known::default());
+        }
+        game
+    }
+
+    #[test]
+    fn the_page_learns_what_stands_at_home() {
+        let text = home_json();
+        assert!(text.contains("\"nest\"") && text.contains("\"back-soon\"") && text.contains("\"arrow\""));
+        visitors(true).written::<Home>(text);
+    }
+
+    /// Nothing at home is in anybody's way, so the map is what it always was.
+    #[test]
+    fn nothing_at_home_is_ever_walked_into() {
+        for world in WORLDS.into_iter().filter(|world| world.far.is_none()) {
+            assert!(world.things().iter().all(|thing| thing.wide == 0.0));
+        }
+    }
+
+    /// Scenes of all three places are laid down together, so no two may share a name.
+    #[test]
+    fn each_scene_at_home_has_a_name_of_its_own() {
+        let mut ids: Vec<&str> = Vec::new();
+        for moment in WORLDS.into_iter().filter(|world| world.far.is_none()).flat_map(|world| world.moments) {
+            assert!(!ids.contains(&moment.id), "{}", moment.id);
+            ids.push(moment.id);
+        }
+    }
+
+    /// What happens at home is seen by whoever else is there. With the rings
+    /// shut the valley is just as it was before them.
+    #[test]
+    fn a_story_at_home_is_seen_by_all_and_opens_with_the_rings() {
+        let valley = named("valley").unwrap();
+        let drawer = valley.moments.iter().find(|moment| moment.id == "drawer").unwrap();
+        for open in [true, false] {
+            let mut game = visitors(open);
+            let spot = game.spot_of(valley, drawer);
+            game.player_mut(1).unwrap().b.at = spot;
+            game.act_on(1, "drawer");
+            if !open {
+                assert!(game.scenes.is_empty());
+                continue;
+            }
+            for (key, mine) in [(1, true), (2, false)] {
+                let seen = game.scenes_json(valley, key);
+                assert!(seen.contains("\"drawer\"") && seen.contains(&format!("\"mine\":{mine}")), "{seen}");
+            }
+            // The words come once the drawer is open, and not before.
+            let knows = |game: &Game| known_json(valley, game.player(1).unwrap()).contains("drawer");
+            assert!(!knows(&game));
+            game.now += 3000.0;
+            game.play_scenes();
+            assert!(knows(&game));
+        }
+    }
+
+    /// The page keeps the screen clear for an ending, and for nothing else.
+    #[test]
+    fn only_the_end_of_a_story_says_that_it_is_one() {
+        let valley = named("valley").unwrap();
+        for (id, ends) in [("drawer", false), ("ending", true)] {
+            let moment = valley.moments.iter().find(|moment| moment.id == id).unwrap();
+            let mut game = visitors(true);
+            let at = game.spot_of(valley, moment);
+            game.befall(1, valley, id, at);
+            let seen = game.scenes_json(valley, 1);
+            assert!(seen.contains(&format!("\"{id}\"")), "{seen}");
+            assert_eq!(seen.contains("\"ending\":true"), ends, "{seen}");
+        }
+    }
+
+    /// Whoever stands still sends nothing, and it happens to them all the same.
+    #[test]
+    fn it_happens_to_whoever_stands_and_waits() {
+        let valley = named("valley").unwrap();
+        for (id, waits, pressed) in [("holed-stone", 8.0, true), ("concert", 60.0, false)] {
+            let mut game = visitors(true);
+            let moment = valley.moments.iter().find(|moment| moment.id == id).unwrap();
+            let spot = game.spot_of(valley, moment);
+            game.player_mut(1).unwrap().b.at = spot;
+            if pressed {
+                game.act_on(1, id);
+            } else {
+                game.tick();
+            }
+            let mut waited: f64 = 0.0;
+            while game.scenes.is_empty() && waited < 100.0 {
+                game.now += 100.0;
+                waited += 0.1;
+                assert!(game.clock, "{id} stops after {waited}");
+                game.fast_tick();
+            }
+            assert!((waited - waits).abs() < 0.3, "{id} took {waited}");
+        }
+    }
+}

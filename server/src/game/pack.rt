@@ -1,0 +1,700 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+//! What a hiker packs, what the stove makes, and what is left for others.
+//!
+//! One pack of eight slots goes everywhere. An empty slot holds three finds,
+//! so whatever is packed is weighed against what could be carried home.
+
+use json::{FromJson, ToJson};
+
+use super::goods::Find;
+use super::legend::{pay, Profile};
+use super::moments::Gives;
+use super::names::called;
+use super::out::{array, Out};
+use super::setdown::days_left;
+use super::state::{Game, Key, Player};
+use super::util::{dist, pt, round, Pt};
+use super::worlds::{of, World, WORLDS};
+use super::worlds::valley::at_range;
+
+pub const SLOTS: usize = 8;
+pub const FINDS_PER_SLOT: usize = 3;
+/// A medicine case holds this many.
+pub const DOSES: usize = 3;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Use {
+    /// It is used up by the run it is packed for.
+    Charm,
+    /// It is used up when it is taken. It travels in a medicine case.
+    Medicine,
+    /// It is free, and never used up. Only the far worlds call for it.
+    Gear,
+    /// It is always on, and takes no room.
+    Worn,
+}
+
+pub struct Item {
+    pub id: &'static str,
+    pub name: &'static str,
+    pub text: &'static str,
+    pub kind: Use,
+}
+
+const fn item(id: &'static str, name: &'static str, kind: Use, text: &'static str) -> Item {
+    Item { id, name, text, kind }
+}
+
+pub const ITEMS: [Item; 17] = [
+    item("trailmix", "Trail mix", Use::Charm, "Start the run with nerve at 1.5."),
+    item("clover", "Four-leaf clover", Use::Charm, "Rare finds turn up far more often."),
+    item("whistle", "Tin whistle", Use::Charm, "Close calls count double."),
+    item("lens", "Amber lens", Use::Charm, "Finds pay double amber."),
+    item("antivenom", "Antivenom", Use::Medicine, "A wrapped bandage. It takes away one bite."),
+    item("salve", "Sun salve", Use::Medicine, "A flat tin. It clears a flare burn from your eyes."),
+    item("wrap", "Ember wrap", Use::Medicine, "A red cloth that stays warm. It ends a deep chill."),
+    item("breath", "Clear breath", Use::Medicine, "A pouch of leaves for the mask. It ends a cough."),
+    item("mask", "Mask", Use::Worn, "Always on, out there. You cannot leave without it."),
+    item("tank", "Extra tank", Use::Gear, "Two and a half more minutes of air."),
+    item("canteen", "Canteen", Use::Gear, "Hot ground stops eating your air."),
+    item("coat", "Coat", Use::Gear, "Cold ground stops eating your air."),
+    item("sunshade", "Sunshade", Use::Gear, "Shade of your own, anywhere."),
+    item("lamp", "Lamp", Use::Gear, "Light where there is none."),
+    item("rope", "Rope", Use::Gear, "For places that were not meant to be reached."),
+    item("case", "Medicine case", Use::Gear, "It holds any three medicines."),
+    item("jar", "Sample jar", Use::Gear, "It brings home one thing that lives, or that glows."),
+];
+
+impl Item {
+    /// The valley has no use for these.
+    pub fn far_only(&self) -> bool {
+        match self.kind {
+            Use::Charm => false,
+            Use::Medicine => self.id != "antivenom",
+            Use::Gear => self.id != "case",
+            Use::Worn => true,
+        }
+    }
+
+    /// Whether it helps to take more than one.
+    pub fn several(&self) -> bool {
+        matches!(self.id, "tank" | "case" | "jar")
+    }
+}
+
+pub fn item_by(id: &str) -> Option<&'static Item> {
+    static ALL: [Item; 17] = ITEMS;
+    ALL.iter().find(|item| item.id == id)
+}
+
+/// The slots that a pack fills. A medicine is in its case, which has been
+/// counted, and a mask is on a face.
+pub fn slots(pack: &[String]) -> usize {
+    pack.iter().filter(|id| item_by(id).map_or(true, |item| matches!(item.kind, Use::Charm | Use::Gear))).count()
+}
+
+fn doses(pack: &[String]) -> usize {
+    pack.iter().filter(|id| item_by(id).map_or(false, |item| matches!(item.kind, Use::Medicine))).count()
+}
+
+fn cases(pack: &[String]) -> usize {
+    pack.iter().filter(|id| *id == "case").count()
+}
+
+/// Add the cases that the medicines in a pack need. Packs from before there
+/// was a case hold their medicines loose, and fill no more slots this way.
+pub fn put_in_cases(pack: &mut Vec<String>) {
+    let needed = doses(pack).div_ceil(DOSES);
+    for _ in cases(pack)..needed {
+        pack.push("case".to_owned());
+    }
+}
+
+/// Put one more thing in, with a case for it if it needs one. A pack that has
+/// no room for both stays as it was.
+pub fn stow(pack: &mut Vec<String>, id: &str) -> bool {
+    let mut fuller = pack.clone();
+    fuller.push(id.to_owned());
+    put_in_cases(&mut fuller);
+    // A medicine for which there is a case adds nothing.
+    let fits = slots(&fuller) <= SLOTS.max(slots(pack));
+    if fits {
+        *pack = fuller;
+    }
+    fits
+}
+
+/// Take one thing out. What was in a case comes out with it, and a case that
+/// only came along for a medicine leaves with the last one.
+pub fn unstow(pack: &mut Vec<String>, id: &str) {
+    let Some(index) = pack.iter().rposition(|other| other == id).filter(|index| *index < pack.len()) else { return };
+    pack.remove(index);
+    if id == "case" {
+        let mut room = cases(pack).saturating_mul(DOSES);
+        pack.retain(|other| {
+            let loose = item_by(other).map_or(false, |item| matches!(item.kind, Use::Medicine));
+            let stays = !loose || room > 0;
+            room = room.saturating_sub(usize::from(loose));
+            stays
+        });
+    } else if item_by(id).map_or(false, |item| matches!(item.kind, Use::Medicine)) {
+        let mut spare = cases(pack).saturating_sub(doses(pack).div_ceil(DOSES));
+        pack.retain(|other| {
+            let goes = other == "case" && spare > 0;
+            spare = spare.saturating_sub(usize::from(goes));
+            !goes
+        });
+    }
+}
+
+// ---- Tonics ----
+
+/// Something a tonic is made of.
+pub struct Ingredient {
+    pub id: &'static str,
+    pub name: &'static str,
+    /// The journal's only help: a hint, and never a mark on the map.
+    pub hint: &'static str,
+    /// A find of the valley that already counts as this.
+    pub find: &'static str,
+    /// It lives or glows, and only a jar brings it home that way.
+    pub lives: bool,
+}
+
+const fn thing(id: &'static str, name: &'static str, hint: &'static str) -> Ingredient {
+    Ingredient { id, name, hint, find: "", lives: false }
+}
+
+const fn alive(id: &'static str, name: &'static str, hint: &'static str) -> Ingredient {
+    Ingredient { lives: true, ..thing(id, name, hint) }
+}
+
+pub struct Tonic {
+    pub id: &'static str,
+    pub name: &'static str,
+    /// The world it opens.
+    pub world: &'static str,
+    /// What it does to whoever sips it, for ten seconds.
+    pub effect: &'static str,
+    pub needs: &'static [Ingredient],
+}
+
+/// In the order that most people brew them.
+pub static TONICS: [Tonic; 6] = [
+    Tonic {
+        id: "dusk",
+        name: "Dusk Tonic",
+        world: "vesper",
+        effect: "For ten seconds, you rattle when you walk.",
+        needs: &[
+            Ingredient { find: "foxfire", ..alive("foxfire", "Living foxfire", "Something glows deep in a cave. It fades if you shine a light on it.") },
+            Ingredient { find: "moonflower", ..alive("moonflower", "A moonflower", "It opens in the grass after dark, and closes if you run at it.") },
+            thing("crystal", "A humming crystal", "Down in the mines, the right one hums."),
+            thing("valley-venom", "A drop of valley venom", "Carry a rattlesnake to the cup by a cabin stove, and strike a bargain."),
+        ],
+    },
+    Tonic {
+        id: "feather",
+        name: "Feather Tonic",
+        world: "plume",
+        effect: "For ten seconds, your hat floats just above your head.",
+        needs: &[
+            Ingredient { find: "jay", ..thing("jay-feather", "A blue jay's feather", "Along the valley's trails, where the jays quarrel.") },
+            thing("bell-dust", "Bell dust", "It falls in Bell Hollow, only as the light line crosses, on the chime."),
+            thing("kite-thread", "Kite thread", "Give a mooring kite a better rock, and it leaves you the old thread."),
+            thing("sun-venom", "A drop of sun-side venom", "A pale snake, a cup, and good manners."),
+        ],
+    },
+    Tonic {
+        id: "frost",
+        name: "Frost Tonic",
+        world: "thaw",
+        effect: "For ten seconds, everybody else seems to move in slow motion. To them, you look extremely busy.",
+        needs: &[
+            thing("honey", "Wild honey", "Bees have a hollow log in the valley. Go slowly, and stay low."),
+            thing("black-sap", "Black sap", "Sail trees bleed only on the dark side of the trunk."),
+            alive("ember-glow", "An Ember's glow", "Far out on the dark side, crouch in the cold and keep quite still, until one chooses you."),
+            thing("dark-venom", "A drop of dark-side venom", "The snake that hums. It would like to be warm."),
+        ],
+    },
+    Tonic {
+        id: "eclipse",
+        name: "Eclipse Tonic",
+        world: "umbra",
+        effect: "For ten seconds, you hear your own knees.",
+        needs: &[
+            thing("holed-stone", "A river stone with a hole in it", "The river makes one in a thousand. Look where it runs slowest."),
+            thing("cloud-water", "Cloud water", "Above Plume's fog, a leaf can hold a piece of the sky."),
+            alive("singing-seed", "A singing seed", "Plume's vines let one go when the forest breathes out."),
+            thing("glider-venom", "A drop of glider venom", "It only ever comes down. Be there when it does."),
+        ],
+    },
+    Tonic {
+        id: "twin",
+        name: "Twin Tonic",
+        world: "hither",
+        effect: "For ten seconds, you have an extra shadow, and it is not doing what you do.",
+        needs: &[
+            thing("torn-leaf", "One leaf, torn in half", "The two halves must be from the same leaf, in the valley."),
+            alive("umbra-spark", "A spark from Umbra", "Something in the dark there strikes a light. Be quiet, and be close."),
+            alive("first-flower", "Thaw's first flower", "It opens on the first day of spring, and on no other."),
+            thing("umbra-venom", "A drop of Umbra venom", "Its rattle glows, so at least you will see it coming."),
+            thing("thaw-venom", "A drop of Thaw venom", "The two drops do not get along."),
+        ],
+    },
+    Tonic {
+        id: "last",
+        name: "The last tonic",
+        world: "hall",
+        effect: "For ten seconds, nothing happens at all.",
+        needs: &[thing("regular-venom", "One drop from somebody who never bites", "Pour a drop from each of your five vials together at the stove. Then wait.")],
+    },
+];
+
+pub fn tonic_by(id: &str) -> Option<&'static Tonic> {
+    TONICS.iter().find(|tonic| tonic.id == id)
+}
+
+/// Whether this must be carried in a jar.
+pub fn lives(id: &str) -> bool {
+    ingredient_by(id).map_or(false, |thing| thing.lives)
+}
+
+pub fn ingredient_by(id: &str) -> Option<&'static Ingredient> {
+    TONICS.iter().flat_map(|tonic| tonic.needs.iter()).find(|thing| thing.id == id)
+}
+
+// ---- Things left for others ----
+
+/// Something left in the world for whoever needs it.
+#[derive(Clone, Debug, PartialEq, FromJson, ToJson)]
+pub struct Parcel {
+    pub id: f64,
+    pub x: f64,
+    pub z: f64,
+    /// An item's id. A tank holds [`super::trip::TANK`] seconds.
+    pub what: String,
+    /// The account that left it, and the name others see.
+    pub from: String,
+    pub name: String,
+    pub since: f64,
+}
+
+/// Parcels in every world together. The oldest goes first.
+const MOST_PARCELS: usize = 200;
+pub const PARCEL_MS: f64 = 7.0 * 86_400_000.0;
+pub const REACH: f64 = 2.6;
+
+impl Parcel {
+    pub fn at(&self) -> Pt {
+        pt(self.x, self.z)
+    }
+}
+
+/// The least it takes to be thanked for helping, each day, by one person.
+pub const THANKS: f64 = 3.0;
+/// How many things one player can have lying about, waiting for somebody.
+pub const LEFT_AT_ONCE: usize = 8;
+
+impl Player {
+    /// How many finds the pack holds with what is in it now.
+    pub fn room(&self) -> usize {
+        // The mask and the first two tanks wait at the ring, and fill two
+        // slots from there.
+        let used = slots(&self.run.pack).saturating_add(if self.trip.is_some() { 2 } else { 0 });
+        SLOTS.saturating_sub(used).saturating_mul(FINDS_PER_SLOT)
+    }
+
+    /// Put one more thing in the pack that they have with them, if there is
+    /// room for it beside what they wear and what they have found.
+    pub fn stows(&mut self, id: &str) -> bool {
+        let before = self.run.pack.clone();
+        let worn = if self.trip.is_some() { 2 } else { 0 };
+        if !stow(&mut self.run.pack, id) {
+            return false;
+        }
+        // A medicine for which there is a case takes no more room.
+        let more = slots(&self.run.pack) > slots(&before);
+        let fits = !more || (slots(&self.run.pack).saturating_add(worn) <= SLOTS && self.run.satchel.len() <= self.room());
+        if !fits {
+            self.run.pack = before;
+        }
+        fits
+    }
+}
+
+impl Game {
+    /// Take one item out of a player's pack, and off their shelf at camp.
+    pub fn spend(&mut self, key: Key, id: &str) {
+        let Some(player) = self.player_mut(key) else { return };
+        if let Some(index) = player.run.pack.iter().position(|item| item == id) {
+            if index < player.run.pack.len() {
+                player.run.pack.remove(index);
+            }
+        }
+        let account = player.account.clone();
+        let mut profile = self.profile(&account);
+        profile.use_up(id);
+        self.keep_profile(&account, &profile);
+    }
+
+    /// Helping pays both ways, a few times a day for each pair.
+    pub fn thank(&mut self, helper: Key, helped: Key, why: &str) {
+        let (Some(from), Some(to)) = (self.player(helper), self.player(helped)) else { return };
+        if from.account == to.account {
+            return;
+        }
+        let (account, friend, name) = (from.account.clone(), to.account.clone(), to.name.clone());
+        let mut profile = self.profile(&account);
+        let kind = profile.help(&friend) <= THANKS;
+        self.keep_profile(&account, &profile);
+        self.deed(helper, &[("help", 1.0)], if kind { pay(35.0, 8.0) } else { pay(0.0, 0.0) }, if kind { why } else { "" });
+        if !kind {
+            self.notice(helper, &format!("{why}. {name} has paid you three times today, so this one is kindness"));
+        }
+    }
+
+    /// Put whatever a player has brought into the pot, and see what it makes.
+    pub fn brew(&mut self, key: Key, what: &str) {
+        let Some(player) = self.player(key).filter(|player| player.hiker() && at_range(player.b.at)) else { return };
+        let account = player.account.clone();
+        if what != "tonic" {
+            let Some(item) = item_by(what).filter(|item| matches!(item.kind, Use::Medicine)) else { return };
+            return self.brew_medicine(key, &account, item);
+        }
+        let brought: Vec<&'static str> = player.run.bundle.clone();
+        let mut profile = self.profile(&account);
+        profile.steep(&brought);
+        let made: Vec<&'static Tonic> = TONICS
+            .iter()
+            .filter(|tonic| {
+                !profile.tonics.iter().any(|id| id == tonic.id)
+                    && tonic.needs.iter().all(|thing| profile.steeped.iter().any(|id| id == thing.id))
+            })
+            .collect();
+        for tonic in &made {
+            profile.tonics.push(tonic.id.to_owned());
+        }
+        if let Some(player) = self.player_mut(key) {
+            player.run.bundle.clear();
+        }
+        self.keep_profile(&account, &profile);
+        if made.is_empty() {
+            let word = if brought.is_empty() { "The pot is waiting for something from the journal" } else { "It goes into the pot, and the color deepens" };
+            return self.notice(key, word);
+        }
+        for tonic in made {
+            let mut out = Out::new();
+            out.str("type", "vial");
+            out.str("id", tonic.id);
+            out.str("name", tonic.name);
+            self.send(key, out.finish());
+            self.deed(key, &[("tonic", 1.0)], pay(500.0, 120.0), tonic.name);
+        }
+    }
+
+    // ---- Parcels ----
+
+    pub fn load_parcels(&mut self) {
+        self.parcels = self.store.list("parcels");
+    }
+
+    fn keep_parcels(&mut self) {
+        let now = self.now;
+        self.parcels.retain(|parcel| now - parcel.since < PARCEL_MS);
+        let extra = self.parcels.len().saturating_sub(MOST_PARCELS);
+        self.parcels = self.parcels.split_off(extra.min(self.parcels.len()));
+        self.store.put_list("parcels", &self.parcels);
+    }
+
+    /// Leave something here for whoever comes next.
+    pub fn leave_parcel(&mut self, key: Key, what: &str) {
+        let now = self.now;
+        let Some(account) = self.player(key).filter(|player| player.hiker()).map(|player| player.account.clone()) else { return };
+        if self.parcels.iter().filter(|parcel| parcel.from == account).count() >= LEFT_AT_ONCE {
+            return self.notice(key, "You have left eight things already. Take one back, or give somebody time to find them");
+        }
+        if let Some(why) = self.player(key).and_then(|player| self.no_place(player, what)) {
+            return self.notice(key, why);
+        }
+        // Nobody can kneel and walk on with a creature.
+        self.let_go(key);
+        let Some(at) = self.put_down_at(key) else { return };
+        let Some(player) = self.player_mut(key) else { return };
+        if what == "tank" {
+            if !player.leave_tank() {
+                return self.notice(key, "You need the air you have");
+            }
+        } else if player.run.packed(what) && item_by(what).map_or(false, |item| matches!(item.kind, Use::Medicine)) {
+            self.spend(key, what);
+        } else {
+            return;
+        }
+        let Some(player) = self.player(key) else { return };
+        let id = self.parcels.iter().fold(0.0f64, |most, parcel| most.max(parcel.id)) + 1.0;
+        let parcel = Parcel {
+            id,
+            x: round(at.x * 10.0) / 10.0,
+            z: round(at.z * 10.0) / 10.0,
+            what: what.to_owned(),
+            from: player.account.clone(),
+            name: player.name.clone(),
+            since: now,
+        };
+        self.parcels.push(parcel);
+        self.keep_parcels();
+        self.deed(key, &[("leave", 1.0)], pay(0.0, 0.0), "");
+        self.notice(key, "Left here, for whoever needs it. It waits for seven days");
+    }
+
+    /// Pick up a parcel within reach.
+    pub fn take_parcel(&mut self, key: Key, id: f64) {
+        let Some(player) = self.player(key).filter(|player| player.hiker()) else { return };
+        let at = player.b.at;
+        let Some(parcel) = self.parcels.iter().find(|parcel| parcel.id == id && dist(parcel.at(), at) < REACH).cloned() else { return };
+        if parcel.what == "tank" {
+            let own = self.player(key).map_or(false, |player| player.account == parcel.from);
+            // Air is free at a camp, so nobody could need one there: its owner takes it out of the way.
+            let idle = own && of(parcel.at()).haven(parcel.at());
+            if !self.player_mut(key).map_or(false, |player| player.take_tank(own)) && !idle {
+                return self.notice(key, "Your own tanks are nearly full. Leave it for somebody who needs it");
+            }
+        } else {
+            if !self.player_mut(key).map_or(false, |player| player.stows(&parcel.what)) {
+                let days = days_left(parcel.since, self.now);
+                return self.notice(key, &format!("Your pack is full, so it stays here. It waits for {days} more {}", if days > 1.0 { "days" } else { "day" }));
+            }
+        }
+        self.parcels.retain(|parcel| parcel.id != id);
+        if parcel.what == "tank" {
+            self.lend_air(key, super::trip::TANK);
+        } else {
+            let Some(account) = self.player(key).map(|player| player.account.clone()) else { return };
+            let mut profile = self.profile(&account);
+            *profile.stores.or_insert(parcel.what.clone(), 0.0) += 1.0;
+            self.keep_profile(&account, &profile);
+        }
+        self.keep_parcels();
+        let own = self.player(key).map_or(false, |player| player.account == parcel.from);
+        self.notice(key, &if own { "Just where you left it".to_owned() } else { format!("{} left this, for whoever needed it", called(&parcel.name, "Another hiker")) });
+        self.thank_for(&parcel, key);
+    }
+
+    /// The parcels in sight, as a field of a view.
+    pub fn parcels_json(&self, player: &Player) -> String {
+        let at = player.b.at;
+        let rows: Vec<String> = self
+            .parcels
+            .iter()
+            .filter(|parcel| dist(parcel.at(), at) < 40.0 && of(parcel.at()).is(of(at)))
+            .map(|parcel| {
+                let mut out = Out::new();
+                out.num("id", parcel.id);
+                out.num("x", parcel.x);
+                out.num("z", parcel.z);
+                out.str("what", &parcel.what);
+                out.str("name", &parcel.name);
+                out.bool("own", parcel.from == player.account);
+                out.num("days", days_left(parcel.since, self.now));
+                out.finish()
+            })
+            .collect();
+        array(&rows)
+    }
+}
+
+/// What a player can pack, and how many of each they have.
+pub fn pack_json(profile: &Profile, far: bool) -> String {
+    let rows: Vec<String> = ITEMS
+        .iter()
+        .filter(|item| far || !item.far_only())
+        .map(|item| {
+            let mut out = Out::new();
+            out.str("id", item.id);
+            out.str("name", item.name);
+            out.str("text", item.text);
+            out.str("kind", match item.kind {
+                Use::Charm => "charm",
+                Use::Medicine => "medicine",
+                Use::Gear => "gear",
+                Use::Worn => "worn",
+            });
+            let packed = profile.pack.iter().filter(|id| *id == item.id).count();
+            out.num("have", match item.kind {
+                // There is always another one at camp, for whoever can use it.
+                Use::Gear => packed.saturating_add(usize::from(packed == 0 || item.several())) as f64,
+                Use::Worn => 1.0,
+                _ => profile.stores.get(item.id).copied().unwrap_or(0.0),
+            });
+            out.num("packed", if matches!(item.kind, Use::Worn) { 1.0 } else { packed as f64 });
+            out.finish()
+        })
+        .collect();
+    let mut out = Out::new();
+    out.num("slots", SLOTS as f64);
+    out.num("used", slots(&profile.pack) as f64);
+    out.raw("items", &array(&rows));
+    out.finish()
+}
+
+/// The finds that somebody carries, one line for each kind, the rarest first.
+/// Every list of them comes from here.
+pub fn carried_json(finds: &[&'static Find]) -> String {
+    let mut kinds: Vec<(&'static Find, f64)> = Vec::new();
+    for find in finds.iter().copied() {
+        match kinds.iter_mut().find(|(one, _)| one.id == find.id) {
+            Some((_, many)) => *many += 1.0,
+            None => kinds.push((find, 1.0)),
+        }
+    }
+    kinds.sort_by(|(a, _), (b, _)| b.rarity.cmp(&a.rarity));
+    let rows: Vec<String> = kinds
+        .iter()
+        .map(|(find, many)| {
+            let mut out = Out::new();
+            out.str("id", find.id);
+            out.str("name", find.name);
+            out.num("rarity", find.rarity as f64);
+            out.num("many", *many);
+            out.finish()
+        })
+        .collect();
+    array(&rows)
+}
+
+/// The world that an ingredient has to be fetched from. What a find of the
+/// valley can stand for, and a bargain at its stove, have none.
+pub fn grows(thing: &Ingredient) -> Option<&'static World> {
+    WORLDS.iter().copied().find(|world| world.moments.iter().any(|moment| matches!(moment.gives, Gives::Ingredient(id) if id == thing.id)))
+}
+
+/// What a tonic still lacks.
+pub fn needed<'a>(tonic: &'static Tonic, profile: &'a Profile) -> impl Iterator<Item = &'static Ingredient> + 'a {
+    let owned = |find: &str| !find.is_empty() && profile.finds.contains_key(find);
+    tonic.needs.iter().filter(move |thing| !profile.steeped.iter().any(|id| id == thing.id) && !owned(thing.find))
+}
+
+/// Whether this player has been everywhere that something for it comes from,
+/// so that they could brew it now. The last needs a drop of all the others.
+pub fn can_brew(tonic: &Tonic, profile: &Profile) -> bool {
+    let brewed = |id: &str| profile.tonics.iter().any(|other| other == id);
+    if tonic.id == "last" {
+        return TONICS.iter().all(|other| other.id == "last" || brewed(other.id));
+    }
+    let been = |world: &World| world.far.is_none() || profile.visits.contains_key(world.id);
+    tonic.needs.iter().all(|thing| grows(thing).map_or(true, been))
+}
+
+/// The shelf of tonics and what they need, for the journal. One that needs
+/// something from where they have not been is not there yet.
+pub fn vials_json(profile: &Profile) -> String {
+    let rows: Vec<String> = TONICS
+        .iter()
+        .map(|tonic| (tonic, profile.tonics.iter().any(|id| id == tonic.id)))
+        .filter(|(tonic, brewed)| *brewed || can_brew(tonic, profile))
+        .map(|(tonic, brewed)| {
+            let needs: Vec<String> = tonic
+                .needs
+                .iter()
+                .map(|thing| {
+                    let mut out = Out::new();
+                    out.str("name", thing.name);
+                    out.str("hint", &if thing.lives { format!("{} It wants a jar.", thing.hint) } else { thing.hint.to_owned() });
+                    out.bool("have", !needed(tonic, profile).any(|left| left.id == thing.id));
+                    out.finish()
+                })
+                .collect();
+            let mut out = Out::new();
+            out.str("id", tonic.id);
+            out.str("name", tonic.name);
+            out.bool("have", brewed);
+            out.str("effect", tonic.effect);
+            out.raw("needs", &array(&needs));
+            out.finish()
+        })
+        .collect();
+    array(&rows)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::game::goods::find_by;
+
+    fn pack(ids: &[&str]) -> Vec<String> {
+        ids.iter().map(|id| id.to_string()).collect()
+    }
+
+    #[test]
+    fn a_list_of_finds_names_each_kind_once_and_the_rarest_first() {
+        let carried: Vec<&'static Find> = ["jay", "sailscrap", "jay"].iter().filter_map(|id| find_by(id)).collect();
+        let list = carried_json(&carried);
+        assert_eq!(list.matches("\"id\":\"jay\"").count(), 1);
+        assert!(list.contains("\"many\":2"), "{list}");
+        assert!(list.find("sailscrap") < list.find("jay"), "{list}");
+        assert_eq!(carried_json(&[]), "[]");
+    }
+
+    #[test]
+    fn three_medicines_share_a_case() {
+        let mut mine = pack(&["clover"]);
+        for (dose, filled) in [("antivenom", 2), ("salve", 2), ("wrap", 2), ("breath", 3)] {
+            assert!(stow(&mut mine, dose));
+            assert_eq!(slots(&mine), filled, "{mine:?}");
+        }
+        assert_eq!(slots(&pack(&["mask"])), 0);
+    }
+
+    #[test]
+    fn a_case_comes_and_goes_with_what_is_in_it() {
+        let mut mine = Vec::new();
+        assert!(stow(&mut mine, "salve"));
+        unstow(&mut mine, "salve");
+        assert!(mine.is_empty());
+        for dose in ["salve", "salve", "salve", "wrap"] {
+            assert!(stow(&mut mine, dose));
+        }
+        unstow(&mut mine, "case");
+        assert_eq!((slots(&mine), doses(&mine)), (1, 3));
+        // An empty case is for what somebody may have left out there.
+        let mut empty = pack(&["case"]);
+        assert!(stow(&mut empty, "wrap"));
+        assert_eq!(slots(&empty), 1);
+    }
+
+    #[test]
+    fn a_full_pack_stays_as_it_was() {
+        let mut mine = pack(&["tank"; 8]);
+        assert!(!stow(&mut mine, "salve") && !stow(&mut mine, "rope"));
+        assert_eq!(mine, pack(&["tank"; 8]));
+        // A pack that was too full once still takes what adds nothing.
+        let mut over = pack(&["tank", "tank", "tank", "tank", "tank", "tank", "tank", "tank", "case"]);
+        assert!(stow(&mut over, "salve") && !stow(&mut over, "rope"));
+    }
+
+    #[test]
+    fn medicines_from_before_there_was_a_case_get_one() {
+        for count in 0..10 {
+            let mut old = pack(&["salve"; 10][..count]);
+            old.push("coat".to_owned());
+            put_in_cases(&mut old);
+            assert_eq!((slots(&old), doses(&old)), (1 + count.div_ceil(3), count));
+        }
+    }
+
+    #[test]
+    fn every_ingredient_has_one_name_and_a_hint() {
+        let mut ids: Vec<&str> = Vec::new();
+        for tonic in &TONICS {
+            for thing in tonic.needs {
+                assert!(!thing.hint.is_empty() && !ids.contains(&thing.id), "{}", thing.id);
+                assert!(thing.find.is_empty() || find_by(thing.find).is_some());
+                ids.push(thing.id);
+            }
+        }
+        // Twenty-one, and the last.
+        assert_eq!(ids.len(), 22);
+    }
+}

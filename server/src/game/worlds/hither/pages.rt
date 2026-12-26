@@ -1,0 +1,205 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+//! What the journal says of Hither.
+
+use crate::game::book::{body, seen, understood, watched, Being, Body, Life, Pages, Shape, Spin};
+use crate::game::moments::{Moment, When};
+
+pub static PAGES: Pages = Pages {
+    line: "There is another planet hanging over your head, with people on it, and they are waving.",
+    beside: &[
+        ("In the sky is", "another world, 24 times as wide as the Moon", "the Moon"),
+        ("You have", "two shadows, one blue and one orange", "one, and it is gray"),
+        ("A day is", "30 hours", "24 hours"),
+        ("At night you can", "read a book by the light of the neighbors", "bump into a chair"),
+    ],
+    star: "Hither and Yon go round each other, close enough to touch, as planets count it. Each always shows the other the same face. Both of them go round two suns, one white and one orange, who are also going round each other. It is a very old dance, and nobody has let go.",
+    real: "Two suns really do make two shadows, and each one is lit by the other sun, which is where the colors come from. A shadow was never black. It is only the light that is left.",
+    bent: "Two worlds this close, round two suns, would have to be a long way out to last. And your eyes could not really make out a field on another planet. Here they can, because somebody planted it for you to see.",
+    bring: &[
+        ("Coat", "for the Slate, at night"),
+        ("Seeds", "because all the air here was planted by somebody"),
+        ("A lamp", "so that you can wave back"),
+    ],
+    sky: "Two suns, and a whole world where the Moon should be. It has weather.",
+    air: "Gardens, planted by strangers. They breathe out all night, and hold one breath all day.",
+    danger: "It is mild, until dark. The first shift of rattlesnakes works days.",
+    look: "It is never quite the same light there, and each kind of light has somebody who likes it best. Stay until you have seen them all. At noon, when it gets dark, somebody has something to say.",
+    hours: &[
+        (0.0, "The suns are coming up. The day shift is stretching."),
+        (0.15, "It is the middle of the day here, and the middle of the night on Yon."),
+        (0.22, "It is noon, and dark. Yon stands in front of both suns, with a red edge all the way round."),
+        (0.28, "It is the middle of the day again, as if nothing had happened."),
+        (0.35, "It is afternoon. Watch your shadows come together."),
+        (0.5, "The suns are going down. There is a rattle from every stone, as the shift changes."),
+        (0.6, "It is night, and Yon is lit up like a window. The gardens are breathing."),
+    ],
+    story: ("Pen Pals", "What happens if you introduce them?"),
+    wobble: "they are upside down. we have written to tell them so",
+    places: &[
+        ("slate", "A wide dark plain, where plants that glow can be sown in rows. It is the only page that you can read from another planet."),
+        ("orchard-of-theirs", "Every tree here came from the other side, as a seed, in somebody's pocket."),
+        ("tide-stairs", "Yon pulls at the sea, and Yon never moves. So the tide came in once, a very long time ago, and it is still here."),
+        ("hither-post", "The Post Office. It handles seeds, mostly, and complaints."),
+    ],
+    lives: LIVES,
+    system: SYSTEM,
+};
+
+const LIVES: &[Life] = &[
+    Life { id: "looker", name: "Lookers", kind: Being::Creature, model: "looker", needs: &[("sleep under", "willow")], steps: &[] },
+    Life {
+        id: "blueback",
+        name: "Bluebacks",
+        kind: Being::Creature,
+        model: "blueback",
+        needs: &[("feed among", "garden")],
+        steps: &[
+            seen("blueback-1", "Bluebacks", "blueback", "A flock of something blue, sitting in the blue half of a shadow, being nobody."),
+            Moment {
+                says: "Each of your shadows is lit by the other sun. The orange sun's shadow is blue, and so are they, and that is not luck. It took a million years of hawks.",
+                hint: "Watch where they sit, and where they never do.",
+                ..watched("blueback-2", "Bluebacks", "blueback")
+            },
+            Moment {
+                hold: 8.0,
+                when: &[When::Still],
+                says: "Keep still, and let your blue shadow lie across them. They will settle in it, all round you, and that is as near to being trusted as a hiker gets.",
+                hint: "You have a blue shadow too. Lend it to them.",
+                ..understood("blueback-3", "Bluebacks", "blueback")
+            },
+        ],
+    },
+    Life {
+        id: "heliotrope",
+        name: "Heliotropes",
+        kind: Being::Plant,
+        model: "heliotrope",
+        needs: &[("grow beside", "garden")],
+        steps: &[
+            seen("heliotrope-1", "Heliotropes", "heliotrope", "A field of flowers, all facing the same way, like people at a show. The suns are behind them."),
+            Moment {
+                says: "They face Yon, and not the suns. Yon is always there, and it is always in the same place, and there is something to be said for that.",
+                hint: "Look where they are looking.",
+                ..watched("heliotrope-2", "Heliotropes", "heliotrope")
+            },
+            Moment {
+                hold: 6.0,
+                when: &[When::Still],
+                says: "When nobody is there, they droop. They are not drooping. So there is somebody on Yon at this moment, and you could wave.",
+                hint: "Ask yourself how a flower would know that anybody is home.",
+                ..understood("heliotrope-3", "Heliotropes", "heliotrope")
+            },
+        ],
+    },
+    Life {
+        id: "noon-singer",
+        name: "Noon singers",
+        kind: Being::Creature,
+        model: "noon-singer",
+        needs: &[("nest in", "willow")],
+        steps: &[
+            seen("noon-singer-1", "Noon singers", "noon-singer", "A brown bird with a great deal to say, waiting for its turn."),
+            Moment {
+                hold: 6.0,
+                says: "It only sings while the other world's shadow goes over. On Yon it is midnight then, and nobody hears a thing. Their own birds are asleep, and will do the same for us.",
+                hint: "Be near one when the light goes red at the edges.",
+                ..watched("noon-singer-2", "Noon singers", "noon-singer")
+            },
+            Moment {
+                hold: 6.0,
+                when: &[When::Still],
+                says: "It is quiet a few breaths before the shadow is here. So a sudden silence at midday is not a snake. It is a planet.",
+                hint: "What does it do just before?",
+                ..understood("noon-singer-3", "Noon singers", "noon-singer")
+            },
+        ],
+    },
+    Life {
+        id: "garden",
+        name: "Gardens from Yon",
+        kind: Being::Plant,
+        model: "source",
+        needs: &[],
+        steps: &[
+            seen("garden-1", "Gardens from Yon", "source", "Gold flowers, in rows, planted by somebody who did not sign it."),
+            Moment {
+                when: &[When::Full],
+                says: "It keeps the hours of home. It is day on Yon now, so it is breathing out, in the dark, a planet away from the sun it is thinking of.",
+                hint: "Sit by a full one for a while.",
+                ..watched("garden-2", "Gardens from Yon", "source")
+            },
+            Moment {
+                when: &[When::Breathed],
+                says: "At home these would hardly grow at all. Everything here does best a long way from where it started. All night there is a breath every minute and a half, so do your walking then.",
+                hint: "Breathe from one.",
+                ..understood("garden-3", "Gardens from Yon", "source")
+            },
+        ],
+    },
+    Life {
+        id: "willow",
+        name: "Blue willows",
+        kind: Being::Plant,
+        model: "willow",
+        needs: &[("would wash away without", "garden")],
+        steps: &[
+            seen("willow-1", "Blue willows", "willow", "A tree that has let its hair down, all of it, and all of it blue."),
+            Moment {
+                says: "Two suns are a lot of light, and blue is the part it can do without. So it hands that part back. It is a very generous tree, if you like blue.",
+                hint: "Stand under one for a while.",
+                ..watched("willow-2", "Blue willows", "willow")
+            },
+            Moment {
+                hold: 5.0,
+                when: &[When::Crouched],
+                says: "Inside, there is a small room with green walls, and nobody can see in. Somebody was sitting here before you. The ground is still flat.",
+                hint: "Get in under the branches, and get down low.",
+                ..understood("willow-3", "Blue willows", "willow")
+            },
+        ],
+    },
+    Life {
+        id: "day-shift",
+        name: "The day shift",
+        kind: Being::Snake,
+        model: "hither",
+        needs: &[("keeps out of the way of", "looker")],
+        steps: &[
+            Moment { range: 14.0, ..seen("day-shift-1", "The day shift", "hither", "Blue, like slate in the rain, and very punctual.") },
+            Moment {
+                range: 13.0,
+                hold: 5.0,
+                says: "It hunts while the suns are up, and goes to bed when its cousins on Yon are getting out of theirs. It has views about people who work nights.",
+                hint: "Watch one from where it cannot reach.",
+                ..watched("day-shift-2", "The day shift", "hither")
+            },
+            Moment {
+                hold: 4.0,
+                when: &[When::Holding("hither")],
+                says: "It looks past you the whole time, at the sky. There is somebody up there that it is not speaking to. At dusk it is thinking of its bed, and of nothing else, so dusk is when to walk.",
+                hint: "Carry one on the staff for a moment.",
+                ..understood("day-shift-3", "The day shift", "hither")
+            },
+        ],
+    },
+    Life {
+        id: "regular",
+        name: "The Regular",
+        kind: Being::Snake,
+        model: "deckchair",
+        needs: &[],
+        steps: &[seen("regular-1", "The Regular", "deckchair", "On Hither: a deckchair. It is empty. It is also warm.")],
+    },
+];
+
+/// Shared with Yon: the same sky, from the other end.
+pub const SYSTEM: &[Body] = &[
+    Body { away: 1.7, size: 1.7, turns: 3.0, starts: 0.25, line: "The white one. It is the elder by a few minutes, and it brings it up.", paint: ("#f7f3e6", "#aab0bd"), ..body("milk", "Milk", Shape::Sun, "two-suns") },
+    Body { away: 2.6, size: 1.3, turns: 3.0, starts: 0.75, line: "The orange one. Its light is what your blue shadow is missing.", paint: ("#ec9440", "#94481d"), ..body("marmalade", "Marmalade", Shape::Sun, "two-suns") },
+    Body { away: 17.0, size: 0.0, turns: 0.004, ..body("pair", "Hither and Yon", Shape::Moon, "two-suns") },
+    Body { away: 1.75, size: 0.72, turns: 1.004, starts: 0.75, spin: Spin::Locked(0.0), line: "Wet, and blue, and busy. They wave with whichever hand is not holding something.", paint: ("#6fa9c9", "#23405e"), ..body("hither", "Hither", Shape::World, "pair") },
+    Body { away: 1.75, size: 0.72, turns: 1.004, starts: 0.25, spin: Spin::Locked(0.0), line: "High, and dry, and gold, and it has never once set. Somebody up there is waving.", paint: ("#dcb25a", "#6b4526"), ..body("yon", "Yon", Shape::World, "pair") },
+    Body { away: 25.0, size: 1.6, turns: 0.001, starts: 0.4, line: "There were others, closer in. Two suns are hard on small planets. This is the one who saw them go.", paint: ("#9fb0c9", "#3f4c69"), ..body("witness", "Witness", Shape::Giant, "two-suns") },
+];

@@ -1,0 +1,89 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+//! Five stumps stand in the woods. One of them was well brought up.
+//!
+//! Nothing in the game tells of this, so nobody finds it except by reading,
+//! or by being polite to stumps. `curtain.rt` keeps a list of such things.
+
+use super::STUMPS;
+use crate::game::moments::{moment, step, tells, Kind, Moment, Scene, When};
+use crate::game::state::{Game, Key};
+use crate::game::util::{dist, Pt};
+use crate::game::worlds::of;
+
+/// Where it stands: the third from the west.
+pub const AT: Pt = {
+    let [_, _, third, _, _] = STUMPS;
+    third
+};
+
+pub const TIPS_BACK: Moment = Moment {
+    range: 2.6,
+    when: &[When::Hiker, When::TipsHat],
+    says: "You tip your hat to a stump. The stump tips its hat to you. Neither of you mentions it.",
+    wobble: "we asked it about the other four. it was too polite to say",
+    scene: 5.0,
+    steps: &[step("tip", 1.0), tells("back", 3.2)],
+    ..moment("polite-stump", Kind::Secret, AT)
+};
+
+impl Game {
+    /// Somebody tipped a hat. The first time it is a secret of theirs, and
+    /// after that it is only good manners.
+    pub fn tip_back(&mut self, key: Key) {
+        self.follow_moments(key);
+        let Some(player) = self.player(key) else { return };
+        let world = of(player.b.at);
+        let Some(moment) = world.moments.iter().find(|moment| moment.id == TIPS_BACK.id) else { return };
+        let knows = player.knows(&moment.name_in(world));
+        let busy = self.scenes.iter().any(|scene| scene.is(world, moment.id));
+        if !knows || busy || !self.rings_open || dist(player.b.at, AT) > moment.range {
+            return;
+        }
+        let by = player.name.clone();
+        self.scenes.push(Scene { world, moment, at: AT, start: self.now, whose: Vec::new(), gone: Vec::new(), by, begun: 0, slid: self.now });
+        self.clock = true;
+        self.mark_stale();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::game::store::Store;
+    use crate::game::trail::Known;
+    use crate::game::util::{pt, Rng};
+
+    /// One hiker, in the woods.
+    fn woods() -> Game {
+        let mut game = Game::new(false, 1.8e12, Rng::replay(5), Store::memory());
+        game.rings_open = true;
+        game.join(1, "a1", &json::from_str("{\"role\":\"hiker\",\"start\":1}").unwrap(), Known::default());
+        game.player_mut(1).unwrap().spawn_until = 0.0;
+        game
+    }
+
+    /// Stand beside a stump, tip a hat, and see whether anything tips back.
+    fn tips_back(game: &mut Game, stump: Pt) -> bool {
+        // The last one has put its hat back on by now.
+        game.now += 6000.0;
+        game.scenes.clear();
+        game.player_mut(1).unwrap().b.at = pt(stump.x, stump.z + 1.4);
+        game.say(1, "hat");
+        let answered = !game.scenes.is_empty();
+        game.now += 4000.0;
+        game.play_scenes();
+        answered
+    }
+
+    #[test]
+    fn the_third_stump_is_polite() {
+        let mut game = woods();
+        let answers = STUMPS.map(|stump| tips_back(&mut game, stump));
+        assert_eq!(answers, [false, false, true, false, false]);
+        // And not only to strangers.
+        assert!(tips_back(&mut game, AT));
+        assert!(tips_back(&mut game, AT));
+    }
+}

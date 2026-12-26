@@ -1,0 +1,385 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+//! Two hikers share their air by a hose.
+//!
+//! Side by side, one button joins their tanks. Air goes from the fuller to
+//! the emptier until both have the same, or until one of them steps away.
+//! Anybody may ask a stranger for air this way. So it never takes what the
+//! giver needs to walk home: nobody has to be careful whom they stand beside.
+
+use super::names::{called, NEIGHBOR, FRIEND, NOBODY};
+use super::out::Out;
+use super::state::{Game, Key, Player};
+use super::util::dist;
+use super::worlds::{of, Act};
+
+/// How near two hikers stand to join their tanks, and how long the hose is.
+const JOIN: f64 = 2.0;
+const LONG: f64 = 2.6;
+/// Seconds of air that go across in one second.
+const FLOW: f64 = 10.0;
+/// The least difference, in seconds of air, that is worth a hose.
+const WORTH: f64 = 12.0;
+/// What a giver keeps beyond the way home.
+const SPARE: f64 = 15.0;
+/// Whoever has less than this beyond the way home needs air now.
+const NEEDS: f64 = 60.0;
+/// Seconds of air that earn a thank you.
+const KIND: f64 = 5.0;
+
+/// A hose between two hikers.
+#[derive(Clone, Copy, Debug)]
+pub struct Hose {
+    pub giver: Key,
+    pub taker: Key,
+    /// When air last went across, and how much has in all.
+    at: f64,
+    given: f64,
+}
+
+/// Why it came off.
+enum End {
+    Equal,
+    Kept,
+    Apart,
+}
+
+impl Hose {
+    fn joins(&self, key: Key) -> bool {
+        self.giver == key || self.taker == key
+    }
+}
+
+/// Seconds of air in a hiker's tanks, if air means anything where they are.
+fn air(player: &Player) -> Option<f64> {
+    let there = player.hiker() && player.about() && player.foot.bites < 3 && !of(player.b.at).haven(player.b.at);
+    player.trip.as_ref().filter(|_| there).map(|trip| trip.air)
+}
+
+/// What a hiker could give, and still walk home.
+fn spare(player: &Player) -> f64 {
+    air(player).map_or(0.0, |air| (air - player.way_home(player.b.at) - SPARE).max(0.0))
+}
+
+/// How far apart two hikers are. Whoever is up on a ledge is not beside
+/// somebody at the foot of it.
+fn apart(one: &Player, other: &Player, now: f64) -> f64 {
+    dist(one.b.at, other.b.at).hypot(one.b.up(now) - other.b.up(now))
+}
+
+/// How much air would go from one to the other.
+fn worth(giver: &Player, taker: &Player) -> f64 {
+    let (Some(full), Some(low), Some(trip)) = (air(giver), air(taker), taker.trip.as_ref()) else { return 0.0 };
+    ((full - low) / 2.0).min(trip.most - low).min(spare(giver)).max(0.0)
+}
+
+impl Game {
+    pub fn hose_of(&self, key: Key) -> Option<&Hose> {
+        self.hoses.iter().find(|hose| hose.joins(key))
+    }
+
+    /// The hiker beside this one to share air with, and who gives.
+    fn sharer(&self, player: &Player) -> Option<(&Player, bool)> {
+        air(player)?;
+        if self.hose_of(player.key).is_some() {
+            return None;
+        }
+        // Both stand, or the same creature takes both along. If only one of
+        // them went along, the hose would come off at once.
+        let with = |one: &Player| one.ride().map(|ride| ride.which);
+        let beside = |other: &&Player| {
+            other.key != player.key && apart(other, player, self.now) <= JOIN && with(other) == with(player) && self.hose_of(other.key).is_none()
+        };
+        let mut best = None;
+        let mut most = WORTH / 2.0;
+        for other in self.players.iter().filter(beside) {
+            for (gives, amount) in [(true, worth(player, other)), (false, worth(other, player))] {
+                if amount >= most {
+                    most = amount;
+                    best = Some((other, gives));
+                }
+            }
+        }
+        best
+    }
+
+    /// The button that joins two tanks. Its number is 1 if somebody needs the
+    /// air soon, and then it comes before every other button.
+    pub fn hose_act(&self, player: &Player) -> Option<Act> {
+        let (other, gives) = self.sharer(player)?;
+        let name = called(&other.name, NEIGHBOR);
+        let words = if gives {
+            format!("Give {name} some air")
+        } else if other.name == NOBODY {
+            format!("Share the air of {name}")
+        } else {
+            format!("Share {name}'s air")
+        };
+        let taker = if gives { other } else { player };
+        let needs = air(taker).map_or(false, |air| air - taker.way_home(taker.b.at) < NEEDS);
+        Some(Act { what: "air", value: if needs { 1.0 } else { 0.0 }, words })
+    }
+
+    pub fn join_hose(&mut self, key: Key) {
+        let now = self.now;
+        let Some(player) = self.player(key).filter(|player| player.about()) else { return };
+        let Some((other, gives)) = self.sharer(player) else { return };
+        let (friend, name) = (other.key, called(&player.name, "The hiker beside you"));
+        let (giver, taker) = if gives { (key, friend) } else { (friend, key) };
+        self.hoses.push(Hose { giver, taker, at: now, given: 0.0 });
+        self.notice(friend, &format!("{name} has joined your tanks with a hose. Stay close"));
+        self.clock = true;
+        self.mark_stale();
+    }
+
+    /// Let the air go across. True while there is any hose.
+    pub fn tend_hoses(&mut self) -> bool {
+        let now = self.now;
+        for hose in self.hoses.clone() {
+            let (Some(giver), Some(taker)) = (self.player(hose.giver), self.player(hose.taker)) else {
+                self.take_off(hose.giver);
+                continue;
+            };
+            let together = air(giver).is_some() && air(taker).is_some() && apart(giver, taker, now) <= LONG;
+            let left = worth(giver, taker);
+            let low = air(taker).unwrap_or(0.0);
+            let level = air(giver).unwrap_or(0.0) - low < 1.0 || taker.trip.as_ref().map_or(true, |trip| trip.most - low < 1.0);
+            if !together || left < 0.4 {
+                self.end_hose(hose.giver, if !together { End::Apart } else if level { End::Equal } else { End::Kept });
+                continue;
+            }
+            let seconds = ((now - hose.at) / 1000.0).max(0.0).min(1.0);
+            let goes = left.min(FLOW * seconds);
+            if let Some(trip) = self.player_mut(hose.giver).and_then(|player| player.trip.as_mut()) {
+                trip.air = (trip.air - goes).max(0.0);
+            }
+            self.lend_air(hose.taker, goes);
+            for joined in self.hoses.iter_mut().filter(|other| other.giver == hose.giver) {
+                joined.at = now;
+                joined.given += goes;
+            }
+        }
+        !self.hoses.is_empty()
+    }
+
+    /// Take the hose off somebody, whatever the reason, and thank the giver.
+    /// It is called before either of them is gone.
+    pub fn take_off(&mut self, key: Key) {
+        self.end_hose(key, End::Apart);
+    }
+
+    fn end_hose(&mut self, key: Key, why: End) {
+        let Some(hose) = self.hose_of(key).copied() else { return };
+        self.hoses.retain(|other| other.giver != hose.giver);
+        self.mark_stale();
+        let name = |key: Key| self.player(key).map_or(FRIEND.to_owned(), |player| called(&player.name, FRIEND));
+        let (giver, taker) = (name(hose.giver), name(hose.taker));
+        if hose.given < KIND {
+            for key in [hose.giver, hose.taker] {
+                self.notice(key, "The hose came off before much went across");
+            }
+            return;
+        }
+        let (to_giver, to_taker) = match why {
+            End::Equal => (format!("You and {taker} have the same air now"), format!("You and {giver} have the same air now")),
+            End::Kept => ("That is all you can spare. The rest is your way home".to_owned(), format!("That is all {giver} can spare, and still walk home")),
+            End::Apart => (format!("The hose came off, and {taker} breathes easier"), format!("The hose came off, and {giver} gave you what went across")),
+        };
+        self.notice(hose.giver, &to_giver);
+        self.notice(hose.taker, &to_taker);
+        self.thank(hose.giver, hose.taker, "You shared your air");
+    }
+
+    /// The other end of the hose, for everybody who sees it.
+    pub fn hose_json(&self, player: &Player) -> Option<String> {
+        let hose = self.hose_of(player.key)?;
+        let gives = hose.giver == player.key;
+        let other = self.player(if gives { hose.taker } else { hose.giver })?;
+        let mut out = Out::new();
+        out.str("to", &other.id);
+        out.bool("gives", gives);
+        Some(out.finish())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::game::height::Lift;
+    use crate::game::state::Stance;
+    use crate::game::store::Store;
+    use crate::game::trail::Known;
+    use crate::game::trip::Trip;
+    use crate::game::util::{pt, Rng};
+    use crate::game::worlds::{named, World};
+
+    /// Two hikers side by side on Vesper, a way out from camp, with this much air.
+    fn pair(first: f64, second: f64) -> (Game, &'static World) {
+        let world = named("vesper").unwrap();
+        let mut game = Game::new(true, 1.8e12, Rng::replay(5), Store::memory());
+        game.legends = true;
+        game.rings_open = true;
+        for (key, account, air) in [(1, "aa", first), (2, "bb", second)] {
+            game.join(key, account, &json::from_str("{\"role\":\"hiker\",\"start\":1}").unwrap(), Known::default());
+            game.player_mut(key).unwrap().b.at = pt(world.far.unwrap().camp.x + 60.0 + key as f64, 0.0);
+            let mut trip = Trip::new(0.0, game.now);
+            trip.air = air;
+            game.player_mut(key).unwrap().trip = Some(trip);
+        }
+        (game, world)
+    }
+
+    fn airs(game: &Game) -> [f64; 2] {
+        [1, 2].map(|key| game.player(key).and_then(|player| player.trip.as_ref()).map_or(0.0, |trip| trip.air))
+    }
+
+    fn wait(game: &mut Game, seconds: f64) {
+        for _ in 0..(seconds * 5.0) as u32 {
+            game.now += 200.0;
+            game.tend_hoses();
+        }
+    }
+
+    fn helped(game: &mut Game) -> f64 {
+        // Asking counts as one more, in a copy that nobody keeps.
+        game.profile("aa").help("bb") - 1.0
+    }
+
+    #[test]
+    fn air_goes_from_the_fuller_to_the_emptier_until_they_are_equal() {
+        for asks in [1, 2] {
+            let (mut game, _) = pair(280.0, 100.0);
+            let words = game.hose_act(game.player(asks).unwrap()).unwrap().words;
+            assert!(words.starts_with(if asks == 1 { "Give " } else { "Share " }), "{words}");
+            game.play_with(asks, "air", 0.0);
+            assert!(game.hose_act(game.player(1).unwrap()).is_none() && game.hose_act(game.player(2).unwrap()).is_none());
+            wait(&mut game, 4.0);
+            let [giver, taker] = airs(&game);
+            assert!(giver > 235.0 && giver < 245.0 && (giver + taker - 380.0).abs() < 0.01, "{giver} {taker}");
+            wait(&mut game, 10.0);
+            let [giver, taker] = airs(&game);
+            assert!((giver - taker).abs() < 1.0 && game.hoses.is_empty());
+            assert_eq!(helped(&mut game), 1.0);
+        }
+    }
+
+    #[test]
+    fn nobody_shares_air_from_the_top_of_a_ledge() {
+        let (mut game, _) = pair(280.0, 100.0);
+        game.player_mut(1).unwrap().b.lift = Lift::Held(5.0);
+        assert!(game.hose_act(game.player(1).unwrap()).is_none() && game.hose_act(game.player(2).unwrap()).is_none());
+        game.player_mut(1).unwrap().b.lift = Lift::Ground;
+        assert!(game.hose_act(game.player(1).unwrap()).is_some());
+    }
+
+    #[test]
+    fn the_button_says_whose_air_it_is() {
+        let (mut game, _) = pair(280.0, 100.0);
+        let words = |game: &Game, key: Key| game.hose_act(game.player(key).unwrap()).unwrap().words;
+        // Nobody here has chosen a name.
+        assert_eq!([words(&game, 1), words(&game, 2)], ["Give the hiker beside you some air", "Share the air of the hiker beside you"]);
+        for (key, name) in [(1, "Juniper"), (2, "Wells")] {
+            game.player_mut(key).unwrap().name = name.to_owned();
+        }
+        assert_eq!([words(&game, 1), words(&game, 2)], ["Give Wells some air", "Share Juniper's air"]);
+    }
+
+    #[test]
+    fn nobody_gives_the_air_they_need_to_walk_home() {
+        let (mut game, _) = pair(120.0, 5.0);
+        let home = game.player(1).map(|player| player.way_home(player.b.at)).unwrap();
+        assert!(home > 20.0 && home < 80.0, "{home}");
+        game.play_with(2, "air", 0.0);
+        wait(&mut game, 20.0);
+        let [giver, taker] = airs(&game);
+        assert!(giver >= home + SPARE - 0.5 && taker > 5.0 && game.hoses.is_empty(), "{giver} {taker}");
+        // Whoever has only that much is not asked at all.
+        let (game, _) = pair(home + SPARE + 1.0, 5.0);
+        assert!(game.hose_act(game.player(2).unwrap()).is_none());
+    }
+
+    #[test]
+    fn a_step_away_takes_it_off_and_what_went_across_stays() {
+        let (mut game, _) = pair(280.0, 100.0);
+        game.play_with(1, "air", 0.0);
+        wait(&mut game, 2.0);
+        game.player_mut(2).unwrap().b.at.x += 2.5;
+        wait(&mut game, 1.0);
+        assert!(game.hoses.is_empty());
+        let [giver, taker] = airs(&game);
+        assert!(giver < 262.0 && taker > 118.0 && taker < 122.0, "{giver} {taker}");
+        assert_eq!(helped(&mut game), 1.0);
+    }
+
+    #[test]
+    fn whoever_drops_out_in_the_middle_still_did_it() {
+        for gone in [1, 2] {
+            let (mut game, _) = pair(280.0, 100.0);
+            game.play_with(2, "air", 0.0);
+            wait(&mut game, 2.0);
+            game.leave(gone);
+            assert!(game.hoses.is_empty());
+            assert_eq!(helped(&mut game), 1.0, "{gone} left");
+            wait(&mut game, 1.0);
+        }
+    }
+
+    #[test]
+    fn a_fall_a_ring_or_a_snake_in_the_middle_takes_it_off() {
+        let ways: [fn(&mut Game, Key); 3] = [
+            |game, key| (0..3).for_each(|_| drop(game.bite_player(key, 0.0, None))),
+            |game, key| {
+                let now = game.now;
+                game.player_mut(key).unwrap().arrive(pt(-114.0, 42.0), now);
+            },
+            |game, key| {
+                let player = game.player_mut(key).unwrap();
+                player.role = crate::game::ground::Role::Snake;
+                player.b.stance = Stance::Crawl;
+            },
+        ];
+        for (i, way) in ways.iter().enumerate() {
+            for key in [1, 2] {
+                let (mut game, _) = pair(280.0, 100.0);
+                game.play_with(1, "air", 0.0);
+                wait(&mut game, 1.0);
+                way(&mut game, key);
+                wait(&mut game, 1.0);
+                assert!(game.hoses.is_empty(), "{i}: {key}");
+            }
+        }
+    }
+
+    #[test]
+    fn it_pays_the_same_pair_a_few_times_a_day() {
+        let (mut game, _) = pair(300.0, 40.0);
+        let mut paid = Vec::new();
+        for _ in 0..5 {
+            for (key, air) in [(1, 300.0), (2, 40.0)] {
+                game.player_mut(key).unwrap().trip.as_mut().unwrap().air = air;
+            }
+            let before = game.profile("aa").xp;
+            game.play_with(1, "air", 0.0);
+            wait(&mut game, 20.0);
+            paid.push(game.profile("aa").xp - before);
+        }
+        assert!(paid[..3].iter().all(|xp| *xp >= 35.0), "{paid:?}");
+        assert!(paid[3..].iter().all(|xp| *xp < 35.0), "{paid:?}");
+    }
+
+    #[test]
+    fn there_is_no_hose_where_air_is_free_or_too_far_away() {
+        let (mut game, world) = pair(280.0, 100.0);
+        let camp = world.far.unwrap().camp;
+        for key in [1, 2] {
+            game.player_mut(key).unwrap().b.at = pt(camp.x, camp.z);
+        }
+        assert!(game.hose_act(game.player(2).unwrap()).is_none(), "at camp");
+        let (mut game, _) = pair(280.0, 100.0);
+        game.player_mut(2).unwrap().b.at.x += 3.0;
+        assert!(game.hose_act(game.player(2).unwrap()).is_none(), "too far");
+        let (game, _) = pair(110.0, 100.0);
+        assert!(game.hose_act(game.player(2).unwrap()).is_none(), "not worth it");
+    }
+}

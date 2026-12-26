@@ -1,0 +1,174 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+//! Tanks change hands. A tank that somebody leaves is off their back, out of
+//! their pack, and off their gauge, and not only the air in it.
+
+use super::pack::{stow, unstow};
+use super::state::Player;
+use super::trip::TANK;
+
+/// How many tanks everybody has, with nothing packed.
+pub const EVERYBODYS: usize = 2;
+
+impl Player {
+    /// Take a tank off, for whoever comes next. An extra one goes first, and
+    /// then one of the two that everybody has. False if they need the air.
+    pub fn leave_tank(&mut self) -> bool {
+        // What is left must do for the way home, because a stranger may take the rest.
+        let least = TANK + 10.0 + self.way_home(self.b.at);
+        let extra = self.run.packed("tank");
+        let Some(trip) = self.trip.as_mut().filter(|trip| trip.air > least) else { return false };
+        trip.air -= TANK;
+        trip.most = (trip.most - TANK).max(TANK);
+        if extra {
+            unstow(&mut self.run.pack, "tank");
+        } else {
+            trip.lent = true;
+        }
+        true
+    }
+
+    /// Put a tank on that lies here. It fills the gap where one was. Their
+    /// own extra one goes back in the pack, and anybody else only takes the
+    /// air. False if it would do them no good.
+    pub fn take_tank(&mut self, own: bool) -> bool {
+        let finds = self.run.satchel.len();
+        let mut fuller = self.run.pack.clone();
+        let fits = own && stow(&mut fuller, "tank");
+        let before = std::mem::replace(&mut self.run.pack, fuller);
+        // Something that they found may lie in its place by now.
+        let back = fits && finds <= self.room();
+        let Some(trip) = self.trip.as_mut() else {
+            self.run.pack = before;
+            return false;
+        };
+        if trip.lent {
+            trip.lent = false;
+            trip.most += TANK;
+            self.run.pack = before;
+            return true;
+        }
+        if back {
+            trip.most += TANK;
+            return true;
+        }
+        // Without room for half of it, most of the air would be lost.
+        let useful = trip.most - trip.air >= TANK / 2.0;
+        self.run.pack = before;
+        useful
+    }
+
+    /// There are always two tanks at a camp. True if one was missing.
+    pub fn two_tanks(&mut self) -> bool {
+        let Some(trip) = self.trip.as_mut().filter(|trip| trip.lent) else { return false };
+        trip.lent = false;
+        trip.most += TANK;
+        true
+    }
+
+    /// How many of everybody's tanks are still on their back.
+    pub fn worn_tanks(&self) -> usize {
+        let lent = self.trip.as_ref().map_or(false, |trip| trip.lent);
+        EVERYBODYS.saturating_sub(usize::from(lent))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::game::goods::find_by;
+    use crate::game::state::{Game, Key};
+    use crate::game::store::Store;
+    use crate::game::trail::Known;
+    use crate::game::trip::Trip;
+    use crate::game::util::{pt, Rng};
+    use crate::game::worlds::named;
+
+    /// Somebody 60 meters from the camp on Vesper, with these things and full tanks.
+    fn out_there(game: &mut Game, key: Key, account: &str, pack: &[&str]) {
+        game.join(key, account, &json::from_str("{\"role\":\"hiker\",\"start\":1}").unwrap(), Known::default());
+        let camp = named("vesper").unwrap().far.unwrap().camp;
+        let now = game.now;
+        let player = game.player_mut(key).unwrap();
+        player.b.at = pt(camp.x + 60.0, 0.0);
+        player.run.pack = pack.iter().map(|id| (*id).to_owned()).collect();
+        player.trip = Some(Trip::new(player.run.pack.iter().filter(|id| *id == "tank").count() as f64, now));
+    }
+
+    fn game() -> Game {
+        let mut game = Game::new(true, 1.8e12, Rng::replay(5), Store::memory());
+        game.legends = true;
+        game.rings_open = true;
+        game
+    }
+
+    /// The air they have, what their tanks hold, the pack, and the tanks that everybody sees.
+    fn has(game: &Game, key: Key) -> (f64, f64, Vec<String>, String) {
+        let player = game.player(key).unwrap();
+        let trip = player.trip.as_ref().unwrap();
+        let gear = game.gear_json(player);
+        let tanks = gear.split("{\"id\":\"tank\"").nth(1).map_or(String::new(), |rest| rest.split('}').next().unwrap().to_owned());
+        (trip.air, trip.most, player.run.pack.clone(), tanks)
+    }
+
+    #[test]
+    fn an_extra_tank_that_is_left_behind_is_out_of_the_pack() {
+        let mut game = game();
+        out_there(&mut game, 1, "aa", &["tank", "tank", "coat"]);
+        assert_eq!(has(&game, 1), (600.0, 600.0, vec!["tank".to_owned(), "tank".to_owned(), "coat".to_owned()], ",\"much\":4".to_owned()));
+        let room = game.player(1).unwrap().room();
+        game.leave_parcel(1, "tank");
+        assert_eq!(has(&game, 1), (450.0, 450.0, vec!["tank".to_owned(), "coat".to_owned()], ",\"much\":3".to_owned()));
+        assert!(game.player(1).unwrap().room() > room, "its slot is free for finds");
+        // It comes back whole, although the other tanks are full.
+        let id = game.parcels[0].id;
+        game.take_parcel(1, id);
+        assert_eq!(has(&game, 1), (600.0, 600.0, vec!["tank".to_owned(), "coat".to_owned(), "tank".to_owned()], ",\"much\":4".to_owned()));
+        assert!(game.parcels.is_empty());
+    }
+
+    #[test]
+    fn whoever_leaves_one_of_the_two_has_one_until_they_are_at_a_camp() {
+        let mut game = game();
+        out_there(&mut game, 1, "aa", &["coat"]);
+        game.leave_parcel(1, "tank");
+        assert_eq!(has(&game, 1), (150.0, 150.0, vec!["coat".to_owned()], String::new()));
+        // One is the least that anybody keeps.
+        game.leave_parcel(1, "tank");
+        assert_eq!(game.parcels.len(), 1);
+        let camp = named("vesper").unwrap().far.unwrap().camp;
+        game.player_mut(1).unwrap().b.at = camp;
+        game.breathe(1);
+        assert_eq!(has(&game, 1), (300.0, 300.0, vec!["coat".to_owned()], ",\"much\":2".to_owned()));
+    }
+
+    #[test]
+    fn a_tank_with_no_room_left_for_it_is_only_air() {
+        let mut game = game();
+        out_there(&mut game, 1, "aa", &["tank", "coat", "lamp", "rope", "canteen", "jar"]);
+        game.leave_parcel(1, "tank");
+        let id = game.parcels[0].id;
+        // The free slot is full of finds by now.
+        let room = game.player(1).unwrap().room();
+        game.player_mut(1).unwrap().run.satchel = vec![find_by("jay").unwrap(); room];
+        game.take_parcel(1, id);
+        assert_eq!(game.parcels.len(), 1, "with full tanks it stays where it is");
+        game.player_mut(1).unwrap().trip.as_mut().unwrap().air = 100.0;
+        game.take_parcel(1, id);
+        let (air, most, pack, _) = has(&game, 1);
+        assert_eq!((air, most, pack.contains(&"tank".to_owned())), (250.0, 300.0, false));
+    }
+
+    #[test]
+    fn a_dropped_connection_brings_back_as_many_tanks_as_there_were() {
+        let mut game = game();
+        out_there(&mut game, 1, "aa", &["coat"]);
+        game.leave_parcel(1, "tank");
+        game.leave(1);
+        game.now += 5000.0;
+        game.join(1, "aa", &json::from_str("{\"role\":\"hiker\",\"start\":1}").unwrap(), Known::default());
+        let player = game.player(1).unwrap();
+        assert_eq!((player.trip.as_ref().unwrap().most, player.worn_tanks()), (150.0, 1));
+    }
+}

@@ -1,0 +1,1098 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+//! What the things in a pack do once they are out of it: a sunshade, a lamp,
+//! and a jar for whatever lives or glows. The rope has `rope.rt`.
+//!
+//! A friend who stands close enough shares the shade and the warmth.
+
+use super::ground::{blocked, Role};
+use super::legend::Glint;
+use super::moments::{Gives, Moment};
+use super::names::{called, the};
+use super::out::{array, strings, Out};
+use super::pack::{ingredient_by, item_by, lives, stow, unstow, Item, FINDS_PER_SLOT};
+use super::rides::Gift;
+use super::state::{Game, Key, Player, Stance};
+use super::util::{dist, pt, Pt};
+use super::worlds::valley::at_range;
+use super::worlds::{of, Act, Air};
+
+/// How far from its pole a sunshade covers somebody.
+const COVER: f64 = 1.9;
+/// How far a lamp warms, and how far away it is still too bright for whatever
+/// is shy of light.
+const WARMS: f64 = 2.2;
+pub const TOO_BRIGHT: f64 = 9.0;
+/// The wind that takes a sunshade, in meters a second, counted from whoever
+/// holds it. A hiker who crouches over it can hold on in much more.
+const HOLDS: f64 = 10.5;
+const HOLDS_LOW: f64 = 16.0;
+/// Seconds of that before it goes.
+const LETS_GO: f64 = 1.6;
+/// How fast the wind carries one off.
+const TUMBLES: f64 = 6.5;
+/// How close to pick one up, and how close its owner is to be handed it.
+const GRAB: f64 = 1.8;
+const HAND_OVER: f64 = 8.0;
+/// How close to come to somebody whose sunshade one carries.
+const MEET: f64 = 3.0;
+/// How far from the middle of a camp its spare jars stand.
+const SHELF: f64 = 6.0;
+/// What a full pack could do without, to make room for a jar, the least
+/// missed first, and how many of them are offered.
+const SPARE: [&str; 6] = ["rope", "lamp", "sunshade", "case", "canteen", "coat"];
+const OFFERED: usize = 3;
+/// The page is told no more often than this that a jar is missing.
+const REMIND_MS: f64 = 9_000.0;
+/// How long everybody can see something go out in a hand.
+const SLIPS_MS: f64 = 4_500.0;
+/// How long until something alive that comes by itself comes to them again.
+const AGAIN_MS: f64 = 60_000.0;
+
+/// What a hiker has out of the pack.
+#[derive(Default)]
+pub struct Gear {
+    /// The lamp is lit.
+    pub lamp: bool,
+    /// The sunshade is open.
+    pub open: bool,
+    /// From 0 to 1, how close the wind is to having it.
+    pull: f64,
+    /// Where its hiker was, when, and how fast they go.
+    was: Option<(Pt, f64)>,
+    pace: Pt,
+    reminded_at: f64,
+    /// When they last pulled somebody up on a rope.
+    pub heaved_at: f64,
+    /// What went out in their hand last, and when.
+    slipped: Option<(&'static str, f64)>,
+}
+
+/// A sunshade that the wind took. It is worth nothing, and hard to do without.
+pub struct Adrift {
+    pub id: f64,
+    owner: Key,
+    look: String,
+    from: Pt,
+    /// Where it comes to rest.
+    to: Pt,
+    since: f64,
+    /// Who has it on their pack, and brings it back.
+    with: Option<Key>,
+}
+
+impl Adrift {
+    /// Whether it lies there for anybody to pick up.
+    fn lies(&self, now: f64) -> bool {
+        self.with.is_none() && self.rests(now)
+    }
+
+    /// How many seconds it tumbles.
+    fn lasts(&self) -> f64 {
+        dist(self.from, self.to) / TUMBLES
+    }
+
+    fn rests(&self, now: f64) -> bool {
+        now >= self.since + self.lasts() * 1000.0
+    }
+}
+
+/// What keeps the sun off somebody.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Shade {
+    /// Their own sunshade.
+    Own,
+    /// The sunshade of somebody beside them.
+    Friend,
+    /// Something that stands there: a kind of thing, or of creature.
+    Stands(&'static str),
+}
+
+/// What the air is like for one hiker.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Felt {
+    pub air: Air,
+    /// A lamp takes the edge off it.
+    pub eased: bool,
+}
+
+impl Player {
+    /// Whether this hiker shines a light: a lamp, or the torch of a mine.
+    pub fn shines(&self) -> bool {
+        self.lit || (self.hiker() && self.gear.lamp && self.run.packed("lamp"))
+    }
+
+    fn shaded_by(&self) -> bool {
+        self.hiker() && self.gear.open && self.run.packed("sunshade")
+    }
+
+    /// The jars in the pack, and what is in them.
+    fn jars(&self) -> (usize, Vec<&'static str>) {
+        let all = self.run.pack.iter().filter(|id| *id == "jar").count();
+        (all, self.run.bundle.iter().copied().filter(|id| lives(id)).collect())
+    }
+
+    /// Whether there is a jar in the pack, full or not.
+    pub fn owns_jar(&self) -> bool {
+        self.jars().0 > 0
+    }
+
+    /// Whether nothing alive could be brought home in this pack.
+    pub fn lacks_jar(&self) -> bool {
+        let (all, full) = self.jars();
+        full.len() >= all
+    }
+
+    /// Their pack with a jar in the place of `id`. A case with something in it
+    /// is not spare.
+    fn with_jar_for(&self, id: &str) -> Option<Vec<String>> {
+        let mut pack = self.run.pack.clone();
+        unstow(&mut pack, id);
+        let one_less = pack.len().saturating_add(1) == self.run.pack.len();
+        (one_less && stow(&mut pack, "jar")).then_some(pack)
+    }
+
+    /// Put everything away, as on the way through a ring.
+    pub fn put_away(&mut self) {
+        self.gear.open = false;
+        self.gear.pull = 0.0;
+        self.gear.was = None;
+    }
+}
+
+impl Game {
+    // ---- Shade, warmth and light ----
+
+    /// What keeps the sun off this player, if anything does. This is the one
+    /// answer to that question: heat asks it, and so should any flare.
+    pub fn shade_over(&self, key: Key) -> Option<Shade> {
+        let player = self.player(key)?;
+        if player.shaded_by() {
+            return Some(Shade::Own);
+        }
+        if player.given(Gift::Shade) {
+            return Some(Shade::Stands("company"));
+        }
+        let (at, now) = (player.b.at, self.now);
+        let friend = |other: &&Player| other.shaded_by() && dist(other.b.at, at) <= COVER && other.b.level_with(&player.b, now);
+        if self.players.iter().any(|other| friend(&other)) {
+            return Some(Shade::Friend);
+        }
+        // Up on a ledge, only the night is tall enough.
+        of(at).shade_at(at, now).filter(|what| *what == "dark" || player.b.up(now) < 0.5).map(Shade::Stands)
+    }
+
+    /// Whether a light shines within `reach` of `at`, at that height.
+    pub fn light_near(&self, at: Pt, reach: f64) -> bool {
+        self.players.iter().any(|player| player.about() && player.shines() && dist(player.b.at, at) <= reach)
+    }
+
+    /// What the air is like for this player, with what they packed, what is
+    /// over their head, and who or what stands beside them.
+    pub fn felt(&self, player: &Player) -> Felt {
+        let at = player.b.at;
+        let air = of(at).site().map_or(Air::Fair, |site| player.kit().feels(site.air_up(at, player.b.up(self.now), self.now)));
+        // Foul air lies low, and a ledge is above it.
+        let aired = matches!(air, Air::Foul) && player.shelf().map_or(false, |ledge| ledge.high > 0.0);
+        match air {
+            _ if aired => Felt { air: Air::Fair, eased: false },
+            Air::Hot | Air::Cold if self.mild(at) => Felt { air: Air::Fair, eased: false },
+            Air::Foul if player.given(Gift::Air) => Felt { air: Air::Fair, eased: false },
+            Air::Hot if self.shade_over(player.key).is_some() => Felt { air: Air::Fair, eased: false },
+            Air::Cold if player.given(Gift::Warmth) || self.warmed(player.key, at) => Felt { air: Air::Fair, eased: false },
+            Air::Cold => Felt { air, eased: self.light_near(at, WARMS) },
+            _ => Felt { air, eased: false },
+        }
+    }
+
+    // ---- Taking things out ----
+
+    /// Use something from the pack. A second press of the same button changes
+    /// nothing, so a slow page cannot undo what it asked for.
+    pub fn use_gear(&mut self, key: Key, what: &str, value: f64) {
+        let on = value > 0.0;
+        let Some(player) = self.player_mut(key).filter(|player| player.hiker() && player.about()) else { return };
+        match what {
+            "lamp" if player.run.packed("lamp") => player.gear.lamp = on,
+            "sunshade" if player.run.packed("sunshade") && !of(player.b.at).cave => {
+                player.put_away();
+                player.gear.open = on;
+                self.clock = true;
+            }
+            "jar" => self.take_jar(key),
+            "adrift" => self.catch(key, value),
+            _ => {}
+        }
+    }
+
+    /// What this player could do with their hands here, beside what the world
+    /// offers. Each is a button, and comes back to [`Game::use_gear`].
+    pub fn gear_acts(&self, key: Key) -> Vec<Act> {
+        let Some(player) = self.player(key).filter(|player| player.hiker() && player.about() && player.carry.is_none()) else { return Vec::new() };
+        let (at, now) = (player.b.at, self.now);
+        let mut acts = Vec::new();
+        let laden = self.brings(key).is_some() && player.run.packed("sunshade");
+        for one in self.adrift.iter().filter(|one| !laden && one.owner != key && one.lies(now) && dist(one.to, at) < GRAB) {
+            let name = self.player(one.owner).map_or("somebody".to_owned(), |owner| called(&owner.name, "a hiker"));
+            acts.push(Act { what: "adrift", value: one.id, words: format!("Pick up {name}'s sunshade") });
+        }
+        if self.jar_waits(player) {
+            acts.push(Act { what: "jar", value: 1.0, words: "Take a jar".to_owned() });
+        }
+        acts
+    }
+
+    // ---- Jars ----
+
+    /// Whether a jar stands here that this hiker lacks and could carry.
+    fn jar_waits(&self, player: &Player) -> bool {
+        let mut fuller = player.run.pack.clone();
+        self.jars_stand(player) && stow(&mut fuller, "jar") && player.room() >= player.run.satchel.len().saturating_add(FINDS_PER_SLOT)
+    }
+
+    /// Whether this hiker lacks a jar, and stands where there are some.
+    fn jars_stand(&self, player: &Player) -> bool {
+        let at = player.b.at;
+        let shelf = at_range(at) || of(at).far.map_or(false, |far| far.breathes && dist(far.camp, at) < SHELF);
+        self.rings_open && shelf && player.lacks_jar()
+    }
+
+    /// What somebody with a full pack could leave by the jars, if they could
+    /// use one on this world.
+    fn spares(&self, player: &Player) -> Vec<&'static Item> {
+        let wanted = |moment: &Moment| matches!(moment.gives, Gives::Ingredient(id) if lives(id) && player.run.needs(id));
+        if !self.jars_stand(player) || self.jar_waits(player) || !of(player.b.at).moments.iter().any(wanted) {
+            return Vec::new();
+        }
+        // Nobody leaves a rope that a friend still hangs from.
+        let here = |id: &&&str| **id != "rope" || !self.rope_out(player.key);
+        SPARE.iter().filter(here).filter(|id| player.with_jar_for(id).is_some()).filter_map(|id| item_by(id)).take(OFFERED).collect()
+    }
+
+    /// The same as a choice for the page: see [`Game::swap_for_jar`].
+    pub fn room_json(&self, player: &Player) -> Option<String> {
+        let words: Vec<String> = self.spares(player).iter().map(|item| format!("Leave {}", the(item.name))).collect();
+        if words.is_empty() {
+            return None;
+        }
+        let mut out = Out::new();
+        out.str("what", "jar");
+        out.bool("open", true);
+        out.str("words", "Make room for a jar");
+        out.raw("choices", &strings(&words));
+        Some(out.finish())
+    }
+
+    /// Leave the one that was chosen, and take a jar. True if it was for this.
+    pub fn swap_for_jar(&mut self, key: Key, what: &str, choice: f64) -> bool {
+        if what != "jar" {
+            return false;
+        }
+        let Some(player) = self.player(key) else { return true };
+        let spares = self.spares(player);
+        let Some((_, item)) = spares.iter().enumerate().find(|(i, _)| *i as f64 == choice) else { return true };
+        let Some(pack) = player.with_jar_for(item.id) else { return true };
+        if let Some(player) = self.player_mut(key) {
+            if item.id == "sunshade" {
+                player.put_away();
+            }
+            player.run.pack = pack;
+        }
+        self.notice(key, &format!("A clean jar, with holes in the lid. The {} goes home without you", item.name.to_lowercase()));
+        true
+    }
+
+    fn take_jar(&mut self, key: Key) {
+        if !self.player(key).map_or(false, |player| self.jar_waits(player)) {
+            return;
+        }
+        if let Some(player) = self.player_mut(key) {
+            stow(&mut player.run.pack, "jar");
+        }
+        self.notice(key, "A clean jar, with holes in the lid");
+    }
+
+    /// Whether this moment gives something that would go out in the hand. It
+    /// says so, and what would help.
+    pub fn slips_away(&mut self, key: Key, moment: &Moment) -> bool {
+        let Gives::Ingredient(id) = moment.gives else { return false };
+        self.goes_out(key, id)
+    }
+
+    /// Whether it went out in their hand a moment ago. It does not come again
+    /// at once to somebody who stands there and still has no jar.
+    pub fn just_slipped(&self, key: Key, moment: &Moment) -> bool {
+        let Gives::Ingredient(id) = moment.gives else { return false };
+        lives(id) && self.player(key).map_or(false, |player| player.lacks_jar() && self.now - player.gear.reminded_at < AGAIN_MS)
+    }
+
+    /// The same for a find that lies on the trail and still counts for the pot.
+    pub fn too_bright_to_hold(&mut self, key: Key, glint: &Glint) -> bool {
+        let id = glint.find.id;
+        let wanted = self.rings_open && lives(id) && self.player(key).map_or(false, |player| player.hiker() && player.run.needs(id));
+        let Some(account) = self.player(key).map(|player| player.account.clone()).filter(|_| wanted) else { return false };
+        !self.profile(&account).finds.contains_key(id) && self.goes_out(key, id)
+    }
+
+    /// Put what lives or glows in a jar, for the pot.
+    pub fn jar_up(&mut self, key: Key, find: &str) {
+        let Some(thing) = ingredient_by(find).filter(|thing| thing.lives) else { return };
+        if self.player(key).map_or(false, |player| player.hiker() && !player.lacks_jar()) {
+            self.take_home(key, thing.id);
+        }
+    }
+
+    fn goes_out(&mut self, key: Key, id: &str) -> bool {
+        let now = self.now;
+        let Some(player) = self.player_mut(key).filter(|player| lives(id) && player.lacks_jar()) else { return false };
+        if now - player.gear.reminded_at > REMIND_MS {
+            player.gear.reminded_at = now;
+            player.gear.slipped = ingredient_by(id).map(|thing| (thing.id, now));
+            player.seeking.hush(now);
+            let none = !player.owns_jar();
+            self.notice(key, if none {
+                "It fades in your hand. A jar would keep it: there is one by every stove, and in every camp."
+            } else {
+                "Your jar is taken, and these two would not get on"
+            });
+        }
+        true
+    }
+
+    // ---- What the wind does ----
+
+    /// How much farther a step goes with an open sunshade: it is a sail too.
+    pub fn sails(&self, player: &Player, from: Pt, to: Pt) -> f64 {
+        let gap = dist(from, to);
+        if !player.shaded_by() || gap < 0.001 {
+            return 1.0;
+        }
+        let wind = of(from).outdoors().wind_at(self.now);
+        let along = (wind.x * (to.x - from.x) + wind.z * (to.z - from.z)) / gap;
+        (1.0 + 0.05 * along).max(0.8).min(1.4)
+    }
+
+    /// Go on with what the wind has hold of. True while any of it moves.
+    pub fn tend_gear(&mut self) -> bool {
+        let now = self.now;
+        let (mut busy, mut gone) = (false, Vec::new());
+        for player in self.players.iter_mut().filter(|player| player.shaded_by()) {
+            let world = of(player.b.at);
+            let outdoors = world.outdoors();
+            if outdoors.wind == pt(0.0, 0.0) || player.given(Gift::Warmth) {
+                continue;
+            }
+            // Whoever hangs from it with both hands does not let go of it.
+            if player.climbs().is_some() {
+                player.gear.pull = 0.0;
+                player.gear.was = None;
+                continue;
+            }
+            busy = true;
+            let (was, since) = player.gear.was.unwrap_or((player.b.at, now));
+            let passed = (now - since) / 1000.0;
+            if passed >= 0.4 || player.gear.was.is_none() {
+                player.gear.was = Some((player.b.at, now));
+                let by = passed.max(0.4);
+                player.gear.pace = pt((player.b.at.x - was.x) / by, (player.b.at.z - was.z) / by);
+            }
+            let lee = if world.lee_at(player.b.at, now) { 0.5 } else { 1.0 };
+            let (wind, pace) = (outdoors.wind_at(now), player.gear.pace);
+            let felt = (wind.x * lee - pace.x).hypot(wind.z * lee - pace.z);
+            let holds = if matches!(player.b.stance, Stance::Crouch) { HOLDS_LOW } else { HOLDS };
+            // Ten times a second.
+            player.gear.pull = (player.gear.pull + if felt > holds { 0.1 / LETS_GO } else { -0.05 }).max(0.0);
+            if player.gear.pull >= 1.0 {
+                gone.push(player.key);
+            }
+        }
+        for key in gone {
+            self.blow_away(key);
+        }
+        self.bring_back();
+        let moving = self.adrift.iter().any(|one| !one.rests(now));
+        if busy || moving {
+            self.mark_stale();
+        }
+        busy || moving
+    }
+
+    fn blow_away(&mut self, key: Key) {
+        let now = self.now;
+        let Some(player) = self.player(key) else { return };
+        let (at, look) = (player.b.at, player.run.worn_as("sunshade").to_owned());
+        let Some(to) = landing(at, of(at).outdoors().wind_at(now)) else { return };
+        let id = self.adrift.iter().fold(0.0f64, |most, one| most.max(one.id)) + 1.0;
+        self.adrift.push(Adrift { id, owner: key, look, from: at, to, since: now, with: None });
+        if let Some(player) = self.player_mut(key) {
+            player.put_away();
+            unstow(&mut player.run.pack, "sunshade");
+        }
+        self.notice(key, "The wind has your sunshade. It is over there, being a sail.");
+    }
+
+    /// Follow a step: pick up a sunshade of one's own. One that was left on
+    /// another world comes back by itself, since there is always one at camp.
+    pub fn find_gear(&mut self, key: Key) {
+        let now = self.now;
+        let Some(at) = self.player(key).map(|player| player.b.at) else { return };
+        let mine = |one: &Adrift| one.owner == key && ((one.lies(now) && dist(one.to, at) < GRAB) || !of(one.to).is(of(at)));
+        if !self.adrift.iter().any(mine) {
+            return;
+        }
+        let here = self.adrift.iter().any(|one| mine(one) && of(one.to).is(of(at)));
+        self.adrift.retain(|one| !mine(one));
+        let fits = self.player_mut(key).map_or(false, |player| player.stows("sunshade"));
+        if !fits {
+            self.notice(key, "Your pack is full, so your sunshade went to camp without you");
+        } else if here {
+            self.notice(key, "You have your sunshade back. It looks refreshed.");
+        }
+    }
+
+    /// The sunshade that this hiker brings back to somebody.
+    fn brings(&self, key: Key) -> Option<&Adrift> {
+        self.adrift.iter().find(|one| one.with == Some(key))
+    }
+
+    /// Whoever brings a sunshade back hands it over when the two meet. If
+    /// they leave, it lies where they were.
+    fn bring_back(&mut self) {
+        let mut met = Vec::new();
+        for one in self.adrift.iter_mut() {
+            let Some(key) = one.with else { continue };
+            let place = |key: Key| self.players.iter().find(|player| player.key == key && player.hiker() && player.about()).map(|player| player.b.at);
+            let Some(at) = place(key) else {
+                one.with = None;
+                continue;
+            };
+            (one.from, one.to) = (at, at);
+            if place(one.owner).map_or(false, |owner| dist(owner, at) < MEET) {
+                met.push((one.id, one.owner, key));
+            }
+        }
+        for (id, owner, key) in met {
+            self.adrift.retain(|one| one.id != id);
+            self.give_back(owner, key);
+        }
+    }
+
+    fn give_back(&mut self, owner: Key, key: Key) {
+        let fits = self.player_mut(owner).map_or(false, |player| player.stows("sunshade"));
+        self.notice(owner, if fits {
+            "Your sunshade comes back, with a friend attached"
+        } else {
+            "Your sunshade comes back, with a friend attached. Your pack is full, so it waits at camp"
+        });
+        self.thank(key, owner, "You caught a sunshade");
+    }
+
+    /// Pick up a sunshade that belongs to somebody else. Its owner gets it
+    /// if they are near. Whoever has one already ties it on, to bring it back,
+    /// and whoever has none may as well use it.
+    fn catch(&mut self, key: Key, id: f64) {
+        let now = self.now;
+        let Some(at) = self.player(key).map(|player| player.b.at) else { return };
+        let loose = |one: &&Adrift| one.id == id && one.lies(now) && dist(one.to, at) < GRAB;
+        let Some(owner) = self.adrift.iter().find(loose).map(|one| one.owner) else { return };
+        let near = self.player(owner).filter(|owner| dist(owner.b.at, at) < HAND_OVER).is_some();
+        if near && owner != key {
+            self.adrift.retain(|one| one.id != id);
+            return self.give_back(owner, key);
+        }
+        if self.player_mut(key).map_or(false, |player| !player.run.packed("sunshade") && player.stows("sunshade")) {
+            self.adrift.retain(|one| one.id != id);
+            self.notice(owner, "Somebody has found your sunshade, and needed one. There is another at camp");
+            return self.notice(key, "A sunshade, going spare");
+        }
+        if self.brings(key).is_some() {
+            return self.notice(key, "You have two, and no fourth hand");
+        }
+        if let Some(one) = self.adrift.iter_mut().find(|one| one.id == id) {
+            one.with = Some(key);
+        }
+        let name = self.player(owner).map_or("somebody".to_owned(), |owner| called(&owner.name, "a hiker"));
+        self.notice(key, &format!("You have {name}'s sunshade. Bring it to them, before they get any redder"));
+    }
+
+    /// Somebody leaves. What the wind took from them is in their pack again.
+    pub fn drop_adrift(&mut self, key: Key) {
+        if self.lost_to_wind(key) {
+            self.adrift.retain(|one| one.owner != key);
+            if let Some(player) = self.player_mut(key) {
+                stow(&mut player.run.pack, "sunshade");
+            }
+        }
+    }
+
+    /// Whether the wind has this hiker's sunshade.
+    pub fn lost_to_wind(&self, key: Key) -> bool {
+        self.adrift.iter().any(|one| one.owner == key)
+    }
+
+    /// The sunshades that lie or tumble about within sight.
+    pub fn adrift_json(&self, at: Pt) -> String {
+        let rows: Vec<String> = self
+            .adrift
+            .iter()
+            .filter(|one| one.with.is_none() && (dist(one.to, at) < 60.0 || dist(one.from, at) < 60.0))
+            .map(|one| {
+                let mut out = Out::new();
+                out.num("id", one.id);
+                out.point("from", one.from);
+                out.point("to", one.to);
+                out.place("age", (self.now - one.since) / 1000.0);
+                out.place("lasts", one.lasts());
+                if !one.look.is_empty() {
+                    out.str("look", &one.look);
+                }
+                out.finish()
+            })
+            .collect();
+        array(&rows)
+    }
+
+    // ---- What everybody sees ----
+
+    /// Everything about this hiker's gear that can be seen, as fields.
+    pub fn gear_fields(&self, out: &mut Out, player: &Player) {
+        let gear = self.gear_json(player);
+        if gear != "[]" {
+            out.raw("gear", &gear);
+        }
+        if let Some(climb) = self.climb_json(player) {
+            out.raw("climb", &climb);
+        }
+        // Somebody in the valley carves, and gives a staff to whoever finds them.
+        out.flag("carved", self.rings_open && player.knows("valley/knitter"));
+        if self.now - player.gear.heaved_at < 1500.0 {
+            out.num("heavedAt", player.gear.heaved_at);
+        }
+        if let Some((id, at)) = player.gear.slipped.filter(|(_, at)| self.now - at < SLIPS_MS) {
+            let mut slipped = Out::new();
+            slipped.str("id", id);
+            slipped.num("at", at);
+            out.raw("slipped", &slipped.finish());
+        }
+    }
+
+    /// Whether it is cold enough here to put a coat on.
+    fn coated(&self, player: &Player) -> bool {
+        let at = player.b.at;
+        of(at).site().map_or(false, |site| matches!(site.air(at, Some(self.now)), Air::Cold)) && !self.mild(at)
+    }
+
+    /// Everything this hiker has with them, for the page to draw on them.
+    pub fn gear_json(&self, player: &Player) -> String {
+        let away = of(player.b.at).far.is_some();
+        let (jars, inside) = player.jars();
+        let finds = player.run.satchel.len().div_ceil(FINDS_PER_SLOT);
+        let count = |id: &str| player.run.pack.iter().filter(|other| *other == id).count();
+        let mut rows = Vec::new();
+        for id in ["mask", "tank", "canteen", "coat", "sunshade", "lamp", "rope", "case", "jar", "satchel"] {
+            let much = match id {
+                // The mask and two tanks wait at the ring.
+                "mask" => usize::from(away),
+                "tank" => count(id).saturating_add(if away { player.worn_tanks() } else { 0 }),
+                "satchel" => finds,
+                _ => count(id),
+            };
+            let look = player.run.worn_as(id);
+            // A nicer pack shows with nothing in it, too.
+            if much == 0 && (id != "satchel" || look.is_empty()) {
+                continue;
+            }
+            let mut out = Out::new();
+            out.str("id", id);
+            if !look.is_empty() {
+                out.str("look", look);
+            }
+            if much != 1 {
+                out.num("much", much as f64);
+            }
+            out.flag("on", match id {
+                // Where the air is free, everybody has a face.
+                "mask" => player.trip.is_some() && !of(player.b.at).haven(player.b.at) && self.felt(player).air != Air::Clear,
+                "sunshade" => player.gear.open,
+                "lamp" => player.gear.lamp,
+                "coat" => self.coated(player),
+                // It hangs from a ledge, and not on their back.
+                "rope" => self.rope_out(player.key),
+                _ => false,
+            });
+            if id == "sunshade" && player.gear.pull > 0.0 {
+                out.place("pull", player.gear.pull.min(1.0));
+            }
+            if id == "jar" && jars > 0 && !inside.is_empty() {
+                let held: Vec<String> = inside.iter().map(|id| (*id).to_owned()).collect();
+                out.raw("holds", &strings(&held));
+            }
+            rows.push(out.finish());
+        }
+        // The vials that never empty hang from a belt, and take no room.
+        if !player.run.tonics.is_empty() {
+            let mut out = Out::new();
+            out.str("id", "vials");
+            out.raw("holds", &strings(&player.run.tonics));
+            rows.push(out.finish());
+        }
+        if let Some(one) = self.brings(player.key) {
+            let mut out = Out::new();
+            out.str("id", "spare");
+            if !one.look.is_empty() {
+                out.str("look", &one.look);
+            }
+            rows.push(out.finish());
+        }
+        array(&rows)
+    }
+}
+
+/// Where a sunshade comes down that leaves `at` on this wind: downwind if it
+/// can, and always somewhere that a hiker can walk to.
+fn landing(at: Pt, wind: Pt) -> Option<Pt> {
+    let world = of(at);
+    let site = world.site()?;
+    let ahead = wind.z.atan2(wind.x);
+    for away in [22.0, 15.0, 9.0] {
+        for turn in [0.0, 0.35, -0.35, 0.8, -0.8, 1.5, -1.5, 3.1f64] {
+            let spot = pt(at.x + away * (ahead + turn).cos(), at.z + away * (ahead + turn).sin());
+            let clear = (0..12).all(|i| {
+                let around = f64::from(i) * 0.53;
+                !blocked(pt(spot.x + 0.6 * around.cos(), spot.z + 0.6 * around.sin()), Role::Hiker)
+            });
+            if world.holds(spot) && clear && site.air(spot, None) != Air::Shut {
+                return Some(spot);
+            }
+        }
+    }
+    None
+}
+
+/// Games in the gray world, for the tests of everything in a pack.
+#[cfg(test)]
+pub mod testing {
+    use super::*;
+    use crate::game::pack::Use;
+    use crate::game::store::Store;
+    use crate::game::trail::Known;
+    use crate::game::util::Rng;
+    use crate::game::worlds::valley::RING;
+
+    /// The middle of the gray world.
+    pub const X: f64 = 3000.0;
+
+    /// This many hikers, `Ann` and `Bee` first, a few steps from the camp.
+    pub fn gray(names: &[&str]) -> Game {
+        let mut game = Game::new(true, 1_800_000_000_000.0, Rng::replay(5), Store::memory());
+        game.legends = true;
+        game.rings_open = true;
+        game.checks = true;
+        for (i, name) in names.iter().enumerate() {
+            let key = i as Key + 1;
+            game.join(key, name, &json::from_str("{\"role\":\"hiker\",\"start\":1}").unwrap(), Known::default());
+            let player = game.player_mut(key).unwrap();
+            player.spawn_until = 0.0;
+            player.b.at = RING;
+            game.pass_ring(key, "gray");
+            // What the Outfitter packed for them, and any mercy for beginners.
+            pack(&mut game, key, &[]);
+            game.player_mut(key).unwrap().health = Default::default();
+        }
+        game
+    }
+
+    /// They own what they carry.
+    pub fn pack(game: &mut Game, key: Key, items: &[&str]) {
+        let account = game.player(key).unwrap().account.clone();
+        let mut profile = game.profile(&account);
+        for item in items.iter().filter(|id| item_by(id).map_or(false, |item| matches!(item.kind, Use::Medicine))) {
+            profile.stores.insert((*item).to_owned(), items.iter().filter(|other| *other == item).count() as f64);
+        }
+        game.keep_profile(&account, &profile);
+        game.player_mut(key).unwrap().run.pack = items.iter().map(|id| id.to_string()).collect();
+    }
+
+    pub fn put(game: &mut Game, key: Key, x: f64, z: f64) {
+        let player = game.player_mut(key).unwrap();
+        player.b.at = pt(X + x, z);
+        player.b.stance = Stance::Stand;
+    }
+
+    pub fn ask(game: &mut Game, key: Key, text: &str) {
+        game.message(key, &json::from_str(text).unwrap());
+    }
+
+    pub fn gear(game: &mut Game, key: Key, what: &str, value: f64) {
+        ask(game, key, &format!("{{\"type\":\"gear\",\"what\":\"{what}\",\"value\":{value}}}"));
+    }
+
+    /// Let this many seconds pass, ten steps to each.
+    pub fn wait(game: &mut Game, seconds: f64) {
+        for _ in 0..(seconds * 10.0) as u32 {
+            game.now += 100.0;
+            game.clock = true;
+            game.fast_tick();
+            game.breathe_all();
+        }
+    }
+
+    /// The clock at the start of a gust, or well after one.
+    pub fn weather(game: &mut Game, gust: bool) {
+        game.now = (game.now / 47_000.0).ceil() * 47_000.0 + if gust { 0.0 } else { 8_000.0 };
+    }
+
+    pub fn told(game: &Game, key: Key, words: &str) -> bool {
+        use crate::game::state::Effect;
+        game.outbox.iter().any(|effect| matches!(effect, Effect::Send(to, text) if *to == key && text.contains(words)))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::testing::*;
+    use super::*;
+    use crate::game::pack::{SLOTS, TONICS};
+    use crate::game::worlds::WORLDS;
+
+    /// Whoever writes a flare or a storm needs only this.
+    #[test]
+    fn shade_is_ones_own_or_a_friends_or_stands_there() {
+        let mut game = gray(&["Ann", "Bee"]);
+        weather(&mut game, false);
+        pack(&mut game, 1, &["sunshade"]);
+        put(&mut game, 1, 0.0, -90.0);
+        put(&mut game, 2, 1.5, -90.0);
+        assert_eq!((game.shade_over(1), game.shade_over(2)), (None, None));
+        gear(&mut game, 1, "sunshade", 1.0);
+        assert_eq!((game.shade_over(1), game.shade_over(2)), (Some(Shade::Own), Some(Shade::Friend)));
+        put(&mut game, 2, 2.5, -90.0);
+        assert_eq!(game.shade_over(2), None);
+        // The tree at 40, 8 throws its shadow east, away from a low sun, as far
+        // as it is tall and more.
+        for (x, z, shaded) in [(40.5, 8.0, true), (45.0, 8.2, true), (53.0, 8.0, true), (59.0, 8.0, false), (45.0, 11.0, false), (36.0, 8.0, false)] {
+            put(&mut game, 2, x, z);
+            assert_eq!(game.shade_over(2), shaded.then_some(Shade::Stands("tree")), "{x} {z}");
+        }
+        // Four in a row are a roof for whoever stands among them.
+        let mut game = gray(&["Ann", "Bee", "Cat", "Dan", "Eve"]);
+        weather(&mut game, false);
+        for key in 1..=4 {
+            pack(&mut game, key, &["sunshade"]);
+            put(&mut game, key, f64::from(key) * 3.0, -90.0);
+            gear(&mut game, key, "sunshade", 1.0);
+        }
+        for step in 0..=9 {
+            put(&mut game, 5, 3.0 + f64::from(step), -90.0);
+            assert_eq!(game.shade_over(5), Some(Shade::Friend), "a gap at {step}");
+        }
+    }
+
+    #[test]
+    fn hot_ground_is_fair_in_the_shade_and_a_friend_shares_it() {
+        let mut game = gray(&["Ann", "Bee"]);
+        weather(&mut game, false);
+        pack(&mut game, 1, &["sunshade"]);
+        for (key, x) in [(1, 0.0), (2, 1.2)] {
+            put(&mut game, key, x, -90.0);
+        }
+        let felt = |game: &Game, key: Key| game.felt(game.player(key).unwrap()).air;
+        assert_eq!((felt(&game, 1), felt(&game, 2)), (Air::Hot, Air::Hot));
+        gear(&mut game, 1, "sunshade", 1.0);
+        assert_eq!((felt(&game, 1), felt(&game, 2)), (Air::Fair, Air::Fair));
+        wait(&mut game, 0.2);
+        let air = |game: &Game| game.player(2).unwrap().trip.as_ref().unwrap().air;
+        let before = air(&game);
+        wait(&mut game, 25.0);
+        // One breath a second, and no burn.
+        assert!((before - air(&game) - 25.0).abs() < 1.0, "{}", before - air(&game));
+        gear(&mut game, 1, "sunshade", 0.0);
+        assert_eq!(felt(&game, 2), Air::Hot);
+    }
+
+    #[test]
+    fn a_gust_takes_a_sunshade_from_whoever_stands_up_to_it() {
+        for (low, keeps) in [(false, false), (true, true)] {
+            let mut game = gray(&["Ann"]);
+            pack(&mut game, 1, &["sunshade", "coat"]);
+            put(&mut game, 1, 20.0, 5.0);
+            weather(&mut game, true);
+            gear(&mut game, 1, "sunshade", 1.0);
+            if low {
+                game.player_mut(1).unwrap().b.stance = Stance::Crouch;
+            }
+            wait(&mut game, 12.0);
+            let player = game.player(1).unwrap();
+            assert_eq!(player.run.packed("sunshade"), keeps, "low {low}");
+            if keeps {
+                assert!(game.adrift.is_empty() && game.shade_over(1) == Some(Shade::Own));
+                continue;
+            }
+            // It comes down west of here, where the wind goes, and can be fetched.
+            let one = &game.adrift[0];
+            assert!(one.rests(game.now) && one.to.x < X + 12.0 && !blocked(one.to, Role::Hiker));
+            let to = one.to;
+            game.player_mut(1).unwrap().b.at = to;
+            ask(&mut game, 1, &format!("{{\"type\":\"move\",\"x\":{},\"z\":{}}}", to.x, to.z));
+            assert!(game.player(1).unwrap().run.packed("sunshade") && game.adrift.is_empty());
+        }
+    }
+
+    #[test]
+    fn running_into_the_wind_loses_a_sunshade_and_walking_with_it_does_not() {
+        let run = |west: f64, sprint: bool| {
+            let mut game = gray(&["Ann"]);
+            pack(&mut game, 1, &["sunshade"]);
+            put(&mut game, 1, 40.0, 0.0);
+            weather(&mut game, false);
+            gear(&mut game, 1, "sunshade", 1.0);
+            let from = game.player(1).unwrap().b.at.x;
+            for _ in 0..40 {
+                let at = game.player(1).unwrap().b.at;
+                ask(&mut game, 1, &format!("{{\"type\":\"move\",\"x\":{},\"z\":0,\"sprint\":{sprint}}}", at.x + 5.0 * west));
+                wait(&mut game, 0.1);
+            }
+            (game.player(1).unwrap().run.packed("sunshade"), (game.player(1).unwrap().b.at.x - from).abs())
+        };
+        let (kept, with) = run(-1.0, false);
+        let (_, against) = run(1.0, false);
+        // It is a sail as well.
+        assert!(kept && with > against * 1.2, "{with} m with the wind, and {against} m against it");
+        assert!(!run(1.0, true).0);
+    }
+
+    #[test]
+    fn a_friend_brings_it_back_and_nobody_loses_one_for_good() {
+        let mut game = gray(&["Ann", "Bee"]);
+        for key in [1, 2] {
+            put(&mut game, key, 20.0, 5.0);
+        }
+        pack(&mut game, 1, &["sunshade"]);
+        weather(&mut game, true);
+        gear(&mut game, 1, "sunshade", 1.0);
+        wait(&mut game, 12.0);
+        let (to, id) = (game.adrift[0].to, game.adrift[0].id);
+        game.player_mut(2).unwrap().b.at = to;
+        game.player_mut(1).unwrap().b.at = pt(to.x + 5.0, to.z);
+        assert_eq!(game.gear_acts(2)[0].words, "Pick up a hiker's sunshade");
+        gear(&mut game, 2, "adrift", id);
+        assert!(game.player(1).unwrap().run.packed("sunshade") && !game.player(2).unwrap().run.packed("sunshade"));
+        // Lost again, and then a door closes, a ring opens, or a line drops.
+        for home in [true, false] {
+            weather(&mut game, true);
+            put(&mut game, 1, 20.0, 5.0);
+            gear(&mut game, 1, "sunshade", 1.0);
+            wait(&mut game, 12.0);
+            assert!(!game.player(1).unwrap().run.packed("sunshade"));
+            if home {
+                put(&mut game, 1, 0.0, -4.0);
+                ask(&mut game, 1, "{\"type\":\"ring\",\"to\":\"valley\"}");
+                let at = game.player(1).unwrap().b.at;
+                ask(&mut game, 1, &format!("{{\"type\":\"move\",\"x\":{},\"z\":{}}}", at.x, at.z));
+                assert!(game.player(1).unwrap().run.packed("sunshade"));
+                game.pass_ring(1, "gray");
+            } else {
+                game.leave(1);
+                let known = crate::game::trail::Known::default();
+                game.join(1, "Ann", &json::from_str("{\"role\":\"hiker\",\"start\":1}").unwrap(), known);
+                assert!(game.player(1).unwrap().run.packed("sunshade"));
+            }
+        }
+    }
+
+    #[test]
+    fn a_sunshade_comes_back_to_a_full_pack_with_a_word_about_where_it_went() {
+        // Found by its owner, brought by a friend, or used by a stranger.
+        for (who, away, words) in [(1, 0.0, "so your sunshade went to camp"), (2, 5.0, "so it waits at camp"), (2, 60.0, "Somebody has found your sunshade")] {
+            let mut game = gray(&["Ann", "Bee"]);
+            for key in [1, 2] {
+                put(&mut game, key, 20.0, 5.0);
+            }
+            pack(&mut game, 1, &["sunshade"]);
+            weather(&mut game, true);
+            gear(&mut game, 1, "sunshade", 1.0);
+            wait(&mut game, 12.0);
+            let (to, id) = (game.adrift[0].to, game.adrift[0].id);
+            let full = ["tank"; SLOTS];
+            pack(&mut game, 1, &full);
+            game.player_mut(1).unwrap().b.at = pt(to.x + away, to.z);
+            game.outbox.clear();
+            if who == 1 {
+                game.find_gear(1);
+            } else {
+                game.player_mut(2).unwrap().b.at = to;
+                gear(&mut game, 2, "adrift", id);
+            }
+            assert!(told(&game, 1, words), "{words}");
+            assert!(!game.lost_to_wind(1));
+            assert_eq!(game.player(1).unwrap().run.pack, full);
+        }
+    }
+
+    #[test]
+    fn whoever_has_a_sunshade_brings_a_second_one_back_on_their_pack() {
+        let mut game = gray(&["Ann", "Bee"]);
+        for (key, x) in [(1, 20.0), (2, 25.0)] {
+            pack(&mut game, key, &["sunshade"]);
+            put(&mut game, key, x, 5.0);
+        }
+        weather(&mut game, true);
+        gear(&mut game, 1, "sunshade", 1.0);
+        wait(&mut game, 12.0);
+        weather(&mut game, false);
+        let (to, id) = (game.adrift[0].to, game.adrift[0].id);
+        put(&mut game, 1, 60.0, 5.0);
+        let pick = |game: &mut Game| {
+            game.player_mut(2).unwrap().b.at = to;
+            gear(game, 2, "adrift", id);
+            wait(game, 0.2);
+        };
+        pick(&mut game);
+        let shown = |game: &Game| game.gear_json(game.player(2).unwrap()).contains("spare");
+        assert!(shown(&game) && game.adrift_json(to) == "[]" && !game.player(1).unwrap().run.packed("sunshade"));
+        // If that friend leaves the trail, it lies where they were.
+        game.player_mut(2).unwrap().finished = true;
+        wait(&mut game, 0.2);
+        assert!(!shown(&game) && game.adrift[0].to == to);
+        game.player_mut(2).unwrap().finished = false;
+        pick(&mut game);
+        let there = game.player(1).unwrap().b.at;
+        game.player_mut(2).unwrap().b.at = pt(there.x + 2.0, there.z);
+        wait(&mut game, 0.2);
+        assert!(game.adrift.is_empty() && !shown(&game));
+        assert!([1, 2].iter().all(|key| game.player(*key).unwrap().run.packed("sunshade")));
+    }
+
+    #[test]
+    fn a_lamp_warms_a_little_and_its_friend_too() {
+        let mut game = gray(&["Ann", "Bee"]);
+        pack(&mut game, 1, &["lamp"]);
+        let spent = |game: &mut Game, lit: f64, gap: f64| {
+            for (key, x) in [(1, 0.0), (2, gap)] {
+                put(game, key, x, 70.0);
+                let now = game.now;
+                let player = game.player_mut(key).unwrap();
+                player.trip = Some(crate::game::trip::Trip::new(0.0, now));
+                player.health = Default::default();
+            }
+            gear(game, 1, "lamp", lit);
+            wait(game, 10.0);
+            300.0 - game.player(2).unwrap().trip.as_ref().unwrap().air
+        };
+        // Any closer, and they would warm each other.
+        let (dark, near, far) = (spent(&mut game, 0.0, 2.1), spent(&mut game, 1.0, 2.1), spent(&mut game, 1.0, 5.0));
+        assert!((dark - 20.0).abs() < 0.5 && (near - 15.0).abs() < 0.5 && (far - 20.0).abs() < 0.5, "{dark} {near} {far}");
+    }
+
+    /// The one rule for whatever goes dark when somebody shines a light on it.
+    #[test]
+    fn a_lamp_puts_out_what_is_shy_of_light() {
+        use crate::game::moments::{moment, Kind, When};
+        static SHY: Moment = Moment { when: &[When::Unlit], says: "It glows.", ..moment("shy", Kind::Secret, Pt { x: X, z: 30.0 }) };
+        let world = crate::game::worlds::named("gray").unwrap();
+        let mut game = gray(&["Ann", "Bee"]);
+        pack(&mut game, 2, &["lamp"]);
+        put(&mut game, 1, 0.0, 30.0);
+        let glows = |game: &Game| game.holds_now(game.player(1).unwrap(), world, &SHY, pt(X, 30.0), When::Unlit);
+        for (away, lit, dark) in [(4.0, 0.0, true), (4.0, 1.0, false), (20.0, 1.0, true)] {
+            put(&mut game, 2, away, 30.0);
+            gear(&mut game, 2, "lamp", lit);
+            assert_eq!(glows(&game), dark, "lit {lit} from {away} m");
+        }
+        // And a lamp that stays in the pack is no light at all.
+        put(&mut game, 2, 0.0, 30.0);
+        gear(&mut game, 2, "lamp", 0.0);
+        assert!(!game.holds_now(game.player(2).unwrap(), world, &SHY, pt(X, 30.0), When::Lit));
+    }
+
+    /// Everything that lives or glows, wherever it grows, is out of reach
+    /// without a jar and is brought home with one.
+    #[test]
+    fn what_lives_or_glows_needs_a_jar() {
+        let alive: Vec<&str> = TONICS.iter().flat_map(|tonic| tonic.needs).filter(|thing| thing.lives).map(|thing| thing.id).collect();
+        assert_eq!(alive.len(), 6, "{alive:?}");
+        for world in WORLDS {
+            for moment in world.moments {
+                let Gives::Ingredient(id) = moment.gives else { continue };
+                if !lives(id) {
+                    continue;
+                }
+                let mut game = gray(&["Ann"]);
+                pack(&mut game, 1, &[]);
+                assert!(game.slips_away(1, moment) && told(&game, 1, "A jar would keep it"), "{id}");
+                // Whoever is near sees it go out, and for no longer than that.
+                let seen = |game: &Game| {
+                    let mut out = Out::new();
+                    game.gear_fields(&mut out, game.player(1).unwrap());
+                    out.finish().contains(&format!("\"slipped\":{{\"id\":\"{id}\""))
+                };
+                assert!(seen(&game), "{id}");
+                game.now += SLIPS_MS;
+                assert!(!seen(&game), "{id}");
+                pack(&mut game, 1, &["jar"]);
+                assert!(!game.slips_away(1, moment), "{id}");
+                game.take_home(1, id);
+                assert_eq!(game.player(1).unwrap().run.bundle, [id]);
+                // One thing to a jar.
+                let other = alive.iter().copied().find(|other| *other != id).unwrap();
+                assert!(game.goes_out(1, other));
+            }
+        }
+    }
+
+    #[test]
+    fn there_is_a_jar_by_every_stove_and_in_every_camp() {
+        let mut game = gray(&["Ann"]);
+        put(&mut game, 1, 0.0, 2.0);
+        pack(&mut game, 1, &[]);
+        assert_eq!(game.gear_acts(1)[0].what, "jar");
+        gear(&mut game, 1, "jar", 1.0);
+        assert!(game.player(1).unwrap().run.packed("jar") && game.gear_acts(1).is_empty());
+        // Not for a pack that is full, and not out in the wild.
+        pack(&mut game, 1, &["tank"; SLOTS - 2]);
+        assert!(game.gear_acts(1).is_empty());
+        pack(&mut game, 1, &[]);
+        put(&mut game, 1, 30.0, 2.0);
+        gear(&mut game, 1, "jar", 1.0);
+        assert!(!game.player(1).unwrap().run.packed("jar"));
+    }
+
+    #[test]
+    fn a_full_pack_leaves_one_thing_at_camp_for_a_jar() {
+        let mut game = gray(&["Ann"]);
+        game.player_mut(1).unwrap().b.at = crate::game::worlds::named("thaw").unwrap().far.unwrap().camp;
+        pack(&mut game, 1, &["tank", "tank", "coat", "case", "salve", "lamp", "rope"]);
+        assert!(game.gear_acts(1).is_empty());
+        let offer = game.leaves_json(game.player(1).unwrap()).unwrap();
+        // Nobody leaves their air, or a case with something in it.
+        assert!(offer.contains("[\"Leave the rope\",\"Leave the lamp\",\"Leave the coat\"]"), "{offer}");
+        for (choice, left) in [(7.0, true), (1.0, false), (1.0, false)] {
+            ask(&mut game, 1, &format!("{{\"type\":\"play\",\"what\":\"jar\",\"value\":{choice}}}"));
+            let run = &game.player(1).unwrap().run;
+            assert_eq!((run.packed("lamp"), run.packed("jar"), run.pack.len()), (left, !left, 7));
+        }
+    }
+
+    #[test]
+    fn everybody_sees_what_a_hiker_carries() {
+        let mut game = gray(&["Ann", "Bee"]);
+        let all = ["tank", "canteen", "coat", "sunshade", "lamp", "rope", "case", "jar"];
+        assert!(all.iter().all(|id| item_by(id).is_some()));
+        pack(&mut game, 1, &all);
+        game.player_mut(1).unwrap().run.bundle.push("umbra-spark");
+        put(&mut game, 1, 20.0, 5.0);
+        put(&mut game, 2, 22.0, 5.0);
+        gear(&mut game, 1, "lamp", 1.0);
+        let gear = game.gear_json(game.player(1).unwrap());
+        for id in all.iter().chain(["mask"].iter()) {
+            assert!(gear.contains(&format!("\"id\":\"{id}\"")), "{id} in {gear}");
+        }
+        assert!(gear.contains("\"much\":3") && gear.contains("umbra-spark"), "{gear}");
+        // With `checks`, each view is compared with what the page expects.
+        game.outbox.clear();
+        game.send_view(2);
+        let crate::game::state::Effect::View(_, view) = &game.outbox[0] else { panic!() };
+        assert!(view.contains(&gear));
+    }
+}

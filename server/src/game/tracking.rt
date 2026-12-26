@@ -5,12 +5,14 @@
 
 use std::f64::consts::PI;
 
-use super::layout::{blocked, in_water, near_trail, on_trail, Role, CABINS, CAVES, FINISHES, MIN_X};
-use super::mines::{mine_at, mines};
+use super::ground::{blocked, in_water, near_trail, on_trail, Role};
+use super::worlds::valley::{CABINS, CAVES, FINISHES, STARTS};
 use super::out::{quoted, Out};
 use super::snake::{Newborn, Proof, Track, GUIDE};
 use super::wildlife::cover;
 use super::util::{dist, pt, round, Pt, Rng};
+use super::worlds::mines::{mine_at, mines};
+use super::worlds::of;
 
 struct Habitat {
     west: f64,
@@ -58,12 +60,12 @@ const HABITATS: [Habitat; 19] = [
 /// Keeps a whole eight-meter nest clear of every sanctuary.
 fn nest_clear(at: Pt) -> bool {
     let Pt { x, z } = at;
-    if let Some(mine) = mine_at(x) {
+    if let Some(mine) = mine_at(at) {
         return z.is_finite() && dist(at, mine.exit) > 10.0;
     }
     x.is_finite()
         && z.is_finite()
-        && x > MIN_X + 24.0
+        && x > STARTS[0].x + 18.0
         && FINISHES.iter().all(|g| {
             (g.x - 7.0 - x).max(0.0).hypot(((z - g.z).abs() - 5.0).max(0.0)) > 10.0
         })
@@ -101,7 +103,7 @@ fn site(seed: &[u8; 32]) -> Option<(Pt, usize)> {
         area.west + (area.east - area.west) * (f64::from(a) * 256.0 + f64::from(b)) / 65536.0,
         area.north + (area.south - area.north) * (f64::from(c) * 256.0 + f64::from(d)) / 65536.0,
     );
-    let off_trail = mine_at(at.x).is_none() && (on_trail(at) || !near_trail(at.x, at.z, 11.0));
+    let off_trail = !of(at).cave && (on_trail(at) || !near_trail(at, 11.0));
     if off_trail || !safe(at) || !nest_clear(at) {
         return None;
     }
@@ -135,7 +137,7 @@ pub fn place_snake(snake: &mut Newborn, taken: &[Pt], now: f64, rng: &mut Rng) -
             continue;
         }
         // Underground there is no room to pass a snake that bites.
-        if mine_at(at.x).is_some() && cover().iter().any(|spot| dist(at, spot.at) < 5.0) {
+        if of(at).cave && cover().iter().any(|spot| dist(at, spot.at) < 5.0) {
             continue;
         }
         let seed = hex(&bytes);
@@ -190,12 +192,18 @@ pub fn pressure(claimed: f64) -> f64 {
     (1.0 + claimed / 3.0).log2().floor().min(3.0)
 }
 
+/// Whether nothing but what a snake goes under lies between two places.
 pub fn clear_path(a: Pt, b: Pt) -> bool {
-    let steps = (dist(a, b) / 0.4).ceil();
+    clear_for(a, b, Role::Snake)
+}
+
+/// Whether somebody can go straight from one place to the other.
+pub fn clear_for(a: Pt, b: Pt, who: Role) -> bool {
+    let steps = (dist(a, b) / if matches!(who, Role::Snake) { 0.4 } else { 0.2 }).ceil();
     let mut i = 1.0;
     while i < steps {
         let at = pt(a.x + (b.x - a.x) * i / steps, a.z + (b.z - a.z) * i / steps);
-        if blocked(at, Role::Snake) {
+        if blocked(at, who) {
             return false;
         }
         i += 1.0;
@@ -231,7 +239,7 @@ pub fn wander(snake: &mut Newborn, now: f64, level: f64, rng: &mut Rng) {
         }
         let kind = if rng.draw(9) == 0 {
             "Shed skin"
-        } else if on_trail(from) || mine_at(from.x).is_some() {
+        } else if on_trail(from) || of(from).cave {
             "Slither marks"
         } else {
             "Disturbed leaves"
@@ -342,7 +350,7 @@ mod tests {
         for _ in 0..60 {
             let mut snake = Newborn::new("1".to_string(), 0.0, json::Value::Null);
             assert!(place_snake(&mut snake, &[], 0.0, &mut rng));
-            if mine_at(snake.x).is_some() {
+            if of(snake.at()).cave {
                 below += 1;
                 assert!(cover().iter().all(|spot| dist(spot.at, snake.at()) >= 5.0));
             }

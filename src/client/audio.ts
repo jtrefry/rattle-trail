@@ -1,15 +1,21 @@
 // Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
-import { forestAudio, playRattle, warningMix, distantMix } from "./forest-audio.ts";
+import { forestAudio, playRattle, playTick, warningMix, distantMix } from "./forest-audio.ts";
+import { makeSteady } from "./steady-audio.ts";
 import { makeWaterAudio, waterLevel } from "./water-audio.ts";
 import { HIKER_RATE, reactionMix, reactionSamples, syncReaction } from "./hiker-audio.ts";
 import { ACTION_MS, IMPACT } from "../fishing.ts";
 import { waterMode } from "../layout.ts";
+import { makeFarAudio } from "./far-audio.ts";
 import { createMusic } from "./music.ts";
 import type { Choice, Place } from "./music.ts";
 import type { You } from "./api.ts";
+import { trailTime } from "./clock.ts";
 import type { Cue, Heard, Reactions } from "./hiker-audio.ts";
+import { noiseSamples } from "./body-audio.ts";
+import type { Noise } from "./body-audio.ts";
+import { WORKED_RATE } from "./worlds/painter.ts";
 
 /** The sounds one hiker is making. */
 interface Track extends Reactions {
@@ -26,7 +32,7 @@ interface World {
 
 export function createAudio() {
   let ctx: AudioContext | null = null;
-  let water: ReturnType<typeof makeWaterAudio> | undefined, forest: ReturnType<typeof forestAudio> | null | undefined, rattle: ReturnType<typeof playRattle> | null | undefined;
+  let far: ReturnType<typeof makeFarAudio> | undefined, steady: ReturnType<typeof makeSteady> | undefined, water: ReturnType<typeof makeWaterAudio> | undefined, forest: ReturnType<typeof forestAudio> | null | undefined, rattle: ReturnType<typeof playRattle> | null | undefined;
   let muted = false;
   let lastRattle = -Infinity;
   let lastDistant = false;
@@ -61,6 +67,11 @@ export function createAudio() {
     osc.stop(start + duration);
   }
 
+  /** A rattle in a scene. It is softer than any that warns of a bite. */
+  function shake(loud: number, side=0, speed=1) {
+    if (!muted) playRattle(ensure(),{pan:side,gain:Math.min(.5,loud),speed,voice:"dry"});
+  }
+
   function rustle(duration: number, gain: number, pitch: number, delay=0) {
     if (muted) return;
     const audio = ensure();
@@ -74,6 +85,25 @@ export function createAudio() {
     filter.frequency.value = pitch;
     source.connect(filter).connect(audio.destination);
     source.start(audio.currentTime+delay);
+  }
+
+  /** Sounds that were worked out before, as `play` in `painter.ts` says. */
+  const worked=new WeakMap<Float32Array, AudioBuffer>();
+  function play(samples: Float32Array<ArrayBuffer>,gain: number,pan=0,delay=0,rate=1) {
+    if (muted || gain<.0004) return;
+    const audio=ensure(), source=audio.createBufferSource(), level=audio.createGain(), spatial=audio.createStereoPanner();
+    let buffer=worked.get(samples);
+    if (!buffer) {
+      buffer=audio.createBuffer(1,samples.length,WORKED_RATE);
+      buffer.copyToChannel(samples,0);
+      worked.set(samples,buffer);
+    }
+    source.buffer=buffer;
+    source.playbackRate.value=rate;
+    level.gain.value=gain;
+    spatial.pan.value=Math.max(-1,Math.min(1,pan));
+    source.connect(level).connect(spatial).connect(audio.destination);
+    source.start(audio.currentTime+Math.max(0,delay));
   }
 
   function reaction(track: Track,cue: Cue,person: Heard,listener: You,world: World) {
@@ -108,6 +138,8 @@ export function createAudio() {
     for (const track of hikers.values()) stopReactions(track);
     music.stop();
     water?.silence();
+    far?.silence();
+    steady?.silence();
     forest?.stop();
     rattle?.stop();
     rattle=forest=null;
@@ -142,7 +174,7 @@ export function createAudio() {
         tone(hz*2,.2+rarity*.12,.01,"sine",hz*2,i*.07);
       }
     },
-    /** Coins for a banked satchel, one for each find. */
+    /** Coins for what was banked, one for each find. */
     banked(count: number) {
       for (let i=0;i<Math.min(12,count+2);i++) tone(980+i*62,.16,.03,"triangle",1240+i*62,i*.06);
     },
@@ -169,7 +201,7 @@ export function createAudio() {
     },
     hikers(listener: You,others: Heard[],world: World) {
       frame++;
-      const now=Date.now();
+      const now=trailTime();
       function update(person: Heard) {
         let track=hikers.get(person.id);
         if (!track) {
@@ -189,6 +221,44 @@ export function createAudio() {
         hikers.delete(id);
       }
     },
+    tone, rustle, shake, play,
+    /** A small noise of somebody's own, from 0 to 1, and from the left at -1 to the right at 1. */
+    body(what: Noise,gain: number,pan: number,female: boolean) {
+      if (muted || gain<.01) return;
+      const audio=ensure(), samples=noiseSamples(what,female), source=audio.createBufferSource();
+      source.buffer=audio.createBuffer(1,samples.length,HIKER_RATE);
+      source.buffer.copyToChannel(samples,0);
+      source.connect(new GainNode(audio,{gain})).connect(new StereoPannerNode(audio,{pan})).connect(audio.destination);
+      source.start();
+    },
+    /** The music steps back for this long, for something that wants to be heard. */
+    hush(seconds: number) { if (!muted) music.hush(seconds); },
+    /** How a hiker breathes from a tank: 0 is easy, 1 is nearly out. Null is without one. */
+    breathe(worry: number | null) {
+      if (muted || (worry==null && !far)) return;
+      (far ||= makeFarAudio(ensure())).breathe(worry);
+    },
+    /** The air that goes by, for this many meters a second. */
+    wind(fast: number) {
+      if (muted || (fast<=0 && !far)) return;
+      (far ||= makeFarAudio(ensure())).wind(fast);
+    },
+    /** A sound that goes on, as `keep` in `painter.ts` says. */
+    keep(name: string,loud: number,pitch: number,sharp?: number,pan?: number) {
+      if (muted || (loud<=0 && !steady)) return;
+      (steady ||= makeSteady(ensure())).keep(name,loud,pitch,sharp,pan);
+    },
+    /** Air goes through a hose that this hiker holds. */
+    flow(on: boolean) {
+      if (muted || (!on && !far)) return;
+      (far ||= makeFarAudio(ensure())).flow(on);
+    },
+    /** A stone ring, from 0 to 1. */
+    hum(loud: number) {
+      if (muted || (loud<=0 && !far)) return;
+      (far ||= makeFarAudio(ensure())).hum(loud);
+    },
+    /** `mineDistance` is how far the woods are from here: near 0, nothing sings. */
     ambience(you: You, mineDistance: number) {
       if (muted) return;
       const now = performance.now();
@@ -197,7 +267,7 @@ export function createAudio() {
       lastPlace = place;
       if (waterLevel(you)>0) water ||= makeWaterAudio(ensure());
       water?.update(you,moved);
-      const staggering=you.stagger && Date.now()-you.stagger.at<you.stagger.duration;
+      const staggering=you.stagger && trailTime()-you.stagger.at<you.stagger.duration;
       if (moved && !you.water && !staggering && now > nextStep) {
         nextStep = now + (you.stamina?.running ? 285 : 360);
         rustle(.15,.045,650);
@@ -205,6 +275,8 @@ export function createAudio() {
       forest ||= forestAudio(ensure());
       forest.tick(Boolean(you.water) || waterLevel(you)>.25,mineDistance<4);
     },
+    /** One ring of a hidden snake's rattle knocks against the next. `side` is from -1, left, to 1. */
+    tick(side: number,gain: number) { if (!muted) playTick(ensure(),side,gain); },
     rattle(sector: number | null,yaw: number,distant=false) {
       const now = performance.now();
       // A far echo must never mask a nearby strike warning.
@@ -232,6 +304,9 @@ export function createAudio() {
       } else if (job==="splash" || job==="tug") {
         tone(270,.093,.042,"sine",570);
         rustle(.3,.071,1050);
+      } else if (job==="fade") {
+        // Three small notes, each lower and softer than the one before.
+        for (const [i,hz] of [1318,988,740].entries()) tone(hz,.9,.03/(1+i),"sine",hz*.94,.25+i*.42);
       } else rustle(.38,.057,1850);
     },
     bell() {

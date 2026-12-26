@@ -7,6 +7,9 @@ import { IMPACT, BANKS, CAST_MS, REEL_MS } from "../fishing.ts";
 import { waterSurface } from "../layout.ts";
 import type { Point } from "../layout.ts";
 import type { Actor, Ground, Tool } from "./actor.ts";
+import { carve } from "./worlds/valley/staff.ts";
+import { trailTime } from "./clock.ts";
+import { pulling } from "./gear/wear.ts";
 import type { Hiker, Kit, You } from "./api.ts";
 
 type Spot = [x: number, y: number, z: number];
@@ -145,9 +148,10 @@ export function riverGear(scene: THREE.Object3D,ground: Ground) {
   const cord=new THREE.LineBasicMaterial({color:0xf7efce,transparent:true,opacity:.87});
   const ring=new THREE.Mesh(new THREE.RingGeometry(.94,1,36).rotateX(-Math.PI/2),
     new THREE.MeshBasicMaterial({color:0xfff4ce,transparent:true,opacity:.66,depthWrite:false}));
+  let carved: THREE.Object3D | undefined;
   return {
     ground,
-    update(kit: Kit | null | undefined,now=Date.now()) {
+    update(kit: Kit | null | undefined,now=trailTime()) {
       for (const {bank,hatchet,cutter,tree,plants,butt,debris} of sites) {
         hatchet.visible=cutter.visible=!kit?.tools;
         const t=kit?.job ? workTime(kit,now)-IMPACT : 1;
@@ -177,21 +181,24 @@ export function riverGear(scene: THREE.Object3D,ground: Ground) {
       }
     },
     axe,knife,staff,rod,bobber,ring,cord,
+    /** The staff of whoever has met the carver. Nobody else needs it built. */
+    get carved() { return carved??=carve(staff); },
   };
 }
 
 export function restoreGrip(actor: Actor) {
-  if (actor.grip) for(const [bone,rest] of actor.grip) bone.quaternion.copy(rest);
+  // A bone may have been moved twice, so the last move goes first.
+  for (const [bone,rest] of (actor.grip ?? []).reverse()) bone.quaternion.copy(rest);
   actor.grip=null;
 }
 
 export function poseGear(actor: Actor,p: Hiker,gear: RiverGear) {
-  const kit=p.kit, remaining=kit?.busy!-Date.now();
+  const kit=p.kit, remaining=kit?.busy!-trailTime();
   const job=remaining>0 && kit!.job;
   const line=p.line;
-  const sweep=(Date.now()-(p.sweepUntil!-12000))/580;
+  const sweep=(trailTime()-(p.sweepUntil!-12000))/580;
   const sweeping=sweep>=0 && sweep<1;
-  const idle=p.water || p.stance==="crouch" || (p as Partial<You>).cellar || kit?.hand==="empty" || kit?.hand==="pick"
+  const idle=p.water || p.climb?.how || pulling(p,actor.group.position) || p.stance==="crouch" || (p as Partial<You>).cellar || kit?.hand==="empty" || kit?.hand==="pick"
     ? null : kit?.hand;
   const tool=job==="twist" ? null : line || job==="craft" ? "rod" : job==="chop" ? "axe" :
     job==="cut" ? "knife" : p.carrying || sweeping ? "staff" : idle;
@@ -199,7 +206,8 @@ export function poseGear(actor: Actor,p: Hiker,gear: RiverGear) {
     actor.plant=null;
     if (actor.tool) actor.tool.scale.y=1;
   }
-  if (actor.tool && actor.tool.name!==tool) {
+  const made=tool==="staff" && p.carved ? "carved" : tool;
+  if (actor.tool && actor.tool.userData.made!==made) {
     actor.group.remove(actor.tool);
     actor.tool=null;
   }
@@ -212,8 +220,9 @@ export function poseGear(actor: Actor,p: Hiker,gear: RiverGear) {
   if ((!tool && job!=="twist") || !actor.mixer || actor.fallen) return;
   const group=actor.group;
   if (tool && !actor.tool) {
-    actor.tool=gear[tool as Tool].clone();
+    actor.tool=gear[made as Tool | "carved"].clone();
     actor.tool!.name=tool;
+    actor.tool!.userData={made};
     group.add(actor.tool!);
   }
   if (["chop","cut","twist","craft"].includes(job as string))
@@ -223,7 +232,7 @@ export function poseGear(actor: Actor,p: Hiker,gear: RiverGear) {
     actor.tool!.rotation.set(1.23,0,-.08,"YXZ");
     return;
   }
-  if (tool==="staff" && !sweeping) return plantStick(actor,actor.tool!,gear.floor);
+  if (tool==="staff" && !sweeping) return plantStick(actor,actor.tool!,(x,z)=>gear.floor(x,z)+(actor.shelf ?? 0));
   if (!line && !sweeping) return carryTool(actor,actor.tool!);
   const arm=group.getObjectByName("Bip01_R_UpperArm")!;
   const elbow=group.getObjectByName("Bip01_R_Forearm")!;
@@ -283,4 +292,26 @@ export function poseGear(actor: Actor,p: Hiker,gear: RiverGear) {
     points.setXYZ(i,v.x,v.y-.32*Math.sin(s*Math.PI)*(line.tug ? .12 : 1),v.z);
   }
   points.needsUpdate=true;
+}
+
+/** Put the free hand here, from the feet up, for somebody who faces z. `share` is how far it has got, from 0 to 1. */
+export function giveHand(actor: Actor,to: {x: number,y: number,z: number},share: number) {
+  const hand=actor.group.getObjectByName("Bip01_L_Hand");
+  if (hand && share>0) gripAt(actor,"L",actor.group.worldToLocal(hand.getWorldPosition(new V())).lerp(to,share));
+}
+
+/** How far the staff slides forward through both hands when it is held out, in meters. */
+export const REACH=.42;
+/** Hold the staff out in front, with both hands. `share` is how far they have got with it, from 0 to 1. */
+export function holdOut(actor: Actor,share=1) {
+  const staff=actor.tool!, loose=actor.group.getObjectByName("Bip01_L_Hand");
+  // This frame has seated the staff once already, and a grip is measured from the resting arms.
+  restoreGrip(actor);
+  staff.position.copy(gripAt(actor,"R",new V(-.33,1.11,.4).lerp(new V(-.13,1.12,.27),share)));
+  staff.rotation.set(1.23,.06*share,-.08,"YXZ");
+  staff.position.addScaledVector(new V(0,1,0).applyQuaternion(staff.quaternion),REACH*share);
+  staff.updateMatrix();
+  const grip=new V(0,.21-REACH*share,0).applyMatrix4(staff.matrix);
+  if (loose && share<1) grip.lerp(actor.group.worldToLocal(loose.getWorldPosition(new V())),1-share);
+  gripAt(actor,"L",grip);
 }

@@ -3,6 +3,7 @@
 import * as THREE from "three";
 import { CELL, deckHeight, mineFloor, SPAN } from "../mines.ts";
 import type { Rand } from "./maps.ts";
+import { dots } from "./worlds/dots.ts";
 import type { Cell, Mine } from "../mines.ts";
 
 /** Where a lamp hangs, and its color when it is not the usual one. */
@@ -155,10 +156,17 @@ export function heights(mine: Mine,group: THREE.Object3D,lamps: Lamp[],rng: Rand
       for(const s of [-1,1]) bar(.32,6,.32,wood,1.55*s,y+3,-2.4);
       bar(3.7,.32,.38,wood,0,y+6,-2.4);
       const bell=new THREE.LatheGeometry([[0,2.9],[.42,2.8],[.61,2.5],[.73,1.5],[1.14,1.1],[1.2,.99],[1,.94],[.55,1.48],[.36,2.48],[0,2.55]].map(p=>new THREE.Vector2(...p)),32);
-      add(bell,bronze,0,y+2.75,-2.4);
-      add(new THREE.SphereGeometry(.2,12,8),iron,0,y+3.5,-2.4);
-      bar(.09,1.5,.09,iron,0,y+4.2,-2.4);
-      bar(.047,2.65,.047,wood,0,y+2.25,-2.4);
+      // The bell hangs by itself, so that it can swing.
+      const hung=new THREE.Group();
+      hung.name="bell";
+      hung.position.set(cell.x,y+5.65,cell.z-2.4);
+      for (const [shape,look,down] of [[bell,bronze,2.9],[new THREE.SphereGeometry(.2,12,8),iron,2.15],[new THREE.BoxGeometry(.09,1.5,.09),iron,1.45],[new THREE.BoxGeometry(.047,2.65,.047),wood,3.4]] as const) {
+        const part=new THREE.Mesh(shape,look);
+        part.position.y=-down;
+        part.castShadow=part.receiveShadow=true;
+        hung.add(part);
+      }
+      group.add(hung);
     }
     if(symbol==="K" && !pale) {
       // A surveyor's plane table, brass telescope and paper chart.
@@ -222,7 +230,7 @@ export function heights(mine: Mine,group: THREE.Object3D,lamps: Lamp[],rng: Rand
       spray=new THREE.Float32BufferAttribute(particles.flatMap(([x,y,z])=>[x!,y!,z!]),3);
       const g=new THREE.BufferGeometry().setAttribute("position",spray);
       g.boundingSphere=new THREE.Sphere(new THREE.Vector3(center,3,-42),27);
-      group.add(new THREE.Points(g,new THREE.PointsMaterial({color:0xd3ffff,size:.09,transparent:true,opacity:.7})));
+      group.add(new THREE.Points(g,dots({color:0xd3ffff,size:.12,opacity:.7})));
     }
     particles.forEach(([,top,,seed],i)=>spray.setY(i,top!-(top!+9)*((seed!+t*.61)%1)**2));
     spray.needsUpdate=true;

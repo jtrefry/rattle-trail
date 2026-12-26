@@ -1,0 +1,369 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+//! Gardens on the twins, which only the other world can grow.
+//!
+//! A crate of seeds stands by each ring of both worlds. Seeds from Hither want
+//! the soil of Yon, and seeds from Yon that of Hither. Whoever carries a packet
+//! across can plant it in an empty bed. A day later it is a garden, and gives
+//! air to any hiker who comes by, as the old gardens of that world do.
+//!
+//! No way home is ever counted on one of these: by the time somebody gets
+//! there, it may have made room for a younger one.
+
+use super::land::{thing, Thing};
+use super::lasting::{sort, Left, Sort, Spots};
+use super::legend::{Pay, DAY_MS};
+use super::state::{Game, Key, Player};
+use super::trip::SIP;
+use super::util::{dist, Pt};
+use super::worlds::{named, of, Act};
+use std::f64::consts::PI;
+
+/// Seeds from one of the two worlds. `taken` and `sown` are counted in a
+/// player's tally, so both are saved, and only go up. Never change them.
+struct Packet {
+    from: &'static str,
+    taken: &'static str,
+    sown: &'static str,
+    /// Where they stand, and which way each looks: at whoever comes by.
+    crates: [(Pt, f64); 2],
+    says: &'static str,
+}
+
+const fn hither(x: f64, z: f64) -> Pt {
+    Pt { x: 18000.0 + x, z }
+}
+
+const fn yon(x: f64, z: f64) -> Pt {
+    Pt { x: 21000.0 + x, z }
+}
+
+static PACKETS: [Packet; 2] = [
+    Packet {
+        from: "hither",
+        taken: "seeds-hither",
+        sown: "sown-hither",
+        crates: [(hither(3.8, -7.0), -0.5), (hither(456.0, 12.4), PI)],
+        says: "A packet of seeds, and heavier than it looks. Nothing will ever come of them here. On Yon, something would.",
+    },
+    Packet {
+        from: "yon",
+        taken: "seeds-yon",
+        sown: "sown-yon",
+        crates: [(yon(3.8, -7.0), -0.5), (yon(474.5, -15.5), -2.4)],
+        says: "A packet of seeds, and heavier than it looks. In this soil they only sulk. They are waiting for a lift to Hither.",
+    },
+];
+
+/// Where the numbers of gardens begin among all that gives air in a world. Its
+/// own sources come first, and no world has this many.
+const FIRST: usize = 100;
+/// How near a crate somebody has to be, in meters.
+const REACH: f64 = 2.6;
+/// The button at a crate.
+const SEEDS: &str = "seeds";
+
+/// The empty beds. Each has its number forever: add new ones at the end.
+static HITHER_BEDS: [Pt; 8] = [
+    hither(24.0, 7.0),
+    hither(44.0, 9.0),
+    hither(66.0, 11.0),
+    hither(250.0, -6.0),
+    hither(300.0, 0.0),
+    hither(340.0, 10.0),
+    hither(420.0, 11.0),
+    hither(446.0, 5.0),
+];
+static YON_BEDS: [Pt; 8] = [
+    yon(22.0, 4.0),
+    yon(34.0, 5.0),
+    yon(70.0, -12.0),
+    yon(240.0, -4.0),
+    yon(280.0, -9.0),
+    yon(342.0, -23.0),
+    yon(400.0, -44.0),
+    yon(440.0, -34.0),
+];
+
+pub const ON_HITHER: Sort = Sort {
+    seeds: "yon",
+    seen: &["yon"],
+    waits: "An empty bed. Seeds from here would only sulk in it. Seeds from Yon would not.",
+    ..garden("garden-hither", &HITHER_BEDS)
+};
+pub const ON_YON: Sort = Sort {
+    seeds: "hither",
+    seen: &["hither"],
+    waits: "An empty bed. Seeds from here would only sulk in it. Seeds from Hither would not.",
+    ..garden("garden-yon", &YON_BEDS)
+};
+
+/// What the gardens of both worlds have in common.
+const fn garden(id: &'static str, beds: &'static [Pt]) -> Sort {
+    Sort {
+        each: 4,
+        again: false,
+        grows: DAY_MS,
+        air: true,
+        told: "A garden, planted by",
+        says: "You press them in, and water them, and tell nobody. Tomorrow there is air here, for somebody you have not met.",
+        enough: "Four gardens here are yours. Leave this bed for somebody who has none.",
+        ..sort(id, "Plant the seeds", Spots::At(beds))
+    }
+}
+
+/// Every bed and crate on this world, for its scene.
+pub fn things(world: &str) -> Vec<Thing> {
+    let beds = if world == "hither" { HITHER_BEDS } else { YON_BEDS };
+    let crates = PACKETS.iter().filter(|packet| packet.from == world).flat_map(|packet| packet.crates);
+    let crates = crates.map(|(at, turn)| Thing { turn, ..thing("seed-crate", at, 0.6) });
+    beds.into_iter().map(|at| thing("garden-bed", at, 0.0)).chain(crates).collect()
+}
+
+impl Packet {
+    fn is_with(&self, player: &Player) -> bool {
+        let count = |name: &str| player.run.tally.get(name).copied().unwrap_or(0.0);
+        count(self.taken) > count(self.sown)
+    }
+}
+
+/// Whether this player carries seeds from that world.
+pub fn carries(player: &Player, from: &str) -> bool {
+    PACKETS.iter().any(|packet| packet.from == from && packet.is_with(player))
+}
+
+/// The worlds whose seeds this player carries, by name.
+pub fn carried(player: &Player) -> Vec<String> {
+    PACKETS.iter().filter(|packet| packet.is_with(player)).filter_map(|packet| named(packet.from)).map(|world| world.name.to_owned()).collect()
+}
+
+/// What is in reach at a crate, for whoever has none of it yet.
+fn at_crate(player: &Player) -> Option<&'static Packet> {
+    PACKETS.iter().find(|packet| player.hiker() && !packet.is_with(player) && packet.crates.iter().any(|(at, _)| dist(*at, player.b.at) <= REACH))
+}
+
+impl Game {
+    /// The button at a crate of seeds.
+    pub fn seed_act(&self, player: &Player) -> Option<Act> {
+        let words = "Take a packet of seeds".to_owned();
+        at_crate(player).filter(|_| self.legends).map(|_| Act { what: SEEDS, value: 0.0, words })
+    }
+
+    /// Take a packet. True if this was the button for it.
+    pub fn take_seeds(&mut self, key: Key, what: &str) -> bool {
+        if what != SEEDS {
+            return false;
+        }
+        if let Some(packet) = self.player(key).and_then(at_crate) {
+            self.deed(key, &[(packet.taken, 1.0)], Pay::default(), "");
+            self.notice(key, packet.says);
+        }
+        true
+    }
+
+    /// A packet from that world is in the ground now.
+    pub fn sow(&mut self, key: Key, from: &str) {
+        if let Some(packet) = PACKETS.iter().find(|packet| packet.from == from) {
+            self.deed(key, &[(packet.sown, 1.0)], Pay::default(), "");
+        }
+    }
+
+    /// The gardens in this player's world that have a breath for them, and the
+    /// number of each.
+    pub fn gardens_with_air(&self, player: &Player) -> Vec<(usize, Left)> {
+        let world = of(player.b.at);
+        let (Some(site), Some(trip)) = (world.site(), player.trip.as_ref()) else { return Vec::new() };
+        let beds = world.lasting.iter().filter(|sort| sort.air).flat_map(|sort| self.lasting.of(sort));
+        beds.filter(|left| left.grown(self.now) >= 1.0)
+            .map(|left| (FIRST.saturating_add(left.spot as usize), left.clone()))
+            .filter(|(which, _)| site.full(*which, trip.used_at(*which), self.now))
+            .collect()
+    }
+
+    /// Breathe out of a garden, if there is one here and a need for it. The
+    /// first time on each trip, whoever planted it hears of it.
+    pub fn sip_garden(&mut self, key: Key) -> bool {
+        let now = self.now;
+        let Some(player) = self.player(key) else { return false };
+        let (at, account) = (player.b.at, player.account.clone());
+        let gulp = of(at).far.map_or(0.0, |far| far.gulp);
+        let near = |left: &Left| left.at().map_or(false, |bed| dist(bed, at) < SIP);
+        let Some((which, left)) = self.gardens_with_air(player).into_iter().find(|(_, left)| near(left)) else { return false };
+        let Some(trip) = self.player_mut(key).and_then(|player| player.trip.as_mut()) else { return false };
+        if trip.air >= trip.most - 5.0 {
+            return false;
+        }
+        let first = trip.used_at(which) == 0.0;
+        trip.breathe_from(which, now);
+        trip.air = (trip.air + gulp).min(trip.most);
+        if first && left.from != account {
+            self.count_help(&left);
+            self.thank_owner(&left.from, "air in the garden", key);
+        }
+        true
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::game::state::Effect;
+    use crate::game::store::Store;
+    use crate::game::trail::Known;
+    use crate::game::trip::Trip;
+    use crate::game::util::{pt, Rng};
+    use crate::game::worlds::WORLDS;
+
+    const START: f64 = 1.8e12;
+
+    fn game() -> Game {
+        let mut game = Game::new(true, START, Rng::replay(5), Store::memory());
+        game.legends = true;
+        game.rings_open = true;
+        game
+    }
+
+    fn join(game: &mut Game, key: Key, account: &str) {
+        let hiker = format!("{{\"role\":\"hiker\",\"start\":1,\"name\":\"{account}\"}}");
+        game.join(key, account, &json::from_str(&hiker).unwrap(), Known::default());
+        let trip = Trip::new(0.0, game.now);
+        game.player_mut(key).unwrap().trip = Some(trip);
+    }
+
+    fn put(game: &mut Game, key: Key, at: Pt) {
+        game.player_mut(key).unwrap().b.at = at;
+    }
+
+    fn air(game: &mut Game, key: Key) -> &mut f64 {
+        &mut game.player_mut(key).unwrap().trip.as_mut().unwrap().air
+    }
+
+    /// Everything that somebody has been sent since the last time.
+    fn heard(game: &mut Game, key: Key) -> String {
+        let sent = std::mem::take(&mut game.outbox).into_iter().filter_map(|effect| match effect {
+            Effect::Send(to, text) if to == key => Some(text),
+            _ => None,
+        });
+        sent.collect::<Vec<_>>().join("\n")
+    }
+
+    /// Take a packet on Hither.
+    fn pick(game: &mut Game, key: Key) {
+        put(game, key, PACKETS[0].crates[0].0);
+        assert!(game.take_seeds(key, "seeds"));
+    }
+
+    fn plant(game: &mut Game, key: Key, bed: Pt) {
+        put(game, key, bed);
+        assert!(game.leave_lasting(key, "garden-yon", 0.0));
+    }
+
+    fn gardens(game: &Game) -> Vec<Left> {
+        game.lasting.of(&ON_YON).cloned().collect()
+    }
+
+    fn has(game: &Game, key: Key) -> Vec<String> {
+        carried(game.player(key).unwrap())
+    }
+
+    #[test]
+    fn seeds_only_grow_on_the_other_world() {
+        let mut game = game();
+        join(&mut game, 1, "Ann");
+        // Empty hands plant nothing.
+        plant(&mut game, 1, YON_BEDS[0]);
+        assert!(gardens(&game).is_empty());
+        assert!(!game.seed_act(game.player(1).unwrap()).is_some());
+        // One packet at a time.
+        for _ in 0..3 {
+            pick(&mut game, 1);
+        }
+        assert_eq!(has(&game, 1), ["Hither"]);
+        assert!(game.seed_act(game.player(1).unwrap()).is_none());
+        // Not at home.
+        put(&mut game, 1, HITHER_BEDS[0]);
+        game.leave_lasting(1, "garden-hither", 0.0);
+        assert_eq!(game.lasting.of(&ON_HITHER).count(), 0);
+        assert!(game.leaves_json(game.player(1).unwrap()).unwrap().contains("Seeds from Yon would not"));
+        // One packet is one garden.
+        plant(&mut game, 1, YON_BEDS[0]);
+        plant(&mut game, 1, YON_BEDS[1]);
+        assert_eq!(gardens(&game).len(), 1);
+        assert!(has(&game, 1).is_empty());
+    }
+
+    #[test]
+    fn a_stranger_breathes_it_a_day_later_and_its_planter_hears_of_it() {
+        let mut game = game();
+        join(&mut game, 1, "Ann");
+        pick(&mut game, 1);
+        plant(&mut game, 1, YON_BEDS[2]);
+        game.leave(1);
+        game.now += DAY_MS / 2.0;
+        join(&mut game, 2, "Bo");
+        put(&mut game, 2, YON_BEDS[2]);
+        *air(&mut game, 2) = 50.0;
+        assert!(!game.sip_garden(2), "it is only half grown");
+        game.now += DAY_MS / 2.0;
+        assert!(game.sip_garden(2));
+        assert_eq!(*air(&mut game, 2), 90.0);
+        assert!(!game.sip_garden(2), "one breath at a time");
+        // It breathes again, and one trip is thanked for once.
+        game.now += 1_620_000.0;
+        assert!(game.sip_garden(2));
+        assert_eq!(gardens(&game)[0].helped, 1.0);
+        heard(&mut game, 1);
+        join(&mut game, 1, "Ann");
+        let told = heard(&mut game, 1);
+        assert!(told.contains("found air in the garden you left on Yon"), "{told}");
+    }
+
+    #[test]
+    fn nobody_is_thanked_for_their_own_and_no_way_home_counts_on_one() {
+        let mut game = game();
+        join(&mut game, 1, "Ann");
+        pick(&mut game, 1);
+        let bed = YON_BEDS[4];
+        plant(&mut game, 1, bed);
+        let before = game.player(1).unwrap().way_home(bed);
+        game.now += DAY_MS;
+        assert_eq!(game.player(1).unwrap().way_home(bed), before);
+        *air(&mut game, 1) = 50.0;
+        heard(&mut game, 1);
+        assert!(game.sip_garden(1));
+        assert_eq!(gardens(&game)[0].helped, 0.0);
+        assert!(!heard(&mut game, 1).contains("you left"));
+    }
+
+    #[test]
+    fn four_are_enough_and_no_seeds_are_lost_over_it() {
+        let mut game = game();
+        join(&mut game, 1, "Ann");
+        for bed in YON_BEDS.iter().take(5) {
+            pick(&mut game, 1);
+            plant(&mut game, 1, *bed);
+            game.now += 1000.0;
+        }
+        assert_eq!(gardens(&game).len(), 4);
+        assert_eq!(has(&game, 1), ["Hither"]);
+    }
+
+    #[test]
+    fn every_bed_and_crate_can_be_reached() {
+        for id in ["hither", "yon"] {
+            let things = things(id);
+            assert_eq!(things.len(), 10);
+            for Thing { at, turn, .. } in things {
+                assert_eq!(of(at).id, id);
+                // In front of it.
+                let stand = pt(at.x + 1.6 * turn.sin(), at.z + 1.6 * turn.cos());
+                assert!(!crate::game::ground::blocked(stand, crate::game::ground::Role::Hiker), "{at:?}");
+            }
+            let sorts = named(id).unwrap().lasting.iter().filter(|sort| sort.air);
+            assert!(sorts.map(|sort| sort.seeds).all(|from| from != id && !from.is_empty()));
+        }
+        assert_eq!(WORLDS.into_iter().flat_map(|world| world.lasting).filter(|sort| sort.air).count(), 2);
+        assert!(WORLDS.into_iter().filter_map(|world| world.far).all(|far| far.sources.len() < FIRST));
+    }
+}

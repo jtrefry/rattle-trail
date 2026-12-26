@@ -1,0 +1,718 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+//! The Outfitter, who stands by the ring and has seen everybody leave.
+//!
+//! They pack a hiker's first bag for each world, remember the last one, and
+//! tell how the last few hikers got on, and with what. They never say who.
+
+use json::{FromJson, Schema, ToJson, Value};
+
+use super::health::Trouble;
+use super::legend::Profile;
+use super::names::within;
+use super::out::{array, strings, Out};
+use super::pack::{item_by, pack_json, slots, stow, Use, FINDS_PER_SLOT, SLOTS};
+use super::state::{Game, Key, Player};
+use super::util::{dist, round, Pt};
+use super::worlds::{named, of, World};
+
+/// The mask and the first two tanks, which wait at the ring for everybody.
+pub const ALWAYS: usize = 2;
+/// How many trips to each world the Outfitter remembers, and the shortest
+/// one worth telling, in milliseconds.
+const REMEMBERED: usize = 4;
+const SHORTEST: f64 = 20_000.0;
+
+/// What the Outfitter packs for a first trip, and what they say about it.
+struct Advice {
+    world: &'static str,
+    kit: &'static [&'static str],
+    says: &'static str,
+}
+
+const ADVICE: [Advice; 7] = [
+    Advice {
+        world: "vesper",
+        kit: &["canteen", "coat"],
+        says: "West is hot, east is cold, and in the middle it is always nearly dinner time.",
+    },
+    Advice {
+        world: "plume",
+        kit: &["lamp", "rope", "tank"],
+        says: "Tanks are for the fog. A lamp is for the floor. The rope is for changing your mind.",
+    },
+    Advice {
+        world: "thaw",
+        kit: &["coat", "canteen", "tank"],
+        says: "Ask what season it is before you go. Then ask again when you get there.",
+    },
+    Advice {
+        world: "umbra",
+        kit: &["lamp", "coat"],
+        says: "A coat for the dark, a lamp for the day. No, I have that the right way round.",
+    },
+    Advice { world: "hither", kit: &["coat", "canteen"], says: "Pack light. You will, anyway." },
+    Advice { world: "yon", kit: &["canteen", "coat"], says: "Mind the floor at noon. It is very clean, and very hot." },
+    Advice { world: "gray", kit: &["canteen", "coat"], says: "There is nothing there. Some people go twice." },
+];
+
+fn advice(world: &str) -> Option<&'static Advice> {
+    static ALL: [Advice; 7] = ADVICE;
+    ALL.iter().find(|one| one.world == world)
+}
+
+/// A trip that has begun.
+#[derive(Clone, Debug, FromJson, ToJson)]
+pub struct Outing {
+    world: String,
+    pack: Vec<String>,
+    since: f64,
+    troubles: Vec<String>,
+}
+
+/// A trip that is over, as the Outfitter tells it.
+#[derive(Clone, Debug, PartialEq, FromJson, ToJson)]
+pub struct Told {
+    world: String,
+    pack: Vec<String>,
+    /// `home`, `air`, `bites`, or the world they went on to.
+    end: String,
+    /// The place nearest to where it ended.
+    near: String,
+    finds: f64,
+    minutes: f64,
+    troubles: Vec<String>,
+    when: f64,
+    /// Whose it was. This is only for telling them that it was theirs.
+    account: String,
+}
+
+fn counted(count: f64, one: &str, many: &str) -> String {
+    if count == 1.0 { format!("1 {one}") } else { format!("{count} {many}") }
+}
+
+impl Told {
+    fn met(&self, what: Trouble) -> bool {
+        self.troubles.iter().any(|id| id == what.id())
+    }
+
+    /// How they got on, in a sentence or two.
+    fn how(&self) -> String {
+        let long = counted(self.minutes, "minute", "minutes");
+        let mut told = match self.end.as_str() {
+            "home" if self.finds > 0.0 => format!("Home after {long}, with {}.", counted(self.finds, "find", "finds")),
+            "home" => format!("Home after {long}, with nothing but a story."),
+            "air" => format!("Out of air near {}, after {long}.", self.near),
+            "bites" => format!("Three bites near {}, after {long}.", self.near),
+            on => format!("Went on to {}, after {long}.", named(on).map_or("somewhere".to_owned(), |world| within(world.name))),
+        };
+        for (what, words) in [
+            (Trouble::Burn, " Burned on the way."),
+            (Trouble::Chill, " Caught a chill."),
+            (Trouble::Cough, " Coughed a good deal."),
+        ] {
+            if self.met(what) {
+                told.push_str(words);
+            }
+        }
+        told
+    }
+
+    /// What the Outfitter has to say about it.
+    fn remark(&self) -> &'static str {
+        let packed = |id: &str| self.pack.iter().any(|item| item == id);
+        let ended = self.end.as_str();
+        // Two on the board who did the same thing do not hear the same words.
+        let or = |one: &'static str, other: &'static str| if self.minutes % 2.0 < 1.0 { one } else { other };
+        if self.met(Trouble::Chill) && !packed("coat") {
+            or("There was a coat. It was on the counter.", "I said cold. I said it twice, and pointed at the coats.")
+        } else if self.met(Trouble::Burn) && !packed("canteen") && !packed("sunshade") {
+            or("I did hold up the sunshade. I waved it.", "They came back a different color. It suited them.")
+        } else if self.met(Trouble::Cough) && !packed("breath") {
+            or("One pouch of leaves. It weighs nothing.", "You could hear them through the ring.")
+        } else if ended == "air" && !packed("tank") {
+            or("One more tank would have done it.", "Tanks are free. I do not know how to say it louder.")
+        } else if ended == "air" {
+            or("The mark is not a suggestion.", "They wanted to see one more thing. They always do.")
+        } else if ended == "bites" && !packed("antivenom") {
+            or("They rattled. They always rattle.", "The snake was very surprised too.")
+        } else if ended == "bites" {
+            "The bandage only works if you open it."
+        } else if ended == "home" && self.finds == 0.0 {
+            or("A walk is a walk.", "Looking is free.")
+        } else if ended == "home" && self.finds >= 9.0 {
+            or("They could hardly lift it. Good.", "I had to hold the ring open with my foot.")
+        } else if ended == "home" {
+            or("Sensible. I have no notes.", "Home before the kettle boiled.")
+        } else {
+            "They did not come back this way. They waved, though."
+        }
+    }
+}
+
+/// The name of the place nearest to `at`.
+fn place_near(at: Pt) -> &'static str {
+    let Some(far) = of(at).far else { return "the ring" };
+    let camp = (dist(far.camp, at), "the camp");
+    let nearest = far
+        .places
+        .iter()
+        .map(|place| (dist(place.at, at), place.name))
+        .fold(camp, |best, one| if one.0 < best.0 { one } else { best });
+    nearest.1
+}
+
+/// What can be chosen again for each trip. A charm works for a whole run, so
+/// it stays where it is.
+fn chosen(pack: &[String]) -> Vec<String> {
+    let choice = |id: &&String| item_by(id).map_or(false, |item| !matches!(item.kind, Use::Charm));
+    pack.iter().filter(choice).cloned().collect()
+}
+
+/// A pack as it could be filled.
+struct Bag {
+    pack: Vec<String>,
+    /// The names of what the shelf has run out of.
+    short: Vec<String>,
+    /// Something did not fit.
+    full: bool,
+}
+
+/// As much of `wanted` as there is, and as fits beside `kept`. A medicine
+/// brings its case along.
+fn gather(profile: &Profile, kept: &[String], wanted: &[String]) -> Bag {
+    let mut bag = Bag { pack: kept.to_vec(), short: Vec::new(), full: false };
+    // A case comes with its medicines, so one that was asked for is last.
+    let (cases, rest): (Vec<&String>, Vec<&String>) = wanted.iter().partition(|id| *id == "case");
+    for id in rest.into_iter().chain(cases.iter().copied()) {
+        let Some(item) = item_by(id) else { continue };
+        let packed = bag.pack.iter().filter(|other| *other == id).count();
+        let there = match item.kind {
+            Use::Charm | Use::Worn => continue,
+            // Without the medicine that it was for, it stays here.
+            _ if id == "case" && (packed >= cases.len() || !bag.short.is_empty()) => continue,
+            Use::Gear => packed == 0 || item.several(),
+            Use::Medicine => (packed as f64) < profile.stores.get(id).copied().unwrap_or(0.0),
+        };
+        if !there {
+            if matches!(item.kind, Use::Medicine) && !bag.short.iter().any(|name| name == item.name) {
+                bag.short.push(item.name.to_owned());
+            }
+            continue;
+        }
+        let mut fuller = bag.pack.clone();
+        if stow(&mut fuller, id) && slots(&fuller).saturating_add(ALWAYS) <= SLOTS {
+            bag.pack = fuller;
+        } else {
+            bag.full = true;
+        }
+    }
+    bag
+}
+
+/// The first bag for this world. What they chose themselves goes along. What
+/// they only brought home from the last one stays at the counter, but nobody
+/// takes a medicine away from anybody.
+fn first_bag(profile: &Profile, player: &Player, world: &World) -> Bag {
+    let untouched = player.run.pack == player.leftover;
+    let along = |id: &&String| !untouched || item_by(id).map_or(false, |item| matches!(item.kind, Use::Medicine));
+    let mut wanted: Vec<String> = chosen(&player.run.pack).iter().filter(along).cloned().collect();
+    wanted.extend(advice(world.id).map_or(&[] as &[&str], |one| one.kit).iter().map(|id| (*id).to_owned()));
+    gather(profile, &player.charms(), &wanted)
+}
+
+/// What the first kit for this world has, and this hiker does not.
+fn missing(player: &Player, world: &World) -> Vec<String> {
+    let kit = advice(world.id).map_or(&[] as &[&str], |one| one.kit);
+    kit.iter().filter(|id| !player.run.packed(id)).map(|id| (*id).to_owned()).collect()
+}
+
+/// How many finds go into the bag with this much in it.
+fn room_beside(pack: &[String]) -> usize {
+    SLOTS.saturating_sub(slots(pack).saturating_add(ALWAYS)).saturating_mul(FINDS_PER_SLOT)
+}
+
+impl Player {
+    fn charms(&self) -> Vec<String> {
+        let charm = |id: &&String| item_by(id).map_or(false, |item| matches!(item.kind, Use::Charm));
+        self.run.pack.iter().filter(charm).cloned().collect()
+    }
+}
+
+impl Game {
+    // ---- Packing ----
+
+    /// The door this player could take from the valley to a world that needs
+    /// a kit.
+    pub fn leaving(&self, key: Key, to: &str) -> Option<&'static World> {
+        let player = self.player(key).filter(|player| player.hiker() && !player.finished && !player.drill)?;
+        let here = of(player.b.at);
+        let door = here.ring_at(player.b.at)?.doors.iter().find(|door| door.to == to)?;
+        let world = named(door.to)?;
+        let ready = here.far.is_none() && self.may_open(player, door) && world.far.map_or(false, |far| far.breathes);
+        Some(world).filter(|_| ready)
+    }
+
+    /// Pack a bag for somebody who is leaving for the first time. Whoever
+    /// comes by another ring keeps what they have, and finds what they lack
+    /// at the camp.
+    pub fn pack_first(&mut self, key: Key, world: &World) {
+        let Some(player) = self.player(key) else { return };
+        let (account, far) = (player.account.clone(), of(player.b.at).far.is_some());
+        let profile = self.profile(&account);
+        let Some(player) = self.player(key) else { return };
+        let mut missing = missing(player, world);
+        // Air cannot be sent ahead. There is a ring for that, and a camp.
+        missing.retain(|id| !far || id != "tank");
+        let pack = if far { gather(&profile, &player.run.pack, &missing).pack } else { first_bag(&profile, player, world).pack };
+        // What they found already comes first.
+        if player.run.satchel.len() > room_beside(&pack) {
+            return;
+        }
+        let sent: Vec<&str> =
+            missing.iter().filter(|id| pack.contains(id)).filter_map(|id| item_by(id)).map(|item| item.name).collect();
+        let told = sent.join(" and ").to_lowercase();
+        if let Some(player) = self.player_mut(key) {
+            player.run.pack = pack;
+        }
+        if far && !told.is_empty() {
+            self.notice(key, &format!("There is a crate at the camp. In it, for you: {told}"));
+        }
+    }
+
+    /// Pack for a guest, who does not know where they are going until they are
+    /// there. It is what they took last time, if they have been there by
+    /// themselves, and else what the Outfitter would say. That is never a third
+    /// tank: they did not ask for one, and the board is for two.
+    pub fn pack_guest(&mut self, key: Key, world: &World) {
+        let Some(player) = self.player(key) else { return };
+        let (account, home) = (player.account.clone(), of(player.b.at).far.is_none());
+        if !world.far.map_or(false, |far| far.breathes) {
+            return;
+        }
+        let profile = self.profile(&account);
+        let Some(player) = self.player(key) else { return };
+        let last = profile.kits.iter().find(|(id, _)| id == world.id && profile.visits.contains_key(world.id)).map(|(_, kit)| kit.clone());
+        let kit = last.unwrap_or_else(|| advice(world.id).map_or(Vec::new(), |one| one.kit.iter().filter(|id| **id != "tank").map(|id| (*id).to_owned()).collect()));
+        let medicine = |id: &&String| item_by(id).map_or(false, |item| matches!(item.kind, Use::Medicine));
+        // Far from the counter, they keep what they have, and the kit is sent after them.
+        let kept: Vec<String> = if home { player.charms() } else { player.run.pack.clone() };
+        let wanted: Vec<String> = player.run.pack.iter().filter(medicine).filter(|_| home).cloned().chain(kit).collect();
+        // What they found already comes first.
+        let mut pack = kept.clone();
+        for id in &wanted {
+            let fuller = gather(&profile, &pack, &[id.clone()]).pack;
+            if player.run.satchel.len() <= room_beside(&fuller) {
+                pack = fuller;
+            }
+        }
+        let new: Vec<String> = chosen(&pack).iter().filter(|id| *id != "case" && !(player.run.packed(id) && !home)).filter_map(|id| item_by(id)).map(|item| item.name.to_lowercase()).collect();
+        if let Some(player) = self.player_mut(key) {
+            player.run.pack = pack;
+        }
+        if !new.is_empty() {
+            self.notice(key, &format!("The Outfitter packed for you: {}", new.join(", ")));
+        }
+    }
+
+    /// Show what is packed for `to`, and what else there is. `wanted` is a
+    /// new choice; without one, the last kit for that world comes back.
+    pub fn outfit(&mut self, key: Key, to: &str, wanted: Option<Vec<String>>) {
+        let Some(world) = self.leaving(key, to) else { return };
+        let Some(account) = self.player(key).map(|player| player.account.clone()) else { return };
+        let profile = self.profile(&account);
+        let Some(player) = self.player(key) else { return };
+        let first = !profile.visits.contains_key(world.id);
+        let last = profile.kits.iter().find(|(id, _)| id == world.id).map(|(_, kit)| kit.clone());
+        let again = !first && wanted.is_none() && last.is_some();
+        let advice = advice(world.id);
+        let ready = || advice.map_or(Vec::new(), |one| one.kit.iter().map(|id| (*id).to_owned()).collect());
+        let charms = player.charms();
+        let Bag { pack, short, full } = match (first, wanted.or(last)) {
+            (true, _) => first_bag(&profile, player, world),
+            (_, Some(kit)) => gather(&profile, &charms, &kit),
+            // They went before anybody wrote kits down.
+            (_, None) => gather(&profile, &charms, &ready()),
+        };
+        let used = slots(&pack).saturating_add(ALWAYS);
+        let pack = chosen(&pack);
+        let mut out = Out::new();
+        out.str("type", "outfit");
+        out.str("to", world.id);
+        out.str("name", world.name);
+        out.bool("first", first);
+        out.bool("again", again);
+        out.str("says", if full { "Something has to stay here. It is not going to be me." } else { advice.map_or("", |one| one.says) });
+        out.raw("pack", &strings(&pack));
+        out.raw("charms", &strings(&charms));
+        out.raw("short", &strings(&short));
+        // With the two tanks that everybody has.
+        out.num("used", used as f64);
+        out.num("finds", player.run.satchel.len() as f64);
+        out.num("room", room_beside(&[charms.clone(), pack.clone()].concat()) as f64);
+        let mut shown = profile;
+        shown.pack = [charms, pack].concat();
+        out.raw("shelf", &pack_json(&shown, true));
+        out.raw("others", &self.told_json(world.id, &account));
+        self.send(key, out.finish());
+    }
+
+    /// Put `wanted` in the pack, and go through the ring with it.
+    pub fn set_out(&mut self, key: Key, to: &str, wanted: &[String]) {
+        let Some(world) = self.leaving(key, to) else { return self.pass_ring(key, to) };
+        let Some(account) = self.player(key).map(|player| player.account.clone()) else { return };
+        let profile = self.profile(&account);
+        let Some(player) = self.player_mut(key) else { return };
+        // On a first trip it is not a question.
+        let pack = if profile.visits.contains_key(world.id) {
+            gather(&profile, &player.charms(), wanted).pack
+        } else {
+            first_bag(&profile, player, world).pack
+        };
+        if player.run.satchel.len() > room_beside(&pack) {
+            return self.notice(key, "Your finds need that room. Leave something here, or bank them at a cabin first");
+        }
+        player.run.pack = pack;
+        self.pass_ring(key, to);
+    }
+
+    // ---- What becomes of everybody ----
+
+    /// Remember what goes along to this world, for the next time and for
+    /// whoever asks.
+    pub fn trip_begins(&mut self, key: Key, world: &World, from_home: bool) {
+        let now = self.now;
+        let Some(player) = self.player_mut(key) else { return };
+        let (account, pack) = (player.account.clone(), chosen(&player.run.pack));
+        player.outing =
+            Some(Outing { world: world.id.to_owned(), pack: pack.clone(), since: now, troubles: Vec::new() });
+        if from_home {
+            let mut profile = self.profile(&account);
+            profile.kits.retain(|(id, _)| id != world.id);
+            profile.kits.push((world.id.to_owned(), pack));
+            self.keep_profile(&account, &profile);
+        }
+    }
+
+    pub fn met_trouble(&mut self, key: Key, what: Trouble) {
+        let Some(outing) = self.player_mut(key).and_then(|player| player.outing.as_mut()) else { return };
+        if !outing.troubles.iter().any(|id| id == what.id()) {
+            outing.troubles.push(what.id().to_owned());
+        }
+    }
+
+    /// A trip is over, here and now. `end` is one of the ends of [`Told`].
+    pub fn trip_ends(&mut self, key: Key, end: &str) {
+        let now = self.now;
+        let Some(player) = self.player_mut(key) else { return };
+        let Some(outing) = player.outing.take() else { return };
+        if end == "home" {
+            player.leftover = player.run.pack.clone();
+        }
+        if now - outing.since < SHORTEST {
+            return;
+        }
+        let told = Told {
+            near: place_near(player.b.at).to_owned(),
+            finds: player.run.satchel.len().saturating_add(player.run.bundle.len()) as f64,
+            minutes: round((now - outing.since) / 60_000.0).max(1.0),
+            world: outing.world,
+            pack: outing.pack,
+            end: end.to_owned(),
+            troubles: outing.troubles,
+            when: now,
+            account: player.account.clone(),
+        };
+        let mut all = self.told();
+        all.push(told);
+        // The oldest of this world goes, and those of the others stay.
+        for world in ADVICE.iter().map(|one| one.world) {
+            let count = all.iter().filter(|one| one.world == world).count();
+            let mut extra = count.saturating_sub(REMEMBERED);
+            all.retain(|one| {
+                let goes = extra > 0 && one.world == world;
+                extra = extra.saturating_sub(if goes { 1 } else { 0 });
+                !goes
+            });
+        }
+        self.store.put("outings", &all);
+    }
+
+    fn told(&mut self) -> Vec<Told> {
+        self.store.get("outings").unwrap_or_default()
+    }
+
+    /// The last kits that went to `world`, and how it went. Never whose.
+    fn told_json(&mut self, world: &str, account: &str) -> String {
+        let now = self.now;
+        let rows: Vec<String> = self
+            .told()
+            .iter()
+            .rev()
+            .filter(|one| one.world == world)
+            .take(REMEMBERED)
+            .map(|one| {
+                let mut out = Out::new();
+                out.raw("pack", &strings(&one.pack));
+                out.str("how", &one.how());
+                out.str("says", one.remark());
+                out.bool("home", one.end == "home");
+                out.num("minutesAgo", round((now - one.when) / 60_000.0).max(0.0));
+                out.flag("yours", one.account == account);
+                out.finish()
+            })
+            .collect();
+        array(&rows)
+    }
+}
+
+/// The kit that a page asks for, if it asks for one.
+pub fn kit_in(data: &Value) -> Option<Vec<String>> {
+    match data.get("pack") {
+        Some(Value::Array(items)) => {
+            Some(items.iter().filter_map(Value::as_str).take(SLOTS * 3).map(str::to_owned).collect())
+        }
+        _ => None,
+    }
+}
+
+/// The kits in a saved profile, by world.
+pub fn kits_in(value: &Value) -> Vec<(String, Vec<String>)> {
+    let Some(Value::Object(fields)) = value.get("kits") else { return Vec::new() };
+    let list = |kit: &Value| match kit {
+        Value::Array(items) => items.iter().filter_map(Value::as_str).map(str::to_owned).collect(),
+        _ => Vec::new(),
+    };
+    fields.iter().map(|(world, kit)| (world.to_owned(), list(kit))).collect()
+}
+
+pub fn kits_json(kits: &[(String, Vec<String>)]) -> String {
+    let mut out = Out::new();
+    for (world, kit) in kits {
+        out.raw(world, &strings(kit));
+    }
+    out.finish()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::game::goods::find_by;
+    use crate::game::state::Effect;
+    use crate::game::store::{write_batch, Store};
+    use crate::game::trail::Known;
+    use crate::game::util::Rng;
+
+    fn at_ring(store: Store, now: f64) -> Game {
+        let mut game = Game::new(true, now, Rng::replay(5), store);
+        game.legends = true;
+        game.rings_open = true;
+        join(&mut game, 1, "aa");
+        game
+    }
+
+    fn join(game: &mut Game, key: Key, account: &str) {
+        let data = json::from_str("{\"role\":\"hiker\",\"start\":1}").unwrap();
+        game.join(key, account, &data, Known::default());
+        game.player_mut(key).unwrap().spawn_until = 0.0;
+        to_ring(game, key);
+    }
+
+    fn to_ring(game: &mut Game, key: Key) {
+        game.player_mut(key).unwrap().b.at = named("valley").unwrap().rings[0].at;
+    }
+
+    fn to_ring_of(game: &mut Game, world: &str) {
+        game.player_mut(1).unwrap().b.at = named(world).unwrap().rings[0].at;
+    }
+
+    fn kit(ids: &[&str]) -> Vec<String> {
+        ids.iter().map(|id| id.to_string()).collect()
+    }
+
+    fn pack(game: &Game) -> Vec<String> {
+        game.player(1).unwrap().run.pack.clone()
+    }
+
+    /// The last thing the Outfitter said to player 1.
+    fn counter(game: &Game) -> Value {
+        let said = game.outbox.iter().rev().find_map(|effect| match effect {
+            Effect::Send(1, text) if text.contains("\"type\":\"outfit\"") => Some(text.to_string()),
+            _ => None,
+        });
+        json::from_str(&said.unwrap()).unwrap()
+    }
+
+    fn list(value: &Value, key: &str) -> Vec<String> {
+        json::from_value(value.get(key).unwrap()).unwrap()
+    }
+
+    #[test]
+    fn a_first_trip_comes_packed() {
+        for ask in [true, false] {
+            let mut game = at_ring(Store::memory(), 1.8e12);
+            // The lamp and the empty case are left from another world.
+            game.player_mut(1).unwrap().run.pack = kit(&["clover", "lamp", "case"]);
+            game.player_mut(1).unwrap().leftover = kit(&["clover", "lamp", "case"]);
+            game.outfit(1, "gray", None);
+            let shown = counter(&game);
+            assert_eq!(shown.get("first"), Some(&Value::Bool(true)));
+            assert_eq!(list(&shown, "pack"), ["canteen", "coat"]);
+            // Whatever a page asks for, and also when it asks for nothing.
+            if ask { game.set_out(1, "gray", &kit(&["tank", "tank"])) } else { game.pass_ring(1, "gray") }
+            assert_eq!(of(game.player(1).unwrap().b.at).id, "gray");
+            assert_eq!(pack(&game), ["clover", "canteen", "coat"]);
+        }
+    }
+
+    #[test]
+    fn a_first_bag_keeps_the_medicines_that_somebody_carries() {
+        let mut game = at_ring(Store::memory(), 1.8e12);
+        let mut profile = game.profile("aa");
+        profile.stores.insert("wrap".to_owned(), 1.0);
+        game.keep_profile("aa", &profile);
+        game.player_mut(1).unwrap().run.pack = kit(&["rope", "case", "wrap"]);
+        // They put the rope in themselves.
+        game.outfit(1, "gray", None);
+        assert_eq!(list(&counter(&game), "pack"), ["rope", "wrap", "case", "canteen", "coat"]);
+        // They only came home with it.
+        game.player_mut(1).unwrap().leftover = kit(&["rope", "case", "wrap"]);
+        game.outfit(1, "gray", None);
+        assert_eq!(list(&counter(&game), "pack"), ["wrap", "case", "canteen", "coat"]);
+        game.set_out(1, "gray", &[]);
+        assert_eq!(pack(&game), ["wrap", "case", "canteen", "coat"]);
+    }
+
+    #[test]
+    fn the_last_kit_for_each_world_comes_back() {
+        let mut game = at_ring(Store::memory(), 1.8e12);
+        game.pass_ring(1, "gray");
+        game.pass_ring(1, "valley");
+        to_ring(&mut game, 1);
+        let mut profile = game.profile("aa");
+        profile.stores.insert("wrap".to_owned(), 1.0);
+        game.keep_profile("aa", &profile);
+        game.set_out(1, "gray", &kit(&["tank", "wrap", "coat"]));
+        assert_eq!(pack(&game), ["tank", "wrap", "case", "coat"]);
+        // It is still there after everything is saved and read again.
+        let profile = game.profile("aa");
+        let again = Profile::read(&json::from_str(&profile.to_json()).unwrap());
+        assert_eq!(again.kits, [("gray".to_owned(), kit(&["tank", "wrap", "case", "coat"]))]);
+        to_ring_of(&mut game, "gray");
+        game.pass_ring(1, "valley");
+        to_ring(&mut game, 1);
+        game.outfit(1, "gray", None);
+        assert_eq!(list(&counter(&game), "pack"), ["tank", "wrap", "case", "coat"]);
+        game.set_out(1, "gray", &kit(&["tank", "wrap", "coat"]));
+        game.spend(1, "wrap");
+        game.pass_ring(1, "valley");
+        to_ring(&mut game, 1);
+        // The shelf is out of one thing, and says so.
+        game.outfit(1, "gray", None);
+        let shown = counter(&game);
+        assert_eq!(shown.get("again"), Some(&Value::Bool(true)));
+        assert_eq!(list(&shown, "pack"), ["tank", "coat"]);
+        assert_eq!(list(&shown, "short"), ["Ember wrap"]);
+    }
+
+    #[test]
+    fn a_kit_is_only_what_there_is_and_what_fits() {
+        let mut game = at_ring(Store::memory(), 1.8e12);
+        game.pass_ring(1, "gray");
+        game.pass_ring(1, "valley");
+        to_ring(&mut game, 1);
+        // A page cannot ask for a thing twice, a charm, what is not on the
+        // shelf, or what does not exist.
+        game.outfit(1, "gray", Some(kit(&["coat", "coat", "clover", "salve", "nonsense", "tank", "tank"])));
+        assert_eq!(list(&counter(&game), "pack"), ["coat", "tank", "tank"]);
+        game.outfit(1, "gray", Some(kit(&["tank"; 9])));
+        assert_eq!(list(&counter(&game), "pack").len(), SLOTS - ALWAYS);
+        // Finds need their room.
+        game.player_mut(1).unwrap().run.satchel = vec![find_by("jay").unwrap(); 4];
+        game.set_out(1, "gray", &kit(&["tank"; 5]));
+        assert_eq!(of(game.player(1).unwrap().b.at).id, "valley");
+        game.set_out(1, "gray", &kit(&["tank"; 4]));
+        assert_eq!(of(game.player(1).unwrap().b.at).id, "gray");
+    }
+
+    #[test]
+    fn the_outfitter_tells_how_the_last_hikers_got_on_and_never_who() {
+        let mut game = at_ring(Store::memory(), 1.8e12);
+        join(&mut game, 2, "bb");
+        game.pass_ring(2, "gray");
+        game.met_trouble(2, Trouble::Chill);
+        game.player_mut(2).unwrap().run.satchel = vec![find_by("jay").unwrap(); 2];
+        game.now += 6.0 * 60_000.0;
+        game.player_mut(2).unwrap().b.at = named("gray").unwrap().rings[0].at;
+        game.pass_ring(2, "valley");
+        game.outfit(1, "gray", None);
+        let shown = counter(&game);
+        let Some(Value::Array(others)) = shown.get("others") else { panic!() };
+        assert_eq!(others[0].get("how").and_then(Value::as_str), Some("Home after 6 minutes, with 2 finds. Caught a chill."));
+        assert_eq!(list(&others[0], "pack"), ["canteen", "coat"]);
+        let name = game.player(2).unwrap().name.clone();
+        let text = super::super::out::text_of(&shown);
+        assert!(!text.contains("bb") && !text.contains(&name), "{text}");
+        // A bad end is told too, and the oldest make room.
+        for _ in 0..7 {
+            game.now += 60_000.0;
+            game.trip_begins(1, named("gray").unwrap(), true);
+            game.now += 60_000.0;
+            game.trip_ends(1, "air");
+        }
+        let told = game.told();
+        assert_eq!(told.len(), REMEMBERED);
+        assert!(told[0].how().starts_with("Out of air near ") && told[0].how().ends_with(", after 1 minute."), "{}", told[0].how());
+    }
+
+    #[test]
+    fn what_the_outfitter_knows_outlasts_the_server() {
+        let dir = std::env::temp_dir().join(format!("outings-{}", std::process::id()));
+        let now = 1.8e12;
+        {
+            let mut game = at_ring(Store::open(dir.clone()).unwrap(), now);
+            game.pass_ring(1, "gray");
+            game.now += 90_000.0;
+            to_ring_of(&mut game, "gray");
+            game.pass_ring(1, "valley");
+            write_batch(&dir, &game.store.take_changes()).unwrap();
+        }
+        let mut game = at_ring(Store::open(dir.clone()).unwrap(), now + 200_000.0);
+        game.outfit(1, "gray", None);
+        let shown = counter(&game);
+        assert_eq!(shown.get("again"), Some(&Value::Bool(true)));
+        let Some(Value::Array(others)) = shown.get("others") else { panic!() };
+        assert_eq!(others.len(), 1);
+        assert_eq!(others[0].get("yours"), Some(&Value::Bool(true)));
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn a_trip_kept_before_there_were_outings_still_loads() {
+        let mut game = at_ring(Store::memory(), 1.8e12);
+        game.leave(1);
+        let old = "{\"x\":3040,\"z\":0,\"air\":120,\"most\":300,\"since\":1800000000000,\"nerve\":1,\"finds\":[\"jay\"],\"bundle\":[],\"pack\":[\"coat\"]}";
+        let old: Value = json::from_str(old).unwrap();
+        game.store.put("trip:aa", &old);
+        join_far(&mut game);
+        let player = game.player(1).unwrap();
+        assert!(of(player.b.at).id == "gray" && player.run.satchel.len() == 1 && player.run.packed("coat"));
+    }
+
+    fn join_far(game: &mut Game) {
+        let data = json::from_str("{\"role\":\"hiker\",\"start\":1}").unwrap();
+        game.join(1, "aa", &data, Known::default());
+    }
+
+    #[test]
+    fn every_world_with_bad_air_has_a_first_kit_that_leaves_room_for_finds() {
+        for world in super::super::worlds::WORLDS {
+            if world.far.map_or(false, |far| far.breathes) {
+                let kit: Vec<String> = kit(advice(world.id).unwrap().kit);
+                assert!(kit.iter().all(|id| item_by(id).map_or(false, |item| matches!(item.kind, Use::Gear))), "{}", world.id);
+                assert!(room_beside(&kit) >= 9, "{}", world.id);
+            }
+        }
+    }
+}

@@ -1,0 +1,267 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+//! What the journal says of Umbra.
+
+use crate::game::book::{body, seen, understood, watched, Being, Body, Life, Pages, Shape, Spin};
+use crate::game::moments::{step, tells, Moment, When};
+
+/// Dark enough to see by sound, and light enough not to.
+const DARK: When = When::Dial(0, 0.6, 1.01);
+
+pub static PAGES: Pages = Pages {
+    line: "The sun goes out, and you clap your hands, and you can see.",
+    beside: &[
+        ("In the sky is", "a planet, 20 times as wide as our Moon", "the Moon, doing its best"),
+        ("A day is", "101 hours", "24 hours"),
+        ("It gets dark", "all at once, at midday", "slowly, in the evening"),
+        ("You see by", "whatever makes a noise", "light, mostly"),
+    ],
+    star: "Umbra is not a planet. It is a moon, and the striped giant over the hills is what it goes round. Once in every turn the giant stands in front of the sun, and the light goes out like a lamp.",
+    real: "Umbra has three sister moons, and they keep time: one goes round four times, one twice, and one once. Three of Jupiter's moons do just that. The pull squeezes the ground, and squeezed ground breathes. People can learn to find their way by echoes in about ten weeks, and the part of the brain that they use for it is the part for seeing.",
+    bent: "Real dark would last three hours, and sound does not really draw with light. That is us, lending you ten weeks of practice.",
+    bring: &[
+        ("Lamp", "for the day, and for the Quiet"),
+        ("Coat", "for the high ground, in the dark"),
+        ("Soft boots", "because in the dark, everybody can see you walk"),
+        ("Nothing that rattles", "because that seat is taken"),
+    ],
+    sky: "A striped giant over the hills, three sister moons, and, in the dark, a galaxy from one side to the other.",
+    air: "Vents in the ground breathe out on a slow beat. Keep the beat.",
+    danger: "Whatever makes a noise can be seen. That is you. The ones to worry about are quiet.",
+    look: "Listen first. Whatever makes a noise there can be seen, so stand still until they go on with what they were doing.",
+    hours: &[
+        (0.0, "The giant is thin, and the sun is up."),
+        (0.35, "The sun is on its way to the giant. Look at where things are while you can."),
+        (0.488, "The sun is behind the giant. It is dark, and it is rude to stamp."),
+        (0.712, "The sun is out again. Everybody is pretending they were not scared."),
+    ],
+    story: ("The Critics", "Why does the music always stop at the same place, with every snake looking at one empty rock?"),
+    wobble: "you came in on the wrong beat. it has been discussed",
+    places: &[
+        ("organ", "A cliff full of stone pipes, and the vents play it. It knows one piece. It is a good one."),
+        ("whisper-bowl", "Two seats, a hundred meters apart. Say something kind in one of them. It gets there."),
+        ("quiet", "Soft moss, on everything. It swallows sound, and here you see by sound, so think about that before you walk in."),
+        ("shard-field", "Crystals that keep a sound, and give it back later. Some of them have been keeping theirs for quite a while."),
+        ("long-echo", "A canyon. Say something, and count. Then count some more."),
+        ("concert-ground", "A ring of hollows, worn smooth, all facing one bare rock. Nobody sits on the rock."),
+        ("steam-steps", "Vents in a row, going up. It is easy if you have the beat. If you do not, it is a good place to wait."),
+        ("deaf-pool", "Water so still that one word will draw you the whole ceiling."),
+        ("overlook", "The highest ground there is. Come here in the dark, and turn your lamp off. Bring somebody."),
+    ],
+    lives: LIVES,
+    system: SYSTEM,
+};
+
+const LIVES: &[Life] = &[
+    Life { id: "tapper", name: "Tappers", kind: Being::Creature, model: "tapper", needs: &[("light the way for", "lamplighter")], steps: &[] },
+    Life { id: "hush", name: "Hushes", kind: Being::Creature, model: "hush", needs: &[("hide in", "moss-tree"), ("hunt", "mock")], steps: &[] },
+    Life {
+        id: "mock",
+        name: "Mocks",
+        kind: Being::Creature,
+        model: "mock",
+        needs: &[("copy", "tapper")],
+        steps: &[
+            seen("mock-1", "Mocks", "mock", "A small round flyer. It says hello in your voice, a little wrong."),
+            Moment {
+                says: "It keeps every noise it hears, and says them all again, somewhere else, to somebody else. This is how rumors work, too.",
+                hint: "Let one listen to you for a while.",
+                ..watched("mock-2", "Mocks", "mock")
+            },
+            Moment {
+                hold: 6.0,
+                when: &[When::Still, DARK],
+                says: "In the dark, any noise is a light, and it does not matter who makes it. Teach a Mock something loud, and it will carry your lamp for you, if you are not fussy about where.",
+                hint: "Keep still near one in the dark. Let it do the talking.",
+                ..understood("mock-3", "Mocks", "mock")
+            },
+        ],
+    },
+    Life {
+        id: "chorus",
+        name: "Chorus stones",
+        kind: Being::Creature,
+        model: "chorus",
+        needs: &[("feed at the edge of", "vent")],
+        steps: &[
+            seen("chorus-1", "Chorus stones", "chorus", "Shells, on a rock, in rows. They have the look of people who are about to sing."),
+            Moment {
+                says: "They live on what the vents bring up. A shell that is shut when the breath comes has missed its dinner, so none of them ever is.",
+                hint: "Watch a patch of them for a whole beat.",
+                ..watched("chorus-2", "Chorus stones", "chorus")
+            },
+            Moment {
+                hold: 4.0,
+                when: &[When::Still],
+                says: "They all part their shells just before the vent does. That is about as long as it takes to put your mask in the right place. You need never miss a breath again.",
+                hint: "They know something about the vents that you do not.",
+                ..understood("chorus-3", "Chorus stones", "chorus")
+            },
+        ],
+    },
+    Life {
+        id: "lamplighter",
+        name: "Lamplighters",
+        kind: Being::Creature,
+        model: "lamplighter",
+        needs: &[("feed near the feet of", "tapper")],
+        steps: &[
+            seen("lamplighter-1", "Lamplighters", "lamplighter", "A speck of light about as big as a match head. Then you cough, and there are forty."),
+            Moment {
+                hold: 6.0,
+                when: &[DARK],
+                says: "They only glow when it is loud. A noise means that somebody large is walking about, and somebody large is always dropping crumbs.",
+                hint: "Look at them when the sun is out of the way.",
+                ..watched("lamplighter-2", "Lamplighters", "lamplighter")
+            },
+            Moment {
+                act: "Sing to it",
+                when: &[DARK, When::Hiker, When::Unlit],
+                says: "Put the lamp away, and sing. They show you the ground for as long as you keep it up, and it costs nothing but your dignity.",
+                hint: "In the dark, with your lamp out, sing to one.",
+                scene: 13.0,
+                steps: &[step("sings", 0.0), tells("lit", 6.0), step("out", 9.6)],
+                ..understood("lamplighter-3", "Lamplighters", "lamplighter")
+            },
+        ],
+    },
+    Life {
+        id: "moss-tree",
+        name: "Quiet moss",
+        kind: Being::Plant,
+        model: "moss-tree",
+        needs: &[("hides", "hush")],
+        steps: &[
+            seen("moss-tree-1", "Quiet moss", "moss-tree", "A tree wearing so much moss that it has no edges. You say so, and nobody hears, including you."),
+            Moment {
+                when: &[DARK],
+                says: "Moss swallows sound, and in the dark, sound is all there is to see by. So this forest is not dark. It is missing.",
+                hint: "Stand among them in the dark.",
+                ..watched("moss-tree-2", "Quiet moss", "moss-tree")
+            },
+            Moment {
+                hold: 5.0,
+                when: &[DARK, When::Lit],
+                says: "This is the one place on Umbra where a lamp is better than a good pair of hands. It is also the best place to not be heard. Both of those things are true for whoever else is in here.",
+                hint: "Bring a light to them, in the dark.",
+                ..understood("moss-tree-3", "Quiet moss", "moss-tree")
+            },
+        ],
+    },
+    Life {
+        id: "ear-tree",
+        name: "Ear trees",
+        kind: Being::Plant,
+        model: "ear-tree",
+        needs: &[("drink the breath of", "vent")],
+        steps: &[
+            seen("ear-tree-1", "Ear trees", "ear-tree", "Every leaf is a cup, and you have the feeling that you should lower your voice."),
+            Moment {
+                says: "The cups are to catch the damp when the ground breathes out. It is only a coincidence that they look like ears, and quite a rude one.",
+                hint: "Stand under one for a whole breath of the ground.",
+                ..watched("ear-tree-2", "Ear trees", "ear-tree")
+            },
+            Moment {
+                hold: 8.0,
+                when: &[DARK, When::Still],
+                says: "The snakes here listen for feet. Under a tree, keeping still, you are one more tree. You were very convincing.",
+                hint: "Keep completely still beside one, in the dark.",
+                ..understood("ear-tree-3", "Ear trees", "ear-tree")
+            },
+        ],
+    },
+    Life {
+        id: "vent",
+        name: "Vents",
+        kind: Being::Plant,
+        model: "source",
+        needs: &[("are watched by", "chorus")],
+        steps: &[
+            seen("vent-1", "Vents", "source", "A hole in the ground, with a warm lid on it. It is not alive. It is only breathing."),
+            Moment {
+                hold: 4.0,
+                when: &[When::Full],
+                says: "The moons pull at the rock as they go over, and the rock breathes: nine seconds out of every twenty-six. It has never been late.",
+                hint: "Be beside one when the ground breathes out.",
+                ..watched("vent-2", "Vents", "source")
+            },
+            Moment {
+                when: &[When::Breathed],
+                says: "The breath runs east, as fast as you can walk. Keep level with it, and you are never between two breaths. Stop to admire something, and you are.",
+                hint: "Breathe with the ground.",
+                ..understood("vent-3", "Vents", "source")
+            },
+        ],
+    },
+    Life {
+        id: "critic",
+        name: "The critics",
+        kind: Being::Snake,
+        model: "umbra",
+        needs: &[("keep time by", "vent")],
+        steps: &[
+            Moment { range: 14.0, ..seen("critic-1", "The critics", "umbra", "Its rattle glows. You can count the segments. It would rather that you did not count out loud.") },
+            Moment {
+                range: 13.0,
+                hold: 5.0,
+                says: "It feels your steps through its jaw. They are all on the wrong beat, and every one of them is written down.",
+                hint: "Watch one from where it cannot reach.",
+                wobble: "it is hard to enjoy a piece with somebody walking through it",
+                ..watched("critic-2", "The critics", "umbra")
+            },
+            Moment {
+                hold: 4.0,
+                when: &[When::Holding("umbra")],
+                says: "Hold it, and you can feel it keeping time. It hunts whatever makes a noise. So keep still, or let something else be louder: anybody who is not you will do.",
+                hint: "Carry one on the staff for a moment.",
+                ..understood("critic-3", "The critics", "umbra")
+            },
+        ],
+    },
+    Life {
+        id: "low-note",
+        name: "The lowest note",
+        kind: Being::Snake,
+        model: "giant",
+        needs: &[("lies among", "shard")],
+        steps: &[
+            Moment { range: 26.0, ..seen("low-note-1", "The lowest note", "giant", "You do not hear its rattle. Your ribs do.") },
+            Moment {
+                range: 24.0,
+                hold: 6.0,
+                says: "It is fifteen meters long, and it has one note, and it has been saving it for the end of the piece.",
+                hint: "Keep it in sight for a while. From far away.",
+                ..watched("low-note-2", "The lowest note", "giant")
+            },
+            Moment {
+                range: 24.0,
+                hold: 6.0,
+                when: &[When::Still],
+                says: "Something that long hears every step twice, once at each end, and cannot say which came first. Keep still, and it goes on wondering. Then go, quickly, while it is thinking.",
+                hint: "Do nothing at all, somewhere near it.",
+                ..understood("low-note-3", "The lowest note", "giant")
+            },
+        ],
+    },
+    Life {
+        id: "regular",
+        name: "The Regular",
+        kind: Being::Snake,
+        model: "regular",
+        needs: &[],
+        steps: &[seen("regular-1", "The Regular", "regular", "On Umbra: a good seat, not too near the front, and a program. It is following along.")],
+    },
+];
+
+/// The sisters hum as they cross the giant's face, so `the_sky_agrees` in
+/// `book.rt` holds these numbers to the dials.
+const SYSTEM: &[Body] = &[
+    Body { size: 2.4, paint: ("#f4dfa6", "#b08a4c"), line: "A good, warm sun, and always the first to leave.", ..body("early", "Early", Shape::Sun, "") },
+    Body { away: 15.0, size: 2.5, turns: 0.02, line: "It has stripes, and storms, and four moons, and it has never once looked down.", paint: ("#d9a878", "#7c4b45"), ..body("stripe", "Old Stripe", Shape::Giant, "early") },
+    Body { away: 6.4, size: 0.62, turns: 1.02, starts: 0.4, spin: Spin::Locked(0.12), paint: ("#8f93b8", "#2f2f4d"), ..body("umbra", "Umbra", Shape::Moon, "stripe") },
+    Body { away: 5.0, size: 0.26, turns: 4.02, starts: 0.9, line: "She goes round once while the others are showing off.", paint: ("#d3cbb8", "#6a6458"), ..body("slow", "Slow", Shape::Moon, "stripe") },
+    Body { away: 4.1, size: 0.22, turns: 7.02, starts: 0.9, line: "She goes round twice, exactly, and tells people.", paint: ("#d9b79a", "#735443"), ..body("even", "Even", Shape::Moon, "stripe") },
+    Body { away: 3.3, size: 0.2, turns: 13.02, starts: 0.4, line: "She goes round four times, and has never been introduced to anybody properly.", paint: ("#c8d6c4", "#56665a"), ..body("quick", "Quick", Shape::Moon, "stripe") },
+    Body { away: 7.6, size: 0.7, turns: 0.05, starts: 0.55, line: "It is hot, and wet, and it has never stopped raining. Everybody agrees that they would not live there.", paint: ("#c9b9a0", "#6f5a46"), ..body("drizzle", "Drizzle", Shape::World, "early") },
+];

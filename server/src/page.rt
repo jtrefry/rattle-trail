@@ -7,16 +7,24 @@
 //! that the compiler proves cannot panic. The browser code finds elements by
 //! id, and `npm run api` gives it a type for each one.
 
+mod book;
 mod corner;
 mod dialogs;
 mod gate;
 mod how;
 mod play;
+pub mod website;
 
 use web::Html;
 
-/// The page, with the URL of its style sheet and of its script.
-pub fn page(style: &str, script: &str) -> Html {
+/// What a search engine and a friend's phone say of the game.
+const ABOUT: &str = "A free game about hikers and rattlesnakes, in your browser. Cross the valley, and watch where you step.";
+
+/// The page, with the URLs of its style sheets, of its script, and of the
+/// worker that builds animals.
+/// `origin` is where the website is, and `journal` is whether it has the field
+/// journal's pages.
+pub fn page(styles: &[&str], script: &str, worker: &str, origin: &str, journal: bool) -> Html {
     let mut page = Html::new();
     page.doctype().element("html", &[("lang", "en")], |html| {
         html.element("head", &[], |head| {
@@ -24,19 +32,31 @@ pub fn page(style: &str, script: &str) -> Html {
             head.void("meta", &[("name", "viewport"), ("content", "width=device-width, initial-scale=1")]);
             head.void("meta", &[("name", "theme-color"), ("content", "#0d211f")]);
             head.element_text("title", &[], "Rattle Trail");
-            head.void("link", &[("rel", "stylesheet"), ("href", style)]);
+            head.void("meta", &[("name", "description"), ("content", ABOUT)]);
+            head.void("link", &[("rel", "canonical"), ("href", &format!("{origin}/"))]);
+            head.void("meta", &[("property", "og:title"), ("content", "Rattle Trail")]);
+            head.void("meta", &[("property", "og:description"), ("content", ABOUT)]);
+            head.void("meta", &[("property", "og:url"), ("content", &format!("{origin}/"))]);
+            if journal {
+                head.void("meta", &[("property", "og:image"), ("content", &format!("{origin}/journal/pictures/valley.webp"))]);
+                head.void("meta", &[("name", "twitter:card"), ("content", "summary_large_image")]);
+            }
+            for style in styles {
+                head.void("link", &[("rel", "stylesheet"), ("href", style)]);
+            }
             // There is no icon. This keeps browsers from asking for one.
             head.append(&Html::trusted("<link rel=\"icon\" href=\"data:,\">"));
         });
         html.element("body", &[], |body| {
             body.element("main", &[], |main| {
-                gate::gate(main);
+                gate::gate(main, journal);
                 play::play(main);
                 how::how(main);
+                book::journal(main);
                 dialogs::anywhere(main);
                 corner::corner(main);
             });
-            body.element_text("script", &[("src", script)], "");
+            body.element_text("script", &[("src", script), ("data-animals", worker)], "");
         });
     });
     page
@@ -48,7 +68,7 @@ mod tests {
 
     #[test]
     fn every_id_is_used_once() {
-        let page = page("/style.css", "/game.js").into_string();
+        let page = page(&["/style.css"], "/game.js", "/animal-worker.js", "", true).into_string();
         let mut ids: Vec<&str> = page.split(" id=\"").skip(1).filter_map(|rest| rest.split('"').next()).collect();
         let all = ids.len();
         ids.sort();

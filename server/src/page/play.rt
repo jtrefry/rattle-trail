@@ -12,29 +12,19 @@ use crate::game::talk::PHRASES;
 pub fn play(page: &mut Html) {
     page.element("section", &[("id", "play"), ("hidden", "")], |section| {
         section.element_text("canvas", &[("id", "trail"), ("aria-label", "Rattle Trail wilderness")], "");
+        section.element("div", &[("id", "dark"), ("role", "status"), ("hidden", "")], |part| {
+            part.element_text("strong", &[], "The picture has gone out.");
+            part.element_text("span", &[("id", "dark-soon")], "The trail is still there. The light is on its way back.");
+            part.element("div", &[("id", "dark-long"), ("hidden", "")], |part| {
+                part.element_text("span", &[("id", "dark-far")], "It is a slow light. Load the page again, and you stand where you stood.");
+                part.element_text("span", &[("id", "dark-near")], "It is a slow light. Loading the page again is quicker, but you start over, and what you found stays on the trail.");
+                part.element_text("button", &[("type", "button"), ("id", "dark-reload")], "Load again");
+            });
+        });
         // Bubbles over hikers. The same words are in the log beside them.
         section.element_text("div", &[("id", "speech"), ("aria-hidden", "true")], "");
         readout(section);
-        section.element("div", &[("id", "omen"), ("hidden", "")], |part| {
-            part.element_text("strong", &[("id", "omen-name")], "");
-            part.element_text("span", &[("id", "omen-note")], "");
-        });
-        section.element_text("div", &[("id", "moment"), ("role", "status"), ("hidden", "")], "");
-        section.element_text("div", &[("id", "toasts"), ("role", "log")], "");
-        section.element("div", &[("id", "tip"), ("role", "status"), ("hidden", "")], |part| {
-            part.element("div", &[], |part| {
-                part.element_text("strong", &[("id", "tip-title")], "");
-                part.element_text("span", &[("id", "tip-text")], "");
-            });
-            part.element_text("button", &[("type", "button"), ("id", "tip-done")], "Got it");
-        });
-        section.element("div", &[("id", "biter"), ("role", "status"), ("hidden", "")], |part| {
-            part.element("div", &[], |part| {
-                part.element_text("strong", &[("id", "biter-name")], "");
-                part.element_text("span", &[("id", "biter-traits")], "");
-            });
-            part.element_text("button", &[("type", "button"), ("id", "biter-open")], "See this snake");
-        });
+        news(section);
         tools(section);
         guide(section);
         section.element_text("div", &[("id", "hint")], "WASD move　 Drag to look　 Space jump　 C crouch　 E climb");
@@ -45,8 +35,54 @@ pub fn play(page: &mut Html) {
             part.element_text("button", &[("id", "view-trail")], "High");
         });
         talk(section);
+        moves(section);
         section.element_text("div", &[("id", "ladders"), ("hidden", ""), ("aria-label", "Choose a cabin exit")], "");
         dialogs::on_the_trail(section);
+    });
+}
+
+/// What a player has to know now, from the top: the air, the great event, and
+/// one message at a time. What was just gained is beside them.
+fn news(page: &mut Html) {
+    page.element("div", &[("id", "above")], |part| {
+        part.element("div", &[("id", "unheard"), ("role", "alert"), ("popover", "manual"), ("hidden", "")], |part| {
+            part.element_text("strong", &[("id", "unheard-why")], "");
+            part.element_text("span", &[("id", "unheard-safe")], "");
+        });
+        gauge(part);
+        part.element("div", &[("id", "omen"), ("hidden", "")], |part| {
+            part.element_text("strong", &[("id", "omen-name")], "");
+            part.element_text("span", &[("id", "omen-way")], "");
+            part.element_text("span", &[("id", "omen-note")], "");
+        });
+        part.element_text("div", &[("id", "moment"), ("role", "status"), ("hidden", "")], "");
+        part.element("div", &[("id", "tip"), ("role", "status"), ("hidden", "")], |part| {
+            part.element("div", &[], |part| {
+                part.element_text("strong", &[("id", "tip-title")], "");
+                part.element_text("span", &[("id", "tip-text")], "");
+            });
+            part.element_text("button", &[("type", "button"), ("id", "tip-done")], "Got it");
+        });
+        part.element("div", &[("id", "biter"), ("role", "status"), ("hidden", "")], |part| {
+            part.element("div", &[], |part| {
+                part.element_text("strong", &[("id", "biter-name")], "");
+                part.element_text("span", &[("id", "biter-traits")], "");
+            });
+            part.element_text("button", &[("type", "button"), ("id", "biter-open")], "See this snake");
+        });
+        part.element_text("div", &[("id", "toasts"), ("role", "log")], "");
+    });
+}
+
+/// The air a hiker has left, and the mark for the way home.
+fn gauge(page: &mut Html) {
+    page.element("div", &[("id", "gauge"), ("hidden", "")], |part| {
+        part.element("div", &[("id", "gauge-bar"), ("role", "meter"), ("aria-label", "Air"), ("aria-valuemin", "0")], |bar| {
+            bar.element_text("div", &[("id", "gauge-air")], "");
+            bar.element_text("i", &[("id", "gauge-home")], "");
+        });
+        part.element_text("strong", &[("id", "gauge-words"), ("role", "status")], "");
+        part.element_text("span", &[("id", "gauge-numbers")], "");
     });
 }
 
@@ -56,16 +92,21 @@ fn readout(page: &mut Html) {
         part.element_text("button", &[("type", "button"), ("id", "stats-toggle"), ("aria-controls", "stats")], "");
         part.element_text("strong", &[("id", "objective")], "");
         part.element_text("div", &[("id", "meters")], "");
-        part.element("div", &[("class", "track")], |part| {
+        part.element("div", &[("class", "track"), ("id", "progress-track")], |part| {
             part.element_text("div", &[("id", "progress")], "");
         });
         part.element_text("div", &[("id", "stats-row")], "");
+        // On a far world: the pack, slot by slot.
+        part.element("div", &[("id", "slots"), ("hidden", "")], |part| {
+            part.element_text("div", &[("id", "slot-row"), ("aria-hidden", "true")], "");
+            part.element_text("span", &[("id", "slot-note")], "");
+        });
         part.element_text("div", &[("id", "banked"), ("hidden", "")], "");
         part.element_text("div", &[("id", "honors"), ("hidden", "")], "");
         part.element_text("div", &[("id", "kit"), ("hidden", "")], "");
         part.element_text("div", &[("id", "protection"), ("hidden", "")], "");
         part.element_text("div", &[("id", "balance"), ("hidden", "")], "");
-        part.element("div", &[("id", "stamina"), ("hidden", "")], |part| {
+        part.element("div", &[("id", "stamina"), ("class", "full"), ("hidden", "")], |part| {
             part.element_text("span", &[("id", "stamina-label")], "Sprint");
             part.element("div", &[("class", "track")], |part| {
                 part.element_text("div", &[("id", "energy")], "");
@@ -73,11 +114,11 @@ fn readout(page: &mut Html) {
             part.element_text("span", &[("id", "energy-time")], "12 s");
         });
         part.element("div", &[("id", "legend"), ("hidden", "")], |part| {
-            part.element("div", &[], |part| {
+            part.element("div", &[("id", "legend-line")], |part| {
                 part.element_text("strong", &[("id", "legend-rank")], "");
                 part.element_text("span", &[("id", "legend-amber")], "");
             });
-            part.element("div", &[("class", "track")], |part| {
+            part.element("div", &[("class", "track"), ("id", "legend-track")], |part| {
                 part.element_text("div", &[("id", "legend-xp")], "");
             });
             part.element("div", &[("id", "nerve")], |part| {
@@ -89,7 +130,7 @@ fn readout(page: &mut Html) {
             part.element_text("div", &[("id", "satchel"), ("role", "img")], "");
             part.element_text("span", &[("id", "satchel-note")], "");
         });
-        part.element_text("ul", &[("id", "tasks"), ("aria-label", "Contracts"), ("hidden", "")], "");
+        part.element_text("ul", &[("id", "tasks"), ("aria-label", "Requests"), ("hidden", "")], "");
     });
 }
 
@@ -131,7 +172,10 @@ fn tools(page: &mut Html) {
             button.text("Menu ");
             button.element_text("kbd", &[], "Esc");
         });
-        part.element_text("button", &[("id", "leave")], "Leave game");
+        part.element("button", &[("id", "leave")], |button| {
+            button.text("Leave");
+            button.element_text("span", &[("class", "wide")], " game");
+        });
     });
 }
 
@@ -141,12 +185,40 @@ fn guide(page: &mut Html) {
         part.element("div", &[("id", "bond-meter"), ("hidden", "")], |part| {
             part.element_text("span", &[], "");
         });
+        part.element("p", &[("id", "sight"), ("role", "status"), ("hidden", "")], |part| {
+            part.element_text("strong", &[], "");
+            part.element_text("span", &[], "");
+        });
         part.element_text("div", &[("id", "status"), ("role", "status")], "");
+        part.element_text("p", &[("id", "left-by"), ("hidden", "")], "");
+        part.element("div", &[("id", "care"), ("role", "group"), ("aria-label", "How you feel"), ("hidden", "")], |part| {
+            part.element_text("div", &[("id", "ails"), ("role", "status")], "");
+            part.element_text("div", &[("id", "care-now"), ("role", "status"), ("hidden", "")], "");
+            part.element_text("div", &[("id", "care-acts")], "");
+        });
         part.element("div", &[("id", "actions")], |part| {
             part.element("button", &[("id", "fish"), ("hidden", "")], |button| {
                 button.element_text("span", &[], "");
                 button.text(" ");
                 button.element_text("kbd", &[], "F");
+            });
+            part.element("button", &[("id", "chance"), ("hidden", "")], |button| {
+                button.element_text("span", &[], "");
+                button.text(" ");
+                button.element_text("kbd", &[], "F");
+            });
+            part.element("button", &[("id", "take"), ("hidden", "")], |button| {
+                button.element_text("span", &[], "");
+                button.text(" ");
+                button.element_text("kbd", &[], "F");
+            });
+            part.element("button", &[("id", "stir"), ("hidden", "")], |button| {
+                button.text("Stir the pot ");
+                button.element_text("kbd", &[], "F");
+            });
+            part.element("button", &[("id", "cook"), ("hidden", "")], |button| {
+                button.text("Cook a medicine ");
+                button.element_text("kbd", &[], "K");
             });
             part.element("button", &[("id", "claim"), ("hidden", "")], |button| {
                 button.element_text("span", &[], "Claim newborn");
@@ -167,11 +239,15 @@ fn guide(page: &mut Html) {
                 button.element_text("kbd", &[], "F");
             });
         });
+        part.element_text("div", &[("id", "acts"), ("role", "group"), ("aria-label", "What you can do here"), ("hidden", "")], "");
+        part.element_text("div", &[("id", "doors"), ("role", "group"), ("aria-label", "Where the ring leads"), ("hidden", "")], "");
         part.element("div", &[("id", "field-tools")], |part| {
-            part.element_text("button", &[("id", "staff"), ("hidden", "")], "Lift snake · Q");
-            part.element_text("button", &[("id", "sweep"), ("hidden", "")], "Fling snakes · R");
-            part.element_text("button", &[("id", "hatch"), ("hidden", "")], "Descend to basement · H");
-            part.element_text("button", &[("id", "kin"), ("hidden", "")], "Call kin · B");
+            keyed(part, &[("id", "staff"), ("hidden", "")], "Lift snake", "Q");
+            keyed(part, &[("id", "sweep"), ("hidden", "")], "Fling snakes", "R");
+            keyed(part, &[("id", "hatch"), ("hidden", "")], "Descend to basement", "H");
+            keyed(part, &[("id", "kin"), ("hidden", "")], "Call kin", "B");
+            keyed(part, &[("type", "button"), ("id", "lamp-btn"), ("hidden", ""), ("aria-pressed", "false")], "Light the lamp", "T");
+            keyed(part, &[("type", "button"), ("id", "sunshade-btn"), ("hidden", ""), ("aria-pressed", "false")], "Open the sunshade", "U");
         });
         part.element("div", &[("id", "fangs"), ("hidden", "")], |part| {
             part.element_text("span", &[("aria-hidden", "true")], "◥　◤");
@@ -185,6 +261,16 @@ fn guide(page: &mut Html) {
             part.element_text("button", &[("id", "strike")], "Bite");
             part.element_text("button", &[("id", "hunt")], "Hunt");
         });
+    });
+}
+
+/// A button and its key. The key has a frame of its own, which a phone leaves
+/// out: it has no keys to name.
+fn keyed(part: &mut Html, attributes: &[(&'static str, &'static str)], words: &str, key: &str) {
+    part.element("button", attributes, |button| {
+        button.text(words);
+        button.text(" ");
+        button.element_text("kbd", &[], key);
     });
 }
 
@@ -205,6 +291,14 @@ fn talk(page: &mut Html) {
             button.text("Say ");
             button.element_text("kbd", &[], "V");
         });
+    });
+}
+
+/// What the Space bar and C do for a hiker, for a phone.
+fn moves(page: &mut Html) {
+    page.element("div", &[("id", "moves"), ("role", "group"), ("aria-label", "Your legs"), ("hidden", "")], |part| {
+        part.element_text("button", &[("type", "button"), ("id", "crouch")], "Crouch");
+        part.element_text("button", &[("type", "button"), ("id", "jump")], "Jump");
     });
 }
 

@@ -6,9 +6,9 @@
 
 import * as THREE from "three";
 import type { TrailAnimal } from "./animal.ts";
+import { skinOf } from "./snake-skin.ts";
 import type { Traits } from "./snake-skin.ts";
-
-const EYE: Record<string, number> = { gold: 0xf2b01e, copper: 0xd8661c, green: 0x55b53a, red: 0xd8261c, silver: 0xc4d2dc };
+import { irisesOf } from "../snake-model/paint.ts";
 
 // Which of the package's own pupils each one starts from, and how small and
 // how wide it gets as the light changes.
@@ -80,26 +80,57 @@ const irisOf = (hex: number) => {
   return { inner: rgb.map(c => c * .45) as Rgb, mid: rgb, hi: rgb.map(c => Math.min(1, c * 1.3 + .05)) as Rgb, outer: rgb.map(c => c * .3) as Rgb };
 };
 
+/** Gives a snake its own eyes. */
 export function paintEyes(animal: TrailAnimal, look: Traits) {
-  const eyes: THREE.Mesh<THREE.BufferGeometry, THREE.Material>[] = [], name = PUPILS[look.pupil!] ? look.pupil! : "slit";
-  animal.object.traverse(child => { if ((child as THREE.Mesh).isMesh && /^eye/.test(child.name)) eyes.push(child as typeof eyes[number]); });
-  const color = look.rare === "albino" ? 0xf0607c : look.rare === "skyEyes" ? 0x46b4ff : EYE[look.eye!] || EYE.gold!;
-  animal.render.setEyeLook({ ...PUPILS[name], lids: "none", iris: irisOf(color), cornea: .5, envSpecular: .3 });
+  const { eyes } = animal.render, name = PUPILS[look.pupil!] ? look.pupil! : "slit";
+  animal.render.setEyeLook({ ...PUPILS[name], lids: "none", cornea: .5, envSpecular: .3 });
+  // Both eyes are drawn at once, so the first one's material serves for both.
+  const [{ material }] = eyes;
   if (SHAPES[name]) {
     const time = { value: 0 }, update = animal.render.update;
     // The snake's own clock, so a picture comes out the same each time.
     animal.render.update = step => { time.value += step?.dt || 0; return update(step); };
-    for (const eye of eyes) reshape(eye.material, name, time);
+    reshape(material, name, time);
   }
-  if (look.rare !== "heterochromia") return;
-  const shared = animal.render.eyeUniforms;
-  // Both eyes share one set of colors, so each sets its own just before it is drawn.
-  const pair = [irisOf(color), irisOf(0x46b4ff)];
-  eyes.forEach((eye, i) => {
-    eye.onBeforeRender = () => {
-      const iris = pair[i % 2]!;
-      shared.uIrisIn.value.setRGB(...iris.inner); shared.uIrisMid.value.setRGB(...iris.mid);
-      shared.uIrisHi.value.setRGB(...iris.hi); shared.uIrisOut.value.setRGB(...iris.outer);
-    };
-  });
+  pairUp(material, irisesOf(look).map(irisOf));
+  // From afar the same eyes are painted on the skin, with the same pupils.
+  const small = skinOf(animal).material.uniforms, now = animal.render.eyeUniforms.uPupil, slit = PUPILS[name].pupil === "slit";
+  Object.defineProperty(small.uPupilAt, "value", { get: () => [Math.max(slit ? .2 : .1, now.value), slit ? 1 : 0] });
+}
+
+const FADE = "uEyeFade";
+/** Lets one material draw both eyes, each in its own place and its own color. */
+function pairUp(material: THREE.Material, irises: ReturnType<typeof irisOf>[]) {
+  const compile = material.onBeforeCompile, key = material.customProgramCacheKey, colors = irises.flatMap(({ inner, mid, hi, outer }) => [inner, mid, hi, outer].map(rgb => new THREE.Color(...rgb)));
+  const fade = material.userData[FADE] = { value: 0 };
+  material.onBeforeCompile = (shader, renderer) => {
+    compile(shader, renderer);
+    Object.assign(shader.uniforms, { uIrises: { value: colors }, [FADE]: fade });
+    shader.vertexShader = shader.vertexShader.replaceAll("modelMatrix", "eyeMatrix").replace("#include <begin_vertex>", "mat4 eyeMatrix = modelMatrix * instanceMatrix; vEye = gl_InstanceID;\n#include <begin_vertex>").replace("void main() {", "flat varying int vEye;\nvoid main() {");
+    const names = "uniform vec3 uLidColor, uIrisIn, uIrisMid, uIrisHi, uIrisOut, uSclera;";
+    if (!shader.fragmentShader.includes(names)) throw new Error("the eye shader has changed: " + names);
+    shader.fragmentShader = shader.fragmentShader.replace(names, `uniform vec3 uLidColor, uIrises[8], uSclera; uniform float ${FADE}; flat varying int vEye;
+      #define uIrisIn uIrises[vEye * 4]
+      #define uIrisMid uIrises[vEye * 4 + 1]
+      #define uIrisHi uIrises[vEye * 4 + 2]
+      #define uIrisOut uIrises[vEye * 4 + 3]`)
+      // On the same dots as the skin around it, while a lighter snake takes over (scales.ts).
+      .replace("void main() {", `void main() {
+        if (${FADE} != 0.0) { float grain = fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(0.06711056, 0.00583715)))); if (${FADE} > 0.0 ? grain >= ${FADE} : grain < -${FADE}) discard; }`);
+  };
+  material.customProgramCacheKey = () => key() + "-pair";
+  material.needsUpdate = true;
+}
+
+/** Both eyes of a snake in one piece. Most of a ball is inside the head, so only what looks out of it is made. */
+export function pairOfEyes({ render: { eyes } }: TrailAnimal, phone: boolean) {
+  const shape = new THREE.SphereGeometry(eyes[0].userData.r, phone ? 14 : 28, phone ? 5 : 11, 0, 2 * Math.PI, 0, 1.9).rotateX(Math.PI / 2);
+  const mesh = new THREE.InstancedMesh(shape, eyes[0].material, eyes.length);
+  mesh.name = "eyes";
+  mesh.receiveShadow = true;
+  // They are still what turns and looks. Only the drawing is done here.
+  for (const one of eyes) one.removeFromParent();
+  const follow = () => { eyes.forEach((one, i) => mesh.setMatrixAt(i, one.matrix)); mesh.instanceMatrix.needsUpdate = true; };
+  follow();
+  return { mesh, follow, fade: eyes[0].material.userData[FADE] as { value: number } };
 }

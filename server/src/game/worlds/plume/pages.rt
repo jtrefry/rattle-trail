@@ -1,0 +1,283 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+//! What the journal says of Plume.
+
+use crate::game::book::{body, seen, understood, watched, Being, Body, Life, Pages, Shape, Spin};
+use crate::game::moments::{Moment, When};
+
+pub static PAGES: Pages = Pages {
+    line: "The trees are as tall as towers, and there are whales in the branches.",
+    beside: &[
+        ("You weigh", "half as much", "what you weigh"),
+        ("The air presses", "2.5 times as hard", "so gently that you forget it"),
+        ("You can jump", "twice as high", "about as high as a chair"),
+        ("The tallest tree is", "245 meters", "116 meters"),
+        ("A long fall ends at", "24 meters a second", "54, and you should not"),
+    ],
+    star: "Goldie is a plain yellow sun, a lot like ours. It is the planet that is odd: small, so that it pulls on you half as hard, with two and a half times as much air. Everything that can float here does, and then something eats it.",
+    real: "Thick air holds things up, and a light world lets go of them. A tree stops growing where it cannot lift water any higher, so half the weight makes twice the tree. And we do live at the bottom of an ocean of air. Ours is only thinner.",
+    bent: "Two hundred and forty-five meters is the most a tree could manage. Here, every old one does.",
+    bring: &[
+        ("Tanks", "for the fog, and only for the fog"),
+        ("Lamp", "because the air here will hardly let a torch burn"),
+        ("Rope", "for whoever is behind you"),
+        ("Nothing you would mind losing", "because somebody up there will like it too"),
+    ],
+    sky: "Green light, a long way up. There is a sky over it, for those who climb.",
+    air: "Foul in the fog on the floor. Above it, you can take your mask off.",
+    danger: "The fog comes up when the forest breathes out. So do some of the snakes, and then they come down.",
+    look: "Look up, and then look down, which takes longer. There are some who have never stood on anything in their lives.",
+    hours: &[
+        (0.0, "The sun is coming up. Everything that floats is going with it."),
+        (0.12, "It is morning, and the wind is climbing the trunks."),
+        (0.4, "It is late in the day. The light is long, and green."),
+        (0.5, "The sun is going down. The cool air is pouring after it."),
+        (0.62, "It is night. The lanterns are the brightest thing here."),
+        (0.9, "It is nearly morning."),
+    ],
+    story: ("On Purpose", "Has any of them ever gone up?"),
+    wobble: "everybody falls. it is what you say afterward",
+    places: &[
+        ("snowfields", "Everything that ends up there comes down here in the end, softly, all day. It is not snow. It is best not to ask."),
+        ("hollow-trunk", "A dead tree, with a wind inside that goes all the way to the top."),
+        ("lantern-shelf", "Mushrooms as wide as a street, one above the other, and all of them lit."),
+        ("reef", "A thousand kinds of life, all holding on, and all leaning the same way."),
+        ("rain-lake", "A lake in the fork of a tree. The fish have never touched the ground. They have heard of it."),
+        ("slow-fall", "A waterfall that has all day. The drops are as big as blueberries, and you can walk round one."),
+        ("nursery", "Where the drifters hang their young out, like washing."),
+        ("crossing", "The one gap that is too wide to jump. Everybody measures it with their eyes, and then again."),
+        ("topmost", "Wind, and nothing over you at all. Take a moment. Everybody does."),
+    ],
+    lives: LIVES,
+    system: SYSTEM,
+};
+
+const LIVES: &[Life] = &[
+    Life { id: "drifter", name: "Drifters", kind: Being::Creature, model: "drifter", needs: &[("comb the air beside", "trunk")], steps: &[] },
+    Life { id: "snowherd", name: "Snowherds", kind: Being::Creature, model: "snowherd", needs: &[("farm what is left of", "drifter")], steps: &[] },
+    Life {
+        id: "skipper",
+        name: "Skippers",
+        kind: Being::Creature,
+        model: "skipper",
+        needs: &[("hide in", "comb")],
+        steps: &[
+            seen("skipper-1", "Skippers", "skipper", "Four broad fins, two round eyes, and somebody's spoon."),
+            Moment {
+                says: "It takes whatever shines, and always puts something in its place. It does not think of this as stealing. It thinks of it as a shop.",
+                hint: "Watch what one does with something shiny.",
+                ..watched("skipper-2", "Skippers", "skipper")
+            },
+            Moment {
+                hold: 6.0,
+                when: &[When::Still],
+                says: "Chase it, and you get your own spoon back. Keep still, and you get the better end of the bargain.",
+                hint: "Let it make up its mind about you.",
+                ..understood("skipper-3", "Skippers", "skipper")
+            },
+        ],
+    },
+    Life {
+        id: "comb",
+        name: "Combs",
+        kind: Being::Creature,
+        model: "comb",
+        needs: &[("hold on to", "trunk")],
+        steps: &[
+            seen("comb-1", "Combs", "comb", "A fan on a stalk, holding on to something bigger and eating the wind."),
+            Moment {
+                says: "It strains the air for spores, as a barnacle strains the sea. It has been doing this since before there were eyes to see it do it.",
+                hint: "Stay beside a patch of them.",
+                ..watched("comb-2", "Combs", "comb")
+            },
+            Moment {
+                hold: 8.0,
+                when: &[When::Still],
+                says: "They all shut when something big swims by. So if they are spread wide, and you are keeping still, then nothing is behind you. Probably.",
+                hint: "Keep still, and let them get used to you.",
+                ..understood("comb-3", "Combs", "comb")
+            },
+        ],
+    },
+    Life {
+        id: "vine",
+        name: "Whistle vines",
+        kind: Being::Plant,
+        model: "vine",
+        needs: &[("hang from", "trunk")],
+        steps: &[
+            seen("vine-1", "Whistle vines", "vine", "A hollow stem with a hole in it. The forest is full of flutes, and nobody will say whose they are."),
+            Moment {
+                when: &[When::Dial(1, -1.01, -0.1)],
+                says: "That low note is cool air, on its way down. The vine is not making a tune. It is telling you what the wind is up to.",
+                hint: "Listen to one while the forest breathes in.",
+                ..watched("vine-2", "Whistle vines", "vine")
+            },
+            Moment {
+                hold: 5.0,
+                when: &[When::Dial(1, 0.1, 1.01)],
+                says: "That high note is warm air, on its way up. Low is down, and high is up. Listen first, and step off things afterward.",
+                hint: "Listen to one again, while the forest breathes out.",
+                ..understood("vine-3", "Whistle vines", "vine")
+            },
+        ],
+    },
+    Life {
+        id: "trunk",
+        name: "The old trees",
+        kind: Being::Plant,
+        model: "trunk",
+        needs: &[("are fed by", "snowherd")],
+        steps: &[
+            seen("trunk-1", "The old trees", "trunk", "This is not a wall. It is a tree, and this is the thin part."),
+            Moment {
+                says: "A tree is a very slow fountain. It stops where it cannot lift the water any higher, and here the water weighs half as much.",
+                hint: "Look up. Take your time. It is a lot of up.",
+                ..watched("trunk-2", "The old trees", "trunk")
+            },
+            Moment {
+                act: "Lean on the bark",
+                hold: 3.0,
+                when: &[When::Dial(1, 0.1, 1.01)],
+                says: "It is warm, and so is the air beside it, and warm air climbs. Every old tree is a chimney. That is worth knowing on the way down, and it is worth a great deal more on the way up.",
+                hint: "Put a hand on one while the forest breathes out.",
+                ..understood("trunk-3", "The old trees", "trunk")
+            },
+        ],
+    },
+    Life {
+        id: "lantern",
+        name: "Lanterns",
+        kind: Being::Plant,
+        model: "lantern",
+        needs: &[("grow on", "trunk")],
+        steps: &[
+            seen("lantern-1", "Lanterns", "lantern", "A mushroom that you could park on, lit from the inside."),
+            Moment {
+                says: "The light is for the insects, who carry the spores. It is bright enough to read by. Nobody down here has anything to read, so thank you for coming.",
+                hint: "Stand in the light of one for a while.",
+                ..watched("lantern-2", "Lanterns", "lantern")
+            },
+            Moment {
+                hold: 4.0,
+                when: &[When::Crouched],
+                says: "From down here you can see that they grow on the same side of every trunk, where the wind brings the wet. Follow the lights, and you follow the wind.",
+                hint: "Look at one from below.",
+                ..understood("lantern-3", "Lanterns", "lantern")
+            },
+        ],
+    },
+    Life {
+        id: "pod",
+        name: "Breath-pods",
+        kind: Being::Plant,
+        model: "source",
+        needs: &[("are filled by", "trunk")],
+        steps: &[
+            seen("pod-1", "Breath-pods", "source", "A green bag on a stalk, breathing very slowly. You find that you are doing it too."),
+            Moment {
+                when: &[When::Full],
+                says: "When the forest breathes in, clean air comes from the top and fills the pods, the highest ones first. The snow gets what is left.",
+                hint: "Stay by a full one.",
+                ..watched("pod-2", "Breath-pods", "source")
+            },
+            Moment {
+                when: &[When::Breathed],
+                says: "It tastes of high up. If all the pods round you are flat, do not wait for them. Go up to where they are full already.",
+                hint: "Breathe from one.",
+                ..understood("pod-3", "Breath-pods", "source")
+            },
+        ],
+    },
+    Life {
+        id: "leaf",
+        name: "Great leaves",
+        kind: Being::Plant,
+        model: "leaf",
+        needs: &[("come down from", "trunk")],
+        steps: &[
+            seen("leaf-1", "Great leaves", "leaf", "Five square meters of leaf, lying about as if that were a normal thing to do."),
+            Moment {
+                says: "It took most of an hour to get down here from where it grew. Thick air, light world. It enjoyed itself.",
+                hint: "Sit by one for a moment.",
+                ..watched("leaf-2", "Great leaves", "leaf")
+            },
+            Moment {
+                act: "Hold it over your head",
+                hold: 3.0,
+                when: &[When::Hiker],
+                says: "It pulls, even here on the ground. With one of these, you come down at seven meters a second, which is like stepping off a garden wall. So the way down is to let go.",
+                hint: "Pick one up by the edges.",
+                ..understood("leaf-3", "Great leaves", "leaf")
+            },
+        ],
+    },
+    Life {
+        id: "glider",
+        name: "Gliding rattlesnakes",
+        kind: Being::Snake,
+        model: "plume-glider",
+        needs: &[("use the wind beside", "trunk")],
+        steps: &[
+            Moment { range: 14.0, ..seen("glider-1", "Gliding rattlesnakes", "plume-glider", "Wide, flat, and green, and looking as if it had meant to land there.") },
+            Moment {
+                range: 13.0,
+                hold: 5.0,
+                says: "It spreads its ribs and swims down through the air, with the rattle out behind to keep it straight. You hear it first, from above, getting louder.",
+                hint: "Watch one from where it cannot reach.",
+                ..watched("glider-2", "Gliding rattlesnakes", "plume-glider")
+            },
+            Moment {
+                hold: 4.0,
+                when: &[When::Holding("plume-glider")],
+                says: "All rib, and hardly any weight. It can only ever come down, so when you hear one, go up.",
+                hint: "Carry one on the staff for a moment.",
+                wobble: "we can also wait. people forget that we can wait",
+                ..understood("glider-3", "Gliding rattlesnakes", "plume-glider")
+            },
+        ],
+    },
+    Life {
+        id: "old-garden",
+        name: "The old one in the Reef",
+        kind: Being::Snake,
+        model: "giant",
+        needs: &[("has a garden of", "comb")],
+        steps: &[
+            Moment { range: 24.0, ..seen("old-garden-1", "The old one in the Reef", "giant", "A mossy bank, with ferns, and a path along the top. The path has scales.") },
+            Moment {
+                range: 22.0,
+                hold: 6.0,
+                says: "It has kept so still, for so long, that things have taken root on it. It has not had to go anywhere in years. Everybody walks past in the end.",
+                hint: "Keep it in sight for a while. From far away.",
+                ..watched("old-garden-2", "The old one in the Reef", "giant")
+            },
+            Moment {
+                range: 24.0,
+                hold: 5.0,
+                when: &[When::Still],
+                says: "It feels steps, through all that moss, and it is in no hurry to be sure. Keep still and it will decide that you are a fern. Then go round, and not over.",
+                hint: "How still can you keep, that close?",
+                ..understood("old-garden-3", "The old one in the Reef", "giant")
+            },
+        ],
+    },
+    Life {
+        id: "regular",
+        name: "The Regular",
+        kind: Being::Snake,
+        model: "deckchair",
+        needs: &[],
+        steps: &[seen("regular-1", "The Regular", "deckchair", "On Plume: a deckchair, very close to the edge, and a very small parachute, very neatly packed.")],
+    },
+];
+
+const SYSTEM: &[Body] = &[
+    Body { size: 2.3, paint: ("#e9b949", "#a9702a"), line: "Yellow, steady, and about middle-aged. It is the most ordinary thing for a very long way.", ..body("goldie", "Goldie", Shape::Sun, "") },
+    Body { away: 5.4, size: 0.6, turns: 0.004, starts: 0.8, line: "Baked on one side, and then the other, like a good potato.", paint: ("#c98a56", "#5f3a22"), ..body("skillet", "Skillet", Shape::World, "goldie") },
+    Body { away: 9.6, size: 0.85, turns: 0.0017, starts: 0.1, spin: Spin::Day(0.0, 0.5), paint: ("#7fae5a", "#2c4a35"), ..body("plume", "Plume", Shape::World, "goldie") },
+    Body { away: 1.9, size: 0.28, turns: 1.4, starts: 0.2, line: "Small, quick, and late for something.", paint: ("#d9cfb4", "#6d644f"), ..body("pip", "Pip", Shape::Moon, "plume") },
+    Body { away: 14.6, size: 0.7, turns: 0.0009, starts: 0.45, line: "It had air once. It was careless with it.", paint: ("#b6694a", "#5a2f22"), ..body("husk", "Husk", Shape::World, "goldie") },
+    Body { away: 21.0, size: 1.9, turns: 0.0002, starts: 0.7, line: "Striped like a boiled sweet, and about as friendly when you get close.", paint: ("#d8b98c", "#8a5c43"), ..body("humbug", "Humbug", Shape::Giant, "goldie") },
+];

@@ -1,0 +1,714 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+//! Plume, where the air is an ocean and everybody lives at the bottom.
+//!
+//! The forest breathes. Out, and warm wind climbs the trunks, and the foul
+//! fog of the floor climbs after it. In, and clean air comes down from the
+//! top. The roots of the great trees stand above the fog, so they are the
+//! roads, and `dry` says how far from one it is safe to stray. Start there.
+//! `sky.rt` has the columns of air, and everything there is to jump from.
+
+pub mod door;
+mod sky;
+pub mod tune;
+
+pub use sky::{fog, ground, tall, warmth, wet, LOFT};
+
+pub mod pages;
+
+use super::{near_line, Air, Area, Creature, Den, Door, Far, Place, Ring, Site, Walls, World};
+use crate::game::goods::{find, Place as Where, Set};
+use crate::game::land::{scatter, thing, Scatter, Thing};
+use crate::game::moments::{moment, step, takes, tells, At, Does, Gives, Kind, Moment, Step, When};
+use crate::game::outdoors::{CALM, Ledge, Outdoors};
+use crate::game::rides::{in_the_way, roads, Gift, Ride};
+use crate::game::util::{dist, Pt};
+use std::f64::consts::TAU;
+
+/// Its middle, far from every other world. East is up.
+const X: f64 = 9000.0;
+/// A day here, and one breath of the forest: out, and in again. The floor
+/// rots, and rotting is warm, so the air down there grows light until it
+/// climbs, and cool air falls in behind it.
+const DAY: f64 = 23.0 * 60_000.0;
+const BREATH: f64 = DAY / 4.0;
+/// How far from a root the ground stands clear of the fog, in meters: when
+/// the forest has breathed all the way out, and all the way in.
+const LEAST: f64 = 7.0;
+const MOST: f64 = 22.0;
+/// East of here the ground is the forest's own roof, and no fog reaches it.
+const ROOF: f64 = 232.0;
+
+const fn at(x: f64, z: f64) -> Pt {
+    Pt { x: X + x, z }
+}
+
+const CAMP: Pt = at(0.0, 0.0);
+const SNOW: Pt = at(-400.0, -12.0);
+const HOLLOW: Pt = at(-176.0, 48.0);
+const SHELF: Pt = at(164.0, -40.0);
+const FALL: Pt = at(300.0, 48.0);
+const TOP: Pt = at(420.0, 0.0);
+const VINES: Pt = at(114.0, -108.0);
+const TOWER: Pt = at(356.0, -20.0);
+/// Beside the tallest tree, where the warm wind climbs.
+const UPDRAFT: Pt = at(352.0, -10.0);
+const GIANT: Pt = at(222.0, 118.0);
+const CHAIR: Pt = at(408.0, 13.0);
+/// Where a giant fell, long ago, and let the light in. It stands north of the
+/// ring, so it is the first thing that anybody sees here.
+const STUMP: Pt = at(10.0, -62.0);
+
+/// How many times the forest has breathed.
+fn breaths(now: f64) -> f64 {
+    now / BREATH
+}
+
+/// How far from a root it is safe to stray, in meters.
+fn dry(now: f64) -> f64 {
+    LEAST + (MOST - LEAST) * (0.5 + 0.5 * (TAU * breaths(now)).cos())
+}
+
+/// The wind: 1 is straight up, and -1 is straight down.
+fn wind(now: f64) -> f64 {
+    (TAU * breaths(now)).sin()
+}
+
+/// It combs the air as it goes, so the air behind it is clean. Its tail
+/// streams out there, and there is enough of it for four.
+const DRIFTER: Ride = Ride {
+    which: 0,
+    act: "Ride its wake",
+    says: "In the Drifter's wake",
+    reach: 11.0,
+    places: &[(0.75, -7.0), (-0.75, -7.4), (2.0, -8.4), (-2.0, -8.8)],
+    hangs: Some(1.6),
+    // With its fins out.
+    wide: 4.7,
+    follows: None,
+    gives: &[Gift::Air, Gift::Speed],
+};
+
+pub static WORLD: World = World {
+    id: "plume",
+    name: "Plume",
+    open: true,
+    ground: Area { west: X - 600.0, east: X + 600.0, north: -200.0, south: 200.0 },
+    walls: Walls::Open(Site::Plume),
+    cave: false,
+    trails: &ROOTS,
+    links: &[],
+    rings: &[
+        Ring { at: at(0.0, -6.0), doors: &[Door { tonic: "", to: "valley", shortcut: false }] },
+        Ring { at: TOP, doors: &[Door { tonic: "eclipse", to: "umbra", shortcut: false }] },
+    ],
+    year: DAY,
+    gravity: 0.51,
+    moments: &MOMENTS,
+    lasting: &[],
+    pages: Some(&pages::PAGES),
+    far: Some(&Far {
+        camp: CAMP,
+        breathes: true,
+        loops: None,
+        places: &[
+            Place { id: "snowfields", name: "The Snowfields", at: SNOW, range: 52.0 },
+            Place { id: "hollow-trunk", name: "The Hollow Trunk", at: HOLLOW, range: 18.0 },
+            Place { id: "lantern-shelf", name: "Lantern Shelf", at: SHELF, range: 30.0 },
+            Place { id: "slow-fall", name: "The Slow Fall", at: FALL, range: 26.0 },
+            Place { id: "topmost", name: "Topmost", at: TOP, range: 34.0 },
+        ],
+        sources: &PODS,
+        gulp: 40.0,
+        creatures: &[
+            Creature { id: "drifter", name: "A Drifter" },
+            Creature { id: "drifter", name: "A Drifter" },
+            Creature { id: "snowherd", name: "A Snowherd" },
+        ],
+        rides: &[DRIFTER, Ride { which: 1, ..DRIFTER }],
+        dens: &[
+            // The floor. They have landed, and would like you to have seen it.
+            Den { at: at(-372.0, -30.0), hunts: true, size: 1.0 },
+            Den { at: at(-420.0, 22.0), hunts: true, size: 1.0 },
+            Den { at: at(-262.0, 20.0), hunts: false, size: 1.0 },
+            Den { at: at(-92.0, 28.0), hunts: false, size: 1.0 },
+            Den { at: at(96.0, -58.0), hunts: false, size: 1.0 },
+            // About to jump, as soon as somebody is looking.
+            Den { at: at(312.0, 30.0), hunts: true, size: 1.0 },
+            Den { at: at(341.0, -4.0), hunts: false, size: 1.0 },
+            Den { at: at(372.0, 20.0), hunts: false, size: 1.0 },
+            // So old that a garden grows on it: 15 meters, as snakes are drawn.
+            Den { at: GIANT, hunts: true, size: 4.6 },
+        ],
+        finishes: &[
+            (Area::around(GIANT, 20.0, 20.0), "plume-old"),
+            (Area { west: X - 600.0, east: X + 600.0, north: -200.0, south: 200.0 }, "plume-glider"),
+        ],
+        set: Some(&WINDFALLS),
+        glints: &[
+            (0, at(-60.0, 16.0)),
+            (0, at(130.0, -12.0)),
+            (0, at(262.0, 0.0)),
+            (1, at(-120.0, 6.0)),
+            (1, at(186.0, -20.0)),
+            (2, at(112.0, -88.0)),
+            (2, at(258.0, 74.0)),
+            (3, at(318.0, 62.0)),
+            (3, at(-340.0, 26.0)),
+            (4, at(100.0, -124.0)),
+            (4, at(-430.0, -40.0)),
+            (5, at(462.0, 24.0)),
+        ],
+        outdoors: Outdoors { wind: Pt { x: 1.2, z: 0.6 }, gusts: 2.0, shady: &[("drifter", 6.0)], ledges: &LEDGES, ..CALM },
+    }),
+};
+
+/// The great roots. One runs from the deep snow up to the sky, with three
+/// more off it. The page builds its ground from the same list.
+static ROOTS: [(f64, f64, f64, f64); 11] = [
+    (X - 350.0, -6.0, X - 270.0, 8.0),
+    (X - 270.0, 8.0, X - 170.0, 28.0),
+    (X - 170.0, 28.0, X - 90.0, 12.0),
+    (X - 90.0, 12.0, X, 0.0),
+    (X, 0.0, X + 90.0, -18.0),
+    (X + 90.0, -18.0, X + 170.0, -26.0),
+    (X + 170.0, -26.0, X + 280.0, 20.0),
+    (X + 280.0, 20.0, X + 360.0, 10.0),
+    (X + 360.0, 10.0, X + 420.0, 0.0),
+    (X + 90.0, -18.0, X + 112.0, -98.0),
+    (X + 280.0, 20.0, X + 236.0, 100.0),
+];
+
+/// Where the breath-pods hang: always a few steps off a root, and more of
+/// them the deeper it gets.
+static PODS: [Pt; 14] = [
+    at(-436.0, -20.0),
+    at(-412.0, 14.0),
+    at(-386.0, -40.0),
+    at(-364.0, 10.0),
+    at(-318.0, -14.0),
+    at(-280.0, 24.0),
+    at(-232.0, 2.0),
+    at(-142.0, 36.0),
+    at(-74.0, -4.0),
+    at(62.0, 2.0),
+    at(118.0, -74.0),
+    at(148.0, -10.0),
+    at(214.0, 10.0),
+    at(272.0, 62.0),
+];
+
+static WINDFALLS: Set = Set {
+    id: "plume",
+    name: "Everything That Came Down",
+    pet: "flit",
+    pet_name: "Flit the Skipper",
+    finds: [
+        find("driftdown", "Drifter's down", 0, Where::Far),
+        find("leafsail", "Leaf that still wants to go", 0, Where::Far),
+        find("combfan", "Comb's fan", 1, Where::Far),
+        find("skydrop", "Raindrop that kept its shape", 2, Where::Far),
+        find("whistlestem", "Whistle stem in D", 2, Where::Far),
+        find("smallchute", "Very small parachute", 3, Where::Far),
+    ],
+};
+
+/// A shelf fungus on an old stump, above the fog. See [`Ledge`].
+static LEDGES: [Ledge; 1] = [Ledge {
+    id: "high-root",
+    name: "The High Root",
+    foot: at(-128.0, 29.6),
+    shelf: at(-128.0, 35.4),
+    wide: 3.2,
+    high: 6.5,
+}];
+
+/// It goes down from the staff by itself, and bites. The drop takes its time.
+static BITES: &[Step] = &[
+    takes("down", 0.0),
+    step("looks", 2.4),
+    step("bites", 4.2),
+    step("drop", 5.6),
+    tells("score", 7.8),
+    step("home", 12.5),
+];
+
+static MOMENTS: [Moment; 23] = [
+    // What somebody left on the ledge. Only a rope gets there.
+    Moment {
+        act: "Uncoil it",
+        when: &[When::Hiker],
+        says: "A rope, braided out of kite thread. It weighs about as much as a letter, and it goes on for as long as any other rope. The far end is tied in a very small bow.",
+        wobble: "bow is mine. the rest is somebody else",
+        hint: "East of the Hollow Trunk, a shelf grows out of a stump, too high to reach. Something is coiled up there.",
+        range: 2.6,
+        shown: "ledge",
+        ..moment("high-root", Kind::Trace, at(-128.0, 35.4))
+    },
+    // On Purpose.
+    Moment {
+        act: "Look at the dents",
+        when: &[When::Hiker],
+        says: "Snake-shaped dents in the snow, in rows. The first is deep, and upside down, and somebody has put a fence of pebbles round it. After that they get neater. The last one has posed.",
+        hint: "Something keeps landing in the Snowfields.",
+        shown: "landings",
+        ..moment("landings", Kind::Story, at(-384.0, 14.0))
+    },
+    Moment {
+        act: "Read the bark",
+        when: &[When::Hiker],
+        says: "Two lists. WAYS DOWN has 4,112 entries, each with a drawing. WAYS UP has one: CLIMBING (SLOW). Below it is a great deal of empty bark, kept very clean, in case.",
+        hint: "Somebody keeps records on the bark of the Hollow Trunk.",
+        shown: "tally",
+        ..moment("tally", Kind::Story, at(-161.0, 40.0))
+    },
+    Moment {
+        act: "Look at the score",
+        says: "Three flat stones for three judges, and three scores: 9, 9, and 4. The 4 has been there the longest. It is from the jumper's mother.",
+        wobble: "she has since raised it to a 5",
+        hint: "Just east of Base Camp, there are three good seats, and they all look up.",
+        shown: "scores",
+        ..moment("scores", Kind::Story, at(38.0, 6.0))
+    },
+    Moment {
+        act: "Read the sign",
+        when: &[When::Hiker],
+        says: "A groove goes round and round the trunk, polished by a great many bellies. The sign says: WAIT FOR THE ONE IN FRONT. NO PUSHING. PUSHED DOES NOT COUNT.",
+        hint: "At Lantern Shelf, there is a queue.",
+        shown: "queue",
+        ..moment("queue", Kind::Story, at(150.0, -44.0))
+    },
+    Moment {
+        act: "Look under the deckchair",
+        when: &[When::Hiker],
+        says: "Under it is a very small parachute, neatly packed. FOR EMERGENCIES, says the label. And below that, in the same hand: There are no emergencies. There is only on purpose.",
+        hint: "There is a deckchair at Topmost, close to the edge.",
+        shown: "deckchair",
+        ..moment("deckchair", Kind::Story, CHAIR)
+    },
+    Moment {
+        act: "Step into the wind together",
+        range: 5.0,
+        hold: 3.0,
+        when: &[
+            When::Hiker,
+            When::After("tally"),
+            When::After("deckchair"),
+            When::Holding("plume-glider"),
+            // Warm air climbs all day, and every one of them needs it.
+            When::Dial(2, 0.5, 1.01),
+        ],
+        says: "Warm wind climbs beside the trunk. You both step into it, and nothing falls. You go up, past the leaves, past the sun on the leaves. The snake goes quite stiff. At the top it looks down, and clears its throat, and tells the whole forest: \"On purpose.\" Far below, every rattlesnake looks up, for the first time. Then they step into the wind, one after another. From here you can see every treetop. They are in rows.",
+        wobble: "on purpose",
+        hint: "Beside the tallest tree the wind goes the other way. It is warm, and it climbs for as long as the sun does. Do not go alone. Bring a snake.",
+        scene: 110.0,
+        steps: &[
+            // The page draws the snake from here on. It has a part.
+            takes("yours", 0.0),
+            Step { name: "lift", from: 0.0, does: Does::Lifts(40.0, 25.0) },
+            step("leaves", 4.0),
+            step("branches", 9.0),
+            step("stiff", 13.0),
+            step("sun", 17.0),
+            step("above", 25.0),
+            step("says", 31.0),
+            step("look", 34.0),
+            step("rise", 39.0),
+            step("own", 46.0),
+            step("drifters", 49.0),
+            tells("told", 60.0),
+            // They have somewhere to be.
+            step("away", 92.0),
+        ],
+        ..moment("up", Kind::Ending, UPDRAFT)
+    },
+    // Secrets.
+    Moment {
+        range: 3.0,
+        hold: 4.0,
+        when: &[When::Dial(1, -0.2, 0.2)],
+        says: "Between one breath and the next, the wind in the trunk stands still, and so does everything in it. Hats. A boot. A small, patient snake. You hang there too, exactly halfway, beside a door that everybody else goes past too fast to see. It says STAFF ONLY.",
+        wobble: "i have been here since tuesday. it is fine",
+        scene: 30.0,
+        steps: &[
+            step("still", 0.0),
+            Step { name: "hang", from: 1.0, does: Does::Lifts(13.0, 6.0) },
+            tells("door", 8.5),
+            // The forest has made up its mind.
+            Step { name: "down", from: 24.0, does: Does::Lifts(0.0, 5.0) },
+        ],
+        ..moment("halfway", Kind::Secret, HOLLOW)
+    },
+    Moment {
+        range: 2.0,
+        // A whole minute.
+        hold: 60.0,
+        when: &[When::Hiker, When::Crouched],
+        says: "You keep still for so long that the snowherds decide you are a crop. You are patted down, very gently, and turned to face the light. You have been moved into a row.",
+        scene: 26.0,
+        steps: &[
+            step("come", 0.0),
+            step("pat", 6.0),
+            step("turn", 9.5),
+            Step { name: "move", from: 12.0, does: Does::Slides(at(-362.2, -11.55), 6.0) },
+            tells("row", 19.0),
+        ],
+        ..moment("crop", Kind::Secret, at(-366.0, -8.0))
+    },
+    Moment {
+        // Five notes, one after another: see `tune.rt`.
+        range: 12.0,
+        hold: 0.4,
+        when: &[When::Hiker, When::Whistled],
+        says: "You whistle the vines their own five notes. They pass it up the tree, and the whole forest forgets where it was, and breathes out in the middle of breathing in. For one minute, everything that was falling goes home.",
+        scene: 70.0,
+        steps: &[
+            step("tune", 0.0),
+            step("turns", 4.0),
+            Step { name: "rises", from: 6.0, does: Does::Lifts(7.0, 9.0) },
+            tells("told", 14.0),
+            Step { name: "falls", from: 62.0, does: Does::Lifts(0.0, 6.0) },
+        ],
+        ..moment("wrong-breath", Kind::Secret, VINES)
+    },
+    Moment {
+        act: "Look very closely at the garden",
+        hold: 3.0,
+        when: &[When::Crouched],
+        says: "Moss, ferns, a small clearing. In the clearing is a tiny tent, a tiny ring of stones, and a tiny deckchair. The whole garden rises a little, very carefully, and sinks again. Somebody has been holding its breath, so as not to wake them.",
+        scene: 14.0,
+        steps: &[step("look", 0.0), step("breathes", 2.0), step("sinks", 5.5), tells("told", 8.0)],
+        ..moment("tiny-camp", Kind::Secret, at(225.8, 109.2))
+    },
+    Moment {
+        act: "Drop a pebble, and race it down",
+        when: &[When::Hiker, When::High(20.0)],
+        says: "You let go of it, and jump. In air this thick you are the better shape. You land, dust off your knees, and have time to say hello to it as it arrives.",
+        scene: 13.0,
+        // Whoever is down there first has won.
+        steps: &[step("drops", 0.0), Step { name: "hello", from: 6.5, does: Does::Greets }],
+        ..moment("race", Kind::Secret, at(394.0, -9.4))
+    },
+    Moment {
+        act: "Touch the ladder",
+        says: "A ladder, leaning on nothing, at the very top of everything. There is nowhere it could have come from, and nothing up there to mend. The third rung is still warm.",
+        shown: "ladder",
+        ..moment("ladder", Kind::Trace, at(430.0, -17.0))
+    },
+    // The living things.
+    Moment {
+        at: At::With(0),
+        range: 30.0,
+        says: "What you took for the ceiling rolls over, and goes back to sleep. It is as big as a bus. It is a good deal lighter than you are.",
+        scene: 9.0,
+        steps: &[step("rolls", 0.0), tells("sleeps", 5.0)],
+        ..moment("drifter-1", Kind::Life("Drifters", 1), CAMP)
+    },
+    Moment {
+        at: At::With(0),
+        range: 12.0,
+        hold: 12.0,
+        when: &[When::After("drifter-1"), When::Dial(1, -1.01, -0.1)],
+        says: "It sinks when the forest breathes in, with its mouth open, combing the air for spores. It is swallowing the weather.",
+        scene: 14.0,
+        steps: &[step("opens", 0.0), step("swallows", 3.0), tells("told", 7.0)],
+        hint: "Stand under one while the forest breathes in.",
+        ..moment("drifter-2", Kind::Life("Drifters", 2), CAMP)
+    },
+    Moment {
+        at: At::With(1),
+        range: 10.0,
+        hold: 20.0,
+        when: &[When::After("drifter-2")],
+        says: "Walk in its wake, and you can feel it pull you along. High means that the fog is coming up behind you, and low means that the floor is clear. It is the best weather forecast on Plume.",
+        shown: "drifter",
+        wobble: "we told it which way. it is not a listener",
+        hint: "There are two. Keep up with the other one, and watch how high it swims.",
+        ..moment("drifter-3", Kind::Life("Drifters", 3), CAMP)
+    },
+    Moment {
+        at: At::With(2),
+        range: 16.0,
+        says: "A crab as wide as a table, sweeping the snow into heaps. It has no eyes. It has never needed them, and it has never missed a bit.",
+        shown: "snowherd",
+        ..moment("snowherd-1", Kind::Life("Snowherds", 1), CAMP)
+    },
+    Moment {
+        at: At::With(2),
+        range: 8.0,
+        hold: 8.0,
+        when: &[When::After("snowherd-1"), When::Crouched],
+        says: "It is farming. Everything that dies above comes down here as snow, and out of the heaps grow pale things that it eats. It pats each heap twice.",
+        scene: 11.0,
+        steps: &[step("pats", 0.0), step("eats", 3.6), tells("told", 7.0)],
+        hint: "Get down low beside a Snowherd, and watch it work.",
+        ..moment("snowherd-2", Kind::Life("Snowherds", 2), CAMP)
+    },
+    Moment {
+        at: At::With(2),
+        range: 7.0,
+        hold: 18.0,
+        when: &[When::After("snowherd-2")],
+        says: "All its furrows meet at the end of the great root. So nobody has to be lost in the fog: find a furrow, and follow it to where the others are.",
+        shown: "snowherd",
+        hint: "Walk along with one. See where its furrow goes.",
+        ..moment("snowherd-3", Kind::Life("Snowherds", 3), CAMP)
+    },
+    // For the pot.
+    Moment {
+        act: "Hold up a leaf",
+        range: 7.0,
+        hold: 6.0,
+        when: &[When::Hiker, When::Dial(1, 0.3, 1.01)],
+        says: "The wind holds the drops up, as big as blueberries, and quite undecided. One rolls onto your leaf. It has never touched anything before, and it shivers.",
+        gives: Gives::Ingredient("cloud-water"),
+        scene: 8.0,
+        steps: &[step("floats", 0.0), step("rolls", 1.6), tells("lands", 3.6)],
+        ..moment("cloud-water", Kind::Growing, FALL)
+    },
+    Moment {
+        range: 12.0,
+        hold: 5.0,
+        when: &[When::Hiker, When::Dial(1, 0.25, 1.01)],
+        says: "The forest breathes out, and the vines let go of a seed on a long thread. It hums one note, and drifts about until it finds the wind with the same one. You happen to be standing in it.",
+        gives: Gives::Ingredient("singing-seed"),
+        scene: 12.0,
+        steps: &[step("lets", 0.0), step("drifts", 1.5), tells("finds", 7.5)],
+        ..moment("singing-seed", Kind::Growing, VINES)
+    },
+    Moment {
+        act: "Hold the snake over the cup",
+        range: 2.4,
+        when: &[When::Hiker, When::Holding("plume-glider")],
+        says: "It bites the cup once, and lets one green drop fall. It watches the drop all the way down. It gives it a 7.",
+        gives: Gives::Ingredient("glider-venom"),
+        scene: 17.0,
+        steps: BITES,
+        ..moment("top-cup", Kind::Growing, at(330.0, 24.0))
+    },
+    Moment {
+        act: "Hold the snake over the cup",
+        range: 2.4,
+        when: &[When::Hiker, When::Holding("plume-glider")],
+        says: "It bites the cup, still a little out of breath from landing. One green drop. It hopes that you saw the landing.",
+        gives: Gives::Ingredient("glider-venom"),
+        scene: 17.0,
+        steps: BITES,
+        ..moment("floor-cup", Kind::Growing, at(-106.0, 22.0))
+    },
+];
+
+pub fn things() -> Vec<Thing> {
+    let mut out = vec![
+        thing("tower", TOWER, 6.0),
+        thing("stump", STUMP, 5.4),
+        // Two old trees, one on each side of the light.
+        Thing { size: 1.6, ..thing("trunk", at(-27.0, -40.0), 5.0) },
+        Thing { size: 1.45, ..thing("trunk", at(41.0, -47.0), 4.6) },
+        thing("landings", at(-384.0, 16.0), 0.0),
+        thing("tally", at(-160.0, 42.0), 0.4),
+        thing("scores", at(38.0, 8.0), 0.0),
+        thing("queue", at(150.0, -50.0), 3.4),
+        thing("deckchair", CHAIR, 0.0),
+        Thing { size: 1.35, ..thing("garden", GIANT, 0.0) },
+        thing("ladder", at(430.0, -18.0), 0.0),
+        thing("cup", at(330.0, 24.0), 0.0),
+        thing("cup", at(-106.0, 22.0), 0.0),
+    ];
+    out.extend(hollow_trunk());
+    out.extend(sky::things());
+    let (keep, roads) = (keep(), roads(Site::Plume, &WORLD));
+    let mut grow = |seed: u32, kind: &'static str, count: u32, over: Area, wide: f64, sizes: (f64, f64), clear: f64| {
+        let grown = scatter(&Scatter { seed, kind, count, over, wide, sizes }, &ROOTS, &keep, clear);
+        out.extend(grown.into_iter().filter(|thing| !in_the_way(&roads, thing)));
+    };
+    let floor = Area { west: X - 580.0, east: X + 222.0, north: -190.0, south: 190.0 };
+    let roof = Area { west: X + 250.0, east: X + 590.0, north: -190.0, south: 190.0 };
+    grow(21, "trunk", 620, floor, 3.2, (0.7, 1.25), 6.0);
+    grow(22, "lantern", 46, Area::around(SHELF, 34.0, 26.0), 0.5, (0.7, 2.2), 3.0);
+    grow(23, "lantern", 70, floor, 0.5, (0.4, 1.0), 4.0);
+    grow(24, "vine", 34, Area::around(VINES, 20.0, 16.0), 0.0, (0.8, 1.3), 2.5);
+    grow(25, "comb", 170, Area { west: X - 330.0, ..floor }, 0.0, (0.5, 1.3), 3.0);
+    grow(26, "heap", 130, Area::around(SNOW, 90.0, 74.0), 0.0, (0.6, 1.5), 3.0);
+    grow(27, "fern", 700, Area { west: X - 320.0, ..floor }, 0.0, (0.6, 1.5), 3.0);
+    grow(28, "leaf", 60, Area { west: X - 330.0, ..floor }, 0.0, (0.6, 1.2), 9.0);
+    grow(30, "sprig", 1100, roof, 0.0, (0.6, 1.5), 3.0);
+    out.extend(treetops(&keep));
+    // Whoever flies here has room between the trees.
+    out.retain(|thing| !(matches!(thing.kind, "trunk" | "crown") && sky::in_the_way(thing.at, thing.wide)));
+    out
+}
+
+/// The tops of the trees, where they come up through the roof. Nobody notices
+/// from below, but they are in rows.
+fn treetops(keep: &[Pt]) -> impl Iterator<Item = Thing> + '_ {
+    let rows = (0..21u32).flat_map(|row| (0..18u32).map(move |column| (row, column)));
+    rows.map(|(row, column)| at(254.0 + 19.0 * f64::from(column), -190.0 + 19.0 * f64::from(row)))
+        .filter(|spot| !near_line(&ROOTS, spot.x, spot.z, 4.0) && keep.iter().all(|other| dist(*other, *spot) > 7.0))
+        .map(|spot| thing("crown", spot, 1.0))
+}
+
+/// A dead tree with a wind inside: a ring of bark, open to the north where
+/// the root comes by.
+fn hollow_trunk() -> impl Iterator<Item = Thing> {
+    (0..10u32).filter(|i| !matches!(i, 0 | 9)).map(|i| {
+        let turn = TAU * (f64::from(i) + 0.5) / 10.0 + std::f64::consts::PI;
+        let wall = Pt { x: HOLLOW.x + 7.0 * turn.sin(), z: HOLLOW.z + 7.0 * turn.cos() };
+        Thing { turn, ..thing("bark", wall, 1.6) }
+    })
+}
+
+/// Where nothing may grow: every place somebody has to stand, and the air
+/// that the Drifters swim in.
+fn keep() -> Vec<Pt> {
+    let mut out = vec![CAMP, at(0.0, -6.0), TOP, HOLLOW, GIANT, TOWER, at(150.0, -50.0), at(304.0, 58.0), at(414.0, 7.0)];
+    out.extend(PODS);
+    out.extend(LOFT.leaves);
+    out.extend(LOFT.launches.iter().map(|launch| launch.foot));
+    out.extend(LOFT.launches.iter().map(|launch| launch.tip));
+    out.extend(LOFT.perches.iter().flat_map(|perch| [perch.foot, perch.tip]));
+    out.extend(MOMENTS.iter().filter_map(|moment| if let At::Here(at) = moment.at { Some(at) } else { None }));
+    if let Some(far) = WORLD.far {
+        out.extend(far.dens.iter().map(|den| den.at));
+        out.extend(far.glints.iter().map(|(_, at)| *at));
+        out.extend(far.outdoors.ledges.iter().flat_map(|ledge| [ledge.foot, ledge.shelf]));
+    }
+    // Nothing stands between the ring and the light.
+    out.extend((0..5).flat_map(|row| (0..5).map(move |step| at(12.0 * f64::from(step) - 22.0 + 2.0 * f64::from(row), -26.0 - 12.0 * f64::from(row)))));
+    // Room to look up at the water.
+    out.extend([at(290.0, 48.0), at(310.0, 48.0), at(300.0, 38.0), at(300.0, 58.0)]);
+    for step in 0..120 {
+        let now = DAY * f64::from(step) / 120.0;
+        out.extend((0..3).map(|which| creature(which, now)));
+    }
+    out
+}
+
+/// Fog lies wherever no root is near, and never on the roof of the forest.
+/// Above it, anybody can breathe.
+/// With no time given, as near to the roots as it ever comes.
+pub fn air(at: Pt, now: Option<f64>) -> Air {
+    let clear = now.map_or(LEAST, dry);
+    let high = dist(at, HOLLOW) < clear || near_line(&ROOTS, at.x, at.z, clear);
+    if at.x > X + ROOF || high { Air::Clear } else { Air::Foul }
+}
+
+/// How far from a root the ground is clear, which way the forest breathes, and
+/// how hard the columns climb.
+pub fn dials(now: f64) -> Vec<f64> {
+    vec![dry(now), wind(now), warmth(now).climbs]
+}
+
+/// A pod fills as the forest breathes in. Clean air comes from the top, so
+/// the pods up there fill first, and those in the snow last.
+pub fn full(source: usize, used: f64, now: f64) -> bool {
+    let Some(pod) = PODS.get(source) else { return false };
+    let depth = ((TOP.x - pod.x) / (TOP.x - SNOW.x)).clamp(0.0, 1.0);
+    let since = breaths(now) - (0.5 + 0.4 * depth);
+    now - (since - since.floor()) * BREATH > used
+}
+
+/// How often the Drifters have been round, which is once in each breath. They
+/// graze while the forest breathes in, hardly moving, and when it breathes
+/// out they let the warm wind take them.
+fn rounds(now: f64) -> f64 {
+    const GRAZING: f64 = 0.2;
+    let whole = breaths(now).floor();
+    let part = breaths(now) - whole;
+    let glided = if part < 0.5 { 0.5 - 0.5 * (TAU * part).cos() } else { 1.0 };
+    whole + GRAZING * part + (1.0 - GRAZING) * glided
+}
+
+/// How high above the ground a Drifter swims. It keeps clear of the fog.
+pub fn high(which: usize, now: f64) -> f64 {
+    if which > 1 { 0.0 } else { 6.0 + 8.0 * (0.5 - 0.5 * (TAU * breaths(now)).cos()) }
+}
+
+/// The Drifters swim round and round between the trunks. A Snowherd goes up
+/// and down one furrow, from the end of the root to the far side of the snow.
+pub fn creature(which: usize, now: f64) -> Pt {
+    let turn = TAU * now / DAY;
+    let round = TAU * rounds(now);
+    match which {
+        0 => at(40.0 + 150.0 * round.cos(), -14.0 + 74.0 * round.sin()),
+        1 => at(-215.0 - 105.0 * round.cos(), 14.0 + 62.0 * round.sin()),
+        _ => {
+            let away = 0.5 - 0.5 * (turn * 8.0).cos();
+            at(-356.0 - 78.0 * away, -7.0 - 10.0 * away)
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_pod_fills_once_in_every_breath_and_the_high_ones_first() {
+        let start = 1.7e12;
+        let mut firsts = Vec::new();
+        for pod in 0..PODS.len() {
+            let mut used = start;
+            let mut filled = Vec::new();
+            for second in 1..=(4 * 345) {
+                let now = start + f64::from(second) * 1000.0;
+                if full(pod, used, now) {
+                    // Only ever while clean air is coming down.
+                    assert!(wind(now - 1000.0) < 0.05, "pod {pod}");
+                    used = now;
+                    filled.push(now);
+                }
+            }
+            assert_eq!(filled.len(), 4, "pod {pod}");
+            firsts.push((breaths(filled[1]) - 0.4).fract());
+        }
+        assert!(firsts[13] < firsts[0]);
+    }
+
+    #[test]
+    fn every_root_is_a_dry_way_home_at_any_hour() {
+        for (x1, z1, x2, z2) in ROOTS {
+            for part in 0..=20 {
+                let k = f64::from(part) / 20.0;
+                assert_eq!(air(Pt { x: x1 + (x2 - x1) * k, z: z1 + (z2 - z1) * k }, None), Air::Clear);
+            }
+        }
+    }
+
+    #[test]
+    fn the_fog_climbs_with_the_wind_and_the_ending_can_be_reached_with_a_snake() {
+        for second in 0..345 {
+            let now = f64::from(second) * 1000.0;
+            assert!((dry(now + 1.0) < dry(now)) == (wind(now + 0.5) > 0.0));
+        }
+        // A snake can be held for 34 seconds, so one has to live close by.
+        let far = WORLD.far.unwrap();
+        assert!(far.dens.iter().any(|den| den.size == 1.0 && dist(den.at, UPDRAFT) < 20.0));
+    }
+
+    /// Whoever drops the pebble and jumps is there first, and hears about it
+    /// once, as it arrives. Whoever stays on the branch does not.
+    #[test]
+    fn a_pebble_is_greeted_only_from_below_and_only_once() {
+        use crate::game::glide::tests::{game, pass, say};
+        for jumps in [true, false] {
+            let mut game = game("hiker", at(401.4, -8.6));
+            let climb = r#"{"type":"play","what":"climb","value":0}"#;
+            say(&mut game, 1, climb);
+            pass(&mut game, 14.0);
+            assert!(game.player(1).unwrap().b.up(game.now) > 20.0);
+            say(&mut game, 1, r#"{"type":"act","id":"race"}"#);
+            let knows = |game: &crate::game::state::Game| game.player(1).unwrap().knows("plume/race");
+            assert!(game.scenes.len() == 1 && !knows(&game), "nothing has arrived yet");
+            if jumps {
+                game.step_off(1);
+            }
+            for _ in 0..12 {
+                game.tick();
+                pass(&mut game, 1.0);
+            }
+            assert_eq!(knows(&game), jumps);
+        }
+    }
+}

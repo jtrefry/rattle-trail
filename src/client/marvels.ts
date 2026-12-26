@@ -8,7 +8,11 @@ import { findModel } from "./finds.ts";
 import * as THREE from "three";
 import type { Ground } from "./actor.ts";
 import type { Flair, Omen, OmenKind, View, You } from "./api.ts";
+import { FAR_COMPANIONS } from "./worlds/index.ts";
+import type { Companion } from "./worlds/painter.ts";
+import { trailTime } from "./clock.ts";
 import type { Point } from "../layout.ts";
+import { drawOn } from "./draw-on.ts";
 
 /** Where someone is drawn, and which way they face. */
 type Placed = Point & { heading: number };
@@ -21,7 +25,7 @@ interface Person {
   id: string;
   self?: boolean;
   flair?: Flair | null;
-  hidden?: boolean;
+  hidden?: boolean | null;
   carriedBy?: string | null;
   role?: string;
   hollow?: unknown;
@@ -37,14 +41,6 @@ interface Stage {
   ground: Ground;
   /** Whether the player asked for less motion. */
   still: boolean;
-}
-
-interface Companion {
-  group: THREE.Group;
-  /** How high it flies, and how far to the side it keeps. */
-  fly: number;
-  side: number;
-  tick(t: number, moving: boolean): void;
 }
 
 type Pet = Companion & Placed & { pet: string; due: number; last?: Point };
@@ -103,7 +99,7 @@ const disk=new THREE.CircleGeometry(1,40);
 function softDot() {
   const canvas=document.createElement("canvas");
   canvas.width=canvas.height=64;
-  const ctx=canvas.getContext("2d")!, fade=ctx.createRadialGradient(32,32,0,32,32,32);
+  const ctx=drawOn(canvas), fade=ctx.createRadialGradient(32,32,0,32,32,32);
   fade.addColorStop(0,"#fff");
   fade.addColorStop(.25,"#ffffffcc");
   fade.addColorStop(1,"#fff0");
@@ -187,7 +183,8 @@ function beast({color,belly,ears,tail,tip,size}: Record<"color" | "belly" | "ear
   }};
 }
 
-const companions: Partial<Record<string, (dot: THREE.Texture) => Companion>>={
+/** Those who walk with somebody, by the server's names for them. */
+export const companions: Partial<Record<string, (dot: THREE.Texture) => Companion>>={
   raven:()=>bird(0x23232e,0x31313f,0x51483c,1.25),
   canary:()=>bird(0xffd23c,0xffeb8b,0xf08a35,.8),
   fox:()=>beast({color:0xd9662b,belly:0xf5e6d2,ears:.03,tail:.055,tip:0xf8efe0,size:1.15}),
@@ -223,7 +220,9 @@ const companions: Partial<Record<string, (dot: THREE.Texture) => Companion>>={
   },
   noodle() {
     const group=new THREE.Group(), beads: THREE.Object3D[]=[];
-    for (let i=0;i<20;i++) beads.push(part(group,ball,lit(i%4<2 ? 0xe8b96a : 0x8a5a2f,.08),0,.04,-.035*i,i ? .034-.0011*i : .046));
+    for (let i=0;i<20;i++) beads.push(part(group,ball,lit(i%4<2 ? 0xe8b96a : 0x8a5a2f,.08),0,.04,-.03*i,i ? .035-.0009*i : .046));
+    // A hatchling's rattle is one button. It is very proud of it.
+    for (let i=0;i<2;i++) beads.push(part(group,ball,lit(0xf4e3bd,.1),0,.045+.012*i,-.03*20-.022*i,.024-.004*i));
     for (const side of [-1,1]) part(group,ball,glowing(0x17120a),.022*side,.065,.03,.009);
     group.scale.setScalar(1.35);
     return {group,fly:0,side:.8,tick(t: number,moving: boolean) {
@@ -367,7 +366,9 @@ function limb(points: number[][],widths: number[],material: THREE.Material,flat=
   geometry.computeVertexNormals();
   return new THREE.Mesh(geometry,material);
 }
-function stagModel() {
+// No picture on the website yet: valley-stag. See NOT_YET in tools/pictures/shots.mjs.
+/** The Ghost Stag, with the trees showing through it. */
+export function stagModel() {
   const group=new THREE.Group(), legs=[], ghost=spirit();
   // Rump, back, chest, neck, and head in one line, so there are no joints.
   group.add(limb([[0,1.18,-.82],[0,1.28,-.55],[0,1.24,-.1],[0,1.22,.38],[0,1.5,.66],[0,1.88,.84],[0,2.08,.98],[0,2.02,1.2],[0,1.93,1.38]],
@@ -391,7 +392,9 @@ function stagModel() {
   return {group,legs,ghost};
 }
 
-function thunderModel() {
+// No picture on the website yet: valley-thunder. See NOT_YET in tools/pictures/shots.mjs.
+/** Old Thunder, who is mostly coil. */
+export function thunderModel() {
   const group=new THREE.Group();
   const points=[];
   for (let i=0;i<=80;i++) {
@@ -400,7 +403,7 @@ function thunderModel() {
   }
   const canvas=document.createElement("canvas");
   canvas.width=256; canvas.height=64;
-  const ctx=canvas.getContext("2d")!;
+  const ctx=drawOn(canvas);
   ctx.fillStyle="#6b4a30"; ctx.fillRect(0,0,256,64);
   for (const [color,r] of [["#e8c98c",27],["#2c1b12",22],["#93653a",11]] as const) {
     ctx.fillStyle=color;
@@ -503,7 +506,7 @@ export function createMarvels(scene: THREE.Scene,{sun,ambient,renderer,lamp,grou
       if (!flair || !spot || person.hidden || person.hollow || person.carriedBy) continue;
       const past=pets.get(person.id)?.last;
       const speed=past ? Math.hypot(spot.x-past.x,spot.z-past.z)/Math.max(dt,.001) : 0;
-      const make=companions[flair.pet];
+      const make=companions[flair.pet] ?? FAR_COMPANIONS[flair.pet];
       let one: Pet | null | undefined=pets.get(person.id);
       if (one && one.pet!==flair.pet) { drop(pets,person.id); one=null; }
       if (!one) {
@@ -563,12 +566,17 @@ export function createMarvels(scene: THREE.Scene,{sun,ambient,renderer,lamp,grou
       const dx=omen.x-event.x, dz=omen.z-event.z, away=Math.hypot(dx,dz);
       const ease=away>12 ? 1 : 1-Math.exp(-dt*3.5);
       event.x+=dx*ease; event.z+=dz*ease;
-      if (away>.08) event.heading+=Math.atan2(Math.sin(Math.atan2(dx,dz)-event.heading),Math.cos(Math.atan2(dx,dz)-event.heading))*Math.min(1,dt*3);
+      // It looks where it goes, and while it waits, at whoever comes.
+      const near=Math.hypot(you.x-event.x,you.z-event.z), beside=near<9, waits=away<=.08;
+      const way=waits ? near<30 ? Math.atan2(you.x-event.x,you.z-event.z) : event.heading : Math.atan2(dx,dz);
+      event.heading+=Math.atan2(Math.sin(way-event.heading),Math.cos(way-event.heading))*Math.min(1,dt*(waits ? 1.2 : 3));
       model.group.position.set(event.x,ground(event.x,event.z),event.z);
       model.group.rotation.y=event.heading;
       model.ghost.uniforms.time!.value=still ? 0 : frame;
-      for (const [i,leg] of model.legs.entries()) leg.rotation.x=away>.08 && !still ? .42*Math.sin(frame*5+(i%3 ? Math.PI : 0)) : 0;
-      if (!still && Math.random()<.5) pool.add(event.x+(Math.random()-.5)*1.4,model.group.position.y+Math.random()*2.4,event.z+(Math.random()-.5)*1.4,0,.35,0,.1,0x9fdcff,.13,1.8);
+      for (const [i,leg] of model.legs.entries()) leg.rotation.x=waits || still ? 0 : (omen.held ? .6 : .36)*Math.sin(frame*(omen.held ? 11 : 5)+(i%3 ? Math.PI : 0));
+      // More of its light comes off while somebody walks with it, and some goes to them.
+      if (!still && beside && Math.random()<.3) pool.add(event.x,model.group.position.y+1.3,event.z,(you.x-event.x)*.55,.5,(you.z-event.z)*.55,.2,0xd8f4ff,.12,1.6);
+      if (!still && Math.random()<(beside ? .9 : .5)) pool.add(event.x+(Math.random()-.5)*1.4,model.group.position.y+Math.random()*2.4,event.z+(Math.random()-.5)*1.4,0,.35,0,.1,0x9fdcff,.13,1.8);
     }
     if (omen.kind==="thunder") {
       model.group.position.set(omen.x,ground(omen.x,omen.z),omen.z);
@@ -686,7 +694,7 @@ export function createMarvels(scene: THREE.Scene,{sun,ambient,renderer,lamp,grou
       if (!morphedAt || morphs.get(id)===morphedAt) continue;
       morphs.set(id,morphedAt);
       // Someone seen for the first time may have changed long ago.
-      if (still || Date.now()-morphedAt>2500) continue;
+      if (still || trailTime()-morphedAt>2500) continue;
       for (const [height,color,count] of [[.15,0xffd58c,46],[.8,0xffb656,40],[1.4,0xa6ffc6,26]] as const)
         pool.burst(x,ground(x,z)+height,z,color,count,2.2);
     }

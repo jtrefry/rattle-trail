@@ -5,13 +5,14 @@
 // count opens everyone's to flip through, and a bite offers the biter's.
 import { leadFor } from "../field-guide.ts";
 import type { Biter, HikerPlaying, Players, Playing, SnakePlaying, SnakeProfile } from "./api.ts";
+import type { Turns } from "./calm.ts";
 import { $ } from "./dom.ts";
 
 /** How long the offer to see a snake stays after a bite. */
 const OFFER = 14000;
 
 type Fields = Partial<SnakeProfile>;
-interface Page { name: string; about: string; picture: string | null; facts: [string, string][]; become?: (() => void) | null }
+interface Page { name: string; about: string; picture: string | null; facts: [string, string][]; become?: (() => void) | null; story?: () => void }
 
 /** A trait's name as words: "goldenHour" is "golden hour". */
 export function words(name: string) {
@@ -31,7 +32,7 @@ export function pictureOf(snake: Fields) {
 }
 
 /** What makes it special comes first, then how it looks. */
-function snakeFacts(snake: Fields): [string, string][] {
+export function snakeFacts(snake: Fields): [string, string][] {
   const { epic, rare, stage, ageDays } = snake;
   const facts: [string, string | null | undefined][] = [
     ["Epic",epic && title(epic)],
@@ -69,6 +70,8 @@ function draw() {
   $("portrait-owner").textContent = page?.about ?? "";
   $("portrait-morph").hidden = !page?.become;
   $("portrait-morph").onclick = page?.become ?? null;
+  $("portrait-story").hidden = !page?.story;
+  $("portrait-story").onclick = page?.story ?? null;
   const image = $("portrait-picture");
   image.hidden = !page?.picture;
   image.removeAttribute("src");
@@ -103,9 +106,9 @@ export function openSnake(snake: Fields, about: string) {
   open([snakePage(snake,about)],false);
 }
 
-/** Flip through the player's own snakes. `become` gives what turns them into one, if anything can. */
-export function openSnakes<S extends Fields>(snakes: S[], start: number, become?: (snake: S) => (() => void) | null) {
-  open(snakes.map(snake=>({ ...snakePage(snake,snake.loaner ? "Free to play" : "Your snake"), become:become?.(snake) })),false,start);
+/** Flip through the player's own snakes. `become` gives what turns them into one, if anything can, and `story` opens its page in the journal. */
+export function openSnakes<S extends Fields>(snakes: S[], start: number, story: (snake: S) => void, become?: (snake: S) => (() => void) | null) {
+  open(snakes.map(snake=>({ ...snakePage(snake,snake.loaner ? "Free to play" : "Your snake"), become:become?.(snake), ...(snake.loaner ? {} : {story:()=>story(snake)}) })),false,start);
 }
 
 let everyone: Players | null = null;
@@ -125,9 +128,10 @@ function showRole(role: "snakes" | "hikers", me: string) {
 }
 
 /** The last snake that bit this player. The server keeps it with the account. */
-let last: Omit<Biter, "type"> | null = null, offerEnds = 0;
+let last: Omit<Biter, "type"> | null = null;
 
-const kindOf = (snake: SnakeProfile) => `${words(snake.palette || "")} ${words(snake.pattern || "")} diamondback`.trim();
+/** "brown striped diamondback". One with diamonds needs no other word for that. */
+export const kindOf = (snake: Fields) => [words(snake.palette || ""),snake.pattern==="diamond" ? "" : words(snake.pattern || ""),"diamondback"].filter(Boolean).join(" ");
 
 function bitePage({ owner, snake }: Omit<Biter, "type">): Page {
   if (!owner) return { ...snakePage(snake,"Wild snake · Last to bite you"), name:`Wild ${kindOf(snake)}` };
@@ -150,17 +154,27 @@ function openBite() {
 }
 
 /** Say what bit this hiker, and offer the profile if a player owns it. */
-export function bitten({ owner, snake }: Biter) {
+export function bitten({ owner, snake }: Biter,turns: Turns) {
   const kind = kindOf(snake);
   const owned = Boolean(owner && !snake.loaner);
   setLastBite({ owner, snake });
-  $("biter-name").textContent = "Bitten by "+(owned ? snakeName(snake) : owner ? `${owner}'s standard diamondback` : `a wild ${kind}`);
+  const name = "Bitten by "+(owned ? snakeName(snake) : owner ? `${owner}'s standard diamondback` : `a wild ${kind}`);
   const special = snake.epic ? "Epic "+words(snake.epic) : snake.rare ? "Rare "+words(snake.rare) : kind;
-  $("biter-traits").textContent = owned ? `${special} · Played by ${owner}` : "";
-  $("biter-open").hidden = !owned;
-  $("biter").hidden = false;
   $("result-biter").hidden = !owned;
-  offerEnds = performance.now()+(owned ? OFFER : 5000);
+  const bitten = performance.now();
+  turns.say({
+    // Who it was matters while it still hurts.
+    soon: true,
+    still: () => owned || performance.now()-bitten < 20000,
+    draw() {
+      $("biter-name").textContent = name;
+      $("biter-traits").textContent = owned ? `${special} · Played by ${owner}` : "";
+      $("biter-open").hidden = !owned;
+      $("biter").hidden = false;
+    },
+    erase() { $("biter").hidden = true; },
+    ms: owned ? OFFER : 5000,
+  });
 }
 
 /** Start a run with no fresh bite. The last one can still be opened. */
@@ -168,16 +182,16 @@ export function forgetBite() {
   $("biter").hidden = $("result-biter").hidden = true;
 }
 
-/** Keep the count current, and take the offer away when its time is up. */
-export function showPlaying({ hikers, snakes }: Playing, finished: boolean) {
+/** Keep the count current. */
+export function showPlaying({ hikers, snakes }: Playing) {
   const text = `${hikers} hiker${hikers===1 ? "" : "s"} · ${snakes} snake${snakes===1 ? "" : "s"}`;
   if ($("players-count").textContent!==text) $("players-count").textContent = text;
-  if (finished || performance.now()>offerEnds) $("biter").hidden = true;
 }
 
 /** `ask` asks the trail who is on it. The answer comes to `hearPlayers`. */
 export function setupProfiles(ask: () => void, me: () => string) {
   $("players-btn").onclick = ask;
+  $("menu-players").onclick = () => { $("menu").close(); ask(); };
   $("show-snakes").onclick = () => showRole("snakes",me());
   $("show-hikers").onclick = () => showRole("hikers",me());
   $("portrait-back").onclick = () => flip(-1);

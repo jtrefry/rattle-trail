@@ -1,0 +1,288 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+//! The concert. When the sun is out, Umbra's rattlesnakes play one long piece
+//! at the Concert Ground, over and over, and always stop at the same bar.
+//! A footstep is a wrong note, and then they begin again.
+//!
+//! Everything here follows from the clock, until somebody treads on it. The
+//! page plays whatever second of the piece this says, so that everybody hears
+//! the same note at the same time.
+
+use super::{at, hour, shade, EDGE, HALF, MIDDLE, ROCK};
+use crate::game::state::{Game, Key, Stance};
+use crate::game::util::{dist, Pt};
+use crate::game::worlds::Mark;
+
+/// The piece is this long, in seconds, with the silence near its end. It is
+/// 11 bars, at 80 beats a minute, as `score.ts` has it.
+pub const PIECE: f64 = 33.0;
+/// They stop here, in the middle of a bar. They sigh a little later.
+pub const STOPS: f64 = 25.5;
+/// It takes them this long to find their seats.
+const SEATED: f64 = 12.0;
+/// A step this near the rock is heard by all of them, and costs this long.
+const HEARD: f64 = 24.0;
+/// How far somebody can come between two slow beats of the server, in meters.
+const COMES: f64 = 40.0;
+const OFFENDED: f64 = 4.0;
+
+/// What players have done to the music.
+#[derive(Default)]
+pub struct Kept {
+    /// When they begin again, after a wrong note.
+    again: f64,
+    /// The last wrong note, and when it was.
+    wrong: Option<(Pt, f64)>,
+    /// When the end of the piece brought the sun back.
+    sun: f64,
+    /// While they play to somebody, the sun waits for the last note.
+    playing: bool,
+    tended: f64,
+}
+
+/// How dark it is, with what the music does about that.
+pub fn dark(kept: &Kept, now: f64) -> f64 {
+    let since = (now - kept.sun) / 1000.0;
+    if kept.playing {
+        1.0
+    } else if since < EDGE {
+        1.0 - since.max(0.0) / EDGE
+    } else if since < 2.0 * HALF {
+        // It has come back early, and does not go again.
+        0.0
+    } else {
+        shade(now)
+    }
+}
+
+/// How far into the piece they are, in seconds. Below zero, they are waiting.
+pub fn piece(kept: &Kept, now: f64) -> f64 {
+    if dark(kept, now) < 1.0 {
+        return -1.0;
+    }
+    let dusk = now - (hour(now) - (MIDDLE - HALF + EDGE + SEATED)) * 1000.0;
+    let since = (now - dusk.max(kept.again)) / 1000.0;
+    if since < 0.0 {
+        return since;
+    }
+    let times = since / PIECE;
+    (times - times.floor()) * PIECE
+}
+
+/// Listen for feet, and go on with an ending. True while they need to listen
+/// closely, also to somebody who is still on the way.
+pub fn tend(game: &mut Game) -> bool {
+    let now = game.now;
+    let ending = game.scenes.iter().find(|scene| scene.moment.id == "encore").map(|scene| {
+        let sun = scene.moment.steps.iter().find(|step| step.name == "sun").map_or(0.0, |step| step.from);
+        now >= scene.start + sun * 1000.0
+    });
+    let kept = &mut game.kept.umbra.concert;
+    let passed = ((now - kept.tended) / 1000.0).clamp(0.0, 1.0);
+    kept.tended = now;
+    if kept.playing && ending != Some(false) {
+        kept.sun = now;
+    }
+    kept.playing = ending == Some(false);
+    if ending.is_some() {
+        // The stone breathes with them, so nobody runs out while it lasts.
+        let near: Vec<Key> = game.players.iter().filter(|player| dist(player.b.at, ROCK) < HEARD).map(|player| player.key).collect();
+        for key in near {
+            game.fill(key, passed);
+        }
+        return true;
+    }
+    if piece(&game.kept.umbra.concert, now) < 0.0 {
+        return false;
+    }
+    let trod = game.players.iter().find(|player| {
+        let steps = player.b.moved_at.map_or(false, |moved| now - moved < 600.0) && matches!(player.b.stance, Stance::Stand);
+        player.hiker() && player.about() && dist(player.b.at, ROCK) < HEARD && (steps || player.b.jump_until > now)
+    });
+    if let Some(at) = trod.map(|player| player.b.at) {
+        let kept = &mut game.kept.umbra.concert;
+        kept.wrong = Some((at, now));
+        kept.again = now + OFFENDED * 1000.0;
+        game.mark_stale();
+    }
+    game.players.iter().any(|player| player.hiker() && dist(player.b.at, ROCK) < HEARD + COMES)
+}
+
+/// Where the last wrong note came from, for as long as they are offended.
+pub fn marks(kept: &Kept, now: f64) -> Vec<Mark> {
+    let since = |when: f64| (now - when) / 1000.0;
+    let wrong = kept.wrong.filter(|(_, when)| since(*when) < OFFENDED);
+    wrong.iter().map(|(at, when)| Mark { kind: "wrong", which: 0, at: *at, value: since(*when) }).collect()
+}
+
+/// Four rows of hollows round the rock. People walk in from the north, so
+/// there are none within this much of it, in radians.
+const ROWS: [i32; 4] = [12, 17, 22, 27];
+const FIRST: f64 = 6.3;
+const ROW: f64 = 2.9;
+const DOOR: f64 = 0.42;
+/// Behind them stands a shell of stone: which way its middle is, half its
+/// length in radians, and how far its foot is from the rock.
+const SHELL: (f64, f64, f64) = (-0.62, 1.6, 22.0);
+
+/// Every place there is, row by row.
+pub fn seats() -> Vec<Pt> {
+    let mut out = Vec::new();
+    for (row, count) in ROWS.into_iter().enumerate() {
+        let away = FIRST + ROW * row as f64;
+        for i in 0..count {
+            let turn = (std::f64::consts::PI - DOOR) * (2.0 * (f64::from(i) + 0.5) / f64::from(count.max(1)) - 1.0);
+            out.push(Pt { x: ROCK.x + away * turn.sin(), z: ROCK.z + away * turn.cos() });
+        }
+    }
+    out
+}
+
+/// Whether the great shell stands here. It is high in the middle and comes
+/// down at both ends.
+pub fn in_shell(at: Pt) -> bool {
+    let (middle, half, foot) = SHELL;
+    let (dx, dz) = (at.x - ROCK.x, at.z - ROCK.z);
+    let (away, turn) = (dx.hypot(dz), dx.atan2(dz) - middle);
+    let end = 1.0 - turn.sin().atan2(turn.cos()).abs() / half;
+    let tall = 1.0 - (1.0 - (end / 0.62).min(1.0)).powf(2.2);
+    end > 0.03 && away > foot && away < foot + 3.0 + 5.0 * tall
+}
+
+/// Where the Regular sits, with a program.
+pub const REGULAR: Pt = at(288.0, 47.0);
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::game::store::Store;
+    use crate::game::trail::Known;
+    use crate::game::util::Rng;
+    use crate::game::worlds::umbra::{felt, pass, TURN, WORLD};
+
+    /// Seconds after an eclipse has begun.
+    fn dusk(after: f64) -> f64 {
+        let start = 1.8e12;
+        start + (TURN - hour(start) + MIDDLE - HALF + after) * 1000.0
+    }
+
+    fn listener(away: f64, now: f64) -> Game {
+        let mut game = Game::new(true, now, Rng::replay(3), Store::memory());
+        game.legends = true;
+        game.join(1, "aa", &json::from_str("{\"role\":\"hiker\",\"start\":1}").unwrap(), Known::default());
+        let player = game.player_mut(1).unwrap();
+        player.trip = Some(crate::game::trip::Trip::new(0.0, now));
+        player.b.at = Pt { x: ROCK.x, z: ROCK.z - away };
+        player.b.stance = Stance::Stand;
+        player.b.moved_at = None;
+        game
+    }
+
+    #[test]
+    fn they_play_through_the_whole_dark_and_stop_at_the_same_bar_each_time() {
+        let kept = Kept::default();
+        assert!(piece(&kept, dusk(5.0)) < 0.0 && piece(&kept, dusk(21.0)) > 0.0);
+        let stops = (0..3600).filter(|tenth| {
+            let now = dusk(f64::from(*tenth) / 10.0);
+            piece(&kept, now) < STOPS && piece(&kept, now + 100.0) >= STOPS
+        });
+        assert_eq!(stops.count(), 10);
+        assert!(piece(&kept, dusk(380.0)) < 0.0, "the sun is back");
+    }
+
+    #[test]
+    fn a_step_is_a_wrong_note_and_creeping_is_not() {
+        for (stance, near, offended) in [(Stance::Stand, 10.0, true), (Stance::Crouch, 10.0, false), (Stance::Stand, 30.0, false)] {
+            let mut game = listener(near, dusk(40.0));
+            let before = piece(&game.kept.umbra.concert, game.now);
+            let body = &mut game.player_mut(1).unwrap().b;
+            body.stance = stance;
+            body.moved_at = Some(dusk(39.9));
+            tend(&mut game);
+            assert_eq!(marks(&game.kept.umbra.concert, game.now).len(), usize::from(offended));
+            let after = piece(&game.kept.umbra.concert, game.now);
+            assert_eq!(after < 0.0, offended, "{before} then {after}");
+            // They forgive, and begin again from the first note.
+            game.now += 4100.0;
+            let later = piece(&game.kept.umbra.concert, game.now);
+            assert!(if offended { later < 0.2 } else { (later - before - 4.1).abs() < 0.01 });
+        }
+    }
+
+    #[test]
+    fn a_few_steps_are_heard_whenever_they_come() {
+        for wait in 0..12 {
+            let mut game = listener(20.0, dusk(40.0));
+            pass(&mut game, 5.0 + 0.4 * f64::from(wait));
+            game.player_mut(1).unwrap().b.moved_at = Some(game.now);
+            pass(&mut game, 0.5);
+            assert_eq!(marks(&game.kept.umbra.concert, game.now).len(), 1, "after {wait}");
+        }
+    }
+
+    /// The end of the piece brings the sun back, if it is early or late, and
+    /// whoever stays to hear it does not run out of air.
+    #[test]
+    fn the_sun_waits_for_the_last_note_and_then_comes_back() {
+        let encore = WORLD.moments.iter().find(|moment| moment.id == "encore").unwrap();
+        let sun = encore.steps.iter().find(|step| step.name == "sun").unwrap().from;
+        for begins in [30.0, 330.0] {
+            let mut game = listener(0.0, dusk(begins));
+            for other in ["stop", "program"] {
+                game.player_mut(1).unwrap().run.known.push(format!("umbra/{other}"));
+            }
+            game.player_mut(1).unwrap().b.stance = Stance::Crouch;
+            let air = |game: &Game| game.player(1).unwrap().trip.as_ref().unwrap().air;
+            game.act_on(1, "encore");
+            let mut from = None;
+            for tick in 0..1400 {
+                game.now += 100.0;
+                if tick % 5 == 0 || from.is_some() {
+                    game.follow_moments(1);
+                }
+                game.breathe(1);
+                game.play_scenes();
+                tend(&mut game);
+                if from.is_none() && !game.scenes.is_empty() {
+                    from = Some((game.now, air(&game)));
+                }
+                let Some((start, had)) = from else { continue };
+                let since = (game.now - start) / 1000.0;
+                let light = felt(&game.kept.umbra, game.now)[0];
+                if since < sun - 0.2 {
+                    assert_eq!(light, 1.0, "dark for {since}");
+                    assert!(air(&game) > had - 3.0);
+                } else if since > sun + EDGE + 0.2 {
+                    assert_eq!(light, 0.0, "light after {since}");
+                }
+            }
+            assert!(from.is_some() && game.scenes.is_empty());
+        }
+    }
+
+    /// Whoever is there when they stop is told, wherever they stand, and
+    /// whatever else there is to look at.
+    #[test]
+    fn everybody_in_the_bowl_hears_where_they_stop() {
+        for (away, stance) in [(0.0, Stance::Crouch), (3.4, Stance::Stand), (14.0, Stance::Stand), (20.0, Stance::Stand)] {
+            let mut game = listener(away, dusk(30.0));
+            game.player_mut(1).unwrap().b.stance = stance;
+            for _ in 0..700 {
+                game.now += 100.0;
+                game.breathe_all();
+            }
+            assert!(game.player(1).unwrap().knows("umbra/stop"), "not at {away} meters");
+        }
+    }
+
+    #[test]
+    fn nobody_walks_through_the_shell_and_there_is_a_way_round_it() {
+        let site = WORLD.site().unwrap();
+        let behind = Pt { x: ROCK.x - 24.0, z: ROCK.z + 31.0 };
+        assert!(in_shell(Pt { x: ROCK.x - 14.0, z: ROCK.z + 20.0 }) && !in_shell(behind));
+        let none = crate::game::land::Kit { canteen: false, coat: false };
+        assert!(site.land().home(behind, none).is_finite());
+        assert!(seats().iter().all(|seat| !in_shell(*seat)));
+    }
+}

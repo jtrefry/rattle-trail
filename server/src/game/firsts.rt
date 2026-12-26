@@ -1,0 +1,214 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+//! First to find it: whoever is the first of all players to understand a
+//! creature may have their username on its page, for everybody to read.
+//!
+//! They are asked once, and nothing is shown until they say yes. They can take
+//! their name off again whenever they like.
+
+use json::{FromJson, ToJson};
+
+use super::legend::Profile;
+use super::moments::Kind;
+use super::names::someone;
+use super::out::{array, Out};
+use super::state::{Game, Key};
+use super::worlds::{World, WORLDS};
+
+/// Who was first to understand one creature.
+#[derive(Clone, FromJson, ToJson)]
+pub struct First {
+    /// The world and the creature, such as `vesper/Pacers`.
+    pub creature: String,
+    /// The account, which nobody is shown.
+    pub from: String,
+    pub name: String,
+    /// What they said to having their name there: `asked`, until they answer,
+    /// and then `yes` or `no`.
+    pub answer: String,
+    pub at: f64,
+}
+
+fn creature_in(world: &World, name: &str) -> String {
+    format!("{}/{name}", world.id)
+}
+
+impl Game {
+    pub fn load_firsts(&mut self) {
+        self.firsts = self.store.list("firsts");
+    }
+
+    fn keep_firsts(&mut self) {
+        self.store.put_list("firsts", &self.firsts);
+    }
+
+    /// Somebody understands a creature. If nobody did before, ask whether the
+    /// journal may say so.
+    pub fn first_to_find(&mut self, key: Key, world: &World, name: &str) {
+        let creature = creature_in(world, name);
+        if !self.legends || self.firsts.iter().any(|first| first.creature == creature) {
+            return;
+        }
+        let Some(player) = self.player(key) else { return };
+        let first = First {
+            creature,
+            from: player.account.clone(),
+            name: player.name.clone(),
+            answer: "asked".to_owned(),
+            at: self.now,
+        };
+        self.firsts.push(first);
+        self.keep_firsts();
+        self.notice(key, &format!("Nobody has ever understood {} before. Your journal has a question for you", someone(name)));
+    }
+
+    /// The answer to that question, now or on second thought.
+    pub fn answer_first(&mut self, account: &str, agrees: bool, creature: &str) -> Result<(), &'static str> {
+        let name = self.players.iter().find(|player| player.account == account).map(|player| player.name.clone());
+        let mine = |first: &&mut First| first.creature == creature && first.from == account;
+        let Some(first) = self.firsts.iter_mut().find(mine) else {
+            return Err("Somebody else was first.");
+        };
+        first.answer = if agrees { "yes" } else { "no" }.to_owned();
+        if let Some(name) = name {
+            first.name = name;
+        }
+        self.keep_firsts();
+        Ok(())
+    }
+
+    /// The page follows a player who has changed their username.
+    pub fn rename_firsts(&mut self, account: &str, name: &str) {
+        let mut changed = false;
+        for first in self.firsts.iter_mut().filter(|first| first.from == account && first.name != name) {
+            first.name = name.to_owned();
+            changed = true;
+        }
+        if changed {
+            self.keep_firsts();
+        }
+    }
+
+    /// Who was first, for each creature that this player has met. Those they
+    /// have not met stay a surprise.
+    pub fn firsts_json(&self, account: &str, profile: &Profile) -> String {
+        let mut rows = Vec::new();
+        for world in WORLDS {
+            for life in world.pages.iter().flat_map(|pages| pages.lives) {
+                let met = world.step_of(life, 1).map_or(false, |step| profile.known.contains(&step.name_in(world)));
+                if !met {
+                    continue;
+                }
+                let name = life.name;
+                let creature = creature_in(world, name);
+                let Some(first) = self.firsts.iter().find(|first| first.creature == creature) else { continue };
+                let mine = first.from == account;
+                let mut out = Out::new();
+                out.str("id", &creature);
+                out.str("world", world.id);
+                out.str("creature", name);
+                out.str("called", &someone(name));
+                out.bool("mine", mine);
+                out.str("answer", &first.answer);
+                // Without a yes, only they themselves see their name.
+                if mine || first.answer == "yes" {
+                    out.str("name", &first.name);
+                }
+                rows.push(out.finish());
+            }
+        }
+        array(&rows)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::game::store::{write_batch, Store};
+    use crate::game::trail::Known;
+    use crate::game::util::{pt, Rng};
+    use crate::game::worlds::named;
+
+    fn trail(store: Store) -> Game {
+        let mut game = Game::new(true, 1.8e12, Rng::replay(3), store);
+        game.legends = true;
+        game.rings_open = true;
+        game.load_firsts();
+        for (key, account) in [(1, "aa"), (2, "bb")] {
+            let data = json::from_str(&format!("{{\"role\":\"hiker\",\"start\":1,\"name\":\"Hiker{key}\"}}")).unwrap();
+            game.join(key, account, &data, Known::default());
+        }
+        game
+    }
+
+    /// Go through all three steps with the Pacers.
+    fn understand(game: &mut Game, key: Key) {
+        let vesper = named("vesper").unwrap();
+        for id in ["pacer-1", "pacer-2", "pacer-3"] {
+            let moment = vesper.moments.iter().find(|moment| moment.id == id).unwrap();
+            game.grant(key, vesper, moment, pt(0.0, 0.0));
+        }
+    }
+
+    fn page(game: &mut Game, account: &str) -> String {
+        let profile = game.profile(account);
+        game.firsts_json(account, &profile)
+    }
+
+    #[test]
+    fn only_the_first_is_asked_and_only_once() {
+        let mut game = trail(Store::memory());
+        understand(&mut game, 1);
+        understand(&mut game, 1);
+        understand(&mut game, 2);
+        assert_eq!(game.firsts.len(), 1);
+        assert_eq!(game.firsts[0].from, "aa");
+        assert!(game.answer_first("bb", true, "vesper/Pacers").is_err());
+        assert!(game.answer_first("aa", true, "vesper/Embers").is_err());
+    }
+
+    #[test]
+    fn no_name_is_shown_without_a_yes() {
+        let mut game = trail(Store::memory());
+        understand(&mut game, 1);
+        assert_eq!(page(&mut game, "cc"), "[]", "whoever has not met them hears nothing");
+        understand(&mut game, 2);
+        let name = game.firsts[0].name.clone();
+        for (agrees, shown) in [(None, false), (Some(true), true), (Some(false), false)] {
+            if let Some(agrees) = agrees {
+                game.answer_first("aa", agrees, "vesper/Pacers").unwrap();
+            }
+            assert_eq!(page(&mut game, "bb").contains(&name), shown, "{agrees:?}");
+            assert!(!page(&mut game, "bb").contains("\"aa\""), "an account is never shown");
+        }
+    }
+
+    #[test]
+    fn it_lasts_through_a_restart_and_follows_a_new_name() {
+        let folder = std::env::temp_dir().join(format!("trail-firsts-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&folder);
+        let mut game = trail(Store::open(folder.clone()).unwrap());
+        understand(&mut game, 1);
+        game.answer_first("aa", true, "vesper/Pacers").unwrap();
+        game.named("aa", "Heron");
+        write_batch(&folder, &game.store.take_changes()).unwrap();
+        let mut game = trail(Store::open(folder.clone()).unwrap());
+        assert_eq!(game.firsts.len(), 1);
+        // They have come back as Hiker1. A page shows the name of today, and
+        // the next time it is another one.
+        assert_eq!((game.firsts[0].name.as_str(), game.firsts[0].answer.as_str()), ("Hiker1", "yes"));
+        let data = json::from_str("{\"role\":\"hiker\",\"start\":1,\"name\":\"Kestrel\"}").unwrap();
+        game.leave(1);
+        game.join(1, "aa", &data, Known::default());
+        understand(&mut game, 2);
+        for reader in ["aa", "bb"] {
+            let read = page(&mut game, reader);
+            assert!(read.contains("Kestrel") && !read.contains("Hiker1") && !read.contains("Heron"), "{read}");
+        }
+        // Nobody can be first a second time.
+        understand(&mut game, 2);
+        assert_eq!(game.firsts.len(), 1);
+        std::fs::remove_dir_all(&folder).unwrap();
+    }
+}

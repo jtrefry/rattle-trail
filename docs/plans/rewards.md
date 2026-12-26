@@ -1,6 +1,6 @@
 # Rewards
 
-Status: a proposal. Nothing here is built. It goes with [the universe](universe.md) and [Vesper](vesper.md).
+Status: a first draft is built: fewer finds that are worth more, the pack, medicines, tonics, nerve, and one score. [The finish line](finish-line.md) says what is left. It goes with [the universe](universe.md) and [Vesper](vesper.md).
 
 ## The whole game in one line
 
@@ -41,10 +41,11 @@ They differ in shape and movement as well as color. Every player sees their own,
 - **You brew it once, and it is yours for good.** The vial never empties. Gathering for every trip would be a chore.
 - **It is the key.** Set it into the stone ring. The ring fills with its color, and opens.
 - **You take one sip as you go,** and your body learns to live there. For a moment your veins glow through your sleeves, and everybody near can see it.
-- **Every tonic has a silly side effect,** harmless and gone in ten seconds.
+- **Every tonic has a silly side effect,** harmless and gone in ten seconds. Everybody near sees it too. Your ten seconds begin when you can see the new world, and not while it is still being drawn. The last tonic has one too: for ten seconds, nothing happens at all.
+- **No side effect ever fools anybody about a snake.** While the Frost Tonic slows everybody else down, every snake is drawn just where it is. What a tonic leaves on you, such as Plume's feather in your hat, stays until you leave that world.
 - **They stand in a row on your shelf at camp.** That row is how far you have come, with no number needed.
 
-**Medicines fix what goes wrong.** They are for the trip, and are used up. **None of them is a vial,** so nobody mixes up the thing that heals with the thing that opens worlds. Tonics are big, round, and glowing, and hang from your belt. Medicines are small, dull, and packed away.
+**Medicines fix what goes wrong.** They are for the trip, and are used up. **None of them is a vial,** so nobody mixes up the thing that heals with the thing that opens worlds. Tonics are big, round, and glowing, and hang from your belt, one for each world that is open to you. Medicines are small, dull, and packed away.
 
 | Medicine | What it is for | What happens until you use it | The free way |
 |---|---|---|---|
@@ -60,6 +61,24 @@ They differ in shape and movement as well as color. Every player sees their own,
 
 They are plainly made up, with nothing that looks like a real pill, a real medicine, or a sweet.
 
+**How long everything takes.** The numbers are in [`health.rt`](../../server/src/game/health.rt).
+
+| | A bite | A burn, a chill, or a cough |
+|---|---|---|
+| How it comes | A snake | 20 seconds in hot, cold, or foul air |
+| Medicine, by your own hands | 5 seconds, standing still | The same |
+| Medicine, by a friend's | 2 seconds | The same |
+| The free way | In the valley, a trout or a cabin's cup. Out there, 30 seconds by the kettle at Base Camp, once a trip | 25 seconds of shade, warmth, or fresh air. At a camp, 8 |
+| With nothing done | It stays | It fades after two and a half minutes |
+
+- **Only a chill costs air.** A burn costs you your eyes, and a cough costs you your secrets. If all three cost air, they would be one trouble with three names.
+- **Anything warm will do:** a warm animal, a hot spring, a kettle, or a friend within two meters. Two people who are both cold still warm each other, and neither gets colder while they stand together.
+- **A medicine stays on for three minutes,** where everybody can see it, and keeps its own trouble away for that long.
+- **Every trouble is drawn on the body.** A chill shivers, and breathes white. A burn is red, and shades its eyes. A cough bends you over, and leaves a small green cloud. A bite has a mark, a limp, and a hand on the leg. Each moves in its own way, so nobody needs color to tell them apart.
+- **The sick, and whoever helps them, put their staff away** until it is over.
+- **Shade and warmth do two things at once.** They ease the trouble, and the ground stops eating your air while you stay.
+- **On a very first trip, heat and cold do nobody any harm.** The second one is early enough to learn that.
+
 ## Brewing
 
 Brew at any cabin stove, where you can already cook a fish and make a healing dose.
@@ -68,6 +87,9 @@ Brew at any cabin stove, where you can already cook a fish and make a healing do
 - **The journal gives a hint, not a map marker.**
 - **Each world grows something the next tonic needs,** so the journey builds on itself.
 - **Medicines are simple:** two common things, or trade for them with the Outfitter.
+- **A stove takes what is already safe.** A cabin makes finds safe at its door, so nobody still holds any at its stove. The two come out of everything that the hiker has banked, on any trip, and from whatever there is most of. A button beside the stove shows them, and the four medicines, before anything goes in.
+- **The first medicine is on the way, and not in a manual.** Whoever comes into a cabin with two common finds is told once that its stove is hot, and the first page of the journal asks for that medicine next.
+- **A find in a pot is used up, and still found.** The journal keeps its page and its place in the collection, with "None left". The next one of its kind is not paid as a first.
 
 ## The pack
 
@@ -131,7 +153,6 @@ Nerve stays, as the reason to go one step further. It now grows with **danger an
 4. **Add brewing and the Dusk Tonic.**
 5. **Open Vesper.**
 
-## To decide
+## Decided
 
-- How long should the first tonic take a new player? A first guess is two or three evenings.
-- Is letting friends bring everything but the venom right?
+The open questions are answered in [the finish line](finish-line.md#questions-that-were-open-now-settled).

@@ -3,6 +3,9 @@
 import * as THREE from "three";
 import { LOOK_COLORS } from "../look.ts";
 import type { Look } from "./api.ts";
+import { rememberRest, showMarks } from "./marks.ts";
+import type { Marks } from "./marks.ts";
+import { drawOn } from "./draw-on.ts";
 
 /** Where one panel of clothing lies in the atlas, and what it is. */
 interface Panel {
@@ -142,7 +145,7 @@ function scalpMap(map: THREE.Texture,female: boolean) {
   const canvas = document.createElement("canvas");
   canvas.width = width;
   canvas.height = height;
-  const ctx = canvas.getContext("2d")!;
+  const ctx = drawOn(canvas);
   ctx.drawImage(map.image as HTMLImageElement,0,0);
   const {data} = ctx.getImageData(0,0,width,height);
   const mask = new Uint8Array(width*height);
@@ -173,31 +176,86 @@ const hairShader = `
     return hairTone * pow(light,1.48);
   }
 `;
-const face = `
+/** `cover` is code for how much of a pixel is hair, and `tie` for how much is the band round it. */
+const face = (cover: string, tie: string) => `
   if (vPanel < .5) {
-    float coverage = texture2D(scalp, vMapUv).r;
+    float coverage = ${cover};
     vec3 skin = diffuseColor.rgb * skinTone / vec3(.612,.365,.228);
     skin = mix(skin, skinTone * .82, smoothstep(.04,.82,coverage));
     vec3 tinted = mix(skin, shadeHair(diffuseColor.rgb,coverage),coverage);
-    // The black elastic lies at both edges of the swept hair island.
-    float tie = female && vMapUv.y < .19 && abs(vMapUv.x-.5) > .40 ?
-      1.-smoothstep(.003,.016,diffuseColor.r) : 0.;
-    diffuseColor.rgb = mix(tinted,diffuseColor.rgb,tie);
+    diffuseColor.rgb = mix(tinted,diffuseColor.rgb,${tie});
+    cheek = 1.-coverage;
   } else if (vPanel < 1.5) {
     diffuseColor.rgb = shadeHair(diffuseColor.rgb,1.);
   } else {
     diffuseColor.rgb *= .69;
   }
 `;
+// The black elastic lies at both edges of the swept hair island.
+const TIE = "female && vMapUv.y < .19 && abs(vMapUv.x-.5) > .40 ? 1.-smoothstep(.003,.016,diffuseColor.r) : 0.";
+const nearFace = "float cheek = 0.;\n" + face("texture2D(scalp, vMapUv).r",TIE);
 const hair = `diffuseColor.rgb = shadeHair(diffuseColor.rgb,1.);`;
 
-export function dress(material: THREE.MeshStandardMaterial, mesh: THREE.Mesh, look: Look) {
+function dye(shader: THREE.WebGLProgramParametersWithUniforms, look: Look) {
+  for (const field of ["skin","shirt","pants","hair","boots"] as const) {
+    const name = field === "boots" ? "boot" : field;
+    shader.uniforms[name+"Tone"] = {value:new THREE.Color(LOOK_COLORS[look[field]]!)};
+  }
+}
+
+/** The materials that an avatar came with. */
+export interface Pictures { body: THREE.MeshStandardMaterial; head: THREE.MeshStandardMaterial; strands?: THREE.MeshStandardMaterial }
+
+/**
+ * The same clothes, the same face and the same hair, for a body that is one
+ * shape: see `hiker-light.ts`. `part` says which picture a corner has its
+ * color from: the body, the head, the loose strands, or 3 for none, where the
+ * color comes with the shape. A `panel` from 10 on is a part of the head.
+ */
+export function wholeCloth(look: Look, female: boolean, {body,head,strands}: Pictures, marks: Marks) {
+  const material = new THREE.MeshStandardMaterial({ map:body.map, normalMap:body.normalMap, normalScale:body.normalScale.clone(), roughness:.85, side:THREE.DoubleSide, shadowSide:THREE.BackSide });
+  material.customProgramCacheKey = () => "whole hiker " + female;
+  material.onBeforeCompile = shader => {
+    dye(shader,look);
+    Object.assign(shader.uniforms,{ headMap:{value:head.map}, headBumps:{value:head.normalMap}, strandMap:{value:(strands ?? head).map}, scalp:{value:scalpMap(head.map!,female)} });
+    shader.vertexShader = "attribute vec3 tone;attribute float panel,cover,part;varying vec3 vTone;varying float vCover;flat varying float vPanels,vPart;\n" +
+      shader.vertexShader.replace("#include <begin_vertex>","#include <begin_vertex>\nvTone = tone;vCover = cover;vPanels = panel;vPart = part;");
+    showMarks(shader,marks,`
+      vec4 skull = texture2D(headMap,vMapUv), lock = texture2D(strandMap,vMapUv);
+      float hairline = texture2D(scalp,vMapUv).r, band = ${TIE.replace("diffuseColor","skull")};
+      float cheek = 0., vPanel = vPanels > 9. ? vPanels - 10. : vPanels;
+      bool plain = vPart > 2.5;
+      if (plain) diffuseColor.rgb = vTone;
+      else if (vPart > .5) diffuseColor.rgb = vPart > 1.5 ? lock.rgb : skull.rgb;
+      if (vPart > 1.5 && !plain) { if (lock.a < .4) discard; ${hair} }
+      else if (vPanels > 9.) { ${face("plain ? vCover : hairline","plain ? 0. : band")} }
+      else { ${fabric} cheek = vPanel < .5 ? 1. : 0.; }
+    `,"cheek");
+    shader.fragmentShader = `
+      uniform vec3 skinTone, shirtTone, pantsTone, hairTone, bootTone;
+      uniform sampler2D headMap, headBumps, strandMap, scalp;
+      const bool female = ${female};
+      varying vec3 vTone;varying float vCover;flat varying float vPanels,vPart;
+      ${hairShader}
+    ` + shader.fragmentShader.replace("#include <normal_fragment_maps>",`
+      if (vPart < 1.5) {
+        vec3 bump = (vPart > .5 ? texture2D(headBumps,vNormalMapUv) : texture2D(normalMap,vNormalMapUv)).xyz * 2. - 1.;
+        bump.xy *= normalScale;
+        normal = normalize(tbn * bump);
+      }`);
+  };
+  return { material, dots:marks.dots };
+}
+
+/** `model` is the whole body, before it has moved. */
+export function dress(material: THREE.MeshStandardMaterial, mesh: THREE.Mesh, look: Look, marks: Marks, model: THREE.Object3D) {
   const female = look.body === "Female_Adult_01";
   const body = /body/i.test(material.name);
   const strands = /opacity|hair/i.test(material.name);
+  const source = mesh.geometry;
+  mesh.geometry = source.clone();
+  rememberRest(mesh,model,source);
   if (!strands) {
-    const source = mesh.geometry;
-    mesh.geometry = source.clone();
     mesh.geometry.setAttribute("panel", new THREE.BufferAttribute(
       bodyPanels(source.index!,source.attributes.uv as THREE.BufferAttribute,female,!body),1));
     material.transparent = false;
@@ -210,26 +268,22 @@ export function dress(material: THREE.MeshStandardMaterial, mesh: THREE.Mesh, lo
     material.alphaTest = .025;
   }
   const scalp = !body && !strands ? scalpMap(material.map!,female) : null;
-  const code = body ? fabric : strands ? hair : face;
+  const code = body ? fabric : strands ? hair : nearFace;
   material.customProgramCacheKey = () => "rocketbox-" + material.name;
   material.onBeforeCompile = shader => {
     if (scalp) shader.uniforms.scalp = {value:scalp};
-    for (const field of ["skin","shirt","pants","hair","boots"] as const) {
-      const name = field === "boots" ? "boot" : field;
-      shader.uniforms[name+"Tone"] = {value:new THREE.Color(LOOK_COLORS[look[field]]!)};
-    }
+    dye(shader,look);
     if (!strands) {
       shader.vertexShader = "attribute float panel; varying float vPanel;\n" +
         shader.vertexShader.replace("#include <begin_vertex>","#include <begin_vertex>\nvPanel = panel;");
     }
-    const marker = "#include <map_fragment>";
-    if (!shader.fragmentShader.includes(marker)) throw Error("Missing hiker texture shader");
+    showMarks(shader,marks,code,body ? "vPanel<.5?1.:0." : strands ? "0." : "cheek");
     shader.fragmentShader = `
       uniform vec3 skinTone, shirtTone, pantsTone, hairTone, bootTone;
       const bool female = ${female};
       ${scalp ? "uniform sampler2D scalp;" : ""}
       ${!body ? hairShader : ""}
       ${!strands ? "varying float vPanel;" : ""}
-    ` + shader.fragmentShader.replace(marker,marker+"\n"+code);
+    ` + shader.fragmentShader;
   };
 }

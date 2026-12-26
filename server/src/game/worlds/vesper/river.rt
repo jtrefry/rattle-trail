@@ -1,0 +1,214 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+//! Water, which is a road in the dark.
+//!
+//! The river comes out from under the Listening Ice and runs toward the sun,
+//! which drinks it. It gets thinner all the way, and stops at a pool. The tarn
+//! is beside the camp. Where it has been dark for half a minute the water
+//! carries a hiker, and half a minute after the light is back it does not.
+//!
+//! East of the last light the river is always ice, and in the west it is only
+//! a step wide. So there is always another way round.
+//! `src/client/worlds/vesper/river.ts` has the same numbers, and draws it.
+
+use super::{at, turns, REACH, SWING, X};
+use crate::game::util::Pt;
+use std::f64::consts::TAU;
+
+/// Where it comes out of the ice, and where it ends, in meters east of the middle.
+pub const SPRING: f64 = 402.0;
+pub const END: f64 = -240.0;
+/// How far south its last pool is.
+pub const POOL_SOUTH: f64 = 133.0;
+/// West of here anybody can step over it.
+pub const BROOK: f64 = -150.0;
+/// The tarn, and half as long and as wide as its deep water is.
+pub const TARN: Pt = at(-42.0, -15.0);
+const TARN_LONG: f64 = 23.0;
+const TARN_WIDE: f64 = 7.4;
+/// How much of the river at each bank is shallow.
+const SHALLOW: f64 = 0.45;
+/// How much of each bank stays free, for whoever climbs out or walks along it.
+pub const BANK: f64 = 1.3;
+/// East of here it is light for so short a time that the ice never goes.
+pub const ALWAYS: f64 = 0.995 * REACH;
+/// How long the dark takes to make ice that holds, and the light to break it.
+const TAKES: f64 = 30.0;
+
+/// How far south the middle of the river is.
+pub fn middle(east: f64) -> f64 {
+    let bend = if east > 50.0 { 0.00045 } else { 0.00024 };
+    150.0 - bend * (east - 50.0) * (east - 50.0) + 4.0 * (east / 19.0 + 1.6).sin() + 1.3 * (east / 7.2).sin()
+}
+
+/// Half as wide as the river is: less and less, with a pool here and there.
+pub fn half(east: f64) -> f64 {
+    let up = ((east - END) / (SPRING - END)).clamp(0.0, 1.0);
+    (0.7 + 2.4 * up + 2.2 * up * up) * (1.0 + 0.2 * (east / 11.0).sin())
+}
+
+/// How far a point is from the middle of the river.
+fn away(at: Pt) -> f64 {
+    let east = at.x - X;
+    let slope = middle(east + 0.5) - middle(east - 0.5);
+    (at.z - middle(east)).abs() / 1.0_f64.hypot(slope)
+}
+
+fn in_tarn(at: Pt, more: f64) -> bool {
+    ((at.x - TARN.x) / (TARN_LONG + more)).hypot((at.z - TARN.z) / (TARN_WIDE + more)) < 1.0
+}
+
+/// Whether it is too deep here to stand, if there is no ice.
+pub fn deep(at: Pt) -> bool {
+    let east = at.x - X;
+    let river = east > BROOK && east < SPRING && away(at) < half(east) - SHALLOW;
+    river || in_tarn(at, 0.0)
+}
+
+/// Where the ice comes and goes, and never narrower than the way home can see.
+/// Where the light never gets to, it only ever is.
+pub fn thaws(at: Pt) -> bool {
+    let east = at.x - X;
+    east < ALWAYS && (deep(at) || east > BROOK && away(at) < 1.4)
+}
+
+/// Whether there is water within so many meters. Nothing is planted there.
+pub fn near(at: Pt, more: f64) -> bool {
+    let east = at.x - X;
+    let river = east > END - 9.0 - more && east < SPRING + more && away(at) < half(east) + more;
+    river || in_tarn(at, 5.0 + more)
+}
+
+/// For how many seconds from now the ice will carry somebody, or 0 if there is
+/// none that does.
+pub fn holds(at: Pt, now: f64) -> f64 {
+    let share = (at.x - X) / REACH;
+    if share * REACH >= ALWAYS {
+        return f64::INFINITY;
+    }
+    // The light comes by when the line goes east, and leaves when it comes back.
+    let comes = share.clamp(-1.0, 1.0).asin() / TAU;
+    let since = turns(now) - comes;
+    let (since, lit) = (since - since.floor(), 0.5 - 2.0 * comes);
+    let seconds = |share: f64| share * SWING / 1000.0;
+    let (light, dark) = (seconds(since), seconds(since - lit));
+    if dark >= TAKES {
+        seconds(1.0 - since) + TAKES
+    } else if dark < 0.0 && seconds(1.0 - lit) > TAKES {
+        (TAKES - light).max(0.0)
+    } else {
+        0.0
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::{line, WORLD};
+    use super::*;
+    use crate::game::land::Kit;
+    use crate::game::util::{dist, pt};
+    use crate::game::worlds::{Air, Site};
+
+    const START: f64 = 1.7e12;
+
+    /// Every half meter of deep water: the river, and the tarn.
+    fn deeps() -> impl Iterator<Item = Pt> {
+        let river = (0..1300).flat_map(|i| {
+            let east = -248.0 + 0.5 * f64::from(i);
+            (-12..=12).map(move |k| at(east, middle(east) + 0.5 * f64::from(k)))
+        });
+        let tarn = (0..100).flat_map(|i| (0..40).map(move |k| at(-67.0 + 0.5 * f64::from(i), -25.0 + 0.5 * f64::from(k))));
+        river.chain(tarn).filter(|at| deep(*at))
+    }
+
+    #[test]
+    fn it_is_a_road_half_a_minute_after_the_dark_and_water_half_a_minute_after_the_light() {
+        for east in [-120.0, -42.0, 0.0, 60.0, 180.0, 230.0] {
+            let spot = if east == -42.0 { TARN } else { at(east, middle(east)) };
+            assert!(deep(spot), "{east}");
+            let (mut changed, mut carries) = (START, None);
+            for second in 0..3000 {
+                let now = START + f64::from(second) * 1000.0;
+                // Whether it was dark all the last half minute, or light.
+                let dark = (0..=30).filter(|back| line(now - f64::from(*back) * 1000.0) < east).count();
+                let shut = WORLD.shut_now(spot, now);
+                if dark == 31 && line(now - 31_000.0) < east {
+                    assert!(!shut, "no ice at {east} in the dark");
+                }
+                if dark == 0 && line(now - 31_000.0) >= east {
+                    assert!(shut, "ice at {east} in the light");
+                }
+                // What it says about the time that is left comes true.
+                let left = holds(spot, now);
+                assert_eq!(left > 0.0, !shut);
+                if let Some(end) = carries.filter(|_| !shut) {
+                    let end: f64 = end;
+                    assert!((now + left * 1000.0 - end).abs() < 1500.0, "{east}: {left}");
+                }
+                if shut != carries.is_none() {
+                    changed = now;
+                }
+                carries = if shut { None } else { carries.or(Some(now + left * 1000.0)) };
+            }
+            assert!(changed > START, "nothing ever changes at {east}");
+        }
+    }
+
+    #[test]
+    fn there_is_always_ice_at_the_spring_and_a_step_across_in_the_west() {
+        for minute in 0..50 {
+            let now = START + f64::from(minute) * 60_000.0;
+            for (east, far) in [(260.0, 12), (330.0, 12), (-160.0, 8), (-210.0, 8)] {
+                for k in -far..=far {
+                    let spot = at(east, middle(east) + 0.5 * f64::from(k));
+                    assert!(!WORLD.shut_now(spot, now), "{spot:?} in minute {minute}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn it_gets_thinner_all_the_way_and_nobody_slips_through() {
+        let wide = |from: i32| (from..from + 70).map(|i| half(f64::from(i))).sum::<f64>() / 70.0;
+        for from in [-240, -170, -100, -30, 40, 110, 180, 250] {
+            assert!(wide(from) < wide(from + 70) - 0.2, "{from}");
+        }
+        // In the light it is one wall of deep water, from the brook to the last ice.
+        for i in 0..780 {
+            let east = -149.0 + 0.5 * f64::from(i);
+            assert!(deep(at(east, middle(east))), "a ford at {east}");
+        }
+    }
+
+    #[test]
+    fn nobody_is_trapped_when_it_thaws() {
+        let land = Site::Vesper.land();
+        let bare = Kit { canteen: false, coat: false };
+        for spot in deeps().filter(|at| at.x < X + ALWAYS) {
+            assert_eq!(Site::Vesper.air(spot, None), Air::Shut);
+            assert!(land.home(spot, bare).is_finite(), "no way home from {spot:?}");
+            // Whoever is caught in it can walk out, on the nearer side or on the other.
+            let ashore = |side: f64| {
+                let mut steps = (0..=50).map(|step| pt(spot.x, spot.z + side * 0.35 * f64::from(step)));
+                steps.find(|step| !deep(*step)).is_some_and(|step| !land.blocked(step, 0.38) && land.home(step, bare).is_finite())
+            };
+            assert!(ashore(-1.0) && ashore(1.0), "nowhere to go from {spot:?}");
+        }
+    }
+
+    #[test]
+    fn both_banks_lead_home_while_it_runs() {
+        let land = Site::Vesper.land();
+        let bare = Kit { canteen: false, coat: false };
+        for i in 0..13 {
+            let east = -140.0 + 30.0 * f64::from(i);
+            for side in [-9.0, 9.0] {
+                let spot = at(east, middle(east) + side);
+                let home = land.home(spot, bare);
+                // Never more than a tank and a half, so that it can be crossed and come back from.
+                assert!(home < 225.0 && home > dist(spot, at(0.0, 0.0)) / 5.5, "{spot:?}: {home}");
+            }
+        }
+    }
+}

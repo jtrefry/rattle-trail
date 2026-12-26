@@ -40,9 +40,10 @@ export function setupPad() {
   let lifted: Tap | null = null;
   let running = false;
   let snake = false;
+  let flying = false;
 
   function label() {
-    knob.textContent = snake ? "Burst" : running ? "Run" : "Walk";
+    knob.textContent = flying ? "Glide" : snake ? "Burst" : running ? "Run" : "Walk";
     pad.classList.toggle("running",running);
   }
   function run(on: boolean) {
@@ -102,6 +103,12 @@ export function setupPad() {
     /** Which way the player is pressing, or null. */
     way: () => way,
     running: () => running,
+    /** In the air it steers, and nobody walks or runs. */
+    fly(on: boolean) {
+      if (on===flying) return;
+      flying = on;
+      label();
+    },
     walk: () => run(false),
     letGo,
     /** Start walking, as a hiker or a snake. */

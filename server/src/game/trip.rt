@@ -1,0 +1,1439 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+//! Going through a stone ring, and getting home again.
+//!
+//! A far world has air that nobody can breathe. A hiker carries theirs, and
+//! the gauge marks how much of it the way home will take. That mark never
+//! promises too much: when unsure, it says you need more.
+
+use json::{FromJson, Schema, ToJson};
+
+use super::goods::find_by;
+use super::guests::ends_it;
+use super::health::{Trouble, Waiting};
+use super::ground::{blocked, Role};
+use super::height::Lift;
+use super::home::{found_json, known_json, number, scenes_laid, things_laid};
+use super::kit::{Felt, Shade};
+use super::land::{Kit, HARSH};
+use super::legend::pay;
+use super::longest::Watch;
+use super::names::{called, on, within};
+use super::out::{array, Out};
+use super::outfitter::Outing;
+use super::pack::{ingredient_by, put_in_cases, tonic_by};
+use super::rides::{footing, way_through, Gift};
+use super::state::{Game, Key, Player, Stance};
+use super::util::{dist, pt, round, Pt};
+use super::worlds::{named, of, Act, Air, Door, Ring, Site, World, WORLDS};
+
+/// Seconds of air in one tank. Everybody sets out with two.
+pub const TANK: f64 = 150.0;
+/// Running takes this many times as much air.
+const RUNNING: f64 = 2.0;
+/// A deep chill makes every breath cost this much more.
+pub const CHILLED: f64 = 1.5;
+/// What cold does to air beside a lamp. It is only a little warmth.
+const EASED: f64 = 1.5;
+/// How close to stand to a source of air.
+pub const SIP: f64 = 2.4;
+/// What a snake that curls up beside a fallen hiker is worth, in seconds.
+const COMPANY: f64 = 40.0;
+
+/// A visit to a far world.
+#[derive(Clone)]
+pub struct Trip {
+    pub air: f64,
+    pub most: f64,
+    /// One of the two tanks that everybody has lies out there somewhere.
+    pub lent: bool,
+    breathed_at: f64,
+    pub running: bool,
+    /// Sources of air this player has emptied, and when.
+    used: Vec<(usize, f64)>,
+    /// Seconds of air to get home, when it was last worked out.
+    home: f64,
+    /// If that is over ice, for how many seconds more they can wait.
+    ice: Option<f64>,
+    /// The account of the guide who brought this player, if one did.
+    pub guide: Option<String>,
+    pub watch: Watch,
+}
+
+/// A trip kept for somebody whose connection dropped.
+#[derive(Clone, FromJson, ToJson)]
+pub struct Kept {
+    pub x: f64,
+    pub z: f64,
+    air: f64,
+    most: f64,
+    pub since: f64,
+    nerve: f64,
+    finds: Vec<String>,
+    bundle: Vec<String>,
+    pub pack: Vec<String>,
+    /// How they were, and how the trip has gone. An older record has neither.
+    ails: Option<Vec<Waiting>>,
+    outing: Option<Outing>,
+}
+
+/// Who brought them, and how long they have been out. The last release does
+/// not know these, so they are a record of their own.
+#[derive(Clone, FromJson, ToJson)]
+pub struct KeptWatch {
+    /// `since` of the trip this belongs to.
+    pub since: f64,
+    guide: Option<String>,
+    watch: Watch,
+}
+
+/// What became of the finds of somebody who fell, as it is told to them, or
+/// nothing if they had none. `who` is "you", or "they" for the hiker of
+/// somebody who is a snake now.
+fn what_became(safe: usize, left: usize, who: &str) -> String {
+    let (whose, them) = if who == "you" { ("your", "you") } else { ("their", "them") };
+    let all = safe.saturating_add(left);
+    let kept = match (safe, left, all) {
+        (0, 0, _) => return String::new(),
+        (_, 0, _) => return format!(" What {who} found came home with {them}, and is safe."),
+        (0, _, _) => String::new(),
+        (1, _, 2) => format!(" The better of {whose} 2 finds is safe."),
+        (1, _, _) => format!(" The best of {whose} {all} finds is safe."),
+        _ => format!(" The best {safe} of {whose} {all} finds are safe."),
+    };
+    match (safe, left) {
+        (0, _) => format!(" What {who} found waits where {who} fell."),
+        (_, 1) => format!("{kept} The other waits where {who} fell."),
+        _ => format!("{kept} The other {left} wait where {who} fell."),
+    }
+}
+
+/// Finds left where a hiker fell. They can be fetched.
+#[derive(Clone, Debug, PartialEq, FromJson, ToJson, Schema)]
+pub struct Fallen {
+    pub x: f64,
+    pub z: f64,
+    pub finds: Vec<String>,
+}
+
+impl Trip {
+    pub fn new(tanks: f64, now: f64) -> Trip {
+        let most = TANK * (2.0 + tanks);
+        Trip {
+            air: most,
+            most,
+            lent: false,
+            breathed_at: now,
+            running: false,
+            used: Vec::new(),
+            home: 0.0,
+            ice: None,
+            guide: None,
+            watch: Watch::new(tanks > 0.0),
+        }
+    }
+
+    /// When they last breathed from a source, by its place in the world's list.
+    pub fn used_at(&self, source: usize) -> f64 {
+        self.used.iter().find(|(other, _)| *other == source).map_or(0.0, |(_, when)| *when)
+    }
+
+    /// They take the breath that a source has for them.
+    pub fn breathe_from(&mut self, source: usize, now: f64) {
+        self.used.retain(|(other, _)| *other != source);
+        self.used.push((source, now));
+    }
+
+    /// The source they breathed from last.
+    pub fn latest(&self) -> Option<usize> {
+        self.used.last().map(|(source, _)| *source)
+    }
+
+    /// The sources they have emptied, and when, to save them.
+    pub fn emptied(&self) -> Vec<(f64, f64)> {
+        self.used.iter().map(|(source, when)| (*source as f64, *when)).collect()
+    }
+
+    pub fn empty_again(&mut self, emptied: &[(f64, f64)]) {
+        self.used = emptied.iter().map(|(source, when)| (*source as usize, *when)).collect();
+    }
+
+    /// Leave out this much time, in which nobody breathed.
+    pub fn skip(&mut self, skipped: f64) {
+        self.breathed_at += skipped;
+    }
+
+    pub fn left(&self) -> f64 {
+        self.air
+    }
+
+    /// Seconds of air more than the way home takes.
+    pub fn spare(&self) -> f64 {
+        self.air - self.home
+    }
+
+    /// What the way home takes, as the gauge marks it.
+    #[cfg(test)]
+    pub fn mark(&self) -> f64 {
+        self.home
+    }
+
+    /// If that is over ice, for how many seconds they can wait.
+    #[cfg(test)]
+    pub fn ice(&self) -> Option<f64> {
+        self.ice
+    }
+
+    /// Nothing but this much air is left in the tanks.
+    #[cfg(test)]
+    pub fn leave(&mut self, air: f64) {
+        self.air = air;
+    }
+
+    /// Breathe since the last breath, in air that feels like this.
+    fn breathe(&mut self, now: f64, felt: Felt, chilled: bool) {
+        let seconds = ((now - self.breathed_at) / 1000.0).max(0.0).min(10.0);
+        self.breathed_at = now;
+        // Nobody opens a tank where the air is good.
+        let mut rate = if felt.air == Air::Clear { 0.0 } else { 1.0 };
+        if self.running {
+            rate *= RUNNING;
+        }
+        if matches!(felt.air, Air::Hot | Air::Cold | Air::Foul) {
+            rate *= if felt.eased { EASED } else { HARSH };
+        }
+        if chilled {
+            rate *= CHILLED;
+        }
+        self.air = (self.air - seconds * rate).max(0.0);
+    }
+}
+
+impl Player {
+    /// Seconds of air to walk home from `at`, as the gauge marks them. It is
+    /// always a little too many. Home is wherever there are full tanks: the
+    /// camp, or a ring that is nearer.
+    pub fn way_home(&self, at: Pt) -> f64 {
+        let Some(site) = of(at).site() else { return 0.0 };
+        // Where the air is good at the worst of times, there is nothing to go
+        // home for.
+        if site.air(at, None) == Air::Clear {
+            return 0.0;
+        }
+        self.walk_home(at)
+    }
+
+    /// The same, also from where the air is good, if there is worse between
+    /// there and the camp.
+    pub fn walk_home(&self, at: Pt) -> f64 {
+        self.walk(at, &|site, from, kit| Some(site.land().home(from, kit))).unwrap_or(0.0)
+    }
+
+    /// The same just now, over ice that will hold for long enough, and for how
+    /// many seconds more they can wait before they set out. None if there is no
+    /// ice that makes the way shorter.
+    fn way_over(&self, at: Pt, now: f64) -> Option<(f64, f64)> {
+        // Whoever set out in the last second does not turn round in the middle.
+        let late = if self.trip.as_ref().map_or(false, |trip| trip.ice.is_some()) { 13.0 } else { 0.0 };
+        let over = |site: Site, from: Pt, kit: Kit| site.land().home_over(from, kit, now, late);
+        let need = self.walk(at, &|site, from, kit| over(site, from, kit).map(|(need, _)| need))?;
+        let (_, wait) = over(of(at).site()?, at, self.kit())?;
+        Some((need, wait))
+    }
+
+    /// Seconds of air for a walk from `at`, by a sum for whoever has this kit.
+    fn walk(&self, at: Pt, sum: &impl Fn(Site, Pt, Kit) -> Option<f64>) -> Option<f64> {
+        let site = of(at).site()?;
+        let kit = self.kit();
+        // From a ledge it begins at the foot, and with getting there.
+        let ledge = self.shelf().or(self.climbs());
+        let (from, off) = ledge.map_or((at, 0.0), |ledge| (ledge.foot, ledge.way_off()));
+        let need = sum(site, from, kit)? + off;
+        // Whoever has no coat may catch a chill on the way, if any of it is
+        // cold. The mark counts that before it happens.
+        let cold = !kit.coat && !self.health.gentle() && sum(site, from, Kit { coat: true, ..kit }).map_or(true, |warm| warm + off < need - 0.5);
+        Some(need * if self.health.has(Trouble::Chill) || cold { CHILLED } else { 1.0 } * 1.04 + 2.0)
+    }
+
+    /// What to call the ring that has full tanks, if one is nearer than the camp.
+    fn nearer_than_camp(&self, at: Pt) -> Option<&'static str> {
+        let world = of(at);
+        let (land, kit) = (world.site()?.land(), self.kit());
+        if land.home(at, kit) > land.camp(at, kit) - 0.5 {
+            return None;
+        }
+        let away = |ring: &&Ring| dist(ring.at, at);
+        let ring = world.rings.iter().min_by(|a, b| away(a).total_cmp(&away(b)))?;
+        let place = world.far?.places.iter().find(|place| dist(place.at, ring.at) < place.range);
+        Some(place.map_or("The ring", |place| place.name))
+    }
+
+    /// What this player packed against bad air.
+    pub fn kit(&self) -> Kit {
+        Kit { canteen: self.run.packed("canteen"), coat: self.run.packed("coat") }
+    }
+}
+
+/// Whether this player may go through a door, and if not, what it lacks.
+pub fn opens(player: &Player, door: &Door) -> bool {
+    let tonic = door.tonic.is_empty() || player.run.tonics.iter().any(|id| id == door.tonic);
+    tonic && (!door.shortcut || player.run.visits.contains_key(door.to))
+}
+
+/// Whether there is anywhere to go behind a door yet.
+pub fn leads(door: &Door, practice: bool) -> bool {
+    named(door.to).map_or(false, |world| world.open || practice)
+}
+
+/// Whether this is the last ring, and this player is only somebody's guest.
+fn ends_it_for(player: &Player, door: &Door) -> bool {
+    player.trip.as_ref().map_or(false, |trip| trip.guide.is_some()) && named(door.to).map_or(false, ends_it)
+}
+
+/// Where people stand who came through a ring, east and south of the first of
+/// them. The tent, the lamp, and the fire are all on the other side: see
+/// `camps.rt`.
+pub const STANDS: [(f64, f64); 29] = [
+    (0.0, 0.0), (1.5, -0.3), (-1.5, -0.3), (0.8, 1.4), (-0.8, 1.4), (2.3, 1.1), (-2.3, 1.1), (0.0, 2.8),
+    (1.6, 2.7), (-1.6, 2.7), (3.1, 2.3), (-3.1, 2.3), (0.8, 4.2), (-0.8, 4.2), (2.4, 4.0), (-2.4, 4.0),
+    (3.7, -0.3), (-3.7, -0.3), (5.2, -0.3), (-5.2, -0.3), (4.7, 1.3), (-4.7, 1.3), (4.0, 3.8), (-4.0, 3.8),
+    (0.0, 5.7), (1.7, 5.6), (-1.7, 5.6), (3.3, 5.4), (-3.3, 5.4),
+];
+/// How near to somebody else nobody wants to stand.
+const ELBOWS: f64 = 1.4;
+
+/// Where somebody comes out in `world`.
+pub fn arrival(world: &World, from: &str) -> Option<Pt> {
+    let back = world.rings.iter().find(|ring| ring.doors.iter().any(|door| door.to == from));
+    let middle = match (world.far, back.or(world.rings.first())) {
+        (Some(far), _) => far.camp,
+        (None, Some(ring)) => ring.at,
+        (None, None) => return None,
+    };
+    Some(pt(middle.x, middle.z + 2.0))
+}
+
+impl Game {
+    /// A place for `key` at a camp where the first one stands at `first`, and
+    /// where nobody else is standing. In a great crowd it is the emptiest one.
+    pub fn room_for(&self, key: Key, first: Pt) -> Pt {
+        let mut best = (first, -1.0);
+        for (east, south) in STANDS {
+            let at = pt(first.x + east, first.z + south);
+            if !of(first).holds(at) || blocked(at, Role::Hiker) {
+                continue;
+            }
+            let near = |other: &Player| if other.key == key { f64::INFINITY } else { dist(other.b.at, at) };
+            let room = self.players.iter().map(near).fold(ELBOWS, f64::min);
+            if room > best.1 {
+                best = (at, room);
+            }
+        }
+        best.0
+    }
+
+    /// Where a player stands who is brought to the camp of the world that `at` is in.
+    pub fn camp_for(&self, key: Key, at: Pt) -> Option<Pt> {
+        arrival(of(at), "").map(|camp| self.room_for(key, camp))
+    }
+
+    /// Whether this ring would open for this player, and leads somewhere.
+    pub fn may_open(&self, player: &Player, door: &Door) -> bool {
+        self.rings_open && leads(door, self.practice) && opens(player, door)
+    }
+
+    /// Go through the ring this player stands at.
+    pub fn pass_ring(&mut self, key: Key, to: &str) {
+        if !self.rings_open {
+            return;
+        }
+        let practice = self.practice;
+        let Some(player) = self.player(key).filter(|player| player.hiker() && !player.drill && !player.finished) else { return };
+        let here = of(player.b.at);
+        let Some(door) = here.ring_at(player.b.at).and_then(|ring| ring.doors.iter().find(|door| door.to == to)) else { return };
+        if !leads(door, practice) {
+            return;
+        }
+        // The last ring is for those who found every way there themselves.
+        if ends_it_for(player, door) {
+            return self.notice(key, "The ring looks past you, at your guide. This one you find by yourself");
+        }
+        if !opens(player, door) {
+            let need = tonic_by(door.tonic).map_or("", |tonic| tonic.name);
+            return self.notice(key, &format!("The ring is cold. It is waiting for something: {need}"));
+        }
+        if player.carry.is_some() || player.line.is_some() {
+            return self.notice(key, "Let go first");
+        }
+        let Some(guest) = self.tied_to(key) else {
+            // A guest who goes home is a matter for `guest_home`.
+            let mut left = self.along_with(key);
+            left.retain(|(_, guest)| *guest);
+            if self.go_through(key, here, door, None) {
+                let to = named(door.to).filter(|world| world.far.is_some()).map(|world| format!("has gone on to {}", within(world.name)));
+                self.part_ways(key, left, &to.unwrap_or("has gone home through the ring".to_owned()));
+            }
+            return;
+        };
+        // Nobody leaves a guest behind without saying so.
+        if named(door.to).map_or(true, ends_it) {
+            return self.notice(key, "That ring takes one at a time. Untie first");
+        }
+        let name = |game: &Game, key: Key| game.player(key).map_or(String::new(), |player| called(&player.name, "The hiker beside you"));
+        let (guide, theirs) = (self.player(key).map(|player| player.account.clone()), name(self, guest));
+        if self.player(guest).map_or(false, |player| player.carry.is_some() || player.line.is_some()) {
+            return self.notice(key, &format!("{theirs} has both hands full. Wait, or untie"));
+        }
+        let own = self.player(guest).map_or(false, |player| opens(player, door));
+        self.take_off_rope(key);
+        if !self.go_through(key, here, door, None) {
+            return;
+        }
+        // The guide packs at the counter, and so nobody has asked the guest.
+        // On a first trip with a tonic of their own, the bag comes packed.
+        let been = self.player(guest).map_or(false, |player| player.run.visits.contains_key(door.to));
+        if let Some(world) = named(door.to).filter(|_| been || !own) {
+            self.pack_guest(guest, world);
+        }
+        if own {
+            self.go_through(guest, here, door, None);
+        } else if self.go_through(guest, here, door, guide) {
+            self.greet_guest(guest, key);
+        }
+    }
+
+    /// Step through a door that is open to this player, or that their guide
+    /// holds open. True if they came out on the other side.
+    fn go_through(&mut self, key: Key, here: &World, door: &'static Door, guide: Option<String>) -> bool {
+        let now = self.now;
+        let Some(account) = self.player(key).map(|player| player.account.clone()) else { return false };
+        let Some((world, at)) = named(door.to).and_then(|world| Some((world, arrival(world, here.id)?))) else { return false };
+        let mut profile = self.profile(&account);
+        let first = !profile.has_seen(world.id);
+        // Where nobody has to breathe, there is nothing to learn or to pack for.
+        let needs_air = |id: &str| named(id).map_or(false, |world| world.open && world.far.map_or(false, |far| far.breathes));
+        let gentle = needs_air(world.id) && !WORLDS.iter().any(|other| needs_air(other.id) && profile.has_seen(other.id));
+        // A guest has seen the world, and has still to get there.
+        let seen = if guide.is_some() { &mut profile.guested } else { &mut profile.visits };
+        *seen.or_insert(world.id.to_owned(), 0.0) += 1.0;
+        let arrived = guide.is_none() && profile.visits.get(world.id) == Some(&1.0);
+        self.keep_profile(&account, &profile);
+        if first {
+            self.found_world(world);
+        }
+        let breathes = world.far.map_or(false, |far| far.breathes);
+        self.trip_ends(key, if world.far.is_some() { world.id } else { "home" });
+        if breathes && guide.is_none() && (first || arrived) {
+            self.pack_first(key, world);
+        }
+        if breathes {
+            self.trip_begins(key, world, here.far.is_none());
+        }
+        let at = self.room_for(key, at);
+        let Some(player) = self.player_mut(key) else { return false };
+        let tanks = player.run.pack.iter().filter(|item| *item == "tank").count() as f64;
+        let before = player.trip.take();
+        let mut home = None;
+        match world.far {
+            Some(far) if far.breathes => {
+                let mut trip = before.unwrap_or_else(|| Trip::new(tanks, now));
+                trip.guide = guide.clone().or(trip.guide);
+                player.trip = Some(trip);
+            }
+            _ => home = before,
+        }
+        player.arrive(at, now);
+        player.health.set_out(door.tonic, gentle, now);
+        self.clock = true;
+        if world.far.is_none() {
+            self.bank(key, "Home through the ring");
+        }
+        if let Some(trip) = home {
+            self.came_home(key, &trip.watch);
+            if let Some(guide) = &trip.guide {
+                self.guest_home(key, guide, &trip.watch);
+            }
+        }
+        if let Some(tonic) = tonic_by(door.tonic).filter(|_| arrived) {
+            self.notice(key, tonic.effect);
+            self.deed(key, &[("ring", 1.0)], pay(200.0, 0.0), &format!("First steps {}", on(world)));
+        }
+        self.tell_omen(key);
+        self.tell_latecomer(key);
+        let profile = self.profile(&account);
+        self.show_requests(key, &profile);
+        self.tip(key, "arrive");
+        true
+    }
+
+    /// Follow a step, or time passing: breathe, drink air, and be home.
+    pub fn breathe(&mut self, key: Key) {
+        let now = self.now;
+        let Some(player) = self.player_mut(key) else { return };
+        let world = of(player.b.at);
+        let Some(far) = world.far else { return };
+        if let Some(length) = far.loops {
+            // The two ends look the same, so nobody sees this happen.
+            if player.b.at.x > far.camp.x + length / 2.0 {
+                player.b.at.x -= length;
+            } else if player.b.at.x < far.camp.x - length / 2.0 {
+                player.b.at.x += length;
+            }
+        }
+        let at = player.b.at;
+        let hiker = player.hiker();
+        // Nobody who watches the end of a story is carried away in the middle.
+        let given = player.given(Gift::Air) || self.an_end_is_on(at);
+        let haven = world.haven(at);
+        let Some(player) = self.player_mut(key) else { return };
+        let finished = player.finished;
+        self.mend(key);
+        let Some(player) = self.player(key) else { return };
+        let felt = self.felt(player);
+        let (chilled, all) = (player.health.has(Trouble::Chill), player.way_home(at));
+        // While there is time to go over the ice, that is the way home.
+        let over = player.way_over(at, now).filter(|(need, _)| *need < all);
+        let (mark, ice) = over.map_or((all, None), |(need, left)| (need, Some(left)));
+        let guided = self.guided(player);
+        let Some(player) = self.player_mut(key) else { return };
+        let spare = haven && hiker && !finished && player.two_tanks();
+        let Some(trip) = player.trip.as_mut() else { return };
+        if !hiker || finished {
+            trip.breathed_at = now;
+            return;
+        }
+        if haven {
+            trip.watch.stop(world.id);
+            trip.breathed_at = now;
+            trip.air = trip.most;
+            trip.home = 0.0;
+            trip.ice = None;
+            if spare {
+                self.notice(key, "There is always a spare tank at camp. You have two again");
+            }
+            return self.fetch(key);
+        }
+        let (before, since) = (trip.air, trip.breathed_at);
+        if given {
+            // The air is good as it is, so this much time costs nothing.
+            trip.breathed_at = now;
+        }
+        trip.breathe(now, felt, chilled);
+        trip.watch.run(at, ((now - since) / 1000.0).max(0.0).min(10.0), trip.air < before, guided);
+        let (mut drank, last) = (false, trip.latest());
+        if let Some(site) = world.site() {
+            for (i, source) in far.sources.iter().enumerate() {
+                let used = trip.used_at(i);
+                if dist(*source, at) < SIP && trip.air < trip.most - 5.0 && site.full(i, used, now) {
+                    trip.breathe_from(i, now);
+                    trip.air = (trip.air + far.gulp).min(trip.most);
+                    drank = true;
+                }
+            }
+        }
+        trip.home = mark;
+        trip.ice = ice;
+        let drank = drank | self.sip_garden(key);
+        let trip = self.player(key).and_then(|player| player.trip.as_ref());
+        let (out, other) = trip.map_or((false, false), |trip| (trip.air <= 0.0, trip.latest() != last));
+        // Whoever stays in a garden is not told of every breath, and has
+        // breathed from one garden, not from ten.
+        if drank && other {
+            self.notice(key, "You breathe in, and the gauge climbs");
+            self.asked(key, "breath", 1.0);
+        }
+        self.fetch(key);
+        if out {
+            return self.faint(key);
+        }
+        self.mind_the_mark(key);
+        self.tip_air(key);
+    }
+
+    /// Give a hiker air, up to what their tanks hold.
+    pub fn fill(&mut self, key: Key, seconds: f64) {
+        if let Some(trip) = self.player_mut(key).and_then(|player| player.trip.as_mut()) {
+            trip.air = (trip.air + seconds).min(trip.most);
+        }
+    }
+
+    /// The same, from somebody's tank. The world's own air keeps a hiker on
+    /// the board for the longest time out, and this does not.
+    pub fn lend_air(&mut self, key: Key, seconds: f64) {
+        self.fill(key, seconds);
+        if let Some(trip) = self.player_mut(key).and_then(|player| player.trip.as_mut()) {
+            trip.watch.helped = true;
+        }
+    }
+
+    /// Out of air. A snake for company is worth a little more of it.
+    pub fn faint(&mut self, key: Key) {
+        let now = self.now;
+        let Some(at) = self.player(key).map(|player| player.b.at) else { return };
+        let company = self.players.iter().find(|other| {
+            !other.hiker() && matches!(other.b.stance, Stance::Coil) && dist(other.b.at, at) < 2.5
+        });
+        let company = company.map(|friend| friend.key);
+        let Some(player) = self.player_mut(key) else { return };
+        if let (Some(friend), false) = (company, player.run.warmed) {
+            player.run.warmed = true;
+            if let Some(trip) = player.trip.as_mut() {
+                trip.air = COMPANY;
+                trip.watch.helped = true;
+            }
+            self.story_did(friend, "company");
+            return self.recount(key, "Not alone", "You wake with something warm coiled against you, and a little air. Enough, if you run.", "you looked cold");
+        }
+        self.margin(key, "airless");
+        let friends = self.along_with(key);
+        self.part_ways(key, friends, "ran out of air, and somebody carried them home");
+        self.trip_ends(key, "air");
+        let left = self.fall(key, at, "you");
+        let home = named("valley").and_then(|valley| arrival(valley, of(at).id)).map(|at| self.room_for(key, at));
+        if let Some(player) = self.player_mut(key) {
+            player.trip = None;
+            player.arrive(home.unwrap_or(at), now);
+        }
+        self.recount(key, "You wake in the valley", &format!("Your air ran out. The next thing you know is grass under your boots, and as much air as you like.{left}"), "");
+    }
+
+    /// Leave most of a satchel where its hiker fell, and bank the best. Returns
+    /// what became of it all, to tell whoever `who` is: "you", or "they" for
+    /// the hiker of somebody who is a snake now.
+    pub fn fall(&mut self, key: Key, at: Pt, who: &str) -> String {
+        let Some(player) = self.player_mut(key) else { return String::new() };
+        let gathered = !player.run.bundle.is_empty();
+        let keep = (player.run.satchel.len() as f64 * player.run.kept_share()).ceil() as usize;
+        player.run.satchel.sort_by(|a, b| b.rarity.cmp(&a.rarity));
+        let left = player.run.satchel.split_off(keep.min(player.run.satchel.len()));
+        player.run.nerve = 1.0;
+        player.run.bundle.clear();
+        // What falls on a ledge ends up at its foot, where anybody can walk.
+        let at = of(at).ledge_at(at).map_or(at, |ledge| ledge.foot);
+        let account = player.account.clone();
+        let mut told = what_became(player.run.satchel.len(), left.len(), who);
+        if !left.is_empty() {
+            let mut profile = self.profile(&account);
+            let mut finds: Vec<String> = left.iter().map(|find| find.id.to_owned()).collect();
+            // What still lay where they fell before is with it from now on.
+            let before = profile.fallen.take().map_or(Vec::new(), |fallen| fallen.finds);
+            if !before.is_empty() {
+                told.push_str(" So does what was left there before.");
+            }
+            finds.extend(before);
+            profile.fallen = Some(Fallen { x: round(at.x), z: round(at.z), finds });
+            self.keep_profile(&account, &profile);
+        }
+        if gathered {
+            told.push_str(" What was gathered for the pot is lost. It grows again.");
+        }
+        self.bank(key, "Brought home");
+        told
+    }
+
+    /// Pick up what was left where this player fell.
+    fn fetch(&mut self, key: Key) {
+        let Some(player) = self.player(key) else { return };
+        let Some(fallen) = player.run.fallen.clone().filter(|fallen| dist(pt(fallen.x, fallen.z), player.b.at) < 3.0) else { return };
+        let account = player.account.clone();
+        let room = player.room().saturating_sub(player.run.satchel.len());
+        let mut finds: Vec<_> = fallen.finds.iter().filter_map(|id| find_by(id)).collect();
+        let rest = finds.split_off(room.min(finds.len()));
+        if finds.is_empty() {
+            return;
+        }
+        if let Some(player) = self.player_mut(key) {
+            player.run.satchel.extend(finds);
+        }
+        let mut profile = self.profile(&account);
+        // What does not fit stays where it is.
+        let finds: Vec<String> = rest.iter().map(|find| find.id.to_owned()).collect();
+        profile.fallen = if finds.is_empty() { None } else { Some(Fallen { finds, ..fallen }) };
+        let all = profile.fallen.is_none();
+        self.keep_profile(&account, &profile);
+        self.notice(key, if all { "Here is what you dropped" } else { "Here is some of what you dropped. The rest stays where it is" });
+    }
+
+    // ---- A dropped connection ----
+
+    /// Put a returning hiker back where they were, or bring them home if
+    /// they were away too long.
+    pub fn resume_trip(&mut self, key: Key) {
+        let now = self.now;
+        let Some(player) = self.player(key).filter(|player| !player.drill) else { return };
+        let hiker = player.hiker();
+        let (saved, watched) = (format!("trip:{}", player.account), format!("watch:{}", player.account));
+        let Some(kept) = self.store.get::<Option<Kept>>(&saved).flatten() else { return };
+        // It waits for the hiker as long as it can. After that it is settled,
+        // also for a snake, whose own next trip would take its place.
+        let late = self.too_late(&kept);
+        if !hiker && !late {
+            return;
+        }
+        self.store.put(&saved, &None::<Kept>);
+        let beside = self.store.get::<Option<KeptWatch>>(&watched).flatten().filter(|beside| beside.since == kept.since);
+        self.store.put(&watched, &None::<KeptWatch>);
+        let crawler = self.forget_left(key, kept.since);
+        let at = pt(kept.x, kept.z);
+        let Some(player) = self.player_mut(key) else { return };
+        if !hiker {
+            player.trade_places();
+        }
+        player.run.satchel = kept.finds.iter().filter_map(|id| find_by(id)).collect();
+        player.run.nerve = kept.nerve;
+        if late {
+            let left = self.fall(key, at, if hiker { "you" } else { "they" });
+            // What they had found as a snake is not at the hiker's feet.
+            if let Some(player) = self.player_mut(key) {
+                player.run.satchel = crawler;
+            }
+            self.spill(key, "Left on the trail");
+            if !hiker {
+                if let Some(player) = self.player_mut(key) {
+                    player.trade_places();
+                }
+                return self.recount(key, "Your hiker is home", &format!("Your hiker was away for a while, and the air out there did not wait. They are back in the valley.{left}"), "");
+            }
+            return self.recount(key, "You wake in the valley", &format!("You were away for a while, and the air out there did not wait.{left}"), "");
+        }
+        self.go_on(key, kept, beside);
+    }
+
+    fn too_late(&self, kept: &Kept) -> bool {
+        !self.rings_open || self.waited_long(kept.since) || of(pt(kept.x, kept.z)).far.is_none()
+    }
+
+    /// Put a player back where a trip was kept, with everything but the finds.
+    /// Whoever was in the air, on a creature or on a ledge stands beneath it.
+    pub fn go_on(&mut self, key: Key, kept: Kept, beside: Option<KeptWatch>) {
+        let now = self.now;
+        let at = pt(kept.x, kept.z);
+        let world = of(at);
+        let at = world.ledge_at(at).map_or(at, |ledge| ledge.foot);
+        let camp = self.camp_for(key, at);
+        let Some(player) = self.player_mut(key) else { return };
+        let near = footing(world, at, player.role, now);
+        let at = if blocked(near, player.role) { camp.unwrap_or(near) } else { near };
+        player.run.bundle = kept.bundle.iter().filter_map(|id| ingredient_by(id)).map(|thing| thing.id).collect();
+        player.run.pack = kept.pack;
+        put_in_cases(&mut player.run.pack);
+        // Without a record of how they were out, it does not count for the board.
+        let (guide, watch) = beside.map_or((None, Watch::new(true)), |kept| (kept.guide, kept.watch));
+        // A tank that they left out there is still missing.
+        let extra = player.run.pack.iter().filter(|item| *item == "tank").count() as f64;
+        let lent = kept.most < Trip::new(extra, now).most;
+        let trip = Trip { air: kept.air, most: kept.most, lent, guide, watch, ..Trip::new(0.0, now) };
+        player.trip = (kept.most > 0.0).then_some(trip);
+        player.health.resume(&kept.ails.unwrap_or_default(), now);
+        player.outing = kept.outing;
+        player.arrive(at, now);
+        self.clock = true;
+    }
+
+    // ---- What a view shows ----
+
+    /// The far world around a player, or the ring beside them.
+    pub fn trip_fields(&self, out: &mut Out, player: &Player) {
+        if !self.rings_open {
+            return;
+        }
+        let at = player.b.at;
+        let world = of(at);
+        if let Some(ring) = world.ring_at(at) {
+            // The last ring takes no guest, and the page says so instead of a stone.
+            let with_guest = self.tied_to(player.key).is_some();
+            let doors: Vec<String> = ring
+                .doors
+                .iter()
+                .filter(|door| leads(door, self.practice) && (!door.shortcut || opens(player, door)))
+                .map(|door| {
+                    let mut out = Out::new();
+                    out.str("to", door.to);
+                    // A ring keeps its secret until it opens.
+                    let open = opens(player, door);
+                    out.str("name", if open { named(door.to).map_or("", |world| world.name) } else { "?" });
+                    out.bool("open", open);
+                    out.num("here", self.how_many_on(door.to));
+                    out.flag("alone", with_guest && open && named(door.to).map_or(false, ends_it));
+                    out.flag("kit", open && self.leaving(player.key, door.to).is_some());
+                    out.finish()
+                })
+                .collect();
+            out.raw("ring", &array(&doors));
+        }
+        if let Some(company) = self.company_json(player) {
+            out.raw("company", &company);
+        }
+        if let Some(offers) = self.offers_json(player) {
+            out.raw("offers", &offers);
+        }
+        out.raw("parcels", &self.parcels_json(player));
+        if let Some(leaves) = self.leaves_json(player) {
+            out.raw("leaves", &leaves);
+        }
+        out.raw("adrift", &self.adrift_json(at));
+        if let Some(chance) = self.chance_json(player) {
+            out.raw("chance", &chance);
+        }
+        if world.far.is_none() {
+            out.raw("home", &self.home_now(world, player));
+        }
+        let (Some(far), Some(site)) = (world.far, world.site()) else { return };
+        let mut there = Out::new();
+        there.str("id", world.id);
+        there.place("phase", world.phase(self.now));
+        let numbers = |list: Vec<f64>| {
+            let list: Vec<String> = list.iter().map(|value| (round(value * 1000.0) / 1000.0).to_string()).collect();
+            array(&list)
+        };
+        there.raw("dials", &numbers(site.felt(self)));
+        let creatures: Vec<String> =
+            (0..far.creatures.len()).map(|i| (site.creature(i, self.now), site.high(i, self.now))).map(|(at, up)| numbers(vec![at.x, at.z, up])).collect();
+        there.raw("creatures", &array(&creatures));
+        let used = |i: usize| {
+            player.trip.as_ref().and_then(|trip| trip.used.iter().find(|(other, _)| *other == i)).map_or(0.0, |(_, when)| *when)
+        };
+        let gardens = self.gardens_with_air(player);
+        let full = (0..far.sources.len()).filter(|i| site.full(*i, used(*i), self.now)).chain(gardens.iter().map(|(which, _)| *which));
+        let full: Vec<String> = full.map(|i| i.to_string()).collect();
+        there.raw("full", &array(&full));
+        there.raw("scenes", &self.scenes_json(world, player.key));
+        there.raw("known", &known_json(world, player));
+        there.raw("found", &found_json(world, player));
+        let marks: Vec<String> = site
+            .marks(self, player.key)
+            .iter()
+            .map(|mark| {
+                let mut out = Out::new();
+                out.str("kind", mark.kind);
+                out.num("which", mark.which as f64);
+                out.place("x", mark.at.x);
+                out.place("z", mark.at.z);
+                out.place("value", mark.value);
+                out.finish()
+            })
+            .collect();
+        there.raw("marks", &array(&marks));
+        there.raw("ropes", &self.ropes_json(far.outdoors.ledges));
+        there.raw("caches", &self.caches_json(player, world));
+        let wind = far.outdoors.wind_at(self.now);
+        there.raw("wind", &numbers(vec![wind.x, wind.z]));
+        let mut acts: Vec<Act> = Vec::new();
+        if player.about() {
+            acts.extend(self.hose_act(player));
+            acts.extend(self.company_act(player));
+            acts.extend(site.acts(self, player.key));
+            acts.extend(self.voice_acts(player));
+            acts.extend(self.seed_act(player));
+        }
+        let acts: Vec<String> = acts
+            .iter()
+            .chain(self.ledge_acts(player.key).iter())
+            .map(Act::to_json)
+            .collect();
+        there.raw("acts", &array(&acts));
+        if let Some(last) = self.signatures.iter().rev().find(|one| one.world == world.id) {
+            there.str("signed", &last.name);
+        }
+        there.bool("haven", world.haven(at));
+        if let Some(fallen) = player.run.fallen.as_ref().filter(|fallen| world.holds(pt(fallen.x, fallen.z))) {
+            there.point("fallen", pt(fallen.x, fallen.z));
+        }
+        if let Some(trip) = &player.trip {
+            let mut gauge = Out::new();
+            gauge.place("air", trip.air);
+            gauge.num("most", trip.most);
+            gauge.place("home", trip.home);
+            if let Some(name) = player.nearer_than_camp(at).filter(|_| trip.home > 0.0) {
+                gauge.str("to", name);
+            }
+            if let Some(left) = trip.ice {
+                gauge.num("ice", left.min(9999.0).floor());
+            }
+            gauge.num("tank", TANK);
+            gauge.raw("ails", &super::out::strings(&player.health.names()));
+            let felt = self.felt(player);
+            gauge.bool("clear", felt.air == Air::Clear);
+            let over = site.fog(at, self.now) - player.b.up(self.now);
+            if felt.air == Air::Foul && over > 0.0 {
+                gauge.place("over", over);
+            }
+            let harsh = match felt.air {
+                Air::Hot => "hot",
+                Air::Cold => "cold",
+                Air::Foul => "foul",
+                _ => "",
+            };
+            gauge.str("harsh", harsh);
+            if !world.haven(at) {
+                gauge.num("out", trip.watch.seconds.floor());
+                gauge.opt_str("waits", trip.watch.stopped(felt.air == Air::Clear || player.given(Gift::Air)));
+            }
+            // What keeps it from being worse.
+            let shaded = matches!(player.kit().feels(site.air(at, Some(self.now))), Air::Hot) && harsh.is_empty();
+            gauge.opt_str("relief", match self.shade_over(player.key).filter(|_| shaded) {
+                Some(Shade::Own) => Some("own"),
+                Some(Shade::Friend) => Some("friend"),
+                Some(Shade::Stands(_)) => Some("stands"),
+                None => felt.eased.then_some("lamp"),
+            });
+            there.raw("gauge", &gauge.finish());
+        }
+        out.raw("there", &there.finish());
+    }
+
+    /// Time passes for everybody, also for those who stand still.
+    pub fn breathe_all(&mut self) {
+        let now = self.now;
+        self.play_scenes();
+        if self.tend_worlds() {
+            self.clock = true;
+        }
+        for key in self.keys() {
+            if self.player_mut(key).map_or(false, |player| player.silent(now) && player.hold_breath(now)) {
+                continue;
+            }
+            if self.player(key).map_or(false, |player| of(player.b.at).far.is_some()) {
+                self.follow_requests(key);
+                self.breathe(key);
+                self.follow_voices(key);
+            }
+            self.follow_moments(key);
+        }
+    }
+
+    /// Use something that only the world around this player has.
+    pub fn play_with(&mut self, key: Key, what: &str, value: f64) {
+        let Some(player) = self.player(key).filter(|player| player.about() && value.is_finite()) else { return };
+        let site = of(player.b.at).site();
+        let done = self.leave_lasting(key, what, value) || self.swap_for_jar(key, what, value) || self.flash(key, what) || self.take_seeds(key, what);
+        if done {
+            return;
+        }
+        if what.starts_with("ledge-") {
+            return self.use_ledge(key, what, value);
+        }
+        let Some(site) = site else { return };
+        match what {
+            // These are the same in every world, so no world may use the words.
+            "along" => self.join_creature(key),
+            "air" => self.join_hose(key),
+            _ => site.play(self, key, what, value),
+        }
+    }
+
+    /// Whether any world with somebody in it needs the fast clock.
+    pub fn tend_worlds(&mut self) -> bool {
+        let mut busy = self.tend_ropes() | self.tend_gear();
+        for world in WORLDS {
+            let Some(site) = world.site() else { continue };
+            if self.players.iter().any(|player| of(player.b.at).id == world.id) {
+                busy |= site.tend(self);
+            }
+        }
+        busy
+    }
+
+    /// The names of everybody in `world`, to tell them something.
+    pub fn tell_world(&mut self, world: &str, message: &str) {
+        for key in self.keys() {
+            if self.player(key).map_or(false, |player| of(player.b.at).id == world) {
+                self.notice(key, message);
+            }
+        }
+    }
+}
+
+/// Everything about a far world that never changes, for the browser to draw.
+pub fn world_json(world: &'static World) -> Option<String> {
+    let (far, site) = (world.far?, world.site()?);
+    let spot = |at: &Pt| format!("[{},{}]", number(at.x), number(at.z));
+    let list = |rows: Vec<String>| array(&rows);
+    let mut out = Out::new();
+    out.str("id", world.id);
+    out.str("name", world.name);
+    let ground = world.ground;
+    out.raw("ground", &array(&[ground.west, ground.east, ground.north, ground.south].map(number)));
+    out.num("year", world.year);
+    out.point("camp", far.camp);
+    out.bool("breathes", far.breathes);
+    out.opt_num("loops", far.loops);
+    out.raw("trails", &list(world.trails.iter().map(|(a, b, c, d)| array(&[*a, *b, *c, *d].map(number))).collect()));
+    out.raw("rings", &list(world.rings.iter().map(|ring| spot(&ring.at)).collect()));
+    out.raw("sources", &list(far.sources.iter().map(spot).collect()));
+    let places = far.places.iter().map(|place| {
+        let mut out = Out::new();
+        out.str("id", place.id);
+        out.str("name", place.name);
+        out.point("at", place.at);
+        out.num("range", place.range);
+        out.finish()
+    });
+    out.raw("places", &list(places.collect()));
+    let stage = |stage: &'static World| stage.every().map(move |moment| (moment.name_from(stage, world), moment));
+    out.raw("scenes", &scenes_laid(stage(world).chain(site.overhead().into_iter().flat_map(stage))));
+    let rides = far.rides.iter().map(|ride| {
+        let mut out = Out::new();
+        out.num("which", ride.which as f64);
+        out.str("says", ride.says);
+        out.raw("places", &list(ride.places.iter().map(|(left, ahead)| array(&[number(*left), number(*ahead)])).collect()));
+        out.bool("hangs", ride.hangs.is_some());
+        out.bool("follows", ride.follows.is_some());
+        out.raw("way", &list(way_through(site, world, ride).iter().map(|at| array(&at.map(number))).collect()));
+        out.raw("gives", &list(ride.gives.iter().map(|gift| super::out::quoted(gift.name())).collect()));
+        out.finish()
+    });
+    out.raw("rides", &list(rides.collect()));
+    out.num("gravity", world.gravity);
+    out.raw("creatures", &list(far.creatures.iter().map(|creature| super::out::quoted(creature.id)).collect()));
+    if let Some(loft) = site.loft() {
+        out.raw("loft", &loft.to_json());
+    }
+    out.raw("things", &things_laid(world.things()));
+    let ledges = far.outdoors.ledges.iter().map(|ledge| {
+        let mut out = Out::new();
+        out.str("id", ledge.id);
+        out.str("name", ledge.name);
+        out.point("foot", ledge.foot);
+        out.point("shelf", ledge.shelf);
+        out.num("wide", ledge.wide);
+        out.num("high", ledge.high);
+        out.finish()
+    });
+    out.raw("ledges", &list(ledges.collect()));
+    Some(out.finish())
+}
+
+impl Player {
+    /// What a trip is, to go on with it later. The finds are those of the hiker,
+    /// also while they are a snake.
+    pub fn kept(&self, now: f64) -> (Kept, Option<KeptWatch>) {
+        let (satchel, nerve) = if self.hiker() { (&self.run.satchel, self.run.nerve) } else { (&self.away.satchel, self.away.nerve) };
+        let kept = Kept {
+            x: self.b.at.x,
+            z: self.b.at.z,
+            air: self.trip.as_ref().map_or(0.0, |trip| trip.air),
+            most: self.trip.as_ref().map_or(0.0, |trip| trip.most),
+            since: now,
+            nerve,
+            finds: satchel.iter().map(|find| find.id.to_owned()).collect(),
+            bundle: self.run.bundle.iter().map(|id| (*id).to_owned()).collect(),
+            pack: self.run.pack.clone(),
+            ails: Some(self.health.waiting()),
+            outing: self.outing.clone(),
+        };
+        (kept, self.trip.as_ref().map(|trip| KeptWatch { since: now, guide: trip.guide.clone(), watch: trip.watch.clone() }))
+    }
+
+    /// Nobody holds the controls, so this time costs nothing. Always true.
+    pub fn hold_breath(&mut self, now: f64) -> bool {
+        if let Some(trip) = self.trip.as_mut() {
+            trip.breathed_at = now;
+        }
+        self.health.wait(now);
+        true
+    }
+
+    /// Step out somewhere else, in peace.
+    pub fn arrive(&mut self, at: Pt, now: f64) {
+        self.b.at = at;
+        self.b.moved_at = Some(now);
+        self.b.water = None;
+        if self.along.take().is_some() {
+            self.b.lift = Lift::Ground;
+        }
+        self.active = Some(at);
+        self.stride = None;
+        self.pursuers.clear();
+        self.sweep_chase = None;
+        self.safe_until = now + 8000.0;
+        self.grounded();
+        self.run.glints.clear();
+        self.run.tips.retain(|(id, _)| super::tips::goes_along(id));
+        self.run.holding = None;
+        self.put_away();
+        self.stand_down();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::game::store::Store;
+    use crate::game::ground::Role;
+    use crate::game::trail::Known;
+    use crate::game::util::Rng;
+    use crate::game::worlds::valley::RING;
+    use crate::game::worlds::{Far, Site};
+
+    /// A practice game with one hiker, already through the ring to the empty
+    /// world. Nothing here names anything outside that world's own file.
+    fn gray() -> Game {
+        let mut game = Game::new(true, 1_800_000_000_000.0, Rng::replay(5), Store::memory());
+        game.legends = true;
+        game.rings_open = true;
+        join(&mut game);
+        game.player_mut(1).unwrap().b.at = RING;
+        game.pass_ring(1, "gray");
+        game
+    }
+
+    fn join(game: &mut Game) {
+        let data = json::from_str("{\"role\":\"hiker\",\"start\":1}").unwrap();
+        game.join(1, "aa", &data, Known::default());
+        game.player_mut(1).unwrap().spawn_until = 0.0;
+    }
+
+    fn walk(game: &mut Game, x: f64, z: f64, steps: u32) {
+        let from = game.player(1).unwrap().b.at;
+        for i in 1..=steps {
+            game.now += 1000.0;
+            let part = f64::from(i) / f64::from(steps);
+            let Some(player) = game.player_mut(1) else { return };
+            player.b.at = pt(from.x + (x - from.x) * part, from.z + (z - from.z) * part);
+            game.breathe(1);
+            game.follow_moments(1);
+        }
+    }
+
+    fn air(game: &Game) -> f64 {
+        game.player(1).unwrap().trip.as_ref().unwrap().air
+    }
+
+    #[test]
+    fn an_empty_world_works_by_its_description_alone() {
+        let mut game = gray();
+        assert_eq!(of(game.player(1).unwrap().b.at).id, "gray");
+        assert_eq!(air(&game), 300.0);
+        walk(&mut game, 3040.0, 0.0, 10);
+        assert!(air(&game) <= 292.0 && air(&game) > 285.0);
+        // The well at 80 m gives back a minute, up to what the tanks hold.
+        walk(&mut game, 3079.0, 0.0, 10);
+        assert_eq!(air(&game), 300.0);
+        // Its one moment waits for its button, and is kept.
+        walk(&mut game, 3100.0, 3.0, 5);
+        assert!(!game.player(1).unwrap().knows("gray/stone"));
+        game.act_on(1, "stone");
+        assert!(game.player(1).unwrap().knows("gray/stone"));
+        // The view and its description are what the browser expects.
+        game.send_view(1);
+        let text = world_json(named("gray").unwrap()).unwrap();
+        game.written::<super::super::shapes::Realm>(text);
+        // Home again.
+        walk(&mut game, 3000.0, -4.0, 20);
+        game.pass_ring(1, "valley");
+        let player = game.player(1).unwrap();
+        assert!(player.trip.is_none() && of(player.b.at).id == "valley");
+    }
+
+    #[test]
+    fn there_is_a_mark_even_where_no_square_nearby_is_open() {
+        // Past the far edge of the ground, no square is near.
+        let land = named("gray").unwrap().site().unwrap().land();
+        let (near, far) = (land.home(pt(3500.0, 900.0), WARM), land.home(pt(3500.0, 1800.0), WARM));
+        assert!(near.is_finite() && far > near);
+    }
+
+    #[test]
+    fn the_mark_never_lies() {
+        let land = named("gray").unwrap().site().unwrap().land();
+        for (x, z) in [(3150.0, 0.0), (3100.0, 40.0), (2850.0, -60.0), (3050.0, 90.0)] {
+            // Off the trail at a walk is 3.4 meters a second.
+            let away = dist(pt(x, z), pt(3000.0, 0.0));
+            assert!(land.home(pt(x, z), WARM) >= away / 5.5, "{x} {z}");
+            assert!(land.home(pt(x, z), BARE) >= land.home(pt(x, z), WARM) - 0.01);
+        }
+        assert!(land.home(pt(3050.0, 90.0), BARE) > land.home(pt(3050.0, 90.0), WARM) * 1.2);
+        // Nothing in a pack helps with foul air.
+        assert_eq!(WARM.feels(Air::Foul), Air::Foul);
+    }
+
+    const BARE: Kit = Kit { canteen: false, coat: false };
+    const WARM: Kit = Kit { canteen: true, coat: true };
+
+    /// Every far world, with what it knows about its ground.
+    fn far_worlds() -> impl Iterator<Item = (&'static World, &'static Far, Site)> {
+        super::super::worlds::WORLDS.into_iter().filter_map(|world| Some((world, world.far?, world.site()?)))
+    }
+
+    #[test]
+    fn no_world_is_ever_worse_than_it_says() {
+        let rank = |air: Air| match air {
+            Air::Shut => 2,
+            Air::Clear | Air::Fair => 0,
+            _ => 1,
+        };
+        for (world, _, site) in far_worlds() {
+            let ground = world.ground;
+            for i in 0..1200 {
+                let share = |k: f64| (f64::from(i) * k).fract();
+                let at = pt(
+                    ground.west + share(0.618034) * (ground.east - ground.west),
+                    ground.north + share(0.754878) * (ground.south - ground.north),
+                );
+                let worst = site.air(at, None);
+                for hour in 0..40 {
+                    let now = site.air(at, Some(1.7e12 + world.year * f64::from(hour) / 40.0));
+                    assert!(rank(now) <= rank(worst), "{} at {at:?}: {now:?} and not {worst:?}", world.id);
+                    // A coat is no help if it was hot after all.
+                    assert!(matches!(now, Air::Fair | Air::Clear) || worst == Air::Shut || now == worst, "{} at {at:?}", world.id);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn nothing_out_there_is_taken_for_the_valley() {
+        use crate::game::worlds::valley::{cabin_zone, gate_refuge, in_water, is_finish, near_climb};
+        for (world, _, _) in far_worlds() {
+            let ground = world.ground;
+            for i in 0..4000 {
+                let share = |k: f64| (f64::from(i) * k).fract();
+                let at = pt(
+                    ground.west + share(0.618034) * (ground.east - ground.west),
+                    ground.north + share(0.754878) * (ground.south - ground.north),
+                );
+                let valley = is_finish(at) || gate_refuge(at) || cabin_zone(at).is_some() || near_climb(at) || in_water(at);
+                assert!(!valley, "{} at {at:?}", world.id);
+            }
+        }
+    }
+
+    #[test]
+    fn a_walk_out_there_is_no_part_of_a_crossing() {
+        let mut game = gray();
+        let before = game.player(1).unwrap().furthest;
+        game.player_mut(1).unwrap().role = Role::Snake;
+        walk(&mut game, 3050.0, 0.0, 5);
+        game.player_mut(1).unwrap().note_progress();
+        let player = game.player(1).unwrap();
+        assert!(player.furthest == before && player.crawled < 200.0 && !player.finished);
+    }
+
+    #[test]
+    fn there_is_a_way_home_from_everywhere_worth_going() {
+        for (world, far, site) in far_worlds() {
+            let land = site.land();
+            let rings = world.rings.iter().map(|ring| ring.at);
+            let spots = far.places.iter().map(|place| place.at).chain(far.sources.iter().copied()).chain(rings);
+            for at in spots.chain(far.glints.iter().map(|(_, at)| *at)).chain(far.dens.iter().map(|den| den.at)) {
+                assert!(world.holds(at), "{} at {at:?}", world.id);
+                assert!(land.home(at, BARE).is_finite(), "{}: no way home from {at:?}", world.id);
+            }
+            for den in far.dens {
+                assert!(!world.haven(den.at), "{}: a snake at the camp", world.id);
+            }
+            for (which, creature) in far.creatures.iter().enumerate() {
+                for hour in 0..200 {
+                    let at = site.creature(which, 1.7e12 + world.year * f64::from(hour) / 200.0);
+                    assert!(world.holds(at), "{}: {} left", world.id, creature.id);
+                }
+            }
+        }
+    }
+
+    /// Beside a ring with full tanks nobody is told to turn back, and from
+    /// there the camp is always in reach.
+    #[test]
+    fn a_ring_with_full_tanks_is_as_good_as_home() {
+        let mut nearer = 0;
+        for (world, far, site) in far_worlds().filter(|(_, far, _)| far.breathes) {
+            let land = site.land();
+            for ring in world.rings.iter().filter(|ring| dist(ring.at, far.camp) > 50.0) {
+                for kit in [BARE, WARM] {
+                    let (home, camp) = (land.home(ring.at, kit), land.camp(ring.at, kit));
+                    assert!(home >= 0.0 && home <= camp, "{}", world.id);
+                    if home < camp - 1.0 {
+                        nearer += 1;
+                        assert!(camp < super::super::land::ON_FROM_THERE + 10.0, "{}: {camp}", world.id);
+                    }
+                }
+            }
+        }
+        assert!(nearer >= 4, "{nearer}");
+        let mut game = gray();
+        let post = named("hither").unwrap().rings[1].at;
+        for (x, name) in [(post.x - 24.0, Some("The Post Office")), (18030.0, None)] {
+            let player = game.player_mut(1).unwrap();
+            player.b.at = pt(x, post.z);
+            assert_eq!(player.nearer_than_camp(player.b.at), name);
+            assert!(player.way_home(player.b.at) < 40.0, "{x}");
+        }
+    }
+
+    #[test]
+    fn the_cold_costs_air_and_a_coat_answers_it() {
+        let mut spent = Vec::new();
+        for pack in [Vec::new(), vec!["coat".to_string()]] {
+            let mut game = gray();
+            game.player_mut(1).unwrap().run.pack = pack;
+            walk(&mut game, 3000.0, 60.0, 1);
+            let before = air(&game);
+            walk(&mut game, 3010.0, 60.0, 30);
+            spent.push(before - air(&game));
+        }
+        assert!(spent[0] > 60.0 && spent[1] < 31.0, "{spent:?}");
+    }
+
+    #[test]
+    fn out_of_air_wakes_in_the_valley_with_the_best_and_the_rest_can_be_fetched() {
+        let mut game = gray();
+        for id in ["jay", "jay", "jay", "eagle"] {
+            let find = find_by(id).unwrap();
+            game.player_mut(1).unwrap().run.satchel.push(find);
+        }
+        walk(&mut game, 2900.0, 0.0, 1);
+        game.player_mut(1).unwrap().trip.as_mut().unwrap().air = 0.5;
+        walk(&mut game, 2900.0, 0.0, 1);
+        assert_eq!(of(game.player(1).unwrap().b.at).id, "valley");
+        assert_eq!(game.profile("aa").finds.get("eagle"), Some(&1.0));
+        assert_eq!(game.profile("aa").fallen.unwrap().finds.len(), 3);
+        game.player_mut(1).unwrap().b.at = RING;
+        game.pass_ring(1, "gray");
+        // With room for one more, the other two stay where they fell.
+        let room = game.player(1).unwrap().room();
+        game.player_mut(1).unwrap().run.satchel = vec![find_by("jay").unwrap(); room - 1];
+        walk(&mut game, 2900.0, 0.0, 5);
+        assert_eq!(game.player(1).unwrap().run.satchel.len(), room);
+        assert_eq!(game.profile("aa").fallen.unwrap().finds.len(), 2);
+        assert!(heard(&game, "The rest stays where it is"));
+        game.player_mut(1).unwrap().run.satchel.clear();
+        walk(&mut game, 2900.0, 0.0, 5);
+        assert_eq!(game.player(1).unwrap().run.satchel.len(), 2);
+        assert!(game.profile("aa").fallen.is_none());
+    }
+
+    fn heard(game: &Game, words: &str) -> bool {
+        game.outbox.iter().any(|effect| matches!(effect, crate::game::state::Effect::Send(1, text) if text.contains(words)))
+    }
+
+    #[test]
+    fn a_second_fall_loses_nothing_of_the_first_and_each_says_what_is_left() {
+        let mut game = gray();
+        let jay = find_by("jay").unwrap();
+        for (x, found, lies, says) in [
+            (2900.0, 0, 0, "as much air as you like.\""),
+            (2900.0, 1, 0, "What you found came home with you, and is safe.\""),
+            (2900.0, 2, 1, "The better of your 2 finds is safe. The other waits where you fell.\""),
+            (2900.0, 4, 4, "The best of your 4 finds is safe. The other 3 wait where you fell. So does what was left there before.\""),
+            (2880.0, 0, 4, "as much air as you like.\""),
+            (2880.0, 5, 7, "The best 2 of your 5 finds are safe. The other 3 wait where you fell. So does what was left there before.\""),
+        ] {
+            game.player_mut(1).unwrap().b.at = RING;
+            game.pass_ring(1, "gray");
+            let player = game.player_mut(1).unwrap();
+            player.run.satchel = vec![jay; found];
+            player.b.at = pt(x, 0.0);
+            player.trip.as_mut().unwrap().air = 0.0;
+            game.outbox.clear();
+            game.faint(1);
+            assert!(heard(&game, says), "{found} at {x}");
+            assert_eq!(game.profile("aa").fallen.map_or(0, |fallen| fallen.finds.len()), lies, "{found} at {x}");
+        }
+        assert_eq!(game.profile("aa").fallen.unwrap().x, 2880.0);
+        // What was gathered for the pot does not go without a word either.
+        let player = game.player_mut(1).unwrap();
+        player.run.bundle.push("kite-thread");
+        assert!(game.fall(1, pt(2880.0, 0.0), "you").contains("gathered for the pot is lost"));
+    }
+
+    #[test]
+    fn a_dropped_connection_stops_the_air_and_ten_minutes_later_brings_you_home() {
+        for (away, world) in [(5.0, "gray"), (11.0, "valley")] {
+            let mut game = gray();
+            walk(&mut game, 2920.0, 0.0, 30);
+            let eagle = find_by("eagle").unwrap();
+            game.player_mut(1).unwrap().run.satchel.push(eagle);
+            let before = air(&game);
+            game.leave(1);
+            game.now += away * 60_000.0;
+            join(&mut game);
+            assert_eq!(of(game.player(1).unwrap().b.at).id, world);
+            if world == "gray" {
+                assert_eq!(air(&game), before);
+                assert_eq!(game.player(1).unwrap().run.satchel.len(), 1);
+            } else {
+                assert_eq!(game.profile("aa").finds.get("eagle"), Some(&1.0));
+            }
+        }
+    }
+
+    #[test]
+    fn a_ring_stays_shut_without_its_tonic_or_with_the_setting_off() {
+        let mut game = gray();
+        game.pass_ring(1, "valley");
+        game.player_mut(1).unwrap().b.at = RING;
+        game.pass_ring(1, "vesper");
+        assert_eq!(of(game.player(1).unwrap().b.at).id, "valley");
+        game.rings_open = false;
+        game.pass_ring(1, "gray");
+        assert_eq!(of(game.player(1).unwrap().b.at).id, "valley");
+    }
+
+    #[test]
+    fn a_far_snake_waits_in_its_den_and_never_bites_in_camp() {
+        let mut game = gray();
+        let player = game.player(1).unwrap();
+        assert!(player.protected(game.now + 60_000.0));
+        assert_eq!(game.snake_sites(player).count(), 1);
+        game.player_mut(1).unwrap().safe_until = 0.0;
+        walk(&mut game, 3058.0, 10.0, 20);
+        game.check_ambush(1);
+        assert_eq!(game.wild.len(), 1);
+        for _ in 0..40 {
+            game.now += 100.0;
+            game.check_ambush(1);
+        }
+        assert!(game.player(1).unwrap().foot.bites > 0);
+        // It goes back once nobody is near.
+        walk(&mut game, 2900.0, 0.0, 5);
+        game.settle_dens();
+        assert!(game.wild.is_empty());
+    }
+
+    #[test]
+    fn a_player_who_is_a_snake_bites_out_there_as_at_home() {
+        let mut game = gray();
+        let data = json::from_str("{\"role\":\"snake\",\"start\":1,\"snakeId\":\"local\"}").unwrap();
+        game.join(2, "bb", &data, Known::default());
+        let say = |game: &mut Game, text: &str| {
+            // A strike that misses is not soon ready again.
+            game.now += 20_000.0;
+            game.message(2, &json::from_str(text).unwrap());
+        };
+        for (x, bites) in [(3002.0, 0.0), (3040.0, 1.0)] {
+            for (key, west) in [(1, 0.0), (2, 0.8)] {
+                let player = game.player_mut(key).unwrap();
+                player.b.at = pt(x - west, 2.0);
+                player.b.face = pt(1.0, 0.0);
+                player.safe_until = 0.0;
+                player.spawn_until = 0.0;
+            }
+            // In camp nothing bites, and that holds for players too.
+            say(&mut game, "{\"type\":\"strike\",\"dx\":1,\"dz\":0}");
+            assert_eq!(f64::from(game.player(1).unwrap().foot.bites), bites);
+            assert_eq!(game.player(2).unwrap().score, 50.0 * bites);
+        }
+    }
+
+    #[test]
+    fn a_tonic_takes_everything_it_needs_and_is_brewed_once() {
+        let mut game = gray();
+        game.pass_ring(1, "valley");
+        let stove = crate::game::worlds::valley::CABINS[0];
+        game.player_mut(1).unwrap().b.at = pt(stove.x + 0.4, stove.z + 0.3);
+        game.player_mut(1).unwrap().run.bundle = vec!["foxfire", "crystal", "valley-venom"];
+        game.brew(1, "tonic");
+        assert!(game.profile("aa").tonics.is_empty());
+        // A moonflower in the collection does as well as a fresh one.
+        let mut profile = game.profile("aa");
+        profile.finds.insert("moonflower".to_owned(), 1.0);
+        game.keep_profile("aa", &profile);
+        game.brew(1, "tonic");
+        assert_eq!(game.profile("aa").tonics, ["dusk"]);
+        let xp = game.profile("aa").xp;
+        game.brew(1, "tonic");
+        assert_eq!(game.profile("aa").xp, xp);
+    }
+}

@@ -25,6 +25,7 @@ use crate::game::state::{Claim, Effect, Game, Key, Score};
 use crate::game::store::{write_batch, Store};
 use crate::game::trail::Known;
 use crate::game::util::Rng;
+use crate::game::worlds::{survey, WORLDS};
 
 /// Sockets one account may hold open.
 const SOCKETS_PER_ACCOUNT: usize = 8;
@@ -39,6 +40,10 @@ const FRAME: Duration = Duration::from_millis(50);
 const GUEST_SECONDS: u64 = 400 * 24 * 60 * 60;
 /// The same for an account with a passkey, which can sign in again.
 const SAVED_SECONDS: u64 = 30 * 24 * 60 * 60;
+/// What a socket closes with when the server stops, so that the page comes
+/// back by itself, and how long that may take to say.
+const RESTART: u16 = 1012;
+const GOODBYE: Duration = Duration::from_millis(300);
 /// Account versions remembered at once.
 const MOST_VERSIONS: usize = 100_000;
 
@@ -148,8 +153,9 @@ pub struct World {
     pub api: Remote,
     game: Mutex<Game>,
     sockets: Mutex<Dict<Key, Arc<Outgoing>>>,
-    /// Held while writing, so an older record never lands on a newer one.
-    disk: Mutex<()>,
+    /// Held while writing, so an older record never lands on a newer one. True
+    /// once the trail has closed: nothing that happens after that is saved.
+    disk: Mutex<bool>,
     errands: Watched<VecDeque<Errand>>,
 }
 
@@ -167,7 +173,18 @@ impl World {
         game.coalesce = true;
         game.legends = true;
         game.luck = Rng::system();
+        game.rings_open = config.worlds;
         game.load_board();
+        game.load_parcels();
+        game.load_signatures();
+        game.load_lasting();
+        game.load_firsts();
+        game.load_longest();
+        game.load_found();
+        game.load_paused();
+        if let Some((world, phase)) = &config.at {
+            game.set_clock(world, *phase);
+        }
         Ok(Arc::new(World {
             sessions,
             passkeys,
@@ -175,7 +192,7 @@ impl World {
             api: Remote::new(&config.api_url, &config.api_key),
             game: Mutex::new(game),
             sockets: Mutex::new(Dict::new()),
-            disk: Mutex::new(()),
+            disk: Mutex::new(false),
             errands: Watched::new(VecDeque::new()),
             config,
         }))
@@ -186,6 +203,10 @@ impl World {
         world.save().map_err(|error| format!("DATA_DIR: {error}"))?;
         let clock = world.clone();
         spawn(move || clock.keep_time());
+        // Each on its own, so that it is all done sooner.
+        for place in WORLDS {
+            spawn(move || survey(place));
+        }
         let disk = world.clone();
         spawn(move || disk.keep_saving());
         if world.api.is_set() {
@@ -200,7 +221,7 @@ impl World {
     /// Run `act` on the trail as of now, and send whatever it says to.
     pub fn with<T>(&self, act: impl FnOnce(&mut Game) -> T) -> T {
         let mut game = self.game.lock();
-        game.now = now_ms();
+        game.now = now_ms() + game.ahead;
         let out = act(&mut game);
         let effects = std::mem::take(&mut game.outbox);
         let scores = std::mem::take(&mut game.new_scores);
@@ -240,8 +261,29 @@ impl World {
 
     /// Write every change to disk now.
     pub fn save(&self) -> std::io::Result<()> {
-        let _turn = self.disk.lock();
-        let batch = self.with(|game| game.store.take_changes());
+        let closed = self.disk.lock();
+        if *closed { Ok(()) } else { self.write() }
+    }
+
+    /// Save the trail for the last time, with everybody who is on it, and tell
+    /// them. Whoever leaves after this left because the server did.
+    pub fn close(&self) -> std::io::Result<()> {
+        let mut closed = self.disk.lock();
+        let written = self.write();
+        *closed = true;
+        drop(closed);
+        for socket in self.sockets.lock().values() {
+            socket.push(|unsent| unsent.close = Some((RESTART, "the trail stops for a moment")));
+        }
+        pause(GOODBYE);
+        written
+    }
+
+    fn write(&self) -> std::io::Result<()> {
+        let batch = self.with(|game| {
+            game.pause_everybody();
+            game.store.take_changes()
+        });
         let written = write_batch(&self.config.data_dir, &batch);
         if written.is_err() {
             self.with(|game| game.store.retry(&batch));
@@ -333,6 +375,8 @@ impl World {
             if let Some(why) = barred {
                 self.with(|game| game.refuse(key, why));
             } else if self.with(|game| game.player(key).is_none()) {
+                // Just after a start, they wait for it here, and hold up nobody.
+                WORLDS.into_iter().for_each(survey);
                 let known = self.look_up(account, data);
                 self.with(|game| game.join(key, account, data, known));
             }
@@ -374,6 +418,15 @@ impl World {
             .filter(|snake: &Value| str_in(snake, "owner").eq_ignore_ascii_case(account))
     }
 
+    /// The record of the snake `id`, from wherever this trail keeps them.
+    pub fn record_of(&self, account: &str, id: &str) -> Option<Value> {
+        if self.config.practice {
+            let mine = self.with(|game| game.practice_snakes(account));
+            return mine.into_iter().find(|snake| snake.id == id).map(|snake| snake.record);
+        }
+        self.owned_snake(account, id)
+    }
+
     /// What the API knows about a joining player.
     fn look_up(&self, account: &str, data: &Value) -> Known {
         let mut known = Known::default();
@@ -399,6 +452,7 @@ impl World {
     // ---- Threads ----
 
     fn keep_time(&self) {
+        WORLDS.into_iter().for_each(survey);
         let mut next = Moment::now();
         let mut frame = 0u32;
         loop {

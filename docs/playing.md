@@ -14,9 +14,11 @@ On rattletrail.com you make a passkey before you enter the trail for the first t
 
 ## Your first hike
 
+The first time, the screen begins with almost nothing on it: where to go, how to walk, and the menu. Each other line and button comes when it first means something, and the great events wait until you have brought your first find home. **Show every button**, in the menu, brings all of it at once.
+
 Practice records go in `server/data`. Enter a trail name and select **Continue**. Your hiker, snakes and cumulative score across both roles are saved for that browser on this machine. A second browser profile joins the same game as another player.
 
-Choose a western trailhead and reach any gold gate on the east side. Use **M** for the map, **WASD** to move, drag to look and scroll to zoom. Hold **Shift** while moving on dry ground to sprint for up to 12 seconds. Release early to recharge while walking, or empty the meter and wait 8 seconds for a full recovery. **C** crouches, **Space** jumps and **E** climbs. In Eyes view A and D turn. In High view click a destination to walk there. Press **Esc** for controls. **Leave game** opens a confirmation. Entry positions rotate within your chosen trailhead. You are hidden and immune for eight seconds. The eastern gate approach protects you while you cross to save. Listen for rattles and give coiled snakes room. One bite occasionally throws off your stride. A second bite brings stronger, more frequent changes of direction. Stop or correct your line as the hiker catches their balance. Three bites end the run. NPC ambushes are separate from the player count used for scoring.
+Choose a western trailhead and reach any gold gate on the east side. Use **M** for the map, **WASD** to move, drag to look and scroll to zoom. Walk straight at a post, a trunk, or a boulder, and you go round it. Hold **Shift** while moving on dry ground to sprint for up to 12 seconds. Release early to recharge while walking, or empty the meter and wait 8 seconds for a full recovery. **C** crouches, **Space** jumps and **E** climbs. In Eyes view A and D turn. In High view click a destination to walk there. Press **Esc** for controls. **Leave game** opens a confirmation. Entry positions rotate within your chosen trailhead. You are hidden and immune for eight seconds. The eastern gate approach protects you while you cross to save. Listen for rattles and give coiled snakes room. One bite occasionally throws off your stride. A second bite brings stronger, more frequent changes of direction. Stop or correct your line as the hiker catches their balance. Three bites end the run. NPC ambushes are separate from the player count used for scoring.
 
 ## Play on a phone
 
@@ -26,7 +28,7 @@ Press the round control and you go the way you press, in any direction. Slide to
 
 ## Talk to other hikers
 
-Press **V** or **Say** and choose a phrase, by its number or with a click. It shows over your head for 5 seconds to every hiker who can see you. You are hidden for your first eight seconds on the trail, so the button waits until then. Snakes do not hear it. The first ten have a number. There are 26 phrases and no way to type your own, and you can say one every 3 seconds.
+Press **V** or **Say** and choose a phrase, by its number or with a click. It shows over your head for 5 seconds to every hiker who can see you. You are hidden for your first eight seconds on the trail, so the button waits until then. Snakes do not hear it. The first ten have a number. There are 27, one of them a tip of the hat, and no way to type your own, and you can say one every 3 seconds.
 
 ## Fishing, cabins, and snake ambushes
 
@@ -40,7 +42,7 @@ As a juvenile or adult snake, swim close to a bobber and press **F** to latch on
 
 ## Trail bag and walking stick
 
-Press **I** or select **Bag** to inspect supplies. Select a tool to equip it or select the equipped tool to stow it. The bag stays live. The walking stick starts in hand. Fishing and crafting use the right tools automatically. The pickaxe and torch stay stowed after you leave a mine.
+Press **I** or select **Bag** to inspect supplies. Select a tool to equip it or select the equipped tool to stow it. It also names everything you have found and not yet brought to safety. The bag stays live. The walking stick starts in hand. Fishing and crafting use the right tools automatically. The pickaxe and torch stay stowed after you leave a mine.
 
 With the walking stick equipped, press **Q** within two meters of a coiled snake. A snake that waits for one second at the edge of a refuge can also be lifted from the safe side. Carry it to the cup by a cabin stove and press **Q**. This fictional dose heals one bite, or stays ready at the cup until you need it. You get one dose per crossing. Elsewhere **Q** releases the snake. A held snake has one **Space** attempt every ten seconds when the fangs flash. An early press spends that attempt. The snake escapes after 34 seconds.
 
@@ -80,7 +82,7 @@ Open **Field guide** at camp or **M** on a hike to see the six local diamondback
 
 At camp, select **Rattlesnake**, choose a snake you own and open **History**. The animal keeps its original ID, hatch date, credited bites, stops, hunts, bonds, best leaderboard place, milestone marks and dated swap history. Its title reflects whether it has mostly ambushed, hunted or bonded. The shared practice adult has no personal record. Older local snakes start with their original hatch date and zero verified events. Prior play cannot be reconstructed from saved totals.
 
-**Leaderboard → Individuals** ranks the top 20 animals by total credited actions. Open a name to inspect its history. A stop is a failed crossing by a player the snake received credit for biting. It can be a shared assist. Practice targets, self-bites and actions beyond the normal scoring limits earn no combat credit. Each completed bond counts once, including a second animal with a pattern you already know. Ties share a place. The current owner's identity is private. Role bonuses and trading never add to an animal's rank.
+**Old records → Individuals** ranks the top 20 animals by total credited actions. Open a name to inspect its history. A stop is a failed crossing by a player the snake received credit for biting. It can be a shared assist. Practice targets, self-bites and actions beyond the normal scoring limits earn no combat credit. Each completed bond counts once, including a second animal with a pattern you already know. Ties share a place. The current owner's identity is private. Role bonuses and trading never add to an animal's rank.
 
 To try a local swap, use two separate browser profiles. Both need an owned snake at camp.
 
@@ -94,9 +96,11 @@ Your personal scores, field guide discoveries, clues, amethyst ability and eligi
 
 This feature uses local storage and simulated one-for-one swaps. Live support requires the private Rattle API to store history by newborn ID and to move the snake between accounts. Personal totals must stay separate.
 
-## Leaderboards and habitat clues
+## Ranks, old records and habitat clues
 
-Choose **Leaderboard** at camp or press **Esc** on the trail. **This run** compares active runs on the shared trail. **Hikers**, **Snakes** and **Overall** show all-time banked scores on this local server. The live game has **Hikers** and **Snakes**, with your own points for each. Each view shows the top 20 positive scores. Your entry is marked **You**. Older crossing totals enter the rankings the next time you bank points.
+The **Ranks** page of the journal is the one board that counts: experience, as a hiker and as a snake, this week and for all time. The scores from before are kept under **Old records**.
+
+Choose **Old records** at camp or press **Esc** on the trail. **This run** compares active runs on the shared trail. **Hikers**, **Snakes** and **Overall** show all-time banked scores on this local server. The live game has **Hikers** and **Snakes**, with your own points for each. Each view shows the top 20 positive scores. Your entry is marked **You**. Older crossing totals enter the rankings the next time you bank points.
 
 Hikers bank at an east gate. A snake banks 50 for biting another player, plus 25 if that hiker subsequently fails the same run. Each pair of players can score one such encounter per ten minutes. A hunt pays 10, up to three per ten minutes. Rowan, the river practice shortcut and bites on your own hiker pay nothing.
 
@@ -140,16 +144,20 @@ On the live trail, a claim needs an active player. Hikers need a discovered snak
 
 ## Finds, companions and great events
 
-A glint is a find lying on the trail, floating above a glowing ring. More appear a little way ahead as you reach ground you have not walked in this run, and only you see yours. The ring goes from cream through green, blue and purple to gold, the rarest. Walk over one to put it in your satchel, then bank it: at a cabin or gate as a hiker, or by hiding as a snake. The longer you go without banking, the higher your **nerve** and the more it is worth. Three bites and most of it is gone.
+A glint is a find lying on the trail, floating above a glowing ring. More appear a little way ahead as you reach ground you have not walked in this run, and only you see yours. The ring goes from cream through green, blue and purple to gold, the rarest. Walk over one to put it in your pack, then bank it: at a cabin or gate as a hiker, or by hiding as a snake. The longer you go without banking, the higher your **nerve** and the more it is worth. Three bites and most of it is gone.
 
 - Complete a collection to win a companion that walks with you.
-- Ranks teach craft. Amber buys trails of light and charms from the camp trader. Amber is only ever earned by playing.
-- Contracts change every day and every week.
-- Every few minutes something happens to everybody: a starfall, a ghost stag, an amber rush, or the giant rattler Old Thunder. Follow the arrow at the top of the screen.
-- Stay within 9 meters of the **Ghost Stag** for 40 seconds, all at once or in parts. It walks only while somebody is near. It pays a little every 10 seconds, then gives you a tuft of spirit fur, or about one time in eleven its legendary antler.
-- Night falls every 24 minutes. Some things are found only then.
+- Ranks teach craft. Amber buys trails of light and charms. Amber is only ever earned by playing.
+- Requests change every day and every week. Each says who is asking, and why. A request belongs to its world: only what you do there counts, and only that world's are shown while you are there. At home the journal has them all.
+- The journal has a next step on its first page, and keeps what you have noticed: the valley has a story, and some secrets.
+- Your pack has eight slots. Charms, medicines, and what you find share them. If it is full, a find stays on the trail, but whatever somebody gives you or you win goes home by itself. Stand at a cabin stove and press **K** to cook two common finds into a medicine. It uses what you have banked, and takes whatever you have most of. Or leave a medicine on the trail for somebody else.
+- Every few minutes something happens to everybody in a world. In the valley it is a starfall, a ghost stag, an amber rush, or the giant rattler Old Thunder, and each far world has its own. Follow the arrow at the top of the screen.
+- Go up to the **Ghost Stag** slowly, and walk beside it for 40 seconds, all at once or in parts, within 9 meters. It waits for whoever comes, and walks no faster than they do. Whoever runs at it startles it: it trots ahead, and stops to look back. It pays a little every 10 seconds, then gives you a tuft of spirit fur, or about one time in eleven its legendary antler.
+- Night falls every 29 minutes. Some things are found only then.
 
-Press **J** for the camp journal. **How to play**, at camp and in the menu, explains the game, and tips appear once each as you play. The rules are in [the plan](plans/rattle-trail.md#finds-nerve-and-ranks).
+Point at something, tap it, or face it for a moment, and its name appears with one line about it. A place has a name once you have been there.
+
+Press **J** for the journal. The arrows turn its pages, and 1 to 9 open its sections. **How to play**, at camp and in the menu, explains the game, and tips appear once each as you play. The rules are in [the plan](plans/rattle-trail.md#finds-nerve-and-ranks).
 
 ## Your snakes, and changing form
 
@@ -161,7 +169,7 @@ Once you own a snake, press **X** or **Become a snake** on the trail, choose one
 
 - You cannot change with a snake after you, just after a bite, in the middle of an action, or at a gate or cabin, where snakes are not allowed.
 - After a change, wait 8 seconds for the next. A new snake cannot bite for its first 3 seconds.
-- Each form keeps its own points, satchel and nerve, and your bites wait for the hiker.
+- Each form keeps its own points, finds and nerve, and your bites wait for the hiker.
 - Ground covered as a snake does not count toward a crossing's points, and a crossing made mostly as a snake is not a clean one.
 
 ## What you can see of a snake
@@ -186,4 +194,4 @@ Each finished or failed run stores one score. All-time totals add those scores.
 
 Hiker finish scores scale with the average number of live snakes during that hike. A clean crossing pays the most. Find and claim points stay flat. Snakes score for bites, blocked clean crossings, and hunts.
 
-Leaderboards: this run, all-time hiker, all-time snake, and all-time overall.
+The board on the journal's **Ranks** page counts experience, this week and for all time. The old boards (this run, hikers, snakes, and overall) are kept under **Old records**.

@@ -1,6 +1,6 @@
 # The universe
 
-Status: a proposal. Nothing here is built, and names can change.
+Status: a first draft is built, for servers that run with `WORLDS=on`. [The far worlds](../architecture/worlds.md) says how it works, and [the finish line](finish-line.md) says what is left.
 
 These are the rules every world follows. The first world is [Vesper](vesper.md). Secrets are not on these pages, but they are [in this repository](code-secrets.md), for anyone who looks.
 
@@ -57,7 +57,32 @@ Before you go, you pack. This is the heart of every trip.
 - **Each world needs a different kit.** The Outfitter by the ring shows what the last hikers packed, and how they got on.
 - **Tonics take no space.** They hang from your belt.
 - **Pack in one tap.** The game remembers your last kit for each world.
-- **Your first trip comes already packed.** You choose for yourself from the second trip on.
+- **Your first trip comes already packed.** You choose for yourself from the second trip on. Whatever you had already chosen stays in, and so do your medicines. What you only brought home stays behind.
+- **The Outfitter has a stall by the ring.** The four newest kits for a world stand on the board, each with how long that hiker was away, and how it went. **The Outfitter never says whose they are,** except that one of them was yours. One tap packs the same, or as much of it as you own. The Outfitter is always "they".
+
+### What each item does
+
+These rules are the same on every world. The numbers are in [`kit.rt`](../../server/src/game/kit.rt), [`rope.rt`](../../server/src/game/rope.rt), and [`outdoors.rt`](../../server/src/game/outdoors.rt).
+
+- **Everybody sees everybody's kit.** The hose runs from the mask to the tanks. The coat goes on where it is cold, and is rolled up under the pack where it is not. A jar shows what glows in it.
+- **The mask takes no slot,** and comes off where the air is free. The medicine case comes with the first medicine and leaves with the last one, so nobody has to think about it.
+- **A tank that you leave for somebody is gone** from your back, your pack, and your gauge. You can put your own back on. There is always a spare at camp to make up your two, but an extra one stays where you left it.
+- **The sunshade** keeps the sun and a flare off you, and off a friend within two meters. It is a sail too: you walk a little faster with the wind, and a little slower against it. Wind and your own speed pull on it together. Run against a gust and it shakes for a second and a half, and then it goes. Crouch, and you can hold on in much more. It lands somewhere you can walk to. A friend can pick it up. If you are close, it is yours again at once. If not, they tie it across their own pack, and you have it back when you meet. Somebody who lost their own may use it.
+- **The lamp** lights about ten meters, and takes the edge off the cold for everybody close to it: you still use more air there, but less. Whatever is shy of light goes dark within nine meters, and dares again a while after the lamp has gone. A lamp also spoils your own eyes for the far dark, so on Umbra there are times to put it out. Without one, the dark is dark.
+- **The rope** goes up or down a ledge. The rock shows where: an iron stake with a rag that flies in the wind, an old ring, and a strip that boots have worn pale. You can start from any side, and walk round to it. Whoever carries the rope throws it once, and anybody may climb it. While it hangs, it is on nobody's back, and it keeps its own color until the last one is off. Somebody at the top can pull, and every good pull takes more than a third off what is left of the climb. A rope goes one way at a time, and two people on it keep a little apart. At the end of it, everybody has a place of their own to stand. With a sunshade you can step off anywhere, and float down as far as the wind takes you. You may always slide down, and a rope in a hole stays until everybody is out. The way home counts the climb.
+- **The sample jar** holds one thing that lives or glows. Without a jar it fades in your hand, where everybody near sees it go out, and stays where it was. Whoever still needs one of these for the pot hears it when they come within 60 meters, and hears what it waits for when they stand there. In the valley, foxfire glows in every cave, and a moonflower opens for whoever walks forty meters or so in the dark: the pot never asks for luck. A lamp puts the foxfire out, and the flower shuts when somebody runs at it, as the journal says. There is a spare by every cabin stove and in every camp, so nobody has to go home for one. If your pack is full, you can leave something by the jars to make room.
+- **Nicer versions change how a thing looks, and never what it does.** Each item has at least one for amber, and most have one that somebody left out there. A lighthouse lamp shines farther to look at, and warms no more than any other.
+
+**Every far world has one ledge** that no hands can climb, with something on it that nothing else gives. It is never on the way to anything you need. You can see each of them from a trail. The first time that you do, you are told, and it is on your map from then on.
+
+| World | The ledge | How high | What lies there |
+|---|---|---|---|
+| Vesper | A red rock in the evening light | 6 m up | A sunshade sewn from a sail leaf |
+| Plume | The root of a tree that fell long ago | 6 m up | A rope braided from kite thread |
+| Thaw | A crack in the blue ice | 7 m down | A mask that was mended eleven times |
+| Umbra | A shelf of six-sided stone, where it is quiet | 6 m up | A fiddle case, for a very small fiddle |
+| Hither | A hole in the old seabed, with dry coral | 6 m down | A diver's copper bottles |
+| Yon | One long step, for longer legs | 6 m up | A jar with the lid at the bottom |
 
 ## Air
 
@@ -73,8 +98,8 @@ Before you go, you pack. This is the heart of every trip.
 **You can make it last.** This is what a good explorer learns:
 
 - **Every world has a natural source of air**, and finding it is the first skill you learn there.
-- **Share.** Stand together and pass the hose. It takes from one and gives to the other, and it is the kindest thing one player can do for another.
-- **Cache a tank.** Leave one on the trail for the way back. Other people can find it. Most will leave it.
+- **Share.** Stand together and pass the hose. It takes from one and gives to the other, and it is the kindest thing one player can do for another. It stops by itself while the giver can still walk home, with 15 seconds to spare.
+- **Cache a tank.** Leave one on the trail for the way back. Other people can find it. Most will leave it. Only somebody with room for half of it can take it, and one player can have eight things lying about at once. Whoever left it is thanked when it is taken, or when they next come back.
 - **Base Camp is free.** The air close to the ring always fills your tank.
 
 **If it runs out,** nobody dies. The edges go dark, the mask pulls its cord, and you wake up in the valley on your back beside the ring. You keep the best few of your finds, by the same rule as three bites. **The rest stay in your pack where you fell**, and are still there on your next trip, if you can reach them.
@@ -86,6 +111,8 @@ Air is the only clock. Water and warmth change how fast it runs:
 - **Too hot with no water, or too cold with no warmth, and you use air twice as fast.**
 - **Only one shows at a time**, and only where it matters. In a mild place you see neither.
 - **The world itself can help:** shade, springs, hot stones, warm animals, and other hikers.
+- **Shade is where you see the shadow lie.** A low sun throws a long one, so behind a sail tree there is shade a long way off, and none under the leaf. That is true for trees, rocks, ledges and creatures, in every world with a sun.
+- **Two hikers within two meters warm each other,** coat or no coat, and even if both are cold. The screen says how near.
 
 **On a first trip there is only air, and the way home.** Heat and cold wait until later trips, and arrive one at a time. A new player only has to learn one gauge, showing two things.
 

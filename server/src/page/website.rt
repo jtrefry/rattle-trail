@@ -1,0 +1,446 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+//! How the pages of the website look: a picture from the game, and under it a
+//! sheet of the field journal. They work without a script, and have none.
+//! `website.rt` decides what may be on them, and `public/journal.css` is their
+//! style.
+
+use web::Html;
+
+use crate::game::book::{Being, Pages};
+
+/// What every page needs to know of the website.
+pub struct Site<'a> {
+    /// Where the website is, such as `https://rattletrail.com`.
+    pub origin: &'a str,
+    /// The address of the style sheet.
+    pub style: &'a str,
+}
+
+/// A picture, a name, and one line, that lead to a page.
+pub struct Card {
+    pub path: String,
+    /// The name of its picture, or nothing until somebody has taken it.
+    pub picture: String,
+    /// It is a painting, and not from the game.
+    pub painted: bool,
+    /// Why there is no picture.
+    pub excuse: &'static str,
+    pub name: &'static str,
+    pub line: &'static str,
+}
+
+pub struct Fact {
+    pub what: &'static str,
+    pub is: String,
+}
+
+pub struct Front {
+    pub worlds: Vec<Card>,
+    /// Somebody could still find another one.
+    pub more: bool,
+}
+
+pub struct WorldPage {
+    pub card: Card,
+    pub pages: &'static Pages,
+    pub home: bool,
+    /// What its clock says just now.
+    pub hour: &'static str,
+    pub facts: Vec<Fact>,
+    pub lives: Vec<Card>,
+    /// How many more live there, and how many places nobody has stood in.
+    pub unmet: usize,
+    pub unseen: usize,
+    pub places: Vec<(&'static str, &'static str)>,
+    pub others: Vec<Card>,
+}
+
+pub struct LifePage {
+    pub card: Card,
+    pub world: Card,
+    pub home: bool,
+    pub kind: Being,
+    /// It is "it", and everybody else is "they".
+    pub one: bool,
+    pub seen: &'static str,
+    pub watched: Option<&'static str>,
+    pub wobble: &'static str,
+    /// There is a third thing to know, which has to be seen in person.
+    pub third: bool,
+    pub met_by: String,
+    pub understood_by: f64,
+    pub ties: Vec<Tie>,
+    pub others: Vec<Card>,
+}
+
+/// A sentence about two who live near each other, with a link in it.
+pub struct Tie {
+    pub before: String,
+    /// The path and the name, unless nobody has met them.
+    pub who: Option<(String, String)>,
+    pub after: String,
+}
+
+/// The two sizes that `tools/pictures` makes of each picture.
+const WIDE: (&str, &str) = ("1600", "900");
+const PRINT: (&str, &str) = ("960", "720");
+
+/// What is in the picture, for whoever does not see it.
+fn says(card: &Card) -> String {
+    if card.painted { format!("{}, painted in the field journal", card.name) } else { format!("{}, in the game", card.name) }
+}
+
+fn picture(page: &mut Html, card: &Card, wide: bool, sizes: &str, first: bool) {
+    if card.picture.is_empty() {
+        return;
+    }
+    let (width, height) = if wide { WIDE } else { PRINT };
+    let small = if wide { "800" } else { "480" };
+    let full = format!("/journal/pictures/{}.webp", card.picture);
+    let set = format!("/journal/pictures/{}-small.webp {small}w, {full} {width}w", card.picture);
+    let alt = says(card);
+    page.void(
+        "img",
+        &[
+            ("src", &full),
+            ("srcset", &set),
+            ("sizes", sizes),
+            ("width", width),
+            ("height", height),
+            ("alt", &alt),
+            if first { ("fetchpriority", "high") } else { ("loading", "lazy") },
+        ],
+    );
+}
+
+struct Meta<'a> {
+    title: &'a str,
+    about: &'a str,
+    /// Its own address, and the picture that goes along when somebody shares it.
+    path: &'a str,
+    picture: Option<(&'a Card, bool)>,
+}
+
+/// A whole page, with what a search engine and a friend's phone read first.
+fn sheet(site: &Site, meta: &Meta, class: &str, body: impl FnOnce(&mut Html)) -> Html {
+    let mut page = Html::with_capacity(16_000);
+    page.doctype().element("html", &[("lang", "en")], |html| {
+        html.element("head", &[], |head| {
+            head.void("meta", &[("charset", "utf-8")]);
+            head.void("meta", &[("name", "viewport"), ("content", "width=device-width, initial-scale=1")]);
+            head.void("meta", &[("name", "theme-color"), ("content", "#0d211f")]);
+            head.element_text("title", &[], meta.title);
+            head.void("meta", &[("name", "description"), ("content", meta.about)]);
+            let address = format!("{}{}", site.origin, meta.path);
+            head.void("link", &[("rel", "canonical"), ("href", &address)]);
+            let mut shared = |property: &str, content: &str| {
+                head.void("meta", &[("property", property), ("content", content)]);
+            };
+            shared("og:site_name", "Rattle Trail");
+            shared("og:type", "article");
+            shared("og:title", meta.title);
+            shared("og:description", meta.about);
+            shared("og:url", &address);
+            if let Some((card, wide)) = meta.picture.filter(|(card, _)| !card.picture.is_empty()) {
+                let (width, height) = if wide { WIDE } else { PRINT };
+                shared("og:image", &format!("{}/journal/pictures/{}.webp", site.origin, card.picture));
+                shared("og:image:type", "image/webp");
+                shared("og:image:width", width);
+                shared("og:image:height", height);
+                shared("og:image:alt", &says(card));
+            }
+            head.void("meta", &[("name", "twitter:card"), ("content", "summary_large_image")]);
+            head.void("link", &[("rel", "stylesheet"), ("href", site.style)]);
+            head.append(&Html::trusted("<link rel=\"icon\" href=\"data:,\">"));
+        });
+        html.element("body", &[("class", class)], |body_part| {
+            body_part.element("header", &[], |header| {
+                header.element_text("a", &[("class", "trail"), ("href", "/")], "Rattle Trail");
+                header.element("nav", &[("aria-label", "Website")], |nav| {
+                    nav.element_text("a", &[("href", "/journal")], "Field journal");
+                    nav.element_text("a", &[("class", "play"), ("href", "/")], "Play");
+                });
+            });
+            body_part.element("main", &[], body);
+            body_part.element("footer", &[], |footer| {
+                footer.element("p", &[], |p| {
+                    p.text("Rattle Trail is a free game about hikers and rattlesnakes. It runs in your browser. ");
+                    p.element_text("a", &[("href", "/")], "Go for a walk");
+                });
+            });
+        });
+    });
+    page
+}
+
+/// A note in the margin, by a snake.
+fn wobble(page: &mut Html, words: &str) {
+    if !words.is_empty() {
+        page.element("p", &[("class", "wobble")], |p| {
+            p.element_text("span", &[("class", "aloud")], "A snake wrote: ");
+            p.text(words);
+        });
+    }
+}
+
+fn section(page: &mut Html, class: &str, title: &str, body: impl FnOnce(&mut Html)) {
+    page.element("section", &[("class", class)], |part| {
+        part.element_text("h2", &[], title);
+        body(part);
+    });
+}
+
+/// Cards as pictures that somebody has stuck in.
+fn prints(page: &mut Html, cards: &[Card], wide: bool, empty: usize) {
+    page.element("ul", &[("class", if wide { "prints wide" } else { "prints" })], |list| {
+        for card in cards {
+            list.element("li", &[], |item| {
+                item.element("a", &[("href", &card.path)], |link| {
+                    picture(link, card, wide, if wide { "(min-width: 760px) 460px, 92vw" } else { "(min-width: 760px) 300px, 46vw" }, false);
+                    if card.picture.is_empty() {
+                        link.element_text("i", &[], card.excuse);
+                    }
+                    link.element_text("strong", &[], card.name);
+                    link.element_text("span", &[], card.line);
+                });
+            });
+        }
+        for _ in 0..empty {
+            list.element("li", &[("class", "unmet")], |item| {
+                item.element_text("i", &[("aria-hidden", "true")], "?");
+                item.element_text("strong", &[], "Not met yet");
+            });
+        }
+    });
+}
+
+/// Where the reader comes in.
+fn invite(page: &mut Html, title: &str, words: &str) {
+    page.element("section", &[("class", "invite")], |part| {
+        part.element_text("h2", &[], title);
+        part.element_text("p", &[], words);
+        part.element_text("a", &[("class", "play"), ("href", "/")], "Play Rattle Trail");
+        part.element_text("small", &[], "Free, in your browser. Nothing to install.");
+    });
+}
+
+pub fn front(site: &Site, front: &Front) -> Html {
+    let about = "The valley, and what hikers have found so far beyond its ring of stones: worlds, creatures, and rattlesnakes, with corrections by the snakes.";
+    let picture_of = front.worlds.last().map(|card| (card, true));
+    let meta = Meta { title: "The field journal of Rattle Trail", about, path: "/journal", picture: picture_of };
+    sheet(site, &meta, "front", |main| {
+        main.element("div", &[("class", "paper")], |paper| {
+            paper.element_text("h1", &[], "The field journal");
+            paper.element_text(
+                "p",
+                &[("class", "lede")],
+                "In the valley there is a ring of stones, and it is not only stones. This is the valley, and what hikers have found beyond the ring so far, with corrections in the margin by the snakes.",
+            );
+            prints(paper, &front.worlds, true, 0);
+            if front.more {
+                paper.element_text("p", &[("class", "more")], "There is more than this. Nobody has been there yet.");
+            }
+            if front.more {
+                invite(paper, "Somebody has to go first", "A world gets its page when a hiker has stood on it. The other pages are blank, and waiting.");
+            } else {
+                invite(paper, "Somebody walked to all of these", "Every page here was a walk first. It is your turn now, and the snakes have been told.");
+            }
+        });
+    })
+}
+
+pub fn world(site: &Site, page: &WorldPage) -> Html {
+    let title = format!("{} · The field journal of Rattle Trail", page.card.name);
+    let meta = Meta { title: &title, about: page.pages.line, path: &page.card.path, picture: Some((&page.card, true)) };
+    let pages = page.pages;
+    sheet(site, &meta, "world", |main| {
+        main.element("div", &[("class", "hero")], |hero| {
+            // On a phone it is cut at the sides, so it is wider than the screen.
+            picture(hero, &page.card, true, "max(100vw, 110vh)", true);
+            hero.element("div", &[], |words| {
+                words.element_text("h1", &[], page.card.name);
+                words.element_text("p", &[], pages.line);
+            });
+        });
+        main.element("div", &[("class", "paper")], |paper| {
+            paper.element("p", &[("class", "now")], |now| {
+                now.element_text("b", &[], "Just now: ");
+                now.text(page.hour);
+            });
+            if !page.facts.is_empty() {
+                paper.element("dl", &[("class", "facts")], |list| {
+                    for fact in &page.facts {
+                        list.element("div", &[], |row| {
+                            row.element_text("dt", &[], fact.what);
+                            row.element_text("dd", &[], &fact.is);
+                        });
+                    }
+                });
+            }
+            section(paper, "beside", if page.home { "Home" } else { "Beside home" }, |part| {
+                part.element("table", &[], |table| {
+                    table.element("thead", &[], |head| {
+                        head.element("tr", &[], |row| {
+                            row.element("td", &[], |_| ());
+                            row.element_text("th", &[("scope", "col")], if page.home { "Here" } else { page.card.name });
+                            row.element_text("th", &[("scope", "col")], if page.home { "And at home" } else { "At home" });
+                        });
+                    });
+                    table.element("tbody", &[], |body| {
+                        for (what, here, there) in pages.beside {
+                            body.element("tr", &[], |row| {
+                                row.element_text("th", &[("scope", "row")], what);
+                                row.element_text("td", &[], here);
+                                row.element_text("td", &[], there);
+                            });
+                        }
+                    });
+                });
+            });
+            section(paper, "star", "Why it is like this", |part| {
+                part.element_text("p", &[], pages.star);
+                part.element("dl", &[], |list| {
+                    list.element_text("dt", &[], "True").element_text("dd", &[], pages.real);
+                    list.element_text("dt", &[], "Stretched").element_text("dd", &[], pages.bent);
+                });
+            });
+            if !page.lives.is_empty() || page.unmet > 0 {
+                section(paper, "lives", "Who lives there", |part| {
+                    prints(part, &page.lives, false, page.unmet);
+                });
+            }
+            section(paper, "bring", "Before you go", |part| {
+                part.element("dl", &[], |list| {
+                    list.element_text("dt", &[], "Sky").element_text("dd", &[], pages.sky);
+                    list.element_text("dt", &[], "Air").element_text("dd", &[], pages.air);
+                    list.element_text("dt", &[], "Danger").element_text("dd", &[], pages.danger);
+                });
+                part.element("ul", &[], |list| {
+                    for (what, why) in pages.bring {
+                        list.element("li", &[], |item| {
+                            item.element_text("b", &[], what);
+                            item.text(", ");
+                            item.text(why);
+                        });
+                    }
+                });
+                wobble(part, pages.wobble);
+            });
+            if !page.places.is_empty() {
+                section(paper, "places", "Places that somebody has stood in", |part| {
+                    part.element("dl", &[], |list| {
+                        for (name, line) in &page.places {
+                            list.element("div", &[], |row| {
+                                row.element_text("dt", &[], name);
+                                row.element_text("dd", &[], line);
+                            });
+                        }
+                    });
+                    if page.unseen > 0 {
+                        let left = if page.unseen == 1 { "There is one more.".to_owned() } else { format!("There are {} more.", page.unseen) };
+                        part.element_text("p", &[("class", "more")], &left);
+                    }
+                });
+            }
+            section(paper, "story", pages.story.0, |part| {
+                part.element_text("p", &[("class", "question")], pages.story.1);
+                part.element_text("p", &[], "Hikers have pieces of the answer. They are not telling, and the only way to read it is to walk there.");
+            });
+            let words = if page.home { "It is a short walk from the trailhead to your first rattlesnake." } else { "The way there begins at a ring of stones, in the valley." };
+            invite(paper, "Go and see", words);
+            if !page.others.is_empty() {
+                section(paper, "others", "Other pages", |part| {
+                    prints(part, &page.others, true, 0);
+                });
+            }
+        });
+    })
+}
+
+pub fn life(site: &Site, page: &LifePage) -> Html {
+    let title = format!("{} · {} · Rattle Trail", page.card.name, page.world.name);
+    let meta = Meta { title: &title, about: page.seen, path: &page.card.path, picture: Some((&page.card, false)) };
+    let kind = match page.kind {
+        Being::Creature => "Lives on",
+        // Or only stands there, such as ice.
+        Being::Plant => "Found on",
+        Being::Snake => "A rattlesnake of",
+    };
+    // Nobody lives on a valley.
+    let kind = if page.home { kind.replace(" on", " in") } else { kind.to_owned() };
+    let (them, they) = if page.one { ("it", "It is out there now, and it has") } else { ("them", "They are out there now, and they have") };
+    let place = if page.home { "the valley" } else { page.world.name };
+    sheet(site, &meta, "life", |main| {
+        main.element("div", &[("class", "paper")], |paper| {
+            paper.element("article", &[], |part| {
+                if !page.card.picture.is_empty() {
+                    part.element("figure", &[], |figure| picture(figure, &page.card, false, "(min-width: 900px) 560px, 96vw", true));
+                }
+                part.element("div", &[], |words| {
+                    words.element("p", &[("class", "where")], |p| {
+                        p.text(&kind);
+                        p.text(" ");
+                        p.element_text("a", &[("href", &page.world.path)], place);
+                    });
+                    words.element_text("h1", &[], page.card.name);
+                    words.element("dl", &[("class", "steps")], |list| {
+                        list.element_text("dt", &[], "Seen").element_text("dd", &[], page.seen);
+                        if let Some(watched) = page.watched {
+                            list.element_text("dt", &[], "Watched").element_text("dd", &[], watched);
+                        }
+                        if page.third {
+                            let told = match page.understood_by as i64 {
+                                0 => "Nobody yet. You could be the first.".to_owned(),
+                                1 => format!("One hiker knows the third thing about {them}. That is not on this page, because you have to be there."),
+                                many => format!("{many} hikers know the third thing about {them}. That is not on this page, because you have to be there."),
+                            };
+                            list.element_text("dt", &[], "Understood").element_text("dd", &[("class", "untold")], &told);
+                        }
+                    });
+                    wobble(words, page.wobble);
+                    words.element("p", &[("class", "met")], |p| {
+                        p.text("Met by ");
+                        p.text(&page.met_by);
+                        p.text(" so far.");
+                    });
+                });
+            });
+            if !page.ties.is_empty() {
+                section(paper, "ties", "Who depends on whom", |part| {
+                    part.element("ul", &[], |list| {
+                        for tie in &page.ties {
+                            list.element("li", &[], |item| {
+                                item.text(&tie.before);
+                                match &tie.who {
+                                    Some((path, name)) => item.element_text("a", &[("href", path)], name),
+                                    None => item.element_text("i", &[], "somebody whom nobody has met"),
+                                };
+                                item.text(&tie.after);
+                            });
+                        }
+                    });
+                });
+            }
+            invite(paper, &format!("Meet {them} yourself"), &format!("{they} not read any of this."));
+            if !page.others.is_empty() {
+                section(paper, "others", &format!("Also {} {place}", if page.home { "in" } else { "on" }), |part| {
+                    prints(part, &page.others, false, 0);
+                });
+            }
+        });
+    })
+}
+
+/// For a page that is not there, and for one that is not there yet.
+pub fn nothing(site: &Site) -> Html {
+    let meta = Meta { title: "Nobody has found that yet · Rattle Trail", about: "Or there is nothing there. From here it looks the same.", path: "/", picture: None };
+    sheet(site, &meta, "nothing", |main| {
+        main.element("div", &[("class", "paper")], |paper| {
+            paper.element_text("h1", &[], "Nobody has found that yet");
+            paper.element_text("p", &[("class", "lede")], "Or there is nothing there. From here it looks the same.");
+            invite(paper, "There is one way to be sure", "Bring boots.");
+        });
+    })
+}

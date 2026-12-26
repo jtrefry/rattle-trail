@@ -5,12 +5,44 @@ import * as THREE from "three";
 import { STARTS, FINISHES, SIGNS } from "../layout.ts";
 import type { Point } from "../layout.ts";
 import type { Ground } from "./actor.ts";
+import { drawOn } from "./draw-on.ts";
 
-function signFace(text: string, width: number) {
+let planks: THREE.MeshStandardMaterial | undefined;
+/** The back of a board: three planks, and the nails that somebody hit from the other side. */
+function bareWood() {
+  if (planks) return planks;
+  const canvas = document.createElement("canvas"), wide = 512, high = 128;
+  canvas.width = wide;
+  canvas.height = high;
+  const ctx = drawOn(canvas);
+  for (let plank=0;plank<3;plank++) {
+    const top = plank*high/3;
+    ctx.fillStyle = ["#7d5a3c","#8a6545","#735136"][plank]!;
+    ctx.fillRect(0,top,wide,high/3);
+    for (let i=0;i<9;i++) {
+      const y = top+3+i*4.4, bend = 3*Math.sin(plank*5+i);
+      ctx.strokeStyle = `rgba(45,28,16,${0.12+0.1*Math.abs(Math.sin(i*3.7+plank))})`;
+      ctx.beginPath();
+      ctx.moveTo(0,y);
+      ctx.bezierCurveTo(wide*0.3,y+bend,wide*0.6,y-bend,wide,y);
+      ctx.stroke();
+    }
+    ctx.fillStyle = "#2b1c12";
+    ctx.fillRect(0,top,wide,2);
+    ctx.fillStyle = "#3b3632";
+    for (const x of [22,wide/2,wide-22]) { ctx.beginPath(); ctx.arc(x,top+high/6,3,0,7); ctx.fill(); }
+  }
+  const map = new THREE.CanvasTexture(canvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  return planks = new THREE.MeshStandardMaterial({ map, roughness:0.95 });
+}
+
+/** Words on a painted board. From behind it is only a board. */
+export function signFace(text: string, width: number) {
   const canvas = document.createElement("canvas");
   canvas.width = 768;
   canvas.height = 160;
-  const ctx = canvas.getContext("2d")!;
+  const ctx = drawOn(canvas);
   ctx.fillStyle = "#2c3022";
   ctx.fillRect(0,0,768,160);
   ctx.strokeStyle = "#ebc28b";
@@ -23,8 +55,11 @@ function signFace(text: string, width: number) {
   const map = new THREE.CanvasTexture(canvas);
   map.colorSpace = THREE.SRGBColorSpace;
   map.anisotropy = 4;
-  return new THREE.Mesh(new THREE.PlaneGeometry(width,0.55),
-    new THREE.MeshBasicMaterial({ map, side:THREE.DoubleSide }));
+  const face = new THREE.Mesh(new THREE.PlaneGeometry(width,0.55), new THREE.MeshBasicMaterial({ map }));
+  const back = new THREE.Mesh(face.geometry, bareWood());
+  back.rotation.y = Math.PI;
+  face.add(back);
+  return face;
 }
 
 export function addWaymarks(scene: THREE.Object3D, ground: Ground) {
@@ -52,9 +87,13 @@ export function addWaymarks(scene: THREE.Object3D, ground: Ground) {
     const crossbar = new THREE.Mesh(new THREE.BoxGeometry(5.3,0.26,0.22),wood);
     crossbar.position.y = 3.58;
     group.add(crossbar);
-    const label = signFace(start ? gate.name! : "East · Finish",3.4);
-    label.position.set(0,3.36,0.14);
-    group.add(label);
+    // Whoever comes back the other way can read where they are, too.
+    for (const [side,words] of [[1,start ? gate.name! : "East · Finish"],[-1,start ? gate.name! : ["North gate","Sunrise gate","South gate"][(FINISHES as Point[]).indexOf(gate)]!]] as const) {
+      const label = signFace(words,3.4);
+      label.position.set(0,3.36,0.14*side);
+      label.rotation.y = side<0 ? Math.PI : 0;
+      group.add(label);
+    }
     scene.add(group);
   }
   for (const mine of MINES) {

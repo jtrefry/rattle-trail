@@ -1,0 +1,628 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+//! A board for each far world: the longest anybody stayed out on two tanks,
+//! and came home again.
+//!
+//! The watch runs from the edge of one free air to the edge of the next, and
+//! only while the tanks are being used. So on Plume it runs in the fog, and
+//! waits while somebody is in the clear air over it. They also have to get
+//! somewhere: the way out counts, the way home counts, and so does a look at
+//! something on the way. A chair does not win, and nor does walking up and
+//! down in front of one. A third tank, a friend's hose, or a tank that somebody left are all
+//! good ideas, and none of them counts here. What the world itself gives
+//! does: reading that is the whole skill.
+//!
+//! The same watch knows how much of a walk a guest had, for `guests.rt`.
+
+use json::{FromJson, Schema, ToJson};
+
+use super::legend::Profile;
+use super::names::within;
+use super::out::{array, Out};
+use super::state::{Game, Key};
+use super::util::{dist, pt, round, Pt};
+use super::worlds::{named, WORLDS};
+
+/// Times shorter than this, in seconds, are not worth a line.
+const LEAST: f64 = 60.0;
+/// Lines kept for each world, and lines shown.
+const KEPT: usize = 50;
+const SHOWN: usize = 10;
+/// Whoever is this many meters from every mark is on new ground, and leaves a
+/// mark there.
+const APART: f64 = 5.0;
+/// The watch stops after this many seconds that brought them nowhere. That is
+/// time for a good look at two things, and for a slow walk to the next mark.
+const PAUSE: f64 = 60.0;
+/// Whoever never gets this many meters from where they left the free air was
+/// not out. It is only the doorstep.
+const DOORSTEP: f64 = 40.0;
+/// Marks that a watch remembers. That is a walk of a mile, and older ground is new again.
+const REMEMBERED: usize = 300;
+
+/// The longest time somebody was out in one world on this trip.
+#[derive(Clone, Debug, PartialEq, FromJson, ToJson)]
+pub struct Best {
+    pub world: String,
+    pub seconds: f64,
+}
+
+/// Somewhere that they have been since they left the free air.
+#[derive(Clone, Debug, PartialEq, FromJson, ToJson)]
+struct Mark {
+    x: f64,
+    z: f64,
+    /// They have been here since they last found new ground, so it takes them
+    /// nowhere to be here again.
+    passed: bool,
+}
+
+/// The watch that runs while a hiker is away from free air.
+#[derive(Clone, Debug, PartialEq, FromJson, ToJson)]
+pub struct Watch {
+    /// Seconds on the tanks since the last free air.
+    pub seconds: f64,
+    /// Seconds of walking away from camp on this whole trip, in any air, and
+    /// how many of those were beside the guide who brought them.
+    pub walked: f64,
+    pub guided: f64,
+    /// They have been past the doorstep: on this trip, and since the last free
+    /// air.
+    far: Option<bool>,
+    out: Option<bool>,
+    /// Things and places that this guide was the first to show them.
+    pub shown: Option<f64>,
+    pub bests: Vec<Best>,
+    /// They had more air than two tanks at some time on this trip.
+    pub helped: bool,
+    /// Where they were when it last looked for marks.
+    x: f64,
+    z: f64,
+    /// The way they went, from where they left the free air.
+    marks: Option<Vec<Mark>>,
+    /// Seconds that brought them nowhere.
+    still: f64,
+}
+
+impl Watch {
+    pub fn new(helped: bool) -> Watch {
+        Watch { seconds: 0.0, walked: 0.0, guided: 0.0, far: None, out: None, shown: None, bests: Vec::new(), helped, x: 0.0, z: 0.0, marks: None, still: 0.0 }
+    }
+
+    /// Whether they got somewhere by coming here: to new ground, or back along
+    /// the way they went. All of it counts once more after each new mark, so
+    /// the whole way home does, and pacing between two marks does not.
+    fn gets_somewhere(&mut self, at: Pt) -> bool {
+        let mut marks = self.marks.take().unwrap_or_default();
+        if !marks.is_empty() && dist(at, pt(self.x, self.z)) < 1.0 {
+            self.marks = Some(marks);
+            return false;
+        }
+        (self.x, self.z) = (at.x, at.z);
+        if self.out != Some(true) {
+            let first = marks.first().map(|first| pt(first.x, first.z));
+            if first.map_or(false, |first| dist(at, first) >= DOORSTEP) {
+                (self.far, self.out) = (Some(true), Some(true));
+            }
+        }
+        let (mut new, mut back) = (true, false);
+        for mark in marks.iter_mut().filter(|mark| dist(at, pt(mark.x, mark.z)) < APART) {
+            new = false;
+            back |= !mark.passed;
+            mark.passed = true;
+        }
+        if new {
+            for mark in marks.iter_mut() {
+                mark.passed = false;
+            }
+            if 0 < marks.len() && REMEMBERED <= marks.len() {
+                marks.remove(0);
+            }
+            marks.push(Mark { x: at.x, z: at.z, passed: true });
+        }
+        self.marks = Some(marks);
+        new || back
+    }
+
+    /// Whether they have been past the doorstep on this trip.
+    pub fn went_far(&self) -> bool {
+        self.far == Some(true)
+    }
+
+    /// This many more seconds went by here, away from camp.
+    pub fn run(&mut self, at: Pt, seconds: f64, on_tanks: bool, guided: bool) {
+        if self.gets_somewhere(at) {
+            self.still = 0.0;
+        }
+        self.still = (self.still + seconds).min(PAUSE);
+        if self.waits() {
+            return;
+        }
+        self.walked += seconds;
+        if on_tanks {
+            self.seconds += seconds;
+        }
+        if guided {
+            self.guided += seconds;
+        }
+    }
+
+    /// Whether it has stopped, because they get nowhere.
+    fn waits(&self) -> bool {
+        self.still >= PAUSE
+    }
+
+    /// Why the time on it does not go up, or else why it does not count. The
+    /// page has the words for each.
+    pub fn stopped(&self, clear: bool) -> Option<&'static str> {
+        if clear {
+            Some("clear")
+        } else if self.waits() {
+            Some("still")
+        } else {
+            self.helped.then_some("helped")
+        }
+    }
+
+    /// Back at free air. Keep the time if it is the longest here. After a
+    /// real walk all ground is new again, and not after a step outside.
+    pub fn stop(&mut self, world: &str) {
+        let seconds = round(std::mem::replace(&mut self.seconds, 0.0));
+        if self.out.take() != Some(true) {
+            return;
+        }
+        self.marks = None;
+        self.still = 0.0;
+        match self.bests.iter_mut().find(|best| best.world == world) {
+            Some(best) => best.seconds = best.seconds.max(seconds),
+            None if seconds > 0.0 => self.bests.push(Best { world: world.to_owned(), seconds }),
+            None => {}
+        }
+    }
+}
+
+/// A line of a board.
+#[derive(Clone, Debug, PartialEq, FromJson, ToJson)]
+pub struct Longest {
+    pub world: String,
+    /// The account, which nobody is shown, and the name that everybody is.
+    pub account: String,
+    pub name: String,
+    pub seconds: f64,
+}
+
+#[derive(Schema)]
+#[allow(dead_code)]
+/// The longest times out on one far world, on two tanks and home again.
+pub struct LongestBoard {
+    id: String,
+    name: String,
+    /// Some of its air is good, and the watch waits there.
+    clear: Option<bool>,
+    /// The reader's own best, in seconds.
+    yours: Option<f64>,
+    rows: Vec<LongestRow>,
+}
+
+#[derive(Schema)]
+#[allow(dead_code)]
+struct LongestRow {
+    name: String,
+    seconds: f64,
+    self_: Option<bool>,
+}
+
+/// `4:07`, or `1:02:03`.
+pub fn clock(seconds: f64) -> String {
+    let part = |by: f64| (seconds / by).floor() % 60.0;
+    let hours = (seconds / 3600.0).floor();
+    if hours > 0.0 {
+        format!("{hours}:{:02}:{:02}", part(60.0), part(1.0))
+    } else {
+        format!("{}:{:02}", part(60.0), part(1.0))
+    }
+}
+
+impl Game {
+    pub fn load_longest(&mut self) {
+        self.longest = self.store.list("longest");
+    }
+
+    fn keep_longest(&mut self) {
+        self.store.put_list("longest", &self.longest);
+    }
+
+    /// The lines of one world, the longest first.
+    pub fn longest_on<'a>(&'a self, world: &'a str) -> impl Iterator<Item = &'a Longest> {
+        self.longest.iter().filter(move |row| row.world == world)
+    }
+
+    /// Somebody came home. Write down each world where this was their longest.
+    pub fn came_home(&mut self, key: Key, watch: &Watch) {
+        let Some((account, name)) = self.player(key).filter(|player| !player.drill).map(|player| (player.account.clone(), player.name.clone())) else { return };
+        let longest = watch.bests.iter().filter(|best| best.seconds >= LEAST);
+        if watch.helped {
+            if let Some(best) = longest.max_by(|a, b| a.seconds.total_cmp(&b.seconds)) {
+                self.notice(key, &format!("Out for {}. The board is for two tanks, and nobody else's air", clock(best.seconds)));
+            }
+            return;
+        }
+        let mut profile = self.profile(&account);
+        let mut news = Vec::new();
+        for best in longest {
+            let past = profile.longest.get(&best.world).copied().unwrap_or(0.0);
+            if best.seconds > past {
+                profile.longest.insert(best.world.clone(), best.seconds);
+                news.push(best.clone());
+            }
+        }
+        if news.is_empty() {
+            return;
+        }
+        self.keep_profile(&account, &profile);
+        for best in &news {
+            let place = self.place(best, &account, &name);
+            let world = named(&best.world).map_or("this world".to_owned(), |world| within(world.name));
+            let text = match place {
+                Some(1) => format!("{} on two tanks, and home again. Nobody has stayed out longer on {world}.", clock(best.seconds)),
+                Some(place) if place <= SHOWN => format!("{} on two tanks, and home again. That is number {place} on the board for {world}.", clock(best.seconds)),
+                _ => format!("{} on two tanks, and home again. It is your own longest on {world}.", clock(best.seconds)),
+            };
+            self.mention(key, "Your longest time out", &text, "");
+        }
+        self.keep_longest();
+    }
+
+    /// Put a time on its board, and say where it stands. One line for each
+    /// account, and whoever was there first stays ahead of an equal.
+    fn place(&mut self, best: &Best, account: &str, name: &str) -> Option<usize> {
+        self.longest.retain(|row| row.world != best.world || row.account != account);
+        let before = self.longest_on(&best.world).filter(|row| row.seconds >= best.seconds).count();
+        let at = self.longest.iter().position(|row| row.world == best.world && row.seconds < best.seconds).unwrap_or(self.longest.len());
+        let row = Longest { world: best.world.clone(), account: account.to_owned(), name: name.to_owned(), seconds: best.seconds };
+        self.longest.insert(at.min(self.longest.len()), row);
+        let mut kept = 0usize;
+        self.longest.retain(|row| {
+            kept = kept.saturating_add(usize::from(row.world == best.world));
+            row.world != best.world || kept <= KEPT
+        });
+        (before < KEPT).then_some(before.saturating_add(1))
+    }
+
+    /// An account has a new name.
+    pub fn rename_longest(&mut self, account: &str, name: &str) {
+        let mut changed = false;
+        for row in self.longest.iter_mut().filter(|row| row.account == account && row.name != name) {
+            row.name = name.to_owned();
+            changed = true;
+        }
+        if changed {
+            self.keep_longest();
+        }
+    }
+
+    /// The boards of the worlds that this player has seen.
+    pub fn longest_json(&self, account: &str, profile: &Profile) -> String {
+        let boards: Vec<String> = WORLDS
+            .iter()
+            .filter(|world| world.far.map_or(false, |far| far.breathes) && profile.has_seen(world.id))
+            .map(|world| {
+                let rows: Vec<String> = self
+                    .longest_on(world.id)
+                    .take(SHOWN)
+                    .map(|row| {
+                        let mut out = Out::new();
+                        out.str("name", &row.name);
+                        out.num("seconds", row.seconds);
+                        out.flag("self", row.account == account);
+                        out.finish()
+                    })
+                    .collect();
+                let mut out = Out::new();
+                out.str("id", world.id);
+                out.str("name", world.name);
+                out.flag("clear", world.site().map_or(false, |site| site.clears()));
+                out.opt_num("yours", profile.longest.get(world.id).copied());
+                out.raw("rows", &array(&rows));
+                out.finish()
+            })
+            .collect();
+        array(&boards)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::game::state::Effect;
+    use crate::game::store::{write_batch, Store};
+    use crate::game::trail::Known;
+    use crate::game::util::Rng;
+    use crate::game::worlds::valley::RING;
+    use crate::game::worlds::Air;
+
+    fn trail(store: Store) -> Game {
+        let mut game = Game::new(true, 1.8e12, Rng::replay(5), store);
+        game.legends = true;
+        game.rings_open = true;
+        game.load_longest();
+        game
+    }
+
+    fn join(game: &mut Game, key: Key, account: &str) {
+        let data = json::from_str(&format!("{{\"role\":\"hiker\",\"start\":1,\"name\":\"{account}\"}}")).unwrap();
+        game.join(key, account, &data, Known::default());
+        game.player_mut(key).unwrap().spawn_until = 0.0;
+    }
+
+    /// How far out somebody is who walks out for half of this time, and back.
+    fn there_and_back(second: i32, of: i32) -> f64 {
+        20.0 + 2.2 * f64::from(second.min(of - second))
+    }
+
+    /// Out through the ring, `seconds` away from camp, and home. `between` is
+    /// what happens once they are out there.
+    fn outing(game: &mut Game, key: Key, seconds: i32, moving: bool, between: impl Fn(&mut Game)) -> String {
+        game.player_mut(key).unwrap().b.at = RING;
+        game.pass_ring(key, "gray");
+        for i in 0..seconds {
+            game.now += 1000.0;
+            let x = if moving { 3000.0 + there_and_back(i, seconds) } else { 3020.0 };
+            game.player_mut(key).unwrap().b.at = pt(x, 0.0);
+            game.breathe(key);
+            if i == 10 {
+                between(game);
+            }
+        }
+        game.player_mut(key).unwrap().b.at = pt(3000.0, -4.0);
+        game.breathe(key);
+        game.outbox.clear();
+        game.pass_ring(key, "valley");
+        game.outbox.iter().filter_map(|effect| match effect {
+            Effect::Send(_, text) => Some(text.as_str()),
+            _ => None,
+        }).collect()
+    }
+
+    fn times(game: &Game) -> Vec<(String, f64)> {
+        game.longest_on("gray").map(|row| (row.name.clone(), row.seconds)).collect()
+    }
+
+    #[test]
+    fn the_longest_time_out_and_home_again_is_on_the_board_and_outlives_a_restart() {
+        let dir = std::env::temp_dir().join(format!("trail-longest-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let mut game = trail(Store::open(dir.clone()).unwrap());
+        join(&mut game, 1, "ann");
+        join(&mut game, 2, "ben");
+        assert!(!outing(&mut game, 1, 40, true, |_| ()).contains("on two tanks"));
+        assert!(outing(&mut game, 1, 100, true, |_| ()).contains("Nobody has stayed out longer"));
+        assert!(outing(&mut game, 2, 150, true, |_| ()).contains("Nobody has stayed out longer"));
+        // A shorter one changes nothing.
+        assert!(!outing(&mut game, 2, 90, true, |_| ()).contains("on two tanks"));
+        assert!(outing(&mut game, 1, 120, true, |_| ()).contains("number 2 on the board"));
+        assert_eq!(times(&game), [("ben".to_owned(), 150.0), ("ann".to_owned(), 120.0)]);
+        write_batch(&dir, &game.store.take_changes()).unwrap();
+        let mut again = trail(Store::open(dir.clone()).unwrap());
+        assert_eq!(times(&again), times(&game));
+        // A new name takes the place of the old one.
+        again.named("ann", "Anna");
+        assert_eq!(times(&again)[1].0, "Anna");
+        // Each reader sees their own line, and only worlds they have seen.
+        let profile = again.profile("ann");
+        let json = again.longest_json("ann", &profile);
+        assert!(json.contains("\"yours\":120") && json.contains("\"name\":\"Anna\",\"seconds\":120,\"self\":true") && !json.contains("vesper"));
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn more_air_than_two_tanks_does_not_count() {
+        let mut game = trail(Store::memory());
+        join(&mut game, 1, "ann");
+        game.player_mut(1).unwrap().run.pack = vec!["tank".to_owned()];
+        assert!(outing(&mut game, 1, 100, true, |_| ()).contains("The board is for two tanks"));
+        game.player_mut(1).unwrap().run.pack.clear();
+        outing(&mut game, 1, 100, true, |game| game.lend_air(1, 30.0));
+        assert!(times(&game).is_empty());
+        // What the world gives does.
+        outing(&mut game, 1, 100, true, |game| game.fill(1, 30.0));
+        assert_eq!(times(&game).len(), 1);
+    }
+
+    /// Over the fog on Plume the watch waits, and it goes on in the fog.
+    #[test]
+    fn on_plume_only_the_fog_counts_and_the_clock_says_so() {
+        let plume = named("plume").unwrap();
+        let camp = plume.far.unwrap().camp;
+        // Somewhere near the camp that the fog never leaves.
+        let foggy = |at: Pt| (0..50).all(|part| plume.site().unwrap().air(at, Some(plume.year * f64::from(part) / 50.0)) == Air::Foul);
+        let fog = (0..400)
+            .map(|i| pt(camp.x + 15.0 + 5.0 * f64::from(i % 20), camp.z - 50.0 + 5.0 * f64::from(i / 20)))
+            .find(|at| (0..20).all(|step| foggy(pt(at.x + 3.0 * f64::from(step), at.z))))
+            .unwrap();
+        let high = plume.rings.iter().map(|ring| ring.at).fold(camp, |a, b| if b.x > a.x { b } else { a });
+        let mut game = trail(Store::memory());
+        join(&mut game, 1, "ann");
+        let mut profile = game.profile("ann");
+        profile.tonics.push("feather".to_owned());
+        game.keep_profile("ann", &profile);
+        // The first trip there comes with a third tank, and the clock says so.
+        for third in [true, false] {
+            game.player_mut(1).unwrap().b.at = RING;
+            game.set_out(1, "plume", &[]);
+            assert_eq!(game.player(1).unwrap().trip.as_ref().unwrap().watch.stopped(false).is_some(), third);
+            if third {
+                let home = plume.rings.iter().find(|ring| ring.doors.iter().any(|door| door.to == "valley")).unwrap();
+                game.player_mut(1).unwrap().b.at = home.at;
+                game.pass_ring(1, "valley");
+            }
+        }
+        // A walk there and back, `step` meters each second.
+        let mut out = |from: Pt, seconds: i32, step: f64| {
+            for i in 0..seconds {
+                game.now += 1000.0;
+                game.player_mut(1).unwrap().b.at = pt(from.x + step * f64::from(i.min(seconds - i)), from.z);
+                game.breathe(1);
+            }
+            let mut view = Out::new();
+            game.trip_fields(&mut view, game.player(1).unwrap());
+            let view = view.finish();
+            let clock = view.split("\"out\":").nth(1).unwrap().to_owned();
+            (clock.split(',').next().unwrap().trim_end_matches('}').parse::<f64>().unwrap(), view.contains("\"waits\":\"clear\""))
+        };
+        let (first, waits) = out(fog, 40, 3.0);
+        assert!(first >= 39.0 && !waits, "{first}");
+        assert_eq!(out(pt(high.x - 60.0, high.z), 90, 0.5), (first, true));
+        // Some of this ground is not new any more.
+        let (more, waits) = out(fog, 40, 3.0);
+        assert!(more >= first + 30.0 && !waits, "{more}");
+        let profile = game.profile("ann");
+        assert!(game.longest_json("ann", &profile).contains("\"id\":\"plume\",\"name\":\"Plume\",\"clear\":true"));
+    }
+
+    /// What a watch says after somebody has been at `at(second)` for so long.
+    fn timed(seconds: i32, at: impl Fn(f64) -> Pt) -> f64 {
+        let mut watch = Watch::new(false);
+        for second in 0..seconds {
+            watch.run(at(f64::from(second)), 1.0, true, false);
+        }
+        watch.seconds
+    }
+
+    /// Seconds that are kept at the end of it, back at the tent.
+    fn kept(seconds: i32, at: impl Fn(f64) -> Pt) -> f64 {
+        let mut watch = Watch::new(false);
+        for second in 0..seconds {
+            watch.run(at(f64::from(second)), 1.0, true, false);
+        }
+        watch.stop("gray");
+        watch.bests.first().map_or(0.0, |best| best.seconds)
+    }
+
+    #[test]
+    fn whoever_walks_to_and_fro_gets_nowhere() {
+        // How far they go before they turn, from wherever they begin.
+        for wide in [3.0, 5.0, 8.0, 15.0] {
+            for from in 0..40 {
+                let from = 3010.0 + f64::from(from) * 0.5;
+                let pace = |second: f64| pt(from + wide * (second * 3.0 / wide * 0.5).sin().abs(), 4.0);
+                assert!(timed(240, pace) < PAUSE + 30.0, "{wide} from {from}: {}", timed(240, pace));
+                assert_eq!(kept(240, pace), 0.0, "{wide} from {from}");
+            }
+        }
+        // Round and round a tent is no better, and nor is a chair, or a chair
+        // that somebody moves now and then.
+        for wide in [5.0, 9.0] {
+            let circle = |second: f64| pt(3010.0 + wide - wide * (second * 3.4 / wide).cos(), wide * (second * 3.4 / wide).sin());
+            assert_eq!(kept(300, circle), 0.0);
+        }
+        assert_eq!(kept(300, |_| pt(3020.0, 0.0)), 0.0);
+        assert_eq!(kept(300, |second| pt(3011.0 + 11.0 * (second / 30.0).floor().min(2.0), 0.0)), 0.0);
+        // A real way off, it is only a look.
+        let paces = |second: f64| pt(3010.0 + (3.4 * second.min(200.0 - second)).min(48.0 + 3.0 * second.sin()), 0.0);
+        assert!(kept(200, paces) < 28.0 + 1.5 * PAUSE, "{}", kept(200, paces));
+        // Nor does a step into the free air make old ground new.
+        let mut watch = Watch::new(false);
+        for second in 0..400 {
+            let away = 5.0 + f64::from(second % 10 * 3);
+            if away < 10.0 { watch.stop("gray") } else { watch.run(pt(3000.0 + away, 0.0), 1.0, true, true) }
+        }
+        assert!(watch.guided < PAUSE + 30.0 && !watch.went_far(), "{}", watch.guided);
+    }
+
+    /// Out along a line and home by the same one, `speed` meters a second,
+    /// with a look of `look` seconds after every `each` meters.
+    fn walk(out: f64, speed: f64, each: f64, look: f64, line: impl Fn(f64) -> Pt) -> (i32, f64) {
+        let mut watch = Watch::new(false);
+        let (mut gone, mut looked, mut seconds) = (0.0, 0.0, 0);
+        watch.run(line(0.0), 0.0, true, false);
+        while gone < 2.0 * out {
+            // Looks are at the same places on the way home, and at the end.
+            let next = ((gone + 1e-9) / each).floor() * each + each;
+            if looked < look && gone > 0.0 && (gone % each < 1e-9 || gone == out) {
+                looked += 1.0;
+            } else {
+                looked = 0.0;
+                let end = if gone < out { out } else { 2.0 * out };
+                gone = (gone + speed).min(next).min(end);
+            }
+            seconds += 1;
+            watch.run(line(gone.min(2.0 * out - gone)), 1.0, true, false);
+            assert_eq!(watch.stopped(false), None, "{gone} m into {out} m out and back, at {speed} m a second, {look} s every {each} m");
+        }
+        watch.stop("gray");
+        (seconds, watch.bests.first().map_or(0.0, |best| best.seconds))
+    }
+
+    #[test]
+    fn whoever_walks_a_real_way_is_never_stopped() {
+        for out in [50.0, 80.0, 140.0, 250.0, 600.0] {
+            for speed in [1.2, 3.4, 5.6] {
+                for (each, look) in [(1e9, 0.0), (1e9, 25.0), (10.0, 25.0), (33.0, 25.0), (75.0, 20.0)] {
+                    for way in 0..12 {
+                        // Any way from the camp, also along every line of a map.
+                        let (z, x) = (f64::from(way) * std::f64::consts::PI / 6.0).sin_cos();
+                        let beside = |far: f64, side: f64| pt(3000.0 + x * (10.0 + far) - z * side, z * (10.0 + far) + x * side);
+                        let straight = |far: f64| beside(far, 0.0);
+                        let (seconds, kept) = walk(out, speed, each, look, straight);
+                        assert_eq!(kept, f64::from(seconds));
+                        // Nobody walks a straight line, and trails do not go straight.
+                        let winding = |far: f64| beside(far, 1.5 * (far * 0.7).sin() + 12.0 * (far / 30.0).sin());
+                        let (seconds, kept) = walk(out, speed, each, look, winding);
+                        assert_eq!(kept, f64::from(seconds));
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn whoever_sits_down_has_stopped_until_they_go_on() {
+        let sits = |second: f64| pt(3012.0 + 3.4 * (second.min(60.0) + (second - 160.0).max(0.0)), 0.0);
+        let time = timed(220, sits);
+        assert!((120.0 + PAUSE - 5.0..=120.0 + PAUSE).contains(&time), "{time}");
+        // The first way home after a long sit goes on at once.
+        let mut watch = Watch::new(false);
+        for second in 0..200 {
+            watch.run(pt(3012.0 + 3.0 * f64::from(second.min(30)), 0.0), 1.0, true, false);
+        }
+        assert_eq!(watch.stopped(false), Some("still"));
+        for step in 0..12 {
+            watch.run(pt(3102.0 - f64::from(step), 0.0), 0.3, true, false);
+        }
+        assert_eq!(watch.stopped(false), None);
+        // They came home, and go the same way again.
+        watch.stop("gray");
+        for step in 0..60 {
+            watch.run(pt(3012.0 + 3.0 * f64::from(step), 0.0), 1.0, true, false);
+        }
+        assert_eq!((watch.seconds, watch.stopped(false)), (60.0, None));
+    }
+
+    #[test]
+    fn standing_still_is_not_staying_out() {
+        let mut game = trail(Store::memory());
+        join(&mut game, 1, "ann");
+        outing(&mut game, 1, 200, false, |_| ());
+        assert!(times(&game).is_empty());
+        assert!(game.player(1).unwrap().trip.is_none());
+    }
+
+    #[test]
+    fn a_board_keeps_the_best_and_one_line_for_each_player() {
+        let mut game = trail(Store::memory());
+        for i in 0..70 {
+            let best = Best { world: "gray".to_owned(), seconds: 60.0 + f64::from(i) };
+            game.place(&best, &format!("a{i}"), "x");
+        }
+        assert_eq!(game.longest.len(), KEPT);
+        assert_eq!(game.longest.first().map(|row| row.seconds), Some(129.0));
+        assert_eq!(game.place(&Best { world: "gray".to_owned(), seconds: 1.0 }, "late", "x"), None);
+    }
+
+    #[test]
+    fn a_time_reads_as_one() {
+        assert_eq!([clock(7.0), clock(247.0), clock(3723.0)], ["0:07", "4:07", "1:02:03"]);
+    }
+}

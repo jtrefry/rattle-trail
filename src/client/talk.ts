@@ -4,7 +4,9 @@
 // What hikers say to each other: the buttons, the bubbles, and the log. The
 // phrases are the page's own, and the trail knows no others.
 import type { Said, ToTrail, View, You } from "./api.ts";
+import { trailTime } from "./clock.ts";
 import { $ } from "./dom.ts";
+import { called } from "./names.ts";
 
 /** How long the trail makes a hiker wait between phrases. */
 const QUIET_MS = 3000;
@@ -20,11 +22,9 @@ interface Heard {
   at: number;
   until: number;
   bubble: HTMLElement;
-  /** The same words in the log. */
-  line: HTMLElement;
 }
 
-export function setupTalk(send: (message: ToTrail) => void,log: (name: string,text: string) => HTMLElement) {
+export function setupTalk(send: (message: ToTrail) => void,log: (name: string,text: string) => void) {
   const box = $("talk"), list = $("phrases"), toggle = $("talk-toggle");
   const heard = new Map<string, Heard>();
 
@@ -54,13 +54,12 @@ export function setupTalk(send: (message: ToTrail) => void,log: (name: string,te
     if (!says) return forget(id);
     if (last?.at===says.at) return;
     forget(id);
-    // One line for each hiker, so that a talkative one never fills the screen.
-    last?.line.remove();
     const bubble = document.createElement("span");
     bubble.textContent = says.text;
     bubble.hidden = true;
     $("speech").append(bubble);
-    heard.set(id,{ at: says.at, until: performance.now()+SHOWN_MS, bubble, line: log(name,says.text) });
+    heard.set(id,{ at: says.at, until: performance.now()+SHOWN_MS, bubble });
+    log(called(name,"A hiker"),says.text);
   }
   function forget(id: string) {
     heard.get(id)?.bubble.remove();
@@ -71,7 +70,7 @@ export function setupTalk(send: (message: ToTrail) => void,log: (name: string,te
     /** Take what the last view says. */
     watch(you: You,hikers: View["hikers"]) {
       // A hiker who has just arrived is hidden, so nobody would hear.
-      box.hidden = you.role!=="hiker" || Boolean(you.cellar) || you.finished || Date.now()<you.spawnUntil;
+      box.hidden = you.role!=="hiker" || Boolean(you.cellar) || you.finished || trailTime()<you.spawnUntil;
       if (box.hidden) open(false);
       note(you.id,"You",you.says);
       for (const hiker of hikers) note(hiker.id,hiker.name,hiker.says);

@@ -1,0 +1,162 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+//! Held up by a scene, with no wings, no leaf, and nothing to stand on: warm
+//! wind, or air that has stopped for a moment.
+//!
+//! They can walk and look around up there, and come down when they like.
+//! Whoever walks out of what holds them, or is still there when it ends, comes
+//! down just as gently.
+
+use super::height::{Lift, OUT_OF_REACH};
+use super::moments::{Moment, When};
+use super::state::{Game, Key, Player};
+use super::util::{dist, Pt};
+use super::worlds::{of, World};
+
+/// How far from where a scene is it still holds somebody up, in meters.
+const FELT: f64 = 14.0;
+/// How fast they come down, in meters a second.
+const SINKS: f64 = 2.5;
+
+/// What holds somebody up.
+#[derive(Clone, Copy)]
+pub struct Holds {
+    moment: &'static Moment,
+    at: Pt,
+    until: f64,
+}
+
+impl Player {
+    /// Come down gently, from wherever they are.
+    pub fn float_down(&mut self, now: f64) {
+        self.held_up = None;
+        self.b.carry_to(0.0, self.b.up(now) / SINKS, now);
+    }
+
+    /// Whether a scene has them as high as it takes them.
+    pub fn floats(&self, now: f64) -> bool {
+        let there = match self.b.lift {
+            Lift::Carried { since, lasts, .. } => now >= since + lasts,
+            _ => false,
+        };
+        there && self.held_up.is_some()
+    }
+
+    /// Too high up for what is on the ground, and not on anything.
+    pub fn off_the_ground(&self, now: f64) -> bool {
+        let jumps = matches!(self.b.lift, Lift::Jump { .. });
+        self.b.up(now) > OUT_OF_REACH && !jumps && self.along.is_none() && self.shelf().is_none()
+    }
+
+    /// Whether their legs have nothing to do: in the air, on a rope, or under
+    /// something that flies.
+    pub fn legs_idle(&self, now: f64) -> bool {
+        self.airborne() || self.off_the_ground(now) || self.climbs().is_some() || self.ride().map_or(false, |ride| ride.hangs.is_some())
+    }
+}
+
+impl Game {
+    /// A step of a scene takes this player to a height, in this many seconds.
+    pub fn lift(&mut self, key: Key, moment: &'static Moment, at: Pt, (to, seconds): (f64, f64), until: f64) {
+        let now = self.now;
+        let Some(player) = self.player_mut(key).filter(|player| !player.airborne() && player.along.is_none()) else { return };
+        player.b.carry_to(to, seconds, now);
+        player.held_up = if to > 0.0 { Some(Holds { moment, at, until }) } else { None };
+        self.clock = true;
+    }
+
+    /// Let down whoever nothing holds any more. True while anybody is up.
+    pub fn mind_lifted(&mut self) -> bool {
+        let now = self.now;
+        let up: Vec<(Key, Holds)> = self.players.iter().filter_map(|player| player.held_up.map(|holds| (player.key, holds))).collect();
+        for (key, holds) in &up {
+            let felt = self.player(*key).map_or(false, |player| {
+                dist(player.b.at, holds.at) <= FELT && (now < holds.until || self.still_blows(player, of(player.b.at), holds))
+            });
+            if felt {
+                continue;
+            }
+            if let Some(player) = self.player_mut(*key) {
+                player.float_down(now);
+                player.stale = true;
+            }
+        }
+        !up.is_empty()
+    }
+
+    /// A scene ends, and the wind that made it possible may still be there.
+    fn still_blows(&self, player: &Player, world: &'static World, holds: &Holds) -> bool {
+        let mut winds = holds.moment.when.iter().filter(|when| matches!(when, When::Dial(..))).peekable();
+        winds.peek().is_some() && winds.all(|when| self.holds_now(player, world, holds.moment, holds.at, *when))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::game::moments::{moment, Does, Kind, Step};
+    use crate::game::util::pt;
+    use crate::game::glide::tests::{game, hour};
+
+    const MIDDLE: Pt = Pt { x: 9352.0, z: -10.0 };
+    static UP: Moment = Moment {
+        when: &[When::Dial(2, 0.5, 1.01)],
+        scene: 20.0,
+        steps: &[Step { name: "up", from: 0.0, does: Does::Lifts(40.0, 10.0) }],
+        ..moment("up", Kind::Ending, MIDDLE)
+    };
+
+    fn seconds(game: &mut Game, count: u32) {
+        for _ in 0..count * 4 {
+            game.now += 250.0;
+            game.mind_lifted();
+        }
+    }
+    fn up(game: &Game) -> f64 {
+        game.player(1).unwrap().b.up(game.now)
+    }
+
+    /// Somebody who has just been taken up, in the middle of the day.
+    fn lifted() -> Game {
+        let mut game = game("hiker", MIDDLE);
+        game.now = hour(0.25);
+        let until = game.now + 20_000.0;
+        game.lift(1, &UP, MIDDLE, (40.0, 10.0), until);
+        seconds(&mut game, 5);
+        assert!(!game.player(1).unwrap().floats(game.now), "nobody gets off halfway");
+        seconds(&mut game, 5);
+        assert!((up(&game) - 40.0).abs() < 0.1 && game.player(1).unwrap().floats(game.now));
+        game
+    }
+
+    #[test]
+    fn whoever_is_lifted_stays_up_as_long_as_the_wind_blows() {
+        let mut game = lifted();
+        seconds(&mut game, 60);
+        assert_eq!(up(&game), 40.0);
+        // The wind of the day has gone, long after the scene.
+        game.now = hour(0.75);
+        seconds(&mut game, 8);
+        assert!((10.0..30.0).contains(&up(&game)), "{}", up(&game));
+        seconds(&mut game, 12);
+        assert_eq!(up(&game), 0.0);
+        assert!(game.player(1).unwrap().held_up.is_none());
+    }
+
+    #[test]
+    fn they_come_down_when_they_like_and_when_they_walk_out_of_it() {
+        for walks in [true, false] {
+            let mut game = lifted();
+            let now = game.now;
+            let player = game.player_mut(1).unwrap();
+            if walks {
+                player.b.at = pt(MIDDLE.x + 15.0, MIDDLE.z);
+            } else {
+                player.float_down(now);
+            }
+            seconds(&mut game, 17);
+            assert_eq!(up(&game), 0.0, "{walks}");
+        }
+    }
+}

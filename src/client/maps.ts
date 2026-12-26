@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 import * as THREE from "three";
+import { drawOn } from "./draw-on.ts";
 
 /** Draws numbers from 0 up to 1. */
 export type Rand = () => number;
@@ -67,7 +68,7 @@ function grayCanvas(size: number, rand: Rand, valueAt: (x: number, y: number, ra
   const canvas = document.createElement("canvas");
   canvas.width = size;
   canvas.height = size;
-  const ctx = canvas.getContext("2d")!;
+  const ctx = drawOn(canvas);
   fillNoise(ctx, size, rand, (x, y) => {
     const v = Math.max(0, Math.min(255, valueAt(x, y, rand)));
     return [v, v, v];
@@ -129,7 +130,7 @@ function woodSet(kind: string) {
   const color = document.createElement("canvas");
   color.width = size;
   color.height = size;
-  const ctx = color.getContext("2d")!;
+  const ctx = drawOn(color);
   const rand = mulberry32(kind === "shingle" ? 101 : 91);
   ctx.fillStyle = kind === "shingle" ? "#4a4036" : "#6a4a30";
   ctx.fillRect(0, 0, size, size);
@@ -180,7 +181,7 @@ function waterSet() {
   const color = document.createElement("canvas");
   color.width = size;
   color.height = size;
-  const ctx = color.getContext("2d")!;
+  const ctx = drawOn(color);
   const rand = mulberry32(111);
   fillNoise(ctx, size, rand, (x, y) => {
     const wave = Math.sin(x * 0.11 + y * 0.03) * 14 + Math.cos(y * 0.08) * 10;
@@ -221,7 +222,7 @@ function paintSkyFace(face: string) {
   const canvas = document.createElement("canvas");
   canvas.width = size;
   canvas.height = size;
-  const ctx = canvas.getContext("2d")!;
+  const ctx = drawOn(canvas);
   const ray = new THREE.Vector3();
   const sun = new THREE.Vector3(-16, 28, 10).normalize();
   const pixel = new THREE.Color();
@@ -289,12 +290,16 @@ export function makeSkyCubemap() {
   return cube;
 }
 
-export function applyEnvironment(renderer: THREE.WebGLRenderer, scene: THREE.Scene, holder: {cube?: THREE.CubeTexture, env?: THREE.Texture, pmrem?: THREE.PMREMGenerator}) {
-  if (holder.cube) holder.cube.dispose();
-  if (holder.env) holder.env.dispose();
-  holder.cube = makeSkyCubemap();
-  if (!holder.pmrem) holder.pmrem = new THREE.PMREMGenerator(renderer);
-  holder.env = holder.pmrem.fromCubemap(holder.cube).texture;
-  scene.environment = holder.env;
-  scene.background = holder.cube;
+/** The sky over the valley, and the light that comes from all of it. */
+export function skyLight(renderer: THREE.WebGLRenderer, scene: THREE.Scene) {
+  const cube = makeSkyCubemap();
+  scene.background = cube;
+  /** The light is worked out on the graphics card and is nowhere else, so a card that has started again needs this once more. */
+  function shine() {
+    const room = new THREE.PMREMGenerator(renderer);
+    scene.environment = room.fromCubemap(cube).texture;
+    room.dispose();
+  }
+  shine();
+  return {cube, shine};
 }

@@ -1,0 +1,241 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+//! Whether the mark on the gauge tells the truth on Vesper, where the short
+//! way home may be over ice that is about to go.
+
+#[cfg(test)]
+mod tests {
+    use super::super::{line, river, SWING, WORLD, X};
+    use crate::game::ground::Role;
+    use crate::game::land::Kit;
+    use crate::game::state::Game;
+    use crate::game::store::Store;
+    use crate::game::trail::Known;
+    use crate::game::util::{dist, pt, Pt, Rng};
+    use crate::game::worlds::{near_line, of, Site};
+
+    const PLACES: u32 = 1000;
+    const HOURS: u32 = 20;
+
+    /// All over the ground that somebody can walk on.
+    fn place(i: u32) -> Pt {
+        let share = |k: f64| (f64::from(i) * k + 0.31).fract();
+        let ground = WORLD.ground;
+        pt(ground.west + share(0.618034) * (ground.east - ground.west), ground.north + share(0.754878) * (ground.south - ground.north))
+    }
+
+    fn game() -> Game {
+        let mut game = Game::new(true, 1.7e12, Rng::replay(9), Store::memory());
+        game.rings_open = true;
+        game.join(1, "aa", &json::from_str("{\"role\":\"hiker\",\"start\":1}").unwrap(), Known::default());
+        game
+    }
+
+    /// Somebody at `at` when the clock says `now`, with exactly as much air as
+    /// the mark asks for. None if nobody can be there, or not with two tanks.
+    fn stand(game: &mut Game, at: Pt, now: f64, pack: &[&str]) -> Option<f64> {
+        if WORLD.shut_now(at, now) || WORLD.haven(at) || crate::game::ground::blocked(at, Role::Hiker) {
+            return None;
+        }
+        game.now = now;
+        let player = game.player_mut(1)?;
+        player.run.pack = pack.iter().map(|id| id.to_string()).collect();
+        player.health = Default::default();
+        player.spawn_until = 0.0;
+        player.safe_until = f64::INFINITY;
+        player.arrive(at, now);
+        let mut trip = crate::game::trip::Trip::new(0.0, now);
+        // No bell helps, on any day.
+        trip.empty_again(&(0..64).map(|bell| (f64::from(bell), 1e15)).collect::<Vec<_>>());
+        player.trip = Some(trip);
+        game.breathe(1);
+        let trip = game.player_mut(1)?.trip.as_mut()?;
+        let need = trip.mark();
+        trip.leave(need);
+        (need > 0.0 && need < 300.0).then_some(need)
+    }
+
+    /// The way that the mark counts on now, and whether that is over ice.
+    fn path(game: &Game) -> Option<(Vec<Pt>, bool)> {
+        let player = game.player(1)?;
+        let over = player.trip.as_ref()?.ice().is_some();
+        Some((Site::Vesper.land().path(player.b.at, player.kit(), over.then_some(game.now)), over))
+    }
+
+    /// Walk it, a step each `every` milliseconds. Answers whether they got
+    /// home, and by how much the mark asked for more than they had on the way.
+    fn walk(game: &mut Game, every: f64, step: impl Fn(&mut Game, Pt)) -> (bool, f64) {
+        let Some((way, _)) = path(game) else { return (false, 0.0) };
+        let (mut next, mut bend, mut side, mut short) = (0, 0.0f64, 1.0, 0.0f64);
+        for _ in 0..(400_000.0 / every) as u32 {
+            let from = game.player(1).unwrap().b.at;
+            if WORLD.haven(from) || of(from).id != "vesper" {
+                return (WORLD.haven(from), short);
+            }
+            // On to the next, also if a rock stands on this one.
+            while way.get(next).is_some_and(|to| dist(*to, from) < 1.0 || bend > 0.0 && way.get(next + 1).is_some_and(|after| dist(*after, from) < dist(*after, *to))) {
+                next += 1;
+            }
+            let to = way.get(next).copied().unwrap_or(at_camp());
+            // Whoever is held up by a tree or a rock goes round it.
+            let (x, z) = (to.x - from.x, to.z - from.z);
+            let (sin, cos) = f64::sin_cos(side * bend);
+            let pace = if near_line(WORLD.trails, from.x, from.z, 1.6) { 5.2 } else { 3.2 };
+            let share = (pace * every / 1000.0 / x.hypot(z).max(0.01)).min(1.0);
+            game.now += every;
+            step(game, pt(from.x + share * (x * cos - z * sin), from.z + share * (x * sin + z * cos)));
+            game.breathe(1);
+            let Some(player) = game.player(1) else { return (false, short) };
+            let went = dist(player.b.at, from) > 0.6 * share * x.hypot(z);
+            bend = if went { (bend - 0.12).max(0.0) } else { bend + 0.5 };
+            if bend > 2.6 {
+                (bend, side) = (0.5, -side);
+            }
+            if let Some(trip) = player.trip.as_ref() {
+                short = short.max(trip.mark() - trip.left());
+            }
+        }
+        (false, short)
+    }
+
+    fn at_camp() -> Pt {
+        pt(X, 0.0)
+    }
+
+    /// Straight along the way, at the speed of a walk. Answers how many of the
+    /// ways are over ice.
+    fn all(hours: std::ops::Range<u32>) -> u32 {
+        let mut game = game();
+        let (mut walks, mut iced) = (0, 0);
+        for hour in hours {
+            let now = 1.7e12 + SWING * f64::from(hour) / f64::from(HOURS);
+            for i in 0..PLACES {
+                let kit: &[&str] = [&[] as &[&str], &["canteen", "coat"]][(i % 2) as usize];
+                let Some(need) = stand(&mut game, place(i), now, kit) else { continue };
+                walks += 1;
+                iced += u32::from(path(&game).unwrap().1);
+                let (home, short) = walk(&mut game, 500.0, |game, to| {
+                    let from = game.player(1).unwrap().b.at;
+                    let now = game.now;
+                    // Water stops them, as it stops anybody.
+                    if !WORLD.shut_now(to, now) || WORLD.shut_now(from, now) {
+                        game.player_mut(1).unwrap().b.at = to;
+                    }
+                });
+                let line = line(now);
+                assert!(home, "from {:?} with {need} seconds, light at {line}, {kit:?}: {:?}", place(i), game.player(1).unwrap().b.at);
+                // Nobody who does what the mark says is told that it is too far.
+                assert!(short < 3.0, "from {:?}: {short} too few on the way, light at {line}, {kit:?}", place(i));
+            }
+        }
+        assert!(walks > 1000, "{walks}");
+        iced
+    }
+
+    // In ten parts, because each test has a minute.
+
+    #[test]
+    fn everybody_gets_home_on_what_the_mark_asks_for_in_the_first_tenth() {
+        let _ = all(0..2);
+    }
+
+    #[test]
+    fn everybody_gets_home_on_what_the_mark_asks_for_in_the_second_tenth() {
+        let _ = all(2..4);
+    }
+
+    #[test]
+    fn everybody_gets_home_on_what_the_mark_asks_for_in_the_third_tenth() {
+        let _ = all(4..6);
+    }
+
+    #[test]
+    fn everybody_gets_home_on_what_the_mark_asks_for_in_the_fourth_tenth() {
+        let _ = all(6..8);
+    }
+
+    #[test]
+    fn everybody_gets_home_on_what_the_mark_asks_for_in_the_fifth_tenth() {
+        assert!(all(8..10) > 20);
+    }
+
+    #[test]
+    fn everybody_gets_home_on_what_the_mark_asks_for_in_the_sixth_tenth() {
+        let _ = all(10..12);
+    }
+
+    #[test]
+    fn everybody_gets_home_on_what_the_mark_asks_for_in_the_seventh_tenth() {
+        let _ = all(12..14);
+    }
+
+    #[test]
+    fn everybody_gets_home_on_what_the_mark_asks_for_in_the_eighth_tenth() {
+        let _ = all(14..16);
+    }
+
+    #[test]
+    fn everybody_gets_home_on_what_the_mark_asks_for_in_the_ninth_tenth() {
+        let _ = all(16..18);
+    }
+
+    #[test]
+    fn everybody_gets_home_on_what_the_mark_asks_for_in_the_tenth_tenth() {
+        let _ = all(18..20);
+    }
+
+    /// The same with the steps that a page sends: round every tree and rock.
+    #[test]
+    fn everybody_gets_home_step_by_step() {
+        let mut game = game();
+        let mut walks = 0;
+        for i in 0..PLACES {
+            let now = 1.7e12 + SWING * f64::from(i % HOURS) / f64::from(HOURS);
+            let Some(need) = stand(&mut game, place(i), now, &[]) else { continue };
+            walks += 1;
+            let (home, _) = walk(&mut game, 125.0, |game, to| game.move_player(1, to, false));
+            assert!(home, "from {:?} with {need} seconds, light at {}: {:?}", place(i), line(now), game.player(1).unwrap().b.at);
+        }
+        assert!(walks > 500, "{walks}");
+    }
+
+    /// From the middle of the river it is as far to the one bank as to the
+    /// other, whatever the ice does.
+    #[test]
+    fn from_the_middle_of_the_river_the_way_home_is_over_the_nearer_bank() {
+        let mut game = game();
+        for east in [-60.0, 0.0, 56.0, 120.0, 200.0] {
+            let bank = Site::Vesper.land().home(pt(X + east, river::middle(east) - river::half(east) - 3.0), Kit { canteen: true, coat: true });
+            for second in 0..150 {
+                let at = pt(X + east, river::middle(east) + 0.4);
+                let now = 1.7e12 + f64::from(second) * 10_000.0;
+                if let Some(need) = stand(&mut game, at, now, &["canteen", "coat"]) {
+                    assert!(need < bank * 1.04 + 12.0, "{east} in second {second}: {need}, and {bank} from the bank");
+                }
+            }
+        }
+    }
+
+    /// Whoever waits on the far side is told to the second how long they can,
+    /// and that never gets less much faster than time does.
+    #[test]
+    fn nobody_is_surprised_when_the_ice_goes() {
+        let mut game = game();
+        let mut told = 0;
+        for east in [-100.0, 0.0, 60.0, 150.0, 200.0] {
+            let at = pt(X + east, river::middle(east) + 9.0);
+            let mut before: Option<f64> = None;
+            for second in 0..1500 {
+                stand(&mut game, at, 1.7e12 + f64::from(second) * 1000.0, &["canteen", "coat"]).unwrap();
+                let wait = game.player(1).unwrap().trip.as_ref().unwrap().ice();
+                if let Some(before) = before {
+                    assert!(wait.unwrap_or(0.0) > before - 10.0, "{east}: {before} seconds, and then {wait:?}");
+                    told += 1;
+                }
+                before = wait;
+            }
+        }
+        assert!(told > 1000, "it hardly ever counts on the ice: {told}");
+    }
+}

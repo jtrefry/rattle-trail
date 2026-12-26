@@ -1,97 +1,117 @@
 // Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
-import type { Role, ToPlayer, You } from "./api.ts";
+// How to play: the page itself, and tips that each appear once in a player's
+// life. The server says when, and remembers which were read: see `tips.rt`.
+import { api } from "./api.ts";
+import type { ToPlayer, ToTrail, View, You } from "./api.ts";
+import type { Turns } from "./calm.ts";
 import { $ } from "./dom.ts";
+import { helps, holds, timely } from "./tips.ts";
 
-// How to play: the page itself, and tips that each appear once, at the
-// moment they first matter. Only this browser remembers which were read.
+/** Where a browser kept the tips it had shown, before the server did. */
 const STORE="trail-tips";
-
-export type Tip = keyof typeof TIPS;
-
-export const TIPS={
-  hiker:["Look for glints","A glint is a find above a glowing ring. More appear as you reach new ground. Walk over one to put it in your satchel. It is yours for good once you bank it."],
-  snake:["Hunt from cover","Hide in the brush and wait. When a hiker comes close, press Space or tap Bite. Walk over glints to collect finds too."],
-  "find-hiker":["In your satchel","Step inside a cabin or reach an east gate to bank it. There is a cabin on each side of the river."],
-  "find-snake":["In your satchel","Press Hide in cover, or F at a hollow log, to bank it."],
-  nerve:["Your nerve is rising","The longer you go without banking, the more your satchel is worth: up to three times as much."],
-  warning:["That rattle is a snake","Look for the coil, and step aside when it strikes."],
-  bite:["Snakebite","Each bite costs you nerve. The third ends your run, and only a quarter of your satchel is saved."],
-  bank:["Safely banked","These finds are yours for good. Open your journal to see your collections."],
-  omen:["A great event","Follow the arrow at the top of the screen. Everybody can join in, and nobody can take your share."],
-  rank:["You ranked up","You have a craft point. Spend it in the journal, under Craft. It helps from your next run."],
-};
-
-function read(): Set<string> {
-  try { return new Set(JSON.parse(localStorage.getItem(STORE)!) || []); } catch { return new Set(); }
-}
-function write(seen: Set<string>) {
-  try { localStorage.setItem(STORE,JSON.stringify([...seen])); } catch { /* Shown again next time. */ }
+/** What this browser still remembers by itself. That is asked once. */
+function remembered(): string[] {
+  try {
+    const ids: unknown=JSON.parse(localStorage.getItem(STORE) ?? "[]");
+    localStorage.removeItem(STORE);
+    return Array.isArray(ids) ? ids.map(String) : [];
+  } catch { return []; }
 }
 
-export function setupGuide() {
-  let seen=read(), showing=false, timer: ReturnType<typeof setTimeout> | undefined=0 as never, bites=0;
-  const waiting: Tip[]=[];
+/** What to do about what is happening now. */
+const SOON=["warning","hiker"];
+/** A tip may be here before the view that it is about, but never by more than this. */
+const SOON_MS=2000;
 
-  function next() {
-    clearTimeout(timer);
-    const id=waiting.shift();
-    showing=Boolean(id);
-    $("tip").hidden=!id;
-    if (!id) return;
-    seen.add(id);
-    write(seen);
-    [$("tip-title").textContent,$("tip-text").textContent]=TIPS[id] as [string, string];
-    timer=setTimeout(next,14000);
-  }
-  function tip(id: Tip) {
-    if (seen.has(id) || waiting.includes(id)) return;
-    waiting.push(id);
-    if (!showing) next();
-  }
-  function stop() {
-    waiting.length=0;
-    next();
-  }
+/** Whoever has done what a tip is about needs no more of it than they have seen. */
+const DID: {[type in ToPlayer["type"]]?: string[]}={find:["hiker"],bank:["find-hiker","find-snake","find-far"]};
 
-  $("tip-done").onclick=next;
+/** `seen` is the last view, and `points` how many craft points are left to spend. */
+export function setupGuide(turns: Turns,send: (message: ToTrail) => void,seen: () => { you: You; view: View } | null,points: () => number) {
+  /** Read here long ago. The server may send one of them before it has heard so. */
+  let old: string[]=[];
+  /** What was on the screen in this run, at least for a moment. */
+  const begun=new Set<string>();
+  /** Where and when each was heard that nobody has read yet. The server sends one again when it is true again. */
+  const heard=new Map<string, { at: number; x?: number; z?: number }>();
+  /** The tip that is on the screen. */
+  let up="";
+  $("tip-done").onclick=()=>turns.next();
   for (const node of document.querySelectorAll<HTMLElement>(".how-open")) node.onclick=()=>{
     if ($("menu").open) $("menu").close();
     $("how").showModal();
     $("how").scrollTop=0;
   };
   $("how-done").onclick=()=>$("how").close();
-  $("tips-again").onclick=()=>{
-    seen=new Set();
-    write(seen);
-    $("tips-again").textContent="Tips are back on";
+  $("tips-again").onclick=async()=>{
     $("tips-again").disabled=true;
+    try {
+      await api("POST /legend",{act:"tips",id:""});
+      old=[];
+      $("tips-again").textContent="Tips are back on";
+    } catch {
+      $("tips-again").disabled=false;
+    }
   };
 
   return {
-    stop,
+    stop() { turns.clear(); heard.clear(); },
     /** A run begins. */
     begin() {
-      stop();
-      bites=0;
+      turns.clear();
+      begun.clear();
+      heard.clear();
+      const tips=remembered();
+      if (tips.length) send({type:"read",tips:old=tips});
       $("tips-again").textContent="Show the tips again";
       $("tips-again").disabled=false;
     },
-    /** News from the trail that a tip may explain. */
-    hear(message: ToPlayer,role: Role) {
-      if (message.type==="find") tip(`find-${role}`);
-      if (message.type==="bank" && !message.lost) tip("bank");
-      if (message.type==="omen" || message.type==="rank") tip(message.type);
-      if (message.type==="warning" && role==="hiker" && !message.distant) tip("warning");
-    },
-    /** What the player can see now. */
-    watch(you: You) {
-      if (!you.legend || you.finished) return;
-      tip(you.role);
-      if (you.legend.nerve>=1.25) tip("nerve");
-      if (you.role==="hiker" && you.bites>bites) tip("bite");
-      bites=you.bites;
+    /** They have just done what this tip is about, so it has been read. */
+    done(id: string) { if (up===id) turns.next(); },
+    /** A tip waits for its turn, and for a calm moment. */
+    hear(message: ToPlayer) {
+      const did=message.type==="bank" && message.lost ? undefined : DID[message.type], done=did?.filter(id=>begun.has(id) && !old.includes(id)) ?? [];
+      if (done.length) send({type:"read",tips:done});
+      old.push(...done);
+      if (message.type!=="tip" || old.includes(message.id)) return;
+      const {id,title,text,world}=message, waits=heard.has(id);
+      heard.set(id,{at:performance.now(),x:seen()?.you.x,z:seen()?.you.z});
+      if (waits) return;
+      const now=()=>{
+        const {you,view}=seen()!, {at,x=you.x,z=you.z}=heard.get(id)!;
+        return {you,view,points:points(),waited:performance.now()-at,gone:Math.hypot(you.x-x,you.z-z)};
+      };
+      let there=false;
+      turns.say({
+        late:!SOON.includes(id),
+        soon:SOON.includes(id),
+        helps:helps(id),
+        when:()=>!seen() || timely(id,now()),
+        // Long enough to read twice.
+        ms:4000+90*text.length,
+        draw() {
+          [$("tip-title").textContent,$("tip-text").textContent]=[title,text];
+          $("tip").hidden=false;
+          up=id;
+          begun.add(id);
+        },
+        erase() {
+          $("tip").hidden=true;
+          up="";
+        },
+        still() {
+          if (!seen()) return true;
+          const about=now(), here=(!world || (about.you.there?.id ?? "valley")===world) && holds(id,about);
+          there ||= here;
+          // What they have done meanwhile needs no words, unless they are reading them.
+          const still=(up===id || !old.includes(id)) && (here || !there && about.waited<SOON_MS);
+          if (!still) heard.delete(id);
+          return still;
+        },
+        read() { heard.delete(id); send({type:"read",tips:[id]}); },
+      });
     },
   };
 }

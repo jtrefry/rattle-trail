@@ -1,0 +1,175 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+//! Whoever walks straight at something small goes round it.
+//!
+//! A post, a trunk, a boulder, or a few of them close together: nobody means
+//! to stand in front of those. So the first time a step ends there, this looks
+//! which side is shorter, and then keeps a hand on the thing until the way
+//! ahead is clear again. A wall that is wider than a few steps stays a wall.
+//! It only ever takes steps that they could have taken themselves.
+
+use super::ground::{blocked, resolve_move, Role};
+use super::util::{dist, pt, Pt};
+use std::f64::consts::PI;
+
+/// How far to the side it is worth going, in meters.
+const WIDEST: f64 = 1.6;
+/// Nobody goes further back than this to get past something.
+const BACK: f64 = 1.5;
+/// The way ahead is clear if nothing is in it for this far.
+const CLEAR: f64 = 0.75;
+/// One step while it looks for a way, and how many it looks at.
+const STEP: f64 = 0.3;
+const STEPS: f64 = 30.0;
+/// This much room is needed to go one way, a little more than one step.
+const ROOM: f64 = 0.45;
+/// How long one of these lasts, and how long to wait before looking again.
+const LASTS_MS: f64 = 6000.0;
+const AGAIN_MS: f64 = 700.0;
+
+/// The way that somebody is taking round something.
+#[derive(Clone, Copy)]
+pub struct Detour {
+    /// 1 to the right, -1 to the left, or 0 if there is no way round.
+    side: f64,
+    /// How far they have turned from where they want to go, in twelfths of a circle.
+    turn: f64,
+    /// Where they want to go.
+    ahead: Pt,
+    until: f64,
+}
+
+/// Where a step from `from` to `to` ends, if `end` is where it would end
+/// without this.
+pub fn get_past(from: Pt, to: Pt, end: Pt, last: Option<Detour>, role: Role, now: f64) -> (Pt, Option<Detour>) {
+    let gap = dist(from, to);
+    if gap < 0.05 {
+        return (end, None);
+    }
+    let ahead = pt((to.x - from.x) / gap, (to.z - from.z) / gap);
+    // Whoever turns has something else in mind.
+    let last = last.filter(|one| now < one.until && one.ahead.x * ahead.x + one.ahead.z * ahead.z > 0.94);
+    let stopped = dist(from, end) < 0.3 * gap;
+    let detour = match last {
+        Some(one) if one.side == 0.0 => return (end, stopped.then_some(one)),
+        Some(one) if !clear(from, ahead, role) => one,
+        _ if stopped => match shorter_side(from, ahead, role) {
+            Some(side) => Detour { side, turn: 1.0, ahead, until: now + LASTS_MS },
+            None => return (end, Some(Detour { side: 0.0, turn: 0.0, ahead, until: now + AGAIN_MS })),
+        },
+        _ => return (end, None),
+    };
+    match hand_on_it(from, ahead, detour.side, detour.turn, gap, role) {
+        Some((at, turn)) => (at, Some(Detour { turn, ..detour })),
+        None => (end, None),
+    }
+}
+
+fn clear(from: Pt, ahead: Pt, role: Role) -> bool {
+    let mut far = 0.25;
+    while far <= CLEAR {
+        if blocked(pt(from.x + ahead.x * far, from.z + ahead.z * far), role) {
+            return false;
+        }
+        far += 0.25;
+    }
+    true
+}
+
+/// One step beside the thing, turned away from it no further than it takes.
+/// Returns where it ends, and how far they had to turn.
+fn hand_on_it(from: Pt, ahead: Pt, side: f64, turn: f64, step: f64, role: Role) -> Option<(Pt, f64)> {
+    let mut turn = (turn - 1.0).max(0.0);
+    while turn < 5.5 {
+        let angle = turn * side * PI / 6.0;
+        let (c, s) = (angle.cos(), angle.sin());
+        let way = pt(ahead.x * c - ahead.z * s, ahead.z * c + ahead.x * s);
+        let open = |far: f64| !blocked(pt(from.x + way.x * far, from.z + way.z * far), role);
+        if open(ROOM) && open(ROOM / 2.0) {
+            let to = pt(from.x + way.x * step, from.z + way.z * step);
+            let end = resolve_move(from, to, role, false, false);
+            // It may graze something on the way, and then it leads nowhere.
+            if dist(end, from) > 0.8 * step {
+                return Some((end, turn));
+            }
+        }
+        turn += 1.0;
+    }
+    None
+}
+
+/// Try both sides in mind, and take the one that gets past it sooner.
+fn shorter_side(from: Pt, ahead: Pt, role: Role) -> Option<f64> {
+    let (mut best, mut least) = (None, STEPS + 1.0);
+    for side in [1.0, -1.0] {
+        let (mut at, mut turn, mut steps) = (from, 1.0, 1.0);
+        while steps < least {
+            let Some((next, turned)) = hand_on_it(at, ahead, side, turn, STEP, role) else { break };
+            (at, turn) = (next, turned);
+            let (dx, dz) = (at.x - from.x, at.z - from.z);
+            let on = dx * ahead.x + dz * ahead.z;
+            if (dz * ahead.x - dx * ahead.z).abs() > WIDEST || on < -BACK {
+                break;
+            }
+            if on > 0.5 && clear(at, ahead, role) {
+                least = steps;
+                best = Some(side);
+                break;
+            }
+            steps += 1.0;
+        }
+    }
+    best
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::worlds::valley::{CABINS, STARTS};
+    use super::*;
+
+    /// Hold the key for walking, in one direction, for so many steps.
+    fn hold(from: Pt, ahead: Pt, steps: u32) -> Pt {
+        let (mut at, mut detour, mut now) = (from, None, 1.8e12);
+        for _ in 0..steps {
+            now += 130.0;
+            let to = pt(at.x + ahead.x * 0.31, at.z + ahead.z * 0.31);
+            let end = resolve_move(at, to, Role::Hiker, false, false);
+            (at, detour) = get_past(at, to, end, detour, Role::Hiker, now);
+            assert!(!blocked(at, Role::Hiker), "{at:?}");
+        }
+        at
+    }
+
+    /// The page looks east there.
+    #[test]
+    fn the_first_steps_lead_far_from_every_spot_where_a_run_begins() {
+        let mut stopped = 0;
+        for gate in STARTS {
+            for spot in 0..35 {
+                let at = pt(gate.x - 3.0 + f64::from(spot % 7), gate.z - 2.0 + f64::from(spot / 7));
+                if blocked(at, Role::Hiker) {
+                    continue;
+                }
+                let gone = hold(at, pt(1.0, 0.0), 160).x - at.x;
+                assert!(gone > 25.0, "{gone} from {at:?}");
+                if gone < 40.0 {
+                    stopped += 1;
+                }
+            }
+        }
+        assert!(stopped < 15, "{stopped}");
+    }
+
+    #[test]
+    fn a_wall_is_still_a_wall() {
+        for cabin in CABINS {
+            let mut from = pt(cabin.x - 3.2, cabin.z);
+            while blocked(from, Role::Hiker) {
+                from.x -= 0.2;
+            }
+            let at = hold(from, pt(1.0, 0.0), 120);
+            assert!(at.x < cabin.x, "{at:?} is through {}", cabin.x);
+        }
+    }
+}

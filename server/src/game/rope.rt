@@ -1,0 +1,950 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+//! Up a ledge that nobody can climb, or down one, and back.
+//!
+//! Whoever has a rope can go. It hangs there until the last one is off the
+//! shelf, for anybody to climb, and somebody above can pull. Then it is back
+//! with its owner, wherever they are. Nobody is ever stuck: there is always a
+//! way off a rock, and out of a hole there is always the rope.
+
+use super::book::place_name;
+use super::directions::way;
+use super::ground::{blocked, Role};
+use super::height::Lift;
+use super::names::{called, FRIEND};
+use super::out::{array, Out};
+use super::outdoors::Ledge;
+use super::state::{Game, Key, Player, Stance};
+use super::util::{dist, pt, Pt};
+use super::wear::found_in;
+use super::worlds::{of, Act, World};
+
+/// How close to a rock, or to the edge of a hole, somebody can use a ledge.
+/// Any side will do: they walk round to where the rope goes.
+const REACH: f64 = 5.0;
+/// Walking up to it, in meters a second. Then throwing it, or taking hold.
+const WALK: f64 = 3.2;
+const THROW_MS: f64 = 1_100.0;
+const GRIP_MS: f64 = 250.0;
+/// Climbing a rope, and going down one, in meters a second.
+const CLIMB: f64 = 0.8;
+const LOWER: f64 = 1.5;
+/// Sliding down on the seat of one's trousers, and floating on a sunshade.
+const SLIDE: f64 = 3.6;
+const FLOAT: f64 = 1.3;
+/// The wind takes whoever floats along, but not farther than this.
+const DRIFTS: f64 = 5.0;
+/// From here somebody beside a hole has a rope in their hands.
+const HAND: f64 = 3.0;
+/// Every ledge can be seen from a trail, which is about this far away.
+const SEEN: f64 = 46.0;
+/// Two hikers stand this far from each other at the end of a rope.
+const ROOM: f64 = 1.0;
+/// Over this much of the way to the edge, a body comes in over it.
+const OVER: f64 = 0.95;
+/// How far behind each other two people use one rope, in time.
+const BEHIND_MS: f64 = 2_600.0;
+/// Whoever pulled goes on for a moment, and does not go over the edge.
+const STAYS_MS: f64 = 2_500.0;
+/// What is left of a climb after one good pull from above, and how soon the
+/// next can come.
+const PULL: f64 = 0.62;
+const PULL_MS: f64 = 700.0;
+
+/// Where a rope has taken somebody.
+#[derive(Clone, Copy, Default)]
+pub enum Hold {
+    #[default]
+    Nothing,
+    /// They stand on the shelf.
+    On(&'static Ledge),
+    Going(Way),
+}
+
+/// Somebody on their way up or down.
+#[derive(Clone, Copy)]
+pub struct Way {
+    ledge: &'static Ledge,
+    /// Toward the shelf, or back to the ground.
+    to_shelf: bool,
+    how: How,
+    /// Where they were, where they take hold or step off, and where they will
+    /// stand.
+    from: Pt,
+    begins: Pt,
+    ends: Pt,
+    /// When they set out, when they are at the rope, when they have hold of
+    /// it, and when they are there.
+    since: f64,
+    comes: f64,
+    starts: f64,
+    until: f64,
+    throws: bool,
+    /// They are close enough to the end to see who stands there.
+    sees: bool,
+    /// The last one to pull, and when.
+    pulled: Option<(Key, f64)>,
+}
+
+/// A rope over the edge of a ledge. While it hangs, it is on nobody's back.
+pub struct Hung {
+    ledge: &'static str,
+    owner: Key,
+    /// What its owner is called, and which rope it is.
+    name: String,
+    look: String,
+    /// When it is over the edge.
+    since: f64,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum How {
+    Rope,
+    Slide,
+    Float,
+}
+
+impl How {
+    fn name(self) -> &'static str {
+        match self {
+            How::Rope => "rope",
+            How::Slide => "slide",
+            How::Float => "float",
+        }
+    }
+}
+
+impl Player {
+    /// The ledge whose shelf this player stands on.
+    pub fn shelf(&self) -> Option<&'static Ledge> {
+        match self.hold {
+            // Anything that takes them elsewhere takes them off it.
+            Hold::On(ledge) if ledge.holds(self.b.at) => Some(ledge),
+            _ => None,
+        }
+    }
+
+    /// The ledge this player is going up or down.
+    pub fn climbs(&self) -> Option<&'static Ledge> {
+        match self.hold {
+            Hold::Going(way) => Some(way.ledge),
+            _ => None,
+        }
+    }
+
+    /// Let go of any ledge, with both feet on the ground.
+    pub fn stand_down(&mut self) {
+        self.hold = Hold::Nothing;
+        self.b.lift = Lift::Ground;
+    }
+}
+
+impl Way {
+    /// Where they are now: walking up to it, on it, or coming over the edge.
+    fn at(&self, up: f64, now: f64) -> Pt {
+        let ledge = self.ledge;
+        if now < self.comes {
+            let part = (now - self.since) / (self.comes - self.since).max(1.0);
+            return if self.to_shelf { ledge.round(self.from, self.begins, part) } else { between(self.from, self.begins, part) };
+        }
+        if self.how == How::Float {
+            // One step off the edge, and then the wind has them.
+            let off = between(self.begins, ledge.clear_of(self.begins), (now - self.comes) / (self.starts - self.comes).max(1.0));
+            let part = (now - self.starts) / (self.until - self.starts).max(1.0);
+            return if part <= 0.0 { off } else { ledge.clear_of(between(off, self.ends, part)) };
+        }
+        let (wall, low, high) = (ledge.wall(), ledge.high.min(0.0), ledge.high.max(0.0));
+        let rising = (ledge.high > 0.0) == self.to_shelf;
+        let (top, bottom) = if rising { (self.ends, wall) } else { (self.begins, self.ends) };
+        if high - up < OVER { between(wall, top, eased(1.0 - (high - up) / OVER)) } else { between(wall, bottom, eased(1.0 - (up - low) / OVER)) }
+    }
+}
+
+/// Slow at both ends.
+fn eased(part: f64) -> f64 {
+    let part = part.max(0.0).min(1.0);
+    part * part * (3.0 - 2.0 * part)
+}
+
+/// A point on the way from one to another, for a part from 0 to 1.
+fn between(from: Pt, to: Pt, part: f64) -> Pt {
+    let part = part.max(0.0).min(1.0);
+    pt(from.x + (to.x - from.x) * part, from.z + (to.z - from.z) * part)
+}
+
+/// The same turn the shorter way round.
+fn shorter(turn: f64) -> f64 {
+    turn.sin().atan2(turn.cos())
+}
+
+impl Ledge {
+    /// Seconds of air from the shelf to the foot, with time to look round.
+    pub fn way_off(&self) -> f64 {
+        self.high.abs() / CLIMB + 6.0
+    }
+
+    /// Whether this is close enough to use it.
+    pub fn near(&self, at: Pt) -> bool {
+        dist(self.shelf, at) < self.wide + REACH
+    }
+
+    /// How far from the middle of the shelf, and which way.
+    fn polar(&self, at: Pt) -> (f64, f64) {
+        (dist(at, self.shelf), (at.x - self.shelf.x).atan2(at.z - self.shelf.z))
+    }
+
+    fn spot(&self, out: f64, turn: f64) -> Pt {
+        pt(self.shelf.x + out * turn.sin(), self.shelf.z + out * turn.cos())
+    }
+
+    /// The way on foot from one place to another: up to the rock or the hole,
+    /// and then along it, and never through it. How long each half is.
+    fn way_round(&self, from: Pt, to: Pt) -> (f64, f64) {
+        let ((out, turn), (end, goal)) = (self.polar(from), self.polar(to));
+        ((end - out).abs(), shorter(goal - turn).abs() * end)
+    }
+
+    /// Where somebody is after a part of that way, from 0 to 1.
+    fn round(&self, from: Pt, to: Pt, part: f64) -> Pt {
+        let ((out, turn), (end, goal)) = (self.polar(from), self.polar(to));
+        let (straight, along) = self.way_round(from, to);
+        let gone = (straight + along) * part.max(0.0).min(1.0);
+        let (near, round) = ((gone / straight.max(0.01)).min(1.0), ((gone - straight) / along.max(0.01)).max(0.0).min(1.0));
+        self.spot(out + (end - out) * near, turn + shorter(goal - turn) * round)
+    }
+
+    /// The same place, or the nearest that a body beside the rock can be in.
+    fn clear_of(&self, at: Pt) -> Pt {
+        let (out, turn) = self.polar(at);
+        self.spot(out.max(self.wide + 0.95), turn)
+    }
+}
+
+impl Game {
+    /// The rope that hangs from this ledge, if one does.
+    pub fn rope_on(&self, ledge: &Ledge) -> Option<&Hung> {
+        self.hung.iter().find(|rope| rope.ledge == ledge.id && self.now >= rope.since)
+    }
+
+    /// Whether this player's rope hangs somewhere, so that they have none.
+    pub fn rope_out(&self, key: Key) -> bool {
+        self.hung.iter().any(|rope| rope.owner == key && self.now >= rope.since)
+    }
+
+    /// A place at the end of a rope where nobody stands: this one, or the
+    /// nearest beside it, round the ledge.
+    fn room(&self, key: Key, ledge: &Ledge, at: Pt) -> Pt {
+        let (out, turn) = ledge.polar(at);
+        let step = ROOM / out.max(ROOM);
+        let free = |spot: Pt| {
+            let taken = self.players.iter().any(|other| other.key != key && other.hiker() && dist(other.b.at, spot) < ROOM * 0.9);
+            !taken && (out <= ledge.wide || !blocked(spot, Role::Hiker))
+        };
+        let beside = [0.0, 1.0, -1.0, 2.0, -2.0, 3.0, -3.0, 4.0, -4.0];
+        beside.iter().map(|steps| ledge.spot(out, turn + steps * step)).find(|spot| free(*spot)).unwrap_or(at)
+    }
+
+    /// Whether somebody can go this way now, with nobody in their way.
+    fn rope_free(&self, ledge: &Ledge, to_shelf: bool) -> bool {
+        self.players.iter().all(|other| match other.hold {
+            Hold::Going(way) if way.ledge.id == ledge.id && way.how != How::Float => {
+                way.to_shelf == to_shelf && self.now >= way.starts + BEHIND_MS
+            }
+            _ => true,
+        })
+    }
+
+    /// Whoever climbs this rope toward the end that `player` stands at.
+    fn climber_for(&self, player: &Player, ledge: &Ledge) -> Option<&Player> {
+        // Beside a hole, only from where the rope goes over.
+        let above = if ledge.high > 0.0 { player.shelf().is_some() } else { player.shelf().is_none() && dist(ledge.rim(), player.b.at) < HAND };
+        let coming = |other: &&Player| match other.hold {
+            Hold::Going(way) => way.ledge.id == ledge.id && way.how == How::Rope && way.to_shelf == (ledge.high > 0.0) && self.now >= way.starts,
+            _ => false,
+        };
+        self.players.iter().filter(|other| above && other.key != player.key).find(coming)
+    }
+
+    /// What this player could do at a ledge. The first is the likeliest.
+    pub fn ledge_acts(&self, key: Key) -> Vec<Act> {
+        let Some(player) = self.player(key).filter(|player| player.hiker() && player.about()) else { return Vec::new() };
+        if player.carry.is_some() || player.along.is_some() || player.climbs().is_some() || self.now < player.b.jump_until {
+            return Vec::new();
+        }
+        // Both hands are on the leaf, or on a branch.
+        if player.leaf || player.airborne() {
+            return Vec::new();
+        }
+        let at = player.b.at;
+        let ledges = of(at).outdoors().ledges;
+        let near = |(_, ledge): &(usize, &'static Ledge)| match player.shelf() {
+            Some(shelf) => shelf.id == ledge.id,
+            None => ledge.near(at),
+        };
+        let Some((which, ledge)) = ledges.iter().enumerate().find(near) else { return Vec::new() };
+        let act = |what: &'static str, words: &str| Act { what, value: which as f64, words: words.to_owned() };
+        let mut acts = Vec::new();
+        let up = ledge.high > 0.0;
+        if let Some(climber) = self.climber_for(player, ledge) {
+            acts.push(act("ledge-pull", &format!("Pull {} up", called(&climber.name, FRIEND))));
+        }
+        // Whoever still has the rope in their hands does not go anywhere.
+        if self.now - player.gear.heaved_at < STAYS_MS {
+            return acts;
+        }
+        let (rope, free) = (self.rope_on(ledge), self.rope_free(ledge, player.shelf().is_none()));
+        if player.shelf().is_none() {
+            let own = player.run.packed("rope") && !self.rope_out(key);
+            let way = if up { "up" } else { "down" };
+            match rope {
+                _ if !free => {}
+                Some(rope) if rope.owner == key => acts.push(act("ledge-rope", &format!("Climb {way} your rope"))),
+                Some(rope) => acts.push(act("ledge-rope", &format!("Climb {way} {}'s rope", called(&rope.name, FRIEND)))),
+                _ if own => acts.push(act("ledge-rope", if up { "Climb up with the rope" } else { "Climb down with the rope" })),
+                _ => acts.push(act("ledge-look", if up { "Look up" } else { "Look down" })),
+            }
+            return acts;
+        }
+        if rope.is_some() && free {
+            acts.push(act("ledge-rope", if up { "Climb down" } else { "Climb out" }));
+        }
+        if up && player.gear.open {
+            acts.push(act("ledge-float", "Step off, and float"));
+        }
+        if up && free {
+            acts.push(act("ledge-slide", "Slide down"));
+        }
+        acts
+    }
+
+    /// Do one of those. A page can ask for anything, so it is checked again.
+    pub fn use_ledge(&mut self, key: Key, what: &str, value: f64) {
+        if !self.ledge_acts(key).iter().any(|act| act.what == what && act.value == value) {
+            return;
+        }
+        let Some(player) = self.player(key) else { return };
+        let ledges = of(player.b.at).outdoors().ledges;
+        let on = player.shelf();
+        let Some(ledge) = on.or_else(|| ledges.iter().enumerate().find(|(i, _)| *i as f64 == value).map(|(_, ledge)| ledge)) else { return };
+        match what {
+            "ledge-rope" => self.start_climb(key, ledge, on.is_none(), How::Rope),
+            "ledge-slide" => self.start_climb(key, ledge, false, How::Slide),
+            "ledge-float" => self.start_climb(key, ledge, false, How::Float),
+            "ledge-pull" => self.pull(key, ledge),
+            "ledge-look" => {
+                let words = if ledge.high > 0.0 {
+                    "It is too smooth for hands, and somebody has been up there. A rope would do it, or a friend with one."
+                } else {
+                    "It goes down farther than a jump, and something lies there. A rope would do it, or a friend with one."
+                };
+                self.recount(key, ledge.name, words, "");
+            }
+            _ => {}
+        }
+    }
+
+    fn start_climb(&mut self, key: Key, ledge: &'static Ledge, to_shelf: bool, how: How) {
+        let now = self.now;
+        let hangs = self.rope_on(ledge).is_some();
+        let Some(player) = self.player(key) else { return };
+        let (from, wind) = (player.b.at, of(player.b.at).outdoors().wind_at(now));
+        let up = ledge.high > 0.0;
+        let rising = up == to_shelf;
+        let speed = match how {
+            How::Rope if rising => CLIMB,
+            How::Rope => LOWER,
+            How::Slide => SLIDE,
+            How::Float => FLOAT,
+        };
+        let lasts = ledge.high.abs() / speed * 1000.0;
+        let above = if up { ledge.brink() } else { ledge.rim() };
+        let begins = match how {
+            // From wherever they are on the shelf.
+            How::Float => ledge.spot(ledge.wide, ledge.polar(from).1),
+            // They sit down on the edge first.
+            How::Slide => ledge.spot(ledge.wide, ledge.polar(above).1),
+            _ if rising => ledge.wall(),
+            _ => above,
+        };
+        let ends = if how == How::Float {
+            let hard = wind.x.hypot(wind.z);
+            let far = (lasts / 1000.0).min(DRIFTS / hard.max(0.1));
+            let off = ledge.clear_of(begins);
+            self.room(key, ledge, ledge.clear_of(of(from).keep_in(pt(off.x + wind.x * far, off.z + wind.z * far))))
+        } else if to_shelf {
+            ledge.brink()
+        } else {
+            ledge.rim()
+        };
+        let throws = to_shelf && !hangs;
+        let walk = if to_shelf { let (straight, along) = ledge.way_round(from, begins); straight + along } else { dist(from, begins) };
+        let comes = now + walk / WALK * 1000.0;
+        let starts = comes + if throws { THROW_MS } else { GRIP_MS };
+        let way = Way { ledge, to_shelf, how, from, begins, ends, since: now, comes, starts, until: starts + lasts, throws, sees: how == How::Float, pulled: None };
+        if throws {
+            let (name, look) = (player.name.clone(), player.run.worn_as("rope").to_owned());
+            self.hung.push(Hung { ledge: ledge.id, owner: key, name, look, since: comes });
+        }
+        let Some(player) = self.player_mut(key) else { return };
+        // A sunshade needs a hand, and so does a rope.
+        if how == How::Rope {
+            player.put_away();
+        }
+        player.b.stance = Stance::Stand;
+        player.b.moved_at = Some(now);
+        // They face the wall: ahead of them on a rock, and behind them in a hole.
+        let toward = pt(ledge.shelf.x - ledge.foot.x, ledge.shelf.z - ledge.foot.z);
+        let gap = toward.x.hypot(toward.z).max(0.1) * if up { 1.0 } else { -1.0 };
+        player.b.face = pt(toward.x / gap, toward.z / gap);
+        player.b.lift = Lift::Carried { from: player.b.up(now), to: if to_shelf { ledge.high } else { 0.0 }, since: starts, lasts };
+        player.hold = Hold::Going(way);
+        self.clock = true;
+        self.mark_stale();
+    }
+
+    /// Haul up whoever is on the rope.
+    fn pull(&mut self, key: Key, ledge: &'static Ledge) {
+        let now = self.now;
+        let Some(climber) = self.player(key).and_then(|player| self.climber_for(player, ledge)).map(|climber| climber.key) else { return };
+        let Some(climber) = self.player_mut(climber) else { return };
+        let Hold::Going(way) = &mut climber.hold else { return };
+        let ready = way.pulled.map_or(true, |(_, at)| now - at >= PULL_MS) && now >= way.starts;
+        if !ready {
+            return;
+        }
+        way.pulled = Some((key, now));
+        let left = (way.until - now).max(0.0) * PULL;
+        way.until = now + left;
+        let to = if way.to_shelf { ledge.high } else { 0.0 };
+        climber.b.carry_to(to, left / 1000.0, now);
+        if let Some(player) = self.player_mut(key) {
+            player.gear.heaved_at = now;
+        }
+        self.mark_stale();
+    }
+
+    /// Go on with every climb. True while there is one.
+    pub fn tend_ropes(&mut self) -> bool {
+        let now = self.now;
+        let (mut busy, mut helped, mut off) = (false, Vec::new(), Vec::new());
+        self.step_aside();
+        for player in self.players.iter_mut() {
+            let Hold::Going(way) = player.hold else { continue };
+            busy = true;
+            // Gone through a ring, or carried home, in the middle of it.
+            if dist(player.b.at, way.ledge.shelf) > way.ledge.wide + REACH + DRIFTS {
+                player.stand_down();
+                continue;
+            }
+            if now < way.until {
+                player.b.at = way.at(player.b.up(now), now);
+                continue;
+            }
+            player.b.at = way.ends;
+            player.b.moved_at = Some(now);
+            if way.to_shelf {
+                player.hold = Hold::On(way.ledge);
+            } else {
+                player.stand_down();
+                off.push(player.key);
+            }
+            if let Some((helper, _)) = way.pulled {
+                helped.push((helper, player.key));
+            }
+        }
+        for (helper, helped) in helped {
+            if let Some(name) = self.player(helped).map(|player| called(&player.name, FRIEND)) {
+                self.thank(helper, helped, &format!("You pulled {name} up"));
+            }
+        }
+        self.bring_ropes_back(&off);
+        if busy {
+            self.mark_stale();
+        }
+        busy
+    }
+
+    /// Whoever comes over an edge, or down to the ground, takes a step to the
+    /// side if somebody stands there already.
+    fn step_aside(&mut self) {
+        for key in self.keys() {
+            let Some(player) = self.player(key) else { continue };
+            let Hold::Going(way) = player.hold else { continue };
+            let to = if way.to_shelf { way.ledge.high } else { 0.0 };
+            if way.sees || self.now < way.starts || (player.b.up(self.now) - to).abs() > OVER {
+                continue;
+            }
+            let ends = self.room(key, way.ledge, way.ends);
+            if let Some(player) = self.player_mut(key) {
+                player.hold = Hold::Going(Way { ends, sees: true, ..way });
+            }
+        }
+    }
+
+    /// Once nobody is up or down there, a rope is back with its owner. Whoever
+    /// came off it just now, in `off`, has it in their hands.
+    fn bring_ropes_back(&mut self, off: &[Key]) {
+        let used = |rope: &Hung| self.players.iter().any(|player| player.shelf().or(player.climbs()).map_or(false, |ledge| ledge.id == rope.ledge));
+        let back: Vec<(Key, &'static str)> = self.hung.iter().filter(|rope| !used(rope)).map(|rope| (rope.owner, rope.ledge)).collect();
+        if back.is_empty() {
+            return;
+        }
+        self.hung.retain(|rope| !back.iter().any(|(_, ledge)| *ledge == rope.ledge));
+        for (owner, ledge) in back {
+            let still_here = self.player(owner).map_or(false, |player| of(player.b.at).outdoors().ledges.iter().any(|other| other.id == ledge));
+            if still_here && !off.contains(&owner) {
+                self.notice(owner, "Your rope is back on your pack. It says that it had a nice time");
+            }
+        }
+        self.mark_stale();
+    }
+
+    /// Somebody may have come past a ledge for the first time. Everybody is told
+    /// once, with a rope or without one, and it is on their map from then on.
+    pub fn see_ledge(&mut self, key: Key) {
+        let Some(player) = self.player(key).filter(|player| player.hiker()) else { return };
+        let (at, world) = (player.b.at, of(player.b.at));
+        let new = |ledge: &&Ledge| dist(ledge.shelf, at) < SEEN && !player.knows(&place_name(world, ledge.id));
+        let Some(ledge) = world.outdoors().ledges.iter().find(new) else { return };
+        let account = player.account.clone();
+        let mut profile = self.profile(&account);
+        profile.known.push(place_name(world, ledge.id));
+        self.keep_profile(&account, &profile);
+        let ring = if ledge.high > 0.0 { "at the top" } else { "beside it" };
+        self.notice(key, &format!("{} is {} you. There is an iron ring {ring}, for a rope. It is on your map now", ledge.name, way(at, ledge.shelf)));
+    }
+
+    /// How somebody hangs on a ledge now, for the page to draw them.
+    pub fn climb_json(&self, player: &Player) -> Option<String> {
+        let ledge = player.climbs().or(player.shelf())?;
+        let mut out = Out::new();
+        out.str("ledge", ledge.id);
+        if let Hold::Going(way) = player.hold {
+            // Until then they only walk, on the ground or on the shelf.
+            if self.now >= way.comes {
+                out.str("how", way.how.name());
+                out.flag("throws", way.throws && self.now < way.starts);
+            } else if way.to_shelf {
+                return None;
+            }
+        }
+        Some(out.finish())
+    }
+
+    /// What still lies on the ledges of a world for this player. A moment by a
+    /// ledge's own name is about the thing that somebody left on it.
+    pub fn caches_json(&self, player: &Player, world: &World) -> String {
+        let left = world.outdoors().ledges.iter().filter_map(|ledge| {
+            let name = format!("{}/{}", world.id, ledge.id);
+            let version = found_in(&name).filter(|_| !player.knows(&name))?;
+            let mut out = Out::new();
+            out.str("ledge", ledge.id);
+            out.str("item", version.item);
+            out.str("look", version.id);
+            Some(out.finish())
+        });
+        array(&left.collect::<Vec<String>>())
+    }
+
+    /// The ropes that hang in this world: from which ledge, and which version.
+    pub fn ropes_json(&self, ledges: &'static [Ledge]) -> String {
+        let hanging = ledges.iter().filter_map(|ledge| {
+            let rope = self.rope_on(ledge)?;
+            let mut out = Out::new();
+            out.str("ledge", ledge.id);
+            if !rope.look.is_empty() {
+                out.str("look", &rope.look);
+            }
+            Some(out.finish())
+        });
+        array(&hanging.collect::<Vec<String>>())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::game::kit::testing::*;
+    use crate::game::home::found_json;
+    use crate::game::out::num_in;
+    use crate::game::state::Game;
+    use crate::game::worlds::WORLDS;
+
+    fn act(game: &mut Game, key: Key, what: &str) {
+        let act = game.ledge_acts(key).into_iter().find(|act| act.what == what).unwrap_or_else(|| panic!("no {what} here"));
+        ask(game, key, &format!("{{\"type\":\"play\",\"what\":\"{what}\",\"value\":{}}}", act.value));
+    }
+
+    fn step(game: &mut Game, key: Key, dx: f64, dz: f64) {
+        let at = game.player(key).unwrap().b.at;
+        ask(game, key, &format!("{{\"type\":\"move\",\"x\":{},\"z\":{}}}", at.x + dx, at.z + dz));
+    }
+
+    /// Wait until somebody is where the rope takes them. Nobody is there at
+    /// once, and nobody is suddenly somewhere else.
+    fn arrive(game: &mut Game, key: Key) {
+        let mut waited = 0.0;
+        while let Some(before) = game.player(key).filter(|player| player.climbs().is_some()).map(|player| player.b.at) {
+            wait(game, 0.1);
+            waited += 0.1;
+            let went = dist(game.player(key).unwrap().b.at, before);
+            assert!(went < 0.6, "{went} m at once");
+            assert!(waited < 20.0, "still on the way");
+        }
+        assert!(waited > 1.0);
+    }
+
+    /// Up or down every ledge there is, round its shelf, and back.
+    #[test]
+    fn a_rope_goes_up_or_down_every_ledge_and_back() {
+        for world in WORLDS {
+            for ledge in world.outdoors().ledges {
+                let mut game = gray(&["Ann"]);
+                pack(&mut game, 1, &["rope"]);
+                let player = game.player_mut(1).unwrap();
+                // From as far away as the rope still reaches.
+                player.b.at = pt(ledge.foot.x + 2.0, ledge.foot.z);
+                player.trip.as_mut().unwrap().most = 9000.0;
+                player.trip.as_mut().unwrap().air = 9000.0;
+                act(&mut game, 1, "ledge-rope");
+                // Nothing else can be done with both hands on it.
+                assert!(game.ledge_acts(1).is_empty());
+                step(&mut game, 1, 3.0, 0.0);
+                ask(&mut game, 1, "{\"type\":\"jump\"}");
+                arrive(&mut game, 1);
+                let up = |game: &Game| game.player(1).unwrap().b.up(game.now);
+                assert_eq!(up(&game), ledge.high, "{}", ledge.id);
+                // No world has a way down of its own beside these.
+                assert!(world.site().map_or(true, |site| site.acts(&game, 1).is_empty()), "{}", ledge.id);
+                for (dx, dz) in [(1.0, 0.0), (0.0, 1.0), (-1.0, 0.0), (0.0, -1.0)] {
+                    for _ in 0..30 {
+                        game.now += 130.0;
+                        step(&mut game, 1, dx, dz);
+                        let player = game.player(1).unwrap();
+                        let away = dist(player.b.at, ledge.shelf);
+                        assert!(player.shelf().is_some() && away <= ledge.wide + 0.01, "{} m from {}", away, ledge.id);
+                    }
+                }
+                // A jump lands on the shelf again.
+                ask(&mut game, 1, "{\"type\":\"jump\"}");
+                game.now += 300.0;
+                assert!((up(&game) - ledge.high) > 0.3);
+                game.now += 5000.0;
+                assert_eq!(up(&game), ledge.high);
+                act(&mut game, 1, "ledge-rope");
+                arrive(&mut game, 1);
+                let player = game.player(1).unwrap();
+                assert!(player.shelf().is_none() && player.b.up(game.now) == 0.0 && player.b.at == ledge.rim());
+                assert!(game.ledge_acts(1).iter().any(|act| act.what == "ledge-rope"), "{}: too far to go again", ledge.id);
+            }
+        }
+    }
+
+    #[test]
+    fn without_a_rope_there_is_only_looking() {
+        let mut game = gray(&["Ann"]);
+        for z in [-24.0, -26.0] {
+            put(&mut game, 1, 30.0, z);
+            assert_eq!(game.ledge_acts(1).iter().map(|act| act.what).collect::<Vec<_>>(), ["ledge-look"]);
+        }
+        act(&mut game, 1, "ledge-look");
+        assert!(told(&game, 1, "or a friend with one"));
+        ask(&mut game, 1, "{\"type\":\"play\",\"what\":\"ledge-rope\",\"value\":0}");
+        assert!(game.player(1).unwrap().climbs().is_none());
+    }
+
+    #[test]
+    fn a_friend_above_pulls_up_one_below() {
+        let slow = 5.0 / CLIMB;
+        for (x, up) in [(30.0, true), (60.0, false)] {
+            let mut game = gray(&["Ann", "Bee"]);
+            pack(&mut game, 1, &["rope"]);
+            put(&mut game, 1, x, -24.0);
+            put(&mut game, 2, x, -24.0);
+            act(&mut game, 1, "ledge-rope");
+            arrive(&mut game, 1);
+            // Bee has no rope, and climbs up Ann's, or stays above the hole.
+            let (climber, puller) = if up { (2, 1) } else { (1, 2) };
+            assert!(game.ledge_acts(puller).iter().all(|act| act.what != "ledge-pull"));
+            act(&mut game, climber, "ledge-rope");
+            // Nobody goes the other way on a rope that is in use.
+            assert!(game.ledge_acts(puller).iter().all(|act| act.what == "ledge-look"));
+            while !game.ledge_acts(puller).iter().any(|act| act.what == "ledge-pull") {
+                wait(&mut game, 0.1);
+            }
+            let mut took = 0.0;
+            while game.player(climber).unwrap().climbs().is_some() {
+                act(&mut game, puller, "ledge-pull");
+                wait(&mut game, 0.8);
+                took += 0.8;
+            }
+            assert!(took < slow * 0.65, "{took} s with help, and {slow} s without");
+            // One pull too many does not take them over the edge.
+            assert!(game.ledge_acts(puller).is_empty());
+            wait(&mut game, 2.6);
+            assert!(!game.ledge_acts(puller).is_empty());
+            assert_eq!(game.player(climber).unwrap().shelf().is_some(), up);
+            assert!(told(&game, puller, "You pulled"));
+        }
+    }
+
+    /// Whoever had the rope may leave, fall, or go home at any moment.
+    #[test]
+    fn nobody_is_left_on_a_ledge() {
+        for (x, up) in [(30.0, true), (60.0, false)] {
+            for when in [0.5, 3.0, 12.0, 20.0] {
+                let mut game = gray(&["Ann", "Bee"]);
+                pack(&mut game, 1, &["rope"]);
+                for key in [1, 2] {
+                    put(&mut game, key, x, -24.0);
+                }
+                act(&mut game, 1, "ledge-rope");
+                arrive(&mut game, 1);
+                act(&mut game, 2, "ledge-rope");
+                wait(&mut game, when);
+                game.leave(1);
+                wait(&mut game, 12.0);
+                if game.player(2).unwrap().shelf().is_some() {
+                    // The rope of whoever is gone still hangs in the hole.
+                    act(&mut game, 2, if up { "ledge-slide" } else { "ledge-rope" });
+                    wait(&mut game, 9.0);
+                }
+                let player = game.player(2).unwrap();
+                assert!(player.climbs().is_none() && player.shelf().is_none() && player.b.up(game.now) == 0.0);
+                let before = player.b.at;
+                step(&mut game, 2, 0.0, 1.0);
+                assert!(dist(game.player(2).unwrap().b.at, before) > 0.1);
+            }
+        }
+    }
+
+    /// A rope is on a back or on a rock, and never on both.
+    #[test]
+    fn a_rope_hangs_until_the_last_one_is_off() {
+        for (x, up) in [(30.0, true), (60.0, false)] {
+            let mut game = gray(&["Ann", "Bee"]);
+            // Both have one, and only Ann's is used.
+            for key in [1, 2] {
+                pack(&mut game, key, &["rope"]);
+                put(&mut game, key, x, -24.0);
+            }
+            game.player_mut(1).unwrap().run.worn = vec!["rope-red".to_owned()];
+            let hangs = |game: &Game| (game.ropes_json(of(game.player(1).unwrap().b.at).outdoors().ledges), game.rope_out(1), game.rope_out(2));
+            act(&mut game, 1, "ledge-rope");
+            arrive(&mut game, 1);
+            let words = |game: &Game, key: Key| game.ledge_acts(key).into_iter().map(|act| act.words).collect::<Vec<String>>().join(", ");
+            let owner = called(&game.player(1).unwrap().name, FRIEND);
+            assert_eq!(words(&game, 2), format!("Climb {} {owner}'s rope", if up { "up" } else { "down" }));
+            act(&mut game, 2, "ledge-rope");
+            arrive(&mut game, 2);
+            let red = hangs(&game);
+            assert!(red.0.contains("rope-red") && red.1 && !red.2, "{red:?}");
+            act(&mut game, 1, if up { "ledge-slide" } else { "ledge-rope" });
+            arrive(&mut game, 1);
+            // Bee is still there, and so is the rope, in the same color.
+            wait(&mut game, 3.0);
+            assert_eq!(hangs(&game), red);
+            assert_eq!(words(&game, 1), if up { "Climb up your rope" } else { "Climb down your rope" });
+            act(&mut game, 2, "ledge-rope");
+            arrive(&mut game, 2);
+            wait(&mut game, 0.2);
+            assert_eq!(hangs(&game), ("[]".to_owned(), false, false));
+            assert!(told(&game, 1, "Your rope is back"));
+        }
+    }
+
+    /// Nobody stands inside anybody else, up there or below.
+    #[test]
+    fn everybody_finds_a_place_of_their_own() {
+        for x in [30.0, 60.0] {
+            let names = ["Ann", "Bee", "Cid", "Dot"];
+            let mut game = gray(&names);
+            let apart = |game: &Game| {
+                for (i, one) in game.players.iter().enumerate() {
+                    for other in game.players.iter().skip(i + 1) {
+                        assert!(dist(one.b.at, other.b.at) > ROOM * 0.85, "{} and {}", one.name, other.name);
+                    }
+                }
+            };
+            for key in 1..=4 {
+                pack(&mut game, key, &["rope"]);
+            }
+            for down in [false, true] {
+                for key in 1..=4 {
+                    if !down {
+                        put(&mut game, key, x, -24.0);
+                    }
+                    act(&mut game, key, "ledge-rope");
+                    arrive(&mut game, key);
+                }
+                apart(&game);
+            }
+        }
+    }
+
+    /// From every side there is a way round to the rope, on open ground.
+    #[test]
+    fn a_ledge_can_be_used_from_every_side() {
+        for world in WORLDS {
+            for ledge in world.outdoors().ledges {
+                for side in 0..16 {
+                    let from = ledge.spot(ledge.wide + REACH - 0.1, side as f64 * std::f64::consts::PI / 8.0);
+                    if blocked(from, Role::Hiker) {
+                        continue;
+                    }
+                    let begins = if ledge.high > 0.0 { ledge.wall() } else { ledge.rim() };
+                    let mut was = from;
+                    for i in 0..=40 {
+                        let at = ledge.round(from, begins, i as f64 / 40.0);
+                        assert!(i == 40 || !blocked(at, Role::Hiker) || ledge.near(at) && dist(at, ledge.shelf) > ledge.wide + 0.7, "{}", ledge.id);
+                        assert!(dist(was, at) < 1.0 && dist(at, ledge.shelf) > ledge.wide + 0.7);
+                        was = at;
+                    }
+                }
+                let mut game = gray(&["Ann"]);
+                pack(&mut game, 1, &["rope"]);
+                let player = game.player_mut(1).unwrap();
+                // As far from the rope as there is.
+                player.b.at = ledge.spot(ledge.wide + REACH - 0.1, ledge.polar(ledge.foot).1 + 3.0);
+                player.trip.as_mut().unwrap().most = 9000.0;
+                player.trip.as_mut().unwrap().air = 9000.0;
+                act(&mut game, 1, "ledge-rope");
+                arrive(&mut game, 1);
+                assert!(game.player(1).unwrap().shelf().is_some(), "{}", ledge.id);
+            }
+        }
+    }
+
+    /// Two may use one rope, one behind the other.
+    #[test]
+    fn a_second_one_waits_for_a_little_room_on_the_rope() {
+        let mut game = gray(&["Ann", "Bee"]);
+        pack(&mut game, 1, &["rope"]);
+        for key in [1, 2] {
+            put(&mut game, key, 30.0, -24.0);
+        }
+        act(&mut game, 1, "ledge-rope");
+        assert!(game.ledge_acts(2).is_empty());
+        while game.ledge_acts(2).is_empty() {
+            wait(&mut game, 0.1);
+        }
+        assert!(game.player(1).unwrap().climbs().is_some());
+        act(&mut game, 2, "ledge-rope");
+        wait(&mut game, 1.0);
+        let up = |key| game.player(key).unwrap().b.up(game.now);
+        assert!(up(1) - up(2) > 1.8);
+    }
+
+    #[test]
+    fn a_line_that_drops_on_a_shelf_comes_back_at_its_foot() {
+        for x in [30.0, 60.0] {
+            let mut game = gray(&["Ann"]);
+            put(&mut game, 1, x, -30.0);
+            game.leave(1);
+            let known = crate::game::trail::Known::default();
+            game.join(1, "Ann", &json::from_str("{\"role\":\"hiker\",\"start\":1}").unwrap(), known);
+            assert_eq!(game.player(1).unwrap().b.at, pt(X + x, -24.0));
+        }
+    }
+
+    #[test]
+    fn the_way_home_from_a_shelf_counts_the_way_off_it() {
+        let mut game = gray(&["Ann"]);
+        pack(&mut game, 1, &["rope"]);
+        put(&mut game, 1, 30.0, -24.0);
+        let home = |game: &mut Game| {
+            wait(game, 0.2);
+            let view = game.player(1).map(|player| {
+                let mut out = Out::new();
+                game.trip_fields(&mut out, player);
+                out.finish()
+            });
+            let view: json::Value = json::from_str(&view.unwrap()).unwrap();
+            num_in(view.get("there").unwrap().get("gauge").unwrap(), "home")
+        };
+        let below = home(&mut game);
+        act(&mut game, 1, "ledge-rope");
+        arrive(&mut game, 1);
+        assert!(home(&mut game) >= below + 5.0 / LOWER);
+    }
+
+    /// Nobody has to leave the trail to hear of a ledge, and they hear it once.
+    #[test]
+    fn every_ledge_is_seen_from_a_trail() {
+        for world in WORLDS {
+            for ledge in world.outdoors().ledges {
+                let along = |(a, b, c, d): &(f64, f64, f64, f64), part: f64| pt(a + (c - a) * part, b + (d - b) * part);
+                let nearest = world.trails.iter().flat_map(|trail| (0..=60).map(move |i| along(trail, i as f64 / 60.0))).min_by(|a, b| dist(*a, ledge.shelf).total_cmp(&dist(*b, ledge.shelf)));
+                let Some(at) = nearest.filter(|_| world.id != "gray") else { continue };
+                assert!(dist(at, ledge.shelf) < SEEN - 1.0, "{} m from the trail to {}", dist(at, ledge.shelf), ledge.id);
+                let mut game = gray(&["Ann"]);
+                game.player_mut(1).unwrap().b.at = at;
+                game.see_ledge(1);
+                assert!(told(&game, 1, "for a rope") && told(&game, 1, ledge.name));
+                assert!(game.player(1).unwrap().knows(&place_name(world, ledge.id)));
+                assert!(found_json(world, game.player(1).unwrap()).contains(ledge.id));
+            }
+        }
+    }
+
+    #[test]
+    fn a_sunshade_is_a_slow_way_down() {
+        let mut game = gray(&["Ann"]);
+        pack(&mut game, 1, &["rope", "sunshade"]);
+        put(&mut game, 1, 30.0, -24.0);
+        act(&mut game, 1, "ledge-rope");
+        arrive(&mut game, 1);
+        weather(&mut game, false);
+        gear(&mut game, 1, "sunshade", 1.0);
+        // Not even a gust takes it from somebody who hangs from it.
+        weather(&mut game, true);
+        act(&mut game, 1, "ledge-float");
+        wait(&mut game, 2.0);
+        let player = game.player(1).unwrap();
+        assert!(player.b.up(game.now) > 2.0 && player.gear.open);
+        wait(&mut game, 4.0);
+        let player = game.player(1).unwrap();
+        assert!(player.b.up(game.now) == 0.0 && player.climbs().is_none());
+    }
+
+    /// Whoever floats goes with the wind, round the rock and past a friend.
+    #[test]
+    fn the_wind_takes_whoever_floats() {
+        for world in WORLDS {
+            for ledge in world.outdoors().ledges.iter().filter(|ledge| ledge.high > 0.0) {
+                for side in 0..8 {
+                    let mut game = gray(&["Ann", "Bee"]);
+                    pack(&mut game, 1, &["rope", "sunshade"]);
+                    let from = ledge.spot(ledge.wide - 0.5, side as f64 * std::f64::consts::PI / 4.0);
+                    for (key, at) in [(1, from), (2, ledge.foot)] {
+                        let player = game.player_mut(key).unwrap();
+                        player.b.at = at;
+                        player.trip.as_mut().unwrap().most = 9000.0;
+                        player.trip.as_mut().unwrap().air = 9000.0;
+                    }
+                    let before = game.now - 5.0;
+                    let player = game.player_mut(1).unwrap();
+                    player.b.carry_to(ledge.high, 0.001, before);
+                    player.hold = Hold::On(ledge);
+                    player.gear.open = true;
+                    let wind = world.outdoors().wind_at(game.now);
+                    act(&mut game, 1, "ledge-float");
+                    let mut least = f64::MAX;
+                    while game.player(1).unwrap().climbs().is_some() {
+                        wait(&mut game, 0.1);
+                        let player = game.player(1).unwrap();
+                        if player.b.up(game.now) < ledge.high - 0.2 {
+                            least = least.min(dist(player.b.at, ledge.shelf) - ledge.wide);
+                        }
+                    }
+                    let at = game.player(1).unwrap().b.at;
+                    assert!(least > 0.9 && !blocked(at, Role::Hiker), "{} m from {}", least, ledge.id);
+                    assert!(dist(at, ledge.foot) > ROOM * 0.85);
+                    let went = (at.x - from.x) * wind.x + (at.z - from.z) * wind.z;
+                    assert!(wind.x.hypot(wind.z) == 0.0 || went > 0.0, "{went} m with the wind at {}", ledge.id);
+                }
+            }
+        }
+    }
+}

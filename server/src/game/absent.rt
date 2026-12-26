@@ -1,0 +1,722 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+//! Whoever drops out, and comes back.
+//!
+//! A connection can go at any moment: a reload, a tunnel, a phone that leaves
+//! the house. So a run waits for its player, just as it was: the place, the
+//! finds, the bites, and whatever was after them. Nothing is lost by going,
+//! and nothing gets better.
+//!
+//! An account plays in one place at a time. A new connection takes the old
+//! one's place, with everything, as the trail may not know for a minute that
+//! the old one is dead. Two real windows are the same to it: the newer one
+//! plays on, and the older one is told. So no find, medicine, or tank can be
+//! in two hands.
+//!
+//! In a far world both forms are out there together, so either can go on: see
+//! `go_on_with`. In the valley the hiker and the snake each have a run, and one
+//! waits while the other plays. A snake is no way out for a hiker in trouble.
+
+use super::goods::Find;
+use super::legend::Run;
+use super::out::Out;
+use super::pack::{item_by, Use};
+use super::paused::Paused;
+use super::state::{Biter, Effect, Game, Key, Player};
+use super::trip::{Kept, KeptWatch};
+use super::worlds::of;
+
+/// A run waits this long for somebody whose connection dropped.
+pub const WAITS_MS: f64 = 10.0 * 60_000.0;
+/// A page that is there says so every second. After this long without it,
+/// nobody is holding the controls: they do not breathe, and nothing bites.
+const SILENT_MS: f64 = 3000.0;
+/// So it is while a page builds the world, up to this long.
+const BUILDS_MS: f64 = 60_000.0;
+/// Everybody gets some safe seconds, to load a world in. Whoever had them this
+/// lately has it loaded, or could rejoin instead of dodging a snake.
+const EASE_AGAIN_MS: f64 = 5.0 * 60_000.0;
+/// What the socket of an older window closes with.
+const ELSEWHERE: u16 = 4001;
+
+/// What the trail knows of a player's connection.
+#[derive(Clone, Copy, Default)]
+pub struct Contact {
+    /// When the page last spoke, if it is one that does so every second.
+    heard_at: Option<f64>,
+    /// Since when their page has been building the world, with no picture yet.
+    builds_since: Option<f64>,
+    /// When they last got safe seconds.
+    pub eased_at: f64,
+    /// They went on with a run, so there is one to keep, whatever they do now.
+    pub back: bool,
+    /// They said goodbye.
+    over: bool,
+}
+
+impl Contact {
+    pub fn begin(now: f64) -> Contact {
+        Contact { eased_at: now, ..Contact::default() }
+    }
+
+    /// Whether nobody is holding the controls just now.
+    fn silent(&self, now: f64) -> bool {
+        let long = |since: Option<f64>, ms: f64| since.map(|at| now - at > ms);
+        long(self.builds_since, BUILDS_MS) == Some(false) || long(self.heard_at, SILENT_MS) == Some(true)
+    }
+}
+
+/// What a run remembers so that nothing is paid twice in it. It is only in
+/// memory: a stop of the server is nothing that a player can bring about.
+pub struct Absent {
+    account: String,
+    since: f64,
+    run: Run,
+    claimed: (Option<String>, Option<String>, Option<f64>, Option<bool>),
+    biters: Vec<Biter>,
+    casts: u32,
+}
+
+impl Player {
+    /// Whether nobody is holding the controls just now.
+    pub fn silent(&self, now: f64) -> bool {
+        self.contact.silent(now)
+    }
+
+    /// Somebody does something, so they are there, and have a picture. Any
+    /// message will do, from a page that speaks every second.
+    pub fn heard(&mut self, now: f64) {
+        // Until now, no time has passed for them.
+        if self.silent(now) {
+            self.hold_breath(now);
+        }
+        if let Some(since) = self.contact.builds_since.take() {
+            // Safe seconds are for looking round, and there was nothing to see.
+            for until in [&mut self.safe_until, &mut self.spawn_until] {
+                if *until > since {
+                    *until += now - since;
+                }
+            }
+        }
+        if self.contact.heard_at.is_some() {
+            self.contact.heard_at = Some(now);
+        }
+    }
+
+    /// Whether they pressed the button to leave.
+    pub fn said_goodbye(&self) -> bool {
+        self.contact.over
+    }
+
+    /// Whether they are now what they were then: a hiker, or that same snake.
+    pub fn is_form(&self, row: &Paused) -> bool {
+        let who = self.snake.as_ref().map(|snake| &snake.id);
+        row.snake != self.hiker() && (row.who.is_none() || row.who.as_ref() == who)
+    }
+
+    /// Whether this run through the valley is worth coming back to. Whoever
+    /// has not taken a step may still choose another trailhead.
+    fn has_begun(&self) -> bool {
+        self.contact.back || self.first_active_at.is_some() || self.foot.bites > 0 || !self.run.satchel.is_empty()
+    }
+}
+
+fn left_key(account: &str) -> String {
+    format!("left:{account}")
+}
+
+impl Game {
+    // ---- A connection ----
+
+    /// The page says that it is there, and hears that the trail is too.
+    /// One that has no picture yet says that as well.
+    pub fn answer(&mut self, key: Key, drawn: bool) {
+        let now = self.now;
+        if let Some(player) = self.player_mut(key) {
+            if drawn {
+                player.heard(now);
+                player.contact.heard_at = Some(now);
+            } else if player.contact.heard_at.is_none() && player.contact.builds_since.is_none() {
+                player.contact.builds_since = Some(now);
+            }
+            let mut out = Out::new();
+            out.str("type", "heard");
+            self.send(key, out.finish());
+        }
+    }
+
+    /// They press the button to leave. In the valley that ends the run, so
+    /// that they can begin another one elsewhere. A far trip waits anyway.
+    pub fn depart(&mut self, key: Key) {
+        if let Some(player) = self.player_mut(key) {
+            player.contact.over = true;
+        }
+        self.leave(key);
+    }
+
+    /// Make room for a new connection of this account. Whoever is still there
+    /// drops out now, and the new one goes on with that.
+    pub fn take_over(&mut self, account: &str) {
+        let before: Vec<Key> = self.players.iter().filter(|player| player.account == account).map(|player| player.key).collect();
+        for key in before {
+            self.leave(key);
+            self.outbox.push(Effect::Close(key, ELSEWHERE, "elsewhere"));
+        }
+    }
+
+    // ---- A run that waits ----
+
+    /// Keep the run of somebody who drops out. True if there was one.
+    pub fn keep_run(&mut self, key: Key) -> bool {
+        let (now, legends) = (self.now, self.legends);
+        // They were there until now, if they were.
+        if !self.player_mut(key).map_or(false, |player| player.silent(now) && player.hold_breath(now)) {
+            self.breathe(key);
+        }
+        let Some(player) = self.player_mut(key) else { return false };
+        let far = of(player.b.at).far.is_some();
+        let worth = far || (legends && !player.contact.over && player.has_begun() && player.foot.bites < 3);
+        if player.finished || player.drill || !worth {
+            return false;
+        }
+        let row = player.paused(now);
+        let absent = Absent {
+            account: player.account.clone(),
+            since: now,
+            run: player.run.clone(),
+            claimed: (player.claimed_id.clone(), player.claimed_form.clone(), player.claim_points, player.first_form),
+            biters: player.biters.clone(),
+            casts: player.casts,
+        };
+        if !player.hiker() {
+            player.trade_places();
+        }
+        player.outing = None;
+        player.run.satchel.clear();
+        player.run.bundle.clear();
+        player.away.satchel.clear();
+        self.absent.retain(|one| now - one.since < WAITS_MS);
+        self.absent.push(absent);
+        self.keep_left(key, row);
+        true
+    }
+
+    /// Write it down. The last release reads `trip` and `watch`, which are
+    /// less than all of it, and only for a far world.
+    fn keep_left(&mut self, key: Key, row: Paused) {
+        let account = row.account.clone();
+        if row.far() {
+            self.store.put(&format!("trip:{account}"), &Some(row.trip.clone()));
+            self.store.put(&format!("watch:{account}"), &row.watch.clone());
+        }
+        // One run for each form, so what was there before is over.
+        let replaced = |old: &Paused| (old.far() && row.far()) || (old.snake == row.snake && old.who == row.who);
+        let mut rows: Vec<Paused> = self.store.list(&left_key(&account));
+        let mut over = rows.clone();
+        over.retain(|old| replaced(old));
+        rows.retain(|old| !replaced(old));
+        rows.push(row);
+        self.store.put_list(&left_key(&account), &rows);
+        for old in &over {
+            self.settle_run(key, old);
+        }
+    }
+
+    /// The run that this player dropped out of, if it is not too late to go
+    /// on with it.
+    pub fn take_left(&mut self, key: Key) -> Option<Paused> {
+        let account = self.player(key).filter(|player| !player.drill)?.account.clone();
+        let mut rows: Vec<Paused> = self.store.list(&left_key(&account));
+        // An older server may have gone on with it since.
+        let kept = self.store.get::<Option<Kept>>(&format!("trip:{account}")).flatten().map(|kept| kept.since);
+        let player = self.player(key)?;
+        let mut best: Option<(usize, f64)> = None;
+        for (at, row) in rows.iter().enumerate() {
+            let fits = if row.far() { kept == Some(row.trip.since) } else { player.is_form(row) };
+            if fits && !self.run_is_late(row) && best.map_or(true, |(_, since)| row.trip.since > since) {
+                best = Some((at, row.trip.since));
+            }
+        }
+        let (at, _) = best?;
+        if at >= rows.len() {
+            return None;
+        }
+        let row = rows.remove(at);
+        self.store.put_list(&left_key(&account), &rows);
+        if row.far() {
+            self.store.put(&format!("trip:{account}"), &None::<Kept>);
+            self.store.put(&format!("watch:{account}"), &None::<KeptWatch>);
+        }
+        Some(row)
+    }
+
+    fn run_is_late(&self, row: &Paused) -> bool {
+        self.waited_long(row.trip.since) || (row.far() && !self.rings_open)
+    }
+
+    /// Nobody could come back while the server was not there.
+    pub fn waited_long(&self, since: f64) -> bool {
+        self.now - since.max(self.opened_at) > WAITS_MS
+    }
+
+    /// Put them back where they were, as they were.
+    pub fn come_back(&mut self, key: Key, row: Paused) {
+        let now = self.now;
+        let (since, eased, safe) = (row.trip.since, row.eased, row.safe.unwrap_or(0.0));
+        let there = self.go_on_with(key, row, false);
+        let Some(player) = self.player(key) else { return };
+        let account = player.account.clone();
+        let place = self.absent.iter().position(|one| one.account == account && one.since == since);
+        let was = match place {
+            Some(at) if at < self.absent.len() => Some(self.absent.remove(at)),
+            _ => None,
+        };
+        let Some(player) = self.player_mut(key) else { return };
+        match eased.filter(|at| now - *at < EASE_AGAIN_MS) {
+            Some(at) => {
+                player.contact.eased_at = at;
+                // What is left of the last ones.
+                player.safe_until = now + safe;
+                player.spawn_until = 0.0;
+            }
+            None => player.contact.eased_at = now,
+        }
+        if let Some(was) = was {
+            player.run.remember(was.run);
+            (player.claimed_id, player.claimed_form, player.claim_points, player.first_form) = was.claimed;
+            player.biters = was.biters;
+            player.casts = was.casts;
+        }
+        if there {
+            self.notice(key, "You are where you were, with everything you had");
+        }
+    }
+
+    /// See to what else waits for this player: a run that waited too long, and
+    /// one of their other form.
+    pub fn mind_the_absent(&mut self, key: Key) {
+        let Some(account) = self.player(key).filter(|player| !player.drill).map(|player| player.account.clone()) else { return };
+        let mut rows: Vec<Paused> = self.store.list(&left_key(&account));
+        // A far trip is settled in `resume_trip`, by what the last release knows of it.
+        let mut late = rows.clone();
+        late.retain(|row| !row.far() && self.run_is_late(row));
+        rows.retain(|row| row.far() || !self.run_is_late(row));
+        self.store.put_list(&left_key(&account), &rows);
+        let mut kept = false;
+        for row in &late {
+            kept |= self.settle_run(key, row);
+        }
+        if kept {
+            self.recount(key, "Your last run is over", "It waited ten minutes for you. The best of what you found is safe at home.", "");
+        }
+        if let Some(row) = rows.iter().find(|row| !row.far()) {
+            let left = ((WAITS_MS - (self.now - row.trip.since.max(self.opened_at))) / 60_000.0).ceil().max(1.0) as u32;
+            let who = if row.snake { "snake" } else { "hiker" };
+            let time = if left > 1 { format!("{left} minutes") } else { "a minute".to_owned() };
+            self.notice(key, &format!("Your {who} waits where you left them, for {time}. Come back as the {who} to go on"));
+        }
+    }
+
+    /// A run that nobody goes on with ends like any other: the best of the
+    /// finds is kept. True if there were any.
+    fn settle_run(&mut self, key: Key, row: &Paused) -> bool {
+        let Some(player) = self.player_mut(key) else { return false };
+        let (satchel, bundle, nerve) = (std::mem::take(&mut player.run.satchel), player.run.bundle.clone(), player.run.nerve);
+        let mut any = false;
+        for found in [row.hiker_finds(), row.crawler_finds()] {
+            any |= !found.is_empty();
+            if let Some(player) = self.player_mut(key) {
+                player.run.satchel = found;
+            }
+            self.spill(key, "Left on the trail");
+        }
+        if let Some(player) = self.player_mut(key) {
+            (player.run.satchel, player.run.bundle, player.run.nerve) = (satchel, bundle, nerve);
+        }
+        any
+    }
+
+    /// Nobody goes on with this far trip any more. What they had found on it
+    /// as a snake, which `trip` does not say.
+    pub fn forget_left(&mut self, key: Key, since: f64) -> Vec<&'static Find> {
+        let Some(player) = self.player(key) else { return Vec::new() };
+        let left = left_key(&player.account);
+        let mut rows: Vec<Paused> = self.store.list(&left);
+        let mut gone = rows.clone();
+        gone.retain(Paused::far);
+        rows.retain(|row| !row.far());
+        self.store.put_list(&left, &rows);
+        gone.iter().find(|row| row.trip.since == since).map_or(Vec::new(), Paused::crawler_finds)
+    }
+
+    /// A run may have used up what another one packed. Nobody carries more
+    /// medicine than they own.
+    pub fn check_the_shelf(&mut self, key: Key) {
+        let Some(account) = self.player(key).map(|player| player.account.clone()) else { return };
+        let stores = self.profile(&account).stores;
+        let Some(player) = self.player_mut(key) else { return };
+        let mut packed: Vec<(String, f64)> = Vec::new();
+        player.run.pack.retain(|id| {
+            if !item_by(id).map_or(false, |item| matches!(item.kind, Use::Medicine)) {
+                return true;
+            }
+            let own = stores.get(id).copied().unwrap_or(0.0);
+            match packed.iter_mut().find(|(other, _)| other == id) {
+                Some((_, many)) => {
+                    *many += 1.0;
+                    *many <= own
+                }
+                None => {
+                    packed.push((id.clone(), 1.0));
+                    own >= 1.0
+                }
+            }
+        });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::game::goods::find_by;
+    use crate::game::ground::Role;
+    use crate::game::kit::testing::*;
+    use crate::game::store::Store;
+    use crate::game::trail::Known;
+    use crate::game::util::{dist, pt, Pt, Rng};
+
+    const MINUTE: f64 = 60_000.0;
+
+    const HERE: &str = "{\"type\":\"here\",\"drawn\":true}";
+    const NO_PICTURE: &str = "{\"type\":\"here\",\"drawn\":false}";
+
+    fn join(game: &mut Game, key: Key, role: &str) {
+        game.join(key, "Ann", &json::from_str(&format!("{{\"role\":\"{role}\",\"start\":1}}")).unwrap(), Known::default());
+    }
+
+    fn at(game: &Game, key: Key) -> Pt {
+        game.player(key).unwrap().b.at
+    }
+
+    fn finds(ids: &[&str]) -> Vec<&'static Find> {
+        ids.iter().map(|id| find_by(id).unwrap()).collect()
+    }
+
+    /// A hiker in the middle of the valley, bitten, with finds and some nerve.
+    fn valley() -> Game {
+        let mut game = Game::new(true, 1_800_000_000_000.0, Rng::replay(5), Store::memory());
+        (game.legends, game.rings_open, game.checks) = (true, true, true);
+        join(&mut game, 1, "hiker");
+        let player = game.player_mut(1).unwrap();
+        player.b.at = pt(-60.0, 40.0);
+        player.first_active_at = Some(1.0);
+        player.foot.bites = 2;
+        player.run.nerve = 2.5;
+        player.run.satchel = finds(&["jay", "jay", "jay", "jay", "sailseed"]);
+        player.score = 300.0;
+        game
+    }
+
+    /// Ann on a far world, with a wrap and two finds.
+    fn far() -> Game {
+        let mut game = gray(&["Ann"]);
+        pack(&mut game, 1, &["lamp", "case", "wrap"]);
+        put(&mut game, 1, 60.0, 8.0);
+        let player = game.player_mut(1).unwrap();
+        player.run.satchel = finds(&["jay", "sailseed"]);
+        player.foot.bites = 1;
+        player.trip.as_mut().unwrap().empty_again(&[(1.0, 5.0)]);
+        game
+    }
+
+    fn closed(game: &Game, key: Key) -> bool {
+        game.outbox.iter().any(|one| matches!(one, Effect::Close(other, 4001, _) if *other == key))
+    }
+
+    #[test]
+    fn a_new_connection_goes_on_with_what_the_old_one_had() {
+        for make in [valley as fn() -> Game, far] {
+            let mut game = make();
+            let (place, was) = (at(&game, 1), game.player(1).unwrap().paused(game.now));
+            // The trail does not know yet that the first one is dead.
+            join(&mut game, 2, "hiker");
+            assert!(game.player(1).is_none() && closed(&game, 1) && !closed(&game, 2));
+            assert_eq!(game.players.len(), 1);
+            assert_eq!(at(&game, 2), place);
+            assert!(told(&game, 2, "You are where you were"));
+            let now = game.player(2).unwrap().paused(game.now);
+            assert_eq!((now.hiker_finds().len(), now.trip.pack.clone()), (was.hiker_finds().len(), was.trip.pack.clone()));
+            assert_eq!(game.player(2).unwrap().foot.bites, if of(place).far.is_some() { 1 } else { 2 });
+            // At last the old one goes, and takes nothing with it.
+            game.leave(1);
+            assert_eq!(at(&game, 2), place);
+            assert_eq!(game.player(2).unwrap().run.satchel.len(), was.hiker_finds().len());
+        }
+    }
+
+    #[test]
+    fn a_run_through_the_valley_waits_ten_minutes() {
+        for (minutes, stops) in [(0.0, false), (9.0, false), (2.0, true)] {
+            let mut game = valley();
+            game.leave(1);
+            assert!(game.players.is_empty());
+            game.now += minutes * MINUTE;
+            if stops {
+                let mut next = Game::new(true, game.now + 30.0 * MINUTE, Rng::replay(6), game.store);
+                (next.legends, next.rings_open) = (true, true);
+                next.load_paused();
+                game = next;
+            }
+            join(&mut game, 1, "hiker");
+            let player = game.player(1).unwrap();
+            assert_eq!(player.b.at, pt(-60.0, 40.0));
+            assert_eq!((player.foot.bites, player.run.satchel.len(), player.run.nerve, player.score), (2, 5, 2.5, 300.0));
+            // Once more, without a step in between.
+            game.leave(1);
+            join(&mut game, 1, "hiker");
+            assert_eq!((at(&game, 1), game.player(1).unwrap().run.satchel.len()), (pt(-60.0, 40.0), 5));
+        }
+        // After that it is over, as if they had left.
+        let mut game = valley();
+        game.leave(1);
+        game.now += 11.0 * MINUTE;
+        join(&mut game, 1, "hiker");
+        assert!(told(&game, 1, "Your last run is over"));
+        let player = game.player(1).unwrap();
+        assert!(player.b.at.x < -100.0 && player.run.satchel.is_empty() && player.foot.bites == 0);
+        let kept = game.profile("Ann").finds;
+        assert_eq!((kept.get("sailseed").copied(), kept.values().sum::<f64>()), (Some(1.0), 2.0));
+    }
+
+    #[test]
+    fn whoever_says_goodbye_or_never_took_a_step_begins_anew() {
+        let mut game = valley();
+        ask(&mut game, 1, "{\"type\":\"depart\"}");
+        assert!(game.players.is_empty());
+        join(&mut game, 1, "hiker");
+        assert!(at(&game, 1).x < -100.0 && game.player(1).unwrap().foot.bites == 0);
+        assert_eq!(game.profile("Ann").finds.get("sailseed").copied(), Some(1.0));
+        // The wrong trailhead: they may choose again.
+        game.leave(1);
+        game.join(1, "Ann", &json::from_str("{\"role\":\"hiker\",\"start\":2}").unwrap(), Known::default());
+        assert!(!told(&game, 1, "You are where you were"));
+        // From a far world nobody can walk home by leaving, or lose a trip.
+        let mut game = far();
+        let place = at(&game, 1);
+        ask(&mut game, 1, "{\"type\":\"depart\"}");
+        join(&mut game, 1, "hiker");
+        assert_eq!(at(&game, 1), place);
+    }
+
+    #[test]
+    fn a_page_that_joins_twice_after_a_stop_is_still_where_it_was() {
+        for make in [valley as fn() -> Game, far] {
+            let mut before = make();
+            // Only the place is worth anything.
+            let player = before.player_mut(1).unwrap();
+            (player.foot.bites, player.run.satchel) = (0, Vec::new());
+            let place = at(&before, 1);
+            before.pause_everybody();
+            let mut game = Game::new(true, before.now + 2000.0, Rng::replay(5), before.store);
+            (game.legends, game.rings_open, game.checks) = (true, true, true);
+            game.load_paused();
+            for key in 2..5 {
+                join(&mut game, key, "hiker");
+                assert_eq!(at(&game, key), place, "{key}");
+                game.now += 1000.0;
+            }
+        }
+    }
+
+    #[test]
+    fn a_snake_is_no_way_out_for_a_hiker_in_the_valley() {
+        let mut game = valley();
+        game.leave(1);
+        join(&mut game, 1, "snake");
+        assert!(told(&game, 1, "Your hiker waits where you left them, for 10 minutes"));
+        let player = game.player_mut(1).unwrap();
+        assert!(player.run.satchel.is_empty() && player.away.satchel.is_empty() && player.foot.bites == 0);
+        // The snake has a run of its own, and it waits as well.
+        player.run.satchel = finds(&["jay"]);
+        let den = player.b.at;
+        game.now += 2.0 * MINUTE;
+        game.leave(1);
+        join(&mut game, 1, "hiker");
+        assert!(told(&game, 1, "Your snake waits where you left them, for 10 minutes"));
+        assert_eq!((at(&game, 1), game.player(1).unwrap().run.satchel.len()), (pt(-60.0, 40.0), 5));
+        game.leave(1);
+        join(&mut game, 1, "snake");
+        assert_eq!((at(&game, 1), game.player(1).unwrap().run.satchel.len()), (den, 1));
+    }
+
+    #[test]
+    fn no_medicine_is_ever_in_two_hands() {
+        // The hiker waits with a wrap, and another run leaves the same one.
+        let mut game = valley();
+        let mut profile = game.profile("Ann");
+        profile.stores.insert("wrap".to_owned(), 1.0);
+        profile.pack = vec!["wrap".to_owned()];
+        game.keep_profile("Ann", &profile);
+        game.player_mut(1).unwrap().run.pack = profile.pack.clone();
+        game.leave(1);
+        join(&mut game, 1, "snake");
+        let player = game.player_mut(1).unwrap();
+        assert!(player.run.packed("wrap"));
+        (player.role, player.snake, player.b.at) = (Role::Hiker, None, pt(-20.0, 40.0));
+        ask(&mut game, 1, "{\"type\":\"leave\",\"what\":\"wrap\"}");
+        assert_eq!(game.parcels.len(), 1);
+        game.leave(1);
+        // The run that is on is the later one, so it is the hiker's now.
+        for _ in 0..2 {
+            join(&mut game, 1, "hiker");
+            assert!(!game.player(1).unwrap().run.packed("wrap"));
+            ask(&mut game, 1, "{\"type\":\"leave\",\"what\":\"wrap\"}");
+            assert_eq!(game.parcels.len(), 1);
+            game.leave(1);
+        }
+        // With a dead connection beside it, there is one hiker and one wrap.
+        let mut game = far();
+        join(&mut game, 2, "hiker");
+        for key in [1, 2] {
+            ask(&mut game, key, "{\"type\":\"leave\",\"what\":\"wrap\"}");
+        }
+        assert_eq!(game.parcels.len(), 1);
+        assert_eq!(game.profile("Ann").stores.get("wrap").copied(), Some(0.0));
+    }
+
+    #[test]
+    fn safe_seconds_are_for_loading_a_world_and_not_for_every_return() {
+        for make in [valley as fn() -> Game, far] {
+            let mut game = make();
+            game.now += 6.0 * MINUTE;
+            let safe = |game: &Game| game.player(1).unwrap().sheltered(game.now + 100.0);
+            assert!(!safe(&game));
+            game.leave(1);
+            join(&mut game, 1, "hiker");
+            assert!(safe(&game), "the first return in a while");
+            // A second one has what is left of that, and then nothing.
+            game.now += 5000.0;
+            game.leave(1);
+            join(&mut game, 1, "hiker");
+            assert!(safe(&game));
+            game.now += 3000.0;
+            for _ in 0..5 {
+                assert!(!safe(&game));
+                game.leave(1);
+                game.now += 1000.0;
+                join(&mut game, 1, "hiker");
+            }
+            game.now += 6.0 * MINUTE;
+            game.leave(1);
+            join(&mut game, 1, "hiker");
+            assert!(safe(&game));
+        }
+    }
+
+    #[test]
+    fn nobody_gets_their_breath_or_their_fangs_back_by_leaving() {
+        let mut game = valley();
+        let now = game.now;
+        let player = game.player_mut(1).unwrap();
+        player.stride = Some(super::super::balance::Stride { at: now, ms: 0.0, locked: true, running: true, scale: 1.0 });
+        player.b.cooldown_until = now + 9000.0;
+        player.kit.hand = "empty";
+        game.leave(1);
+        game.now += 2000.0;
+        join(&mut game, 1, "hiker");
+        let player = game.player(1).unwrap();
+        let stride = player.stride.unwrap();
+        assert!(stride.locked && stride.ms == 0.0 && stride.at == now);
+        assert!(player.b.cooldown_until > game.now + 6000.0);
+        assert_eq!(player.kit.hand, "empty");
+    }
+
+    #[test]
+    fn nothing_happens_to_a_hiker_whom_nobody_holds() {
+        let mut game = far();
+        game.player_mut(1).unwrap().safe_until = 0.0;
+        let air = |game: &Game| game.player(1).unwrap().trip.as_ref().unwrap().left();
+        // A page from before this never says that it is there, and is believed.
+        let full = air(&game);
+        for _ in 0..4 {
+            wait(&mut game, 5.0);
+        }
+        assert!(air(&game) < full - 15.0);
+        assert!(!game.player(1).unwrap().sheltered(game.now));
+        ask(&mut game, 1, HERE);
+        assert!(told(&game, 1, "\"heard\""));
+        let before = air(&game);
+        for _ in 0..12 {
+            wait(&mut game, 5.0);
+        }
+        assert!(air(&game) > before - 6.0, "{} of {before}", air(&game));
+        assert!(game.player(1).unwrap().sheltered(game.now));
+        // As soon as they are heard again, it goes on.
+        ask(&mut game, 1, HERE);
+        assert!(!game.player(1).unwrap().sheltered(game.now));
+        let before = air(&game);
+        for _ in 0..5 {
+            wait(&mut game, 1.0);
+            ask(&mut game, 1, HERE);
+        }
+        wait(&mut game, 1.0);
+        assert!(air(&game) < before - 3.0);
+    }
+
+    #[test]
+    fn a_page_that_builds_the_world_costs_no_air_and_no_safe_seconds() {
+        let mut game = far();
+        let air = |game: &Game| game.player(1).unwrap().trip.as_ref().unwrap().left();
+        let full = air(&game);
+        game.leave(1);
+        join(&mut game, 1, "hiker");
+        let safe = game.player(1).unwrap().safe_until.max(game.player(1).unwrap().spawn_until) - game.now;
+        assert!(safe > 0.0);
+        for _ in 0..20 {
+            ask(&mut game, 1, NO_PICTURE);
+            // This only keeps the place, and brings the first view.
+            ask(&mut game, 1, "{\"type\":\"heartbeat\"}");
+            wait(&mut game, 1.0);
+            assert!(game.player(1).unwrap().sheltered(game.now));
+        }
+        ask(&mut game, 1, HERE);
+        assert!(air(&game) > full - 1.0, "{} of {full}", air(&game));
+        let left = game.player(1).unwrap().safe_until.max(game.player(1).unwrap().spawn_until) - game.now;
+        assert!((left - safe).abs() < 1.0, "{left} of {safe}");
+        // Once there is one, it can no longer say that there is none.
+        game.player_mut(1).unwrap().safe_until = 0.0;
+        game.player_mut(1).unwrap().spawn_until = 0.0;
+        ask(&mut game, 1, NO_PICTURE);
+        assert!(!game.player(1).unwrap().sheltered(game.now));
+
+        // Whoever walks has a picture, whatever their page says.
+        game.leave(1);
+        join(&mut game, 1, "hiker");
+        ask(&mut game, 1, NO_PICTURE);
+        assert!(game.player(1).unwrap().silent(game.now));
+        let to = at(&game, 1);
+        ask(&mut game, 1, &format!("{{\"type\":\"move\",\"x\":{},\"z\":{}}}", to.x + 1.0, to.z));
+        assert!(!game.player(1).unwrap().silent(game.now));
+        // Nor does anybody stand there for good.
+        game.leave(1);
+        join(&mut game, 1, "hiker");
+        ask(&mut game, 1, NO_PICTURE);
+        game.now += 61_000.0;
+        assert!(!game.player(1).unwrap().silent(game.now));
+    }
+
+    #[test]
+    fn ground_that_somebody_has_seen_is_not_new_again() {
+        let mut game = valley();
+        let player = game.player_mut(1).unwrap();
+        player.run.prey = 12;
+        player.run.warmed = true;
+        player.claimed_id = Some("7".to_owned());
+        game.leave(1);
+        join(&mut game, 1, "hiker");
+        let player = game.player(1).unwrap();
+        assert!(player.run.prey == 12 && player.run.warmed && player.claimed_id.is_some());
+        assert!(dist(player.b.at, pt(-60.0, 40.0)) < 0.1);
+    }
+}

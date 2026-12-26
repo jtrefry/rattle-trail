@@ -1,0 +1,121 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+//! How to tell somebody the way to a place that they do not know, by one that
+//! they do.
+
+use super::book::place_name;
+use super::goods::LANDMARKS;
+use super::legend::Profile;
+use super::names::within;
+use super::util::{dist, Pt};
+use super::worlds::World;
+use std::f64::consts::FRAC_PI_4;
+
+/// Somewhere with a name.
+#[derive(Clone, Copy)]
+pub struct Spot {
+    pub id: &'static str,
+    pub name: &'static str,
+    pub at: Pt,
+}
+
+/// The places of a world, and whether this player has stood in each.
+fn places(world: &World, profile: &Profile) -> Vec<(Spot, bool)> {
+    match world.far {
+        None => LANDMARKS.iter().map(|mark| (Spot { id: mark.id, name: mark.name, at: mark.at }, profile.places.iter().any(|id| *id == mark.id))).collect(),
+        Some(far) => far
+            .places
+            .iter()
+            .map(|place| (Spot { id: place.id, name: place.name, at: place.at }, profile.known.contains(&place_name(world, place.id))))
+            .collect(),
+    }
+}
+
+/// Where everybody has been from their first minute: the trailheads, and the
+/// camp of a far world.
+fn beginnings(world: &World) -> Vec<Spot> {
+    match world.far {
+        None => LANDMARKS.iter().filter(|mark| trailhead(mark.id)).map(|mark| Spot { id: mark.id, name: mark.name, at: mark.at }).collect(),
+        Some(far) => vec![Spot { id: "", name: "camp", at: far.camp }],
+    }
+}
+
+pub fn trailhead(id: &str) -> bool {
+    matches!(id, "pine-ridge" | "cedar-run" | "miners-bend")
+}
+
+/// The place that is nearest to one they know, and that one, of those that
+/// they have not found and that somebody `wants` to send them to.
+pub fn unfound(world: &World, profile: &Profile, wants: impl Fn(&Spot) -> bool) -> Option<(Spot, Spot)> {
+    let all = places(world, profile);
+    let mut known: Vec<Spot> = all.iter().filter(|(_, found)| *found).map(|(spot, _)| *spot).collect();
+    known.extend(beginnings(world));
+    let left = all.iter().filter(|(spot, found)| !*found && wants(spot)).map(|(spot, _)| *spot);
+    let pairs = left.filter_map(|to| {
+        let others = known.iter().filter(|from| from.id != to.id);
+        others.min_by(|a, b| dist(a.at, to.at).total_cmp(&dist(b.at, to.at))).map(|from| (to, *from))
+    });
+    pairs.min_by(|(to, from), (other, near)| dist(to.at, from.at).total_cmp(&dist(other.at, near.at)))
+}
+
+/// The nearest place with a name.
+pub fn nearest(world: &World, profile: &Profile, at: Pt) -> Option<Spot> {
+    let mut all: Vec<Spot> = places(world, profile).into_iter().map(|(spot, _)| spot).collect();
+    if world.far.is_some() {
+        all.extend(beginnings(world));
+    }
+    all.into_iter().min_by(|a, b| dist(a.at, at).total_cmp(&dist(b.at, at)))
+}
+
+/// "about 40 meters southeast of".
+pub fn way(from: Pt, to: Pt) -> String {
+    let far = dist(from, to);
+    if far < 3.0 {
+        return "right beside".to_owned();
+    }
+    if far < 12.0 {
+        return format!("a few steps {} of", compass(from, to));
+    }
+    format!("about {} meters {} of", (far / 10.0).round() * 10.0, compass(from, to))
+}
+
+/// On every map here, east is to the right and south is down.
+pub fn compass(from: Pt, to: Pt) -> &'static str {
+    let turn = ((to.z - from.z).atan2(to.x - from.x) / FRAC_PI_4).round();
+    let names = [(-3.0, "northwest"), (-2.0, "north"), (-1.0, "northeast"), (0.0, "east"), (1.0, "southeast"), (2.0, "south"), (3.0, "southwest")];
+    names.iter().find(|(at, _)| *at == turn).map_or("west", |(_, name)| *name)
+}
+
+/// A place in the middle of a sentence: "the West Bank cabin", "Echo cave".
+pub fn place_called(name: &str) -> String {
+    let common = ["trailhead", "cabin", "ford", "gate"].iter().any(|word| name.ends_with(word));
+    if common && !name.starts_with("The ") { format!("the {name}") } else { within(name) }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::game::util::pt;
+
+    #[test]
+    fn the_way_is_told_as_the_map_shows_it() {
+        let here = pt(0.0, 0.0);
+        for (x, z, name) in [
+            (40.0, 0.0, "east"),
+            (30.0, 30.0, "southeast"),
+            (0.0, 40.0, "south"),
+            (-30.0, 30.0, "southwest"),
+            (-40.0, 0.0, "west"),
+            (-40.0, -0.5, "west"),
+            (-30.0, -30.0, "northwest"),
+            (0.0, -40.0, "north"),
+            (30.0, -30.0, "northeast"),
+        ] {
+            assert_eq!(compass(here, pt(x, z)), name, "{x}, {z}");
+        }
+        assert_eq!(way(here, pt(0.0, 43.0)), "about 40 meters south of");
+        assert_eq!(way(here, pt(6.0, 0.0)), "a few steps east of");
+        assert_eq!((place_called("Echo cave"), place_called("West Bank cabin"), place_called("The windy corner")), ("Echo cave".to_owned(), "the West Bank cabin".to_owned(), "the windy corner".to_owned()));
+    }
+}

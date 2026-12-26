@@ -5,6 +5,7 @@
 // simple shapes, about as wide as a hand is long, in their natural colors. The
 // ring under a find shows how rare it is.
 import * as THREE from "three";
+import { FAR_FINDS } from "./worlds/index.ts";
 
 type Build = (group: THREE.Group) => void;
 type Point = [x: number, y: number];
@@ -474,66 +475,20 @@ const FINDS: Record<string, Build> = {
 export const FOUND = Object.keys(FINDS);
 const made = new Map<string, THREE.Group>();
 
+/** Everything that may lie on a trail, in the valley and far away. */
+export const FIND_IDS = [...FOUND,...Object.keys(FAR_FINDS)];
+
 /** A find, by its id. */
 export function findModel(id: string) {
   let model = made.get(id);
   if (!model) {
     const shape = new THREE.Group();
-    (FINDS[id] || FINDS.skipper!)(shape);
+    const far = FAR_FINDS[id];
+    if (far) shape.add(far());
+    else (FINDS[id] || FINDS.skipper!)(shape);
     model = new THREE.Group();
     model.add(shape);
     made.set(id,model);
   }
   return model.clone();
-}
-
-// ---- Pictures for the journal ----
-
-const SIZE = 96;
-const pictures = new Map<string, HTMLCanvasElement>();
-let studio: { renderer: THREE.WebGLRenderer; scene: THREE.Scene; camera: THREE.OrthographicCamera } | null = null;
-let closing = 0;
-
-/** A picture of a find, so that the journal shows what lay on the trail. */
-export function findPicture(id: string) {
-  const picture = document.createElement("canvas");
-  picture.width = picture.height = SIZE;
-  picture.setAttribute("aria-hidden","true");
-  const paper = picture.getContext("2d")!;
-  const kept = pictures.get(id);
-  if (kept) {
-    paper.drawImage(kept,0,0);
-    return picture;
-  }
-  try {
-    if (!studio) {
-      const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true });
-      renderer.setSize(SIZE,SIZE,false);
-      const scene = new THREE.Scene(), sun = new THREE.DirectionalLight(0xfff2dc,2.6);
-      sun.position.set(-1,2,3);
-      scene.add(new THREE.HemisphereLight(0xffffff,0x8b8f9c,1.7),sun);
-      studio = { renderer, scene, camera: new THREE.OrthographicCamera(-1,1,1,-1,.1,20) };
-    }
-    const { renderer, scene, camera } = studio, model = findModel(id);
-    model.rotation.y = -.35;
-    scene.add(model);
-    const around = new THREE.Box3().setFromObject(model).getBoundingSphere(new THREE.Sphere());
-    camera.left = camera.bottom = -around.radius*.92;
-    camera.right = camera.top = around.radius*.92;
-    camera.position.set(around.center.x,around.center.y+.9,around.center.z+3);
-    camera.lookAt(around.center);
-    camera.updateProjectionMatrix();
-    renderer.render(scene,camera);
-    scene.remove(model);
-    paper.drawImage(renderer.domElement,0,0);
-    pictures.set(id,picture);
-    // A browser allows only a few of these at once.
-    clearTimeout(closing);
-    closing = window.setTimeout(() => {
-      studio?.renderer.dispose();
-      studio?.renderer.forceContextLoss();
-      studio = null;
-    },2000);
-  } catch { /* The name says what it is. */ }
-  return picture;
 }

@@ -1,0 +1,403 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+//! The whole way, from a new player with nothing to the server slot in the
+//! hallway. There is only a test here. It knows no world by name and has no
+//! shortcuts: whatever it does, it does with the page's own messages. The one
+//! thing it leaves out is the walking, and so the air.
+//!
+//! `server/tests/finished.mjs` keeps what this player has at the end, so that
+//! somebody can go on with it in a browser.
+
+#[cfg(test)]
+mod tests {
+    use crate::game::goods::{find_by, Find};
+    use crate::game::height::Lift;
+    use crate::game::moments::{At, Does, Gives, Kind, Moment, When};
+    use crate::game::pack::{Ingredient, TONICS};
+    use crate::game::state::{Cover, Game, Key, SnakeRef, Spot, Stance};
+    use crate::game::store::{write_batch, Store};
+    use crate::game::trail::Known;
+    use crate::game::util::{dist, pt, Pt, Rng};
+    use crate::game::worlds::plume::tune::Tune;
+    use crate::game::worlds::valley::{at_range, CABINS, FINISHES};
+    use crate::game::worlds::{of, Door, World, WORLDS};
+
+    /// How long a snake stays on a staff, and how fast a hiker walks where
+    /// there is no trail.
+    const PATIENCE: f64 = 34.0;
+    const WALK: f64 = 3.4;
+
+    fn newcomer(account: &str, store: Store, now: f64) -> Game {
+        let mut game = Game::new(false, now, Rng::replay(5), store);
+        game.legends = true;
+        game.rings_open = true;
+        come_in(&mut game, 1, account);
+        game
+    }
+
+    fn come_in(game: &mut Game, key: Key, account: &str) {
+        game.join(key, account, &json::from_str("{\"role\":\"hiker\",\"start\":1}").unwrap(), Known::default());
+    }
+
+    fn ask(game: &mut Game, text: &str) {
+        game.message(1, &json::from_str(text).unwrap());
+    }
+
+    fn place(game: &Game) -> &'static World {
+        of(game.player(1).unwrap().b.at)
+    }
+
+    /// Stand somewhere, rested and out of trouble, with a full tank.
+    fn stand(game: &mut Game, at: Pt) {
+        game.now += 10_000.0;
+        let player = game.player_mut(1).unwrap();
+        player.b.at = at;
+        // Whatever held them up before.
+        player.grounded();
+        if let Some(trip) = player.trip.as_mut() {
+            trip.air = trip.most;
+        }
+    }
+
+    /// Go through rings and shafts until in `world`, by the fewest that open.
+    fn travel(game: &mut Game, world: &'static World) {
+        let mut ways = vec![vec![place(game)]];
+        let mut seen = vec![place(game).id];
+        let way = loop {
+            assert!(!ways.is_empty(), "no way to {}", world.id);
+            let way = ways.remove(0);
+            let here = way[way.len() - 1];
+            if here.id == world.id {
+                break way;
+            }
+            let player = game.player(1).unwrap();
+            for next in here.links.iter().map(|link| of(link.to)) {
+                if !seen.contains(&next.id) {
+                    seen.push(next.id);
+                    let mut longer = way.clone();
+                    longer.push(next);
+                    ways.push(longer);
+                }
+            }
+            for door in here.rings.iter().flat_map(|ring| ring.doors.iter()) {
+                let tonic = door.tonic.is_empty() || player.run.tonics.iter().any(|id| id == door.tonic);
+                let known = !door.shortcut || player.run.visits.contains_key(door.to);
+                let next = WORLDS.into_iter().find(|other| other.id == door.to && other.open);
+                if let Some(next) = next.filter(|next| tonic && known && !seen.contains(&next.id)) {
+                    seen.push(next.id);
+                    let mut longer = way.clone();
+                    longer.push(next);
+                    ways.push(longer);
+                }
+            }
+        };
+        for step in way.windows(2) {
+            if let Some(shaft) = step[0].links.iter().find(|link| of(link.to).id == step[1].id) {
+                stand(game, pt((shaft.from.west + shaft.from.east) / 2.0, (shaft.from.north + shaft.from.south) / 2.0));
+                ask(game, "{\"type\":\"shaft\"}");
+            } else {
+                let visits = &game.player(1).unwrap().run.visits;
+                let leads = |door: &Door| door.to == step[1].id && (!door.shortcut || visits.contains_key(door.to));
+                let ring = step[0].rings.iter().find(|ring| ring.doors.iter().any(leads)).unwrap();
+                stand(game, ring.at);
+                ask(game, &format!("{{\"type\":\"ring\",\"to\":\"{}\"}}", step[1].id));
+            }
+            assert_eq!(place(game).id, step[1].id, "could not go on from {}", step[0].id);
+        }
+    }
+
+    /// Put everything in the pot, at a stove in the valley.
+    fn brew(game: &mut Game) {
+        travel(game, WORLDS[0]);
+        stand(game, pt(CABINS[0].x + 1.35, CABINS[0].z - 0.55));
+        assert!(at_range(game.player(1).unwrap().b.at));
+        game.bank(1, "By the stove");
+        ask(game, "{\"type\":\"brew\",\"what\":\"tonic\"}");
+    }
+
+    /// Lift one of these snakes with the staff, and be at `to` with it before
+    /// it has had enough.
+    fn catch(game: &mut Game, snakes: &[Spot], to: Pt) {
+        let near = snakes.iter().min_by(|a, b| dist(a.at, to).total_cmp(&dist(b.at, to))).expect("a snake to catch");
+        let long = dist(near.at, to) / WALK;
+        assert!(long < 0.7 * PATIENCE, "the nearest snake is {long} seconds away");
+        // Walk up to it. It shows itself and rattles, and that is the moment.
+        for way in 0..40 {
+            let (z, x) = (f64::from(way) * 0.7).sin_cos();
+            stand(game, pt(near.at.x + 2.6 * x, near.at.z + 2.6 * z));
+            for step in 1..=3 {
+                game.now += 200.0;
+                let away = 2.6 - 0.4 * f64::from(step);
+                ask(game, &format!("{{\"type\":\"move\",\"x\":{},\"z\":{}}}", near.at.x + away * x, near.at.z + away * z));
+            }
+            ask(game, "{\"type\":\"staff\"}");
+            if game.player(1).unwrap().carry.is_some() {
+                break;
+            }
+            // It has gone, or had its bite. Give it time, and come back.
+            game.player_mut(1).unwrap().foot.bites = 0;
+            game.now += 60_000.0;
+            stand(game, to);
+            game.tick();
+            game.player_mut(1).unwrap().seen_at = game.now;
+        }
+        assert!(game.player(1).unwrap().carry.is_some(), "it could not be lifted");
+        let snake = game.player(1).unwrap().carry.unwrap();
+        // One that bites on the way is only a matter of trying again.
+        game.body_mut(snake).unwrap().flash_at = f64::INFINITY;
+        game.player_mut(1).unwrap().b.at = to;
+        game.now += long * 1000.0;
+    }
+
+    /// Have a moment, and whatever has to come before it.
+    fn have(game: &mut Game, world: &'static World, moment: &'static Moment) {
+        let name = moment.name_in(world);
+        if !matches!(moment.gives, Gives::Ingredient(_)) && game.player(1).unwrap().knows(&name) {
+            return;
+        }
+        for when in moment.when {
+            if let When::After(id) = when {
+                let first = world.moments.iter().find(|other| other.id == *id).unwrap();
+                have(game, world, first);
+            }
+            if let When::Owns(item) | When::Packed(item) = when {
+                // Somebody gives it away, or the trader has it.
+                let giver = WORLDS.into_iter().find_map(|other| {
+                    let gives = |moment: &&'static Moment| matches!(moment.gives, Gives::Item(id) if id == *item);
+                    other.moments.iter().find(gives).map(|moment| (other, moment))
+                });
+                if let Some((other, moment)) = giver {
+                    have(game, other, moment);
+                }
+            }
+            if let When::Visits(count) = when {
+                while game.player(1).unwrap().run.visits.get(world.id).copied().unwrap_or(0.0) < *count {
+                    travel(game, WORLDS[0]);
+                    travel(game, world);
+                }
+            }
+        }
+        travel(game, world);
+        let year = world.year.max(crate::game::legend::SKY_MS);
+        for _ in 0..3000 {
+            game.now += year / 3000.0;
+            let spot = game.spot_of(world, moment);
+            stand(game, spot);
+            let player = game.player_mut(1).unwrap();
+            player.lit = moment.when.contains(&When::Lit);
+            player.b.stance = if moment.when.contains(&When::Crouched) { Stance::Crouch } else { Stance::Stand };
+            for when in moment.when {
+                if let When::Packed(item) = when {
+                    player.run.pack = vec![(*item).to_owned()];
+                }
+                if let When::Holding(finish) = when {
+                    // Only when all else is so.
+                    let clock = moment.when.iter().filter(|when| matches!(when, When::Phase(..) | When::Dial(..)));
+                    let ready = clock.into_iter().all(|when| {
+                        let player = game.player(1).unwrap();
+                        game.holds_now(player, world, moment, spot, *when)
+                    });
+                    if ready && game.player(1).unwrap().carry.is_none() {
+                        let land = world.site().unwrap().land();
+                        let snakes: Vec<Spot> = land.dens.iter().filter(|den| world.finish_at(den.at) == *finish).cloned().collect();
+                        catch(game, &snakes, spot);
+                    }
+                    break;
+                }
+            }
+            for when in moment.when {
+                match when {
+                    When::High(least) => game.player_mut(1).unwrap().b.lift = Lift::Held(*least),
+                    When::Whistled => game.player_mut(1).unwrap().tune = Tune::whistled(),
+                    When::Here(_) => crate::game::worlds::vesper::lets(game, moment.id),
+                    _ => {}
+                }
+            }
+            ask(game, &format!("{{\"type\":\"act\",\"id\":\"{}\"}}", moment.id));
+            game.player_mut(1).unwrap().b.lift = Lift::Ground;
+            // Some words come only once the thing itself has been seen.
+            let watch = if moment.steps.iter().any(|step| step.does.tells()) { moment.scene } else { 0.0 };
+            for _ in 0..=((moment.hold + watch) as u32) {
+                game.follow_moments(1);
+                game.now += 1000.0;
+                game.play_scenes();
+                let spot = game.spot_of(world, moment);
+                if place(game).id == world.id && !matches!(moment.gives, Gives::Way(_)) {
+                    game.player_mut(1).unwrap().b.at = spot;
+                }
+            }
+            game.follow_moments(1);
+            // Then stay, and see it happen.
+            let tells = moment.steps.iter().filter(|step| matches!(step.does, Does::Tells)).map(|step| step.from);
+            for _ in 0..tells.fold(0.0, f64::max).ceil() as u32 {
+                game.now += 1000.0;
+                game.play_scenes();
+            }
+            let had = match moment.gives {
+                Gives::Ingredient(id) => !game.player(1).unwrap().run.needs(id),
+                _ => game.player(1).unwrap().knows(&name),
+            };
+            if had {
+                if game.player(1).unwrap().carry.is_some() {
+                    game.now += 2000.0;
+                    ask(game, "{\"type\":\"staff\"}");
+                    assert!(game.player(1).unwrap().carry.is_none(), "it would not let go");
+                }
+                return;
+            }
+        }
+        panic!("{name} never happened");
+    }
+
+    /// Get something for the pot from wherever this player can go.
+    fn gather(game: &mut Game, thing: &Ingredient) {
+        if thing.lives {
+            // There is a jar by every stove.
+            travel(game, WORLDS[0]);
+            stand(game, pt(CABINS[0].x + 1.35, CABINS[0].z - 0.55));
+            ask(game, "{\"type\":\"gear\",\"what\":\"jar\",\"value\":1}");
+        }
+        if thing.id == "valley-venom" {
+            travel(game, WORLDS[0]);
+            let stove = pt(CABINS[0].x + 1.35, CABINS[0].z - 0.55);
+            // One that has come out of hiding to hunt, as they do.
+            game.sites = vec![Spot::new("hunter".to_owned(), pt(stove.x, stove.z + 12.0), Cover::Pine, false)];
+            let snakes = game.sites.clone();
+            catch(game, &snakes, stove);
+            return ask(game, "{\"type\":\"staff\"}");
+        }
+        for world in WORLDS.into_iter().filter(|world| world.far.is_none() || game.player(1).unwrap().run.visits.contains_key(world.id)) {
+            if let Some(moment) = world.moments.iter().find(|moment| matches!(moment.gives, Gives::Ingredient(id) if id == thing.id)) {
+                return have(game, world, moment);
+            }
+        }
+        // Some of it lies about, for anybody who collects.
+        let find: &'static Find = find_by(thing.find).unwrap_or_else(|| panic!("{} is nowhere to be had", thing.id));
+        travel(game, WORLDS[0]);
+        let at = game.player(1).unwrap().b.at;
+        game.pick_up(1, find, at, false);
+    }
+
+    /// Walk through a gate on the far side of the valley, and begin again.
+    fn cross_the_valley(game: &mut Game, account: &str) {
+        let gate = FINISHES[0];
+        stand(game, pt(gate.x - 0.2, gate.z));
+        game.now += 1000.0;
+        ask(game, &format!("{{\"type\":\"move\",\"x\":{},\"z\":{}}}", gate.x + 1.0, gate.z));
+        assert!(game.player(1).unwrap().finished, "the gate did not let them out");
+        game.leave(1);
+        game.now += 60_000.0;
+        come_in(game, 1, account);
+    }
+
+    /// Cross the valley, as everybody does first. Then brew each tonic, go
+    /// where it leads, and hear every story to its end.
+    fn go_all_the_way(game: &mut Game) {
+        let account = game.player(1).unwrap().account.clone();
+        cross_the_valley(game, &account);
+        for tonic in &TONICS {
+            for thing in tonic.needs {
+                gather(game, thing);
+                // One thing at a time, home and back, as somebody careful would.
+                brew(game);
+                assert!(game.profile(&account).steeped.iter().any(|id| id == thing.id), "{} is not in the pot", thing.id);
+            }
+            assert!(game.player(1).unwrap().run.tonics.iter().any(|id| id == tonic.id), "no {} came of it", tonic.name);
+            let world = WORLDS.into_iter().find(|world| world.id == tonic.world).unwrap();
+            travel(game, world);
+        }
+        // Every story can be read to its end, and the last of them is here.
+        for world in WORLDS.into_iter().filter(|world| world.open) {
+            for moment in world.moments.iter().filter(|moment| matches!(moment.kind, Kind::Story | Kind::Trace | Kind::Ending)) {
+                if !matches!(moment.at, At::With(_)) || world.far.is_some() {
+                    have(game, world, moment);
+                }
+            }
+        }
+        assert!(game.player(1).unwrap().knows("hall/slot"));
+    }
+
+    #[test]
+    fn a_new_player_can_get_all_the_way_to_the_slot_in_the_hallway() {
+        let mut game = newcomer("aa", Store::memory(), 1.8e12);
+        go_all_the_way(&mut game);
+        // And all of it is still there tomorrow.
+        game.leave(1);
+        let profile = game.profile("aa");
+        assert_eq!(profile.tonics.len(), TONICS.len());
+        assert!(profile.known.iter().any(|name| name == "hall/slot"));
+    }
+
+    /// Two who walk side by side, by the messages that a page sends, from
+    /// where they are to `x` meters from the camp.
+    fn walk_together(game: &mut Game, x: f64) {
+        let camp = place(game).far.unwrap().camp;
+        for _ in 0..400 {
+            game.now += 100.0;
+            let mut there = true;
+            for (key, z) in [(1, 0.0), (2, 1.5)] {
+                let at = game.player(key).unwrap().b.at;
+                let (dx, dz) = (camp.x + x - at.x, camp.z + 6.0 + z - at.z);
+                let far = dx.hypot(dz);
+                there = there && far < 0.5;
+                let step = (0.3 / far.max(0.3)).min(1.0);
+                game.message(key, &json::from_str(&format!("{{\"type\":\"move\",\"x\":{},\"z\":{}}}", at.x + dx * step, at.z + dz * step)).unwrap());
+            }
+            if there {
+                return;
+            }
+        }
+        panic!("they never got to {x}");
+    }
+
+    /// Nobody gave this guide anything. They have been everywhere themselves.
+    #[test]
+    fn whoever_got_all_the_way_can_take_a_new_hiker_along() {
+        let mut game = newcomer("aa", Store::memory(), 1.8e12);
+        go_all_the_way(&mut game);
+        travel(&mut game, WORLDS[0]);
+        come_in(&mut game, 2, "bb");
+        let ring = WORLDS[0].rings[0].at;
+        stand(&mut game, ring);
+        game.player_mut(2).unwrap().b.at = ring;
+        // The new hiker ties on, and the guide picks the stone.
+        let guide = game.player(1).unwrap().id.clone();
+        game.message(2, &json::from_str(&format!("{{\"type\":\"tie\",\"whom\":\"{guide}\"}}")).unwrap());
+        ask(&mut game, "{\"type\":\"ring\",\"to\":\"vesper\"}");
+        assert!([1, 2].iter().all(|key| of(game.player(*key).unwrap().b.at).id == "vesper"));
+        // Out along the trail and back, for more than a minute.
+        for x in [60.0, 120.0, 160.0, 120.0, 60.0, 12.0, 0.0] {
+            walk_together(&mut game, x);
+        }
+        let home = place(&game).rings.iter().find(|ring| ring.doors.iter().any(|door| door.to == "valley")).unwrap().at;
+        for key in [2, 1] {
+            game.player_mut(key).unwrap().b.at = home;
+            game.message(key, &json::from_str("{\"type\":\"ring\",\"to\":\"valley\"}").unwrap());
+        }
+        let mut paid = |account: &str, deed: &str| game.profile(account).tally.get(deed).copied();
+        assert_eq!((paid("aa", "guide"), paid("bb", "guest")), (Some(1.0), Some(1.0)));
+        // The guest has seen it, and has still to earn the way there.
+        let guest = game.profile("bb");
+        assert!(guest.has_seen("vesper") && !guest.visits.contains_key("vesper") && guest.tonics.is_empty());
+        // The guide has done all that a day in the valley asks first.
+        assert!(["find", "bank", "cross"].iter().all(|deed| game.profile("aa").tally.contains_key(*deed)));
+    }
+
+    /// For somebody who wants to be that player in a browser. It does nothing
+    /// until `FINISHED` names an account, and `KEPT_IN` a folder with what a
+    /// practice server saved of it, and of nobody else.
+    #[test]
+    fn a_whole_journey_can_be_kept_for_a_practice_server() {
+        let Ok(account) = std::env::var("FINISHED") else { return };
+        let dir = std::path::PathBuf::from(std::env::var("KEPT_IN").unwrap());
+        // Long enough ago that all of it is in the past.
+        let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_millis() as f64;
+        let mut game = newcomer(&account, Store::open(dir.clone()).unwrap(), now - 400.0 * 86_400_000.0);
+        go_all_the_way(&mut game);
+        travel(&mut game, WORLDS[0]);
+        assert!(game.now < now, "the journey takes too long");
+        game.leave(1);
+        write_batch(&dir, &game.store.take_changes()).unwrap();
+    }
+}

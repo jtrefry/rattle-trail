@@ -1,0 +1,118 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+//! The Old mine, as `src/mines.ts` draws it: change both together.
+
+use std::f64::consts::{FRAC_PI_2, PI};
+
+use super::mines::{ground, way_in, way_out, Shaft, Survey};
+use super::{Link, Walls, World};
+use crate::game::legend::SKY_MS;
+use crate::game::land::{thing, Thing};
+use crate::game::moments::{moment, step, tells, Gives, Kind, Moment, When};
+use crate::game::util::Pt;
+
+/// The entrance in the valley, and the foot of the ladder below.
+const TOP: Pt = Pt { x: 64.0, z: 62.0 };
+const FOOT: Pt = Pt { x: ORIGIN + 70.0, z: 112.0 };
+const ORIGIN: f64 = -500.0;
+
+pub static WORLD: World = World {
+    id: "old-mine",
+    name: "Old mine",
+    open: true,
+    ground: ground(ORIGIN),
+    walls: Walls::Mine(Shaft::OldMine),
+    cave: true,
+    trails: &[],
+    links: &[way_out(FOOT, TOP)],
+    rings: &[],
+    year: SKY_MS,
+    gravity: 1.0,
+    moments: &[
+        Moment {
+            act: "Take the canteen",
+            when: &[When::Hiker],
+            says: "A canteen on a nail, still full. Under it, scratched in the rock: THIRSTY WORK. TAKE IT. BRING IT BACK.",
+            hint: "A miner left something hanging in the Flooded stope.",
+            gives: Gives::Item("canteen"),
+            scene: 5.0,
+            steps: &[step("take", 0.0), tells("taken", 1.0)],
+            ..moment("canteen", Kind::Trace, Pt { x: ORIGIN + 37.4, z: 35.3 })
+        },
+        Moment {
+            act: "Ring the bell",
+            when: &[When::Hiker, When::Phase(0.77, 0.89)],
+            says: "You ring it once. Then, a very long way off, hundreds of small glass bells answer.",
+            scene: 28.0,
+            steps: &[step("ring", 0.0), step("answer", 4.0), tells("bells", 7.5), step("fade", 21.0)],
+            ..moment("midnight", Kind::Secret, Pt { x: ORIGIN + 105.0, z: -42.0 })
+        },
+        Moment {
+            act: "Read the sign",
+            says: "A small sign on a chain: BACK IN FIVE MINUTES. The paint is very old.",
+            shown: "back-soon",
+            ..moment("back-soon", Kind::Trace, Pt { x: ORIGIN + 70.0, z: -77.0 })
+        },
+    ],
+    lasting: &[],
+    pages: None,
+    far: None,
+};
+
+pub static THINGS: [Thing; 3] = [
+    // On the pillar in the middle of the stope, where the lamp by the water finds it.
+    Thing { turn: -FRAC_PI_2, ..thing("canteen", Pt { x: ORIGIN + 37.0, z: 35.3 }, 0.0) },
+    thing("bell", Pt { x: ORIGIN + 105.0, z: -44.4 }, 0.0),
+    Thing { turn: PI, ..thing("back-soon", Pt { x: ORIGIN + 70.0, z: -78.4 }, 0.0) },
+];
+
+pub const WAY_IN: Link = way_in(TOP, FOOT);
+
+pub static SURVEY: Survey = Survey {
+    name: "Old mine",
+    at: TOP,
+    origin: ORIGIN,
+    lower: &LOWER,
+    upper: &UPPER,
+    stones: &[(b'1', "Turquoise"), (b'2', "Amethyst"), (b'3', "Amber")],
+    islands: &ISLANDS,
+};
+
+const UPPER: [&str; 11] = [
+    "   .     .       .",
+    "   S     S       S",
+    "   S     S       S",
+    "  ........F.    ...",
+    "  .....       .....",
+    "  ...A..BBBBB..D...",
+    "    ..         ..",
+    "     S         S",
+    "     S         S",
+    "    .... ... ....",
+    "       ...K...",
+];
+const LOWER: [&str; 17] = [
+    "  2       1       3  ",
+    "  .       .       .  ",
+    "  ....... . .......  ",
+    "  .   . . . .   . .  ",
+    "  .  ... ...   ... . ",
+    "  ...P....L.....C... ",
+    "     ... ...   ... . ",
+    "      .   .     .  . ",
+    "  ......... .......  ",
+    "  .   .   . .   .    ",
+    " ...  .   . .  ...   ",
+    " .H.............W.   ",
+    " ...      .    ...   ",
+    "  .       .     .    ",
+    "  ................   ",
+    "          .          ",
+    "          E          ",
+];
+/// Column, row, and radius of each stone island.
+const ISLANDS: [(f64, f64, f64); 7] = [
+    (6.0, 4.0, 1.52), (6.0, 5.0, 1.32), (9.0, 5.0, 1.47), (15.0, 4.0, 1.7),
+    (3.0, -5.0, 1.69), (4.0, -6.0, 1.45), (16.0, -6.0, 1.8),
+];

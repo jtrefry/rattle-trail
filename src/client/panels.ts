@@ -6,7 +6,7 @@ import { $ } from "./dom.ts";
 // The panels over the trail fold away, so the forest can be seen. A small
 // screen starts with them folded. Only this browser remembers the choice.
 const STORE = "trail-panels";
-const small = matchMedia("(max-width:800px), (pointer:coarse)");
+const small = matchMedia("(max-width:800px), (max-height:500px), (pointer:coarse)");
 
 type Panel = "tools" | "stats";
 const NAMES = { tools: "buttons", stats: "details" };
@@ -16,9 +16,10 @@ function read(): Partial<Record<Panel, boolean>> {
 }
 
 export function setupPanels() {
-  const open = { tools: !small.matches, stats: !small.matches, ...read() };
-  // There the buttons are a menu: opened for one choice, never left open.
-  if (small.matches) open.tools = false;
+  const usual = () => ({ tools: !small.matches, stats: !small.matches, ...read(),
+    // There the buttons are a menu: opened for one choice, never left open.
+    ...(small.matches ? { tools: false } : {}) });
+  const open = usual();
   const show = (panel: Panel) => {
     const toggle = $(`${panel}-toggle`), label = `${open[panel] ? "Hide" : "Show"} ${NAMES[panel]}`;
     $(panel).classList.toggle("folded", !open[panel]);
@@ -36,6 +37,14 @@ export function setupPanels() {
       (event.currentTarget as HTMLElement).blur();
     };
   }
+  // A window that shrinks to a small screen, or grows from one, starts again.
+  small.addEventListener("change", () => {
+    Object.assign(open, usual());
+    show("tools");
+    show("stats");
+  });
+  // On a phone the news is under the readout, which grows and shrinks with its words.
+  new ResizeObserver(() => $("play").style.setProperty("--panel", $("stats").offsetHeight + "px")).observe($("stats"));
   // Back from GitHub, Enter must not open it again.
   $("source").onclick = event => (event.currentTarget as HTMLElement).blur();
   // On a small screen a choice has been made, so the buttons fold again.

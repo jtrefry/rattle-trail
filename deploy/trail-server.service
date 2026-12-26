@@ -7,7 +7,9 @@
 
 [Unit]
 Description=Rattle Trail server
-After=network-online.target trail-api.service
+# After Caddy, so that at a shutdown this stops first. It writes down who is
+# playing where, and with Caddy gone it would think that they had all left.
+After=network-online.target trail-api.service caddy.service
 Wants=network-online.target trail-api.service
 
 [Service]

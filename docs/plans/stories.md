@@ -1,6 +1,6 @@
 # Stories, and the journal that tells them
 
-Status: a proposal. Nothing here is built. It goes with [the big picture](big-picture.md). Each story's question is here. The answers are in this repository, for anyone who looks.
+Status: a first draft is built. Every story can be played to its end, but most of it is read and not seen. The journal has all seven sections, the star map, and a page for each planet, creature, and snake: [how it works](../architecture/journal.md). [The finish line](finish-line.md) says what each ending must show. It goes with [the big picture](big-picture.md). Each story's question is here. The answers are in this repository, for anyone who looks.
 
 ## How a story works
 
@@ -101,6 +101,10 @@ Nobody in the game ever mentions it.
 - **It never lies about danger,** and never gives a secret away.
 - **It is always there as plain text too,** for screen readers and anyone who finds it hard to read.
 
+*How it is built:* there are 24 notes that answer something a player did, all in one table, `ANSWERS` in `margins.rt`: what somebody has to do, how often, which page it goes to, and what it says. Each waits until the player has left that page and come back. A snake that has bitten you gets a page of its own, and at its third bite the note. A journal keeps the twelve snakes that bit most.
+
+*How rare they are:* there is never more than one note on an open page, and none on the first visit. When several belong to one page they take turns: a new one comes first, and then the one of longest ago. One that somebody has read already comes back only after three pages with none. So with many notes to find there are more of them at first, and later about one page in four has one (`src/client/book/notes.ts`).
+
 Who is writing is a mystery the player can work out.
 
 ![Two pages of the journal. The star map shows Vesper close to its red star, with its light and dark halves. The snake page shows one snake, its own traits, the world it is on, and a wobbly note in the margin.](../images/maps/journal.svg)
@@ -159,9 +163,13 @@ For **each snake you own**, as well as each kind:
 - **Its own life story,** written from what it has really done: the worlds it has seen, hikers it has surprised, the best place it ever hid
 - One wobbly comment in the margin, always the same for that snake
 
+*How it is built:* the server writes down what a snake does as it happens, in a record beside the snake's own, and every line of the story is made from that. Nothing is made up: a snake that has not done much has a short story, and says so. The page can show it as it was on another world, in the heat and in the cold.
+
 ### First to find it
 
 The first player ever to understand a creature has their username on its page for everybody, if they agree to it.
+
+*How it is built:* the question stands on the page called Today, and is asked once. Nothing is shown until somebody says yes. Whoever says no is not asked again, and the page says only that somebody was first. A name can be taken off again on the creature's page, at any time.
 
 ## An example: Pacers
 
@@ -181,7 +189,6 @@ The first player ever to understand a creature has their username on its page fo
 - **Easy to read** on a phone, by a screen reader, and without relying on color. The wobbly writing is also there as plain text.
 - **Secrets are in the code, and that is on purpose.** Reading it is [part of the fun](code-secrets.md). The game, its website, and these pages still never give an answer away.
 
-## To decide
+## Decided
 
-- Is the wobbly handwriting the right voice for the whole game?
-- Should discoveries carry the first player's username?
+The open questions are answered in [the finish line](finish-line.md#questions-that-were-open-now-settled).

@@ -1,0 +1,325 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+//! The air of Plume, and what there is to jump from. `glide.rt` has the rules.
+//!
+//! The columns stand a glide apart, all the way from Topmost to camp and on to
+//! the snow. The trees leave room between them, so whoever goes from one to
+//! the next can see where to go.
+
+use super::super::{near_line, segment_distance};
+use super::{at, dry, wind, CAMP, DAY, FALL, HOLLOW, ROOF, ROOTS, TOP, X};
+use crate::game::glide::{Column, Launch, Loft, Warmth};
+use crate::game::land::{thing, Thing};
+use crate::game::terrain::{hills, rise};
+use crate::game::util::{dist, Pt};
+use std::f64::consts::TAU;
+
+const fn column(x: f64, z: f64) -> Column {
+    Column { at: at(x, z), wide: 15.0, top: 46.0 }
+}
+
+const COLUMNS: [Column; 7] = [
+    column(326.0, -12.0),
+    column(224.0, 8.0),
+    column(124.0, -30.0),
+    // The first that anybody sees, from camp.
+    column(34.0, -16.0),
+    column(-88.0, -6.0),
+    column(-196.0, 12.0),
+    column(-300.0, -18.0),
+];
+
+/// A tree or a rock, which way its branch points, how far that reaches, and
+/// how high it is.
+struct Bough {
+    from: Pt,
+    way: (f64, f64),
+    out: f64,
+    up: f64,
+}
+
+impl Bough {
+    const fn along(&self, far: f64) -> Pt {
+        Pt { x: self.from.x + self.way.0 * far, z: self.from.z + self.way.1 * far }
+    }
+
+    const fn launch(&self, foot: f64, act: &'static str) -> Launch {
+        Launch { foot: self.along(foot), tip: self.along(self.out), up: self.up, act, wind: false }
+    }
+
+    fn thing(&self, kind: &'static str, wide: f64) -> Thing {
+        Thing { turn: self.way.0.atan2(self.way.1), ..thing(kind, self.from, wide) }
+    }
+}
+
+/// At Topmost, over the whole forest.
+const LONG_BRANCH: Bough = Bough { from: at(404.0, -9.0), way: (-0.999, -0.038), out: 10.0, up: 24.0 };
+/// The tree with the queue, and the shelf at the front of it.
+const SHELF_TREE: Bough = Bough { from: at(150.0, -50.0), way: (-0.79, 0.61), out: 9.0, up: 20.0 };
+/// A root that broke, near camp, for a first try.
+const CLIFF: Bough = Bough { from: at(64.4, -4.7), way: (-0.88, -0.47), out: 8.0, up: 12.0 };
+/// The far end, by the snow.
+const LAST_BRANCH: Bough = Bough { from: at(-346.4, 1.0), way: (0.926, -0.379), out: 8.0, up: 18.0 };
+
+/// The page draws them in this order.
+const LAUNCHES: [Launch; 5] = [
+    LONG_BRANCH.launch(2.6, "Climb to the long branch"),
+    SHELF_TREE.launch(4.8, "Climb, behind the one in front"),
+    CLIFF.launch(2.8, "Climb the broken root"),
+    // A dead tree with a wind inside that goes all the way up.
+    Launch { foot: HOLLOW, tip: at(-180.9, 39.3), up: 36.0, act: "Hold up the leaf, and let the wind have it", wind: true },
+    LAST_BRANCH.launch(2.6, "Climb to the last branch"),
+];
+
+const fn perch(x: f64, z: f64, way: (f64, f64), up: f64) -> Launch {
+    Bough { from: at(x, z), way, out: SNAG.1, up }.launch(SNAG.0, "Wind up the bare tree")
+}
+/// How far the foot of a snag and the end of its branch are from its middle,
+/// and how high the one is that is drawn. The others are larger or smaller.
+const SNAG: (f64, f64, f64) = (1.5, 4.4, 15.0);
+
+/// Where they wait who are about to jump, as soon as somebody is looking.
+const PERCHES: [Launch; 6] = [
+    perch(206.0, -36.0, (-0.27, 0.96), 15.0),
+    perch(138.0, 6.0, (-0.15, -0.99), 14.0),
+    perch(-134.0, -4.0, (0.0, 1.0), 14.0),
+    perch(-238.0, 46.0, (0.0, -1.0), 16.0),
+    perch(-322.0, -36.0, (0.0, 1.0), 17.0),
+    perch(302.0, -8.0, (0.0, 1.0), 11.0),
+];
+
+/// The middle of the tree that a perch is on.
+fn trunk(perch: &Launch) -> Pt {
+    let back = SNAG.0 / (SNAG.1 - SNAG.0);
+    Pt { x: perch.foot.x + (perch.foot.x - perch.tip.x) * back, z: perch.foot.z + (perch.foot.z - perch.tip.z) * back }
+}
+
+pub static LOFT: Loft = Loft {
+    columns: &COLUMNS,
+    launches: &LAUNCHES,
+    leaves: &[
+        at(9.0, 6.0),
+        at(68.0, -13.0),
+        at(144.0, -39.0),
+        at(230.0, -3.0),
+        at(292.0, 21.0),
+        at(405.0, -3.0),
+        at(-92.0, 8.0),
+        at(-172.0, 33.0),
+        at(-264.0, 11.0),
+        at(-349.0, -4.0),
+    ],
+    perches: &PERCHES,
+};
+
+/// Whether a tree this wide would stand in the way of a flight: from one
+/// column to the next, or from a launch to the column nearest to it.
+pub fn in_the_way(at: Pt, wide: f64) -> bool {
+    let lane = |from: Pt, to: Pt| near_line(&[(from.x, from.z, to.x, to.z)], at.x, at.z, 10.0 + wide);
+    let next = COLUMNS.iter().zip(COLUMNS.iter().skip(1)).any(|(one, other)| lane(one.at, other.at));
+    let off = LAUNCHES.iter().map(|launch| launch.tip).chain([CAMP]).any(|tip| {
+        let near = COLUMNS.iter().min_by(|a, b| dist(a.at, tip).total_cmp(&dist(b.at, tip)));
+        near.map_or(false, |column| lane(tip, column.at))
+    });
+    next || off
+        || COLUMNS.iter().any(|column| dist(column.at, at) < 22.0 + wide)
+        || PERCHES.iter().any(|perch| dist(trunk(perch), at) < 7.0 + wide)
+}
+
+/// What stands here only to be jumped from.
+pub fn things() -> impl Iterator<Item = Thing> {
+    let ours = [LONG_BRANCH.thing("longbranch", 1.5), CLIFF.thing("cliff", 1.8), LAST_BRANCH.thing("lastbranch", 1.3)];
+    ours.into_iter().chain(PERCHES.iter().map(|perch| {
+        let (from, size) = (trunk(perch), perch.up / SNAG.2);
+        let turn = (perch.tip.x - from.x).atan2(perch.tip.z - from.z);
+        Thing { size, turn, ..thing("snag", from, 0.9 * size) }
+    }))
+}
+
+/// How high above the ground a solid thing ends.
+pub fn tall(thing: &Thing) -> f64 {
+    thing.size
+        * match thing.kind {
+            "trunk" => 54.0,
+            "tower" => 47.0,
+            "queue" => 46.0,
+            "bark" => 29.0,
+            "longbranch" => 27.0,
+            "lastbranch" => 20.0,
+            "cliff" => 12.0,
+            "snag" => 17.0,
+            "stump" => 8.0,
+            "crown" => 5.0,
+            _ => 2.5,
+        }
+}
+
+// ---- The ground, as `src/client/worlds/plume/ground.ts` draws it ----
+
+/// How far a point is from the nearest high ground, in meters.
+fn stray(at: Pt) -> f64 {
+    let far = |root: &(f64, f64, f64, f64)| segment_distance(at.x, at.z, root.0, root.1, root.2, root.3);
+    ROOTS.iter().map(far).fold(dist(at, HOLLOW), f64::min)
+}
+
+/// How high a root stands over the floor, this far from its middle.
+fn ridge(away: f64) -> f64 {
+    3.7 * (1.0 - rise(1.5, 30.0, away))
+}
+
+pub fn ground(at: Pt) -> f64 {
+    let (east, z) = (at.x - X, at.z);
+    let peak = (at.x - TOP.x).hypot(z);
+    let calm = rise(6.0, 22.0, east.hypot(z)) * rise(14.0, 34.0, peak);
+    let floor = 7.0 * rise(0.0, 230.0, east) + 6.0 * rise(250.0, 350.0, east) + 11.0 * (1.0 - rise(26.0, 92.0, peak))
+        - 5.0 * rise(0.0, 380.0, -east)
+        + 0.8 * calm * hills(east / 24.0, z / 24.0);
+    let roof = rise(ROOF - 10.0, ROOF + 8.0, east);
+    floor + 4.0 * roof + ridge(stray(at)) * (1.0 - 0.55 * roof)
+}
+
+/// How many meters over the ground the fog ends. It lies flat over the floor,
+/// and the roots stand up out of it.
+pub fn fog(at: Pt, now: f64) -> f64 {
+    if at.x > X + ROOF { 0.0 } else { (ridge(dry(now)) - ridge(stray(at))).max(0.0) }
+}
+
+/// The pool under the Slow Fall.
+pub fn wet(at: Pt) -> bool {
+    dist(at, FALL) < 4.6
+}
+
+/// Warm air climbs the trunks by day, and cool air pours down them by night.
+/// With each breath of the forest the columns swell, and draw in again.
+pub fn warmth(now: f64) -> Warmth {
+    let sun = (TAU * now / DAY).sin();
+    Warmth { climbs: (sun * 6.0).clamp(-1.0, 1.0), wide: 1.0 + 0.17 * wind(now) }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::game::glide::{fly, Flight, Wing};
+    use crate::game::land::Kit;
+    use crate::game::state::{Body, Stance};
+    use crate::game::worlds::{Air, Site};
+
+    const NOON: f64 = 0.25 * DAY;
+    const MIDNIGHT: f64 = 0.75 * DAY;
+    const BARE: Kit = Kit { canteen: false, coat: false };
+
+    /// Worked out by the page's own code.
+    #[test]
+    fn the_ground_is_as_high_as_it_is_drawn() {
+        for (x, z, high) in [
+            (0.0, 0.0, 3.7),
+            (34.0, -16.0, 3.565780077799687),
+            (118.5, 60.25, 3.593304213441666),
+            (-300.0, -18.0, -3.3391745603323946),
+            (226.0, 30.0, 7.196024277582601),
+            (262.2, -71.7, 11.171618424295492),
+            (352.0, -10.0, 20.389526125071463),
+            (404.0, -9.0, 29.17783230520075),
+            (-420.0, 90.0, -4.891017814000999),
+        ] {
+            assert!((ground(at(x, z)) - high).abs() < 1e-6, "{x} {z}: {}", ground(at(x, z)));
+        }
+    }
+
+    #[test]
+    fn the_fog_ends_just_where_the_air_says() {
+        let land = Site::Plume;
+        for i in 0..3000 {
+            let share = |k: f64| (f64::from(i) * k).fract();
+            let (spot, now) = (at(-590.0 + 1180.0 * share(0.618), -190.0 + 380.0 * share(0.755)), DAY * share(0.317));
+            let deep = fog(spot, now);
+            assert_eq!(deep > 0.0, land.air(spot, Some(now)) == Air::Foul, "{spot:?}");
+            assert!(deep < 3.8);
+            // Whoever is over it can breathe.
+            assert_eq!(land.air_up(spot, deep + 0.01, now), Air::Clear);
+        }
+    }
+
+    /// Fly toward each place in turn, as a careful player does, circling in
+    /// every column until it is high enough to go on.
+    fn journey(from: Pt, up: f64, places: &[Pt], now: f64) -> (Pt, f64, f64) {
+        let (site, mut now) = (Site::Plume, now);
+        let start = now;
+        let mut b = Body::new(from, Stance::Stand);
+        let way = |to: Pt, b: &Body| (to.x - b.at.x).atan2(to.z - b.at.z);
+        b.flight = Some(Flight::new(Wing::Leaf, ground(from) + up, places.first().map_or(0.0, |to| way(*to, &b)), now));
+        for (i, to) in places.iter().enumerate() {
+            let last = i + 1 == places.len();
+            let mut circling = false;
+            for _ in 0..3000 {
+                let Some(flight) = b.flight.as_mut() else { return (b.at, 0.0, (now - start) / 1000.0) };
+                let into = || site.land().things.iter().filter(|thing| dist(thing.at, b.at) < thing.wide + 1.0).map(|thing| thing.kind).collect::<Vec<_>>();
+                assert!(flight.wing == Wing::Leaf, "ran into {:?} at {:?}", into(), b.at);
+                let away = dist(b.at, *to);
+                circling |= !last && away < 7.0;
+                let mut off = (to.x - b.at.x).atan2(to.z - b.at.z) - flight.way;
+                off = off.sin().atan2(off.cos());
+                flight.lean = if circling { 1.0 } else { (-off * 3.0).clamp(-1.0, 1.0) };
+                now += 100.0;
+                fly(&mut b, site, now);
+                // It leaves a column on the side that the next one is on.
+                let next = places.get(i + 1).map_or(0.0, |to| (way(*to, &b) - b.face.x.atan2(b.face.z)).cos());
+                if circling && b.up(now) > 41.0 && next > 0.9 || last && away < 6.0 {
+                    break;
+                }
+            }
+        }
+        (b.at, b.up(now), (now - start) / 1000.0)
+    }
+
+    #[test]
+    fn by_day_you_can_cross_from_topmost_to_camp_and_never_touch_the_ground() {
+        let columns: Vec<Pt> = COLUMNS.iter().map(|column| column.at).collect();
+        for now in [0.05 * DAY, 0.17 * DAY, 0.3 * DAY] {
+            let (end, up, seconds) = journey(LONG_BRANCH.along(10.0), 24.0, &[columns[0], columns[1], columns[2], columns[3], CAMP], now);
+            assert!(dist(end, CAMP) < 8.0 && up > 2.0, "{end:?} {up} m up after {seconds} s");
+            assert!(seconds < 200.0, "{seconds}");
+            // And all the way back up, from the broken root by camp.
+            let back = [columns[3], columns[2], columns[1], columns[0], TOP];
+            let (end, up, _) = journey(CLIFF.along(8.0), 12.0, &back, now);
+            assert!(dist(end, TOP) < 34.0, "{end:?} {up} m up");
+            // And west, out over the snow.
+            let (end, up, _) = journey(CLIFF.along(8.0), 12.0, &[columns[3], columns[4], columns[5], columns[6], at(-400.0, -12.0)], now);
+            assert!(dist(end, at(-400.0, -12.0)) < 52.0, "{end:?} {up} m up");
+        }
+    }
+
+    #[test]
+    fn every_other_launch_reaches_a_column() {
+        for (launch, column) in [(&LAUNCHES[1], 2), (&LAUNCHES[3], 5), (&LAUNCHES[4], 6)] {
+            let to = COLUMNS[column].at;
+            let (end, up, _) = journey(launch.tip, launch.up, &[to, to], NOON);
+            assert!(up > 20.0, "{end:?} {up}");
+        }
+    }
+
+    #[test]
+    fn by_night_the_columns_sink() {
+        assert!(warmth(NOON).climbs == 1.0 && warmth(MIDNIGHT).climbs == -1.0);
+        let (end, up, _) = journey(LONG_BRANCH.along(10.0), 24.0, &[COLUMNS[0].at, COLUMNS[1].at, CAMP], MIDNIGHT);
+        assert!(up == 0.0 && dist(end, CAMP) > 200.0, "{end:?} {up}");
+    }
+
+    #[test]
+    fn everything_to_jump_from_can_be_walked_to_on_a_few_breaths() {
+        let land = Site::Plume.land();
+        for launch in &LAUNCHES {
+            assert!(!land.blocked(launch.foot, 0.45), "{:?}", launch.foot);
+            assert!(land.hits(launch.tip, 0.5, launch.up).is_none(), "{:?}", launch.tip);
+            assert!(land.home(launch.foot, BARE) < 40.0, "{:?}: {}", launch.foot, land.home(launch.foot, BARE));
+        }
+        for leaf in LOFT.leaves {
+            assert!(!land.blocked(*leaf, 0.45), "{leaf:?}");
+            assert!(land.home(*leaf, BARE) < 40.0, "{leaf:?}");
+        }
+        for perch in LOFT.perches {
+            assert!(!land.blocked(perch.foot, 0.3) && !land.blocked(perch.tip, 0.3), "{:?}", perch.foot);
+        }
+    }
+}

@@ -118,6 +118,10 @@ runs:
         key: rattle-${{ inputs.part }}-${{ github.sha }}
         restore-keys: rattle-${{ inputs.part }}-
 
+    # The proof of the trail server takes up to 19 GB in one program, and this machine
+    # has 16. So it builds one thing at a time, with a file to spill into.
     - name: Point Bazel at them
       shell: bash
-      run: echo "build --disk_cache=$HOME/.cache/rattle-disk" >> "$HOME/.bazelrc"
+      run: |
+        printf 'build --disk_cache=%s\nbuild --jobs=1\n' "$HOME/.cache/rattle-disk" >> "$HOME/.bazelrc"
+        sudo fallocate -l 20G /mnt/spill && sudo chmod 600 /mnt/spill && sudo mkswap /mnt/spill && sudo swapon /mnt/spill

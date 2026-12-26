@@ -1,6 +1,6 @@
 # Vesper, where the sun never sets
 
-Status: a proposal. Nothing here is built, and names can change. It follows the rules in [the universe](universe.md). No spoilers here.
+Status: a first draft is built, about half of this page. **All of this page gets built.** [Its checklist](checklists/vesper.md) says what is left. It follows the rules in [the universe](universe.md). No spoilers here.
 
 ![Outline map of Vesper: a hot desert under a huge red sun in the west, a narrow living band in the middle with Base Camp, and frozen dark in the east.](../images/maps/vesper.svg)
 
@@ -122,6 +122,8 @@ Each one follows from the light, and each is useful to somebody paying attention
 - **Build shade together.** In a flare, four sunshades make a roof.
 - **As a snake:** bask in the west until you are full of heat, then spend it hunting in the east, where hikers are the only warm things in the dark and your heat pits can find them. Or stay in the Band, in a hiker's very long shadow.
 
+**Its great event is Loose Sails.** The wind tears a row of the sail trees loose, and blows them from the dark into the sun. They go faster than a walk, so nobody catches one from behind. Stand in front.
+
 ## The rattlesnakes
 
 Their story is [*The Bet*](stories.md#vesper-the-bet): the two sides have not spoken since they sat down to watch the sunset.
@@ -152,7 +154,7 @@ You have two minutes of air. You stay for one of them.
 | **Bell dust** | Plume | Be standing in Bell Hollow as the line crosses. It falls only on the chime |
 | **Kite thread** | Plume | Give a kite a better rock to tie to, and it leaves you the old thread |
 | **Black sap** | Thaw | Sail trees bleed only on the dark side of the trunk, so carry it out before the light finds it |
-| **An Ember's glow** | Thaw | Stand quite still in the cold until one chooses you |
+| **An Ember's glow** | Thaw | Far out on the dark side, crouch in the cold and keep quite still, until one chooses you |
 
 - **A new collection:** the Vesper set of six finds, from both sides and the Band. Its companion is a Shadeling, which lives in your shadow and is shy.
 
@@ -179,7 +181,7 @@ It starts as a separate place in the same world on the same server, as the mines
 The valley's [rewards](rewards.md) are rebuilt before any of this opens, but the first test can come sooner.
 
 1. **A bare test:** flat ground, the light line, wind, cold and hot, and the air gauge with its mark. No art. **If racing your air home is not exciting here, stop and fix it.**
-2. **The Band:** Base Camp, Sail Wood, Bell Hollow, breath-bells, and Pacers. This is enough to open to players.
+2. **The Band:** Base Camp, Sail Wood, Bell Hollow, breath-bells, and Pacers.
 3. **The west,** with the flare, the Glass Flats, and the giant.
 4. **The east,** with Embers and the ice.
 5. **The Sunstair** and the deeper secrets.
@@ -191,9 +193,42 @@ The valley's [rewards](rewards.md) are rebuilt before any of this opens, but the
 - **New animals.** Six kinds is a lot of modeling. Pacers and bells come first.
 - **Nobody may be trapped.** When a river thaws there is always another way round, if a longer one.
 
-## To decide
+## Decided
 
-- Is five minutes of air the right first trip?
-- When a tank runs out, how many finds should a hiker keep, and how many wait where they fell?
-- Can players who are not friends take air from a cached tank?
-- Does the drop of venom come from any snake, or only one you caught yourself?
+- **Pacers wander** ten meters to each side of their way. So they pass every bell at four meters or more, and where the light turns back they go round in a curve. Before, one walked through a bell, and both stopped dead at each end.
+- **Shade lies where its shadow is painted.** The sun stands low here, so a sail tree throws its shade far behind it, always away from the red sun, and longer the nearer you are to the night. It counts for the heat and for a flare, and so does that of a red rock, a ledge and a Pacer.
+- **The red rock for the rope stands at 255 meters west,** and not nearer. Pacers walk everywhere east of 240 meters, and one of them went straight through the rock.
+
+The open questions are answered in [the finish line](finish-line.md#questions-that-were-open-now-settled).
+
+These were settled while the west was built:
+
+- **When the flare comes.** The white begins when the light is 9% and 80% through its swing. So one wait is seven minutes and the other nearly eighteen: a temper, and not a clock. The first is over just before the light has gone as far east as it goes, so it never covers the end of the story, and whoever climbs the Sunstair for that may have it as well. The second comes when nearly all of the Band is dark, and has the whole sky to itself. `flare(now)` in `vesper/flare.rt` is one number for all of it, and `vesper/flare.ts` has the same one for the page.
+
+These were settled while the secrets were built:
+
+- **The nine old bells.** They stand in the middle of the Hollow, three rows of three on flat stones, with grooves from each to its neighbors, and nothing grows there, so that anybody who walks in sees at once that something is meant. A step runs along the grooves. At the start a step on each slack bell is right, in any order, but the first one makes two others sink, and it does not look right at all. Everybody's feet count. When nobody is there for ten seconds, or nobody does anything for ninety, they are as they were, so nobody finds a stranger's muddle.
+- **How it gives itself away.** The stones have the numbers from one to nine on them in dots, the bells sound the two tones of the keys of a telephone, and whoever stands quite close hears what a telephone says when nobody has called anybody yet. The tune is our own, worked out in `vesper/hold.ts`. Its first time is all of the Hollow. Then comes the chime, and it begins again from the beginning, as it comes out of a receiver, and only then do the words say what it is.
+
+These were settled while Sail Wood was built:
+
+- **Which side is the black wall.** The leaves face the sun, and the wind blows from the cold side to the hot one, so it comes from behind them. It would tear them off, if they had nothing to lean on. So each tree stands on the sunny side of its own leaves, and they lean on it. Walk west, toward the sun, and there is nothing but the backs of leaves: a black wall with its edges on fire. Turn round, and the sun is on the bare poles, silver, with the dark behind them.
+- **One tree, one leaf.** It is as large as the tree can afford, and nothing else on it is green, black or alive. No leaf grows through its neighbor's: where two trees would stand in the same light, one stands a step further back, or does not grow at all.
+- **A wall, and then a wood.** 90 sail trees made a park. Now 130 of them stand in the wood, and in front of them, on the dark side, five rows more: three of old trees, and two of young ones that fill the gaps. From the trail it is a black wall with burning edges. The trail goes round its near end. The trunks are only as wide as their bark, so anybody can also go straight in, with a step to the side here and there.
+- **The seats are in the ground.** Six rows of worn hollows, all with a higher back toward the dark. Feet go down into them. Those that nobody has used for long have dry leaves in them. The pebble is at the front.
+- **On a phone, a tree far away has all that a near one has.** It has the same five roots, limbs, twigs and broken branches in the same places, with fewer sides, and changes places with the near one at 22 meters. From 40 meters on it also loses its twigs, which are thinner than a dot there. The first simple tree had no roots, and got them all at once, twelve meters in front of somebody. The same goes for the stones, the red rocks and the wild bells, which lost their smaller parts.
+- **Black by day, and still there at night.** A leaf drinks light, so by starlight it was a hole. Eyes that are used to the dark see more of what is dark, so at night the leaves come up a little: a cool edge, veins that catch the stars, and a sheen where one looks along them. They are still among the darkest things there. The ground under them, the stones and the sky come up less, and the sky stays a deep blue that one can tell from black. By day nothing is different. The numbers are in [worlds.md](../architecture/worlds.md).
+- **The stars throw no shadows.** Once the sun is gone, only the stars and a pair of patient eyes give light, and that comes from everywhere. Between the last of the sun and the first of the stars there is a stretch where neither throws any, so nobody sees the shadows go.
+- **A leaf leans back only as far as it has room.** They all tip back to look at a sun that climbs, and the tallest got as far as the tree behind, whose branches then came through and hung in the air. Now each looks behind itself first.
+- **Shadows of the leaves open slowly.** The sun is so low that a leaf thirty meters off darkens the ground at your feet. Trees throw a shadow from there on, whichever way they are drawn, and that shadow grows from nothing between 32 and 22 meters. Before, it fell on everything at once.
+- **Bells show what they hold.** A full one is round, with a light in it. An empty one is slack, hangs over, and is almost dark. The wild ones, which nobody can drink from, swell as the line comes near and go slack behind it.
+- **How high the sun is.** It touches the ground at the line, and climbs a degree for each 18 meters that somebody walks west, up to 42. That is steeper than it would be on so large a planet, and it is why one walk goes from midnight to noon. The light, the sky, the haze and the leaves all follow that one number, so there is no step anywhere.
+- **How Vesper ends.** In the west there is only more light, until nobody can see what stands in it. The ground is bleached, and the far hills are lost in the glare. In the east the ground bends away, the far land sinks, and there are stars below it. In the north and the south stands one scarp: red where the sun is on it, gray at the line, and the front of a glacier where it is always night.
+- **The Long Dark has a black sky, and a ground that one can see.** It is the darkest place of all worlds, so its sky alone may be darker than [the rule](../architecture/worlds.md). The plants, the stones and the ice there come up as they do in Sail Wood. The Listening Ice holds the stars.
+
+These were settled while the river was built:
+
+- **The river is water in the light and a road in the dark.** Half a minute after the light has gone, the ice carries a hiker. Half a minute after it is back, it does not. East of the last light it is always ice, and west of 150 meters anybody can step over it, so there are two ways round at every hour, and a test walks both.
+- **The mark counts on the ice while there is time to use it.** From the south bank the long way home is up to 190 seconds, and over the ice it is about 60. So the gauge marks the way over the ice, and says for how long somebody can still set out on it. After that it marks the long way round. A test walks home from 1,000 places at 20 hours on exactly that much air. The first try let the mark creep up as the end came near, and that told people it was too far while they were crossing.
+- **The tarn beside the camp freezes too.** A breath-bell grows on a stone in the middle of it. The last light fills it, the dark lays a bridge to it, and the next light takes the bridge away.
+- **The river has cut itself in.** Its bed is in the shape of the ground, so feet go down into it, and the water lies lower the farther it has come.

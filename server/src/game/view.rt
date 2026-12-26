@@ -5,24 +5,32 @@
 //! so a changed client learns nothing more.
 
 use super::balance::{running, stamina_json};
+use super::height::Lift;
 use super::fishing::{check_pan, line_json, near_fishing};
-use super::mines::{mine_at, veins, MINE_HITS};
+use super::worlds::mines::{mine_at, veins, MINE_HITS};
 use super::out::{array, quoted, strings, Out};
 use super::passages::fissures;
 use super::records::Life;
+use super::rides::along_json;
 use super::shelter::exit_passage;
 use super::shapes::ToPlayer;
 use super::snake::{wild_looks, Stage};
 use super::state::{Body, Effect, Game, Key, Kit, Player, SnakeRef, Species, Trainer};
 use super::tracking::{clear_path, evidence, hint_json, pressure, scent};
-use super::trail::SNAKE_SIGHT;
+use super::trail::{PEOPLE_SIGHT, SIGHT, SNAKE_SIGHT};
 use super::util::{dist, Pt};
 use super::wild::threat_of;
+use super::worlds::{of, Act};
 
 /// How close a hiker comes before the ring around a snake shows.
 const RING: f64 = 12.0;
 /// The same for a snake player who is hiding. Its body is always in sight.
 const HIDDEN_RING: f64 = 4.0;
+
+/// How many hikers are shown from beyond the distance where one hears them.
+const AFAR: usize = 12;
+/// How often a page hears of them, in milliseconds.
+const AFAR_EVERY_MS: f64 = 140.0;
 
 fn near(a: Pt, b: Pt, range: f64) -> bool {
     dist(a, b) <= range
@@ -68,17 +76,22 @@ fn bitten(out: &mut Out, bitten: &Option<(String, f64)>, now: f64) {
 }
 
 /// `heard` is for a reader who hears what this hiker says.
-fn hiker_json(p: &Player, carrying: Option<&str>, heard: bool, now: f64) -> String {
+fn hiker_json(p: &Player, carrying: Option<&str>, load: Option<&str>, tied: Option<&str>, gear: &str, heard: bool, now: f64) -> String {
     let mut out = Out::new();
     if let Some(words) = p.saying(now).filter(|_| heard) {
         out.raw("says", &words);
     }
     out.opt_str("carrying", carrying);
+    out.opt_str("load", load);
+    out.opt_str("tied", tied);
     out.time("sweepUntil", p.sweep_until);
     if let Some(line) = &p.line {
         out.raw("line", &line_json(line, now));
     }
     out.raw("kit", &kit_json(&p.kit));
+    if let Some(health) = p.health.to_json(now) {
+        out.raw("health", &health);
+    }
     if let Some(stagger) = p.foot.stagger {
         if p.foot.bites >= 3 {
             out.num("fallAge", now - stagger.at);
@@ -94,12 +107,17 @@ fn hiker_json(p: &Player, carrying: Option<&str>, heard: bool, now: f64) -> Stri
     out.str("stance", p.b.stance.name());
     out.bool("jumping", now < p.b.jump_until);
     out.num("jumpUntil", p.b.jump_until);
+    height(&mut out, &p.b, now);
+    along_json(&mut out, p);
     out.opt_str("water", p.b.water.map(|water| water.name()));
     out.bool("pick", p.pick);
     out.num("miningUntil", p.mining_until);
+    out.flag("leaf", p.leaf);
+    out.opt_num("climbed", p.climbed(now));
     out.raw("look", &p.look.text());
     out.time("morphedAt", p.morphed_at);
     out.fields(&p.run.flair);
+    out.fields(gear);
     bitten(&mut out, &p.bitten, now);
     out.finish()
 }
@@ -132,7 +150,23 @@ fn trainer_json(h: &Trainer, now: f64) -> String {
     out.finish()
 }
 
+/// The page works a jump out by itself. Any other height it is told.
+fn height(out: &mut Out, b: &Body, now: f64) {
+    let up = b.up(now);
+    let told = if let Lift::Jump { from, .. } = b.lift { from } else { up };
+    if told != 0.0 {
+        out.place("up", told);
+    }
+    if let Some(flight) = &b.flight {
+        out.raw("flight", &flight.to_json());
+    }
+    if b.rolled_at > 0.0 && now - b.rolled_at < 4000.0 {
+        out.num("rolledAt", b.rolled_at);
+    }
+}
+
 fn body_fields(out: &mut Out, b: &Body, carried_by: Option<&str>, now: f64) {
+    height(out, b, now);
     out.place("x", b.at.x);
     out.place("z", b.at.z);
     out.opt_str("carriedBy", carried_by);
@@ -156,6 +190,7 @@ fn snake_json(p: &Player, carried_by: Option<&str>, threat: Option<f64>, now: f6
     out.str("id", &p.id);
     out.str("name", &p.name);
     body_fields(&mut out, &p.b, carried_by, now);
+    along_json(&mut out, p);
     out.bool("hidden", p.b.hidden);
     out.time("morphedAt", p.morphed_at);
     out.bool("eating", p.eaten_at.map_or(false, |at| at > now - 1200.0));
@@ -164,6 +199,9 @@ fn snake_json(p: &Player, carried_by: Option<&str>, threat: Option<f64>, now: f6
     }
     out.opt_str("distinction", p.life.as_ref().and_then(last_mark));
     out.fields(&p.run.flair);
+    if let Some(shade) = p.diary.shown() {
+        out.num("shade", shade);
+    }
     out.finish()
 }
 
@@ -286,6 +324,7 @@ impl Game {
         out.flag("stowed", p.stowed);
         out.bool("cabinDrill", p.cabin_drill);
         out.opt_str("carrying", self.carried_id(p));
+        out.opt_str("load", self.load_of(p));
         out.time("sweepUntil", p.sweep_until);
         out.time("staffUntil", p.staff_until);
         if p.b.carried_by.is_some() {
@@ -319,12 +358,18 @@ impl Game {
         out.time("safeUntil", p.safe_until);
         if hiker {
             out.raw("kit", &kit_json(&p.kit));
+            if let Some(health) = p.health.to_json(now) {
+                out.raw("health", &health);
+            }
         }
         out.bool("drill", p.drill);
         if let Some(line) = &p.line {
             out.raw("line", &line_json(line, now));
         }
         out.bool("latched", p.b.latched.is_some());
+        if p.b.hidden {
+            out.bool("hidden", true);
+        }
         if let Some(log) = p.hollow {
             out.point("hollow", log);
         }
@@ -371,6 +416,14 @@ impl Game {
         out.bool("jumping", now < p.b.jump_until);
         out.bool("climbing", now < p.climb_until);
         out.num("jumpUntil", p.b.jump_until);
+        height(&mut out, &p.b, now);
+        out.flag("aloft", p.legs_idle(now));
+        along_json(&mut out, p);
+        if let Some(hose) = self.hose_json(p) {
+            out.raw("hose", &hose);
+        }
+        out.flag("leaf", p.leaf);
+        out.opt_num("climbed", p.climbed(now));
         out.place("facingX", p.b.face.x);
         out.place("facingZ", p.b.face.z);
         out.opt_str("water", p.b.water.map(|water| water.name()));
@@ -378,6 +431,17 @@ impl Game {
             out.raw("look", &p.look.text());
         }
         out.fields(&self.legend_fields(p));
+        self.trip_fields(&mut out, p);
+        if hiker {
+            self.gear_fields(&mut out, p);
+            if let Some(sprout) = self.sprout_json(p) {
+                out.raw("sprout", &sprout);
+            }
+            let acts: Vec<String> = self.gear_acts(p.key).iter().map(Act::to_json).collect();
+            if !acts.is_empty() {
+                out.raw("handy", &array(&acts));
+            }
+        }
         out.fields(&p.run.flair);
         out.num("cooldownMs", (p.b.cooldown_until - now).max(0.0));
         out.bool("atFinish", p.at_finish);
@@ -389,18 +453,46 @@ impl Game {
         out.finish()
     }
 
-    /// The other players in sight, as hikers and snakes, and the cracks
-    /// someone is crawling through.
+    /// The hikers who can be made out from here, though nobody hears them:
+    /// whoever needs help before anybody else, and then the nearest. The rest
+    /// of a big crowd is behind them. They are only told of a few times
+    /// a second, which is enough for somebody so far away.
+    fn people_afar(&self, me: &Player, sight: f64) -> Vec<Key> {
+        let mut all: Vec<(bool, f64, Key)> = Vec::new();
+        if sight < SIGHT {
+            return Vec::new();
+        }
+        for other in self.players.iter().filter(|other| other.hiker() && other.key != me.key) {
+            let gap = dist(me.b.at, other.b.at);
+            if gap > sight && gap <= PEOPLE_SIGHT && !of(other.b.at).cave {
+                all.push((other.foot.bites == 0 && other.health.well(), gap, other.key));
+            }
+        }
+        all.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.total_cmp(&b.1)));
+        all.iter().take(AFAR).map(|(_, _, key)| *key).collect()
+    }
+
+    /// The other players in sight, as hikers and snakes, the cracks someone is
+    /// crawling through, and whether those farther off are left out this time.
+    ///
+    /// `drawn` has the hikers that somebody else was shown a moment ago, and
+    /// whether with their words. In a crowd nearly all of them are there.
     fn others(
         &self,
         me: &Player,
         sight: f64,
         was: Pt,
         crawling: &[(Key, usize)],
-    ) -> (Vec<String>, Vec<String>, Vec<String>) {
+        drawn: &mut Vec<(Key, bool, String)>,
+    ) -> (Vec<String>, Vec<String>, Vec<String>, bool) {
         let now = self.now;
         let at = me.b.at;
         let (mut hikers, mut snakes, mut dust) = (Vec::new(), Vec::new(), Vec::new());
+        let mut afar = self.people_afar(me, sight);
+        let later = me.afar_at != now && !afar.is_empty();
+        if later {
+            afar.clear();
+        }
         for other in &self.players {
             if let Some((_, slit)) = crawling.iter().find(|(key, _)| *key == other.key) {
                 let all = fissures();
@@ -415,7 +507,8 @@ impl Game {
             if other.passage.is_some() {
                 continue;
             }
-            if other.cellar.is_some() || other.cabin_drill || me.cabin_drill || other.hollow.is_some() {
+            // A snake in a hollow log looks out of it at one end, and its rattle at the other.
+            if other.cellar.is_some() || other.cabin_drill || me.cabin_drill {
                 continue;
             }
             // Keep a fall visible for a moment, with no target to hit.
@@ -423,12 +516,29 @@ impl Game {
             if other.spawn_until > now
                 || other.key == me.key
                 || (other.finished && !down)
-                || !near(at, other.b.at, if other.hiker() { sight } else { SNAKE_SIGHT })
+                || !(near(at, other.b.at, if other.hiker() && other.along.is_none() && !self.together_out(me, other) { sight } else { SNAKE_SIGHT })
+                    || afar.contains(&other.key))
             {
                 continue;
             }
             if other.hiker() {
-                hikers.push(hiker_json(other, self.carried_id(other), me.hiker(), now));
+                let heard = me.hiker() && near(at, other.b.at, sight);
+                if let Some((_, _, known)) = drawn.iter().find(|(key, words, _)| *key == other.key && *words == heard) {
+                    hikers.push(known.clone());
+                    continue;
+                }
+                let tied = self.rope_of(other.key).filter(|rope| rope.guest == other.key).map(|rope| rope.guide);
+                let mut gear = Out::new();
+                self.gear_fields(&mut gear, other);
+                if let Some(sprout) = self.sprout_json(other) {
+                    gear.raw("sprout", &sprout);
+                }
+                if let Some(hose) = self.hose_json(other) {
+                    gear.raw("hose", &hose);
+                }
+                let row = hiker_json(other, self.carried_id(other), self.load_of(other), self.id_of(tied), &gear.into_fields(), heard, now);
+                drawn.push((other.key, heard, row.clone()));
+                hikers.push(row);
             } else {
                 let ready = now >= other.b.cooldown_until
                     && now >= other.b.jump_until
@@ -436,11 +546,11 @@ impl Game {
                     && other.b.latched.is_none()
                     && other.b.carried_by.is_none();
                 let ring = near(at, other.b.at, if other.b.hidden { HIDDEN_RING } else { RING });
-                let threat = if me.hiker() && !me.protected(now) && ready && ring { Some(other.stage().reach()) } else { None };
+                let threat = if me.hiker() && !me.protected(now) && ready && ring && other.b.level_with(&me.b, now) { Some(other.stage().reach()) } else { None };
                 snakes.push(snake_json(other, self.id_of(other.b.carried_by), threat, now));
             }
         }
-        (hikers, snakes, dust)
+        (hikers, snakes, dust, later)
     }
 
     fn wild_views(&self, me: &Player) -> Vec<String> {
@@ -456,14 +566,15 @@ impl Game {
                     if !near(at, spot.at, SNAKE_SIGHT) {
                         continue;
                     }
-                    waiting = Body::new(spot.at, super::state::Stance::Coil);
+                    let up = spot.perch.map_or(Lift::Ground, |perch| Lift::Held(perch.up));
+                    waiting = Body { lift: up, ..Body::new(spot.at, super::state::Stance::Coil) };
                     &waiting
                 }
             };
             if !near(at, b.at, SNAKE_SIGHT) {
                 continue;
             }
-            let below = mine_at(b.at.x).is_some();
+            let below = of(b.at).cave;
             if below && b.latched.is_some() {
                 continue;
             }
@@ -473,7 +584,7 @@ impl Game {
             out.bool("hidden", false);
             out.bool("eating", false);
             // No ring shows a snake behind the rock.
-            if me.hiker() && !me.protected(now) && near(at, b.at, RING) && (!below || clear_path(at, b.at)) {
+            if me.hiker() && !me.let_be(now) && b.level_with(&me.b, now) && near(at, b.at, RING) && (!below || clear_path(at, b.at)) {
                 let threat = actor.map_or(Some(threat_of(spot)), |actor| actor.threat(now));
                 if let Some(threat) = threat {
                     out.num("threat", threat);
@@ -483,6 +594,13 @@ impl Game {
                 }
             }
             out.fields(&wild_looks(&spot.id));
+            let finish = of(b.at).finish_at(spot.at);
+            if !finish.is_empty() {
+                out.str("finish", finish);
+            }
+            if spot.size != 1.0 {
+                out.num("size", spot.size);
+            }
             seen.push(out.finish());
         }
         seen
@@ -490,10 +608,17 @@ impl Game {
 
     /// Queue what `key` sees now.
     pub fn send_view(&mut self, key: Key) {
+        self.send_view_with(key, &mut Vec::new());
+    }
+
+    /// The same for one of many who look at one moment: see `others`.
+    pub fn send_view_with(&mut self, key: Key, drawn: &mut Vec<(Key, bool, String)>) {
         let now = self.now;
         if self.player(key).is_none() {
             return;
         }
+        self.go_along();
+        self.show_lasting(key);
         self.update_staff(key, false);
         self.advance_fishing();
         // Dust still hangs at a crack in the view that shows its snake out.
@@ -506,12 +631,17 @@ impl Game {
             exit_passage(player, now);
             if player.key == key {
                 player.stale = false;
+                if now - player.afar_at >= AFAR_EVERY_MS || now < player.afar_at {
+                    player.afar_at = now;
+                }
                 check_pan(player, now);
             }
         }
         let Some(me) = self.player(key) else { return };
         let sight = self.sight_for(me);
-        let (mut hikers, mut snakes, dust) = self.others(me, sight, was, &crawling);
+        // What this player has just done may show on them.
+        drawn.retain(|(other, _, _)| *other != key);
+        let (mut hikers, mut snakes, dust, later) = self.others(me, sight, was, &crawling, drawn);
         if !me.hiker() {
             snakes.push(snake_json(me, self.id_of(me.b.carried_by), None, now));
         }
@@ -538,7 +668,7 @@ impl Game {
         }
         out.raw("playing", &self.playing_json());
         out.raw("dust", &array(&dust));
-        out.bool("canFork", self.fork_target(key).is_some());
+        out.bool("canFork", self.fork_target(key).is_some() || self.giant_in_reach(key));
         out.bool("canFling", !self.sweep_targets(key).is_empty());
         out.raw("fish", &array(&if near_fishing(at) { self.visible_fish(at) } else { Vec::new() }));
         let can_latch = !me.hiker()
@@ -565,6 +695,7 @@ impl Game {
             out.raw("trainer", &hiker.finish());
         }
         out.raw("hikers", &array(&hikers));
+        out.flag("nearOnly", later);
         out.raw("snakes", &array(&snakes));
         out.raw("newborns", &array(&newborns));
         let mut gems = Vec::new();

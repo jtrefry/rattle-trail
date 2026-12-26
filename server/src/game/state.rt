@@ -7,21 +7,47 @@
 //! [`Game::now`], calls one method, and then sends what is in
 //! [`Game::outbox`]. That is what lets a test replay a session exactly.
 
+use axum::Dict;
 use json::{FromJson, ToJson};
 
+use super::absent::{Absent, Contact};
 use super::activity::Activity;
 use super::balance::{Footing, Stride};
-use super::layout::{sweep_zone, Role, Water};
+use super::detour::Detour;
+use super::firsts::First;
+use super::found::Found;
+use super::glide::{Flight, Launch, Perched};
+use super::lifted::Holds;
+use super::worlds::plume::tune::Tune;
+use super::ground::{Role, Water};
+use super::health::Health;
+use super::guests::{Loose, Rope, Waiting};
+use super::hose::Hose;
+use super::height::Lift;
+use super::kit::{Adrift, Gear};
+use super::seek::Seeking;
+use super::worlds::valley::sweep_zone;
+use super::lasting::Lasting;
 use super::legend::{Renown, Run};
+use super::longest::Longest;
 use super::look::Look;
 use super::omens::{Kind, Omen};
 use super::records::{Journal, Life};
+use super::rides::Along;
 use super::shapes::ToPlayer;
+use super::moments::{Owed, Scene, Signature};
 use super::morph::Away;
+use super::outfitter::Outing;
+use super::pack::Parcel;
+use super::rope::{Hold, Hung};
 use super::snake::{Newborn, Proof, SnakeInfo, Stage};
 use super::store::Store;
+use super::story::Diary;
 use super::swaps::Swap;
+use super::paused::Paused;
+use super::trip::Trip;
 use super::util::{pt, Pt, Rng};
+use super::worlds::{of, Kept};
 
 /// Names a player or a wild snake for as long as it is on the trail.
 pub type Key = u32;
@@ -71,6 +97,11 @@ pub struct Body {
     pub water: Option<Water>,
     pub moved_at: Option<f64>,
     pub jump_until: f64,
+    pub lift: Lift,
+    /// On a leaf, on spread ribs, or on nothing at all.
+    pub flight: Option<Flight>,
+    /// When it last came down hard, and rolled.
+    pub rolled_at: f64,
     pub cooldown_until: f64,
     pub stun_until: f64,
     pub rattled_at: Option<f64>,
@@ -81,6 +112,8 @@ pub struct Body {
     pub held_at: f64,
     pub flash_at: f64,
     pub attempted: bool,
+    /// Its hiker has heard what it wants, where its story ends.
+    pub leaned: bool,
     pub last_clear: Pt,
     pub flung_at: f64,
     pub fling_from: Pt,
@@ -96,6 +129,9 @@ impl Body {
             water: None,
             moved_at: None,
             jump_until: 0.0,
+            lift: Lift::Ground,
+            flight: None,
+            rolled_at: 0.0,
             cooldown_until: 0.0,
             stun_until: 0.0,
             rattled_at: None,
@@ -104,6 +140,7 @@ impl Body {
             held_at: 0.0,
             flash_at: 0.0,
             attempted: false,
+            leaned: false,
             last_clear: at,
             flung_at: 0.0,
             fling_from: at,
@@ -141,6 +178,10 @@ pub struct Spot {
     pub region: String,
     pub source: String,
     pub rotate_at: f64,
+    /// How many times as long as a snake of the valley.
+    pub size: f64,
+    /// The branch it waits on, if it comes down through the air.
+    pub perch: Option<&'static Launch>,
 }
 
 impl Spot {
@@ -159,6 +200,8 @@ impl Spot {
             porch: None,
             region: String::new(),
             rotate_at: 0.0,
+            size: 1.0,
+            perch: None,
         }
     }
 }
@@ -181,6 +224,10 @@ pub struct Actor {
     /// Whose line it is after.
     pub angler: Option<Angler>,
     pub rest_until: f64,
+    /// On its way back to its den, or up to its branch, whoever is near.
+    pub homing: bool,
+    /// When a giant last let everybody near it know.
+    pub warned_at: f64,
 }
 
 /// Wild snakes by the id of their spot, in the order they stirred.
@@ -349,6 +396,8 @@ pub struct Player {
     pub said: Option<(&'static str, f64)>,
     pub snake: Option<SnakeInfo>,
     pub drill: bool,
+    /// The way they are taking round something that they walked into.
+    pub detour: Option<Detour>,
     pub cabin_drill: bool,
     pub spawn_until: f64,
     pub safe_until: f64,
@@ -384,6 +433,7 @@ pub struct Player {
     pub look: Look,
     pub next_rattle_at: f64,
     pub seen_at: f64,
+    pub contact: Contact,
     pub finished: bool,
     pub at_finish: bool,
     pub score_saved: Option<bool>,
@@ -432,8 +482,37 @@ pub struct Player {
     pub biters: Vec<Biter>,
     /// Another player acted since this one was last sent a view.
     pub stale: bool,
+    /// When this one was last told about the hikers farther off.
+    pub afar_at: f64,
     /// What this run is carrying and risking.
     pub run: Run,
+    /// What this run adds to a snake's life story.
+    pub diary: Diary,
+    /// Air, on a far world.
+    pub trip: Option<Trip>,
+    /// What ails them, and what is being done about it.
+    pub health: Health,
+    /// How this trip is going, for the Outfitter to tell.
+    pub outing: Option<Outing>,
+    /// What was still in their bag when they last came home.
+    pub leftover: Vec<String>,
+    /// The creature they go along with.
+    pub along: Option<Along>,
+    /// The end of a world that they walk against.
+    pub pressed: Option<super::brink::Pressed>,
+    /// What is out of the pack.
+    pub gear: Gear,
+    pub seeking: Seeking,
+    /// The ledge this player is on, or climbs.
+    pub hold: Hold,
+    /// A great leaf, in both hands.
+    pub leaf: bool,
+    /// Up on something to step off from, or on the way there.
+    pub perch: Option<Perched>,
+    /// What a scene does to them, while it has them off the ground.
+    pub held_up: Option<Holds>,
+    /// What the whistle vines have heard from them.
+    pub tune: Tune,
 }
 
 impl Player {
@@ -449,9 +528,20 @@ impl Player {
         matches!(self.role, Role::Hiker)
     }
 
-    /// Whether this player's snake is under a hiker's spell of safety.
+    /// Whether nothing may bite this player where they are.
+    pub fn sheltered(&self, now: f64) -> bool {
+        sweep_zone(self.b.at) || of(self.b.at).haven(self.b.at) || self.safe_until > now || self.spawn_until > now || self.silent(now)
+    }
+
+    /// Whether nothing on the ground can bite this player.
     pub fn protected(&self, now: f64) -> bool {
-        sweep_zone(self.b.at) || self.safe_until > now || self.spawn_until > now
+        self.sheltered(now) || self.aloft(now)
+    }
+
+    /// Whether wild snakes let this player be. A large creature shakes the
+    /// ground, and they do not argue with it, or with its company.
+    pub fn let_be(&self, now: f64) -> bool {
+        self.protected(now) || self.along.is_some()
     }
 
     pub fn collected(&self, id: &str) -> bool {
@@ -514,6 +604,8 @@ pub struct Game {
     pub practice: bool,
     /// The time this call happens at, in Unix milliseconds.
     pub now: f64,
+    /// How far the clock of a practice trail is ahead of the real one.
+    pub ahead: f64,
     pub rng: Rng,
     pub store: Store,
     pub outbox: Vec<Effect>,
@@ -553,13 +645,49 @@ pub struct Game {
     /// Finds, ranks, and great events. Off in the recorded sessions, which
     /// check the older rules alone.
     pub legends: bool,
+    /// The way to the far worlds. Off until they are ready for everybody.
+    pub rings_open: bool,
+    /// What everybody can see happening, and what was left for others.
+    pub scenes: Vec<Scene>,
+    /// Ends of stories that somebody had begun when their connection dropped.
+    pub owed: Vec<Owed>,
+    /// What players have changed in each far world.
+    pub kept: Kept,
+    pub parcels: Vec<Parcel>,
+    /// The sunshades that the wind has.
+    pub adrift: Vec<Adrift>,
+    /// Names that players have left in a world.
+    pub signatures: Vec<Signature>,
+    /// What players planted, built, and left.
+    pub lasting: Lasting,
+    /// Who was playing when the last server stopped, and has yet to come back.
+    pub paused: Vec<Paused>,
+    /// What this server remembers of runs that wait for their player.
+    pub absent: Vec<Absent>,
+    /// When this server started, or 0 if nobody said so.
+    pub opened_at: f64,
+    /// Who was the first to understand each creature.
+    pub firsts: Vec<First>,
+    /// Dens of far worlds whose snakes have made room for players, by world.
+    pub empty: Dict<String, Vec<String>>,
+    /// Guests who are tied on to a guide, beside a ring.
+    pub ropes: Vec<Rope>,
+    pub loose: Vec<Loose>,
+    /// Those that hang from a ledge.
+    pub hung: Vec<Hung>,
+    pub waiting: Vec<Waiting>,
+    /// Hikers who share their air.
+    pub hoses: Vec<Hose>,
+    /// The longest times out on each far world, the longest first.
+    pub longest: Vec<Longest>,
+    pub found: Found,
     /// Chance for all of those, apart from `rng`, so they change no other draw.
     pub luck: Rng,
     pub board: Vec<Renown>,
     pub board_changed: bool,
     pub omen: Option<Omen>,
     pub last_omen: Option<Kind>,
-    pub next_omen_at: f64,
+    pub rests: Vec<super::omens::Rest>,
 }
 
 pub struct Offer {

@@ -1,0 +1,282 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+//! Giants: what a snake of fifteen meters does that a usual one does not.
+//!
+//! A giant is very old, strong, and hard to turn. It has no need to hide. From
+//! far outside its reach it turns its head to whoever comes, keeps looking at
+//! them, and rattles for as long as they stay. And nobody lifts it.
+
+use super::book::GIANT;
+use super::state::{Actor, Game, Key, Player, Spot, Stance};
+use super::tracking::clear_path;
+use super::util::{dist, pt, Pt};
+use super::wild::LUNGE;
+use super::worlds::of;
+
+/// From this near, a giant looks at whoever comes, in meters.
+const LOOKS: f64 = 14.0;
+/// It goes for a hiker inside its red ring. Farther out, it only warns them.
+pub const GOES: f64 = LUNGE;
+/// It keeps its rattle going with a new shake this often.
+const SHAKES_MS: f64 = 1500.0;
+/// Those who hear it are told again after this long.
+const WARNS_MS: f64 = 5000.0;
+/// From here a stick reaches the outside of its coil.
+const TOUCHES: f64 = 3.7;
+
+/// What comes of lifting one with a stick.
+const TOO_LONG: [&str; 3] = [
+    "You lift one meter of it. There are fourteen more",
+    "You get the stick under it. It waits, politely, for you to finish",
+    "It is fifteen meters long, and so far you have annoyed two of them",
+];
+
+impl Spot {
+    pub fn giant(&self) -> bool {
+        self.size >= GIANT
+    }
+}
+
+impl Actor {
+    /// Be done with a hiker, and lie in a coil, wherever that is. No snake
+    /// stays stretched out where a chase, or a stick, has left it.
+    pub fn lie_low(&mut self) {
+        self.target = None;
+        self.aim = None;
+        self.hiding = true;
+        self.b.hidden = true;
+        self.b.stance = Stance::Coil;
+    }
+
+    /// Whether it is free to do as it likes.
+    pub fn at_ease(&self, now: f64) -> bool {
+        now > self.b.jump_until
+            && self.b.carried_by.is_none()
+            && self.b.latched.is_none()
+            && self.angler.is_none()
+            && !self.homing
+            && now >= self.b.stun_until
+    }
+}
+
+impl Game {
+    /// The giants near this hiker: whose den it is, and where it lies now.
+    fn giants_by(&self, player: &Player, reach: f64) -> Vec<(Spot, Pt, f64)> {
+        let at = player.b.at;
+        self.snake_sites(player)
+            .filter(|spot| spot.giant())
+            .map(|spot| {
+                let actor = self.actor_at(player, &spot.id).and_then(|wild| self.actor(wild));
+                let lies = actor.map_or(spot.at, |actor| actor.b.at);
+                (spot.clone(), lies, dist(lies, at))
+            })
+            .filter(|(_, _, gap)| *gap < reach)
+            .collect()
+    }
+
+    /// Each giant with somebody near turns its head to the nearest of them,
+    /// and rattles. True while one does.
+    pub fn watch_hikers(&mut self) -> bool {
+        let now = self.now;
+        let mut near: Vec<(Spot, Pt, f64, Key)> = Vec::new();
+        for player in self.players.iter().filter(|player| player.hiker() && player.about()) {
+            if of(player.b.at).far.is_none() || player.sheltered(now) {
+                continue;
+            }
+            for (spot, lies, gap) in self.giants_by(player, LOOKS) {
+                match near.iter_mut().find(|(other, ..)| other.id == spot.id) {
+                    Some(nearest) if nearest.2 <= gap => {}
+                    Some(nearest) => *nearest = (spot, lies, gap, player.key),
+                    None => near.push((spot, lies, gap, player.key)),
+                }
+            }
+        }
+        for (spot, lies, _, key) in &near {
+            let known = self.player(*key).and_then(|player| self.actor_at(player, &spot.id));
+            let wild = known.unwrap_or_else(|| self.stir(*key, spot));
+            let Some(at) = self.player(*key).map(|player| player.b.at) else { continue };
+            let Some(actor) = self.actor_mut(wild) else { continue };
+            if known.is_none() {
+                actor.lie_low();
+            }
+            if !actor.at_ease(now) || !matches!(actor.b.stance, Stance::Coil) {
+                continue;
+            }
+            if at != *lies {
+                actor.b.face = pt(at.x - lies.x, at.z - lies.z);
+            }
+            // Once it goes for somebody, its chase says when it rattles.
+            // One that has bitten rests in its coil, and still warns.
+            if !actor.hiding && actor.b.jump_until == 0.0 {
+                continue;
+            }
+            if actor.b.rattled_at.map_or(true, |at| now - at >= SHAKES_MS) {
+                actor.b.rattled_at = Some(now);
+            }
+            if known.is_none() || now - actor.warned_at >= WARNS_MS {
+                actor.warned_at = now;
+                self.warn_near(*key, wild);
+            }
+        }
+        !near.is_empty()
+    }
+
+    /// The giant that a hiker's stick could touch, and is no match for.
+    pub fn giant_in_reach(&self, key: Key) -> bool {
+        let now = self.now;
+        let Some(player) = self.player(key) else { return false };
+        let free = player.hiker() && player.about() && player.kit.hand == "staff" && player.carry.is_none();
+        let still = now >= player.staff_until && now >= player.foot.stumble_until && now >= player.kit.busy;
+        let at = player.b.at;
+        free && still && !player.let_be(now) && self.giants_by(player, TOUCHES).iter().any(|(_, lies, _)| clear_path(*lies, at))
+    }
+
+    /// Somebody tries to lift a giant. True if there is one to try it on.
+    pub fn lift_giant(&mut self, key: Key) -> bool {
+        if !self.giant_in_reach(key) {
+            return false;
+        }
+        let now = self.now;
+        let which = usize::try_from(self.luck.draw(TOO_LONG.len() as u32)).unwrap_or(0);
+        let line = TOO_LONG.get(which).copied().unwrap_or_default();
+        if let Some(player) = self.player_mut(key) {
+            player.staff_until = now + 2500.0;
+        }
+        self.notice(key, line);
+        true
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::game::state::Effect;
+    use crate::game::store::Store;
+    use crate::game::trail::Known;
+    use crate::game::util::Rng;
+    use crate::game::worlds::{named, WORLDS};
+
+    /// A hiker this far from the giant of a world, on the side where it is
+    /// clear, and the giant's den.
+    fn beside(world: &str, away: f64) -> (Game, Spot, Pt) {
+        let mut game = Game::new(true, 1.8e12, Rng::replay(9), Store::memory());
+        game.legends = true;
+        game.rings_open = true;
+        game.join(1, "aa", &json::from_str("{\"role\":\"hiker\",\"start\":1}").unwrap(), Known::default());
+        let den = named(world).unwrap().site().unwrap().land().dens.iter().find(|den| den.giant()).unwrap().clone();
+        let around = (0..64).map(|i| f64::from(i) * 0.1).map(|turn| pt(turn.sin(), turn.cos()));
+        let way = around.into_iter().find(|way| clear_path(den.at, pt(den.at.x + way.x * 15.0, den.at.z + way.z * 15.0))).unwrap();
+        stand(&mut game, &den, way, away);
+        (game, den, way)
+    }
+
+    fn stand(game: &mut Game, den: &Spot, way: Pt, away: f64) {
+        let player = game.player_mut(1).unwrap();
+        (player.spawn_until, player.safe_until) = (0.0, 0.0);
+        player.kit.hand = "staff";
+        player.b.at = pt(den.at.x + way.x * away, den.at.z + way.z * away);
+    }
+
+    fn pass(game: &mut Game, seconds: f64) {
+        for _ in 0..(seconds * 10.0) as usize {
+            game.now += 100.0;
+            game.fast_tick();
+            if game.now % 5000.0 < 100.0 {
+                game.settle_dens();
+            }
+        }
+    }
+
+    fn giant<'a>(game: &'a Game, den: &Spot) -> Option<&'a Actor> {
+        game.actors.iter().map(|(_, actor)| actor).find(|actor| actor.spot.id == den.id)
+    }
+
+    fn told(game: &mut Game, words: &str) -> usize {
+        let sent = std::mem::take(&mut game.outbox);
+        sent.iter().filter(|effect| matches!(effect, Effect::Send(_, text) if text.contains(words))).count()
+    }
+
+    #[test]
+    fn a_giant_looks_at_whoever_stands_near_and_rattles_as_long_as_they_stay() {
+        for world in WORLDS.iter().filter(|world| world.far.map_or(false, |far| far.dens.iter().any(|den| den.size >= GIANT))) {
+            let (mut game, den, way) = beside(world.id, 20.0);
+            pass(&mut game, 6.0);
+            assert!(giant(&game, &den).is_none(), "{}: nobody is near", world.id);
+            stand(&mut game, &den, way, 6.0);
+            game.outbox.clear();
+            let mut quiet: f64 = 0.0;
+            for _ in 0..200 {
+                pass(&mut game, 0.1);
+                let giant = giant(&game, &den).expect(world.id);
+                assert!(matches!(giant.b.stance, Stance::Coil) && giant.b.at == den.at, "{}: it stays where it is", world.id);
+                let gap = dist(pt(0.0, 0.0), giant.b.face);
+                assert!((giant.b.face.x * way.x + giant.b.face.z * way.z) / gap > 0.999, "{}: it looks away", world.id);
+                quiet = quiet.max(game.now - giant.b.rattled_at.unwrap());
+            }
+            assert!(quiet < 2000.0, "{}: silent for {quiet}", world.id);
+            let warned = told(&mut game, "\"type\":\"warning\"");
+            assert!((3..=6).contains(&warned), "{}: {warned} warnings in 20 seconds", world.id);
+            assert_eq!(game.player(1).unwrap().foot.bites, 0, "{}", world.id);
+        }
+    }
+
+    #[test]
+    fn nobody_lifts_a_giant_and_everybody_is_told_why() {
+        let (mut game, den, _) = beside("vesper", 3.0);
+        assert!(game.fork_target(1).is_none() && game.giant_in_reach(1));
+        for _ in 0..12 {
+            game.outbox.clear();
+            game.staff(1);
+            assert!(game.player(1).unwrap().carry.is_none());
+            assert_eq!(TOO_LONG.iter().map(|line| told_of(&game, line)).sum::<usize>(), 1);
+            // Not twice in one breath.
+            game.staff(1);
+            assert_eq!(TOO_LONG.iter().map(|line| told_of(&game, line)).sum::<usize>(), 1);
+            game.now += 3000.0;
+        }
+        assert!(giant(&game, &den).map_or(true, |giant| giant.b.carried_by.is_none()));
+        // A snake of the usual size is another matter.
+        let small = named("vesper").unwrap().site().unwrap().land().dens.iter().find(|den| !den.giant()).unwrap();
+        game.player_mut(1).unwrap().b.at = pt(small.at.x + 1.5, small.at.z);
+        assert!(!game.giant_in_reach(1));
+    }
+
+    fn told_of(game: &Game, words: &str) -> usize {
+        game.outbox.iter().filter(|effect| matches!(effect, Effect::Send(_, text) if text.contains(words))).count()
+    }
+
+    #[test]
+    fn a_giant_bites_out_of_its_coil_and_is_a_threat_again_after_a_rest() {
+        let (mut game, den, way) = beside("vesper", 3.0);
+        pass(&mut game, 1.0);
+        stand(&mut game, &den, way, 1.9);
+        game.check_ambush(1);
+        pass(&mut game, 4.0);
+        assert_eq!(game.player(1).unwrap().foot.bites, 1);
+        let bit = giant(&game, &den).unwrap();
+        assert!(matches!(bit.b.stance, Stance::Coil) && bit.b.at == den.at, "{:?}", bit.b.at);
+        // The hiker steps back and stays in sight.
+        stand(&mut game, &den, way, 9.0);
+        pass(&mut game, 20.0);
+        let now = game.now;
+        let calm = giant(&game, &den).unwrap();
+        assert!(matches!(calm.b.stance, Stance::Coil) && calm.threat(now).is_some());
+    }
+
+    #[test]
+    fn a_snake_that_was_put_down_coils_again_while_somebody_watches() {
+        for size in [1.0, 4.6] {
+            let (mut game, den, way) = beside("vesper", 9.0);
+            let mut spot = den.clone();
+            spot.size = size;
+            let wild = game.stir(1, &spot);
+            let put = game.actor_mut(wild).unwrap();
+            (put.b.stance, put.b.at) = (Stance::Crawl, pt(den.at.x + 2.0, den.at.z));
+            stand(&mut game, &den, way, 16.0);
+            pass(&mut game, 8.0);
+            let lies = game.actor(wild).unwrap();
+            assert!(matches!(lies.b.stance, Stance::Coil), "size {size}");
+        }
+    }
+}

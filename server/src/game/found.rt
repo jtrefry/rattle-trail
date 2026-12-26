@@ -1,0 +1,94 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+//! What players have found between them: how many have been to each world, and
+//! how many know each creature. Each player counts once, and nobody is named.
+//!
+//! The website has a page for a world or a creature only once somebody has
+//! found it, so this is what decides. It never notes a secret.
+
+use axum::Dict;
+
+use super::moments::{Kind, Moment};
+use super::state::Game;
+use super::worlds::World;
+
+/// Players by what they found: a world's id, `world/moment` for a step in
+/// knowing a creature, or `world/at-place`.
+pub type Found = Dict<String, f64>;
+
+impl Game {
+    pub fn load_found(&mut self) {
+        self.found = self.store.get("found").unwrap_or_default();
+    }
+
+    /// One more player has done this for the first time.
+    fn note_found(&mut self, what: String) {
+        *self.found.or_insert(what, 0.0) += 1.0;
+        let found = self.found.clone();
+        self.store.put("found", &found);
+    }
+
+    /// Somebody stands on this world for the first time.
+    pub fn found_world(&mut self, world: &World) {
+        self.note_found(world.id.to_owned());
+    }
+
+    /// Somebody stood in this place for the first time. The name is from
+    /// `place_name`.
+    pub fn found_place(&mut self, name: String) {
+        self.note_found(name);
+    }
+
+    /// Somebody had this moment for the first time.
+    pub fn found_moment(&mut self, world: &World, moment: &Moment) {
+        if matches!(moment.kind, Kind::Life(..)) {
+            self.note_found(moment.name_in(world));
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::game::state::Key;
+    use crate::game::store::{write_batch, Store};
+    use crate::game::trail::Known;
+    use crate::game::util::Rng;
+    use crate::game::worlds::named;
+    use crate::game::worlds::valley::RING;
+
+    #[test]
+    fn each_player_counts_once_and_a_secret_is_not_told() {
+        let dir = std::env::temp_dir().join(format!("trail-found-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let mut game = Game::new(false, 1.8e12, Rng::replay(5), Store::open(dir.clone()).unwrap());
+        game.legends = true;
+        game.rings_open = true;
+        let vesper = named("vesper").unwrap();
+        let of_kind = |life: bool| vesper.moments.iter().find(|moment| matches!(moment.kind, Kind::Life(..)) == life && (life || matches!(moment.kind, Kind::Secret))).unwrap();
+        for (key, account) in [(1 as Key, "ann"), (2, "ben")] {
+            let data = json::from_str("{\"role\":\"hiker\",\"start\":1}").unwrap();
+            game.join(key, account, &data, Known::default());
+            let mut profile = game.profile(account);
+            profile.tonics.push("dusk".to_owned());
+            game.keep_profile(account, &profile);
+            for _ in 0..2 {
+                let player = game.player_mut(key).unwrap();
+                player.spawn_until = 0.0;
+                player.b.at = RING;
+                game.pass_ring(key, "vesper");
+                let at = game.player(key).unwrap().b.at;
+                game.grant(key, vesper, of_kind(true), at);
+                game.grant(key, vesper, of_kind(false), at);
+            }
+        }
+        write_batch(&dir, &game.store.take_changes()).unwrap();
+        let mut again = Game::new(false, 1.8e12, Rng::replay(5), Store::open(dir.clone()).unwrap());
+        again.load_found();
+        let found: Vec<(String, f64)> = again.found.iter().map(|(what, many)| (what.clone(), *many)).collect();
+        assert_eq!(found.len(), 2, "{found:?}");
+        assert!(found.contains(&("vesper".to_owned(), 2.0)) && found.contains(&(of_kind(true).name_in(vesper), 2.0)));
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+}

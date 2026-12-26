@@ -5,7 +5,8 @@ import { CABINS, PORCH_EDGE } from "../layout.ts";
 import { hatch } from "../pack.ts";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 
-function carpentry(parent: THREE.Object3D,wood: THREE.Material,stone?: THREE.Material) {
+/** Boxes of wood, iron, and brass. Each board gets a patch of the wood of its own, and `finish` joins them. */
+export function carpentry(parent: THREE.Object3D,wood: THREE.Material,stone?: THREE.Material) {
   const iron=new THREE.MeshStandardMaterial({color:0x403a33,metalness:.72,roughness:.48});
   const brass=new THREE.MeshStandardMaterial({color:0xe7bb66,metalness:.4,roughness:.46,emissive:0x573615});
   const pieces=new Map<THREE.Material, THREE.BufferGeometry[]>();

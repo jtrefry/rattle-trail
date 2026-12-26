@@ -20,7 +20,7 @@ The default view is the hiker's own eyes. A UI control switches to a following c
 
 The board has multiple start points and multiple finish points. A hiker picks a start, then must reach any finish. Trails on both river banks connect those starts and finishes.
 
-The terrain is shared. Live players, snakes, newborns, and gems appear only when they are inside the current player's sight range. In the open that is 14 meters for hikers and gems and 40 for snakes, so that no snake ever appears beside a hiker. A hiker or snake learns who else is nearby by walking or crawling there. Newborns and claims stay global: one spawn, one claim, gone for everyone who later reaches that cover. Gems stay in the mine for every hiker.
+The terrain is shared. Live players, snakes, newborns, and gems appear only when they are inside the current player's sight range. In the open that is 14 meters for gems, and 40 for hikers and snakes, so that no snake ever appears beside a hiker, and somebody who needs help can be seen from the other side of a clearing. What a hiker says is still heard from 14 meters only. Of the hikers beyond that, twelve at most are shown: whoever is bitten or unwell first, and then the nearest. Caves and mines are as dark as they ever were. A hiker or snake learns who else is nearby by walking or crawling there. Newborns and claims stay global: one spawn, one claim, gone for everyone who later reaches that cover. Gems stay in the mine for every hiker.
 
 The live map means nearby players, snakes, bites, newborns, and gems change while you are on the trail. Rocks, stumps, and trees stay put. Hikers cannot roll rocks or reshape the board. Mining a found gem is a mineshaft action, and the rock stays in place.
 
@@ -390,7 +390,7 @@ Snake strategy:
 
 This is the reason to come back. The rules are in `server/src/game/legend.rt`, the catalogue in `goods.rt`, and the events in `omens.rt`. The server decides all of it, and the browser only shows it. It is on for every running server, local practice included, and off in the recorded sessions (`Game.legends`).
 
-**The question each step asks: bank now, or go on.** Exploring new ground turns up finds, which each player sees for themselves. Finds go into a satchel of 24. They count only once banked: at a cabin or gate for a hiker, in cover for a snake. Nerve multiplies what a satchel is worth, from 1 up to 3. It grows with finds, close calls and gems, faster at night, and drops by half a step with each bite. Three bites or leaving the trail lose most of the satchel, and the best finds are kept first. Standing still earns nothing.
+**The question each step asks: bank now, or go on.** Exploring new ground turns up finds, which each player sees for themselves. Finds go into the pack, which holds 24 when nothing else is in it. They count only once banked: at a cabin or gate for a hiker, in cover for a snake. Nerve multiplies what they are worth, from 1 up to 3. It grows with finds, close calls and gems, faster at night, and drops by half a step with each bite. Three bites or leaving the trail lose most of them, and the best finds are kept first. Standing still earns nothing.
 
 | Part | How it works |
 |---|---|
@@ -398,13 +398,13 @@ This is the reason to come back. The rules are in `server/src/game/legend.rt`, t
 | Ranks | Experience from everything. Each rank gives one craft point and some amber. There is no last rank |
 | Craft | 12 skills of three levels. None changes how fast a player moves, because the browser predicts movement |
 | Amber | Earned on the trail, spent at the camp trader on trails of light and one-run charms |
-| Contracts | Three a day and one a week, paid automatically |
+| Requests | Three a day and one a week, paid automatically. Each far world that a player has been to asks for as many of its own (the hallway asks only for three a day). They are shown, counted, and paid only there. `server/src/game/requests.rt` has them, and what each can count |
 | Feats | 12 lifetime counts with five steps each |
 | Landmarks | 18 places to discover, shown as question marks on the map |
 | Snake mastery | Each snake keeps the experience earned as it, up to level 20 |
 | Legends | This week's and all-time boards, by username |
 
-**Great events** come about 5 to 7 minutes after the last one ends, near somebody who is playing. Each works alone or in a crowd, and nobody can take another player's share.
+**Great events** come about 5 to 7 minutes after the last one ends, near somebody who is playing. Each works alone or in a crowd, and nobody can take another player's share. Nobody wins one by standing still.
 
 | Event | What to do |
 |---|---|
@@ -413,7 +413,23 @@ This is the reason to come back. The rules are in `server/src/game/legend.rt`, t
 | Old Thunder | Gather a giant rattler's 12 scales, and leave the ground that glows red |
 | Amber Rush | Gather as much as you can in two minutes |
 
-A trail day lasts 24 minutes. Night finds appear only after dark. On the live trail a snake hunts other players and prey. The only computer hiker, Rowan, is in local practice.
+There is one at a time in the whole game, where somebody is. A far world has its own, and only those who are there are told. Every world waits for its own next one, so an event elsewhere keeps nobody waiting for more than its own few minutes. On a far world the first may come 100 seconds after somebody arrives. Each could happen nowhere else:
+
+| World | Event | What to do |
+|---|---|---|
+| Vesper | Loose Sails | The wind blows black sails toward the light, and the tear in each still glows. They outrun you, so get in front of them, and catch five |
+| Plume | Everything Lets Go | Seeds fall up, and wait a moment overhead. Jump, and catch five |
+| Thaw | A Lost Season | A round of the other season runs in circles. Run with it, and pick eight of its flowers before they close. It is mild inside |
+| Umbra | Something Is Humming | Each note is a ring on the ground. Follow the rings back to where they begin, four times |
+| Hither | The Mailbag Bursts | Letters fall from between two worlds. Carry up to three, and post five |
+| Yon | Somebody Is Waving | A lamp up there lights four stones in turn. Stand on them in the same order, three times |
+
+- Each gives a find that comes from nowhere else. All six make the collection *You Had to Be There*, and the Front Row, three beetles who follow you and clap.
+- None begins near somebody with less than 100 seconds of air to spare. One ends 10 seconds after everybody has left its world.
+- A full pack does not lose the prize, here or in the valley. It goes to the journal by itself, and is paid for.
+- The line at the top says in words all that can be seen or heard: which way, which stone is lit, and how close the humming is.
+
+A trail day lasts 29 minutes, which does not divide a real day, so the light is different each evening at the same hour. Night finds appear only after dark. On the live trail a snake hunts other players and prey. The only computer hiker, Rowan, is in local practice.
 
 Limits that hold for all of this:
 

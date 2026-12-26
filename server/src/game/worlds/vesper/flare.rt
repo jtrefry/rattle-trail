@@ -1,0 +1,105 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+//! Small red suns have tempers. Twice in each swing of the light, Vesper's
+//! flashes white.
+//!
+//! One number says all of it: how many seconds ago the white began. It follows
+//! from the clock alone, so whoever watches where the light is can work out
+//! when the next one comes, and nobody has to be told. The page has the same
+//! number in `src/client/worlds/vesper/flare.ts`.
+
+use super::{turns, SWING};
+
+/// Where the light is in its swing when the white begins. The gaps are uneven,
+/// or it would be a clock and not a temper. The first is over just before the
+/// light has gone as far east as it goes, and the second comes when nearly
+/// all of the Band lies in the dark, with the whole sky to itself.
+const FLASHES: [f64; 2] = [0.09, 0.80];
+/// Seconds in which kites fold, Pacers stop, and Shadelings run.
+pub const SIGNS: f64 = 30.0;
+/// Seconds of white.
+pub const WHITE: f64 = 6.0;
+/// Seconds of color over the whole sky, once the white is over.
+pub const COLOR: f64 = 120.0;
+
+/// Seconds since the white of the flare that is on. With none on, it is below
+/// zero, and says how long it is until the next.
+///
+/// | It says | What happens |
+/// |---|---|
+/// | below -30 | nothing yet |
+/// | -30 to 0 | the signs |
+/// | 0 to 6 | the white |
+/// | 6 to 126 | the color |
+pub fn flare(now: f64) -> f64 {
+    let since = |flash: &f64| {
+        let part = turns(now) - flash;
+        (part - part.floor()) * SWING / 1000.0
+    };
+    let last = FLASHES.iter().map(since).fold(f64::INFINITY, f64::min);
+    if last < WHITE + COLOR {
+        return last;
+    }
+    let to_next = |flash: &f64| SWING / 1000.0 - since(flash);
+    -FLASHES.iter().map(to_next).fold(f64::INFINITY, f64::min)
+}
+
+/// When the sky last filled with color. Every bell in the Band opens then.
+pub fn last_color(now: f64) -> f64 {
+    let ago = |flash: &f64| {
+        let part = turns(now) - flash - WHITE * 1000.0 / SWING;
+        (part - part.floor()) * SWING
+    };
+    now - FLASHES.iter().map(ago).fold(f64::INFINITY, f64::min)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Every quarter of a second of one swing, from a moment in this century.
+    fn swing() -> impl Iterator<Item = f64> {
+        (0..6000).map(|step| 1.8e12 + f64::from(step) * 250.0)
+    }
+
+    #[test]
+    fn it_flashes_twice_in_each_swing_with_signs_before_and_color_after() {
+        let count = |from: f64, to: f64| swing().filter(|now| (from..to).contains(&flare(*now))).count() as f64 / 4.0;
+        assert!((count(-SIGNS, 0.0) - 2.0 * SIGNS).abs() < 1.0);
+        assert!((count(0.0, WHITE) - 2.0 * WHITE).abs() < 1.0);
+        assert!((count(WHITE, WHITE + COLOR) - 2.0 * COLOR).abs() < 1.0);
+    }
+
+    #[test]
+    fn it_goes_up_by_a_second_each_second_until_the_color_is_over() {
+        let mut ends = Vec::new();
+        for now in swing() {
+            let (before, after) = (flare(now), flare(now + 250.0));
+            if (after - before - 0.25).abs() > 0.001 {
+                assert!(before > WHITE + COLOR - 0.3 && after < -300.0, "it jumps from {before} to {after}");
+                ends.push(after);
+            }
+        }
+        // One wait is much longer than the other.
+        assert!(ends.len() == 2 && (ends[0] - ends[1]).abs() > 200.0, "{ends:?}");
+    }
+
+    #[test]
+    fn every_flare_ends_before_the_sun_can_rise() {
+        for now in swing().filter(|now| flare(*now) > -SIGNS) {
+            assert!(super::super::line(now) < 214.0, "white over the end of the story");
+        }
+    }
+
+    #[test]
+    fn the_sky_last_filled_with_color_when_the_white_was_over() {
+        for now in swing() {
+            let ago = (now - last_color(now)) / 1000.0;
+            assert!(ago >= 0.0 && ago < SWING / 1000.0);
+            if flare(now) >= WHITE + 0.01 {
+                assert!((ago - (flare(now) - WHITE)).abs() < 0.001, "{ago}");
+            }
+        }
+    }
+}

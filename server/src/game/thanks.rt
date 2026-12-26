@@ -1,0 +1,239 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+//! Whoever leaves something for a stranger hears that it was needed.
+//!
+//! They hear it at once if they are playing. If not, the thanks wait for
+//! them, through a night or a restart, and are the first thing they are told
+//! when they come back. The pay is counted on the day it was needed.
+
+use json::{FromJson, ToJson};
+
+use super::legend::pay;
+use super::names::{called, on, the};
+use super::pack::{item_by, Parcel, THANKS};
+use super::state::{Game, Key};
+use super::worlds::of;
+
+/// Somebody who found what this player left.
+#[derive(Clone, Debug, PartialEq, FromJson, ToJson)]
+pub struct Owed {
+    /// Who found it, what it was, and where, all as words.
+    pub name: String,
+    pub what: String,
+    pub place: String,
+    /// Whether it still earns something. The same pair does so a few times a day.
+    pub pays: bool,
+    pub at: f64,
+}
+
+/// Thanks that wait for one player. The oldest go first.
+const MOST_OWED: usize = 40;
+/// How many of them are told by name.
+const TOLD: usize = 3;
+const WHY: &str = "Somebody needed what you left";
+
+fn what_it_was(what: &str) -> String {
+    match what {
+        "tank" => "the tank of air".to_owned(),
+        other => item_by(other).map_or("what".to_owned(), |item| the(item.name)),
+    }
+}
+
+/// "Scout found the tank of air you left on Vesper."
+fn told(owed: &Owed) -> String {
+    format!("{} found {} you left {}", called(&owed.name, "Another hiker"), owed.what, owed.place)
+}
+
+impl Game {
+    /// `taker` found this parcel and could use it.
+    pub fn thank_for(&mut self, parcel: &Parcel, taker: Key) {
+        self.thank_owner(&parcel.from, &what_it_was(&parcel.what), taker);
+    }
+
+    /// `taker` needed what the account `from` had left where they stand. `what`
+    /// is what it was, in words.
+    pub fn thank_owner(&mut self, from: &str, what: &str, taker: Key) {
+        let Some((account, name, at)) = self.player(taker).map(|player| (player.account.clone(), player.name.clone(), player.b.at)) else { return };
+        if from == account {
+            return;
+        }
+        let owed = Owed { name, what: what.to_owned(), place: on(of(at)), pays: true, at: self.now };
+        if let Some(owner) = self.players.iter().find(|player| player.account == from).map(|player| player.key) {
+            self.notice(owner, &told(&owed));
+            return self.thank(owner, taker, WHY);
+        }
+        let mut profile = self.profile(from);
+        let pays = profile.help(&account) <= THANKS;
+        self.keep_profile(from, &profile);
+        let key = format!("thanks:{from}");
+        let mut waiting: Vec<Owed> = self.store.list(&key);
+        waiting.push(Owed { pays, ..owed });
+        let extra = waiting.len().saturating_sub(MOST_OWED);
+        self.store.put_list(&key, &waiting.split_off(extra.min(waiting.len())));
+    }
+
+    /// Give a returning player the thanks that waited for them.
+    pub fn give_thanks(&mut self, key: Key) {
+        let Some((account, drill)) = self.player(key).map(|player| (player.account.clone(), player.drill)) else { return };
+        let record = format!("thanks:{account}");
+        let waiting: Vec<Owed> = self.store.list(&record);
+        if drill || waiting.is_empty() {
+            return;
+        }
+        self.store.put_list::<Owed>(&record, &[]);
+        let mut text = String::from("While you were away, ");
+        for (i, owed) in waiting.iter().rev().take(TOLD).enumerate() {
+            if i > 0 {
+                text.push_str(". ");
+            }
+            text.push_str(&told(owed));
+        }
+        text.push('.');
+        let more = waiting.len().saturating_sub(TOLD);
+        if more > 0 {
+            text.push_str(&format!(" So did {more} more."));
+        }
+        text.push_str(" They say thank you.");
+        self.mention(key, "Somebody needed it", &text, "we watched them find it. we said nothing. it was hard");
+        for owed in &waiting {
+            let earned = if owed.pays { pay(35.0, 8.0) } else { pay(0.0, 0.0) };
+            self.deed(key, &[("help", 1.0)], earned, WHY);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::game::pack::LEFT_AT_ONCE;
+    use crate::game::state::Effect;
+    use crate::game::store::Store;
+    use crate::game::trail::Known;
+    use crate::game::trip::Trip;
+    use crate::game::util::{pt, Rng};
+    use crate::game::worlds::named;
+
+    const START: f64 = 1.8e12;
+    const DAY: f64 = 86_400_000.0;
+
+    fn game() -> Game {
+        let mut game = Game::new(true, START, Rng::replay(5), Store::memory());
+        game.legends = true;
+        game.rings_open = true;
+        game
+    }
+
+    /// A hiker on Vesper, away from camp, with this much air.
+    fn out_there(game: &mut Game, key: Key, account: &str, air: f64) {
+        game.join(key, account, &json::from_str("{\"role\":\"hiker\",\"start\":1}").unwrap(), Known::default());
+        let camp = named("vesper").unwrap().far.unwrap().camp;
+        let mut trip = Trip::new(0.0, game.now);
+        trip.air = air;
+        let player = game.player_mut(key).unwrap();
+        player.b.at = pt(camp.x + 60.0, 0.0);
+        player.trip = Some(trip);
+    }
+
+    fn air(game: &Game, key: Key) -> f64 {
+        game.player(key).unwrap().trip.as_ref().unwrap().air
+    }
+
+    /// Everything that somebody has been sent since the last time.
+    fn heard(game: &mut Game, key: Key) -> String {
+        let sent = std::mem::take(&mut game.outbox);
+        let theirs: Vec<String> = sent
+            .into_iter()
+            .filter_map(|effect| match effect {
+                Effect::Send(to, text) if to == key => Some(text),
+                _ => None,
+            })
+            .collect();
+        theirs.join("\n")
+    }
+
+    #[test]
+    fn a_stranger_can_take_a_tank_and_its_owner_hears_of_it_at_once() {
+        let mut game = game();
+        out_there(&mut game, 1, "aa", 290.0);
+        out_there(&mut game, 2, "bb", 40.0);
+        game.leave_parcel(1, "tank");
+        assert_eq!(air(&game, 1), 140.0);
+        let id = game.parcels[0].id;
+        heard(&mut game, 1);
+        let before = game.profile("aa").xp;
+        game.take_parcel(2, id);
+        assert_eq!(air(&game, 2), 190.0);
+        assert!(game.parcels.is_empty());
+        let told = heard(&mut game, 1);
+        assert!(told.contains("found the tank of air you left on Vesper"), "{told}");
+        assert!(game.profile("aa").xp >= before + 35.0);
+    }
+
+    #[test]
+    fn an_owner_who_comes_back_tomorrow_is_told_once_and_paid() {
+        let mut game = game();
+        out_there(&mut game, 1, "aa", 290.0);
+        game.leave_parcel(1, "tank");
+        game.leave(1);
+        out_there(&mut game, 2, "bb", 40.0);
+        let id = game.parcels[0].id;
+        game.take_parcel(2, id);
+        game.now += DAY;
+        let before = game.profile("aa").xp;
+        out_there(&mut game, 1, "aa", 290.0);
+        let told = heard(&mut game, 1);
+        assert!(told.contains("Somebody needed it") && told.contains("you left on Vesper") && told.contains("thank you"), "{told}");
+        assert!(game.profile("aa").xp >= before + 35.0);
+        game.leave(1);
+        out_there(&mut game, 1, "aa", 290.0);
+        assert!(!heard(&mut game, 1).contains("Somebody needed it"));
+    }
+
+    #[test]
+    fn the_same_two_people_are_paid_a_few_times_a_day_and_thanked_every_time() {
+        let mut game = game();
+        out_there(&mut game, 1, "aa", 290.0);
+        for _ in 0..5 {
+            game.player_mut(1).unwrap().trip.as_mut().unwrap().air = 290.0;
+            game.leave_parcel(1, "tank");
+        }
+        game.leave(1);
+        out_there(&mut game, 2, "bb", 40.0);
+        for parcel in game.parcels.clone() {
+            game.player_mut(2).unwrap().trip.as_mut().unwrap().air = 40.0;
+            game.take_parcel(2, parcel.id);
+        }
+        let waiting: Vec<Owed> = game.store.list("thanks:aa");
+        assert_eq!(waiting.iter().map(|owed| owed.pays).collect::<Vec<_>>(), [true, true, true, false, false]);
+        out_there(&mut game, 1, "aa", 290.0);
+        let told = heard(&mut game, 1);
+        assert!(told.contains("So did 2 more."), "{told}");
+    }
+
+    #[test]
+    fn whoever_has_air_is_asked_to_leave_it_and_anybody_may_have_their_own_back() {
+        let mut game = game();
+        out_there(&mut game, 1, "aa", 290.0);
+        out_there(&mut game, 2, "bb", 280.0);
+        game.leave_parcel(1, "tank");
+        let id = game.parcels[0].id;
+        game.take_parcel(2, id);
+        assert_eq!((game.parcels.len(), air(&game, 2)), (1, 280.0));
+        let before = game.profile("aa").help("aa");
+        game.take_parcel(1, id);
+        assert_eq!((game.parcels.len(), air(&game, 1)), (0, 290.0));
+        assert_eq!(game.profile("aa").help("aa"), before);
+    }
+
+    #[test]
+    fn nobody_fills_a_world_with_their_own_tanks() {
+        let mut game = game();
+        out_there(&mut game, 1, "aa", 290.0);
+        for _ in 0..LEFT_AT_ONCE + 3 {
+            game.player_mut(1).unwrap().trip.as_mut().unwrap().air = 290.0;
+            game.leave_parcel(1, "tank");
+        }
+        assert_eq!((game.parcels.len(), air(&game, 1)), (LEFT_AT_ONCE, 290.0));
+    }
+}

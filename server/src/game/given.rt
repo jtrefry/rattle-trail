@@ -1,0 +1,296 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+//! What is given to somebody, such as the prize of a great event.
+//!
+//! Nobody loses it, whatever they carry, and nothing goes without a word. A
+//! find that does not fit in the pack goes home by itself: it is in the
+//! collection at once, and paid for, but without the nerve of somebody who
+//! carries it out. Anything else that does not fit waits at camp.
+//!
+//! A glint on the trail is not given yet. It stays where it is until there is
+//! room for it.
+
+use super::goods::{sets, Find, Place, FIND_AMBER, FIND_XP};
+use super::legend::{has, pay, Pay};
+use super::out::Out;
+use super::pack::item_by;
+use super::state::{Game, Key};
+use super::util::round;
+
+/// Finds that have come home, and what they are still to be paid for.
+pub struct Homecoming {
+    worth: Pay,
+    /// Each of them, for the page.
+    pub rows: Vec<String>,
+    mined: f64,
+    /// The news of each collection that they complete.
+    complete: Vec<String>,
+}
+
+impl Homecoming {
+    pub fn worth(&self, nerve: f64) -> Pay {
+        pay(round(self.worth.xp * nerve), round(self.worth.amber * nerve))
+    }
+
+    /// What a find that went home by itself pays.
+    pub fn paid_json(&self) -> String {
+        let worth = self.worth(1.0);
+        let mut out = Out::new();
+        out.num("xp", worth.xp);
+        out.num("amber", worth.amber);
+        out.finish()
+    }
+}
+
+impl Game {
+    /// Put finds in a player's collection. None in a drill, where nothing
+    /// counts.
+    pub fn collect(&mut self, key: Key, held: &[&'static Find]) -> Option<Homecoming> {
+        let player = self.player(key).filter(|player| self.legends && !player.drill)?;
+        let lens = if player.run.packed("lens") { 2.0 } else { 1.0 };
+        let account = player.account.clone();
+        let mut profile = self.profile(&account);
+        let mut home = Homecoming { worth: Pay::default(), rows: Vec::new(), mined: 0.0, complete: Vec::new() };
+        for find in held {
+            // One whose last copy went into a pot is not new again.
+            let new = !profile.finds.contains_key(find.id);
+            *profile.finds.or_insert(find.id.to_owned(), 0.0) += 1.0;
+            let xp = FIND_XP.get(find.rarity).copied().unwrap_or(0.0);
+            // A first of its kind is what the journal is for.
+            home.worth.xp += if new { xp * 2.0 } else { xp };
+            home.worth.amber += FIND_AMBER.get(find.rarity).copied().unwrap_or(0.0) * lens;
+            if matches!(find.place, Place::Mine) {
+                home.mined += 1.0;
+            }
+            let mut out = Out::new();
+            out.str("id", find.id);
+            out.str("name", find.name);
+            out.num("rarity", find.rarity as f64);
+            out.flag("new", new);
+            home.rows.push(out.finish());
+        }
+        for set in sets() {
+            if has(&profile.pets, set.pet) || !set.finds.iter().all(|find| profile.finds.contains_key(find.id)) {
+                continue;
+            }
+            profile.pets.push(set.pet.to_owned());
+            profile.pet = set.pet.to_owned();
+            let mut out = Out::new();
+            out.str("type", "set");
+            out.str("name", set.name);
+            out.str("pet", set.pet);
+            out.str("petName", set.pet_name);
+            home.complete.push(out.finish());
+        }
+        self.keep_profile(&account, &profile);
+        Some(home)
+    }
+
+    /// Pay for finds that have come home, and for what they complete.
+    pub fn pay_for(&mut self, key: Key, home: Homecoming, nerve: f64) {
+        let mut deeds = vec![("bank", home.rows.len() as f64), ("mine-find", home.mined)];
+        if nerve >= 2.0 {
+            deeds.push(("nerve-bank", 1.0));
+        }
+        self.deed(key, &deeds, home.worth(nerve), "");
+        for set in home.complete {
+            self.send(key, set);
+            self.deed(key, &[("set", 1.0)], pay(600.0, 250.0), "Collection complete");
+        }
+    }
+
+    /// Something for the pack that a story gives. They have it with them from
+    /// here on, if there is room for it and for what they have found.
+    pub fn give_item(&mut self, key: Key, id: &str) {
+        let Some(item) = item_by(id) else { return };
+        let name = item.name.to_lowercase();
+        let Some(player) = self.player_mut(key) else { return };
+        let another = player.run.packed(id);
+        let fits = !another && player.stows(id);
+        let words = if fits {
+            format!("The {name} is in your pack")
+        } else if another {
+            format!("You had a {name} with you already, so this one went to camp")
+        } else {
+            format!("Your pack is full, so the {name} went to camp without you")
+        };
+        self.notice(key, &words);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::game::goods::find_by;
+    use crate::game::kit::testing::{gray, pack, told};
+    use crate::game::moments::Gives;
+    use crate::game::pack::{FINDS_PER_SLOT, SLOTS};
+    use crate::game::util::pt;
+    use crate::game::worlds::{named, WORLDS};
+
+    const ANN: Key = 1;
+
+    /// Ann at home, with a pack full of feathers.
+    fn full() -> Game {
+        let mut game = gray(&["Ann", "Bee"]);
+        for key in [ANN, 2] {
+            let player = game.player_mut(key).unwrap();
+            player.trip = None;
+            player.b.at = pt(-53.0, 41.0);
+        }
+        fill_up(&mut game);
+        game
+    }
+
+    fn fill_up(game: &mut Game) {
+        let player = game.player_mut(ANN).unwrap();
+        player.run.satchel = vec![find_by("jay").unwrap(); player.room()];
+        game.outbox.clear();
+    }
+
+    fn home(game: &mut Game, id: &str) -> f64 {
+        game.profile("Ann").finds.get(id).copied().unwrap_or(0.0)
+    }
+
+    #[test]
+    fn the_prize_of_an_event_goes_home_from_a_full_pack_and_is_paid_and_told() {
+        let mut game = full();
+        let before = game.profile("Ann");
+        let held = game.player(ANN).unwrap().run.satchel.len();
+        game.reward(ANN, pt(-53.0, 41.0), "stardust", "stardust", 0.0, (60.0, 15.0));
+        let player = game.player(ANN).unwrap();
+        assert_eq!((player.run.satchel.len(), player.run.nerve), (held, 1.0));
+        assert_eq!(home(&mut game, "stardust"), 1.0);
+        let stardust = find_by("stardust").unwrap();
+        let (xp, amber) = (FIND_XP[stardust.rarity] * 2.0, FIND_AMBER[stardust.rarity]);
+        assert!(told(&game, ANN, &format!("\"home\":{{\"xp\":{xp},\"amber\":{amber}}}")));
+        let after = game.profile("Ann");
+        assert!(after.xp >= before.xp + 60.0 + xp && after.amber >= before.amber + 15.0 + amber);
+        assert_eq!(after.tally.get("bank"), Some(&1.0));
+        // With room for it, it goes in the pack as ever.
+        game.player_mut(ANN).unwrap().run.satchel.pop();
+        game.outbox.clear();
+        game.reward(ANN, pt(-53.0, 41.0), "stardust", "stardust", 0.0, (60.0, 15.0));
+        assert_eq!(home(&mut game, "stardust"), 1.0);
+        assert!(told(&game, ANN, "\"type\":\"find\"") && !told(&game, ANN, "\"home\""));
+        assert!(game.player(ANN).unwrap().run.satchel.iter().any(|find| find.id == "stardust"));
+    }
+
+    #[test]
+    fn a_seam_gives_its_find_to_a_full_pack_too() {
+        let mut game = full();
+        let before = game.profile("Ann").finds.values().sum::<f64>();
+        game.unearth(ANN, pt(-480.0, 30.0));
+        assert_eq!(game.profile("Ann").finds.values().sum::<f64>(), before + 1.0);
+        assert!(told(&game, ANN, "\"home\""));
+    }
+
+    #[test]
+    fn what_goes_home_can_complete_a_collection() {
+        let mut game = full();
+        let set = sets().into_iter().next().unwrap();
+        let (last, rest) = set.finds.split_last().unwrap();
+        let mut profile = game.profile("Ann");
+        for find in rest {
+            profile.finds.insert(find.id.to_owned(), 1.0);
+        }
+        game.keep_profile("Ann", &profile);
+        game.pick_up(ANN, find_by(last.id).unwrap(), pt(-53.0, 41.0), false);
+        assert!(has(&game.profile("Ann").pets, set.pet) && told(&game, ANN, "\"type\":\"set\""));
+    }
+
+    #[test]
+    fn nothing_that_a_story_gives_is_lost_or_goes_without_a_word() {
+        let mut seen = 0;
+        for world in WORLDS {
+            for moment in world.moments {
+                let mut game = full();
+                // Full, but for the jar that a few of these need.
+                pack(&mut game, ANN, &["jar"]);
+                fill_up(&mut game);
+                game.grant(ANN, world, moment, pt(-53.0, 41.0));
+                let player = game.player(ANN).unwrap();
+                match moment.gives {
+                    Gives::Find(id) => {
+                        assert!(told(&game, ANN, "\"home\""), "{}", moment.id);
+                        assert_eq!(home(&mut game, id), 1.0, "{}", moment.id);
+                    }
+                    Gives::Item(id) => {
+                        assert!(!player.run.packed(id) && player.run.satchel.len() == player.room(), "{}", moment.id);
+                        assert!(told(&game, ANN, "went to camp without you"), "{}", moment.id);
+                    }
+                    Gives::Ingredient(id) => {
+                        assert!(player.run.bundle.contains(&id) && told(&game, ANN, "Bring it to a cabin stove"), "{}", moment.id);
+                    }
+                    _ => continue,
+                }
+                seen += 1;
+            }
+        }
+        assert!(seen > 20, "{seen}");
+    }
+
+    #[test]
+    fn what_a_story_gives_for_the_pack_is_in_it_if_there_is_room() {
+        let mut game = full();
+        game.player_mut(ANN).unwrap().run.satchel.clear();
+        for (id, words) in [("coat", "The coat is in your pack"), ("coat", "You had a coat with you already")] {
+            game.outbox.clear();
+            game.give_item(ANN, id);
+            assert!(told(&game, ANN, words), "{words}");
+            assert_eq!(game.player(ANN).unwrap().run.pack, ["coat"]);
+        }
+        // Kit alone can fill it as well.
+        pack(&mut game, ANN, &["tank"; SLOTS]);
+        game.give_item(ANN, "lamp");
+        assert!(told(&game, ANN, "so the lamp went to camp without you"));
+        assert_eq!(game.player(ANN).unwrap().run.pack.len(), SLOTS);
+    }
+
+    #[test]
+    fn a_pack_is_full_with_what_is_worn_and_what_was_found_too() {
+        let mut game = gray(&["Ann", "Bee"]);
+        // The mask and two tanks fill two slots.
+        for (packed, finds, fits) in [(5, 0, true), (6, 0, false), (5, 1, false), (4, 3, true), (4, 4, false)] {
+            let player = game.player_mut(1).unwrap();
+            player.run.pack = vec!["rope".to_owned(); packed];
+            player.run.satchel = vec![find_by("jay").unwrap(); finds];
+            assert_eq!(player.stows("sunshade"), fits, "{packed} things and {finds} finds");
+            assert_eq!(player.run.pack.len(), packed + usize::from(fits));
+        }
+        // What a friend leaves stays where it is, until there is room for it.
+        let at = pt(game.player(1).unwrap().b.at.x + 1.0, game.player(1).unwrap().b.at.z);
+        game.player_mut(1).unwrap().run.pack = vec!["rope".to_owned(); 6];
+        game.parcels.push(crate::game::pack::Parcel { id: 7.0, what: "antivenom".to_owned(), name: "Bee".to_owned(), from: "Bee".to_owned(), x: at.x, z: at.z, since: game.now });
+        game.take_parcel(1, 7.0);
+        assert!(told(&game, 1, "Your pack is full, so it stays here. It waits for 7 more days"));
+        assert_eq!(game.parcels.len(), 1);
+        game.player_mut(1).unwrap().run.pack = Vec::new();
+        game.take_parcel(1, 7.0);
+        assert!(game.parcels.is_empty() && game.player(1).unwrap().run.packed("antivenom"));
+    }
+
+    #[test]
+    fn a_drill_gives_nothing_to_a_full_pack_and_says_nothing() {
+        let mut game = full();
+        game.player_mut(ANN).unwrap().drill = true;
+        game.pick_up(ANN, find_by("stardust").unwrap(), pt(-53.0, 41.0), false);
+        assert_eq!(home(&mut game, "stardust"), 0.0);
+        assert!(!told(&game, ANN, "\"type\":\"find\""));
+    }
+
+    #[test]
+    fn a_medicine_for_which_there_is_no_room_waits_at_camp() {
+        for (packed, words) in [(0, "Out came the antivenom: it is in your pack"), (SLOTS, "Out came the antivenom: your pack is full, so it waits at camp")] {
+            let mut game = full();
+            pack(&mut game, ANN, &vec!["tank"; packed]);
+            let player = game.player_mut(ANN).unwrap();
+            player.run.satchel = vec![find_by("jay").unwrap(); FINDS_PER_SLOT];
+            player.b.at = named("valley").map(|_| crate::game::worlds::valley::CABINS[0]).unwrap();
+            game.brew(ANN, "antivenom");
+            assert!(told(&game, ANN, words), "{words}");
+            assert_eq!(game.profile("Ann").stores.get("antivenom"), Some(&1.0));
+        }
+    }
+}

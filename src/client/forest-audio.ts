@@ -100,6 +100,24 @@ export function playRattle(ctx: AudioContext,mix: Mix) {
   return {stop:()=>spatial.disconnect()};
 }
 
+/** Two dry clicks, one after the other, as when a single ring moves. */
+export function playTick(ctx: AudioContext,side: number,gain: number) {
+  const buffer=ctx.createBuffer(1,Math.ceil(ctx.sampleRate*.13),ctx.sampleRate), samples=buffer.getChannelData(0);
+  for (const [from,loud] of [[0,1],[.075,.6]] as const) {
+    const start=Math.floor(from*ctx.sampleRate);
+    for (let i=0;i<ctx.sampleRate*.02;i++) samples[start+i]=(Math.random()*2-1)*loud*Math.exp(-i/(ctx.sampleRate*.0032));
+  }
+  const source=ctx.createBufferSource(), shell=ctx.createBiquadFilter(), level=ctx.createGain(), spatial=ctx.createStereoPanner();
+  source.buffer=buffer;
+  shell.type="bandpass";
+  shell.frequency.value=4300;
+  shell.Q.value=.9;
+  level.gain.value=gain;
+  spatial.pan.value=Math.max(-1,Math.min(1,side))*.85;
+  source.connect(shell).connect(level).connect(spatial).connect(ctx.destination);
+  source.start();
+}
+
 export function forestAudio(ctx: AudioContext) {
   const rand=(lo: number,hi: number)=>lo+(hi-lo)*Math.random();
   const noise=ctx.createBuffer(2,ctx.sampleRate*6,ctx.sampleRate);

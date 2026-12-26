@@ -1,0 +1,323 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+//! What the journal says of Vesper.
+
+use crate::game::book::{body, seen, understood, watched, Being, Body, Life, Pages, Shape, Spin};
+use crate::game::moments::{Moment, When};
+use crate::game::worlds::Air;
+
+pub static PAGES: Pages = Pages {
+    line: "It is always sunset there, and if you walk one way you burn, and if you walk the other way you freeze.",
+    beside: &[
+        ("The sun looks", "4.4 times as wide", "as wide as a pea, at arm's length"),
+        ("A year is", "13 days", "365 days"),
+        ("A day is", "not something they have", "24 hours"),
+        ("You weigh", "a very little more", "what you weigh"),
+    ],
+    star: "Old Red is small, cool, and close. It has held Vesper so tightly, for so long, that one side always faces it, just as one side of our Moon always faces us. Everything alive is in the strip between.",
+    real: "Small red suns are the most common kind there is, and they do hold their planets like this. The path is a little stretched, so the sun really would rock up and down on the horizon.",
+    bent: "From the desert to the ice should be thousands of kilometers. We made it a walk.",
+    bring: &[
+        ("Canteen and sunshade", "for the west, where there is no shade but yours"),
+        ("Coat and lamp", "for the east, where the best things glow"),
+        ("Sun salve", "for the flare you will tell everybody you saw coming"),
+        ("A friend", "who packed for the other side"),
+    ],
+    sky: "One huge red sun, sitting on the horizon. It is not going anywhere.",
+    air: "Thin. Breath-bells fill as the light passes over them.",
+    danger: "Heat in the west, cold in the east, and a sun with a temper.",
+    look: "Some like it hot, and some like it cold, and very few can make up their minds. Walk toward the sun for the first, and away from it for the others.",
+    hours: &[
+        (0.0, "The light is on its way east. The bells there are filling."),
+        (0.2, "The light is as far east as it goes. The ice is wet."),
+        (0.32, "The light is on its way back west. Walk with it."),
+        (0.7, "The light is as far west as it goes. The desert is cool, and rather surprised."),
+        (0.82, "The light is coming east again."),
+    ],
+    story: ("The Bet", "Who wins, on a world where the sun never moves?"),
+    wobble: "it is not a sunset. a sunset ends. ask anybody who has sat through it",
+    places: &[
+        ("sail-wood", "One leaf to a tree, and every leaf faces the sun. From the west it is a black wall. From the east it is a lot of poles."),
+        ("sunstair", "Rock, in steps. They are too even. The higher you go, the more sun there is."),
+        ("glass-flats", "Sand that a flare has melted. It rings when you walk on it, so walk as if you meant it."),
+        ("furnace-gate", "Two red pillars, and then only light. Nobody has come back from farther west, though a few have been rude enough to try."),
+        ("rivers-end", "The river gets smaller, and smaller, and is a damp patch. Everything thirsty is here, being polite."),
+        ("bell-hollow", "Hundreds of bells in a bowl of rock. Be here when the light goes over."),
+        ("frost-orchard", "Trees that the wind made, out of nothing but fog. No two are alike, and none of them has fruit. Somebody checks every time."),
+        ("listening-ice", "A frozen lake, as clear as a window. It is not empty."),
+        ("long-dark", "More stars than you have ever seen. Everything here brought its own light."),
+    ],
+    lives: LIVES,
+    system: SYSTEM,
+};
+
+const LIVES: &[Life] = &[
+    Life { id: "pacer", name: "Pacers", kind: Being::Creature, model: "pacer", needs: &[("eat", "bell"), ("walk with", "ember")], steps: &[] },
+    Life {
+        id: "ember",
+        name: "Embers",
+        kind: Being::Creature,
+        model: "embers",
+        needs: &[("follow the warmth of", "pacer")],
+        steps: &[Moment {
+            range: 8.0,
+            hold: 8.0,
+            when: &[When::Still, When::Feels(Air::Cold)],
+            says: "Keep quite still, and they stay on you like a coat made of small fires. Run, and they are gone, and so is the heat. They like a calm person.",
+            hint: "Find them where it is cold, and do not move at all.",
+            ..understood("ember-3", "Embers", "embers")
+        }],
+    },
+    Life {
+        id: "kite",
+        name: "Mooring kites",
+        kind: Being::Creature,
+        model: "kite",
+        needs: &[("hold on to", "red-rock")],
+        steps: &[
+            Moment { range: 12.0, ..seen("kite-1", "Mooring kites", "kite", "A flat animal on a long thread, tied to a rock. It has never landed. It has looked into it, and would rather not.") },
+            Moment {
+                hold: 10.0,
+                says: "The wind here has never once taken a day off, so the kite has never needed legs. It eats what blows past.",
+                hint: "Stay under one for a while, and watch it eat.",
+                ..watched("kite-2", "Mooring kites", "kite")
+            },
+            Moment {
+                act: "Put a hand on its thread",
+                hold: 4.0,
+                when: &[When::Hiker],
+                says: "The thread hums. When every kite goes quiet and folds flat, a flare is half a minute away, and that is half a minute more than the sun will tell you.",
+                hint: "One thread, one animal. Feel what it feels.",
+                ..understood("kite-3", "Mooring kites", "kite")
+            },
+        ],
+    },
+    Life {
+        id: "shadeling",
+        name: "Shadelings",
+        kind: Being::Creature,
+        model: "shadeling",
+        needs: &[("live under", "pacer")],
+        steps: &[
+            seen("shadeling-1", "Shadelings", "shadeling", "Something small ran from one shadow to the next. It is sure that you did not see."),
+            Moment {
+                says: "It can only live where the sun is not. So it knows where every shadow on Vesper is, and how long each of them is good for.",
+                hint: "Wait near a shadow with one in it.",
+                ..watched("shadeling-2", "Shadelings", "shadeling")
+            },
+            Moment {
+                hold: 6.0,
+                when: &[When::Still],
+                says: "Yours is a shadow too, and a good long one. Keep still, and it will move in, and point at things you would have walked past.",
+                hint: "Keep still, and have a good shadow.",
+                ..understood("shadeling-3", "Shadelings", "shadeling")
+            },
+        ],
+    },
+    Life {
+        id: "beetle",
+        name: "Mirror beetles",
+        kind: Being::Creature,
+        model: "mirror-beetle",
+        needs: &[("drink from the footprints of", "pacer")],
+        steps: &[
+            seen("beetle-1", "Mirror beetles", "mirror-beetle", "A drop of silver, with legs. You can see your face in it, and your face looks hot."),
+            Moment {
+                says: "The polish throws the heat away, so it can go out when nobody else dares. It still has to drink. Everybody does.",
+                hint: "Watch where one is going.",
+                ..watched("beetle-2", "Mirror beetles", "mirror-beetle")
+            },
+            Moment {
+                act: "Follow the flash",
+                hold: 3.0,
+                says: "Twenty flashes in a line are twenty beetles on their way to a drink. In the west, that is the best map there is.",
+                hint: "In the west, they all flash the same way.",
+                ..understood("beetle-3", "Mirror beetles", "mirror-beetle")
+            },
+        ],
+    },
+    Life {
+        id: "singer",
+        name: "Under-ice singers",
+        kind: Being::Creature,
+        model: "singer",
+        needs: &[("live below", "ice-tree")],
+        steps: &[
+            seen("singer-1", "Under-ice singers", "singer", "Nobody has ever seen one. You have now not seen one too."),
+            Moment {
+                hold: 12.0,
+                when: &[When::Still],
+                says: "One long note, from a long way down, and another that fits it. Whoever they are, there are at least two of them, and they get on.",
+                hint: "Keep quiet on the ice.",
+                ..watched("singer-2", "Under-ice singers", "singer")
+            },
+            Moment {
+                hold: 6.0,
+                when: &[When::Crouched],
+                says: "When something heavy is walking overhead, they go quiet. You were not walking. So it was somebody else.",
+                hint: "Put your ear right down on it.",
+                ..understood("singer-3", "Under-ice singers", "singer")
+            },
+        ],
+    },
+    Life {
+        id: "bell",
+        name: "Breath-bells",
+        kind: Being::Plant,
+        model: "source",
+        needs: &[("trust their seed to", "pacer")],
+        steps: &[
+            seen("bell-1", "Breath-bells", "source", "Round, glassy, and about knee high. It smells like the day after rain."),
+            Moment {
+                when: &[When::Full],
+                says: "A bell swells when the edge of the light goes over it. What it breathes out is what you breathe in. It is the best arrangement on Vesper.",
+                hint: "Stay by a full one, and see what it does with the light.",
+                ..watched("bell-2", "Breath-bells", "source")
+            },
+            Moment {
+                when: &[When::Breathed],
+                says: "Full bells mean the light has just been here, so walk the way it is going and there will be more. A row of empty ones means that somebody else read this first.",
+                hint: "Breathe from one.",
+                ..understood("bell-3", "Breath-bells", "source")
+            },
+        ],
+    },
+    Life {
+        id: "sail-tree",
+        name: "Sail trees",
+        kind: Being::Plant,
+        model: "sail-tree",
+        needs: &[("give shade to", "shadeling")],
+        steps: &[
+            seen("sail-tree-1", "Sail trees", "sail-tree", "It has one leaf, black, and as big as a barn door. One is plenty."),
+            Moment {
+                says: "The leaf is black because a red sun gives so little light that nobody can afford to throw any back. Ours can be green. Ours are showing off.",
+                hint: "Stand by one for a while, and think about the color.",
+                ..watched("sail-tree-2", "Sail trees", "sail-tree")
+            },
+            Moment {
+                hold: 4.0,
+                when: &[When::Crouched],
+                says: "On the black side it is dark and cool, and a flare cannot find you there. Know which tree is next, always, and you can walk a long way west.",
+                hint: "Get down low behind the leaf.",
+                ..understood("sail-tree-3", "Sail trees", "sail-tree")
+            },
+        ],
+    },
+    Life {
+        id: "ice-tree",
+        name: "Ice trees",
+        kind: Being::Plant,
+        model: "ice-tree",
+        needs: &[],
+        steps: &[
+            seen("ice-tree-1", "Ice trees", "ice-tree", "A tree with no roots, no leaves, and no wood. In every other way it is a tree."),
+            Moment {
+                says: "Fog freezes to whatever is in its way, on the side it comes from. So it grew into the wind, a branch at a time, and nobody planted it at all.",
+                hint: "Look at which way the branches go.",
+                ..watched("ice-tree-2", "Ice trees", "ice-tree")
+            },
+            Moment {
+                act: "Read which way it points",
+                hold: 2.0,
+                when: &[When::Hiker],
+                says: "It points at the cold, because that is where the wind lives. If you are lost in the dark, put the branches behind you and walk. That way is home.",
+                hint: "It is also a signpost. Read it.",
+                ..understood("ice-tree-3", "Ice trees", "ice-tree")
+            },
+        ],
+    },
+    Life {
+        id: "sun-side",
+        name: "Sun-side rattlesnakes",
+        kind: Being::Snake,
+        model: "vesper-sun",
+        needs: &[("wait in the shade of", "sail-tree")],
+        steps: &[
+            Moment { range: 14.0, ..seen("sun-side-1", "Sun-side rattlesnakes", "vesper-sun", "Slim, pale, and always going sideways. That way, hardly any of the snake is ever on hot sand.") },
+            Moment {
+                range: 13.0,
+                hold: 5.0,
+                says: "It waits in shade, because sooner or later everything on this side has to come to shade. It has thought about this more than you have.",
+                hint: "Watch one from where it cannot reach.",
+                wobble: "that is our shade. we were in it first. you may have the edge",
+                ..watched("sun-side-2", "Sun-side rattlesnakes", "vesper-sun")
+            },
+            Moment {
+                hold: 4.0,
+                when: &[When::Holding("vesper-sun")],
+                says: "It is cool to the touch. Those pale scales throw the heat away, and some of it hits you. So: look into a shadow before you sit down in it.",
+                hint: "Carry one on the staff for a moment.",
+                ..understood("sun-side-3", "Sun-side rattlesnakes", "vesper-sun")
+            },
+        ],
+    },
+    Life {
+        id: "dark-side",
+        name: "Dark-side rattlesnakes",
+        kind: Being::Snake,
+        model: "vesper-dark",
+        needs: &[("find their dinner under", "ember")],
+        steps: &[
+            Moment { range: 14.0, ..seen("dark-side-1", "Dark-side rattlesnakes", "vesper-dark", "First a low hum. Then a ring of melted frost. Then the reason for both.") },
+            Moment {
+                range: 13.0,
+                hold: 5.0,
+                says: "It shivers the muscles of its rattle to keep warm. It is the only heater for a mile, and running it makes it hungry.",
+                hint: "Watch one from where it cannot reach.",
+                ..watched("dark-side-2", "Dark-side rattlesnakes", "vesper-dark")
+            },
+            Moment {
+                hold: 4.0,
+                when: &[When::Holding("vesper-dark")],
+                says: "It is as warm as a loaf. It hunts by heat, and out here the only warm things are the two of you. Behind a rock you are as cold as the rock, as far as it knows.",
+                hint: "Carry one on the staff for a moment.",
+                ..understood("dark-side-3", "Dark-side rattlesnakes", "vesper-dark")
+            },
+        ],
+    },
+    Life {
+        id: "old-glass",
+        name: "The old one at the Glass",
+        kind: Being::Snake,
+        model: "giant",
+        needs: &[("lies on", "red-rock")],
+        steps: &[
+            Moment { range: 26.0, ..seen("old-glass-1", "The old one at the Glass", "giant", "Fifteen meters of it, with a rattle as big as a barrel. It was here before the glass was.") },
+            Moment {
+                range: 24.0,
+                hold: 6.0,
+                says: "It hunts the way a landslide hunts. It is not fast. It is simply all of it.",
+                hint: "Keep it in sight for a while. From far away.",
+                ..watched("old-glass-2", "The old one at the Glass", "giant")
+            },
+            Moment {
+                range: 26.0,
+                hold: 6.0,
+                when: &[When::Crouched],
+                says: "It hardly ever goes far from that rock. The rock keeps the sun's heat, and a body that size takes days to warm, and is not going to waste it on you. So go back a good deal farther than you think, and you are not worth the walk.",
+                hint: "Get down low, a long way off, and work out why it lives just there.",
+                ..understood("old-glass-3", "The old one at the Glass", "giant")
+            },
+        ],
+    },
+    Life {
+        id: "regular",
+        name: "The Regular",
+        kind: Being::Snake,
+        model: "deckchair",
+        needs: &[],
+        steps: &[seen("regular-1", "The Regular", "deckchair", "On Vesper: a deckchair, facing the stars, with its back to the finest sunset there is.")],
+    },
+];
+
+/// The light line is the edge of the sun on Vesper itself: `the_sky_agrees`
+/// in `book.rt` holds the two together.
+const SYSTEM: &[Body] = &[
+    Body { size: 2.6, paint: ("#c9442a", "#7e1f16"), line: "Small, red, and moody. It will outlive every other sun you know, and it would like you to remember that.", ..body("old-red", "Old Red", Shape::Sun, "") },
+    Body { away: 5.0, size: 0.5, turns: 3.2, starts: 0.3, line: "Too hot. Nobody has gone back to check.", paint: ("#d98a4e", "#6b2f1c"), ..body("cinder", "Cinder", Shape::World, "old-red") },
+    Body { away: 9.0, size: 1.0, turns: 1.0, stretch: 0.12, spin: Spin::Locked(0.25), paint: ("#d9a066", "#33415e"), ..body("vesper", "Vesper", Shape::World, "old-red") },
+    Body { away: 14.5, size: 0.8, turns: 0.42, starts: 0.62, line: "Ice, all the way down. On a quiet night it is the brightest thing in the Long Dark.", paint: ("#cfe3ea", "#54718a"), ..body("hark", "Hark", Shape::World, "old-red") },
+    Body { away: 21.0, size: 1.7, turns: 0.19, starts: 0.1, line: "Large, and far, and it keeps the comets off. Nobody has ever thanked it.", paint: ("#b9a3c7", "#4c3f62"), ..body("porter", "Porter", Shape::Giant, "old-red") },
+];

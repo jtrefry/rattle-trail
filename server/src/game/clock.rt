@@ -1,0 +1,80 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+//! The practice clock. Everything that turns on a far world follows from the
+//! time alone, so a practice trail can be moved on to any moment of any
+//! world's year, to see what happens then. The live one cannot.
+
+use super::out::Out;
+use super::state::Game;
+use super::worlds::named;
+
+impl Game {
+    /// Go forward to the next time that `world` is this far through its year.
+    pub fn set_clock(&mut self, world: &str, phase: f64) {
+        let Some(world) = named(world).filter(|_| self.practice && phase.is_finite()) else { return };
+        let gap = phase - world.phase(self.now);
+        let skipped = (gap - gap.floor()) * world.year;
+        self.ahead += skipped;
+        self.now += skipped;
+        // Nobody breathed, or sat idle, for the time that was left out.
+        for player in self.players.iter_mut() {
+            player.seen_at = self.now;
+            if let Some(trip) = player.trip.as_mut() {
+                trip.skip(skipped);
+            }
+        }
+        for key in self.keys() {
+            let mut out = Out::new();
+            out.str("type", "clock");
+            out.num("now", self.now);
+            self.send(key, out.finish());
+            self.send_view(key);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::game::store::Store;
+    use crate::game::trail::Known;
+    use crate::game::util::Rng;
+    use crate::game::worlds::WORLDS;
+
+    fn trail(practice: bool) -> Game {
+        let mut game = Game::new(practice, 1.8e12, Rng::replay(5), Store::memory());
+        let data = json::from_str("{\"role\":\"hiker\",\"start\":1}").unwrap();
+        game.join(1, "aa", &data, Known::default());
+        game
+    }
+
+    fn ask(game: &mut Game, world: &str, phase: f64) {
+        let message = format!("{{\"type\":\"clock\",\"world\":\"{world}\",\"phase\":{phase}}}");
+        game.message(1, &json::from_str(&message).unwrap());
+    }
+
+    #[test]
+    fn practice_can_start_at_any_moment_of_any_year() {
+        let mut game = trail(true);
+        for world in WORLDS {
+            for phase in [0.0, 0.25, 0.731, 0.999] {
+                let before = game.now;
+                ask(&mut game, world.id, phase);
+                // The end of a year is the start of the next.
+                let off = (world.phase(game.now) - phase).abs();
+                assert!(off < 1e-6 || off > 1.0 - 1e-6, "{}: {off}", world.id);
+                assert!(game.now >= before && game.now - before <= world.year);
+                assert!((game.now - game.ahead - 1.8e12).abs() < 1.0);
+            }
+        }
+    }
+
+    #[test]
+    fn nobody_can_move_the_live_clock() {
+        let mut game = trail(false);
+        ask(&mut game, "vesper", 0.25);
+        game.set_clock("vesper", 0.25);
+        assert!(game.now == 1.8e12 && game.ahead == 0.0);
+    }
+}

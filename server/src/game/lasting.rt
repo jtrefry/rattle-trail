@@ -1,0 +1,495 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+//! Things that last: what players plant, build, carve, and leave behind.
+//!
+//! One rule for every world. A world lists its [`Sort`]s: where they can be,
+//! and what there is to choose from. Nobody ever types, so nobody can leave
+//! anything unkind. What is left has a kind, a place, a name, and a time, and
+//! is kept through a restart. Each sort has so many spots. When all are
+//! taken, the oldest makes room. How far something has grown follows from its
+//! age alone, so nothing needs to happen while nobody is there.
+
+use json::{FromJson, ToJson};
+
+use super::gardens::carries;
+use super::moments::{moment, Kind, Moment, When};
+use super::out::{array, strings, Out};
+use super::state::{Game, Key, Player};
+use super::util::{dist, Pt};
+use super::worlds::{of, World, WORLDS};
+
+/// One sort of thing that players can leave in a world.
+pub struct Sort {
+    /// Its name in records and messages. Never change it.
+    pub id: &'static str,
+    pub spots: Spots,
+    /// How near a player must be, in meters.
+    pub reach: f64,
+    /// The words on the button. Without them there is no button, and no page
+    /// is told of these: the server leaves them itself. See `voices.rt`.
+    pub act: &'static str,
+    /// What it can be: an id, which is saved, and words for a button. With
+    /// only one, `act` is the button.
+    pub choices: &'static [(&'static str, &'static str)],
+    /// All of these must be so.
+    pub when: &'static [When],
+    /// How many of these one player may have.
+    pub each: usize,
+    /// One more takes the place of their own oldest. Without this, there is
+    /// no more.
+    pub again: bool,
+    /// Milliseconds until it is full grown. With 0, it is whole at once.
+    pub grows: f64,
+    /// What it is, and how it came to be there, before a name: `A sail tree,
+    /// planted by`. A `{}` is the words of what was chosen.
+    pub told: &'static str,
+    /// What the player is told when they leave one.
+    pub says: &'static str,
+    /// What an empty spot says to a hiker when this is not the time for it,
+    /// and to one who has as many as they may.
+    pub waits: &'static str,
+    pub enough: &'static str,
+    /// Other worlds where it can be seen from.
+    pub seen: &'static [&'static str],
+    /// The world whose seeds it takes, or nothing. One packet is used up. See
+    /// `gardens.rt`.
+    pub seeds: &'static str,
+    /// Whether it gives air once it is full grown.
+    pub air: bool,
+}
+
+/// Where a sort can be. Each spot holds one, and has its number forever: add
+/// new ones at the end.
+pub enum Spots {
+    At(&'static [Pt]),
+    /// This many on one thing, such as a board.
+    On(Pt, usize),
+}
+
+impl Spots {
+    fn count(&self) -> usize {
+        match self {
+            Spots::At(spots) => spots.len(),
+            Spots::On(_, count) => *count,
+        }
+    }
+
+    pub fn get(&self, spot: usize) -> Option<Pt> {
+        match self {
+            Spots::At(spots) => spots.get(spot).copied(),
+            Spots::On(at, count) => (spot < *count).then_some(*at),
+        }
+    }
+}
+
+/// The plainest sort, for a world to change what it needs to.
+pub const fn sort(id: &'static str, act: &'static str, spots: Spots) -> Sort {
+    Sort {
+        id,
+        spots,
+        reach: 3.2,
+        act,
+        choices: &[("plain", "")],
+        when: &[When::Hiker],
+        each: 1,
+        again: true,
+        grows: 0.0,
+        told: "",
+        says: "",
+        waits: "",
+        enough: "",
+        seen: &[],
+        seeds: "",
+        air: false,
+    }
+}
+
+/// One thing that somebody left. A newer server may know more kinds than this
+/// one, so a kind that is not known here is kept, and not shown.
+#[derive(Clone, Debug, PartialEq, FromJson, ToJson)]
+pub struct Left {
+    /// The id of its [`Sort`].
+    pub kind: String,
+    pub spot: f64,
+    /// The id of what was chosen.
+    pub what: String,
+    /// The account that left it, which nobody is shown, and the name others see.
+    pub from: String,
+    pub name: String,
+    pub since: f64,
+    /// How often it has been of use to somebody else.
+    pub helped: f64,
+}
+
+/// Everything that was left, in every world, the oldest first.
+#[derive(Default)]
+pub struct Lasting {
+    all: Vec<Left>,
+    /// Goes up with each change, so that a page is told only then.
+    version: u64,
+}
+
+/// What a player's page was last told of all this.
+#[derive(Clone, Default)]
+pub struct Shown {
+    world: &'static str,
+    version: u64,
+    any: bool,
+}
+
+pub fn sort_by(id: &str) -> Option<(&'static World, &'static Sort)> {
+    WORLDS.into_iter().find_map(|world| world.lasting.iter().find(|sort| sort.id == id).map(|sort| (world, sort)))
+}
+
+impl Left {
+    pub fn at(&self) -> Option<Pt> {
+        sort_by(&self.kind)?.1.spots.get(self.spot as usize)
+    }
+
+    fn is_on(&self, sort: &Sort, spot: usize) -> bool {
+        self.kind == sort.id && self.spot == spot as f64
+    }
+
+    /// From 0, just planted, to 1, full grown.
+    pub fn grown(&self, now: f64) -> f64 {
+        let grows = sort_by(&self.kind).map_or(0.0, |(_, sort)| sort.grows);
+        if grows > 0.0 { ((now - self.since) / grows).clamp(0.0, 1.0) } else { 1.0 }
+    }
+}
+
+impl Lasting {
+    pub fn of<'a>(&'a self, sort: &'a Sort) -> impl Iterator<Item = &'a Left> {
+        self.all.iter().filter(|left| left.kind == sort.id && left.spot < sort.spots.count() as f64)
+    }
+
+    /// The spot that would be used from `at`: the nearest that is free, or
+    /// where the oldest is if none is free anywhere.
+    fn spot_for(&self, sort: &Sort, at: Pt) -> Option<usize> {
+        let near = |spot: &usize| sort.spots.get(*spot).map_or(false, |place| dist(place, at) <= sort.reach);
+        let gap = |spot: &usize| sort.spots.get(*spot).map_or(f64::INFINITY, |place| dist(place, at));
+        let free = |spot: &usize| !self.all.iter().any(|left| left.is_on(sort, *spot));
+        if (0..sort.spots.count()).any(|spot| free(&spot)) {
+            return (0..sort.spots.count())
+                .filter(|spot| free(spot) && near(spot))
+                .min_by(|a, b| gap(a).partial_cmp(&gap(b)).unwrap_or(std::cmp::Ordering::Equal));
+        }
+        self.of(sort).next().map(|oldest| oldest.spot as usize).filter(near)
+    }
+
+    /// The nearest place where `account` could put one of these, however far:
+    /// a free one, or the oldest if there is none.
+    pub fn bed_for(&self, sort: &Sort, account: &str, at: Pt) -> Option<Pt> {
+        if !sort.again && self.of(sort).filter(|left| left.from == account).count() >= sort.each {
+            return None;
+        }
+        let free = (0..sort.spots.count()).filter(|spot| !self.all.iter().any(|left| left.is_on(sort, *spot)));
+        free.filter_map(|spot| sort.spots.get(spot))
+            .min_by(|a, b| dist(*a, at).partial_cmp(&dist(*b, at)).unwrap_or(std::cmp::Ordering::Equal))
+            .or_else(|| self.of(sort).next().and_then(Left::at))
+    }
+}
+
+/// `When` is written for moments. A sort asks as the plainest one would.
+const ASKS: Moment = moment("lasting", Kind::Growing, Pt { x: 0.0, z: 0.0 });
+
+impl Game {
+    pub fn load_lasting(&mut self) {
+        self.lasting.all = self.store.list("lasting");
+    }
+
+    /// Where a player could leave one of these now. If they cannot, but stand
+    /// at a spot for it, this is what the spot has to say.
+    fn spot_open(&self, player: &Player, world: &'static World, sort: &Sort) -> Result<usize, &'static str> {
+        let at = player.b.at;
+        let spot = self.lasting.spot_for(sort, at).filter(|_| player.about()).ok_or("")?;
+        if !player.hiker() {
+            return Err("");
+        }
+        // Where something stands, that has a word of its own to say.
+        let taken = self.lasting.of(sort).any(|left| left.is_on(sort, spot));
+        let why = |words: &'static str| if taken { "" } else { words };
+        let mine = self.lasting.of(sort).filter(|left| left.from == player.account).count();
+        if mine >= sort.each && !sort.again {
+            return Err(why(sort.enough));
+        }
+        let seeds = sort.seeds.is_empty() || carries(player, sort.seeds);
+        let ready = seeds && sort.when.iter().all(|when| self.holds_now(player, world, &ASKS, at, *when));
+        if ready { Ok(spot) } else { Err(why(sort.waits)) }
+    }
+
+    /// What this player could leave where they stand, for the page's buttons.
+    pub fn leaves_json(&self, player: &Player) -> Option<String> {
+        let world = of(player.b.at);
+        let offers: Vec<String> = world
+            .lasting
+            .iter()
+            .filter_map(|sort| {
+                let words: Vec<String> = sort.choices.iter().map(|(_, words)| (*words).to_owned()).collect();
+                let (open, act) = match self.spot_open(player, world, sort) {
+                    Ok(_) => (true, sort.act),
+                    Err(why) => (false, why),
+                };
+                if act.is_empty() {
+                    return None;
+                }
+                let mut out = Out::new();
+                out.str("what", sort.id);
+                out.bool("open", open);
+                out.str("words", act);
+                out.raw("choices", &strings(if open && words.len() > 1 { &words } else { &[] }));
+                Some(out.finish())
+            })
+            .chain(self.room_json(player))
+            .collect();
+        (!offers.is_empty()).then(|| array(&offers))
+    }
+
+    /// Leave something here. `choice` is a number from a page, so all that
+    /// anybody can leave is in the world's own list. True if it was for this.
+    pub fn leave_lasting(&mut self, key: Key, what: &str, choice: f64) -> bool {
+        let Some(player) = self.player(key) else { return false };
+        let world = of(player.b.at);
+        let Some(sort) = world.lasting.iter().find(|sort| sort.id == what && !sort.act.is_empty()) else { return false };
+        let chosen = sort.choices.iter().enumerate().find(|(i, _)| *i as f64 == choice).map(|(_, (id, _))| *id);
+        let (Ok(spot), Some(chosen)) = (self.spot_open(player, world, sort), chosen) else { return true };
+        let (account, name) = (player.account.clone(), player.name.clone());
+        self.put_lasting(sort, spot, chosen, &account, &name);
+        self.deed(key, &[("plant", 1.0)], super::legend::Pay::default(), "");
+        self.sow(key, sort.seeds);
+        self.notice(key, sort.says);
+        true
+    }
+
+    /// Put something on a spot, in place of whatever was there.
+    pub fn put_lasting(&mut self, sort: &Sort, spot: usize, what: &str, account: &str, name: &str) {
+        let mine = |left: &Left| left.kind == sort.id && left.from == account;
+        let mut extra = self.lasting.all.iter().filter(|left| mine(left)).count().saturating_add(1).saturating_sub(sort.each);
+        self.lasting.all.retain(|left| {
+            let old = mine(left) && extra > 0;
+            if old {
+                extra = extra.saturating_sub(1);
+            }
+            !old && !left.is_on(sort, spot)
+        });
+        self.lasting.all.push(Left {
+            kind: sort.id.to_owned(),
+            spot: spot as f64,
+            what: what.to_owned(),
+            from: account.to_owned(),
+            name: name.to_owned(),
+            since: self.now,
+            helped: 0.0,
+        });
+        self.keep_lasting();
+    }
+
+    /// It was of use to somebody else.
+    pub fn count_help(&mut self, left: &Left) {
+        if let Some(one) = self.lasting.all.iter_mut().find(|other| *other == left) {
+            one.helped += 1.0;
+        }
+        self.keep_lasting();
+    }
+
+    /// Take one away, because somebody has had it.
+    pub fn drop_lasting(&mut self, left: &Left) {
+        self.lasting.all.retain(|other| other != left);
+        self.keep_lasting();
+    }
+
+    fn keep_lasting(&mut self) {
+        self.store.put_list("lasting", &self.lasting.all);
+        self.lasting.version = self.lasting.version.wrapping_add(1);
+        self.mark_stale();
+    }
+
+    /// Tell a player's page what stands in their world, if it does not know.
+    pub fn show_lasting(&mut self, key: Key) {
+        let Some(player) = self.player(key) else { return };
+        let world = of(player.b.at);
+        let last = player.run.shown.clone();
+        if last.world == world.id && last.version == self.lasting.version {
+            return;
+        }
+        let kinds: Vec<String> = WORLDS
+            .into_iter()
+            .flat_map(|other| other.lasting.iter().map(move |sort| (other.id, sort)))
+            .filter(|(home, sort)| !sort.act.is_empty() && (*home == world.id || sort.seen.contains(&world.id)))
+            .filter_map(|(_, sort)| self.sort_json(sort, &player.account))
+            .collect();
+        let any = !kinds.is_empty();
+        let shown = Shown { world: world.id, version: self.lasting.version, any };
+        if let Some(player) = self.player_mut(key) {
+            player.run.shown = shown;
+        }
+        // Nothing, where there was nothing, is not news.
+        if any || last.any {
+            let mut out = Out::new();
+            out.str("type", "lasting");
+            out.str("world", world.id);
+            out.raw("kinds", &array(&kinds));
+            self.send(key, out.finish());
+        }
+    }
+
+    fn sort_json(&self, sort: &Sort, account: &str) -> Option<String> {
+        let things: Vec<String> = self
+            .lasting
+            .of(sort)
+            .filter_map(|left| {
+                let at = left.at()?;
+                let words = sort.choices.iter().find(|(id, _)| *id == left.what).map(|(_, words)| *words)?;
+                let mut out = Out::new();
+                out.str("what", &left.what);
+                out.str("told", &sort.told.replace("{}", words));
+                out.num("spot", left.spot);
+                out.place("x", at.x);
+                out.place("z", at.z);
+                out.num("since", left.since);
+                out.str("name", &left.name);
+                out.bool("mine", left.from == account);
+                out.num("helped", left.helped);
+                Some(out.finish())
+            })
+            .collect();
+        if things.is_empty() {
+            return None;
+        }
+        let mut out = Out::new();
+        out.str("kind", sort.id);
+        out.num("grows", sort.grows);
+        out.raw("things", &array(&things));
+        Some(out.finish())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::game::state::Effect;
+    use crate::game::store::Store;
+    use crate::game::trail::Known;
+    use crate::game::util::Rng;
+
+    const START: f64 = 1.8e12;
+
+    /// A hiker for each account, beside the first spot of `kind`, with
+    /// everything that `kind` asks for.
+    fn trail(store: Store, kind: &str, accounts: &[&str]) -> Game {
+        let mut game = Game::new(true, START, Rng::replay(3), store);
+        game.legends = true;
+        game.rings_open = true;
+        game.load_lasting();
+        for (i, account) in accounts.iter().enumerate() {
+            let key = i as Key + 1;
+            let hiker = format!("{{\"role\":\"hiker\",\"start\":1,\"name\":\"{account}\"}}");
+            game.join(key, account, &json::from_str(&hiker).unwrap(), Known::default());
+            let (_, sort) = sort_by(kind).unwrap();
+            let mut profile = game.profile(account);
+            for when in sort.when {
+                if let When::Found(id) = when {
+                    profile.finds.insert((*id).to_owned(), 1.0);
+                }
+            }
+            game.keep_profile(account, &profile);
+            game.player_mut(key).unwrap().b.at = sort.spots.get(0).unwrap();
+        }
+        game
+    }
+
+    fn plant(game: &mut Game, key: Key, kind: &str, choice: &str) {
+        let message = format!("{{\"type\":\"play\",\"what\":\"{kind}\",\"value\":{choice}}}");
+        game.message(key, &json::from_str(&message).unwrap());
+    }
+
+    fn told(game: &mut Game, key: Key) -> Vec<String> {
+        game.outbox.clear();
+        game.send_view(key);
+        let texts = game.outbox.iter().filter_map(|effect| match effect {
+            Effect::Send(_, text) => Some(text.clone()),
+            _ => None,
+        });
+        texts.filter(|text| text.contains("\"type\":\"lasting\"")).collect()
+    }
+
+    #[test]
+    fn what_was_planted_is_there_after_a_restart_and_has_grown() {
+        let folder = std::env::temp_dir().join(format!("lasting-{}", std::process::id()));
+        let mut game = trail(Store::open(folder.clone()).unwrap(), "sail-tree", &["aa"]);
+        plant(&mut game, 1, "sail-tree", "0");
+        let batch = game.store.take_changes();
+        crate::game::store::write_batch(&folder, &batch).unwrap();
+        let mut game = trail(Store::open(folder.clone()).unwrap(), "sail-tree", &["bb"]);
+        std::fs::remove_dir_all(folder).unwrap();
+        let (_, sort) = sort_by("sail-tree").unwrap();
+        let tree = game.lasting.of(sort).next().unwrap().clone();
+        assert_eq!((tree.name.as_str(), tree.grown(START)), ("aa", 0.0));
+        assert_eq!((tree.grown(START + sort.grows / 2.0), tree.grown(START + 9.0 * sort.grows)), (0.5, 1.0));
+        // Somebody else sees it, once, and never whose account it was.
+        game.player_mut(1).unwrap().run.shown = Shown::default();
+        let words = told(&mut game, 1);
+        assert_eq!(words.len(), 1);
+        assert!(words[0].contains("\"mine\":false") && !words[0].contains("from"));
+        assert!(told(&mut game, 1).is_empty());
+    }
+
+    #[test]
+    fn a_page_can_only_choose_from_the_list() {
+        for world in WORLDS {
+            for sort in world.lasting.iter().filter(|sort| !sort.act.is_empty()) {
+                for wrong in ["-1", "0.5", "1e300", "99", "null", "\"fun\""] {
+                    let mut game = trail(Store::memory(), sort.id, &["aa"]);
+                    plant(&mut game, 1, sort.id, wrong);
+                    for left in &game.lasting.all {
+                        // Anything that is not a number counts as the first choice.
+                        assert_eq!(left.what, sort.choices[0].0, "{} {wrong}", sort.id);
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn every_spot_is_ground_that_somebody_can_reach() {
+        for world in WORLDS {
+            for sort in world.lasting {
+                let told = !sort.choices.is_empty() && !sort.says.is_empty() && !sort.told.is_empty();
+                assert!(sort.spots.count() > 0 && (told || sort.act.is_empty()));
+                assert!(sort.each <= sort.spots.count());
+                for at in (0..sort.spots.count()).filter_map(|spot| sort.spots.get(spot)) {
+                    assert!(world.holds(at), "{}", sort.id);
+                    let open = (0..24).any(|i| {
+                        let turn = f64::from(i) * 0.262;
+                        let beside = Pt { x: at.x + sort.reach * 0.8 * turn.sin(), z: at.z + sort.reach * 0.8 * turn.cos() };
+                        !crate::game::ground::blocked(beside, super::super::ground::Role::Hiker)
+                    });
+                    assert!(open, "nobody can get to a {}", sort.id);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn when_every_spot_is_taken_the_oldest_makes_room() {
+        let mut game = trail(Store::memory(), "sail-tree", &["aa"]);
+        let (_, sort) = sort_by("sail-tree").unwrap();
+        for spot in 0..sort.spots.count() {
+            game.now += 1000.0;
+            let who = format!("old{spot}");
+            game.put_lasting(sort, spot, "plain", &who, &who);
+        }
+        // Not beside another tree: only where the oldest is.
+        game.player_mut(1).unwrap().b.at = sort.spots.get(1).unwrap();
+        plant(&mut game, 1, "sail-tree", "0");
+        assert_eq!(game.lasting.of(sort).filter(|left| left.from == "aa").count(), 0);
+        game.player_mut(1).unwrap().b.at = sort.spots.get(0).unwrap();
+        plant(&mut game, 1, "sail-tree", "0");
+        let names: Vec<&str> = game.lasting.of(sort).map(|left| left.name.as_str()).collect();
+        assert_eq!(names, ["old1", "old2", "old3", "aa"]);
+        // One tree is enough for anybody.
+        game.player_mut(1).unwrap().b.at = sort.spots.get(1).unwrap();
+        plant(&mut game, 1, "sail-tree", "0");
+        assert_eq!(game.lasting.of(sort).next().unwrap().name, "old1");
+    }
+}

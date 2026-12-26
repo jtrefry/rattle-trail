@@ -1,0 +1,267 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+//! The first walk of somebody new, who is told one thing at a time.
+//!
+//! Whoever has never brought a find home is new. They walk, look, and find
+//! something first. The page shows each line and button when it first means
+//! something to them (`src/client/first-walk.ts`), nobody introduces
+//! themselves in a hurry, and no great event is about them until they know
+//! their way. Others who are there play theirs meanwhile, and a newcomer who
+//! walks up to one has found it by themselves.
+
+use super::legend::Profile;
+use super::state::{Game, Key, Player};
+use super::util::{dist, Pt};
+use super::worlds::of;
+
+/// From the first find that somebody brings home until they know their way.
+const SETTLE_MS: f64 = 150_000.0;
+/// Whoever brings nothing home knows their way after this long on the trail.
+const LONG_ENOUGH_MS: f64 = 720_000.0;
+/// No great event begins beside somebody who has only just arrived.
+const ARRIVED_MS: f64 = 45_000.0;
+/// This close to a great event, a newcomer has found it. Old Thunder reaches 13 meters.
+const FOUND_IT: f64 = 16.0;
+/// The first steps are for looking about.
+const FIRST_STEPS_MS: f64 = 40_000.0;
+/// Between two of those who live here, on a first walk.
+const MEETING_MS: f64 = 45_000.0;
+/// The journal waits this long after something that has a tip of its own.
+const BUSY_MS: f64 = 50_000.0;
+/// It waits this long after one of its own pages.
+const READING_MS: f64 = 20_000.0;
+/// A glint this close is one that they can see.
+const GLINT: f64 = 15.0;
+
+/// How far somebody is on their first walk. An old hand has none of it.
+#[derive(Clone, Copy, Default)]
+pub struct FirstWalk {
+    pub new: bool,
+    pub since: f64,
+    /// When they first brought something home, or 0.
+    pub banked_at: f64,
+    /// Until when they have something else to think about than the journal.
+    busy_until: f64,
+}
+
+impl FirstWalk {
+    pub fn begin(profile: &Profile, now: f64) -> FirstWalk {
+        let new = profile.finds.is_empty() && profile.visits.is_empty();
+        FirstWalk { new, since: now, banked_at: 0.0, busy_until: now + FIRST_STEPS_MS }
+    }
+
+    fn settled(&self, now: f64) -> bool {
+        !self.new || (self.banked_at > 0.0 && now - self.banked_at > SETTLE_MS) || now - self.since > LONG_ENOUGH_MS
+    }
+}
+
+impl Player {
+    /// Whether they know what they are doing here. Nobody comes to a far world
+    /// without that.
+    pub fn knows_the_way(&self, now: f64) -> bool {
+        self.run.first.settled(now) || of(self.b.at).far.is_some()
+    }
+
+    /// Whether a great event may begin beside them.
+    pub fn ready_for_events(&self, now: f64) -> bool {
+        let first = &self.run.first;
+        self.knows_the_way(now) && now - first.since > ARRIVED_MS && (!first.new || now >= first.busy_until)
+    }
+
+    /// Whether what begins beside them must be a gentle one. The first great
+    /// event of anybody is not a rattlesnake as long as a barn.
+    pub fn starts_gently(&self) -> bool {
+        self.run.first.new
+    }
+
+    /// Whether they have come up to a great event by themselves.
+    pub fn found_event(&self, at: Pt) -> bool {
+        dist(self.b.at, at) < FOUND_IT
+    }
+
+    /// Whether the journal waits, so that a newcomer can look about, or get
+    /// over what has just happened.
+    pub fn is_busy(&self, now: f64) -> bool {
+        !self.run.first.settled(now) && now < self.run.first.busy_until
+    }
+
+    /// How long it is quiet after they have met one of those who live here.
+    pub fn takes_time(&self, now: f64) -> Option<f64> {
+        (!self.run.first.settled(now)).then_some(MEETING_MS)
+    }
+}
+
+impl Game {
+    /// There is a glint in front of somebody, which is when it helps to know
+    /// what one is.
+    pub fn tip_glint(&mut self, key: Key) {
+        let near = |player: &Player| player.run.glints.iter().any(|glint| dist(glint.at, player.b.at) < GLINT);
+        if self.player(key).map_or(false, near) {
+            self.tip(key, "glint");
+        }
+    }
+
+    /// Something is safe at home, perhaps for the first time.
+    pub fn first_bank(&mut self, key: Key) {
+        let now = self.now;
+        self.keep_busy(key);
+        if let Some(player) = self.player_mut(key).filter(|player| player.run.first.banked_at == 0.0) {
+            player.run.first.banked_at = now;
+        }
+    }
+
+    /// Something has just happened that comes before the journal.
+    pub fn keep_busy(&mut self, key: Key) {
+        let until = self.now + BUSY_MS;
+        if let Some(player) = self.player_mut(key) {
+            player.run.first.busy_until = until;
+        }
+    }
+
+    /// They have just read a page of it.
+    pub fn keep_reading(&mut self, key: Key) {
+        let until = self.now + READING_MS;
+        if let Some(player) = self.player_mut(key) {
+            player.run.first.busy_until = until.max(player.run.first.busy_until);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::goods::find_by;
+    use super::super::omens::Kind;
+    use super::super::state::Effect;
+    use super::super::store::Store;
+    use super::super::trail::Known;
+    use super::super::util::{pt, Rng};
+    use super::*;
+
+    const START: f64 = 1.8e12;
+
+    fn trail(players: &[(Key, f64)]) -> Game {
+        let mut game = Game::new(false, START, Rng::replay(5), Store::memory());
+        game.legends = true;
+        for (key, x) in players {
+            let data = json::from_str("{\"role\":\"hiker\",\"start\":1}").unwrap();
+            game.join(*key, &format!("player-{key}"), &data, Known::default());
+            let player = game.player_mut(*key).unwrap();
+            player.spawn_until = 0.0;
+            player.b.at = pt(*x, 41.0);
+        }
+        game
+    }
+
+    fn told(game: &mut Game, key: Key, words: &str) -> bool {
+        std::mem::take(&mut game.outbox).iter().any(|one| matches!(one, Effect::Send(to, text) if *to == key && text.contains(words)))
+    }
+
+    /// Time passes, and nobody leaves.
+    fn wait(game: &mut Game, seconds: u32) {
+        for _ in 0..seconds {
+            game.now += 1000.0;
+            game.omen_due();
+        }
+    }
+
+    /// Nothing goes on, and everything has waited long enough.
+    fn next_is_due(game: &mut Game) {
+        // The first look at a world only begins to count.
+        game.omen_due();
+        game.omen = None;
+        let now = game.now;
+        for rest in game.rests.iter_mut() {
+            rest.due = now;
+        }
+    }
+
+    #[test]
+    fn no_great_event_begins_beside_somebody_who_has_brought_nothing_home() {
+        let mut game = trail(&[(1, -53.0)]);
+        wait(&mut game, 400);
+        assert!(game.omen.is_none());
+        let player = game.player_mut(1).unwrap();
+        player.run.satchel.push(find_by("jay").unwrap());
+        game.bank(1, "Banked at the cabin");
+        wait(&mut game, 120);
+        assert!(game.omen.is_none(), "they are still reading about it");
+        wait(&mut game, 60);
+        assert!(game.omen.is_some());
+        // Whoever comes back is no newcomer, and has a moment to arrive.
+        game.omen = None;
+        game.leave(1);
+        let data = json::from_str("{\"role\":\"hiker\",\"start\":1}").unwrap();
+        game.join(1, "player-1", &data, Known::default());
+        assert!(!game.player(1).unwrap().run.first.new);
+        wait(&mut game, 30);
+        assert!(game.omen.is_none());
+        wait(&mut game, 30);
+        assert!(game.omen.is_some());
+    }
+
+    #[test]
+    fn the_first_great_event_is_a_gentle_one_and_not_right_after_a_bite() {
+        let mut game = trail(&[(1, -53.0)]);
+        game.player_mut(1).unwrap().run.first.banked_at = START;
+        game.now += 200_000.0;
+        let giants = |game: &mut Game| {
+            let begun = (0..40).filter(|_| {
+                next_is_due(game);
+                game.omen_due();
+                matches!(game.omen.as_ref().unwrap().kind, Kind::Thunder)
+            });
+            begun.count()
+        };
+        assert_eq!(giants(&mut game), 0);
+        game.player_mut(1).unwrap().run.first.new = false;
+        assert!(giants(&mut game) > 0);
+        game.player_mut(1).unwrap().run.first.new = true;
+        next_is_due(&mut game);
+        game.keep_busy(1);
+        wait(&mut game, 45);
+        assert!(game.omen.is_none());
+        wait(&mut game, 10);
+        assert!(game.omen.is_some());
+    }
+
+    #[test]
+    fn whoever_only_walks_is_no_newcomer_for_ever() {
+        let mut game = trail(&[(1, -53.0)]);
+        wait(&mut game, 730);
+        assert!(game.omen.is_some());
+    }
+
+    #[test]
+    fn a_newcomer_sees_the_event_of_others_and_hears_of_it_beside_it() {
+        let mut game = trail(&[(1, -53.0), (2, -85.0)]);
+        game.player_mut(1).unwrap().run.first = FirstWalk::default();
+        game.outbox.clear();
+        game.begin_omen(Kind::Rush, pt(-53.0, 41.0));
+        assert!(told(&mut game, 1, "\"omen\""));
+        let at = game.omen.as_ref().unwrap().at;
+        let quiet = |game: &Game| game.omen_json(game.player(2).unwrap()).unwrap().contains("\"quiet\":true");
+        game.player_mut(2).unwrap().b.at = pt(at.x - 20.0, at.z);
+        game.omen_step();
+        assert!(!told(&mut game, 2, "\"omen\"") && quiet(&game));
+        game.player_mut(2).unwrap().b.at = pt(at.x - 15.0, at.z);
+        game.now += 100.0;
+        game.omen_step();
+        assert!(told(&mut game, 2, "\"omen\"") && !quiet(&game));
+        game.now += 100.0;
+        game.omen_step();
+        assert!(!told(&mut game, 2, "\"omen\""), "once is enough");
+    }
+
+    #[test]
+    fn what_a_glint_is_comes_with_the_first_one() {
+        let mut game = trail(&[(1, -100.0)]);
+        assert!(!told(&mut game, 1, "Something glints"));
+        for step in 0..30 {
+            game.now += 1000.0;
+            game.player_mut(1).unwrap().b.at.x = -100.0 + f64::from(step);
+            game.trek(1);
+        }
+        assert!(told(&mut game, 1, "Something glints"));
+    }
+}

@@ -1,0 +1,526 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+//! Hither, which hangs in Yon's sky, as Yon hangs in Hither's. The two always
+//! show each other the same face, so noon on one is midnight on the other.
+//!
+//! Everything follows from the height of the suns, so start at `height`. Yon's
+//! is the same number with a minus sign. The flowers that make air on each
+//! world came from the other one, and still keep the hours of home.
+
+pub mod pages;
+
+use super::{Air, Area, Creature, Den, Door, Far, Mark, Place, Ring, Site, Walls, World};
+use crate::game::goods::{find, Place as Where, Set};
+use crate::game::land::{scatter, thing, Scatter, Thing};
+use crate::game::gardens;
+use crate::game::lasting::Sort;
+use crate::game::moments::{calls, moment, shows, step, takes_anybody, tells, At, Gives, Kind, Moment, When};
+use crate::game::outdoors::{CALM, Ledge, Outdoors};
+use crate::game::shadow::Sun;
+use crate::game::state::{Game, Key, Player};
+use crate::game::util::{dist, pt, Pt};
+use crate::game::voices;
+use std::f64::consts::TAU;
+
+/// Its middle, far from every other world. The other world hangs in the east.
+const X: f64 = 18000.0;
+/// One day here, which is one day there. They turn together.
+pub const YEAR: f64 = 27.0 * 60_000.0;
+/// The two suns circle each other, and stand at most this many degrees apart.
+const APART: f64 = 15.0;
+/// How long one hides behind the other, as a share of the way they swing. Both
+/// worlds hold their breath for a minute, and a minute needs this much.
+const HIDES: f64 = 0.25;
+/// While they are closer than this, they cast one shadow between them.
+pub const MERGED: f64 = 2.0;
+/// A garden breathes out this often while it is awake. That is more than
+/// anybody breathes in, so whoever is short of air at night can stay in the
+/// flowers until the gauge is full. Once in 90 seconds was not: the gauge
+/// fell, and two players ran out with their feet in a garden.
+const BREATH: f64 = 15_000.0;
+
+const fn at(x: f64, z: f64) -> Pt {
+    Pt { x: X + x, z }
+}
+
+const CAMP: Pt = at(0.0, 0.0);
+/// Where the handle of the big lamp is. The lamp itself stands south of it, so
+/// that nobody has it between them and the other world.
+pub const LAMP: Pt = at(6.2, 3.2);
+const SLATE: Pt = at(180.0, -14.0);
+const SLATE_WIDE: f64 = 50.0;
+const STAIRS: Pt = at(372.0, 84.0);
+pub const POST: Pt = at(460.0, 8.0);
+/// A hollow in the stone beside the ring there, worn by two snakes at once.
+const NEST: Pt = at(455.2, 4.2);
+/// Where a player who is the snake lies meanwhile, beside that stone.
+const BESIDE: Pt = at(454.1, 3.3);
+/// How close to the ring a snake on a staff leans toward it. `LEANS` in
+/// `src/client/worlds/hither/penpals.ts` has the same number.
+pub const LEANS: f64 = 9.0;
+
+/// The ending, as journals remember it, and the deed of whoever only saw it.
+pub const MET: &str = "hither/introduced";
+const PAIR: &str = "pair";
+/// How close to the middle of the ring to hold a snake out over it.
+const REACH: f64 = 3.4;
+
+/// The three beds of stones on the Slate: a ring, a serpent, and a zigzag.
+/// What is sown in them can be read from Yon, so nothing else grows there.
+pub const BEDS: [Pt; 3] = [at(160.0, -36.0), SERPENT_BED, at(178.0, 16.0)];
+const SERPENT_BED: Pt = at(196.0, -36.0);
+
+/// How many days there have been, counted from a sunrise.
+fn turns(now: f64) -> f64 {
+    now / YEAR
+}
+
+/// How high the suns stand: 1 at noon, 0 at sunrise and sunset, and -1 at
+/// midnight. At noon they pass behind the other world.
+pub fn height(now: f64) -> f64 {
+    (TAU * turns(now)).sin()
+}
+
+/// The way to the white sun by day. It climbs from the north to where the other
+/// world hangs, and goes down in the south. `light` in
+/// `src/client/worlds/hither/sky.ts` paints with it, and must agree.
+pub fn sun(now: f64) -> Option<Sun> {
+    let (up, north) = (19.0f64.to_radians(), 9.0f64.to_radians());
+    let (side, rise) = (TAU * turns(now)).sin_cos();
+    let along = rise * -north.sin() + side * up.cos() * north.cos();
+    let across = rise * -north.cos() - side * up.cos() * north.sin();
+    // Never so low that a shadow would have no end.
+    Sun::from(along, (side * up.sin()).max(0.16), across).filter(|_| side > 0.0)
+}
+
+/// How far apart the suns are, in degrees along their path. They pass each
+/// other three times a day: in the morning, at noon, where nobody can see it,
+/// and in the afternoon.
+pub fn gap(now: f64) -> f64 {
+    let swing = (3.0 * TAU * turns(now)).cos();
+    APART * swing.signum() * (swing.abs() - HIDES).max(0.0) / (1.0 - HIDES)
+}
+
+/// Whether a garden has filled since it was `used`. Its flowers come from the
+/// other world, so they wake at `dusk`, a share of a day, when it is morning
+/// at home. They breathe out all night, and hold the last breath all day.
+pub fn filled(used: f64, now: f64, dusk: f64) -> bool {
+    let nights = turns(now) - dusk;
+    let awake = (nights - nights.floor()) * YEAR;
+    let last = ((awake / BREATH).floor() * BREATH).min(YEAR / 2.0 - BREATH);
+    now - (awake - last) > used
+}
+
+pub static WORLD: World = World {
+    id: "hither",
+    name: "Hither",
+    open: true,
+    ground: Area { west: X - 140.0, east: X + 540.0, north: -150.0, south: 98.0 },
+    walls: Walls::Open(Site::Hither),
+    cave: false,
+    trails: &TRAILS,
+    links: &[],
+    rings: &[
+        Ring {
+            at: at(0.0, -6.0),
+            doors: &[Door { tonic: "", to: "valley", shortcut: false }, Door { tonic: "twin", to: "yon", shortcut: true }],
+        },
+        Ring {
+            at: POST,
+            doors: &[Door { tonic: "twin", to: "yon", shortcut: false }, Door { tonic: "last", to: "hall", shortcut: false }],
+        },
+    ],
+    year: YEAR,
+    gravity: 0.96,
+    moments: &MOMENTS,
+    lasting: &LASTING,
+    pages: Some(&pages::PAGES),
+    far: Some(&Far {
+        camp: CAMP,
+        breathes: true,
+        loops: None,
+        places: &[
+            Place { id: "slate", name: "The Slate", at: SLATE, range: SLATE_WIDE },
+            Place { id: "tide-stairs", name: "The Tide Stairs", at: STAIRS, range: 16.0 },
+            Place { id: "hither-post", name: "The Post Office", at: POST, range: 18.0 },
+        ],
+        sources: &GARDENS,
+        gulp: 40.0,
+        creatures: &[Creature { id: "looker", name: "A Looker" }, Creature { id: "looker", name: "A Looker" }],
+        rides: &[],
+        dens: &[
+            // The day shift. It would rather be left alone to work.
+            Den { at: at(118.0, 34.0), hunts: false, size: 1.0 },
+            Den { at: at(226.0, 24.0), hunts: true, size: 1.0 },
+            Den { at: at(318.0, -20.0), hunts: false, size: 1.0 },
+            // This one lives by the Post Office, and reads everything first.
+            Den { at: at(430.0, -10.0), hunts: false, size: 1.0 },
+        ],
+        finishes: &[(Area { west: X - 140.0, east: X + 540.0, north: -150.0, south: 98.0 }, "hither")],
+        set: Some(&ONE_OF_EACH),
+        glints: &[
+            (0, at(56.0, 22.0)),
+            (0, at(276.0, -34.0)),
+            (3, at(352.0, 90.0)),
+            (3, at(398.0, 92.0)),
+            (5, at(500.0, 34.0)),
+        ],
+        outdoors: Outdoors { wind: Pt { x: 0.0, z: -2.6 }, gusts: 2.2, ledges: &LEDGES, ..CALM },
+    }),
+};
+
+/// What waits at the lamp for somebody to see it, and what they plant.
+static LASTING: [Sort; 2] = [voices::AT_HITHER, gardens::ON_HITHER];
+
+/// One trail from the camp to the Post Office, and one down to the sea.
+static TRAILS: [(f64, f64, f64, f64); 6] = [
+    (X, 0.0, X + 90.0, 10.0),
+    (X + 90.0, 10.0, X + 180.0, -8.0),
+    (X + 180.0, -8.0, X + 290.0, 4.0),
+    (X + 290.0, 4.0, X + 380.0, 26.0),
+    (X + 380.0, 26.0, X + 460.0, 8.0),
+    (X + 380.0, 26.0, X + 372.0, 84.0),
+];
+
+/// Flowers from Yon, planted by somebody who will never see them.
+static GARDENS: [Pt; 10] = [
+    at(62.0, -10.0),
+    at(108.0, -8.0),
+    at(240.0, -16.0),
+    at(258.0, 18.0),
+    at(284.0, -12.0),
+    at(306.0, 24.0),
+    at(340.0, 0.0),
+    at(368.0, 44.0),
+    at(404.0, 34.0),
+    at(424.0, 4.0),
+];
+
+/// One collection for both worlds. A Blueback's feather, a shell from the sea,
+/// and a letter to Up There lie here. The other three lie on Yon.
+pub static ONE_OF_EACH: Set = Set {
+    id: "twins",
+    name: "One of Each",
+    pet: "postsnail",
+    pet_name: "Stamp the Snail",
+    finds: [
+        find("blueback", "Blueback feather", 0, Where::Far),
+        find("goldback", "Goldback feather", 0, Where::Far),
+        find("mirrorsalt", "Pane of Mirror salt", 1, Where::Far),
+        find("highshell", "Shell from a tide that stayed", 2, Where::Far),
+        find("twodial", "Sundial with two hands", 2, Where::Far),
+        find("oldpost", "Letter addressed to Up There", 3, Where::Far),
+    ],
+};
+
+/// A round hole in the old reef, dry since the last tide that mattered. See [`Ledge`].
+static LEDGES: [Ledge; 1] = [Ledge {
+    id: "bottles",
+    name: "The Blue Hole",
+    foot: at(236.0, -34.0),
+    shelf: at(236.0, -39.8),
+    wide: 3.2,
+    high: -6.0,
+}];
+
+static MOMENTS: [Moment; 12] = [
+    // What somebody left on the ledge. Only a rope gets there.
+    Moment {
+        act: "Take the bottles",
+        when: &[When::Hiker],
+        says: "Two copper bottles on a shelf of old coral, with their straps still done up. Somebody went down here when it was full of water. The dents are from something that wanted to know what they were.",
+        wobble: "not guilty",
+        hint: "East of the Slate the old reef has a round hole in it. Copper turns green, and something down there has.",
+        range: 2.6,
+        shown: "ledge",
+        ..moment("bottles", Kind::Trace, at(236.0, -39.8))
+    },
+    // Pen Pals. Two more pieces are on Yon.
+    Moment {
+        act: "Read the notes",
+        when: &[When::Hiker],
+        says: "A flat stone, covered in notes. The top one says: TO WHOM IT MAY CONCERN, UP THERE. You are upside down. We thought that somebody should tell you. Please do not get up. Yours, the right way up.",
+        hint: "Somebody on Hither writes a lot of letters. Look where the trail ends.",
+        shown: "notes",
+        scene: 14.0,
+        steps: &[step("reads", 0.0), tells("told", 1.8)],
+        ..moment("complaints", Kind::Story, at(466.0, 1.0))
+    },
+    Moment {
+        act: "Look behind the curtain",
+        when: &[When::Hiker],
+        says: "Two hundred shed skins, sewn into one curtain. On the dark side of it are rows of small round beds. A sign says: DAY SHIFT ASLEEP. THE NEIGHBORS LEAVE THEIR WORLD ON ALL NIGHT.",
+        hint: "Near the camp on Hither, somebody has hung up a very long curtain.",
+        shown: "curtain",
+        scene: 14.0,
+        steps: &[step("reads", 0.0), tells("told", 1.8)],
+        ..moment("curtain", Kind::Story, at(38.0, 17.0))
+    },
+    Moment {
+        act: "Look at the marks",
+        says: "A family has been measured against this stone, longest at the top, for as long as there has been a stone. Half of the marks stop on the same evening. Beside them is one word, MOVED, and an arrow. It points at the sky.",
+        wobble: "they took the good rock",
+        hint: "Above the Tide Stairs is a stone that a family has leaned on.",
+        shown: "family-stone",
+        range: 2.4,
+        ..moment("family", Kind::Story, at(365.4, 58.8))
+    },
+    // Nobody can take a snake through a ring, so nobody goes through. It has no
+    // button, because both hands are on the staff. It asks for nothing that the
+    // journal does not say: one player had every piece, and nothing happened,
+    // because they had been here only once. The words come last, when there are
+    // no more lights in the sky for them to cover.
+    Moment {
+        range: REACH,
+        hold: 2.0,
+        when: &[When::Hiker, When::Holding("hither"), When::After("complaints"), When::After("family")],
+        says: "You did not go through. You held a snake out over the ring, and somebody on Yon held out another. They touched noses, argued from both sides, and then neither would let go. The stone by the ring always had room for two. Now there are two in it.",
+        wobble: "we have always got on",
+        hint: "Two halves of one family have never met. Lift somebody from Hither on your staff, and hold them out over the ring at the Post Office. A snake cannot go through. It could lean.",
+        gives: Gives::Find("oldpost"),
+        scene: 96.0,
+        steps: &[
+            calls("open", 0.0, "The ring at the Post Office opens by itself. Something rattles, on both sides of it"),
+            takes_anybody("hands", 1.5, BESIDE),
+            step("noses", 6.0),
+            step("argue", 9.0),
+            step("wrap", 20.0),
+            step("yours", 27.0),
+            calls("lights", 40.0, "Look up at Hither. Somebody is putting lamps on, one by one"),
+            shows("settle", 74.0, PAIR),
+            tells("told", 91.0),
+        ],
+        ..moment("introduced", Kind::Ending, POST)
+    },
+    // Secrets.
+    Moment {
+        at: At::Any("looker"),
+        // The button does not say who will wave back.
+        act: "Wave",
+        range: 8.0,
+        when: &[When::Hiker, When::Dial(0, -1.0, 0.0)],
+        says: "You wave at a Looker. It does not look round. It only puts up a foot and waves too, at the other world, as if that had been your idea. And on the edge of the other world, very small, five of them stand up and wave back.",
+        scene: 22.0,
+        steps: &[step("wave", 0.0), step("beside", 1.4), step("there", 6.0), tells("waved", 15.0)],
+        ..moment("wave", Kind::Secret, CAMP)
+    },
+    Moment {
+        act: "Hang your head over the top step",
+        range: 4.0,
+        hold: 5.0,
+        when: &[When::Hiker, When::Crouched],
+        says: "Now the other world is below you, enormous, with weather on it, and you are the one hanging from the ceiling. Your hat falls off. Up.",
+        scene: 18.0,
+        steps: &[step("over", 0.0), step("hat", 5.0), tells("below", 10.0)],
+        ..moment("ceiling", Kind::Secret, STAIRS)
+    },
+    // The Mirror on Yon shows which of the three beds to sow. Nothing here does.
+    Moment {
+        range: 4.0,
+        hold: 5.0,
+        when: &[When::Hiker, When::Crouched],
+        says: "You press seeds into the bed that has the shape you saw on the Mirror. They come up at once, and they glow. Far over your head, something flashes: the next shape. This conversation began long before you got here, and it is going very well.",
+        scene: 60.0,
+        steps: &[step("sown", 0.0), step("up", 1.2), step("next", 15.0), tells("answered", 21.0)],
+        ..moment("sown", Kind::Secret, SERPENT_BED)
+    },
+    // Whoever does the repairs. It is night on Yon while it is day here.
+    Moment {
+        act: voices::FLASHES,
+        range: voices::LAMP,
+        when: &[When::Hiker, When::Dial(0, 0.1, 1.0)],
+        says: "You flash the big lamp, and feel silly. On the dark side of the other world, a light flashes back. Somebody is standing beside it, with a toolbox, waving. You look for them on the list of players. They are not on it.",
+        scene: 32.0,
+        steps: &[step("flash", 0.0), step("answer", 4.5), step("waves", 8.5), tells("toolbox", 15.0)],
+        ..moment("lamp", Kind::Trace, LAMP)
+    },
+    // The living things.
+    Moment {
+        at: At::Any("looker"),
+        range: 22.0,
+        says: "It is as tall as a door, and it has the roundest eyes you have ever seen. They are not looking at you.",
+        shown: "looker",
+        ..moment("looker-1", Kind::Life("Lookers", 1), CAMP)
+    },
+    Moment {
+        at: At::Any("looker"),
+        range: 5.0,
+        hold: 10.0,
+        when: &[When::After("looker-1")],
+        says: "You stand beside it, and look where it is looking. After a while, it moves over to make room.",
+        hint: "Stand beside a Looker for a while.",
+        scene: 12.0,
+        steps: &[step("room", 0.3), tells("made", 5.0)],
+        ..moment("looker-2", Kind::Life("Lookers", 2), CAMP)
+    },
+    Moment {
+        at: At::Any("looker"),
+        range: 6.0,
+        hold: 12.0,
+        when: &[When::After("looker-2"), When::Dial(0, -1.0, 0.0)],
+        says: "Each one watches one other Looker, on the other world, and that one watches back. They have never missed a night. If you are lost after dark, walk the way they are facing: it is east, and so is the Post Office.",
+        wobble: "we asked what they talk about. they said shh",
+        hint: "Stand beside a Looker at night, and see what it sees.",
+        scene: 20.0,
+        steps: &[step("blinks", 0.5), step("back", 4.0), step("always", 7.0), tells("told", 11.0)],
+        ..moment("looker-3", Kind::Life("Lookers", 3), CAMP)
+    },
+];
+
+fn tower(x: f64, z: f64, size: f64) -> Thing {
+    Thing { size, turn: x, ..thing("lagoon-tower", at(x, z), 4.0 * size) }
+}
+
+pub fn things() -> Vec<Thing> {
+    let mut out = vec![
+        thing("notes", at(466.0, -0.5), 0.0),
+        thing("nest", NEST, 0.0),
+        thing("curtain", at(38.0, 19.0), 0.0),
+        // Its face is to the trail, and to the suns until the afternoon.
+        Thing { turn: 2.44, ..thing("family-stone", at(364.0, 60.5), 0.5) },
+        thing("stairs", STAIRS, 0.0),
+        // Old reefs round the lagoon, and one tree in it. Whoever comes
+        // through the ring sees the other world between them.
+        thing("islet", at(30.0, -13.5), 2.0),
+        tower(41.0, -31.5, 0.92),
+        tower(72.0, -52.0, 1.3),
+        tower(110.0, -46.0, 1.1),
+        tower(100.0, 27.0, 1.2),
+    ];
+    out.extend(gardens::things("hither"));
+    out.extend(["ring-bed", "serpent-bed", "zigzag-bed"].into_iter().zip(BEDS).map(|(kind, at)| thing(kind, at, 0.0)));
+    let keep = keep();
+    let mut grow = |seed: u32, kind: &'static str, count: u32, over: Area, wide: f64, sizes: (f64, f64)| {
+        out.extend(scatter(&Scatter { seed, kind, count, over, wide, sizes }, &TRAILS, &keep, 5.0));
+    };
+    // Nothing tall grows on the Slate.
+    grow(31, "willow", 90, Area { west: X - 130.0, east: X + 118.0, north: -140.0, south: 70.0 }, 0.4, (0.7, 1.3));
+    grow(32, "willow", 120, Area { west: X + 244.0, east: X + 530.0, north: -140.0, south: 72.0 }, 0.4, (0.7, 1.4));
+    grow(37, "tower", 26, Area { west: X - 130.0, east: X + 530.0, north: -140.0, south: 74.0 }, 4.4, (0.6, 1.3));
+    grow(33, "stone", 110, Area { west: X - 130.0, east: X + 530.0, north: -140.0, south: 80.0 }, 0.7, (0.4, 1.4));
+    grow(34, "pool", 70, Area { west: X - 130.0, east: X + 530.0, north: -140.0, south: 66.0 }, 0.0, (0.7, 1.8));
+    out
+}
+
+/// Where nothing may grow: every place somebody has to stand.
+fn keep() -> Vec<Pt> {
+    // Nothing stands in the lagoon, or between the ring and the other world.
+    let lagoon = (0..13).flat_map(|step| (0..5).map(move |row| at(4.0 + 8.0 * f64::from(step), -34.0 + 8.0 * f64::from(row))));
+    let mut out = vec![CAMP, at(0.0, -6.0), LAMP, POST, NEST];
+    // Somebody stands beside a Looker all night, and wants to see what it sees.
+    out.extend((0..2).flat_map(|which| {
+        let looker = creature(which, 0.75 * YEAR);
+        [looker, pt(looker.x + 5.0, looker.z), pt(looker.x + 10.0, looker.z - 1.5)]
+    }));
+    out.extend(BEDS);
+    out.extend(lagoon);
+    out.extend(GARDENS);
+    out.extend(gardens::things("hither").iter().map(|thing| thing.at));
+    out.extend(MOMENTS.iter().filter_map(|moment| if let At::Here(at) = moment.at { Some(at) } else { None }));
+    if let Some(far) = WORLD.far {
+        out.extend(far.dens.iter().map(|den| den.at));
+        out.extend(far.glints.iter().map(|(_, at)| *at));
+        out.extend(far.outdoors.ledges.iter().flat_map(|ledge| [ledge.foot, ledge.shelf]));
+    }
+    out
+}
+
+/// The Slate is bare, black, and flat, so at night its warmth goes straight up.
+pub fn air(at: Pt, now: Option<f64>) -> Air {
+    let night = now.map_or(true, |now| height(now) < 0.0);
+    if night && dist(at, SLATE) < SLATE_WIDE { Air::Cold } else { Air::Fair }
+}
+
+/// How high the suns are, and how far apart.
+pub fn dials(now: f64) -> Vec<f64> {
+    vec![height(now), gap(now)]
+}
+
+pub fn full(_source: usize, used: f64, now: f64) -> bool {
+    filled(used, now, 0.5)
+}
+
+/// What a snake on this player's staff does by the ring. There is a word for
+/// every try, also for those that cannot come to anything yet.
+pub fn wants(game: &Game, player: &Player) -> Option<&'static str> {
+    let away = dist(player.b.at, POST);
+    if away > LEANS {
+        return None;
+    }
+    let playing = game.scenes.iter().find(|scene| scene.is(&WORLD, "introduced"));
+    match playing {
+        Some(scene) if scene.whose.contains(&player.key) => None,
+        Some(_) => Some("The ring is taken. It is your turn when they are done"),
+        None if player.knows(MET) => Some("It nods to the two on the stone. They have met. Let it go, and it finds its own way home"),
+        None if !player.knows("hither/complaints") => Some("It leans toward the ring, and listens. The notes on the flat stone here may say to whom"),
+        None if !player.knows("hither/family") => Some("It leans toward the ring. It has family over there. A stone above the Tide Stairs knows which"),
+        None if away > REACH => Some("It leans toward the ring as far as it can. Take it right up to it"),
+        None => None,
+    }
+}
+
+/// What this player has changed here for good.
+pub fn marks(game: &Game, key: Key) -> Vec<Mark> {
+    let mut out = Vec::new();
+    let met = |player: &Player| player.knows(MET) || player.run.tally.contains_key(PAIR);
+    if game.player(key).map_or(false, met) {
+        // Neither has moved from the other's side since. Whoever stood beside
+        // somebody else's ending saw them settle, and finds them there too.
+        out.push(Mark { kind: "pair", which: 0, at: NEST, value: 1.0 });
+    }
+    out
+}
+
+/// Lookers wander while the suns are up. At night they stand still, and look.
+pub fn creature(which: usize, now: f64) -> Pt {
+    let roam = height(now).max(0.0);
+    let turn = TAU * turns(now) * 6.0;
+    let (x, z) = if which == 0 { (250.0, -42.0) } else { (352.0, -30.0) };
+    at(x + 18.0 * roam * turn.cos(), z + 12.0 * roam * turn.sin())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::game::worlds::yon;
+
+    #[test]
+    fn noon_on_one_is_midnight_on_the_other() {
+        for minute in 0..27 {
+            let now = 1.7e12 + f64::from(minute) * 60_000.0;
+            let (here, there) = (dials(now), yon::dials(now));
+            assert_eq!(here[0], -there[0]);
+            // They have the same two suns.
+            assert_eq!(here[1], there[1]);
+        }
+    }
+
+    #[test]
+    fn a_garden_breathes_all_night_and_once_by_day() {
+        for (world, dusk) in [(full as fn(usize, f64, f64) -> bool, 0.5), (yon::full, 0.0)] {
+            // Never quite on a breath, where before and after are the same.
+            let start = 1000.0 * YEAR + dusk * YEAR + 137.0;
+            let (mut used, mut night, mut day) = (start, 0, 0);
+            for second in 1..1620 {
+                let now = start + f64::from(second) * 1000.0;
+                if world(0, used, now) {
+                    used = now;
+                    if second < 810 { night += 1 } else { day += 1 }
+                }
+            }
+            // The first breath was at dusk, just before this began.
+            assert_eq!((night, day), (53, 0));
+            // Whoever comes by day finds the last one still there.
+            assert!(world(0, 0.0, start + 0.75 * YEAR));
+        }
+    }
+
+    #[test]
+    fn the_suns_meet_at_noon_on_both_worlds() {
+        for noon in [0.25, 0.75] {
+            assert!(gap(noon * YEAR).abs() < 1e-6);
+        }
+        assert!(height(0.25 * YEAR) > 0.99 && yon::dials(0.75 * YEAR)[0] > 0.99);
+    }
+}

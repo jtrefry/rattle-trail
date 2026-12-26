@@ -168,6 +168,10 @@ export function createMusic(context: () => AudioContext) {
     rattle(near: boolean) {
       if (volume && playing) dip(near ? .22 : .45, near ? 1.8 : 1.4);
     },
+    /** Something here is worth more than music, for this many seconds. It says so again while it lasts. */
+    hush(seconds: number) {
+      if (volume && playing) dip(0, seconds);
+    },
     /** A snake is close to a hiker. Drums join in, and leave when it has been quiet for a while. */
     async hunt() {
       if (!volume || !playing) return;

@@ -7,10 +7,11 @@ import * as THREE from "three";
 const clock = { value: 0 };
 export function animateFire(seconds: number) { clock.value = seconds; }
 
-export function makeFlame() {
+/** A torch cuts a flame off at its foot. One that burns in the open, with `open`, is round there. */
+export function makeFlame({open=false}={}) {
   const material = new THREE.ShaderMaterial({
     transparent:true, depthWrite:false, toneMapped:false,
-    uniforms:{time:clock},
+    uniforms:{time:clock,open:{value:open ? 1 : 0}},
     vertexShader:`
       varying vec2 p;
       void main(){
@@ -21,7 +22,7 @@ export function makeFlame() {
       }`,
     fragmentShader:`
       varying vec2 p;
-      uniform float time;
+      uniform float time,open;
       float hash(vec2 x){
         vec3 q=fract(x.xyx*vec3(.1031,.11369,.13787));
         q+=dot(q,q.yzx+19.19);
@@ -40,7 +41,7 @@ export function makeFlame() {
         float field=noise(flow)*.55+noise(flow*2.1)*.30+noise(flow*4.5)*.15;
         float x=q.x+(.04+.22*y)*(noise(vec2(time*3.-y*4.,1.2))-.5)*2.;
         x+=.16*(field-.5);
-        float base=smoothstep(-.055,.035,q.y);
+        float base=smoothstep(-.055,.035+.1*open,q.y-2.6*open*x*x);
         float heat=.92-y*1.31-abs(x)*2.95+(field-.48)*(.65+y*1.45);
         float edge=smoothstep(-.13,.09,heat)*base;
         vec3 color=mix(vec3(.93,.067,.003),vec3(1.,.46,.012),smoothstep(-.12,.22,heat));

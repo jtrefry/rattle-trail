@@ -1,0 +1,104 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+//! What going along with a creature does to the way home.
+//!
+//! The clock sends a creature on its way. So where it will be, and how much
+//! air somebody will have left by then, can be worked out before they go.
+//! Nobody is carried to where they could not walk home from. Whoever could not
+//! walk home before is taken only if the creature brings them so near that
+//! they can.
+//!
+//! Most creatures walk slower than a hiker, so they never do. A Drifter is
+//! fast, and behind it the tanks can wait.
+
+use super::health::Trouble;
+use super::land::HARSH;
+use super::rides::{Gift, Ride, DOWN};
+use super::state::Player;
+use super::trip::CHILLED;
+use super::worlds::{of, Air, Site};
+
+/// How far ahead to look, in seconds, so that nobody is let go too late.
+const SOON: i32 = 12;
+/// How much of a creature's way to look at for somebody who is short of air,
+/// in seconds, and in what steps.
+const LATER: i32 = 360;
+const STEP: i32 = 3;
+/// What somebody has to spare, at the least, when they are let go to walk
+/// home, in seconds of air.
+const KEEP: f64 = 12.0;
+
+/// What a creature would do for somebody's way home.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Way {
+    /// They can walk home, from here and from wherever it goes next.
+    Fine,
+    /// They cannot, but they could from where it will be in this many seconds.
+    Nearer(f64),
+    /// It takes them farther than their air will.
+    Farther,
+}
+
+impl Player {
+    /// Seconds of air to spare after the walk home, for whoever lets go of
+    /// this creature in so many seconds.
+    fn spare(&self, ride: &Ride, site: Site, now: f64, seconds: f64) -> f64 {
+        let then = now + seconds * 1000.0;
+        let Some(trip) = &self.trip else { return f64::INFINITY };
+        let place = self.along.as_ref().map_or(0, |along| along.place);
+        let at = ride.spot(site, place, then).0;
+        let left = trip.air - seconds * self.thirst(ride, site, then);
+        if left <= 0.0 {
+            return f64::NEG_INFINITY;
+        }
+        // Whoever hangs in the air has to come down first, and a few steps away.
+        let down = ride.hangs.map_or(1.0, |below| (site.high(ride.which, then) - below).max(0.0) * DOWN * HARSH + 5.0);
+        left - down - self.way_home(at)
+    }
+
+    /// Seconds of air that go by in one second beside this creature.
+    fn thirst(&self, ride: &Ride, site: Site, then: f64) -> f64 {
+        if ride.gives(Gift::Air) {
+            return 0.0;
+        }
+        let harsh = match self.kit().feels(site.air(site.creature(ride.which, then), Some(then))) {
+            Air::Cold => !ride.gives(Gift::Warmth),
+            Air::Hot => !ride.gives(Gift::Shade),
+            Air::Foul => true,
+            _ => false,
+        };
+        (if harsh { HARSH } else { 1.0 }) * if self.health.has(Trouble::Chill) { CHILLED } else { 1.0 }
+    }
+
+    /// Whether this creature goes their way.
+    pub fn way_with(&self, ride: &Ride, now: f64) -> Way {
+        let Some(site) = of(self.b.at).site().filter(|_| self.trip.is_some()) else { return Way::Fine };
+        let spare = |seconds: i32| self.spare(ride, site, now, f64::from(seconds));
+        if (0..=SOON / STEP).all(|k| spare(k.saturating_mul(STEP)) >= 0.0) {
+            return Way::Fine;
+        }
+        let best = self.nearest(ride, site, now);
+        if best.1 >= KEEP { Way::Nearer(best.0) } else { Way::Farther }
+    }
+
+    /// When this creature is as near to their home as it gets, in seconds,
+    /// and what air they can spare then.
+    fn nearest(&self, ride: &Ride, site: Site, now: f64) -> (f64, f64) {
+        let mut best = (0.0, f64::NEG_INFINITY);
+        for k in 0..=LATER / STEP {
+            let seconds = f64::from(k.saturating_mul(STEP));
+            let left = self.spare(ride, site, now, seconds);
+            // Half a second more is not worth a longer ride.
+            if left > best.1 + 0.5 {
+                best = (seconds, left);
+            }
+        }
+        best
+    }
+
+    /// Whether this is the place to let go, for somebody whom it brings home.
+    pub fn near_enough(&self, ride: &Ride, now: f64) -> bool {
+        of(self.b.at).site().map_or(true, |site| self.nearest(ride, site, now).0 <= 0.0)
+    }
+}

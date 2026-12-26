@@ -1,0 +1,683 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+//! The one next step on the first page of the journal, for a player at every
+//! stage. It never asks for what they cannot reach yet, and never names what
+//! they have not found.
+
+use super::book::{homes, set_is_open, steps_known, Being, Life, PATH};
+use super::directions::{nearest, place_called, trailhead, unfound, way, Spot};
+use super::goods::{find_by, sets, Find, Set};
+use super::guests::has_finished;
+use super::land::Kit;
+use super::legend::{how_to_bank, Profile};
+use super::moments::{At, Gives, Kind, Moment, When};
+use super::names::{on, on_first, within};
+use super::pack::{can_brew, grows, needed, tonic_by, Ingredient, Tonic, TONICS};
+use super::stove::could_brew;
+use super::telling::{could, hint, knows};
+use super::util::Pt;
+use super::worlds::{named, Ring, World, WORLDS};
+
+/// Who asks, and from where.
+#[derive(Clone, Copy)]
+pub struct Reader<'a> {
+    pub profile: &'a Profile,
+    /// Whether the rings are open on this server.
+    pub far: bool,
+    /// The world that they stand on.
+    pub here: &'static World,
+    pub snake: bool,
+    /// What a hiker on a far world still has to breathe.
+    pub air: Option<Breath>,
+}
+
+#[derive(Clone, Copy)]
+pub struct Breath {
+    pub at: Pt,
+    pub left: f64,
+    /// What the way home leaves of it.
+    pub spare: f64,
+    pub kit: Kit,
+}
+
+/// Whoever is sent to somebody who wanders needs this many seconds to find them.
+const A_WHILE: f64 = 60.0;
+
+impl Reader<'_> {
+    /// Whether they can go there, on the world where they stand, and still
+    /// come home.
+    fn reaches(&self, goal: At) -> bool {
+        let (Some(air), Some(site)) = (self.air, self.here.site()) else { return true };
+        match goal {
+            At::Here(spot) => site.land().there_and_home(air.at, spot, air.kit) < air.left,
+            At::With(_) | At::Any(_) => air.spare > A_WHILE,
+        }
+    }
+}
+
+/// Something to do, and enough to say it.
+#[derive(Clone, Copy)]
+pub enum Next {
+    /// What a snake does first.
+    Hunt,
+    Find,
+    Bank,
+    /// The first medicine, for whoever has enough for one.
+    Cook,
+    Cross,
+    Craft,
+    /// A place in the valley, by one that they know, until they know a few.
+    Look(Spot, Spot),
+    /// Through this ring, which stands in the first world, to the second.
+    Go(&'static World, &'static Ring, &'static World),
+    Gather(&'static Tonic, &'static Ingredient),
+    Brew(&'static Tonic),
+    Story(&'static World, &'static Moment),
+    /// Somebody to know better, or to meet at all.
+    Meet(&'static World, &'static Life, u32),
+    Place(&'static World, Spot, Spot),
+    Hint(&'static World, &'static Moment),
+    Collect(&'static Set, &'static Find),
+    /// Back to this camp, from here, before anything else.
+    Breathe(Pt, Pt),
+    /// Everything has been done. There is still somebody to show it to.
+    Finished,
+}
+
+/// This many places in the valley, and then the wider world.
+const PLACES: usize = 6;
+
+/// The one thing to do next.
+pub fn next(reader: &Reader) -> Next {
+    around(reader).unwrap_or_else(|| onward(reader))
+}
+
+/// What waits for somebody on a far world after that, at home or elsewhere.
+pub fn then(reader: &Reader) -> Option<String> {
+    around(reader)?;
+    let later = onward(reader);
+    let place = later.place(reader);
+    let before = match later {
+        Next::Craft | Next::Bank => "",
+        _ if place.id == reader.here.id => return None,
+        _ if place.far.is_none() => "When you are home again: ",
+        _ => "After that: ",
+    };
+    Some(before.to_owned() + &later.words(reader))
+}
+
+fn done(profile: &Profile, deed: &str) -> bool {
+    profile.tally.get(deed).copied().unwrap_or(0.0) >= 1.0
+}
+
+/// What there is to do on the far world where they stand, with the air that
+/// they have. The way there was long, so nobody is sent home before that.
+fn around(reader: &Reader) -> Option<Next> {
+    let far = reader.here.far?;
+    if !done(reader.profile, "find") {
+        return None;
+    }
+    if let Some(step) = at_hand(reader) {
+        return Some(step);
+    }
+    let air = reader.air.filter(|air| !reader.here.haven(air.at))?;
+    at_hand(&Reader { air: None, ..*reader }).map(|_| Next::Breathe(air.at, far.camp))
+}
+
+fn at_hand(reader: &Reader) -> Option<Next> {
+    let Reader { profile, far, here, snake, .. } = *reader;
+    let can = |moment: &Moment| reader.reaches(moment.at) && !(snake && asks_hands(moment));
+    let told = |step: &Next| !matches!(step, Next::Story(world, moment) if hint(world, moment, profile).is_none());
+    let leads = |step: &Next| matches!(step, Next::Go(from, ring, _) if from.id == here.id && !snake && reader.reaches(At::Here(ring.at)));
+    story(here, profile, can)
+        .filter(told)
+        .or_else(|| through(profile).filter(leads))
+        .or_else(|| gathered(here, profile, can))
+        .or_else(|| somebody(here, profile, can))
+        .or_else(|| unfound(here, profile, |spot| reader.reaches(At::Here(spot.at))).map(|(to, from)| Next::Place(here, to, from)))
+        .or_else(|| hinted(here, profile, can))
+        .or_else(|| collection(profile, far, |set| homes(set).any(|world| world.id == here.id) && reader.reaches(At::Any("glint"))))
+}
+
+/// Whatever comes next in the whole of the journal, wherever that is.
+fn onward(reader: &Reader) -> Next {
+    let Reader { profile, far, here, snake, .. } = *reader;
+    let done = |deed: &str| done(profile, deed);
+    // There is nothing to hunt on the far worlds, except hikers.
+    if snake && here.far.is_none() && !done("prey") {
+        return Next::Hunt;
+    }
+    if !done("find") {
+        return Next::Find;
+    }
+    if !done("bank") {
+        return Next::Bank;
+    }
+    if !snake && could_brew(profile) {
+        return Next::Cook;
+    }
+    // Only a hiker is let out at a gate.
+    if !snake && !done("cross") {
+        return Next::Cross;
+    }
+    if profile.points_left() >= 1.0 {
+        return Next::Craft;
+    }
+    if let Some((to, from)) = named("valley").filter(|_| profile.places.len() < PLACES).and_then(|valley| {
+        // The ways in and out are found by everybody, sooner or later.
+        unfound(valley, profile, |spot| !trailhead(spot.id) && !spot.id.ends_with("gate"))
+    }) {
+        return Next::Look(to, from);
+    }
+    let worlds = || PATH.iter().filter_map(|id| named(id)).filter(|world| world.far.is_none() || (far && been(world, profile)));
+    // They have just come somewhere, so look around before going on.
+    let mut newest = None;
+    for world in worlds() {
+        newest = Some(world);
+    }
+    let fresh = newest.filter(|world: &&World| {
+        !world.moments.iter().any(|moment| matches!(moment.kind, Kind::Story) && knows(world, moment, profile))
+    });
+    // Whoever is a snake meets whom a snake can meet, before anybody asks for hands.
+    let first = if snake { worlds().find_map(|world| somebody(world, profile, |step| !asks_hands(step))) } else { fresh.and_then(|world| story(world, profile, |_| true)) };
+    let onward = |last: bool| if far { through(profile).or_else(|| brew(profile, last)) } else { None };
+    first
+        .or_else(|| onward(false))
+        .or_else(|| worlds().find_map(|world| story(world, profile, |_| true)))
+        // The last door is for whoever has heard all there is to hear.
+        .or_else(|| onward(true))
+        .or_else(|| worlds().find_map(|world| somebody(world, profile, |_| true)))
+        .or_else(|| worlds().find_map(|world| unfound(world, profile, |_| true).map(|(to, from)| Next::Place(world, to, from))))
+        .or_else(|| worlds().find_map(|world| hinted(world, profile, |_| true)))
+        .or_else(|| collection(profile, far, |_| true))
+        .unwrap_or(Next::Finished)
+}
+
+/// What to say below the next step, to somebody who has been to the end and
+/// has not taken a new hiker anywhere yet. Nothing else says that they can.
+pub fn also(profile: &Profile, far: bool) -> &'static str {
+    let guided = profile.tally.get("guide").copied().unwrap_or(0.0) >= 1.0;
+    if far && !guided && has_finished(|name| profile.known.iter().any(|known| known == name)) {
+        "You have been to the end, so you can be a guide now. Stand at the ring in the valley with somebody new, and they can tie on to you."
+    } else {
+        ""
+    }
+}
+
+/// Whether a player has come here through a ring they can use again.
+fn been(world: &World, profile: &Profile) -> bool {
+    world.far.is_none() || profile.visits.contains_key(world.id)
+}
+
+/// Something is brewed, and nobody has gone through with it.
+fn through(profile: &Profile) -> Option<Next> {
+    let brewed = |tonic: &str| profile.tonics.iter().any(|id| id == tonic);
+    let go = |to: &'static World| {
+        let ring = |from: &'static World| {
+            let opens = |ring: &&Ring| ring.doors.iter().any(|door| door.to == to.id && !door.shortcut && brewed(door.tonic));
+            from.rings.iter().find(opens).map(|ring| Next::Go(from, ring, to))
+        };
+        WORLDS.iter().copied().filter(|world| been(world, profile)).find_map(ring)
+    };
+    PATH.iter().filter_map(|id| named(id)).filter(|world| !been(world, profile)).find_map(go)
+}
+
+/// The next tonic, or what it lacks. With `last`, that may be the last one.
+fn brew(profile: &Profile, last: bool) -> Option<Next> {
+    let brewed = |tonic: &str| profile.tonics.iter().any(|id| id == tonic);
+    let mut left = TONICS.iter().filter(|tonic| !brewed(tonic.id) && (last || tonic.world != "hall"));
+    left.find(|tonic| can_brew(tonic, profile)).map(|tonic| needed(tonic, profile).next().map_or(Next::Brew(tonic), |thing| Next::Gather(tonic, thing)))
+}
+
+/// Something for a tonic that grows here, and that they could brew.
+fn gathered(here: &'static World, profile: &Profile, can: impl Fn(&Moment) -> bool) -> Option<Next> {
+    let brewed = |tonic: &str| profile.tonics.iter().any(|id| id == tonic);
+    let given = |thing: &Ingredient| here.moments.iter().any(|moment| matches!(moment.gives, Gives::Ingredient(id) if id == thing.id) && can(moment));
+    let mut left = TONICS.iter().filter(|tonic| !brewed(tonic.id) && can_brew(tonic, profile));
+    left.find_map(|tonic| needed(tonic, profile).find(|thing| given(thing)).map(|thing| Next::Gather(tonic, thing)))
+}
+
+/// The next piece of a world's story that they may hear of, and `can` do.
+fn story(world: &'static World, profile: &Profile, can: impl Fn(&Moment) -> bool) -> Option<Next> {
+    let left = |moment: &&'static Moment| can(moment) && !knows(world, moment, profile) && match moment.kind {
+        Kind::Story => true,
+        Kind::Ending => hint(world, moment, profile).is_some(),
+        _ => false,
+    };
+    // One with a hint is more use than one without, even if there is
+    // something else to find on the way to it.
+    let mut all = world.moments.iter();
+    let told = all.clone().filter(left).find(|moment| hint(world, moment, profile).is_some());
+    told.or_else(|| all.find(left)).map(|moment| Next::Story(world, moment))
+}
+
+/// Whoever they have begun to know, and then whoever they have not met.
+fn somebody(world: &'static World, profile: &Profile, can: impl Fn(&Moment) -> bool) -> Option<Next> {
+    let lives: &'static [Life] = world.pages.map_or(&[], |pages| pages.lives);
+    let left = |life: &'static Life| {
+        let step = steps_known(world, life, profile).saturating_add(1);
+        let there = world.has(life.model) && world.step_of(life, step).map_or(false, |step| can(step));
+        there.then_some((life, step))
+    };
+    let begun = lives.iter().filter_map(left).find(|(_, step)| *step > 1);
+    begun.or_else(|| lives.iter().filter_map(left).next()).map(|(life, step)| Next::Meet(world, life, step))
+}
+
+/// Whether only a hiker can do it.
+fn asks_hands(moment: &Moment) -> bool {
+    moment.when.iter().any(|when| matches!(when, When::Hiker | When::Lit | When::Packed(_) | When::Owns(_) | When::Holding(_) | When::TipsHat))
+}
+
+/// A secret that somebody has left a hint of.
+fn hinted(world: &'static World, profile: &Profile, can: impl Fn(&Moment) -> bool) -> Option<Next> {
+    let left = |moment: &&'static Moment| {
+        matches!(moment.kind, Kind::Secret | Kind::Trace)
+            && hint(world, moment, profile).is_some()
+            && !knows(world, moment, profile)
+            && could(world, moment, profile)
+            && can(moment)
+    };
+    world.moments.iter().find(left).map(|moment| Next::Hint(world, moment))
+}
+
+fn collection(profile: &Profile, far: bool, wanted: impl Fn(&Set) -> bool) -> Option<Next> {
+    sets().filter(|set| set_is_open(set, profile, far) && wanted(set)).find_map(|set| {
+        let missing = set.finds.iter().find(|find| !profile.finds.contains_key(find.id))?;
+        Some(Next::Collect(set, missing))
+    })
+}
+
+impl Next {
+    /// The world where it is to be done.
+    fn place(self, reader: &Reader) -> &'static World {
+        let home = named("valley").unwrap_or(reader.here);
+        match self {
+            // There is something to pick up everywhere, and a way to keep it.
+            Next::Find | Next::Bank | Next::Craft | Next::Breathe(..) | Next::Finished => reader.here,
+            Next::Hunt | Next::Cook | Next::Cross | Next::Look(..) | Next::Brew(_) => home,
+            Next::Collect(set, _) if homes(set).any(|world| world.id == reader.here.id) => reader.here,
+            Next::Collect(set, _) => homes(set).find(|world| been(world, reader.profile)).unwrap_or(home),
+            Next::Gather(_, thing) => grows(thing).unwrap_or(home),
+            Next::Go(world, _, _) | Next::Story(world, _) | Next::Hint(world, _) | Next::Meet(world, _, _) | Next::Place(world, _, _) => world,
+        }
+    }
+
+    fn asks_hands(self) -> bool {
+        match self {
+            Next::Cook | Next::Cross | Next::Go(..) | Next::Brew(_) => true,
+            // A drop from a snake comes by way of the staff.
+            Next::Gather(_, thing) => thing.id.ends_with("venom") || grows(thing).map_or(false, |world| {
+                world.moments.iter().any(|moment| matches!(moment.gives, Gives::Ingredient(id) if id == thing.id) && asks_hands(moment))
+            }),
+            Next::Story(_, moment) | Next::Hint(_, moment) => asks_hands(moment),
+            Next::Meet(world, life, step) => world.step_of(life, step).map_or(false, asks_hands),
+            _ => false,
+        }
+    }
+
+    /// In plain words, for somebody who can start on it from where they are.
+    pub fn text(self, reader: &Reader) -> String {
+        let mut before = String::new();
+        if self.place(reader).far.is_none() && reader.here.far.is_some() {
+            before.push_str("First go home, through the ring. ");
+        }
+        if reader.snake && self.asks_hands() {
+            before.push_str("Become a hiker for this one: it needs hands. ");
+        }
+        before + &self.words(reader)
+    }
+
+    fn words(self, reader: &Reader) -> String {
+        let Reader { profile, here, snake, .. } = *reader;
+        // A hint is written to be read on its own world's page.
+        let there = |world: &World, hint: &str| {
+            if world.far.is_none() || world.id == here.id || hint.contains(world.name.trim_start_matches("The ")) {
+                return hint.to_owned();
+            }
+            format!("{}: {hint}", on_first(world))
+        };
+        let lies = |to: &Spot, from: &Spot| format!("{} {}", way(from.at, to.at), place_called(from.name));
+        match self {
+            Next::Hunt => "You are a rattlesnake now, and it is nearly dinner time. Go slowly toward whatever is rustling, and strike when it is close.".to_owned(),
+            Next::Find if here.far.is_some() => "Walk about, and look for a glint near the ground. There is one farther along every trail.".to_owned(),
+            Next::Find => "Follow a trail, and look for a glint at the foot of a pine.".to_owned(),
+            Next::Bank => {
+                let cabins = if here.far.is_some() || snake { "" } else { " The West Bank cabin is on the trail, just before the river. The other is just across it." };
+                format!("What you find is yours for good once it is safe. {}.{cabins}", how_to_bank(!snake, here))
+            }
+            Next::Cook => "Two of the finds that you have banked make a medicine. Stand beside the hot stove in a cabin, and choose which. There is a cabin on each side of the river.".to_owned(),
+            Next::Cross => "Cross the valley. Keep going east, over the river, until you come to a gold gate.".to_owned(),
+            Next::Craft => "You have learned something, and may choose what. It is in the journal, under Camp, on the page called Crafts.".to_owned(),
+            Next::Look(to, from) => format!("You have not been to {} yet. It is {}.", place_called(to.name), lies(&to, &from)),
+            Next::Go(from, ring, to) => {
+                let sees = if to.id == "hall" { "Nobody will say where it goes.".to_owned() } else { format!("It opens on {}.", within(to.name)) };
+                let by = nearest(from, profile, ring.at).map_or(String::new(), |spot| format!(", {}", lies(&Spot { at: ring.at, ..spot }, &spot)));
+                let door = ring.doors.iter().find(|door| door.to == to.id);
+                format!("Take the {} to the ring {}{by}. {sees}", door.and_then(|door| tonic_by(door.tonic)).map_or("vial", called), on(from))
+            }
+            Next::Gather(tonic, thing) => {
+                // Where it comes from, unless it says so, or it could be nowhere else.
+                let from = within(self.place(reader).name);
+                let told = thing.name.contains(&from) || thing.hint.contains(&from) || !tonic.needs.iter().any(|thing| grows(thing).map_or(false, |world| world.far.is_some()));
+                let name = if thing.name.starts_with(&from) { thing.name.to_owned() } else { lowered(thing.name) };
+                format!("For the {}: {name}{}. {}", called(tonic), if told { String::new() } else { format!(", from {from}") }, thing.hint)
+            }
+            Next::Brew(tonic) => format!("Everything for the {} is waiting. Stir the pot on a cabin stove: there is one on each side of the river.", called(tonic)),
+            Next::Story(world, moment) | Next::Hint(world, moment) => match hint(world, moment, profile) {
+                Some(hint) => there(world, hint) + &from_camp(world, moment, reader).unwrap_or_default(),
+                None => there(world, &format!("You still do not know. {}", world.pages.map_or("What happened here?", |pages| pages.story.1))),
+            },
+            Next::Meet(world, life, step) => match world.step_of(life, step) {
+                Some(moment) if step == 2 => format!("{}: seen, and not watched yet. {}", life.name, moment.hint),
+                Some(moment) if step > 2 => format!("{}: watched, and not understood yet. {}", life.name, moment.hint),
+                _ => match life.kind {
+                    Being::Snake => format!("There is a rattlesnake {} that you have not met. You will hear it before you see it.", on(world)),
+                    Being::Plant => format!("Something grows {} that you have not looked at yet. Stop beside whatever is new to you.", on(world)),
+                    Being::Creature => format!("Somebody lives {} whom you have not met. Leave the trail for a while, and go slowly.", on(world)),
+                },
+            },
+            Next::Place(world, to, from) if world.far.is_none() => format!("There is a corner of the valley that you do not know: {}. It is {}.", place_called(to.name), lies(&to, &from)),
+            Next::Place(world, to, from) => format!("There is a place {} where you have not stood. It is {}.", on(world), lies(&to, &from)),
+            Next::Collect(set, find) => {
+                let missing = set.finds.iter().filter(|find| !profile.finds.contains_key(find.id)).count();
+                let from: Vec<String> = homes(set).filter(|world| been(world, profile)).map(on).collect();
+                if from.is_empty() {
+                    format!("{}: {missing} still to find. {}.", set.name, find.place.hint())
+                } else {
+                    format!("{}: {missing} still to find, {}.", set.name, from.join(" and "))
+                }
+            }
+            Next::Breathe(from, camp) => format!("There is not enough air left for anything far away. Go back to the camp, {} here. Your tanks fill up there by themselves.", way(from, camp)),
+            Next::Finished => "There is nothing left to find, and nobody left to meet. So bring somebody new. They will not believe a word of it.".to_owned(),
+        }
+    }
+
+    /// The page of the journal that says more, as `section/leaf`, or `map`
+    /// for the map of where they stand.
+    pub fn page(self) -> String {
+        match self {
+            Next::Hunt | Next::Find | Next::Finished => String::new(),
+            Next::Bank | Next::Cross | Next::Look(..) | Next::Breathe(..) => "map".to_owned(),
+            Next::Cook => "vials/antivenom".to_owned(),
+            Next::Craft => "camp/crafts".to_owned(),
+            Next::Go(_, _, to) => if to.id == "hall" { "vials/last".to_owned() } else { format!("stars/{}", to.id) },
+            Next::Gather(tonic, _) | Next::Brew(tonic) => format!("vials/{}", tonic.id),
+            Next::Story(world, _) => format!("stories/{}", world.id),
+            Next::Hint(world, _) | Next::Place(world, _, _) => format!("worlds/{}", world.id),
+            Next::Meet(world, life, step) => if step > 1 { format!("life/{}-{}", world.id, life.id) } else { format!("life/{}-unmet", world.id) },
+            Next::Collect(set, _) => format!("finds/{}", set.id),
+        }
+    }
+}
+
+/// Which way it is to a piece of a story, for somebody who is in that world
+/// now. A secret has to be found without that.
+fn from_camp(world: &World, moment: &Moment, reader: &Reader) -> Option<String> {
+    let At::Here(spot) = moment.at else { return None };
+    let camp = world.far.filter(|_| world.id == reader.here.id && matches!(moment.kind, Kind::Story) && !moment.hint.contains("amp"))?.camp;
+    Some(format!(" It is {} camp.", way(camp, spot)))
+}
+
+fn called(tonic: &Tonic) -> &'static str {
+    tonic.name.trim_start_matches("The ")
+}
+
+/// A name after a colon: "a humming crystal".
+fn lowered(name: &str) -> String {
+    let mut letters = name.chars();
+    letters.next().map_or(String::new(), |first| first.to_lowercase().collect::<String>() + letters.as_str())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn whoever_has_been_to_the_end_hears_that_they_can_guide_until_they_have() {
+        let mut profile = Game::new(true, 1.8e12, Rng::replay(5), Store::memory()).profile("aa");
+        assert_eq!(also(&profile, true), "");
+        profile.known.push("hall/slot".to_owned());
+        assert!(also(&profile, true).contains("you can be a guide") && also(&profile, false).is_empty());
+        profile.tally.insert("guide".to_owned(), 1.0);
+        assert_eq!(also(&profile, true), "");
+    }
+    use crate::game::book::open_to;
+    use crate::game::state::Game;
+    use crate::game::store::Store;
+    use crate::game::book::place_name;
+    use crate::game::util::Rng;
+
+    fn at<'a>(profile: &'a Profile, here: &str, far: bool, snake: bool) -> Reader<'a> {
+        Reader { profile, far, here: named(here).unwrap(), snake, air: None }
+    }
+
+    /// This moment, and whatever has to come before it.
+    fn live_through(profile: &mut Profile, world: &'static World, moment: &'static Moment) {
+        if knows(world, moment, profile) {
+            return;
+        }
+        for when in moment.when {
+            if let When::After(id) | When::During(id) = when {
+                live_through(profile, world, world.every().find(|other| other.id == *id).unwrap());
+            }
+        }
+        profile.known.push(moment.name_in(world));
+    }
+
+    /// Do what it says, as a player would, and nothing else.
+    fn follow(profile: &mut Profile, step: Next) {
+        let deed = |profile: &mut Profile, name: &str| {
+            *profile.tally.or_insert(name.to_owned(), 0.0) += 1.0;
+        };
+        match step {
+            Next::Hunt => deed(profile, "prey"),
+            Next::Find => deed(profile, "find"),
+            Next::Bank => deed(profile, "bank"),
+            Next::Cook => deed(profile, "brew"),
+            Next::Cross => deed(profile, "cross"),
+            Next::Craft => {
+                let open = crate::game::goods::PERKS.iter().find(|perk| profile.perk(perk.id) < 3.0).unwrap();
+                *profile.perks.or_insert(open.id.to_owned(), 0.0) += 1.0;
+            }
+            Next::Look(to, _) => profile.places.push(to.id.to_owned()),
+            Next::Place(world, to, _) => {
+                assert!(!profile.found_place(world, to.id));
+                if world.far.is_none() { profile.places.push(to.id.to_owned()) } else { profile.known.push(place_name(world, to.id)) }
+            }
+            Next::Go(from, ring, to) => {
+                assert!(been(from, profile), "{} is not reached yet", from.id);
+                let door = ring.doors.iter().find(|door| door.to == to.id && !door.shortcut).unwrap();
+                assert!(profile.tonics.iter().any(|id| id == door.tonic));
+                profile.visits.insert(to.id.to_owned(), 1.0);
+            }
+            Next::Gather(_, thing) => profile.steeped.push(thing.id.to_owned()),
+            Next::Brew(tonic) => {
+                assert!(tonic.needs.iter().all(|thing| profile.steeped.iter().any(|id| id == thing.id) || profile.finds.contains_key(thing.find)));
+                profile.tonics.push(tonic.id.to_owned());
+            }
+            Next::Story(world, moment) => {
+                assert!(been(world, profile), "{}/{} comes too early", world.id, moment.id);
+                live_through(profile, world, moment);
+            }
+            Next::Hint(world, moment) => {
+                assert!(been(world, profile) && could(world, moment, profile), "{}/{} comes too early", world.id, moment.id);
+                profile.known.push(moment.name_in(world));
+            }
+            Next::Meet(world, life, step) => {
+                assert!(been(world, profile) && world.has(life.model), "nobody can meet {}/{}", world.id, life.id);
+                profile.known.push(world.step_of(life, step).unwrap().name_in(world));
+            }
+            Next::Collect(set, missing) => {
+                assert!(set.finds.iter().any(|find| find.id == missing.id));
+                profile.finds.insert(missing.id.to_owned(), 1.0);
+            }
+            Next::Breathe(..) | Next::Finished => {}
+        }
+    }
+
+    /// Everything a player is told, who does as they are told.
+    fn walk(far: bool, snake: bool) -> (Vec<String>, Profile) {
+        let mut game = Game::new(false, 1.8e12, Rng::replay(5), Store::memory());
+        let mut profile = game.profile("aa");
+        // Two ranks to spend, so that craft is on the way as well.
+        profile.xp = 400.0;
+        let mut told = Vec::new();
+        loop {
+            let reader = at(&profile, "valley", far, snake);
+            let step = next(&reader);
+            let text = step.text(&reader);
+            assert!(!text.is_empty() && text.len() < 320, "{text}");
+            assert!(!text.contains([',', '.']) || !text.contains(" ,") && !text.contains(".."), "{text}");
+            for world in WORLDS.iter().filter(|world| world.far.is_some() && !open_to(world, &profile)) {
+                assert!(!text.contains(world.name) && !step.page().contains(world.id), "{} is named too early: {text}", world.name);
+            }
+            told.push(text);
+            if matches!(step, Next::Finished) {
+                return (told, profile);
+            }
+            assert!(told.len() < 1000, "it goes round and round: {:?}", &told[990..]);
+            follow(&mut profile, step);
+        }
+    }
+
+    #[test]
+    fn there_is_always_one_next_step_from_new_to_finished() {
+        let (told, profile) = walk(true, false);
+        // Nobody is sent to do the same thing twice running.
+        for pair in told.windows(2) {
+            assert!(pair[0] != pair[1] || ["Somebody lives", "Something grows", "There is a", "You have learned"].iter().any(|many| pair[0].starts_with(many)), "{} comes twice", pair[0]);
+        }
+        // They have been everywhere, and know the end of every story.
+        for world in PATH.iter().filter_map(|id| named(id)) {
+            assert!(been(world, &profile), "nobody was sent to {}", world.id);
+            for moment in world.moments.iter().filter(|moment| matches!(moment.kind, Kind::Story | Kind::Ending)) {
+                assert!(knows(world, moment, &profile), "{}/{} was left out", world.id, moment.id);
+            }
+        }
+        assert_eq!(profile.tonics.len(), TONICS.len());
+    }
+
+    /// A server without rings has an end as well, and never speaks of them.
+    #[test]
+    fn without_the_far_worlds_there_is_an_end_too() {
+        let (told, _) = walk(false, false);
+        assert!(!told.iter().any(|text| text.contains("Tonic") || text.contains(" ring ")), "{told:?}");
+    }
+
+    /// A snake is told what a snake can do, for as long as there is any.
+    #[test]
+    fn a_snake_has_steps_of_its_own() {
+        let (told, _) = walk(true, true);
+        let hands = told.iter().position(|text| text.contains("needs hands")).unwrap();
+        assert!(hands >= 15, "only {hands} steps before it has to stand up: {told:?}");
+        assert!(told[0].starts_with("You are a rattlesnake"), "{}", told[0]);
+        assert!(told[2].contains("into a log"), "{}", told[2]);
+    }
+
+    /// Nobody is told of a cabin or a gate that is not where they stand.
+    #[test]
+    fn whoever_is_away_is_told_the_way_home_first() {
+        let mut game = Game::new(false, 1.8e12, Rng::replay(5), Store::memory());
+        let mut profile = game.profile("aa");
+        for world in WORLDS.iter().filter(|world| world.far.is_some()) {
+            profile.tally.clear();
+            profile.tally.insert("brew".to_owned(), 1.0);
+            let told = |profile: &Profile| {
+                let reader = at(profile, world.id, true, false);
+                next(&reader).text(&reader)
+            };
+            assert!(told(&profile).starts_with("Walk about"), "{}", told(&profile));
+            profile.tally.insert("find".to_owned(), 1.0);
+            profile.visits.insert(world.id.to_owned(), 1.0);
+            let after = |profile: &Profile| then(&at(profile, world.id, true, false)).unwrap();
+            let bank = after(&profile);
+            assert!(bank.contains("through the ring") && !bank.contains("cabin") && !bank.contains("gate"), "{bank}");
+            profile.tally.insert("bank".to_owned(), 1.0);
+            assert!(after(&profile).starts_with("When you are home again: Cross the valley"), "{}", after(&profile));
+            // There is something to do here first, and it is done here.
+            let mut steps = 0;
+            loop {
+                let reader = at(&profile, world.id, true, false);
+                let step = next(&reader);
+                if step.place(&reader).id != world.id {
+                    break;
+                }
+                assert!(!step.text(&reader).contains("go home"), "{}", step.text(&reader));
+                follow(&mut profile, step);
+                steps += 1;
+                assert!(steps < 200, "{} never ends", world.id);
+            }
+            assert!(steps >= 8 || !world.open || world.id == "hall", "{}: only {steps} steps", world.id);
+            assert!(told(&profile).starts_with("First go home, through the ring. Cross the valley"), "{}", told(&profile));
+            assert!(then(&at(&profile, world.id, true, false)).is_none());
+            // What they found here can go into a pot, and that is at home too.
+            profile.tally.insert("brew".to_owned(), 0.0);
+            assert!(!could_brew(&profile) || told(&profile).starts_with("First go home, through the ring. Two of the finds"), "{}", told(&profile));
+        }
+    }
+
+    /// Nobody is sent farther than their air. First they go back for more.
+    #[test]
+    fn whoever_is_short_of_air_is_sent_to_the_camp() {
+        let mut game = Game::new(false, 1.8e12, Rng::replay(5), Store::memory());
+        let mut profile = game.profile("aa");
+        profile.tally.insert("find".to_owned(), 1.0);
+        for world in WORLDS.iter().filter(|world| world.far.map_or(false, |far| far.breathes) && world.site().is_some()) {
+            profile.visits.insert(world.id.to_owned(), 1.0);
+            let camp = world.far.unwrap().camp;
+            let kit = Kit { canteen: false, coat: false };
+            let told = |at_: Pt, left: f64| {
+                let reader = Reader { air: Some(Breath { at: at_, left, spare: left - 20.0, kit }), ..at(&profile, world.id, true, false) };
+                next(&reader).text(&reader)
+            };
+            let away = Pt { x: camp.x, z: camp.z + 60.0 };
+            assert!(told(away, 25.0).starts_with("There is not enough air left"), "{}: {}", world.id, told(away, 25.0));
+            assert!(told(away, 25.0).contains("north of here"), "{}", told(away, 25.0));
+            // At the camp there is always enough.
+            assert!(!told(camp, 300.0).contains("not enough air"), "{}: {}", world.id, told(camp, 300.0));
+        }
+    }
+
+    /// A place has a name, and a way to it from somewhere they know.
+    #[test]
+    fn a_place_comes_with_the_way_to_it() {
+        let mut game = Game::new(false, 1.8e12, Rng::replay(5), Store::memory());
+        let mut profile = game.profile("aa");
+        for deed in ["find", "bank", "cross"] {
+            profile.tally.insert(deed.to_owned(), 1.0);
+        }
+        let told = |profile: &Profile| {
+            let reader = at(profile, "valley", true, false);
+            next(&reader).text(&reader)
+        };
+        assert_eq!(told(&profile), "You have not been to Three Forks yet. It is about 40 meters east of the Cedar Run trailhead.");
+        profile.places.push("three-forks".to_owned());
+        profile.places.push("west-cabin".to_owned());
+        assert_eq!(told(&profile), "You have not been to Echo cave yet. It is about 10 meters southwest of the West Bank cabin.");
+    }
+
+    /// Players do things in their own order. Whatever they have done, there
+    /// is a step, and it is one that they can take.
+    #[test]
+    fn any_order_leads_somewhere() {
+        for seed in 1..60 {
+            let mut luck = Rng::replay(seed);
+            let mut game = Game::new(false, 1.8e12, Rng::replay(5), Store::memory());
+            let mut profile = game.profile("aa");
+            for _ in 0..120 {
+                let step = next(&at(&profile, "valley", true, false));
+                follow(&mut profile, step);
+                // And now and then something that nobody asked for.
+                let world = WORLDS[luck.draw(WORLDS.len() as u32) as usize];
+                let all: Vec<&'static Moment> = world.every().collect();
+                if been(world, &profile) && !all.is_empty() {
+                    let moment = all[luck.draw(all.len() as u32) as usize];
+                    if could(world, moment, &profile) && !knows(world, moment, &profile) {
+                        profile.known.push(moment.name_in(world));
+                    }
+                }
+            }
+        }
+    }
+}

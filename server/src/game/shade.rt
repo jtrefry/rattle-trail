@@ -1,0 +1,105 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+//! The shade of a snake from the valley on another world.
+//!
+//! A visitor keeps its own body everywhere. Only its shade changes: real
+//! rattlesnakes turn paler in heat and darker in cold, over an hour or so. The
+//! page moves every color by this one number, so that no marking is ever
+//! covered.
+
+use super::state::Game;
+use super::util::{clamp, Pt};
+use super::worlds::{of, Air};
+
+/// Seconds from a snake's own color to as pale or as dark as it ever goes.
+const TURNING: f64 = 100.0;
+
+/// The shade that a place asks for: 1 is the palest, -1 the darkest, and 0 is
+/// a snake's own color.
+fn asked_by(at: Pt, now: f64) -> f64 {
+    match of(at).site().map(|site| site.air(at, Some(now))) {
+        Some(Air::Hot) => 1.0,
+        Some(Air::Cold) => -1.0,
+        _ => 0.0,
+    }
+}
+
+/// `shade`, after this many seconds in a place that asks for `wanted`.
+pub fn turned(shade: f64, wanted: f64, seconds: f64) -> f64 {
+    let most = (seconds / TURNING).max(0.0);
+    shade + clamp(wanted - shade, -most, most)
+}
+
+impl Game {
+    /// Every snake that somebody plays turns a little, every few seconds.
+    pub fn turn_shades(&mut self) {
+        let now = self.now;
+        let mut full = Vec::new();
+        for player in self.players.iter_mut().filter(|player| !player.hiker()) {
+            let diary = &mut player.diary;
+            let seconds = (now - diary.turned_at) / 1000.0;
+            diary.shade = turned(diary.shade, asked_by(player.b.at, now), seconds);
+            diary.turned_at = now;
+            if diary.shade.abs() >= 0.9 {
+                full.push((player.key, if diary.shade > 0.0 { "pale" } else { "dark" }));
+            }
+        }
+        for (key, cause) in full {
+            self.margin(key, cause);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::game::store::Store;
+    use crate::game::trail::Known;
+    use crate::game::util::{pt, Rng};
+    use crate::game::worlds::named;
+
+    /// A snake that somebody plays, at a place on Vesper.
+    fn visitor(east: f64) -> Game {
+        let mut game = Game::new(true, 1.8e12, Rng::replay(5), Store::memory());
+        game.legends = true;
+        game.rings_open = true;
+        let data = json::from_str("{\"role\":\"snake\",\"start\":1,\"snakeId\":\"local\"}").unwrap();
+        game.join(1, "aa", &data, Known::default());
+        let camp = named("vesper").unwrap().far.unwrap().camp;
+        game.player_mut(1).unwrap().b.at = pt(camp.x + east, camp.z);
+        game
+    }
+
+    fn after(game: &mut Game, seconds: u32) -> f64 {
+        for _ in 0..seconds / 5 {
+            game.now += 5000.0;
+            game.turn_shades();
+        }
+        game.player(1).unwrap().diary.shade
+    }
+
+    #[test]
+    fn a_visitor_pales_in_the_heat_and_darkens_in_the_cold_and_slowly() {
+        for (east, way) in [(-500.0, 1.0), (500.0, -1.0)] {
+            let mut game = visitor(east);
+            let first = after(&mut game, 5) * way;
+            assert!(first > 0.0 && first < 0.1, "{first}");
+            assert!((after(&mut game, 45) * way - 0.5).abs() < 0.01);
+            assert_eq!(after(&mut game, 200), way);
+            // Its own color comes back where it is mild.
+            game.player_mut(1).unwrap().b.at = pt(0.0, 40.0);
+            assert_eq!(after(&mut game, 105), 0.0);
+        }
+    }
+
+    #[test]
+    fn everybody_who_sees_a_visitor_sees_its_shade() {
+        let mut game = visitor(-500.0);
+        after(&mut game, 50);
+        game.outbox.clear();
+        game.send_view(1);
+        let seen = game.outbox.iter().any(|effect| format!("{effect:?}").contains("\\\"shade\\\":0.5"));
+        assert!(seen);
+    }
+}

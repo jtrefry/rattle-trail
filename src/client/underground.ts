@@ -8,6 +8,7 @@ import { CELL, tunnelOpen, cavePoint, mineFloor } from "../mines.ts";
 import { makeFlame } from "./flame.ts";
 import { mulberry32 } from "./maps.ts";
 import type { WorldMaps } from "./maps.ts";
+import { stillWater } from "./worlds/valley/stillwater.ts";
 import type { Lamp } from "./high-country.ts";
 import type { Cell, Mine } from "../mines.ts";
 
@@ -81,6 +82,7 @@ export function buildMine(mine: Mine,maps: WorldMaps,makeVein: (maps: WorldMaps,
   const group = new THREE.Group();
   group.userData.cameraBlock = true;
   const rng = mulberry32(-mine.origin);
+  const flows: { value: number }[] = [], calm = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
   const pale = mine.origin < -600;
   const stone = new THREE.MeshStandardMaterial({map:maps.rock.map,bumpMap:maps.rock.map,
     bumpScale:0.18,roughness:0.92,color:pale ? 0xadc1ca : 0xbca391,side:THREE.DoubleSide});
@@ -244,11 +246,10 @@ export function buildMine(mine: Mine,maps: WorldMaps,makeVein: (maps: WorldMaps,
       }
     }
     if (symbol === "P") {
-      const pool = new THREE.Mesh(new THREE.CircleGeometry(6,48),
-        new THREE.MeshPhysicalMaterial({color:0x125365,metalness:0.44,roughness:0.14,clearcoat:1}));
-      pool.rotation.x = -Math.PI/2;
-      pool.position.set(cell.point.x,0.18,cell.point.z);
-      group.add(pool);
+      const {water,flow} = stillWater(6,maps.rock.map!);
+      water.position.set(cell.point.x,0.18,cell.point.z);
+      group.add(water);
+      flows.push(flow);
     }
     if (symbol === "P" || symbol === "C") {
       for (let n=0;n<68;n++) {
@@ -360,5 +361,8 @@ export function buildMine(mine: Mine,maps: WorldMaps,makeVein: (maps: WorldMaps,
     mouths.push({id:f.id,stones});
     group.add(mouth);
   }
-  return {group,lamps,lamp,deposits,mouths,animate:high.animate};
+  return {group,lamps,lamp,deposits,mouths,animate(time: number) {
+    high.animate(time);
+    for (const flow of flows) flow.value=calm ? 0 : time;
+  }};
 }

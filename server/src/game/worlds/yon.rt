@@ -1,0 +1,351 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+//! Yon, which hangs in Hither's sky, as Hither hangs in Yon's. It is high,
+//! dry, and gold, and it is the same day there, the other way up.
+//!
+//! What the two share is in `hither.rt`: start there, at `height`.
+
+pub mod pages;
+
+use super::hither::{filled, gap, height, LEANS, MERGED, MET, ONE_OF_EACH, YEAR};
+use super::{Air, Area, Creature, Den, Door, Far, Place, Ring, Site, Walls, World};
+use crate::game::land::{scatter, thing, Scatter, Thing};
+use crate::game::gardens;
+use crate::game::lasting::Sort;
+use crate::game::moments::{moment, step, tells, At, Gives, Kind, Moment, When};
+use crate::game::outdoors::{CALM, Ledge, Outdoors};
+use crate::game::state::{Game, Player};
+use crate::game::util::{dist, pt, Pt};
+use crate::game::voices;
+use std::f64::consts::TAU;
+
+/// Its middle, far from every other world. The other world hangs in the east.
+const X: f64 = 21000.0;
+
+const fn at(x: f64, z: f64) -> Pt {
+    Pt { x: X + x, z }
+}
+
+const CAMP: Pt = at(0.0, 0.0);
+/// Where the handle of the big lamp is.
+pub const LAMP: Pt = at(6.2, 3.2);
+const MIRROR: Pt = at(160.0, 0.0);
+const MIRROR_WIDE: f64 = 56.0;
+const LEAN: Pt = at(364.0, -30.0);
+pub const POST: Pt = at(470.0, -20.0);
+
+pub static WORLD: World = World {
+    id: "yon",
+    name: "Yon",
+    open: true,
+    ground: Area { west: X - 140.0, east: X + 550.0, north: -150.0, south: 150.0 },
+    walls: Walls::Open(Site::Yon),
+    cave: false,
+    trails: &TRAILS,
+    links: &[],
+    rings: &[
+        Ring {
+            at: at(0.0, -6.0),
+            doors: &[Door { tonic: "", to: "valley", shortcut: false }, Door { tonic: "twin", to: "hither", shortcut: true }],
+        },
+        Ring {
+            at: POST,
+            doors: &[Door { tonic: "twin", to: "hither", shortcut: false }, Door { tonic: "last", to: "hall", shortcut: false }],
+        },
+    ],
+    year: YEAR,
+    gravity: 0.96,
+    moments: &MOMENTS,
+    lasting: &LASTING,
+    pages: Some(&pages::PAGES),
+    far: Some(&Far {
+        camp: CAMP,
+        breathes: true,
+        loops: None,
+        places: &[
+            Place { id: "mirror", name: "The Mirror", at: MIRROR, range: MIRROR_WIDE },
+            Place { id: "lean", name: "The Lean", at: LEAN, range: 46.0 },
+            Place { id: "yon-post", name: "The Post Office", at: POST, range: 18.0 },
+        ],
+        sources: &GARDENS,
+        gulp: 40.0,
+        creatures: &[Creature { id: "slow-post", name: "The slow post" }],
+        rides: &[],
+        dens: &[
+            // The night shift. It has just got off to sleep.
+            Den { at: at(84.0, 26.0), hunts: true, size: 1.0 },
+            Den { at: at(238.0, -32.0), hunts: false, size: 1.0 },
+            Den { at: at(330.0, 16.0), hunts: true, size: 1.0 },
+            Den { at: at(440.0, -56.0), hunts: false, size: 1.0 },
+            // The head of the family: 15 meters, as snakes are drawn.
+            Den { at: at(290.0, 84.0), hunts: true, size: 4.6 },
+        ],
+        finishes: &[(Area { west: X - 140.0, east: X + 550.0, north: -150.0, south: 150.0 }, "yon")],
+        // A Goldback's feather, salt from the Mirror, and what the third shadow
+        // drops. The last two can also be earned.
+        set: Some(&ONE_OF_EACH),
+        glints: &[
+            (1, at(70.0, -34.0)),
+            (1, at(342.0, -62.0)),
+            (2, at(128.0, -40.0)),
+            (2, at(198.0, 34.0)),
+            (4, at(500.0, 18.0)),
+        ],
+        outdoors: Outdoors { wind: Pt { x: -2.4, z: 0.4 }, gusts: 2.2, ledges: &LEDGES, ..CALM },
+    }),
+};
+
+/// What waits at the lamp for somebody to see it, and what they plant.
+static LASTING: [Sort; 2] = [voices::AT_YON, gardens::ON_YON];
+
+/// One trail, from the camp to the Post Office.
+static TRAILS: [(f64, f64, f64, f64); 5] = [
+    (X, 0.0, X + 100.0, -8.0),
+    (X + 100.0, -8.0, X + 210.0, 6.0),
+    (X + 210.0, 6.0, X + 320.0, -8.0),
+    (X + 320.0, -8.0, X + 400.0, -38.0),
+    (X + 400.0, -38.0, X + 470.0, -20.0),
+];
+
+/// Flowers from Hither, planted by somebody who will never see them.
+static GARDENS: [Pt; 10] = [
+    at(56.0, 10.0),
+    at(90.0, -24.0),
+    at(226.0, 22.0),
+    at(246.0, -14.0),
+    at(268.0, 14.0),
+    at(296.0, -22.0),
+    at(318.0, 10.0),
+    at(352.0, -40.0),
+    at(388.0, -16.0),
+    at(424.0, -50.0),
+];
+
+/// A block of pale stone that comes up to nobody's knee. See [`Ledge`].
+static LEDGES: [Ledge; 1] = [Ledge {
+    id: "long-step",
+    name: "The Long Step",
+    foot: at(276.0, -28.6),
+    shelf: at(276.0, -34.4),
+    wide: 3.2,
+    high: 6.5,
+}];
+
+static MOMENTS: [Moment; 8] = [
+    // What somebody left on the ledge. Only a rope gets there.
+    Moment {
+        act: "Turn it over",
+        when: &[When::Hiker],
+        says: "A jar, standing on its lid. You turn it the right way up. The label is now upside down. You think about where you are, and turn it back.",
+        hint: "North of the trail stands a pale block, like one step of a stair for somebody very large. Glass shines on top.",
+        range: 2.6,
+        shown: "ledge",
+        ..moment("long-step", Kind::Trace, at(276.0, -34.4))
+    },
+    // Pen Pals. The rest of it is on Hither, with the ending.
+    Moment {
+        act: "Read the notes",
+        when: &[When::Hiker],
+        says: "A flat stone, covered in notes. The top one says: THANK YOU FOR YOUR LETTER, DOWN THERE. We have checked, and it is you. Please turn your world off in the evenings. Some of us work nights. P.S. Are you eating?",
+        hint: "Somebody on Yon answers every letter. Look where the trail ends.",
+        shown: "notes",
+        scene: 14.0,
+        steps: &[step("reads", 0.0), tells("told", 1.8)],
+        ..moment("replies", Kind::Story, at(476.0, -27.0))
+    },
+    Moment {
+        act: "Look in the hollow stump",
+        when: &[When::Hiker],
+        says: "Letters that were never sent. DEAR SIR OR MADAM is crossed out, and so is DEAR NEIGHBOR. The last one says: Dear You. It is so bright here when you are up. I have stopped minding. I look for your light first thing.",
+        wobble: "those are private",
+        hint: "Every tree in the Lean has grown toward Hither. One of them had help.",
+        shown: "stump",
+        scene: 14.0,
+        steps: &[step("reads", 0.0), tells("told", 1.8)],
+        ..moment("unsent", Kind::Story, at(372.0, -54.0))
+    },
+    // Secrets.
+    Moment {
+        act: "Post a letter to yourself",
+        when: &[When::Hiker],
+        says: "It arrives at once, since it did not have far to go. It is your own letter, in your own hand. Somebody has read it, and has written an answer underneath.",
+        wobble: "you are doing better than you think. drink some water",
+        scene: 18.0,
+        steps: &[step("post", 0.0), step("shakes", 1.4), step("arrives", 3.4), tells("read", 11.0)],
+        ..moment("to-yourself", Kind::Secret, at(463.0, -12.0))
+    },
+    Moment {
+        range: 4.0,
+        hold: 2.0,
+        when: &[When::Hiker, When::Dial(0, 0.3, 0.9), When::Dial(1, -MERGED, MERGED)],
+        says: "The two suns meet, and your two shadows close up into one. The Mirror goes gray and still. For one second there is another shadow beside yours, and it is not joined to anybody. It has a rattle. It has dropped something.",
+        gives: Gives::Find("twodial"),
+        scene: 11.0,
+        steps: &[step("gray", 0.0), step("third", 1.0), step("drops", 3.0), tells("told", 5.2)],
+        ..moment("third-shadow", Kind::Secret, at(146.0, 22.0))
+    },
+    // The living things.
+    Moment {
+        at: At::With(0),
+        range: 16.0,
+        says: "A snail as big as a suitcase, with a letter strapped to its shell. It is hurrying. You would have to know snails.",
+        shown: "slow-post",
+        ..moment("post-1", Kind::Life("The slow post", 1), CAMP)
+    },
+    Moment {
+        at: At::With(0),
+        range: 5.0,
+        hold: 14.0,
+        when: &[When::After("post-1")],
+        says: "Two silver lines run along the trail, one for each way, and at the ring they make a loop, worn smooth. It has thought about it there every day, and it never goes through. For a very long time, the rattlesnakes did that part.",
+        wobble: "nobody ever said thank you. just mentioning it",
+        hint: "Walk with the snail for a while. Slower. Slower than that.",
+        shown: "slow-post",
+        ..moment("post-2", Kind::Life("The slow post", 2), CAMP)
+    },
+    Moment {
+        at: At::With(0),
+        act: "Give it a seed to carry",
+        range: 4.0,
+        when: &[When::After("post-2"), When::Hiker],
+        says: "It takes the seed, very gently, and gives you a receipt. The air that you breathed on the way here was posted, a long time ago, by a stranger. It always gets there.",
+        hint: "The snail has room for one more thing.",
+        scene: 15.0,
+        steps: &[step("takes", 0.4), step("receipt", 3.2), tells("posted", 7.6)],
+        gives: Gives::Find("mirrorsalt"),
+        ..moment("post-3", Kind::Life("The slow post", 3), CAMP)
+    },
+];
+
+pub fn things() -> Vec<Thing> {
+    let mut out = vec![
+        thing("notes", at(476.0, -28.5), 0.0),
+        thing("postbox", at(463.0, -10.8), 0.0),
+        thing("stump", at(372.0, -55.4), 0.6),
+        thing("mirror-sign", at(166.0, -24.0), 0.0),
+        thing("dial-stone", at(146.0, 22.0), 0.0),
+        // A great arch stands over the trail. The other world hangs in it.
+        thing("arch-foot", at(48.0, -28.6), 3.6),
+        thing("arch-foot", at(48.0, 13.4), 3.6),
+    ];
+    out.extend(gardens::things("yon"));
+    let keep = keep();
+    let mut grow = |seed: u32, kind: &'static str, count: u32, over: Area, wide: f64, sizes: (f64, f64)| {
+        out.extend(scatter(&Scatter { seed, kind, count, over, wide, sizes }, &TRAILS, &keep, 5.0));
+    };
+    // Nothing at all grows on the Mirror.
+    grow(51, "lean-tree", 90, Area::around(LEAN, 46.0, 44.0), 0.4, (0.8, 1.5));
+    grow(52, "lean-tree", 40, Area { west: X + 226.0, east: X + 540.0, north: -140.0, south: 140.0 }, 0.4, (0.5, 1.0));
+    grow(53, "spire", 40, Area { west: X - 130.0, east: X + 94.0, north: -140.0, south: 140.0 }, 1.5, (0.6, 1.8));
+    grow(54, "spire", 34, Area { west: X + 226.0, east: X + 540.0, north: -140.0, south: 140.0 }, 1.5, (0.6, 2.0));
+    grow(55, "stone", 110, Area { west: X - 130.0, east: X + 540.0, north: -140.0, south: 140.0 }, 0.7, (0.4, 1.3));
+    out
+}
+
+/// Where nothing may grow: every place somebody has to stand.
+fn keep() -> Vec<Pt> {
+    let mut out = vec![CAMP, at(0.0, -6.0), LAMP, POST, at(166.0, -24.0)];
+    out.extend(GARDENS);
+    out.extend(gardens::things("yon").iter().map(|thing| thing.at));
+    out.extend(MOMENTS.iter().filter_map(|moment| if let At::Here(at) = moment.at { Some(at) } else { None }));
+    if let Some(far) = WORLD.far {
+        out.extend(far.dens.iter().map(|den| den.at));
+        out.extend(far.glints.iter().map(|(_, at)| *at));
+        out.extend(far.outdoors.ledges.iter().flat_map(|ledge| [ledge.foot, ledge.shelf]));
+    }
+    out
+}
+
+/// The Mirror is white salt, and by day it sends all the light back up at you.
+pub fn air(at: Pt, now: Option<f64>) -> Air {
+    let day = now.map_or(true, |now| height(now) < 0.0);
+    if day && dist(at, MIRROR) < MIRROR_WIDE { Air::Hot } else { Air::Fair }
+}
+
+/// What a snake on this player's staff does by the ring. The story ends at the
+/// other side of it.
+pub fn wants(_game: &Game, player: &Player) -> Option<&'static str> {
+    if dist(player.b.at, POST) > LEANS {
+        None
+    } else if player.knows(MET) {
+        Some("It nods at the ring. It has heard from the others. Let it go, and it finds its own way home")
+    } else {
+        Some("It leans toward the ring, and waits for a knock. Somebody would have to bring one of them to the other side, on Hither")
+    }
+}
+
+/// How high the suns are, and how far apart. It is noon here at midnight on
+/// Hither, so the first is Hither's own, the other way up.
+pub fn dials(now: f64) -> Vec<f64> {
+    vec![-height(now), gap(now)]
+}
+
+pub fn full(_source: usize, used: f64, now: f64) -> bool {
+    filled(used, now, 0.0)
+}
+
+/// The slow post goes to the ring and back once a day, beside the trail. It
+/// keeps to one side going, and to the other coming back, so what it leaves
+/// behind is two lines, and a loop where it turns round. `silver` in
+/// `src/client/worlds/yon/post.ts` draws them, and must agree.
+pub fn creature(_which: usize, now: f64) -> Pt {
+    let day = now / YEAR;
+    let part = day - day.floor();
+    let there = 1.0 - (2.0 * part - 1.0).abs();
+    let spot = along(12.0 + there * 450.0);
+    pt(spot.x, spot.z + 2.6 - 0.35 * (12.0 * (TAU * part).sin()).clamp(-1.0, 1.0))
+}
+
+/// The place this many meters along the trail, or its end.
+fn along(mut meters: f64) -> Pt {
+    let mut end = CAMP;
+    for (x1, z1, x2, z2) in TRAILS {
+        end = pt(x2, z2);
+        let long = dist(pt(x1, z1), end).max(1.0);
+        if meters < long {
+            let part = meters / long;
+            return pt(x1 + (x2 - x1) * part, z1 + (z2 - z1) * part);
+        }
+        meters -= long;
+    }
+    end
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::game::goods::sets;
+    use crate::game::worlds::hither;
+
+    #[test]
+    fn three_finds_lie_on_each_world_and_they_are_one_collection() {
+        let lying = |world: &World| {
+            let far = world.far.unwrap();
+            let mut ids: Vec<&str> = far.glints.iter().map(|(which, _)| far.set.unwrap().finds[*which].id).collect();
+            ids.sort();
+            ids.dedup();
+            ids
+        };
+        assert_eq!(lying(&hither::WORLD), ["blueback", "highshell", "oldpost"]);
+        assert_eq!(lying(&WORLD), ["goldback", "mirrorsalt", "twodial"]);
+        assert_eq!(sets().filter(|set| set.id == "twins").count(), 1);
+    }
+
+    #[test]
+    fn the_post_gets_there_and_never_goes_through() {
+        let nearest = (0..1620).map(|second| dist(creature(0, f64::from(second) * 1000.0), POST)).fold(f64::MAX, f64::min);
+        assert!(nearest > 3.6 && nearest < 20.0, "{nearest}");
+    }
+
+    #[test]
+    fn a_third_shadow_has_a_moment_to_be_seen_in_every_day() {
+        let seconds = (0..1620).filter(|second| {
+            let dials = dials(f64::from(*second) * 1000.0);
+            dials[0] > 0.3 && dials[0] < 0.9 && dials[1].abs() < MERGED
+        });
+        // In the morning and in the afternoon, for a minute each. At noon both
+        // suns are behind the other world, and nobody has a shadow at all.
+        assert!((115..125).contains(&seconds.count()));
+    }
+}

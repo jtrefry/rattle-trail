@@ -1,0 +1,131 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+//! What the journal may say of something that nobody has shown a player yet.
+//!
+//! - A piece of a story has a hint from the start. One that follows from
+//!   another piece waits until every piece before it is found.
+//! - The way to the end shows only to whoever has all the rest of the story.
+//! - A secret has a tease at most, and never the way to it. Even that waits
+//!   until they have stood in the place that it is about.
+
+use super::book::place_name;
+use super::legend::Profile;
+use super::moments::{At, Kind, Moment, When};
+use super::util::dist;
+use super::worlds::{World, WORLDS};
+
+/// The hint of a moment that this player has not had, if they may see it.
+pub fn hint(world: &World, moment: &'static Moment, profile: &Profile) -> Option<&'static str> {
+    let told = match moment.kind {
+        Kind::Story => !follows(moment) || (could(world, moment, profile) && all_before(world, moment, profile)),
+        Kind::Ending => could(world, moment, profile) && all_but_the_end(world, profile),
+        Kind::Secret => stood_there(world, moment, profile),
+        _ => true,
+    };
+    Some(moment.hint).filter(|hint| told && !hint.is_empty())
+}
+
+pub fn knows(world: &World, moment: &Moment, profile: &Profile) -> bool {
+    profile.known.contains(&moment.name_in(world))
+}
+
+/// Whether everything that has to come first has come.
+pub fn could(world: &World, moment: &Moment, profile: &Profile) -> bool {
+    moment.when.iter().all(|when| match when {
+        When::After(id) | When::During(id) => profile.known.contains(&format!("{}/{id}", world.id)),
+        _ => true,
+    })
+}
+
+fn follows(moment: &Moment) -> bool {
+    moment.when.iter().any(|when| matches!(when, When::After(_) | When::During(_)))
+}
+
+fn all_before(world: &World, moment: &Moment, profile: &Profile) -> bool {
+    let mut before = world.moments.iter().take_while(|other| other.id != moment.id);
+    before.all(|other| !matches!(other.kind, Kind::Story) || knows(world, other, profile))
+}
+
+/// Two worlds can have one story between them, by the same name.
+pub fn shares_story(a: &World, b: &World) -> bool {
+    let name = |world: &World| world.pages.map(|pages| pages.story.0);
+    name(a).is_some() && name(a) == name(b)
+}
+
+fn all_but_the_end(world: &World, profile: &Profile) -> bool {
+    WORLDS.iter().filter(|other| shares_story(world, other)).all(|other| {
+        other.moments.iter().all(|piece| !matches!(piece.kind, Kind::Story) || knows(other, piece, profile))
+    })
+}
+
+fn stood_there(world: &World, moment: &Moment, profile: &Profile) -> bool {
+    let (Some(far), At::Here(at)) = (world.far, moment.at) else { return true };
+    let mut around = far.places.iter().filter(|place| dist(place.at, at) <= place.range);
+    around.all(|place| profile.known.contains(&place_name(world, place.id)))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::game::state::Game;
+    use crate::game::store::Store;
+    use crate::game::util::Rng;
+    use crate::game::worlds::named;
+
+    fn somebody() -> Profile {
+        Game::new(false, 1.8e12, Rng::replay(5), Store::memory()).profile("aa")
+    }
+
+    #[test]
+    fn nobody_is_told_how_it_ends_before_they_have_the_rest() {
+        for world in WORLDS.iter().filter(|world| world.pages.is_some()) {
+            for ending in world.moments.iter().filter(|moment| moment.kind == Kind::Ending) {
+                let mut reader = somebody();
+                let shared: Vec<&World> = WORLDS.iter().copied().filter(|other| shares_story(world, other)).collect();
+                for other in &shared {
+                    for piece in other.moments.iter().filter(|moment| moment.kind == Kind::Story) {
+                        assert!(hint(world, ending, &reader).is_none(), "{}/{} comes before {}", world.id, ending.id, piece.id);
+                        reader.known.push(piece.name_in(other));
+                    }
+                }
+                assert!(hint(world, ending, &reader).is_some(), "{}/{} has no hint", world.id, ending.id);
+            }
+        }
+    }
+
+    #[test]
+    fn what_follows_from_another_piece_waits_for_it() {
+        let valley = named("valley").unwrap();
+        let piece = |id: &str| valley.moments.iter().find(|moment| moment.id == id).unwrap();
+        let mut reader = somebody();
+        for id in ["notice", "drawer", "thread", "nest", "knitter", "gift", "ending"] {
+            let sees = hint(valley, piece(id), &reader).is_some();
+            assert_eq!(sees, true, "{id}");
+            assert!(hint(valley, piece("gift"), &reader).is_none() || matches!(id, "gift" | "ending"), "at {id}");
+            reader.known.push(format!("valley/{id}"));
+        }
+    }
+
+    /// A tease says that there is something. It never says what to do.
+    #[test]
+    fn a_tease_is_never_a_recipe() {
+        const DOING: &str = " Be Bring Carry Clap Climb Come Crawl Do Drop Follow Get Give Go Hold Keep Knock Leave Listen Look Put Say Shout Sit Stand Stay Step Take Tap Then Turn Wait Walk Wave Whisper ";
+        for world in WORLDS {
+            for moment in world.moments.iter().filter(|moment| moment.kind == Kind::Secret && !moment.hint.is_empty()) {
+                assert!(!moment.act.is_empty() || !moment.when.is_empty());
+                for sentence in moment.hint.split(". ") {
+                    let first = sentence.split(' ').next().unwrap_or("");
+                    assert!(!DOING.contains(&format!(" {first} ")), "{}/{}: {}", world.id, moment.id, moment.hint);
+                }
+            }
+        }
+        // And not before somebody has stood there.
+        let umbra = named("umbra").unwrap();
+        let echo = umbra.moments.iter().find(|moment| moment.id == "late-echo").unwrap();
+        let mut reader = somebody();
+        assert!(hint(umbra, echo, &reader).is_none());
+        reader.known.push(place_name(umbra, "long-echo"));
+        assert_eq!(hint(umbra, echo, &reader), Some(echo.hint));
+    }
+}

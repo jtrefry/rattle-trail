@@ -5,8 +5,9 @@ body,h1,h2,p { margin:0 }
 [hidden] { display:none!important }
 button,select,input { font:inherit; color:inherit; border-radius:3px; border:1px solid var(--line); background:#112b29e8; padding:.7em .95em; min-width:0 }
 button,select,summary { cursor:pointer }
-button { font-size:.87rem; font-weight:650; transition:background .15s,color .15s }
-button:hover,select:hover { background-color:#25423a }
+a.plain { border:1px solid var(--line); border-radius:3px; text-decoration:none }
+button,a.plain { font-size:.87rem; font-weight:650; transition:background .15s,color .15s }
+button:hover,select:hover,a.plain:hover { background-color:#25423a }
 select {
   appearance:none; -webkit-appearance:none;
   background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='9' viewBox='0 0 14 9'%3E%3Cpath d='m2 2 5 5 5-5' fill='none' stroke='%23e3e8d7' stroke-width='1.65' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
@@ -42,6 +43,8 @@ h2 { font-size:3rem; line-height:1.2; letter-spacing:.025em; overflow-wrap:anywh
 .primary span { font-size:1.65rem; line-height:1 }
 .primary:hover,#actions button:hover { background:#ffd086 }
 details { margin-top:1em }
+/* Without a script there is nothing to press but the field journal. */
+@media(scripting:none) { #sign,.how-open,.music { display:none } }
 #no-passkey { margin-top:.6em; padding:.75em; background:var(--ink); border:1px solid #eeaa6555 }
 #no-passkey p { margin:0 }
 #gate-error { color:#ffca96; padding:.75em; background:var(--ink); border:1px solid #eeaa6555 }
@@ -113,10 +116,12 @@ details { margin-top:1em }
 #actions:has(button:not([hidden])),#field-tools:has(button:not([hidden])),#snake-controls { display:flex; flex-wrap:wrap; justify-content:center; gap:8px }
 #views button { flex:1 0 auto; white-space:nowrap }
 #bag-btn svg { vertical-align:-.28em; margin-right:.2em }
-#bag { width:min(425px,94vw); background:#0e2422 }
+/* It grows downward only, so its buttons stay where they are. */
+#bag { width:min(425px,94vw); margin-top:3dvh; scroll-padding-bottom:6.5rem; background:#0e2422 }
 #bag small { float:none; font-size:.67rem }
 #bag h2 { margin:.06em 0 .5em; font-size:2.25rem }
 #bag h3 { margin:1rem 0 .48rem; color:#b6c9bd; font:650 .66rem system-ui; letter-spacing:.16em; text-transform:uppercase }
+#slot-note { font-size:.82rem }
 #gear-slots { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px }
 #gear-slots button { text-align:left; display:grid; grid-template-columns:34px 1fr; align-items:center; background:#16302c; padding:.72em; line-height:1.3 }
 #gear-slots svg { grid-row:span 2; color:#e6c99b }
@@ -125,6 +130,17 @@ details { margin-top:1em }
 #gear-slots button:hover { border-color:var(--cream) }
 #supplies { border-block:1px solid var(--line); padding:.66rem 0; line-height:1.8; font-size:.88rem }
 #bag-help { margin:1rem 0 0; font-size:.82rem; color:#b6c9bd }
+/* What was just done, or why not. It is in sight wherever the dialog is scrolled to. */
+.says { position:sticky; bottom:calc(-1*var(--pad)); margin:1rem calc(-1*var(--pad)) calc(-1*var(--pad)); outline:0 }
+.says:not(:empty) { padding:.8rem var(--pad); color:#1a231f; background:var(--gold); font-weight:640 }
+#stove { width:min(640px,94vw); scroll-padding-bottom:6.5rem; background:linear-gradient(#33211af7,#0e2422 62%) } #stove small { float:none } #stove>h2 { margin:.06em 0 .3em; font-size:clamp(1.8rem,6vw,2.4rem) } #stove [hidden] { display:none }
+#stove ul { margin:0; padding:0; list-style:none } .going-in { display:flex; gap:14px; align-items:center } #stove-note { margin:0; min-height:4.35em } #stove-in { flex:none; display:flex; gap:8px }
+#stove-in li { width:72px; height:72px; padding:4px; border-radius:50%; background:#f4e7c8 } #stove-in img { width:100%; height:100%; object-fit:contain } #stove-in .open { border:2px dashed #fff2d370; background:none }
+#stove #stove-shelf { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(250px,100%),1fr)); gap:8px; margin-top:1rem }
+#stove-shelf button { display:grid; grid-template-columns:30px 1fr; gap:1px 12px; width:100%; min-height:84px; align-content:start; padding:11px 13px; text-align:left } #stove-shelf .icon { grid-row:1/4; width:30px; height:30px; fill:none; stroke:var(--gold); stroke-width:1.5; stroke-linecap:round; stroke-linejoin:round }
+#stove-shelf em { font:520 .84rem/1.35 system-ui; color:#c6d6cb } #stove-shelf small { font:700 .76rem/1.5 system-ui; letter-spacing:0; text-transform:none; color:var(--gold) } #stove-shelf small:not(:empty)::before { content:"\2713  " } #stove-shelf [aria-disabled=true] { opacity:.6 }
+#stove-says { min-height:4.6rem; box-sizing:border-box }
+@media(max-width:480px) { .going-in { flex-wrap:wrap } }
 #ladders { bottom:12%; display:flex; gap:.5rem; left:50%; transform:translateX(-50%); width:max-content; max-width:96vw }
 #ladders button,#field-tools #sweep { color:#1a231f; background:var(--gold); font-weight:800 }
 #ladders button:first-child { background:#cae2f4 }
@@ -135,6 +151,8 @@ details { margin-top:1em }
 #tools #leave:hover,#depart-confirm:hover { background:#873f2b }
 #protection { font-size:.79rem; color:#addfc8; margin-top:.38rem }
 #field-tools:has(button:not([hidden])) { margin:.4rem auto }
+/* The wind has nearly got it. */
+#sunshade-btn.pulls { outline:3px dashed var(--gold); outline-offset:3px }
 #fangs { margin:.4rem auto; background:#101f1e; color:var(--cream); padding:.7em 1em; border-radius:5px }
 #fangs span { display:inline-block; transform:scaleY(.45); transform-origin:top; color:var(--gold) }
 #fangs.open { background:var(--gold); color:#182620 }
@@ -145,6 +163,8 @@ kbd { padding-left:.5em; font-size:.65rem; opacity:.75 }
 #hint { left:0; bottom:0; padding:12px }
 #guide { bottom:12%; left:50%; transform:translateX(-50%); width:max-content; max-width:95vw; text-align:center }
 #status:not(:empty) { padding:9px 16px; margin-bottom:.6rem }
+#acts { max-width:680px; margin-inline:auto } #status:not(:empty) { width:fit-content; margin-inline:auto }
+#left-by { margin:0 auto .5rem; width:fit-content; padding:3px 12px; border-radius:999px; background:#0b1e1cb8; font-size:.86rem; color:#e6dcc4 }
 #pad { display:none }
 dialog { width:min(460px,94vw); max-height:94dvh; overflow:auto; padding:var(--pad); border-radius:8px; color:var(--cream); border:1px solid var(--line); background:var(--glass) }
 dialog h2 { margin:0 0 .4em }
@@ -169,14 +189,15 @@ dialog>.close~h2,dialog>.close~small,dialog>.close~.folio { padding-right:44px }
 }
 #chart { display:block; margin:auto; width:100%; max-height:58vh; object-fit:contain; border-radius:6px }
 #tally { font-size:1.5rem; color:var(--gold) }
+/* A phone has no keys, and a low window has no room to name them. */
+@media (pointer:coarse),(max-height:500px) { #hint { display:none } }
 @media (pointer:coarse) {
-  #hint { display:none }
   #guide { bottom:calc(var(--edge) + var(--ring) + 12px) }
 }
 @media(max-width:800px) {
   #gate { background-attachment:scroll; background-position:70% center }
   .panel { margin:2rem auto; padding:1.35rem; background:#051b1ada; border-radius:12px }
-  h1 { font-size:5.5rem }
+  h1 { font-size:min(5.5rem,19vw) }
   .intro { font-size:1.05rem }
   .panel:has(#outfit:not([hidden])) { margin:1rem auto; padding:1rem; width:min(556px,96vw); border-radius:5px }
   #player-name { font-size:2.25rem }
@@ -341,60 +362,14 @@ dialog>.close~h2,dialog>.close~small,dialog>.close~.folio { padding-right:44px }
 #tasks li { display:flex; justify-content:space-between; gap:.8rem; padding:.18rem .3rem; color:#d5dfd3; background:linear-gradient(90deg,#ffb65626 calc(100%*var(--done)),transparent 0) }
 #tasks b { font-variant-numeric:tabular-nums }
 #tasks .done { opacity:.5; text-decoration:line-through }
-/* Messages stay below the row of buttons, and over anything they meet. */
-#omen { top:88px; z-index:3; left:50%; transform:translateX(-50%); padding:.55rem 1.1rem; text-align:center; border-radius:8px; border:1px solid #c79bff77; background:#241a3cee; pointer-events:none }
-#omen strong { display:block; color:#ecd4ff } #omen span { font-size:.82rem; color:#d8cdea }
-#omen.danger { background:#7c1d12; border-color:#ff7a5a }
-#moment { top:max(19%,150px); z-index:3; left:50%; transform:translateX(-50%); width:max-content; max-width:92vw; text-align:center; pointer-events:none; text-shadow:0 2px 12px #000c; animation:arrive .35s ease-out; --rare:#ffd58c }
-#moment small { float:none; display:block; color:var(--rare); font-size:.78rem; letter-spacing:.2em }
-#moment strong { display:block; font:900 clamp(1.9rem,5vw,3.4rem)/1.1 Impact,"DIN Condensed","Arial Black",sans-serif; text-transform:uppercase; letter-spacing:.02em; color:var(--cream) }
-#moment span { display:block; font-size:.98rem; font-weight:620 }
-#moment.rank strong,#moment.rarity-4 strong { color:var(--gold) }
-#moment.omen { --rare:#dcb6ff } #moment.lost { --rare:#ff9f82 } #moment.banked { --rare:#9bebc9 }
-@keyframes arrive { from { opacity:0; transform:translate(-50%,14px) scale(.94) } }
-#toasts { z-index:3; right:clamp(10px,2vw,24px); top:92px; display:grid; gap:6px; width:min(250px,60vw); pointer-events:none }
-.toast { display:flex; align-items:center; gap:.6rem; padding:.5rem .75rem; border-left:3px solid var(--rare,#ffb656); border-radius:4px; background:var(--glass); font-size:.78rem; transition:opacity .4s,transform .4s }
-.toast strong { display:block; font-size:.87rem; color:var(--rare,#fff2d3) } .toast span { color:#cbd8ce }
-.toast.scare { --rare:#ff9f82 } .toast.omen { --rare:#dcb6ff } .toast.gone { opacity:0; transform:translateX(20px) }
-.toast canvas,.find canvas { width:44px; height:44px; flex-shrink:0 }
 #spoils { margin:1rem 0; padding:.9rem; border-block:1px solid var(--line) }
 #spoils-list { display:flex; justify-content:space-around; text-align:center }
 #spoils-list strong { display:block; font-size:1.7rem; color:var(--gold) } #spoils-list span { font-size:.76rem }
 #spoils p { margin:.6rem 0 0; font-size:.88rem }
 #result .primary { margin-top:.7rem } #result .primary~.primary { background:none; border:1px solid var(--line); color:var(--cream) }
-#journal-book { width:min(920px,97vw); height:min(820px,94dvh); background:linear-gradient(155deg,#183936,#0a211e 60%) }
-#journal-book[open] { display:flex; flex-direction:column }
-#journal-title { font-size:2.1rem; margin:0 0 .4em }
-#journal-tabs { flex-shrink:0; overflow-x:auto } #journal-tabs button { padding:.6rem .7rem; white-space:nowrap }
-#journal-message:empty { display:none } #journal-message { margin:.6rem 0 0; color:#ffca96 }
-#journal-page { flex:1; overflow:auto; margin-top:.9rem; padding-right:.3rem; display:grid; gap:.55rem; align-content:start }
-#journal-page>p { margin:.1rem 0 .3rem; font-size:.9rem }
-#journal-page.finds { grid-template-columns:repeat(auto-fill,minmax(min(400px,100%),1fr)); gap:.9rem }
-#journal-page.legends { grid-template-columns:repeat(auto-fill,minmax(min(380px,100%),1fr)); gap:1.2rem }
-.set,.row { border:1px solid var(--line); border-radius:6px; background:#0b2320bb; padding:.75rem }
-.set.complete,.row.complete { border-color:#ffb65699; background:#2f2918bb }
-.set header,.set footer { display:flex; justify-content:space-between; align-items:center; gap:.6rem }
-.set h3,.board h3 { margin:0; font-size:1rem; color:var(--gold) }
-.set header span,.set footer { font-size:.78rem; color:#c5d3c8 }
-.finds .finds { display:grid; grid-template-columns:repeat(3,1fr); gap:5px; margin:.55rem 0 }
-.find { padding:.45rem; border-radius:4px; border:1px solid color-mix(in srgb,var(--rare) 45%,transparent); background:#0a1d1bcc; font-size:.68rem; line-height:1.3; color:#b9c9be }
-.find strong { display:block; font-size:.76rem; color:var(--rare) }
-.find.unknown { border-style:dashed; border-color:var(--line) } .find.unknown canvas { filter:brightness(0) invert(.6); opacity:.3 } .find.unknown strong { color:#8fa79c }
-.row { display:flex; justify-content:space-between; align-items:center; gap:1rem }
-.row>div { flex:1 } .row strong { display:block } .row span { font-size:.84rem; color:#c5d3c8 } .row .track { margin:.45rem 0 0 }
-.row button,.set button { flex-shrink:0 } #journal-page button[aria-pressed=true] { color:#19221c; background:var(--gold) }
-#journal-page button:disabled { cursor:default }
-.feat-0 { opacity:.75 } .feat-3,.feat-4,.feat-5 { border-color:var(--gold) }
-.board ol { list-style:none; counter-reset:place; padding:0; margin:.5rem 0 }
-.board li { display:grid; grid-template-columns:2em 1fr auto auto; gap:.6rem; padding:.45rem .3rem; border-top:1px solid #fff2d31c; font-size:.85rem }
-.board li::before { counter-increment:place; content:counter(place); color:#a6bbb1 }
-.board li span:nth-child(2) { color:#a6bbb1 } .board .self { color:var(--gold); background:#ffb6560d }
 @media(max-width:800px),(max-height:620px) {
   #tasks,#legend-xp,#satchel-note:not(.full) { display:none }
-  #omen { top:auto; bottom:23%; margin:0; padding:.35rem .8rem; white-space:nowrap; font-size:.85rem } #toasts { top:auto; bottom:32%; right:8px; width:min(200px,50vw) }
 }
-@media(max-width:480px) { .finds .finds { grid-template-columns:repeat(2,1fr) } #journal-tabs { display:grid; grid-template-columns:repeat(3,1fr) } }
-@media(prefers-reduced-motion:reduce) { #moment { animation:none } }
 #start { position:sticky; bottom:12px; z-index:2; box-shadow:0 6px 24px #000a }
 
 /* How to play, and the tips on the trail. */
@@ -423,16 +398,8 @@ dialog>.close~h2,dialog>.close~small,dialog>.close~.folio { padding-right:44px }
 #how details p { margin:0; padding:0 .5rem .9rem }
 #music { display:flex; align-items:center; gap:1rem; padding:.2rem .4rem; font-weight:650 } #music input { flex:1; min-width:0; accent-color:var(--gold) }
 #zoom { display:flex; gap:var(--gap) } #zoom #zoom-reset { flex:1; white-space:nowrap }
-#tip { left:50%; bottom:28%; z-index:3; transform:translateX(-50%); display:flex; align-items:center; gap:1rem; width:max-content; max-width:min(520px,92vw); padding:.9rem 1.1rem; border:1px solid var(--gold); border-radius:8px; background:#1d211bf5; box-shadow:0 8px 30px #0008 }
-#tip strong { display:block; color:var(--gold) } #tip span { font-size:.9rem }
-#biter { left:50%; top:max(16%,168px); z-index:4; transform:translateX(-50%); display:flex; align-items:center; gap:1rem; width:max-content; max-width:min(520px,92vw); padding:.8rem 1rem; border:1px solid #ff8a5c; border-radius:8px; background:#2a1712f2 }
-#biter[hidden] { display:none } #biter strong { display:block } #biter span { font-size:.86rem; color:#ffd9c4 }
-@media(max-width:800px) { #biter { top:max(38%,365px) } #play:has(#biter:not([hidden])) #tip { visibility:hidden } }
-#biter button { flex-shrink:0; color:#2a1712; background:#ffb48f; border:0; font-weight:800 }
-#tip button { flex-shrink:0; color:#19221c; background:var(--gold); border:0; font-weight:800 }
 @media(max-width:570px) {
   .steps,.cards { grid-template-columns:1fr }
-  #tip { bottom:auto; top:max(30%,365px) }
   #how dl:not(.keys) div { grid-template-columns:1fr; gap:.1rem }
 }
 /* The player's own snakes, and changing into one */
@@ -454,7 +421,6 @@ dialog>.close~h2,dialog>.close~small,dialog>.close~.folio { padding-right:44px }
 @media(min-width:801px) and (max-width:1424px) { #tools kbd,#tools .wide { display:none } }
 @media(min-width:801px) and (max-width:1224px) {
   #tools { flex-wrap:wrap; justify-content:flex-end; max-width:calc(100% - 404px) }
-  #omen,#toasts { top:140px } #moment,#biter { top:max(19%,220px) }
 }
 
 /* Folding panels. Folded, the buttons become one, and the readout keeps the
@@ -481,7 +447,7 @@ dialog>.close~h2,dialog>.close~small,dialog>.close~.folio { padding-right:44px }
 #source:is(:hover,:focus-visible) .arm { animation:wave .56s ease-in-out }
 @keyframes wave { 20%,60% { transform:rotate(-25deg) } 40%,80% { transform:rotate(10deg) } }
 #tools { margin-right:88px }
-@media(max-width:800px),(pointer:coarse) {
+@media(max-width:800px),(max-height:500px),(pointer:coarse) {
   #source { width:64px; height:64px }
   :is(#play:not([hidden]),#gate:has(#outfit:not([hidden])))~#source { display:none }
   #tools { margin-right:clamp(10px,2vw,24px) }
@@ -491,9 +457,13 @@ dialog>.close~h2,dialog>.close~small,dialog>.close~.folio { padding-right:44px }
 /* What hikers say. The bubbles are dark, so that none is a flash of light. */
 #speech { inset:0; overflow:hidden; pointer-events:none }
 #speech span { position:absolute; top:0; left:0; padding:.4rem .75rem; border:1px solid #fff2d366; border-radius:12px; background:var(--glass); color:var(--cream); font-size:.92rem; font-weight:650; white-space:nowrap }
-.toast.say { --rare:#a9ddca }
-.toast.say span { color:var(--cream); font-size:.87rem }
+/* It came from far away, and says so. */
+/* A name over somebody farther off. A bar and the words say who needs help, so nobody needs the color. */
+#speech .tag { padding:.12rem .5rem; border:0; border-radius:8px; background:#10151ab8; font-size:.78rem; font-weight:600 }
+#speech .tag.ill { border-left:3px solid #ffb38a }
+#speech .carried { border-style:dashed; border-color:#a8d4ff99; color:#d6e9ff; font-style:italic }
 #talk { right:0; bottom:calc(clamp(10px,2vw,24px) + 58px); z-index:4; margin:0 clamp(10px,2vw,24px); display:grid; justify-items:end; gap:8px }
+#moves { display:none }
 #phrases { display:grid; grid-template-columns:1fr 1fr; gap:6px; padding:8px; border:1px solid var(--line); border-radius:8px; background:var(--glass) }
 #phrases button { min-height:44px; padding:.5em .8em; text-align:left; white-space:nowrap }
 #phrases kbd { display:inline-block; min-width:1.5em; color:var(--gold) }
@@ -504,6 +474,8 @@ dialog>.close~h2,dialog>.close~small,dialog>.close~.folio { padding-right:44px }
    have the other side. The menu swaps the sides. */
 #hand { display:none }
 @media(pointer:coarse) {
+  /* There are no keys to name. */
+  kbd { display:none }
   #hand { display:block }
   #play { --edge:clamp(10px,2vw,24px); --ring:160px }
   #pad { display:grid; place-items:center; left:var(--edge); bottom:var(--edge); width:var(--ring); height:var(--ring); border:2px solid #fff2d355; border-radius:50%; background:var(--glass); touch-action:none }
@@ -517,7 +489,18 @@ dialog>.close~h2,dialog>.close~small,dialog>.close~.folio { padding-right:44px }
   #phrases button { white-space:normal; line-height:1.2 }
   .right-pad #pad { left:auto; right:var(--edge) }
   .right-pad #views,.right-pad #talk { right:auto; left:0 }
+  /* Beside Say, for the thumb that does not walk. */
+  #moves { right:calc(var(--edge) + 62px); bottom:calc(var(--edge) + 60px); z-index:4; display:flex; gap:6px }
+  #talk-toggle { min-height:44px }
+  #moves button { min-width:56px; min-height:44px; padding:.5em .55em; font-size:.86rem; touch-action:none }
+  .right-pad #moves { right:auto; left:calc(var(--edge) + 62px); flex-direction:row-reverse }
+  #talk:has(#phrases:not([hidden]))~#moves { display:none }
   .right-pad #phrases { right:auto; left:0 }
+}
+/* Where a row has no room for all three, they are over it. */
+@media(pointer:coarse) and (max-width:379px) {
+  #moves { right:var(--edge); bottom:calc(var(--edge) + 111px) }
+  .right-pad #moves { right:auto; left:var(--edge) }
 }
 @media(pointer:coarse) and (max-width:350px) {
   #play { --ring:140px }
@@ -528,3 +511,54 @@ dialog>.close~h2,dialog>.close~small,dialog>.close~.folio { padding-right:44px }
   #phrases { grid-template-columns:repeat(4,auto) }
   #phrases kbd { display:none }
 }
+
+/* Far worlds: the air gauge, what a ring offers, and the pack. */
+/* How a hiker feels, what helps, and the hands that are busy with it. */
+#care { display:grid; justify-items:center; gap:8px; margin-bottom:8px } #ails,#care-acts { display:flex; flex-wrap:wrap; justify-content:center; gap:7px }
+.ail { position:relative; overflow:hidden; display:flex; align-items:center; gap:9px; max-width:min(400px,94vw); padding:7px 13px 9px 10px; border:1px solid #ffb09a88; border-radius:8px; background:#2b1512ee; text-align:left; pointer-events:auto; cursor:pointer }
+.ail svg { flex:none; width:25px; fill:none; stroke:#ffc9b4; stroke-width:1.9; stroke-linecap:round; stroke-linejoin:round } .ail b { display:block; font-size:.92rem; line-height:1.2 } .ail em { display:block; font:560 .82rem/1.3 system-ui; color:#ffd9cb }
+.ail i { position:absolute; left:0; bottom:0; width:calc(100%*var(--left,1)); height:3px; background:#ff9d7c; transition:width .3s linear }
+.ail.eased { border-color:#8fe0cf99; background:#12302cee } .ail.eased svg { stroke:#b4f0e2 } .ail.eased em { color:#c9f2e8 } .ail.eased i { background:#8fe0cf }
+#care-acts button { color:#19221c; background:#8fe0cf; border:0; font-weight:800 } #care-acts button:hover { background:#b4f0e2 }
+#care-now { position:relative; overflow:hidden; min-width:min(270px,90vw); padding:9px 16px 13px; border:1px solid #8fe0cf99; border-radius:8px; background:var(--glass) } #care-now strong,#care-now em { display:block } #care-now em { font:560 .85rem/1.3 system-ui; color:#c9f2e8 }
+#care-now i { position:absolute; left:0; bottom:0; width:100%; height:5px; background:#8fe0cf; transform-origin:left; animation:tending 1s linear both } @keyframes tending { from { transform:scaleX(0) } }
+
+/* The Outfitter's counter. */
+#outfitter { width:min(940px,96vw); scrollbar-width:thin; scrollbar-color:#fff2d355 transparent; background:linear-gradient(#16302bf7,#0b201ef9) } #outfitter>small { float:none; font-size:.67rem } #outfitter h2 { margin:.1em 0 .25em; font-size:clamp(1.7rem,5vw,2.6rem) } #outfitter.first { width:min(660px,96vw) }
+#outfitter-counter { display:grid; grid-template-columns:3fr 2fr; gap:1.1rem } .first #outfitter-counter { grid-template-columns:1fr }
+#outfitter h3 { margin:0 0 .5rem; color:#b6c9bd; font:650 .72rem system-ui; letter-spacing:.14em; text-transform:uppercase }
+#outfitter ul,#outfitter ol { margin:0; padding:0; list-style:none } #outfitter .icon { flex:none; width:26px; height:26px; fill:none; stroke:currentColor; stroke-width:1.5; stroke-linecap:round; stroke-linejoin:round }
+#outfitter-says { font-size:1.08rem; color:#ffdca8 } #outfitter .bar { justify-content:space-between; min-height:44px; font-size:.88rem; color:#c6d6cb }
+#outfitter #outfitter-slots { display:grid; grid-template-columns:repeat(8,1fr); gap:6px; margin-top:.3rem }
+#outfitter-slots li { display:grid; justify-items:center; align-content:center; gap:3px; min-height:72px; padding:6px 3px; border:1.5px solid var(--gold); border-radius:6px; color:var(--cream); background:#ffb65622; text-align:center; font:620 .72rem/1.15 system-ui; overflow-wrap:anywhere }
+#outfitter-slots .many div { display:flex; justify-content:center; gap:2px } #outfitter-slots .many svg { width:20px; height:20px }
+#outfitter-slots .fixed { border-color:#fff2d355; background:#fff2d314 } #outfitter-slots .open { border:1.5px dashed #fff2d350; color:#b6c9bd; background:none }
+#outfitter-room { margin:.6rem 0 0; font-size:.88rem; color:#c6d6cb } #outfitter-room.over { color:#ffb09a; font-weight:700 } #outfitter-short { margin-top:.4rem; font-size:.88rem; color:#ffd9a8 } #outfitter-rope { margin:.6rem 0 0; padding:.5rem .8rem; border-left:3px solid var(--gold); background:#ffb65614 } #outfitter-rope.over { border-left-style:dashed; font-weight:700 } #outfitter-go { margin:.9rem 0 1.1rem; text-align:left }
+#outfitter #outfitter-shelf { align-content:start; display:grid; grid-template-columns:repeat(auto-fill,minmax(min(238px,100%),1fr)); gap:7px } #outfitter-shelf li { display:flex; gap:5px }
+#outfitter-shelf button { flex:1; display:grid; grid-template-columns:26px minmax(0,1fr) auto; gap:1px 10px; align-content:start; align-items:start; padding:9px 11px; text-align:left } #outfitter-shelf .icon { grid-row:1/3 } #outfitter-shelf strong { font-size:.92rem }
+#outfitter-shelf em { grid-area:2/2/3/4; font:520 .8rem/1.35 system-ui; color:#c6d6cb } #outfitter-shelf button small { white-space:nowrap; font:700 .74rem/1.5 system-ui; letter-spacing:0; text-transform:none; text-align:right }
+#outfitter-shelf .packed button { border-color:var(--gold); background:#ffb6561f } #outfitter-shelf .packed button small::before { content:"\2713  " } #outfitter-shelf button:disabled { cursor:default; opacity:.72 } #outfitter-shelf .plus { flex:none; display:block; width:44px; padding:0; text-align:center; font-size:1.3rem }
+#outfitter-shelf .full button { border-color:#ff9d7c } #outfitter-shelf .full :is(small,em) { color:#ffb09a }
+#outfitter-nobody { color:#c6d6cb } #outfitter-others { display:grid; gap:8px } #outfitter-others li { padding:10px 13px; border-left:3px solid #ff9d7c; border-radius:0 6px 6px 0; background:#fff2d30d } #outfitter-others .home { border-color:#8fe0cf }
+#outfitter-others small::first-letter { text-transform:uppercase } #outfitter-others small { float:right; margin-left:10px; color:#b6c9bd; font:600 .76rem/1.5 system-ui; letter-spacing:0; text-transform:none } #outfitter-others q { font-style:italic; color:#ffdca8 } .kit-row { display:flex; flex-wrap:wrap; gap:7px; margin-bottom:4px } #outfitter-others p { font-size:.9rem } #outfitter-others q { display:block; font-size:.88rem } #outfitter-others button { margin-top:7px; padding:.45em .8em; font-size:.8rem }
+/* On a small screen, the others come first, side by side. */
+@media(max-width:800px) { #outfitter-counter { grid-template-columns:minmax(0,1fr) } #outfitter-counter section { order:-1 } #outfitter #outfitter-others { display:flex; overflow-x:auto; scroll-snap-type:x proximity } #outfitter-others li { flex:0 0 min(270px,80%); scroll-snap-align:start } #outfitter-others small { display:block; float:none; margin:0 0 6px } }
+@media(max-width:560px) { #outfitter #outfitter-slots { grid-template-columns:repeat(4,1fr) } #outfitter-slots li { min-height:62px } }
+@media(prefers-reduced-motion:reduce) { .ail i { transition:none } #care-now i { animation-timing-function:steps(5) } }
+
+#doors,#acts { display:flex; flex-wrap:wrap; justify-content:center; align-items:stretch; gap:8px }
+#doors { max-width:min(720px,100vw - 24px); margin-inline:auto; gap:6px } #doors p { flex-basis:100%; margin:0; font-weight:680; text-shadow:0 1px 3px #000,0 0 12px #000 }
+#doors button { display:grid; grid-template-columns:1fr auto; gap:0 10px; align-items:center; padding:7px 12px; text-align:left }
+#doors small { grid-area:2/1; float:none; color:inherit; font:560 .74rem/1.3 system-ui; letter-spacing:0; text-transform:none } #doors .lively small { font-weight:800 } #doors .lively small::before { content:"● " } #doors kbd { grid-area:1/2/3 }
+#doors .open { color:#19221c; background:#cfb4ff; border:0; font-weight:800 } #doors .open:hover { background:#e2d2ff } #doors .along { flex:1 0 100%; color:#19221c; background:var(--gold); border:0; font-weight:800 }
+#chance { background:var(--gold) }
+#chance.going { background:linear-gradient(90deg,#ffb65659 calc(100%*var(--done,0)),transparent 0) no-repeat,var(--glass); color:var(--cream); border:1px solid var(--gold); pointer-events:none }
+#chance.going kbd { display:none }
+#carried { display:grid; gap:7px; font-size:.88rem } #carried>div { display:flex; flex-wrap:wrap; gap:7px; align-items:center } #carried strong { flex:1 1 8rem } #carried p { margin:0; font-size:.84rem; color:#b6c9bd } #carried .found { padding-left:.6rem; border-left:3px solid var(--rare) } #carried .found span { color:#cbd8ce }
+.wobble { margin:.2rem 0 0 1.2rem; font:italic 1.02rem/1.6 "Segoe Print","Bradley Hand","Comic Sans MS",cursive; color:#ffcf9a } .wobble i { display:inline-block; font-style:normal } .wobble .word { display:inline-block; white-space:nowrap }
+.aloud { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap }
+
+/* Somebody is short of air. That button comes first, and shines alone: a finger has no letter to go by. */
+#guide:has(#acts .urgent) { display:flex; flex-direction:column; gap:8px } #guide:has(#acts .urgent) #acts { order:1 } #guide:has(#acts .urgent) :is(#actions,#doors,#field-tools,#fangs,#snake-controls) { order:2 }
+#acts .urgent { order:-1; color:#19221c; background:var(--gold); border:0; font-weight:800 } #acts .urgent:hover { background:#ffd086 }
+#guide:has(#acts .urgent) #actions button { color:inherit; background:#112b29e8; border:1px solid var(--line); font-weight:650 }

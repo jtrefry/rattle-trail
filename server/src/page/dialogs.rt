@@ -10,6 +10,8 @@ use crate::game::roster::MOST_PLAYERS;
 /// The dialogs of a run.
 pub fn on_the_trail(page: &mut Html) {
     bag(page);
+    stove(page);
+    outfitter(page);
     menu(page);
     depart(page);
     result(page);
@@ -17,7 +19,6 @@ pub fn on_the_trail(page: &mut Html) {
 
 /// The dialogs that open at camp too.
 pub fn anywhere(page: &mut Html) {
-    journal(page);
     ranks(page);
     account(page);
     den(page);
@@ -41,9 +42,56 @@ fn bag(page: &mut Html) {
         dialog.element_text("h2", &[("id", "bag-title")], "Trail bag");
         dialog.element_text("h3", &[], "Equipment");
         dialog.element_text("div", &[("id", "gear-slots")], "");
+        dialog.element_text("h3", &[], "Pack");
+        dialog.element_text("div", &[("id", "carried")], "");
         dialog.element_text("h3", &[], "Supplies");
         dialog.element_text("div", &[("id", "supplies")], "");
         dialog.element_text("p", &[("id", "bag-help")], "");
+        // What was just done, or why not. It is in sight wherever the bag is scrolled to.
+        dialog.element_text("p", &[("id", "bag-says"), ("class", "says"), ("role", "status"), ("tabindex", "-1")], "");
+    });
+}
+
+/// A hot stove in a cabin: what goes in, and which medicine comes out.
+fn stove(page: &mut Html) {
+    page.element("dialog", &[("id", "stove"), ("aria-labelledby", "stove-title"), ("aria-describedby", "stove-note")], |dialog| {
+        close(dialog, "Leave the stove");
+        dialog.element_text("small", &[], "The cabin stove");
+        dialog.element_text("h2", &[("id", "stove-title")], "Cook a medicine");
+        dialog.element("div", &[("class", "going-in")], |part| {
+            part.element_text("ul", &[("id", "stove-in"), ("aria-hidden", "true")], "");
+            part.element_text("p", &[("id", "stove-note")], "");
+        });
+        dialog.element_text("ul", &[("id", "stove-shelf"), ("aria-label", "What to make")], "");
+        dialog.element_text("p", &[("id", "stove-says"), ("class", "says"), ("role", "status")], "");
+    });
+}
+
+/// The Outfitter's counter, by the ring: what goes along, and what went along
+/// with the last hikers.
+fn outfitter(page: &mut Html) {
+    page.element("dialog", &[("id", "outfitter"), ("aria-labelledby", "outfitter-title"), ("aria-describedby", "outfitter-says")], |dialog| {
+        close(dialog, "Leave the counter");
+        dialog.element_text("small", &[], "The Outfitter, by the ring");
+        dialog.element_text("h2", &[("id", "outfitter-title")], "");
+        dialog.element_text("p", &[("id", "outfitter-says")], "");
+        dialog.element("div", &[("class", "bar")], |bar| {
+            bar.element_text("p", &[("id", "outfitter-note")], "");
+            bar.element_text("button", &[("type", "button"), ("id", "outfitter-last"), ("hidden", "")], "Pack as last time");
+        });
+        dialog.element_text("ul", &[("id", "outfitter-slots"), ("aria-label", "In your pack")], "");
+        dialog.element_text("p", &[("id", "outfitter-room"), ("role", "status")], "");
+        dialog.element_text("p", &[("id", "outfitter-short"), ("hidden", "")], "");
+        dialog.element_text("p", &[("id", "outfitter-rope"), ("role", "status"), ("hidden", "")], "");
+        dialog.element_text("button", &[("type", "button"), ("id", "outfitter-go"), ("class", "primary")], "");
+        dialog.element("div", &[("id", "outfitter-counter")], |counter| {
+            counter.element_text("ul", &[("id", "outfitter-shelf"), ("aria-label", "On the shelf")], "");
+            counter.element("section", &[], |told| {
+                told.element_text("h3", &[], "What the last hikers packed");
+                told.element_text("p", &[("id", "outfitter-nobody"), ("hidden", "")], "Nobody has been lately. Somebody has to be first, and you are standing nearest.");
+                told.element_text("ol", &[("id", "outfitter-others")], "");
+            });
+        });
     });
 }
 
@@ -57,7 +105,7 @@ fn menu(page: &mut Html) {
         dialog.element("div", &[("class", "buttons")], |part| {
             part.element_text("button", &[("class", "how-open")], "How to play");
             part.element_text("button", &[("id", "menu-snakes")], "My snakes");
-            part.element_text("button", &[("id", "menu-ranks"), ("hidden", "")], "Leaderboard");
+            part.element_text("button", &[("id", "menu-ranks"), ("hidden", "")], "Old records");
             part.element_text("button", &[("id", "menu-bite"), ("hidden", "")], "Last snake that bit you");
             part.element_text("button", &[("id", "hand")], "Move round control to the right");
             part.element_text("button", &[("id", "mute")], "Mute sounds");
@@ -74,6 +122,12 @@ fn menu(page: &mut Html) {
                 part.element_text("button", &[("id", "zoom-reset")], "Reset zoom");
                 part.element_text("button", &[("id", "zoom-in"), ("aria-label", "Zoom in")], "+");
             });
+        });
+        dialog.element("div", &[("class", "buttons")], |part| {
+            part.element_text("button", &[("id", "menu-morph")], "");
+            part.element_text("button", &[("id", "menu-players")], "Who is playing");
+            part.element_text("button", &[("id", "menu-all"), ("hidden", "")], "Show every button");
+            part.element_text("button", &[("id", "menu-leave")], "Leave game");
         });
         dialog.element_text("button", &[("id", "resume"), ("class", "primary")], "Resume");
     });
@@ -158,29 +212,11 @@ fn result(page: &mut Html) {
     });
 }
 
-/// Everything a player has built up.
-fn journal(page: &mut Html) {
-    page.element("dialog", &[("id", "journal-book"), ("aria-labelledby", "journal-title")], |dialog| {
-        close(dialog, "Close journal");
-        dialog.element_text("h2", &[("id", "journal-title")], "Camp journal");
-        dialog.element("div", &[("class", "seg"), ("id", "journal-tabs"), ("role", "group"), ("aria-label", "Journal pages")], |part| {
-            part.element_text("button", &[("data-tab", "finds")], "Finds");
-            part.element_text("button", &[("data-tab", "contracts")], "Contracts");
-            part.element_text("button", &[("data-tab", "craft")], "Craft");
-            part.element_text("button", &[("data-tab", "trader")], "Trader");
-            part.element_text("button", &[("data-tab", "feats")], "Feats");
-            part.element_text("button", &[("data-tab", "legends")], "Legends");
-        });
-        dialog.element_text("p", &[("id", "journal-message"), ("role", "status")], "");
-        dialog.element_text("div", &[("id", "journal-page")], "");
-    });
-}
-
 /// The best scores.
 fn ranks(page: &mut Html) {
     page.element("dialog", &[("id", "ranks"), ("aria-labelledby", "ranking-title")], |dialog| {
-        close(dialog, "Close leaderboard");
-        dialog.element_text("h2", &[("id", "ranking-title")], "Leaderboard");
+        close(dialog, "Close old records");
+        dialog.element_text("h2", &[("id", "ranking-title")], "Old records");
         dialog.element("div", &[("class", "seg"), ("id", "rank-tabs"), ("role", "group"), ("aria-label", "Scores")], |part| {
             part.element_text("button", &[("data-board", "run")], "This run");
             part.element_text("button", &[("data-board", "hiker")], "Hikers");
@@ -248,6 +284,7 @@ fn portrait(page: &mut Html) {
             part.element_text("button", &[("id", "show-bite"), ("hidden", "")], "Last bite");
         });
         dialog.element_text("button", &[("id", "portrait-morph"), ("class", "primary"), ("hidden", "")], "Become this snake");
+        dialog.element_text("button", &[("id", "portrait-story"), ("type", "button"), ("hidden", "")], "Read its life story");
         dialog.void("img", &[("id", "portrait-picture"), ("alt", ""), ("width", "1536"), ("height", "1536")]);
         dialog.element("div", &[("id", "portrait-pages")], |part| {
             part.element_text("button", &[("id", "portrait-back"), ("aria-label", "Previous")], "←");

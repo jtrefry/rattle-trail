@@ -1,0 +1,241 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+//! What the journal says of Thaw.
+
+use crate::game::book::{body, seen, understood, watched, Being, Body, Life, Pages, Shape, Spin};
+use crate::game::moments::{Moment, When};
+
+pub static PAGES: Pages = Pages {
+    line: "The whole planet freezes and flowers in less than an hour, and everything there lives at a different speed.",
+    beside: &[
+        ("A year is", "winter, and then a party", "four seasons, taking turns"),
+        ("The far sun is", "as wide as ours, and half as bright", "always about the same"),
+        ("The near sun is", "1.7 times as wide, and it means it", "always about the same"),
+        ("Winter comes to", "everybody at once", "one half at a time"),
+    ],
+    star: "Coin is white and small, and Thaw goes round it on a path like a stretched hoop. Far out it is winter for the whole world at once. Then it swings in close, and hurries past, and that is summer.",
+    real: "A planet is slowest where it is farthest from its sun. So the long way round is all winter, and high summer is over almost before anybody has found their hat. On Earth, some frogs really do freeze solid, and wake.",
+    bent: "A year like this would take months, and an ocean would take the edge off it. You have forty-seven minutes.",
+    bring: &[
+        ("Coat", "for winter, which is most of it"),
+        ("Tanks", "for summer, when there is no ice left to breathe"),
+        ("Canteen", "for high summer, when the sun remembers where you live"),
+        ("A watch", "because the lake will not wait"),
+    ],
+    sky: "A small white sun, like a coin on a cloth. It gets bigger. Keep an eye on it.",
+    air: "Old air, locked in blue ice. Winter has plenty. Summer has none.",
+    danger: "Cold, then thin ice, then no ice, then heat. Something is under the snow.",
+    look: "In the winter they are few, and slow, and some are under something. When it melts, everybody is out at once, and nobody has time to talk. Come for both.",
+    hours: &[
+        (0.0, "It is deep winter. The lake is a road."),
+        (0.4, "It is the end of winter. The booms are getting closer together."),
+        (0.489, "It is the Break. If you are on the lake, do not be."),
+        (0.617, "It is high summer. Everything that wants to live is doing it now."),
+        (0.873, "It is the Laying Down. Everybody is putting something away for next year."),
+        (0.957, "The first ice is on the lake. Give it a minute."),
+    ],
+    story: ("The Night Shift", "Spring has come and gone many times. So who is still asleep?"),
+    wobble: "somebody has to stay up. you are welcome",
+    places: &[
+        ("booming-lake", "In winter it is a road, and it sings. In summer it is a lake, and you find out what you walked over."),
+        ("sleepers", "Rows of small animals, frozen, and put away tidily. In summer, rows of beds."),
+        ("long-mound", "A long, low hill beside a ring. It is just a hill. It was not quite there last year."),
+        ("warm-spring", "In winter it is the only green for a mile, and everybody is here, being very polite about it."),
+        ("blue-stair", "Old ice, in layers. Every step down is a few hundred years. Mind the bronze age."),
+        ("relay-rock", "A wall of marks, by people who had one summer to write in."),
+        ("old-slow", "A gray cushion of moss. It is older than writing, and it has a view on it."),
+        ("drift-halls", "Tunnels under the snow, blue with daylight. In summer they are not there, and there is nothing to show for it."),
+        ("counting-tree", "Bare, nearly always. Somebody is counting."),
+    ],
+    lives: LIVES,
+    system: SYSTEM,
+};
+
+/// There is no old ice in summer, and nobody in the bath.
+const ICE: When = When::Dial(0, 0.99, 1.01);
+
+const LIVES: &[Life] = &[
+    Life { id: "hauler", name: "Haulers", kind: Being::Creature, model: "hauler", needs: &[("step round the beds of", "clink")], steps: &[] },
+    Life { id: "clink", name: "Clinks", kind: Being::Creature, model: "clink", needs: &[("sleep under", "drift")], steps: &[] },
+    Life {
+        id: "dashling",
+        name: "Dashlings",
+        kind: Being::Creature,
+        model: "dashling",
+        needs: &[("live on", "giant-flower"), ("feed", "old-slow")],
+        steps: &[
+            seen("dashling-1", "Dashlings", "dashling", "It ran past, had a childhood, and ran back."),
+            Moment {
+                hold: 6.0,
+                says: "Born after the Break, grown up by noon, and gone before the frost. It has never seen a winter. It has heard, from somebody who had also never seen one.",
+                hint: "Keep up with them for a moment, in summer.",
+                ..watched("dashling-2", "Dashlings", "dashling")
+            },
+            Moment {
+                hold: 6.0,
+                when: &[When::Still],
+                says: "They write down what they have learned, for children they will never meet. It is mostly directions, and it is always right. Read their wall before you go anywhere.",
+                hint: "Let them come and look at you. To them, you are a hill.",
+                ..understood("dashling-3", "Dashlings", "dashling")
+            },
+        ],
+    },
+    Life {
+        id: "threes",
+        name: "The Threes and the Fives",
+        kind: Being::Creature,
+        model: "threes",
+        needs: &[("sing in", "larch")],
+        steps: &[
+            seen("threes-1", "The Threes and the Fives", "threes", "A small insect, humming half a tune."),
+            Moment {
+                hold: 10.0,
+                says: "One kind is out every third summer, and the other every fifth. So no enemy can ever learn when to expect them. Nor can their friends.",
+                hint: "Listen to the whole of it.",
+                ..watched("threes-2", "The Threes and the Fives", "threes")
+            },
+            Moment {
+                hold: 6.0,
+                when: &[When::Crouched],
+                says: "Three times five is fifteen. In that year they are both out, and neither has ever known that its tune was only half of one. Count from the last one, and be here.",
+                hint: "Get down among them, and do a small sum.",
+                ..understood("threes-3", "The Threes and the Fives", "threes")
+            },
+        ],
+    },
+    Life {
+        id: "old-slow",
+        name: "Old Slow",
+        kind: Being::Plant,
+        model: "old-slow",
+        needs: &[("holds up the hill under", "larch")],
+        steps: &[
+            seen("old-slow-1", "Old Slow", "old-slow", "A cushion of gray moss, about as big as a bed. It was here before the hill was finished."),
+            Moment {
+                hold: 12.0,
+                when: &[When::Still],
+                says: "It has moved a hand's width since people learned to write. It thinks of the seasons as a flicker, and of you as a rumor.",
+                hint: "Stay a while. No, longer than that.",
+                ..watched("old-slow-2", "Old Slow", "old-slow")
+            },
+            Moment {
+                act: "Sit down on it",
+                hold: 8.0,
+                when: &[When::Hiker],
+                says: "Warm, dry, and softer than any bed at home. The rock under it has not shifted in ten thousand years. If the ice is going, this is the place to watch from.",
+                hint: "It does not mind being sat on. It has not found out yet.",
+                ..understood("old-slow-3", "Old Slow", "old-slow")
+            },
+        ],
+    },
+    Life {
+        id: "giant-flower",
+        name: "Giant flowers",
+        kind: Being::Plant,
+        model: "giant-flower",
+        needs: &[("are fed by", "drift")],
+        steps: &[
+            Moment { when: &[When::Dial(1, 0.3, 1.01)], ..seen("giant-flower-1", "Giant flowers", "giant-flower", "A flower, and you have to look up at it.") },
+            Moment {
+                when: &[When::Dial(1, 0.5, 1.01)],
+                says: "It has about twelve minutes to be a flower. It was all packed before the snow came, down to the last petal, so in spring it only has to unfold.",
+                hint: "Stand under one while there is still a summer.",
+                ..watched("giant-flower-2", "Giant flowers", "giant-flower")
+            },
+            Moment {
+                hold: 5.0,
+                when: &[When::Crouched, When::Dial(1, 0.5, 1.01)],
+                says: "Down here nobody can see you, and you cannot see them. This is also where the rattlesnakes lie in summer, in their good colors. Look, and then sit.",
+                hint: "Get down among the stems.",
+                ..understood("giant-flower-3", "Giant flowers", "giant-flower")
+            },
+        ],
+    },
+    Life {
+        id: "larch",
+        name: "Larches",
+        kind: Being::Plant,
+        model: "larch",
+        needs: &[("would slide down the hill without", "old-slow")],
+        steps: &[
+            seen("larch-1", "Larches", "larch", "A tall, thin, patient sort of tree. It has seen a lot of weather, and it has been polite about all of it."),
+            Moment {
+                when: &[When::Dial(0, 0.5, 1.01)],
+                says: "It grows needles in spring and gives them all up by winter, so the snow has nothing to hold on to. Standing there with nothing on is the clever part.",
+                hint: "Keep one company in the snow.",
+                ..watched("larch-2", "Larches", "larch")
+            },
+            Moment {
+                act: "Knock on the trunk",
+                hold: 2.0,
+                when: &[When::Hiker],
+                says: "Solid, all the way to the ground, and the ground here is ground all year. Nothing grows on the lake. When the booms get close together, walk to the nearest larch.",
+                hint: "What does it stand on? Knock, and find out.",
+                ..understood("larch-3", "Larches", "larch")
+            },
+        ],
+    },
+    Life {
+        id: "old-air",
+        name: "Old ice",
+        kind: Being::Plant,
+        model: "source",
+        needs: &[("is pressed out of", "drift")],
+        steps: &[
+            Moment { when: &[ICE], ..seen("old-air-1", "Old ice", "source", "Blue ice, full of very small bubbles. It is not alive. It is where some of the living went.") },
+            Moment {
+                when: &[When::Full],
+                says: "Snow traps the air as it packs down. So each bubble is a breath of a summer from before there were hikers. At home, we read old skies in the ice just like this.",
+                hint: "Look into a block of it for a while, in winter.",
+                ..watched("old-air-2", "Old ice", "source")
+            },
+            Moment {
+                when: &[When::Breathed],
+                says: "It smells of warm grass, from a summer that nobody remembers. One breath to a block, once a winter. In summer there is none, so summer is when you carry your own.",
+                hint: "Warm one, and breathe in.",
+                ..understood("old-air-3", "Old ice", "source")
+            },
+        ],
+    },
+    Life {
+        id: "night-shift",
+        name: "The night shift",
+        kind: Being::Snake,
+        model: "thaw",
+        needs: &[("counts", "hauler"), ("looks in on", "clink")],
+        steps: &[
+            Moment { range: 14.0, ..seen("night-shift-1", "The night shift", "thaw", "A rattlesnake in a pale winter coat. It looks like somebody with a lamp and a list.") },
+            Moment {
+                range: 13.0,
+                hold: 5.0,
+                says: "It is far milder under the snow than on top of it, so that is where it works. All you would see is a rattle, going along like a fin.",
+                hint: "Watch one from where it cannot reach.",
+                ..watched("night-shift-2", "The night shift", "thaw")
+            },
+            Moment {
+                hold: 4.0,
+                when: &[When::Holding("thaw")],
+                says: "It is shivering, to keep warm, and it finds you by your own warmth. On bare rock it cannot come up under you. In deep snow, it is a shark, and you are a very slow boat.",
+                hint: "Carry one on the staff for a moment.",
+                wobble: "we were checking if you were awake. you are now",
+                ..understood("night-shift-3", "The night shift", "thaw")
+            },
+        ],
+    },
+    Life {
+        id: "regular",
+        name: "The Regular",
+        kind: Being::Snake,
+        model: "spring",
+        needs: &[],
+        steps: &[Moment { when: &[ICE], ..seen("regular-1", "The Regular", "spring", "On Thaw: up to the neck in the Warm Spring, with a small towel on its head. It is good to be a regular.") }],
+    },
+];
+
+const SYSTEM: &[Body] = &[
+    Body { size: 2.0, paint: ("#f0ead8", "#a79c7f"), line: "White, bright, and exactly the size it says it is.", ..body("coin", "Coin", Shape::Sun, "") },
+    Body { away: 10.0, size: 0.95, turns: 1.0, stretch: 0.25, nearest: 35.0 / 47.0, starts: 0.5, spin: Spin::Free, paint: ("#e8f1f4", "#5f8199"), ..body("thaw", "Thaw", Shape::World, "coin") },
+    Body { away: 22.0, size: 2.0, turns: 0.12, starts: 0.35, line: "It leaned on Thaw's path for a billion years until it was this shape. It says it was only resting.", paint: ("#a8b9c9", "#4a5d74"), ..body("elbow", "Elbow", Shape::Giant, "coin") },
+    Body { away: 2.9, size: 0.3, turns: 2.6, starts: 0.1, line: "A moon with nothing on it but a very good view.", paint: ("#d8d2c4", "#6b675c"), ..body("cuff", "Cuff", Shape::Moon, "elbow") },
+];

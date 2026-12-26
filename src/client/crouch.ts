@@ -63,13 +63,14 @@ export function poseCrouch(actor: Croucher) {
   }
 }
 
-function tilt(bone: THREE.Object3D,axis: THREE.Vector3,angle: number) {
+/** Turn a bone about an axis of the world. */
+export function tilt(bone: THREE.Object3D,axis: THREE.Vector3,angle: number) {
   const local = axis.clone().applyQuaternion(bone.parent!.getWorldQuaternion(new THREE.Quaternion()).invert());
   bone.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(local,angle));
 }
 
 /** Bend a knee toward `pole`, so that the ankle comes to `target`. */
-function bend(thigh: THREE.Object3D,calf: THREE.Object3D,foot: THREE.Object3D,target: THREE.Vector3,pole: THREE.Vector3) {
+export function bend(thigh: THREE.Object3D,calf: THREE.Object3D,foot: THREE.Object3D,target: THREE.Vector3,pole: THREE.Vector3) {
   const hip = thigh.getWorldPosition(new THREE.Vector3()), knee = calf.getWorldPosition(new THREE.Vector3());
   const upper = hip.distanceTo(knee), lower = knee.distanceTo(foot.getWorldPosition(new THREE.Vector3()));
   const axis = target.clone().sub(hip);

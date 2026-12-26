@@ -2,10 +2,12 @@
 // SPDX-License-Identifier: MIT
 //
 // The leap of a snake that bites. The bitten player sees it come at the
-// camera, face and fangs first, in every view. Everyone else sees it hit the
-// hiker's body. The server has already decided the bite: this only shows it.
+// camera, face and fangs first, in every view. Everyone else sees its neck
+// shoot out at the hiker's leg, and its coil slide after it over the ground.
+// The server has already decided the bite: this only shows it.
 import * as THREE from "three";
 import type { TrailAnimal } from "./animal.ts";
+import type { SnakeMotion, Strike } from "./motion.ts";
 
 /** Milliseconds to arrive, to hold on, and to fall away. */
 const LAUNCH = 130, HOLD = 330, DROP = 360;
@@ -94,9 +96,77 @@ export function carryHead(animal: TrailAnimal, goal: THREE.Vector3, ahead: THREE
   root.updateMatrixWorld(true);
 }
 
+/** How far a snake that hits nobody slides, in meters. */
+export const MISSES = .35;
+/** How much of its length a snake can shoot out of its coil, at the least and at the most. */
+const NECK = [.14,.33] as const;
+/** How far from the middle of a leg the mouth stops, in meters. */
+const SKIN = .1;
+
+const eased = (from: number, to: number, x: number) => THREE.MathUtils.smoothstep(x,from,to);
+
+/** Where the mouth gets to when the neck leaves the coil at joint `from` and bends this far. The library shapes a strike in the same way. */
+function mouthAt({ sig, len, byawU, hx, hz }: SnakeMotion, from: number, bend: number, rise: number) {
+  let x = hx[from]!, z = hz[from]!;
+  const neck = sig[from]!, flat = Math.sqrt(Math.max(0,1-(rise/neck)**2));
+  for (let i = from-1; i>=0; i--) {
+    const q = (sig[i]!+len[i]!/2)/neck, own = byawU[i]!;
+    const way = own+(byawU[from]!+bend*(1-eased(.55,1,q))-own)*(1-eased(.5,1,q));
+    x += Math.sin(way)*len[i]!*flat;
+    z += Math.cos(way)*len[i]!*flat;
+  }
+  return { x, z };
+}
+
+/**
+ * Aim a strike. The library bends a neck by no more than 70 degrees, so out of
+ * a coil it often goes past a leg. This tries every bend, and gives back how
+ * far the coil must slide after the neck when it is too short.
+ */
+function aim(motion: SnakeMotion, strike: Strike, target: THREE.Vector3, from: THREE.Vector3, high: number) {
+  const { sig, TL } = motion, [dx,dz] = [target.x-from.x,target.z-from.z], away = Math.hypot(dx,dz) || 1;
+  const goal = { x:target.x-dx/away*SKIN, z:target.z-dz/away*SKIN };
+  let least = Infinity, slid = new THREE.Vector3();
+  for (let joint = 1; joint<motion.byawU.length && sig[joint]!<=NECK[1]*TL; joint++) {
+    if (sig[joint]!<NECK[0]*TL) continue;
+    const rise = Math.min(high,.6*sig[joint]!);
+    for (let bend = -3; bend<=3; bend += .1) {
+      const mouth = mouthAt(motion,joint,bend,rise), x = goal.x-mouth.x, z = goal.z-mouth.z, gap = Math.hypot(x,z);
+      if (gap>=least) continue;
+      least = gap;
+      slid = new THREE.Vector3(x,0,z);
+      [strike.ia,strike.Ls,strike.aimYaw,strike.aimLift] = [joint,sig[joint]!,bend,rise];
+    }
+  }
+  return slid;
+}
+
 /** How far in front of the camera the head fills most of the view. */
 export function closeUp(camera: THREE.PerspectiveCamera, headLength: number, calm: boolean) {
   const tall = 2*Math.tan(THREE.MathUtils.degToRad(camera.fov)/2);
   const span = Math.min(tall,tall*camera.aspect*1.1);
   return Math.max(camera.near*3,headLength*1.5/(1.05*span))*(calm ? 2.2 : 1);
+}
+
+/**
+ * Aim the strike that has just begun, and time it so that the neck is out as
+ * soon as the server says that it bit, and holds on for as long as the leap
+ * does. A second here is less than half of one, as `advanceSnakeRig` plays a
+ * strike faster. Gives back how far the coil must slide after the neck.
+ */
+export function strikeOut(motion: SnakeMotion, target: THREE.Vector3, from: THREE.Vector3) {
+  const { oneshots, postures } = motion.layer, high = target.y-from.y, strike = oneshots.findLast(({ name }) => name==="strike");
+  if (!strike) return null;
+  strike.fade = .12;
+  strike.T = { cock:.01, hold:.02, hit:.32, stay:1.05, back:1.6, end:2 };
+  strike.dur = 2;
+  // Two poses for one neck would add up, and send its head straight up.
+  postures.length = 0;
+  return aim(motion,strike,target,from,high);
+}
+
+/** Let go, and draw the neck back over the coil without dropping it. */
+export function drawBack({ layer }: SnakeMotion) {
+  for (const strike of layer.oneshots) strike.fade = .5;
+  for (const pose of layer.postures) pose.w = Math.max(pose.w,.6);
 }

@@ -1,0 +1,686 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+//! The life story of one snake, written from what really happened to it.
+//!
+//! `records.rt` counts what a snake is paid for. This keeps the rest: where it
+//! has been, what shade it turned there, who picked it up, and the best place
+//! it ever hid. No rule reads it. It is only true.
+
+use json::Value;
+
+use super::goods::LANDMARKS;
+use super::legend::{amount, counts_in, counts_json, Counts};
+use super::names::{on, within};
+use super::out::{array, num_in, opt_str_in, str_in, text_of, Out};
+use super::records::{life, Life, Note};
+use super::shade::turned;
+use super::snake::SnakeInfo;
+use super::state::{Game, Key, Player};
+use super::store::strange;
+use super::util::{dist, pt, round, Pt};
+use super::worlds::{named, of};
+
+/// A hiker this close to a hidden snake could step on it.
+const CLOSE: f64 = 5.0;
+/// One this far off has walked on.
+const GONE: f64 = 9.0;
+/// An adult rattlesnake is about this long, in meters.
+const LENGTH: f64 = 1.2;
+
+/// The best place a snake ever hid: where a hiker stayed near it the longest,
+/// and walked on.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Hide {
+    /// Where it was, as words.
+    pub place: String,
+    /// How near the hiker came, in meters, and for how many seconds.
+    pub gap: f64,
+    pub seconds: f64,
+}
+
+/// What is kept about one snake. A field missing from an older record starts
+/// empty.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Story {
+    /// How often it went to each world, and the one it was in last.
+    pub worlds: Counts,
+    pub last: String,
+    /// The palest and the darkest it turned in each, from 0 to 1.
+    pub pale: Counts,
+    pub dark: Counts,
+    /// What it did, and what was done to it, by how often.
+    pub did: Counts,
+    pub hide: Hide,
+    /// Its shade when somebody last played it, and when that was.
+    pub shade: f64,
+    pub shade_at: f64,
+    /// Fields of a newer server, kept as they were.
+    unknown: Vec<(String, Value)>,
+}
+
+const KNOWN: [&str; 8] = ["worlds", "last", "pale", "dark", "did", "hide", "shade", "shadeAt"];
+
+/// What a run as a snake adds to the story, until it is saved.
+#[derive(Default)]
+pub struct Diary {
+    /// From -1, as dark as it goes, to 1, as pale.
+    pub shade: f64,
+    pub turned_at: f64,
+    /// They have been told that a native made room for them.
+    pub greeted: bool,
+    /// Meters crawled since the story was last saved.
+    pub crawled: f64,
+    /// What the shelter it is in has seen so far.
+    hiding: Hide,
+    passed_at: f64,
+}
+
+impl Diary {
+    /// The shade that everybody sees, unless it is the snake's own.
+    pub fn shown(&self) -> Option<f64> {
+        Some(neat(self.shade)).filter(|shade| *shade != 0.0)
+    }
+}
+
+/// To two digits, so that a record does not change with every breath.
+fn neat(value: f64) -> f64 {
+    round(value * 100.0) / 100.0
+}
+
+fn raise(counts: &mut Counts, id: &str, to: f64) {
+    let most = counts.or_insert(id.to_owned(), 0.0);
+    *most = most.max(neat(to));
+}
+
+impl Story {
+    pub fn read(value: &Value) -> Story {
+        let nothing = Value::Object(Vec::new());
+        let hide = value.get("hide").unwrap_or(&nothing);
+        Story {
+            worlds: counts_in(value, "worlds"),
+            last: str_in(value, "last").to_owned(),
+            pale: counts_in(value, "pale"),
+            dark: counts_in(value, "dark"),
+            did: counts_in(value, "did"),
+            hide: Hide {
+                place: str_in(hide, "place").to_owned(),
+                gap: amount(hide, "gap"),
+                seconds: amount(hide, "seconds"),
+            },
+            shade: amount(value, "shade"),
+            shade_at: amount(value, "shadeAt"),
+            unknown: strange(value, &KNOWN),
+        }
+    }
+
+    pub fn to_json(&self) -> String {
+        let mut hide = Out::new();
+        hide.str("place", &self.hide.place);
+        hide.num("gap", self.hide.gap);
+        hide.num("seconds", self.hide.seconds);
+        let mut out = Out::new();
+        out.raw("worlds", &counts_json(&self.worlds));
+        out.str("last", &self.last);
+        out.raw("pale", &counts_json(&self.pale));
+        out.raw("dark", &counts_json(&self.dark));
+        out.raw("did", &counts_json(&self.did));
+        out.raw("hide", &hide.finish());
+        out.num("shade", self.shade);
+        out.num("shadeAt", self.shade_at);
+        for (name, value) in &self.unknown {
+            out.raw(name, &text_of(value));
+        }
+        out.finish()
+    }
+
+    fn times(&self, deed: &str) -> f64 {
+        self.did.get(deed).copied().unwrap_or(0.0)
+    }
+
+    /// Its best place, if this one was better.
+    fn hid(&mut self, hide: &Hide) {
+        if hide.seconds >= 1.0 && round(hide.seconds) > self.hide.seconds {
+            self.hide = Hide { place: hide.place.clone(), gap: neat(hide.gap), seconds: round(hide.seconds) };
+        }
+    }
+}
+
+/// Where somebody would say this is: the nearest place that has a name.
+pub fn place_name(at: Pt) -> String {
+    let world = of(at);
+    let marks = LANDMARKS.iter().filter(|mark| of(mark.at).id == world.id).map(|mark| (mark.name, mark.at));
+    let places = world.far.map_or(&[][..], |far| far.places).iter().map(|place| (place.name, place.at));
+    let nearest = marks.chain(places).min_by(|a, b| dist(a.1, at).total_cmp(&dist(b.1, at)));
+    let name = within(nearest.map_or(world.name, |(name, _)| name));
+    if world.far.is_some() && nearest.is_some() { format!("{name}, {}", on(world)) } else { name }
+}
+
+impl Game {
+    fn story(&mut self, snake: &str) -> Story {
+        let saved: Option<Value> = self.store.get(&format!("story:{snake}"));
+        saved.map_or(Story::default(), |saved| Story::read(&saved))
+    }
+
+    fn keep_story(&mut self, snake: &str, story: &Story) {
+        if let Ok(value) = json::from_str(&story.to_json()) {
+            let value: Value = value;
+            self.store.put(&format!("story:{snake}"), &value);
+        }
+    }
+
+    /// The snake whose story this player is in, if it has one. The loaner is
+    /// everybody's, and remembers nothing.
+    fn told_of(&self, key: Key) -> Option<String> {
+        let player = self.player(key).filter(|player| self.legends && !player.drill && !player.hiker())?;
+        player.snake.as_ref().filter(|snake| snake.individual()).map(|snake| snake.id.clone())
+    }
+
+    /// Somebody has just become this snake. Its shade has gone on fading
+    /// while it slept.
+    pub fn begin_story(&mut self, key: Key) {
+        let now = self.now;
+        let story = self.told_of(key).map_or(Story::default(), |snake| self.story(&snake));
+        let Some(player) = self.player_mut(key) else { return };
+        player.diary = Diary {
+            shade: turned(story.shade, 0.0, (now - story.shade_at) / 1000.0),
+            turned_at: now,
+            greeted: player.diary.greeted,
+            ..Diary::default()
+        };
+        if !player.hiker() {
+            self.follow_story(key);
+            self.margin(key, "became");
+        }
+    }
+
+    /// This snake is about to be put away. Its shade is as it is now.
+    pub fn end_story(&mut self, key: Key) {
+        let now = self.now;
+        self.follow_story(key);
+        let Some(snake) = self.told_of(key) else { return };
+        let mut story = self.story(&snake);
+        if story.shade != 0.0 {
+            story.shade_at = now;
+            self.keep_story(&snake, &story);
+        }
+    }
+
+    /// Follow everybody who is out there, every few seconds.
+    pub fn live_stories(&mut self) {
+        if !self.legends {
+            return;
+        }
+        for key in self.keys() {
+            if self.player(key).map_or(false, Player::hiker) {
+                self.overhear(key);
+            } else {
+                self.follow_story(key);
+            }
+            self.meet_kinds(key);
+        }
+    }
+
+    /// Write down what the last few seconds brought.
+    fn follow_story(&mut self, key: Key) {
+        let now = self.now;
+        let Some(player) = self.player(key) else { return };
+        let world = of(player.b.at).id;
+        let hidden = player.b.hidden || player.hollow.is_some();
+        let watched = self.players.iter().any(|other| other.hiker() && dist(other.b.at, player.b.at) < GONE);
+        let Some(player) = self.player_mut(key) else { return };
+        // A hiding place is judged once everybody has walked on.
+        let mut hid = Hide::default();
+        if !watched || !hidden {
+            hid = std::mem::take(&mut player.diary.hiding);
+        }
+        if watched {
+            hid = Hide::default();
+        }
+        let shade = neat(player.diary.shade);
+        let mut crawled = 0.0;
+        if player.diary.crawled >= 10.0 {
+            crawled = round(std::mem::take(&mut player.diary.crawled));
+        }
+        if hid.seconds >= 1.0 && hid.gap < 2.5 {
+            self.margin(key, "unseen");
+        }
+        let Some(snake) = self.told_of(key) else { return };
+        let before = self.story(&snake);
+        let mut story = before.clone();
+        if story.last != world {
+            story.last = world.to_owned();
+            *story.worlds.or_insert(world.to_owned(), 0.0) += 1.0;
+        }
+        if shade.abs() > 0.1 {
+            raise(if shade > 0.0 { &mut story.pale } else { &mut story.dark }, world, shade.abs());
+        }
+        if crawled > 0.0 {
+            *story.did.or_insert("meters".to_owned(), 0.0) += crawled;
+        }
+        story.hid(&hid);
+        if story.shade != shade {
+            story.shade = shade;
+            story.shade_at = now;
+        }
+        if story != before {
+            self.keep_story(&snake, &story);
+        }
+    }
+
+    /// Whoever is bitten, or bends down with a stick, has seen it after all.
+    pub fn found_out(&mut self, key: Key) {
+        if let Some(player) = self.player_mut(key) {
+            player.diary.hiding = Hide::default();
+        }
+    }
+
+    /// Something happened to the snake that this player is, or it did
+    /// something.
+    pub fn story_did(&mut self, key: Key, deed: &str) {
+        let Some(snake) = self.told_of(key) else { return };
+        let mut story = self.story(&snake);
+        *story.did.or_insert(deed.to_owned(), 0.0) += 1.0;
+        self.keep_story(&snake, &story);
+    }
+
+    /// This hiker took a step. Any hidden snake beside them holds its breath.
+    pub fn walk_by(&mut self, hiker: Key) {
+        let now = self.now;
+        let Some(at) = self.player(hiker).filter(|player| player.about() && player.hiker()).map(|player| player.b.at) else { return };
+        for snake in self.players.iter_mut() {
+            let gap = dist(snake.b.at, at);
+            let lies = snake.b.hidden || snake.hollow.is_some();
+            if snake.hiker() || !lies || gap > CLOSE || snake.b.carried_by.is_some() {
+                continue;
+            }
+            let since = ((now - snake.diary.passed_at) / 1000.0).max(0.0);
+            snake.diary.passed_at = now;
+            let hiding = &mut snake.diary.hiding;
+            if hiding.place.is_empty() {
+                let how = if snake.hollow.is_some() { "inside a hollow log by" } else { "in cover near" };
+                *hiding = Hide { place: format!("{how} {}", place_name(snake.b.at)), gap, seconds: 0.0 };
+            } else {
+                // Somebody who stands still sends no steps for a while.
+                hiding.seconds += since.min(5.0);
+            }
+            hiding.gap = hiding.gap.min(gap);
+        }
+    }
+}
+
+// ---- The page ----
+
+/// "one hiker", and "3 hikers".
+fn many(count: f64, one: &str, more: &str) -> String {
+    if count == 1.0 { format!("one {one}") } else { format!("{} {more}", grouped(count)) }
+}
+
+fn often(count: f64) -> String {
+    if count == 1.0 {
+        "once".to_owned()
+    } else if count == 2.0 {
+        "twice".to_owned()
+    } else {
+        format!("{} times", grouped(count))
+    }
+}
+
+/// A whole number, as people write it: 12,400.
+fn grouped(count: f64) -> String {
+    let digits = round(count.max(0.0).min(1e15)).to_string();
+    let mut out = String::new();
+    for (i, digit) in digits.chars().enumerate() {
+        if i > 0 && digits.len().saturating_sub(i) % 3 == 0 {
+            out.push(',');
+        }
+        out.push(digit);
+    }
+    out
+}
+
+fn born_where(birthplace: &str) -> &'static str {
+    match birthplace {
+        "fernForest" => "deep in the ferns",
+        "riverFord" => "beside a ford, on a wet day",
+        "pineRidge" => "high on a pine ridge",
+        "campfire" => "next to a campfire that somebody had left",
+        "goldenAspens" => "under golden aspens",
+        "mistyDawn" => "early, in the mist",
+        "gemMine" => "in a mine, among the gems",
+        "thunderstorm" => "in the middle of a thunderstorm",
+        "firstSnow" => "in the first snow, which was a surprise to everybody",
+        "northernLights" => "under the northern lights",
+        "meteorShower" => "on a night of falling stars",
+        _ => "somewhere in the valley, and nobody wrote down where",
+    }
+}
+
+fn line(at: f64, text: String) -> Note {
+    Note { at, label: text }
+}
+
+/// A note from the records, as somebody would tell it.
+fn retold(label: &str) -> String {
+    let told = match label {
+        "Claimed by a hiker" => "Claimed by a hiker, and claimed them back.",
+        "Joined through a bond" => "Another snake stayed with it until it was not afraid. It went along with them.",
+        "Changed hands" => "Moved to somebody else. It took its rattle.",
+        "First strike" => "Bit its first hiker. It was as surprised as they were.",
+        "Ten strikes" => "Bit its tenth hiker. By now it knew what it was doing.",
+        "Trail keeper" => "Ended a crossing for the first time.",
+        "Gatekeeper" => "Ended its tenth crossing. Hikers began to ask about it at the gate.",
+        "First hunt" => "Caught its first meal.",
+        "Brush hunter" => "Caught its 25th meal. Mice have a word for it.",
+        "First bond" => "Met one of its own kind, and lay down beside it.",
+        "Kin finder" => "Had now found six of its own kind.",
+        _ => return format!("{label}."),
+    };
+    told.to_owned()
+}
+
+/// Everything that is true about it, as somebody would tell it. A line with a
+/// time says when it happened.
+fn tell(story: &Story, life: &Life, record: &Value) -> Vec<Note> {
+    let when = |name: &str| Some(num_in(record, name)).filter(|at| at.is_finite()).unwrap_or(0.0);
+    let born = format!("Born {}. It weighed about as much as a letter.", born_where(str_in(record, "birthplace")));
+    let mut dated = vec![line(when("bornAt"), born)];
+    let joined = |note: &Note| ["Claimed by a hiker", "Joined through a bond"].contains(&note.label.as_str());
+    if when("claimedAt") > 0.0 && !life.history.iter().any(joined) {
+        dated.push(line(when("claimedAt"), retold("Claimed by a hiker")));
+    }
+    dated.extend(life.history.iter().map(|note| line(note.at, retold(&note.label))));
+    dated.sort_by(|a, b| a.at.total_cmp(&b.at));
+
+    let mut ever: Vec<String> = Vec::new();
+    let mut add = |count: f64, text: String| {
+        if count > 0.0 {
+            ever.push(text);
+        }
+    };
+    let surprised = story.times("surprised");
+    let stops = if life.stops == 1.0 { "One crossing".to_owned() } else { format!("{} crossings", grouped(life.stops)) };
+    add(life.bites, format!("It has bitten {}.", many(life.bites, "hiker", "hikers")));
+    add(surprised, format!("{} of them never saw it.", if surprised == 1.0 { "One".to_owned() } else { grouped(surprised) }));
+    add(life.stops, format!("{stops} ended with it."));
+    add(story.hide.seconds, format!(
+        "The best place it ever hid was {}. A hiker came within {} meters, stayed near for {}, and walked on.",
+        story.hide.place, story.hide.gap, many(story.hide.seconds, "second", "seconds"),
+    ));
+    let lifted = story.times("lifted");
+    add(lifted, format!("It has been picked up on a stick {}, and was never asked.", often(lifted)));
+    let swept = story.times("swept");
+    add(swept, format!("It has been swept off a porch {}. It only wanted to see the cabin.", often(swept)));
+    let hooked = story.times("hooked");
+    add(hooked, format!("It has taken hold of {}. There was always somebody on the other end.", many(hooked, "fishing line", "fishing lines")));
+    add(life.hunts, format!("It has caught {}, and shared none.", many(life.hunts, "meal", "meals")));
+    let company = story.times("company");
+    add(company, format!("It has lain down beside {} who had no air left, and kept them warm.", many(company, "hiker", "hikers")));
+    let missed = story.times("missed");
+    add(missed, format!("It has missed {}. It says those were warnings.", often(missed)));
+    let rattled = story.times("rattled");
+    add(rattled, format!("It has rattled {}. People still say that there was no warning.", often(rattled)));
+    let meters = story.times("meters");
+    let far = if meters < 1000.0 { format!("{} meters", grouped(meters)) } else { format!("{} km", round(meters / 100.0) / 10.0) };
+    add(meters, format!("It has crawled {far}, which is {} times its own length.", grouped(meters / LENGTH)));
+    add(life.bonds, format!("It has found {} of its own kind, and stayed with them for a while.", grouped(life.bonds)));
+    if ever.is_empty() {
+        ever.push("Nothing has happened to it yet. It is looking forward to it.".to_owned());
+    }
+    dated.extend(ever.into_iter().map(|text| line(0.0, text)));
+    dated
+}
+
+/// How a world changed it, in words. Nothing, if it did not.
+fn changed(pale: f64, dark: f64) -> String {
+    let word = |share: f64, words: [&'static str; 3]| {
+        let [little, much, most] = words;
+        if share > 0.85 {
+            Some(most)
+        } else if share > 0.4 {
+            Some(much)
+        } else if share > 0.1 {
+            Some(little)
+        } else {
+            None
+        }
+    };
+    let pale = word(pale, ["a little pale", "quite pale", "as pale as dry grass"]).map(|how| format!("{how} in the heat"));
+    let dark = word(dark, ["a little dark", "quite dark", "as dark as wet bark"]).map(|how| format!("{how} in the cold"));
+    let parts: Vec<String> = pale.into_iter().chain(dark).collect();
+    if parts.is_empty() { String::new() } else { format!("It turned {}.", parts.join(", and ")) }
+}
+
+/// The page of one snake, for whoever owns it.
+pub fn story_json(game: &mut Game, record: &Value) -> String {
+    let snake = SnakeInfo::new(record.clone());
+    let story = game.story(&snake.id);
+    let life = life(&mut game.store, &snake);
+    let worlds: Vec<String> = story
+        .worlds
+        .iter()
+        .filter_map(|(id, visits)| named(id).map(|world| (world, *visits)))
+        .map(|(world, visits)| {
+            let share = |counts: &Counts| counts.get(world.id).copied().unwrap_or(0.0);
+            let mut out = Out::new();
+            out.str("id", world.id);
+            out.str("name", world.name);
+            out.num("visits", visits);
+            out.num("pale", share(&story.pale));
+            out.num("dark", share(&story.dark));
+            out.str("changed", &changed(share(&story.pale), share(&story.dark)));
+            out.finish()
+        })
+        .collect();
+    let lines: Vec<String> = tell(&story, &life, record)
+        .iter()
+        .map(|note| {
+            let mut out = Out::new();
+            out.time("at", note.at);
+            out.str("text", &note.label);
+            out.finish()
+        })
+        .collect();
+    let mut out = Out::new();
+    out.str("id", &snake.id);
+    out.raw("worlds", &array(&worlds));
+    out.raw("lines", &array(&lines));
+    out.str("wobble", remark(record, &snake.id));
+    game.written::<super::shapes::SnakeStory>(out.finish())
+}
+
+// ---- The one note in its margin ----
+
+/// What somebody with a pencil thinks of this snake: a trait, its value, and
+/// the note. A snake's traits never change, so neither does its note.
+const REMARKS: [(&str, &str, &str); 34] = [
+    ("temperament", "calm", "this one is not calm. it is waiting"),
+    ("temperament", "curious", "it only wants to look at your boots"),
+    ("temperament", "shy", "please do not point at it"),
+    ("temperament", "bold", "it has a plan. it is not a good plan"),
+    ("rare", "albino", "it burns easily. do not bring it up"),
+    ("rare", "melanistic", "it is behind you. no. still behind you"),
+    ("rare", "ivoryGhost", "it is not a ghost. we checked"),
+    ("rare", "crown", "nobody voted for it"),
+    ("rare", "clayCrown", "it made that itself"),
+    ("rare", "goldenRattle", "it is not real gold. somebody bit it"),
+    ("rare", "splitRattle", "it argues with itself, and loses"),
+    ("rare", "heterochromia", "one eye is for you. the other is for the door"),
+    ("fangs", "long", "it cannot whistle. it has tried"),
+    ("fangs", "chipped", "you should see the boot"),
+    ("fangs", "venom", "it dribbles. be kind"),
+    ("fangs", "golden", "it smiles too much now"),
+    ("pattern", "striped", "it says the stripes make it faster. they do not"),
+    ("pattern", "speckled", "we tried to count them once. there was an argument"),
+    ("pattern", "hex", "it is very proud of the corners"),
+    ("pattern", "chain", "it started at the wrong end, and kept going"),
+    ("build", "slender", "it eats plenty. do not ask"),
+    ("build", "stout", "it is all muscle. ask it"),
+    ("headMark", "mask", "we all know who it is"),
+    ("headMark", "stripe", "that is not paint"),
+    ("", "", "it asked us to say that it is bigger"),
+    ("", "", "it sings. not well"),
+    ("", "", "none of this was its idea"),
+    ("", "", "it tells this story differently"),
+    ("", "", "it says it knows you from somewhere"),
+    ("", "", "it borrows things"),
+    ("", "", "we like this one"),
+    ("", "", "it was on time once. everybody still talks about it"),
+    ("", "", "it does an impression of you"),
+    ("", "", "it is somebody's favorite. it will not say whose"),
+];
+
+fn remark(record: &Value, id: &str) -> &'static str {
+    static ALL: [(&str, &str, &str); 34] = REMARKS;
+    let fits = |(name, value, _): &&(&str, &str, &str)| name.is_empty() || opt_str_in(record, name).map_or(false, |own| own == *value);
+    let fitting: Vec<&(&str, &str, &str)> = ALL.iter().filter(fits).collect();
+    let mut sum: u32 = 2_166_136_261;
+    for byte in id.bytes() {
+        sum = (sum ^ u32::from(byte)).wrapping_mul(16_777_619);
+    }
+    let pick = usize::try_from(sum >> 7).unwrap_or(0) % fitting.len().max(1);
+    fitting.get(pick).map_or("", |(_, _, note)| *note)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::game::margins::ANSWERS;
+    use crate::game::trail::Known;
+    use crate::game::util::Rng;
+    use crate::game::store::Store;
+
+    const SNAKE: &str = r#"{"id":"s1","bornAt":1000,"palette":"rust","pattern":"striped","temperament":"shy","birthplace":"riverFord","markSeed":7}"#;
+
+    /// Player 1 is the snake `s1`, and player 2 a hiker.
+    fn trail() -> Game {
+        let mut game = Game::new(true, 1.8e12, Rng::replay(5), Store::memory());
+        game.legends = true;
+        game.rings_open = true;
+        let snake: Value = json::from_str(SNAKE).unwrap();
+        game.store.put("snakes:aa", &vec![snake]);
+        for (key, account, role) in [(1, "aa", "snake"), (2, "bb", "hiker")] {
+            let data = json::from_str(&format!("{{\"role\":\"{role}\",\"start\":1,\"snakeId\":\"s1\"}}")).unwrap();
+            game.join(key, account, &data, Known::default());
+        }
+        game
+    }
+
+    fn page(game: &mut Game) -> String {
+        let record = game.practice_snakes("aa").remove(0).record;
+        story_json(game, &record)
+    }
+
+    /// The hiker walks past `gap` meters away, and on.
+    fn pass(game: &mut Game, gap: f64) {
+        let at = game.player(1).unwrap().b.at;
+        for step in 0..=20 {
+            game.now += 500.0;
+            game.player_mut(2).unwrap().b.at = pt(at.x - 10.0 + f64::from(step), at.z + gap);
+            game.walk_by(2);
+            game.live_stories();
+        }
+        game.live_stories();
+    }
+
+    #[test]
+    fn a_story_tells_only_what_happened() {
+        let mut game = trail();
+        let new = page(&mut game);
+        assert!(new.contains("beside a ford"), "{new}");
+        assert!(new.contains("Nothing has happened to it yet"), "{new}");
+        game.story_did(1, "lifted");
+        game.story_did(1, "lifted");
+        let told = page(&mut game);
+        assert!(told.contains("picked up on a stick twice"), "{told}");
+        assert!(!told.contains("Nothing has happened"), "{told}");
+        // The hiker beside it has no story, and neither has the loaner.
+        game.story_did(2, "lifted");
+        assert_eq!(page(&mut game), told);
+    }
+
+    #[test]
+    fn the_best_hiding_place_is_one_where_nobody_looked_down() {
+        let mut game = trail();
+        game.player_mut(1).unwrap().b.hidden = true;
+        pass(&mut game, 2.0);
+        let story = game.story("s1");
+        assert_eq!(story.hide.gap, 2.0);
+        assert!(story.hide.seconds >= 3.0 && story.hide.seconds <= 6.0, "{story:?}");
+        assert!(page(&mut game).contains("within 2 meters"));
+        // One who bends down with a stick has seen it.
+        let mut game = trail();
+        game.player_mut(1).unwrap().b.hidden = true;
+        let at = game.player(1).unwrap().b.at;
+        for _ in 0..8 {
+            game.now += 500.0;
+            game.player_mut(2).unwrap().b.at = pt(at.x + 1.0, at.z);
+            game.walk_by(2);
+        }
+        game.found_out(1);
+        pass(&mut game, 30.0);
+        assert_eq!(game.story("s1").hide, Hide::default());
+        // And nobody hides in the open.
+        game.player_mut(1).unwrap().b.hidden = false;
+        pass(&mut game, 2.0);
+        assert_eq!(game.story("s1").hide, Hide::default());
+    }
+
+    #[test]
+    fn each_world_it_saw_is_there_with_what_it_did_to_it() {
+        let mut game = trail();
+        let camp = named("vesper").unwrap().far.unwrap().camp;
+        game.player_mut(1).unwrap().b.at = pt(camp.x - 500.0, camp.z);
+        for _ in 0..30 {
+            game.now += 5000.0;
+            game.turn_shades();
+            game.live_stories();
+        }
+        let told = page(&mut game);
+        assert!(told.contains("as pale as dry grass"), "{told}");
+        // It goes on fading while it is put away, and no longer.
+        game.leave(1);
+        game.now += 50_000.0;
+        let data = json::from_str("{\"role\":\"snake\",\"start\":1,\"snakeId\":\"s1\"}").unwrap();
+        game.join(1, "aa", &data, Known::default());
+        let shade = game.player(1).unwrap().diary.shade;
+        assert!((shade - 0.5).abs() < 0.03, "{shade}");
+        let story = game.story("s1");
+        // It is still out there, so neither counts again.
+        assert_eq!((story.worlds.get("valley"), story.worlds.get("vesper")), (Some(&1.0), Some(&1.0)));
+    }
+
+    #[test]
+    fn a_story_of_another_server_loads_and_loses_nothing() {
+        let mut game = trail();
+        let newer: Value = json::from_str(r#"{"did":{"rattled":3},"songs":["one"]}"#).unwrap();
+        game.store.put("story:s1", &newer);
+        game.story_did(1, "rattled");
+        assert_eq!(game.story("s1").times("rattled"), 4.0);
+        let saved: Value = game.store.get("story:s1").unwrap();
+        assert!(text_of(&saved).contains(r#""songs":["one"]"#));
+    }
+
+    #[test]
+    fn the_note_beside_a_snake_never_changes_and_is_true_of_it() {
+        let record: Value = json::from_str(SNAKE).unwrap();
+        let note = remark(&record, "s1");
+        assert_eq!(remark(&record, "s1"), note);
+        // Every note is somebody's, and no two snakes need share one.
+        let mut seen: Vec<&str> = (0..2000).map(|id| remark(&record, &format!("{id}"))).collect();
+        seen.sort();
+        seen.dedup();
+        assert!(seen.contains(&"please do not point at it") && !seen.contains(&"it burns easily. do not bring it up"));
+        assert!(seen.len() >= 10, "{seen:?}");
+    }
+
+    /// Both hands that write in margins keep to the same rules.
+    #[test]
+    fn whoever_writes_in_the_margin_writes_small_and_never_shouts() {
+        let notes = REMARKS.iter().map(|(_, _, note)| *note).chain(ANSWERS.iter().map(|answer| answer.says));
+        for note in notes {
+            assert!(!note.is_empty() && note.len() <= 80, "{note}");
+            assert!(note.chars().all(|c| c.is_ascii_lowercase() || " .,'".contains(c)), "{note}");
+        }
+    }
+}

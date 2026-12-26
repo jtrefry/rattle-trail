@@ -8,6 +8,7 @@ use json::Value;
 
 use super::out::{array, text_of, Out};
 use super::state::{Game, Key, Player, SnakeRef};
+use super::worlds::of;
 
 /// The most players on the trail at once. It keeps hosting small.
 pub const MOST_PLAYERS: usize = 50;
@@ -53,10 +54,22 @@ impl Game {
         out.finish()
     }
 
+    /// How many people are on a world now. Two tabs are still one person.
+    pub fn how_many_on(&self, world: &str) -> f64 {
+        let mut there: Vec<&str> = Vec::new();
+        for player in self.players.iter().filter(|player| listed(player) && of(player.b.at).id == world) {
+            if !there.contains(&player.account.as_str()) {
+                there.push(&player.account);
+            }
+        }
+        there.len() as f64
+    }
+
     /// Whether the trail is full for `account`. Their own ended run does not
     /// count, because going again may arrive before the old run has left.
     pub fn trail_full(&self, account: &str) -> bool {
-        let taken = self.players.iter().filter(|player| !(player.finished && player.account == account));
+        // They get their own place back.
+        let taken = self.players.iter().filter(|player| player.account != account);
         taken.count() >= MOST_PLAYERS
     }
 

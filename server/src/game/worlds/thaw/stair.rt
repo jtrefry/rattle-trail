@@ -1,0 +1,101 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+//! The Blue Stair: a crack in old ice, with steps down to a room at the bottom.
+//! The ground is flat for the server, so all it knows is where the walls are.
+//! `src/client/worlds/thaw/crack.ts` has the same numbers, and makes it deep.
+
+use super::at;
+use crate::game::util::Pt;
+
+/// Where the steps begin and end, from north to south, and half as wide as they are.
+const MOUTH: f64 = -27.0;
+const FOOT: f64 = -45.4;
+const HALF: f64 = 2.5;
+/// The middle of the room, and how far its walls are from there.
+pub const ROOM: Pt = at(-290.0, -53.5);
+const WIDE: f64 = 8.0;
+/// The broken ice stands this far back from the edge, so that none of it hangs
+/// over. It keeps people as far from the edge on one side as on the other.
+const BACK: f64 = 1.5;
+/// How much room a piece of broken ice takes, and how far it is to the next one.
+pub const RUBBLE: f64 = 1.45;
+const APART: f64 = 1.3;
+
+/// The middle of the steps. No crack is straight.
+pub fn middle(z: f64) -> f64 {
+    -290.0 + 1.1 * ((MOUTH - z) * 0.21).sin()
+}
+
+/// Broken ice all along the edge, so that nobody falls in, and nobody walks
+/// out through a wall. Only the mouth is open.
+pub fn edge() -> impl Iterator<Item = Pt> {
+    let steps = (0..15).map(|i| MOUTH - APART * f64::from(i)).filter(|z| *z > FOOT);
+    let sides = steps.flat_map(|z| [-1.0, 1.0].map(|side: f64| at(middle(z) + side * (HALF + BACK), z)));
+    // Round the room, from one side of the steps to the other.
+    let round = (0..=40).map(|i| {
+        let turn: f64 = 0.44 + (std::f64::consts::TAU - 1.0) * f64::from(i) / 40.0;
+        at(-290.0 + (WIDE + BACK) * turn.sin(), ROOM.z + (WIDE + BACK) * turn.cos())
+    });
+    sides.chain(round)
+}
+
+/// Somebody small came this way on two wheels this winter. The page draws the
+/// tracks along the same line, in `stair.ts`.
+static WHEELED: [Pt; 14] = [
+    at(-243.0, 13.0),
+    at(-247.0, 7.5),
+    at(-251.0, 2.0),
+    at(-254.0, -4.0),
+    at(-257.0, -9.5),
+    at(-259.0, -14.0),
+    at(-261.5, -21.0),
+    at(-264.0, -30.0),
+    at(-266.0, -36.5),
+    at(-268.0, -43.0),
+    at(-270.5, -47.5),
+    at(-273.0, -51.5),
+    at(-276.0, -52.8),
+    at(-279.0, -53.5),
+];
+
+/// Where nothing may grow.
+pub fn clear() -> impl Iterator<Item = Pt> {
+    WHEELED.into_iter().chain(edge()).chain((0..12).map(|i| at(-290.0, -22.0 - 3.0 * f64::from(i))))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::game::util::pt;
+    use crate::game::worlds::Site;
+
+    #[test]
+    fn one_can_go_down_to_the_oldest_ice_and_nowhere_else() {
+        let land = Site::Thaw.land();
+        // Down the middle of the steps, and through the room, as far as the block.
+        let mut z = -24.0;
+        while z > -58.0 {
+            // The steps go on a little way into the room.
+            let x = if z > FOOT - 1.6 { at(middle(z.min(MOUTH)), 0.0).x } else { ROOM.x };
+            for side in [-1.5, 0.0, 1.5] {
+                assert!(!land.blocked(pt(x + side, z), 0.4), "something stands on the steps at {z}");
+            }
+            z -= 0.25;
+        }
+        // From inside, every way but the mouth ends at the wall.
+        for i in 0..360 {
+            let turn = f64::from(i).to_radians();
+            let out = (0..60).map(|step| 5.0 + 0.15 * f64::from(step)).find(|far| land.blocked(pt(ROOM.x + far * turn.sin(), ROOM.z + far * turn.cos()), 0.4));
+            assert!(out.is_some_and(|far| far < 9.0) || turn.cos() > 0.9, "a hole in the wall at {i} degrees: {out:?}");
+        }
+        let mut z = MOUTH - 0.2;
+        while z > FOOT {
+            for side in [-1.0, 1.0] {
+                let out = (0..40).map(|step| 0.1 * f64::from(step)).find(|far| land.blocked(pt(at(middle(z), 0.0).x + side * far, z), 0.4));
+                assert!(out.is_some_and(|far| far > 1.8 && far < HALF + 0.3), "the wall by the steps at {z}: {out:?}");
+            }
+            z -= 0.1;
+        }
+    }
+}

@@ -1,0 +1,928 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+//! Going along with a creature: under a Pacer, in a Drifter's wake, in a
+//! Hauler's footprints, or among Tappers. One button starts it, and any step
+//! ends it.
+//!
+//! A world says which creature, where there is room beside it, and what it
+//! gives. The rest is here, and is the same for all of them. A creature goes
+//! where the clock sends it, so whoever goes along is also moved by the clock
+//! alone, and needs to press nothing.
+
+use super::ground::{blocked, Role};
+use super::height::Lift;
+use super::land::Thing;
+use super::nearer::Way;
+use super::out::Out;
+use super::state::{Game, Key, Player, Stance};
+use super::util::{clamp, dist, pt, round, Pt};
+use super::worlds::{of, Act, Site, World};
+
+/// One creature that lets people come along.
+pub struct Ride {
+    /// Its place in the world's list of creatures.
+    pub which: usize,
+    /// The words on the button.
+    pub act: &'static str,
+    /// What the page says for as long as it lasts.
+    pub says: &'static str,
+    /// How near its middle to stand to begin, in meters.
+    pub reach: f64,
+    /// Where there is room for somebody: meters to its left, and ahead of its
+    /// middle. The first free place is taken.
+    pub places: &'static [(f64, f64)],
+    /// For one that flies, how many meters below it they hang. Without it,
+    /// they walk in step.
+    pub hangs: Option<f64>,
+    /// Half as wide as it is, in meters, with its feet.
+    pub wide: f64,
+    pub gives: &'static [Gift],
+    /// How fast it walks, in meters a second, if its company comes after it
+    /// where it walked.
+    pub follows: Option<f64>,
+}
+
+/// What a creature does for whoever goes along with it. A wild snake feels
+/// any of them coming, through the ground, and lets the company pass.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Gift {
+    /// Heat and flares do not reach under it.
+    Shade,
+    /// Cold does not, and neither does the wind.
+    Warmth,
+    /// The air behind it is clean, so the tanks can wait.
+    Air,
+    /// It goes faster than anybody walks.
+    Speed,
+    /// It knows where the ground holds.
+    Path,
+    /// It lights the way.
+    Light,
+}
+
+impl Gift {
+    pub fn name(self) -> &'static str {
+        match self {
+            Gift::Shade => "shade",
+            Gift::Warmth => "warmth",
+            Gift::Air => "air",
+            Gift::Speed => "speed",
+            Gift::Path => "path",
+            Gift::Light => "light",
+        }
+    }
+}
+
+/// Somebody who is going along.
+#[derive(Clone)]
+pub struct Along {
+    /// Which of the world's rides, and which place beside it.
+    ride: usize,
+    pub place: usize,
+    pub since: f64,
+    moved_at: f64,
+    /// Where they are, from the creature's middle.
+    off: Pt,
+    /// How high they were when it began.
+    from: f64,
+    /// They had too little air to walk home, and it brings them nearer.
+    nearer: bool,
+}
+
+/// How fast somebody steps into their place, in meters a second.
+const STEP_IN: f64 = 3.4;
+/// Seconds from the ground up to a creature that flies, and down again from
+/// each meter of height.
+const LIFTED: f64 = 3.5;
+pub const DOWN: f64 = 0.4;
+/// A step that was already on its way when a ride began does not end it.
+const SETTLE_MS: f64 = 500.0;
+
+/// How far beside the middle of a creature that goes low over the ground
+/// somebody has to be, when they are this far ahead of it. It is `wide`, less
+/// before its nose, and less than nothing where nobody is in its way.
+/// `roomBeside` in `src/client/company.ts` is the same.
+fn room_beside(wide: f64, fore: f64) -> f64 {
+    wide.min(4.8 - fore).min(2.0 * (fore + 3.4))
+}
+
+/// The way a creature is going, one meter long. One that stands still faces
+/// the way it went last.
+pub fn heading(site: Site, which: usize, now: f64) -> Pt {
+    let here = site.creature(which, now);
+    let mut back = 500.0;
+    while back < 1_000_000.0 {
+        let was = site.creature(which, now - back);
+        let gone = dist(here, was);
+        if gone > 0.02 {
+            return pt((here.x - was.x) / gone, (here.z - was.z) / gone);
+        }
+        back *= 2.0;
+    }
+    pt(0.0, 1.0)
+}
+
+impl Ride {
+    /// Where a place is, and which way it goes there. Behind a creature that
+    /// people follow, it is where the creature was a moment ago, so that they
+    /// step in its footprints on every bend.
+    pub fn spot(&self, site: Site, place: usize, now: f64) -> (Pt, Pt) {
+        let (left, fore) = self.places.get(place).copied().unwrap_or((0.0, 0.0));
+        let (then, fore) = self.follows.map_or((now, fore), |pace| (now + fore / pace.max(0.1) * 1000.0, 0.0));
+        let (middle, ahead) = (site.creature(self.which, then), heading(site, self.which, then));
+        (pt(middle.x + ahead.z * left + ahead.x * fore, middle.z + ahead.z * fore - ahead.x * left), ahead)
+    }
+
+    pub fn gives(&self, gift: Gift) -> bool {
+        self.gives.contains(&gift)
+    }
+}
+
+/// The nearest place to `at` where somebody can stand now.
+pub fn footing(world: &World, at: Pt, role: Role, now: f64) -> Pt {
+    let open = |at: &Pt| world.holds(*at) && !world.shut_now(*at, now) && !blocked(*at, role);
+    // Rings of twelve places, each a little farther out.
+    let ring = |k: i32| {
+        let (turn, away) = (f64::from(k % 12) * std::f64::consts::TAU / 12.0, f64::from(k / 12) * 0.7);
+        pt(at.x + away * turn.sin(), at.z + away * turn.cos())
+    };
+    (0..480i32).map(ring).find(open).unwrap_or(at)
+}
+
+/// Everywhere that a world's creatures and their company ever go, a step
+/// apart, and how much room they need there.
+pub fn roads(site: Site, world: &World) -> Vec<(Pt, f64)> {
+    let seconds = (world.year / 1000.0) as i32;
+    let mut out = Vec::new();
+    for ride in world.far.map_or(&[][..], |far| far.rides) {
+        let mut last = pt(f64::INFINITY, 0.0);
+        for second in 0..seconds {
+            let now = f64::from(second) * 1000.0;
+            let middle = site.creature(ride.which, now);
+            if dist(middle, last) < 0.6 {
+                continue;
+            }
+            last = middle;
+            out.push((middle, ride.wide));
+            let room = if ride.hangs.is_some() { 2.2 } else { 0.5 };
+            out.extend((0..ride.places.len()).map(|place| (ride.spot(site, place, now).0, room)));
+        }
+    }
+    out
+}
+
+/// Where a creature is at even times through one year of its world, about two
+/// seconds apart, and how high. A page draws its footprints from this.
+pub fn way_through(site: Site, world: &World, ride: &Ride) -> Vec<[f64; 3]> {
+    let many = (world.year / 2000.0).round().max(1.0);
+    let hundredths = |meters: f64| round(meters * 100.0) / 100.0;
+    let at = |i: i32| {
+        let now = f64::from(i) / many * world.year;
+        let at = site.creature(ride.which, now);
+        [at.x, at.z, site.high(ride.which, now)].map(hundredths)
+    };
+    (0..many as i32).map(at).collect()
+}
+
+/// How far a plant of size 1 reaches from its middle, at the height of
+/// whoever walks by. `Thing::wide` is only its trunk.
+fn spreads(kind: &str) -> f64 {
+    match kind {
+        "sail-tree" => 3.4,
+        "larch" => 3.4,
+        "kite" => 2.7,
+        "drift" => 2.6,
+        "moss-tree" => 2.4,
+        "ice-tree" => 2.1,
+        "ear-tree" => 1.9,
+        "giant-flower" | "stone" => 1.3,
+        "flowers" | "seedhead" | "lamplighter" => 0.5,
+        _ => 0.0,
+    }
+}
+
+/// Whether a thing would stand in the way of a creature. Nothing is planted
+/// there, and whatever comes up in its way is trodden down.
+pub fn in_the_way(roads: &[(Pt, f64)], thing: &Thing) -> bool {
+    let wide = thing.wide.max(spreads(thing.kind) * thing.size);
+    wide > 0.0 && roads.iter().any(|(at, room)| dist(*at, thing.at) < wide + room)
+}
+
+impl Player {
+    /// The creature this player goes along with.
+    pub fn ride(&self) -> Option<&'static Ride> {
+        let along = self.along.as_ref()?;
+        of(self.b.at).far?.rides.get(along.ride)
+    }
+
+    /// Whether they get this from the creature they go along with.
+    pub fn given(&self, gift: Gift) -> bool {
+        self.ride().map_or(false, |ride| ride.gives(gift))
+    }
+
+    /// Whether they already have too little air to walk home.
+    fn stranded(&self) -> bool {
+        self.trip.as_ref().map_or(false, |trip| trip.air < self.way_home(self.b.at))
+    }
+
+    /// Nobody is walked through. A creature that goes low over the ground
+    /// shoulders aside whoever stands in its way, as a boat does with a duck.
+    fn make_way(&mut self, now: f64) {
+        let busy = self.airborne() || self.b.latched.is_some() || self.b.carried_by.is_some() || self.shelf().or(self.climbs()).is_some();
+        if busy || !self.hiker() || !self.about() {
+            return;
+        }
+        let world = of(self.b.at);
+        let (Some(far), Some(site)) = (world.far, world.site()) else { return };
+        for ride in far.rides.iter().filter(|ride| ride.follows.is_some()) {
+            let middle = site.creature(ride.which, now);
+            if dist(middle, self.b.at) > 6.0 {
+                continue;
+            }
+            let ahead = heading(site, ride.which, now);
+            let (x, z) = (self.b.at.x - middle.x, self.b.at.z - middle.z);
+            let (fore, left) = (x * ahead.x + z * ahead.z, x * ahead.z - z * ahead.x);
+            let room = room_beside(ride.wide, fore);
+            if left.abs() >= room {
+                continue;
+            }
+            let beside = |left: f64| pt(middle.x + ahead.x * fore + ahead.z * left, middle.z + ahead.z * fore - ahead.x * left);
+            let near = if left < 0.0 { -room } else { room };
+            let open = |at: &Pt| world.holds(*at) && !world.shut_now(*at, now) && !blocked(*at, Role::Hiker);
+            if let Some(at) = [beside(near), beside(-near)].into_iter().find(open) {
+                self.b.at = at;
+                self.b.moved_at = Some(now);
+            }
+        }
+    }
+
+    /// Be where the creature has got to by now.
+    fn keep_up(&mut self, now: f64) {
+        let world = of(self.b.at);
+        let (Some(ride), Some(site)) = (self.ride(), world.site()) else {
+            self.along = None;
+            return;
+        };
+        let Some(along) = self.along.as_mut() else { return };
+        let (middle, (spot, ahead)) = (site.creature(ride.which, now), ride.spot(site, along.place, now));
+        // The creature may turn at once. Whoever goes along walks round.
+        let goal = pt(spot.x - middle.x, spot.z - middle.z);
+        let (gap, step) = (dist(goal, along.off), STEP_IN * (now - along.moved_at).max(0.0) / 1000.0);
+        along.moved_at = now;
+        along.off = if gap <= step.max(0.001) {
+            goal
+        } else {
+            pt(along.off.x + (goal.x - along.off.x) * step / gap, along.off.z + (goal.z - along.off.z) * step / gap)
+        };
+        self.b.at = world.keep_in(pt(middle.x + along.off.x, middle.z + along.off.z));
+        self.b.face = ahead;
+        self.b.moved_at = Some(now);
+        if let Some(below) = ride.hangs {
+            let part = clamp((now - along.since) / (LIFTED * 1000.0), 0.0, 1.0);
+            let high = (site.high(ride.which, now) - below).max(0.0);
+            self.b.lift = Lift::Held(along.from + (high - along.from) * part * part * (3.0 - 2.0 * part));
+        }
+    }
+}
+
+impl Game {
+    /// Bring everybody who goes along with a creature to where it is now, and
+    /// everybody else out of its way.
+    pub fn go_along(&mut self) {
+        let now = self.now;
+        for player in self.players.iter_mut() {
+            if player.along.is_some() {
+                player.keep_up(now);
+            } else {
+                player.make_way(now);
+            }
+        }
+    }
+
+    /// The nearest creature that would have this player along, and the first
+    /// free place beside it, by their places in the world's list.
+    fn company(&self, player: &Player) -> Option<(usize, usize)> {
+        if player.along.is_some() || player.airborne() || player.line.is_some() || player.b.latched.is_some() || player.b.carried_by.is_some() || player.shelf().or(player.climbs()).is_some() {
+            return None;
+        }
+        let world = of(player.b.at);
+        let (far, site) = (world.far?, world.site()?);
+        let mut best = None;
+        let mut least = f64::INFINITY;
+        for (i, ride) in far.rides.iter().enumerate() {
+            let away = dist(site.creature(ride.which, self.now), player.b.at);
+            // It takes both hands to hang on, so it takes hands.
+            let busy = ride.hangs.is_some() && (player.carry.is_some() || !player.hiker());
+            if away > ride.reach || busy {
+                continue;
+            }
+            let there = self.players.iter().filter(|other| of(other.b.at).is(world));
+            let taken: Vec<usize> = there.filter_map(|other| other.along.as_ref()).filter(|along| along.ride == i).map(|along| along.place).collect();
+            // In a herd, people would rather walk with somebody.
+            let away = if taken.is_empty() { away } else { away - ride.reach };
+            if away >= least {
+                continue;
+            }
+            if let Some(place) = (0..ride.places.len()).find(|place| !taken.contains(place)) {
+                least = away;
+                best = Some((i, place));
+            }
+        }
+        best
+    }
+
+    /// The button that starts it, if there is a creature to go with.
+    pub fn company_act(&self, player: &Player) -> Option<Act> {
+        let (ride, _) = self.company(player)?;
+        let words = of(player.b.at).far?.rides.get(ride)?.act.to_owned();
+        Some(Act { what: "along", value: ride as f64, words })
+    }
+
+    /// Go along with the creature beside this player.
+    pub fn join_creature(&mut self, key: Key) {
+        let now = self.now;
+        let Some(player) = self.player(key).filter(|player| player.about()) else { return };
+        let Some((ride, place)) = self.company(player) else { return };
+        let at = player.b.at;
+        let world = of(at);
+        let (Some(site), Some(which)) = (world.site(), world.far.and_then(|far| far.rides.get(ride)).map(|ride| ride.which)) else { return };
+        let middle = site.creature(which, now);
+        let way = world.far.and_then(|far| far.rides.get(ride)).map_or(Way::Fine, |ride| player.way_with(ride, now));
+        let stranded = player.stranded();
+        let flies = world.far.and_then(|far| far.rides.get(ride)).map_or(false, |ride| ride.hangs.is_some());
+        let nearer = match way {
+            Way::Fine => false,
+            Way::Nearer(_) if stranded => true,
+            _ if stranded && flies => return self.notice(key, "It does not go your way now. Run for home, or ask somebody to share their air."),
+            _ if stranded => return self.notice(key, "It is in no hurry, and your air is. Run for home, or ask somebody to share theirs."),
+            _ => return self.notice(key, "It is going farther than your air will. Walk home first, and come back for the next one."),
+        };
+        let Some(player) = self.player_mut(key) else { return };
+        player.along = Some(Along {
+            ride,
+            place,
+            since: now,
+            moved_at: now,
+            off: pt(at.x - middle.x, at.z - middle.z),
+            from: player.b.up(now),
+            nearer,
+        });
+        player.bond = None;
+        if matches!(player.b.stance, Stance::Coil) {
+            player.b.stance = Stance::Crawl;
+        }
+        if let Some(trip) = player.trip.as_mut() {
+            trip.running = false;
+        }
+        if nearer {
+            self.notice(key, "It goes your way. Hold on, and it lets you down where you can walk home.");
+        }
+        self.mark_stale();
+    }
+
+    /// Let the creature go on alone. It never leaves anybody where they
+    /// cannot stand. True if there was one.
+    pub fn let_go(&mut self, key: Key) -> bool {
+        let now = self.now;
+        let Some(player) = self.player_mut(key).filter(|player| player.along.is_some()) else { return false };
+        player.keep_up(now);
+        let hung = player.ride().map_or(false, |ride| ride.hangs.is_some());
+        player.along = None;
+        // Whoever brought a leaf needs nobody to put them down.
+        if hung && player.sails(now) {
+            self.mark_stale();
+            return true;
+        }
+        player.b.at = footing(of(player.b.at), player.b.at, player.role, now);
+        if hung {
+            let up = player.b.up(now);
+            player.b.carry_to(0.0, (up * DOWN).max(0.6), now);
+        }
+        self.mark_stale();
+        true
+    }
+
+    /// A step, a jump, a bite: whatever else a player does ends it, unless it
+    /// had only just begun. True if they still go along.
+    pub fn steps_out(&mut self, key: Key) -> bool {
+        let now = self.now;
+        if self.player(key).and_then(|player| player.along.as_ref()).map_or(false, |along| now - along.since < SETTLE_MS) {
+            return true;
+        }
+        self.let_go(key);
+        false
+    }
+
+    /// Nobody is carried farther than they can walk home. Whoever could not
+    /// walk home before stays until they can, and no longer.
+    pub fn mind_the_mark(&mut self, key: Key) {
+        let now = self.now;
+        let Some(player) = self.player_mut(key) else { return };
+        let Some(ride) = player.ride() else { return };
+        let nearer = player.along.as_ref().map_or(false, |along| along.nearer);
+        let ends = if nearer { player.near_enough(ride, now) } else { player.way_with(ride, now) != Way::Fine };
+        if ends {
+            self.let_go(key);
+            let word = if nearer { "This is as near as it goes. Walk home from here." } else { "It goes on without you. You have just enough air to walk home." };
+            self.notice(key, word);
+        }
+    }
+}
+
+/// What a view says of somebody who goes along.
+pub fn along_json(out: &mut Out, player: &Player) {
+    if let Some(along) = &player.along {
+        let mut one = Out::new();
+        one.num("ride", along.ride as f64);
+        one.num("place", along.place as f64);
+        one.bool("nearer", along.nearer);
+        out.raw("along", &one.finish());
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::game::land::Kit;
+    use crate::game::store::Store;
+    use crate::game::trail::Known;
+    use crate::game::util::Rng;
+    use crate::game::worlds::{Far, WORLDS};
+
+    const START: f64 = 1.8e12;
+    const BARE: Kit = Kit { canteen: false, coat: false };
+
+    fn rides() -> impl Iterator<Item = (&'static World, &'static Far, Site, usize, &'static Ride)> {
+        WORLDS
+            .into_iter()
+            .filter_map(|world| Some((world, world.far?, world.site()?)))
+            .flat_map(|(world, far, site)| far.rides.iter().enumerate().map(move |(i, ride)| (world, far, site, i, ride)))
+    }
+
+    /// Every two seconds of a whole year, which is once round for them all.
+    fn hours(world: &World) -> impl Iterator<Item = f64> {
+        let count = (world.year / 2000.0) as i32;
+        (0..count).map(|i| START + f64::from(i) * 2000.0)
+    }
+
+    #[test]
+    fn four_kinds_of_creature_take_company_and_each_gives_something() {
+        let mut kinds: Vec<&str> = rides().map(|(_, far, _, _, ride)| far.creatures[ride.which].id).collect();
+        kinds.dedup();
+        assert_eq!(kinds, ["pacer", "drifter", "hauler", "tapper"], "kinds");
+        for (world, _, _, _, ride) in rides() {
+            assert!(!ride.gives.is_empty() && ride.places.len() > 1, "{}", world.id);
+            // Whoever can reach its middle can reach every place beside it.
+            assert!(ride.places.iter().all(|(left, fore)| left.hypot(*fore) < ride.reach), "{}", world.id);
+        }
+    }
+
+    /// A well or a block of old ice is drawn about a meter wide to each side.
+    /// Everything else that is drawn is seen by `server/tests/ways.mjs`.
+    #[test]
+    fn no_creature_walks_through_a_well_or_a_ring() {
+        for (world, far, site, _, ride) in rides() {
+            if ride.hangs.is_some() {
+                continue;
+            }
+            let solid: Vec<Pt> = far.sources.iter().chain(world.rings.iter().map(|ring| &ring.at)).copied().collect();
+            let mut before = None;
+            for now in hours(world) {
+                let at = site.creature(ride.which, now);
+                for thing in &solid {
+                    if dist(at, *thing) > ride.wide + 3.0 {
+                        continue;
+                    }
+                    let (way, gone) = (heading(site, ride.which, now), pt(thing.x - at.x, thing.z - at.z));
+                    let (ahead, aside) = ((gone.x * way.x + gone.z * way.z).abs(), (gone.x * way.z - gone.z * way.x).abs());
+                    // Whoever walks on long legs may have it between them.
+                    let over = aside < 0.7 && far.creatures[ride.which].id == "tapper";
+                    assert!(ahead > 1.5 || aside > ride.wide + 1.0 || over, "{} {}: {at:?} is in {thing:?}", world.id, ride.which);
+                }
+                // The same way every year, and nowhere a jump, also when the year ends.
+                assert!(dist(at, site.creature(ride.which, now + world.year)) < 0.05, "{} {}", world.id, ride.which);
+                let went = before.map_or(0.0, |before| dist(at, before)) / 2.0;
+                assert!(went < 2.4 || far.loops.is_some_and(|length| went * 2.0 > length - 10.0), "{} {}: {went} m/s at {at:?}", world.id, ride.which);
+                before = Some(at);
+            }
+        }
+    }
+
+    #[test]
+    fn no_creature_that_takes_company_ever_stops() {
+        for (world, _, site, _, ride) in rides() {
+            for now in hours(world) {
+                let pace = dist(site.creature(ride.which, now), site.creature(ride.which, now + 1000.0));
+                assert!(pace > 0.1, "{} {}: {pace} m/s at {:?}", world.id, ride.which, site.creature(ride.which, now));
+            }
+        }
+    }
+
+    #[test]
+    fn a_hauler_never_stops_and_its_company_walks_in_its_footprints() {
+        let (world, _, site, _, ride) = rides().find(|(world, ..)| world.id == "thaw").unwrap();
+        for now in hours(world) {
+            let pace = dist(site.creature(0, now), site.creature(0, now + 1000.0));
+            assert!(pace > 0.9 && pace < 1.5, "{pace} m/s at {:?}", site.creature(0, now));
+            for place in 0..ride.places.len() {
+                let (spot, _) = ride.spot(site, place, now);
+                let near = (0..60i32).map(|k| dist(site.creature(0, now - f64::from(k) * 200.0), spot)).fold(f64::INFINITY, f64::min);
+                assert!(near < 0.6, "{near} m beside its way at {spot:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn no_creature_ever_goes_where_its_company_could_not() {
+        for (world, _, site, _, ride) in rides() {
+            let land = site.land();
+            // A body in the air is wider than somebody on foot.
+            let room = if ride.hangs.is_some() { 2.0 } else { 0.4 };
+            for now in hours(world) {
+                let middle = site.creature(ride.which, now);
+                assert!(!land.blocked(middle, room), "{}: something stands in its way at {middle:?}", world.id);
+                for place in 0..ride.places.len() {
+                    let at = ride.spot(site, place, now).0;
+                    assert!(!land.blocked(at, room), "{}: something stands in the way at {at:?}", world.id);
+                    // Wherever they are, and wherever they step out.
+                    assert!(world.holds(at) && !world.shut_now(at, now), "{}: {} at {at:?}", world.id, ride.says);
+                    let down = footing(world, at, Role::Hiker, now);
+                    assert!(!world.shut_now(down, now) && !blocked(down, Role::Hiker), "{}: {} at {at:?}", world.id, ride.says);
+                    assert!(land.home(down, BARE).is_finite(), "{}: no way home from {down:?}", world.id);
+                    assert!(ride.hangs.is_none() || down == at || dist(down, at) < 8.0);
+                }
+            }
+        }
+    }
+
+    /// Two hikers on one world, both beside one of its creatures.
+    fn beside(id: &str, ride: usize, phase: f64) -> (Game, &'static Ride) {
+        let world = crate::game::worlds::named(id).unwrap();
+        let ride = &world.far.unwrap().rides[ride];
+        let mut game = Game::new(true, START, Rng::replay(5), Store::memory());
+        game.legends = true;
+        game.rings_open = true;
+        game.now += (phase - world.phase(START)).rem_euclid(1.0) * world.year;
+        for key in [1, 2] {
+            let hiker = json::from_str("{\"role\":\"hiker\",\"start\":1}").unwrap();
+            game.join(key, ["aa", "bb"][key as usize - 1], &hiker, Known::default());
+            let at = world.site().unwrap().creature(ride.which, game.now);
+            let now = game.now;
+            let player = game.player_mut(key).unwrap();
+            player.arrive(footing(world, pt(at.x + 1.0, at.z + 1.0 + f64::from(key)), Role::Hiker, now), now);
+            player.trip = Some(crate::game::trip::Trip::new(0.0, now));
+            (player.safe_until, player.spawn_until) = (0.0, 0.0);
+        }
+        (game, ride)
+    }
+
+    fn say(game: &mut Game, key: Key, text: &str) {
+        game.message(key, &json::from_str(text).unwrap());
+    }
+    const ALONG: &str = "{\"type\":\"play\",\"what\":\"along\",\"value\":0}";
+
+    fn wait(game: &mut Game, key: Key, seconds: u32) {
+        for _ in 0..seconds.saturating_mul(5) {
+            game.now += 200.0;
+            say(game, key, "{\"type\":\"heartbeat\"}");
+            game.breathe_all();
+        }
+    }
+
+    fn step(game: &mut Game, key: Key, x: f64) {
+        let at = game.player(key).unwrap().b.at;
+        say(game, key, &format!("{{\"type\":\"move\",\"x\":{},\"z\":{}}}", at.x + x, at.z));
+    }
+
+    #[test]
+    fn one_button_starts_it_another_can_join_and_any_step_ends_it() {
+        for (id, phase) in [("vesper", 0.0), ("plume", 0.55), ("thaw", 0.04), ("umbra", 0.6)] {
+            let (mut game, ride) = beside(id, 0, phase);
+            assert_eq!(game.company_act(game.player(1).unwrap()).unwrap().words, ride.act);
+            say(&mut game, 1, ALONG);
+            say(&mut game, 2, ALONG);
+            assert!(game.company_act(game.player(1).unwrap()).is_none(), "{id}: the button stays");
+            // A step that was already on its way does not count.
+            step(&mut game, 1, 0.4);
+            let places = |game: &Game| [1, 2].map(|key| game.player(key).unwrap().along.as_ref().map(|along| along.place));
+            assert_eq!(places(&game), [Some(0), Some(1)], "{id}");
+            wait(&mut game, 1, 30);
+            let site = of(game.player(1).unwrap().b.at).site().unwrap();
+            for key in [1, 2] {
+                let player = game.player(key).unwrap();
+                let (spot, _) = ride.spot(site, key as usize - 1, game.now);
+                assert!(dist(player.b.at, spot) < 0.05, "{id}: {key} is not in step");
+                assert_eq!(player.b.up(game.now) > 3.0, ride.hangs.is_some(), "{id}");
+            }
+            step(&mut game, 1, 0.4);
+            assert_eq!(places(&game), [None, Some(1)], "{id}");
+            // Whoever comes back finds the first place free again.
+            game.leave(2);
+            say(&mut game, 1, ALONG);
+            wait(&mut game, 1, 1);
+            assert!(game.player(1).unwrap().along.is_some(), "{id}");
+            // Three bites: nobody goes on with somebody who is down.
+            for _ in 0..3 {
+                game.bite_player(1, 0.0, None);
+            }
+            assert!(game.player(1).unwrap().along.is_none(), "{id}");
+        }
+    }
+
+    /// A hiker changes form at camp or by a ring, and no creature passes one.
+    #[test]
+    fn nobody_becomes_a_snake_in_the_middle_and_both_go_on() {
+        for (world, _, site, i, ride) in rides() {
+            assert!(!hours(world).any(|now| world.haven(site.creature(ride.which, now))), "{}: {i}", world.id);
+            if i > 0 {
+                continue;
+            }
+            let (mut game, _) = beside(world.id, i, world.phase(START));
+            game.practice = false;
+            say(&mut game, 1, ALONG);
+            say(&mut game, 2, ALONG);
+            wait(&mut game, 1, 2);
+            let snake = json::from_str("{\"type\":\"morph\",\"role\":\"snake\",\"snakeId\":\"7\"}").unwrap();
+            let owned = json::from_str("{\"id\":\"7\",\"stage\":\"adult\",\"palette\":\"gold\"}").unwrap();
+            game.morph(1, &snake, Some(owned));
+            for key in [1, 2] {
+                let player = game.player(key).unwrap();
+                assert!(player.hiker() && player.along.is_some(), "{}: {key}", world.id);
+            }
+        }
+    }
+
+    #[test]
+    fn letting_go_in_the_air_ends_softly_on_open_ground() {
+        let (mut game, _) = beside("plume", 0, 0.3);
+        say(&mut game, 1, ALONG);
+        wait(&mut game, 1, 20);
+        let high = game.player(1).unwrap().b.up(game.now);
+        assert!(high > 6.0, "only {high} m up");
+        say(&mut game, 1, "{\"type\":\"jump\"}");
+        let mut before = high;
+        for _ in 0..60 {
+            wait(&mut game, 1, 1);
+            let player = game.player(1).unwrap();
+            let up = player.b.up(game.now);
+            assert!(up <= before && before - up < 5.0);
+            before = up;
+        }
+        let player = game.player(1).unwrap();
+        assert!(before == 0.0 && !blocked(player.b.at, Role::Hiker));
+    }
+
+    #[test]
+    fn a_lost_connection_lets_go_and_comes_back_on_the_ground() {
+        let (mut game, _) = beside("plume", 0, 0.3);
+        say(&mut game, 1, ALONG);
+        wait(&mut game, 1, 20);
+        game.leave(1);
+        game.now += 60_000.0;
+        let hiker = json::from_str("{\"role\":\"hiker\",\"start\":1}").unwrap();
+        game.join(3, "aa", &hiker, Known::default());
+        let player = game.player(3).unwrap();
+        assert!(of(player.b.at).id == "plume" && player.along.is_none() && player.b.up(game.now) == 0.0);
+        assert!(!blocked(player.b.at, Role::Hiker));
+    }
+
+    #[test]
+    fn a_whole_ride_never_ends_with_too_little_air_to_walk_home() {
+        for (world, _, site, ride, _) in rides() {
+            for hour in 0..2 {
+                let (mut game, _) = beside(world.id, ride, 0.2 * ride as f64 + f64::from(hour) / 2.0);
+                say(&mut game, 1, ALONG);
+                assert!(game.player(1).unwrap().along.is_some(), "{} at {hour}", world.id);
+                for _ in 0..200 {
+                    game.now += 6000.0;
+                    say(&mut game, 1, "{\"type\":\"heartbeat\"}");
+                    if game.player(1).unwrap().along.is_none() {
+                        break;
+                    }
+                }
+                let player = game.player(1).unwrap();
+                let air = player.trip.as_ref().map_or(0.0, |trip| trip.air);
+                let need = site.land().home(player.b.at, player.kit());
+                assert!(of(player.b.at).id == world.id && air > need, "{} at {hour}: {air} and not {need}", world.id);
+            }
+        }
+    }
+
+    #[test]
+    fn in_a_herd_a_friend_walks_with_the_same_one() {
+        let (mut game, _) = beside("umbra", 1, 0.6);
+        say(&mut game, 1, ALONG);
+        let ride = game.player(1).unwrap().along.as_ref().unwrap().ride;
+        // The other one stands nearer to another Tapper.
+        let site = of(game.player(2).unwrap().b.at).site().unwrap();
+        let nearer = site.creature(0, game.now);
+        let there = site.creature(1, game.now);
+        game.player_mut(2).unwrap().b.at = pt(nearer.x + 0.45 * (there.x - nearer.x), nearer.z + 0.45 * (there.z - nearer.z));
+        say(&mut game, 2, ALONG);
+        assert_eq!(game.player(2).unwrap().along.as_ref().unwrap().ride, ride);
+    }
+
+    #[test]
+    fn a_creature_takes_nobody_past_the_last_of_their_air() {
+        let (mut game, _) = beside("vesper", 0, 0.0);
+        let need = game.player(1).map(|player| player.way_home(player.b.at)).unwrap();
+        let mut asks = |air: f64| {
+            game.player_mut(1).unwrap().trip.as_mut().unwrap().air = air;
+            say(&mut game, 1, ALONG);
+            let goes = game.player(1).unwrap().along.is_some();
+            game.let_go(1);
+            goes
+        };
+        // Enough to walk home, and not much more: that comes first.
+        assert!(!asks(need + 5.0));
+        assert!(asks(need + 100.0));
+        // Not enough in any case. It walks slower than they do, so it cannot help.
+        assert!(!asks(need - 20.0));
+    }
+
+    /// Everybody who goes along, from any hour, with any air: what is left is
+    /// always enough to walk home, wherever they step out. Whoever had too
+    /// little is taken only to where they have enough.
+    /// The answer is how many of them were taken a part of the way.
+    fn brought_by(kind: &str) -> i32 {
+        let mut brought = 0;
+        for (world, _, _, i, ride) in rides().filter(|(_, far, _, _, ride)| far.creatures[ride.which].id == kind) {
+            let (mut taken, mut refused) = (0, 0);
+            for hour in 0..7 {
+                for more in [-90.0, -45.0, -15.0, 14.0, 40.0, 300.0] {
+                    let (mut game, _) = beside(world.id, i, f64::from(hour) / 7.0 + 0.01);
+                    let need = game.player(1).map(|player| player.way_home(player.b.at)).unwrap();
+                    let start = (need + more).min(300.0);
+                    if start < 5.0 {
+                        continue;
+                    }
+                    game.player_mut(1).unwrap().trip.as_mut().unwrap().air = start;
+                    say(&mut game, 1, ALONG);
+                    if game.player(1).unwrap().along.is_none() {
+                        refused += 1;
+                        continue;
+                    }
+                    taken += 1;
+                    let nearer = game.player(1).unwrap().along.as_ref().unwrap().nearer;
+                    assert_eq!(nearer, start < need, "{} {i} at {hour} with {more}", world.id);
+                    let mut spare = f64::NEG_INFINITY;
+                    // Longer than the fullest tanks last.
+                    for _ in 0..420 {
+                        game.now += 1000.0;
+                        game.go_along();
+                        game.breathe_all();
+                        let player = game.player(1).unwrap();
+                        let sinks = if ride.hangs.is_some() { player.b.up(game.now) * DOWN } else { 0.0 };
+                        spare = player.trip.as_ref().unwrap().air - sinks - player.way_home(player.b.at);
+                        assert!(spare >= 0.0 || (nearer && player.along.is_some()), "{} {i} at {hour} with {more}: {spare} to spare of {} at {:?}, along: {}", world.id, player.trip.as_ref().unwrap().air, player.b.at, player.along.is_some());
+                        if player.along.is_none() {
+                            break;
+                        }
+                    }
+                    let along = game.player(1).unwrap().along.is_some();
+                    assert!(spare >= 0.0 && !(nearer && along), "{} {i} at {hour} with {more}: {spare}, {along}", world.id);
+                    // "Walk home from here" means the whole way to the camp,
+                    // also for somebody who stands in good air.
+                    let player = game.player(1).unwrap();
+                    let (left, walk) = (player.trip.as_ref().unwrap().air, player.walk_home(player.b.at));
+                    assert!(!nearer || left >= walk, "{} {i} at {hour} with {more}: {left} for {walk} from {:?}", world.id, player.b.at);
+                    brought += i32::from(nearer);
+                }
+            }
+            assert!(taken > 0 && refused > 0, "{} {i}: {taken} taken, {refused} refused", world.id);
+        }
+        brought
+    }
+
+    // One test for each kind, because all four at once take too long on a busy
+    // machine.
+    #[test]
+    fn nobody_who_goes_with_a_pacer_ever_has_a_longer_way_home_than_air() {
+        brought_by("pacer");
+    }
+
+    #[test]
+    fn nobody_who_goes_with_a_drifter_ever_has_a_longer_way_home_than_air() {
+        // It is fast, and does bring some of them home.
+        assert!(brought_by("drifter") > 0);
+    }
+
+    #[test]
+    fn nobody_who_goes_with_a_hauler_ever_has_a_longer_way_home_than_air() {
+        brought_by("hauler");
+    }
+
+    #[test]
+    fn nobody_who_goes_with_a_tapper_ever_has_a_longer_way_home_than_air() {
+        brought_by("tapper");
+    }
+
+    #[test]
+    fn air_is_shared_by_two_who_stand_or_by_two_who_go_along() {
+        for (id, phase) in [("vesper", 0.0), ("thaw", 0.04), ("umbra", 0.6), ("plume", 0.3)] {
+            let (mut game, _) = beside(id, 0, phase);
+            game.player_mut(2).unwrap().trip.as_mut().unwrap().air = 200.0;
+            let offered = |game: &Game| [1, 2].map(|key| game.player(key).and_then(|player| game.hose_act(player)).is_some());
+            assert_eq!(offered(&game), [true, true], "{id}");
+            say(&mut game, 1, ALONG);
+            assert!(game.player(1).unwrap().along.is_some(), "{id}");
+            assert_eq!(offered(&game), [false, false], "{id}");
+            say(&mut game, 2, ALONG);
+            assert!(game.player(2).unwrap().along.is_some(), "{id}");
+            assert_eq!(offered(&game), [true, true], "{id}");
+        }
+    }
+
+    /// How far ahead of a creature somebody is, and how far to its left.
+    fn seen_from(site: Site, which: usize, now: f64, at: Pt) -> (f64, f64) {
+        let (middle, ahead) = (site.creature(which, now), heading(site, which, now));
+        let (x, z) = (at.x - middle.x, at.z - middle.z);
+        (x * ahead.x + z * ahead.z, x * ahead.z - z * ahead.x)
+    }
+
+    #[test]
+    fn a_hauler_walks_through_nobody() {
+        // On the straight way over the lake, and where it turns.
+        for phase in [0.004, 0.018] {
+            let (mut game, ride) = beside("thaw", 0, phase);
+            let site = of(game.player(1).unwrap().b.at).site().unwrap();
+            // One stands in the middle of the way it will go, and one a little to the side.
+            let soon = game.now + 9000.0;
+            let (middle, ahead) = (site.creature(ride.which, soon), heading(site, ride.which, soon));
+            for (key, left) in [(1, 0.0), (2, -0.6)] {
+                let now = game.now;
+                game.player_mut(key).unwrap().arrive(pt(middle.x + left * ahead.z, middle.z - left * ahead.x), now);
+            }
+            let stood = [1, 2].map(|key| game.player(key).unwrap().b.at);
+            let mut last = stood;
+            // Long enough for the second one to come by as well.
+            for _ in 0..350u32 {
+                game.now += 100.0;
+                for (i, key) in [1, 2].into_iter().enumerate() {
+                    say(&mut game, key, "{\"type\":\"heartbeat\"}");
+                    let at = game.player(key).unwrap().b.at;
+                    assert!(dist(at, last[i]) < 0.35, "{} m in a tenth of a second", dist(at, last[i]));
+                    last[i] = at;
+                    for which in 0..2 {
+                        let (fore, left) = seen_from(site, which, game.now, at);
+                        assert!(fore < -2.4 || fore > 3.0 || left.abs() > 1.6, "{key} stands in the wool: {fore} ahead, {left} beside");
+                    }
+                }
+            }
+            for i in 0..2 {
+                let aside = dist(stood[i], last[i]);
+                assert!(aside > 1.0 && aside < 3.0, "moved {aside} m");
+            }
+        }
+    }
+
+    #[test]
+    fn a_jump_ends_a_walk_with_a_creature_and_is_a_jump() {
+        for (id, phase) in [("vesper", 0.0), ("thaw", 0.04), ("umbra", 0.6)] {
+            let (mut game, _) = beside(id, 0, phase);
+            say(&mut game, 1, ALONG);
+            say(&mut game, 1, "{\"type\":\"jump\"}");
+            game.now += 200.0;
+            let player = game.player(1).unwrap();
+            assert!(player.along.is_none() && player.b.up(game.now) > 0.0, "{id}");
+        }
+    }
+
+    #[test]
+    fn each_gift_is_worth_something() {
+        // In the cold: one walks with a Hauler, and one watches from afar.
+        let (mut game, _) = beside("thaw", 0, 0.1);
+        game.player_mut(2).unwrap().b.at.z -= 40.0;
+        say(&mut game, 1, ALONG);
+        wait(&mut game, 1, 30);
+        let air = |game: &Game, key: Key| game.player(key).unwrap().trip.as_ref().unwrap().air;
+        assert!(air(&game, 1) > 269.0 && air(&game, 2) < 241.0, "{} {}", air(&game, 1), air(&game, 2));
+        // Behind a Drifter the tanks can wait, whatever lies on the ground.
+        let (mut game, _) = beside("plume", 0, 0.3);
+        say(&mut game, 1, ALONG);
+        wait(&mut game, 1, 60);
+        assert_eq!(air(&game, 1), 300.0);
+        // And it is faster than anybody walks.
+        let fastest = |which: usize| {
+            let site = Site::Plume;
+            (0..345i32).map(|s| dist(site.creature(which, f64::from(s) * 1000.0), site.creature(which, f64::from(s + 1) * 1000.0))).fold(0.0, f64::max)
+        };
+        assert!(fastest(0) > 5.6 && fastest(0) < 9.0, "{}", fastest(0));
+    }
+
+    #[test]
+    fn a_wild_snake_lets_the_company_of_a_creature_pass() {
+        let (mut game, _) = beside("vesper", 0, 0.0);
+        let den = of(game.player(1).unwrap().b.at).far.unwrap().dens[0].at;
+        for with in [true, false] {
+            game.player_mut(1).unwrap().along = None;
+            if with {
+                say(&mut game, 1, ALONG);
+            }
+            game.player_mut(1).unwrap().b.at = den;
+            game.check_ambush(1);
+            assert_eq!(game.wild.is_empty(), with);
+        }
+    }
+}

@@ -1,0 +1,66 @@
+/* Copyright 2026 James Trefry • SPDX-License-Identifier: MIT */
+/* The website's own pages: a picture from the game, and a sheet of the field journal under it. */
+:root {
+  --paper:#f1e7cd; --shade:#e2d3b0; --pen:#2b2317; --soft:#5d4e36; --red:#96351d; --green:#2f5a44; --night:#0d211f; --gold:#f3dcae;
+  --rule:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='320' height='6'%3E%3Cpath d='M0 3c40-2 70 1.500 120 .3S210 1.600 250 3.200s50 .4 70-.2' fill='none' stroke='%232b2317' stroke-opacity='.45' stroke-width='1.1'/%3E%3C/svg%3E");
+  --grain:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='512' height='512'%3E%3Cfilter id='g' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.43 .6' numOctaves='3' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .3 0 0 0 0 .2 0 0 0 0 .08 0 0 0 .5 -.19'/%3E%3C/filter%3E%3Crect width='512' height='512' filter='url(%23g)'/%3E%3C/svg%3E");
+  --book:"Iowan Old Style","Palatino Linotype",Palatino,"Book Antiqua","URW Palladio L",Georgia,serif;
+  color-scheme:light;
+}
+* { box-sizing:border-box }
+body { margin:0; background:var(--night); color:var(--pen); font:1.125rem/1.55 var(--book); -webkit-text-size-adjust:100% }
+img { display:block; width:100%; height:auto }
+a { color:var(--red); text-underline-offset:.18em }
+:focus-visible { outline:3px solid var(--red); outline-offset:3px }
+h1,h2 { font-style:italic; line-height:1.1; letter-spacing:-.01em; text-wrap:balance }
+h2 { margin:0 0 .8rem; padding-bottom:.5rem; font-size:1.75rem; background:var(--rule) 0 100% repeat-x }
+p { margin:.6rem 0; text-wrap:pretty } dl,dd,ul { margin:0; padding:0 } ul { list-style:none } dt { font-weight:700 }
+
+header { display:flex; align-items:center; justify-content:space-between; gap:1rem; max-width:1120px; margin:0 auto; padding:.7rem 1.25rem }
+header a { color:var(--gold); text-decoration:none } header a:hover { text-decoration:underline }
+header :focus-visible,footer :focus-visible,.hero :focus-visible { outline-color:var(--gold) }
+.trail { font-size:1.25rem; font-weight:700; font-style:italic } nav { display:flex; align-items:center; gap:1.2rem; font-size:1rem }
+.play { display:inline-block; padding:.55rem 1.15rem; border-radius:7px; background:#e9b44c; color:#241a0b!important; font-weight:700; text-decoration:none } .play:hover { background:#f6c766 }
+
+.hero { position:relative; max-height:78vh; overflow:hidden } .hero img { min-height:20rem; max-height:78vh; object-fit:cover }
+.hero div { position:absolute; inset:auto 0 0; padding:5rem 1.25rem 3.6rem; background:linear-gradient(transparent,#071413d9); color:#fff6df }
+.hero h1,.hero p { max-width:1000px; margin-inline:auto } .hero h1 { margin-block:0; font-size:clamp(3rem,9vw,5.6rem) } .hero p { margin-block:.5rem 0; font-size:clamp(1.15rem,2.4vw,1.5rem) }
+
+.paper { position:relative; max-width:1120px; margin:0 auto 3rem; padding:clamp(1.4rem,5vw,4rem); border-radius:5px; background:var(--grain),var(--paper); box-shadow:0 18px 60px #0009 }
+.world .paper { margin-top:-2.2rem } .paper>section { margin-top:3rem } .paper>h1 { margin:0; font-size:clamp(2.4rem,7vw,4rem) }
+.lede { max-width:38em; font-size:1.3rem } .now { margin:0; font-size:1.25rem; font-style:italic } .now b { font-style:normal; color:var(--red) }
+h1~.prints { margin-top:2rem } .more { color:var(--soft); font-style:italic }
+
+.facts { display:flex; flex-wrap:wrap; gap:.6rem 2.6rem; margin-top:1.3rem } .facts dt { font-weight:400; color:var(--soft); font-size:1rem } .facts dd { font-size:1.35rem; font-weight:700 }
+table { width:100%; border-collapse:collapse } th,td { padding:.6rem .8rem .6rem 0; text-align:left; vertical-align:top; border-bottom:1px solid #2b231733 } thead th { color:var(--soft); font-size:1rem; font-weight:400 } tbody th { width:30%; font-weight:700 } td:last-child { color:var(--soft) }
+.star dl,.bring dl { display:grid; grid-template-columns:auto 1fr; gap:.5rem 1.2rem; margin-top:1rem } .star dt,.bring dt,.steps dt { color:var(--red) }
+.bring ul { margin-top:1.1rem } .bring li { padding:.25rem 0 .25rem 1.7rem; position:relative } .bring li::before { content:""; position:absolute; left:0; top:.72rem; width:.85rem; height:.85rem; border:1.5px solid var(--pen); border-radius:2px }
+.places dl { columns:2; column-gap:3rem } .places dl div { break-inside:avoid; padding-bottom:1rem }
+.question { font-size:1.45rem; font-style:italic }
+
+.prints { display:grid; grid-template-columns:repeat(auto-fill,minmax(230px,1fr)); gap:1.6rem } .prints.wide { grid-template-columns:repeat(auto-fill,minmax(min(320px,100%),1fr)) }
+.prints a,.unmet { display:block; height:100%; padding:.6rem .6rem 1rem; background:#fffaf0; color:var(--pen); text-decoration:none; box-shadow:0 2px 9px #2b231755 } .prints li:nth-child(odd) { rotate:-.6deg } .prints li:nth-child(even) { rotate:.5deg }
+.prints a:hover strong { text-decoration:underline } .prints strong { display:block; margin:.7rem .3rem .1rem; font-size:1.22rem; line-height:1.25 } .prints span { display:block; margin:0 .3rem; color:var(--soft); font-size:1rem; line-height:1.4 }
+.unmet { background:none; border:1.5px dashed #2b231777; box-shadow:none } .unmet i { display:grid; place-items:center; aspect-ratio:4/3; font-size:4rem; color:#2b231755 } .unmet strong { color:var(--soft); font-weight:400; font-style:italic }
+
+article { display:grid; grid-template-columns:1.15fr 1fr; gap:clamp(1.5rem,4vw,3rem); align-items:start } figure { margin:0; padding:.7rem .7rem 2.4rem; background:#fffaf0; box-shadow:0 4px 16px #2b231766; rotate:-.8deg }
+article h1 { margin:.1rem 0 1rem; font-size:clamp(2.2rem,5vw,3.4rem) } .where { margin:0; color:var(--soft) } .steps dt { margin-top:1rem } .steps dd { font-size:1.2rem } .steps .untold { color:var(--soft); font-style:italic; font-size:1.05rem } .met { color:var(--soft); font-size:1rem }
+.wobble { width:fit-content; max-width:24em; margin:1.6rem 0 1rem auto; font:italic 1.2rem/1.35 "Segoe Print","Bradley Hand","Comic Sans MS",cursive; color:var(--green); rotate:-2deg }
+.aloud { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap }
+.ties li { padding:.2rem 0; font-size:1.15rem }
+
+.invite { padding:clamp(1.4rem,4vw,2.4rem); background:var(--shade); text-align:center; border-radius:4px } .invite h2 { background:none; padding:0; margin:0 } .invite p { margin:.5rem 0 1.2rem } .invite small { display:block; margin-top:.8rem; color:var(--soft); font-size:1rem }
+footer { max-width:1120px; margin:0 auto; padding:0 1.25rem 3rem; color:#c9c1a5; font-size:1rem; text-align:center } footer a { color:var(--gold) }
+
+@media (max-width:760px) {
+  body { font-size:1.06rem } article { grid-template-columns:1fr } .places dl { columns:1 } header { padding-inline:1rem }
+  .prints:not(.wide) { grid-template-columns:1fr 1fr; gap:.9rem } .prints strong { font-size:1.08rem } .hero img { height:52vh }
+  /* The hiker and the snake stand far apart, and the snake has to be whole. */
+  .hero img[src$="/valley.webp"] { object-position:78% }
+  .hero div { position:static; padding-top:1rem; background:none }
+  th,td { padding-right:.6rem; overflow-wrap:anywhere } tbody th { width:27% }
+}
+@media (max-width:400px) { nav { gap:.8rem } .trail { font-size:1.1rem } .play { padding:.5rem .8rem } }
+@media print { body { background:none } header,footer,.invite { display:none } .paper { box-shadow:none } }
+/* A creature that nobody has taken a picture of yet. */
+article>div:only-child { max-width:38em } .prints a i { display:grid; place-items:center; aspect-ratio:4/3; padding:1rem; background:#2b231712; color:#5c4f3a; font-size:1rem; text-align:center }

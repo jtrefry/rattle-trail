@@ -4,6 +4,7 @@
 //! The page and its files.
 
 use std::io;
+use std::path;
 
 use axum::http::{HeaderMap, Response};
 use axum::{with, Path, State, With};
@@ -33,27 +34,39 @@ pub struct Pages {
     avatars: Assets,
     animations: Assets,
     music: Assets,
+    surfaces: Assets,
+    drawings: Assets,
+    /// The pictures of worlds and creatures, for the website's own pages, and
+    /// the address of those pages' style sheet.
+    pub found: Assets,
+    pub website: String,
 }
 
 impl Pages {
     pub fn load(config: &Config) -> io::Result<Pages> {
         let dir = &config.public_dir;
-        let root = if config.local() { Assets::load_live("/assets", dir)? } else { Assets::load_dir("/assets", dir)? };
+        // While working on the page, a file that changed is read again.
+        let load = |at: &str, from: &path::Path| if config.local() { Assets::load_live(at, from) } else { Assets::load_dir(at, from) };
+        let root = load("/assets", dir)?;
         let path = |name: &str| {
             root.path(name).ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, format!("{name} is missing")))
         };
         Ok(Pages {
-            index: page(&path("style.css")?, &path("game.js")?),
+            website: path("journal.css")?,
+            index: page(&[&path("style.css")?, &path("book.css")?, &path("calm.css")?], &path("game.js")?, &path("animal-worker.js")?, &config.origin, config.worlds),
             root,
             avatars: Assets::load_dir("/avatars", &dir.join("avatars"))?,
             animations: Assets::load_dir("/animations", &dir.join("animations"))?,
             music: Assets::load_dir("/music", &dir.join("music"))?,
+            surfaces: load("/surfaces", &dir.join("surfaces"))?,
+            drawings: load("/drawings", &dir.join("drawings"))?,
+            found: load("/journal/pictures", &dir.join("journal"))?,
         })
     }
 }
 
 /// Models and pictures change rarely, so a day-old copy is fine.
-const A_DAY: &str = "public, max-age=86400";
+pub const A_DAY: &str = "public, max-age=86400";
 
 /// Always checked for a newer one, since it names the hashed files.
 pub fn index(State(app): State<App>) -> With<Html> {
@@ -75,6 +88,16 @@ pub fn animation(State(app): State<App>, Path(file): Path<String>, headers: Head
 
 pub fn music(State(app): State<App>, Path(file): Path<String>, headers: HeaderMap) -> Response {
     app.pages.music.respond_plain(&file, A_DAY, &headers)
+}
+
+/// The pictures of a far world, such as its ground and its leaves.
+pub fn surface(State(app): State<App>, Path(file): Path<String>, headers: HeaderMap) -> Response {
+    app.pages.surfaces.respond_plain(&file, A_DAY, &headers)
+}
+
+/// The drawings in the journal.
+pub fn drawing(State(app): State<App>, Path(file): Path<String>, headers: HeaderMap) -> Response {
+    app.pages.drawings.respond_plain(&file, A_DAY, &headers)
 }
 
 /// A file by its plain name. A script must match the game that starts it.

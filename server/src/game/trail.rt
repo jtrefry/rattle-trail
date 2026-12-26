@@ -5,22 +5,30 @@
 
 use std::f64::consts::PI;
 
+use axum::Dict;
 use json::{FromJson, ToJson, Value};
 
+use super::absent::Contact;
 use super::activity::Activity;
 use super::balance::{stride, Footing};
+use super::brink;
 use super::fishing::{check_pan, stock};
+use super::health::Health;
+use super::found::Found;
+use super::lasting::Lasting;
 use super::legend::{pay, Run};
-use super::layout::{
-    blocked, cabin_zone, in_water, is_finish, near_climb, on_trail, resolve_move, river, swims,
-    water_mode, Role, Water, CABINS, CAVES, LOGS, MAX_X, MIN_X, PORCH_EDGE, RIVER_LOGS, RIVER_ROCKS,
-    STARTS, STUMPS,
-};
+use super::kit::Gear;
+use super::seek::Seeking;
+use super::detour::get_past;
+use super::ground::{blocked, go_round, in_water, on_trail, resolve_move, swims, water_mode, Role, Water, ABREAST};
+use super::worlds::valley::{cabin_zone, is_finish, near_climb, river, CABINS, CAVES, LOGS, PORCH_EDGE, RIVER_LOGS, RIVER_ROCKS, STARTS, STUMPS};
 use super::look::{Look, CLOTH};
-use super::mines::{entrance_at, mine_at, mine_index, mines, underground, vein_at, veins, MINE_HITS};
 use super::morph::Away;
+use super::names::NOBODY;
 use super::out::{num_in, str_in, Out};
+use super::outfitter::kit_in;
 use super::records::{self, boosted, Event};
+use super::rope::Hold;
 use super::shapes::{Proofs, Status};
 use super::shelter::{cellar_action, crawl_inside, emerge, equip, exit_passage, take_cover, Below};
 use super::snake::{
@@ -28,17 +36,26 @@ use super::snake::{
     AMETHYST, GUIDE,
 };
 use super::staff::cross_refuge;
+use super::swoop::Swoop;
 use super::state::{
     Angler, Biter, Body, Bond, Claim, Effect, Food, Game, Guide, Key, Kit, Mode, Offer, Player, Score,
     SnakeRef, Spot, Stance,
 };
 use super::store::Store;
+use super::story::Diary;
 use super::tracking::{clear_path, place_snake, pressure, safe_nest, wander};
 use super::util::{clamp, dist, pt, round, sign, Pt, Rng};
 use super::wild::training_hiker;
 use super::wildlife::mine_drill;
+use super::worlds::mines::{at_mouth, mines, vein_at, veins, MINE_HITS};
+use super::worlds::{of, Kept};
 
+/// How far gems, food and newborns show in the open, and how far hikers hear
+/// each other.
 pub const SIGHT: f64 = 14.0;
+/// How far off a hiker is still drawn in the open, so that somebody who needs
+/// help can be seen from the other side of a clearing.
+pub const PEOPLE_SIGHT: f64 = 40.0;
 /// How far off a snake is drawn, in the open and underground. None ever
 /// appears beside a hiker. In a mine only the dark and the rock hide one.
 pub const SNAKE_SIGHT: f64 = 40.0;
@@ -52,6 +69,9 @@ const IDLE_MS: f64 = 60_000.0;
 /// Unclaimed snakes waiting on the live trail. Births pause above this.
 const MAX_NEWBORNS: usize = 6;
 const MISS_COOLDOWN_MS: f64 = 10_000.0;
+/// After a bite, a snake has to wind up again. Its hiker gets their feet back
+/// first, and a second in which to use them.
+const BITE_COOLDOWN_MS: f64 = 2500.0;
 const MAX_SUPPLY: f64 = 10_000.0;
 const BIRTH_PLACES: [(&str, Pt); 4] = [
     ("shelf-1", Pt { x: 22.0, z: 48.0 }),
@@ -120,7 +140,7 @@ pub fn clean_name(name: &str) -> String {
         .take(24)
         .filter(|c| c.is_ascii_alphanumeric() || matches!(c, ' ' | '_' | '-'))
         .collect();
-    if kept.is_empty() { "hiker".to_owned() } else { kept }
+    if kept.is_empty() { NOBODY.to_owned() } else { kept }
 }
 
 fn rattle_reach(rng: &mut Rng) -> f64 {
@@ -134,7 +154,7 @@ fn rattle_wait(rng: &mut Rng) -> f64 {
 fn in_cover(at: Pt) -> bool {
     let any = |spots: &[Pt], range: f64| spots.iter().any(|spot| dist(at, *spot) < range);
     any(&CAVES, 3.2)
-        || underground(at.x)
+        || of(at).cave
         || any(&CABINS, 3.4)
         || any(&STUMPS, 1.6)
         || LOGS.iter().take(5).any(|log| dist(at, *log) < 1.8)
@@ -143,8 +163,11 @@ fn in_cover(at: Pt) -> bool {
         || (!on_trail(at) && !in_water(at))
 }
 
+/// How much of their pace somebody keeps with both arms full.
+const LOADED: f64 = 0.58;
+
 fn walk_limit(from: Pt, crouched: bool, to: Pt) -> f64 {
-    if underground(from.x) {
+    if of(from).cave {
         return if crouched { 0.32 } else { 0.65 };
     }
     let swims = |at: Pt| matches!(water_mode(at), Some(Water::Swim));
@@ -230,6 +253,7 @@ impl Game {
         let mut game = Game {
             practice,
             now,
+            ahead: 0.0,
             rng,
             store,
             outbox: Vec::new(),
@@ -260,12 +284,32 @@ impl Game {
             recent_starts: vec![Vec::new(); 3],
             clock: false,
             legends: false,
+            rings_open: false,
+            scenes: Vec::new(),
+            owed: Vec::new(),
+            kept: Kept::default(),
+            parcels: Vec::new(),
+            adrift: Vec::new(),
+            signatures: Vec::new(),
+            lasting: Lasting::default(),
+            paused: Vec::new(),
+            absent: Vec::new(),
+            opened_at: 0.0,
+            firsts: Vec::new(),
+            empty: Dict::new(),
+            ropes: Vec::new(),
+            loose: Vec::new(),
+            hung: Vec::new(),
+            waiting: Vec::new(),
+            hoses: Vec::new(),
+            longest: Vec::new(),
+            found: Found::new(),
             luck: Rng::replay(1),
             board: Vec::new(),
             board_changed: false,
             omen: None,
             last_omen: None,
-            next_omen_at: 0.0,
+            rests: Vec::new(),
         };
         if let Some(world) = game.store.get::<World>("world") {
             game.newborns = world.newborns;
@@ -551,6 +595,7 @@ impl Game {
             // A loaner belongs only to this run.
             snake = Some(snake.unwrap_or_else(SnakeInfo::local));
         }
+        self.take_over(account);
         let quoted = match self.offers.iter().position(|o| o.account == account) {
             Some(at) if at < self.offers.len() => Some(self.offers.remove(at)),
             _ => None,
@@ -611,6 +656,13 @@ impl Game {
         b.hidden = !hiker;
         b.water = water_mode(start);
         b.moved_at = Some(now);
+        // On the live trail only the account can say who this is.
+        let called = if self.practice { Some(str_in(data, "name").to_owned()) } else { known.name };
+        // What already stands in the book follows them, whatever they were
+        // called when they earned it.
+        if let Some(called) = called.as_ref().filter(|called| !called.is_empty()) {
+            self.named(account, &clean_name(called));
+        }
         let store = &mut self.store;
         let life = match &snake {
             Some(snake) if self.practice && snake.individual() => Some(records::life(store, snake)),
@@ -619,12 +671,7 @@ impl Game {
         let player = Player {
             key,
             id,
-            // On the live trail only the account can say who this is.
-            name: clean_name(&if self.practice {
-                str_in(data, "name").to_owned()
-            } else {
-                known.name.unwrap_or_default()
-            }),
+            name: clean_name(&called.unwrap_or_default()),
             role,
             account: account.to_owned(),
             b,
@@ -638,6 +685,7 @@ impl Game {
             },
             snake,
             drill,
+            detour: None,
             cabin_drill,
             spawn_until: if hiker && !cabin_drill { now + 8000.0 } else { 0.0 },
             safe_until: 0.0,
@@ -692,6 +740,7 @@ impl Game {
             },
             next_rattle_at,
             seen_at: now,
+            contact: Contact::begin(now),
             finished: false,
             at_finish: false,
             score_saved: None,
@@ -732,7 +781,22 @@ impl Game {
             first_form: None,
             biters: Vec::new(),
             stale: false,
+            afar_at: 0.0,
             run: Run::default(),
+            diary: Diary::default(),
+            trip: None,
+            health: Health::default(),
+            outing: None,
+            leftover: Vec::new(),
+            along: None,
+            pressed: None,
+            gear: Gear::default(),
+            seeking: Seeking::default(),
+            hold: Hold::default(),
+            leaf: false,
+            perch: None,
+            held_up: None,
+            tune: Default::default(),
         };
         let playing = player.snake.as_ref().filter(|snake| snake.individual()).map(|snake| snake.id.clone());
         if let (true, Some(id)) = (self.practice, playing) {
@@ -751,10 +815,14 @@ impl Game {
         let mut out = Out::new();
         out.str("type", "welcome");
         out.str("id", &self.player(key).map_or(String::new(), |p| p.id.clone()));
+        out.num("now", self.now);
         out.num("sight", SIGHT);
         out.bool("cabinDrill", cabin_drill);
         self.send(key, out.finish());
         self.enter_legend(key);
+        self.mend_rope(key);
+        self.begin_story(key);
+        self.tip(key, "arrive");
         self.send_view(key);
     }
 
@@ -792,6 +860,15 @@ impl Game {
 
     /// Take a player off the trail. Whatever they held goes free.
     pub fn leave(&mut self, key: Key) {
+        self.leave_rope(key);
+        let friends = self.along_with(key);
+        self.part_ways(key, friends, "is not here just now");
+        self.end_story(key);
+        self.take_off(key);
+        // Whoever drops out can come back to it.
+        self.drop_adrift(key);
+        self.keep_run(key);
+        self.let_go(key);
         self.spill(key, "Left on the trail");
         if let Some(player) = self.player_mut(key) {
             player.trade_places();
@@ -803,11 +880,13 @@ impl Game {
         self.release(Angler::Player(key));
         self.release_latched(SnakeRef::Player(key));
         self.release(Angler::Trainer(key));
+        self.drop_out_of_scenes(key);
         let drill: Vec<Key> = self
             .player(key)
             .map_or(Vec::new(), |player| player.encounters.iter().map(|(_, actor)| *actor).collect());
         self.players.retain(|player| player.key != key);
         self.actors.retain(|(actor, _)| !drill.contains(actor));
+        self.mind_ropes();
     }
 
     // ---- Messages ----
@@ -822,8 +901,24 @@ impl Game {
         if !player.finished {
             player.seen_at = now;
         }
+        if kind == "here" {
+            return self.answer(key, data.get("drawn").and_then(Value::as_bool) != Some(false));
+        }
+        if kind == "heartbeat" && player.silent(now) {
+            return self.send_view(key);
+        }
+        player.heard(now);
+        if kind == "depart" {
+            return self.depart(key);
+        }
         if kind == "players" {
             return self.send_players(key);
+        }
+        if kind == "read" {
+            return self.tips_read(key, data);
+        }
+        if kind == "look" {
+            return self.name_it(key, str_in(data, "what"));
         }
         if kind == "say" {
             return self.say(key, str_in(data, "phrase"));
@@ -833,8 +928,15 @@ impl Game {
             self.update_staff(holder, kind == "jumpBite" || kind == "strike");
             return self.send_view(key);
         }
+        self.go_along();
         self.update_staff(key, false);
         if kind == "heartbeat" {
+            if self.player(key).map_or(false, |player| player.along.is_some()) {
+                // They are on the move, without a step of their own.
+                self.breathe(key);
+                self.follow_moments(key);
+            }
+            self.seek(key);
             let bond = self.player(key).and_then(|player| player.bond.as_ref()).map(|bond| bond.id.clone());
             if let Some(id) = bond {
                 if self.eligible(key, "snake", &id) {
@@ -853,9 +955,24 @@ impl Game {
             || now < player.b.stun_until
             || (now < player.uncoil_until && !moving)
             || (now < player.kit.busy && !moving)
-            || (player.carry.is_some() && !moving && kind != "staff")
+            || (player.carry.is_some() && !moving && !["staff", "act", "play"].contains(&kind))
         {
             return;
+        }
+        if player.airborne() {
+            match kind {
+                "fly" => self.lean(key, num_in(data, "lean"), num_in(data, "pull")),
+                "jump" => self.step_off(key),
+                "play" => self.play_with(key, str_in(data, "what"), num_in(data, "value")),
+                "act" => self.act_on(key, str_in(data, "id")),
+                "strike" | "jumpBite" => self.strike(key, num_in(data, "dx"), num_in(data, "dz")),
+                _ => return,
+            }
+            self.breathe(key);
+            return self.broadcast(key);
+        }
+        if player.leaf && ["staff", "sweep", "fish"].contains(&kind) {
+            return self.notice(key, "Both hands are on the leaf. Put it down first");
         }
         if player.cellar.is_some() || kind == "descend" || kind == "ascend" {
             let exit = num_in(data, "exit");
@@ -916,20 +1033,37 @@ impl Game {
             "move" => {
                 self.move_player(key, to, data.get("sprint").and_then(Value::as_bool) == Some(true));
                 self.update_staff(key, false);
+                self.mind_ropes();
+                self.follow_requests(key);
+                self.breathe(key);
+                self.find_gear(key);
                 self.trek(key);
+                self.follow_moments(key);
+                self.seek(key);
                 if self.player(key).map_or(false, |player| player.at_finish) {
                     self.finish(key);
                 } else if self.player(key).map_or(false, Player::hiker) {
+                    self.walk_by(key);
                     self.check_ambush(key);
                 }
             }
-            "crouch" if player.hiker() => {
+            // Up there is nothing to crouch on. Whoever did it before may still get up.
+            "crouch" if player.hiker() && (matches!(player.b.stance, Stance::Crouch) || !player.legs_idle(now)) => {
                 player.b.stance =
                     if matches!(player.b.stance, Stance::Crouch) { Stance::Stand } else { Stance::Crouch };
+                self.follow_moments(key);
+                self.seek(key);
             }
-            "jump" if player.hiker() && !matches!(player.b.water, Some(Water::Swim)) && now >= player.b.jump_until => {
+            "jump" if player.ride().map_or(false, |ride| ride.hangs.is_some()) => {
+                self.let_go(key);
+            }
+            "jump" if player.hiker() && !matches!(player.b.water, Some(Water::Swim)) && now >= player.b.jump_until && player.climbs().is_none() && !player.off_the_ground(now) => {
+                self.asked(key, "jump", 1.0);
+                // Whoever walks with a creature jumps out of its company.
+                self.let_go(key);
+                let Some(player) = self.player_mut(key) else { return };
                 player.b.stance = Stance::Stand;
-                player.b.jump_until = now + 700.0;
+                player.jump(of(player.b.at).gravity, now);
             }
             "climb" if player.hiker() && near_climb(player.b.at) => {
                 player.b.stance = Stance::Stand;
@@ -949,7 +1083,7 @@ impl Game {
                 }
             }
             "hunt" => self.hunt(key),
-            "pick" if player.hiker() && entrance_at(player.b.at).is_some() => {
+            "pick" if player.hiker() && at_mouth(player.b.at) => {
                 player.kit.hand = "pick";
                 player.pick = true;
                 player.torch = true;
@@ -963,6 +1097,32 @@ impl Game {
                 self.claim_here(key, str_in(data, "kind"), id, false);
             }
             "finish" => self.finish(key),
+            "ring" => {
+                if !self.asks_first(key) {
+                    self.pass_ring(key, str_in(data, "to"));
+                }
+            }
+            "outfit" => self.outfit(key, str_in(data, "to"), kit_in(data)),
+            "setOut" => {
+                // The page has asked them already, if it says that they go alone.
+                if data.get("alone").and_then(Value::as_bool) == Some(true) {
+                    self.goes_alone(key);
+                }
+                if !self.asks_first(key) {
+                    self.set_out(key, str_in(data, "to"), &kit_in(data).unwrap_or_default());
+                }
+            }
+            "awake" => self.look_round(key),
+            "tie" => self.tie_on(key, str_in(data, "whom")),
+            "play" => self.play_with(key, str_in(data, "what"), num_in(data, "value")),
+            "clock" if practice => self.set_clock(str_in(data, "world"), num_in(data, "phase")),
+            "omen" if practice => self.try_omen(key, str_in(data, "kind")),
+            "act" => self.act_on(key, str_in(data, "id")),
+            "treat" => self.treat(key, str_in(data, "what"), str_in(data, "whom")),
+            "brew" => self.brew(key, str_in(data, "what")),
+            "leave" => self.leave_parcel(key, str_in(data, "what")),
+            "gear" => self.use_gear(key, str_in(data, "what"), num_in(data, "value")),
+            "take" => self.take_parcel(key, num_in(data, "id")),
             _ => {}
         }
         // A snake is safe with what it carries once it is out of sight.
@@ -972,11 +1132,31 @@ impl Game {
         self.broadcast(key);
     }
 
-    fn move_player(&mut self, key: Key, to: Pt, sprint: bool) {
+    /// Two hikers never stand on one spot: whoever walks goes round the other.
+    fn give_way(&self, key: Key, from: Pt, to: Pt, end: Pt) -> Pt {
+        let on_foot = |player: &Player| player.hiker() && player.about() && player.along.is_none() && !player.airborne() && player.shelf().is_none();
+        if !self.player(key).map_or(false, on_foot) {
+            return end;
+        }
+        let near = self.players.iter().find(|other| other.key != key && on_foot(other) && dist(other.b.at, end) < ABREAST);
+        let Some(other) = near else { return end };
+        let round = go_round(from, to, end, other.b.at);
+        // Where there is no room for that, as in a mine, they squeeze past.
+        let world = of(from);
+        if blocked(round, Role::Hiker) || !world.holds(round) || world.shut_now(round, self.now) { end } else { round }
+    }
+
+    pub fn move_player(&mut self, key: Key, to: Pt, sprint: bool) {
         let now = self.now;
+        let loaded = self.player(key).and_then(|player| self.load_of(player)).is_some();
         let Some(player) = self.player_mut(key) else { return };
         let hiker = player.hiker();
+        let loaded = hiker && loaded;
         if now < player.foot.stumble_until || (!hiker && now < player.b.jump_until) || player.passage.is_some() {
+            return;
+        }
+        // Both hands are on the rope.
+        if player.climbs().is_some() {
             return;
         }
         let from = player.b.at;
@@ -986,15 +1166,12 @@ impl Game {
             }
             return;
         }
-        let below = mine_index(from.x);
-        let to = if below.is_some() {
-            to
-        } else {
-            pt(clamp(to.x, MIN_X + 1.0, MAX_X - 1.0), clamp(to.z, 1.0, 79.0))
-        };
-        if !to.x.is_finite() || !to.z.is_finite() || (below.is_some() && mine_index(to.x) != below) {
+        if !to.x.is_finite() || !to.z.is_finite() {
             return;
         }
+        let world = of(from);
+        let against = brink::against(world, from, to);
+        let (to, pace) = brink::bend(world, from, to, player.b.face);
         let gap = dist(to, from);
         let reeling = player.line.as_ref().map_or(false, |line| line.reel > 0.0);
         if reeling || player.b.latched.is_some() || now < player.kit.busy {
@@ -1005,7 +1182,11 @@ impl Game {
             if player.line.is_some() {
                 self.release(Angler::Player(key));
             }
+            if self.steps_out(key) {
+                return;
+            }
         }
+        let sail = self.player(key).map_or(1.0, |player| self.sails(player, from, to));
         let Some(player) = self.player_mut(key) else { return };
         player.active.get_or_insert(from);
         let indoors = cabin_zone(from).is_some();
@@ -1013,14 +1194,16 @@ impl Game {
         let mut step = None;
         let max = if hiker {
             let sprint = sprint
+                && !loaded
                 && matches!(player.b.stance, Stance::Stand)
                 && !was_wet
                 && !in_water(to)
+                && against.is_none()
                 && now >= player.mining_until
                 && now >= player.climb_until;
             let next = stride(player.stride, now, sprint, player.kit.fed_until > now);
             step = Some(next);
-            walk_limit(from, matches!(player.b.stance, Stance::Crouch), to) * next.scale
+            walk_limit(from, matches!(player.b.stance, Stance::Crouch), to) * next.scale * sail * if loaded { LOADED } else { 1.0 }
         } else {
             if gap < 0.001 {
                 return;
@@ -1054,6 +1237,7 @@ impl Game {
             let paced = speed * 0.12 * if wet && !tired { 1.0 } else { size };
             paced * (elapsed / 120.0).max(0.0).min(1.5)
         };
+        let max = max * pace;
         let mut next = to;
         if gap > max {
             next = pt(from.x + (to.x - from.x) / gap * max, from.z + (to.z - from.z) / gap * max);
@@ -1066,16 +1250,21 @@ impl Game {
             player.foot = foot;
             if let Some(sway) = sway {
                 let bent = sway.bend(pt(next.x - from.x, next.z - from.z));
-                next = pt(from.x + bent.x, from.z + bent.z);
-                if below.is_none() {
-                    next = pt(clamp(next.x, MIN_X + 1.0, MAX_X - 1.0), clamp(next.z, 1.0, 79.0));
-                }
+                next = world.keep_in(pt(from.x + bent.x, from.z + bent.z));
             }
         }
         let Some(player) = self.player_mut(key) else { return };
         let goal = player.nest_step(next);
-        let end =
-            resolve_move(from, goal, player.role, now < player.b.jump_until, now < player.climb_until);
+        let end = match player.shelf() {
+            Some(ledge) => ledge.keep_on(goal),
+            None => resolve_move(from, goal, player.role, now < player.b.jump_until, now < player.climb_until),
+        };
+        // Something small in the way is walked round.
+        let feet = player.shelf().is_none() && now >= player.b.jump_until && now >= player.climb_until;
+        let (end, detour) = if feet { get_past(from, goal, end, player.detour, player.role, now) } else { (end, None) };
+        player.detour = detour;
+        let end = if hiker { self.give_way(key, from, to, end) } else { end };
+        let Some(player) = self.player_mut(key) else { return };
         if let Some(step) = step {
             let moved = dist(end, from) > 0.0001;
             player.stride = Some(if moved { step } else { stride(player.stride, now, false, false) });
@@ -1085,6 +1274,15 @@ impl Game {
             player.b.at = end;
         }
         player.note_progress();
+        let told = gap > 0.001 && player.press(against, now);
+        // Some ground is open only at times, and only the clock knows when.
+        if world.shuts_out(from, player.b.at, now) {
+            let slide = [pt(player.b.at.x, from.z), pt(from.x, player.b.at.z)];
+            player.b.at = slide.into_iter().find(|to| !world.shut_now(*to, now) && !blocked(*to, player.role)).unwrap_or(from);
+        }
+        if let Some(trip) = player.trip.as_mut() {
+            trip.running = sprint;
+        }
         let at = player.b.at;
         let travel = dist(at, from);
         let strayed = player.active.map_or(0.0, |mark| dist(at, mark));
@@ -1099,6 +1297,8 @@ impl Game {
             player.b.face = pt((at.x - from.x) / travel, (at.z - from.z) / travel);
             if hiker {
                 cross_refuge(player, from, now);
+            } else {
+                player.diary.crawled += travel;
             }
         }
         player.b.water = if hiker { water_mode(at) } else { swims(at) };
@@ -1129,6 +1329,9 @@ impl Game {
         if active {
             self.note_active(key);
         }
+        if told {
+            self.tip(key, "brink");
+        }
         if splash {
             self.noise(at, false);
         }
@@ -1158,9 +1361,10 @@ impl Game {
     fn use_shaft(&mut self, key: Key) {
         let now = self.now;
         let Some(player) = self.player_mut(key) else { return };
-        let at = player.b.at;
-        if let Some(mine) = mine_at(at.x).filter(|mine| mine.near_exit(at)) {
-            player.b.at = pt(mine.x, mine.z + 3.5);
+        let world = of(player.b.at);
+        let Some(link) = world.link_at(player.b.at) else { return };
+        player.b.at = link.to;
+        if world.cave {
             player.stowed = player.pick;
             if player.kit.hand == "pick" {
                 player.kit.hand = "staff";
@@ -1169,16 +1373,11 @@ impl Game {
             player.torch = false;
             player.pick = false;
             player.mining_until = 0.0;
-        } else if let Some(mine) = entrance_at(at) {
-            player.b.at = mine.exit;
-            if player.stowed {
-                player.lit = true;
-                player.torch = true;
-                player.pick = true;
-                player.kit.hand = "pick";
-            }
-        } else {
-            return;
+        } else if player.stowed {
+            player.lit = true;
+            player.torch = true;
+            player.pick = true;
+            player.kit.hand = "pick";
         }
         if player.hiker() {
             player.safe_until = now + 3500.0;
@@ -1218,6 +1417,7 @@ impl Game {
         let bitten = by.and_then(|snake| self.snake_id(snake)).map(|id| (id.to_owned(), now));
         self.release_staff(key);
         self.release(Angler::Player(key));
+        self.let_go(key);
         let Some(at) = self.player(key).map(|player| player.b.at) else { return };
         self.noise(at, true);
         self.shaken(key);
@@ -1226,6 +1426,7 @@ impl Game {
         player.foot.take_bite(now, pause, &mut self.rng);
         if let Some(by) = by {
             self.send_biter(key, by);
+            self.meet(key, by);
         }
     }
 
@@ -1402,6 +1603,7 @@ impl Game {
             Some(log) => pt(sign(player.b.at.x - log.x), 0.0),
             None => player.b.face,
         };
+        let unseen = player.b.hidden || hollow.is_some();
         player.b.hidden = false;
         player.b.stance = Stance::Crawl;
         player.b.jump_until = now + 850.0;
@@ -1413,7 +1615,8 @@ impl Game {
             let gap = dist(hiker.b.at, at);
             if gap <= best
                 && hiker.foot.bites < 3
-                && !hiker.protected(now)
+                && !hiker.sheltered(now)
+                && player.b.level_with(&hiker.b, now)
                 && Game::can_strike(player, face, coiled, hiker.b.at)
             {
                 best = gap;
@@ -1422,7 +1625,7 @@ impl Game {
         }
         let trainer = player.trainer.as_ref().filter(|hiker| {
             hiker.foot.bites < 3
-                && !super::layout::sweep_zone(hiker.at)
+                && !super::worlds::valley::sweep_zone(hiker.at)
                 && Game::can_strike(player, face, coiled, hiker.at)
                 && (matches!(hiker.mode, Mode::Hold) || target.map_or(true, |(_, spot)| dist(hiker.at, at) <= dist(spot, at)))
         });
@@ -1443,7 +1646,14 @@ impl Game {
         if let Some((hiker, spot)) = target {
             self.face_toward(key, spot);
             self.bite_player(hiker, 1500.0, Some(SnakeRef::Player(key)));
+            if let Some(player) = self.player_mut(key) {
+                player.b.cooldown_until = now + BITE_COOLDOWN_MS;
+            }
             self.score_snake(key, Some(hiker));
+            self.found_out(key);
+            if unseen {
+                self.story_did(key, "surprised");
+            }
             let bites = self.player(hiker).map_or(0, |hiker| hiker.foot.bites);
             self.send_bite(key, bites);
             if bites >= 3 {
@@ -1485,6 +1695,8 @@ impl Game {
         let wait = MISS_COOLDOWN_MS - 2000.0 * player.run.perk("venom");
         let at = player.b.at;
         player.b.cooldown_until = now + wait;
+        self.story_did(key, "missed");
+        self.margin(key, "missed");
         // A strike that just missed is a close call for the hiker it was for.
         for other in self.keys() {
             let missed = self
@@ -1555,7 +1767,7 @@ impl Game {
             }
             Angler::Trainer(key) => {
                 let bites = self.player(key).and_then(|p| p.trainer.as_ref()).map_or(3, |h| h.foot.bites);
-                super::layout::sweep_zone(hiker_at) || bites >= 3
+                super::worlds::valley::sweep_zone(hiker_at) || bites >= 3
             }
         };
         let done = match snake {
@@ -1596,11 +1808,32 @@ impl Game {
     pub fn check_ambush(&mut self, key: Key) {
         let now = self.now;
         let Some(player) = self.player(key) else { return };
-        if player.finished || player.protected(now) {
+        if player.finished || player.sheltered(now) || player.along.is_some() {
             return;
         }
-        for spot in self.snake_sites(player).clone() {
+        let spots: Vec<Spot> = self.snake_sites(player).cloned().collect();
+        for spot in spots {
+            let mut spot = spot;
+            if spot.perch.is_some() {
+                match self.swoop(key, &spot) {
+                    Swoop::Done => continue,
+                    Swoop::Down(landed) => spot = landed,
+                    Swoop::Bit => {
+                        if !self.glances(key) {
+                            let wild = self.biter(key, &spot);
+                            self.bite_player(key, 1500.0, wild);
+                        }
+                        if self.player(key).map_or(false, |player| player.foot.bites >= 3) {
+                            return self.fail_run(key, false);
+                        }
+                        continue;
+                    }
+                }
+            }
             let Some(player) = self.player(key) else { return };
+            if player.aloft(now) {
+                continue;
+            }
             let at = player.b.at;
             let wild = self.actor_at(player, &spot.id);
             let distant = player.hears_distant();
@@ -1609,6 +1842,7 @@ impl Game {
             if let Some(a) = actor {
                 let b = &a.b;
                 if b.carried_by.is_some()
+                    || a.homing
                     || b.latched.is_some()
                     || a.angler.is_some()
                     || b.jump_until > 0.0
@@ -1620,16 +1854,13 @@ impl Game {
                 if !trodden && !a.hiding && a.target != Some(key) {
                     // Never move one chase once for every hiker nearby.
                     let busy = a.target.and_then(|target| self.player(target)).map_or(false, |target| {
-                        !target.finished && !target.protected(now) && near(target.b.at, b.at, 10.0)
+                        !target.finished && !target.let_be(now) && near(target.b.at, b.at, 10.0)
                     });
                     if busy {
                         continue;
                     }
                     if let Some(a) = wild.and_then(|wild| self.actor_mut(wild)) {
-                        a.target = None;
-                        a.aim = None;
-                        a.b.hidden = true;
-                        a.hiding = true;
+                        a.lie_low();
                     }
                 }
             }
@@ -1665,12 +1896,17 @@ impl Game {
             if self.glances(key) {
                 continue;
             }
-            let wild = self.wild.iter().find(|(id, _)| *id == spot.id).map(|(_, wild)| SnakeRef::Wild(*wild));
+            let wild = self.biter(key, &spot);
             self.bite_player(key, 1500.0, wild);
             if self.player(key).map_or(false, |player| player.foot.bites >= 3) {
                 return self.fail_run(key, false);
             }
         }
+    }
+
+    /// The snake of this den, for whoever it bit. On a practice run everybody has their own.
+    fn biter(&self, key: Key, spot: &Spot) -> Option<SnakeRef> {
+        self.player(key).and_then(|player| self.actor_at(player, &spot.id)).map(|wild| SnakeRef::Wild(wild))
     }
 
     /// Whether the hiker stepped on a snake that can bite. It never waits.
@@ -1698,6 +1934,7 @@ impl Game {
         }
         actor.b.jump_until = now + 500.0;
         self.warn_near(key, wild);
+        self.margin(key, "trod");
         true
     }
 
@@ -1735,7 +1972,7 @@ impl Game {
     }
 
     /// Tell a listener which quarter a rattle came from. `None` is their own.
-    fn warn(&mut self, listener: Key, from: Option<Pt>) {
+    pub fn warn(&mut self, listener: Key, from: Option<Pt>) {
         let Some(at) = self.player(listener).map(|player| player.b.at) else { return };
         let mut out = Out::new();
         out.str("type", "warning");
@@ -1748,6 +1985,7 @@ impl Game {
             None => out.raw("sector", "null"),
         }
         self.send(listener, out.finish());
+        self.tip(listener, "warning");
     }
 
     /// A wild snake rattles at this hiker, and at any beside it.
@@ -1781,6 +2019,7 @@ impl Game {
             player.b.rattled_at = Some(now);
             player.next_rattle_at = next;
         }
+        self.story_did(key, "rattled");
         for other in self.keys() {
             let Some(listener) = self.player(other) else { continue };
             if listener.finished {
@@ -1806,8 +2045,8 @@ impl Game {
     pub fn sight_for(&self, player: &Player) -> f64 {
         if CAVES.iter().any(|cave| near(player.b.at, *cave, 4.0)) {
             CAVE_SIGHT
-        } else if underground(player.b.at.x) {
-            if player.lit { 13.0 } else { CAVE_SIGHT }
+        } else if of(player.b.at).cave {
+            if player.shines() { 13.0 } else { CAVE_SIGHT }
         } else {
             SIGHT
         }
@@ -2172,6 +2411,7 @@ impl Game {
     /// End a run at the third bite.
     pub fn fail_run(&mut self, key: Key, by_player: bool) {
         let practice = self.practice;
+        self.trip_ends(key, "bites");
         self.spill(key, "Three bites");
         let Some(player) = self.player_mut(key) else { return };
         player.finished = true;
@@ -2233,6 +2473,16 @@ impl Game {
             }
         }
         self.balance_wild();
+        self.clock |= self.watch_hikers();
+        self.make_room();
+        self.breathe_all();
+        if self.grow_walls() {
+            self.clock = true;
+        }
+        self.turn_shades();
+        self.live_stories();
+        self.settle_dens();
+        self.mind_sprouts();
         self.drift();
         self.wander_unclaimed();
         for key in self.keys() {
@@ -2286,13 +2536,15 @@ impl Game {
             {
                 continue;
             }
-            player.b.at.z = player.nest_step(pt(at.x, clamp(at.z + 0.8, 1.0, 79.0))).z;
+            player.b.at.z = player.nest_step(of(at).keep_in(pt(at.x, at.z + 0.8))).z;
         }
     }
 
     /// Ten times a second while a chase or a training session is on.
     pub fn fast_tick(&mut self) {
         let now = self.now;
+        self.play_scenes();
+        let busy = self.tend_worlds() | self.tend_health() | self.tend_hoses() | self.tend_moments() | self.mind_lifted() | self.watch_hikers() | self.crawl_home() | self.grow_walls();
         let mut updates: Vec<Key> = self.omen_step();
         for key in self.keys() {
             let Some(player) = self.player(key) else { continue };
@@ -2318,7 +2570,7 @@ impl Game {
                     continue;
                 }
                 self.follow_to_porch(key);
-            } else if player.hiker() && !player.protected(now) && self.hunted(player) {
+            } else if player.hiker() && !player.sheltered(now) && player.along.is_none() && self.hunted(player) {
                 let drill = player.drill;
                 self.check_ambush(key);
                 let at = self.player(key).map_or(at, |player| player.b.at);
@@ -2337,7 +2589,7 @@ impl Game {
                 updates.push(key);
             }
         }
-        self.clock = !updates.is_empty() || self.omen.is_some();
+        self.clock = busy || !updates.is_empty() || self.omen.is_some() || !self.scenes.is_empty();
         for key in updates {
             self.send_view(key);
         }
@@ -2352,7 +2604,7 @@ impl Game {
                     && a.b.carried_by.is_none()
                     && a.b.latched.is_none()
                     && a.b.jump_until == 0.0
-                    && (a.spot.pursues || underground(a.b.at.x) || near(player.b.at, a.b.at, 1.16))
+                    && (a.spot.pursues || of(a.b.at).cave || near(player.b.at, a.b.at, 1.16))
             })
         })
     }
@@ -2379,9 +2631,10 @@ impl Game {
 
     /// Send the views that [`Game::broadcast`] put off.
     pub fn flush(&mut self) {
+        let mut drawn = Vec::new();
         for key in self.keys() {
             if self.player(key).map_or(false, |player| player.stale) {
-                self.send_view(key);
+                self.send_view_with(key, &mut drawn);
             }
         }
     }
@@ -2759,6 +3012,23 @@ mod tests {
         }
     }
 
+    /// The page shows the face of whoever bit, to beginners most of all.
+    #[test]
+    fn a_bitten_hiker_is_told_by_whom_also_on_a_practice_run() {
+        for drill in [true, false] {
+            let at = pt(-90.0, 40.0);
+            let mut game = beside_a_snake(at, false);
+            let sites = game.sites.clone();
+            let player = game.player_mut(1).unwrap();
+            player.drill = drill;
+            player.training_sites = sites;
+            player.b.at = pt(at.x - 0.5, at.z);
+            game.check_ambush(1);
+            let by = game.sites[0].id.clone();
+            assert_eq!(game.player(1).unwrap().bitten, Some((by, game.now)));
+        }
+    }
+
     #[test]
     fn a_snake_in_cover_is_seen_from_afar_and_its_ring_only_from_near() {
         let at = pt(-60.0, 40.0);
@@ -2769,6 +3039,30 @@ mod tests {
             let Some(Value::Array(snakes)) = view.get("snakes") else { panic!("snakes") };
             assert_eq!(snakes.len(), usize::from(seen));
             assert_eq!(snakes.first().map_or(false, |snake| snake.get("threat").is_some()), ring);
+        }
+    }
+
+    /// Its rattle lies in one end of the log, and its crown in the other.
+    #[test]
+    fn a_snake_in_a_hollow_log_is_seen_and_its_ring_only_from_near() {
+        let log = LOGS[1];
+        let mut game = beside_a_snake(pt(-60.0, 40.0), false);
+        snake_joins(&mut game);
+        game.sites.clear();
+        game.now += 60_000.0;
+        let now = game.now;
+        let snake = game.player_mut(2).unwrap();
+        snake.b.at = pt(log.x + 1.92, log.z);
+        super::super::shelter::take_cover(snake, now);
+        snake.spawn_until = 0.0;
+        assert!(snake.hollow.is_some() && snake.b.hidden);
+        for (gap, ring) in [(12.0, false), (3.0, true)] {
+            game.player_mut(1).unwrap().b.at = pt(log.x, log.z + gap);
+            let view = last_view(&mut game);
+            let Some(Value::Array(snakes)) = view.get("snakes") else { panic!("snakes") };
+            assert_eq!(snakes.len(), 1, "{gap} m");
+            assert_eq!(snakes[0].get("hidden").and_then(Value::as_bool), Some(true));
+            assert_eq!(snakes[0].get("threat").is_some(), ring);
         }
     }
 

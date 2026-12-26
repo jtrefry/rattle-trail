@@ -1,0 +1,769 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+//! Every place in the game is a world, and every world is a description: how
+//! far its ground goes, what stands on it, and the ways out. A rule asks the
+//! world that a point is in, and never where that world lies.
+//!
+//! `docs/architecture/worlds.md` says how to add one.
+
+pub mod gray;
+pub mod hall;
+pub mod hither;
+pub mod juniper;
+pub mod mines;
+pub mod old_mine;
+pub mod plume;
+pub mod thaw;
+pub mod umbra;
+pub mod valley;
+pub mod vesper;
+pub mod yon;
+
+use super::book::Pages;
+use super::camps::{goes_in, stands_now};
+use super::glide::{self, Loft, Warmth};
+use super::goods::Set;
+use super::land::{Land, Thing};
+use super::lasting::Sort;
+use super::moments::Moment;
+use super::rides::Ride;
+use super::shadow::Sun;
+use super::out::Out;
+use super::outdoors::Outdoors;
+use super::state::{Game, Key, Player};
+use super::util::{clamp, dist, pt, Pt};
+use mines::Shaft;
+use std::sync::OnceLock;
+
+/// All of them. The first is where a point belongs if no other world has it.
+pub static WORLDS: [&World; 11] = [
+    &valley::WORLD,
+    &old_mine::WORLD,
+    &juniper::WORLD,
+    &vesper::WORLD,
+    &plume::WORLD,
+    &thaw::WORLD,
+    &umbra::WORLD,
+    &hither::WORLD,
+    &yon::WORLD,
+    &hall::WORLD,
+    &gray::WORLD,
+];
+
+pub struct World {
+    /// Its name in records and messages. Never change it.
+    pub id: &'static str,
+    pub name: &'static str,
+    /// Whether players can go there. One that is not ready opens only in
+    /// practice, on your own machine.
+    pub open: bool,
+    /// Where anyone may stand. No two worlds share ground.
+    pub ground: Area,
+    pub walls: Walls,
+    /// Rock overhead: dark without a lamp, and too narrow to pass a snake.
+    pub cave: bool,
+    /// Trail segments, as `(x1, z1, x2, z2)`.
+    pub trails: &'static [(f64, f64, f64, f64)],
+    /// The ways out of it that are always open.
+    pub links: &'static [Link],
+    /// The stone rings that stand in it.
+    pub rings: &'static [Ring],
+    /// How long its sky takes to come round, in milliseconds. No two worlds
+    /// share a length, and none divides a day, so each evening is different.
+    pub year: f64,
+    /// How hard it pulls. The valley is 1.
+    pub gravity: f64,
+    /// Everything that can happen here once: its story, its secrets, and
+    /// what grows in it.
+    pub moments: &'static [Moment],
+    /// What players can plant, build, or leave here. See `lasting.rt`.
+    pub lasting: &'static [Sort],
+    /// What the journal says of it, in `worlds/NAME/pages.rt`.
+    pub pages: Option<&'static Pages>,
+    /// What a world has if its air cannot be breathed.
+    pub far: Option<&'static Far>,
+}
+
+/// A world on the other side of a ring.
+pub struct Far {
+    /// The middle of its camp, where the air is free and nothing bites.
+    pub camp: Pt,
+    /// Whether a hiker has to bring air. Where they do not, nothing bites.
+    pub breathes: bool,
+    /// Walk this many meters along x, and you are back where you began.
+    pub loops: Option<f64>,
+    pub places: &'static [Place],
+    /// Where its air is. Each of these gives `gulp` seconds.
+    pub sources: &'static [Pt],
+    pub gulp: f64,
+    pub creatures: &'static [Creature],
+    /// Which of them let people come along.
+    pub rides: &'static [Ride],
+    pub dens: &'static [Den],
+    /// How a snake looks here: the first area that holds it.
+    pub finishes: &'static [(Area, &'static str)],
+    /// Its own collection, and where each of the six can lie.
+    pub set: Option<&'static Set>,
+    pub glints: &'static [(usize, Pt)],
+    /// Its wind, its shade, and its ledges.
+    pub outdoors: Outdoors,
+}
+
+/// A place worth reaching, by name.
+pub struct Place {
+    pub id: &'static str,
+    pub name: &'static str,
+    pub at: Pt,
+    pub range: f64,
+}
+
+pub struct Creature {
+    pub id: &'static str,
+    pub name: &'static str,
+}
+
+/// Where a wild snake waits.
+pub struct Den {
+    pub at: Pt,
+    /// It gives chase, where another would hold its ground.
+    pub hunts: bool,
+    /// How many times as long as a snake of the valley.
+    pub size: f64,
+}
+
+/// A stone ring. Going through one always comes out at the next world's camp.
+pub struct Ring {
+    pub at: Pt,
+    pub doors: &'static [Door],
+}
+
+/// One world that a ring can lead to.
+pub struct Door {
+    /// The tonic that opens it. An empty one is always open: it leads home.
+    pub tonic: &'static str,
+    pub to: &'static str,
+    /// It opens only for somebody who has been there by the long way.
+    pub shortcut: bool,
+}
+
+/// What stands in a world.
+#[derive(Clone, Copy)]
+pub enum Walls {
+    Valley,
+    Mine(Shaft),
+    Open(Site),
+}
+
+/// Every world that is open ground, for the few things that are code and not
+/// description. Each match below asks the world's own file.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Site {
+    Gray,
+    Vesper,
+    Plume,
+    Thaw,
+    Umbra,
+    Hither,
+    Yon,
+    Hall,
+}
+
+/// What players have done in the worlds that have rules of their own, such as
+/// which bells ring. Each world's file says what it keeps. It is gone when the
+/// server starts again; `lasting.rt` is for what must last.
+#[derive(Default)]
+pub struct Kept {
+    pub gray: gray::Kept,
+    pub vesper: vesper::Kept,
+    pub umbra: umbra::Kept,
+}
+
+/// One thing that players changed, for the page to draw.
+pub struct Mark {
+    pub kind: &'static str,
+    /// Which one of its kind.
+    pub which: usize,
+    pub at: Pt,
+    /// How much, how high, or how far along. Its world's file says.
+    pub value: f64,
+}
+
+/// Something that a player can do in one world alone.
+pub struct Act {
+    pub what: &'static str,
+    pub value: f64,
+    /// The words on its button.
+    pub words: String,
+}
+
+impl Act {
+    pub fn to_json(&self) -> String {
+        let mut out = Out::new();
+        out.str("what", self.what);
+        out.num("value", self.value);
+        out.str("words", &self.words);
+        out.finish()
+    }
+}
+
+/// What it is like to stand somewhere.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Air {
+    /// Nobody can stand here: deep water, or a drop.
+    Shut,
+    /// Good to breathe as it is, so no tank is used.
+    Clear,
+    Fair,
+    /// These use up air twice as fast, unless the pack has the answer.
+    Hot,
+    Cold,
+    Foul,
+}
+
+impl Site {
+    /// Everything that stands in it, in the order the browser draws it.
+    pub fn things(self) -> Vec<Thing> {
+        match self {
+            Site::Gray => gray::things(),
+            Site::Vesper => vesper::things(),
+            Site::Plume => plume::things(),
+            Site::Thaw => thaw::things(),
+            Site::Umbra => umbra::things(),
+            Site::Hither => hither::things(),
+            Site::Yon => yon::things(),
+            Site::Hall => hall::things(),
+        }
+    }
+
+    /// What it is like at `at`. With no time given, the worst it ever gets,
+    /// so that the way home can never lie.
+    pub fn air(self, at: Pt, now: Option<f64>) -> Air {
+        match self {
+            Site::Gray => gray::air(at, now),
+            Site::Vesper => vesper::air(at, now),
+            Site::Plume => plume::air(at, now),
+            Site::Thaw => thaw::air(at, now),
+            Site::Umbra => umbra::air(at, now),
+            Site::Hither => hither::air(at, now),
+            Site::Yon => yon::air(at, now),
+            Site::Hall => hall::air(at, now),
+        }
+    }
+
+    /// Ground that the clock opens and shuts, and that has an end which can be
+    /// known, such as ice over a river: what it is like at its worst while it is
+    /// open, and for how many seconds more it is. None for all other ground.
+    pub fn opens(self, at: Pt, now: f64) -> Option<(Air, f64)> {
+        match self {
+            Site::Vesper => vesper::opens(at, now),
+            _ => None,
+        }
+    }
+
+    /// The same for somebody this far above the ground, where that matters.
+    pub fn air_up(self, at: Pt, up: f64, now: f64) -> Air {
+        match self {
+            Site::Plume if up > plume::fog(at, now) => Air::Clear,
+            _ => self.air(at, Some(now)),
+        }
+    }
+
+    /// Whether some of its air is good, away from camp.
+    pub fn clears(self) -> bool {
+        matches!(self, Site::Plume)
+    }
+
+    /// How many meters over the ground here good air begins, if bad air lies
+    /// under it.
+    pub fn fog(self, at: Pt, now: f64) -> f64 {
+        match self {
+            Site::Plume => plume::fog(at, now),
+            _ => 0.0,
+        }
+    }
+
+    /// How high the ground is, as the page draws it, where that matters to a
+    /// rule.
+    pub fn ground(self, at: Pt) -> f64 {
+        match self {
+            Site::Plume => plume::ground(at),
+            _ => 0.0,
+        }
+    }
+
+    /// What there is to jump from and to climb on in the air.
+    pub fn loft(self) -> Option<&'static Loft> {
+        match self {
+            Site::Plume => Some(&plume::LOFT),
+            _ => None,
+        }
+    }
+
+    /// What its columns of air do just now.
+    pub fn warmth(self, now: f64) -> Warmth {
+        match self {
+            Site::Plume => plume::warmth(now),
+            _ => Warmth { climbs: 0.0, wide: 1.0 },
+        }
+    }
+
+    /// Water that nobody can stand on, but anybody can fly over.
+    pub fn wet(self, at: Pt) -> bool {
+        match self {
+            Site::Plume => plume::wet(at),
+            _ => false,
+        }
+    }
+
+    /// How far up a solid thing goes. Whoever flies higher passes over it.
+    pub fn tall(self, thing: &Thing) -> f64 {
+        match self {
+            Site::Plume => plume::tall(thing),
+            _ => f64::INFINITY,
+        }
+    }
+
+    /// Numbers that change with the clock alone, for the browser to draw and
+    /// for moments to wait for. Each world's file says what they are.
+    pub fn dials(self, now: f64) -> Vec<f64> {
+        match self {
+            Site::Gray => gray::dials(now),
+            Site::Vesper => vesper::dials(now),
+            Site::Plume => plume::dials(now),
+            Site::Thaw => thaw::dials(now),
+            Site::Umbra => umbra::dials(now),
+            Site::Hither => hither::dials(now),
+            Site::Yon => yon::dials(now),
+            Site::Hall => hall::dials(now),
+        }
+    }
+
+    /// Where the light comes from, in the worlds where it matters.
+    pub fn sun(self, at: Pt, now: f64) -> Option<Sun> {
+        match self {
+            Site::Gray => gray::sun(),
+            Site::Vesper => vesper::sun(at, now),
+            Site::Thaw => thaw::sun(),
+            // Yon's morning is Hither's evening.
+            Site::Hither => hither::sun(now),
+            Site::Yon => hither::sun(now + hither::YEAR / 2.0),
+            _ => None,
+        }
+    }
+
+    /// The same numbers, with what players have done about them.
+    pub fn felt(self, game: &Game) -> Vec<f64> {
+        match self {
+            Site::Umbra => umbra::felt(&game.kept.umbra, game.now),
+            _ => self.dials(game.now),
+        }
+    }
+
+    /// What somebody has in both arms here, which makes them slow.
+    pub fn load(self, game: &Game, player: &Player) -> Option<&'static str> {
+        match self {
+            Site::Hall => hall::load(game, player),
+            _ => None,
+        }
+    }
+
+    /// Whether a source of air has filled again since it was `used`.
+    pub fn full(self, source: usize, used: f64, now: f64) -> bool {
+        match self {
+            Site::Gray => gray::full(source, used, now),
+            Site::Vesper => vesper::full(source, used, now),
+            Site::Plume => plume::full(source, used, now),
+            Site::Thaw => thaw::full(source, used, now),
+            Site::Umbra => umbra::full(source, used, now),
+            Site::Hither => hither::full(source, used, now),
+            Site::Yon => yon::full(source, used, now),
+            Site::Hall => hall::full(source, used, now),
+        }
+    }
+
+    /// Where a creature is now.
+    pub fn creature(self, which: usize, now: f64) -> Pt {
+        match self {
+            Site::Gray => gray::creature(which, now),
+            Site::Vesper => vesper::creature(which, now),
+            Site::Plume => plume::creature(which, now),
+            Site::Thaw => thaw::creature(which, now),
+            Site::Umbra => umbra::creature(which, now),
+            Site::Hither => hither::creature(which, now),
+            Site::Yon => yon::creature(which, now),
+            Site::Hall => hall::creature(which, now),
+        }
+    }
+
+    /// How far above the ground a creature is, in meters.
+    pub fn high(self, which: usize, now: f64) -> f64 {
+        match self {
+            Site::Plume => plume::high(which, now),
+            _ => 0.0,
+        }
+    }
+
+    /// A player did something that only this world has. `what` and `value`
+    /// come from a page, so the world's file checks them, and how near it is.
+    pub fn play(self, game: &mut Game, key: Key, what: &str, value: f64) {
+        match self {
+            Site::Gray => gray::play(game, key, what, value),
+            Site::Plume if what == "staff-door" => plume::door::go_through(game, key),
+            Site::Plume if what == "whistle" => plume::tune::whistle(game, key, value),
+            Site::Plume => glide::play(game, key, self, what, value),
+            _ => {}
+        }
+    }
+
+    /// What this player can do here just now, beside what moments offer. Each
+    /// is a button on the page, and comes back to `play`.
+    pub fn acts(self, game: &Game, key: Key) -> Vec<Act> {
+        match self {
+            Site::Gray => gray::acts(game, key),
+            Site::Plume => {
+                let mut acts = glide::acts(game, key, self);
+                acts.extend(plume::door::acts(game, key));
+                acts.extend(plume::tune::acts(game, key));
+                acts
+            }
+            _ => Vec::new(),
+        }
+    }
+
+    /// Go on with what players began here: every five seconds while anybody is
+    /// in this world, and ten times a second for as long as this answers true.
+    /// So whatever feels a step has to answer true before somebody is there.
+    pub fn tend(self, game: &mut Game) -> bool {
+        match self {
+            Site::Plume => {
+                plume::door::catch(game);
+                glide::tend(game, self)
+            }
+            Site::Umbra => umbra::tend(game),
+            Site::Vesper => vesper::tend(game),
+            Site::Thaw => thaw::tend(game),
+            _ => false,
+        }
+    }
+
+    /// What players have changed here, as this one sees it.
+    pub fn marks(self, game: &Game, key: Key) -> Vec<Mark> {
+        match self {
+            Site::Gray => gray::marks(game),
+            Site::Plume => plume::tune::marks(game),
+            Site::Hither => hither::marks(game, key),
+            Site::Umbra => umbra::marks(game),
+            Site::Vesper => vesper::marks(game, key),
+            _ => Vec::new(),
+        }
+    }
+
+    /// The place that the snakes of this world want to be carried to, even by
+    /// somebody who does not know why yet.
+    pub fn longs_for(self) -> Option<Pt> {
+        match self {
+            Site::Hither => Some(hither::POST),
+            Site::Yon => Some(yon::POST),
+            _ => None,
+        }
+    }
+
+    /// Something that only this world's own file knows, for a moment that asks
+    /// with `When::Here`.
+    pub fn holds(self, game: &Game, what: &str) -> bool {
+        match self {
+            Site::Vesper => vesper::holds(game, what),
+            _ => false,
+        }
+    }
+
+    /// What the snake on this player's staff does where they are, in words.
+    pub fn wants(self, game: &Game, player: &Player) -> Option<&'static str> {
+        match self {
+            Site::Hither => hither::wants(game, player),
+            Site::Yon => yon::wants(game, player),
+            _ => None,
+        }
+    }
+
+    /// The world that hangs in the sky of this one. What happens there can be
+    /// seen from here.
+    pub fn overhead(self) -> Option<&'static World> {
+        match self {
+            Site::Hither => Some(&yon::WORLD),
+            Site::Yon => Some(&hither::WORLD),
+            _ => None,
+        }
+    }
+
+    /// What was worked out once from all of that.
+    pub fn land(self) -> &'static Land {
+        static LANDS: [OnceLock<Land>; 8] = [const { OnceLock::new() }; 8];
+        let [gray, vesper, plume, thaw, umbra, hither, yon, hall] = &LANDS;
+        let (land, world) = match self {
+            Site::Gray => (gray, &gray::WORLD),
+            Site::Vesper => (vesper, &vesper::WORLD),
+            Site::Plume => (plume, &plume::WORLD),
+            Site::Thaw => (thaw, &thaw::WORLD),
+            Site::Umbra => (umbra, &umbra::WORLD),
+            Site::Hither => (hither, &hither::WORLD),
+            Site::Yon => (yon, &yon::WORLD),
+            Site::Hall => (hall, &hall::WORLD),
+        };
+        land.get_or_init(|| Land::survey(self, world))
+    }
+}
+
+#[derive(Clone, Copy)]
+pub struct Area {
+    pub west: f64,
+    pub east: f64,
+    pub north: f64,
+    pub south: f64,
+}
+
+impl Area {
+    pub const fn around(at: Pt, half_x: f64, half_z: f64) -> Area {
+        Area { west: at.x - half_x, east: at.x + half_x, north: at.z - half_z, south: at.z + half_z }
+    }
+
+    /// Its edges are part of it, because that is where walkers are stopped.
+    pub fn holds(&self, at: Pt) -> bool {
+        at.x >= self.west && at.x <= self.east && at.z >= self.north && at.z <= self.south
+    }
+}
+
+/// A way from one world into another.
+pub struct Link {
+    /// Stand here to use it.
+    pub from: Area,
+    /// Where it comes out.
+    pub to: Pt,
+}
+
+/// Work out the land of a world, which can take seconds the first time. Whoever
+/// calls this first must not hold up anybody else, so not while a game waits.
+pub fn survey(world: &World) {
+    if let Some(site) = world.site() {
+        site.land();
+    }
+}
+
+impl World {
+    pub fn is(&self, other: &World) -> bool {
+        self.id == other.id
+    }
+
+    pub fn holds(&self, at: Pt) -> bool {
+        self.ground.holds(at)
+    }
+
+    /// The nearest place to `at` where anyone may stand.
+    pub fn keep_in(&self, at: Pt) -> Pt {
+        pt(clamp(at.x, self.ground.west, self.ground.east), clamp(at.z, self.ground.north, self.ground.south))
+    }
+
+    /// The way out that `at` is beside.
+    pub fn link_at(&self, at: Pt) -> Option<&'static Link> {
+        self.links.iter().find(|link| link.from.holds(at))
+    }
+
+    pub fn site(&self) -> Option<Site> {
+        match self.walls {
+            Walls::Open(site) => Some(site),
+            _ => None,
+        }
+    }
+
+    /// Everything that stands here, and that the page draws by its kind.
+    pub fn things(&self) -> &'static [Thing] {
+        match self.walls {
+            Walls::Valley => &valley::THINGS,
+            Walls::Mine(Shaft::OldMine) => &old_mine::THINGS,
+            Walls::Mine(Shaft::Juniper) => &juniper::THINGS,
+            Walls::Open(site) => &site.land().things,
+        }
+    }
+
+    /// Whether nobody can stand at `at` just now.
+    pub fn shut_now(&self, at: Pt, now: f64) -> bool {
+        self.site().map_or(false, |site| {
+            matches!(site.air(at, Some(now)), Air::Shut) || self.far.map_or(false, |far| stands_now(site, far.camp, at, now))
+        })
+    }
+
+    /// Whether a step ends in something that is shut just now. Whoever is in
+    /// there already, because it grew round them, may only walk out, and so
+    /// may whoever was on the ice of a lake when it melted.
+    pub fn shuts_out(&self, from: Pt, to: Pt, now: f64) -> bool {
+        let deeper = |site: Site| self.far.map_or(false, |far| goes_in(site, far.camp, from, to, now));
+        let ashore = matches!(self.site(), Some(Site::Thaw)) && thaw::wades(from, to);
+        self.shut_now(to, now) && !ashore && (!self.shut_now(from, now) || self.site().map_or(false, deeper))
+    }
+
+    /// How far through its year this world is, from 0 to 1.
+    pub fn phase(&self, now: f64) -> f64 {
+        let turns = now / self.year.max(1.0);
+        turns - turns.floor()
+    }
+
+    /// The ring that `at` is beside.
+    pub fn ring_at(&self, at: Pt) -> Option<&'static Ring> {
+        self.rings.iter().find(|ring| dist(ring.at, at) < RING_REACH)
+    }
+
+    /// Nothing bites here, and a player may change form.
+    pub fn haven(&self, at: Pt) -> bool {
+        self.far.map_or(false, |far| {
+            !far.breathes || dist(far.camp, at) < HAVEN || self.rings.iter().any(|ring| dist(ring.at, at) < HAVEN)
+        })
+    }
+
+    /// How a snake looks at `at`, over its own colors. Empty in the valley.
+    pub fn finish_at(&self, at: Pt) -> &'static str {
+        let Some(far) = self.far else { return "" };
+        far.finishes.iter().find(|(area, _)| area.holds(at)).map_or("", |(_, finish)| *finish)
+    }
+}
+
+/// How close to stand to a ring to use it.
+const RING_REACH: f64 = 3.6;
+/// The safe ground around a ring or a camp.
+pub const HAVEN: f64 = 10.0;
+
+/// A world by its id.
+pub fn named(id: &str) -> Option<&'static World> {
+    WORLDS.iter().copied().find(|world| world.id == id)
+}
+
+/// The world a point is in.
+pub fn of(at: Pt) -> &'static World {
+    WORLDS.iter().copied().find(|world| world.holds(at)).unwrap_or(&valley::WORLD)
+}
+
+/// Whether a walk could lead from one point to the other.
+pub fn together(a: Pt, b: Pt) -> bool {
+    of(a).is(of(b))
+}
+
+// ---- Tools for laying out a world ----
+
+/// The browser's seeded generator, so both sides plant the same forest.
+pub struct Mulberry {
+    pub state: u32,
+}
+
+impl Mulberry {
+    pub fn next(&mut self) -> f64 {
+        self.state = self.state.wrapping_add(0x6d2b_79f5);
+        let state = self.state;
+        let mut next = (state ^ (state >> 15)).wrapping_mul(1 | state);
+        next = next.wrapping_add((next ^ (next >> 7)).wrapping_mul(61 | next)) ^ next;
+        f64::from(next ^ (next >> 14)) / 4_294_967_296.0
+    }
+}
+
+/// A gap this wide lets a hiker through with room to spare.
+const GAP: f64 = 1.1;
+/// The longest wall that trees and rocks may make together, corner to corner.
+const CLUMP: f64 = 5.0;
+
+struct Planted {
+    at: Pt,
+    size: f64,
+    clump: usize,
+}
+
+/// Left, near, right and far.
+type Edges = (f64, f64, f64, f64);
+
+/// Trees and rocks too close to walk between, together. A new one that would
+/// make a clump too long is not planted, so off the trail there is always a
+/// way around. The browser plants the same forest.
+#[derive(Default)]
+pub struct Clumps {
+    spots: Vec<Planted>,
+    boxes: Vec<Edges>,
+}
+
+impl Clumps {
+    pub fn plant(&mut self, at: Pt, size: f64) -> bool {
+        let mut edges: Edges = (at.x - size, at.z - size, at.x + size, at.z + size);
+        let mut joined: Vec<usize> = Vec::new();
+        for spot in &self.spots {
+            let gap = (at.x - spot.at.x).hypot(at.z - spot.at.z) - size - spot.size;
+            if gap < GAP && !joined.contains(&spot.clump) {
+                joined.push(spot.clump);
+            }
+        }
+        for clump in &joined {
+            let Some((left, near, right, far)) = self.boxes.get(*clump).copied() else { continue };
+            edges = (edges.0.min(left), edges.1.min(near), edges.2.max(right), edges.3.max(far));
+        }
+        if !joined.is_empty() && (edges.2 - edges.0).hypot(edges.3 - edges.1) > CLUMP {
+            return false;
+        }
+        let clump = self.boxes.len();
+        self.boxes.push(edges);
+        for spot in &mut self.spots {
+            if joined.contains(&spot.clump) {
+                spot.clump = clump;
+            }
+        }
+        self.spots.push(Planted { at, size, clump });
+        true
+    }
+}
+
+pub fn near_circle(x: f64, z: f64, cx: f64, cz: f64, reach: f64) -> bool {
+    (x - cx).hypot(z - cz) < reach
+}
+
+/// Whether a point is within `width` of any of these segments.
+pub fn near_line(lines: &[(f64, f64, f64, f64)], x: f64, z: f64, width: f64) -> bool {
+    lines.iter().any(|(x1, z1, x2, z2)| segment_distance(x, z, *x1, *z1, *x2, *z2) < width)
+}
+
+pub fn segment_distance(x: f64, z: f64, x1: f64, z1: f64, x2: f64, z2: f64) -> f64 {
+    let (dx, dz) = (x2 - x1, z2 - z1);
+    let len = dx * dx + dz * dz;
+    let len = if len == 0.0 { 1.0 } else { len };
+    let t = 0f64.max(1f64.min(((x - x1) * dx + (z - z1) * dz) / len));
+    (x - (x1 + dx * t)).hypot(z - (z1 + dz * t))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Somebody who plays at the same hour every evening finds another light
+    /// than the evening before, and in the valley than all that week.
+    #[test]
+    fn nobody_can_walk_off_the_edge_of_a_world() {
+        for world in WORLDS {
+            let Area { west, east, north, south } = world.ground;
+            for to in [pt(west - 9.0, 0.0), pt(east + 9.0, 0.0), pt(west - 9.0, north - 9.0), pt(east + 9.0, south + 9.0)] {
+                assert!(of(world.keep_in(to)).is(world), "{} lets go of a walker at {} {}", world.id, to.x, to.z);
+            }
+        }
+    }
+
+    #[test]
+    fn no_year_divides_a_day_and_no_two_are_alike() {
+        const DAY: f64 = 86_400_000.0;
+        let open = |world: &&&World| world.far.is_some() && world.id != "gray" || world.id == "valley";
+        let years: Vec<(&str, f64)> = WORLDS.iter().filter(open).map(|world| (world.id, world.year)).collect();
+        for (id, year) in &years {
+            for evening in 1..=if *id == "valley" { 7 } else { 2 } {
+                let turns = f64::from(evening) * DAY / year;
+                assert!((turns - turns.round()).abs() > 0.08, "{id} looks the same after {evening} days");
+            }
+        }
+        for (i, (id, year)) in years.iter().enumerate() {
+            // The twins turn round each other, so they share theirs.
+            let twins = |other: &str| [*id, other].iter().all(|id| ["hither", "yon"].contains(id));
+            assert!(years.iter().skip(i + 1).all(|(other, their)| their != year || twins(other)), "{id}");
+        }
+    }
+}

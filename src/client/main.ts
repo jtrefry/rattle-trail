@@ -2,14 +2,16 @@
 // SPDX-License-Identifier: MIT
 
 import { api, connect } from "./api.ts";
-import type { Connection, Join, Leaders, Life, Look, Progress, Ranked, RankedSnake, Rankings, Role, Snake, NewbornSeen, SnakeSeen, Status, ToPlayer, ToTrail, View, You } from "./api.ts";
-import { $ } from "./dom.ts";
+import type { Connection, Home, Join, Leaders, Life, Look, Progress, Ranked, RankedSnake, Rankings, Role, Snake, NewbornSeen, SnakeSeen, Status, ToPlayer, ToTrail, View, You } from "./api.ts";
+import { $, button, make, setText } from "./dom.ts";
 import type { Cell } from "../mines.ts";
 import type { Point } from "../layout.ts";
 import { passkeysWork, setupAccount } from "./account.ts";
 import { inspect, setupSwaps, showMarks } from "./records.ts";
 import { distinction } from "../reputation.ts";
 import { createWorld, createPreview } from "./world.ts";
+import { awaking } from "./sips.ts";
+import { turnAtEnd } from "./brink.ts";
 import { STEP_MS, MAX_STEP_MS, SPRINT_MS, RECOVERY_MS, recover } from "../stride.ts";
 import { createSnakePreview } from "./specimen.ts";
 import { bitten as showBiter, forgetBite, openSnake, pictureOf, setLastBite, setupProfiles, showPlaying, snakeName, words } from "./profile.ts";
@@ -23,13 +25,43 @@ import { setupPanels } from "./panels.ts";
 import { BANKS, CAST_MS, castPoint, gathering, nearFishing } from "../fishing.ts";
 import { fissureAt } from "../passages.ts";
 import { tools, cabinName, nearHatch } from "../pack.ts";
-import { cabinZone, sweepZone, gateRefuge, logMouth, CABINS, atRange, refuge, STARTS, FINISHES } from "../layout.ts";
+import { cabinZone, sweepZone, gateRefuge, logMouth, CABINS, atRange, nearClimb, refuge, STARTS, FINISHES } from "../layout.ts";
 import { VEINS, MINES, MINE_HITS, RAIL_END, mineAt, entranceAt, nearExit, veinAt } from "../mines.ts";
+import { setupAtlas } from "./book/atlas.ts";
+import { createBook } from "./book/book.ts";
+import { openRings } from "./book/leaf.ts";
+import { patterns, six } from "./book/patterns.ts";
+import { share } from "./book/words.ts";
+import { addSnakes } from "./book/snakes.ts";
 import { setupLegend } from "./legend.ts";
+import { sayWhileLost } from "./lost.ts";
 import { setupGuide } from "./guide.ts";
+import { setupSights } from "./sights.ts";
+import { makeSpare } from "./spare.ts";
+import { createFirstWalk } from "./first-walk.ts";
+import { createCalm, createTurns, inDanger, seesAnEnd, watches } from "./calm.ts";
+import { drawFarPanel } from "./far-panel.ts";
+import { withAfar } from "./afar.ts";
+import { setupTags } from "./tags.ts";
 import { setupTalk } from "./talk.ts";
+import { hands, keyed, setupMoves } from "./keys.ts";
+import { footKeys } from "./legs.ts";
+import { hunted } from "./ambush.ts";
 import { setupPad } from "./pad.ts";
-import { directionArrow, updateCompass, drawMap, recordSurvey } from "./navigation.ts";
+import { nameHand, useHand } from "./press.ts";
+import { steering } from "./glide.ts";
+import { makeTicks } from "./hiding.ts";
+import { directionArrow, updateCompass, drawMap, drawPlayer, recordSurvey } from "./navigation.ts";
+import { drawRealm, realmKey, setupFar } from "./far-hud.ts";
+import { makeSteps } from "./company.ts";
+import { PAINTERS } from "./worlds/index.ts";
+import { underfoot } from "./worlds/painter.ts";
+import { JUMP_MS } from "./height.ts";
+import { catchUp, setClock, trailTime } from "./clock.ts";
+import { leaving } from "./leaving.ts";
+import { hearLasting, justLeft } from "./lasting.ts";
+import { keepLine } from "./unheard.ts";
+import { hearVoice, setupVoices } from "./voices.ts";
 import { localSnake, normalizeLook, LOOK_COLORS, LOOK_BODIES, LOOK_CLOTH, LOOK_HAIRS, LOOK_SKINS } from "../look.ts";
 
 /** The choosers `fillLookChoices` adds to the page. */
@@ -41,7 +73,7 @@ const statusEl = $("status");
 const keys = new Set<string>();
 const pad = setupPad();
 /** A phone, or anything else worked with a finger. */
-const touch = window.matchMedia("(pointer: coarse)");
+const touch = window.matchMedia("(pointer: coarse)"), reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
 /** Stop moving, whatever is held. */
 function letGo() {
   keys.clear();
@@ -76,6 +108,17 @@ let rankings: Rankings | null | undefined;
 let leaders: Leaders | null = null;
 let board: keyof Rankings = "total";
 let role: Role = "hiker";
+/** Who somebody was last in this tab. A form changes at a camp only, so whoever reloads the page a long way out has to come back as the same one. */
+const FORM="trail-form";
+function rememberForm(snake?: string) {
+  try { sessionStorage.setItem(FORM,JSON.stringify({role,snake:snake ?? ""})); } catch { /* They choose again. */ }
+}
+function lastForm(): {role: Role; snake: string} {
+  try {
+    const {role,snake}=JSON.parse(sessionStorage.getItem(FORM) ?? "{}") as {role?: unknown; snake?: unknown};
+    return {role:role==="snake" ? "snake" : "hiker",snake:typeof snake==="string" ? snake : ""};
+  } catch { return {role:"hiker",snake:""}; }
+}
 let practice = false;
 let saved = false;
 let heartbeat: ReturnType<typeof setInterval> | undefined;
@@ -84,21 +127,29 @@ let atRock = false;
 let runStarted = 0;
 let runEnded = 0;
 let resultAfter = 0;
-let routeTarget: Point | null | undefined;
+let routeTarget: Point & { fast?: boolean } | null | undefined;
+const mayStep = makeSteps();
+const ticks = makeTicks();
 let messageUntil = 0;
+/** When `keepMessage` last looked at the message. */
+let lookedAt = 0;
+/** Until when a sign of a snake stays in the line at the bottom. */
+let signUntil = 0;
 let frameId = 0;
+/** A dead connection can leave a question without an answer for minutes. So whoever waits for one gives it this many milliseconds. */
+const soon = (ms = 15000) => ({signal:AbortSignal.timeout(ms)});
 /** Say `message` in place of what went wrong. */
 const failing = (message: string) => () => { throw new Error(message); };
 
 api("GET /config").then(async settings => {
   practice = settings.practice;
+  openRings(rings = settings.worlds);
   $("how-practice").hidden = !practice;
   $("practice").hidden = !practice;
   if (practice) {
     $("start-point").add(new Option("River · Fishing practice","3"));
     MINES.forEach((m,i)=>$("start-point").add(new Option(m.name+" · Upper cave practice",String(4+i))));
     $("start-point").add(new Option("Cabin · Chase practice","6"));
-    $("name").value = "Scout";
   }
   else {
     $("account-button").hidden = false;
@@ -113,9 +164,29 @@ api("GET /config").then(async settings => {
   $("sign").disabled = false;
 }).catch(() => showGateError("Could not load the trail. Refresh to retry."));
 
-const legend = setupLegend({audio,playing:()=>!play.hidden});
-const lessons = setupGuide();
+/** The ways to other worlds are open. */
+let rings = false;
+/** What stands in the valley for its stories. Null while the ways are shut. */
+let home: Home | null = null;
+const book = createBook();
+/** Messages for the middle of the screen take turns, and wait for a calm moment. */
+const turns = createTurns(), calm = createCalm(), small = matchMedia("(max-width:800px),(max-height:500px)");
+const atlas = setupAtlas({book,way:to=>far.way(to),notes:page=>legend.notes(page),first:(world,name)=>legend.first(world,name),kinds:()=>legend.data()?.kinds ?? []});
+const far = setupFar({
+  send,audio,realm:()=>world?.realm() ?? null,expect:id=>world?.expect(id),item:id=>legend.item(id),
+  look:to=>atlas.look(to),
+  say:words=>{ notice(words,7000); world?.nod(); },
+  done:tip=>lessons.done(tip),
+});
+const first = createFirstWalk({tell:(title,detail)=>legend.moment("rank","While you walked",title,detail),hint:()=>refreshHint()});
+const legend = setupLegend({audio,book,atlas,turns,first,playing:()=>!play.hidden});
+const lessons = setupGuide(turns,send,() => you && view ? {you,view} : null,() => legend.points());
+/** The names of what the player looks at. */
+const names = setupSights({canvas,send,sights:()=>world && you ? world.sights(you,view,legend.landmarks()) : [],at:(point,all,spread)=>world?.sightAt(point,all,spread) ?? null});
+const moves = setupMoves(send);
+const tags = setupTags();
 const talk = setupTalk(send,(name,text)=>legend.toast("say",name,text));
+const carried = setupVoices((name,text)=>legend.toast("say",name,text));
 fillLookChoices();
 const account = setupAccount({
   changed({username,passkeys}) {
@@ -160,12 +231,15 @@ $("signin").onsubmit = async event => {
     await openSession();
     if (!practice) await account.load();
     writeLookForm(normalizeLook(await api("GET /look").catch(failing("Your saved hiker is unavailable. Try again."))));
-    await loadCollection();
-    if (!practice) legend.refresh();
-    if (practice) $("player-name").textContent = $("name").value.trim() || "Scout";
+    const last=lastForm();
+    await loadCollection(last.snake);
+    legend.refresh();
+    if (practice) $("player-name").textContent = $("name").value.trim() || "Your hiker";
     $("signin").hidden = true;
     $("outfit").hidden = false;
-    $("hiker").click();
+    // For the list, nothing means nobody in particular.
+    if (last.snake==="local") $("snake-choice").value="";
+    $(last.role).click();
     preview ||= await createPreview($("preview"));
     preview(readLookForm());
   } catch (error) {
@@ -203,7 +277,7 @@ function showSnake() {
   for (const card of $("characters").children as HTMLCollectionOf<HTMLButtonElement>) card.setAttribute("aria-pressed",String(card.value===$("snake-choice").value));
   $("snake-description").textContent = snake.stage === "newborn"
     ? "Stay within eight meters of your nest. Your range grows as you age."
-    : "Follow newborn scent and press F to coil beside a snake. Stay still to bond and add it to your collection. You can also ambush hikers and hunt prey.";
+    : "Follow newborn scent and "+hands("press F","tap Coil and bond")+" to coil beside a snake. Stay still to bond and add it to your collection. You can also ambush hikers and hunt prey.";
   snakePreview ||= createSnakePreview($("diamondback"),$("snake-loading"));
   snakePreview.show(snake);
 }
@@ -240,7 +314,7 @@ $("portrait-button").onclick=()=>{
   openSnake(snake,"Your snake");
 };
 const profiles=setupProfiles(()=>{ letGo(); send({type:"players"}); },()=>you?.id ?? "");
-const den=setupDen({snakes:()=>specimens,refresh:()=>loadCollection(),you:()=>play.hidden ? null : you,send});
+const den=setupDen({snakes:()=>specimens,refresh:()=>loadCollection(),you:()=>play.hidden ? null : you,send,story:id=>{ void legend.open("snakes","own-"+id); }});
 $("life-button").onclick=()=>inspect(records.get($("snake-choice").value)!);
 setupSwaps({selection:()=>$("snake-choice").value,record:id=>records.get(id!),refresh:loadCollection});
 for (const option of ["hiker", "snake"] as const) {
@@ -262,7 +336,7 @@ function aimAtVein() {
   if (target) world.faceMine({x:you.x-target.x,z:you.z-target.z});
 }
 $("mine").onclick = () => {
-  if (!you || Date.now() < you.miningUntil) return;
+  if (!you || trailTime() < you.miningUntil) return;
   aimAtVein();
   send({ type:"mine" });
 };
@@ -270,71 +344,50 @@ $("claim-gem").onclick = () => claimFind("gem");
 $("map-btn").onclick = () => {
   if (!you) return;
   $("chart").hidden = false;
-  drawMap($("chart"), you, world!.yaw(), surveyed, you.legend ? legend.landmarks() : [], view.omen ?? null);
+  if (you.there) {
+    const realm = world!.realm();
+    if (!realm) return notice("The map is still being drawn");
+    if (realm.loops) return notice("There is no map of this place");
+    const yaw = world!.yaw();
+    $("field-notes").hidden=true;
+    const known=(id: string)=>far.reached.has(id) || you!.there!.found.includes(id);
+    drawRealm($("chart"),realm,you,known,(ctx,x,z)=>drawPlayer(ctx,x,z,yaw));
+    $("map-title").textContent=realm.name;
+    $("map-note").textContent=realmKey(realm,known);
+    return $("map").showModal();
+  }
+  drawMap($("chart"), you, world!.yaw(), surveyed, you.legend ? legend.landmarks() : [], view.omen?.quiet ? null : view.omen ?? null);
   const mine = mineAt(you.x);
   if (mine) $("field-notes").hidden=true;
   else showNotes(you);
   $("map-title").textContent = mine ? mine.name + " · Survey" : "Trail map";
   $("map-note").textContent = mine ? "Surveyed only · Gold rails · Teal caves · Violet upper routes" : role === "hiker"
     ? "You’re the white arrow. Cross to any gold gate on the right. Both mine entrances face south."
-    : "Follow scent and fresh vibrations. Press F near a newborn to coil and bond. Moving or striking breaks the bond.";
+    : "Follow scent and fresh vibrations. "+hands("Press F near a newborn to coil and bond.","Tap Coil and bond near a newborn.")+" Moving or striking breaks the bond.";
   if (!mine && role==="hiker" && tracking(you).length) $("map-note").textContent = "Read the field notes below. Follow fresh signs in the brush. Reach an eastern gate to keep new clues.";
   $("map").showModal();
 };
-$("snake-journal").onclick = $("journal").onclick = () => {
-  $("map-title").textContent = "Snake field guide";
-  $("chart").hidden = true;
-  $("map-note").textContent = "Collect six patterns. Hikers claim newborns and snakes bond with them. Both roles can follow clues from points or previously mined stones.";
-  showNotes({guide:{owned:foundForms,clues:savedLeads,earned:myJournal?.leads ?? [],hints:{},pressure:0},collected:[]});
-  $("map").showModal();
-};
+/** What this player knows of the six patterns: on the trail, and at camp. */
+const known = (): Player => you?.guide ? you : {guide:{owned:foundForms,clues:savedLeads,earned:myJournal?.leads ?? [],hints:{},pressure:0},collected:[]};
+addSnakes(book,{owned:()=>specimens,data:legend.data,worlds:atlas.reached,notes:legend.notes,patterns:() => ({
+  id:"patterns", title:"The six patterns", about:share(known().guide.owned.length,GUIDE.length) + " found",
+  plate:() => six({...known(),practice}),
+  words:() => [patterns({...known(),practice,role,charted:false,view:lineage => specimens.some(snake => snake.lineage===lineage) ? () => {
+      book.close();
+      $("snake-choice").value = specimens.find(snake => snake.lineage===lineage)!.id;
+      $("snake").click();
+    } : undefined}),
+  ],
+})});
+$("snake-journal").onclick = $("journal").onclick = () => legend.open("snakes","patterns");
+/** Beside the map lie the signs that somebody is following. All the patterns are in the journal. */
 function showNotes(player: Player) {
   const notes = $("field-notes");
   notes.hidden = !player.guide;
   if (notes.hidden) return;
-  const title = document.createElement("h3");
-  title.textContent = practice ? "Diamondbacks · " + player.guide.owned.length + " of " + GUIDE.length + " found on the trail" : "Gem clues";
-  if (player.guide.pressure) title.textContent += " · Tracks fade faster";
-  const list = document.createElement("ol");
-  for (const entry of GUIDE) {
-    const row = document.createElement("li");
-    const label = document.createElement("strong");
-    const owned = player.guide.owned.includes(entry.id);
-    const active = player.collected.includes(entry.id);
-    const saved = player.guide.clues.includes(entry.id);
-    const earned = player.guide.earned?.includes(entry.id);
-    row.className = owned ? "owned" : active || saved || earned ? "lead" : "";
-    const report = player.guide.hints?.[entry.id];
-    label.textContent = (owned ? "✓ " : "") + (practice ? entry.name : entry.stone);
-    const detail = owned ? "Found on the trail"
-      : active || saved || earned ? (report ? report.habitat + " · " + report.hint +
-        (!practice && report.pattern ? " Look for a " + report.pattern + " pattern." : "")
-        : $("chart").hidden ? "Clue saved · Check on your next hike" : "No recent signs") + (earned ? " · Points clue" : "") + (active && !saved ? " · Finish to save stone" : "")
-      : entry.stone + " · " + entry.mine;
-    if ($("chart").hidden && specimens.some(s=>s.lineage===entry.id)) {
-      const specimen = specimens.find(snake=>snake.lineage===entry.id);
-      const viewSnake = document.createElement("button");
-      viewSnake.className = "plain inspect";
-      viewSnake.textContent = "View →";
-      viewSnake.setAttribute("aria-label","View " + entry.name);
-      viewSnake.onclick = () => {
-        $("map").close();
-        $("snake-choice").value = specimen!.id;
-        $("snake").click();
-      };
-      row.append(viewSnake);
-    }
-    row.append(label,detail);
-    if (entry.id===AMETHYST && role==="hiker") {
-      const perk=document.createElement("div");
-      perk.textContent=active || saved
-        ? "Amethyst · Distant hearing active" + (active && !saved && owned ? " · Finish to save" : "")
-        : "Hear distant rattles" + (owned ? " · Mine amethyst in the Old mine" : "");
-      row.append(perk);
-    }
-    list.append(row);
-  }
-  notes.replaceChildren(title,list);
+  const signs = patterns({...player,practice,role,charted:true}), some = signs.children.length>0;
+  const all = button("The six patterns, in your journal",() => { $("map").close(); legend.open("snakes","patterns"); });
+  notes.replaceChildren(...(some ? [make("h3","","Signs to follow" + (player.guide.pressure ? " · Tracks fade faster" : "")),signs] : []),all);
 }
 $("reset-hiker").onclick = () => {
   send({type:"trainer",yaw:world!.yaw(),mode:$("behavior").value,pace:Number($("pace").value)});
@@ -352,6 +405,7 @@ $("bag-btn").onclick=()=>{
   letGo();
   routeTarget=null;
   fillBag();
+  $("bag-says").textContent = "";
   $("bag").showModal();
 };
 
@@ -365,7 +419,7 @@ const glyphs: Record<string, string>={
 function fillBag() {
   if (!you) return;
   const kit=you.kit!, slots=$("gear-slots");
-  const locked=Boolean(you.carrying || you.line || kit.busy>Date.now() || you.miningUntil>Date.now());
+  const locked=Boolean(you.carrying || you.line || kit.busy>trailTime() || you.miningUntil>trailTime());
   const items=tools({kit,pick:you.pick});
   const key=JSON.stringify([items,kit.hand,locked]);
   if (slots.dataset.key!==key) {
@@ -408,19 +462,28 @@ function fillBag() {
 }
 
 setupPanels();
-$("menu-btn").onclick = () => $("menu").showModal();
+$("menu-btn").onclick = () => {
+  $("menu-morph").textContent=$("morph-btn").firstChild!.textContent!.trim();
+  $("menu-morph").hidden=$("morph-btn").hidden;
+  $("menu").showModal();
+};
 for (const button of document.querySelectorAll<HTMLButtonElement>(".close")) button.onclick = () => button.closest("dialog")!.close();
 $("resume").onclick = () => $("menu").close();
 $("leave").onclick = () => {
   letGo();
   routeTarget=null;
-  $("depart-detail").textContent=role==="hiker" && !you?.drill
-    ? "Reach an eastern gate to save your crossing points and clues. Leaving now ends this run."
-    : "Your saved collection and banked points stay at camp.";
+  $("depart-detail").textContent=leaving(you);
   $("depart").showModal();
 };
+for (const [here,there] of [["menu-morph","morph-btn"],["menu-leave","leave"]] as const) $(here).onclick=()=>{ $("menu").close(); $(there).click(); };
 $("stay").onclick=()=>$("depart").close();
-$("depart-confirm").onclick=()=>returnToCamp();
+sayWhileLost(canvas,$("dark"),$("dark-soon"),$("dark-long"));
+$("dark-reload").onclick=()=>location.reload();
+$("depart-confirm").onclick=()=>{
+  // Without this it would be a dropped connection, and the run would wait.
+  send({type:"depart"});
+  returnToCamp();
+};
 for (const type of ["staff","sweep","kin"] as const) $(type).onclick=()=>send({type});
 $("again").onclick = () => returnToCamp();
 $("full-again").onclick = () => { $("full").close(); start(); };
@@ -537,15 +600,15 @@ async function loadCollection(preferred="") {
   den.count();
   $("career").hidden=$("menu-ranks").hidden=false;
   setLastBite(account.lastBite ?? null);
+  foundForms=account.found ?? knownForms(collection);
+  savedLeads=clues ?? [];
   if (!practice) {
     fillCharacters(preferred);
     showUnsaved();
     if (role==="snake" && !$("outfit").hidden) showSnake();
     return;
   }
-  foundForms=account.found ?? knownForms(collection);
   records=new Map(account.records!.map(row=>[row.id,row]));
-  savedLeads = clues!;
   displayOffer(account);
   $("snake-journal").hidden=$("journal").hidden = false;
   $("snake-journal").textContent=$("journal").textContent = "Field guide · " + foundForms.length + "/" + GUIDE.length;
@@ -562,11 +625,30 @@ setInterval(async ()=>{
   } catch { /* Keep the last offer while reconnecting. */ }
 },45000);
 
+/** What the camp says while the server is away. It asks again by itself. */
+const AWAY="The trail is away for a moment. Your snakes are safe, and come back with it.";
+let fetching=false;
+async function fetchSnakes() {
+  if (fetching) return;
+  fetching=true;
+  // Until somebody plays again: then the list is loaded on their return.
+  while (!gate.hidden) {
+    if (await loadCollection().then(()=>true,()=>false)) {
+      if ($("gate-error").textContent===AWAY) $("gate-error").hidden=true;
+      break;
+    }
+    if (!looking && $("gate-error").hidden && !$("start").disabled) showGateError(AWAY);
+    await pause(1500);
+  }
+  fetching=false;
+}
+
 function returnToCamp(message?: string) {
   lessons.stop();
-  if (!practice) legend.refresh();
-  loadCollection().catch(() => showGateError("Your snakes could not be loaded. Go back and continue again."));
+  legend.refresh();
+  void fetchSnakes();
   audio.quiet();
+  far.quiet();
   clearInterval(heartbeat);
   cancelAnimationFrame(frameId);
   running = false;
@@ -622,6 +704,7 @@ window.addEventListener("keydown", (event) => {
   if (key === "m" && $("map").open) return $("map").close();
   if (key === "j" && $("journal-book").open) return $("journal-book").close();
   if (document.querySelector("dialog[open]")) return;
+  first.knows(key);
   if (talk.key(key,event.repeat)) return event.preventDefault();
   if (key === "escape") {
     event.preventDefault();
@@ -633,11 +716,15 @@ window.addEventListener("keydown", (event) => {
   }
   if (key==="i" && !event.repeat && !$("bag-btn").hidden) return $("bag-btn").click();
   if (key==="h" && !event.repeat && !$("hatch").hidden) return $("hatch").click();
-  if (key === "t" && !event.repeat) return $("torch").click();
+  if (key === "t" && !event.repeat) return ($("torch").hidden ? $("lamp-btn") : $("torch")).click();
+  if (key === "k" && !event.repeat && !$("cook").hidden) return $("cook").click();
+  if (key === "u" && !event.repeat) return $("sunshade-btn").click();
+  if (key === "g" && !event.repeat) return document.querySelector<HTMLElement>("#care-acts button")?.click();
   if (key === "x" && !event.repeat && !$("morph-btn").hidden) return $("morph-btn").click();
   if (key === "m") return $("map-btn").click();
   if (key === "j" && you.legend) return $("journal-btn").click();
-  if (key === "f" && !event.repeat) return document.querySelector<HTMLElement>("#actions button:not([hidden])")?.click();
+  if (!event.repeat && useHand(key)) return;
+  if (/^[1-9]$/.test(key) && !event.repeat && !$("doors").hidden) return document.querySelectorAll<HTMLElement>("#doors .stone")[Number(key)-1]?.click();
   if (["w", "a", "s", "d", "arrowup", "arrowdown", "arrowleft", "arrowright", " ", "c", "e", "+", "=", "-", "0"].includes(key)) {
     event.preventDefault();
   }
@@ -646,7 +733,9 @@ window.addEventListener("keydown", (event) => {
     if (key === "-") world.zoomOut();
     if (key === "0") world.resetZoom();
   }
-  if (!event.repeat && you && you.role === "hiker") {
+  // At the end of a branch there is only one way on.
+  if (!event.repeat && you?.climbed != null && key === " ") send({ type: "jump" });
+  else if (!event.repeat && you && you.role === "hiker") {
     if (key==="q" && !$("staff").hidden) $("staff").click();
     if (key==="r" && !$("sweep").hidden) $("sweep").click();
     if (key === "c") send({ type: "crouch" });
@@ -656,13 +745,16 @@ window.addEventListener("keydown", (event) => {
   if (!event.repeat && you && you.role === "snake") {
     if (key==="b") $("kin").click();
     if (key === "c") send({ type: "coil" });
-    if (key === " ") jumpBite();
+    if (key === " " && you.climbed == null) jumpBite();
   }
   keys.add(key);
 });
 window.addEventListener("keyup", (event) => keys.delete(event.key.toLowerCase()));
 window.addEventListener("blur", letGo);
 document.addEventListener("visibilitychange", () => {
+  // Nobody reads a page that is behind another.
+  turns.rest(performance.now());
+  legend.rest(performance.now());
   if (document.hidden) {
     audio.quiet();
     running = false;
@@ -682,8 +774,9 @@ async function openSession() {
 }
 
 async function start() {
-  const error = $("gate-error");
-  error.hidden = true;
+  const snake=looking?.role===role ? looking.snake : undefined;
+  // Whoever is being looked for reads on.
+  if (!looking) $("gate-error").hidden = true;
   audio.unlock();
   try {
     $("start").disabled = true;
@@ -693,33 +786,47 @@ async function start() {
     }
     $("start").textContent = "Opening trail…";
     if (role === "hiker") await saveLook(true);
+    if (rings && !home) home = await api("GET /home",undefined,soon()).catch(failing("The trail could not be laid out. Try again."));
   } catch (err) {
-    showGateError((err as Error).message || "The trail could not open. Try again.");
-    return;
+    return notYet(err instanceof DOMException ? "The trail did not answer. Try again." : (err as Error).message || "The trail could not open. Try again.",snake);
   }
+  joinAs(snake ?? $("snake-choice").value);
+}
+
+/** Whether whoever plays can see the trail yet. */
+let drawn = false;
+/** Join the trail, as `snakeId` if this is a snake. */
+function joinAs(snakeId: string) {
+  let mine: NonNullable<typeof trail>;
   try {
-    trail = connect("/ws", hear);
+    // One that has been given up may still have something to say.
+    trail = mine = connect("/ws", data => { if (trail === mine) hear(data); });
   } catch {
     showGateError("This network cannot play Rattle Trail.");
     return;
   }
-  const {socket} = trail;
-  socket.addEventListener("open", async () => {
+  const {socket} = mine;
+  socket.addEventListener("open", () => {
+    if (trail !== mine) return;
     const join: Join = {
       type: "join",
       name: $("name").value,
       role,
       start: Number($("start-point").value),
-      snakeId: $("snake-choice").value,
+      snakeId,
     };
-    send(join);
+    mine.send(join);
+    // Building the world can take seconds, and nobody holds the controls yet.
+    if (play.hidden) drawn=false;
+    mine.send({type:"here",drawn});
+    clearInterval(heartbeat);
     let ping=0;
     heartbeat=setInterval(()=>{
       const now=performance.now();
       // The trainer can send views faster than the ordinary heartbeat.
       // Keep checking the coil until the server confirms completion.
       const bonding=Boolean(you?.bond);
-      const refresh=you && (you.carrying || you.carriedBy || cabinZone(you) && !you.cellar || nearFishing(you) || mineAt(you.x) || you.kit?.cooking) && now-staminaAt>120;
+      const refresh=you && (you.carrying || you.carriedBy || cabinZone(you) && !you.cellar || nearFishing(you) || mineAt(you.x) || you.there || you.chance || you.kit?.cooking) && now-staminaAt>120;
       if (now>=ping || (you && !you.finished && !document.hidden && (bonding || refresh))) {
         send({type:"heartbeat"});
         ping=now+15000;
@@ -727,20 +834,115 @@ async function start() {
     },150);
   });
   socket.addEventListener("error", () => {
-    showGateError("This network cannot play Rattle Trail.");
+    // The close that follows says the same to whoever is out there.
+    if (trail === mine && !line.quiet()) void notYet("This network cannot play Rattle Trail.",snakeId);
   });
-  socket.addEventListener("close", () => {
-    if (socket !== trail?.socket) return;
+  socket.addEventListener("close", ({code}) => {
+    if (trail !== mine) return;
     clearInterval(heartbeat);
-    if (!play.hidden && !you?.finished) returnToCamp("Connection lost. Start a new run when ready.");
+    // The next try starts anew.
+    trail=null;
+    const playing=!play.hidden && !you?.finished;
+    if (playing && code===ELSEWHERE) returnToCamp("You went on in another window. Enter here, and you go on here.");
+    // Without a word from the server, it crashed or the network did. A page that was asleep has been closed with one.
+    else if (playing) return line.lost(code===RESTART ? "The trail stops for a moment" : "");
     $("start").disabled = false;
     $("start").textContent = startLabel();
   });
 }
 
+/** What the server closes a socket with when it stops to start again. */
+const RESTART=1012;
+/** The same player has another connection, which has taken over. */
+const ELSEWHERE=4001;
+/** The dialog that the words about a dead connection are over. */
+let under: Element | undefined;
+/** An open dialog covers all the page, so those words go on top of the last one. */
+function raiseUnheard() {
+  const box=$("unheard"), top=box.hidden ? undefined : [...document.querySelectorAll("dialog[open]")].at(-1);
+  if (top===under) return;
+  if (under) box.hidePopover();
+  under=top;
+  if (top) box.showPopover();
+}
+/** What the trail says when it has gone quiet. */
+const line=keepLine({
+  playing:()=>!play.hidden && Boolean(you) && !you?.finished,
+  ask() {
+    trail?.send({type:"here",drawn});
+    if (line.quiet()) raiseUnheard();
+  },
+  again() {
+    trail?.socket.close();
+    joinAs(you?.snake?.id ?? "");
+  },
+  show(why) {
+    play.classList.toggle("unheard",why!==null);
+    $("unheard").hidden=why===null;
+    raiseUnheard();
+    if (why===null) return;
+    letGo();
+    routeTarget=null;
+    $("unheard-why").textContent=why || "The trail cannot be heard";
+    $("unheard-safe").textContent=(why ? "" : "Looking for it. ")+(you?.there && role==="hiker" ? "Nothing happens to you meanwhile. Your place, your finds, and your air are safe." : "Nothing happens to you meanwhile. Your place and your finds are safe.");
+  },
+  giveUp(why) {
+    const words=why ? why+", and keeps your place. No need to press anything." : "Lost the trail. Looking for it. No need to press anything.";
+    const snake=you?.snake?.id;
+    returnToCamp(words);
+    void goOn(words,snake);
+  },
+});
+/** Who the page is looking for the server for, and what it says meanwhile. */
+let looking: {role: Role; snake?: string; words: string} | null = null;
+const pause=(ms: number)=>new Promise(done=>setTimeout(done,ms));
+const answers=()=>api("GET /config",undefined,soon(5000)).then(()=>true,()=>false);
+/** Somebody could not enter. With nobody there to answer, it is neither their network nor their look: say so, and wait for the server. */
+async function notYet(message: string, snake = $("snake-choice").value) {
+  const there=await answers();
+  if (looking) return showGateError(looking.words);
+  // In after all.
+  if (gate.hidden) return;
+  if (there) return showGateError(message);
+  // A first passkey takes a press of their own.
+  if (!practice && !saved) return showGateError("The trail cannot be reached just now. Try again in a moment.");
+  const words="The trail cannot be reached just now. The page keeps looking, so no need to press anything.";
+  showGateError(words);
+  await goOn(words,snake);
+}
+/** Wait for the server, and go on as soon as it is there. Whatever else goes wrong meanwhile, such as a server that answers and does not listen yet, or one that stops again, is no reason to give up: only the waits get longer. Whoever turns to something else is left alone. */
+async function goOn(words: string, snake?: string) {
+  const mine=looking={role,snake,words};
+  for (let wait=1500;;wait=Math.min(wait*1.4,30000)) {
+    if (wait>5000) {
+      mine.words=words+" The next look is in "+Math.round(wait/1000)+" seconds.";
+      if (!trail) showGateError(mine.words);
+    }
+    for (let left=wait;left>0;left-=500) {
+      await pause(500);
+      if (looking!==mine) return;
+      if (role!==mine.role || $("outfit").hidden) {
+        looking=null;
+        return showGateError("The trail keeps your place. Enter when you are ready.");
+      }
+    }
+    // Nobody is put on the trail in a window that they do not see, or while they read.
+    while (document.hidden || document.querySelector("dialog[open]")) await pause(500);
+    if (looking!==mine) return;
+    if (trail || $("start").disabled) continue;
+    if (await answers()) await start();
+    if (!trail && looking===mine) showGateError(mine.words);
+  }
+}
+
 /** Act on one message from the trail. */
 function hear(data: ToPlayer) {
+  // Whatever it is, the server is there.
+  looking=null;
+  line.heard();
+  if (data.type === "heard") return;
   if (data.type === "error") {
+    if (gate.hidden) return returnToCamp(data.message);
     showGateError(data.message);
     trail?.socket.close();
     return;
@@ -751,33 +953,60 @@ function hear(data: ToPlayer) {
     $("full").showModal();
     return;
   }
+  if (data.type === "clock") return setClock(data.now);
+  if (data.type === "lasting") {
+    hearLasting(data);
+    // Whoever plants something sees it, also with their back to it.
+    const mine=you && justLeft(you);
+    if (mine?.mine) world?.turnTo({x:mine.x-you!.x,z:mine.z-you!.z});
+    return;
+  }
+  if (data.type === "carried") return hearVoice(data);
   if (data.type === "welcome") {
+    setClock(data.now);
     surveyed.clear();
     legend.begin();
     talk.clear();
+    tags.clear();
+    carried.clear();
     lessons.begin();
+    // Whoever only lost the connection has had their first steps.
+    if (play.hidden) first.begin(lessons.hear);
+    names.clear();
     forgetBite();
     messageUntil=0;
     $("training").hidden = !practice || role!=="snake";
     $("behavior").value="search";
     $("pace").value="2.8";
+    // They were out there all along, and only the connection is new.
+    const still=!play.hidden;
     // The first view brings the rest.
     you = { id: data.id } as You;
     gate.hidden = true;
     play.hidden = false;
-    if (!world) world = createWorld(canvas);
+    try { world ||= createWorld(canvas,audio,home); }
+    catch (error) {
+      console.error(error);
+      returnToCamp((error as Error).message);
+      return;
+    }
     you.role = role;
-    setView("follow");
-    if(data.cabinDrill) world.faceMine();
-    else world.faceEast();
-    world.resetZoom();
-    runStarted = Date.now();
+    if (!still) {
+      setView("follow");
+      if(data.cabinDrill) world.faceMine();
+      else world.faceEast();
+      world.resetZoom();
+      runStarted = trailTime();
+    }
     runEnded = resultAfter = 0;
     showControls();
     running = true;
+    cancelAnimationFrame(frameId);
     frameId = requestAnimationFrame(frame);
   }
-  lessons.hear(data,role);
+  first.saw(data);
+  if (data.type!=="tip" || !first.keeps(data)) lessons.hear(data);
+  names.hear(data);
   if (legend.hear(data)) return;
   if (data.type==="strike" && role==="snake") {
     if (data.outcome==="bite") notice("You landed a bite! · " + data.bites + "/3 bites");
@@ -786,14 +1015,19 @@ function hear(data: ToPlayer) {
   }
   if (data.type === "warning" && world) {
     if (audio.rattle(data.sector ?? null,world.yaw(),data.distant ?? false) && role==="hiker") {
-      notice(data.distant ? "Amethyst · A distant rattle" : "A rattle nearby");
+      notice(data.distant ? "Amethyst · A distant rattle" : you && far.rattles(you,view) || "A rattle nearby");
       if (!data.distant) audio.hunted();
     }
   }
   if (data.type === "players") return profiles.hearPlayers(data);
-  if (data.type === "biter") return showBiter(data);
+  if (data.type === "biter") return showBiter(data,turns);
   if (data.type === "notice") notice(data.message);
-  if (data.type === "view") applyView(data);
+  if (data.type === "noise" && you) world?.noise(data,you);
+  if (data.type === "outfit") {
+    far.outfit(data);
+    world?.chalk(data);
+  }
+  if (data.type === "view") applyView(withAfar(data,view));
 }
 
 /** Show what this role can do. */
@@ -878,7 +1112,7 @@ function colorSelect(select: HTMLSelectElement) {
 }
 
 async function saveLook(fromGate: boolean) {
-  const look = await api("PUT /look", readLookForm());
+  const look = await api("PUT /look", readLookForm(), soon());
   writeLookForm(look);
   if (!fromGate) statusEl.textContent = "Hiker look saved.";
   return look;
@@ -901,12 +1135,30 @@ function applyView(data: View) {
   const claimed = data.you.claimedId && you?.claimedId !== data.you.claimedId;
   const previous=you;
   const changed=data.you.role!==role;
+  const lifted=(one: typeof you)=>[one?.flight?.wing,one?.climbed==null ? "" : one.climbed<1].join();
   if (role==="snake" && data.signal?.fresh && !view.signal?.fresh && world)
     audio.rattle(null,world.yaw(),true);
   you = data.you;
+  catchUp(data,JUMP_MS/underfoot.gravity);
   if (changed) takeForm(you);
+  // The first view, or another form.
+  if (previous?.x===undefined || changed || previous.snake?.id!==you.snake?.id) rememberForm(you.snake?.id);
+  refreshHint();
+  if (lifted(previous)!==lifted(you)) {
+    // A phone has no room for the hint.
+    if (you.flight && !previous?.flight && flights++<2 && matchMedia("(pointer:coarse)").matches) notice("Lean with the round control, and pull it back to slow down. You land where your shadow is");
+  }
   den.watch(you);
+  first.watch(you,data);
   talk.watch(you,data.hikers);
+  moves(you);
+  if (previous?.id===you.id && previous.there?.id!==you.there?.id) {
+    // Through the ring.
+    letGo();
+    routeTarget=null;
+    world.resetZoom();
+    setView("follow");
+  }
   if (Boolean(previous?.cellar)!==Boolean(you.cellar)) {
     letGo();
     routeTarget=null;
@@ -922,9 +1174,12 @@ function applyView(data: View) {
   if (you.kit?.busy && you.kit.busy!==previous?.kit?.busy) audio.gear(you.kit.job!);
   if (you.line?.age!>=CAST_MS && previous?.line?.age!<CAST_MS) audio.gear("splash");
   if (you.line?.tug && !previous?.line?.tug) audio.gear("tug");
+  if (you.slipped && you.slipped.at!==previous?.slipped?.at) audio.gear("fade");
   recordSurvey(surveyed,you);
   staminaAt = performance.now();
   view = data;
+  world.enter(you);
+  far.watch(you,view);
   const hiker = role === "hiker";
   const mine = mineAt(you.x);
   const entrance = entranceAt(you.x,you.z);
@@ -937,25 +1192,29 @@ function applyView(data: View) {
     else world.faceEast();
   }
   $("shaft").hidden = !entrance && !nearExit(mine,you.x,you.z);
-  $("shaft").textContent = mine ? "Return to daylight · F" : "Enter " + (entrance?.name || "mine") + " · F";
+  keyed($("shaft"),mine ? "Return to daylight" : "Enter " + (entrance?.name || "mine"),"F");
   $("torch").hidden = !you.torch;
-  $("torch").textContent = you.lit ? "Torch on · T" : "Torch off · T";
+  keyed($("torch"),you.lit ? "Torch on" : "Torch off","T");
   $("bag-btn").hidden=!hiker || Boolean(you.cellar);
   $("journal-btn").hidden=!you.legend;
-  showPlaying(data.playing,you.finished);
+  showPlaying(data.playing);
   $("ladders").hidden=!you.cellar;
   $("stamina").hidden=!hiker || Boolean(you.cellar);
-  $("progress").parentElement!.hidden=Boolean(you.cellar);
+  $("progress").parentElement!.hidden=Boolean(you.cellar || you.there);
   for(const id of ["guide","views","map-btn","hint"] as const) $(id).hidden=Boolean(you.cellar);
-  $("objective").textContent = you.cellar ? "Basement · Choose an exit" : mine ? mine.name+(you.drill ? " · Practice" : "") : you.drill ? "Practice" : hiker ? "East crossing" : "Western diamondback";
-  if (hiker) $("stats-row").textContent = `${you.bites}/3 bites　 ${you.score} pts　 ${you.total} total`;
+  if (world.realm()?.loops) $("map-btn").hidden=true;
+  play.classList.toggle("far",Boolean(you.there));
+  $("slots").hidden=true;
+  if (you.there) drawFarPanel(you,world.realm());
+  else $("objective").textContent = you.cellar ? "Basement · Choose an exit" : mine ? mine.name+(you.drill ? " · Practice" : "") : you.drill ? "Practice" : hiker ? "East crossing" : "Western diamondback";
+  if (hiker && !you.there) $("stats-row").textContent = `${you.bites}/3 bites`+(first.early() ? "" : `　 ${you.score} pts　 ${you.total} total`);
   $("honors").hidden=!you.honors?.length;
   if (you.honors?.length) {
     $("honors").textContent="◇ "+you.honors.at(-1);
     if (previous?.id===you.id && previous.honors && previous.honors.length<you.honors.length)
       notice("New distinction · "+you.honors.at(-1));
   }
-  $("banked").hidden=!practice || you.drill;
+  $("banked").hidden=!practice || you.drill || Boolean(you.there);
   if (practice && !you.drill) {
     const current=you.journal || myJournal;
     $("banked").textContent=(you.bonus ? "+"+you.bonus+"% · " : "")+
@@ -981,7 +1240,7 @@ function applyView(data: View) {
     setTimeout(() => audio.chip(), 580);
   }
   if (!hiker && !claimed && you.journal?.leads.length!>(previous?.journal || myJournal)?.leads.length!)
-    notice("Habitat clue unlocked · Open M to track it");
+    notice("Habitat clue unlocked · The map tracks it");
   if (claimed) {
     const gain=you.claimPoints ? " · +"+you.claimPoints+" pts" : "";
     notice((leadFor(you.claimedForm)?.name || "Newborn")+(hiker ? " claimed" : " bonded")+gain+
@@ -996,8 +1255,9 @@ function applyView(data: View) {
     $("balance").classList.toggle("severe",you.bites===2);
   } else $("balance").hidden=true;
   if (bitten) notice("Snakebite · " + you.bites + " of 3");
+  nameHand();
   if (you.finished && !runEnded) {
-    runEnded=Date.now();
+    runEnded=trailTime();
     $("fish").hidden=true;
     letGo();
     if (you.bites>=3) {
@@ -1033,9 +1293,27 @@ function showResult(you: You, world: World) {
   }
 }
 
-function notice(text: string) {
+/** Whatever takes longer to read stays longer. */
+function notice(text: string,ms=Math.max(3000,1000+55*text.length)) {
   statusEl.textContent = text;
-  messageUntil = Date.now() + 2400;
+  // These cover the trail, so they say the same themselves, for as long as they are open.
+  if ($("bag").open) $("bag-says").textContent = text;
+  if ($("stove").open) $("stove-says").textContent = text;
+  lookedAt = trailTime();
+  messageUntil = lookedAt + ms;
+}
+/**
+ * A message lasts for as long as somebody can read it. No time passes for it
+ * behind a dialog or the words about a dead connection, until there is
+ * something to see of a new world, or while the picture stands still, as it
+ * does for seconds when a world is new.
+ * Returns whether the words are hidden now.
+ */
+function keepMessage(you: You) {
+  const now=trailTime(), since=now-lookedAt, hidden=Boolean(document.querySelector("dialog[open]")) || !$("unheard").hidden || !world?.seen(you);
+  if (messageUntil>lookedAt) messageUntil+=hidden ? since : Math.max(0,since-1000);
+  lookedAt=now;
+  return hidden;
 }
 
 function showStamina(you: You, now: number) {
@@ -1044,12 +1322,14 @@ function showStamina(you: You, now: number) {
   const elapsed = now-staminaAt;
   const active = running && !locked && elapsed < MAX_STEP_MS && (keys.has("shift") || pad.running())
     && (routeTarget || pad.way() || ["w","a","s","d","arrowup","arrowleft","arrowright","arrowdown"].some(k=>keys.has(k)));
-  const charge = active ? Math.max(0,ms-elapsed*(you.kit?.fedUntil!>Date.now() ? .5 : 1)) : recover(ms,elapsed);
+  const charge = active ? Math.max(0,ms-elapsed*(you.kit?.fedUntil!>trailTime() ? .5 : 1)) : recover(ms,elapsed);
   const waiting = locked && charge < SPRINT_MS;
-  const remaining = waiting ? (1-charge/SPRINT_MS)*RECOVERY_MS : charge+Math.min(charge,Math.max(0,(you.kit?.fedUntil || 0)-Date.now())/2);
+  const remaining = waiting ? (1-charge/SPRINT_MS)*RECOVERY_MS : charge+Math.min(charge,Math.max(0,(you.kit?.fedUntil || 0)-trailTime())/2);
   const text = waiting ? "Recover" : "Sprint";
   if ($("stamina-label").textContent !== text) $("stamina-label").textContent = text;
   $("stamina").classList.toggle("spent",waiting);
+  // A far world shows it only while it is less than full.
+  $("stamina").classList.toggle("full",!waiting && charge>=SPRINT_MS);
   $("energy").style.transform = "scaleX(" + charge/SPRINT_MS + ")";
   const seconds = Math.ceil(remaining/1000) + " s";
   if ($("energy-time").textContent !== seconds) $("energy-time").textContent = seconds;
@@ -1062,8 +1342,8 @@ $("fish").onclick=()=>{
   const yaw=world!.yaw();
   routeTarget=null;
   if (job==="bell") {
-    if(Date.now()-bellAt>3500) {
-      bellAt=Date.now();
+    if(trailTime()-bellAt>3500) {
+      bellAt=trailTime();
       audio.bell();
       notice("The bell echoes across the chasm");
     }
@@ -1129,7 +1409,7 @@ function fieldAction(you: You, world: World, now: number) {
     if (practice && view.trainer?.mode==="fish" && view.trainer.bites<3) return "Rowan is fishing · Swim to the red float";
     return;
   }
-  if (!kit) return;
+  if (!kit || you.there) return;
   const fed=Math.ceil((kit.fedUntil-now)/1000);
   if (kit.tools) {
     $("kit").hidden=false;
@@ -1137,7 +1417,8 @@ function fieldAction(you: You, world: World, now: number) {
       "Axe & knife · Willow "+kit.cuts+"/3 · "+(kit.twine ? "Flax line" : "Flax "+Number(kit.flax)+"/1");
   }
   if (you.carrying) {
-    if (atRange(you)) return kit.doseUsed ? "Dose already used · Q to release" : kit.doseReady ? "Dose ready · Q to release" : "Cabin cup · Collect venom with Q";
+    const after=hands(" · Q to release","");
+    if (atRange(you)) return kit.doseUsed ? "Dose already used"+after : kit.doseReady ? "Dose ready"+after : "Cabin cup · Collect venom"+hands(" with Q","");
     const nearest=Math.min(...CABINS.map(c=>Math.hypot(you.x-c.x,you.z-c.z)));
     return "Cabin cup · "+Math.round(nearest)+" m · Watch for escape bites";
   }
@@ -1151,14 +1432,15 @@ function fieldAction(you: You, world: World, now: number) {
   if (you.cabinDrill) {
     if(kit.doseUsed || you.sweepUntil) return "Practice complete · Hatch beside the back left wall";
     if(!cabinZone(you)) return "Run straight to the cabin · Stop on the porch";
-    if(view.canFork) return "Q to lift the guard · Carry it to the cup by the stove";
+    if(view.canFork) return hands("Q to lift","Lift")+" the guard · Carry it to the cup by the stove";
     return "Stay on the porch near the brass line";
   }
   // Keep the interaction key available for a nearby claim or mine entrance.
   if (!you.line && (["claim","shaft","mine","claim-gem"] as const).some(id=>!$(id).hidden)) return;
   if(you.z<0) {
     const place=mineAt(you.x)?.cells.find(c=>c.high && c.name && Math.hypot(you.x-c.x,you.z-c.z)<3.8);
-    if(place?.name==="Bell tower" && now-bellAt>3500) {
+    // Around midnight something answers it, and that has a button of its own.
+    if(place?.name==="Bell tower" && !you.chance && now-bellAt>3500) {
       offer("bell","Ring the bell");
       return "Bell tower · Pull the rope";
     }
@@ -1193,7 +1475,7 @@ function fieldAction(you: You, world: World, now: number) {
     return "Cooked salmon · 24 seconds of sprint";
   }
   if (refuge(you)) return "Cabin refuge · Safe from bites";
-  if (you.safeUntil!>now) return "Safe departure · "+Math.ceil((you.safeUntil!-now)/1000)+" s";
+  if (you.safeUntil!>now) return "Nothing bites you for "+Math.ceil((you.safeUntil!-now)/1000)+" s";
   if (you.line) {
     const line=you.line;
     if (line.reel!=null) return "Reeling in…";
@@ -1205,7 +1487,8 @@ function fieldAction(you: You, world: World, now: number) {
   const task=gathering(you);
   if (task) {
     offer(task.action,task.label);
-    return {tools:"Fishing tools · West bank",chop:"Click or press F to swing",cut:"Cut blue flax · Click or press F",twist:"Roll the fibers · Click or press F",craft:"Bind the line · Click or press F"}[task.action as Work];
+    const how=hands("Click or press F","Tap");
+    return {tools:"Fishing tools · West bank",chop:hands("Click or press F to swing","Tap to swing"),cut:"Cut blue flax · "+how,twist:"Roll the fibers · "+how,craft:"Bind the line · "+how}[task.action as Work];
   }
   if (!nearFishing(you)) return;
   if (kit.rod && !you.water && !kit.meal) {
@@ -1220,7 +1503,8 @@ function fieldAction(you: You, world: World, now: number) {
 }
 
 function guide(you: You, world: World) {
-  const now = Date.now();
+  keepMessage(you);
+  const now = trailTime();
   $("mine").disabled = now < you.miningUntil;
   $("claim-gem").disabled = now < you.miningUntil;
   const mine = mineAt(you.x);
@@ -1229,20 +1513,25 @@ function guide(you: You, world: World) {
   const snake = role === "snake";
   if (snake) {
     const wait=Math.ceil((you.cooldownMs-(performance.now()-staminaAt))/1000);
-    const status=now<you.uncoilUntil! ? "Uncoiling" : you.carriedBy ? "Held" : wait>0 ? wait+" s cooldown" : now<you.jumpUntil ? "Striking" : you.stance==="coil" ? "360° bite" : "Forward bite";
-    const stats=you.score+" pts　 "+you.stance+"　 "+status;
+    const status=you.hidden && !(wait>0) && now>=you.jumpUntil ? "Hidden" : now<you.uncoilUntil! ? "Uncoiling" : you.carriedBy ? "Held" : wait>0 ? wait+" s cooldown" : now<you.jumpUntil ? "Striking" : you.stance==="coil" ? "360° bite" : "Forward bite";
+    const stats=(you.there ? "" : you.score+" pts　 ")+you.stance+"　 "+status;
     if ($("stats-row").textContent!==stats) $("stats-row").textContent=stats;
   }
-  let meters = snake ? (you.water || "On land") : updateCompass(you, world.yaw());
+  let meters = you.there ? far.meters(you,world.yaw()) : snake ? (you.water || "On land") : updateCompass(you, world.yaw(), first.early());
   if (snake && view.signal && !you.bond) {
     const arrow=directionArrow(view.signal.sector*Math.PI/4-world.yaw());
     meters=arrow+(view.signal.fresh ? " Fresh vibrations" : " Newborn scent");
   }
   if (you.cellar) meters="From "+cabinName(you.cellar.home)+" · 1 west, 2 east";
   legend.hud(you,view,world.yaw());
-  lessons.watch(you);
-  audio.ambience(you,mine || you.cellar ? 0 : 20);
-  const here = you.finished || you.cellar ? "camp" : mine ? "mine" : isNight(view.sky) ? "night" : "day";
+  far.tick(you,world!.yaw());
+  const tick=ticks.hear(you,view.snakes,world.yaw(),performance.now()/1000);
+  if (tick) {
+    audio.tick(tick.side,.05+.16*tick.near);
+    if (now>=messageUntil) notice(tick.words,1700);
+  }
+  audio.ambience(you,mine || you.cellar || you.there ? 0 : 20);
+  const here = you.finished || you.cellar ? "camp" : you.there ? PAINTERS[you.there.id]?.music ?? "mine" : mine ? "mine" : isNight(view.sky) ? "night" : "day";
   audio.place(here);
   showPlace(here);
   if (mine) {
@@ -1255,20 +1544,25 @@ function guide(you: You, world: World) {
   if (carried) {
     const flash=!you.attempted && now>=you.flashAt! && now<you.flashAt!+850;
     $("fangs").classList.toggle("open",flash);
-    $("fangs").lastElementChild!.textContent=flash ? "Bite now · Space" : you.attempted ? "Attempt used" : "Wait for the flash";
+    $("fangs").lastElementChild!.textContent=flash ? hands("Bite now · Space","Bite now") : you.attempted ? "Attempt used" : "Wait for the flash";
   }
   $("kin").hidden=!snake || carried || you.biteCredits!==3;
   const ready=!snake && atRange(you) && you.bites && you.kit!.doseReady;
   $("staff").hidden=snake || Boolean(you.line) || !(you.carrying || view.canFork || ready);
-  $("staff").textContent=you.carrying ? (atRange(you) && !you.kit!.doseUsed && !you.kit!.doseReady
-    ? "Collect venom · Q" : "Release · Q") : ready ? "Use cabin dose · Q" : "Lift snake · Q";
+  keyed($("staff"),you.carrying ? (atRange(you) && !you.kit!.doseUsed && !you.kit!.doseReady
+    ? "Collect venom" : "Release") : ready ? "Use cabin dose" : "Lift snake","Q");
   $("sweep").hidden=snake || !sweepZone(you) || !view.canFling;
   $("hatch").hidden=snake || Boolean(you.cellar || you.carrying || you.line || you.kit!.cooking) || !nearHatch(you);
   const safe=you.cellar ? "Safe underground" : !snake && cabinZone(you) ? (refuge(you) ? "Safe inside cabin" : "Safe · Porch") : now<you.spawnUntil ? "Invisible · Protected "+Math.ceil((you.spawnUntil-now)/1000)+" s" :
-    !snake && gateRefuge(you.x,you.z) ? (you.x>0 ? "Safe · Cross the gate to bank points" : "Safe trailhead") : "";
+    !snake && !you.there && gateRefuge(you.x,you.z) ? (you.x>0 ? "Safe · Cross the gate to bank points" : "Safe trailhead") : "";
   $("protection").hidden=!safe;
   $("protection").textContent=safe;
   const contextual=fieldAction(you,world,now);
+  if (you.there && now>=messageUntil) {
+    const text=far.company(you) || (you.there.haven ? far.haven(you,world.yaw()) : far.rattles(you,view) || (you.hidden ? HIDES : ""));
+    if (statusEl.textContent!==text) statusEl.textContent=text;
+    return;
+  }
   if (contextual && (you.line || you.latched || you.bond || now>=messageUntil)) {
     if (statusEl.textContent!==contextual) statusEl.textContent=contextual;
     return;
@@ -1276,10 +1570,10 @@ function guide(you: You, world: World) {
   if (now < messageUntil) return;
   let text = "";
   if (mine) {
-    if (nearExit(mine,you.x,you.z)) text = "Follow the rails · M for survey map";
+    if (nearExit(mine,you.x,you.z)) text = "Follow the rails"+hands(" · M for survey map","");
     if (you.z<4 && you.z>=-10) text = "Side passages beside the seams lead to the upper stairs";
     if (you.z<-10) text = you.z<-52.5 ? "High gallery · Descend the stairs to return" :
-      you.z<-24 ? "Cross the span or climb higher · M for your route" : "Walk up the timber steps";
+      you.z<-24 ? "Cross the span or climb higher"+hands(" · M for your route","") : "Walk up the timber steps";
     if (vein && !snake && !you.drill) {
       text = view.gems.length ? "Gem exposed" : vein.name + " · " + (you.strikes[vein.id] || 0) + " / " + MINE_HITS + " strikes";
       if (!you.pick) text = "Pickaxe at the entrance";
@@ -1291,18 +1585,19 @@ function guide(you: You, world: World) {
           if (you.collected.includes(vein.id)) text="Amethyst · Distant hearing active · Finish to save";
           else if (you.guide.clues.includes(vein.id)) text="Amethyst · Distant hearing active";
           else if (now>=you.miningUntil) text+=" · Hear distant rattles";
-        } else if (you.collected.includes(vein.id)) text = (report?.habitat || "No recent signs") + " · M for field notes";
+        } else if (you.collected.includes(vein.id)) text = (report?.habitat || "No recent signs") + hands(" · M for field notes","");
         else if (you.guide?.owned.includes(vein.id)) text = lead.name + " · Already collected";
         else if (you.guide?.clues.includes(vein.id) || you.guide?.earned?.includes(vein.id)) text = (report?.habitat || lead.stone) + " · Clue saved";
         else if (!view.gems.length && now >= you.miningUntil) text += practice ? " · Tracks " + lead.name : " · Habitat clue";
       } else if (you.collected.includes(vein.id)) text = "Gem collected · +50 pts";
     }
   } else if (snake) {
-    text = you.legend ? (view.trainer ? (view.trainer.bites<3 ? "A hiker is near · Ambush with Space · "+view.trainer.bites+"/3 bites" : "Hiker driven off") : traitLine(view)) : view.trainer ? "Rowan · " + view.trainer.mode + " · " + view.trainer.bites + "/3 bites · Esc to reset" : traitLine(view);
+    text = you.legend ? hunted(you,view,world.yaw()) || traitLine(view) : view.trainer ? "Rowan · " + view.trainer.mode + " · " + view.trainer.bites + "/3 bites"+hands(" · Esc to reset","") : traitLine(view);
     if (!you.legend && view.trainer?.bites===1) text="Rowan · 1/3 bites · Unsteady footing";
     if (!you.legend && view.trainer?.bites===2) text="Rowan · 2/3 bites · Losing balance";
+    if (you.hidden) text=HIDES;
     if (you.nestEdge) text = "Edge of your nest · Turn back or follow the boundary";
-    if (!you.legend && view.trainer?.bites===3) text = "Practice complete · Esc to reset Rowan";
+    if (!you.legend && view.trainer?.bites===3) text = "Practice complete · "+hands("Esc to reset Rowan","The menu resets Rowan");
     if (view.signal) text=view.newborns.length ? "Newborn nearby · Look for the heart" : "Follow the scent arrow";
     else if (view.tracks?.[0]?.fresh) text="Scent trail · Heading "+view.tracks[0].direction;
   } else if (entrance) {
@@ -1310,6 +1605,8 @@ function guide(you: You, world: World) {
     if (entranceAt(you.x,you.z)) text = you.pick ? "Gear equipped" : "Take your gear before descending";
   } else if (now - runStarted < 6000) {
     text = you.drill ? "Practice · No rewards" : STARTS[$("start-point").selectedIndex]!.name+" · Reach any gate in the east";
+  } else if (first.early()) {
+    // Signs of snakes mean something to whoever has brought something home.
   } else if (view.newborns.length) {
     const here = view.newborns[0];
     text = (leadFor(here.traits?.lineage)?.name || "Newborn") + " nearby · Look for the heart";
@@ -1317,8 +1614,15 @@ function guide(you: You, world: World) {
     const track = view.tracks?.[0];
     if (track) text = track.kind + (track.fresh ? " · Fresh · Heading " + track.direction : " · Fading");
   }
+  // Signs lie close together, and one after another could not be read. So each stays for a moment.
+  const sign=Boolean(text) && !snake && !mine && !entrance;
+  if (sign && statusEl.textContent && now<signUntil) return;
+  if (sign && statusEl.textContent!==text) signUntil=now+2500;
   if (statusEl.textContent !== text) statusEl.textContent = text;
 }
+
+/** What a snake that hides should know. */
+const HIDES="Hidden · Only your rattle and your crown show, and it ticks";
 
 function traitLine(data: View) {
   if (!you) return "";
@@ -1357,7 +1661,8 @@ function jumpBite() {
 }
 
 function send(payload: ToTrail) {
-  trail?.send(payload);
+  // What nobody hears now would all happen at once when they do.
+  if (!line.quiet()) trail?.send(payload);
 }
 
 function setView(mode: ViewMode) {
@@ -1371,18 +1676,21 @@ function setView(mode: ViewMode) {
 
 function refreshHint() {
   const mode = world ? world.view() : "eyes";
-  const snake = role === "snake";
-  $("hint").textContent = snake
+  const snake = role === "snake", wing = you?.flight?.wing;
+  const climbs = Boolean(you) && !you!.there && nearClimb(you!.x,you!.z);
+  setText($("hint"), wing === "leaf" ? "A D lean. S slows you down. You land where your shadow is. Drag to look."
+    : wing === "ribs" ? "A D lean. You land where your shadow is. Drag to look."
+    : wing ? "Down you go. Nobody gets hurt here."
+    : you?.climbed != null ? (you.climbed < 1 ? "Up. Drag to look." : "Space steps off. Drag to look.")
+    : snake
     ? (mode === "trail"
       ? "WASD or click to crawl. C coil. Space bite. Right-drag to look."
       : mode === "eyes"
         ? "W S crawl. A D or left right arrows turn. C coil. Space bite. Drag to look."
         : "WASD crawl. Shift burst. C coil. Space bite. Drag to look.")
-    : (mode === "trail"
-      ? "WASD or click to walk. Shift sprint. C crouch. Space jump. E climb. Right-drag to look."
-      : mode === "eyes"
-        ? "W S walk. A D turn. Shift sprint. C crouch. Space jump. E climb. Drag to look."
-        : "WASD walk. Shift sprint. C crouch. Space jump. E climb. Drag to look.");
+    : mode==="follow" && first.legs()<2 ? (first.legs() ? "WASD walk. Shift runs. Space jumps. Drag to look." : "WASD walk. Drag to look.")
+    : mode === "trail" ? footKeys("WASD or click to walk.","Right-drag to look.",you ?? {role:"hiker"},climbs)
+    : footKeys(mode === "eyes" ? "W S walk. A D turn." : "WASD walk.","Drag to look.",you ?? {role:"hiker"},climbs));
 }
 
 function onCanvasClick(event: MouseEvent) {
@@ -1398,6 +1706,83 @@ function onCanvasClick(event: MouseEvent) {
   routeTarget = point;
 }
 
+/** How often this player has been in the air since the page opened. */
+let flights = 0;
+/** What was last said to the server about a flight, and when. */
+let steered = "", steeredAt = 0;
+/** Lean and pull, as long as somebody is in the air. True if they are, or up on a branch: there nobody walks. */
+function fly(now: You, finger: ReturnType<typeof pad.way>, time: number) {
+  pad.fly(Boolean(now.flight));
+  if (now.flight) {
+    const ask = steering(keys,finger);
+    if (ask.lean || ask.pull) routeTarget = null;
+    else if (routeTarget) {
+      // A click in the high view is a place to fly to.
+      const off = Math.atan2(routeTarget.x-now.x,routeTarget.z-now.z)-now.flight.way;
+      ask.lean = Math.max(-1,Math.min(1,-2*Math.atan2(Math.sin(off),Math.cos(off))));
+    }
+    const text = JSON.stringify(ask);
+    if ((text !== steered && time-steeredAt > 45) || time-steeredAt > 400) {
+      steered = text;
+      steeredAt = time;
+      send({type:"fly",...ask});
+    }
+  } else steered = "";
+  return Boolean(now.flight) || now.climbed != null;
+}
+
+/** What the screen says now, over the trail. Where nobody could read it, it all waits. */
+function say(you: You) {
+  const now=performance.now();
+  if (keepMessage(you)) { turns.rest(now); legend.rest(now); return; }
+  const danger=calm(now,inDanger(you,view)), end=seesAnEnd(you);
+  // On a phone the choices at a ring need the room, so everything else comes after them.
+  const held=danger || (small.matches && !$("doors").hidden && $("doors").childElementCount>1), aside=held || end;
+  play.classList.toggle("careful",danger);
+  play.classList.toggle("finale",end);
+  // Somebody new hears one thing at a time, and then has a while to look about.
+  const rest=first.rest(), said=legend.free(now), quiet=rest ? Math.max(turns.free(now),said)+rest : undefined;
+  // A card that is up is read to the end.
+  turns.tick(now,aside || watches(you) || (rest>0 && said===now),danger && !end,quiet);
+  // A phone has room for a story only at the edge, whatever goes on.
+  play.classList.toggle("aside",aside || (small.matches && !$("moment").hidden && $("moment").className==="tale"));
+  // There a message has the room of the cards as well, so they wait for it, and a name waits for them all.
+  // What a story says is at the side while the rest waits, and that is where the cards are on a wide screen.
+  const told=!$("moment").hidden, message=told || !$("tip").hidden || !$("biter").hidden;
+  legend.drawCards(now,danger || end || ((rest>0 || small.matches) && (held || message)),aside && told,quiet);
+  names.tick(now,you.there?.id ?? "valley",you,world?.yaw() ?? 0,held,message || end || ((rest>0 || small.matches) && $("toasts").childElementCount>0) || (quiet!==undefined && now<quiet),rest>0);
+}
+
+const picture=makeSpare(), awake=awaking();
+/** Draw the trail, and then the words and the sounds of whoever is on it. None of these can stop another. */
+function drawView(world: ReturnType<typeof createWorld>,you: You) {
+  picture.spare("The trail",()=>world.render({you,view}),()=>{ statusEl.textContent="The picture has stumbled. It gets up again in a moment."; });
+  if (awake(you.there?.id ?? "valley",performance.now())) send({type:"awake"});
+  picture.spare("What is said",()=>{
+    talk.draw(world);
+    tags.draw(world,you,view);
+    carried.draw(you.there?.id ?? "valley",world.inPicture);
+  },()=>{});
+  picture.spare("What is heard",()=>audio.hikers(you,view.hikers,world),()=>{});
+  if (you.finished) showResult(you,world);
+}
+
+/** How large the window was when the world was drawn behind an open journal, or nothing while there is none. */
+let behind = "";
+/** Nobody looks at the world behind an open journal, so it stands still there, and the pages have all the time. */
+function covered(you: You) {
+  const size = book.isOpen && !you.finished ? `${innerWidth} ${innerHeight}` : "", drawn = size === behind;
+  behind = size;
+  return size !== "" && drawn;
+}
+
+/** The next picture comes only when the first one is on the screen. */
+function nowDrawn() {
+  if (drawn || !running) return;
+  drawn = true;
+  send({type:"here",drawn});
+}
+
 function frame() {
   if (!running) return;
   if (!you?.look && !you?.snake) {
@@ -1409,9 +1794,9 @@ function frame() {
     const eyes = !you.cellar && world && world.view() === "eyes";
     const now = performance.now();
     showStamina(you, now);
-    const way = pad.way();
-    if (eyes && world) {
-      const turnDt = Math.min(0.1, lastTurnAt ? (now - lastTurnAt) / 1000 : 0.016);
+    const way = pad.way(), flying = fly(you,way,now);
+    const turnDt = Math.min(0.1, lastTurnAt ? (now - lastTurnAt) / 1000 : 0.016);
+    if (eyes && world && !flying) {
       let turn = 0;
       if (keys.has("arrowleft") || keys.has("a")) turn += 1;
       if (keys.has("arrowright") || keys.has("d")) turn -= 1;
@@ -1431,16 +1816,26 @@ function frame() {
     }
     // Through the eyes the sides turn, so only a press well up or down walks.
     if (way && eyes && Math.abs(way.y) > .35) dz += Math.sign(way.y);
+    // A scene may set them walking. Any step of their own ends it, as it ends a walk that they pressed for.
+    routeTarget = world?.strolled() ?? routeTarget;
+    if (!mayStep(Boolean(you.along),Boolean(dx || dz || routeTarget))) {
+      dx = dz = 0;
+      routeTarget = null;
+    }
+    if (flying) dx = dz = 0;
     if (dx || dz) routeTarget = null;
+    // Where a world ends, whoever walks straight on is turned round.
+    const realm = you.there && dz < 0 ? world?.realm() : null;
+    if (realm && !reduced.matches) world!.turn(turnAtEnd(realm, you, world!.yaw(), turnDt));
     if (routeTarget && Math.hypot(routeTarget.x - you.x, routeTarget.z - you.z) < 0.4) routeTarget = null;
     const hiker = you.role === "hiker";
-    const sprint = keys.has("shift") || pad.running();
+    const sprint = keys.has("shift") || pad.running() || Boolean(routeTarget?.fast);
     // Two taps give a snake one burst. It would start another as soon as it could.
-    if (!hiker && pad.running() && you.boostUntil! > Date.now()) pad.walk();
+    if (!hiker && pad.running() && you.boostUntil! > trailTime()) pad.walk();
     const stepDue = now - lastStepAt >= (hiker ? STEP_MS : 120);
-    if (routeTarget && stepDue) {
+    if (routeTarget && stepDue && !flying) {
       lastStepAt = now;
-      send({type:"move", ...routeTarget, sprint});
+      send({type:"move", x: routeTarget.x, z: routeTarget.z, sprint});
     }
     if ((dx || dz) && stepDue) {
       lastStepAt = now;
@@ -1457,20 +1852,10 @@ function frame() {
       });
     }
   }
-  if (world && you?.role) {
-    try {
-      world.render({
-        you,
-        view,
-      });
-      talk.draw(world);
-      audio.hikers(you,view.hikers,world);
-      if (you.finished) showResult(you,world);
-    } catch (error) {
-      statusEl.textContent = "The trail view failed to draw.";
-      running = false;
-      console.error(error);
-    }
-  }
+  // The air runs on behind an open bag, and so do its bar and the breath.
+  else if (you && !you.finished && world) far.tick(you,world.yaw());
+  if (you?.role) say(you);
+  if (world && you?.role && !covered(you)) drawView(world,you);
+  if (!drawn) requestAnimationFrame(nowDrawn);
   frameId = requestAnimationFrame(frame);
 }
