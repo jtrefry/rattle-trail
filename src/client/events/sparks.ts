@@ -17,7 +17,8 @@ export function sparks(parent: THREE.Object3D,color: number) {
   for (let i=0;i<MOST;i++) life.set([-99,1,0],3*i);
   for (const [name,values] of [["position",from],["way",way],["life",life]] as const) shape.setAttribute(name,new THREE.BufferAttribute(values,3).setUsage(THREE.DynamicDrawUsage));
   const time={value:0}, tint=new THREE.Color(color), look=new THREE.ShaderMaterial({
-    transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,uniforms:{time,tint:{value:tint},tall:{value:900}},
+    // Each hides a little of what is behind it. Light that is only added is white in front of a bright sky, whatever its color.
+    transparent:true,depthWrite:false,blending:THREE.CustomBlending,blendSrc:THREE.OneFactor,blendDst:THREE.OneMinusSrcAlphaFactor,uniforms:{time,tint:{value:tint},tall:{value:900}},
     vertexShader:`attribute vec3 way,life;uniform float time,tall;varying float left,hot,flash,clear;
       void main(){
         float age=time-life.x,part=age/life.y;
@@ -38,11 +39,12 @@ export function sparks(parent: THREE.Object3D,color: number) {
         if (left<=0.) discard;
         float off=2.*length(gl_PointCoord-.5);
         if (off>=1.) discard;
-        // A small white heart, and its own color round it.
-        float halo=pow(1.-off,2.4),heart=smoothstep(.34,.06,off)*(1.-flash);
-        vec3 color=mix(tint,vec3(1.),.35*hot+.55*heart);
-        gl_FragColor=vec4(color,(halo*mix(.75,.5,flash)+heart)*smoothstep(0.,.45,left)*mix(1.,left,flash)*clear);
+        // A small pale heart, and its own color round it, deeper toward the rim.
+        float halo=pow(1.-off,3.2),heart=smoothstep(.26,0.,off)*(1.-flash);
+        float much=min(1.,halo*mix(1.1,.5,flash)+heart)*smoothstep(0.,.45,left)*mix(1.,left,flash)*clear;
+        gl_FragColor=vec4(mix(tint*tint,mix(tint,vec3(1.),.15+.45*hot),max(heart,.35*halo)),1.);
         #include <colorspace_fragment>
+        gl_FragColor=vec4(gl_FragColor.rgb*much,min(1.,.8*much));
       }`,
   });
   const motes=new THREE.Points(shape,look), size=new THREE.Vector2();
@@ -63,8 +65,8 @@ export function sparks(parent: THREE.Object3D,color: number) {
       const all=Math.round(EACH*many/14);
       for (let i=0;i<all;i++) {
         // Up and out, evenly round, a few of them far. For whoever asked for less motion they only shine where they are.
-        const turn=2.4*i+.6*Math.random(), up=.15+.85*Math.sqrt(Math.random()), out=(1.3+3.4*Math.random()**2)*(still ? .12 : 1), flat=Math.sqrt(1-up*up), spread=still ? .5*Math.random() : .04;
-        add(x+spread*flat*Math.sin(turn),y+spread*up,z+spread*flat*Math.cos(turn),[out*flat*Math.sin(turn),out*up,out*flat*Math.cos(turn)],LASTS*(.45+.55*Math.random()),i%5 ? .05+.05*Math.random() : .12+.06*Math.random());
+        const turn=2.4*i+.6*Math.random(), up=.15+.85*Math.sqrt(Math.random()), out=(1.6+5*Math.random()**2)*(still ? .12 : 1), flat=Math.sqrt(1-up*up), spread=still ? .5*Math.random() : .04;
+        add(x+spread*flat*Math.sin(turn),y+spread*up,z+spread*flat*Math.cos(turn),[out*flat*Math.sin(turn),out*up,out*flat*Math.cos(turn)],LASTS*(.45+.55*Math.random()),i%6 ? .05+.07*Math.random()**2 : .15+.1*Math.random());
       }
       for (const name of ["position","way","life"]) shape.getAttribute(name).needsUpdate=true;
       until=time.value+LASTS;
