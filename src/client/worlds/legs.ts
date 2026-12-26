@@ -27,9 +27,12 @@ export interface LegLook {
   sole: number;
 }
 
-/** A leg is a row of rings: so many down to the knee, so many round it, and so many on to the ground. */
+/** A leg is a row of rings: so many down to the knee, so many round it, and so many on to the ground. The first and the last have no width, and close it. */
 const ROWS={thigh:7,knee:7,shin:7,foot:5};
-const ALL=ROWS.thigh+ROWS.knee+ROWS.shin+ROWS.foot;
+const ALL=ROWS.thigh+ROWS.knee+ROWS.shin+ROWS.foot+1, SOLE=ALL-1;
+
+/** How far down the thigh the hip is round, as a share of it. */
+const HIP=.2;
 
 /** Skin with a grain that goes round the leg and down it, so that it stays where it is while the leg bends. */
 export function legSkin(): THREE.MeshStandardMaterial {
@@ -53,15 +56,17 @@ export function makeLegs(look: LegLook,material: THREE.Material,claw: { shape: T
   const shades=new Float32Array(3*count), grains=new Float32Array(2*count), faces: number[]=[], shade=new THREE.Color(), skin=new THREE.Color(look.skin), band=new THREE.Color(look.band), sole=new THREE.Color(look.sole);
   /** Where each ring is along its leg: 0 at the hip, 1 at the knee, 2 at the ankle, and 3 on the ground. */
   const rows=[
-    ...Array.from({length:ROWS.thigh},(_,i)=>.82*i/ROWS.thigh),
+    ...Array.from({length:ROWS.thigh},(_,i)=>.82*(i/ROWS.thigh)**1.6),
     ...Array.from({length:ROWS.knee},(_,i)=>.82+.36*i/ROWS.knee),
     ...Array.from({length:ROWS.shin},(_,i)=>1.18+.82*i/ROWS.shin),
     ...Array.from({length:ROWS.foot},(_,i)=>2+i/(ROWS.foot-1)),
+    3,
   ];
   const [hip,over,knee,calf,ankle]=thick;
   /** How thick the leg is here, before anything stands out of it. */
   const round=(at: number)=>{
-    if (at<1) return THREE.MathUtils.lerp(hip,over,rise(0,.8,at))+(knee-over)*rise(.8,1,at);
+    // The hip is round on top, because it stands out of the body a little.
+    if (at<1) return (THREE.MathUtils.lerp(hip,over,rise(0,.8,at))+(knee-over)*rise(.8,1,at))*Math.sqrt(1-Math.max(0,1-at/HIP)**2);
     if (at<2) return THREE.MathUtils.lerp(knee,ankle,rise(1,1.9,at))+(calf-(knee+ankle)/2)*Math.sin(Math.PI*Math.min(1,(at-1)/.75))*.9;
     // The foot spreads under the weight, and turns in again at the sole.
     return THREE.MathUtils.lerp(ankle,foot,rise(2,2.75,at))*(at>2.95 ? .9 : 1);
@@ -76,7 +81,7 @@ export function makeLegs(look: LegLook,material: THREE.Material,claw: { shape: T
   hips.forEach((_,leg)=>{
     for (let r=0;r<ALL;r++) for (let k=0;k<=AROUND;k++) {
       const n=leg*each+r*(AROUND+1)+k, turn=2*Math.PI*k/AROUND, front=Math.cos(turn), out=Math.sin(turn), at=rows[r]!;
-      reach[n]=wide(leg,at,front,out);
+      reach[n]=!r || r===SOLE ? 0 : wide(leg,at,front,out);
       slope[n]=(wide(leg,Math.min(3,at+.02),front,out)-wide(leg,Math.max(0,at-.02),front,out))/.04/(at<1 ? thigh : at<2 ? shin : .3);
       const bands=rise(.05,.5,Math.sin(at*13+1.8*noise(at*3+leg,front*2+out)))*(.45+.55*rise(-.5,.7,front+.4*out)), low=rise(1.3,2.3,at), cap=Math.exp(-(((at-1)/.085)**2))*rise(.35,.9,front);
       shade.copy(skin).lerp(band,.75*bands*(1-low)).lerp(sole,.85*low).multiplyScalar(1-.28*rise(.2,1,-front)*(1-low));
@@ -85,7 +90,8 @@ export function makeLegs(look: LegLook,material: THREE.Material,claw: { shape: T
       shades.set([shade.r,shade.g,shade.b],3*n);
       // Once round it is once over the grain, so that nobody finds the seam.
       grains.set([k/AROUND+leg*.37,.31*(at<1 ? thigh*at : at<2 ? thigh+shin*(at-1) : thigh+shin+.3*(at-2))],2*n);
-      if (r && k) faces.push(n-AROUND-2,n-AROUND-1,n-1, n-AROUND-1,n,n-1);
+      // The outside of the skin is what shows. From the inside there is nothing to see.
+      if (r && k) faces.push(n-AROUND-2,n-1,n-AROUND-1, n-AROUND-1,n-1,n);
     }
   });
   const shape=new THREE.BufferGeometry();
@@ -152,7 +158,7 @@ export function makeLegs(look: LegLook,material: THREE.Material,claw: { shape: T
             const nx=out.x*fx+side.x*sx, ny=out.y*fx+side.y*sx, nz=out.z*fx+side.z*sx;
             spots.setXYZ(n,middle.x+nx*far1,middle.y+ny*far1,middle.z+nz*far1);
             const wx=nx-along.x*lean, wy=ny-along.y*lean, wz=nz-along.z*lean, size=Math.hypot(wx,wy,wz) || 1;
-            ways.setXYZ(n,wx/size,wy/size,wz/size);
+            if (r===SOLE) ways.setXYZ(n,along.x,along.y,along.z); else if (!r) ways.setXYZ(n,-along.x,-along.y,-along.z); else ways.setXYZ(n,wx/size,wy/size,wz/size);
           }
         }
         // Toes, side by side in front.
