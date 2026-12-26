@@ -1,8 +1,9 @@
 // Copyright 2026 James Trefry
 // SPDX-License-Identifier: MIT
 
-// How close a shadow comes to whoever throws it.
+// How close a shadow comes to whoever throws it, and the dark under a snake.
 import * as THREE from "three";
+import type { TrailAnimal } from "./animal.ts";
 
 const way=new THREE.Vector3();
 /**
@@ -18,4 +19,37 @@ export function shadowGap(sun: THREE.DirectionalLight) {
   sun.shadow.bias=-Math.min(.0008,.00006+.00025*low);
   // A wall is lit at a slant also when the sun is high.
   sun.shadow.normalBias=.008;
+}
+
+/** How many patches there are, and from how many meters away nobody can see them. */
+const PATCHES=600, SEEN=30;
+/**
+ * Less light gets in under a snake, in the sun and out of it. In the shade
+ * there is nothing else to say that it lies on the ground, and it seems to hang
+ * in the air. So there is a soft dark patch under each part of it that touches
+ * the ground. All of them are drawn at once.
+ */
+export function makeUnder(scene: THREE.Scene) {
+  const patches=new THREE.InstancedMesh(new THREE.PlaneGeometry(1,1).rotateX(-Math.PI/2),new THREE.ShaderMaterial({
+    transparent:true, depthWrite:false, polygonOffset:true, polygonOffsetFactor:-2, polygonOffsetUnits:-4,
+    vertexShader:"varying vec2 v; void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);}",
+    fragmentShader:"varying vec2 v; void main(){gl_FragColor=vec4(.012,.008,.006,.6*(1.-smoothstep(.1,.5,length(v-.5))));}",
+  }),PATCHES), at=new THREE.Matrix4(), size=new THREE.Vector3(), flat=new THREE.Quaternion();
+  patches.frustumCulled=false;
+  scene.add(patches);
+  /** Every frame, whoever lies on the ground now, and where they are seen from. */
+  return (snakes: Iterable<TrailAnimal>,from: THREE.Vector3)=>{
+    let count=0;
+    for (const {motion:{state:{contacts},hwMax}} of snakes) {
+      if (!contacts[0] || contacts[0].position.distanceTo(from)>SEEN) continue;
+      size.setScalar(hwMax*6);
+      for (let i=1;i<contacts.length && count<PATCHES;i+=2) {
+        const {contact,position}=contacts[i]!;
+        if (contact) patches.setMatrixAt(count++,at.compose(position,flat,size));
+      }
+    }
+    patches.count=count;
+    patches.visible=count>0;
+    patches.instanceMatrix.needsUpdate=true;
+  };
 }

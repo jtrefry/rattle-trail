@@ -19,7 +19,7 @@ use super::lasting::Lasting;
 use super::legend::{pay, Run};
 use super::kit::Gear;
 use super::seek::Seeking;
-use super::ground::{blocked, in_water, on_trail, resolve_move, swims, water_mode, Role, Water};
+use super::ground::{blocked, go_round, in_water, on_trail, resolve_move, swims, water_mode, Role, Water, ABREAST};
 use super::worlds::valley::{cabin_zone, is_finish, near_climb, river, CABINS, CAVES, LOGS, PORCH_EDGE, RIVER_LOGS, RIVER_ROCKS, STARTS, STUMPS};
 use super::look::{Look, CLOTH};
 use super::morph::Away;
@@ -294,6 +294,7 @@ impl Game {
             ropes: Vec::new(),
             loose: Vec::new(),
             hung: Vec::new(),
+            waiting: Vec::new(),
             hoses: Vec::new(),
             longest: Vec::new(),
             found: Found::new(),
@@ -809,6 +810,7 @@ impl Game {
         out.bool("cabinDrill", cabin_drill);
         self.send(key, out.finish());
         self.enter_legend(key);
+        self.mend_rope(key);
         self.begin_story(key);
         self.tip(key, "arrive");
         self.send_view(key);
@@ -848,6 +850,9 @@ impl Game {
 
     /// Take a player off the trail. Whatever they held goes free.
     pub fn leave(&mut self, key: Key) {
+        self.leave_rope(key);
+        let friends = self.along_with(key);
+        self.part_ways(key, friends, "is not here just now");
         self.end_story(key);
         self.take_off(key);
         // Whoever drops out can come back to it.
@@ -1115,6 +1120,20 @@ impl Game {
         self.broadcast(key);
     }
 
+    /// Two hikers never stand on one spot: whoever walks goes round the other.
+    fn give_way(&self, key: Key, from: Pt, to: Pt, end: Pt) -> Pt {
+        let on_foot = |player: &Player| player.hiker() && player.about() && player.along.is_none() && !player.airborne() && player.shelf().is_none();
+        if !self.player(key).map_or(false, on_foot) {
+            return end;
+        }
+        let near = self.players.iter().find(|other| other.key != key && on_foot(other) && dist(other.b.at, end) < ABREAST);
+        let Some(other) = near else { return end };
+        let round = go_round(from, to, end, other.b.at);
+        // Where there is no room for that, as in a mine, they squeeze past.
+        let world = of(from);
+        if blocked(round, Role::Hiker) || !world.holds(round) || world.shut_now(round, self.now) { end } else { round }
+    }
+
     pub fn move_player(&mut self, key: Key, to: Pt, sprint: bool) {
         let now = self.now;
         let loaded = self.player(key).and_then(|player| self.load_of(player)).is_some();
@@ -1228,6 +1247,8 @@ impl Game {
             Some(ledge) => ledge.keep_on(goal),
             None => resolve_move(from, goal, player.role, now < player.b.jump_until, now < player.climb_until),
         };
+        let end = if hiker { self.give_way(key, from, to, end) } else { end };
+        let Some(player) = self.player_mut(key) else { return };
         if let Some(step) = step {
             let moved = dist(end, from) > 0.0001;
             player.stride = Some(if moved { step } else { stride(player.stride, now, false, false) });

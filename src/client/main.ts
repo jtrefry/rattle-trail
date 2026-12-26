@@ -1269,7 +1269,7 @@ function showResult(you: You, world: World) {
 }
 
 /** Whatever takes longer to read stays longer. */
-function notice(text: string,ms=Math.max(2400,55*text.length)) {
+function notice(text: string,ms=Math.max(3000,1000+55*text.length)) {
   statusEl.textContent = text;
   messageUntil = trailTime() + ms;
 }
@@ -1511,7 +1511,7 @@ function guide(you: You, world: World) {
   $("protection").textContent=safe;
   const contextual=fieldAction(you,world,now);
   if (you.there && now>=messageUntil) {
-    const text=far.company(you) || (you.there.haven ? "Nothing bites here · Free air" : far.rattles(you,view));
+    const text=far.company(you) || (you.there.haven ? far.haven(you,world.yaw()) : far.rattles(you,view));
     if (statusEl.textContent!==text) statusEl.textContent=text;
     return;
   }
@@ -1674,10 +1674,17 @@ function fly(now: You, finger: ReturnType<typeof pad.way>, time: number) {
   return Boolean(now.flight) || now.climbed != null;
 }
 
-/** What the screen says now, over the trail. Behind a dialog it all waits. */
+/** When the screen last had something to say. */
+let saidAt = 0;
+/** What the screen says now, over the trail. Behind a dialog, and until there is something to see of a new world, it all waits. */
 function say(you: You) {
-  if (document.querySelector("dialog[open]")) return;
-  const now=performance.now(), danger=calm(now,inDanger(you,view)), end=seesAnEnd(you);
+  const now=performance.now(), since=Math.min(1500,now-saidAt);
+  saidAt=now;
+  if (document.querySelector("dialog[open]") || !world?.seen(you)) {
+    if (messageUntil>trailTime()) messageUntil+=since;
+    return;
+  }
+  const danger=calm(now,inDanger(you,view)), end=seesAnEnd(you);
   // On a phone the choices at a ring need the room, so everything else comes after them.
   const held=danger || (small.matches && !$("doors").hidden && $("doors").childElementCount>1), aside=held || end;
   play.classList.toggle("careful",danger);

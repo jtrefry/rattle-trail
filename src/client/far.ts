@@ -131,6 +131,8 @@ export function createFar(lights: Lights,sound: Sound,still: boolean) {
       }
       return true;
     },
+    /** Whether there is anything to see yet. A world takes a moment to load, and until then all of it is fog. */
+    seen:(you: You)=>!you.there || Boolean(shown),
     /** Who plays a part in a scene here. */
     get cast(): readonly Cue[] { return shown?.cast ?? []; },
     /** How far a scene has turned the view over. */

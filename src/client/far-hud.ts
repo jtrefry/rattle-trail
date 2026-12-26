@@ -220,6 +220,13 @@ export function setupFar({send,audio,realm,expect,look,item,say}: Tools) {
       if (hose) return hose.gives ? "Your air goes to "+called(friend ?? "a friend")+" · Stay close" : called(friend ?? "A friend","The hiker beside you")+" shares air with you · Stay close";
       return sayCompany(realm(),you.along);
     },
+    /** What is good about a camp. Where there is no map, that is the way home, and whoever comes back there needs it most. */
+    haven(you: You,yaw: number) {
+      const world=realm(), ring=world?.loops ? world.rings[0] : undefined;
+      if (!ring) return "Nothing bites here · Free air";
+      const ahead=(you.x-near(world!,ring[0],you.x))*Math.sin(yaw)+(you.z-ring[1])*Math.cos(yaw);
+      return "The ring home is "+(ahead>0 ? "ahead of you" : "behind you");
+    },
     /** What a hiker should know about a rattle. */
     rattles(you: You,view: View) {
       if (you.role!=="hiker") return "";

@@ -20,7 +20,7 @@ use super::lifted::Holds;
 use super::worlds::plume::tune::Tune;
 use super::ground::{Role, Water};
 use super::health::Health;
-use super::guests::{Loose, Rope};
+use super::guests::{Loose, Rope, Waiting};
 use super::hose::Hose;
 use super::height::Lift;
 use super::kit::{Adrift, Gear};
@@ -668,6 +668,7 @@ pub struct Game {
     pub loose: Vec<Loose>,
     /// Those that hang from a ledge.
     pub hung: Vec<Hung>,
+    pub waiting: Vec<Waiting>,
     /// Hikers who share their air.
     pub hoses: Vec<Hose>,
     /// The longest times out on each far world, the longest first.

@@ -308,7 +308,13 @@ impl Game {
             return self.notice(key, "Let go first");
         }
         let Some(guest) = self.tied_to(key) else {
-            self.go_through(key, here, door, None);
+            // A guest who goes home is a matter for `guest_home`.
+            let mut left = self.along_with(key);
+            left.retain(|(_, guest)| *guest);
+            if self.go_through(key, here, door, None) {
+                let to = named(door.to).filter(|world| world.far.is_some()).map(|world| format!("has gone on to {}", world.name));
+                self.part_ways(key, left, &to.unwrap_or("has gone home through the ring".to_owned()));
+            }
             return;
         };
         // Nobody leaves a guest behind without saying so.
@@ -514,6 +520,8 @@ impl Game {
             return self.recount(key, "Not alone", "You wake with something warm coiled against you, and a little air. Enough, if you run.", "you looked cold");
         }
         self.margin(key, "airless");
+        let friends = self.along_with(key);
+        self.part_ways(key, friends, "ran out of air, and somebody carried them home");
         self.trip_ends(key, "air");
         let left = self.fall(key, at, "you");
         let home = named("valley").and_then(|valley| arrival(valley, of(at).id)).map(|at| self.room_for(key, at));
@@ -668,13 +676,12 @@ impl Game {
         let at = player.b.at;
         let world = of(at);
         if let Some(ring) = world.ring_at(at) {
+            // The last ring takes no guest, and the page says so instead of a stone.
             let with_guest = self.tied_to(player.key).is_some();
             let doors: Vec<String> = ring
                 .doors
                 .iter()
                 .filter(|door| leads(door, self.practice) && (!door.shortcut || opens(player, door)))
-                // The last ring takes no guest, so nobody with one is asked to choose it.
-                .filter(|door| !with_guest || !named(door.to).map_or(false, ends_it))
                 .map(|door| {
                     let mut out = Out::new();
                     out.str("to", door.to);
@@ -683,6 +690,7 @@ impl Game {
                     out.str("name", if open { named(door.to).map_or("", |world| world.name) } else { "?" });
                     out.bool("open", open);
                     out.num("here", self.how_many_on(door.to));
+                    out.flag("alone", with_guest && open && named(door.to).map_or(false, ends_it));
                     out.flag("kit", open && self.leaving(player.key, door.to).is_some());
                     out.finish()
                 })

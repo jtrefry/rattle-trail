@@ -23,7 +23,7 @@ export function setupDoors({send,expect,pack,look}: Tools) {
   let now: You | null=null;
   /** The way through to a world, if it is open from here, and what its button says. */
   function way(to: string) {
-    const door=now?.role==="hiker" ? now.ring?.find(one=>one.to===to && one.open) : undefined;
+    const door=now?.role==="hiker" ? now.ring?.find(one=>one.to===to && one.open && !one.alone) : undefined;
     return door ? {words:(door.kit ? "Pack for " : "Step through to ")+within(door.name),go() { expect(to); if (door.kit) pack(to); else send({type:"ring",to}); }} : null;
   }
 
@@ -40,7 +40,8 @@ export function setupDoors({send,expect,pack,look}: Tools) {
   const say=(text: string)=>Object.assign(document.createElement("p"),{textContent:text});
   const untie=()=>button("Untie","","","untie",()=>send({type:"tie",whom:""}));
 
-  function stones(doors: NonNullable<You["ring"]>,friend: string) {
+  function stones(all: NonNullable<You["ring"]>,friend: string) {
+    const doors=all.filter(door=>!door.alone), alone=all.find(door=>door.alone);
     // With many ways to go, the words that they share stand above them once.
     const many=doors.length>3;
     const row=doors.map(({to,name,open,here,kit},i)=>{
@@ -55,7 +56,7 @@ export function setupDoors({send,expect,pack,look}: Tools) {
       return stone;
     });
     const above=friend ? "Step through with "+friend+" to" : many ? "Step through to" : "";
-    return above ? [say(above),...row] : row;
+    return [...(above ? [say(above)] : []),...row,...(alone ? [say(alone.name+" takes one at a time. Untie to go there")] : [])];
   }
 
   /** Tying on to a guide, or being one, and the stones. */

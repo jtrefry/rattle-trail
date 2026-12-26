@@ -238,6 +238,7 @@ impl Game {
     pub fn load_paused(&mut self) {
         self.opened_at = self.now;
         self.paused = self.store.list("paused");
+        self.load_ropes();
         let now = self.now;
         self.paused.retain(|row| now - row.trip.since < WAITS_MS);
     }
@@ -260,6 +261,7 @@ impl Game {
             rows.push(row);
         }
         self.store.put_list("paused", &rows);
+        self.save_ropes();
     }
 
     /// What this account had when the server stopped, in the form they are now

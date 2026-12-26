@@ -893,6 +893,8 @@ struct Door {
     here: f64,
     /// There is no air there, so the Outfitter packs for it first.
     kit: Option<bool>,
+    /// It takes one at a time, and somebody is on the rope.
+    alone: Option<bool>,
 }
 
 #[derive(Schema)]

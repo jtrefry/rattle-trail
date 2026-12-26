@@ -104,6 +104,11 @@ impl Player {
         }
     }
 
+    /// Whether they pressed the button to leave.
+    pub fn said_goodbye(&self) -> bool {
+        self.contact.over
+    }
+
     /// Whether they are now what they were then: a hiker, or that same snake.
     pub fn is_form(&self, row: &Paused) -> bool {
         let who = self.snake.as_ref().map(|snake| &snake.id);

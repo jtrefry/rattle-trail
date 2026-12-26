@@ -59,7 +59,7 @@ import { valleyStories } from "./worlds/valley/index.ts";
 import { createForest, groundHeight, inTheDark, nearestTrunk } from "./forest.ts";
 import type { Marked } from "./worlds/valley/sights.ts";
 import { valleySights } from "./worlds/valley/sights.ts";
-import { shadowGap } from "./shadow.ts";
+import { makeUnder, shadowGap } from "./shadow.ts";
 import { sightAt } from "./sights.ts";
 import type { Sight } from "./sights.ts";
 import type { GLTF } from "three/addons/loaders/GLTFLoader.js";
@@ -262,6 +262,7 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(wha
   /** How much the ground climbs over a meter. The edge of a porch or of a shelf is no slope. */
   const climbs = (low: number, high: number) => Math.abs(high-low) > .5 ? 0 : high-low;
   scene.add(shadow);
+  const under = makeUnder(scene);
   const torch = torchModel();
   const flame = new THREE.Color(0xffb454), fire = new THREE.PointLight(flame,0,14,1.6);
   scene.add(torch,fire);
@@ -552,6 +553,7 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(wha
     bodies.packs.begin(you.there,camera);
     if (state) {
       syncActors(scene, actors, avatars, clips, state, dt, frame, shadow, gear,camera,bodies,far.seat,far.cast);
+      under((state.view.snakes || []).filter(one=>!one.carriedBy && !one.up && !one.flight && !one.along && !one.jumping).flatMap(({id})=>actors.get(id)?.animal ?? []),camera.position);
       prey(state.view.food ?? [],state.you,{time:frame,dt,still:reduceMotion});
     }
     if (you) {
@@ -825,6 +827,7 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(wha
     pick,
     /** What never changes in the far world on the page. */
     realm: far.realm,
+    seen: far.seen,
     /** Get ready to draw the world this player is in. */
     enter: far.enter,
     /** Write the last kits on the Outfitter's board. */

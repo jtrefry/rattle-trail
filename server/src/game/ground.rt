@@ -4,7 +4,7 @@
 //! Moving over ground, in any world: who is in the way of what, what is
 //! water, and what is trail. Each world says what stands in it.
 
-use super::util::{pt, Pt};
+use super::util::{dist, pt, Pt};
 use super::worlds::{self, near_line, valley, Walls};
 
 const HIKER_RADIUS: f64 = 0.38;
@@ -82,6 +82,29 @@ pub fn blocked_with(at: Pt, role: Role, jump: bool, climb: bool) -> bool {
         Walls::Mine(mine) => mine.survey().blocked(at.x, at.z, radius),
         Walls::Open(site) => site.land().blocked(at, radius),
     }
+}
+
+/// Two hikers stand at least this far apart, in meters.
+pub const ABREAST: f64 = 0.8;
+
+/// A step that would end inside `other` goes round them instead, on the side
+/// that it leans to, or else to the right. Whoever walks right up to somebody
+/// stops in front of them.
+pub fn go_round(from: Pt, to: Pt, end: Pt, other: Pt) -> Pt {
+    let (step, away, then) = (dist(from, end), dist(from, other), dist(end, other));
+    if then >= ABREAST || step < 0.0001 || away < 0.05 || then > away {
+        return end;
+    }
+    let out = pt((from.x - other.x) / away, (from.z - other.z) / away);
+    let far = ABREAST.min(away + step);
+    if dist(to, other) < ABREAST {
+        return pt(other.x + out.x * far, other.z + out.z * far);
+    }
+    let lean = (out.x * (end.z - from.z) - out.z * (end.x - from.x)) / step;
+    let side = if lean > 0.02 { step } else { -step };
+    let way = pt(out.x * far - out.z * side, out.z * far + out.x * side);
+    let long = way.x.hypot(way.z).max(0.05);
+    pt(other.x + way.x / long * far, other.z + way.z / long * far)
 }
 
 /// How deep the water here is, if there is any.
