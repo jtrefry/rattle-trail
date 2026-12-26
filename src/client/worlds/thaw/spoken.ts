@@ -19,14 +19,16 @@ export function spoken(lines: readonly string[],{high=.24,frozen=false}={}) {
     else put(rest,new THREE.ConeGeometry(.2*high,.55*high,3).rotateX(Math.PI).scale(1,1,.1),stuff,-.12*wide,-.72*high,-.006);
     if (frozen) for (let k=0;k<7;k++) put(rest,new THREE.SphereGeometry(.13*high,8,6),stuff,wide*(k/6-.5)*.98,high*(.5+.05*(k%2)),0).scale.set(1.5,.7,.8);
     one.add(weld(rest));
-    one.visible=false;
     object.add(one);
     return one;
   });
+  /** Each part is hidden by itself, so that nobody takes a board that is not up for a part of the animal: its drawing in the journal is measured. */
+  const show=(which: number)=>boards.forEach((one,i)=>one.traverse(part=>{ part.visible=i===which; }));
+  show(-1);
   return {object,
     /** Show one of them, turned to the camera, this many seconds after it was said. */
     say(which: number,age: number,camera: THREE.Camera) {
-      boards.forEach((one,i)=>{ one.visible=i===which; });
+      show(which);
       const one=boards[which];
       if (!one) return;
       one.scale.setScalar(.3+.7*rise(0,.18,age));
@@ -34,5 +36,5 @@ export function spoken(lines: readonly string[],{high=.24,frozen=false}={}) {
       object.parent?.getWorldQuaternion(parent);
       object.quaternion.copy(parent.invert()).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),Math.atan2(camera.position.x-from.x,camera.position.z-from.z)));
     },
-    hush() { for (const one of boards) one.visible=false; }};
+    hush() { show(-1); }};
 }
