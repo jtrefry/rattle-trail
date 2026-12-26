@@ -46,8 +46,7 @@ function words(omen: Omen,you: You,yaw: number): string {
     case "stag": {
       if (got>=need) return "It gave you a gift. Walk on with it, if you like";
       const far=away(omen.x,omen.z), so=got ? " · "+got+"/"+need+" s" : "";
-      if (held) return "It took fright. Go slowly, and it waits for you"+so;
-      return to(omen.x,omen.z)+(far>BESIDE ? " · Go up to it slowly, and it waits" : got ? " · Walk with it" : " · Walk with it. It likes company")+so;
+      return to(omen.x,omen.z)+(held ? " · It took fright. Go slowly, and it waits" : far>BESIDE ? " · Go up to it slowly, and it waits" : got ? " · Walk with it" : " · Walk with it. It likes company")+so;
     }
     case "thunder": return place()+" · Scales "+got+"/"+need;
     case "rush": return place()+" · "+(got ? "Gathered "+got : "Gather all you can");

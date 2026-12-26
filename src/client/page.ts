@@ -116,6 +116,7 @@ export interface Ids {
   "gauge-numbers": HTMLSpanElement;
   "omen": HTMLDivElement;
   "omen-name": HTMLElement;
+  "omen-way": HTMLSpanElement;
   "omen-note": HTMLSpanElement;
   "moment": HTMLDivElement;
   "tip": HTMLDivElement;

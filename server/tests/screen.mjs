@@ -270,6 +270,8 @@ try {
   await page.click("start");
   await page.shown("play");
   await until("a view",()=>page.run("Boolean(window.view)"));
+  // On a first walk most of the screen is not there yet. This is about somebody who has all of it.
+  await page.run(`document.getElementById("menu-all").click()`);
   // A card is gone again soon, and a busy machine may not look in time.
   await page.run(`void new MutationObserver(all=>{ window.gained+=all.reduce((sum,one)=>sum+one.addedNodes.length,0); }).observe(document.getElementById("toasts"),{childList:true})`);
   assert.ok(EVENTS.length>=11 && EVENTS.every(({name})=>name),"every event has a name");

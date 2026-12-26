@@ -73,11 +73,14 @@ test("what somebody did before their first bank is told in one message",()=>{
 });
 
 test("the line about the stag says how to walk with it",()=>{
-  const stag=(x,more={})=>omenLine({kind:"stag",name:"The Ghost Stag",left:90000,x,z:0,got:0,need:40,held:0,motes:[],tells:[],...more},{x:0,z:0},0).note;
+  const stag=(x,more={})=>{
+    const {way,note}=omenLine({kind:"stag",name:"The Ghost Stag",left:90000,x,z:0,got:0,need:40,held:0,motes:[],tells:[],...more},{x:0,z:0},0);
+    return way+note;
+  };
   assert.match(stag(30),/30 m · Go up to it slowly, and it waits$/);
   assert.match(stag(5),/5 m · Walk with it. It likes company$/);
   assert.match(stag(5,{got:12}),/5 m · Walk with it · 12\/40 s$/);
-  assert.equal(stag(12,{got:12,held:1}),"It took fright. Go slowly, and it waits for you · 12/40 s");
+  assert.match(stag(12,{got:12,held:1}),/12 m · It took fright\. Go slowly, and it waits · 12\/40 s$/);
   assert.match(stag(5,{got:40}),/gave you a gift/);
 });
 
