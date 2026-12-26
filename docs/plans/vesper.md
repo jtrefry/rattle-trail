@@ -204,6 +204,11 @@ These were settled while the west was built:
 
 - **When the flare comes.** The white begins when the light is 9% and 80% through its swing. So one wait is seven minutes and the other nearly eighteen: a temper, and not a clock. The first is over just before the light has gone as far east as it goes, so it never covers the end of the story, and whoever climbs the Sunstair for that may have it as well. The second comes when nearly all of the Band is dark, and has the whole sky to itself. `flare(now)` in `vesper/flare.rt` is one number for all of it, and `vesper/flare.ts` has the same one for the page.
 
+These were settled while the secrets were built:
+
+- **The nine old bells.** They stand in the middle of the Hollow, three rows of three on flat stones, with grooves from each to its neighbors, and nothing grows there, so that anybody who walks in sees at once that something is meant. A step runs along the grooves. At the start a step on each slack bell is right, in any order, but the first one makes two others sink, and it does not look right at all. Everybody's feet count. When nobody is there for ten seconds, or nobody does anything for ninety, they are as they were, so nobody finds a stranger's muddle.
+- **How it gives itself away.** The stones have the numbers from one to nine on them in dots, the bells sound the two tones of the keys of a telephone, and whoever stands quite close hears what a telephone says when nobody has called anybody yet. The tune is our own, worked out in `vesper/hold.ts`. Its first time is all of the Hollow. Then comes the chime, and it begins again from the beginning, as it comes out of a receiver, and only then do the words say what it is.
+
 These were settled while Sail Wood was built:
 
 - **Which side is the black wall.** The leaves face the sun, and the wind blows from the cold side to the hot one, so it comes from behind them. It would tear them off, if they had nothing to lean on. So each tree stands on the sunny side of its own leaves, and they lean on it. Walk west, toward the sun, and there is nothing but the backs of leaves: a black wall with its edges on fire. Turn round, and the sun is on the bare poles, silver, with the dark behind them.

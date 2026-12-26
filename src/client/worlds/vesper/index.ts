@@ -12,11 +12,13 @@ import { lump, matte, put, venomCup } from "../props.ts";
 import { AIR, HEAVEN } from "../haze.ts";
 import { clouds, pool, ranges, SHEER } from "../vista.ts";
 import { breathBell, hour, wildBell } from "./bells.ts";
+import { rolls } from "./clearings.ts";
 import { drift } from "./drift.ts";
 import { finds } from "./finds.ts";
 import { blankStone, cover, ice, iceTree, kite, redRock, stone } from "./land.ts";
 import { faceOf, light, lightHigh, starry, sunny, sunWay } from "./light.ts";
 import { embers, pacer, shadeling } from "./life.ts";
+import { footStone, nine } from "./nine.ts";
 import { beside, makeSpace, pose, sailTree } from "./sails.ts";
 import { dent, FINE, polish, seated, seats } from "./seats.ts";
 
@@ -40,7 +42,7 @@ function height(x: number,z: number) {
   const away=Math.hypot(x-STAIR.x,z-STAIR.z), water=wet(x,z);
   // The steps of the Sunstair, too even to be natural.
   const stair=Math.max(0,STEPS-Math.floor(away/STEP_WIDE));
-  const calm=rise(5,16,Math.hypot(east,z))*rise(12,24,away)*(1-rise(30,40,46-Math.hypot(x-ICE.x,z-ICE.z)))*rise(1.1,2,Math.hypot((x-LAKE.x)/31,(z-LAKE.z)/11.5));
+  const calm=rolls(x,z)*rise(5,16,Math.hypot(east,z))*rise(12,24,away)*(1-rise(30,40,46-Math.hypot(x-ICE.x,z-ICE.z)))*rise(1.1,2,Math.hypot((x-LAKE.x)/31,(z-LAKE.z)/11.5));
   return (dunes+roll)*calm*(1-water)-.6*water+stair*.85-.2*glassy(x,z)+dent(x,z);
 }
 
@@ -150,6 +152,7 @@ export const vesper: Painter={
       return one;
     },
     cup:venomCup,
+    "old-bell":footStone,
   },
   cover:cover(X,wet,glassy,wood),
   source:breathBell,
@@ -238,9 +241,10 @@ function build(stage: Stage) {
   const second=deckchair(1);
   second.position.set(X+6,height(X+6,3.4),3.4);
   group.add(second);
-  const marks=chalk(stage,"chalk");
+  const marks=chalk(stage,"chalk"), bells=nine(stage);
   return (now: Now)=>{
     marks(now);
+    bells(now);
     hour.value=now.there.phase;
     const meters=sunny(now,X);
     // It is 12 meters from edge to middle and 140 away: about as wide as five of ours. It looks back at the middle, wherever the sky is.

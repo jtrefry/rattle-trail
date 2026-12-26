@@ -210,6 +210,7 @@ mod tests {
                 match when {
                     When::High(least) => game.player_mut(1).unwrap().b.lift = Lift::Held(*least),
                     When::Whistled => game.player_mut(1).unwrap().tune = Tune::whistled(),
+                    When::Here(_) => crate::game::worlds::vesper::lets(game, moment.id),
                     _ => {}
                 }
             }

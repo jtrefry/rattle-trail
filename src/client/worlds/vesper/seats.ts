@@ -10,6 +10,7 @@ import { stony } from "../clad.ts";
 import { noise, phone, rise, speck } from "../painter.ts";
 import type { Fine } from "../ground.ts";
 import { put, rock } from "../props.ts";
+import { cleared } from "./clearings.ts";
 import { fallen, faded } from "./litter.ts";
 
 /** The middle of them, as the server has it, how many there are, and how far apart. */
@@ -51,8 +52,9 @@ export function polish(x: number,z: number,color: THREE.Color) {
   color.multiplyScalar(1-.2*seated(x,z));
   if (out<1.7) color.multiplyScalar(1+worn*(.42*rise(.6,1,out)*(1-rise(1,1.65,out))-.68*(1-rise(.3,.92,out))));
 }
-/** From 0 outside the rows to 1 among them, where little grows. */
-export function seated(x: number,z: number) {
+/** From 0 outside the rows to 1 among them, where little grows. The same in every other place that feet have cleared. */
+export const seated=(x: number,z: number)=>Math.max(sat(x,z),cleared(x,z));
+function sat(x: number,z: number) {
   const dx=(x-MIDDLE.x)/(ROWS*DEEP/2), dz=(z-MIDDLE.z)/(WIDE*ASIDE/2), out=(dx**4+dz**4)**.25;
   return out>1.7 ? 0 : 1-rise(.72,1.25,out+.42*noise(x*.55,z*.55)+.16*noise(x*1.9,z*1.9));
 }

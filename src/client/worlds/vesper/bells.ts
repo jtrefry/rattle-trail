@@ -17,12 +17,14 @@ import { EMBER, PLANTS } from "./land.ts";
 
 /** What time it is on Vesper, from 0 to 1, for all the bells that nobody has drunk from. */
 export const hour={value:0};
+/** From 0 to 1, how much of a tune the Hollow plays just now. All that grow by themselves take part in it. */
+export const song={value:0};
 /** The middle of the world, and how far from it the edge of the day goes. */
 const MIDDLE=6000, REACH=240;
 
 /** The skin, one meter across, with its foot at 0. `RIBS` is how many seams it has, and how many folds when it is slack. */
 const RIBS=9;
-function skin(around: number,up: number) {
+export function skin(around: number,up: number) {
   const profile=Array.from({length:up+1},(_,i)=>{
     const v=i/up, turn=Math.PI*(.03+.97*v);
     // Round below, and drawn up to a small mouth.
@@ -32,14 +34,14 @@ function skin(around: number,up: number) {
 }
 
 /** `own` is how full this one is, from 0 to 1. Without it, a bell goes by the light: it is full just after the edge of the day has passed, and slack a long time later. */
-function glassy(own?: { value: number }) {
+export function glassy(own?: { value: number }) {
   const look=new THREE.MeshStandardMaterial({color:0x8fd8cc,roughness:.16,transparent:true,depthWrite:false,side:THREE.DoubleSide,premultipliedAlpha:true});
   look.forceSinglePass=true;
   // Its shape is worked out from where its own middle is.
   look.userData.alone=true;
   return rework(look,"bell"+(own ? "-own" : ""),shader=>{
-    Object.assign(shader.uniforms,WIND,{hour},own ? {own} : {});
-    shader.vertexShader=`uniform float ${own ? "own" : "hour"};varying float full,size;varying vec3 core;varying vec2 seam;${WINDY}
+    Object.assign(shader.uniforms,WIND,own ? {own} : {hour,song});
+    shader.vertexShader=`uniform float ${own ? "own" : "hour,song"};varying float full,size;varying vec3 core;varying vec2 seam;${WINDY}
       vec3 folded(vec3 p,float air,float mood){
         float turn=atan(p.x,p.z),up=clamp(p.y/.95,0.,1.),slack=1.-air;
         // Slack, it is a bag with nothing in it: narrow at the top, deep folds, and it leans on itself.
@@ -59,7 +61,8 @@ function glassy(own?: { value: number }) {
         float mood=fract(root.x*.317+root.z*.713);
         ${own ? "full=own;" : `
         float first=asin(clamp((root.x-${MIDDLE}.)/${REACH}.,-1.,1.))/6.2832,since=min(fract(hour-first),fract(hour-.5+first));
-        full=smoothstep(0.,.006,since)*(1.-.92*smoothstep(.05,.36+.1*mood,since));`}
+        full=smoothstep(0.,.006,since)*(1.-.92*smoothstep(.05,.36+.1*mood,since));
+        full=max(full,song*step(length(root.xz-vec2(${MIDDLE+70}.,-110.)),34.));`}
         full*=1.+.03*sin(breeze*1.6+mood*20.);
         vec3 shape=folded(position,full,mood),side=folded(position+vec3(normal.z,0.,-normal.x)*.03,full,mood),over=folded(position+cross(normal,vec3(normal.z,0.,-normal.x))*.03,full,mood);
         vec2 nods=push(root.xz)*.05*shape.y;
@@ -92,7 +95,7 @@ function glassy(own?: { value: number }) {
   });
 }
 
-const ferns=()=>clad("vesper-plants-cut","bell",map=>letThrough(cutOut(new THREE.MeshLambertMaterial({map,...EDGES})),EMBER));
+export const ferns=()=>clad("vesper-plants-cut","bell",map=>letThrough(cutOut(new THREE.MeshLambertMaterial({map,...EDGES})),EMBER));
 /** One plant: dark fronds, a short stalk, and the bell on it. */
 function bell(radius: number,seed: number,material: THREE.Material,fine: boolean) {
   const one=new THREE.Group(), high=radius*.62, at=PLANTS.fern, tall=radius*1.1;
@@ -106,7 +109,7 @@ function bell(radius: number,seed: number,material: THREE.Material,fine: boolean
   glass.name="glass";
   return one;
 }
-function tinted(shape: THREE.BufferGeometry,color: number) {
+export function tinted(shape: THREE.BufferGeometry,color: number) {
   const shades=new Float32Array(3*shape.attributes.position!.count), tint=new THREE.Color(color);
   for (let i=0;i<shades.length;i+=3) shades.set([tint.r,tint.g,tint.b],i);
   return shape.setAttribute("color",new THREE.BufferAttribute(shades,3));

@@ -122,7 +122,7 @@ static MINES: [Other; 33] = [
     ("star-grotto", "The star grotto", "The stars are crystals. There are more of them than you would think, and nobody has named one."),
 ];
 
-static VESPER: [Other; 25] = [
+static VESPER: [Other; 26] = [
     ("lake", "A lake, half frozen", "Half of it is always thawing, and the other half is always freezing. Neither has ever won."),
     ("red-rock", "Red rock", "One side has never been cool. The other has never been told."),
     ("ice", "Old ice", "It has been here since the last sunrise. There has not been one."),
@@ -148,6 +148,7 @@ static VESPER: [Other; 25] = [
     ("singer", "The ice", "You thought that you heard something."),
     ("giant", "A very large snake", "You will want to have seen it from here first."),
     ("shadeling", "A shadow", "It moved. You are nearly sure."),
+    ("old-bell", "Nine old bells", "Three rows of three, each on a stone of its own with its number on it. When one breathes in, the ones beside it breathe out."),
 ];
 
 static PLUME: [Other; 25] = [

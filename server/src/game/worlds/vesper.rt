@@ -9,15 +9,17 @@
 //! the Pacers all follow from that, so start there.
 
 pub mod flare;
+pub mod nine;
 pub mod pages;
 
-use super::{near_line, Air, Area, Creature, Den, Door, Far, Mulberry, Place, Ring, Site, Walls, World};
+use super::{near_line, Air, Area, Creature, Den, Door, Far, Mark, Mulberry, Place, Ring, Site, Walls, World};
 use crate::game::goods::{find, Place as Where, Set};
 use crate::game::land::{scatter, thing, Scatter, Thing};
 use crate::game::lasting::{sort, Sort, Spots};
-use crate::game::moments::{moment, At, Gives, Kind, Moment, When};
+use crate::game::moments::{moment, step, tells, At, Gives, Kind, Moment, When};
 use crate::game::outdoors::{Ledge, Outdoors};
 use crate::game::rides::{in_the_way, roads, Gift, Ride};
+use crate::game::state::{Game, Key};
 use crate::game::util::{dist, pt, Pt};
 use std::f64::consts::{PI, TAU};
 
@@ -225,7 +227,7 @@ static LEDGES: [Ledge; 1] = [Ledge {
     high: 7.0,
 }];
 
-static MOMENTS: [Moment; 24] = [
+static MOMENTS: [Moment; 25] = [
     // What somebody left on the ledge. Only a rope gets there.
     Moment {
         act: "Unfold it",
@@ -327,6 +329,17 @@ static MOMENTS: [Moment; 24] = [
         says: "A nest, very cozy, made of forty-one mittens. One of them is yours. You do not remember losing it. Somebody hums at you, the way you would hum at a person who had not knocked.",
         wobble: "we were going to give it back",
         ..moment("mittens", Kind::Secret, at(366.0, -52.0))
+    },
+    Moment {
+        // `nine.rt` feels the steps, and lets this happen when all are full.
+        range: 14.0,
+        when: &[When::Here("nine")],
+        says: "The Hollow plays a tune, and you will hum it for days. It is gentle, and a little hopeful, and nobody in it is in a hurry. Then there is a small chime, and it begins again from the beginning. It is hold music. Somebody has put the whole evening on hold.",
+        wobble: "we are ninth in line. we have been ninth for some time",
+        hint: "In the middle of Bell Hollow nine old bells stand in rows. If you step on one, its neighbors take it personally.",
+        scene: 38.0,
+        steps: &[step("hush", 0.0), step("plays", 1.6), step("chime", 22.6), step("again", 24.4), tells("told", 25.4)],
+        ..moment("nine-bells", Kind::Secret, HOLLOW)
     },
     Moment {
         act: "Look along the tracks",
@@ -448,12 +461,14 @@ pub fn things() -> Vec<Thing> {
         Thing { size: 2.2, ..thing("sail-tree", at(-66.0, -29.0), 1.0) },
         Thing { size: 3.0, ..thing("sail-tree", at(-79.0, -5.0), 1.3) },
     ];
+    out.extend(nine::places().map(|at| thing("old-bell", at, 0.0)));
     let (keep, roads) = (keep(), roads(Site::Vesper, &WORLD));
     out.extend(wall(&keep).into_iter().filter(|thing| !in_the_way(&roads, thing)));
     let mut grow = |seed: u32, kind: &'static str, count: u32, over: Area, wide: f64, sizes: (f64, f64)| {
         let grown = scatter(&Scatter { seed, kind, count, over, wide, sizes }, &TRAILS, &keep, 4.0);
         for thing in grown {
-            if !in_the_way(&roads, &thing) && out.iter().all(|other| !same_light(other, &thing)) {
+            // Round the nine old bells the ground is bare, so that anybody can see the rows.
+            if dist(thing.at, HOLLOW) > 5.6 && !in_the_way(&roads, &thing) && out.iter().all(|other| !same_light(other, &thing)) {
                 out.push(thing);
             }
         }
@@ -523,6 +538,36 @@ fn keep() -> Vec<Pt> {
     out
 }
 
+/// What players have done here. Each of its files says what it keeps.
+#[derive(Default)]
+pub struct Kept {
+    pub nine: nine::Kept,
+}
+
+pub fn tend(game: &mut Game) -> bool {
+    nine::tend(game)
+}
+
+pub fn marks(game: &Game, key: Key) -> Vec<Mark> {
+    nine::marks(game, key)
+}
+
+/// What the moments of this world ask for that only its own files know.
+pub fn holds(game: &Game, what: &str) -> bool {
+    match what {
+        "nine" => nine::just_full(game),
+        _ => false,
+    }
+}
+
+/// For the tests of other files: do whatever a moment waits for, now.
+#[cfg(test)]
+pub fn lets(game: &mut Game, id: &str) {
+    if id == "nine-bells" {
+        nine::play(game);
+    }
+}
+
 /// Hot on one side and cold on the other. With no time given, as far as
 /// either ever comes.
 pub fn air(at: Pt, now: Option<f64>) -> Air {
@@ -577,8 +622,40 @@ pub fn creature(which: usize, now: f64) -> Pt {
 }
 
 #[cfg(test)]
-mod tests {
+pub mod tests {
     use super::*;
+    use crate::game::store::Store;
+    use crate::game::trail::Known;
+    use crate::game::trip::Trip;
+    use crate::game::util::Rng;
+
+    /// A game with one hiker, who has come here on foot.
+    pub fn visitor(at: Pt) -> Game {
+        let now = 1.8e12;
+        let mut game = Game::new(true, now, Rng::replay(3), Store::memory());
+        game.legends = true;
+        game.rings_open = true;
+        game.join(1, "aa", &json::from_str("{\"role\":\"hiker\",\"start\":1}").unwrap(), Known::default());
+        let player = game.player_mut(1).unwrap();
+        player.trip = Some(Trip::new(0.0, now));
+        player.b.at = at;
+        pass(&mut game, 6.0);
+        game
+    }
+
+    /// Let time pass, on the beat of the server. A test that asks more often
+    /// than the server does cannot see that a step was missed.
+    pub fn pass(game: &mut Game, seconds: f64) {
+        for tenth in 1..=(seconds * 10.0) as u32 {
+            game.now += 100.0;
+            if tenth % 50 == 0 {
+                game.tick();
+            }
+            if game.clock {
+                game.fast_tick();
+            }
+        }
+    }
 
     #[test]
     fn a_bell_fills_when_the_line_passes_or_after_a_flare() {

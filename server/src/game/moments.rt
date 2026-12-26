@@ -198,6 +198,8 @@ pub enum When {
     High(f64),
     /// Somebody here has whistled back all that the vines gave them.
     Whistled,
+    /// Something that only the world's own file knows. See `Site::holds`.
+    Here(&'static str),
     /// They have done this at least so many times, on any run: a name that
     /// `Game::deed` counts.
     Did(&'static str, f64),
@@ -455,6 +457,7 @@ impl Game {
             When::Breathed => self.nearest_source(player, world).map_or(false, |(_, used)| used > 0.0 && self.now - used < BREATH_MS),
             When::High(least) => player.b.up(self.now) >= least,
             When::Whistled => self.players.iter().any(|other| other.tune.whole(self.now) && dist(other.b.at, spot) < moment.range),
+            When::Here(what) => world.site().map_or(false, |site| site.holds(self, what)),
             When::Did(deed, count) => player.run.tally.get(deed).copied().unwrap_or(0.0) >= count,
         }
     }
@@ -1152,6 +1155,9 @@ mod tests {
                     if name == "umbra/door" {
                         let now = game.now;
                         crate::game::worlds::umbra::organ::play(&mut game.kept.umbra.organ, now);
+                    }
+                    if moment.when.iter().any(|when| matches!(when, When::Here(_))) {
+                        crate::game::worlds::vesper::lets(&mut game, moment.id);
                     }
                     let which = day as usize;
                     let stay = |game: &mut Game| {

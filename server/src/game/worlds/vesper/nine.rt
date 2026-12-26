@@ -1,0 +1,256 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+//! The nine old bells in the middle of Bell Hollow, three rows of three.
+//! Whoever steps on one makes it swell if it was slack, and sink if it was
+//! full, and does the same to its neighbors in the row and in the line. When
+//! all nine are full, the Hollow plays its tune.
+//!
+//! Everybody's feet count. What was begun is forgotten when nobody is there to
+//! go on with it, so nobody is ever left with somebody else's muddle.
+
+use super::{turns, HOLLOW, WORLD};
+use crate::game::state::{Game, Key, Player};
+use crate::game::util::{dist, pt, Pt};
+use crate::game::worlds::Mark;
+
+pub const COUNT: usize = 9;
+/// From one to the next, in meters. There is room to walk between them.
+const APART: f64 = 2.6;
+/// This near to its middle, somebody stands on it.
+const TOUCHES: f64 = 0.8;
+/// Whoever is this near may step on one before the next slow beat of the
+/// server, so it listens closely.
+const LISTENS: f64 = 60.0;
+/// They calm down when nobody is this near for so long, or when whoever is
+/// does nothing for much longer.
+const NEAR: f64 = 8.0;
+const ALONE_MS: f64 = 10_000.0;
+const FORGETS_MS: f64 = 90_000.0;
+/// They stay full for as long as the tune goes on.
+const PLAYS_MS: f64 = 38_000.0;
+/// For how long the page is told that one was stepped on.
+const RINGS_MS: f64 = 1400.0;
+
+/// How they stand when nobody has touched them: the corners are slack, or the
+/// sides, or a line from corner to corner. In each of them, a step on every
+/// slack one is right, in any order. It does not look so after the first.
+const STARTS: [[bool; COUNT]; 3] = [
+    [false, true, false, true, true, true, false, true, false],
+    [true, false, true, false, true, false, true, false, true],
+    [false, true, true, true, false, true, true, true, false],
+];
+
+/// What feet have done to them.
+#[derive(Default)]
+pub struct Kept {
+    /// Which are not as they began.
+    turned: [bool; COUNT],
+    /// Which somebody stands on now. A step counts once, when it comes.
+    under: [bool; COUNT],
+    /// When each was last stepped on.
+    rang: [f64; COUNT],
+    /// When they last calmed down, which says how they began.
+    calm: f64,
+    /// When somebody last stepped on any, and when somebody was last near.
+    last: Option<f64>,
+    near: f64,
+    played: Option<f64>,
+}
+
+pub fn place(which: usize) -> Pt {
+    let (row, column) = ((which / 3) as f64, (which % 3) as f64);
+    pt(HOLLOW.x + APART * (column - 1.0), HOLLOW.z + APART * (row - 1.0))
+}
+
+pub fn places() -> impl Iterator<Item = Pt> {
+    (0..COUNT).map(place)
+}
+
+/// Whether it is this one, or stands right beside it in its row or its line.
+fn feels(one: usize, other: usize) -> bool {
+    dist(place(one), place(other)) < APART * 1.1
+}
+
+impl Kept {
+    fn full(&self, which: usize) -> bool {
+        let start = STARTS.get(turns(self.calm).max(0.0) as usize % STARTS.len());
+        let began = start.and_then(|start| start.get(which)).copied().unwrap_or(false);
+        began != self.turned.get(which).copied().unwrap_or(false)
+    }
+
+    fn all_full(&self) -> bool {
+        (0..COUNT).all(|which| self.full(which))
+    }
+
+    /// Seconds since all of them were full. None once the tune is over.
+    fn playing(&self, now: f64) -> Option<f64> {
+        self.played.filter(|when| now - when < PLAYS_MS).map(|when| (now - when) / 1000.0)
+    }
+
+    fn calm_down(&mut self, now: f64) {
+        self.turned = [false; COUNT];
+        self.last = None;
+        self.played = None;
+        self.calm = now;
+    }
+
+    /// Somebody steps on one. While they play, it only rings.
+    fn step_on(&mut self, which: usize, now: f64) {
+        if let Some(rang) = self.rang.get_mut(which) {
+            *rang = now;
+        }
+        if self.played.is_some() {
+            return;
+        }
+        self.last = Some(now);
+        for (other, turned) in self.turned.iter_mut().enumerate() {
+            *turned = *turned != feels(which, other);
+        }
+        if self.all_full() {
+            self.played = Some(now);
+        }
+    }
+}
+
+fn treads(player: &Player, now: f64) -> bool {
+    player.about() && player.along.is_none() && player.b.up(now).abs() < 0.3
+}
+
+/// Feel for feet. True while somebody is near enough to step on one.
+pub fn tend(game: &mut Game) -> bool {
+    let now = game.now;
+    let nearest = game.players.iter().filter(|player| player.about()).map(|player| dist(player.b.at, HOLLOW)).fold(f64::INFINITY, f64::min);
+    let kept = &mut game.kept.vesper.nine;
+    if nearest < NEAR {
+        kept.near = now;
+    }
+    let over = kept.played.map_or(false, |when| now - when >= PLAYS_MS);
+    let left = kept.last.map_or(false, |last| now - last > FORGETS_MS || now - kept.near > ALONE_MS);
+    let mut changed = over || (left && kept.played.is_none());
+    if changed {
+        kept.calm_down(now);
+    }
+    let mut solved = None;
+    for (which, at) in places().enumerate() {
+        let on = game.players.iter().find(|player| treads(player, now) && dist(player.b.at, at) < TOUCHES).map(|player| player.key);
+        let kept = &mut game.kept.vesper.nine;
+        let Some(under) = kept.under.get_mut(which) else { continue };
+        let comes = on.is_some() && !*under;
+        *under = on.is_some();
+        if comes {
+            kept.step_on(which, now);
+            changed = true;
+            if kept.played == Some(now) {
+                solved = on;
+            }
+        }
+    }
+    if changed {
+        game.mark_stale();
+    }
+    if let Some(key) = solved {
+        game.befall(key, &WORLD, "nine-bells", HOLLOW);
+    }
+    nearest < LISTENS
+}
+
+/// All nine have just become full.
+pub fn just_full(game: &Game) -> bool {
+    game.kept.vesper.nine.playing(game.now).map_or(false, |since| since < 1.0)
+}
+
+/// Which are full, as bits in one number, and those that ring now. The value of
+/// the first is how many seconds they have played for, or below zero.
+pub fn marks(game: &Game, key: Key) -> Vec<Mark> {
+    let (now, kept) = (game.now, &game.kept.vesper.nine);
+    if game.player(key).map_or(true, |player| dist(player.b.at, HOLLOW) > 2.0 * LISTENS) {
+        return Vec::new();
+    }
+    let mut bits = 0usize;
+    for which in (0..COUNT).rev() {
+        bits = bits.saturating_mul(2).saturating_add(usize::from(kept.full(which)));
+    }
+    let mut out = vec![Mark { kind: "nine", which: bits, at: HOLLOW, value: kept.playing(now).unwrap_or(-1.0) }];
+    for (which, rang) in kept.rang.iter().enumerate() {
+        if now - rang < RINGS_MS {
+            out.push(Mark { kind: "rung", which, at: place(which), value: (now - rang) / 1000.0 });
+        }
+    }
+    out
+}
+
+/// For the tests of other files: all nine become full, now.
+#[cfg(test)]
+pub fn play(game: &mut Game) {
+    game.kept.vesper.nine.played = Some(game.now);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::game::worlds::vesper::tests::{pass, visitor};
+
+    /// Step on these, one after the other, and off again in between.
+    fn walks(game: &mut Game, order: &[usize]) {
+        for which in order {
+            for at in [place(*which), pt(HOLLOW.x + 1.3, HOLLOW.z + 6.0)] {
+                game.player_mut(1).unwrap().b.at = at;
+                pass(game, 0.4);
+            }
+        }
+    }
+    fn plays(game: &Game) -> bool {
+        game.scenes.iter().any(|scene| scene.moment.id == "nine-bells")
+    }
+
+    #[test]
+    fn a_step_on_each_slack_one_is_right_in_any_order() {
+        for start in 0..STARTS.len() {
+            for backward in [false, true] {
+                let mut game = visitor(pt(HOLLOW.x, HOLLOW.z + 7.0));
+                game.kept.vesper.nine.calm = 25.0 * 60_000.0 * (start as f64 + 0.5);
+                let mut slack: Vec<usize> = (0..COUNT).filter(|which| !game.kept.vesper.nine.full(*which)).collect();
+                if backward {
+                    slack.reverse();
+                }
+                for which in &slack {
+                    assert!(!plays(&game));
+                    walks(&mut game, &[*which]);
+                }
+                assert!(plays(&game), "{start}: {slack:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_step_changes_a_bell_and_its_neighbors_and_no_other() {
+        let mut game = visitor(pt(HOLLOW.x, HOLLOW.z + 7.0));
+        let was: Vec<bool> = (0..COUNT).map(|which| game.kept.vesper.nine.full(which)).collect();
+        walks(&mut game, &[1]);
+        let changed: Vec<usize> = (0..COUNT).filter(|which| game.kept.vesper.nine.full(*which) != was[*which]).collect();
+        assert_eq!(changed, [0, 1, 2, 4]);
+        // Whoever stays on it does no more to it.
+        game.player_mut(1).unwrap().b.at = place(1);
+        pass(&mut game, 5.0);
+        assert_eq!((0..COUNT).map(|which| game.kept.vesper.nine.full(which)).collect::<Vec<bool>>(), was);
+    }
+
+    #[test]
+    fn they_calm_down_when_nobody_goes_on() {
+        for (stays, seconds) in [(true, 96.0), (false, 16.0)] {
+            let mut game = visitor(pt(HOLLOW.x, HOLLOW.z + 7.0));
+            walks(&mut game, &[0, 1, 4]);
+            assert!(game.kept.vesper.nine.last.is_some());
+            if !stays {
+                game.player_mut(1).unwrap().b.at = pt(HOLLOW.x, HOLLOW.z + 20.0);
+            }
+            for _ in 0..(seconds / 4.0) as u32 {
+                pass(&mut game, 4.0);
+                let now = game.now;
+                game.player_mut(1).unwrap().seen_at = now;
+            }
+            assert!(game.kept.vesper.nine.last.is_none(), "stays: {stays}");
+        }
+    }
+}
