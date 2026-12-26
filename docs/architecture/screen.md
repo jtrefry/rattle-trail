@@ -108,7 +108,7 @@ Somebody new who is too far away to meet is "Something new", and the line says t
 2. If the thing itself changes, give it another name for that time. `called` in a painter says what a thing is called now and how much of it there is, and what cannot be seen has no name. On Thaw a `sleeper` is an `empty-bed` in summer (`thaw/called.ts`), and there are no flowers in winter. A part of a camp may have a `name` of its own.
 3. If the journal's words about somebody who lives there are about a season, give that step a `Phase` or a `Dial` in `when`. In any other season a look gets the plain words from `looks.rt`, also from a player who has met them. The name stays, unless it is a snake that has gone: then the bath is only a bath.
 
-To see whether that is so, look: `node tools/stage/names.mjs http://localhost:8787 thaw /tmp/names` makes sheets with a picture of everything that has a name on Thaw, at four times of its year, over what is said of it.
+To see whether that is so, look: `node tools/stage/names.mjs http://localhost:8787 thaw /tmp/names` makes sheets with a picture of everything that has a name on Thaw, at four times of its year, over what is said of it. `test/called.test.mjs` walks through the same things at one hour of each world: all of them have a name, there is something to see, and what is called blue is blue.
 
 Words that may change are asked for again: at the next look, and every four seconds while the pointer rests there.
 

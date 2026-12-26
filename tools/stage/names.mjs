@@ -40,15 +40,18 @@ export const parade=({camp,creatures,sources},full=true)=>({creatures:creatures.
 /** Each kind of thing that a world shows at this hour, with good air or without, how many there are, and one of them near the camp and one far from it. */
 export async function kindsAt(stage,world,phase,full=true) {
   const realm=await stage.run("(({ground,camp,creatures,sources})=>({ground,camp,creatures,sources}))(stage.realm())"), {ground:[west,east,north,south],camp}=realm, found=new Map(), there=parade(realm,full);
-  await stage.draw(world,{...camp,...hour(world,phase),there},4);
+  // The game goes from one season to the next in two seconds.
+  await stage.draw(world,{...camp,...hour(world,phase),there},120);
   const spots=[];
   for (let x=west+30;x<east;x+=55) for (let z=north+30;z<south;z+=55) spots.push({...hour(world,phase),there,x,z});
   for (const one of await stage.run(`${JSON.stringify(spots)}.flatMap(spot=>stage.sights(${JSON.stringify(world)},spot))`)) {
-    const all=found.get(one.what) ?? found.set(one.what,[]).get(one.what);
-    if (!all.some(other=>Math.hypot(other.x-one.x,other.z-one.z)<.5)) all.push(one);
+    // Two spots may both see it.
+    if (!found.has(one.what)) found.set(one.what,new Map());
+    found.get(one.what).set(one.x.toFixed(1)+" "+one.z.toFixed(1),one);
   }
   const away=one=>Math.hypot(one.x-camp.x,one.z-camp.z);
-  return [...found].sort(([a],[b])=>a<b ? -1 : 1).map(([kind,all])=>{
+  return [...found].sort(([a],[b])=>a<b ? -1 : 1).map(([kind,seen])=>{
+    const all=[...seen.values()];
     all.sort((a,b)=>away(a)-away(b));
     return {kind,there,many:all.length,some:all.length>1 ? [all[Math.min(1,all.length-2)],all[Math.floor(all.length*.7)]] : all};
   });
