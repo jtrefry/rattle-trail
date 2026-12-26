@@ -9,6 +9,7 @@ use super::moments::{Kind, Moment, When};
 use super::state::{Actor, Game, Key, Player, SnakeRef, Stance};
 use super::swoop::home;
 use super::util::dist;
+use super::worlds::hither::LEANS;
 use super::worlds::{of, World};
 
 /// How fast it crawls, in meters a second.
@@ -18,6 +19,10 @@ const THERE: f64 = 0.3;
 /// Something may stand in its way for good. After this long, in milliseconds,
 /// it finds a hole of its own.
 const LOST_MS: f64 = 90_000.0;
+/// How far from the place that it wants to go to a snake is on its way there,
+/// in meters. The nearest den is 36 from it, and anywhere else it is a
+/// snake on a staff like any other.
+const NEARBY: f64 = 60.0;
 
 impl Actor {
     /// One more step toward its den. True once it is there.
@@ -89,9 +94,14 @@ impl Game {
     }
 
     /// A wild snake on its way to its own story keeps still. It knows where it
-    /// is going.
+    /// is going, also if whoever carries it does not: it takes them to where
+    /// they are told what is missing.
     pub fn is_calm(&self, key: Key) -> bool {
-        self.player(key).map_or(false, |player| matches!(player.carry, Some(SnakeRef::Wild(_))) && self.expected(player).is_some())
+        let on_its_way = |player: &Player| {
+            let away = of(player.b.at).site().and_then(|site| site.longs_for()).map(|to| dist(player.b.at, to));
+            self.expected(player).is_some() || away.map_or(false, |away| away > LEANS && away < NEARBY)
+        };
+        self.player(key).map_or(false, |player| matches!(player.carry, Some(SnakeRef::Wild(_))) && on_its_way(player))
     }
 
     /// Say what the snake on this staff does, once each time it is brought to
@@ -110,7 +120,10 @@ impl Game {
 
     /// How a hiker hears that they have lifted a snake.
     pub fn lifted_words(&self, key: Key, world: &World) -> &'static str {
-        if self.is_calm(key) {
+        let somebody = self.player(key).map_or(false, |player| matches!(player.carry, Some(SnakeRef::Player(_))));
+        if somebody && world.far.is_some() {
+            "Snake lifted · This one is somebody. Let it go, and it goes where it likes"
+        } else if self.is_calm(key) {
             "Snake lifted · It keeps quite still. It knows where it is going"
         } else if world.far.is_some() {
             "Snake lifted · Let it go, and it finds its own way home"
@@ -320,8 +333,10 @@ mod tests {
             arrive(&mut game, 1, "hiker", RING);
             learn(&mut game, 1, known);
             lift(&mut game, 1);
-            walk(&mut game, 1, EDGE, 6.0);
+            // However slowly they walk, it does not bite before they know why.
+            walk(&mut game, 1, EDGE, 0.7);
             assert!(heard(&mut game, 1, words), "{words}");
+            assert_eq!(game.player(1).unwrap().foot.bites, 0);
             assert!(ending(&game).is_none());
         }
         // From the other side, too.
@@ -354,6 +369,40 @@ mod tests {
             pass(&mut game, 100.0);
             assert!(game.player(3).unwrap().knows(hither::MET), "{says}");
             assert!(game.owed.is_empty());
+        }
+    }
+
+    #[test]
+    fn whoever_leaves_in_the_middle_has_the_end_wherever_they_are_by_then() {
+        let through = |game: &mut Game| {
+            let run = &mut game.player_mut(1).unwrap().run;
+            run.visits.insert("yon".to_owned(), 1.0);
+            run.tonics.extend(hither::WORLD.rings.iter().flat_map(|ring| ring.doors.iter()).map(|door| door.tonic.to_owned()));
+            game.pass_ring(1, "yon");
+        };
+        let faints = |game: &mut Game| {
+            game.player_mut(1).unwrap().trip.as_mut().unwrap().air = 0.0;
+            game.faint(1);
+        };
+        let walks = |game: &mut Game| walk(game, 1, pt(18380.0, 10.0), 5.0);
+        for (which, world) in [(0, "yon"), (1, "valley"), (2, "hither")] {
+            let mut game = trail();
+            arrive(&mut game, 1, "hiker", RING);
+            learn(&mut game, 1, &PIECES);
+            lift(&mut game, 1);
+            walk(&mut game, 1, EDGE, 5.0);
+            pass(&mut game, 20.0);
+            assert!(ending(&game).is_some());
+            match which {
+                0 => through(&mut game),
+                1 => faints(&mut game),
+                _ => walks(&mut game),
+            }
+            pass(&mut game, 90.0);
+            let player = game.player(1).unwrap();
+            assert_eq!(of(player.b.at).id, world);
+            assert!(player.knows(hither::MET), "{world}");
+            assert!(heard(&mut game, 1, "You did not go through"), "{world}");
         }
     }
 

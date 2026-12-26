@@ -431,6 +431,16 @@ impl Site {
         }
     }
 
+    /// The place that the snakes of this world want to be carried to, even by
+    /// somebody who does not know why yet.
+    pub fn longs_for(self) -> Option<Pt> {
+        match self {
+            Site::Hither => Some(hither::POST),
+            Site::Yon => Some(yon::POST),
+            _ => None,
+        }
+    }
+
     /// What the snake on this player's staff does where they are, in words.
     pub fn wants(self, game: &Game, player: &Player) -> Option<&'static str> {
         match self {

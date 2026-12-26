@@ -132,11 +132,11 @@ One draft, shared between two worlds.
 - **How *Pen Pals* ends for everybody.** Two people played it, and one had all the pieces and got nothing.
   - It asked for a second visit, and did not say so. It does not ask any more: the pieces are on two worlds, so whoever has them has been around.
   - Whoever holds a snake by the ring and lacks something is told what: pieces that are missing, the wrong snake, or that the story is over. No try ends without a word.
-  - A snake on its way to that ring is calm. It does not bite and does not slip off, because it knows where it is going. The words at the lift say so.
+  - A snake that is carried toward that ring, or toward the one on Yon, is calm from 60 meters on, for anybody. It does not bite and does not slip off, because it knows where it is going, also if whoever carries it does not. The words at the lift say so, and at the ring they say what is missing.
   - A snake that is a player can be the one who is introduced. They are set down beside the ring and see all of it. If they do not have the pieces themselves, the story stays theirs to find.
   - A snake that is let go of crawls home, wherever that was. So the den is never empty for the next one, and nobody can leave the snake where nothing can be lifted.
   - Everybody on Yon is told at the start to look up, and again when the lights come. Everybody within 40 meters has seen the pair settle, and finds it there from then on.
-  - The words come last, at the side, after the lights and the nest. Whoever loses the connection comes back into the middle of it, or is told how it ended.
+  - The world keeps its colors for as long as it lasts, even while the suns meet and everything else goes gray: blue and gold are what it is about. The words come last, at the side, after the lights and the nest. Whoever loses the connection comes back into the middle of it, or is told how it ended.
 - **Full tanks at a ring are as good as home.** The gauge said to turn back beside a Post Office with free air. Now it goes by the nearest of the camp and the ring, and says which one it means.
 - **A story on two worlds is counted as one.** The journal says how many pieces there are on both, and that the others are overhead.
 - **Two silver lines.** The slow post keeps to one side of its path going, and to the other coming back, so it leaves two lines, with a loop by the ring. The words for it said that it stops and turns round there. Nobody could count on seeing that, so now they say what is on the ground.

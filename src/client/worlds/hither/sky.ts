@@ -94,6 +94,12 @@ function hour({there}: Pick<Now,"there">,over=false) {
 /** How much color goes out of a world while one sun is behind the other. */
 const drained=(time: ReturnType<typeof hour>)=>time.merged*time.day*(1-time.hidden);
 
+/** From 0 to 1, how far the end of the story has come on. It keeps its colors at any hour: blue and gold are what it is about. */
+function ends({there}: Pick<Now,"there">) {
+  const end=there.scenes.find(one=>one.ending);
+  return end ? rise(0,3,end.age)*(1-rise(end.lasts-3,end.lasts,end.age)) : 0;
+}
+
 const palette=()=>({sun:new THREE.Color(),sky:new THREE.Color(),horizon:new THREE.Color(),bounce:new THREE.Color()});
 const ours=palette(), theirs=palette();
 const scratch=new THREE.Color(), way=new THREE.Vector3();
@@ -117,7 +123,7 @@ export function light(now: Pick<Now,"there">,over=false): Light {
     bounce:colors.bounce.setHex(bounce).multiplyScalar(.35+.65*up),
     haze:[30,150],
     gloom:.7*(1-up),
-    drain:drained(time),
+    drain:drained(time)*(1-ends(now)),
   };
 }
 

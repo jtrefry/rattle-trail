@@ -33,7 +33,7 @@ pub const LAMP: Pt = at(6.2, 3.2);
 const MIRROR: Pt = at(160.0, 0.0);
 const MIRROR_WIDE: f64 = 56.0;
 const LEAN: Pt = at(364.0, -30.0);
-const POST: Pt = at(470.0, -20.0);
+pub const POST: Pt = at(470.0, -20.0);
 
 pub static WORLD: World = World {
     id: "yon",

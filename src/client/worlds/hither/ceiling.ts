@@ -10,13 +10,12 @@ import { rise } from "../painter.ts";
 import type { Now, Stage } from "../painter.ts";
 import { matte } from "../props.ts";
 import { playing } from "../scene.ts";
-import { nearestTo } from "./faraway.ts";
+import { nearestTo, portrait } from "./faraway.ts";
 
 /** One step of the stairs: how far it goes out, and down. The first one begins this far from their middle. */
 const STEP={out:1.5,down:.36,first:1.7,top:-.09};
 /** The hat meets every step on its way, and goes as far to the east as it goes down, or it would soon be out of the picture. */
 const BOUNCE=.78, EAST=1.5;
-const upright=()=>innerWidth<innerHeight;
 
 export function ceiling({group,cast,sound,height,glance,roll}: Stage,stairs: { x: number; z: number },sea: number,[turn]: readonly [turn: number, up: number]) {
   const hat=felt(), head=new THREE.Matrix4(), at=new THREE.Vector3(), begins=new THREE.Vector3(), from=new THREE.Vector3(), to=new THREE.Vector3(), scale=new THREE.Vector3(), turned=new THREE.Quaternion();
@@ -43,7 +42,7 @@ export function ceiling({group,cast,sound,height,glance,roll}: Stage,stairs: { x
       stood={x:you.x,z:you.z}; dizzy=play.mine && you.role==="hiker";
       wearer=nearestTo(now,play,6)?.id ?? "";
       // Between the other world and the stairs, so that both are in it. An upright phone has room for one at a time.
-      if (dizzy && play.age<2) glance(turn,.1,upright() ? 0 : -.5);
+      if (dizzy && play.age<2) glance(turn,.1,portrait() ? 0 : -.5);
     }
     const was=play.since("hat")-(play.age-before), falls=play.since("hat");
     before=Math.max(before,play.age);
@@ -55,7 +54,7 @@ export function ceiling({group,cast,sound,height,glance,roll}: Stage,stairs: { x
     if (play.age-(falls-was)<.05 && dizzy) { sound.tone(196,2.8,.03,"sine",98); sound.rustle(2.6,.02,500); }
 
     // ---- The hat ----
-    if (upright() && dizzy && was<.2 && falls>=.2) glance(turn,.1,-1.4);
+    if (portrait() && dizzy && was<.2 && falls>=.2) glance(turn,.1,-1.4);
     const out=play.ending(1);
     hat.visible=play.age>.1 && out>0;
     hat.scale.setScalar((1.12+.07*Math.max(0,Math.min(6,(falls-.9)/BOUNCE)))*out);

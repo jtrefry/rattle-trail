@@ -523,7 +523,7 @@ impl Game {
     }
 
     /// Out of air. A snake for company is worth a little more of it.
-    fn faint(&mut self, key: Key) {
+    pub fn faint(&mut self, key: Key) {
         let now = self.now;
         let Some(at) = self.player(key).map(|player| player.b.at) else { return };
         let company = self.players.iter().find(|other| {

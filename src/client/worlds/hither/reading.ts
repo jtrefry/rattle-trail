@@ -7,6 +7,7 @@ import * as THREE from "three";
 import { rise } from "../painter.ts";
 import type { Now, Stage } from "../painter.ts";
 import { playing } from "../scene.ts";
+import { portrait } from "./faraway.ts";
 
 /** What there is to read, by the moment that reads it: where it is, and from where to look. All of it is from the ground up. */
 export interface Paper { id: string; at: [x: number, y: number, z: number]; from: [x: number, y: number, z: number] }
@@ -24,7 +25,7 @@ export function reading({close,cast,height}: Stage,papers: Paper[]) {
     if (share<=.001) return;
     const ground=height(paper.at[0],paper.at[2]);
     // An upright phone has less room across, so it stays a little farther off.
-    const far=innerWidth<innerHeight ? 1.35 : 1;
+    const far=portrait() ? 1.35 : 1;
     at.set(paper.at[0],ground+paper.at[1],paper.at[2]);
     from.set(paper.from[0],ground+paper.from[1],paper.from[2]).sub(at).multiplyScalar(far).add(at);
     close(at,from,share);

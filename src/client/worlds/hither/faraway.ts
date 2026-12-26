@@ -113,10 +113,12 @@ export function nearestTo({you,view}: Pick<Now,"you" | "view">,{x,z}: { x: numbe
   return best;
 }
 
-/** Turn toward a Looker, and past it, so that whoever stands before it does not hide it. An upright phone is narrow, and has words above. */
+/** An upright phone, which is narrow, and has words above. */
+export const portrait=()=>innerWidth<innerHeight;
+
+/** Turn toward a Looker, and past it, so that whoever stands before it does not hide it. */
 export function lookBeside({glance}: Pick<Stage,"glance">,{you}: Pick<Now,"you">,{x,z}: { x: number; z: number }) {
-  const upright=innerWidth<innerHeight;
-  glance(Math.atan2(you.x-x,you.z-z),upright ? .13 : -.05,upright ? -.38 : -.6);
+  glance(Math.atan2(you.x-x,you.z-z),portrait() ? .13 : -.05,portrait() ? -.38 : -.6);
 }
 
 /** Whoever began a scene, or whoever is nearest to it if they are gone. */
@@ -168,7 +170,7 @@ export function faraway(page: THREE.Object3D,wide: number,{glance,sound,cast}: S
   const next=field(HOOP,GOLD,0), sownThere=field(SERPENT,BLUE,1);
   page.add(next.object,sownThere.object);
   /** Turn the player toward it. On an upright phone the words come down further, so they look higher up. */
-  const look=(up: number,upright: number,aside=0)=>glance(turn,innerWidth<innerHeight ? upright : up,aside);
+  const look=(up: number,phone: number,aside=0)=>glance(turn,portrait() ? phone : up,aside);
   let before=-1, seen="";
   /** Whether this many seconds after a step have just gone by, for whoever is part of it. */
   const just=(play: Play,step: string,after: number)=>play.since(step)>=after && before>=0 && play.since(step)-(play.age-before)<after;

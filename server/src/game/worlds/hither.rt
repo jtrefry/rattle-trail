@@ -50,7 +50,7 @@ pub const LAMP: Pt = at(6.2, 3.2);
 const SLATE: Pt = at(180.0, -14.0);
 const SLATE_WIDE: f64 = 50.0;
 const STAIRS: Pt = at(372.0, 84.0);
-const POST: Pt = at(460.0, 8.0);
+pub const POST: Pt = at(460.0, 8.0);
 /// A hollow in the stone beside the ring there, worn by two snakes at once.
 const NEST: Pt = at(455.2, 4.2);
 /// Where a player who is the snake lies meanwhile, beside that stone.

@@ -20,6 +20,7 @@ import { painted, put } from "../props.ts";
 import { REACH } from "../../angler.ts";
 import { cues, playing } from "../scene.ts";
 import type { Play } from "../scene.ts";
+import { portrait } from "./faraway.ts";
 import { neighbor, SOMEBODY } from "./neighbor.ts";
 import { TWIN } from "./sky.ts";
 import type { Heavens } from "./sky.ts";
@@ -79,7 +80,7 @@ export function penPals(stage: Stage,theirs: Heavens,post: Place,nest: Place | n
   const toward=new V(1,0,0), across=new V(0,0,1);
   const beacon=shaft(group,middle), says=cues();
   /** `guest` is a player who is the snake. The scene draws them as long as they lie where the rules have put them. */
-  let ring: ReturnType<typeof opening> | null=null, holder: string | null=null, guest: string | null=null, before=-1, wanted="", stood: Place={x:0,z:0};
+  let brought: SnakeSeen | null=null, ring: ReturnType<typeof opening> | null=null, holder: string | null=null, guest: string | null=null, before=-1, wanted="", stood: Place={x:0,z:0};
 
   // ---- The two of them ----
 
@@ -102,12 +103,31 @@ export function penPals(stage: Stage,theirs: Heavens,post: Place,nest: Place | n
     ring=opening(group,middle,theirs);
     fetch(0); fetch(1);
   }
+  const asSeen=(seen: SnakeSeen)=>({...seen,stance:undefined} as Traits);
+  /** While two others still lie in the nest, whoever comes next is made in the meantime. */
+  let spare: { id: string; snake: Posed } | null=null, making="";
+  function comes(seen: SnakeSeen) {
+    if (making===seen.id) return;
+    making=seen.id;
+    posed(asSeen(seen),post).then(snake=>{
+      if (making!==seen.id) return snake.free();
+      spare?.snake.free();
+      snake.object.visible=false;
+      group.add(snake.object);
+      ring?.through(snake.object,true);
+      spare={id:seen.id,snake};
+    }).catch(error=>console.error(error));
+  }
   /** Whoever is about to be held out keeps their own colors for the rest of it. */
   function meet(seen: SnakeSeen) {
     if (wanted===seen.id) return;
     wanted=seen.id;
-    looks[0]={...seen,stance:undefined} as Traits;
-    fetch(0);
+    looks[0]=asSeen(seen);
+    if (spare?.id!==seen.id) return fetch(0);
+    snakes[0]?.free();
+    snakes[0]=spare.snake;
+    spare=null;
+    making="";
   }
 
   // ---- The lines ----
@@ -238,7 +258,9 @@ export function penPals(stage: Stage,theirs: Heavens,post: Place,nest: Place | n
     const begins=({carriedBy}: SnakeSeen)=>play && (carriedBy===you.id ? play.mine : view.hikers.some(one=>one.id===carriedBy && one.name===play.by));
     const held=home && (!play || play.since("hands")<0) && (close.find(begins) ?? close[0]);
     // Those in the nest keep their own colors until they have gone.
-    if (held && (!settled || play && play.age>DOWN)) meet(held);
+    if (held) brought=held; else if (!play) brought=null;
+    if (brought && (!settled || play && play.age>DOWN)) meet(brought);
+    else if (brought && ring) comes(brought);
     if (!play || !near || !ring) {
       before=-1; holder=null; guest=null;
       says(null,"open",()=>{});
@@ -257,10 +279,10 @@ export function penPals(stage: Stage,theirs: Heavens,post: Place,nest: Place | n
     if (before<0 || play.age<before-1) {
       before=play.age;
       // Whoever carries a snake here began it. Without them, it comes from where the trail does.
-      const carrier=held ? held.carriedBy : null, who=people.find(one=>one.id===carrier);
+      const bring=held || brought, carrier=bring ? bring.carriedBy : null, who=people.find(one=>one.id===carrier);
       holder=who?.id ?? null;
       // A wild one is home again at once, and only a player still has to be somewhere.
-      guest=held && !held.finish ? held.id : null;
+      guest=bring && !bring.finish ? bring.id : null;
       stood=who ?? {x:post.x-EDGE,z:post.z};
       toward.set(post.x-stood.x,0,post.z-stood.z);
       if (toward.length()<.5) toward.set(1,0,0);
@@ -268,16 +290,22 @@ export function penPals(stage: Stage,theirs: Heavens,post: Place,nest: Place | n
       across.set(-toward.z,0,toward.x);
       // Everybody who stands there looks, on both worlds. A little to one side, so that nobody has to look through their own head, and less so from farther off.
       const back=rise(3,10,away);
-      if (play.age<2 && away<16) stage.glance(Math.atan2(now.focus.x-post.x,now.focus.z-post.z),-.42+.16*back,.5-.22*back);
+      if (play.age<2 && away<16) stage.glance(Math.atan2(now.focus.x-post.x,now.focus.z-post.z),-.42+.16*back,(.5-.22*back)*(portrait() ? .35 : 1));
     }
     const {age}=play, {time}=now, since=play.since, watching=away<16;
     hear(play,away);
     const lies=guest && since("hands")>=0 && since("settle")<15.5 && (view.snakes ?? []).find(snake=>snake.id===guest);
     if (lies && nest && Math.hypot(lies.x-nest.x,lies.z-nest.z)<2.4) cast.push({id:lies.id,gone:true});
     const just=(step: string,after=0)=>watching && since(step)>=after && since(step)-(age-before)<after;
-    if (just("lights")) stage.glance(Math.atan2(-TWIN.x,-TWIN.z),.2);
+    // Whoever is the snake has just been set down beside the nest, and looks at the ring from there.
+    const low=now.you.role==="snake";
+    if (low && just("hands",.7)) stage.glance(Math.atan2(now.you.x-post.x,now.you.z-post.z),-.16,.12);
+    if (just("lights")) stage.glance(Math.atan2(-TWIN.x,-TWIN.z),low ? .34 : portrait() ? .3 : .2);
     // They are on their way down, and it is worth watching where to.
-    if (home && just("settle",4)) stage.glance(Math.atan2(now.focus.x-nest.x,now.focus.z-nest.z),-.36,-.42);
+    if (home && just("settle",4)) {
+      const back=rise(3,9,Math.hypot(now.focus.x-nest.x,now.focus.z-nest.z));
+      stage.glance(Math.atan2(now.focus.x-nest.x,now.focus.z-nest.z),-.4+.06*back,portrait() ? -.62+.42*back : -.42);
+    }
     before=Math.max(before,age);
 
     const shuts=closes(play);
