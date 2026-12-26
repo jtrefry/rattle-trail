@@ -1269,7 +1269,7 @@ impl Game {
         player.note_progress();
         let told = gap > 0.001 && player.press(against, now);
         // Some ground is open only at times, and only the clock knows when.
-        if world.shut_now(player.b.at, now) && !world.shut_now(from, now) {
+        if world.shuts_out(from, player.b.at, now) {
             let slide = [pt(player.b.at.x, from.z), pt(from.x, player.b.at.z)];
             player.b.at = slide.into_iter().find(|to| !world.shut_now(*to, now) && !blocked(*to, player.role)).unwrap_or(from);
         }
@@ -2469,6 +2469,9 @@ impl Game {
         self.clock |= self.watch_hikers();
         self.make_room();
         self.breathe_all();
+        if self.grow_walls() {
+            self.clock = true;
+        }
         self.turn_shades();
         self.live_stories();
         self.settle_dens();
@@ -2534,7 +2537,7 @@ impl Game {
     pub fn fast_tick(&mut self) {
         let now = self.now;
         self.play_scenes();
-        let busy = self.tend_worlds() | self.tend_health() | self.tend_hoses() | self.tend_moments() | self.mind_lifted() | self.watch_hikers() | self.crawl_home();
+        let busy = self.tend_worlds() | self.tend_health() | self.tend_hoses() | self.tend_moments() | self.mind_lifted() | self.watch_hikers() | self.crawl_home() | self.grow_walls();
         let mut updates: Vec<Key> = self.omen_step();
         for key in self.keys() {
             let Some(player) = self.player(key) else { continue };

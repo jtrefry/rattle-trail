@@ -444,7 +444,7 @@ impl Game {
         }
         let here = self.adrift.iter().any(|one| mine(one) && of(one.to).is(of(at)));
         self.adrift.retain(|one| !mine(one));
-        let fits = self.player_mut(key).map_or(false, |player| stow(&mut player.run.pack, "sunshade"));
+        let fits = self.player_mut(key).map_or(false, |player| player.stows("sunshade"));
         if !fits {
             self.notice(key, "Your pack is full, so your sunshade went to camp without you");
         } else if here {
@@ -480,7 +480,7 @@ impl Game {
     }
 
     fn give_back(&mut self, owner: Key, key: Key) {
-        let fits = self.player_mut(owner).map_or(false, |player| stow(&mut player.run.pack, "sunshade"));
+        let fits = self.player_mut(owner).map_or(false, |player| player.stows("sunshade"));
         self.notice(owner, if fits {
             "Your sunshade comes back, with a friend attached"
         } else {
@@ -502,7 +502,7 @@ impl Game {
             self.adrift.retain(|one| one.id != id);
             return self.give_back(owner, key);
         }
-        if self.player_mut(key).map_or(false, |player| !player.run.packed("sunshade") && stow(&mut player.run.pack, "sunshade")) {
+        if self.player_mut(key).map_or(false, |player| !player.run.packed("sunshade") && player.stows("sunshade")) {
             self.adrift.retain(|one| one.id != id);
             self.notice(owner, "Somebody has found your sunshade, and needed one. There is another at camp");
             return self.notice(key, "A sunshade, going spare");

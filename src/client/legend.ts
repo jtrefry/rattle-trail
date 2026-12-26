@@ -22,7 +22,7 @@ import { firstToFind, question } from "./book/firsts.ts";
 import { sections } from "./book/leaf.ts";
 import type { setupAtlas } from "./book/atlas.ts";
 import { setupTreasures } from "./book/treasures.ts";
-import { RARITY } from "./found.ts";
+import { createRefused, RARITY } from "./found.ts";
 import { plural, share } from "./book/words.ts";
 
 type Audio = ReturnType<typeof createAudio>;
@@ -44,7 +44,8 @@ export function setupLegend({audio,book,atlas,turns,first,playing}: Tools) {
   // Nothing here is drawn before the first answer.
   let data: Legend=null!, busy=false, tasks: Contract[]=[], here="valley";
   let earned: Earned={xp:0,amber:0,finds:0,best:null,ranks:0};
-  let lastTell=0, lastFull=-Infinity, event=0;
+  let lastTell=0, event=0;
+  const refused=createRefused();
   /** The run as it was last seen, for the journal. */
   let run: You | null=null;
 
@@ -245,10 +246,8 @@ export function setupLegend({audio,book,atlas,turns,first,playing}: Tools) {
     setText($("satchel-note"),!mine.room ? "All kit · No room for finds" : !mine.satchel.length ? "No finds yet · Look for glints" :
       full ? "Pack full · "+mine.bank : mine.bank);
     $("satchel-note").classList.toggle("full",full);
-    // Say why a find stays on the ground, which otherwise looks like a fault.
     const lying=[...mine.glints.map(([,x,z])=>({x,z})),...(you.there?.fallen ? [you.there.fallen] : [])];
-    if (full && performance.now()-lastFull>8000 && lying.some(({x,z})=>Math.hypot(x-you.x,z-you.z)<1.7)) {
-      lastFull=performance.now();
+    if (refused(full,you,lying)) {
       if (mine.satchel.length) toast("lost","Your pack is full",mine.bank+", and there is room again");
       else toast("lost","Your pack is all kit","There is no room for a find. Pack less next time");
     }

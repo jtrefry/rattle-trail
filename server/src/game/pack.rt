@@ -306,6 +306,23 @@ impl Player {
         let used = slots(&self.run.pack).saturating_add(if self.trip.is_some() { 2 } else { 0 });
         SLOTS.saturating_sub(used).saturating_mul(FINDS_PER_SLOT)
     }
+
+    /// Put one more thing in the pack that they have with them, if there is
+    /// room for it beside what they wear and what they have found.
+    pub fn stows(&mut self, id: &str) -> bool {
+        let before = self.run.pack.clone();
+        let worn = if self.trip.is_some() { 2 } else { 0 };
+        if !stow(&mut self.run.pack, id) {
+            return false;
+        }
+        // A medicine for which there is a case takes no more room.
+        let more = slots(&self.run.pack) > slots(&before);
+        let fits = !more || (slots(&self.run.pack).saturating_add(worn) <= SLOTS && self.run.satchel.len() <= self.room());
+        if !fits {
+            self.run.pack = before;
+        }
+        fits
+    }
 }
 
 impl Game {
@@ -393,7 +410,7 @@ impl Game {
             }
             !used
         });
-        let fits = stow(&mut player.run.pack, item.id);
+        let fits = player.stows(item.id);
         let mut profile = self.profile(account);
         *profile.stores.or_insert(item.id.to_owned(), 0.0) += 1.0;
         self.keep_profile(account, &profile);
@@ -469,9 +486,9 @@ impl Game {
                 return self.notice(key, "Your own tanks are nearly full. Leave it for somebody who needs it");
             }
         } else {
-            let room = self.player_mut(key).map_or(false, |player| stow(&mut player.run.pack, &parcel.what));
-            if !room {
-                return self.notice(key, "Your pack has no room for it");
+            if !self.player_mut(key).map_or(false, |player| player.stows(&parcel.what)) {
+                let days = days_left(parcel.since, self.now);
+                return self.notice(key, &format!("Your pack is full, so it stays here. It waits for {days} more {}", if days > 1.0 { "days" } else { "day" }));
             }
         }
         self.parcels.retain(|parcel| parcel.id != id);

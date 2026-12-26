@@ -14,7 +14,9 @@
 #journal-book p { color:inherit }
 #journal-book :focus-visible { outline:3px solid var(--red); outline-offset:2px }
 #journal-book>.close { grid-area:close; justify-self:end; margin:-6px 8px 4px 0; padding:0; width:44px; height:38px; float:none; position:static; border:0; font:400 1.7rem/1 var(--book); color:#f3dcae }
-#journal-message:empty { margin:0!important } #journal-message { grid-area:say; align-self:center; margin:0 0 8px; font-size:1rem; color:#ffd9a0 }
+#journal-message:empty { margin:0!important } #journal-message { grid-area:say; align-self:center; margin:0 0 8px; font-size:1rem }
+/* It stands on the cover, and not on paper. */
+#journal-book #journal-message { color:#ffd9a0 }
 #journal-book>:focus-visible,#journal-tabs :focus-visible,#journal-turn :focus-visible { outline-color:#ffd9a0 }
 
 /* The tabs stick out of the edge of the pages. */

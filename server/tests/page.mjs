@@ -11,7 +11,7 @@ import {open,serve,stop,until} from "./browser.mjs";
 const [target,pictures]=process.argv.slice(2);
 
 try {
-  const page=await open(await serve(target),{pictures});
+  const page=await open(await serve(target),{pictures,minutes:15});
   // The corner leads to the code. On a small screen it is gone on the trail.
   await page.shown("source");
   assert.equal(await page.run(`document.getElementById("source").href`),"https://github.com/jtrefry/rattle-trail");
@@ -36,6 +36,8 @@ try {
     assert.equal(await page.run(`document.getElementById("source").getClientRects().length===0`),small);
     const place=()=>page.run(`document.getElementById("progress").style.width`);
     const from=await until("a view as a "+role,place);
+    // On a first walk most of the screen is not there yet. Ask for all of it, as anybody can.
+    await page.run(`document.getElementById("menu-all").click()`);
 
     await page.hold("w","the "+role+" move",async()=>await place()!==from);
     assert.match(await page.text("stats-row"),/pts/);
@@ -46,10 +48,12 @@ try {
       await page.click("talk-toggle");
       await page.shown("phrases");
       await page.picture("phrases");
+      // Both are gone again soon, and a busy machine may not look in time.
+      await page.run(`{ window.shown=[]; for (const id of ["toasts","speech"]) { const node=document.getElementById(id);
+        new MutationObserver(()=>shown.push(id+": "+node.textContent)).observe(node,{childList:true,subtree:true,characterData:true}); } }`);
       await page.run(`document.querySelector("[data-phrase=hello]").click()`);
-      await until("the hiker say hello",async()=>/YouHello!/.test(await page.text("toasts")));
-      // The bubble comes with the next frame, which may be a while without a graphics card.
-      await until("the bubble",async()=>await page.text("speech")==="Hello!");
+      await until("the hiker say hello",()=>page.run(`shown.some(text=>/^toasts: .*YouHello!/.test(text))`));
+      await until("the bubble",()=>page.run(`shown.includes("speech: Hello!")`));
       await page.picture("hello");
     }
     await choose("map-btn");

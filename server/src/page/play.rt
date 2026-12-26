@@ -172,7 +172,10 @@ fn tools(page: &mut Html) {
             button.text("Menu ");
             button.element_text("kbd", &[], "Esc");
         });
-        part.element_text("button", &[("id", "leave")], "Leave game");
+        part.element("button", &[("id", "leave")], |button| {
+            button.text("Leave");
+            button.element_text("span", &[("class", "wide")], " game");
+        });
     });
 }
 

@@ -155,9 +155,25 @@ try {
     return now;
   }
 
+  /** Whoever wants to go finds the way out: in the row of buttons, or in the menu that is always there. */
+  async function wayOut(name) {
+    const how=await page.run(`(()=>{
+      const $=id=>document.getElementById(id), seen=id=>$(id).getClientRects().length>0 && getComputedStyle($(id)).visibility==="visible";
+      const folded=!seen("menu-btn");
+      if (folded && seen("tools-toggle")) $("tools-toggle").click();
+      let how=seen("leave") ? "the row" : "";
+      if (!how && seen("menu-btn")) { $("menu-btn").click(); how=seen("menu-leave") ? "the menu" : ""; $("menu").close(); }
+      if (folded && !$("tools").classList.contains("folded")) $("tools-toggle").click();
+      return how;
+    })()`);
+    assert.ok(how,name+": there is no way out of the game");
+    // In the valley there is room for it on every wide screen.
+    if (name.startsWith("valley") && await page.run("innerWidth>800 && innerHeight>500")) assert.equal(how,"the row",name);
+  }
+
   /** The name of every great event, and what to do in it, on every width. All of them in one go, because there are many. */
   async function events(where) {
-    for (const [width,height,touch] of [...SIZES,[1224,800],[1100,760],[900,700],[801,640],[768,1024,true],[360,740,true]]) {
+    for (const [width,height,touch] of [...SIZES,[1224,800],[1100,760],[900,700],[801,640],[500,400],[768,1024,true],[360,740,true]]) {
       await page.resize(width,height,touch);
       for (const camp of where==="valley" ? [""] : ["",CAMP]) {
         const seen=await page.run(`(async()=>{
@@ -171,6 +187,12 @@ try {
           return seen;
         })()`);
         for (const [name,all,text] of seen) apart(all,width,height,`${where} at ${width} by ${height}, ${name}${camp && ", at camp"}`,text);
+      }
+      // With a lit torch in the valley, and without one.
+      for (const torch of [true,false]) {
+        await change(BUSY+(torch ? "" : "you.torch=you.lit=false;"));
+        if (where==="valley") await until("the torch",()=>page.run(`document.getElementById("torch").hidden!==${torch}`));
+        await wayOut(`${where} at ${width} by ${height}${torch ? "" : ", without a torch"}`);
       }
     }
   }

@@ -1524,8 +1524,7 @@ impl Game {
         out.num("nerve", player.run.nerve);
         out.raw("satchel", &array(&satchel));
         if !satchel.is_empty() {
-            let carried: Vec<String> = player.run.satchel.iter().map(|find| find.name.to_owned()).collect();
-            out.raw("carried", &super::out::strings(&carried));
+            out.raw("carried", &carried_json(&player.run.satchel));
         }
         out.num("room", player.room() as f64);
         out.str("bank", how_to_bank(player.hiker(), of(player.b.at)));

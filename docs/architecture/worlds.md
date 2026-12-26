@@ -266,7 +266,7 @@ These files hold what worlds share, so a new one starts with it:
 | File in `src/client/worlds/` | What it is for |
 |---|---|
 | `painter.ts` | What a world gives, and noise to shape its ground with |
-| `camp.ts` | What stands at a camp, for every world without one of its own: a tent, a lantern on a crooked pole, and the crate with the jars. `camps.rt` on the server has the same places, and nobody walks through them |
+| `camp.ts` | What stands at a camp, for every world without one of its own: a tent, a lantern on a crooked pole, and the crate with the jars. `camps.rt` on the server has the same places, and nobody walks through them. On Thaw the tent stands in a meadow all summer, and a house of snow comes up round it each winter: whoever stands there is pushed softly out of its way |
 | `props.ts` | Rocks, crystals, limbs, leaves, layered stone, a tent, a stone ring. `weld` makes one mesh of a model with many parts, and `grain` gives any surface a texture without a picture to load |
 | `cover.ts` | Grass, leaves, and fronds, and the squares of ground they grow on. Only the squares near the player are drawn |
 | `../events/` | The great events of the far worlds: how each looks and sounds. `../omens.ts` says them in words, and `wonders.rt` has the rules |

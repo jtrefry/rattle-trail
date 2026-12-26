@@ -1478,8 +1478,8 @@ struct Standing {
     nerve: f64,
     /// The rarity of each find carried.
     satchel: Vec<f64>,
-    /// What each of them is called, in the same order.
-    carried: Option<Vec<String>>,
+    /// The same finds, one line for each kind.
+    carried: Option<Vec<Held>>,
     room: f64,
     /// How they make their finds safe where they are, in so many words.
     bank: String,

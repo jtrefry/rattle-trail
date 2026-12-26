@@ -77,7 +77,7 @@ A planet moves slowest when it is farthest out. So winter takes **half the year*
 
 | | Place | Winter | Summer |
 |---|---|---|---|
-| 1 | **Base Camp** | A snow house | A flower meadow, with the kettle still in it |
+| 1 | **Base Camp** | A snow house, built round the tent | A flower meadow, with the tent and the kettle still in it |
 | 2 | **The Booming Lake** | A road that sings | Deep, and full of things you walked over |
 | 3 | **The Blue Stair** | Layers of old ice. Climb down through time | A waterfall |
 | 4 | **The Sleepers** | Rows of small frozen animals, put away tidily | Empty beds |

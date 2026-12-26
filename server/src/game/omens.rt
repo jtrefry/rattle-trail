@@ -410,8 +410,8 @@ impl Game {
         }
         // The name is over it already.
         let text = match (omen.kind, won) {
-            (Kind::Thunder, true) => "It settles, lighter by a dozen scales.",
-            (Kind::Thunder, false) => "It slides back under the hills.",
+            (Kind::Thunder, true) => "It settles. Every scale is gone, and it feels a good deal lighter.",
+            (Kind::Thunder, false) => "It slides back under the hills, with the scales that nobody picked up.",
             (Kind::Stag, _) => "It fades into the trees, and leaves no prints.",
             (Kind::Starfall, _) => "The last star has cooled.",
             (Kind::Rush, _) => "The roots have closed over the amber.",
@@ -665,7 +665,9 @@ impl Game {
             let Some((_, at, _)) = around.iter().find(|(other, _, _)| *other == key) else { continue };
             self.reward(key, *at, "thunderscale", "comet", 12.0, (220.0, 70.0));
         }
-        true
+        // It took the others with it when its time was up. Whoever got any is
+        // paid all the same, but nobody has them all.
+        now < omen.until
     }
 
     /// What a view shows of the event.
@@ -778,6 +780,40 @@ mod tests {
         let (mut game, got) = follow(3.2, 60);
         assert!(got > STAG_SECONDS, "{got}");
         assert_eq!(game.profile("aa").tally.get("omen"), Some(&1.0));
+    }
+
+    /// What the end of Old Thunder says, if somebody gathers so many scales.
+    fn thunder_ends(scales: usize) -> (String, bool) {
+        let mut game = crate::game::glide::tests::game("hiker", pt(-53.0, 41.0));
+        game.player_mut(1).unwrap().run.first = FirstWalk::default();
+        game.player_mut(1).unwrap().foot.bites = 0;
+        game.begin_omen(Kind::Thunder, pt(-53.0, 41.0));
+        let total = game.omen.as_ref().unwrap().motes.len();
+        let mut said = None;
+        for _ in 0..2000 {
+            game.now += 100.0;
+            game.outbox.clear();
+            let omen = game.omen.as_ref();
+            let next = omen.filter(|omen| omen.gathered < scales.min(total)).and_then(|omen| omen.motes.first()).map(|mote| mote.at);
+            let away = omen.map(|omen| pt(omen.at.x + 20.0, omen.at.z));
+            let Some(at) = next.or(away) else { break };
+            game.player_mut(1).unwrap().b.at = at;
+            game.omen_step();
+            said = said.or(game.outbox.iter().find_map(|effect| match effect {
+                crate::game::state::Effect::Send(1, text) if text.contains("omenOver") => Some(text.clone()),
+                _ => None,
+            }));
+        }
+        let said = said.expect("it ended");
+        (said.clone(), said.contains("\"won\":true"))
+    }
+
+    #[test]
+    fn old_thunder_is_only_won_once_every_scale_is_gathered() {
+        let (said, won) = thunder_ends(4);
+        assert!(!won && said.contains("nobody picked up"), "{said}");
+        let (said, won) = thunder_ends(SCALES);
+        assert!(won && said.contains("Every scale is gone"), "{said}");
     }
 
     #[test]

@@ -10,8 +10,9 @@
 //! come out of a ring, and wake up, to the south of it: see `STANDS` in
 //! `trip.rt`.
 
+use super::state::Game;
 use super::util::{dist, pt, Pt};
-use super::worlds::Site;
+use super::worlds::{of, Site};
 
 /// A round piece of something solid, so many meters east and south of the
 /// middle of the camp.
@@ -44,11 +45,19 @@ const fn tent(east: f64, south: f64) -> [Part; 4] {
 const TENT: [Part; 4] = tent(-4.4, -2.4);
 /// The tent of the twins has more room round it.
 const TWIN_TENT: [Part; 4] = tent(-4.4, -1.4);
-/// On Thaw they build with what there is, while there is any. In summer it is
-/// a meadow, and anybody may walk there.
-const SNOW_HOUSE: Part = part(-4.8, -3.4, 2.2, 2.3);
-/// How deep the snow has to be for that, from 0 to 1.
-const PACKED: f64 = 0.5;
+/// On Thaw it is a smaller one, and it stands in a meadow. In winter they build
+/// round it with what there is, and there is a lot of it.
+const SMALL_TENT: [Part; 4] = [
+    part(HOUSE.east + 0.845, HOUSE.south - 0.057, 0.77, 1.6),
+    part(HOUSE.east + 0.3, HOUSE.south + 0.8, 0.77, 1.6),
+    part(HOUSE.east - 0.845, HOUSE.south + 0.057, 0.77, 1.6),
+    part(HOUSE.east - 0.3, HOUSE.south - 0.8, 0.77, 1.6),
+];
+const HOUSE: Part = part(-4.8, -3.4, 2.5, 2.5);
+/// How deep the snow is once it lies as far out as the wall will stand, from 0
+/// to 1. Until then its edge comes outward, a few centimeters each second. The
+/// page draws the same, in `worlds/thaw/things.ts`.
+const PACKED: f64 = 0.35;
 /// Half of how wide a hiker is.
 const SHOULDERS: f64 = 0.38;
 /// The lamp of the twins, and the post that works it.
@@ -59,7 +68,7 @@ const TWIN_LAMP: [Part; 2] = [part(7.0, 6.4, 0.55, 2.4), part(6.75, 3.05, 0.1, 1
 pub fn pitched(site: Site, camp: Pt) -> impl Iterator<Item = (Pt, f64, f64)> {
     let (home, lamp): (&[Part], &[Part]) = match site {
         Site::Gray | Site::Vesper | Site::Plume | Site::Umbra => (&TENT, &POLE),
-        Site::Thaw => (&[], &POLE),
+        Site::Thaw => (&SMALL_TENT, &POLE),
         Site::Hither | Site::Yon => (&TWIN_TENT, &TWIN_LAMP),
         Site::Hall => (&[], &[]),
     };
@@ -68,11 +77,62 @@ pub fn pitched(site: Site, camp: Pt) -> impl Iterator<Item = (Pt, f64, f64)> {
     home.iter().chain(lamp).chain(stores).map(move |part| (pt(camp.x + part.east, camp.z + part.south), part.wide, part.tall))
 }
 
-/// Whether something stands at `at` that is not there all year: the snow house.
-/// It grows back round whoever is in the way, and lets them out.
+/// The snow house at the camp of Thaw, if `at` is under its roof: its middle,
+/// and how far from there somebody has to stand just now.
+fn snow_house(site: Site, camp: Pt, at: Pt, now: f64) -> Option<(Pt, f64)> {
+    let middle = pt(camp.x + HOUSE.east, camp.z + HOUSE.south);
+    if !matches!(site, Site::Thaw) || dist(middle, at) >= HOUSE.wide + SHOULDERS {
+        return None;
+    }
+    let snow = site.dials(now).first().copied().unwrap_or(0.0);
+    let reach = (HOUSE.wide + SHOULDERS) * (snow / PACKED).min(1.0);
+    if dist(middle, at) < reach { Some((middle, reach)) } else { None }
+}
+
+/// Whether something stands at `at` that is not there all year.
 pub fn stands_now(site: Site, camp: Pt, at: Pt, now: f64) -> bool {
-    let house = pt(camp.x + SNOW_HOUSE.east, camp.z + SNOW_HOUSE.south);
-    matches!(site, Site::Thaw) && dist(house, at) < SNOW_HOUSE.wide + SHOULDERS && site.dials(now).first().map_or(false, |snow| *snow > PACKED)
+    snow_house(site, camp, at, now).is_some()
+}
+
+/// Whether a step goes farther into something that stands only now. Whoever is
+/// in the way of it can walk out, and never in.
+pub fn goes_in(site: Site, camp: Pt, from: Pt, to: Pt, now: f64) -> bool {
+    snow_house(site, camp, to, now).map_or(false, |(middle, _)| dist(middle, to) < dist(middle, from))
+}
+
+/// The most that a wall pushes somebody in one step of the trail, in meters.
+const PUSH: f64 = 0.12;
+
+/// Where the growing wall has pushed whoever is at `at`, if it touches them.
+fn pushed(site: Site, camp: Pt, at: Pt, now: f64) -> Option<Pt> {
+    let (middle, reach) = snow_house(site, camp, at, now)?;
+    let gap = dist(middle, at);
+    // Nobody can be in the very middle, because the tent is there.
+    let away = (reach + 0.001 - gap).min(PUSH) / gap.max(0.1);
+    Some(pt(at.x + (at.x - middle.x) * away, at.z + (at.z - middle.z) * away))
+}
+
+impl Game {
+    /// What grows moves softly aside whoever stands in its place. True while it
+    /// touches anybody.
+    pub fn grow_walls(&mut self) -> bool {
+        let (now, mut busy) = (self.now, false);
+        for player in self.players.iter_mut() {
+            if !player.about() || player.along.is_some() || player.airborne() {
+                continue;
+            }
+            let world = of(player.b.at);
+            let (Some(site), Some(far)) = (world.site(), world.far) else { continue };
+            if let Some(to) = pushed(site, far.camp, player.b.at, now) {
+                player.b.at = to;
+                busy = true;
+            }
+        }
+        if busy {
+            self.mark_stale();
+        }
+        busy
+    }
 }
 
 #[cfg(test)]
@@ -115,10 +175,13 @@ mod tests {
     fn whoever_comes_to_a_camp_can_leave_it_and_reach_the_ring() {
         const STEP: f64 = 0.25;
         const SIDE: i32 = 56;
-        for (world, _, camp) in camps() {
+        // In the middle of a year, and at the end of one, when the snow is deep on Thaw.
+        for ((world, _, camp), late) in camps().flat_map(|camp| [(camp, 0.7), (camp, 0.99)]) {
+            let now = (1e6 + late) * world.year.max(1.0);
             for role in [Role::Hiker, Role::Snake] {
                 let spot = |i: i32, j: i32| pt(camp.x + STEP * f64::from(i), camp.z + STEP * f64::from(j));
-                let free = |i: i32, j: i32| i.abs() <= SIDE && j.abs() <= SIDE && world.holds(spot(i, j)) && !blocked(spot(i, j), role);
+                let stands = |at: Pt| stands_now(world.site().unwrap(), camp, at, now);
+                let free = |i: i32, j: i32| i.abs() <= SIDE && j.abs() <= SIDE && world.holds(spot(i, j)) && !blocked(spot(i, j), role) && !stands(spot(i, j));
                 let first = arrival(world, "").unwrap();
                 let near = |at: Pt| (((at.x - camp.x) / STEP).round() as i32, ((at.z - camp.z) / STEP).round() as i32);
                 let wide = (2 * SIDE + 1) as usize;
@@ -151,15 +214,56 @@ mod tests {
         }
     }
 
+    /// The middle of the snow house.
+    fn house() -> Pt {
+        let camp = named("thaw").unwrap().far.unwrap().camp;
+        pt(camp.x + HOUSE.east, camp.z + HOUSE.south)
+    }
+
+    #[test]
+    fn a_wall_that_grows_moves_everybody_softly_aside() {
+        let thaw = named("thaw").unwrap();
+        let house = house();
+        // Nobody can stand in the middle of it, where the tent is. This is beside that, on every side.
+        assert!(blocked(pt(11995.4, -2.9), Role::Hiker));
+        for turn in 0..12 {
+            let turn = f64::from(turn) * std::f64::consts::TAU / 12.0;
+            let spot = pt(house.x + 2.05 * turn.sin(), house.z + 2.05 * turn.cos());
+            assert!(!blocked(spot, Role::Hiker), "{spot:?}");
+            for role in ["hiker", "snake"] {
+                let mut game = crate::game::glide::tests::game(role, spot);
+                let year = (game.now / thaw.year).floor() * thaw.year;
+                game.now = year + 0.86 * thaw.year;
+                assert!(!thaw.shut_now(spot, game.now), "{spot:?}");
+                let mut last = spot;
+                while game.now < year + 0.99 * thaw.year {
+                    game.now += 100.0;
+                    game.grow_walls();
+                    let at = game.players[0].b.at;
+                    assert!(dist(at, last) < 0.02, "not softly: {last:?} to {at:?}");
+                    assert!(!thaw.shut_now(at, game.now), "inside at {at:?}");
+                    assert!(!blocked(at, game.players[0].role) && thaw.holds(at), "{at:?}");
+                    last = at;
+                }
+                assert!(dist(last, house) >= HOUSE.wide + SHOULDERS);
+                // And nobody walks in again.
+                assert!(goes_in(Site::Thaw, thaw.far.unwrap().camp, last, house, game.now));
+            }
+        }
+    }
+
     #[test]
     fn the_snow_house_stands_only_as_long_as_the_snow() {
         let thaw = named("thaw").unwrap();
-        let (camp, site) = (thaw.far.unwrap().camp, thaw.site().unwrap());
-        let house = pt(camp.x + SNOW_HOUSE.east, camp.z + SNOW_HOUSE.south);
+        let site = thaw.site().unwrap();
+        // Outside the tent, which is there all year, and well inside the snow.
+        let house = pt(house().x - 2.3, house().z);
+        assert!(!blocked(house, Role::Hiker));
         let mut seen = [0, 0];
         for minute in 0..200 {
             let now = 1.8e12 + thaw.year * f64::from(minute) / 200.0;
-            let snow = site.dials(now)[0] > PACKED;
+            // The wall is here once it is most of the way out.
+            let snow = site.dials(now)[0] > PACKED * 2.3 / (HOUSE.wide + SHOULDERS);
             assert_eq!(thaw.shut_now(house, now), snow);
             // Summer or winter, whoever comes to the camp stands beside it.
             assert!(!thaw.shut_now(arrival(thaw, "").unwrap(), now));

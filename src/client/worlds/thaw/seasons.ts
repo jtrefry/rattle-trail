@@ -112,18 +112,18 @@ export const isFrozen=()=>season.ice.value===1;
 /** How far out in the lake a point is: 0 in the middle, 1 at the shore. */
 export const lakeward=(x: number,z: number)=>Math.hypot((x-LAKE.x)/46,(z-LAKE.z)/84);
 
-/** A material for things that grow from nothing to full size with one of the season's numbers. `thin` is how much light shines through it. */
-export function grows(by: { value: number },look: THREE.MeshStandardMaterialParameters,thin=0): THREE.MeshStandardMaterial {
+/** A material for things that grow from nothing to full size with one of the season's numbers. `thin` is how much light shines through it, and `how` is what `now`, from 0 to 1, does to each point. */
+export function grows(by: { value: number },look: THREE.MeshStandardMaterialParameters,thin=0,{needs="",how="transformed*=now;"}={}): THREE.MeshStandardMaterial {
   const material=new THREE.MeshStandardMaterial({roughness:.9,...look}), now=by===season.snow ? "min(grown,1.-sprung(root,0.))" : by===season.bloom ? "max(grown,sprung(root,16.))" : "grown";
   // Each piece grows from its own root, so none may be joined to another.
   material.userData.alone=true;
   material.onBeforeCompile=shader=>{
     Object.assign(shader.uniforms,{grown:by,early});
-    shader.vertexShader="uniform float grown;\n"+SPRUNG+shader.vertexShader.replace("#include <begin_vertex>","#include <begin_vertex>"+ROOT+`transformed*=${now};`);
+    shader.vertexShader="uniform float grown;\n"+needs+SPRUNG+shader.vertexShader.replace("#include <begin_vertex>","#include <begin_vertex>"+ROOT+`float now=${now};\n${how}`);
     shader.fragmentShader=shader.fragmentShader.replace("#include <emissivemap_fragment>",`#include <emissivemap_fragment>\ntotalEmissiveRadiance+=diffuseColor.rgb*${thin.toFixed(2)};`);
   };
   // Two that differ only here must not share a program.
-  material.customProgramCacheKey=()=>"grows"+thin+now;
+  material.customProgramCacheKey=()=>"grows"+thin+now+how;
   return material;
 }
 

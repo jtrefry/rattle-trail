@@ -14,7 +14,7 @@
 use super::goods::{sets, Find, Place, FIND_AMBER, FIND_XP};
 use super::legend::{has, pay, Pay};
 use super::out::Out;
-use super::pack::{item_by, stow};
+use super::pack::item_by;
 use super::state::{Game, Key};
 use super::util::round;
 
@@ -107,11 +107,7 @@ impl Game {
         let name = item.name.to_lowercase();
         let Some(player) = self.player_mut(key) else { return };
         let another = player.run.packed(id);
-        let before = player.run.pack.clone();
-        let fits = !another && stow(&mut player.run.pack, id) && player.run.satchel.len() <= player.room();
-        if !fits {
-            player.run.pack = before;
-        }
+        let fits = !another && player.stows(id);
         let words = if fits {
             format!("The {name} is in your pack")
         } else if another {
@@ -250,6 +246,29 @@ mod tests {
         game.give_item(ANN, "lamp");
         assert!(told(&game, ANN, "so the lamp went to camp without you"));
         assert_eq!(game.player(ANN).unwrap().run.pack.len(), SLOTS);
+    }
+
+    #[test]
+    fn a_pack_is_full_with_what_is_worn_and_what_was_found_too() {
+        let mut game = gray(&["Ann", "Bee"]);
+        // The mask and two tanks fill two slots.
+        for (packed, finds, fits) in [(5, 0, true), (6, 0, false), (5, 1, false), (4, 3, true), (4, 4, false)] {
+            let player = game.player_mut(1).unwrap();
+            player.run.pack = vec!["rope".to_owned(); packed];
+            player.run.satchel = vec![find_by("jay").unwrap(); finds];
+            assert_eq!(player.stows("sunshade"), fits, "{packed} things and {finds} finds");
+            assert_eq!(player.run.pack.len(), packed + usize::from(fits));
+        }
+        // What a friend leaves stays where it is, until there is room for it.
+        let at = pt(game.player(1).unwrap().b.at.x + 1.0, game.player(1).unwrap().b.at.z);
+        game.player_mut(1).unwrap().run.pack = vec!["rope".to_owned(); 6];
+        game.parcels.push(crate::game::pack::Parcel { id: 7.0, what: "antivenom".to_owned(), name: "Bee".to_owned(), from: "Bee".to_owned(), x: at.x, z: at.z, since: game.now });
+        game.take_parcel(1, 7.0);
+        assert!(told(&game, 1, "Your pack is full, so it stays here. It waits for 7 more days"));
+        assert_eq!(game.parcels.len(), 1);
+        game.player_mut(1).unwrap().run.pack = Vec::new();
+        game.take_parcel(1, 7.0);
+        assert!(game.parcels.is_empty() && game.player(1).unwrap().run.packed("antivenom"));
     }
 
     #[test]
