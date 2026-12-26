@@ -66,6 +66,8 @@ pub fn hides() -> &'static Vec<Spot> {
 /// How far from where it coiled a wild snake's lunge can land. The page draws
 /// this same distance on the ground, so a hiker outside it is safe.
 pub const LUNGE: f64 = 2.2;
+/// This close, the first snake of somebody new sits still and rattles.
+const PATIENT: f64 = 12.0;
 /// Whoever stays this far from a snake in a mine is left alone.
 const CLEAR: f64 = 3.0;
 /// How close a chasing snake comes before it coils to lunge.
@@ -310,7 +312,12 @@ impl Game {
         let face = player.b.face;
         let moved_at = player.b.moved_at.unwrap_or(0.0);
         let riding = player.line.as_ref().map_or(false, |line| line.rider == Rider::Wild(wild));
+        let patient = player.is_unwarned(now);
         let Some(actor) = self.actor_mut(wild) else { return false };
+        if patient && actor.threat(now).is_some() && dist(actor.b.at, at) < PATIENT {
+            actor.keep_rattling(key, at, now);
+            return false;
+        }
         match actor.chase(key, spot, now, at, face, moved_at, riding) {
             Step::Wait => false,
             Step::Bite => true,
@@ -342,6 +349,19 @@ impl Actor {
     pub fn lunge_in(&self, now: f64) -> Option<f64> {
         self.threat(now)?;
         self.aim.map(|(_, since)| (since + self.spot.windup - now).max(0.0))
+    }
+
+    /// Stay where it is, and tell somebody new for as long as it takes.
+    fn keep_rattling(&mut self, hiker: Key, at: Pt, now: f64) {
+        self.target = Some(hiker);
+        self.hiding = false;
+        self.aim = None;
+        self.b.hidden = false;
+        self.b.stance = Stance::Coil;
+        self.b.rattled_at = Some(now);
+        if at != self.b.at {
+            self.b.face = pt(at.x - self.b.at.x, at.z - self.b.at.z);
+        }
     }
 
     fn porch(&self) -> Option<Pt> {

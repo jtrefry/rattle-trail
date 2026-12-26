@@ -58,7 +58,7 @@ static TIPS: [Tip; 29] = [
     Tip { role: HIKER, ..tip("stove", "stove", Where::Valley, "The stove in here is hot", "Two common finds make one medicine, and you have two. Stand beside the stove, and choose which.") },
     tip("nerve", "nerve", Where::Anywhere, "Your nerve is rising", "The longer you carry your finds, the more they are worth: up to three times as much."),
     Tip { role: HIKER, ..tip("warning", "warning", Where::Anywhere, "That rattle is a snake", "Look for the coil, and step aside when it strikes.") },
-    Tip { role: HIKER, ..tip("bite", "bite", Where::Valley, "Snakebite", "Each bite costs you nerve. The third ends your run, and only a quarter of your finds are saved.") },
+    Tip { role: HIKER, ..tip("bite", "bite", Where::Valley, "Snakebite", "That was one of three. The third ends your walk, and only a quarter of your finds come home with you.") },
     tip("omen", "omen", Where::Event, "A great event", "Follow the arrow at the top of the screen. Everybody can join in, and nobody can take your share."),
     tip("rank", "rank", Where::Anywhere, "You ranked up", "You have a craft point. Spend it in the journal, under Camp. It helps from your next run."),
     // What every far world has in common.

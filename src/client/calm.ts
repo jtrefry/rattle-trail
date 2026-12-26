@@ -179,6 +179,9 @@ export function createCards(most=4,ms=4500) {
       if (quiet!==undefined) {
         if (one && !cards.includes(one)) one=null;
         if (!held && !none) one??=cards.findLast(card=>now>=quiet || atOnce(card)) ?? null;
+        // Of what only passes by, one waits, and no queue follows somebody about.
+        const passing=cards.filter(card=>card!==one && (small(card)>0 && card.kind!=="say" || card.kind==="scare"));
+        cards=cards.filter(card=>!passing.includes(card) || card===passing[0]);
       } else one=null;
       const shown=none ? [] : quiet!==undefined ? one && (!held || one.kind==="say") ? [one] : [] : held ? cards.filter(one=>one.kind==="say").slice(0,1) : cards;
       for (const card of cards) if (shown.includes(card)) card.ms-=gone; else card.waits-=gone;

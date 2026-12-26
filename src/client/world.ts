@@ -262,7 +262,7 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(wha
   const gear=riverGear(forest.surface,groundHeight,forest.maps) as RiverGear;
   const prey=preyIn(scene,groundHeight,ready);
   gear.floor=floorHeight;
-  addWaymarks(scene, groundHeight);
+  const signsMakeWay = addWaymarks(scene, groundHeight);
 
   const actors: Actors = new Map();
   const chips = [] as unknown as Chips;
@@ -639,14 +639,14 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(wha
     cabinBlend = approach(cabinBlend,reveal ? 1 : 0,dt,.16);
     laden = approach(laden,you.load && viewMode==="follow" ? 1 : 0,dt,.5);
     const own = viewMode==="follow" && !snakeView ? you.home?.scenes.find(one=>one.mine && !SITTING.includes(one.id) && one.age<one.lasts-1.5) : undefined;
-    const apart = own ? Math.hypot(own.x-focusX,own.z-focusZ) : 0;
-    if (own) happens.set(own.x,floorHeight(own.x,own.z)+.5,own.z);
+    const shows = own && stories?.stageOf(own.id), apart = shows ? Math.hypot(shows.x-focusX,shows.z-focusZ) : 0;
+    if (shows) happens.set(shows.x,floorHeight(shows.x,shows.z)+.5,shows.z);
     // Whoever begins something with their back to it is turned round to it, once.
-    if (own && begun!==own.id && apart>.4 && apart<5) {
-      const toward=Math.atan2(focusX-own.x,focusZ-own.z);
+    if (shows && begun!==own.id && apart>.4 && apart<5) {
+      const toward=Math.atan2(focusX-shows.x,focusZ-shows.z);
       if (Math.cos(toward-yaw)<.6) asked=[toward,-.3];
     }
-    begun = own?.id ?? "";
+    begun = shows ? own.id : "";
     beside = approach(beside,apart>.4 && apart<5 ? 1 : 0,dt,.6);
     const crouched = you && you.stance === "crouch";
     const hop = self && !self.fallen ? self.up ?? 0 : 0;
@@ -712,8 +712,8 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(wha
       // And nobody's own back is in front of what they have just begun.
       const toward=Math.atan2(focus.x-happens.x,focus.z-happens.z)-yaw, turned=Math.atan2(Math.sin(toward),Math.cos(toward));
       const orbit=yaw-1.03*fallView-.5*laden-beside*(turned<0 ? -1 : 1)*Math.max(0,.8-Math.abs(turned));
-      const dist = Math.max(minDist, snakeView ? farDist * (1 - close) + 0.045 * grown * close : farDist-.85*fallView-.55*laden);
-      const outdoorPitch = viewMode === "trail" ? Math.max(pitch,.55) : you.line ? Math.max(pitch,.4) : self?.fallen ? Math.max(pitch,.12+.18*fallView) : followClose() > .35 ? pitch : Math.max(pitch,0);
+      const dist = Math.max(minDist, snakeView ? farDist * (1 - close) + 0.045 * grown * close : farDist-.85*fallView-.55*laden-.7*beside);
+      const outdoorPitch = viewMode === "trail" ? Math.max(pitch,.55) : you.line ? Math.max(pitch,.4) : self?.fallen ? Math.max(pitch,.12+.18*fallView) : followClose() > .35 ? pitch : Math.max(pitch,.5*beside);
       const cabinPitch = viewMode === "trail" ? 1.04 : .52;
       const trailPitch = THREE.MathUtils.lerp(outdoorPitch,Math.max(cabinPitch,pitch),cabinBlend);
       const near = followClose();
@@ -745,6 +745,7 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(wha
           const pad = snakeView && close > 0.35 ? 0.03 : 0.25;
           limit = Math.min(reach,Math.max(minDist, hits[0]!.distance - clear - pad));
         }
+        if (you.there) limit = Math.min(limit,Math.max(minDist,far.within(focus,lookDir)));
         cameraReach = cameraReach >= limit ? limit : approach(cameraReach,limit,dt,.14);
         if (cameraReach < reach-.001) {
           const safe = cameraReach;
@@ -776,6 +777,7 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(wha
       look.y += Math.hypot(look.x-camera.position.x,look.z-camera.position.z)*Math.tan(-pitch);
     if(!reduceMotion) workCamera(self,you.kit!,camera,look,trailTime());
     aimCamera(look);
+    if (!you.there) signsMakeWay(camera.position,viewMode==="eyes" ? camera.position : focus);
     if (sky && !reduceMotion) camera.rotateZ(-.13 * sky.bank);
     ambient.intensity=indoor && focusZ<0 ? .84 : 1.25;
     sun.visible = !indoor;
@@ -837,7 +839,7 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(wha
     const down=(state.view.snakes || []).filter(one=>!one.carriedBy && !one.up && !one.flight && !one.along).flatMap(({id})=>actors.get(id) ?? []).filter(actor=>actor.leap?.hiker!==state!.you.id);
     under(down.flatMap(({animal,slid})=>animal ? [{animal,slid}] : []),camera.position);
     letShow(Array.from(actors.values()).flatMap(({animal}) => animal?.object.visible ? [animal] : []),camera);
-    if (viewMode!=="eyes") far.comeClose(camera);
+    if (viewMode!=="eyes") { far.comeClose(camera); stories?.comeClose(camera); }
     if (far.rolled) camera.rotateZ(far.rolled);
     if (self?.hacking && viewMode==="eyes") camera.rotateX(-.055*self.hacking);
     waves.tick(dt);
@@ -930,6 +932,14 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(wha
       return !raycaster.intersectObjects(you.there ? far.solid : mineAt(you.x) ? [forest.pickTarget] : solidBlockers(false),true).length;
     },
     inPicture,
+    /** Whether something small on the ground there is well inside the picture, and nothing solid hides it. */
+    sees(x: number,z: number) {
+      const at=new THREE.Vector3(x,(far.realm() ? 0 : groundHeight(x,z))+.6,z), seen=at.clone().project(camera);
+      if (seen.z>1 || Math.abs(seen.x)>.85 || Math.abs(seen.y)>.8) return false;
+      raycaster.far=at.sub(camera.position).length()-.6;
+      raycaster.set(camera.position,at.normalize());
+      return !raycaster.intersectObjects(solidBlockers(false),true).length;
+    },
     yaw: () => yaw,
     /** Where a scene has just sent the player, if it has. */
     strolled: () => far.strolled(),
@@ -1701,6 +1711,16 @@ export async function createPreview(canvas: HTMLCanvasElement) {
       draw();
     }
   };
+  // On a busy graphics card the first pictures of somebody can miss a part of
+  // them, for as long as a minute. So nobody is shown before the card has all
+  // that they are made of, and the picture is taken again for a while.
+  let again = 0, tries = 0;
+  function redraw() {
+    draw();
+    clearTimeout(again);
+    if (tries++ < 60) again = window.setTimeout(redraw,tries < 8 ? 250 : 1000);
+  }
+  canvas.style.opacity = "0";
   return (look: Look, field?: string) => {
     if (actor) {
       sendOff(actor.group,actor.worn);
@@ -1710,9 +1730,11 @@ export async function createPreview(canvas: HTMLCanvasElement) {
     actor.mixer?.update(0.12);
     if (field === "pack") angle = 2.86;
     if (field === "body" || field === "skin" || field === "shirt") angle = 0.35;
-    draw();
-    // On a busy graphics card, the first picture of something new can miss a part of it.
-    setTimeout(draw,250);
+    tries = 0;
+    void renderer.compileAsync(scene,camera).catch(() => {}).then(() => {
+      canvas.style.opacity = "";
+      redraw();
+    });
   };
 }
 

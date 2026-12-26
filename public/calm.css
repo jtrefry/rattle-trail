@@ -90,6 +90,17 @@
 
 /* On a first walk each line and button comes when it first means something: `first-walk.ts` says when. */
 #play [data-later] { display:none!important }
+/* Requests come one at a time, too. */
+#tasks[data-most="1"] li:nth-child(n+2),#tasks[data-most="2"] li:nth-child(n+3) { display:none }
+/* Before the valley they need their hiker, their name, and one button. The page is this small until they ask for more, or have met it. */
+#outfit.first:not([hidden]) { display:flex; flex-direction:column }
+#outfit.first :is(.song,.how-open,#roles,#career,#hike>label,#hike>select,.mission,#choices,.fitting span) { display:none }
+#outfit.first:not(.ranked) #camp { display:none }
+#outfit.first #hike { order:1 } #outfit.first #start { order:2 } #outfit.first #everything { order:3; align-self:center; margin-top:.9rem }
+#outfit.first .wardrobe { display:block } #outfit.first #preview { height:clamp(150px,46vh,420px) }
+/* A phone shows a part of the map that can be read, and a finger moves it. */
+#chart-box { overflow-x:auto; overscroll-behavior-x:contain; border-radius:6px }
+@media(max-width:800px),(max-height:500px) { #chart[width="1920"] { width:auto; max-width:none; max-height:none; height:clamp(230px,58vh,340px) } }
 /* The sprint bar is there only while it fills. */
 #stamina.full { display:none }
 .new-here { box-shadow:0 0 0 2px var(--gold),0 0 18px #ffd58c88!important; border-radius:6px }

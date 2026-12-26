@@ -14,6 +14,8 @@ export interface Moment {
   waited: number; gone: number;
   /** Craft points that are not spent. */
   points: number;
+  /** Whether something on the ground there is in the picture, with nothing in front of it. */
+  sees(x: number,z: number): boolean;
 }
 type True = (now: Moment) => boolean;
 
@@ -52,6 +54,8 @@ export const TRUE: Record<string, True>={
 
 /** Some of them are only not true yet, and wait for it. */
 const LATER: Record<string, True>={
+  // "Something glints." So they have to see it.
+  hiker:({you,sees})=>Boolean(you.legend?.glints.some(([,x,z])=>Math.hypot(x-you.x,z-you.z)<SEEN && sees(x,z))),
   // It is about the bar, and at camp there is none.
   air:({you})=>Boolean(you.there?.gauge && !you.there.haven && !you.there.gauge.clear),
   // "Soon it will be dark."
@@ -64,6 +68,6 @@ const busy: True=({you,view:{omen}})=>Boolean(omen && !omen.quiet && (omen.got |
 /** Whether it is still true. */
 export const holds=(id: string,now: Moment)=>TRUE[id]?.(now) ?? true;
 /** Whether this is the time for it. */
-export const timely=(id: string,now: Moment)=>(LATER[id]?.(now) ?? true) && (id==="omen" || id==="warning" || !busy(now));
-/** This one is about the snake in front of them, so it does not wait until that is gone. */
-export const helps=(id: string)=>id==="warning";
+export const timely=(id: string,now: Moment)=>(LATER[id]?.(now) ?? true) && (id==="omen" || helps(id) || !busy(now));
+/** These are about the snake in front of them, so they do not wait until that is gone. */
+export const helps=(id: string)=>id==="warning" || id==="bite" || id==="bite-far";

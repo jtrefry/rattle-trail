@@ -21,15 +21,15 @@ function remembered(): string[] {
 }
 
 /** What to do about what is happening now. */
-const SOON=["warning","hiker"];
+const SOON=["warning","hiker","bite","bite-far"];
 /** A tip may be here before the view that it is about, but never by more than this. */
 const SOON_MS=2000;
 
 /** Whoever has done what a tip is about needs no more of it than they have seen. */
 const DID: {[type in ToPlayer["type"]]?: string[]}={find:["hiker"],bank:["find-hiker","find-snake","find-far"]};
 
-/** `seen` is the last view, and `points` how many craft points are left to spend. */
-export function setupGuide(turns: Turns,send: (message: ToTrail) => void,seen: () => { you: You; view: View } | null,points: () => number) {
+/** `seen` is the last view, `points` how many craft points are left to spend, `sees` whether a place is in the picture, and `shows` hears of each tip as it comes up. */
+export function setupGuide(turns: Turns,send: (message: ToTrail) => void,seen: () => { you: You; view: View } | null,points: () => number,sees: (x: number,z: number) => boolean=()=>true,shows: (id: string) => void=()=>{}) {
   /** Read here long ago. The server may send one of them before it has heard so. */
   let old: string[]=[];
   /** What was on the screen in this run, at least for a moment. */
@@ -86,7 +86,7 @@ export function setupGuide(turns: Turns,send: (message: ToTrail) => void,seen: (
       if (waits) return;
       const now=()=>{
         const {you,view}=seen()!, {at,x=you.x,z=you.z}=heard.get(id)!;
-        return {you,view,points:points(),waited:performance.now()-at,gone:Math.hypot(you.x-x,you.z-z)};
+        return {you,view,sees,points:points(),waited:performance.now()-at,gone:Math.hypot(you.x-x,you.z-z)};
       };
       let there=false;
       turns.say({
@@ -101,6 +101,7 @@ export function setupGuide(turns: Turns,send: (message: ToTrail) => void,seen: (
           $("tip").hidden=false;
           up=id;
           begun.add(id);
+          shows(id);
         },
         erase() {
           $("tip").hidden=true;

@@ -201,7 +201,8 @@ impl Omen {
     /// or be in the middle of it.
     fn calls(&self, player: &Player, now: f64) -> bool {
         let place = !matches!(self.kind, Kind::Starfall);
-        player.knows_the_way(now) || (place && player.found_event(self.at)) || self.shares.iter().any(|share| share.key == player.key)
+        let feared = matches!(self.kind, Kind::Thunder) && player.starts_gently();
+        (player.knows_the_way(now) && !feared) || (place && player.found_event(self.at)) || self.shares.iter().any(|share| share.key == player.key)
     }
 
     /// Change what one player has done, and give it back.
@@ -265,6 +266,9 @@ impl Game {
         Some((omen.kind.id(), omen.at))
     }
 }
+
+/// Old Thunder wakes this far from somebody new, at least, in meters.
+const WELL_CLEAR: f64 = 110.0;
 
 /// Whether a player is where events happen.
 fn abroad(player: &Player) -> bool {
@@ -344,7 +348,9 @@ impl Game {
         let Some(here) = waits.min_by(|a, b| a.due.total_cmp(&b.due)).map(|rest| rest.world) else { return };
         let around: Vec<(Pt, bool)> = there.iter().filter(|(world, _, _)| *world == here).map(|(_, at, gently)| (*at, *gently)).collect();
         let pick = usize::try_from(self.luck.draw(around.len() as u32)).unwrap_or(0);
-        let Some((near, gently)) = around.get(pick).copied() else { return };
+        let Some((near, alone)) = around.get(pick).copied() else { return };
+        // Nothing as large as Old Thunder wakes where somebody new may walk into it.
+        let gently = alone || self.players.iter().any(|p| p.starts_gently() && abroad(p) && dist(p.b.at, near) < WELL_CLEAR);
         if self.an_end_is_on(near) || self.an_end_may_begin(near, CLEAR_MS) {
             if let Some(rest) = self.rests.iter_mut().find(|rest| rest.world == here) {
                 rest.due = now + LATER_MS;
@@ -660,6 +666,9 @@ impl Game {
         let now = self.now;
         let close: Vec<(Key, Pt, bool)> =
             around.iter().filter(|(_, at, _)| dist(*at, omen.at) < 13.0).copied().collect();
+        // It takes no notice of somebody new, and they may help all the same.
+        let known = |key: &Key| self.player(*key).map_or(false, |player| !player.starts_gently());
+        let sought: Vec<(Key, Pt, bool)> = close.iter().filter(|(key, _, _)| known(key)).copied().collect();
         let mut landed: Vec<Pt> = Vec::new();
         omen.tells.retain(|tell| {
             if now >= tell.hits {
@@ -668,7 +677,7 @@ impl Game {
             now < tell.hits
         });
         for spot in landed {
-            for (key, at, hiker) in &close {
+            for (key, at, hiker) in &sought {
                 let gap = dist(*at, spot);
                 if gap > LUNGE_REACH {
                     if gap < 2.6 && *hiker {
@@ -692,11 +701,11 @@ impl Game {
                 }
             }
         }
-        if now >= omen.next && !close.is_empty() {
+        if now >= omen.next && !sought.is_empty() {
             // It tires more slowly than the scales run out.
             omen.next = now + (1900.0 - 70.0 * omen.gathered as f64).max(1050.0);
-            let pick = usize::try_from(self.luck.draw(close.len() as u32)).unwrap_or(0);
-            if let Some((key, at, _)) = close.get(pick) {
+            let pick = usize::try_from(self.luck.draw(sought.len() as u32)).unwrap_or(0);
+            if let Some((key, at, _)) = sought.get(pick) {
                 let moving = self.player(*key).map_or(pt(0.0, 0.0), |player| {
                     if player.b.moved_at.map_or(false, |moved| now - moved < 250.0) {
                         player.b.face

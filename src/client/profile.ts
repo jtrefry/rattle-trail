@@ -154,7 +154,8 @@ function openBite() {
 }
 
 /** Say what bit this hiker, and offer the profile if a player owns it. */
-export function bitten({ owner, snake }: Biter,turns: Turns) {
+/** Somebody new has enough to read after a bite, so they are only told of a snake that somebody plays. */
+export function bitten({ owner, snake }: Biter,turns: Turns,wild: boolean) {
   const kind = kindOf(snake);
   const owned = Boolean(owner && !snake.loaner);
   setLastBite({ owner, snake });
@@ -162,6 +163,7 @@ export function bitten({ owner, snake }: Biter,turns: Turns) {
   const special = snake.epic ? "Epic "+words(snake.epic) : snake.rare ? "Rare "+words(snake.rare) : kind;
   $("result-biter").hidden = !owned;
   const bitten = performance.now();
+  if (!owned && !wild) return;
   turns.say({
     // Who it was matters while it still hurts.
     soon: true,

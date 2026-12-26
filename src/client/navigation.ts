@@ -7,7 +7,9 @@ import type { You } from "./api.ts";
 import type { Point } from "../layout.ts";
 import type { Cell } from "../mines.ts";
 import { STARTS, FINISHES, MIN_X, MAX_X, TRAILS, CABINS, CAVES, onTrail } from "../layout.ts";
+import { cabinName } from "../pack.ts";
 import { drawOn } from "./draw-on.ts";
+import { writeNames } from "./place-names.ts";
 
 export function directionArrow(bearing: number) {
   return ["↑","↖","←","↙","↓","↘","→","↗"][(Math.round(bearing * 4 / Math.PI) % 8 + 8) % 8];
@@ -34,10 +36,10 @@ export function recordSurvey(visited: Set<Cell>,you: You) {
 }
 
 /** `marks` are places known by name, and `omen` is where a great event is. */
-export function drawMap(canvas: HTMLCanvasElement, you: You, yaw: number, visited: Set<Cell>, marks: (Point & {known: boolean})[]=[], omen: (Point & {name: string}) | null=null) {
+export function drawMap(canvas: HTMLCanvasElement, you: You, yaw: number, visited: Set<Cell>, marks: (Point & {known: boolean; name?: string})[]=[], omen: (Point & {name: string}) | null=null) {
   const mine = mineAt(you.x);
-  canvas.width = mine ? 1056 : 1280;
-  canvas.height = mine ? 864 : 320;
+  canvas.width = mine ? 1056 : 1920;
+  canvas.height = mine ? 864 : 480;
   const ctx = drawOn(canvas);
   if (mine) {
     const surveyed = mine.cells.filter(cell=>visited.has(cell));
@@ -122,7 +124,7 @@ export function drawMap(canvas: HTMLCanvasElement, you: You, yaw: number, visite
     ctx.fill();
   }
   ctx.strokeStyle = "#ddc599";
-  ctx.lineWidth = 4;
+  ctx.lineWidth = 6;
   ctx.lineCap = "round";
   for (const [a,b,c,d] of TRAILS) {
     ctx.beginPath();
@@ -130,51 +132,66 @@ export function drawMap(canvas: HTMLCanvasElement, you: You, yaw: number, visite
     ctx.lineTo(x(c),z(d));
     ctx.stroke();
   }
-  ctx.font = "bold 17px system-ui";
   for (const {tools} of BANKS) {
     ctx.fillStyle="#a7ebd0";
-    ctx.fillRect(x(tools.x)-5,z(tools.z)-5,10,10);
-    ctx.fillText("Tackle",x(tools.x)-50,z(tools.z)-10);
+    ctx.fillRect(x(tools.x)-6,z(tools.z)-6,12,12);
   }
-  for (const point of [...CAVES,...CABINS]) {
-    ctx.fillStyle = (CAVES as Point[]).includes(point) ? "#081d1c" : "#bd7749";
-    ctx.fillRect(x(point.x)-7,z(point.z)-7,14,14);
+  ctx.fillStyle = "#081d1c";
+  for (const cave of CAVES) ctx.fillRect(x(cave.x)-11,z(cave.z)-11,22,22);
+  // A house, as this is where everybody takes what they have found.
+  ctx.lineWidth = 3;
+  for (const cabin of CABINS) {
+    const [px,pz]=[x(cabin.x),z(cabin.z)];
+    ctx.beginPath();
+    for (const [dx,dz] of [[-20,0],[0,-20],[20,0],[14,0],[14,17],[-14,17],[-14,0]] as const) ctx.lineTo(px+dx,pz+dz);
+    ctx.closePath();
+    ctx.fillStyle = "#d98a55";
+    ctx.strokeStyle = "#fff2d3";
+    ctx.fill();
+    ctx.stroke();
   }
   for (const point of [...STARTS,...FINISHES]) {
     ctx.fillStyle = (STARTS as Point[]).includes(point) ? "#fff2d3" : "#ffb656";
-    ctx.fillRect(x(point.x)-6,z(point.z)-15,12,30);
+    ctx.fillRect(x(point.x)-8,z(point.z)-22,16,44);
   }
   ctx.fillStyle = "#ffb656";
   for (const mine of MINES) {
-    ctx.fillText(mine.name,x(mine.x)+10,z(mine.z)-12);
     ctx.beginPath();
-    ctx.arc(x(mine.x),z(mine.z),10,0,2*Math.PI);
+    ctx.arc(x(mine.x),z(mine.z),14,0,2*Math.PI);
     ctx.fill();
   }
-  ctx.textAlign="center";
   for (const mark of marks) {
+    // A cabin has a sign of its own.
+    if (CABINS.some(cabin=>Math.hypot(cabin.x-mark.x,cabin.z-mark.z)<3)) continue;
     ctx.fillStyle=mark.known ? "#ffd58c" : "#8fa79c";
     ctx.beginPath();
-    ctx.arc(x(mark.x),z(mark.z),5,0,2*Math.PI);
+    ctx.arc(x(mark.x),z(mark.z),8,0,2*Math.PI);
     ctx.fill();
-    if (!mark.known) ctx.fillText("?",x(mark.x),z(mark.z)-10);
   }
+  // Everybody is sent to a cabin, so its name is there before they have seen it.
+  const pale="#fff2d3", gold="#ffcf85", at=(point: Point,name: string,color=pale)=>({x:x(point.x),z:z(point.z),name,color});
+  writeNames(ctx,[...CABINS.map((cabin,i)=>at(cabin,cabinName(i)+" cabin")),...MINES.map(mine=>at(mine,mine.name,gold)),
+    ...marks.filter(mark=>mark.known && mark.name && !/cabin$/.test(mark.name)).map(mark=>at(mark,mark.name!)),
+    ...marks.filter(mark=>!mark.known).map(mark=>at(mark,"?","#b9cdc3")),...BANKS.map(({tools})=>at(tools,"Tackle","#a7ebd0"))],26,CABINS.length+MINES.length);
+  ctx.textAlign="center";
+  ctx.font="bold 26px system-ui";
   if (omen) {
     ctx.strokeStyle="#d8a6ff";
-    ctx.lineWidth=5;
+    ctx.lineWidth=7;
     ctx.beginPath();
-    ctx.arc(x(omen.x),z(omen.z),20,0,2*Math.PI);
+    ctx.arc(x(omen.x),z(omen.z),30,0,2*Math.PI);
     ctx.stroke();
     ctx.fillStyle="#ecd4ff";
-    ctx.fillText(omen.name,Math.max(80,Math.min(canvas.width-80,x(omen.x))),z(omen.z)+(omen.z<62 ? 40 : -28));
+    ctx.fillText(omen.name,Math.max(120,Math.min(canvas.width-120,x(omen.x))),z(omen.z)+(omen.z<62 ? 60 : -42));
   }
   ctx.textAlign="start";
-  drawPlayer(ctx,x(you.x),z(you.z),yaw);
+  drawPlayer(ctx,x(you.x),z(you.z),yaw,1.5);
 }
 
-export function drawPlayer(ctx: CanvasRenderingContext2D,px: number,pz: number,yaw: number) {
+export function drawPlayer(ctx: CanvasRenderingContext2D,px: number,pz: number,yaw: number,size=1) {
   ctx.save();
   ctx.translate(px,pz);
+  ctx.scale(size,size);
   ctx.rotate(-yaw);
   ctx.beginPath();
   ctx.moveTo(0,-18);

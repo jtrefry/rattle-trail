@@ -105,7 +105,7 @@ impl Game {
     pub fn seek(&mut self, key: Key) {
         let now = self.now;
         let open = self.rings_open && self.legends;
-        let Some(player) = self.player_mut(key).filter(|player| open && player.hiker() && player.about() && now - player.seeking.looked_at >= LOOKS_MS && now >= player.seeking.hushed_until) else { return };
+        let Some(player) = self.player_mut(key).filter(|player| open && player.hiker() && player.about() && !player.run.first.learning && now - player.seeking.looked_at >= LOOKS_MS && now >= player.seeking.hushed_until) else { return };
         player.seeking.looked_at = now;
         player.seeking.near.retain(|(_, since)| now - since < REMINDS_MS);
         let Some((id, words, there)) = self.player(key).and_then(|player| self.warmer(player)) else { return };
@@ -272,6 +272,7 @@ mod tests {
         game.keep_profile(&account, &profile);
         let player = game.player_mut(1).unwrap();
         player.trip = None;
+        player.run.first = Default::default();
         pack(&mut game, 1, &["jar"]);
         game
     }

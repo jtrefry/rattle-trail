@@ -10,13 +10,18 @@
 //! their way. Others who are there play theirs meanwhile, and a newcomer who
 //! walks up to one has found it by themselves.
 
-use super::legend::Profile;
+use json::Value;
+
+use super::goods::Contract;
+use super::legend::{has, list_in, Profile};
+use super::out::{strings, Out};
 use super::state::{Game, Key, Player};
 use super::util::{dist, Pt};
 use super::worlds::of;
 
 /// From the first find that somebody brings home until they know their way.
-const SETTLE_MS: f64 = 150_000.0;
+/// The page has the most to show them just then.
+const SETTLE_MS: f64 = 420_000.0;
 /// Whoever brings nothing home knows their way after this long on the trail.
 const LONG_ENOUGH_MS: f64 = 720_000.0;
 /// No great event begins beside somebody who has only just arrived.
@@ -34,10 +39,27 @@ const READING_MS: f64 = 20_000.0;
 /// A glint this close is one that they can see.
 const GLINT: f64 = 15.0;
 
+/// Whoever has just arrived for one of their first trips looks about for this long.
+const FIRST_LOOK_MS: f64 = 150_000.0;
+/// The first rattle of anybody goes on for this long before that snake does anything else.
+const LISTEN_MS: f64 = 14_000.0;
+
+/// The parts of the screen, by their names in `src/client/first-walk.ts`. A
+/// profile remembers these, so they stay. After `all` nothing waits any more.
+const PARTS: [&str; 21] = [
+    "bites", "pack", "snakes", "legs", "say", "map", "journal", "nerve", "players", "bag", "rank", "request", "requests", "points", "progress", "clue", "views",
+    "snake", "craft", "leave", "all",
+];
+
 /// How far somebody is on their first walk. An old hand has none of it.
 #[derive(Clone, Copy, Default)]
 pub struct FirstWalk {
+    /// Nothing of theirs was ever safe at home before this run.
     pub new: bool,
+    /// Their screen still grows, one part at a time. That takes about an hour, over as many trips as they like.
+    pub learning: bool,
+    /// Until when no snake bites them, as they have not been told yet what a rattle is.
+    unwarned_until: f64,
     pub since: f64,
     /// When they first brought something home, or 0.
     pub banked_at: f64,
@@ -47,12 +69,30 @@ pub struct FirstWalk {
 
 impl FirstWalk {
     pub fn begin(profile: &Profile, now: f64) -> FirstWalk {
-        let new = profile.finds.is_empty() && profile.visits.is_empty();
-        FirstWalk { new, since: now, banked_at: 0.0, busy_until: now + FIRST_STEPS_MS }
+        let (new, learning) = (profile.is_new(), profile.is_learning());
+        let unwarned_until = if learning && !has(&profile.tips, "warning") { f64::INFINITY } else { 0.0 };
+        FirstWalk { new, learning, unwarned_until, since: now, banked_at: 0.0, busy_until: now + FIRST_STEPS_MS }
     }
 
     fn settled(&self, now: f64) -> bool {
-        !self.new || (self.banked_at > 0.0 && now - self.banked_at > SETTLE_MS) || now - self.since > LONG_ENOUGH_MS
+        !self.new || if self.banked_at > 0.0 { now - self.banked_at > SETTLE_MS } else { now - self.since > LONG_ENOUGH_MS }
+    }
+}
+
+impl Profile {
+    fn is_new(&self) -> bool {
+        self.finds.is_empty() && self.visits.is_empty()
+    }
+
+    /// Whether there are parts of the screen that they have not met. A profile
+    /// from before there was a list has met everything.
+    fn is_learning(&self) -> bool {
+        !has(&self.met, "all") && (self.is_new() || !self.met.is_empty())
+    }
+
+    /// Nobody is asked to bite hikers before they know that one can be a snake.
+    pub fn may_be_asked(&self, job: &Contract) -> bool {
+        job.deed != "bite" || !self.is_learning() || has(&self.met, "snake")
     }
 }
 
@@ -66,13 +106,20 @@ impl Player {
     /// Whether a great event may begin beside them.
     pub fn ready_for_events(&self, now: f64) -> bool {
         let first = &self.run.first;
-        self.knows_the_way(now) && now - first.since > ARRIVED_MS && (!first.new || now >= first.busy_until)
+        let looks = if first.learning { FIRST_LOOK_MS } else { ARRIVED_MS };
+        self.knows_the_way(now) && now - first.since > looks && (!first.new || now >= first.busy_until)
     }
 
-    /// Whether what begins beside them must be a gentle one. The first great
-    /// event of anybody is not a rattlesnake as long as a barn.
+    /// Whether they are too new for a rattlesnake as long as a barn. It does
+    /// not wake near them, and it takes no notice of them.
     pub fn starts_gently(&self) -> bool {
-        self.run.first.new
+        self.run.first.new || self.run.first.learning
+    }
+
+    /// Whether a snake may only rattle at them. Nobody is bitten before they
+    /// have heard one, and had time to read what it was.
+    pub fn is_unwarned(&self, now: f64) -> bool {
+        now < self.run.first.unwarned_until && of(self.b.at).far.is_none()
     }
 
     /// Whether they have come up to a great event by themselves.
@@ -99,6 +146,47 @@ impl Game {
         let near = |player: &Player| player.run.glints.iter().any(|glint| dist(glint.at, player.b.at) < GLINT);
         if self.player(key).map_or(false, near) {
             self.tip(key, "glint");
+        }
+    }
+
+    /// A rattle. If it is the first one of their life, it is a long one.
+    pub fn first_rattle(&mut self, key: Key) {
+        let until = self.now + LISTEN_MS;
+        if let Some(player) = self.player_mut(key) {
+            player.run.first.unwarned_until = player.run.first.unwarned_until.min(until);
+        }
+    }
+
+    /// The screen of whoever is still new shows what they have met, on
+    /// whatever screen they play, and nothing else yet.
+    pub fn send_met(&mut self, key: Key) {
+        let Some(player) = self.player(key).filter(|player| player.run.first.learning) else { return };
+        let (early, account) = (player.run.first.new, player.account.clone());
+        let mut out = Out::new();
+        out.str("type", "met");
+        out.raw("parts", &strings(&self.profile(&account).met));
+        out.bool("early", early);
+        self.send(key, out.finish());
+    }
+
+    /// These parts of the screen have been in front of them now.
+    pub fn parts_met(&mut self, key: Key, data: &Value) {
+        let Some(account) = self.player(key).filter(|player| player.run.first.learning).map(|player| player.account.clone()) else { return };
+        let mut profile = self.profile(&account);
+        let before = profile.met.len();
+        for id in list_in(data, "parts") {
+            if PARTS.contains(&id.as_str()) && !has(&profile.met, &id) {
+                profile.met.push(id);
+            }
+        }
+        if profile.met.len() == before {
+            return;
+        }
+        self.keep_profile(&account, &profile);
+        if has(&profile.met, "all") {
+            for player in self.players.iter_mut().filter(|player| player.account == account) {
+                player.run.first.learning = false;
+            }
         }
     }
 
@@ -184,7 +272,7 @@ mod tests {
         let player = game.player_mut(1).unwrap();
         player.run.satchel.push(find_by("jay").unwrap());
         game.bank(1, "Banked at the cabin");
-        wait(&mut game, 120);
+        wait(&mut game, 390);
         assert!(game.omen.is_none(), "they are still reading about it");
         wait(&mut game, 60);
         assert!(game.omen.is_some());
@@ -204,7 +292,7 @@ mod tests {
     fn the_first_great_event_is_a_gentle_one_and_not_right_after_a_bite() {
         let mut game = trail(&[(1, -53.0)]);
         game.player_mut(1).unwrap().run.first.banked_at = START;
-        game.now += 200_000.0;
+        game.now += SETTLE_MS + 50_000.0;
         let giants = |game: &mut Game| {
             let begun = (0..40).filter(|_| {
                 next_is_due(game);
@@ -214,9 +302,10 @@ mod tests {
             begun.count()
         };
         assert_eq!(giants(&mut game), 0);
-        game.player_mut(1).unwrap().run.first.new = false;
+        let first = game.player(1).unwrap().run.first;
+        game.player_mut(1).unwrap().run.first = FirstWalk::default();
         assert!(giants(&mut game) > 0);
-        game.player_mut(1).unwrap().run.first.new = true;
+        game.player_mut(1).unwrap().run.first = first;
         next_is_due(&mut game);
         game.keep_busy(1);
         wait(&mut game, 45);
@@ -251,6 +340,92 @@ mod tests {
         game.now += 100.0;
         game.omen_step();
         assert!(!told(&mut game, 2, "\"omen\""), "once is enough");
+    }
+
+    /// Everything that would bite somebody who stands still beside a den, for some seconds.
+    fn bites_after(game: &mut Game, seconds: u32) -> u32 {
+        for _ in 0..seconds * 10 {
+            game.now += 100.0;
+            game.check_ambush(1);
+        }
+        game.player(1).map_or(0, |player| player.foot.bites)
+    }
+
+    #[test]
+    fn nobody_is_bitten_before_they_know_what_a_rattle_is() {
+        let mut game = trail(&[(1, -53.0)]);
+        let den = game.sites.iter().find(|spot| spot.id.starts_with("wild") || spot.porch.is_none()).unwrap().at;
+        let player = game.player_mut(1).unwrap();
+        assert!(player.run.first.learning && player.is_unwarned(START + 1e9));
+        player.b.at = pt(den.x + 0.9, den.z);
+        game.outbox.clear();
+        assert_eq!(bites_after(&mut game, 1), 0);
+        assert!(told(&mut game, 1, "That rattle is a snake"));
+        assert_eq!(bites_after(&mut game, 12), 0, "it rattles for as long as it takes to read that");
+        assert_eq!(bites_after(&mut game, 5), 1, "and then it is a snake");
+        assert_eq!(bites_after(&mut game, 4), 1, "nobody gets two at once");
+        // Whoever has read it is warned for life.
+        game.message(1, &json::from_str("{\"type\":\"read\",\"tips\":[\"warning\"]}").unwrap());
+        let profile = game.profile("player-1");
+        assert!(!FirstWalk::begin(&profile, game.now).new || FirstWalk::begin(&profile, game.now).unwarned_until == 0.0);
+    }
+
+    #[test]
+    fn the_screen_of_somebody_new_grows_over_several_trips() {
+        let mut game = trail(&[]);
+        let join = |game: &mut Game| {
+            let data = json::from_str("{\"role\":\"hiker\",\"start\":1}").unwrap();
+            game.join(1, "player-1", &data, Known::default());
+        };
+        join(&mut game);
+        assert!(told(&mut game, 1, "\"parts\":[],\"early\":true"));
+        game.message(1, &json::from_str("{\"type\":\"met\",\"parts\":[\"map\",\"no such part\",\"map\"]}").unwrap());
+        game.player_mut(1).unwrap().run.satchel.push(find_by("jay").unwrap());
+        game.bank(1, "Banked at the cabin");
+        game.leave(1);
+        join(&mut game);
+        assert!(told(&mut game, 1, "\"parts\":[\"map\"],\"early\":false"));
+        let player = game.player(1).unwrap();
+        assert!(!player.run.first.new && player.starts_gently());
+        // They have seen everything.
+        game.message(1, &json::from_str("{\"type\":\"met\",\"parts\":[\"all\"]}").unwrap());
+        assert!(!game.player(1).unwrap().starts_gently());
+        game.leave(1);
+        game.outbox.clear();
+        join(&mut game);
+        assert!(!told(&mut game, 1, "\"parts\""));
+        // Whoever came before there was such a list has finds, and knows it all.
+        let mut old = Profile::default();
+        old.finds.insert("jay".to_owned(), 1.0);
+        assert!(!FirstWalk::begin(&old, START).learning);
+    }
+
+    #[test]
+    fn old_thunder_takes_no_notice_of_somebody_new() {
+        let mut game = trail(&[(1, -53.0), (2, -50.0)]);
+        game.player_mut(1).unwrap().run.first = FirstWalk::default();
+        game.now += 200_000.0;
+        // Somebody new is close to whoever it would wake for.
+        for _ in 0..20 {
+            next_is_due(&mut game);
+            game.omen_due();
+            assert!(!matches!(game.omen.as_ref().map(|omen| omen.kind), Some(Kind::Thunder)));
+        }
+        game.begin_omen(Kind::Thunder, pt(-53.0, 41.0));
+        let at = game.omen.as_ref().unwrap().at;
+        game.player_mut(1).unwrap().b.at = pt(at.x - 90.0, at.z);
+        game.player_mut(2).unwrap().b.at = pt(at.x - 3.0, at.z);
+        for _ in 0..200 {
+            game.now += 100.0;
+            game.omen_step();
+        }
+        assert_eq!(game.player(2).unwrap().foot.bites, 0);
+        game.player_mut(2).unwrap().run.first = FirstWalk::default();
+        for _ in 0..200 {
+            game.now += 100.0;
+            game.omen_step();
+        }
+        assert!(game.player(2).unwrap().foot.bites > 0);
     }
 
     #[test]

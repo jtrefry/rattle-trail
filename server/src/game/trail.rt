@@ -71,9 +71,11 @@ const MAX_NEWBORNS: usize = 6;
 const MISS_COOLDOWN_MS: f64 = 10_000.0;
 /// After a strike at a hiker whose connection is gone.
 const QUIET_COOLDOWN_MS: f64 = 1000.0;
-/// After a bite, a snake has to wind up again. Its hiker gets their feet back
-/// first, and a second in which to use them.
-const BITE_COOLDOWN_MS: f64 = 2500.0;
+/// After a bite nothing bites that hiker again for this long, whoever it is.
+/// Their feet are their own by then, so what they do next is a choice.
+const BITE_REST_MS: f64 = 6000.0;
+/// The snake that did it has to wind up again meanwhile.
+const BITE_COOLDOWN_MS: f64 = BITE_REST_MS;
 const MAX_SUPPLY: f64 = 10_000.0;
 const BIRTH_PLACES: [(&str, Pt); 4] = [
     ("shelf-1", Pt { x: 22.0, z: 48.0 }),
@@ -930,6 +932,9 @@ impl Game {
         if kind == "read" {
             return self.tips_read(key, data);
         }
+        if kind == "met" {
+            return self.parts_met(key, data);
+        }
         if kind == "look" {
             return self.name_it(key, str_in(data, "what"));
         }
@@ -1446,6 +1451,7 @@ impl Game {
         self.shaken(key);
         let Some(player) = self.players.iter_mut().find(|player| player.key == key) else { return };
         player.bitten = bitten;
+        player.safe_until = player.safe_until.max(now + BITE_REST_MS);
         player.foot.take_bite(now, pause, &mut self.rng);
         if let Some(by) = by {
             self.send_biter(key, by);
@@ -1639,6 +1645,7 @@ impl Game {
             if gap <= best
                 && hiker.foot.bites < 3
                 && !hiker.sheltered(now)
+                && !hiker.is_unwarned(now)
                 && player.b.level_with(&hiker.b, now)
                 && Game::can_strike(player, face, coiled, hiker.b.at)
             {
@@ -1796,7 +1803,7 @@ impl Game {
         let Some(hiker_at) = self.angler_at(angler) else { return };
         let safe = match angler {
             Angler::Player(key) => {
-                self.player(key).map_or(true, |p| p.finished || p.protected(now) || p.foot.bites >= 3)
+                self.player(key).map_or(true, |p| p.finished || p.protected(now) || p.is_unwarned(now) || p.foot.bites >= 3)
             }
             Angler::Trainer(key) => {
                 let bites = self.player(key).and_then(|p| p.trainer.as_ref()).map_or(3, |h| h.foot.bites);
@@ -1945,7 +1952,8 @@ impl Game {
     /// Whether the hiker stepped on a snake that can bite. It never waits.
     fn trodden(&mut self, key: Key, spot: &Spot) -> bool {
         let now = self.now;
-        let Some(player) = self.player(key) else { return false };
+        // Even a foot on its back gets a newcomer their first rattle, and no more.
+        let Some(player) = self.player(key).filter(|player| !player.is_unwarned(now)) else { return false };
         let at = player.b.at;
         let known = self.actor_at(player, &spot.id);
         let lies = known.and_then(|wild| self.actor(wild)).map_or(spot.at, |a| a.b.at);
@@ -2018,6 +2026,7 @@ impl Game {
             None => out.raw("sector", "null"),
         }
         self.send(listener, out.finish());
+        self.first_rattle(listener);
         self.tip(listener, "warning");
     }
 

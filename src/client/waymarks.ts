@@ -62,7 +62,19 @@ export function signFace(text: string, width: number) {
   return face;
 }
 
+/** A board this close to where somebody looks along would be all that they see. In meters: gone, and whole again. */
+const GONE = 0.35, WHOLE = 1.1;
+
+/** Put up every sign of the valley. Call the answer for each frame, with where the picture is seen from, and what it is about. */
 export function addWaymarks(scene: THREE.Object3D, ground: Ground) {
+  const boards: { at: THREE.Vector3; wide: number; share: number; paints: THREE.Material[] }[] = [];
+  /** It can make way for the camera. */
+  function board(face: ReturnType<typeof signFace>,wide: number) {
+    const back = face.children[0] as THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
+    back.material = back.material.clone();
+    face.updateWorldMatrix(true,false);
+    boards.push({ at:face.getWorldPosition(new THREE.Vector3()), wide:wide/2, share:1, paints:[face.material,back.material] });
+  }
   const bark = new THREE.TextureLoader().load("/bark.webp");
   bark.colorSpace = THREE.SRGBColorSpace;
   const wood = new THREE.MeshStandardMaterial({ map:bark, color:0xcf9872, roughness:0.9 });
@@ -93,6 +105,7 @@ export function addWaymarks(scene: THREE.Object3D, ground: Ground) {
       label.position.set(0,3.36,0.14*side);
       label.rotation.y = side<0 ? Math.PI : 0;
       group.add(label);
+      board(label,3.4);
     }
     scene.add(group);
   }
@@ -110,5 +123,16 @@ export function addWaymarks(scene: THREE.Object3D, ground: Ground) {
     group.position.set(x,ground(x,z),z);
     group.rotation.y = -Math.PI/2;
     scene.add(group);
+    board(face,1.75);
   }
+  const line = new THREE.Line3(), nearest = new THREE.Vector3();
+  return (eye: THREE.Vector3,about: THREE.Vector3) => {
+    line.set(eye,about);
+    for (const one of boards) {
+      const gap = line.closestPointToPoint(one.at,true,nearest).distanceTo(one.at)-one.wide, share = THREE.MathUtils.smoothstep(gap,GONE,WHOLE);
+      if (share===one.share) continue;
+      one.share = share;
+      for (const paint of one.paints) { paint.transparent = share<1; paint.depthWrite = share===1; paint.opacity = share; paint.visible = share>0; }
+    }
+  };
 }
