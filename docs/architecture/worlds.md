@@ -536,7 +536,7 @@ A phone goes from one network to another, and the server hears nothing of it for
 
 ### Nothing is won by going
 
-`shortcuts.rt` lists every way in which one player can change their place, form, air, bites, or finds without walking, and its tests try each of them on every far world, as a hiker and as a snake, and about a hundred mixtures. Whoever adds a way adds it there.
+`shortcuts.rt` lists every way in which one player can change their place, form, air, bites, or finds without walking, and its tests try each of them on every far world, as a hiker and as a snake, and 64 random mixtures. Whoever adds a way adds it there.
 
 | Way | What becomes of the run |
 | --- | --- |
