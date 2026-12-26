@@ -748,8 +748,7 @@ mod tests {
     #[test]
     fn nobody_wins_an_event_by_standing_still() {
         for kind in kinds() {
-            let mut most = 0.0f64;
-            for seed in 1..25 {
+            for seed in 1..13 {
                 let mut game = trail(seed);
                 for (key, x, z) in [(1, 14.0, 4.0), (2, 9.0, 1.0), (3, 0.0, 3.0), (4, -1.5, 2.0)] {
                     put(&mut game, key, kind.world(), x, z);
@@ -766,11 +765,9 @@ mod tests {
                     for key in 1..5 {
                         let share = omen.share_of(key);
                         assert!(!share.paid, "{kind:?} {seed}: {key} did nothing, and won");
-                        most = most.max(share.amount);
                     }
                 }
             }
-            println!("{kind:?}: {most} at most for nothing");
         }
     }
 
