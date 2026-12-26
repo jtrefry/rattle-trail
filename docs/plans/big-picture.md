@@ -114,6 +114,7 @@ Planets with two suns are real, and three of Jupiter's moons do keep time with e
 - **From afar a snake is lighter to draw, and looks the same.** Its colors and markings are on a map of its skin, not on its corners, so they are as sharp with few triangles as with many.
   - *How it is built:* one snake has several versions on the same bones, and is drawn with the one that fits how wide its body is on the screen. So a giant far away is drawn as finely as anybody else nearby. While one version takes over from the next, for a third of a second, each has a part of the dots. A phone draws at most two snakes finely, and changes one at a time. The rattle keeps every ring in every version, and the eyes are painted on once they are too small to be round. The shadow always comes from the light one.
   - *What it may cost,* with its shadow: on a phone 6,000 triangles in 3 calls nearby, 1,500 in 2 from 12 meters on, and 750 from afar. Six at once stay under 25,000 in 15. `test/snake-weight.test.mjs` counts them.
+  - *What it stands on:* every snake darkens the ground right under its body, on every world and at every hour, so that none seems to hang in the air. There is a soft patch under each part that touches it, and none under what it holds up. All of them together are one draw call. The sun's own shadow of it comes as close as that sun allows (`src/client/shadow.ts` makes both).
 - **They make room.** As more players come as snakes, fewer standard ones stir. One already in sight never vanishes.
 
 ### What each rattle does

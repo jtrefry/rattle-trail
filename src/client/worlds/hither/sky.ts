@@ -9,6 +9,7 @@
 // worlds you stand on.
 import * as THREE from "three";
 import { stores } from "../camp.ts";
+import { shadowGap } from "../../shadow.ts";
 import { rise, speck } from "../painter.ts";
 import type { Light, Now, Stage } from "../painter.ts";
 import { limb, matte, put, tent, weld } from "../props.ts";
@@ -236,7 +237,6 @@ export function raise(stage: Stage,here: Twin) {
   second.shadow.camera.far=70;
   second.shadow.camera.left=second.shadow.camera.bottom=-20;
   second.shadow.camera.right=second.shadow.camera.top=20;
-  second.shadow.bias=-.0012;
   group.add(second,second.target);
 
   const follow=(now: Now)=>{
@@ -254,6 +254,9 @@ export function raise(stage: Stage,here: Twin) {
     way.copy(mirror.sunny.value);
     second.position.set(way.x,Math.max(.16,way.y),way.z).normalize().multiplyScalar(34).add(now.focus);
     second.target.position.copy(now.focus);
+    // Its map has dots twice as wide as the other sun's.
+    shadowGap(second);
+    second.shadow.bias=Math.max(-.0012,2*second.shadow.bias);
     second.intensity=2.4*up*(1-drained(time));
     // It needs one shadow map even at night, or nothing at all can be drawn.
     second.shadow.autoUpdate=up>.02 || !second.shadow.map;

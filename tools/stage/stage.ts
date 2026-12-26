@@ -9,6 +9,7 @@ import type { TrailAnimal } from "../../src/client/animal.ts";
 import { setClock } from "../../src/client/clock.ts";
 import { createFar } from "../../src/client/far.ts";
 import { createTrailSnake, shadeSnake } from "../../src/client/snake.ts";
+import { makeUnder } from "../../src/client/shadow.ts";
 import type { Traits } from "../../src/client/snake-skin.ts";
 import type { There, View, You } from "../../src/client/api.ts";
 import { underfoot } from "../../src/client/worlds/painter.ts";
@@ -32,10 +33,9 @@ const sun=new THREE.DirectionalLight(0xffffff,3), ambient=new THREE.HemisphereLi
 sun.castShadow=true;
 sun.shadow.mapSize.set(2048,2048);
 Object.assign(sun.shadow.camera,{near:1,far:70,left:-22,right:22,top:22,bottom:-22});
-sun.shadow.bias=-.0008;
 scene.add(sun,sun.target,ambient,lamp);
 const far=createFar({scene,sun,ambient,lamp,renderer},{tone() {},rustle() {},shake() {},play() {},hush() {}},false);
-const lying: {animal: TrailAnimal, x: number, z: number}[]=[];
+const lying: {animal: TrailAnimal, x: number, z: number}[]=[], under=makeUnder(scene);
 let alone=false;
 /** Take the picture, of the snakes that lie there alone if only they are asked for. */
 function take() {
@@ -83,6 +83,7 @@ const stage={
       sun.target.updateMatrixWorld();
       far.draw(you(now,x,z),{snakes,hikers:[],newborns:[],gems:[],food:[],fish:[],tracks:[],dust:[],playing:{hikers:1,snakes:0}} as unknown as View,focus,camera,1/60,time+i/60);
     }
+    under(lying.map(({animal})=>animal),camera.position);
     take();
   },
   /** Leave everything but the snakes out of the picture. Without a graphics card, the rest takes a second every time. */
@@ -120,6 +121,8 @@ const stage={
     return all.sort((a,b)=>b[0]-a[0]).slice(0,most).map(([,line])=>line);
   },
   realm:far.realm,
+  /** For whoever measures a shadow. */
+  scene,sun,
 };
 export type Stage=typeof stage;
 Object.assign(window,{stage});

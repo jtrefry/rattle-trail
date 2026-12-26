@@ -32,8 +32,16 @@ export interface SnakeMotion {
   bodyLen: number;
   P: { lift: Float32Array | Float64Array; /** How far each part bends to the side, in radians. */ dyaw: Float32Array | Float64Array };
   affect: Float32Array | Float64Array;
-  /** Where its joints are, east of the middle of the world. */
+  /** Where its joints are, and half as thick as the body is there. */
   px: Float32Array | Float64Array;
+  py: ArrayLike<number>;
+  pz: ArrayLike<number>;
+  r: ArrayLike<number>;
+  /** Which way is up from the ground under each, and how high it lies on other parts of its own body. */
+  nx: ArrayLike<number>;
+  ny: ArrayLike<number>;
+  nz: ArrayLike<number>;
+  stack: ArrayLike<number>;
   /** Lay each part of the body on top of whatever it lies across. */
   selfContact(): void;
   /** What it looks at, if anything. */
