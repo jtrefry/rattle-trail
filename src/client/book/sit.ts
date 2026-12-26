@@ -12,7 +12,7 @@ import { irisesOf } from "../../snake-model/paint.ts";
 import type { Pose } from "./ink.ts";
 
 /** Which way a snake looks, so that its head is seen from the side, and its rattle stands clear of it. */
-const HEADING=-.05;
+const HEADING=-1.2;
 /** How large its eyes are drawn, the color of each, and how the dark in them is shaped. */
 export interface Look { grow: number; irises: readonly number[]; slit: boolean }
 type Eye=THREE.Mesh<THREE.BufferGeometry>;
@@ -63,7 +63,7 @@ export function posed(animal: TrailAnimal,look: Traits,grow=2): Pose & { spine: 
 }
 
 /**
- * It is built as large as a giant, because only a giant holds its rattle over
+ * It is built as large as a giant, because a giant holds its head higher over
  * its own coil, and in a portrait everybody should.
  */
 export async function sit(look: Traits,quality: SnakeQuality): Promise<TrailAnimal> {

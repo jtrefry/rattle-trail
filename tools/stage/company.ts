@@ -42,6 +42,8 @@ const common={stance:"stand",water:null,sprinting:false,jumping:false,jumpUntil:
 const DIALS: Record<string, number[]>={vesper:[0,-220,220],umbra:[0,.4,1],hither:[.6,.35],yon:[.6,.35]};
 /** Every creature is out of sight, or beside the player. */
 const there=(id: string,beside: [number, number] | null=null)=>({id,phase:.3,dials:DIALS[id] ?? [0,0,0],creatures:world.realm()?.creatures.map(()=>beside ? [...beside,0] : [0,1e5,0]) ?? [],full:[],scenes:[],known:[],found:[],marks:[],acts:[],ropes:[],caches:[],wind:[0,0],haven:false} as unknown as There);
+/** A hiker who only stands there, but for what is said here. */
+const person=(own: object,body: number)=>({...common,name:"",facingX:0,facingZ:1,look:{...LOOK,body:BODIES[body%BODIES.length]!},...own} as unknown as Hiker);
 
 const company={
   /** Go to a far world, or home with null. True once it can be drawn. */
@@ -51,12 +53,17 @@ const company={
     calls=0;
     // Whoever goes along looks where the creature goes. Everybody else looks east.
     if (!along) world.faceEast();
-    const hikers=Array.from({length:many},(_,i)=>({...common,id:`${id}-${i}`,name:"",x:x+2*i-many,z:z+3,facingX:0,facingZ:1,look:{...LOOK,body:BODIES[i%BODIES.length]!}} as unknown as Hiker));
-    const you={...common,id:"me",name:"",role:"hiker",x,z,facingX:0,facingZ:1,look:{...LOOK,body:BODIES[0]!},there:id ? there(id,along ? [x+2,z] : null) : null,along:along ? {ride:0,place:0} : null,snake:null,gear:[],collected:[],strikes:{},kit:{hand:"",cuts:0,tools:false,flax:false,rod:false,busy:0,fedUntil:0},guide:{owned:[],earned:[],clues:[],hints:{},pressure:1}};
-    world.render({you,view:{type:"view",you,day:.4,hikers,snakes:[],newborns:[],gems:[],food:[],fish:[],tracks:[],dust:[],playing:{hikers:1+many,snakes:0}}} as unknown as State);
+    const hikers=Array.from({length:many},(_,i)=>person({id:`${id}-${i}`,x:x+2*i-many,z:z+3},i));
+    company.see({x,z,there:id ? there(id,along ? [x+2,z] : null) : null,along:along ? {ride:0,place:0} : null},{hikers,playing:{hikers:1+many,snakes:0}});
   },
   /** Draw one moment with everything that is there, also behind the camera. What cannot be drawn is among the errors of the page. */
   whole(id: string | null,x: number,z: number) { whole=true; company.draw(id,x,z,0); whole=false; },
+  /** Draw one moment as the server might tell it: what is said here about the player, and whom they see. */
+  see(own: object,seen: object) {
+    const you={...person({id:"me",x:0,z:0},0),role:"hiker",there:null,along:null,snake:null,gear:[],collected:[],strikes:{},kit:{hand:"",cuts:0,tools:false,flax:false,rod:false,busy:0,fedUntil:0},guide:{owned:[],earned:[],clues:[],hints:{},pressure:1},...own};
+    world.render({you,view:{type:"view",you,day:.4,hikers:[],snakes:[],newborns:[],gems:[],food:[],fish:[],tracks:[],dust:[],playing:{hikers:1,snakes:0},...seen}} as unknown as State);
+  },
+  person,
   pictures:()=>pictures.size,
   /** What was asked of the card for the last picture, and that picture as 12 by 8 patches of light, from 0 to 255. Call it right after `draw`. */
   seen() {
