@@ -7,6 +7,7 @@ At this place it is always sunset. Walk west and it is noon. Walk east and it is
 - `life.ts`: the Pacers, the Embers, the bells, and the Shadeling.
 - `nine.ts` and `hold.ts`: the old bells in the middle of the Hollow, and what they sound like.
 - `clearings.ts`: where the ground is level and bare.
+- `river.ts` and `water.ts`: where the river and the tarn are and when they are ice, and what that looks like.
 - `finds.ts`: six small things to bring home.
 - `server/src/game/worlds/vesper.rt`: what is true here. Start there at `line`.
 

@@ -9,8 +9,10 @@
 //! the Pacers all follow from that, so start there.
 
 pub mod flare;
+mod homeward;
 pub mod nine;
 pub mod pages;
+pub mod river;
 
 use super::{near_line, Air, Area, Creature, Den, Door, Far, Mark, Mulberry, Place, Ring, Site, Walls, World};
 use crate::game::goods::{find, Place as Where, Set};
@@ -95,6 +97,7 @@ pub static WORLD: World = World {
         places: &[
             Place { id: "sail-wood", name: "Sail Wood", at: WOOD, range: 42.0 },
             Place { id: "bell-hollow", name: "Bell Hollow", at: HOLLOW, range: 26.0 },
+            Place { id: "rivers-end", name: "Where the River Ends", at: at(river::END, river::POOL_SOUTH), range: 25.0 },
             Place { id: "sunstair", name: "The Sunstair", at: STAIR, range: 18.0 },
             Place { id: "listening-ice", name: "The Listening Ice", at: ICE, range: 44.0 },
             Place { id: "long-dark", name: "The Long Dark", at: at(540.0, 60.0), range: 30.0 },
@@ -162,7 +165,7 @@ static TRAILS: [(f64, f64, f64, f64); 10] = [
 ];
 
 /// Where the breath-bells stand: only as far as the line ever goes.
-static BELLS: [Pt; 14] = [
+static BELLS: [Pt; 15] = [
     at(-230.0, 0.0),
     at(-205.0, 34.0),
     at(-175.0, 6.0),
@@ -177,6 +180,8 @@ static BELLS: [Pt; 14] = [
     at(172.0, 2.0),
     at(208.0, 30.0),
     at(232.0, 8.0),
+    // In the middle of the tarn. The dark fills it, and then lays a bridge to it.
+    river::TARN,
 ];
 
 static KEEPSAKES: Set = Set {
@@ -477,7 +482,8 @@ pub fn things() -> Vec<Thing> {
         let grown = scatter(&Scatter { seed, kind, count, over, wide, sizes }, &TRAILS, &keep, 4.0);
         for thing in grown {
             // Round the nine old bells the ground is bare, so that anybody can see the rows.
-            if dist(thing.at, HOLLOW) > 5.6 && !in_the_way(&roads, &thing) && out.iter().all(|other| !same_light(other, &thing)) {
+            let bare = dist(thing.at, HOLLOW) > 5.6 && !river::near(thing.at, thing.wide + river::BANK);
+            if bare && !in_the_way(&roads, &thing) && out.iter().all(|other| !same_light(other, &thing)) {
                 out.push(thing);
             }
         }
@@ -577,9 +583,21 @@ pub fn lets(game: &mut Game, id: &str) {
     }
 }
 
-/// Hot on one side and cold on the other. With no time given, as far as
-/// either ever comes.
+/// Hot on one side and cold on the other, and shut where there is deep water
+/// with no ice on it. With no time given, as bad as it ever gets.
 pub fn air(at: Pt, now: Option<f64>) -> Air {
+    let shut = now.map_or(river::thaws(at), |now| river::deep(at) && river::holds(at, now) <= 0.0);
+    if shut { Air::Shut } else { ashore(at, now) }
+}
+
+/// Where there is deep water at other times: the air over the ice, and for how
+/// many seconds more it holds.
+pub fn opens(at: Pt, now: f64) -> Option<(Air, f64)> {
+    river::thaws(at).then(|| (ashore(at, None), river::holds(at, now)))
+}
+
+/// The same, without the water.
+fn ashore(at: Pt, now: Option<f64>) -> Air {
     let x = at.x - X;
     let (west, east) = match now {
         Some(now) => (line(now) * LAG - HEAT, line(now) * LAG + HEAT),

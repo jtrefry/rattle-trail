@@ -1205,6 +1205,9 @@ struct Gauge {
     /// Where that is, if it is not the camp: a ring that is nearer, where the
     /// tanks are filled as well.
     to: Option<String>,
+    /// The way home is over ice, and for this many seconds more there is time
+    /// to set out. After that it is the long way round.
+    ice: Option<f64>,
     tank: f64,
     /// `burn`, `chill`, or `cough`.
     ails: Vec<String>,

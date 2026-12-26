@@ -251,6 +251,16 @@ impl Site {
         }
     }
 
+    /// Ground that the clock opens and shuts, and that has an end which can be
+    /// known, such as ice over a river: what it is like at its worst while it is
+    /// open, and for how many seconds more it is. None for all other ground.
+    pub fn opens(self, at: Pt, now: f64) -> Option<(Air, f64)> {
+        match self {
+            Site::Vesper => vesper::opens(at, now),
+            _ => None,
+        }
+    }
+
     /// The same for somebody this far above the ground, where that matters.
     pub fn air_up(self, at: Pt, up: f64, now: f64) -> Air {
         match self {

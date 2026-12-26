@@ -34,7 +34,7 @@ sun.castShadow=true;
 sun.shadow.mapSize.set(2048,2048);
 Object.assign(sun.shadow.camera,{near:1,far:70,left:-22,right:22,top:22,bottom:-22});
 scene.add(sun,sun.target,ambient,lamp);
-const far=createFar({scene,sun,ambient,lamp,renderer},{tone() {},rustle() {},shake() {},play() {},hush() {}},false);
+const far=createFar({scene,sun,ambient,lamp,renderer},{tone() {},rustle() {},shake() {},play() {},keep() {},hush() {}},false);
 const lying: {animal: TrailAnimal, x: number, z: number}[]=[], under=makeUnder(scene);
 let alone=false;
 /** Take the picture, of the snakes that lie there alone if only they are asked for. */

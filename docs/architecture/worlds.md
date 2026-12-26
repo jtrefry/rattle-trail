@@ -64,6 +64,7 @@ The few things that are easier to work out than to list are functions, one for e
 |---|---|
 | `things()` | Every tree and stone. `scatter` in `land.rt` plants many at once and keeps them off the trails |
 | `air(at, now)` | `Fair`, `Hot`, `Cold`, `Foul`, or `Shut`. **With no time given it must answer with the worst this place ever gets.** The way home is worked out from that, so the mark on the gauge never promises too much |
+| `opens(at, now)` | For ground that is `Shut` at some hours and will open and shut again at a time that can be known, such as ice over a river: the worst of its air while it is open, and for how many seconds more it is. The way home then goes over it while there is time, and `gauge.ice` says how much. Leave it out, and the way home goes round such ground at every hour |
 | `dials(now)` | Numbers the page needs to draw the hour: how high the sun is, how deep the snow |
 | `full(source, used, now)` | Whether a source of air has filled again |
 | `creature(which, now)` | Where a creature is |

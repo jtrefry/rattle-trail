@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 import { forestAudio, playRattle, playTick, warningMix, distantMix } from "./forest-audio.ts";
+import { makeSteady } from "./steady-audio.ts";
 import { makeWaterAudio, waterLevel } from "./water-audio.ts";
 import { HIKER_RATE, reactionMix, reactionSamples, syncReaction } from "./hiker-audio.ts";
 import { ACTION_MS, IMPACT } from "../fishing.ts";
@@ -31,7 +32,7 @@ interface World {
 
 export function createAudio() {
   let ctx: AudioContext | null = null;
-  let far: ReturnType<typeof makeFarAudio> | undefined, water: ReturnType<typeof makeWaterAudio> | undefined, forest: ReturnType<typeof forestAudio> | null | undefined, rattle: ReturnType<typeof playRattle> | null | undefined;
+  let far: ReturnType<typeof makeFarAudio> | undefined, steady: ReturnType<typeof makeSteady> | undefined, water: ReturnType<typeof makeWaterAudio> | undefined, forest: ReturnType<typeof forestAudio> | null | undefined, rattle: ReturnType<typeof playRattle> | null | undefined;
   let muted = false;
   let lastRattle = -Infinity;
   let lastDistant = false;
@@ -138,6 +139,7 @@ export function createAudio() {
     music.stop();
     water?.silence();
     far?.silence();
+    steady?.silence();
     forest?.stop();
     rattle?.stop();
     rattle=forest=null;
@@ -240,6 +242,11 @@ export function createAudio() {
     wind(fast: number) {
       if (muted || (fast<=0 && !far)) return;
       (far ||= makeFarAudio(ensure())).wind(fast);
+    },
+    /** A sound that goes on, as `keep` in `painter.ts` says. */
+    keep(name: string,loud: number,pitch: number,sharp?: number,pan?: number) {
+      if (muted || (loud<=0 && !steady)) return;
+      (steady ||= makeSteady(ensure())).keep(name,loud,pitch,sharp,pan);
     },
     /** Air goes through a hose that this hiker holds. */
     flow(on: boolean) {

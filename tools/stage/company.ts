@@ -37,7 +37,7 @@ HTMLCanvasElement.prototype.getContext=function(this: HTMLCanvasElement,kind: st
 
 const { createWorld } = await import("../../src/client/world.ts");
 const canvas=document.querySelector("canvas")!;
-const world=createWorld(canvas,{tone() {},rustle() {},shake() {},play() {},hush() {},body() {}} as unknown as Parameters<typeof createWorld>[1],null);
+const world=createWorld(canvas,{tone() {},rustle() {},shake() {},play() {},keep() {},hush() {},body() {}} as unknown as Parameters<typeof createWorld>[1],null);
 const BODIES=["Male_Adult_01","Female_Adult_01","Gardener_Male_01","Female_Adult_02"];
 const LOOK={height:100,skin:"#b98263",hair:"#2f241d",shirt:"#7a5a3c",pants:"#4a4a42",boots:"#3a2a20",pack:"#5c6b48"};
 const common={stance:"stand",water:null,sprinting:false,jumping:false,jumpUntil:0,bites:0,flungAt:0,pick:false,miningUntil:0};

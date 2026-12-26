@@ -223,3 +223,10 @@ These were settled while Sail Wood was built:
 - **Shadows of the leaves open slowly.** The sun is so low that a leaf thirty meters off darkens the ground at your feet. Trees throw a shadow from there on, whichever way they are drawn, and that shadow grows from nothing between 32 and 22 meters. Before, it fell on everything at once.
 - **Bells show what they hold.** A full one is round, with a light in it. An empty one is slack, hangs over, and is almost dark. The wild ones, which nobody can drink from, swell as the line comes near and go slack behind it.
 - **How high the sun is.** It touches the ground at the line, and climbs a degree for each 18 meters that somebody walks west, up to 42. That is steeper than it would be on so large a planet, and it is why one walk goes from midnight to noon. The light, the sky, the haze and the leaves all follow that one number, so there is no step anywhere.
+
+These were settled while the river was built:
+
+- **The river is water in the light and a road in the dark.** Half a minute after the light has gone, the ice carries a hiker. Half a minute after it is back, it does not. East of the last light it is always ice, and west of 150 meters anybody can step over it, so there are two ways round at every hour, and a test walks both.
+- **The mark counts on the ice while there is time to use it.** From the south bank the long way home is up to 190 seconds, and over the ice it is about 60. So the gauge marks the way over the ice, and says for how long somebody can still set out on it. After that it marks the long way round. A test walks home from 1,000 places at 20 hours on exactly that much air. The first try let the mark creep up as the end came near, and that told people it was too far while they were crossing.
+- **The tarn beside the camp freezes too.** A breath-bell grows on a stone in the middle of it. The last light fills it, the dark lays a bridge to it, and the next light takes the bridge away.
+- **The river has cut itself in.** Its bed is in the shape of the ground, so feet go down into it, and the water lies lower the farther it has come.

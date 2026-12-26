@@ -122,8 +122,12 @@ static MINES: [Other; 33] = [
     ("star-grotto", "The star grotto", "The stars are crystals. There are more of them than you would think, and nobody has named one."),
 ];
 
-static VESPER: [Other; 26] = [
+static VESPER: [Other; 30] = [
     ("lake", "A lake, half frozen", "Half of it is always thawing, and the other half is always freezing. Neither has ever won."),
+    ("lake-ice", "A lake, for walking on", "It was water a minute ago, and it will be again. In between, there is a bell out there."),
+    ("river", "The river", "It leaves the ice in a hurry and runs straight at the sun. The sun has always been thirstier."),
+    ("river-ice", "The river, standing still", "It is a road until the light is back. After that it is a river again, and it will not wait for you to finish crossing."),
+    ("last-pool", "The last of the river", "It is a few steps wide, and it is all there is. So nobody pushes."),
     ("red-rock", "Red rock", "One side has never been cool. The other has never been told."),
     ("ice", "Old ice", "It has been here since the last sunrise. There has not been one."),
     ("seats", "Hollows in the ground", "Round, in rows, and all facing the sun. Go and look."),

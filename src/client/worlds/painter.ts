@@ -238,6 +238,8 @@ export interface Sound {
   shake(loud: number, side?: number, speed?: number): void;
   /** Play samples that were worked out before, `WORKED_RATE` to the second and no larger than 1. `pan` is from -1 on the left to 1. */
   play(samples: Float32Array<ArrayBuffer>, loud: number, pan?: number, delay?: number, rate?: number): void;
+  /** A rush of air or water that goes on. Say so again in each frame: it fades when nobody does. `pitch` is in hertz, and `sharp` is from .5 for a wide rush to 12 for a whistle. */
+  keep(name: string, loud: number, pitch: number, sharp?: number, pan?: number): void;
   /** The music steps back for this long. */
   hush(seconds: number): void;
 }

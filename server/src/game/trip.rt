@@ -26,7 +26,7 @@ use super::pack::{ingredient_by, put_in_cases, tonic_by};
 use super::rides::{footing, way_through, Gift};
 use super::state::{Game, Key, Player, Stance};
 use super::util::{dist, pt, round, Pt};
-use super::worlds::{named, of, Act, Air, Door, Ring, World, WORLDS};
+use super::worlds::{named, of, Act, Air, Door, Ring, Site, World, WORLDS};
 
 /// Seconds of air in one tank. Everybody sets out with two.
 pub const TANK: f64 = 150.0;
@@ -54,6 +54,8 @@ pub struct Trip {
     used: Vec<(usize, f64)>,
     /// Seconds of air to get home, when it was last worked out.
     home: f64,
+    /// If that is over ice, for how many seconds more they can wait.
+    ice: Option<f64>,
     /// The account of the guide who brought this player, if one did.
     pub guide: Option<String>,
     pub watch: Watch,
@@ -126,6 +128,7 @@ impl Trip {
             running: false,
             used: Vec::new(),
             home: 0.0,
+            ice: None,
             guide: None,
             watch: Watch::new(tanks > 0.0),
         }
@@ -170,6 +173,24 @@ impl Trip {
         self.air - self.home
     }
 
+    /// What the way home takes, as the gauge marks it.
+    #[cfg(test)]
+    pub fn mark(&self) -> f64 {
+        self.home
+    }
+
+    /// If that is over ice, for how many seconds they can wait.
+    #[cfg(test)]
+    pub fn ice(&self) -> Option<f64> {
+        self.ice
+    }
+
+    /// Nothing but this much air is left in the tanks.
+    #[cfg(test)]
+    pub fn leave(&mut self, air: f64) {
+        self.air = air;
+    }
+
     /// Breathe since the last breath, in air that feels like this.
     fn breathe(&mut self, now: f64, felt: Felt, chilled: bool) {
         let seconds = ((now - self.breathed_at) / 1000.0).max(0.0).min(10.0);
@@ -206,16 +227,33 @@ impl Player {
     /// The same, also from where the air is good, if there is worse between
     /// there and the camp.
     pub fn walk_home(&self, at: Pt) -> f64 {
-        let Some(site) = of(at).site() else { return 0.0 };
+        self.walk(at, &|site, from, kit| Some(site.land().home(from, kit))).unwrap_or(0.0)
+    }
+
+    /// The same just now, over ice that will hold for long enough, and for how
+    /// many seconds more they can wait before they set out. None if there is no
+    /// ice that makes the way shorter.
+    fn way_over(&self, at: Pt, now: f64) -> Option<(f64, f64)> {
+        // Whoever set out in the last second does not turn round in the middle.
+        let late = if self.trip.as_ref().map_or(false, |trip| trip.ice.is_some()) { 13.0 } else { 0.0 };
+        let over = |site: Site, from: Pt, kit: Kit| site.land().home_over(from, kit, now, late);
+        let need = self.walk(at, &|site, from, kit| over(site, from, kit).map(|(need, _)| need))?;
+        let (_, wait) = over(of(at).site()?, at, self.kit())?;
+        Some((need, wait))
+    }
+
+    /// Seconds of air for a walk from `at`, by a sum for whoever has this kit.
+    fn walk(&self, at: Pt, sum: &impl Fn(Site, Pt, Kit) -> Option<f64>) -> Option<f64> {
+        let site = of(at).site()?;
         let kit = self.kit();
         // From a ledge it begins at the foot, and with getting there.
         let ledge = self.shelf().or(self.climbs());
         let (from, off) = ledge.map_or((at, 0.0), |ledge| (ledge.foot, ledge.way_off()));
-        let need = site.land().home(from, kit) + off;
+        let need = sum(site, from, kit)? + off;
         // Whoever has no coat may catch a chill on the way, if any of it is
         // cold. The mark counts that before it happens.
-        let cold = !kit.coat && !self.health.gentle() && site.land().home(from, Kit { coat: true, ..kit }) + off < need - 0.5;
-        need * if self.health.has(Trouble::Chill) || cold { CHILLED } else { 1.0 } * 1.04 + 2.0
+        let cold = !kit.coat && !self.health.gentle() && sum(site, from, Kit { coat: true, ..kit }).map_or(true, |warm| warm + off < need - 0.5);
+        Some(need * if self.health.has(Trouble::Chill) || cold { CHILLED } else { 1.0 } * 1.04 + 2.0)
     }
 
     /// What to call the ring that has full tanks, if one is nearer than the camp.
@@ -451,7 +489,10 @@ impl Game {
         self.mend(key);
         let Some(player) = self.player(key) else { return };
         let felt = self.felt(player);
-        let (chilled, mark) = (player.health.has(Trouble::Chill), player.way_home(at));
+        let (chilled, all) = (player.health.has(Trouble::Chill), player.way_home(at));
+        // While there is time to go over the ice, that is the way home.
+        let over = player.way_over(at, now).filter(|(need, _)| *need < all);
+        let (mark, ice) = over.map_or((all, None), |(need, left)| (need, Some(left)));
         let guided = self.guided(player);
         let Some(player) = self.player_mut(key) else { return };
         let spare = haven && hiker && !finished && player.two_tanks();
@@ -465,6 +506,7 @@ impl Game {
             trip.breathed_at = now;
             trip.air = trip.most;
             trip.home = 0.0;
+            trip.ice = None;
             if spare {
                 self.notice(key, "There is always a spare tank at camp. You have two again");
             }
@@ -489,6 +531,7 @@ impl Game {
             }
         }
         trip.home = mark;
+        trip.ice = ice;
         let drank = drank | self.sip_garden(key);
         let trip = self.player(key).and_then(|player| player.trip.as_ref());
         let (out, other) = trip.map_or((false, false), |trip| (trip.air <= 0.0, trip.latest() != last));
@@ -802,6 +845,9 @@ impl Game {
             gauge.place("home", trip.home);
             if let Some(name) = player.nearer_than_camp(at).filter(|_| trip.home > 0.0) {
                 gauge.str("to", name);
+            }
+            if let Some(left) = trip.ice {
+                gauge.num("ice", left.min(9999.0).floor());
             }
             gauge.num("tank", TANK);
             gauge.raw("ails", &super::out::strings(&player.health.names()));
