@@ -16,14 +16,19 @@ const FULL={gear:PACK,kit:STAFF}, COLD={gear:[{id:"coat",much:1,on:true},{id:"ta
 const PHONE=[[3,12000,4],[10,4000,4],[30,1000,3]], DESK=[[3,60000,20],[14,9000,5],[34,1600,4]];
 
 async function company(phone) {
-  const page=await openStage({phone,realm,company:true}), nap=()=>new Promise(resolve=>setTimeout(resolve,50));
+  const page=await openStage({phone,realm,company:true});
+  // A browser that nobody closes keeps the whole test waiting for ever.
+  try { return {page,cost:await costs(page)}; } catch (error) { page.close(); throw new Error(error.message+": "+page.errors.slice(0,2).join("\n"),{cause:error}); }
+}
+async function costs(page) {
+  const nap=()=>new Promise(resolve=>setTimeout(resolve,50));
   for (let i=0;!await page.run('company.enter("vesper")');i++) { if (i>600) throw new Error("no way there"); await nap(); }
   const see=(others,frames=60)=>page.run(`company.cost("vesper",${X},0,${JSON.stringify(others)},${frames})`);
   // The bodies come a moment after the world.
   let none=await see([]);
   for (let i=0;(await see([{away:4}])).triangles<=none.triangles;i++) { if (i>200) throw new Error("nobody came"); await nap(); none=await see([]); }
   /** What these cost, once nobody changes any more. The world still brings things of its own for a while, so it must weigh the same before and after. */
-  const cost=async others=>{
+  return async others=>{
     for (let tries=0;tries<20;tries++) {
       const before=await see([]);
       for (let i=0;i<6;i++) { await see(others); await nap(); }
@@ -32,7 +37,6 @@ async function company(phone) {
     }
     throw new Error("the world never came to rest");
   };
-  return {page,cost};
 }
 
 for (const [what,phone,limits] of [["a phone",true,PHONE],["a computer",false,DESK]])

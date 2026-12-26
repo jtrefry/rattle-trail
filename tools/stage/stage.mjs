@@ -53,8 +53,14 @@ export async function openStage({realm,phone=false,width=phone ? 390 : 1440,heig
   while (!await page.run("Boolean(window.stage || window.company)")) await new Promise(resolve=>setTimeout(resolve,50));
   return {...page,
     close() { page.close(); files.close(); },
-    /** Go there, and wait until it can be seen. While the computer is busy, that takes a minute and more. */
-    async enter(id) { const late=Date.now()+patience(60000); while (!await page.run(`stage.enter(${JSON.stringify(id)})`)) { if (Date.now()>late) throw new Error("no way to "+id); await new Promise(resolve=>setTimeout(resolve,50)); } },
+    /** Go there, and wait until it can be seen. While the computer is busy, that takes a minute and more. If it never can, say what went wrong, and leave no browser behind: that would keep a test waiting for ever. */
+    async enter(id) {
+      const late=Date.now()+patience(60000);
+      while (!await page.run(`stage.enter(${JSON.stringify(id)})`)) {
+        if (Date.now()>late) { page.close(); files.close(); throw new Error(["no way to "+id,...page.errors.slice(0,2)].join("\n")); }
+        await new Promise(resolve=>setTimeout(resolve,50));
+      }
+    },
     /** Twice, because on a busy graphics card the first picture of something new can miss a part of it. */
     async draw(id,look,frames=60) { for (const many of [frames,1]) await page.run(`stage.draw(${JSON.stringify(id)},${JSON.stringify({...look,dials:look.dials ?? DIALS[id]?.(look.phase ?? 0)})},${many})`); }};
 }
