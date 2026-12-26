@@ -142,7 +142,7 @@ function model(ledge: Ledge,look: LedgeLook): THREE.Group {
     const out=reach*(1-row/9);
     // Its edge turns down a little, into the rock.
     return [out*(1+.012*Math.sin(5*turn+seed)),y-(row ? 0 : .05)+.025*noise(out*Math.sin(turn)*1.7+seed,out*Math.cos(turn)*1.7)];
-  },(color,turn,_,out)=>{ color.copy(top).multiplyScalar(.86+.2*noise(out*Math.sin(turn)*.8+seed,out*Math.cos(turn)*.8)); if (look.deep) color.lerp(shade.set(look.deep),.5); },true);
+  },(color,turn,_,out)=>{ color.copy(top).multiplyScalar(.86+.2*noise(out*Math.sin(turn)*.8+seed,out*Math.cos(turn)*.8)); if (look.deep) color.lerp(shade.set(look.deep),.8); },true);
   const add=(shape: THREE.BufferGeometry,material: THREE.Material=stone)=>put(whole,shape,material);
 
   if (look.shape==="columns") columns(add,ledge,look,seed,side);
@@ -171,7 +171,7 @@ function model(ledge: Ledge,look: LedgeLook): THREE.Group {
       const shelves=.16*(1-near)*(Math.floor(v*5+noise(turn*2,seed))%2);
       return [wide+.18+.12*(1-near)+shelves+bay*(1-v)**1.5+Math.max(-.12,sharp)*(1-.7*near)+.24*Math.max(0,1-v*9)**2,y];
     };
-    add(round(rows+4,body,(color,turn,y)=>{ if (y>-.08) color.copy(top).multiplyScalar(1.25); else { lay(color,turn,y,.35*Math.min(1,-y/down)); if (deep) color.lerp(deep,.85*Math.min(1,-y/down)); } }));
+    add(round(rows+4,body,(color,turn,y)=>{ if (y>-.08) color.copy(top).multiplyScalar(1.25); else { lay(color,turn,y,.35*Math.min(1,-y/down)); if (deep) color.lerp(deep,.95*Math.sqrt(Math.min(1,-y/down))); } }));
     add(floor(high,wide+.55)).position.y=.01;
     add(reef(ledge,seed,side),matte(0xffffff,{vertexColors:true}));
     corals(whole,ledge,seed,side);
