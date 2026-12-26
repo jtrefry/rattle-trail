@@ -249,7 +249,7 @@ function camper(stage: Stage) {
   };
   const above=new THREE.Vector3(8,1.3,-.4);
   // The picture is painted just before the shell that has it is drawn.
-  let due=false;
+  let due=false, tries=0;
   body.onBeforeRender=renderer=>{
     if (!due || !room) return;
     due=false;
@@ -270,11 +270,12 @@ function camper(stage: Stage) {
     const rubs=now.still || scene ? 0 : rise(.55,.8,Math.sin(time*.4));
     body.position.set(x,floor+.004+.012*rubs*Math.abs(Math.sin(time*9)),z);
     body.rotation.set(0,away+.35*Math.sin(time*.17)*(scene ? 0 : 1)+.05*rubs*Math.sin(time*9),0);
-    if (scene) {
-      const {snake}=room ?? inside();
+    // It takes a moment to make what is in its back, so that is begun when somebody comes near.
+    if (scene || Math.hypot(focus.x-x,focus.z-z)<7) {
+      const {snake}=room ?? inside(), age=scene?.age ?? 0;
       // It looks up from its evening, straight at whoever is looking.
-      snake.play({way:LIES,at:LIES.rests[0]!,neck:.38,tail:.3,looks:above,rattles:.25*rise(3,3.4,scene.age)*(1-rise(4.2,4.8,scene.age))},now);
-      due=true;
+      snake.play({way:LIES,at:LIES.rests[0]!,neck:.38,tail:.3,looks:above,rattles:.25*rise(3,3.4,age)*(1-rise(4.2,4.8,age))},now);
+      due=Boolean(scene) || (tries=(tries+1)%30)===1;
     }
     peek.share.value=scene ? rise(0,.8,scene.age)*scene.ending(.6) : 0;
     cue(scene,"looks",()=>{ sound.tone(990,.5,.03,"sine",1480); },.4);
