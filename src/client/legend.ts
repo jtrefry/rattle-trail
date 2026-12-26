@@ -78,7 +78,7 @@ export function setupLegend({audio,book,atlas,turns,first,playing}: Tools) {
     shown.toReversed().forEach(card=>{
       let node=drawn.get(card);
       if (!node) {
-        node=make("div","toast "+card.kind,"",...(card.find ? [drawing("find-"+card.find,40,40)] : []),make("div","","",make("strong","",""),make("span","",card.detail)));
+        node=make("div","toast "+card.kind,"",...(card.find ? [make("span","scrap","",drawing("find-"+card.find,40,40))] : []),make("div","","",make("strong","",""),make("span","",card.detail)));
         drawn.set(card,node);
         $("toasts").prepend(node);
       }

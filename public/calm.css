@@ -78,7 +78,7 @@
 .toast strong { display:block; font-size:.87rem; color:var(--rare,#fff2d3) } .toast span { color:#cbd8ce }
 .toast.scare { --rare:#ff9f82 } .toast.omen { --rare:#dcb6ff } .toast.gone { opacity:0 }
 .toast:is(.say,.note) { --rare:#a9ddca } .toast:is(.say,.note) span { color:var(--cream); font-size:.87rem }
-.toast .drawing { width:44px; height:44px; flex-shrink:0; border-radius:5px 3px 6px 3px; mix-blend-mode:normal }
+.toast .scrap { flex-shrink:0; width:44px; height:44px; border-radius:5px 3px 6px 3px; background:#f1e7cd; isolation:isolate; overflow:hidden } .toast .drawing { width:44px; height:44px }
 
 /* On a first walk each line and button comes when it first means something: `first-walk.ts` says when. */
 #play [data-later] { display:none!important }
