@@ -175,11 +175,24 @@ export const kite: Model=()=>{
   return faceWest(one);
 };
 
+/** Where the thread is as high as a hand, seen from the rock, and where to stand for that. */
+const LOW={x:-.5,y:1.38}, STANDS=LOW.x-.62;
+
 /** Tell every kite how long it is until the white, and let whoever is near hear them. */
-export function kites({realm,sound}: Stage) {
+export function kites({realm,sound,cast,stroll}: Stage) {
   const all=realm.things.filter(one=>one.kind==="kite").flatMap(one=>one.at);
-  let next=2, was=-999;
-  return ({focus,there,dt}: Now)=>{
+  let next=2, was=-999, went=false;
+  return ({focus,there,dt,you,view}: Now)=>{
+    // Whoever feels a thread goes to where it comes down, and puts a hand on it.
+    const feel=there.marks.filter(one=>one.kind==="feels");
+    if (!feel.some(one=>one.which===1)) went=false;
+    for (const mark of feel) {
+      const who=mark.which===1 ? you : (view.hikers ?? []).find(one=>Math.hypot(one.x-mark.x,one.z-mark.z)<1.5), root=all.find(([x,z])=>who && Math.hypot(x-who.x,z-who.z)<5);
+      if (!who || !root) continue;
+      const x=root[0]+LOW.x, z=root[1], away=Math.hypot(root[0]+STANDS-who.x,z-who.z);
+      if (mark.which===1 && !went) { went=true; if (away>.35) stroll(root[0]+STANDS,z); }
+      if (away<1.1) cast.push({id:who.id,faces:{x,z},hand:{x:.06,y:LOW.y,z:Math.min(.6,Math.hypot(x-who.x,z-who.z))},steady:rise(0,.5,mark.value)});
+    }
     const since=there.dials[3] ?? flare();
     sinceWhite.value=since;
     const away=all.reduce((least,[x,z])=>Math.min(least,Math.hypot(x-focus.x,z-focus.z)),99), near=1-rise(4,60,away);

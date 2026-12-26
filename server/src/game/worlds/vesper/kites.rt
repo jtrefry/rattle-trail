@@ -58,11 +58,12 @@ pub struct Dance {
 impl Dance {
     /// The thread hangs there.
     pub fn hangs(&self, now: f64) -> bool {
-        self.thread > 0.0 && now - self.thread < HANGS_MS
+        // Not from later than now, which is on a clock that was set back.
+        self.thread > 0.0 && now - self.thread < HANGS_MS && !(self.thread > now && self.thread.is_finite())
     }
     #[cfg(test)]
     pub fn danced() -> Dance {
-        Dance { start: 0.0, thread: f64::MAX }
+        Dance { start: 0.0, thread: f64::INFINITY }
     }
 }
 
@@ -97,7 +98,7 @@ fn dances(player: &Player, now: f64, range: f64) -> bool {
 pub fn tend(game: &mut Game) -> bool {
     let now = game.now;
     let start = game.kept.vesper.kites.start;
-    if start <= 0.0 {
+    if start <= 0.0 || start > now {
         // They would have to fold in the middle of it.
         let time = flare(now) < -SIGNS - whole() - 10.0;
         let hangs = game.kept.vesper.kites.hangs(now);
@@ -152,7 +153,11 @@ pub fn feel(game: &mut Game, key: Key) {
     if acts(game, key).is_none() {
         return;
     }
-    let since = flare(game.now);
+    let now = game.now;
+    if let Some(player) = game.player_mut(key) {
+        player.friends.felt = Some(now);
+    }
+    let since = flare(now);
     let minutes = (-since / 60.0).round().max(1.0);
     let words = if since >= WHITE {
         "The thread trembles. It is all over, and the kite is still not sure".to_owned()
@@ -164,6 +169,7 @@ pub fn feel(game: &mut Game, key: Key) {
         format!("The thread hums low. The next flare is about {minutes} minutes away")
     };
     game.notice(key, &words);
+    game.mark_stale();
 }
 
 pub fn marks(game: &Game) -> Option<Mark> {

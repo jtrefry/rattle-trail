@@ -39,6 +39,8 @@ const SEES: f64 = 80.0;
 const COOL_MS: f64 = 150_000.0;
 /// How long a Pacer looks round, in milliseconds.
 const LOOKS_MS: f64 = 9000.0;
+/// How long somebody keeps a hand on the thread of a kite, in milliseconds.
+const FEELS_MS: f64 = 4000.0;
 
 /// Who goes along with somebody here, and what they have from them. Times are
 /// those of the trail, and 0 is never.
@@ -57,6 +59,8 @@ pub struct Friends {
     /// When Embers settled on them.
     coat: f64,
     drank: f64,
+    /// When they last had a hand on the thread of a kite. Older saves do not say.
+    pub felt: Option<f64>,
 }
 
 impl Friends {
@@ -77,7 +81,7 @@ impl Friends {
     /// The same, on a clock that somebody has set back: nothing of it can have
     /// happened later than now.
     fn by(self, now: f64) -> Friends {
-        let later = [self.beside, self.looked, self.shadow, self.left, self.coat, self.drank].iter().any(|when| *when > now && when.is_finite());
+        let later = [self.beside, self.looked, self.shadow, self.left, self.coat, self.drank, self.felt.unwrap_or(0.0)].iter().any(|when| *when > now && when.is_finite());
         if later { Friends::default() } else { self }
     }
     /// All of that at once, for as long as a test takes.
@@ -263,6 +267,11 @@ pub fn marks(game: &Game, key: Key) -> Vec<Mark> {
         }
         if friends.looked > 0.0 && now - friends.looked < LOOKS_MS {
             out.push(Mark { kind: "company", which: mine, at, value: (now - friends.looked) / 1000.0 });
+        }
+        // Whoever does it for the first time is still at it.
+        let first = player.run.holding.as_ref().filter(|holding| holding.id == "kite-3").map(|holding| holding.since);
+        if let Some(since) = first.or(friends.felt.filter(|felt| now - *felt < FEELS_MS)) {
+            out.push(Mark { kind: "feels", which: mine, at, value: (now - since) / 1000.0 });
         }
         if let Some(spot) = Some(player).filter(|_| mine == 1 && friends.shadowed()).and_then(|player| sees(game, player)) {
             out.push(Mark { kind: "points", which: 0, at: spot, value: dist(spot, at) });
