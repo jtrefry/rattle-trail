@@ -48,7 +48,7 @@ console.log("API reads answer through the trail");
 const legend=(await call("/legend")).body;
 assert.equal(legend.rank,1);
 assert.equal(legend.contracts.length,4);
-assert.equal(legend.goods.sets.flatMap(set=>set.finds).length,60);
+assert.equal(legend.goods.sets.flatMap(set=>set.finds).length,66);
 assert.equal((await call("/legend","POST",{act:"buy",id:"goldleaf"})).status,409);
 assert.ok(![...legend.week,...legend.legends].some(row=>"account" in row),"the board names no accounts");
 console.log("the camp journal opens, and gives nothing away");

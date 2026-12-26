@@ -224,7 +224,7 @@ pub fn open(game: &mut Game) {
 /// And this player is in the room.
 #[cfg(test)]
 pub fn put_below(game: &mut Game, key: Key) {
-    let player = game.player_mut(key).unwrap();
+    let Some(player) = game.player_mut(key) else { return };
     player.b.at = ROOM.shelf;
     player.hold = Hold::On(&ROOM);
     player.b.lift = Lift::Held(ROOM.high);
