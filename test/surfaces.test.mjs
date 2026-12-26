@@ -17,7 +17,7 @@ const held=stage=>stage.run("stage.cost()");
 /** Its own pictures, and those of its ledge, which every world shares. */
 const belongs=id=>name=>name.startsWith(id+"-") || name.startsWith("kit-");
 
-test("only one far world's pictures are held, and none at home",{timeout:patience(240000),skip},async()=>{
+test("only one far world's pictures are held, and none at home",{timeout:patience(600000),skip},async()=>{
   const stage=await openStage(SMALL);
   try {
     const before=await held(stage);

@@ -35,6 +35,8 @@ export interface Ids {
   "roles": HTMLDivElement;
   "hiker": HTMLButtonElement;
   "snake": HTMLButtonElement;
+  "start": HTMLButtonElement;
+  "everything": HTMLButtonElement;
   "career": HTMLDivElement;
   "lead-status": HTMLSpanElement;
   "camp-snakes": HTMLButtonElement;
@@ -63,7 +65,6 @@ export interface Ids {
   "portrait-button": HTMLButtonElement;
   "life-button": HTMLButtonElement;
   "swap-button": HTMLButtonElement;
-  "start": HTMLButtonElement;
   "gate-error": HTMLParagraphElement;
   "play": HTMLElement;
   "trail": HTMLCanvasElement;
@@ -254,9 +255,9 @@ export interface Ids {
   "spoils": HTMLElement;
   "spoils-list": HTMLDivElement;
   "spoils-best": HTMLParagraphElement;
-  "spoils-goal": HTMLParagraphElement;
   "rerun": HTMLButtonElement;
   "again": HTMLButtonElement;
+  "spoils-goal": HTMLParagraphElement;
   "how": HTMLDialogElement;
   "how-title": HTMLElement;
   "how-practice": HTMLElement;
@@ -324,6 +325,7 @@ export interface Ids {
   "swap-message": HTMLParagraphElement;
   "map": HTMLDialogElement;
   "map-title": HTMLElement;
+  "chart-box": HTMLDivElement;
   "chart": HTMLCanvasElement;
   "map-note": HTMLParagraphElement;
   "field-notes": HTMLElement;
