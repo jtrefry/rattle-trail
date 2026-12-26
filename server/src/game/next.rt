@@ -14,6 +14,7 @@ use super::legend::{how_to_bank, Profile};
 use super::moments::{At, Gives, Kind, Moment, When};
 use super::names::{on, on_first, within};
 use super::pack::{can_brew, grows, needed, tonic_by, Ingredient, Tonic, TONICS};
+use super::stove::could_brew;
 use super::telling::{could, hint, knows};
 use super::util::Pt;
 use super::worlds::{named, Ring, World, WORLDS};
@@ -62,6 +63,8 @@ pub enum Next {
     Hunt,
     Find,
     Bank,
+    /// The first medicine, for whoever has enough for one.
+    Cook,
     Cross,
     Craft,
     /// A place in the valley, by one that they know, until they know a few.
@@ -150,6 +153,9 @@ fn onward(reader: &Reader) -> Next {
     }
     if !done("bank") {
         return Next::Bank;
+    }
+    if !snake && could_brew(profile) {
+        return Next::Cook;
     }
     // Only a hiker is let out at a gate.
     if !snake && !done("cross") {
@@ -289,7 +295,7 @@ impl Next {
         match self {
             // There is something to pick up everywhere, and a way to keep it.
             Next::Find | Next::Bank | Next::Craft | Next::Breathe(..) | Next::Finished => reader.here,
-            Next::Hunt | Next::Cross | Next::Look(..) | Next::Brew(_) => home,
+            Next::Hunt | Next::Cook | Next::Cross | Next::Look(..) | Next::Brew(_) => home,
             Next::Collect(set, _) if homes(set).any(|world| world.id == reader.here.id) => reader.here,
             Next::Collect(set, _) => homes(set).find(|world| been(world, reader.profile)).unwrap_or(home),
             Next::Gather(_, thing) => grows(thing).unwrap_or(home),
@@ -299,7 +305,7 @@ impl Next {
 
     fn asks_hands(self) -> bool {
         match self {
-            Next::Cross | Next::Go(..) | Next::Brew(_) => true,
+            Next::Cook | Next::Cross | Next::Go(..) | Next::Brew(_) => true,
             // A drop from a snake comes by way of the staff.
             Next::Gather(_, thing) => thing.id.ends_with("venom") || grows(thing).map_or(false, |world| {
                 world.moments.iter().any(|moment| matches!(moment.gives, Gives::Ingredient(id) if id == thing.id) && asks_hands(moment))
@@ -340,6 +346,7 @@ impl Next {
                 let cabins = if here.far.is_some() || snake { "" } else { " The West Bank cabin is on the trail, just before the river. The other is just across it." };
                 format!("What you find is yours for good once it is safe. {}.{cabins}", how_to_bank(!snake, here))
             }
+            Next::Cook => "Two of the finds that you have banked make a medicine. Stand beside the hot stove in a cabin, and choose which. There is a cabin on each side of the river.".to_owned(),
             Next::Cross => "Cross the valley. Keep going east, over the river, until you come to a gold gate.".to_owned(),
             Next::Craft => "You have learned something, and may choose what. It is in the journal, under Camp, on the page called Crafts.".to_owned(),
             Next::Look(to, from) => format!("You have not been to {} yet. It is {}.", place_called(to.name), lies(&to, &from)),
@@ -392,6 +399,7 @@ impl Next {
         match self {
             Next::Hunt | Next::Find | Next::Finished => String::new(),
             Next::Bank | Next::Cross | Next::Look(..) | Next::Breathe(..) => "map".to_owned(),
+            Next::Cook => "vials/antivenom".to_owned(),
             Next::Craft => "camp/crafts".to_owned(),
             Next::Go(_, _, to) => if to.id == "hall" { "vials/last".to_owned() } else { format!("stars/{}", to.id) },
             Next::Gather(tonic, _) | Next::Brew(tonic) => format!("vials/{}", tonic.id),
@@ -466,6 +474,7 @@ mod tests {
             Next::Hunt => deed(profile, "prey"),
             Next::Find => deed(profile, "find"),
             Next::Bank => deed(profile, "bank"),
+            Next::Cook => deed(profile, "brew"),
             Next::Cross => deed(profile, "cross"),
             Next::Craft => {
                 let open = crate::game::goods::PERKS.iter().find(|perk| profile.perk(perk.id) < 3.0).unwrap();

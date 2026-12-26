@@ -13,7 +13,7 @@ export const gray: Painter={
   soil(x,z,color) { color.setHex(0x84888a).multiplyScalar(1+.25*hills(x/5,z/5)); },
   trail:0xb9b3a5,
   light:()=>({
-    sun:0xffffff,strength:2.2,from:[25,30,-13],
+    sun:0xffffff,strength:2.2,from:[-30,13,0],
     sky:0x7c868c,horizon:0xa9afb1,fill:1.1,bounce:0x6b6b6b,
     haze:[25,110],
   }),

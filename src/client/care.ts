@@ -27,6 +27,10 @@ export const TROUBLES: Record<Trouble, Words>={
   chill:{medicine:"wrap",name:"Deep chill",free:"It eats your air. Find warm ground, hot stones, or a friend",eased:"You are warming up",own:"Put on the ember wrap",friend:name=>"Wrap "+name+" up",sign:"M12 2v20M3.5 7l17 10M20.5 7l-17 10M9 4l3 3 3-3M9 20l3-3 3 3"},
   cough:{medicine:"breath",name:"Cough",free:"Snakes can hear it. Find clean air",eased:"The clean air is helping",own:"Breathe the leaves",friend:name=>"Hold the leaves for "+name,sign:"M3 9c3-3 6 2 9-1s5-1 6 1M3 15c3-3 6 2 9-1s5-1 6 1M20 4l1 1M22 11h-1M20 19l1-1"},
 };
+/** At home there is no camp with a kettle. There is a river, and there are cabins. */
+const BITTEN_AT_HOME="Antivenom takes one away. So does a cooked trout, and so does the cup by a cabin's stove";
+/** How near two hikers have to be to warm each other, in meters, and from how far one of them is told. The server has the first. */
+const HUDDLE=2, SEEN=14;
 const byMedicine=(id: string)=>Object.values(TROUBLES).find(one=>one.medicine===id);
 
 type Ail=NonNullable<NonNullable<You["health"]>["ails"]>[number];
@@ -61,25 +65,31 @@ function sign(shape: string) {
 }
 
 export function setupCare(send: (message: ToTrail) => void) {
-  function chips(you: You,view: View,near: View["hikers"][number] | undefined) {
-    const ails=ailsOf(you).filter(one=>you.there || one.kind!=="bite");
-    const cold=near?.health?.ails.some(one=>one.kind==="chill") && !ails.some(one=>one.kind==="chill") ? near.name : "";
-    const key=JSON.stringify([ails.map(one=>[one.kind,one.eased]),cold]);
+  function chips(you: You,view: View) {
+    const ails=ailsOf(you), ill=ails.some(one=>one.kind==="chill");
+    const away=(one: View["hikers"][number])=>Math.hypot(one.x-you.x,one.z-you.z);
+    const others=you.there ? view.hikers.filter(one=>one.id!==you.id && away(one)<SEEN).sort((a,b)=>away(a)-away(b)) : [];
+    /** Whoever can warm this player, or be warmed by them. */
+    const mate=ill ? others[0] : others.find(one=>one.health?.ails.some(ail=>ail.kind==="chill")), close=Boolean(mate && away(mate)<=HUDDLE);
+    const together=mate && (close ? "Stay this close. You warm each other" : "Stand within two meters of "+(ill ? called(mate.name,"the hiker there") : "them")+", and you warm each other");
+    const cold=mate && !ill ? called(mate.name,"The hiker over there") : "";
+    const helps=(kind: Trouble,eased: string | null | undefined)=>eased==="camp" ? "Camp is good for that" : kind==="chill" && together && !(eased && !close) ? together : eased ? TROUBLES[kind].eased : kind==="bite" && !you.there ? BITTEN_AT_HOME : TROUBLES[kind].free;
+    const key=JSON.stringify([ails.map(one=>[one.kind,one.eased,helps(one.kind,one.eased)]),cold,close]);
     const box=$("ails");
     if (box.dataset.key!==key) {
       box.dataset.key=key;
       const rows=ails.map(({kind,eased})=>{
-        const {name,free,eased: better,sign: shape}=TROUBLES[kind], row=make("div","","ail"+(eased ? " eased" : ""));
+        const {name,sign: shape}=TROUBLES[kind], row=make("div","","ail"+(eased ? " eased" : ""));
         const words=make("span");
-        words.append(make("b",name),make("em",eased==="camp" ? "Camp is good for that" : eased ? better : free));
+        words.append(make("b",name),make("em",helps(kind,eased)));
         row.append(sign(shape),words,make("i"));
         // Once somebody has had time to read what helps, only the name stays.
         setTimeout(()=>row.classList.add("brief"),9000);
         return row;
       });
       if (cold) {
-        const row=make("div","","ail eased"), words=make("span");
-        words.append(make("b",called(cold,"The hiker beside you")+" is cold"),make("em","Stay close. You are warm"));
+        const row=make("div","",close ? "ail eased" : "ail"), words=make("span");
+        words.append(make("b",cold+" is cold"),make("em",together!));
         row.append(sign(TROUBLES.chill.sign),words);
         rows.push(row);
       }
@@ -130,7 +140,7 @@ export function setupCare(send: (message: ToTrail) => void) {
     /** Follow a new view. `near` is the hiker close enough to help. */
     watch(you: You,view: View,near: View["hikers"][number] | undefined) {
       const hiker=you.role==="hiker" && !you.finished;
-      const some=hiker ? [chips(you,view,near),buttons(you,view,near),going(you,view)].some(Boolean) : false;
+      const some=hiker ? [chips(you,view),buttons(you,view,near),going(you,view)].some(Boolean) : false;
       $("care").hidden=!some;
     },
   };

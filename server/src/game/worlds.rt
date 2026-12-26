@@ -28,6 +28,7 @@ use super::land::{Land, Thing};
 use super::lasting::Sort;
 use super::moments::Moment;
 use super::rides::Ride;
+use super::shadow::Sun;
 use super::out::Out;
 use super::outdoors::Outdoors;
 use super::state::{Game, Key, Player};
@@ -325,6 +326,19 @@ impl Site {
             Site::Hither => hither::dials(now),
             Site::Yon => yon::dials(now),
             Site::Hall => hall::dials(now),
+        }
+    }
+
+    /// Where the light comes from, in the worlds where it matters.
+    pub fn sun(self, at: Pt, now: f64) -> Option<Sun> {
+        match self {
+            Site::Gray => gray::sun(),
+            Site::Vesper => vesper::sun(at, now),
+            Site::Thaw => thaw::sun(),
+            // Yon's morning is Hither's evening.
+            Site::Hither => hither::sun(now),
+            Site::Yon => hither::sun(now + hither::YEAR / 2.0),
+            _ => None,
         }
     }
 

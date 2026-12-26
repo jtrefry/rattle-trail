@@ -61,6 +61,7 @@ pub mod roster;
 pub mod seek;
 pub mod shade;
 pub mod setdown;
+pub mod shadow;
 pub mod shapes;
 pub mod shelter;
 pub mod snake;

@@ -17,6 +17,7 @@ use crate::game::gardens;
 use crate::game::lasting::Sort;
 use crate::game::moments::{calls, moment, shows, step, takes_anybody, tells, At, Gives, Kind, Moment, When};
 use crate::game::outdoors::{CALM, Ledge, Outdoors};
+use crate::game::shadow::Sun;
 use crate::game::state::{Game, Key, Player};
 use crate::game::util::{dist, pt, Pt};
 use crate::game::voices;
@@ -79,6 +80,18 @@ fn turns(now: f64) -> f64 {
 /// midnight. At noon they pass behind the other world.
 pub fn height(now: f64) -> f64 {
     (TAU * turns(now)).sin()
+}
+
+/// The way to the white sun by day. It climbs from the north to where the other
+/// world hangs, and goes down in the south. `light` in
+/// `src/client/worlds/hither/sky.ts` paints with it, and must agree.
+pub fn sun(now: f64) -> Option<Sun> {
+    let (up, north) = (19.0f64.to_radians(), 9.0f64.to_radians());
+    let (side, rise) = (TAU * turns(now)).sin_cos();
+    let along = rise * -north.sin() + side * up.cos() * north.cos();
+    let across = rise * -north.cos() - side * up.cos() * north.sin();
+    // Never so low that a shadow would have no end.
+    Sun::from(along, (side * up.sin()).max(0.16), across).filter(|_| side > 0.0)
 }
 
 /// How far apart the suns are, in degrees along their path. They pass each

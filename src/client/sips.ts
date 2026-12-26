@@ -17,15 +17,17 @@ import { drawOn } from "./draw-on.ts";
 const V=THREE.Vector3, {smoothstep,clamp,lerp}=THREE.MathUtils;
 /** As in `server/src/game/health.rt`. */
 const LASTS=10;
-/** How fast everybody else seems to be, for whoever drank the Frost Tonic, and when they catch up. */
+/** How fast everybody else seems to be, for whoever drank the Frost Tonic, and when they begin to catch up. */
 const SLOW=.3, CATCH_UP=8.4;
+/** How much faster than life they are until they have, and how quickly they change their pace, down and up. */
+const HURRY=.6, SLOWS=2, SPEEDS=1.1;
+/** Nobody walks this many meters between two pictures. */
+const JUMP=6;
 
 /** What a tonic has done to a body, until it is over. */
 export interface Sipped {
   at: number;
   id: string;
-  /** The world they came to. */
-  place: string;
   things: THREE.Object3D[];
   hat?: THREE.Object3D;
   rattle?: THREE.Object3D;
@@ -46,26 +48,21 @@ const since=(person: Patient)=>{
 /** A picture that took longer than this is part of a world still being built, in milliseconds. One that took very long counts as this much waiting. */
 const QUICK=250, ENOUGH=4, MOST=1000;
 /**
- * The ten seconds, for whoever drank. Everybody at the camp sees them from the
- * first sip, but a world somebody comes to takes a moment to draw, and nobody
- * should miss their own hat. So theirs begin when the world stands still, or
- * after `patience` milliseconds on a machine where it never does.
+ * Says once when a world can be seen. A world somebody comes to takes a moment
+ * to draw, and the ten seconds of a tonic begin after that, for them and for
+ * everybody who looks at them. On a machine where the pictures never get quick
+ * it is after `patience` milliseconds. Asked after every picture.
  */
-export function ownTime(patience=6000) {
-  let sip: { id: string; at: number } | null=null, place="", from: number | null=null, quick=0, waited=0, last=0;
-  return <P extends Patient & { there?: { id: string } | null }>(you: P,now: number,clock: number): P=>{
-    const told=you.health?.sip, here=you.there?.id ?? "valley";
-    if (told && told.at!==sip?.at) { sip={id:told.id,at:told.at}; place=here; from=null; quick=0; waited=0; last=clock; }
-    if (!sip) return you;
-    if (from===null) {
-      quick=clock-last<QUICK && clock>last ? quick+1 : 0;
-      waited+=Math.min(MOST,clock-last);
-      last=clock;
-      if (quick>=ENOUGH || waited>patience) from=Math.max(sip.at,now);
-    }
-    const over=here!==place || (from!==null && now-from>=LASTS*1000);
-    if (over && !told) { sip=null; return you; }
-    return {...you,health:{ails:[],worn:[],...you.health,sip:over || from===null ? undefined : {id:sip.id,at:from}}};
+export function awaking(patience=6000) {
+  let place="", quick=0, waited=0, last=0, told=false;
+  return (here: string,clock: number)=>{
+    if (here!==place) { place=here; quick=waited=0; last=clock; told=false; }
+    quick=clock-last<QUICK && clock>last ? quick+1 : 0;
+    waited+=Math.min(MOST,clock-last);
+    last=clock;
+    const first=!told && (quick>=ENOUGH || waited>patience);
+    told||=first;
+    return first;
   };
 }
 
@@ -140,19 +137,16 @@ export function createSips({scene,puffs,still,noise,ground}: {
   ground(x: number,z: number): number;
 }) {
   const extra=createExtraShadow(scene,ground,still);
-  /** Where everybody has been, for whoever sees them slowly. */
-  const paths=new Map<string, { t: number; x: number; z: number }[]>();
-  let clock=0, behind=0;
+  /** Where everybody has been, for whoever sees them slowly: how many seconds behind they are, and how fast they seem to be now. */
+  const paths=new Map<string, { way: { t: number; x: number; z: number }[]; behind: number; pace: number }>();
+  let clock=0;
 
-  function start(actor: Actor,id: string,at: number,place: string): Sipped {
+  function start(actor: Actor,id: string,at: number): Sipped {
     end(actor);
-    const own: Sipped={id,at,place,things:[],ahead:0,step:-9,steps:0,crouch:actor.crouch ?? 0}, tones=VIALS[id];
-    const brow=pinned(actor,"LEye"), hips=pinned(actor,"Pelvis");
-    if (id==="feather") {
-      own.hat=felt();
-      own.hat.position.set(0,brow.y+.052,brow.z-.075);
-      hang(actor,"Head",own.hat);
-    } else if (id==="dusk") {
+    const own: Sipped={id,at,things:[],ahead:0,step:-9,steps:0,crouch:actor.crouch ?? 0}, tones=VIALS[id];
+    const hips=pinned(actor,"Pelvis");
+    if (id==="feather") own.hat=putOn(actor);
+    else if (id==="dusk") {
       const loop=new THREE.Group();
       loop.position.set(.185,hips.y+.075,-.03);
       loop.rotation.z=.20;
@@ -172,6 +166,14 @@ export function createSips({scene,puffs,still,noise,ground}: {
     }
     return own;
   }
+  function putOn(actor: Actor) {
+    const hat=felt(), brow=pinned(actor,"LEye");
+    hat.position.set(0,brow.y+.052,brow.z-.075);
+    hang(actor,"Head",hat);
+    return hat;
+  }
+  /** Somebody whose ten seconds nobody here saw, with their hat on. */
+  const hatted=(actor: Actor): Sipped=>({id:"feather",at:0,things:[],ahead:0,step:-9,steps:0,crouch:0,hat:putOn(actor)});
   /** A hat stays on, once it has come down. The rest goes. */
   function end(actor: Actor) {
     for (const one of actor.sipped?.things ?? []) one.removeFromParent();
@@ -205,23 +207,24 @@ export function createSips({scene,puffs,still,noise,ground}: {
   const spot=new V();
   return {
     /** Somebody just moved. Lay what their tonic does over it. */
-    pose(actor: Actor,person: Patient,dt: number,time: number,free: boolean,light: THREE.Vector3,place: string,eyes: THREE.Camera | null) {
+    pose(actor: Actor,person: Patient,dt: number,time: number,free: boolean,light: THREE.Vector3,eyes: THREE.Camera | null) {
       if (!actor.bones?.size) return;
       const age=since(person), sip=person.health?.sip;
       if (age===null || !sip || actor.fallen) {
-        const over=actor.sipped;
-        if (!over) return;
-        end(actor);
-        over.things=[];
-        if (over.id==="twin") extra.hide(actor);
-        // The hat has come down, and stays on until they leave.
-        if (over.hat && over.place===place) seatHat(over,LASTS,time);
-        else { over.hat?.removeFromParent(); actor.sipped=null; }
+        // The hat comes down, and stays on until they go home. Whoever meets them later sees it too.
+        const hat=person.health?.hat || sip?.id==="feather", over=actor.sipped;
+        if (over) {
+          end(actor);
+          over.things=[];
+          if (over.id==="twin") extra.hide(actor);
+        }
+        if (hat) seatHat((actor.sipped=over?.hat ? over : hatted(actor)),LASTS,time);
+        else { over?.hat?.removeFromParent(); actor.sipped=null; }
         return;
       }
       if (actor.sipped?.at!==sip.at) {
         actor.sipped?.hat?.removeFromParent();
-        actor.sipped=start(actor,sip.id,sip.at,place);
+        actor.sipped=start(actor,sip.id,sip.at);
       }
       const own=actor.sipped!;
       const foot=stepped(actor,own,time);
@@ -258,8 +261,8 @@ export function createSips({scene,puffs,still,noise,ground}: {
     },
     /** How fast somebody's own animation runs, as `me` sees it. */
     pace(person: Patient,me: Patient | null) {
-      const mine=me ? since(me) : null;
-      if (mine!==null && me!.health!.sip!.id==="frost" && person.id!==me!.id) return this.world(me);
+      const path=me && person.id!==me.id ? paths.get(person.id) : null;
+      if (path) return path.pace;
       return !still && !person.self && since(person)!==null && person.health!.sip!.id==="frost" ? 2.9 : 1;
     },
     /** How fast the world around `me` seems to go. */
@@ -270,22 +273,35 @@ export function createSips({scene,puffs,still,noise,ground}: {
     },
     /**
      * Where `me` sees another hiker: some way behind on the way that they took.
-     * A snake is always where it is. It would be a poor joke otherwise.
+     * After that they catch up, at a pace that somebody can walk. A snake is
+     * always where it is. It would be a poor joke otherwise.
      */
     follow<P extends Patient & { role?: string }>(people: P[],me: Patient | null,dt: number): P[] {
-      const age=me ? since(me) : null;
-      if (age===null || me!.health!.sip!.id!=="frost") { paths.clear(); behind=0; return people; }
+      const age=me ? since(me) : null, slows=age!==null && me!.health!.sip!.id==="frost" && age<CATCH_UP;
+      if (!slows && !paths.size) return people;
       clock+=dt;
-      const speed=this.world(me);
-      behind=age>CATCH_UP ? behind*Math.max(0,1-dt/Math.max(dt,LASTS-.15-age)) : behind+dt*(1-speed);
+      for (const id of paths.keys()) if (!people.some(person=>person.id===id)) paths.delete(id);
       return people.map(person=>{
-        if (person.id===me!.id || person.role==="snake") return person;
-        const path=paths.get(person.id) ?? [];
-        paths.set(person.id,path);
-        path.push({t:clock,x:person.x,z:person.z});
-        const then=clock-behind;
-        while (path.length>1 && path[1]!.t<=then) path.shift();
-        const [a,b]=path, share=b ? clamp((then-a!.t)/(b.t-a!.t),0,1) : 0;
+        if (person.id===me?.id || person.role==="snake") return person;
+        let path=paths.get(person.id);
+        const here=path?.way.at(-1);
+        // They went through a ring, or fell down a shaft.
+        if (here && Math.hypot(person.x-here.x,person.z-here.z)>JUMP) { paths.delete(person.id); path=undefined; }
+        if (!path) {
+          if (!slows) return person;
+          paths.set(person.id,path={way:[],behind:0,pace:1});
+        }
+        const {way}=path, wanted=slows ? SLOW : 1+HURRY*Math.min(1,.25+path.behind);
+        path.pace=clamp(wanted,path.pace-SLOWS*dt,path.pace+SPEEDS*dt);
+        path.behind+=dt*(1-path.pace);
+        if (path.behind<=0) {
+          path.behind=0;
+          if (!slows) { paths.delete(person.id); return person; }
+        }
+        way.push({t:clock,x:person.x,z:person.z});
+        const then=clock-path.behind;
+        while (way.length>1 && way[1]!.t<=then) way.shift();
+        const [a,b]=way, share=b ? clamp((then-a!.t)/(b.t-a!.t),0,1) : 0;
         return {...person,x:lerp(a!.x,b?.x ?? a!.x,share),z:lerp(a!.z,b?.z ?? a!.z,share)};
       });
     },

@@ -5,6 +5,7 @@
 // salve, and the light of a tonic in the veins. It is painted by where a spot
 // is on a body that stands still, so it stays there however the body moves.
 import * as THREE from "three";
+import { DOTS } from "./dither.ts";
 import type { Limbs } from "./limbs.ts";
 import { pinned } from "./limbs.ts";
 
@@ -12,6 +13,8 @@ import { pinned } from "./limbs.ts";
 export function skinMarks() {
   return {
     frost:{value:0}, burn:{value:0}, salve:{value:0},
+    /** See `dither.ts`. */
+    dots:{value:0},
     /** How swollen the right calf and the left one are. */
     bitten:{value:new THREE.Vector2()},
     /** How bright the veins are, and how far from the heart the light has come, in meters. */
@@ -59,7 +62,7 @@ const vertexCode=`
 `;
 const fragmentTop=`
   varying vec3 vRest;varying float vUp;
-  uniform float frost,burn,salve;uniform vec2 bitten,veins;uniform vec3 veinTones[2],brow,fang;
+  uniform float frost,burn,salve,dots;uniform vec2 bitten,veins;uniform vec3 veinTones[2],brow,fang;
   float hash31(vec3 p){p=fract(p*.1031);p+=dot(p,p.zyx+31.32);return fract((p.x+p.y)*p.z);}
   float lumps(vec3 p){
     vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
@@ -123,7 +126,7 @@ export function showMarks(shader: THREE.WebGLProgramParametersWithUniforms,marks
     return code.replace(after,after+"\n"+more);
   };
   shader.vertexShader=vertexTop+swap(shader.vertexShader,"#include <skinning_vertex>",vertexCode);
-  let code=swap(shader.fragmentShader,"#include <map_fragment>",coloring+"\nfloat bare="+bare+";\n"+paint);
+  let code=swap(shader.fragmentShader,"#include <map_fragment>",DOTS+coloring+"\nfloat bare="+bare+";\n"+paint);
   code=swap(code,"#include <roughnessmap_fragment>","roughnessFactor=clamp(roughnessFactor+rough,.12,1.);");
   shader.fragmentShader=fragmentTop+swap(code,"#include <emissivemap_fragment>",glow);
 }

@@ -10,6 +10,7 @@ import { passkeysWork, setupAccount } from "./account.ts";
 import { inspect, setupSwaps, showMarks } from "./records.ts";
 import { distinction } from "../reputation.ts";
 import { createWorld, createPreview } from "./world.ts";
+import { awaking } from "./sips.ts";
 import { turnAtEnd } from "./brink.ts";
 import { STEP_MS, MAX_STEP_MS, SPRINT_MS, RECOVERY_MS, recover } from "../stride.ts";
 import { createSnakePreview } from "./specimen.ts";
@@ -40,6 +41,7 @@ import { makeSpare } from "./spare.ts";
 import { createFirstWalk } from "./first-walk.ts";
 import { createCalm, createTurns, inDanger, seesAnEnd, watches } from "./calm.ts";
 import { drawFarPanel } from "./far-panel.ts";
+import { setupTags } from "./tags.ts";
 import { setupTalk } from "./talk.ts";
 import { hands, keyed, setupMoves } from "./keys.ts";
 import { footKeys } from "./legs.ts";
@@ -180,6 +182,7 @@ const lessons = setupGuide(turns,send,() => you && view ? {you,view} : null,() =
 /** The names of what the player looks at. */
 const names = setupSights({canvas,send,sights:()=>world && you ? world.sights(you,view,legend.landmarks()) : [],at:(point,all,spread)=>world?.sightAt(point,all,spread) ?? null});
 const moves = setupMoves(send);
+const tags = setupTags();
 const talk = setupTalk(send,(name,text)=>legend.toast("say",name,text));
 const carried = setupVoices((name,text)=>legend.toast("say",name,text));
 fillLookChoices();
@@ -712,6 +715,7 @@ window.addEventListener("keydown", (event) => {
   if (key==="i" && !event.repeat && !$("bag-btn").hidden) return $("bag-btn").click();
   if (key==="h" && !event.repeat && !$("hatch").hidden) return $("hatch").click();
   if (key === "t" && !event.repeat) return ($("torch").hidden ? $("lamp-btn") : $("torch")).click();
+  if (key === "k" && !event.repeat && !$("cook").hidden) return $("cook").click();
   if (key === "u" && !event.repeat) return $("sunshade-btn").click();
   if (key === "g" && !event.repeat) return document.querySelector<HTMLElement>("#care-acts button")?.click();
   if (key === "x" && !event.repeat && !$("morph-btn").hidden) return $("morph-btn").click();
@@ -961,6 +965,7 @@ function hear(data: ToPlayer) {
     surveyed.clear();
     legend.begin();
     talk.clear();
+    tags.clear();
     carried.clear();
     lessons.begin();
     // Whoever only lost the connection has had their first steps.
@@ -1289,8 +1294,9 @@ function showResult(you: You, world: World) {
 /** Whatever takes longer to read stays longer. */
 function notice(text: string,ms=Math.max(3000,1000+55*text.length)) {
   statusEl.textContent = text;
-  // An open bag covers the trail, so it says the same itself, for as long as it is open.
+  // These cover the trail, so they say the same themselves, for as long as they are open.
   if ($("bag").open) $("bag-says").textContent = text;
+  if ($("stove").open) $("stove-says").textContent = text;
   lookedAt = trailTime();
   messageUntil = lookedAt + ms;
 }
@@ -1745,12 +1751,14 @@ function say(you: You) {
   names.tick(now,you.there?.id ?? "valley",you,world?.yaw() ?? 0,held,message || end || ((rest>0 || small.matches) && $("toasts").childElementCount>0) || (quiet!==undefined && now<quiet),rest>0);
 }
 
-const picture=makeSpare();
+const picture=makeSpare(), awake=awaking();
 /** Draw the trail, and then the words and the sounds of whoever is on it. None of these can stop another. */
 function drawView(world: ReturnType<typeof createWorld>,you: You) {
   picture.spare("The trail",()=>world.render({you,view}),()=>{ statusEl.textContent="The picture has stumbled. It gets up again in a moment."; });
+  if (awake(you.there?.id ?? "valley",performance.now())) send({type:"awake"});
   picture.spare("What is said",()=>{
     talk.draw(world);
+    tags.draw(world,you,view);
     carried.draw(you.there?.id ?? "valley",world.inPicture);
   },()=>{});
   picture.spare("What is heard",()=>audio.hikers(you,view.hikers,world),()=>{});

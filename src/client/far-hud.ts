@@ -3,7 +3,7 @@
 
 // What a player can do at a ring, on a far world, and with their pack.
 import { atRange, RING } from "../layout.ts";
-import { canBrew, stoveNote } from "./stove.ts";
+import { setupStove } from "./stove.ts";
 import type { createAudio } from "./audio.ts";
 import type { Doable, Packable, Realm, ToTrail, View, You } from "./api.ts";
 import { ailsOf, setupCare, TROUBLES } from "./care.ts";
@@ -54,7 +54,7 @@ export function setupFar({send,audio,realm,expect,look,item,say}: Tools) {
     if (text && words.textContent!==text) words.textContent=text;
   }
 
-  const care=setupCare(send), outfitter=setupOutfitter(send), doors=setupDoors({send,expect,pack:outfitter.visit,look});
+  const care=setupCare(send), stove=setupStove(send,item), outfitter=setupOutfitter(send), doors=setupDoors({send,expect,pack:outfitter.visit,look});
 
   /** The kind of thing to leave whose choices are shown. */
   let choosing="";
@@ -120,10 +120,10 @@ export function setupFar({send,audio,realm,expect,look,item,say}: Tools) {
   }
 
   function drawPack(you: You) {
-    const pack=you.legend?.pack ?? [], other=friend(), stove=you.legend?.stove;
+    const pack=you.legend?.pack ?? [], other=friend(), hot=Boolean(you.legend?.stove);
     const gauge=you.there?.gauge, spare=gauge && gauge.air>gauge.tank+10+gauge.home;
     const ails=(one: Parameters<typeof ailsOf>[0] | undefined)=>one ? ailsOf(one).map(ail=>TROUBLES[ail.kind].medicine) : [];
-    const key=JSON.stringify([pack,you.legend?.carried,you.legend?.bank,you.legend?.bundle,other?.id,ails(you),ails(other),stove,spare,Boolean(you.there)]);
+    const key=JSON.stringify([pack,you.legend?.carried,you.legend?.bank,you.legend?.bundle,other?.id,ails(you),ails(other),hot,spare,Boolean(you.there)]);
     if ($("carried").dataset.key===key) return;
     $("carried").dataset.key=key;
     const rows=[...new Set(pack)].map(id=>{
@@ -145,29 +145,17 @@ export function setupFar({send,audio,realm,expect,look,item,say}: Tools) {
       }
       return row;
     });
-    const extra=(text: string,message: ToTrail)=>{
+    const extra=(text: string,press: () => void)=>{
       const node=document.createElement("button");
       node.type="button";
       node.textContent=text;
-      // The answer comes under the bag, so the bag makes way for it.
-      node.onclick=()=>{ if (message.type==="leave") $("bag").close(); send(message); };
+      node.onclick=press;
       return node;
     };
-    const more: HTMLElement[]=[], hot: HTMLElement[]=[];
-    if (spare) more.push(extra("Leave a tank here · "+clock(gauge.tank)+" of your air",{type:"leave",what:"tank"}));
-    if (stove) {
-      const medicines=["antivenom",...(item("salve") ? ["salve","wrap","breath"] : [])];
-      const note=document.createElement("p");
-      note.className="stove-note";
-      note.textContent=stoveNote(stove);
-      // Above the pack, which grows with each medicine: a button must not move from under a finger.
-      hot.push(note,...medicines.map(id=>{
-        const node=extra("Brew "+(item(id)?.name ?? id),{type:"brew",what:id});
-        // It can still be pressed, and the answer says what is missing.
-        node.setAttribute("aria-disabled",String(!canBrew(stove)));
-        return node;
-      }));
-    }
+    const more: HTMLElement[]=[];
+    // The answer comes under the bag, so the bag makes way for it.
+    if (spare) more.push(extra("Leave a tank here · "+clock(gauge.tank)+" of your air",()=>{ $("bag").close(); send({type:"leave",what:"tank"}); }));
+    if (hot) more.push(extra("The stove is hot: cook a medicine",stove.open));
     if (you.legend?.bundle.length) {
       const note=document.createElement("p");
       note.textContent="For the pot: "+you.legend.bundle.join(", ")+". Bring "+(you.legend.bundle.length>1 ? "them" : "it")+" to a cabin stove.";
@@ -175,9 +163,9 @@ export function setupFar({send,audio,realm,expect,look,item,say}: Tools) {
     }
     more.push(...foundLines(you.legend));
     if (!rows.length && !more.length) more.push(Object.assign(document.createElement("p"),{textContent:"Nothing packed. Fill your pack from the journal, at camp."}));
-    // Whoever is at a button by keyboard stays at it, to press it again.
+    // Whoever is at a button by keyboard stays at it.
     const at=document.activeElement, held=at instanceof HTMLButtonElement && $("carried").contains(at) ? at.textContent : null;
-    $("carried").replaceChildren(...hot,...rows,...more);
+    $("carried").replaceChildren(...rows,...more);
     if (held) ([...$("carried").querySelectorAll("button")].find(node=>node.textContent===held) ?? $("bag-says")).focus();
   }
 
@@ -203,6 +191,7 @@ export function setupFar({send,audio,realm,expect,look,item,say}: Tools) {
       nameLeft(you);
       drawGear(you);
       drawPack(you);
+      stove.watch(you);
       const world=realm();
       for (const place of world?.places ?? []) if (Math.hypot(you.x-place.at.x,you.z-place.at.z)<place.range) reached.add(place.id);
     },

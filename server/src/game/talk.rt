@@ -105,7 +105,7 @@ mod tests {
     use super::*;
     use crate::game::state::Effect;
     use crate::game::store::Store;
-    use crate::game::trail::{Known, SIGHT};
+    use crate::game::trail::{Known, PEOPLE_SIGHT, SIGHT};
     use crate::game::util::{pt, Rng};
 
     const START: f64 = 1_800_000_000_000.0;
@@ -147,6 +147,29 @@ mod tests {
         assert!(!view(&mut game, 3).contains("Hello!"));
         game.player_mut(2).unwrap().b.at = pt(31.0 + SIGHT + 1.0, 40.0);
         assert!(!view(&mut game, 2).contains("Hello!"));
+    }
+
+    #[test]
+    fn a_hiker_is_seen_from_farther_than_heard_and_whoever_needs_help_first() {
+        let mut game = trail();
+        game.player_mut(2).unwrap().b.at = pt(31.0 + PEOPLE_SIGHT - 1.0, 40.0);
+        assert!(view(&mut game, 2).contains("\"hikers\":[{"), "from the other side of a clearing");
+        game.player_mut(2).unwrap().b.at = pt(31.0 + PEOPLE_SIGHT + 1.0, 40.0);
+        assert!(view(&mut game, 2).contains("\"hikers\":[]"));
+        // A crowd stands between them, and does not hide somebody who was bitten.
+        game.player_mut(2).unwrap().b.at = pt(31.0 + PEOPLE_SIGHT - 1.0, 40.0);
+        for key in 10..40 {
+            let join = json::from_str("{\"type\":\"join\",\"role\":\"hiker\",\"name\":\"B\"}").unwrap();
+            game.join(key, &format!("account{key}"), &join, Known::default());
+            let player = game.player_mut(key).unwrap();
+            player.b.at = pt(31.0 + PEOPLE_SIGHT - 20.0, 30.0 + key as f64 * 0.5);
+            player.spawn_until = 0.0;
+        }
+        // In quotes, or the tenth would be taken for the first.
+        let first = format!("\"id\":\"{}\"", game.player(1).unwrap().id);
+        assert!(!view(&mut game, 2).contains(&first), "they are behind them all");
+        game.player_mut(1).unwrap().foot.bites = 1;
+        assert!(view(&mut game, 2).contains(&first));
     }
 
     #[test]

@@ -7,8 +7,10 @@ import * as THREE from "three";
 import { TROUBLES, ailsOf, treatments } from "../src/client/care.ts";
 import { learn, relax, whereIs } from "../src/client/limbs.ts";
 import { createTroubles } from "../src/client/troubles.ts";
-import { ownTime } from "../src/client/sips.ts";
-import { canBrew, stoveNote } from "../src/client/stove.ts";
+import { awaking, createSips } from "../src/client/sips.ts";
+import { trailTime } from "../src/client/clock.ts";
+import { stoveNote } from "../src/client/stove.ts";
+import { chosen } from "../src/client/tags.ts";
 
 const ail=kind=>({kind,left:.5});
 const player=(pack,ails=[],bites=0)=>({id:"me",bites,legend:{pack},health:{ails:ails.map(ail),worn:[]}});
@@ -51,27 +53,53 @@ test("each tonic does what the page of its world says",()=>{
   }
 });
 
-test("whoever drank has their ten seconds once they can see the world",()=>{
-  const own=ownTime(), told={ails:[],worn:[],sip:{id:"feather",at:1000}}, there={id:"plume"};
-  const at=(now,health=told,where=there)=>own({id:"me",health,there:where},now,now).health?.sip ?? null;
+test("a page says once that its world can be seen",()=>{
+  const seen=awaking(), at=(now,where="plume")=>seen(where,now);
   // The first picture takes nineteen seconds, and the next ones are quick.
-  assert.equal(at(1000),null);
-  assert.equal(at(20000),null);
-  for (let now=20016;now<20060;now+=16) assert.equal(at(now),null);
-  assert.deepEqual(at(20064),{id:"feather",at:20064});
-  // The server has long stopped talking about it.
-  assert.deepEqual(at(29000,null),{id:"feather",at:20064});
-  assert.equal(at(30100,null),null);
-  assert.equal(at(30200,null),null);
+  assert.equal(at(1000),false);
+  assert.equal(at(20000),false);
+  for (let now=20016;now<20060;now+=16) assert.equal(at(now),false);
+  assert.equal(at(20064),true);
+  for (let now=20080;now<30000;now+=16) assert.equal(at(now),false,"once is enough");
+  // Then they come home.
+  for (let now=30000;now<30060;now+=16) assert.equal(at(now,"valley"),false);
+  assert.equal(at(30064,"valley"),true);
 });
 
-test("a tonic is over when its world is left, and a slow machine has it too",()=>{
-  const own=ownTime(6000), sip={id:"dusk",at:0}, there={id:"vesper"};
-  const at=(now,health,where=there)=>own({id:"me",health,there:where},now,now).health?.sip ?? null;
-  for (let now=0;now<=6000;now+=1000) assert.equal(at(now,{ails:[],worn:[],sip}),null);
-  assert.deepEqual(at(7000,{ails:[],worn:[],sip}),{id:"dusk",at:7000});
-  assert.equal(at(8000,null,null),null);
-  assert.equal(at(8100,null),null);
+test("a slow machine says so too",()=>{
+  const seen=awaking(6000);
+  for (let now=0;now<=6000;now+=1000) assert.equal(seen("vesper",now),false);
+  assert.equal(seen("vesper",7000),true);
+  assert.equal(seen("vesper",8000),false);
+});
+
+test("whoever drank the Frost Tonic sees everybody slow down, and then catch up at a walk",()=>{
+  const nothing=()=>{}, sips=createSips({scene:new THREE.Scene(),puffs:{emit:nothing,ripple:nothing},still:false,noise:nothing,ground:()=>0});
+  const PACE=3.5, dt=1/60, real=Date.now;
+  let clock=real(), x=0, before=null, slowest=Infinity, fastest=0, over=null;
+  Date.now=()=>clock;
+  const me={id:"me",x:0,z:0,health:{ails:[],worn:[],sip:{id:"frost",at:trailTime()}}};
+  try {
+    for (let i=0;i<60*40;i++) {
+      clock+=1000*dt;
+      x+=PACE*dt;
+      const you=i*dt<10 ? me : {...me,health:undefined}, [,friend]=sips.follow([you,{id:"friend",x,z:0}],you,dt);
+      if (before!==null) {
+        const speed=(friend.x-before)/dt/PACE;
+        slowest=Math.min(slowest,speed); fastest=Math.max(fastest,speed);
+        assert.ok(speed>-1e-6,"nobody walks backward");
+      }
+      before=friend.x;
+      if (over===null && i>600 && friend.x===x) over=i*dt;
+    }
+  } finally { Date.now=real; }
+  assert.ok(slowest<.32,`they were slow: ${slowest}`);
+  assert.ok(fastest<1.65,`they rushed at ${fastest} times their pace`);
+  assert.ok(over!==null && over<25,`they were where they are after ${over} seconds`);
+  assert.equal(before,x);
+  // Somebody who goes through a ring is not seen on the way.
+  const [,gone]=sips.follow([me,{id:"friend",x:900,z:0}],me,dt);
+  assert.equal(gone.x,900);
 });
 
 /** A body with only the bones that a pose needs, standing straight. */
@@ -123,10 +151,26 @@ test("whoever is helped puts their staff away, and somebody who limps leans on i
   assert.equal(emptied({...person,bites:0,health:{ails:[ail("burn")],worn:[]}},false).kit.hand,"empty");
 });
 
-test("the bag says which finds a stove takes, or what is missing",()=>{
-  assert.match(stoveNote(["Purple aster","Giant puffball"]),/Next in: Purple aster and Giant puffball\.$/);
-  assert.match(stoveNote(["Purple aster","Purple aster"]),/Next in: Purple aster, twice\.$/);
-  assert.match(stoveNote(["Purple aster"]),/you have one: Purple aster\.$/);
-  assert.match(stoveNote([]),/you have none\.$/);
-  assert.deepEqual([[],["a"],["a","a"]].map(canBrew),[false,false,true]);
+test("the stove says which finds go in, or what is missing",()=>{
+  const aster={id:"aster",name:"Purple aster"}, puffball={id:"puffball",name:"Giant puffball"};
+  assert.match(stoveNote([aster,puffball]),/Next in: Purple aster and Giant puffball\.$/);
+  assert.match(stoveNote([aster,aster]),/Next in: Purple aster, twice\.$/);
+  assert.match(stoveNote([aster]),/you have one: Purple aster\. One more will do\.$/);
+  assert.match(stoveNote([]),/you have none now\. They lie along every trail/);
+});
+
+test("a name stands over whoever needs help first, then over a friend, and then over whom you look at",()=>{
+  const you={role:"hiker",id:"me",x:0,z:0,company:{id:"friend"}}, one=(id,x,more={})=>({id,name:id,x,z:0,bites:0,...more});
+  const spots={ill:{x:10,y:10},friend:{x:700,y:20},ahead:{x:410,y:300},aside:{x:20,y:300}}, middle={x:400,y:300}, hidden=[];
+  const names=(hikers,now=1e6)=>chosen(you,hikers,now,{above:id=>spots[id] ?? null,clear:id=>!hidden.includes(id)},middle);
+  const all=[one("ahead",9),one("aside",10),one("friend",30),one("ill",38,{bites:2,health:{ails:[{kind:"chill",left:1}],worn:[]}})];
+  assert.deepEqual(names(all).map(tag=>tag.words),["ill · bitten twice and cold · 38 m","friend · 30 m","ahead · 9 m"]);
+  // Near by, the body itself says it all, and nobody has a name through what they say.
+  assert.deepEqual(names([one("ahead",3)]),[]);
+  assert.deepEqual(names([one("ahead",9,{says:{at:1e6-1000,text:"Hello"}})]),[]);
+  assert.equal(names([one("ahead",9,{bites:3})])[0].words,"ahead · down · 9 m");
+  assert.deepEqual(names([one("nowhere",9,{bites:1})]),[]);
+  // A tree hides a stranger, and nobody who needs help.
+  hidden.push("ahead","ill");
+  assert.deepEqual(names(all).map(tag=>tag.id),["ill","friend"]);
 });

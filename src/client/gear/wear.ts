@@ -13,20 +13,25 @@ import { gripAt } from "../bushcraft.ts";
 import { hang, lean, reach } from "../limbs.ts";
 import type { Limbs } from "../limbs.ts";
 import { trailTime } from "../clock.ts";
-import { underfoot } from "../worlds/painter.ts";
+import { dotsOf, whole } from "../hiker-level.ts";
+import type { Change, Level } from "../hiker-level.ts";
+import type { Marks } from "../marks.ts";
+import { phone, underfoot } from "../worlds/painter.ts";
 import { frighten } from "../worlds/shy.ts";
 import { coat, cutOf, follows, measure, tied } from "./coat.ts";
 import type { Body, Pull } from "./coat.ts";
 import { alone } from "./alone.ts";
 import { cupped, fades, fading } from "./fading.ts";
 import type { Fading } from "./fading.ts";
-import { backpack } from "./pack.ts";
-import { at, glass, LEATHER, made, METAL, RUBBER, stuff } from "./stuff.ts";
+import { backpack, packPieces } from "./pack.ts";
+import { at, blending, glass, LEATHER, made, METAL, RUBBER, stuff, WOOD } from "./stuff.ts";
 import type { Piece } from "./stuff.ts";
 import { BELT, belted, waist } from "./vials.ts";
 import { bent, canteen, coil, folded, headstraps, jar, lamp, mask, medicine, rolled, rounder, satchel, strap, sunshade, tank } from "./things.ts";
 import type { Thing } from "./things.ts";
 import { drawOn } from "../draw-on.ts";
+import { several } from "./thin.ts";
+import type { Several, Thinner } from "./thin.ts";
 
 const V=THREE.Vector3;
 const {smoothstep}=THREE.MathUtils;
@@ -37,57 +42,126 @@ export interface Worn {
   skeleton: THREE.Skeleton;
   model: THREE.Object3D;
   color: string;
+  marks: Marks;
   pack: THREE.Object3D;
   /** What the pack is like: over a coat, or quilted. */
   packed: string;
   /** What is drawn now, in one word. */
   key: string;
+  /** What hangs on the body: the version that is there, the one that goes, and the glass. */
+  kit: Kit | null;
   parts: THREE.Object3D[];
+  /** The stuff of both while one takes over from the other. */
+  blends: (ReturnType<typeof blending> | undefined)[];
   shade: THREE.Object3D | null;
   lamp: THREE.Object3D | null;
   /** Where the flame is, while there is one. */
   wick: THREE.Object3D | null;
-  /** Whether it is drawn for somebody far off. */
-  afar: boolean;
   /** How long somebody has been on the rope, in seconds. */
   hung: number;
   swing: number;
+  /** How finely all of it is drawn. */
+  levels: Change | null;
   /** How much their hands are on a rope that they pull, and how far they lean back with it, from 0 to 1. */
   grip: number;
   heave: number;
   /** What goes out in their hand. */
   fade: Fading | null;
 }
+interface Kit { now: THREE.SkinnedMesh; old: THREE.SkinnedMesh; panes: THREE.SkinnedMesh | null; ranges: Range[]; 
+  /** Whether somebody stands in the shadow of it. */
+  shades: boolean;
+  settled: Level | null;
+  sheer: boolean;
+}
+/** From the first face, and how many corners of faces. */
+type Range=readonly [from: number, many: number];
 /** Whom it draws, whether that is the player or somebody else. */
 export interface Wearer { gear?: Carried[] | null; climb?: Climb | null; heavedAt?: number | null; slipped?: Slipped | null; self?: boolean; stance?: string }
 /** Either may be nothing: a lamp in a hand is not on the body, and neither is an empty bag. */
-interface Shapes { solid: THREE.BufferGeometry | null; panes: THREE.BufferGeometry | null; used: number }
+interface Shapes { solid: THREE.BufferGeometry; ranges: Range[]; panes: THREE.BufferGeometry | null; used: number }
+/** What one row of a pack looks like on a body, in every version. */
+interface Row extends Several {
+  panes: THREE.BufferGeometry | null;
+  /** From near, a computer draws this by itself. */
+  apart: boolean;
+}
 
 /** The strengths of a lamp: how bright, and how far it reaches. A nicer one is no more use than the plain one. */
 const LIGHT={"":[7,12],"lamp-lighthouse":[8,12.5],"lamp-brass":[7.5,12.5]} as Record<string, [number, number]>;
-/** From here on, in meters, nobody can see how round a thing is. A phone shows it smaller. */
-const AFAR=13, AFAR_ON_A_PHONE=7;
+/** What is left of each thing from near, from some meters away, and from far. A computer draws all of it from near. */
+const THINNER: readonly Thinner[]=[[phone ? 620 : Infinity,phone ? .006 : 0],[125,.03],[16,.1]];
+/** What is in a hand is always seen from the side. */
+const HELD: readonly Thinner[]=[[420,.006],[110,.03],[14,.1]];
+/** A coat and the pack itself are most of what there is to see. */
+const LARGE: Record<string, readonly Thinner[]>={coat:[[phone ? 1300 : Infinity,0],[260,.03],[70,.07]],pack:[[1100,0],[210,.03],[40,.1]]};
 /** How many shapes are kept for hikers who look the same, or who look away and back. */
-const KEPT=48;
+const KEPT=48, KEPT_ROWS=200;
 
-const bodies=new Map<string, Body | null>(), shapes=new Map<string, Shapes>();
+const bodies=new Map<string, Body | null>(), shapes=new Map<string, Shapes>(), known=new Map<string, Row>();
+
+/** What an empty hand holds: all of it is in one point. */
+const NOTHING=new THREE.Bone();
+NOTHING.matrixWorld.makeScale(0,0,0);
 
 /** Get a new hiker ready to carry things. Call it once its bones are known, and before it moves. */
-export function fit(limbs: Limbs,model: THREE.Object3D,name: string,color: string): Worn | null {
+export function fit(limbs: Limbs,model: THREE.Object3D,name: string,color: string,marks: Marks): Worn | null {
   if (!limbs.pins || !limbs.bones) return null;
   let body=bodies.get(name);
   if (body===undefined) bodies.set(name,body=measure(model,limbs.pins,name.startsWith("Female")));
   if (!body) return null;
-  const skeleton=new THREE.Skeleton(body.names.map(one=>limbs.bones!.get(one) as THREE.Bone),body.names.map(one=>limbs.pins!.get(one)!.clone().invert()));
-  const pack=backpack(color,body.female);
+  // After the bones comes what is in a hand: see `finely`.
+  const skeleton=new THREE.Skeleton([...body.names.map(one=>limbs.bones!.get(one) as THREE.Bone),NOTHING,NOTHING,NOTHING],[...body.names.map(one=>limbs.pins!.get(one)!.clone().invert()),...[0,1,2].map(()=>new THREE.Matrix4())]);
+  const pack=backpack(color,body.female,{dots:marks.dots});
   hang(limbs,"Spine2",pack);
-  return {body,skeleton,model,color,pack,packed:"",key:"",parts:[],shade:null,lamp:null,wick:null,afar:false,hung:0,swing:0,grip:0,heave:0,fade:null};
+  return {body,skeleton,model,color,marks,pack,packed:"",key:"",kit:null,parts:[],blends:[],shade:null,lamp:null,wick:null,hung:0,swing:0,levels:null,grip:0,heave:0,fade:null};
+}
+
+/**
+ * Draw what somebody carries as finely as their body. The light shadow of the
+ * body has a pack on it too, so only somebody drawn in full throws one of their
+ * own, and a sunshade, because it is there for its shadow.
+ *
+ * What is in a hand is an object of its own, which others move about. Unless it
+ * is drawn in full, its shape is a part of the kit, and it is the bone for that.
+ */
+export function finely(worn: Worn,levels: Change | null,tool: THREE.Object3D | null) {
+  worn.levels=levels;
+  const {kit,body,skeleton}=worn, {shown,before}=levels ?? {shown:0 as const,before:null}, full=!kit || !whole(shown) || (before!==null && !whole(before));
+  worn.pack.visible=full;
+  [tool,worn.lamp,worn.shade].forEach((thing,i)=>{
+    skeleton.bones[body.names.length+i]=thing?.visible ? thing as THREE.Bone : NOTHING;
+    if (thing && thing.userData.full!==full) {
+      thing.userData.full=full;
+      thing.traverse(one=>{ if ((one as THREE.Mesh).isMesh) one.layers.mask=full ? 1 : 0; });
+    }
+  });
+  if (!kit || (before===null && kit.settled===shown)) return;
+  kit.settled=before===null ? shown : null;
+  const show=(mesh: THREE.SkinnedMesh,version: Level,which: 0 | 1)=>{
+    const dots=levels && before!==null ? dotsOf(levels,version) : 0, range=kit.ranges[version]!, shade=whole(shown) ? kit.ranges[1]! : range;
+    if (dots) {
+      const blend=worn.blends[which+(kit.sheer ? 2 : 0)] ??= blending(kit.sheer);
+      blend.dots.value=dots;
+      mesh.material=blend.material;
+    } else mesh.material=stuff(kit.sheer);
+    mesh.visible=range[1]>0;
+    mesh.castShadow=which===0 && (!whole(shown) || kit.shades);
+    mesh.onBeforeRender=()=>mesh.geometry.setDrawRange(...range);
+    mesh.onBeforeShadow=()=>mesh.geometry.setDrawRange(...shade);
+  };
+  show(kit.now,shown,0);
+  if (before===null) kit.old.visible=false;
+  else show(kit.old,before,1);
+  // Glass is too thin to be seen from farther away. The light in it is not.
+  if (kit.panes) kit.panes.visible=shown===0;
 }
 
 /** Take everything off again but the pack, so that somebody can still be seen. The next `wear` begins anew. */
 export function strip(worn: Worn) {
   for (const one of [...worn.parts,worn.shade,worn.lamp,worn.wick]) one?.removeFromParent();
-  Object.assign(worn,{key:"",parts:[],shade:null,lamp:null,wick:null});
+  worn.pack.visible=true;
+  Object.assign(worn,{key:"",kit:null,parts:[],shade:null,lamp:null,wick:null});
 }
 
 // ---- Where each thing goes ----
@@ -122,8 +196,48 @@ function strapped(body: Body,look: string,mouth: number,z: number) {
 /** Up to five tanks, seen from above: across, and out from the pack. */
 const TANKS=[[-.052,0],[.052,0],[0,-.088],[-.104,-.088],[.104,-.088]] as const;
 
-/** Everything on a body, as one shape, and its glass as another. */
-function dressed(body: Body,rows: readonly Carried[],where: Where): Shapes {
+/** Everything on a body, as one shape with all its versions, and its glass as another. */
+function dressed({body,color}: Worn,rows: readonly Carried[],where: Where,tool: THREE.Object3D | null): Shapes {
+  const mask=rows.find(one=>one.id==="mask"), quilted=rows.some(one=>one.id==="satchel" && one.look==="pack-quilted"), look=(id: string)=>rows.find(one=>one.id===id)?.look ?? "";
+  const all: Row[]=[], row=(versions: readonly Thinner[],make: () => Hung,...key: unknown[])=>{
+    const name=JSON.stringify([body.female,where.coat,...key]);
+    let one=known.get(name);
+    if (!one) {
+      const {solid,panes}=make();
+      one={...solid.length ? several(mergeGeometries(solid)!,versions) : {shape:new THREE.BufferGeometry(),faces:[]},panes:panes.length ? mergeGeometries(panes) : null,apart:versions===LARGE.pack || versions===HELD};
+      if (known.size>=KEPT_ROWS) known.delete(known.keys().next().value!);
+    }
+    // The one that was asked for last is the last to go.
+    known.delete(name);
+    known.set(name,one);
+    all.push(one);
+  };
+  const inHand=({pieces,cloth=[],glass: clear}: Thing & { cloth?: Piece[] },which: number): Hung=>{
+    const pull=()=>({bones:[body.names.length+which,0,0,0],shares:[1,0,0,0]});
+    return {solid:[tied(made([...pieces,...cloth]),pull)],panes:clear?.length ? [tied(made(clear),pull)] : []};
+  };
+  row(LARGE.pack!,()=>({solid:[tied(made(packPieces(color,body.female,{thick:where.coat ? .02 : 0,quilted})),()=>follows(body,["Spine2",1]))],panes:[]}),"pack",color,quilted);
+  if (where.coat) row(LARGE.coat!,()=>({solid:[coat(body,look("coat"))],panes:[]}),"coat",look("coat"));
+  for (const one of rows) row(THINNER,()=>hung(body,one,where,mask),one.id,one.look,one.much,one.on && one.id!=="lamp" && one.id!=="sunshade",one.holds,one.id==="sunshade" && where.shade,one.id==="lamp" && where.lamp,one.id==="tank" && mask && [mask.on]);
+  if (tool && (tool as THREE.Mesh).isMesh) row(HELD,()=>inHand({pieces:[{shape:(tool as THREE.Mesh).geometry.clone(),of:WOOD,color:0xffffff}]},0),"tool",tool.userData.made);
+  if (where.lamp==="hand") row(HELD,()=>inHand(lamp(look("lamp"),true),1),"held lamp",look("lamp"));
+  if (where.shade==="hand") row(HELD,()=>inHand(sunshade(look("sunshade")),2),"held shade",look("sunshade"));
+
+  const own=all.filter(one=>one.faces.length), solid=mergeGeometries(own.map(one=>one.shape))!, ranges: Range[]=[], faces: number[]=[], panes=all.flatMap(one=>one.panes && (phone || !one.apart) ? [one.panes] : []);
+  THINNER.forEach((_,version)=>{
+    const from=faces.length;
+    let first=0;
+    for (const one of own) {
+      if (phone || version || !one.apart) for (const corner of one.faces[version]!) faces.push(first+corner);
+      first+=one.shape.attributes.position!.count;
+    }
+    ranges.push([from,faces.length-from]);
+  });
+  return {solid:solid.setIndex(faces),ranges,panes:panes.length ? mergeGeometries(panes) : null,used:0};
+}
+interface Hung { solid: THREE.BufferGeometry[]; panes: THREE.BufferGeometry[] }
+/** One thing on a body. `mask` is what the hose of a tank goes to. */
+function hung(body: Body,row: Carried,where: Where,wearsMask?: Carried): Hung {
   const solid: THREE.BufferGeometry[]=[], panes: THREE.BufferGeometry[]=[], spot=placesOn(body.female), more=where.coat ? .02 : 0;
   const back=follows(body,["Spine2",1]), hips=follows(body,["Pelvis",1]), head=follows(body,["Head",1]);
   const put=(thing: Thing | Piece[],pull: Pull | ((at: THREE.Vector3) => Pull),x=0,y=0,z=0,turn: [number, number, number]=[0,0,0])=>{
@@ -133,8 +247,8 @@ function dressed(body: Body,rows: readonly Carried[],where: Where): Shapes {
     solid.push(tied(at(made(pieces),x,y,z,turn),of));
     if (clear?.length) panes.push(tied(at(made(clear),x,y,z,turn),of));
   };
-  for (const {id,look: worn,much,on,holds} of rows) {
-    const look=worn ?? "", many=much ?? 1;
+  {
+    const {id,much,on,holds}=row, look=row.look ?? "", many=much ?? 1;
     if (id==="mask") {
       const [x,y,z]=spot.mouth, face=[...mask(look).pieces,...strapped(body,look,y,z)];
       if (on) put(face,head,x,y,z);
@@ -152,7 +266,6 @@ function dressed(body: Body,rows: readonly Carried[],where: Where): Shapes {
       // One pipe between the first two, with a gauge on it. On one alone, the gauge sits on top.
       const top=low+.192;
       put([{shape:bent(lone ? [[0,top-.012,-.336],[0,top+.004,-.346],[0,top+.014,-.358]] : [[-.052,top,-.336],[-.03,top+.012,-.35],[.03,top+.012,-.35],[.052,top,-.336]],.0055,{steps:9}),of:METAL,color:0xd0a660,size:.08},{shape:at(new THREE.CylinderGeometry(.017,.017,.01,14),0,top+.014,-.36,[Math.PI/2+.5,0,0]),of:METAL,color:0xd9ae63,size:.08},{shape:at(new THREE.CylinderGeometry(.0135,.0135,.003,14),0,top+.0175,-.3655,[Math.PI/2+.5,0,0]),of:0,color:0xf4eedd},{shape:at(new THREE.BoxGeometry(.0018,.0005,.011),.002,top+.019,-.367,[Math.PI/2+.5,.5,0]),of:0,color:0xb0402f}],back);
-      const wearsMask=rows.find(one=>one.id==="mask");
       if (wearsMask) {
         // The hose goes over the left shoulder, and gives a little when the head turns.
         const [,y,z]=spot.mouth, s=spot.shoulder, chin: [number, number, number]=wearsMask.on ? [.03,y-.03,z+.026] : [.03,s-.18,spot.front+more+.01];
@@ -187,8 +300,7 @@ function dressed(body: Body,rows: readonly Carried[],where: Where): Shapes {
       put([{shape:over,of:LEATHER,color:look ? 0x70485a : 0x6b452c,size:.09}],spotAt=>{ const much=smoothstep(spotAt.y,.98,1.24); return follows(body,["Spine2",much],["Pelvis",1-much]); });
     }
   }
-  if (where.coat) solid.push(coat(body,rows.find(one=>one.id==="coat")?.look ?? ""));
-  return {solid:solid.length ? mergeGeometries(solid) : null,panes:panes.length ? mergeGeometries(panes) : null,used:0};
+  return {solid,panes};
 }
 /** Where the things are that can be in more than one place. */
 interface Where { coat: boolean; shade: "" | "hand" | "pack"; lamp: "" | "hand" | "chest" | "pack" | "lit" }
@@ -334,42 +446,44 @@ function clears(actor: Actor,side: "L" | "R",much: number) {
 
 export type Gear=ReturnType<typeof createGear>;
 
-export function createGear(scene: THREE.Scene,still: boolean,phone: boolean) {
+export function createGear(scene: THREE.Scene,still: boolean) {
+  rounder(phone ? .6 : 1);
   // Everybody's lamps, the nearest first. How many there are never changes on one trip, because each change makes every material new.
   const lights=Array.from({length:phone ? 1 : 3},()=>{ const one=new THREE.PointLight(0xffbe74,0,12,1.5); one.visible=false; scene.add(one); return one; });
   const near=new THREE.Group(), loose=new Map<number, { object: THREE.Object3D; began: number; spin: number }>();
-  let inEyes={key:"",shade:null as THREE.Object3D | null,lamp:null as THREE.Object3D | null}, fadesNear: Fading | null=null, wind=new V(), eye=new V(), lagged=0;
+  let inEyes={key:"",shade:null as THREE.Object3D | null,lamp:null as THREE.Object3D | null}, fadesNear: Fading | null=null, wind=new V(), lagged=0;
   scene.add(near);
   /** Lamps that burn in this picture. */
   const burning: { at: THREE.Vector3; look: string; self: boolean }[]=[];
 
-  function shaped(worn: Worn,rows: readonly Carried[],where: Where,round: number) {
-    const key=JSON.stringify([worn.body.female,round,where,rows.map(({id,look,much,on,holds})=>[id,look,much,on && id!=="lamp" && id!=="sunshade",holds])]);
+  function shaped(worn: Worn,rows: readonly Carried[],where: Where,tool: THREE.Object3D | null) {
+    const key=JSON.stringify([worn.body.female,worn.color,where,tool?.userData.made,rows.map(({id,look,much,on,holds})=>[id,look,much,on && id!=="lamp" && id!=="sunshade",holds])]);
     if (key===worn.key) return;
     worn.key=key;
     for (const part of worn.parts) part.removeFromParent();
-    worn.parts=[];
     let shape=shapes.get(key);
-    if (!shape && (rows.length || where.coat)) {
-      rounder(round);
-      shapes.set(key,shape=dressed(worn.body,rows,where));
+    if (!shape) {
+      shapes.set(key,shape=dressed(worn,rows,where,tool));
       if (shapes.size>KEPT) {
         const [old,{solid,panes}]=[...shapes].reduce((a,b)=>b[1].used<a[1].used ? b : a);
-        if (old!==key) { solid?.dispose(); panes?.dispose(); shapes.delete(old); }
+        if (old!==key) { solid.dispose(); panes?.dispose(); shapes.delete(old); }
       }
-      rounder(phone ? .6 : 1);
     }
-    if (!shape) return;
     shape.used=trailTime();
-    for (const [geometry,material] of [[shape.solid,stuff()],[shape.panes,glass()]] as const) if (geometry) {
+    const hangs=(geometry: THREE.BufferGeometry,material: THREE.Material)=>{
       const mesh=new THREE.SkinnedMesh(geometry,material);
-      mesh.castShadow=mesh.receiveShadow=material===stuff();
+      mesh.receiveShadow=material!==glass();
       // It never leaves its hiker, so there is no need to measure it at each step.
       mesh.boundingSphere=new THREE.Sphere(new V(0,1.1,0),1.8);
       worn.model.add(mesh);
       mesh.bind(worn.skeleton,new THREE.Matrix4());
-      worn.parts.push(mesh);
-    }
+      return mesh;
+    };
+    // Nothing changes hands in the middle of a change: whatever is put on is there at once.
+    worn.kit={now:hangs(shape.solid,stuff()),old:hangs(shape.solid,stuff()),panes:shape.panes && hangs(shape.panes,glass()),ranges:shape.ranges,shades:where.shade==="pack" || where.shade==="hand",sheer:where.shade==="hand",settled:null};
+    worn.kit.old.visible=false;
+    worn.parts=[worn.kit.now,worn.kit.old,...worn.kit.panes ? [worn.kit.panes] : []];
+    finely(worn,worn.levels,tool);
   }
   /** Give a hand something, or take it away. */
   function held(worn: Worn,what: "shade" | "lamp",look: string | null,build: (look: string) => THREE.Object3D,to: THREE.Object3D) {
@@ -385,8 +499,8 @@ export function createGear(scene: THREE.Scene,still: boolean,phone: boolean) {
   }
 
   return {
-    /** The start of a picture: where it is seen from, and which way the wind blows on whoever holds something up. */
-    begin(there: There | null | undefined,camera: THREE.Camera) { burning.length=0; underfoot.hauled.clear(); eye.copy(camera.position); wind.set(there?.wind?.[0] ?? 0,0,there?.wind?.[1] ?? 0); },
+    /** The start of a picture: which way the wind blows on whoever holds something up. */
+    begin(there: There | null | undefined) { burning.length=0; underfoot.hauled.clear(); wind.set(there?.wind?.[0] ?? 0,0,there?.wind?.[1] ?? 0); },
 
     /** Put on a hiker what they carry, and give their hands something to do. `busy` is whether both have something better to do. */
     wear(actor: Actor,person: Wearer,busy: boolean,swims: boolean,dt: number,time: number) {
@@ -399,14 +513,12 @@ export function createGear(scene: THREE.Scene,still: boolean,phone: boolean) {
       if (worn.packed!==packed) {
         worn.pack.removeFromParent();
         free(worn.pack);
-        worn.pack=backpack(worn.color,worn.body.female,{thick:coats ? .02 : 0,quilted});
+        worn.pack=backpack(worn.color,worn.body.female,{thick:coats ? .02 : 0,quilted,dots:worn.marks.dots});
         worn.packed=packed;
         hang(actor,"Spine2",worn.pack);
       }
-      const group=actor.group, far=group.position.distanceTo(eye);
-      // A little more than it takes to come near, so that nobody flickers between the two.
-      worn.afar=far>(phone ? AFAR_ON_A_PHONE : AFAR)+(worn.afar ? -1 : 1);
-      shaped(worn,rows,where,worn.afar ? .35 : phone ? .45 : 1);
+      const group=actor.group;
+      shaped(worn,rows,where,actor.tool ?? null);
 
       // An arm goes past what hangs from the hips, and not through it.
       if (!how && !haul && !actor.fallen) {

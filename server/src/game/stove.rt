@@ -6,9 +6,12 @@
 //! from what its hiker has safe, and the journal keeps the page of each.
 
 use super::goods::{finds, Find};
-use super::legend::{pay, Counts};
+use super::legend::{pay, Counts, Profile};
+use super::names::within;
+use super::out::{array, Out};
 use super::pack::Item;
 use super::state::{Game, Key, Player};
+use super::worlds::valley::at_range;
 
 /// The common finds in one medicine.
 const NEEDED: usize = 2;
@@ -36,13 +39,33 @@ fn next_in(owned: &Counts) -> Vec<&'static Find> {
     chosen
 }
 
-/// The names of what would go in for this hiker, with what they still hold.
-pub fn next_for(player: &Player) -> Vec<String> {
+/// What would go in for this hiker, with what they still hold.
+fn next_for(player: &Player) -> Vec<&'static Find> {
     let mut owned = player.run.found.clone();
     for find in &player.run.satchel {
         *owned.or_insert(find.id.to_owned(), 0.0) += 1.0;
     }
-    next_in(&owned).iter().map(|find| find.name.to_owned()).collect()
+    next_in(&owned)
+}
+
+/// Whether somebody has enough for a medicine safe, and has never made one.
+pub fn could_brew(profile: &Profile) -> bool {
+    profile.tally.get("brew").copied().unwrap_or(0.0) < 1.0 && next_in(&profile.finds).len() >= NEEDED
+}
+
+/// For whoever stands at a stove: the finds that would go in next.
+pub fn stove_json(player: &Player) -> Option<String> {
+    if !player.hiker() || !at_range(player.b.at) {
+        return None;
+    }
+    let row = |find: &'static Find| {
+        let mut out = Out::new();
+        out.str("id", find.id);
+        out.str("name", find.name);
+        out.finish()
+    };
+    let rows: Vec<String> = next_for(player).into_iter().map(row).collect();
+    Some(array(&rows))
 }
 
 /// Say which finds went in.
@@ -55,6 +78,14 @@ fn went_in(used: &[&'static Find]) -> String {
 }
 
 impl Game {
+    /// Somebody who has just come into a cabin with enough for a medicine
+    /// hears about the stove, once.
+    pub fn tip_stove(&mut self, key: Key) {
+        if self.player(key).map_or(false, |player| player.hiker() && next_for(player).len() >= NEEDED) {
+            self.tip(key, "stove");
+        }
+    }
+
     /// Make this medicine for a hiker at a stove, or say what is missing.
     pub fn brew_medicine(&mut self, key: Key, account: &str, item: &'static Item) {
         // Something that was picked up indoors is still in their hands. It is
@@ -75,7 +106,7 @@ impl Game {
         self.keep_profile(account, &profile);
         let packed = self.player_mut(key).map_or(false, |player| player.stows(item.id));
         let place = if packed { "it is in your pack" } else { "your pack is full, so it waits at camp" };
-        self.notice(key, &format!("{}. Out came {}: {place}", went_in(&used), item.name));
+        self.notice(key, &format!("{}. Out came {}: {place}", went_in(&used), within(item.name)));
         self.deed(key, &[("brew", 1.0)], pay(20.0, 0.0), "");
     }
 }
@@ -84,12 +115,11 @@ impl Game {
 mod tests {
     use super::*;
     use crate::game::goods::find_by;
-    use crate::game::legend::Profile;
     use crate::game::state::Effect;
     use crate::game::store::Store;
     use crate::game::trail::Known;
     use crate::game::util::{pt, Rng};
-    use crate::game::worlds::valley::{at_range, CABINS};
+    use crate::game::worlds::valley::CABINS;
 
     const ME: &str = "aa";
 
@@ -162,7 +192,7 @@ mod tests {
     fn a_find_that_was_picked_up_indoors_counts_too() {
         let mut game = outside(0, &["puffball"]);
         to_the_stove(&mut game, 0);
-        assert_eq!(next_for(game.player(1).unwrap()), ["Giant puffball"]);
+        assert_eq!(stove_json(game.player(1).unwrap()).unwrap(), "[{\"id\":\"puffball\",\"name\":\"Giant puffball\"}]");
         game.player_mut(1).unwrap().run.satchel = vec![find_by("aster").unwrap()];
         assert_eq!(next_for(game.player(1).unwrap()).len(), 2);
         game.brew(1, "salve");
@@ -210,6 +240,25 @@ mod tests {
         // A save keeps a count of none.
         let text = game.profile(ME).to_json();
         assert_eq!(Profile::read(&json::from_str(&text).unwrap()).finds.get("puffball"), Some(&0.0));
+    }
+
+    #[test]
+    fn whoever_comes_in_with_enough_is_told_about_the_stove_and_then_not_again() {
+        let tips = |game: &mut Game| {
+            let all = std::mem::take(&mut game.outbox);
+            all.iter().filter(|effect| matches!(effect, Effect::Send(_, text) if text.contains("\"id\":\"stove\""))).count()
+        };
+        let mut game = outside(0, &["puffball"]);
+        to_the_stove(&mut game, 0);
+        assert_eq!((tips(&mut game), could_brew(&game.profile(ME))), (0, false));
+        let mut game = outside(1, &["puffball", "aster"]);
+        assert!(stove_json(game.player(1).unwrap()).is_none(), "there is no stove outside");
+        to_the_stove(&mut game, 1);
+        assert_eq!((tips(&mut game), could_brew(&game.profile(ME))), (1, true));
+        game.brew(1, "salve");
+        game.player_mut(1).unwrap().run.satchel = vec![find_by("jay").unwrap(), find_by("jay").unwrap()];
+        to_the_stove(&mut game, 1);
+        assert_eq!((tips(&mut game), could_brew(&game.profile(ME))), (0, false));
     }
 
     #[test]

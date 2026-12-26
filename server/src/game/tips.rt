@@ -49,12 +49,13 @@ const fn tip(id: &'static str, after: &'static str, place: Where, title: &'stati
 const HIKER: Option<Role> = Some(Role::Hiker);
 const SNAKE: Option<Role> = Some(Role::Snake);
 
-static TIPS: [Tip; 28] = [
+static TIPS: [Tip; 29] = [
     Tip { role: HIKER, ..tip("hiker", "glint", Where::Valley, "Something glints", "It is a find, above a glowing ring. Walk over it to put it in your pack. More appear as you reach new ground.") },
     Tip { role: SNAKE, ..tip("snake", "arrive", Where::Anywhere, "Hunt from cover", "Hide in the brush and wait. When a hiker comes close, press Space or tap Bite. Walk over glints to collect finds too.") },
     Tip { role: HIKER, ..tip("find-hiker", "find", Where::Valley, "In your pack", "Step inside a cabin or reach an east gate to bank it. There is a cabin on each side of the river, and your map shows both.") },
     Tip { role: SNAKE, ..tip("find-snake", "find", Where::Anywhere, "In your pack", "Press Hide in cover to bank it. At home a hollow log will do as well.") },
     tip("bank", "bank", Where::Valley, "Safely banked", "These finds are yours for good. Open your journal to see your collections."),
+    Tip { role: HIKER, ..tip("stove", "stove", Where::Valley, "The stove in here is hot", "Two common finds make one medicine, and you have two. Stand beside the stove, and choose which.") },
     tip("nerve", "nerve", Where::Anywhere, "Your nerve is rising", "The longer you carry your finds, the more they are worth: up to three times as much."),
     Tip { role: HIKER, ..tip("warning", "warning", Where::Anywhere, "That rattle is a snake", "Look for the coil, and step aside when it strikes.") },
     Tip { role: HIKER, ..tip("bite", "bite", Where::Valley, "Snakebite", "Each bite costs you nerve. The third ends your run, and only a quarter of your finds are saved.") },

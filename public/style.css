@@ -130,9 +130,17 @@ details { margin-top:1em }
 #gear-slots button:hover { border-color:var(--cream) }
 #supplies { border-block:1px solid var(--line); padding:.66rem 0; line-height:1.8; font-size:.88rem }
 #bag-help { margin:1rem 0 0; font-size:.82rem; color:#b6c9bd }
-#bag-says { position:sticky; bottom:calc(-1*var(--pad)); margin:1rem calc(-1*var(--pad)) calc(-1*var(--pad)); outline:0 }
-#bag-says:not(:empty) { padding:.8rem var(--pad); color:#1a231f; background:var(--gold); font-weight:640 }
-#carried [aria-disabled=true] { opacity:.55 } #carried .stove-note { min-height:4.4em }
+/* What was just done, or why not. It is in sight wherever the dialog is scrolled to. */
+.says { position:sticky; bottom:calc(-1*var(--pad)); margin:1rem calc(-1*var(--pad)) calc(-1*var(--pad)); outline:0 }
+.says:not(:empty) { padding:.8rem var(--pad); color:#1a231f; background:var(--gold); font-weight:640 }
+#stove { width:min(640px,94vw); scroll-padding-bottom:6.5rem; background:linear-gradient(#33211af7,#0e2422 62%) } #stove small { float:none } #stove>h2 { margin:.06em 0 .3em; font-size:clamp(1.8rem,6vw,2.4rem) } #stove [hidden] { display:none }
+#stove ul { margin:0; padding:0; list-style:none } .going-in { display:flex; gap:14px; align-items:center } #stove-note { margin:0; min-height:4.35em } #stove-in { flex:none; display:flex; gap:8px }
+#stove-in li { width:72px; height:72px; padding:4px; border-radius:50%; background:#f4e7c8 } #stove-in img { width:100%; height:100%; object-fit:contain } #stove-in .open { border:2px dashed #fff2d370; background:none }
+#stove #stove-shelf { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(250px,100%),1fr)); gap:8px; margin-top:1rem }
+#stove-shelf button { display:grid; grid-template-columns:30px 1fr; gap:1px 12px; width:100%; min-height:84px; align-content:start; padding:11px 13px; text-align:left } #stove-shelf .icon { grid-row:1/4; width:30px; height:30px; fill:none; stroke:var(--gold); stroke-width:1.5; stroke-linecap:round; stroke-linejoin:round }
+#stove-shelf em { font:520 .84rem/1.35 system-ui; color:#c6d6cb } #stove-shelf small { font:700 .76rem/1.5 system-ui; letter-spacing:0; text-transform:none; color:var(--gold) } #stove-shelf small:not(:empty)::before { content:"\2713  " } #stove-shelf [aria-disabled=true] { opacity:.6 }
+#stove-says { min-height:4.6rem; box-sizing:border-box }
+@media(max-width:480px) { .going-in { flex-wrap:wrap } }
 #ladders { bottom:12%; display:flex; gap:.5rem; left:50%; transform:translateX(-50%); width:max-content; max-width:96vw }
 #ladders button,#field-tools #sweep { color:#1a231f; background:var(--gold); font-weight:800 }
 #ladders button:first-child { background:#cae2f4 }
@@ -450,6 +458,9 @@ dialog>.close~h2,dialog>.close~small,dialog>.close~.folio { padding-right:44px }
 #speech { inset:0; overflow:hidden; pointer-events:none }
 #speech span { position:absolute; top:0; left:0; padding:.4rem .75rem; border:1px solid #fff2d366; border-radius:12px; background:var(--glass); color:var(--cream); font-size:.92rem; font-weight:650; white-space:nowrap }
 /* It came from far away, and says so. */
+/* A name over somebody farther off. A bar and the words say who needs help, so nobody needs the color. */
+#speech .tag { padding:.12rem .5rem; border:0; border-radius:8px; background:#10151ab8; font-size:.78rem; font-weight:600 }
+#speech .tag.ill { border-left:3px solid #ffb38a }
 #speech .carried { border-style:dashed; border-color:#a8d4ff99; color:#d6e9ff; font-style:italic }
 #talk { right:0; bottom:calc(clamp(10px,2vw,24px) + 58px); z-index:4; margin:0 clamp(10px,2vw,24px); display:grid; justify-items:end; gap:8px }
 #moves { display:none }

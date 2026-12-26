@@ -1,0 +1,146 @@
+// Copyright 2026 James Trefry
+// SPDX-License-Identifier: MIT
+
+//! Where a shadow lies: how high the light stands, and how tall and how wide
+//! the things are that stand in it.
+//!
+//! The page draws the shadows. So the way of the light is the one that each
+//! world is painted with, and the sizes in [`CASTS`] are those of the models.
+//! Shade is where a player sees a shadow, and nowhere else.
+
+use super::util::{dist, pt, Pt};
+
+/// Light that comes from one side.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Sun {
+    /// The way to it along the ground, of length 1.
+    toward: Pt,
+    /// How many meters it climbs in each meter along the ground.
+    pub climbs: f64,
+}
+
+impl Sun {
+    /// The light from this way, `up` as high for each part along the ground.
+    /// There is none from below the ground.
+    pub fn from(x: f64, up: f64, z: f64) -> Option<Sun> {
+        let along = x.hypot(z);
+        (up > 0.0 && along > 0.01).then(|| Sun { toward: pt(x / along, z / along), climbs: up / along })
+    }
+}
+
+/// One part of what throws a shadow, in meters for a thing of size 1.
+struct Part {
+    from: f64,
+    to: f64,
+    /// Half of how wide it is, seen from the light.
+    wide: f64,
+    /// Half of how thick it is, along the light.
+    deep: f64,
+}
+
+const fn round(from: f64, to: f64, wide: f64) -> Part {
+    Part { from, to, wide, deep: wide }
+}
+
+/// Everything that is tall enough to stand behind.
+static CASTS: &[(&str, &[Part])] = &[
+    // A black leaf that always faces the sun, on a thin pole.
+    ("sail-tree", &[round(0.0, 1.5, 0.25), Part { from: 1.5, to: 8.8, wide: 2.5, deep: 0.4 }]),
+    ("red-rock", &[round(0.0, 1.9, 0.8)]),
+    ("blank-stone", &[round(0.0, 2.7, 0.8)]),
+    ("board", &[round(0.0, 2.6, 0.9)]),
+    ("tied", &[round(0.0, 1.1, 0.5)]),
+    ("ice", &[round(0.0, 1.7, 0.9)]),
+    ("ice-tree", &[round(0.0, 1.0, 0.2), round(1.0, 2.9, 1.1)]),
+    ("pacer", &[Part { from: 0.0, to: 6.0, wide: 2.6, deep: 2.6 }]),
+    ("lean-tree", &[round(0.0, 3.2, 0.3), round(3.2, 5.2, 2.2)]),
+    ("spire", &[round(0.0, 1.5, 1.4), round(1.5, 6.2, 0.8)]),
+    ("arch-foot", &[round(0.0, 1.5, 4.6)]),
+    ("notes", &[round(0.0, 2.2, 0.8)]),
+    ("stump", &[round(0.0, 1.3, 0.75)]),
+    ("larch", &[round(0.0, 0.9, 0.3), round(0.9, 3.0, 1.6), round(3.0, 6.0, 0.8)]),
+    ("boulder", &[round(0.0, 1.2, 1.2)]),
+    ("blue-ice", &[round(0.0, 1.4, 1.0)]),
+    ("oldest-ice", &[round(0.0, 1.2, 0.8)]),
+    ("relay-rock", &[round(0.0, 3.3, 1.2)]),
+    ("rubble", &[round(0.0, 1.4, 0.9)]),
+    ("stone", &[round(0.0, 0.8, 1.1)]),
+    ("tree", &[round(0.0, 3.2, 0.4), round(3.2, 6.4, 1.6)]),
+];
+
+/// The page draws the shadow of nothing that is farther away than this.
+const DRAWN: f64 = 32.0;
+/// Nobody hides behind less than a meter.
+const LOW: f64 = 1.0;
+/// From the soles to the chin.
+const BODY: f64 = 1.5;
+/// The edge of a shadow is soft, and nobody is a line.
+const EDGE: f64 = 0.2;
+
+impl Sun {
+    /// Whether these parts, standing on `spot`, are between the light and any
+    /// part of somebody who stands at `at`.
+    fn behind(&self, at: Pt, spot: Pt, size: f64, parts: &[Part]) -> bool {
+        let (dx, dz) = (spot.x - at.x, spot.z - at.z);
+        let along = dx * self.toward.x + dz * self.toward.z;
+        let aside = (dx * self.toward.z - dz * self.toward.x).abs();
+        if along > DRAWN || !parts.iter().any(|part| part.to * size >= LOW) {
+            return false;
+        }
+        parts.iter().any(|part| {
+            let (near, far) = (along - part.deep * size, along + part.deep * size);
+            let (low, high) = (near.max(0.0) * self.climbs, BODY + far * self.climbs);
+            far > 0.0 && aside < part.wide * size + EDGE && low < part.to * size && high > part.from * size
+        })
+    }
+
+    /// Whether the shadow of this kind of thing lies on somebody at `at`.
+    pub fn hides(&self, at: Pt, kind: &str, spot: Pt, size: f64) -> bool {
+        dist(at, spot) < DRAWN + 8.0
+            && CASTS.iter().find(|(name, _)| *name == kind).map_or(false, |(_, parts)| self.behind(at, spot, size, parts))
+    }
+
+    /// The same for a rock with a shelf on it.
+    pub fn hides_under(&self, at: Pt, spot: Pt, wide: f64, high: f64) -> bool {
+        high > 0.0 && self.behind(at, spot, 1.0, &[round(0.0, high, wide)])
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const TREE: Pt = Pt { x: 0.0, z: 0.0 };
+
+    /// How far behind a thing of this kind its shade begins, and how far it goes.
+    fn strip(sun: Sun, kind: &str, size: f64) -> (f64, f64) {
+        let lies = |step: &i32| sun.hides(pt(f64::from(*step) * 0.1, 0.0), kind, TREE, size);
+        let first = (-50..500).find(lies).map_or(0.0, |step| f64::from(step) * 0.1);
+        let last = (-50..500).rev().find(lies).map_or(0.0, |step| f64::from(step) * 0.1);
+        (first, last)
+    }
+
+    #[test]
+    fn a_low_sun_throws_a_long_shadow_and_a_high_one_a_short_one() {
+        let low = strip(Sun::from(-1.0, 0.42, 0.0).unwrap(), "sail-tree", 1.0);
+        let high = strip(Sun::from(-1.0, 0.9, 0.0).unwrap(), "sail-tree", 1.0);
+        assert!(low.0 <= 0.0 && low.1 > 19.0 && low.1 < 22.0, "{low:?}");
+        assert!(high.0 <= 0.0 && high.1 > 8.5 && high.1 < 11.0, "{high:?}");
+        // As wide as the leaf, and no wider.
+        let sun = Sun::from(-1.0, 0.42, 0.0).unwrap();
+        assert!(sun.hides(pt(10.0, 2.4), "sail-tree", TREE, 1.0) && !sun.hides(pt(10.0, 3.0), "sail-tree", TREE, 1.0));
+        assert!(!sun.hides(pt(-1.0, 0.0), "sail-tree", TREE, 1.0), "there is none on the sunny side");
+    }
+
+    #[test]
+    fn nobody_hides_behind_a_low_stone_or_from_a_sun_that_is_down() {
+        assert!(Sun::from(-1.0, -0.1, 0.0).is_none() && Sun::from(-1.0, 0.0, 0.0).is_none());
+        let sun = Sun::from(-1.0, 0.3, 0.0).unwrap();
+        assert!(!sun.hides(pt(1.2, 0.0), "stone", TREE, 1.0));
+        assert!(sun.hides(pt(1.2, 0.0), "stone", TREE, 1.5));
+        assert!(!sun.hides(pt(1.2, 0.0), "bell", TREE, 3.0));
+        assert!(sun.hides_under(pt(12.0, 0.0), TREE, 3.0, 6.0) && !sun.hides_under(pt(27.0, 0.0), TREE, 3.0, 6.0));
+        // A hole throws none.
+        assert!(!sun.hides_under(pt(3.5, 0.0), TREE, 3.0, -5.0));
+    }
+}

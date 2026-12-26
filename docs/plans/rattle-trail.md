@@ -20,7 +20,7 @@ The default view is the hiker's own eyes. A UI control switches to a following c
 
 The board has multiple start points and multiple finish points. A hiker picks a start, then must reach any finish. Trails on both river banks connect those starts and finishes.
 
-The terrain is shared. Live players, snakes, newborns, and gems appear only when they are inside the current player's sight range. In the open that is 14 meters for hikers and gems and 40 for snakes, so that no snake ever appears beside a hiker. A hiker or snake learns who else is nearby by walking or crawling there. Newborns and claims stay global: one spawn, one claim, gone for everyone who later reaches that cover. Gems stay in the mine for every hiker.
+The terrain is shared. Live players, snakes, newborns, and gems appear only when they are inside the current player's sight range. In the open that is 14 meters for gems, and 40 for hikers and snakes, so that no snake ever appears beside a hiker, and somebody who needs help can be seen from the other side of a clearing. What a hiker says is still heard from 14 meters only. Of the hikers beyond that, twelve at most are shown: whoever is bitten or unwell first, and then the nearest. Caves and mines are as dark as they ever were. A hiker or snake learns who else is nearby by walking or crawling there. Newborns and claims stay global: one spawn, one claim, gone for everyone who later reaches that cover. Gems stay in the mine for every hiker.
 
 The live map means nearby players, snakes, bites, newborns, and gems change while you are on the trail. Rocks, stumps, and trees stay put. Hikers cannot roll rocks or reshape the board. Mining a found gem is a mineshaft action, and the rock stays in place.
 

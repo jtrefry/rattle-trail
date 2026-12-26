@@ -19,6 +19,7 @@ use crate::game::legend::DAY_MS;
 use crate::game::moments::{moment, step, takes, tells, At, Gives, Kind, Moment, Step, When};
 use crate::game::outdoors::{CALM, Ledge, Outdoors};
 use crate::game::rides::{in_the_way, roads, Gift, Ride};
+use crate::game::shadow::Sun;
 use crate::game::util::{dist, pt, Pt};
 use std::f64::consts::{PI, TAU};
 
@@ -646,6 +647,11 @@ pub fn air(at: Pt, now: Option<f64>) -> Air {
     } else {
         Air::Cold
     }
+}
+
+/// It never moves. `SUN` in `src/client/worlds/thaw/seasons.ts` is the same.
+pub fn sun() -> Option<Sun> {
+    Sun::from(-0.79, 0.41, -0.46)
 }
 
 /// How deep the snow is, how far the flowers are open, both from 0 to 1, and

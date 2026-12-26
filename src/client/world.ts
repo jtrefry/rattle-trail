@@ -37,7 +37,9 @@ import type { Point } from "../layout.ts";
 import { placeMarks, skinMarks } from "./marks.ts";
 import { createGroundWaves } from "./ground-wave.ts";
 import { createPuffs } from "./puffs.ts";
-import { createSips, ownTime } from "./sips.ts";
+import { createSips } from "./sips.ts";
+import { drawBySize, drawPeople } from "./hiker-levels.ts";
+import { lighten } from "./hiker-light.ts";
 import { makeSpare } from "./spare.ts";
 import { makeThrift, settle } from "./thrift.ts";
 import { atTheRope, atTheWall, createGear, fit, pulling, strip } from "./gear/wear.ts";
@@ -298,7 +300,7 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(wha
     puffs,
     troubles: createTroubles(puffs,reduceMotion,(what,at,person)=>hear(what,at,person)),
     sips: createSips({scene,puffs,still:reduceMotion,ground:floorHeight,noise:(what,at,person)=>hear(what,at,person)}),
-    packs: createGear(scene,reduceMotion,window.matchMedia("(pointer: coarse)").matches),
+    packs: createGear(scene,reduceMotion),
     odd: makeSpare(),
     light: new THREE.Vector3(1,1,0),
     eyes: null,
@@ -316,7 +318,6 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(wha
 
   let gloom = 0;
   let slowed = 0;
-  const sipped = ownTime();
   let yaw = -Math.PI / 2;
   let pitch = 0.28;
   let targetYaw = yaw;
@@ -521,9 +522,7 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(wha
     yaw = approach(yaw,targetYaw,dt,.045);
     pitch = approach(pitch,targetPitch,dt,.045);
     frame += dt;
-    // Before the world is drawn for the first time, which can take a while.
-    const you = state && sipped(state.you,trailTime(),performance.now());
-    state = {...state,you};
+    const {you} = state;
     if (you.cellar) {
       const local={...you,x:you.cellar.x,z:you.cellar.z};
       syncActors(scene,actors,avatars,clips,{you:local,view:{} as View},dt,frame,shadow,gear,camera,bodies);
@@ -562,9 +561,10 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(wha
       targetPitch += up*share;
       if (Math.abs(by)+Math.abs(up)<.01) asked=undefined;
     }
-    bodies.packs.begin(you.there,camera);
+    bodies.packs.begin(you.there);
     if (state) {
       syncActors(scene, actors, avatars, clips, state, dt, frame, shadow, gear,camera,bodies,far.seat,far.cast);
+      drawPeople(actors.values(),camera,canvas.clientHeight,dt);
       prey(state.view.food ?? [],state.you,{time:frame,dt,still:reduceMotion});
     }
     if (you) {
@@ -882,6 +882,16 @@ export function createWorld(canvas: HTMLCanvasElement, sound: Sound & { body(wha
       at.y += 2 * group.scale.y;
       return inPicture(at);
     },
+    /** Whether nothing solid stands between the camera and somebody's head. */
+    clear(id: string,you: You) {
+      const group = actors.get(id)?.group;
+      if (!group) return false;
+      const away = group.position.clone();
+      away.y += 1.6 * group.scale.y;
+      raycaster.far = away.sub(camera.position).length() - .5;
+      raycaster.set(camera.position,away.normalize());
+      return !raycaster.intersectObjects(you.there ? far.solid : mineAt(you.x) ? [forest.pickTarget] : solidBlockers(false),true).length;
+    },
     inPicture,
     yaw: () => yaw,
     turn(delta: number) {
@@ -968,11 +978,12 @@ const lit = (light: THREE.Light) => light.visible ? light.intensity*(.21*light.c
 function sendOff(group: THREE.Object3D, worn?: Worn | null) {
   group.removeFromParent();
   worn?.skeleton.dispose();
+  for (const fade of worn?.fades ?? []) fade?.material.dispose();
   group.traverse(part => {
     const body = part as THREE.SkinnedMesh;
     if (!body.isSkinnedMesh || worn?.parts.includes(body)) return;
     body.skeleton.dispose();
-    body.geometry.dispose();
+    if (!body.userData.kept) body.geometry.dispose();
     for (const cloth of [body.material].flat()) cloth.dispose();
   });
 }
@@ -1072,6 +1083,7 @@ function syncActors(scene: THREE.Scene, actors: Actors, avatars: Avatars, clips:
     stepOff(actor);
     actor.targetX = person.x;
     actor.targetZ = person.z;
+    actor.self = Boolean(person.self);
     if (person.flingFrom && trailTime()-person.flungAt<620) {
       const t=THREE.MathUtils.clamp((trailTime()-person.flungAt)/620,0,1);
       actor.targetX=THREE.MathUtils.lerp(person.flingFrom.x,person.x,t);
@@ -1274,7 +1286,7 @@ function syncActors(scene: THREE.Scene, actors: Actors, avatars: Avatars, clips:
         cue.head.copy(crown.matrixWorld);
       }
       troubles.pose(actor,patient,actors.get(patient.health?.care?.whom ?? "") ?? null,treated,dt,frame,person.self ? bodies.eyes : null);
-      sips.pose(actor,patient,dt,frame,free,bodies.light,state.you.there?.id ?? "valley",person.self ? bodies.eyes : null);
+      sips.pose(actor,patient,dt,frame,free,bodies.light,person.self ? bodies.eyes : null);
       poseHang(actor,reduceMotion ? 0 : frame);
       if (able && actor.floats) { poseFloat(actor,time); actor.late=true; }
       // After the arms of somebody who is cold, who can still wave.
@@ -1597,14 +1609,15 @@ function makeActor(person: Partial<Person>, avatars: Avatars, clips: Clips, carr
   const limbs: Limbs = { group: model };
   learn(limbs,model);
   placeMarks(marks,limbs);
+  const levels = drawBySize(limbs,name,model,look,marks);
   // Whoever stays behind a counter carries nothing.
-  const worn = carries ? fit(limbs,model,name,look.pack) : null;
+  const worn = carries ? fit(limbs,model,name,look.pack,marks) : null;
   const height = person.look && person.look.height ? person.look.height / 100 : 1;
   model.scale.setScalar(height);
   const group = new THREE.Group();
   group.add(model);
   const mixer = new THREE.AnimationMixer(model);
-  const actor: Drawn = { ...limbs, group, mixer, marks, worn, balanceBones:balanceBones(model), idle: null, walk: null, moving: false, avatar: name, lookKey: lookKey(person.look) };
+  const actor: Drawn = { ...limbs, group, mixer, marks, worn, levels, balanceBones:balanceBones(model), idle: null, walk: null, moving: false, avatar: name, lookKey: lookKey(person.look) };
   bindClips(actor, clips);
   return actor;
 }
@@ -2293,6 +2306,7 @@ async function loadAvatars(loader: GLTFLoader, avatars: Avatars) {
   await Promise.all(LOOK_BODIES.map(async (name) => {
     try {
       const gltf = await loader.loadAsync(`/avatars/${name}.low.glb`);
+      lighten(name, gltf.scene);
       avatars.set(name, gltf);
     } catch (error) {
       missing.add(name);

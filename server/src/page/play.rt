@@ -216,6 +216,10 @@ fn guide(page: &mut Html) {
                 button.text("Stir the pot ");
                 button.element_text("kbd", &[], "F");
             });
+            part.element("button", &[("id", "cook"), ("hidden", "")], |button| {
+                button.text("Cook a medicine ");
+                button.element_text("kbd", &[], "K");
+            });
             part.element("button", &[("id", "claim"), ("hidden", "")], |button| {
                 button.element_text("span", &[], "Claim newborn");
                 button.text(" ");

@@ -111,6 +111,8 @@ Air is the only clock. Water and warmth change how fast it runs:
 - **Too hot with no water, or too cold with no warmth, and you use air twice as fast.**
 - **Only one shows at a time**, and only where it matters. In a mild place you see neither.
 - **The world itself can help:** shade, springs, hot stones, warm animals, and other hikers.
+- **Shade is where you see the shadow lie.** A low sun throws a long one, so behind a sail tree there is shade a long way off, and none under the leaf. That is true for trees, rocks, ledges and creatures, in every world with a sun.
+- **Two hikers within two meters warm each other,** coat or no coat, and even if both are cold. The screen says how near.
 
 **On a first trip there is only air, and the way home.** Heat and cold wait until later trips, and arrive one at a time. A new player only has to learn one gauge, showing two things.
 

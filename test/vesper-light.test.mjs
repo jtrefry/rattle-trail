@@ -20,6 +20,14 @@ function seen(east,phase,scenes=[]) {
   return {...colors,given,fill:[fill,...fillFrom],gloom:[gloom]};
 }
 
+// The server gives shade where this light throws a shadow: see `sun` in vesper.rt, and the test beside it.
+test("the light stands as high as the server says",()=>{
+  for (const [sunny,up] of [[0,.203],[100,.2364],[250,.3282],[400,.468]]) {
+    const [x,y,z]=light({there:{dials:[0],scenes:[]},focus:{x:X-sunny}},X).from;
+    assert.ok(Math.abs(y/Math.hypot(x,z)-up)<.0005 && Math.abs(z/x-14/138)<1e-9,`${sunny} meters`);
+  }
+});
+
 test("the light of Vesper has no step, wherever somebody walks",()=>{
   for (let hour=0;hour<1;hour+=.125) {
     let last=seen(-FAR,hour);

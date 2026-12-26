@@ -99,6 +99,8 @@ pub enum ToTrail {
     outfit(Packing),
     /// Pack this, and go through the ring.
     setOut(Leaving),
+    /// The page has drawn the world that this player came to.
+    awake(Nothing),
     /// Tie on to a guide beside a ring, or untie.
     tie(Tie),
     /// Do what the button of a moment says.
@@ -861,6 +863,8 @@ struct Health {
     coughedAt: Option<f64>,
     care: Option<Care>,
     sip: Option<Sip>,
+    /// The hat that a tonic brought, once it has come down.
+    hat: Option<bool>,
 }
 
 #[derive(Schema)]
@@ -1489,11 +1493,18 @@ struct Standing {
     /// What was gathered for the pot.
     bundle: Vec<String>,
     /// At a stove: the common finds that would go into the next medicine.
-    stove: Option<Vec<String>>,
+    stove: Option<Vec<ForThePot>>,
     /// The worlds whose seeds are in a pocket.
     seeds: Option<Vec<String>>,
     /// This is their first walk: nothing of theirs was ever safe at home before it.
     fresh: Option<bool>,
+}
+
+#[derive(Schema)]
+/// A find that would go into a pot.
+struct ForThePot {
+    id: String,
+    name: String,
 }
 
 #[derive(Schema)]

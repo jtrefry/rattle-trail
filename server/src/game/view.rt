@@ -17,7 +17,7 @@ use super::shapes::ToPlayer;
 use super::snake::{wild_looks, Stage};
 use super::state::{Body, Effect, Game, Key, Kit, Player, SnakeRef, Species, Trainer};
 use super::tracking::{clear_path, evidence, hint_json, pressure, scent};
-use super::trail::SNAKE_SIGHT;
+use super::trail::{PEOPLE_SIGHT, SIGHT, SNAKE_SIGHT};
 use super::util::{dist, Pt};
 use super::wild::threat_of;
 use super::worlds::{of, Act};
@@ -26,6 +26,9 @@ use super::worlds::{of, Act};
 const RING: f64 = 12.0;
 /// The same for a snake player who is hiding. Its body is always in sight.
 const HIDDEN_RING: f64 = 4.0;
+
+/// How many hikers are shown from beyond the distance where one hears them.
+const AFAR: usize = 12;
 
 fn near(a: Pt, b: Pt, range: f64) -> bool {
     dist(a, b) <= range
@@ -448,6 +451,24 @@ impl Game {
         out.finish()
     }
 
+    /// The hikers who can be made out from here, though nobody hears them:
+    /// whoever needs help before anybody else, and then the nearest. The rest
+    /// of a big crowd is behind them.
+    fn people_afar(&self, me: &Player, sight: f64) -> Vec<Key> {
+        let mut all: Vec<(bool, f64, Key)> = Vec::new();
+        if sight < SIGHT {
+            return Vec::new();
+        }
+        for other in self.players.iter().filter(|other| other.hiker() && other.key != me.key) {
+            let gap = dist(me.b.at, other.b.at);
+            if gap > sight && gap <= PEOPLE_SIGHT && !of(other.b.at).cave {
+                all.push((other.foot.bites == 0 && other.health.well(), gap, other.key));
+            }
+        }
+        all.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.total_cmp(&b.1)));
+        all.iter().take(AFAR).map(|(_, _, key)| *key).collect()
+    }
+
     /// The other players in sight, as hikers and snakes, and the cracks
     /// someone is crawling through.
     fn others(
@@ -460,6 +481,7 @@ impl Game {
         let now = self.now;
         let at = me.b.at;
         let (mut hikers, mut snakes, mut dust) = (Vec::new(), Vec::new(), Vec::new());
+        let afar = self.people_afar(me, sight);
         for other in &self.players {
             if let Some((_, slit)) = crawling.iter().find(|(key, _)| *key == other.key) {
                 let all = fissures();
@@ -483,7 +505,8 @@ impl Game {
             if other.spawn_until > now
                 || other.key == me.key
                 || (other.finished && !down)
-                || !near(at, other.b.at, if other.hiker() && other.along.is_none() && !self.together_out(me, other) { sight } else { SNAKE_SIGHT })
+                || !(near(at, other.b.at, if other.hiker() && other.along.is_none() && !self.together_out(me, other) { sight } else { SNAKE_SIGHT })
+                    || afar.contains(&other.key))
             {
                 continue;
             }
@@ -497,7 +520,7 @@ impl Game {
                 if let Some(hose) = self.hose_json(other) {
                     gear.raw("hose", &hose);
                 }
-                hikers.push(hiker_json(other, self.carried_id(other), self.load_of(other), self.id_of(tied), &gear.into_fields(), me.hiker(), now));
+                hikers.push(hiker_json(other, self.carried_id(other), self.load_of(other), self.id_of(tied), &gear.into_fields(), me.hiker() && near(at, other.b.at, sight), now));
             } else {
                 let ready = now >= other.b.cooldown_until
                     && now >= other.b.jump_until

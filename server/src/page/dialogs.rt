@@ -10,6 +10,7 @@ use crate::game::roster::MOST_PLAYERS;
 /// The dialogs of a run.
 pub fn on_the_trail(page: &mut Html) {
     bag(page);
+    stove(page);
     outfitter(page);
     menu(page);
     depart(page);
@@ -47,7 +48,22 @@ fn bag(page: &mut Html) {
         dialog.element_text("div", &[("id", "supplies")], "");
         dialog.element_text("p", &[("id", "bag-help")], "");
         // What was just done, or why not. It is in sight wherever the bag is scrolled to.
-        dialog.element_text("p", &[("id", "bag-says"), ("role", "status"), ("tabindex", "-1")], "");
+        dialog.element_text("p", &[("id", "bag-says"), ("class", "says"), ("role", "status"), ("tabindex", "-1")], "");
+    });
+}
+
+/// A hot stove in a cabin: what goes in, and which medicine comes out.
+fn stove(page: &mut Html) {
+    page.element("dialog", &[("id", "stove"), ("aria-labelledby", "stove-title"), ("aria-describedby", "stove-note")], |dialog| {
+        close(dialog, "Leave the stove");
+        dialog.element_text("small", &[], "The cabin stove");
+        dialog.element_text("h2", &[("id", "stove-title")], "Cook a medicine");
+        dialog.element("div", &[("class", "going-in")], |part| {
+            part.element_text("ul", &[("id", "stove-in"), ("aria-hidden", "true")], "");
+            part.element_text("p", &[("id", "stove-note")], "");
+        });
+        dialog.element_text("ul", &[("id", "stove-shelf"), ("aria-label", "What to make")], "");
+        dialog.element_text("p", &[("id", "stove-says"), ("class", "says"), ("role", "status")], "");
     });
 }
 

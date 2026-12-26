@@ -19,6 +19,7 @@ use crate::game::lasting::{sort, Sort, Spots};
 use crate::game::moments::{moment, step, tells, At, Gives, Kind, Moment, When};
 use crate::game::outdoors::{Ledge, Outdoors};
 use crate::game::rides::{in_the_way, roads, Gift, Ride};
+use crate::game::shadow::Sun;
 use crate::game::state::{Game, Key};
 use crate::game::util::{dist, pt, Pt};
 use std::f64::consts::{PI, TAU};
@@ -140,7 +141,6 @@ pub static WORLD: World = World {
             // From the cold side to the hot one, along the ground.
             wind: Pt { x: -4.0, z: 0.0 },
             gusts: 3.2,
-            sun: Pt { x: -0.995, z: -0.1 },
             shady: &[("pacer", 4.6)],
             ledges: &LEDGES,
         },
@@ -594,6 +594,17 @@ pub fn air(at: Pt, now: Option<f64>) -> Air {
     }
 }
 
+/// The light comes from a little north of west, and from higher up the farther
+/// west somebody is. `light` in `src/client/worlds/vesper/light.ts` paints
+/// with it, and must agree.
+pub fn sun(at: Pt, now: f64) -> Option<Sun> {
+    let sunny = line(now) - (at.x - X);
+    let high = (2.5 + 0.055 * sunny).clamp(-16.0, 42.0).to_radians();
+    // Never quite along the ground.
+    let light = 0.17 + 0.11 * (1.0 + ((high - 0.17) / 0.11).exp()).ln();
+    Sun::from(-138.0, 138.7 * light.tan(), -14.0)
+}
+
 /// Where the light ends, where the heat begins, and where the cold does, in
 /// meters east of the middle. The last is how far a flare is: see [`flare`].
 pub fn dials(now: f64) -> Vec<f64> {
@@ -689,6 +700,39 @@ pub mod tests {
             // The line passes twice in each 25 minutes, and there are two flares.
             assert_eq!(fills, 8, "bell {i}");
         }
+    }
+
+    /// The page is painted with the same numbers: see `test/vesper-light.test.mjs`.
+    #[test]
+    fn the_light_stands_as_high_as_it_is_painted() {
+        for (sunny, up) in [(0.0, 0.203), (100.0, 0.2364), (250.0, 0.3282), (400.0, 0.468)] {
+            let light = sun(at(line(0.0) - sunny, 0.0), 0.0).unwrap();
+            assert!((light.climbs - up).abs() < 0.0005, "{sunny}: {light:?}");
+        }
+    }
+
+    /// Wherever it is hot, and a tree or a rock stands in the light, there is
+    /// shade behind it and none in front.
+    #[test]
+    fn there_is_shade_behind_every_tree_and_red_rock() {
+        let noon = 0.25 * SWING;
+        let (mut trees, mut rocks) = (0, 0);
+        for thing in WORLD.site().unwrap().land().things.iter() {
+            let behind = |far: f64| pt(thing.at.x + 0.995 * far, thing.at.z + 0.1 * far);
+            if air(thing.at, Some(noon)) != Air::Hot || !matches!(thing.kind, "sail-tree" | "red-rock") || thing.size < 0.7 {
+                continue;
+            }
+            // The shadow of a leaf is long.
+            let red = thing.kind == "red-rock";
+            for far in if red { [0.9, 1.1, 1.3] } else { [1.0, 4.0, 10.0] } {
+                assert!(WORLD.shade_at(behind(far * thing.size), noon).is_some(), "{} at {:?}, {far} m behind", thing.kind, thing.at);
+            }
+            rocks += i32::from(red);
+            trees += i32::from(!red);
+        }
+        assert!(trees > 20 && rocks > 100, "{trees} trees and {rocks} rocks");
+        // Out in the open there is none.
+        assert_eq!(WORLD.shade_at(at(-262.0, 0.0), noon), None);
     }
 
     #[test]

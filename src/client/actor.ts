@@ -7,6 +7,7 @@ import type { Line } from "./api.ts";
 import type { SnakeActor } from "./snake.ts";
 import type { Leaner } from "./stagger.ts";
 import type { Croucher } from "./crouch.ts";
+import type { Levels } from "./hiker-levels.ts";
 import type { Limbs } from "./limbs.ts";
 import type { Marks } from "./marks.ts";
 import type { Sipped } from "./sips.ts";
@@ -53,6 +54,9 @@ export interface Actor extends Omit<SnakeActor, "group" | "targetX" | "targetZ">
   tackle?: { group: THREE.Group; wire: THREE.Line; float: THREE.Object3D; wave: THREE.Object3D } | null;
   lastLine?: Line | null;
   lineAt?: number;
+  /** How finely they are drawn, and whether they are the player. */
+  levels?: Levels | null;
+  self?: boolean;
   /** What their skin shows, and how they feel. */
   marks?: Marks;
   feels?: Feels;

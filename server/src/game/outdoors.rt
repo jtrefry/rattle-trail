@@ -15,18 +15,16 @@ pub struct Outdoors {
     pub wind: Pt,
     /// How many times as hard it blows in a gust.
     pub gusts: f64,
-    /// The way to a sun that stands low, as a vector of length 1. Zero is a
-    /// sun overhead, or none.
-    pub sun: Pt,
-    /// Creatures that are big enough to stand under, and from how far. Every
-    /// thing with a solid middle gives shade as well.
+    /// Creatures that are big enough to stand under, and from how far. Where
+    /// there is a sun, whatever throws a shadow gives shade as well: see
+    /// `shadow.rt`.
     pub shady: &'static [(&'static str, f64)],
     pub ledges: &'static [Ledge],
 }
 
 /// No wind, no sun, and nothing to climb.
 pub const CALM: Outdoors =
-    Outdoors { wind: Pt { x: 0.0, z: 0.0 }, gusts: 1.0, sun: Pt { x: 0.0, z: 0.0 }, shady: &[], ledges: &[] };
+    Outdoors { wind: Pt { x: 0.0, z: 0.0 }, gusts: 1.0, shady: &[], ledges: &[] };
 
 /// A shelf that nobody can reach with their hands: up a rock, or down a hole.
 pub struct Ledge {
@@ -127,31 +125,33 @@ impl World {
     }
 
     /// What stands between this place and the light, if anything does: the
-    /// world itself, an animal, a rock or a tree, or a ledge.
+    /// world itself, an animal, a rock or a tree, or a ledge. It is where the
+    /// page draws a shadow.
     pub fn shade_at(&self, at: Pt, now: f64) -> Option<&'static str> {
         let (far, site) = (self.far?, self.site()?);
         if self.dark_at(at, now) {
             return Some("dark");
         }
-        let sun = far.outdoors.sun;
-        let low = sun != pt(0.0, 0.0);
-        // Under a high sun, shade is close by. Under a low one it is a long
-        // strip on the far side.
-        let covers = |spot: Pt, wide: f64, long: f64| {
-            let (dx, dz) = (at.x - spot.x, at.z - spot.z);
-            let behind = -(dx * sun.x + dz * sun.z);
-            let aside = (dx * sun.z - dz * sun.x).abs();
-            if low { behind > 0.0 && behind < wide + long && aside < wide + 0.7 } else { dist(spot, at) < wide + 1.8 }
-        };
+        let sun = site.sun(at, now);
+        let falls = |kind: &str, spot: Pt, size: f64| sun.map_or(false, |sun| sun.hides(at, kind, spot, size));
         let creature = far.creatures.iter().enumerate().find(|(i, one)| {
             let reach = far.outdoors.shady.iter().find(|(id, _)| *id == one.id).map_or(0.0, |(_, reach)| *reach);
-            reach > 0.0 && dist(site.creature(*i, now), at) < reach
+            let spot = site.creature(*i, now);
+            reach > 0.0 && (dist(spot, at) < reach || falls(one.id, spot, 1.0))
         });
-        let ledge = far.outdoors.ledges.iter().find(|ledge| ledge.high > 0.0 && covers(ledge.shelf, ledge.wide, ledge.high * 2.0));
+        let ledge = far.outdoors.ledges.iter().find(|ledge| sun.map_or(false, |sun| sun.hides_under(at, ledge.shelf, ledge.wide, ledge.high)));
         creature
             .map(|(_, one)| one.id)
             .or(ledge.map(|_| "ledge"))
-            .or_else(|| site.land().things.iter().find(|thing| thing.wide >= 0.4 && covers(thing.at, thing.wide, 7.0)).map(|thing| thing.kind))
+            .or_else(|| site.land().things.iter().find(|thing| falls(thing.kind, thing.at, thing.size)).map(|thing| thing.kind))
+    }
+
+    /// Whether something solid beside this place breaks the wind.
+    pub fn lee_at(&self, at: Pt, now: f64) -> bool {
+        let beside = |spot: Pt, wide: f64| dist(spot, at) < wide + 1.8;
+        self.shade_at(at, now).is_some()
+            || self.outdoors().ledges.iter().any(|ledge| ledge.high > 0.0 && beside(ledge.shelf, ledge.wide))
+            || self.site().map_or(false, |site| site.land().things.iter().any(|thing| thing.wide >= 0.4 && beside(thing.at, thing.wide)))
     }
 }
 

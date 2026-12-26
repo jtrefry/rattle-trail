@@ -5,6 +5,7 @@
 // has sixteen kinds of stuff in it, so that everything on a hiker is drawn at
 // once. `tools/surfaces/kit.mjs` made the picture.
 import * as THREE from "three";
+import { DOTS } from "../dither.ts";
 
 /** The squares of the picture, four in a row, from its top left. */
 export const CLOTH=0, WOOL=1, LEATHER=2, WOOD=3, METAL=4, PAINT=5, BRAID=6, KNIT=7, QUILT=8, PATCHES=9, ENAMEL=10, RUBBER=11, FUR=12, SAIL=13, STEEL=14, PAPER=15;
@@ -70,7 +71,7 @@ function ask() {
 }
 
 const SHADER=`
-  uniform sampler2D skins,rises;uniform float seen;varying vec2 vPlace,vStuff;
+  uniform sampler2D skins,rises;uniform float seen,dots;varying vec2 vPlace,vStuff;
   const vec3 TOUCH[16]=vec3[16](${TOUCH.map(one=>`vec3(${one.map(n=>n.toFixed(2)).join(",")})`).join(",")});
   /** One dot of a square. What is woven or painted repeats. The others are laid mirrored, so that no edge shows. */
   vec4 dab(sampler2D map,vec2 at,vec2 dx,vec2 dy){
@@ -89,14 +90,17 @@ const SHADER=`
 export function stuff(sheer=false): THREE.MeshStandardMaterial {
   return sheer ? thin ??= material(true) : thick ??= material(false);
 }
+/** The same for one hiker alone, who is just changing from one version to another. */
+export function blending(sheer=false,dots={value:0}) { return {material:material(sheer,dots),dots}; }
 let thick: THREE.MeshStandardMaterial | undefined, thin: THREE.MeshStandardMaterial | undefined;
-function material(sheer: boolean) {
+function material(sheer: boolean,dots={value:0}) {
   const all=new THREE.MeshStandardMaterial({vertexColors:true,side:sheer ? THREE.DoubleSide : THREE.FrontSide});
   all.customProgramCacheKey=()=>"gear";
   all.onBeforeCompile=shader=>{
-    Object.assign(shader.uniforms,ask());
+    Object.assign(shader.uniforms,ask(),{dots});
     shader.vertexShader="attribute vec2 stuff;varying vec2 vPlace,vStuff;\n"+shader.vertexShader.replace("#include <begin_vertex>","#include <begin_vertex>\nvPlace=uv;vStuff=stuff;");
     shader.fragmentShader=SHADER+shader.fragmentShader
+      .replace("#include <clipping_planes_fragment>",DOTS)
       .replace("#include <color_fragment>",`#include <color_fragment>
         vec2 along=dFdx(vPlace),down=dFdy(vPlace);
         // Before the picture is here, everything has its plain color.

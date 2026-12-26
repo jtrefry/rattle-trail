@@ -50,7 +50,12 @@ use super::wildlife::mine_drill;
 use super::worlds::mines::{at_mouth, mines, vein_at, veins, MINE_HITS};
 use super::worlds::{of, Kept};
 
+/// How far gems, food and newborns show in the open, and how far hikers hear
+/// each other.
 pub const SIGHT: f64 = 14.0;
+/// How far off a hiker is still drawn in the open, so that somebody who needs
+/// help can be seen from the other side of a clearing.
+pub const PEOPLE_SIGHT: f64 = 40.0;
 /// How far off a snake is drawn, in the open and underground. None ever
 /// appears beside a hiker. In a mine only the dark and the rock hide one.
 pub const SNAKE_SIGHT: f64 = 40.0;
@@ -1106,6 +1111,7 @@ impl Game {
                     self.set_out(key, str_in(data, "to"), &kit_in(data).unwrap_or_default());
                 }
             }
+            "awake" => self.look_round(key),
             "tie" => self.tie_on(key, str_in(data, "whom")),
             "play" => self.play_with(key, str_in(data, "what"), num_in(data, "value")),
             "clock" if practice => self.set_clock(str_in(data, "world"), num_in(data, "phase")),

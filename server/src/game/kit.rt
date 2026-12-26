@@ -397,8 +397,7 @@ impl Game {
                 let by = passed.max(0.4);
                 player.gear.pace = pt((player.b.at.x - was.x) / by, (player.b.at.z - was.z) / by);
             }
-            // Whatever gives shade also breaks the wind.
-            let lee = if world.shade_at(player.b.at, now).is_some() { 0.5 } else { 1.0 };
+            let lee = if world.lee_at(player.b.at, now) { 0.5 } else { 1.0 };
             let (wind, pace) = (outdoors.wind_at(now), player.gear.pace);
             let felt = (wind.x * lee - pace.x).hypot(wind.z * lee - pace.z);
             let holds = if matches!(player.b.stance, Stance::Crouch) { HOLDS_LOW } else { HOLDS };
@@ -770,8 +769,9 @@ mod tests {
         assert_eq!((game.shade_over(1), game.shade_over(2)), (Some(Shade::Own), Some(Shade::Friend)));
         put(&mut game, 2, 2.5, -90.0);
         assert_eq!(game.shade_over(2), None);
-        // The tree at 40, 8 throws its shadow east, away from a low sun.
-        for (x, z, shaded) in [(40.5, 8.0, true), (45.0, 8.2, true), (49.0, 8.0, false), (45.0, 10.0, false), (36.0, 8.0, false)] {
+        // The tree at 40, 8 throws its shadow east, away from a low sun, as far
+        // as it is tall and more.
+        for (x, z, shaded) in [(40.5, 8.0, true), (45.0, 8.2, true), (53.0, 8.0, true), (59.0, 8.0, false), (45.0, 11.0, false), (36.0, 8.0, false)] {
             put(&mut game, 2, x, z);
             assert_eq!(game.shade_over(2), shaded.then_some(Shade::Stands("tree")), "{x} {z}");
         }

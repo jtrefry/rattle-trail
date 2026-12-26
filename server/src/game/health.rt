@@ -125,6 +125,11 @@ const ANSWERS: f64 = 26.0;
 const CARRIES: f64 = 45.0;
 /// How long a tonic's side effect lasts. The page has the same number.
 pub const EFFECT_MS: f64 = 10_000.0;
+/// The ten seconds begin once the page of whoever drank has drawn the world
+/// they came to. After this long they begin anyhow.
+const DRAWS_MS: f64 = 30_000.0;
+/// The tonic whose hat stays on.
+const HATTED: &str = "feather";
 
 /// Animals to stand close to, and from how far.
 const WARM: [(&str, f64); 7] = [
@@ -138,8 +143,8 @@ const WARM: [(&str, f64); 7] = [
 ];
 /// Things that are always warm.
 const WARM_THINGS: [(&str, f64); 2] = [("spring", 9.0), ("kettle", 3.0)];
-/// How close is close enough to share warmth.
-const HUDDLE: f64 = 1.8;
+/// How close is close enough to share warmth. The page says two meters too.
+const HUDDLE: f64 = 2.0;
 
 #[derive(Clone, Debug)]
 struct Ail {
@@ -178,8 +183,10 @@ pub struct Health {
     coughed_at: f64,
     next_cough: f64,
     stepped_at: f64,
-    /// The tonic they sipped last, and when.
+    /// The tonic they sipped last, and when it began to show.
     sip: Option<(&'static str, f64)>,
+    /// It does not show yet, and when it will at the latest.
+    unseen: Option<f64>,
     /// This is the first trip of all, on which there is only air to learn.
     gentle: bool,
 }
@@ -208,7 +215,7 @@ impl Health {
         Dosed {
             worn: self.worn.iter().filter(|(_, until)| *until > now).map(|(what, until)| (what.id().to_owned(), until - now)).collect(),
             rested: self.rested,
-            sip: self.sip.map(|(tonic, at)| (tonic.to_owned(), now - at)),
+            sip: self.sip.map(|(tonic, at)| (tonic.to_owned(), if self.unseen.is_some() { 0.0 } else { now - at })),
             gentle: self.gentle,
         }
     }
@@ -222,12 +229,18 @@ impl Health {
         self.worn = dosed.worn.iter().filter_map(|(id, left)| Some((Trouble::by_id(id)?, now + left))).collect();
         self.rested = dosed.rested;
         self.sip = dosed.sip.as_ref().and_then(|(id, ago)| Some((tonic_by(id)?.id, now - ago)));
+        self.unseen = dosed.sip.as_ref().filter(|(_, ago)| *ago <= 0.0).map(|_| now + DRAWS_MS);
         self.gentle = dosed.gentle;
         self.stepped_at = now;
     }
 
     pub fn has(&self, what: Trouble) -> bool {
         self.ails.iter().any(|ail| ail.what == what)
+    }
+
+    /// Whether nothing is wrong that a friend could help with.
+    pub fn well(&self) -> bool {
+        self.ails.is_empty()
     }
 
     pub fn names(&self) -> Vec<String> {
@@ -237,12 +250,26 @@ impl Health {
     /// A trip begins with this sip, or without one.
     pub fn set_out(&mut self, tonic: &'static str, gentle: bool, now: f64) {
         self.sip = if tonic.is_empty() { None } else { Some((tonic, now)) };
+        self.unseen = self.sip.map(|_| now + DRAWS_MS);
         self.gentle = gentle;
         self.rested = false;
         self.rest = 0.0;
         self.exposed = None;
         self.care = None;
         self.stepped_at = now;
+    }
+
+    /// Whoever drank can see where they are now, so it begins, for everybody.
+    fn show_sip(&mut self, now: f64) {
+        if self.unseen.take().is_some() {
+            self.sip = self.sip.map(|(tonic, _)| (tonic, now));
+        }
+    }
+
+    /// The hat of the Feather Tonic comes down after its ten seconds, and
+    /// stays on until they go home.
+    fn hatted(&self, now: f64) -> bool {
+        self.unseen.is_none() && self.sip.map_or(false, |(tonic, at)| tonic == HATTED && now - at >= EFFECT_MS)
     }
 
     pub fn gentle(&self) -> bool {
@@ -268,6 +295,7 @@ impl Health {
             || self.care.is_some()
             || self.exposed.is_some()
             || self.rest > 0.0
+            || self.unseen.is_some()
             || self.sip.map_or(false, |(_, at)| now - at < EFFECT_MS)
     }
 
@@ -308,8 +336,9 @@ impl Health {
         }
         let worn: Vec<String> =
             self.worn.iter().filter(|(_, until)| *until > now).map(|(what, _)| what.medicine().to_owned()).collect();
-        let sip = self.sip.filter(|(_, at)| now - at < EFFECT_MS);
-        if ails.is_empty() && worn.is_empty() && sip.is_none() && self.care.is_none() {
+        let sip = self.sip.filter(|(_, at)| self.unseen.is_none() && now - at < EFFECT_MS);
+        let hat = self.hatted(now);
+        if ails.is_empty() && worn.is_empty() && sip.is_none() && self.care.is_none() && !hat {
             return None;
         }
         let mut out = Out::new();
@@ -332,6 +361,7 @@ impl Health {
             sipped.num("at", at);
             out.raw("sip", &sipped.finish());
         }
+        out.flag("hat", hat);
         Some(out.finish())
     }
 }
@@ -345,8 +375,8 @@ fn beside_animal(far: &Far, site: Site, at: Pt, now: f64, which: &[(&str, f64)])
 }
 
 impl Game {
-    /// Whether there is warmth here: an animal, hot ground, or a friend who
-    /// is not cold.
+    /// Whether there is warmth here: an animal, hot ground, or anybody at all
+    /// who stands close. Two who are both cold still warm each other.
     pub fn warmed(&self, key: Key, at: Pt) -> bool {
         let now = self.now;
         let world = of(at);
@@ -360,8 +390,7 @@ impl Game {
                 other.key != key
                     && other.hiker()
                     && !other.finished
-                    && !other.health.has(Trouble::Chill)
-                    && dist(other.b.at, at) < HUDDLE
+                    && dist(other.b.at, at) <= HUDDLE
             })
     }
 
@@ -411,6 +440,14 @@ impl Game {
         busy
     }
 
+    /// This player's page has drawn the world that they are in.
+    pub fn look_round(&mut self, key: Key) {
+        let now = self.now;
+        if let Some(player) = self.player_mut(key) {
+            player.health.show_sip(now);
+        }
+    }
+
     /// Let the moment since the last one pass for this hiker.
     pub fn mend(&mut self, key: Key) {
         let now = self.now;
@@ -429,6 +466,9 @@ impl Game {
         let Some(player) = self.player_mut(key) else { return };
         let health = &mut player.health;
         health.stepped_at = now;
+        if health.unseen.map_or(false, |latest| now >= latest) {
+            health.show_sip(now);
+        }
         health.worn.retain(|(_, until)| *until > now);
         let mut passed: Vec<Trouble> = Vec::new();
         let mut begun = None;
@@ -860,9 +900,9 @@ mod tests {
 
     #[test]
     fn each_trouble_passes_by_its_free_way_and_much_later_alone() {
-        // Beside the tree, under the walker, beside the well.
+        // Behind the tree, under the walker, beside the well.
         let places: [(Trouble, &str, fn(f64) -> Pt); 3] = [
-            (Trouble::Burn, "shade", |_| pt(3041.0, 8.8)),
+            (Trouble::Burn, "shade", |_| pt(3044.0, 8.6)),
             (Trouble::Chill, "warm", |now| of(pt(3000.0, 0.0)).site().unwrap().creature(0, now)),
             (Trouble::Cough, "fresh", |_| pt(3080.0, 2.0)),
         ];
@@ -924,8 +964,8 @@ mod tests {
     #[test]
     fn a_flare_burns_whoever_is_in_no_shade_and_nobody_on_a_first_trip() {
         let mut game = gray(3);
-        // Beside the tree, in the open, and on a first trip.
-        put(&mut game, 1, 41.0, 8.8);
+        // Behind the tree, in the open, and on a first trip.
+        put(&mut game, 1, 44.0, 8.6);
         put(&mut game, 2, 120.0, -30.0);
         put(&mut game, 3, 130.0, -30.0);
         game.player_mut(3).unwrap().health.gentle = true;
@@ -963,8 +1003,55 @@ mod tests {
         let mut game = gray(1);
         let now = game.now;
         game.player_mut(1).unwrap().health.set_out("dusk", false, now);
+        game.look_round(1);
         assert!(game.player(1).unwrap().health.to_json(now + 9000.0).unwrap().contains("\"sip\":{\"id\":\"dusk\""));
         assert!(game.player(1).unwrap().health.to_json(now + 10_500.0).is_none());
+    }
+
+    fn sip(game: &mut Game, tonic: &'static str) {
+        let now = game.now;
+        game.player_mut(1).unwrap().health.set_out(tonic, false, now);
+    }
+
+    /// Their friend is at the camp already, and must not see the end of it
+    /// while whoever drank still looks at an empty page.
+    #[test]
+    fn a_sip_begins_when_whoever_drank_can_see_the_world() {
+        let mut game = gray(1);
+        let sees = |game: &Game| game.player(1).unwrap().health.to_json(game.now);
+        sip(&mut game, "eclipse");
+        wait(&mut game, 12);
+        assert_eq!(sees(&game), None, "nobody is told yet");
+        game.message(1, &json::from_str("{\"type\":\"awake\"}").unwrap());
+        assert!(sees(&game).unwrap().contains(&format!("\"sip\":{{\"id\":\"eclipse\",\"at\":{}", game.now)));
+        wait(&mut game, 5);
+        // Only the first word counts.
+        game.message(1, &json::from_str("{\"type\":\"awake\"}").unwrap());
+        wait(&mut game, 6);
+        assert_eq!(sees(&game), None);
+        // A page that never says so has it all the same.
+        sip(&mut game, "eclipse");
+        wait(&mut game, 29);
+        assert_eq!(sees(&game), None);
+        wait(&mut game, 2);
+        assert!(sees(&game).unwrap().contains("eclipse"));
+    }
+
+    #[test]
+    fn the_hat_stays_on_until_they_go_home() {
+        let mut game = gray(1);
+        let sees = |game: &Game| game.player(1).unwrap().health.to_json(game.now);
+        sip(&mut game, "feather");
+        game.look_round(1);
+        assert!(!sees(&game).unwrap().contains("hat"));
+        wait(&mut game, 300);
+        assert!(sees(&game).unwrap().contains("\"hat\":true"), "everybody sees it for as long as the trip lasts");
+        let kept = game.player(1).unwrap().health.dosed(game.now);
+        let mut later = Health::default();
+        later.dose_again(&kept, game.now);
+        assert!(later.hatted(game.now), "it is still on after the trail has stopped");
+        sip(&mut game, "");
+        assert_eq!(sees(&game), None);
     }
 
     #[test]
