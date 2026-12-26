@@ -14,7 +14,7 @@ pub mod pages;
 use super::{Air, Area, Creature, Den, Door, Far, Mark, Place, Ring, Site, Walls, World};
 use crate::game::goods::{find, Place as Where, Set};
 use crate::game::land::{scatter, thing, Scatter, Thing};
-use crate::game::moments::{moment, step, tells, At, Gives, Kind, Moment, When};
+use crate::game::moments::{moment, step, tells, At, Gives, Kind, Moment, When, TAKING};
 use crate::game::outdoors::{CALM, Ledge, Outdoors};
 use crate::game::rides::{in_the_way, roads, Gift, Ride};
 use crate::game::state::Game;
@@ -244,6 +244,7 @@ static MOMENTS: [Moment; 25] = [
         hint: "Past the turning for the Concert Ground, some columns are flat on top. Somebody has left their luggage there.",
         range: 2.6,
         shown: "ledge",
+        scene: TAKING,
         ..moment("quiet-shelf", Kind::Trace, at(330.0, -23.8))
     },
     // The Critics.

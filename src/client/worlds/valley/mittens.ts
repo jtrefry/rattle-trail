@@ -64,10 +64,26 @@ export const notice: Build=()=>{
   }};
 };
 
+/** Hang a mitten over an edge: flat above it, round it, and then down. Its wrist stays inside. */
+function drape(one: THREE.Group) {
+  const ROUND=.016, OVER=.012;
+  for (const mesh of one.children as THREE.Mesh[]) {
+    const shape=mesh.geometry=mesh.geometry.clone(), spots=shape.attributes.position!;
+    for (let i=0;i<spots.count;i++) {
+      const along=spots.getZ(i)-OVER, turn=THREE.MathUtils.clamp(along/ROUND,0,Math.PI/2), rest=Math.max(0,along-ROUND*Math.PI/2);
+      const thick=spots.getY(i)*THREE.MathUtils.lerp(.42,1,THREE.MathUtils.smoothstep(along,0,.05));
+      spots.setY(i,ROUND*(Math.cos(turn)-1)-rest+thick*Math.cos(turn));
+      spots.setZ(i,Math.min(0,along)+ROUND*Math.sin(turn)+thick*Math.sin(turn));
+    }
+    shape.computeVertexNormals();
+  }
+  return one;
+}
+
 /** A chest of drawers in the West Bank cabin. The top one is full, and nobody closes it properly. */
 export const chest: Build=()=>{
   const object=new THREE.Group(), pine=sawnPine(0xb98a5c), dark=sawnPine(0x7d5b3b);
-  const WIDE=.78, HIGH=.84, DEEP=.42;
+  const WIDE=.78, HIGH=.84, DEEP=.42, FACE=.21;
   const frame=carpentry(object,pine);
   for (const x of [-1,1]) frame.box(pine,x*(WIDE/2-.015),HIGH/2,0,.03,HIGH,DEEP);
   frame.box(pine,0,HIGH+.015,.01,WIDE+.06,.032,DEEP+.05);
@@ -76,7 +92,7 @@ export const chest: Build=()=>{
   frame.finish();
   const drawer=(y: number,filled: boolean)=>{
     const one=new THREE.Group(), parts=carpentry(one,pine), face=dark;
-    parts.box(face,0,0,DEEP/2-.012,WIDE-.075,.225,.024);
+    parts.box(face,0,0,DEEP/2-.012,WIDE-.075,FACE,.024);
     for (const x of [-1,1]) parts.box(pine,x*(WIDE/2-.055),-.01,0,.014,.17,DEEP-.05);
     parts.box(pine,0,-.09,0,WIDE-.1,.012,DEEP-.05);
     parts.box(pine,0,-.01,-DEEP/2+.035,WIDE-.1,.17,.014);
@@ -100,9 +116,9 @@ export const chest: Build=()=>{
   drawer(.45,false).position.z=.006;
   drawer(.182,false);
   // One hangs out over the front, thumb and all.
-  const over=mitten(RED);
-  over.position.set(.12,.1,DEEP/2-.03);
-  over.rotation.set(.75,.2,0);
+  const over=drape(mitten(RED));
+  over.position.set(.12,FACE/2+.008,DEEP/2);
+  over.rotation.y=.12;
   top.add(together(new THREE.Group().add(over)));
   return {object,reach:30,move(now) {
     const scene=playing(now,"drawer"), out=scene ? scene.through("open",1.1)*(.45+.55*scene.ending(1.5)) : 0;
@@ -196,10 +212,14 @@ export const nest: Build=(at,setting)=>{
   object.add(paid);
   const snake=visitor(setting,{markSeed:417,build:"slender"},{size:.66,floor:(x,z)=>setting.ground(x,z)+.015+.13*(1-THREE.MathUtils.smoothstep(Math.hypot(x-at.x,z-at.z),.34,.62))});
   const from=new THREE.Vector3(at.x+.35,0,at.z-2.1), head=new THREE.Vector3();
+  // For what is small enough to miss from behind one's own back.
+  const eye=new THREE.Vector3(at.x-.75,at.y+1.05,at.z+1.7), middle=new THREE.Vector3(at.x+.2,at.y+.12,at.z+.3);
 
   return {object,leave:()=>snake.hide(),move(now) {
     const gift=playing(now,"gift"), end=playing(now,"ending"), here=now.known("gift"), done=now.known("ending");
     if (now.away<16) snake.ready();
+    const mine=[gift,end].find(one=>one?.mine);
+    if (mine) now.close(middle,eye,rise(0,1.6,mine.age)*mine.ending(2));
     const laid=gift ? gift.through("lay",.8) : here ? 1 : 0, taken=gift ? gift.since("take") : here ? 99 : -1;
     pair[0]!.visible=laid>0;
     pair[1]!.visible=laid>0 && taken<4.4;

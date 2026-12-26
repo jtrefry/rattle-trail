@@ -19,7 +19,7 @@ pub mod pages;
 use super::{near_line, Air, Area, Creature, Den, Door, Far, Place, Ring, Site, Walls, World};
 use crate::game::goods::{find, Place as Where, Set};
 use crate::game::land::{scatter, thing, Scatter, Thing};
-use crate::game::moments::{moment, step, takes, tells, At, Does, Gives, Kind, Moment, Step, When};
+use crate::game::moments::{moment, step, takes, tells, At, Does, Gives, Kind, Moment, Step, When, TAKING};
 use crate::game::outdoors::{CALM, Ledge, Outdoors};
 use crate::game::rides::{in_the_way, roads, Gift, Ride};
 use crate::game::util::{dist, Pt};
@@ -243,6 +243,7 @@ static MOMENTS: [Moment; 23] = [
         hint: "East of the Hollow Trunk, a shelf grows out of a stump, too high to reach. Something is coiled up there.",
         range: 2.6,
         shown: "ledge",
+        scene: TAKING,
         ..moment("high-root", Kind::Trace, at(-128.0, 35.4))
     },
     // On Purpose.

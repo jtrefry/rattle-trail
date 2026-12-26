@@ -5,6 +5,8 @@
 // finds its model, and is told about the moment it is in.
 import * as THREE from "three";
 import type { Home, View, You } from "../../api.ts";
+import { comeClose } from "../../far.ts";
+import type { Close } from "../../far.ts";
 import { evenly } from "../scene.ts";
 import { concertGround } from "./concert.ts";
 import { deer } from "./deer.ts";
@@ -15,15 +17,17 @@ import { arrow, backSoon, canteen, getUsedToTheDark, hummingCrystal, lamp, seam,
 import { chest, nest, notice, thread } from "./mittens.ts";
 import { bell, bullfrog } from "./night.ts";
 import { finishSign, mailbox, numberedStone } from "./oddities.ts";
+import { raven } from "./raven.ts";
 import { regular } from "./regular.ts";
 import type { Build, Now, Prop, Setting, Spot } from "./setting.ts";
 import { ring } from "./stones.ts";
 import { stumpTop } from "./stump.ts";
+import { waking } from "./waking.ts";
 
 /** Everything that `THINGS` in the server's valley and mines may name. */
 export const MODELS: Record<string, Build>={
   arrow, "back-soon":backSoon, bell, "bell-board":bellBoard, "white-bell":whiteBell, bullfrog, bush, canteen, chest, deer, "finish-sign":finishSign, halving, hive,
-  "humming-crystal":hummingCrystal, lamp, mailbox, nest, notice, "numbered-stone":numberedStone, regular, ring, seam, shingle, stage:concertGround, "stump-top":stumpTop, thread,
+  "humming-crystal":hummingCrystal, lamp, mailbox, nest, notice, "numbered-stone":numberedStone, raven, regular, ring, seam, shingle, stage:concertGround, "stump-top":stumpTop, thread, waking,
 };
 /** Things this near are drawn, unless they say otherwise. */
 const REACH=48;
@@ -49,14 +53,30 @@ export function valleyStories(home: Home,setting: Omit<Setting, "home">) {
     return one.prop=prop;
   }
 
+  /** What each scene is played by: the nearest thing that has a part in it. A scene itself only tells where one stood to begin it. */
+  let stages=new Map<string, { x: number; z: number; far: number }>();
+
+  /** Where a scene can be seen, once it has begun. */
+  let close: Close | null=null;
+  return {
+  /** Take the camera to something small, if a scene has asked for it. */
+  comeClose(camera: THREE.Camera) { if (close?.share) comeClose(camera,close); },
+  stageOf:(id: string): { x: number; z: number } | undefined=>stages.get(id),
   /** Call for each frame. */
-  return {draw({you,view,focus,camera,dt,frame}: { you: You; view: View; focus: THREE.Vector3; camera: THREE.PerspectiveCamera; dt: number; frame: number }) {
+  draw({you,view,focus,camera,dt,frame}: { you: You; view: View; focus: THREE.Vector3; camera: THREE.PerspectiveCamera; dt: number; frame: number }) {
     if (!you.home) { for (const {prop} of all) if (prop?.object.visible) { prop.object.visible=false; prop.leave?.(); } return; }
     const there={scenes:scenes(you.home.scenes,dt)}, {known}=you.home;
-    let lit=0;
+    let lit=0, here=all[0]?.at ?? {x:0,z:0};
+    stages=new Map();
+    close=null;
     const now: Now={
+      playedBy({id,x,z}) {
+        const far=Math.hypot(here.x-x,here.z-z);
+        if (far<(stages.get(id)?.far ?? Infinity)) stages.set(id,{x:here.x,z:here.z,far});
+      },
       realm:home, there, you, view, focus, camera, dt, still, time:still ? 0 : frame, away:0,
       known:id=>known.includes(id),
+      close(at,from,share) { close={at,from,share}; },
       lamp(x,y,z,color,strength) {
         const light=forest.lights[lit++];
         if (!light) return;
@@ -71,6 +91,7 @@ export function valleyStories(home: Home,setting: Omit<Setting, "home">) {
       const near=now.away<(one.prop?.reach ?? REACH);
       if (!near && !one.prop) continue;
       const prop=one.prop ?? stand(one);
+      here=one.at;
       if (near) prop.move?.(now);
       else if (prop.object.visible) prop.leave?.();
       prop.object.visible=near;

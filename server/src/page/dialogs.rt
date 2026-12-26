@@ -198,7 +198,6 @@ fn result(page: &mut Html) {
         dialog.element("section", &[("id", "spoils"), ("hidden", "")], |section| {
             section.element_text("div", &[("id", "spoils-list")], "");
             section.element_text("p", &[("id", "spoils-best")], "");
-            section.element_text("p", &[("id", "spoils-goal")], "");
         });
         dialog.element("button", &[("id", "rerun"), ("class", "primary"), ("hidden", "")], |button| {
             button.text("Go again ");
@@ -208,6 +207,8 @@ fn result(page: &mut Html) {
             button.text("Return to camp ");
             button.element_text("span", &[], "→");
         });
+        // The camp has to be asked for this, so it comes a moment later, and pushes nothing away.
+        dialog.element_text("p", &[("id", "spoils-goal")], "");
     });
 }
 
@@ -351,7 +352,9 @@ fn map(page: &mut Html) {
     page.element("dialog", &[("id", "map")], |dialog| {
         close(dialog, "Close map");
         dialog.element_text("h2", &[("id", "map-title")], "Trail map");
-        dialog.element_text("canvas", &[("id", "chart"), ("width", "1280"), ("height", "320")], "");
+        dialog.element("div", &[("id", "chart-box"), ("tabindex", "0"), ("role", "group"), ("aria-label", "The map. It can be moved to both sides.")], |part| {
+            part.element_text("canvas", &[("id", "chart"), ("width", "1920"), ("height", "480")], "");
+        });
         dialog.element_text("p", &[("id", "map-note")], "");
         dialog.element_text("section", &[("id", "field-notes"), ("hidden", "")], "");
     });

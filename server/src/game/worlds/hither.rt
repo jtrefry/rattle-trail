@@ -14,7 +14,7 @@ use crate::game::goods::{find, Place as Where, Set};
 use crate::game::land::{scatter, thing, Scatter, Thing};
 use crate::game::gardens;
 use crate::game::lasting::Sort;
-use crate::game::moments::{calls, moment, shows, step, takes_anybody, tells, At, Gives, Kind, Moment, When};
+use crate::game::moments::{calls, moment, shows, step, takes_anybody, tells, At, Gives, Kind, Moment, When, TAKING};
 use crate::game::outdoors::{CALM, Ledge, Outdoors};
 use crate::game::shadow::Sun;
 use crate::game::state::{Game, Key, Player};
@@ -233,6 +233,7 @@ static MOMENTS: [Moment; 12] = [
         hint: "East of the Slate the old reef has a round hole in it. Copper turns green, and something down there has.",
         range: 2.6,
         shown: "ledge",
+        scene: TAKING,
         ..moment("bottles", Kind::Trace, at(236.0, -39.8))
     },
     // Pen Pals. Two more pieces are on Yon.

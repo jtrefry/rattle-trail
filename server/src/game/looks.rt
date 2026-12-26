@@ -43,7 +43,7 @@ static ANYWHERE: [Other; 12] = [
     ("diamondback", "A rattlesnake", "It would sooner not bite you. Listen for the part where it says so."),
 ];
 
-static VALLEY: [Other; 36] = [
+static VALLEY: [Other; 38] = [
     ("gate", "The way in, or out", "Two posts, a board, and a name. The valley would be just as open without it."),
     ("pine", "A tall pine", "Orange all the way up. People who go close enough to smell one come back looking pleased."),
     ("trout", "A fish", "It is in the river, and you are not. One of you is comfortable."),
@@ -65,6 +65,8 @@ static VALLEY: [Other; 36] = [
     ("river", "The river", "Deep in the middle, and shallow at the fords. The fords know that you know."),
     ("mine", "The mine", "Dark, with something shining in the walls. The bats did the reviews."),
     ("stall", "The Outfitter", "If it is not on the shelf, you do not need it. If you need it, it is not cheap."),
+    ("raven", "What a raven has", "It is all in a neat row, from the largest to the smallest. Somebody has thought about this for a long time."),
+    ("waking", "A blanket, and tea", "For whoever was carried home. The tea is always hot. Nobody has ever seen who makes it."),
     ("mailbox", "A mailbox", "There is no house. There is no road, either."),
     ("deer", "A mule deer", "It has decided that you are fine, as long as you go on being over there."),
     ("sign", "A signpost", "It has pointed the right way all its life, and hardly anybody has thanked it."),
@@ -123,7 +125,7 @@ static MINES: [Other; 35] = [
     ("star-grotto", "The star grotto", "The stars are crystals. There are more of them than you would think, and nobody has named one."),
 ];
 
-static VESPER: [Other; 50] = [
+static VESPER: [Other; 53] = [
     ("carvings", "A flat rock", "There is frost all over it, and something under the frost. It is not in the mood to be read."),
     ("lake", "A lake, half frozen", "Half of it is always thawing, and the other half is always freezing. Neither has ever won."),
     ("lake-ice", "A lake, for walking on", "It was water a minute ago, and it will be again. In between, there is a bell out there."),
@@ -143,6 +145,9 @@ static VESPER: [Other; 50] = [
     ("sleepers", "Two snakes, asleep", "One pale and one dark. Walk softly."),
     ("board", "The board", "What the Outfitter needs today, in chalk. It is always today here."),
     ("blank-stone", "A blank stone", "All the others have scratches on them. Nobody has written on this one. Not on the sunny side."),
+    ("pebble", "A very small stone", "A kite is tied to it. The kite is the larger one, and it is not going well."),
+    ("holed-rock", "A rock with a hole in it", "Large, and heavy, and not going anywhere. The wind plays one note on it."),
+    ("dark-pot", "A pot, wrapped up", "It is sewn into black sail, so that no light gets in. The lid is sticky."),
     ("lost-mitten", "One mitten", "Just the one, and nobody near it. The fingers are pointing at something."),
     ("mitten-nest", "A nest", "Round, warm, and made of something that you have at home."),
     ("tracks", "Tracks", "Two lines in the sand, side by side, and as straight as if somebody had used a ruler."),

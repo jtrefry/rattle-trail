@@ -8,9 +8,16 @@ import assert from "node:assert/strict";
 import {open,serve,stop,until} from "./browser.mjs";
 
 const [target,pictures]=process.argv.slice(2);
+/** Runs first in the page, and remembers where the server says that they are. */
+const first=`{ const Real=WebSocket; window.WebSocket=class extends Real {
+  constructor(...address) { super(...address); this.addEventListener("message",event=>{
+    const {type,you}=JSON.parse(event.data);
+    if (type==="view") window.at=[you.x,you.z];
+  }); }
+}; }`;
 
 try {
-  const page=await open(await serve(target),{pictures,minutes:15});
+  const page=await open(await serve(target),{pictures,first,minutes:15});
   // The corner leads to the code. On a small screen it is gone on the trail.
   await page.shown("source");
   assert.equal(await page.run(`document.getElementById("source").href`),"https://github.com/jtrefry/rattle-trail");
@@ -30,14 +37,15 @@ try {
   };
   for (const role of ["hiker","snake"]) {
     await page.click(role);
+    await page.run("window.at=null");
     await page.setOut();
     assert.equal(await page.run(`document.getElementById("source").getClientRects().length===0`),small);
-    const place=()=>page.run(`document.getElementById("progress").style.width`);
+    const place=()=>page.run("window.at");
     const from=await until("a view as a "+role,place);
     // On a first walk most of the screen is not there yet. Ask for all of it, as anybody can.
     await page.run(`document.getElementById("menu-all").click()`);
 
-    await page.hold("w","the "+role+" move",async()=>await place()!==from);
+    await page.hold("w","the "+role+" move",async()=>{ const [x,z]=await place(); return Math.hypot(x-from[0],z-from[1])>1; });
     assert.match(await page.text("stats-row"),/pts/);
     await page.picture(role);
     // A hiker picks from the listed phrases. A snake has none.

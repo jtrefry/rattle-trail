@@ -135,6 +135,13 @@ fn camp(page: &mut Html) {
             part.element_text("button", &[("id", "hiker"), ("aria-pressed", "true")], "Hiker");
             part.element_text("button", &[("id", "snake"), ("aria-pressed", "false")], "Rattlesnake");
         });
+        // Above the fold on every screen, and never over the hiker.
+        section.element("button", &[("class", "primary"), ("id", "start")], |button| {
+            button.text("Enter the trail ");
+            button.element_text("span", &[], "→");
+        });
+        // Somebody new has only this, their name, and their hiker.
+        section.element_text("button", &[("class", "plain"), ("type", "button"), ("id", "everything"), ("hidden", "")], "Change clothes, or play as a snake");
         section.element("div", &[("id", "career"), ("hidden", "")], |part| {
             part.element_text("span", &[("id", "lead-status")], "");
             part.element_text("button", &[("class", "plain"), ("id", "camp-snakes")], "My snakes");
@@ -144,10 +151,6 @@ fn camp(page: &mut Html) {
         section.element_text("p", &[("id", "search-help"), ("hidden", "")], "");
         hiker(section);
         snake(section);
-        section.element("button", &[("class", "primary"), ("id", "start")], |button| {
-            button.text("Enter the trail ");
-            button.element_text("span", &[], "→");
-        });
     });
 }
 

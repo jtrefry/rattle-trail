@@ -127,6 +127,8 @@ pub enum ToTrail {
     omen(Begin),
     /// They have read these tips.
     read(Reading),
+    /// These parts of the screen have been in front of them.
+    met(Meeting),
     /// Ask for the name of what they are looking at.
     look(Looking),
 }
@@ -147,6 +149,11 @@ struct Present {
 #[derive(Schema)]
 struct Reading {
     tips: Vec<String>,
+}
+
+#[derive(Schema)]
+struct Meeting {
+    parts: Vec<String>,
 }
 
 #[derive(Schema)]
@@ -349,6 +356,7 @@ pub enum ToPlayer {
     biter(Biter),
     tale(Tale),
     tip(Tip),
+    met(NewHere),
     name(Name),
     vial(Vial),
     clock(Clock),
@@ -440,6 +448,15 @@ struct Tip {
     text: String,
     /// The world that it is about. Without one it is true anywhere.
     world: Option<String>,
+}
+
+#[derive(Schema)]
+/// Somebody is new, and their screen still grows.
+struct NewHere {
+    /// What they have met of it, on any screen.
+    parts: Vec<String>,
+    /// Nothing of theirs was ever safe at home yet, so numbers mean nothing.
+    early: bool,
 }
 
 #[derive(Schema)]
@@ -1179,11 +1196,15 @@ struct Doable {
 }
 
 #[derive(Schema)]
-/// Something that somebody left on a ledge, and this player has not taken.
+/// Something that somebody left on a ledge.
 struct Cache {
     ledge: String,
     item: String,
     look: String,
+    /// It still lies there for this player.
+    lies: bool,
+    /// Somebody is taking theirs at this moment, and it is in their hand.
+    taken: bool,
 }
 
 #[derive(Schema)]
@@ -1543,8 +1564,6 @@ struct Standing {
     stove: Option<Vec<ForThePot>>,
     /// The worlds whose seeds are in a pocket.
     seeds: Option<Vec<String>>,
-    /// This is their first walk: nothing of theirs was ever safe at home before it.
-    fresh: Option<bool>,
 }
 
 #[derive(Schema)]
@@ -2192,6 +2211,8 @@ struct Profile {
     picked: bool,
     /// The tips that they have read.
     tips: Vec<String>,
+    /// The parts of the screen that they have met, for as long as they are new.
+    met: Vec<String>,
 }
 
 #[derive(Schema)]

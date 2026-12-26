@@ -104,7 +104,7 @@ impl Game {
     pub fn seek(&mut self, key: Key) {
         let now = self.now;
         let open = self.rings_open && self.legends;
-        let Some(player) = self.player_mut(key).filter(|player| open && player.hiker() && player.about() && now - player.seeking.looked_at >= LOOKS_MS && now >= player.seeking.hushed_until) else { return };
+        let Some(player) = self.player_mut(key).filter(|player| open && player.hiker() && player.about() && !player.run.first.learning && now - player.seeking.looked_at >= LOOKS_MS && now >= player.seeking.hushed_until) else { return };
         player.seeking.looked_at = now;
         player.seeking.near.retain(|(_, since)| now - since < REMINDS_MS);
         let Some((id, words, there)) = self.player(key).and_then(|player| self.warmer(player)) else { return };
@@ -140,6 +140,10 @@ impl Game {
         if let Some(moment) = moment.filter(|moment| dist(spot, at) <= moment.range.max(4.0)) {
             return Some((id, self.waits_for(player, world, moment, thing, spot)?, true));
         }
+        // There is something to do right here, and nobody should be sent away from it.
+        if world.site().map_or(false, |site| !site.acts(self, player.key).is_empty()) {
+            return None;
+        }
         let jar = match (thing.lives && player.lacks_jar(), player.owns_jar()) {
             (false, _) => "",
             (true, false) => ". Bring a jar for it",
@@ -150,6 +154,10 @@ impl Game {
 
     /// What is still missing, for somebody who stands in the right place.
     fn waits_for(&self, player: &Player, world: &'static World, moment: &'static Moment, thing: &Ingredient, spot: Pt) -> Option<String> {
+        // Something is happening here, and nobody has to be told anything else.
+        if self.scenes.iter().any(|scene| scene.world.id == world.id && dist(scene.at, spot) < 30.0) {
+            return None;
+        }
         let missing = |when: &&When| !self.holds_now(player, world, moment, spot, **when);
         if moment.when.iter().filter(|when| timed(when)).any(|when| missing(&when)) {
             let wait = until(world, moment, self.now)?;
@@ -164,6 +172,9 @@ impl Game {
         }
         if left.iter().any(|when| matches!(when, When::Crouched)) {
             return Some("Get down low, and keep quite still".to_owned());
+        }
+        if let Some(words) = left.iter().find_map(|when| if let When::Here(what) = when { world.site()?.asks(what) } else { None }) {
+            return Some(words.to_owned());
         }
         // What has a button says the rest itself.
         (left.is_empty() && moment.act.is_empty() && moment.hold >= 5.0).then(|| "Keep quite still. It is making up its mind".to_owned())
@@ -251,6 +262,7 @@ mod tests {
     use crate::game::legend::{is_night, SKY_MS};
     use crate::game::moments::At;
     use crate::game::state::Stance;
+    use crate::game::worlds::vesper::gather::TREE;
     use crate::game::worlds::WORLDS;
 
     /// One hiker who needs `id` for the pot and nothing else, and has a jar.
@@ -264,6 +276,7 @@ mod tests {
         game.keep_profile(&account, &profile);
         let player = game.player_mut(1).unwrap();
         player.trip = None;
+        player.run.first = Default::default();
         pack(&mut game, 1, &["jar"]);
         game
     }
@@ -293,6 +306,10 @@ mod tests {
             game.now += 100.0;
             ask(game, 1, &format!("{{\"type\":\"move\",\"x\":{},\"z\":{},\"sprint\":{sprint}}}", at.x + (to.x - at.x) * part, at.z + (to.z - at.z) * part));
         }
+    }
+
+    fn site_of(world: &'static World) -> crate::game::worlds::Site {
+        world.site().unwrap()
     }
 
     fn time(game: &mut Game, night: bool) {
@@ -373,6 +390,7 @@ mod tests {
             for _ in 0..18 {
                 game.now += 1000.0;
                 game.tend_moments();
+                game.play_scenes();
             }
             assert!(has(&game, "ember-glow"), "{share}");
         }
@@ -392,6 +410,18 @@ mod tests {
             let heard = hears(&mut game);
             assert!(heard.starts_with("Living foxfire is close") && heard.ends_with(words), "{heard}");
         }
+    }
+
+    /// The sap goes into a pot in the end, and it comes out of a tree.
+    #[test]
+    fn nobody_is_sent_away_from_what_they_could_put_a_hand_on() {
+        let mut game = seeker("black-sap");
+        let tree = pt(TREE.x + 0.6, TREE.z - 0.6);
+        stand(&mut game, pt(tree.x + 9.0, tree.z));
+        assert!(hears(&mut game).starts_with("Black sap is close"));
+        game.player_mut(1).unwrap().seeking.near.clear();
+        stand(&mut game, tree);
+        assert_eq!(hears(&mut game), "");
     }
 
     /// Nobody waits for nothing. What is said about the time is so.
@@ -424,7 +454,8 @@ mod tests {
                             }
                         }
                     } else {
-                        assert!(ready || words.contains("low") || words.contains("lamp"), "{id}: {words}");
+                        let asked = moment.when.iter().any(|when| matches!(when, When::Here(what) if site_of(world).asks(what).map_or(false, |asks| words.contains(asks))));
+                        assert!(ready || asked || words.contains("low") || words.contains("lamp"), "{id}: {words}");
                     }
                 }
             }

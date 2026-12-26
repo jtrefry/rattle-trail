@@ -130,6 +130,7 @@ Moment {
 - `when` can ask how high somebody is with `When::High(20.0)`. `When::Whistled` never comes true by itself: a world's own rule calls `game.befall(key, world, id, at)` when it has happened.
 - An ending begins with full tanks for everybody whose ending it is, so nobody faints in the middle of it. Whoever presses the button of a scene that is happening already joins it. It never begins twice.
 - A scene that begins by itself waits while the player is in another one that is still going on close by (`WATCHED` in `moments.rt`), so nobody has to look at two things at once.
+- **Nothing that somebody takes just vanishes.** They walk up to it, kneel, put a hand on it, have a look at it, and put it in their pack, and everybody near sees that. `taking` in `src/client/worlds/taking.ts` does it for a thing and its scene. What lies on a ledge has this already: its moment only needs `scene: TAKING`.
 - `shown` names the thing or creature that the player is looking at, if there is no scene. A test finds words that say something happens when nothing does.
 
 A moment that `gives` an ingredient needs no words for whoever is still looking. `seek.rt` says that it is close, and, once they stand there, what it waits for: it reads the `when` of the moment, and looks ahead on the world's own clock for how many minutes. So a new ingredient gets this for free.
@@ -223,7 +224,7 @@ To see something old, stop the practice server, make its `since` smaller in `las
 
 `omens.rt` says when, and `wonders.rt` has the rules of the ones away from the valley. One runs at a time in the whole game, but each world waits for its own: the first comes 100 seconds after somebody arrives, and the next one 4.5 to 6.5 minutes after the last. Whoever goes out and in again brings none sooner.
 
-- **It is something one does.** `nobody_wins_an_event_by_standing_still` plays every event with somebody who never moves. A new event has to pass it.
+- **It is something one does.** Count only what somebody did: a catch is for whoever has moved since it came, and a walk counts only while they walk. `nobody_wins_an_event_by_standing_still` plays every event with somebody who never moves, and `nobody_wins_an_event_by_standing_in_the_best_place` goes once to everything that there is to get, and stands there. A new event has to pass both.
 - **It can be seen at every time of the year, and heard.** Look at it at four times of the year, `clock:vesper,0.05` with the pilot, and by lamplight. Color is never the only sign.
 - **Its name fits.** `server/tests/screen.mjs` tries every name on every width.
 
@@ -386,7 +387,7 @@ The same shares belong in `ground.shares`, so that the ground changes with what 
 **What the haze takes goes over into what stands behind it.** The haze once had the color of the empty sky, so a far tree in front of a dark hill was a pale hole in that hill, and a far tower cut a piece out of a planet. Now the sky, the sun, the planets and the far hills are drawn first, and then copied (`behind.ts`). A thing never has more haze on it than the hill behind it, and once it is lost it is that hill, dot for dot. This asks two things of whoever paints:
 
 - Whatever belongs behind the haze has a `renderOrder` below -10 and is not `transparent`: use `SHEER` from `vista.ts` for what one can see through. Everything else has a larger one.
-- Nothing is seen from farther off than the haze goes. A landmark must be, so let it loom (`vesper/looming.ts`), or draw it into the sky like the far hills.
+- Nothing is seen from farther off than the haze goes. A landmark must be, so let it loom (`vesper/looming.ts`), or draw it into the sky like the far hills. If the haze should also take less of it than of other things, define `HAZE_SHARE` in its shader, as the Sunstair does.
 
 `test/haze.test.mjs` stands a black wall in every world, near and far, and looks for one dot that is paler than what is behind it.
 
@@ -526,7 +527,7 @@ A practice server can start at any moment of any world's year, with `TRAIL_AT="v
 
 `trip.rt` has the rules of a visit. A hiker carries two tanks, and can pack more. Running takes twice the air, and so does ground that is hot, cold, or foul, unless the pack has the answer. Within 10 meters of a camp or a ring the air is free, nothing bites, and a player can change form. The gauge goes by whichever is nearer, the camp or a ring from which the camp is in reach, and says which (`Gauge.to`).
 
-- **Out of air:** you wake in the valley, and the best of your finds is safe. The rest lies where you fell, and can be fetched. If something still lay where you fell before, it lies there too from then on. The words say how many finds are where, and nothing about finds to somebody who had none (`what_became` in `trip.rt`).
+- **Out of air:** you wake in the valley, in the glade beside the ring (`WAKES` in `worlds/valley.rt` and `src/layout.ts`), where nothing grows, with somebody's tea on the bench. The best of your finds is safe. The rest lies where you fell, and can be fetched. If something still lay where you fell before, it lies there too from then on. The words say how many finds are where, and nothing about finds to somebody who had none (`what_became` in `trip.rt`).
 - **Dropped connection:** the trip waits ten minutes, and nobody breathes meanwhile. The bites, the troubles, and what a medicine is doing wait with it, for a hiker and for a snake. The rules are below, under *Whoever drops out*.
 - **Coming back in another form:** that one has a run of its own, and the first one waits where it was. The rules are below.
 - **Home through the ring:** everything carried is banked.

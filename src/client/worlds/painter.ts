@@ -52,6 +52,8 @@ export interface Painter {
   ends?: Ends;
   /** A model for each creature, facing +z. */
   creatures?: Record<string, () => Creature>;
+  /** A world with walls along it, and a ceiling: how far from its middle line, and how high, the view may go. */
+  room?: { wide: number; high: number };
   /** What the foot of a creature leaves in this place now. Without it, nothing. See `prints.ts`. */
   marks?(x: number, z: number, mark: Mark): void;
   /** Where a hiker finds air. Without one, a plain well. */
@@ -205,6 +207,23 @@ export interface Companion {
   fly: number;
   side: number;
   tick(t: number, moving: boolean): void;
+  /** One that does not trot behind anybody says itself where it is. Then `fly`, `side` and `tick` are not asked. */
+  lives?(now: Company): void;
+}
+/** What a companion with a mind of its own may know. */
+export interface Company {
+  /** Whoever it belongs to. A snake is `low`. */
+  owner: { x: number; z: number; heading: number; low: boolean };
+  /** Everybody else who is near enough to be seen. */
+  others: readonly { x: number; z: number }[];
+  /** The way to the sun, and how strong it is just now: 1 at noon in the valley. */
+  sun: THREE.Vector3;
+  bright: number;
+  time: number;
+  dt: number;
+  /** Somebody asked for less motion. */
+  still: boolean;
+  ground(x: number,z: number): number;
 }
 
 export interface Source {
@@ -289,6 +308,8 @@ export interface Cue {
   staff?: THREE.Matrix4;
   /** Their free hand is here, from their feet up, and they face z. */
   hand?: { x: number; y: number; z: number };
+  /** Where that is in the world gets written here, for what they hold in it. */
+  held?: THREE.Vector3;
   /** They go down on their knees, this far, from 0 to 1. */
   low?: number;
   /** Where their head is gets written here, for a hat. */

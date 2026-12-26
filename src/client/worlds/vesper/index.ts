@@ -26,6 +26,7 @@ import { finds } from "./finds.ts";
 import { temper, white } from "./flare.ts";
 import { flash } from "./flash.ts";
 import { blooms } from "./flowers.ts";
+import { darkPot, gather, holedRock, pebble } from "./gather.ts";
 import { kite, kites } from "./kites.ts";
 import { listeningIce } from "./ice.ts";
 import { knot, stake } from "./knot.ts";
@@ -205,6 +206,9 @@ export const vesper: Painter={
     "old-bell":footStone,
     cache,
     "lost-mitten":lostMitten,
+    pebble,
+    "holed-rock":holedRock,
+    "dark-pot":darkPot,
   },
   // Nothing has ever grown on the Sunstair or on glass, and nothing grows through the mat under the chair, nor where one end of the world comes to the other.
   cover:[...cover(X,wet,glassy,wood),...blooms((x,z)=>(1-rise(.03,.2,wet(x,z)))*(1-rise(.1,.6,glassy(x,z)))*(1-trodden(x,z)))].map(one=>({...one,where:(x,z,trail)=>toRock(x,z)<.3 || fused(x,z)>=.1 || Math.hypot(x-CHAIR.x,z-CHAIR.z)<1.3 ? 0 : one.where(x,z,trail)*rise(18,36,brink(x))*(1-trampled(x,z))})),
@@ -272,7 +276,7 @@ function build(stage: Stage) {
   makeSpace(stage.realm.things.filter(one=>one.kind==="sail-tree").flatMap(one=>one.at),WOOD);
   const small=drift(stage,wood), drifting=clouds(sky,air,.34);
   // Everybody here who does something of their own.
-  const alive=[below,dark,cold,chalk(stage,"chalk"),nine(stage),campLife(stage),hollow(stage),dusk(stage),windblown(stage),queue(stage),makeMeals(stage),carvings(stage),shadelings(stage),coats(stage),beetles(stage),kites(stage),dance(stage),referee(stage),knot(stage),shadowDoor(stage),caches(stage),mittens(stage),savedPlace(stage)];
+  const alive=[below,dark,cold,chalk(stage,"chalk"),nine(stage),campLife(stage),hollow(stage),dusk(stage),windblown(stage),queue(stage),makeMeals(stage),carvings(stage),shadelings(stage),coats(stage),beetles(stage),kites(stage),dance(stage),referee(stage),knot(stage),shadowDoor(stage),caches(stage),mittens(stage),gather(stage),savedPlace(stage)];
   const tower=sunstair(stage), pressed=imprints(stage), flashes=flash(stage);
   const shows=refuge(stage), swelters=heat(stage,X), glass=flats(stage), gate=furnaceGate(stage), view=outlook(stage,X,(x,z)=>Math.max(wet(x,z),glassy(x,z)),wood);
   return (now: Now)=>{

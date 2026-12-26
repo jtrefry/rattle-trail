@@ -29,6 +29,8 @@ export interface CupLook {
   falls?: number;
   /** Where it looks once it has bitten. Without one, at whoever brought it. */
   after?(cup: THREE.Vector3,out: THREE.Vector3): void;
+  /** Whoever brought it sees it from beside the cup, and not past their own back. */
+  beside?: boolean;
   /** Anything else, in every frame of it. `cup` is the middle of its rim. */
   also?(scene: Play,now: Now,cup: THREE.Vector3): void;
 }
@@ -84,6 +86,10 @@ export function cupBite(stage: Stage,id: string,at: { x: number; z: number },loo
     bead.position.set(cup.x,cup.y+.13-.2*Math.min(1,t/takes)**(takes>1 ? 1.2 : 2),cup.z);
     bead.scale.set(1,1.2,1).multiplyScalar(rise(-.9,-.1,falls));
     if (t>takes-.07 && !dropped) { dropped=true; sound.tone(980,.12,.09,"sine",1660); sound.tone(1960,.7,.04,"sine",1950,.08); }
+    if (look.beside && scene.mine) {
+      const far=Math.max(.01,Math.hypot(now.you.x-at.x,now.you.z-at.z)), x=(now.you.x-at.x)/far, z=(now.you.z-at.z)/far;
+      stage.close(face.copy(cup).setY(cup.y+.06),eyes.set(at.x+.3*x+1.05*z,cup.y+.32,at.z+.3*z-1.05*x),rise(.8,2.2,down)*(1-rise(1.2,2.6,home)));
+    }
     look.also?.(scene,now,cup);
     // Over the hill, and under the leaves.
     snake!.object.position.y=-.6*(1-scene.ending(.8));

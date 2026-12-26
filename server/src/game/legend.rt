@@ -189,6 +189,8 @@ pub struct Profile {
     pub picked: bool,
     /// The tips that they have read.
     pub tips: Vec<String>,
+    /// The parts of the screen that they have met, for as long as they are new.
+    pub met: Vec<String>,
     /// Fields that a newer server saved. This one keeps them for it.
     unknown: Vec<(String, Value)>,
 }
@@ -280,6 +282,7 @@ impl Profile {
             kits: kits_in(value),
             picked: value.get("picked") == Some(&Value::Bool(true)),
             tips: list_in(value, "tips"),
+            met: list_in(value, "met"),
             unknown: Profile::unknown_in(value),
         }
     }
@@ -350,6 +353,7 @@ impl Profile {
         out.raw("kits", &kits_json(&self.kits));
         out.bool("picked", self.picked);
         out.raw("tips", &super::out::strings(&self.tips));
+        out.raw("met", &super::out::strings(&self.met));
         out.finish()
     }
 
@@ -443,6 +447,7 @@ impl Profile {
         if self.day != day {
             self.tasks.retain(|task| WEEKLY.iter().any(|job| job.id == task.id));
             for (group, jobs) in [("easy", &EASY), ("steady", &STEADY), ("bold", &BOLD)] {
+                let jobs: Vec<&Contract> = jobs.iter().filter(|job| self.may_be_asked(job)).collect();
                 if let Some(job) = jobs.get(pick_by(&format!("{account}:{day}:{group}"), jobs.len())) {
                     self.tasks.push(Task { id: job.id.to_owned(), count: 0.0 });
                 }
@@ -749,6 +754,7 @@ impl Game {
         if let Some(player) = self.player_mut(key) {
             player.run.first = first;
         }
+        self.send_met(key);
         // Whoever goes on has used up their charm already.
         let left = self.take_left(key);
         if !drill && left.is_none() {
@@ -1562,7 +1568,6 @@ impl Game {
             out.raw("seeds", &super::out::strings(&seeds));
         }
         out.raw("glints", &array(&glints));
-        out.flag("fresh", player.run.first.new && player.run.first.banked_at == 0.0);
         let mut all = Out::new();
         all.raw("legend", &out.finish());
         all.into_fields()

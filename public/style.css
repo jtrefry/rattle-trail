@@ -368,12 +368,12 @@ dialog>.close~h2,dialog>.close~small,dialog>.close~.folio { padding-right:44px }
 #spoils { margin:1rem 0; padding:.9rem; border-block:1px solid var(--line) }
 #spoils-list { display:flex; justify-content:space-around; text-align:center }
 #spoils-list strong { display:block; font-size:1.7rem; color:var(--gold) } #spoils-list span { font-size:.76rem }
-#spoils p { margin:.6rem 0 0; font-size:.88rem }
+#spoils p,#spoils-goal { margin:.6rem 0 0; font-size:.88rem } #spoils-goal { min-height:4.5em } @media (max-width:480px) { #spoils-goal { min-height:6em } }
 #result .primary { margin-top:.7rem } #result .primary~.primary { background:none; border:1px solid var(--line); color:var(--cream) }
 @media(max-width:800px),(max-height:620px) {
   #tasks,#legend-xp,#satchel-note:not(.full) { display:none }
 }
-#start { position:sticky; bottom:12px; z-index:2; box-shadow:0 6px 24px #000a }
+#start { position:sticky; bottom:12px; z-index:2; margin-top:.8rem; box-shadow:0 6px 24px #000a }
 
 /* How to play, and the tips on the trail. */
 #how { width:min(760px,94vw); background:linear-gradient(155deg,#183936,#0a211e 60%) }

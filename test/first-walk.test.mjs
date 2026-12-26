@@ -2,6 +2,7 @@
 
 // Somebody new has room to look about, and nothing that they do is lost.
 import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
 import test from "node:test";
 import {createCards,createTurns} from "../src/client/calm.ts";
 import {soFar} from "../src/client/first-walk.ts";
@@ -85,26 +86,66 @@ test("the line about the stag says how to walk with it",()=>{
   assert.match(stag(5,{got:40}),/gave you a gift/);
 });
 
-test("what is on the screen is still there after the page is opened again, and in the next run",async()=>{
-  const nodes=new Map(), kept=new Map();
-  const node=id=>nodes.get(id) ?? nodes.set(id,{id,later:false,hidden:false,classList:{add() {},remove() {}},closest:()=>null,close() {},toggleAttribute(name,on) { this.later=on; }}).get(id);
-  globalThis.document={getElementById:node};
-  globalThis.sessionStorage={getItem:key=>kept.get(key) ?? null,setItem:(key,value)=>kept.set(key,value)};
+/** Just enough of a page for the parts of the screen, and a clock that the test moves. */
+async function page(t,met=[],early=true) {
+  const nodes=new Map(), sent=[], told=[];
+  let now=1000, dialog=null;
+  const node=id=>nodes.get(id) ?? nodes.set(id,{id,later:false,hidden:false,dataset:{},classList:{add() {},remove() {},contains:()=>false},closest:()=>null,close() {},toggleAttribute(name,on) { this.later=on; }}).get(id);
+  globalThis.document={getElementById:node,querySelector:()=>dialog};
+  const real=performance.now;
+  performance.now=()=>now;
+  t.after(()=>{ performance.now=real; delete globalThis.document; });
   const {createFirstWalk}=await import("../src/client/first-walk.ts");
-  const view={hikers:[],playing:{hikers:1,snakes:0}}, you={x:0,z:0,bites:0,role:"hiker",legend:{fresh:true,satchel:[],nerve:1}};
-  const open=()=>{ const first=createFirstWalk({tell() {},hint() {}}); first.begin(()=>{}); first.watch(you,view); return first; };
-  const first=open();
+  const first=createFirstWalk({tell:title=>told.push(title),hint() {},send:message=>sent.push(...message.parts)});
+  const view={hikers:[],playing:{hikers:1,snakes:0}}, you={id:"a",x:0,z:0,bites:0,total:0,role:"hiker",legend:{satchel:[],nerve:1}};
+  first.begin(()=>{});
+  if (met) first.saw({type:"met",parts:met,early});
+  first.watch(you,view);
+  return {first,node,sent,told,you,view,open(on) { dialog=on ? {} : null; },
+    /** Let seconds pass, and give back what came, and when. */
+    pass(seconds) { const came=[]; for (let i=0;i<seconds*4;i++) { now+=250; const before=sent.length; first.watch(you,view); for (const id of sent.slice(before)) came.push([id,Math.round(now/1000)]); } return came; }};
+}
+
+test("what somebody has met is there on the next walk, and nothing else",async t=>{
+  const {first,node,sent}=await page(t);
   assert.equal(node("map-btn").later,true);
   first.knows("m");
-  assert.equal(node("map-btn").later,false);
+  assert.deepEqual([node("map-btn").later,sent],[false,["map"]]);
+  // Another trip, perhaps on another screen: the server knows.
   first.begin(()=>{});
-  first.watch(you,view);
-  assert.equal(node("map-btn").later,false);
-  open();
+  first.saw({type:"met",parts:["map"],early:false});
   assert.deepEqual([node("map-btn").later,node("journal-btn").later],[false,true]);
+  assert.equal(first.early(),false);
   node("menu-all").onclick();
-  open();
-  assert.deepEqual([node("journal-btn").later,node("menu-all").hidden],[false,true]);
-  delete globalThis.document;
-  delete globalThis.sessionStorage;
+  assert.deepEqual([node("journal-btn").later,node("menu-all").hidden,sent.at(-1)],[false,true,"all"]);
+});
+
+test("whoever is not new has everything from the start",async t=>{
+  const {first,node,you,view}=await page(t,null);
+  assert.deepEqual([node("map-btn").later,node("tasks").dataset.most,first.has("rank"),first.rest()],[false,"all",true,0]);
+  first.watch(you,view);
+  assert.equal(first.keeps({type:"rank"}),false);
+});
+
+test("after the first find is safe, one new thing comes at a time, for a long time",async t=>{
+  const {first,pass,you,open,told}=await page(t);
+  first.keeps({type:"rank",rank:2});
+  you.legend.satchel=[1];
+  you.total=120;
+  pass(60);
+  first.saw({type:"bank",finds:[]});
+  you.legend.satchel=[];
+  open(true);
+  assert.deepEqual(pass(100),[],"nothing comes behind an open journal");
+  open(false);
+  const came=pass(1500), times=came.map(([,at])=>at), names=came.map(([id])=>id);
+  for (let i=1;i<times.length;i++) if (names[i]!=="all") assert.ok(times[i]-times[i-1]>=49,names[i]+" came "+(times[i]-times[i-1])+" s after "+names[i-1]);
+  assert.ok(names.indexOf("request")<names.indexOf("points") && names.indexOf("points")<names.indexOf("requests"),names.join());
+  assert.deepEqual(told,["Rank 2"]);
+});
+
+test("the page and the server have the same list of parts",()=>{
+  const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
+  const ours=[...read("src/client/first-walk.ts").matchAll(/^  \{id:"([a-z]+)"/gm)].map(([,id])=>id), theirs=read("server/src/game/newcomer.rt").match(/const PARTS[^=]*= \[([^\]]*)\]/)[1].match(/[a-z]+/g);
+  assert.deepEqual([...ours,"all"].sort(),theirs.sort());
 });

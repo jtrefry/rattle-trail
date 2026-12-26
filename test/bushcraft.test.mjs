@@ -42,8 +42,12 @@ for(const sex of ["male","female"]) test(sex+" rig lands the hatchet, twists fla
   assert.ok(rest.angleTo(wrist.quaternion)<.00001);
 });
 
-test("the third impact only fells the selected willow and leaves the other banks intact",()=>{
-  const scene=new THREE.Group(),gear=riverGear(scene,()=>0);
+test("the third impact only fells the selected willow and leaves the other banks intact",test=>{
+  // The end of the chopping block is painted, and there is nothing to paint on here.
+  const pen=new Proxy(()=>pen,{get:()=>pen,set:()=>true});
+  globalThis.document={createElement:()=>({getContext:()=>pen})};
+  test.after(()=>{ delete globalThis.document; });
+  const scene=new THREE.Group(),maps={wood:{map:null},bark:{map:null}},gear=riverGear(scene,()=>0,maps);
   const willow=BANKS[0].willow;
   const kit={job:"chop",target:willow,willow,cuts:3,busy:ACTION_MS.chop};
   const visibleTrees=()=>scene.children.filter(c=>c.visible && c.position.x===willow.x &&

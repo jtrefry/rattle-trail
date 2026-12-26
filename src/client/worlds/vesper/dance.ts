@@ -142,12 +142,15 @@ export function dance(stage: Stage) {
       // Wide open in the air, and hard at work near the ground. When it sits, its wings lie down.
       flap.value=(.22+.30*quick*Math.sin(scene.age*3))*(1-sits)*(1-rise(-1.5,-.3,lands)*(lands<0 ? 1 : 0))+rise(-1.5,-.2,lands)*(1-sits)*(.25+.38*quick*Math.sin(scene.age*9))*(1-rise(1.5,4,rises))+sits*(-.16+.04*Math.sin(scene.age*2));
       for (const touch of [.1,1.7]) { const part=(lands-touch)/1.3; if (part>0 && part<1) { dust.visible=true; dust.position.set(X+THREAD.x+lies.x,ground+.06,THREAD.z+lies.y); dust.scale.setScalar(1.2+3*part); (dust.material as THREE.MeshBasicMaterial).opacity=.5*(1-part); } }
-      if (scene.mine && !now.still) {
-        // From the side, so that nobody's back is between them and the kite.
-        const side=Math.atan2(focus.x-X-THREAD.x,focus.z-THREAD.z)+1.05, landed=rise(5,.5,body.position.y-ground);
-        at.copy(body.position); at.y+=.2+.5*landed;
+      if (scene.mine) {
+        // From the side, so that nobody's back is between them and the kite, and from farther off on a narrow screen.
+        const {aspect}=now.camera as THREE.PerspectiveCamera, off=7.4*THREE.MathUtils.clamp(.75/aspect,1,1.6);
+        const side=Math.atan2(focus.x-X-THREAD.x,focus.z-THREAD.z)+(aspect<1 ? .62 : 1.05), landed=rise(5,.5,body.position.y-ground);
+        // With reduced motion the view waits where it is going to land, and does not go up into the sky after it.
+        if (now.still) at.set(X+THREAD.x+lies.x,Math.min(body.position.y,ground+low),THREAD.z+lies.y); else at.copy(body.position);
+        at.y+=.2+.5*landed;
         at.x+=.4*landed*(focus.x-at.x); at.z+=.4*landed*(focus.z-at.z);
-        from.set(X+THREAD.x+7.4*Math.sin(side),0,THREAD.z+7.4*Math.cos(side));
+        from.set(X+THREAD.x+off*Math.sin(side),0,THREAD.z+off*Math.cos(side));
         from.y=height(from.x,from.z)+1.9;
         close(at,from,rise(.4,1.6,scene.age)*scene.ending(2.5));
       }

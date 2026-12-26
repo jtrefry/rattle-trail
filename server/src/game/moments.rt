@@ -115,6 +115,10 @@ impl Does {
     }
 }
 
+/// The scene in which somebody walks up to a thing, kneels, and takes it:
+/// `taking.ts` on the page. In seconds.
+pub const TAKING: f64 = 5.0;
+
 pub const fn step(name: &'static str, from: f64) -> Step {
     Step { name, from, does: Does::Nothing }
 }
@@ -636,10 +640,13 @@ impl Game {
         let watches = !button && self.scenes.iter().any(|scene| own(&scene));
         // The end of a story has them all to itself.
         let ends = !button && self.scenes.iter().any(|scene| own(&scene) && scene.moment.kind == Kind::Ending);
+        // While a piece of a story goes on, no small thing beside it speaks.
+        let told = !button && self.scenes.iter().any(|scene| own(&scene) && scene.moment.kind == Kind::Story);
         // What is on the ground waits for whoever is high above it.
         let within = |moment: &Moment| {
             let reached = !high || moment.when.iter().any(|when| matches!(when, When::High(_)));
-            moment.act.is_empty() != button && reached && !ends && !(watches && moment.scene > 0.0)
+            let waits = ends || (watches && moment.scene > 0.0) || (told && !matches!(moment.kind, Kind::Story | Kind::Ending));
+            moment.act.is_empty() != button && reached && !waits
         };
         let mut own = world.moments.iter().filter(|moment| within(moment)).map(|moment| (moment, self.spot_for(player, world, moment)));
         let ready = own.find(|(moment, spot)| self.ready(player, world, moment, *spot));
@@ -1547,7 +1554,10 @@ mod tests {
                     let torn = after_scene(world, moment, drops);
                     assert!(torn.0 <= whole.0 && torn.1 <= whole.1 && torn.2 <= whole.2 && torn.3 >= whole.3, "{name} {drops:?}: {torn:?} is more than {whole:?}");
                     assert!(torn.4 == whole.4, "{name} {drops:?}: {torn:?} and not {whole:?}");
-                    assert!(dist(torn.5, whole.5) < 3.0, "{name} {drops:?}: {torn:?} is not where {whole:?} is");
+                    // Whoever was on a ledge and has no rope is at its foot again.
+                    let near = |at: Pt| dist(torn.5, at) < 3.0;
+                    let down = of(whole.5).ledge_at(whole.5).map_or(false, |ledge| near(ledge.foot));
+                    assert!(near(whole.5) || down, "{name} {drops:?}: {torn:?} is not where {whole:?} is");
                 }
             }
         }

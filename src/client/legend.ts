@@ -38,7 +38,7 @@ interface Earned {
 
 const count=(value: number)=>Math.floor(value).toLocaleString("en-US");
 
-interface Tools { audio: Audio; book: Book; atlas: ReturnType<typeof setupAtlas>; turns: Turns; first: Pick<FirstWalk, "keeps" | "early">; playing: () => boolean; waits(runs: Legend["waits"]): void; /** They have packed something, or taken it out. */ packed(): void }
+interface Tools { audio: Audio; book: Book; atlas: ReturnType<typeof setupAtlas>; turns: Turns; first: Pick<FirstWalk, "keeps" | "early" | "has">; playing: () => boolean; waits(runs: Legend["waits"]): void; /** They have packed something, or taken it out. */ packed(): void }
 
 export function setupLegend({audio,book,atlas,turns,first,playing,waits,packed}: Tools) {
   // Nothing here is drawn before the first answer.
@@ -260,7 +260,7 @@ export function setupLegend({audio,book,atlas,turns,first,playing,waits,packed}:
       $("satchel").setAttribute("aria-label",mine.satchel.length+" finds carried");
     }
     const full=mine.satchel.length>=mine.room;
-    setText($("satchel-note"),!mine.room ? "All kit · No room for finds" : !mine.satchel.length ? "No finds yet · Look for glints" :
+    setText($("satchel-note"),!mine.room ? "All kit · No room for finds" : !mine.satchel.length ? earned.finds ? "Pack empty · What you found is safe" : "No finds yet · Look for glints" :
       full ? "Pack full · "+mine.bank : mine.bank);
     $("satchel-note").classList.toggle("full",full);
     const lying=[...mine.glints.map(([,x,z])=>({x,z})),...(you.there?.fallen ? [you.there.fallen] : [])];
@@ -281,7 +281,16 @@ export function setupLegend({audio,book,atlas,turns,first,playing,waits,packed}:
 
   // ---- Camp ----
 
+  /** Somebody asked for the whole page before the valley. */
+  let whole=false;
+  $("everything").onclick=()=>{ whole=true; drawCamp(); };
+
   function drawCamp() {
+    // For somebody new it is their hiker, their name, and a way in. The rest comes with what they have met: see `first-walk.ts`.
+    const {met,finds}=data.profile, learning=!met.includes("all") && (met.length>0 || !Object.keys(finds).length);
+    $("outfit").classList.toggle("first",learning && !whole);
+    $("outfit").classList.toggle("ranked",met.includes("rank"));
+    $("everything").hidden=!learning || whole;
     $("camp").hidden=false;
     setText($("camp-rank"),String(data.rank));
     setText($("camp-title"),data.title);
@@ -317,6 +326,9 @@ export function setupLegend({audio,book,atlas,turns,first,playing,waits,packed}:
         make("p","",`None of this is yours for good yet. ${bank}.`)] : [])];
   }
 
+  /** For a glint, and for a snake. */
+  const FIRST_CRAFTS=["eye","boots"];
+  let allCrafts=false;
   const pages={
     /** On the left, what to do. On the right, what others are doing meanwhile, and what is in the book. */
     next() {
@@ -362,7 +374,11 @@ export function setupLegend({audio,book,atlas,turns,first,playing,waits,packed}:
         ...places.flatMap(place=>[...(places.length>1 ? [make("h4","",place)] : []),...asked.filter(task=>task.place===place).map(row)])];
     },
     craft() {
-      const {perks}=data.profile;
+      const {perks}=data.profile, few=data.points>0 && !Object.keys(perks).length && !allCrafts;
+      // The first point is easier to spend on one of two things that everybody has met.
+      if (few) return [make("p","","You have learned something out there. Here are two ways to use it, and both help from your next run."),
+        ...data.goods.perks.filter(perk=>FIRST_CRAFTS.includes(perk.id)).map(perk=>make("section","row","",make("div","","",make("strong","",perk.name),make("span","",perk.text)),button("Learn",()=>act("learn",perk.id)))),
+        button(`See all ${data.goods.perks.length} crafts`,()=>{ allCrafts=true; book.refresh(); })];
       return [make("p","",data.points>0 ? data.points+" craft "+(data.points===1 ? "point" : "points")+" to spend." : "Each rank teaches one craft point."),
         ...data.goods.perks.map(perk=>{
           const level=perks[perk.id] || 0;
@@ -381,7 +397,7 @@ export function setupLegend({audio,book,atlas,turns,first,playing,waits,packed}:
         const free=one.kind==="gear";
         if (one.packed) buttons.push(button("Take out",()=>act("unpack",one.id)));
         // The case comes and goes with its medicines, so there is nothing to choose.
-        if (one.id==="case") return row(one.name,one.text+(one.packed ? "" : " It comes along with the first one."));
+        if (one.id==="case") return row(one.name,(one.packed ? "Packed. " : "")+one.text+(one.packed ? "" : " It comes along with the first one."));
         if (one.have>one.packed) buttons.push(button(one.fits ? "Pack" : "No room",()=>act("pack",one.id),!one.fits));
         else if (ware && !one.have) buttons.push(button(data.rank<ware.rank ? "Rank "+ware.rank : count(ware.price)+" amber",()=>act("buy",ware.id),data.rank<ware.rank || amber<ware.price));
         const kept=(one.packed ? "Packed"+(one.packed>1 ? " ×"+one.packed : "")+". " : "")+(one.have>one.packed && !free ? "At camp: "+(one.have-one.packed)+". " : "");
@@ -435,11 +451,12 @@ export function setupLegend({audio,book,atlas,turns,first,playing,waits,packed}:
   const picture=(name: string)=>()=>drawing(name,108,108);
   book.add("camp",once(()=>[
     {id:"pack",stamp:picture("gear-satchel-plain"),title:"Pack",about:aboutPack(),note:[...notes("pack").values()],words:pages.pack},
-    {id:"versions",stamp:picture("gear-canteen-canteen-enamel"),title:"Nicer versions",about:"Of everything you carry",words:()=>versions(data,act)},
+    ...(first.has("leave") ? [{id:"versions",stamp:picture("gear-canteen-canteen-enamel"),title:"Nicer versions",about:"Of everything you carry",words:()=>versions(data,act)}] : []),
     {id:"requests",stamp:picture("gear-lamp-plain"),title:"Requests",about:asking().filter(task=>task.count<task.need).length+" to answer",words:pages.contracts},
     {id:"crafts",stamp:picture("gear-rope-plain"),title:"Crafts",about:data.points>0 ? data.points+" to spend" : "One for each rank",words:pages.craft},
-    {id:"feats",stamp:picture("gear-canteen-plain"),title:"Feats",about:"What you do again and again",words:pages.feats},
-    {id:"ranks",stamp:picture("gear-coat-plain"),title:"Ranks",about:data.title+", rank "+data.rank,words:pages.legends},
+    // Somebody new reads of these once they have met the rest.
+    ...(first.has("views") ? [{id:"feats",stamp:picture("gear-canteen-plain"),title:"Feats",about:"What you do again and again",words:pages.feats},
+      {id:"ranks",stamp:picture("gear-coat-plain"),title:"Ranks",about:data.title+", rank "+data.rank,words:pages.legends}] : []),
     ...(data.longest?.length ? [{id:"longest",stamp:picture("gear-tank-plain"),title:"Longest time out",about:"On two tanks, and home again",plate:()=>longestRules(data.longest!),words:()=>longestBoards(data.longest!)}] : []),
   ]),()=>({picture:()=>drawing("cover-camp",560,490)}));
   async function open(section?: SectionId,leaf?: string) {
@@ -472,15 +489,14 @@ export function setupLegend({audio,book,atlas,turns,first,playing,waits,packed}:
     landmarks:()=>(data?.goods.landmarks || []).map(mark=>({...mark,known:data.profile.places.includes(mark.id)})),
     /** Fill the end of a run: what it brought, and what is next. */
     async result() {
-      $("spoils").hidden=true;
-      try { await ask(); } catch { return; }
-      if (!playing()) return;
       const cells=[[count(earned.xp),"XP"],[count(earned.amber),"amber"],[count(earned.finds),"finds"]];
       if (earned.ranks) cells.push(["+"+earned.ranks,earned.ranks===1 ? "rank" : "ranks"]);
       $("spoils-list").replaceChildren(...cells.map(([value,name])=>make("div","","",make("strong","",value),make("span","",name))));
       setText($("spoils-best"),earned.best ? "Best find · "+earned.best.name+" ("+RARITY[earned.best.rarity].toLowerCase()+")" : "");
-      setText($("spoils-goal"),"Next: "+data.next);
       $("spoils").hidden=false;
+      setText($("spoils-goal"),"");
+      try { await ask(); } catch { return; }
+      if (playing()) setText($("spoils-goal"),"Next: "+data.next);
     },
   };
 }

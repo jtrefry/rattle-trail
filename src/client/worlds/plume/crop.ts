@@ -4,6 +4,7 @@
 // long enough, and does not move, is taken for something that was planted in
 // the wrong place. `plume.rt` moves them, and this draws who does it.
 import * as THREE from "three";
+import { about } from "../about.ts";
 import { leaves } from "../cover.ts";
 import { rise, speck } from "../painter.ts";
 import type { Now, Stage } from "../painter.ts";
@@ -11,7 +12,6 @@ import { limb, lump, matte, painted, put, swarm, weld } from "../props.ts";
 import { cues, playing } from "../scene.ts";
 import { X } from "./ground.ts";
 import { snowherd } from "./life.ts";
-import { about } from "./moments.ts";
 
 /** The end of the great root, where every furrow begins, and which way this row runs. */
 const END={x:X-350,z:-6}, ROW=.427;

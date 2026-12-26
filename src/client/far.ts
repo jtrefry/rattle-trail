@@ -37,6 +37,7 @@ import { shadowGap } from "./shadow.ts";
 import type { Programs } from "./programs.ts";
 import { lasting } from "./lasting.ts";
 import type { Sight } from "./sights.ts";
+import { WAKES } from "../layout.ts";
 import { makeEvents } from "./events/index.ts";
 import { campTent } from "./worlds/camp.ts";
 import { airWell, grain, lump, matte, put, stoneRing, weld } from "./worlds/props.ts";
@@ -130,6 +131,8 @@ export function createFar(lights: Lights,sound: Sound,still: boolean) {
         shown=here;
         shown?.show();
         if (here && you.there) return PAINTERS[you.there.id]?.gaze;
+        // Whoever wakes in the glade sees the ring, the trail behind it, and what somebody left for them.
+        if (!you.there && Math.hypot(you.x-WAKES.x,you.z-WAKES.z)<6) return [-.16,-.14];
       }
       // Home again, and not beside a ring that could lead back.
       if (!you.there && !you.ring && next) letGo();
@@ -174,12 +177,19 @@ export function createFar(lights: Lights,sound: Sound,still: boolean) {
     sights:(at: Spot,there: There)=>shown?.sights(at,there) ?? [],
     get ground() { return shown?.ground ?? null; },
     get solid() { return shown?.solid ?? []; },
+    /** How far the view can go along `way` before it would be behind a wall, or over the ceiling. */
+    within(from: THREE.Vector3,way: THREE.Vector3) {
+      const room=shown?.room;
+      if (!room) return Infinity;
+      const wide=Math.abs(way.z)>.001 ? (Math.sign(way.z)*room.wide-from.z)/way.z : Infinity;
+      return Math.max(0,Math.min(wide,way.y>.001 ? (room.high-from.y)/way.y : Infinity));
+    },
   };
 }
 
-interface Close { at: THREE.Vector3; from: THREE.Vector3; share: number }
+export interface Close { at: THREE.Vector3; from: THREE.Vector3; share: number }
 /** Take the camera this share of the way to something small. */
-function comeClose(camera: THREE.Camera,{at,from,share}: Close) {
+export function comeClose(camera: THREE.Camera,{at,from,share}: Close) {
   const looks=camera.quaternion.clone();
   camera.position.lerp(from,share);
   camera.lookAt(at);
@@ -522,7 +532,7 @@ function buildWorld(realm: Realm,painter: Painter,lights: Lights,sound: Sound,st
     get ledges() { return rooms.length ? [...realm.ledges,...rooms] : realm.ledges; },
     glance:undefined as Painter["gaze"], stroll:undefined as { x: number; z: number; fast: boolean } | undefined, rolled:0, close:undefined as Close | undefined, names:null as string | null,
     /** What the camera must not go through. */
-    solid,
+    solid,room:painter.room,
     group,
     show() { calmest=Infinity; gust=1; WIND.blows.value.set(...painter.wind ?? CALM); group.visible=true; placedAt=null; phase=NaN; dials.length=0; cover?.again(); },
     hide() {
@@ -565,6 +575,8 @@ function buildWorld(realm: Realm,painter: Painter,lights: Lights,sound: Sound,st
     },
     /** Everything near a point that somebody could look at. */
     sights({x,z}: Spot,there: There): Sight[] {
+      // Whoever is in a room under the ground sees nothing of what stands on it.
+      if (rooms.some(({shelf,wide,open})=>open && Math.hypot(shelf.x-x,shelf.z-z)<wide)) return [];
       const near=(sx: number,sz: number,most: number)=>Math.hypot(sx-x,sz-z)<most, all=cover?.sights(x,z,9) ?? [];
       const add=(what: string,sx: number,sz: number,tall: number,wide: number,most=40,rank=0)=>{ const at=nearest(sx,x); if (near(at,sz,most)) all.push({what,x:at,y:height(at,sz),z:sz,tall,wide,rank}); };
       // A bed with something in it is not left for anybody.
@@ -624,6 +636,7 @@ function buildWorld(realm: Realm,painter: Painter,lights: Lights,sound: Sound,st
       ledges.draw(there,id=>[you,...view.hikers].some(one=>one.climb?.ledge===id && one.climb.throws),dt,now.time);
       cast.length=world.rolled=0;
       world.close=undefined;
+      ledges.take(now,stage);
       live?.(now);
       events(now);
     },

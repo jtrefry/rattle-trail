@@ -541,6 +541,15 @@ impl Site {
         }
     }
 
+    /// What such a moment waits for, for somebody who stands where it is and
+    /// still needs what it gives. It never says what to do.
+    pub fn asks(self, what: &str) -> Option<&'static str> {
+        match self {
+            Site::Vesper => vesper::asks(what),
+            _ => None,
+        }
+    }
+
     /// What the snake on this player's staff does where they are, in words.
     pub fn wants(self, game: &Game, player: &Player) -> Option<&'static str> {
         match self {

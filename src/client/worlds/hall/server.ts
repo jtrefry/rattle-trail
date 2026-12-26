@@ -15,7 +15,7 @@ const METAL={roughness:.42,metalness:.22};
 let front: THREE.MeshStandardMaterial | null=null, top: THREE.MeshStandardMaterial | null=null;
 
 /** Drives, a row of small holes, and a label that somebody wrote by hand. */
-function face() {
+export function face(label="no. 680") {
   return picture(1024,192,pen=>{
     const box=(color: string,x: number,y: number,w: number,h: number)=>{ pen.fillStyle=color; pen.fillRect(x,y,w,h); };
     box("#1b2125",0,0,1024,192);
@@ -29,7 +29,7 @@ function face() {
       box("#8d989e",x+8,136,54,7); box("#8d989e",x+56,136,7,24);
     }
     box("#d9dfe1",26,30,98,44);
-    pen.fillStyle="#22272a"; pen.font="600 26px 'Segoe Print','Comic Sans MS',cursive"; pen.fillText("no. 680",30,62);
+    pen.fillStyle="#22272a"; pen.font="600 26px 'Segoe Print','Comic Sans MS',cursive"; pen.fillText(label,30,62);
     for (let i=0;i<7;i++) box("#0a0d0f",30+13*i,100,7,52);
     // A place where the paint has come off, from hands.
     for (const x of [866,892]) box("#59646a",x,24,14,144);

@@ -638,16 +638,20 @@ impl Game {
         Some(out.finish())
     }
 
-    /// What still lies on the ledges of a world for this player. A moment by a
-    /// ledge's own name is about the thing that somebody left on it.
+    /// What still lies on the ledges of a world for this player, and what
+    /// somebody is taking there now. A moment by a ledge's own name is about
+    /// the thing that somebody left on it. There is one for each hiker.
     pub fn caches_json(&self, player: &Player, world: &World) -> String {
         let left = world.outdoors().ledges.iter().filter_map(|ledge| {
             let name = format!("{}/{}", world.id, ledge.id);
-            let version = found_in(&name).filter(|_| !player.knows(&name))?;
+            let (lies, taken) = (!player.knows(&name), self.scenes.iter().any(|scene| scene.is(world, ledge.id)));
+            let version = found_in(&name).filter(|_| lies || taken)?;
             let mut out = Out::new();
             out.str("ledge", ledge.id);
             out.str("item", version.item);
             out.str("look", version.id);
+            out.bool("lies", lies);
+            out.bool("taken", taken);
             Some(out.finish())
         });
         array(&left.collect::<Vec<String>>())

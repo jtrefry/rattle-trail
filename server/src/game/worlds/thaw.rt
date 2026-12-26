@@ -15,7 +15,7 @@ use crate::game::goods::{find, Place as Where, Set};
 use crate::game::land::{scatter, thing, Scatter, Thing};
 use crate::game::lasting::{sort, Sort, Spots};
 use crate::game::legend::{Pay, DAY_MS};
-use crate::game::moments::{moment, says, step, takes, tells, Again, At, Gives, Kind, Moment, Step, When};
+use crate::game::moments::{moment, says, step, takes, tells, Again, At, Gives, Kind, Moment, Step, When, TAKING};
 use crate::game::outdoors::{CALM, Ledge, Outdoors};
 use crate::game::rides::{in_the_way, roads, Gift, Ride};
 use crate::game::shadow::Sun;
@@ -302,6 +302,7 @@ static MOMENTS: [Moment; 23] = [
         hint: "A little east of the Blue Stair the ice is cracked right through. There are colors at the bottom.",
         range: 2.6,
         shown: "ledge",
+        scene: TAKING,
         ..moment("old-mask", Kind::Trace, at(-236.0, -51.0))
     },
     // The Night Shift.

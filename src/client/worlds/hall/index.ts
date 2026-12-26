@@ -36,6 +36,7 @@ const haze=(lit: number)=>new THREE.Color(WHITE).multiplyScalar(.12+.88*lit);
 export const hall: Painter={
   height:()=>0,
   trail:0xc9cfd1,
+  room:{wide:WALL-.3,high:CEILING-.3},
   light:now=>{
     const lit=lamps(now), gray=haze(lit);
     return {

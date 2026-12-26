@@ -28,6 +28,8 @@ export interface Now extends Stage {
   known(id: string): boolean;
   /** Let one of the four lamps that the mines hang up shine here for this frame. */
   lamp(x: number,y: number,z: number,color: number,strength: number): void;
+  /** Something small happens at `at`. In this frame the view comes this share of the way to `from`, to look at it. */
+  close(at: THREE.Vector3,from: THREE.Vector3,share: number): void;
 }
 
 /** Where something stands. */

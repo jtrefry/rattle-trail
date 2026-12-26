@@ -4,6 +4,7 @@
 // finds its note, a pebble that loses a race. The larger ones each have a file.
 // `plume.rt` says when each step of them begins.
 import * as THREE from "three";
+import { about } from "../about.ts";
 import { balloon } from "../balloon.ts";
 import { leaves } from "../cover.ts";
 import { cupBite } from "../cup.ts";
@@ -62,14 +63,6 @@ function beasts({glance,close,height,phone}: Stage): Part {
       cue(scene,step,()=>{ if (scene.mine) glance(Math.atan2(focus.x-x,focus.z-z),high>1 ? Math.min(.7,Math.atan2(high-2,away)) : -.1); },.05);
     }
   };
-}
-
-/** Whoever this scene is about: this player, or else whoever is nearest to it. */
-export function about({you,view}: Now,scene: { mine: boolean },at: { x: number; z: number },reach: number) {
-  const me={id:you.id,x:you.x,z:you.z,up:you.up ?? 0};
-  if (scene.mine) return me;
-  const all=(view.hikers ?? []).map(({id,x,z,up})=>({id,x,z,up:up ?? 0})), away=(one: typeof me)=>Math.hypot(one.x-at.x,one.z-at.z);
-  return all.filter(one=>away(one)<reach).sort((a,b)=>away(a)-away(b))[0] ?? null;
 }
 
 // ---- One green drop ----

@@ -27,7 +27,7 @@ export interface Marked extends Point {
 const REACH=45, UNDERGROUND=9;
 /** How tall and how wide what stands here for a story is, where it is not just something small. */
 const SIZES: Record<string, [tall: number, wide: number]>={
-  notice:[1.6,1], ring:[2,5], stage:[.6,5], mailbox:[1.3,.5], bush:[1.3,1.3], hive:[1,1.8], "finish-sign":[1.9,1.6], shingle:[.2,2.4], bullfrog:[.3,.5],
+  notice:[1.6,1], ring:[2,5], stage:[.6,5], mailbox:[1.3,.5], bush:[1.3,1.3], hive:[1,1.8], "finish-sign":[1.9,1.6], shingle:[.2,2.4], waking:[.8,1.7], raven:[.35,.9], bullfrog:[.3,.5],
 };
 
 /** The id of a chamber, from its name: "Ore lift" is "ore-lift". */

@@ -101,7 +101,7 @@ export function glassy(own?: { value: number }) {
         }`)
       .replace("#include <premultiplied_alpha_fragment>",`#include <premultiplied_alpha_fragment>
         #ifdef USE_FOG
-          burning*=1.-fogFactor;
+          burning*=(1.-fogFactor)*(1.-veiled(vFogWay));
         #endif
         gl_FragColor.rgb+=.62*burning;`);
   });

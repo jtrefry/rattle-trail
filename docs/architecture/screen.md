@@ -70,23 +70,28 @@ flowchart LR
 
 ## A first walk
 
-Whoever has never found anything, nor been to another world, is new: the server says so in `you.legend.fresh`, once a run. Their screen begins with where to go, how to walk, and the menu. Everything else comes when it first means something, one part at a time, and glows for a moment:
+Whoever has never found anything, nor been to another world, is new. Their screen begins with where to go, how to walk, and the menu. Everything else comes when it first means something, one part at a time, and glows for a moment. That takes about an hour, over as many trips as they like: the profile keeps what they have met (`met` in `legend.rt`), so a second trip, on any screen, shows that and nothing more. The server sends the list in a message `met` as a run begins, the page answers with each part that it shows, and after `all` there is nothing left to wait for. A profile with finds and no such list is an old one, and has met everything.
 
 | What comes | When |
 |---|---|
 | The bites | At the first one |
-| The pack, and then the map and the journal | With the first find |
+| The pack, and then the map | With the first find |
 | How to run and jump | After 14 meters |
 | The way to say something | When somebody is near |
 | Nerve | When it is worth something |
-| Rank, points, requests, the views, the way to become a snake, and the way out | One after another, after something is safe in a cabin |
+| The bag | With the first tool, or in a cabin |
+| The journal, rank and amber, the first request, a craft point, who is playing, points, the views, the way to the gate, a second request, the way to become a snake, the next habitat clue, and the way out | In this order, after something is safe in a cabin, with fifty seconds between two |
 
-`PARTS` in `first-walk.ts` is that table. A new line or button that a stranger cannot use yet gets a row there, with its id and when it is due. Until then it has the attribute `data-later`, and `calm.css` hides it. The same goes for the rest:
+`PARTS` in `first-walk.ts` is that table. A new line or button that a stranger cannot use yet gets a row there, with its id and when it is due, and its id goes into `PARTS` in `newcomer.rt` too: a test compares them. Until then it has the attribute `data-later`, and `calm.css` hides it. The same goes for the rest:
 
-- **Nothing is lost, only its moment changes.** A key works before its button is there. "Show every button", in the menu, brings all of it at once. Ranks, requests, and feats from before the first bank are counted as always, and told in one message after it. Whoever walks for seven minutes without bringing anything home gets everything all the same. What has come stays, also when the page is opened again.
-- **One thing, and then nine quiet seconds.** `turns.tick` and `drawCards` take `quiet`, the time before which nothing new begins. Only what cannot wait does not ask: a story that somebody walked up to, a find, a close call, and a tip about what to do now (`soon`). Such a tip waits only until the card that is up has been read.
-- **The first great event comes after the first bank,** and then after a few minutes more, never right after a bite, and it is a gentle one: Old Thunder waits for their next walk. Somebody beside them may have theirs: a newcomer sees it, and hears of it when they walk up to it.
-- **The journal's pages wait** through the first forty seconds, and after a bite, a bank, and each page.
+- **Nothing is lost, only its moment changes.** A key works before its button is there. "Show every button", in the menu, brings all of it at once. Ranks, requests, and feats from before the first bank are counted as always, and told in one message after it. Later feats are told together, every few minutes. Whoever walks for seven minutes without bringing anything home gets the rest in the same order.
+- **One thing, and then a pause,** on the widest screen too: nine seconds before the first bank, and eighteen after it. `turns.tick` and `drawCards` take `quiet`, the time before which nothing new begins. A new part keeps away from words, and words from a new part. Only what cannot wait does not ask: a story that somebody walked up to, a find, a close call, and a tip about what to do now (`soon`). Of the cards that only pass by, one waits, and the others are dropped, so no queue follows somebody who has just been bitten.
+- **Words come with what they explain.** A glint is named when it is in the picture, with nothing in front of it. The first rattle has its tip at once, and that snake sits still and rattles for fourteen seconds: nobody is bitten before they were told what a rattle is (`is_unwarned` in `newcomer.rt`). The first bite has its tip at once, also in danger.
+- **The first great event comes after the first bank,** and then after seven minutes more (`SETTLE_MS`), never right after a bite. For as long as the screen still grows, Old Thunder does not wake within 110 meters of them, and takes no notice of them if it is about already.
+- **The journal's pages wait** through the first forty seconds, and after a bite, a bank, and each page. The first craft point is spent on one of two crafts, with a button for the other ten. Nobody is asked to bite hikers before they know that one can be a snake (`may_be_asked`).
+- **The page before the valley is as small:** a name, a hiker, and one button. "Change clothes, or play as a snake" opens the rest of it.
+
+After any bite, nothing bites the same hiker again for six seconds, whoever they are.
 
 ## The name of a thing
 

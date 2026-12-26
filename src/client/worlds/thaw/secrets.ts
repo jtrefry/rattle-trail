@@ -10,6 +10,7 @@ import type { Model, Now, Stage } from "../painter.ts";
 import { limb, lump, matte, painted, put, weld } from "../props.ts";
 import { playing } from "../scene.ts";
 import { writing } from "../writing.ts";
+import { taking } from "../taking.ts";
 import { spoken } from "./spoken.ts";
 import { tucks } from "./tucked.ts";
 import { mossy } from "./land.ts";
@@ -331,13 +332,12 @@ function strap({group,height}: Stage) {
   });
   parts.position.set(at.x,floor,at.z);
   group.add(parts);
-  return ({focus,there}: Now)=>{ parts.visible=Math.hypot(focus.x-at.x,focus.z-at.z)<60 && there.caches.some(cache=>cache.ledge==="old-mask"); };
+  return ({focus,there}: Now)=>{ parts.visible=Math.hypot(focus.x-at.x,focus.z-at.z)<60 && there.caches.some(({ledge,lies})=>ledge==="old-mask" && lies); };
 }
 
 // ---- Ten thousand flowers ----
 
 const FIRST={x:86,z:14};
-/** One is picked, and from that place they open, further than one can see. They stay, because by then it is their time anyway. */
 /** One petal or leaf, as a strip that is bent along its length and hollow across it. `at` gives how wide, how far out, and how high. */
 function blade(turn: number,at: (s: number) => [number, number, number],colors: [number, number, number],hollow: number) {
   const LONG=9, WIDE=6, spots: number[]=[], shades: number[]=[], faces: number[]=[], shade=new THREE.Color(), [base,middle,rim]=colors.map(color=>new THREE.Color(color)) as [THREE.Color, THREE.Color, THREE.Color];
@@ -383,13 +383,23 @@ function blossom(one: THREE.Group) {
 /** How much of it can be seen by this player, from 0 to 1. */
 export const firstFlower={up:0};
 
-function flowers({group,height,sound}: Stage) {
-  const one=new THREE.Group(), {head,ring}=blossom(one);
+/** One is picked, and from that place they open, further than one can see. They stay, because by then it is their time anyway. */
+function flowers(stage: Stage) {
+  const {group,height,sound}=stage, one=new THREE.Group(), {head,ring}=blossom(one);
   let notes=0, picked=false;
   one.position.set(X+FIRST.x,height(X+FIRST.x,FIRST.z),FIRST.z);
-  group.add(one);
+  // The one in the hand of whoever picks theirs. A hand is half way up it.
+  const HALF=.35, inHand=new THREE.Group(), stem=head.clone();
+  stem.scale.copy(one.scale);
+  stem.position.y=-HALF;
+  inHand.add(stem);
+  inHand.visible=false;
+  group.add(one,inHand);
+  const pick=taking(stage,inHand,one.position.clone().setY(one.position.y+HALF));
   return (now: Now)=>{
     const scene=playing(now,"first-flower"), grown=season.first.value;
+    // They have a hand on it for as long as they are at it, and then it is theirs.
+    inHand.visible=pick(now,scene,now.you.chance?.id==="first-flower" && Boolean(now.you.chance.done));
     // There is one each. Whoever has picked theirs sees it again next year.
     if (scene?.mine) picked=true; else if (season.snow.value>.95 && grown<.05) picked=false;
     one.visible=grown>.02 && !picked;

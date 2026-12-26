@@ -36,12 +36,18 @@ export function cues() {
 }
 
 /** What can be seen now, and how each scene goes. The far worlds and the valley have the same. */
-export interface Stage { there: Pick<There, "scenes">; realm: Pick<Realm, "scenes"> }
+export interface Stage {
+  there: Pick<There, "scenes">;
+  realm: Pick<Realm, "scenes">;
+  /** Told of each scene that something here has a part in. */
+  playedBy?(scene: There["scenes"][number]): void;
+}
 
 /** The scene called `id`, if it can be seen now. */
-export function playing({there,realm}: Stage,id: string): Play | null {
+export function playing({there,realm,playedBy}: Stage,id: string): Play | null {
   const scene=there.scenes.find(one=>one.id===id);
   if (!scene) return null;
+  playedBy?.(scene);
   const steps=realm.scenes.find(one=>one.id===id)?.steps ?? [], {age,lasts}=scene;
   const since=(step: string)=>{
     const begins=steps.find(([name])=>name===step)?.[1];

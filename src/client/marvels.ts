@@ -32,7 +32,7 @@ interface Person {
 
 /** The parts of the drawn world that the hour of the day changes. */
 interface Stage {
-  sun: THREE.Light;
+  sun: THREE.DirectionalLight;
   ambient: THREE.Light;
   renderer: THREE.WebGLRenderer;
   lamp: THREE.Light;
@@ -121,7 +121,8 @@ function glintModel(rarity: number,find: string) {
     beam=part(group,new THREE.CylinderGeometry(.03+.018*rarity,.09+.03*rarity,1,10,1,true),
       new THREE.MeshBasicMaterial({color,transparent:true,opacity:.1+.05*rarity,depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.DoubleSide,fog:false}));
     beam.scale.y=1.2+rarity*1.6;
-    beam.position.y=beam.scale.y/2;
+    // It stands on what lies there, and does not cover it.
+    beam.position.y=.85+beam.scale.y/2;
   }
   return {group,thing,halo,beam};
 }
@@ -498,6 +499,8 @@ export function createMarvels(scene: THREE.Scene,{sun,ambient,renderer,lamp,grou
     }
   }
 
+  const toSun=new THREE.Vector3(0,1,0);
+  let bright=1;
   function drawCompany(people: Person[],at: (id: string) => Placed | null | undefined,dt: number,frame: number) {
     const seen=new Set<string>();
     for (const person of people) {
@@ -516,7 +519,10 @@ export function createMarvels(scene: THREE.Scene,{sun,ambient,renderer,lamp,grou
       }
       seen.add(person.id);
       one.last={x:spot.x,z:spot.z};
-      if (make) {
+      if (make && one.lives) {
+        const others=[...people.values()].flatMap(other=>{ const there=other.id!==person.id && !other.hidden && at(other.id); return there && Math.hypot(there.x-spot.x,there.z-spot.z)<20 ? [there] : []; });
+        one.lives({owner:{x:spot.x,z:spot.z,heading:spot.heading,low:person.role==="snake"},others,sun:toSun,bright,time:frame,dt,still,ground});
+      } else if (make) {
         // It trots a little behind and to the side, and takes its time.
         const side=one.side, back=person.role==="snake" ? .5 : .25;
         const wantX=spot.x-Math.sin(spot.heading)*back+Math.cos(spot.heading)*side;
@@ -700,6 +706,8 @@ export function createMarvels(scene: THREE.Scene,{sun,ambient,renderer,lamp,grou
   }
 
   return {
+    /** Call this once the far world has set its own sun, for whoever lives in a shadow. */
+    lit() { toSun.subVectors(sun.position,sun.target.position).normalize(); bright=sun.visible ? sun.intensity/3 : 0; },
     /** `at` gives where a player is drawn, and which way they face. */
     update({you,view,at,dt,frame,focus,outside}: {you: You, view: View, at: (id: string) => Placed | null | undefined, dt: number, frame: number, focus: THREE.Vector3, outside: boolean}) {
       world.visible=true;

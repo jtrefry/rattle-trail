@@ -12,7 +12,7 @@ use super::{Air, Area, Creature, Den, Door, Far, Place, Ring, Site, Walls, World
 use crate::game::land::{scatter, thing, Scatter, Thing};
 use crate::game::gardens;
 use crate::game::lasting::Sort;
-use crate::game::moments::{moment, step, tells, At, Gives, Kind, Moment, When};
+use crate::game::moments::{moment, step, tells, At, Gives, Kind, Moment, When, TAKING};
 use crate::game::outdoors::{CALM, Ledge, Outdoors};
 use crate::game::state::{Game, Player};
 use crate::game::util::{dist, pt, Pt};
@@ -140,6 +140,7 @@ static MOMENTS: [Moment; 8] = [
         hint: "North of the trail stands a pale block, like one step of a stair for somebody very large. Glass shines on top.",
         range: 2.6,
         shown: "ledge",
+        scene: TAKING,
         ..moment("long-step", Kind::Trace, at(276.0, -34.4))
     },
     // Pen Pals. The rest of it is on Hither, with the ending.
