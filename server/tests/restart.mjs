@@ -114,7 +114,7 @@ try {
   await run();
   const out=await player("Out"), home=await player("Home"), snake=await player("Snake");
   await Promise.all([out.join(),home.join(),snake.join()]);
-  await Promise.all([out.walk(-114,45),home.walk(-100,41),snake.walk(-113,45)]);
+  await Promise.all([out.walk(-115,45),home.walk(-100,41),snake.walk(-111.5,45)]);
   // One far out, one still in the valley, and one a snake at a camp far away.
   await out.ring("gray");
   await out.walk(3026,3.5);
@@ -210,7 +210,7 @@ try {
   assert.deepEqual([waits.role,waits.where],["hiker","in the gray world"]);
   assert.ok(waits.left>590000 && waits.left<=600000,`${waits.left} ms left`);
   await out.join("snake");
-  assert.deepEqual([out.you.role,out.you.there],["snake",null]);
+  assert.deepEqual([out.you.role,Boolean(out.you.there)],["snake",false]);
   assert.ok(out.notes.some(note=>note.type==="notice" && note.message.startsWith("Your hiker waits in the gray world, for 10 minutes")),JSON.stringify(out.notes));
   const back=()=>{
     const {x,z,air,...kept}=was;

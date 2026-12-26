@@ -14,6 +14,7 @@ import { longestBoards, longestRules } from "./longest.ts";
 import { versions } from "./gear/shelf.ts";
 import type { createAudio } from "./audio.ts";
 import { ApiError, api } from "./api.ts";
+import { patience } from "./patience.ts";
 import type { CampAct, Contract, Found, Legend, Packable, Renowned, Standing, ToPlayer, View, You } from "./api.ts";
 import { $, button, make, setText } from "./dom.ts";
 import type { Book, Leaf, SectionId } from "./book/leaf.ts";
@@ -54,7 +55,7 @@ export function setupLegend({audio,book,atlas,turns,first,playing,waits}: Tools)
   const notes=(page: string)=>new Map(margins.filter(note=>note.page===page).map(({id,text})=>[id,text]));
 
   async function ask(body?: CampAct) {
-    data=body ? await api("POST /legend",body) : await api("GET /legend",undefined,{signal:AbortSignal.timeout(15000)});
+    data=body ? await api("POST /legend",body) : await api("GET /legend",undefined,{signal:patience(15000)});
     if (opening || !book.isOpen) margins=data.margins;
     opening=false;
     waits(data.waits);
@@ -66,6 +67,14 @@ export function setupLegend({audio,book,atlas,turns,first,playing,waits}: Tools)
 
   /** Something new is in the journal. */
   function learn() {
+    // The server can be out of hearing for a while, and the last view is newer than its last answer.
+    const last=run?.legend;
+    if (data && last) {
+      Object.assign(data,{rank:last.rank,title:last.title,into:last.into,cost:last.cost});
+      data.profile.amber=last.amber;
+      drawCamp();
+    }
+    if (!playing()) run=null;
     void again(++asks);
     atlas.ask();
   }

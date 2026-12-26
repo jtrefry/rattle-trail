@@ -11,7 +11,7 @@ import { $, make } from "./dom.ts";
 import { sayCompany } from "./company.ts";
 import { atCounter, setupOutfitter, smallTalk } from "./outfitter.ts";
 import { setupDoors } from "./doors.ts";
-import { clock, drawGauge, sayOut, worry } from "./gauge.ts";
+import { clock, drawGauge, runOn, sayOut, worry } from "./gauge.ts";
 import { ringHears } from "./far.ts";
 import { foundLines } from "./found.ts";
 import { nameLeft } from "./lasting.ts";
@@ -40,6 +40,8 @@ interface Tools {
 
 export function setupFar({send,audio,realm,expect,look,item,say,done}: Tools) {
   let now: You | null=null, seen: View | null=null;
+  /** When the server last said something. */
+  let seenAt=0;
   /** When the snake overhead may be heard again. */
   let shaken=0;
   /** Places this player has stood in since the page opened. */
@@ -179,6 +181,8 @@ export function setupFar({send,audio,realm,expect,look,item,say,done}: Tools) {
     outfit:outfitter.hear,
     /** Follow a new view. */
     watch(you: You,view: View) {
+      // A view can say the same air as the last one: that of the last breath.
+      if (you.there?.gauge?.air!==now?.there?.gauge?.air) seenAt=performance.now();
       now=you; seen=view;
       const chance=you.chance;
       label("chance",chance ? chance.act : undefined);
@@ -203,7 +207,9 @@ export function setupFar({send,audio,realm,expect,look,item,say,done}: Tools) {
     },
     /** Every frame: the gauge, and the sounds that go on. */
     tick(you: You,yaw: number) {
-      const gauge=you.role==="hiker" ? you.there?.gauge : null;
+      // Nobody breathes while the trail cannot be heard, or while there is no picture.
+      const said=you.role==="hiker" ? you.there?.gauge : null, waits=you.held || $("play").classList.contains("unheard");
+      const gauge=said && !waits ? runOn(said,(performance.now()-seenAt)/1000) : said;
       drawGauge(gauge && !you.there!.haven ? gauge : null);
       // Where the air is good, the mask comes off.
       audio.breathe(gauge && !gauge.clear && !you.there!.haven ? worry(gauge) : null);

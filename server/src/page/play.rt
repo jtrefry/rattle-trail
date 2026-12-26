@@ -21,6 +21,11 @@ pub fn play(page: &mut Html) {
                 part.element_text("button", &[("type", "button"), ("id", "dark-reload")], "Load again");
             });
         });
+        // A world takes a while to draw, and there is nothing to see until then.
+        section.element("div", &[("id", "coming"), ("role", "status"), ("hidden", "")], |part| {
+            part.element_text("strong", &[], "The world is on its way.");
+            part.element_text("span", &[("id", "coming-safe")], "");
+        });
         // Bubbles over hikers. The same words are in the log beside them.
         section.element_text("div", &[("id", "speech"), ("aria-hidden", "true")], "");
         readout(section);

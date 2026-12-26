@@ -15,6 +15,7 @@ export interface Ids {
   "passkey-sign-in": HTMLButtonElement;
   "no-passkey": HTMLDivElement;
   "passkey-elsewhere": HTMLButtonElement;
+  "waits": HTMLDivElement;
   "outfit": HTMLElement;
   "back": HTMLButtonElement;
   "open-how": HTMLButtonElement;
@@ -72,6 +73,8 @@ export interface Ids {
   "dark-far": HTMLSpanElement;
   "dark-near": HTMLSpanElement;
   "dark-reload": HTMLButtonElement;
+  "coming": HTMLDivElement;
+  "coming-safe": HTMLSpanElement;
   "speech": HTMLDivElement;
   "stats": HTMLDivElement;
   "stats-toggle": HTMLButtonElement;

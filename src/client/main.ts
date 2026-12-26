@@ -22,6 +22,7 @@ import { createAudio } from "./audio.ts";
 import { isNight } from "./music.ts";
 import { setupMusic, showPlace } from "./music-controls.ts";
 import { setupPanels } from "./panels.ts";
+import { patience } from "./patience.ts";
 import { BANKS, CAST_MS, castPoint, gathering, nearFishing } from "../fishing.ts";
 import { fissureAt } from "../passages.ts";
 import { tools, cabinName, nearHatch } from "../pack.ts";
@@ -140,7 +141,7 @@ let lookedAt = 0;
 let signUntil = 0;
 let frameId = 0;
 /** A dead connection can leave a question without an answer for minutes. So whoever waits for one gives it this many milliseconds. */
-const soon = (ms = 15000) => ({signal:AbortSignal.timeout(ms)});
+const soon = (ms = 15000) => ({signal:patience(ms)});
 /** Say `message` in place of what went wrong. */
 const failing = (message: string) => () => { throw new Error(message); };
 
@@ -822,6 +823,8 @@ let drawn = false;
 /** This page, and which of its connections is the latest. An older one can still reach the server after it, and must not take over. */
 const PAGE=Array.from({length:4},()=>Math.random().toString(36).slice(2)).join("");
 let turn = 0;
+/** Which of them the trail has welcomed. Until then the page still has the last view of the one before, and that may be of another world. */
+let welcomed = 0;
 /** Join the trail, as `snakeId` if this is a snake. */
 function joinAs(snakeId: string) {
   let mine: NonNullable<typeof trail> & {turn: number};
@@ -993,6 +996,7 @@ function hear(data: ToPlayer) {
   if (data.type === "carried") return hearVoice(data);
   if (data.type === "welcome") {
     setClock(data.now);
+    welcomed=turn;
     surveyed.clear();
     legend.begin();
     talk.clear();
@@ -1807,9 +1811,27 @@ function covered(you: You) {
   return size !== "" && drawn;
 }
 
+/** Since when there has been nothing to see of the world they are in. */
+let comingSince = 0;
+/** Not a word about a world that is here in a moment. */
+const SOON = 400;
+/** The trail waits a minute for a page that draws. By now it has said whether it still does. */
+const LATE = 5000;
+/** The world they are in is not here yet. The last picture stays, and the page says what it is waiting for. */
+function onItsWay(you: You) {
+  const now=performance.now(), coming=Boolean(world) && !world!.seen(you);
+  comingSince=coming ? comingSince || now : 0;
+  const late=coming && now-comingSince>SOON;
+  play.classList.toggle("coming",late);
+  $("coming").hidden=!late || line.quiet();
+  if (late) setText($("coming-safe"),!you.held && now-comingSince>LATE ? "It is a large one, and it is late. Your air runs again. If nothing comes, load the page again: you stand where you stood." : "It is a large one. Nothing happens to you until it is here.");
+  if (coming) world!.enter(you);
+  return coming;
+}
+
 /** The next picture comes only when the first one is on the screen. */
 function nowDrawn() {
-  if (drawn || !running || you?.x===undefined || !world?.seen(you)) return;
+  if (drawn || !running || welcomed!==turn || you?.x===undefined || !world?.seen(you)) return;
   drawn = true;
   send({type:"here",drawn});
 }
@@ -1886,7 +1908,7 @@ function frame() {
   // The air runs on behind an open bag, and so do its bar and the breath.
   else if (you && !you.finished && world) far.tick(you,world.yaw());
   if (you?.role) say(you);
-  if (world && you?.role && !covered(you)) drawView(world,you);
+  if (world && you?.role && !onItsWay(you) && !covered(you)) drawView(world,you);
   if (!drawn) requestAnimationFrame(nowDrawn);
   // Another world, and it is not here yet.
   else if (you?.there && world && !world.seen(you)) {

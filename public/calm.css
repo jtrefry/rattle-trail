@@ -45,9 +45,11 @@
 #omen.danger { background:#7c1d12; border-color:#ff7a5a }
 
 /* The graphics card has stopped, and there is no picture to cover. */
-#dark { inset:0; margin:auto; z-index:3; width:min(340px,calc(100vw - 40px)); height:fit-content; padding:1rem 1.3rem 1.1rem; display:grid; gap:.4rem; text-align:center; border:1px solid #fff2d324; border-radius:8px; background:var(--glass) }
-#dark strong { font-size:1.15rem; color:var(--gold) } #dark span { font-size:.92rem; line-height:1.45 } #dark-long { display:grid; gap:.6rem; justify-items:center } #play.far #dark-near,#play:not(.far) #dark-far { display:none }
-@media(max-height:500px) { #dark { top:62px } }
+#dark,#coming { inset:0; margin:auto; z-index:3; width:min(340px,calc(100vw - 40px)); height:fit-content; padding:1rem 1.3rem 1.1rem; display:grid; gap:.4rem; text-align:center; border:1px solid #fff2d324; border-radius:8px; background:var(--glass) }
+:is(#dark,#coming) strong { font-size:1.15rem; color:var(--gold) } :is(#dark,#coming) span { font-size:.92rem; line-height:1.45 } #dark-long { display:grid; gap:.6rem; justify-items:center } #play.far #dark-near,#play:not(.far) #dark-far { display:none }
+@media(max-height:500px) { #dark,#coming { top:62px } }
+/* The last picture stays until there is one of the new world. */
+#play.coming { background:#12211d } #play.coming #trail { opacity:.3 }
 /* A browser draws a small broken picture in a canvas that has lost its card. */
 #play:has(#dark:not([hidden])) #trail { visibility:hidden }
 
@@ -105,6 +107,8 @@
 
 /* While somebody has to see what is in front of them. What people say is in the cards. */
 #play.careful #speech { visibility:hidden }
+/* That nobody is there is what a snake has to see. */
+#play.careful #speech .gone { visibility:visible }
 
 /* On a far world: the place, the bites, and the pack. The journal has the rest,
    and the menu has the other form, who is playing, and the way out. */

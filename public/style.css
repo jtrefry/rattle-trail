@@ -464,6 +464,8 @@ dialog>.close~h2,dialog>.close~small,dialog>.close~.folio { padding-right:44px }
 /* A name over somebody farther off. A bar and the words say who needs help, so nobody needs the color. */
 #speech .tag { padding:.12rem .5rem; border:0; border-radius:8px; background:#10151ab8; font-size:.78rem; font-weight:600 }
 #speech .tag.ill { border-left:3px solid #ffb38a }
+/* Whose connection is gone: they stand there, and nobody looks out. */
+#speech .gone { border-style:dotted; border-color:#fff2d3aa; color:#fff2d3cc; font-weight:500; font-style:italic }
 #speech .carried { border-style:dashed; border-color:#a8d4ff99; color:#d6e9ff; font-style:italic }
 #talk { right:0; bottom:calc(clamp(10px,2vw,24px) + 58px); z-index:4; margin:0 clamp(10px,2vw,24px); display:grid; justify-items:end; gap:8px }
 #moves { display:none }

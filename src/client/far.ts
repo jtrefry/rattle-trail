@@ -30,6 +30,7 @@ import { makePrints } from "./worlds/prints.ts";
 import { followed, makeWalk, treadOf, wornBy } from "./worlds/tread.ts";
 import { herd, makeSight } from "./worlds/herd.ts";
 import type { Herd } from "./worlds/herd.ts";
+import { patience } from "./patience.ts";
 import { shadowGap } from "./shadow.ts";
 import { lasting } from "./lasting.ts";
 import type { Sight } from "./sights.ts";
@@ -62,7 +63,7 @@ interface Lights {
   renderer: THREE.WebGLRenderer;
 }
 
-/** After this many milliseconds nobody will answer, so ask again. */
+/** After this many milliseconds nobody will answer, so ask again. On a slow line the answer takes longer, so each try gets twice the time of the last. */
 const LOST=8000;
 /** A world stands without a picture that takes longer than this. It is gray where that belongs, until it comes. */
 const LATE=20000;
@@ -74,6 +75,8 @@ export function createFar(lights: Lights,sound: Sound,still: boolean) {
   let next: { id: string; world: ReturnType<typeof buildWorld> | null } | null=null;
   let shown: ReturnType<typeof buildWorld> | null=null;
 
+  let tries=0;
+
   /** Ask for a world, before anybody is there. */
   function fetchWorld(id: string) {
     const painter=PAINTERS[id];
@@ -83,11 +86,14 @@ export function createFar(lights: Lights,sound: Sound,still: boolean) {
     const coming: NonNullable<typeof next>={id,world:null};
     next=coming;
     // A question that got lost, as when the server stops, is never answered.
-    Promise.all([api("GET /worlds/{id}",undefined,{path:{id},signal:AbortSignal.timeout(LOST)}),gather(pictures(painter),LATE)]).then(([realm])=>{
-      if (next===coming) coming.world=buildWorld(realm,painter,lights,sound,still);
+    Promise.all([api("GET /worlds/{id}",undefined,{path:{id},signal:patience(LOST*2**Math.min(tries,4))}),gather(pictures(painter),LATE)]).then(([realm])=>{
+      if (next!==coming) return;
+      tries=0;
+      coming.world=buildWorld(realm,painter,lights,sound,still);
     }).catch(error=>{
       // Ask again: without its world a player would walk in the dark.
       console.error(error);
+      tries++;
       setTimeout(()=>{ if (next===coming) next=null; },2000);
     });
   }

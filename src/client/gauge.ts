@@ -34,6 +34,15 @@ export function advice({air,home,to,clear,ice}: Gauge): string {
 
 export const clock=(seconds: number)=>Math.floor(seconds/60)+":"+String(Math.floor(seconds%60)).padStart(2,"0");
 
+/** The server says how much air there is every five seconds to somebody who stands still. */
+const UNHEARD=6;
+/** The gauge so many seconds after the server said it. It never takes off more than the server will. */
+export function runOn(gauge: Gauge,seconds: number): Gauge {
+  if (gauge.clear || gauge.waits==="clear" || !gauge.home) return gauge;
+  const rate=gauge.harsh && !gauge.relief ? 2 : 1;
+  return {...gauge,air:Math.max(0,gauge.air-rate*Math.min(UNHEARD,seconds))};
+}
+
 const WAITS: Record<string, string>={clear:" · Waits in clear air",still:" · Waits until you get somewhere, and your air does not",helped:" · Not for the board, on more than two tanks"};
 /** The watch for the longest time out. In the panel it is there only while it goes on, and in the journal it says `why` it does not. Nothing at home. */
 export const sayOut=({out,waits}: Gauge,why=false)=>out==null || (!why && (waits==="clear" || waits==="still")) ? "" : clock(out)+(why && waits ? WAITS[waits] ?? "" : "");

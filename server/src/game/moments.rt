@@ -274,6 +274,12 @@ pub const fn moment(id: &'static str, kind: Kind, at: Pt) -> Moment {
 }
 
 /// Something that everybody in a world can see for a while.
+pub struct Gone {
+    account: String,
+    /// They had what it gives before they went, and get it no second time.
+    told: bool,
+}
+
 pub struct Scene {
     pub world: &'static World,
     pub moment: &'static Moment,
@@ -281,8 +287,8 @@ pub struct Scene {
     pub start: f64,
     /// Whose scene it is: whoever began it, and everybody who could have.
     pub whose: Vec<Key>,
-    /// Whoever dropped out of it, by their account. They may still come back.
-    pub gone: Vec<String>,
+    /// Whoever dropped out of it. They may still come back.
+    pub gone: Vec<Gone>,
     /// The name of whoever began it.
     pub by: String,
     /// How many of its steps have begun.
@@ -292,6 +298,11 @@ pub struct Scene {
 }
 
 impl Scene {
+    /// Whether it has said what it says, and given what it gives.
+    fn told(&self) -> bool {
+        self.moment.steps.iter().take(self.begun).any(|step| step.does.tells())
+    }
+
     pub fn until(&self) -> f64 {
         self.start + self.moment.scene * 1000.0
     }
@@ -653,7 +664,7 @@ impl Game {
         // It is happening already. Whoever comes in time is told with the
         // others, and whoever comes late is told now: they can see it too.
         if let Some(scene) = self.scenes.iter_mut().find(|scene| waits && scene.world.id == world.id && scene.moment.id == moment.id) {
-            let told = scene.moment.steps.iter().take(scene.begun).any(|step| step.does.tells());
+            let told = scene.told();
             if !told && !scene.whose.contains(&key) {
                 scene.whose.push(key);
                 self.breathe_easy(moment, key);
@@ -832,7 +843,8 @@ impl Game {
         let Some(account) = self.player(key).map(|player| player.account.clone()) else { return };
         for scene in self.scenes.iter_mut().filter(|scene| scene.whose.contains(&key)) {
             scene.whose.retain(|other| *other != key);
-            scene.gone.push(account.clone());
+            let told = scene.told();
+            scene.gone.push(Gone { account: account.clone(), told });
         }
     }
 
@@ -841,10 +853,11 @@ impl Game {
     pub fn back_to_scenes(&mut self, key: Key) {
         let Some((account, at)) = self.player(key).map(|player| (player.account.clone(), player.b.at)) else { return };
         let mut missed = Vec::new();
-        for scene in self.scenes.iter_mut().filter(|scene| scene.world.id == of(at).id && scene.gone.contains(&account)) {
-            scene.gone.retain(|other| *other != account);
+        for scene in self.scenes.iter_mut().filter(|scene| scene.world.id == of(at).id) {
+            let Some(had) = scene.gone.iter().find(|gone| gone.account == account).map(|gone| gone.told) else { continue };
+            scene.gone.retain(|gone| gone.account != account);
             scene.whose.push(key);
-            if scene.moment.steps.iter().take(scene.begun).any(|step| step.does.tells()) {
+            if scene.told() && !had {
                 missed.push((scene.world, scene.moment, scene.at));
             }
         }
@@ -863,7 +876,7 @@ impl Game {
         let ended = |scene: &&Scene| now >= scene.until() && scene.moment.kind == Kind::Ending;
         let mut owed: Vec<Owed> = Vec::new();
         for scene in self.scenes.iter().filter(ended) {
-            owed.extend(scene.gone.iter().map(|account| Owed { account: account.clone(), world: scene.world, moment: scene.moment, at: scene.at }));
+            owed.extend(scene.gone.iter().filter(|gone| !gone.told).map(|gone| Owed { account: gone.account.clone(), world: scene.world, moment: scene.moment, at: scene.at }));
         }
         for one in owed {
             // They may be somewhere else by now.
@@ -1394,6 +1407,57 @@ mod tests {
     }
 
     /// Somebody with one breath left still sees all of an ending.
+    /// What a scene has brought the first player by its end, and where it left
+    /// them. They lose the connection at these shares of it.
+    fn after_scene(world: &'static World, moment: &'static Moment, drops: &[f64]) -> (f64, f64, usize, u32, bool, Pt) {
+        let mut game = somebody(world, moment);
+        let spot = haunts(&mut game, world, moment)[0];
+        let now = game.now;
+        let player = game.player_mut(1).unwrap();
+        (player.b.at, player.first_active_at, player.safe_until) = (spot, Some(now), 0.0);
+        let role = if player.hiker() { "hiker" } else { "snake" };
+        // What they had before is theirs on the next connection too.
+        let run = &player.run;
+        let (known, steeped, stores, tonics) = (run.known.clone(), run.steeped.clone(), run.stores.clone(), run.tonics.clone());
+        let mut profile = game.profile("a1");
+        (profile.known, profile.steeped, profile.stores, profile.tonics) = (known, steeped, stores, tonics);
+        game.keep_profile("a1", &profile);
+        game.happen(1, world, moment, spot);
+        // Some things are met below, by whoever came down first.
+        game.player_mut(1).unwrap().b.lift = Lift::Ground;
+        let ticks = (moment.scene * 2.0) as u32 + 4;
+        let mut key = 1;
+        for tick in 0..ticks {
+            if drops.iter().any(|share| (share * f64::from(ticks)) as u32 == tick) {
+                game.leave(key);
+                game.now += 700.0;
+                key += 100;
+                game.join(key, "a1", &json::from_str(&format!("{{\"role\":\"{role}\",\"start\":1}}")).unwrap(), Known::default());
+            }
+            game.now += 500.0;
+            game.play_scenes();
+        }
+        let profile = game.profile("a1");
+        let player = game.player(key).unwrap();
+        (profile.xp, profile.amber, player.run.satchel.len(), player.foot.bites, profile.known.contains(&moment.name_in(world)), player.b.at)
+    }
+
+    #[test]
+    fn a_scene_gives_the_same_through_a_lost_connection() {
+        for world in WORLDS {
+            for moment in world.every().filter(|moment| moment.scene > 0.0 && !matches!(moment.at, At::Any(model) if !world.has(model))) {
+                let name = moment.name_in(world);
+                let whole = after_scene(world, moment, &[]);
+                for drops in [&[0.2][..], &[0.5], &[0.9], &[0.1, 0.4, 0.7, 0.95]] {
+                    let torn = after_scene(world, moment, drops);
+                    assert!(torn.0 <= whole.0 && torn.1 <= whole.1 && torn.2 <= whole.2 && torn.3 >= whole.3, "{name} {drops:?}: {torn:?} is more than {whole:?}");
+                    assert!(torn.4 == whole.4, "{name} {drops:?}: {torn:?} and not {whole:?}");
+                    assert!(dist(torn.5, whole.5) < 3.0, "{name} {drops:?}: {torn:?} is not where {whole:?} is");
+                }
+            }
+        }
+    }
+
     #[test]
     fn an_ending_begins_with_full_tanks() {
         for world in WORLDS.into_iter().filter(|world| world.far.is_some()) {

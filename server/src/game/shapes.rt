@@ -803,6 +803,8 @@ struct You {
     recoverUntil: Option<f64>,
     uncoilUntil: Option<f64>,
     safeUntil: Option<f64>,
+    /// Their page has no picture yet, and so nothing happens to them.
+    held: Option<bool>,
     spawnUntil: f64,
     cooldownMs: f64,
     stamina: Option<Stamina>,

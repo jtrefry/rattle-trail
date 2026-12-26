@@ -553,7 +553,8 @@ A phone goes from one network to another, and the server hears nothing of it for
 | A tank left and taken back | No more air than there was |
 | A medicine and a reload | One is used up for one bite, or none for none |
 | A creature that carries them | They breathe on the way, and it goes on without whoever is silent |
-| A scene that carries them | It goes on once, and only while they are there |
+| A scene that carries them, or gives something | It goes on once, and only while they are there. What it gives comes once, however often they drop out of it (`moments.rt`) |
+| A great event | What they caught is theirs on the next connection, and it is won once (`wonders.rt`) |
 
 `server/tests/restart.mjs` tries it with real sockets. To see it, put a small proxy between the page and a practice server, and let it drop everything without closing anything.
 

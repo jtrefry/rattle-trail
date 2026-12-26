@@ -25,6 +25,8 @@ flowchart LR
 | `server/src/game/tips.rt` | Every tip, when it matters, and who has read it |
 | `src/client/shadow.ts` | How close a shadow comes to whoever throws it, for a high sun and a low one, and the soft dark under a snake, so that it lies on the ground in the shade as well |
 | `src/client/unheard.ts` | When the trail cannot be heard, and the way back to it |
+| `src/client/waiting.ts` | The note at camp about a run that waits, and for how long |
+| `src/client/patience.ts` | How long the page waits for an answer. Only the time in which it is awake counts |
 | `src/client/sights.ts` | What somebody looks at: under the mouse, under a finger, or in front of them |
 | `server/src/game/looks.rt` | Its name, and one line about it |
 | `src/client/told.ts` | The words of a story, one part after another |
@@ -50,6 +52,9 @@ flowchart LR
 - **Nothing covers the end of a story.** The server says which scene is one (`ending`). For whoever is part of it, or within 40 meters, or on the world under it, the cards, the tips, and the event wait until it is over, and the gauge is there only when it matters.
 - **What somebody began goes first.** While a scene of their own goes on, for 40 seconds at most, news of anything else waits (`watches` in `src/client/calm.ts`).
 - **A dead connection says so.** After three seconds the page says that the trail cannot be heard, above everything but the panel. The picture goes dark, as it only shows what was last heard, and all other messages wait. It also says what is safe. Over an open book, map, or bag it goes on top (`raiseUnheard` in `src/client/main.ts`).
+- **A world on its way says so.** Until there is a picture of the world that a player is in, the last picture stays, dark, and a card says that nothing happens to them meanwhile (`onItsWay` in `src/client/main.ts`). The server holds everything for a minute (`held`). If a world takes longer, the card says that the air runs again. Each try to load a world gets twice the time of the last, so it comes over a slow line as well.
+- **A run that waits is on the camp page,** before and after signing in: who, where, with how many finds, and for how many more minutes. The button then says **Go on where you were**.
+- **Nobody strikes at an empty seat unwarned.** A hiker whose connection is gone has **Not here just now** over their head, and a snake sees it also while everything else is quiet.
 - **Messages wait.** What was cut off comes back and goes on where it was, unless it was nearly read. News of an event that is over is dropped.
 - **What is about one world stays there.** The server says in which world something was gained, told, or begun. Give a message or a card its `world`, and it goes when the player leaves there, also from the middle of the screen. What is true anywhere, such as a rank or a find, has none.
 - **When there is no picture, that is said in the middle,** as there is nothing to cover. See [when the graphics card starts again](worlds.md#when-the-graphics-card-starts-again).
