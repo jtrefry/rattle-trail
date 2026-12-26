@@ -19,6 +19,7 @@ import { hourOf } from "./sky.ts";
 import { chart, globe, starMap } from "./stars.ts";
 import type { StarMap } from "./stars.ts";
 import { soFar, storyLeaves } from "./stories.ts";
+import { soon } from "../patience.ts";
 import { names, plural } from "./words.ts";
 
 interface Tools extends Shown {
@@ -34,7 +35,7 @@ export function setupAtlas(tools: Tools) {
   const maps=new Map<string, {from: string, map: StarMap, told: {id: string, hear(id: string): void}}>();
 
   /** Ask again what this player knows. One answer does for everybody who asks at once. */
-  const ask=()=>asking??=api("GET /book").then(answer=>{
+  const ask=()=>asking??=api("GET /book",undefined,soon()).then(answer=>{
     fetched=performance.now()-answer.now;
     known=answer;
     book.refresh();

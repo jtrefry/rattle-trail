@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 import assert from "node:assert/strict";
+import { readFileSync, readdirSync } from "node:fs";
 import test from "node:test";
 import { patience } from "../src/client/patience.ts";
 
@@ -21,4 +22,16 @@ test("the time in which the page stands still does not count",async()=>{
   while (Date.now()<until);
   await sleep(50);
   assert.equal(signal.aborted,false);
+});
+
+test("every question to the server has a limit",()=>{
+  // A browser sends six at a time. Six that wait on a dead line would keep the page from ever finding the trail again.
+  const files=readdirSync("src/client",{recursive:true}).filter(file=>file.endsWith(".ts") && file!=="api.ts"), without=[];
+  let all=0;
+  for (const file of files) for (const {0:call,index} of readFileSync("src/client/"+file,"utf8").matchAll(/(\bapi|await fetch)\([^;]*/g)) {
+    all++;
+    if (!/\b(soon|patience)\(/.test(call)) without.push(`${file} at ${index}: ${call.slice(0,60)}`);
+  }
+  assert.ok(all>15,"looked for them in the wrong place");
+  assert.deepEqual(without,[]);
 });

@@ -4,6 +4,7 @@ import { distinction } from "../reputation.ts";
 import { api } from "./api.ts";
 import type { Life, Offer, SwapAct } from "./api.ts";
 import { $ } from "./dom.ts";
+import { soon } from "./patience.ts";
 
 interface SwapOptions {
   /** The id of the chosen snake. */
@@ -135,7 +136,7 @@ export function setupSwaps({selection,record,refresh}: SwapOptions) {
     busy=true;
     message.textContent="";
     try {
-      const result=await api("POST /practice-swap",data);
+      const result=await api("POST /practice-swap",data,soon());
       if (result.offer?.error) throw Error(result.offer.error);
       if (data.action==="status" || result.complete) {
         const before=selection();

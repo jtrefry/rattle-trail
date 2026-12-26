@@ -7,6 +7,7 @@ import { api } from "./api.ts";
 import type { ToPlayer, ToTrail, View, You } from "./api.ts";
 import type { Turns } from "./calm.ts";
 import { $ } from "./dom.ts";
+import { soon } from "./patience.ts";
 import { helps, holds, timely } from "./tips.ts";
 
 /** Where a browser kept the tips it had shown, before the server did. */
@@ -48,7 +49,7 @@ export function setupGuide(turns: Turns,send: (message: ToTrail) => void,seen: (
   $("tips-again").onclick=async()=>{
     $("tips-again").disabled=true;
     try {
-      await api("POST /legend",{act:"tips",id:""});
+      await api("POST /legend",{act:"tips",id:""},soon());
       old=[];
       $("tips-again").textContent="Tips are back on";
     } catch {

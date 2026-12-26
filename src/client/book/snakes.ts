@@ -18,6 +18,7 @@ import { KINDS } from "./kinds.ts";
 import type { Kind } from "./kinds.ts";
 import type { Book, Leaf } from "./leaf.ts";
 import { createPlate } from "./plate.ts";
+import { soon } from "../patience.ts";
 
 interface Known {
   /** The player's own snakes. */
@@ -92,7 +93,7 @@ export function addSnakes(book: Book,{owned,data,worlds,notes,patterns}: Known) 
     if (was && performance.now()-was.at<15000) return;
     stories.set(id,{page:was?.page ?? null,at:performance.now(),trouble:""});
     try {
-      stories.get(id)!.page=await api("GET /snakes/{id}",undefined,{path:{id}});
+      stories.get(id)!.page=await api("GET /snakes/{id}",undefined,{path:{id},...soon()});
     } catch (error) {
       stories.get(id)!.trouble=(error as Error).message;
     }

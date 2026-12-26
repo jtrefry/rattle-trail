@@ -44,6 +44,8 @@ export function setupFar({send,audio,realm,expect,look,item,say,done}: Tools) {
   let now: You | null=null, seen: View | null=null;
   /** When the server last said something. */
   let seenAt=0;
+  /** For how many seconds the gauge has counted on by itself since then. */
+  let counted=0;
   /** When the snake overhead may be heard again. */
   let shaken=0;
   /** Places this player has stood in since the page opened. */
@@ -214,7 +216,9 @@ export function setupFar({send,audio,realm,expect,look,item,say,done}: Tools) {
     tick(you: You,yaw: number) {
       // Nobody breathes while the trail cannot be heard, or while there is no picture.
       const said=you.role==="hiker" ? you.there?.gauge : null, waits=you.held || $("play").classList.contains("unheard");
-      const gauge=said && !waits ? runOn(said,(performance.now()-seenAt)/1000) : said;
+      // The count stands still meanwhile, and does not go back up to the last word of the server.
+      if (waits) seenAt=performance.now()-counted*1000; else counted=(performance.now()-seenAt)/1000;
+      const gauge=said ? runOn(said,counted) : said;
       drawGauge(gauge && !you.there!.haven ? gauge : null,you.there ? over(you.there.marks) : undefined);
       // Where the air is good, the mask comes off.
       audio.breathe(gauge && !gauge.clear && !you.there!.haven ? worry(gauge) : null);

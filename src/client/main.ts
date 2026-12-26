@@ -22,7 +22,7 @@ import { createAudio } from "./audio.ts";
 import { isNight } from "./music.ts";
 import { setupMusic, showPlace } from "./music-controls.ts";
 import { setupPanels } from "./panels.ts";
-import { patience } from "./patience.ts";
+import { soon } from "./patience.ts";
 import { BANKS, CAST_MS, castPoint, gathering, nearFishing } from "../fishing.ts";
 import { fissureAt } from "../passages.ts";
 import { tools, cabinName, nearHatch } from "../pack.ts";
@@ -142,12 +142,10 @@ let lookedAt = 0;
 /** Until when a sign of a snake stays in the line at the bottom. */
 let signUntil = 0;
 let frameId = 0;
-/** A dead connection can leave a question without an answer for minutes. So whoever waits for one gives it this many milliseconds. */
-const soon = (ms = 15000) => ({signal:patience(ms)});
 /** Say `message` in place of what went wrong. */
 const failing = (message: string) => () => { throw new Error(message); };
 
-api("GET /config").then(async settings => {
+api("GET /config",undefined,soon()).then(async settings => {
   practice = settings.practice;
   // Without an account there is nothing to ask for.
   let known = played();
@@ -162,7 +160,7 @@ api("GET /config").then(async settings => {
   else {
     $("account-button").hidden = false;
     $("passkey-sign-in").hidden = !passkeysWork();
-    const {signedIn} = await api("GET /session");
+    const {signedIn} = await api("GET /session",undefined,soon());
     known = signedIn;
     if (signedIn) {
       const {username,passkeys} = await account.load();
@@ -216,9 +214,9 @@ const account = setupAccount({
   switched() { $("signin").requestSubmit(); },
   left() { location.reload(); },
   async snakes() {
-    const {signedIn} = await api("GET /session");
+    const {signedIn} = await api("GET /session",undefined,soon());
     if (!signedIn || (await account.load()).passkeys.length) return false;
-    const {collection} = await api("GET /account").catch(failing("Your snakes could not be checked. Try again."));
+    const {collection} = await api("GET /account",undefined,soon()).catch(failing("Your snakes could not be checked. Try again."));
     return collection.length>0;
   },
 });
@@ -254,7 +252,7 @@ $("signin").onsubmit = async event => {
   try {
     await openSession();
     if (!practice) await account.load();
-    writeLookForm(normalizeLook(await api("GET /look").catch(failing("Your saved hiker is unavailable. Try again."))));
+    writeLookForm(normalizeLook(await api("GET /look",undefined,soon()).catch(failing("Your saved hiker is unavailable. Try again."))));
     const last=lastForm();
     await loadCollection(last.snake);
     legend.refresh();
@@ -610,8 +608,8 @@ $("camp-ranks").onclick=$("menu-ranks").onclick=async ()=>{
   drawStandings();
   $("ranks").showModal();
   try {
-    if (practice) rankings=(await api("GET /account")).rankings;
-    else leaders=await api("GET /leaders");
+    if (practice) rankings=(await api("GET /account",undefined,soon())).rankings;
+    else leaders=await api("GET /leaders",undefined,soon());
     drawStandings();
   } catch {
     $("rank-scope").textContent="Scores unavailable. Reopen to retry.";
@@ -619,7 +617,7 @@ $("camp-ranks").onclick=$("menu-ranks").onclick=async ()=>{
 };
 
 /** Asking with the offer keeps it: the server holds what it quoted to this player. */
-const accountWithOffer = () => api("GET /account",undefined,{headers:{"X-Role-Offer":"yes"}});
+const accountWithOffer = () => api("GET /account",undefined,{...soon(),headers:{"X-Role-Offer":"yes"}});
 
 async function loadCollection(preferred="") {
   const account = await accountWithOffer().catch(failing("Your snakes could not be loaded. Try again."));
@@ -802,7 +800,7 @@ document.addEventListener("visibilitychange", () => {
 
 /** The server knows this browser by a signed cookie, and makes a new account without one. */
 async function openSession() {
-  await api("POST /session").catch(failing("The trail could not sign you in. Try again."));
+  await api("POST /session",undefined,soon()).catch(failing("The trail could not sign you in. Try again."));
 }
 
 /** When the player last pressed the button here, by the clock of this device, which goes on while it sleeps. */

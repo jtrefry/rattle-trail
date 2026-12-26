@@ -4,6 +4,7 @@
 import { api } from "./api.ts";
 import type { Account } from "./api.ts";
 import { $ } from "./dom.ts";
+import { soon } from "./patience.ts";
 
 type Assertion = PublicKeyCredential & { response: AuthenticatorAssertionResponse };
 type Created = PublicKeyCredential & { response: AuthenticatorAttestationResponse };
@@ -49,16 +50,16 @@ const looksHereOnly=async()=>{
  * fails at once when this device has none, where the browser allows that.
  */
 async function use(kind: "sign-in" | "confirm",hereOnly=false) {
-  const asked=await api("POST /passkeys/challenge",{for:kind});
+  const asked=await api("POST /passkeys/challenge",{for:kind},soon());
   const {id,response}=await ask<Assertion>(()=>navigator.credentials.get({publicKey:{
     challenge:bytes(asked.challenge),rpId:asked.site,userVerification:"required",allowCredentials:known(asked.passkeys || []),
   },...(hereOnly && {uiMode:"immediate"})}) as Promise<Assertion>);
   return api(`POST /passkeys/${kind}`,{id,clientData:text(response.clientDataJSON),
-    authenticatorData:text(response.authenticatorData),signature:text(response.signature)});
+    authenticatorData:text(response.authenticatorData),signature:text(response.signature)},soon());
 }
 
 async function create(pass: string | undefined) {
-  const asked=await api("POST /passkeys/challenge",{for:"create"});
+  const asked=await api("POST /passkeys/challenge",{for:"create"},soon());
   const {response}=await ask<Created>(()=>navigator.credentials.create({publicKey:{
     challenge:bytes(asked.challenge),
     rp:{id:asked.site,name:"Rattle Trail"},
@@ -68,7 +69,7 @@ async function create(pass: string | undefined) {
     excludeCredentials:known(asked.passkeys!),
     attestation:"none",
   }}) as Promise<Created>);
-  return api("POST /passkeys",{clientData:text(response.clientDataJSON),authenticatorData:text(response.getAuthenticatorData()),pass});
+  return api("POST /passkeys",{clientData:text(response.clientDataJSON),authenticatorData:text(response.getAuthenticatorData()),pass},soon());
 }
 
 /**
@@ -105,7 +106,7 @@ export function setupAccount({changed,switched,left,snakes}: AccountEvents) {
         await confirmed();
         const spent=pass;
         pass="";
-        show(await api("POST /passkeys/remove",{id:passkey.id,pass:spent}));
+        show(await api("POST /passkeys/remove",{id:passkey.id,pass:spent},soon()));
         say("Passkey removed. Other devices are signed out.");
       });
       row.append(name,remove);
@@ -144,18 +145,18 @@ export function setupAccount({changed,switched,left,snakes}: AccountEvents) {
   $("rename").onsubmit=event=>{
     event.preventDefault();
     run(async()=>{
-      show(await api("PUT /me/username",{username:$("username").value.trim()}));
+      show(await api("PUT /me/username",{username:$("username").value.trim()},soon()));
       say("You are now "+account.username+".");
     });
   };
   for (const [id,everywhere] of [["sign-out",false],["sign-out-everywhere",true]] as const) $(id).onclick=()=>run(async()=>{
-    await api("POST /sign-out",{everywhere});
+    await api("POST /sign-out",{everywhere},soon());
     pass="";
     $("account").close();
     left();
   });
   return {
-    async load() { show(await api("GET /me")); return account; },
+    async load() { show(await api("GET /me",undefined,soon())); return account; },
     /** Make the first passkey, which a player needs to enter the trail. */
     async first() {
       if (!passkeysWork()) throw new Error("This browser cannot make a passkey, and the trail needs one. Open this page in Chrome, Safari or Edge.");
