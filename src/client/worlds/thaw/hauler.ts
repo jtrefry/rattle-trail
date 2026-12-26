@@ -13,6 +13,7 @@
 import * as THREE from "three";
 import { noise, rise, speck, underfoot } from "../painter.ts";
 import type { Creature, Now, Stage } from "../painter.ts";
+import { oneBody } from "../one-body.ts";
 import type { Mark } from "../prints.ts";
 import { limb, lump, matte, put } from "../props.ts";
 import { playing } from "../scene.ts";
@@ -258,7 +259,7 @@ export function hauler(): Creature {
   body.add(head);
   object.add(body);
 
-  const tread=makeTread(object,GAIT), legs=GAIT.feet.map(([x,z])=>{
+  const tread=makeTread(object,GAIT), stand=new THREE.Group(), legs=GAIT.feet.map(([x,z])=>{
     const leg=new THREE.Group(), front=z>0;
     put(leg,new THREE.CylinderGeometry(front ? .27 : .3,.215,1.36,12,3),dark,0,-.7,0);
     // On a phone the skirt hides the rest of it.
@@ -269,9 +270,13 @@ export function hauler(): Creature {
     for (const a of [-.62,-.2,.2,.62]) put(foot,new THREE.SphereGeometry(.065,8,6).scale(1,.9,.55),horn,.29*Math.sin(a),.06,.02+.29*Math.cos(a));
     whole(foot,coat).castShadow=!phone;
     leg.add(foot);
-    object.add(leg);
+    leg.position.set(x,HIP,z);
+    foot.position.y=-HIP;
+    stand.add(leg);
     return {leg,foot,x,z};
   });
+  // Without wool on them, all four legs are one shape.
+  object.add(phone ? oneBody(stand) : stand);
 
   const which=made++%HERD;
   let listens=0, hung=0;

@@ -1821,6 +1821,8 @@ function frame() {
       });
     }
   }
+  // The air runs on behind an open bag, and so do its bar and the breath.
+  else if (you && !you.finished && world) far.tick(you,world.yaw());
   if (you?.role) say(you);
   if (world && you?.role && !covered(you)) drawView(world,you);
   if (!drawn) requestAnimationFrame(nowDrawn);
