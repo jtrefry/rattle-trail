@@ -13,6 +13,19 @@ import { early, phone, ROOT, season, SPRUNG } from "./seasons.ts";
 /** How fast an early spring goes over the land, in meters each second. */
 export const PACE=9;
 
+/** The minutes of the year in which they get up, and in which they lie down again. Each has its own time in them. */
+const UP={from:23.5,over:1.6}, DOWN={until:43,over:1.8};
+/** The longest that one of them takes to be out of sight, in seconds. */
+const LEAVES=14.5;
+/** What one of their beds is called at a minute of the year, in `looks.rt`. */
+export function bedNow(minute: number) {
+  if (minute<UP.from || minute>DOWN.until) return "sleeper";
+  if (minute<UP.from+UP.over+LEAVES/60) return "morning-bed";
+  return minute>DOWN.until-DOWN.over-LEAVES/60 ? "evening-bed" : "empty-bed";
+}
+/** The same after an early spring, by how many meters ago it went over the bed. */
+export const bedAfter=(gone: number)=>gone<0 ? "sleeper" : gone<PACE*(LEAVES+.8) ? "morning-bed" : "empty-bed";
+
 /** Tail, body, neck, head, and nose: how far along, where 0 is the root of the tail and 1 is the nose, and how thick. */
 const PROFILE=[[-.55,.012],[-.46,.062],[-.32,.088],[-.14,.06],[-.03,.055],[.04,.12],[.14,.165],[.3,.18],[.46,.166],[.6,.135],[.7,.105],[.78,.12],[.86,.112],[.92,.074],[.98,.04],[1.005,.004]] as const;
 const SIDES=phone ? 6 : 11, BED=phone ? 8 : 11, LONG=.9;
@@ -49,7 +62,7 @@ const POSE=SPRUNG+`uniform float minute,time; attribute float part;
   float dice(vec2 p){ return fract(sin(dot(p,vec2(12.99,78.23)))*4375.5); }
   /** Seconds since this one woke. Below zero it is asleep. */
   float woken(vec2 root){
-    float own=dice(root),rose=minute<33. ? (minute-23.5-1.6*own)*60. : (43.-1.8*own-minute)*60.;
+    float own=dice(root),rose=minute<33. ? (minute-${UP.from.toFixed(1)}-${UP.over.toFixed(1)}*own)*60. : (${DOWN.until.toFixed(1)}-${DOWN.over.toFixed(1)}*own-minute)*60.;
     return early.w>0. ? max(rose,(early.z-distance(root,early.xy))/${PACE.toFixed(1)}-.8*own) : rose;
   }
   void pose(vec2 root,out vec3 spot,out vec3 facing,out float up){

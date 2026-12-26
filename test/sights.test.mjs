@@ -6,6 +6,8 @@ import {readFileSync, readdirSync} from "node:fs";
 import test from "node:test";
 import * as THREE from "three";
 import {sightAhead,sightAt} from "../src/client/sights.ts";
+import {called} from "../src/client/worlds/thaw/called.ts";
+import {early, follow, X} from "../src/client/worlds/thaw/seasons.ts";
 import {valleySights} from "../src/client/worlds/valley/sights.ts";
 import {MINES} from "../src/mines.ts";
 
@@ -85,4 +87,47 @@ test("everything that the page grows or sets out by itself has a name",()=>{
   const chambers=MINES.flatMap(mine=>mine.cells.map(cell=>cell.name).filter(name=>name && !mine.veins.some(vein=>vein.name===name)));
   assert.ok(chambers.length>15);
   for (const name of chambers) assert.ok(words("mines").includes('("'+chamber(name)+'",'),"mines: "+name);
+});
+
+test("nothing on Thaw is called what it was in another season",()=>{
+  const there={phase:0,dials:[1,0,.4],scenes:[]};
+  /** What each of these is called at a time of the year, or nothing if there is nothing to see. */
+  const names=(phase,snow,bloom,...kinds)=>{
+    Object.assign(there,{phase,dials:[snow,bloom,1]});
+    follow({there,time:0});
+    return kinds.map(kind=>called(kind,X+40,0,there)?.[0] ?? null);
+  };
+  const plants=["flowers","giant-flower","grass","daisies","pinks","bells","lichen"], cold=["drift","hoar","hummock","snow-house"], none=all=>all.map(()=>null);
+  const changes=["sleeper","source","empty-source"];
+  // Deep winter, twice.
+  for (const phase of [0,.25]) {
+    assert.deepEqual(names(phase,1,0,...plants),none(plants));
+    assert.deepEqual(names(phase,1,0,...cold),cold);
+    assert.deepEqual(names(phase,1,0,...changes),["sleeper","source","spent-ice"]);
+  }
+  // The ice has just gone. The snow is still there, and everybody is getting up.
+  assert.deepEqual(names(.505,.9,0,...plants),none(plants));
+  assert.deepEqual(names(.505,.9,0,...cold),cold);
+  assert.deepEqual(names(.505,.9,0,...changes),["morning-bed","puddle","puddle"]);
+  // High summer.
+  assert.deepEqual(names(.75,0,1,...plants),plants);
+  assert.deepEqual(names(.75,0,1,...cold),none(cold));
+  assert.deepEqual(names(.75,0,1,...changes),["empty-bed",null,null]);
+  // It is getting late.
+  assert.deepEqual(names(.9,.1,1,"sleeper","drift"),["evening-bed",null]);
+  assert.deepEqual(names(.96,1,0,"sleeper"),["sleeper"]);
+  // Somebody wakes the spring in the middle of winter, and it goes out from there.
+  early.value.set(0,0,120,1);
+  assert.deepEqual(names(.48,1,0,"flowers","drift","sleeper"),["flowers",null,"morning-bed"]);
+  early.value.set(0,0,30,1);
+  assert.deepEqual(names(.48,1,0,"flowers","drift","sleeper"),[null,"drift","sleeper"]);
+  early.value.set(0,0,0,0);
+  there.scenes.push({id:"wake"});
+  assert.deepEqual(names(.48,1,0,"mound","larch"),["woken-mound","larch"]);
+  // All of them have words.
+  const looks=read("server/src/game/looks.rt"), code=read("src/client/worlds/thaw/called.ts")+read("src/client/worlds/thaw/sleepers.ts")+read("src/client/worlds/thaw/things.ts");
+  for (const kind of ["morning-bed","empty-bed","evening-bed","puddle","spent-ice","woken-mound","snow-house","supplies"]) {
+    assert.ok(code.includes('"'+kind+'"'),kind);
+    assert.ok(looks.includes('("'+kind+'", "'),kind);
+  }
 });

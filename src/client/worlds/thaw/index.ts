@@ -13,6 +13,7 @@ import { seedBed, THAW_KEEPERS } from "./grove.ts";
 import { mound, nightShift } from "./ending.ts";
 import { hauler, haulerSigns, marks } from "./hauler.ts";
 import { airBlock } from "./oldair.ts";
+import { called } from "./called.ts";
 import { clink, ping } from "./life.ts";
 import { outlook } from "./outlook.ts";
 import { secrets } from "./secrets.ts";
@@ -101,6 +102,7 @@ export const thaw: Painter={
   marks,
   companions:{clink:ping},
   finds,
+  called,
   // A pale winter skin, that lets the summer colors through.
   build,
 };

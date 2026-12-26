@@ -9,6 +9,10 @@
 //! has a life that somebody may see before they can meet it, such as a pine a
 //! long way off. A place that is still to be found, and a life whose time has
 //! not come, are never named: the player hears nothing.
+//!
+//! Every line here is true at every hour of its world's year. What looks
+//! different in another season has another name for it, and the page asks for
+//! that one: an empty bed is not somebody asleep.
 
 use super::book::Life;
 use super::goods::LANDMARKS;
@@ -29,7 +33,7 @@ static ANYWHERE: [Other; 12] = [
     ("garden-bed", "A bed of good soil", "Dug, raked, and left for somebody. A seed that came a long way would like it here."),
     ("garden-sown", "A garden", "Somebody brought these a very long way. A day after they go in, there is air here for anybody."),
     ("seed-crate", "A crate of seeds", "They sulk here. They are waiting for somebody who is going somewhere."),
-    ("camp", "Camp", "A tent, a kettle, and as much air as you like. The Outfitter is paid by the breath, and has never sent a bill."),
+    ("camp", "Camp", "A tent, a fire, and as much air as you like. The Outfitter is paid by the breath, and has never sent a bill."),
     ("ring", "A stone ring", "Old stones, standing in a circle, in case somebody comes. Somebody did."),
     ("source", "Good air", "Stand here, and breathe in. Your tanks will do the same."),
     ("cup", "A stone cup", "Cut into the rock, at the height of a snake. It is empty, and it is waiting."),
@@ -170,41 +174,49 @@ static PLUME: [Other; 25] = [
     ("twig", "Twigs", "On another world, this would be a log."),
     ("caps", "Mushrooms", "A family of them, standing about, as if they had just stopped talking."),
     ("glowcaps", "Shine-caps", "They grow where the good air ends. So does the good idea of going farther."),
-    ("star", "Star flowers", "They open upward. There is not much else to look at down here but up."),
+    ("star", "Star flowers", "They open upward. Everything worth having on Plume comes from up there."),
     ("rosette", "Cup leaves", "Each keeps a mouthful of rain, for later."),
 ];
 
-static THAW: [Other; 36] = [
+static THAW: [Other; 44] = [
     ("rubble", "Broken ice", "Winter pushed these slabs up all along the edge. It was not to help you, but it does."),
-    ("clink", "A small green frog", "By the water, with its mouth a little open, as if it had lost its place."),
-    ("giant-flower", "A very large bud", "Shut tight, and as tall as a door. It knows what time of year it is."),
+    ("clink", "A small green frog", "It is in the middle of a word. When the next one comes depends on the weather."),
+    ("giant-flower", "A very large flower", "It is either unpacking or packing. Whichever it is, it cannot stop and talk."),
     ("ledge", "A crack in the ice", "Deep, narrow, and very blue. It would be a good place for a rope."),
     ("mound", "A long, low hill", "It is just a hill."),
+    ("woken-mound", "Not a hill", "It is not just a hill."),
     ("straws", "A row of straws", "Laid out on a flat stone, very neatly. One of them is short."),
     ("thin-larch", "A thin larch", "It is not very good at being a tree. It is trying."),
     ("long-bed", "An empty bed", "The longest in the row, and nobody is in it."),
     ("log", "Old ice, in layers", "One for every winter. Something is scratched in each of them."),
     ("oldest-ice", "The oldest ice", "All the rest is on top of it, and has been for some time."),
     ("old-tracks", "Lines in the ice", "Two of them, side by side, a long way down."),
-    ("spring", "Hot water", "Out of the ground, all year. Everybody is very polite in it."),
+    ("spring", "Hot water", "Out of the ground, all year. In winter everybody is in it, and very polite."),
     ("alarm", "A brass bell", "Bigger than you are, and hung at the height of a snake. There is a card on it."),
     ("relay-rock", "A rock with writing on it", "Everybody who has come this way has written on it. The oldest words are at the bottom."),
     ("kettle", "A kettle", "An ordinary kettle, a long way from an ordinary kitchen."),
     ("flat-stone", "A flat stone", "Good to stand on. You can see a hill from here."),
     ("first-flower", "One flower", "It comes up here, before any of the others. It likes to be early."),
-    ("seed-bed", "Seed beds", "Everything that will be summer is in there, in rows, with its eyes shut."),
+    ("seed-bed", "A ring of stones", "A bed for one tree. The peg has a notch for every year that somebody has hoped."),
     ("sleeper", "Somebody asleep", "Small, frozen, and put away tidily until it is needed."),
+    ("morning-bed", "A bed, in the morning", "They are all getting up. Some are out already, and some would like five more minutes."),
+    ("empty-bed", "A small, round bed", "Moss, and nobody in it. Whoever it belongs to is out, and will be home before the frost."),
+    ("evening-bed", "A bed, in the evening", "They are all coming in, one at a time. Nobody had to be told."),
+    ("snow-house", "A house of snow", "It is warmer than it looks. Each summer it goes, and each winter somebody builds it again."),
+    ("supplies", "Camp", "A lamp, a fire, and as much air as you like. The Outfitter is paid by the breath, and has never sent a bill."),
+    ("spent-ice", "Ice with no air in it", "You have had all of it. There will be another breath in there for you next winter."),
+    ("puddle", "A puddle", "It is ice for half of its life, and this for a few minutes, and it cannot get used to either."),
     ("boulder", "A boulder", "The ice brought it, and then forgot what for."),
     ("flowers", "Flowers", "A whole summer of them. They have a few minutes each, and they are not wasting any."),
     ("seedhead", "Seed heads", "They rattle when the wind blows. It is only seeds. Probably."),
     ("blue-ice", "Blue ice", "Snow, once. Then more snow sat on it, for a thousand years, until it was blue."),
     ("drift", "Snowdrifts", "They are deeper than they look, and lighter than they look, and somebody is asleep under one."),
-    ("fern", "Ferns", "They unrolled a moment ago. You nearly saw it."),
+    ("fern", "Ferns", "The spring keeps their feet warm, so nobody has ever told them about winter."),
     ("hay", "Last year's grass", "Last year was not very long ago."),
     ("willow", "Boot willows", "A whole tree, with a trunk and everything, and it comes up to the top of your boot. It has thought about the wind."),
     ("hoar", "Hoarfrost", "It grows on whatever stands still. So keep moving."),
     ("hummock", "Snow", "There is grass under it, holding its breath."),
-    ("grass", "Summer grass", "It was not here when you came. It is making up for that."),
+    ("grass", "Summer grass", "Not long ago this was all snow. It is making up for that."),
     ("daisies", "Hurry daisies", "Up, open, and over, in one afternoon. They do not feel rushed. You are the one with a watch."),
     ("pinks", "Snow pinks", "They keep the warmest place in the middle, for whoever comes to visit."),
     ("bells", "Melt bells", "They open toward the sun, and turn as it does, and never once look tired."),
@@ -239,7 +251,7 @@ static UMBRA: [Other; 29] = [
     ("crust", "Ground lace", "It feels the ground breathe out, and lets go a moment before."),
     ("splinters", "Splinters", "Small crystals. Each of them has kept one word."),
     ("dullmoss", "Star moss", "It eats footsteps. It has had plenty of yours."),
-    ("buds", "Shore lights", "They shine by themselves, near the water, so that the water has something to show."),
+    ("buds", "Shore lights", "They have a light of their own, for when the sun goes. The water keeps a copy."),
     ("giant", "Something low", "You feel it in the stone before you see it."),
     ("mock", "A small round flyer", "It said that before you did."),
     ("regular", "A good seat", "Not too near the front."),
@@ -255,7 +267,7 @@ static HITHER: [Other; 28] = [
     ("curtain", "A curtain", "Made of something thin, and sewn by somebody patient. It is dark behind it."),
     ("family-stone", "A stone with marks on it", "Lines, one above the other, each with a date."),
     ("stairs", "Steps", "The sea came up them once, and has not found the way back."),
-    ("ring-bed", "A round bed", "Dug in the shape of a ring. There is nothing in it at the moment."),
+    ("ring-bed", "A round bed", "Dug in the shape of a ring. Whoever dug it came back to where they had begun."),
     ("serpent-bed", "A winding bed", "Dug in the shape of somebody lying down."),
     ("zigzag-bed", "A zigzag bed", "Dug by somebody who had seen it from above, or was told."),
     ("islet", "An islet", "A piece of the shore that wanted some time to itself."),
@@ -266,7 +278,7 @@ static HITHER: [Other; 28] = [
     ("rush", "Rushes", "They stand where the water was. They think that it is coming back."),
     ("fern", "Tide ferns", "They uncurl toward the brighter of the two lights, and then change their minds."),
     ("gold", "Yon's gold", "It came here as dust, on the wind, from up there. It still leans toward home."),
-    ("bell", "Dusk bells", "Blue, violet, and pale. They shut when the sun goes behind your neighbors."),
+    ("bell", "Dusk bells", "Blue, violet, and pale. The hour that they like best is the one after the suns have gone."),
     ("clover", "Clover", "Four leaves, all of them. Nobody here is lucky. They are only used to it."),
     ("shells", "Shells", "Nobody has lived in them for a very long time. They are still tidy."),
     ("crust", "Slate lichen", "It writes on the slate as well. It has been on the same letter since before there was a post office."),
@@ -284,7 +296,7 @@ static YON: [Other; 18] = [
     ("postbox", "The post box", "Emptied twice a day. There are two kinds of day."),
     ("stump", "A hollow stump", "There is paper in it."),
     ("mirror-sign", "A shape in the salt", "It is the wrong way round. That is because of where you are standing."),
-    ("dial-stone", "A stone with two shadows", "So have you. It has only had longer to get used to it."),
+    ("dial-stone", "A round, flat stone", "By day, whoever stands on it has two shadows. It has never said which of them is right."),
     ("arch-foot", "The foot of an arch", "It leans toward the other foot. They have never met, except at the top."),
     ("spire", "Wind pillars", "The wind took everything else, and then felt bad about it."),
     ("goldback", "Something gold", "In the orange half of that shadow. No, now it has gone."),
@@ -292,7 +304,7 @@ static YON: [Other; 18] = [
     ("crust", "Salt crust", "It cracks into plates, all with six sides, and all by itself."),
     ("grass", "Yon grass", "Gold, dry, and up late."),
     ("cushion", "Cushion plants", "They look soft. They have heard that before."),
-    ("star", "Salt stars", "They open at midnight, because at midnight it is nearly as bright as day."),
+    ("star", "Salt stars", "They open at midnight, when it is nearly as bright as day. Nobody has told them when to shut."),
     ("pebble", "Broken stones", "In some of them is something that swam. It is as surprised as you are."),
     ("crystal", "Salt crystals", "Cubes. Nobody made them, and nobody could have made them better."),
 ];
@@ -387,17 +399,25 @@ impl Game {
         out.str("what", what);
         out.str("name", name);
         out.str("line", line);
-        out.bool("more", met.is_none() && life_of(world, what).is_some());
+        out.bool("more", life_of(world, what).is_some_and(|life| met.is_none() || self.seasonal(world, life)));
         self.send(key, out.finish());
     }
 
     /// Whoever looks at somebody who lives here has met them, if this is the
-    /// time for it. Then the words are those of the journal.
+    /// time for it. Then the words are those of the journal. If those are about
+    /// a season, they are only true in it, and any other has the plain ones.
     fn life_seen(&mut self, key: Key, world: &'static World, model: &str) -> Option<(&'static str, &'static str)> {
         let life = life_of(world, model)?;
         let first = world.step_of(life, 1)?;
         self.look_at(key, life.id);
-        self.player(key)?.knows(&first.name_in(world)).then_some((life.name, first.says))
+        self.player(key)?.knows(&first.name_in(world)).then_some(())?;
+        let now = first.when.iter().all(|when| self.season_of(world, *when) != Some(false));
+        Some((life.name, if now { first.says } else { other(world.id, model)?.1 }))
+    }
+
+    /// Whether what the journal says first of a life is about one season.
+    fn seasonal(&self, world: &'static World, life: &Life) -> bool {
+        world.step_of(life, 1).map_or(false, |first| first.when.iter().any(|when| self.season_of(world, *when).is_some()))
     }
 }
 
@@ -406,7 +426,8 @@ mod tests {
     use super::super::state::Effect;
     use super::super::store::Store;
     use super::super::trail::Known;
-    use super::super::util::Rng;
+    use super::super::moments::When;
+    use super::super::util::{Pt, Rng};
     use super::super::worlds::{named, WORLDS};
     use super::*;
 
@@ -420,12 +441,17 @@ mod tests {
 
     /// Look, and see what the page would write.
     fn look(game: &mut Game, what: &str) -> Option<String> {
+        told(game, what).map(|(name, _)| name)
+    }
+
+    fn told(game: &mut Game, what: &str) -> Option<(String, String)> {
         game.outbox.clear();
         game.message(1, &json::from_str(&format!("{{\"type\":\"look\",\"what\":\"{what}\"}}")).unwrap());
         std::mem::take(&mut game.outbox).into_iter().find_map(|effect| match effect {
             Effect::Send(_, text) if text.contains("\"type\":\"name\"") => {
                 let message: json::Value = json::from_str(&text).unwrap();
-                message.get("name").and_then(json::Value::as_str).map(str::to_owned)
+                let text = |field: &str| message.get(field).and_then(json::Value::as_str).map(str::to_owned);
+                Some((text("name")?, text("line")?))
             }
             _ => None,
         })
@@ -493,6 +519,33 @@ mod tests {
         assert!(!known(&game));
         assert_eq!(look(&mut game, "sail-tree").as_deref(), Some("Sail trees"));
         assert!(known(&game));
+    }
+
+    #[test]
+    fn what_is_said_of_somebody_is_true_in_every_season() {
+        // Whoever has a season has plain words for the rest of the year.
+        for world in WORLDS {
+            for life in world.pages.map_or(&[][..], |pages| pages.lives) {
+                let season = |when: &When| matches!(when, When::Phase(..) | When::Dial(..));
+                if world.step_of(life, 1).is_some_and(|first| first.when.iter().any(season)) {
+                    assert!(other(world.id, life.model).is_some(), "{}/{} has no plain words", world.id, life.id);
+                }
+            }
+        }
+        // A frog is only as hard as glass in winter.
+        let thaw = named("thaw").unwrap();
+        let mut game = trail();
+        let mut at = |phase: f64| {
+            game.now = (1000.0 + phase) * thaw.year;
+            let frog = thaw.site().unwrap().creature(2, game.now);
+            game.player_mut(1).unwrap().b.at = Pt { x: frog.x + 3.0, z: frog.z };
+            told(&mut game, "clink").unwrap()
+        };
+        let (summer, plain) = at(0.75);
+        assert!(summer == "A small green frog" && !plain.contains("frozen"));
+        let (winter, hard) = at(1.25);
+        assert!(winter == "Clinks" && hard.contains("frozen"));
+        assert_eq!(at(1.75), ("Clinks".to_owned(), plain));
     }
 
     #[test]

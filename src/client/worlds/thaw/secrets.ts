@@ -325,6 +325,9 @@ function blossom(one: THREE.Group) {
   return parts;
 }
 
+/** How much of it can be seen by this player, from 0 to 1. */
+export const firstFlower={up:0};
+
 function flowers({group,height,sound}: Stage) {
   const one=new THREE.Group(), {head,ring}=blossom(one);
   let notes=0, picked=false;
@@ -335,6 +338,7 @@ function flowers({group,height,sound}: Stage) {
     // There is one each. Whoever has picked theirs sees it again next year.
     if (scene?.mine) picked=true; else if (season.snow.value>.95 && grown<.05) picked=false;
     one.visible=grown>.02 && !picked;
+    firstFlower.up=one.visible ? grown : 0;
     if (one.visible) {
       head.scale.setScalar(grown);
       head.rotation.set(.05*Math.sin(now.time*1.7),0,.07*Math.sin(now.time*1.1+1));

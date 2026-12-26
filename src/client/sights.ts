@@ -109,7 +109,13 @@ export function setupSights({canvas,send,sights,at}: Tools) {
   function look(what: string,how: How) {
     looking={what,until:now+STAYS,how};
     named.set(what,now);
-    if (known.get(what)?.more===false || now-(asked.get(what) ?? -Infinity)<ASK_AGAIN) return;
+    // What was true of it some time ago may be wrong by now.
+    if (known.get(what)?.more && stale(what)) known.delete(what);
+    ask(what);
+  }
+  const stale=(what: string)=>now-(asked.get(what) ?? -Infinity)>=ASK_AGAIN;
+  function ask(what: string) {
+    if (known.get(what)?.more===false || !stale(what)) return;
     asked.set(what,now);
     send({type:"look",what});
   }
@@ -141,7 +147,7 @@ export function setupSights({canvas,send,sights,at}: Tools) {
           if (one) look(one.what,"taps");
         } else if (mouse && now-mouse.since>REST) {
           const one=at(mouse.at,all,5);
-          if (one) { if (looking?.what!==one.what || looking.how!=="rests") look(one.what,"rests"); else looking.until=now+STAYS; }
+          if (one) { if (looking?.what!==one.what || looking.how!=="rests") look(one.what,"rests"); else { looking.until=now+STAYS; ask(one.what); } }
           else if (looking?.how==="rests") looking=null;
         }
         const ahead=sightAhead(from,yaw,all)?.what;

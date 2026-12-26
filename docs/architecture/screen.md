@@ -59,6 +59,14 @@ A name is small, stays for six seconds, and is never there in danger. Facing the
 
 Somebody new who is too far away to meet is "Something new", and the line says to go closer. If there are plain words in `looks.rt` for a life in the journal, such as "A tall pine", a player gets those until they have met it.
 
+**Every name and every line is true at the hour at which somebody looks.** A world has a year, and half of it may be out of season. There are three ways to keep to that, in this order:
+
+1. Write a line that is always true. "Not long ago this was all snow" is, and "It was not here when you came" is not.
+2. If the thing itself changes, give it another name for that time. `called` in a painter says what a thing is called now and how much of it there is, and what cannot be seen has no name. On Thaw a `sleeper` is an `empty-bed` in summer (`thaw/called.ts`), and there are no flowers in winter. A part of a camp may have a `name` of its own.
+3. If the journal's words about somebody who lives there are about a season, give that step a `Phase` or a `Dial` in `when`. In any other season a look gets the plain words from `looks.rt`, also from a player who has met them.
+
+Words that may change are asked for again: at the next look, and every four seconds while the pointer rests there.
+
 ## Say something new
 
 ```ts

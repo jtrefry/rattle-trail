@@ -40,8 +40,8 @@ pub static PAGES: Pages = Pages {
     places: &[
         ("booming-lake", "In winter it is a road, and it sings. In summer it is a lake, and you find out what you walked over."),
         ("sleepers", "Rows of small animals, frozen, and put away tidily. In summer, rows of beds."),
-        ("long-mound", "A long, low hill beside a ring. It is just a hill. It was a little farther off last year."),
-        ("warm-spring", "The only green for a mile. In winter everybody is here, being very polite about it."),
+        ("long-mound", "A long, low hill beside a ring. It is just a hill. It was not quite there last year."),
+        ("warm-spring", "In winter it is the only green for a mile, and everybody is here, being very polite about it."),
         ("blue-stair", "Old ice, in layers. Every step down is a few hundred years. Mind the bronze age."),
         ("relay-rock", "A wall of marks, by people who had one summer to write in."),
         ("old-slow", "A gray cushion of moss. It is older than writing, and it has a view on it."),
@@ -51,6 +51,9 @@ pub static PAGES: Pages = Pages {
     lives: LIVES,
     system: SYSTEM,
 };
+
+/// There is no old ice in summer, and nobody in the bath.
+const ICE: When = When::Dial(0, 0.99, 1.01);
 
 const LIVES: &[Life] = &[
     Life { id: "hauler", name: "Haulers", kind: Being::Creature, model: "hauler", needs: &[("step round the beds of", "clink")], steps: &[] },
@@ -180,7 +183,7 @@ const LIVES: &[Life] = &[
         model: "source",
         needs: &[("is pressed out of", "drift")],
         steps: &[
-            seen("old-air-1", "Old ice", "source", "Blue ice, full of very small bubbles. It is not alive. It is where some of the living went."),
+            Moment { when: &[ICE], ..seen("old-air-1", "Old ice", "source", "Blue ice, full of very small bubbles. It is not alive. It is where some of the living went.") },
             Moment {
                 when: &[When::Full],
                 says: "Snow traps the air as it packs down. So each bubble is a breath of a summer from before there were hikers. At home, we read old skies in the ice just like this.",
@@ -226,7 +229,7 @@ const LIVES: &[Life] = &[
         kind: Being::Snake,
         model: "spring",
         needs: &[],
-        steps: &[seen("regular-1", "The Regular", "spring", "On Thaw: up to the neck in the Warm Spring, with a small towel on its head. It is good to be a regular.")],
+        steps: &[Moment { when: &[ICE], ..seen("regular-1", "The Regular", "spring", "On Thaw: up to the neck in the Warm Spring, with a small towel on its head. It is good to be a regular.") }],
     },
 ];
 

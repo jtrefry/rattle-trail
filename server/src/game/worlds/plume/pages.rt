@@ -47,7 +47,7 @@ pub static PAGES: Pages = Pages {
         ("slow-fall", "A waterfall that has all day. The drops are as big as blueberries, and you can walk round one."),
         ("nursery", "Where the drifters hang their young out, like washing."),
         ("crossing", "The one gap that is too wide to jump. Everybody measures it with their eyes, and then again."),
-        ("topmost", "Sun, wind, and nothing over you at all. Take a moment. Everybody does."),
+        ("topmost", "Wind, and nothing over you at all. Take a moment. Everybody does."),
     ],
     lives: LIVES,
     system: SYSTEM,

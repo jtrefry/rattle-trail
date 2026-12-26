@@ -41,7 +41,9 @@ export function snowHouse(): THREE.Object3D {
   }
   put(house,bunch(bricks),grows(season.snow,{vertexColors:true})).castShadow=false;
   house.position.set(-4.8,.15,-3.4);
-  camp.add(house);
-  camp.add(supplies());
+  house.name="snow-house";
+  const rest=supplies();
+  rest.name="supplies";
+  camp.add(house,rest);
   return camp;
 }

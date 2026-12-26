@@ -168,7 +168,7 @@ const entry=(line: string,seed: number,wide: number)=>writing([line+"   "],{wide
 }});
 // ---- All of it ----
 
-export function blueStair({group: world,height,sound}: Stage) {
+export function blueStair({group: world,height,sound,solid}: Stage) {
   const group=new THREE.Group(), edge=outline(), wall=oldIce(false), ground=oldIce(true);
   world.add(group);
   // Walls. Each row of them is one height: up the inside, over the top, and down to the snow outside.
@@ -194,6 +194,17 @@ export function blueStair({group: world,height,sound}: Stage) {
   shape.computeVertexNormals();
   const walls=put(group,shape,wall,X);
   walls.castShadow=!phone;
+  // The camera stays between them. They lean back, and the ground over them does not, so for the camera they are straight.
+  const straight=new THREE.BufferGeometry(), hung: number[]=[], cloth: number[]=[];
+  edge.forEach(({x,z,inx,inz},i)=>{
+    hung.push(x-X+.05*inx,height(x+inx*.4,z+inz*.4)-.3,z+.05*inz, x-X+.05*inx,height(x-inx*.3,z-inz*.3)+.45,z+.05*inz);
+    if (i) cloth.push(2*i-2,2*i,2*i-1, 2*i-1,2*i,2*i+1);
+  });
+  straight.setAttribute("position",new THREE.Float32BufferAttribute(hung,3));
+  straight.setIndex(cloth);
+  const stop=put(group,straight,new THREE.MeshBasicMaterial(),X);
+  stop.visible=false;
+  solid.push(walls,stop);
   // The steps, from the grass down, and the floor of the room.
   const across=phone ? 8 : 12, floor: number[]=[], tiles: number[]=[], lines: number[]=[];
   for (let z=MOUTH+.2;z>FIRST;z-=.5) lines.push(z);

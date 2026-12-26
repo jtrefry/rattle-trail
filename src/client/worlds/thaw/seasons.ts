@@ -82,6 +82,8 @@ export const toll={value:new THREE.Vector4(0,0,0,0)};
 /** `sprung` is how much of the early spring has reached a place, and `late` is how many meters it comes behind the first of it. */
 export const SPRUNG=`uniform vec4 early;
   float sprung(vec2 at,float late){ return early.w*smoothstep(0.,14.,early.z-late-distance(at,early.xy)); }\n`;
+/** The same, for whoever asks about one place. */
+export const sprungAt=(x: number,z: number,late=0)=>early.value.w*rise(0,14,early.value.z-late-Math.hypot(x-X-early.value.x,z-early.value.y));
 /** Where the root of a thing is, from the middle of Thaw, for a shader that draws many or only one. */
 export const ROOT=`
   #ifdef USE_INSTANCING

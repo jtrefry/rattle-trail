@@ -52,7 +52,7 @@ export interface Painter {
   marks?(x: number, z: number, mark: Mark): void;
   /** Where a hiker finds air. Without one, a plain well. */
   source?: () => Source;
-  /** What is in the middle of the camp. Without one, a tent and a lamp. */
+  /** What is in the middle of the camp. Without one, a tent and a lamp. A part of it with a `name` has words of its own in `looks.rt`. */
   camp?: () => THREE.Object3D;
   /** A model for each find of the world's own collection, about as wide as a hand is long. */
   finds?: Record<string, () => THREE.Object3D>;
@@ -66,6 +66,8 @@ export interface Painter {
   sights?: Stand[];
   /** The same where there are far too many to list: only those that are near. */
   around?(at: Spot): Stand[];
+  /** For a world whose things change with its year: what one of them is called now, by its name in `looks.rt`, and how much of it there is, from 0 to 1. What nobody can see has no name. A source that has no air for this player comes as `empty-source`. */
+  called?(kind: string, x: number, z: number, there: There): readonly [what: string, grown: number] | null;
   /** Which way somebody faces when they arrive, and how far they look up, in radians. For a world with something to see at once. */
   gaze?: [turn: number, up: number];
   /** Anything else. It runs once, and what it returns runs for each frame. */
@@ -224,6 +226,8 @@ export interface Stage {
   close(at: THREE.Vector3, from: THREE.Vector3, share: number): void;
   /** Turn the whole view over, by this much, in radians. A world says so again for each frame. */
   roll(turn: number): void;
+  /** Whatever the camera must not go through. Everything that the server stands there is in it already. */
+  solid: THREE.Object3D[];
 }
 
 /** Small sounds. A frequency of 0 is a soft rush of air. */

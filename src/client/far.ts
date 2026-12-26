@@ -211,7 +211,7 @@ function buildWorld(realm: Realm,painter: Painter,lights: Lights,sound: Sound,st
   // The tent, the lamp, and whatever else there is stand round the middle of the camp, and not on it.
   const camp=stand(painter.camp?.() ?? campTent(),realm.camp.x,realm.camp.z);
   camp.updateWorldMatrix(true,true);
-  const pitched=camp.children.map(part=>new THREE.Box3().setFromObject(part)).filter(box=>!box.isEmpty());
+  const pitched=camp.children.map(part=>({what:part.name || "camp",box:new THREE.Box3().setFromObject(part)})).filter(({box})=>!box.isEmpty());
   const flame=makeFlame();
   stand(flame,realm.camp.x+1.6,realm.camp.z-3.4);
   flame.position.y+=.35;
@@ -243,8 +243,8 @@ function buildWorld(realm: Realm,painter: Painter,lights: Lights,sound: Sound,st
   /** Nothing grows on a ledge, over a hole, or where a herd walks. */
   const worn=wornBy(treads.map(one=>one.tread));
   const cover=painter.cover && growCover(painter.cover.map(one=>({...one,where:(x: number,z: number,trail: number)=>nearLedge(realm.ledges,x,z) || worn(x,z) ? 0 : one.where(x,z,trail)})),height,onTrail,(x,z)=>realm.rings.some(ring=>Math.hypot(x-ring[0],z-ring[1])<2.7),x=>nearest(x,(west+east)/2),things,phone);
-  const cast: Cue[]=[];
-  const stage: Stage={realm,group,sky,height,sound,phone,air:dome.air,cast,glance:(turn,up,aside=0)=>{ world.glance=[turn+aside*Math.min(1,.25+.75*innerWidth/innerHeight),up]; },roll:turn=>{ world.rolled=turn; },
+  const cast: Cue[]=[], solid: THREE.Object3D[]=[things,ledges.solid];
+  const stage: Stage={realm,group,sky,height,sound,phone,air:dome.air,cast,solid,glance:(turn,up,aside=0)=>{ world.glance=[turn+aside*Math.min(1,.25+.75*innerWidth/innerHeight),up]; },roll:turn=>{ world.rolled=turn; },
     close(at,from,share) { world.close={at,from,share}; }};
   const live=painter.build?.(stage), events=makeEvents(stage);
 
@@ -415,7 +415,7 @@ function buildWorld(realm: Realm,painter: Painter,lights: Lights,sound: Sound,st
     realm, ground, cast, floor, dip:dipping(realm.ledges),
     glance:undefined as Painter["gaze"], rolled:0, close:undefined as { at: THREE.Vector3; from: THREE.Vector3; share: number } | undefined,
     /** What the camera must not go through. */
-    solid:[things,ledges.solid] as THREE.Object3D[],
+    solid,
     show() { calmest=Infinity; gust=1; WIND.blows.value.set(...painter.wind ?? CALM); group.visible=true; placedAt=null; phase=NaN; dials.length=0; cover?.again(); },
     hide() {
       group.visible=false;
@@ -461,13 +461,17 @@ function buildWorld(realm: Realm,painter: Painter,lights: Lights,sound: Sound,st
       for (const {kind,at,tall,wide} of crowds) for (const [sx,sz,,size] of at) add(kind==="garden-bed" && sown(sx,sz) ? "garden-sown" : kind,sx,sz,tall*size,wide*size,Math.max(40,12*tall*size));
       for (const {is,creature: {object},tall,wide} of creatures) if (near(object.position.x,object.position.z,60)) all.push({what:is,x:object.position.x,y:object.position.y,z:object.position.z,tall,wide,rank:0});
       for (const [what,sx,sz,tall,wide] of [...painter.sights ?? [],...painter.around?.({x,z}) ?? []]) add(what,sx,sz,tall,wide,40+wide,tall<1 ? 1 : 0);
-      for (const [sx,sz] of realm.sources) add("source",sx,sz,1,1.4);
+      realm.sources.forEach(([sx,sz],i)=>add(painter.called && !there.full.includes(i) ? "empty-source" : "source",sx,sz,1,1.4));
       for (const [sx,sz] of realm.rings) add("ring",sx,sz,2.4,5);
       for (const {foot} of realm.ledges) add("ledge",foot.x,foot.z,3,3);
-      for (const {min,max} of pitched) if (max.y-min.y>.4) add("camp",(min.x+max.x)/2,(min.z+max.z)/2,max.y-min.y,Math.min(4,max.x-min.x));
+      for (const {what,box: {min,max}} of pitched) if (max.y-min.y>.4) add(what,(min.x+max.x)/2,(min.z+max.z)/2,max.y-min.y,Math.min(4,max.x-min.x));
       for (const {id,at,range} of realm.places) add("place/"+id,at.x,at.z,6,2*range,160,2);
-      const far=painter.sees?.(there) ?? Infinity;
-      return all.filter(one=>near(one.x,one.z,far));
+      const far=painter.sees?.(there) ?? Infinity, seen=all.filter(one=>near(one.x,one.z,far));
+      // Half of a world may be out of season.
+      return painter.called ? seen.flatMap(one=>{
+        const [what,grown]=painter.called!(one.what,one.x,one.z,there) ?? ["",0];
+        return grown>0 ? [{...one,what,tall:one.tall*grown,wide:one.wide*grown}] : [];
+      }) : seen;
     },
     seat:({ride,place}: Along)=>company.seat(ride,place,creatures[realm.rides[ride]?.which ?? -1]?.stroll.pace ?? 0),
     draw(you: You,raw: There,view: View,focus: THREE.Vector3,camera: THREE.PerspectiveCamera,dt: number,time: number) {

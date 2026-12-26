@@ -340,16 +340,24 @@ impl Game {
         }
     }
 
+    /// Whether it is the time of year for this. `None` if it does not ask for one.
+    pub fn season_of(&self, world: &'static World, when: When) -> Option<bool> {
+        match when {
+            When::Phase(from, to) => Some(between(world.phase(self.now), from, to)),
+            When::Dial(which, from, to) => {
+                let value = world.site().and_then(|site| site.felt(self).get(which).copied());
+                Some(value.map_or(false, |value| between(value, from, to)))
+            }
+            _ => None,
+        }
+    }
+
     pub fn holds_now(&self, player: &Player, world: &'static World, moment: &Moment, spot: Pt, when: When) -> bool {
         let near = || {
             self.players.iter().filter(|other| other.about() && dist(other.b.at, spot) <= moment.range.max(3.0)).count()
         };
         match when {
-            When::Phase(from, to) => between(world.phase(self.now), from, to),
-            When::Dial(which, from, to) => world
-                .site()
-                .and_then(|site| site.felt(self).get(which).copied())
-                .map_or(false, |value| between(value, from, to)),
+            When::Phase(..) | When::Dial(..) => self.season_of(world, when) == Some(true),
             When::After(id) => player.knows(&format!("{}/{id}", world.id)),
             When::During(id) => {
                 self.scenes.iter().any(|scene| scene.is(world, id) && self.now < scene.until())

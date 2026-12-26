@@ -413,7 +413,7 @@ static MOMENTS: [Moment; 22] = [
     Moment {
         at: At::With(0),
         range: 26.0,
-        says: "A hill of wool, with a smaller hill for a head. It pushes the snow aside with its horns as if it were looking for its glasses.",
+        says: "A hill of wool, with a smaller hill for a head. It swings its horns from side to side over the ground, as if it were looking for its glasses.",
         shown: "hauler",
         ..moment("hauler-1", Kind::Life("Haulers", 1), CAMP)
     },
